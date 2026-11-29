@@ -1880,8 +1880,8 @@ export function init(container) {
     }
 
 
-    game.addEventListener(
-        "pointerenter",
+    container.addEventListener(
+        "gameopen",
         () => {
             hovered = true;
 
@@ -1891,8 +1891,8 @@ export function init(container) {
     );
 
 
-    game.addEventListener(
-        "pointerleave",
+    container.addEventListener(
+        "gameclose",
         () => {
             hovered = false;
 

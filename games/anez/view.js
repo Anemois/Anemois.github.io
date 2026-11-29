@@ -2,46 +2,73 @@ import {createFx} from "../../lib/fx.js";
 import {drawBackdrop, drawPlatform, drawHero, drawEnemy} from "./art.js";
 import {BOSSES, WEAPONS} from "./world.js";
 
+import {PLACES, SYMBOL, doorwayLocked, nearby} from "./labyrinth.js";
+import {drawAtlas} from "./atlas.js";
+
 const W = 960, H = 540;
-const warm = "#e9bf82", cold = "#a6dfcf", danger = "#ff9478";
+const warm = "#eee8d6", cold = "#b8c7ac", danger = "#fe6348";
 const clamp = (n,min,max) => Math.max(min, Math.min(max,n));
 
 
-function gate(ctx, {x,y}, open, time){
+const DIRECTION = {west:"‹",east:"›",north:"⌃",south:"⌄"};
 
+
+function exitMark(ctx,s,door){
+
+    const locked = doorwayLocked(s,door);
+    const destination = s.nodes[door.to];
+    const color = locked ? danger : "#e9e8d9";
+    ctx.save();
+    ctx.translate(door.x,door.y);
+    ctx.fillStyle = "#151b1b";
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-17,0);
+    ctx.lineTo(-17,-42);
+    ctx.lineTo(-9,-53);
+    ctx.lineTo(17,-53);
+    ctx.lineTo(17,0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    ctx.font = "bold 27px monospace";
+    ctx.fillText(locked ? "×" : DIRECTION[door.dir],0,-17);
+    ctx.font = "bold 11px monospace";
+    const label = PLACES[destination.kind].toUpperCase();
+    const w = ctx.measureText(label).width;
+    ctx.fillStyle = "#161a1a";
+    ctx.fillRect(-w/2-4,-73,w+8,15);
+    ctx.fillStyle = color;
+    ctx.fillText(label,0,-62);
+    ctx.restore();
+
+}
+
+
+function altar(ctx,s){
+
+    if(!s.altar || s.taken.includes(s.room))
+        return;
+    const {x,y,kind} = s.altar;
     ctx.save();
     ctx.translate(x,y);
-    const gradient = ctx.createRadialGradient(0,-45,4,0,-45,83);
-    gradient.addColorStop(0, open ? "#9adbcf59" : "#d9ad8820");
-    gradient.addColorStop(1, "#18232500");
-    ctx.fillStyle = gradient;
-    ctx.fillRect(-85,-139,170,165);
-    for(let i = 0; i < 2; i++){
-
-        const w = 26 + 5 * i;
-        ctx.beginPath();
-        ctx.moveTo(-w,0);
-        ctx.lineTo(-w,-49);
-        ctx.quadraticCurveTo(-w,-75,0,-91-i*7);
-        ctx.quadraticCurveTo(w,-75,w,-49);
-        ctx.lineTo(w,0);
-        ctx.fillStyle = open ? "#234a47" : "#172225";
-        if(i === 0) ctx.fill();
-        ctx.lineWidth = i === 0 ? 3 : 1;
-        ctx.strokeStyle = open ? cold : "#ab9a75";
-        ctx.stroke();
-
-    }
-    ctx.strokeStyle = open ? "#b0ffe4" : "#98876b";
-    for(let i = -2; i <= 2; i++){
-
-        const dx = i * 8;
-        ctx.beginPath();
-        ctx.moveTo(dx,-8);
-        ctx.lineTo(dx,open ? -38 + Math.sin(i + time * 2) * 16 : -72 + Math.abs(dx) * .6);
-        ctx.stroke();
-
-    }
+    ctx.fillStyle = "#303731";
+    ctx.fillRect(-22,-8,44,8);
+    ctx.fillRect(-14,-17,28,9);
+    ctx.translate(0,-45+Math.sin(s.time*2)*3);
+    ctx.rotate(Math.PI/4);
+    ctx.fillStyle = "#171e1d";
+    ctx.strokeStyle = s.enemies.length ? "#a7aba1" : "#ff7859";
+    ctx.lineWidth = 2;
+    ctx.fillRect(-14,-14,28,28);
+    ctx.strokeRect(-14,-14,28,28);
+    ctx.rotate(-Math.PI/4);
+    ctx.fillStyle = "#eae9df";
+    ctx.textAlign = "center";
+    ctx.font = "bold 18px monospace";
+    ctx.fillText(SYMBOL[kind],0,6);
     ctx.restore();
 
 }
@@ -65,6 +92,14 @@ function warning(ctx, e, time){
             ctx.strokeRect(mark-15, 130, 30, e.floor-130);
 
         }
+
+    }
+    else if(e.move === "volley"){
+
+        ctx.beginPath();
+        ctx.moveTo(x,e.y+e.h/2);
+        ctx.lineTo(e.aimX,e.aimY);
+        ctx.stroke();
 
     }
     else if(e.move === "charge" || e.move === "lunge"){
@@ -119,12 +154,12 @@ function swing(ctx, p){
 
 function caption(ctx, text, x, y){
 
-    ctx.font = "15px Georgia, serif";
+    ctx.font = "bold 15px monospace";
     ctx.textAlign = "center";
     const width = ctx.measureText(text).width + 24;
     ctx.fillStyle = "#0e181ce8";
     ctx.fillRect(x-width/2,y-17,width,24);
-    ctx.fillStyle = "#f1dfb6";
+    ctx.fillStyle = "#eee9db";
     ctx.fillText(text,x,y);
     ctx.textAlign = "left";
 
@@ -142,7 +177,7 @@ export function createView(canvas, sound){
 
     function snapshot(oldState, next){
 
-        previous = oldState?.seed === next.seed && oldState?.room === next.room ? oldState : null;
+        previous = oldState?.seed === next.seed && oldState?.arrival === next.arrival ? oldState : null;
         previousEnemies = new Map(previous?.enemies.map(e => [e.id,e]) || []);
         lastPacket = performance.now();
 
@@ -155,6 +190,13 @@ export function createView(canvas, sound){
             const {x, y} = e;
             if(Math.abs(x - camera - W/2) > W * 0.65)
                 continue;
+            if(e.kind === "counter" || e.kind === "restore"){
+
+                fx.ring(x,y,51,{colour:cold,width:2});
+                fx.text(x,y-30,e.kind === "counter" ? "RIPOSTE" : "RESTORED",{colour:cold,size:13});
+                sound.play(v => v.tone({freq:390,to:760,time:.14,gain:.18}),{key:"az-ring",gap:.1});
+
+            }
             if(e.kind === "hit"){
 
                 fx.impact(x, y, e.face === 1 ? 0 : Math.PI, {colour:warm, big:true});
@@ -168,8 +210,17 @@ export function createView(canvas, sound){
                 fx.shake(e.boss ? 9 : 2);
 
             }
+            if(e.kind === "dash")
+                fx.ghost(x,y,13,{colour:warm,life:.2,strength:.46});
             if(e.kind === "dash" || e.kind === "jump")
                 fx.burst(x,y+16,{shape:"spark",colour:cold,count:e.kind === "dash" ? 12 : 5,speed:130});
+            if(e.kind === "enrage"){
+
+                fx.ring(x,y,104,{colour:danger,width:3,life:.58});
+                fx.shake(5);
+                sound.play(v => v.tone({freq:68,to:113,time:.55,gain:.2}),{key:"az-enrage",gap:.2});
+
+            }
             if(e.kind === "hurt" || e.kind === "slam"){
 
                 fx.ring(x,y,e.kind === "slam" ? 81 : 34,{colour:danger});
@@ -186,7 +237,7 @@ export function createView(canvas, sound){
 
     function draw(s, slot, dt, guest){
 
-        const key = s.seed + "/" + s.room;
+        const key = s.seed + "/" + s.arrival;
         const target = s.players[slot]?.hp ? s.players[slot] : s.players.find(p => p.hp) || s.players[0];
         const desired = clamp(target.x - W * 0.39,0,Math.max(0,s.width-W));
         if(key !== chamberKey){
@@ -208,7 +259,7 @@ export function createView(canvas, sound){
         }
         fx.update(dt);
         ctx.save();
-        drawBackdrop(ctx,s.region,camera,t,W,H,s.seed);
+        drawBackdrop(ctx,s.region,camera,t,W,H,s.roomSeed,s.layout);
         const [qx,qy] = fx.offset();
         ctx.translate(-Math.round(camera) + qx,qy);
         for(const floor of s.platforms){
@@ -217,7 +268,9 @@ export function createView(canvas, sound){
                 drawPlatform(ctx,floor,s.region);
 
         }
-        gate(ctx,s.gate,!s.enemies.length,t);
+        for(const door of s.doors)
+            exitMark(ctx,s,door);
+        altar(ctx,s);
         fx.drawUnder(ctx);
         for(const e of s.enemies){
 
@@ -226,6 +279,18 @@ export function createView(canvas, sound){
             const body = pose(e,previousEnemies.get(e.id));
             drawEnemy(ctx,body,t);
             warning(ctx,body,t);
+            if(e.mode === "strike"){
+
+                // The red slash marks the active window for a dash riposte.
+                const x = body.x + body.w / 2;
+                ctx.strokeStyle = danger;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(x-10*e.face,body.y+body.h*.62);
+                ctx.lineTo(x+(body.w*.55+8)*e.face,body.y+body.h*.27);
+                ctx.stroke();
+
+            }
             if(!e.boss && e.hp < e.maxHp){
 
                 ctx.fillStyle = "#182322";
@@ -270,18 +335,31 @@ export function createView(canvas, sound){
             caption(ctx,BOSSES[s.region],W/2,H-31);
             ctx.fillStyle = "#302722";
             ctx.fillRect(W/2-130,H-19,260,4);
-            ctx.fillStyle = "#e0a383";
+            ctx.fillStyle = boss.enraged ? danger : "#e4e1d4";
             ctx.fillRect(W/2-130,H-19,260*boss.hp/boss.maxHp,4);
+            ctx.fillStyle = "#4e5149";
+            ctx.fillRect(W/2-1,H-20,2,6);
 
         }
-        else{
+        drawAtlas(ctx,s,W/2-65,8,130,60,true);
+        const item = nearby(s,target);
+        let prompt = "";
+        if(!s.players[slot]?.hp) prompt = "Fallen · your partner can revive you at a well or altar";
+        else if(item?.dir) prompt = doorwayLocked(s,item) ? "Sealed · ring a bell to enter" :
+            "E · Enter " + s.nodes[item.to].name;
+        else if(item) prompt = s.enemies.length ? "Silence the guards to use the altar" :
+            "E · " + {spring:"Drink from the well",cache:"Open armory",boss:"Descend",seal:"Ring the bell"}[item.kind];
+        else if(s.nodes[s.room].kind === "entry" && s.time-s.enteredAt < 7)
+            prompt = "Choose a passage · E to enter";
+        else if(s.region === 0 && s.time-s.enteredAt < 4 && s.enemies.length)
+            prompt = "Dash through an enemy as it strikes to riposte";
+        if(prompt)
+            caption(ctx,prompt,W/2,boss ? H-63 : H-20);
+        const fade = 1-(s.time-s.enteredAt)/.24;
+        if(fade > 0){
 
-            let note = "";
-            if(!s.players[slot]?.hp) note = "Fallen · return when your partner clears the gate";
-            else if(!s.enemies.length) note = "The gate is open · travel right";
-            else if(target.x > s.width - 190) note = "Gate sealed · " + s.enemies.length + " remaining";
-            else if(s.room === 0 && s.time - s.enteredAt < 5) note = "Defeat the undead to open the gate";
-            if(note) caption(ctx,note,W/2,H-23);
+            ctx.fillStyle = "rgba(25,30,29," + fade*.78 + ")";
+            ctx.fillRect(0,0,W,H);
 
         }
 

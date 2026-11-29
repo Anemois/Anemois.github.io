@@ -30,10 +30,10 @@
 .af-head, .af-stage-head, .af-nav, .af-command, .af-foot { justify-content:space-between; gap:12px; }
 .af-head { align-items:baseline; }
 .af-head h2 { color:gray; font-size:24px; line-height:1; transition:color 0.2s ease; }
-.anefk:is(:hover,:focus-within) .af-head h2, .game-slot:is(.focused,:fullscreen) .af-head h2 { color:white; }
+.game-slot.is-open .af-head h2 { color:white; }
 .af-summary, .af-goal, .af-status, .af-foot button, .af-reset-note { color:var(--muted); font-size:12px; }
 .anefk-content { display:none; }
-.anefk:is(:hover,:focus-within) .anefk-content, .game-slot:is(.focused,:fullscreen) .anefk-content { display:block; }
+.game-slot.is-open .anefk-content { display:block; }
 .af-nav { margin:20px 0 14px; padding-top:15px; border-top:1px solid var(--line); flex-wrap:wrap; }
 .af-tabs { gap:4px; flex-wrap:wrap; }
 .af-tabs button, .af-chart, .af-return, .af-ascend { border:1px solid transparent; padding:6px 10px; border-radius:6px; background:transparent; color:#bdc5cf; }
@@ -133,3 +133,19 @@
     .af-nodes button:not(:disabled)::before { animation:none; opacity:0.4; }
 
 }
+
+.af-destinations, .af-orders { display:flex; gap:6px; }
+.af-port, .af-expedition button, .af-away { background:transparent; color:#c9d5dd; border:1px solid var(--line); border-radius:6px; padding:6px 9px; }
+.af-port:disabled, .af-expedition button:disabled { color:#8f99a3; }
+.af-port[aria-pressed="true"], .af-expedition [aria-pressed="true"] { border-color:#688797; background:#233038; color:var(--ink); }
+.af-away { width:100%; margin-bottom:12px; text-align:left; color:var(--ink); }
+.af-away::after { content:"×"; float:right; }
+.af-expedition { display:grid; gap:7px; }
+.af-expedition > small, .af-contract small { color:var(--muted); letter-spacing:1px; font:11px ui-monospace,monospace; text-transform:uppercase; }
+.af-route { width:100%; height:5px; accent-color:var(--ink); }
+.af-arrival, .af-expedition p, .af-plan small { font-size:12px; color:var(--muted); }
+.af-contract { display:grid; gap:5px; margin:5px 0; padding:10px 0; border-block:1px solid var(--line); }
+.af-engage { justify-self:start; }
+.af-expedition summary { cursor:pointer; padding:4px 0; }
+.af-plan { display:grid; width:100%; gap:3px; text-align:left; margin:5px 0; }
+.af-expedition .af-field-return { justify-self:start; }

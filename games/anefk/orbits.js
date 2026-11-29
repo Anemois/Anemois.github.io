@@ -6,15 +6,19 @@ export const ORBITS = [
 ];
 
 export const UPGRADES = [
-    {id: "drive", name: "Velocity", base: 8, growth: 1.85, max: 8},
-    {id: "pierce", name: "Pierce", base: 36, growth: 2.7, max: 4},
-    {id: "wing", name: "Wingmate", base: 145, growth: 3.25, max: 2}
+    {id: "drive", name: "Velocity", base: 8, growth: 1.85, max: 48},
+    {id: "pierce", name: "Pierce", base: 36, growth: 2.7, max: 32},
+    {id: "wing", name: "Wingmate", base: 145, growth: 3.25, max: 6},
+    {id: "lens", name: "Salvage lens", base: 1800, growth: 1.85, max: 48},
+    {id: "coil", name: "Dash coil", base: 950, growth: 2.1, max: 32}
 ];
 
 export const SHELLS = [
     {at: 0, name: "Core", layers: 0, value: 1},
     {at: 28, name: "Halo", layers: 2, value: 5},
-    {at: 155, name: "Prism", layers: 4, value: 12}
+    {at: 155, name: "Prism", layers: 4, value: 12},
+    {at: 100000, name: "Geode", layers: 10, value: 38},
+    {at: 1000000, name: "Nova", layers: 20, value: 110}
 ];
 
 export const STAR_COST = 24000;
@@ -59,7 +63,9 @@ export function speedBonus(stars){
 
 export function speed(field, stars){
 
-    return (65 + 17 * field.drive) * (1 + speedBonus(stars) / 100);
+    const base = (65 + 17 * field.drive) * (1 + speedBonus(stars) / 100);
+    // Keep high-level ships readable and their collisions inside a fixed step.
+    return base <= 240 ? base : 240 + 380 * (1 - Math.exp((240 - base) / 380));
 
 }
 
@@ -67,5 +73,18 @@ export function speed(field, stars){
 export function prestigeGain(save){
 
     return Math.floor(Math.sqrt(save.fields.violet.earned / STAR_COST));
+
+}
+
+export function yieldBonus(field, station){
+
+    return (1 + field.lens * 0.35) * (1 + (station?.mill ?? 0) * 0.25) * (1 + (station?.cleared ?? 0) * 0.08);
+
+}
+
+
+export function dashCooldown(field, station){
+
+    return (1.2 + 2.8 / (1 + field.coil * 0.25)) * (station?.relic === "wake" ? 0.75 : 1);
 
 }

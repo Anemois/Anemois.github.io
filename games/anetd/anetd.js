@@ -55,10 +55,7 @@ export function init(container){
     const game = createGame(loadSave());
     const renderer = createRenderer(canvas);
 
-    // touch screens have no hover: the card simply stays open
-    const touch = matchMedia("(hover: none)").matches;
-
-    let hovered = touch;
+    let hovered = false;
     let frameId = 0;
     let lastFrame = 0;
     let confirmTimer = null;
@@ -232,7 +229,7 @@ export function init(container){
 
     });
 
-    root.addEventListener("mouseenter", () => {
+    container.addEventListener("gameopen", () => {
 
         hovered = true;
 
@@ -242,9 +239,9 @@ export function init(container){
 
     });
 
-    root.addEventListener("mouseleave", () => {
+    container.addEventListener("gameclose", () => {
 
-        hovered = touch;
+        hovered = false;
 
         hover = ghost = rallyGhost = null;
 

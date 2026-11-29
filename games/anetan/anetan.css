@@ -37,8 +37,7 @@
 }
 
 
-#anetan:hover .anetan-title,
-.game-slot.focused #anetan .anetan-title {
+.game-slot.is-open #anetan .anetan-title {
     color: white;
 }
 
@@ -53,8 +52,7 @@
 }
 
 
-#anetan:hover #anetan-highscore,
-.game-slot.focused #anetan #anetan-highscore {
+.game-slot.is-open #anetan #anetan-highscore {
     opacity: 1;
 }
 
@@ -66,22 +64,17 @@
 
     width: 100%;
 
-    max-height: 0;
     margin-top: 0;
 
     opacity: 0;
-    overflow: hidden;
 
     transition:
-        max-height 0.25s ease,
         margin-top 0.2s ease,
         opacity 0.2s ease;
 }
 
 
-#anetan:hover .anetan-content,
-.game-slot.focused #anetan .anetan-content {
-    max-height: 650px;
+.game-slot.is-open #anetan .anetan-content {
     margin-top: 16px;
     opacity: 1;
 }
@@ -129,21 +122,4 @@
     touch-action: none;
     user-select: none;
     caret-color: transparent;
-}
-
-
-@media (hover: none), (pointer: coarse) {
-    #anetan .anetan-content {
-        max-height: 650px;
-        margin-top: 16px;
-        opacity: 1;
-    }
-
-    #anetan #anetan-highscore {
-        opacity: 1;
-    }
-
-    #anetan .anetan-title {
-        color: white;
-    }
 }

@@ -68,8 +68,7 @@
         color 0.2s ease;
 }
 
-#tetris:hover .tetris-title,
-.game-slot.focused #tetris .tetris-title {
+.game-slot.is-open #tetris .tetris-title {
     color: white;
 }
 
@@ -91,28 +90,16 @@
 
     align-items: start;
 
-    max-height: 0;
-
     margin-top: 0;
 
     opacity: 0;
 
-    overflow: hidden;
-
     transition:
-        max-height 0.25s ease,
         margin-top 0.2s ease,
         opacity 0.2s ease;
 }
 
-#tetris:hover .tetris-content,
-.game-slot.focused #tetris .tetris-content {
-    max-height:
-        max(
-            600px,
-            calc(var(--board-height) + 100px)
-        );
-
+.game-slot.is-open #tetris .tetris-content {
     margin-top:
         max(
             12px,

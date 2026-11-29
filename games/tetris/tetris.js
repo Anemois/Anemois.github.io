@@ -1772,14 +1772,14 @@ export function init(container) {
 
 
     container.addEventListener(
-        "mouseenter",
+        "gameopen",
         () => {
             hovered = true;
 
             lastTime =
                 performance.now();
 
-            boardCanvas.focus();
+            boardCanvas.focus({preventScroll:true});
 
             render();
 
@@ -1789,7 +1789,7 @@ export function init(container) {
 
 
     container.addEventListener(
-        "mouseleave",
+        "gameclose",
         () => {
             hovered = false;
 

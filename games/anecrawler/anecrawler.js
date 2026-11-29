@@ -59,7 +59,7 @@ export function init(container){
     let profile = loadProfile();
     let session = newSession();
 
-    let hovered = touch;
+    let hovered = false;
     let paused = false;
     let summaryOpen = false;
     let frameId = 0;
@@ -780,7 +780,7 @@ export function init(container){
     }
 
 
-    root.addEventListener("mouseenter", () => {
+    container.addEventListener("gameopen", () => {
 
         hovered = true;
 
@@ -791,9 +791,9 @@ export function init(container){
 
     });
 
-    root.addEventListener("mouseleave", () => {
+    container.addEventListener("gameclose", () => {
 
-        hovered = touch;
+        hovered = false;
 
     });
 

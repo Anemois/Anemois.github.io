@@ -9,7 +9,9 @@ export function spawnOrb(flight){
 
     const {random, field, orbit} = flight;
     const roll = random();
-    const tier = field.earned >= SHELLS[2].at && roll < 0.19 ? 2
+    const tier = field.earned >= SHELLS[4].at && roll < 0.06 ? 4
+        : field.earned >= SHELLS[3].at && roll < 0.12 ? 3
+        : field.earned >= SHELLS[2].at && roll < 0.19 ? 2
         : field.earned >= SHELLS[1].at && roll < 0.55 ? 1 : 0;
     const shell = SHELLS[tier];
     const hp = orbit.shell + shell.layers;

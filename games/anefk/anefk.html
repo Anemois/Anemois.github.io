@@ -6,8 +6,12 @@
     <div class="anefk-content" inert>
         <nav class="af-nav" aria-label="Seeker fields">
             <div class="af-tabs"></div>
-            <button class="af-chart"><span aria-hidden="true">✧</span> Constellation</button>
+            <div class="af-destinations">
+                <button class="af-port">Expedition</button>
+                <button class="af-chart"><span aria-hidden="true">✧</span> Constellation</button>
+            </div>
         </nav>
+        <button class="af-away" hidden></button>
         <div class="af-layout">
             <section class="af-stage">
                 <header class="af-stage-head">
@@ -30,6 +34,27 @@
                         <progress class="af-progress" max="1" value="0"></progress>
                         <span class="af-goal"></span>
                     </div>
+                </section>
+                <section class="af-expedition" hidden>
+                    <small class="af-log-sector"></small>
+                    <h3 class="af-log-name"></h3>
+                    <progress class="af-route" max="1" value="0" aria-label="Survey progress"></progress>
+                    <span class="af-arrival"></span>
+                    <div class="af-orders"><button data-order="survey">Survey</button><button data-order="salvage">Salvage</button></div>
+                    <p class="af-salvage"></p>
+                    <section class="af-contract">
+                        <small>Guardian bounty</small>
+                        <strong class="af-target"></strong>
+                        <p class="af-intel"></p>
+                        <button class="af-engage"></button>
+                    </section>
+                    <details><summary>Field commissions</summary>
+                        <p class="af-commission"></p>
+                        <button class="af-deliver"></button>
+                    </details>
+                    <details><summary>Engineering</summary><div class="af-plans"></div></details>
+                    <details class="af-relics" hidden><summary>Equip a relic</summary><div class="af-gear"></div></details>
+                    <button class="af-field-return">Back to upgrades</button>
                 </section>
                 <section class="af-prestige" hidden>
                     <h3>Prestige</h3>

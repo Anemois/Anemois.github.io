@@ -20,8 +20,7 @@
     transition:color 0.2s ease;
 }
 
-.anecrawler:hover .anecrawler-title,
-.game-slot.focused .anecrawler .anecrawler-title {
+.game-slot.is-open .anecrawler .anecrawler-title {
     color:white;
 }
 
@@ -53,8 +52,7 @@
         opacity 0.2s ease;
 }
 
-.anecrawler:hover .anecrawler-content,
-.game-slot.focused .anecrawler .anecrawler-content {
+.game-slot.is-open .anecrawler .anecrawler-content {
     max-height:760px;
     margin-top:24px;
     opacity:1;
@@ -853,8 +851,7 @@
         max-height:460px;
     }
 
-    .anecrawler:hover .anecrawler-content,
-    .game-slot.focused .anecrawler .anecrawler-content {
+    .game-slot.is-open .anecrawler .anecrawler-content {
         max-height:1400px;
     }
 

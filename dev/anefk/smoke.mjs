@@ -1,6 +1,8 @@
 // Run with node dev/anefk/smoke.mjs. Pacing assumes prompt purchases and no manual dashes.
 import assert from "node:assert/strict";
-import {ORBITS, UPGRADES, STAR_COST, buy, cost, openOrbit, prestigeGain, speed} from "../../games/anefk/orbits.js";
+import {ORBITS, UPGRADES, STAR_COST, buy, cost, openOrbit, prestigeGain, speed, yieldBonus, dashCooldown} from "../../games/anefk/orbits.js";
+import {BLUEPRINTS, LAUNCH, commission, fillCommission, idleRate, launchStation, research, researchCost, sector, sectorAt, settleAway, voyage} from "../../games/anefk/expedition.js";
+import {beginHunt, claimHunt, crossPulse, huntPhase, moveGuardian, strikeGuardian} from "../../games/anefk/guardians.js";
 import {advance, createFlight, dash} from "../../games/anefk/seekers.js";
 import {ascend, decodeSave, encodeSave, loadSave, newSave, writeSave} from "../../games/anefk/save.js";
 import {spawnOrb} from "../../games/anefk/orbs.js";
@@ -194,3 +196,145 @@ for(const seed of [11, 29, 53]){
 }
 
 console.log("AneFK flight, upgrades, discoveries, prestige, saves and pacing passed.");
+
+
+// A returning fleet settles a month in one pass, including orbits unlocked while away.
+{
+
+    const one = newSave();
+    const daily = newSave();
+    const day = 86400;
+    const rate = idleRate(one, ORBITS[0]);
+    settleAway(one, 28 * day);
+
+    for(let i = 0; i < 28; i++)
+        settleAway(daily, day);
+
+    for(const orbit of ORBITS)
+        assert.ok(Math.abs(one.fields[orbit.id].balance - daily.fields[orbit.id].balance) < 1e-6);
+
+    assert.ok(one.fields.violet.earned > 0);
+    assert.ok(Math.abs(one.station.travel - (28 * day - LAUNCH / rate)) < 1e-6);
+    assert.ok(Math.abs(daily.station.alloy - one.station.alloy) < 1e-6);
+    assert.equal(one.station.tickets, 8);
+    assert.equal(sector(sectorAt(one.station.travel)).name, "Meridian Gate");
+    settleAway(one, LAUNCH / rate + 1);
+    assert.equal(sector(sectorAt(one.station.travel)).name, "Far Harbour");
+    settleAway(one, 7 * day);
+    assert.equal(sector(sectorAt(one.station.travel)).name, "Deep space 1");
+
+    const slower = newSave();
+    slower.station.launched = true;
+    slower.station.order = "salvage";
+    voyage(slower.station, 3600);
+    const scout = newSave();
+    scout.station.launched = true;
+    voyage(scout.station, 3600);
+    assert.equal(slower.station.travel, 2160);
+    assert.ok(slower.station.alloy > scout.station.alloy);
+
+    const s = one.station;
+    const field = one.fields.white;
+    const oldSpeed = speed(field, one.stars);
+    field.drive = 8;
+    assert.ok(buy(one, 0, UPGRADES[0]), "old maximum can still be upgraded");
+    assert.ok(speed(field, one.stars) > oldSpeed);
+    assert.ok(buy(one, 0, UPGRADES[3]) && buy(one, 0, UPGRADES[4]));
+    assert.ok(dashCooldown(field, s) < 4 && yieldBonus(field, s) > 1);
+    assert.equal(research(newSave().station, BLUEPRINTS[2]), false);
+    const before = idleRate(one, ORBITS[0]);
+    assert.ok(research(s, BLUEPRINTS[2]));
+    assert.ok(idleRate(one, ORBITS[0]) > before);
+    const beam = researchCost(s, BLUEPRINTS[2]);
+    assert.ok(beam > BLUEPRINTS[2].base);
+
+    const cargo = commission(s, ORBITS[0]);
+    const balance = field.balance;
+    assert.equal(fillCommission(one, ORBITS[0]), cargo.reward);
+    assert.equal(field.balance, balance - cargo.price);
+    for(let i = 1; i < cargo.chains; i++)
+        assert.equal(fillCommission(one, ORBITS[0], true), 0);
+
+    assert.equal(fillCommission(one, ORBITS[0], true), cargo.reward);
+    assert.equal(s.tickets, 6);
+    assert.deepEqual((await decodeSave(await encodeSave(one))).station, s);
+    assert.deepEqual(ascend(one).station, s);
+    console.log("A month settled in one step agrees with 28 daily check-ins. Far Harbour opens at 28 survey days.");
+
+}
+
+
+{
+
+    const save = newSave();
+    Object.assign(save.fields.white, {earned: 900, balance: 770, drive: 2, pierce: 1});
+    const old = {version: 5, fields: save.fields, active: "white", stars: 0};
+    const loaded = await decodeSave(await encodeCode("anefk", old));
+    assert.equal(loaded.fields.white.drive, 2);
+    assert.equal(loaded.fields.white.balance, 770);
+
+    const s = save.station;
+    const encounter = () => createFlight(ORBITS[0], save.fields.white, random(15), s);
+    assert.equal(beginHunt(encounter(), s), false);
+    assert.ok(launchStation(save));
+    assert.equal(s.alloy, 8);
+    assert.equal(launchStation(save), false);
+    const f = encounter();
+    assert.ok(beginHunt(f, s));
+    while(!f.hunt.result){
+
+        advance(f, 1 / 60);
+        if(!f.cooldown)
+            dash(f, f.hunt.core.x, f.hunt.core.y);
+
+    }
+
+    assert.equal(f.hunt.result, "won");
+    assert.ok(claimHunt(s, f.hunt));
+    assert.equal(claimHunt(s, f.hunt), false);
+    const patrol = encounter();
+    assert.ok(beginHunt(patrol, s) && patrol.hunt.patrol, "patrols fill the time until the next bounty");
+    patrol.hunt.result = "won";
+    assert.ok(claimHunt(s, patrol.hunt));
+    assert.equal(s.patrols, 1);
+    assert.equal(s.cleared, 1);
+    assert.equal(claimHunt(s, patrol.hunt), false);
+    assert.equal(save.fields.white.balance, 770, "combat cannot mint orb harvests");
+    s.relic = "wake";
+    assert.equal(dashCooldown(save.fields.white, s), 3);
+    voyage(s, 900);
+    const leech = encounter();
+    assert.ok(beginHunt(leech, s));
+    leech.hunt.time = 4.5;
+    const health = leech.hunt.core.hp;
+    strikeGuardian(leech, true);
+    moveGuardian(leech.hunt, 1.6);
+    assert.ok(leech.hunt.core.hp < health && leech.hunt.core.hp < leech.hunt.hp);
+    assert.equal(huntPhase(leech.hunt), "Tracking");
+
+    leech.hunt.time = 8;
+    leech.hunt.pulse = {x: 0, y: 0, age: 1.2, radius: 60};
+    const seeker = {x: 60, y: 0};
+    assert.ok(crossPulse(leech, seeker, true) > 0);
+    assert.equal(crossPulse(leech, seeker, true), 0);
+    const other = {x: 60, y: 0};
+    crossPulse(leech, other, false);
+    assert.ok(other.through >= 1);
+    moveGuardian(leech.hunt, 45);
+    assert.equal(leech.hunt.result, "escaped");
+    assert.equal(claimHunt(s, leech.hunt), false);
+
+    s.cleared = 2;
+    voyage(s, 7200);
+    const comet = encounter();
+    beginHunt(comet, s);
+    comet.hunt.time = 4;
+    assert.equal(strikeGuardian(comet, true), 3 * (1 + save.fields.white.pierce + 3));
+
+    save.fields.white.earned = 1e6;
+    const shells = encounter();
+    const tiers = new Set(Array.from({length: 200}, () => spawnOrb(shells).tier));
+    assert.ok(tiers.has(3) && tiers.has(4));
+    console.log("Guardian phases, pulse counters, bounty claims, ship equipment and rare shells passed.");
+
+}

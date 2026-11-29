@@ -66,6 +66,7 @@ body {
     min-height:1000px;
 
     padding:30px;
+    padding-bottom:max(280px, calc(100svh - 64px));
 
     margin:0 auto;
 
@@ -225,18 +226,47 @@ body {
 .game-slot {
 
     position:relative;
-
+    z-index:0;
     min-width:0;
 
 }
 
 
-/* a clicked game stays open until you click outside it (see index.js) */
+/* Expanded bodies sit above the card list. The header's space stays in flow. */
+.game-slot.is-open:not(:fullscreen) {
+
+    height:var(--card-height);
+    z-index:2;
+
+}
+
+
+.game-slot.is-open:not(:fullscreen) > :first-child {
+
+    position:absolute;
+    inset:0 0 auto;
+
+}
+
+
+.game-slot.game-card:not(.is-open) > :first-child > [class$="-content"] {
+
+    display:none;
+
+}
+
+
+.game-slot.is-open:not(:fullscreen) > :first-child > [class$="-content"] {
+
+    max-height:max(240px, calc(100svh - 100px));
+    overflow:auto;
+
+}
+
 
 .game-slot.focused > :first-child {
 
     outline:1px solid #6b7280;
-
     outline-offset:-1px;
 
 }
@@ -255,13 +285,14 @@ body {
 
 /* ---------------- Full screen ---------------- */
 
+.game-toggle,
 .fullscreen-button {
 
     position:absolute;
 
     top:8px;
 
-    right:8px;
+    right:38px;
 
     z-index:5;
 
@@ -295,8 +326,14 @@ body {
 }
 
 
-.game-slot:hover .fullscreen-button,
-.game-slot.focused .fullscreen-button,
+.game-toggle {
+    right:8px;
+    opacity:1;
+    font:18px/1 Arial,sans-serif;
+}
+
+
+.game-slot.is-open .fullscreen-button,
 .fullscreen-button:focus-visible {
 
     opacity:1;
@@ -304,22 +341,12 @@ body {
 }
 
 
+.game-toggle:hover,
 .fullscreen-button:hover {
 
     background:#232323;
 
     color:white;
-
-}
-
-
-@media (hover:none) {
-
-    .fullscreen-button {
-
-        opacity:1;
-
-    }
 
 }
 
@@ -367,6 +394,13 @@ body {
 .game-slot:fullscreen > :first-child > [class$="-content"] {
 
     max-height:none !important;
+
+}
+
+
+.game-slot:fullscreen .game-toggle {
+
+    display:none;
 
 }
 

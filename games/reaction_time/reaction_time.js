@@ -10,11 +10,11 @@ export function init(container) {
 
     game.dataset.initialized = "true";
 
-    setupReactionTest(game);
+    setupReactionTest(game, container);
 }
 
 
-function setupReactionTest(game) {
+function setupReactionTest(game, container) {
 
     const clickBox =
         game.querySelector("#reaction-click");
@@ -61,7 +61,7 @@ function setupReactionTest(game) {
     });
 
 
-    game.addEventListener("mouseleave", () => {
+    container.addEventListener("gameclose", () => {
 
         if (state === "ready" || state === "go") {
             cancelTest();
@@ -134,11 +134,6 @@ function setupReactionTest(game) {
 
 
         setTimeout(() => {
-
-            if (!game.matches(":hover")) {
-                reset();
-                return;
-            }
 
             reset();
 

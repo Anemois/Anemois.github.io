@@ -1,5 +1,7 @@
 import {chamber, newPlayer, offerings, WEAPONS} from "./world.js";
 
+import {weave, OPPOSITE, doorwayLocked, nearby} from "./labyrinth.js";
+
 export const STEP = 1 / 60;
 const GRAVITY = 1580;
 const center = body => body.x + body.w / 2;
@@ -10,11 +12,106 @@ const overlaps = (a,b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h 
 
 export function createRun(seed, count = 1){
 
-    return {
-        seed: seed >>> 0, room: 0, phase: "play", time: 0, enteredAt: 0, kills: 0, offers: [],
-        players: Array.from({length:count}, (_, slot) => newPlayer(slot)),
-        ...chamber(seed, 0, count), shots: [], events: []
+    const run = {
+        seed: seed >>> 0, phase:"play", time:0, enteredAt:0, kills:0, offers:[],
+        players:Array.from({length:count}, (_,slot) => newPlayer(slot)), shots:[], events:[], explored:0
     };
+    startWing(run,0);
+    return run;
+
+}
+
+
+function startWing(s, region){
+
+    s.nodes = weave(s.seed,region);
+    s.memory = {};
+    s.visited = [];
+    s.taken = [];
+    s.seals = 0;
+    s.region = region;
+    enter(s,0,null);
+
+}
+
+
+function enter(s, room, from){
+
+    s.room = room;
+    s.enteredAt = s.time;
+    s.arrival = (s.arrival || 0) + 1;
+    Object.assign(s,chamber(s.seed,s.region,s.nodes[room],s.players.length));
+    if(s.memory[room]){
+
+        const remaining = s.memory[room];
+        s.enemies = s.enemies.filter(e => remaining[e.id] > 0);
+        for(const e of s.enemies)
+            e.hp = Math.min(e.maxHp,remaining[e.id]);
+
+    }
+    if(!s.visited.includes(room)){
+
+        s.visited.push(room);
+        s.explored++;
+
+    }
+    const point = s.doors.find(d => d.dir === from) || {x:s.width/2,y:465};
+    s.shots = [];
+    for(const p of s.players){
+
+        p.safeX = p.x = clamp(point.x-p.w/2 + (p.slot ? 19 : -6), 10,s.width-p.w-10);
+        p.y = point.y-p.h;
+        // A pit returns to solid ground even after entering from the highest landing.
+        const ground = s.platforms.find(f => f.kind === "ground" && p.x >= f.x && p.x+p.w <= f.x+f.w);
+        p.safeY = (ground?.y || 465)-p.h;
+        p.vx = p.vy = p.dash = p.attack = p.buffer = p.coyote = 0;
+        p.grounded = true;
+        p.hurt = .65;
+
+    }
+
+}
+
+
+function interact(s, p){
+
+    const item = nearby(s,p);
+    if(!item)
+        return;
+    if(item.dir){
+
+        if(doorwayLocked(s,item))
+            return;
+        s.memory[s.room] = Object.fromEntries(s.enemies.map(e => [e.id,e.hp]));
+        enter(s,item.to,OPPOSITE[item.dir]);
+        return;
+
+    }
+    if(s.enemies.length)
+        return;
+    s.taken.push(s.room);
+    if(item.kind === "spring"){
+
+        for(const hero of s.players)
+            hero.hp = Math.min(hero.maxHp,hero.hp+4);
+        emit(s,"restore",p);
+        return;
+
+    }
+    if(item.kind === "seal")
+        s.seals++;
+    if(item.kind === "boss" && s.region === 2){
+
+        s.phase = "won";
+        return;
+
+    }
+    for(const hero of s.players)
+        hero.hp = Math.min(hero.maxHp,(hero.hp || 2)+1);
+    s.phase = "reward";
+    s.shots = [];
+    s.offers = s.players.map(hero => offerings(s.roomSeed,s.room,hero));
+    s.choices = s.players.map(() => null);
 
 }
 
@@ -63,8 +160,12 @@ function stepHero(s, p, input, dt){
     }
     if(input.jump)
         p.buffer = 0.14;
-    if(p.grounded)
+    if(p.grounded){
+
         p.coyote = 0.10;
+        p.airUsed = false;
+
+    }
     if(input.axis && !p.dash)
         p.face = input.axis;
 
@@ -75,7 +176,9 @@ function stepHero(s, p, input, dt){
         emit(s, "dash", p);
 
     }
-    if(p.buffer && p.coyote){
+    if(p.buffer && (p.coyote || (p.airStep && !p.airUsed))){
+
+        p.airUsed = !p.coyote;
 
         p.vy = -640;
         p.grounded = false;
@@ -84,7 +187,9 @@ function stepHero(s, p, input, dt){
 
     }
 
-    p.vx = p.dash ? p.face * 570 : (input.axis || 0) * 255;
+    if(input.jumpHeld === false && p.vy < -320)
+        p.vy = -320;
+    p.vx = p.dash ? p.face * 650 : (input.axis || 0) * 295;
     p.x = clamp(p.x + p.vx * dt, 0, s.width - p.w);
     const bottom = p.y + p.h;
     p.vy = p.dash ? 0 : p.vy + GRAVITY * dt;
@@ -118,6 +223,37 @@ function stepHero(s, p, input, dt){
 
     }
 
+    // Meeting the blade on its active frames earns an immediate second dash.
+    if(p.dash > 0){
+
+        for(const e of s.enemies){
+
+            if(e.hp <= 0 || e.mode !== "strike" || !overlaps(p,e))
+                continue;
+            e.mode = "recover";
+            e.timer = .85;
+            e.y = e.floor-e.h-(e.kind === "moth" ? 47 : 0);
+            p.dashCd = 0;
+            e.hp -= 2 + p.power;
+            p.ripostes = (p.ripostes + 1) % 3;
+            if(!p.ripostes && p.hp < p.maxHp){
+
+                p.hp++;
+                emit(s,"restore",p);
+
+            }
+            e.hit = .18;
+            emit(s,"counter",p);
+            if(e.hp <= 0){
+
+                s.kills++;
+                emit(s,"fall",e,{boss:e.boss});
+
+            }
+
+        }
+
+    }
     if(input.attack && !p.swingCd){
 
         const weapon = WEAPONS[p.weapon];
@@ -136,7 +272,9 @@ function stepHero(s, p, input, dt){
         if(e.hp <= 0 || p.struck.includes(e.id) || !overlaps(hitbox, e))
             continue;
         p.struck.push(e.id);
-        const amount = WEAPONS[p.weapon].power + p.power;
+        const fullDamage = WEAPONS[p.weapon].power + p.power;
+        const amount = !e.boss ? fullDamage :
+            e.mode === "recover" ? fullDamage+2 : Math.max(1,fullDamage-1);
         e.hp -= amount;
         e.hit = 0.12;
         emit(s, "hit", e, {amount, face:p.face});
@@ -152,10 +290,10 @@ function stepHero(s, p, input, dt){
 }
 
 
-function volley(s, e, target, count){
+function volley(s, e, count){
 
     const x = center(e), y = middle(e);
-    const angle = Math.atan2(middle(target) - y, center(target) - x);
+    const angle = Math.atan2(e.aimY-y,e.aimX-x);
     for(let i = 0; i < count; i++){
 
         const a = angle + (i - (count - 1) / 2) * 0.24;
@@ -191,6 +329,7 @@ function startWarning(e, target){
     e.face = center(target) >= center(e) ? 1 : -1;
     e.hitSlots = [];
     e.aimX = clamp(center(target), e.left + e.w / 2, e.right - e.w / 2);
+    e.aimY = middle(target);
     e.startX = e.x;
     e.marks = e.move === "cinders" ? [-120, 0, 120].map(offset => e.aimX + offset) : [];
 
@@ -203,6 +342,12 @@ function stepEnemy(s, e, alive, dt){
     const dx = center(target) - center(e);
     e.hit = Math.max(0, e.hit - dt);
     e.timer -= dt;
+    if(e.boss && !e.enraged && e.hp <= e.maxHp/2){
+
+        e.enraged = true;
+        emit(s,"enrage",e);
+
+    }
     if(e.echo > 0){
 
         e.echo -= dt;
@@ -247,9 +392,14 @@ function stepEnemy(s, e, alive, dt){
 
         }
         if(e.move === "volley")
-            volley(s, e, target, e.boss ? (e.hp < e.maxHp / 2 ? 7 : 5) : 1);
-        if(e.move === "slam")
-            shockwave(s, e);
+            volley(s, e, e.boss ? (e.hp < e.maxHp / 2 ? 7 : 5) : 1);
+        if(e.move === "slam"){
+
+            shockwave(s,e);
+            if(e.enraged && e.kind === "sexton")
+                e.echo = .39;
+
+        }
         emit(s, "strike", e);
 
     }
@@ -266,6 +416,8 @@ function stepEnemy(s, e, alive, dt){
         }
         if(e.timer <= 0){
 
+            if(e.move === "dive" && e.enraged)
+                shockwave(s,e);
             e.mode = "recover";
             e.timer = e.boss ? 0.66 : 0.70;
 
@@ -280,8 +432,12 @@ function stepEnemy(s, e, alive, dt){
     }
 
     e.x = clamp(e.x, e.left, e.right - e.w);
-    if(e.kind === "moth")
-        e.y = e.floor - e.h - 47 + 20 * Math.sin(s.time * 3 + e.phase);
+    if(e.kind === "moth"){
+
+        const height = clamp(target.y-29,e.floor-e.h-136,e.floor-e.h-23);
+        e.y += (height + 13*Math.sin(s.time*3+e.phase) - e.y) * Math.min(1,dt*3);
+
+    }
     if(e.mode !== "strike")
         return;
 
@@ -300,41 +456,13 @@ function stepEnemy(s, e, alive, dt){
 }
 
 
-function enterGate(s){
-
-    if(s.room === 8){
-
-        s.phase = "won";
-        return;
-
-    }
-    s.phase = "reward";
-    s.shots = [];
-    s.offers = s.players.map(p => offerings(s.seed, s.room, p));
-    s.choices = s.players.map(() => null);
-
-}
-
-
 export function advanceIfReady(s){
 
     if(s.phase !== "reward" || s.choices.some(choice => choice === null))
         return;
-
-    s.room++;
-    s.enteredAt = s.time;
-    Object.assign(s, chamber(s.seed, s.room, s.players.length));
-    s.shots = [];
     s.phase = "play";
-    for(const p of s.players){
-
-        const fresh = newPlayer(p.slot);
-        Object.assign(p, fresh, {
-            weapon:p.weapon, maxHp:p.maxHp, hp:Math.min(p.maxHp, (p.hp || 2) + 1),
-            power:p.power, haste:p.haste, recovery:p.recovery
-        });
-
-    }
+    if(s.nodes[s.room].kind === "boss")
+        startWing(s,s.region+1);
 
 }
 
@@ -352,6 +480,8 @@ export function choose(s, slot, key, room){
         p.hp = p.maxHp;
 
     }
+    else if(key === "step")
+        p.airStep = true;
     else if(key === "edge")
         p.power++;
     else if(key === "haste")
@@ -402,7 +532,12 @@ export function step(s, inputs, dt = STEP){
 
     if(s.players.every(p => !p.hp))
         s.phase = "lost";
-    else if(!s.enemies.length && alive.some(p => p.hp && Math.abs(center(p) - s.gate.x) < 48))
-        enterGate(s);
+    else{
+
+        const actor = alive.find(p => p.hp && inputs[p.slot]?.use && nearby(s,p));
+        if(actor)
+            interact(s,actor);
+
+    }
 
 }

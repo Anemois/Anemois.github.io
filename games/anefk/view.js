@@ -1,3 +1,4 @@
+import {huntPhase} from "./guardians.js";
 import {alpha, createFx} from "../../lib/fx.js";
 import {WIDTH, HEIGHT} from "./orbs.js";
 
@@ -62,7 +63,23 @@ function shell(ctx, orb, ink, glow){
     ctx.strokeStyle = alpha(ink, 0.76);
     ctx.lineWidth = 1;
 
-    if(tier === 2){
+    if(tier >= 3){
+
+        const sides = tier === 3 ? 6 : 10;
+        ctx.beginPath();
+
+        for(let i = 0; i < sides; i++){
+
+            const angle = i * TAU / sides;
+            const size = tier === 4 && i % 2 ? r * 0.62 : r;
+            ctx.lineTo(x + Math.cos(angle) * size, y + Math.sin(angle) * size);
+
+        }
+
+        ctx.closePath();
+
+    }
+    else if(tier === 2){
 
         ctx.beginPath();
         ctx.moveTo(x, y - r);
@@ -133,6 +150,59 @@ function ship(ctx, seeker, ink, glow){
     ctx.closePath();
     ctx.fill();
     ctx.restore();
+
+}
+
+
+function guardian(ctx, hunt){
+
+    const {x, y, hp, max, flash} = hunt.core;
+    const phase = huntPhase(hunt);
+    const pulse = hunt.pulse;
+
+    if(pulse){
+
+        ctx.save();
+        const warning = pulse.age < 0.8;
+        ctx.strokeStyle = alpha(hunt.colour, warning ? 0.9 : 0.62 * (1 - pulse.age / 4));
+        ctx.lineWidth = warning ? 1 : 3;
+        ctx.setLineDash(warning ? [3, 5] : []);
+        circle(ctx, pulse.x, pulse.y, warning ? 28 - 16 * pulse.age : Math.max(1, pulse.radius));
+        ctx.stroke();
+        ctx.restore();
+
+    }
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(hunt.time * (hunt.type + 1) * 0.5);
+    ctx.strokeStyle = hunt.colour;
+    ctx.fillStyle = flash > 0 ? "#ffffff" : hunt.colour;
+
+    for(let i = 0; i < 3 + hunt.type; i++){
+
+        ctx.rotate(TAU / (3 + hunt.type));
+        ctx.beginPath();
+        ctx.moveTo(6, -5);
+        ctx.lineTo(19, -9);
+        ctx.lineTo(14, 4);
+        ctx.closePath();
+        ctx.fill();
+
+    }
+
+    circle(ctx, 0, 0, 7);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.setLineDash(phase === "Shielded" ? [] : [3, 7]);
+    const glow = phase === "Repairing" || phase === "Flaring" ? 5 * Math.sin(hunt.time * 10) : 0;
+    circle(ctx, 0, 0, 23 + glow);
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = "#35404c";
+    ctx.fillRect(x - 22, y - 36, 44, 3);
+    ctx.fillStyle = hunt.colour;
+    ctx.fillRect(x - 22, y - 36, 44 * hp / max, 3);
 
 }
 
@@ -224,8 +294,14 @@ export function createView(canvas){
 
             }
 
-            for(const orb of flight.orbs)
-                shell(ctx, orb, ink, glow);
+            if(flight.hunt)
+                guardian(ctx, flight.hunt);
+            else{
+
+                for(const orb of flight.orbs)
+                    shell(ctx, orb, ink, glow);
+
+            }
 
             for(const seeker of flight.seekers)
                 ship(ctx, seeker, ink, glow);
@@ -239,7 +315,7 @@ export function createView(canvas){
     }
 
 
-    function hit(orb, seeker, reward, rushing, orbit){
+    function hit(orb, seeker, reward, rushing, orbit, damage = 0){
 
         const {x, y, r} = orb;
 
@@ -255,6 +331,9 @@ export function createView(canvas){
             fx.ring(x, y, r + 7, {colour: orbit.glow, width: 1});
 
         }
+
+        if(damage)
+            fx.text(x, y - 16, "−" + damage, {colour: GOLD, size: rushing ? 17 : 12, pop: rushing});
 
         if(rushing && seeker.hits > 1)
             fx.text(x, y + 17, seeker.hits + " chain", {colour: GOLD, size: 11});

@@ -74,15 +74,10 @@ const GAME_ROOT =
     );
 
 
-// what a game hears when the mouse leaves it (AneTAN uses pointer events)
-const LEAVE_EVENTS = [
-    "mouseleave",
-    "pointerleave"
-];
-
-
-// the game slot that was clicked, kept open until a click lands outside it
+// Hover previews a game. A click pins it until the player leaves or switches cards.
+let hovered = null;
 let focused = null;
+let open = null;
 
 
 document.addEventListener(
@@ -124,7 +119,7 @@ async function init(){
     games.classList.remove("loading");
     wrapper.classList.add("ready");
 
-    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("pointerdown", onPointerDown, true);
 
     for(const type of ["fullscreenchange", "webkitfullscreenchange"])
         document.addEventListener(type, updateFullscreenButtons);
@@ -180,12 +175,7 @@ async function loadGame(
 
     gameContainer.className =
         full ? "game-slot full" : "game-slot";
-
-
-    // registered before the game's own listeners, so it runs first
-    holdLeaveWhileFocused(
-        gameContainer
-    );
+    gameContainer.dataset.game = name;
 
 
     targetColumn.appendChild(
@@ -196,6 +186,7 @@ async function loadGame(
     try{
 
         await mountGame(name, gameContainer);
+        addCardControls(gameContainer, game.title);
         addFullscreenButton(gameContainer);
 
     }
@@ -353,129 +344,152 @@ function loadCSS(url){
 }
 
 
-/* ---------------- Focus ---------------- */
-// Games open while hovered: their CSS uses :hover and their scripts listen
-// for the mouse leaving. Clicking a game focuses it, so it stays open:
-//  - its slot gets the "focused" class, which each game's CSS treats like
-//    :hover (".game-slot.focused #game ..." next to "#game:hover ...")
-//  - the leave events of its card never reach the game, so its scripts go
-//    on as if the mouse were still there (keys keep working too)
-// A click outside unfocuses it; if the mouse is elsewhere by then, the game
-// gets the leave events it missed and closes as usual.
+/* ---------------- Cards ---------------- */
+
+function addCardControls(slot, title){
+
+    const card = slot.firstElementChild;
+    const header = card.firstElementChild;
+    const content = card.querySelector(':scope > [class$="-content"]');
+    const name = title ?? header.querySelector("h2").textContent.trim();
+
+    slot.classList.add("game-card");
+    content.inert = true;
+    content.id ||= slot.dataset.game + "-panel";
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "game-toggle";
+    toggle.textContent = "+";
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-controls", content.id);
+    toggle.setAttribute("aria-label", `Toggle ${name} card`);
+    slot.appendChild(toggle);
+
+    slot.addEventListener("pointerenter", event => {
+
+        if(event.pointerType !== "touch"){
+
+            hovered = slot;
+            updateOpen();
+
+        }
+
+    });
+    slot.addEventListener("pointerleave", () => {
+
+        if(hovered === slot){
+
+            hovered = null;
+            updateOpen();
+
+        }
+
+    });
+    toggle.addEventListener("keydown", event => event.stopPropagation());
+    toggle.addEventListener("click", () => {
+
+        if(focused === slot){
+
+            hovered = null;
+            setFocus(null);
+
+        }
+        else
+            setFocus(slot);
+
+    });
+
+    // Header wrapping and changing scores can resize the card at any time.
+    new ResizeObserver(() => {
+
+        if(open === slot && fullscreenElement() !== slot)
+            measureCard(slot);
+
+    }).observe(header);
+
+}
+
+
+function measureCard(slot){
+
+    const card = slot.firstElementChild;
+    const style = getComputedStyle(card);
+    const frame = ["paddingTop","paddingBottom","borderTopWidth","borderBottomWidth"];
+    const height = frame.reduce((sum,key) => sum+parseFloat(style[key]), card.firstElementChild.getBoundingClientRect().height);
+    slot.style.setProperty("--card-height", `${Math.max(height,parseFloat(style.minHeight) || 0)}px`);
+
+}
 
 
 function onPointerDown(event){
 
-    const slot =
-        event.target.closest?.(
-            ".game-slot"
-        ) ?? null;
+    if(event.button !== 0 || event.target.closest(".game-toggle,.fullscreen-button"))
+        return;
 
+    const slot = event.target.closest(".game-card");
+    if(!slot)
+        hovered = null;
 
-    if(slot !== focused){
-
-        setFocus(
-            slot
-        );
-
-    }
+    setFocus(slot);
 
 }
 
 
 function setFocus(slot){
 
-    const previous =
-        focused;
+    if(slot !== focused){
 
+        if(focused){
 
-    focused =
-        slot;
+            focused.classList.remove("focused");
+            focused.querySelector(".game-toggle").textContent = "+";
 
+        }
+        focused = slot;
+        if(focused){
 
-    previous?.classList.remove(
-        "focused"
-    );
-
-
-    slot?.classList.add(
-        "focused"
-    );
-
-
-    if(
-        previous
-        && !previous.matches(":hover")
-    ){
-
-        sendLeave(
-            previous
-        );
-
-    }
-
-}
-
-
-// Only the card's own leave events are held back (the slot and the game's
-// root element): leaving a canvas or a button inside it still counts.
-function holdLeaveWhileFocused(slot){
-
-    for(const type of LEAVE_EVENTS){
-
-        slot.addEventListener(
-            type,
-            event => {
-
-                const card =
-                    event.target === slot
-                    || event.target === slot.firstElementChild;
-
-
-                if(
-                    slot === focused
-                    && card
-                    && event.isTrusted
-                ){
-
-                    event.stopImmediatePropagation();
-
-                }
-
-            },
-            true
-        );
-
-    }
-
-}
-
-
-// games listen on the slot or on their root element, so both get them
-function sendLeave(slot){
-
-    for(const target of [slot, slot.firstElementChild]){
-
-        if(!target){
-
-            continue;
+            focused.classList.add("focused");
+            focused.querySelector(".game-toggle").textContent = "−";
 
         }
 
+    }
+    updateOpen();
 
-        target.dispatchEvent(
-            new MouseEvent("mouseleave")
-        );
+}
 
 
-        target.dispatchEvent(
-            new PointerEvent(
-                "pointerleave",
-                {pointerType: "mouse"}
-            )
-        );
+function updateOpen(){
+
+    const next = fullscreenElement()?.closest(".game-card") ?? focused ?? hovered;
+    if(next === open)
+        return;
+
+    if(open)
+        showCard(open, false);
+
+    open = next;
+    if(open){
+
+        // First record the in-flow height, then float the expanded card.
+        measureCard(open);
+        showCard(open, true);
 
     }
+
+}
+
+
+function showCard(slot, expanded){
+
+    const card = slot.firstElementChild;
+    const content = card.querySelector(':scope > [class$="-content"]');
+    const toggle = slot.querySelector(".game-toggle");
+    slot.classList.toggle("is-open", expanded);
+    toggle.setAttribute("aria-expanded", String(expanded));
+    content.inert = !expanded;
+    slot.dispatchEvent(new Event(expanded ? "gameopen" : "gameclose"));
 
 }
 
@@ -540,6 +554,8 @@ function addFullscreenButton(slot){
 
     }
 
+
+    button.addEventListener("keydown", event => event.stopPropagation());
 
     button.addEventListener(
         "click",
@@ -612,18 +628,13 @@ function updateFullscreenButtons(){
     }
 
 
-    // left full screen with the mouse elsewhere: close like a normal click outside
-    const slot =
-        fullscreenElement();
+    const slot = fullscreenElement()?.closest(".game-card");
 
 
-    if(slot){
-
-        setFocus(
-            slot
-        );
-
-    }
+    if(slot)
+        setFocus(slot);
+    else
+        updateOpen();
 
 }
 

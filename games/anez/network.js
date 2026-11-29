@@ -1,7 +1,7 @@
 import {SERVER_URL} from "../anecrawler/net/config.js";
 import {hostRoom, joinRoom} from "../anecrawler/net/relay.js";
 
-const TAG = "anez-1";
+const TAG = "anez-labyrinth-2";
 
 // Only an AneZ handshake admits the second pilgrim. Both games share the relay.
 export function createNetwork(hooks){

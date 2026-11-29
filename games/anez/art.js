@@ -1,452 +1,289 @@
-// All three districts share the same stonework. Their sky, glass and vegetation age differently.
-const PALETTES = [
-    { sky: ['#071623', '#20424b', '#71837a'], haze: '#9ab5a5', moon: '#d9e6bc', far: '#38565c', city: '#27424b', ruin: '#1b323c', edge: '#426262', stone: '#14292e', trim: '#788b76', glass: '#aec9a2', accent: '#dca982', flower: '#bacb9b' },
-    { sky: ['#181829', '#49374d', '#937071'], haze: '#d2a8aa', moon: '#efcfab', far: '#624d60', city: '#413748', ruin: '#302a3c', edge: '#695666', stone: '#282331', trim: '#947b86', glass: '#d8adb5', accent: '#e5ad85', flower: '#d8849c' },
-    { sky: ['#211b25', '#644448', '#be8266'], haze: '#e8b697', moon: '#f4ddb1', far: '#775454', city: '#513d43', ruin: '#3a2e36', edge: '#796162', stone: '#2c272e', trim: '#b09276', glass: '#f0c08c', accent: '#f4ba7c', flower: '#e8af80' }
+// A limited ink palette keeps moving figures distinct from the printed scenery.
+const INK = '#101615';
+const COAL = '#27312f';
+const PAPER = '#eeeae0';
+const BONE = '#cdcbbd';
+const VERMILION = '#ff5039';
+const REGIONS = [
+    {wall:'#9da99c', light:'#ced1b9', mist:'#88988c', far:'#77877d', mid:'#647770', near:'#41564f', scar:'#936958'},
+    {wall:'#8897a0', light:'#c4cbc8', mist:'#778994', far:'#697c86', mid:'#566b74', near:'#384d56', scar:'#94665e'},
+    {wall:'#b4a89a', light:'#d7cbb5', mist:'#a49589', far:'#94887e', mid:'#7b726e', near:'#524c4a', scar:'#a56250'}
 ];
-const TILE = 1152;
+const WIDTH = 1120;
 const HEIGHT = 540;
 const paths = new Map();
-const scenes = new Map();
 
 
-function shape(ctx, data, fill, stroke, width = 1) {
+function path(ctx, data, fill, stroke, width = 1) {
 
-    let path = paths.get(data);
-    if(!path) {
+    let p = paths.get(data);
+    if(!p) {
 
-        path = new Path2D(data);
-        paths.set(data, path);
+        p = new Path2D(data);
+        paths.set(data, p);
 
     }
     if(fill) {
 
         ctx.fillStyle = fill;
-        ctx.fill(path);
+        ctx.fill(p);
 
     }
     if(stroke) {
 
         ctx.strokeStyle = stroke;
         ctx.lineWidth = width;
-        ctx.stroke(path);
+        ctx.stroke(p);
 
     }
 
 }
 
 
-function oval(ctx, x, y, rx, ry, color) {
+function rect(ctx, x, y, w, h, color) {
+
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+
+}
+
+
+function disk(ctx, x, y, radius, color) {
 
     ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI);
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fillStyle = color;
     ctx.fill();
 
 }
 
 
-function line(ctx, x, y, ex, ey, color, weight = 1) {
+function line(ctx, x, y, ex, ey, color, width = 1) {
 
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(ex, ey);
-    ctx.lineWidth = weight;
     ctx.strokeStyle = color;
+    ctx.lineWidth = width;
     ctx.stroke();
 
 }
 
 
-function random(seed, index) {
+function noise(seed, i) {
 
-    let n = Math.imul((seed | 0) ^ Math.imul(index + 1, 374761393), 668265263);
-    n = Math.imul(n ^ (n >>> 13), 1274126177);
-    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-
-}
-
-
-function glow(ctx, x, y, radius, center, edge) {
-
-    const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
-    g.addColorStop(0, center);
-    g.addColorStop(1, edge);
-    ctx.fillStyle = g;
-    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    let n = Math.imul((seed | 0) ^ Math.imul(i + 1, 374761393), 668265263);
+    n = Math.imul(n ^ n >>> 13, 1274126177);
+    return ((n ^ n >>> 16) >>> 0) / 4294967296;
 
 }
 
 
-function sky(ctx, p, region, seed) {
+// The cylinder and its missing wall show the full depth of a ventilation shaft.
+function shaft(ctx, p) {
 
-    const grad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    p.sky.forEach((color, i) => grad.addColorStop(i / 2, color));
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, TILE, HEIGHT);
-    for(let i = 0; i < 120; i++) {
+    path(ctx, 'M-150 -80H12V490H-150ZM39 -80H53V490H39ZM281 -80H432L400 511H270Z', p.mid);
+    path(ctx, 'M132 -80H229L192 451L75 475Z', p.light);
+    path(ctx, 'M285 15H417L414 29H282ZM281 107H409L407 118H281ZM275 264H398L395 275H275Z', p.far);
+    path(ctx, 'M-18 193H78L77 202H-18ZM-20 205H61L15 252H3L44 214H-20Z', p.near);
+    for(let j = 0; j < 5; j++) rect(ctx, 325 + j * 11, 58, 5, 17, p.near);
+    line(ctx, 246, -40, 203, 404, p.mid, 1.4);
 
-        const x = random(seed, i) * TILE;
-        const y = random(seed + 5, i) * 265;
-        const size = random(seed + 11, i);
-        ctx.globalAlpha = .2 + size * .45;
-        oval(ctx, x, y, size + .25, size + .25, p.moon);
-        if(i % 15 === 0) {
+}
 
-            line(ctx, x - 3, y, x + 3, y, p.moon, .6);
-            line(ctx, x, y - 4, x, y + 4, p.moon, .7);
 
-        }
+// A fractured steel span hangs from two spars. The empty lower triangle stays open.
+function span(ctx, p) {
+
+    path(ctx, 'M-340 189L166 42L165 59L-340 213ZM207 32L530 -62L530 -45L212 48Z', p.near);
+    path(ctx, 'M-310 208L-280 201L-243 229L-232 187L-218 184L-239 247ZM-158 164L-147 160L-114 187L-94 144L-81 140L-108 205ZM-25 129L-12 123L17 150L37 106L49 103L21 169ZM68 98L131 79L126 92L76 106Z', p.mid);
+    path(ctx, 'M-147 -80H-126L-118 490H-144ZM285 -80H311L280 488H264Z', p.far);
+    line(ctx, -137, -40, 58, 72, p.mid, 3);
+    line(ctx, 301, -65, 130, 54, p.mid, 3);
+    path(ctx, 'M-131 222L-70 198L-66 201L-115 228L-119 269Z', p.near);
+    rect(ctx, 75, 59, 31, 3, p.scar);
+
+}
+
+
+function stair(ctx, p) {
+
+    ctx.save();
+    ctx.translate(-266, 351);
+    for(let i = 0; i < 11; i++) {
+
+        const x = i * 57, y = -i * 29;
+        rect(ctx, x, y, 57.5, 224 + i * 29, p.mid);
+        rect(ctx, x, y, 45, 2, p.light);
+        if(i % 3 === 1) rect(ctx, x + 9, y + 22, 6, 51, p.far);
 
     }
-    ctx.globalAlpha = 1;
+    path(ctx, 'M0 106L628 -210V-140L0 167Z', p.far);
+    ctx.restore();
+    line(ctx, -213, 281, 339, -1, p.near, 2.3);
+    for(let j = 0; j < 6; j++) {
+
+        const x = -196 + j * 106, y = 274 - j * 54;
+        line(ctx, x, y, x, y + 33, p.near, 2.3);
+
+    }
+
+}
+
+
+// Concentric broken rings leave a large, quiet aperture in the concrete.
+function vault(ctx, p) {
+
     ctx.save();
-    ctx.translate(773 + random(seed, 3) * 34, 94 + region * 4);
-    glow(ctx, 0, 0, 148, p.moon + '48', p.moon + '00');
-    oval(ctx, 0, 0, 39, 39, p.moon);
+    ctx.translate(81, 190);
+    disk(ctx, 0, 0, 194, p.mid);
+    disk(ctx, 0, 0, 170, p.wall);
+    disk(ctx, 0, 0, 149, p.far);
+    disk(ctx, 0, 0, 142, p.light);
     ctx.beginPath();
-    ctx.arc(0, 0, 39, 0, Math.PI * 2);
+    ctx.arc(0, 0, 142, 0, 2 * Math.PI);
     ctx.clip();
-    shape(ctx, 'M-41 -13Q-29 -6 -17 -22Q-8 -31 1 -23Q0 -13 -12 -10T-26 8Q-31 19 -40 14ZM5 11Q11 -1 24 -3Q21 7 35 14Q17 22 12 32Q4 25 5 11Z', p.far + '26');
-    for(let i = 0; i < 34; i++) {
+    path(ctx, 'M-183 39L179 -129V-112L-183 61ZM-170 97L160 -52V-46L-170 106Z', p.mist);
+    path(ctx, 'M83 -180H106L82 167H69ZM-76 163L14 -180H52L-44 167Z', p.wall);
+    ctx.restore();
+    path(ctx, 'M-96 70L-66 83L-62 78L-90 62ZM202 312L222 330L229 324L210 304ZM198 44L215 16L225 22L205 49Z', p.wall);
+    path(ctx, 'M-108 231L-121 342L-156 502H-63L-37 323ZM244 261L275 484H338L302 238Z', p.mid);
 
-        const x = random(seed + 7, i) * 84 - 42;
-        const y = random(seed + 8, i) * 84 - 42;
-        oval(ctx, x, y, 1 + random(seed + 9, i) * 3, .65, p.far + '36');
+}
+
+
+function shrine(ctx, p) {
+
+    // Two hewn slabs surround the hanging memorial tablet.
+    path(ctx, 'M-224 -90L-90 -73L-68 111L-96 305L-137 430L-160 477H-250ZM121 -77H257L291 473L211 439L172 330L137 231Z', p.mid);
+    path(ctx, 'M-84 -68L-58 47L-69 181L-93 311L-77 101ZM115 -70L133 82L145 187L127 133Z', p.light);
+    line(ctx, -15, -20, 16, 116, p.near, 2);
+    line(ctx, 58, -20, 31, 116, p.near, 2);
+    path(ctx, 'M9 112L37 107L44 218L26 247L14 230Z', p.near);
+    path(ctx, 'M21 131L27 124L34 176L25 184Z', p.light);
+    path(ctx, 'M0 300L92 299L125 319L-29 322ZM-44 331L133 326L152 353L-61 357Z', p.far);
+
+}
+
+
+function arena(ctx, p) {
+
+    // The turbines' crooked impeller vanes carry the same silhouette at any scale.
+    ctx.save();
+    ctx.translate(70, 185);
+    disk(ctx, 0, 0, 178, p.far);
+    disk(ctx, 0, 0, 167, p.light);
+    for(let i = 0; i < 6; i++) {
+
+        ctx.rotate(Math.PI / 3);
+        path(ctx, 'M-1 -17Q-65 -71 -14 -154Q-30 -83 14 -29L20 -17Z', p.mid);
 
     }
+    disk(ctx, 0, 0, 20, p.near);
+    disk(ctx, -3, -3, 7, p.wall);
     ctx.restore();
-    ctx.save();
-    ctx.globalAlpha = .13;
-    for(let i = 0; i < 16; i++) {
+    path(ctx, 'M-205 290H330L320 304H-194ZM-187 321H296V329H-179Z', p.mid);
+    path(ctx, 'M-176 306H-149L-199 470H-229ZM262 305H284L321 470H289Z', p.far);
 
-        const x = random(seed + 13, i) * TILE;
-        const y = 76 + random(seed + 15, i) * 158;
+}
+
+
+function landing(ctx, p) {
+
+    path(ctx, 'M-185 -50H-155V365H-185ZM-146 -55H-138V365H-146ZM137 -55H160V365H137ZM181 -55H188V365H181Z', p.far);
+    for(const x of [-53, 75]) line(ctx, x, -50, x, 160, p.near, 2);
+    path(ctx, 'M-68 143H85L123 178H-104ZM-105 181H125V193H-105ZM-86 194L-81 203L-40 229H63L110 196H97L58 219H-36L-70 194Z', p.near);
+    path(ctx, 'M-47 149H55L77 168H-67Z', p.mid);
+    path(ctx, 'M-19 197H50L47 204H-21Z', p.scar);
+    line(ctx, -145, 333, 157, 309, p.mid, 3);
+    line(ctx, -144, 342, 157, 318, p.mid, 1.2);
+
+}
+
+
+const STRUCTURES = {shaft, span, stair, vault, shrine, arena, landing};
+const STRUCTURE_NAMES = Object.keys(STRUCTURES);
+
+
+function skyline(ctx, p, seed, index) {
+
+    const x = .15 + noise(seed, index + 1) * .66;
+    ctx.save();
+    ctx.translate(x * WIDTH, 0);
+    ctx.scale(noise(seed, index + 39) > .5 ? -1 : 1, 1);
+    // Pale shafts of light and broken pipes establish a separate depth plane.
+    path(ctx, 'M-179 -3H-42L-292 459L-431 459ZM10 -2H23L-219 451H-235Z', p.light);
+    path(ctx, 'M-540 349L-443 306L-414 306L-397 250L-359 247L-345 221L-303 218L-280 247L-255 252L-241 325L-136 347L-96 380L-44 385L12 417L108 416V499H-540Z', p.mist);
+    path(ctx, 'M273 422V226Q273 174 336 174H510V198H340Q301 198 301 229V422ZM319 424V244Q319 217 346 217H511V227H349Q330 227 330 247V424Z', p.far);
+    ctx.restore();
+
+}
+
+
+function colonnade(ctx, p, seed, i) {
+
+    ctx.save();
+    ctx.translate(110 + noise(seed, i + 124) * 650, 0);
+    if(noise(seed, i + 14) > .5) ctx.scale(-1, 1);
+    path(ctx, 'M-94 -20H-51L-62 59L-88 80L-77 146L-99 242L-93 305L-78 346L-92 372L-98 472L-125 480L-134 394L-121 277L-129 191L-108 113L-114 61Z', p.mid);
+    path(ctx, 'M-99 245L-103 323L-100 350L-95 328ZM-110 92L-94 69L-108 117Z', p.wall);
+    path(ctx, 'M-96 -1L-22 -1L-39 17L-72 27Z', p.near);
+    line(ctx, -71, 16, 91, -42, p.near, 2);
+    ctx.restore();
+
+}
+
+
+function layer(ctx, camera, speed, span, draw) {
+
+    const start = camera * speed;
+    const first = Math.floor(start / WIDTH);
+    const last = Math.floor((start + span) / WIDTH);
+    // Structures can cross a tile edge, so include both adjacent tiles.
+    for(let i = first - 1; i <= last + 1; i++) {
+
         ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(.45 + random(seed, i) * 1.5, .6);
-        shape(ctx, 'M-90 2Q-55 -2 -36 -8Q-9 -20 19 -11Q42 -5 87 -5Q63 0 27 1Q-24 8 -90 2Z', p.haze);
+        ctx.translate(i * WIDTH - start, 0);
+        draw(i);
         ctx.restore();
 
     }
-    ctx.restore();
 
 }
 
 
-// A lancet window with leaded lozenges and a small roundel, drawn in a 30 by 75 frame.
-function windowGlass(ctx, x, y, sx, sy, p, lit) {
-
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(sx, sy);
-    shape(ctx, 'M-15 73V24Q-14 12 0 0Q14 12 15 24V73Z', lit ? p.glass : p.city, p.edge, 1.8);
-    if(lit) {
-
-        shape(ctx, 'M-10 69V28Q-10 18 0 8Q10 18 10 28V69ZM0 9V70M-10 35L0 23L10 35L0 48ZM-10 59L0 48L10 59L0 71Z', null, p.ruin, 1.6);
-        oval(ctx, 0, 21, 3.1, 3.1, p.accent);
-
-    }
-    ctx.restore();
-
-}
-
-
-function roseWindow(ctx, x, y, radius, p) {
-
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(radius / 26, radius / 26);
-    oval(ctx, 0, 0, 27, 27, p.edge);
-    oval(ctx, 0, 0, 24, 24, p.ruin);
-    for(let i = 0; i < 8; i++) {
-
-        ctx.rotate(Math.PI / 4);
-        shape(ctx, 'M0 -6Q-8 -12 -5 -17Q-3 -22 0 -23Q7 -19 6 -15Q7 -11 0 -6Z', i % 2 ? p.glass : p.accent);
-        line(ctx, 0, -8, 0, -21, p.ruin, .9);
-
-    }
-    oval(ctx, 0, 0, 5.3, 5.3, p.moon);
-    ctx.restore();
-
-}
-
-
-function spire(ctx, x, base, size, p, near) {
-
-    ctx.save();
-    ctx.translate(x, base);
-    ctx.scale(size, size);
-    const body = near ? p.ruin : p.city;
-    shape(ctx, 'M-33 0L-30 -62L-25 -71V-125L-28 -130L-18 -144L-16 -158L-13 -151Q-6 -170 0 -205Q4 -170 14 -151L17 -160L19 -145L28 -130L25 -124V-69L31 -62L33 0Z', body);
-    shape(ctx, 'M0 -206Q-2 -170 -15 -140L-21 -131L0 -133ZM-26 -125H24L20 -121H-23ZM-30 -65H29L25 -61H-25Z', near ? p.edge : p.far);
-    line(ctx, 0, -204, 0, -218, body, 2);
-    line(ctx, -4, -213, 4, -213, body, 1.5);
-    for(let i = -1; i <= 1; i++) windowGlass(ctx, i * 12, -116, .25, .51, p, near || !i);
-    shape(ctx, 'M-22 -5V-46Q-15 -63 -7 -47V-5ZM6 -5V-46Q14 -63 21 -47V-5Z', near ? p.city : p.far);
-    ctx.restore();
-
-}
-
-
-function cemetery(ctx, p, seed, region) {
-
-    ctx.beginPath();
-    ctx.moveTo(0, HEIGHT);
-    for(let x = 0; x <= TILE; x += 16) {
-
-        const wave = Math.sin(x / TILE * 2 * Math.PI);
-        const ridge = Math.cos(x / TILE * 6 * Math.PI);
-        const jag = x === 0 || x === TILE ? 0 : random(seed, x) * 12;
-        ctx.lineTo(x, 239 + 37 * wave + 21 * ridge - jag);
-
-    }
-    ctx.lineTo(TILE, HEIGHT);
-    ctx.fillStyle = p.far;
-    ctx.fill();
-    for(let i = 0; i < 15; i++) {
-
-        const x = 40 + i * 76;
-        const base = 347 + Math.sin(i) * 16;
-        const size = .32 + random(seed, i) * .48;
-        ctx.fillStyle = p.city;
-        ctx.fillRect(x - 35, base - 47, 72, 130);
-        spire(ctx, x, base, size, p, false);
-
-    }
-    // The horizon dissolves into coloured fog under the distant roofs.
-    const mist = ctx.createLinearGradient(0, 235, 0, 438);
-    mist.addColorStop(0, p.haze + '00');
-    mist.addColorStop(.68, p.haze + '36');
-    mist.addColorStop(1, p.city);
-    ctx.fillStyle = mist;
-    ctx.fillRect(0, 235, TILE, 305);
-    ctx.save();
-    ctx.translate(region === 1 ? 303 : 473, 385);
-    shape(ctx, 'M-194 89V-46L-168 -70L-105 -61L-84 -84L-30 -87L0 -149L19 -107L31 -86L92 -79L104 -96L136 -74L166 -87L194 -54V89Z', p.ruin);
-    shape(ctx, 'M-167 -73L-113 -67L-83 -91L-36 -94L0 -153L34 -91L91 -84L103 -100L137 -79L166 -91L194 -59L194 -54L164 -85L135 -73L102 -92L91 -76L29 -82L0 -140L-29 -83L-83 -83L-106 -60L-166 -66L-194 -42L-194 -47Z', p.edge);
-    for(let i = -3; i <= 3; i++) {
-
-        if(i) windowGlass(ctx, i * 42, -44 - (3 - Math.abs(i)) * 7, .56, .98, p, i % 3 !== 0);
-
-    }
-    roseWindow(ctx, 0, -83, 17, p);
-    windowGlass(ctx, 0, -53, .85, 1.55, p, false);
-    spire(ctx, -130, 14, .8, p, true);
-    spire(ctx, 128, 14, .94, p, true);
-    spire(ctx, -54, 3, .56, p, true);
-    ctx.restore();
-
-}
-
-
-function arch(ctx, x, y, s, p, broken) {
-
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(s, s);
-    // The open centre is real negative space so the skyline shows through it.
-    const upright = 'M-61 173V-13L-64 -19L-60 -22V-35L-52 -52L-50 -76L-47 -54L-42 -47L-43 -33L-31 -24L-34 -17V173Z';
-    shape(ctx, upright, p.ruin, p.edge, 1.3);
-    shape(ctx, 'M-56 161V-19M-50 161V-25M-41 155V-19M-63 -18H-34M-61 -12H-34M-58 -32H-43', null, p.edge, 1.5);
-    if(!broken) {
-
-        ctx.save();
-        ctx.scale(-1, 1);
-        shape(ctx, upright, p.ruin, p.edge, 1.3);
-        shape(ctx, 'M-55 161V-18M-48 161V-26M-64 -17H-34M-61 -12H-34', null, p.edge, 1.5);
-        ctx.restore();
-        shape(ctx, 'M-54 -29Q-52 -80 0 -118Q51 -81 54 -29L39 -19Q38 -66 0 -99Q-38 -66 -39 -19Z', p.ruin, p.edge, 1.6);
-        shape(ctx, 'M-46 -26Q-44 -75 0 -109Q44 -74 46 -26M-48 -64L-37 -59M-27 -92L-21 -84M22 -93L16 -85M44 -66L35 -61', null, p.edge, 1.4);
-
-    } else {
-
-        shape(ctx, 'M-54 -31Q-53 -65 -30 -88L-23 -85L-17 -88L-19 -78L-15 -75Q-39 -48 -39 -20Z', p.ruin, p.edge, 1.6);
-
-    }
-    ctx.restore();
-
-}
-
-
-function bough(ctx, x, y, scale, p) {
-
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, Math.abs(scale));
-    shape(ctx, 'M-18 97Q3 59 -3 34Q-15 11 -12 -13Q-23 -29 -47 -34Q-27 -34 -17 -26L-31 -44Q-13 -31 -9 -25Q-1 -40 2 -70L7 -82Q3 -62 4 -51Q15 -60 24 -77L18 -59L37 -69Q24 -55 6 -46L-3 -20Q-7 -1 4 13Q21 1 30 -26L42 -44L35 -24L52 -29Q38 -19 33 -17L26 4L46 -7L65 -9L48 -3Q40 8 23 13Q8 20 9 42Q15 74 23 97Z', p.ruin);
-    shape(ctx, 'M-8 81Q8 48 0 29Q-10 6 -7 -14M9 14Q25 4 32 -16', null, p.edge, 1.1);
-    ctx.restore();
-
-}
-
-
-function shrine(ctx, x, ground, p) {
-
-    ctx.save();
-    ctx.translate(x, ground);
-    shape(ctx, 'M-23 1L-21 -6L-16 -8V-14L-12 -15V-54L-16 -56L-16 -60L-12 -62L-10 -70L0 -78L11 -69L12 -63L17 -59L16 -55L12 -54L13 -16L17 -14L18 -9L22 -6L24 1Z', p.ruin, p.edge, 1.4);
-    windowGlass(ctx, 0, -55, .61, .49, p, false);
-    shape(ctx, 'M-5 -34Q-7 -44 0 -46Q8 -46 7 -38Q7 -34 4 -33L4 -29L-1 -28L-4 -30Z', p.trim);
-    oval(ctx, -1.6, -37.5, 2, 1.6, p.ruin);
-    oval(ctx, 3.8, -38, 1.7, 1.5, p.ruin);
-    shape(ctx, 'M-16 -9Q-10 -13 -7 -20Q-7 -32 -10 -36M-9 -19Q-15 -22 -18 -30M-7 -23Q-1 -23 3 -30', null, p.trim, 1.4);
-    for(let i = 0; i < 5; i++) {
-
-        const dx = -13 + Math.sin(i * 2.4) * 5;
-        const dy = -16 - i * 3.4;
-        oval(ctx, dx, dy, 2, 1.6, p.flower);
-
-    }
-    ctx.restore();
-
-}
-
-
-function belfry(ctx, x, y, p, scale) {
-
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, scale);
-    shape(ctx, 'M-53 -22Q-28 -5 0 -14Q26 -8 51 -22M-50 -19Q-24 3 0 -9Q25 -1 49 -18M-47 -15Q-30 12 -4 -3', null, p.trim, .8);
-    line(ctx, 0, -14, 0, 29, p.edge, 1.5);
-    shape(ctx, 'M-2 29Q-5 23 0 23Q5 23 2 29Q12 31 12 44L15 52L19 55L18 58Q0 62 -19 58L-18 55L-14 51Q-12 44 -11 38Q-9 30 -2 29Z', p.edge, p.ruin, 1.6);
-    shape(ctx, 'M-9 45Q-10 33 -3 33L-6 48ZM-13 52Q0 55 13 52M-17 56Q0 59 17 56', null, p.trim, 1.4);
-    oval(ctx, 0, 61, 2.7, 4.4, p.trim);
-    ctx.restore();
-
-}
-
-
-function standard(ctx, x, y, p, mirror) {
-
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(mirror, 1);
-    shape(ctx, 'M0 -2Q18 3 40 -4Q38 26 34 34L36 48L31 45L31 60L23 54L20 70L14 59L9 66L9 49L5 53L7 33Q10 18 0 -2Z', '#855653', p.ruin, 1.6);
-    shape(ctx, 'M7 3Q22 8 36 0M13 8Q22 12 32 6M16 55L17 38M28 49Q25 45 29 32', null, p.trim, 1.1);
-    shape(ctx, 'M21 16L24 23L29 22L25 27L26 34L21 30L17 35L18 28L14 24L19 24Z', p.accent);
-    line(ctx, -4, -3, 43, -5, p.trim, 2);
-    ctx.restore();
-
-}
-
-
-function middle(ctx, p, seed, region) {
-
-    ctx.save();
-    ctx.globalAlpha = .86;
-    arch(ctx, 88, 327, 1.14, p, false);
-    arch(ctx, 238, 345, .95, p, true);
-    arch(ctx, 979, 346, 1.26, p, region === 2);
-    if(region === 0) {
-
-        shrine(ctx, 375, 409, p);
-        shrine(ctx, 792, 405, p);
-
-    } else if(region === 1) {
-
-        belfry(ctx, 88, 231, p, 1.02);
-        belfry(ctx, 979, 241, p, 1.15);
-
-    } else {
-
-        standard(ctx, 122, 284, p, -1);
-        standard(ctx, 931, 312, p, 1);
-
-    }
-    bough(ctx, 688, 373, -1, p);
-    bough(ctx, 846, 396, .66, p);
-    ctx.restore();
-    ctx.beginPath();
-    ctx.moveTo(0, 540);
-    for(let x = 0; x <= TILE; x += 24) ctx.lineTo(x, 404 + 12 * Math.sin(x / TILE * Math.PI * 4));
-    ctx.lineTo(TILE, 540);
-    ctx.fillStyle = p.ruin;
-    ctx.fill();
-    for(let i = 0; i < 42; i++) {
-
-        const x = 12 + i * 27;
-        const y = 411 + 12 * Math.sin(x / TILE * Math.PI * 4);
-        const h = 7 + random(seed, i) * 16;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate((random(seed + 3, i) - .5) * .36);
-        ctx.scale(h / 20, h / 20);
-        shape(ctx, i % 3 ? 'M-5 2V-13Q-5 -18 0 -21Q6 -18 6 -13V2Z' : 'M-3 2V-12H-9V-16H-3V-21H2V-16H8V-12H2V2Z', p.ruin);
-        ctx.restore();
-
-    }
-    const shade = ctx.createLinearGradient(0, 406, 0, 540);
-    shade.addColorStop(0, p.stone + '00');
-    shade.addColorStop(1, p.stone);
-    ctx.fillStyle = shade;
-    ctx.fillRect(0, 405, TILE, 135);
-
-}
-
-
-function makeLayer(paint, p, seed, region) {
-
-    const canvas = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(TILE, HEIGHT) : document.createElement('canvas');
-    canvas.width = TILE;
-    canvas.height = HEIGHT;
-    const ctx = canvas.getContext('2d');
-    paint(ctx, p, seed, region);
-    return canvas;
-
-}
-
-
-export function drawBackdrop(ctx, region, cameraX, time, width, height, seed = 1) {
-
-    const p = PALETTES[region] || PALETTES[0];
-    const key = region + '/' + seed;
-    let layers = scenes.get(key);
-    if(!layers) {
-
-        layers = [
-            makeLayer((g, palette, s, r) => sky(g, palette, r, s), p, seed, region),
-            makeLayer(cemetery, p, seed, region),
-            makeLayer(middle, p, seed, region)
-        ];
-        if(scenes.size >= 3) scenes.delete(scenes.keys().next().value);
-        scenes.set(key, layers);
-
-    }
+export function drawBackdrop(ctx, region, cameraX, time, width, height, seed = 1, layout = '') {
+
+    const p = REGIONS[region] || REGIONS[0];
+    const span = width * HEIGHT / height;
+    const design = STRUCTURES[layout] || STRUCTURES[STRUCTURE_NAMES[Math.floor(noise(seed, region) * STRUCTURE_NAMES.length)]];
     ctx.save();
     ctx.scale(height / HEIGHT, height / HEIGHT);
-    const span = width * HEIGHT / height;
-    const parallax = [.045, .19, .41];
-    layers.forEach((layer, i) => {
+    rect(ctx, 0, 0, span, HEIGHT, p.wall);
+    layer(ctx, cameraX, .12, span, i => skyline(ctx, p, seed, i));
+    layer(ctx, cameraX, .28, span, i => {
 
-        const offset = ((cameraX * parallax[i] % TILE) + TILE) % TILE;
-        for(let x = -offset; x < span; x += TILE) ctx.drawImage(layer, x, 0);
+        ctx.translate(285 + noise(seed, i + 8) * 410, 5 + noise(seed, i + 11) * 55);
+        const scale = .92 + noise(seed, i + 17) * .42;
+        ctx.scale(noise(seed, i + 18) > .5 ? -scale : scale, scale);
+        design(ctx, p);
 
     });
-    for(let i = 0; i < 28; i++) {
+    layer(ctx, cameraX, .43, span, i => colonnade(ctx, p, seed, i));
+    // Sparse printed grit across the scene, with a few slowly falling scraps.
+    for(let i = 0; i < 66; i++) {
 
-        const x = ((random(seed, i) * span + Math.sin(time * .42 + i) * 18 - cameraX * .56) % span + span) % span;
-        const y = 145 + random(seed + 6, i) * 270 + Math.sin(time * .64 + i * 2.3) * 10;
-        ctx.globalAlpha = .3 + .3 * (Math.sin(time * 1.2 + i) + 1);
-        oval(ctx, x, y, i % 4 ? .8 : 1.5, i % 4 ? .8 : 1.5, p.moon);
+        const x = (noise(seed, i) * 1800 - cameraX * .17) % span;
+        const y = 12 + noise(seed + 37, i) * 427;
+        const dx = x < 0 ? x + span : x;
+        rect(ctx, dx, y, 1 + noise(seed + 6, i) * 2.3, .85, p.far);
 
     }
-    ctx.restore();
+    for(let i = 0; i < 10; i++) {
 
-}
-
-
-function weed(ctx, x, y, h, p, bloom) {
-
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(h / 16, h / 16);
-    shape(ctx, 'M-2 0Q-4 -9 -10 -13Q-2 -10 0 -3Q4 -12 2 -18Q7 -10 3 -1Q8 -9 14 -10Q8 -4 7 0Z', p.trim);
-    if(bloom) {
-
-        line(ctx, 0, -2, -4, -18, p.trim);
-        shape(ctx, 'M-4 -15Q-10 -16 -10 -21Q-6 -21 -4 -18Q-6 -23 -2 -26Q0 -21 -2 -18Q1 -20 4 -20Q2 -14 -4 -15Z', p.flower);
+        const x = (noise(seed + 12, i) * span - cameraX * .54 + Math.sin(time * .52 + i) * 9) % span;
+        const y = (noise(seed + 7, i) * 480 + time * (4 + i % 3)) % 465;
+        rect(ctx, x < 0 ? x + span : x, y, 1.1, i % 3 === 0 ? 3 : 1.4, p.light);
 
     }
     ctx.restore();
@@ -456,106 +293,81 @@ function weed(ctx, x, y, h, p, bloom) {
 
 export function drawPlatform(ctx, platform, region) {
 
-    const p = PALETTES[region] || PALETTES[0];
     const {x, y, w, h, kind} = platform;
-    const ledge = kind === 'ledge';
-    const lip = Math.min(h, ledge ? 7 : 10);
-    const key = Math.floor(x + y * 31);
+    const p = REGIONS[region] || REGIONS[0];
+    const seed = Math.round(x + 31 * y);
     ctx.save();
     ctx.translate(x, y);
-    if(ledge) {
+    ctx.fillStyle = INK;
+    if(kind === 'ledge') {
 
-        const depth = Math.min(27, Math.max(h, 17));
+        const d = Math.min(17, h);
         ctx.beginPath();
         ctx.moveTo(0, 0);
         ctx.lineTo(w, 0);
-        ctx.lineTo(w - 2, depth * .5);
-        for(let dx = w - 8; dx > 4; dx -= 13) ctx.lineTo(dx, depth * (.58 + .42 * random(key, dx | 0)));
-        ctx.lineTo(2, depth * .6);
+        ctx.lineTo(w - 3, d * .66);
+        ctx.lineTo(w * .72, d * .78);
+        ctx.lineTo(w * .66, d);
+        ctx.lineTo(8, d * .72);
         ctx.closePath();
-        ctx.fillStyle = p.stone;
         ctx.fill();
-        if(w > 65) {
-
-            ctx.save();
-            ctx.translate(w * .5, depth - 2);
-            shape(ctx, 'M-21 -6Q-10 0 -4 -1L0 11L4 -1Q10 0 21 -6L0 -4Z', p.edge);
-            shape(ctx, 'M-4 -4L0 -7L4 -4L0 2Z', p.trim);
-            ctx.restore();
-
-        }
+        rect(ctx, 7, d * .65, Math.min(w * .28, 33), 1.2, p.mid);
 
     } else {
 
-        ctx.fillStyle = p.stone;
-        ctx.fillRect(0, 0, w, h);
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, 0, w, h);
-        ctx.clip();
-        for(let row = 0; row * 19 < h; row++) {
+        rect(ctx, 0, 0, w, h, INK);
+        // A handful of diagonal fissures break up the solid foreground without obscuring the edge.
+        for(let j = 0; (j + 1) * 82 < w; j++) {
 
-            let dx = row % 2 ? -17 : -3;
-            let i = 0;
-            while(dx < w) {
-
-                const bw = 21 + Math.floor(random(key + row, i++) * 28);
-                const dy = 10 + row * 19;
-                ctx.fillStyle = row % 3 ? p.ruin + '85' : p.ruin;
-                ctx.fillRect(dx + 1, dy + 1, bw - 2, 16);
-                line(ctx, dx + 2, dy + 2, dx + bw - 4, dy + 2, p.edge + '55');
-                if(i % 4 === 0) line(ctx, dx + bw * .7, dy + 3, dx + bw * .58, dy + 8, p.stone);
-                dx += bw;
-
-            }
+            ctx.save();
+            ctx.translate(35 + j * 82 + 27 * noise(seed, j), 3 + noise(seed + 3, j) * 9);
+            const size = .6 + noise(seed + 5, j) * .4;
+            ctx.scale(size, size);
+            path(ctx, j % 2 === 0 ? 'M0 0L-9 16L-8 23L-24 53L-11 23L-12 19Z' : 'M0 0L12 12L9 19L23 29L8 20L8 14Z', p.near);
+            ctx.restore();
 
         }
-        ctx.restore();
+        for(let j = 0; j * 74 + 20 < w; j++) {
+
+            const dx = 9 + j * 74;
+            rect(ctx, dx, 6, 7 + noise(seed, j + 1) * 21, 1, p.near);
+
+        }
 
     }
-    ctx.fillStyle = p.edge;
-    ctx.fillRect(0, 0, w, lip);
-    ctx.fillStyle = p.trim;
-    ctx.fillRect(1, 0, Math.max(0, w - 2), 2);
-    for(let i = 1; i * 21 < w - 2; i++) {
-
-        const dx = i * 21 + random(key, i) * 5;
-        line(ctx, dx, 1, dx - 2.5, lip - 1, p.stone, 1.5);
-        if(!ledge && i % 3 === 0) weed(ctx, dx - 10, .5, 6 + random(key, i + 1) * 8, p, i % 2 === 0);
-
-    }
-    if(ledge && w > 50) weed(ctx, 12, 0, 7, p, key % 2 === 0);
+    rect(ctx, 0, 0, w, 2.2, PAPER);
+    rect(ctx, 2, 2.2, Math.min(w - 2, 11), 2.4, p.mid);
+    rect(ctx, Math.max(0, w - 13), 2.2, 10, 2.4, p.mid);
     ctx.restore();
 
 }
 
 
-function weapon(ctx, kind, attack) {
+function heldWeapon(ctx, weapon, attack) {
 
+    const active = Math.max(0, attack || 0);
     ctx.save();
-    ctx.translate(9, -16);
-    ctx.rotate(attack ? -.64 + Math.min(1, attack / .27) * 2.5 : .54);
-    const steel = '#d8e6df';
-    const shadow = '#749a9b';
-    if(kind === 'pike') {
+    ctx.translate(8, -16);
+    if(weapon === 'pike') {
 
-        line(ctx, -11, 10, 27, -25, '#563f3d', 2.9);
-        line(ctx, -10, 9, 29, -27, '#c69d73', 1);
-        shape(ctx, 'M22 -22L25 -30L41 -39L31 -23L24 -19L27 -25Z', steel, '#24343d', .8);
-        shape(ctx, 'M6 -6Q13 -10 16 -15Q15 -10 18 -8L12 -6L14 -12Z', '#c77665');
+        ctx.translate(active ? 5 : 0, 0);
+        ctx.rotate(active ? .18 : -.42);
+        line(ctx, -13, 5, 31, -3, INK, 3);
+        line(ctx, -10, 4, 29, -3, BONE, 1);
+        path(ctx, 'M24 -4L42 -8L31 -1L25 -1Z', PAPER, INK, .85);
 
-    } else if(kind === 'cleaver') {
+    } else if(weapon === 'cleaver') {
 
-        shape(ctx, 'M2 -4L11 -15L15 -15L20 -23L29 -28L30 -17Q26 -6 10 -3L7 0Z', shadow, '#192831', 1.2);
-        shape(ctx, 'M8 -2Q24 -6 30 -22L30 -16Q25 -5 9 0Z', steel);
-        line(ctx, -3, 4, 7, -6, '#c1936e', 3.1);
+        ctx.rotate(active ? -1.2 + active * 5.1 : .2);
+        path(ctx, 'M-4 2L3 -3L5 -2L-3 5Z', INK, BONE, .7);
+        path(ctx, 'M3 -4L13 -11L20 -19L28 -19L27 -7L22 -2L8 1Z', INK, BONE, 1);
+        path(ctx, 'M8 0L23 -4L28 -15L27 -7L22 -2Z', PAPER);
 
     } else {
 
-        shape(ctx, 'M3 -4Q12 -10 28 -24Q22 -11 5 0Z', steel, '#26363d', .9);
-        shape(ctx, 'M5 -3L25 -21L7 -2Z', shadow);
-        line(ctx, -4, 4, 5, -4, '#b88761', 2.8);
-        shape(ctx, 'M-1 -7Q3 -3 10 -2L8 0L1 -2L-3 -5Z', '#e3ba7d');
+        ctx.rotate(active ? -.75 + active * 5.6 : .5);
+        path(ctx, 'M2 -4L28 -23Q20 -10 7 -1L4 0Z', PAPER, INK, 1);
+        path(ctx, 'M-4 2L3 -4L0 -6L1 -7L10 -2L9 -1L5 -2L-2 5Z', INK, BONE, .7);
 
     }
     ctx.restore();
@@ -566,278 +378,251 @@ function weapon(ctx, kind, attack) {
 export function drawHero(ctx, player, time) {
 
     const {x, y, w, h} = player;
-    const warm = !player.slot;
-    const mantle = warm ? '#e6daba' : '#a8e1db';
-    const mid = warm ? '#ae9e82' : '#70a5ae';
-    const ribbon = warm ? '#b9574e' : '#566aa2';
-    const gait = player.grounded ? Math.sin(time * 15) * Math.min(1, Math.abs(player.vx || 0) / 72) : .46;
+    const travel = Math.min(1, Math.abs(player.vx || 0) / 100);
+    const gait = player.grounded ? Math.sin(time * 16) * travel : .4;
+    const second = Boolean(player.slot);
     ctx.save();
-    ctx.translate(x + w * .5, y + h);
-    ctx.scale((player.face === -1 ? -1 : 1) * w / 28, h / 44);
-    if(player.hp <= 0) {
-
-        ctx.globalAlpha = .52;
-        ctx.scale(1, .5);
-
-    } else if(player.hurt > 0 && Math.sin(time * 48) > .5) ctx.globalAlpha = .5;
-    if(player.dash > 0) ctx.transform(1, 0, -.21, .86, 0, 0);
+    ctx.translate(x + w / 2, y + h);
+    ctx.scale((player.face < 0 ? -1 : 1) * w / 28, h / 44);
     ctx.lineJoin = 'round';
-    line(ctx, -4, -11, -5 - 5 * gait, -1, '#18252d', 4.5);
-    line(ctx, 4, -11, 4 + 5 * gait, -2, '#2c3e42', 4);
-    line(ctx, -6 - 5 * gait, -.8, -2 - 5 * gait, -.8, '#bbad94', 1.8);
-    line(ctx, 3 + 5 * gait, -1.4, 8 + 5 * gait, -1.4, '#ddd4b8', 1.8);
-    ctx.translate(0, Math.abs(gait) * -.8 + Math.sin(time * 3) * .5);
+    if(player.dash > 0) ctx.transform(1, 0, -.25, .82, 0, 0);
     ctx.save();
-    ctx.rotate(.07 * Math.sin(time * 5) - .12 * Math.abs(gait));
-    shape(ctx, 'M-1 -28Q-11 -30 -15 -26Q-20 -23 -24 -25Q-20 -20 -16 -22Q-21 -17 -27 -15Q-16 -15 -11 -22Q-6 -26 -1 -24Z', ribbon, '#493b41', .8);
+    ctx.translate(-4, -12);
+    ctx.rotate(gait * .42);
+    path(ctx, 'M-2 -2H2L1 9L4 11L4 12H-3Z', INK, BONE, .7);
     ctx.restore();
-    shape(ctx, 'M-5 -27Q-13 -22 -13 -13L-17 -6L-9 -7L-4 -3L0 -9L8 -5L11 -8L8 -18Q7 -25 2 -27Z', mantle, '#273439', 1.2);
-    shape(ctx, 'M-6 -23Q-6 -14 -11 -8L-6 -10L-4 -6L1 -11L7 -7L4 -11L2 -24Z', mid);
-    shape(ctx, 'M-9 -9Q-5 -12 -3 -19M1 -10Q3 -14 2 -18', null, '#eee3c7', .8);
-    shape(ctx, 'M-9 -30Q-13 -35 -9 -40Q-8 -44 -2 -44L5 -41Q9 -39 11 -32L8 -27L0 -24L-8 -26Z', mantle, '#26363b', 1.2);
-    shape(ctx, 'M-10 -39Q-3 -40 2 -35L-1 -29L-8 -27Q-12 -33 -10 -39Z', mid);
-    shape(ctx, 'M0 -38Q7 -41 10 -35L12 -33L10 -30L4 -26L-1 -29L-3 -34Z', '#344348');
-    shape(ctx, 'M-1 -36Q3 -40 8 -38L12 -34L10 -31L8 -32L6 -28L3 -29L1 -33L-2 -32Z', '#f4edcf');
-    shape(ctx, 'M4 -35L8 -35L5.7 -32Z', '#223439');
-    shape(ctx, 'M-9 -28Q-1 -29 7 -28L9 -25Q2 -23 -7 -25Z', ribbon);
-    oval(ctx, .7, -24.3, 1.65, 1.65, '#efc982');
-    weapon(ctx, player.weapon, player.attack);
-    ctx.restore();
-
-}
-
-
-// The creatures use normalized sixty-four-unit portraits so their silhouettes follow their hitboxes.
-function skull(ctx, x, y, size, bone, eye, longJaw = false) {
-
     ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(size, size);
-    shape(ctx, 'M-9 -6Q-7 -15 2 -14Q10 -14 13 -8L12 -3L15 0L13 3L9 3L7 8L3 6L1 7L-4 3L-7 1Z', bone, '#352e35', 1.45);
-    shape(ctx, 'M-6 -6Q-1 -9 4 -5L2 -1L-3 -1ZM7 -6L12 -6L10 -2L7 -2Z', '#342b37');
-    shape(ctx, 'M5 -2L7 1L3 1Z', '#62535a');
-    oval(ctx, .1, -4, 1.7, 1.35, eye);
-    oval(ctx, 9, -4.1, 1, 1, eye);
-    shape(ctx, longJaw ? 'M-4 3L1 8L8 7L12 3L10 11L3 13L-3 9Z' : 'M-3 3L1 6L8 5L12 3L9 8L3 10L-3 7Z', bone, '#473842', 1);
-    line(ctx, 2.8, 5, 3.7, 7, '#59474c');
-    line(ctx, 6.7, 5, 6.5, 7.4, '#59474c');
+    ctx.translate(2, -12);
+    ctx.rotate(-gait * .46);
+    path(ctx, 'M-1 -2H3L2 9L7 10L7 12H0Z', INK, BONE, .7);
+    ctx.restore();
+    ctx.translate(0, -.7 * Math.abs(gait));
+    ctx.save();
+    ctx.translate(-5, -27);
+    ctx.rotate(-.05 - .16 * travel + .09 * Math.sin(time * 5));
+    // The long, single-ended streamer remains visible on either side of the facing flip.
+    path(ctx, 'M2 -3L-7 -3Q-13 0 -18 -1L-28 -5L-21 2L-29 2Q-19 7 -12 4L-5 1L2 2Z', VERMILION, INK, .85);
+    ctx.restore();
+    path(ctx, 'M-6 -29L3 -29L8 -24L8 -16L11 -8L5 -5L0 -16L-2 -7L-9 -3L-8 -11L-20 -7L-16 -11L-12 -18Z', second ? '#ccd6c9' : PAPER, INK, 1.35);
+    path(ctx, 'M-6 -23L-10 -13L-17 -9L-11 -10L-13 -7L-6 -12L-2 -24Z', second ? '#889b91' : '#b6b8ab');
+    path(ctx, 'M2 -22L4 -20L8 -12L6 -14Z', INK);
+    path(ctx, 'M-7 -28L-10 -37L-6 -42L1 -44L8 -41L11 -34L8 -29L2 -25Z', INK, PAPER, 1);
+    path(ctx, 'M-8 -37L-4 -42L1 -43L7 -40L10 -35L5 -36L1 -33L-1 -28L-5 -29L-4 -34Z', second ? '#c6d6ca' : PAPER);
+    path(ctx, 'M2 -34L9 -35L7 -32L3 -31Z', PAPER);
+    if(second) path(ctx, 'M-6 -40L-3 -42L1 -39L0 -36Z', INK);
+    path(ctx, 'M-7 -29L2 -27L8 -29L7 -25L0 -23L-7 -26Z', VERMILION, INK, .65);
+    heldWeapon(ctx, player.weapon, player.attack);
     ctx.restore();
 
 }
 
 
-function husk(ctx, time, warn) {
+// Enemy plates use the same drawings as gameplay. A narrow paper outline holds the
+// silhouette on dark journal paper as well as against a light playfield.
+function body(ctx, d, ink, edge = BONE) {
 
-    const gait = Math.sin(time * 7);
-    line(ctx, -7, -20, -12 + gait * 4, -3, '#57454c', 6);
-    line(ctx, 2, -18, 6 - gait * 4, -2, '#7e7164', 4);
-    shape(ctx, 'M-16 -4L-9 -5L-4 -2L-3 0L-15 0ZM4 -4L10 -4L14 -1L11 0L4 0Z', '#b9a298');
-    shape(ctx, 'M-10 -42Q0 -49 8 -34L5 -24L9 -14L2 -16L-3 -13L-8 -18L-15 -16L-11 -27Z', '#66565f', '#302c35', 1.7);
-    shape(ctx, 'M-6 -36L4 -39L7 -34L-3 -32ZM-7 -30L4 -33L5 -30L-5 -27ZM-6 -24L2 -27L3 -25L-4 -22Z', '#b6a48e');
-    shape(ctx, 'M-17 -39Q-11 -48 -5 -46L3 -41L-1 -35L-12 -32L-14 -25L-17 -29Z', '#64776c', '#303337', 1.4);
-    line(ctx, 4, -37, 13, warn ? -48 : -29, '#a69180', 4.2);
-    line(ctx, 13, warn ? -48 : -29, 19, warn ? -51 : -31, '#bdad92', 3);
-    skull(ctx, 4, -49, .95, '#c5b39a', '#f58f78', true);
-    shape(ctx, 'M-4 -58Q-5 -67 1 -70Q2 -63 0 -59Q5 -63 8 -63Q7 -58 2 -57Z', '#a7b18a');
+    path(ctx, d, ink, edge, 1.05);
 
 }
 
 
-function moth(ctx, time, warn) {
+function husk(ctx, e, t, ink) {
 
-    const flap = .76 + .23 * Math.sin(time * (warn ? 17 : 10));
+    const gait = Math.sin(t * 6);
+    const ready = e.mode === 'warn', strike = e.mode === 'strike';
     ctx.save();
-    ctx.translate(-1, -39);
-    ctx.scale(1, flap);
-    for(const side of [-1, 1]) {
+    ctx.translate(-6, -19);
+    ctx.rotate(gait * .14);
+    body(ctx, 'M-4 -2L3 0L4 8L0 16L4 19H-5L-3 9Z', ink);
+    ctx.restore();
+    body(ctx, 'M3 -22L10 -20L9 -13L13 -4L17 -2L16 0H9L4 -10Z', ink);
+    ctx.transform(1, 0, strike ? -.23 : ready ? .12 : -.04, 1, 0, 0);
+    body(ctx, 'M-15 -36L-12 -46L-5 -48L2 -43L10 -41L11 -33L6 -29L6 -21L10 -16L3 -15L-1 -19L-8 -15L-11 -18L-15 -16L-13 -28L-18 -32Z', ink);
+    path(ctx, 'M-9 -43L-4 -45L3 -41L-1 -40ZM-8 -38L4 -40L7 -36L-3 -35ZM-5 -32L5 -34L1 -30Z', BONE);
+    ctx.save();
+    ctx.translate(5, -38);
+    ctx.rotate(ready ? -.86 : strike ? -.34 : .3);
+    body(ctx, 'M-1 0L4 -2L9 6L20 5L22 2L22 6L19 9L6 10L1 7Z', ink);
+    path(ctx, 'M8 5L17 5L13 7L7 8Z', BONE);
+    ctx.restore();
+    body(ctx, 'M-8 -51L-3 -61L6 -65L13 -61L14 -55L18 -51L15 -48L12 -48L11 -42L7 -41L4 -45L0 -44L-4 -48Z', ink);
+    path(ctx, 'M-3 -58L6 -63L12 -60L13 -55L9 -54L7 -50L3 -54L-3 -52Z', BONE);
+    path(ctx, 'M5 -57L13 -58L10 -55L6 -54Z', VERMILION);
+    path(ctx, 'M4 -46L9 -44L14 -48L11 -42L8 -42Z', PAPER);
+
+}
+
+
+function moth(ctx, e, t, ink) {
+
+    const warn = e.mode === 'warn';
+    ctx.translate(0, -33);
+    for(const s of [-1, 1]) {
 
         ctx.save();
-        ctx.scale(side, 1);
-        shape(ctx, 'M1 2Q7 -22 23 -28Q27 -18 20 -9Q21 -3 15 1Q17 5 11 8L5 9Z', '#727b89', '#3c3949', 1.5);
-        shape(ctx, 'M3 1Q11 -14 21 -23L13 -6L7 1ZM6 4L15 -3L11 4Z', '#c2b69f');
-        shape(ctx, 'M4 5Q12 4 18 7Q15 14 8 19L8 13L4 14Z', '#9e7478');
-        oval(ctx, 16.5, -15, 3.1, 4.7, '#6e525d');
-        oval(ctx, 16.8, -15.5, 1.1, 2.1, '#efb29d');
+        ctx.scale(s, 1);
+        ctx.rotate((warn ? -.14 : .08) + Math.sin(t * (warn ? 17 : 9)) * .13);
+        body(ctx, 'M0 -4Q8 -22 23 -29L27 -29L21 -9L23 -6L16 -1L17 3L11 7L13 12L5 15L1 6Z', ink);
+        path(ctx, 'M4 -3L22 -24L17 -11L10 -3L13 -3L6 4Z', BONE);
+        path(ctx, 'M12 -11L16 -16L17 -12L15 -9Z', VERMILION);
+        path(ctx, 'M5 7L10 4L8 10L5 13Z', PAPER);
         ctx.restore();
 
     }
-    ctx.restore();
-    shape(ctx, 'M-5 -40Q-10 -26 -5 -17L-3 -7L1 -13L2 -4L5 -17Q10 -26 6 -39Z', '#756069', '#342e3a', 1.6);
-    shape(ctx, 'M-5 -30L4 -32L5 -29L-4 -27ZM-4 -24L5 -25L4 -23L-3 -21Z', '#cba59b');
-    skull(ctx, 1, -40, .67, '#dbccb0', '#ffa390');
-    shape(ctx, 'M-4 -47Q-13 -59 -10 -63M3 -48Q9 -56 7 -62', null, '#caab99', 1.4);
+    body(ctx, 'M-4 -6L3 -8L7 0L5 11L1 24L-2 28L-3 15L-5 10Z', ink);
+    path(ctx, 'M-3 6L5 4L4 8L-2 10ZM-1 13L3 12L1 17Z', BONE);
+    body(ctx, 'M-7 -10L-4 -15L2 -17L7 -14L8 -9L4 -6L2 -4L-3 -5Z', PAPER, ink);
+    path(ctx, 'M-4 -11L-1 -12L0 -9L-3 -8ZM2 -12L6 -13L5 -9L2 -8Z', ink);
+    path(ctx, 'M-2 -15L-8 -24L-6 -24L1 -16ZM4 -16L11 -25L10 -20L6 -14Z', ink, BONE, .65);
 
 }
 
 
-function digger(ctx, time, warn) {
+function gravedigger(ctx, e, t, ink) {
 
-    const gait = Math.sin(time * 5) * 2;
-    line(ctx, -6, -22, -10 + gait, -2, '#56464e', 6.5);
-    line(ctx, 5, -23, 10 - gait, -2, '#7b6962', 5);
-    shape(ctx, 'M-16 -44Q-8 -55 3 -48Q12 -43 13 -28L17 -14L8 -15L3 -12L-1 -17L-12 -13L-11 -20L-18 -18Z', '#655863', '#302b34', 1.6);
-    shape(ctx, 'M-9 -42L-1 -46L6 -39L10 -23L4 -18L-6 -21Z', '#98836d');
-    shape(ctx, 'M-6 -32L7 -36M-4 -28L9 -31M-3 -24L9 -27', null, '#544a4a', 1.6);
-    skull(ctx, 1, -49, .82, '#c2b197', '#ff9b78');
-    shape(ctx, 'M-14 -54L-10 -56Q-12 -65 -5 -67L5 -65L9 -59L15 -58L15 -55L-9 -52Z', '#424653', '#89918a', 1.2);
+    const warn = e.mode === 'warn', strike = e.mode === 'strike';
+    body(ctx, 'M-10 -22L-4 -20L-7 -6L-4 -2L-5 0H-16L-12 -6ZM1 -23L10 -19L10 -7L15 -2L14 0H5L5 -5Z', ink);
+    ctx.scale(1, warn ? 1.04 : strike ? .84 : 1);
+    body(ctx, 'M-19 -38L-15 -46L-4 -48L3 -44L12 -44L17 -34L14 -27L17 -14L8 -17L5 -12L0 -16L-12 -12L-13 -19L-18 -18L-15 -29Z', ink);
+    path(ctx, 'M-10 -44L-4 -46L5 -41L10 -34L6 -33L-3 -40L-6 -37Z', BONE);
+    path(ctx, 'M-8 -36L2 -39L5 -36L-3 -33ZM-5 -30L5 -33L3 -29L-3 -27Z', BONE);
+    body(ctx, 'M-7 -55L-4 -61L6 -64L12 -61L13 -53L9 -47L3 -44L-3 -47Z', ink);
+    path(ctx, 'M0 -54L11 -57L12 -53L8 -50L8 -47L4 -47L1 -50Z', PAPER);
+    path(ctx, 'M5 -53L11 -55L9 -52L5 -51Z', VERMILION);
+    body(ctx, 'M-15 -56L-9 -59L-7 -65L2 -68L9 -66L11 -62L17 -62L16 -59L-10 -54Z', ink);
     ctx.save();
-    ctx.translate(9, -30);
-    ctx.rotate(warn ? -.8 : -.17);
-    line(ctx, -12, 17, 19, -26, '#c19a73', 3);
-    shape(ctx, 'M11 -21L16 -21L24 -32L22 -39L13 -38L8 -29Z', '#a0a9a0', '#423e44', 1.4);
-    shape(ctx, 'M11 -29L19 -37L13 -26Z', '#d4c9ac');
+    ctx.translate(8, -31);
+    ctx.rotate(warn ? -.75 : strike ? .83 : Math.sin(t * 2) * .045 - .15);
+    line(ctx, -12, 23, 15, -20, BONE, 3);
+    line(ctx, -11, 23, 16, -20, ink, 1.4);
+    body(ctx, 'M9 -18L11 -27L23 -37L27 -33L23 -22L15 -16Z', ink);
+    path(ctx, 'M11 -23L24 -35L21 -29L12 -20Z', PAPER);
     ctx.restore();
-    oval(ctx, 8, -29, 3.3, 2.8, '#c2b297');
+    path(ctx, 'M4 -33L8 -34L12 -31L9 -27L6 -29Z', BONE);
 
 }
 
 
-function sexton(ctx, time, warn) {
+function sexton(ctx, e, t, ink) {
 
-    const brass = '#b59967';
-    const shade = '#65574d';
-    shape(ctx, 'M-14 -24L-7 -21L-9 -6L-15 -2H-19L-18 -7ZM3 -23L11 -24L13 -7L18 -3L15 0L6 -1Z', '#574953', '#302a35', 1.2);
-    shape(ctx, 'M-14 -47Q-3 -54 9 -46Q16 -39 15 -31L20 -15L16 -16L18 -10L8 -13L6 -8L-2 -13L-7 -7L-10 -12L-18 -10L-15 -18L-21 -16L-17 -30Z', '#635662', '#322d36', 1.4);
-    shape(ctx, 'M-7 -44L0 -46L8 -42L11 -17L5 -12L-2 -17Z', '#97795d');
-    shape(ctx, 'M-6 -41L1 -43L6 -40L3 -37L8 -35L0 -32L7 -29L1 -26L8 -23L5 -19L-1 -17Z', '#b2a288', '#60504e', 1);
-    shape(ctx, 'M-14 -40Q-21 -34 -21 -26L-16 -22L-11 -27L-12 -39Z', shade, '#302a35', 1.6);
-    skull(ctx, 0, -48, .83, '#d5c1a2', '#ffc378', true);
-    // An upturned funeral bell forms the Sexton's mitre.
-    shape(ctx, 'M-15 -53Q-11 -55 -11 -59Q-11 -65 -4 -66L-2 -70L1 -69L4 -65Q12 -64 12 -58L15 -56L17 -53Q6 -50 -15 -53Z', shade, '#3e383b', 1.4);
-    shape(ctx, 'M-9 -57Q-7 -64 -3 -64L-4 -56ZM1 -64Q6 -63 8 -56L6 -56Z', brass);
-    shape(ctx, 'M-14 -54Q0 -52 15 -54', null, '#e0ca91', 1.2);
+    const warn = e.mode === 'warn', strike = e.mode === 'strike';
+    const slam = e.move === 'slam', charge = e.move === 'charge';
+    const bell = e.move === 'knell';
+    body(ctx, 'M-14 -22L-6 -21L-6 -13L-10 -6L-9 -1L-19 0L-16 -5L-15 -12ZM2 -23L11 -21L14 -6L19 -2L17 0L7 -1L7 -7Z', ink);
+    if(charge && (warn || strike)) ctx.transform(1, 0, warn ? .13 : -.20, .92, 0, 0);
+    if(slam && strike) ctx.scale(1.05, .81);
+    // A great cracked shoulder bell encircles a hollow, open rib cage.
+    body(ctx, 'M-20 -42L-14 -50L-5 -52L4 -48L11 -50L17 -42L19 -32L13 -36L10 -25L15 -13L8 -14L5 -10L0 -16L-6 -10L-9 -14L-16 -12L-14 -20L-21 -17L-18 -30Z', ink);
+    path(ctx, 'M-16 -42L-9 -48L-4 -47L-11 -41L-14 -37ZM-11 -35L4 -40L10 -37L-6 -32ZM-8 -29L5 -34L7 -31L-5 -26ZM-5 -23L4 -28L2 -23L-3 -20Z', BONE);
     ctx.save();
-    ctx.translate(13, -36);
-    ctx.rotate(warn ? -.65 : .06 * Math.sin(time * 3));
-    line(ctx, -3, 5, 5, -8, '#bfaa88', 3);
-    line(ctx, 5, -8, 12, -4, brass, 1.4);
-    line(ctx, 12, -4, 14, 3, brass, 1.3);
-    shape(ctx, 'M8 5Q13 0 18 4Q20 8 19 13L23 17Q17 20 5 17L9 12Z', shade, brass, 1.4);
-    shape(ctx, 'M12 7Q14 4 15 6L13 14L11 15Z', '#c3a670');
-    oval(ctx, 14.5, 18.6, 2, 2.5, brass);
+    ctx.translate(2, -47);
+    ctx.rotate(bell && (warn || strike) ? Math.sin(t * (strike ? 16 : 6)) * .20 : -.06);
+    body(ctx, 'M-16 -4L-14 -10L-10 -13L-8 -18L-4 -20L0 -19L2 -22L5 -21L6 -18L12 -16L13 -10L17 -6L18 -3L9 -1L7 6L0 10L-4 6L-6 0Z', ink);
+    path(ctx, 'M-12 -7L-7 -14L-4 -16L-6 -8ZM-12 -4L14 -6L15 -4L-9 -1Z', BONE);
+    path(ctx, 'M-3 0L3 -1L0 4L4 1L9 -1L5 5L1 7Z', PAPER);
+    line(ctx, 4, -14, 8, -9, VERMILION, 2);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(14, -37);
+    const tilt = slam ? (warn ? -1.65 : 1.12) : bell ? (warn ? -.52 : .53) : -.14;
+    ctx.rotate((warn || strike) ? tilt : .09 * Math.sin(t * 2));
+    body(ctx, 'M-4 -2L1 -4L6 0L8 9L5 12L2 7Z', ink);
+    line(ctx, 6, 8, 11, 13, BONE, 1.6);
+    line(ctx, 11, 13, 11.5, 19, BONE, 1.6);
+    body(ctx, 'M6 18L11 15L16 18L16 24L21 29L20 31L1 31L1 28L5 24Z', ink);
+    path(ctx, 'M7 21L9 19L8 24L6 26ZM3 28H18L19 30H2Z', BONE);
+    disk(ctx, 11, 32.3, 1.9, VERMILION);
     ctx.restore();
 
 }
 
 
-function widow(ctx, time, warn) {
+function widow(ctx, e, t, ink) {
 
-    const joint = '#b89993';
-    const pulse = Math.sin(time * (warn ? 9 : 3)) * 2;
-    for(const side of [-1, 1]) {
+    const warn = e.mode === 'warn', strike = e.mode === 'strike';
+    const dive = e.move === 'dive';
+    const folded = dive && strike;
+    const splay = dive ? (warn ? -.14 : .04) : (warn ? .18 : -.04);
+    if(folded) ctx.transform(1, 0, -.23, .82, 0, 0);
+    for(const sign of [-1, 1]) {
 
         ctx.save();
-        ctx.scale(side, 1);
-        for(let i = 0; i < 3; i++) {
-
-            const x = 13 + i * 4;
-            const knee = -38 + i * 6 + pulse;
-            ctx.beginPath();
-            ctx.moveTo(3, -33);
-            ctx.lineTo(x, knee - 10);
-            ctx.lineTo(20 + i * 3, knee + 1);
-            ctx.lineTo(18 + i * 2, -3 - i * 2);
-            ctx.lineTo(23 + i * 2, -.5 - i * 2);
-            ctx.strokeStyle = '#463647';
-            ctx.lineWidth = 3.3;
-            ctx.stroke();
-            line(ctx, x, knee - 10, 20 + i * 3, knee + 1, joint, 1.15);
-            oval(ctx, x, knee - 10, 1.5, 1.4, '#d8b7a8');
-
-        }
+        ctx.scale(sign, 1);
+        ctx.rotate((warn || strike) ? splay : .035 * Math.sin(t * 2.7 + sign));
+        body(ctx, 'M3 -37L13 -47L20 -53L26 -43L24 -27L29 -6L26 -8L19 -28L21 -43L17 -46L13 -37L6 -31Z', ink);
+        body(ctx, 'M5 -32L18 -39L23 -36L23 -25L27 -21L26 -7L31 -1L27 -1L23 -6L23 -18L18 -23L18 -31L7 -24Z', ink);
+        path(ctx, 'M13 -43L20 -51L23 -46L19 -48ZM18 -36L21 -36L20 -31Z', PAPER);
         ctx.restore();
 
     }
-    shape(ctx, 'M-6 -40Q-16 -37 -13 -26Q-20 -15 -17 -8L-12 -10L-10 -4L-4 -6L0 0L4 -7L9 -4L12 -11L17 -9Q18 -17 12 -25Q16 -38 7 -41Z', '#584159', '#322735', 1.5);
-    shape(ctx, 'M-8 -17Q-7 -28 0 -34Q8 -28 9 -17L5 -11L0 -6L-5 -10Z', '#916075');
-    shape(ctx, 'M-7 -19L0 -15L8 -20M-5 -14L0 -10L5 -15M0 -32V-9', null, '#d0a498', 1);
-    shape(ctx, 'M-14 -41Q-15 -51 -9 -57Q-8 -65 0 -66Q9 -65 10 -58Q17 -49 14 -37L10 -41L8 -36L3 -42L-3 -38L-8 -42L-12 -36Z', '#846c81', '#402f40', 1.5);
-    skull(ctx, 0, -49, .69, '#e7c6b9', '#f79eae');
-    shape(ctx, 'M-11 -54Q-6 -59 -1 -62Q5 -60 11 -54L7 -56L9 -51L4 -55L1 -52L-3 -56L-8 -53L-7 -57Z', '#b79da6');
-    for(let i = -2; i <= 2; i++) {
-
-        const x = i * 3.8;
-        const y = -62 + Math.abs(i);
-        oval(ctx, x, y, 2.5, 2.6, '#a66577');
-        oval(ctx, x + .6, y - .6, .9, .9, '#edb2a0');
-
-    }
-    ctx.save();
-    ctx.translate(-12, -52);
-    ctx.rotate(.07 * pulse);
-    shape(ctx, 'M1 0Q-7 11 -6 25L-9 34L-7 33L-4 23L-2 27L-3 17L0 20L-1 10L3 4Z', '#ba9ca8');
-    ctx.restore();
+    body(ctx, 'M-7 -48L5 -49L10 -41L7 -34L11 -27L13 -14L8 -6L8 -2L2 -5L0 0L-3 -7L-10 -4L-9 -12L-15 -11L-11 -19L-12 -26L-7 -36L-10 -42Z', ink);
+    path(ctx, 'M-8 -24L-2 -31L1 -26L7 -30L4 -23L0 -21L-4 -23L-8 -19ZM-6 -17L0 -20L6 -19L2 -16L-2 -15L-6 -12Z', BONE);
+    // Her veil splits into two distinct points around the narrow white death mask.
+    body(ctx, 'M-13 -44L-11 -54L-7 -61L0 -67L7 -64L12 -55L14 -41L11 -44L11 -33L5 -39L6 -31L1 -41L-5 -40L-11 -33L-9 -41L-15 -37Z', ink);
+    path(ctx, 'M-7 -54L0 -61L7 -58L8 -51L4 -47L1 -43L-2 -47L-5 -46Z', PAPER);
+    path(ctx, 'M-5 -53L0 -54L-1 -50L-4 -50ZM2 -54L7 -56L6 -52L3 -51Z', ink);
+    path(ctx, 'M-7 -59L-5 -64L-1 -62L1 -68L4 -64L8 -66L7 -61L1 -59Z', VERMILION);
+    path(ctx, 'M-10 -55L-8 -58L-9 -49L-12 -43Z', BONE);
 
 }
 
 
-function saint(ctx, time, warn) {
+function saint(ctx, e, t, ink) {
 
-    const gold = warn ? '#ffd394' : '#d29d6b';
+    const warn = e.mode === 'warn', strike = e.mode === 'strike';
+    const cinders = e.move === 'cinders', charge = e.move === 'charge', volley = e.move === 'volley';
+    if((warn || strike) && charge) ctx.transform(1, 0, strike ? -.19 : .12, .92, 0, 0);
+    if(strike && e.move === 'slam') ctx.scale(1.06, .81);
     ctx.save();
-    ctx.translate(0, -52);
-    ctx.rotate(Math.sin(time * .7) * .08);
+    ctx.translate(1, -51);
+    ctx.rotate((cinders && warn ? t * .7 : .17));
     ctx.beginPath();
-    ctx.ellipse(0, 0, 13, 15, 0, 0, 2 * Math.PI);
-    ctx.strokeStyle = gold;
-    ctx.lineWidth = .95;
+    ctx.arc(0, 0, 13.5, -.95, 3.88);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2;
     ctx.stroke();
-    for(let i = 0; i < 12; i++) {
-
-        ctx.rotate(Math.PI / 6);
-        shape(ctx, 'M-.8 -15L0 -20L1 -15Z', gold);
-
-    }
+    path(ctx, 'M-10 -9L-14 -16L-10 -13ZM-3 -13L-4 -20L-1 -14ZM7 -12L12 -18L10 -11Z', VERMILION);
     ctx.restore();
-    for(const side of [-1, 1]) {
+    for(const sign of [-1, 1]) {
 
         ctx.save();
-        ctx.scale(side, 1);
-        ctx.rotate(.025 * Math.sin(time * 2));
-        shape(ctx, 'M3 -43Q13 -47 20 -57L22 -63L22 -53L27 -58Q24 -49 20 -45L25 -47L18 -38L22 -40L15 -31L16 -36L9 -28L11 -37L5 -33Z', '#b59784', '#503b41', 1);
-        shape(ctx, 'M6 -40Q15 -46 21 -55M11 -40L18 -48M14 -39L18 -44', null, '#edc69d', 1);
+        ctx.scale(sign, 1);
+        ctx.translate(4, -39);
+        let lift = .045 * Math.sin(t * 1.7);
+        if(warn || strike) lift = cinders || volley ? (warn ? -.36 : -.55) : (warn ? .12 : .40);
+        ctx.rotate(lift);
+        // Each wing is a broken blade fan, with sky between its three vanes.
+        body(ctx, 'M-1 5L3 -3L16 -13L22 -27L24 -31L23 -18L17 -7L23 -15L28 -18L23 -7L15 1L20 -1L15 5L10 7L12 2L5 8Z', ink);
+        path(ctx, 'M3 2L16 -9L22 -22L19 -10L13 -4ZM11 2L23 -11L21 -6L15 0Z', BONE);
         ctx.restore();
 
     }
-    shape(ctx, 'M-8 -44L5 -45Q13 -35 11 -24L15 -8L21 -2L13 -3L14 0L7 -3L6 0L0 -4L-9 0L-8 -3L-18 -1Q-12 -11 -13 -22Q-15 -36 -8 -44Z', '#78666a', '#45353d', 1.5);
-    shape(ctx, 'M-2 -42L4 -44Q5 -28 8 -20L12 -6L4 -8L1 -20L-2 -10L-7 -6L-5 -21Z', '#d7b89a');
-    shape(ctx, 'M-11 -40Q-8 -44 -6 -44L-2 -36L-2 -26L-8 -21L-14 -24Z', '#a58b77');
-    shape(ctx, 'M-8 -37L5 -40L7 -37L-5 -34ZM-7 -31L5 -34L5 -32L-4 -29Z', '#e1c4a5');
-    skull(ctx, 0, -49, .79, '#e7cfb2', '#ffb263', true);
-    shape(ctx, 'M-8 -56L-10 -63L-5 -61L-7 -69L0 -61L4 -68L5 -62L10 -65L8 -57L2 -59Z', gold, '#6b5149', 1);
-    ctx.save();
-    ctx.translate(13, -30);
-    ctx.rotate(warn ? -.43 : .08);
-    line(ctx, 1, 27, 3, -28, gold, 1.7);
-    shape(ctx, 'M3 -24Q-3 -25 -3 -31L0 -35L1 -30L3 -39L6 -33L7 -35Q12 -27 3 -24Z', '#d28561', '#815a4f', 1);
-    shape(ctx, 'M2 -26Q0 -29 4 -33L5 -29L6 -31Q7 -27 2 -26Z', '#ffe2a6');
-    ctx.restore();
+    body(ctx, 'M-8 -45L-2 -47L7 -45L11 -37L9 -24L12 -12L19 -2L14 -3L13 0L6 -3L2 -12L-1 -1L-4 -3L-10 0L-9 -6L-16 -3L-13 -11L-12 -24L-14 -32Z', ink);
+    path(ctx, 'M-6 -43L0 -45L5 -42L4 -36L-3 -33L-8 -35ZM-6 -31L5 -35L6 -32L-4 -28ZM-5 -26L6 -30L4 -26L-4 -23Z', BONE);
+    path(ctx, 'M-1 -23L3 -25L2 -17L5 -11L6 -5L1 -11L-1 -6L-3 -7L0 -17Z', PAPER);
+    body(ctx, 'M-6 -54L-3 -61L4 -62L8 -58L9 -53L6 -49L3 -44L0 -49L-4 -47Z', PAPER, ink);
+    path(ctx, 'M-4 -55L1 -56L0 -52L-3 -51ZM3 -56L8 -58L7 -54L3 -52Z', ink);
+    path(ctx, 'M-7 -58L-10 -65L-5 -62L-5 -68L0 -63L2 -68L5 -63L9 -66L7 -59L3 -60L-1 -58Z', ink, BONE, .8);
+    path(ctx, 'M0 -38L3 -40L5 -37L2 -33Z', VERMILION);
 
 }
 
 
-const CREATURES = {husk, moth, gravedigger: digger, sexton, widow, saint};
+const CREATURES = {husk, moth, gravedigger, sexton, widow, saint};
+const PLATE_WIDTH = {husk:39, moth:53, gravedigger:44, sexton:47, widow:60, saint:61};
 
 
 export function drawEnemy(ctx, enemy, time) {
 
     const paint = CREATURES[enemy.kind];
     if(!paint || enemy.hp <= 0) return;
-    const {x, y, w, h, mode} = enemy;
-    const warn = mode === 'warn';
-    const portraitWidth = enemy.kind === 'widow' || enemy.kind === 'saint' ? 54 : enemy.kind === 'moth' ? 48 : 42;
+    const {x, y, w, h} = enemy;
     ctx.save();
-    ctx.translate(x + w * .5, y + h);
-    ctx.scale((enemy.face === -1 ? -1 : 1) * w / portraitWidth, h / 67);
+    ctx.translate(x + w / 2, y + h);
+    ctx.scale((enemy.face < 0 ? -1 : 1) * w / PLATE_WIDTH[enemy.kind], h / 67);
     ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    if(warn) {
-
-        ctx.transform(1, 0, .075, .98, 0, 0);
-
-    } else if(mode === 'strike') ctx.transform(1, 0, -.12, .94, 0, 0);
-    else if(mode === 'recover') ctx.scale(1, .93);
-    paint(ctx, time + (enemy.phase || 0), warn);
+    if(enemy.mode === 'recover') ctx.scale(1, .95);
+    paint(ctx, enemy, time + (enemy.phase || 0), enemy.hit > .075 ? COAL : INK);
     ctx.restore();
 
 }

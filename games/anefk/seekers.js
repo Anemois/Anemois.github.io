@@ -1,8 +1,8 @@
 import {WIDTH, HEIGHT, spawnOrb} from "./orbs.js";
-import {speed} from "./orbits.js";
+import {moveGuardian, strikeGuardian, crossPulse} from "./guardians.js";
+import {speed, dashCooldown, yieldBonus} from "./orbits.js";
 
 
-export const DASH_COOLDOWN = 4;
 const STEP = 1 / 60;
 
 
@@ -16,9 +16,9 @@ function newSeeker(i){
 }
 
 
-export function createFlight(orbit, field, random = Math.random){
+export function createFlight(orbit, field, random = Math.random, station = null){
 
-    const flight = {orbit, field, random, orbs: [], seekers: [newSeeker(0)], cooldown: 0, remainder: 0};
+    const flight = {orbit, field, random, station, hunt: null, orbs: [], seekers: [newSeeker(0)], cooldown: 0, remainder: 0};
 
     for(let i = 0; i < 12; i++)
         flight.orbs.push(spawnOrb(flight));
@@ -39,7 +39,7 @@ export function dash(flight, x, y){
     lead.dash = 0.45;
     lead.hits = 0;
     lead.target = null;
-    flight.cooldown = DASH_COOLDOWN;
+    flight.cooldown = dashCooldown(flight.field, flight.station);
     return true;
 
 }
@@ -107,6 +107,18 @@ function move(flight, seeker, velocity, onHit){
     seeker.x = Math.max(7, Math.min(WIDTH - 7, seeker.x));
     seeker.y = Math.max(7, Math.min(HEIGHT - 7, seeker.y));
 
+    if(flight.hunt){
+
+        const reflected = crossPulse(flight, seeker, rushing);
+
+        if(reflected)
+            onHit?.(flight.hunt.core, seeker, 0, rushing, reflected);
+
+        if(flight.hunt.result)
+            return;
+
+    }
+
     for(let i = 0; i < flight.orbs.length; i++){
 
         const orb = flight.orbs[i];
@@ -121,7 +133,7 @@ function move(flight, seeker, velocity, onHit){
         if(seeker.touching.has(orb))
             continue;
 
-        orb.hp = Math.max(0, orb.hp - 1 - flight.field.pierce - Number(rushing));
+
         orb.flash = 0.18;
         seeker.target = null;
         seeker.through = 0.21;
@@ -129,11 +141,23 @@ function move(flight, seeker, velocity, onHit){
         if(rushing)
             seeker.hits++;
 
+        if(flight.hunt){
+
+            const damage = strikeGuardian(flight, rushing);
+            seeker.touching.add(orb);
+            onHit?.(orb, seeker, 0, rushing, damage);
+            return;
+
+        }
+
+        orb.hp = Math.max(0, orb.hp - 1 - flight.field.pierce - Number(rushing));
         let reward = 0;
 
         if(orb.hp === 0){
 
-            reward = orb.value + (rushing ? seeker.hits - 1 : 0);
+            const rare = orb.tier >= 3 ? 1 + 0.5 * (flight.station?.prism ?? 0) : 1;
+            const echo = rushing && flight.station?.relic === "echo" ? 2 : 1;
+            reward = Math.round(rare * echo * (orb.value + (rushing ? seeker.hits - 1 : 0)) * yieldBonus(flight.field, flight.station));
             flight.field.balance += reward;
             flight.field.earned += reward;
             flight.orbs[i] = spawnOrb(flight);
@@ -155,7 +179,9 @@ function move(flight, seeker, velocity, onHit){
 // Visible and background fields use the same flight paths and collision steps.
 export function advance(flight, seconds, stars = 0, onHit = null, trails = false){
 
-    while(flight.seekers.length <= flight.field.wing)
+    const escort = flight.hunt && flight.station.relic === "escort" ? 1 : 0;
+
+    while(flight.seekers.length <= flight.field.wing + escort)
         flight.seekers.push(newSeeker(flight.seekers.length));
 
     const velocity = speed(flight.field, stars);
@@ -166,12 +192,24 @@ export function advance(flight, seconds, stars = 0, onHit = null, trails = false
         flight.remainder -= STEP;
         flight.cooldown = Math.max(0, flight.cooldown - STEP);
 
+        if(flight.hunt){
+
+            moveGuardian(flight.hunt, STEP);
+
+            if(flight.hunt.result)
+                break;
+
+        }
+
         for(const orb of flight.orbs)
             orb.flash = Math.max(0, orb.flash - STEP);
 
         for(const seeker of flight.seekers){
 
             move(flight, seeker, velocity, onHit);
+
+            if(flight.hunt?.result)
+                return;
 
             if(trails){
 

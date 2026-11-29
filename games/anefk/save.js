@@ -1,9 +1,10 @@
+import {newStation, BLUEPRINTS, RELICS, sectorAt} from "./expedition.js";
 import {encodeCode, decodeCode, storeSave, loadStored} from "../../lib/savecode.js";
 import {ORBITS, UPGRADES, openOrbit, prestigeGain} from "./orbits.js";
 
 
 const KEY = "anefk-save";
-const VERSION = 5;
+const VERSION = 6;
 
 const whole = value => Number.isFinite(value) ? Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(value))) : 0;
 
@@ -14,8 +15,10 @@ export function newSave(){
         version: VERSION,
         stars: 0,
         active: "white",
+        savedAt: 0,
+        station: newStation(),
         fields: Object.fromEntries(ORBITS.map(({id}) => [
-            id, {balance: 0, earned: 0, drive: 0, pierce: 0, wing: 0}
+            id, {balance: 0, earned: 0, drive: 0, pierce: 0, wing: 0, lens: 0, coil: 0}
         ]))
     };
 
@@ -37,17 +40,38 @@ function migrate(raw){
 
     }
 
-    if(raw?.version !== VERSION)
+    if(raw?.version !== VERSION && raw?.version !== 5)
         return save;
 
     save.stars = whole(raw.stars);
+    save.savedAt = whole(raw.savedAt);
+    const source = raw.station;
+    const station = save.station;
+    const amount = n => Number.isFinite(n) ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, n)) : 0;
+
+    if(source){
+
+        station.launched = source.launched === true;
+        station.tickets = Math.min(8, amount(source.tickets ?? 1));
+        station.chains = Math.min(5, whole(source.chains));
+        station.travel = Math.min(amount(source.travel), 1e11);
+        station.alloy = amount(source.alloy);
+        station.patrols = whole(source.patrols);
+        station.cleared = Math.min(whole(source.cleared), sectorAt(station.travel) + 1);
+        station.relic = RELICS.find(r => r.id === source.relic && station.cleared >= r.kills)?.id ?? "none";
+        station.order = source.order === "salvage" ? "salvage" : "survey";
+
+        for(const plan of BLUEPRINTS)
+            station[plan.id] = Math.min(whole(source[plan.id]), 100);
+
+    }
 
     for(const {id} of ORBITS){
 
         const source = raw.fields?.[id];
         const field = save.fields[id];
-        field.earned = whole(source?.earned);
-        field.balance = Math.min(field.earned, whole(source?.balance));
+        field.earned = amount(source?.earned);
+        field.balance = Math.min(field.earned, amount(source?.balance));
 
         for(const upgrade of UPGRADES)
             field[upgrade.id] = Math.min(upgrade.max, whole(source?.[upgrade.id]));
@@ -72,6 +96,8 @@ export function ascend(save){
         return save;
 
     const next = newSave();
+    next.station = {...save.station};
+    next.savedAt = save.savedAt;
     next.stars = save.stars + gain;
     return next;
 
@@ -113,7 +139,7 @@ export async function decodeSave(code){
 
     const data = await decodeCode("anefk", code);
 
-    if(data?.version !== VERSION && data?.version !== 4)
+    if(data?.version !== VERSION && data?.version !== 5 && data?.version !== 4)
         throw new Error("Invalid save");
 
     return migrate(data);

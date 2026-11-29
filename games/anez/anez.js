@@ -3,10 +3,13 @@ import {createRun, step, choose, advanceIfReady, STEP} from "./sim.js";
 import {REGIONS, WEAPONS, WEAPON_TEXT, RELICS, BOSSES} from "./world.js";
 import {createNetwork} from "./network.js";
 import {createView} from "./view.js";
+import {weave} from "./labyrinth.js";
+import {drawAtlas} from "./atlas.js";
+import {drawTitle} from "./title-art.js";
 import {drawEnemy} from "./art.js";
 
 const JOURNAL = [
-    ["husk", "Mossbound Husk", "Roots keep its broken limbs in motion. Step back as it folds its shoulders, then strike after its lunge."],
+    ["husk", "Mossbound Husk", "Roots keep its broken limbs in motion. Dash into its lunge as its blade flashes red for a riposte. Three ripostes restore one health."],
     ["moth", "Funeral Moth", "Carrion wings carry a single ember. Jump its shot and strike while the moth drifts low."],
     ["gravedigger", "The Gravedigger", "Its spade sends a tremor through the stone. Jump the ripple or dash through it."],
     ["sexton", BOSSES[0], "The first keeper rings a double knell. Jump the first wave, then dash through its echo."],
@@ -15,7 +18,7 @@ const JOURNAL = [
 ];
 const KEYS = {
     ArrowLeft:"left", KeyA:"left", ArrowRight:"right", KeyD:"right", Space:"jump", KeyW:"jump",
-    ArrowUp:"jump", KeyS:"drop", ArrowDown:"drop", KeyJ:"attack", KeyZ:"attack", KeyK:"dash", KeyX:"dash", ShiftLeft:"dash"
+    KeyE:"use", ArrowUp:"jump", KeyS:"drop", ArrowDown:"drop", KeyJ:"attack", KeyZ:"attack", KeyK:"dash", KeyX:"dash", ShiftLeft:"dash"
 };
 const button = (action, label, gold = false) =>
     '<button data-action="' + action + '"' + (gold ? ' class="az-gold"' : '') + '>' + label + '</button>';
@@ -33,6 +36,8 @@ export function init(container){
     let remote = {}, remoteAt = 0, outbox = [], lastUi = "", visible = true;
     const held = new Map(), taps = new Set();
     sound.setVolume("master",.42);
+
+    drawTitle($(".az-title-art"));
 
     const net = createNetwork({
         accepting:() => screen === "lobby" && !state,
@@ -74,6 +79,8 @@ export function init(container){
                 if(type !== "state" || !data?.state || !Array.isArray(data.state.players) || !data.state.players[1])
                     return;
                 slot = 1;
+                data.state.nodes = state?.seed === data.state.seed && state?.region === data.state.region ?
+                    state.nodes : weave(data.state.seed,data.state.region);
                 view.snapshot(state,data.state);
                 state = data.state;
                 paused = data.paused;
@@ -83,13 +90,14 @@ export function init(container){
                 return;
 
             }
-            if(!state || data?.seed !== state.seed || data?.room !== state.room)
+            if(!state || data?.seed !== state.seed || data?.arrival !== state.arrival)
                 return;
             if(type === "input" && !paused && state.phase === "play"){
 
                 remote = {
                     axis:[-1,1].includes(data.axis) ? data.axis : 0, attack:data.attack === true,
                     jump:remote.jump || data.jump === true, drop:remote.drop || data.drop === true, dash:remote.dash || data.dash === true,
+                    use:remote.use || data.use === true, jumpHeld:data.jumpHeld === true,
                     strike:remote.strike || data.strike === true
                 };
                 remoteAt = performance.now();
@@ -258,7 +266,7 @@ export function init(container){
 
     function stamp(){
 
-        return {seed:state.seed, room:state.room};
+        return {seed:state.seed, room:state.room, arrival:state.arrival};
 
     }
 
@@ -266,7 +274,9 @@ export function init(container){
 
         if(net.role !== "host" || !net.ready || net.busy || !state)
             return;
-        net.send("state",{state,paused,events:outbox});
+        // The guest rebuilds this wing's graph from the seed. Off-screen combat history stays on the host.
+        const {nodes,memory,...snapshot} = state;
+        net.send("state",{state:snapshot,paused,events:outbox});
         outbox = [];
 
     }
@@ -279,9 +289,9 @@ export function init(container){
         $(".az-hud").hidden = false;
         const mine = state.players[slot];
         const playing = state.phase === "play" && !paused;
-        const heading = (state.players.length === 2 ? "Co-op" : "Solo") + " · Chamber " + (state.room+1) + " / 9";
+        const heading = REGIONS[state.region] + " / " + (state.seals ? "Keeper unlocked" : "Find a bell");
         const items = [
-            [".az-chamber",heading], [".az-region",REGIONS[state.region]], [".az-weapon",WEAPONS[mine.weapon].name],
+            [".az-chamber",heading], [".az-region",state.nodes[state.room].name], [".az-weapon",WEAPONS[mine.weapon].name + " · Riposte " + mine.ripostes + "/3"],
             [".az-health","♥ " + mine.hp + " / " + mine.maxHp]
         ];
         for(const [cls,value] of items){
@@ -293,7 +303,7 @@ export function init(container){
         }
         $(".az-touch").hidden = !playing;
         pauseButton.hidden = !playing;
-        const key = [state.seed,state.room,state.phase,paused,state.choices?.[slot],net.role,state.players.length].join("/");
+        const key = [state.seed,state.arrival,state.phase,paused,state.choices?.[slot],net.role,state.players.length].join("/");
         if(key === lastUi)
             return;
         lastUi = key;
@@ -309,9 +319,13 @@ export function init(container){
         }
         if(paused && state.phase === "play"){
 
-            panel("pause","Chamber " + (state.room+1),"Run paused",
-                '<p>Clear the chamber, then enter the gate on the right. A dash carries you safely through an attack.</p><div class="az-actions">' +
+            panel("pause",REGIONS[state.region] + " · " + state.visited.length + " of " + state.nodes.length + " mapped","Labyrinth map",
+                '<canvas class="az-atlas" width="500" height="190" aria-label="Map of visited rooms and adjacent passages"></canvas>' +
+                '<div class="az-legend"><span><b>■</b> You</span><span>◇ Bell</span><span>× Keeper</span><span>+ Armory</span><span>≈ Well</span></div>' +
+                '<p>' + (state.seals ? 'The keeper’s door is open.' : 'Ring either bell to open the keeper’s door.') +
+                ' Dashed rooms are unexplored. Hold jump to reach higher ledges.</p><div class="az-actions">' +
                 button("pause","Resume",true) + button("title",net.role === "guest" ? "Leave run" : "End run") + '</div>');
+            drawAtlas($(".az-atlas").getContext("2d"),state,0,0,500,190);
             return;
 
         }
@@ -325,14 +339,14 @@ export function init(container){
                 return '<button data-pick="' + key + '"><strong>' + name + '</strong><small>' + description + '</small></button>';
 
             }).join("");
-            panel("reward","Chamber " + (state.room+1) + " cleared","The reliquary",
+            panel("reward",state.nodes[state.room].name, state.altar.kind === "seal" ? "Bell awakened" : "Choose a gift",
                 (picked ? '<p>Waiting for your partner to choose.</p>' : '<p>Take one gift for the rest of this run.</p><div class="az-offers">' + options + '</div>'));
             return;
 
         }
         panel("end",state.phase === "won" ? "The last gate opens" : REGIONS[state.region],
             state.phase === "won" ? "The vigil is over" : "The pilgrim falls",
-            '<p>Chamber ' + (state.room+1) + ' of 9 · ' + state.kills + ' fallen foes.</p><div class="az-actions">' +
+            '<p>' + state.explored + ' rooms explored · ' + state.kills + ' fallen foes.</p><div class="az-actions">' +
             (net.role === "guest" ? "<p>Waiting for the host to start a new run.</p>" : button("retry","New run",true)) +
             button("title","Title screen") + '</div>');
 
@@ -399,7 +413,7 @@ export function init(container){
 
         if(!state || event.target.matches("input"))
             return;
-        if((event.code === "Escape" || event.code === "KeyP") && state.phase === "play"){
+        if((event.code === "Escape" || event.code === "KeyP" || event.code === "KeyM") && state.phase === "play"){
 
             event.preventDefault();
             if(!event.repeat) togglePause();
@@ -437,6 +451,7 @@ export function init(container){
             setPaused(true);
 
     }
+    container.addEventListener("gameclose", inactive);
     window.addEventListener("blur", inactive);
     document.addEventListener("visibilitychange", () => {
 
@@ -453,14 +468,14 @@ export function init(container){
         visible = entries[0].isIntersecting;
         if(!visible) inactive();
 
-    }).observe(root);
+    }).observe($(".anez-content"));
     window.addEventListener("pagehide",() => net.stop());
 
     function readInput(){
 
         const down = new Set(held.values());
         const input = {axis:Number(down.has("right")) - Number(down.has("left")),
-            attack:down.has("attack"), strike:taps.has("attack"), jump:taps.has("jump"), drop:taps.has("drop"), dash:taps.has("dash")};
+            jumpHeld:down.has("jump"), use:taps.has("use"), attack:down.has("attack"), strike:taps.has("attack"), jump:taps.has("jump"), drop:taps.has("drop"), dash:taps.has("dash")};
         taps.clear();
         return input;
 
@@ -505,12 +520,21 @@ export function init(container){
                 local.attack ||= local.strike;
                 if(now - remoteAt > 350)
                     remote = {};
+                const before = state.arrival;
+                const phase = state.phase;
                 step(state,[local,{...remote,attack:remote.attack || remote.strike}]);
-                remote.jump = remote.drop = remote.dash = remote.strike = false;
+                remote.use = remote.jump = remote.drop = remote.dash = remote.strike = false;
                 const events = state.events.splice(0);
                 view.effects(events);
                 if(net.ready && outbox.length < 128)
                     outbox.push(...events);
+                if(state.arrival !== before || state.phase !== phase){
+
+                    remote = {};
+                    broadcast();
+                    wireTime = 0;
+
+                }
 
             }
             syncUi();

@@ -26,8 +26,7 @@
     font-weight:normal;
 }
 
-.brainstorm:hover .brainstorm-title,
-.game-slot.focused .brainstorm .brainstorm-title {
+.game-slot.is-open .brainstorm .brainstorm-title {
     color:white;
 }
 
@@ -60,8 +59,7 @@
         opacity 0.2s ease;
 }
 
-.brainstorm:hover .brainstorm-content,
-.game-slot.focused .brainstorm .brainstorm-content {
+.game-slot.is-open .brainstorm .brainstorm-content {
     max-height:760px;
     margin-top:24px;
     opacity:1;
