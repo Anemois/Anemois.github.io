@@ -6,15 +6,15 @@ import {createView} from "./view.js";
 import {weave} from "./labyrinth.js";
 import {drawAtlas} from "./atlas.js";
 import {drawTitle} from "./title-art.js";
-import {drawEnemy} from "./art.js";
+import {drawEnemy} from "./actors.js";
 
 const JOURNAL = [
-    ["husk", "Mossbound Husk", "Roots keep its broken limbs in motion. Dash into its lunge as its blade flashes red for a riposte. Three ripostes restore one health."],
-    ["moth", "Funeral Moth", "Carrion wings carry a single ember. Jump its shot and strike while the moth drifts low."],
-    ["gravedigger", "The Gravedigger", "Its spade sends a tremor through the stone. Jump the ripple or dash through it."],
-    ["sexton", BOSSES[0], "The first keeper rings a double knell. Jump the first wave, then dash through its echo."],
-    ["widow", BOSSES[1], "She hovers above the place she intends to bury. Leave the marked column and close in after she lands."],
-    ["saint", BOSSES[2], "A crown of embers falls in three columns. Watch the gaps and punish the saint between invocations."]
+    ["husk", "Drowned Rigger", "The rigger drags a hook until it spots you. A clean cut interrupts its lunge. Dash into the active hook to riposte. Three ripostes restore one health."],
+    ["moth", "Cinder Moth", "Its single ember hangs in the air long enough to cut. Face the shot and swing to send it back to the moth."],
+    ["gravedigger", "Pile Driver", "Once its hammer goes up, light hits cannot interrupt it. Vault off its helmet, jump the ground wave, or break its stance with a cleaver finisher."],
+    ["sexton", BOSSES[0], "The foreman drags a bell hammer across the dock. Take the air for its ground waves. Close in while the hammer is down."],
+    ["widow", BOSSES[1], "The widow throws fans of embers and drops from her cables. Return her shots or leave the marked column and strike as she lands."],
+    ["saint", BOSSES[2], "The kiln falls silent before three columns rain down. Stand between them, then chase the saint through the smoke."]
 ];
 const KEYS = {
     ArrowLeft:"left", KeyA:"left", ArrowRight:"right", KeyD:"right", Space:"jump", KeyW:"jump",
@@ -95,7 +95,7 @@ export function init(container){
             if(type === "input" && !paused && state.phase === "play"){
 
                 remote = {
-                    axis:[-1,1].includes(data.axis) ? data.axis : 0, attack:data.attack === true,
+                    down:data.down === true, axis:[-1,1].includes(data.axis) ? data.axis : 0, attack:data.attack === true,
                     jump:remote.jump || data.jump === true, drop:remote.drop || data.drop === true, dash:remote.dash || data.dash === true,
                     use:remote.use || data.use === true, jumpHeld:data.jumpHeld === true,
                     strike:remote.strike || data.strike === true
@@ -210,14 +210,14 @@ export function init(container){
             (host && net.ready ? button("together","Begin co-op run",true) : '') + button("title","Leave room") + '</div>');
         if($(".az-room-code"))
             $(".az-room-code").textContent = net.code;
-        status(net.ready ? (host ? "Both pilgrims are ready." : "Waiting for the host to begin.") : "Share this code with your partner.");
+        status(net.ready ? (host ? "Both divers are ready." : "Waiting for the host to begin.") : "Share this code with your partner.");
 
     }
 
     function journal(){
 
         const [kind,name,entry] = JOURNAL[page];
-        panel("journal","Field journal · " + (page+1) + " / " + JOURNAL.length, name,
+        panel("journal","Crew manifest · " + (page+1) + " / " + JOURNAL.length, name,
             '<canvas class="az-plate" width="132" height="132" aria-label="Creature illustration"></canvas>' +
             '<p></p><div class="az-actions az-journal-nav">' + button("prev","Previous") + button("next","Next") + button("title","Close") + '</div>');
         body.querySelector("p").textContent = entry;
@@ -289,16 +289,25 @@ export function init(container){
         $(".az-hud").hidden = false;
         const mine = state.players[slot];
         const playing = state.phase === "play" && !paused;
-        const heading = REGIONS[state.region] + " / " + (state.seals ? "Keeper unlocked" : "Find a bell");
+        const heading = REGIONS[state.region] + " / " + (state.seals ? "Lock open" : "Find a core");
         const items = [
-            [".az-chamber",heading], [".az-region",state.nodes[state.room].name], [".az-weapon",WEAPONS[mine.weapon].name + " · Riposte " + mine.ripostes + "/3"],
-            [".az-health","♥ " + mine.hp + " / " + mine.maxHp]
+            [".az-chamber",heading], [".az-region",state.nodes[state.room].name], [".az-weapon",WEAPONS[mine.weapon].name],
+            [".az-health","HP  " + mine.hp + " / " + mine.maxHp]
         ];
         for(const [cls,value] of items){
 
             const element = $(cls);
             if(element.textContent !== value)
                 element.textContent = value;
+
+        }
+        const meter = $(".az-health-meter");
+        const health = mine.hp + "/" + mine.maxHp;
+        if(meter.dataset.health !== health){
+
+            meter.dataset.health = health;
+            meter.style.setProperty("--life",100*mine.hp/mine.maxHp+"%");
+            meter.style.setProperty("--cells",mine.maxHp);
 
         }
         $(".az-touch").hidden = !playing;
@@ -321,9 +330,9 @@ export function init(container){
 
             panel("pause",REGIONS[state.region] + " · " + state.visited.length + " of " + state.nodes.length + " mapped","Labyrinth map",
                 '<canvas class="az-atlas" width="500" height="190" aria-label="Map of visited rooms and adjacent passages"></canvas>' +
-                '<div class="az-legend"><span><b>■</b> You</span><span>◇ Bell</span><span>× Keeper</span><span>+ Armory</span><span>≈ Well</span></div>' +
-                '<p>' + (state.seals ? 'The keeper’s door is open.' : 'Ring either bell to open the keeper’s door.') +
-                ' Dashed rooms are unexplored. Hold jump to reach higher ledges.</p><div class="az-actions">' +
+                '<div class="az-legend"><span><b>■</b> You</span><span>◆ Core</span><span>× Keeper</span><span>+ Tool crib</span><span>≈ Pump</span></div>' +
+                '<p>' + (state.seals ? 'The keeper’s lock is open.' : 'Ignite either furnace to open the keeper’s lock.') +
+                ' The red furnace is the short, guarded route. The tool crib leads to the cold furnace.</p><div class="az-actions">' +
                 button("pause","Resume",true) + button("title",net.role === "guest" ? "Leave run" : "End run") + '</div>');
             drawAtlas($(".az-atlas").getContext("2d"),state,0,0,500,190);
             return;
@@ -339,13 +348,13 @@ export function init(container){
                 return '<button data-pick="' + key + '"><strong>' + name + '</strong><small>' + description + '</small></button>';
 
             }).join("");
-            panel("reward",state.nodes[state.room].name, state.altar.kind === "seal" ? "Bell awakened" : "Choose a gift",
-                (picked ? '<p>Waiting for your partner to choose.</p>' : '<p>Take one gift for the rest of this run.</p><div class="az-offers">' + options + '</div>'));
+            panel("reward",state.nodes[state.room].name, state.altar.kind === "seal" ? "Furnace lit" : "Choose equipment",
+                (picked ? '<p>Waiting for your partner to choose.</p>' : '<p>Pick one for this dive.</p><div class="az-offers">' + options + '</div>'));
             return;
 
         }
         panel("end",state.phase === "won" ? "The last gate opens" : REGIONS[state.region],
-            state.phase === "won" ? "The vigil is over" : "The pilgrim falls",
+            state.phase === "won" ? "The foundry is quiet" : "Diver lost",
             '<p>' + state.explored + ' rooms explored · ' + state.kills + ' fallen foes.</p><div class="az-actions">' +
             (net.role === "guest" ? "<p>Waiting for the host to start a new run.</p>" : button("retry","New run",true)) +
             button("title","Title screen") + '</div>');
@@ -475,7 +484,7 @@ export function init(container){
 
         const down = new Set(held.values());
         const input = {axis:Number(down.has("right")) - Number(down.has("left")),
-            jumpHeld:down.has("jump"), use:taps.has("use"), attack:down.has("attack"), strike:taps.has("attack"), jump:taps.has("jump"), drop:taps.has("drop"), dash:taps.has("dash")};
+            down:down.has("drop"), jumpHeld:down.has("jump"), use:taps.has("use"), attack:down.has("attack"), strike:taps.has("attack"), jump:taps.has("jump"), drop:taps.has("drop"), dash:taps.has("dash")};
         taps.clear();
         return input;
 

@@ -2,12 +2,11 @@
 export const OPPOSITE = {west:"east", east:"west", north:"south", south:"north"};
 const DIRECTIONS = {west:[-1,0], east:[1,0], north:[0,-1], south:[0,1]};
 export const PLACES = {
-    entry:"Landing", seal:"Bell chamber", boss:"Keeper", cache:"Armory", spring:"Well", passage:"Passage"
+    entry:"Dock", seal:"Furnace", boss:"Keeper", cache:"Tool crib", spring:"Pump", passage:"Passage"
 };
-export const SYMBOL = {entry:"○", seal:"◇", boss:"×", cache:"+", spring:"≈", passage:"·"};
+export const SYMBOL = {entry:"○", seal:"◆", boss:"×", cache:"+", spring:"≈", passage:"·"};
 const NAMES = {
-    shaft:"The Flue", span:"Broken Span", stair:"Switchback", vault:"Root Vault",
-    shrine:"Stillwater", arena:"The Lock", landing:"Thread Landing"
+    lift:"Chain Lift", crossing:"Rail Crossing", gantry:"Crane Walk", kiln:"Casting Floor", sluice:"Flood Channel"
 };
 
 
@@ -30,81 +29,94 @@ export function weave(seed, region){
 
     const roll = randomSource(seed ^ Math.imul(region + 1, 2654435761));
     const nodes = [];
-    const at = (x,y) => nodes.find(n => n.x === x && n.y === y);
-    const add = (x,y) => {
-
-        const node = {id:nodes.length,x,y,links:{},kind:"passage"};
-        nodes.push(node);
-        for(const [d,[dx,dy]] of Object.entries(DIRECTIONS)){
-
-            const neighbor = at(x+dx,y+dy);
-            if(neighbor){
-
-                node.links[d] = neighbor.id;
-                neighbor.links[OPPOSITE[d]] = node.id;
-
-            }
-
-        }
-        return node;
-
-    };
-    // A junction and one loop are structural guarantees. Grow the remaining branches from their frontier.
     const side = roll() < .5 ? -1 : 1;
-    const vertical = roll() < .5 ? -1 : 1;
-    add(0,0); add(-1,0); add(1,0); add(0,vertical); add(side,vertical);
-    while(nodes.length < 12){
+    const rise = roll() < .5 ? -1 : 1;
+    function add(x,y,kind = "passage"){
 
-        const frontier = [];
-        for(const node of nodes){
+        const n = {id:nodes.length,x:x*side,y:y*rise,links:{},kind};
+        nodes.push(n);
+        return n;
 
+    }
+    function link(a,b){
+
+        const dir = Object.keys(DIRECTIONS).find(d => a.x+DIRECTIONS[d][0] === b.x && a.y+DIRECTIONS[d][1] === b.y);
+        a.links[dir] = b.id;
+        b.links[OPPOSITE[dir]] = a.id;
+
+    }
+
+    // A short, guarded rail and a longer outfitting route rejoin outside the keeper.
+    const dock = add(0,0,"entry"), hot = add(1,0,"seal"), junction = add(2,0);
+    link(dock,hot);
+    link(hot,junction);
+    link(junction,add(3,0,"boss"));
+    const crib = add(-1,0,"cache");
+    link(dock,crib);
+    let tip = crib;
+    function extend(x,y,kind){
+
+        const n = add(x,y,kind);
+        link(tip,n);
+        tip = n;
+        return n;
+
+    }
+    const height = 1 + Math.floor(roll()*2);
+    for(let y = 1; y <= height; y++)
+        extend(-1,y);
+    const coldX = Math.floor(roll()*2);
+    for(let x = 0; x <= 2; x++)
+        extend(x,height,x === coldX ? "seal" : "passage");
+    for(let y = height-1; y > 0; y--)
+        extend(2,y);
+    link(tip,junction);
+
+    // A pump and side galleries grow off different parts of the loop each run.
+    const budget = nodes.length + 2 + Math.floor(roll()*3);
+    while(nodes.length < budget){
+
+        const options = [];
+        for(const n of nodes){
+
+            if(n.kind === "boss" || n.kind === "entry" || n === hot)
+                continue;
             for(const [dx,dy] of Object.values(DIRECTIONS)){
 
-                const x = node.x+dx, y = node.y+dy;
-                if(Math.abs(x) <= 3 && Math.abs(y) <= 2 && !at(x,y))
-                    frontier.push([x,y]);
+                const x = n.x+dx, y = n.y+dy;
+                if(Math.abs(x) < 5 && Math.abs(y) < 4 && !nodes.some(room => room.x === x && room.y === y))
+                    options.push([n,x*side,y*rise]);
 
             }
 
         }
-        add(...frontier[Math.floor(roll()*frontier.length)]);
-
+        const [from,x,y] = options[Math.floor(roll()*options.length)];
+        link(from,add(x,y));
     }
+    // Put the heal at a dead end so detouring from the route always buys something.
+    const ends = nodes.filter(n => n.kind === "passage" && Object.keys(n.links).length === 1);
+    ends[Math.floor(roll()*ends.length)].kind = "spring";
+    for(const end of ends)
+        if(end.kind === "passage") end.kind = "cache";
 
-    const depth = new Map([[0,0]]), queue = [0];
-    for(const id of queue){
-
-        for(const next of Object.values(nodes[id].links)){
-
-            if(!depth.has(next)){
-
-                depth.set(next,depth.get(id)+1);
-                queue.push(next);
-
-            }
-
-        }
-
-    }
-
-    const ranked = nodes.slice(1).map(n => ({n,score:depth.get(n.id)+roll()*.8})).sort((a,b) => b.score-a.score);
-    nodes[0].kind = "entry";
-    ranked.shift().n.kind = "boss";
-    // One bell is enough. The second is an optional fight and a second weapon draft.
-    const farBell = ranked.shift().n;
-    farBell.kind = "seal";
-    const other = ranked.filter(({n}) => Math.abs(n.x-farBell.x)+Math.abs(n.y-farBell.y) >= 2);
-    const nearBell = (other.length ? other : ranked).at(-1).n;
-    nearBell.kind = "seal";
-    const open = ranked.filter(({n}) => n.kind === "passage");
-    open.splice(Math.floor(roll()*open.length),1)[0].n.kind = "spring";
-    open.splice(Math.floor(roll()*open.length),1)[0].n.kind = "cache";
+    let deck = [];
     for(const n of nodes){
 
-        const geometry = {boss:"arena",entry:"landing",spring:"shrine",cache:"vault"};
-        n.layout = geometry[n.kind] || ["shaft","span","stair","vault"][Math.floor(roll()*4)];
-        n.name = n.kind === "seal" ? (n === nearBell ? "Near Bell" : "Far Bell") :
-            n.kind === "cache" ? "Needle Armory" : NAMES[n.layout];
+        if(!deck.length){
+
+            deck = Object.keys(NAMES);
+            for(let i = deck.length-1; i > 0; i--){
+
+                const j = Math.floor(roll()*(i+1));
+                [deck[i],deck[j]] = [deck[j],deck[i]];
+
+            }
+
+        }
+        n.hot = n === hot;
+        n.layout = {boss:"arena",entry:"crossing",spring:"haven",cache:"haven",seal:n.hot ? "kiln" : "sluice"}[n.kind] || deck.pop();
+        n.name = {entry:"Salvage Dock",boss:"Keeper’s Lock",spring:"Bilge Pump",cache:"Tool Crib",
+            seal:n.hot ? "Red Furnace" : "Cold Furnace"}[n.kind] || NAMES[n.layout];
 
     }
     return nodes;

@@ -1,26 +1,26 @@
 <section class="anez" id="anez" aria-label="AneZ">
     <header class="az-card-header">
         <h2>AneZ</h2>
-        <span>Labyrinth roguelike</span>
+        <span>Foundry roguelike</span>
     </header>
     <div class="anez-content">
         <div class="az-stage">
             <canvas class="az-field" width="960" height="540" tabindex="0" aria-label="AneZ side-scrolling game"></canvas>
             <div class="az-hud" hidden>
                 <div><span class="az-kicker az-chamber"></span><strong class="az-region"></strong></div>
-                <div class="az-vitals"><span class="az-kicker az-weapon"></span><strong class="az-health"></strong></div>
+                <div class="az-vitals"><span class="az-kicker az-weapon"></span><strong class="az-health"></strong><i class="az-health-meter" aria-hidden="true"></i></div>
             </div>
             <div class="az-cover">
                 <canvas class="az-title-art" width="960" height="540" aria-hidden="true"></canvas>
                 <div class="az-cover-copy">
-                    <p class="az-kicker az-genre">A labyrinth roguelike</p>
+                    <p class="az-kicker az-genre">The Drowned Works</p>
                     <h3>Ane<span>Z</span></h3>
-                    <p class="az-intro">Follow the passages. Ring a bell.<br>Wake what waits below.</p>
+                    <p class="az-intro">Break into a drowned foundry. Take a blade from the tool crib or cut straight to the furnace.</p>
                     <div class="az-actions">
                         <button class="az-gold" data-action="solo">Begin solo run</button>
                         <button data-action="coop">Play co-op</button>
                     </div>
-                    <button class="az-link" data-action="journal">Field journal</button>
+                    <button class="az-link" data-action="journal">Crew manifest</button>
                 </div>
             </div>
             <div class="az-overlay" hidden>
@@ -32,11 +32,11 @@
             </div>
         </div>
         <div class="az-touch" aria-label="Touch controls" hidden>
-            <div><button data-key="left" aria-label="Move left">◀</button><button data-key="right" aria-label="Move right">▶</button><button data-key="drop" aria-label="Drop through ledge">▼</button></div>
+            <div><button data-key="left" aria-label="Move left">◀</button><button data-key="right" aria-label="Move right">▶</button><button data-key="drop" aria-label="Dive in midair or drop through a ledge">Dive</button></div>
             <div><button data-key="use">Use</button><button data-key="jump">Jump</button><button data-key="attack">Strike</button><button data-key="dash">Dash</button></div>
         </div>
         <footer class="az-bar">
-            <div class="az-keys"><span><kbd>A</kbd><kbd>D</kbd> Move</span><span><kbd>Space</kbd> Jump</span><span><kbd>S</kbd> Drop</span><span><kbd>J</kbd> Strike</span><span><kbd>K</kbd> Dash</span><span><kbd>E</kbd> Use</span></div>
+            <div class="az-keys"><span><kbd>A</kbd><kbd>D</kbd> Move</span><span><kbd>Space</kbd> Jump</span><span><kbd>S</kbd> Dive / drop</span><span><kbd>J</kbd> Strike</span><span><kbd>K</kbd> Dash</span><span><kbd>E</kbd> Use</span></div>
             <div class="az-tools"><button data-action="pause" title="Map and pause (M)" hidden>Map · M</button><button data-action="sound" aria-pressed="true">Sound on</button></div>
         </footer>
     </div>

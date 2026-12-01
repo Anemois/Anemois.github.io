@@ -1,32 +1,33 @@
 import {randomSource} from "./labyrinth.js";
-export const REGIONS = ["The Underworks", "The Belfry", "The Cinder Line"];
-export const BOSSES = ["The Hollow Sexton", "The Mourning Widow", "Saint of Cinders"];
+export const REGIONS = ["The Drowned Works", "The Chain Loft", "The Last Kiln"];
+export const BOSSES = ["The Shift Foreman", "The Cable Widow", "The Furnace Saint"];
 export const WEAPONS = {
-    sabre: {name: "Vigil Sabre", reach: 71, power: 2, cooldown: 0.32, window: 0.19},
-    pike: {name: "Thorn Pike", reach: 116, power: 2, cooldown: 0.48, window: 0.24},
-    cleaver: {name: "Ossuary Cleaver", reach: 83, power: 4, cooldown: 0.67, window: 0.29}
+    sabre: {name:"Scrap sabre", reach:78, power:2, cooldown:.25, window:.19},
+    pike: {name:"Rivet lance", reach:120, power:2, cooldown:.34, window:.23},
+    cleaver: {name:"Rail cleaver", reach:84, power:4, cooldown:.45, window:.30}
 };
 export const RELICS = {
-    step: ["Split Sole", "Jump a second time in midair."],
-    edge: ["Whetstone", "Every strike deals one more damage."],
-    heart: ["Marrow Heart", "Gain two heart vessels and refill them."],
-    spur: ["Pilgrim’s Spur", "Dash recovers 15% faster."],
-    haste: ["Silver Thread", "Swing your weapon 12% faster."]
+    step:["Split sole","Jump a second time in midair."],
+    edge:["Grinding stone","Add one damage to every blade hit."],
+    heart:["Second lung","Gain two health and refill your tanks."],
+    arc:["Saw bearing","Your third swing fires a cutting wheel."],
+    coil:["Shock sole","Vaults send a shock through nearby enemies."]
 };
 export const WEAPON_TEXT = {
-    sabre: "A quick curved blade for close combat.",
-    pike: "A long thrust that keeps the dead at a distance.",
-    cleaver: "A heavy blade that deals double base damage."
+    sabre:"Fast cuts. The third swing lunges forward.",
+    pike:"The far half of a thrust deals two extra damage.",
+    cleaver:"Slow, heavy swings. The finisher breaks a guard’s windup."
 };
 
 
-export function offerings(seed, room, player){
+export function offerings(seed, room, player, kind){
 
     const roll = randomSource(seed ^ Math.imul(room + 37, 2654435761) ^ (player.slot + 1));
     const weapons = Object.keys(WEAPONS).filter(key => key !== player.weapon);
-    const relics = Object.keys(RELICS).filter(key => key !== "step" || !player.airStep);
+    const relics = Object.keys(RELICS).filter(key => !({step:player.airStep,arc:player.arc,coil:player.coil}[key]));
     const pick = list => list.splice(Math.floor(roll() * list.length), 1)[0];
-    return [pick(weapons), pick(relics), pick(relics)];
+    const first = pick(weapons);
+    return [first,kind === "cache" ? pick(weapons) : pick(relics),pick(relics)];
 
 }
 
@@ -57,84 +58,110 @@ export function chamber(seed, region, node, players){
     const roomSeed = (seed ^ Math.imul(node.id+1,2246822519) ^ Math.imul(region+1,3266489917)) >>> 0;
     const random = randomSource(roomSeed);
     const {layout, kind} = node;
-    const width = layout === "span" ? 1250 : layout === "stair" ? 1100 : 960;
-    const platforms = [], enemies = [];
-    const ground = (x,w,y=465) => platforms.push({x,y,w,h:560-y,kind:"ground"});
-    const ledge = (x,y,w) => platforms.push({x,y,w,h:13,kind:"ledge"});
-    const mid = width / 2;
-    const mirror = random() < .5 ? 1 : -1;
-    let upper = [mid,191];
-    const ledgeAt = (offset,y,w) => ledge(mid + offset*mirror - w/2, y, w);
-    if(layout === "span"){
+    const width = ({gantry:1240,sluice:1200,lift:920,haven:850,arena:1152})[layout] || 1040;
+    const platforms = [], enemies = [], drums = [];
+    const ground = (x,w) => platforms.push({x,y:465,w,h:95,kind:"ground"});
+    const ledge = (x,y,w) => platforms.push({x,y,w,h:15,kind:"ledge"});
+    const mid = width/2, mirror = random() < .5 ? -1 : 1;
+    if(layout === "sluice" || layout === "gantry"){
 
-        ground(0,270);
-        ground(367,width-734);
-        ground(width-270,270);
-        ledgeAt(350,398,115);
-        ledgeAt(-350,393,118);
+        const gap = layout === "sluice" ? 112 : 82;
+        ground(0,246);
+        ground(246+gap,width-2*(246+gap));
+        ground(width-246,246);
 
     }
     else
         ground(0,width);
 
-    // The ascent patterns share the same jump limit, but land at different positions.
-    if(node.links.north !== undefined){
+    // Each silhouette has a walkable ascent. A vault is a shortcut, never an entry requirement.
+    const stairs = {
+        kiln:[[-172,368,165],[12,279,148],[176,185,156]],
+        gantry:[[-140,362,150],[54,276,170],[218,184,156]],
+        sluice:[[-108,370,150],[57,287,141],[-98,196,163]],
+        lift:[[-72,369,134],[73,276,136],[-54,178,146]],
+        crossing:[[-196,369,159],[-20,277,144],[145,183,165]]
+    };
+    const steps = stairs[layout] || [[-171,369,157],[-7,280,151],[155,190,161]];
+    const skew = Math.floor(random()*27)-13;
+    const stairsNeeded = node.links.north !== undefined;
+    const count = stairsNeeded ? 3 : layout === "haven" ? 1 : 2;
+    for(const [offset,y,w] of steps.slice(0,count))
+        ledge(mid+(offset+skew)*mirror-w/2,y,w);
+    if(layout === "arena" || layout === "kiln")
+        ledge(mid+255*mirror-63,365,126);
+    if(layout === "gantry" || layout === "sluice"){
 
-        const steps = {
-            span:[[-180,363,126],[-27,277,157],[137,180,140]],
-            shaft:[[-91,374,142],[91,290,156],[-26,200,136]],
-            stair:[[-214,370,166],[-35,283,149],[145,196,161]],
-            vault:[[139,367,140],[-29,277,157],[-179,181,134]]
-        }[layout] || [[-157,365,142],[52,278,175],[-70,191,155]];
-        for(const [offset,y,w] of steps)
-            ledgeAt(offset,y,w);
-        upper = [mid + steps[2][0]*mirror,steps[2][1]];
-
-    }
-    else if(layout === "stair" || layout === "shaft"){
-
-        ledgeAt(-204,377,157);
-        ledgeAt(-39,297,175);
-        ledgeAt(146,361,167);
-
-    }
-    else if(layout === "landing")
-        ledgeAt(0,338,165);
-
-    if(layout === "arena" || layout === "vault"){
-
-        ledgeAt(-236,366,141);
-        ledgeAt(229,369,128);
+        ledge(222,399,121);
+        ledge(width-343,399,121);
 
     }
-    if(layout === "shrine")
-        ledgeAt(-187,380,138);
+    const upper = [mid+(steps[2][0]+skew)*mirror, steps[2][1]];
+    const anchors = {west:[40,465],east:[width-40,465],south:[mid+94,465],north:upper};
+    const doors = Object.entries(node.links).map(([dir,to]) => ({dir,to,x:anchors[dir][0],y:anchors[dir][1]}));
+    const altar = ["spring","cache","seal","boss"].includes(kind) ? {x:mid-47,y:465,kind} : null;
+    const floors = platforms.filter(f => f.kind === "ground");
+    function addFoe(type, fraction, perch){
 
-    const anchors = {west:[43,465],east:[width-43,465],south:[mid+147,465],north:upper};
-    const doors = Object.entries(node.links).map(([dir,to]) => {
-        const [x,y] = anchors[dir];
-        return {dir,to,x,y};
-    });
-    const specials = ["spring","cache","seal","boss"];
-    const altar = specials.includes(kind) ? {x:mid-51,y:465,kind} : null;
-    const floor = platforms.filter(p => p.kind === "ground");
-    if(kind === "boss")
-        enemies.push(enemy(["sexton","widow","saint"][region],1,width*.71,floor[0],region,players,random));
-    if(kind === "passage" || kind === "seal"){
-
-        const roster = kind === "seal" ? ["gravedigger","moth"] : ["husk",random() < .55 ? "moth" : "gravedigger"];
-        if(region > 0 && kind === "seal") roster.push("husk");
-        roster.forEach((type,i) => {
-
-            const balcony = platforms.find(f => f.kind === "ledge");
-            const platform = i === 2 && balcony ? balcony : floor[i % floor.length];
-            const fraction = floor.length > 1 ? .53 : [.39,.68,.81][i];
-            enemies.push(enemy(type,i+1,platform.x+Math.min(platform.w-49,platform.w*fraction),platform,region,players,random));
-
+        const x = width*fraction;
+        const floor = perch || floors.reduce((a,b) => {
+            const gap = f => Math.max(f.x-x,x-(f.x+f.w-50),0);
+            return gap(a) <= gap(b) ? a : b;
         });
+        const at = Math.max(floor.x+4,Math.min(floor.x+floor.w-BODIES[type][0]-4,x));
+        enemies.push(enemy(type,enemies.length+1,at,floor,region,players,random));
 
     }
-    return {region,roomSeed,layout,width,platforms,enemies,doors,altar};
+    const ledges = platforms.filter(f => f.kind === "ledge");
+    if(kind === "entry")
+        addFoe("husk",.56);
+    if(kind === "boss")
+        addFoe(["sexton","widow","saint"][region],.66);
+    if(kind === "seal" || kind === "passage"){
+
+        if(node.hot){
+
+            addFoe("gravedigger",.53);
+            addFoe("moth",.74);
+            addFoe("husk",.33);
+
+        }
+        else if(layout === "lift" || layout === "gantry"){
+
+            addFoe("husk",.4,ledges[0]);
+            addFoe("moth",.65);
+
+        }
+        else if(layout === "sluice"){
+
+            addFoe("husk",.47);
+            addFoe("moth",.72);
+
+        }
+        else{
+
+            addFoe("husk",.36);
+            addFoe(layout === "crossing" ? "husk" : "gravedigger",.62);
+
+        }
+        if(region && !node.hot)
+            addFoe(region === 2 ? "moth" : "husk",.82);
+
+    }
+    // A pressure drum is both a combat target and a one-use springboard.
+    if(kind === "entry" || kind === "passage" || kind === "seal"){
+
+        const x = kind === "entry" ? mid+146 : mid+(random()-.5)*100;
+        drums.push({id:0,x,y:431,w:28,h:34,spent:false});
+        if(layout === "lift" || layout === "gantry"){
+
+            const perch = ledges[0];
+            drums.push({id:1,x:perch.x+perch.w*.58,y:perch.y-34,w:28,h:34,spent:false});
+
+        }
+
+    }
+    return {region,roomSeed,layout,width,platforms,enemies,doors,altar,drums};
 
 }
 
@@ -144,7 +171,7 @@ export function newPlayer(slot){
     return {
         slot, x: 66 + slot * 42, y: 390, w: 28, h: 44, vx: 0, vy: 0,
         face: 1, grounded: false, hp: 8, maxHp: 8, weapon: "sabre",
-        ripostes: 0, power: 0, haste: 1, recovery: 1, attack: 0, dash: 0, hurt: 0,
+        chain:0, chainTime:0, strikeBuffer:0, stop:0, swingFace:1, style:"sweep", vaultRise:false, ripostes: 0, power: 0, haste: 1, recovery: 1, attack: 0, dash: 0, hurt: 0,
         swingCd: 0, dashCd: 0, coyote: 0, buffer: 0, struck: [], safeX: 66, safeY: 405
     };
 

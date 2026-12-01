@@ -1,8 +1,10 @@
 import {createFx} from "../../lib/fx.js";
-import {drawBackdrop, drawPlatform, drawHero, drawEnemy} from "./art.js";
-import {BOSSES, WEAPONS} from "./world.js";
+import {drawBackdrop, drawPlatform} from "./scenery.js";
+import {drawHero, drawEnemy} from "./actors.js";
+import {ribbon, drawContact, combatEffects} from "./impact.js";
+import {BOSSES} from "./world.js";
 
-import {PLACES, SYMBOL, doorwayLocked, nearby} from "./labyrinth.js";
+import {PLACES, doorwayLocked, nearby} from "./labyrinth.js";
 import {drawAtlas} from "./atlas.js";
 
 const W = 960, H = 540;
@@ -17,59 +19,97 @@ function exitMark(ctx,s,door){
 
     const locked = doorwayLocked(s,door);
     const destination = s.nodes[door.to];
-    const color = locked ? danger : "#e9e8d9";
+    const color = locked || destination.hot ? "#ff9163" : destination.kind === "cache" ? "#9cf2da" : "#ded8a9";
     ctx.save();
     ctx.translate(door.x,door.y);
-    ctx.fillStyle = "#151b1b";
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-17,0);
-    ctx.lineTo(-17,-42);
-    ctx.lineTo(-9,-53);
-    ctx.lineTo(17,-53);
-    ctx.lineTo(17,0);
-    ctx.fill();
-    ctx.stroke();
+    ctx.fillStyle = "#0c2427";
+    ctx.fillRect(-24,-55,48,55);
+    ctx.fillStyle = "#54706a";
+    ctx.fillRect(-24,-55,6,55);
+    ctx.fillRect(18,-55,6,55);
+    ctx.fillRect(-24,-58,48,5);
     ctx.fillStyle = color;
+    ctx.fillRect(-24,-56,15,3);
+    ctx.fillRect(9,-56,15,3);
     ctx.textAlign = "center";
-    ctx.font = "bold 27px monospace";
-    ctx.fillText(locked ? "×" : DIRECTION[door.dir],0,-17);
-    ctx.font = "bold 11px monospace";
-    const label = PLACES[destination.kind].toUpperCase();
+    ctx.font = "bold 32px monospace";
+    ctx.fillText(locked ? "×" : DIRECTION[door.dir],0,-12);
+    ctx.font = "bold 13px monospace";
+    const label = destination.kind === "seal" ? (destination.hot ? "HOT CORE" : "COLD CORE") : PLACES[destination.kind].toUpperCase();
     const w = ctx.measureText(label).width;
-    ctx.fillStyle = "#161a1a";
-    ctx.fillRect(-w/2-4,-73,w+8,15);
+    ctx.fillStyle = "#0c2427";
+    ctx.fillRect(-w/2-5,-79,w+10,18);
     ctx.fillStyle = color;
-    ctx.fillText(label,0,-62);
+    ctx.fillText(label,0,-65);
     ctx.restore();
 
 }
 
 
-function altar(ctx,s){
+function fixture(ctx,s){
 
-    if(!s.altar || s.taken.includes(s.room))
+    if(!s.altar)
         return;
     const {x,y,kind} = s.altar;
+    const active = !s.taken.includes(s.room);
     ctx.save();
     ctx.translate(x,y);
-    ctx.fillStyle = "#303731";
-    ctx.fillRect(-22,-8,44,8);
-    ctx.fillRect(-14,-17,28,9);
-    ctx.translate(0,-45+Math.sin(s.time*2)*3);
-    ctx.rotate(Math.PI/4);
-    ctx.fillStyle = "#171e1d";
-    ctx.strokeStyle = s.enemies.length ? "#a7aba1" : "#ff7859";
-    ctx.lineWidth = 2;
-    ctx.fillRect(-14,-14,28,28);
-    ctx.strokeRect(-14,-14,28,28);
-    ctx.rotate(-Math.PI/4);
-    ctx.fillStyle = "#eae9df";
-    ctx.textAlign = "center";
-    ctx.font = "bold 18px monospace";
-    ctx.fillText(SYMBOL[kind],0,6);
+    ctx.fillStyle = "#091e22";
+    ctx.fillRect(-28,-9,56,9);
+    ctx.fillRect(-21,-44,42,36);
+    ctx.fillStyle = "#52746e";
+    ctx.fillRect(-23,-44,46,5);
+    ctx.fillRect(-22,-12,44,5);
+    ctx.fillRect(-18,-40,4,28);
+    ctx.fillStyle = active ? s.enemies.length ? "#c29672" : "#ffe5a5" : "#54716c";
+    if(kind === "cache"){
+
+        ctx.fillRect(-14,-46,4,20);
+        ctx.fillRect(-18,-30,12,3);
+        ctx.fillRect(5,-52,4,27);
+        ctx.fillRect(1,-51,12,10);
+
+    }
+    else if(kind === "spring"){
+
+        ctx.fillRect(-4,-56,8,21);
+        ctx.fillRect(-14,-60,33,5);
+        ctx.fillRect(14,-57,5,13);
+        ctx.fillStyle = "#77dbc8";
+        ctx.fillRect(15,-40+Math.round(s.time*24)%15,3,4);
+
+    }
+    else{
+
+        ctx.fillRect(-13,-34,26,15);
+        ctx.fillStyle = "#25393a";
+        for(let dx = -10; dx < 12; dx += 7) ctx.fillRect(dx,-34,3,16);
+        ctx.fillStyle = "#bb8870";
+        ctx.fillRect(-14,-58,6,15);
+        ctx.fillRect(7,-54,5,11);
+
+    }
     ctx.restore();
+
+}
+
+
+function drum(ctx,d,time){
+
+    if(d.spent)
+        return;
+    const {x,y,w,h} = d;
+    ctx.fillStyle = "#102225";
+    ctx.fillRect(x,y,w,h);
+    ctx.fillStyle = "#be5536";
+    ctx.fillRect(x+3,y+3,w-6,h-6);
+    ctx.fillStyle = "#ebaf72";
+    ctx.fillRect(x+1,y+4,w-2,3);
+    ctx.fillRect(x+1,y+h-7,w-2,3);
+    ctx.fillStyle = Math.sin(time*5+d.id) < .72 ? "#ffdc94" : "#ffffda";
+    ctx.beginPath();
+    ctx.moveTo(x+16,y+9); ctx.lineTo(x+8,y+19); ctx.lineTo(x+14,y+19);
+    ctx.lineTo(x+11,y+26); ctx.lineTo(x+21,y+15); ctx.lineTo(x+15,y+15); ctx.fill();
 
 }
 
@@ -121,37 +161,6 @@ function warning(ctx, e, time){
 }
 
 
-function swing(ctx, p){
-
-    if(!p.attack)
-        return;
-    const weapon = WEAPONS[p.weapon];
-    const fraction = p.attack / weapon.window;
-    ctx.save();
-    ctx.translate(p.x + p.w / 2, p.y + p.h / 2);
-    ctx.scale(p.face, 1);
-    ctx.globalAlpha = Math.min(1, fraction * 2);
-    ctx.strokeStyle = "#fff0c9";
-    ctx.lineWidth = p.weapon === "cleaver" ? 5 : 2.5;
-    ctx.beginPath();
-    if(p.weapon === "pike"){
-
-        ctx.moveTo(14,6);
-        ctx.lineTo(weapon.reach,-3);
-        ctx.lineTo(weapon.reach - 12,1);
-
-    }
-    else{
-
-        ctx.ellipse(0,0,weapon.reach,40,0,-1.2 + (1-fraction)*0.7,1.1 - fraction*0.7);
-
-    }
-    ctx.stroke();
-    ctx.restore();
-
-}
-
-
 function caption(ctx, text, x, y){
 
     ctx.font = "bold 15px monospace";
@@ -172,6 +181,7 @@ export function createView(canvas, sound){
     const fx = createFx({max:300});
     let camera = 0, chamberKey = "";
     let previous = null, lastPacket = 0;
+    const marks = [];
     let previousEnemies = new Map();
     fx.setShake(matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 0.6);
 
@@ -190,6 +200,7 @@ export function createView(canvas, sound){
             const {x, y} = e;
             if(Math.abs(x - camera - W/2) > W * 0.65)
                 continue;
+            combatEffects(fx,sound,e,marks);
             if(e.kind === "counter" || e.kind === "restore"){
 
                 fx.ring(x,y,51,{colour:cold,width:2});
@@ -197,17 +208,12 @@ export function createView(canvas, sound){
                 sound.play(v => v.tone({freq:390,to:760,time:.14,gain:.18}),{key:"az-ring",gap:.1});
 
             }
-            if(e.kind === "hit"){
-
-                fx.impact(x, y, e.face === 1 ? 0 : Math.PI, {colour:warm, big:true});
-                fx.text(x,y-18,e.amount,{colour:warm,size:13});
-                sound.play(v => v.tone({freq:330,to:115,time:.09,gain:.12}),{key:"az-hit",gap:.032});
-
-            }
             if(e.kind === "fall"){
 
                 fx.shatter(x,y,e.boss ? 22 : 11,cold,{big:e.boss});
-                fx.shake(e.boss ? 9 : 2);
+                fx.shake(e.boss ? 9 : 3);
+                sound.play(v => v.noise({type:"lowpass",freq:2300,to:180,time:.23,gain:.55})
+                    .tone({type:"triangle",freq:93,to:34,time:.19,gain:.37}),{key:"az-fall",gap:.055});
 
             }
             if(e.kind === "dash")
@@ -228,7 +234,7 @@ export function createView(canvas, sound){
                 sound.play(v => v.tone({freq:90,to:33,time:.24,gain:.29}), {key:"az-thud",gap:.08});
 
             }
-            if(e.kind === "swing" || e.kind === "dash")
+            if(e.kind === "dash")
                 sound.play(v => v.noise({type:"bandpass",freq:800,to:2500,time:.105,gain:.35}),{key:"az-swish",gap:.08});
 
         }
@@ -245,6 +251,7 @@ export function createView(canvas, sound){
             camera = desired;
             chamberKey = key;
             fx.clear();
+            marks.length = 0;
 
         }
         camera += (desired - camera) * (1 - Math.exp(-dt*12));
@@ -270,7 +277,8 @@ export function createView(canvas, sound){
         }
         for(const door of s.doors)
             exitMark(ctx,s,door);
-        altar(ctx,s);
+        fixture(ctx,s);
+        for(const d of s.drums) drum(ctx,d,t);
         fx.drawUnder(ctx);
         for(const e of s.enemies){
 
@@ -309,24 +317,48 @@ export function createView(canvas, sound){
             ctx.save();
             if(p.hurt > 0 && Math.floor(p.hurt*13)%2)
                 ctx.globalAlpha = .55;
+            if(body.dash > .02){
+
+                for(let i = 2; i >= 1; i--){
+
+                    ctx.save();
+                    ctx.globalAlpha *= .22/i;
+                    ctx.translate(-i*20*body.face,0);
+                    drawHero(ctx,body,t);
+                    ctx.restore();
+
+                }
+
+            }
+            ribbon(ctx,body);
             drawHero(ctx,body,t);
-            swing(ctx,body);
             ctx.restore();
 
         }
         for(const shot of s.shots){
 
-            ctx.fillStyle = shot.wave ? "#ecb17c" : "#fa8e74";
+            const angle = Math.atan2(shot.vy,shot.vx);
+            const color = shot.owner !== undefined ? "#70eed9" : "#ff764a";
+            ctx.save();
+            ctx.translate(shot.x,shot.y);
+            ctx.rotate(angle);
+            ctx.fillStyle = color;
             ctx.beginPath();
-            ctx.arc(shot.x,shot.y,shot.r,0,Math.PI*2);
-            ctx.fill();
-            ctx.fillStyle = "#fff2ce";
-            ctx.beginPath();
-            ctx.arc(shot.x-1,shot.y-1,shot.r*.48,0,Math.PI*2);
-            ctx.fill();
+            ctx.moveTo(-shot.r*3,0); ctx.lineTo(0,-shot.r); ctx.lineTo(shot.r,0); ctx.lineTo(0,shot.r); ctx.fill();
+            ctx.fillStyle = "#fff0bd";
+            ctx.fillRect(-shot.r*.4,-shot.r*.4,shot.r,shot.r*.8);
+            ctx.restore();
 
         }
         fx.draw(ctx);
+        for(let i = marks.length-1; i >= 0; i--){
+
+            const mark = marks[i];
+            drawContact(ctx,mark);
+            mark.life -= dt;
+            if(mark.life <= 0) marks.splice(i,1);
+
+        }
         fx.drawText(ctx);
         ctx.restore();
         const boss = s.enemies.find(e => e.boss);
@@ -344,15 +376,21 @@ export function createView(canvas, sound){
         drawAtlas(ctx,s,W/2-65,8,130,60,true);
         const item = nearby(s,target);
         let prompt = "";
-        if(!s.players[slot]?.hp) prompt = "Fallen · your partner can revive you at a well or altar";
-        else if(item?.dir) prompt = doorwayLocked(s,item) ? "Sealed · ring a bell to enter" :
-            "E · Enter " + s.nodes[item.to].name;
-        else if(item) prompt = s.enemies.length ? "Silence the guards to use the altar" :
-            "E · " + {spring:"Drink from the well",cache:"Open armory",boss:"Descend",seal:"Ring the bell"}[item.kind];
-        else if(s.nodes[s.room].kind === "entry" && s.time-s.enteredAt < 7)
-            prompt = "Choose a passage · E to enter";
+        if(!s.players[slot]?.hp) prompt = "Fallen · a pump or furnace can revive you";
+        else if(item?.dir) prompt = doorwayLocked(s,item) ? "Sealed · ignite either furnace" :
+            (item.dir === "east" || item.dir === "west" ? "Walk through" : "Use") + " · " + s.nodes[item.to].name;
+        else if(item) prompt = s.enemies.length ? "Clear the furnace crew" :
+            "Use · " + {spring:"Prime the pump",cache:"Choose equipment",boss:"Descend",seal:"Ignite furnace"}[item.kind];
+        else if(s.nodes[s.room].kind === "entry" && s.region === 0){
+
+            if(!s.kills && s.time-s.enteredAt < 12)
+                prompt = "Hold Strike to chain three cuts";
+            else if(s.time-s.enteredAt < 22)
+                prompt = (s.nodes[s.nodes[0].links.west].hot ? "← Hot core     ·     Tool crib →" : "← Tool crib     ·     Hot core →");
+
+        }
         else if(s.region === 0 && s.time-s.enteredAt < 4 && s.enemies.length)
-            prompt = "Dash through an enemy as it strikes to riposte";
+            prompt = s.enemies.some(e => e.kind === "moth") ? "Cut a flying ember to send it back" : "In the air, press Down to vault off a foe";
         if(prompt)
             caption(ctx,prompt,W/2,boss ? H-63 : H-20);
         const fade = 1-(s.time-s.enteredAt)/.24;

@@ -29,15 +29,15 @@
 .az-stage { position:relative; aspect-ratio:16/9; isolation:isolate; }
 .az-field,.az-title-art { display:block; width:100%; height:100%; outline:none; }
 .az-cover,.az-overlay,.az-hud,.az-title-art { position:absolute; inset:0; }
-.az-cover { display:flex; align-items:center; background:var(--paper); }
+.az-cover { display:flex; align-items:center; background:#132d31; color:#f4e6bf; }
 .az-title-art { object-fit:cover; object-position:center; pointer-events:none; }
 .az-cover-copy { position:relative; margin:0 5.6%; width:44%; }
 .az-kicker,.az-legend,.az-keys,.az-room-code { font-family:"SFMono-Regular",Consolas,monospace; }
 .az-kicker { display:block; margin:0; font-size:.73rem; font-weight:650; letter-spacing:.1em; text-transform:uppercase; }
 .az-genre { display:flex; align-items:center; gap:9px; }
-.az-genre::before { content:""; width:10px; height:10px; background:var(--red); }
-.az-cover h3 { margin:.12em 0 .12em -.055em; color:var(--ink); font:bold clamp(66px,13.6cqw,155px)/.85 "Helvetica Neue",Arial,sans-serif; letter-spacing:-.115em; }
-.az-cover h3 span { margin-left:.03em; }
+.az-genre::before { content:""; width:17px; height:6px; background:#ff854c; }
+.az-cover h3 { margin:.12em 0 .12em -.055em; color:#f4e6bf; font:900 clamp(66px,13.6cqw,155px)/.85 "Helvetica Neue",Arial,sans-serif; letter-spacing:-.115em; }
+.az-cover h3 span { margin-left:.03em; color:#ff854c; }
 .az-intro { margin:1.25em 0; font-size:clamp(.88rem,1.75cqw,1.15rem); line-height:1.4; }
 .az-actions,.az-tools,.az-keys,.az-bar,.az-legend { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .anez button,.anez input { font:600 .86rem/1.25 "Helvetica Neue",Arial,sans-serif; }
@@ -57,7 +57,20 @@
 .az-hud > div { padding:5px 9px; background:#1a201df0; border-left:2px solid #cf6042; color:var(--paper); }
 .az-hud strong { display:block; font-size:clamp(.86rem,2.2cqw,1.35rem); line-height:1.25; letter-spacing:-.04em; }
 .az-hud .az-kicker { font-size:clamp(.57rem,1.15cqw,.72rem); letter-spacing:.04em; color:#cbcdbd; }
-.az-vitals { text-align:right; margin-right:26px; }
+.az-vitals { text-align:right; min-width:96px; }
+.az-health-meter {
+    display:block;
+    height:7px;
+    margin:4px 0 2px;
+    background:repeating-linear-gradient(to right, transparent 0 calc(100% / var(--cells) - 2px), #163032 0 calc(100% / var(--cells))),
+        linear-gradient(to right,#f39968 var(--life),#3e5050 var(--life));
+}
+.az-cover .az-actions button { background:#18393b; color:#ffeac0; border-color:#8ea49a; }
+.az-cover .az-actions .az-gold { background:#ff874e; color:#182a2a; border-color:#ff874e; }
+.az-cover .az-actions button:hover { background:#f8d2a4; color:#14282a; }
+.az-cover .az-link { color:#e5dcbf; }
+.az-intro { max-width:28ch; }
+.az-cover .az-kicker { color:#fac495; }
 .az-overlay { z-index:2; display:grid; place-items:center; padding:12px; background:#151b18ae; overflow:auto; }
 .az-panel { width:min(100%,510px); max-height:100%; overflow:auto; padding:clamp(14px,3cqw,29px); background:var(--paper); color:var(--ink); border-top:4px solid var(--red); }
 .az-panel h3 { margin:.16em 0 .45em; font-size:clamp(1.6rem,4.4cqw,2.5rem); line-height:1.05; letter-spacing:-.055em; outline:none; }
@@ -96,7 +109,7 @@
     .az-cover .az-link { margin-top:.55em; }
     .az-hud { inset:4px 5px auto; }
     .az-hud > div { padding:2px 4px; }
-    .az-vitals { margin-right:26px; }
+    .az-vitals { min-width:57px; }
     .az-bar { padding:5px 7px; }
     .az-hud strong { font-size:.73rem; }
     .az-hud .az-kicker { font-size:.49rem; }

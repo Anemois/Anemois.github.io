@@ -2,12 +2,11 @@ import {chamber, newPlayer, offerings, WEAPONS} from "./world.js";
 
 import {weave, OPPOSITE, doorwayLocked, nearby} from "./labyrinth.js";
 
+import {emit, clamp, center, middle, overlaps, startSwing, bladeContact, hurtEnemy} from "./combat.js";
+export {weaponBox} from "./combat.js";
+
 export const STEP = 1 / 60;
 const GRAVITY = 1580;
-const center = body => body.x + body.w / 2;
-const middle = body => body.y + body.h / 2;
-const clamp = (n,min,max) => Math.max(min, Math.min(max,n));
-const overlaps = (a,b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
 
 export function createRun(seed, count = 1){
@@ -44,9 +43,11 @@ function enter(s, room, from){
     if(s.memory[room]){
 
         const remaining = s.memory[room];
-        s.enemies = s.enemies.filter(e => remaining[e.id] > 0);
+        for(const drum of s.drums)
+            drum.spent = remaining.drums.includes(drum.id);
+        s.enemies = s.enemies.filter(e => remaining.foes[e.id] > 0);
         for(const e of s.enemies)
-            e.hp = Math.min(e.maxHp,remaining[e.id]);
+            e.hp = Math.min(e.maxHp,remaining.foes[e.id]);
 
     }
     if(!s.visited.includes(room)){
@@ -55,7 +56,7 @@ function enter(s, room, from){
         s.explored++;
 
     }
-    const point = s.doors.find(d => d.dir === from) || {x:s.width/2,y:465};
+    const point = s.doors.find(d => d.dir === from) || {x:s.width/2-108,y:465};
     s.shots = [];
     for(const p of s.players){
 
@@ -64,7 +65,9 @@ function enter(s, room, from){
         // A pit returns to solid ground even after entering from the highest landing.
         const ground = s.platforms.find(f => f.kind === "ground" && p.x >= f.x && p.x+p.w <= f.x+f.w);
         p.safeY = (ground?.y || 465)-p.h;
-        p.vx = p.vy = p.dash = p.attack = p.buffer = p.coyote = 0;
+        p.vx = p.vy = p.dash = p.attack = p.buffer = p.coyote = p.stop = p.knock = 0;
+        p.chainTime = p.strikeBuffer = p.queuedDash = 0;
+        p.vaultRise = false;
         p.grounded = true;
         p.hurt = .65;
 
@@ -82,7 +85,10 @@ function interact(s, p){
 
         if(doorwayLocked(s,item))
             return;
-        s.memory[s.room] = Object.fromEntries(s.enemies.map(e => [e.id,e.hp]));
+        s.memory[s.room] = {
+            foes:Object.fromEntries(s.enemies.map(e => [e.id,e.hp])),
+            drums:s.drums.filter(d => d.spent).map(d => d.id)
+        };
         enter(s,item.to,OPPOSITE[item.dir]);
         return;
 
@@ -110,34 +116,20 @@ function interact(s, p){
         hero.hp = Math.min(hero.maxHp,(hero.hp || 2)+1);
     s.phase = "reward";
     s.shots = [];
-    s.offers = s.players.map(hero => offerings(s.roomSeed,s.room,hero));
+    s.offers = s.players.map(hero => offerings(s.roomSeed,s.room,hero,item.kind));
     s.choices = s.players.map(() => null);
 
 }
 
 
-function emit(s, kind, body, extra = {}){
-
-    s.events.push({kind, x:center(body), y:middle(body), ...extra});
-
-}
-
-
-export function weaponBox(p){
-
-    const reach = WEAPONS[p.weapon].reach;
-    return {x:p.face > 0 ? center(p) - 6 : center(p) - reach, y:p.y - 18, w:reach + 6, h:p.h + 36};
-
-}
-
-
-function damage(s, p, amount){
+function damage(s, p, amount, face = 0){
 
     if(!p.hp || p.hurt > 0 || p.dash > 0)
         return;
     p.hp = Math.max(0, p.hp - amount);
     p.hurt = 0.92;
-    emit(s, "hurt", p);
+    p.knock = face*235;
+    emit(s, "hurt", p, {slot:p.slot,face});
 
 }
 
@@ -147,10 +139,26 @@ function stepHero(s, p, input, dt){
     if(!p.hp)
         return;
 
-    for(const key of ["attack","dash","hurt","swingCd","dashCd","buffer","coyote"])
-        p[key] = Math.max(0, p[key] - dt);
+    if(input.strike || (input.drop && !p.grounded))
+        p.strikeBuffer = .15;
+    if(input.jump)
+        p.buffer = .15;
+    if(input.dash)
+        p.queuedDash = .12;
+    if(p.stop > 0){
 
-    if(input.drop && p.grounded && s.platforms.some(floor => floor.kind === "ledge" &&
+        p.stop -= dt;
+        return;
+
+    }
+    for(const key of ["attack","dash","hurt","swingCd","dashCd","buffer","coyote","chainTime","strikeBuffer","queuedDash"])
+        p[key] = Math.max(0,(p[key] || 0)-dt);
+    if(p.style === "vault" && p.attack && !p.grounded && p.vy >= 0)
+        p.attack = Math.max(p.attack,.045);
+    if(!p.chainTime)
+        p.chain = 0;
+
+    if(input.drop && !p.strikeBuffer && p.grounded && s.platforms.some(floor => floor.kind === "ledge" &&
         Math.abs(p.y + p.h - floor.y) < 0.1 && p.x < floor.x + floor.w && p.x + p.w > floor.x)){
 
         p.y += 2;
@@ -158,20 +166,20 @@ function stepHero(s, p, input, dt){
         p.coyote = p.buffer = 0;
 
     }
-    if(input.jump)
-        p.buffer = 0.14;
     if(p.grounded){
 
         p.coyote = 0.10;
-        p.airUsed = false;
+        p.airUsed = p.vaultRise = false;
 
     }
     if(input.axis && !p.dash)
         p.face = input.axis;
 
-    if(input.dash && !p.dashCd){
+    if(p.queuedDash && !p.dashCd){
 
-        p.dash = 0.16;
+        p.queuedDash = p.attack = 0;
+        p.vaultRise = false;
+        p.dash = 0.15;
         p.dashCd = 0.84 * p.recovery;
         emit(s, "dash", p);
 
@@ -187,13 +195,21 @@ function stepHero(s, p, input, dt){
 
     }
 
-    if(input.jumpHeld === false && p.vy < -320)
+    if((p.strikeBuffer || input.attack) && !p.swingCd && !p.dash && !(p.attack && p.style === "vault"))
+        startSwing(s,p,input.drop || input.down && !p.vaultRise);
+
+    if(!p.vaultRise && input.jumpHeld === false && p.vy < -320)
         p.vy = -320;
-    p.vx = p.dash ? p.face * 650 : (input.axis || 0) * 295;
+    const thrust = p.attack && p.style === "finish" && p.weapon === "sabre" ? 155*p.swingFace : 0;
+    p.vx = p.dash ? p.face*720 : (input.axis || 0)*310 + thrust + (p.knock || 0);
+    p.knock = (p.knock || 0)*Math.exp(-dt*12);
     p.x = clamp(p.x + p.vx * dt, 0, s.width - p.w);
     const bottom = p.y + p.h;
     p.vy = p.dash ? 0 : p.vy + GRAVITY * dt;
     p.y += p.vy * dt;
+    // Check the diving tip before snapping to a ledge or floor.
+    if(p.attack && p.style === "vault")
+        bladeContact(s,p);
     p.grounded = false;
 
     for(const floor of s.platforms){
@@ -205,6 +221,7 @@ function stepHero(s, p, input, dt){
         p.y = floor.y - p.h;
         p.vy = 0;
         p.grounded = true;
+        if(p.style === "vault") p.attack = 0;
         if(floor.kind === "ground" && p.x > floor.x + 12 && p.x + p.w < floor.x + floor.w - 12){
 
             p.safeX = p.x;
@@ -234,58 +251,22 @@ function stepHero(s, p, input, dt){
             e.timer = .85;
             e.y = e.floor-e.h-(e.kind === "moth" ? 47 : 0);
             p.dashCd = 0;
-            e.hp -= 2 + p.power;
-            p.ripostes = (p.ripostes + 1) % 3;
+            hurtEnemy(s,e,2+p.power,p.face,"counter",p.slot);
+            p.stop = .055;
+            p.ripostes = (p.ripostes+1)%3;
             if(!p.ripostes && p.hp < p.maxHp){
 
                 p.hp++;
                 emit(s,"restore",p);
 
             }
-            e.hit = .18;
             emit(s,"counter",p);
-            if(e.hp <= 0){
-
-                s.kills++;
-                emit(s,"fall",e,{boss:e.boss});
-
-            }
 
         }
 
     }
-    if(input.attack && !p.swingCd){
-
-        const weapon = WEAPONS[p.weapon];
-        p.attack = weapon.window;
-        p.swingCd = weapon.cooldown * p.haste;
-        p.struck = [];
-        emit(s, "swing", p);
-
-    }
-    if(!p.attack)
-        return;
-
-    const hitbox = weaponBox(p);
-    for(const e of s.enemies){
-
-        if(e.hp <= 0 || p.struck.includes(e.id) || !overlaps(hitbox, e))
-            continue;
-        p.struck.push(e.id);
-        const fullDamage = WEAPONS[p.weapon].power + p.power;
-        const amount = !e.boss ? fullDamage :
-            e.mode === "recover" ? fullDamage+2 : Math.max(1,fullDamage-1);
-        e.hp -= amount;
-        e.hit = 0.12;
-        emit(s, "hit", e, {amount, face:p.face});
-        if(e.hp <= 0){
-
-            s.kills++;
-            emit(s, "fall", e, {boss:e.boss});
-
-        }
-
-    }
+    if(p.style !== "vault")
+        bladeContact(s,p);
 
 }
 
@@ -297,7 +278,7 @@ function volley(s, e, count){
     for(let i = 0; i < count; i++){
 
         const a = angle + (i - (count - 1) / 2) * 0.24;
-        s.shots.push({x, y, vx:Math.cos(a) * 232, vy:Math.sin(a) * 232, r:6, life:3.6, wave:false});
+        s.shots.push({x, y, vx:Math.cos(a) * 232, vy:Math.sin(a) * 232, r:7, life:3.6, ember:true, source:e.id});
 
     }
 
@@ -328,7 +309,7 @@ function startWarning(e, target){
     e.timer = (e.move === "slam" ? 0.88 : 0.63) * (e.boss && e.hp < e.maxHp / 2 ? 0.8 : 1);
     e.face = center(target) >= center(e) ? 1 : -1;
     e.hitSlots = [];
-    e.aimX = clamp(center(target), e.left + e.w / 2, e.right - e.w / 2);
+    e.aimX = e.move === "volley" ? center(target) : clamp(center(target), e.left + e.w / 2, e.right - e.w / 2);
     e.aimY = middle(target);
     e.startX = e.x;
     e.marks = e.move === "cinders" ? [-120, 0, 120].map(offset => e.aimX + offset) : [];
@@ -340,6 +321,18 @@ function stepEnemy(s, e, alive, dt){
 
     const target = alive.reduce((a,b) => Math.abs(center(e) - center(a)) < Math.abs(center(e) - center(b)) ? a : b);
     const dx = center(target) - center(e);
+    if(e.stop > 0){
+
+        e.stop -= dt;
+        return;
+
+    }
+    if(Math.abs(e.knock || 0) > 1){
+
+        e.x = clamp(e.x+e.knock*dt,e.left,e.right-e.w);
+        e.knock *= Math.exp(-dt*11);
+
+    }
     e.hit = Math.max(0, e.hit - dt);
     e.timer -= dt;
     if(e.boss && !e.enraged && e.hp <= e.maxHp/2){
@@ -364,8 +357,12 @@ function stepEnemy(s, e, alive, dt){
         const reach = e.boss ? 345 : e.kind === "moth" ? 245 : e.kind === "gravedigger" ? 155 : 75;
         if(Math.abs(dx) > reach * 0.78)
             e.x += e.face * (e.boss ? 91 : e.kind === "moth" ? 68 : 62) * dt;
-        if(e.timer <= 0 && Math.abs(dx) < reach)
-            startWarning(e, target);
+        if(e.timer <= 0 && Math.abs(dx) < reach){
+
+            startWarning(e,target);
+            emit(s,"warning",e,{move:e.move,boss:e.boss});
+
+        }
 
     }
     else if(e.mode === "warn"){
@@ -447,7 +444,7 @@ function stepEnemy(s, e, alive, dt){
         if(overlaps(p, strike) && !e.hitSlots.includes(p.slot)){
 
             e.hitSlots.push(p.slot);
-            damage(s, p, e.boss ? 2 : 1);
+            damage(s, p, e.boss ? 2 : 1, Math.sign(center(p)-center(e)) || e.face);
 
         }
 
@@ -484,10 +481,8 @@ export function choose(s, slot, key, room){
         p.airStep = true;
     else if(key === "edge")
         p.power++;
-    else if(key === "haste")
-        p.haste *= 0.88;
-    else if(key === "spur")
-        p.recovery *= 0.85;
+    else if(key === "arc" || key === "coil")
+        p[key] = true;
     s.choices[slot] = key;
     advanceIfReady(s);
 
@@ -517,24 +512,45 @@ export function step(s, inputs, dt = STEP){
         shot.x += shot.vx * dt;
         shot.y += shot.vy * dt;
         shot.life -= dt;
+        if(shot.owner !== undefined){
+
+            const target = s.enemies.find(e => e.hp > 0 && overlaps(e,{x:shot.x-shot.r,y:shot.y-shot.r,w:shot.r*2,h:shot.r*2}));
+            if(target){
+
+                hurtEnemy(s,target,shot.wheel ? 3 : 5,Math.sign(shot.vx) || 1,shot.wheel ? "wheel" : "return",shot.owner);
+                shot.life = 0;
+
+            }
+            continue;
+
+        }
         for(const p of alive){
 
             if(!p.hp || p.dash || !overlaps({x:shot.x - shot.r, y:shot.y - shot.r, w:shot.r * 2, h:shot.r * 2}, p))
                 continue;
-            damage(s, p, 1);
+            damage(s,p,1,Math.sign(shot.vx));
             shot.life = 0;
             break;
 
         }
 
     }
+    s.enemies = s.enemies.filter(e => e.hp > 0);
     s.shots = s.shots.filter(b => b.life > 0 && b.x >= 0 && b.x < s.width);
 
     if(s.players.every(p => !p.hp))
         s.phase = "lost";
     else{
 
-        const actor = alive.find(p => p.hp && inputs[p.slot]?.use && nearby(s,p));
+        const actor = alive.find(p => {
+
+            const item = nearby(s,p), input = inputs[p.slot] || {};
+            if(!p.hp || !item)
+                return false;
+            return input.use || (item.dir === "west" && p.x <= 1 && input.axis < 0) ||
+                (item.dir === "east" && p.x+p.w >= s.width-1 && input.axis > 0);
+
+        });
         if(actor)
             interact(s,actor);
 
