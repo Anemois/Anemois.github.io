@@ -2,6 +2,8 @@
 // "deadlock-data" branch (deadlock/compile.mjs). If that is missing or more than 2 hours old,
 // it builds a smaller one live in the browser from deadlock-api.com (the API allows any site).
 import { makeClient, buildSnapshot, RANK_GROUPS } from "./core.js";
+import { guideFor } from "./guides.js";
+import { FALLACIES, itemTags } from "./caveats.js";
 
 {
     const $ = (id) => document.getElementById(id);
@@ -76,7 +78,7 @@ import { makeClient, buildSnapshot, RANK_GROUPS } from "./core.js";
 
         const imax = Math.max(...c.items.map((i) => i.buy_rate), 0.0001);
         $("pro-items").innerHTML = c.items.length
-            ? `<div class="rows">${c.items.slice(0, 12).map((i) => `<div class="row"><span class="lab">${img(I(i.item_id).icon, "")}<span>${esc(I(i.item_id).name)}</span></span><span class="val">${pct(i.buy_rate, 0)} bought · <span class="${wrCls(i.win_rate)}">${pct(i.win_rate)}</span> win</span><span class="track"><i style="width:${((i.buy_rate / imax) * 100).toFixed(1)}%"></i></span></div>`).join("")}</div>`
+            ? `<div class="rows">${c.items.slice(0, 12).map((i) => `<div class="row"><span class="lab" title="${esc(I(i.item_id).desc || "")}">${img(I(i.item_id).icon, "")}<span>${esc(I(i.item_id).name)}</span>${tagHtml(I(i.item_id).name, {})}</span><span class="val">${pct(i.buy_rate, 0)} bought · <span class="${wrCls(i.win_rate)}">${pct(i.win_rate)}</span> win</span><span class="track"><i style="width:${((i.buy_rate / imax) * 100).toFixed(1)}%"></i></span></div>`).join("")}</div>`
             : `<p class="empty">No item data yet.</p>`;
 
         $("pro-duos").innerHTML = c.duos.length
@@ -97,27 +99,69 @@ import { makeClient, buildSnapshot, RANK_GROUPS } from "./core.js";
         }).join("") || `<p class="empty">No pro matches yet.</p>`;
     }
 
+    // The build as pros play it: the order they finish items in, when they hit their power
+    // spikes, and hand-written notes on why the items fit the hero. No phase percentages:
+    // those mostly measure how long games lasted.
     function renderBuild() {
+
         const c = S.pro.cohorts[ui.cohort];
         base = proBase(c);
         for(const tr of $("pro-heroes").querySelectorAll("tr[data-h]")) tr.classList.toggle("on", tr.dataset.h == ui.hero);
         const b = c.builds[ui.hero];
         if(!b) {
+
             $("build-title").textContent = "Pro build";
             $("build").innerHTML = `<p class="empty">Pick a hero with at least 5 pro games.</p>`;
             return;
+
         }
-        $("build-title").textContent = `${H(ui.hero).name}: pro build`;
-        const chips = (ids) => `<div class="chips">${ids.map((id) => `<span class="chip slot-${esc(I(id).slot)}">${img(I(id).icon, "")}${esc(I(id).name)}</span>`).join("")}</div>`;
-        const combo = (title, list) => list.length ? `<h4 class="hint">${title}</h4>` + list.map((o) => `${chips(o.items)}<p class="hint">${num(o.games)} games · ${pct(o.win_rate)} win</p>`).join("") : "";
+
+        const name = H(ui.hero).name;
+        const guide = guideFor(name);
+        const why = (id) => guide?.items?.[I(id).name] || "";
+        $("build-title").textContent = `${name}: pro build`;
+
+        // one item in the path: name, usual finish time, and why it is there
+        const step = (i) => {
+
+            const it = I(i.item_id);
+            const note = why(i.item_id);
+            return `<li class="step slot-${esc(it.slot)}" title="${esc(it.desc || "")}">${img(it.icon, "")}<span class="step-main"><b>${esc(it.name)}</b> <span class="dl-dim">~${mmss(i.buy_s)}</span>${note ? `<span class="step-why">${esc(note)}</span>` : ""}</span></li>`;
+
+        };
+        const phase = (title, from, to) => {
+
+            const list = (b.path || []).filter((i) => i.buy_s >= from && i.buy_s < to);
+            return list.length ? `<h4 class="hint">${title}</h4><ol class="path">${list.map(step).join("")}</ol>` : "";
+
+        };
+        const sp = b.spikes || {};
+        const spikeLine = [
+            sp.weapon != null && `weapon investment reaches 4.8k souls (the big weapon damage step) around ${mmss(sp.weapon)}`,
+            sp.spirit != null && `spirit investment reaches 4.8k (the big spirit power step) around ${mmss(sp.spirit)}`,
+            sp.vitality != null && `vitality investment reaches 4.8k (the big health step) around ${mmss(sp.vitality)}`,
+            sp.t4 != null && `the first 6.4k item lands around ${mmss(sp.t4)}`,
+        ].filter(Boolean);
+
         $("build").innerHTML =
-            `<p class="hint">${num(b.games)} pro games on ${esc(H(ui.hero).name)}.</p>` +
-            combo("Most common opening (first three buys)", b.openings.slice(0, 1)) +
-            combo("Most common final items", b.cores.slice(0, 2)) +
-            `<h4 class="hint">Items in order of how often pros buy them</h4><div class="scroll"><table class="tbl"><thead><tr><th>Item</th><th class="n">Bought</th><th class="n">Win</th><th class="n">Usual buy</th></tr></thead><tbody>` +
-            b.items.slice(0, 12).map((i) => `<tr><td class="slot-${esc(I(i.item_id).slot)}">&nbsp;${esc(I(i.item_id).name)}</td><td class="n">${pct(i.buy_rate, 0)}</td><td class="n ${wrCls(i.win_rate)}">${pct(i.win_rate)}</td><td class="n">${mmss(i.buy_s)}</td></tr>`).join("") +
-            `</tbody></table></div>`;
+            `<p class="hint">From ${num(b.games)} pro games on ${esc(name)}. Times are when pros usually finish each item; hover an item for what it does.</p>` +
+            (guide ? `<p class="plan">${esc(guide.plan)}</p>` : "") +
+            phase("Laning (first 10 minutes)", 0, 600) +
+            phase("Core (10 to 22 minutes)", 600, 1320) +
+            phase("Late", 1320, 1e9) +
+            (b.situational?.length ? `<h4 class="hint">Situational: bought against the right enemy</h4><div class="chips">${b.situational.map((i) => `<span class="chip slot-${esc(I(i.item_id).slot)}" title="${esc(why(i.item_id) || I(i.item_id).desc || "")}">${img(I(i.item_id).icon, "")}${esc(I(i.item_id).name)}</span>`).join("")}</div>` : "") +
+            `<h4 class="hint">Power spikes</h4><ul class="spikes">` +
+            (spikeLine.length ? `<li>In pro games, ${esc(spikeLine.join("; "))} (approximate).</li>` : "") +
+            (guide ? guide.spikes.map((x) => `<li>${esc(x)}</li>`).join("") : "") +
+            `</ul>` +
+            (guide
+                ? `<div class="dl-grid2 sw"><div><h4 class="hint">Strong at</h4><ul>${guide.strong.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div><div><h4 class="hint">Weak to</h4><ul>${guide.weak.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div></div>` +
+                  `<p class="hint">Hardest opponents: ${esc(guide.against)}</p>` +
+                  `<p class="hint">Notes from <a href="${esc(guide.source)}">${esc(new URL(guide.source).hostname)}</a>, written for the ${esc(guide.patch)} patch${guide.outdated ? ", which is older than the current balance patch, so some of it may no longer hold" : ""}.</p>`
+                : `<p class="hint">No hand-written notes for ${esc(name)} yet, so this shows only the pro data.</p>`);
+
     }
+
 
     // ------------------------------------------------------------ GENERAL
     function renderGeneral() {
@@ -143,8 +187,8 @@ import { makeClient, buildSnapshot, RANK_GROUPS } from "./core.js";
         const floor = G.item_scale * 0.01;
         const list = G.items.filter((i) => S.assets.items[i.item_id] && i.matches >= floor && (ui.slot === "all" || I(i.item_id).slot === ui.slot)).sort((a, b) => b.win_rate - a.win_rate).slice(0, 25);
         $("gen-items").innerHTML =
-            `<thead><tr><th>Item</th><th class="n">Tier</th><th class="n">Win</th><th class="n">Games</th><th class="n">Usual buy</th></tr></thead><tbody>` +
-            list.map((i) => `<tr><td class="slot-${esc(I(i.item_id).slot)}"><span class="hero">${img(I(i.item_id).icon, "")}<span>${esc(I(i.item_id).name)}</span></span></td><td class="n">${esc(I(i.item_id).tier)}</td><td class="n ${wrCls(i.win_rate)}">${pct(i.win_rate)}</td><td class="n">${num(i.matches)}</td><td class="n">${mmss(i.avg_buy_s)}</td></tr>`).join("") +
+            `<thead><tr><th>Item</th><th class="n">Tier</th><th class="n">Win</th><th class="n">Early vs late buyers</th><th class="n">Games</th><th class="n">Usual buy</th></tr></thead><tbody>` +
+            list.map((i) => `<tr><td class="slot-${esc(I(i.item_id).slot)}" title="${esc(I(i.item_id).desc || "")}"><span class="hero">${img(I(i.item_id).icon, "")}<span>${esc(I(i.item_id).name)}</span></span>${tagHtml(I(i.item_id).name, i)}</td><td class="n">${esc(I(i.item_id).tier)}</td><td class="n ${wrCls(i.win_rate)}">${pct(i.win_rate)}</td><td class="n">${i.wr_early != null ? `${pct(i.wr_early, 0)} → ${pct(i.wr_late, 0)}` : "–"}</td><td class="n">${num(i.matches)}</td><td class="n">${mmss(i.avg_buy_s)}</td></tr>`).join("") +
             `</tbody>`;
     }
 
@@ -153,13 +197,57 @@ import { makeClient, buildSnapshot, RANK_GROUPS } from "./core.js";
         const G = S.general;
         const hid = Number(ui.mu);
         $("mu-title").textContent = `${H(hid).name}: matchups in Ascendant and Eternus lobbies`;
-        const vs = G.counters.filter((c) => c.hero_id === hid && S.assets.heroes[c.enemy_hero_id]).sort((a, b) => b.win_rate - a.win_rate);
-        const syn = G.synergies.filter((s) => (s.hero_id1 === hid || s.hero_id2 === hid)).map((s) => ({ other: s.hero_id1 === hid ? s.hero_id2 : s.hero_id1, ...s })).filter((s) => S.assets.heroes[s.other]).sort((a, b) => b.win_rate - a.win_rate);
-        const list = (rows, key) => `<div class="rows">${rows.map((r) => `<div class="row"><span class="lab">${img(H(r[key]).icon, "")}<span>${esc(H(r[key]).name)}</span></span><span class="val"><span class="${wrCls(r.win_rate)}">${pct(r.win_rate)}</span> · ${num(r.matches)} games</span></div>`).join("")}</div>`;
+        // Matchups are judged against what both heroes' overall win rates predict, so heroes
+        // that simply win a lot don't show up as everyone's counter.
+        const wr = highWinRates();
+        const own = wr[hid] ?? 0.5;
+        const vs = G.counters.filter((c) => c.hero_id === hid && c.enemy_hero_id !== hid && S.assets.heroes[c.enemy_hero_id])
+            .map((c) => ({ ...c, edge: c.win_rate - (own - (wr[c.enemy_hero_id] ?? 0.5) + 0.5) }))
+            .sort((a, b) => b.edge - a.edge);
+        const syn = G.synergies.filter((s) => (s.hero_id1 === hid || s.hero_id2 === hid)).map((s) => ({ other: s.hero_id1 === hid ? s.hero_id2 : s.hero_id1, ...s }))
+            .filter((s) => S.assets.heroes[s.other])
+            .map((s) => ({ ...s, edge: s.win_rate - (own + (wr[s.other] ?? 0.5) - 0.5) }))
+            .sort((a, b) => b.edge - a.edge);
+        const signed = (x) => (x >= 0 ? "+" : "") + (x * 100).toFixed(1);
+        const list = (rows, key) => `<div class="rows">${rows.map((r) => `<div class="row"><span class="lab">${img(H(r[key]).icon, "")}<span>${esc(H(r[key]).name)}</span></span><span class="val">${pct(r.win_rate)} · <span class="${r.edge > 0.01 ? "up" : r.edge < -0.01 ? "down" : ""}">${signed(r.edge)} vs expected</span> · ${num(r.matches)} games</span></div>`).join("")}</div>`;
         $("matchups").innerHTML = vs.length || syn.length
             ? `<h4 class="hint">Easiest opponents</h4>${list(vs.slice(0, 4), "enemy_hero_id")}<h4 class="hint">Hardest opponents</h4>${list(vs.slice(-4).reverse(), "enemy_hero_id")}<h4 class="hint">Best teammates</h4>${list(syn.slice(0, 4), "other")}`
             : `<p class="empty">Not enough games for this hero.</p>`;
     }
+
+    // Win rate per hero in Ascendant and Eternus lobbies, where the matchup data comes from.
+    function highWinRates() {
+
+        const out = {};
+        const acc = {};
+        for(const k of ["high", "eternus"])
+            for(const h of S.general.groups[k].heroes) {
+
+                const a = (acc[h.hero_id] ||= [0, 0]);
+                a[0] += h.wins;
+                a[1] += h.matches;
+
+            }
+        for(const [id, [w, m]] of Object.entries(acc)) out[id] = m ? w / m : 0.5;
+        return out;
+
+    }
+
+
+    // Small labels that warn when an item's win rate is likely misleading (see caveats.js).
+    function tagHtml(name, stats) {
+
+        return itemTags(name, stats).map((t) => `<span class="tag tag-${t.k}" title="${esc(t.why)}">${esc(t.t)}</span>`).join("");
+
+    }
+
+
+    function renderCaveats() {
+
+        $("caveats").innerHTML = FALLACIES.map((f) => `<li><b>${esc(f.title)}.</b> ${esc(f.text)} <span class="dl-dim">${esc(f.instead)}</span></li>`).join("");
+
+    }
+
 
     // ------------------------------------------------------------ wiring
     function renderAll() {
@@ -171,6 +259,7 @@ import { makeClient, buildSnapshot, RANK_GROUPS } from "./core.js";
         $("mu-hero").innerHTML = heroIds.map((id) => `<option value="${id}"${id == ui.mu ? " selected" : ""}>${esc(H(id).name)}</option>`).join("");
         renderPro();
         renderGeneral();
+        renderCaveats();
     }
 
     $("rank").innerHTML = RANK_GROUPS.map((g) => `<option value="${g.key}">${esc(g.label)}</option>`).join("");

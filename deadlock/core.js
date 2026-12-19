@@ -64,6 +64,12 @@ export function makeClient({ base = API, fetchImpl = globalThis.fetch, log = () 
 }
 
 // ---------------------------------------------------------------- Assets
+// Item descriptions come as HTML with game markup: keep the words, cut to one short paragraph.
+function plainText(html) {
+    const t = String(html).replace(/<[^>]*>/g, " ").replace(/\{[^}]*\}/g, "").replace(/\s+/g, " ").trim();
+    return t.length > 220 ? t.slice(0, 217).replace(/\s\S*$/, "") + "…" : t;
+}
+
 export async function fetchAssets(api) {
     const [heroes, items] = await Promise.all([
         api.get("/v1/assets/heroes"),
@@ -81,12 +87,16 @@ export async function fetchAssets(api) {
     }
     const I = {};
     for(const it of items) {
-        if(it.type !== "upgrade") continue;
+        // Shop items only: the list also holds unreleased ones (named "upgrade_...") and the
+        // tier 5 Legendaries, which exist only in Street Brawl.
+        if(it.type !== "upgrade" || !it.shopable || it.disabled || it.item_tier > 4 || /^upgrade_/.test(it.name)) continue;
         I[it.id] = {
             name: it.name,
             slot: it.item_slot_type, // weapon | vitality | spirit
             tier: it.item_tier,
             cost: it.cost ?? null,
+            active: !!it.is_active_item,
+            desc: plainText(it.description?.passive || it.description?.desc || it.description?.active || ""),
             icon: it.shop_image_small_webp || it.shop_image_small || it.image_webp || it.image || "",
         };
     }
@@ -315,8 +325,13 @@ function itemTable(rows, assets) {
         .slice(0, 60);
 }
 
-// Per hero: most bought items (with buy rate, win rate, median buy time) and the most common
-// opening (first 3 distinct buys) and final core (the 6 priciest items still held at the end).
+// Per hero, from the cohort's games:
+//   path         items most of them buy, in the order they finish them (median buy time)
+//   situational  items a minority buys, usually as an answer to the enemy team
+//   spikes       when they usually reach 4.8k souls in one shop category (the big stat
+//                step), and finish their first 6.4k item
+//   openings / cores  the most common first three buys and final six
+// Shares and win rates stay in the data for the caveats; the page shows the order and timing.
 function buildTables(rows, assets, minHeroGames) {
     const per = {};
     for(const [, p] of rows) (per[p.h] ||= []).push(p);
@@ -326,17 +341,20 @@ function buildTables(rows, assets, minHeroGames) {
         const items = {};
         const openings = {};
         const cores = {};
+        const reach = { weapon: [], vitality: [], spirit: [], t4: [] };
         for(const p of ps) {
             const buys = p.u.filter(([id]) => assets.items[id]).sort((a, b) => a[1] - b[1]);
             const seen = new Set();
             for(const [id, t] of buys) {
                 if(seen.has(id)) continue;
                 seen.add(id);
-                const s = (items[id] ||= { item_id: id, games: 0, wins: 0, times: [] });
+                const s = (items[id] ||= { item_id: id, games: 0, wins: 0, times: [], won: [] });
                 s.games++;
                 s.wins += p.w ? 1 : 0;
                 s.times.push(t);
+                s.won.push(p.w);
             }
+            for(const [k, t] of Object.entries(spikeTimes(buys, assets))) if(t != null) reach[k].push(t);
             const open = [...new Set(buys.map(([id]) => id))].slice(0, 3);
             if(open.length === 3) bump(openings, open.join("-"), p.w);
             const held = buys.filter(([, , sold]) => !sold).map(([id]) => id);
@@ -346,17 +364,59 @@ function buildTables(rows, assets, minHeroGames) {
                 .sort((a, b) => a - b);
             if(core.length >= 4) bump(cores, core.join("-"), p.w);
         }
+        const list = Object.values(items).map((s) => ({
+            item_id: s.item_id,
+            games: s.games,
+            buy_rate: s.games / ps.length,
+            win_rate: s.wins / s.games,
+            buy_s: median(s.times),
+            ...splitByTime(s.times, s.won),
+        }));
+        const byTime = (a, b) => a.buy_s - b.buy_s;
         out[h] = {
             games: ps.length,
-            items: Object.values(items)
-                .map((s) => ({ item_id: s.item_id, games: s.games, buy_rate: s.games / ps.length, win_rate: s.wins / s.games, buy_s: median(s.times) }))
-                .sort((a, b) => b.games - a.games)
-                .slice(0, 16),
+            items: list.sort((a, b) => b.games - a.games).slice(0, 24),
+            path: list.filter((i) => i.buy_rate >= 0.4).sort(byTime),
+            situational: list.filter((i) => i.buy_rate >= 0.1 && i.buy_rate < 0.4).sort((a, b) => b.games - a.games).slice(0, 10),
+            spikes: Object.fromEntries(Object.entries(reach).map(([k, ts]) => [k, ts.length >= ps.length * 0.3 ? median(ts) : null])),
             openings: topCombos(openings, 3),
             cores: topCombos(cores, 3),
         };
     }
     return out;
+}
+
+// When one game's buys reach 4.8k souls held in a category, and the first 6.4k item.
+// Approximate: an upgrade's component may still be listed, which counts it twice.
+function spikeTimes(buys, assets) {
+    const events = [];
+    for(const [id, t, sold] of buys) {
+        const it = assets.items[id];
+        events.push([t, it.slot, it.cost || 0]);
+        if(sold) events.push([sold, it.slot, -(it.cost || 0)]);
+    }
+    events.sort((a, b) => a[0] - b[0]);
+    const held = { weapon: 0, vitality: 0, spirit: 0 };
+    const out = { weapon: null, vitality: null, spirit: null, t4: null };
+    for(const [t, slot, c] of events) {
+        held[slot] += c;
+        if(out[slot] == null && held[slot] >= 4800) out[slot] = t;
+        if(out.t4 == null && c >= 6400) out.t4 = t;
+    }
+    return out;
+}
+
+// Win rate of the players who bought an item earlier than usual vs later than usual.
+// A big gap means the win rate mostly reflects who was ahead, not the item.
+function splitByTime(times, won) {
+    if(times.length < 10) return { wr_early: null, wr_late: null };
+    const mid = median(times);
+    let e = 0, ew = 0, l = 0, lw = 0;
+    times.forEach((t, i) => {
+        if(t <= mid) { e++; ew += won[i] ? 1 : 0; }
+        else { l++; lw += won[i] ? 1 : 0; }
+    });
+    return { wr_early: e ? ew / e : null, wr_late: l ? lw / l : null };
 }
 
 function bump(map, key, won) {
@@ -414,6 +474,9 @@ export async function fetchGeneral(api, { days = 7, now = Math.floor(Date.now() 
     const bans = await api.get("/v1/analytics/hero-ban-stats", common).catch((e) => (log("  bans skipped: " + e.message), []));
     log("  items");
     const items = await api.get("/v1/analytics/item-stats", common);
+    log("  items by buy minute");
+    const byMinute = await api.get("/v1/analytics/item-stats", { ...common, bucket: "game_time_min" }).catch((e) => (log("  buy minutes skipped: " + e.message), []));
+    const timing = itemTiming(byMinute);
     log("  counters and synergies (Ascendant+ lobbies)");
     const hiCommon = { ...common, min_average_badge: 101 };
     const counters = await api.get("/v1/analytics/hero-counter-stats", { ...hiCommon, min_matches: 50 });
@@ -427,12 +490,18 @@ export async function fetchGeneral(api, { days = 7, now = Math.floor(Date.now() 
         bucketMatches[r.bucket] = Math.max(bucketMatches[r.bucket] || 0, r.matches_per_bucket || 0);
         for(const g of RANK_GROUPS) {
             if(g.key !== "all" && (r.bucket < g.min || r.bucket > g.max)) continue;
-            const s = (groups[g.key].heroes[r.hero_id] ||= { hero_id: r.hero_id, wins: 0, matches: 0, k: 0, d: 0, a: 0 });
+            const s = (groups[g.key].heroes[r.hero_id] ||= { hero_id: r.hero_id, wins: 0, matches: 0, k: 0, d: 0, a: 0, nw: 0, lh: 0, dn: 0, dmg: 0, taken: 0, obj: 0 });
             s.wins += r.wins;
             s.matches += r.matches;
             s.k += r.total_kills;
             s.d += r.total_deaths;
             s.a += r.total_assists;
+            s.nw += r.total_net_worth || 0;
+            s.lh += r.total_last_hits || 0;
+            s.dn += r.total_denies || 0;
+            s.dmg += r.total_player_damage || 0;
+            s.taken += r.total_player_damage_taken || 0;
+            s.obj += r.total_boss_damage || 0;
         }
     }
     for(const g of RANK_GROUPS) {
@@ -441,7 +510,12 @@ export async function fetchGeneral(api, { days = 7, now = Math.floor(Date.now() 
         for(const [b, n] of Object.entries(bucketMatches)) if(g.key === "all" || (b >= g.min && b <= g.max)) rows += n;
         groups[g.key].player_rows = rows;
         groups[g.key].heroes = Object.values(groups[g.key].heroes)
-            .map((s) => ({ hero_id: s.hero_id, matches: s.matches, wins: s.wins, win_rate: s.wins / s.matches, pick_rate: rows ? (s.matches * 12) / rows : null, kda: (s.k + s.a) / Math.max(1, s.d) }))
+            .map((s) => ({
+                hero_id: s.hero_id, matches: s.matches, wins: s.wins, win_rate: s.wins / s.matches,
+                pick_rate: rows ? (s.matches * 12) / rows : null, kda: (s.k + s.a) / Math.max(1, s.d),
+                // averages per match, for the player viewer's "vs average" columns
+                avg: { k: s.k / s.matches, d: s.d / s.matches, a: s.a / s.matches, nw: s.nw / s.matches, lh: s.lh / s.matches, dn: s.dn / s.matches, dmg: s.dmg / s.matches, taken: s.taken / s.matches, obj: s.obj / s.matches },
+            }))
             .sort((a, b) => b.win_rate - a.win_rate);
     }
 
@@ -450,11 +524,32 @@ export async function fetchGeneral(api, { days = 7, now = Math.floor(Date.now() 
         window: { from: since, to: now, days },
         groups,
         bans: bans.map((b) => ({ hero_id: b.hero_id, bans: b.bans, matches: b.matches, ban_rate: b.matches ? b.bans / b.matches : null })),
-        items: items.map((i) => ({ item_id: i.item_id, matches: i.matches, wins: i.wins, win_rate: i.matches ? i.wins / i.matches : null, avg_buy_s: i.avg_buy_time_s })),
+        items: items.map((i) => ({ item_id: i.item_id, matches: i.matches, wins: i.wins, win_rate: i.matches ? i.wins / i.matches : null, avg_buy_s: i.avg_buy_time_s, ...(timing[i.item_id] || {}) })),
         item_scale: totalItemGames,
         counters: counters.map((c) => ({ hero_id: c.hero_id, enemy_hero_id: c.enemy_hero_id, matches: c.matches_played, win_rate: c.wins / c.matches_played })),
         synergies: synergies.map((s) => ({ hero_id1: s.hero_id1, hero_id2: s.hero_id2, matches: s.matches_played, win_rate: s.wins / s.matches_played })),
     };
+}
+
+// From item-stats bucketed by buy minute: the win rate of buyers before and after the item's
+// median buy minute. The gap shows how much an item's win rate depends on when it was bought.
+function itemTiming(rows) {
+    const by = {};
+    for(const r of rows) (by[r.item_id] ||= []).push(r);
+    const out = {};
+    for(const [id, rs] of Object.entries(by)) {
+        rs.sort((a, b) => a.bucket - b.bucket);
+        const total = rs.reduce((n, r) => n + r.matches, 0);
+        if(total < 200) continue;
+        let seen = 0, e = 0, ew = 0, l = 0, lw = 0;
+        for(const r of rs) {
+            if(seen < total / 2) { e += r.matches; ew += r.wins; }
+            else { l += r.matches; lw += r.wins; }
+            seen += r.matches;
+        }
+        if(e && l) out[id] = { wr_early: ew / e, wr_late: lw / l };
+    }
+    return out;
 }
 
 // ---------------------------------------------------------------- One full run
