@@ -582,12 +582,6 @@
 
 @media (hover:none) {
 
-    .anetd .anetd-content {
-        max-height:none;
-        margin-top:24px;
-        opacity:1;
-    }
-
     .anetd .anetd-title {
         color:white;
     }

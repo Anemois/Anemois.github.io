@@ -1,9 +1,9 @@
 import {SERVER_URL} from "../anecrawler/net/config.js";
 import {hostRoom, joinRoom} from "../anecrawler/net/relay.js";
 
-const TAG = "anez-foundry-3";
+const TAG = "anez-legacy-1";
 
-// Only an AneZ handshake admits the second pilgrim. Both games share the relay.
+// Partners must generate identical wings from the seed before sharing a run.
 export function createNetwork(hooks){
 
     let generation = 0, serial = 0, received = -1;

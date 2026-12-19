@@ -32,8 +32,6 @@
 .af-head h2 { color:gray; font-size:24px; line-height:1; transition:color 0.2s ease; }
 .game-slot.is-open .af-head h2 { color:white; }
 .af-summary, .af-goal, .af-status, .af-foot button, .af-reset-note { color:var(--muted); font-size:12px; }
-.anefk-content { display:none; }
-.game-slot.is-open .anefk-content { display:block; }
 .af-nav { margin:20px 0 14px; padding-top:15px; border-top:1px solid var(--line); flex-wrap:wrap; }
 .af-tabs { gap:4px; flex-wrap:wrap; }
 .af-tabs button, .af-chart, .af-return, .af-ascend { border:1px solid transparent; padding:6px 10px; border-radius:6px; background:transparent; color:#bdc5cf; }

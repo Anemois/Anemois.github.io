@@ -1,0 +1,1116 @@
+// One battle: the rules only, no drawing. Everything is decided with the
+// battle's own seeded generator (b.seed), so the same seed and the same
+// plays give the same fight. Actions push events to b.events (hits, blocks,
+// draws...), which the view takes to animate.
+//
+//   const b = createBattle({hero, hp, maxHp, deck, charms, foes, seed});
+//   play(b, uid, foeKey); useSkill(b, foeKey); useSweet(b, id, foeKey);
+//   endTurn(b)             (or step it: endPlayerTurn, foeTurn per key, foesDone)
+//   b.phase: "player", "foes", "won" or "lost"
+
+import {cardDef, needsTarget} from "./cards.js";
+import {FOES} from "./foes.js";
+import {HERO} from "./heroines.js";
+import {int, pick, weighted, shuffle} from "./rng.js";
+
+export const HAND_MAX = 10;
+export const MAX_FOES = 5;
+export const OVERHEAT = 10;
+
+const DRAW = 5;
+const ENERGY = 3;
+const BURN = 3;
+
+
+export function createBattle({hero, hp, maxHp, deck, charms = [], foes, seed}){
+
+    const b = {
+        seed,
+        turn: 0,
+        phase: "player",
+        events: [],
+        charms,
+        hero: {
+            key: "hero", id: hero, hp, maxHp, block: 0, energy: 0,
+            maxEnergy: ENERGY + ["crown", "hourglass", "mic"].filter(id => charms.includes(id)).length,
+            st: {}, powers: {}, combo: 0, heat: 0, skillLeft: 0, echo: 0,
+            sharp: 0,       // Iaido's extra damage per Combo, grown by each Flash
+            focusDone: false, ribbon: charms.includes("ribbon")
+        },
+        foes: [],
+        draw: deck.map(card => ({...card})),
+        hand: [],
+        discard: [],
+        exhaust: [],
+        nextKey: 1,
+        nextUid: 1 + Math.max(0, ...deck.map(card => card.uid)),
+        stats: {dealt: 0, taken: 0}
+    };
+
+    shuffle(b, b.draw);
+
+    // innate cards go on top (the end of the list is the top)
+    b.draw.sort((x, y) => Boolean(cardDef(x).innate) - Boolean(cardDef(y).innate));
+
+    for(const id of foes)
+        addFoe(b, id);
+
+    startCharms(b);
+    pickIntents(b);
+    startTurn(b);
+
+    return b;
+
+}
+
+
+const has = (b, charm) => b.charms.includes(charm);
+
+const emit = (b, type, data = {}) => b.events.push({type, ...data});
+
+export const alive = b => b.foes.filter(f => f.hp > 0);
+
+export const foeByKey = (b, key) => b.foes.find(f => f.key === key && f.hp > 0) ?? null;
+
+
+function addFoe(b, id, minion = false){
+
+    const data = FOES[id];
+    const hp = int(b, data.hp[0], data.hp[1]);
+    const foe = {
+        key: b.nextKey++, id, name: data.name, hp, maxHp: hp, block: 0, st: {},
+        intent: null, history: [], turns: 0, halved: false, minion,
+        boss: Boolean(data.boss), elite: Boolean(data.elite)
+    };
+
+    b.foes.push(foe);
+
+    return foe;
+
+}
+
+
+// at the start of a fight: what the charms do
+function startCharms(b){
+
+    const h = b.hero;
+
+    if(has(b, "scarf"))
+        gainBlock(b, h, 8);
+
+    if(has(b, "globe"))
+        gainBlock(b, h, 12);
+
+    if(has(b, "hairpin"))
+        addStatus(b, h, "strength", 1);
+
+    if(has(b, "slippers"))
+        addStatus(b, h, "dexterity", 1);
+
+    if(has(b, "lighter"))
+        addHeat(b, 4);
+
+    if(has(b, "vial"))
+        for(const foe of alive(b))
+            applyPoison(b, foe, 3);
+
+    if(has(b, "mic")){
+
+        for(let i = 0; i < 2; i++)
+            b.draw.splice(int(b, 0, b.draw.length), 0, {uid: b.nextUid++, id: "dizzy", up: false});
+
+    }
+
+}
+
+
+/* ---------------- Numbers ---------------- */
+
+// attack damage before block: Strength, then Weak on the attacker and
+// Vulnerable on the defender
+export function attackDamage(from, to, base){
+
+    let damage = base + (from.st.strength ?? 0);
+
+    if(from.st.weak)
+        damage *= 0.75;
+
+    if(to?.st.vuln)
+        damage *= 1.5;
+
+    return Math.max(0, Math.floor(damage));
+
+}
+
+
+function blockFrom(h, base){
+
+    let block = base + (h.st.dexterity ?? 0);
+
+    if(h.st.frail)
+        block *= 0.75;
+
+    return Math.max(0, Math.floor(block));
+
+}
+
+
+// the card text's live numbers (cards.js cardText)
+export function preview(b){
+
+    const h = b.hero;
+
+    return {
+        attack: base => attackDamage(h, null, base),
+        block: base => blockFrom(h, base),
+        value: {block: h.block, heat: h.heat, combo: h.combo}
+    };
+
+}
+
+
+/* ---------------- Changes ---------------- */
+
+function gainBlock(b, who, amount){
+
+    if(amount <= 0)
+        return;
+
+    who.block += amount;
+    emit(b, "block", {who: who.key, amount});
+
+}
+
+
+function addStatus(b, who, status, amount){
+
+    who.st[status] = (who.st[status] ?? 0) + amount;
+    emit(b, "status", {who: who.key, status, amount, value: who.st[status]});
+
+}
+
+
+function applyPoison(b, foe, amount){
+
+    addStatus(b, foe, "poison", amount + (b.hero.powers.pollen ?? 0));
+
+}
+
+
+function addHeat(b, amount){
+
+    const h = b.hero;
+    const before = h.heat;
+
+    h.heat = Math.max(0, h.heat + amount);
+
+    if(h.heat !== before)
+        emit(b, "heat", {amount: h.heat - before});
+
+}
+
+
+function addCombo(b, amount){
+
+    const h = b.hero;
+
+    h.combo += amount;
+    emit(b, "combo", {amount});
+
+    if(h.powers.focus && !h.focusDone && h.combo >= 4){
+
+        h.focusDone = true;
+        h.energy += h.powers.focus;
+        emit(b, "energy", {amount: h.powers.focus});
+
+    }
+
+}
+
+
+function heal(b, who, amount){
+
+    const healed = Math.min(amount, who.maxHp - who.hp);
+
+    if(healed > 0){
+
+        who.hp += healed;
+        emit(b, "heal", {who: who.key, amount: healed});
+
+    }
+
+}
+
+
+// damage that goes through block
+function hurt(b, who, amount, kind = "hit"){
+
+    if(who.hp <= 0)
+        return 0;
+
+    const blocked = Math.min(who.block, amount);
+    const lost = Math.min(who.hp, amount - blocked);
+
+    who.block -= blocked;
+    who.hp -= lost;
+
+    emit(b, "hit", {who: who.key, amount: lost, blocked, kind});
+    countDamage(b, who, lost);
+    afterHit(b, who);
+
+    return lost;
+
+}
+
+
+// HP lost straight away: poison, overheating, curses
+function loseHp(b, who, amount, kind){
+
+    if(who.hp <= 0 || amount <= 0)
+        return;
+
+    const lost = Math.min(who.hp, amount);
+
+    who.hp -= lost;
+    emit(b, "hit", {who: who.key, amount: lost, blocked: 0, kind});
+    countDamage(b, who, lost);
+    afterHit(b, who);
+
+}
+
+
+function countDamage(b, who, lost){
+
+    if(who === b.hero)
+        b.stats.taken += lost;
+    else
+        b.stats.dealt += lost;
+
+}
+
+
+function afterHit(b, who){
+
+    if(who === b.hero){
+
+        if(who.hp <= 0)
+            finish(b, "lost");
+
+        return;
+
+    }
+
+    if(who.hp <= 0){
+
+        who.block = 0;
+        emit(b, "death", {who: who.key, boss: who.boss});
+
+        // a boss's helpers flee with it
+        if(who.boss){
+
+            for(const foe of alive(b).filter(f => f.minion)){
+
+                foe.hp = 0;
+                emit(b, "death", {who: foe.key, fled: true});
+
+            }
+
+        }
+
+        if(!alive(b).length)
+            finish(b, "won");
+
+        return;
+
+    }
+
+    const half = FOES[who.id].ai.half;
+
+    if(half && !who.halved && who.hp < who.maxHp / 2){
+
+        who.halved = true;
+        who.intent = half;
+        emit(b, "enrage", {who: who.key});
+
+    }
+
+}
+
+
+function finish(b, outcome){
+
+    if(b.phase === "won" || b.phase === "lost")
+        return;
+
+    b.phase = outcome;
+    emit(b, outcome);
+
+}
+
+
+const over = b => b.phase === "won" || b.phase === "lost";
+
+
+// the heroine's attack on one foe (Strength, Weak, Vulnerable, Thorns)
+function strike(b, foe, base){
+
+    if(foe.hp <= 0)
+        return;
+
+    hurt(b, foe, attackDamage(b.hero, foe, base));
+
+    if(foe.st.thorns && b.hero.hp > 0)
+        hurt(b, b.hero, foe.st.thorns, "thorns");
+
+}
+
+
+// damage that is not an attack (Skills, Thousand Cuts, Ice Mirror, sweets):
+// only Vulnerable changes it
+function zap(b, foe, amount, kind = "skill"){
+
+    if(foe.hp <= 0)
+        return;
+
+    hurt(b, foe, Math.floor(amount * (foe.st.vuln ? 1.5 : 1)), kind);
+
+}
+
+
+/* ---------------- Cards ---------------- */
+
+function drawCards(b, count){
+
+    for(let i = 0; i < count; i++){
+
+        if(b.hand.length >= HAND_MAX)
+            return;
+
+        if(!b.draw.length){
+
+            if(!b.discard.length)
+                return;
+
+            b.draw = shuffle(b, b.discard);
+            b.discard = [];
+            emit(b, "shuffle");
+
+        }
+
+        const card = b.draw.pop();
+
+        b.hand.push(card);
+        emit(b, "draw", {uid: card.uid});
+
+    }
+
+}
+
+
+function addToHand(b, id){
+
+    const card = {uid: b.nextUid++, id, up: false};
+
+    if(b.hand.length < HAND_MAX){
+
+        b.hand.push(card);
+        emit(b, "draw", {uid: card.uid, made: true});
+
+    }
+    else
+        b.discard.push(card);
+
+}
+
+
+export const costOf = (b, def) => def.cost;
+
+
+// why a card can't be played now, or null when it can
+export function blocked(b, card){
+
+    const def = cardDef(card);
+
+    if(b.phase !== "player")
+        return "Wait for your turn";
+
+    if(def.unplayable)
+        return "This card can't be played";
+
+    if(costOf(b, def) > b.hero.energy)
+        return "Not enough energy";
+
+    return null;
+
+}
+
+
+// plays the card with this uid at a foe (when it needs one); false if it can't
+export function play(b, uid, foeKey = null){
+
+    const index = b.hand.findIndex(card => card.uid === uid);
+
+    if(index < 0 || blocked(b, b.hand[index]))
+        return false;
+
+    const card = b.hand[index];
+    const def = cardDef(card);
+    let target = null;
+
+    if(needsTarget(def)){
+
+        target = foeByKey(b, foeKey) ?? (alive(b).length === 1 ? alive(b)[0] : null);
+
+        if(!target)
+            return false;
+
+    }
+
+    b.hero.energy -= costOf(b, def);
+    b.hand.splice(index, 1);
+    emit(b, "play", {uid, id: card.id, kind: def.type, target: target?.key ?? null});
+
+    // an Encore waiting from before this card: it goes off twice
+    const twice = b.hero.echo > 0;
+
+    if(twice)
+        b.hero.echo--;
+
+    resolveCard(b, def, target);
+
+    if(twice && !over(b)){
+
+        const repeatTarget = target?.hp > 0 ? target : needsTarget(def) ? alive(b)[0] : null;
+        emit(b, "echo", {id: card.id, target: repeatTarget?.key ?? null});
+        resolveCard(b, def, repeatTarget);
+
+    }
+
+    if(def.type !== "power")
+        (def.exhaust ? b.exhaust : b.discard).push(card);
+
+    if(def.exhaust)
+        emit(b, "exhaust", {uid});
+
+    return true;
+
+}
+
+
+function resolveCard(b, def, target){
+
+    const h = b.hero;
+    const bonus = def.type === "attack" && h.ribbon ? 8 : 0;
+
+    if(def.type === "attack"){
+
+        h.ribbon = false;
+        addCombo(b, 1);
+
+        if(h.powers.cuts)
+            for(const foe of alive(b))
+                zap(b, foe, h.powers.cuts, "cuts");
+
+    }
+
+    runOps(b, def.do, target, bonus);
+
+}
+
+
+function runOps(b, ops, target, bonus = 0){
+
+    for(const op of ops){
+
+        if(over(b))
+            return;
+
+        runOp(b, op, target, bonus);
+
+    }
+
+}
+
+
+function runOp(b, op, target, bonus){
+
+    const h = b.hero;
+    const targets = () => op.all ? alive(b) : target?.hp > 0 ? [target] : [];
+
+    if(op.dmg !== undefined){
+
+        for(let i = 0; i < (op.times ?? 1) && !over(b); i++){
+
+            const hit = op.random ? [pick(b, alive(b))] : targets();
+
+            for(const foe of hit){
+
+                strike(b, foe, op.dmg + bonus);
+
+                if(op.hitPoison && foe.hp > 0)
+                    applyPoison(b, foe, op.hitPoison);
+
+            }
+
+        }
+
+    }
+    else if(op.block !== undefined)
+        gainBlock(b, h, blockFrom(h, op.block));
+    else if(op.poison !== undefined)
+        targets().forEach(foe => applyPoison(b, foe, op.poison));
+    else if(op.weak !== undefined)
+        targets().forEach(foe => addStatus(b, foe, "weak", op.weak));
+    else if(op.vuln !== undefined)
+        targets().forEach(foe => addStatus(b, foe, "vuln", op.vuln));
+    else if(op.draw !== undefined)
+        drawCards(b, op.draw);
+    else if(op.energy !== undefined){
+
+        h.energy += op.energy;
+        emit(b, "energy", {amount: op.energy});
+
+    }
+    else if(op.heal !== undefined)
+        heal(b, h, op.heal);
+    else if(op.loseHp !== undefined)
+        loseHp(b, h, op.loseHp, "self");
+    else if(op.str !== undefined)
+        addStatus(b, h, "strength", op.str);
+    else if(op.dex !== undefined)
+        addStatus(b, h, "dexterity", op.dex);
+    else if(op.heat !== undefined)
+        addHeat(b, op.heat);
+    else if(op.combo !== undefined)
+        addCombo(b, op.combo);
+    else if(op.dmgBlock !== undefined)
+        targets().forEach(foe => strike(b, foe, h.block * op.dmgBlock));
+    else if(op.dmgHeat !== undefined)
+        targets().forEach(foe => strike(b, foe, h.heat * op.dmgHeat));
+    else if(op.dmgCombo !== undefined)
+        targets().forEach(foe => strike(b, foe, h.combo * op.dmgCombo));
+    else if(op.blockCombo !== undefined)
+        gainBlock(b, h, blockFrom(h, h.combo * op.blockCombo));
+    else if(op.blockPoison !== undefined)
+        gainBlock(b, h, blockFrom(h, (target?.st.poison ?? 0) * op.blockPoison));
+    else if(op.multPoison !== undefined){
+
+        for(const foe of targets())
+            if(foe.st.poison)
+                addStatus(b, foe, "poison", foe.st.poison * (op.multPoison - 1));
+
+    }
+    else if(op.doubleBlock !== undefined)
+        gainBlock(b, h, h.block);
+    else if(op.add !== undefined){
+
+        for(let i = 0; i < op.n; i++)
+            addToHand(b, op.add);
+
+    }
+    else if(op.power !== undefined){
+
+        h.powers[op.power] = (h.powers[op.power] ?? 0) + op.n;
+        emit(b, "power", {id: op.power});
+
+    }
+    else if(op.skill !== undefined){
+
+        h.skillLeft += op.skill;
+        emit(b, "skillReady");
+
+    }
+    else if(op.echo !== undefined)
+        h.echo += op.echo;
+    else if(op.ifHeat !== undefined){
+
+        if(h.heat >= op.ifHeat)
+            runOps(b, op.do, target, bonus);
+
+    }
+    else if(op.ifCombo !== undefined){
+
+        if(h.combo >= op.ifCombo)
+            runOps(b, op.do, target, bonus);
+
+    }
+    else if(op.ifBlock !== undefined){
+
+        if(h.block >= op.ifBlock)
+            runOps(b, op.do, target, bonus);
+
+    }
+    else if(op.ifPoisoned !== undefined){
+
+        if(target?.st.poison)
+            runOps(b, op.do, target, bonus);
+
+    }
+
+}
+
+
+/* ---------------- Skill ---------------- */
+
+// where the heroine's Skill stands: its gauge, and whether it can go now
+export function skillState(b){
+
+    const h = b.hero;
+    const skill = HERO[h.id].skill;
+    let value = 0;
+    let target = false;
+    let valid = () => true;
+    let note = "";
+
+    if(skill.id === "bloom"){
+
+        value = Math.max(0, ...alive(b).map(f => f.st.poison ?? 0));
+        target = !h.powers.overgrowth;
+        valid = foe => (foe.st.poison ?? 0) >= skill.need;
+
+    }
+    else if(skill.id === "iaido"){
+
+        value = h.combo;
+        note = `Now ${iaidoPer(h, skill)} damage per Combo`;
+
+    }
+    else if(skill.id === "crash"){
+
+        value = h.block;
+        target = !h.powers.dust;
+
+    }
+    else if(skill.id === "nova")
+        value = h.heat;
+
+    return {
+        ...skill, value, target, valid, note, left: h.skillLeft,
+        ready: b.phase === "player" && h.skillLeft > 0 && value >= skill.need
+    };
+
+}
+
+
+// Iaido's damage per Combo: the base, Iai Mastery, and what earlier Flashes added
+function iaidoPer(h, skill){
+
+    return skill.per + (h.powers.mastery ?? 0) + h.sharp;
+
+}
+
+
+export function useSkill(b, foeKey = null){
+
+    const h = b.hero;
+    const skill = skillState(b);
+
+    if(!skill.ready)
+        return false;
+
+    const target = foeByKey(b, foeKey);
+
+    if(skill.target && !(target && skill.valid(target)))
+        return false;
+
+    h.skillLeft--;
+    emit(b, "skill", {id: skill.id, target: target?.key ?? null});
+
+    if(skill.id === "bloom"){
+
+        const victims = skill.target ? [target] : alive(b).filter(skill.valid);
+
+        for(const foe of victims){
+
+            const poison = foe.st.poison;
+
+            zap(b, foe, poison * skill.mult, "bloom");
+
+            if(!h.powers.lotus)
+                foe.st.poison = Math.floor(poison / 2);
+
+        }
+
+    }
+    else if(skill.id === "iaido"){
+
+        const damage = h.combo * iaidoPer(h, skill);
+
+        for(const foe of alive(b))
+            zap(b, foe, damage, "iaido");
+
+        h.combo = 0;
+        h.sharp += skill.sharpen;
+
+    }
+    else if(skill.id === "crash"){
+
+        const damage = Math.floor(h.block * skill.mult);
+
+        for(const foe of skill.target ? [target] : alive(b))
+            zap(b, foe, damage, "crash");
+
+        if(!h.powers.zero)
+            h.block = Math.floor(h.block / 2);
+
+    }
+    else if(skill.id === "nova"){
+
+        const damage = h.heat * skill.mult;
+
+        for(const foe of alive(b))
+            zap(b, foe, damage, "nova");
+
+        h.heat = h.powers.sun ? Math.floor(h.heat / 2) : 0;
+
+    }
+
+    if(!over(b)){
+
+        drawCards(b, (has(b, "locket") ? 1 : 0) + (h.powers.crowd ?? 0));
+
+    }
+
+    return true;
+
+}
+
+
+/* ---------------- Sweets ---------------- */
+
+// one sweet; the run takes it out of its pocket when this says true
+export function useSweet(b, id, foeKey = null){
+
+    const h = b.hero;
+    const foe = foeByKey(b, foeKey);
+
+    if(b.phase !== "player")
+        return false;
+
+    if((id === "soda" || id === "macaron") && !foe)
+        return false;
+
+    emit(b, "sweet", {id});
+
+    if(id === "milk")
+        heal(b, h, Math.floor(h.maxHp * 0.2));
+    else if(id === "soda")
+        zap(b, foe, 20, "soda");
+    else if(id === "parfait")
+        gainBlock(b, h, 12);
+    else if(id === "boba"){
+
+        h.energy += 2;
+        emit(b, "energy", {amount: 2});
+
+    }
+    else if(id === "candy")
+        drawCards(b, 3);
+    else if(id === "macaron")
+        applyPoison(b, foe, 7);
+    else if(id === "matcha"){
+
+        for(const f of alive(b)){
+
+            addStatus(b, f, "weak", 2);
+            addStatus(b, f, "vuln", 2);
+
+        }
+
+    }
+    else if(id === "choco")
+        addStatus(b, h, "strength", 2);
+
+    return true;
+
+}
+
+
+/* ---------------- Turns ---------------- */
+
+function startTurn(b){
+
+    const h = b.hero;
+
+    b.turn++;
+    b.phase = "player";
+
+    if(b.turn > 1 && !h.powers.permafrost)
+        h.block = 0;
+
+    h.energy = h.maxEnergy + (has(b, "compass") && b.turn % 3 === 0 ? 1 : 0);
+    h.skillLeft = has(b, "moonmirror") ? 2 : 1;
+    h.focusDone = false;
+    emit(b, "turn", {turn: b.turn});
+
+    if(h.powers.garden)
+        for(const foe of alive(b))
+            applyPoison(b, foe, h.powers.garden);
+
+    if(h.powers.lights)
+        addHeat(b, h.powers.lights);
+
+    if(has(b, "sheath"))
+        addCombo(b, 1);
+
+    drawCards(b, DRAW + (has(b, "wings") ? 1 : 0) + (b.turn === 1 && has(b, "bell") ? 2 : 0));
+
+}
+
+
+// the heroine's turn ends: returns the keys of the foes that act now
+export function endPlayerTurn(b){
+
+    const h = b.hero;
+
+    if(b.phase !== "player")
+        return [];
+
+    b.phase = "foes";
+    emit(b, "endTurn");
+
+    if(h.powers.armor)
+        gainBlock(b, h, h.powers.armor);
+
+    for(const card of b.hand.filter(c => c.id === "heartache"))
+        loseHp(b, h, 1, "curse");
+
+    // ethereal cards burn away, the rest go to the discard pile
+    for(const card of b.hand){
+
+        if(cardDef(card).ethereal){
+
+            b.exhaust.push(card);
+            emit(b, "exhaust", {uid: card.uid, id: card.id});
+
+        }
+        else
+            b.discard.push(card);
+
+    }
+
+    b.hand = [];
+    h.combo = h.powers.zanshin ? Math.floor(h.combo / 2) : 0;
+    h.echo = 0;
+
+    if(h.heat >= OVERHEAT){
+
+        emit(b, "overheat");
+
+        if(h.powers.phoenix)
+            addStatus(b, h, "strength", 1);
+        else
+            loseHp(b, h, BURN, "burn");
+
+    }
+
+    for(const status of ["weak", "vuln", "frail"])
+        tick(h, status);
+
+    return over(b) ? [] : alive(b).map(f => f.key);
+
+}
+
+
+const tick = (who, status) => who.st[status] && who.st[status]--;
+
+
+// one foe's turn: poison, then its move
+export function foeTurn(b, key){
+
+    const foe = foeByKey(b, key);
+
+    if(!foe || over(b))
+        return;
+
+    if(foe.block){
+
+        foe.block = 0;
+        emit(b, "unblock", {who: foe.key});
+
+    }
+
+    if(foe.st.poison){
+
+        loseHp(b, foe, foe.st.poison, "poison");
+        foe.st.poison--;
+
+        if(foe.hp <= 0)
+            return;
+
+    }
+
+    doMove(b, foe, foe.intent);
+
+    if(foe.hp > 0){
+
+        tick(foe, "weak");
+        tick(foe, "vuln");
+
+        if(foe.st.ritual)
+            addStatus(b, foe, "strength", foe.st.ritual);
+
+    }
+
+}
+
+
+// every foe has acted: new intents, and the heroine's next turn
+export function foesDone(b){
+
+    if(over(b))
+        return;
+
+    pickIntents(b);
+    startTurn(b);
+
+}
+
+
+export function endTurn(b){
+
+    for(const key of endPlayerTurn(b))
+        foeTurn(b, key);
+
+    foesDone(b);
+
+}
+
+
+function doMove(b, foe, id){
+
+    const move = FOES[foe.id].moves[id];
+    const h = b.hero;
+
+    foe.history.push(id);
+    foe.turns++;
+    foe.intent = null;
+    emit(b, "act", {who: foe.key, foeId: foe.id, move: move.name, attack: move.dmg !== undefined, boss: foe.boss && move.dmg !== undefined ? foe.id : null});
+
+    if(move.dmg !== undefined){
+
+        for(let i = 0; i < (move.times ?? 1) && foe.hp > 0 && !over(b); i++){
+
+            hurt(b, h, attackDamage(foe, h, move.dmg), "attack");
+
+            if(h.powers.mirror && h.hp > 0)
+                zap(b, foe, h.powers.mirror, "mirror");
+
+        }
+
+    }
+
+    if(foe.hp <= 0 || over(b))
+        return;
+
+    if(move.block)
+        gainBlock(b, foe, move.block);
+
+    if(move.str)
+        addStatus(b, foe, "strength", move.str);
+
+    if(move.strAll)
+        for(const ally of alive(b))
+            addStatus(b, ally, "strength", move.strAll);
+
+    if(move.heal)
+        heal(b, foe, move.heal);
+
+    if(move.thorns)
+        addStatus(b, foe, "thorns", move.thorns);
+
+    if(move.ritual)
+        addStatus(b, foe, "ritual", move.ritual);
+
+    for(const status of ["weak", "vuln", "frail"])
+        if(move[status])
+            addStatus(b, h, status, move[status]);
+
+    if(move.add){
+
+        for(let i = 0; i < move.n; i++)
+            b.discard.push({uid: b.nextUid++, id: move.add, up: false});
+
+        emit(b, "gift", {who: foe.key, id: move.add, n: move.n});
+
+    }
+
+    for(const id of move.summon ?? []){
+
+        if(alive(b).length < MAX_FOES){
+
+            const minion = addFoe(b, id, true);
+
+            minion.intent = chooseMove(b, minion);
+            emit(b, "summon", {who: minion.key});
+
+        }
+
+    }
+
+}
+
+
+function pickIntents(b){
+
+    for(const foe of alive(b))
+        foe.intent ??= chooseMove(b, foe);
+
+}
+
+
+function chooseMove(b, foe){
+
+    const {ai, moves} = FOES[foe.id];
+    const done = foe.turns;
+
+    if(done === 0 && ai.first)
+        return ai.first;
+
+    if(ai.cycle)
+        return ai.cycle[(done - (ai.first ? 1 : 0)) % ai.cycle.length];
+
+    const [last, before] = [foe.history.at(-1), foe.history.at(-2)];
+    const options = ai.pick.filter(([id]) =>
+        !(last === id && (moves[id].twice === false || before === id)));
+
+    return weighted(b, options.length ? options : ai.pick);
+
+}
+
+
+// what a foe's intent shows: kinds (attack, defend, buff, debuff) and damage
+export function intentOf(b, foe){
+
+    const move = FOES[foe.id].moves[foe.intent];
+
+    if(!move)
+        return null;
+
+    const kinds = [];
+    const info = {name: move.name, kinds};
+
+    if(move.dmg !== undefined){
+
+        info.dmg = attackDamage(foe, b.hero, move.dmg);
+        info.times = move.times ?? 1;
+        kinds.push("attack");
+
+    }
+
+    if(move.block)
+        kinds.push("defend");
+
+    if(move.str || move.strAll || move.heal || move.ritual || move.thorns || move.summon)
+        kinds.push("buff");
+
+    if(move.weak || move.vuln || move.frail || move.add)
+        kinds.push("debuff");
+
+    return info;
+
+}
+
+
+// the events since last time, for the view to animate
+export const takeEvents = b => b.events.splice(0);

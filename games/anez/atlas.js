@@ -1,6 +1,6 @@
 import {SYMBOL} from "./labyrinth.js";
 
-const ink = "#191e1d", chalk = "#edeadf", signal = "#e86848";
+const ink = "#392c49", chalk = "#fff0c9", signal = "#ff9364";
 
 
 // The map shows where a seen passage goes. Rooms beyond that frontier are still unknown.
@@ -17,7 +17,7 @@ export function drawAtlas(ctx,s,x,y,w,h,mini = false){
     const point = n => [x+w/2+(n.x-(minX+maxX)/2)*unit, y+h/2+(n.y-(minY+maxY)/2)*unit];
     ctx.save();
     ctx.lineWidth = mini ? 1 : 2;
-    ctx.strokeStyle = "#83877c";
+    ctx.strokeStyle = mini ? ink : "#bb9faa";
     for(const n of nodes){
 
         const [ax,ay] = point(n);
@@ -43,14 +43,15 @@ export function drawAtlas(ctx,s,x,y,w,h,mini = false){
         const [cx,cy] = point(n);
         const current = n.id === s.room;
         ctx.fillStyle = current ? signal : seen.has(n.id) ? chalk : ink;
-        ctx.strokeStyle = current ? signal : chalk;
+        ctx.strokeStyle = mini ? ink : current ? signal : chalk;
         ctx.setLineDash(!seen.has(n.id) && !mini ? [3,2] : []);
         ctx.fillRect(cx-rw/2,cy-rh/2,rw,rh);
         ctx.strokeRect(cx-rw/2,cy-rh/2,rw,rh);
         if(!mini){
 
             ctx.fillStyle = seen.has(n.id) ? ink : chalk;
-            ctx.fillText(s.taken.includes(n.id) ? "✓" : SYMBOL[n.kind],cx,cy+1);
+            const done = s.used.includes(n.id) || n.kind === "passage" && s.cleared.includes(n.id);
+            ctx.fillText(done ? "✓" : SYMBOL[n.kind],cx,cy+1);
 
         }
 

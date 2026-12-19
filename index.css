@@ -232,16 +232,25 @@ body {
 }
 
 
-/* Expanded bodies sit above the card list. The header's space stays in flow. */
-.game-slot.is-open:not(:fullscreen) {
+/* An open card floats above the page while its slot keeps the closed card's
+   height (--card-height, set by index.js), so nothing around it moves. It
+   keeps floating while it closes (is-landing), until its body has slid shut. */
+.game-slot:is(.is-open, .is-landing):not(:fullscreen) {
 
     height:var(--card-height);
+    z-index:1;
+
+}
+
+
+.game-slot.is-open:not(:fullscreen) {
+
     z-index:2;
 
 }
 
 
-.game-slot.is-open:not(:fullscreen) > :first-child {
+.game-slot:is(.is-open, .is-landing):not(:fullscreen) > :first-child {
 
     position:absolute;
     inset:0 0 auto;
@@ -249,17 +258,23 @@ body {
 }
 
 
-.game-slot.game-card:not(.is-open) > :first-child > [class$="-content"] {
+/* A full-width card shows only its header until it opens; index.js slides
+   its body open to its own height. The fade is a default with no
+   specificity, so a game's own styles win. */
+:where(.game-slot.full) > :where(:first-child) > :where([class$="-content"]) {
 
-    display:none;
+    opacity:0;
+    overflow:hidden;
+    transition:
+        max-height 0.25s ease,
+        opacity 0.2s ease;
 
 }
 
 
-.game-slot.is-open:not(:fullscreen) > :first-child > [class$="-content"] {
+:where(.game-slot.full.is-open) > :where(:first-child) > :where([class$="-content"]) {
 
-    max-height:max(240px, calc(100svh - 100px));
-    overflow:auto;
+    opacity:1;
 
 }
 

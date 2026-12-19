@@ -1,0 +1,1037 @@
+// The battle screen. The rules (battle.js) settle every action at once;
+// this plays their events back one by one with numbers, shakes and
+// banners, and keeps the HP bars in step with what has been shown so far.
+// Input waits while the foes take their turn.
+
+import {createPlayback} from "./combat-cues.js";
+import {createHand} from "./hand.js";
+import * as B from "./battle.js";
+import {CARDS, cardDef, needsTarget} from "./cards.js";
+import {FOES} from "./foes.js";
+import {HERO} from "./heroines.js";
+import {SWEETS} from "./items.js";
+import {HERO_SPOT, GROUND, DW, DH} from "./scene.js";
+import {esc, powerTip, toast} from "./ui.js";
+import {STATUS_ICONS, STATUS_NAMES, STATUS_TEXT, POWER_ICONS, INTENT_ICONS} from "./icons.js";
+
+const SKILL_SPOT = {x: 575, y: 395};
+const HIT_COLOURS = {poison: "#3fdc8a", bloom: "#c77bff", nova: "#ff8a3d", crash: "#7fd3ff", iaido: "#ff5a6e", burn: "#ff7a3d", curse: "#b07ad9", thorns: "#9be37d", mirror: "#7fd3ff", cuts: "#ffb3d1"};
+
+export function openFight(app, b){
+
+    const {screen, scene, sound, stage} = app;
+    const hero = HERO[b.hero.id];
+    const playback = createPlayback(show, hero);
+    const shown = {};
+    const unseen = new Set();
+
+    let busy = false;
+    let armed = null;           // {kind: "card" | "skill" | "sweet", uid | slot}
+    let ending = false;
+    let pointerX = null;
+    let pointerY = null;
+    let arrowDirty = false;
+
+    screen.innerHTML = `
+        <div class="at-battle">
+            <div class="at-spot at-hero"></div>
+            <button class="at-skill" style="--tint:${hero.colour}">
+                <div class="at-skill-core"><div><b></b><small>/${hero.skill.need}<br>${hero.skill.resource}</small></div></div>
+                <span class="at-skill-name">${esc(hero.skill.name)}</span>
+            </button>
+            <div class="at-foes"></div>
+            <div class="at-energy" data-tip="<b>Energy</b><p>Cards cost energy. It refills at the start of each turn.</p>"></div>
+            <button class="at-pile draw" data-pile="draw" data-tip="Your draw pile, in a random order. Click to look."><span></span><small>Draw</small></button>
+            <button class="at-pile exhaust" data-pile="exhaust" data-tip="Exhausted cards, gone until the next battle."><span></span><small>Gone</small></button>
+            <button class="at-pile discard" data-pile="discard" data-tip="Played and discarded cards. They shuffle back in when the draw pile runs out."><span></span><small>Discard</small></button>
+            <button class="at-btn gold at-end">End Turn</button>
+            <button type="button" class="at-btn at-speed" aria-label="Double battle animation speed" title="Toggle battle speed"></button>
+            <div class="at-hand"></div>
+            <div class="at-hand at-flight" aria-hidden="true" inert></div>
+            <svg class="at-arrow" viewBox="0 0 ${DW} ${DH}" preserveAspectRatio="none">
+                <defs><marker id="at-head" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#fff"/></marker></defs>
+                <path fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-dasharray="2 22" marker-end="url(#at-head)" hidden/>
+            </svg>
+        </div>`;
+
+    const $ = selector => screen.querySelector(selector);
+    const ui = {
+        hero: $(".at-hero"), skill: $(".at-skill"), gauge: $(".at-skill-core b"), foes: $(".at-foes"), energy: $(".at-energy"),
+        draw: $(".at-pile.draw"), exhaust: $(".at-pile.exhaust"), discard: $(".at-pile.discard"),
+        speed: $(".at-speed"), end: $(".at-end"), arrow: $(".at-arrow > path"), battle: $(".at-battle")
+    };
+    const hand = createHand($(".at-hand"), $(".at-flight"), b, syncAnimations);
+
+    place(ui.hero, HERO_SPOT.x - 170, GROUND - HERO_SPOT.h, 340, HERO_SPOT.h);
+    place(ui.skill, SKILL_SPOT.x, SKILL_SPOT.y);
+    ui.skill.style.transform = "translate(-50%, -50%)";
+
+    function updateSpeedButton(){
+        ui.speed.textContent = app.profile.battleSpeed + "×";
+        ui.speed.setAttribute("aria-pressed", String(app.profile.battleSpeed === 2));
+    }
+
+    function syncAnimations(animations){
+        for(const animation of animations)
+            animation.updatePlaybackRate(app.profile.battleSpeed);
+    }
+
+    function syncNewAnimation(event){
+        if(app.profile.battleSpeed === 2)
+            syncAnimations(event.target.getAnimations());
+    }
+
+    ui.battle.addEventListener("animationstart", syncNewAnimation);
+    ui.battle.addEventListener("transitionrun", syncNewAnimation);
+    updateSpeedButton();
+
+    scene.set({kind: "battle", act: app.run.act, hero, battle: b, hidden: unseen});
+    B.takeEvents(b); // The opening deal is already on screen.
+    sound.combat.warm();
+    syncShown();
+    renderAll();
+    banner(b.turn === 1 ? "Battle Start!" : "Your Turn");
+    sound.turn();
+
+
+    /* ---------------- Layout ---------------- */
+
+    function place(el, x, y, w = null, h = null){
+
+        el.style.left = x / DW * 100 + "%";
+        el.style.top = y / DH * 100 + "%";
+
+        if(w !== null){
+
+            el.style.width = w / DW * 100 + "%";
+            el.style.height = h / DH * 100 + "%";
+
+        }
+
+    }
+
+
+    // the middle of something on the stage, in design space
+    function centre(key){
+
+        if(key === "hero")
+            return {x: HERO_SPOT.x, y: GROUND - HERO_SPOT.h * 0.55};
+
+        const spot = scene.spots().find(s => s.key === key);
+
+        return spot ? {x: spot.x, y: spot.y - spot.h * 0.45} : {x: 1200, y: 350};
+
+    }
+
+
+    function syncShown(){
+
+        shown.hero = {hp: b.hero.hp, block: b.hero.block, st: {...b.hero.st}};
+
+        for(const foe of b.foes)
+            shown[foe.key] = {hp: foe.hp, block: foe.block, st: {...foe.st}};
+
+    }
+
+
+    /* ---------------- Drawing the DOM ---------------- */
+
+    function renderAll(){
+
+        renderHero();
+        renderFoes();
+        renderControls();
+        hand.render(busy);
+
+    }
+
+
+    function bar(who, max, cls = ""){
+
+        const s = shown[who.key];
+        const poisoned = s.st.poison && who !== b.hero;
+
+        return `<div class="at-bar-wrap">
+            ${s.block > 0 ? `<span class="at-block" data-tip="<b>Block</b>: stops damage until ${who === b.hero ? "your" : "its"} next turn.">${s.block}</span>` : ""}
+            <div class="at-bar ${cls} ${poisoned ? "poisoned" : ""}"><i style="width:${Math.max(0, s.hp / max * 100)}%"></i><span>${Math.max(0, s.hp)}/${max}</span></div>
+        </div>`;
+
+    }
+
+
+    function statuses(who){
+
+        const list = Object.entries(shown[who.key].st)
+            .filter(([, n]) => n)
+            .map(([id, n]) => `<span class="at-status" data-tip="<b>${STATUS_NAMES[id]}</b><p>${STATUS_TEXT[id](n)}</p>">${STATUS_ICONS[id]}${n}</span>`);
+
+        if(who === b.hero){
+
+            for(const [id, n] of Object.entries(who.powers))
+                list.push(`<span class="at-status power" data-tip="${esc(powerTip(id, n))}">${POWER_ICONS[id]}${n > 1 ? n : ""}</span>`);
+
+        }
+
+        return `<div class="at-statuses">${list.join("")}</div>`;
+
+    }
+
+
+    function renderHero(){
+
+        ui.hero.innerHTML = `<div class="at-plate">${bar(b.hero, b.hero.maxHp, "hero")}${statuses(b.hero)}</div>`;
+
+    }
+
+
+    function foePlate(foe){
+
+        const rank = foe.boss ? "👑 " : foe.elite ? "⭐ " : "";
+        return `<span class="at-name">${rank}${esc(foe.name)}</span>${bar(foe, foe.maxHp)}${statuses(foe)}`;
+
+    }
+
+
+    function renderFoes(){
+
+        const spots = scene.spots();
+
+        ui.foes.innerHTML = spots.map(spot => {
+
+            const foe = spot.foe;
+            // A defeated foe is still visible until the killing blow plays.
+            const dead = foe.hp <= 0 && shown[foe.key].hp <= 0;
+
+            return `<div class="at-spot at-foe ${dead ? "dead" : ""}" data-key="${foe.key}"
+                style="left:${(spot.x - spot.w / 2) / DW * 100}%;top:${(spot.y - spot.h) / DH * 100}%;width:${spot.w / DW * 100}%;height:${spot.h / DH * 100}%">
+                ${intent(foe)}
+                <div class="at-plate">${foePlate(foe)}</div>
+            </div>`;
+
+        }).join("");
+
+        markTargets();
+
+    }
+
+
+    function intent(foe){
+
+        if(busy || foe.hp <= 0)
+            return "";
+
+        const info = B.intentOf(b, foe);
+
+        if(!info)
+            return "";
+
+        const attack = info.kinds.includes("attack");
+        const icons = info.kinds.filter(k => k !== "attack").map(k => INTENT_ICONS[k]).join("");
+        const damage = attack ? `${INTENT_ICONS.attack}${info.dmg}${info.times > 1 ? "×" + info.times : ""}` : "";
+        const tip = `<b>${esc(info.name)}</b><p>${describeIntent(info)}</p>`;
+
+        return `<div class="at-intent ${attack ? "attack" : ""}" data-tip="${esc(tip)}">${damage}${icons}</div>`;
+
+    }
+
+
+    function describeIntent(info){
+
+        const parts = [];
+
+        if(info.kinds.includes("attack"))
+            parts.push(`Attacks for ${info.dmg}${info.times > 1 ? ` x${info.times}` : ""}.`);
+
+        if(info.kinds.includes("defend"))
+            parts.push("Defends.");
+
+        if(info.kinds.includes("buff"))
+            parts.push("Grows stronger.");
+
+        if(info.kinds.includes("debuff"))
+            parts.push("Casts something nasty on you.");
+
+        return parts.join(" ");
+
+    }
+
+
+    function setLabel(el, value){
+
+        const text = String(value);
+        if(el.textContent !== text)
+            el.textContent = text;
+
+    }
+
+
+    function renderSkill(s = B.skillState(b)){
+
+        const fill = Math.min(1, s.value / s.need);
+
+        ui.skill.style.setProperty("--fill", fill);
+        ui.skill.classList.toggle("ready", s.ready && !busy);
+        ui.skill.classList.toggle("used", s.left <= 0);
+        ui.skill.dataset.tip = `<b>${esc(s.name)}</b> (once per turn, free)<p>${esc(s.text)}</p>` +
+            `<p>${s.resource}: ${s.value} / ${s.need}${s.left <= 0 ? " — used this turn" : ""}</p>` +
+            (s.note ? `<p>${esc(s.note)}</p>` : "");
+        setLabel(ui.gauge, s.value);
+
+    }
+
+
+    function renderControls(){
+
+        const h = b.hero;
+        const skill = B.skillState(b);
+
+        renderSkill(skill);
+        setLabel(ui.energy, `${h.energy}/${h.maxEnergy}`);
+        ui.energy.classList.toggle("empty", h.energy === 0);
+        setLabel(ui.draw.firstElementChild, b.draw.length);
+        setLabel(ui.discard.firstElementChild, b.discard.length);
+        setLabel(ui.exhaust.firstElementChild, b.exhaust.length);
+        ui.exhaust.hidden = !b.exhaust.length;
+        ui.end.disabled = busy || b.phase !== "player";
+        ui.end.classList.toggle("done", !ui.end.disabled && !skill.ready && !b.hand.some(card => !B.blocked(b, card)));
+
+    }
+
+
+    function markTargets(){
+
+        const skill = armed?.kind === "skill" ? B.skillState(b) : null;
+
+        for(const el of ui.foes.querySelectorAll(".at-foe")){
+
+            const foe = B.foeByKey(b, Number(el.dataset.key));
+            const ok = foe && armed && (!skill || skill.valid(foe));
+
+            el.classList.toggle("targetable", Boolean(ok));
+
+        }
+
+    }
+
+
+    function banner(text, foe = false){
+
+        const el = document.createElement("div");
+
+        el.className = "at-banner" + (foe ? " foe" : "");
+        el.textContent = text;
+        ui.battle.appendChild(el);
+        el.addEventListener("animationend", () => el.remove(), {once: true});
+
+    }
+
+
+    /* ---------------- Acting ---------------- */
+
+    function arm(next){
+
+        if(!armed && !next)
+            return;
+
+        hand.find(armed?.uid)?.classList.remove("armed");
+        armed = next;
+        hand.find(next?.uid)?.classList.add("armed");
+        ui.skill.classList.toggle("armed", next?.kind === "skill");
+        ui.arrow.toggleAttribute("hidden", !next);
+        arrowDirty = Boolean(next);
+        markTargets();
+
+    }
+
+
+    function chooseCard(uid){
+
+        if(busy || b.phase !== "player")
+            return;
+
+        if(armed?.uid === uid){
+
+            arm(null);
+
+            return;
+
+        }
+
+        const card = b.hand.find(c => c.uid === uid);
+        if(!card)
+            return;
+
+        const why = B.blocked(b, card);
+
+        if(why){
+
+            sound.nope();
+            toast(stage, why);
+
+            return;
+
+        }
+
+        sound.click();
+
+        const targets = B.alive(b);
+        if(needsTarget(cardDef(card)) && targets.length > 1)
+            arm({kind: "card", uid});
+        else
+            playCard(uid, targets[0]?.key);
+
+    }
+
+
+    function playCard(uid, key){
+
+        if(B.play(b, uid, key))
+            afterAction();
+
+    }
+
+
+    function afterAction(){
+
+        arm(null);
+        app.tips.hide();
+        // Capture the played button for its flight before updating the hand.
+        take();
+        renderControls();
+        hand.render(busy);
+
+    }
+
+
+    function chooseSkill(){
+
+        if(busy)
+            return;
+
+        const s = B.skillState(b);
+
+        if(!s.ready){
+
+            sound.nope();
+            toast(stage, s.left <= 0 ? "Already used this turn" : `Needs ${s.need} ${s.resource}${s.id === "bloom" ? " on an enemy" : ""}`);
+
+            return;
+
+        }
+
+        if(armed?.kind === "skill"){
+
+            arm(null);
+
+            return;
+
+        }
+
+        const targets = B.alive(b).filter(s.valid);
+
+        if(s.target && targets.length > 1)
+            arm({kind: "skill"});
+        else
+            fireSkill(targets[0]?.key);
+
+    }
+
+
+    function fireSkill(key){
+
+        if(B.useSkill(b, key))
+            afterAction();
+
+    }
+
+
+    // a sweet from the top bar (slot in run.sweets)
+    function sweet(slot){
+
+        const id = app.run.sweets[slot];
+
+        if(!id || busy || b.phase !== "player")
+            return false;
+
+        const targets = B.alive(b);
+        if(SWEETS[id].target && targets.length > 1){
+
+            arm({kind: "sweet", slot});
+
+            return true;
+
+        }
+
+        return drink(slot, targets[0]?.key);
+
+    }
+
+
+    function drink(slot, key){
+
+        if(!B.useSweet(b, app.run.sweets[slot], key))
+            return false;
+
+        app.run.sweets[slot] = null;
+        app.changed();
+        afterAction();
+
+        return true;
+
+    }
+
+
+    function aimAt(key){
+
+        const foe = B.foeByKey(b, key);
+        if(!armed || !foe)
+            return;
+
+        if(armed.kind === "card")
+            playCard(armed.uid, key);
+        else if(armed.kind === "skill"){
+
+            if(B.skillState(b).valid(foe))
+                fireSkill(key);
+
+        }
+        else if(armed.kind === "sweet")
+            drink(armed.slot, key);
+
+    }
+
+
+    function endTurn(){
+
+        if(busy || b.phase !== "player")
+            return;
+
+        arm(null);
+        busy = true;
+        sound.click();
+
+        const keys = B.endPlayerTurn(b);
+
+        take();
+
+        for(const key of keys){
+
+            B.foeTurn(b, key);
+            take([{type: "pause"}]);
+
+        }
+
+        B.foesDone(b);
+        take();
+        renderControls();
+
+    }
+
+
+    /* ---------------- Playing events back ---------------- */
+
+    function take(after = []){
+
+        const events = B.takeEvents(b);
+
+        for(const e of events){
+
+            if(e.type === "summon")
+                unseen.add(e.who);
+            if(e.type === "play")
+                e.element = hand.find(e.uid);
+
+        }
+
+        if(events.length)
+            playback.enqueue(events.concat(after));
+
+    }
+
+
+    function frame(dt){
+
+        if(arrowDirty)
+            drawArrow();
+
+        if(!playback.advance(dt))
+            return;
+        if(ending)
+            app[ending](b);
+        else
+            settle();
+
+    }
+
+
+    // the queue ran dry: make the screen match the rules exactly
+    let settled = true;
+
+    function settle(){
+
+        if(settled)
+            return;
+
+        settled = true;
+
+        for(const foe of b.foes)
+            if(foe.hp <= 0)
+                scene.die(foe.key);
+
+        syncShown();
+        renderAll();
+
+    }
+
+
+    function show(e, late){
+
+        settled = false;
+
+        const at = e.who !== undefined ? centre(e.who) : null;
+        const fx = scene.fx;
+
+        if(e.card && !(e.type === "hit" && !e.amount && e.blocked))
+            scene.cardImpact(e.card, at, late);
+        if(e.type === "hit" && e.kind === "cuts")
+            scene.cardImpact("cuts", at, late);
+        if(e.type === "hit" && e.kind === "curse")
+            scene.cardImpact("heartache", at, late);
+        if(e.type === "exhaust" && e.id === "dizzy")
+            scene.cardImpact("dizzy", centre("hero"), late);
+
+        switch(e.type){
+
+            case "play":
+            case "echo":
+                scene.prepare(e.id, e.windup, late);
+                sound.combat.paper();
+                if(e.element)
+                    hand.fly(e.element, e.target != null ? centre(e.target) : {x: 800, y: 380});
+                if(e.type === "echo")
+                    fx.text(centre("hero").x, centre("hero").y - 120, "Encore!", {colour: "#ffb347", size: 40, pop: true});
+                break;
+
+            case "release": {
+                const targets = e.targets.map(centre);
+                if(e.enemy != null){
+                    scene.foeRelease(e, centre(e.enemy), centre("hero"), late);
+                    sound.combat.release(null, .38, e.flight / app.profile.battleSpeed, e.repeat);
+                }
+                else{
+                    scene.playCard(e, targets, late);
+                    if(!e.melee || e.repeat)
+                        sound.combat.release(CARDS[e.id].hero, -.32, e.flight / app.profile.battleSpeed, e.repeat);
+                }
+                break;
+            }
+
+            case "unsheathe":
+                sound.combat.release(CARDS[e.id].hero, -.32, e.flight / app.profile.battleSpeed, false);
+                break;
+
+            case "hit": {
+
+                const s = shown[e.who];
+
+                if(s){
+
+                    s.hp -= e.amount;
+                    s.block -= e.blocked;
+
+                }
+
+                const colour = HIT_COLOURS[e.kind] ?? (e.who === "hero" ? "#ff5a7a" : "#ffffff");
+
+                if(e.amount > 0)
+                    fx.text(at.x + rand(30), at.y - 40 + rand(20), e.amount, {colour, size: e.amount >= 20 ? 58 : 44, pop: true, life: 1, rise: 70});
+                else if(e.blocked)
+                    fx.text(at.x, at.y - 40, "Blocked", {colour: "#9fd8ff", size: 30});
+
+                if(!e.amount && e.blocked){
+                    if(e.who === "hero") scene.brace(late);
+                    fx.ring(at.x, at.y, 80, {colour: "#bfe6ff", width: 4, life: .2});
+                    sound.block();
+                    refreshPlate(e.who);
+                    break;
+                }
+                scene.hit(e.who, late, e.kind === "attack");
+
+                if(e.who === "hero"){
+
+                    sound.hurt();
+                    fx.shake(e.amount > 10 ? 6 : 3);
+                    flashHurt();
+
+                }
+                else{
+
+                    if(e.card)
+                        sound.combat.contact(CARDS[e.card].hero, (at.x / DW - .5) * 1.2, e.amount >= 15);
+                    else
+                        sound.hit(e.amount >= 15);
+                    if(!e.card)
+                        fx.impact(at.x, at.y, Math.PI, {colour, count: 8, big: e.amount >= 15});
+
+                }
+
+                refreshPlate(e.who);
+                break;
+
+            }
+
+            case "block":
+                if(shown[e.who])
+                    shown[e.who].block += e.amount;
+
+                fx.text(at.x - 60, at.y, `+${e.amount}`, {colour: "#8fd3ff", size: 34});
+                fx.ring(at.x, at.y, 110, {colour: "#bfe6ff", width: 4});
+                sound.block();
+                refreshPlate(e.who);
+                break;
+
+            case "unblock":
+                if(shown[e.who])
+                    shown[e.who].block = 0;
+
+                refreshPlate(e.who);
+                break;
+
+            case "heal":
+                if(shown[e.who])
+                    shown[e.who].hp += e.amount;
+
+                fx.text(at.x, at.y - 30, `+${e.amount}`, {colour: "#7ef0b4", size: 40, pop: true});
+                fx.burst(at.x, at.y, {count: 14, colour: "#bff7d8", speed: 160, gravity: -60, shape: "dot", glow: true});
+                sound.heal();
+                refreshPlate(e.who);
+                break;
+
+            case "status": {
+
+                const st = shown[e.who]?.st;
+                if(st) st[e.status] = e.value;
+
+                const good = ["strength", "dexterity", "thorns", "ritual"].includes(e.status);
+
+                fx.text(at.x + rand(40), at.y + 30, `${STATUS_ICONS[e.status]} ${e.amount > 0 ? "+" : ""}${e.amount}`, {colour: e.status === "poison" ? "#7ef0b4" : good ? "#ffe27a" : "#d9b8ff", size: 28});
+
+                if(e.card)
+                    sound.combat.contact(CARDS[e.card].hero, (at.x / DW - .5) * 1.2, false);
+                if(e.status === "poison"){
+
+                    if(!e.card) sound.poison();
+                    fx.burst(at.x, at.y, {count: 8, colour: "#7ef0b4", speed: 90, gravity: -50, shape: "dot", glow: true, scatter: 30});
+
+                }
+                else if(good)
+                    sound.buff();
+
+                refreshPlate(e.who);
+                break;
+
+            }
+
+            case "power":
+            case "sweet":
+                sound.buff();
+                fx.burst(centre("hero").x, centre("hero").y, {count: 18, colour: "#ffe27a", speed: 200, shape: "dot", glow: true});
+                renderHero();
+                break;
+
+            case "heat":
+            case "combo":
+            case "energy":
+                fx.text(SKILL_SPOT.x, SKILL_SPOT.y - 70, `${e.amount > 0 ? "+" : ""}${e.amount} ${e.type === "heat" ? "Heat" : e.type === "combo" ? "Combo" : "Energy"}`, {colour: e.type === "heat" ? "#ffb347" : e.type === "combo" ? "#ff7b86" : "#ffd36e", size: 26});
+                renderSkill();
+                break;
+
+            case "skill":
+                scene.beginSkill(e.intro, e.windup, late);
+                sound.skill();
+                fx.ring(centre("hero").x, centre("hero").y, 260, {colour: hero.glow, width: 8, life: 0.6});
+                fx.flash(800, 400, 900, {colour: hero.glow, life: 0.35, strength: 0.5});
+                break;
+
+            case "death": {
+
+                scene.die(e.who);
+                fx.shatter(at.x, at.y, 40, FOES[b.foes.find(f => f.key === e.who).id].colour, {big: Boolean(e.boss)});
+                sound.death();
+
+                const el = ui.foes.querySelector(`[data-key="${e.who}"]`);
+
+                el?.classList.add("dead");
+                break;
+
+            }
+
+            case "act":
+                if(e.attack) scene.foeWindup(e, late);
+                if(e.boss){
+                    if(late < e.intro) sound.bossCut(e.boss, (e.intro - late) / app.profile.battleSpeed);
+                }
+                else
+                    fx.text(at.x, at.y - 150, e.move, {colour: "#ffffff", size: 26, life: 1.1, rise: 20});
+                break;
+
+            case "enrage": {
+
+                const foe = b.foes.find(f => f.key === e.who);
+
+                banner(`${foe.name} awakens!`, true);
+                fx.ring(at.x, at.y, 220, {colour: "#ff4f7e", width: 8, life: 0.6});
+                renderFoes();
+                break;
+
+            }
+
+            case "summon":
+                unseen.delete(e.who);
+                scene.born(e.who);
+                syncNew(e.who);
+                renderFoes();
+                break;
+
+            case "gift":
+                fx.text(1490, 760, `+${e.n} ${e.id === "dizzy" ? "Dizzy" : e.id}`, {colour: "#d9b8ff", size: 30});
+                break;
+
+            case "draw":
+                sound.draw();
+                break;
+
+            case "shuffle":
+                fx.text(90, 760, "Shuffle!", {colour: "#ffffff", size: 26});
+                break;
+
+            case "overheat":
+                fx.text(centre("hero").x, centre("hero").y - 120, b.hero.powers.phoenix ? "Phoenix!" : "Overheat!", {colour: "#ff7a3d", size: 40, pop: true});
+                fx.burst(centre("hero").x, centre("hero").y, {count: 22, colour: "#ffb347", speed: 220, gravity: -120, glow: true});
+                break;
+
+            case "endTurn":
+                hand.clear();
+                banner("Enemy Turn", true);
+                renderFoes();
+                renderControls();
+                break;
+
+            case "turn":
+                busy = false;
+                syncShown();
+                renderAll();
+
+                if(e.turn > 1){
+
+                    banner("Your Turn");
+                    sound.turn();
+
+                }
+
+                break;
+
+            case "won":
+                ending = "won";
+                banner("Victory!");
+                sound.win();
+                break;
+
+            case "lost":
+                ending = "lost";
+                banner("Defeated...", true);
+                sound.lose();
+                break;
+
+        }
+
+    }
+
+
+    const rand = r => (Math.random() - 0.5) * r;
+
+
+    function refreshPlate(key){
+
+        if(key === "hero")
+            renderHero();
+        else{
+
+            const el = ui.foes.querySelector(`[data-key="${key}"] .at-plate`);
+            const foe = b.foes.find(f => f.key === key);
+
+            if(el && foe)
+                el.innerHTML = foePlate(foe);
+
+        }
+
+    }
+
+
+    function syncNew(key){
+
+        const foe = b.foes.find(f => f.key === key);
+
+        shown[key] = {hp: foe.hp, block: foe.block, st: {...foe.st}};
+
+    }
+
+
+    function flashHurt(){
+
+        const el = document.createElement("div");
+
+        el.className = "at-hurt";
+        ui.battle.appendChild(el);
+        el.addEventListener("animationend", () => el.remove(), {once: true});
+
+    }
+
+
+    /* ---------------- Pointer and keys ---------------- */
+
+    function drawArrow(){
+
+        arrowDirty = false;
+        if(!armed || pointerX === null){
+
+            ui.arrow.setAttribute("d", "");
+
+            return;
+
+        }
+
+        const box = stage.getBoundingClientRect();
+        const x = (pointerX - box.left) / box.width * DW;
+        const y = (pointerY - box.top) / box.height * DH;
+        let from;
+
+        if(armed.kind === "skill")
+            from = SKILL_SPOT;
+        else if(armed.kind === "sweet")
+            from = {x: 520, y: 40};
+        else{
+
+            const r = hand.find(armed.uid)?.firstElementChild.getBoundingClientRect();
+
+            from = r ? {x: (r.left + r.width / 2 - box.left) / box.width * DW, y: (r.top - box.top) / box.height * DH} : {x: 800, y: 700};
+
+        }
+
+        const mx = (from.x + x) / 2;
+        const my = Math.min(from.y, y) - 160;
+
+        ui.arrow.setAttribute("d", `M${from.x} ${from.y} Q${mx} ${my} ${x} ${y}`);
+
+    }
+
+
+    ui.battle.addEventListener("pointermove", event => {
+
+        pointerX = event.clientX;
+        pointerY = event.clientY;
+        arrowDirty = Boolean(armed);
+
+    });
+
+    // The selected card settles lower even if the pointer stops moving.
+    ui.battle.addEventListener("transitionend", event => {
+
+        if(armed?.kind === "card" && event.propertyName === "transform" && event.target.parentElement === hand.find(armed.uid))
+            arrowDirty = true;
+
+    });
+
+    ui.battle.addEventListener("click", event => {
+
+        const card = event.target.closest(".at-hand-card[data-uid]");
+        const foe = event.target.closest(".at-foe");
+
+        if(event.target.closest(".at-speed")){
+            app.profile.battleSpeed = app.profile.battleSpeed === 2 ? 1 : 2;
+            updateSpeedButton();
+            syncAnimations(ui.battle.getAnimations({subtree: true}));
+            app.changed();
+        }
+        else if(card)
+            chooseCard(Number(card.dataset.uid));
+        else if(foe && armed)
+            aimAt(Number(foe.dataset.key));
+        else if(event.target.closest(".at-skill"))
+            chooseSkill();
+        else if(event.target.closest(".at-end"))
+            endTurn();
+        else if(event.target.closest(".at-pile"))
+            app.showPile(b, event.target.closest(".at-pile").dataset.pile);
+        else if(armed)
+            arm(null);
+
+    });
+
+    ui.battle.addEventListener("contextmenu", event => {
+
+        if(armed){
+
+            event.preventDefault();
+            arm(null);
+
+        }
+
+    });
+
+
+    function key(event){
+
+        const k = event.key.toLowerCase();
+
+        if((k === "enter" || k === " ") && event.target?.closest?.("button"))
+            return false;
+
+        if(/^[0-9]$/.test(k)){
+
+            const card = b.hand[(Number(k) + 9) % 10];
+
+            if(card)
+                chooseCard(card.uid);
+
+            return true;
+
+        }
+
+        if(k === "e" || k === "enter"){
+
+            endTurn();
+
+            return true;
+
+        }
+
+        if(k === "q" || k === "s"){
+
+            chooseSkill();
+
+            return true;
+
+        }
+
+        if(k === "escape" && armed){
+
+            arm(null);
+
+            return true;
+
+        }
+
+        return false;
+
+    }
+
+
+    return {
+        frame, key, sweet,
+        rerender: renderAll,
+        get busy(){ return busy || Boolean(ending); },
+        get hp(){ return shown.hero?.hp ?? b.hero.hp; }
+    };
+
+}

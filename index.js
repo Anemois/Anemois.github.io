@@ -62,6 +62,14 @@ const GAMES = [
         title:"午後激盪",
         full:true,
         order:4
+    },
+
+
+    {
+        name:"anetower",
+        title:"AneTower",
+        full:true,
+        order:5
     }
 
 ];
@@ -78,6 +86,9 @@ const GAME_ROOT =
 let hovered = null;
 let focused = null;
 let open = null;
+
+// How long a card's body takes to slide open or shut (the transitions in index.css and the games' css).
+const SLIDE_MS = 300;
 
 
 document.addEventListener(
@@ -356,6 +367,8 @@ function addCardControls(slot, title){
     slot.classList.add("game-card");
     content.inert = true;
     content.id ||= slot.dataset.game + "-panel";
+    if(slot.classList.contains("full"))
+        content.style.maxHeight = "0px";
 
     const toggle = document.createElement("button");
     toggle.type = "button";
@@ -400,24 +413,28 @@ function addCardControls(slot, title){
 
     });
 
-    // Header wrapping and changing scores can resize the card at any time.
+    // A header that changes while the card floats (a new score wraps it)
+    // changes the closed card's height too.
     new ResizeObserver(() => {
 
-        if(open === slot && fullscreenElement() !== slot)
-            measureCard(slot);
+        const held = parseFloat(slot.style.getPropertyValue("--card-height"));
+        if(!held || fullscreenElement() === slot)
+            return;
+
+        const height = header.getBoundingClientRect().height;
+        slot.style.setProperty("--card-height", `${held+height-slot.headerHeight}px`);
+        slot.headerHeight = height;
 
     }).observe(header);
 
 }
 
 
-function measureCard(slot){
+// Keep the closed card's height in the page while the open card floats above it.
+function holdPlace(slot){
 
-    const card = slot.firstElementChild;
-    const style = getComputedStyle(card);
-    const frame = ["paddingTop","paddingBottom","borderTopWidth","borderBottomWidth"];
-    const height = frame.reduce((sum,key) => sum+parseFloat(style[key]), card.firstElementChild.getBoundingClientRect().height);
-    slot.style.setProperty("--card-height", `${Math.max(height,parseFloat(style.minHeight) || 0)}px`);
+    slot.headerHeight = slot.firstElementChild.firstElementChild.getBoundingClientRect().height;
+    slot.style.setProperty("--card-height", `${slot.getBoundingClientRect().height}px`);
 
 }
 
@@ -470,13 +487,8 @@ function updateOpen(){
         showCard(open, false);
 
     open = next;
-    if(open){
-
-        // First record the in-flow height, then float the expanded card.
-        measureCard(open);
+    if(open)
         showCard(open, true);
-
-    }
 
 }
 
@@ -486,10 +498,48 @@ function showCard(slot, expanded){
     const card = slot.firstElementChild;
     const content = card.querySelector(':scope > [class$="-content"]');
     const toggle = slot.querySelector(".game-toggle");
+
+    // A card still sliding shut is still floating in its held place.
+    clearTimeout(slot.settling);
+    if(expanded && !slot.classList.contains("is-landing"))
+        holdPlace(slot);
+
     slot.classList.toggle("is-open", expanded);
+    slot.classList.toggle("is-landing", !expanded);
     toggle.setAttribute("aria-expanded", String(expanded));
     content.inert = !expanded;
+    if(slot.classList.contains("full"))
+        slide(content, expanded);
+
+    slot.settling = setTimeout(() => settle(slot, content, expanded), SLIDE_MS);
     slot.dispatchEvent(new Event(expanded ? "gameopen" : "gameclose"));
+
+}
+
+
+// Slide a full-width card's body from where it is now to its whole height, or shut.
+function slide(content, expanded){
+
+    content.style.maxHeight = `${content.getBoundingClientRect().height}px`;
+    content.offsetHeight;
+    content.style.maxHeight = expanded ? `${content.scrollHeight}px` : "0px";
+
+}
+
+
+// After the slide an open body may grow with its game, and a shut card rejoins the page.
+function settle(slot, content, expanded){
+
+    if(expanded){
+
+        if(slot.classList.contains("full"))
+            content.style.maxHeight = "none";
+
+        return;
+
+    }
+    slot.classList.remove("is-landing");
+    slot.style.removeProperty("--card-height");
 
 }
 

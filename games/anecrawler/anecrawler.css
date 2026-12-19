@@ -859,12 +859,6 @@
 
 @media (hover:none) {
 
-    .anecrawler .anecrawler-content {
-        max-height:none;
-        margin-top:24px;
-        opacity:1;
-    }
-
     .anecrawler .anecrawler-title {
         color:white;
     }

@@ -1,276 +1,121 @@
-// The same drowned works as the game, printed at two pixels per ink dot.
-const DARK = "#10292d";
-const WATER = "#284a4d";
-const IRON = "#183236";
-const JADE = "#638681";
-const GRIT = "#96a38b";
-const BONE = "#f4e6bf";
-const RUST = "#b75a38";
-const HOT = "#ff8951";
+// The cover uses the diver's actual animation cel, enlarged for the leap over the docks.
+import {drawHero} from "./actors.js";
+import {WEAPONS} from "./world.js";
+
+const INK = "#302440";
 
 
-function diver(g,x,y){
+function paint(ctx,outline,fill,edge = null,weight = 3){
 
-    const ink = "#101e21", brass = "#bfac7d", coat = "#879985";
-    const rect = (color,a,b,w,h) => { g.fillStyle = color; g.fillRect(a,b,w,h); };
-    function shape(color,...points){
+    const path = new Path2D(outline);
+    ctx.fillStyle = fill;
+    ctx.fill(path);
+    if(edge){
 
-        g.beginPath();
-        g.moveTo(points[0],points[1]);
-        for(let i = 2; i < points.length; i += 2)
-            g.lineTo(points[i],points[i+1]);
-        g.closePath();
-        g.fillStyle = color;
-        g.fill();
+        ctx.strokeStyle = edge;
+        ctx.lineWidth = weight;
+        ctx.stroke(path);
 
     }
-
-    g.save();
-    g.translate(x,y);
-    // The hooked edge of a salvage blade catches the heat from the wheel.
-    shape(ink,5,-31,18,-42,49,-66,55,-66,51,-54,22,-32,14,-31,5,-21);
-    shape("#bcc6aa",16,-39,49,-64,52,-64,46,-56,19,-35);
-    shape(BONE,21,-38,51,-63,47,-57,25,-39);
-    shape(ink,20,-38,27,-43,27,-39,23,-36);
-    shape(brass,9,-37,23,-29,21,-26,7,-35);
-
-    // Heavy boot, buckled heel and weighted diver's cuff.
-    shape(ink,-18,0,-18,-6,-13,-8,-13,-21,-5,-26,2,-21,-3,-13,-4,-5,-2,-1,-7,1);
-    shape("#506760",-11,-15,-6,-16,-8,-6,-13,-6);
-    shape(ink,4,0,4,-6,7,-9,6,-19,12,-25,17,-23,16,-12,12,-6,19,-4,20,0);
-    rect(brass,7,-10,7,2);
-    shape(ink,-21,-17,-17,-30,-13,-33,-12,-48,-5,-55,6,-54,15,-45,13,-30,17,-19,12,-15,3,-21,-2,-16,-8,-18,-16,-14);
-    shape(coat,-18,-18,-13,-30,-9,-34,-9,-47,-3,-52,5,-52,11,-44,7,-36,8,-22,1,-25,-3,-18,-9,-21);
-    shape(GRIT,-15,-21,-9,-31,-6,-43,-4,-38,-5,-27,-10,-22);
-    shape("#536a61",2,-51,9,-47,10,-40,5,-37,5,-27,2,-26,-1,-38);
-    rect(brass,-12,-27,24,3);
-    rect(ink,-4,-28,6,5);
-    rect(GRIT,-3,-27,4,2);
-
-    // Air tank and reinforced hose sit in profile against the scarf.
-    shape(ink,-19,-27,-22,-32,-21,-49,-19,-54,-13,-55,-10,-51,-11,-31,-13,-26);
-    rect("#6b786a",-19,-50,5,19);
-    rect(brass,-21,-47,10,3);
-    rect(brass,-21,-34,9,3);
-    shape(ink,-19,-53,-21,-60,-19,-64,-11,-65,-10,-61,-16,-60,-16,-55);
-    shape("#8b8971",-18,-55,-20,-61,-17,-63,-13,-63,-13,-61,-17,-61);
-    shape(ink,10,-47,15,-45,19,-39,18,-35,14,-34,6,-40);
-    shape(coat,10,-45,15,-43,16,-40,13,-37,8,-40);
-    rect(brass,13,-38,5,3);
-
-    // Lead diving helmet with an angular rim, round cheek valve and barred faceplate.
-    shape(ink,-13,-52,-14,-63,-10,-71,-4,-76,6,-76,12,-73,16,-67,18,-65,18,-56,12,-50,0,-48);
-    shape(brass,-11,-54,-12,-63,-8,-70,-3,-73,5,-73,11,-70,14,-65,15,-58,10,-53,0,-51);
-    shape(BONE,-9,-64,-7,-70,-2,-73,5,-73,9,-70,1,-71,-5,-68,-6,-62);
-    shape(ink,0,-68,9,-68,15,-63,16,-58,10,-55,1,-57,-2,-61);
-    shape("#8ca79c",1,-65,8,-66,12,-63,13,-60,9,-58,2,-59);
-    rect(ink,5,-66,2,7);
-    rect(ink,10,-64,2,5);
-    rect(BONE,2,-65,3,2);
-    rect(HOT,7,-64,2,2);
-    rect(ink,-14,-64,6,7);
-    rect(brass,-15,-63,5,4);
-    rect(ink,-14,-61,3,1);
-    rect(BONE,-7,-55,13,2);
-
-    // Scarf visibility carries through from the cover to the player's small sprite.
-    shape(RUST,-6,-54,-13,-52,-21,-55,-30,-62,-40,-64,-47,-61,-59,-64,-51,-57,-40,-55,-32,-57,-21,-48,-13,-47,1,-50,9,-52);
-    shape(HOT,-2,-54,-12,-54,-22,-56,-32,-63,-40,-63,-46,-60,-53,-61,-46,-57,-40,-58,-32,-60,-22,-52,-13,-50);
-    shape(RUST,-12,-51,-18,-49,-25,-43,-36,-42,-30,-40,-22,-41,-16,-47,-6,-49);
-    g.restore();
 
 }
 
 
-function illustration(g){
+function harbor(ctx){
 
-    const rect = (c,x,y,w,h) => { g.fillStyle=c; g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h)); };
-    function shape(c,...p){
+    ctx.fillStyle = "#80d9cf";
+    ctx.fillRect(0,0,960,540);
+    ctx.fillStyle = "#ffdf91";
+    ctx.beginPath();
+    ctx.arc(752,204,146,0,Math.PI*2);
+    ctx.fill();
+    paint(ctx,"M410 134 Q435 123 459 130 Q471 98 500 107 Q517 87 541 99 Q554 108 556 120 Q586 113 607 132 Q558 139 410 134Z","#e0f2da");
+    paint(ctx,"M826 102 Q848 82 875 86 Q894 56 924 65 Q943 48 968 55 L968 104 Q910 113 826 102Z","#e0f2da");
 
-        g.beginPath();
-        g.moveTo(p[0],p[1]);
-        for(let i = 2; i < p.length; i+=2)
-            g.lineTo(p[i],p[i+1]);
-        g.closePath();
-        g.fillStyle=c;
-        g.fill();
+    // Crooked chimneys share a single distant silhouette and sit well below the hero.
+    paint(ctx,"M367 340 Q432 305 476 314 L495 289 520 286 525 315 543 312 557 256 552 253 556 244 579 248 577 256 572 257 566 311 581 304 589 273 605 277 602 300 623 291 Q654 261 682 283 L697 297 Q773 263 814 286 L833 254 859 251 878 269 881 233 901 229 907 273 Q941 250 967 263 L967 371 367 375Z","#a39cae");
+    paint(ctx,"M356 350 Q490 323 570 334 T754 330 T970 310 L970 540 350 540Z","#69b4b4");
+    paint(ctx,"M510 352 Q563 340 618 348 Q596 360 510 352ZM848 342 Q891 329 930 332 Q906 343 848 342Z","#c5e9cf");
 
-    }
-    function circle(c,x,y,r){
-
-        for(let i = -r; i <= r; i++){
-
-            const w = Math.floor(Math.sqrt(r*r-i*i));
-            rect(c,x-w,y+i,w*2+1,1);
-
-        }
-
-    }
-    function bar(c,x1,y1,x2,y2,w){
-
-        const len=Math.hypot(x2-x1,y2-y1), dx=-(y2-y1)*w/(2*len), dy=(x2-x1)*w/(2*len);
-        shape(c,x1+dx,y1+dy,x2+dx,y2+dy,x2-dx,y2-dy,x1-dx,y1-dy);
-
-    }
-    let n=71983;
-    const rand=()=>{ n = (Math.imul(n,1664525)+1013904223)>>>0; return n/4294967296; };
-
-    const sky=g.createLinearGradient(40,25,410,215);
-    sky.addColorStop(0,DARK);
-    sky.addColorStop(.44,"#28484b");
-    sky.addColorStop(.8,"#678883");
-    sky.addColorStop(1,"#adc0a7");
-    g.fillStyle=sky;
-    g.fillRect(0,0,480,270);
-    for(let i=0;i<110;i++){
-
-        g.globalAlpha=.07+rand()*.13;
-        rect(JADE,rand()*480,rand()*174,rand()*32+3,1+rand()*2);
-
-    }
-    g.globalAlpha=1;
-    // The orange wheel was cast in two great halves. Bands of scale and exposed
-    // spokes break the ring so it reads as machinery from across the card.
-    const cx = 378, cy = 96, r = 70;
-    circle("#6a7568",cx+2,cy+3,r+1);
-    circle(RUST,cx,cy,r);
-    circle(HOT,cx,cy,r-2);
-    circle("#f5bd80",cx,cy,r-6);
-    circle(RUST,cx,cy,r-9);
-    circle("#66847b",cx,cy,r-12);
-    for(let i=0;i<10;i++){
-
-        const a=i*Math.PI/5+.16, dx=Math.cos(a),dy=Math.sin(a);
-        bar(RUST,cx+dx*6,cy+dy*6,cx+dx*(r-10),cy+dy*(r-10),4);
-        bar("#db8a59",cx+dx*13,cy+dy*13,cx+dx*(r-12),cy+dy*(r-12),1);
-        bar("#b26947",cx+dx*(r-11),cy+dy*(r-11),cx+dx*(r-1),cy+dy*(r-1),2);
-        rect("#ffe0a4",cx+dx*(r-5),cy+dy*(r-5),2,1);
-
-    }
-    // The ladle on the outer track tips into a runner below.
-    shape("#3b5955",425,123,448,118,453,120,450,133,441,140,430,137);
-    shape("#95694a",427,125,447,120,446,127,432,131);
-    shape("#efa466",445,129,450,125,450,131,446,135,446,148,443,154,443,137);
-    rect("#ffbd79",445,137,1,14);
-    rect("#da8e57",442,157,2,4);
-    circle(RUST,cx,cy,13);
-    circle("#e49c61",cx,cy,10);
-    circle("#55685f",cx,cy,6);
-    bar("#52685f",cx-39,182,cx-4,cy+3,11);
-    bar("#52685f",cx+36,182,cx+3,cy+3,9);
-    for(let i=0;i<230;i++){
-
-        const a=rand()*Math.PI*2;
-        const rr=r-2-rand()*9;
-        g.globalAlpha=.2+rand()*.4;
-        rect("#c36b45",cx+rr*Math.cos(a),cy+rr*Math.sin(a),rand()*3+.7,1);
-
-    }
-    g.globalAlpha=1;
-
-    for(let i=0;i<5;i++){
-
-        const x = 379+i*4, y = 127-i%3*2;
-        rect("#f4bd78",x,y,2,1);
-
-    }
-    for(let x=0;x<500;x+=27){
-
-        const y=137+rand()*26;
-        rect("#426769",x,y,26,54);
-        shape("#426769",x-2,y,x+8,y-7,x+20,y-7,x+28,y);
-        if(rand()>.34){
-
-            const h=9+rand()*29;
-            rect("#426769",x+6,y-h,5,h);
-            rect("#426769",x+5,y-h,7,2);
-
-        }
-
-    }
-    for(let x=40;x<520;x+=74){
-
-        const y=155+rand()*14;
-        shape("#35585b",x,y+9,x+3,y+7,x+6,y,x+28,y-3,x+35,y+6,x+64,y+4,x+68,y+58,x,y+58);
-        for(let i=0;i<4;i++)
-            rect("#73918a",x+5+i*9,y+12,4,2);
-
-    }
-    // Fat steam mains and a skeletal crane frame the heat on both sides.
-    bar(IRON,274,199,279,94,4);
-    bar("#335756",295,198,279,94,4);
-    bar(IRON,262,113,324,78,4);
-    bar("#3d5e5a",259,109,323,73,2);
-    for(let i=0;i<7;i++)
-        bar(IRON,262+i*9,110-i*5,266+i*9,105-i*5,1.5);
-    bar("#456c65",278,95,324,74,1);
-    rect(IRON,266,104,16,10);
-    rect("#839587",268,105,5,3);
-    rect(IRON,320,78,1,37);
-    shape(IRON,317,114,324,114,323,119,319,119);
-    shape("#2a4a4d",412,199,412,160,422,144,428,140,428,124,442,124,442,140,450,148,456,163,456,199);
-    rect("#638178",410,159,48,3);
-    for(let i=0;i<3;i++)
-        rect("#c57c55",422+i*9,165,3,9);
-    rect("#2c4c4b",450,83,14,120);
-    rect("#587169",452,85,3,106);
-    for(let i=0;i<5;i++)
-        rect(IRON,448,87+i*21,19,3);
-    rect(IRON,0,189,480,81);
-    for(let i=0;i<100;i++)
-        rect(i%4 ? WATER : "#6f8a7e",rand()*480,190+rand()*52,rand()*17+2,1);
-
-    // Riveted near wall: a broken overlook juts over the flooded machinery.
-    shape("#111f24",271,232,285,224,354,224,363,218,411,218,424,209,480,207,480,270,246,270);
-    shape("#73857a",272,230,286,222,354,222,364,216,410,216,424,207,480,205,480,209,425,211,413,221,364,221,356,226,286,226);
-    for(let x=289;x<481;x+=24){
-
-        const y=x>413?214:x>360?226:232;
-        rect(WATER,x,y,20,3);
-        rect("#52736e",x+2,y+1,2,2);
-        bar("#264345",x+14,y+6,x+6,y+17,2);
-
-    }
-    diver(g,337,222);
-
-    // Near girder silhouettes keep the card open towards the outer edge of the page.
-    shape(IRON,425,0,439,0,455,13,480,13,480,36,464,28);
-    rect("#496660",465,26,2,35);
-    rect(IRON,468,26,2,34);
-    rect(IRON,463,59,9,4);
-    rect("#536e65",465,63,5,2);
-    for(let i=0;i<22;i++){
-
-        const x=255+rand()*222,y=53+rand()*128;
-        rect(i%5===0 ? "#e7b272" : "#9bafa0",x,y,1,1);
-
-    }
-
-    // A quiet field for the menu. Scenery emerges gently on its right edge.
-    const shade = g.createLinearGradient(0,0,480,0);
-    shade.addColorStop(0,"#132d31");
-    shade.addColorStop(.38,"#132d31");
-    shade.addColorStop(.48,"#132d31ed");
-    shade.addColorStop(.61,"#132d3145");
-    shade.addColorStop(.72,"#132d3100");
-    g.fillStyle=shade;
-    g.fillRect(0,0,480,270);
+    // One broken pier and a reaching dockhand tell the story.
+    paint(ctx,"M364 493 L598 418 648 427 649 446 371 540Z","#875b66",INK,5);
+    paint(ctx,"M369 480 L598 411 650 421 633 433 372 513Z","#ffc38c",INK,5);
+    paint(ctx,"M556 456 L578 450 572 524 554 530Z","#634c65",INK,4);
+    paint(ctx,"M741 550 Q809 501 847 435 Q856 414 857 396 Q858 384 861 370 Q864 356 872 358 Q883 359 879 385 L879 392 Q895 363 894 340 Q892 322 902 319 Q915 318 918 336 Q922 346 916 365 Q938 345 940 326 Q943 317 951 321 Q963 329 954 351 Q950 363 940 373 Q960 367 969 347 L978 545Z","#71b69d",INK,6);
+    paint(ctx,"M782 548 Q839 498 860 450 Q899 437 919 399 Q927 417 921 432 Q950 422 975 397 L982 550Z","#398087");
+    paint(ctx,"M767 547 L814 491 Q839 502 874 520 L859 549Z","#a36c91",INK,6);
+    paint(ctx,"M874 407 Q885 388 898 386 Q894 393 887 400 Q894 401 898 404 Q884 405 874 414Z","#437d79");
+    paint(ctx,"M922 379 Q930 369 938 369 Q932 376 925 381Z","#437d79");
 
 }
 
 
 export function drawTitle(canvas){
 
-    const g=canvas.getContext("2d");
-    if(!g)
+    const ctx = canvas.getContext("2d");
+    if(!ctx)
         return;
-    const paper=typeof OffscreenCanvas==="function" ? new OffscreenCanvas(480,270) : canvas.ownerDocument.createElement("canvas");
-    paper.width=480;
-    paper.height=270;
-    illustration(paper.getContext("2d"));
-    g.save();
-    g.imageSmoothingEnabled=false;
-    g.drawImage(paper,0,0,canvas.width,canvas.height);
-    g.restore();
+    ctx.save();
+    ctx.scale(canvas.width/960,canvas.height/540);
+    ctx.lineJoin = ctx.lineCap = "round";
+    ctx.fillStyle = "#ffedbe";
+    ctx.fillRect(0,0,960,540);
+
+    const window = new Path2D("M536 -16 C525 81 473 109 474 183 C475 253 413 294 423 382 Q430 475 366 552 L977 552 977 -16Z");
+    ctx.save();
+    ctx.clip(window);
+    harbor(ctx);
+    // Two curved swishes lead the eye from the launch point to the blade.
+    paint(ctx,"M546 393 Q560 345 617 311 Q575 348 551 396Z","#fff6d2");
+    paint(ctx,"M556 402 Q572 377 601 361 Q584 379 556 402Z","#fff6d2");
+    ctx.save();
+    ctx.translate(632,363);
+    ctx.rotate(-.11);
+    ctx.scale(4.25,4.25);
+    drawHero(ctx,{x:-14,y:-44,w:28,h:44,hp:8,slot:0,face:1,swingFace:1,weapon:"sabre",
+        style:"sweep",chain:1,attack:WEAPONS.sabre.window*.49,grounded:false,vx:245,vy:-360,dash:0},.28);
+    ctx.restore();
+    ctx.restore();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = INK;
+    ctx.stroke(window);
+    ctx.restore();
+
+}
+
+
+export function drawWordmark(canvas){
+
+    const ctx = canvas.getContext("2d");
+    if(!ctx)
+        return;
+    // Each letter has its own slant and baseline, like lettering on a painted boat.
+    const letters = [
+        ["M9 103 Q22 60 48 20 Q52 13 61 13 L76 14 Q83 15 85 25 L103 96 Q105 102 99 104 L83 108 Q78 109 76 103 L72 87 42 89 34 105 Q32 110 25 109 L13 108 Q7 108 9 103Z M50 68 L68 66 62 42Z","#fff6d9"],
+        ["M99 99 L108 49 Q108 44 115 43 L127 41 Q134 40 132 52 Q146 38 158 42 Q174 45 171 63 L166 96 Q165 102 159 102 L146 102 Q141 101 142 96 L146 69 Q148 60 142 60 Q134 60 129 72 L124 99 Q123 104 117 104 L104 105 Q98 105 99 99Z","#fff6d9"],
+        ["M224 83 Q229 79 231 85 L234 94 Q236 99 231 102 Q219 110 204 110 Q176 110 174 87 Q171 69 184 55 Q195 42 213 42 Q234 42 235 58 Q237 78 197 84 Q198 97 224 83Z M197 69 Q215 66 215 60 Q214 56 209 57 Q201 58 197 69Z","#fff6d9"],
+        ["M230 25 L299 9 Q305 8 309 14 L313 23 Q315 27 311 33 L271 83 301 77 Q307 76 308 82 L307 100 Q307 105 301 106 L238 117 Q233 118 230 112 L226 102 Q224 97 229 90 L270 41 240 49 Q235 50 233 45 L227 31 Q226 27 230 25Z","#ff8252"]
+    ];
+    ctx.save();
+    ctx.scale(canvas.width/324,canvas.height/128);
+    ctx.lineJoin = "round";
+    for(const shadow of [true,false]){
+
+        ctx.save();
+        if(shadow) ctx.translate(2.5,4);
+        for(const [letter,color] of letters){
+
+            const path = new Path2D(letter);
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = 6;
+            ctx.stroke(path);
+            ctx.fillStyle = shadow ? INK : color;
+            ctx.fill(path,"evenodd");
+
+        }
+        ctx.restore();
+
+    }
+    ctx.restore();
 
 }

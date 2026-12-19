@@ -1,34 +1,57 @@
-import {chamber, newPlayer, offerings, WEAPONS} from "./world.js";
-
-import {weave, OPPOSITE, doorwayLocked, nearby} from "./labyrinth.js";
-
-import {emit, clamp, center, middle, overlaps, startSwing, bladeContact, hurtEnemy} from "./combat.js";
+// One dive: the wing's rooms, who is in them, and every step of the fight.
+// The host runs it. A guest is sent copies without the map and the room grid,
+// and rebuilds those from the seed (rebuild).
+import {weave, OPPOSITE, roll} from "./labyrinth.js";
+import {shape} from "./rooms.js";
+import {WINGS, WEAPONS, might} from "./world.js";
+import {FOES, makeFoe, stepFoe, threat} from "./foes.js";
+import {makeKeeper, stepKeeper, keeperBlade} from "./bosses.js";
+import {newHero, stepHero, hurtHero} from "./hero.js";
+import {stepShots, stepGrates} from "./shots.js";
+import {makeProp, stepLoot, dropScrap, reward} from "./loot.js";
+import {emit, heal, center, clamp, overlaps} from "./combat.js";
+import {CELL} from "./physics.js";
 export {weaponBox} from "./combat.js";
 
-export const STEP = 1 / 60;
-const GRAVITY = 1580;
+export const STEP = 1/60;
+export const LAST_WING = WINGS.length-1;
+// Which marks each kind of body can start on: ground, air, or a lamp's rock.
+const SPOTS = {walk:"g", hop:"g", fly:"a", ghost:"a", mount:"t"};
 
 
-export function createRun(seed, count = 1){
+// divers: one or two from legacy.js makeDiver. wing is where the lift drops them.
+export function createRun(seed, divers, wing = 0, tide = 0){
 
-    const run = {
-        seed: seed >>> 0, phase:"play", time:0, enteredAt:0, kills:0, offers:[],
-        players:Array.from({length:count}, (_,slot) => newPlayer(slot)), shots:[], events:[], explored:0
+    const s = {
+        seed:seed >>> 0, luck:seed >>> 0, tide, start:wing, wing, time:0, phase:"play", kills:0, purse:0, nextId:1,
+        arrival:0, enteredAt:0, rooms:0, lifts:wing, after:"", offers:[], choices:[], rewardKind:"",
+        players:divers.map((diver,slot) => newHero(slot,diver)),
+        enemies:[], shots:[], coins:[], props:[], vents:[], fixture:null, events:[]
     };
-    startWing(run,0);
-    return run;
+    startWing(s,wing);
+    return s;
 
 }
 
 
-function startWing(s, region){
+function startWing(s, wing){
 
-    s.nodes = weave(s.seed,region);
+    s.wing = wing;
+    s.nodes = weave(s.seed,wing);
     s.memory = {};
     s.visited = [];
-    s.taken = [];
-    s.seals = 0;
-    s.region = region;
+    s.cleared = [];
+    s.used = [];
+    s.beaten = false;
+    for(const p of s.players){
+
+        // A new wing gets the fallen back up, and the medic bay patches everyone.
+        if(!p.hp)
+            p.hp = Math.round(p.maxHp*.3);
+        else if(wing > s.start && p.stats.medic)
+            heal(s,p,p.maxHp*p.stats.medic);
+
+    }
     enter(s,0,null);
 
 }
@@ -36,415 +59,211 @@ function startWing(s, region){
 
 function enter(s, room, from){
 
+    const node = s.nodes[room];
     s.room = room;
+    s.arrival++;
     s.enteredAt = s.time;
-    s.arrival = (s.arrival || 0) + 1;
-    Object.assign(s,chamber(s.seed,s.region,s.nodes[room],s.players.length));
-    if(s.memory[room]){
+    s.geo = shape(node.look,node.mirror,node.links);
+    s.shots = [];
+    const kept = s.memory[room];
+    if(kept){
 
-        const remaining = s.memory[room];
-        for(const drum of s.drums)
-            drum.spent = remaining.drums.includes(drum.id);
-        s.enemies = s.enemies.filter(e => remaining.foes[e.id] > 0);
-        for(const e of s.enemies)
-            e.hp = Math.min(e.maxHp,remaining.foes[e.id]);
+        Object.assign(s,kept);
+        // Foes left behind have lost track of the divers.
+        for(const e of s.enemies){
+
+            if(!e.boss && e.mode !== "sleep")
+                Object.assign(e,{mode:"idle", timer:.8, vx:0, knock:0});
+
+        }
 
     }
+    else
+        furnish(s,node);
     if(!s.visited.includes(room)){
 
         s.visited.push(room);
-        s.explored++;
+        s.rooms++;
 
     }
-    const point = s.doors.find(d => d.dir === from) || {x:s.width/2-108,y:465};
-    s.shots = [];
+    const marks = s.geo.marks.x;
+    const door = s.geo.doors.find(d => d.dir === from) || (marks.length ? marks[0] : {x:2*CELL, y:s.geo.height-2*CELL});
     for(const p of s.players){
 
-        p.safeX = p.x = clamp(point.x-p.w/2 + (p.slot ? 19 : -6), 10,s.width-p.w-10);
-        p.y = point.y-p.h;
-        // A pit returns to solid ground even after entering from the highest landing.
-        const ground = s.platforms.find(f => f.kind === "ground" && p.x >= f.x && p.x+p.w <= f.x+f.w);
-        p.safeY = (ground?.y || 465)-p.h;
+        p.x = clamp(door.x-p.w/2+(p.slot ? 16 : -4),2,s.geo.width-p.w-2);
+        p.y = door.y-p.h;
+        p.safeX = p.x;
+        p.safeY = p.y;
+        p.face = from === "east" ? -1 : 1;
         p.vx = p.vy = p.dash = p.attack = p.buffer = p.coyote = p.stop = p.knock = 0;
-        p.chainTime = p.strikeBuffer = p.queuedDash = 0;
+        p.chain = p.chainTime = p.strikeBuffer = p.diveBuffer = p.queuedDash = p.clashGrace = p.toolBuffer = p.dropping = 0;
         p.vaultRise = false;
         p.grounded = true;
-        p.hurt = .65;
+        // A short grace on arrival, so nothing lands a hit through the door.
+        p.hurt = Math.max(p.hurt,.6);
 
     }
 
 }
 
 
-function interact(s, p){
+function shuffle(s, list){
 
-    const item = nearby(s,p);
-    if(!item)
-        return;
-    if(item.dir){
+    for(let i = list.length-1; i > 0; i--){
 
-        if(doorwayLocked(s,item))
-            return;
-        s.memory[s.room] = {
-            foes:Object.fromEntries(s.enemies.map(e => [e.id,e.hp])),
-            drums:s.drums.filter(d => d.spent).map(d => d.id)
-        };
-        enter(s,item.to,OPPOSITE[item.dir]);
-        return;
+        const j = Math.floor(roll(s)*(i+1));
+        [list[i],list[j]] = [list[j],list[i]];
 
     }
-    if(s.enemies.length)
-        return;
-    s.taken.push(s.room);
-    if(item.kind === "spring"){
-
-        for(const hero of s.players)
-            hero.hp = Math.min(hero.maxHp,hero.hp+4);
-        emit(s,"restore",p);
-        return;
-
-    }
-    if(item.kind === "seal")
-        s.seals++;
-    if(item.kind === "boss" && s.region === 2){
-
-        s.phase = "won";
-        return;
-
-    }
-    for(const hero of s.players)
-        hero.hp = Math.min(hero.maxHp,(hero.hp || 2)+1);
-    s.phase = "reward";
-    s.shots = [];
-    s.offers = s.players.map(hero => offerings(s.roomSeed,s.room,hero,item.kind));
-    s.choices = s.players.map(() => null);
+    return list;
 
 }
 
 
-function damage(s, p, amount, face = 0){
+function furnish(s, node){
 
-    if(!p.hp || p.hurt > 0 || p.dash > 0)
+    const marks = s.geo.marks;
+    s.enemies = [];
+    s.props = [];
+    s.coins = [];
+    s.vents = marks.v.map(m => ({x:m.x, y:m.y, offset:roll(s)*3.4, burned:null}));
+    s.fixture = null;
+    if(marks.x.length && node.kind !== "passage" && node.kind !== "vault")
+        s.fixture = {kind:node.kind === "boss" ? "lift" : node.kind, x:marks.x[0].x, y:marks.x[0].y};
+    for(const m of marks.b)
+        makeProp(s,roll(s) < .28 ? "drum" : "crate",m.x,m.y);
+    for(const m of marks.c){
+
+        const r = roll(s);
+        const tier = node.kind === "vault" || r < .12 ? "gold" : r < .4 ? "silver" : "brass";
+        // Deeper in, a plain chest is sometimes something else.
+        if(tier !== "gold" && s.wing+node.depth >= 3 && roll(s) < .15)
+            s.enemies.push(makeFoe(s,"mimic",s.nextId++,m.x,m.y));
+        else
+            makeProp(s,"chest",m.x,m.y,{tier, sealed:tier === "gold"});
+
+    }
+    if(node.kind === "boss"){
+
+        const k = marks.k[0];
+        s.enemies.push(makeKeeper(s,WINGS[s.wing].keeper,s.nextId++,k.x,k.y,CELL,s.geo.width-CELL));
         return;
-    p.hp = Math.max(0, p.hp - amount);
-    p.hurt = 0.92;
-    p.knock = face*235;
-    emit(s, "hurt", p, {slot:p.slot,face});
+
+    }
+    crew(s,node);
 
 }
 
 
-function stepHero(s, p, input, dt){
+// Foes are bought from a budget that grows with the room's distance from the dock and the wing.
+function crew(s, node){
 
-    if(!p.hp)
-        return;
+    const marks = s.geo.marks;
+    const free = {g:shuffle(s,[...marks.g]), a:shuffle(s,[...marks.a]), t:shuffle(s,[...marks.t])};
+    if(node.kind === "entry" && s.wing === 0){
 
-    if(input.strike || (input.drop && !p.grounded))
-        p.strikeBuffer = .15;
-    if(input.jump)
-        p.buffer = .15;
-    if(input.dash)
-        p.queuedDash = .12;
-    if(p.stop > 0){
-
-        p.stop -= dt;
+        // The first room of the Works holds a single rigger to learn the hook on.
+        const m = free.g.pop();
+        if(m)
+            s.enemies.push(makeFoe(s,"rigger",s.nextId++,m.x,m.y));
         return;
 
     }
-    for(const key of ["attack","dash","hurt","swingCd","dashCd","buffer","coyote","chainTime","strikeBuffer","queuedDash"])
-        p[key] = Math.max(0,(p[key] || 0)-dt);
-    if(p.style === "vault" && p.attack && !p.grounded && p.vy >= 0)
-        p.attack = Math.max(p.attack,.045);
-    if(!p.chainTime)
-        p.chain = 0;
+    const weights = WINGS[s.wing].foes;
+    let budget = (node.kind === "entry" ? 2 : 3+1.3*node.depth+1.5*s.wing)*(s.players.length > 1 ? 1.3 : 1);
+    while(budget >= 1){
 
-    if(input.drop && !p.strikeBuffer && p.grounded && s.platforms.some(floor => floor.kind === "ledge" &&
-        Math.abs(p.y + p.h - floor.y) < 0.1 && p.x < floor.x + floor.w && p.x + p.w > floor.x)){
-
-        p.y += 2;
-        p.grounded = false;
-        p.coyote = p.buffer = 0;
-
-    }
-    if(p.grounded){
-
-        p.coyote = 0.10;
-        p.airUsed = p.vaultRise = false;
-
-    }
-    if(input.axis && !p.dash)
-        p.face = input.axis;
-
-    if(p.queuedDash && !p.dashCd){
-
-        p.queuedDash = p.attack = 0;
-        p.vaultRise = false;
-        p.dash = 0.15;
-        p.dashCd = 0.84 * p.recovery;
-        emit(s, "dash", p);
-
-    }
-    if(p.buffer && (p.coyote || (p.airStep && !p.airUsed))){
-
-        p.airUsed = !p.coyote;
-
-        p.vy = -640;
-        p.grounded = false;
-        p.buffer = p.coyote = 0;
-        emit(s, "jump", p);
-
-    }
-
-    if((p.strikeBuffer || input.attack) && !p.swingCd && !p.dash && !(p.attack && p.style === "vault"))
-        startSwing(s,p,input.drop || input.down && !p.vaultRise);
-
-    if(!p.vaultRise && input.jumpHeld === false && p.vy < -320)
-        p.vy = -320;
-    const thrust = p.attack && p.style === "finish" && p.weapon === "sabre" ? 155*p.swingFace : 0;
-    p.vx = p.dash ? p.face*720 : (input.axis || 0)*310 + thrust + (p.knock || 0);
-    p.knock = (p.knock || 0)*Math.exp(-dt*12);
-    p.x = clamp(p.x + p.vx * dt, 0, s.width - p.w);
-    const bottom = p.y + p.h;
-    p.vy = p.dash ? 0 : p.vy + GRAVITY * dt;
-    p.y += p.vy * dt;
-    // Check the diving tip before snapping to a ledge or floor.
-    if(p.attack && p.style === "vault")
-        bladeContact(s,p);
-    p.grounded = false;
-
-    for(const floor of s.platforms){
-
-        if(p.vy < 0 || bottom > floor.y + 0.01 || p.y + p.h < floor.y ||
-            p.x + p.w <= floor.x || p.x >= floor.x + floor.w)
-            continue;
-
-        p.y = floor.y - p.h;
-        p.vy = 0;
-        p.grounded = true;
-        if(p.style === "vault") p.attack = 0;
-        if(floor.kind === "ground" && p.x > floor.x + 12 && p.x + p.w < floor.x + floor.w - 12){
-
-            p.safeX = p.x;
-            p.safeY = p.y;
-
-        }
-
-    }
-
-    if(p.y > 555){
-
-        p.x = p.safeX;
-        p.y = p.safeY;
-        p.vy = p.dash = p.hurt = 0;
-        damage(s, p, 1);
-
-    }
-
-    // Meeting the blade on its active frames earns an immediate second dash.
-    if(p.dash > 0){
-
-        for(const e of s.enemies){
-
-            if(e.hp <= 0 || e.mode !== "strike" || !overlaps(p,e))
-                continue;
-            e.mode = "recover";
-            e.timer = .85;
-            e.y = e.floor-e.h-(e.kind === "moth" ? 47 : 0);
-            p.dashCd = 0;
-            hurtEnemy(s,e,2+p.power,p.face,"counter",p.slot);
-            p.stop = .055;
-            p.ripostes = (p.ripostes+1)%3;
-            if(!p.ripostes && p.hp < p.maxHp){
-
-                p.hp++;
-                emit(s,"restore",p);
-
-            }
-            emit(s,"counter",p);
-
-        }
-
-    }
-    if(p.style !== "vault")
-        bladeContact(s,p);
-
-}
-
-
-function volley(s, e, count){
-
-    const x = center(e), y = middle(e);
-    const angle = Math.atan2(e.aimY-y,e.aimX-x);
-    for(let i = 0; i < count; i++){
-
-        const a = angle + (i - (count - 1) / 2) * 0.24;
-        s.shots.push({x, y, vx:Math.cos(a) * 232, vy:Math.sin(a) * 232, r:7, life:3.6, ember:true, source:e.id});
+        const options = Object.keys(weights).filter(kind => FOES[kind].cost <= budget+.5 && free[SPOTS[FOES[kind].body]].length);
+        if(!options.length)
+            break;
+        let pick = roll(s)*options.reduce((sum,kind) => sum+weights[kind],0);
+        const kind = options.find(k => (pick -= weights[k]) <= 0) || options[0];
+        const elite = node.depth >= 2 && roll(s) < .05+.05*s.wing;
+        s.enemies.push(place(s,kind,free[SPOTS[FOES[kind].body]].pop(),elite));
+        budget -= FOES[kind].cost*(elite ? 2.5 : 1);
 
     }
 
 }
 
 
-function shockwave(s, e){
+function place(s, kind, m, elite){
 
-    for(const dir of [-1, 1])
-        s.shots.push({x:center(e), y:e.floor - 11, vx:dir * 270, vy:0, r:11, life:3.2, wave:true});
-    emit(s, "slam", e);
-
-}
-
-
-const PATTERNS = {
-    sexton: ["charge","slam","knell","charge"],
-    widow: ["volley","dive","volley","dive"],
-    saint: ["cinders","charge","volley","slam"]
-};
-
-
-function startWarning(e, target){
-
-    e.move = e.boss ? PATTERNS[e.kind][e.pattern++ % 4]
-        : {moth:"volley", gravedigger:"slam", husk:"lunge"}[e.kind];
-    e.mode = "warn";
-    e.timer = (e.move === "slam" ? 0.88 : 0.63) * (e.boss && e.hp < e.maxHp / 2 ? 0.8 : 1);
-    e.face = center(target) >= center(e) ? 1 : -1;
-    e.hitSlots = [];
-    e.aimX = e.move === "volley" ? center(target) : clamp(center(target), e.left + e.w / 2, e.right - e.w / 2);
-    e.aimY = middle(target);
-    e.startX = e.x;
-    e.marks = e.move === "cinders" ? [-120, 0, 120].map(offset => e.aimX + offset) : [];
+    if(kind !== "lamp")
+        return makeFoe(s,kind,s.nextId++,m.x,m.y,elite);
+    // A lamp hangs on the side of its rock that faces the room.
+    const side = m.col < s.geo.cols/2 ? 1 : -1;
+    const size = Math.round(FOES.lamp.w*(elite ? 1.18 : 1));
+    return makeFoe(s,"lamp",s.nextId++,m.x+side*(CELL+size)/2,m.y-CELL/2+size/2,elite);
 
 }
 
 
-function stepEnemy(s, e, alive, dt){
+function leave(s, door){
 
-    const target = alive.reduce((a,b) => Math.abs(center(e) - center(a)) < Math.abs(center(e) - center(b)) ? a : b);
-    const dx = center(target) - center(e);
-    if(e.stop > 0){
+    s.memory[s.room] = {enemies:s.enemies.filter(e => e.hp > 0), props:s.props, coins:s.coins, vents:s.vents, fixture:s.fixture};
+    s.events.push({kind:"travel",dir:door.dir,x:door.x,y:door.y});
+    enter(s,door.to,OPPOSITE[door.dir]);
 
-        e.stop -= dt;
-        return;
+}
 
-    }
-    if(Math.abs(e.knock || 0) > 1){
 
-        e.x = clamp(e.x+e.knock*dt,e.left,e.right-e.w);
-        e.knock *= Math.exp(-dt*11);
+// A room is clear when its last foe falls: the fallen get back up, and a keeper's lift wakes.
+function clear(s){
 
-    }
-    e.hit = Math.max(0, e.hit - dt);
-    e.timer -= dt;
-    if(e.boss && !e.enraged && e.hp <= e.maxHp/2){
+    if(!s.cleared.includes(s.room))
+        s.cleared.push(s.room);
+    const keeper = s.nodes[s.room].kind === "boss";
+    if(keeper){
 
-        e.enraged = true;
-        emit(s,"enrage",e);
+        s.beaten = true;
+        s.lifts = Math.max(s.lifts,Math.min(LAST_WING,s.wing+1));
 
     }
-    if(e.echo > 0){
+    s.events.push({kind:"clear",keeper,wing:s.wing,x:s.geo.width/2,y:s.geo.height/2});
+    const friend = s.players.find(p => p.hp > 0);
+    for(const p of s.players){
 
-        e.echo -= dt;
-        if(e.echo <= 0)
-            shockwave(s, e);
+        if(!p.hp){
 
-    }
-
-    if(e.mode === "idle"){
-
-        if(Math.abs(dx) > (e.boss ? 720 : 540))
-            return;
-        e.face = dx >= 0 ? 1 : -1;
-        const reach = e.boss ? 345 : e.kind === "moth" ? 245 : e.kind === "gravedigger" ? 155 : 75;
-        if(Math.abs(dx) > reach * 0.78)
-            e.x += e.face * (e.boss ? 91 : e.kind === "moth" ? 68 : 62) * dt;
-        if(e.timer <= 0 && Math.abs(dx) < reach){
-
-            startWarning(e,target);
-            emit(s,"warning",e,{move:e.move,boss:e.boss});
+            p.hp = Math.round(p.maxHp*.3);
+            Object.assign(p,{x:friend.x, y:friend.y, vx:0, vy:0, hurt:1});
+            emit(s,"revive",p,{slot:p.slot});
 
         }
-
-    }
-    else if(e.mode === "warn"){
-
-        if(e.move === "dive")
-            e.y = Math.max(e.floor - e.h - 125, e.y - 255 * dt);
-        if(e.timer > 0)
-            return;
-
-        e.mode = "strike";
-        e.timer = e.move === "charge" ? 0.64 : e.move === "lunge" ? 0.31 : 0.2;
-        if(e.move === "dive")
-            e.timer = 0.38;
-        if(e.move === "cinders"){
-
-            for(const x of e.marks)
-                s.shots.push({x, y:120, vx:0, vy:425, r:12, life:0.95, wave:false});
-
-        }
-        if(e.move === "knell"){
-
-            shockwave(s, e);
-            e.echo = 0.43;
-
-        }
-        if(e.move === "volley")
-            volley(s, e, e.boss ? (e.hp < e.maxHp / 2 ? 7 : 5) : 1);
-        if(e.move === "slam"){
-
-            shockwave(s,e);
-            if(e.enraged && e.kind === "sexton")
-                e.echo = .39;
-
-        }
-        emit(s, "strike", e);
-
-    }
-    else if(e.mode === "strike"){
-
-        if(e.move === "charge" || e.move === "lunge")
-            e.x += e.face * (e.boss ? 435 : 280) * dt;
-        if(e.move === "dive"){
-
-            const t = clamp(1 - e.timer / 0.38, 0, 1);
-            e.y = e.floor - e.h - 125 * (1 - t);
-            e.x = e.startX + (e.aimX - e.w / 2 - e.startX) * t;
-
-        }
-        if(e.timer <= 0){
-
-            if(e.move === "dive" && e.enraged)
-                shockwave(s,e);
-            e.mode = "recover";
-            e.timer = e.boss ? 0.66 : 0.70;
-
-        }
-
-    }
-    else if(e.mode === "recover" && e.timer <= 0){
-
-        e.mode = "idle";
-        e.timer = e.boss && e.hp < e.maxHp / 2 ? 0.26 : 0.48;
+        else if(p.relics.includes("pump"))
+            heal(s,p,8);
 
     }
 
-    e.x = clamp(e.x, e.left, e.right - e.w);
-    if(e.kind === "moth"){
+}
 
-        const height = clamp(target.y-29,e.floor-e.h-136,e.floor-e.h-23);
-        e.y += (height + 13*Math.sin(s.time*3+e.phase) - e.y) * Math.min(1,dt*3);
 
-    }
-    if(e.mode !== "strike")
-        return;
+// A keeper hurts by touch, harder with its weapon, and with its whole body when it charges or dives.
+function keeperThreat(e, p){
 
-    const strike = {x:e.x - 9, y:e.y, w:e.w + 18, h:e.h};
-    for(const p of alive){
+    if(e.mode === "stun")
+        return null;
+    const blade = e.mode === "strike" && keeperBlade(e);
+    const rush = e.mode === "strike" && (e.move === "charge" || e.move === "dive") && overlaps(p,e);
+    if(!e.hitSlots.includes(p.slot) && (rush || blade && overlaps(p,blade)))
+        return {amount:e.dmg, strike:true};
+    if(overlaps(p,{x:e.x+8,y:e.y+8,w:e.w-16,h:e.h-10}))
+        return {amount:Math.round(e.dmg*.5), strike:false};
+    return null;
 
-        if(overlaps(p, strike) && !e.hitSlots.includes(p.slot)){
+}
 
-            e.hitSlots.push(p.slot);
-            damage(s, p, e.boss ? 2 : 1, Math.sign(center(p)-center(e)) || e.face);
+
+function touch(s, alive){
+
+    for(const e of s.enemies){
+
+        for(const p of alive){
+
+            const hit = e.hp > 0 && (e.boss ? keeperThreat(e,p) : threat(e,p));
+            if(hit && hurtHero(s,p,hit.amount,Math.sign(center(p)-center(e)) || e.face,e) && hit.strike)
+                e.hitSlots.push(p.slot);
 
         }
 
@@ -453,38 +272,117 @@ function stepEnemy(s, e, alive, dt){
 }
 
 
-export function advanceIfReady(s){
+// The door, hatch or fixture a diver is standing at, if any.
+export function nearby(s, p){
 
-    if(s.phase !== "reward" || s.choices.some(choice => choice === null))
-        return;
-    s.phase = "play";
-    if(s.nodes[s.room].kind === "boss")
-        startWing(s,s.region+1);
+    const feet = p.y+p.h;
+    const hatch = s.geo.doors.find(d => (d.dir === "north" || d.dir === "south") &&
+        Math.abs(center(p)-d.x) < 28 && Math.abs(feet-d.y) < 12);
+    if(hatch)
+        return {hatch};
+    const f = s.fixture;
+    if(f && f.kind !== "entry" && Math.abs(center(p)-f.x) < 46 && Math.abs(feet-f.y) < 40 && (f.kind !== "lift" || s.beaten))
+        return {fixture:f, used:s.used.includes(s.room)};
+    return null;
 
 }
 
 
-export function choose(s, slot, key, room){
+function use(s, p){
 
-    if(s.phase !== "reward" || room !== s.room || s.choices[slot] !== null || !s.offers[slot]?.includes(key))
+    const near = nearby(s,p);
+    if(!near || near.used)
+        return false;
+    // Hatches stay open except in a keeper's lock; the room's fixture waits until it is clear.
+    const busy = s.enemies.some(e => near.hatch ? e.boss : e.hp > 0);
+    if(busy){
+
+        emit(s,"sealed",p,{slot:p.slot});
+        return false;
+
+    }
+    if(near.hatch){
+
+        leave(s,near.hatch);
+        return true;
+
+    }
+    const f = near.fixture;
+    s.used.push(s.room);
+    if(f.kind === "pump"){
+
+        // The bilge pump restores everyone and gets the fallen back up.
+        for(const q of s.players){
+
+            if(q.hp)
+                heal(s,q,q.maxHp*.4);
+            else
+                Object.assign(q,{hp:Math.round(q.maxHp*.4), x:p.x, y:p.y, vx:0, vy:0, hurt:1});
+
+        }
+        s.events.push({kind:"pump",x:f.x,y:f.y-30});
+        return true;
+
+    }
+    reward(s,f.kind === "lift" ? "keeper" : f.kind);
+    if(f.kind === "lift")
+        s.after = "descend";
+    return true;
+
+}
+
+
+export function choose(s, slot, key){
+
+    if(s.phase !== "reward" || s.choices[slot] !== null || !s.offers[slot]?.includes(key))
         return;
     const p = s.players[slot];
     if(WEAPONS[key])
         p.weapon = key;
-    else if(key === "heart"){
+    else{
 
-        p.maxHp += 2;
-        p.hp = p.maxHp;
+        p.relics.push(key);
+        if(key === "lung"){
+
+            p.maxHp += 30;
+            p.hp = p.maxHp;
+
+        }
+        if(key === "sole")
+            p.airJumps++;
+        if(key === "lode"){
+
+            p.stats.scrap *= 1.2;
+            p.stats.magnet *= 1.8;
+
+        }
 
     }
-    else if(key === "step")
-        p.airStep = true;
-    else if(key === "edge")
-        p.power++;
-    else if(key === "arc" || key === "coil")
-        p[key] = true;
     s.choices[slot] = key;
-    advanceIfReady(s);
+    settle(s);
+
+}
+
+
+// Once every diver has chosen, the dive goes on, or rides the keeper's lift down.
+export function settle(s){
+
+    if(s.phase !== "reward" || s.choices.some(choice => choice === null))
+        return;
+    s.choices.forEach((choice,slot) => {
+
+        if(choice === "scrap")
+            dropScrap(s,center(s.players[slot]),s.players[slot].y,120*might(s.wing,s.tide).scrap);
+
+    });
+    s.phase = "play";
+    if(s.after !== "descend")
+        return;
+    s.after = "";
+    if(s.wing === LAST_WING)
+        s.phase = "won";
+    else
+        startWing(s,s.wing+1);
 
 }
 
@@ -493,67 +391,72 @@ export function step(s, inputs, dt = STEP){
 
     if(s.phase !== "play")
         return;
-
     s.time += dt;
+    const fighting = s.enemies.some(e => e.hp > 0);
     for(const p of s.players)
-        stepHero(s, p, inputs[p.slot] || {}, dt);
-
-    const alive = s.players.filter(p => p.hp > 0);
+        stepHero(s,p,inputs[p.slot] || {},dt);
     s.enemies = s.enemies.filter(e => e.hp > 0);
+    const alive = s.players.filter(p => p.hp > 0);
     if(alive.length){
 
         for(const e of s.enemies)
-            stepEnemy(s, e, alive, dt);
+            (e.boss ? stepKeeper : stepFoe)(s,e,alive,dt);
+        touch(s,alive);
 
     }
-
-    for(const shot of s.shots){
-
-        shot.x += shot.vx * dt;
-        shot.y += shot.vy * dt;
-        shot.life -= dt;
-        if(shot.owner !== undefined){
-
-            const target = s.enemies.find(e => e.hp > 0 && overlaps(e,{x:shot.x-shot.r,y:shot.y-shot.r,w:shot.r*2,h:shot.r*2}));
-            if(target){
-
-                hurtEnemy(s,target,shot.wheel ? 3 : 5,Math.sign(shot.vx) || 1,shot.wheel ? "wheel" : "return",shot.owner);
-                shot.life = 0;
-
-            }
-            continue;
-
-        }
-        for(const p of alive){
-
-            if(!p.hp || p.dash || !overlaps({x:shot.x - shot.r, y:shot.y - shot.r, w:shot.r * 2, h:shot.r * 2}, p))
-                continue;
-            damage(s,p,1,Math.sign(shot.vx));
-            shot.life = 0;
-            break;
-
-        }
-
-    }
+    stepShots(s,dt);
+    stepGrates(s);
+    stepLoot(s,dt);
     s.enemies = s.enemies.filter(e => e.hp > 0);
-    s.shots = s.shots.filter(b => b.life > 0 && b.x >= 0 && b.x < s.width);
+    if(fighting && !s.enemies.length)
+        clear(s);
+    if(s.players.every(p => !p.hp)){
 
-    if(s.players.every(p => !p.hp))
         s.phase = "lost";
-    else{
-
-        const actor = alive.find(p => {
-
-            const item = nearby(s,p), input = inputs[p.slot] || {};
-            if(!p.hp || !item)
-                return false;
-            return input.use || (item.dir === "west" && p.x <= 1 && input.axis < 0) ||
-                (item.dir === "east" && p.x+p.w >= s.width-1 && input.axis > 0);
-
-        });
-        if(actor)
-            interact(s,actor);
+        return;
 
     }
+    if(s.phase !== "play")
+        return;
+    // A keeper bars the doors until it falls.
+    const barred = s.enemies.some(e => e.boss);
+    for(const p of s.players){
+
+        if(!p.hp)
+            continue;
+        if(barred)
+            p.x = clamp(p.x,0,s.geo.width-p.w);
+        if((inputs[p.slot] || {}).use && use(s,p))
+            return;
+        const side = center(p) < 0 ? "west" : center(p) > s.geo.width ? "east" : "";
+        const door = side && s.geo.doors.find(d => d.dir === side);
+        if(door){
+
+            leave(s,door);
+            return;
+
+        }
+
+    }
+
+}
+
+
+// What the host sends: everything but the map, the room grid and the rooms left behind.
+export function snapshot(s){
+
+    const {nodes, memory, geo, events, ...rest} = s;
+    return rest;
+
+}
+
+
+export function rebuild(s, old){
+
+    s.nodes = old?.seed === s.seed && old?.wing === s.wing ? old.nodes : weave(s.seed,s.wing);
+    const node = s.nodes[s.room];
+    s.geo = old?.geo && old.seed === s.seed && old.arrival === s.arrival ? old.geo : shape(node.look,node.mirror,node.links);
+    s.events = [];
+    return s;
 
 }
