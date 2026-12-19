@@ -5,11 +5,10 @@
 name: deadlock-data
 on:
   schedule:
-    # Minute 23 of every hour. GitHub delays or drops scheduled runs when it is busy, which is
-    # worst near the top of the hour, so this stays away from it. Editing this line also
-    # makes GitHub register the schedule again (it can lose it, for example after a rename).
+    # A backup only: GitHub's scheduler can go hours without starting this. The dependable
+    # hourly start is an outside timer calling the dispatch API (dev/deadlock/dispatch.mjs).
     - cron: "23 * * * *"
-  workflow_dispatch: {}   # "Run workflow" button on the Actions tab
+  workflow_dispatch: {}   # "Run workflow" button, and the outside timer
 permissions:
   contents: write
 concurrency:

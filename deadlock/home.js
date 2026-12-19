@@ -39,7 +39,6 @@ export function homeView(ctx) {
         `<header class="dl-home">` +
         `<p class="kicker">Ranked Deadlock · updated ${esc(ago(S.generated_at))}</p>` +
         `<h1 class="logo">Deadlock<span>stats &amp; builds</span></h1>` +
-        `<p class="lede">What wins this week, how the best players build, and every match a click away.</p>` +
         `<form class="dl-search big" data-search="players"><input name="q" placeholder="Search a player or a hero…" autocomplete="off"><button>Search</button></form>` +
         `<nav class="quick"><a href="${href("heroes")}">Tier list</a><a href="${href("items")}">Items</a><a href="${href("pro")}">Pro meta</a><a href="${href("matches")}">Matches</a><a href="${href("patches")}">Patch notes</a></nav>` +
         `<div class="facts"><span><b>${num(Math.round(g.player_rows / 12))}</b> ranked matches in ${S.general.window.days} days</span>` +

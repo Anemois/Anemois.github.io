@@ -65,13 +65,12 @@ export function heroesView(ctx, q) {
         `<header class="dl-hero">` +
         `<p class="kicker">Deadlock · ${rows.length} heroes · ${num(Math.round(g.player_rows / 12))} ranked matches · last ${S.general.window.days} days</p>` +
         `<h1>Hero tier list <span>&amp; win rates</span></h1>` +
-        `<p class="lede">Win, pick and ban rates in ranked games. Click a hero for its build, skill order, matchups and counters.</p>` +
         `</header>`;
     const controls =
         `<div class="dl-bar">` +
         tabs(RANK_TABS, rank, (k) => link({ rank: k === "all" ? null : k })) +
         tabs([{ k: "table", label: "Table" }, { k: "grid", label: "Tiers" }], view, (k) => link({ view: k === "table" ? null : k }), "small") +
-        help("tiers", "How tiers work") +
+        help("tiers") +
         `</div>`;
 
     if(view === "grid")
@@ -92,6 +91,7 @@ export function heroesView(ctx, q) {
     return head + controls + sortTable({
         cols, rows, sort: q.sort || "tier", dir: q.dir,
         link: (k, dir) => link({ sort: k, dir }),
+        rowAttr: (r) => `data-href="${href("hero/" + L.H(r.hero_id).slug)}" class="click"`,
         cls: "heroes",
     });
 
@@ -138,23 +138,22 @@ export async function heroView(ctx, slug, q) {
         `<div class="who">` +
         `<p class="kicker">${esc(h.type || "hero")}${h.complexity ? ` · complexity ${"■".repeat(h.complexity)}${"□".repeat(Math.max(0, 3 - h.complexity))}` : ""}</p>` +
         `<h1>${esc(h.name)} ${me ? tierBadge(me.tier) : ""}</h1>` +
-        (me ? `<p class="dl-dim">Tier ${esc(me.tier)} · #${me.place} of ${rows.length} by win rate${rank !== "all" ? ` in ${esc(RANK_TABS.find((t) => t.k === rank)?.label)}` : ""}</p>` : "") +
         (h.role ? `<p class="role">${esc(h.role)}</p>` : "") +
         (h.tags?.length ? `<p class="htags">${h.tags.map((t) => `<span>${esc(t)}</span>`).join("")}</p>` : "") +
         (h.abilities?.length ? `<div class="abil">${h.abilities.map((a, i) => `<span title="${esc(L.AB(a).name)}">${img(L.AB(a).icon, "")}<b>${i + 1}</b><small>${esc(L.AB(a).name)}</small></span>`).join("")}</div>` : "") +
         `</div></header>`;
 
     const strip =
+        `<div class="dl-bar">${tabs(RANK_TABS, rank, (k) => href("hero/" + h.slug, { rank: k === "all" ? null : k }))}</div>` +
         `<div class="dl-strip">` +
-        `<div class="stat rankpick"><span class="lbl">Stats from</span>${tabs(RANK_TABS, rank, (k) => href("hero/" + h.slug, { rank: k === "all" ? null : k }), "small")}</div>` +
         (me
             ? stat(`<span class="${tone(me.win_rate)}">${pct(me.win_rate)}</span>`, "Win rate", `#${me.place} / ${rows.length} ${arrow(me.trend)}`) +
-              stat(pct(me.pick_rate), "Pick rate", "of matches have it") +
-              stat(pct(me.ban), "Ban rate", "all ranks") +
+              stat(pct(me.pick_rate), "Pick rate") +
+              stat(pct(me.ban), "Ban rate") +
               stat(me.kda.toFixed(2), "KDA", me.avg ? `${me.avg.k.toFixed(1)} / ${me.avg.d.toFixed(1)} / ${me.avg.a.toFixed(1)}` : "") +
               stat(short(me.avg?.nw), "Souls", "per match") +
               stat(short(me.avg?.dmg), "Damage", "per match") +
-              stat(short(me.matches), "Matches", "sample")
+              stat(short(me.matches), "Matches")
             : `<p class="empty">No ranked games on ${esc(h.name)} in this range.</p>`) +
         `</div>`;
 
@@ -203,7 +202,7 @@ function buildCard(ctx, id, guide) {
         const mix = from >= 1320 ? lateMix : [];
         return `<div class="phase"><h4>${title}<small>${span}</small></h4>` +
             (list.length || mix.length ? `<ol>${list.map(step).join("")}${mix.map(mixStep).join("")}</ol>` : `<p class="dl-dim">Nothing most pros agree on.</p>`) +
-            (mix.length ? `<p class="dl-dim small">Dots: late options, each bought in some of the games.</p>` : "") + `</div>`;
+            `</div>`;
 
     };
     const sp = b.spikes || {};
@@ -214,11 +213,10 @@ function buildCard(ctx, id, guide) {
         sp.t4 != null && [mmss(sp.t4), "First 6.4k item", "the first tier 4 item"],
     ].filter(Boolean).sort((a, b) => parseInt(a[0]) * 60 + parseInt(a[0].split(":")[1]) - (parseInt(b[0]) * 60 + parseInt(b[0].split(":")[1])));
 
-    return card(`${esc(name)} build path`,
-        `<p class="dl-dim">How Eternus 6 and Night Shift players built ${esc(name)} in ${num(b.games)} games this week, in the order they finished each item. Hover an item for what it does.</p>` +
+    return card(`${esc(name)} build path <small>${num(b.games)} pro games</small>`,
         (guide ? `<p class="plan">${esc(guide.plan)}</p>` : "") +
         `<div class="phases">${phase("Laning", "0–10 min", 0, 600)}${phase("Mid game", "10–22 min", 600, 1320)}${phase("Late game", "22+ min", 1320, 1e9)}</div>` +
-        (b.situational?.filter((i) => !lateIds.has(i.item_id)).length ? `<h4 class="sub">Also common <small>share of their games</small></h4><div class="chips">${b.situational.filter((i) => !lateIds.has(i.item_id)).map((i) => `<a class="chip slot-${esc(L.I(i.item_id).slot)}" href="${href("item/" + L.I(i.item_id).slug)}" title="${esc(why(i.item_id) || L.I(i.item_id).desc || "")}">${img(L.I(i.item_id).icon, "")}${esc(L.I(i.item_id).name)}<small>${pct(i.buy_rate, 0)}</small></a>`).join("")}</div>` : "") +
+        (b.situational?.filter((i) => !lateIds.has(i.item_id)).length ? `<h4 class="sub">Also common</h4><div class="chips">${b.situational.filter((i) => !lateIds.has(i.item_id)).map((i) => `<a class="chip slot-${esc(L.I(i.item_id).slot)}" href="${href("item/" + L.I(i.item_id).slug)}" title="${esc(why(i.item_id) || L.I(i.item_id).desc || "")}">${img(L.I(i.item_id).icon, "")}${esc(L.I(i.item_id).name)}<small>${pct(i.buy_rate, 0)}</small></a>`).join("")}</div>` : "") +
         (spikes.length || guide?.spikes?.length
             ? `<h4 class="sub">Power spikes ${help("spikes")}</h4>` +
               (spikes.length ? `<div class="spikes">${spikes.map(([t, k, s]) => `<div><b>${t}</b><span>${k}</span><small>${s}</small></div>`).join("")}</div>` : "") +
@@ -262,11 +260,10 @@ function skillCard(ctx, id, rows) {
             `</div>`;
 
     };
-    const line = (r, label) => `<p class="dl-dim">${label}: ${num(r.matches)} games, <b class="${tone(r.wins / r.matches)}">${pct(r.wins / r.matches)}</b> won.</p>`;
+    const line = (r, label) => `<h4 class="sub">${label} <small>${short(r.matches)} games · <b class="${tone(r.wins / r.matches)}">${pct(r.wins / r.matches)}</b></small></h4>`;
     return card("Skill order",
-        `<p class="dl-dim">● unlocks the ability, a number is its upgrade level. Columns are the first 12 points in order, from games in the last 14 days.</p>` +
         line(top, "Most common") + grid(top) +
-        (best && best !== top ? line(best, "Best win rate among the common ones") + grid(best) : ""));
+        (best && best !== top ? line(best, "Highest win rate") + grid(best) : ""));
 
 }
 
@@ -284,12 +281,11 @@ function itemsCard(ctx, id, me) {
     const cols = [
         { k: "name", label: "Item", get: (r) => r.name, fmt: (r) => L.itemLink(r.id) + tagHtml(r.name, { avg_buy_s: r.t }) },
         { k: "buy", label: "Bought in", n: 1, get: (r) => r.buy, fmt: (r) => pct(r.buy, 0) },
-        { k: "wr", label: "Win rate", n: 1, get: (r) => r.wr, fmt: (r) => `<span class="${tone(r.wr, base)}">${pct(r.wr)}</span>`, title: `Coloured against ${L.H(id).name}'s own ${pct(base)}` },
+        { k: "wr", label: `Win rate <small>vs ${pct(base)}</small>`, n: 1, get: (r) => r.wr, fmt: (r) => `<span class="${tone(r.wr, base)}">${pct(r.wr)}</span>`, title: `Coloured against ${L.H(id).name}'s own ${pct(base)}` },
         { k: "t", label: "Usual buy", n: 1, get: (r) => r.t, fmt: (r) => mmss(r.t) },
     ];
-    return card(`Items on ${esc(L.H(id).name)} <small>all ranked players</small>`,
-        `<p class="dl-dim">Green and red compare with ${esc(L.H(id).name)}'s own ${pct(base)} win rate. Tags mark numbers that mislead; click one to see why.</p>` +
-        sortTable({ cols, rows: rows.slice(0, 30), sort: "buy", dir: "desc", cls: "compact" }),
+    return card(`Items on ${esc(L.H(id).name)}`,
+        sortTable({ cols, rows: rows.slice(0, 30), sort: "buy", dir: "desc", rowAttr: (r) => `data-href="${href("item/" + L.I(r.id).slug)}" class="click"`, cls: "compact" }),
         help("winrate"));
 
 }
@@ -339,8 +335,7 @@ function matchupCard(ctx, id) {
     return card(`Matchups ${help("vsexp")}`,
         `<div class="mu"><div><h4>Hard against</h4><ol class="mlist">${vs.slice(-4).reverse().map(row).join("")}</ol></div>` +
         `<div><h4>Easy against</h4><ol class="mlist">${vs.slice(0, 4).map(row).join("")}</ol></div></div>` +
-        (syn.length ? `<h4>Best partners</h4><ol class="mlist">${syn.slice(0, 4).map(row).join("")}</ol>` : "") +
-        `<p class="dl-dim small">Points against what the two heroes' overall strength predicts, Ascendant and Eternus lobbies.</p>`);
+        (syn.length ? `<h4>Best partners</h4><ol class="mlist">${syn.slice(0, 4).map(row).join("")}</ol>` : ""));
 
 }
 
@@ -388,9 +383,9 @@ function trendCard(ctx, id) {
     if(pts.length < 5)
         return "";
     const ch = weekChange(t, id);
-    return card("Last 4 weeks",
+    return card(`Last 4 weeks${ch != null ? ` <small class="${ch > 0 ? "up" : ch < 0 ? "down" : ""}">${signed(ch)} this week</small>` : ""}`,
         spark(pts, { zero: 0.5, cls: "wide", h: 70, w: 300 }) +
-        `<p class="dl-dim small">${day(pts[0][0])} to ${day(pts[pts.length - 1][0])}, daily win rate, all ranks.${ch != null ? ` This week ${signed(ch)} points against last week.` : ""}</p>`);
+        `<div class="axis"><span>${day(pts[0][0])}</span><span>50%</span><span>${day(pts[pts.length - 1][0])}</span></div>`);
 
 }
 

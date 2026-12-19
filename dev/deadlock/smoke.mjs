@@ -82,6 +82,11 @@ try {
             pops.add(m[1]);
         if(/undefined|NaN|\[object Object\]/.test(html.replace(/<[^>]*>/g, " ")))
             fail(`${hash} shows undefined, NaN or an object`);
+        // the pages explain themselves through their layout, not through instructions
+        if(/class="lede"/.test(html) && !/not available/.test(html) || /\b(click|hover|tap)\b/i.test(html.replace(/<[^>]*>/g, " ")))
+            fail(`${hash} has an instruction line`);
+        if(/class="help"[^>]*>[^?<]/.test(html))
+            fail(`${hash} has a help button with words instead of "?"`);
         return {html, out: r.out, nav: r.nav};
 
     };
@@ -93,7 +98,7 @@ try {
     expect(/class="tier-row"/.test(home) && /class="mrow"/.test(home), "home: no tier rows or pro matches");
 
     const heroes = (await page("#/heroes")).html;
-    expect(count(heroes, /<tr>/g) >= 30 && /class="tier tier-/.test(heroes), "heroes: table has no rows or tiers");
+    expect(count(heroes, /<tr[ >]/g) >= 30 && /<tr data-href="#\/hero\//.test(heroes) && /class="tier tier-/.test(heroes), "heroes: table has no rows or tiers");
     expect(/class="trend (up|down)"/.test(heroes), "heroes: no weekly trend arrows");
     expect(/class="tier-row"/.test((await page("#/heroes?view=grid&rank=eternus")).html), "heroes: grid view is empty");
 
@@ -103,7 +108,7 @@ try {
         expect(re.test(hero), `hero page: no ${what}`);
 
     const items = (await page("#/items")).html;
-    expect(/data-pop="timing"/.test(items) && count(items, /<tr>/g) >= 50, "items: no rows or tags");
+    expect(/data-pop="timing"/.test(items) && count(items, /<tr[ >]/g) >= 50, "items: no rows or tags");
     expect(/Heroes that buy it most/.test((await page("#/item/test-item-2")).html), "item page: no hero table");
     expect(/class="mrow"/.test((await page("#/pro?c=dlns")).html), "pro: no matches");
 

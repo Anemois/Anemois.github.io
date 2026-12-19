@@ -26,8 +26,7 @@ export function proView(ctx, q) {
     const pick = L.heroBySlug(q.hero || "");
 
     const head = `<header class="dl-hero"><p class="kicker">Pro meta · ${w.from ? `${esc(when(w.from))} to ${esc(when(w.to))}` : "no matches yet"}</p>` +
-        `<h1>Pro meta <span>Eternus 6 &amp; Night Shift</span></h1>` +
-        `<p class="lede">Ranked games of players at the top rank and of the Deadlock Night Shift league. Their builds are on each hero's page.</p></header>`;
+        `<h1>Pro meta <span>Eternus 6 &amp; Night Shift</span></h1></header>`;
     if(!c.matches)
         return head + empty(`No ${c.label} matches in the database yet.`);
 
@@ -42,7 +41,7 @@ export function proView(ctx, q) {
     ];
     const heroes = card(`Heroes ${help("probase")}`, sortTable({
         cols: heroCols, rows: c.heroes, sort: q.sort || "pick", dir: q.dir, link: (k, dir) => link({ sort: k, dir }),
-        rowAttr: (h) => (h.hero_id === pick ? 'class="on"' : ""), cls: "compact",
+        rowAttr: (h) => `data-href="${href("hero/" + L.H(h.hero_id).slug)}" class="click${h.hero_id === pick ? " on" : ""}"`, cls: "compact",
     }));
 
     const ps = S.pro.players.filter((p) => (key === "e6" ? p.e6 : key === "dlns" ? p.dlns : true)).slice(0, 15);
@@ -51,8 +50,7 @@ export function proView(ctx, q) {
         : empty("No players yet."));
 
     const items = card(`What pros buy ${help("winrate")}`, c.items.length
-        ? `<div class="chips big">${c.items.slice(0, 16).map((i) => `<a class="chip slot-${esc(L.I(i.item_id).slot)}" href="${href("item/" + L.I(i.item_id).slug)}">${img(L.I(i.item_id).icon, "")}<span>${esc(L.I(i.item_id).name)}</span><small>${pct(i.buy_rate, 0)} · <span class="${tone(i.win_rate, base, 0.03)}">${pct(i.win_rate, 0)}</span></small></a>`).join("")}</div>` +
-          `<p class="dl-dim small">Share of pro games with the item, then the win rate.</p>`
+        ? `<div class="chips big">${c.items.slice(0, 16).map((i) => `<a class="chip slot-${esc(L.I(i.item_id).slot)}" href="${href("item/" + L.I(i.item_id).slug)}">${img(L.I(i.item_id).icon, "")}<span>${esc(L.I(i.item_id).name)}</span><small><span title="Bought in">${pct(i.buy_rate, 0)}</span> · <span class="${tone(i.win_rate, base, 0.03)}" title="Win rate">${pct(i.win_rate, 0)} won</span></small></a>`).join("")}</div>`
         : empty("No item data yet."));
 
     const duos = card("Hero pairs pros play together", c.duos.length
@@ -63,7 +61,7 @@ export function proView(ctx, q) {
 
     return head +
         `<div class="dl-bar">${tabs(COHORT_TABS, key, (k) => link({ c: k === "pro" ? null : k, sort: null, dir: null }))}</div>` +
-        `<div class="dl-strip">${stat(num(c.matches), "Matches")}${stat(num(c.players), "Accounts")}${stat(num(c.player_games), "Hero picks")}${stat(pct(base), "They win", "of their games")}</div>` +
+        `<div class="dl-strip">${stat(num(c.matches), "Matches")}${stat(num(c.players), "Accounts")}${stat(num(c.player_games), "Hero picks")}${stat(pct(base), "Win rate")}</div>` +
         `<div class="dl-cols"><div class="main">${heroes}${items}${recent}</div><aside>${players}${duos}</aside></div>`;
 
 }

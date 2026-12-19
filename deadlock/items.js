@@ -1,5 +1,5 @@
 // The item list (#/items) and one item's page (#/item/<name>).
-import { itemTags, HELP } from "./caveats.js";
+import { itemTags } from "./caveats.js";
 import { esc, pct, num, mmss, href, img, tone, bar, help, tagHtml, tabs, sortTable, card, empty, stat } from "./ui.js";
 
 
@@ -43,9 +43,9 @@ export function itemsView(ctx, q) {
     ];
     return `<header class="dl-hero"><p class="kicker">Deadlock · ${rows.length} items · ranked, last ${ctx.S.general.window.days} days</p>` +
         `<h1>Items <span>&amp; when they are bought</span></h1>` +
-        `<p class="lede">How many players buy each item, how they do with it, and when they usually finish it. Tags flag win rates that mislead; click one to see why.</p></header>` +
-        `<div class="dl-bar">${tabs(SLOTS, slot, (k) => link({ slot: k === "all" ? null : k }))}${tabs(TIER_TABS, tier, (k) => link({ tier: k === "all" ? null : k }), "small")}${help("winrate", "Reading win rates")}</div>` +
-        (rows.length ? sortTable({ cols, rows, sort: q.sort || "buy", dir: q.dir, link: (k, dir) => link({ sort: k, dir }), cls: "items" }) : empty("No items match."));
+        `</header>` +
+        `<div class="dl-bar">${tabs(SLOTS, slot, (k) => link({ slot: k === "all" ? null : k }))}${tabs(TIER_TABS, tier, (k) => link({ tier: k === "all" ? null : k }), "small")}${help("winrate")}</div>` +
+        (rows.length ? sortTable({ cols, rows, sort: q.sort || "buy", dir: q.dir, link: (k, dir) => link({ sort: k, dir }), rowAttr: (r) => `data-href="${href("item/" + L.I(r.item_id).slug)}" class="click"`, cls: "items" }) : empty("No items match."));
 
 }
 
@@ -63,13 +63,13 @@ export function itemView(ctx, slug) {
     const head =
         `<header class="dl-itemhead slot-${esc(it.slot)}">${img(it.icon, it.name, "big")}<div>` +
         `<p class="kicker">${esc(it.slot)} · tier ${esc(it.tier)} · ${num(it.cost)} souls${it.active ? " · active" : ""}</p>` +
-        `<h1>${esc(it.name)}</h1>${it.desc ? `<p class="role">${esc(it.desc)}</p>` : ""}</div></header>`;
+        `<h1>${esc(it.name)}</h1>${tags.length ? `<p class="itags">${tagHtml(it.name, r || {})}</p>` : ""}${it.desc ? `<p class="role">${esc(it.desc)}</p>` : ""}</div></header>`;
     const strip = r
         ? `<div class="dl-strip">` +
-          stat(`<span class="${tone(r.win_rate)}">${pct(r.win_rate)}</span>`, "Win rate", "all ranks") +
-          stat(pct(r.buy, 1), "Bought by", "of players") +
-          stat(mmss(r.avg_buy_s), "Usual buy", "average finish") +
-          (r.wr_early != null ? stat(`${pct(r.wr_early, 0)} → ${pct(r.wr_late, 0)}`, "Early → late", "buyers' win rate") : "") +
+          stat(`<span class="${tone(r.win_rate)}">${pct(r.win_rate)}</span>`, "Win rate") +
+          stat(pct(r.buy, 1), "Bought by") +
+          stat(mmss(r.avg_buy_s), "Usual buy") +
+          (r.wr_early != null ? stat(`${pct(r.wr_early, 0)} → ${pct(r.wr_late, 0)}`, "Early → late buyers") : "") +
           stat(r.pro ? pct(r.pro.buy_rate, 0) : "–", "Pros", r.pro ? `win ${pct(r.pro.win_rate, 0)}` : "this week") +
           `</div>`
         : "";
@@ -90,13 +90,9 @@ export function itemView(ctx, slug) {
         { k: "vs", label: "vs hero", n: 1, get: (x) => x.wr - x.base, fmt: (x) => `${x.wr - x.base >= 0 ? "+" : "−"}${Math.abs((x.wr - x.base) * 100).toFixed(1)}` },
         { k: "t", label: "Usual buy", n: 1, get: (x) => x.t, fmt: (x) => mmss(x.t) },
     ];
-    const why = tags.length
-        ? card("Before you read its win rate", tags.map((t) => `<div class="why"><span class="tag tag-${t.k}">${esc(t.t)}</span> ${esc(t.why)} <span class="dl-dim">${esc(HELP[t.k]?.instead || "")}</span></div>`).join(""))
-        : "";
-    return head + strip + `<div class="dl-cols"><div class="main">` +
+    return head + strip +
         card("Heroes that buy it most", heroes.length
-            ? `<p class="dl-dim">Win rates are coloured against each hero's own win rate, which is the fair comparison.</p>` + sortTable({ cols, rows: heroes.sort((a, b) => b.buy - a.buy).slice(0, 20), sort: "buy", dir: "desc", cls: "compact" })
-            : empty("No per-hero numbers yet."), help("winrate")) +
-        `</div><aside>${why}</aside></div>`;
+            ? sortTable({ cols, rows: heroes.sort((a, b) => b.buy - a.buy).slice(0, 20), sort: "buy", dir: "desc", rowAttr: (x) => `data-href="${href("hero/" + L.H(x.hero).slug)}" class="click"`, cls: "compact" })
+            : empty("No per-hero numbers yet."), help("winrate"));
 
 }

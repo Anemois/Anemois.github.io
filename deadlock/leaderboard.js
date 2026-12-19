@@ -46,7 +46,7 @@ export async function leaderboardView(ctx, q) {
     }).join("");
     const pages = Math.ceil(entries.length / PAGE);
     return `<header class="dl-hero"><p class="kicker">Deadlock · ranked leaderboard${hero != null ? " · " + esc(L.H(hero).name) : ""}</p><h1>Leaderboard <span>top ${num(entries.length)}</span></h1>` +
-        `<p class="lede">The game's own ranked leaderboard. Click a name to open the player, when the name points to one account.</p></header>` +
+        `</header>` +
         `<div class="dl-bar">${tabs(REGIONS, region, (k) => link({ region: k === "Europe" ? null : k, page: null }))}${picker}</div>` +
         (err ? empty(`Could not load the leaderboard (${err}).`) : "") +
         (rows ? `<div class="dl-scroll"><table class="dl-tbl lb"><thead><tr><th class="n">#</th><th>Player</th><th>Top heroes</th></tr></thead><tbody>${rows}</tbody></table></div>` : err ? "" : empty("No entries.")) +

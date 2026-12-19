@@ -2,7 +2,7 @@
 // fetched live from deadlock-api.com in the browser; the hourly snapshot gives names and the
 // average player's numbers to compare with.
 import { RANK_GROUPS, literal } from "./core.js";
-import { esc, pct, num, mmss, day, href, img, rankImg, rankName, tone, tabs, sortTable, card, empty, stat, LANES } from "./ui.js";
+import { esc, pct, num, mmss, day, href, img, rankImg, rankName, tone, help, tabs, sortTable, card, empty, stat, LANES } from "./ui.js";
 
 
 const STEAM64 = 76561197960265728n;
@@ -45,13 +45,12 @@ export async function playersView(ctx, q) {
 
         const list = await ctx.live(`search-${text}`, () => ctx.api.get("/v1/players/steam-search", { search_query: text, limit: 12 })).catch(() => []);
         results = list.length
-            ? `<p class="dl-dim">${list.length} players match “${esc(text)}”.</p><div class="results">${list.map((p) => `<a class="result" href="${href("player/" + p.account_id)}">${img(p.avatarmedium || p.avatar)}<span><b>${esc(p.personaname)}</b><small>${p.last_team_avg_badge ? esc(rankName(p.last_team_avg_badge)) + " lobbies · " : ""}ID ${p.account_id}</small></span></a>`).join("")}</div>`
-            : empty(`No players found for “${text}”. Players need a few recent matches to be listed; a Steam ID or profile link always works.`);
+            ? `<div class="results">${list.map((p) => `<a class="result" href="${href("player/" + p.account_id)}">${img(p.avatarmedium || p.avatar)}<span><b>${esc(p.personaname)}</b><small>${p.last_team_avg_badge ? esc(rankName(p.last_team_avg_badge)) + " lobbies · " : ""}ID ${p.account_id}</small></span></a>`).join("")}</div>`
+            : empty(`No players found for “${text}”. A Steam ID or profile link always works.`);
 
     }
     const pros = S.pro.players.filter((p) => p.name).slice(0, 12);
-    return `<header class="dl-hero"><p class="kicker">Deadlock · player lookup</p><h1>Players <span>lanes, heroes and every match</span></h1>` +
-        `<p class="lede">Search a Steam name, or paste a Steam profile link or ID.</p>` +
+    return `<header class="dl-hero"><p class="kicker">Deadlock · player lookup</p><h1>Players</h1>` +
         `<form class="dl-search big" data-search="players"><input name="q" value="${esc(text)}" placeholder="Steam name, profile link or ID" autocomplete="off"><button>Search</button></form></header>` +
         results +
         (pros.length ? card("Pros this week", `<div class="results">${pros.map((p) => `<a class="result" href="${href("player/" + p.account_id)}"><span class="hs">${p.heroes.map(([h]) => img(L.H(h).icon, "")).join("")}</span><span><b>${esc(p.name)}</b><small>${num(p.games)} games · ${pct(p.wins / p.games, 0)} won</small></span></a>`).join("")}</div>`) : "");
@@ -277,7 +276,7 @@ function heroesCard(ctx, P, avgFor, heroPick, q, link) {
         { k: "acc", label: "Accuracy", n: 1, get: (r) => r.acc, fmt: (r) => pct(r.acc, 0) },
         { k: "crit", label: "Headshots", n: 1, get: (r) => r.crit, fmt: (r) => pct(r.crit, 0) },
     ];
-    return card("Heroes", `<p class="dl-dim small">Click a hero to show only its matches. “vs avg” compares with the average player on that hero at this rank this week.</p>` +
+    return card(`Heroes ${help("vsavg")}`,
         sortTable({ cols, rows, sort: q.hs || "games", dir: q.hd, link: (k, dir) => link({ hs: k, hd: dir }), cls: "compact" }));
 
 }
@@ -333,8 +332,9 @@ function laneCard(P) {
         stat(num(avg(ls, (r) => r.lane.lead)), "Avg lead") +
         stat(num(avg(ls, (r) => r.lane.own.creep_kills), 1), "Last hits") +
         stat(`${num(avg(ls, (r) => r.lane.own.kills), 1)} / ${num(avg(ls, (r) => r.lane.own.deaths), 1)}`, "Kills / deaths") +
+        stat(pct(winIf(wonLane), 0), "Won lane → won", `${wonLane.length} games`) +
+        stat(pct(winIf(lostLane), 0), "Lost lane → won", `${lostLane.length} games`) +
         `</div>` +
-        `<p class="dl-dim small">After winning lane you won ${pct(winIf(wonLane), 0)} of matches (${wonLane.length}); after losing it, ${pct(winIf(lostLane), 0)} (${lostLane.length}).</p>` +
         `<ol class="mlist">${lanes}</ol>`);
 
 }
@@ -369,7 +369,7 @@ function perfCard(P, avgFor) {
 
     };
     const line = (label, value, extra = "") => `<li><span class="nm">${label}</span><span class="v">${value}</span><small>${extra}</small></li>`;
-    return card("Performance <small>last 100 matches</small>",
+    return card(`Performance <small>last 100 matches</small> ${help("vsavg")}`,
         `<ol class="mlist">` +
         line("Souls / min", num(own.nw / mins), vs("nw")) +
         line("Last hits / min", num(own.lh / mins, 1), vs("lh")) +
@@ -380,7 +380,7 @@ function perfCard(P, avgFor) {
         line("Headshots", pct(tot("max_hero_bullets_hit") ? tot("max_hero_bullets_hit_crit") / tot("max_hero_bullets_hit") : null, 0)) +
         line("Souls from jungle", pct(own.nw ? tot("max_gold_neutral_creep") / own.nw : null, 0)) +
         line("Souls lost to deaths", num(tot("max_gold_death_loss") / rs.length), "per match") +
-        `</ol><p class="dl-dim small">Coloured: against the average player on the same heroes at this rank. Damage taken is better lower, though a frontline hero is meant to take it.</p>`);
+        `</ol>`);
 
 }
 

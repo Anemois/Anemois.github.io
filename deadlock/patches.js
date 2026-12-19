@@ -89,8 +89,7 @@ export async function patchesView(ctx, q) {
 
     }
     const open = q.p != null ? Number(q.p) : 0;
-    return `<header class="dl-hero"><p class="kicker">Deadlock · patch notes</p><h1>Patch notes <span>from the official forum</span></h1>` +
-        `<p class="lede">Hero and item names link to their pages, so you can see how a change is doing.</p></header>` +
+    return `<header class="dl-hero"><p class="kicker">Deadlock · patch notes</p><h1>Patch notes</h1></header>` +
         (err ? empty(`Could not load the patch notes (${err}).`) : "") +
         list.slice(0, 15).map((p, i) => {
 

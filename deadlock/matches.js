@@ -41,7 +41,6 @@ export async function matchesView(ctx, q) {
     if(feed === "pro") {
 
         list = S.pro.recent;
-        note = "The newest ranked games with an Eternus 6 or Night Shift player (outlined). Pulled every hour.";
 
     }
     else {
@@ -52,7 +51,6 @@ export async function matchesView(ctx, q) {
             return [];
 
         });
-        note ||= "Ranked games with an Eternus player from the last few hours, straight from deadlock-api.com.";
 
     }
     if(hero != null)
@@ -60,9 +58,9 @@ export async function matchesView(ctx, q) {
 
     const heroIds = Object.keys(S.assets.heroes).map(Number).filter((id) => L.H(id).active).sort((a, b) => L.H(a).name.localeCompare(L.H(b).name));
     const picker = `<select class="dl-select" data-nav aria-label="Filter by hero"><option value="${link({ hero: null })}">Any hero</option>${heroIds.map((id) => `<option value="${link({ hero: L.H(id).slug })}"${id === hero ? " selected" : ""}>${esc(L.H(id).name)}</option>`).join("")}</select>`;
-    return `<header class="dl-hero"><p class="kicker">Deadlock · ${list.length} matches</p><h1>Matches <span>click one for the full scoreboard</span></h1><p class="lede">${esc(note)}</p></header>` +
+    return `<header class="dl-hero"><p class="kicker">Deadlock · ${list.length} matches</p><h1>Matches</h1></header>` +
         `<div class="dl-bar">${tabs(FEEDS, feed, (k) => link({ feed: k === "pro" ? null : k }))}${picker}</div>` +
-        (list.length ? `<div class="feed">${list.map((m) => matchRow(ctx, m, (p) => p.h === hero)).join("")}</div>` : empty("No matches to show."));
+        (list.length ? `<div class="feed">${list.map((m) => matchRow(ctx, m, (p) => p.h === hero)).join("")}</div>` : empty(note || "No matches to show."));
 
 }
 
@@ -163,7 +161,7 @@ export async function matchView(ctx, idText) {
         `</div></header>`;
 
     return head +
-        card("Souls lead", soulsGraph(teams, mi, dur), `<span class="dl-dim small">${TEAMS[0]} above the line, ${TEAMS[1]} below</span>`) +
+        card("Souls lead", soulsGraph(teams, mi, dur)) +
         scoreboard(ctx, teams, won) +
         `<div class="dl-cols even">${lanesCard(ctx, players)}${objectivesCard(mi)}</div>`;
 
@@ -197,8 +195,10 @@ function soulsGraph(teams, mi, dur) {
         `<path d="${area}" class="a0" clip-path="url(#above)"/><path d="${area}" class="a1" clip-path="url(#below)"/>` +
         `<line class="zero" x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}"/><path d="${path}" class="ln"/>` +
         ticks.map((k) => `<line class="tick b${k.by} ${k.k}" x1="${X(k.t).toFixed(1)}" x2="${X(k.t).toFixed(1)}" y1="${k.by ? Hh - 10 : 0}" y2="${k.by ? Hh : 10}"><title>${k.k === "boss" ? "Mid boss" : "Objective"} taken by ${TEAMS[k.by]} at ${mmss(k.t)}</title></line>`).join("") +
-        `</svg>` +
-        `<p class="dl-dim small">Biggest lead: ${short(Math.abs(best[1]))} souls for ${TEAMS[best[1] > 0 ? 0 : 1]} at ${mmss(best[0])}. Ticks at the edges are objectives (thin) and mid boss kills (thick) taken by that side.</p>`;
+        `<text class="side s0" x="6" y="24">${TEAMS[0]}</text><text class="side s1" x="6" y="${Hh - 14}">${TEAMS[1]}</text>` +
+        `<circle class="peak p${best[1] > 0 ? 0 : 1}" cx="${X(best[0]).toFixed(1)}" cy="${Y(best[1]).toFixed(1)}" r="4"/>` +
+        `<text class="peak p${best[1] > 0 ? 0 : 1}" x="${Math.min(X(best[0]), W - 60).toFixed(1)}" y="${(best[1] > 0 ? Y(best[1]) - 8 : Y(best[1]) + 16).toFixed(1)}" text-anchor="end">+${short(Math.abs(best[1]))} · ${mmss(best[0])}</text>` +
+        `</svg>`;
 
 }
 
@@ -219,7 +219,7 @@ function scoreboard(ctx, teams, won) {
         const lane = LANES[p.assigned_lane];
         const items = p.final.map((x) => L.itemIcon(x.item_id, mmss(x.game_time_s))).join("");
         return `<tr class="prow" data-toggle="${key}" tabindex="0">` +
-            `<td class="who">${L.heroIcon(p.hero_id)}<span class="lvl">${p.level || ""}</span><span class="nm">${p.account_id ? `<a href="${href("player/" + p.account_id)}">${esc(p.name || "Account " + p.account_id)}</a>` : "Bot"}<small>${esc(L.H(p.hero_id).name)}${lane ? ` · <i class="lane l${p.assigned_lane}">${lane}</i>` : ""}${p.badge ? " · " + esc(rankName(p.badge)) : ""}${p.abandon_match_time_s ? ` · <b class="down">left at ${mmss(p.abandon_match_time_s)}</b>` : ""}</small></span></td>` +
+            `<td class="who"><div class="box">${L.heroIcon(p.hero_id)}<span class="lvl">${p.level || ""}</span><span class="nm">${p.account_id ? `<a href="${href("player/" + p.account_id)}">${esc(p.name || "Account " + p.account_id)}</a>` : "Bot"}<small>${esc(L.H(p.hero_id).name)}${lane ? ` · <i class="lane l${p.assigned_lane}">${lane}</i>` : ""}${p.badge ? " · " + esc(rankName(p.badge)) : ""}${p.abandon_match_time_s ? ` · <b class="down">left at ${mmss(p.abandon_match_time_s)}</b>` : ""}</small></span></div></td>` +
             v(p, "net_worth", short(p.net_worth)) +
             `<td class="n kda"><span class="${p.kills && p.kills === best.kills ? "best" : ""}">${p.kills || 0}</span> / <span class="${p.deaths === minDeaths ? "best" : ""}">${p.deaths || 0}</span> / <span class="${p.assists && p.assists === best.assists ? "best" : ""}">${p.assists || 0}</span></td>` +
             v(p, "dmg", short(p.dmg)) + v(p, "obj", short(p.obj)) + v(p, "heal", short(p.heal)) + v(p, "lh", `${p.lh} / ${p.dn}`) +
@@ -229,7 +229,7 @@ function scoreboard(ctx, teams, won) {
     }).join("");
     const table = (t) => `<div class="team t${t}${won === t ? " won" : ""}"><h3>${TEAMS[t]}${won === t ? " <em>Victory</em>" : ""}</h3>` +
         `<div class="dl-scroll"><table class="dl-tbl score"><thead><tr><th>Player</th><th class="n">Souls</th><th class="n">K / D / A</th><th class="n">Hero dmg</th><th class="n">Obj dmg</th><th class="n">Healing</th><th class="n">LH / DN</th><th>Items</th></tr></thead><tbody>${rows(t)}</tbody></table></div></div>`;
-    return `<section class="dl-card scoreboard"><header><h3>Scoreboard</h3><span class="dl-dim small">★ best in the match · click a player for their build order and where their souls came from</span></header>${table(0)}${table(1)}</section>`;
+    return `<section class="dl-card scoreboard"><header><h3>Scoreboard</h3></header>${table(0)}${table(1)}</section>`;
 
 }
 
@@ -287,7 +287,7 @@ function objectivesCard(mi) {
     const lost = [0, 1].map((t) => obj.filter((o) => teamOf(o.team) === t).length);
     const first = obj.slice().sort((a, b) => a.destroyed_time_s - b.destroyed_time_s)[0];
     return card("Objectives",
-        `<div class="dl-strip small">${stat(lost[1], `${TEAMS[0]} took`, "objectives")}${stat(lost[0], `${TEAMS[1]} took`, "objectives")}${stat(boss.length, "Mid boss kills", boss.map((b) => `${TEAMS[teamOf(b.team_claimed)]} ${mmss(b.destroyed_time_s)}`).join(", "))}</div>` +
-        (first ? `<p class="dl-dim small">First objective fell at ${mmss(first.destroyed_time_s)}, taken by ${TEAMS[1 - teamOf(first.team)]}.</p>` : ""));
+        `<div class="dl-strip small">${stat(lost[1], `${TEAMS[0]} took`)}${stat(lost[0], `${TEAMS[1]} took`)}${stat(boss.length, "Mid boss", boss.map((b) => `${TEAMS[teamOf(b.team_claimed)]} ${mmss(b.destroyed_time_s)}`).join(", "))}` +
+        (first ? stat(mmss(first.destroyed_time_s), "First objective", TEAMS[1 - teamOf(first.team)]) : "") + `</div>`);
 
 }

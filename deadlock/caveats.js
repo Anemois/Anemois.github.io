@@ -94,4 +94,9 @@ export const HELP = {
         text: "Each shop category gives a big stat step once you hold 4,800 souls of its items (weapon damage, health, or spirit power). The times are when pros usually reach that, and when their first 6,400-soul item lands.",
         instead: "Fight around these moments, and expect the enemy carry to do the same.",
     },
+    vsavg: {
+        title: "\u201cvs avg\u201d",
+        text: "Each number compares with the average player on the same heroes at the same rank this week, so a hard hero or a high rank doesn't make the player look worse.",
+        instead: "Damage taken is better lower, though a frontline hero is meant to take it.",
+    },
 };
