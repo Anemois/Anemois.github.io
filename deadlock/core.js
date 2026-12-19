@@ -66,14 +66,16 @@ export function makeClient({ base = API, fetchImpl = globalThis.fetch, log = () 
 // ---------------------------------------------------------------- Assets
 export async function fetchAssets(api) {
     const [heroes, items] = await Promise.all([
-        api.get("/v1/assets/heroes", { only_active: true }),
+        api.get("/v1/assets/heroes"),
         api.get("/v1/assets/items"),
     ]);
     const H = {};
     for(const h of heroes) {
-        if(!h.player_selectable || h.disabled || h.in_development) continue;
+        // Keep every hero, not only the "active" list: new heroes show up in ranked games
+        // before the asset list marks them active. `active` decides who is in the hero picker.
         H[h.id] = {
             name: h.name,
+            active: !!h.player_selectable && !h.disabled,
             icon: h.images?.icon_image_small_webp || h.images?.icon_image_small || h.images?.icon_hero_card_webp || "",
         };
     }

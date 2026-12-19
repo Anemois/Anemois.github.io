@@ -27,7 +27,10 @@ import { makeClient, buildSnapshot, RANK_GROUPS } from "./core.js";
     const I = (id) => S.assets.items[id] || { name: `Item ${id}`, icon: "", slot: "" };
     const img = (src, alt, cls = "") => (src && /^https:\/\//.test(src) ? `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" class="${cls}">` : "");
     const heroCell = (id) => `<span class="hero">${img(H(id).icon, "")}<span>${esc(H(id).name)}</span></span>`;
-    const wrCls = (x) => (x >= 0.52 ? "up" : x <= 0.48 ? "down" : "");
+    // Win rates are coloured against a baseline: 50% for all ranks, but the cohort's own
+    // average in the pro section, because pros win most of their ranked games.
+    let base = 0.5;
+    const wrCls = (x) => (x >= base + 0.02 ? "up" : x <= base - 0.02 ? "down" : "");
     const bar = (frac, max) => `<span class="bar"><i style="width:${Math.max(2, Math.min(100, (frac / (max || 1)) * 100)).toFixed(1)}%"></i></span>`;
     function seg(el, key, cb) {
         el.addEventListener("click", (e) => {
@@ -40,11 +43,21 @@ import { makeClient, buildSnapshot, RANK_GROUPS } from "./core.js";
     }
 
     // ------------------------------------------------------------ PRO
+    // The share of games the cohort's players won.
+    function proBase(c) {
+
+        const wins = c.heroes.reduce((n, h) => n + h.wins, 0);
+        return c.player_games ? wins / c.player_games : 0.5;
+
+    }
+
+
     function renderPro() {
         const c = S.pro.cohorts[ui.cohort];
         const w = S.pro.window;
+        base = proBase(c);
         $("pro-note").textContent = c.matches
-            ? `${c.label}: ranked matches from ${when(w.from)} to ${when(w.to)}. Win rates on small samples move a lot, so check the games column.`
+            ? `${c.label}: ranked matches from ${when(w.from)} to ${when(w.to)}. These players win ${pct(base)} of their games, so green and red here mean above or below that, not 50%. Small samples move a lot, so check the games column.`
             : `No ${c.label} matches in the database yet.`;
         $("pro-kpis").innerHTML = [
             [num(c.matches), "pro matches"],
@@ -86,6 +99,7 @@ import { makeClient, buildSnapshot, RANK_GROUPS } from "./core.js";
 
     function renderBuild() {
         const c = S.pro.cohorts[ui.cohort];
+        base = proBase(c);
         for(const tr of $("pro-heroes").querySelectorAll("tr[data-h]")) tr.classList.toggle("on", tr.dataset.h == ui.hero);
         const b = c.builds[ui.hero];
         if(!b) {
@@ -107,6 +121,8 @@ import { makeClient, buildSnapshot, RANK_GROUPS } from "./core.js";
 
     // ------------------------------------------------------------ GENERAL
     function renderGeneral() {
+
+        base = 0.5;
         const G = S.general;
         const g = G.groups[ui.rank];
         $("gen-note").textContent = `Ranked matches from ${when(G.window.from)} to ${when(G.window.to)}, ${num(Math.round(g.player_rows / 12))} matches in this rank range.`;
@@ -122,6 +138,7 @@ import { makeClient, buildSnapshot, RANK_GROUPS } from "./core.js";
     }
 
     function renderItems() {
+        base = 0.5;
         const G = S.general;
         const floor = G.item_scale * 0.01;
         const list = G.items.filter((i) => S.assets.items[i.item_id] && i.matches >= floor && (ui.slot === "all" || I(i.item_id).slot === ui.slot)).sort((a, b) => b.win_rate - a.win_rate).slice(0, 25);
@@ -132,6 +149,7 @@ import { makeClient, buildSnapshot, RANK_GROUPS } from "./core.js";
     }
 
     function renderMatchups() {
+        base = 0.5;
         const G = S.general;
         const hid = Number(ui.mu);
         $("mu-title").textContent = `${H(hid).name}: matchups in Ascendant and Eternus lobbies`;
@@ -147,7 +165,9 @@ import { makeClient, buildSnapshot, RANK_GROUPS } from "./core.js";
     function renderAll() {
         $("fresh").textContent = `Updated ${ago(S.generated_at)} (${new Date(S.generated_at * 1000).toLocaleString()}). New matches are pulled every hour.`;
         if(!ui.mu) ui.mu = S.general.groups.all.heroes[0]?.hero_id;
-        const heroIds = Object.keys(S.assets.heroes).map(Number).sort((a, b) => H(a).name.localeCompare(H(b).name));
+        // The picker lists heroes that have all-rank games (plus active ones, for an empty week).
+        const played = new Set(S.general.groups.all.heroes.map((h) => h.hero_id));
+        const heroIds = Object.keys(S.assets.heroes).map(Number).filter((id) => played.has(id) || S.assets.heroes[id].active).sort((a, b) => H(a).name.localeCompare(H(b).name));
         $("mu-hero").innerHTML = heroIds.map((id) => `<option value="${id}"${id == ui.mu ? " selected" : ""}>${esc(H(id).name)}</option>`).join("");
         renderPro();
         renderGeneral();

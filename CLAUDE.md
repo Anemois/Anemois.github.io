@@ -15,6 +15,9 @@ only those lines, instead of reading whole files (most are 500–1800 lines).
   run git commands that change history or the working tree (commit, push,
   pull, stash, checkout, reset, merge). `git status`, `git diff` and
   `git log` are fine.
+  In the owner's words: "you will NEVER commit on your own, and will always
+  go through me." This holds even when Claude has GitHub access to this repo:
+  show the owner the diff and let them commit.
 - Don't touch uncommitted changes the owner made unless asked. Look at
   `git status` / `git diff` before editing a file someone else may be
   editing.
