@@ -10,8 +10,13 @@ const pick = (a) => a[Math.floor(rnd() * a.length)];
 
 const HEROES = Array.from({ length: 30 }, (_, i) => ({
     id: i + 1, name: `Test Hero ${i + 1}`, player_selectable: true, disabled: false, in_development: false,
-    images: { icon_image_small_webp: "" },
+    hero_type: ["assassin", "brawler", "marksman", "mystic"][i % 4], complexity: 1 + (i % 3), tags: ["Initiator", "#Citadel_Token"],
+    description: { role: `Test hero ${i + 1} dives in.` },
+    images: { icon_image_small_webp: "", icon_hero_card_webp: "" },
+    items: { signature1: `ab_${i}_1`, signature2: `ab_${i}_2`, signature3: `ab_${i}_3`, signature4: `ab_${i}_4` },
 }));
+// four abilities per hero, listed with the items like the real asset list
+const ABILITIES = HEROES.flatMap((h, i) => [1, 2, 3, 4].map((k) => ({ id: 5000 + i * 4 + k, type: "ability", class_name: `ab_${i}_${k}`, name: `Ability ${h.id}.${k}` })));
 const ITEMS = Array.from({ length: 60 }, (_, i) => ({
     id: 1000 + i, type: "upgrade", name: `Test Item ${i + 1}`, item_slot_type: ["weapon", "vitality", "spirit"][i % 3],
     item_tier: 1 + (i % 4), cost: [800, 1600, 3200, 6400][i % 4], shopable: true,
@@ -109,11 +114,23 @@ createServer(async (req, res) => {
     if(req.method === "OPTIONS") { res.writeHead(204, { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" }); return res.end(); }
     switch(url.pathname) {
         case "/v1/assets/heroes": return send(HEROES);
-        case "/v1/assets/items": return send(ITEMS);
+        case "/v1/assets/items": return send([...ITEMS, ...ABILITIES]);
         case "/v1/graphql": return send(graphql(JSON.parse(body)));
-        case "/v1/analytics/hero-stats": return send(heroStats());
+        case "/v1/analytics/hero-stats": return send(url.searchParams.get("bucket") === "start_time_day"
+            ? HEROES.flatMap((h) => Array.from({ length: 28 }, (_, d) => ({ hero_id: h.id, bucket: NOW - NOW % 86400 - (27 - d) * 86400, wins: 300 + ((h.id * 7 + d) % 60), losses: 0, matches: 600 })))
+            : heroStats());
+        case "/v1/analytics/ability-order-stats": {
+            const id = Number(url.searchParams.get("hero_id")), a = ABILITIES.filter((x) => x.class_name.startsWith(`ab_${id - 1}_`)).map((x) => x.id);
+            const order = [a[0], a[1], a[2], a[3], a[0], a[0], a[1], a[2], a[0], a[3], a[1], a[2]];
+            return send([{ abilities: order, avg_upgrade_times_s: order.map((_, i) => i * 120), wins: 900, losses: 800, matches: 1700, players: 1500 },
+                { abilities: [...order].reverse(), avg_upgrade_times_s: order.map((_, i) => i * 120), wins: 700, losses: 500, matches: 1200, players: 1100 }]);
+        }
+        case "/v1/patches": return send([{ title: "Gameplay Update - 12-01-2026", pub_date: new Date((NOW - 5 * 86400) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/1/",
+            content_encoded: "<p>[ Heroes ]</p><ul><li>Test Hero 3: Ability 3.2 cooldown reduced from 20s to 18s</li><li>Test Hero 4: base health +20</li></ul><p>[ Items ]</p><ul><li>Test Item 2: cost reduced</li></ul>" }]);
         case "/v1/analytics/hero-ban-stats": return send(HEROES.map((h) => ({ hero_id: h.id, bucket: 0, bans: Math.floor(rnd() * 900), matches: 4000 })));
-        case "/v1/analytics/item-stats": return send(url.searchParams.get("bucket") === "game_time_min"
+        case "/v1/analytics/item-stats": return send(url.searchParams.get("bucket") === "hero"
+            ? HEROES.flatMap((h) => ITEMS.slice(0, 40).map((i) => ({ item_id: i.id, bucket: h.id, wins: 400 + ((h.id + i.id) % 90), losses: 0, matches: 800, avg_buy_time_s: 200 + (i.id % 40) * 60 })))
+            : url.searchParams.get("bucket") === "game_time_min"
             ? ITEMS.flatMap((i) => Array.from({ length: 30 }, (_, m) => ({ item_id: i.id, bucket: m, wins: Math.floor((40 - m) * 10), losses: 0, matches: 600 })))
             : ITEMS.map((i) => ({ item_id: i.id, bucket: 0, wins: 2000, losses: 2000, matches: 2000 + Math.floor(rnd() * 4000), avg_buy_time_s: 600 + rnd() * 900 })));
         case "/v1/analytics/hero-counter-stats": return send(HEROES.flatMap((h) => HEROES.filter((e) => e.id !== h.id).map((e) => ({ hero_id: h.id, enemy_hero_id: e.id, wins: 300 + Math.floor(rnd() * 200), matches_played: 800 }))));
@@ -122,6 +139,21 @@ createServer(async (req, res) => {
         case "/v1/players/steam": return send(url.searchParams.get("account_ids").split(",").map((id) => ({ account_id: Number(id), personaname: `Player ${id}`, avatar: "", profileurl: "https://steamcommunity.com/profiles/x" })));
         case "/v1/players/hero-stats": return send(HEROES.slice(0, 6).map((h, i) => ({ account_id: DLNS[0], hero_id: h.id, matches_played: 20 - i, wins: 11, time_played: (20 - i) * 1800,
             kills: 100, deaths: 80, assists: 150, networth_per_min: 1100, damage_per_min: 700, last_hits_per_min: 7, accuracy: 0.45, crit_shot_rate: 0.18, mvp_rank_counts: [3, 2, 1], mvp_rated_matches: 20 - i, last_played: NOW - i * 3600 })));
+    }
+    const lb = url.pathname.match(/^\/v1\/leaderboard\/(\w+)(?:\/(\d+))?$/);
+    if(lb)
+        return send({ entries: Array.from({ length: 150 }, (_, i) => ({ account_name: `Leader ${i + 1}`, possible_account_ids: i === 0 ? [DLNS[0]] : i % 7 ? [20_000_000 + i] : [1, 2], rank: i + 1, top_hero_ids: [1 + (i % 30), 1 + ((i + 3) % 30)] })) });
+    const md = url.pathname.match(/^\/v1\/matches\/(\d+)\/metadata$/);
+    if(md) {
+        const m = MATCHES.find((x) => x.match_id === Number(md[1]));
+        if(!m) { res.writeHead(404); return res.end("{}"); }
+        return send({ match_info: { match_id: m.match_id, start_time: m.start_time, duration_s: m.duration_s, match_mode: 4, game_mode: 1, winning_team: m.winning_team === "Team1" ? 1 : 0,
+            objectives: [{ team: 1, team_objective_id: 3, destroyed_time_s: 700 }, { team: 0, team_objective_id: 4, destroyed_time_s: 1300 }], mid_boss: [{ team_claimed: 0, destroyed_time_s: 1500 }],
+            players: m.players.map((p, j) => ({ account_id: p.account_id, player_slot: j + 1, team: p.team === "Team1" ? 1 : 0, hero_id: p.hero_id, assigned_lane: p.assigned_lane, kills: p.kills, deaths: p.deaths, assists: p.assists,
+                net_worth: p.net_worth, level: 20, last_hits: 200, denies: 10, player_rank_data: { initial_display_rank: p.player_rank_initial_display_rank },
+                items: [...p.upgrades, { item_id: 5001, game_time_s: 30, sold_time_s: 0 }],
+                stats: Array.from({ length: Math.floor(m.duration_s / 180) }, (_, k) => ({ time_stamp_s: (k + 1) * 180, net_worth: (k + 1) * (1000 + j * 40), kills: k, deaths: 1, assists: k, creep_kills: k * 10, denies: k,
+                    player_damage: (k + 1) * 900, boss_damage: k * 200, player_healing: k * 50, gold_lane_creep: k * 400, gold_neutral_creep: k * 300, gold_player: k * 200, gold_boss: k * 100, gold_treasure: 50, gold_death_loss: 300 })) })) } });
     }
     const pm = url.pathname.match(/^\/v1\/players\/(\d+)\/(rank|match-history|mate-stats|enemy-stats)$/);
     if(pm) {

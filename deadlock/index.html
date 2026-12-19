@@ -24,7 +24,7 @@
 </head>
 
 
-<body>
+<body class="dl-body">
 
     <div class="topbar">
 
@@ -51,214 +51,66 @@
     </div>
 
 
-    <div class="funzone dl">
+    <div class="dl-app">
 
-        <div class="dl-head">
+        <!-- Every page of the Deadlock tab is a view in #view, picked by the address after # -->
+        <aside class="dl-side">
 
-            <div class="dl-subnav">
-                <a href="./index.html" class="on">Meta</a>
-                <a href="./player.html">Player lookup</a>
-            </div>
+            <a class="brand" href="#/">
+                <b>Deadlock</b>
+                <span>stats</span>
+            </a>
 
-            <h1>Deadlock meta</h1>
+            <nav>
+                <a href="#/" data-nav=""><i>◆</i>Home</a>
+                <a href="#/heroes" data-nav="heroes"><i>▲</i>Heroes</a>
+                <a href="#/items" data-nav="items"><i>■</i>Items</a>
+                <a href="#/pro" data-nav="pro"><i>★</i>Pro meta</a>
+                <a href="#/matches" data-nav="matches"><i>✕</i>Matches</a>
+                <a href="#/players" data-nav="players"><i>●</i>Players</a>
+                <a href="#/leaderboard" data-nav="leaderboard"><i>♛</i>Leaderboard</a>
+                <a href="#/patches" data-nav="patches"><i>≡</i>Patch notes</a>
+            </nav>
 
-            <p class="dl-dim" id="fresh">
-                Loading match data...
-            </p>
+            <p class="fresh" id="fresh">Loading…</p>
 
-        </div>
+        </aside>
 
 
-        <!-- Pro section: Eternus 6 and Deadlock Night Shift players -->
-        <section id="pro" class="dl-section">
+        <main id="view" class="dl-view loading">
 
-            <div class="dl-section-head">
+            <p class="dl-dim">Loading match data…</p>
 
-                <h2>Pro meta</h2>
+        </main>
 
-                <div class="dl-seg" id="cohort" role="tablist" aria-label="Which pro players">
+    </div>
 
-                    <button data-k="pro" aria-selected="true">All pro</button>
-                    <button data-k="e6">Eternus 6</button>
-                    <button data-k="dlns">DLNS players</button>
 
-                </div>
+    <footer class="dl-foot">
 
-            </div>
+        <details>
 
-            <p class="dl-dim" id="pro-note"></p>
-
-            <div class="dl-kpis" id="pro-kpis"></div>
-
-            <div class="dl-grid2">
-
-                <div class="dl-card">
-
-                    <h3>Heroes pros pick</h3>
-
-                    <p class="dl-hint">
-                        Share of pro picks and how those games ended. Click a hero for its pro build.
-                    </p>
-
-                    <div class="dl-scroll">
-                        <table class="dl-tbl" id="pro-heroes"></table>
-                    </div>
-
-                </div>
-
-                <div class="dl-card">
-
-                    <h3 id="build-title">Pro build</h3>
-
-                    <div id="build"></div>
-
-                </div>
-
-            </div>
-
-            <div class="dl-grid3">
-
-                <div class="dl-card">
-
-                    <h3>Items pros buy most</h3>
-
-                    <div id="pro-items"></div>
-
-                </div>
-
-                <div class="dl-card">
-
-                    <h3>Hero pairs on pro teams</h3>
-
-                    <div id="pro-duos"></div>
-
-                </div>
-
-                <div class="dl-card">
-
-                    <h3>Most active pros</h3>
-
-                    <div class="dl-scroll">
-                        <table class="dl-tbl" id="pro-players"></table>
-                    </div>
-
-                </div>
-
-            </div>
-
-            <div class="dl-card">
-
-                <h3>Latest pro matches</h3>
-
-                <div id="pro-recent" class="dl-feed"></div>
-
-            </div>
-
-        </section>
-
-
-        <!-- Everyone: deadlock-api's own ranked stats -->
-        <section id="general" class="dl-section">
-
-            <div class="dl-section-head">
-
-                <h2>All ranks</h2>
-
-                <label class="dl-sel">
-                    Rank
-                    <select id="rank"></select>
-                </label>
-
-            </div>
-
-            <p class="dl-dim" id="gen-note"></p>
-
-            <div class="dl-grid2">
-
-                <div class="dl-card">
-
-                    <h3>Hero tier list</h3>
-
-                    <div class="dl-scroll">
-                        <table class="dl-tbl" id="gen-heroes"></table>
-                    </div>
-
-                </div>
-
-                <div class="dl-card">
-
-                    <h3 id="mu-title">Matchups</h3>
-
-                    <label class="dl-sel">
-                        Hero
-                        <select id="mu-hero"></select>
-                    </label>
-
-                    <div id="matchups"></div>
-
-                </div>
-
-            </div>
-
-            <details class="dl-card dl-caveats" open>
-
-                <summary><h3>Before you trust an item's win rate</h3></summary>
-
-                <p class="dl-hint">
-                    Item win rates mix up what an item does with when and why it was bought.
-                    These are the common traps. Tags in the tables mark the items most affected;
-                    hover a tag for why.
-                </p>
-
-                <ol id="caveats"></ol>
-
-            </details>
-
-            <div class="dl-card">
-
-                <h3>Items by win rate</h3>
-
-                <p class="dl-hint">
-                    Ranked games this week. Items bought in fewer than 1% of games are left out.
-                </p>
-
-                <div class="dl-seg small" id="slot" role="tablist" aria-label="Item slot">
-
-                    <button data-k="all" aria-selected="true">All</button>
-                    <button data-k="weapon">Weapon</button>
-                    <button data-k="vitality">Vitality</button>
-                    <button data-k="spirit">Spirit</button>
-
-                </div>
-
-                <div class="dl-scroll">
-                    <table class="dl-tbl" id="gen-items"></table>
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <details class="dl-card dl-log" id="log-box">
-
-            <summary>How this page gets its data</summary>
+            <summary>Where the numbers come from</summary>
 
             <p>
-                All numbers come from the open
+                Everything comes from the open
                 <a href="https://deadlock-api.com/">deadlock-api.com</a>
                 project. Every hour a GitHub Action pulls new matches, keeps a database of the
                 last week of pro matches and computes the pro stats from it. Eternus 6 means the
-                player entered that match at Eternus 6. DLNS players are the Steam accounts listed
-                for Deadlock Night Shift NA and EU on Deadfrag. The all-ranks section uses
-                deadlock-api's own ranked stats for the last 7 days. Not affiliated with Valve.
+                player entered that match at Eternus 6. Night Shift (DLNS) players are the Steam
+                accounts listed for Deadlock Night Shift NA and EU on Deadfrag. Player, match,
+                leaderboard and patch pages are fetched live. Not affiliated with Valve.
             </p>
 
             <pre id="log"></pre>
 
         </details>
 
-    </div>
+    </footer>
+
+
+    <!-- the "?" explanations -->
+    <div id="pop" hidden></div>
 
 
     <script

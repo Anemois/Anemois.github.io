@@ -41,61 +41,57 @@ export function itemTags(name, stats = {}) {
 const pct = (x) => (x * 100).toFixed(0) + "%";
 
 
-// The list shown above the item tables. Each entry: a title, the problem, and what to look at instead.
-export const FALLACIES = [
-    {
-        title: "Counter items look bad because losing teams buy them",
-        text: "Metal Skin, Dispel Magic, Unstoppable and the resist items are bought when an enemy is already winning fights against you. The win rate then measures the situation it was bought in, not the item. Metal Skin is often the right buy against a gun carry even though its win rate is low.",
-        instead: "Compare a counter item with the other answers to the same threat, not with every item.",
+// The small "?" popups. Tags open their own entry; the other keys explain a number on the page.
+// Each: a title, what is going on, and what to look at instead.
+export const HELP = {
+    counter: {
+        title: "Counter items",
+        text: "Metal Skin, Dispel Magic, Unstoppable, the resist items and the anti-heal items are bought when an enemy is already winning fights against you. Their win rate measures that bad situation, not the item. Metal Skin is often the right buy against a gun carry even though its win rate is low.",
+        instead: "Compare it with the other answers to the same threat, not with every item.",
     },
-    {
-        title: "Buying an item early means you were already ahead",
-        text: "A 6,400-soul item finished at 15 minutes means that player had a big lead. Its win rate includes that lead. The same item bought at 35 minutes wins much less, because the buyer was behind or the game was even.",
-        instead: "The \"Early vs late buyers\" column shows how much each item's win rate depends on timing. A big gap means the item's number is mostly about who was ahead.",
+    lane: {
+        title: "Lane items",
+        text: "Nearly everyone buys these in the first minutes and many sell them later, so their buyers are almost everyone and the win rate sits near average. A high buy rate means standard, not strong.",
+        instead: "Read them as lane choices: what they do for the hero's kit matters more than the number.",
     },
-    {
-        title: "Expensive items look strong because rich players buy them",
-        text: "The 6,400-soul items fill the top of the win rate table. Part of that is the item, but much of it is who can afford it: a player who finishes several of them was usually ahead. Players on the losing side often never get there, so they are missing from the item's games.",
-        instead: "Judge 6.4k items against each other, not against cheaper items.",
+    late: {
+        title: "Rich buyers",
+        text: "Usually finished after 25 minutes or at 6,400 souls. Only players with souls to spare get there, and the losing side often never does, so the win rate carries their lead.",
+        instead: "Judge expensive items against each other, not against cheap ones.",
     },
-    {
-        title: "Lane items everyone buys tell you nothing",
-        text: "When almost every player buys an item, its buyers are almost everyone, so its win rate is close to the average. A high buy rate is a sign it is standard, not that it is strong.",
-        instead: "Look at what the item does for the hero's kit (the build notes) instead of its win rate.",
+    timing: {
+        title: "Timing-driven",
+        text: "Players who bought it earlier than usual won much more often than those who bought it late. Finishing an item early mostly means you were already ahead, so the number is about the lead more than the item.",
+        instead: "Look at the early and late win rates side by side; the item itself sits somewhere in between.",
     },
-    {
-        title: "Items inherit their heroes' win rates",
-        text: "An item bought mostly by one strong hero takes on that hero's win rate. A Lash-only item looks good this week because Lash wins.",
-        instead: "Use the pro build for a hero, where every buyer plays the same hero.",
+    winrate: {
+        title: "Reading item win rates",
+        list: [
+            "A match has twelve players and about a hundred purchases, so one item moves the result very little. Treat gaps under 2 points as noise.",
+            "An item counts even if it was sold ten minutes later.",
+            "An item bought mostly by one strong hero takes on that hero's win rate. The hero pages show items per hero.",
+            "Corrupted and Broker items count as the normal item during holiday events.",
+            "Under about 100 games, a 10-point swing is normal.",
+        ],
     },
-    {
-        title: "A win rate is a team result",
-        text: "Each match has twelve players and about one hundred item purchases. One item's effect on who wins is small compared with the draft, the lanes and the players.",
-        instead: "Treat differences under about 2 points as noise.",
+    tiers: {
+        title: "How tiers are set",
+        text: "From the win rate in the chosen rank range, pulled toward 50% when a hero has few games (as if it had 500 extra games at 50%). S+ is 55% or more, S 53%, A 51%, B 49%, C 47%, D below.",
+        instead: "A tier says how the hero does in matchmaking now, not how hard it is to learn. Ban rate and the trend arrow show where it is heading.",
     },
-    {
-        title: "Sold items still count",
-        text: "An item counts for a player even if they sold it ten minutes later. Cheap items that were sold before the deciding fights still carry the final result.",
-        instead: "Read cheap items as lane choices, not as the reason a game was won.",
+    vsexp: {
+        title: "\u201cvs expected\u201d",
+        text: "Strong heroes win against almost everyone, so a raw matchup win rate mostly repeats the two heroes' overall win rates. This number is the matchup result minus what those overall win rates predict, from Ascendant and Eternus lobbies.",
+        instead: "Plus means this hero does better in the matchup than its usual strength suggests.",
     },
-    {
-        title: "Small samples swing wildly",
-        text: "Thirty games can show 65% or 40% by chance. The pro section has far fewer games than the all-ranks section.",
-        instead: "Check the games column first. Under about 100 games, a 10-point swing is normal.",
+    probase: {
+        title: "Pro win rates",
+        text: "Pros win most of their ranked games, so their raw win rates are high on every hero. Colours here compare with the group's own average instead of 50%.",
+        instead: "Small samples move a lot: check the games column before reading a win rate.",
     },
-    {
-        title: "Who buys it matters more than what it does",
-        text: "Pros and low-rank players buy the same item for different reasons and use it differently, so their win rates are not comparable.",
-        instead: "Compare within the same rank range.",
+    spikes: {
+        title: "Power spikes",
+        text: "Each shop category gives a big stat step once you hold 4,800 souls of its items (weapon damage, health, or spirit power). The times are when pros usually reach that, and when their first 6,400-soul item lands.",
+        instead: "Fight around these moments, and expect the enemy carry to do the same.",
     },
-    {
-        title: "Holiday Broker items keep the normal item's id",
-        text: "Corrupted and Broker items count as the normal item in this data, even though they behave differently.",
-        instead: "Expect the holiday weeks to be noisier than usual for affected items.",
-    },
-    {
-        title: "Strong heroes look like everyone's hardest matchup",
-        text: "Graves, Paige and Seven show up as the worst matchup for almost every hero. They are not counters to all of them; they simply win more often against everyone.",
-        instead: "The matchup panel now compares each result with what the two heroes' overall win rates would predict.",
-    },
-];
+};

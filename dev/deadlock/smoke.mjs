@@ -1,8 +1,8 @@
-// Deadlock page without network or browser (a few seconds):
+// Deadlock pages without network or browser (a few seconds):
 //   1. starts the fake API (mock-api.mjs, made-up numbers),
 //   2. runs deadlock/compile.mjs against it twice (fresh, then an hourly update),
-//   3. draws the page from the snapshot on a stub DOM and checks every panel filled in,
-//   4. looks a player up on the player page against the fake API and checks its panels.
+//   3. draws every page (#/, #/heroes, #/hero/…, #/match/…, …) from that snapshot, with the
+//      live parts fetched from the fake API, and checks each one filled in.
 //
 //   node dev/deadlock/smoke.mjs
 
@@ -50,67 +50,91 @@ try {
             fail(`pro cohort ${k} is empty`);
 
     }
-
-    // 3. draw the page on a stub DOM
-    const els = {};
-    const element = (id) => ({id, innerHTML: "", textContent: "", open: false, value: "", dataset: {},
-        classList: {toggle(){}}, hidden: false, addEventListener(){}, querySelectorAll: () => [], scrollIntoView(){}, setAttribute(){}});
-    globalThis.document = {getElementById: (id) => (els[id] ||= element(id))};
-    globalThis.location = {search: ""};
-    globalThis.localStorage = {getItem: () => null, setItem(){}};
-    globalThis.setInterval = () => 0;
-    snap.generated_at = Math.floor(Date.now() / 1000) - 60;
-    globalThis.__realFetch = globalThis.fetch;
-    globalThis.fetch = async () => ({ok: true, json: async () => snap});
-    await import(pathToFileURL(path.join(site, "deadlock/deadlock.js")));
-    await new Promise((r) => setTimeout(r, 200));
-
     if(Object.keys(snap.assets.items).some((id) => Number(id) >= 1900))
-        fail("unreleased or tier 5 items were kept");
+        fail("unreleased, tier 5 or ability entries were kept as items");
+    const h1 = snap.assets.heroes[1];
+    if(!h1.slug || h1.abilities?.length !== 4 || !snap.assets.abilities[h1.abilities[0]] || h1.tags.join() !== "Initiator")
+        fail("hero assets have no slug, abilities or clean tags");
     const b = Object.values(snap.pro.cohorts.pro.builds)[0];
     if(!Array.isArray(b.path) || !b.spikes || !b.situational?.length)
         fail("pro builds have no path or spikes");
-    if(!snap.general.items.some((i) => i.wr_early != null))
+    const G = snap.general;
+    if(!G.items.some((i) => i.wr_early != null))
         fail("items have no early vs late split");
-    if(!snap.general.groups.all.heroes[0].avg?.nw)
+    if(!G.groups.all.heroes[0].avg?.nw)
         fail("heroes have no per-match averages");
+    if(!G.hero_items?.[1]?.length || !G.lengths?.heroes?.[1] || G.trend?.days?.length !== 28 || !G.patch?.title)
+        fail("per-hero items, match length, trend or latest patch missing");
+    if(!snap.pro.recent[0].teams[0][0].nw)
+        fail("the pro match feed has no souls");
 
-    for(const id of ["pro-kpis", "pro-heroes", "build", "pro-items", "pro-duos", "pro-players", "pro-recent", "gen-heroes", "gen-items", "matchups", "caveats"]){
+    // 3. every page, drawn the way the browser draws it
+    const {makeContext, route} = await import(pathToFileURL(path.join(site, "deadlock/deadlock.js")));
+    const {makeClient} = await import(pathToFileURL(path.join(site, "deadlock/core.js")));
+    const {HELP} = await import(pathToFileURL(path.join(site, "deadlock/caveats.js")));
+    const ctx = makeContext(snap, makeClient({base: `http://127.0.0.1:${port}`}));
+    const pops = new Set();
+    const page = async (hash) => {
 
-        if((els[id]?.innerHTML || "").length < 100)
-            fail(`panel ${id} stayed empty`);
+        const r = await route(ctx, hash);
+        const html = typeof r.out === "string" ? r.out : "";
+        for(const m of html.matchAll(/data-pop="([^"]+)"/g))
+            pops.add(m[1]);
+        if(/undefined|NaN|\[object Object\]/.test(html.replace(/<[^>]*>/g, " ")))
+            fail(`${hash} shows undefined, NaN or an object`);
+        return {html, out: r.out, nav: r.nav};
 
-    }
+    };
+    const count = (html, re) => (html.match(re) || []).length;
+    const expect = (ok, msg) => ok || fail(msg);
 
-    if(!/Timing-driven/.test(els["gen-items"].innerHTML))
-        fail("the item table shows no timing tag");
+    const home = (await page("#/")).html;
+    expect(count(home, /class="tile/g) >= 4, "home: fewer than 4 meta tiles");
+    expect(/class="tier-row"/.test(home) && /class="mrow"/.test(home), "home: no tier rows or pro matches");
 
-    // 4. the player page, against the fake API (names and averages from the snapshot above)
-    for(const k of Object.keys(els))
-        delete els[k];
-    const realFetch = globalThis.__realFetch;
-    globalThis.fetch = (url, init) => (/snapshot/.test(url) ? Promise.resolve({ok: true, json: async () => snap}) : realFetch(url, init));
-    globalThis.location = {search: `?api=http://127.0.0.1:${port}&data=snapshot.json`};
-    await import(pathToFileURL(path.join(site, "deadlock/player.js")));
-    const pl = globalThis.__deadlockPlayer;
-    const ids = {"76561199010232691": 1049966963, "https://steamcommunity.com/profiles/76561199010232691/": 1049966963, "[U:1:1049966963]": 1049966963, "1049966963": 1049966963, "Hydration": null};
-    for(const [q, want] of Object.entries(ids))
-        if(pl.parseId(q) !== want)
-            fail(`parseId(${q}) gave ${pl.parseId(q)}`);
-    await new Promise((r) => setTimeout(r, 300));
-    await pl.search("Test Pro");
-    if(!/data-id="1049966963"/.test(els.results.innerHTML))
-        fail("search shows no result");
-    await pl.show(1049966963);
-    await new Promise((r) => setTimeout(r, 300));
-    for(const id of ["p-head", "p-kpis", "p-heroes", "p-lane", "p-perf", "p-matches", "p-mates", "p-enemies"]){
+    const heroes = (await page("#/heroes")).html;
+    expect(count(heroes, /<tr>/g) >= 30 && /class="tier tier-/.test(heroes), "heroes: table has no rows or tiers");
+    expect(/class="trend (up|down)"/.test(heroes), "heroes: no weekly trend arrows");
+    expect(/class="tier-row"/.test((await page("#/heroes?view=grid&rank=eternus")).html), "heroes: grid view is empty");
 
-        if((els[id]?.innerHTML || "").length < 60 || /class="empty"/.test(els[id].innerHTML))
-            fail(`player panel ${id} stayed empty`);
+    const hero = (await page("#/hero/test-hero-3")).html;
+    for(const [re, what] of [[/class="phase"/, "build phases"], [/class="skills"/, "skill order"], [/Items on Test Hero 3/, "items per hero"],
+        [/Hard against/, "matchups"], [/Win rate by rank/, "rank card"], [/class="spark/, "trend"], [/Recent changes/, "patch changes"], [/class="abil"/, "abilities"]])
+        expect(re.test(hero), `hero page: no ${what}`);
 
-    }
-    if(!/vs avg/.test(els["p-heroes"].innerHTML))
-        fail("hero table has no comparison with the average");
+    const items = (await page("#/items")).html;
+    expect(/data-pop="timing"/.test(items) && count(items, /<tr>/g) >= 50, "items: no rows or tags");
+    expect(/Heroes that buy it most/.test((await page("#/item/test-item-2")).html), "item page: no hero table");
+    expect(/class="mrow"/.test((await page("#/pro?c=dlns")).html), "pro: no matches");
+
+    const feed = (await page("#/matches")).html;
+    const matchId = feed.match(/href="#\/match\/(\d+)"/)?.[1];
+    expect(matchId, "matches: rows do not open a match");
+    expect(count((await page("#/matches?feed=top")).html, /class="mrow"/g) >= 5, "matches: the live Eternus feed is empty");
+
+    const match = (await page("#/match/" + matchId)).html;
+    expect(count(match, /class="prow"/g) === 12, "match: scoreboard does not have 12 players");
+    for(const [re, what] of [[/<svg class="souls"/, "souls graph"], [/class="iico/, "items"], [/td class="n best"/, "best marks"], [/class="buys"/, "build order"], [/Lanes at 9:00/, "lanes"], [/Objectives/, "objectives"]])
+        expect(re.test(match), `match: no ${what}`);
+    expect(/not available/.test((await page("#/match/1")).html), "match: a missing match shows no message");
+
+    expect((await page("#/players?q=76561199010232691")).out?.redirect === "#/player/1049966963", "players: a SteamID64 does not open the player");
+    expect((await page("#/players?q=Test Hero 2")).out?.redirect === "#/hero/test-hero-2", "players: a hero name does not open the hero");
+    expect(/href="#\/player\/1049966963"/.test((await page("#/players?q=Test Pro")).html), "players: search shows no result");
+    const player = (await page("#/player/1049966963")).html;
+    for(const [re, what] of [[/vs avg/, "comparison with the average"], [/Laning/, "lanes"], [/href="#\/match\/\d+"/, "match links"], [/Played with/, "mates"]])
+        expect(re.test(player), `player: no ${what}`);
+    expect(/Matches on/.test((await page("#/player/1049966963?hero=1&ms=kda&md=asc")).html), "player: hero filter does nothing");
+
+    const lb = (await page("#/leaderboard?region=Asia")).html;
+    expect(count(lb, /<td class="n pos">/g) === 100 && /href="#\/player\/1049966963"/.test(lb), "leaderboard: no rows or player links");
+    expect(/href="#\/hero\/test-hero-3"/.test((await page("#/patches")).html), "patches: hero names are not links");
+    expect(/Page not found/.test((await page("#/nope")).html), "an unknown page shows nothing");
+
+    for(const k of pops)
+        expect(HELP[k], `no explanation for the "${k}" popup`);
+    const index = fs.readFileSync(path.join(site, "deadlock/index.html"), "utf8");
+    expect(/id="view"/.test(index) && /id="pop"/.test(index) && !/id="caveats"/.test(index), "index.html: missing view or popup, or the old caveats list is back");
 
     if(!process.exitCode)
         console.log("deadlock smoke: ok");

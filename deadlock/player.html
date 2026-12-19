@@ -4,213 +4,26 @@
 <head>
 
     <meta charset="UTF-8">
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
 
     <title>Deadlock player lookup - Anemois's Website</title>
 
-    <link
-        rel="stylesheet"
-        href="../index.css"
-    >
+    <!-- The player lookup moved into the Deadlock page; old links land on the same player. -->
+    <script>
 
-    <link
-        rel="stylesheet"
-        href="./deadlock.css"
-    >
+        const id = new URLSearchParams(location.search).get("id");
+        location.replace("./index.html#/" + (id ? "player/" + encodeURIComponent(id) : "players"));
+
+    </script>
 
 </head>
 
 
 <body>
 
-    <div class="topbar">
-
-        <div class="nav">
-
-            <a href="../index.html">
-                Home
-            </a>
-
-            <a href="../about.html">
-                About
-            </a>
-
-            <a href="../projects.html">
-                Projects
-            </a>
-
-            <a href="./index.html" class="current">
-                Deadlock
-            </a>
-
-        </div>
-
-    </div>
-
-
-    <div class="funzone dl">
-
-        <div class="dl-head">
-
-            <div class="dl-subnav">
-                <a href="./index.html">Meta</a>
-                <a href="./player.html" class="on">Player lookup</a>
-            </div>
-
-            <h1>Player lookup</h1>
-
-            <form id="search" class="dl-search">
-
-                <input
-                    id="q"
-                    type="search"
-                    autocomplete="off"
-                    placeholder="Steam name, Steam ID or profile link"
-                    aria-label="Player to look up"
-                >
-
-                <button type="submit">Search</button>
-
-            </form>
-
-            <p class="dl-dim" id="status"></p>
-
-            <div id="results" class="dl-results"></div>
-
-        </div>
-
-
-        <section id="player" class="dl-section" hidden>
-
-            <div id="p-head" class="p-head"></div>
-
-            <div class="dl-section-head">
-
-                <div class="dl-seg" id="mode" role="tablist" aria-label="Which matches">
-
-                    <button data-k="ranked" aria-selected="true">Ranked</button>
-                    <button data-k="all">Ranked and unranked</button>
-
-                </div>
-
-                <div class="dl-seg" id="period" role="tablist" aria-label="Time range">
-
-                    <button data-k="30" aria-selected="true">30 days</button>
-                    <button data-k="90">90 days</button>
-                    <button data-k="0">All time</button>
-
-                </div>
-
-            </div>
-
-            <div class="dl-kpis" id="p-kpis"></div>
-
-            <div class="dl-card">
-
-                <h3>Heroes</h3>
-
-                <p class="dl-hint" id="p-heroes-note">
-                    Click a column to sort. "vs avg" compares with the average player on that hero
-                    in the same rank range this week. Click a hero to filter the match list.
-                </p>
-
-                <div class="dl-scroll">
-                    <table class="dl-tbl sortable" id="p-heroes"></table>
-                </div>
-
-            </div>
-
-            <div class="dl-grid2">
-
-                <div class="dl-card">
-
-                    <h3>Laning</h3>
-
-                    <p class="dl-hint">
-                        Lane results at 9:00, from the last 100 matches in range. A lane is won
-                        when your side of it has more souls than theirs.
-                    </p>
-
-                    <div id="p-lane"></div>
-
-                </div>
-
-                <div class="dl-card">
-
-                    <h3>Performance</h3>
-
-                    <p class="dl-hint">
-                        Per minute averages from the same matches, beside the average player on
-                        your heroes at your rank.
-                    </p>
-
-                    <div id="p-perf"></div>
-
-                </div>
-
-            </div>
-
-            <div class="dl-card">
-
-                <h3 id="p-matches-title">Matches</h3>
-
-                <div class="dl-scroll">
-                    <table class="dl-tbl sortable" id="p-matches"></table>
-                </div>
-
-            </div>
-
-            <div class="dl-grid2">
-
-                <div class="dl-card">
-
-                    <h3>Played with most</h3>
-
-                    <div id="p-mates"></div>
-
-                </div>
-
-                <div class="dl-card">
-
-                    <h3>Played against most</h3>
-
-                    <div id="p-enemies"></div>
-
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <details class="dl-card dl-log" id="log-box">
-
-            <summary>How this page gets its data</summary>
-
-            <p>
-                Everything is read live from the open
-                <a href="https://deadlock-api.com/">deadlock-api.com</a>
-                project when you look someone up: their match history, hero stats, rank, and the
-                detailed stats of their last 100 matches (lanes, damage, accuracy). Only matches
-                the API has stored count, so very recent games may be missing. Private and opted-out
-                accounts can't be found. Not affiliated with Valve.
-            </p>
-
-            <pre id="log"></pre>
-
-        </details>
-
-    </div>
-
-
-    <script
-        type="module"
-        src="./player.js"
-    ></script>
-
+    <p>
+        The player lookup moved to
+        <a href="./index.html#/players">the Deadlock page</a>.
+    </p>
 
 </body>
 

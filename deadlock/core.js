@@ -66,23 +66,48 @@ export function makeClient({ base = API, fetchImpl = globalThis.fetch, log = () 
 // ---------------------------------------------------------------- Assets
 // Item descriptions come as HTML with game markup: keep the words, cut to one short paragraph.
 function plainText(html) {
-    const t = String(html).replace(/<[^>]*>/g, " ").replace(/\{[^}]*\}/g, "").replace(/\s+/g, " ").trim();
+    const t = String(html).replace(/<[^>]*>/g, " ").replace(/\{[^}]*\}/g, "").replace(/\s+/g, " ").replace(/\s+([.,;:!?])/g, "$1").trim();
     return t.length > 220 ? t.slice(0, 217).replace(/\s\S*$/, "") + "…" : t;
 }
+
+// "Lady Geist" -> "lady-geist", "Mo & Krill" -> "mo-and-krill": the page's addresses.
+export function slug(name) {
+
+    return String(name).toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+}
+
+
+// Short plain words only: the asset list also holds localisation keys and long prose.
+const word = (t) => typeof t === "string" && /^[A-Za-z][A-Za-z '-]{1,22}$/.test(t);
+
 
 export async function fetchAssets(api) {
     const [heroes, items] = await Promise.all([
         api.get("/v1/assets/heroes"),
         api.get("/v1/assets/items"),
     ]);
+    // abilities by class name, for the hero pages' ability strip and skill order
+    const byClass = {};
+    for(const it of items) if(it.type === "ability" && it.class_name) byClass[it.class_name] = it;
     const H = {};
+    const AB = {};
     for(const h of heroes) {
         // Keep every hero, not only the "active" list: new heroes show up in ranked games
         // before the asset list marks them active. `active` decides who is in the hero picker.
+        const abilities = ["signature1", "signature2", "signature3", "signature4"].map((k) => byClass[h.items?.[k]]).filter(Boolean);
+        for(const a of abilities) AB[a.id] = { name: a.name, icon: a.image_webp || a.image || "", hero: h.id };
         H[h.id] = {
             name: h.name,
+            slug: slug(h.name),
             active: !!h.player_selectable && !h.disabled,
             icon: h.images?.icon_image_small_webp || h.images?.icon_image_small || h.images?.icon_hero_card_webp || "",
+            card: h.images?.icon_hero_card_webp || h.images?.icon_hero_card || "",
+            type: String(h.hero_type || "").replace(/^.*_/, "").toLowerCase(),
+            complexity: h.complexity ?? null,
+            tags: (h.tags || []).filter(word).slice(0, 4),
+            role: plainText(h.description?.role || ""),
+            abilities: abilities.map((a) => a.id),
         };
     }
     const I = {};
@@ -92,6 +117,7 @@ export async function fetchAssets(api) {
         if(it.type !== "upgrade" || !it.shopable || it.disabled || it.item_tier > 4 || /^upgrade_/.test(it.name)) continue;
         I[it.id] = {
             name: it.name,
+            slug: slug(it.name),
             slot: it.item_slot_type, // weapon | vitality | spirit
             tier: it.item_tier,
             cost: it.cost ?? null,
@@ -100,7 +126,7 @@ export async function fetchAssets(api) {
             icon: it.shop_image_small_webp || it.shop_image_small || it.image_webp || it.image || "",
         };
     }
-    return { heroes: H, items: I };
+    return { heroes: H, items: I, abilities: AB };
 }
 
 // ---------------------------------------------------------------- PRO match database
@@ -110,7 +136,7 @@ export async function fetchAssets(api) {
 
 // Queries are written out in full (no GraphQL variables), so they never depend on the
 // schema's internal type names. `literal` turns {a: {gte: 1}, b: ["x"]} into GraphQL text.
-function literal(v) {
+export function literal(v) {
     if(Array.isArray(v)) return "[" + v.map(literal).join(",") + "]";
     if(v && typeof v === "object") return "{" + Object.entries(v).map(([k, x]) => k + ":" + literal(x)).join(",") + "}";
     return JSON.stringify(v);
@@ -264,13 +290,14 @@ export function computePro(db, assets, dlnsPlayers, { minHeroGames = 5 } = {}) {
         .slice(0, 60);
 
     // Recent pro matches feed.
-    out.recent = matches.slice(0, 30).map((m) => ({
+    out.recent = matches.slice(0, 60).map((m) => ({
         id: m.id,
         t: m.t,
         d: m.d,
+        avg: m.avg,
         win: m.win,
         teams: ["Team0", "Team1"].map((tm) =>
-            m.p.filter((p) => p.tm === tm).map((p) => ({ h: p.h, a: p.a, e6: p.r >= ETERNUS_6, dl: dl.has(p.a), name: names[p.a] || null, k: p.k, de: p.de, as: p.as })),
+            m.p.filter((p) => p.tm === tm).map((p) => ({ h: p.h, a: p.a, e6: p.r >= ETERNUS_6, dl: dl.has(p.a), name: names[p.a] || null, k: p.k, de: p.de, as: p.as, nw: p.nw })),
         ),
     }));
 
@@ -481,6 +508,16 @@ export async function fetchGeneral(api, { days = 7, now = Math.floor(Date.now() 
     const hiCommon = { ...common, min_average_badge: 101 };
     const counters = await api.get("/v1/analytics/hero-counter-stats", { ...hiCommon, min_matches: 50 });
     const synergies = await api.get("/v1/analytics/hero-synergy-stats", { ...hiCommon, min_matches: 50 });
+    log("  items per hero");
+    const heroItems = await api.get("/v1/analytics/item-stats", { ...common, bucket: "hero" }).catch((e) => (log("  items per hero skipped: " + e.message), []));
+    log("  win rate by match length");
+    const lengths = [];
+    for(const [lo, hi] of LENGTHS)
+        lengths.push(await api.get("/v1/analytics/hero-stats", { ...common, min_duration_s: lo || undefined, max_duration_s: hi ?? undefined }).catch((e) => (log("  length skipped: " + e.message), [])));
+    log("  daily win rates, 4 weeks");
+    const daily = await api.get("/v1/analytics/hero-stats", { ...common, min_unix_timestamp: now - 28 * DAY, bucket: "start_time_day" }).catch((e) => (log("  daily skipped: " + e.message), []));
+    log("  patch notes");
+    const patches = await api.get("/v1/patches").catch((e) => (log("  patches skipped: " + e.message), []));
 
     // Fold avg-badge buckets into the rank groups.
     const groups = {};
@@ -528,7 +565,79 @@ export async function fetchGeneral(api, { days = 7, now = Math.floor(Date.now() 
         item_scale: totalItemGames,
         counters: counters.map((c) => ({ hero_id: c.hero_id, enemy_hero_id: c.enemy_hero_id, matches: c.matches_played, win_rate: c.wins / c.matches_played })),
         synergies: synergies.map((s) => ({ hero_id1: s.hero_id1, hero_id2: s.hero_id2, matches: s.matches_played, win_rate: s.wins / s.matches_played })),
+        hero_items: perHeroItems(heroItems, groups.all.heroes),
+        lengths: { bounds: LENGTHS, heroes: byLength(lengths) },
+        trend: dailyTrend(daily),
+        patch: latestPatch(patches),
     };
+}
+
+
+// Match length groups for "win rate by match length", in seconds: under 25, 25-35, 35-45, 45+ min.
+const LENGTHS = [[0, 1499], [1500, 2099], [2100, 2699], [2700, null]];
+
+
+// What each hero buys: [item_id, games, wins, avg buy s] for items at least 3% of its games buy.
+function perHeroItems(rows, heroes) {
+
+    const games = Object.fromEntries(heroes.map((h) => [h.hero_id, h.matches]));
+    const out = {};
+    for(const r of rows) {
+
+        const n = games[r.bucket];
+        if(!n || r.matches < n * 0.03)
+            continue;
+        (out[r.bucket] ||= []).push([r.item_id, r.matches, r.wins, Math.round(r.avg_buy_time_s || 0)]);
+
+    }
+    for(const list of Object.values(out))
+        list.sort((a, b) => b[1] - a[1]);
+    return out;
+
+}
+
+
+// Per hero: [wins, matches] in each match length group.
+function byLength(tables) {
+
+    const out = {};
+    tables.forEach((rows, i) => {
+
+        for(const r of rows) {
+
+            const a = (out[r.hero_id] ||= tables.map(() => [0, 0]));
+            a[i] = [r.wins, r.matches];
+
+        }
+
+    });
+    return out;
+
+}
+
+
+// Per hero, the last 28 days: { days: [day start unix...], heroes: {id: [[wins, matches] per day]} }.
+function dailyTrend(rows) {
+
+    // the bucket is the day's start, as unix seconds or as a date string
+    const day = (b) => (typeof b === "number" ? b : Math.floor(Date.parse(b) / 1000));
+    const days = [...new Set(rows.map((r) => day(r.bucket)))].filter(isFinite).sort((a, b) => a - b);
+    const at = Object.fromEntries(days.map((d, i) => [d, i]));
+    const heroes = {};
+    for(const r of rows)
+        if(at[day(r.bucket)] != null)
+            (heroes[r.hero_id] ||= days.map(() => [0, 0]))[at[day(r.bucket)]] = [r.wins, r.matches];
+    return { days, heroes };
+
+}
+
+
+// The newest patch post: title, date and its forum link.
+function latestPatch(list) {
+
+    const p = [...(list || [])].sort((a, b) => Date.parse(b.pub_date) - Date.parse(a.pub_date))[0];
+    return p ? { title: p.title, t: Math.floor(Date.parse(p.pub_date) / 1000), link: p.link } : null;
+
 }
 
 // From item-stats bucketed by buy minute: the win rate of buyers before and after the item's
