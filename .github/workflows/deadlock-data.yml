@@ -1,0 +1,41 @@
+# Pulls fresh Deadlock matches every hour for the Deadlock page (deadlock/).
+# It runs deadlock/compile.mjs and force-pushes the result to the "deadlock-data"
+# branch, which keeps a single commit, so main's history never grows from it.
+# The page reads snapshot.json from that branch through raw.githubusercontent.com.
+name: deadlock-data
+on:
+  schedule:
+    - cron: "7 * * * *"   # minute 7 of every hour (GitHub may start it a few minutes late)
+  workflow_dispatch: {}   # "Run workflow" button on the Actions tab
+permissions:
+  contents: write
+concurrency:
+  group: deadlock-data
+  cancel-in-progress: false
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore last hour's pro match database
+        run: |
+          mkdir -p deadlock/data
+          if git fetch --depth 1 origin deadlock-data 2>/dev/null; then
+            git show FETCH_HEAD:pro-db.json > deadlock/data/pro-db.json || rm -f deadlock/data/pro-db.json
+          fi
+      - name: Compile
+        run: node deadlock/compile.mjs
+      - name: Publish to the deadlock-data branch
+        run: |
+          out=$(mktemp -d)
+          cp deadlock/data/snapshot.json deadlock/data/pro-db.json "$out"/
+          cd "$out"
+          git init -q -b deadlock-data
+          git config user.name "deadlock-data bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -qm "Deadlock data $(date -u +%FT%TZ)"
+          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" deadlock-data
