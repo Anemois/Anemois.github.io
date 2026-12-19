@@ -280,7 +280,7 @@ import { FALLACIES, itemTags } from "./caveats.js";
     // The hourly snapshot on GitHub first (?h= changes each hour so no cache serves an old one),
     // then a local data/ folder (dev/deadlock/smoke.mjs, or a copy next to the page).
     const SOURCES = [
-        "https://raw.githubusercontent.com/Anemois/site/deadlock-data/snapshot.json?h=" + Math.floor(Date.now() / 3.6e6),
+        "https://raw.githubusercontent.com/Anemois/Anemois.github.io/deadlock-data/snapshot.json?h=" + Math.floor(Date.now() / 3.6e6),
         "./data/snapshot.json",
     ];
 

@@ -103,7 +103,7 @@ import { makeClient, fetchAssets, RANK_GROUPS } from "./core.js";
 
         // the hourly snapshot has the assets and this week's averages per hero and rank
         const sources = [
-            "https://raw.githubusercontent.com/Anemois/site/deadlock-data/snapshot.json?h=" + Math.floor(Date.now() / 3.6e6),
+            "https://raw.githubusercontent.com/Anemois/Anemois.github.io/deadlock-data/snapshot.json?h=" + Math.floor(Date.now() / 3.6e6),
             "./data/snapshot.json",
         ];
         for(const url of params.get("data") ? [params.get("data")] : sources) {
