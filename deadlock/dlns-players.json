@@ -1,0 +1,1224 @@
+{
+ "source": "Deadfrag player lists for Deadlock Night Shift NA and EU (all stages), read 2026-12-19. Deadfrag player ids equal Steam account ids (checked: DMB 1049966963 = SteamID64 76561199010232691 - 76561197960265728).",
+ "updated": "2026-12-19",
+ "players": [
+  {
+   "account_id": 298155885,
+   "name": "together",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 191
+  },
+  {
+   "account_id": 298305257,
+   "name": "Dimov",
+   "regions": [
+    "NA",
+    "EU"
+   ],
+   "dlns_matches": 179
+  },
+  {
+   "account_id": 1444662928,
+   "name": "Tas",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 178
+  },
+  {
+   "account_id": 1055638874,
+   "name": "saintmxsm",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 177
+  },
+  {
+   "account_id": 244109796,
+   "name": "JonJon",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 173
+  },
+  {
+   "account_id": 911856667,
+   "name": "obikym",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 173
+  },
+  {
+   "account_id": 87241154,
+   "name": "hoot",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 171
+  },
+  {
+   "account_id": 25821887,
+   "name": "Saiah",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 167
+  },
+  {
+   "account_id": 906011648,
+   "name": "sanya_sniper",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 165
+  },
+  {
+   "account_id": 984254212,
+   "name": "overseas",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 157
+  },
+  {
+   "account_id": 97533101,
+   "name": "Lystic",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 152
+  },
+  {
+   "account_id": 5278896,
+   "name": "empty dreams",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 149
+  },
+  {
+   "account_id": 1477660209,
+   "name": "League",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 136
+  },
+  {
+   "account_id": 1840902834,
+   "name": "oses",
+   "regions": [
+    "NA",
+    "EU"
+   ],
+   "dlns_matches": 134
+  },
+  {
+   "account_id": 35187362,
+   "name": "Zerggy",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 132
+  },
+  {
+   "account_id": 1049966963,
+   "name": "DMB",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 125
+  },
+  {
+   "account_id": 1676299122,
+   "name": "eidorian",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 123
+  },
+  {
+   "account_id": 344946432,
+   "name": "vraic",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 116
+  },
+  {
+   "account_id": 483770846,
+   "name": "cosmetical",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 115
+  },
+  {
+   "account_id": 114943410,
+   "name": "Lefaa",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 113
+  },
+  {
+   "account_id": 1871021649,
+   "name": "LOMEIN",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 110
+  },
+  {
+   "account_id": 108672673,
+   "name": "fishcake",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 110
+  },
+  {
+   "account_id": 1285605078,
+   "name": "Goober",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 109
+  },
+  {
+   "account_id": 1730032433,
+   "name": "Zeno",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 105
+  },
+  {
+   "account_id": 241312861,
+   "name": "Scout",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 103
+  },
+  {
+   "account_id": 1009703898,
+   "name": "Freemok",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 102
+  },
+  {
+   "account_id": 888853854,
+   "name": "ABL",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 99
+  },
+  {
+   "account_id": 407786402,
+   "name": "Reyache",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 95
+  },
+  {
+   "account_id": 136898005,
+   "name": "Irezumi",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 91
+  },
+  {
+   "account_id": 124540485,
+   "name": "arzo",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 90
+  },
+  {
+   "account_id": 39488687,
+   "name": "Hydration",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 88
+  },
+  {
+   "account_id": 399289886,
+   "name": "AVG",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 81
+  },
+  {
+   "account_id": 108710262,
+   "name": "dew",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 79
+  },
+  {
+   "account_id": 329035753,
+   "name": "Arctic",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 78
+  },
+  {
+   "account_id": 81662458,
+   "name": "Sharyk",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 69
+  },
+  {
+   "account_id": 192227354,
+   "name": "rocker",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 67
+  },
+  {
+   "account_id": 1045169707,
+   "name": "sai",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 63
+  },
+  {
+   "account_id": 225764206,
+   "name": "braeden",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 61
+  },
+  {
+   "account_id": 97506421,
+   "name": "gibz",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 58
+  },
+  {
+   "account_id": 1387549649,
+   "name": "LordNM",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 57
+  },
+  {
+   "account_id": 1186801441,
+   "name": "zxcbobi",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 57
+  },
+  {
+   "account_id": 59313281,
+   "name": "zirbzy",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 56
+  },
+  {
+   "account_id": 279125228,
+   "name": "rocaine",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 55
+  },
+  {
+   "account_id": 409056238,
+   "name": "saf",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 55
+  },
+  {
+   "account_id": 54151884,
+   "name": "tanner",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 54
+  },
+  {
+   "account_id": 1014484221,
+   "name": "Maht",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 53
+  },
+  {
+   "account_id": 281768392,
+   "name": "Kapten",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 51
+  },
+  {
+   "account_id": 1929248273,
+   "name": "Poppers",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 49
+  },
+  {
+   "account_id": 291902996,
+   "name": "aidanthedestroyer",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 49
+  },
+  {
+   "account_id": 323142724,
+   "name": "balaclava",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 48
+  },
+  {
+   "account_id": 277575628,
+   "name": "AVG (third account)",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 47
+  },
+  {
+   "account_id": 176115006,
+   "name": "POSHYPOP",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 43
+  },
+  {
+   "account_id": 1912069048,
+   "name": "Jamside",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 42
+  },
+  {
+   "account_id": 924812291,
+   "name": "Snakes",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 41
+  },
+  {
+   "account_id": 119264432,
+   "name": "flammab1e",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 41
+  },
+  {
+   "account_id": 244471627,
+   "name": "coolcheese",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 37
+  },
+  {
+   "account_id": 1062664388,
+   "name": "qult",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 34
+  },
+  {
+   "account_id": 271562520,
+   "name": "AVG (second account)",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 33
+  },
+  {
+   "account_id": 1902828658,
+   "name": "Erebus",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 30
+  },
+  {
+   "account_id": 139205933,
+   "name": "Stryde",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 30
+  },
+  {
+   "account_id": 308362270,
+   "name": "Konr",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 30
+  },
+  {
+   "account_id": 296965803,
+   "name": "Calculator",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 28
+  },
+  {
+   "account_id": 1822530191,
+   "name": "Rocaine (second account)",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 27
+  },
+  {
+   "account_id": 1871217631,
+   "name": "birdee",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 27
+  },
+  {
+   "account_id": 246214695,
+   "name": "fl0z",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 25
+  },
+  {
+   "account_id": 1053706881,
+   "name": "Division",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 24
+  },
+  {
+   "account_id": 112724001,
+   "name": "cantsaymeow",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 24
+  },
+  {
+   "account_id": 1080128109,
+   "name": "xenon",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 21
+  },
+  {
+   "account_id": 1682391475,
+   "name": "adofan11",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 19
+  },
+  {
+   "account_id": 108601750,
+   "name": "gfreek",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 19
+  },
+  {
+   "account_id": 278919272,
+   "name": "Parzelion",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 18
+  },
+  {
+   "account_id": 889536589,
+   "name": "venial",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 17
+  },
+  {
+   "account_id": 914913299,
+   "name": "Mayonese",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 17
+  },
+  {
+   "account_id": 912304652,
+   "name": "SURGERY",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 17
+  },
+  {
+   "account_id": 1090618511,
+   "name": "Rhino",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 15
+  },
+  {
+   "account_id": 85898225,
+   "name": "PUSHYPOP (second account)",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 15
+  },
+  {
+   "account_id": 1046192556,
+   "name": "w3aky",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 15
+  },
+  {
+   "account_id": 123819912,
+   "name": "Range (second account)",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 14
+  },
+  {
+   "account_id": 194833486,
+   "name": "Waige",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 14
+  },
+  {
+   "account_id": 400239835,
+   "name": "fargareko",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 14
+  },
+  {
+   "account_id": 1012333396,
+   "name": "ayano",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 14
+  },
+  {
+   "account_id": 1787356635,
+   "name": "MazaG",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 14
+  },
+  {
+   "account_id": 1255354474,
+   "name": "arzo (second account)",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 12
+  },
+  {
+   "account_id": 445350335,
+   "name": "SniperDL",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 11
+  },
+  {
+   "account_id": 322867138,
+   "name": "1Worst",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 11
+  },
+  {
+   "account_id": 1030320959,
+   "name": "LaroKashi",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 11
+  },
+  {
+   "account_id": 80488228,
+   "name": "Soyer",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 11
+  },
+  {
+   "account_id": 238401462,
+   "name": "Mxchinesa",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 11
+  },
+  {
+   "account_id": 1710092569,
+   "name": "eplifine",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 11
+  },
+  {
+   "account_id": 96763589,
+   "name": "blob",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 11
+  },
+  {
+   "account_id": 163819505,
+   "name": "Seer",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 11
+  },
+  {
+   "account_id": 1120368512,
+   "name": "KoF31n",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 11
+  },
+  {
+   "account_id": 130143991,
+   "name": "pyro",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 11
+  },
+  {
+   "account_id": 1591197043,
+   "name": "Geo",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 10
+  },
+  {
+   "account_id": 1841436897,
+   "name": "lordnm (second account)",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 10
+  },
+  {
+   "account_id": 91484677,
+   "name": "Lonaw",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 9
+  },
+  {
+   "account_id": 87624911,
+   "name": "Deathy",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 9
+  },
+  {
+   "account_id": 17403205,
+   "name": "wander",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 9
+  },
+  {
+   "account_id": 1742834852,
+   "name": "Shadovis",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 9
+  },
+  {
+   "account_id": 1825325343,
+   "name": "Benas",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 9
+  },
+  {
+   "account_id": 1673876903,
+   "name": "apacycle",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 9
+  },
+  {
+   "account_id": 836484910,
+   "name": "vegas",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 8
+  },
+  {
+   "account_id": 100464868,
+   "name": "Xera",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 8
+  },
+  {
+   "account_id": 185598645,
+   "name": "lorence",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 8
+  },
+  {
+   "account_id": 1049109681,
+   "name": "Bacas",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 7
+  },
+  {
+   "account_id": 1852579743,
+   "name": "FLAWLESS ELO SYSTEM",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 7
+  },
+  {
+   "account_id": 315794943,
+   "name": "mo",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 7
+  },
+  {
+   "account_id": 1068913860,
+   "name": "Range",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 6
+  },
+  {
+   "account_id": 1164034146,
+   "name": "Lomein (second account)",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 6
+  },
+  {
+   "account_id": 236574534,
+   "name": "High Priest of Labubustan",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 6
+  },
+  {
+   "account_id": 97652111,
+   "name": "reptilian",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 6
+  },
+  {
+   "account_id": 323196641,
+   "name": "bsqt",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 6
+  },
+  {
+   "account_id": 223305242,
+   "name": "oskito",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 6
+  },
+  {
+   "account_id": 1595498032,
+   "name": "Saiah (second account)",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 5
+  },
+  {
+   "account_id": 1141067246,
+   "name": "Rumplefartskin32",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 5
+  },
+  {
+   "account_id": 1395432137,
+   "name": "ACTSPKP",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 5
+  },
+  {
+   "account_id": 837629074,
+   "name": "LeviathanMVS",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 5
+  },
+  {
+   "account_id": 413364876,
+   "name": "Boger",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 5
+  },
+  {
+   "account_id": 123933607,
+   "name": "GenericEdBoi",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 5
+  },
+  {
+   "account_id": 440063011,
+   "name": "Dash",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 5
+  },
+  {
+   "account_id": 32639412,
+   "name": "KennKan",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 5
+  },
+  {
+   "account_id": 802747733,
+   "name": "yoru",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 5
+  },
+  {
+   "account_id": 752235508,
+   "name": "w3rk0m",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 5
+  },
+  {
+   "account_id": 864364265,
+   "name": "Will",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 5
+  },
+  {
+   "account_id": 969113214,
+   "name": "Dorian",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 5
+  },
+  {
+   "account_id": 1852114301,
+   "name": "Strenngth",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 4
+  },
+  {
+   "account_id": 1909622085,
+   "name": "rocker (second account)",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 4
+  },
+  {
+   "account_id": 1034123675,
+   "name": "hexxi",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 4
+  },
+  {
+   "account_id": 280308116,
+   "name": "basil",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 4
+  },
+  {
+   "account_id": 295164305,
+   "name": "masterof2k15",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 4
+  },
+  {
+   "account_id": 827206244,
+   "name": "ribobribo1770",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 4
+  },
+  {
+   "account_id": 313928930,
+   "name": "cik",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 4
+  },
+  {
+   "account_id": 302551575,
+   "name": "Douge",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 4
+  },
+  {
+   "account_id": 1745708053,
+   "name": "Fred The Finch",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 4
+  },
+  {
+   "account_id": 888327418,
+   "name": "Observer Noodles",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 4
+  },
+  {
+   "account_id": 1228433155,
+   "name": "Takuma",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 4
+  },
+  {
+   "account_id": 924889838,
+   "name": "weAppp",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 4
+  },
+  {
+   "account_id": 91885374,
+   "name": "Jodye Flacko",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 4
+  },
+  {
+   "account_id": 1868100596,
+   "name": "Phosphophyllite",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 3
+  },
+  {
+   "account_id": 883973468,
+   "name": "Goober (second account)",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 3
+  },
+  {
+   "account_id": 1026126614,
+   "name": "Arctic (second account)",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 3
+  },
+  {
+   "account_id": 44899168,
+   "name": "boostio",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 3
+  },
+  {
+   "account_id": 900993442,
+   "name": "Stryder",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 3
+  },
+  {
+   "account_id": 215398243,
+   "name": "HYPNO",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 3
+  },
+  {
+   "account_id": 1808067262,
+   "name": "Benas (second account)",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 3
+  },
+  {
+   "account_id": 82571600,
+   "name": "Jitizm12301",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 3
+  },
+  {
+   "account_id": 898514158,
+   "name": "blur",
+   "regions": [
+    "NA"
+   ],
+   "dlns_matches": 3
+  },
+  {
+   "account_id": 1694632809,
+   "name": "xenon (second account)",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 3
+  },
+  {
+   "account_id": 131256035,
+   "name": "xaNYA",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 3
+  },
+  {
+   "account_id": 1918261492,
+   "name": "мишка",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 3
+  },
+  {
+   "account_id": 276478676,
+   "name": "RaymanXgod",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 3
+  },
+  {
+   "account_id": 371621540,
+   "name": "Doi",
+   "regions": [
+    "EU"
+   ],
+   "dlns_matches": 3
+  }
+ ]
+}

@@ -1,0 +1,772 @@
+/* Deadlock page. Uses the site's look: dark cards (#141414, #374151 border,
+   15px corners), white text, gray notes and blanchedalmond for highlights. */
+
+.nav a.current {
+
+    color:blanchedalmond;
+
+}
+
+
+.funzone.dl {
+
+    padding-bottom:60px;
+
+}
+
+
+.dl h1,
+.dl h2,
+.dl h3 {
+
+    margin:0;
+
+}
+
+
+.dl h1 {
+
+    font-size:32px;
+
+}
+
+
+.dl h3 {
+
+    margin-bottom:8px;
+
+    font-size:18px;
+
+}
+
+
+.dl a {
+
+    color:blanchedalmond;
+
+}
+
+
+.dl-head {
+
+    margin-bottom:10px;
+
+}
+
+
+.dl-dim,
+.dl-hint,
+.dl .hint {
+
+    margin:6px 0 12px;
+
+    color:#888;
+
+    font-size:14px;
+
+}
+
+
+.dl .hint {
+
+    margin:12px 0 6px;
+
+    font-weight:normal;
+
+}
+
+
+.dl-section {
+
+    padding:20px 0;
+
+}
+
+
+#pro {
+
+    border-bottom:1px solid #374151;
+
+}
+
+
+.dl-section-head {
+
+    display:flex;
+
+    flex-wrap:wrap;
+
+    align-items:center;
+
+    justify-content:space-between;
+
+    gap:12px 20px;
+
+}
+
+
+/* ---------------- Cards and grids ---------------- */
+
+.dl-card {
+
+    min-width:0;
+
+    margin-bottom:24px;
+
+    padding:20px;
+
+    box-sizing:border-box;
+
+    background:#141414;
+
+    border:1px solid #374151;
+
+    border-radius:15px;
+
+}
+
+
+.dl-grid2 {
+
+    display:grid;
+
+    grid-template-columns:
+        minmax(0, 1.15fr)
+        minmax(0, 1fr);
+
+    gap:24px;
+
+}
+
+
+.dl-grid3 {
+
+    display:grid;
+
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+
+    gap:24px;
+
+}
+
+
+@media (max-width:900px) {
+
+    .dl-grid2,
+    .dl-grid3 {
+
+        grid-template-columns:minmax(0, 1fr);
+
+    }
+
+}
+
+
+.dl-kpis {
+
+    display:grid;
+
+    grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));
+
+    gap:12px;
+
+    margin-bottom:24px;
+
+}
+
+
+.dl .kpi {
+
+    padding:12px 16px;
+
+    background:#141414;
+
+    border:1px solid #374151;
+
+    border-radius:15px;
+
+}
+
+
+.dl .kpi b {
+
+    display:block;
+
+    font-size:26px;
+
+}
+
+
+.dl .kpi span {
+
+    color:#888;
+
+    font-size:13px;
+
+}
+
+
+/* ---------------- Controls ---------------- */
+
+.dl-seg {
+
+    display:inline-flex;
+
+    flex-wrap:wrap;
+
+    gap:4px;
+
+}
+
+
+.dl-seg button {
+
+    min-height:36px;
+
+    padding:6px 14px;
+
+    background:#232323;
+
+    border:1px solid #374151;
+
+    border-radius:8px;
+
+    color:#9ca3af;
+
+    font:14px Arial, Helvetica, sans-serif;
+
+    cursor:pointer;
+
+}
+
+
+.dl-seg button:hover {
+
+    color:white;
+
+}
+
+
+.dl-seg button[aria-selected="true"] {
+
+    border-color:white;
+
+    color:white;
+
+}
+
+
+.dl-seg.small {
+
+    margin:4px 0 12px;
+
+}
+
+
+.dl-sel {
+
+    display:inline-flex;
+
+    align-items:center;
+
+    gap:8px;
+
+    margin-bottom:8px;
+
+    color:#888;
+
+    font-size:14px;
+
+}
+
+
+.dl select {
+
+    min-height:36px;
+
+    padding:6px 10px;
+
+    background:#232323;
+
+    border:1px solid #374151;
+
+    border-radius:8px;
+
+    color:white;
+
+    font:14px Arial, Helvetica, sans-serif;
+
+}
+
+
+.dl button:focus-visible,
+.dl select:focus-visible,
+.dl tr:focus-visible {
+
+    outline:1px solid blanchedalmond;
+
+    outline-offset:2px;
+
+}
+
+
+/* ---------------- Tables and rows ---------------- */
+
+.dl-scroll {
+
+    overflow-x:auto;
+
+}
+
+
+.dl-tbl {
+
+    width:100%;
+
+    border-collapse:collapse;
+
+    font-size:14px;
+
+}
+
+
+.dl-tbl th {
+
+    padding:6px 8px;
+
+    border-bottom:1px solid #374151;
+
+    color:#888;
+
+    font-weight:normal;
+
+    font-size:13px;
+
+    text-align:left;
+
+    white-space:nowrap;
+
+}
+
+
+.dl-tbl td {
+
+    padding:6px 8px;
+
+    border-bottom:1px solid #232323;
+
+    white-space:nowrap;
+
+}
+
+
+.dl-tbl .n {
+
+    text-align:right;
+
+    font-variant-numeric:tabular-nums;
+
+}
+
+
+.dl-tbl tr.click {
+
+    cursor:pointer;
+
+}
+
+
+.dl-tbl tr.click:hover,
+.dl-tbl tr.on {
+
+    background:#232323;
+
+}
+
+
+.dl .hero {
+
+    display:flex;
+
+    align-items:center;
+
+    gap:8px;
+
+}
+
+
+.dl .hero img {
+
+    flex:none;
+
+    width:26px;
+
+    height:26px;
+
+    border-radius:6px;
+
+    background:#232323;
+
+    object-fit:cover;
+
+}
+
+
+.dl .bar {
+
+    position:relative;
+
+    display:inline-block;
+
+    width:80px;
+
+    height:6px;
+
+    margin-right:6px;
+
+    vertical-align:middle;
+
+    background:#232323;
+
+    border-radius:3px;
+
+}
+
+
+.dl .bar i {
+
+    position:absolute;
+
+    inset:0 auto 0 0;
+
+    background:blanchedalmond;
+
+    border-radius:3px;
+
+}
+
+
+.dl .up {
+
+    color:#86efac;
+
+}
+
+
+.dl .down {
+
+    color:#ff7185;
+
+}
+
+
+.dl .rows {
+
+    display:grid;
+
+    gap:8px;
+
+}
+
+
+.dl .row {
+
+    display:grid;
+
+    grid-template-columns:minmax(0, 1fr) auto;
+
+    align-items:center;
+
+    gap:8px;
+
+    font-size:14px;
+
+}
+
+
+.dl .row .lab {
+
+    display:flex;
+
+    align-items:center;
+
+    gap:8px;
+
+    overflow:hidden;
+
+}
+
+
+.dl .row .lab span {
+
+    overflow:hidden;
+
+    text-overflow:ellipsis;
+
+    white-space:nowrap;
+
+}
+
+
+.dl .row .lab img {
+
+    width:22px;
+
+    height:22px;
+
+    border-radius:5px;
+
+}
+
+
+.dl .row .val {
+
+    color:#888;
+
+    font-size:13px;
+
+    font-variant-numeric:tabular-nums;
+
+}
+
+
+.dl .track {
+
+    grid-column:1 / -1;
+
+    height:4px;
+
+    background:#232323;
+
+    border-radius:2px;
+
+}
+
+
+.dl .track i {
+
+    display:block;
+
+    height:100%;
+
+    background:blanchedalmond;
+
+    border-radius:2px;
+
+}
+
+
+/* item chips, edged in the item's shop colour */
+.dl .chips {
+
+    display:flex;
+
+    flex-wrap:wrap;
+
+    gap:6px;
+
+    margin:4px 0;
+
+}
+
+
+.dl .chip {
+
+    display:inline-flex;
+
+    align-items:center;
+
+    gap:6px;
+
+    padding:4px 8px;
+
+    background:#232323;
+
+    border-radius:6px;
+
+    font-size:13px;
+
+}
+
+
+.dl .chip img {
+
+    width:18px;
+
+    height:18px;
+
+}
+
+
+.dl .slot-weapon {
+
+    border-left:3px solid #e0a13c;
+
+}
+
+
+.dl .slot-vitality {
+
+    border-left:3px solid #74b85b;
+
+}
+
+
+.dl .slot-spirit {
+
+    border-left:3px solid #b07ad8;
+
+}
+
+
+/* ---------------- Match feed ---------------- */
+
+.dl-feed {
+
+    display:grid;
+
+    gap:8px;
+
+}
+
+
+.dl .match {
+
+    display:grid;
+
+    grid-template-columns:130px minmax(0, 1fr) minmax(0, 1fr);
+
+    align-items:center;
+
+    gap:10px;
+
+    padding:8px 10px;
+
+    background:#1b1b1b;
+
+    border-radius:8px;
+
+    font-size:13px;
+
+}
+
+
+.dl .match .t {
+
+    color:#888;
+
+}
+
+
+.dl .team {
+
+    display:flex;
+
+    flex-wrap:wrap;
+
+    gap:4px;
+
+}
+
+
+.dl .team.win {
+
+    padding-left:8px;
+
+    box-shadow:inset 3px 0 0 #86efac;
+
+}
+
+
+.dl .team img {
+
+    width:24px;
+
+    height:24px;
+
+    border-radius:5px;
+
+    opacity:0.7;
+
+}
+
+
+.dl .team img.pro {
+
+    opacity:1;
+
+    outline:2px solid blanchedalmond;
+
+}
+
+
+@media (max-width:600px) {
+
+    .dl .match {
+
+        grid-template-columns:minmax(0, 1fr);
+
+    }
+
+}
+
+
+.dl .tag {
+
+    margin-left:4px;
+
+    padding:1px 5px;
+
+    background:#232323;
+
+    border-radius:4px;
+
+    color:blanchedalmond;
+
+    font-size:11px;
+
+}
+
+
+.dl .empty {
+
+    color:#888;
+
+    font-size:14px;
+
+}
+
+
+.dl-log summary {
+
+    cursor:pointer;
+
+    color:#9ca3af;
+
+}
+
+
+.dl-log p {
+
+    color:#9ca3af;
+
+    font-size:14px;
+
+    line-height:1.5;
+
+}
+
+
+.dl-log pre {
+
+    max-height:240px;
+
+    overflow:auto;
+
+    color:#888;
+
+    font-size:12px;
+
+    white-space:pre-wrap;
+
+}

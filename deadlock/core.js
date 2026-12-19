@@ -1,0 +1,481 @@
+// Deadlock stats compiler core. Runs in the browser and in Node 18+ (plain ES module, no deps).
+// Data source: the open deadlock-api.com API (https://api.deadlock-api.com/docs).
+//
+// Two kinds of data:
+//  1. PRO match database: every recent match that had an Eternus 6 player in it (by the rank
+//     badge each player ENTERED the match with, `player_rank_initial_display_rank >= 116`) or a
+//     Deadlock Night Shift player (by Steam account id, see dlns-players.json). Full matches
+//     (all 12 players, their items) are stored, and every pro stat is computed from them here.
+//  2. GENERAL stats for all ranks, from the API's own aggregated analytics endpoints.
+
+export const API = "https://api.deadlock-api.com";
+export const ETERNUS_6 = 116; // badge = tier * 10 + subrank; Eternus is tier 11
+export const DAY = 86400;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------------------------------------------------------------- HTTP
+export function makeClient({ base = API, fetchImpl = globalThis.fetch, log = () => {}, apiKey } = {}) {
+    let calls = 0;
+    async function request(path, init = {}, tries = 5) {
+        const headers = { accept: "application/json", ...(init.headers || {}) };
+        if(apiKey) headers["X-API-Key"] = apiKey;
+        for(let i = 0; ; i++) {
+            calls++;
+            let res;
+            try {
+                res = await fetchImpl(base + path, { ...init, headers });
+            } catch(e) {
+                if(i >= tries) throw e;
+                await sleep(1000 * 2 ** i);
+                continue;
+            }
+            if(res.ok) return res.json();
+            // 429 = too many at once, 503 = queue full: wait and retry. 504 = query too heavy.
+            if((res.status === 429 || res.status === 503 || res.status >= 520) && i < tries) {
+                const ra = Number(res.headers.get("retry-after")) || 2 ** i;
+                log(`  ${res.status} on ${path.slice(0, 60)}… retrying in ${ra}s`);
+                await sleep(ra * 1000);
+                continue;
+            }
+            const body = await res.text().catch(() => "");
+            throw new Error(`HTTP ${res.status} for ${path}: ${body.slice(0, 300)}`);
+        }
+    }
+    const get = (path, params = {}) => {
+        const q = new URLSearchParams();
+        for(const [k, v] of Object.entries(params)) {
+            if(v === undefined || v === null || v === "") continue;
+            q.set(k, Array.isArray(v) ? v.join(",") : String(v));
+        }
+        const s = q.toString();
+        return request(path + (s ? "?" + s : ""));
+    };
+    const gql = async (query, variables = {}) => {
+        const r = await request("/v1/graphql", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ query, variables }),
+        });
+        if(r.errors?.length) throw new Error("GraphQL: " + r.errors.map((e) => e.message).join("; "));
+        return r.data;
+    };
+    return { get, gql, calls: () => calls };
+}
+
+// ---------------------------------------------------------------- Assets
+export async function fetchAssets(api) {
+    const [heroes, items] = await Promise.all([
+        api.get("/v1/assets/heroes", { only_active: true }),
+        api.get("/v1/assets/items"),
+    ]);
+    const H = {};
+    for(const h of heroes) {
+        if(!h.player_selectable || h.disabled || h.in_development) continue;
+        H[h.id] = {
+            name: h.name,
+            icon: h.images?.icon_image_small_webp || h.images?.icon_image_small || h.images?.icon_hero_card_webp || "",
+        };
+    }
+    const I = {};
+    for(const it of items) {
+        if(it.type !== "upgrade") continue;
+        I[it.id] = {
+            name: it.name,
+            slot: it.item_slot_type, // weapon | vitality | spirit
+            tier: it.item_tier,
+            cost: it.cost ?? null,
+            icon: it.shop_image_small_webp || it.shop_image_small || it.image_webp || it.image || "",
+        };
+    }
+    return { heroes: H, items: I };
+}
+
+// ---------------------------------------------------------------- PRO match database
+// db = { matches: { [match_id]: Match }, cursor: {e6, dlns} }
+// Match = { id, t (start unix), d (duration s), avg (average badge), win ("Team0"/"Team1"),
+//           p: [{a account, h hero, tm team, w won, k, de, as, nw, r entry badge, u [[item_id, buy_s, sold_s]]}] }
+
+// Queries are written out in full (no GraphQL variables), so they never depend on the
+// schema's internal type names. `literal` turns {a: {gte: 1}, b: ["x"]} into GraphQL text.
+function literal(v) {
+    if(Array.isArray(v)) return "[" + v.map(literal).join(",") + "]";
+    if(v && typeof v === "object") return "{" + Object.entries(v).map(([k, x]) => k + ":" + literal(x)).join(",") + "}";
+    return JSON.stringify(v);
+}
+
+const discoverQuery = (where, n) => `{
+    match_players(where: ${literal(where)}, order_by: MATCH_ID, order_direction: ASC, limit: ${n}) {
+        match_id account_id start_time
+    }
+}`;
+
+const fullQuery = (ids) => `{
+    matches(where: {match_id: {in: ${literal(ids)}}}, limit: ${ids.length}) {
+        match_id start_time duration_s average_badge winning_team match_mode
+        players {
+            account_id team hero_id won kills deaths assists net_worth player_rank_initial_display_rank
+            upgrades { item_id game_time_s sold_time_s }
+        }
+    }
+}`;
+
+async function discover(api, where, sinceMatchId, log, label) {
+    const ids = new Set();
+    let cursor = sinceMatchId || 0;
+    const PAGE = 2000;
+    for(let page = 0; page < 60; page++) {
+        const w = { ...where, match_id: { gt: cursor } };
+        const d = await api.gql(discoverQuery(w, PAGE));
+        const rows = d.match_players || [];
+        for(const r of rows) {
+            ids.add(r.match_id);
+            if(r.match_id > cursor) cursor = r.match_id;
+        }
+        log(`  ${label}: page ${page + 1}, ${rows.length} player rows, ${ids.size} matches so far`);
+        if(rows.length < PAGE) break;
+    }
+    return { ids: [...ids], cursor };
+}
+
+export async function updateProDb(api, db, { dlnsIds, days = 7, now = Math.floor(Date.now() / 1000), log = () => {} }) {
+    db.matches ||= {};
+    db.cursor ||= {};
+    const since = now - days * DAY;
+    const base = { match_mode: { eq: "Ranked" }, start_time: { gte: since } };
+
+    const e6 = await discover(api, { ...base, player_rank_initial_display_rank: { gte: ETERNUS_6 } }, db.cursor.e6, log, "Eternus 6");
+    // account_id IN is cheap on the API side (player_match_stats is keyed by account); chunk it anyway.
+    let dl = { ids: [], cursor: db.cursor.dlns || 0 };
+    for(let i = 0; i < dlnsIds.length; i += 200) {
+        const part = await discover(api, { ...base, account_id: { in: dlnsIds.slice(i, i + 200) } }, db.cursor.dlns, log, "DLNS");
+        dl.ids.push(...part.ids);
+        dl.cursor = Math.max(dl.cursor, part.cursor);
+    }
+    const dlSet = new Set(dlnsIds);
+    const isPro = (p) => (p.player_rank_initial_display_rank ?? 0) >= ETERNUS_6 || dlSet.has(p.account_id);
+    const want = [...new Set([...e6.ids, ...dl.ids])].filter((id) => !db.matches[id]);
+    log(`  ${want.length} new pro matches to download`);
+
+    for(let i = 0; i < want.length; i += 50) {
+        const chunk = want.slice(i, i + 50);
+        const d = await api.gql(fullQuery(chunk));
+        for(const m of d.matches || []) db.matches[m.match_id] = packMatch(m, isPro);
+        if(i % 500 === 0 || i + 50 >= want.length) log(`  downloaded ${Math.min(i + 50, want.length)}/${want.length}`);
+    }
+    // Only move cursors once the downloads are stored, so a crash re-reads the same window.
+    db.cursor.e6 = Math.max(db.cursor.e6 || 0, e6.cursor);
+    db.cursor.dlns = Math.max(db.cursor.dlns || 0, dl.cursor);
+    // Drop matches older than the window.
+    for(const [id, m] of Object.entries(db.matches)) if(m.t < since) delete db.matches[id];
+    db.updated = now;
+    return { added: want.length, total: Object.keys(db.matches).length };
+}
+
+// Item purchases are kept only for pro players (the only rows the build stats read), which keeps
+// the database small; the other players keep hero, team, result and K/D/A.
+export function packMatch(m, keepItems = () => true) {
+    return {
+        id: m.match_id,
+        t: m.start_time,
+        d: m.duration_s,
+        avg: m.average_badge ?? null,
+        win: m.winning_team,
+        p: (m.players || []).map((p) => ({
+            a: p.account_id,
+            h: p.hero_id,
+            tm: p.team,
+            w: !!p.won,
+            k: p.kills ?? 0,
+            de: p.deaths ?? 0,
+            as: p.assists ?? 0,
+            nw: p.net_worth ?? 0,
+            r: p.player_rank_initial_display_rank ?? 0,
+            u: keepItems(p) ? (p.upgrades || []).map((u) => [u.item_id, u.game_time_s ?? 0, u.sold_time_s ?? 0]) : [],
+        })),
+    };
+}
+
+// ---------------------------------------------------------------- PRO stats (computed here)
+export const COHORTS = {
+    e6: { label: "Eternus 6", test: (p) => p.r >= ETERNUS_6 },
+    dlns: { label: "DLNS players", test: (p, dl) => dl.has(p.a) },
+    pro: { label: "All pro (Eternus 6 or DLNS)", test: (p, dl) => p.r >= ETERNUS_6 || dl.has(p.a) },
+};
+
+export function computePro(db, assets, dlnsPlayers, { minHeroGames = 5 } = {}) {
+    const dl = new Set(dlnsPlayers.map((p) => p.account_id));
+    const names = Object.fromEntries(dlnsPlayers.map((p) => [p.account_id, p.name]));
+    const matches = Object.values(db.matches || {}).sort((a, b) => b.t - a.t);
+    const out = { cohorts: {} };
+
+    for(const [key, c] of Object.entries(COHORTS)) {
+        const rows = [];
+        const ms = new Set();
+        const accounts = new Set();
+        for(const m of matches)
+            for(const p of m.p)
+                if(c.test(p, dl)) {
+                    rows.push([m, p]);
+                    ms.add(m.id);
+                    accounts.add(p.a);
+                }
+        out.cohorts[key] = {
+            label: c.label,
+            matches: ms.size,
+            player_games: rows.length,
+            players: accounts.size,
+            heroes: heroTable(rows, assets),
+            builds: buildTables(rows, assets, minHeroGames),
+            items: itemTable(rows, assets),
+            duos: duoTable(matches, (p) => c.test(p, dl), assets),
+        };
+    }
+
+    // Leaderboard of pro accounts seen in the window.
+    const acc = new Map();
+    for(const m of matches)
+        for(const p of m.p) {
+            const isE6 = p.r >= ETERNUS_6;
+            const isDl = dl.has(p.a);
+            if(!isE6 && !isDl) continue;
+            let a = acc.get(p.a);
+            if(!a) acc.set(p.a, (a = { account_id: p.a, name: names[p.a] || null, dlns: isDl, e6: false, games: 0, wins: 0, heroes: {} }));
+            a.e6 ||= isE6;
+            a.games++;
+            a.wins += p.w ? 1 : 0;
+            a.heroes[p.h] = (a.heroes[p.h] || 0) + 1;
+        }
+    out.players = [...acc.values()]
+        .map((a) => ({ ...a, heroes: Object.entries(a.heroes).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([h, n]) => [+h, n]) }))
+        .sort((x, y) => y.games - x.games)
+        .slice(0, 60);
+
+    // Recent pro matches feed.
+    out.recent = matches.slice(0, 30).map((m) => ({
+        id: m.id,
+        t: m.t,
+        d: m.d,
+        win: m.win,
+        teams: ["Team0", "Team1"].map((tm) =>
+            m.p.filter((p) => p.tm === tm).map((p) => ({ h: p.h, a: p.a, e6: p.r >= ETERNUS_6, dl: dl.has(p.a), name: names[p.a] || null, k: p.k, de: p.de, as: p.as })),
+        ),
+    }));
+
+    const ts = matches.map((m) => m.t);
+    out.window = { from: ts.length ? Math.min(...ts) : null, to: ts.length ? Math.max(...ts) : null, matches: matches.length };
+    return out;
+}
+
+function heroTable(rows, assets) {
+    const by = {};
+    let games = 0;
+    for(const [, p] of rows) {
+        const s = (by[p.h] ||= { hero_id: p.h, games: 0, wins: 0, k: 0, de: 0, as: 0, nw: 0 });
+        s.games++;
+        s.wins += p.w ? 1 : 0;
+        s.k += p.k;
+        s.de += p.de;
+        s.as += p.as;
+        s.nw += p.nw;
+        games++;
+    }
+    return Object.values(by)
+        .filter((s) => assets.heroes[s.hero_id])
+        .map((s) => ({
+            hero_id: s.hero_id,
+            games: s.games,
+            wins: s.wins,
+            win_rate: s.wins / s.games,
+            pick_share: s.games / games, // share of all cohort picks
+            kda: (s.k + s.as) / Math.max(1, s.de),
+            avg_nw: Math.round(s.nw / s.games),
+        }))
+        .sort((a, b) => b.games - a.games);
+}
+
+function itemTable(rows, assets) {
+    const by = {};
+    for(const [, p] of rows) {
+        const seen = new Set();
+        for(const [id] of p.u) {
+            if(seen.has(id) || !assets.items[id]) continue;
+            seen.add(id);
+            const s = (by[id] ||= { item_id: id, games: 0, wins: 0 });
+            s.games++;
+            s.wins += p.w ? 1 : 0;
+        }
+    }
+    const n = rows.length || 1;
+    return Object.values(by)
+        .map((s) => ({ ...s, win_rate: s.wins / s.games, buy_rate: s.games / n }))
+        .sort((a, b) => b.games - a.games)
+        .slice(0, 60);
+}
+
+// Per hero: most bought items (with buy rate, win rate, median buy time) and the most common
+// opening (first 3 distinct buys) and final core (the 6 priciest items still held at the end).
+function buildTables(rows, assets, minHeroGames) {
+    const per = {};
+    for(const [, p] of rows) (per[p.h] ||= []).push(p);
+    const out = {};
+    for(const [h, ps] of Object.entries(per)) {
+        if(ps.length < minHeroGames || !assets.heroes[h]) continue;
+        const items = {};
+        const openings = {};
+        const cores = {};
+        for(const p of ps) {
+            const buys = p.u.filter(([id]) => assets.items[id]).sort((a, b) => a[1] - b[1]);
+            const seen = new Set();
+            for(const [id, t] of buys) {
+                if(seen.has(id)) continue;
+                seen.add(id);
+                const s = (items[id] ||= { item_id: id, games: 0, wins: 0, times: [] });
+                s.games++;
+                s.wins += p.w ? 1 : 0;
+                s.times.push(t);
+            }
+            const open = [...new Set(buys.map(([id]) => id))].slice(0, 3);
+            if(open.length === 3) bump(openings, open.join("-"), p.w);
+            const held = buys.filter(([, , sold]) => !sold).map(([id]) => id);
+            const core = [...new Set(held)]
+                .sort((a, b) => (assets.items[b].cost || 0) - (assets.items[a].cost || 0))
+                .slice(0, 6)
+                .sort((a, b) => a - b);
+            if(core.length >= 4) bump(cores, core.join("-"), p.w);
+        }
+        out[h] = {
+            games: ps.length,
+            items: Object.values(items)
+                .map((s) => ({ item_id: s.item_id, games: s.games, buy_rate: s.games / ps.length, win_rate: s.wins / s.games, buy_s: median(s.times) }))
+                .sort((a, b) => b.games - a.games)
+                .slice(0, 16),
+            openings: topCombos(openings, 3),
+            cores: topCombos(cores, 3),
+        };
+    }
+    return out;
+}
+
+function bump(map, key, won) {
+    const s = (map[key] ||= { games: 0, wins: 0 });
+    s.games++;
+    s.wins += won ? 1 : 0;
+}
+function topCombos(map, n) {
+    return Object.entries(map)
+        .map(([k, s]) => ({ items: k.split("-").map(Number), games: s.games, win_rate: s.wins / s.games }))
+        .sort((a, b) => b.games - a.games)
+        .slice(0, n);
+}
+function median(a) {
+    if(!a.length) return null;
+    const s = [...a].sort((x, y) => x - y);
+    return s[Math.floor(s.length / 2)];
+}
+
+// Hero pairs that cohort players picked on the same team.
+function duoTable(matches, isCohort, assets) {
+    const by = {};
+    for(const m of matches)
+        for(const tm of ["Team0", "Team1"]) {
+            const team = m.p.filter((p) => p.tm === tm);
+            if(!team.some(isCohort)) continue;
+            const hs = [...new Set(team.map((p) => p.h))].filter((h) => assets.heroes[h]).sort((a, b) => a - b);
+            const won = team[0]?.w;
+            for(let i = 0; i < hs.length; i++) for(let j = i + 1; j < hs.length; j++) bump(by, hs[i] + "-" + hs[j], won);
+        }
+    return Object.entries(by)
+        .filter(([, s]) => s.games >= 4)
+        .map(([k, s]) => ({ heroes: k.split("-").map(Number), games: s.games, win_rate: s.wins / s.games }))
+        .sort((a, b) => b.games - a.games)
+        .slice(0, 20);
+}
+
+// ---------------------------------------------------------------- GENERAL (all ranks)
+// Rank groups for the general section: badge ranges (tier*10+subrank).
+export const RANK_GROUPS = [
+    { key: "all", label: "All ranks", min: 0, max: 116 },
+    { key: "low", label: "Initiate to Ritualist", min: 11, max: 66 },
+    { key: "mid", label: "Emissary to Phantom", min: 71, max: 96 },
+    { key: "high", label: "Ascendant", min: 101, max: 106 },
+    { key: "eternus", label: "Eternus", min: 111, max: 116 },
+];
+
+export async function fetchGeneral(api, { days = 7, now = Math.floor(Date.now() / 1000), log = () => {} } = {}) {
+    const since = now - days * DAY;
+    const common = { min_unix_timestamp: since, game_mode: "normal", match_mode: "ranked" };
+
+    log("  hero stats by rank");
+    const heroRows = await api.get("/v1/analytics/hero-stats", { ...common, bucket: "avg_badge" });
+    log("  hero bans");
+    const bans = await api.get("/v1/analytics/hero-ban-stats", common).catch((e) => (log("  bans skipped: " + e.message), []));
+    log("  items");
+    const items = await api.get("/v1/analytics/item-stats", common);
+    log("  counters and synergies (Ascendant+ lobbies)");
+    const hiCommon = { ...common, min_average_badge: 101 };
+    const counters = await api.get("/v1/analytics/hero-counter-stats", { ...hiCommon, min_matches: 50 });
+    const synergies = await api.get("/v1/analytics/hero-synergy-stats", { ...hiCommon, min_matches: 50 });
+
+    // Fold avg-badge buckets into the rank groups.
+    const groups = {};
+    for(const g of RANK_GROUPS) groups[g.key] = { ...g, heroes: {}, matches: 0 };
+    const bucketMatches = {};
+    for(const r of heroRows) {
+        bucketMatches[r.bucket] = Math.max(bucketMatches[r.bucket] || 0, r.matches_per_bucket || 0);
+        for(const g of RANK_GROUPS) {
+            if(g.key !== "all" && (r.bucket < g.min || r.bucket > g.max)) continue;
+            const s = (groups[g.key].heroes[r.hero_id] ||= { hero_id: r.hero_id, wins: 0, matches: 0, k: 0, d: 0, a: 0 });
+            s.wins += r.wins;
+            s.matches += r.matches;
+            s.k += r.total_kills;
+            s.d += r.total_deaths;
+            s.a += r.total_assists;
+        }
+    }
+    for(const g of RANK_GROUPS) {
+        // matches_per_bucket = player-hero rows in that bucket (12 per match).
+        let rows = 0;
+        for(const [b, n] of Object.entries(bucketMatches)) if(g.key === "all" || (b >= g.min && b <= g.max)) rows += n;
+        groups[g.key].player_rows = rows;
+        groups[g.key].heroes = Object.values(groups[g.key].heroes)
+            .map((s) => ({ hero_id: s.hero_id, matches: s.matches, wins: s.wins, win_rate: s.wins / s.matches, pick_rate: rows ? (s.matches * 12) / rows : null, kda: (s.k + s.a) / Math.max(1, s.d) }))
+            .sort((a, b) => b.win_rate - a.win_rate);
+    }
+
+    const totalItemGames = Math.max(1, ...items.map((i) => i.matches || 0));
+    return {
+        window: { from: since, to: now, days },
+        groups,
+        bans: bans.map((b) => ({ hero_id: b.hero_id, bans: b.bans, matches: b.matches, ban_rate: b.matches ? b.bans / b.matches : null })),
+        items: items.map((i) => ({ item_id: i.item_id, matches: i.matches, wins: i.wins, win_rate: i.matches ? i.wins / i.matches : null, avg_buy_s: i.avg_buy_time_s })),
+        item_scale: totalItemGames,
+        counters: counters.map((c) => ({ hero_id: c.hero_id, enemy_hero_id: c.enemy_hero_id, matches: c.matches_played, win_rate: c.wins / c.matches_played })),
+        synergies: synergies.map((s) => ({ hero_id1: s.hero_id1, hero_id2: s.hero_id2, matches: s.matches_played, win_rate: s.wins / s.matches_played })),
+    };
+}
+
+// ---------------------------------------------------------------- One full run
+export async function buildSnapshot({ api, db, dlns, proDays = 7, generalDays = 7, log = () => {} }) {
+    const t0 = Date.now();
+    log("Assets");
+    const assets = await fetchAssets(api);
+    log("Pro match database");
+    const upd = await updateProDb(api, db, { dlnsIds: dlns.players.map((p) => p.account_id), days: proDays, log });
+    log("Pro stats");
+    const pro = computePro(db, assets, dlns.players);
+    log("General stats");
+    const general = await fetchGeneral(api, { days: generalDays, log });
+    return {
+        version: 1,
+        generated_at: Math.floor(Date.now() / 1000),
+        took_s: Math.round((Date.now() - t0) / 1000),
+        api_calls: api.calls(),
+        source: "deadlock-api.com",
+        pro_days: proDays,
+        db: upd,
+        assets,
+        pro,
+        general,
+    };
+}
