@@ -1,7 +1,8 @@
 # Pulls fresh Deadlock matches every hour for the Deadlock page (deadlock/).
 # It runs deadlock/compile.mjs and force-pushes the result to the "deadlock-data"
 # branch, which keeps a single commit, so main's history never grows from it.
-# The page reads snapshot.json from that branch through raw.githubusercontent.com.
+# The page reads snapshot.json from that branch through raw.githubusercontent.com; pro/
+# holds the pro match database, one file per week (deadlock/store.js).
 name: deadlock-data
 on:
   schedule:
@@ -27,19 +28,25 @@ jobs:
         run: |
           mkdir -p deadlock/data
           if git fetch --depth 1 origin deadlock-data 2>/dev/null; then
-            git show FETCH_HEAD:pro-db.json.gz > deadlock/data/pro-db.json.gz || rm -f deadlock/data/pro-db.json.gz
-            # the first run after the switch to a zipped database still finds the plain one
-            [ -s deadlock/data/pro-db.json.gz ] || git show FETCH_HEAD:pro-db.json > deadlock/data/pro-db.json || rm -f deadlock/data/pro-db.json
+            # the weekly files (pro/); the first run after the switch still finds the single old file
+            git archive FETCH_HEAD pro 2>/dev/null | tar -x -C deadlock/data ||
+              git show FETCH_HEAD:pro-db.json.gz > deadlock/data/pro-db.json.gz ||
+              git show FETCH_HEAD:pro-db.json > deadlock/data/pro-db.json || true
           fi
       - name: Compile
         run: node deadlock/compile.mjs
       - name: Publish to the deadlock-data branch
+        # One commit with no parent, so the branch never grows. It is built in this checkout,
+        # which already holds the last run's files, so the push only uploads the files that
+        # changed (the snapshot and this week's pro file), not the whole database again.
+        env:
+          GIT_AUTHOR_NAME: deadlock-data bot
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: deadlock-data bot
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: |
-          out=$(mktemp -d)
-          cp deadlock/data/snapshot.json deadlock/data/pro-db.json.gz "$out"/
-          cd "$out"
-          git init -q -b deadlock-data
-          git config user.name "deadlock-data bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add . && git commit -qm "Deadlock data $(date -u +%FT%TZ)"
-          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" deadlock-data
+          export GIT_INDEX_FILE="$RUNNER_TEMP/deadlock-data.index"
+          rm -f "$GIT_INDEX_FILE"
+          git --work-tree=deadlock/data add snapshot.json pro
+          commit=$(git commit-tree "$(git write-tree)" -m "Deadlock data $(date -u +%FT%TZ)")
+          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$commit:refs/heads/deadlock-data"

@@ -39,6 +39,9 @@ or turns out wrong.
 8. (Dec 20) "switch the icons to the ones on this page? https://deadlock.wiki/Items".
 9. (Dec 20) "no need for ranked ranked+standerd. Just make a dropdown of ranked,
    standard, streetbrawl, and all".
+10. (Dec 20) "now the data is just in a humongus json file right? can you make it so that you
+   will store it in an efficient way (database?) with some efficient algorithm for store and
+   keep?"
 
 ## What they need (the standing requirements)
 
@@ -103,6 +106,7 @@ What each screen shows, so the player page can be checked against it:
 | Pro data kept only one week. | Database pruned to 7 days. | Keeps 90 days (backfilled a slice per run, stored gzipped); pro page has range tabs. |
 | Item icons were plain glyphs. | Used the API's small icons. | Wiki card art, looked up by the hourly job, with the API icon as fallback. |
 | Some wiki icons were the wrong picture. | Guessed `<Item>.png`; a few items share that name with a stat page, and the Items page uses `<Item> (item).png`. | Take the file names from the Items page's own image list (`itemsPageFiles`). |
+| The pro database was one file, rewritten and re-uploaded whole every run (about 9 MB zipped at 90 days). | One JSON object per match, and the publish step started a fresh repo each time. | `store.js`: one columnar file per week (about half the zipped size), only changed weeks rewritten, old weeks dropped as whole files; publish builds the commit in the checkout so unchanged files aren't uploaded again. The page's snapshot was left as is: it reaches the browser gzipped (about 230 KB). |
 | Mode tabs said All / Ranked / Unranked and left out street brawl. | Mirrored the API's match_mode, not the modes players pick. | One dropdown: All, Ranked, Standard, Street Brawl (`modeOf` in player.js); brawl games are scored against brawl players, all ranks. |
 
 ## Dec 20 round: checked against the screenshots

@@ -40,8 +40,26 @@ try {
             fail(r.stderr);
         if(run === "second" && !/Done: 0 new/.test(last))
             fail("the hourly update downloaded matches again");
+        // the pro store: the first run writes every week, an hourly run only the weeks that changed
+        const store = r.stdout.match(/Pro store: (\d+) weeks, (\d+) rewritten/);
+        if(!store || Number(store[1]) < 8 || (run === "second" && Number(store[2]) > 2))
+            fail(`pro store: ${store?.[0] || "no summary"} (expected 8+ weeks, at most 2 rewritten on the hourly run)`);
 
     }
+
+    // the weekly files give back exactly the matches that went in, and an old single-file database moves over
+    const {encodeWeek, decodeWeek, loadStore, saveStore} = await import(pathToFileURL(path.join(site, "deadlock/store.js")));
+    const kept = await loadStore(out);
+    const sample = Object.values(kept.db.matches).sort((x, y) => x.id - y.id).slice(0, 300);
+    if(!sample.length || JSON.stringify(decodeWeek(JSON.parse(JSON.stringify(encodeWeek(sample))))) !== JSON.stringify(sample))
+        fail("pro store: a week does not decode to the matches that were stored");
+    const old = fs.mkdtempSync(path.join(os.tmpdir(), "deadlock-old-"));
+    fs.writeFileSync(path.join(old, "pro-db.json"), JSON.stringify(kept.db));
+    const moved = await loadStore(old);
+    await saveStore(old, moved.db, moved);
+    if(Object.keys((await loadStore(old)).db.matches).length !== Object.keys(kept.db.matches).length)
+        fail("pro store: the old pro-db.json was not moved into weekly files");
+    fs.rmSync(old, {recursive: true, force: true});
 
     const snap = JSON.parse(fs.readFileSync(path.join(out, "snapshot.json"), "utf8"));
     for(const k of ["e6", "dlns", "pro"]){
