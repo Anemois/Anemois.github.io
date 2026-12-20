@@ -153,7 +153,8 @@ across recent games ("Mistakes that repeat"), each linking to the game where it 
 Objectives card lists each objective with the heroes up on each side when it fell, and "What decided
 it" notes a Mid Boss the other team let go without a fight while not outnumbered. A death where the player
 already held the souls for their next item is flagged as "Died with an item's souls unspent" (no soul cost;
-the estimate only errs low), and late big items say whether the souls were in hand or went elsewhere.
+the estimate only errs low), and late big items say whether the souls were in hand or went elsewhere. A lead "not used" must be 4k and
+5% of the trailing team's souls, since the game's comeback bonus works in percent.
 
 ## Checklist before handing over
 

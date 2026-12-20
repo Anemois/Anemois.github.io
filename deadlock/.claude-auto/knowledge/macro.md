@@ -43,7 +43,16 @@ fights" better option, the "dead when the objective fell" better option.
 - Unsecured souls secure up to 75% faster for the team that is behind (was 50%). Source:
   deadlock.wiki "Unsecured Souls", patch of 2026-11-26 (current).
 
-Used by: the wording of the "lead not used" note.
+Used by: the wording of the "lead not used" note, and (hour 3) its size: a lead counts only at
+4k+ and 5%+ of the trailing team's souls (deadlock.wiki Comeback: the trailing team's bonus scales
+with the gap in percent, up to +28.5% at a 20% gap, first 3k ignored). The 5% is the site's own
+line, a quarter of the way to the full bonus.
+
+Real data (pro database on the data branch, 8,600 matches, checked 2026-12-20): the median
+winner's end lead was 23.7k at 10-15 min, 44.8k at 20-25, 35.9k at 30-35, 25.6k at 40-45 min;
+as a share of the loser's souls 45% early, 18% at 30-35, 9% at 40-45. Winners were behind at the
+end in 3% of 30-35 min games, 7.5% of 35-40, 12% of 40-45, 18% of 45+ (late base fights swing
+games). So a flat 4k is a real edge at 10 minutes and noise at 35.
 
 ## Fights (my own model, stated as a rule of the site)
 

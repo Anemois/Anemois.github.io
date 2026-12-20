@@ -1,6 +1,6 @@
 // The analysis on one match's page: what decided the match, and each player's costliest macro
 // mistakes. analysis.js does the reading; this file only draws it.
-import { SURE, LEAD_HELD, OBJ_SOULS } from "./analysis.js";
+import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS } from "./analysis.js";
 import { esc, short, num, mmss, img, TEAMS, card, stat, help } from "./ui.js";
 
 
@@ -52,7 +52,7 @@ export function decidedCard(A) {
         stat(`${A.fightsWon[won].won} / ${A.fightsWon[1 - won].won}`, "Fights won", `${A.fightsWon[won].converted} / ${A.fightsWon[1 - won].converted} turned into objectives`) +
         stat(A.objectives.filter((o) => o.by === won && !o.boss).length + " / " + A.objectives.filter((o) => o.by !== won && !o.boss).length, "Objectives taken", `${esc(TEAMS[won])} / ${esc(TEAMS[1 - won])}`) +
         `</div>`;
-    const idle = A.idle.map((x) => `<li><span class="t${x.team}">${esc(TEAMS[x.team])}</span> led by ${LEAD_HELD / 1000}k+ from ${mmss(x.from)} to ${mmss(x.to)}, up to ${short(x.peak)}, and took no objective. ` +
+    const idle = A.idle.map((x) => `<li><span class="t${x.team}">${esc(TEAMS[x.team])}</span> led by ${LEAD_HELD / 1000}k+ (${LEAD_SHARE * 100}%+ of the other team's souls) from ${mmss(x.from)} to ${mmss(x.to)}, up to ${short(x.peak)}, and took no objective. ` +
         `<span class="dl-dim">Push side waves into their Guardians or Walkers while ahead: a lead you don't use shrinks, because kills on your team are worth more to the side that is behind.</span> ${sureTag("likely")}</li>`).join("");
     // a team that kept winning fights without taking anything after them
     const unconverted = [0, 1].filter((t) => A.fightsWon[t].won >= 3 && A.fightsWon[t].converted <= A.fightsWon[t].won / 3).map((t) =>

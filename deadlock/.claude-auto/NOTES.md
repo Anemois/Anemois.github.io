@@ -142,6 +142,9 @@ Done:
 - Late-items rule no longer claims "the souls waited unspent" without evidence: it now checks
   whether the player held each item's price at its usual time ("already held the souls") or
   spent on other items first. Any death, lane or farm mistake still points back to those.
+- "Lead not used" now needs 4k+ and 5%+ of the trailing team's souls (a flat 4k late in a game is
+  under 2% of a team's souls). Pro data behind it in knowledge/macro.md. Smoke: early 5k noted,
+  late 5k not, late 10k noted (there was no test for this note before).
 - Inline item icon in a facts line is text height (`.mist .facts > .iico`).
 - Smoke: unspent found / not when short / not when an item was bought just before / not without
   a later buy / not in a won fight / shown on the page; late items tell the two causes apart.
@@ -163,8 +166,9 @@ Not checked:
 Next:
 1. Use the pro database for item timing baselines by hero from real pro games (buy-time
    percentiles), so "Big items later than usual" can say how far into the pro spread a buy fell.
-2. Comeback bonus: when calling a lead "not used" or a game "thrown", compare net-worth gap in %
-   (wiki: bonus grows to +28.5% at a 20% gap) rather than a flat 4k.
+2. Done in hour 3 for "lead not used" (4k and 5% of the trailing team's souls). Still flat: the
+   player page's thrown/turned games (10k) and the comeback note (3k, matches the wiki's ignored
+   part). Consider % there too.
 3. Failed Walker push (3+ deaths near a lost fight with nothing taken), base siege rules.
 4. Wouks farming guide (N0nXHDbgTU4) if a summary appears; ask Anemois for transcripts of
    Lomein / Average videos if they want those specifically.

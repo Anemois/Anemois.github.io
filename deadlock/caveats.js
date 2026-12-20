@@ -96,7 +96,7 @@ export const HELP = {
     },
     turn: {
         title: "Turning point",
-        text: "The stretch between two soul samples (usually 3 minutes apart, or two of them) where the winning team gained the most souls on the other. Kills there are grouped into fights: deaths no more than 20 seconds apart. A fight is won by the side that lost two fewer heroes, and turned into an objective when the winners take one within 90 seconds. A lead counts as unused when a team stayed 4,000 or more souls ahead for 5 minutes and took no objective.",
+        text: "The stretch between two soul samples (usually 3 minutes apart, or two of them) where the winning team gained the most souls on the other. Kills there are grouped into fights: deaths no more than 20 seconds apart. A fight is won by the side that lost two fewer heroes, and turned into an objective when the winners take one within 90 seconds. A lead counts as unused when a team stayed 4,000 or more souls ahead, and at least 5% of the other team's souls, for 5 minutes and took no objective. The share matters late: the game's comeback souls grow with the gap in percent, and in 8,600 recent pro matches the typical winner ended 23k to 45k ahead (by game length), so a 4k gap at 35 minutes is under 2% of a team's souls.",
         instead: "Sure means the stretch holds almost half of the winner's whole gain; Possible means the game was won in many small steps.",
     },
     mistakes: {

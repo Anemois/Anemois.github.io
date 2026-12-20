@@ -259,6 +259,21 @@ try {
         {itemCost: (id) => (id >= 10 ? 3200 : 1600), itemTime: (h, id) => (id === 10 ? 1000 : id === 11 ? 1100 : null)}).players.find((x) => x.slot === 3).mistakes.find((m) => m.key === "items");
     const waited = lateBuys([]), spent = lateBuys(Array.from({length: 8}, (_, k) => ({item_id: 20 + k, game_time_s: 300 + k * 60})));
     expect(waited && /already held the souls/.test(waited.better) && spent && /other items first/.test(spent.better), `analysis: late items don't tell waiting souls from other buys ${waited?.better} / ${spent?.better}`);
+    // a lead not used: 4k+ and 5%+ of the trailing team's souls, held 5 minutes with no objective.
+    // Team 0 leads by `gap` souls from `from` to `to` (seconds), nobody dies, nothing falls.
+    const leadGame = (gap, from, to) => analyseMatch({duration_s: 2700, winning_team: 0, objectives: [], mid_boss: [],
+        players: Array.from({length: 12}, (_, j) => ({player_slot: j + 1, team: j < 6 ? 0 : 1, hero_id: j + 1, death_details: [],
+            stats: Array.from({length: 15}, (_, k) => {
+
+                const t = (k + 1) * 180;
+                return {time_stamp_s: t, net_worth: t * 14 + (j < 6 && t >= from && t <= to ? gap / 6 : 0)};
+
+            })}))});
+    // at 9:00-15:00 each team holds about 45k-76k: 5k is 6%+ of it
+    expect(leadGame(5000, 540, 900).idle.length === 1, "analysis: an early 5k lead held 5 minutes is not noted");
+    // at 30:00-36:00 each team holds about 150k-180k: 5k is under 5%, 10k is over
+    expect(!leadGame(5000, 1800, 2160).idle.length, "analysis: a 5k lead late in the game counts as a lead not used");
+    expect(leadGame(10000, 1800, 2160).idle.length === 1, "analysis: a 10k lead late in the game is not noted");
     // the same reading over a player's recent lobbies: slot 7's lone death comes back every game
     const {recurring} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
     const lob = made.players.map((p) => ({...p, account_id: 500 + p.player_slot, death_details: JSON.parse(JSON.stringify(p.death_details))}));

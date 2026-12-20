@@ -7,7 +7,8 @@ const FIGHT_GAP = 20; // deaths this many seconds apart belong to one fight
 const OBJ_GRACE = 20; // an objective lost this soon after a respawn still fell while the player was away
 const CONVERT = 90; // an objective taken this soon after a won fight was taken off the back of it
 const LANE_END = 540; // 9:00, when lanes are judged (as deadlock-api's own tracker does)
-export const LEAD_HELD = 4000; // a lead this big ...
+export const LEAD_HELD = 4000; // a lead this big, and ...
+export const LEAD_SHARE = 0.05; // ... this share of the trailing team's souls (comeback souls scale with the gap in %), ...
 const LEAD_FOR = 300; // ... held this long without taking an objective is a lead not used
 const BOSS_FIGHT = [40, 10]; // a death this many seconds before or after a Mid Boss kill means it was fought over
 const TRADE = 60; // an objective the other team took this close to a Mid Boss kill makes it a trade
@@ -206,7 +207,14 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
 
     // the souls lead of the hidden king side at every sample time
     const times = [...new Set(players.flatMap((p) => p.stats.map((s) => s.time_stamp_s)))].filter((t) => t <= dur).sort((a, b) => a - b);
-    const lead = [[0, 0], ...times.map((t) => [t, players.reduce((n, p) => n + (p.team === 0 ? 1 : -1) * valueAt(p.stats, t), 0)])];
+    // each entry: [time, lead, the trailing team's souls]
+    const lead = [[0, 0, 0], ...times.map((t) => {
+
+        const sum = (team) => players.filter((p) => p.team === team).reduce((n, p) => n + valueAt(p.stats, t), 0);
+        const a = sum(0), b = sum(1);
+        return [t, a - b, Math.min(a, b)];
+
+    })];
     const lobbyRate = (t) => median(players.map((p) => rateAt(p.stats, t))) || 0;
 
     // a won fight is converted when the winners take an objective (Mid Boss included) right after
@@ -302,7 +310,9 @@ function teamStory(lead, won, fights, objectives, dur) {
         let start = null;
         for(let i = 0; i <= lead.length; i++) {
 
-            const ahead = i < lead.length && s * lead[i][1] >= LEAD_HELD;
+            // a lead is judged against the trailing team's souls too: 4k is a real edge at 10 minutes
+            // and under 2% of a team's souls at 35 (the game's comeback bonus works in % of the gap)
+            const ahead = i < lead.length && s * lead[i][1] >= Math.max(LEAD_HELD, LEAD_SHARE * lead[i][2]);
             if(ahead && start == null)
                 start = lead[i][0];
             if(!ahead && start != null) {
