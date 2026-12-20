@@ -43,3 +43,8 @@ To read next (none reachable or not tried yet):
 | AverageJonas builds on Mobalytics (melee Shiv, spirit ult Haze) | 2025-09-20/21 | 2026-12-20 (hour 5) | Marked outdated by the site. Haze: farm in lane, jungle between waves after 5:00 without losing troopers, gank when the ult is up, fight only with it up. Old patch; used for nothing. |
 | BoostRoom midgame macro blog | 2026-02-28 | 2026-12-20 (hour 5) | No author, no pro cited; Mid Boss respawn 7 min, 4-2 split. Not used. |
 | Valve's match metadata format (SteamDatabase GameTracking-Deadlock, citadel_gcmessages_common.proto) | current | 2026-12-20 (hour 5) | Authoritative field list: knowledge/match-data.md. |
+| Metro, The BIGGEST Macro Mistakes In Deadlock, kmpRSlo3cOM | 2025-05-29 | 2026-12-20 (hour 6) | Page metadata only (no transcript, no chapters); OLD PATCH. Not used. |
+| Metro part 2 again via LunaNotes (bjPveO-_Pgs) | mid 2026 or earlier | 2026-12-20 (hour 6) | Same content as hour 2; confirms Urn rule by 10% net worth and base at 35-40k or 3 Rejuvenators. |
+| Deathy, Hero Difficulty Tierlist (aNAsSJ_jpzQ), via youtubesummary | unknown | 2026-12-20 (hour 6) | No macro content. |
+| AverageJonas, Deadlock for Dummies 2025 (recapio) | 2025 | 2026-12-20 (hour 6) | Page empty (recapio closed). Not readable. |
+| Unread leads: "Oversimplifying Deadlock's Macro in 13 Minutes" jBjivpEDRKc, "The REAL Way To Get Ahead" 3Cta_ITcDlY | ? | 2026-12-20 (hour 6) | YouTube refused the web fetch (Google "sorry" page); no summaries found. |

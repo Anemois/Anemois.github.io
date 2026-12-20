@@ -144,3 +144,18 @@ and item, 1,714 pro matches that week) against the API's all-rank average buy ti
   and "Mistakes that repeat" use with the match's average badge. Street brawl and matches
   without a badge keep the all-rank time. Still a mean, not a median: the API gives no buy-time
   spread per hero, so the 150 s threshold stays.
+
+
+## Spike times on real pro games, and what missing sell times do (real data, hour 6)
+
+Source: the pro database on the deadlock-data branch, 12,765 matches (Eternus 6 / DLNS games to
+2026-12-20, the patch of that time). A "4.8k spike" is the first time a player's items in one shop
+category add up to 4,800 souls, counted the same way as the pro build path (core.js spikeTimes).
+
+- Median spike times for all pro player-games: weapon 10:25 (21,025 games reach it), spirit
+  11:52, vitality 13:58.
+- The player page has buy times but no sell times. Counting without sells gives the same spike
+  time in 83% (weapon) to 91% (spirit) of games; when it differs, it is a median 1 to 2 minutes
+  sooner. Medians move about 15 s sooner over all heroes; per hero the weapon median moves between
+  70 s sooner and 16 s later (39 heroes with 50+ games). So the Builds tab treats a minute either
+  way as on time, and says the player's times may read slightly soon.

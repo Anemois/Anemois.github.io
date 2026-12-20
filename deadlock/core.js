@@ -556,11 +556,15 @@ function buildTables(rows, assets, minHeroGames) {
 }
 
 // When one game's buys reach 4.8k souls held in a category, and the first 6.4k item.
-// Approximate: an upgrade's component may still be listed, which counts it twice.
-function spikeTimes(buys, assets) {
+// Approximate: an upgrade's component may still be listed, which counts it twice. buys are
+// [item_id, s, sold_s]; the player page has no sell times, which moves the median about 15 s
+// sooner on real pro games (up to about a minute for some heroes).
+export function spikeTimes(buys, assets) {
     const events = [];
     for(const [id, t, sold] of buys) {
         const it = assets.items[id];
+        if(!it)
+            continue;
         events.push([t, it.slot, it.cost || 0]);
         if(sold) events.push([sold, it.slot, -(it.cost || 0)]);
     }
@@ -568,6 +572,7 @@ function spikeTimes(buys, assets) {
     const held = { weapon: 0, vitality: 0, spirit: 0 };
     const out = { weapon: null, vitality: null, spirit: null, t4: null };
     for(const [t, slot, c] of events) {
+        if(!(slot in held)) continue;
         held[slot] += c;
         if(out[slot] == null && held[slot] >= 4800) out[slot] = t;
         if(out.t4 == null && c >= 6400) out.t4 = t;

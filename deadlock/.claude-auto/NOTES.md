@@ -265,3 +265,40 @@ Next:
 3. damage_matrix: what kind of damage killed a player, for the defensive-item idea.
 4. Pro guides: keep looking for Average/Lomein text; try Deathy's newer uploads via summary
    pages reachable by web fetch.
+
+## 2026-12-20, hour 6 (19:12 UTC)
+
+Done:
+- Player page Builds tab (`#/player/<id>?tab=builds`), the deadlocklabs tab lessons.md still
+  listed as missing. Per hero (the picked one, else the three most played with 3+ games):
+  - 4.8k weapon / vitality / spirit spike times vs the pro build's (on time within a minute).
+  - Items in a quarter of the games or more, in buy order: games bought vs the typical share on
+    the hero, the player's median buy time, the average at each game's own rank group (big items;
+    all ranks for cheaper ones), and the pros' time. No win rates (who is ahead decides them).
+  - "Most pros buy, you rarely do": pro path items in under a fifth of the games (5+ games).
+  - `heroBuild` in playerstats.js (pure), `buildsTab` in playerviews.js, "?" builds popup.
+    core.js `spikeTimes` exported (skips unknown items) so both sides count spikes the same way.
+- Checked on 12,765 real pro matches that missing sell times barely move spike times (medians
+  ~15 s sooner): knowledge/economy.md. Pro median spikes: weapon 10:25, spirit 11:52, vitality 13:58.
+- Analysis tab "Item timing" now uses each game's rank group for big items, like the match page.
+- Smoke: heroBuild order, shares, per-game rank baseline, ability points ignored, spikes, pro
+  items missing / not named under 5 games; the Builds tab draws. Browser check: 19 pages x 4
+  widths pass; looked at the Builds screenshots at 390 and 1440 px (all five columns fit at 390).
+- Pro guides: YouTube still refuses (also through web fetch now: Google "sorry" page). Only old
+  Metro and beginner videos had summaries; nothing new for knowledge beyond confirmations
+  (sources.md). Unread: jBjivpEDRKc, 3Cta_ITcDlY.
+
+Videos covered (add): kmpRSlo3cOM (metadata only), aNAsSJ_jpzQ (no macro).
+
+Not checked:
+- Whether real players' upgrades list consumed components; it would count some items twice in
+  the build list (pros' builds have the same approximation).
+- Real player data in the Builds tab (mock items are random, so the mock lists look noisy).
+
+Next:
+1. Still the biggest gap: real match timelines. Anemois needs to merge claude-auto and run the
+   data job; then run real.mjs and retune (see hour 5 "Next").
+2. Builds tab: opening order (first three buys) vs the pros' openings; per-item "bought in wins
+   vs losses" only if shown with the who-is-ahead caveat, probably not.
+3. Awards (deadlocklabs has them) on the match page: best farmer, most objective damage, etc.
+4. Pro guides: try Deathy's late-2026 uploads by title via search results that link summary pages.

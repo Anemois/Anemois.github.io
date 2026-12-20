@@ -5,7 +5,7 @@
 import { RANK_GROUPS, literal } from "./core.js";
 import { esc, pct, num, day, href, img, rankImg, rankName, tabs, card, empty } from "./ui.js";
 import { analyse, distsByHero, isBrawl } from "./playerstats.js";
-import { overviewTab, heroesTab, performanceTab, laningTab, analysisTab, economyTab } from "./playerviews.js";
+import { overviewTab, heroesTab, performanceTab, laningTab, analysisTab, economyTab, buildsTab } from "./playerviews.js";
 
 
 const STEAM64 = 76561197960265728n;
@@ -13,7 +13,7 @@ const DETAIL_LIMIT = 100; // detailed games read per player
 const LOBBY_LIMIT = 50; // of those, the newest ones read with all twelve players
 const TABS = [
     { k: "overview", label: "Overview" }, { k: "heroes", label: "Heroes" }, { k: "performance", label: "Performance" },
-    { k: "laning", label: "Laning" }, { k: "analysis", label: "Analysis" }, { k: "economy", label: "Economy" },
+    { k: "laning", label: "Laning" }, { k: "analysis", label: "Analysis" }, { k: "economy", label: "Economy" }, { k: "builds", label: "Builds" },
 ];
 const MODES = [{ k: "all", label: "All modes" }, { k: "ranked", label: "Ranked" }, { k: "standard", label: "Standard" }, { k: "streetbrawl", label: "Street Brawl" }];
 const RANGE_TABS = [{ k: "20", label: "Last 20" }, { k: "50", label: "Last 50" }, { k: "all", label: "Last 100" }];
@@ -225,7 +225,7 @@ export async function playerView(ctx, idText, q) {
         picker + `<span class="count"><b>${A.scored.length}</b> of ${all.length} games scored</span></div>`;
 
     const env = { ctx, S, L, P, A, rows, hist, link, id, heroPick };
-    const draw = { overview: overviewTab, heroes: heroesTab, performance: performanceTab, laning: laningTab, analysis: analysisTab, economy: economyTab }[tab];
+    const draw = { overview: overviewTab, heroes: heroesTab, performance: performanceTab, laning: laningTab, analysis: analysisTab, economy: economyTab, builds: buildsTab }[tab];
     const body = rows.length ? await draw(env) : empty("No games match these filters.");
     return head + nav + filters + body + (tab === "overview" ? peopleCard(P) : "");
 

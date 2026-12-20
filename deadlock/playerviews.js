@@ -1,7 +1,7 @@
 // The tabs of a player's page. Each takes the loaded and analysed player (see player.js) and
 // returns HTML. Every number sits next to what a typical player of the same hero does.
-import { esc, pct, num, short, mmss, day, href, img, rankImg, rankName, tone, card, empty, sortTable, help, LANES } from "./ui.js";
-import { lanes, deathsAndSwings, economy, verdict, avg, isBrawl } from "./playerstats.js";
+import { esc, pct, num, short, mmss, day, href, img, itemImg, rankImg, rankName, tone, card, empty, sortTable, help, LANES } from "./ui.js";
+import { lanes, deathsAndSwings, economy, verdict, avg, isBrawl, heroBuild, BUILD_EVEN_S } from "./playerstats.js";
 import { recurring } from "./analysis.js";
 import { itemTimeAt } from "./core.js";
 
@@ -419,7 +419,8 @@ export async function laningTab({ L, A }) {
 export async function analysisTab({ S, L, A, P, rows, id }) {
 
     const items = S.general.hero_items || {};
-    const typicalTime = (hero, item) => items[hero]?.find((x) => x[0] === item)?.[3] ?? null;
+    // big items against the game's own rank group (pros buy them minutes sooner than average), the rest against all ranks
+    const typicalTime = (hero, item, badge) => itemTimeAt(S.general, hero, item, badge) || items[hero]?.find((x) => x[0] === item)?.[3] || null;
     const D = deathsAndSwings(A, typicalTime);
     const lever = D.lever;
     const leverCard = lever
@@ -435,7 +436,7 @@ export async function analysisTab({ S, L, A, P, rows, id }) {
         tile("Souls lost to death", num(D.soulsLost), D.soulsLostShare != null ? `per game · ${pct(D.soulsLostShare, 0)} of your souls` : "per game"),
     ], [
         nm ? callout("bad", "Your nightmare", `${esc(L.H(nm.hero_id).name)}: ${nm.kills} kills on you in ${nm.games} games`, Math.min(100, (nm.kills / Math.max(1, D.deathCount)) * 300), img(L.H(nm.hero_id).icon, "")) : "",
-        D.itemDiff != null ? callout(D.itemDiff <= 0 ? "good" : "bad", "Item timing", `Items ${dec(Math.abs(D.itemDiff) / 60)} min ${D.itemDiff <= 0 ? "earlier" : "later"} than typical on the same hero`, 50 - Math.max(-50, Math.min(50, D.itemDiff / 6)), D.itemDiff <= 0 ? "▲" : "▼") : "",
+        D.itemDiff != null ? callout(D.itemDiff <= 0 ? "good" : "bad", "Item timing", `Items ${dec(Math.abs(D.itemDiff) / 60)} min ${D.itemDiff <= 0 ? "earlier" : "later"} than typical on the same hero and rank`, 50 - Math.max(-50, Math.min(50, D.itemDiff / 6)), D.itemDiff <= 0 ? "▲" : "▼") : "",
         callout("hero", "Deadliest stretch", deadliest(D), null, "⌚"),
     ]);
     return top + repeatCard(L, S, P, rows, id) + `<div class="dl-cols even">${deathTimes(D)}${killersCard(L, A)}</div>`;
@@ -563,5 +564,92 @@ function farmByHero(L, A) {
         { k: "l", label: "Lost / game", n: 1, get: (x) => x.lost, fmt: (x) => num(x.lost) },
     ];
     return card("Souls by hero", sortTable({ cols, rows, sort: "g", dir: "desc", rowAttr: (x) => `data-href="${href("hero/" + L.H(x.h).slug)}" class="click"`, cls: "compact" }));
+
+}
+
+
+// ------------------------------------------------------------ builds tab
+
+// What the player buys on each hero and when, against players of the same hero at each game's
+// rank and against the pro build. The picked hero, else the three most played (3+ games).
+export async function buildsTab({ S, L, rows, heroPick }) {
+
+    const by = {};
+    for(const r of rows)
+        (by[r.hero_id] ||= []).push(r);
+    const heroes = heroPick != null
+        ? [heroPick].filter((h) => by[h])
+        : Object.keys(by).map(Number).filter((h) => by[h].length >= 3).sort((a, b) => by[b].length - by[a].length).slice(0, 3);
+    if(!heroes.length)
+        return empty("Three or more games on a hero are needed to read a build.");
+    return heroes.map((h) => buildCard(S, L, h, by[h])).join("");
+
+}
+
+
+// "1:20 sooner" / "on time" / "2:05 later" against a baseline, coloured.
+function gap(d) {
+
+    if(d == null)
+        return "";
+    if(Math.abs(d) < BUILD_EVEN_S)
+        return `<small class="gap">on time</small>`;
+    return `<small class="gap ${d < 0 ? "up" : "down"}">${mmss(Math.abs(d))} ${d < 0 ? "sooner" : "later"}</small>`;
+
+}
+
+
+function buildCard(S, L, hero, games) {
+
+    const G = S.general || {};
+    const all = G.groups?.all?.heroes?.find((x) => x.hero_id === hero);
+    const typical = G.hero_items?.[hero] || [];
+    const pro = S.pro?.cohorts?.pro?.builds?.[hero];
+    const proItem = (id) => pro?.items?.find((i) => i.item_id === id);
+    const B = heroBuild(games, {
+        assets: S.assets,
+        // big items at the game's rank group; cheaper ones (and unknown ranks) against all ranks
+        timeAt: (id, badge) => itemTimeAt(G, hero, id, badge) || typical.find((x) => x[0] === id)?.[3] || null,
+        // hero_items lists items in 3% of the hero's games and up, so a missing one is under 3%
+        share: (id) => (all?.matches && typical.length ? (typical.find((x) => x[0] === id)?.[1] || 0) / all.matches : null),
+        proPath: pro?.path || [],
+    });
+    const name = L.H(hero).name;
+    const title = `${img(L.H(hero).icon, "")} ${esc(name)} <small>${B.games} games · ${pct(B.wins / B.games, 0)} won</small>`;
+    const more = `<a class="more" href="${href("hero/" + L.H(hero).slug)}">Pro build ›</a>`;
+    if(!B.items.length)
+        return card(title, empty(`No item comes back in a quarter of these ${name} games.`), more, "pbuild");
+
+    const rowsHtml = B.items.map((i, n) => {
+
+        const it = L.I(i.item_id);
+        const p = proItem(i.item_id);
+        return `<tr class="slot-${esc(it.slot)}"><td class="no">${n + 1}</td>` +
+            `<td class="it"><a href="${href("item/" + it.slug)}">${itemImg(it)}<span>${esc(it.name)}</span></a></td>` +
+            `<td class="n">${i.games}<small>/${B.games}</small><small class="sub">${i.typicalShare == null ? "" : i.typicalShare > 0 ? `typical ${pct(i.typicalShare, 0)}` : "typical <3%"}</small></td>` +
+            `<td class="n"><b>${mmss(i.time)}</b>${gap(i.diff)}</td>` +
+            `<td class="n">${i.typical != null ? mmss(i.typical) : "–"}</td>` +
+            `<td class="n">${p ? mmss(p.buy_s) : "–"}</td></tr>`;
+
+    }).join("");
+    const table = `<div class="dl-scroll"><table class="dl-tbl pbuild-tbl"><thead><tr><th></th><th>Item</th><th class="n">Games</th><th class="n">You</th><th class="n">Your rank ${help("builds")}</th><th class="n">Pros</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
+
+    const SPIKES = [["weapon", "Weapon"], ["vitality", "Vitality"], ["spirit", "Spirit"]];
+    const spikes = SPIKES.filter(([k]) => B.spikes[k] != null || pro?.spikes?.[k] != null).map(([k, label]) => {
+
+        const me = B.spikes[k], them = pro?.spikes?.[k];
+        return `<div class="slot-${k}"><span>${label} 4.8k</span><b>${me != null ? mmss(me) : "–"}</b>` +
+            `<small>${them != null ? `pros ${mmss(them)}` : "no pro time"}</small>${me != null && them != null ? gap(me - them) : ""}</div>`;
+
+    }).join("");
+    const missing = B.missing.length
+        ? `<h4 class="sub">Most pros buy, you rarely do</h4><div class="chips">${B.missing.map((i) => {
+
+            const it = L.I(i.item_id);
+            return `<a class="chip slot-${esc(it.slot)}" href="${href("item/" + it.slug)}">${itemImg(it)}${esc(it.name)}<small>${pct(i.buy_rate, 0)} of pros · ${mmss(i.buy_s)}</small></a>`;
+
+        }).join("")}</div>`
+        : "";
+    return card(title, (spikes ? `<div class="spikes pspikes">${spikes}</div>` : "") + table + missing, more, "pbuild");
 
 }

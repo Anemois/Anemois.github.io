@@ -121,6 +121,11 @@ export const HELP = {
         text: "The match analysis run over your newest games that have every player's timeline: how many games each kind of mistake shows up in, and the souls a game it cost. These games have no objective data and no record of souls dropped, so deaths before an objective don't appear here and the costs count only the farm missed while dead or behind.",
         instead: "The date on each row is the game where that mistake cost the most; it leads to that match's full analysis.",
     },
+    builds: {
+        title: "Item times",
+        text: "Your median buy time on this hero, from the games that bought the item. Your rank: the average buy time of the same item on the same hero in the rank group of each of your games (big items, 3,000 souls and up), or all ranks for cheaper items. Pros: Eternus 6 and Deadlock Night Shift players this week. Within a minute counts as on time. Players who are ahead buy sooner, so a late item is often a sign of a slow game rather than its cause.",
+        instead: "The 4.8k times are when your items in one shop category first add up to 4,800 souls, the big stat step. Sell times aren't in your match history, so they can read about 15 seconds sooner than the pros' times on average.",
+    },
     vsavg: {
         title: "\u201cvs avg\u201d",
         text: "Each number compares with the average player on the same heroes at the same rank this week, so a hard hero or a high rank doesn't make the player look worse.",

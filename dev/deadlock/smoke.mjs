@@ -356,6 +356,7 @@ try {
         laning: [[/Lane score/, "lane score"], [/class="lanecard l1"/, "lanes"], [/lane opponents/, "lane opponents"]],
         analysis: [[/Your biggest lever/, "biggest lever"], [/Your nightmare/, "nightmare"], [/Thrown \/ turned/, "thrown and turned"], [/Mistakes that repeat/, "repeating mistakes"], [/class="w" href="#\/match\/\d+\?p=1049966963"/, "repeating mistakes linking their worst game"]],
         economy: [[/Where your souls come from/, "soul sources"], [/Lane troopers/, "lane troopers"], [/Souls by hero/, "souls by hero"]],
+        builds: [[/class="dl-tbl pbuild-tbl"/, "build table"], [/Pro build ›/, "link to the pro build"], [/data-pop="builds"/, "item times explanation"]],
     };
     for(const [tab, checks] of Object.entries(tabsWant)) {
 
@@ -383,6 +384,35 @@ try {
     const dist = {percentile1: 1, percentile5: 5, percentile10: 10, percentile25: 25, percentile50: 50, percentile75: 75, percentile90: 90, percentile95: 95, percentile99: 99};
     expect(Math.abs(percentile(50, dist) - 50) < 0.01 && Math.abs(percentile(62.5, dist) - 62.5) < 0.01 && percentile(0, dist) === 0, "percentile is not read off the spread correctly");
     expect(analyse([], {dists: {}}).score === null, "an empty player has a score");
+
+    // builds: order by usual buy time, share of games, baseline per game's rank, 4.8k spikes, pro items left out
+    const {heroBuild} = await import(pathToFileURL(path.join(site, "deadlock/playerstats.js")));
+    const bAssets = {items: {
+        1: {slot: "weapon", cost: 3200}, 2: {slot: "weapon", cost: 1600}, 3: {slot: "vitality", cost: 800}, 4: {slot: "spirit", cost: 6400}, 5: {slot: "spirit", cost: 3200},
+    }};
+    const bGame = (badge, buys, won = true) => ({hero_id: 7, won, average_badge: badge, upgrades: buys.map(([item_id, game_time_s]) => ({item_id, game_time_s}))});
+    const bRows = [
+        bGame(110, [[2, 300], [1, 900], [99, 100]]), // 99 is not a shop item (an ability point)
+        bGame(40, [[2, 330], [1, 1000], [3, 200]]),
+        bGame(40, [[2, 360], [1, 1100], [2, 1500]]), // a second buy of 2 is not a second game
+        bGame(40, [[2, 290], [3, 1900]], false),
+        bGame(40, [[2, 310]], false),
+    ];
+    const B = heroBuild(bRows, {
+        assets: bAssets,
+        timeAt: (id, badge) => ({1: badge >= 100 ? 700 : 1000, 2: 300}[id] || null),
+        share: (id) => ({1: 0.5, 2: 0.9}[id] ?? null),
+        proPath: [{item_id: 4, buy_s: 1500, buy_rate: 0.6}, {item_id: 2, buy_s: 280, buy_rate: 0.9}],
+    });
+    expect(B.games === 5 && B.wins === 3, "builds: game count or wins wrong");
+    expect(B.items.map((i) => i.item_id).join() === "2,1,3", `builds: items not in buy-time order (${B.items.map((i) => i.item_id)})`);
+    const b1 = B.items.find((i) => i.item_id === 1), b2 = B.items.find((i) => i.item_id === 2);
+    expect(b2.games === 5 && b2.share === 1 && b2.time === 310 && b2.typical === 300 && b2.typicalShare === 0.9, "builds: share, median time or typical of the core item wrong");
+    expect(b1.games === 3 && b1.time === 1000 && b1.typical === 1000 && b1.diff === 0, `builds: typical time is not taken at each game's rank (${b1.typical})`);
+    expect(!B.items.some((i) => i.item_id === 99), "builds: an ability point counted as an item");
+    expect(B.spikes.weapon === 1000 && B.spikes.vitality === null, `builds: 4.8k weapon spike wrong (${B.spikes.weapon})`);
+    expect(B.missing.length === 1 && B.missing[0].item_id === 4, "builds: the pro item never bought is not named, or a bought one is");
+    expect(heroBuild(bRows.slice(0, 4), {assets: bAssets, proPath: [{item_id: 4}]}).missing.length === 0, "builds: pro items named from under 5 games");
 
     const pro30 = (await page("#/pro?range=30")).html;
     expect(/30 days/.test(pro30) && /class="spark mini"/.test(pro30), "pro: no 30-day range or weekly pick lines");
