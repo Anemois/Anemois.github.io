@@ -223,6 +223,10 @@ node dev/serve.mjs                         the site on http://localhost:8765/?de
                                            game server on ws://localhost:8787/ws
 node dev/anetower/smoke.mjs [rules climbs]  AneTower rules, and bot climbs per heroine (balance)
 node dev/deadlock/smoke.mjs                 Deadlock pages: compile twice against a fake API, draw every view
+node dev/deadlock/browser.mjs [pages]       Deadlock views in headless Chromium at 390-1440 px: sideways
+                                           scroll, broken table rows, faint text; pictures to
+                                           /tmp/deadlock-shots (PLAYWRIGHT_DIR: playwright-core +
+                                           @sparticuz/chromium when Playwright's own browser can't install)
 node dev/saves.mjs                         saves of AneFK, AneTD, AneCrawler: codes and stored
                                            saves round trip, stay short, refuse edits (a second)
 node dev/brainstorm/godot.mjs export       re-export 午後激盪 into games/brainstorm

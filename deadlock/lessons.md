@@ -116,6 +116,7 @@ What each screen shows, so the player page can be checked against it:
 | Some wiki icons were the wrong picture. | Guessed `<Item>.png`; a few items share that name with a stat page, and the Items page uses `<Item> (item).png`. | Take the file names from the Items page's own image list (`itemsPageFiles`). |
 | The pro database was one file, rewritten and re-uploaded whole every run (about 9 MB zipped at 90 days). | One JSON object per match, and the publish step started a fresh repo each time. | `store.js`: one columnar file per week (about half the zipped size), only changed weeks rewritten, old weeks dropped as whole files; publish builds the commit in the checkout so unchanged files aren't uploaded again. The page's snapshot was left as is: it reaches the browser gzipped (about 230 KB). |
 | Mode tabs said All / Ranked / Unranked and left out street brawl. | Mirrored the API's match_mode, not the modes players pick. | One dropdown: All, Ranked, Standard, Street Brawl (`modeOf` in player.js); brawl games are scored against brawl players, all ranks. |
+| Scoreboard rows piled up into a grid; the match header and a card ran off a phone screen; the open player tab and some tags were unreadable. | Two components shared a class (`prow`, `repeat`), and colours set with `!important` won over local ones. Nothing looked at the pages in a browser. | `node dev/deadlock/browser.mjs` opens every view at 390 to 1440 px and fails on sideways scroll, broken table rows and text under 2:1 contrast. Run it after any CSS change; give new components their own class names. |
 
 ## Dec 20 round: checked against the screenshots
 
@@ -148,7 +149,9 @@ option and a Sure / Likely / Possible tag. Rules and their sources are in
 a death is "picked off" only when no other hero died within 20 s and the team took nothing; farm
 is judged against both the hero's typical player and the player's own team, so a lost game doesn't
 flag a whole team; nothing is costed twice. The player page's Analysis tab shows the same mistakes
-across recent games ("Mistakes that repeat"), each linking to the game where it cost the most.
+across recent games ("Mistakes that repeat"), each linking to the game where it cost the most. The
+Objectives card lists each objective with the heroes up on each side when it fell, and "What decided
+it" notes a Mid Boss the other team let go without a fight while not outnumbered.
 
 ## Checklist before handing over
 
@@ -158,4 +161,5 @@ across recent games ("Mistakes that repeat"), each linking to the game where it 
 - [ ] Every number has a baseline next to it.
 - [ ] No horizontal page scroll at narrow widths.
 - [ ] `node dev/check.mjs` and `node dev/deadlock/smoke.mjs` pass.
+- [ ] `node dev/deadlock/browser.mjs` passes (pages at 390, 768, 1024, 1440 px).
 - [ ] Committed only to `claude-auto`, never main; tests passed first.

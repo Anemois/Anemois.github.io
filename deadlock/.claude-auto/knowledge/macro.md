@@ -71,3 +71,58 @@ dates, so numbers may lag a patch).
   deny gives the denier the whole trooper.
 - Kills matter more later: longer respawns and more income missed. Used by: death costs grow
   with game time through respawn length and the lobby's income rate.
+
+
+## Fights, Walkers, Urn, Mid Boss and the base (Metro, macro guide part 2)
+
+Source: Metro, "Deadlock Macro Guide" part 2 (fights, objectives, base siege), YouTube
+bjPveO-_Pgs, read through a LunaNotes summary dated 2026-06-04 (video date not shown; mid-2026
+patch or earlier). The summary's transcript spells the Urn "Earn".
+
+- Fight with an edge: the 4,800-soul category spike, maxed key abilities, more ultimates up
+  than the enemy, high ground. Fight under your own Walker when behind (it soaks damage and gives
+  allies about 15% resist); teams that are ahead tend to over-chase into it.
+- Push a Walker only with a reason: two or more heroes up after a won fight (6v4, 5v3); all three
+  lanes pushing at once so the enemy must split; or a split push while a big fight happens
+  elsewhere (worth it almost every time, even if the pusher dies). Push the trooper wave first.
+- Urn: within about 10% souls, take it (forces a reaction or is free money); more than 10%
+  behind, it is the main comeback tool; ahead, carry it to deny their comeback souls.
+- Mid Boss: the strongest objective (souls and up to three Rejuvenator lives). Take it after about
+  20:00 with at least two enemies dead, while they chase the Urn, or when far ahead. Contest the
+  enemy's Mid Boss almost always: heroes in the pit take damage, and a free Rejuvenator is worse
+  than losing heroes in the contest. If you can't reach it, trade for a Walker or the Urn.
+- Base: go in when about 35-40k souls ahead or holding three Rejuvenator lives; otherwise clear
+  Walkers and their jungle while the lives last. After the Patron's first phase, check health,
+  lives and enemy respawns; back out if they are all up and you have no lives left.
+
+Used by: the objective list's heroes up (two or more up is the guide's line for pushing), and the
+"let the enemy take the Mid Boss" note (contest unless outnumbered; trade a Walker if not).
+Not used yet: the 35-40k base line and Urn rules (Urn and Rejuvenator use aren't in the match data
+as far as known).
+
+## Wave priority before timers (Ghoul)
+
+Source: Ghoul, "ABUSE This Mechanic in DEADLOCK to Win More Games", read through a
+youtubesummary.com summary (video id IDxXf-URcXU, date not shown; patch unknown, check timers).
+
+- The wave 30 s before a timer (1:30 before the 2:00 camps, 4:30 before the 5:00 bridge buff) is
+  the high-stakes one: arrive with health and cooldowns, win priority, then take the timer or
+  steal theirs. Don't spend them on low-stakes waves; if one is lost, clear it under your tower.
+- About 120 souls before 3:00 is a real share of early net worth (earlier ability points).
+
+Not used yet: the API has no per-wave data. Lane souls at 9:00 stand in for it.
+
+## Timers and the Rift (Deathy, beginner guide updated late 2026)
+
+Source: Deathy, "Deadlock for Beginners in 20 Minutes (Updated Late 2026)", read through a
+youtubesummary.com summary (video id 7L-j1mjASk0). CURRENT for late 2026.
+
+- 2:00 small camps; 3:00 boxes; 5:00 bridge buffs and medium camps; 8:00 strong camps and
+  Sinner's Sacrifice; Urn every 5 min from 10:00.
+- Unstable Rift: usually 11-13 min, back about 6-8 min after capture; souls plus stronger Rift
+  troopers, with a comeback edge for the trailing team: the leader shouldn't overcommit, the
+  trailing team should usually contest.
+- Walkers: focus them from about 13-14 min; a death that secures one can still pay off for the
+  team. Mid Boss drops a Rejuvenator (up to three uses, one extra life per player).
+- Base: both Base Guardians, then both Shrines, then the Patron; take the Mid Boss first when
+  possible. Patron's second phase: stand in the circle; two defenders in it make it invulnerable.

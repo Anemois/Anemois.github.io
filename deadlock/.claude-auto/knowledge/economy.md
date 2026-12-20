@@ -50,3 +50,46 @@ Used by: `respawnAt` (only when a death has no recorded duration), death costs.
   The site reports it as "dropped".
 - Snapshot spacing in `stats`: the mock and the lane code assume 3 minutes. The analysis does
   not depend on it, but the turning point is only as fine as the samples.
+
+
+## The farm loop and what a death really costs (Shotty)
+
+Source: Shotty, "Just Give Me 33 Minutes, You'll Out Farm Everyone | Deadlock Farming Guide",
+read through a youtubesummary.com summary (video id Y_bztlUbfgc, date not shown). Timers match
+Deathy's late-2026 guide, so likely current.
+
+- Waves first: take every wave, push several when safe. Loop: clear two waves, grab boxes, take a
+  camp or Sinner's Sacrifice, be back for the next wave. Never let a camp or box cost a wave.
+- 2:00 camps: give them to one player so that one scales. Supports: leave lane for a box cycle or
+  two so the carry takes the lane souls; skip more than two waves only for a near-certain gank.
+- A death costs more than the death screen says: missed waves, lost camps and boxes, and the enemy
+  can push a wave into your Walker meanwhile. Solo kills and solo Walkers swing the most souls;
+  fight kills are split, so fights are for space and objectives, not for farm.
+- Don't take optional fights with a big unsecured soul bag, or just before an objective spawns.
+  Spend souls before committing.
+- Objectives: don't die defending a Guardian; take solo Walkers when you can; Shrines are worth a
+  death; a carry should run the Urn.
+
+Used by: the death cost (dropped souls plus the farm missed while dead) and the farm rule's better
+option. "Unspent souls" are not a death cost: only unsecured souls drop (deadlock.wiki), so the
+site does not count souls in the bank as lost.
+
+## Soul sharing and catch-up souls (GuidesFactory roles guide)
+
+Source: ItzMaze, "Deadlock Positions 1-6", GuidesFactory, 2026-11-08; built on a video from
+2026-08-25 and the wiki as of 2026-10-19, before the City Never Sleeps update (2026-09-29) for the
+map. OLD PATCH for numbers that the wiki changed later.
+
+- Trooper last hit: 100% to one hero, 54% each for two, 36% each for three. Camps split evenly
+  among allies who hit them. Kills: solo 125%, two heroes 57% each, three 28% each plus a killer
+  bonus. Mid Boss and Rift souls go to the whole team.
+- Catch-up: after 8:00 the two poorest heroes on each team get passive souls (2.5% and 1.5% of
+  the team's soul income a second). So the poorest players' souls are partly lifted by the game:
+  when one still shows as farming less than the team, the real gap is if anything bigger.
+- Mid Boss about 3,000 souls (+50 a minute); Rift about 1,482 (+222 a minute from 13:00).
+- Its comeback-respawn numbers (15% to 30%) are older than the wiki's 2026-11-29 change (0% to
+  20%); keep the wiki's.
+- Positions: 1 hard carry (safest farm) to 6 sacrifice (cheap utility, leaves camps to cores).
+  Not official; the API has no role field, so the site can't judge farm by role.
+
+Not used yet: soul-share splits would let the site tell "shared a wave" from "missed it".
