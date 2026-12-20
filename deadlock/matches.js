@@ -3,7 +3,7 @@ import { literal, RANK_GROUPS } from "./core.js";
 import { analyseMatch } from "./analysis.js";
 import { distsByHero, isBrawl } from "./playerstats.js";
 import { decidedCard, mistakesCard } from "./matchreport.js";
-import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat } from "./ui.js";
+import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat, help } from "./ui.js";
 
 
 const FEEDS = [{ k: "pro", label: "Pro matches" }, { k: "top", label: "Eternus lobbies, live" }];
@@ -183,7 +183,7 @@ export async function matchView(ctx, idText, q = {}) {
         card("Souls lead", soulsGraph(teams, mi, dur, A)) +
         (A ? mistakesCard(A, L, nameOf, Number(q.p) || null) : "") +
         scoreboard(ctx, teams, won) +
-        `<div class="dl-cols even">${lanesCard(ctx, players)}${objectivesCard(mi)}</div>`;
+        `<div class="dl-cols even">${lanesCard(ctx, players)}${objectivesCard(mi, A)}</div>`;
 
 }
 
@@ -304,7 +304,9 @@ function lanesCard(ctx, players) {
 }
 
 
-function objectivesCard(mi) {
+// Counts, then each objective in order with who took it and the heroes up on each side when it
+// fell (taker first), from the analysis when it has recorded death times.
+function objectivesCard(mi, A) {
 
     const obj = (mi.objectives || []).filter((o) => o.destroyed_time_s);
     const boss = (mi.mid_boss || []).filter((o) => o.destroyed_time_s);
@@ -312,8 +314,17 @@ function objectivesCard(mi) {
         return "";
     const lost = [0, 1].map((t) => obj.filter((o) => teamOf(o.team) === t).length);
     const first = obj.slice().sort((a, b) => a.destroyed_time_s - b.destroyed_time_s)[0];
+    const log = (A?.objectives || []).map((o) => {
+
+        const n = o.alive ? o.alive[o.by] - o.alive[1 - o.by] : null;
+        return `<li${o.boss ? ` class="boss"` : ""}><span class="tm">${mmss(o.t)}</span><span class="t${o.by}">${esc(o.name)}</span>` +
+            (o.alive ? `<span class="nv${n >= 2 ? " up" : n <= -1 ? " down" : ""}">${o.alive[o.by]}v${o.alive[1 - o.by]}</span>` : "") + `</li>`;
+
+    }).join("");
+    const numbers = A?.objectives?.some((o) => o.alive);
     return card("Objectives",
         `<div class="dl-strip small">${stat(lost[1], `${TEAMS[0]} took`)}${stat(lost[0], `${TEAMS[1]} took`)}${stat(boss.length, "Mid boss", boss.map((b) => `${TEAMS[teamOf(b.team_claimed)]} ${mmss(b.destroyed_time_s)}`).join(", "))}` +
-        (first ? stat(mmss(first.destroyed_time_s), "First objective", TEAMS[1 - teamOf(first.team)]) : "") + `</div>`);
+        (first ? stat(mmss(first.destroyed_time_s), "First objective", TEAMS[1 - teamOf(first.team)]) : "") + `</div>` +
+        (log ? `<ol class="objlog">${log}</ol>` : ""), numbers ? help("objnums") : "", "objcard");
 
 }

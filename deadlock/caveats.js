@@ -110,6 +110,11 @@ export const HELP = {
             "Item timing compares big items (3,000 souls and up) with their usual buy time on that hero; it has no soul cost of its own.",
         ],
     },
+    objnums: {
+        title: "Heroes up when it fell",
+        text: "Each objective in order, coloured by the team that took it, with the heroes alive on each side at that moment (taker first), from each death's time and respawn length. Green marks two or more up, red a team that took it while outnumbered.",
+        instead: "Pro guides push Walkers and take the Mid Boss after a won fight, two or more heroes up, and contest the enemy's Mid Boss unless outnumbered (Metro and Deathy, macro guides).",
+    },
     repeat: {
         title: "Mistakes that repeat",
         text: "The match analysis run over your newest games that have every player's timeline: how many games each kind of mistake shows up in, and the souls a game it cost. These games have no objective data and no record of souls dropped, so deaths before an objective don't appear here and the costs count only the farm missed while dead or behind.",

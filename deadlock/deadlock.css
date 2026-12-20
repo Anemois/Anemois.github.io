@@ -5750,3 +5750,97 @@ ol.repeat p {
     line-height:1.45;
 
 }
+
+
+/* ------------------------------------------------------------ objectives in order (match page) */
+
+.objlog {
+
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(150px, 1fr));
+    gap:2px 18px;
+    margin:14px 0 0;
+    padding:0;
+    list-style:none;
+
+}
+
+
+.objlog li {
+
+    display:flex;
+    align-items:baseline;
+    gap:8px;
+    min-width:0;
+    padding:5px 0;
+    border-bottom:1px solid var(--line);
+
+}
+
+
+.objlog .tm {
+
+    width:40px;
+    flex:none;
+    color:var(--dim);
+    font-variant-numeric:tabular-nums;
+    font-size:13px;
+
+}
+
+
+.objlog li > span:nth-child(2) {
+
+    flex:1;
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+
+}
+
+
+.objlog .t0 {
+
+    color:var(--t0);
+
+}
+
+
+.objlog .t1 {
+
+    color:var(--t1);
+
+}
+
+
+.objlog li.boss > span:nth-child(2) {
+
+    font-weight:700;
+
+}
+
+
+/* heroes up on each side, taker first */
+.objlog .nv {
+
+    flex:none;
+    font-size:12px;
+    font-variant-numeric:tabular-nums;
+    color:var(--dim);
+
+}
+
+
+.objlog .nv.up {
+
+    color:var(--up);
+
+}
+
+
+.objlog .nv.down {
+
+    color:var(--down);
+
+}

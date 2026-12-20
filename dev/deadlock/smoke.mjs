@@ -150,6 +150,7 @@ try {
     for(const [re, what] of [[/<svg class="souls"/, "souls graph"], [/class="iico/, "items"], [/td class="n best"/, "best marks"], [/class="buys"/, "build order"], [/Lanes at 9:00/, "lanes"], [/Objectives/, "objectives"]])
         expect(re.test(match), `match: no ${what}`);
     expect(/not available/.test((await page("#/match/1")).html), "match: a missing match shows no message");
+    expect(/<ol class="objlog">/.test(match) && /class="nv/.test(match), "match: no objectives in order with heroes up");
     for(const [re, what] of [[/What decided it/, "turning point card"], [/Costliest mistakes/, "mistakes card"], [/class="mist/, "player mistakes"], [/class="turn"/, "turning point band on the souls graph"], [/circle class="fight/, "won fights on the souls graph"], [/Fights won/, "fights won"]])
         expect(re.test(match), `match: no ${what}`);
 
@@ -179,6 +180,8 @@ try {
     const made = {
         duration_s: 1800, winning_team: 0,
         objectives: [{team: 1, team_objective_id: 5, destroyed_time_s: 1000}],
+        // a Mid Boss nobody fought over, with Archmother all up: let go for free
+        mid_boss: [{team_claimed: 0, destroyed_time_s: 1400}],
         players: Array.from({length: 12}, (_, j) => {
 
             const ds = DEATHS[j] || [];
@@ -201,6 +204,17 @@ try {
     expect(A.turn.fights[0]?.lost.join() === "1,4" && A.turn.sure === "sure", "analysis: the deciding fight is not 4 for 1");
     expect(A.fightsWon[0].won === 2 && A.fightsWon[0].converted === 1 && A.fightsWon[1].won === 0, `analysis: fights won or turned into objectives are miscounted ${JSON.stringify(A.fightsWon)}`);
     expect(has(7, "picked") && !has(7, "lost-fights"), "analysis: a lone death is not a pick");
+    // heroes up when objectives fell: at 16:40 slot 11 (index 10) is still dead, slot 2 back up
+    expect(A.objectives[0].alive?.join() === "6,5", `analysis: heroes up at the Walker are wrong ${A.objectives[0].alive}`);
+    expect(A.freeBoss.length === 1 && A.freeBoss[0].by === 0 && A.freeBoss[0].alive.join() === "6,6", `analysis: the uncontested Mid Boss is not found ${JSON.stringify(A.freeBoss)}`);
+    const {decidedCard} = await import(pathToFileURL(path.join(site, "deadlock/matchreport.js")));
+    expect(/Archmother<\/span> let <span class="t0">Hidden King<\/span> take the Mid Boss at 23:20/.test(decidedCard(A)), "analysis: the uncontested Mid Boss is not on the match page");
+    const fought = analyseMatch({...made, mid_boss: [{team_claimed: 0, destroyed_time_s: 1490}]});
+    expect(!fought.freeBoss.length, "analysis: a Mid Boss with a fight around it counts as let go");
+    const traded = analyseMatch({...made, mid_boss: [{team_claimed: 0, destroyed_time_s: 1400}], objectives: [...made.objectives, {team: 0, team_objective_id: 6, destroyed_time_s: 1430}]});
+    expect(!traded.freeBoss.length, "analysis: a Mid Boss traded for a Walker counts as let go");
+    const rough = analyseMatch({...made, players: made.players.map((p) => ({...p, death_details: []}))});
+    expect(!rough.freeBoss.length && rough.objectives.every((o) => !o.alive), "analysis: heroes up are guessed without death times");
     const twice = analyseMatch({...made, players: made.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 700, death_duration_s: 20, killer_player_slot: 3}, {game_time_s: 1300, death_duration_s: 30, killer_player_slot: 3}]} : p)});
     expect(twice.players.find((x) => x.slot === 7).mistakes.find((m) => m.key === "picked")?.hunter?.hero_id === 3, "analysis: the hero who keeps picking a player off is not named");
     expect(has(8, "dead-objective") && /Walker/.test(P(8).mistakes[0].title), "analysis: dying before the Walker fell is not found");

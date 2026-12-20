@@ -9,6 +9,8 @@ const CONVERT = 90; // an objective taken this soon after a won fight was taken 
 const LANE_END = 540; // 9:00, when lanes are judged (as deadlock-api's own tracker does)
 export const LEAD_HELD = 4000; // a lead this big ...
 const LEAD_FOR = 300; // ... held this long without taking an objective is a lead not used
+const BOSS_FIGHT = [40, 10]; // a death this many seconds before or after a Mid Boss kill means it was fought over
+const TRADE = 60; // an objective the other team took this close to a Mid Boss kill makes it a trade
 export const SURE = { sure: "Sure", likely: "Likely", maybe: "Possible" };
 
 const teamOf = (t) => (t === 1 || t === "Team1" || t === "k_ECitadelLobbyTeam_Team1" ? 1 : 0);
@@ -169,6 +171,13 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
         ...(mi.mid_boss || []).filter((o) => o.destroyed_time_s).map((o) => ({ t: o.destroyed_time_s, by: teamOf(o.team_claimed ?? o.team_killed), name: "Mid Boss", boss: true })),
     ].sort((a, b) => a.t - b.t);
 
+    // heroes up on each side when each objective fell (only with recorded death times and respawns)
+    const precise = players.every((p) => p.deaths.every((d) => !d.rough));
+    if(precise)
+        for(const o of objectives)
+            o.alive = [0, 1].map((t) => players.filter((p) => p.team === t && !p.deaths.some((d) => d.t <= o.t && o.t < d.t + d.dur)).length);
+    const freeBoss = precise ? freeBossesOf(objectives, players) : [];
+
     // the souls lead of the hidden king side at every sample time
     const times = [...new Set(players.flatMap((p) => p.stats.map((s) => s.time_stamp_s)))].filter((t) => t <= dur).sort((a, b) => a - b);
     const lead = [[0, 0], ...times.map((t) => [t, players.reduce((n, p) => n + (p.team === 0 ? 1 : -1) * valueAt(p.stats, t), 0)])];
@@ -185,7 +194,26 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     });
     const team = teamStory(lead, won, fights, objectives, dur);
     const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl }));
-    return { won, dur, lead, fights, fightsWon, objectives, ...team, players: people };
+    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, ...team, players: people };
+
+}
+
+
+// Mid Boss kills the other team let go: nobody on either side died around it, the other team was not
+// outnumbered, and took no objective of its own around the same time (which would make it a trade).
+// Metro's macro guide: contest it almost always, since heroes in the pit take damage and a free
+// Rejuvenator gives extra lives for the next fights.
+function freeBossesOf(objectives, players) {
+
+    const deaths = players.flatMap((p) => p.deaths);
+    return objectives.filter((o) => {
+
+        const other = 1 - o.by;
+        return o.boss && o.alive[other] >= o.alive[o.by] &&
+            !deaths.some((d) => d.t >= o.t - BOSS_FIGHT[0] && d.t <= o.t + BOSS_FIGHT[1]) &&
+            !objectives.some((x) => x.by === other && Math.abs(x.t - o.t) <= TRADE);
+
+    }).map((o) => ({ t: o.t, by: o.by, alive: o.alive }));
 
 }
 

@@ -58,7 +58,11 @@ export function decidedCard(A) {
     const unconverted = [0, 1].filter((t) => A.fightsWon[t].won >= 3 && A.fightsWon[t].converted <= A.fightsWon[t].won / 3).map((t) =>
         `<li><span class="t${t}">${esc(TEAMS[t])}</span> won ${A.fightsWon[t].won} fights and took an objective after ${A.fightsWon[t].converted ? "only " + A.fightsWon[t].converted : "none"} of them. ` +
         `<span class="dl-dim">After a won fight the enemy is a hero or more short until they respawn (38 s at 20:00, up to 90 s late): push the nearest Guardian or Walker with the wave, or take the Mid Boss.</span> ${sureTag("likely")}</li>`).join("");
-    const notes = idle + unconverted;
+    // a Mid Boss the other team let go without a fight while not outnumbered
+    const freeBoss = (A.freeBoss || []).map((b) => `<li><span class="t${1 - b.by}">${esc(TEAMS[1 - b.by])}</span> let <span class="t${b.by}">${esc(TEAMS[b.by])}</span> take the Mid Boss at ${mmss(b.t)} ` +
+        `with nobody dying around it, ${b.alive[1 - b.by]} heroes up against ${b.alive[b.by]}. ` +
+        `<span class="dl-dim">Contest it unless outnumbered: heroes in the pit take damage, and the Rejuvenator gives extra lives for the next fights. If it can't be reached, take a Walker at the same time.</span> ${sureTag("maybe")}</li>`).join("");
+    const notes = idle + unconverted + freeBoss;
     return card("What decided it", head + facts + (notes ? `<ul class="idle">${notes}</ul>` : ""), help("turn"), "decided");
 
 }
