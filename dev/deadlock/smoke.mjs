@@ -44,6 +44,21 @@ try {
         const store = r.stdout.match(/Pro store: (\d+) weeks, (\d+) rewritten/);
         if(!store || Number(store[1]) < 8 || (run === "second" && Number(store[2]) > 2))
             fail(`pro store: ${store?.[0] || "no summary"} (expected 8+ weeks, at most 2 rewritten on the hourly run)`);
+        // sample matches: the first run adds one, the hourly run keeps it and adds none
+        const samples = r.stdout.match(/Samples: (\d+) kept(, added (\d+))?/);
+        if(!samples || samples[1] !== "1" || (run === "first") !== !!samples[3])
+            fail(`samples: ${samples?.[0] || "no summary"} (expected one added on the first run, none on the second)`);
+
+    }
+    // the sample file is the whole metadata, and the index lists it
+    {
+
+        const {gunzipSync} = await import("node:zlib");
+        const index = JSON.parse(fs.readFileSync(path.join(out, "samples", "index.json"), "utf8"));
+        const one = index.matches?.[0];
+        const meta = one && JSON.parse(gunzipSync(fs.readFileSync(path.join(out, "samples", one.file))).toString("utf8"));
+        if(!meta?.match_info?.players?.length || meta.match_info.match_id !== one.id)
+            fail("samples: the stored file is not the match's metadata");
 
     }
 
