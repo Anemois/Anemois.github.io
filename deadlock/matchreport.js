@@ -15,7 +15,7 @@ function objNames(objs) {
     const n = {};
     for(const o of objs)
         n[o.name] = (n[o.name] || 0) + 1;
-    return list(Object.entries(n).map(([k, c]) => (c > 1 ? `${c} ${k}s` : `the ${k}`)));
+    return list(Object.entries(n).map(([k, c]) => (c > 1 ? `${c} ${k}${k.endsWith("s") ? "es" : "s"}` : `the ${k}`)));
 
 }
 
