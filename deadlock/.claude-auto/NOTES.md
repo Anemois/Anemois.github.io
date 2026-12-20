@@ -57,7 +57,7 @@ Open questions:
 - stats spacing (assumed ~3 min). The turning point is only as fine as the samples.
 
 Next:
-1. Run the analysis on real matches (needs deadlock-api reachable, or a saved metadata file
+1. Run the analysis and "Mistakes that repeat" on real matches (needs deadlock-api reachable, or a saved metadata file
    from Anemois) and tune thresholds: fight gap, lead held, farm 10%.
 2. Use death positions (death_details.death_pos) and match_paths to tell "died alone far from
    team" from "died in a pick near team", and to draw where deaths happen.
