@@ -130,15 +130,30 @@ export async function fetchAssets(api) {
 }
 
 
-// The Deadlock wiki's shop card art for each item (the coloured pictures players know), found
-// by file name through the wiki's MediaWiki API, 50 titles a request. Items the wiki has no
-// picture for keep the API icon. Any failure leaves every item as it was.
+// The item icons of the Deadlock wiki's Items page (https://deadlock.wiki/Items), the coloured
+// squares players know. The page's own image list says which file each item uses: usually
+// "<Name>.png", but "<Name> (item).png" where a stat has the plain name (Bullet Lifesteal).
+// Their addresses come from the wiki's MediaWiki API, 50 titles a request. Items the wiki has
+// no picture for keep the API icon. Any failure leaves every item as it was.
 export const WIKI = "https://deadlock.wiki/api.php";
+
+async function itemsPageFiles(base, fetchImpl) {
+
+    const q = new URLSearchParams({ action: "parse", page: "Items", prop: "images", format: "json", origin: "*" });
+    const res = await fetchImpl(`${base}?${q}`, { headers: { accept: "application/json" } });
+    if(!res.ok)
+        throw new Error("HTTP " + res.status);
+    return new Set(((await res.json()).parse?.images || []).map((f) => String(f).replace(/_/g, " ")));
+
+}
+
 
 export async function addWikiArt(items, { base = WIKI, fetchImpl = globalThis.fetch, log = () => {} } = {}) {
 
     const list = Object.values(items);
-    const byFile = new Map(list.map((it) => [`File:${it.name}.png`, it]));
+    const onPage = await itemsPageFiles(base, fetchImpl).catch((e) => (log("  wiki Items page skipped: " + e.message), new Set()));
+    const fileOf = (name) => (onPage.has(`${name} (item).png`) ? `${name} (item).png` : `${name}.png`);
+    const byFile = new Map(list.map((it) => [`File:${fileOf(it.name)}`, it]));
     const titles = [...byFile.keys()];
     let found = 0;
     for(let i = 0; i < titles.length; i += 50) {
@@ -150,7 +165,7 @@ export async function addWikiArt(items, { base = WIKI, fetchImpl = globalThis.fe
             if(!res.ok)
                 throw new Error("HTTP " + res.status);
             const d = (await res.json()).query || {};
-            // the wiki answers with normalised titles ("File:Enchanter's Emblem.png" stays, "_" becomes " ")
+            // the wiki answers with normalised titles ("_" becomes " ")
             const back = Object.fromEntries((d.normalized || []).map((n) => [n.to, n.from]));
             for(const page of Object.values(d.pages || {})) {
 

@@ -4,7 +4,7 @@
 // the sums and playerviews.js draws the tabs.
 import { RANK_GROUPS, literal } from "./core.js";
 import { esc, pct, num, day, href, img, rankImg, rankName, tabs, card, empty } from "./ui.js";
-import { analyse, distsByHero } from "./playerstats.js";
+import { analyse, distsByHero, isBrawl } from "./playerstats.js";
 import { overviewTab, heroesTab, performanceTab, laningTab, analysisTab, economyTab } from "./playerviews.js";
 
 
@@ -15,7 +15,7 @@ const TABS = [
     { k: "overview", label: "Overview" }, { k: "heroes", label: "Heroes" }, { k: "performance", label: "Performance" },
     { k: "laning", label: "Laning" }, { k: "analysis", label: "Analysis" }, { k: "economy", label: "Economy" },
 ];
-const MODE_TABS = [{ k: "all", label: "All" }, { k: "ranked", label: "Ranked" }, { k: "unranked", label: "Unranked" }];
+const MODES = [{ k: "all", label: "All modes" }, { k: "ranked", label: "Ranked" }, { k: "standard", label: "Standard" }, { k: "streetbrawl", label: "Street Brawl" }];
 const RANGE_TABS = [{ k: "20", label: "Last 20" }, { k: "50", label: "Last 50" }, { k: "all", label: "Last 100" }];
 const RESULT_TABS = [{ k: "all", label: "All" }, { k: "win", label: "Wins" }, { k: "loss", label: "Losses" }];
 
@@ -67,7 +67,7 @@ export async function playersView(ctx, q) {
 
 // ------------------------------------------------------------ loading
 
-const DETAIL_FIELDS = `match_id hero_id start_time duration_s match_mode assigned_lane won team player_slot average_badge
+const DETAIL_FIELDS = `match_id hero_id start_time duration_s game_mode match_mode assigned_lane won team player_slot average_badge
     kills deaths assists net_worth last_hits denies mvp_rank player_rank_initial_display_rank
     max_player_damage max_player_damage_taken max_boss_damage max_player_healing
     max_shots_hit max_shots_missed max_hero_bullets_hit max_hero_bullets_hit_crit
@@ -82,7 +82,7 @@ const LOBBY_FIELDS = `match_id account_id team hero_id assigned_lane duration_s 
 // The player's newest games in full, and the newest of those with everyone in the lobby.
 async function loadDetail(api, id) {
 
-    const where = { account_id: { eq: id }, game_mode: { eq: "Normal" }, match_mode: { in: ["Ranked", "Unranked"] } };
+    const where = { account_id: { eq: id }, game_mode: { in: ["Normal", "StreetBrawl"] }, match_mode: { in: ["Ranked", "Unranked"] } };
     const d = await api.gql(`{ match_players(where: ${literal(where)}, order_by: START_TIME, order_direction: DESC, limit: ${DETAIL_LIMIT}) { ${DETAIL_FIELDS} } }`);
     const rows = (d.match_players || []).map((r) => ({ ...r, account_id: id, death_details: parseJson(r.death_details), slot_hero_ids: parseJson(r.slot_hero_ids) }));
     const ids = rows.slice(0, LOBBY_LIMIT).map((r) => r.match_id);
@@ -132,10 +132,11 @@ async function loadPlayer(ctx, id) {
         // typical players of every hero, in the player's rank range, over the last 30 days
         const badge = rank?.badge || 0;
         const group = RANK_GROUPS.find((g) => g.key !== "all" && badge >= g.min && badge <= g.max);
-        const metrics = await api.get("/v1/analytics/player-stats/metrics", {
-            bucket: "hero", game_mode: "normal", match_mode: "ranked,unranked",
-            min_average_badge: group?.min, max_average_badge: group?.max,
-        }).catch(() => []);
+        // street brawl has no badges, so its typical players come from every rank
+        const [metrics, brawl] = await Promise.all([
+            api.get("/v1/analytics/player-stats/metrics", { bucket: "hero", game_mode: "normal", match_mode: "ranked,unranked", min_average_badge: group?.min, max_average_badge: group?.max }).catch(() => []),
+            api.get("/v1/analytics/player-stats/metrics", { bucket: "hero", game_mode: "street_brawl", match_mode: "ranked,unranked" }).catch(() => []),
+        ]);
         const [mates, enemies] = await Promise.all([
             api.get(`/v1/players/${id}/mate-stats`, { min_matches_played: 2 }).catch(() => []),
             api.get(`/v1/players/${id}/enemy-stats`, { min_matches_played: 2 }).catch(() => []),
@@ -147,6 +148,7 @@ async function loadPlayer(ctx, id) {
         return {
             profile, rank, group: group?.label || "all ranks", history: history || [], ...detail,
             dists: distsByHero(Array.isArray(metrics) ? metrics : []),
+            brawl: distsByHero(Array.isArray(brawl) ? brawl : []),
             mates: m, enemies: e, names: Object.fromEntries((profiles || []).map((p) => [p.account_id, p])),
         };
 
@@ -158,6 +160,19 @@ async function loadPlayer(ctx, id) {
 // ------------------------------------------------------------ drawing
 
 // Penalised players lose even when their team won (player_match_outcome 2-4); 0 means unknown.
+// Which of the four modes a game is: street brawl, or a normal game that is ranked or standard.
+// GraphQL rows name the modes, match-history numbers them (match_mode 4 ranked, 1 unranked).
+export function modeOf(m) {
+
+    if(![1, 4, "Ranked", "Unranked"].includes(m.match_mode))
+        return null;
+    if(isBrawl(m))
+        return "streetbrawl";
+    return m.match_mode === 4 || m.match_mode === "Ranked" ? "ranked" : "standard";
+
+}
+
+
 export const wonHist = (m) => (m.player_match_outcome === 1 ? true : m.player_match_outcome >= 2 && m.player_match_outcome <= 4 ? false : m.match_result === m.player_team);
 
 
@@ -168,7 +183,8 @@ export async function playerView(ctx, idText, q) {
     if(!id)
         return { redirect: href("players", { q: idText }) };
     const tab = TABS.some((t) => t.k === q.tab) ? q.tab : "overview";
-    const mode = ["ranked", "unranked"].includes(q.mode) ? q.mode : "all";
+    // "unranked" was the old name for standard
+    const mode = q.mode === "unranked" ? "standard" : MODES.some((m) => m.k === q.mode) ? q.mode : "all";
     const range = ["20", "all"].includes(q.range) ? q.range : "50";
     const result = ["win", "loss"].includes(q.result) ? q.result : "all";
     const heroPick = q.hero ? Number(q.hero) : null;
@@ -192,19 +208,18 @@ export async function playerView(ctx, idText, q) {
         return head + nav + empty("No matches found for this account. Private match history or a new account looks like this.");
 
     // the games every tab works from, after the filters
-    const modeOk = (m) => mode === "all" || String(m).toLowerCase() === mode;
-    const all = P.rows.filter((r) => modeOk(r.match_mode));
+    const modeOk = (m) => modeOf(m) && (mode === "all" || modeOf(m) === mode);
+    const all = P.rows.filter(modeOk);
     const heroIds = [...new Set(all.map((r) => r.hero_id))].sort((a, b) => L.H(a).name.localeCompare(L.H(b).name));
     let rows = all.filter((r) => (heroPick == null || r.hero_id === heroPick) && (result === "all" || r.won === (result === "win")));
     rows = range === "all" ? rows : rows.slice(0, Number(range));
-    const A = analyse(rows, { dists: P.dists, lobbies: P.lobbies, accountId: id });
+    const A = analyse(rows, { dists: P.dists, brawl: P.brawl, lobbies: P.lobbies, accountId: id });
 
-    const histMode = { all: [1, 4], ranked: [4], unranked: [1] }[mode];
-    const hist = P.history.filter((m) => m.game_mode === 1 && histMode.includes(m.match_mode) && (heroPick == null || m.hero_id === heroPick) && (result === "all" || wonHist(m) === (result === "win")));
+    const hist = P.history.filter((m) => modeOk(m) && (heroPick == null || m.hero_id === heroPick) && (result === "all" || wonHist(m) === (result === "win")));
 
     const picker = `<select class="dl-select" data-nav aria-label="Hero"><option value="${link({ hero: null })}">All heroes</option>${heroIds.map((h) => `<option value="${link({ hero: h })}"${h === heroPick ? " selected" : ""}>${esc(L.H(h).name)}</option>`).join("")}</select>`;
     const filters = `<div class="dl-bar pfilters">` +
-        `<span class="flabel">Mode</span>${tabs(MODE_TABS, mode, (k) => link({ mode: k }), "small")}` +
+        `<select class="dl-select" data-nav aria-label="Mode">${MODES.map((m) => `<option value="${link({ mode: m.k })}"${m.k === mode ? " selected" : ""}>${m.label}</option>`).join("")}</select>` +
         `<span class="flabel">Range</span>${tabs(RANGE_TABS, range, (k) => link({ range: k }), "small")}` +
         `<span class="flabel">Result</span>${tabs(RESULT_TABS, result, (k) => link({ result: k }), "small")}` +
         picker + `<span class="count"><b>${A.scored.length}</b> of ${all.length} games scored</span></div>`;

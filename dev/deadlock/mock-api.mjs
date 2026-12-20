@@ -67,10 +67,15 @@ function parseArgs(query) {
     return { w: json, n: n ? Number(n[1]) : 100, ids: json.match_id?.in || [] };
 }
 
+// The player page mixes modes: every fifth game is street brawl, the next one standard, the rest ranked.
+const modesOf = (id) => (id % 5 === 0 ? { game_mode: "StreetBrawl", match_mode: "Unranked" } : id % 5 === 1 ? { game_mode: "Normal", match_mode: "Unranked" } : { game_mode: "Normal", match_mode: "Ranked" });
+const NUM = { Normal: 1, StreetBrawl: 4, Unranked: 1, Ranked: 4 };
+
+
 function graphql({ query }) {
     const variables = parseArgs(query);
     // the player page: one player's detailed rows, then everyone in their newest lobbies
-    const full = (m, p, j) => ({ ...p, duration_s: m.duration_s, match_mode: "Ranked", player_slot: j + 1,
+    const full = (m, p, j) => ({ ...p, duration_s: m.duration_s, ...modesOf(m.match_id), player_slot: j + 1,
         max_player_damage: 15000 + ((p.hero_id * 977 + p.match_id) % 12000), max_player_damage_taken: 18000, max_boss_damage: 2000 + (p.match_id % 5000), max_player_healing: 2000,
         max_shots_hit: 900, max_shots_missed: 1100, max_hero_bullets_hit: 500, max_hero_bullets_hit_crit: 90, max_gold_neutral_creep: 6000, max_gold_lane_creep: 9000,
         max_gold_player: 7000, max_gold_boss: 2500, max_gold_treasure: 900, max_gold_death_loss: 2500, mvp_rank: p.match_id % 7 === 0 ? 1 : 3,
@@ -142,16 +147,19 @@ createServer(async (req, res) => {
         case "/v1/analytics/hero-counter-stats": return send(HEROES.flatMap((h) => HEROES.filter((e) => e.id !== h.id).map((e) => ({ hero_id: h.id, enemy_hero_id: e.id, wins: 300 + Math.floor(rnd() * 200), matches_played: 800 }))));
         case "/v1/analytics/hero-synergy-stats": return send(HEROES.flatMap((h) => HEROES.filter((e) => e.id > h.id).map((e) => ({ hero_id1: h.id, hero_id2: e.id, wins: 300 + Math.floor(rnd() * 200), matches_played: 800 }))));
         case "/v1/analytics/player-stats/metrics": {
+            // like the real API: street brawl games have no average badge to filter on
+            if(url.searchParams.get("game_mode") === "street_brawl" && url.searchParams.has("min_average_badge")) { res.writeHead(400); return res.end("{}"); }
             // typical single-game spreads per hero, shaped like the API's percentiles
             const spread = (mid) => Object.fromEntries([["avg", mid], ["std", mid / 3], ...[1, 5, 10, 25, 50, 75, 90, 95, 99].map((l) => ["percentile" + l, mid * (0.3 + l / 70)])]);
             return send(HEROES.map((h) => ({ bucket: h.id, player_damage_per_min: spread(600), kills_plus_assists: spread(16), deaths: spread(6), net_worth_per_min: spread(1100),
                 last_hits: spread(190), boss_damage_per_min: spread(110), player_healing_per_min: spread(70), accuracy: spread(0.42), crit_shot_rate: spread(0.16) })));
         }
         case "/api.php": {
-            // the Deadlock wiki: pictures for the first ten items
+            // the Deadlock wiki: pictures for the first ten items; the Items page uses "(item)" for item 3
+            if(url.searchParams.get("action") === "parse") return send({ parse: { images: ["Test_Item_1.png", "Test_Item_3_(item).png"] } });
             const titles = (url.searchParams.get("titles") || "").split("|");
             return send({ query: { normalized: titles.filter((t) => t.includes("_")).map((t) => ({ from: t, to: t.replace(/_/g, " ") })),
-                pages: Object.fromEntries(titles.map((t, i) => [String(-1 - i), /Test Item ([1-9]|10)\.png$/.test(t) ? { title: t, imageinfo: [{ url: `https://cdn.deadlock.wiki/${t.slice(5).replace(/ /g, "_")}` }] } : { title: t, missing: "" }])) } });
+                pages: Object.fromEntries(titles.map((t, i) => [String(-1 - i), /Test Item ([1-9]|10)( \(item\))?\.png$/.test(t) ? { title: t, imageinfo: [{ url: `https://cdn.deadlock.wiki/${t.slice(5).replace(/ /g, "_")}` }] } : { title: t, missing: "" }])) } });
         }
         case "/v1/players/steam-search": return send([{ account_id: DLNS[0], personaname: "Test Pro", avatar: "", avatarmedium: "", last_team_avg_badge: 114 }]);
         case "/v1/players/steam": return send(url.searchParams.get("account_ids").split(",").map((id) => ({ account_id: Number(id), personaname: `Player ${id}`, avatar: "", profileurl: "https://steamcommunity.com/profiles/x" })));
@@ -179,7 +187,7 @@ createServer(async (req, res) => {
         if(pm[2] === "rank") return send({ badge: 114, rank: 11, subrank: 4 });
         if(pm[2] === "match-history") return send(MATCHES.filter((m) => m.players.some((p) => p.account_id === id)).reverse().map((m) => {
             const p = m.players.find((x) => x.account_id === id);
-            return { account_id: id, match_id: m.match_id, hero_id: p.hero_id, start_time: m.start_time, game_mode: 1, match_mode: 4, player_team: p.team === "Team0" ? 0 : 1,
+            return { account_id: id, match_id: m.match_id, hero_id: p.hero_id, start_time: m.start_time, game_mode: NUM[modesOf(m.match_id).game_mode], match_mode: NUM[modesOf(m.match_id).match_mode], player_team: p.team === "Team0" ? 0 : 1,
                 player_kills: p.kills, player_deaths: p.deaths, player_assists: p.assists, denies: 10, net_worth: p.net_worth, last_hits: 200, match_duration_s: m.duration_s,
                 match_result: m.winning_team === "Team0" ? 0 : 1, player_match_outcome: p.won ? 1 : 2, ranked_display_badge: 114, ranked_delta: p.won ? 120 : -110 };
         }));

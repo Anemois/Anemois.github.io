@@ -69,6 +69,10 @@ export function scoreGame(r, dists, { aim = true } = {}) {
 }
 
 
+// GraphQL names the mode ("StreetBrawl"); match-history numbers it (4).
+export const isBrawl = (m) => m.game_mode === "StreetBrawl" || m.game_mode === 4;
+
+
 // The API answers bucket=hero with a list of {bucket: hero_id, <metric>: {...}}.
 export function distsByHero(rows) {
 
@@ -192,17 +196,19 @@ export function soulSources(r) {
 
 
 // Everything the tabs draw, from the filtered detail rows. `lobbies` holds the twelve players of
-// the matches that were loaded with their lobby, keyed by match id.
-export function analyse(rows, { dists, lobbies = {}, accountId }) {
+// the matches that were loaded with their lobby, keyed by match id. Street brawl games are held
+// against `brawl`, the typical street brawl players, and the rest against `dists`.
+export function analyse(rows, { dists, brawl, lobbies = {}, accountId }) {
 
+    const setOf = (r) => (isBrawl(r) ? brawl : dists);
     const games = rows.map((r) => {
 
-        const s = scoreGame(r, dists);
+        const s = scoreGame(r, setOf(r));
         const lobby = lobbies[r.match_id];
         let place = null, lane = null, sw = null;
         if(lobby?.length >= 10) {
 
-            const scored = lobby.map((p) => ({ id: p.account_id, s: scoreGame(p, dists, { aim: false }).score ?? 0 })).sort((a, b) => b.s - a.s);
+            const scored = lobby.map((p) => ({ id: p.account_id, s: scoreGame({ ...p, game_mode: r.game_mode }, setOf(r), { aim: false }).score ?? 0 })).sort((a, b) => b.s - a.s);
             place = scored.findIndex((x) => x.id === accountId) + 1 || null;
             lane = laneState(lobby, r);
             sw = swing(lobby, r.team);
@@ -218,7 +224,7 @@ export function analyse(rows, { dists, lobbies = {}, accountId }) {
     const profile = METRICS.map((M) => {
 
         const of = (list, key) => mean(list, (g) => g.parts[M.k]?.[key]);
-        return { ...M, p: of(games, "p"), value: of(games, "value"), pWin: of(wins, "p"), pLoss: of(losses, "p"), vWin: of(wins, "value"), vLoss: of(losses, "value"), typical: mean(games, (g) => dists?.[g.r.hero_id]?.[M.metric]?.percentile50) };
+        return { ...M, p: of(games, "p"), value: of(games, "value"), pWin: of(wins, "p"), pLoss: of(losses, "p"), vWin: of(wins, "value"), vLoss: of(losses, "value"), typical: mean(games, (g) => setOf(g.r)?.[g.r.hero_id]?.[M.metric]?.percentile50) };
 
     }).filter((x) => x.p != null);
 
@@ -247,6 +253,7 @@ export function analyse(rows, { dists, lobbies = {}, accountId }) {
     const lengths = [["Short", "under 25 min", len(0, 1500)], ["Normal", "25 to 35 min", len(1500, 2100)], ["Long", "35 min and over", len(2100, 1e9)]]
         .map(([label, sub, list]) => ({ label, sub, games: list.length, score: mean(list, (g) => g.score), wr: list.length ? list.filter((g) => g.r.won).length / list.length : null }));
 
+    const main = games.length && games.every((g) => isBrawl(g.r)) ? brawl : dists;
     const last10 = mean(scored.slice(0, 10), (g) => g.score), before = mean(scored.slice(10), (g) => g.score);
     return {
         games, scored, profile, heroes: heroRows, places, lengths,
@@ -256,7 +263,7 @@ export function analyse(rows, { dists, lobbies = {}, accountId }) {
         mvp: games.filter((g) => g.r.mvp_rank === 1).length,
         place: mean(games, (g) => g.place),
         // the typical player's single-game median of a metric on a hero
-        typical: (hero, metric) => dists?.[hero]?.[metric]?.percentile50 ?? null,
+        typical: (hero, metric) => main?.[hero]?.[metric]?.percentile50 ?? null,
     };
 
 }

@@ -36,6 +36,9 @@ or turns out wrong.
    your KDA, and it also compiles your soul income and many more... All made with clear
    and nice looking UI/UX", "recurringly go back to this prompt and pictures and question
    if what you made was correct".
+8. (Dec 20) "switch the icons to the ones on this page? https://deadlock.wiki/Items".
+9. (Dec 20) "no need for ranked ranked+standerd. Just make a dropdown of ranked,
+   standard, streetbrawl, and all".
 
 ## What they need (the standing requirements)
 
@@ -99,6 +102,8 @@ What each screen shows, so the player page can be checked against it:
 | Player page was thin next to deadlocklabs. | Showed totals without a baseline. | Score and percentiles against typical players of the same hero (`/v1/analytics/player-stats/metrics`). |
 | Pro data kept only one week. | Database pruned to 7 days. | Keeps 90 days (backfilled a slice per run, stored gzipped); pro page has range tabs. |
 | Item icons were plain glyphs. | Used the API's small icons. | Wiki card art, looked up by the hourly job, with the API icon as fallback. |
+| Some wiki icons were the wrong picture. | Guessed `<Item>.png`; a few items share that name with a stat page, and the Items page uses `<Item> (item).png`. | Take the file names from the Items page's own image list (`itemsPageFiles`). |
+| Mode tabs said All / Ranked / Unranked and left out street brawl. | Mirrored the API's match_mode, not the modes players pick. | One dropdown: All, Ranked, Standard, Street Brawl (`modeOf` in player.js); brawl games are scored against brawl players, all ranks. |
 
 ## Dec 20 round: checked against the screenshots
 

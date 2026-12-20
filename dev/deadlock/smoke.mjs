@@ -74,6 +74,9 @@ try {
     const arts = Object.values(snap.assets.items).filter((it) => it.art);
     if(arts.length !== 10 || !arts.every((it) => it.art.startsWith("https://cdn.deadlock.wiki/")))
         fail(`wiki item pictures: ${arts.length} found, expected 10`);
+    // the wiki's Items page names some icons "<item> (item).png"; those must win
+    if(!arts.some((it) => it.art.endsWith("Test_Item_3_(item).png")))
+        fail("wiki item pictures: the Items page's own file was not used");
 
     // 3. every page, drawn the way the browser draws it
     const {makeContext, route} = await import(pathToFileURL(path.join(site, "deadlock/deadlock.js")));
@@ -151,6 +154,19 @@ try {
     }
     const one = (await page("#/player/1049966963?hero=1&result=win&range=20")).html;
     expect(/of \d+ games scored/.test(one) && !/No games match/.test(one) || /No games match/.test(one), "player: filters break the page");
+    // the mode dropdown: the three modes split all games between them, and brawl games are scored
+    // against street brawl players (that call sends no badge range, which the API refuses)
+    const counts = {};
+    for(const mode of ["all", "ranked", "standard", "streetbrawl"]) {
+
+        const html = (await page(`#/player/1049966963${mode === "all" ? "" : "?mode=" + mode}`)).html;
+        const m = html.match(/<b>(\d+)<\/b> of (\d+) games scored/);
+        expect(m && Number(m[1]) > 0 && new RegExp(`mode=${mode}"[^>]* selected|value="[^"]*"[^>]* selected>All modes`).test(html), `player: mode ${mode} shows no scored games or is not selected`);
+        counts[mode] = m ? Number(m[2]) : 0;
+
+    }
+    expect(counts.ranked && counts.standard && counts.streetbrawl && counts.ranked + counts.standard + counts.streetbrawl === counts.all, `player: modes do not add up (${JSON.stringify(counts)})`);
+    expect(/Standard<\/option>/.test((await page("#/player/1049966963?mode=unranked")).html.match(/<option[^>]* selected>[^<]*<\/option>/)?.[0] || ""), "player: the old unranked link does not open standard");
     const {analyse, percentile} = await import(pathToFileURL(path.join(site, "deadlock/playerstats.js")));
     const dist = {percentile1: 1, percentile5: 5, percentile10: 10, percentile25: 25, percentile50: 50, percentile75: 75, percentile90: 90, percentile95: 95, percentile99: 99};
     expect(Math.abs(percentile(50, dist) - 50) < 0.01 && Math.abs(percentile(62.5, dist) - 62.5) < 0.01 && percentile(0, dist) === 0, "percentile is not read off the spread correctly");
