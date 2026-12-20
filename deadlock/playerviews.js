@@ -195,7 +195,7 @@ function matchList(L, rows, A) {
         { k: "nw", label: "Souls", n: 1, get: (x) => x.r.net_worth, fmt: (x) => short(x.r.net_worth) },
         { k: "d", label: "Length", n: 1, get: (x) => x.r.duration_s, fmt: (x) => mmss(x.r.duration_s) },
     ];
-    return card("Recent matches", sortTable({ cols, rows: list, sort: "t", dir: "desc", rowAttr: (x) => `data-href="${href("match/" + x.r.match_id)}" class="click"`, cls: "compact" }));
+    return card("Recent matches", sortTable({ cols, rows: list, sort: "t", dir: "desc", rowAttr: (x) => `data-href="${href("match/" + x.r.match_id, { p: x.r.account_id })}" class="click"`, cls: "compact" }));
 
 }
 
@@ -290,7 +290,7 @@ function lastTen(ds) {
     const list = ds.slice(0, 10);
     const w = list.filter((g) => g.r.won).length;
     return `<div class="last10"><h4>${list.length > 1 ? `Last ${list.length} games` : "Last game"} <small>${w} W · ${list.length - w} L</small></h4><div class="sq">` +
-        list.map((g) => `<a href="${href("match/" + g.r.match_id)}" class="${g.r.won ? "w" : "l"}" style="--h:${(Math.max(18, g.score ?? 40) * 0.75).toFixed(0)}%"><i></i><span>${g.r.kills} ${g.r.deaths} ${g.r.assists}</span></a>`).join("") +
+        list.map((g) => `<a href="${href("match/" + g.r.match_id, { p: g.r.account_id })}" class="${g.r.won ? "w" : "l"}" style="--h:${(Math.max(18, g.score ?? 40) * 0.75).toFixed(0)}%"><i></i><span>${g.r.kills} ${g.r.deaths} ${g.r.assists}</span></a>`).join("") +
         `</div></div>`;
 
 }

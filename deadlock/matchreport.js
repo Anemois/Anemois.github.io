@@ -1,0 +1,107 @@
+// The analysis on one match's page: what decided the match, and each player's costliest macro
+// mistakes. analysis.js does the reading; this file only draws it.
+import { SURE, LEAD_HELD } from "./analysis.js";
+import { esc, short, mmss, img, TEAMS, card, stat, help } from "./ui.js";
+
+
+const sureTag = (k) => `<span class="sure s-${k}">${SURE[k]}</span>`;
+const souls = (x) => `≈${short(Math.round(x / 50) * 50)}`;
+const list = (names) => names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0] || "";
+
+
+// The objectives in a stretch, named once each with a count: "2 Guardians and the Mid Boss".
+function objNames(objs) {
+
+    const n = {};
+    for(const o of objs)
+        n[o.name] = (n[o.name] || 0) + 1;
+    return list(Object.entries(n).map(([k, c]) => (c > 1 ? `${c} ${k}s` : `the ${k}`)));
+
+}
+
+
+// What decided it: the winner's best stretch, what happened in it, and leads nobody used.
+export function decidedCard(A) {
+
+    const T = A.turn, won = A.won;
+    let head;
+    if(T) {
+
+        const fight = T.fights.filter((f) => f.winner === won).sort((a, b) => b.list.length - a.list.length)[0];
+        const took = T.objectives.filter((o) => o.by === won);
+        const fightText = fight ? `won a ${fight.lost[1 - won]}-for-${fight.lost[won]} fight at ${mmss(fight.start)}` : "";
+        const what = {
+            "fight-objective": `${fightText}, then took ${objNames(took)}`,
+            fight: fightText,
+            objective: `took ${objNames(took)}`,
+            picks: `picked off ${T.kills[won]} heroes for ${T.kills[1 - won]}`,
+            farm: "pulled ahead on farm, without winning a fight",
+        }[T.kind];
+        head = `<div class="turn-head"><span class="ptag">Turning point ${sureTag(T.sure)}</span>` +
+            `<h3><span class="t${won}">${esc(TEAMS[won])}</span> ${esc(what)}</h3>` +
+            `<p class="dl-dim">${mmss(T.from)} to ${mmss(T.to)}: ${T.before >= 0 ? "+" : "−"}${short(Math.abs(T.before))} became ${T.after >= 0 ? "+" : "−"}${short(Math.abs(T.after))}</p></div>`;
+
+    }
+    else
+        head = `<div class="turn-head"><span class="ptag">Turning point</span><h3><span class="t${won}">${esc(TEAMS[won])}</span> pulled ahead steadily</h3></div>`;
+
+    const facts = `<div class="dl-strip small">` +
+        (T ? stat(`+${short(T.gain)}`, "Souls won in it", `${Math.round(T.share * 100)}% of the winner's gain`) : "") +
+        stat(A.forGood ? mmss(A.forGood) : "0:00", "Ahead for good from") +
+        (A.comeback ? stat(`−${short(A.comeback.down)}`, "Came back from", mmss(A.comeback.at)) : "") +
+        stat(A.objectives.filter((o) => o.by === won && !o.boss).length + " / " + A.objectives.filter((o) => o.by !== won && !o.boss).length, "Objectives taken", `${esc(TEAMS[won])} / ${esc(TEAMS[1 - won])}`) +
+        `</div>`;
+    const idle = A.idle.map((x) => `<li><span class="t${x.team}">${esc(TEAMS[x.team])}</span> led by ${LEAD_HELD / 1000}k+ from ${mmss(x.from)} to ${mmss(x.to)}, up to ${short(x.peak)}, and took no objective. ` +
+        `<span class="dl-dim">Push side waves into their Guardians or Walkers while ahead: a lead you don't use shrinks, because kills on your team are worth more to the side that is behind.</span> ${sureTag("likely")}</li>`).join("");
+    return card("What decided it", head + facts + (idle ? `<ul class="idle">${idle}</ul>` : ""), help("turn"), "decided");
+
+}
+
+
+// Facts behind one mistake, as short numbers.
+function factsOf(m, L) {
+
+    const deathList = (ds) => ds.map((d) => `${mmss(d.t)}${d.fell?.length ? ` · ${esc(list(d.fell.map((o) => o.name)))} fell ${mmss(d.fell[0].t)}` : ""}`).join(", ");
+    const dropped = (ds) => ds.reduce((n, d) => n + d.drop, 0), missed = (ds) => ds.reduce((n, d) => n + d.missed, 0);
+    switch(m.key) {
+
+        case "dead-objective":
+        case "picked":
+        case "lost-fights":
+            return `Died ${deathList(m.deaths)}. Dropped ${short(dropped(m.deaths))} souls, missed about ${short(Math.round(missed(m.deaths) / 50) * 50)} while dead.`;
+        case "lane":
+            return `${short(m.mine)} souls against ${short(m.theirs)}; last hits ${Math.round(m.lh)} against ${Math.round(m.foeLh)}${m.laneDeaths ? `; ${m.laneDeaths} death${m.laneDeaths > 1 ? "s" : ""}` : ""}.`;
+        case "farm":
+            return `${Math.round(m.perMin)} souls a minute; ${m.vsTypical ? "typical player" : "lobby median"} ${Math.round(m.base)}, your team's median ${Math.round(m.teamMed)}. After 9:00: jungle ${Math.round(m.jungle)} a minute (lobby ${Math.round(m.jungleMed || 0)}), troopers ${Math.round(m.lane)} (lobby ${Math.round(m.laneMed || 0)}).`;
+        case "items":
+            return `<span class="its">${m.items.map((x) => `<span class="buy">${L.itemIcon(x.id)}<small>${mmss(x.t)} · usual ${mmss(x.usual)}</small></span>`).join("")}</span>`;
+
+    }
+    return "";
+
+}
+
+
+// Everyone's mistakes, team by team. A player's row shows their total and costliest mistake; it
+// opens to all of them with the facts and a better option. `focus` (an account id, from a player's
+// page) opens that player's row.
+export function mistakesCard(A, L, nameOf, focus = null) {
+
+    const row = (P) => {
+
+        const top = P.mistakes[0];
+        const income = P.net_worth + P.dropped;
+        const sum = `<summary><span class="who">${img(L.H(P.hero_id).icon, L.H(P.hero_id).name)}<span class="nm">${nameOf(P) ? `${esc(nameOf(P))}<small>${esc(L.H(P.hero_id).name)}</small>` : esc(L.H(P.hero_id).name)}</span></span>` +
+            `<span class="top">${top ? esc(top.title) : "No costly mistake found"}</span>` +
+            `<b class="cost${P.total ? "" : " none"}">${P.total ? souls(P.total) : "–"}${P.total && income && P.total < income ? `<small>${Math.round((P.total / income) * 100)}% of income</small>` : ""}</b></summary>`;
+        const body = P.mistakes.map((m) => `<li><div class="mt"><b>${esc(m.title)}</b>${m.cost != null ? `<span class="cost">${souls(m.cost)}</span>` : ""}${sureTag(m.sure)}</div>` +
+            `<p class="facts">${factsOf(m, L)}</p><p class="better">${esc(m.better)}</p></li>`).join("");
+        const mine = focus && P.account_id === focus;
+        return `<details class="mist${top ? "" : " clean"}${mine ? " me" : ""}"${mine ? " open" : ""}>${sum}${body ? `<ul>${body}</ul>` : ""}</details>`;
+
+    };
+    const side = (t) => `<div class="team t${t}${A.won === t ? " won" : ""}"><h4>${esc(TEAMS[t])}${A.won === t ? " <em>Victory</em>" : ""}</h4>` +
+        A.players.filter((P) => P.team === t).sort((a, b) => b.total - a.total).map(row).join("") + `</div>`;
+    return card("Costliest mistakes", `<div class="mists">${side(0)}${side(1)}</div>`, help("mistakes"), "mistakes");
+
+}

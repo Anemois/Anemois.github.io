@@ -1,5 +1,8 @@
 // Match lists (#/matches) and one match's page (#/match/<id>).
-import { literal } from "./core.js";
+import { literal, RANK_GROUPS } from "./core.js";
+import { analyseMatch } from "./analysis.js";
+import { distsByHero, isBrawl } from "./playerstats.js";
+import { decidedCard, mistakesCard } from "./matchreport.js";
 import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat } from "./ui.js";
 
 
@@ -102,7 +105,7 @@ function at(stats, t = Infinity) {
 }
 
 
-export async function matchView(ctx, idText) {
+export async function matchView(ctx, idText, q = {}) {
 
     const { S, L } = ctx;
     const id = Number(idText);
@@ -160,16 +163,34 @@ export async function matchView(ctx, idText) {
         `<div class="t1${won === 1 ? " won" : ""}"><span>${TEAMS[1]}</span><b>${total(1, "kills")}</b><small>${short(total(1, "nw"))} souls</small>${won === 1 ? "<em>Victory</em>" : ""}</div>` +
         `</div></header>`;
 
+    // typical players of each hero at this match's rank, for the farm check (street brawl: all ranks)
+    const brawl = isBrawl(mi);
+    const group = RANK_GROUPS.find((g) => g.key !== "all" && avg >= g.min && avg <= g.max);
+    const metrics = await ctx.live(`metrics-${brawl ? "brawl" : group?.key || "all"}`, () => ctx.api.get("/v1/analytics/player-stats/metrics", brawl
+        ? { bucket: "hero", game_mode: "street_brawl", match_mode: "ranked,unranked" }
+        : { bucket: "hero", game_mode: "normal", match_mode: "ranked,unranked", min_average_badge: group?.min, max_average_badge: group?.max })).catch(() => []);
+    const heroItems = S.general?.hero_items || {};
+    const A = analyseMatch(mi, {
+        brawl,
+        itemCost: (item) => S.assets.items[item]?.cost ?? null,
+        itemTime: (hero, item) => heroItems[hero]?.find((x) => x[0] === item)?.[3] || null,
+        dists: Array.isArray(metrics) && metrics.length ? distsByHero(metrics) : null,
+    });
+    const nameOf = (P) => players.find((p) => p.player_slot === P.slot && p.hero_id === P.hero_id)?.name;
+
     return head +
-        card("Souls lead", soulsGraph(teams, mi, dur)) +
+        (A ? decidedCard(A) : "") +
+        card("Souls lead", soulsGraph(teams, mi, dur, A?.turn)) +
+        (A ? mistakesCard(A, L, nameOf, Number(q.p) || null) : "") +
         scoreboard(ctx, teams, won) +
         `<div class="dl-cols even">${lanesCard(ctx, players)}${objectivesCard(mi)}</div>`;
 
 }
 
 
-// Team souls difference over time, with destroyed objectives and mid boss kills as ticks.
-function soulsGraph(teams, mi, dur) {
+// Team souls difference over time, with destroyed objectives and mid boss kills as ticks, and the
+// turning point as a band.
+function soulsGraph(teams, mi, dur, turn) {
 
     const times = [...new Set(teams.flat().flatMap((p) => (p.stats || []).map((s) => s.time_stamp_s)))].sort((a, b) => a - b);
     if(times.length < 3)
@@ -192,6 +213,7 @@ function soulsGraph(teams, mi, dur) {
     return `<svg class="souls" viewBox="0 -4 ${W} ${Hh + 24}">` +
         `<defs><clipPath id="above"><rect x="0" y="0" width="${W}" height="${Y(0)}"/></clipPath><clipPath id="below"><rect x="0" y="${Y(0)}" width="${W}" height="${Hh}"/></clipPath></defs>` +
         mins.join("") +
+        (turn ? `<rect class="turn" x="${X(turn.from).toFixed(1)}" y="0" width="${Math.max(2, X(turn.to) - X(turn.from)).toFixed(1)}" height="${Hh}"><title>Turning point, ${mmss(turn.from)} to ${mmss(turn.to)}</title></rect>` : "") +
         `<path d="${area}" class="a0" clip-path="url(#above)"/><path d="${area}" class="a1" clip-path="url(#below)"/>` +
         `<line class="zero" x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}"/><path d="${path}" class="ln"/>` +
         ticks.map((k) => `<line class="tick b${k.by} ${k.k}" x1="${X(k.t).toFixed(1)}" x2="${X(k.t).toFixed(1)}" y1="${k.by ? Hh - 10 : 0}" y2="${k.by ? Hh : 10}"><title>${k.k === "boss" ? "Mid boss" : "Objective"} taken by ${TEAMS[k.by]} at ${mmss(k.t)}</title></line>`).join("") +

@@ -42,6 +42,13 @@ or turns out wrong.
 10. (Dec 20) "now the data is just in a humongus json file right? can you make it so that you
    will store it in an efficient way (database?) with some efficient algorithm for store and
    keep?"
+11. (Dec 20) "for every hour, try to think as much as you can, research deadlock, check other
+   deadlock stat sites (such as deadlocklabs.gg or statlocker) and continuously improve my
+   deadlock tab ... Learn macro, team positioning and economics, farm efficiency. Then create a
+   model that for each match, the website can analyze crucial macro decisions and errors for
+   people to improve on ... I want the results to be premium, correct, helpful, no mistakes."
+12. (Dec 20) "make it so that you may only commit to your own branch, which you can tell me the
+   changes when i ask and ill to the merge" (branch `claude-auto`; main stays theirs).
 
 ## What they need (the standing requirements)
 
@@ -55,7 +62,8 @@ or turns out wrong.
   workflow (they now run it every 3 hours).
 - Item art comes from the Deadlock wiki (cdn.deadlock.wiki), the coloured shop cards.
 - History reaches far back, not just the last week.
-- Every change is handed over as a patch; they commit and push.
+- Claude commits only to the `claude-auto` branch; Anemois reviews and merges it. Nothing goes
+  to main or deadlock-data from Claude.
 
 ## The deadlocklabs player page, from the Dec 20 screenshots
 
@@ -131,6 +139,16 @@ Left out, and why:
 - The score is ours: a weighted average of percentiles against typical players of the same
   hero and rank, not deadlocklabs' formula. A rough 0 to 100 scale, 50 = typical.
 
+## Match analysis (Dec 20)
+
+The match page reads each match for macro (`analysis.js`, drawn by `matchreport.js`): the turning
+point and leads nobody used, then each player's costliest mistakes in souls, each with a better
+option and a Sure / Likely / Possible tag. Rules and their sources are in
+`deadlock/.claude-auto/knowledge/`. Every claim on the page must follow from the match data:
+a death is "picked off" only when no other hero died within 20 s and the team took nothing; farm
+is judged against both the hero's typical player and the player's own team, so a lost game doesn't
+flag a whole team; nothing is costed twice.
+
 ## Checklist before handing over
 
 - [ ] Re-read section "What was asked" and the screenshot list above; tick off each item
@@ -139,4 +157,4 @@ Left out, and why:
 - [ ] Every number has a baseline next to it.
 - [ ] No horizontal page scroll at narrow widths.
 - [ ] `node dev/check.mjs` and `node dev/deadlock/smoke.mjs` pass.
-- [ ] Nothing committed; a patch for the owner.
+- [ ] Committed only to `claude-auto`, never main; tests passed first.

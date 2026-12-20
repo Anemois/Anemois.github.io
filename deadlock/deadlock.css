@@ -5163,3 +5163,386 @@ svg.prank circle.l {
     height:22px;
 
 }
+
+
+/* ------------------------------------------------------------ match analysis */
+
+.decided .turn-head {
+
+    margin:0 0 12px;
+
+}
+
+
+.decided .turn-head h3 {
+
+    margin:8px 0 2px;
+    font-family:var(--display);
+    font-size:24px;
+    font-weight:500;
+    line-height:1.15;
+
+}
+
+
+.decided .turn-head p {
+
+    margin:0;
+
+}
+
+
+.decided .t0,
+.mists .t0 h4 {
+
+    color:var(--t0);
+
+}
+
+
+.decided .t1,
+.mists .t1 h4 {
+
+    color:var(--t1);
+
+}
+
+
+.decided .idle {
+
+    margin:12px 0 0;
+    padding:0;
+    list-style:none;
+
+}
+
+
+.decided .idle li {
+
+    padding:8px 10px;
+    border-left:3px solid var(--line);
+    background:var(--panel2);
+    line-height:1.45;
+
+}
+
+
+.decided .idle li + li {
+
+    margin-top:6px;
+
+}
+
+
+.sure {
+
+    display:inline-block;
+    margin-left:6px;
+    padding:1px 7px;
+    border:1px solid var(--line);
+    border-radius:9px;
+    color:var(--dim);
+    font-family:inherit;
+    font-size:11px;
+    letter-spacing:0;
+    text-transform:none;
+    vertical-align:middle;
+    white-space:nowrap;
+
+}
+
+
+.sure.s-sure {
+
+    border-color:var(--up);
+    color:var(--up);
+
+}
+
+
+.sure.s-likely {
+
+    border-color:var(--accent2);
+    color:var(--accent2);
+
+}
+
+
+.ptag .sure {
+
+    background:var(--panel);
+
+}
+
+
+svg.souls rect.turn {
+
+    fill:var(--accent);
+    opacity:0.12;
+
+}
+
+
+.mists {
+
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
+    gap:18px;
+
+}
+
+
+@media (max-width:900px) {
+
+    .mists {
+
+        grid-template-columns:minmax(0, 1fr);
+
+    }
+
+}
+
+
+.mists h4 {
+
+    margin:0 0 8px;
+    font-family:var(--display);
+    font-size:16px;
+    font-weight:500;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+
+}
+
+
+.mists h4 em {
+
+    margin-left:6px;
+    color:var(--dim);
+    font-size:12px;
+    font-style:normal;
+
+}
+
+
+.mist {
+
+    border-top:1px solid var(--line);
+
+}
+
+
+.mist summary {
+
+    display:grid;
+    grid-template-columns:minmax(0, 11rem) minmax(0, 1fr) auto;
+    align-items:center;
+    gap:10px;
+    padding:8px 2px;
+    cursor:pointer;
+    list-style:none;
+
+}
+
+
+.mist summary::-webkit-details-marker {
+
+    display:none;
+
+}
+
+
+.mist summary:hover,
+.mist[open] summary {
+
+    background:var(--panel2);
+
+}
+
+
+.mist .who {
+
+    display:flex;
+    align-items:center;
+    gap:8px;
+    min-width:0;
+
+}
+
+
+.mist .who img {
+
+    flex:none;
+    width:32px;
+    height:32px;
+    border-radius:4px;
+    object-fit:cover;
+
+}
+
+
+.mist .nm {
+
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+    overflow:hidden;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+
+}
+
+
+.mist .nm small,
+.mist .cost small {
+
+    color:var(--dim);
+    font-size:11px;
+    font-weight:400;
+
+}
+
+
+.mist .top {
+
+    min-width:0;
+    overflow:hidden;
+    color:var(--text);
+    font-size:13px;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+
+}
+
+
+.mist.clean .top {
+
+    color:var(--dim);
+
+}
+
+
+.mist summary .cost {
+
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    color:var(--down);
+    font-variant-numeric:tabular-nums;
+
+}
+
+
+.mist summary .cost.none {
+
+    color:var(--dim);
+
+}
+
+
+.mist ul {
+
+    margin:0;
+    padding:4px 0 12px 42px;
+    list-style:none;
+
+}
+
+
+.mist li + li {
+
+    margin-top:10px;
+
+}
+
+
+.mist .mt {
+
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:4px 8px;
+
+}
+
+
+.mist .mt .cost {
+
+    color:var(--down);
+    font-variant-numeric:tabular-nums;
+
+}
+
+
+.mist .facts,
+.mist .better {
+
+    margin:3px 0 0;
+    font-size:13px;
+    line-height:1.45;
+
+}
+
+
+.mist .facts {
+
+    color:var(--dim);
+
+}
+
+
+.mist .better {
+
+    padding-left:10px;
+    border-left:2px solid var(--up);
+
+}
+
+
+.mist .its {
+
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+
+}
+
+
+.mist .its .buy {
+
+    width:auto;
+    min-width:52px;
+
+}
+
+
+@media (max-width:520px) {
+
+    .mist summary {
+
+        grid-template-columns:minmax(0, 1fr) auto;
+
+    }
+
+    .mist .top {
+
+        grid-column:1 / -1;
+        grid-row:2;
+        white-space:normal;
+
+    }
+
+    .mist ul {
+
+        padding-left:4px;
+
+    }
+
+}
+
+
+.mist.me summary {
+
+    box-shadow:inset 3px 0 0 var(--accent);
+
+}

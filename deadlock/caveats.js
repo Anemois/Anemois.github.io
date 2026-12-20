@@ -94,6 +94,21 @@ export const HELP = {
         text: "Each shop category gives a big stat step once you hold 4,800 souls of its items (weapon damage, health, or spirit power). The times are when pros usually reach that, and when their first 6,400-soul item lands.",
         instead: "Fight around these moments, and expect the enemy carry to do the same.",
     },
+    turn: {
+        title: "Turning point",
+        text: "The stretch between two soul samples (usually 3 minutes apart, or two of them) where the winning team gained the most souls on the other. Kills there are grouped into fights: deaths no more than 20 seconds apart. A fight is won by the side that lost two fewer heroes. A lead counts as unused when a team stayed 4,000 or more souls ahead for 5 minutes and took no objective.",
+        instead: "Sure means the stretch holds almost half of the winner's whole gain; Possible means the game was won in many small steps.",
+    },
+    mistakes: {
+        title: "How mistakes are costed",
+        list: [
+            "A death costs the souls it dropped plus the souls the lobby's typical player earned while this one was dead (respawn time from the match, or the wiki's respawn table).",
+            "Deaths in fights your side won, or traded evenly, are not counted. Picked off means no other hero died within 20 seconds.",
+            "Lane: souls at 9:00 against the enemy heroes in the same lane.",
+            "Farm: souls a minute against the typical player of the same hero at this rank and against your own team's median, whichever is lower, minus what deaths already explain, so nothing is counted twice.",
+            "Item timing compares big items (3,000 souls and up) with their usual buy time on that hero; it has no soul cost of its own.",
+        ],
+    },
     vsavg: {
         title: "\u201cvs avg\u201d",
         text: "Each number compares with the average player on the same heroes at the same rank this week, so a hard hero or a high rank doesn't make the player look worse.",

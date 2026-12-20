@@ -150,13 +150,78 @@ try {
     for(const [re, what] of [[/<svg class="souls"/, "souls graph"], [/class="iico/, "items"], [/td class="n best"/, "best marks"], [/class="buys"/, "build order"], [/Lanes at 9:00/, "lanes"], [/Objectives/, "objectives"]])
         expect(re.test(match), `match: no ${what}`);
     expect(/not available/.test((await page("#/match/1")).html), "match: a missing match shows no message");
+    for(const [re, what] of [[/What decided it/, "turning point card"], [/Costliest mistakes/, "mistakes card"], [/class="mist/, "player mistakes"], [/class="turn"/, "turning point band on the souls graph"]])
+        expect(re.test(match), `match: no ${what}`);
+
+    expect(/class="mist[^"]* me" open>/.test((await page(`#/match/${matchId}?p=1049966963`)).html), "match: a player's own link does not open their mistakes");
+
+    // the match analysis on a hand-made match whose story is known:
+    // even until 15:00, then Hidden King wins a 4-for-1 fight at 15:50 and takes a Walker at 16:40
+    const {analyseMatch, respawnAt, objectiveName} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+    const rate = (j, t) => {
+
+        if(j === 0 && t < 540)
+            return 7; // the yellow lane hero falls behind in lane
+        if(j < 6 && t >= 900 && t < 1080)
+            return 10 + 6000 / 6 / 180;
+        return 10;
+
+    };
+    const nwAt = (j, t) => {
+
+        let n = 0;
+        for(let s = 0; s < t; s += 10)
+            n += rate(j, s) * Math.min(10, t - s);
+        return n;
+
+    };
+    const DEATHS = {6: [[700, 20]], 7: [[950, 40]], 8: [[955, 40]], 9: [[960, 40]], 10: [[962, 40], [1500, 60]], 11: [[1505, 60]], 1: [[958, 40]]};
+    const made = {
+        duration_s: 1800, winning_team: 0,
+        objectives: [{team: 1, team_objective_id: 5, destroyed_time_s: 1000}],
+        players: Array.from({length: 12}, (_, j) => {
+
+            const ds = DEATHS[j] || [];
+            const stats = Array.from({length: 10}, (_, k) => {
+
+                const t = (k + 1) * 180;
+                const dead = ds.filter(([d]) => d <= t).length;
+                return {time_stamp_s: t, net_worth: nwAt(j, t), deaths: dead, gold_death_loss: dead * 200, creep_kills: t / 10, gold_neutral_creep: t * 3, gold_lane_creep: t * 4};
+
+            });
+            return {player_slot: j + 1, team: j < 6 ? 0 : 1, hero_id: j + 1, assigned_lane: [1, 1, 4, 4, 6, 6][j % 6], net_worth: nwAt(j, 1800), stats,
+                death_details: ds.map(([t, dur]) => ({game_time_s: t, death_duration_s: dur, killer_player_slot: 1}))};
+
+        }),
+    };
+    const A = analyseMatch(made);
+    const P = (slot) => A.players.find((x) => x.slot === slot);
+    const has = (slot, key) => P(slot).mistakes.some((m) => m.key === key);
+    expect(A.turn && A.turn.from === 900 && A.turn.to === 1080 && A.turn.kind === "fight-objective", `analysis: wrong turning point ${JSON.stringify(A.turn && {from: A.turn.from, to: A.turn.to, kind: A.turn.kind})}`);
+    expect(A.turn.fights[0]?.lost.join() === "1,4" && A.turn.sure === "sure", "analysis: the deciding fight is not 4 for 1");
+    expect(has(7, "picked") && !has(7, "lost-fights"), "analysis: a lone death is not a pick");
+    expect(has(8, "dead-objective") && /Walker/.test(P(8).mistakes[0].title), "analysis: dying before the Walker fell is not found");
+    expect(has(11, "lost-fights") && has(11, "dead-objective"), "analysis: a death in a lost fight is not found");
+    expect(!has(2, "lost-fights") && !has(2, "picked"), "analysis: a death in a won fight counts as a mistake");
+    expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 300, death_duration_s: 15}]} : p)}).players.find((x) => x.slot === 7).mistakes.some((m) => m.key === "picked"), "analysis: a lane death is counted twice, as a pick and in the lane");
+    expect(has(1, "lane") && Math.abs(P(1).mistakes.find((m) => m.key === "lane").cost - 3 * 540) < 1, "analysis: the lost lane is missing or costed wrong");
+    expect(A.players.every((x) => x.mistakes.every((m) => m.cost == null || (isFinite(m.cost) && m.cost >= 0))), "analysis: a mistake has a negative or broken cost");
+    // farm: typical players far richer than this whole lobby must not flag everyone; one player
+    // well below their team, with no jungle after the lane, is flagged and pointed at the jungle
+    const rich = Object.fromEntries(Array.from({length: 12}, (_, j) => [j + 1, {net_worth_per_min: {percentile50: 900}}]));
+    expect(!analyseMatch(made, {dists: rich}).players.some((x) => x.mistakes.some((m) => m.key === "farm")), "analysis: farm is judged against typical players alone, not the team");
+    const poor = {...made, players: made.players.map((p) => p.player_slot !== 12 ? p : {...p, net_worth: p.net_worth * 0.6,
+        stats: p.stats.map((s) => ({...s, net_worth: s.net_worth * (s.time_stamp_s > 540 ? 0.6 : 1), gold_neutral_creep: Math.min(s.gold_neutral_creep, 540 * 3)}))})};
+    const farm = analyseMatch(poor, {dists: rich}).players.find((x) => x.slot === 12).mistakes.find((m) => m.key === "farm");
+    expect(farm && /jungle camps/.test(farm.better) && farm.cost > 0, "analysis: a player who stopped farming the jungle is not flagged");
+    expect(respawnAt(1200) === 38 && respawnAt(4000) === 90 && objectiveName(5) === "Walker" && objectiveName("k_eCitadelTeamObjective_Tier1_Lane3") === "Guardian", "analysis: respawn table or objective names are wrong");
 
     expect((await page("#/players?q=76561199010232691")).out?.redirect === "#/player/1049966963", "players: a SteamID64 does not open the player");
     expect((await page("#/players?q=Test Hero 2")).out?.redirect === "#/hero/test-hero-2", "players: a hero name does not open the hero");
     expect(/href="#\/player\/1049966963"/.test((await page("#/players?q=Test Pro")).html), "players: search shows no result");
     // the player page: every tab scores games against typical players of the same hero
     const tabsWant = {
-        overview: [[/class="pscore"/, "score card"], [/class="ptrend"/, "score trend"], [/Hero form/, "hero form"], [/href="#\/match\/\d+"/, "match links"], [/Played with/, "mates"], [/class="places"/, "lobby places"]],
+        overview: [[/class="pscore"/, "score card"], [/class="ptrend"/, "score trend"], [/Hero form/, "hero form"], [/href="#\/match\/\d+\?p=1049966963"/, "match links"], [/Played with/, "mates"], [/class="places"/, "lobby places"]],
         heroes: [[/class="hcard"/, "hero rows"], [/vs your average/, "hero vs your average"], [/Hero pool/, "hero pool"]],
         performance: [[/(Top|Bottom) \d+%/, "percentiles"], [/Patch by patch/, "patch by patch"], [/When it works/, "game length"]],
         laning: [[/Lane score/, "lane score"], [/class="lanecard l1"/, "lanes"], [/lane opponents/, "lane opponents"]],

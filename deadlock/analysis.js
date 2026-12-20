@@ -1,0 +1,401 @@
+// One match, read for macro: what decided it, and each player's costliest mistakes in souls.
+// Plain functions of the match metadata (deadlock-api /v1/matches/{id}/metadata), no DOM, so the
+// smoke test can call them. Each rule, and where it comes from, is in deadlock/.claude-auto/knowledge/.
+// Numbers marked as estimates are ours: they rank mistakes, they are not exact.
+
+const FIGHT_GAP = 20; // deaths this many seconds apart belong to one fight
+const OBJ_GRACE = 20; // an objective lost this soon after a respawn still fell while the player was away
+const LANE_END = 540; // 9:00, when lanes are judged (as deadlock-api's own tracker does)
+export const LEAD_HELD = 4000; // a lead this big ...
+const LEAD_FOR = 300; // ... held this long without taking an objective is a lead not used
+export const SURE = { sure: "Sure", likely: "Likely", maybe: "Possible" };
+
+const teamOf = (t) => (t === 1 || t === "Team1" || t === "k_ECitadelLobbyTeam_Team1" ? 1 : 0);
+const median = (a) => {
+
+    const s = a.filter((x) => x != null && isFinite(x)).sort((x, y) => x - y);
+    return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null;
+
+};
+
+
+// The structure behind team_objective_id (Valve's ECitadelTeamObjective, as a number or its name).
+const OBJ_NUM = ["Patron", "Guardian", "Guardian", "Guardian", "Guardian", "Walker", "Walker", "Walker", "Walker", "Patron", "Shrine", "Shrine", "Base Guardian", "Base Guardian", "Base Guardian", "Base Guardian"];
+export function objectiveName(id) {
+
+    if(typeof id === "number")
+        return OBJ_NUM[id] || "Objective";
+    const s = String(id || "");
+    return /Tier1/i.test(s) ? "Guardian" : /Tier2/i.test(s) ? "Walker" : /BarrackBoss/i.test(s) ? "Base Guardian" : /Shield/i.test(s) ? "Shrine" : /Titan|Core/i.test(s) ? "Patron" : "Objective";
+
+}
+
+
+// Respawn seconds at a game time, for matches whose deaths carry no duration. From the wiki's
+// table (Respawn time, patch of 2026-09-16): 8 s at 5:00, 38 s at 20:00, 70 s at 30:00, 85 s at
+// 40:00, never above 90 s. Straight lines between those points.
+const RESPAWN = [[0, 8], [300, 8], [1200, 38], [1800, 70], [2400, 85], [2700, 90]];
+export function respawnAt(t) {
+
+    for(let i = 1; i < RESPAWN.length; i++)
+        if(t <= RESPAWN[i][0])
+            return RESPAWN[i - 1][1] + (RESPAWN[i][1] - RESPAWN[i - 1][1]) * ((t - RESPAWN[i - 1][0]) / (RESPAWN[i][0] - RESPAWN[i - 1][0]));
+    return 90;
+
+}
+
+
+// A stat at time t, read in a straight line between the samples around it (0 at the start).
+export function valueAt(stats, t, key = "net_worth") {
+
+    let prev = { time_stamp_s: 0, [key]: 0 };
+    for(const s of stats || []) {
+
+        if(s.time_stamp_s >= t) {
+
+            const span = s.time_stamp_s - prev.time_stamp_s;
+            return span > 0 ? (prev[key] || 0) + ((s[key] || 0) - (prev[key] || 0)) * ((t - prev.time_stamp_s) / span) : s[key] || 0;
+
+        }
+        prev = s;
+
+    }
+    return prev[key] || 0;
+
+}
+
+
+// Souls per second a player earned over the sample window around t.
+function rateAt(stats, t) {
+
+    const list = stats || [];
+    let a = { time_stamp_s: 0, net_worth: 0 }, b = null;
+    for(const s of list) {
+
+        if(s.time_stamp_s < t)
+            a = s;
+        else {
+
+            b = s;
+            break;
+
+        }
+
+    }
+    b ||= list[list.length - 1];
+    if(!b || b.time_stamp_s <= a.time_stamp_s)
+        return null;
+    return ((b.net_worth || 0) - (a.net_worth || 0)) / (b.time_stamp_s - a.time_stamp_s);
+
+}
+
+
+// Every death in the match: from death_details when the data has them, else spread over the stats
+// samples (one per counted death, in the middle of its window, marked rough). Without a recorded
+// duration, the respawn time comes from the wiki's table.
+function deathsOf(p) {
+
+    if(Array.isArray(p.death_details) && p.death_details.length)
+        return p.death_details.map((d) => ({ t: d.game_time_s || 0, dur: d.death_duration_s || respawnAt(d.game_time_s || 0), killer: d.killer_player_slot ?? null, rough: false }));
+    const out = [];
+    let prev = { time_stamp_s: 0, deaths: 0 };
+    for(const s of p.stats || []) {
+
+        for(let k = 0; k < (s.deaths || 0) - (prev.deaths || 0); k++) {
+
+            const t = Math.round((prev.time_stamp_s + s.time_stamp_s) / 2);
+            out.push({ t, dur: respawnAt(t), killer: null, rough: true });
+
+        }
+        prev = s;
+
+    }
+    return out;
+
+}
+
+
+// Group deaths of both teams into fights: deaths no more than FIGHT_GAP seconds apart.
+function fightsOf(players) {
+
+    const all = players.flatMap((p) => p.deaths.map((d) => ({ ...d, team: p.team, slot: p.player_slot }))).sort((a, b) => a.t - b.t);
+    const fights = [];
+    for(const d of all) {
+
+        const f = fights[fights.length - 1];
+        if(f && d.t - f.end <= FIGHT_GAP) {
+
+            f.list.push(d);
+            f.end = d.t;
+
+        }
+        else
+            fights.push({ start: d.t, end: d.t, list: [d] });
+
+    }
+    for(const f of fights) {
+
+        f.lost = [0, 1].map((t) => f.list.filter((d) => d.team === t).length);
+        // a fight is won by the side that lost two fewer heroes, or lost none against one or more
+        const gap = f.lost[1] - f.lost[0];
+        f.winner = Math.abs(gap) >= 2 || (f.list.length >= 2 && (f.lost[0] === 0 || f.lost[1] === 0)) ? (gap > 0 ? 0 : 1) : null;
+
+    }
+    return fights;
+
+}
+
+
+// The whole analysis. opts: {itemCost(id), itemTime(hero, item) typical buy s, dists: per hero
+// metric percentiles from /v1/analytics/player-stats/metrics, brawl: street brawl, which has no lane
+// phase to judge}.
+export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null, dists = null, brawl = false } = {}) {
+
+    const raw = (mi.players || []).filter((p) => (p.stats || []).length);
+    if(raw.length < 2)
+        return null;
+    const won = teamOf(mi.winning_team);
+    const dur = mi.duration_s || Math.max(...raw.map((p) => p.stats[p.stats.length - 1].time_stamp_s));
+    const players = raw.map((p) => ({ ...p, team: teamOf(p.team), deaths: deathsOf(p) }));
+    const fights = fightsOf(players);
+    const objectives = [
+        ...(mi.objectives || []).filter((o) => o.destroyed_time_s).map((o) => ({ t: o.destroyed_time_s, by: 1 - teamOf(o.team), name: objectiveName(o.team_objective_id), boss: false })),
+        ...(mi.mid_boss || []).filter((o) => o.destroyed_time_s).map((o) => ({ t: o.destroyed_time_s, by: teamOf(o.team_claimed ?? o.team_killed), name: "Mid Boss", boss: true })),
+    ].sort((a, b) => a.t - b.t);
+
+    // the souls lead of the hidden king side at every sample time
+    const times = [...new Set(players.flatMap((p) => p.stats.map((s) => s.time_stamp_s)))].filter((t) => t <= dur).sort((a, b) => a - b);
+    const lead = [[0, 0], ...times.map((t) => [t, players.reduce((n, p) => n + (p.team === 0 ? 1 : -1) * valueAt(p.stats, t), 0)])];
+    const lobbyRate = (t) => median(players.map((p) => rateAt(p.stats, t))) || 0;
+
+    const team = teamStory(lead, won, fights, objectives, dur);
+    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl }));
+    return { won, dur, lead, fights, objectives, ...team, players: people };
+
+}
+
+
+// What decided the match: the stretch where the winner gained the most souls, what happened in it,
+// when the winner took the lead for good, and leads either side held without taking anything.
+function teamStory(lead, won, fights, objectives, dur) {
+
+    const sign = won === 0 ? 1 : -1;
+    const w = lead.map(([t, v]) => [t, sign * v]);
+    // the best one or two sample windows for the winner (samples are usually 3 minutes apart)
+    let turn = null;
+    for(let i = 0; i < w.length - 1; i++)
+        for(const j of [i + 1, i + 2]) {
+
+            if(j >= w.length)
+                continue;
+            const gain = w[j][1] - w[i][1];
+            // a longer window must beat a shorter one clearly to be chosen
+            const score = gain / (j - i === 2 ? 1.25 : 1);
+            if(!turn || score > turn.score)
+                turn = { from: w[i][0], to: w[j][0], gain, score, before: w[i][1], after: w[j][1] };
+
+        }
+    const final = w[w.length - 1][1];
+    const low = w.reduce((a, b) => (b[1] < a[1] ? b : a));
+    const high = w.reduce((a, b) => (b[1] > a[1] ? b : a));
+    // the last sample where the winner was not ahead: from the next one on, they led for good
+    let forGood = 0;
+    for(let i = w.length - 1; i >= 0; i--)
+        if(w[i][1] <= 0) {
+
+            forGood = w[i + 1]?.[0] ?? dur;
+            break;
+
+        }
+
+    if(turn && turn.gain >= 1500) {
+
+        const inWin = (t) => t > turn.from - FIGHT_GAP && t <= turn.to;
+        turn.fights = fights.filter((f) => inWin(f.end) && f.list.length >= 2);
+        turn.objectives = objectives.filter((o) => inWin(o.t));
+        turn.kills = [0, 1].map((t) => fights.filter((f) => inWin(f.end)).reduce((n, f) => n + f.lost[1 - t], 0));
+        const wonFights = turn.fights.filter((f) => f.winner === won).length;
+        const took = turn.objectives.filter((o) => o.by === won).length;
+        turn.kind = wonFights && took ? "fight-objective" : wonFights ? "fight" : took ? "objective" : turn.kills[won] > turn.kills[1 - won] ? "picks" : "farm";
+        // how much of the winner's whole gain this stretch is: the bigger, the surer
+        turn.share = Math.max(0, turn.gain) / Math.max(1, Math.max(final, 0) - Math.min(low[1], 0) + Math.max(0, high[1] - final));
+        turn.sure = turn.share >= 0.45 ? "sure" : turn.share >= 0.25 ? "likely" : "maybe";
+
+    }
+    else
+        turn = null;
+
+    // leads held a while without taking any objective
+    const idle = [];
+    for(const side of [0, 1]) {
+
+        const s = side === 0 ? 1 : -1;
+        let start = null;
+        for(let i = 0; i <= lead.length; i++) {
+
+            const ahead = i < lead.length && s * lead[i][1] >= LEAD_HELD;
+            if(ahead && start == null)
+                start = lead[i][0];
+            if(!ahead && start != null) {
+
+                const end = lead[i - 1][0];
+                const took = objectives.some((o) => o.by === side && o.t >= start && o.t <= end + 60);
+                if(end - start >= LEAD_FOR && !took)
+                    idle.push({ team: side, from: start, to: end, peak: Math.max(...lead.filter(([t]) => t >= start && t <= end).map(([, v]) => s * v)) });
+                start = null;
+
+            }
+
+        }
+
+    }
+    return {
+        turn, forGood, idle,
+        // the loser's biggest lead: a comeback seen from the other side
+        comeback: low[1] <= -3000 ? { down: -low[1], at: low[0] } : null,
+    };
+
+}
+
+
+// One player's mistakes, each {key, cost (souls, or null), sure, facts, better}. Sorted by cost.
+function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl }) {
+
+    const out = [];
+    const last = p.stats[p.stats.length - 1];
+    const mins = Math.max(1, dur / 60);
+    const lostTotal = last.gold_death_loss || 0;
+
+    // ---- deaths: souls dropped plus farm missed while dead, sorted into what kind of death
+    let farmWhileDead = 0;
+    const kinds = { objective: [], alone: [], fight: [] };
+    for(const d of p.deaths) {
+
+        // souls dropped: the gold_death_loss added over the sample window, shared by its deaths
+        const before = p.stats.filter((s) => s.time_stamp_s < d.t).pop() || { time_stamp_s: 0, gold_death_loss: 0 };
+        const after = p.stats.find((s) => s.time_stamp_s >= d.t) || last;
+        const inWin = p.deaths.filter((x) => x.t > before.time_stamp_s && x.t <= after.time_stamp_s).length || 1;
+        const drop = Math.max(0, ((after.gold_death_loss || 0) - (before.gold_death_loss || 0)) / inWin);
+        const missed = (d.dur * lobbyRate(d.t)) || 0;
+        farmWhileDead += missed;
+        const cost = drop + missed;
+        const fight = fights.find((f) => f.list.some((x) => x.slot === p.player_slot && x.t === d.t));
+        const fell = objectives.filter((o) => o.by !== p.team && !o.boss && o.t > d.t && o.t <= d.t + d.dur + OBJ_GRACE);
+        const boss = objectives.filter((o) => o.by !== p.team && o.boss && o.t > d.t && o.t <= d.t + d.dur + OBJ_GRACE);
+        // an objective your own team took around the death makes it a trade, not a mistake
+        const traded = objectives.some((o) => o.by === p.team && o.t >= d.t - 30 && o.t <= d.t + d.dur);
+        const e = { ...d, cost, drop, missed, fell: [...fell, ...boss] };
+        if(e.fell.length)
+            kinds.objective.push(e);
+        // lane deaths are judged by the lane check, which already counts what they cost
+        else if(traded || (d.t <= LANE_END && !brawl))
+            continue;
+        else if(!fight || fight.list.length === 1)
+            kinds.alone.push(e);
+        else if(fight.winner != null && fight.winner !== p.team)
+            kinds.fight.push(e);
+
+    }
+    const sum = (list, k = "cost") => list.reduce((n, x) => n + x[k], 0);
+    const rough = p.deaths.some((d) => d.rough);
+    if(kinds.objective.length)
+        out.push({
+            key: "dead-objective", cost: sum(kinds.objective), sure: rough ? "likely" : "sure", n: kinds.objective.length,
+            deaths: kinds.objective, title: kinds.objective.length > 1 ? `Dead while ${kinds.objective.length} objectives fell` : `Dead when the ${kinds.objective[0].fell[0].name} fell`,
+            better: "Back off before the enemy's push reaches the objective. Alive, you can defend it with the wave; dead, your team defends it a hero short.",
+        });
+    if(kinds.alone.length)
+        out.push({
+            key: "picked", cost: sum(kinds.alone), sure: rough ? "maybe" : "sure", n: kinds.alone.length, deaths: kinds.alone,
+            title: kinds.alone.length > 1 ? `Picked off ${kinds.alone.length} times` : "Picked off",
+            better: `No other hero died within 20 s of ${kinds.alone.length > 1 ? "these deaths" : "this death"} and your team took no objective, so ${kinds.alone.length > 1 ? "they" : "it"} bought nothing. Farm the side of the map your team holds, and leave enemy jungle when they go missing.`,
+        });
+    if(kinds.fight.length)
+        out.push({
+            key: "lost-fights", cost: sum(kinds.fight), sure: "likely", n: kinds.fight.length, deaths: kinds.fight,
+            title: `Died in ${kinds.fight.length > 1 ? kinds.fight.length + " lost fights" : "a lost fight"}`,
+            better: `Your side lost ${kinds.fight.length > 1 ? "these fights" : "this fight"} by two or more heroes. Take fights when you have the numbers, the items or an objective to play around, and leave early when one turns against you.`,
+        });
+
+    // ---- lane: souls at 9:00 against the enemy heroes in the same lane
+    const foes = players.filter((x) => x.team !== p.team && x.assigned_lane === p.assigned_lane && p.assigned_lane != null);
+    if(!brawl && foes.length && dur > LANE_END + 60) {
+
+        const mine = valueAt(p.stats, LANE_END);
+        const theirs = foes.reduce((n, x) => n + valueAt(x.stats, LANE_END), 0) / foes.length;
+        const gap = theirs - mine;
+        const lh = valueAt(p.stats, LANE_END, "creep_kills"), foeLh = foes.reduce((n, x) => n + valueAt(x.stats, LANE_END, "creep_kills"), 0) / foes.length;
+        const laneDeaths = p.deaths.filter((d) => d.t <= LANE_END).length;
+        if(gap >= 800)
+            out.push({
+                key: "lane", cost: gap, sure: "sure", mine, theirs, lh, foeLh, laneDeaths,
+                title: `Behind in lane by ${Math.round(gap / 100) / 10}k at 9:00`,
+                better: laneDeaths
+                    ? `${laneDeaths > 1 ? laneDeaths + " deaths" : "A death"} before 9:00 handed your lane opponent souls and a free wave. Play for last hits and denies until you have the items to trade.`
+                    : lh < foeLh - 5
+                        ? "You took fewer last hits than your lane opponent. Finish troopers yourself and deny theirs; a wave is worth more than chip damage."
+                        : "Your opponent out-earned you without killing you: they took more of the wave's souls and orbs. Shove the wave first, then trade.",
+            });
+
+    }
+
+    // ---- farm: souls per minute against typical players of the same hero (or the lobby), and
+    // against the player's own team, so a team that lost the game doesn't make everyone on it look poor
+    const nwOf = (x) => x.net_worth || x.stats[x.stats.length - 1].net_worth || 0;
+    const perMin = nwOf(p) / mins;
+    const dist = dists?.[p.hero_id]?.net_worth_per_min;
+    const typical = dist?.percentile50 ?? null;
+    const teamMed = median(players.filter((x) => x.team === p.team).map((x) => nwOf(x) / mins));
+    const base = typical ?? median(players.map((x) => nwOf(x) / mins));
+    const ref = base && teamMed ? Math.min(base, teamMed) : base;
+    // the part of the gap that deaths or a lost lane already explain is counted there, not here
+    const gapSouls = (ref - perMin) * mins - farmWhileDead - (out.find((m) => m.key === "lane")?.cost || 0);
+    if(ref && perMin < base * (typical ? 0.9 : 0.8) && perMin < teamMed * 0.9 && gapSouls >= 1000) {
+
+        // which source fell short: the lane phase against the team, then jungle, troopers and hero
+        // kills after it against the lobby's median
+        const after = (x, k) => Math.max(0, (x.stats[x.stats.length - 1][k] || 0) - valueAt(x.stats, LANE_END, k)) / Math.max(1, (dur - LANE_END) / 60);
+        const med = (k) => median(players.map((x) => after(x, k)));
+        const jungle = after(p, "gold_neutral_creep"), lane = after(p, "gold_lane_creep"), kills = after(p, "gold_player");
+        const jungleMed = med("gold_neutral_creep"), laneMed = med("gold_lane_creep"), killsMed = med("gold_player");
+        const early = valueAt(p.stats, LANE_END), earlyMed = median(players.filter((x) => x.team === p.team).map((x) => valueAt(x.stats, LANE_END)));
+        const weak = jungleMed && jungle < jungleMed * 0.7 ? "jungle" : laneMed && lane < laneMed * 0.7 ? "lane" : earlyMed && early < earlyMed * 0.85 ? "early" : killsMed && kills < killsMed * 0.6 ? "kills" : null;
+        out.push({
+            key: "farm", cost: gapSouls, sure: typical ? "likely" : "maybe", perMin, base, teamMed, vsTypical: !!typical, jungle, jungleMed, lane, laneMed,
+            title: "Farmed less than your team",
+            better: {
+                jungle: "After the lane you took little from jungle camps. Push the wave, then clear the nearest camp before the next wave arrives.",
+                lane: "After the lane you took few trooper souls. Keep side waves pushed past the middle; a wave you leave alone is souls for the enemy.",
+                early: "By 9:00 you were already well behind your teammates, so much of the gap opened in the lane. Last-hit and deny first; trade only when it costs the enemy a wave.",
+                kills: "Your camps and waves were on par, but you shared in few kills. Be near your team when it fights around objectives.",
+            }[weak] || "No single source stands out: the gap is spread across the game, a little from each.",
+        });
+
+    }
+
+    // ---- items: big buys against the usual buy time of the same item on the same hero
+    const big = (p.items || []).filter((x) => (itemCost(x.item_id) || 0) >= 3000 && x.game_time_s > 0);
+    const late = big.map((x) => ({ id: x.item_id, t: x.game_time_s, usual: itemTime(p.hero_id, x.item_id) })).filter((x) => x.usual);
+    if(late.length >= 2) {
+
+        const diffs = late.map((x) => x.t - x.usual);
+        const mid = median(diffs);
+        if(mid >= 150)
+            out.push({
+                key: "items", cost: null, sure: "maybe", delay: mid, items: late,
+                title: `Big items ${Math.round(mid / 60)} min later than usual`,
+                better: out.some((m) => m.key === "farm" || m.key.startsWith("dead") || m.key === "picked")
+                    ? "The late items follow from the souls above. Fix those and the timings come with them."
+                    : "Your farm was fine, so the souls waited unspent. Buy on the way to the next fight rather than after it.",
+            });
+
+    }
+
+    out.sort((a, b) => (b.cost ?? -1) - (a.cost ?? -1));
+    const total = out.reduce((n, m) => n + (m.cost || 0), 0);
+    return {
+        slot: p.player_slot, account_id: p.account_id, hero_id: p.hero_id, team: p.team, net_worth: p.net_worth || last.net_worth || 0,
+        deaths: p.deaths.length, dropped: lostTotal, farmWhileDead, mistakes: out, total,
+    };
+
+}
