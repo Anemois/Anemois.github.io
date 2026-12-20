@@ -309,12 +309,26 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
             deaths: kinds.objective, title: kinds.objective.length > 1 ? `Dead while ${kinds.objective.length} objectives fell` : `Dead when the ${kinds.objective[0].fell[0].name} fell`,
             better: "Back off before the enemy's push reaches the objective. Alive, you can defend it with the wave; dead, your team defends it a hero short.",
         });
-    if(kinds.alone.length)
+    if(kinds.alone.length) {
+
+        // the enemy hero who made most of these picks, when one made two or more
+        const by = {};
+        for(const d of kinds.alone) {
+
+            const k = players.find((x) => x.player_slot === d.killer && x.team !== p.team);
+            if(k)
+                by[k.hero_id] = (by[k.hero_id] || 0) + 1;
+
+        }
+        const hunter = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
         out.push({
             key: "picked", cost: sum(kinds.alone), sure: rough ? "maybe" : "sure", n: kinds.alone.length, deaths: kinds.alone,
+            hunter: hunter && hunter[1] >= 2 ? { hero_id: Number(hunter[0]), n: hunter[1] } : null,
             title: kinds.alone.length > 1 ? `Picked off ${kinds.alone.length} times` : "Picked off",
             better: `No other hero died within 20 s of ${kinds.alone.length > 1 ? "these deaths" : "this death"} and your team took no objective, so ${kinds.alone.length > 1 ? "they" : "it"} bought nothing. Farm the side of the map your team holds, and leave enemy jungle when they go missing.`,
         });
+
+    }
     if(kinds.fight.length)
         out.push({
             key: "lost-fights", cost: sum(kinds.fight), sure: "likely", n: kinds.fight.length, deaths: kinds.fight,

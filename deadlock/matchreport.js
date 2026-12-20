@@ -66,8 +66,9 @@ function factsOf(m, L) {
     const dropped = (ds) => ds.reduce((n, d) => n + d.drop, 0), missed = (ds) => ds.reduce((n, d) => n + d.missed, 0);
     switch(m.key) {
 
-        case "dead-objective":
         case "picked":
+            return `Died ${deathList(m.deaths)}${m.hunter ? `; ${m.hunter.n} of them to ${esc(L.H(m.hunter.hero_id).name)}` : ""}. Dropped ${short(dropped(m.deaths))} souls, missed about ${short(Math.round(missed(m.deaths) / 50) * 50)} while dead.`;
+        case "dead-objective":
         case "lost-fights":
             return `Died ${deathList(m.deaths)}. Dropped ${short(dropped(m.deaths))} souls, missed about ${short(Math.round(missed(m.deaths) / 50) * 50)} while dead.`;
         case "lane":

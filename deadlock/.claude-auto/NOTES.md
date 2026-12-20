@@ -28,6 +28,7 @@ Done:
 - Knowledge: `knowledge/macro.md`, `economy.md`, `sources.md`.
 - Deaths before a structure fell now say what it gave the enemy (wiki soul values); "Ahead
   for good from" says Start when the winner never trailed.
+- Picked off names the enemy hero who made two or more of those picks.
 
 Not checked:
 - No browser here (Playwright has no Chromium installed; installing it is a project-listed

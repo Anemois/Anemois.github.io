@@ -200,6 +200,8 @@ try {
     expect(A.turn && A.turn.from === 900 && A.turn.to === 1080 && A.turn.kind === "fight-objective", `analysis: wrong turning point ${JSON.stringify(A.turn && {from: A.turn.from, to: A.turn.to, kind: A.turn.kind})}`);
     expect(A.turn.fights[0]?.lost.join() === "1,4" && A.turn.sure === "sure", "analysis: the deciding fight is not 4 for 1");
     expect(has(7, "picked") && !has(7, "lost-fights"), "analysis: a lone death is not a pick");
+    const twice = analyseMatch({...made, players: made.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 700, death_duration_s: 20, killer_player_slot: 3}, {game_time_s: 1300, death_duration_s: 30, killer_player_slot: 3}]} : p)});
+    expect(twice.players.find((x) => x.slot === 7).mistakes.find((m) => m.key === "picked")?.hunter?.hero_id === 3, "analysis: the hero who keeps picking a player off is not named");
     expect(has(8, "dead-objective") && /Walker/.test(P(8).mistakes[0].title), "analysis: dying before the Walker fell is not found");
     expect(has(11, "lost-fights") && has(11, "dead-objective"), "analysis: a death in a lost fight is not found");
     expect(!has(2, "lost-fights") && !has(2, "picked"), "analysis: a death in a won fight counts as a mistake");
