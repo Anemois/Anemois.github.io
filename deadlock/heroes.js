@@ -2,7 +2,7 @@
 import { RANK_GROUPS } from "./core.js";
 import { guideFor } from "./guides.js";
 import { changesFor, changesCard } from "./patches.js";
-import { esc, pct, num, short, mmss, signed, href, img, tierOf, tierBadge, tone, bar, help, tagHtml, tabs, sortTable, card, empty, stat, spark, day } from "./ui.js";
+import { esc, pct, num, short, mmss, signed, href, img, itemImg, tierOf, tierBadge, tone, bar, help, tagHtml, tabs, sortTable, card, empty, stat, spark, day } from "./ui.js";
 
 
 const RANK_TABS = RANK_GROUPS.map((g) => ({ k: g.key, label: g.key === "all" ? "All ranks" : g.label }));
@@ -183,7 +183,7 @@ function buildCard(ctx, id, guide) {
         const it = L.I(i.item_id);
         const note = why(i.item_id);
         n++;
-        return `<li class="slot-${esc(it.slot)}"><a href="${href("item/" + it.slug)}" title="${esc(it.desc || "")}"><span class="no">${n}</span>${img(it.icon, "")}<span class="nm">${esc(it.name)}${core.has(i.item_id) ? ' <em class="core">core</em>' : ""}</span><span class="t">~${mmss(i.buy_s)}</span></a>${note ? `<p class="why">${esc(note)}</p>` : ""}</li>`;
+        return `<li class="slot-${esc(it.slot)}"><a href="${href("item/" + it.slug)}" title="${esc(it.desc || "")}"><span class="no">${n}</span>${itemImg(it)}<span class="nm">${esc(it.name)}${core.has(i.item_id) ? ' <em class="core">core</em>' : ""}</span><span class="t">~${mmss(i.buy_s)}</span></a>${note ? `<p class="why">${esc(note)}</p>` : ""}</li>`;
 
     };
     // Late items vary more, so the late phase also lists what at least a fifth of them buy.
@@ -193,7 +193,7 @@ function buildCard(ctx, id, guide) {
     const mixStep = (i) => {
 
         const it = L.I(i.item_id);
-        return `<li class="slot-${esc(it.slot)} mix"><a href="${href("item/" + it.slug)}" title="${esc(it.desc || "")}"><span class="no">·</span>${img(it.icon, "")}<span class="nm">${esc(it.name)} <small>${pct(i.buy_rate, 0)} of games</small></span><span class="t">~${mmss(i.buy_s)}</span></a>${why(i.item_id) ? `<p class="why">${esc(why(i.item_id))}</p>` : ""}</li>`;
+        return `<li class="slot-${esc(it.slot)} mix"><a href="${href("item/" + it.slug)}" title="${esc(it.desc || "")}"><span class="no">·</span>${itemImg(it)}<span class="nm">${esc(it.name)} <small>${pct(i.buy_rate, 0)} of games</small></span><span class="t">~${mmss(i.buy_s)}</span></a>${why(i.item_id) ? `<p class="why">${esc(why(i.item_id))}</p>` : ""}</li>`;
 
     };
     const phase = (title, span, from, to) => {
@@ -216,7 +216,7 @@ function buildCard(ctx, id, guide) {
     return card(`${esc(name)} build path <small>${num(b.games)} pro games</small>`,
         (guide ? `<p class="plan">${esc(guide.plan)}</p>` : "") +
         `<div class="phases">${phase("Laning", "0–10 min", 0, 600)}${phase("Mid game", "10–22 min", 600, 1320)}${phase("Late game", "22+ min", 1320, 1e9)}</div>` +
-        (b.situational?.filter((i) => !lateIds.has(i.item_id)).length ? `<h4 class="sub">Also common</h4><div class="chips">${b.situational.filter((i) => !lateIds.has(i.item_id)).map((i) => `<a class="chip slot-${esc(L.I(i.item_id).slot)}" href="${href("item/" + L.I(i.item_id).slug)}" title="${esc(why(i.item_id) || L.I(i.item_id).desc || "")}">${img(L.I(i.item_id).icon, "")}${esc(L.I(i.item_id).name)}<small>${pct(i.buy_rate, 0)}</small></a>`).join("")}</div>` : "") +
+        (b.situational?.filter((i) => !lateIds.has(i.item_id)).length ? `<h4 class="sub">Also common</h4><div class="chips">${b.situational.filter((i) => !lateIds.has(i.item_id)).map((i) => `<a class="chip slot-${esc(L.I(i.item_id).slot)}" href="${href("item/" + L.I(i.item_id).slug)}" title="${esc(why(i.item_id) || L.I(i.item_id).desc || "")}">${itemImg(L.I(i.item_id))}${esc(L.I(i.item_id).name)}<small>${pct(i.buy_rate, 0)}</small></a>`).join("")}</div>` : "") +
         (spikes.length || guide?.spikes?.length
             ? `<h4 class="sub">Power spikes ${help("spikes")}</h4>` +
               (spikes.length ? `<div class="spikes">${spikes.map(([t, k, s]) => `<div><b>${t}</b><span>${k}</span><small>${s}</small></div>`).join("")}</div>` : "") +

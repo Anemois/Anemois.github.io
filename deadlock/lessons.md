@@ -1,0 +1,133 @@
+# Deadlock tab: what Anemois asked for, and lessons
+
+Read this before changing anything under `deadlock/`, and check the work against it
+again before handing it over. Add to it whenever something is asked for, gets fixed,
+or turns out wrong.
+
+## What was asked, in their words (newest last)
+
+1. "create a deadlock match database analysis/compiler, kinda like what
+   https://deadlocklabs.gg/ does ... make a PRO section above it, where it filters out
+   data for eternus 6/DLNS players, the meta/builds/characters analysis."
+2. "pull the data everyhour" / "add another topbar called deadlock and make style fit my
+   website and do github actions from there"
+3. "you will NEVER commit on your own, and will always go through me" (also in the
+   repo's CLAUDE.md).
+4. "make a player viewer, so you can search a player and display detailed and sorted
+   stats of them (like in deadlocklabs there are lane stats/performance/etc..)",
+   "list out possible data fallacies that might occur for items" (Metal Skin is bought
+   by a team that is already losing), "i dont want the builds to show what percent are
+   early/mid/late ... rather show the builds and have explanations for the build timings
+   (when is spike? with ability?)".
+5. "include everything https://deadlocklabs.gg/ has, and i like their way of UI/UX ...
+   decide what information is worth showing", the "Before you trust an item's win rate"
+   section "is entirely redundant ... it should be a small popup", "matches cant be
+   clicked into to see finer statistics".
+6. "there are still useless comments that should be built in with UI/UX designs, not
+   spelt out ... no need to say any 'ohh click here to see what...' remove all of those,
+   if it is not intuitive enough then its built wrong", "some ui elements go off
+   screen", "the data still doesn't auto pull, only manual pulls".
+7. (Dec 20, with 9 deadlocklabs player-page screenshots) "pulls match data from way way
+   before", "pull the item images from deadlock wiki", "the stats you show still do not
+   contain everything from deadlocklabs.gg and not as clean as it, i dont want you to
+   copy one by one, but you still gotta have the functionality, we can make it BETTER ...
+   a score, a trend for your performance, what stats you square up against average
+   players of your hero, you can see individual stats per hero, for each hero it shows
+   your KDA, and it also compiles your soul income and many more... All made with clear
+   and nice looking UI/UX", "recurringly go back to this prompt and pictures and question
+   if what you made was correct".
+
+## What they need (the standing requirements)
+
+- Same functionality as deadlocklabs.gg, presented cleaner. Not a copy: better.
+- Numbers mean something only against a baseline: always show "you vs typical player of
+  the same hero (and rank)", as a percentile or a marker on a bar, never a bare number.
+- The layout explains itself. No instruction lines ("click", "hover", "tap"), no
+  paragraphs explaining a chart. A short "?" popup is fine where a number needs it.
+- Nothing may overflow the screen at any width (1440, 1024, 768, 390 px).
+- Data refreshes on its own. GitHub's cron proved unreliable; an outside timer starts the
+  workflow (they now run it every 3 hours).
+- Item art comes from the Deadlock wiki (cdn.deadlock.wiki), the coloured shop cards.
+- History reaches far back, not just the last week.
+- Every change is handed over as a patch; they commit and push.
+
+## The deadlocklabs player page, from the Dec 20 screenshots
+
+What each screen shows, so the player page can be checked against it:
+
+- Filters on every tab: mode (all, ranked, unranked), range (last 20, last 50, all),
+  result (all, wins, losses), hero. Count of games scored.
+- Overview card ("Labs score" 64/100, Strong): a 0 to 100 score against the average
+  player of your heroes, a marker on a red to green bar, "last 10 games +13 compared to
+  before". Avg place in lobby (4.0 of 12), lobby MVP count, results against expectation.
+  Three callouts: Strength (best percentile stat), Weak spot (worst), Best hero.
+- Ranked: current rank, record, rank movement, streak, a rank-over-games chart.
+- Performance: a bar per game (green win, red loss) of that game's score, with a rolling
+  average line, best game marked, dates under it. Patch by patch: score per patch.
+- Player profile: per stat (damage/min, kills+assists, deaths, souls/min, last hits,
+  objective damage/min, healing/min, accuracy, headshots) a bar against the typical
+  player, "Top 37%", your value, a dot for your wins and one for your losses.
+- Place in the lobby: how often you rank 1st to 12th of the 12 players, top 3 / bottom 3.
+- When it works: score in short, normal and long games; score in wins and losses against
+  a typical player with the same result.
+- Hero form: per hero score, games, W-L, best and worst stat tags, last N game scores,
+  avg place.
+- Heroes tab: per hero K/D/A, KDA, souls/min, damage, win rate, ranked games; opening a
+  hero shows "hero vs your average" (win rate, KDA, souls/min, deaths, damage, accuracy,
+  headshots, last hits) and the last 10 games. Hero pool shares, core pool, variety,
+  strong picks.
+- Laning: lane score, lanes won/even/lost, avg lead at 9:00, lane to win rate, strength
+  and weak spot, best lane, each lane (yellow, blue, green) with games, win rate, lead.
+- Analysis: your biggest lever (deaths in wins vs losses), deaths per game vs typical,
+  died alone, thrown/turned games (lost with a 10k lead / won from 10k down), souls lost
+  to death, nightmare hero (killed you most), item timing vs typical, where you die.
+- Economy: souls per game and per minute, farm/min and lost/min vs typical, souls by
+  source (lane troopers, jungle, secured orbs, kills, objectives, crates, denies, other),
+  souls lost to deaths.
+
+## Mistakes so far, and what fixed them
+
+| What went wrong | Why | Fix / rule now |
+| --- | --- | --- |
+| First version was a plain list of tables. | Built the data first and the reading experience last. | Design each view from the question a player asks, then fetch for it. |
+| A big "Before you trust an item's win rate" section. | Explained caveats in prose. | Item tags, each opening a small popup (`caveats.js` `HELP`). |
+| Builds showed early/mid/late percentages. | Copied a stat that misleads. | Builds show order and timing with short notes on spikes. |
+| Matches could not be opened. | Feed rows were not links. | `#/match/<id>` scoreboard, souls graph, lanes, objectives. |
+| Ledes and "click a hero to..." lines on every page. | Treated text as a fix for unclear layout. | Removed all; smoke test fails on "click/hover/tap" in page text. |
+| Scoreboard widened the whole page on narrow screens. | Grid column `1fr` has a min-content minimum. | `minmax(0, 1fr)`; wide tables scroll inside `.dl-scroll`. |
+| Hourly data stopped. | GitHub never ran the cron (only manual runs in 9 h), even after re-registering. | Outside timer calls the dispatch API (`dev/deadlock/dispatch.mjs` or a web cron). |
+| Player page was thin next to deadlocklabs. | Showed totals without a baseline. | Score and percentiles against typical players of the same hero (`/v1/analytics/player-stats/metrics`). |
+| Pro data kept only one week. | Database pruned to 7 days. | Keeps 90 days (backfilled a slice per run, stored gzipped); pro page has range tabs. |
+| Item icons were plain glyphs. | Used the API's small icons. | Wiki card art, looked up by the hourly job, with the API icon as fallback. |
+
+## Dec 20 round: checked against the screenshots
+
+Done: filters (mode, range, result, hero, games scored); score card with gauge and last-10
+change; avg place, lobby MVP, win rate, KDA; strength, weak spot and best hero callouts; rank,
+record, movement, streak and rank chart; score per game with average line and best game;
+patch by patch; "where you're strong" bars with top/bottom %, wins and losses dots; place in
+the lobby; short/normal/long games; hero form; heroes with K/D/A, souls/min, damage, hero vs
+your average and last games; hero pool and play style; lane score, lanes won/even/lost, lead at
+9:00, lane to win, best lane, each lane, lane opponents; biggest lever, deaths vs typical,
+thrown/turned, souls lost, nightmare hero, item timing, deaths by game time, who kills you;
+souls score, per game/min, farm/min, lost/min, souls by source, souls by hero.
+
+Left out, and why:
+- "Died alone" and "where you die" on a map: need every player's position at each death and
+  the map image; the API has the positions (death_details, match paths) but not a cheap way to
+  read them for 100 games. Shown instead: deaths by game time and who kills you.
+- Lane "expected" souls: deadlocklabs has a model per matchup; we compare with the actual lane
+  opponents instead.
+- Awards and Builds tabs, demotion protection: not built yet.
+- The score is ours: a weighted average of percentiles against typical players of the same
+  hero and rank, not deadlocklabs' formula. A rough 0 to 100 scale, 50 = typical.
+
+## Checklist before handing over
+
+- [ ] Re-read section "What was asked" and the screenshot list above; tick off each item
+      or write down why it is left out.
+- [ ] No instruction text on any page (smoke test checks it).
+- [ ] Every number has a baseline next to it.
+- [ ] No horizontal page scroll at narrow widths.
+- [ ] `node dev/check.mjs` and `node dev/deadlock/smoke.mjs` pass.
+- [ ] Nothing committed; a patch for the owner.

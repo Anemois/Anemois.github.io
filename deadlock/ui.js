@@ -55,6 +55,18 @@ export function rankImg(badge, cls = "rank") {
 
 export const img = (src, alt = "", cls = "") => (src && /^https:\/\//.test(src) ? `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" class="${cls}">` : "");
 
+// An item's picture: the wiki's shop card art when the data job found one, else the API icon.
+// If the wiki picture fails to load, the browser swaps in the API icon.
+export function itemImg(it, alt = "", cls = "") {
+
+    const ok = (u) => u && /^https:\/\//.test(u);
+    if(!ok(it.art))
+        return img(it.icon, alt, cls);
+    const back = ok(it.icon) ? ` onerror="this.onerror=null;this.src='${esc(it.icon).replace(/'/g, "%27")}'"` : "";
+    return `<img src="${esc(it.art)}" alt="${esc(alt)}" loading="lazy" class="art ${cls}"${back}>`;
+
+}
+
 
 // "#/heroes?rank=high&sort=wr" from a path and the query values that are set.
 export function href(path, query = {}) {
@@ -85,10 +97,10 @@ export function lookups(S) {
     const itemIcon = (id, note = "") => {
 
         const it = I(id);
-        return `<a class="iico slot-${esc(it.slot)}" href="${href("item/" + it.slug)}" title="${esc(it.name + (note ? " · " + note : ""))}">${img(it.icon, it.name)}</a>`;
+        return `<a class="iico slot-${esc(it.slot)}" href="${href("item/" + it.slug)}" title="${esc(it.name + (note ? " · " + note : ""))}">${itemImg(it, it.name)}</a>`;
 
     };
-    const itemLink = (id) => `<a class="item slot-${esc(I(id).slot)}" href="${href("item/" + I(id).slug)}">${img(I(id).icon, "")}<span>${esc(I(id).name)}</span></a>`;
+    const itemLink = (id) => `<a class="item slot-${esc(I(id).slot)}" href="${href("item/" + I(id).slug)}">${itemImg(I(id))}<span>${esc(I(id).name)}</span></a>`;
     return { H, I, AB, heroBySlug, itemBySlug, heroLink, heroIcon, itemIcon, itemLink };
 
 }

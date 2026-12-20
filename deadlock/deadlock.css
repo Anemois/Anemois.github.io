@@ -3233,3 +3233,1933 @@ svg.souls text.peak {
     background:rgba(255, 255, 255, 0.03);
 
 }
+
+
+/* ------------------------------------------------------------ wiki item art */
+
+img.art {
+
+    border-radius:3px;
+    object-fit:cover;
+    background:#e9dcc4;
+
+}
+
+
+/* ------------------------------------------------------------ player page */
+
+/* the six tabs read as big section buttons */
+.dl-tabs.ptabs {
+
+    margin:6px 0 14px;
+    background:none;
+    border:none;
+    border-bottom:1px solid var(--line);
+    gap:2px;
+
+}
+
+
+.dl-tabs.ptabs a {
+
+    font-family:var(--display);
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    font-size:15px;
+    padding:10px 16px;
+    border-bottom:3px solid transparent;
+
+}
+
+
+.dl-tabs.ptabs a.on {
+
+    background:none;
+    color:var(--accent2);
+    border-bottom-color:var(--accent);
+
+}
+
+
+.pfilters .flabel {
+
+    color:var(--dim);
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+
+}
+
+
+.pfilters .count {
+
+    margin-left:auto;
+    color:var(--dim);
+    font-size:13px;
+
+}
+
+
+.pfilters .count b {
+
+    color:var(--text);
+
+}
+
+
+.dl-playerhead .rankline {
+
+    display:flex;
+    align-items:center;
+    gap:6px;
+    margin:4px 0 0;
+    color:var(--dim);
+
+}
+
+
+/* the opening row: paper score card, four tiles, three callouts */
+.ptop {
+
+    display:grid;
+    grid-template-columns:minmax(220px, 300px) minmax(0, 1fr) minmax(0, 1.25fr);
+    gap:14px;
+    margin:0 0 16px;
+    align-items:stretch;
+
+}
+
+
+@media (max-width:1200px) {
+
+    .ptop {
+
+        grid-template-columns:minmax(220px, 300px) minmax(0, 1fr);
+
+    }
+
+    .ptop .pcalls {
+
+        grid-column:1 / -1;
+
+    }
+
+}
+
+
+@media (max-width:640px) {
+
+    .ptop {
+
+        grid-template-columns:minmax(0, 1fr);
+
+    }
+
+}
+
+
+/* a label stuck on a card like the game's paper tags */
+.ptag {
+
+    display:inline-block;
+    padding:3px 9px;
+    background:var(--accent);
+    color:#1b1006;
+    font-family:var(--display);
+    font-size:13px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+
+}
+
+
+.ptag.good {
+
+    background:#2f8a57;
+    color:#fff;
+
+}
+
+
+.ptag.bad {
+
+    background:#c0392b;
+    color:#fff;
+
+}
+
+
+.ptag.hero {
+
+    background:var(--accent);
+
+}
+
+
+.pscore {
+
+    position:relative;
+    padding:30px 22px 18px;
+    background:#e6dccb;
+    color:#1b1712;
+    box-shadow:0 6px 20px rgba(0, 0, 0, 0.45);
+    transform:rotate(-0.6deg);
+
+}
+
+
+.pscore .ptag {
+
+    position:absolute;
+    top:-10px;
+    left:16px;
+    transform:rotate(-1.5deg);
+
+}
+
+
+.pscore .big {
+
+    font-family:var(--display);
+    font-size:84px;
+    line-height:0.95;
+    color:#1b1712;
+
+}
+
+
+.pscore .big small {
+
+    margin-left:6px;
+    font-size:26px;
+    color:#6f6556;
+
+}
+
+
+.pscore .verdict {
+
+    margin:4px 0 12px;
+    font-family:var(--display);
+    font-size:22px;
+    color:#1b1712;
+
+}
+
+
+.pscore .up,
+.pscore .verdict.up {
+
+    color:#23784a;
+
+}
+
+
+.pscore .down,
+.pscore .verdict.down {
+
+    color:#b2392b;
+
+}
+
+
+.pscore .foot {
+
+    margin:12px 0 0;
+    padding-top:10px;
+    border-top:1px dashed #b8ab95;
+    font-size:14px;
+    color:#3a332a;
+
+}
+
+
+.pscore h3 {
+
+    margin:0 0 12px;
+    font-size:34px;
+    color:#1b1712;
+
+}
+
+
+.pscore .kick {
+
+    margin:0;
+    font-size:12px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:#6f6556;
+
+}
+
+
+/* red to green, the player's marker, a tick for the typical player in the middle */
+.gauge {
+
+    position:relative;
+    height:8px;
+    border-radius:4px;
+    background:linear-gradient(90deg, #c0392b, #d89b3a 45%, #4aa55d 70%, #2f8a57);
+
+}
+
+
+.gauge b {
+
+    position:absolute;
+    left:50%;
+    top:-5px;
+    width:2px;
+    height:18px;
+    background:#1b1712;
+
+}
+
+
+.gauge i {
+
+    position:absolute;
+    top:-9px;
+    width:14px;
+    height:22px;
+    margin-left:-7px;
+    background:#1b1712;
+    clip-path:polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%);
+
+}
+
+
+.gauge-scale {
+
+    display:flex;
+    justify-content:space-between;
+    margin-top:6px;
+    font-size:11px;
+    color:#6f6556;
+
+}
+
+
+.ptiles {
+
+    display:grid;
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+    gap:10px;
+
+}
+
+
+.ptiles.two {
+
+    margin:12px 0;
+
+}
+
+
+.ptiles.three {
+
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    margin-top:12px;
+
+}
+
+
+.ptile {
+
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    min-width:0;
+    padding:14px 16px;
+    background:var(--panel);
+    border:1px solid var(--line);
+
+}
+
+
+.ptile .lbl {
+
+    color:var(--dim);
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+
+}
+
+
+.ptile b {
+
+    font-family:var(--display);
+    font-size:34px;
+    line-height:1;
+
+}
+
+
+.ptile b small {
+
+    margin-left:4px;
+    font-size:15px;
+    color:var(--dim);
+
+}
+
+
+.ptile > small {
+
+    color:var(--dim);
+    font-size:13px;
+
+}
+
+
+.ptiles.three .ptile b {
+
+    font-size:26px;
+
+}
+
+
+/* won, even and lost lanes as one split bar */
+.tri {
+
+    display:flex;
+    height:6px;
+    margin-top:6px;
+    gap:2px;
+
+}
+
+
+.tri i {
+
+    min-width:0;
+
+}
+
+
+.tri .w {
+
+    background:var(--up);
+
+}
+
+
+.tri .e {
+
+    background:#77706a;
+
+}
+
+
+.tri .l {
+
+    background:var(--down);
+
+}
+
+
+.pcalls {
+
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+
+}
+
+
+.pcall {
+
+    display:flex;
+    gap:14px;
+    align-items:center;
+    flex:1;
+    padding:12px 16px;
+    background:var(--panel);
+    border:1px solid var(--line);
+
+}
+
+
+.pcall .ico {
+
+    display:grid;
+    place-items:center;
+    flex:none;
+    width:50px;
+    height:50px;
+    overflow:hidden;
+    font:bold 26px/1 Arial, sans-serif;
+    color:#fff;
+    background:var(--panel2);
+
+}
+
+
+.pcall.good .ico {
+
+    background:#2f8a57;
+
+}
+
+
+.pcall.bad .ico {
+
+    background:#c0392b;
+
+}
+
+
+.pcall .ico img {
+
+    width:100%;
+    height:100%;
+    object-fit:cover;
+
+}
+
+
+.pcall > div {
+
+    flex:1;
+    min-width:0;
+
+}
+
+
+.pcall p {
+
+    margin:6px 0 8px;
+    font-size:15px;
+
+}
+
+
+/* a 0 to 100 bar with the typical player's tick at 50 */
+.pbar {
+
+    position:relative;
+    height:5px;
+    background:var(--panel2);
+
+}
+
+
+.pbar i {
+
+    position:absolute;
+    inset:0 auto 0 0;
+    background:var(--accent);
+
+}
+
+
+.pcall.good .pbar i {
+
+    background:var(--up);
+
+}
+
+
+.pcall.bad .pbar i {
+
+    background:var(--down);
+
+}
+
+
+.pbar b {
+
+    position:absolute;
+    left:50%;
+    top:-4px;
+    width:2px;
+    height:13px;
+    background:var(--text);
+
+}
+
+
+/* score per game: green wins, red losses, the average line in amber */
+svg.ptrend {
+
+    display:block;
+    width:100%;
+    height:auto;
+
+}
+
+
+svg.ptrend rect.w {
+
+    fill:#3f9a5c;
+
+}
+
+
+svg.ptrend rect.l {
+
+    fill:#b5463a;
+
+}
+
+
+svg.ptrend .mid {
+
+    stroke:var(--text);
+    stroke-dasharray:6 6;
+    opacity:0.6;
+    vector-effect:non-scaling-stroke;
+
+}
+
+
+svg.ptrend .avg {
+
+    fill:none;
+    stroke:var(--accent);
+    stroke-width:2.5;
+    vector-effect:non-scaling-stroke;
+
+}
+
+
+svg.ptrend text {
+
+    fill:var(--dim);
+    font-size:16px;
+    text-anchor:middle;
+
+}
+
+
+svg.ptrend text.best {
+
+    fill:var(--accent2);
+    font-weight:bold;
+
+}
+
+
+/* ranked */
+.prankhead {
+
+    display:flex;
+    align-items:center;
+    gap:12px;
+
+}
+
+
+.prankhead .rank.big {
+
+    width:64px;
+    height:64px;
+
+}
+
+
+.prankhead b {
+
+    display:block;
+    font-family:var(--display);
+    font-size:24px;
+
+}
+
+
+.prankhead small {
+
+    color:var(--dim);
+
+}
+
+
+svg.prank {
+
+    display:block;
+    width:100%;
+    height:80px;
+
+}
+
+
+svg.prank path {
+
+    fill:none;
+    stroke:var(--dim);
+    stroke-width:1.5;
+
+}
+
+
+svg.prank circle.w {
+
+    fill:var(--up);
+
+}
+
+
+svg.prank circle.l {
+
+    fill:var(--down);
+
+}
+
+
+/* place in the lobby, 1st to 12th */
+.places {
+
+    display:grid;
+    grid-template-columns:repeat(12, minmax(0, 1fr));
+    align-items:end;
+    gap:3px;
+    height:120px;
+
+}
+
+
+.places div {
+
+    display:flex;
+    flex-direction:column;
+    justify-content:flex-end;
+    align-items:center;
+    height:100%;
+    font-size:11px;
+
+}
+
+
+.places i {
+
+    width:100%;
+    min-height:2px;
+    background:#77706a;
+
+}
+
+
+.places .top i {
+
+    background:var(--up);
+
+}
+
+
+.places .bot i {
+
+    background:var(--down);
+
+}
+
+
+.places span {
+
+    color:var(--dim);
+
+}
+
+
+.places b {
+
+    margin-top:4px;
+    color:var(--dim);
+
+}
+
+
+.wl {
+
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    margin-top:14px;
+
+}
+
+
+.wl > div {
+
+    display:grid;
+    grid-template-columns:60px minmax(0, 1fr) 34px;
+    align-items:center;
+    gap:8px;
+
+}
+
+
+.wl .w {
+
+    color:var(--up);
+
+}
+
+
+.wl .l {
+
+    color:var(--down);
+
+}
+
+
+.wl em {
+
+    font-style:normal;
+    font-weight:bold;
+    text-align:right;
+
+}
+
+
+/* hero form rows */
+.hform {
+
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+
+}
+
+
+.hrow {
+
+    display:grid;
+    grid-template-columns:64px minmax(0, 1.3fr) 90px minmax(80px, 1fr) 70px;
+    align-items:center;
+    gap:14px;
+    padding:8px 10px;
+    background:var(--panel2);
+
+}
+
+
+.hrow .pic,
+.hcard .pic {
+
+    position:relative;
+    display:block;
+    width:64px;
+    height:64px;
+
+}
+
+
+.hrow .pic img,
+.hcard .pic img {
+
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    object-position:top;
+
+}
+
+
+.hrow .pic b,
+.hcard .pic b {
+
+    position:absolute;
+    left:0;
+    bottom:0;
+    padding:1px 5px;
+    background:#e6dccb;
+    color:#1b1712;
+    font-size:12px;
+
+}
+
+
+.hrow .who a {
+
+    display:block;
+    font-family:var(--display);
+    font-size:20px;
+    color:var(--text);
+    text-decoration:none;
+
+}
+
+
+.hrow .who small {
+
+    color:var(--accent2);
+
+}
+
+
+.hrow .chips {
+
+    display:flex;
+    flex-wrap:wrap;
+    gap:4px;
+    margin-top:4px;
+
+}
+
+
+.hrow .chips em {
+
+    padding:1px 6px;
+    font-size:11px;
+    font-style:normal;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    background:rgba(255, 255, 255, 0.05);
+
+}
+
+
+.hrow .sc b {
+
+    display:block;
+    font-family:var(--display);
+    font-size:34px;
+    line-height:1;
+
+}
+
+
+.hrow .sc small {
+
+    color:var(--dim);
+    font-size:12px;
+
+}
+
+
+.hrow .pl b {
+
+    display:block;
+    font-size:20px;
+
+}
+
+
+.hrow .pl small {
+
+    color:var(--dim);
+    font-size:11px;
+
+}
+
+
+/* recent scores as small bars */
+.spark-bars {
+
+    display:flex;
+    align-items:flex-end;
+    gap:3px;
+    height:44px;
+
+}
+
+
+.spark-bars i {
+
+    flex:1;
+    max-width:14px;
+    background:#3f9a5c;
+
+}
+
+
+.spark-bars i.l {
+
+    background:#b5463a;
+
+}
+
+
+@media (max-width:760px) {
+
+    .hrow {
+
+        grid-template-columns:56px minmax(0, 1fr) 70px;
+
+    }
+
+    .hrow .spark-bars,
+    .hrow .pl {
+
+        display:none;
+
+    }
+
+}
+
+
+/* the heroes tab: a row per hero that opens */
+.hcards {
+
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+
+}
+
+
+.hcard {
+
+    background:var(--panel);
+    border:1px solid var(--line);
+
+}
+
+
+.hcard summary {
+
+    display:grid;
+    grid-template-columns:64px minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 0.8fr);
+    align-items:center;
+    gap:14px;
+    padding:10px 14px;
+    cursor:pointer;
+    list-style:none;
+
+}
+
+
+.hcard summary::-webkit-details-marker {
+
+    display:none;
+
+}
+
+
+/* the arrow at the end of the row turns when it opens */
+.hcard summary::after {
+
+    content:"▾";
+    position:absolute;
+    top:32px;
+    right:14px;
+    color:var(--dim);
+
+}
+
+
+.hcard {
+
+    position:relative;
+
+}
+
+
+.hcard[open] summary {
+
+    border-bottom:1px solid var(--line);
+
+}
+
+
+.hcard summary:hover {
+
+    background:var(--panel2);
+
+}
+
+
+.hcard .who b {
+
+    display:block;
+    font-family:var(--display);
+    font-size:20px;
+
+}
+
+
+.hcard .who small {
+
+    color:var(--accent2);
+
+}
+
+
+.hcard .who em {
+
+    display:inline-block;
+    margin:4px 4px 0 0;
+    padding:1px 6px;
+    font-size:11px;
+    font-style:normal;
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    background:#5b3fc4;
+
+}
+
+
+.hcard .who em.main {
+
+    background:var(--accent);
+    color:#1b1006;
+
+}
+
+
+.hcard .kda b,
+.hcard .num b {
+
+    display:block;
+    font-family:var(--display);
+    font-size:24px;
+
+}
+
+
+.hcard .kda i {
+
+    font-style:normal;
+
+}
+
+
+.hcard .kda .k {
+
+    color:var(--up);
+
+}
+
+
+.hcard .kda .d {
+
+    color:var(--down);
+
+}
+
+
+.hcard .kda .a {
+
+    color:#7fb3ff;
+
+}
+
+
+.hcard summary small {
+
+    color:var(--dim);
+    font-size:11px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+
+}
+
+
+@media (max-width:760px) {
+
+    .hcard summary {
+
+        grid-template-columns:56px minmax(0, 1fr) minmax(0, 1fr);
+
+    }
+
+    .hcard summary .num {
+
+        display:none;
+
+    }
+
+}
+
+
+.vsyou {
+
+    margin:14px;
+    padding:16px 18px;
+    background:#e6dccb;
+    color:#1b1712;
+
+}
+
+
+.vsyou h4 {
+
+    margin:0 0 12px;
+    padding-bottom:8px;
+    border-bottom:2px solid #1b1712;
+    color:#1b1712;
+
+}
+
+
+.vsyou .grid {
+
+    display:grid;
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+    gap:14px 10px;
+
+}
+
+
+.vsyou .lbl {
+
+    display:block;
+    font-size:13px;
+    color:#4c443a;
+
+}
+
+
+.vsyou b {
+
+    display:block;
+    font-family:var(--display);
+    font-size:28px;
+
+}
+
+
+.vsyou small {
+
+    font-family:ui-monospace, monospace;
+    font-size:12px;
+    color:#4c443a;
+
+}
+
+
+.vsyou small.up {
+
+    color:#23784a;
+
+}
+
+
+.vsyou small.down {
+
+    color:#b2392b;
+
+}
+
+
+@media (max-width:640px) {
+
+    .vsyou .grid {
+
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+
+    }
+
+}
+
+
+.last10 {
+
+    margin:0 14px 14px;
+
+}
+
+
+.last10 small {
+
+    color:var(--dim);
+
+}
+
+
+.last10 .sq {
+
+    display:grid;
+    grid-template-columns:repeat(10, minmax(0, 1fr));
+    gap:6px;
+
+}
+
+
+.last10 .sq a {
+
+    display:flex;
+    flex-direction:column;
+    justify-content:flex-end;
+    align-items:center;
+    height:90px;
+    color:var(--dim);
+    font-size:11px;
+    text-decoration:none;
+
+}
+
+
+.last10 .sq i {
+
+    width:70%;
+    height:var(--h);
+    background:#3f9a5c;
+
+}
+
+
+.last10 .sq a.l i {
+
+    background:#b5463a;
+
+}
+
+
+.last10 .sq span {
+
+    margin-top:4px;
+    white-space:nowrap;
+
+}
+
+
+/* hero pool */
+.pool {
+
+    display:grid;
+    grid-template-columns:repeat(5, minmax(0, 1fr));
+    gap:6px;
+    text-align:center;
+
+}
+
+
+.pool .ring {
+
+    display:block;
+    width:44px;
+    height:44px;
+    margin:0 auto 4px;
+    overflow:hidden;
+    border:3px solid var(--c);
+    border-radius:50%;
+
+}
+
+
+.pool .ring img {
+
+    width:100%;
+    height:100%;
+    object-fit:cover;
+
+}
+
+
+.pool b {
+
+    display:block;
+
+}
+
+
+.pool small {
+
+    display:block;
+    overflow:hidden;
+    color:var(--dim);
+    font-size:11px;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+
+}
+
+
+.poolbar {
+
+    display:flex;
+    height:8px;
+    margin:12px 0;
+    gap:2px;
+    background:var(--panel2);
+
+}
+
+
+.mlist.style li .nm small {
+
+    display:block;
+    color:var(--dim);
+    font-size:12px;
+
+}
+
+
+/* patch by patch */
+.patches {
+
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(120px, 1fr));
+    gap:10px;
+
+}
+
+
+.patches > div {
+
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:4px;
+    padding:18px 8px 12px;
+    background:var(--panel2);
+    border:1px solid var(--line);
+
+}
+
+
+.patches > div.now {
+
+    border-color:var(--accent);
+
+}
+
+
+.patches .ptag {
+
+    position:absolute;
+    top:-10px;
+    font-size:11px;
+
+}
+
+
+.patches small {
+
+    color:var(--dim);
+    font-size:11px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+
+}
+
+
+.patches .sc {
+
+    font-family:var(--display);
+    font-size:40px;
+    line-height:1;
+
+}
+
+
+.patches em {
+
+    font-style:normal;
+    font-size:13px;
+
+}
+
+
+.patches .wlbar {
+
+    width:80%;
+    height:6px;
+    background:var(--down);
+
+}
+
+
+.patches .wlbar i {
+
+    display:block;
+    height:100%;
+    background:var(--up);
+
+}
+
+
+/* "where you're strong": the paper profile */
+.dl-card.paper {
+
+    background:#e6dccb;
+    color:#1b1712;
+
+}
+
+
+.dl-card.paper > header {
+
+    background:none;
+    border-bottom:1px solid #b8ab95;
+
+}
+
+
+.dl-card.paper > header h3 {
+
+    color:#1b1712;
+
+}
+
+
+.dl-card.paper h4 {
+
+    margin:16px 0 6px;
+    color:#6f6556;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    font-size:12px;
+
+}
+
+
+.paper .legend {
+
+    margin-left:auto;
+    color:#4c443a;
+    font-size:12px;
+
+}
+
+
+.paper .legend i {
+
+    display:inline-block;
+    width:10px;
+    height:10px;
+    margin:0 4px 0 10px;
+    border-radius:50%;
+
+}
+
+
+.paper .legend i.avg {
+
+    width:14px;
+    height:4px;
+    border-radius:0;
+    background:#1b1712;
+
+}
+
+
+.paper .legend i.w,
+.paper .track em.w {
+
+    background:#23784a;
+
+}
+
+
+.paper .legend i.l,
+.paper .track em.l {
+
+    background:#b2392b;
+
+}
+
+
+.prow {
+
+    display:grid;
+    grid-template-columns:150px minmax(0, 1fr) 140px;
+    align-items:center;
+    gap:16px;
+    padding:8px 0;
+
+}
+
+
+.prow .nm b {
+
+    display:block;
+    font-family:var(--display);
+    font-size:18px;
+
+}
+
+
+.prow .nm small,
+.prow .v small {
+
+    color:#4c443a;
+    font-size:12px;
+
+}
+
+
+.prow .v {
+
+    text-align:right;
+
+}
+
+
+.prow .v b {
+
+    display:block;
+    font-family:var(--display);
+    font-size:20px;
+
+}
+
+
+.paper .track {
+
+    position:relative;
+    height:8px;
+    background:#cfc3ae;
+
+}
+
+
+.paper .track .fill {
+
+    position:absolute;
+    inset:0 auto 0 0;
+    background:#8a7f6d;
+
+}
+
+
+.paper .track .fill.up {
+
+    background:#2f8a57;
+
+}
+
+
+.paper .track .fill.down {
+
+    background:#c0392b;
+
+}
+
+
+.paper .track .mid {
+
+    position:absolute;
+    left:50%;
+    top:-5px;
+    width:2px;
+    height:18px;
+    background:#1b1712;
+
+}
+
+
+.paper .track em {
+
+    position:absolute;
+    top:-3px;
+    width:14px;
+    height:14px;
+    margin-left:-7px;
+    border:2px solid #e6dccb;
+    border-radius:50%;
+
+}
+
+
+@media (max-width:640px) {
+
+    .prow {
+
+        grid-template-columns:minmax(0, 1fr) 110px;
+
+    }
+
+    .prow .track {
+
+        grid-column:1 / -1;
+        grid-row:2;
+
+    }
+
+}
+
+
+/* laning */
+.lanecards {
+
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));
+    gap:12px;
+    margin:0 0 16px;
+
+}
+
+
+.lanecard {
+
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    padding:14px 16px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-top:3px solid #f0d050;
+
+}
+
+
+.lanecard.l4 {
+
+    border-top-color:#5ab0f0;
+
+}
+
+
+.lanecard.l6 {
+
+    border-top-color:#6cd36c;
+
+}
+
+
+.lanecard .head {
+
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    font-family:var(--display);
+    font-size:22px;
+
+}
+
+
+.lanecard .head b {
+
+    font-size:34px;
+
+}
+
+
+.lanecard small {
+
+    color:var(--dim);
+
+}
+
+
+.lanecard .hs {
+
+    display:flex;
+    gap:8px;
+
+}
+
+
+.lanecard .hs span {
+
+    display:flex;
+    align-items:center;
+    gap:3px;
+
+}
+
+
+.pcall .ico .lane {
+
+    font-size:26px;
+
+}
+
+
+/* analysis: the biggest lever card */
+.pscore.lever .wlrow {
+
+    display:grid;
+    grid-template-columns:60px minmax(0, 1fr) 44px;
+    align-items:center;
+    gap:8px;
+    margin:8px 0;
+    font-size:13px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+
+}
+
+
+.pscore.lever .wlrow i {
+
+    display:block;
+    height:12px;
+
+}
+
+
+.pscore.lever .wlrow i.w {
+
+    background:#2f8a57;
+
+}
+
+
+.pscore.lever .wlrow i.l {
+
+    background:#c0392b;
+
+}
+
+
+.pscore.lever .wlrow b {
+
+    text-align:right;
+    font-size:18px;
+
+}
+
+
+.hbars .bar i.bad {
+
+    background:var(--down);
+
+}
+
+
+.hbars .l .hico img {
+
+    width:20px;
+    height:20px;
+    vertical-align:middle;
+
+}
+
+
+/* economy: the sources on the left, the souls earned on the right */
+.vault {
+
+    display:grid;
+    grid-template-columns:minmax(0, 1.6fr) minmax(200px, 1fr);
+    gap:24px;
+    align-items:center;
+
+}
+
+
+@media (max-width:760px) {
+
+    .vault {
+
+        grid-template-columns:minmax(0, 1fr);
+
+    }
+
+}
+
+
+.srcs {
+
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+
+}
+
+
+.src {
+
+    display:grid;
+    grid-template-columns:130px minmax(0, 1fr) 60px 40px;
+    align-items:center;
+    gap:10px;
+
+}
+
+
+.src .nm {
+
+    color:var(--c);
+    font-family:var(--display);
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+
+}
+
+
+.src .bar {
+
+    display:block;
+    height:12px;
+    background:var(--panel2);
+
+}
+
+
+.src .bar i {
+
+    display:block;
+    height:100%;
+    background:var(--c);
+
+}
+
+
+.src b {
+
+    text-align:right;
+
+}
+
+
+.src small {
+
+    color:var(--dim);
+    text-align:right;
+
+}
+
+
+.earned {
+
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:4px;
+    padding:28px 16px;
+    border:2px solid var(--accent2);
+    background:radial-gradient(circle, rgba(242, 138, 46, 0.16), transparent 70%), #0f0d0b;
+    text-align:center;
+
+}
+
+
+.earned small {
+
+    color:var(--accent2);
+    letter-spacing:0.16em;
+    text-transform:uppercase;
+    font-size:12px;
+
+}
+
+
+.earned b {
+
+    font-family:var(--display);
+    font-size:52px;
+    color:var(--accent2);
+    line-height:1;
+
+}
+
+
+.earned em {
+
+    font-style:normal;
+    color:var(--dim);
+    font-family:ui-monospace, monospace;
+
+}
+
+
+.earned .lost {
+
+    margin-top:10px;
+    color:var(--down);
+    font-weight:bold;
+
+}
+
+
+.pempty {
+
+    margin:14px;
+    color:var(--dim);
+
+}
+
+
+/* a pick-share line inside a table cell */
+.spark.mini {
+
+    width:90px;
+    height:22px;
+
+}

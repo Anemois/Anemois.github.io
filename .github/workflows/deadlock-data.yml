@@ -23,18 +23,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Restore last hour's pro match database
+      - name: Restore the pro match database from the last run
         run: |
           mkdir -p deadlock/data
           if git fetch --depth 1 origin deadlock-data 2>/dev/null; then
-            git show FETCH_HEAD:pro-db.json > deadlock/data/pro-db.json || rm -f deadlock/data/pro-db.json
+            git show FETCH_HEAD:pro-db.json.gz > deadlock/data/pro-db.json.gz || rm -f deadlock/data/pro-db.json.gz
+            # the first run after the switch to a zipped database still finds the plain one
+            [ -s deadlock/data/pro-db.json.gz ] || git show FETCH_HEAD:pro-db.json > deadlock/data/pro-db.json || rm -f deadlock/data/pro-db.json
           fi
       - name: Compile
         run: node deadlock/compile.mjs
       - name: Publish to the deadlock-data branch
         run: |
           out=$(mktemp -d)
-          cp deadlock/data/snapshot.json deadlock/data/pro-db.json "$out"/
+          cp deadlock/data/snapshot.json deadlock/data/pro-db.json.gz "$out"/
           cd "$out"
           git init -q -b deadlock-data
           git config user.name "deadlock-data bot"

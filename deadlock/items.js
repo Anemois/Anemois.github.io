@@ -1,6 +1,6 @@
 // The item list (#/items) and one item's page (#/item/<name>).
 import { itemTags } from "./caveats.js";
-import { esc, pct, num, mmss, href, img, tone, bar, help, tagHtml, tabs, sortTable, card, empty, stat } from "./ui.js";
+import { esc, pct, num, mmss, href, img, itemImg, tone, bar, help, tagHtml, tabs, sortTable, card, empty, stat } from "./ui.js";
 
 
 const SLOTS = [{ k: "all", label: "All" }, { k: "weapon", label: "Weapon" }, { k: "vitality", label: "Vitality" }, { k: "spirit", label: "Spirit" }];
@@ -61,7 +61,7 @@ export function itemView(ctx, slug) {
     const tags = itemTags(it.name, r || {});
 
     const head =
-        `<header class="dl-itemhead slot-${esc(it.slot)}">${img(it.icon, it.name, "big")}<div>` +
+        `<header class="dl-itemhead slot-${esc(it.slot)}">${itemImg(it, it.name, "big")}<div>` +
         `<p class="kicker">${esc(it.slot)} · tier ${esc(it.tier)} · ${num(it.cost)} souls${it.active ? " · active" : ""}</p>` +
         `<h1>${esc(it.name)}</h1>${tags.length ? `<p class="itags">${tagHtml(it.name, r || {})}</p>` : ""}${it.desc ? `<p class="role">${esc(it.desc)}</p>` : ""}</div></header>`;
     const strip = r

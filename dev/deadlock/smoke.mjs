@@ -29,7 +29,8 @@ await new Promise((r) => setTimeout(r, 500));
 try {
 
     // 1-2. compile twice: the second run must find nothing new and keep the database
-    const env = {...process.env, DEADLOCK_API: `http://127.0.0.1:${port}`, NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1"};
+    // the first run reaches the whole fake history (60 days), so the second has nothing to add
+    const env = {...process.env, DEADLOCK_API: `http://127.0.0.1:${port}`, DEADLOCK_WIKI: `http://127.0.0.1:${port}/api.php`, PRO_DAYS: "60", BACKFILL_DAYS: "60", NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1"};
     for(const run of ["first", "second"]){
 
         const r = spawnSync(process.execPath, [path.join(site, "deadlock/compile.mjs"), "--out", out], {env, encoding: "utf8"});
@@ -67,6 +68,12 @@ try {
         fail("per-hero items, match length, trend or latest patch missing");
     if(!snap.pro.recent[0].teams[0][0].nw)
         fail("the pro match feed has no souls");
+    // older pro matches: the database reaches back past 30 days, with weekly picks
+    if(!snap.pro.ranges?.["30"]?.cohorts?.pro?.heroes?.length || (snap.pro.weeks?.starts?.length || 0) < 5)
+        fail("no 30-day pro tables or weekly picks from the older matches");
+    const arts = Object.values(snap.assets.items).filter((it) => it.art);
+    if(arts.length !== 10 || !arts.every((it) => it.art.startsWith("https://cdn.deadlock.wiki/")))
+        fail(`wiki item pictures: ${arts.length} found, expected 10`);
 
     // 3. every page, drawn the way the browser draws it
     const {makeContext, route} = await import(pathToFileURL(path.join(site, "deadlock/deadlock.js")));
@@ -126,11 +133,32 @@ try {
     expect((await page("#/players?q=76561199010232691")).out?.redirect === "#/player/1049966963", "players: a SteamID64 does not open the player");
     expect((await page("#/players?q=Test Hero 2")).out?.redirect === "#/hero/test-hero-2", "players: a hero name does not open the hero");
     expect(/href="#\/player\/1049966963"/.test((await page("#/players?q=Test Pro")).html), "players: search shows no result");
-    const player = (await page("#/player/1049966963")).html;
-    for(const [re, what] of [[/vs avg/, "comparison with the average"], [/Laning/, "lanes"], [/href="#\/match\/\d+"/, "match links"], [/Played with/, "mates"]])
-        expect(re.test(player), `player: no ${what}`);
-    expect(/Matches on/.test((await page("#/player/1049966963?hero=1&ms=kda&md=asc")).html), "player: hero filter does nothing");
+    // the player page: every tab scores games against typical players of the same hero
+    const tabsWant = {
+        overview: [[/class="pscore"/, "score card"], [/class="ptrend"/, "score trend"], [/Hero form/, "hero form"], [/href="#\/match\/\d+"/, "match links"], [/Played with/, "mates"], [/class="places"/, "lobby places"]],
+        heroes: [[/class="hcard"/, "hero rows"], [/vs your average/, "hero vs your average"], [/Hero pool/, "hero pool"]],
+        performance: [[/(Top|Bottom) \d+%/, "percentiles"], [/Patch by patch/, "patch by patch"], [/When it works/, "game length"]],
+        laning: [[/Lane score/, "lane score"], [/class="lanecard l1"/, "lanes"], [/lane opponents/, "lane opponents"]],
+        analysis: [[/Your biggest lever/, "biggest lever"], [/Your nightmare/, "nightmare"], [/Thrown \/ turned/, "thrown and turned"]],
+        economy: [[/Where your souls come from/, "soul sources"], [/Lane troopers/, "lane troopers"], [/Souls by hero/, "souls by hero"]],
+    };
+    for(const [tab, checks] of Object.entries(tabsWant)) {
 
+        const html = (await page(`#/player/1049966963${tab === "overview" ? "" : "?tab=" + tab}`)).html;
+        for(const [re, what] of checks)
+            expect(re.test(html), `player ${tab}: no ${what}`);
+
+    }
+    const one = (await page("#/player/1049966963?hero=1&result=win&range=20")).html;
+    expect(/of \d+ games scored/.test(one) && !/No games match/.test(one) || /No games match/.test(one), "player: filters break the page");
+    const {analyse, percentile} = await import(pathToFileURL(path.join(site, "deadlock/playerstats.js")));
+    const dist = {percentile1: 1, percentile5: 5, percentile10: 10, percentile25: 25, percentile50: 50, percentile75: 75, percentile90: 90, percentile95: 95, percentile99: 99};
+    expect(Math.abs(percentile(50, dist) - 50) < 0.01 && Math.abs(percentile(62.5, dist) - 62.5) < 0.01 && percentile(0, dist) === 0, "percentile is not read off the spread correctly");
+    expect(analyse([], {dists: {}}).score === null, "an empty player has a score");
+
+    const pro30 = (await page("#/pro?range=30")).html;
+    expect(/30 days/.test(pro30) && /class="spark mini"/.test(pro30), "pro: no 30-day range or weekly pick lines");
+    expect(/cdn\.deadlock\.wiki/.test((await page("#/items")).html), "items: no wiki pictures");
     const lb = (await page("#/leaderboard?region=Asia")).html;
     expect(count(lb, /<td class="n pos">/g) === 100 && /href="#\/player\/1049966963"/.test(lb), "leaderboard: no rows or player links");
     expect(/href="#\/hero\/test-hero-3"/.test((await page("#/patches")).html), "patches: hero names are not links");

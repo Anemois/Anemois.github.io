@@ -1,16 +1,23 @@
-// Player search (#/players) and one player's page (#/player/<account id>). Everything here is
-// fetched live from deadlock-api.com in the browser; the hourly snapshot gives names and the
-// average player's numbers to compare with.
+// Player search (#/players) and one player's page (#/player/<account id>?tab=...). Everything
+// here is fetched live from deadlock-api.com in the browser. Each game is scored against typical
+// players of the same hero and rank (/v1/analytics/player-stats/metrics); playerstats.js does
+// the sums and playerviews.js draws the tabs.
 import { RANK_GROUPS, literal } from "./core.js";
-import { esc, pct, num, mmss, day, href, img, rankImg, rankName, tone, help, tabs, sortTable, card, empty, stat, LANES } from "./ui.js";
+import { esc, pct, num, day, href, img, rankImg, rankName, tabs, card, empty } from "./ui.js";
+import { analyse, distsByHero } from "./playerstats.js";
+import { overviewTab, heroesTab, performanceTab, laningTab, analysisTab, economyTab } from "./playerviews.js";
 
 
 const STEAM64 = 76561197960265728n;
-const LANE_END = 540; // 9:00, when deadlock-api's own tracker reads lane results
-const DETAIL_LIMIT = 100;
-const MODE_TABS = [{ k: "ranked", label: "Ranked" }, { k: "all", label: "Ranked + unranked" }];
-const PERIOD_TABS = [{ k: "30", label: "30 days" }, { k: "90", label: "90 days" }, { k: "0", label: "All time" }];
-const sgn = (x) => (x == null || !isFinite(x) ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(0) + "%");
+const DETAIL_LIMIT = 100; // detailed games read per player
+const LOBBY_LIMIT = 50; // of those, the newest ones read with all twelve players
+const TABS = [
+    { k: "overview", label: "Overview" }, { k: "heroes", label: "Heroes" }, { k: "performance", label: "Performance" },
+    { k: "laning", label: "Laning" }, { k: "analysis", label: "Analysis" }, { k: "economy", label: "Economy" },
+];
+const MODE_TABS = [{ k: "all", label: "All" }, { k: "ranked", label: "Ranked" }, { k: "unranked", label: "Unranked" }];
+const RANGE_TABS = [{ k: "20", label: "Last 20" }, { k: "50", label: "Last 50" }, { k: "all", label: "Last 100" }];
+const RESULT_TABS = [{ k: "all", label: "All" }, { k: "win", label: "Wins" }, { k: "loss", label: "Losses" }];
 
 
 // A Steam name, a SteamID3 / account id, a SteamID64 or a profile link -> account id or null.
@@ -60,126 +67,90 @@ export async function playersView(ctx, q) {
 
 // ------------------------------------------------------------ loading
 
-// The player's last 100 matches with their full stats, plus how their lane stood at 9:00
-// (the same two queries deadlock-api's own tracker makes).
-async function loadDetail(api, id, modes, since) {
+const DETAIL_FIELDS = `match_id hero_id start_time duration_s match_mode assigned_lane won team player_slot average_badge
+    kills deaths assists net_worth last_hits denies mvp_rank player_rank_initial_display_rank
+    max_player_damage max_player_damage_taken max_boss_damage max_player_healing
+    max_shots_hit max_shots_missed max_hero_bullets_hit max_hero_bullets_hit_crit
+    max_gold_player max_gold_player_orbs max_gold_lane_creep max_gold_lane_creep_orbs max_gold_neutral_creep
+    max_gold_neutral_creep_orbs max_gold_boss max_gold_boss_orb max_gold_treasure max_gold_denied max_gold_death_loss max_gold_assists
+    death_details slot_hero_ids upgrades { item_id game_time_s }`;
+const LOBBY_FIELDS = `match_id account_id team hero_id assigned_lane duration_s kills deaths assists net_worth last_hits
+    max_player_damage max_boss_damage max_player_healing
+    stats { time_stamp_s net_worth kills deaths assists creep_kills }`;
 
-    const where = {
-        account_id: { eq: id },
-        game_mode: { eq: "Normal" },
-        match_mode: { in: modes.map((m) => (m === "ranked" ? "Ranked" : "Unranked")) },
-        ...(since ? { start_time: { gte: since } } : {}),
-    };
-    const d = await api.gql(`{
-        match_players(where: ${literal(where)}, order_by: START_TIME, order_direction: DESC, limit: ${DETAIL_LIMIT}) {
-            match_id hero_id duration_s assigned_lane won kills deaths assists net_worth last_hits denies mvp_rank
-            max_player_damage max_player_damage_taken max_boss_damage max_player_healing
-            max_shots_hit max_shots_missed max_hero_bullets_hit max_hero_bullets_hit_crit
-            max_gold_neutral_creep max_gold_death_loss
-        }
-    }`);
-    const rows = d.match_players || [];
-    const byLane = {};
-    for(const r of rows)
-        if(r.assigned_lane && r.duration_s >= LANE_END)
-            (byLane[r.assigned_lane] ||= []).push(r.match_id);
-    const laners = {};
-    await Promise.all(Object.entries(byLane).map(async ([lane, ids]) => {
 
-        const q = await api.gql(`{
-            match_players(where: {match_id: {in: ${literal(ids)}}, assigned_lane: {eq: ${Number(lane)}}}, limit: ${ids.length * 6}) {
-                match_id account_id team hero_id
-                stats { time_stamp_s net_worth kills deaths assists creep_kills denies }
-            }
-        }`);
+// The player's newest games in full, and the newest of those with everyone in the lobby.
+async function loadDetail(api, id) {
+
+    const where = { account_id: { eq: id }, game_mode: { eq: "Normal" }, match_mode: { in: ["Ranked", "Unranked"] } };
+    const d = await api.gql(`{ match_players(where: ${literal(where)}, order_by: START_TIME, order_direction: DESC, limit: ${DETAIL_LIMIT}) { ${DETAIL_FIELDS} } }`);
+    const rows = (d.match_players || []).map((r) => ({ ...r, account_id: id, death_details: parseJson(r.death_details), slot_hero_ids: parseJson(r.slot_hero_ids) }));
+    const ids = rows.slice(0, LOBBY_LIMIT).map((r) => r.match_id);
+    const lobbies = {};
+    if(ids.length) {
+
+        const q = await api.gql(`{ match_players(where: {match_id: {in: ${literal(ids)}}}, limit: ${ids.length * 12}) { ${LOBBY_FIELDS} } }`).catch(() => ({}));
         for(const p of q.match_players || [])
-            (laners[p.match_id] ||= []).push(p);
-
-    }));
-    for(const r of rows)
-        r.lane = laneState(laners[r.match_id] || [], id);
-    return rows;
-
-}
-
-
-// The latest stats sample at or before t.
-function at(stats, t) {
-
-    let best = null;
-    for(const s of stats || [])
-        if(s.time_stamp_s <= t && (!best || s.time_stamp_s > best.time_stamp_s))
-            best = s;
-    return best;
-
-}
-
-
-// Souls lead of the player's side of the lane at 9:00, and their own numbers then.
-function laneState(players, id) {
-
-    const me = players.find((p) => p.account_id === id);
-    const own = me && at(me.stats, LANE_END);
-    if(!own)
-        return null;
-    let lead = 0, allies = 0, foes = 0;
-    const vs = [];
-    for(const p of players) {
-
-        const s = at(p.stats, LANE_END);
-        if(!s)
-            return null;
-        if(p.team === me.team) {
-
-            lead += s.net_worth;
-            allies++;
-
-        }
-        else {
-
-            lead -= s.net_worth;
-            foes++;
-            vs.push(p.hero_id);
-
-        }
+            (lobbies[p.match_id] ||= []).push(p);
 
     }
-    return allies && foes ? { lead, own, vs } : null;
+    return { rows, lobbies };
 
 }
 
 
-async function loadPlayer(ctx, id, mode, period) {
+// JSON columns can come as text.
+function parseJson(v) {
+
+    if(typeof v !== "string")
+        return v ?? null;
+    try {
+
+        return JSON.parse(v);
+
+    }
+    catch {
+
+        return null;
+
+    }
+
+}
+
+
+async function loadPlayer(ctx, id) {
 
     const { api } = ctx;
-    const base = await ctx.live(`player-${id}`, async () => {
+    return ctx.live(`player-${id}`, async () => {
 
-        const [profile, rank, history] = await Promise.all([
+        const [profile, rank, history, detail] = await Promise.all([
             api.get("/v1/players/steam", { account_ids: id }).then((r) => r[0] || null).catch(() => null),
             api.get(`/v1/players/${id}/rank`).catch(() => null),
             api.get(`/v1/players/${id}/match-history`).catch(() => []),
+            loadDetail(api, id).catch(() => ({ rows: [], lobbies: {} })),
         ]);
-        return { profile, rank, history: history || [] };
-
-    });
-    const since = period ? Math.floor(Date.now() / 1000) - period * 86400 : null;
-    const modes = mode === "ranked" ? ["ranked"] : ["ranked", "unranked"];
-    const range = await ctx.live(`player-${id}-${mode}-${period}`, async () => {
-
-        const [heroStats, detail, mates, enemies] = await Promise.all([
-            api.get("/v1/players/hero-stats", { account_ids: id, match_mode: modes, min_unix_timestamp: since }).catch(() => []),
-            loadDetail(api, id, modes, since).catch(() => []),
-            api.get(`/v1/players/${id}/mate-stats`, { match_mode: modes, min_unix_timestamp: since, min_matches_played: 2 }).catch(() => []),
-            api.get(`/v1/players/${id}/enemy-stats`, { match_mode: modes, min_unix_timestamp: since, min_matches_played: 2 }).catch(() => []),
+        // typical players of every hero, in the player's rank range, over the last 30 days
+        const badge = rank?.badge || 0;
+        const group = RANK_GROUPS.find((g) => g.key !== "all" && badge >= g.min && badge <= g.max);
+        const metrics = await api.get("/v1/analytics/player-stats/metrics", {
+            bucket: "hero", game_mode: "normal", match_mode: "ranked,unranked",
+            min_average_badge: group?.min, max_average_badge: group?.max,
+        }).catch(() => []);
+        const [mates, enemies] = await Promise.all([
+            api.get(`/v1/players/${id}/mate-stats`, { min_matches_played: 2 }).catch(() => []),
+            api.get(`/v1/players/${id}/enemy-stats`, { min_matches_played: 2 }).catch(() => []),
         ]);
-        const top = (list) => (list || []).slice().sort((a, b) => b.matches_played - a.matches_played).slice(0, 10);
+        const top = (list) => (list || []).slice().sort((a, b) => b.matches_played - a.matches_played).slice(0, 8);
         const m = top(mates), e = top(enemies);
         const ids = [...new Set([...m.map((x) => x.mate_id), ...e.map((x) => x.enemy_id)])];
         const profiles = ids.length ? await api.get("/v1/players/steam", { account_ids: ids }).catch(() => []) : [];
-        return { heroStats: heroStats || [], detail, mates: m, enemies: e, names: Object.fromEntries(profiles.map((p) => [p.account_id, p])) };
+        return {
+            profile, rank, group: group?.label || "all ranks", history: history || [], ...detail,
+            dists: distsByHero(Array.isArray(metrics) ? metrics : []),
+            mates: m, enemies: e, names: Object.fromEntries((profiles || []).map((p) => [p.account_id, p])),
+        };
 
     });
-    return { ...base, ...range, since, mode };
 
 }
 
@@ -187,8 +158,7 @@ async function loadPlayer(ctx, id, mode, period) {
 // ------------------------------------------------------------ drawing
 
 // Penalised players lose even when their team won (player_match_outcome 2-4); 0 means unknown.
-const won = (m) => (m.player_match_outcome === 1 ? true : m.player_match_outcome >= 2 && m.player_match_outcome <= 4 ? false : m.match_result === m.player_team);
-const sum = (rows, k) => rows.reduce((n, r) => n + (r[k] || 0), 0);
+export const wonHist = (m) => (m.player_match_outcome === 1 ? true : m.player_match_outcome >= 2 && m.player_match_outcome <= 4 ? false : m.match_result === m.player_team);
 
 
 export async function playerView(ctx, idText, q) {
@@ -197,190 +167,52 @@ export async function playerView(ctx, idText, q) {
     const id = Number(idText);
     if(!id)
         return { redirect: href("players", { q: idText }) };
-    const mode = q.mode === "all" ? "all" : "ranked";
-    const period = q.period != null ? Number(q.period) : 30;
-    const P = await loadPlayer(ctx, id, mode, period);
+    const tab = TABS.some((t) => t.k === q.tab) ? q.tab : "overview";
+    const mode = ["ranked", "unranked"].includes(q.mode) ? q.mode : "all";
+    const range = ["20", "all"].includes(q.range) ? q.range : "50";
+    const result = ["win", "loss"].includes(q.result) ? q.result : "all";
     const heroPick = q.hero ? Number(q.hero) : null;
-    const link = (extra) => href("player/" + id, { mode: mode === "ranked" ? null : mode, period: period === 30 ? null : period, hero: q.hero, hs: q.hs, hd: q.hd, ms: q.ms, md: q.md, ...extra });
+    const state = { tab, mode, range, result, hero: q.hero };
+    const link = (extra) => {
 
-    // the average player's numbers per hero, in the player's rank range (from the snapshot)
-    const badge = P.rank?.badge || 0;
-    const group = RANK_GROUPS.find((g) => g.key !== "all" && badge >= g.min && badge <= g.max)?.key || "all";
-    const avgFor = (hero) => S.general.groups[group]?.heroes.find((h) => h.hero_id === hero)?.avg || null;
+        const s = { ...state, ...extra };
+        return href("player/" + id, { tab: s.tab === "overview" ? null : s.tab, mode: s.mode === "all" ? null : s.mode, range: s.range === "50" ? null : s.range, result: s.result === "all" ? null : s.result, hero: s.hero || null });
 
-    const ms = P.history.filter((m) => m.game_mode === 1 && (mode === "ranked" ? [4] : [1, 4]).includes(m.match_mode) && (!P.since || m.start_time >= P.since));
+    };
+    const P = await loadPlayer(ctx, id);
+
     const p = P.profile;
+    const badge = P.rank?.badge || 0;
     const last = P.history[0];
     const head = `<header class="dl-playerhead">${img(p?.avatarfull || p?.avatarmedium, "", "avatar")}<div>` +
         `<p class="kicker">Player · ID ${id}${last ? ` · last match ${esc(day(last.start_time))}` : ""}</p><h1>${esc(p?.personaname || "Account " + id)}</h1>` +
-        `<p class="dl-dim">${rankImg(badge)} ${esc(rankName(badge))}${p?.profileurl && /^https:\/\//.test(p.profileurl) ? ` · <a href="${esc(p.profileurl)}">Steam profile</a>` : ""}</p></div></header>`;
-    const bar = `<div class="dl-bar">${tabs(MODE_TABS, mode, (k) => link({ mode: k === "ranked" ? null : k }))}${tabs(PERIOD_TABS, String(period), (k) => link({ period: k === "30" ? null : k }), "small")}</div>`;
-    if(!P.history.length && !P.heroStats.length)
-        return head + bar + empty("No matches found for this account. Private match history or a new account looks like this.");
+        `<p class="rankline">${rankImg(badge)} ${esc(rankName(badge))}${p?.profileurl && /^https:\/\//.test(p.profileurl) ? ` · <a href="${esc(p.profileurl)}">Steam profile</a>` : ""}</p></div></header>`;
+    const nav = tabs(TABS, tab, (k) => link({ tab: k }), "ptabs");
+    if(!P.history.length && !P.rows.length)
+        return head + nav + empty("No matches found for this account. Private match history or a new account looks like this.");
 
-    const wins = ms.filter(won).length;
-    let streak = 0;
-    for(const m of ms) {
+    // the games every tab works from, after the filters
+    const modeOk = (m) => mode === "all" || String(m).toLowerCase() === mode;
+    const all = P.rows.filter((r) => modeOk(r.match_mode));
+    const heroIds = [...new Set(all.map((r) => r.hero_id))].sort((a, b) => L.H(a).name.localeCompare(L.H(b).name));
+    let rows = all.filter((r) => (heroPick == null || r.hero_id === heroPick) && (result === "all" || r.won === (result === "win")));
+    rows = range === "all" ? rows : rows.slice(0, Number(range));
+    const A = analyse(rows, { dists: P.dists, lobbies: P.lobbies, accountId: id });
 
-        if(won(m) !== won(ms[0]))
-            break;
-        streak++;
+    const histMode = { all: [1, 4], ranked: [4], unranked: [1] }[mode];
+    const hist = P.history.filter((m) => m.game_mode === 1 && histMode.includes(m.match_mode) && (heroPick == null || m.hero_id === heroPick) && (result === "all" || wonHist(m) === (result === "win")));
 
-    }
-    const mins = sum(ms, "match_duration_s") / 60;
-    const top = P.heroStats.slice().sort((x, y) => y.matches_played - x.matches_played)[0];
-    const kpis = `<div class="dl-strip">` +
-        stat(num(ms.length), "Matches") +
-        stat(`<span class="${tone(ms.length ? wins / ms.length : null)}">${pct(ms.length ? wins / ms.length : null)}</span>`, "Win rate") +
-        stat(ms.length ? ((sum(ms, "player_kills") + sum(ms, "player_assists")) / Math.max(1, sum(ms, "player_deaths"))).toFixed(2) : "–", "KDA") +
-        stat(mins ? num(sum(ms, "net_worth") / mins) : "–", "Souls / min") +
-        stat(top ? esc(L.H(top.hero_id).name) : "–", "Most played") +
-        stat(ms.length ? `${streak} ${won(ms[0]) ? "W" : "L"}` : "–", "Streak") +
-        `</div>`;
+    const picker = `<select class="dl-select" data-nav aria-label="Hero"><option value="${link({ hero: null })}">All heroes</option>${heroIds.map((h) => `<option value="${link({ hero: h })}"${h === heroPick ? " selected" : ""}>${esc(L.H(h).name)}</option>`).join("")}</select>`;
+    const filters = `<div class="dl-bar pfilters">` +
+        `<span class="flabel">Mode</span>${tabs(MODE_TABS, mode, (k) => link({ mode: k }), "small")}` +
+        `<span class="flabel">Range</span>${tabs(RANGE_TABS, range, (k) => link({ range: k }), "small")}` +
+        `<span class="flabel">Result</span>${tabs(RESULT_TABS, result, (k) => link({ result: k }), "small")}` +
+        picker + `<span class="count"><b>${A.scored.length}</b> of ${all.length} games scored</span></div>`;
 
-    return head + bar + kpis +
-        `<div class="dl-cols"><div class="main">${heroesCard(ctx, P, avgFor, heroPick, q, link)}${matchesCard(ctx, P, ms, heroPick, q, link)}</div>` +
-        `<aside>${laneCard(P)}${perfCard(P, avgFor)}${peopleCard(P)}</aside></div>`;
-
-}
-
-
-function heroesCard(ctx, P, avgFor, heroPick, q, link) {
-
-    const { L } = ctx;
-    const rows = P.heroStats.map((h) => {
-
-        const games = h.matches_played || 0;
-        const mins = (h.time_played || 0) / 60 / Math.max(1, games);
-        const avg = avgFor(h.hero_id);
-        return {
-            hero: h.hero_id, name: L.H(h.hero_id).name, games, wr: games ? h.wins / games : null,
-            kda: (h.kills + h.assists) / Math.max(1, h.deaths), spm: h.networth_per_min, dpm: h.damage_per_min,
-            acc: h.accuracy, crit: h.crit_shot_rate,
-            vsSouls: avg?.nw ? (h.networth_per_min * mins) / avg.nw - 1 : null,
-            vsDmg: avg?.dmg ? (h.damage_per_min * mins) / avg.dmg - 1 : null,
-        };
-
-    });
-    if(!rows.length)
-        return card("Heroes", empty("No matches in this range."));
-    const cols = [
-        { k: "name", label: "Hero", get: (r) => r.name, fmt: (r) => `<a class="hero${r.hero === heroPick ? " on" : ""}" href="${link({ hero: r.hero === heroPick ? null : r.hero })}" title="Show only these matches">${img(L.H(r.hero).icon, "")}<span>${esc(r.name)}</span></a>` },
-        { k: "games", label: "Games", n: 1, get: (r) => r.games, fmt: (r) => num(r.games) },
-        { k: "wr", label: "Win", n: 1, get: (r) => r.wr, fmt: (r) => `<span class="${tone(r.wr)}">${pct(r.wr)}</span>` },
-        { k: "kda", label: "KDA", n: 1, get: (r) => r.kda, fmt: (r) => r.kda.toFixed(2) },
-        { k: "spm", label: "Souls/min", n: 1, get: (r) => r.spm, fmt: (r) => num(r.spm) },
-        { k: "vsSouls", label: "vs avg", n: 1, get: (r) => r.vsSouls, fmt: (r) => `<span class="${tone(r.vsSouls, 0, 0.03)}">${sgn(r.vsSouls)}</span>`, title: "Souls per match against the average player on this hero at this rank" },
-        { k: "dpm", label: "Dmg/min", n: 1, get: (r) => r.dpm, fmt: (r) => num(r.dpm) },
-        { k: "vsDmg", label: "vs avg", n: 1, get: (r) => r.vsDmg, fmt: (r) => `<span class="${tone(r.vsDmg, 0, 0.03)}">${sgn(r.vsDmg)}</span>`, title: "Hero damage per match against the average player on this hero at this rank" },
-        { k: "acc", label: "Accuracy", n: 1, get: (r) => r.acc, fmt: (r) => pct(r.acc, 0) },
-        { k: "crit", label: "Headshots", n: 1, get: (r) => r.crit, fmt: (r) => pct(r.crit, 0) },
-    ];
-    return card(`Heroes ${help("vsavg")}`,
-        sortTable({ cols, rows, sort: q.hs || "games", dir: q.hd, link: (k, dir) => link({ hs: k, hd: dir }), cls: "compact" }));
-
-}
-
-
-function matchesCard(ctx, P, ms, heroPick, q, link) {
-
-    const { L } = ctx;
-    const detail = Object.fromEntries(P.detail.map((r) => [r.match_id, r]));
-    const rows = ms.filter((m) => !heroPick || m.hero_id === heroPick).slice(0, 300).map((m) => ({
-        m, t: m.start_time, name: L.H(m.hero_id).name, w: won(m) ? 1 : 0,
-        kda: (m.player_kills + m.player_assists) / Math.max(1, m.player_deaths),
-        spm: m.net_worth / Math.max(1, m.match_duration_s / 60),
-        lane: detail[m.match_id]?.lane?.lead ?? null,
-    }));
-    const cols = [
-        { k: "t", label: "Date", n: 1, get: (r) => r.t, fmt: (r) => esc(day(r.t)) },
-        { k: "name", label: "Hero", get: (r) => r.name, fmt: (r) => `<span class="hero">${img(L.H(r.m.hero_id).icon, "")}<span>${esc(r.name)}</span></span>` },
-        { k: "w", label: "Result", get: (r) => r.w, fmt: (r) => `<b class="${r.w ? "up" : "down"}">${r.w ? "Win" : "Loss"}</b>` },
-        { k: "kda", label: "K / D / A", n: 1, get: (r) => r.kda, fmt: (r) => `${r.m.player_kills} / ${r.m.player_deaths} / ${r.m.player_assists}` },
-        { k: "spm", label: "Souls/min", n: 1, get: (r) => r.spm, fmt: (r) => num(r.spm) },
-        { k: "lane", label: "Lane at 9:00", n: 1, get: (r) => r.lane, fmt: (r) => (r.lane == null ? "–" : `<span class="${r.lane > 0 ? "up" : "down"}">${r.lane > 0 ? "+" : "−"}${num(Math.abs(r.lane))}</span>`) },
-        { k: "d", label: "Length", n: 1, get: (r) => r.m.match_duration_s, fmt: (r) => mmss(r.m.match_duration_s) },
-        { k: "rank", label: "Rank", n: 1, get: (r) => r.m.ranked_display_badge || 0, fmt: (r) => (r.m.ranked_display_badge ? `${esc(rankName(r.m.ranked_display_badge))}${r.m.ranked_delta ? ` <small>${r.m.ranked_delta > 0 ? "+" : ""}${r.m.ranked_delta}</small>` : ""}` : "–") },
-        { k: "open", label: "", fmt: (r) => `<a class="open" href="${href("match/" + r.m.match_id)}">Open ›</a>` },
-    ];
-    const title = heroPick ? `Matches on ${esc(L.H(heroPick).name)} <a class="more" href="${link({ hero: null })}">show all</a>` : "Matches";
-    return card(title, rows.length
-        ? sortTable({ cols, rows, sort: q.ms || "t", dir: q.md, link: (k, dir) => link({ ms: k, md: dir }), rowAttr: (r) => `data-href="${href("match/" + r.m.match_id)}" class="click"`, cls: "compact" })
-        : empty("No matches in this range."));
-
-}
-
-
-function laneCard(P) {
-
-    const ls = P.detail.filter((r) => r.lane);
-    if(!ls.length)
-        return card("Laning", empty("No lane data in this range."));
-    const wonLane = ls.filter((r) => r.lane.lead > 0);
-    const lostLane = ls.filter((r) => r.lane.lead < 0);
-    const avg = (rows, f) => (rows.length ? rows.reduce((n, r) => n + f(r), 0) / rows.length : null);
-    const winIf = (rows) => (rows.length ? rows.filter((r) => r.won).length / rows.length : null);
-    const lanes = Object.entries(LANES).map(([lid, name]) => {
-
-        const rs = ls.filter((r) => r.assigned_lane === Number(lid));
-        return rs.length ? `<li><i class="lane l${lid}">${name}</i><span class="nm">${rs.length} games</span><span class="v">${pct(rs.filter((r) => r.lane.lead > 0).length / rs.length, 0)} won</span><small>${num(avg(rs, (r) => r.lane.lead))}</small></li>` : "";
-
-    }).join("");
-    return card("Laning <small>at 9:00</small>",
-        `<div class="dl-strip small">` +
-        stat(pct(wonLane.length / ls.length, 0), "Lanes won") +
-        stat(num(avg(ls, (r) => r.lane.lead)), "Avg lead") +
-        stat(num(avg(ls, (r) => r.lane.own.creep_kills), 1), "Last hits") +
-        stat(`${num(avg(ls, (r) => r.lane.own.kills), 1)} / ${num(avg(ls, (r) => r.lane.own.deaths), 1)}`, "Kills / deaths") +
-        stat(pct(winIf(wonLane), 0), "Won lane → won", `${wonLane.length} games`) +
-        stat(pct(winIf(lostLane), 0), "Lost lane → won", `${lostLane.length} games`) +
-        `</div>` +
-        `<ol class="mlist">${lanes}</ol>`);
-
-}
-
-
-function perfCard(P, avgFor) {
-
-    const rs = P.detail;
-    if(!rs.length)
-        return "";
-    const mins = rs.reduce((n, r) => n + (r.duration_s || 0), 0) / 60;
-    const tot = (k) => rs.reduce((n, r) => n + (r[k] || 0), 0);
-    const shots = tot("max_shots_hit") + tot("max_shots_missed");
-    const exp = { dmg: 0, taken: 0, obj: 0, nw: 0, lh: 0, n: 0 };
-    for(const r of rs) {
-
-        const a = avgFor(r.hero_id);
-        if(!a)
-            continue;
-        for(const k of ["dmg", "taken", "obj", "nw", "lh"])
-            exp[k] += a[k];
-        exp.n++;
-
-    }
-    const own = { dmg: tot("max_player_damage"), taken: tot("max_player_damage_taken"), obj: tot("max_boss_damage"), nw: tot("net_worth"), lh: tot("last_hits") };
-    const vs = (k, good = true) => {
-
-        if(!exp.n)
-            return "";
-        const x = own[k] / rs.length / (exp[k] / exp.n) - 1;
-        return `<span class="${tone(good ? x : -x, 0, 0.03)}">${sgn(x)}</span>`;
-
-    };
-    const line = (label, value, extra = "") => `<li><span class="nm">${label}</span><span class="v">${value}</span><small>${extra}</small></li>`;
-    return card(`Performance <small>last 100 matches</small> ${help("vsavg")}`,
-        `<ol class="mlist">` +
-        line("Souls / min", num(own.nw / mins), vs("nw")) +
-        line("Last hits / min", num(own.lh / mins, 1), vs("lh")) +
-        line("Hero damage / min", num(own.dmg / mins), vs("dmg")) +
-        line("Objective damage / min", num(own.obj / mins), vs("obj")) +
-        line("Damage taken / min", num(own.taken / mins), vs("taken", false)) +
-        line("Accuracy", pct(shots ? tot("max_shots_hit") / shots : null, 0)) +
-        line("Headshots", pct(tot("max_hero_bullets_hit") ? tot("max_hero_bullets_hit_crit") / tot("max_hero_bullets_hit") : null, 0)) +
-        line("Souls from jungle", pct(own.nw ? tot("max_gold_neutral_creep") / own.nw : null, 0)) +
-        line("Souls lost to deaths", num(tot("max_gold_death_loss") / rs.length), "per match") +
-        `</ol>`);
+    const env = { ctx, S, L, P, A, rows, hist, link, id, heroPick };
+    const draw = { overview: overviewTab, heroes: heroesTab, performance: performanceTab, laning: laningTab, analysis: analysisTab, economy: economyTab }[tab];
+    const body = rows.length ? await draw(env) : empty("No games match these filters.");
+    return head + nav + filters + body + (tab === "overview" ? peopleCard(P) : "");
 
 }
 
@@ -390,6 +222,6 @@ function peopleCard(P) {
     const list = (rows, key) => (rows.length
         ? `<ol class="mlist">${rows.map((r) => `<li>${img(P.names[r[key]]?.avatar)}<a class="nm" href="${href("player/" + r[key])}">${esc(P.names[r[key]]?.personaname || "Account " + r[key])}</a><span class="v">${pct(r.wins / r.matches_played, 0)}</span><small>${num(r.matches_played)} games</small></li>`).join("")}</ol>`
         : empty("No one twice or more."));
-    return card("Played with", list(P.mates, "mate_id")) + card("Played against <small>your win rate</small>", list(P.enemies, "enemy_id"));
+    return `<div class="dl-cols even">${card("Played with", list(P.mates, "mate_id"))}${card("Played against <small>your win rate</small>", list(P.enemies, "enemy_id"))}</div>`;
 
 }

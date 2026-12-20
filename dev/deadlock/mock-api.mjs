@@ -29,9 +29,10 @@ const ITEMS = Array.from({ length: 60 }, (_, i) => ({
 const DLNS = [1049966963, 244109796, 298305257, 87241154];
 const NOW = Math.floor(Date.now() / 1000);
 
-// 400 ranked matches over the last 10 days.
+// 400 ranked matches over the last 10 days, then 120 older ones reaching 60 days back.
 const MATCHES = [];
-for(let i = 0; i < 400; i++) {
+const startOf = (i) => (i < 120 ? NOW - 10 * 86400 - (120 - i) * 36000 : NOW - (520 - i) * 2000);
+for(let i = 0; i < 520; i++) {
     const heroes = [...HEROES].sort(() => rnd() - 0.5).slice(0, 12);
     const win = rnd() < 0.5 ? "Team0" : "Team1";
     const players = heroes.map((h, j) => {
@@ -43,15 +44,16 @@ for(let i = 0; i < 400; i++) {
             match_id: 110_000_000 + i, account_id: acct, team, hero_id: h.id, won: team === win, kills: Math.floor(rnd() * 15),
             deaths: Math.floor(rnd() * 10), assists: Math.floor(rnd() * 20), net_worth: 20000 + Math.floor(rnd() * 30000),
             assigned_lane: [1, 1, 4, 4, 6, 6][j % 6], last_hits: 200, denies: 10,
-            player_rank_initial_display_rank: badge, upgrades: buys, start_time: NOW - (400 - i) * 2000,
+            player_rank_initial_display_rank: badge, upgrades: buys, start_time: startOf(i),
         };
     });
-    MATCHES.push({ match_id: 110_000_000 + i, start_time: NOW - (400 - i) * 2000, duration_s: 1800 + Math.floor(rnd() * 900), average_badge: 112, winning_team: win, match_mode: "Ranked", players });
+    MATCHES.push({ match_id: 110_000_000 + i, start_time: startOf(i), duration_s: 1800 + Math.floor(rnd() * 900), average_badge: 112, winning_team: win, match_mode: "Ranked", players });
 }
 
 function matchesWhere(w, p) {
     if(w.match_id?.gt != null && p.match_id <= w.match_id.gt) return false;
     if(w.start_time?.gte != null && p.start_time < w.start_time.gte) return false;
+    if(w.start_time?.lt != null && p.start_time >= w.start_time.lt) return false;
     if(w.player_rank_initial_display_rank?.gte != null && p.player_rank_initial_display_rank < w.player_rank_initial_display_rank.gte) return false;
     if(w.account_id?.in && !w.account_id.in.includes(p.account_id)) return false;
     return true;
@@ -67,20 +69,23 @@ function parseArgs(query) {
 
 function graphql({ query }) {
     const variables = parseArgs(query);
-    // the player page: one player's detailed rows, then everyone in a lane with timelines
-    if(query.includes("max_player_damage")) {
+    // the player page: one player's detailed rows, then everyone in their newest lobbies
+    const full = (m, p, j) => ({ ...p, duration_s: m.duration_s, match_mode: "Ranked", player_slot: j + 1,
+        max_player_damage: 15000 + ((p.hero_id * 977 + p.match_id) % 12000), max_player_damage_taken: 18000, max_boss_damage: 2000 + (p.match_id % 5000), max_player_healing: 2000,
+        max_shots_hit: 900, max_shots_missed: 1100, max_hero_bullets_hit: 500, max_hero_bullets_hit_crit: 90, max_gold_neutral_creep: 6000, max_gold_lane_creep: 9000,
+        max_gold_player: 7000, max_gold_boss: 2500, max_gold_treasure: 900, max_gold_death_loss: 2500, mvp_rank: p.match_id % 7 === 0 ? 1 : 3,
+        death_details: Array.from({ length: p.deaths }, (_, k) => ({ game_time_s: 200 + k * 250, killer_player_slot: ((j + 6 + k) % 12) + 1 })),
+        slot_hero_ids: [0, ...m.players.map((x) => x.hero_id)],
+        stats: [180, 360, 540, 720, 1200, 1800].map((t) => ({ time_stamp_s: t, net_worth: t * (8 + (p.match_id + p.hero_id) % 5) * (p.won ? 1.2 : 1), kills: 1, deaths: 1, assists: 1, creep_kills: t / 12 })) });
+    if(query.includes("death_details")) {
         const id = variables.w.account_id?.eq;
         const rows = MATCHES.filter((m) => m.players.some((p) => p.account_id === id)).reverse().slice(0, variables.n)
-            .map((m) => ({ ...m.players.find((p) => p.account_id === id), duration_s: m.duration_s }))
-            .map((p) => ({ ...p, max_player_damage: 20000, max_player_damage_taken: 18000, max_boss_damage: 4000, max_player_healing: 2000,
-                max_shots_hit: 900, max_shots_missed: 1100, max_hero_bullets_hit: 500, max_hero_bullets_hit_crit: 90, max_gold_neutral_creep: 6000, max_gold_death_loss: 2500, mvp_rank: 0 }));
+            .map((m) => { const j = m.players.findIndex((p) => p.account_id === id); const r = full(m, m.players[j], j); delete r.stats; return r; });
         return { data: { match_players: rows } };
     }
     if(query.includes("stats {")) {
-        const ids = new Set(variables.ids), lane = variables.w.assigned_lane?.eq;
-        const rows = MATCHES.filter((m) => ids.has(m.match_id)).flatMap((m) => m.players.filter((p) => p.assigned_lane === lane))
-            .map((p) => ({ match_id: p.match_id, account_id: p.account_id, team: p.team, hero_id: p.hero_id,
-                stats: [180, 360, 540, 720].map((t) => ({ time_stamp_s: t, net_worth: t * (8 + (p.match_id + p.hero_id) % 5), kills: 1, deaths: 1, assists: 1, creep_kills: t / 12, denies: 3 })) }));
+        const ids = new Set(variables.ids);
+        const rows = MATCHES.filter((m) => ids.has(m.match_id)).flatMap((m) => m.players.map((p, j) => full(m, p, j)));
         return { data: { match_players: rows } };
     }
     if(query.includes("match_players(")) {
@@ -125,8 +130,9 @@ createServer(async (req, res) => {
             return send([{ abilities: order, avg_upgrade_times_s: order.map((_, i) => i * 120), wins: 900, losses: 800, matches: 1700, players: 1500 },
                 { abilities: [...order].reverse(), avg_upgrade_times_s: order.map((_, i) => i * 120), wins: 700, losses: 500, matches: 1200, players: 1100 }]);
         }
-        case "/v1/patches": return send([{ title: "Gameplay Update - 12-01-2026", pub_date: new Date((NOW - 5 * 86400) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/1/",
-            content_encoded: "<p>[ Heroes ]</p><ul><li>Test Hero 3: Ability 3.2 cooldown reduced from 20s to 18s</li><li>Test Hero 4: base health +20</li></ul><p>[ Items ]</p><ul><li>Test Item 2: cost reduced</li></ul>" }]);
+        case "/v1/patches": return send([{ title: "Gameplay Update - 12-01-2026", pub_date: new Date((NOW - 43200) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/1/",
+            content_encoded: "<p>[ Heroes ]</p><ul><li>Test Hero 3: Ability 3.2 cooldown reduced from 20s to 18s</li><li>Test Hero 4: base health +20</li></ul><p>[ Items ]</p><ul><li>Test Item 2: cost reduced</li></ul>" },
+            { title: "Gameplay Update - 11-20-2026", pub_date: new Date((NOW - 20 * 86400) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/0/", content_encoded: "<p>[ Items ]</p><ul><li>Test Item 5: cost raised</li></ul>" }]);
         case "/v1/analytics/hero-ban-stats": return send(HEROES.map((h) => ({ hero_id: h.id, bucket: 0, bans: Math.floor(rnd() * 900), matches: 4000 })));
         case "/v1/analytics/item-stats": return send(url.searchParams.get("bucket") === "hero"
             ? HEROES.flatMap((h) => ITEMS.slice(0, 40).map((i) => ({ item_id: i.id, bucket: h.id, wins: 400 + ((h.id + i.id) % 90), losses: 0, matches: 800, avg_buy_time_s: 200 + (i.id % 40) * 60 })))
@@ -135,6 +141,18 @@ createServer(async (req, res) => {
             : ITEMS.map((i) => ({ item_id: i.id, bucket: 0, wins: 2000, losses: 2000, matches: 2000 + Math.floor(rnd() * 4000), avg_buy_time_s: 600 + rnd() * 900 })));
         case "/v1/analytics/hero-counter-stats": return send(HEROES.flatMap((h) => HEROES.filter((e) => e.id !== h.id).map((e) => ({ hero_id: h.id, enemy_hero_id: e.id, wins: 300 + Math.floor(rnd() * 200), matches_played: 800 }))));
         case "/v1/analytics/hero-synergy-stats": return send(HEROES.flatMap((h) => HEROES.filter((e) => e.id > h.id).map((e) => ({ hero_id1: h.id, hero_id2: e.id, wins: 300 + Math.floor(rnd() * 200), matches_played: 800 }))));
+        case "/v1/analytics/player-stats/metrics": {
+            // typical single-game spreads per hero, shaped like the API's percentiles
+            const spread = (mid) => Object.fromEntries([["avg", mid], ["std", mid / 3], ...[1, 5, 10, 25, 50, 75, 90, 95, 99].map((l) => ["percentile" + l, mid * (0.3 + l / 70)])]);
+            return send(HEROES.map((h) => ({ bucket: h.id, player_damage_per_min: spread(600), kills_plus_assists: spread(16), deaths: spread(6), net_worth_per_min: spread(1100),
+                last_hits: spread(190), boss_damage_per_min: spread(110), player_healing_per_min: spread(70), accuracy: spread(0.42), crit_shot_rate: spread(0.16) })));
+        }
+        case "/api.php": {
+            // the Deadlock wiki: pictures for the first ten items
+            const titles = (url.searchParams.get("titles") || "").split("|");
+            return send({ query: { normalized: titles.filter((t) => t.includes("_")).map((t) => ({ from: t, to: t.replace(/_/g, " ") })),
+                pages: Object.fromEntries(titles.map((t, i) => [String(-1 - i), /Test Item ([1-9]|10)\.png$/.test(t) ? { title: t, imageinfo: [{ url: `https://cdn.deadlock.wiki/${t.slice(5).replace(/ /g, "_")}` }] } : { title: t, missing: "" }])) } });
+        }
         case "/v1/players/steam-search": return send([{ account_id: DLNS[0], personaname: "Test Pro", avatar: "", avatarmedium: "", last_team_avg_badge: 114 }]);
         case "/v1/players/steam": return send(url.searchParams.get("account_ids").split(",").map((id) => ({ account_id: Number(id), personaname: `Player ${id}`, avatar: "", profileurl: "https://steamcommunity.com/profiles/x" })));
         case "/v1/players/hero-stats": return send(HEROES.slice(0, 6).map((h, i) => ({ account_id: DLNS[0], hero_id: h.id, matches_played: 20 - i, wins: 11, time_played: (20 - i) * 1800,

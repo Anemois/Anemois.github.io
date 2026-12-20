@@ -2,15 +2,19 @@
 // Hourly compiler: pulls fresh matches from deadlock-api.com, updates the pro match database and
 // writes the snapshot the page reads.
 //
-//   node deadlock/compile.mjs            # writes deadlock/data/snapshot.json and pro-db.json
+//   node deadlock/compile.mjs            # writes deadlock/data/snapshot.json and pro-db.json.gz
 //   node deadlock/compile.mjs --out DIR  # writes them somewhere else
 //
 // GitHub Actions runs this every hour (.github/workflows/deadlock-data.yml) and keeps the two
 // files on the "deadlock-data" branch, which the page reads.
 //
-// Options (env): PRO_DAYS (default 7), GENERAL_DAYS (default 7), DEADLOCK_API_KEY (optional),
-// DEADLOCK_API (override the base URL, used by the offline test).
+// Options (env): PRO_DAYS (how far back the pro database reaches, default 90), BACKFILL_DAYS
+// (older days added per run until it gets there, default 14), GENERAL_DAYS (default 7),
+// DEADLOCK_API_KEY (optional), DEADLOCK_API / DEADLOCK_WIKI (other base URLs, for the offline
+// test; DEADLOCK_WIKI=off skips the wiki's item pictures).
+// The pro database is stored gzipped: 90 days of matches is about 40 MB as JSON, 9 MB zipped.
 import { readFile, writeFile, mkdir, rename } from "node:fs/promises";
+import { gzipSync, gunzipSync } from "node:zlib";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeClient, buildSnapshot } from "./core.js";
@@ -29,22 +33,32 @@ async function readJson(path, fallback) {
 }
 async function writeJsonAtomic(path, data) {
     const tmp = path + ".tmp";
-    await writeFile(tmp, JSON.stringify(data));
+    await writeFile(tmp, path.endsWith(".gz") ? gzipSync(JSON.stringify(data)) : JSON.stringify(data));
     await rename(tmp, path); // the page never sees a half-written file
+}
+// The zipped database, or an older plain one from before it was zipped.
+async function readDb(dir) {
+    try {
+        return JSON.parse(gunzipSync(await readFile(join(dir, "pro-db.json.gz"))).toString("utf8"));
+    } catch {
+        return readJson(join(dir, "pro-db.json"), { matches: {}, cursor: {} });
+    }
 }
 
 await mkdir(outDir, { recursive: true });
 const dlns = JSON.parse(await readFile(join(root, "dlns-players.json"), "utf8"));
-const dbPath = join(outDir, "pro-db.json");
-const db = await readJson(dbPath, { matches: {}, cursor: {} });
+const dbPath = join(outDir, "pro-db.json.gz");
+const db = await readDb(outDir);
 
 const api = makeClient({ base: process.env.DEADLOCK_API || undefined, apiKey: process.env.DEADLOCK_API_KEY, log });
 const snap = await buildSnapshot({
     api,
     db,
     dlns,
-    proDays: Number(process.env.PRO_DAYS) || 7,
+    proDays: Number(process.env.PRO_DAYS) || 90,
+    backfillDays: Number(process.env.BACKFILL_DAYS ?? 14),
     generalDays: Number(process.env.GENERAL_DAYS) || 7,
+    wiki: process.env.DEADLOCK_WIKI === "off" ? false : process.env.DEADLOCK_WIKI || undefined,
     log,
 });
 

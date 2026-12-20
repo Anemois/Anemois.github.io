@@ -129,6 +129,56 @@ export async function fetchAssets(api) {
     return { heroes: H, items: I, abilities: AB };
 }
 
+
+// The Deadlock wiki's shop card art for each item (the coloured pictures players know), found
+// by file name through the wiki's MediaWiki API, 50 titles a request. Items the wiki has no
+// picture for keep the API icon. Any failure leaves every item as it was.
+export const WIKI = "https://deadlock.wiki/api.php";
+
+export async function addWikiArt(items, { base = WIKI, fetchImpl = globalThis.fetch, log = () => {} } = {}) {
+
+    const list = Object.values(items);
+    const byFile = new Map(list.map((it) => [`File:${it.name}.png`, it]));
+    const titles = [...byFile.keys()];
+    let found = 0;
+    for(let i = 0; i < titles.length; i += 50) {
+
+        const q = new URLSearchParams({ action: "query", prop: "imageinfo", iiprop: "url", format: "json", origin: "*", titles: titles.slice(i, i + 50).join("|") });
+        try {
+
+            const res = await fetchImpl(`${base}?${q}`, { headers: { accept: "application/json" } });
+            if(!res.ok)
+                throw new Error("HTTP " + res.status);
+            const d = (await res.json()).query || {};
+            // the wiki answers with normalised titles ("File:Enchanter's Emblem.png" stays, "_" becomes " ")
+            const back = Object.fromEntries((d.normalized || []).map((n) => [n.to, n.from]));
+            for(const page of Object.values(d.pages || {})) {
+
+                const it = byFile.get(back[page.title] || page.title);
+                const url = page.imageinfo?.[0]?.url;
+                if(it && url && /^https:\/\/[a-z0-9.-]*deadlock\.wiki\//.test(url)) {
+
+                    it.art = url;
+                    found++;
+
+                }
+
+            }
+
+        }
+        catch(e) {
+
+            log("  wiki art skipped: " + e.message);
+            return found;
+
+        }
+
+    }
+    log(`  wiki art for ${found}/${list.length} items`);
+    return found;
+
+}
+
 // ---------------------------------------------------------------- PRO match database
 // db = { matches: { [match_id]: Match }, cursor: {e6, dlns} }
 // Match = { id, t (start unix), d (duration s), avg (average badge), win ("Team0"/"Team1"),
@@ -176,11 +226,13 @@ async function discover(api, where, sinceMatchId, log, label) {
     return { ids: [...ids], cursor };
 }
 
-export async function updateProDb(api, db, { dlnsIds, days = 7, now = Math.floor(Date.now() / 1000), log = () => {} }) {
+export async function updateProDb(api, db, { dlnsIds, days = 7, backfillDays = 14, now = Math.floor(Date.now() / 1000), log = () => {} }) {
     db.matches ||= {};
     db.cursor ||= {};
     const since = now - days * DAY;
-    const base = { match_mode: { eq: "Ranked" }, start_time: { gte: since } };
+    // New matches are read forward from the cursors, but only from the last week: older ones
+    // come in through the backfill below, a slice per run, so one run never takes too long.
+    const base = { match_mode: { eq: "Ranked" }, start_time: { gte: Math.max(since, now - 7 * DAY) } };
 
     const e6 = await discover(api, { ...base, player_rank_initial_display_rank: { gte: ETERNUS_6 } }, db.cursor.e6, log, "Eternus 6");
     // account_id IN is cheap on the API side (player_match_stats is keyed by account); chunk it anyway.
@@ -192,8 +244,25 @@ export async function updateProDb(api, db, { dlnsIds, days = 7, now = Math.floor
     }
     const dlSet = new Set(dlnsIds);
     const isPro = (p) => (p.player_rank_initial_display_rank ?? 0) >= ETERNUS_6 || dlSet.has(p.account_id);
-    const want = [...new Set([...e6.ids, ...dl.ids])].filter((id) => !db.matches[id]);
-    log(`  ${want.length} new pro matches to download`);
+
+    // Backfill: walk back from the oldest day already covered, backfillDays per run, until the
+    // database reaches `days` back. db.oldest is the start of the covered range.
+    db.oldest ||= now - 7 * DAY;
+    const old = [];
+    let reached = db.oldest;
+    if(db.oldest > since && backfillDays > 0) {
+        const to = db.oldest;
+        const from = Math.max(since, to - backfillDays * DAY);
+        const win = { match_mode: { eq: "Ranked" }, start_time: { gte: from, lt: to } };
+        const be6 = await discover(api, { ...win, player_rank_initial_display_rank: { gte: ETERNUS_6 } }, 0, log, "Eternus 6, older");
+        old.push(...be6.ids);
+        for(let i = 0; i < dlnsIds.length; i += 200)
+            old.push(...(await discover(api, { ...win, account_id: { in: dlnsIds.slice(i, i + 200) } }, 0, log, "DLNS, older")).ids);
+        reached = from;
+    }
+
+    const want = [...new Set([...e6.ids, ...dl.ids, ...old])].filter((id) => !db.matches[id]);
+    log(`  ${want.length} pro matches to download (${old.length} from the backfill)`);
 
     for(let i = 0; i < want.length; i += 50) {
         const chunk = want.slice(i, i + 50);
@@ -204,10 +273,11 @@ export async function updateProDb(api, db, { dlnsIds, days = 7, now = Math.floor
     // Only move cursors once the downloads are stored, so a crash re-reads the same window.
     db.cursor.e6 = Math.max(db.cursor.e6 || 0, e6.cursor);
     db.cursor.dlns = Math.max(db.cursor.dlns || 0, dl.cursor);
+    db.oldest = reached;
     // Drop matches older than the window.
     for(const [id, m] of Object.entries(db.matches)) if(m.t < since) delete db.matches[id];
     db.updated = now;
-    return { added: want.length, total: Object.keys(db.matches).length };
+    return { added: want.length, total: Object.keys(db.matches).length, from: db.oldest, days };
 }
 
 // Item purchases are kept only for pro players (the only rows the build stats read), which keeps
@@ -241,11 +311,16 @@ export const COHORTS = {
     pro: { label: "All pro (Eternus 6 or DLNS)", test: (p, dl) => p.r >= ETERNUS_6 || dl.has(p.a) },
 };
 
-export function computePro(db, assets, dlnsPlayers, { minHeroGames = 5 } = {}) {
+// Longer views of the same pro tables (no builds, which stay on the current week's meta).
+export const PRO_RANGES = [{ k: "30", label: "30 days", days: 30 }, { k: "90", label: "90 days", days: 90 }];
+
+export function computePro(db, assets, dlnsPlayers, { minHeroGames = 5, now = Math.floor(Date.now() / 1000) } = {}) {
     const dl = new Set(dlnsPlayers.map((p) => p.account_id));
     const names = Object.fromEntries(dlnsPlayers.map((p) => [p.account_id, p.name]));
-    const matches = Object.values(db.matches || {}).sort((a, b) => b.t - a.t);
-    const out = { cohorts: {} };
+    const all = Object.values(db.matches || {}).sort((a, b) => b.t - a.t);
+    // the headline numbers, builds and players are this week's meta
+    const matches = all.filter((m) => m.t >= now - 7 * DAY);
+    const out = { cohorts: {}, ranges: {} };
 
     for(const [key, c] of Object.entries(COHORTS)) {
         const rows = [];
@@ -303,7 +378,59 @@ export function computePro(db, assets, dlnsPlayers, { minHeroGames = 5 } = {}) {
 
     const ts = matches.map((m) => m.t);
     out.window = { from: ts.length ? Math.min(...ts) : null, to: ts.length ? Math.max(...ts) : null, matches: matches.length };
+
+    // The same tables over longer ranges, only once the database reaches that far back.
+    const oldest = all.length ? all[all.length - 1].t : now;
+    for(const r of PRO_RANGES) {
+        if(oldest > now - (r.days - 3) * DAY) continue;
+        const ms = all.filter((m) => m.t >= now - r.days * DAY);
+        out.ranges[r.k] = { from: Math.max(oldest, now - r.days * DAY), matches: ms.length, cohorts: {} };
+        for(const [key, c] of Object.entries(COHORTS)) {
+            const rows = [];
+            const accounts = new Set();
+            const seen = new Set();
+            for(const m of ms)
+                for(const p of m.p)
+                    if(c.test(p, dl)) {
+                        rows.push([m, p]);
+                        accounts.add(p.a);
+                        seen.add(m.id);
+                    }
+            out.ranges[r.k].cohorts[key] = {
+                label: c.label,
+                matches: seen.size,
+                player_games: rows.length,
+                players: accounts.size,
+                heroes: heroTable(rows, assets),
+                items: itemTable(rows, assets).slice(0, 30),
+                duos: duoTable(ms, (p) => c.test(p, dl), assets),
+            };
+        }
+    }
+    out.weeks = weeklyPicks(all, (p) => COHORTS.pro.test(p, dl), now);
     return out;
+}
+
+
+// Pro picks per hero per week, newest week last: { starts: [unix], picks: [total per week],
+// heroes: { id: [[games, wins] per week] } }. Drives the trend line on the pro page.
+function weeklyPicks(matches, isPro, now) {
+    const weeks = Math.min(13, Math.ceil((now - (matches.length ? matches[matches.length - 1].t : now)) / (7 * DAY)));
+    const starts = Array.from({ length: weeks }, (_, i) => now - (weeks - i) * 7 * DAY);
+    const picks = starts.map(() => 0);
+    const heroes = {};
+    for(const m of matches) {
+        const w = weeks - 1 - Math.floor((now - m.t) / (7 * DAY));
+        if(w < 0 || w >= weeks) continue;
+        for(const p of m.p) {
+            if(!isPro(p)) continue;
+            picks[w]++;
+            const h = (heroes[p.h] ||= starts.map(() => [0, 0]));
+            h[w][0]++;
+            h[w][1] += p.w ? 1 : 0;
+        }
+    }
+    return { starts, picks, heroes };
 }
 
 function heroTable(rows, assets) {
@@ -662,12 +789,14 @@ function itemTiming(rows) {
 }
 
 // ---------------------------------------------------------------- One full run
-export async function buildSnapshot({ api, db, dlns, proDays = 7, generalDays = 7, log = () => {} }) {
+export async function buildSnapshot({ api, db, dlns, proDays = 7, backfillDays = 14, generalDays = 7, wiki, log = () => {} }) {
     const t0 = Date.now();
     log("Assets");
     const assets = await fetchAssets(api);
     log("Pro match database");
-    const upd = await updateProDb(api, db, { dlnsIds: dlns.players.map((p) => p.account_id), days: proDays, log });
+    if(wiki !== false)
+        await addWikiArt(assets.items, { base: wiki || WIKI, log });
+    const upd = await updateProDb(api, db, { dlnsIds: dlns.players.map((p) => p.account_id), days: proDays, backfillDays, log });
     log("Pro stats");
     const pro = computePro(db, assets, dlns.players);
     log("General stats");
