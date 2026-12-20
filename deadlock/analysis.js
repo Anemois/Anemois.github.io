@@ -31,6 +31,11 @@ export function objectiveName(id) {
 }
 
 
+// Souls a structure gives the team that destroys it (deadlock.wiki Strategy, edited 2026-12-17):
+// 30% to the heroes who took it, the rest split across their team.
+export const OBJ_SOULS = { Guardian: 1250, Walker: 3500, "Base Guardian": 1000, Shrine: 2000 };
+
+
 // Respawn seconds at a game time, for matches whose deaths carry no duration. From the wiki's
 // table (Respawn time, patch of 2026-09-16): 8 s at 5:00, 38 s at 20:00, 70 s at 30:00, 85 s at
 // 40:00, never above 90 s. Straight lines between those points.

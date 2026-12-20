@@ -3,6 +3,7 @@
 | Source | Date | Read | Notes |
 | --- | --- | --- | --- |
 | Deathy macro guide (text version), r/DeadlockTheGame 1k9f49w | ~Apr 2025 | 2026-12-20 | Phase timings; early game may be outdated. |
+| deadlock.wiki Strategy | edited 2026-12-17 | 2026-12-20 | Structure soul values, Mid Boss, Urn, Rift, waves. |
 | deadlock.wiki Respawn time | patches to 2026-11-29 | 2026-12-20 | Respawn table, comeback respawn. |
 | deadlock.wiki Unsecured Souls | patches to 2026-11-29 | 2026-12-20 | Securing rates, Soul Bag on death. |
 | Dignitas, How to Improve Your Farming (Misclicked) | 2024-12-17 | 2026-12-20 | Wave then camps, rotations. |

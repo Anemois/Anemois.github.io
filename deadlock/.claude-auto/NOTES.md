@@ -26,6 +26,8 @@ Done:
   before an objective, lost fights, won fights not counted, lane cost, farm vs team, respawn
   table and objective names. The mock API's match metadata now has death_details.
 - Knowledge: `knowledge/macro.md`, `economy.md`, `sources.md`.
+- Deaths before a structure fell now say what it gave the enemy (wiki soul values); "Ahead
+  for good from" says Start when the winner never trailed.
 
 Not checked:
 - No browser here (Playwright has no Chromium installed; installing it is a project-listed

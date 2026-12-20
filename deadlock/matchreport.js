@@ -1,7 +1,7 @@
 // The analysis on one match's page: what decided the match, and each player's costliest macro
 // mistakes. analysis.js does the reading; this file only draws it.
-import { SURE, LEAD_HELD } from "./analysis.js";
-import { esc, short, mmss, img, TEAMS, card, stat, help } from "./ui.js";
+import { SURE, LEAD_HELD, OBJ_SOULS } from "./analysis.js";
+import { esc, short, num, mmss, img, TEAMS, card, stat, help } from "./ui.js";
 
 
 const sureTag = (k) => `<span class="sure s-${k}">${SURE[k]}</span>`;
@@ -47,7 +47,7 @@ export function decidedCard(A) {
 
     const facts = `<div class="dl-strip small">` +
         (T ? stat(`+${short(T.gain)}`, "Souls won in it", `${Math.round(T.share * 100)}% of the winner's gain`) : "") +
-        stat(A.forGood ? mmss(A.forGood) : "0:00", "Ahead for good from") +
+        stat(A.forGood && A.forGood > A.lead[1]?.[0] ? mmss(A.forGood) : "Start", "Ahead for good from") +
         (A.comeback ? stat(`−${short(A.comeback.down)}`, "Came back from", mmss(A.comeback.at)) : "") +
         stat(A.objectives.filter((o) => o.by === won && !o.boss).length + " / " + A.objectives.filter((o) => o.by !== won && !o.boss).length, "Objectives taken", `${esc(TEAMS[won])} / ${esc(TEAMS[1 - won])}`) +
         `</div>`;
@@ -61,7 +61,8 @@ export function decidedCard(A) {
 // Facts behind one mistake, as short numbers.
 function factsOf(m, L) {
 
-    const deathList = (ds) => ds.map((d) => `${mmss(d.t)}${d.fell?.length ? ` · ${esc(list(d.fell.map((o) => o.name)))} fell ${mmss(d.fell[0].t)}` : ""}`).join(", ");
+    const fell = (o) => `${esc(o.name)} fell ${mmss(o.t)}${OBJ_SOULS[o.name] ? `, ${num(OBJ_SOULS[o.name])} souls to them` : ""}`;
+    const deathList = (ds) => ds.map((d) => `${mmss(d.t)}${d.fell?.length ? ` (${d.fell.map(fell).join("; ")})` : ""}`).join(", ");
     const dropped = (ds) => ds.reduce((n, d) => n + d.drop, 0), missed = (ds) => ds.reduce((n, d) => n + d.missed, 0);
     switch(m.key) {
 

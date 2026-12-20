@@ -50,3 +50,24 @@ Used by: the wording of the "lead not used" note.
 - Deaths no more than 20 s apart are one fight. A fight is won by the side that lost two fewer
   heroes, or lost none against one or more. Not from a guide: a working definition, tuned on
   nothing yet. To check against real matches when the API is reachable.
+
+## Structures, map objectives and waves (deadlock.wiki Strategy)
+
+Source: deadlock.wiki "Strategy", last edited 2026-12-17 (current; the page gives no patch
+dates, so numbers may lag a patch).
+
+- Souls for destroying a structure: Guardian 1,250, Walker 3,500 (plus an extra item slot),
+  Base Guardian 1,000, Shrine 2,000. 30% to the heroes who did it, 70% split over the team.
+  Used by: "Dead when the X fell" facts name what the structure gave the enemy.
+- Base Guardians shield the Shrines from trooper damage until one set is down; a Shrine down
+  sends stronger troopers down its lane.
+- Patron falls in two phases; after the first, the attackers' dead respawn up to 20 s sooner.
+- Mid Boss: killing it spawns the Rejuvenator (team buffs, instant respawns while it lasts).
+  Avoid dying when the Mid Boss is up or about to be. Used by: "Dead when the Mid Boss fell".
+- Urn from 10:00 every 5 min; Unstable Rift 10:00 to 12:00 then every 8 min; bridge buffs every
+  5 min for 160 s. Not in the match metadata as far as known, so not used yet.
+- Waves every 30 s, faster later. Leave the lane right after a wave and be back for the next.
+  Pushed waves extend your ziplines and help push Guardians and Walkers. After the lane phase a
+  deny gives the denier the whole trooper.
+- Kills matter more later: longer respawns and more income missed. Used by: death costs grow
+  with game time through respawn length and the lobby's income rate.
