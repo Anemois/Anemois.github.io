@@ -15,6 +15,9 @@
 | Shotty, Deadlock Farming Guide (33 min), video Y_bztlUbfgc | unknown | 2026-12-20 (hour 2) | Via youtubesummary.com. Farm loop, real cost of deaths. |
 | Ghoul, ABUSE This Mechanic (wave priority), video IDxXf-URcXU | unknown | 2026-12-20 (hour 2) | Via youtubesummary.com. High-stakes waves before timers. |
 | Coach (unnamed), limit testing, video 8LBPvuwVoRw | unknown | 2026-12-20 (hour 2) | Via LunaNotes. Objective calls: check respawns and waves first. Little the site can use. |
+| ItzMaze, Deadlock Macro Guide (from Metro's 2026-02-24 video), GuidesFactory | 2026-10-29 | 2026-12-20 (hour 2) | Wiki-checked numbers: Walker, Urn, Rift, Mid Boss, Shrines, Patron. Dates Metro's video. |
+| deadlock.wiki Walkers | current (Sep 16 2026 patch) | 2026-12-20 (hour 2) | Walker bounty 3,675 (was 3,500); site corrected. |
+| deadlock.wiki Soul | stored copy 2026-12-19 | 2026-12-20 (hour 2) | Guardian 1,375 (site corrected from 1,250); Mid Boss 1,500 +25/min conflicts with GuidesFactory. |
 | ItzMaze, Deadlock Positions 1-6, GuidesFactory | 2026-11-08 | 2026-12-20 (hour 2) | Soul sharing, catch-up souls, positions. Pre City Never Sleeps numbers. |
 
 To read next (none reachable or not tried yet):

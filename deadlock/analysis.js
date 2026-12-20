@@ -34,9 +34,10 @@ export function objectiveName(id) {
 }
 
 
-// Souls a structure gives the team that destroys it (deadlock.wiki Strategy, edited 2026-12-17):
-// 30% to the heroes who took it, the rest split across their team.
-export const OBJ_SOULS = { Guardian: 1250, Walker: 3500, "Base Guardian": 1000, Shrine: 2000 };
+// Souls a structure gives the team that destroys it (deadlock.wiki Soul and Walkers pages, read
+// 2026-12-20; the Walker's 3,675 is the 2026-09-16 patch's +5%): part to the heroes nearby, the
+// rest split across their team.
+export const OBJ_SOULS = { Guardian: 1375, Walker: 3675, "Base Guardian": 1000, Shrine: 2000 };
 
 
 // Respawn seconds at a game time, for matches whose deaths carry no duration. From the wiki's

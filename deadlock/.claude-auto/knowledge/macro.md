@@ -58,6 +58,12 @@ dates, so numbers may lag a patch).
 
 - Souls for destroying a structure: Guardian 1,250, Walker 3,500 (plus an extra item slot),
   Base Guardian 1,000, Shrine 2,000. 30% to the heroes who did it, 70% split over the team.
+  CORRECTED hour 2: the wiki's Walkers page gives 3,675 (the 2026-09-16 patch raised the Walker
+  bounty 5%: 3,500 x 1.05), 25% to nearby heroes and the rest over all six. The site now uses
+  3,675. The wiki's Soul page (stored copy 2026-12-19) gives Guardian 1,375 (40% to nearby
+  heroes, 60% over the team), Base Guardian 1,000, Shrine 2,000, Mid Boss 1,500 (+25 a minute,
+  team-wide); the site now uses 1,375 for the Guardian. The Mid Boss figure conflicts with
+  GuidesFactory's 3,000 (+50) from 2026-10-19: unresolved, so the site shows no Mid Boss number.
   Used by: "Dead when the X fell" facts name what the structure gave the enemy.
 - Base Guardians shield the Shrines from trooper damage until one set is down; a Shrine down
   sends stronger troopers down its lane.
@@ -76,8 +82,15 @@ dates, so numbers may lag a patch).
 ## Fights, Walkers, Urn, Mid Boss and the base (Metro, macro guide part 2)
 
 Source: Metro, "Deadlock Macro Guide" part 2 (fights, objectives, base siege), YouTube
-bjPveO-_Pgs, read through a LunaNotes summary dated 2026-06-04 (video date not shown; mid-2026
-patch or earlier). The summary's transcript spells the Urn "Earn".
+bjPveO-_Pgs, read through a LunaNotes summary dated 2026-06-04. The summary's transcript spells
+the Urn "Earn". OLD PATCH: GuidesFactory's write-up of the same video (ItzMaze, 2026-10-29) dates
+the upload 2026-02-24, before the Urn rework and the Rift (2026-06-30), the Mid Boss spawning at
+game start (May 2026) and the City Never Sleeps map (2026-09-29). Its fight and push rules still
+hold as direction; its Urn rules predate the rework.
+Checked against the wiki by GuidesFactory: Walkers take 65% less player damage and regenerate
+until your trooper wave reaches them, and less weapon damage the more attackers are near (20%
+with 3, 50% with 6), so a lone split-pusher is efficient. Metro's claim that Walkers resist
+spirit damage does not match the wiki (0% spirit resist).
 
 - Fight with an edge: the 4,800-soul category spike, maxed key abilities, more ultimates up
   than the enemy, high ground. Fight under your own Walker when behind (it soaks damage and gives
@@ -126,3 +139,24 @@ youtubesummary.com summary (video id 7L-j1mjASk0). CURRENT for late 2026.
   team. Mid Boss drops a Rejuvenator (up to three uses, one extra life per player).
 - Base: both Base Guardians, then both Shrines, then the Patron; take the Mid Boss first when
   possible. Patron's second phase: stand in the circle; two defenders in it make it invulnerable.
+
+## Mid Boss, Urn and Rift numbers (GuidesFactory macro guide, wiki-checked)
+
+Source: ItzMaze, "Deadlock Macro Guide: When to Fight, Push and Take Midboss", GuidesFactory,
+2026-10-29, wiki facts checked 2026-10-19 (after the 2026-06-30 Urn and Rift changes; before
+patches after 2026-10-19).
+
+- Mid Boss: 3,000 souls (+50 a minute), two permanent buffs a player, a Rejuvenator with up to 3
+  credits (each revives a dead ally in place after 3 s, buff lasts 3 min). Respawns after 7 min,
+  then 6, then every 5.
+- Urn (reworked 2026-06-30): from 10:00 every 5 min, alternating side-lane bridges, delivered on
+  the other side of the map; 250 souls + 70 a minute plus 4 random permanent buffs. The trailing
+  team gets bonuses up to a 15% net-worth gap. Held 45 s it starts draining.
+- Rift: first at 10-12 min, then every 6-8 min; 12 s capture with one team inside (6 s for the
+  trailing team, up to 18 s for the leader); 1,482 souls + 222 a minute from 13:00, team-wide.
+- Base: Shrines take no damage until a pair of Base Guardians falls; their bullet resist drops
+  20% per nearby attacker (0 at three). Patron phase two takes 50% less damage with one defender
+  in the pit, none with two. Killing phase one cuts defenders' respawns by up to 20 s.
+
+Used by: the "Mid Boss let go" note's wording (Rejuvenator lives). Not used yet: Urn and Rift are
+not in the match data as far as known.

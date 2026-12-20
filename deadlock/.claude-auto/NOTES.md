@@ -91,6 +91,11 @@ Done:
 - Knowledge: macro.md (Metro part 2, Ghoul wave priority, Deathy late-2026 timers),
   economy.md (Shotty farm loop, GuidesFactory soul sharing and catch-up souls), sources.md.
 
+- Structure souls corrected from the wiki: Walker 3,500 -> 3,675 (2026-09-16 patch, +5%),
+  Guardian 1,250 -> 1,375 (wiki Soul page). Mid Boss value still conflicts between sources
+  (wiki 1,500 +25/min vs GuidesFactory 3,000 +50/min); the site shows none.
+- Metro's macro video is from 2026-02-24 (per GuidesFactory): old map, old Urn. Knowledge flags it.
+
 Videos covered so far (pick new ones next hour):
 - Deathy, macro guide text version (Reddit 1k9f49w), hour 1.
 - Deathy, Deadlock for Beginners in 20 Minutes (Updated Late 2026), 7L-j1mjASk0.
@@ -109,7 +114,10 @@ Not checked:
 - Item and hero pictures don't load in the browser check (other hosts are blocked on purpose).
 
 Next:
-1. Find Average (AverageJonas) and Lomein guides (search summary sites by video title).
+1. Find Average (AverageJonas) and Lomein guides. Candidates found but not readable yet:
+   "Simple Macro That Wins Games" (NYX-7SqTlX4), "Why You Win Fights but Still LOSE"
+   (gRLlR4H4g1A, youtubesummary failed), "The REAL Way to Get Ahead (Updated Macro Guide)"
+   (sY0iicBlgcs). Authors unconfirmed.
 2. Walker pushes: flag Walkers a team lost while it was up in numbers nearby? Needs positions.
    Simpler: flag a Walker push that cost 3+ deaths and took nothing (failed push).
 3. Base siege: a team that went for Shrines/Patron below ~35k lead with no Rejuvenator and lost
