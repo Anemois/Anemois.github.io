@@ -97,6 +97,8 @@ function factsOf(m, L) {
             return `${Math.round(m.perMin)} souls a minute; ${m.vsTypical ? "typical player" : "lobby median"} ${Math.round(m.base)}, your team's median ${Math.round(m.teamMed)}. After 9:00: jungle ${Math.round(m.jungle)} a minute (lobby ${Math.round(m.jungleMed || 0)}), troopers ${Math.round(m.lane)} (lobby ${Math.round(m.laneMed || 0)}).`;
         case "unspent":
             return m.list.map((x) => `${mmss(x.t)}: ${short(x.souls)} unspent; next buy ${L.itemIcon(x.item)} at ${mmss(x.bought)}`).join("<br>");
+        case "objdmg":
+            return `${short(m.mine)} objective damage a minute; your teammates' median ${short(m.mates)}${m.typical != null ? `, typical player ${short(m.typical)}` : ""}${m.pct != null ? ` (bottom ${Math.max(1, Math.round(m.pct))}%)` : ""}.`;
         case "items":
             return `<span class="its">${m.items.map((x) => `<span class="buy">${L.itemIcon(x.id)}<small>${mmss(x.t)} · usual ${mmss(x.usual)}</small></span>`).join("")}</span>`;
 

@@ -2,6 +2,7 @@
 // Plain functions of the match metadata (deadlock-api /v1/matches/{id}/metadata), no DOM, so the
 // smoke test can call them. Each rule, and where it comes from, is in deadlock/.claude-auto/knowledge/.
 // Numbers marked as estimates are ours: they rank mistakes, they are not exact.
+import { percentile } from "./playerstats.js";
 
 const FIGHT_GAP = 20; // deaths this many seconds apart belong to one fight
 const OBJ_GRACE = 20; // an objective lost this soon after a respawn still fell while the player was away
@@ -17,6 +18,10 @@ const NEXT_MIN = 1600; // the next purchase that counts for "unspent": tier 2 an
 export const UNITS_PER_M = 39.37; // map positions are game units, read as inches like other Source games (dev/deadlock/real.mjs checks it on real paths)
 export const ALONE_M = 40; // a living teammate this close could join or trade (gun and most ability ranges are under 40 m)
 export const SURE = { sure: "Sure", likely: "Likely", maybe: "Possible" };
+const OBJ_MIN_S = 1200; // objective damage is judged only in games this long (structures fall from mid game on)
+const OBJ_TEAM = 0.4; // ... below this share of the teammates' median objective damage, ...
+const OBJ_PCT = 20; // ... and at or under this percentile of typical players of the hero, ...
+const OBJ_TEAM_MIN = 4000; // ... when the teammates' median did this much (the team did push)
 
 const teamOf = (t) => (t === 1 || t === "Team1" || t === "k_ECitadelLobbyTeam_Team1" ? 1 : 0);
 const median = (a) => {
@@ -575,6 +580,28 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
 
     }
 
+    // ---- objectives: little damage on structures and the Mid Boss while the rest of the team pushed,
+    // against both the teammates and typical players of the hero (so a hero that rarely hits
+    // structures isn't flagged). Pro guides: a won fight is worth what it's turned into, and Walkers
+    // fall to the team that pushes together after one (Metro, Deathy; knowledge/macro.md).
+    const objOf = (x) => x.stats[x.stats.length - 1].boss_damage ?? x.max_boss_damage ?? null;
+    const mates = players.filter((x) => x.team === p.team && x !== p && !x.abandon_match_time_s).map(objOf);
+    const myObj = objOf(p);
+    if(!brawl && dur >= OBJ_MIN_S && myObj != null && !p.abandon_match_time_s && mates.length && mates.every((x) => x != null)) {
+
+        const mateMed = median(mates);
+        const objDist = dists?.[p.hero_id]?.boss_damage_per_min;
+        const pct = objDist ? percentile(myObj / mins, objDist) : null;
+        if(mateMed >= OBJ_TEAM_MIN && myObj < mateMed * OBJ_TEAM && (pct == null || pct <= OBJ_PCT))
+            out.push({
+                key: "objdmg", cost: null, sure: pct != null ? "likely" : "maybe", mine: myObj / mins, mates: mateMed / mins,
+                typical: objDist?.percentile50 ?? null, pct,
+                title: "Little damage on objectives",
+                better: "Your teammates hit structures and the Mid Boss far more than you did. When your side wins a fight or has the wave pushed, join the push: one more hero on a Walker takes it before the enemy respawns. Farm a side lane only while your team can't push.",
+            });
+
+    }
+
     out.sort((a, b) => (b.cost ?? -1) - (a.cost ?? -1));
     const total = out.reduce((n, m) => n + (m.cost || 0), 0);
     return {
@@ -604,7 +631,7 @@ export function recurring(rows, lobbies, accountId, opts = {}) {
             duration_s: r.duration_s,
             winning_team: r.won ? mine : 1 - mine,
             players: lobby.map((x) => ({
-                player_slot: x.player_slot, account_id: x.account_id, team: x.team, hero_id: x.hero_id, assigned_lane: x.assigned_lane, net_worth: x.net_worth,
+                player_slot: x.player_slot, account_id: x.account_id, team: x.team, hero_id: x.hero_id, assigned_lane: x.assigned_lane, net_worth: x.net_worth, max_boss_damage: x.max_boss_damage,
                 stats: (x.stats || []).slice().sort((a, b) => a.time_stamp_s - b.time_stamp_s), death_details: x.death_details,
                 // only the player's own row has purchases
                 items: Number(x.account_id) === Number(accountId) ? r.upgrades : [],

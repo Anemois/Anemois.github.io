@@ -223,7 +223,11 @@ Patch: January 2026, before the Sep 2026 map and soul changes; direction only, n
   of thousands of souls. Not used by the site: the per-hero typical player at the match's rank is
   a better baseline than one number.
 
-What the site can use now: nothing new as a rule (each point is already behind the fight
+Used from hour 7: "Little damage on objectives" (analysis.js objdmg) puts the first two points to a
+player: the team pushed (teammates' median objective damage 4,000+) and this player hit far less
+than them and than typical players of the hero. Possible / Likely only, no soul cost.
+
+What the site could use in hour 4: nothing new as a rule (each point is already behind the fight
 conversion count, lead not used, Mid Boss let go and deaths before objectives). What it needs to
 use more: positions (death_details.death_pos, match_paths) for "split plans" and "died ahead of
 the team", which the sample matches from hour 4 on will let me check.

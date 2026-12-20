@@ -337,8 +337,18 @@ Not checked:
   field arrives.
 - Real scores: the mock's stats are made up, so every mock player scores 32 to 44.
 
+- Second step: new mistake "Little damage on objectives" (key objdmg, no soul cost). Games of 20+
+  min, not street brawl: damage on structures and Mid Boss (stats boss_damage, or the lobby row's
+  max_boss_damage on the player page) under 40% of the teammates' median, when that median is
+  4,000+ (the team did push), and in the bottom 20% of typical players of the hero when known
+  (Likely; Possible without them). Facts line gives own / teammates / typical per minute. Also in
+  the player page's repeat list. Based on knowledge/macro.md "Fights and positioning" (a won fight
+  is worth what it's turned into; Walkers fall to a team that pushes together). Not checked on real
+  games: the pro database has no objective damage; real.mjs prints it on the samples.
+
 Next:
-1. Still first: real samples (merge claude-auto, run the data job), then real.mjs and retuning.
+1. Still first: real samples (merge claude-auto, run the data job), then real.mjs and retuning
+   (also how often objdmg fires: it should be a few players a game at most).
 2. Objective `first_damage_time_s` (Valve's Objective message): when a structure first took damage.
    With destroyed_time_s it could tell a long siege from a quick take, and a push that cost deaths
    without the structure falling (failed push). Check the field on real samples first.

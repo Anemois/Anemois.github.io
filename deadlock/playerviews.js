@@ -453,6 +453,7 @@ const REPEAT = {
     "farm": ["Farmed less than your team", "Push the wave, then clear the nearest camp before the next one arrives."],
     "items": ["Big items late", "Buy on the way to the next fight, not after it."],
     "dead-objective": ["Dead when an objective fell", "Back off before the enemy's push reaches the objective."],
+    "objdmg": ["Little damage on objectives", "Join your team's push after a won fight; farm a side lane only while it can't push."],
 };
 
 

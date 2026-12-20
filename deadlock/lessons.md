@@ -165,7 +165,9 @@ Objectives card lists each objective with the heroes up on each side when it fel
 it" notes a Mid Boss the other team let go without a fight while not outnumbered. A death where the player
 already held the souls for their next item is flagged as "Died with an item's souls unspent" (no soul cost;
 the estimate only errs low), and late big items say whether the souls were in hand or went elsewhere. A lead "not used" must be 4k and
-5% of the trailing team's souls, since the game's comeback bonus works in percent.
+5% of the trailing team's souls, since the game's comeback bonus works in percent. "Little damage on
+objectives" needs both the teammates (they did push) and typical players of the hero (it isn't a hero
+that rarely hits structures) to show it.
 
 ## Checklist before handing over
 
