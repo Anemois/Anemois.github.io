@@ -181,10 +181,10 @@ function fightsOf(players) {
 }
 
 
-// The whole analysis. opts: {itemCost(id), itemTime(hero, item) typical buy s, dists: per hero
-// metric percentiles from /v1/analytics/player-stats/metrics, brawl: street brawl, which has no lane
-// phase to judge}.
-export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null, dists = null, brawl = false } = {}) {
+// The whole analysis. opts: {itemCost(id), itemTime(hero, item, badge) typical buy s at the match's
+// rank, badge: the match's average rank badge, dists: per hero metric percentiles from
+// /v1/analytics/player-stats/metrics, brawl: street brawl, which has no lane phase to judge}.
+export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null, badge = null, dists = null, brawl = false } = {}) {
 
     const raw = (mi.players || []).filter((p) => (p.stats || []).length);
     if(raw.length < 2)
@@ -227,7 +227,8 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
 
     });
     const team = teamStory(lead, won, fights, objectives, dur);
-    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl }));
+    const timeOf = (hero, item) => itemTime(hero, item, brawl ? null : badge);
+    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl }));
     return { won, dur, lead, fights, fightsWon, objectives, freeBoss, ...team, players: people };
 
 }
@@ -488,7 +489,8 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
 
     }
 
-    // ---- items: big buys against the usual buy time of the same item on the same hero
+    // ---- items: big buys (BIG_ITEM in core.js) against the usual buy time of the same item on the
+    // same hero at the match's rank
     const big = (p.items || []).filter((x) => (itemCost(x.item_id) || 0) >= 3000 && x.game_time_s > 0);
     const late = big.map((x) => ({ id: x.item_id, t: x.game_time_s, usual: itemTime(p.hero_id, x.item_id) })).filter((x) => x.usual);
     if(late.length >= 2) {
@@ -545,7 +547,7 @@ export function recurring(rows, lobbies, accountId, opts = {}) {
             })),
         };
         const brawl = !!opts.brawlOf?.(r);
-        const A = analyseMatch(mi, { ...opts, brawl, dists: opts.distsOf ? opts.distsOf(brawl) : opts.dists });
+        const A = analyseMatch(mi, { ...opts, brawl, badge: r.average_badge || null, dists: opts.distsOf ? opts.distsOf(brawl) : opts.dists });
         const me = A?.players.find((p) => Number(p.account_id) === Number(accountId));
         if(!me)
             continue;

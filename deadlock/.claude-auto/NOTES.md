@@ -172,3 +172,52 @@ Next:
 3. Failed Walker push (3+ deaths near a lost fight with nothing taken), base siege rules.
 4. Wouks farming guide (N0nXHDbgTU4) if a summary appears; ask Anemois for transcripts of
    Lomein / Average videos if they want those specifically.
+
+## 2026-12-20, hour 4 (17:12 UTC)
+
+Done:
+- Real match timelines, the thing every rule still lacks: the hourly job now keeps a few whole
+  matches. `deadlock/samples.js` `updateSamples`: about every 12 h it downloads the metadata of the
+  newest pro match (25-50 min, ended 2 h+ ago) into `samples/<id>.json.gz` and keeps the 6 newest
+  (`samples/index.json`). Never fails the run; drops match_paths only if a file passes 4 MB
+  gzipped. `compile.mjs` calls it after the snapshot; the workflow restores `samples/` on its own
+  line (so a missing folder can't break the pro restore under pipefail) and publishes it only if
+  it exists. Takes effect once Anemois merges claude-auto into main and the job runs.
+- `dev/deadlock/real.mjs`: reads the samples and the snapshot from origin/deadlock-data (or a
+  folder), checks the fields the analysis needs (12 players, stats keys and spacing,
+  death_details vs deaths and their durations, gold_death_loss, team_objective_id names and
+  counts per type, mid_boss shape, unsold items vs net worth, match_paths keys), then prints
+  the turning point, fights, leads not used, free Mid Boss and every player's mistakes. Exits 1
+  on a problem. Tried on the fake API's output: runs; flags the mock's items (expected).
+- Smoke: first compile adds one sample, the hourly one adds none, the file is the metadata.
+- Big item timings by rank: pros buy big items a median 3.4 min before the all-rank average
+  (real data, knowledge/economy.md), so the "Big items later than usual" check let high-rank
+  players pass and was harsh on low ranks. The hourly job now also fetches item-stats per hero
+  for each rank group (4 more API calls) and keeps `general.item_times` (big items only, [id, s]);
+  `itemTimeAt(general, hero, item, badge)` in core.js picks the match's group, else all ranks.
+  analyseMatch takes `badge`; street brawl ignores it. "?" mistakes popup says which players.
+  Smoke: the mock gives Eternus lobbies 3 min sooner; checks the table, the 3,000 floor, and that
+  the same buys are late at no rank, on time at 114, late again in street brawl.
+- Browser check passed (18 pages x 4 widths).
+- Pro guides: tftbook team-fighting section (knowledge/macro.md "Fights and positioning").
+  Lomein: only gameplay uploads with no commentary exist; youtubesummary failed for
+  N0nXHDbgTU4 and gRLlR4H4g1A (client error).
+
+Videos covered (add): F2NKe BrcJ9h4mulc and HERESY X9yhG5vKca4 team-fight parts (via tftbook).
+
+Not checked:
+- The workflow change can only run on GitHub. Read the shell by hand: restore and publish lines
+  each tolerate a missing samples/ folder.
+- Metadata file size is unknown until the first real run (the 4 MB cap handles a surprise).
+
+Next:
+1. Once samples exist (`git fetch origin deadlock-data && node dev/deadlock/real.mjs`): settle
+   the open questions above (objective ids, gold_death_loss, stats spacing, consumed components),
+   then tune FIGHT_GAP, LEAD_FOR, farm thresholds on real games.
+2. With match_paths: "died ahead of the team" (nearest teammate distance at death) and split
+   plans; deaths map on the match page.
+3. Learn from Lomein and other DLNS players through their own games in the pro database: item
+   timings, deaths per game, net worth curve vs E6 players (what top players do, from data).
+4. Done in hour 4 (rank-matched item timings). Still open: assumes item-stats accepts
+   min/max_average_badge (other analytics endpoints do); check the next snapshot has
+   general.item_times filled for every group.

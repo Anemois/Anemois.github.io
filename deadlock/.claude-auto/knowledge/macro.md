@@ -196,3 +196,34 @@ uses them: the 2026-11-26 to 11-29 patches changed many.
   disagree on the Rejuvenator crystal's souls (500 vs 1,500, +9/min); the site shows neither.
 - Dignitas (OLD PATCH): push waves before camps, because trooper souls are secured and camp souls
   are not; steal an enemy camp right after clearing your own camp and the wave.
+
+## Fights and positioning (tftbook knowledge base, hour 4)
+
+Source: the tftbook.pages.dev knowledge base, built from F2NKe (BrcJ9h4mulc, 2026-01-05), HERESY
+(X9yhG5vKca4, 2026-01-26) and Deathy "Fundamentals: Efficiency" (n3EdDdPKed4, 2026-01-10). The
+base does not say which line came from which video, so these are second-hand and unattributed.
+Patch: January 2026, before the Sep 2026 map and soul changes; direction only, no numbers taken.
+
+- A won fight is worth what it is turned into: wave or pick, then camps/vaults/Urn, then a
+  structure, then Mid Boss or base. Kills alone are temporary. (Matches the site's "fights won,
+  converted" count and the lead-not-used note.)
+- By phase: 8-15 min take Urn and Sinner's/vault windows if the contest is good; 15-25 min clear
+  waves first, then turn a good fight into Urn, Walker or Mid Boss quickly; 25+ min find one good
+  fight and turn it into Mid Boss or base.
+- Push Walkers and base only after a won fight that can be turned into it quickly. (Same as
+  Deathy 2025 and Metro; still no structure-damage timeline in the data, so the site can't tell a
+  failed push from a lost fight yet.)
+- From behind: steady wave and camp cycles and picked contests; no desperation fights that give
+  away more map than the objective is worth.
+- Before a fight: count the enemies you can see and the ones missing; commit when your
+  cooldowns, items or ults are up and theirs are not; back off when the count changes.
+- Avoid split plans: several players clearing one safe lane, or each player on their own plan.
+  The closest player owns an unmanaged lane until someone takes it over.
+- Rough benchmarks (coaching, not pass/fail): by 15:00 a farming hero is often in the high teens
+  of thousands of souls. Not used by the site: the per-hero typical player at the match's rank is
+  a better baseline than one number.
+
+What the site can use now: nothing new as a rule (each point is already behind the fight
+conversion count, lead not used, Mid Boss let go and deaths before objectives). What it needs to
+use more: positions (death_details.death_pos, match_paths) for "split plans" and "died ahead of
+the team", which the sample matches from hour 4 on will let me check.

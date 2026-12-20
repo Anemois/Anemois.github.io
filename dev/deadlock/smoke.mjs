@@ -101,6 +101,20 @@ try {
         fail("per-hero items, match length, trend or latest patch missing");
     if(!snap.pro.recent[0].teams[0][0].nw)
         fail("the pro match feed has no souls");
+    // big item timings by rank: Eternus lobbies (the fake API makes them 3 min sooner) are used for
+    // an Eternus match, all ranks when the match has no badge, and only items of 3,000+ souls are kept
+    {
+
+        const {itemTimeAt} = await import(pathToFileURL(path.join(site, "deadlock/core.js")));
+        const [hero, list] = Object.entries(G.item_times?.eternus || {})[0] || [];
+        const item = list?.[0]?.[0];
+        const all = item && itemTimeAt(G, hero, item, null), ete = item && itemTimeAt(G, hero, item, 114);
+        if(!item || all - ete !== 180)
+            fail(`item timings by rank: ${item ? `all ${all}, Eternus ${ete}` : "none in the snapshot"}`);
+        if(Object.values(G.item_times).some((t) => Object.values(t).flat().some(([id]) => !((snap.assets.items[id]?.cost || 0) >= 3000))))
+            fail("item timings by rank keep items under 3,000 souls");
+
+    }
     // older pro matches: the database reaches back past 30 days, with weekly picks
     if(!snap.pro.ranges?.["30"]?.cohorts?.pro?.heroes?.length || (snap.pro.weeks?.starts?.length || 0) < 5)
         fail("no 30-day pro tables or weekly picks from the older matches");
@@ -274,6 +288,10 @@ try {
         {itemCost: (id) => (id >= 10 ? 3200 : 1600), itemTime: (h, id) => (id === 10 ? 1000 : id === 11 ? 1100 : null)}).players.find((x) => x.slot === 3).mistakes.find((m) => m.key === "items");
     const waited = lateBuys([]), spent = lateBuys(Array.from({length: 8}, (_, k) => ({item_id: 20 + k, game_time_s: 300 + k * 60})));
     expect(waited && /already held the souls/.test(waited.better) && spent && /other items first/.test(spent.better), `analysis: late items don't tell waiting souls from other buys ${waited?.better} / ${spent?.better}`);
+    // the usual time comes from the match's rank: 9 min late against all ranks, on time for Eternus
+    const byRank = (badge, brawl = false) => analyseMatch({...made, players: made.players.map((p) => p.player_slot === 3 ? {...p, items: [{item_id: 10, game_time_s: 1500}, {item_id: 11, game_time_s: 1600}]} : p)},
+        {badge, brawl, itemCost: (id) => (id >= 10 ? 3200 : 1600), itemTime: (h, id, b) => (b >= 111 ? 1500 : 960)}).players.find((x) => x.slot === 3).mistakes.some((m) => m.key === "items");
+    expect(byRank(null) && !byRank(114) && byRank(114, true), "analysis: big item timings ignore the match's rank (or use it in street brawl)");
     // a lead not used: 4k+ and 5%+ of the trailing team's souls, held 5 minutes with no objective.
     // Team 0 leads by `gap` souls from `from` to `to` (seconds), nobody dies, nothing falls.
     const leadGame = (gap, from, to) => analyseMatch({duration_s: 2700, winning_team: 0, objectives: [], mid_boss: [],

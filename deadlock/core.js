@@ -633,7 +633,7 @@ export const RANK_GROUPS = [
     { key: "eternus", label: "Eternus", min: 111, max: 116 },
 ];
 
-export async function fetchGeneral(api, { days = 7, now = Math.floor(Date.now() / 1000), log = () => {} } = {}) {
+export async function fetchGeneral(api, { days = 7, now = Math.floor(Date.now() / 1000), assets = null, log = () => {} } = {}) {
     const since = now - days * DAY;
     const common = { min_unix_timestamp: since, game_mode: "normal", match_mode: "ranked" };
 
@@ -652,6 +652,12 @@ export async function fetchGeneral(api, { days = 7, now = Math.floor(Date.now() 
     const synergies = await api.get("/v1/analytics/hero-synergy-stats", { ...hiCommon, min_matches: 50 });
     log("  items per hero");
     const heroItems = await api.get("/v1/analytics/item-stats", { ...common, bucket: "hero" }).catch((e) => (log("  items per hero skipped: " + e.message), []));
+    // the match analysis judges big item timings against players of the match's own rank: an
+    // Eternus player buys them minutes before the all-rank average
+    log("  big item timings per hero, by rank");
+    const rankItems = {};
+    for(const g of RANK_GROUPS.filter((x) => x.key !== "all"))
+        rankItems[g.key] = await api.get("/v1/analytics/item-stats", { ...common, bucket: "hero", min_average_badge: g.min, max_average_badge: g.max }).catch((e) => (log(`  ${g.key} item timings skipped: ` + e.message), []));
     log("  win rate by match length");
     const lengths = [];
     for(const [lo, hi] of LENGTHS)
@@ -708,6 +714,7 @@ export async function fetchGeneral(api, { days = 7, now = Math.floor(Date.now() 
         counters: counters.map((c) => ({ hero_id: c.hero_id, enemy_hero_id: c.enemy_hero_id, matches: c.matches_played, win_rate: c.wins / c.matches_played })),
         synergies: synergies.map((s) => ({ hero_id1: s.hero_id1, hero_id2: s.hero_id2, matches: s.matches_played, win_rate: s.wins / s.matches_played })),
         hero_items: perHeroItems(heroItems, groups.all.heroes),
+        item_times: bigItemTimes(rankItems, groups, assets),
         lengths: { bounds: LENGTHS, heroes: byLength(lengths) },
         trend: dailyTrend(daily),
         patch: latestPatch(patches),
@@ -735,6 +742,45 @@ function perHeroItems(rows, heroes) {
     for(const list of Object.values(out))
         list.sort((a, b) => b[1] - a[1]);
     return out;
+
+}
+
+
+// Per rank group and hero: [item_id, avg buy s] for big items (BIG_ITEM souls and up) that at
+// least 3% of the hero's games in that group buy, and 20 games at least. Kept small on purpose:
+// only the match analysis reads it (itemTimeAt).
+export const BIG_ITEM = 3000;
+function bigItemTimes(byGroup, groups, assets) {
+
+    const out = {};
+    for(const [key, rows] of Object.entries(byGroup)) {
+
+        const games = Object.fromEntries(groups[key].heroes.map((h) => [h.hero_id, h.matches]));
+        const t = (out[key] = {});
+        for(const r of rows) {
+
+            const n = games[r.bucket];
+            if(!n || r.matches < Math.max(20, n * 0.03) || !r.avg_buy_time_s || (assets && !((assets.items[r.item_id]?.cost || 0) >= BIG_ITEM)))
+                continue;
+            (t[r.bucket] ||= []).push([r.item_id, Math.round(r.avg_buy_time_s)]);
+
+        }
+
+    }
+    return out;
+
+}
+
+
+// The usual buy time of an item on a hero, for the match analysis: from players of the match's
+// rank group when the snapshot has it, else from all ranks. null when neither knows the item.
+export function itemTimeAt(general, hero, item, badge) {
+
+    const g = badge ? RANK_GROUPS.find((x) => x.key !== "all" && badge >= x.min && badge <= x.max) : null;
+    const ranked = g && general?.item_times?.[g.key]?.[hero];
+    if(ranked)
+        return ranked.find((x) => x[0] === item)?.[1] || null;
+    return general?.hero_items?.[hero]?.find((x) => x[0] === item)?.[3] || null;
 
 }
 
@@ -815,7 +861,7 @@ export async function buildSnapshot({ api, db, dlns, proDays = 7, backfillDays =
     log("Pro stats");
     const pro = computePro(db, assets, dlns.players);
     log("General stats");
-    const general = await fetchGeneral(api, { days: generalDays, log });
+    const general = await fetchGeneral(api, { days: generalDays, assets, log });
     return {
         version: 1,
         generated_at: Math.floor(Date.now() / 1000),

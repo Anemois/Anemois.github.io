@@ -3,6 +3,7 @@
 import { esc, pct, num, short, mmss, day, href, img, rankImg, rankName, tone, card, empty, sortTable, help, LANES } from "./ui.js";
 import { lanes, deathsAndSwings, economy, verdict, avg, isBrawl } from "./playerstats.js";
 import { recurring } from "./analysis.js";
+import { itemTimeAt } from "./core.js";
 
 
 const r0 = (x) => (x == null || !isFinite(x) ? "–" : String(Math.round(x)));
@@ -456,10 +457,9 @@ const REPEAT = {
 
 function repeatCard(L, S, P, rows, id) {
 
-    const items = S.general.hero_items || {};
     const R = recurring(rows, P.lobbies || {}, Number(id), {
         itemCost: (item) => S.assets.items[item]?.cost ?? null,
-        itemTime: (hero, item) => items[hero]?.find((x) => x[0] === item)?.[3] || null,
+        itemTime: (hero, item, badge) => itemTimeAt(S.general, hero, item, badge),
         brawlOf: isBrawl,
         distsOf: (brawl) => (brawl ? P.brawl : P.dists),
     });

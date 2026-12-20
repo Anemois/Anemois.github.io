@@ -1,5 +1,5 @@
 // Match lists (#/matches) and one match's page (#/match/<id>).
-import { literal, RANK_GROUPS } from "./core.js";
+import { literal, RANK_GROUPS, itemTimeAt } from "./core.js";
 import { analyseMatch } from "./analysis.js";
 import { distsByHero, isBrawl } from "./playerstats.js";
 import { decidedCard, mistakesCard } from "./matchreport.js";
@@ -169,11 +169,10 @@ export async function matchView(ctx, idText, q = {}) {
     const metrics = await ctx.live(`metrics-${brawl ? "brawl" : group?.key || "all"}`, () => ctx.api.get("/v1/analytics/player-stats/metrics", brawl
         ? { bucket: "hero", game_mode: "street_brawl", match_mode: "ranked,unranked" }
         : { bucket: "hero", game_mode: "normal", match_mode: "ranked,unranked", min_average_badge: group?.min, max_average_badge: group?.max })).catch(() => []);
-    const heroItems = S.general?.hero_items || {};
     const A = analyseMatch(mi, {
-        brawl,
+        brawl, badge: avg || null,
         itemCost: (item) => S.assets.items[item]?.cost ?? null,
-        itemTime: (hero, item) => heroItems[hero]?.find((x) => x[0] === item)?.[3] || null,
+        itemTime: (hero, item, badge) => itemTimeAt(S.general, hero, item, badge),
         dists: Array.isArray(metrics) && metrics.length ? distsByHero(metrics) : null,
     });
     const nameOf = (P) => players.find((p) => p.player_slot === P.slot && p.hero_id === P.hero_id)?.name;

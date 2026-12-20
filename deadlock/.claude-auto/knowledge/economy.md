@@ -127,3 +127,20 @@ next item the player bought (1,600 and up). Comparing with the player's own next
 flagging someone saving for a bigger item. Every step can only make the number smaller, so it
 never overstates. No soul cost: the souls are not lost. Also used by the late-items rule, which
 now says whether the souls were already in hand at the usual buy time or went to other items.
+
+## Big item timings depend on rank (real data, hour 4)
+
+Source: the snapshot on the deadlock-data branch, 2026-12-20: pro builds (median buy time per hero
+and item, 1,714 pro matches that week) against the API's all-rank average buy time per hero
+(`hero_items`). 255 hero-item pairs with 20+ pro games and a price of 3,000+ souls.
+
+- Pros finish the same big item a median 204 s earlier than the all-rank average (middle 80%:
+  16 s to 382 s earlier). The all-rank number is a mean, so a few very late buys also pull it
+  later.
+- So one all-rank baseline is wrong at both ends: it lets an Eternus player's 3-minute-late item
+  pass, and it holds a low-rank player to a pace players of their rank don't reach.
+- Site: `item_times` in the snapshot (core.js `bigItemTimes`: per rank group and hero, the
+  ranked-match average buy time of items of 3,000+ souls) and `itemTimeAt`, which the match page
+  and "Mistakes that repeat" use with the match's average badge. Street brawl and matches
+  without a badge keep the all-rank time. Still a mean, not a median: the API gives no buy-time
+  spread per hero, so the 150 s threshold stays.

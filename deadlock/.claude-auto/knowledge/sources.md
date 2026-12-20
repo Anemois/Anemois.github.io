@@ -26,6 +26,8 @@
 | tftbook knowledge base: Deathy Fundamentals: Efficiency (n3EdDdPKed4, 2026-01-10), HERESY laning (X9yhG5vKca4), F2NKe (BrcJ9h4mulc) | Jan 2026 | 2026-12-20 (hour 3) | Second-hand; author per point not confirmed. Phase priorities, 15:00 benchmark. |
 | deadlock.wiki Comeback, Mid Boss | Dec 2026 | 2026-12-20 (hour 3) | Comeback up to +28.5%; Mid Boss respawn 7/6/5 min; Rejuvenator value conflicts with the Soul page. |
 | Pro match database on the deadlock-data branch (8,674 matches, 17,522 player-games with items) | 2026-11-09 to 12-19 | 2026-12-20 (hour 3) | Real data: net worth minus owned items never below 0, median 4,093 at the end. |
+| tftbook knowledge base, team fighting and map sections (F2NKe, HERESY, Deathy n3EdDdPKed4) | Jan 2026 | 2026-12-20 (hour 4) | Second-hand, unattributed lines. Conversion ladder, push only after a won fight, no desperation fights from behind. |
+| Lomein: YouTube search | 2026 | 2026-12-20 (hour 4) | Only third-party uploads of his games ("Deadlock Pro Gameplay & Guides [Watch & Learn]", e.g. ZWYIJbg1T54, EaDAYwY5wT0) with no commentary: nothing to learn from text. Lessons from him would have to come from his match data (DLNS list). |
 
 To read next (none reachable or not tried yet):
 - YouTube guides by Deathy, Average, Lomein: youtube.com is blocked from this sandbox (proxy 403,

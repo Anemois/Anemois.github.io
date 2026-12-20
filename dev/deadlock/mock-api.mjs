@@ -141,7 +141,9 @@ createServer(async (req, res) => {
             { title: "Gameplay Update - 11-20-2026", pub_date: new Date((NOW - 20 * 86400) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/0/", content_encoded: "<p>[ Items ]</p><ul><li>Test Item 5: cost raised</li></ul>" }]);
         case "/v1/analytics/hero-ban-stats": return send(HEROES.map((h) => ({ hero_id: h.id, bucket: 0, bans: Math.floor(rnd() * 900), matches: 4000 })));
         case "/v1/analytics/item-stats": return send(url.searchParams.get("bucket") === "hero"
-            ? HEROES.flatMap((h) => ITEMS.slice(0, 40).map((i) => ({ item_id: i.id, bucket: h.id, wins: 400 + ((h.id + i.id) % 90), losses: 0, matches: 800, avg_buy_time_s: 200 + (i.id % 40) * 60 })))
+            // Eternus lobbies buy each item 3 minutes sooner, so the match analysis can be seen to use them
+            ? HEROES.flatMap((h) => ITEMS.slice(0, 40).map((i) => ({ item_id: i.id, bucket: h.id, wins: 400 + ((h.id + i.id) % 90), losses: 0, matches: 800,
+                avg_buy_time_s: 200 + (i.id % 40) * 60 - (Number(url.searchParams.get("min_average_badge")) >= 111 ? 180 : 0) })))
             : url.searchParams.get("bucket") === "game_time_min"
             ? ITEMS.flatMap((i) => Array.from({ length: 30 }, (_, m) => ({ item_id: i.id, bucket: m, wins: Math.floor((40 - m) * 10), losses: 0, matches: 600 })))
             : ITEMS.map((i) => ({ item_id: i.id, bucket: 0, wins: 2000, losses: 2000, matches: 2000 + Math.floor(rnd() * 4000), avg_buy_time_s: 600 + rnd() * 900 })));
