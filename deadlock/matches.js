@@ -1,7 +1,7 @@
 // Match lists (#/matches) and one match's page (#/match/<id>).
 import { literal, RANK_GROUPS, itemTimeAt } from "./core.js";
 import { analyseMatch } from "./analysis.js";
-import { distsByHero, isBrawl } from "./playerstats.js";
+import { distsByHero, isBrawl, matchScores, METRICS, verdict } from "./playerstats.js";
 import { decidedCard, mistakesCard } from "./matchreport.js";
 import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat, help } from "./ui.js";
 
@@ -169,19 +169,24 @@ export async function matchView(ctx, idText, q = {}) {
     const metrics = await ctx.live(`metrics-${brawl ? "brawl" : group?.key || "all"}`, () => ctx.api.get("/v1/analytics/player-stats/metrics", brawl
         ? { bucket: "hero", game_mode: "street_brawl", match_mode: "ranked,unranked" }
         : { bucket: "hero", game_mode: "normal", match_mode: "ranked,unranked", min_average_badge: group?.min, max_average_badge: group?.max })).catch(() => []);
+    const dists = Array.isArray(metrics) && metrics.length ? distsByHero(metrics) : null;
     const A = analyseMatch(mi, {
         brawl, badge: avg || null,
         itemCost: (item) => S.assets.items[item]?.cost ?? null,
         itemTime: (hero, item, badge) => itemTimeAt(S.general, hero, item, badge),
-        dists: Array.isArray(metrics) && metrics.length ? distsByHero(metrics) : null,
+        dists,
     });
+    // each player's game score against typical players of the hero at this rank, and lobby place
+    const scores = matchScores(mi.players || [], dists, dur);
+    for(const p of players)
+        p.sc = scores[p.player_slot] || null;
     const nameOf = (P) => players.find((p) => p.player_slot === P.slot && p.hero_id === P.hero_id)?.name;
 
     return head +
         (A ? decidedCard(A) : "") +
         card("Souls lead", soulsGraph(teams, mi, dur, A)) +
         (A ? mistakesCard(A, L, nameOf, Number(q.p) || null) : "") +
-        scoreboard(ctx, teams, won) +
+        scoreboard(ctx, teams, won, brawl ? "street brawl players" : group ? `${group.label || "same-rank"} players` : "players of all ranks") +
         `<div class="dl-cols even">${lanesCard(ctx, players)}${objectivesCard(mi, A)}</div>`;
 
 }
@@ -229,10 +234,11 @@ function soulsGraph(teams, mi, dur, A) {
 
 
 // Both teams' players, sortable by eye: the best value in each column gets a star.
-function scoreboard(ctx, teams, won) {
+function scoreboard(ctx, teams, won, against) {
 
-    const { L, S } = ctx;
+    const { L } = ctx;
     const all = teams.flat();
+    const scored = all.some((p) => p.sc?.score != null);
     const best = {};
     for(const k of ["net_worth", "kills", "assists", "dmg", "obj", "heal", "lh"])
         best[k] = Math.max(...all.map((p) => p[k] || 0));
@@ -245,22 +251,64 @@ function scoreboard(ctx, teams, won) {
         const items = p.final.map((x) => L.itemIcon(x.item_id, mmss(x.game_time_s))).join("");
         return `<tr class="prow" data-toggle="${key}" tabindex="0">` +
             `<td class="who"><div class="box">${L.heroIcon(p.hero_id)}<span class="lvl">${p.level || ""}</span><span class="nm">${p.account_id ? `<a href="${href("player/" + p.account_id)}">${esc(p.name || "Account " + p.account_id)}</a>` : "Bot"}<small>${esc(L.H(p.hero_id).name)}${lane ? ` · <i class="lane l${p.assigned_lane}">${lane}</i>` : ""}${p.badge ? " · " + esc(rankName(p.badge)) : ""}${p.abandon_match_time_s ? ` · <b class="down">left at ${mmss(p.abandon_match_time_s)}</b>` : ""}</small></span></div></td>` +
+            (scored ? scoreCell(p) : "") +
             v(p, "net_worth", short(p.net_worth)) +
             `<td class="n kda"><span class="${p.kills && p.kills === best.kills ? "best" : ""}">${p.kills || 0}</span> / <span class="${p.deaths === minDeaths ? "best" : ""}">${p.deaths || 0}</span> / <span class="${p.assists && p.assists === best.assists ? "best" : ""}">${p.assists || 0}</span></td>` +
             v(p, "dmg", short(p.dmg)) + v(p, "obj", short(p.obj)) + v(p, "heal", short(p.heal)) + v(p, "lh", `${p.lh} / ${p.dn}`) +
             `<td class="its">${items}</td></tr>` +
-            `<tr class="pdetail" data-for="${key}" hidden><td colspan="8">${playerDetail(ctx, p, S)}</td></tr>`;
+            `<tr class="pdetail" data-for="${key}" hidden><td colspan="${scored ? 9 : 8}">${playerDetail(ctx, p, against)}</td></tr>`;
 
     }).join("");
     const table = (t) => `<div class="team t${t}${won === t ? " won" : ""}"><h3>${TEAMS[t]}${won === t ? " <em>Victory</em>" : ""}</h3>` +
-        `<div class="dl-scroll"><table class="dl-tbl score"><thead><tr><th>Player</th><th class="n">Souls</th><th class="n">K / D / A</th><th class="n">Hero dmg</th><th class="n">Obj dmg</th><th class="n">Healing</th><th class="n">LH / DN</th><th>Items</th></tr></thead><tbody>${rows(t)}</tbody></table></div></div>`;
+        `<div class="dl-scroll"><table class="dl-tbl score"><thead><tr><th>Player</th>${scored ? `<th class="n">Score${help("mscore")}</th>` : ""}<th class="n">Souls</th><th class="n">K / D / A</th><th class="n">Hero dmg</th><th class="n">Obj dmg</th><th class="n">Healing</th><th class="n">LH / DN</th><th>Items</th></tr></thead><tbody>${rows(t)}</tbody></table></div></div>`;
     return `<section class="dl-card scoreboard"><header><h3>Scoreboard</h3></header>${table(0)}${table(1)}</section>`;
 
 }
 
 
-// Under a scoreboard row: every purchase in order, and the sources of the player's souls.
-function playerDetail(ctx, p) {
+// A player's game score (0 to 100, 50 = the typical player of the hero at this rank) and their
+// place in the lobby by it.
+function scoreCell(p) {
+
+    const s = p.sc?.score;
+    if(s == null)
+        return `<td class="n msc">–</td>`;
+    const pl = p.sc.place;
+    return `<td class="n msc"><b class="${grade(s)}" title="${esc(verdict(s))}">${Math.round(s)}</b><small${pl === 1 ? ` class="first"` : ""}>${pl === 1 ? "★ 1st" : ordinal(pl)}</small></td>`;
+
+}
+
+
+const grade = (p) => (p == null ? "" : p >= 55 ? "up" : p <= 45 ? "down" : "");
+const ordinal = (n) => (n == null ? "" : n + (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"));
+const fmtStat = (M, v) => (M.fmt === "pct" ? pct(v, 1) : M.fmt === "dec" ? (Math.round(v * 10) / 10).toString() : num(v));
+
+
+// Each stat of the score as a bar: where the player sits among typical players of the hero (the
+// tick is the typical player), with their value and the typical one.
+function statBars(p, against) {
+
+    const parts = p.sc?.parts;
+    if(!parts || !Object.keys(parts).length)
+        return "";
+    const rows = METRICS.filter((M) => parts[M.k]).map((M) => {
+
+        const { value, p: q } = parts[M.k];
+        // one game: "per game" says nothing here
+        const sub = M.sub.replace(/\s*per game$/, "").replace(/^per game$/, "");
+        return `<div class="mstat"><span class="nm">${esc(M.label)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>` +
+            `<span class="trk"><i class="${grade(q)}" style="width:${Math.max(1, Math.min(100, q)).toFixed(1)}%"></i><b></b></span>` +
+            `<span class="v ${grade(q)}">${q >= 50 ? `Top ${Math.max(1, Math.round(100 - q))}%` : `Bottom ${Math.max(1, Math.round(q))}%`}<small>${fmtStat(M, value)}${parts[M.k].typical != null ? ` · typical ${fmtStat(M, parts[M.k].typical)}` : ""}</small></span></div>`;
+
+    }).join("");
+    return `<div class="mstats"><h4>Against typical ${esc(against)} on this hero</h4>${rows}</div>`;
+
+}
+
+
+// Under a scoreboard row: every purchase in order, the sources of the player's souls, and each
+// stat of the score against typical players of the hero.
+function playerDetail(ctx, p, against) {
 
     const { L } = ctx;
     const buys = p.items.map((x) => `<span class="buy${x.sold_time_s ? " sold" : ""}">${L.itemIcon(x.item_id)}<small>${mmss(x.game_time_s)}${x.sold_time_s ? ` · sold ${mmss(x.sold_time_s)}` : ""}</small></span>`).join("");
@@ -277,7 +325,8 @@ function playerDetail(ctx, p) {
     return `<div class="pd"><div><h4>Build order</h4><div class="buys">${buys || '<span class="dl-dim">No items.</span>'}</div></div>` +
         `<div><h4>Souls from</h4>${sum ? `<div class="stack">${src.map(([k, n], i) => `<i class="s${i}" style="width:${((n / sum) * 100).toFixed(1)}%" title="${esc(k)}: ${num(n)}"></i>`).join("")}</div><ul class="legend">${src.map(([k, n], i) => `<li><i class="s${i}"></i>${esc(k)} <b>${pct(n / sum, 0)}</b></li>`).join("")}</ul>` : '<p class="dl-dim">No breakdown.</p>'}` +
         (ten ? `<p class="dl-dim small">At 10:00: ${num(ten.net_worth)} souls, ${ten.creep_kills || 0} last hits, ${ten.kills || 0}/${ten.deaths || 0}/${ten.assists || 0}.</p>` : "") +
-        (s.gold_death_loss ? `<p class="dl-dim small">Lost ${num(s.gold_death_loss)} souls to deaths.</p>` : "") + `</div></div>`;
+        (s.gold_death_loss ? `<p class="dl-dim small">Lost ${num(s.gold_death_loss)} souls to deaths.</p>` : "") + `</div>` +
+        statBars(p, against) + `</div>`;
 
 }
 

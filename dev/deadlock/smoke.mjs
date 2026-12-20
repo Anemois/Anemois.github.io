@@ -178,6 +178,8 @@ try {
     expect(count(match, /class="prow"/g) === 12, "match: scoreboard does not have 12 players");
     for(const [re, what] of [[/<svg class="souls"/, "souls graph"], [/class="iico/, "items"], [/td class="n best"/, "best marks"], [/class="buys"/, "build order"], [/Lanes at 9:00/, "lanes"], [/Objectives/, "objectives"]])
         expect(re.test(match), `match: no ${what}`);
+    expect(count(match, /<td class="n msc"><b class/g) === 12 && count(match, /★ 1st/g) === 1 && /class="mstats"/.test(match) && /typical /.test(match), "match: no score, lobby place or stat bars per player");
+    expect(/data-pop="mscore"/.test(match), "match: the score has no explanation");
     expect(/not available/.test((await page("#/match/1")).html), "match: a missing match shows no message");
     expect(/<ol class="objlog">/.test(match) && /class="nv/.test(match), "match: no objectives in order with heroes up");
     for(const [re, what] of [[/What decided it/, "turning point card"], [/Costliest mistakes/, "mistakes card"], [/class="mist/, "player mistakes"], [/class="turn"/, "turning point band on the souls graph"], [/circle class="fight/, "won fights on the souls graph"], [/Fights won/, "fights won"]])
@@ -384,6 +386,21 @@ try {
     const dist = {percentile1: 1, percentile5: 5, percentile10: 10, percentile25: 25, percentile50: 50, percentile75: 75, percentile90: 90, percentile95: 95, percentile99: 99};
     expect(Math.abs(percentile(50, dist) - 50) < 0.01 && Math.abs(percentile(62.5, dist) - 62.5) < 0.01 && percentile(0, dist) === 0, "percentile is not read off the spread correctly");
     expect(analyse([], {dists: {}}).score === null, "an empty player has a score");
+
+    // match scores: each player against typical players of the hero, placed by score; aim only
+    // when every player's samples carry shots
+    const {matchScores, rowOfMeta} = await import(pathToFileURL(path.join(site, "deadlock/playerstats.js")));
+    const flat = (mid) => Object.fromEntries([1, 5, 10, 25, 50, 75, 90, 95, 99].map((l) => ["percentile" + l, mid * (0.3 + l / 70)]));
+    const msDists = {1: {player_damage_per_min: flat(600), kills_plus_assists: flat(16), deaths: flat(6), net_worth_per_min: flat(1100), last_hits: flat(190), boss_damage_per_min: flat(110), player_healing_per_min: flat(70), accuracy: flat(0.42), crit_shot_rate: flat(0.16)}};
+    const msPlayer = (slot, f, shots = true) => ({player_slot: slot, hero_id: 1, kills: 8 * f, deaths: Math.round(6 / f), assists: 8 * f, net_worth: 1100 * 30 * f, last_hits: 190 * f,
+        stats: [{time_stamp_s: 900, net_worth: 1}, {time_stamp_s: 1800, player_damage: 600 * 30 * f, boss_damage: 110 * 30 * f, player_healing: 70 * 30 * f, ...(shots ? {shots_hit: 42 * f, shots_missed: 100 - 42 * f, hero_bullets_hit: 100, hero_bullets_hit_crit: 16 * f} : {})}]});
+    const MS = matchScores([msPlayer(1, 1), msPlayer(2, 1.3), msPlayer(3, 0.7)], msDists, 1800);
+    expect(MS[2].place === 1 && MS[1].place === 2 && MS[3].place === 3, "match scores: places not by score");
+    expect(Math.abs(MS[1].score - 50) < 3 && MS[2].score > 60 && MS[3].score < 40, `match scores: a typical game is not near 50 (${MS[1].score})`);
+    expect(MS[1].parts.acc && MS[1].parts.dmg.typical === msDists[1].player_damage_per_min.percentile50, "match scores: aim or typical values missing");
+    expect(rowOfMeta(msPlayer(1, 1), 1800).max_player_damage === 18000, "match scores: the last sample is not the one read");
+    expect(!matchScores([msPlayer(1, 1), msPlayer(2, 1, false)], msDists, 1800)[1].parts.acc, "match scores: aim used when a player's samples have no shots");
+    expect(Object.keys(matchScores([msPlayer(1, 1)], null, 1800)).length === 0 && matchScores([{...msPlayer(1, 1), hero_id: 9}], msDists, 1800)[1].place === null, "match scores: a score or place without typical players");
 
     // builds: order by usual buy time, share of games, baseline per game's rank, 4.8k spikes, pro items left out
     const {heroBuild} = await import(pathToFileURL(path.join(site, "deadlock/playerstats.js")));

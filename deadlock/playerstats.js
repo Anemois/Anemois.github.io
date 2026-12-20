@@ -70,6 +70,50 @@ export function scoreGame(r, dists, { aim = true } = {}) {
 }
 
 
+// One match's metadata player as the detail row scoreGame reads: the totals from the player and
+// the rest from the last stats sample (the API's max_* fields are that sample's values).
+export function rowOfMeta(p, dur) {
+
+    const s = (p.stats || []).reduce((a, b) => ((b.time_stamp_s || 0) >= (a?.time_stamp_s || 0) ? b : a), null) || {};
+    return {
+        hero_id: p.hero_id, duration_s: dur,
+        kills: p.kills ?? s.kills ?? 0, deaths: p.deaths ?? s.deaths ?? 0, assists: p.assists ?? s.assists ?? 0,
+        net_worth: p.net_worth ?? s.net_worth ?? 0, last_hits: p.last_hits ?? s.creep_kills ?? 0,
+        max_player_damage: s.player_damage, max_boss_damage: s.boss_damage, max_player_healing: s.player_healing,
+        max_shots_hit: s.shots_hit, max_shots_missed: s.shots_missed,
+        max_hero_bullets_hit: s.hero_bullets_hit, max_hero_bullets_hit_crit: s.hero_bullets_hit_crit,
+    };
+
+}
+
+
+// Every player of one match scored against typical players of their hero (dists: by hero, at the
+// match's rank), and placed 1 to 12 in the lobby by that score. Aim counts only when the samples
+// carry shots, so a missing field doesn't sink a score. Players with no score get no place.
+// Returns {[player_slot]: {score, parts, place}}.
+export function matchScores(players, dists, dur) {
+
+    if(!dists)
+        return {};
+    const aim = players.every((p) => (p.stats || []).some((s) => s.shots_hit != null));
+    const out = {};
+    for(const p of players) {
+
+        const g = scoreGame(rowOfMeta(p, dur), dists, { aim });
+        // the typical player's value next to each stat, for the page
+        for(const M of METRICS)
+            if(g.parts[M.k])
+                g.parts[M.k].typical = dists[p.hero_id]?.[M.metric]?.percentile50 ?? null;
+        out[p.player_slot] = { ...g, place: null };
+
+    }
+    const ranked = players.filter((p) => out[p.player_slot].score != null).sort((a, b) => out[b.player_slot].score - out[a.player_slot].score);
+    ranked.forEach((p, i) => (out[p.player_slot].place = i + 1));
+    return out;
+
+}
+
+
 // GraphQL names the mode ("StreetBrawl"); match-history numbers it (4).
 export const isBrawl = (m) => m.game_mode === "StreetBrawl" || m.game_mode === 4;
 

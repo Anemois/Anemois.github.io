@@ -192,7 +192,9 @@ try {
     const base = `http://127.0.0.1:${server.address().port}/deadlock/index.html?api=${encodeURIComponent(`http://127.0.0.1:${mockPort}`)}&data=/__data/snapshot.json`;
     const pages = {
         home: "#/", heroes: "#/heroes", "hero": "#/hero/test-hero-3", items: "#/items", item: "#/item/test-item-2", pro: "#/pro",
-        matches: "#/matches", match: `#/match/${matchId}`, "match-player": `#/match/${matchId}?p=${PLAYER}`, players: "#/players",
+        matches: "#/matches", match: `#/match/${matchId}`, "match-player": `#/match/${matchId}?p=${PLAYER}`,
+        // a scoreboard row opened: build order, souls by source and the score's stat bars
+        "match-row": {hash: `#/match/${matchId}`, click: "tr.prow"}, players: "#/players",
         player: `#/player/${PLAYER}`, "player-heroes": `#/player/${PLAYER}?tab=heroes`, "player-performance": `#/player/${PLAYER}?tab=performance`,
         "player-laning": `#/player/${PLAYER}?tab=laning`, "player-analysis": `#/player/${PLAYER}?tab=analysis`, "player-economy": `#/player/${PLAYER}?tab=economy`, "player-builds": `#/player/${PLAYER}?tab=builds`,
         leaderboard: "#/leaderboard", patches: "#/patches",
@@ -212,8 +214,9 @@ try {
         await tab.route("**/*", (route) => /^https?:\/\/127\.0\.0\.1[:/]/.test(route.request().url()) ? route.continue() : route.abort());
         await tab.goto(base + "#/");
         await tab.waitForFunction(() => document.querySelector("#view")?.children.length && !document.querySelector("#view.loading"), null, {timeout: 30000});
-        for(const [name, hash] of chosen) {
+        for(const [name, spec] of chosen) {
 
+            const hash = typeof spec === "string" ? spec : spec.hash;
             errors.length = 0;
             await tab.evaluate((h) => { location.hash = h; }, hash);
             await tab.waitForTimeout(150);
@@ -228,6 +231,12 @@ try {
 
             }
             await tab.waitForTimeout(250);
+            if(spec.click) {
+
+                await tab.click(spec.click);
+                await tab.waitForTimeout(200);
+
+            }
             const text = await tab.evaluate(() => document.querySelector("#view").innerText);
             if(/undefined|NaN|\[object Object\]/.test(text))
                 fail(`${name} @${width}: shows undefined, NaN or an object`);

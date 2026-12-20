@@ -302,3 +302,45 @@ Next:
    vs losses" only if shown with the who-is-ahead caveat, probably not.
 3. Awards (deadlocklabs has them) on the match page: best farmer, most objective damage, etc.
 4. Pro guides: try Deathy's late-2026 uploads by title via search results that link summary pages.
+
+## 2026-12-20, hour 7 (20:12 UTC)
+
+Done:
+- Match page: a Score column on the scoreboard. Each player's game scored against typical players
+  of the hero at the match's rank (street brawl: brawl players), with the player page's own stats
+  and weights (`scoreGame`), and their place in the lobby; the best gets "★ 1st". Aim counts only
+  when every player's samples carry shots. `rowOfMeta` and `matchScores` in playerstats.js (pure);
+  shot field names checked against Valve's PlayerStats message (shots_hit, shots_missed,
+  hero_bullets_hit, hero_bullets_hit_crit). "?" popup `mscore`.
+- An opened scoreboard row adds "Against typical <rank> players on this hero": each stat of the
+  score as a bar (typical player at the middle tick), Top/Bottom %, the value and the typical value.
+- Fixed: on a phone an opened row was as wide as the table, so the souls-by-source shares and the
+  right half of the bars were off screen. Scroll box is a size container; row content is sticky
+  and one container wide. Also the winning team's ".won b" colour turned scores blue.
+- browser.mjs: pages can name a `click`; new page `match-row` opens the first scoreboard row.
+  20 pages x 4 widths pass. Looked at the opened row at 390, 768 and 1440 px.
+- Mock API match samples now carry shots. Smoke: places by score, typical game near 50, aim and
+  typical values, last sample read, no aim when one player lacks shots, no score without typical
+  players; the page shows 12 scores, one 1st, the bars and the popup.
+- Pro guides: YouTube still blocked. Searched for Deathy / Average / Lomein text: recapio's
+  AverageJonas "Deadlock for Dummies" page is gone (service closed); Deathy's Mirage build on
+  Mobalytics (Sep 2025, marked outdated, item notes only); a BoostRoom midgame macro article
+  (2026-02-28, no author or pro named) and MarcoStyle's old four-lane beginner video via
+  videohighlight.com. Nothing new for knowledge/ (all old patch or unattributed); logged in
+  sources.md.
+
+Videos covered (add): u0Qg4hkkqFs (MarcoStyle, old map, not used).
+
+Not checked:
+- Valve's own `mvp_rank` is in the metadata (proto field 28) but not shown on the match page: the
+  site's place is its own score. Could show Valve's MVP next to it once a real sample shows the
+  field arrives.
+- Real scores: the mock's stats are made up, so every mock player scores 32 to 44.
+
+Next:
+1. Still first: real samples (merge claude-auto, run the data job), then real.mjs and retuning.
+2. Objective `first_damage_time_s` (Valve's Objective message): when a structure first took damage.
+   With destroyed_time_s it could tell a long siege from a quick take, and a push that cost deaths
+   without the structure falling (failed push). Check the field on real samples first.
+3. Show Valve's accolades (PlayerAccolade: id, stat value, threshold) as awards once their ids can
+   be named; deadlocklabs and Statlocker both show awards.

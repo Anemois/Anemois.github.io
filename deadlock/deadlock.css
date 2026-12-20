@@ -6115,3 +6115,201 @@ ol.repeat p {
     }
 
 }
+
+
+/* match scoreboard: each player's game score and lobby place */
+.dl-tbl.score td.msc b {
+
+    display:block;
+    font-family:var(--display);
+    font-size:18px;
+    line-height:1.1;
+
+}
+
+
+/* the winning team's ".won b" colour must not reach the score */
+.dl-tbl.score td.msc b {
+
+    color:var(--text);
+
+}
+
+
+.dl-tbl.score td.msc b.up {
+
+    color:var(--up);
+
+}
+
+
+.dl-tbl.score td.msc b.down {
+
+    color:var(--down);
+
+}
+
+
+.dl-tbl.score td.msc small {
+
+    color:var(--dim);
+    font-size:11px;
+    white-space:nowrap;
+
+}
+
+
+.dl-tbl.score td.msc small.first {
+
+    color:var(--accent2);
+    font-weight:bold;
+
+}
+
+
+/* under a scoreboard row: each stat of the score against typical players of the hero */
+.mstats {
+
+    grid-column:1 / -1;
+    display:grid;
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+    gap:6px 28px;
+
+}
+
+
+.mstats h4 {
+
+    grid-column:1 / -1;
+
+}
+
+
+.mstat {
+
+    display:grid;
+    grid-template-columns:minmax(0, 130px) minmax(0, 1fr) minmax(0, 150px);
+    align-items:center;
+    gap:12px;
+    min-width:0;
+
+}
+
+
+.mstat .nm {
+
+    display:flex;
+    flex-direction:column;
+    font-weight:bold;
+    line-height:1.2;
+    min-width:0;
+
+}
+
+
+.mstat .nm small,
+.mstat .v small {
+
+    color:var(--dim);
+    font-size:11px;
+    font-weight:normal;
+
+}
+
+
+.mstat .trk {
+
+    position:relative;
+    height:6px;
+    background:var(--line);
+
+}
+
+
+.mstat .trk i {
+
+    position:absolute;
+    inset:0 auto 0 0;
+    background:var(--dim);
+
+}
+
+
+.mstat .trk i.up {
+
+    background:var(--up);
+
+}
+
+
+.mstat .trk i.down {
+
+    background:var(--down);
+
+}
+
+
+/* the typical player, at 50 */
+.mstat .trk b {
+
+    position:absolute;
+    left:50%;
+    top:-4px;
+    width:2px;
+    height:14px;
+    background:var(--text);
+
+}
+
+
+.mstat .v {
+
+    display:flex;
+    flex-direction:column;
+    text-align:right;
+    font-weight:bold;
+    line-height:1.2;
+
+}
+
+
+@media (max-width:1100px) {
+
+    .mstats {
+
+        grid-template-columns:minmax(0, 1fr);
+
+    }
+
+}
+
+
+@media (max-width:520px) {
+
+    .mstat {
+
+        grid-template-columns:minmax(0, 96px) minmax(0, 1fr) minmax(0, 112px);
+        gap:8px;
+
+    }
+
+}
+
+
+/* an opened scoreboard row is as wide as the table, which on a phone is wider than the screen:
+   its content keeps to the visible part of the scroll box and stays there while the table scrolls */
+.scoreboard .dl-scroll {
+
+    container-type:inline-size;
+
+}
+
+
+.pdetail .pd {
+
+    position:sticky;
+    left:0;
+    box-sizing:border-box;
+    width:calc(100cqw - 22px);
+
+}

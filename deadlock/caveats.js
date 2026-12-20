@@ -126,6 +126,11 @@ export const HELP = {
         text: "Your median buy time on this hero, from the games that bought the item. Your rank: the average buy time of the same item on the same hero in the rank group of each of your games (big items, 3,000 souls and up), or all ranks for cheaper items. Pros: Eternus 6 and Deadlock Night Shift players this week. Within a minute counts as on time. Players who are ahead buy sooner, so a late item is often a sign of a slow game rather than its cause.",
         instead: "The 4.8k times are when your items in one shop category first add up to 4,800 souls, the big stat step. Sell times aren't in your match history, so they can read about 15 seconds sooner than the pros' times on average.",
     },
+    mscore: {
+        title: "Score",
+        text: "Each player's game against typical players of the same hero at this match's rank (street brawl: street brawl players of all ranks), from the same stats and weights as the player page: damage, kills and assists, deaths, souls and last hits a minute, objective damage, healing and aim. 50 is the typical player; the small number is the place in this lobby by score, and the star marks the best.",
+        instead: "A support or frontline hero is measured against others on that hero, so low damage on a healer isn't held against them. The score reads the totals only: the match analysis above says what the souls were lost to.",
+    },
     vsavg: {
         title: "\u201cvs avg\u201d",
         text: "Each number compares with the average player on the same heroes at the same rank this week, so a hard hero or a high rank doesn't make the player look worse.",

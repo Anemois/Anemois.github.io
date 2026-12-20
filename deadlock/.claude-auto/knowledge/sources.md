@@ -30,6 +30,8 @@
 | Lomein: YouTube search | 2026 | 2026-12-20 (hour 4) | Only third-party uploads of his games ("Deadlock Pro Gameplay & Guides [Watch & Learn]", e.g. ZWYIJbg1T54, EaDAYwY5wT0) with no commentary: nothing to learn from text. Lessons from him would have to come from his match data (DLNS list). |
 | Pro database: Lomein's and Deathy's own games vs E6 players on the same hero | 2026-11-09 to 12-19 | 2026-12-20 (hour 4) | knowledge/top-players.md. Small per-hero samples; correlation only. |
 
+| Hour 7 search: recapio AverageJonas "Deadlock for Dummies" (closed), Deathy Mirage build on Mobalytics (2025-09-21, outdated), BoostRoom "midgame macro rotations" (2026-02-28, no author), MarcoStyle beginner video u0Qg4hkkqFs via videohighlight.com (four-lane era) | various | 2026-12-20 (hour 7) | Nothing used: old patch, item-only or unattributed. BoostRoom's timers (Mid Boss respawn 7 min, rotate 15-30 s before a fight) agree with what knowledge/ already has. |
+
 To read next (none reachable or not tried yet):
 - YouTube guides by Deathy, Average, Lomein: youtube.com is blocked from this sandbox (proxy 403,
   so youtube-transcript-api can't reach it). Summary sites work through web fetch:

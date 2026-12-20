@@ -118,6 +118,7 @@ What each screen shows, so the player page can be checked against it:
 | Mode tabs said All / Ranked / Unranked and left out street brawl. | Mirrored the API's match_mode, not the modes players pick. | One dropdown: All, Ranked, Standard, Street Brawl (`modeOf` in player.js); brawl games are scored against brawl players, all ranks. |
 | Scoreboard rows piled up into a grid; the match header and a card ran off a phone screen; the open player tab and some tags were unreadable. | Two components shared a class (`prow`, `repeat`), and colours set with `!important` won over local ones. Nothing looked at the pages in a browser. | `node dev/deadlock/browser.mjs` opens every view at 390 to 1440 px and fails on sideways scroll, broken table rows and text under 2:1 contrast. Run it after any CSS change; give new components their own class names. |
 | The Analysis tab's "Item timing" judged everyone against all-rank buy times. | It predates the rank-group item times. | Big items are judged against the game's own rank group, as the match analysis and the Builds tab do. |
+| An opened scoreboard row on a phone was as wide as the table, so the "souls from" shares and the right half of the stat bars sat off screen. | The row's content took the table's width inside the scroll box. | The scoreboard's scroll box is a size container and the opened row's content is sticky at its left edge, one container wide. The browser check now opens a row (`match-row`). |
 | A Mid Boss one team killed and the other stole would have been called "let go without a fight". | The analysis credited the team that claimed the Rejuvenator and never looked at who killed it. | Valve's format has `team_killed` and `team_claimed`: a steal is named on the match page and never counted as let go. Check new rules against the real field list in `.claude-auto/knowledge/match-data.md`. |
 
 ## Dec 20 round: checked against the screenshots
@@ -138,6 +139,9 @@ Left out, and why:
   read them for 100 games. Shown instead: deaths by game time and who kills you.
 - Lane "expected" souls: deadlocklabs has a model per matchup; we compare with the actual lane
   opponents instead.
+- Match page score (hour 7 of the hourly work): each player's game score against typical players
+  of the hero at the match's rank, their place in the lobby (★ 1st), and under an opened row each
+  stat as a bar with the typical value, the same stats and weights as the player page.
 - Awards tab, demotion protection: not built yet. Builds tab built (hour 6 of the hourly work, on
   `claude-auto`): per hero, the items in a quarter of the games or more, in buy order, with the
   share of games against the typical share, the buy time against players of each game's rank
