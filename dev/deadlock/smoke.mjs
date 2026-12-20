@@ -176,7 +176,7 @@ try {
 
     const match = (await page("#/match/" + matchId)).html;
     expect(count(match, /class="prow"/g) === 12, "match: scoreboard does not have 12 players");
-    for(const [re, what] of [[/<svg class="souls"/, "souls graph"], [/class="iico/, "items"], [/td class="n best"/, "best marks"], [/class="buys"/, "build order"], [/Lanes at 9:00/, "lanes"], [/Objectives/, "objectives"]])
+    for(const [re, what] of [[/<svg class="souls"/, "souls graph"], [/class="iico/, "items"], [/td class="n best"/, "best marks"], [/class="buys"/, "build order"], [/Lanes at 9:00/, "lanes"], [/Objectives/, "objectives"], [/<rect class="rejuv r0" [^>]*><title>Rejuvenator, Hidden King, 25:07 to 28:07/, "Rejuvenator band"]])
         expect(re.test(match), `match: no ${what}`);
     expect(count(match, /<td class="n msc"><b class/g) === 12 && count(match, /★ 1st/g) === 1 && /class="mstats"/.test(match) && /typical /.test(match), "match: no score, lobby place or stat bars per player");
     expect(/data-pop="mscore"/.test(match), "match: the score has no explanation");
@@ -284,6 +284,15 @@ try {
     expect(!fought.freeBoss.length, "analysis: a Mid Boss with a fight around it counts as let go");
     const traded = analyseMatch({...made, mid_boss: [{team_claimed: 0, destroyed_time_s: 1400}], objectives: [...made.objectives, {team: 0, team_objective_id: 6, destroyed_time_s: 1430}]});
     expect(!traded.freeBoss.length, "analysis: a Mid Boss traded for a Walker counts as let go");
+    // a Rejuvenator (23:20, Hidden King, ahead) with no structure taken while it lasted (3 min + walk)
+    expect(A.rejuv.length === 1 && A.rejuv[0].by === 0 && A.rejuv[0].deaths.join() === "0,2" && A.rejuv[0].sure === "likely" && !A.rejuv[0].against.length, `analysis: an unused Rejuvenator is not found ${JSON.stringify(A.rejuv)}`);
+    expect(/Hidden King<\/span> took the Rejuvenator at 23:20 and no structure fell to them in the 3 minutes it lasted, while none of them died and <span class="t1">Archmother<\/span> died 2 times\./.test(decidedCard(A)), "analysis: the unused Rejuvenator is not on the match page");
+    expect(traded.rejuv.length === 1 && traded.rejuv[0].against.join() === "Walker" && /Archmother<\/span> died 2 times and took the Walker\./.test(decidedCard(traded)), "analysis: a structure lost while holding the Rejuvenator is not named");
+    expect(/in the 3 minutes it lasted, while nobody died\./.test(decidedCard({...A, rejuv: [{...A.rejuv[0], deaths: [0, 0]}]})), "analysis: a quiet Rejuvenator window reads wrongly");
+    const pushed = (t) => analyseMatch({...made, objectives: [...made.objectives, {team: 1, team_objective_id: 6, destroyed_time_s: t}]});
+    expect(!pushed(1600).rejuv.length && pushed(1640).rejuv.length === 1, "analysis: a Walker taken under the Rejuvenator still counts it unused, or one taken long after counts as used");
+    expect(!analyseMatch({...made, duration_s: 1550}).rejuv.length, "analysis: a Rejuvenator in the game's last minutes is judged");
+    expect(analyseMatch({...made, mid_boss: [{team_claimed: 1, destroyed_time_s: 1400}]}).rejuv[0]?.sure === "maybe", "analysis: an unused Rejuvenator of the team behind is more than Possible");
     const rough = analyseMatch({...made, players: made.players.map((p) => ({...p, death_details: []}))});
     expect(!rough.freeBoss.length && rough.objectives.every((o) => !o.alive), "analysis: heroes up are guessed without death times");
     const twice = analyseMatch({...made, players: made.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 700, death_duration_s: 20, killer_player_slot: 3}, {game_time_s: 1300, death_duration_s: 30, killer_player_slot: 3}]} : p)});

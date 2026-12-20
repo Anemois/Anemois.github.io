@@ -397,3 +397,42 @@ Next:
    and far from a fight the team lost), only if the data supports it.
 3. Objective first_damage_time_s for failed pushes; awards from Valve's accolades.
 4. Pro guides: gwEul-FAWUk, jBjivpEDRKc, 3Cta_ITcDlY need any reachable summary.
+
+## 2026-12-20, hour 9 (22:12 UTC)
+
+Done:
+- "What decided it": Rejuvenator not pushed with (analysis.js `rejuvsOf`, `A.rejuv`). A team that
+  claimed the Rejuvenator (team_claimed, else team_killed) and took no structure within 7 + 180 + 30 s
+  (crystal drop, the 3-minute buff, the walk), in a game that went on past that. Names deaths on each
+  side in the window and any structure the other team took meanwhile. Likely when the claiming team
+  was not behind at the last sample before the kill, Possible when behind; never Sure (Urn and Rift
+  aren't in the data). Rejuvenator facts from the wiki page (2026-11-30 patch). "?" turn popup says it.
+- Souls graph: each Rejuvenator is a band on its team's tick row, from the crystals landing to the end
+  of the 3 minutes (clipped at the game's end).
+- Fixed: souls graph and Objectives card took the Mid Boss's team from team_claimed only (a missing
+  field read as Hidden King); now the same fallback as the analysis. matches.js `teamOf` also reads
+  Valve's enum name.
+- Farm-pace advice adds: kill every neutral in a camp (it only respawns once empty; wiki Strategy and
+  Laning).
+- real.mjs prints the count of Rejuvenators not pushed.
+- Smoke: found / page text / quiet window wording / structure lost meanwhile named / a Walker at
+  +200 s counts as pushed and at +240 s doesn't / not judged when the game ended inside / Possible
+  when behind / the band on the mock match page. Browser check: 20 pages x 4 widths pass; looked at
+  the card at 390 and 1440 px and the graph at 1440.
+- Knowledge: macro.md "The Rejuvenator window" and "Structure souls: the wiki disagrees with itself"
+  (Lane Guardian page now says the bounty goes to every living hero; Souls page says 40/60 split).
+
+Videos covered (add): none. YouTube and deadlock-api still refused (proxy 403); vpesports failed
+twice. New unread leads: UdDHbUztIqw ("Your Deadlock Macro Sucks. Here's the Fix"), DXPFsG5-lDs ("When
+Should You Push? Deadlock Macro Explained"), TIGw-zjrCe0 ("Your Playing Rifts Wrong"); authors unknown.
+
+Not checked:
+- Whether a Rejuvenator revive is recorded in death_details (it would show as a death in the note).
+- How often the note fires on real games (pro teams should rarely leave a Rejuvenator unused).
+- Guardian bounty per living hero vs total (see macro.md); the facts line says the total.
+
+Next:
+1. Still first: real samples (merge claude-auto, run the data job), then real.mjs and retuning.
+2. Check on samples whether gold_sources shows a Guardian's bounty per hero (settles the wiki conflict).
+3. With paths: who was missing from a Mid Boss fight or a Rejuvenator push (far away and not farming).
+4. Objective first_damage_time_s for failed pushes; awards from Valve's accolades.

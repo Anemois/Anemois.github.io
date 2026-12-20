@@ -1,12 +1,13 @@
 // The analysis on one match's page: what decided the match, and each player's costliest macro
 // mistakes. analysis.js does the reading; this file only draws it.
-import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS, TIME_FROM } from "./analysis.js";
+import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS, TIME_FROM, REJUV_FOR } from "./analysis.js";
 import { esc, short, num, mmss, img, TEAMS, card, stat, help } from "./ui.js";
 
 
 const sureTag = (k) => `<span class="sure s-${k}">${SURE[k]}</span>`;
 const pct = (x) => `${Math.round(x * 100)}%`;
 const souls = (x) => `≈${short(Math.round(x / 50) * 50)}`;
+const times = (n) => (n === 1 ? "once" : `${n} times`);
 const list = (names) => names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0] || "";
 
 
@@ -67,7 +68,12 @@ export function decidedCard(A) {
     const stolen = (A.stolen || []).map((b) => `<li><span class="t${1 - b.by}">${esc(TEAMS[1 - b.by])}</span> killed the Mid Boss at ${mmss(b.t)} ` +
         `and <span class="t${b.by}">${esc(TEAMS[b.by])}</span> took the Rejuvenator. ` +
         `<span class="dl-dim">Kill it only with the pit held, and grab the Rejuvenator straight away: whoever picks it up gets the extra lives, not whoever landed the kill.</span> ${sureTag("sure")}</li>`).join("");
-    const notes = idle + unconverted + freeBoss + stolen;
+    // a Rejuvenator taken and not pushed with
+    const rejuv = (A.rejuv || []).map((r) => `<li><span class="t${r.by}">${esc(TEAMS[r.by])}</span> took the Rejuvenator at ${mmss(r.t)} ` +
+        `and no structure fell to them in the ${REJUV_FOR / 60} minutes it lasted${!r.deaths[0] && !r.deaths[1] ? ", while nobody died" : `, while ${r.deaths[0] ? `they died ${times(r.deaths[0])}` : "none of them died"} and <span class="t${1 - r.by}">${esc(TEAMS[1 - r.by])}</span> ${r.deaths[1] ? `died ${times(r.deaths[1])}` : "lost nobody"}`}` +
+        `${r.against.length ? ` and took ${objNames(r.against.map((name) => ({ name })))}` : ""}. ` +
+        `<span class="dl-dim">Push with it up: each revive brings a hero back where they fell after 3 s, so a fight at an enemy Walker or Base Guardian costs far less than usual. Go for the nearest Walker, or the base once the Walkers are down.</span> ${sureTag(r.sure)}</li>`).join("");
+    const notes = idle + unconverted + freeBoss + stolen + rejuv;
     return card("What decided it", head + facts + (notes ? `<ul class="idle">${notes}</ul>` : ""), help("turn"), "decided");
 
 }

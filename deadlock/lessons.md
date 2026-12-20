@@ -120,6 +120,7 @@ What each screen shows, so the player page can be checked against it:
 | The Analysis tab's "Item timing" judged everyone against all-rank buy times. | It predates the rank-group item times. | Big items are judged against the game's own rank group, as the match analysis and the Builds tab do. |
 | An opened scoreboard row on a phone was as wide as the table, so the "souls from" shares and the right half of the stat bars sat off screen. | The row's content took the table's width inside the scroll box. | The scoreboard's scroll box is a size container and the opened row's content is sticky at its left edge, one container wide. The browser check now opens a row (`match-row`). |
 | A Mid Boss one team killed and the other stole would have been called "let go without a fight". | The analysis credited the team that claimed the Rejuvenator and never looked at who killed it. | Valve's format has `team_killed` and `team_claimed`: a steal is named on the match page and never counted as let go. Check new rules against the real field list in `.claude-auto/knowledge/match-data.md`. |
+| The souls graph and the Objectives card read the Mid Boss's team from `team_claimed` alone, while the analysis falls back to `team_killed`. | Each file had its own small helper. | `claimer()` in matches.js uses the same fallback as analysis.js; `teamOf` there also reads Valve's enum name. |
 | Numbers in a new card took the winning team's colour on one side only. | The old rule `.t1.won b` / `.t0.won b` colours every `b` inside a won team block. | Inside `.team` blocks give numbers a rule with three classes (`.tu-teams .team .tu-farm`), and look at both teams in the screenshots. |
 
 ## Dec 20 round: checked against the screenshots
@@ -171,7 +172,7 @@ objectives" needs both the teammates (they did push) and typical players of the 
 that rarely hits structures) to show it. Where the match's paths carry Valve's combat_type, a "Time from 10:00" card shows
 each player's time on troopers and structures, camps, hero fights, out of combat and dead, with the
 lobby's median farm share as a tick, and a "Farmed less than your team" mistake says whether the time
-was short or the time was there and the pace was low.
+was short or the time was there and the pace was low. A Rejuvenator after which the claiming team took no structure in its 3 minutes is noted under "What decided it" (never Sure: the Urn and Rift aren't in the data), and each Rejuvenator shows as a band on the souls graph on its team's side.
 
 ## Checklist before handing over
 

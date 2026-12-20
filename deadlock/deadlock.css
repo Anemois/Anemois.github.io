@@ -2652,6 +2652,27 @@ svg.souls .tick.b1 {
 }
 
 
+svg.souls .rejuv {
+
+    opacity:0.3;
+
+}
+
+
+svg.souls .rejuv.r0 {
+
+    fill:var(--t0);
+
+}
+
+
+svg.souls .rejuv.r1 {
+
+    fill:var(--t1);
+
+}
+
+
 .scoreboard .team {
 
     margin-bottom:16px;

@@ -166,7 +166,7 @@ for(const entry of index.matches || []) {
     const T = A.turn;
     console.log(T ? `turning point ${mmss(T.from)}-${mmss(T.to)} (${T.kind}, ${T.sure}, +${Math.round(T.gain)} souls, ${Math.round(T.share * 100)}% of the gain)` : "no turning point");
     console.log(`fights: ${A.fights.length} (${A.fights.filter((f) => f.list.length >= 2).length} with 2+ deaths); won/converted ${A.fightsWon.map((x) => `${x.won}/${x.converted}`).join(" vs ")}`);
-    console.log(`ahead for good from ${mmss(A.forGood)}; leads not used ${A.idle.length}; free Mid Boss ${A.freeBoss.length}; stolen Mid Boss ${A.stolen.length}; comeback ${A.comeback ? Math.round(A.comeback.down) : "none"}`);
+    console.log(`ahead for good from ${mmss(A.forGood)}; leads not used ${A.idle.length}; free Mid Boss ${A.freeBoss.length}; stolen Mid Boss ${A.stolen.length}; Rejuvenators not pushed ${A.rejuv.length}; comeback ${A.comeback ? Math.round(A.comeback.down) : "none"}`);
     const picks = A.players.flatMap((P) => P.mistakes.filter((m) => m.key === "picked").flatMap((m) => m.deaths.map((d) => d.ally)));
     if(A.time)
         console.log(`time from 10:00 (farm / heroes / out / dead): ${A.players.map((P) => P.time ? [P.time.farm, P.time.heroes, P.time.out, P.time.dead].map((x) => Math.round(x * 100)).join("/") : "-").join("  ")}`);

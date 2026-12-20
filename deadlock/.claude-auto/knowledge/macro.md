@@ -262,3 +262,39 @@ better options (waves before camps).
   them or back off together.
 - To check on real matches (dev/deadlock/real.mjs): game units read as inches (39.37 a metre),
   path position vs death_pos, walking speed 6 to 10 m/s. Retune 40 m once real picks are seen.
+
+## The Rejuvenator window (deadlock.wiki Rejuvenator and Strategy, hour 9)
+
+Sources: deadlock.wiki "Rejuvenator" (stored copy 2026-12-19; its latest change is the 2026-11-30
+patch: crystals fall 6.5 s, was 7.5 s), "Strategy" (edited 2026-12-17). CURRENT.
+
+- The Rejuvenator lasts 3 minutes or until its revives are used. Up to 3 credits, one per
+  crystal claimed (heavy melee once the crystal lands). A hero who dies with the buff revives in
+  place after 3 s at full health and uses one credit. Each claim also heals the claimer and gives
+  the team 500 souls (+9 a minute), split equally.
+- Together with Metro (take Walkers and the base while the lives last; base at 35-40k ahead or
+  three lives) and Deathy (Mid Boss first, then the base): the Rejuvenator is a push window. A
+  team that takes it and then takes no structure has spent the strongest objective on souls only.
+
+Used by (site rule): "What decided it" notes a Rejuvenator after which no structure fell to the
+team that claimed it within 7 + 180 + 30 s (drop, buff, walk to a structure). Games that ended in
+that window are skipped. Likely when that team was not behind at the last sample before the kill,
+Possible when behind (it may have been defending). Never Sure: the Urn and the Rift are not in the
+match data, so a team that used the window on them reads as unused. Shows deaths on each side in
+the window (a revive may itself be recorded as a death: check on real samples).
+
+## Structure souls: the wiki disagrees with itself (hour 9)
+
+- Lane Guardian page (edited 2026-12-20): "its soul bounty is granted to every alive hero on the
+  team that destroyed it", infobox "Total Souls: 1375"; history: 1,500 -> 1,250 (2026-06-30),
+  +10% (2026-09-16) = 1,375.
+- Souls page (edited 2026-12-16): Lane Guardian 1,375, "40% to nearby heroes and 60% among the
+  team". Strategy page (2026-12-17): Guardian 1,250, 30%/70% (out of date).
+- Walker page (edited 2026-12-11): 3,675 total, 25% to heroes nearby (or who hit it in the last
+  20 s), the rest over all six.
+- If the Lane Guardian page means each living hero gets 1,375, a Guardian is worth up to 8,250
+  to a team. Unresolved. The site keeps "1,375 souls to them" (the infobox total) and builds no
+  cost on it. Check on a real sample: a team's gold_sources bosses/objective jump when a Guardian
+  falls (real.mjs prints stats).
+- Camps: a camp's respawn timer starts only once every neutral in it is dead (Strategy and Laning
+  pages), so leaving one alive stalls it. Added to the farm-pace advice.

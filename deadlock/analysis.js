@@ -13,6 +13,10 @@ export const LEAD_SHARE = 0.05; // ... this share of the trailing team's souls (
 const LEAD_FOR = 300; // ... held this long without taking an objective is a lead not used
 const BOSS_FIGHT = [40, 10]; // a death this many seconds before or after a Mid Boss kill means it was fought over
 const TRADE = 60; // an objective the other team took this close to a Mid Boss kill makes it a trade
+// The Rejuvenator lasts 3 minutes or until its revives run out (deadlock.wiki, patch of 2026-11-30); its
+// crystals land 6.5 s after the kill, and a structure falling 30 s after it ends was pushed under it
+export const REJUV_FOR = 180;
+const REJUV_WINDOW = 7 + REJUV_FOR + 30;
 const HELD_FOR = 60; // souls counted as unspent at a death were already held this long before it
 const NEXT_MIN = 1600; // the next purchase that counts for "unspent": tier 2 and up, not a cheap add-on
 export const UNITS_PER_M = 39.37; // map positions are game units, read as inches like other Source games (dev/deadlock/real.mjs checks it on real paths)
@@ -345,7 +349,8 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     for(const P of people)
         P.time = timeUse?.get(P.slot) || null;
     const stolen = objectives.filter((o) => o.stolen);
-    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, paths: !!at, time: !!timeUse, ...team, players: people };
+    const rejuv = rejuvsOf(objectives, fights, lead, dur);
+    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, rejuv, paths: !!at, time: !!timeUse, ...team, players: people };
 
 }
 
@@ -366,6 +371,35 @@ function freeBossesOf(objectives, players) {
             !objectives.some((x) => x.by === other && Math.abs(x.t - o.t) <= TRADE);
 
     }).map((o) => ({ t: o.t, by: o.by, alive: o.alive }));
+
+}
+
+
+// Rejuvenators a team took and pushed nothing with: no structure fell to them while it lasted (plus the
+// walk to one). Metro and Deathy: take the Mid Boss, then Walkers or the base while the lives last.
+// Games that ended inside the window are left out (the end itself was the push). The Urn and the Rift
+// aren't in the match data, so a team that spent it on them reads as unused: never Sure.
+function rejuvsOf(objectives, fights, lead, dur) {
+
+    return objectives.filter((o) => o.boss && o.t + REJUV_WINDOW < dur).filter((o) =>
+        !objectives.some((x) => !x.boss && x.by === o.by && x.t > o.t && x.t <= o.t + REJUV_WINDOW)
+    ).map((o) => {
+
+        const deaths = fights.flatMap((f) => f.list).filter((d) => d.t > o.t && d.t <= o.t + REJUV_WINDOW);
+        // the souls lead of the claiming team at the last sample before the kill
+        const before = lead.filter(([t]) => t <= o.t).pop() || [0, 0, 0];
+        const ahead = (o.by === 0 ? 1 : -1) * before[1];
+        return {
+            t: o.t, by: o.by, ahead,
+            // deaths on each side while it lasted: [the claiming team's, the other team's] (a revive
+            // from the Rejuvenator may also be recorded as a death)
+            deaths: [o.by, 1 - o.by].map((side) => deaths.filter((d) => d.team === side).length),
+            // structures the other team took meanwhile
+            against: objectives.filter((x) => !x.boss && x.by !== o.by && x.t > o.t && x.t <= o.t + REJUV_WINDOW).map((x) => x.name),
+            sure: ahead >= 0 ? "likely" : "maybe",
+        };
+
+    });
 
 }
 
@@ -617,7 +651,7 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
             title: "Farmed less than your team",
             better: {
                 time: "From 10:00 on you spent much less of your time alive on troopers, camps and structures than your teammates did. Between fights, head straight for the nearest wave or camp that is up; the minutes out of combat are where the souls went.",
-                pace: "You spent as much of your time farming as your teammates, but earned less from it. Take waves before camps (a wave pays about twice a large camp at 10:00), clear camps with area abilities, and keep a loop: two waves, a camp or Sinner's Sacrifice on the way, back for the next wave.",
+                pace: "You spent as much of your time farming as your teammates, but earned less from it. Take waves before camps (a wave pays about twice a large camp at 10:00), clear camps with area abilities and kill every neutral in them (a camp only starts to respawn once it is empty), and keep a loop: two waves, a camp or Sinner's Sacrifice on the way, back for the next wave.",
                 jungle: "After the lane you took little from jungle camps. Push the wave, then clear the nearest camp before the next wave arrives.",
                 lane: "After the lane you took few trooper souls. Keep side waves pushed past the middle; a wave you leave alone is souls for the enemy.",
                 early: "By 9:00 you were already well behind your teammates, so much of the gap opened in the lane. Last-hit and deny first; trade only when it costs the enemy a wave.",

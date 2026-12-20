@@ -1,6 +1,6 @@
 // Match lists (#/matches) and one match's page (#/match/<id>).
 import { literal, RANK_GROUPS, itemTimeAt } from "./core.js";
-import { analyseMatch } from "./analysis.js";
+import { analyseMatch, REJUV_FOR } from "./analysis.js";
 import { distsByHero, isBrawl, matchScores, METRICS, verdict } from "./playerstats.js";
 import { decidedCard, mistakesCard, timeCard } from "./matchreport.js";
 import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat, help } from "./ui.js";
@@ -8,7 +8,9 @@ import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TE
 
 const FEEDS = [{ k: "pro", label: "Pro matches" }, { k: "top", label: "Eternus lobbies, live" }];
 const LANE_END = 540; // 9:00, when lanes are judged (as on deadlock-api's own tracker)
-const teamOf = (t) => (t === 1 || t === "Team1" ? 1 : 0);
+const teamOf = (t) => (t === 1 || t === "Team1" || t === "k_ECitadelLobbyTeam_Team1" ? 1 : 0);
+// the team that picked up a Mid Boss's Rejuvenator (it can differ from the one that killed it)
+const claimer = (o) => teamOf(o.team_claimed ?? o.team_killed);
 
 
 // One match in a list: both teams' heroes, their souls, and when. The whole row opens the match.
@@ -209,8 +211,16 @@ function soulsGraph(teams, mi, dur, A) {
     const area = `M${X(lead[0][0]).toFixed(1)},${Y(0)}${path.replace(/^M/, "L")}L${X(lead[lead.length - 1][0]).toFixed(1)},${Y(0)}Z`;
     const ticks = [
         ...(mi.objectives || []).filter((o) => o.destroyed_time_s).map((o) => ({ t: o.destroyed_time_s, by: 1 - teamOf(o.team), k: "obj" })),
-        ...(mi.mid_boss || []).filter((o) => o.destroyed_time_s).map((o) => ({ t: o.destroyed_time_s, by: teamOf(o.team_claimed), k: "boss" })),
+        ...(mi.mid_boss || []).filter((o) => o.destroyed_time_s).map((o) => ({ t: o.destroyed_time_s, by: claimer(o), k: "boss" })),
     ];
+    // the Rejuvenator each Mid Boss gave: from the crystals landing to the end of its 3 minutes, on
+    // the claiming team's tick row
+    const rejuv = ticks.filter((k) => k.k === "boss").map((k) => {
+
+        const from = k.t + 7, to = Math.min(k.t + 7 + REJUV_FOR, dur || Infinity);
+        return to > from ? `<rect class="rejuv r${k.by}" x="${X(from).toFixed(1)}" y="${k.by ? Hh - 10 : 0}" width="${(X(to) - X(from)).toFixed(1)}" height="10"><title>Rejuvenator, ${TEAMS[k.by]}, ${mmss(from)} to ${mmss(to)}</title></rect>` : "";
+
+    }).join("");
     const mins = [];
     for(let m = 5; m * 60 < dur; m += 5)
         mins.push(`<text x="${X(m * 60).toFixed(1)}" y="${Hh + 14}">${m}:00</text><line class="grid" x1="${X(m * 60).toFixed(1)}" x2="${X(m * 60).toFixed(1)}" y1="0" y2="${Hh}"/>`);
@@ -219,7 +229,7 @@ function soulsGraph(teams, mi, dur, A) {
         `<defs><clipPath id="above"><rect x="0" y="0" width="${W}" height="${Y(0)}"/></clipPath><clipPath id="below"><rect x="0" y="${Y(0)}" width="${W}" height="${Hh}"/></clipPath></defs>` +
         mins.join("") +
         (turn ? `<rect class="turn" x="${X(turn.from).toFixed(1)}" y="0" width="${Math.max(2, X(turn.to) - X(turn.from)).toFixed(1)}" height="${Hh}"><title>Turning point, ${mmss(turn.from)} to ${mmss(turn.to)}</title></rect>` : "") +
-        `<path d="${area}" class="a0" clip-path="url(#above)"/><path d="${area}" class="a1" clip-path="url(#below)"/>` +
+        rejuv + `<path d="${area}" class="a0" clip-path="url(#above)"/><path d="${area}" class="a1" clip-path="url(#below)"/>` +
         `<line class="zero" x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}"/><path d="${path}" class="ln"/>` +
         // won fights on the zero line, sized by the heroes that fell; a ring when an objective followed
         (A?.fights || []).filter((f) => f.winner != null).map((f) => `<circle class="fight f${f.winner}${f.took.length ? " took" : ""}" cx="${X((f.start + f.end) / 2).toFixed(1)}" cy="${Y(0)}" r="${(2.5 + Math.min(4, f.list.length) * 0.9).toFixed(1)}">` +
@@ -371,7 +381,7 @@ function objectivesCard(mi, A) {
     }).join("");
     const numbers = A?.objectives?.some((o) => o.alive);
     return card("Objectives",
-        `<div class="dl-strip small">${stat(lost[1], `${TEAMS[0]} took`)}${stat(lost[0], `${TEAMS[1]} took`)}${stat(boss.length, "Mid boss", boss.map((b) => `${TEAMS[teamOf(b.team_claimed)]} ${mmss(b.destroyed_time_s)}`).join(", "))}` +
+        `<div class="dl-strip small">${stat(lost[1], `${TEAMS[0]} took`)}${stat(lost[0], `${TEAMS[1]} took`)}${stat(boss.length, "Mid boss", boss.map((b) => `${TEAMS[claimer(b)]} ${mmss(b.destroyed_time_s)}`).join(", "))}` +
         (first ? stat(mmss(first.destroyed_time_s), "First objective", TEAMS[1 - teamOf(first.team)]) : "") + `</div>` +
         (log ? `<ol class="objlog">${log}</ol>` : ""), numbers ? help("objnums") : "", "objcard");
 
