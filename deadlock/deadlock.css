@@ -2428,7 +2428,7 @@ b.t1 {
 .dl-matchhead .board {
 
     display:grid;
-    grid-template-columns:1fr auto 1fr;
+    grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr);
     align-items:center;
     gap:20px;
     padding:18px 24px;
@@ -2510,6 +2510,55 @@ b.t1 {
 
     width:44px;
     height:44px;
+
+}
+
+
+/* phones: no room for both team names beside the clock */
+@media (max-width:520px) {
+
+    .dl-matchhead .board {
+
+        grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
+        gap:10px;
+        padding:14px;
+
+    }
+
+    /* the clock and rank above, the two teams side by side under it */
+    .board .mid {
+
+        grid-column:1 / -1;
+        order:-1;
+
+    }
+
+    .board span {
+
+        font-size:20px;
+        overflow-wrap:break-word;
+
+    }
+
+    .board b {
+
+        font-size:30px;
+
+    }
+
+    .board em {
+
+        font-size:12px;
+        letter-spacing:0.08em;
+
+    }
+
+    .board .mid img {
+
+        width:32px;
+        height:32px;
+
+    }
 
 }
 
@@ -3275,7 +3324,8 @@ img.art {
 .dl-tabs.ptabs a.on {
 
     background:none;
-    color:var(--accent2);
+    /* beats the filled tabs' dark text (!important there), which is unreadable without the fill */
+    color:var(--accent2) !important;
     border-bottom-color:var(--accent);
 
 }
@@ -3392,6 +3442,8 @@ img.art {
 .ptag.hero {
 
     background:var(--accent);
+    /* beats the hero-link colour (!important there), which puts light text on orange */
+    color:#1b1006 !important;
 
 }
 
@@ -4744,7 +4796,8 @@ svg.prank circle.l {
 }
 
 
-.prow {
+/* div.prow: a stat row on the player page (tr.prow is a scoreboard row, which must stay a table row) */
+div.prow {
 
     display:grid;
     grid-template-columns:150px minmax(0, 1fr) 140px;
@@ -4755,7 +4808,7 @@ svg.prank circle.l {
 }
 
 
-.prow .nm b {
+div.prow .nm b {
 
     display:block;
     font-family:var(--display);
@@ -4764,8 +4817,8 @@ svg.prank circle.l {
 }
 
 
-.prow .nm small,
-.prow .v small {
+div.prow .nm small,
+div.prow .v small {
 
     color:#4c443a;
     font-size:12px;
@@ -4773,14 +4826,14 @@ svg.prank circle.l {
 }
 
 
-.prow .v {
+div.prow .v {
 
     text-align:right;
 
 }
 
 
-.prow .v b {
+div.prow .v b {
 
     display:block;
     font-family:var(--display);
@@ -4803,6 +4856,21 @@ svg.prank circle.l {
     position:absolute;
     inset:0 auto 0 0;
     background:#8a7f6d;
+
+}
+
+
+/* the page's green and red are made for dark cards; on paper they need darker shades */
+.paper .up {
+
+    color:#23784a;
+
+}
+
+
+.paper .down {
+
+    color:#b2392b;
 
 }
 
@@ -4848,13 +4916,13 @@ svg.prank circle.l {
 
 @media (max-width:640px) {
 
-    .prow {
+    div.prow {
 
         grid-template-columns:minmax(0, 1fr) 110px;
 
     }
 
-    .prow .track {
+    div.prow .track {
 
         grid-column:1 / -1;
         grid-row:2;
@@ -5579,7 +5647,7 @@ svg.souls circle.fight.took {
 
 /* ------------------------------------------------------------ mistakes that repeat (player page) */
 
-.repeat {
+ol.repeat {
 
     margin:0;
     padding:0;
@@ -5588,7 +5656,7 @@ svg.souls circle.fight.took {
 }
 
 
-.repeat li {
+ol.repeat li {
 
     padding:10px 0;
     border-top:1px solid var(--line);
@@ -5596,14 +5664,14 @@ svg.souls circle.fight.took {
 }
 
 
-.repeat li:first-child {
+ol.repeat li:first-child {
 
     border-top:0;
 
 }
 
 
-.repeat .rt {
+ol.repeat .rt {
 
     display:flex;
     flex-wrap:wrap;
@@ -5613,7 +5681,7 @@ svg.souls circle.fight.took {
 }
 
 
-.repeat .rt b {
+ol.repeat .rt b {
 
     flex:1 1 12rem;
     min-width:0;
@@ -5621,8 +5689,8 @@ svg.souls circle.fight.took {
 }
 
 
-.repeat .rt .v,
-.repeat .rt .c {
+ol.repeat .rt .v,
+ol.repeat .rt .c {
 
     font-variant-numeric:tabular-nums;
     white-space:nowrap;
@@ -5630,14 +5698,14 @@ svg.souls circle.fight.took {
 }
 
 
-.repeat .rt .c {
+ol.repeat .rt .c {
 
     color:var(--down);
 
 }
 
 
-.repeat small {
+ol.repeat small {
 
     color:var(--dim);
     font-size:11px;
@@ -5645,7 +5713,7 @@ svg.souls circle.fight.took {
 }
 
 
-.repeat .rt .w {
+ol.repeat .rt .w {
 
     display:inline-flex;
     align-items:center;
@@ -5657,7 +5725,7 @@ svg.souls circle.fight.took {
 }
 
 
-.repeat .rt .w img {
+ol.repeat .rt .w img {
 
     width:20px;
     height:20px;
@@ -5666,7 +5734,7 @@ svg.souls circle.fight.took {
 }
 
 
-.repeat .bar {
+ol.repeat .bar {
 
     display:block;
     margin:6px 0 4px;
@@ -5674,7 +5742,7 @@ svg.souls circle.fight.took {
 }
 
 
-.repeat p {
+ol.repeat p {
 
     margin:0;
     color:var(--dim);
