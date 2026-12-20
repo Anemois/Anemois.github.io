@@ -28,6 +28,7 @@
 | Pro match database on the deadlock-data branch (8,674 matches, 17,522 player-games with items) | 2026-11-09 to 12-19 | 2026-12-20 (hour 3) | Real data: net worth minus owned items never below 0, median 4,093 at the end. |
 | tftbook knowledge base, team fighting and map sections (F2NKe, HERESY, Deathy n3EdDdPKed4) | Jan 2026 | 2026-12-20 (hour 4) | Second-hand, unattributed lines. Conversion ladder, push only after a won fight, no desperation fights from behind. |
 | Lomein: YouTube search | 2026 | 2026-12-20 (hour 4) | Only third-party uploads of his games ("Deadlock Pro Gameplay & Guides [Watch & Learn]", e.g. ZWYIJbg1T54, EaDAYwY5wT0) with no commentary: nothing to learn from text. Lessons from him would have to come from his match data (DLNS list). |
+| Pro database: Lomein's and Deathy's own games vs E6 players on the same hero | 2026-11-09 to 12-19 | 2026-12-20 (hour 4) | knowledge/top-players.md. Small per-hero samples; correlation only. |
 
 To read next (none reachable or not tried yet):
 - YouTube guides by Deathy, Average, Lomein: youtube.com is blocked from this sandbox (proxy 403,

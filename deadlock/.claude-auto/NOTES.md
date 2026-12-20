@@ -203,6 +203,9 @@ Done:
   Lomein: only gameplay uploads with no commentary exist; youtubesummary failed for
   N0nXHDbgTU4 and gRLlR4H4g1A (client error).
 
+- Lomein from his own games: knowledge/top-players.md (209 games in the pro database: same farm
+  as E6 players on his heroes, fewer deaths, defensive items sooner). Deathy's games too.
+
 Videos covered (add): F2NKe BrcJ9h4mulc and HERESY X9yhG5vKca4 team-fight parts (via tftbook).
 
 Not checked:
@@ -216,8 +219,8 @@ Next:
    then tune FIGHT_GAP, LEAD_FOR, farm thresholds on real games.
 2. With match_paths: "died ahead of the team" (nearest teammate distance at death) and split
    plans; deaths map on the match page.
-3. Learn from Lomein and other DLNS players through their own games in the pro database: item
-   timings, deaths per game, net worth curve vs E6 players (what top players do, from data).
+3. Done for Lomein and Deathy (knowledge/top-players.md). Next: other DLNS players with 100+
+   games, and whether low deaths at equal farm holds across all winning DLNS players.
 4. Done in hour 4 (rank-matched item timings). Still open: assumes item-stats accepts
    min/max_average_badge (other analytics endpoints do); check the next snapshot has
    general.item_times filled for every group.
