@@ -108,6 +108,7 @@ export const HELP = {
             "Farm: souls a minute against the typical player of the same hero at this rank and against your own team's median, whichever is lower, minus what deaths already explain, so nothing is counted twice.",
             "A structure that fell while you were dead shows what it gave the enemy team (Guardian 1,375, Walker 3,675, Base Guardian 1,000, Shrine 2,000, from the Deadlock wiki); that is the team's loss and is not added to yours.",
             "Item timing compares big items (3,000 souls and up) with their usual buy time on that hero; it has no soul cost of its own.",
+            "Unspent: at a death that counted, the souls held a minute earlier, minus every item owned at the death and the souls the death dropped, were already enough for the next item bought (1,600 souls and up). The souls aren't lost, so it has no soul cost.",
         ],
     },
     objnums: {

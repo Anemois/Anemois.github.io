@@ -93,3 +93,37 @@ map. OLD PATCH for numbers that the wiki changed later.
   Not official; the API has no role field, so the site can't judge farm by role.
 
 Not used yet: soul-share splits would let the site tell "shared a wave" from "missed it".
+
+## Spending: souls in hand add no power (hour 3, 2026-12-20)
+
+Sources, all read as written pages or AI summaries, not transcripts:
+- Wouks (Deadlock Academy, French, Eternus), "Le GUIDE ULTIME du LANING sur DEADLOCK (Eternus 2026)",
+  video FLzp9VJbCdM, date unknown (2026), via youtubesummary.com. Author per the summary only.
+- Dignitas, "How to Improve Your Farming in Deadlock", with Misclicked (Eternus 5), 2024-12-17.
+  OLD PATCH (4-lane map, old securing formula); principles only.
+- Deathy, "Deadlock Fundamentals: Efficiency", video n3EdDdPKed4, 2026-01-10, only through the
+  tftbook knowledge base, which credits points by section: author per point NOT confirmed.
+
+What they say:
+- Spend as you go: first buy after the first wave, again around 800 and 1,600 souls (Wouks).
+  Reset and buy before a fight, not after it (Deathy via tftbook; Dignitas).
+- A big step in power comes at 4,800 souls put into one shop category (Wouks). Not used yet:
+  needs the per-category bonus rule checked on the wiki.
+- Benchmark: a farming hero in the high teens of thousands of souls by 15:00 in an even game
+  (Deathy via tftbook). The site uses the hero's typical player at the match's rank instead,
+  which is better grounded.
+
+What the data says (checked by Claude on the data branch, 2026-12-20): in 17,522 pro player-games
+(Eternus 6 and DLNS, 2026-11-09 to 2026-12-19) net worth at the end minus the price of the items
+still owned was never below 0 (1st percentile 429, median 4,093). So net worth counts owned items
+at their shop price plus souls in hand, and "net worth minus owned items" measures souls not
+spent. A pro ending with ~4k unspent is normal (saving for a 6,400 item, game ending away from a
+shop), so a fixed "too many souls" line would flag good players.
+
+Used by: "Died with an item's souls unspent" (analysis.js `unspentAt`): at a death that counted
+(objective lost, picked off, lost fight), the souls held at the sample a minute or more before the
+death, minus every item owned at the death and the souls that death dropped, already covered the
+next item the player bought (1,600 and up). Comparing with the player's own next purchase avoids
+flagging someone saving for a bigger item. Every step can only make the number smaller, so it
+never overstates. No soul cost: the souls are not lost. Also used by the late-items rule, which
+now says whether the souls were already in hand at the usual buy time or went to other items.

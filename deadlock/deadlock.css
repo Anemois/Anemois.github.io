@@ -5559,6 +5559,24 @@ svg.souls rect.turn {
 }
 
 
+/* an item named inside a line of text, kept to the line's height */
+.mist .facts > .iico {
+
+    vertical-align:middle;
+    margin:0 2px;
+    padding:1px;
+
+}
+
+
+.mist .facts > .iico img {
+
+    width:18px;
+    height:18px;
+
+}
+
+
 .mist .better {
 
     padding-left:10px;

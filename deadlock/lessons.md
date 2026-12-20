@@ -151,7 +151,9 @@ is judged against both the hero's typical player and the player's own team, so a
 flag a whole team; nothing is costed twice. The player page's Analysis tab shows the same mistakes
 across recent games ("Mistakes that repeat"), each linking to the game where it cost the most. The
 Objectives card lists each objective with the heroes up on each side when it fell, and "What decided
-it" notes a Mid Boss the other team let go without a fight while not outnumbered.
+it" notes a Mid Boss the other team let go without a fight while not outnumbered. A death where the player
+already held the souls for their next item is flagged as "Died with an item's souls unspent" (no soul cost;
+the estimate only errs low), and late big items say whether the souls were in hand or went elsewhere.
 
 ## Checklist before handing over
 

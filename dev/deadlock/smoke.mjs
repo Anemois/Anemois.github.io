@@ -207,7 +207,7 @@ try {
     // heroes up when objectives fell: at 16:40 slot 11 (index 10) is still dead, slot 2 back up
     expect(A.objectives[0].alive?.join() === "6,5", `analysis: heroes up at the Walker are wrong ${A.objectives[0].alive}`);
     expect(A.freeBoss.length === 1 && A.freeBoss[0].by === 0 && A.freeBoss[0].alive.join() === "6,6", `analysis: the uncontested Mid Boss is not found ${JSON.stringify(A.freeBoss)}`);
-    const {decidedCard} = await import(pathToFileURL(path.join(site, "deadlock/matchreport.js")));
+    const {decidedCard, mistakesCard} = await import(pathToFileURL(path.join(site, "deadlock/matchreport.js")));
     expect(/Archmother<\/span> let <span class="t0">Hidden King<\/span> take the Mid Boss at 23:20/.test(decidedCard(A)), "analysis: the uncontested Mid Boss is not on the match page");
     const fought = analyseMatch({...made, mid_boss: [{team_claimed: 0, destroyed_time_s: 1490}]});
     expect(!fought.freeBoss.length, "analysis: a Mid Boss with a fight around it counts as let go");
@@ -231,6 +231,34 @@ try {
         stats: p.stats.map((s) => ({...s, net_worth: s.net_worth * (s.time_stamp_s > 540 ? 0.6 : 1), gold_neutral_creep: Math.min(s.gold_neutral_creep, 540 * 3)}))})};
     const farm = analyseMatch(poor, {dists: rich}).players.find((x) => x.slot === 12).mistakes.find((m) => m.key === "farm");
     expect(farm && /jungle camps/.test(farm.better) && farm.cost > 0, "analysis: a player who stopped farming the jungle is not flagged");
+    // unspent souls: slot 8 dies at 15:50 (before the Walker fell). A minute earlier (the 12:00
+    // sample) it held more than an 800 item plus the next item it bought, after the souls dropped
+    const s8 = made.players[7], nw720 = s8.stats.find((x) => x.time_stamp_s === 720).net_worth;
+    const price = {1: 800};
+    const cost = (id) => price[id] ?? null;
+    const buys = (next) => ({...made, players: made.players.map((p) => p === s8 ? {...p, items: [{item_id: 1, game_time_s: 100}, {item_id: 2, game_time_s: 1100}, {item_id: 3, game_time_s: 940}].slice(0, next)} : p)});
+    price[2] = Math.floor(nw720 - 800 - 200) - 10;
+    const un = (m) => m.players.find((x) => x.slot === 8).mistakes.find((k) => k.key === "unspent");
+    const u1 = un(analyseMatch(buys(2), {itemCost: cost}));
+    expect(u1 && u1.list.length === 1 && u1.list[0].item === 2 && Math.abs(u1.list[0].souls - (nw720 - 1000)) < 1 && u1.cost == null, `analysis: dying with the next item's souls unspent is not found ${JSON.stringify(u1)}`);
+    price[2] = Math.floor(nw720 - 800 - 200) + 10;
+    expect(!un(analyseMatch(buys(2), {itemCost: cost})), "analysis: souls short of the next item count as unspent");
+    // an item bought after the sample but before the death was spent, not unspent
+    price[2] = Math.floor(nw720 - 800 - 200) - 10; price[3] = 1600;
+    expect(!un(analyseMatch(buys(3), {itemCost: cost})), "analysis: an item bought just before the death is not subtracted");
+    // no item bought after the death: nothing to point at
+    expect(!un(analyseMatch(buys(1), {itemCost: cost})), "analysis: unspent souls flagged with no later purchase");
+    // a death in a won fight never counts, souls or not
+    expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 2 ? {...p, items: [{item_id: 2, game_time_s: 1700}]} : p)}, {itemCost: () => 1600}).players.find((x) => x.slot === 2).mistakes.some((m) => m.key === "unspent"), "analysis: a death in a won fight counts as unspent");
+    expect(/15:50: [\d.,k]+ unspent/.test(mistakesCard(analyseMatch(buys(2), {itemCost: cost}), {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: unspent souls are not on the match page");
+    // late big items with farm on par: either the souls waited (held by the usual time) or went to
+    // other items first. Slot 3 has no other mistake in this match.
+    const clean = A.players.find((x) => x.slot === 3);
+    expect(clean && !clean.mistakes.length, "analysis: slot 3 is expected to play a clean game");
+    const lateBuys = (extra) => analyseMatch({...made, players: made.players.map((p) => p.player_slot === 3 ? {...p, items: [{item_id: 10, game_time_s: 1500}, {item_id: 11, game_time_s: 1600}, ...extra]} : p)},
+        {itemCost: (id) => (id >= 10 ? 3200 : 1600), itemTime: (h, id) => (id === 10 ? 1000 : id === 11 ? 1100 : null)}).players.find((x) => x.slot === 3).mistakes.find((m) => m.key === "items");
+    const waited = lateBuys([]), spent = lateBuys(Array.from({length: 8}, (_, k) => ({item_id: 20 + k, game_time_s: 300 + k * 60})));
+    expect(waited && /already held the souls/.test(waited.better) && spent && /other items first/.test(spent.better), `analysis: late items don't tell waiting souls from other buys ${waited?.better} / ${spent?.better}`);
     // the same reading over a player's recent lobbies: slot 7's lone death comes back every game
     const {recurring} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
     const lob = made.players.map((p) => ({...p, account_id: 500 + p.player_slot, death_details: JSON.parse(JSON.stringify(p.death_details))}));

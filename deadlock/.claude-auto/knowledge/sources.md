@@ -20,11 +20,18 @@
 | deadlock.wiki Soul | stored copy 2026-12-19 | 2026-12-20 (hour 2) | Guardian 1,375 (site corrected from 1,250); Mid Boss 1,500 +25/min conflicts with GuidesFactory. |
 | ItzMaze, Deadlock Positions 1-6, GuidesFactory | 2026-11-08 | 2026-12-20 (hour 2) | Soul sharing, catch-up souls, positions. Pre City Never Sleeps numbers. |
 
+| Wouks (Deadlock Academy), Le GUIDE ULTIME du LANING (Eternus 2026), video FLzp9VJbCdM | 2026, day unknown | 2026-12-20 (hour 3) | Via youtubesummary.com. Lane timers, spend at 800/1,600, 4,800 category spike. Its 60/40 orb split conflicts with the wiki's 50/50: use the wiki. |
+| Guides Factory, Deadlock Farming Guide 2026 (ItzMaze, from AndrewChicken 2026-10-02) | 2026-10-20, upd. 11-24 | 2026-12-20 (hour 3) | Camp/crate times and values, a camp with one left alive never respawns. |
+| Dignitas farming article (Misclicked) re-read for spending | 2024-12-17 | 2026-12-20 (hour 3) | OLD PATCH. Spend as you go, waves before camps. |
+| tftbook knowledge base: Deathy Fundamentals: Efficiency (n3EdDdPKed4, 2026-01-10), HERESY laning (X9yhG5vKca4), F2NKe (BrcJ9h4mulc) | Jan 2026 | 2026-12-20 (hour 3) | Second-hand; author per point not confirmed. Phase priorities, 15:00 benchmark. |
+| deadlock.wiki Comeback, Mid Boss | Dec 2026 | 2026-12-20 (hour 3) | Comeback up to +28.5%; Mid Boss respawn 7/6/5 min; Rejuvenator value conflicts with the Soul page. |
+| Pro match database on the deadlock-data branch (8,674 matches, 17,522 player-games with items) | 2026-11-09 to 12-19 | 2026-12-20 (hour 3) | Real data: net worth minus owned items never below 0, median 4,093 at the end. |
+
 To read next (none reachable or not tried yet):
 - YouTube guides by Deathy, Average, Lomein: youtube.com is blocked from this sandbox (proxy 403,
   so youtube-transcript-api can't reach it). Summary sites work through web fetch:
   youtubesummary.com/summary/<video id> and lunanotes.io/summary/<slug> (recapio closed
-  2026-12-01). Still to find: anything by Average (AverageJonas) and Lomein; Metro part 1
+  2026-12-01). Still to find: anything by Average (AverageJonas) and Lomein (hour 3: nothing reachable; Lomein has only a pro profile, NA, Melee Creeps; AverageJonas only builds). Unread leads: Wouks farming guide N0nXHDbgTU4, nmtTj82XSR4, cvj2B44dt10, Metro? sY0iicBlgcs (chapters only), NYX-7SqTlX4, gRLlR4H4g1A (no summaries); Metro part 1
   ("be the richest person on the team", only on the closed recapio).
 - deadlocklabs.gg match pages themselves (need a real match id from the snapshot).
 - deadlock-api.com: blocked from this sandbox (proxy 403). Ask whether it can be allowed, so

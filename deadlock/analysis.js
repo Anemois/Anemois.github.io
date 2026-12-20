@@ -11,6 +11,8 @@ export const LEAD_HELD = 4000; // a lead this big ...
 const LEAD_FOR = 300; // ... held this long without taking an objective is a lead not used
 const BOSS_FIGHT = [40, 10]; // a death this many seconds before or after a Mid Boss kill means it was fought over
 const TRADE = 60; // an objective the other team took this close to a Mid Boss kill makes it a trade
+const HELD_FOR = 60; // souls counted as unspent at a death were already held this long before it
+const NEXT_MIN = 1600; // the next purchase that counts for "unspent": tier 2 and up, not a cheap add-on
 export const SURE = { sure: "Sure", likely: "Likely", maybe: "Possible" };
 
 const teamOf = (t) => (t === 1 || t === "Team1" || t === "k_ECitadelLobbyTeam_Team1" ? 1 : 0);
@@ -70,6 +72,29 @@ export function valueAt(stats, t, key = "net_worth") {
 
     }
     return prev[key] || 0;
+
+}
+
+
+// Souls a player held but had not spent at time t: net worth at the last sample at or before
+// t - lag, minus the cost of the items owned at t. Net worth counts owned items at their price plus
+// the souls in hand (in 17,500 pro games on the data branch, net worth minus owned items was never
+// below zero at the end). Reading the sample before t and the items at t can only make the
+// number smaller, so it never overstates. null when there is no sample that early or no prices.
+export function unspentAt(p, t, itemCost, lag = 0) {
+
+    const at = (p.stats || []).filter((s) => s.time_stamp_s <= t - lag).pop();
+    if(!at)
+        return null;
+    let owned = 0;
+    for(const x of p.items || []) {
+
+        const c = itemCost(x.item_id);
+        if(c && (x.game_time_s || 0) <= t && !(x.sold_time_s && x.sold_time_s <= t))
+            owned += c;
+
+    }
+    return (at.net_worth || 0) - owned;
 
 }
 
@@ -375,6 +400,28 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
             better: `Your side lost ${kinds.fight.length > 1 ? "these fights" : "this fight"} by two or more heroes. Take fights when you have the numbers, the items or an objective to play around, and leave early when one turns against you.`,
         });
 
+    // ---- souls unspent at deaths that mattered: the player already held, for a minute or more, the
+    // souls for the next item they went on to buy, and died without it (Wouks and Dignitas: spend as
+    // you go; Deathy: reset and buy before the next fight). The souls aren't lost, so no soul cost.
+    const counted = [...kinds.objective, ...kinds.alone, ...kinds.fight].sort((a, b) => a.t - b.t);
+    const unspent = [];
+    for(const d of counted) {
+
+        const next = (p.items || []).filter((x) => x.game_time_s > d.t && (itemCost(x.item_id) || 0) >= NEXT_MIN).sort((a, b) => a.game_time_s - b.game_time_s)[0];
+        const held = unspentAt(p, d.t, itemCost, HELD_FOR);
+        // the souls this death dropped may not have been spendable, so they don't count
+        const free = held == null ? null : held - d.drop;
+        if(next && free != null && free >= itemCost(next.item_id))
+            unspent.push({ t: d.t, souls: free, item: next.item_id, bought: next.game_time_s });
+
+    }
+    if(unspent.length)
+        out.push({
+            key: "unspent", cost: null, sure: "likely", n: unspent.length, list: unspent,
+            title: unspent.length > 1 ? `Died ${unspent.length} times with an item's souls unspent` : `Died with ${Math.round(Math.max(...unspent.map((x) => x.souls)) / 100) / 10}k souls unspent`,
+            better: "You already had the souls for your next item and fought without it. Stop at a shop before you join a fight or go into enemy ground; unspent souls add no power.",
+        });
+
     // ---- lane: souls at 9:00 against the enemy heroes in the same lane
     const foes = players.filter((x) => x.team !== p.team && x.assigned_lane === p.assigned_lane && p.assigned_lane != null);
     if(!brawl && foes.length && dur > LANE_END + 60) {
@@ -442,9 +489,12 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
             out.push({
                 key: "items", cost: null, sure: "maybe", delay: mid, items: late,
                 title: `Big items ${Math.round(mid / 60)} min later than usual`,
-                better: out.some((m) => m.key === "farm" || m.key.startsWith("dead") || m.key === "picked")
+                better: out.some((m) => m.key === "farm" || m.key.startsWith("dead") || m.key === "picked" || m.key === "lost-fights" || m.key === "lane")
                     ? "The late items follow from the souls above. Fix those and the timings come with them."
-                    : "Your farm was fine, so the souls waited unspent. Buy on the way to the next fight rather than after it.",
+                    // at an item's usual time, did the player already hold its price unspent?
+                    : late.some((x) => (unspentAt(p, x.usual, itemCost) ?? -Infinity) >= itemCost(x.id))
+                        ? "Your farm was on par, and by the usual time you already held the souls. Buy on the way to the next fight rather than after it."
+                        : "Your farm was on par, but the souls went to other items first. If one of these is your power spike, buy it before the extras.",
             });
 
     }

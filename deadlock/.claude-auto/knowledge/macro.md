@@ -160,3 +160,30 @@ patches after 2026-10-19).
 
 Used by: the "Mid Boss let go" note's wording (Rejuvenator lives). Not used yet: Urn and Rift are
 not in the match data as far as known.
+
+## Timers and priorities, late 2026 (hour 3, 2026-12-20)
+
+Sources: Wouks laning guide (above, in economy.md); Guides Factory "Deadlock Farming Guide 2026"
+(ItzMaze, from AndrewChicken's video of 2026-10-02; page updated 2026-11-24, City Never Sleeps
+patch); Deathy "Fundamentals: Efficiency" via tftbook (author per point unconfirmed); deadlock.wiki
+Soul, Comeback and Mid Boss pages (read 2026-12-20). Check numbers on the wiki before a rule
+uses them: the 2026-11-26 to 11-29 patches changed many.
+
+- Lane: waves every 30 s; small camps and crates from 2:00, bridge buffs at 5:00, Sinner's
+  Sacrifice and large camps at 8:00, Mid Boss, Urn and end of laning near 10:00 (Wouks). Medium
+  camps: Wouks says 6:00, Guides Factory 5:00. CONFLICT, unresolved.
+- Roam in lane only to help another lane, missing one or two waves at most, about a minute round
+  trip (Wouks). Behind: clear waves and don't die. Ahead: push and take enemy camps.
+- A camp's respawn starts only when its last enemy dies: a camp left with one alive never comes
+  back (Guides Factory). The API has no camp data, so the site can't check this.
+- Priorities by phase (Deathy via tftbook): before 8:00 waves first; 8-15 waves, then Urn if
+  favourable, Sinner's and vaults; 15-25 waves first, then turn won fights into Urn, Walker or Mid
+  Boss; after 25 one good fight turned into Mid Boss or base.
+- Comeback (wiki): the trailing team gets up to +28.5% on troopers, camps and objectives at a 20%
+  net-worth gap (first 3k ignored). A raw soul lead overstates how far ahead a team really is;
+  keep that in mind before calling a lead "thrown".
+- Mid Boss (wiki, 2026-11-26): respawns 7 min after the first kill, 6 after the second, 5 after
+  later ones. Don't die when it is up or about to be (wiki Strategy). The Soul and Mid Boss pages
+  disagree on the Rejuvenator crystal's souls (500 vs 1,500, +9/min); the site shows neither.
+- Dignitas (OLD PATCH): push waves before camps, because trooper souls are secured and camp souls
+  are not; steal an enemy camp right after clearing your own camp and the wave.

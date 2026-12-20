@@ -125,3 +125,46 @@ Next:
 4. Use soul-share splits to separate "shared a wave" from "missed it" in the lane check.
 5. Real data: ask Anemois for one saved match metadata JSON to tune thresholds, if the API stays
    blocked.
+
+## 2026-12-20, hour 3 (16:11 UTC)
+
+Done:
+- Real data found: the deadlock-data branch holds the pro match database (8,674 Eternus 6 / DLNS
+  matches, 2026-11-09 to 12-19; per player hero, K/D/A, end net worth, rank, item buys with times
+  and sells, no timelines). Read with `decodeWeek` from deadlock/store.js after
+  `git fetch origin deadlock-data`. Used it to check what net worth means: net worth minus owned
+  items was never below 0 in 17,522 player-games (median 4,093 at the end), so it measures souls
+  in hand.
+- New mistake "Died with an item's souls unspent" (analysis.js `unspentAt`, match page facts, the
+  repeat list on the player page, "?" mistakes popup). At deaths that counted, souls held a minute
+  earlier minus owned items and the souls dropped already covered the next item bought (1,600+).
+  Every estimate step only lowers the number. No soul cost. Likely tag.
+- Late-items rule no longer claims "the souls waited unspent" without evidence: it now checks
+  whether the player held each item's price at its usual time ("already held the souls") or
+  spent on other items first. Any death, lane or farm mistake still points back to those.
+- Inline item icon in a facts line is text height (`.mist .facts > .iico`).
+- Smoke: unspent found / not when short / not when an item was bought just before / not without
+  a later buy / not in a won fight / shown on the page; late items tell the two causes apart.
+- Browser check passed (all pages x 4 widths). The mock never produces an unspent case, so I
+  also rendered the card alone at 390 and 1024 px: no overflow, icon on the line.
+- Pro guides: Wouks laning (Eternus, French), Guides Factory farming guide, Deathy efficiency
+  (second-hand), wiki Comeback and Mid Boss. Knowledge: economy.md "Spending", macro.md
+  "Timers and priorities, late 2026", sources.md.
+
+Videos covered (add to the list above): Wouks FLzp9VJbCdM; Deathy n3EdDdPKed4 (via tftbook);
+HERESY X9yhG5vKca4 and F2NKe BrcJ9h4mulc (via tftbook, little used).
+
+Not checked:
+- Whether metadata `items` lists a component that an upgrade consumed as sold. If not, owned items
+  are overcounted and "unspent" undercounted: safe direction, but it may miss cases.
+- Lobby rows on the player page carry no sell times, so the repeat list undercounts unspent too.
+- Lomein and Average: still no guide text anywhere reachable.
+
+Next:
+1. Use the pro database for item timing baselines by hero from real pro games (buy-time
+   percentiles), so "Big items later than usual" can say how far into the pro spread a buy fell.
+2. Comeback bonus: when calling a lead "not used" or a game "thrown", compare net-worth gap in %
+   (wiki: bonus grows to +28.5% at a 20% gap) rather than a flat 4k.
+3. Failed Walker push (3+ deaths near a lost fight with nothing taken), base siege rules.
+4. Wouks farming guide (N0nXHDbgTU4) if a summary appears; ask Anemois for transcripts of
+   Lomein / Average videos if they want those specifically.
