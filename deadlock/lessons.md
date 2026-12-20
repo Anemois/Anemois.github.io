@@ -147,7 +147,8 @@ option and a Sure / Likely / Possible tag. Rules and their sources are in
 `deadlock/.claude-auto/knowledge/`. Every claim on the page must follow from the match data:
 a death is "picked off" only when no other hero died within 20 s and the team took nothing; farm
 is judged against both the hero's typical player and the player's own team, so a lost game doesn't
-flag a whole team; nothing is costed twice.
+flag a whole team; nothing is costed twice. The player page's Analysis tab shows the same mistakes
+across recent games ("Mistakes that repeat"), each linking to the game where it cost the most.
 
 ## Checklist before handing over
 

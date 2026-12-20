@@ -75,7 +75,7 @@ const DETAIL_FIELDS = `match_id hero_id start_time duration_s game_mode match_mo
     max_gold_neutral_creep_orbs max_gold_boss max_gold_boss_orb max_gold_treasure max_gold_denied max_gold_death_loss max_gold_assists
     death_details slot_hero_ids upgrades { item_id game_time_s }`;
 const LOBBY_FIELDS = `match_id account_id team hero_id assigned_lane duration_s kills deaths assists net_worth last_hits
-    max_player_damage max_boss_damage max_player_healing
+    player_slot death_details max_player_damage max_boss_damage max_player_healing
     stats { time_stamp_s net_worth kills deaths assists creep_kills }`;
 
 
@@ -91,7 +91,7 @@ async function loadDetail(api, id) {
 
         const q = await api.gql(`{ match_players(where: {match_id: {in: ${literal(ids)}}}, limit: ${ids.length * 12}) { ${LOBBY_FIELDS} } }`).catch(() => ({}));
         for(const p of q.match_players || [])
-            (lobbies[p.match_id] ||= []).push(p);
+            (lobbies[p.match_id] ||= []).push({ ...p, death_details: parseJson(p.death_details) });
 
     }
     return { rows, lobbies };

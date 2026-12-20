@@ -110,6 +110,11 @@ export const HELP = {
             "Item timing compares big items (3,000 souls and up) with their usual buy time on that hero; it has no soul cost of its own.",
         ],
     },
+    repeat: {
+        title: "Mistakes that repeat",
+        text: "The match analysis run over your newest games that have every player's timeline: how many games each kind of mistake shows up in, and the souls a game it cost. These games have no objective data and no record of souls dropped, so deaths before an objective don't appear here and the costs count only the farm missed while dead or behind.",
+        instead: "The date on each row is the game where that mistake cost the most; it leads to that match's full analysis.",
+    },
     vsavg: {
         title: "\u201cvs avg\u201d",
         text: "Each number compares with the average player on the same heroes at the same rank this week, so a hard hero or a high rank doesn't make the player look worse.",

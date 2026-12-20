@@ -217,6 +217,13 @@ try {
         stats: p.stats.map((s) => ({...s, net_worth: s.net_worth * (s.time_stamp_s > 540 ? 0.6 : 1), gold_neutral_creep: Math.min(s.gold_neutral_creep, 540 * 3)}))})};
     const farm = analyseMatch(poor, {dists: rich}).players.find((x) => x.slot === 12).mistakes.find((m) => m.key === "farm");
     expect(farm && /jungle camps/.test(farm.better) && farm.cost > 0, "analysis: a player who stopped farming the jungle is not flagged");
+    // the same reading over a player's recent lobbies: slot 7's lone death comes back every game
+    const {recurring} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+    const lob = made.players.map((p) => ({...p, account_id: 500 + p.player_slot, death_details: JSON.parse(JSON.stringify(p.death_details))}));
+    const R = recurring([1, 2, 3, 4, 5].map((i) => ({match_id: i, team: "Team1", won: false, duration_s: 1800, start_time: 1000 + i, hero_id: 7, upgrades: []})),
+        Object.fromEntries([1, 2, 3, 4, 5].map((i) => [i, lob])), 507);
+    const picks = R.list.find((k) => k.key === "picked");
+    expect(R.games === 5 && picks?.games === 5 && picks.perGame === 1 && picks.worst?.match_id, `analysis: repeating mistakes are miscounted ${JSON.stringify(R.list.map((k) => [k.key, k.games]))}`);
     expect(respawnAt(1200) === 38 && respawnAt(4000) === 90 && objectiveName(5) === "Walker" && objectiveName("k_eCitadelTeamObjective_Tier1_Lane3") === "Guardian", "analysis: respawn table or objective names are wrong");
 
     expect((await page("#/players?q=76561199010232691")).out?.redirect === "#/player/1049966963", "players: a SteamID64 does not open the player");
@@ -228,7 +235,7 @@ try {
         heroes: [[/class="hcard"/, "hero rows"], [/vs your average/, "hero vs your average"], [/Hero pool/, "hero pool"]],
         performance: [[/(Top|Bottom) \d+%/, "percentiles"], [/Patch by patch/, "patch by patch"], [/When it works/, "game length"]],
         laning: [[/Lane score/, "lane score"], [/class="lanecard l1"/, "lanes"], [/lane opponents/, "lane opponents"]],
-        analysis: [[/Your biggest lever/, "biggest lever"], [/Your nightmare/, "nightmare"], [/Thrown \/ turned/, "thrown and turned"]],
+        analysis: [[/Your biggest lever/, "biggest lever"], [/Your nightmare/, "nightmare"], [/Thrown \/ turned/, "thrown and turned"], [/Mistakes that repeat/, "repeating mistakes"], [/class="w" href="#\/match\/\d+\?p=1049966963"/, "repeating mistakes linking their worst game"]],
         economy: [[/Where your souls come from/, "soul sources"], [/Lane troopers/, "lane troopers"], [/Souls by hero/, "souls by hero"]],
     };
     for(const [tab, checks] of Object.entries(tabsWant)) {

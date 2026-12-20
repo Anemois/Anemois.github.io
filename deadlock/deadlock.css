@@ -5575,3 +5575,110 @@ svg.souls circle.fight.took {
     stroke:var(--text);
 
 }
+
+
+/* ------------------------------------------------------------ mistakes that repeat (player page) */
+
+.repeat {
+
+    margin:0;
+    padding:0;
+    list-style:none;
+
+}
+
+
+.repeat li {
+
+    padding:10px 0;
+    border-top:1px solid var(--line);
+
+}
+
+
+.repeat li:first-child {
+
+    border-top:0;
+
+}
+
+
+.repeat .rt {
+
+    display:flex;
+    flex-wrap:wrap;
+    align-items:baseline;
+    gap:4px 16px;
+
+}
+
+
+.repeat .rt b {
+
+    flex:1 1 12rem;
+    min-width:0;
+
+}
+
+
+.repeat .rt .v,
+.repeat .rt .c {
+
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+
+}
+
+
+.repeat .rt .c {
+
+    color:var(--down);
+
+}
+
+
+.repeat small {
+
+    color:var(--dim);
+    font-size:11px;
+
+}
+
+
+.repeat .rt .w {
+
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    color:var(--dim);
+    font-size:12px;
+    white-space:nowrap;
+
+}
+
+
+.repeat .rt .w img {
+
+    width:20px;
+    height:20px;
+    border-radius:3px;
+
+}
+
+
+.repeat .bar {
+
+    display:block;
+    margin:6px 0 4px;
+
+}
+
+
+.repeat p {
+
+    margin:0;
+    color:var(--dim);
+    font-size:13px;
+    line-height:1.45;
+
+}

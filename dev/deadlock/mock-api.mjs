@@ -82,15 +82,16 @@ function graphql({ query }) {
         death_details: Array.from({ length: p.deaths }, (_, k) => ({ game_time_s: 200 + k * 250, killer_player_slot: ((j + 6 + k) % 12) + 1 })),
         slot_hero_ids: [0, ...m.players.map((x) => x.hero_id)],
         stats: [180, 360, 540, 720, 1200, 1800].map((t) => ({ time_stamp_s: t, net_worth: t * (8 + (p.match_id + p.hero_id) % 5) * (p.won ? 1.2 : 1), kills: 1, deaths: 1, assists: 1, creep_kills: t / 12 })) });
+    // the lobby query asks for stats (and death_details too), the player's own rows only for death_details
+    if(query.includes("stats {")) {
+        const ids = new Set(variables.ids);
+        const rows = MATCHES.filter((m) => ids.has(m.match_id)).flatMap((m) => m.players.map((p, j) => full(m, p, j)));
+        return { data: { match_players: rows } };
+    }
     if(query.includes("death_details")) {
         const id = variables.w.account_id?.eq;
         const rows = MATCHES.filter((m) => m.players.some((p) => p.account_id === id)).reverse().slice(0, variables.n)
             .map((m) => { const j = m.players.findIndex((p) => p.account_id === id); const r = full(m, m.players[j], j); delete r.stats; return r; });
-        return { data: { match_players: rows } };
-    }
-    if(query.includes("stats {")) {
-        const ids = new Set(variables.ids);
-        const rows = MATCHES.filter((m) => ids.has(m.match_id)).flatMap((m) => m.players.map((p, j) => full(m, p, j)));
         return { data: { match_players: rows } };
     }
     if(query.includes("match_players(")) {

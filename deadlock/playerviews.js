@@ -1,7 +1,8 @@
 // The tabs of a player's page. Each takes the loaded and analysed player (see player.js) and
 // returns HTML. Every number sits next to what a typical player of the same hero does.
-import { esc, pct, num, short, mmss, day, href, img, rankImg, rankName, tone, card, empty, sortTable, LANES } from "./ui.js";
-import { lanes, deathsAndSwings, economy, verdict, avg } from "./playerstats.js";
+import { esc, pct, num, short, mmss, day, href, img, rankImg, rankName, tone, card, empty, sortTable, help, LANES } from "./ui.js";
+import { lanes, deathsAndSwings, economy, verdict, avg, isBrawl } from "./playerstats.js";
+import { recurring } from "./analysis.js";
 
 
 const r0 = (x) => (x == null || !isFinite(x) ? "–" : String(Math.round(x)));
@@ -414,7 +415,7 @@ export async function laningTab({ L, A }) {
 
 // ------------------------------------------------------------ analysis
 
-export async function analysisTab({ S, L, A }) {
+export async function analysisTab({ S, L, A, P, rows, id }) {
 
     const items = S.general.hero_items || {};
     const typicalTime = (hero, item) => items[hero]?.find((x) => x[0] === item)?.[3] ?? null;
@@ -436,7 +437,40 @@ export async function analysisTab({ S, L, A }) {
         D.itemDiff != null ? callout(D.itemDiff <= 0 ? "good" : "bad", "Item timing", `Items ${dec(Math.abs(D.itemDiff) / 60)} min ${D.itemDiff <= 0 ? "earlier" : "later"} than typical on the same hero`, 50 - Math.max(-50, Math.min(50, D.itemDiff / 6)), D.itemDiff <= 0 ? "▲" : "▼") : "",
         callout("hero", "Deadliest stretch", deadliest(D), null, "⌚"),
     ]);
-    return top + `<div class="dl-cols even">${deathTimes(D)}${killersCard(L, A)}</div>`;
+    return top + repeatCard(L, S, P, rows, id) + `<div class="dl-cols even">${deathTimes(D)}${killersCard(L, A)}</div>`;
+
+}
+
+
+// The match analysis run over the newest games with full lobby data: the mistakes that come back.
+const REPEAT = {
+    "picked": ["Picked off", "Farm the side of the map your team holds; leave enemy jungle when they go missing."],
+    "lost-fights": ["Died in lost fights", "Take fights with the numbers, items or an objective on your side; leave early when one turns."],
+    "lane": ["Behind in lane at 9:00", "Last-hit and deny first; trade only when it costs the enemy a wave."],
+    "farm": ["Farmed less than your team", "Push the wave, then clear the nearest camp before the next one arrives."],
+    "items": ["Big items late", "Buy on the way to the next fight, not after it."],
+    "dead-objective": ["Dead when an objective fell", "Back off before the enemy's push reaches the objective."],
+};
+
+
+function repeatCard(L, S, P, rows, id) {
+
+    const items = S.general.hero_items || {};
+    const R = recurring(rows, P.lobbies || {}, Number(id), {
+        itemCost: (item) => S.assets.items[item]?.cost ?? null,
+        itemTime: (hero, item) => items[hero]?.find((x) => x[0] === item)?.[3] || null,
+        brawlOf: isBrawl,
+        distsOf: (brawl) => (brawl ? P.brawl : P.dists),
+    });
+    const list = R.list.filter((k) => REPEAT[k.key] && k.games >= 2);
+    if(R.games < 5 || !list.length)
+        return "";
+    const rowsHtml = list.slice(0, 5).map((k) => `<li><div class="rt"><b>${esc(REPEAT[k.key][0])}</b>` +
+        `<span class="v">${k.games}<small> of ${R.games} games</small></span>` +
+        (k.costPerGame >= 50 ? `<span class="c">≈${short(Math.round(k.costPerGame / 50) * 50)}<small> souls a game</small></span>` : "") +
+        (k.worst ? `<a class="w" href="${href("match/" + k.worst.match_id, { p: id })}">${img(L.H(k.worst.hero_id).icon, "")}${esc(day(k.worst.start_time))}</a>` : "") + `</div>` +
+        `<span class="bar"><i style="width:${(k.share * 100).toFixed(0)}%"></i></span><p>${esc(REPEAT[k.key][1])}</p></li>`).join("");
+    return card(`Mistakes that repeat <small>last ${R.games} games</small>`, `<ol class="repeat">${rowsHtml}</ol>`, help("repeat"), "repeat");
 
 }
 

@@ -22,6 +22,14 @@ Done:
   - Each mistake has a Sure / Likely / Possible tag and a better option; method in the "?"
     popups `turn` and `mistakes` (caveats.js).
   - Player page match links now carry `?p=<account>`, which opens that player's row.
+- Player page, Analysis tab: "Mistakes that repeat" runs the same analysis over the newest
+  games with all twelve timelines (the lobbies the page already loads; the lobby query now also
+  asks for player_slot and death_details). Shows in how many games each kind of mistake came
+  back, the souls a game, and a link to the game where it cost most (opens that player's row).
+  Lobby rows have no objectives and no souls-dropped, so "dead when an objective fell" can't
+  show there and costs are farm-missed only (said in the "?" popup).
+- Mock API: the lobby query was answered as the player's own rows once it asked for
+  death_details; the mock now checks for the lobby query first.
 - Smoke test: a hand-made match with a known story checks the turning point, picks, deaths
   before an objective, lost fights, won fights not counted, lane cost, farm vs team, respawn
   table and objective names. The mock API's match metadata now has death_details.

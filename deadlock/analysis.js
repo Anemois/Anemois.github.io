@@ -428,3 +428,53 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     };
 
 }
+
+
+// The same reading over a player's recent games, from the lobbies the player page loads: which
+// mistakes come back. Lobby rows carry less than a match's metadata (no objectives, no souls
+// dropped, no soul sources), so this counts how often each kind happens, with the farm it cost.
+// rows: the player's own detail rows; lobbies: {match_id: [all twelve players' rows]}; opts as for
+// analyseMatch, plus brawlOf(row) and distsOf(brawl) to pick the typical players per game.
+export function recurring(rows, lobbies, accountId, opts = {}) {
+
+    const per = {};
+    let games = 0;
+    for(const r of rows) {
+
+        const lobby = lobbies[r.match_id];
+        if(!lobby || lobby.length < 10 || !lobby.every((x) => x.player_slot != null))
+            continue;
+        const mine = teamOf(r.team);
+        const mi = {
+            duration_s: r.duration_s,
+            winning_team: r.won ? mine : 1 - mine,
+            players: lobby.map((x) => ({
+                player_slot: x.player_slot, account_id: x.account_id, team: x.team, hero_id: x.hero_id, assigned_lane: x.assigned_lane, net_worth: x.net_worth,
+                stats: (x.stats || []).slice().sort((a, b) => a.time_stamp_s - b.time_stamp_s), death_details: x.death_details,
+                // only the player's own row has purchases
+                items: Number(x.account_id) === Number(accountId) ? r.upgrades : [],
+            })),
+        };
+        const brawl = !!opts.brawlOf?.(r);
+        const A = analyseMatch(mi, { ...opts, brawl, dists: opts.distsOf ? opts.distsOf(brawl) : opts.dists });
+        const me = A?.players.find((p) => Number(p.account_id) === Number(accountId));
+        if(!me)
+            continue;
+        games++;
+        for(const m of me.mistakes) {
+
+            const k = (per[m.key] ||= { key: m.key, games: 0, n: 0, cost: 0, worst: null });
+            k.games++;
+            k.n += m.n || 1;
+            k.cost += m.cost || 0;
+            if(m.cost != null && (!k.worst || m.cost > k.worst.cost))
+                k.worst = { match_id: r.match_id, start_time: r.start_time, hero_id: r.hero_id, cost: m.cost };
+
+        }
+
+    }
+    const list = Object.values(per).map((k) => ({ ...k, share: k.games / games, perGame: k.n / games, costPerGame: k.cost / games }))
+        .sort((a, b) => b.costPerGame - a.costPerGame || b.share - a.share);
+    return { games, list };
+
+}
