@@ -224,3 +224,44 @@ Next:
 4. Done in hour 4 (rank-matched item timings). Still open: assumes item-stats accepts
    min/max_average_badge (other analytics endpoints do); check the next snapshot has
    general.item_times filled for every group.
+
+## 2026-12-20, hour 5 (18:12 UTC)
+
+Done:
+- Found Valve's own definition of the match metadata (SteamDatabase GameTracking-Deadlock,
+  readable through raw.githubusercontent.com). It settles the team_objective_id question (the
+  site's names were right) and lists what death_details and match_paths hold:
+  knowledge/match-data.md.
+- Deaths far from the team: analysis.js `pathsOf` reads match_paths into positions; each death
+  gets the metres to the closest living teammate (death_pos for the dead hero when recorded).
+  Picks with nobody within 40 m read "Picked off alone"; picks with a teammate close by get the
+  "fight next to them or back off together" advice. Facts list "closest teammate N m" per death.
+  Without paths nothing changes. "?" mistakes popup says how it is measured.
+- Stolen Mid Boss: team_killed vs team_claimed. Named on "What decided it" (Sure), credited to
+  the team that took the Rejuvenator, and never called "let go" (that was a real bug: a steal
+  was reported as a free Mid Boss).
+- real.mjs: checks the path decoding against death_pos and the unit scale against walking speed
+  (move_type 0), prints each pick's closest teammate and stolen Mid Bosses.
+- Mock API: paths every 5 s and a stolen Mid Boss. Smoke: decode, alone / not alone at 127 vs
+  25 m, death_pos over path, dead teammate ignored, no claims without paths, steal found and not
+  "let go".
+- Pro guides: YouTube still blocked; youtubesummary and lunanotes now blocked too in this
+  sandbox's curl (web fetch still works for some pages), recapio closed. Read the wiki Laning page
+  (edited 12-17) and AverageJonas's written Mobalytics builds (Sep 2025, marked outdated by the
+  site). knowledge/macro.md "Laning and leaving lane", "Where heroes die".
+
+Videos covered (add): none new; AverageJonas text builds only.
+
+Not checked:
+- That deadlock-api's JSON uses the protobuf field names for match_paths and death_pos, and that
+  index 0 of a path is 0:00. real.mjs will tell on the first samples.
+- The 40 m line and the inches assumption (real.mjs's walking-speed check).
+
+Next:
+1. First samples (after Anemois merges claude-auto and the job runs): run real.mjs, settle the
+   path/scale checks, then retune 40 m, FIGHT_GAP, LEAD_FOR and the farm thresholds.
+2. combat_type in paths: time out of combat and not farming per player after 10:00 (a farm
+   efficiency check backed by real positions); see knowledge/match-data.md ideas.
+3. damage_matrix: what kind of damage killed a player, for the defensive-item idea.
+4. Pro guides: keep looking for Average/Lomein text; try Deathy's newer uploads via summary
+   pages reachable by web fetch.

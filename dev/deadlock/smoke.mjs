@@ -238,6 +238,35 @@ try {
     expect(A.freeBoss.length === 1 && A.freeBoss[0].by === 0 && A.freeBoss[0].alive.join() === "6,6", `analysis: the uncontested Mid Boss is not found ${JSON.stringify(A.freeBoss)}`);
     const {decidedCard, mistakesCard} = await import(pathToFileURL(path.join(site, "deadlock/matchreport.js")));
     expect(/Archmother<\/span> let <span class="t0">Hidden King<\/span> take the Mid Boss at 23:20/.test(decidedCard(A)), "analysis: the uncontested Mid Boss is not on the match page");
+
+    // positions: paths decode between each path's own bounds; slot 7's pick at 11:40 is alone or not
+    // depending on where its living teammates stand (game units, 39.37 to the metre)
+    const {pathsOf} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+    const decode = pathsOf({interval_s: 2, x_resolution: 100, y_resolution: 100, paths: [{player_slot: 1, x_min: -1000, x_max: 1000, y_min: 0, y_max: 500, x_pos: [0, 50, 100], y_pos: [0, 50, 100]}]});
+    expect(decode && decode(1, 2).x === 0 && decode(1, 2).y === 250 && decode(1, 4).x === 1000 && decode(1, 9) === null && decode(2, 0) === null, "analysis: match_paths positions decode wrongly");
+    expect(pathsOf({interval_s: 1, paths: []}) === null && pathsOf(null) === null, "analysis: empty paths are read as positions");
+    const placed = (where, extra = {}) => ({...made, ...extra, match_paths: {interval_s: 1, x_resolution: 20000, y_resolution: 1, paths: made.players.map((p) => ({
+        player_slot: p.player_slot, x_min: -10000, x_max: 10000, y_min: 0, y_max: 0, x_pos: Array(1800).fill(10000 + (where[p.player_slot] ?? (p.team ? 0 : -8000))), y_pos: Array(1800).fill(0)}))}});
+    const pick = (G) => G.players.find((x) => x.slot === 7).mistakes.find((m) => m.key === "picked");
+    // team 1 stands at 0; slot 7 at 5,000 units (127 m from them)
+    const far = analyseMatch(placed({7: 5000}));
+    expect(far.paths && pick(far)?.title === "Picked off alone" && pick(far).far === 1 && Math.round(pick(far).deaths[0].ally) === 127, `analysis: a pick 127 m from every teammate is not alone ${JSON.stringify(pick(far) && {t: pick(far).title, a: pick(far).deaths[0].ally})}`);
+    expect(/11:40 \(closest teammate 127 m\)/.test(mistakesCard(far, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: the closest teammate's distance is not on the match page");
+    const close = analyseMatch(placed({7: 1000}));
+    expect(pick(close)?.title === "Picked off" && pick(close).near === 1 && /didn't trade back/.test(pick(close).better), "analysis: a pick 25 m from a teammate is called alone");
+    // death_pos wins over the path; a teammate who is dead at the time doesn't count as near
+    const byPos = analyseMatch({...placed({7: 0}), players: placed({}).players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 700, death_duration_s: 20, death_pos: {x: 5000, y: 0, z: 0}}]} : p)});
+    expect(pick(byPos)?.far === 1, "analysis: death_pos is not used for where a hero died");
+    const deadMate = placed({7: 5000, 8: 5000}, {});
+    deadMate.players = deadMate.players.map((p) => p.player_slot === 8 ? {...p, death_details: [{game_time_s: 660, death_duration_s: 60}, ...p.death_details]} : p);
+    expect(pick(analyseMatch(deadMate))?.far === 1, "analysis: a dead teammate counts as close by");
+    expect(pick(analyseMatch(placed({7: 5000, 8: 5000})))?.near === 1, "analysis: a living teammate next to the pick is not seen");
+    expect(pick(A)?.title === "Picked off" && pick(A).far === 0 && pick(A).near === 0 && !A.paths, "analysis: a match without positions claims where heroes were");
+    // a Mid Boss killed by one team and claimed by the other
+    const stole = analyseMatch({...made, mid_boss: [{team_killed: 1, team_claimed: 0, destroyed_time_s: 1400}]});
+    expect(stole.stolen.length === 1 && stole.stolen[0].by === 0 && analyseMatch(made).stolen.length === 0, "analysis: a stolen Mid Boss is not found");
+    expect(stole.freeBoss.length === 0 && !/let <span/.test(decidedCard(stole)), "analysis: a Mid Boss the enemy killed and lost is called let go");
+    expect(/Archmother<\/span> killed the Mid Boss at 23:20 and <span class="t0">Hidden King<\/span> took the Rejuvenator/.test(decidedCard(stole)), "analysis: the stolen Mid Boss is not on the match page");
     const fought = analyseMatch({...made, mid_boss: [{team_claimed: 0, destroyed_time_s: 1490}]});
     expect(!fought.freeBoss.length, "analysis: a Mid Boss with a fight around it counts as let go");
     const traded = analyseMatch({...made, mid_boss: [{team_claimed: 0, destroyed_time_s: 1400}], objectives: [...made.objectives, {team: 0, team_objective_id: 6, destroyed_time_s: 1430}]});

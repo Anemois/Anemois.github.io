@@ -15,7 +15,7 @@ import {fileURLToPath, pathToFileURL} from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
-const {analyseMatch, objectiveName, valueAt} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+const {analyseMatch, objectiveName, valueAt, pathsOf, UNITS_PER_M} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
 
 const folder = process.argv[2];
 const read = (file) => folder
@@ -104,8 +104,44 @@ for(const entry of index.matches || []) {
     console.log(`net worth minus unsold items: min ${Math.min(...spare)}, median ${median(spare)}; item keys ${Object.keys(players[0]?.items?.[0] || {}).join(" ")}`);
     if(Math.min(...spare) < 0)
         warn(id, "unsold items cost more than net worth: some listed items are not owned");
-    if(mi.match_paths)
-        console.log(`match_paths: keys ${Object.keys(mi.match_paths).join(" ")}`);
+    if(mi.match_paths) {
+
+        // positions: decoded paths must put each hero where death_pos says it died, and a hero on foot
+        // must move at hero speed (about 6 to 10 m/s) if game units are inches
+        const mp = mi.match_paths;
+        console.log(`match_paths: keys ${Object.keys(mp).join(" ")}; interval ${mp.interval_s} s, resolution ${mp.x_resolution}x${mp.y_resolution}, ${(mp.paths || []).length} paths, path keys ${Object.keys(mp.paths?.[0] || {}).join(" ")}`);
+        const at = pathsOf(mp);
+        if(!at)
+            warn(id, "match_paths can't be read as positions");
+        else {
+
+            const off = players.flatMap((p) => (p.death_details || []).filter((d) => d.death_pos).map((d) => {
+
+                const q = at(p.player_slot, d.game_time_s);
+                return q ? Math.hypot(q.x - d.death_pos.x, q.y - d.death_pos.y) / UNITS_PER_M : null;
+
+            })).filter((x) => x != null);
+            console.log(off.length ? `path vs death_pos: ${off.length} deaths, median ${Math.round(median(off))} m apart` : "path vs death_pos: no death_pos recorded");
+            if(!off.length)
+                warn(id, "no death_pos in death_details: the analysis takes the spot from the path");
+            else if(median(off) > 15)
+                warn(id, "paths don't match death_pos: check the decoding (bounds, resolution) and the time of index 0");
+            const speeds = (mp.paths || []).flatMap((p) => p.x_pos.slice(1).map((_, i) => {
+
+                const a = at(p.player_slot, i * mp.interval_s), b = at(p.player_slot, (i + 1) * mp.interval_s);
+                return p.move_type?.[i + 1] === 0 && a && b ? Math.hypot(b.x - a.x, b.y - a.y) / UNITS_PER_M / mp.interval_s : null;
+
+            })).filter((x) => x != null && x > 1);
+            const fast = speeds.sort((x, y) => x - y)[Math.floor(speeds.length * 0.9)];
+            console.log(`walking speed: 90th percentile ${fast?.toFixed(1)} m/s over ${speeds.length} steps (expect about 6 to 10)`);
+            if(!speeds.length)
+                warn(id, "no move_type in paths, or nobody moved: walking speed can't be checked");
+            else if(!(fast > 4 && fast < 15))
+                warn(id, `walking speed ${fast?.toFixed(1)} m/s: UNITS_PER_M is likely wrong`);
+
+        }
+
+    }
 
     // what the analysis makes of it
     const A = analyseMatch(mi, {itemCost, itemTime});
@@ -118,7 +154,10 @@ for(const entry of index.matches || []) {
     const T = A.turn;
     console.log(T ? `turning point ${mmss(T.from)}-${mmss(T.to)} (${T.kind}, ${T.sure}, +${Math.round(T.gain)} souls, ${Math.round(T.share * 100)}% of the gain)` : "no turning point");
     console.log(`fights: ${A.fights.length} (${A.fights.filter((f) => f.list.length >= 2).length} with 2+ deaths); won/converted ${A.fightsWon.map((x) => `${x.won}/${x.converted}`).join(" vs ")}`);
-    console.log(`ahead for good from ${mmss(A.forGood)}; leads not used ${A.idle.length}; free Mid Boss ${A.freeBoss.length}; comeback ${A.comeback ? Math.round(A.comeback.down) : "none"}`);
+    console.log(`ahead for good from ${mmss(A.forGood)}; leads not used ${A.idle.length}; free Mid Boss ${A.freeBoss.length}; stolen Mid Boss ${A.stolen.length}; comeback ${A.comeback ? Math.round(A.comeback.down) : "none"}`);
+    const picks = A.players.flatMap((P) => P.mistakes.filter((m) => m.key === "picked").flatMap((m) => m.deaths.map((d) => d.ally)));
+    if(A.paths)
+        console.log(`picks: ${picks.length}; closest teammate ${picks.map((x) => x == null ? "?" : Math.round(x) + " m").join(", ")}`);
     for(const P of A.players) {
 
         const list = P.mistakes.map((m) => `${m.title}${m.cost ? ` (${Math.round(m.cost)})` : ""} [${m.sure}]`).join("; ");

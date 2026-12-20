@@ -14,6 +14,8 @@ const BOSS_FIGHT = [40, 10]; // a death this many seconds before or after a Mid 
 const TRADE = 60; // an objective the other team took this close to a Mid Boss kill makes it a trade
 const HELD_FOR = 60; // souls counted as unspent at a death were already held this long before it
 const NEXT_MIN = 1600; // the next purchase that counts for "unspent": tier 2 and up, not a cheap add-on
+export const UNITS_PER_M = 39.37; // map positions are game units, read as inches like other Source games (dev/deadlock/real.mjs checks it on real paths)
+export const ALONE_M = 40; // a living teammate this close could join or trade (gun and most ability ranges are under 40 m)
 export const SURE = { sure: "Sure", likely: "Likely", maybe: "Possible" };
 
 const teamOf = (t) => (t === 1 || t === "Team1" || t === "k_ECitadelLobbyTeam_Team1" ? 1 : 0);
@@ -53,6 +55,49 @@ export function respawnAt(t) {
         if(t <= RESPAWN[i][0])
             return RESPAWN[i - 1][1] + (RESPAWN[i][1] - RESPAWN[i - 1][1]) * ((t - RESPAWN[i - 1][0]) / (RESPAWN[i][0] - RESPAWN[i - 1][0]));
     return 90;
+
+}
+
+
+// Where each player stood over the match, from match_paths (Valve's CMsgMatchPlayerPathsData): one
+// position every interval_s seconds, stored as steps of 1/x_resolution between that path's own
+// x_min and x_max (the same for y). Returns (slot, t) => {x, y} in game units, or null without paths.
+export function pathsOf(mp) {
+
+    const paths = mp && Array.isArray(mp.paths) ? mp.paths : [];
+    const step = Number(mp?.interval_s) || 0, rx = Number(mp?.x_resolution) || 0, ry = Number(mp?.y_resolution) || 0;
+    if(!paths.length || !step || !rx || !ry)
+        return null;
+    const bySlot = new Map(paths.map((p) => [p.player_slot, p]));
+    return (slot, t) => {
+
+        const p = bySlot.get(slot);
+        const i = Math.round(t / step);
+        if(!p || !Array.isArray(p.x_pos) || !Array.isArray(p.y_pos) || i < 0 || i >= p.x_pos.length || i >= p.y_pos.length)
+            return null;
+        return { x: p.x_min + (p.x_pos[i] / rx) * (p.x_max - p.x_min), y: p.y_min + (p.y_pos[i] / ry) * (p.y_max - p.y_min) };
+
+    };
+
+}
+
+
+// For each death, metres to the closest teammate who was alive at that moment (null when the data
+// can't tell, or when every teammate was dead). The dead hero's spot is death_pos when recorded.
+function markAllies(players, at) {
+
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) / UNITS_PER_M;
+    for(const p of players)
+        for(const d of p.deaths) {
+
+            const here = d.pos || at(p.player_slot, d.t);
+            if(!here)
+                continue;
+            const near = players.filter((x) => x.team === p.team && x !== p && !x.deaths.some((o) => o.t < d.t && d.t < o.t + o.dur))
+                .map((x) => at(x.player_slot, d.t)).filter(Boolean).map((pos) => dist(here, pos));
+            d.ally = near.length ? Math.min(...near) : null;
+
+        }
 
 }
 
@@ -131,7 +176,8 @@ function rateAt(stats, t) {
 function deathsOf(p) {
 
     if(Array.isArray(p.death_details) && p.death_details.length)
-        return p.death_details.map((d) => ({ t: d.game_time_s || 0, dur: d.death_duration_s || respawnAt(d.game_time_s || 0), killer: d.killer_player_slot ?? null, rough: false }));
+        return p.death_details.map((d) => ({ t: d.game_time_s || 0, dur: d.death_duration_s || respawnAt(d.game_time_s || 0), killer: d.killer_player_slot ?? null, rough: false,
+            pos: d.death_pos && isFinite(d.death_pos.x) && isFinite(d.death_pos.y) ? { x: d.death_pos.x, y: d.death_pos.y } : null }));
     const out = [];
     let prev = { time_stamp_s: 0, deaths: 0 };
     for(const s of p.stats || []) {
@@ -193,9 +239,14 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     const dur = mi.duration_s || Math.max(...raw.map((p) => p.stats[p.stats.length - 1].time_stamp_s));
     const players = raw.map((p) => ({ ...p, team: teamOf(p.team), deaths: deathsOf(p) }));
     const fights = fightsOf(players);
+    const at = pathsOf(mi.match_paths);
+    if(at)
+        markAllies(players, at);
     const objectives = [
         ...(mi.objectives || []).filter((o) => o.destroyed_time_s).map((o) => ({ t: o.destroyed_time_s, by: 1 - teamOf(o.team), name: objectiveName(o.team_objective_id), boss: false })),
-        ...(mi.mid_boss || []).filter((o) => o.destroyed_time_s).map((o) => ({ t: o.destroyed_time_s, by: teamOf(o.team_claimed ?? o.team_killed), name: "Mid Boss", boss: true })),
+        // the team that picked up the Rejuvenator (team_claimed) gets it, even when the other one landed the kill
+        ...(mi.mid_boss || []).filter((o) => o.destroyed_time_s).map((o) => ({ t: o.destroyed_time_s, by: teamOf(o.team_claimed ?? o.team_killed), name: "Mid Boss", boss: true,
+            stolen: o.team_claimed != null && o.team_killed != null && teamOf(o.team_claimed) !== teamOf(o.team_killed) })),
     ].sort((a, b) => a.t - b.t);
 
     // heroes up on each side when each objective fell (only with recorded death times and respawns)
@@ -229,7 +280,8 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     const team = teamStory(lead, won, fights, objectives, dur);
     const timeOf = (hero, item) => itemTime(hero, item, brawl ? null : badge);
     const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl }));
-    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, ...team, players: people };
+    const stolen = objectives.filter((o) => o.stolen);
+    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, paths: !!at, ...team, players: people };
 
 }
 
@@ -244,7 +296,8 @@ function freeBossesOf(objectives, players) {
     return objectives.filter((o) => {
 
         const other = 1 - o.by;
-        return o.boss && o.alive[other] >= o.alive[o.by] &&
+        // a Mid Boss the other team killed and lost the Rejuvenator of was fought for, not let go
+        return o.boss && !o.stolen && o.alive[other] >= o.alive[o.by] &&
             !deaths.some((d) => d.t >= o.t - BOSS_FIGHT[0] && d.t <= o.t + BOSS_FIGHT[1]) &&
             !objectives.some((x) => x.by === other && Math.abs(x.t - o.t) <= TRADE);
 
@@ -396,11 +449,22 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
 
         }
         const hunter = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
+        // with positions: picks with no living teammate within ALONE_M (nobody could help or trade), and
+        // picks with one close by who didn't trade back
+        const n = kinds.alone.length;
+        const far = kinds.alone.filter((d) => d.ally != null && d.ally > ALONE_M).length;
+        const near = kinds.alone.filter((d) => d.ally != null && d.ally <= ALONE_M).length;
+        const title = n > 1 ? `Picked off ${n} times${far === n ? ", alone each time" : far ? `, ${far} alone` : ""}` : far ? "Picked off alone" : "Picked off";
+        const said = [`No other hero died within 20 s of ${n > 1 ? "these deaths" : "this death"} and your team took no objective, so ${n > 1 ? "they" : "it"} bought nothing.`];
+        if(far)
+            said.push(far === n ? `No teammate was within ${ALONE_M} m to help or trade.` : `${far} of them came with no teammate within ${ALONE_M} m.`);
+        if(near)
+            said.push(near === n ? (n > 1 ? `Each came with a teammate within ${ALONE_M} m who didn't trade back.` : `A teammate was within ${ALONE_M} m and didn't trade back.`) : `${near} came with a teammate within ${ALONE_M} m who didn't trade back.`);
+        said.push(near && !far ? "Take fights next to that teammate, or back off together." : "Farm within reach of your team or on the side of the map it holds, and leave enemy jungle when they go missing.");
         out.push({
-            key: "picked", cost: sum(kinds.alone), sure: rough ? "maybe" : "sure", n: kinds.alone.length, deaths: kinds.alone,
+            key: "picked", cost: sum(kinds.alone), sure: rough ? "maybe" : "sure", n, far, near, deaths: kinds.alone,
             hunter: hunter && hunter[1] >= 2 ? { hero_id: Number(hunter[0]), n: hunter[1] } : null,
-            title: kinds.alone.length > 1 ? `Picked off ${kinds.alone.length} times` : "Picked off",
-            better: `No other hero died within 20 s of ${kinds.alone.length > 1 ? "these deaths" : "this death"} and your team took no objective, so ${kinds.alone.length > 1 ? "they" : "it"} bought nothing. Farm the side of the map your team holds, and leave enemy jungle when they go missing.`,
+            title, better: said.join(" "),
         });
 
     }

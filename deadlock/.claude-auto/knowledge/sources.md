@@ -39,3 +39,7 @@ To read next (none reachable or not tried yet):
 - deadlocklabs.gg match pages themselves (need a real match id from the snapshot).
 - deadlock-api.com: blocked from this sandbox (proxy 403). Ask whether it can be allowed, so
   rules can be checked against real matches.
+| deadlock.wiki Laning | edited 2026-12-17 | 2026-12-20 (hour 5) | Lane ends at half the towers; Guardian resists 6:00 / 12:00; camp respawn needs the whole camp dead. |
+| AverageJonas builds on Mobalytics (melee Shiv, spirit ult Haze) | 2025-09-20/21 | 2026-12-20 (hour 5) | Marked outdated by the site. Haze: farm in lane, jungle between waves after 5:00 without losing troopers, gank when the ult is up, fight only with it up. Old patch; used for nothing. |
+| BoostRoom midgame macro blog | 2026-02-28 | 2026-12-20 (hour 5) | No author, no pro cited; Mid Boss respawn 7 min, 4-2 split. Not used. |
+| Valve's match metadata format (SteamDatabase GameTracking-Deadlock, citadel_gcmessages_common.proto) | current | 2026-12-20 (hour 5) | Authoritative field list: knowledge/match-data.md. |

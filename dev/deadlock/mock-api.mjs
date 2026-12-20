@@ -177,7 +177,11 @@ createServer(async (req, res) => {
         const m = MATCHES.find((x) => x.match_id === Number(md[1]));
         if(!m) { res.writeHead(404); return res.end("{}"); }
         return send({ match_info: { match_id: m.match_id, start_time: m.start_time, duration_s: m.duration_s, match_mode: 4, game_mode: 1, winning_team: m.winning_team === "Team1" ? 1 : 0,
-            objectives: [{ team: 1, team_objective_id: 3, destroyed_time_s: 700 }, { team: 0, team_objective_id: 4, destroyed_time_s: 1300 }], mid_boss: [{ team_claimed: 0, destroyed_time_s: 1500 }],
+            objectives: [{ team: 1, team_objective_id: 3, destroyed_time_s: 700 }, { team: 0, team_objective_id: 4, destroyed_time_s: 1300 }], mid_boss: [{ team_killed: 1, team_claimed: 0, destroyed_time_s: 1500 }],
+            // positions every 5 s: each team in a loose line on its own side, the last hero of each far out
+            match_paths: { interval_s: 5, x_resolution: 16383, y_resolution: 16383, paths: m.players.map((p, j) => ({ player_slot: j + 1, x_min: -10000, x_max: 10000, y_min: -10000, y_max: 10000,
+                x_pos: Array(Math.ceil(m.duration_s / 5) + 1).fill(Math.round(16383 * (0.5 + (p.team === "Team1" ? 0.2 : -0.2) + (j % 6 === 5 ? 0.25 : (j % 6) * 0.02) * (p.team === "Team1" ? 1 : -1)))),
+                y_pos: Array(Math.ceil(m.duration_s / 5) + 1).fill(8191) })) },
             players: m.players.map((p, j) => ({ account_id: p.account_id, player_slot: j + 1, team: p.team === "Team1" ? 1 : 0, hero_id: p.hero_id, assigned_lane: p.assigned_lane, kills: p.kills, deaths: p.deaths, assists: p.assists,
                 net_worth: p.net_worth, level: 20, last_hits: 200, denies: 10, player_rank_data: { initial_display_rank: p.player_rank_initial_display_rank },
                 items: [...p.upgrades, { item_id: 5001, game_time_s: 30, sold_time_s: 0 }],

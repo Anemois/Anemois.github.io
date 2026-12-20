@@ -227,3 +227,34 @@ What the site can use now: nothing new as a rule (each point is already behind t
 conversion count, lead not used, Mid Boss let go and deaths before objectives). What it needs to
 use more: positions (death_details.death_pos, match_paths) for "split plans" and "died ahead of
 the team", which the sample matches from hour 4 on will let me check.
+
+## Laning and leaving lane (deadlock.wiki Laning, hour 5)
+
+Source: deadlock.wiki "Laning" (the page footer says last edited 2026-12-17; current). No patch
+dates on the page.
+
+- The lane phase ends when half or more of the map's towers (Guardians) are down, not at a set
+  time. The site judges lanes at 9:00 as deadlock-api's own tracker does; a lane can end earlier or
+  later than that, so the lane check stays "Likely" at best.
+- Lane Guardians lose their resists at 6:00 and take 50% more damage from 12:00: pushing a
+  Guardian is cheaper from those times on.
+- Leave the lane right after the wave dies and be back before the next one (waves every 30 s);
+  a trooper wave pays more and faster than a camp, so camps fit between waves.
+- A camp respawns only after its last neutral dies: leaving one alive in the enemy's jungle stops
+  their camp from coming back. Not visible in the match data.
+- After the lane phase a deny gives the denier the trooper's whole value.
+
+Used by: nothing new on the site; it backs the lane check's 9:00 caveat and the farm rule's
+better options (waves before camps).
+
+## Where heroes die: alone or near the team (site rule, hour 5)
+
+- A pick (no other death within 20 s, no objective taken) is "alone" when no living teammate
+  was within 40 m. 40 m covers gun range and most ability ranges, so a teammate that close could
+  have joined or traded. This is my own threshold, not from a guide; the guides behind the idea:
+  Shotty and Metro (don't farm enemy jungle when the enemy is missing, play the side your team
+  holds) and the tftbook team-fighting lines (fight next to your team, never alone).
+- A pick with a teammate inside 40 m who didn't trade back gets the other advice: fight next to
+  them or back off together.
+- To check on real matches (dev/deadlock/real.mjs): game units read as inches (39.37 a metre),
+  path position vs death_pos, walking speed 6 to 10 m/s. Retune 40 m once real picks are seen.

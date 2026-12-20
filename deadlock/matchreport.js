@@ -62,7 +62,11 @@ export function decidedCard(A) {
     const freeBoss = (A.freeBoss || []).map((b) => `<li><span class="t${1 - b.by}">${esc(TEAMS[1 - b.by])}</span> let <span class="t${b.by}">${esc(TEAMS[b.by])}</span> take the Mid Boss at ${mmss(b.t)} ` +
         `with nobody dying around it, ${b.alive[1 - b.by]} heroes up against ${b.alive[b.by]}. ` +
         `<span class="dl-dim">Contest it unless outnumbered: heroes in the pit take damage, and the Rejuvenator gives extra lives for the next fights. If it can't be reached, take a Walker at the same time.</span> ${sureTag("maybe")}</li>`).join("");
-    const notes = idle + unconverted + freeBoss;
+    // a Mid Boss one team killed and the other took the Rejuvenator from
+    const stolen = (A.stolen || []).map((b) => `<li><span class="t${1 - b.by}">${esc(TEAMS[1 - b.by])}</span> killed the Mid Boss at ${mmss(b.t)} ` +
+        `and <span class="t${b.by}">${esc(TEAMS[b.by])}</span> took the Rejuvenator. ` +
+        `<span class="dl-dim">Kill it only with the pit held, and grab the Rejuvenator straight away: whoever picks it up gets the extra lives, not whoever landed the kill.</span> ${sureTag("sure")}</li>`).join("");
+    const notes = idle + unconverted + freeBoss + stolen;
     return card("What decided it", head + facts + (notes ? `<ul class="idle">${notes}</ul>` : ""), help("turn"), "decided");
 
 }
@@ -72,7 +76,13 @@ export function decidedCard(A) {
 function factsOf(m, L) {
 
     const fell = (o) => `${esc(o.name)} fell ${mmss(o.t)}${OBJ_SOULS[o.name] ? `, ${num(OBJ_SOULS[o.name])} souls to them` : ""}`;
-    const deathList = (ds) => ds.map((d) => `${mmss(d.t)}${d.fell?.length ? ` (${d.fell.map(fell).join("; ")})` : ""}`).join(", ");
+    const ally = (d) => d.ally == null ? "" : `closest teammate ${Math.round(d.ally)} m`;
+    const deathList = (ds) => ds.map((d) => {
+
+        const notes = [...(d.fell || []).map(fell), ally(d)].filter(Boolean);
+        return `${mmss(d.t)}${notes.length ? ` (${notes.join("; ")})` : ""}`;
+
+    }).join(", ");
     const dropped = (ds) => ds.reduce((n, d) => n + d.drop, 0), missed = (ds) => ds.reduce((n, d) => n + d.missed, 0);
     switch(m.key) {
 
