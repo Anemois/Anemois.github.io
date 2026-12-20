@@ -275,6 +275,33 @@ try {
     expect(pick(analyseMatch(deadMate))?.far === 1, "analysis: a dead teammate counts as close by");
     expect(pick(analyseMatch(placed({7: 5000, 8: 5000})))?.near === 1, "analysis: a living teammate next to the pick is not seen");
     expect(pick(A)?.title === "Picked off" && pick(A).far === 0 && pick(A).near === 0 && !A.paths, "analysis: a match without positions claims where heroes were");
+    // away from a lost fight: Archmother loses 4 for 1 at 15:50-16:02 while slot 12 stands 6,000 units
+    // (152 m) from it; Hidden King had 6 there, Archmother 5, so slot 12 would have evened it
+    const pathOf = (G, slot, fn) => ({...G, match_paths: {...G.match_paths, paths: G.match_paths.paths.map((x) => x.player_slot === slot ? {...x, ...fn(x)} : x)}});
+    const awayM = (G, slot = 12) => G.players.find((x) => x.slot === slot).mistakes.find((m) => m.key === "away");
+    const aw = analyseMatch(placed({12: 6000}));
+    const aw12 = awayM(aw);
+    expect(aw12 && aw12.sure === "likely" && aw12.n === 1 && aw12.list[0].own === 5 && aw12.list[0].foe === 6 && Math.round(aw12.list[0].far) === 152 && aw12.title === "Away from a fight your team lost" && aw.away === 1,
+        `analysis: a hero away from a lost fight is not found ${JSON.stringify(aw12 && {s: aw12.sure, l: aw12.list, t: aw12.title})}`);
+    expect(/15:50: 5 against 6, lost 4 for 1; you were 152 m or more away/.test(mistakesCard(aw, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: the fight a hero was away from is not on the match page");
+    expect(!analyseMatch(placed({})).players.some((x) => awayM(analyseMatch(placed({})), x.slot)) && !A.away, "analysis: heroes next to the fight, or a match without positions, count as away");
+    expect(!awayM(analyseMatch({...placed({12: 6000}), objectives: [...made.objectives, {team: 0, team_objective_id: 1, destroyed_time_s: 990}]})), "analysis: a hero who was away while the team took a Guardian is flagged");
+    const busy = (kind) => analyseMatch(pathOf(placed({12: 6000}), 12, (x) => ({combat_type: x.x_pos.map((_, i) => kind(i))})));
+    expect(!awayM(busy((i) => (i >= 935 && i <= 962 ? 1 : 0))), "analysis: a hero fighting heroes elsewhere counts as away");
+    const wave = awayM(busy(() => 2)), camps = awayM(busy(() => 3));
+    expect(wave?.sure === "maybe" && /about to take your structure/.test(wave.better) && camps?.sure === "likely" && camps.list[0].doing === "neutral", "analysis: what an away hero was doing is misread");
+    expect(/on camps/.test(mistakesCard(analyseMatch(pathOf(placed({12: 6000}), 12, (x) => ({combat_type: x.x_pos.map(() => 3)}))), {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: an away hero's camps are not on the match page");
+    // a hero who landed one of the fight's kills from afar took part in it
+    const sniped = placed({12: 6000});
+    sniped.players = sniped.players.map((p) => p.player_slot === 2 ? {...p, death_details: p.death_details.map((d) => ({...d, killer_player_slot: 12}))} : p);
+    expect(!awayM(analyseMatch(sniped)), "analysis: a hero who landed a kill in the fight counts as away");
+    // walking in from 152 m to 76 m during the fight: late, not away
+    const late = awayM(analyseMatch(pathOf(placed({12: 6000}), 12, (x) => ({x_pos: x.x_pos.map((v, i) => (i <= 950 ? v : i >= 962 ? 13000 : 16000 - (i - 950) * 250))}))));
+    expect(late?.title === "Late to a fight your team lost" && Math.round(late.list[0].far) === 76 && /start moving when a fight is likely/.test(late.better), `analysis: a hero on the way to a fight is not late ${JSON.stringify(late && {t: late.title, l: late.list})}`);
+    // back from a death 10 s before the fight: not away
+    const respawned = placed({12: 6000});
+    respawned.players = respawned.players.map((p) => p.player_slot === 12 ? {...p, death_details: [{game_time_s: 900, death_duration_s: 40}, ...p.death_details]} : p);
+    expect(!awayM(analyseMatch(respawned)), "analysis: a hero who just respawned counts as away");
     // a Mid Boss killed by one team and claimed by the other
     const stole = analyseMatch({...made, mid_boss: [{team_killed: 1, team_claimed: 0, destroyed_time_s: 1400}]});
     expect(stole.stolen.length === 1 && stole.stolen[0].by === 0 && analyseMatch(made).stolen.length === 0, "analysis: a stolen Mid Boss is not found");

@@ -105,6 +105,15 @@ function factsOf(m, L) {
                 (m.farmTime != null && m.farmTimeMed != null ? ` From 10:00: farming ${pct(m.farmTime)} of your time alive (teammates' median ${pct(m.farmTimeMed)}), out of combat ${pct(m.outTime)}.` : "");
         case "unspent":
             return m.list.map((x) => `${mmss(x.t)}: ${short(x.souls)} unspent; next buy ${L.itemIcon(x.item)} at ${mmss(x.bought)}`).join("<br>");
+        case "away": {
+
+            const doing = { neutral: "on camps", npc: "on troopers or a structure", out: "out of combat" };
+            // the count on each side only when the winners' side could be placed at all
+            return m.list.map((x) => `${mmss(x.t)}: ${x.foe ? `${x.own} against ${x.foe}, ` : ""}lost ${x.lost} for ${x.killed}; you were ` +
+                `${x.start != null && x.came ? `${Math.round(x.start)} m away and got within ${Math.round(x.far)} m` : `${Math.round(x.far)} m or more away`}` +
+                `${x.doing ? `, ${doing[x.doing]}` : ""}`).join("<br>");
+
+        }
         case "objdmg":
             return `${short(m.mine)} objective damage a minute; your teammates' median ${short(m.mates)}${m.typical != null ? `, typical player ${short(m.typical)}` : ""}${m.pct != null ? ` (bottom ${Math.max(1, Math.round(m.pct))}%)` : ""}.`;
         case "items":

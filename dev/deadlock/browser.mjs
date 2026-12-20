@@ -194,7 +194,9 @@ try {
         home: "#/", heroes: "#/heroes", "hero": "#/hero/test-hero-3", items: "#/items", item: "#/item/test-item-2", pro: "#/pro",
         matches: "#/matches", match: `#/match/${matchId}`, "match-player": `#/match/${matchId}?p=${PLAYER}`,
         // a scoreboard row opened: build order, souls by source and the score's stat bars
-        "match-row": {hash: `#/match/${matchId}`, click: "tr.prow"}, players: "#/players",
+        "match-row": {hash: `#/match/${matchId}`, click: "tr.prow"},
+        // a mistakes row opened: the fake match 110000002 has a hero away from a fight their team lost
+        "match-mistakes": {hash: "#/match/110000002", click: "details.mist:has-text(\"Away from\") > summary"}, players: "#/players",
         player: `#/player/${PLAYER}`, "player-heroes": `#/player/${PLAYER}?tab=heroes`, "player-performance": `#/player/${PLAYER}?tab=performance`,
         "player-laning": `#/player/${PLAYER}?tab=laning`, "player-analysis": `#/player/${PLAYER}?tab=analysis`, "player-economy": `#/player/${PLAYER}?tab=economy`, "player-builds": `#/player/${PLAYER}?tab=builds`,
         leaderboard: "#/leaderboard", patches: "#/patches",
@@ -235,6 +237,9 @@ try {
 
                 await tab.click(spec.click);
                 await tab.waitForTimeout(200);
+                // the opened part on its own, to look at without scrolling the whole page
+                const open = tab.locator(spec.click).first().locator("xpath=..");
+                await open.screenshot({path: path.join(shots, `${name}-${width}-open.png`)}).catch(() => {});
 
             }
             const text = await tab.evaluate(() => document.querySelector("#view").innerText);

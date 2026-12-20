@@ -436,3 +436,44 @@ Next:
 2. Check on samples whether gold_sources shows a Guardian's bounty per hero (settles the wiki conflict).
 3. With paths: who was missing from a Mid Boss fight or a Rejuvenator push (far away and not farming).
 4. Objective first_damage_time_s for failed pushes; awards from Valve's accolades.
+
+## 2026-12-20, hour 10 (23:12 UTC)
+
+Done:
+- New mistake "Away from a fight your team lost" (analysis.js `awayOf`, key `away`, no soul cost),
+  the "team positioning" ask. From match_paths: a fight after 9:00 the team lost (2+ of its heroes
+  dead) and traded nothing for (no objective of its own 30 s before to 60 s after: Metro's
+  split-push trade), a hero of that team alive and back 20 s+, who landed none of its kills, never
+  within 60 m of any of its deaths when they happened, and not fighting heroes elsewhere. Facts: the
+  count on each side (died, killed, or within 60 m), heroes lost each way, how far, and what they
+  were doing (camps / troopers or a structure / out of combat, from combat_type). Likely when the
+  team was outnumbered and the heroes away would have evened it, unless the hero was on troopers
+  (then the advice says answering a wave at your structure was right); else Possible. "Late to a
+  fight" when they closed in to under 60% of their first distance. Count omitted when the winners
+  can't be placed. "?" mistakes popup has the method. Knowledge: macro.md "Grouping".
+- real.mjs prints every away case (time, count, metres, activity, late).
+- browser.mjs: new page `match-mistakes` opens a mistakes row (the fake match 110000002 has an away
+  case); every clicked page also saves the opened part alone as `<name>-<width>-open.png`.
+- Smoke: found and Likely at 5 v 6, the page text, none when everyone is near or without paths, a
+  Guardian taken meanwhile is a trade, fighting heroes elsewhere is not away, troopers -> Possible
+  and camps -> Likely, a long-range kill counts as taking part, walking in reads as late, just
+  respawned is not away. Mutating the 60 m line made the tests fail (they do test it).
+- Browser check: 21 pages x 4 widths pass; looked at the opened row at 390 and 1440 px.
+- Pro guides: YouTube still refused (also youtube-transcript-api through the proxy); youtubesummary
+  client error for UdDHbUztIqw and DXPFsG5-lDs. Read the Deadlock Handbook mid game and rotations
+  pages and Metro part 2 again for grouping and trades (sources.md).
+
+Videos covered (add): none new (Metro bjPveO-_Pgs re-read).
+
+Not checked:
+- How often it fires on real games. Pro teams split on purpose (one hero per side lane), so if it
+  fires on most fights, raise 60 m or require the team to have been outnumbered.
+- Whether deadlock-api's death_details carry killer_player_slot for every death (the winners' count
+  leans on it when deaths are far from where the killers stood).
+
+Next:
+1. Still first: real samples (merge claude-auto, run the data job), then real.mjs: retune 40 m, 60 m,
+   FIGHT_GAP, LEAD_FOR and the farm/time thresholds; check how often "away" fires.
+2. Team side of the same data: "fought N v M" for every lost fight on "What decided it" (fights
+   taken outnumbered), if real data shows the counts are reliable.
+3. Objective first_damage_time_s for failed pushes; awards from Valve's accolades.

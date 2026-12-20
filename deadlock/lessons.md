@@ -172,7 +172,7 @@ objectives" needs both the teammates (they did push) and typical players of the 
 that rarely hits structures) to show it. Where the match's paths carry Valve's combat_type, a "Time from 10:00" card shows
 each player's time on troopers and structures, camps, hero fights, out of combat and dead, with the
 lobby's median farm share as a tick, and a "Farmed less than your team" mistake says whether the time
-was short or the time was there and the pace was low. A Rejuvenator after which the claiming team took no structure in its 3 minutes is noted under "What decided it" (never Sure: the Urn and Rift aren't in the data), and each Rejuvenator shows as a band on the souls graph on its team's side.
+was short or the time was there and the pace was low. A Rejuvenator after which the claiming team took no structure in its 3 minutes is noted under "What decided it" (never Sure: the Urn and Rift aren't in the data), and each Rejuvenator shows as a band on the souls graph on its team's side. With positions, a hero who was alive and 60 m or more from every death of a fight their team lost (and traded nothing for) gets "Away from a fight your team lost" (or "Late to" when they were closing in), with the count on each side and what they were doing; never Sure, no soul cost, and answering a wave at their own structure is called right.
 
 ## Checklist before handing over
 

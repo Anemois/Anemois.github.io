@@ -298,3 +298,40 @@ the window (a revive may itself be recorded as a death: check on real samples).
   falls (real.mjs prints stats).
 - Camps: a camp's respawn timer starts only once every neutral in it is dead (Strategy and Laning
   pages), so leaving one alive stalls it. Added to the farm-pace advice.
+
+## Grouping: who was missing when the team lost a fight (hour 10)
+
+Sources:
+- Deadlock Handbook, "Mid Game Guide: Roaming, Ganking and Pushing" (Handbook team, updated
+  2026-11-28, checked on the 2026-11-27 patch; the page warns the Nov 29-30 patches may have moved
+  its numbers). Not a pro.
+- Metro, Deadlock Macro Guide part 2 (bjPveO-_Pgs, via LunaNotes again; mid 2026 or earlier).
+
+What they say (own words):
+- Split to farm, group when there is something to take: objectives, winnable fights, picks. Keep one
+  hero per side lane on waves; the rest take camps, Sinner's Sacrifices, Urn and power-ups
+  (Handbook). Shared wave or camp souls: 54% each for two, 36% for three, 25% for four (Handbook, so
+  grouping all the time costs farm).
+- Arrive about 30 s before an objective spawns (Handbook).
+- A hero who farms all game and never joins fights hurts the team: souls only help where the fights
+  are (Handbook).
+- Metro: if you can't reach a Mid Boss fight in time, trade: take a Walker or the Urn elsewhere. A
+  Walker split-pushed during a big fight elsewhere is "99% of the time" worth it. Push Walkers when
+  up two heroes; don't push after an even fight without a Rejuvenator. Track enemy ultimates.
+- Never let a big wave reach your Walker unanswered (Handbook): clearing such a wave while the team
+  fights is not a mistake.
+
+Site rule built on it (analysis.js `awayOf`, mistake key `away`, no soul cost):
+- A fight after 9:00 the team lost by the fight rule (two or more of its heroes dead), with no
+  objective taken by that team from 30 s before to 60 s after (else it was a trade, Metro).
+- A hero of that team alive and not just respawned (back 20 s or more before it), who landed none of
+  its kills, never within 60 m of any of its deaths at the moment of that death, and not fighting
+  heroes elsewhere (combat_type "heroes" in a quarter or more of the samples from 15 s before).
+- Count on each side: heroes who died in the fight, landed one of its kills, or stood within 60 m of
+  one of its deaths. Likely when the team was outnumbered and the heroes away would have evened it,
+  and this hero wasn't on troopers or a structure; otherwise Possible. Never Sure: the call to farm
+  may have been the team's, or the fight a surprise.
+- "Late": closest point under 60% of the distance at the fight's start (on the way).
+- My thresholds, not from a guide: 60 m (wider than the 40 m "alone" line, since a hero at the edge
+  of a fight still counts), 20 s respawn grace, the trade window. Retune on real samples
+  (real.mjs prints every case with distance and activity).

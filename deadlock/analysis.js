@@ -30,6 +30,11 @@ export const TIME_FROM = 600; // time use is read from 10:00 on, when most heroe
 const TIME_MIN = 300; // ... and only in games that went at least this long past it
 const TIME_LOW = 0.8; // farm time under this share of the teammates' median: the gap is time spent elsewhere
 const TIME_SAME = 0.95; // farm time at least this share of it: the time was there, the pace wasn't
+export const FIGHT_NEAR = 60; // a living hero this close to a death of a fight, at that moment, was in the fight
+const AWAY_BEFORE = 20; // a hero who was dead this soon before a fight had only just respawned: not counted away
+const AWAY_TRADE = [30, 60]; // an objective the team took this long before or after a lost fight makes absence a trade
+const AWAY_LOOK = 15; // what an away hero was doing: combat_type from this long before the fight to its end
+const AWAY_CAME = 0.6; // an away hero who ended under this share of their first distance was on the way
 
 const teamOf = (t) => (t === 1 || t === "Team1" || t === "k_ECitadelLobbyTeam_Team1" ? 1 : 0);
 const median = (a) => {
@@ -163,6 +168,101 @@ function markAllies(players, at) {
             d.ally = near.length ? Math.min(...near) : null;
 
         }
+
+}
+
+
+// Valve's combat_type at time t for a player, as "out", "heroes", "npc" or "neutral" (null without it).
+function combatOf(mp) {
+
+    const step = Number(mp?.interval_s) || 0;
+    const bySlot = new Map((Array.isArray(mp?.paths) ? mp.paths : []).filter((x) => Array.isArray(x.combat_type)).map((x) => [x.player_slot, x.combat_type]));
+    return (slot, t) => {
+
+        const ct = bySlot.get(slot), i = step ? Math.round(t / step) : -1;
+        return ct && i >= 0 && i < ct.length ? combatKind(ct[i]) : null;
+
+    };
+
+}
+
+
+// Heroes who were alive and away while their team lost a fight (lost two or more heroes after the lane
+// phase): never within FIGHT_NEAR of any of its deaths at the moment it happened, not dead or only just
+// respawned, not fighting heroes elsewhere, and their team took no objective around it (a split push
+// that takes a Walker while the team fights is a trade: Metro). Who was in the fight on each side counts
+// heroes that died in it, landed one of its kills or stood within FIGHT_NEAR of one of its deaths. Returns slot => list of
+// {t, end, far, start, came, doing, own, foe, lost}. Needs positions; combat_type only adds what the
+// hero was doing. Deadlock Handbook mid game (2026-11-28): group when there is something to take, arrive
+// about 30 s early; a hero who farms all game and never joins fights hurts the team.
+function awayOf(players, fights, objectives, at, combat) {
+
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) / UNITS_PER_M;
+    const deadIn = (p, from, to) => p.deaths.some((d) => d.t < to && d.t + d.dur > from);
+    const out = new Map();
+    for(const f of fights) {
+
+        if(f.winner == null || f.start <= LANE_END)
+            continue;
+        const lost = 1 - f.winner;
+        if(f.lost[lost] < 2)
+            continue;
+        // each death's spot: death_pos, else the dead hero's path at that moment
+        const spots = f.list.map((d) => ({ t: d.t, at: d.pos || at(d.slot, d.t) })).filter((x) => x.at);
+        if(!spots.length)
+            continue;
+        const closest = (p) => {
+
+            const ds = spots.map((s) => {
+
+                const here = at(p.player_slot, s.t);
+                return here ? dist(here, s.at) : null;
+
+            }).filter((v) => v != null);
+            return ds.length ? Math.min(...ds) : null;
+
+        };
+        // in the fight: died in it, landed one of its kills, or stood within FIGHT_NEAR of one of its deaths
+        const inFight = (p) => f.list.some((d) => d.slot === p.player_slot || d.killer === p.player_slot) || (!deadIn(p, f.start, f.end + 1) && (closest(p) ?? Infinity) <= FIGHT_NEAR);
+        const count = (team) => players.filter((p) => p.team === team && inFight(p)).length;
+        const own = count(lost), foe = count(f.winner);
+        // a team that took an objective around the fight traded for it
+        if(objectives.some((o) => o.by === lost && o.t >= f.start - AWAY_TRADE[0] && o.t <= f.end + AWAY_TRADE[1]))
+            continue;
+        for(const p of players) {
+
+            if(p.team !== lost || f.list.some((d) => d.slot === p.player_slot || d.killer === p.player_slot) || deadIn(p, f.start - AWAY_BEFORE, f.end + 1))
+                continue;
+            const far = closest(p);
+            if(far == null || far <= FIGHT_NEAR)
+                continue;
+            // what the hero was doing meanwhile, from combat_type: fighting heroes elsewhere isn't away
+            const kinds = { out: 0, heroes: 0, npc: 0, neutral: 0 };
+            let seen = 0;
+            for(let t = Math.max(0, f.start - AWAY_LOOK); t <= f.end; t++) {
+
+                const k = combat(p.player_slot, t);
+                if(k) {
+
+                    kinds[k]++;
+                    seen++;
+
+                }
+
+            }
+            if(seen && kinds.heroes / seen >= 0.25)
+                continue;
+            const doing = seen ? Object.entries(kinds).sort((a, b) => b[1] - a[1])[0][0] : null;
+            const from = at(p.player_slot, f.start), first = spots[0].at;
+            const start = from ? dist(from, first) : null;
+            const list = out.get(p.player_slot) || [];
+            list.push({ t: f.start, end: f.end, far, start, came: start != null && far < start * AWAY_CAME, doing, own, foe, lost: f.lost[lost], killed: f.lost[f.winner] });
+            out.set(p.player_slot, list);
+
+        }
+
+    }
+    return out;
 
 }
 
@@ -345,12 +445,13 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     const team = teamStory(lead, won, fights, objectives, dur);
     const timeOf = (hero, item) => itemTime(hero, item, brawl ? null : badge);
     const timeUse = at ? timeUseOf(mi.match_paths, players, dur) : null;
-    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl, timeUse }));
+    const away = at && !brawl ? awayOf(players, fights, objectives, at, combatOf(mi.match_paths)) : new Map();
+    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl, timeUse, away }));
     for(const P of people)
         P.time = timeUse?.get(P.slot) || null;
     const stolen = objectives.filter((o) => o.stolen);
     const rejuv = rejuvsOf(objectives, fights, lead, dur);
-    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, rejuv, paths: !!at, time: !!timeUse, ...team, players: people };
+    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, rejuv, paths: !!at, time: !!timeUse, away: [...away.values()].reduce((n, l) => n + l.length, 0), ...team, players: people };
 
 }
 
@@ -490,7 +591,7 @@ function teamStory(lead, won, fights, objectives, dur) {
 
 
 // One player's mistakes, each {key, cost (souls, or null), sure, facts, better}. Sorted by cost.
-function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl, timeUse }) {
+function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl, timeUse, away = new Map() }) {
 
     const out = [];
     const last = p.stats[p.stats.length - 1];
@@ -572,6 +673,32 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
             title: `Died in ${kinds.fight.length > 1 ? kinds.fight.length + " lost fights" : "a lost fight"}`,
             better: `Your side lost ${kinds.fight.length > 1 ? "these fights" : "this fight"} by two or more heroes. Take fights when you have the numbers, the items or an objective to play around, and leave early when one turns against you.`,
         });
+
+    // ---- away while the team lost a fight (positions needed). No soul cost: the fight's deaths are the
+    // teammates', and one more hero may not have saved it. Likely only when the team fought outnumbered and
+    // the heroes away from it would have evened the count, and this one wasn't busy with troopers or a
+    // structure (a wave about to take a structure is worth answering: Deadlock Handbook).
+    const gone = away.get(p.player_slot) || [];
+    if(gone.length) {
+
+        const awayMates = (x) => players.filter((o) => o.team === p.team && (away.get(o.player_slot) || []).some((y) => y.t === x.t)).length;
+        const tipped = (x) => x.own < x.foe && x.own + awayMates(x) >= x.foe && x.doing !== "npc";
+        const came = gone.every((x) => x.came);
+        const said = [`Your team lost ${gone.length > 1 ? "these fights" : "this fight"} without you and took nothing for ${gone.length > 1 ? "them" : "it"}.`];
+        if(gone.some(tipped))
+            said.push("With you there it would have been an even fight.");
+        said.push(came
+            ? "You were on the way but arrived too late: start moving when a fight is likely (an objective about to spawn, the enemy grouped and missing), not when it starts."
+            : "When an objective is up or the enemy is grouped, farm within reach of your team and arrive about 30 s early; if you can't make it, call a retreat or take a structure elsewhere as a trade.");
+        if(gone.some((x) => x.doing === "npc"))
+            said.push("Answering a wave that was about to take your structure was right.");
+        out.push({
+            key: "away", cost: null, sure: gone.some(tipped) ? "likely" : "maybe", n: gone.length, list: gone,
+            title: gone.length > 1 ? `Away from ${gone.length} fights your team lost` : came ? "Late to a fight your team lost" : "Away from a fight your team lost",
+            better: said.join(" "),
+        });
+
+    }
 
     // ---- souls unspent at deaths that mattered: the player already held, for a minute or more, the
     // souls for the next item they went on to buy, and died without it (Wouks and Dignitas: spend as

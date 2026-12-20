@@ -172,6 +172,13 @@ for(const entry of index.matches || []) {
         console.log(`time from 10:00 (farm / heroes / out / dead): ${A.players.map((P) => P.time ? [P.time.farm, P.time.heroes, P.time.out, P.time.dead].map((x) => Math.round(x * 100)).join("/") : "-").join("  ")}`);
     if(A.paths)
         console.log(`picks: ${picks.length}; closest teammate ${picks.map((x) => x == null ? "?" : Math.round(x) + " m").join(", ")}`);
+    // heroes away from fights their team lost: how often, how far, doing what (should be a few a game at most)
+    if(A.paths) {
+
+        const away = A.players.flatMap((P) => P.mistakes.filter((m) => m.key === "away").flatMap((m) => m.list));
+        console.log(`away from lost fights: ${away.length}; ${away.map((x) => `${mmss(x.t)} ${x.own}v${x.foe} ${Math.round(x.far)} m ${x.doing || "?"}${x.came ? " late" : ""}`).join(", ") || "-"}`);
+
+    }
     for(const P of A.players) {
 
         const list = P.mistakes.map((m) => `${m.title}${m.cost ? ` (${Math.round(m.cost)})` : ""} [${m.sure}]`).join("; ");
