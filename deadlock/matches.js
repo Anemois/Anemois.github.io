@@ -180,7 +180,7 @@ export async function matchView(ctx, idText, q = {}) {
 
     return head +
         (A ? decidedCard(A) : "") +
-        card("Souls lead", soulsGraph(teams, mi, dur, A?.turn)) +
+        card("Souls lead", soulsGraph(teams, mi, dur, A)) +
         (A ? mistakesCard(A, L, nameOf, Number(q.p) || null) : "") +
         scoreboard(ctx, teams, won) +
         `<div class="dl-cols even">${lanesCard(ctx, players)}${objectivesCard(mi)}</div>`;
@@ -188,10 +188,11 @@ export async function matchView(ctx, idText, q = {}) {
 }
 
 
-// Team souls difference over time, with destroyed objectives and mid boss kills as ticks, and the
-// turning point as a band.
-function soulsGraph(teams, mi, dur, turn) {
+// Team souls difference over time, with destroyed objectives and mid boss kills as ticks, won
+// fights as dots and the turning point as a band.
+function soulsGraph(teams, mi, dur, A) {
 
+    const turn = A?.turn;
     const times = [...new Set(teams.flat().flatMap((p) => (p.stats || []).map((s) => s.time_stamp_s)))].sort((a, b) => a - b);
     if(times.length < 3)
         return empty("No timeline in this match's data.");
@@ -216,6 +217,9 @@ function soulsGraph(teams, mi, dur, turn) {
         (turn ? `<rect class="turn" x="${X(turn.from).toFixed(1)}" y="0" width="${Math.max(2, X(turn.to) - X(turn.from)).toFixed(1)}" height="${Hh}"><title>Turning point, ${mmss(turn.from)} to ${mmss(turn.to)}</title></rect>` : "") +
         `<path d="${area}" class="a0" clip-path="url(#above)"/><path d="${area}" class="a1" clip-path="url(#below)"/>` +
         `<line class="zero" x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}"/><path d="${path}" class="ln"/>` +
+        // won fights on the zero line, sized by the heroes that fell; a ring when an objective followed
+        (A?.fights || []).filter((f) => f.winner != null).map((f) => `<circle class="fight f${f.winner}${f.took.length ? " took" : ""}" cx="${X((f.start + f.end) / 2).toFixed(1)}" cy="${Y(0)}" r="${(2.5 + Math.min(4, f.list.length) * 0.9).toFixed(1)}">` +
+            `<title>Fight at ${mmss(f.start)}: ${TEAMS[f.winner]} won ${f.lost[1 - f.winner]} for ${f.lost[f.winner]}${f.took.length ? ", then took " + f.took.map((o) => o.name).join(", ") : ""}</title></circle>`).join("") +
         ticks.map((k) => `<line class="tick b${k.by} ${k.k}" x1="${X(k.t).toFixed(1)}" x2="${X(k.t).toFixed(1)}" y1="${k.by ? Hh - 10 : 0}" y2="${k.by ? Hh : 10}"><title>${k.k === "boss" ? "Mid boss" : "Objective"} taken by ${TEAMS[k.by]} at ${mmss(k.t)}</title></line>`).join("") +
         `<text class="side s0" x="6" y="24">${TEAMS[0]}</text><text class="side s1" x="6" y="${Hh - 14}">${TEAMS[1]}</text>` +
         `<circle class="peak p${best[1] > 0 ? 0 : 1}" cx="${X(best[0]).toFixed(1)}" cy="${Y(best[1]).toFixed(1)}" r="4"/>` +

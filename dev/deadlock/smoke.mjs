@@ -150,7 +150,7 @@ try {
     for(const [re, what] of [[/<svg class="souls"/, "souls graph"], [/class="iico/, "items"], [/td class="n best"/, "best marks"], [/class="buys"/, "build order"], [/Lanes at 9:00/, "lanes"], [/Objectives/, "objectives"]])
         expect(re.test(match), `match: no ${what}`);
     expect(/not available/.test((await page("#/match/1")).html), "match: a missing match shows no message");
-    for(const [re, what] of [[/What decided it/, "turning point card"], [/Costliest mistakes/, "mistakes card"], [/class="mist/, "player mistakes"], [/class="turn"/, "turning point band on the souls graph"]])
+    for(const [re, what] of [[/What decided it/, "turning point card"], [/Costliest mistakes/, "mistakes card"], [/class="mist/, "player mistakes"], [/class="turn"/, "turning point band on the souls graph"], [/circle class="fight/, "won fights on the souls graph"], [/Fights won/, "fights won"]])
         expect(re.test(match), `match: no ${what}`);
 
     expect(/class="mist[^"]* me" open>/.test((await page(`#/match/${matchId}?p=1049966963`)).html), "match: a player's own link does not open their mistakes");
@@ -199,6 +199,7 @@ try {
     const has = (slot, key) => P(slot).mistakes.some((m) => m.key === key);
     expect(A.turn && A.turn.from === 900 && A.turn.to === 1080 && A.turn.kind === "fight-objective", `analysis: wrong turning point ${JSON.stringify(A.turn && {from: A.turn.from, to: A.turn.to, kind: A.turn.kind})}`);
     expect(A.turn.fights[0]?.lost.join() === "1,4" && A.turn.sure === "sure", "analysis: the deciding fight is not 4 for 1");
+    expect(A.fightsWon[0].won === 2 && A.fightsWon[0].converted === 1 && A.fightsWon[1].won === 0, `analysis: fights won or turned into objectives are miscounted ${JSON.stringify(A.fightsWon)}`);
     expect(has(7, "picked") && !has(7, "lost-fights"), "analysis: a lone death is not a pick");
     const twice = analyseMatch({...made, players: made.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 700, death_duration_s: 20, killer_player_slot: 3}, {game_time_s: 1300, death_duration_s: 30, killer_player_slot: 3}]} : p)});
     expect(twice.players.find((x) => x.slot === 7).mistakes.find((m) => m.key === "picked")?.hunter?.hero_id === 3, "analysis: the hero who keeps picking a player off is not named");

@@ -29,6 +29,9 @@ Done:
 - Deaths before a structure fell now say what it gave the enemy (wiki soul values); "Ahead
   for good from" says Start when the winner never trailed.
 - Picked off names the enemy hero who made two or more of those picks.
+- Fights: each won fight is a dot on the souls graph (ringed when an objective followed within
+  90 s); "Fights won" per team and how many turned into objectives; a note when a team won 3+
+  fights and converted a third or fewer (Deathy: take a Walker or Mid Boss after a won fight).
 
 Not checked:
 - No browser here (Playwright has no Chromium installed; installing it is a project-listed

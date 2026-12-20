@@ -5,6 +5,7 @@
 
 const FIGHT_GAP = 20; // deaths this many seconds apart belong to one fight
 const OBJ_GRACE = 20; // an objective lost this soon after a respawn still fell while the player was away
+const CONVERT = 90; // an objective taken this soon after a won fight was taken off the back of it
 const LANE_END = 540; // 9:00, when lanes are judged (as deadlock-api's own tracker does)
 export const LEAD_HELD = 4000; // a lead this big ...
 const LEAD_FOR = 300; // ... held this long without taking an objective is a lead not used
@@ -173,9 +174,18 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     const lead = [[0, 0], ...times.map((t) => [t, players.reduce((n, p) => n + (p.team === 0 ? 1 : -1) * valueAt(p.stats, t), 0)])];
     const lobbyRate = (t) => median(players.map((p) => rateAt(p.stats, t))) || 0;
 
+    // a won fight is converted when the winners take an objective (Mid Boss included) right after
+    for(const f of fights)
+        f.took = f.winner == null ? [] : objectives.filter((o) => o.by === f.winner && o.t >= f.start && o.t <= f.end + CONVERT);
+    const fightsWon = [0, 1].map((t) => {
+
+        const list = fights.filter((f) => f.winner === t);
+        return { won: list.length, converted: list.filter((f) => f.took.length).length };
+
+    });
     const team = teamStory(lead, won, fights, objectives, dur);
     const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl }));
-    return { won, dur, lead, fights, objectives, ...team, players: people };
+    return { won, dur, lead, fights, fightsWon, objectives, ...team, players: people };
 
 }
 

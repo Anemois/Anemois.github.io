@@ -49,11 +49,17 @@ export function decidedCard(A) {
         (T ? stat(`+${short(T.gain)}`, "Souls won in it", `${Math.round(T.share * 100)}% of the winner's gain`) : "") +
         stat(A.forGood && A.forGood > A.lead[1]?.[0] ? mmss(A.forGood) : "Start", "Ahead for good from") +
         (A.comeback ? stat(`−${short(A.comeback.down)}`, "Came back from", mmss(A.comeback.at)) : "") +
+        stat(`${A.fightsWon[won].won} / ${A.fightsWon[1 - won].won}`, "Fights won", `${A.fightsWon[won].converted} / ${A.fightsWon[1 - won].converted} turned into objectives`) +
         stat(A.objectives.filter((o) => o.by === won && !o.boss).length + " / " + A.objectives.filter((o) => o.by !== won && !o.boss).length, "Objectives taken", `${esc(TEAMS[won])} / ${esc(TEAMS[1 - won])}`) +
         `</div>`;
     const idle = A.idle.map((x) => `<li><span class="t${x.team}">${esc(TEAMS[x.team])}</span> led by ${LEAD_HELD / 1000}k+ from ${mmss(x.from)} to ${mmss(x.to)}, up to ${short(x.peak)}, and took no objective. ` +
         `<span class="dl-dim">Push side waves into their Guardians or Walkers while ahead: a lead you don't use shrinks, because kills on your team are worth more to the side that is behind.</span> ${sureTag("likely")}</li>`).join("");
-    return card("What decided it", head + facts + (idle ? `<ul class="idle">${idle}</ul>` : ""), help("turn"), "decided");
+    // a team that kept winning fights without taking anything after them
+    const unconverted = [0, 1].filter((t) => A.fightsWon[t].won >= 3 && A.fightsWon[t].converted <= A.fightsWon[t].won / 3).map((t) =>
+        `<li><span class="t${t}">${esc(TEAMS[t])}</span> won ${A.fightsWon[t].won} fights and took an objective after ${A.fightsWon[t].converted ? "only " + A.fightsWon[t].converted : "none"} of them. ` +
+        `<span class="dl-dim">After a won fight the enemy is a hero or more short until they respawn (38 s at 20:00, up to 90 s late): push the nearest Guardian or Walker with the wave, or take the Mid Boss.</span> ${sureTag("likely")}</li>`).join("");
+    const notes = idle + unconverted;
+    return card("What decided it", head + facts + (notes ? `<ul class="idle">${notes}</ul>` : ""), help("turn"), "decided");
 
 }
 
