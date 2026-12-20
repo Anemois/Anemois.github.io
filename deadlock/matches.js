@@ -2,7 +2,7 @@
 import { literal, RANK_GROUPS, itemTimeAt } from "./core.js";
 import { analyseMatch } from "./analysis.js";
 import { distsByHero, isBrawl, matchScores, METRICS, verdict } from "./playerstats.js";
-import { decidedCard, mistakesCard } from "./matchreport.js";
+import { decidedCard, mistakesCard, timeCard } from "./matchreport.js";
 import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat, help } from "./ui.js";
 
 
@@ -185,7 +185,7 @@ export async function matchView(ctx, idText, q = {}) {
     return head +
         (A ? decidedCard(A) : "") +
         card("Souls lead", soulsGraph(teams, mi, dur, A)) +
-        (A ? mistakesCard(A, L, nameOf, Number(q.p) || null) : "") +
+        (A ? mistakesCard(A, L, nameOf, Number(q.p) || null) + timeCard(A, L, nameOf) : "") +
         scoreboard(ctx, teams, won, brawl ? "street brawl players" : group ? `${group.label || "same-rank"} players` : "players of all ranks") +
         `<div class="dl-cols even">${lanesCard(ctx, players)}${objectivesCard(mi, A)}</div>`;
 

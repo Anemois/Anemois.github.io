@@ -22,6 +22,10 @@ const OBJ_MIN_S = 1200; // objective damage is judged only in games this long (s
 const OBJ_TEAM = 0.4; // ... below this share of the teammates' median objective damage, ...
 const OBJ_PCT = 20; // ... and at or under this percentile of typical players of the hero, ...
 const OBJ_TEAM_MIN = 4000; // ... when the teammates' median did this much (the team did push)
+export const TIME_FROM = 600; // time use is read from 10:00 on, when most heroes have left their lane
+const TIME_MIN = 300; // ... and only in games that went at least this long past it
+const TIME_LOW = 0.8; // farm time under this share of the teammates' median: the gap is time spent elsewhere
+const TIME_SAME = 0.95; // farm time at least this share of it: the time was there, the pace wasn't
 
 const teamOf = (t) => (t === 1 || t === "Team1" || t === "k_ECitadelLobbyTeam_Team1" ? 1 : 0);
 const median = (a) => {
@@ -83,6 +87,58 @@ export function pathsOf(mp) {
         return { x: p.x_min + (p.x_pos[i] / rx) * (p.x_max - p.x_min), y: p.y_min + (p.y_pos[i] / ry) * (p.y_max - p.y_min) };
 
     };
+
+}
+
+
+// Valve's combat_type for each path sample (ECombatType), as a number or its enum name.
+const COMBAT = ["out", "heroes", "npc", "neutral"];
+function combatKind(v) {
+
+    if(typeof v === "number")
+        return COMBAT[v] || "out";
+    const s = String(v);
+    return /EnemyNPC/i.test(s) ? "npc" : /Neutral/i.test(s) ? "neutral" : /Player/i.test(s) ? "heroes" : "out";
+
+}
+
+
+// Where each player's time went from 10:00 on: hitting enemy troopers and structures (npc), neutrals
+// (camps, Sinners, Mid Boss), fighting heroes, out of combat, and dead, each as a share of the time.
+// From Valve's combat_type in match_paths, one entry every interval_s from 0:00. Dead comes from the
+// deaths, so a respawn timer never reads as time out of combat. `farm` is npc + neutral; `farmAlive`
+// is the same share of the time alive, so deaths (costed on their own) don't lower it.
+// null when the paths carry no combat_type or cover too little of the game after 10:00.
+export function timeUseOf(mp, players, dur) {
+
+    const step = Number(mp?.interval_s) || 0;
+    const paths = Array.isArray(mp?.paths) ? mp.paths : [];
+    if(!step || dur < TIME_FROM + TIME_MIN)
+        return null;
+    const first = Math.ceil(TIME_FROM / step), last = Math.floor(dur / step);
+    const out = new Map();
+    for(const p of players) {
+
+        const ct = paths.find((x) => x.player_slot === p.player_slot)?.combat_type;
+        if(!Array.isArray(ct) || ct.length <= first)
+            continue;
+        const n = { npc: 0, neutral: 0, heroes: 0, out: 0, dead: 0 };
+        let total = 0;
+        for(let i = first; i <= last && i < ct.length; i++) {
+
+            const t = i * step;
+            n[p.deaths.some((d) => d.t <= t && t < d.t + d.dur) ? "dead" : combatKind(ct[i])]++;
+            total++;
+
+        }
+        // a path that stops well before the end can't speak for the whole game
+        if(total < (last - first + 1) * 0.9)
+            continue;
+        const share = Object.fromEntries(Object.entries(n).map(([k, v]) => [k, v / total]));
+        out.set(p.player_slot, { ...share, farm: share.npc + share.neutral, farmAlive: total > n.dead ? (n.npc + n.neutral) / (total - n.dead) : 0 });
+
+    }
+    return out.size ? out : null;
 
 }
 
@@ -284,9 +340,12 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     });
     const team = teamStory(lead, won, fights, objectives, dur);
     const timeOf = (hero, item) => itemTime(hero, item, brawl ? null : badge);
-    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl }));
+    const timeUse = at ? timeUseOf(mi.match_paths, players, dur) : null;
+    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl, timeUse }));
+    for(const P of people)
+        P.time = timeUse?.get(P.slot) || null;
     const stolen = objectives.filter((o) => o.stolen);
-    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, paths: !!at, ...team, players: people };
+    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, paths: !!at, time: !!timeUse, ...team, players: people };
 
 }
 
@@ -397,7 +456,7 @@ function teamStory(lead, won, fights, objectives, dur) {
 
 
 // One player's mistakes, each {key, cost (souls, or null), sure, facts, better}. Sorted by cost.
-function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl }) {
+function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl, timeUse }) {
 
     const out = [];
     const last = p.stats[p.stats.length - 1];
@@ -544,11 +603,21 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
         const jungle = after(p, "gold_neutral_creep"), lane = after(p, "gold_lane_creep"), kills = after(p, "gold_player");
         const jungleMed = med("gold_neutral_creep"), laneMed = med("gold_lane_creep"), killsMed = med("gold_player");
         const early = valueAt(p.stats, LANE_END), earlyMed = median(players.filter((x) => x.team === p.team).map((x) => valueAt(x.stats, LANE_END)));
-        const weak = jungleMed && jungle < jungleMed * 0.7 ? "jungle" : laneMed && lane < laneMed * 0.7 ? "lane" : earlyMed && early < earlyMed * 0.85 ? "early" : killsMed && kills < killsMed * 0.6 ? "kills" : null;
+        // with combat_type in the paths: was the time spent farming short (time went elsewhere), or
+        // there but slow (pace)? Against the teammates' median share of their time alive.
+        const tu = timeUse?.get(p.player_slot) || null;
+        const tuMed = tu ? median(players.filter((x) => x.team === p.team && x !== p).map((x) => timeUse.get(x.player_slot)?.farmAlive).filter((v) => v != null)) : null;
+        const time = tu && tuMed ? (tu.farmAlive < tuMed * TIME_LOW ? "time" : tu.farmAlive >= tuMed * TIME_SAME ? "pace" : null) : null;
+        const where = jungleMed && jungle < jungleMed * 0.7 ? "jungle" : laneMed && lane < laneMed * 0.7 ? "lane" : earlyMed && early < earlyMed * 0.85 ? "early" : killsMed && kills < killsMed * 0.6 ? "kills" : null;
+        // time short comes first: it is the cause, the source that fell short only where it showed
+        const weak = time === "time" ? "time" : where || (time === "pace" ? "pace" : null);
         out.push({
             key: "farm", cost: gapSouls, sure: typical ? "likely" : "maybe", perMin, base, teamMed, vsTypical: !!typical, jungle, jungleMed, lane, laneMed,
+            farmTime: tu?.farmAlive ?? null, farmTimeMed: tuMed, outTime: tu ? tu.out / Math.max(1e-9, 1 - tu.dead) : null,
             title: "Farmed less than your team",
             better: {
+                time: "From 10:00 on you spent much less of your time alive on troopers, camps and structures than your teammates did. Between fights, head straight for the nearest wave or camp that is up; the minutes out of combat are where the souls went.",
+                pace: "You spent as much of your time farming as your teammates, but earned less from it. Take waves before camps (a wave pays about twice a large camp at 10:00), clear camps with area abilities, and keep a loop: two waves, a camp or Sinner's Sacrifice on the way, back for the next wave.",
                 jungle: "After the lane you took little from jungle camps. Push the wave, then clear the nearest camp before the next wave arrives.",
                 lane: "After the lane you took few trooper souls. Keep side waves pushed past the middle; a wave you leave alone is souls for the enemy.",
                 early: "By 9:00 you were already well behind your teammates, so much of the gap opened in the lane. Last-hit and deny first; trade only when it costs the enemy a wave.",

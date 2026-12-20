@@ -159,3 +159,46 @@ category add up to 4,800 souls, counted the same way as the pro build path (core
   sooner. Medians move about 15 s sooner over all heroes; per hero the weapon median moves between
   70 s sooner and 16 s later (39 heroes with 50+ games). So the Builds tab treats a minute either
   way as on time, and says the player's times may read slightly soon.
+
+
+## Soul values, farm pace and shared souls (Deadlock Handbook, hour 8)
+
+Source: Deadlock Handbook, "Deadlock Macro Guide: Farm Faster and Make Better Map Calls" (Darrell
+Jagdeo, page updated 2026-11-17, checked on the 2026-11-04 patch; the page itself warns that the
+Nov 26 to 30 patches changed kill souls and other systems). Not a pro player; numbers are the
+page's own, read 2026-12-20. Its stats sample is unnamed.
+
+- Value at 10:00 / 20:00 / 30:00: a trooper wave 480 / 560 / 640, Sinner's Sacrifice 344 / 377 /
+  411, a large camp 221 / 242 / 264, a medium camp 83 / 91 / 99. So a wave is worth about two large
+  camps at every stage: waves first, camps on the way (agrees with Shotty, Dignitas, Deathy).
+- Waves every 30 s to 20:00, every 25 s to 35:00, then every 20 s.
+- Sharing: two players on one wave get 54% each (the team earns 108%); three or more add nothing,
+  six earn less (96%). Kill souls shrink as more players share them: 1 player 125% of the base, 2
+  115%, 3 85%, 4 70%, 6 50%. So stacking the whole team on one kill or one wave costs the team
+  souls; splitting to farm and grouping only to fight or push pays more.
+- Souls a minute across its sample: median 794 at 15:00, 869 at 20:00, 1,017 at 30:00; top 1%
+  1,201 / 1,327 / 1,535. Souls by source at 20:00: troopers 45%, enemy kills 17%, camps 11%,
+  crates and pickups 8%, objectives 7%, assists 5%, catch-up 4%.
+- Mid Boss from about 20:00, with the team two or three kills up; respawns 7, then 6, then 5
+  minutes after each kill (agrees with the wiki, hour 3).
+
+Used by: the farm rule's "pace" option (wave about twice a large camp at 10:00) and the reading of
+the Time card (farm share vs the lobby). The souls-a-minute benchmarks are not used: the site
+already compares with typical players of the same hero at the same rank, which is fairer than one
+lobby-wide curve.
+
+
+## Time spent farming vs time spent elsewhere (site rule, hour 8)
+
+Valve's match paths record, per hero and per path sample, whether the hero is out of combat, in
+combat with heroes, with enemy NPCs (troopers, structures) or with neutrals (camps, Sinners, Mid
+Boss). See match-data.md. From 10:00 on, the share of time alive spent on enemy NPCs and neutrals
+is the hero's farming time.
+
+- A player flagged for "Farmed less than your team" gets a cause when the match has it: farming
+  time under 80% of the teammates' median share means the souls went missing in time spent
+  elsewhere (out of combat, fighting); at 95% or more of it the time was there and the pace was
+  low (wave before camps, area abilities, a loop: Shotty, Dignitas, Handbook values). The source
+  that fell short (jungle, troopers, lane, kills) still leads when the time was on par.
+- Thresholds are guesses until real samples exist: check with real.mjs how wide the farm-time
+  spread is within one team, and whether supports always sit low (then compare within role).

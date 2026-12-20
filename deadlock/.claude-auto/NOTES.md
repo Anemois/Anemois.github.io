@@ -354,3 +354,46 @@ Next:
    without the structure falling (failed push). Check the field on real samples first.
 3. Show Valve's accolades (PlayerAccolade: id, stat value, threshold) as awards once their ids can
    be named; deadlocklabs and Statlocker both show awards.
+
+## 2026-12-20, hour 8 (21:12 UTC)
+
+Done:
+- Match page "Time from 10:00" card (matchreport.js `timeCard`): from Valve's combat_type in
+  match_paths, each player's share of the time from 10:00 on spent on enemy troopers and
+  structures, on neutrals (camps, Sinners, Mid Boss), fighting heroes, out of combat and dead, as
+  one bar each; the lobby's median farm share is a tick on every bar; the number is the farm share.
+  Dead comes from the deaths (respawns never read as out of combat). Hidden when the paths have no
+  combat_type, when a path stops before 90% of the time after 10:00, or in games under 15:00.
+  "?" popup `timeuse`. analysis.js `timeUseOf` (combat_type as a number or its enum name).
+- Farm mistake gets its cause: farming time alive under 80% of the teammates' median means the
+  time went elsewhere (that advice leads); 95%+ means the time was there and the pace was low
+  (waves before camps, area abilities, a farm loop), used only when no single source fell short.
+  Facts line adds "From 10:00: farming X% of your time alive (teammates' median Y%), out of combat
+  Z%".
+- real.mjs prints combat_type value counts, checks its length against x_pos, and prints each
+  player's time split.
+- Mock API paths now carry combat_type. Smoke: shares and dead time, enum names, nothing without
+  combat_type, nothing for a short path or a 13-minute game, the "time" cause and its facts, the
+  source still leading when the time is equal, the card's 12 rows and ticks.
+- Browser check: 20 pages x 4 widths pass. Looked at the card at 390, 768, 1024 and 1440 px. Fixed:
+  one team's numbers took its colour (old `.t1.won b` rule); lessons.md has a row on it.
+- Pro guides: YouTube still refused (Google "sorry" page), youtubesummary failed for the new lead
+  gwEul-FAWUk ("Fixing Your Deadlock Macro Again in 30 Minutes", author unknown). Read the
+  Deadlock Handbook macro page (2026-11-17, Nov 4 patch, not a pro): soul values by minute, wave and
+  kill sharing, souls-a-minute spread. knowledge/economy.md has it and the time-use rule.
+
+Videos covered (add): none new (gwEul-FAWUk unread).
+
+Not checked:
+- combat_type on real matches (field shape, how long "in combat" lasts after a hit, whether walking
+  between camps reads as Out). The 80% / 95% lines are guesses until samples exist.
+- Whether supports always read low on the card; if so, compare within roles before any time rule
+  becomes a mistake of its own.
+
+Next:
+1. Still first: real samples (merge claude-auto, run the data job), then real.mjs: retune 40 m,
+   FIGHT_GAP, LEAD_FOR, farm and time thresholds; check combat_type's spread.
+2. With real combat_type: a "time out of combat while the team fought" check (alive, out of combat
+   and far from a fight the team lost), only if the data supports it.
+3. Objective first_damage_time_s for failed pushes; awards from Valve's accolades.
+4. Pro guides: gwEul-FAWUk, jBjivpEDRKc, 3Cta_ITcDlY need any reachable summary.

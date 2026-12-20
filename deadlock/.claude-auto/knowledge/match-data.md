@@ -34,3 +34,10 @@ sample matches (dev/deadlock/real.mjs) are where to confirm the JSON shape.
 2. killer_pos: deaths to a killer far away (sniped) vs close (dived).
 3. damage_matrix by source: deaths mostly to spirit damage without a spirit defence item, etc.
 4. A deaths map on the match page (needs the minimap image and its coordinate frame).
+
+## Used since hour 8
+
+- combat_type (ECombatType: 0 Out, 1 Player, 2 EnemyNPC, 3 Neutral) drives the match page's
+  "Time from 10:00" card and the farm rule's cause (time vs pace). Read as a number or its enum
+  name. Not yet seen on a real match: real.mjs prints the value counts and checks that each
+  path's combat_type is as long as its x_pos.

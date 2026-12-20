@@ -50,3 +50,5 @@ To read next (none reachable or not tried yet):
 | Deathy, Hero Difficulty Tierlist (aNAsSJ_jpzQ), via youtubesummary | unknown | 2026-12-20 (hour 6) | No macro content. |
 | AverageJonas, Deadlock for Dummies 2025 (recapio) | 2025 | 2026-12-20 (hour 6) | Page empty (recapio closed). Not readable. |
 | Unread leads: "Oversimplifying Deadlock's Macro in 13 Minutes" jBjivpEDRKc, "The REAL Way To Get Ahead" 3Cta_ITcDlY | ? | 2026-12-20 (hour 6) | YouTube refused the web fetch (Google "sorry" page); no summaries found. |
+| Deadlock Handbook, Macro Guide (Darrell Jagdeo) | upd. 2026-11-17, Nov 4 patch | 2026-12-20 (hour 8) | Not a pro. Soul values by minute, wave timing, wave and kill sharing, souls a minute by minute, Mid Boss 7/6/5. In economy.md. |
+| Hour 8 search: "Fixing Your Deadlock Macro Again in 30 Minutes" gwEul-FAWUk (author not shown), vpesports macro guide 2026 | 2026 | 2026-12-20 (hour 8) | YouTube refused the fetch (Google "sorry" page), youtubesummary and vpesports failed (client error). Unread lead. |

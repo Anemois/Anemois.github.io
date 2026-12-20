@@ -6313,3 +6313,247 @@ ol.repeat p {
     width:calc(100cqw - 22px);
 
 }
+
+
+/* time from 10:00: one bar per player, the lobby's median farm share as a tick */
+.tu-legend {
+
+    display:flex;
+    flex-wrap:wrap;
+    gap:4px 14px;
+    margin:0 0 12px;
+    padding:0;
+    list-style:none;
+    font-size:12px;
+    color:var(--dim);
+
+}
+
+
+.tu-legend li {
+
+    display:flex;
+    align-items:center;
+    gap:6px;
+
+}
+
+
+.tu-legend i {
+
+    width:10px;
+    height:10px;
+    border-radius:2px;
+
+}
+
+
+.tu-legend .tu-mid {
+
+    position:static;
+    width:2px;
+    height:12px;
+
+}
+
+
+.tu-teams {
+
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
+    gap:18px;
+
+}
+
+
+@media (max-width:900px) {
+
+    .tu-teams {
+
+        grid-template-columns:minmax(0, 1fr);
+
+    }
+
+}
+
+
+.tu-teams h4 {
+
+    margin:0 0 6px;
+    font-family:var(--display);
+    font-size:16px;
+    font-weight:500;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+
+}
+
+
+.tu-teams .t0 h4 {
+
+    color:var(--t0);
+
+}
+
+
+.tu-teams .t1 h4 {
+
+    color:var(--t1);
+
+}
+
+
+.tu-row {
+
+    display:grid;
+    grid-template-columns:minmax(0, 10rem) minmax(0, 1fr) 3rem;
+    align-items:center;
+    gap:10px;
+    padding:5px 2px;
+    border-top:1px solid var(--line);
+
+}
+
+
+@media (max-width:520px) {
+
+    .tu-row {
+
+        grid-template-columns:minmax(0, 6.5rem) minmax(0, 1fr) 2.6rem;
+        gap:8px;
+
+    }
+
+}
+
+
+.tu-row .who {
+
+    display:flex;
+    align-items:center;
+    gap:8px;
+    min-width:0;
+
+}
+
+
+.tu-row .who img {
+
+    flex:none;
+    width:28px;
+    height:28px;
+    border-radius:4px;
+    object-fit:cover;
+
+}
+
+
+.tu-row .nm {
+
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+    overflow:hidden;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+    font-size:13px;
+
+}
+
+
+.tu-row .nm small {
+
+    overflow:hidden;
+    text-overflow:ellipsis;
+    color:var(--dim);
+    font-size:11px;
+
+}
+
+
+.tu-bar {
+
+    position:relative;
+    display:flex;
+    height:14px;
+    border-radius:3px;
+    background:var(--panel2);
+
+}
+
+
+.tu-bar i:first-child {
+
+    border-radius:3px 0 0 3px;
+
+}
+
+
+.tu-bar i:last-of-type {
+
+    border-radius:0 3px 3px 0;
+
+}
+
+
+.tu-teams .team .tu-farm {
+
+    color:var(--text);
+    text-align:right;
+    font-variant-numeric:tabular-nums;
+
+}
+
+
+.tu-teams .team .tu-farm.none {
+
+    color:var(--dim);
+
+}
+
+
+.tu-npc {
+
+    background:#e9a540;
+
+}
+
+
+.tu-neutral {
+
+    background:#74c95c;
+
+}
+
+
+.tu-heroes {
+
+    background:#ee6b5b;
+
+}
+
+
+.tu-out {
+
+    background:#5b6270;
+
+}
+
+
+.tu-dead {
+
+    background:repeating-linear-gradient(135deg, #4a4339 0 3px, #2b261f 3px 6px);
+
+}
+
+
+.tu-mid {
+
+    position:absolute;
+    top:-3px;
+    bottom:-3px;
+    width:2px;
+    margin-left:-1px;
+    background:var(--text);
+
+}

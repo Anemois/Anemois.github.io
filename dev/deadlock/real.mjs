@@ -138,6 +138,18 @@ for(const entry of index.matches || []) {
                 warn(id, "no move_type in paths, or nobody moved: walking speed can't be checked");
             else if(!(fast > 4 && fast < 15))
                 warn(id, `walking speed ${fast?.toFixed(1)} m/s: UNITS_PER_M is likely wrong`);
+            // combat_type: one entry per position, values 0-3 (or their enum names), and a hero who
+            // is dead should not read as in combat
+            const ct = (mp.paths || []).filter((p) => Array.isArray(p.combat_type));
+            const kinds = {};
+            for(const p of ct)
+                for(const v of p.combat_type)
+                    kinds[v] = (kinds[v] || 0) + 1;
+            console.log(`combat_type: ${ct.length} paths; values ${JSON.stringify(kinds)}; lengths ${ct.length ? `${Math.min(...ct.map((p) => p.combat_type.length))}-${Math.max(...ct.map((p) => p.combat_type.length))} vs x_pos ${mp.paths[0].x_pos.length}` : "-"}`);
+            if(!ct.length)
+                warn(id, "no combat_type in paths: the Time card and the farm-time reason stay hidden");
+            else if(ct.some((p) => p.combat_type.length !== p.x_pos.length))
+                warn(id, "combat_type and x_pos differ in length: check that index 0 is 0:00 for both");
 
         }
 
@@ -156,6 +168,8 @@ for(const entry of index.matches || []) {
     console.log(`fights: ${A.fights.length} (${A.fights.filter((f) => f.list.length >= 2).length} with 2+ deaths); won/converted ${A.fightsWon.map((x) => `${x.won}/${x.converted}`).join(" vs ")}`);
     console.log(`ahead for good from ${mmss(A.forGood)}; leads not used ${A.idle.length}; free Mid Boss ${A.freeBoss.length}; stolen Mid Boss ${A.stolen.length}; comeback ${A.comeback ? Math.round(A.comeback.down) : "none"}`);
     const picks = A.players.flatMap((P) => P.mistakes.filter((m) => m.key === "picked").flatMap((m) => m.deaths.map((d) => d.ally)));
+    if(A.time)
+        console.log(`time from 10:00 (farm / heroes / out / dead): ${A.players.map((P) => P.time ? [P.time.farm, P.time.heroes, P.time.out, P.time.dead].map((x) => Math.round(x * 100)).join("/") : "-").join("  ")}`);
     if(A.paths)
         console.log(`picks: ${picks.length}; closest teammate ${picks.map((x) => x == null ? "?" : Math.round(x) + " m").join(", ")}`);
     for(const P of A.players) {

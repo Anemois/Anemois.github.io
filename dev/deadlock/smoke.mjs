@@ -302,6 +302,31 @@ try {
         stats: p.stats.map((s) => ({...s, net_worth: s.net_worth * (s.time_stamp_s > 540 ? 0.6 : 1), gold_neutral_creep: Math.min(s.gold_neutral_creep, 540 * 3)}))})};
     const farm = analyseMatch(poor, {dists: rich}).players.find((x) => x.slot === 12).mistakes.find((m) => m.key === "farm");
     expect(farm && /jungle camps/.test(farm.better) && farm.cost > 0, "analysis: a player who stopped farming the jungle is not flagged");
+    // time use from combat_type (one entry a second here): slot 2 hits troopers the whole game and is
+    // dead 9:58 to 10:38 (40 s of the 1,201 samples from 10:00); names work like numbers; no
+    // combat_type, or a path that stops early, gives nothing
+    const {timeUseOf} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+    const {timeCard} = await import(pathToFileURL(path.join(site, "deadlock/matchreport.js")));
+    const combat = (G, kind, len = 1801) => ({...G, match_paths: {...placed({}).match_paths, paths: placed({}).match_paths.paths.map((p) => ({...p, combat_type: Array.from({length: len}, (_, i) => kind(p.player_slot, i))}))}});
+    const T1 = analyseMatch(combat(made, () => 2));
+    const t1 = T1.players.find((x) => x.slot === 2).time;
+    expect(T1.time && Math.abs(t1.dead - 40 / 1201) < 1e-9 && Math.abs(t1.npc - 1161 / 1201) < 1e-9 && t1.farmAlive === 1 && t1.out === 0, `analysis: time use from combat_type is wrong ${JSON.stringify(t1)}`);
+    const named = analyseMatch(combat(made, (s, i) => ["k_eCombatType_Out", "k_eCombatType_Player", "k_eCombatType_EnemyNPC", "k_eCombatType_Neutral"][i % 4])).players.find((x) => x.slot === 3).time;
+    expect(named && Math.abs(named.neutral - 0.25) < 0.01 && Math.abs(named.heroes - 0.25) < 0.01, "analysis: combat_type given as enum names is misread");
+    expect(!analyseMatch(placed({})).time && analyseMatch(placed({})).players.every((x) => x.time === null) && timeCard(analyseMatch(placed({})), {}, () => "") === "", "analysis: time use claimed without combat_type");
+    expect(analyseMatch(combat(made, () => 2, 1500)).players.every((x) => x.time === null), "analysis: a path that stops at 25:00 is read for a 30-minute game");
+    expect(timeUseOf({interval_s: 1, paths: []}, [], 800) === null, "analysis: time use read for a game that ended at 13:20");
+    // slot 12 farmed troopers and camps a fifth of its time alive, its teammates half: the gap is time
+    const poorTimed = combat(poor, (s, i) => (s === 12 ? (i % 10 < 2 ? 3 : 0) : i % 2 ? 2 : 0));
+    const ft = analyseMatch(poorTimed, {dists: rich}).players.find((x) => x.slot === 12).mistakes.find((m) => m.key === "farm");
+    expect(ft && /much less of your time alive/.test(ft.better) && Math.abs(ft.farmTime - 0.2) < 0.01 && Math.abs(ft.farmTimeMed - 0.5) < 0.01, `analysis: farm time short is not named as the cause ${JSON.stringify(ft && {b: ft.better, t: ft.farmTime, m: ft.farmTimeMed})}`);
+    const LT = {H: () => ({name: "X", icon: ""}), itemIcon: () => ""};
+    expect(/From 10:00: farming 20% of your time alive \(teammates' median 50%\), out of combat 80%/.test(mistakesCard(analyseMatch(poorTimed, {dists: rich}), LT, () => null)), "analysis: farm time is not in the facts");
+    // same farm time as the team: the source that fell short (jungle) still leads the advice
+    const sameTime = analyseMatch(combat(poor, (s, i) => (i % 2 ? 2 : 0)), {dists: rich}).players.find((x) => x.slot === 12).mistakes.find((m) => m.key === "farm");
+    expect(sameTime && /jungle camps/.test(sameTime.better), "analysis: equal farm time hides where the farm fell short");
+    const tc = timeCard(analyseMatch(poorTimed, {dists: rich}), LT, () => null);
+    expect((tc.match(/class="tu-row"/g) || []).length === 12 && (tc.match(/tu-mid" style/g) || []).length === 12 && /Lobby median farming 4[89]%/.test(tc) && /Time from 10:00/.test(tc), "analysis: the time card is not drawn");
     // unspent souls: slot 8 dies at 15:50 (before the Walker fell). A minute earlier (the 12:00
     // sample) it held more than an 800 item plus the next item it bought, after the souls dropped
     const s8 = made.players[7], nw720 = s8.stats.find((x) => x.time_stamp_s === 720).net_worth;
