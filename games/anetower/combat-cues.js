@@ -26,9 +26,9 @@ function actionBeats(opener, outcomes, push, hero){
     const id = skill ? SKILL_ART[opener.id] : opener.id;
     const windsUp = !enemy || opener.attack;
     const timing = enemy ? foeTiming(opener.foeId ?? opener.boss) : HERO_BEAT;
-    // The Archivist's spells use the same anticipation and recovery as
-    // its attacks, without sending a projectile at the heroine.
-    const fullBeat = windsUp || opener.index || opener.silence;
+    // Give interruptible spells the same anticipation and recovery as
+    // attacks, without sending a projectile at the heroine.
+    const fullBeat = windsUp || opener.index || opener.silence || opener.gather;
     let windup = fullBeat ? timing.windup : .10;
     if(!enemy && hero?.melee && CARDS[id]?.hero === hero.id) windup = .215;
     if(!enemy && isSelfCast(id)) windup = .19;

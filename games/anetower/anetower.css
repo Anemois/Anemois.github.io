@@ -755,13 +755,18 @@ button.at-card {
     color:#ffb0ba;
 }
 
-.at-intent.elite, .at-intent.index, .at-intent.silence {
+.at-intent.elite, .at-intent.index, .at-intent.silence, .at-intent:has(.at-followup) {
     flex-direction:column;
     gap:0;
 }
 
-.at-intent.index, .at-intent:has(.at-debuff) {
+.at-intent.index, .at-intent:has(.at-debuff, .at-buff) {
     bottom:min(100%, 25.2cqw);
+}
+
+.at-buff {
+    color:#ffe3a6;
+    font-size:.86em;
 }
 
 .at-debuff {

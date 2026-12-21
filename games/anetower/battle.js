@@ -1115,8 +1115,12 @@ function doMove(b, foe, id){
 
     foe.history.push(id);
     foe.turns++;
-    foe.intent = null;
+
+    // One unspent Energy during Gather replaces just the next strike.
+    // The cycle and Reprise still advance on the usual turns.
+    foe.intent = move.reserve && h.energy > 0 ? move.reserve : null;
     emit(b, "act", {who: foe.key, foeId: foe.id, move: move.name, index, silence: move.silence ? id : null,
+        gather: move.reserve ? {dimmed: Boolean(foe.intent)} : null,
         attack: move.dmg !== undefined, boss: foe.boss && move.dmg !== undefined ? foe.id : null});
 
     if(move.dmg !== undefined){
@@ -1272,6 +1276,58 @@ function forecast(b, foe, base){
 }
 
 
+function attackIntent(b, foe, move){
+
+    const info = {name: move.name, times: move.times ?? 1, ...forecast(b, foe, move.dmg)};
+
+    if(foe.reprise !== null){
+
+        info.remaining = repriseAfterPoison(foe);
+        info.extra = info.remaining > 0 ? REPRISE.damage : 0;
+        if(foe.reprise > 0)
+            info.poison = foe.st.poison;
+
+    }
+
+    return info;
+
+}
+
+
+// Kaguya's spells can set up a lethal follow-up. Play out the current
+// turn on a copy so Weak, Poison, phase changes and Reprise are resolved
+// in exactly the same order as they will be when the player presses End.
+function moonFollowup(b, foe, move){
+
+    const next = structuredClone({...b, events: []});
+
+    endTurn(next);
+    if(next.phase !== "player")
+        return;
+
+    const boss = foeByKey(next, foe.key);
+    const attack = boss && pendingMove(boss);
+
+    if(attack?.dmg === undefined)
+        return;
+
+    const info = attackIntent(next, boss, attack);
+
+    if(move.reserve){
+
+        const moves = FOES[foe.id].moves;
+
+        info.dimmed = boss.intent === move.reserve;
+        info.full = forecast(next, boss, moves.full.dmg).dmg;
+        info.dim = forecast(next, boss, moves[move.reserve].dmg).dmg;
+
+    }
+
+    return info;
+
+}
+
+
 // Against heavy Block, bursting Poison can let an attack through again.
 // Warn on the affected foe before the player commits the skill.
 function bloomWarning(b, foe, move){
@@ -1316,16 +1372,7 @@ export function intentOf(b, foe){
 
     if(move.dmg !== undefined){
 
-        Object.assign(info, forecast(b, foe, move.dmg));
-        if(foe.reprise !== null){
-
-            info.remaining = repriseAfterPoison(foe);
-            info.extra = info.remaining > 0 ? REPRISE.damage : 0;
-            if(foe.reprise > 0)
-                info.poison = foe.st.poison;
-
-        }
-        info.times = move.times ?? 1;
+        Object.assign(info, attackIntent(b, foe, move));
         kinds.push("attack");
 
     }
@@ -1333,8 +1380,19 @@ export function intentOf(b, foe){
     if(move.block)
         kinds.push("defend");
 
-    if(move.str || move.strAll || move.heal || move.ritual || move.thorns || move.summon)
+    if(move.str || move.strAll || move.heal || move.ritual || move.thorns || move.summon){
+
         kinds.push("buff");
+        info.str = move.str;
+        info.heal = move.heal;
+        info.ritual = move.ritual;
+        if(move.summon && !move.seal)
+            info.summon = move.summon.length;
+
+    }
+
+    if(foe.id === "empress" && move.dmg === undefined && b.phase === "player")
+        info.next = moonFollowup(b, foe, move);
 
     const debuffs = DEBUFFS.filter(id => move[id]).map(id => ({id, turns: move[id]}));
 

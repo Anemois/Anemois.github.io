@@ -330,8 +330,9 @@ export const FOES = {
             blade: {name: "Lunar Blade", dmg: 10, times: 3},
             eclipse: {name: "Eclipse", vuln: 2, weak: 2, add: "dizzy", n: 3},
             barrier: {name: "Moonlit Barrier", block: 25, str: 2},
-            gather: {name: "Gather Moonlight", block: 10, str: 1},
+            gather: {name: "Gather Moonlight", block: 10, str: 1, reserve: "dim"},
             full: {name: "Full Moon", dmg: 38},
+            dim: {name: "Dimmed Moon", dmg: 30},
             wane: {name: "Crescent Fury", str: 3, heal: 20}
         },
         ai: {first: "eclipse", cycle: ["blade", "gather", "full", "barrier", "blade", "eclipse"], half: "wane"}

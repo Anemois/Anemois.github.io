@@ -229,6 +229,15 @@ export function openFight(app, b){
     }
 
 
+    function attackLabel(hit){
+
+        const main = hit.dmg + (hit.times > 1 ? "×" + hit.times : "");
+
+        return hit.extra ? `${main} +${hit.extra}` : main;
+
+    }
+
+
     function intent(foe){
 
         if(busy || foe.hp <= 0)
@@ -253,6 +262,18 @@ export function openFight(app, b){
             }
             if(k === "buff" && info.strAll)
                 return `${STATUS_ICONS.strength}+${info.strAll} all`;
+            if(k === "buff"){
+
+                const effects = [];
+
+                if(info.str) effects.push(`+${info.str} Strength`);
+                if(info.heal) effects.push(`Heal ${info.heal}`);
+                if(info.ritual) effects.push(`+${info.ritual} Ritual`);
+                if(info.summon) effects.push(`Summon ${info.summon}`);
+                if(effects.length)
+                    return `<span class="at-buff">${info.block ? " · " : ""}${effects.join(" · ")}</span>`;
+
+            }
             if(k === "debuff"){
 
                 // Small foes stand close together even after a neighbour dies.
@@ -288,6 +309,21 @@ export function openFight(app, b){
 
         if(info.silence)
             extra = info.silence === "hush" ? `<span class="at-cancelled">Frail prevented</span>` : `<span class="at-reprise">Hit with Q to stop Frail</span>`;
+
+        if(info.next){
+
+            const next = info.next;
+            const colour = next.dimmed ? "at-cancelled" : "at-reprise";
+            let label = `${esc(next.name)} ${attackLabel(next)}`;
+
+            if(next.dimmed)
+                label = `${esc(next.name)} ${next.full} → ${attackLabel(next)} · Keep 1 Energy`;
+            else if(next.dimmed === false)
+                label += " · Need 1 Energy to dim";
+
+            extra = `<span class="at-followup ${colour}">Next · ${label}</span>`;
+
+        }
 
         if(info.extra)
             extra = `<span class="at-reprise">+${info.extra} · Deal ${info.remaining} to cancel</span>`;
@@ -352,8 +388,27 @@ export function openFight(app, b){
         }
         else if(info.strAll)
             parts.push(`Gives all foes ${info.strAll} Strength. Later attacks already include this bonus.`);
-        else if(info.kinds.includes("buff"))
-            parts.push("Grows stronger.");
+
+        if(info.str)
+            parts.push(`Gains <b>${info.str} Strength</b> (+${info.str} damage per hit) for this fight.`);
+        if(info.heal)
+            parts.push(`Heals up to ${info.heal} HP.`);
+        if(info.ritual)
+            parts.push(`Gains ${info.ritual} <b>Ritual</b>. Each stack grants 1 Strength after every move, starting now.`);
+        if(info.summon)
+            parts.push(`Summons ${info.summon} helpers.`);
+
+        if(info.next){
+
+            const next = info.next;
+
+            parts.push(`<br>If you end now, <b>${esc(next.name)}</b> hits for ${attackLabel(next)} before Block next turn.`);
+            if(next.dimmed !== undefined)
+                parts.push(`Leave at least 1 Energy unspent this turn to dim Full Moon from ${next.full} to ${next.dim} damage.`);
+            if(next.extra)
+                parts.push(`The extra ${next.extra} is a separate Reprise you can cancel next turn.`);
+
+        }
 
         for(const {id, turns} of info.debuffs ?? []){
 
@@ -970,6 +1025,15 @@ export function openFight(app, b){
                 }
                 if(e.silence)
                     fx.ring(at.x, at.y, 160, {colour: e.silence === "hush" ? "#7ef0b4" : "#d9b8ff", width: 4, life: e.windup});
+                if(e.gather){
+
+                    const colour = e.gather.dimmed ? "#7ef0b4" : "#e7caff";
+
+                    fx.ring(at.x, at.y, e.gather.dimmed ? 110 : 190, {colour, width: 5, life: e.windup});
+                    if(e.gather.dimmed)
+                        fx.text(at.x, at.y - 100, "Moon dimmed", {colour, size: 32, life: 1.1, rise: 20});
+
+                }
                 if(e.attack) scene.foeWindup(e, late);
                 if(e.boss){
                     if(late < e.intro) sound.bossCut(e.boss, (e.intro - late) / app.profile.battleSpeed);
