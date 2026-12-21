@@ -333,8 +333,12 @@ export function timeUseOf(mp, players, dur) {
 
 
 // For each death, metres to the closest teammate who was alive at that moment (null when the data
-// can't tell, or when every teammate was dead). The dead hero's spot is death_pos when recorded.
-function markAllies(players, at) {
+// can't tell, or when every teammate was dead). The dead hero's spot is death_pos when recorded. With
+// combat_type, d.allyFought says whether that teammate spent a quarter or more of the ALLY_LOOK seconds
+// before the death fighting heroes (null without combat_type): then it was a small fight, not a teammate
+// standing by.
+const ALLY_LOOK = 10;
+function markAllies(players, at, combat = () => null) {
 
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) / UNITS_PER_M;
     for(const p of players)
@@ -344,8 +348,25 @@ function markAllies(players, at) {
             if(!here)
                 continue;
             const near = players.filter((x) => x.team === p.team && x !== p && !x.deaths.some((o) => o.t < d.t && d.t < o.t + o.dur))
-                .map((x) => at(x.player_slot, d.t)).filter(Boolean).map((pos) => dist(here, pos));
-            d.ally = near.length ? Math.min(...near) : null;
+                .map((x) => [x, at(x.player_slot, d.t)]).filter(([, pos]) => pos).map(([x, pos]) => [x, dist(here, pos)]).sort((a, b) => a[1] - b[1]);
+            d.ally = near.length ? near[0][1] : null;
+            if(near.length) {
+
+                let seen = 0, heroes = 0;
+                for(let t = Math.max(0, d.t - ALLY_LOOK); t <= d.t; t++) {
+
+                    const k = combat(near[0][0].player_slot, t);
+                    if(k) {
+
+                        seen++;
+                        heroes += k === "heroes";
+
+                    }
+
+                }
+                d.allyFought = seen ? heroes / seen >= 0.25 : null;
+
+            }
 
         }
 
@@ -1130,7 +1151,7 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     for(const f of fights)
         f.down = [0, 1].map((team) => players.filter((p) => p.team === team && !here(p, f.start)).length);
     if(at)
-        markAllies(players, at);
+        markAllies(players, at, combatOf(tracks));
     const objectives = [
         ...(mi.objectives || []).filter((o) => o.destroyed_time_s).map((o) => ({ t: o.destroyed_time_s, by: 1 - teamOf(o.team), name: objectiveName(o.team_objective_id), boss: false })),
         // the team that picked up the Rejuvenator (team_claimed) gets it, even when the other one landed the kill
@@ -1428,8 +1449,17 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
         const said = [`No other hero died within 20 s of ${n > 1 ? "these deaths" : "this death"} and your team took no objective, so ${n > 1 ? "they" : "it"} bought nothing.`];
         if(far)
             said.push(far === n ? `No teammate was within ${ALONE_M} m to help or trade.` : `${far} of them came with no teammate within ${ALONE_M} m.`);
-        if(near)
-            said.push(near === n ? (n > 1 ? `Each came with a teammate within ${ALONE_M} m who didn't trade back.` : `A teammate was within ${ALONE_M} m and didn't trade back.`) : `${near} came with a teammate within ${ALONE_M} m who didn't trade back.`);
+        // a close teammate who was fighting heroes too made it a small fight that got no kill back; one
+        // who wasn't stood by (90 real matches: 37% of close teammates were fighting)
+        const close = (f) => kinds.alone.filter((d) => d.ally != null && d.ally <= ALONE_M && f(d.allyFought)).length;
+        const nearFought = close((x) => x === true), nearIdle = close((x) => x === false), nearUnknown = near - nearFought - nearIdle;
+        const some = (k, one, many) => (k === n ? (n > 1 ? `Each came ${many}` : one) : `${k} came ${many}`);
+        if(nearIdle)
+            said.push(some(nearIdle, `A teammate was within ${ALONE_M} m, wasn't fighting, and didn't trade back.`, `with a teammate within ${ALONE_M} m who wasn't fighting and didn't trade back.`));
+        if(nearFought)
+            said.push(some(nearFought, `It came in a small fight beside a teammate within ${ALONE_M} m that got no kill back.`, `in a small fight beside a teammate within ${ALONE_M} m that got no kill back.`));
+        if(nearUnknown)
+            said.push(some(nearUnknown, `A teammate was within ${ALONE_M} m and didn't trade back.`, `with a teammate within ${ALONE_M} m who didn't trade back.`));
         if(deep)
             said.push(`${deep === n ? (n > 1 ? "Each came" : "It came") : `${deep} came`} on the enemy's half of the map while your team was clearly behind in souls. Behind, farm your own half, waves first, and go into their side only with your team and a reason (an objective, a pick you can see).`);
         else

@@ -456,6 +456,14 @@ try {
     expect(/11:40 \(closest teammate 127 m\)/.test(mistakesCard(far, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: the closest teammate's distance is not on the match page");
     const close = analyseMatch(placed({7: 1000}));
     expect(pick(close)?.title === "Picked off" && pick(close).near === 1 && /didn't trade back/.test(pick(close).better), "analysis: a pick 25 m from a teammate is called alone");
+    // with combat_type: the close teammate fighting heroes before the death makes it a small fight;
+    // one hitting troopers stood by (slot 7 dies at 950; its closest teammate is slot 8)
+    const withCt = (kind) => ({...placed({7: 1000}), match_paths: {...placed({7: 1000}).match_paths, paths: placed({7: 1000}).match_paths.paths.map((p) => ({...p, combat_type: Array(1800).fill(p.player_slot === 8 ? kind : 0)}))}});
+    const pFought = pick(analyseMatch(withCt(1))), pIdle = pick(analyseMatch(withCt(2)));
+    expect(pFought?.deaths[0].allyFought === true && /small fight beside a teammate within 40 m that got no kill back/.test(pFought.better) && !/wasn't fighting/.test(pFought.better), `analysis: a close teammate fighting heroes is read as standing by ${pFought && pFought.better}`);
+    expect(/\(closest teammate 25 m, fighting too\)/.test(mistakesCard(analyseMatch(withCt(1)), {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: a small fight's teammate is not on the match page");
+    expect(pIdle?.deaths[0].allyFought === false && /wasn't fighting, and didn't trade back/.test(pIdle.better), `analysis: a close teammate hitting troopers is read as fighting ${pIdle && pIdle.better}`);
+    expect(pick(close).deaths[0].allyFought == null && !/wasn't fighting|small fight/.test(pick(close).better), "analysis: without combat_type a close teammate is said to have fought or not");
     // death_pos wins over the path; a teammate who is dead at the time doesn't count as near
     const byPos = analyseMatch({...placed({7: 0}), players: placed({}).players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 700, death_duration_s: 20, death_pos: {x: 5000, y: 0, z: 0}}]} : p)});
     expect(pick(byPos)?.far === 1, "analysis: death_pos is not used for where a hero died");

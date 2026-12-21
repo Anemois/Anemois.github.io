@@ -1,6 +1,6 @@
 // The analysis on one match's page: what decided the match, and each player's costliest macro
 // mistakes. analysis.js does the reading; this file only draws it.
-import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS, TIME_FROM, REJUV_FOR, KILL_KINDS, HELD, ITEM_OFF } from "./analysis.js";
+import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS, TIME_FROM, REJUV_FOR, KILL_KINDS, HELD, ITEM_OFF, ALONE_M } from "./analysis.js";
 import { esc, short, num, mmss, img, TEAMS, LANES, card, stat, help, tabs } from "./ui.js";
 
 
@@ -95,7 +95,7 @@ function factsOf(m, L) {
 
     // heroes up on each side as it fell (your side first): the death left the team one short
     const fell = (o) => `${esc(o.name)} fell ${mmss(o.t)}${o.alive ? ` with your team ${o.alive[m.team]} up against ${o.alive[1 - m.team]}` : ""}${OBJ_SOULS[o.name] ? `, ${num(OBJ_SOULS[o.name])} souls to them` : ""}`;
-    const ally = (d) => d.ally == null ? "" : `closest teammate ${Math.round(d.ally)} m`;
+    const ally = (d) => d.ally == null ? "" : `closest teammate ${Math.round(d.ally)} m${d.ally <= ALONE_M && d.allyFought ? ", fighting too" : ""}`;
     const deathList = (ds) => ds.map((d) => {
 
         const notes = [d.own != null ? `${d.own} against ${d.foe}` : "", ...(d.fell || []).map(fell), ally(d), d.deep ? `on their half, your team ${short(d.deep)} behind` : ""].filter(Boolean);
