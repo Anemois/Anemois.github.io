@@ -773,8 +773,12 @@ export function useSkill(b, foeKey = null){
         for(const foe of skill.target ? [target] : alive(b))
             zap(b, foe, damage, "crash");
 
-        if(!h.powers.zero)
+        if(!h.powers.zero){
+
             h.block = Math.floor(h.block / 2);
+            emit(b, "unblock", {who: h.key, remaining: h.block});
+
+        }
 
     }
     else if(skill.id === "nova"){
@@ -1010,6 +1014,32 @@ export function endTurn(b){
 }
 
 
+// Resolve just the actions the player can see. Use the real turn order on
+// a separate battle so aiming can't spend cards, advance the seed or queue FX.
+export function turnOutlook(b, act = null){
+
+    if(b.phase !== "player")
+        return null;
+
+    const next = structuredClone({...b, events: []});
+
+    if(act && !act(next))
+        return null;
+
+    for(const key of endPlayerTurn(next))
+        foeTurn(next, key);
+
+    let blocked = 0;
+
+    for(const e of next.events)
+        if(e.type === "hit" && e.who === "hero")
+            blocked += e.blocked;
+
+    return {hp: next.hero.hp, blocked, won: next.phase === "won"};
+
+}
+
+
 function doMove(b, foe, id){
 
     const move = FOES[foe.id].moves[id];
@@ -1149,7 +1179,7 @@ function pendingMove(foe, loss = foe.st.poison ?? 0){
 function forecast(b, foe, base){
 
     let vuln = Math.max(0, (b.hero.st.vuln ?? 0) - 1);
-    let strength = foe.st.strength ?? 0;
+    let boost = 0;
 
     for(const other of b.foes){
 
@@ -1158,12 +1188,15 @@ function forecast(b, foe, base){
 
         const move = pendingMove(other);
 
-        strength += move?.strAll ?? 0;
+        boost += move?.strAll ?? 0;
         vuln += move?.vuln ?? 0;
 
     }
 
-    return attackDamage({st: {strength, weak: foe.st.weak}}, {st: {vuln}}, base);
+    const strength = (foe.st.strength ?? 0) + boost;
+    const dmg = attackDamage({st: {strength, weak: foe.st.weak}}, {st: {vuln}}, base);
+
+    return {dmg, boost};
 
 }
 
@@ -1205,11 +1238,11 @@ export function intentOf(b, foe){
     if(!move)
         return {name: "Lethal Poison", kinds, lethal: true, warning};
 
-    const info = {name: move.name, kinds, warning};
+    const info = {name: move.name, kinds, warning, block: move.block, strAll: move.strAll};
 
     if(move.dmg !== undefined){
 
-        info.dmg = forecast(b, foe, move.dmg);
+        Object.assign(info, forecast(b, foe, move.dmg));
         if(foe.reprise !== null){
 
             info.remaining = repriseAfterPoison(foe);

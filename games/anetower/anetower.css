@@ -623,7 +623,7 @@ button.at-card {
 }
 
 .at-plate .at-name {
-    max-width:13cqw;
+    max-width:min(100%, 13cqw);
     font-family:var(--serif);
     white-space:nowrap;
     overflow:hidden;
@@ -684,6 +684,22 @@ button.at-card {
 
 .at-bar-wrap {
     position:relative;
+}
+
+/* Summoned pages can share the stage with four other targets. */
+.at-foe .at-plate {
+    min-width:0;
+    max-width:100%;
+}
+
+.at-foe .at-bar-wrap, .at-foe .at-bar {
+    width:10cqw;
+    max-width:100%;
+}
+
+.at-foe .at-block {
+    left:-1.2cqw;
+    width:1.8cqw;
 }
 
 .at-statuses {
@@ -825,6 +841,48 @@ button.at-card {
     min-width:10cqw;
 }
 
+.at-outlook, .at-choice {
+    position:absolute;
+    /* Keep the aim arrow behind the forecast, even with the pointer over it. */
+    z-index:5;
+    padding:0 .45em;
+    box-shadow:inset 0 0 0 .08cqw var(--edge);
+    border-radius:.2cqw;
+    background:rgba(12, 9, 16, .95);
+    color:#ffb0ba;
+    font-size:1.05cqw;
+    font-variant-numeric:tabular-nums;
+    line-height:1.85cqw;
+    white-space:nowrap;
+    text-align:center;
+}
+
+.at-outlook {
+    right:1.6cqw;
+    top:78.6%;
+    width:10cqw;
+}
+
+.at-choice {
+    bottom:.3cqw;
+    max-width:100%;
+    padding:.2cqw .3cqw;
+    line-height:1.25;
+    white-space:normal;
+    text-wrap:balance;
+    pointer-events:none;
+}
+
+.at-outlook.safe, .at-choice.safe {
+    color:var(--teal);
+}
+
+.at-outlook.lethal, .at-choice.lethal {
+    box-shadow:inset 0 0 0 .08cqw #ff7589;
+    background:#73162c;
+    color:white;
+}
+
 .at-speed {
     position:absolute;
     right:1.6cqw;
@@ -837,6 +895,16 @@ button.at-card {
 .at-speed[aria-pressed="true"] {
     color:#fff0be;
     border-color:var(--gold);
+}
+
+@container (max-width:380px) {
+    .at-outlook {
+        top:79.2%;
+    }
+
+    .at-speed {
+        bottom:6.55cqw;
+    }
 }
 
 .at-end.done {

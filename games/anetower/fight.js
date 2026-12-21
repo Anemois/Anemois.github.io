@@ -45,7 +45,8 @@ export function openFight(app, b){
             <button class="at-pile draw" data-pile="draw" data-tip="Your draw pile, in a random order. Click to look."><span></span><small>Draw</small></button>
             <button class="at-pile exhaust" data-pile="exhaust" data-tip="Exhausted cards, gone until the next battle."><span></span><small>Gone</small></button>
             <button class="at-pile discard" data-pile="discard" data-tip="Played and discarded cards. They shuffle back in when the draw pile runs out."><span></span><small>Discard</small></button>
-            <button class="at-btn gold at-end">End Turn</button>
+            <button class="at-btn gold at-end" aria-describedby="at-outlook">End Turn</button>
+            <span class="at-outlook" id="at-outlook" hidden></span>
             <button type="button" class="at-btn at-speed" aria-label="Double battle animation speed" title="Toggle battle speed"></button>
             <div class="at-hand"></div>
             <div class="at-hand at-flight" aria-hidden="true" inert></div>
@@ -59,7 +60,7 @@ export function openFight(app, b){
     const ui = {
         hero: $(".at-hero"), skill: $(".at-skill"), gauge: $(".at-skill-core b"), foes: $(".at-foes"), energy: $(".at-energy"),
         draw: $(".at-pile.draw"), exhaust: $(".at-pile.exhaust"), discard: $(".at-pile.discard"),
-        speed: $(".at-speed"), end: $(".at-end"), arrow: $(".at-arrow > path"), battle: $(".at-battle")
+        speed: $(".at-speed"), end: $(".at-end"), outlook: $(".at-outlook"), arrow: $(".at-arrow > path"), battle: $(".at-battle")
     };
     const hand = createHand($(".at-hand"), $(".at-flight"), b, syncAnimations);
 
@@ -206,6 +207,7 @@ export function openFight(app, b){
             return `<div class="at-spot at-foe ${dead ? "dead" : ""}" data-key="${foe.key}"
                 style="left:${(spot.x - spot.w / 2) / DW * 100}%;top:${(spot.y - spot.h) / DH * 100}%;width:${spot.w / DW * 100}%;height:${spot.h / DH * 100}%">
                 ${intent(foe)}
+                <span class="at-choice" hidden></span>
                 <div class="at-plate">${foePlate(foe)}</div>
             </div>`;
 
@@ -227,7 +229,15 @@ export function openFight(app, b){
             return "";
 
         const attack = info.kinds.includes("attack");
-        const icons = info.kinds.filter(k => k !== "attack").map(k => INTENT_ICONS[k]).join("");
+        const icons = info.kinds.filter(k => k !== "attack").map(k => {
+
+            if(k === "defend")
+                return INTENT_ICONS[k] + info.block;
+            if(k === "buff" && info.strAll)
+                return `${STATUS_ICONS.strength}+${info.strAll} all`;
+            return INTENT_ICONS[k];
+
+        }).join("");
         const damage = attack ? `${INTENT_ICONS.attack}${info.dmg}${info.times > 1 ? "×" + info.times : ""}` : "";
         const tip = `<b>${esc(info.name)}</b><p>${describeIntent(info)}</p>`;
 
@@ -266,6 +276,9 @@ export function openFight(app, b){
         if(info.kinds.includes("attack"))
             parts.push(`Attacks for ${info.dmg}${info.times > 1 ? ` x${info.times}` : ""}.`);
 
+        if(info.boost)
+            parts.push(`The attack already includes ${info.boost} Strength from allies acting first.`);
+
         if(info.poison)
             parts.push(`Poison will deal ${info.poison} before the attack${info.extra ? "" : " and stop Reprise"}.`);
 
@@ -275,10 +288,12 @@ export function openFight(app, b){
         if(info.warning)
             parts.push("Block will absorb too much of Toxic Bloom. Halving Poison will let the hit through again.");
 
-        if(info.kinds.includes("defend"))
-            parts.push("Defends.");
+        if(info.block)
+            parts.push(`Gains ${info.block} Block.`);
 
-        if(info.kinds.includes("buff"))
+        if(info.strAll)
+            parts.push(`Gives all foes ${info.strAll} Strength. Later attacks already include this bonus.`);
+        else if(info.kinds.includes("buff"))
             parts.push("Grows stronger.");
 
         if(info.kinds.includes("debuff"))
@@ -327,6 +342,30 @@ export function openFight(app, b){
         ui.exhaust.hidden = !b.exhaust.length;
         ui.end.disabled = busy || b.phase !== "player";
         ui.end.classList.toggle("done", !ui.end.disabled && !skill.ready && !b.hand.some(card => !B.blocked(b, card)));
+        showOutlook(ui.outlook, ui.end.disabled ? null : B.turnOutlook(b));
+
+    }
+
+
+    function showOutlook(el, result){
+
+        el.hidden = !result;
+        if(!result)
+            return;
+
+        const loss = b.hero.hp - result.hp;
+        let label = loss ? `You lose ${loss} HP` : "No HP loss";
+
+        if(!result.hp)
+            label = "You fall";
+        else if(result.won)
+            label = loss ? `Win · −${loss} HP` : "You win";
+
+        setLabel(el, label);
+        el.classList.toggle("safe", !loss);
+        el.classList.toggle("lethal", !result.hp);
+        if(el === ui.outlook)
+            el.dataset.tip = `<b>If you end now</b><p>${result.blocked} damage blocked. ${b.hero.hp} → ${result.hp} HP.</p>`;
 
     }
 
@@ -340,7 +379,10 @@ export function openFight(app, b){
             const foe = B.foeByKey(b, Number(el.dataset.key));
             const ok = foe && armed && (!skill || skill.valid(foe));
 
+            const result = ok ? B.turnOutlook(b, next => applyAction(next, armed, foe.key)) : null;
+
             el.classList.toggle("targetable", Boolean(ok));
+            showOutlook(el.querySelector(".at-choice"), result);
 
         }
 
@@ -408,23 +450,40 @@ export function openFight(app, b){
         sound.click();
 
         const targets = B.alive(b);
+        const action = {kind: "card", uid};
+
         if(needsTarget(cardDef(card)) && targets.length > 1)
-            arm({kind: "card", uid});
+            arm(action);
         else
-            playCard(uid, targets[0]?.key);
+            perform(action, targets[0]?.key);
 
     }
 
 
-    function playCard(uid, key){
+    // Aiming and committing use the same rules. Only a committed action can
+    // consume a bottle from the saved climb or queue an animation.
+    function applyAction(battle, action, key){
 
-        if(B.play(b, uid, key))
-            afterAction();
+        if(action.kind === "card")
+            return B.play(battle, action.uid, key);
+        if(action.kind === "skill")
+            return B.useSkill(battle, key);
+        return B.useSweet(battle, app.run.sweets[action.slot], key);
 
     }
 
 
-    function afterAction(){
+    function perform(action, key){
+
+        if(!applyAction(b, action, key))
+            return false;
+
+        if(action.kind === "sweet"){
+
+            app.run.sweets[action.slot] = null;
+            app.changed();
+
+        }
 
         arm(null);
         app.tips.hide();
@@ -435,8 +494,10 @@ export function openFight(app, b){
 
         // The next card is playable immediately. Update the counter while
         // the swing is playing, keeping the HP bars on the contact beat.
-        if(b.phase === "player" && b.foes.some(foe => foe.reprise !== null || foe.st.poison))
+        if(b.phase === "player")
             renderFoes();
+
+        return true;
 
     }
 
@@ -466,19 +527,12 @@ export function openFight(app, b){
         }
 
         const targets = B.alive(b).filter(s.valid);
+        const action = {kind: "skill"};
 
         if(s.target && targets.length > 1)
-            arm({kind: "skill"});
+            arm(action);
         else
-            fireSkill(targets[0]?.key);
-
-    }
-
-
-    function fireSkill(key){
-
-        if(B.useSkill(b, key))
-            afterAction();
+            perform(action, targets[0]?.key);
 
     }
 
@@ -492,49 +546,25 @@ export function openFight(app, b){
             return false;
 
         const targets = B.alive(b);
+        const action = {kind: "sweet", slot};
+
         if(SWEETS[id].target && targets.length > 1){
 
-            arm({kind: "sweet", slot});
+            arm(action);
 
             return true;
 
         }
 
-        return drink(slot, targets[0]?.key);
-
-    }
-
-
-    function drink(slot, key){
-
-        if(!B.useSweet(b, app.run.sweets[slot], key))
-            return false;
-
-        app.run.sweets[slot] = null;
-        app.changed();
-        afterAction();
-
-        return true;
+        return perform(action, targets[0]?.key);
 
     }
 
 
     function aimAt(key){
 
-        const foe = B.foeByKey(b, key);
-        if(!armed || !foe)
-            return;
-
-        if(armed.kind === "card")
-            playCard(armed.uid, key);
-        else if(armed.kind === "skill"){
-
-            if(B.skillState(b).valid(foe))
-                fireSkill(key);
-
-        }
-        else if(armed.kind === "sweet")
-            drink(armed.slot, key);
+        if(armed && B.foeByKey(b, key))
+            perform(armed, key);
 
     }
 
@@ -730,7 +760,7 @@ export function openFight(app, b){
 
             case "unblock":
                 if(shown[e.who])
-                    shown[e.who].block = 0;
+                    shown[e.who].block = e.remaining ?? 0;
 
                 refreshPlate(e.who);
                 break;
