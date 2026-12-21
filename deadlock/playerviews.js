@@ -232,7 +232,7 @@ export async function heroesTab({ L, A, hist, rows }) {
 
         const ds = detail[s.hero_id] || [];
         const mine = summary(ds.map((g) => g.r));
-        return `<details class="hcard"${i === 0 ? " open" : ""}><summary>` +
+        return `<details class="phcard"${i === 0 ? " open" : ""}><summary>` +
             `<span class="pic">${img(L.H(s.hero_id).card || L.H(s.hero_id).icon, "")}<b>${pct(s.wins / s.games, 0)}</b></span>` +
             `<span class="who"><b>${esc(L.H(s.hero_id).name)}</b><small>${s.games} games · ${s.wins} W ${s.games - s.wins} L</small>${i === 0 ? '<em class="main">Main</em>' : ""}${s.ranked ? `<em class="rk">Ranked ${s.ranked}</em>` : ""}</span>` +
             `<span class="kda"><b><i class="k">${dec(s.k / s.games)}</i> / <i class="d">${dec(s.d / s.games)}</i> / <i class="a">${dec(s.a / s.games)}</i></b><small>K / D / A · ${kda(s.k, s.d, s.a)} KDA</small></span>` +
@@ -243,7 +243,7 @@ export async function heroesTab({ L, A, hist, rows }) {
             `</details>`;
 
     }).join("");
-    return `<div class="dl-cols"><div class="main"><div class="hcards">${rowsHtml}</div></div><aside>${poolCard(L, list, total)}</aside></div>`;
+    return `<div class="dl-cols"><div class="main"><div class="phcards">${rowsHtml}</div></div><aside>${poolCard(L, list, total)}</aside></div>`;
 
 }
 

@@ -272,6 +272,21 @@ try {
             const wrapped = await tab.evaluate(() => [...document.querySelectorAll("#view nav.dl-tabs.ptabs")].filter((n) => new Set([...n.querySelectorAll("a")].map((a) => a.offsetTop)).size > 1).length);
             if(wrapped)
                 fail(`${name} @${width}: a tab row wraps onto a second line`);
+            // a card squeezed into a sliver of the column it stacks in (a class name shared with a
+            // fixed-width component elsewhere): blocks and column stacks give their children full width
+            const squeezed = await tab.evaluate(() => [...document.querySelectorAll("#view *")].filter((el) => {
+
+                const up = el.parentElement;
+                const ps = getComputedStyle(up);
+                const stack = ps.display === "block" || (ps.display === "flex" && ps.flexDirection === "column");
+                if(!stack || !["block", "flex", "grid"].includes(getComputedStyle(el).display) || el.children.length < 2 || (el.innerText ?? "").trim().length < 40)
+                    return false;
+                const room = up.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight);
+                return room > 300 && el.getBoundingClientRect().width < room * 0.4;
+
+            }).map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join(".")}`));
+            if(squeezed.length)
+                fail(`${name} @${width}: squeezed into a narrow strip: ${[...new Set(squeezed)].slice(0, 5).join(", ")}`);
             const faint = await tab.evaluate(faintText);
             if(faint.length)
                 fail(`${name} @${width}: text hard to read: ${faint.join("; ")}`);

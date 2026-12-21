@@ -749,7 +749,7 @@ try {
     // the player page: every tab scores games against typical players of the same hero
     const tabsWant = {
         overview: [[/class="pscore"/, "score card"], [/class="ptrend"/, "score trend"], [/Hero form/, "hero form"], [/href="#\/match\/\d+\?p=1049966963"/, "match links"], [/Played with/, "mates"], [/class="places"/, "lobby places"]],
-        heroes: [[/class="hcard"/, "hero rows"], [/vs your average/, "hero vs your average"], [/Hero pool/, "hero pool"]],
+        heroes: [[/class="phcard"/, "hero rows"], [/vs your average/, "hero vs your average"], [/Hero pool/, "hero pool"]],
         performance: [[/(Top|Bottom) \d+%/, "percentiles"], [/Patch by patch/, "patch by patch"], [/When it works/, "game length"]],
         laning: [[/Lane score/, "lane score"], [/class="lanecard l1"/, "lanes"], [/lane opponents/, "lane opponents"]],
         analysis: [[/Your biggest lever/, "biggest lever"], [/Your nightmare/, "nightmare"], [/Thrown \/ turned/, "thrown and turned"], [/Mistakes that repeat/, "repeating mistakes"], [/class="w" href="#\/match\/\d+\?tab=mistakes&p=1049966963"/, "repeating mistakes linking their worst game's mistakes"]],

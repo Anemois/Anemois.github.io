@@ -4137,7 +4137,7 @@ svg.prank circle.l {
 
 
 .hrow .pic,
-.hcard .pic {
+.phcard .pic {
 
     position:relative;
     display:block;
@@ -4148,7 +4148,7 @@ svg.prank circle.l {
 
 
 .hrow .pic img,
-.hcard .pic img {
+.phcard .pic img {
 
     width:100%;
     height:100%;
@@ -4159,7 +4159,7 @@ svg.prank circle.l {
 
 
 .hrow .pic b,
-.hcard .pic b {
+.phcard .pic b {
 
     position:absolute;
     left:0;
@@ -4292,7 +4292,7 @@ svg.prank circle.l {
 
 
 /* the heroes tab: a row per hero that opens */
-.hcards {
+.phcards {
 
     display:flex;
     flex-direction:column;
@@ -4301,7 +4301,7 @@ svg.prank circle.l {
 }
 
 
-.hcard {
+.phcard {
 
     background:var(--panel);
     border:1px solid var(--line);
@@ -4309,7 +4309,7 @@ svg.prank circle.l {
 }
 
 
-.hcard summary {
+.phcard summary {
 
     display:grid;
     grid-template-columns:64px minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 0.8fr);
@@ -4322,7 +4322,7 @@ svg.prank circle.l {
 }
 
 
-.hcard summary::-webkit-details-marker {
+.phcard summary::-webkit-details-marker {
 
     display:none;
 
@@ -4330,7 +4330,7 @@ svg.prank circle.l {
 
 
 /* the arrow at the end of the row turns when it opens */
-.hcard summary::after {
+.phcard summary::after {
 
     content:"▾";
     position:absolute;
@@ -4341,28 +4341,28 @@ svg.prank circle.l {
 }
 
 
-.hcard {
+.phcard {
 
     position:relative;
 
 }
 
 
-.hcard[open] summary {
+.phcard[open] summary {
 
     border-bottom:1px solid var(--line);
 
 }
 
 
-.hcard summary:hover {
+.phcard summary:hover {
 
     background:var(--panel2);
 
 }
 
 
-.hcard .who b {
+.phcard .who b {
 
     display:block;
     font-family:var(--display);
@@ -4371,14 +4371,14 @@ svg.prank circle.l {
 }
 
 
-.hcard .who small {
+.phcard .who small {
 
     color:var(--accent2);
 
 }
 
 
-.hcard .who em {
+.phcard .who em {
 
     display:inline-block;
     margin:4px 4px 0 0;
@@ -4392,7 +4392,7 @@ svg.prank circle.l {
 }
 
 
-.hcard .who em.main {
+.phcard .who em.main {
 
     background:var(--accent);
     color:#1b1006;
@@ -4400,8 +4400,8 @@ svg.prank circle.l {
 }
 
 
-.hcard .kda b,
-.hcard .num b {
+.phcard .kda b,
+.phcard .num b {
 
     display:block;
     font-family:var(--display);
@@ -4410,35 +4410,35 @@ svg.prank circle.l {
 }
 
 
-.hcard .kda i {
+.phcard .kda i {
 
     font-style:normal;
 
 }
 
 
-.hcard .kda .k {
+.phcard .kda .k {
 
     color:var(--up);
 
 }
 
 
-.hcard .kda .d {
+.phcard .kda .d {
 
     color:var(--down);
 
 }
 
 
-.hcard .kda .a {
+.phcard .kda .a {
 
     color:#7fb3ff;
 
 }
 
 
-.hcard summary small {
+.phcard summary small {
 
     color:var(--dim);
     font-size:11px;
@@ -4450,13 +4450,13 @@ svg.prank circle.l {
 
 @media (max-width:760px) {
 
-    .hcard summary {
+    .phcard summary {
 
         grid-template-columns:56px minmax(0, 1fr) minmax(0, 1fr);
 
     }
 
-    .hcard summary .num {
+    .phcard summary .num {
 
         display:none;
 
