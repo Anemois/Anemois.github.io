@@ -239,3 +239,15 @@ section above is out of date for structures; camps grow 1.5% a minute (was 1.08%
 about 9.5% more at 30:00 than the Handbook's figures; Medium camp 85 souls (was 71). Comeback souls
 (11-26) are about 5% smaller and up to 80% go to the two poorest players on the trailing team. The site
 shows no soul numbers that depend on these splits, so nothing on the page changes.
+
+## Camp timings, mid 2026 (hour 17)
+
+- Small camps first appear at 2:00 and come back 1:25 after the last creep of the camp dies; medium
+  camps first appear at 5:00 (moved from 6 to 7 min in a May 2026 balance pass). The timer starts
+  only when the camp is empty, so a creep left alive delays it. Neutral health and damage grow about
+  0.5% a minute. Source: ExpCarry "Deadlock Advanced Laning Guide" (editorial team, not a pro,
+  updated 2026-06-27, no patch number). Conflicts with the older "4 to 8 minutes" line above (OLD
+  PATCH); neither is checked against the game files, so no rule uses a camp respawn time.
+- Before 10:00 a trooper pays the last hitter directly and drops an orb; after 10:00 the orb is the
+  whole value, so a kill whose orb nobody takes is worth nothing. Same source. Agrees with the wiki
+  laning page read in hour 5.

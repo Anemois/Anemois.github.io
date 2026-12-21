@@ -124,6 +124,7 @@ What each screen shows, so the player page can be checked against it:
 | The analysis read every path as starting at 0:00 and took 0, 0 positions at 0 health as real spots. | The JSON's shape was guessed from Valve's message definitions; deadlock-api's own notes say paths can start late or drift, and dead samples are 0, 0. | `tracksOf` lines each path up with its deaths and refuses a path it can't line up; no position at 0 health. Read the API's notes (`knowledge/match-data.md`) before trusting a field. |
 | A player who left counted as on the map: their team's lost fights read as grouping mistakes and they were judged on farm. | Leavers weren't handled. | `goneAt` (path end, else abandon time minus 300 s): noted on "What decided it", left out of medians and away/farm/item checks, fights lost short after they left not counted. |
 | Numbers in a new card took the winning team's colour on one side only. | The old rule `.t1.won b` / `.t0.won b` colours every `b` inside a won team block. | Inside `.team` blocks give numbers a rule with three classes (`.tu-teams .team .tu-farm`), and look at both teams in the screenshots. |
+| The match page grew to nine cards and about 4,300 px at desktop width, with the scoreboard last. | Each hour added a card under the others and nobody looked at the whole page. | Tabs (`?tab=`): Overview (what decided it, souls lead, scoreboard, lanes, objectives), Mistakes, Time, Deaths. A new match card goes into the tab it belongs to, never onto Overview by default; look at the whole page before handing over. |
 
 ## Dec 20 round: checked against the screenshots
 
@@ -159,7 +160,7 @@ Left out, and why:
 
 ## Match analysis (Dec 20)
 
-The match page reads each match for macro (`analysis.js`, drawn by `matchreport.js`): the turning
+The match page is in tabs: Overview (what decided it, souls lead, scoreboard, lanes, objectives), Mistakes, Time and Deaths; `?p=` opens that player's scoreboard row and mistakes. It reads each match for macro (`analysis.js`, drawn by `matchreport.js`): the turning
 point and leads nobody used, then each player's costliest mistakes in souls, each with a better
 option and a Sure / Likely / Possible tag. Rules and their sources are in
 `deadlock/.claude-auto/knowledge/`. Every claim on the page must follow from the match data:

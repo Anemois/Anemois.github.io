@@ -183,7 +183,22 @@ try {
     expect(matchId, "matches: rows do not open a match");
     expect(count((await page("#/matches?feed=top")).html, /class="mrow"/g) >= 5, "matches: the live Eternus feed is empty");
 
-    const match = (await page("#/match/" + matchId)).html;
+    // the match page is in tabs: Overview (decided, souls lead, scoreboard, lanes, objectives),
+    // Mistakes, Time and Deaths (what killed them, where heroes died); each tab draws only its own cards
+    const overview = (await page("#/match/" + matchId)).html;
+    const tabHtml = {};
+    for(const k of ["mistakes", "time", "deaths"])
+        tabHtml[k] = (await page(`#/match/${matchId}?tab=${k}`)).html;
+    expect(/<nav class="dl-tabs ptabs mtabs">/.test(overview) && /href="#\/match\/\d+\?tab=mistakes">Mistakes <small>\d+<\/small>/.test(overview) && /href="#\/match\/\d+\?tab=deaths">Deaths <small>\d+<\/small>/.test(overview) && /href="#\/match\/\d+\?tab=time">Time</.test(overview), "match: no tabs, or a tab without its count");
+    expect(/class="on" aria-current="true">Overview/.test(overview) && /class="on" aria-current="true">Mistakes/.test(tabHtml.mistakes) && /class="on" aria-current="true">Deaths/.test(tabHtml.deaths), "match: the open tab is not marked");
+    expect(/What decided it/.test(overview) && /Scoreboard/.test(overview) && !/Costliest mistakes|Time from 10:00|What killed them|Where heroes died/.test(overview), "match: the overview draws other tabs' cards");
+    expect(/Costliest mistakes/.test(tabHtml.mistakes) && !/Scoreboard|What decided it/.test(tabHtml.mistakes), "match: the mistakes tab is wrong");
+    expect(/Time from 10:00/.test(tabHtml.time) && !/Scoreboard|Costliest mistakes/.test(tabHtml.time), "match: the time tab is wrong");
+    expect(/What killed them/.test(tabHtml.deaths) && /Where heroes died/.test(tabHtml.deaths) && !/Scoreboard|Costliest mistakes/.test(tabHtml.deaths), "match: the deaths tab is wrong");
+    expect(/class="on" aria-current="true">Overview/.test((await page(`#/match/${matchId}?tab=nonsense`)).html), "match: an unknown tab does not fall back to the overview");
+    // the death map's stretch tabs stay on the Deaths tab and keep the player
+    expect(/href="#\/match\/\d+\?tab=deaths&p=7&dm=late"/.test((await page(`#/match/${matchId}?tab=deaths&p=7`)).html), "match: the death map's stretches leave the Deaths tab");
+    const match = overview + Object.values(tabHtml).join("");
     expect(count(match, /class="prow"/g) === 12, "match: scoreboard does not have 12 players");
     for(const [re, what] of [[/<svg class="souls"/, "souls graph"], [/class="iico/, "items"], [/td class="n best"/, "best marks"], [/class="buys"/, "build order"], [/Lanes at 9:00/, "lanes"], [/Objectives/, "objectives"], [/<rect class="rejuv r0" [^>]*><title>Rejuvenator, Hidden King, 25:07 to 28:07/, "Rejuvenator band"]])
         expect(re.test(match), `match: no ${what}`);
@@ -201,7 +216,10 @@ try {
     for(const [re, what] of [[/What decided it/, "turning point card"], [/Costliest mistakes/, "mistakes card"], [/class="mist/, "player mistakes"], [/class="turn"/, "turning point band on the souls graph"], [/circle class="fight/, "won fights on the souls graph"], [/Fights won/, "fights won"]])
         expect(re.test(match), `match: no ${what}`);
 
-    expect(/class="mist[^"]* me" open>/.test((await page(`#/match/${matchId}?p=1049966963`)).html), "match: a player's own link does not open their mistakes");
+    expect(/class="mist[^"]* me" open>/.test((await page(`#/match/${matchId}?tab=mistakes&p=1049966963`)).html), "match: a player's own link does not open their mistakes");
+    const mine = (await page(`#/match/${matchId}?p=1049966963`)).html;
+    expect(count(mine, /class="prow open me"/g) === 1 && count(mine, /class="pdetail" data-for="[^"]+">/g) === 1 && count(mine, /class="pdetail" data-for="[^"]+" hidden>/g) === 11, "match: a player's own link does not open their scoreboard row");
+    expect(/href="#\/match\/\d+\?tab=mistakes&p=1049966963"/.test(mine), "match: the tabs drop the player");
 
     // the match analysis on a hand-made match whose story is known:
     // even until 15:00, then Hidden King wins a 4-for-1 fight at 15:50 and takes a Walker at 16:40
@@ -677,7 +695,7 @@ try {
         heroes: [[/class="hcard"/, "hero rows"], [/vs your average/, "hero vs your average"], [/Hero pool/, "hero pool"]],
         performance: [[/(Top|Bottom) \d+%/, "percentiles"], [/Patch by patch/, "patch by patch"], [/When it works/, "game length"]],
         laning: [[/Lane score/, "lane score"], [/class="lanecard l1"/, "lanes"], [/lane opponents/, "lane opponents"]],
-        analysis: [[/Your biggest lever/, "biggest lever"], [/Your nightmare/, "nightmare"], [/Thrown \/ turned/, "thrown and turned"], [/Mistakes that repeat/, "repeating mistakes"], [/class="w" href="#\/match\/\d+\?p=1049966963"/, "repeating mistakes linking their worst game"]],
+        analysis: [[/Your biggest lever/, "biggest lever"], [/Your nightmare/, "nightmare"], [/Thrown \/ turned/, "thrown and turned"], [/Mistakes that repeat/, "repeating mistakes"], [/class="w" href="#\/match\/\d+\?tab=mistakes&p=1049966963"/, "repeating mistakes linking their worst game's mistakes"]],
         economy: [[/Where your souls come from/, "soul sources"], [/Lane troopers/, "lane troopers"], [/Souls by hero/, "souls by hero"]],
         builds: [[/class="dl-tbl pbuild-tbl"/, "build table"], [/Pro build ›/, "link to the pro build"], [/data-pop="builds"/, "item times explanation"]],
     };

@@ -196,14 +196,29 @@ export async function matchView(ctx, idText, q = {}) {
     for(const p of players)
         p.sc = scores[p.player_slot] || null;
     const nameOf = (P) => players.find((p) => p.player_slot === P.slot && p.hero_id === P.hero_id)?.name;
+    const focus = Number(q.p) || null;
 
-    return head +
-        (A ? decidedCard(A) : "") +
-        card("Souls lead", soulsGraph(teams, mi, dur, A)) +
-        (A ? mistakesCard(A, L, nameOf, Number(q.p) || null) + timeCard(A, L, nameOf) + killedCard(A, L, nameOf) +
-            mapCard(A, L, nameOf, Number(q.p) || null, q.dm, (k) => href("match/" + id, { p: q.p, dm: k === "all" ? null : k })) : "") +
-        scoreboard(ctx, teams, won, brawl ? "street brawl players" : group ? `${group.label || "same-rank"} players` : "players of all ranks") +
-        `<div class="dl-cols even">${lanesCard(ctx, players)}${objectivesCard(mi, A)}</div>`;
+    // the page in tabs, each drawn only when opened; a tab with nothing to show is left out
+    const link = (k, extra = {}) => href("match/" + id, { tab: k === "overview" ? null : k, p: q.p, ...extra });
+    const deaths = A ? killedCard(A, L, nameOf) + mapCard(A, L, nameOf, focus, q.dm, (k) => link("deaths", { dm: k === "all" ? null : k })) : "";
+    const list = [
+        { k: "overview", label: "Overview" },
+        A && { k: "mistakes", label: "Mistakes", n: A.players.reduce((n, P) => n + P.mistakes.length, 0) },
+        A?.time && { k: "time", label: "Time" },
+        deaths && { k: "deaths", label: "Deaths", n: players.reduce((n, p) => n + (p.deaths || 0), 0) },
+    ].filter(Boolean);
+    const tab = list.some((t) => t.k === q.tab) ? q.tab : "overview";
+    const nav = list.length > 1 ? tabs(list, tab, (k) => link(k), "ptabs mtabs") : "";
+    const body = {
+        overview: () => (A ? decidedCard(A) : "") +
+            card("Souls lead", soulsGraph(teams, mi, dur, A)) +
+            scoreboard(ctx, teams, won, brawl ? "street brawl players" : group ? `${group.label || "same-rank"} players` : "players of all ranks", focus) +
+            `<div class="dl-cols even">${lanesCard(ctx, players)}${objectivesCard(mi, A)}</div>`,
+        mistakes: () => mistakesCard(A, L, nameOf, focus),
+        time: () => timeCard(A, L, nameOf),
+        deaths: () => deaths,
+    }[tab];
+    return head + nav + body();
 
 }
 
@@ -257,8 +272,9 @@ function soulsGraph(teams, mi, dur, A) {
 }
 
 
-// Both teams' players, sortable by eye: the best value in each column gets a star.
-function scoreboard(ctx, teams, won, against) {
+// Both teams' players, sortable by eye: the best value in each column gets a star. The player the
+// page was opened for (?p=) is marked and their row starts open.
+function scoreboard(ctx, teams, won, against, focus = null) {
 
     const { L } = ctx;
     const all = teams.flat();
@@ -273,14 +289,15 @@ function scoreboard(ctx, teams, won, against) {
         const key = `p${t}${i}`;
         const lane = LANES[p.assigned_lane];
         const items = p.final.map((x) => L.itemIcon(x.item_id, mmss(x.game_time_s))).join("");
-        return `<tr class="prow" data-toggle="${key}" tabindex="0">` +
+        const mine = focus && p.account_id === focus;
+        return `<tr class="prow${mine ? " open me" : ""}" data-toggle="${key}" tabindex="0">` +
             `<td class="who"><div class="box">${L.heroIcon(p.hero_id)}<span class="lvl">${p.level || ""}</span><span class="nm">${p.account_id ? `<a href="${href("player/" + p.account_id)}">${esc(p.name || "Account " + p.account_id)}</a>` : "Bot"}<small>${esc(L.H(p.hero_id).name)}${lane ? ` · <i class="lane l${p.assigned_lane}">${lane}</i>` : ""}${p.badge ? " · " + esc(rankName(p.badge)) : ""}${p.abandon_match_time_s ? ` · <b class="down">left at ${mmss(p.abandon_match_time_s)}</b>` : ""}</small></span></div></td>` +
             (scored ? scoreCell(p) : "") +
             v(p, "net_worth", short(p.net_worth)) +
             `<td class="n kda"><span class="${p.kills && p.kills === best.kills ? "best" : ""}">${p.kills || 0}</span> / <span class="${p.deaths === minDeaths ? "best" : ""}">${p.deaths || 0}</span> / <span class="${p.assists && p.assists === best.assists ? "best" : ""}">${p.assists || 0}</span></td>` +
             v(p, "dmg", short(p.dmg)) + v(p, "obj", short(p.obj)) + v(p, "heal", short(p.heal)) + v(p, "lh", `${p.lh} / ${p.dn}`) +
             `<td class="its">${items}</td></tr>` +
-            `<tr class="pdetail" data-for="${key}" hidden><td colspan="${scored ? 9 : 8}">${playerDetail(ctx, p, against)}</td></tr>`;
+            `<tr class="pdetail" data-for="${key}"${mine ? "" : " hidden"}><td colspan="${scored ? 9 : 8}">${playerDetail(ctx, p, against)}</td></tr>`;
 
     }).join("");
     const table = (t) => `<div class="team t${t}${won === t ? " won" : ""}"><h3>${TEAMS[t]}${won === t ? " <em>Victory</em>" : ""}</h3>` +

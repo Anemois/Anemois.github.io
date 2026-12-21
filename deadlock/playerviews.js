@@ -471,7 +471,7 @@ function repeatCard(L, S, P, rows, id) {
     const rowsHtml = list.slice(0, 5).map((k) => `<li><div class="rt"><b>${esc(REPEAT[k.key][0])}</b>` +
         `<span class="v">${k.games}<small> of ${R.games} games</small></span>` +
         (k.costPerGame >= 50 ? `<span class="c">≈${short(Math.round(k.costPerGame / 50) * 50)}<small> souls a game</small></span>` : "") +
-        (k.worst ? `<a class="w" href="${href("match/" + k.worst.match_id, { p: id })}">${img(L.H(k.worst.hero_id).icon, "")}${esc(day(k.worst.start_time))}</a>` : "") + `</div>` +
+        (k.worst ? `<a class="w" href="${href("match/" + k.worst.match_id, { tab: "mistakes", p: id })}">${img(L.H(k.worst.hero_id).icon, "")}${esc(day(k.worst.start_time))}</a>` : "") + `</div>` +
         `<span class="bar"><i style="width:${(k.share * 100).toFixed(0)}%"></i></span><p>${esc(REPEAT[k.key][1])}</p></li>`).join("");
     return card(`Mistakes that repeat <small>last ${R.games} games</small>`, `<ol class="repeat">${rowsHtml}</ol>`, help("repeat"), "repeat");
 

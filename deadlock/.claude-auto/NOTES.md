@@ -743,3 +743,37 @@ Next:
 1. Still first: real samples (merge claude-auto, run the data job), then real.mjs and retuning.
 2. Live values from /v1/assets/generic-data and /v1/assets/map in the hourly job.
 3. An awards row from Valve's accolades once a sample shows the field.
+
+## 2026-12-21, hour 17 (06:12 UTC)
+
+Done:
+- Match page in tabs (`?tab=`), after looking at the whole page at 1440 px: sixteen hours of cards
+  had made it 4,260 px tall with the scoreboard last, where deadlocklabs and statlocker put it first.
+  - Overview (default): What decided it, Souls lead, Scoreboard, Lanes at 9:00, Objectives.
+  - Mistakes (with the number of mistakes found), Time (Time from 10:00), Deaths (with the match's
+    deaths: What killed them, Where heroes died). A tab with nothing to show is left out (no paths,
+    no damage matrix, no analysis); an unknown `tab` falls back to Overview.
+  - Tabs keep `?p=`; the death map's stretch tabs keep `tab=deaths`. Each tab draws only its cards.
+  - `?p=` on Overview marks that player's scoreboard row and opens it (build order, souls from,
+    stat bars). The player page's "Mistakes that repeat" links open the Mistakes tab.
+  - Same look as the player page's tabs; on phones (under 520 px) all four fit one line.
+- Rank picture: no alt text (the rank name stands next to it everywhere) and removed if it fails to
+  load: the header showed a broken box with "Eternu" sticking out under the clock.
+- Smoke: tab bar and counts, open tab marked, each tab draws only its own cards, unknown tab, death
+  map links stay on Deaths, ?p opens exactly one scoreboard row and the tabs keep it, the repeat
+  list links to the Mistakes tab. browser.mjs: match pages point at their tabs; new pages
+  match-mistakes-tab, match-time, match-deaths.
+- Pro guides: web fetch only (curl to every guide site refused). Covered two more Deathy-adjacent
+  summaries (no Deadlock rules), a JonJon interview (no macro), ExpCarry's laning guide (camp
+  timings, conflict with the older 4 to 8 min line noted; no rule uses camp respawn).
+
+Videos covered (add): o9-H6URkfDc (Deathy, practice framework, no rules), ROM_mBFw73s (beginner).
+
+Not checked:
+- Real data still: deadlock-data has no samples/ (claude-auto not merged; last run 02:23Z).
+
+Next:
+1. Still first: real samples (merge claude-auto, run the data job), then real.mjs and retuning.
+2. With tabs in place: an Items tab on the match page (each player's buys over time against the
+   rank's usual times, side by side) is a natural fourth view, statlocker-style.
+3. Live values from /v1/assets/generic-data and /v1/assets/map in the hourly job.

@@ -193,18 +193,20 @@ try {
     const pages = {
         home: "#/", heroes: "#/heroes", "hero": "#/hero/test-hero-3", items: "#/items", item: "#/item/test-item-2", pro: "#/pro",
         matches: "#/matches", match: `#/match/${matchId}`, "match-player": `#/match/${matchId}?p=${PLAYER}`,
+        // the other tabs of the match page
+        "match-mistakes-tab": `#/match/${matchId}?tab=mistakes&p=${PLAYER}`, "match-time": `#/match/${matchId}?tab=time`, "match-deaths": `#/match/${matchId}?tab=deaths`,
         // a scoreboard row opened: build order, souls by source and the score's stat bars
         "match-row": {hash: `#/match/${matchId}`, click: "tr.prow"},
         // a mistakes row opened: the fake match 110000002 has a hero away from a fight their team lost
-        "match-mistakes": {hash: "#/match/110000002", click: "details.mist:has-text(\"Away from\") > summary"},
+        "match-mistakes": {hash: "#/match/110000002?tab=mistakes", click: "details.mist:has-text(\"Away from\") > summary"},
         // "What decided it" alone, to look at its notes at each width
         "match-decided": {hash: "#/match/110000002", shot: "section.decided"},
         // what killed them, and a mistakes row with the resist check opened (its suggested items)
-        "match-killed": {hash: "#/match/110000002", shot: "section.killedby"},
-        "match-resist": {hash: "#/match/110000002", click: "details.mist:has-text(\"resist against\") > summary"},
-        "match-cc": {hash: "#/match/110000002", click: "details.mist:has-text(\"Stunned or rooted\") > summary"},
+        "match-killed": {hash: "#/match/110000002?tab=deaths", shot: "section.killedby"},
+        "match-resist": {hash: "#/match/110000002?tab=mistakes", click: "details.mist:has-text(\"resist against\") > summary"},
+        "match-cc": {hash: "#/match/110000002?tab=mistakes", click: "details.mist:has-text(\"Stunned or rooted\") > summary"},
         // the deaths map with a player picked and one stretch of the game chosen
-        "match-map": {hash: `#/match/${matchId}?p=${PLAYER}&dm=late`, shot: "section.deathmap"}, players: "#/players",
+        "match-map": {hash: `#/match/${matchId}?tab=deaths&p=${PLAYER}&dm=late`, shot: "section.deathmap"}, players: "#/players",
         player: `#/player/${PLAYER}`, "player-heroes": `#/player/${PLAYER}?tab=heroes`, "player-performance": `#/player/${PLAYER}?tab=performance`,
         "player-laning": `#/player/${PLAYER}?tab=laning`, "player-analysis": `#/player/${PLAYER}?tab=analysis`, "player-economy": `#/player/${PLAYER}?tab=economy`, "player-builds": `#/player/${PLAYER}?tab=builds`,
         leaderboard: "#/leaderboard", patches: "#/patches",

@@ -89,3 +89,8 @@ To read next (none reachable or not tried yet):
 | videohighlight.com summary of MarcoStyle "Complete Deadlock Beginners Guide" (u0Qg4hkkqFs) | date unknown, OLD PATCH (10:00 trooper rules) | 2026-12-21 (hour 16) | New summary site; works only for videos someone has summarised (jBjivpEDRKc, DXPFsG5-lDs: client error). |
 | Valve abilities.vdata again: status resist and the CC items | game files, read 2026-12-21 | 2026-12-21 (hour 16) | Debuff Reducer 25%, Unstoppable 5.5 s / 60 s, Dispel Magic = upgrade_reduce_debuff_duration. items.md. |
 | Hour 16: youtube.com, deadlock-api, wiki, reddit, statlocker, deadlocklabs by curl | 2026-12-21 | 2026-12-21 (hour 16) | Still refused (proxy 403). GitHub clones of other repos refused too. |
+| ExpCarry, Deadlock Advanced Laning Guide (editorial team) | upd. 2026-06-27, no patch | 2026-12-21 (hour 17) | Camp first spawns and respawn after clearing; orb is the whole trooper value after 10:00. economy.md. Not a pro. |
+| deadfrag.com, JonJon (Cloud9) interview | 2026-04-15 | 2026-12-21 (hour 17) | Only draft/build habits (plays the patch's strong heroes, copies the best build); no macro. Not used. |
+| youtubesummary o9-H6URkfDc (Deathy, "The Framework to be Top 1% in Any Game") | date not shown | 2026-12-21 (hour 17) | Practice method only, no Deadlock rules. Covered. |
+| youtubesummary ROM_mBFw73s ("This Is Your Final Warning About Deadlock") | date not shown | 2026-12-21 (hour 17) | Beginner overview, nothing new. Covered. |
+| Hour 17: youtube.com, youtubesummary, lunanotes, videohighlight, wiki, deadlock-api, statlocker, deadlocklabs by curl | 2026-12-21 | 2026-12-21 (hour 17) | All refused (proxy 403); web fetch still reaches youtubesummary for pages that exist. |

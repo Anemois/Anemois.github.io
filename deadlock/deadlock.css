@@ -2774,6 +2774,36 @@ svg.souls .rejuv.r1 {
 }
 
 
+/* the player the page was opened for (?p=): the same edge as their mistakes row */
+.dl-tbl.score tr.prow.me td.who {
+
+    box-shadow:inset 3px 0 0 var(--accent);
+
+}
+
+
+/* the match page's tabs sit right under the score, like the player page's */
+.dl-matchhead + .dl-tabs.ptabs {
+
+    margin-top:-4px;
+
+}
+
+
+/* all four on one line on a phone */
+@media (max-width: 520px) {
+
+    .dl-tabs.ptabs.mtabs a {
+
+        font-size:13px;
+        letter-spacing:0.03em;
+        padding:9px 8px;
+
+    }
+
+}
+
+
 .dl-tbl.score .best,
 .dl-tbl.score td.best {
 
