@@ -618,6 +618,9 @@ try {
     expect(!has(2, "lost-fights") && !has(2, "picked"), "analysis: a death in a won fight counts as a mistake");
     expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 300, death_duration_s: 15}]} : p)}).players.find((x) => x.slot === 7).mistakes.some((m) => m.key === "picked"), "analysis: a lane death is counted twice, as a pick and in the lane");
     expect(has(1, "lane") && Math.abs(P(1).mistakes.find((m) => m.key === "lane").cost - 3 * 540) < 1, "analysis: the lost lane is missing or costed wrong");
+    // the same 1,620 souls behind, but under 15% of the lane opponent's souls (everyone 10k richer)
+    const richer = {...made, players: made.players.map((p) => ({...p, net_worth: p.net_worth + 10000, stats: p.stats.map((s) => ({...s, net_worth: s.net_worth + 10000}))}))};
+    expect(!analyseMatch(richer).players.find((x) => x.slot === 1).mistakes.some((m) => m.key === "lane"), "analysis: a lane 1.6k behind at 15k a side (11%) counts as lost");
     expect(A.players.every((x) => x.mistakes.every((m) => m.cost == null || (isFinite(m.cost) && m.cost >= 0))), "analysis: a mistake has a negative or broken cost");
     // farm: typical players far richer than this whole lobby must not flag everyone; one player
     // well below their team, with no jungle after the lane, is flagged and pointed at the jungle
@@ -627,6 +630,20 @@ try {
         stats: p.stats.map((s) => ({...s, net_worth: s.net_worth * (s.time_stamp_s > 540 ? 0.6 : 1), gold_neutral_creep: Math.min(s.gold_neutral_creep, 540 * 3)}))})};
     const farm = analyseMatch(poor, {dists: rich}).players.find((x) => x.slot === 12).mistakes.find((m) => m.key === "farm");
     expect(farm && /jungle camps/.test(farm.better) && farm.cost > 0, "analysis: a player who stopped farming the jungle is not flagged");
+    // farm: time dead the whole team shared doesn't excuse a farm gap. Every hero on team 1 is dead
+    // 5 minutes; slot 12 ends at 85% of the team's souls: 2.7k short, while its own time dead is worth
+    // about 3k (taking all of it off, as before, hid the gap)
+    const allDead = {...made, players: made.players.map((p) => {
+
+        if(p.team !== 1)
+            return p;
+        const f = p.player_slot === 12 ? 0.85 : 1;
+        return {...p, net_worth: p.net_worth * f, stats: p.stats.map((s) => ({...s, net_worth: s.net_worth * (s.time_stamp_s > 540 ? f : 1)})),
+            death_details: [1100, 1250, 1400, 1550, 1700].map((t) => ({game_time_s: t + p.player_slot, death_duration_s: 60, killer_player_slot: 1}))};
+
+    })};
+    const shared = analyseMatch(allDead, {dists: rich}).players.find((x) => x.slot === 12).mistakes.find((m) => m.key === "farm");
+    expect(shared && shared.cost > 2000 && shared.cost < 3000, `analysis: a farm gap hidden by time dead that teammates shared too ${shared && Math.round(shared.cost)}`);
     // time use from combat_type (one entry a second here): slot 2 hits troopers the whole game and is
     // dead 9:58 to 10:38 (40 s of the 1,201 samples from 10:00); names work like numbers; no
     // combat_type, or a path that stops early, gives nothing

@@ -774,6 +774,11 @@ export function econOf(mi, { itemTime = () => null, itemCost = () => null, badge
 // denies, deaths) and each hero's first item of LANE_BIG souls and up against that item's usual
 // time at the match's rank. The lane opponents are each number's baseline; the big item is the
 // one where the top quarter of pro regulars pulls ahead (knowledge/top-players.md, hour 19).
+// a lane counts as lost when behind the lane opponents at 9:00 by this many souls and this share of
+// theirs (90 real ranked matches: 800 alone marked 21% of winners and 34% of losers; with 15% too,
+// 14% and 29%, and the same 800 matters more at 5k than at 8k)
+export const LANE_GAP = 800;
+export const LANE_SHARE = 0.15;
 export const LANE_BIG = 3200; // tier 3: the cheapest price of 3,000 and up in the shop
 export const RACE_EVEN = 30; // first big items this close count as a tie in the lane
 
@@ -1579,7 +1584,7 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
         const gap = theirs - mine;
         const lh = valueAt(p.stats, LANE_END, "creep_kills"), foeLh = foes.reduce((n, x) => n + valueAt(x.stats, LANE_END, "creep_kills"), 0) / foes.length;
         const laneDeaths = p.deaths.filter((d) => d.t <= LANE_END).length;
-        if(gap >= 800)
+        if(gap >= LANE_GAP && gap >= theirs * LANE_SHARE)
             out.push({
                 key: "lane", cost: gap, sure: "sure", mine, theirs, lh, foeLh, laneDeaths,
                 title: `Behind in lane by ${Math.round(gap / 100) / 10}k at 9:00`,
@@ -1603,8 +1608,14 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     const teamMed = median(stayed.filter((x) => x.team === p.team).map((x) => nwOf(x) / mins));
     const base = typical ?? median(stayed.map((x) => nwOf(x) / mins));
     const ref = base && teamMed ? Math.min(base, teamMed) : base;
-    // the part of the gap that deaths or a lost lane already explain is counted there, not here
-    const gapSouls = (ref - perMin) * mins - farmWhileDead - (out.find((m) => m.key === "lane")?.cost || 0);
+    // the part of the gap that deaths or a lost lane already explain is counted there, not here. Only
+    // time dead beyond the teammates' median counts: the team's median (and typical players) already
+    // spent their own share of the game dead, so taking all of it off judged the farm twice over and
+    // kept the rule from firing at all (90 real matches: 1% of winners, 0% of losers)
+    const deadFarm = (x) => x.deaths.reduce((n, d) => n + (Math.max(0, Math.min(d.dur, dur - d.t)) * lobbyRate(d.t) || 0), 0);
+    const matesDead = median(stayed.filter((x) => x.team === p.team && x !== p).map(deadFarm)) || 0;
+    const extraDead = Math.max(0, farmWhileDead - matesDead);
+    const gapSouls = (ref - perMin) * mins - extraDead - (out.find((m) => m.key === "lane")?.cost || 0);
     if(p.gone == null && ref && perMin < base * (typical ? 0.9 : 0.8) && perMin < teamMed * 0.9 && gapSouls >= 1000) {
 
         // which source fell short: the lane phase against the team, then jungle, troopers and hero

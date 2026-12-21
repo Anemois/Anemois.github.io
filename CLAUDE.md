@@ -230,6 +230,9 @@ node dev/deadlock/browser.mjs [pages]       Deadlock views in headless Chromium 
 node dev/deadlock/real.mjs [folder]         the match analysis on the real sample matches the hourly
                                            job keeps (samples/ on deadlock-data, after git fetch):
                                            field checks, then what it finds in each match
+node dev/deadlock/study.mjs <folder>        each mistake rule's share of winners and losers over a folder of
+                                           real matches (as real.mjs reads, plus metrics-<group>.json for
+                                           typical players): a rule marking winners as often says little
 node dev/saves.mjs                         saves of AneFK, AneTD, AneCrawler: codes and stored
                                            saves round trip, stay short, refuse edits (a second)
 node dev/brainstorm/godot.mjs export       re-export 午後激盪 into games/brainstorm
