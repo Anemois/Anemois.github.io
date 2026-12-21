@@ -1,7 +1,7 @@
 // The analysis on one match's page: what decided the match, and each player's costliest macro
 // mistakes. analysis.js does the reading; this file only draws it.
 import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS, TIME_FROM, REJUV_FOR } from "./analysis.js";
-import { esc, short, num, mmss, img, TEAMS, card, stat, help } from "./ui.js";
+import { esc, short, num, mmss, img, TEAMS, card, stat, help, tabs } from "./ui.js";
 
 
 const sureTag = (k) => `<span class="sure s-${k}">${SURE[k]}</span>`;
@@ -180,5 +180,90 @@ export function timeCard(A, L, nameOf) {
     const legend = `<ul class="tu-legend">${TIME_PARTS.map(([k, label]) => `<li><i class="tu-${k}"></i>${esc(label)}</li>`).join("")}` +
         (mid != null ? `<li><b class="tu-mid"></b>Lobby median farming ${pct(mid)}</li>` : "") + `</ul>`;
     return card(`Time from ${mmss(TIME_FROM)}`, legend + `<div class="tu-teams">${side(0)}${side(1)}</div>`, help("timeuse"), "timeuse");
+
+}
+
+
+// Stretches of the game the deaths map can show, by the time of each death.
+const PHASES = [
+    { k: "all", label: "All", from: 0, to: Infinity },
+    { k: "lane", label: "To 9:00", from: 0, to: 540 },
+    { k: "mid", label: "9:00 to 20:00", from: 540, to: 1200 },
+    { k: "late", label: "20:00 on", from: 1200, to: Infinity },
+];
+
+
+// Where each death happened, over the ground heroes walked in this match (analysis.js deathMapOf),
+// each team's base at its own end. A filled dot died in a fight, a ring died alone; the focused
+// player's deaths are drawn on top with their time and a line from where the killer stood.
+// phase: a PHASES key from the address; link(k) gives that phase's address.
+export function mapCard(A, L, nameOf, focus, phase, link) {
+
+    const M = A?.map;
+    if(!M)
+        return "";
+    const P = PHASES.find((x) => x.k === phase) || PHASES[0];
+    const inPhase = (d, x = P) => d.t >= x.from && d.t < x.to;
+    const W = 1000, H = Math.round(W * M.aspect);
+    const X = (v) => Math.max(0, Math.min(W, v * W)).toFixed(1), Y = (v) => Math.max(0, Math.min(H, v * W)).toFixed(1);
+    const who = new Map(A.players.map((x) => [x.slot, x]));
+    const heroOf = (slot) => (who.has(slot) ? L.H(who.get(slot).hero_id).name : "a hero");
+    const mine = (d) => focus != null && Number(who.get(d.slot)?.account_id) === focus;
+
+    // the walked ground, one rect per run of cells with the same shade in a row
+    const cw = W / M.cols, ch = H / M.rows;
+    const cells = M.cells.slice().sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+    let ground = "";
+    for(let i = 0; i < cells.length;) {
+
+        const [c, r, g] = cells[i];
+        let j = i + 1;
+        while(j < cells.length && cells[j][1] === r && cells[j][2] === g && cells[j][0] === cells[j - 1][0] + 1)
+            j++;
+        ground += `<rect class="g${g}" x="${(c * cw).toFixed(1)}" y="${(r * ch).toFixed(1)}" width="${((j - i) * cw + 0.6).toFixed(1)}" height="${(ch + 0.6).toFixed(1)}"/>`;
+        i = j;
+
+    }
+    const shown = M.deaths.filter((d) => inPhase(d));
+    const dot = (d) => {
+
+        const name = nameOf(who.get(d.slot) || {});
+        const how = d.alone ? "alone" : `in a fight, ${TEAMS[0]} lost ${d.fight[0]} and ${TEAMS[1]} ${d.fight[1]}`;
+        return `<circle class="dd d${d.team}${d.alone ? " alone" : ""}${mine(d) ? " me" : ""}" cx="${X(d.x)}" cy="${Y(d.y)}" r="${mine(d) ? 15 : 10}">` +
+            `<title>${esc(heroOf(d.slot))}${name ? ` (${esc(name)})` : ""} died at ${mmss(d.t)}${d.killer != null && who.has(d.killer) ? ` to ${esc(heroOf(d.killer))}` : ""}, ${how}</title></circle>`;
+
+    };
+    const focused = shown.filter(mine);
+    const marks =
+        focused.filter((d) => d.kx != null).map((d) => `<line class="kl" x1="${X(d.kx)}" y1="${Y(d.ky)}" x2="${X(d.x)}" y2="${Y(d.y)}"/>`).join("") +
+        shown.filter((d) => !mine(d)).map(dot).join("") + focused.map(dot).join("") +
+        // the time beside each of their deaths, on the left of the dot in the right part of the map
+        focused.map((d) => `<text class="dt" x="${(d.x > 0.7 ? d.x * W - 24 : d.x * W + 24).toFixed(1)}" y="${(Math.max(30, Math.min(H - 20, d.y * W)) + 10).toFixed(1)}"${d.x > 0.7 ? ' text-anchor="end"' : ""}>${mmss(d.t)}</text>`).join("");
+    const bases = M.base ? M.base.map((b, t) => `<rect class="base b${t}" x="${(b.x * W - 14).toFixed(1)}" y="${(b.y * W - 14).toFixed(1)}" width="28" height="28" ` +
+        `transform="rotate(45 ${(b.x * W).toFixed(1)} ${(b.y * W).toFixed(1)})"><title>${esc(TEAMS[t])} base</title></rect>`).join("") : "";
+    const svg = `<svg class="dmap" viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of where heroes died">` +
+        `<rect class="bg" width="${W}" height="${H}"/>${ground}` +
+        (M.mid != null ? `<line class="half" x1="0" x2="${W}" y1="${Y(M.mid)}" y2="${Y(M.mid)}"/>` : "") +
+        bases + marks +
+        (M.base ? `<text class="side s1" x="16" y="38">${esc(TEAMS[1])}</text><text class="side s0" x="16" y="${H - 18}">${esc(TEAMS[0])}</text>` : "") +
+        `</svg>`;
+
+    // per team in the shown stretch: deaths, deaths alone, deaths past the middle
+    const count = (t, f) => shown.filter((d) => d.team === t && f(d)).length;
+    const rows = [
+        ["Deaths", () => true],
+        ["Died alone", (d) => d.alone],
+        ...(M.mid != null ? [["On the enemy's half", (d) => d.enemyHalf]] : []),
+    ];
+    const table = `<table class="dm-tab"><thead><tr><th></th><th class="t0">${esc(TEAMS[0])}</th><th class="t1">${esc(TEAMS[1])}</th></tr></thead><tbody>` +
+        rows.map(([label, f]) => `<tr><th>${label}</th><td>${count(0, f)}</td><td>${count(1, f)}</td></tr>`).join("") + `</tbody></table>`;
+    const me = focus != null ? A.players.find((x) => Number(x.account_id) === focus) : null;
+    const mineNote = me ? `<p class="dm-me">${esc(nameOf(me) || L.H(me.hero_id).name)}: ${focused.length ? focused.map((d) => mmss(d.t)).join(", ") : "no deaths"}</p>` : "";
+    const legend = `<ul class="tu-legend dm-legend"><li><i class="dm-key"></i>Died in a fight</li><li><i class="dm-key alone"></i>Died alone</li>` +
+        (focused.some((d) => d.kx != null) ? `<li><i class="dm-key kl"></i>From the killer</li>` : "") + `</ul>`;
+    const lost = (M.unplacedAt || []).filter((t) => inPhase({ t })).length;
+    const missing = lost ? `<p class="dl-dim dm-miss">${lost} death${lost > 1 ? "s" : ""} without a position</p>` : "";
+    const phaseTabs = tabs(PHASES.map((x) => ({ k: x.k, label: x.label, n: M.deaths.filter((d) => inPhase(d, x)).length })), P.k, link, "small dm-phases");
+    return card("Where heroes died", phaseTabs + `<div class="dm-wrap"><div class="dm-map" style="flex-basis:${Math.round(Math.min(640, 640 / M.aspect))}px">${svg}</div><div class="dm-side">${legend}${table}${mineNote}${missing}</div></div>`, help("deathmap"), "deathmap");
 
 }

@@ -273,6 +273,36 @@ try {
     const deadMate = placed({7: 5000, 8: 5000}, {});
     deadMate.players = deadMate.players.map((p) => p.player_slot === 8 ? {...p, death_details: [{game_time_s: 660, death_duration_s: 60}, ...p.death_details]} : p);
     expect(pick(analyseMatch(deadMate))?.far === 1, "analysis: a dead teammate counts as close by");
+
+    // deaths map: the bases at their own ends (team 0 at the bottom, whichever world axis they lie on),
+    // deaths on each half, alone, the killer's spot, nothing drawn from time spent dead, no map without paths
+    {
+
+        const {mapCard} = await import(pathToFileURL(path.join(site, "deadlock/matchreport.js")));
+        const mapG = placed({});
+        mapG.players = mapG.players.map((p) => p.player_slot === 7 ? {...p, account_id: 777, death_details: [{game_time_s: 700, death_duration_s: 20, killer_player_slot: 1,
+            death_pos: {x: -7000, y: 0, z: 0}, killer_pos: {x: -7500, y: 0, z: 0}}]} : p);
+        // slot 2 stands far past Archmother's base only while dead (958 to 998)
+        mapG.match_paths.paths = mapG.match_paths.paths.map((x) => x.player_slot === 2 ? {...x, x_pos: x.x_pos.map((v, i) => (i >= 962 && i < 995 ? 19000 : v))} : x);
+        const MA = analyseMatch(mapG), M = MA.map;
+        const total = mapG.players.reduce((n, p) => n + p.death_details.length, 0);
+        expect(M && M.base && M.base[0].y > M.base[1].y && M.deaths.length === total && M.unplaced === 0, `map: bases or deaths wrong ${JSON.stringify(M && {base: M.base, n: M.deaths.length, total})}`);
+        const d7 = M.deaths.find((d) => d.slot === 7);
+        expect(d7.enemyHalf === true && d7.alone && d7.kx != null && d7.ky > d7.y, `map: a lone death near the enemy base is not on their half, or the killer's spot is wrong ${JSON.stringify(d7)}`);
+        expect(M.deaths.filter((d) => d.slot !== 7).every((d) => d.enemyHalf === false), "map: deaths at a team's own base read as on the enemy's half");
+        expect(M.base[1].y < 0.2 && M.cells.length && M.cells.every(([, , g]) => g >= 1 && g <= 4), `map: ground walked while dead was drawn, or shades out of range ${M.base[1].y}`);
+        const Lm = {H: (id) => ({name: "Hero " + id, icon: ""})};
+        const dots = (html) => (html.match(/<circle class="dd /g) || []).length;
+        const all = mapCard(MA, Lm, () => "", null, null, (k) => "#/m?dm=" + k);
+        expect(dots(all) === total && /Where heroes died/.test(all) && /To 9:00 <small>0<\/small>/.test(all), "map: card does not draw every death or count them per phase");
+        const late = mapCard(MA, Lm, () => "", null, "late", (k) => "#/m?dm=" + k);
+        expect(dots(late) === M.deaths.filter((d) => d.t >= 1200).length && /aria-current/.test(late), "map: a phase shows deaths outside it");
+        const mine = mapCard(MA, Lm, () => "Seven", 777, "all", (k) => "#/m?dm=" + k);
+        expect(/class="dd d1 alone me"/.test(mine) && /class="kl"/.test(mine) && /<text class="dt"[^>]*>11:40/.test(mine) && /Seven: 11:40/.test(mine) && /Hero 7 \(Seven\) died at 11:40 to Hero 1, alone/.test(mine), "map: the picked player's death, time, killer line or title is missing");
+        expect(/On the enemy's half<\/th><td>0<\/td><td>1<\/td>/.test(all), "map: enemy-half counts are wrong");
+        expect(analyseMatch(made).map === null && mapCard(analyseMatch(made), Lm, () => "", null, null, () => "") === "", "map: drawn without positions");
+
+    }
     expect(pick(analyseMatch(placed({7: 5000, 8: 5000})))?.near === 1, "analysis: a living teammate next to the pick is not seen");
     expect(pick(A)?.title === "Picked off" && pick(A).far === 0 && pick(A).near === 0 && !A.paths, "analysis: a match without positions claims where heroes were");
     // away from a lost fight: Archmother loses 4 for 1 at 15:50-16:02 while slot 12 stands 6,000 units

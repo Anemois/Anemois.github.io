@@ -136,9 +136,11 @@ thrown/turned, souls lost, nightmare hero, item timing, deaths by game time, who
 souls score, per game/min, farm/min, lost/min, souls by source, souls by hero.
 
 Left out, and why:
-- "Died alone" and "where you die" on a map: need every player's position at each death and
-  the map image; the API has the positions (death_details, match paths) but not a cheap way to
-  read them for 100 games. Shown instead: deaths by game time and who kills you.
+- "Died alone" and "where you die" on a map across 100 games: needs every game's positions (the
+  match metadata), too much to load for a player page. Shown instead: deaths by game time and who
+  kills you. On one match's page both are there now (hour 12 of the hourly work): "Where heroes
+  died" draws every death on the ground heroes walked in that match, rings for deaths alone, the
+  picked player's deaths with their time and the killer's spot, per stretch of the game.
 - Lane "expected" souls: deadlocklabs has a model per matchup; we compare with the actual lane
   opponents instead.
 - Match page score (hour 7 of the hourly work): each player's game score against typical players
@@ -172,7 +174,7 @@ objectives" needs both the teammates (they did push) and typical players of the 
 that rarely hits structures) to show it. Where the match's paths carry Valve's combat_type, a "Time from 10:00" card shows
 each player's time on troopers and structures, camps, hero fights, out of combat and dead, with the
 lobby's median farm share as a tick, and a "Farmed less than your team" mistake says whether the time
-was short or the time was there and the pace was low. A Rejuvenator after which the claiming team took no structure in its 3 minutes is noted under "What decided it" (never Sure: the Urn and Rift aren't in the data), and each Rejuvenator shows as a band on the souls graph on its team's side. With positions, a hero who was alive and 60 m or more from every death of a fight their team lost (and traded nothing for) gets "Away from a fight your team lost" (or "Late to" when they were closing in), with the count on each side and what they were doing; never Sure, no soul cost, and answering a wave at their own structure is called right.
+was short or the time was there and the pace was low. A Rejuvenator after which the claiming team took no structure in its 3 minutes is noted under "What decided it" (never Sure: the Urn and Rift aren't in the data), and each Rejuvenator shows as a band on the souls graph on its team's side. With positions, a hero who was alive and 60 m or more from every death of a fight their team lost (and traded nothing for) gets "Away from a fight your team lost" (or "Late to" when they were closing in), with the count on each side and what they were doing; never Sure, no soul cost, and answering a wave at their own structure is called right. "Where heroes died" puts every death where the data says it happened, over the ground the heroes walked in that match (no map picture or guessed coordinates: the shape comes from the paths), turned so each team's base is at its own end; it counts deaths, deaths alone and deaths on the enemy's half per team for the whole game or one stretch (to 9:00, 9:00 to 20:00, 20:00 on), and makes no judgement on them, because a team that is ahead is meant to play on the enemy's side.
 
 ## Checklist before handing over
 

@@ -520,3 +520,45 @@ Next:
    "short" fire.
 2. Objective first_damage_time_s for failed pushes; awards from Valve's accolades.
 3. Kill bounty splits (economy.md): could explain "souls from kills" on the scoreboard row.
+
+## 2026-12-21, hour 12 (01:12 UTC)
+
+Done:
+- Match page "Where heroes died" card (the "where you die" map from the Dec 20 deadlocklabs
+  screenshots, listed in lessons.md as left out). analysis.js `deathMapOf` (pure, `A.map`):
+  - The ground behind is every path sample of a living hero, binned 64 cells across, four shades on a
+    log scale: the lanes and jungle routes draw themselves, so no map picture or coordinate frame is
+    guessed. Time spent dead is left out.
+  - Turned in 90-degree steps (never mirrored) so each team's base, the middle of where its heroes
+    stood at 0:00, is at its own end: Hidden King at the bottom. Dashed line halfway between bases.
+  - Each death at death_pos (else the path at that moment), team colour, ring when alone (no other
+    death within 20 s). With `?p=` the picked player's deaths are on top with their time, a dashed
+    line from killer_pos, and a list of times.
+  - Tabs All / To 9:00 / 9:00 to 20:00 / 20:00 on (`?dm=`), with counts; per team table of deaths,
+    deaths alone and deaths on the enemy's half. No judgement: being on their side is the plan when
+    ahead (Deathy), so the "?" popup says to read it with the souls lead.
+  - deathsOf keeps killer_pos (`kpos`). real.mjs prints the map summary and warns when the two bases
+    aren't at opposite ends.
+- Smoke: bases at their ends with the bases on the world's x axis, enemy-half true/false, alone, killer
+  spot, ground walked while dead not drawn, every death drawn, phase filter, focus label/line/title,
+  enemy-half counts, nothing without paths. Mutating the half test and the dead-time filter both fail.
+- browser.mjs: new page `match-map` (picked player, 20:00 on). 23 pages x 4 widths pass. The mock's
+  paths are one straight line, so I also drew a made-up match shaped like a map (three lanes, roaming)
+  at 390 and 1440 px: no overflow; fixed the time labels running off the right edge, bigger dots and
+  labels on phones, map width set from its shape so the table sits beside it.
+- Pro guides: MetaBot team-fighting guide (2026-11-27) into macro.md; Mobalytics minimap guide (no
+  rules). YouTube, transcript sites, invidious/piped, reddit and deadlock-api all refused by the proxy;
+  no new Deathy, Average or Lomein text found.
+
+Videos covered (add): none new.
+
+Not checked:
+- Real paths: whether index 0 is 0:00 in the base (bases come from it), and the map's real aspect.
+  real.mjs prints both on the first samples.
+
+Next:
+1. Still first: real samples (merge claude-auto, run the data job), then real.mjs: retune and check the
+   deaths map's bases and aspect.
+2. A rule from the map once real data allows: died alone on the enemy's half while the team was behind
+   (souls lead at the death), Possible/Likely.
+3. Objective first_damage_time_s for failed pushes; awards from Valve's accolades.

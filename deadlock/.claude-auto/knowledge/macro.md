@@ -359,3 +359,22 @@ Site rule built on it (analysis.js `awayOf`, mistake key `away`, no soul cost):
   group, back off when heroes are missing).
 - Check on real samples (real.mjs prints every fight's size): if most read 6 v 6, the 60 m line
   is too wide; if most read 1 v 1, too narrow.
+
+## Where deaths happen on the map (hour 12)
+
+- MetaBot.gg, "Team Fighting in Deadlock" (Dakota Chinnick, published 2026-07-25, updated
+  2026-11-27; no patch named, not a pro): frontline heroes in front, damage behind them; a carry
+  standing ahead of the tank loses fights; spread so one area ability can't catch everyone; engage
+  with a pick, a landed key ability, a numbers or respawn edge, or an enemy caught on an objective;
+  wait for a teammate who is about 30 s out; reset when split up or when a teammate is still walking
+  back. Agrees with the grouping and fights-taken-short rules; adds no distances.
+- Same guide, when ahead: take the free objective, farm safe camps and make the enemy fight into your
+  cover. It says nothing about dying deep in enemy territory.
+- Which half a death is on means different things by the lead (Deathy's macro text, hour 1: ahead,
+  play and farm on their side; behind, defend and punish overextension; Shotty and Metro: don't farm
+  the enemy's jungle while their heroes are missing). So the site's deaths map only counts deaths on
+  the enemy's half and doesn't call them mistakes. A rule could come later, once real matches show
+  how often trailing teams die alone past the middle: e.g. "died alone on the enemy's half while
+  your team was behind" (would need the souls lead at the death, which the analysis has).
+
+Used by: the match page's "Where heroes died" card (counts only) and its "?" popup.

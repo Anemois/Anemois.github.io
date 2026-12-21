@@ -118,6 +118,11 @@ export const HELP = {
         text: "From 10:00 to the end, what each hero was doing at every moment the match's paths record: hitting enemy troopers or structures, hitting neutrals (camps, Sinner's Sacrifice, the Mid Boss), fighting heroes, out of combat, or dead. Out of combat covers walking, ziplines and waiting, so some of it is always needed. The number is the farming share (the first two parts) and the tick on each bar is the lobby's median. Supports and heroes who fight a lot farm less by design: compare with the same role.",
         instead: "When a player farmed less than the team, the mistakes list says whether the time was short or the time was there and the pace was slow.",
     },
+    deathmap: {
+        title: "Where heroes died",
+        text: "Each death at the spot the match data records for it (the hero's own path at that moment when a death has no spot), in the colour of the team that lost the hero. The shaded ground is everywhere a living hero stood in this match, darker where heroes spent more time, so the lanes and jungle routes draw themselves. The map is turned so each team's base, where its heroes stood at 0:00, is at its own end, and the dashed line is halfway between them. A ring is a hero who died alone: no other hero died within 20 seconds. With a player picked, their deaths show their time and a line from where the killer stood.",
+        instead: "Read the enemy's half with the souls lead: ahead, playing and farming on their side is the plan (Deathy's macro guide), while behind, deaths there are the overextension the leading team punishes. A ring past the middle line is a hero caught alone on their side; Shotty and Metro advise against farming the enemy's jungle while their heroes are missing from the map.",
+    },
     objnums: {
         title: "Heroes up when it fell",
         text: "Each objective in order, coloured by the team that took it, with the heroes alive on each side at that moment (taker first), from each death's time and respawn length. Green marks two or more up, red a team that took it while outnumbered.",

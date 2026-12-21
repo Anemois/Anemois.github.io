@@ -198,7 +198,9 @@ try {
         // a mistakes row opened: the fake match 110000002 has a hero away from a fight their team lost
         "match-mistakes": {hash: "#/match/110000002", click: "details.mist:has-text(\"Away from\") > summary"},
         // "What decided it" alone, to look at its notes at each width
-        "match-decided": {hash: "#/match/110000002", shot: "section.decided"}, players: "#/players",
+        "match-decided": {hash: "#/match/110000002", shot: "section.decided"},
+        // the deaths map with a player picked and one stretch of the game chosen
+        "match-map": {hash: `#/match/${matchId}?p=${PLAYER}&dm=late`, shot: "section.deathmap"}, players: "#/players",
         player: `#/player/${PLAYER}`, "player-heroes": `#/player/${PLAYER}?tab=heroes`, "player-performance": `#/player/${PLAYER}?tab=performance`,
         "player-laning": `#/player/${PLAYER}?tab=laning`, "player-analysis": `#/player/${PLAYER}?tab=analysis`, "player-economy": `#/player/${PLAYER}?tab=economy`, "player-builds": `#/player/${PLAYER}?tab=builds`,
         leaderboard: "#/leaderboard", patches: "#/patches",

@@ -221,6 +221,132 @@ function sizeFights(players, fights, at) {
 }
 
 
+const MAP_COLS = 64; // cells across the walked-ground grid behind the deaths map
+
+
+// Where every death happened, for the match page's map. The ground behind is everywhere a living hero
+// stood in this match (their paths, binned into a grid), so the map draws itself from the data and no
+// picture or coordinate frame has to be guessed. It is turned (in steps of 90 degrees, never mirrored)
+// so each team's base, where its heroes stood at 0:00, is at its own end: team 0 at the bottom, team 1
+// at the top. Positions are 0..1 across (x) and 0..aspect down (y).
+// Returns {aspect, cols, rows, cells: [[col, row, level 1..4]], base: [{x, y}, {x, y}] or null, mid
+// (the line halfway between the bases, or null), deaths: [{x, y, t, team, slot, killer, kx, ky, alone,
+// fight: [lost by team 0, lost by team 1], enemyHalf}], unplaced (a count), unplacedAt (their times)} or null
+// without positions.
+export function deathMapOf(mp, players, fights) {
+
+    const paths = Array.isArray(mp?.paths) ? mp.paths : [];
+    const step = Number(mp?.interval_s) || 0, rx = Number(mp?.x_resolution) || 0, ry = Number(mp?.y_resolution) || 0;
+    if(!paths.length || !step || !rx || !ry)
+        return null;
+    const point = (p, i) => (i < p.x_pos.length && i < p.y_pos.length && isFinite(p.x_pos[i]) && isFinite(p.y_pos[i])
+        ? { x: p.x_min + (p.x_pos[i] / rx) * (p.x_max - p.x_min), y: p.y_min + (p.y_pos[i] / ry) * (p.y_max - p.y_min) } : null);
+    const bySlot = new Map(players.map((p) => [p.player_slot, p]));
+    const walked = paths.filter((p) => Array.isArray(p.x_pos) && Array.isArray(p.y_pos) && bySlot.has(p.player_slot));
+    if(!walked.length)
+        return null;
+
+    // each team's base: the middle of where its heroes stood at 0:00
+    const base = [0, 1].map((team) => {
+
+        const at0 = walked.filter((p) => bySlot.get(p.player_slot).team === team).map((p) => point(p, 0)).filter(Boolean);
+        return at0.length ? { x: at0.reduce((n, q) => n + q.x, 0) / at0.length, y: at0.reduce((n, q) => n + q.y, 0) / at0.length } : null;
+
+    });
+    // "up" points from team 0's base to team 1's along the map's nearer axis; "right" is up turned a
+    // quarter clockwise, so the map is only turned, never flipped
+    let up = { x: 0, y: 1 };
+    if(base[0] && base[1]) {
+
+        const dx = base[1].x - base[0].x, dy = base[1].y - base[0].y;
+        if(Math.abs(dx) > Math.abs(dy))
+            up = { x: Math.sign(dx) || 1, y: 0 };
+        else if(dy)
+            up = { x: 0, y: Math.sign(dy) };
+
+    }
+    const turn = (q) => ({ x: q.x * up.y - q.y * up.x, y: -(q.x * up.x + q.y * up.y) });
+
+    // ground walked by living heroes
+    const ground = [];
+    for(const p of walked) {
+
+        const dead = bySlot.get(p.player_slot).deaths;
+        const n = Math.min(p.x_pos.length, p.y_pos.length);
+        for(let i = 0; i < n; i++) {
+
+            const t = i * step;
+            if(dead.some((d) => d.t <= t && t < d.t + d.dur))
+                continue;
+            const q = point(p, i);
+            if(q)
+                ground.push(turn(q));
+
+        }
+
+    }
+    const at = pathsOf(mp);
+    const placed = [], unplacedAt = [];
+    for(const f of fights)
+        for(const d of f.list) {
+
+            const q = d.pos || at(d.slot, d.t);
+            if(!q) {
+
+                unplacedAt.push(d.t);
+                continue;
+
+            }
+            placed.push({ d, f, q: turn(q), k: d.kpos ? turn(d.kpos) : null });
+
+        }
+    const all = [...ground, ...placed.map((x) => x.q)];
+    if(!all.length)
+        return null;
+    // a loop, not Math.min(...list): a long match at one sample a second has tens of thousands of points
+    const lo = { x: Infinity, y: Infinity }, hi = { x: -Infinity, y: -Infinity };
+    for(const q of all) {
+
+        lo.x = Math.min(lo.x, q.x);
+        lo.y = Math.min(lo.y, q.y);
+        hi.x = Math.max(hi.x, q.x);
+        hi.y = Math.max(hi.y, q.y);
+
+    }
+    // a frame at most twice as tall as wide (and the other way round), with a small margin, centred
+    const span = { x: hi.x - lo.x, y: hi.y - lo.y };
+    const size = Math.max(span.x, span.y / 2, 1) * 1.06;
+    const sizeY = Math.max(span.y, size / 2, 1) * 1.06;
+    const aspect = Math.min(2, sizeY / size);
+    const ox = lo.x - (size - span.x) / 2, oy = lo.y - (sizeY - span.y) / 2;
+    const norm = (q) => ({ x: (q.x - ox) / size, y: ((q.y - oy) / sizeY) * aspect });
+
+    const cols = MAP_COLS, rows = Math.max(1, Math.round(cols * aspect));
+    const count = new Map();
+    for(const g of ground) {
+
+        const q = norm(g);
+        const c = Math.min(cols - 1, Math.max(0, Math.floor(q.x * cols))), r = Math.min(rows - 1, Math.max(0, Math.floor((q.y / aspect) * rows)));
+        count.set(r * cols + c, (count.get(r * cols + c) || 0) + 1);
+
+    }
+    // four shades, on a log scale so a lane walked all game doesn't wash out a jungle path
+    const top = Math.log1p([...count.values()].reduce((a, b) => Math.max(a, b), 1));
+    const cells = [...count].map(([k, n]) => [k % cols, Math.floor(k / cols), 1 + Math.min(3, Math.floor((Math.log1p(n) / top) * 4))]);
+    const bases = base[0] && base[1] ? base.map((b) => norm(turn(b))) : null;
+    const mid = bases ? (bases[0].y + bases[1].y) / 2 : null;
+    const deaths = placed.map(({ d, f, q, k }) => {
+
+        const n = norm(q), kn = k ? norm(k) : null;
+        return { x: n.x, y: n.y, t: d.t, team: d.team, slot: d.slot, killer: d.killer, kx: kn?.x ?? null, ky: kn?.y ?? null,
+            alone: f.list.length === 1, fight: f.lost, enemyHalf: mid == null ? null : d.team === 0 ? n.y < mid : n.y > mid };
+
+    }).sort((a, b) => a.t - b.t);
+    return { aspect, cols, rows, cells, base: bases, mid, deaths, unplaced: unplacedAt.length, unplacedAt };
+
+}
+
+
 // Was a player dead at any moment between from and to?
 const deadIn = (p, from, to) => p.deaths.some((d) => d.t < to && d.t + d.dur > from);
 
@@ -382,7 +508,8 @@ function deathsOf(p) {
 
     if(Array.isArray(p.death_details) && p.death_details.length)
         return p.death_details.map((d) => ({ t: d.game_time_s || 0, dur: d.death_duration_s || respawnAt(d.game_time_s || 0), killer: d.killer_player_slot ?? null, rough: false,
-            pos: d.death_pos && isFinite(d.death_pos.x) && isFinite(d.death_pos.y) ? { x: d.death_pos.x, y: d.death_pos.y } : null }));
+            pos: d.death_pos && isFinite(d.death_pos.x) && isFinite(d.death_pos.y) ? { x: d.death_pos.x, y: d.death_pos.y } : null,
+            kpos: d.killer_pos && isFinite(d.killer_pos.x) && isFinite(d.killer_pos.y) ? { x: d.killer_pos.x, y: d.killer_pos.y } : null }));
     const out = [];
     let prev = { time_stamp_s: 0, deaths: 0 };
     for(const s of p.stats || []) {
@@ -494,7 +621,8 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
         P.time = timeUse?.get(P.slot) || null;
     const stolen = objectives.filter((o) => o.stolen);
     const rejuv = rejuvsOf(objectives, fights, lead, dur);
-    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, rejuv, short, paths: !!at, time: !!timeUse, away: [...away.values()].reduce((n, l) => n + l.length, 0), ...team, players: people };
+    const map = at ? deathMapOf(mi.match_paths, players, fights) : null;
+    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, rejuv, short, paths: !!at, map, time: !!timeUse, away: [...away.values()].reduce((n, l) => n + l.length, 0), ...team, players: people };
 
 }
 

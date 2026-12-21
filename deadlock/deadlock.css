@@ -6578,3 +6578,369 @@ ol.repeat p {
     background:var(--text);
 
 }
+
+
+/* where heroes died: the map beside a small legend and table, one column on narrow screens */
+.dm-phases {
+
+    margin:0 0 12px;
+
+}
+
+
+.dm-wrap {
+
+    display:flex;
+    flex-wrap:wrap;
+    gap:18px 32px;
+    align-items:flex-start;
+
+}
+
+
+/* the map's own width (at most 640 px tall) is set on it; it shrinks to fit a phone */
+.dm-map {
+
+    flex:0 1 auto;
+    min-width:0;
+
+}
+
+
+.dm-side {
+
+    flex:1 1 260px;
+    max-width:380px;
+
+}
+
+
+svg.dmap {
+
+    display:block;
+    width:100%;
+    height:auto;
+
+}
+
+
+svg.dmap .bg {
+
+    fill:var(--panel2);
+
+}
+
+
+svg.dmap .g1 {
+
+    fill:#2a251e;
+
+}
+
+
+svg.dmap .g2 {
+
+    fill:#3a3328;
+
+}
+
+
+svg.dmap .g3 {
+
+    fill:#4d4434;
+
+}
+
+
+svg.dmap .g4 {
+
+    fill:#615541;
+
+}
+
+
+svg.dmap .half {
+
+    stroke:var(--dim);
+    stroke-width:2;
+    stroke-dasharray:10 10;
+    opacity:0.6;
+
+}
+
+
+svg.dmap .base {
+
+    stroke:#0b0a09;
+    stroke-width:3;
+
+}
+
+
+svg.dmap .base.b0 {
+
+    fill:var(--t0);
+
+}
+
+
+svg.dmap .base.b1 {
+
+    fill:var(--t1);
+
+}
+
+
+svg.dmap .dd {
+
+    stroke:#0b0a09;
+    stroke-width:2.5;
+    fill-opacity:0.85;
+
+}
+
+
+svg.dmap .dd.d0 {
+
+    fill:var(--t0);
+
+}
+
+
+svg.dmap .dd.d1 {
+
+    fill:var(--t1);
+
+}
+
+
+svg.dmap .dd.alone {
+
+    fill:none;
+    stroke-width:5;
+    fill-opacity:1;
+
+}
+
+
+svg.dmap .dd.alone.d0 {
+
+    stroke:var(--t0);
+
+}
+
+
+svg.dmap .dd.alone.d1 {
+
+    stroke:var(--t1);
+
+}
+
+
+svg.dmap .dd.me {
+
+    stroke:var(--text);
+    stroke-width:4;
+    fill-opacity:1;
+
+}
+
+
+svg.dmap .dd.me.alone.d0,
+svg.dmap .dd.me.alone.d1 {
+
+    stroke:var(--text);
+
+}
+
+
+svg.dmap .kl {
+
+    stroke:var(--text);
+    stroke-width:3;
+    stroke-dasharray:6 6;
+    opacity:0.8;
+
+}
+
+
+svg.dmap text {
+
+    font-family:var(--display);
+    font-size:28px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    paint-order:stroke;
+    stroke:#0b0a09;
+    stroke-width:6px;
+
+}
+
+
+svg.dmap text.s0 {
+
+    fill:var(--t0);
+
+}
+
+
+svg.dmap text.s1 {
+
+    fill:var(--t1);
+
+}
+
+
+svg.dmap text.dt {
+
+    fill:var(--text);
+    font-size:30px;
+
+}
+
+
+.dm-legend {
+
+    margin-bottom:14px;
+
+}
+
+
+.dm-legend .dm-key {
+
+    width:10px;
+    height:10px;
+    border-radius:50%;
+    background:var(--dim);
+
+}
+
+
+.dm-legend .dm-key.alone {
+
+    box-sizing:border-box;
+    background:none;
+    border:2px solid var(--dim);
+
+}
+
+
+.dm-legend .dm-key.kl {
+
+    width:14px;
+    height:0;
+    border-radius:0;
+    background:none;
+    border-top:2px dashed var(--text);
+
+}
+
+
+.dm-tab {
+
+    width:100%;
+    border-collapse:collapse;
+    font-size:14px;
+
+}
+
+
+.dm-tab th,
+.dm-tab td {
+
+    padding:6px 4px;
+    border-bottom:1px solid var(--line);
+    text-align:right;
+
+}
+
+
+.dm-tab tbody th {
+
+    text-align:left;
+    font-weight:normal;
+    color:var(--dim);
+
+}
+
+
+.dm-tab thead th {
+
+    font-family:var(--display);
+    font-weight:500;
+    letter-spacing:0.05em;
+    text-transform:uppercase;
+    font-size:13px;
+
+}
+
+
+.dm-tab thead .t0 {
+
+    color:var(--t0);
+
+}
+
+
+.dm-tab thead .t1 {
+
+    color:var(--t1);
+
+}
+
+
+.dm-tab td {
+
+    font-weight:bold;
+    font-variant-numeric:tabular-nums;
+
+}
+
+
+.dm-me {
+
+    margin:12px 0 0;
+    font-size:14px;
+
+}
+
+
+.dm-miss {
+
+    margin:8px 0 0;
+    font-size:13px;
+
+}
+
+
+/* on a phone the map is about a third of its drawn size: larger dots and labels keep them readable */
+@media (max-width:520px) {
+
+    svg.dmap .dd {
+
+        r:15px;
+
+    }
+
+
+    svg.dmap .dd.me {
+
+        r:21px;
+
+    }
+
+
+    svg.dmap text {
+
+        font-size:42px;
+
+    }
+
+
+    svg.dmap text.dt {
+
+        font-size:44px;
+
+    }
+
+}

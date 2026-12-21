@@ -181,6 +181,19 @@ for(const entry of index.matches || []) {
         // if most fights read as 6 v 6 or 1 v 1, the 60 m line is off
         console.log(`fight sizes: ${A.fights.filter((f) => f.size && f.list.length >= 2).map((f) => `${mmss(f.start)} ${f.winner == null ? f.size.join("v") + " even" : `${f.size[f.winner]}v${f.size[1 - f.winner]}`}`).join(", ") || "-"}`);
         console.log(`lost a hero short (team0, team1): ${(A.short || []).map((x) => `${x.short.length} of ${x.lost}`).join(", ")}`);
+        // deaths map: both bases found and far apart (else the map isn't turned), most deaths placed, and
+        // the share on the enemy's half (lanes meet near the middle, so a third to a half is plausible)
+        const M = A.map;
+        if(!M)
+            warn(id, "no deaths map although the match has paths");
+        else {
+
+            const half = [0, 1].map((t) => `${M.deaths.filter((d) => d.team === t && d.enemyHalf).length}/${M.deaths.filter((d) => d.team === t).length}`);
+            console.log(`deaths map: ${M.deaths.length} placed, ${M.unplaced} without a spot, aspect ${M.aspect.toFixed(2)}, ${M.cells.length} cells, bases ${M.base ? M.base.map((b) => `${b.x.toFixed(2)},${b.y.toFixed(2)}`).join(" / ") : "not found"}, on the enemy's half ${half.join(", ")}`);
+            if(!M.base || Math.abs(M.base[0].y - M.base[1].y) < 0.5 * M.aspect)
+                warn(id, "deaths map: the two bases are not at opposite ends; check where heroes stand at 0:00");
+
+        }
 
     }
     for(const P of A.players) {
