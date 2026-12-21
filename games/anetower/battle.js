@@ -752,6 +752,46 @@ export function skillOutlook(b, skill = skillState(b)){
 }
 
 
+// A card can both charge Iaido and refund the Energy that dims Full Moon.
+// Play the pair on a copy. Never guess a target or reveal a random hit.
+export function iaidoOutlook(b, card){
+
+    if(b.hero.id !== "akane" || blocked(b, card))
+        return null;
+
+    const def = cardDef(card);
+
+    if(!b.hero.skillLeft && !def.do.some(op => op.skill))
+        return null;
+    if(def.type !== "attack" && !def.do.some(op => op.combo || op.skill || op.power === "mastery"))
+        return null;
+    if((needsTarget(def) || def.do.some(op => op.random)) && alive(b).length > 1)
+        return null;
+
+    const next = structuredClone({...b, events: []});
+
+    if(!play(next, card.uid))
+        return null;
+
+    const {combo, energy, focusDone} = next.hero;
+    const focus = focusDone && !b.hero.focusDone ? next.hero.powers.focus : 0;
+    const dealt = next.stats.dealt;
+
+    if(!useSkill(next))
+        return null;
+
+    const damage = next.stats.dealt - dealt;
+    const result = {combo, energy, focus, damage, won: next.phase === "won"};
+    const boss = next.foes[0];
+
+    if(!result.won && boss.id === "empress")
+        result.next = intentOf(next, boss)?.next;
+
+    return result;
+
+}
+
+
 // Iaido's damage per Combo: the base, Iai Mastery, and what earlier Flashes added
 function iaidoPer(h, skill){
 

@@ -1059,6 +1059,40 @@ button.at-card {
     pointer-events:none;
 }
 
+/* Keep the badge off flying cards and out of the button's hit area. */
+.at-hand-card[data-uid] .at-card[data-flash]::before {
+    content:attr(data-flash);
+    position:absolute;
+    bottom:calc(100% + .2cqw);
+    left:.2cqw;
+    padding:.17cqw .44cqw;
+    border:.08cqw solid var(--gold);
+    border-radius:.22cqw;
+    background:linear-gradient(135deg, #4b1126, #130b18);
+    color:#ffe7a6;
+    font:700 .96cqw/1.3 var(--face);
+    font-variant-numeric:tabular-nums;
+    white-space:pre;
+    pointer-events:none;
+}
+
+/* Use the illustration space on the raised card so the Combo ring stays visible. */
+.at-hand-card[data-uid]:is(:hover, :focus-visible) .at-card[data-flash]::before {
+    content:attr(data-chain);
+    z-index:1;
+    inset:2.56cqw .78cqw auto;
+    height:5.65cqw;
+    display:grid;
+    place-content:center;
+    padding:0;
+    border:0;
+    background:rgba(20, 7, 19, .85);
+    font-size:.84cqw;
+    line-height:1.2;
+    white-space:pre-line;
+    color:var(--ink);
+}
+
 /* Keep the raised face clickable without letting a falling card take
    hover back from its neighbour. Undo the fan angle around the same pivot. */
 .at-hand-card:is(:hover, :focus-visible, .armed) {
