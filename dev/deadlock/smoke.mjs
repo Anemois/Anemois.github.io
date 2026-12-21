@@ -550,6 +550,12 @@ try {
     expect(sh.short?.[1].lost === 2 && sh.short[1].short.map((f) => `${f.own}v${f.foe}/${f.away}`).join() === "5v6/1,2v6/4" && sh.short[0].short.length === 0, `analysis: fights lost a hero short are miscounted ${JSON.stringify(sh.short)}`);
     expect(/Archmother<\/span> lost both fights after the lanes with fewer heroes there than the enemy: 5 against 6 at 15:50 with 1 away and 2 against 6 at 25:00 with 4 away/.test(decidedCard(sh)), "analysis: fights lost a hero short are not on the match page");
     expect(!/fewer heroes/.test(decidedCard(aw)) && !/fewer heroes/.test(decidedCard(analyseMatch(placed({})))) && A.short === null && analyseMatch(placed({})).short[1].short.length === 0, "analysis: one fight lost short, even fights, or no positions make the fewer-heroes note");
+    // a death in a lost fight counts only when the side fought it with fewer heroes (36 real matches:
+    // every lost fight marked 93% of losers); without positions every lost fight still counts
+    const lf = (X) => X.players.find((x) => x.slot === 11).mistakes.find((m) => m.key === "lost-fights");
+    expect(lf(sh)?.deaths[0].own === 2 && lf(sh).deaths[0].foe === 6 && /fewer heroes/.test(lf(sh).better) && !lf(analyseMatch(placed({}))) && lf(A) && /two or more/.test(lf(A).better),
+        `analysis: a lost fight with even numbers counts, or one fought short doesn't ${JSON.stringify(lf(sh)?.deaths)}`);
+    expect(/25:00 \(2 against 6/.test(mistakesCard(sh, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: a lost fight's numbers are not on the match page");
     const tradedShort = analyseMatch({...shortG, objectives: [...made.objectives, {team: 0, team_objective_id: 1, destroyed_time_s: 1520}]});
     expect(tradedShort.short[1].short.length === 1, "analysis: a fight traded for a Guardian counts as taken short");
     // a player who left (abandon_match_time_s, set ~300 s after they dropped): slot 12 gone from 15:00, so
@@ -589,6 +595,15 @@ try {
     expect(twice.players.find((x) => x.slot === 7).mistakes.find((m) => m.key === "picked")?.hunter?.hero_id === 3, "analysis: the hero who keeps picking a player off is not named");
     expect(has(8, "dead-objective") && /Walker/.test(P(8).mistakes[0].title), "analysis: dying before the Walker fell is not found");
     expect(has(11, "lost-fights") && has(11, "dead-objective"), "analysis: a death in a lost fight is not found");
+    // a fall counts against a death only when it left the team exactly one hero short (36 real
+    // matches: counting every fall flagged 100% of losers and 69% of winners). Walker at 16:40, 5 up
+    // against 6 in the made match; one more death on either side changes it.
+    const extra = (j, t) => analyseMatch({...made, players: made.players.map((p, k) => (k === j ? {...p, death_details: [...p.death_details, {game_time_s: t, death_duration_s: 40, killer_player_slot: 1}]} : p))});
+    const deadObj = (X, slot) => X.players.find((x) => x.slot === slot).mistakes.some((m) => m.key === "dead-objective");
+    expect(A.objectives[0].alive.join() === "6,5" && deadObj(A, 8), `analysis: the made Walker fall is not 6 against 5 ${JSON.stringify(A.objectives[0].alive)}`);
+    expect(!deadObj(extra(11, 990), 8), "analysis: a fall two heroes short is counted against one death (one more hero would not have held it)");
+    expect(!deadObj(extra(2, 990), 8), "analysis: a fall with as many heroes up on both sides is counted against a death");
+    expect(!deadObj(analyseMatch({...made, objectives: [...made.objectives, {team: 0, team_objective_id: 1, destroyed_time_s: 1005}]}), 8), "analysis: a structure trade is counted as dying while an objective fell");
     // the title counts objectives, not deaths: the real sample had "Dead while 5 objectives fell" for
     // 5 deaths that saw 9 objectives fall, and "Dead when the Walker fell" for one death and two Walkers
     const d8 = P(8).mistakes.find((m) => m.key === "dead-objective").deaths[0];

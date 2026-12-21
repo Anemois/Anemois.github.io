@@ -93,10 +93,14 @@ for(const entry of index.matches || []) {
     const counts = {};
     for(const o of objs)
         counts[objectiveName(o.team_objective_id)] = (counts[objectiveName(o.team_objective_id)] || 0) + 1;
-    // a team has 4 Guardians, 4 Walkers, 4 Base Guardians, 2 Shrines and one Patron to lose
-    for(const [name, max] of [["Guardian", 8], ["Walker", 8], ["Base Guardian", 8], ["Shrine", 4], ["Patron", 2]])
+    // a team has 4 Guardians, 4 Walkers, 4 Base Guardians, 2 Shrines and a Patron (two phases) to lose;
+    // only one Weakened Patron can fall, and it ends the game
+    for(const [name, max] of [["Guardian", 8], ["Walker", 8], ["Base Guardian", 8], ["Shrine", 4], ["Patron", 2], ["Weakened Patron", 1]])
         if((counts[name] || 0) > max)
             warn(id, `${counts[name]} ${name}s destroyed: the id mapping is wrong`);
+    for(const o of objs.filter((x) => objectiveName(x.team_objective_id) === "Weakened Patron"))
+        if(Math.abs(o.destroyed_time_s - (mi.duration_s || 0)) > 5)
+            warn(id, `the Weakened Patron fell at ${mmss(o.destroyed_time_s)}, not at the end (${mmss(mi.duration_s || 0)})`);
     console.log("mid_boss: " + JSON.stringify(mi.mid_boss || []));
 
     // items: does the list keep components an upgrade consumed? Then owned items cost more than net worth.

@@ -93,11 +93,12 @@ export function decidedCard(A) {
 // Facts behind one mistake, as short numbers.
 function factsOf(m, L) {
 
-    const fell = (o) => `${esc(o.name)} fell ${mmss(o.t)}${OBJ_SOULS[o.name] ? `, ${num(OBJ_SOULS[o.name])} souls to them` : ""}`;
+    // heroes up on each side as it fell (your side first): the death left the team one short
+    const fell = (o) => `${esc(o.name)} fell ${mmss(o.t)}${o.alive ? ` with your team ${o.alive[m.team]} up against ${o.alive[1 - m.team]}` : ""}${OBJ_SOULS[o.name] ? `, ${num(OBJ_SOULS[o.name])} souls to them` : ""}`;
     const ally = (d) => d.ally == null ? "" : `closest teammate ${Math.round(d.ally)} m`;
     const deathList = (ds) => ds.map((d) => {
 
-        const notes = [...(d.fell || []).map(fell), ally(d), d.deep ? `on their half, your team ${short(d.deep)} behind` : ""].filter(Boolean);
+        const notes = [d.own != null ? `${d.own} against ${d.foe}` : "", ...(d.fell || []).map(fell), ally(d), d.deep ? `on their half, your team ${short(d.deep)} behind` : ""].filter(Boolean);
         return `${mmss(d.t)}${notes.length ? ` (${notes.join("; ")})` : ""}`;
 
     }).join(", ");

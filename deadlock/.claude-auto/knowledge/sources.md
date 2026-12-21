@@ -102,3 +102,5 @@ To read next (none reachable or not tried yet):
 | Hour 19: youtube.com, youtubesummary, deadlock-api, wiki by curl | 2026-12-21 | 2026-12-21 (hour 19) | All refused by the proxy (403). |
 | deadlockacademy.com/guides (Wouks' Deadlock Academy, unofficial fan site) | no dates | 2026-12-21 (hour 21) | 13 guide pages (laning, farming, macro rotations, 8 mistakes...), each only a video embed and an outline: no text to learn from. Macro video rhVLB8O3-Ho: unread lead (youtubesummary client error). |
 | Hour 21: youtube.com, deadlock-api, deadlocklabs.gg, statlocker.gg by curl | 2026-12-21 | 2026-12-21 (hour 21) | All refused by the proxy (403). |
+| deadlocked.wiki, Patron | read 2026-12-21 | 2026-12-21 (hour 23) | Phase 2 is the "Weakened Patron"; phase 1 releases 500 souls in orbs, the Weakened Patron drops 250 that can't be spent. Names objective ids 9 and 0. |
+| deadlock-api.com, 36 ranked matches (badges 10-116) | 2026-12-19 to 12-21 | 2026-12-21 (hour 23) | Real timelines: how often each mistake fires for winners and losers. knowledge/match-data.md. |

@@ -55,13 +55,15 @@ const median = (a) => {
 
 
 // The structure behind team_objective_id (Valve's ECitadelTeamObjective, as a number or its name).
-const OBJ_NUM = ["Patron", "Guardian", "Guardian", "Guardian", "Guardian", "Walker", "Walker", "Walker", "Walker", "Patron", "Shrine", "Shrine", "Base Guardian", "Base Guardian", "Base Guardian", "Base Guardian"];
+// 9 (Titan) is the Patron's first phase; 0 (Core) is its second, the Weakened Patron, whose fall ends
+// the game (36 real matches: 9 falls first, and either team's can fall; 0 only at the very end).
+const OBJ_NUM = ["Weakened Patron", "Guardian", "Guardian", "Guardian", "Guardian", "Walker", "Walker", "Walker", "Walker", "Patron", "Shrine", "Shrine", "Base Guardian", "Base Guardian", "Base Guardian", "Base Guardian"];
 export function objectiveName(id) {
 
     if(typeof id === "number")
         return OBJ_NUM[id] || "Objective";
     const s = String(id || "");
-    return /Tier1/i.test(s) ? "Guardian" : /Tier2/i.test(s) ? "Walker" : /BarrackBoss/i.test(s) ? "Base Guardian" : /Shield/i.test(s) ? "Shrine" : /Titan|Core/i.test(s) ? "Patron" : "Objective";
+    return /Tier1/i.test(s) ? "Guardian" : /Tier2/i.test(s) ? "Walker" : /BarrackBoss/i.test(s) ? "Base Guardian" : /Shield/i.test(s) ? "Shrine" : /Titan/i.test(s) ? "Patron" : /Core/i.test(s) ? "Weakened Patron" : "Objective";
 
 }
 
@@ -1343,11 +1345,18 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
         farmWhileDead += missed;
         const cost = drop + missed;
         const fight = fights.find((f) => f.list.some((x) => x.slot === p.player_slot && x.t === d.t));
-        const fell = objectives.filter((o) => o.by !== p.team && !o.boss && o.t > d.t && o.t <= d.t + d.dur + OBJ_GRACE);
-        const boss = objectives.filter((o) => o.by !== p.team && o.boss && o.t > d.t && o.t <= d.t + d.dur + OBJ_GRACE);
         // an objective your own team took around the death makes it a trade, not a mistake
         const traded = objectives.some((o) => o.by === p.team && o.t >= d.t - 30 && o.t <= d.t + d.dur);
-        const e = { ...d, cost, drop, missed, fell: [...fell, ...boss] };
+        // a structure of your own team's taken while this one was down is a structure trade: the ones
+        // lost then are not this death's doing
+        const swapped = objectives.some((o) => o.by === p.team && !o.boss && o.t >= d.t - 30 && o.t <= d.t + d.dur + OBJ_GRACE);
+        // a fall counts against this death only when it left the team exactly one hero short as the
+        // objective fell (with them up it would have been even). Further behind, one hero more would not
+        // have held it: that is a lost fight, judged as one. With as many up or more, the team had the
+        // heroes to defend. Unknown when death times are missing (then every fall counts, as Likely).
+        const short1 = (o) => !o.alive || o.alive[p.team] + 1 === o.alive[1 - p.team];
+        const lost = swapped ? [] : objectives.filter((o) => o.by !== p.team && o.t > d.t && o.t <= d.t + d.dur + OBJ_GRACE && short1(o));
+        const e = { ...d, cost, drop, missed, fell: [...lost.filter((o) => !o.boss), ...lost.filter((o) => o.boss)] };
         if(e.fell.length)
             kinds.objective.push(e);
         // lane deaths are judged by the lane check, which already counts what they cost
@@ -1362,8 +1371,16 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
             kinds.alone.push(e);
 
         }
-        else if(fight.winner != null && fight.winner !== p.team)
+        // a lost fight counts when your side fought it with fewer heroes (36 real matches: every lost
+        // fight marked 93% of losers and 51% of winners; outnumbered ones 66% and 27%). An even fight
+        // lost is execution more than a macro choice. Without positions the sizes are unknown: all count.
+        else if(fight.winner != null && fight.winner !== p.team && (!fight.size || fight.size[p.team] < fight.size[1 - p.team])) {
+
+            e.own = fight.size?.[p.team];
+            e.foe = fight.size?.[1 - p.team];
             kinds.fight.push(e);
+
+        }
 
     }
     const sum = (list, k = "cost") => list.reduce((n, x) => n + x[k], 0);
@@ -1374,10 +1391,11 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     const nDead = kinds.objective.length;
     if(nDead)
         out.push({
-            key: "dead-objective", cost: sum(kinds.objective), sure: rough ? "likely" : "sure", n: nDead,
+            key: "dead-objective", cost: sum(kinds.objective), sure: rough ? "likely" : "sure", n: nDead, team: p.team,
             deaths: kinds.objective,
             title: fellSet.size > 1 ? `${nDead > 1 ? `${nDead} deaths` : "Dead"} while ${fellSet.size} objectives fell` : `Dead when the ${kinds.objective[0].fell[0].name} fell${nDead > 1 ? ` (${nDead} deaths)` : ""}`,
-            better: "Back off before the enemy's push reaches the objective. Alive, you can defend it with the wave; dead, your team defends it a hero short.",
+            better: rough ? "Back off before the enemy's push reaches the objective. Alive, you can defend it with the wave; dead, your team defends it a hero short."
+                : "Back off before the enemy's push reaches the objective. Alive, your team would have had as many heroes as theirs to defend it; dead, it was one short.",
         });
     if(kinds.alone.length) {
 
@@ -1418,7 +1436,9 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
         out.push({
             key: "lost-fights", cost: sum(kinds.fight), sure: "likely", n: kinds.fight.length, deaths: kinds.fight,
             title: `Died in ${kinds.fight.length > 1 ? kinds.fight.length + " lost fights" : "a lost fight"}`,
-            better: `Your side lost ${kinds.fight.length > 1 ? "these fights" : "this fight"} by two or more heroes. Take fights when you have the numbers, the items or an objective to play around, and leave early when one turns against you.`,
+            better: kinds.fight.every((d) => d.own != null)
+                ? `Your side fought ${kinds.fight.length > 1 ? "these" : "this one"} with fewer heroes and lost ${kinds.fight.length > 1 ? "them" : "it"}. Take fights when you have the numbers, the items or an objective to play around, and back off to your team when you see you are short.`
+                : `Your side lost ${kinds.fight.length > 1 ? "these fights" : "this fight"} by two or more heroes. Take fights when you have the numbers, the items or an objective to play around, and leave early when one turns against you.`,
         });
 
     // ---- away while the team lost a fight (positions needed). No soul cost: the fight's deaths are the

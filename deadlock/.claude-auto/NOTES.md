@@ -998,3 +998,63 @@ Next:
 2. Player page Laning tab: tier 3 race won/lost per game against lane opponents.
 3. Deco: tier letters and rank pictures; the player page's score card.
 4. Live values from /v1/assets/generic-data and /v1/assets/map in the hourly job.
+
+## 2026-12-21, hour 23 (12:43 UTC)
+
+Network: Anemois added www.youtube.com, *.googlevideo.com, api.deadlock-api.com, deadlocklabs.gg and
+statlocker.gg. From this sandbox: api.deadlock-api.com works (curl; it refuses Python's default user
+agent with its own 403). www.youtube.com search works (yt-dlp `ytsearch`), but every video page and
+caption request stops at YouTube's "confirm you're not a bot" check (youtube-transcript-api is sent to
+google.com/sorry, yt-dlp says sign in), so no transcripts and no audio for Whisper; googlevideo was
+never reached. Not worked around (no cookies, no mirrors). deadlocklabs.gg and statlocker.gg still
+refused by the proxy (403), so the setting may not reach this sandbox yet.
+
+Done:
+- Real data at last: 36 ranked matches (12 each in badges 10-46, 50-76, 80-116, 25-50 min, ended in
+  the last 2 days) fetched whole from deadlock-api into /tmp/real (not in the repo). How:
+  `curl "https://api.deadlock-api.com/v1/matches/metadata?include_info=true&min_average_badge=..&max_average_badge=..&min_duration_s=1500&max_duration_s=3000&min_unix_timestamp=..&max_unix_timestamp=..&game_mode=normal&match_mode=ranked&limit=12&order_by=start_time&order_direction=desc"`
+  for ids, then `/v1/matches/{id}/metadata` per id (1.2 s apart), gzipped into samples/ with an
+  index.json, plus snapshot.json from the data branch; `node dev/deadlock/real.mjs /tmp/real`. A study
+  script (outside the repo) counts how often each mistake fires for winners and losers. Findings in
+  knowledge/match-data.md "36 real ranked matches".
+- "Dead when an objective fell" fired for 100% of losers and 69% of winners: every death whose timer
+  overlapped any enemy objective counted, and losers end games dead in their base. Now a fall counts
+  against a death only when it left the team exactly one hero short (heroes up on each side as it
+  fell; with them it would have been even), and not during a structure trade (own team took a
+  structure from 30 s before the death to 20 s after the respawn). 19% of winners, 44% of losers. The
+  facts line says "with your team 5 up against 6"; the better text says it was one short. Without
+  death times (rough) every fall still counts, Likely, old text.
+- "Died in a lost fight" (after that change it took the falls' deaths: 93% of losers, 51% of
+  winners) now counts only fights the player's side fought with fewer heroes in them, when positions
+  give the sizes (27% / 66%). Facts show "2 against 6". Without positions every lost fight counts,
+  old text.
+- Objective 0 is the Weakened Patron (the Patron's second phase; its fall ends the game), 9 the
+  Patron's first phase. real.mjs warned "3 Patrons destroyed" on 3 matches: both teams can lose phase
+  one. Named so on the page; real.mjs checks at most one Weakened Patron, at the end.
+- Popup `mistakes` explains both rules with the real-match numbers.
+- Smoke: a fall 2 short, an even fall, and a structure trade don't count; the made Walker fall is 6
+  against 5; a lost fight 2 against 6 counts with its numbers on the page, an even one doesn't, one
+  without positions does. Reverting either rule fails tests.
+- Design (Deco): tier letters are plaques now: the letter in the serif and the tier's colour on ink
+  inside a double rule, lit from the top, in place of the slanted filled tags. Browser check page
+  `heroes-tiers` added (the Tiers view had none). Looked at the table at 1440 and tiers at 390.
+- Pro guides: new Deathy videos found by YouTube search (not covered yet, transcripts blocked):
+  pwr2WGHEKMA "How To Win More Deadlock Games | The 3 Pillars of Macro" (40 min), YwWdz1h97xc "How to
+  Navigate Deadlock's Mid-Game - 2026", YHc-NMmPjHg "14 Deadlock Timers You Need To Know",
+  5O2xp1Rc9cU "Dominate The Early Game", tsq0e24Cfi0 "9 Things Deadlock Doesn't Teach You". Others:
+  Paz 2nnVJR_gCqM (macro), Skill Capped ZX2YFNL06s0, rangerns zERLgyPkGMg, Natan xwclv0agS3A, Lomein
+  saOEq3zRRMk (Shiv), AverageJonas pnq_p1z-BMM (beginner, 2025). No text versions found by search.
+
+Videos covered (add): none new (list of leads above).
+
+Not checked:
+- The offline run leaves out the typical-player figures, so the farm mistake can't fire there (0-1%).
+- Whether fight sizes (heroes within 60 m of the fight's deaths) undercount a side that arrived late.
+
+Next:
+1. Rerun the study when more matches are fetched (deadlock-api works now): picked off (29% / 44%),
+   lane (23% / 34%) and away (23% / 38%) next; a rule that fires as often for winners tells little.
+2. Use the real matches to check the lane race (RACE_EVEN 30 s) and the unspent rule at scale.
+3. Transcripts: if YouTube keeps the bot check, ask Anemois whether a captions file per video could be
+   dropped into the project folder; else keep to written guides.
+4. Deco: rank pictures; the player page's score card.

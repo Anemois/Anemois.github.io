@@ -7,8 +7,9 @@ sample matches (dev/deadlock/real.mjs) are where to confirm the JSON shape.
 
 ## Settled open questions
 
-- team_objective_id is ECitadelTeamObjective: 0 Core, 1-4 Tier1 (Guardians), 5-8 Tier2
-  (Walkers), 9 Titan (Patron), 10-11 TitanShieldGenerator (Shrines), 12-15 BarrackBoss (Base
+- team_objective_id is ECitadelTeamObjective: 0 Core (the Weakened Patron, the Patron's second
+  phase: its fall ends the game), 1-4 Tier1 (Guardians), 5-8 Tier2 (Walkers), 9 Titan (Patron,
+  first phase: either team's can fall in one game, and it falls before 0), 10-11 TitanShieldGenerator (Shrines), 12-15 BarrackBoss (Base
   Guardians). The site's OBJ_NUM matches. An objective's `team` is the team that owned it.
 - mid_boss has both team_killed and team_claimed: the team that lands the kill and the team that
   picks up the Rejuvenator can differ (a steal). The site credits team_claimed and now names
@@ -157,3 +158,34 @@ Source: `samples/158145996.json.gz` on the deadlock-data branch, read with `dev/
   The losing lane (Yellow, 4.2k behind) was also 3:08 slower to tier 3; Blue's side 241 souls behind
   still reached tier 3 4:58 sooner (items bought before it: 5,600 vs 10,400 to 12,800 souls, components
   counted at full price).
+
+## 36 real ranked matches from deadlock-api (hour 23, 2026-12-21)
+
+Source: /v1/matches/metadata (ranked, normal mode, 25-50 min, ended 3 h to 2 days before
+2026-12-21 12:45 UTC) for match ids in three badge bands (10-46, 50-76, 80-116), then each match's
+/v1/matches/{id}/metadata. Patch of that time. The API answers curl but refuses Python's default
+user agent (403 from the API itself).
+
+- Objectives: 9 (Patron) falls before 0 in every match; in 3 of 36 both teams lost their Patron's
+  first phase. 0 falls at the match's last second. Wiki (deadlocked.wiki, Patron): phase 2 is the
+  "Weakened Patron"; the first phase releases 500 souls in orbs, the Weakened Patron drops 250 that
+  can't be spent. The site's OBJ_NUM now names 0 "Weakened Patron".
+- Base Guardians seen: 12, 14, 15 (no 13); Guardians 1, 3, 4; Walkers 5, 7, 8: three lanes.
+- Stats samples every 180 or 300 s (both seen), not a fixed 3 min.
+- How often each mistake fired, before this hour's change (432 players, 216 winners):
+  dead when an objective fell 69% of winners and 100% of losers; lost fights 32% / 47%; picked off
+  24% / 34%; lane 23% / 34%; away 23% / 38%; crowd control 8% / 16%; resist 13% / 25%; farm 0% / 1%
+  (needs the typical-player figures the page fetches, which the offline run leaves out).
+- Heroes up when each structure fell, taken against each death that saw it: counting only falls
+  that left the dead player's team exactly one short brings "dead when an objective fell" to 19% of
+  winners and 44% of losers. Also leaving out falls during a structure trade: same. Leaving out
+  only falls two or more short still flagged 99% of losers (losers end games dead in their base).
+- Seconds held by enemy crowd control per player-game: median 16, 75th 25, 90th 31, 95th 37;
+  winners' median 15, losers' 18. CC_MIN 20 with CC_RATIO 1.5 flags 8% of winners, 16% of losers:
+  kept.
+- Gaps between consecutive deaths in a match fall off smoothly (5 s bins: 567, 480, 350, 228, 162,
+  142, 116 ...): no natural break near FIGHT_GAP 20 s; kept.
+- The turning point came out "fight-objective, Sure" in 34 of 36.
+- Still open: "Died in a lost fight" now marks 51% of winners and 93% of losers, mostly the losing
+  side's last fights. Next: count only lost fights the player's team entered outnumbered, or
+  exclude the game's final fight.
