@@ -242,10 +242,13 @@ function soulsGraph(teams, mi, dur, A) {
     if(times.length < 3)
         return empty("No timeline in this match's data.");
     const lead = times.map((t) => [t, teams[0].reduce((n, p) => n + (at(p.stats, t)?.net_worth || 0), 0) - teams[1].reduce((n, p) => n + (at(p.stats, t)?.net_worth || 0), 0)]);
-    const W = 1000, Hh = 150;
+    // The lines, bands and ticks are an SVG stretched to the box; everything with a size of its own
+    // (labels, fight dots, the peak) is HTML placed in percent on top, so it stays readable on a phone.
+    const W = 1000, Hh = 150, end = dur || times[times.length - 1];
     const top = Math.max(2000, ...lead.map((x) => Math.abs(x[1])));
-    const X = (t) => (t / (dur || times[times.length - 1])) * W;
+    const X = (t) => (t / end) * W;
     const Y = (v) => Hh / 2 - (v / top) * (Hh / 2 - 8);
+    const px = (t) => ((t / end) * 100).toFixed(2), py = (v) => ((Y(v) / Hh) * 100).toFixed(2);
     const path = lead.map(([t, v], i) => `${i ? "L" : "M"}${X(t).toFixed(1)},${Y(v).toFixed(1)}`).join("");
     const area = `M${X(lead[0][0]).toFixed(1)},${Y(0)}${path.replace(/^M/, "L")}L${X(lead[lead.length - 1][0]).toFixed(1)},${Y(0)}Z`;
     const ticks = [
@@ -260,24 +263,44 @@ function soulsGraph(teams, mi, dur, A) {
         return to > from ? `<rect class="rejuv r${k.by}" x="${X(from).toFixed(1)}" y="${k.by ? Hh - 10 : 0}" width="${(X(to) - X(from)).toFixed(1)}" height="10"><title>Rejuvenator, ${TEAMS[k.by]}, ${mmss(from)} to ${mmss(to)}</title></rect>` : "";
 
     }).join("");
-    const mins = [];
-    for(let m = 5; m * 60 < dur; m += 5)
-        mins.push(`<text x="${X(m * 60).toFixed(1)}" y="${Hh + 14}">${m}:00</text><line class="grid" x1="${X(m * 60).toFixed(1)}" x2="${X(m * 60).toFixed(1)}" y1="0" y2="${Hh}"/>`);
+    const grid = [], xl = [], yl = [];
+    const every = end > 2700 ? 600 : 300;
+    for(let t = every; t < end - 60; t += every) {
+
+        grid.push(`<line class="grid" x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="0" y2="${Hh}"/>`);
+        xl.push(`<span class="sg-x" style="left:${px(t)}%">${mmss(t)}</span>`);
+
+    }
+    // one gridline each side at a round lead, labelled with the team it favours
+    const step = [1000, 2000, 5000, 10000, 20000, 25000, 50000].filter((s) => s <= top * 0.85).pop() || 1000;
+    for(const sgn of [1, -1]) {
+
+        grid.push(`<line class="grid" x1="0" x2="${W}" y1="${Y(sgn * step).toFixed(1)}" y2="${Y(sgn * step).toFixed(1)}"/>`);
+        yl.push(`<span class="sg-y sg-t${sgn > 0 ? 0 : 1}" style="top:${py(sgn * step)}%">+${short(step)}</span>`);
+
+    }
     const best = lead.reduce((a, b) => (Math.abs(b[1]) > Math.abs(a[1]) ? b : a));
-    return `<svg class="souls" viewBox="0 -4 ${W} ${Hh + 24}">` +
+    const bt = best[1] > 0 ? 0 : 1;
+    // the peak's label sits level with its dot, to its left (right of it near the start), clear of the time axis
+    const peak = `<i class="sg-peak sg-t${bt}" style="left:${px(best[0])}%;top:${py(best[1])}%"></i>` +
+        `<span class="sg-peakl sg-t${bt}${X(best[0]) < W * 0.2 ? " right" : ""}" style="left:${px(best[0])}%;top:${py(best[1])}%">+${short(Math.abs(best[1]))} · ${mmss(best[0])}</span>`;
+    // won fights on the zero line, sized by the heroes that fell; a ring when an objective followed
+    const fights = (A?.fights || []).filter((f) => f.winner != null).map((f) => {
+
+        const d = (5 + Math.min(4, f.list.length) * 1.8 + 2).toFixed(1);
+        const title = `Fight at ${mmss(f.start)}: ${TEAMS[f.winner]} won ${f.lost[1 - f.winner]} for ${f.lost[f.winner]}${f.size ? `, ${f.size[f.winner]} heroes against ${f.size[1 - f.winner]}` : ""}${f.took.length ? ", then took " + f.took.map((o) => o.name).join(", ") : ""}`;
+        return `<i class="sg-fight sg-t${f.winner}${f.took.length ? " took" : ""}" style="left:${px((f.start + f.end) / 2)}%;top:${py(0)}%;width:${d}px;height:${d}px" title="${esc(title)}"></i>`;
+
+    }).join("");
+    return `<div class="sg-graph"><svg class="souls" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" role="img" aria-label="Souls lead over the game">` +
         `<defs><clipPath id="above"><rect x="0" y="0" width="${W}" height="${Y(0)}"/></clipPath><clipPath id="below"><rect x="0" y="${Y(0)}" width="${W}" height="${Hh}"/></clipPath></defs>` +
-        mins.join("") +
+        grid.join("") +
         (turn ? `<rect class="turn" x="${X(turn.from).toFixed(1)}" y="0" width="${Math.max(2, X(turn.to) - X(turn.from)).toFixed(1)}" height="${Hh}"><title>Turning point, ${mmss(turn.from)} to ${mmss(turn.to)}</title></rect>` : "") +
         rejuv + `<path d="${area}" class="a0" clip-path="url(#above)"/><path d="${area}" class="a1" clip-path="url(#below)"/>` +
         `<line class="zero" x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}"/><path d="${path}" class="ln"/>` +
-        // won fights on the zero line, sized by the heroes that fell; a ring when an objective followed
-        (A?.fights || []).filter((f) => f.winner != null).map((f) => `<circle class="fight f${f.winner}${f.took.length ? " took" : ""}" cx="${X((f.start + f.end) / 2).toFixed(1)}" cy="${Y(0)}" r="${(2.5 + Math.min(4, f.list.length) * 0.9).toFixed(1)}">` +
-            `<title>Fight at ${mmss(f.start)}: ${TEAMS[f.winner]} won ${f.lost[1 - f.winner]} for ${f.lost[f.winner]}${f.size ? `, ${f.size[f.winner]} heroes against ${f.size[1 - f.winner]}` : ""}${f.took.length ? ", then took " + f.took.map((o) => o.name).join(", ") : ""}</title></circle>`).join("") +
         ticks.map((k) => `<line class="tick b${k.by} ${k.k}" x1="${X(k.t).toFixed(1)}" x2="${X(k.t).toFixed(1)}" y1="${k.by ? Hh - 10 : 0}" y2="${k.by ? Hh : 10}"><title>${k.k === "boss" ? "Mid boss" : "Objective"} taken by ${TEAMS[k.by]} at ${mmss(k.t)}</title></line>`).join("") +
-        `<text class="side s0" x="6" y="24">${TEAMS[0]}</text><text class="side s1" x="6" y="${Hh - 14}">${TEAMS[1]}</text>` +
-        `<circle class="peak p${best[1] > 0 ? 0 : 1}" cx="${X(best[0]).toFixed(1)}" cy="${Y(best[1]).toFixed(1)}" r="4"/>` +
-        `<text class="peak p${best[1] > 0 ? 0 : 1}" x="${Math.min(X(best[0]), W - 60).toFixed(1)}" y="${(best[1] > 0 ? Y(best[1]) - 8 : Y(best[1]) + 16).toFixed(1)}" text-anchor="end">+${short(Math.abs(best[1]))} · ${mmss(best[0])}</text>` +
-        `</svg>`;
+        `</svg><span class="sg-side sg-t0">${TEAMS[0]}</span><span class="sg-side sg-t1">${TEAMS[1]}</span>` +
+        yl.join("") + xl.join("") + fights + peak + `</div>`;
 
 }
 
@@ -293,6 +316,21 @@ function scoreboard(ctx, teams, won, against, focus = null) {
     for(const k of ["net_worth", "kills", "assists", "dmg", "obj", "heal", "lh"])
         best[k] = Math.max(...all.map((p) => p[k] || 0));
     const minDeaths = Math.min(...all.map((p) => p.deaths || 0));
+    // kill share: the team's kills the player landed or assisted, against the teammates' median
+    // (among regular pro players, a higher share at the same hero and result goes with winning more)
+    const median = (xs) => {
+
+        const s = xs.slice().sort((x, y) => x - y);
+        return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null;
+
+    };
+    for(const team of teams) {
+
+        const kills = team.reduce((n, p) => n + (p.kills || 0), 0);
+        for(const p of team)
+            p.kp = kills >= 5 ? { share: Math.min(1, ((p.kills || 0) + (p.assists || 0)) / kills), kills, mates: median(team.filter((q) => q !== p).map((q) => Math.min(1, ((q.kills || 0) + (q.assists || 0)) / kills))) } : null;
+
+    }
     const v = (p, k, text) => `<td class="n${p[k] && p[k] === best[k] ? " best" : ""}">${text}</td>`;
     const rows = (t) => teams[t].map((p, i) => {
 
@@ -376,6 +414,7 @@ function playerDetail(ctx, p, against) {
     return `<div class="pd"><div><h4>Build order</h4><div class="buys">${buys || '<span class="dl-dim">No items.</span>'}</div></div>` +
         `<div><h4>Souls from</h4>${sum ? `<div class="stack">${src.map(([k, n], i) => `<i class="s${i}" style="width:${((n / sum) * 100).toFixed(1)}%" title="${esc(k)}: ${num(n)}"></i>`).join("")}</div><ul class="legend">${src.map(([k, n], i) => `<li><i class="s${i}"></i>${esc(k)} <b>${pct(n / sum, 0)}</b></li>`).join("")}</ul>` : '<p class="dl-dim">No breakdown.</p>'}` +
         (ten ? `<p class="dl-dim small">At 10:00: ${num(ten.net_worth)} souls, ${ten.creep_kills || 0} last hits, ${ten.kills || 0}/${ten.deaths || 0}/${ten.assists || 0}.</p>` : "") +
+        (p.kp ? `<p class="dl-dim small">In <b class="kp">${pct(p.kp.share, 0)}</b> of the team's ${p.kp.kills} kills (teammates' median ${pct(p.kp.mates, 0)}).</p>` : "") +
         (s.gold_death_loss ? `<p class="dl-dim small">Lost ${num(s.gold_death_loss)} souls to deaths.</p>` : "") + `</div>` +
         statBars(p, against) + `</div>`;
 

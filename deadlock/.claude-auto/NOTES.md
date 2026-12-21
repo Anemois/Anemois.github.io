@@ -823,3 +823,45 @@ Next:
 2. Souls lead graph labels: same HTML-label approach so they're readable on a phone.
 3. Souls tab: the first 3,200+ item against the lane opponent's (spike race), once real buy times show.
 4. Live values from /v1/assets/generic-data and /v1/assets/map in the hourly job.
+
+## 2026-12-21, hour 19 (08:12 UTC)
+
+Done:
+- Learning from top players, from their games (YouTube and every transcript site still refused by
+  the proxy, so the guide step used the pro database): 19,979 matches (Oct 4 to Dec 21), every
+  player-game compared with players on the same hero in games with the same result, then each
+  regular's average gap against their win rate. Over 756 regulars (80+ games), winning more goes
+  with farming faster (+4 to 6% souls/min in the top quarter) and being in more of the team's kills;
+  deaths add little once the result is fixed. Items: the top quarter's first 3,000+ item comes about
+  40 s sooner with less spent before it. Written up in knowledge/top-players.md with the caveat that
+  comparing within the same result hides most of what deaths cost; the hour 4 Lomein reading is
+  corrected there (with 476 games he farms +11% at the same hero and result).
+- Souls lead graph: its labels were SVG text in a 1000-wide viewBox, about 4 px tall on a phone and
+  the whole chart about 70 px tall. Now the chart is stretched to a fixed box (190 px, 160 on
+  phones) and every label, the fight dots and the peak are HTML placed in percent (`.sg-*` in
+  deadlock.css), as in the Souls tab's graph. New: a gridline each side at a round lead, labelled in
+  the team's colour. The peak's label sits level with its dot so it never meets the time axis.
+  Class names `sg-t0/sg-t1`, because the page already has global `.s0/.s1` swatch backgrounds (the
+  browser check caught 1.0:1 text on the first try).
+- Kill share in each opened scoreboard row: "In 38% of the team's 47 kills (teammates' median 28%)",
+  from the study's strongest signal. No verdict (supports run higher).
+- Smoke: the souls graph keeps no SVG text, has HTML time and lead labels, peak label and team
+  names, fight dots placed in percent; kill share in 12 rows, read back against each row's K / D / A
+  (a mutation using deaths fails it).
+- Browser: all pages x 4 widths (see below); looked at the graph at 390 and 1440 and the open row at
+  390.
+
+Videos covered (add): none new. Searched again for late-2026 Deathy / Lomein / Average text: only a
+Lemmy thread pointing to Deathy's laning and efficiency videos (already covered) and a SteamDB
+Patron page with no numbers.
+
+Not checked:
+- Real match samples still missing (deadlock-data has no samples/ until claude-auto is merged and
+  the data job runs).
+
+Next:
+1. Still first: real samples (merge claude-auto, run the data job), then real.mjs and retuning.
+2. Souls tab: first 3,000+ item against the lane opponent's (spike race), now backed by the study.
+3. Player page: kill share per game against typical players of the hero, if the player-stats
+   metrics carry a kill-participation field (check the API's list).
+4. Live values from /v1/assets/generic-data and /v1/assets/map in the hourly job.

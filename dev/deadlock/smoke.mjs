@@ -210,6 +210,17 @@ try {
     expect(count(match, /class="prow"/g) === 12, "match: scoreboard does not have 12 players");
     for(const [re, what] of [[/<svg class="souls"/, "souls graph"], [/class="iico/, "items"], [/td class="n best"/, "best marks"], [/class="buys"/, "build order"], [/Lanes at 9:00/, "lanes"], [/Objectives/, "objectives"], [/<rect class="rejuv r0" [^>]*><title>Rejuvenator, Hidden King, 25:07 to 28:07/, "Rejuvenator band"]])
         expect(re.test(match), `match: no ${what}`);
+    // the souls lead graph stretches its lines but keeps its text HTML, so labels stay 11 px on a phone
+    const sg = (overview.match(/<div class="sg-graph">[\s\S]*?<\/svg>([\s\S]*?)<\/div>/) || [])[0] || "";
+    expect(/preserveAspectRatio="none"/.test(sg) && !/<text/.test(sg) && count(sg, /class="sg-x"/g) >= 3 && count(sg, /class="sg-y sg-t[01]"/g) === 2 && /class="sg-peakl sg-t[01][^"]*" style="left:[\d.]+%;top:[\d.]+%">\+[\d.,k]+ · \d+:\d\d</.test(sg) && count(sg, /class="sg-side sg-t[01]"/g) === 2, "match: the souls lead graph's labels are not HTML over a stretched chart");
+    // kill share in every opened row, the team's kill count shared by its six players
+    const kp = [...overview.matchAll(/In <b class="kp">(\d+)%<\/b> of the team's (\d+) kills \(teammates' median (\d+)%\)/g)];
+    const kpTeams = kp.reduce((m, x) => m.set(x[2], (m.get(x[2]) || 0) + 1), new Map());
+    expect(kp.length === 12 && [...kpTeams.values()].every((n) => n % 6 === 0) && kp.every((x) => +x[1] <= 100 && +x[3] <= 100), "match: kill share is missing or not per team");
+    // and it is (kills + assists) / team kills, read back from each row's K / D / A
+    const kdas = [...overview.matchAll(/<td class="n kda"><span[^>]*>(\d+)<\/span> \/ <span[^>]*>\d+<\/span> \/ <span[^>]*>(\d+)<\/span>/g)].map((x) => [+x[1], +x[2]]);
+    const teamKills = [0, 1].map((t) => kdas.slice(t * 6, t * 6 + 6).reduce((n, x) => n + x[0], 0));
+    expect(kdas.length === 12 && kp.every((x, i) => +x[2] === teamKills[i < 6 ? 0 : 1] && Math.abs(+x[1] - Math.min(100, (100 * (kdas[i][0] + kdas[i][1])) / +x[2])) < 0.51), "match: kill share does not match the scoreboard");
     expect(count(match, /<td class="n msc"><b class/g) === 12 && count(match, /★ 1st/g) === 1 && /class="mstats"/.test(match) && /typical /.test(match), "match: no score, lobby place or stat bars per player");
     expect(/data-pop="mscore"/.test(match), "match: the score has no explanation");
     // the mock's damage matrix: every player who died gets a "what killed them" bar, and the mock's
@@ -221,7 +232,7 @@ try {
     expect(/Stunned or rooted \d+ s, with no answer bought/.test(match) && /Answers: <span class="its">/.test(match), "match: the crowd control check is not on the page");
     expect(/not available/.test((await page("#/match/1")).html), "match: a missing match shows no message");
     expect(/<ol class="objlog">/.test(match) && /class="nv/.test(match), "match: no objectives in order with heroes up");
-    for(const [re, what] of [[/What decided it/, "turning point card"], [/Costliest mistakes/, "mistakes card"], [/class="mist/, "player mistakes"], [/class="turn"/, "turning point band on the souls graph"], [/circle class="fight/, "won fights on the souls graph"], [/Fights won/, "fights won"]])
+    for(const [re, what] of [[/What decided it/, "turning point card"], [/Costliest mistakes/, "mistakes card"], [/class="mist/, "player mistakes"], [/class="turn"/, "turning point band on the souls graph"], [/<i class="sg-fight sg-t[01][^"]*" style="left:[\d.]+%;top:[\d.]+%;width:[\d.]+px;height:[\d.]+px" title="Fight at \d+:\d\d: /, "won fights on the souls graph"], [/Fights won/, "fights won"]])
         expect(re.test(match), `match: no ${what}`);
 
     expect(/class="mist[^"]* me" open>/.test((await page(`#/match/${matchId}?tab=mistakes&p=1049966963`)).html), "match: a player's own link does not open their mistakes");

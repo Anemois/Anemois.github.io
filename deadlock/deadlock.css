@@ -2563,12 +2563,32 @@ b.t1 {
 }
 
 
+.sg-graph {
+
+    position:relative;
+    height:190px;
+    margin:0 0 24px 40px;
+
+}
+
+
+@media (max-width:520px) {
+
+    .sg-graph {
+
+        height:160px;
+        margin-left:34px;
+
+    }
+
+}
+
+
 svg.souls {
 
     display:block;
     width:100%;
-    height:auto;
-    max-height:260px;
+    height:100%;
     overflow:visible;
 
 }
@@ -2610,15 +2630,6 @@ svg.souls .grid {
 svg.souls .grid {
 
     stroke-dasharray:3 5;
-
-}
-
-
-svg.souls text {
-
-    fill:var(--dim);
-    font-size:11px;
-    text-anchor:middle;
 
 }
 
@@ -3255,65 +3266,6 @@ svg.souls .rejuv.r1 {
     font-size:10px;
     letter-spacing:0;
     text-transform:none;
-
-}
-
-
-/* team names and the biggest lead, drawn inside the souls chart */
-svg.souls text.side {
-
-    font-family:var(--display);
-    font-size:13px;
-    text-anchor:start;
-    text-transform:uppercase;
-    letter-spacing:0.08em;
-    opacity:0.8;
-
-}
-
-
-svg.souls .s0,
-svg.souls text.p0 {
-
-    fill:var(--t0);
-
-}
-
-
-svg.souls .s1,
-svg.souls text.p1 {
-
-    fill:var(--t1);
-
-}
-
-
-svg.souls circle.peak {
-
-    stroke:var(--bg);
-    stroke-width:2;
-
-}
-
-
-svg.souls circle.p0 {
-
-    fill:var(--t0);
-
-}
-
-
-svg.souls circle.p1 {
-
-    fill:var(--t1);
-
-}
-
-
-svg.souls text.peak {
-
-    font-size:12px;
-    font-weight:bold;
 
 }
 
@@ -5731,35 +5683,6 @@ svg.souls rect.turn {
 }
 
 
-svg.souls circle.fight {
-
-    stroke:var(--bg);
-    stroke-width:1.5;
-
-}
-
-
-svg.souls circle.fight.f0 {
-
-    fill:var(--t0);
-
-}
-
-
-svg.souls circle.fight.f1 {
-
-    fill:var(--t1);
-
-}
-
-
-svg.souls circle.fight.took {
-
-    stroke:var(--text);
-
-}
-
-
 /* ------------------------------------------------------------ mistakes that repeat (player page) */
 
 ol.repeat {
@@ -7735,5 +7658,151 @@ svg.dmap text.dt {
     position:static;
     margin:0;
     border-radius:0;
+
+}
+
+
+/* the souls lead chart's labels and dots, HTML over the stretched SVG (matches.js soulsGraph) */
+.sg-x,
+.sg-y,
+.sg-side,
+.sg-peakl {
+
+    position:absolute;
+    font-size:11px;
+    line-height:1;
+    white-space:nowrap;
+    pointer-events:none;
+
+}
+
+
+.sg-x {
+
+    top:100%;
+    margin-top:6px;
+    color:var(--dim);
+    transform:translateX(-50%);
+
+}
+
+
+.sg-y {
+
+    right:100%;
+    margin-right:6px;
+    transform:translateY(-50%);
+
+}
+
+
+.sg-y.sg-t0,
+.sg-side.sg-t0,
+.sg-peakl.sg-t0 {
+
+    color:var(--t0);
+
+}
+
+
+.sg-y.sg-t1,
+.sg-side.sg-t1,
+.sg-peakl.sg-t1 {
+
+    color:var(--t1);
+
+}
+
+
+.sg-side {
+
+    left:8px;
+    font-family:var(--display);
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    opacity:0.85;
+
+}
+
+
+.sg-side.sg-t0 {
+
+    top:16px;
+
+}
+
+
+.sg-side.sg-t1 {
+
+    bottom:16px;
+
+}
+
+
+.sg-peak,
+.sg-fight {
+
+    position:absolute;
+    border-radius:50%;
+    transform:translate(-50%, -50%);
+
+}
+
+
+.sg-peak {
+
+    width:10px;
+    height:10px;
+    border:2px solid var(--bg);
+    pointer-events:none;
+
+}
+
+
+.sg-peak.sg-t0,
+.sg-fight.sg-t0 {
+
+    background:var(--t0);
+
+}
+
+
+.sg-peak.sg-t1,
+.sg-fight.sg-t1 {
+
+    background:var(--t1);
+
+}
+
+
+.sg-fight {
+
+    border:1.5px solid var(--bg);
+
+}
+
+
+.sg-fight.took {
+
+    border-color:var(--text);
+
+}
+
+
+.sg-peakl {
+
+    margin-left:-10px;
+    font-size:12px;
+    font-weight:bold;
+    transform:translate(-100%, -50%);
+
+}
+
+
+.sg-peakl.right {
+
+    margin-left:10px;
+    transform:translateY(-50%);
 
 }
