@@ -15,7 +15,7 @@ import {fileURLToPath, pathToFileURL} from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
-const {analyseMatch, objectiveName, valueAt, pathsOf, UNITS_PER_M} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+const {analyseMatch, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
 
 const folder = process.argv[2];
 const read = (file) => folder
@@ -110,7 +110,25 @@ for(const entry of index.matches || []) {
         // must move at hero speed (about 6 to 10 m/s) if game units are inches
         const mp = mi.match_paths;
         console.log(`match_paths: keys ${Object.keys(mp).join(" ")}; interval ${mp.interval_s} s, resolution ${mp.x_resolution}x${mp.y_resolution}, ${(mp.paths || []).length} paths, path keys ${Object.keys(mp.paths?.[0] || {}).join(" ")}`);
-        const at = pathsOf(mp);
+        // timing: each path lined up with its player's deaths (health drops to 0 a sample after a death)
+        const who = players.map((p) => ({player_slot: p.player_slot, deaths: (p.death_details || []).map((d) => ({t: d.game_time_s}))}));
+        const tracks = tracksOf(mp, who);
+        if(tracks) {
+
+            const rows = [...tracks].map(([slot, k]) => `${slot}: ${k.matched ?? "-"}/${k.deaths}${k.nominal ? "" : ` pace ${k.pace.toFixed(3)} shift ${k.shift}`}${k.ok ? "" : " NOT TRUSTED"}`);
+            console.log(`path timing (deaths lined up with health drops): ${rows.join(", ")}`);
+            if(!(mp.paths || []).some((x) => Array.isArray(x.health)))
+                warn(id, "no health in paths: paths are read as starting at 0:00, unchecked");
+            if([...tracks.values()].some((k) => !k.nominal))
+                warn(id, "some paths are not timed from 0:00: check the shift against death_pos below");
+            if([...tracks.values()].some((k) => !k.ok))
+                warn(id, "some paths' timing can't be trusted: they give no positions");
+            // deadlock-api: positions are 0, 0 at 0 health
+            const zero = (mp.paths || []).filter((x) => Array.isArray(x.health)).every((x) => x.health.every((v, i) => v > 0 || (x.x_pos[i] === 0 && x.y_pos[i] === 0)));
+            console.log(`positions at 0 health are 0, 0: ${zero}`);
+
+        }
+        const at = pathsOf(mp, who);
         if(!at)
             warn(id, "match_paths can't be read as positions");
         else {
@@ -126,10 +144,15 @@ for(const entry of index.matches || []) {
                 warn(id, "no death_pos in death_details: the analysis takes the spot from the path");
             else if(median(off) > 15)
                 warn(id, "paths don't match death_pos: check the decoding (bounds, resolution) and the time of index 0");
+            // straight from the samples (one sample to the next, both alive), so the timing fit doesn't enter
+            const raw = (p, i) => ({x: p.x_min + (p.x_pos[i] / mp.x_resolution) * (p.x_max - p.x_min), y: p.y_min + (p.y_pos[i] / mp.y_resolution) * (p.y_max - p.y_min)});
+            const up = (p, i) => !Array.isArray(p.health) || p.health[i] > 0;
             const speeds = (mp.paths || []).flatMap((p) => p.x_pos.slice(1).map((_, i) => {
 
-                const a = at(p.player_slot, i * mp.interval_s), b = at(p.player_slot, (i + 1) * mp.interval_s);
-                return p.move_type?.[i + 1] === 0 && a && b ? Math.hypot(b.x - a.x, b.y - a.y) / UNITS_PER_M / mp.interval_s : null;
+                if(p.move_type?.[i + 1] !== 0 || !up(p, i) || !up(p, i + 1))
+                    return null;
+                const a = raw(p, i), b = raw(p, i + 1);
+                return Math.hypot(b.x - a.x, b.y - a.y) / UNITS_PER_M / mp.interval_s;
 
             })).filter((x) => x != null && x > 1);
             const fast = speeds.sort((x, y) => x - y)[Math.floor(speeds.length * 0.9)];
@@ -184,6 +207,9 @@ for(const entry of index.matches || []) {
         // if most fights read as 6 v 6 or 1 v 1, the 60 m line is off
         console.log(`fight sizes: ${A.fights.filter((f) => f.size && f.list.length >= 2).map((f) => `${mmss(f.start)} ${f.winner == null ? f.size.join("v") + " even" : `${f.size[f.winner]}v${f.size[1 - f.winner]}`}`).join(", ") || "-"}`);
         console.log(`lost a hero short (team0, team1): ${(A.short || []).map((x) => `${x.short.length} of ${x.lost}`).join(", ")}`);
+        // players who left: when the page takes them as gone (path end, or abandon time minus 300 s)
+        if(A.left?.length)
+            console.log(`left the match: ${A.left.map((x) => `slot ${x.slot} gone ${x.t}s (abandon ${x.abandon}s)`).join(", ")}`);
         // deaths map: both bases found and far apart (else the map isn't turned), most deaths placed, and
         // the share on the enemy's half (lanes meet near the middle, so a third to a half is plausible)
         const M = A.map;

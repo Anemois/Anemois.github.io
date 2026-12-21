@@ -19,7 +19,7 @@ export const REJUV_FOR = 180;
 const REJUV_WINDOW = 7 + REJUV_FOR + 30;
 const HELD_FOR = 60; // souls counted as unspent at a death were already held this long before it
 const NEXT_MIN = 1600; // the next purchase that counts for "unspent": tier 2 and up, not a cheap add-on
-export const UNITS_PER_M = 39.37; // map positions are game units, read as inches like other Source games (dev/deadlock/real.mjs checks it on real paths)
+export const UNITS_PER_M = 39.37; // map positions are game units: 39.37 to the metre (deadlock-api metadata notes)
 export const ALONE_M = 40; // a living teammate this close could join or trade (gun and most ability ranges are under 40 m)
 export const SURE = { sure: "Sure", likely: "Likely", maybe: "Possible" };
 const OBJ_MIN_S = 1200; // objective damage is judged only in games this long (structures fall from mid game on)
@@ -77,25 +77,166 @@ export function respawnAt(t) {
 }
 
 
-// Where each player stood over the match, from match_paths (Valve's CMsgMatchPlayerPathsData): one
-// position every interval_s seconds, stored as steps of 1/x_resolution between that path's own
-// x_min and x_max (the same for y). Returns (slot, t) => {x, y} in game units, or null without paths.
-export function pathsOf(mp) {
+// Which path sample belongs to which moment. deadlock-api's notes on the metadata (OpenAPI description
+// of /v1/matches/{id}/metadata, read 2026-12-21): samples carry no timestamps and are only nominally
+// interval_s apart, because a path can start late, stop early or run at a different pace; each death
+// lines up with a drop of `health` to 0, usually one sample after it; some drops are Rejuvenator revives
+// (no death) and some deaths have no drop, so they say to line deaths up with drops by the shift that
+// matches most of them. That is done here, with the pace as well: index = pace / interval_s x t + shift.
+// Per path: {pace, shift, matched (deaths within a sample of a drop), deaths, nominal (0:00 at sample 0,
+// one every interval_s), ok}. ok is false when the path's own deaths say its timing can't be trusted
+// (2+ deaths, and no timing lines up half of them): such a path gives no positions at all.
+const PACE = [0.9, 1.1, 0.0025]; // paces tried: 90% to 110% of nominal
+const SHIFT_MAX = 900; // samples a path may be shifted either way
+const MOVE_MIN = 3, MOVE_SHARE = 0.6; // deaths a timing other than nominal must line up: at least this many and this share
+const LEAVE_WINDOW = 300; // abandon_match_time_s is set when a reconnect window of about this long runs out (deadlock-api)
+export function tracksOf(mp, players = []) {
 
     const paths = mp && Array.isArray(mp.paths) ? mp.paths : [];
-    const step = Number(mp?.interval_s) || 0, rx = Number(mp?.x_resolution) || 0, ry = Number(mp?.y_resolution) || 0;
-    if(!paths.length || !step || !rx || !ry)
+    const step = Number(mp?.interval_s) || 0;
+    if(!paths.length || !step)
         return null;
-    const bySlot = new Map(paths.map((p) => [p.player_slot, p]));
+    const deathsBy = new Map(players.map((p) => [p.player_slot, (p.deaths || []).filter((d) => !d.rough).map((d) => d.t)]));
+    const out = new Map();
+    for(const p of paths) {
+
+        const h = Array.isArray(p.health) ? p.health : null;
+        const deaths = deathsBy.get(p.player_slot) || [];
+        const track = { pace: 1, shift: 0, matched: null, deaths: deaths.length, nominal: true, ok: true };
+        if(h && deaths.length) {
+
+            // a drop is the first sample at 0 health after one above it
+            const drop = new Uint8Array(h.length + 2);
+            const drops = [];
+            for(let i = 1; i < h.length; i++)
+                if(h[i - 1] > 0 && !(h[i] > 0)) {
+
+                    drop[i] = 1;
+                    drops.push(i);
+
+                }
+            // Score a timing (sample index = a x t + b): a death at t shows as a drop at the first sample
+            // after it, floor(a x t + b) + 1. 2 points for a death whose drop is there, 1 for a sample off.
+            const fit = (a, b) => {
+
+                let score = 0, matched = 0;
+                for(const t of deaths) {
+
+                    const r = Math.floor(a * t + b) + 1;
+                    if(r >= 0 && drop[r]) {
+
+                        score += 2;
+                        matched++;
+
+                    }
+                    else if((r >= 1 && drop[r - 1]) || (r >= -1 && drop[r + 1])) {
+
+                        score += 1;
+                        matched++;
+
+                    }
+
+                }
+                return { score, matched };
+
+            };
+            // nominal: sample i is second i x interval_s from 0:00
+            const nominal = { ...fit(1 / step, 0), pace: 1, b: 0 };
+            let best = nominal;
+            if(drops.length)
+                for(let k = 0, pace = PACE[0]; pace <= PACE[1] + 1e-9; pace = PACE[0] + ++k * PACE[2]) {
+
+                    const a = pace / step;
+                    const tried = new Set();
+                    for(const t of deaths)
+                        for(const i of drops) {
+
+                            // the shift that puts this death's drop exactly on sample i
+                            const b = Math.ceil(i - 1 - a * t);
+                            if(Math.abs(b) > SHIFT_MAX || tried.has(b))
+                                continue;
+                            tried.add(b);
+                            const s = fit(a, b);
+                            // ties go to the timing nearest nominal
+                            const off = (x) => Math.abs(x.pace - 1) * 100 + Math.abs(x.b) / 1000;
+                            if(s.score > best.score || (s.score === best.score && off({ pace, b }) < off(best)))
+                                best = { ...s, pace, b };
+
+                        }
+
+                }
+            // Nominal is the documented timing, so half its deaths lined up is enough. Moving off it takes
+            // more: with many paces and shifts tried, two deaths can line up with two drops by chance
+            // (smoke test), so it needs three and 60% of the deaths, and more than nominal matched.
+            const good = (x) => (x === nominal ? x.matched * 2 >= deaths.length : x.matched >= MOVE_MIN && x.matched >= Math.ceil(deaths.length * MOVE_SHARE));
+            if(best !== nominal && !(best.matched > nominal.matched && good(best)))
+                best = nominal;
+            track.pace = best.pace;
+            track.shift = best.b;
+            track.matched = best.matched;
+            track.nominal = best === nominal;
+            track.ok = deaths.length < 2 || good(best);
+
+        }
+        const a = track.pace / step;
+        // the sample at moment t (-1 outside the path), and the moment of sample i
+        track.index = (t) => {
+
+            const i = Math.round(a * t + track.shift);
+            return track.ok && i >= 0 ? i : -1;
+
+        };
+        track.time = (i) => (i - track.shift) / a;
+        // at 0 health the hero is dead or being revived: deadlock-api writes 0, 0 as the position then
+        track.alive = (i) => !h || h[i] > 0;
+        track.path = p;
+        out.set(p.player_slot, track);
+
+    }
+    return out;
+
+}
+
+
+// Where each player stood over the match, from match_paths (Valve's CMsgMatchPlayerPathsData): one
+// position a sample, stored as steps of 1/x_resolution between that path's own x_min and x_max (the
+// same for y), timed by tracksOf. Returns (slot, t) => {x, y} in game units, or null without paths.
+// With `players` (player_slot, deaths) each path is lined up with its deaths first; without them
+// sample i is taken as second i x interval_s. No position at 0 health (dead or being revived).
+export function pathsOf(mp, players = []) {
+
+    const rx = Number(mp?.x_resolution) || 0, ry = Number(mp?.y_resolution) || 0;
+    const tracks = rx && ry ? tracksOf(mp, players) : null;
+    if(!tracks)
+        return null;
     return (slot, t) => {
 
-        const p = bySlot.get(slot);
-        const i = Math.round(t / step);
-        if(!p || !Array.isArray(p.x_pos) || !Array.isArray(p.y_pos) || i < 0 || i >= p.x_pos.length || i >= p.y_pos.length)
+        const k = tracks.get(slot), p = k?.path;
+        let i = k ? k.index(t) : -1;
+        // at a death the nearest sample can be the first one at 0 health: the one before is where they fell
+        if(i > 0 && !k.alive(i) && k.alive(i - 1))
+            i--;
+        if(!p || !Array.isArray(p.x_pos) || !Array.isArray(p.y_pos) || i < 0 || i >= p.x_pos.length || i >= p.y_pos.length || !k.alive(i))
             return null;
         return { x: p.x_min + (p.x_pos[i] / rx) * (p.x_max - p.x_min), y: p.y_min + (p.y_pos[i] / ry) * (p.y_max - p.y_min) };
 
     };
+
+}
+
+
+// When a player who left the match was last in it, or null for one who stayed. deadlock-api's notes:
+// abandon_match_time_s is set when the reconnect window of about 300 s runs out, so a leaver's path
+// usually ends about 300 s before it (or at it, for one who left on purpose), and a path stops when its
+// player disconnects. The path's end when it is trusted and not after the abandon time, else 300 s before it.
+export function goneAt(p, tracks) {
+
+    const a = Number(p.abandon_match_time_s) || 0;
+    if(!a)
+        return null;
+    const k = tracks?.get(p.player_slot), n = Math.min(k?.path?.x_pos?.length ?? 0, k?.path?.y_pos?.length ?? Infinity);
+    const end = k?.ok && n ? k.time(n - 1) : null;
+    return Math.round(Math.max(0, end != null && end <= a + 5 ? end : a - LEAVE_WINDOW));
 
 }
 
@@ -121,29 +262,32 @@ function combatKind(v) {
 export function timeUseOf(mp, players, dur) {
 
     const step = Number(mp?.interval_s) || 0;
-    const paths = Array.isArray(mp?.paths) ? mp.paths : [];
-    if(!step || dur < TIME_FROM + TIME_MIN)
+    const tracks = tracksOf(mp, players);
+    if(!step || !tracks || dur < TIME_FROM + TIME_MIN)
         return null;
     const first = Math.ceil(TIME_FROM / step), last = Math.floor(dur / step);
     const out = new Map();
     for(const p of players) {
 
-        const ct = paths.find((x) => x.player_slot === p.player_slot)?.combat_type;
-        if(!Array.isArray(ct) || ct.length <= first)
+        const k = tracks.get(p.player_slot), ct = k?.path.combat_type;
+        if(!Array.isArray(ct))
             continue;
         const n = { npc: 0, neutral: 0, heroes: 0, out: 0, dead: 0 };
         let total = 0;
-        for(let i = first; i <= last && i < ct.length; i++) {
+        for(let j = first; j <= last; j++) {
 
-            const t = i * step;
-            n[p.deaths.some((d) => d.t <= t && t < d.t + d.dur) ? "dead" : combatKind(ct[i])]++;
+            const t = j * step, i = k.index(t);
+            if(i < 0 || i >= ct.length)
+                continue;
+            // 0 health without a death is a Rejuvenator revive: a few seconds that count as down
+            n[p.deaths.some((d) => d.t <= t && t < d.t + d.dur) || !k.alive(i) ? "dead" : combatKind(ct[i])]++;
             total++;
 
         }
-        // a path that stops well before the end can't speak for the whole game
+        // a path that stops well before the end, or whose timing can't be trusted, can't speak for the game
         if(total < (last - first + 1) * 0.9)
             continue;
-        const share = Object.fromEntries(Object.entries(n).map(([k, v]) => [k, v / total]));
+        const share = Object.fromEntries(Object.entries(n).map(([key, v]) => [key, v / total]));
         out.set(p.player_slot, { ...share, farm: share.npc + share.neutral, farmAlive: total > n.dead ? (n.npc + n.neutral) / (total - n.dead) : 0 });
 
     }
@@ -172,15 +316,17 @@ function markAllies(players, at) {
 }
 
 
-// Valve's combat_type at time t for a player, as "out", "heroes", "npc" or "neutral" (null without it).
-function combatOf(mp) {
+// Valve's combat_type at time t for a player, as "out", "heroes", "npc" or "neutral" (null without it,
+// and at 0 health). Timed by tracksOf.
+function combatOf(tracks) {
 
-    const step = Number(mp?.interval_s) || 0;
-    const bySlot = new Map((Array.isArray(mp?.paths) ? mp.paths : []).filter((x) => Array.isArray(x.combat_type)).map((x) => [x.player_slot, x.combat_type]));
     return (slot, t) => {
 
-        const ct = bySlot.get(slot), i = step ? Math.round(t / step) : -1;
-        return ct && i >= 0 && i < ct.length ? combatKind(ct[i]) : null;
+        const k = tracks?.get(slot), ct = k?.path.combat_type;
+        if(!Array.isArray(ct))
+            return null;
+        const i = k.index(t);
+        return i >= 0 && i < ct.length && k.alive(i) ? combatKind(ct[i]) : null;
 
     };
 
@@ -239,17 +385,19 @@ export function deathMapOf(mp, players, fights) {
     const step = Number(mp?.interval_s) || 0, rx = Number(mp?.x_resolution) || 0, ry = Number(mp?.y_resolution) || 0;
     if(!paths.length || !step || !rx || !ry)
         return null;
-    const point = (p, i) => (i < p.x_pos.length && i < p.y_pos.length && isFinite(p.x_pos[i]) && isFinite(p.y_pos[i])
+    const tracks = tracksOf(mp, players);
+    const point = (p, i) => (i >= 0 && i < p.x_pos.length && i < p.y_pos.length && isFinite(p.x_pos[i]) && isFinite(p.y_pos[i]) && tracks.get(p.player_slot).alive(i)
         ? { x: p.x_min + (p.x_pos[i] / rx) * (p.x_max - p.x_min), y: p.y_min + (p.y_pos[i] / ry) * (p.y_max - p.y_min) } : null);
     const bySlot = new Map(players.map((p) => [p.player_slot, p]));
-    const walked = paths.filter((p) => Array.isArray(p.x_pos) && Array.isArray(p.y_pos) && bySlot.has(p.player_slot));
+    const walked = paths.filter((p) => Array.isArray(p.x_pos) && Array.isArray(p.y_pos) && bySlot.has(p.player_slot) && tracks.get(p.player_slot)?.ok);
     if(!walked.length)
         return null;
+    const at = pathsOf(mp, players);
 
-    // each team's base: the middle of where its heroes stood at 0:00
+    // each team's base: the middle of where its heroes stood at 0:00 (a path that starts late has no 0:00)
     const base = [0, 1].map((team) => {
 
-        const at0 = walked.filter((p) => bySlot.get(p.player_slot).team === team).map((p) => point(p, 0)).filter(Boolean);
+        const at0 = walked.filter((p) => bySlot.get(p.player_slot).team === team).map((p) => at(p.player_slot, 0)).filter(Boolean);
         return at0.length ? { x: at0.reduce((n, q) => n + q.x, 0) / at0.length, y: at0.reduce((n, q) => n + q.y, 0) / at0.length } : null;
 
     });
@@ -271,11 +419,11 @@ export function deathMapOf(mp, players, fights) {
     const ground = [];
     for(const p of walked) {
 
-        const dead = bySlot.get(p.player_slot).deaths;
+        const dead = bySlot.get(p.player_slot).deaths, k = tracks.get(p.player_slot);
         const n = Math.min(p.x_pos.length, p.y_pos.length);
         for(let i = 0; i < n; i++) {
 
-            const t = i * step;
+            const t = k.time(i);
             if(dead.some((d) => d.t <= t && t < d.t + d.dur))
                 continue;
             const q = point(p, i);
@@ -285,7 +433,6 @@ export function deathMapOf(mp, players, fights) {
         }
 
     }
-    const at = pathsOf(mp);
     const placed = [], unplacedAt = [];
     for(const f of fights)
         for(const d of f.list) {
@@ -378,7 +525,7 @@ function awayOf(players, fights, objectives, at, combat) {
         const own = f.size[lost], foe = f.size[f.winner];
         for(const p of players) {
 
-            if(p.team !== lost || f.list.some((d) => d.slot === p.player_slot || d.killer === p.player_slot) || deadIn(p, f.start - AWAY_BEFORE, f.end + 1))
+            if(p.team !== lost || (p.gone != null && p.gone <= f.end) || f.list.some((d) => d.slot === p.player_slot || d.killer === p.player_slot) || deadIn(p, f.start - AWAY_BEFORE, f.end + 1))
                 continue;
             const far = f.near(p);
             if(far == null || far <= FIGHT_NEAR)
@@ -423,7 +570,8 @@ function shortFightsOf(fights, objectives, away) {
 
     return [0, 1].map((team) => {
 
-        const lost = fights.filter((f) => f.winner === 1 - team && f.size && f.start > LANE_END && f.lost[team] >= 2 && !traded(f, objectives, team));
+        // a team down a hero because one left lost it to that, not to how it grouped
+        const lost = fights.filter((f) => f.winner === 1 - team && f.size && f.start > LANE_END && f.lost[team] >= 2 && !traded(f, objectives, team) && !((f.down?.[team] || 0) > (f.down?.[1 - team] || 0)));
         const short = lost.filter((f) => f.size[team] < f.size[1 - team]).map((f) => ({ t: f.start, own: f.size[team], foe: f.size[1 - team], lost: f.lost[team], killed: f.lost[1 - team],
             away: [...away.values()].filter((l) => l.some((x) => x.t === f.start)).length }));
         return { lost: lost.length, short };
@@ -589,7 +737,15 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     const dur = mi.duration_s || Math.max(...raw.map((p) => p.stats[p.stats.length - 1].time_stamp_s));
     const players = raw.map((p) => ({ ...p, team: teamOf(p.team), deaths: deathsOf(p) }));
     const fights = fightsOf(players);
-    const at = pathsOf(mi.match_paths);
+    const at = pathsOf(mi.match_paths, players);
+    const tracks = tracksOf(mi.match_paths, players);
+    for(const p of players)
+        p.gone = goneAt(p, tracks);
+    // who had left by a moment: their side played a hero short from then on
+    const left = players.filter((p) => p.gone != null).map((p) => ({ team: p.team, slot: p.player_slot, hero_id: p.hero_id, t: p.gone, abandon: p.abandon_match_time_s })).sort((a, b) => a.t - b.t);
+    const here = (p, t) => p.gone == null || p.gone > t;
+    for(const f of fights)
+        f.down = [0, 1].map((team) => players.filter((p) => p.team === team && !here(p, f.start)).length);
     if(at)
         markAllies(players, at);
     const objectives = [
@@ -603,7 +759,7 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     const precise = players.every((p) => p.deaths.every((d) => !d.rough));
     if(precise)
         for(const o of objectives)
-            o.alive = [0, 1].map((t) => players.filter((p) => p.team === t && !p.deaths.some((d) => d.t <= o.t && o.t < d.t + d.dur)).length);
+            o.alive = [0, 1].map((t) => players.filter((p) => p.team === t && here(p, o.t) && !p.deaths.some((d) => d.t <= o.t && o.t < d.t + d.dur)).length);
     const freeBoss = precise ? freeBossesOf(objectives, players) : [];
 
     // the souls lead of the hidden king side at every sample time
@@ -616,7 +772,7 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
         return [t, a - b, Math.min(a, b)];
 
     })];
-    const lobbyRate = (t) => median(players.map((p) => rateAt(p.stats, t))) || 0;
+    const lobbyRate = (t) => median(players.filter((p) => here(p, t)).map((p) => rateAt(p.stats, t))) || 0;
 
     // a won fight is converted when the winners take an objective (Mid Boss included) right after
     for(const f of fights)
@@ -632,7 +788,7 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     const timeUse = at ? timeUseOf(mi.match_paths, players, dur) : null;
     if(at)
         sizeFights(players, fights, at);
-    const away = at && !brawl ? awayOf(players, fights, objectives, at, combatOf(mi.match_paths)) : new Map();
+    const away = at && !brawl ? awayOf(players, fights, objectives, at, combatOf(tracks)) : new Map();
     const short = at && !brawl ? shortFightsOf(fights, objectives, away) : null;
     const map = at ? deathMapOf(mi.match_paths, players, fights) : null;
     // which half of the map each placed death was on (the death map's line between the bases)
@@ -642,7 +798,7 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
         P.time = timeUse?.get(P.slot) || null;
     const stolen = objectives.filter((o) => o.stolen);
     const rejuv = rejuvsOf(objectives, fights, lead, dur);
-    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, rejuv, short, paths: !!at, map, time: !!timeUse, away: [...away.values()].reduce((n, l) => n + l.length, 0), ...team, players: people };
+    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, rejuv, short, left, paths: !!at, map, time: !!timeUse, away: [...away.values()].reduce((n, l) => n + l.length, 0), ...team, players: people };
 
 }
 
@@ -880,7 +1036,7 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     // teammates', and one more hero may not have saved it. Likely only when the team fought outnumbered and
     // the heroes away from it would have evened the count, and this one wasn't busy with troopers or a
     // structure (a wave about to take a structure is worth answering: Deadlock Handbook).
-    const gone = away.get(p.player_slot) || [];
+    const gone = p.gone != null ? [] : away.get(p.player_slot) || [];
     if(gone.length) {
 
         const awayMates = (x) => players.filter((o) => o.team === p.team && (away.get(o.player_slot) || []).some((y) => y.t === x.t)).length;
@@ -926,7 +1082,7 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
 
     // ---- lane: souls at 9:00 against the enemy heroes in the same lane
     const foes = players.filter((x) => x.team !== p.team && x.assigned_lane === p.assigned_lane && p.assigned_lane != null);
-    if(!brawl && foes.length && dur > LANE_END + 60) {
+    if(!brawl && foes.length && dur > LANE_END + 60 && (p.gone == null || p.gone > LANE_END + 60)) {
 
         const mine = valueAt(p.stats, LANE_END);
         const theirs = foes.reduce((n, x) => n + valueAt(x.stats, LANE_END), 0) / foes.length;
@@ -952,17 +1108,19 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     const perMin = nwOf(p) / mins;
     const dist = dists?.[p.hero_id]?.net_worth_per_min;
     const typical = dist?.percentile50 ?? null;
-    const teamMed = median(players.filter((x) => x.team === p.team).map((x) => nwOf(x) / mins));
-    const base = typical ?? median(players.map((x) => nwOf(x) / mins));
+    // players who left the match stay out of the medians, and aren't judged on farm or items themselves
+    const stayed = players.filter((x) => x.gone == null);
+    const teamMed = median(stayed.filter((x) => x.team === p.team).map((x) => nwOf(x) / mins));
+    const base = typical ?? median(stayed.map((x) => nwOf(x) / mins));
     const ref = base && teamMed ? Math.min(base, teamMed) : base;
     // the part of the gap that deaths or a lost lane already explain is counted there, not here
     const gapSouls = (ref - perMin) * mins - farmWhileDead - (out.find((m) => m.key === "lane")?.cost || 0);
-    if(ref && perMin < base * (typical ? 0.9 : 0.8) && perMin < teamMed * 0.9 && gapSouls >= 1000) {
+    if(p.gone == null && ref && perMin < base * (typical ? 0.9 : 0.8) && perMin < teamMed * 0.9 && gapSouls >= 1000) {
 
         // which source fell short: the lane phase against the team, then jungle, troopers and hero
         // kills after it against the lobby's median
         const after = (x, k) => Math.max(0, (x.stats[x.stats.length - 1][k] || 0) - valueAt(x.stats, LANE_END, k)) / Math.max(1, (dur - LANE_END) / 60);
-        const med = (k) => median(players.map((x) => after(x, k)));
+        const med = (k) => median(stayed.map((x) => after(x, k)));
         const jungle = after(p, "gold_neutral_creep"), lane = after(p, "gold_lane_creep"), kills = after(p, "gold_player");
         const jungleMed = med("gold_neutral_creep"), laneMed = med("gold_lane_creep"), killsMed = med("gold_player");
         const early = valueAt(p.stats, LANE_END), earlyMed = median(players.filter((x) => x.team === p.team).map((x) => valueAt(x.stats, LANE_END)));
@@ -994,7 +1152,7 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     // same hero at the match's rank
     const big = (p.items || []).filter((x) => (itemCost(x.item_id) || 0) >= 3000 && x.game_time_s > 0);
     const late = big.map((x) => ({ id: x.item_id, t: x.game_time_s, usual: itemTime(p.hero_id, x.item_id) })).filter((x) => x.usual);
-    if(late.length >= 2) {
+    if(late.length >= 2 && p.gone == null) {
 
         const diffs = late.map((x) => x.t - x.usual);
         const mid = median(diffs);
@@ -1038,7 +1196,7 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     const total = out.reduce((n, m) => n + (m.cost || 0), 0);
     return {
         slot: p.player_slot, account_id: p.account_id, hero_id: p.hero_id, team: p.team, net_worth: p.net_worth || last.net_worth || 0,
-        deaths: p.deaths.length, dropped: lostTotal, farmWhileDead, mistakes: out, total,
+        deaths: p.deaths.length, dropped: lostTotal, farmWhileDead, mistakes: out, total, gone: p.gone,
     };
 
 }

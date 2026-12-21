@@ -50,3 +50,55 @@ automatic thresholds; what accolade_threshold_achieved counts is not documented.
 1 kills; 2 assists; 3 healing; 4 player_damage; 5 net_worth (normal mode only); 6 trooper_last_hits; 7 neutral_last_hits (normal mode only); 8 last_hits; 9 secures (normal mode only); 10 denies (normal mode only); 11 breakables_destroyed (normal mode only); 12 pickups_collected_powerup (normal mode only); 13 returned_idol (normal mode only); 14 sinners_sacrifice_jackpot (normal mode only); 15 first_blood; 16 killstreak_kills; 17 closeup_kills; 18 long_distance_kills; 19 gun_kills; 20 melee_kills; 21 ability_kills; 22 bullet_damage; 23 melee_damage; 24 ability_damage; 25 weapon_damage; 26 damage_absorbed; 27 damage_mitigated; 28 headshots; 29 headshot_damage; 30 closeup_damage; 31 long_distance_damage.
 Not used yet: an awards row on the match page could show Valve's own accolades with these names once a
 real sample shows the field arrives (and what the threshold number means).
+
+## deadlock-api's own notes on the JSON (hour 14, 2026-12-21)
+
+Source: the description of `GET /v1/matches/{match_id}/metadata` in deadlock-api's OpenAPI spec
+(github.com/deadlock-api/openapi-clients, openapi.json on master, read through
+raw.githubusercontent.com on 2026-12-21; the API itself is blocked here). Authoritative for the JSON
+the site reads. What it settles:
+
+- **Paths are not always timed from 0:00.** Samples carry no timestamps and are only nominally
+  interval_s apart: a path can start late, stop early or run at a different pace. Each death lines
+  up with `health` dropping to 0, usually one sample after it. Some drops have no death (Rejuvenator
+  revives) and some deaths have no drop, so they say to line deaths up with drops by the best shift.
+  The site now does this per path (analysis.js `tracksOf`, shift and pace), and a path whose deaths
+  don't line up gives no positions.
+- **Positions at 0 health are 0, 0** (x_pos and y_pos), i.e. the corner of the path's box. Before
+  hour 14 these would have been read as real spots. Now no position at 0 health.
+- **39.37 world units make a metre.** UNITS_PER_M was right (it was a guess from other Source games).
+- **Rejuvenator revives are not deaths**: a hero of the team holding the Rejuvenator whose health
+  reaches 0 comes back a few seconds later; death_details doesn't list it, only the path's health
+  shows it. Settles the hour 9 question. The buff lasts `rejuv_params.rejuvinator_buff_duration` of
+  /v1/assets/generic-data.
+- **A path stops when its player disconnects.** `abandon_match_time_s` is set when the ~300 s
+  reconnect window runs out, so a leaver's path ends about 300 s before it (or at it for one who left
+  on purpose). A player flagged idle (~180 s) keeps a path. The site now treats leavers (analysis.js
+  `goneAt`): their side plays short from then, they are left out of medians and aren't judged on farm,
+  items or being away.
+- **objectives: destroyed_time_s 0 means not destroyed** (the site already skipped those).
+  `team_objective_id` names look like `Tier1Lane3`; the lane number matches `team<T>_tier1_<n>` keys
+  of `objective_positions` in /v1/assets/map.
+- **items also list ability steps** (type ability in /v1/assets/items; `upgrade_info >> 16` is 1, 3,
+  7, 15 for unlock and upgrades). The site's item cost table has shop items only, so they cost nothing.
+- **damage_matrix**: per dealer, per source, cumulative and right-aligned to `sample_time_s`. Damage
+  (stat_type 0) is listed twice, under a group (Bullet, Ability, Melee, Misc, UnknownAbility) and
+  under the specific source: use one. Slot 0 is every non-hero unit. Crowd control is stat_type 6
+  (milliseconds, `Citadel_Graph_CrowdControl_Stun/_Slow/_Root/_Tether/_Sleep/_Silence`). Lethal damage
+  (stat_type 4) is what a target took before each moment its health hit 0 (revives included), about
+  40 s back.
+
+Assets that could replace guesses later (all on deadlock-api, reachable from the browser and the
+data job, not from this sandbox):
+- /v1/assets/map: `objective_positions` (real map positions from build 6711, as fractions of the
+  minimap), `neutral_camps`, `radius`, minimap images (`mid` is a street mask). Could put the deaths map
+  on the real map and tell which structure a fight was at.
+- /v1/assets/generic-data: `objective_params` (tier1/tier2/base guardian/shrine/patron gold for the
+  kill and orbs, `near_player_split_pct`) and `rejuv_params`: the live values for what OBJ_SOULS and
+  REJUV_FOR now take from the wiki.
+
+Ideas this opens:
+1. Lethal damage by group: "died mostly to spirit damage" for the defensive-item idea.
+2. Crowd control taken before deaths: deaths to a long stun chain vs walking into a fight.
+3. Structure souls and Rejuvenator duration from generic-data instead of wiki numbers.
+4. Deaths map drawn on the minimap mask with structure markers.

@@ -607,3 +607,48 @@ Next:
 3. Awards row from Valve's accolades once a sample shows the field.
 4. Mid Boss let go while ahead: since 11-29 the leading team gets the roar at 60% HP, so a free Mid Boss
    given up by a team that was ahead is less excusable; could raise that note's sureness then.
+
+## 2026-12-21, hour 14 (03:12 UTC)
+
+Done:
+- Found deadlock-api's own notes on the metadata JSON (their OpenAPI spec, in the openapi-clients
+  repo on GitHub, readable through raw.githubusercontent.com). Several of the site's assumptions were
+  wrong or unchecked: knowledge/match-data.md "deadlock-api's own notes".
+- Path timing (analysis.js `tracksOf`): paths can start late, stop early or run at another pace, so
+  each path is lined up with its own deaths (health drops to 0 about a sample after each death),
+  searching shift and pace (90-110%). Nominal (sample i = i x interval_s) unless another timing lines up
+  more deaths, at least 3 and 60% of them (two can line up by chance: a smoke test shows it). A path
+  with 2+ deaths that no timing lines up half of gives no positions. pathsOf, timeUseOf, combatOf and
+  deathMapOf all use it; pathsOf(mp, players).
+- No position at 0 health (deadlock-api writes 0, 0 there: dead or being revived), except the death
+  moment, which reads the sample before the drop. The browser check caught that one: without it the
+  mock's away case vanished because death spots read the drop sample.
+- Revives (0 health, no death) count as down on the Time card.
+- Players who left (abandon_match_time_s; gone at the path's end, else 300 s before it): `A.left`,
+  a Sure line on "What decided it" ("played a hero short from 15:00, after one of its players left"),
+  their row says "Left the match at ..." when nothing else is found, fights their team lost a hero short
+  after that are not grouping mistakes, they aren't away or judged on farm/items, medians and the lobby
+  rate leave them out, and heroes up at an objective don't count them (a Mid Boss is no longer "let go"
+  by a team that was a hero short).
+- UNITS_PER_M 39.37 confirmed (comment and "?" popup no longer say "read as inches").
+- real.mjs: prints each path's timing (matched deaths, shift, pace, trusted), whether positions are 0, 0
+  at 0 health, leavers; walking speed now from raw consecutive samples.
+- Mock API: health in paths, 0, 0 at 0 health, the last path starts 30 s late. Smoke: nominal, late
+  (-30), 95% pace, revive ignored, spurious 2-death fit refused, no health / no deaths, death sample,
+  revive on the Time card, the mock's late path, leaver found / not away / no farm / not short / Mid Boss
+  not let go / page text / row text / path end used. Mutations of the alive check, the trust check,
+  MOVE_MIN, the leaver filter and the alive count at objectives each fail a test.
+- Pro guides: YouTube and transcript sites still refused (youtubesummary client error for jBjivpEDRKc).
+  Read the Dec 11 holiday patch (cosmetic only, nothing for the rules) and two old pages (sources.md).
+
+Videos covered (add): none new.
+
+Not checked:
+- Real paths still: whether real shifts/paces look like the doc says. real.mjs prints them per path.
+- What a leaver's stats look like after they leave (net worth frozen?). The lead graph still counts them.
+
+Next:
+1. Still first: real samples (merge claude-auto, run the data job), then real.mjs.
+2. Live values from /v1/assets/generic-data (objective souls, Rejuvenator duration) in the hourly job,
+   in place of wiki numbers; /v1/assets/map structure positions for the deaths map.
+3. damage_matrix: lethal damage by group (spirit vs gun) at deaths, for a defensive-item note.

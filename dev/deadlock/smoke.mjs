@@ -59,6 +59,15 @@ try {
         const meta = one && JSON.parse(gunzipSync(fs.readFileSync(path.join(out, "samples", one.file))).toString("utf8"));
         if(!meta?.match_info?.players?.length || meta.match_info.match_id !== one.id)
             fail("samples: the stored file is not the match's metadata");
+        // the fake match's last path starts 30 s late: lined up with that hero's deaths, the rest stay on time
+        const {tracksOf} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+        const who = meta.match_info.players.map((p) => ({player_slot: p.player_slot, deaths: (p.death_details || []).map((d) => ({t: d.game_time_s}))}));
+        const tr = tracksOf(meta.match_info.match_paths, who);
+        const last = tr.get(12), lastDeaths = who.find((p) => p.player_slot === 12).deaths.length;
+        if(lastDeaths >= 3 ? last.shift !== -6 || !last.ok || last.matched !== lastDeaths : last.ok && lastDeaths >= 2)
+            fail(`paths: the late path is not lined up with its deaths ${JSON.stringify({...last, path: undefined})}, ${lastDeaths} deaths`);
+        if([...tr].some(([slot, k]) => slot !== 12 && k.deaths && (!k.nominal || k.matched !== k.deaths)))
+            fail("paths: a path on time was moved");
 
     }
 
@@ -258,6 +267,43 @@ try {
     const decode = pathsOf({interval_s: 2, x_resolution: 100, y_resolution: 100, paths: [{player_slot: 1, x_min: -1000, x_max: 1000, y_min: 0, y_max: 500, x_pos: [0, 50, 100], y_pos: [0, 50, 100]}]});
     expect(decode && decode(1, 2).x === 0 && decode(1, 2).y === 250 && decode(1, 4).x === 1000 && decode(1, 9) === null && decode(2, 0) === null, "analysis: match_paths positions decode wrongly");
     expect(pathsOf({interval_s: 1, paths: []}) === null && pathsOf(null) === null, "analysis: empty paths are read as positions");
+    // path timing (deadlock-api's notes): samples are lined up with the player's deaths, each of which
+    // shows as health dropping to 0 about a sample later. x_pos holds the sample's own index here, so a
+    // position tells which sample was read.
+    const {tracksOf, timeUseOf: timeUse} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+    const who = [{player_slot: 1, deaths: [{t: 100, dur: 20}, {t: 250, dur: 20}, {t: 400, dur: 20}]}];
+    const timed = (index, extra = {}) => {
+
+        const health = Array(700).fill(100);
+        for(const d of who[0].deaths)
+            for(let i = index(d.t) + 1; i < index(d.t) + 21; i++)
+                health[i] = 0;
+        return {interval_s: 1, x_resolution: 1000, y_resolution: 1, paths: [{player_slot: 1, x_min: 0, x_max: 1000, y_min: 0, y_max: 0,
+            x_pos: Array.from({length: 700}, (_, i) => i), y_pos: Array(700).fill(0), health, ...extra}]};
+
+    };
+    const nominal = tracksOf(timed((t) => t), who).get(1);
+    expect(nominal.nominal && nominal.ok && nominal.matched === 3 && pathsOf(timed((t) => t), who)(1, 200).x === 200, `analysis: a path on time is moved ${JSON.stringify(nominal)}`);
+    // at a death the nearest sample may be the first at 0 health: the one before it is where the hero fell
+    expect(pathsOf(timed((t) => t), who)(1, 100.6)?.x === 100 && pathsOf(timed((t) => t), who)(1, 110) === null, "analysis: a death's spot is lost when the nearest sample is the first at 0 health");
+    const lateP = timed((t) => t - 30), lateT = tracksOf(lateP, who).get(1);
+    expect(lateT.shift === -30 && lateT.pace === 1 && lateT.ok && pathsOf(lateP, who)(1, 200).x === 170 && pathsOf(lateP, who)(1, 10) === null, `analysis: a path that starts 30 s late is read from 0:00 ${JSON.stringify(lateT)}`);
+    const slowP = timed((t) => Math.round(0.95 * t)), slow = tracksOf(slowP, who).get(1);
+    expect(Math.abs(slow.pace - 0.95) < 0.003 && slow.matched === 3 && Math.abs(pathsOf(slowP, who)(1, 500).x - 475) <= 1, `analysis: a path at 95% pace is read at 100% ${JSON.stringify(slow)}`);
+    // 0 health without a death (a Rejuvenator revive) gives no position and doesn't move the timing
+    const revive = timed((t) => t - 30);
+    revive.paths[0].health = revive.paths[0].health.map((v, i) => (i >= 300 && i < 303 ? 0 : v));
+    expect(tracksOf(revive, who).get(1).shift === -30 && pathsOf(revive, who)(1, 331) === null && pathsOf(revive, who)(1, 340).x === 310, "analysis: a revive's 0 health is read as a position, or moves the timing");
+    // deaths that line up with no drops: the path's timing can't be trusted, so it gives no positions
+    const lost = timed((t) => t);
+    lost.paths[0].health = Array(700).fill(100).map((v, i) => (i % 97 === 50 ? 0 : v));
+    expect(!tracksOf(lost, who).get(1).ok && pathsOf(lost, who)(1, 200) === null, "analysis: a path whose deaths match no health drop still gives positions");
+    // without health or without deaths: sample i is second i (as before)
+    expect(pathsOf(timed((t) => t - 30, {health: undefined}), who)(1, 200).x === 200 && pathsOf(lateP)(1, 200).x === 200, "analysis: a path without health or deaths is not read from 0:00");
+    // time use: a revive's seconds at 0 health count as down, not as farming
+    const rv = {interval_s: 1, paths: [{player_slot: 1, health: Array(1201).fill(100).map((v, i) => (i >= 700 && i < 703 ? 0 : v)), combat_type: Array(1201).fill(2)}]};
+    const rvT = timeUse(rv, [{player_slot: 1, deaths: []}], 1200).get(1);
+    expect(Math.abs(rvT.dead - 3 / 601) < 1e-9 && Math.abs(rvT.npc - 598 / 601) < 1e-9, `analysis: a revive's 0 health counts as time on troopers ${JSON.stringify(rvT)}`);
     const placed = (where, extra = {}) => ({...made, ...extra, match_paths: {interval_s: 1, x_resolution: 20000, y_resolution: 1, paths: made.players.map((p) => ({
         player_slot: p.player_slot, x_min: -10000, x_max: 10000, y_min: 0, y_max: 0, x_pos: Array(1800).fill(10000 + (where[p.player_slot] ?? (p.team ? 0 : -8000))), y_pos: Array(1800).fill(0)}))}});
     const pick = (G) => G.players.find((x) => x.slot === 7).mistakes.find((m) => m.key === "picked");
@@ -365,6 +411,19 @@ try {
     expect(!/fewer heroes/.test(decidedCard(aw)) && !/fewer heroes/.test(decidedCard(analyseMatch(placed({})))) && A.short === null && analyseMatch(placed({})).short[1].short.length === 0, "analysis: one fight lost short, even fights, or no positions make the fewer-heroes note");
     const tradedShort = analyseMatch({...shortG, objectives: [...made.objectives, {team: 0, team_objective_id: 1, destroyed_time_s: 1520}]});
     expect(tradedShort.short[1].short.length === 1, "analysis: a fight traded for a Guardian counts as taken short");
+    // a player who left (abandon_match_time_s, set ~300 s after they dropped): slot 12 gone from 15:00, so
+    // Archmother's later fights were lost a hero short for that reason, not grouping; slot 12 isn't away
+    // or judged on farm; the free Mid Boss at 23:20 was 6 up against 5, not let go
+    const leftG = {...shortG, players: shortG.players.map((p) => (p.player_slot === 12 ? {...p, abandon_match_time_s: 1200} : p))};
+    const lg = analyseMatch(leftG);
+    const lgP = lg.players.find((x) => x.slot === 12);
+    expect(lg.left.length === 1 && lg.left[0].t === 900 && lg.left[0].team === 1 && lgP.gone === 900, `analysis: a player who left is not found, or at the wrong time ${JSON.stringify(lg.left)}`);
+    expect(lg.short[1].short.length === 0 && !lgP.mistakes.some((m) => ["away", "farm", "items"].includes(m.key)) && lg.freeBoss.length === 0, `analysis: a player who left is read as away, short of farm, or the Mid Boss as let go ${JSON.stringify({short: lg.short, m: lgP.mistakes.map((m) => m.key), fb: lg.freeBoss})}`);
+    expect(/Archmother<\/span> played a hero short from 15:00, after one of its players left the match/.test(decidedCard(lg)) && !/fewer heroes/.test(decidedCard(lg)), "analysis: a player who left is not on the match page");
+    expect(/Left the match at 15:00/.test(mistakesCard({...lg, players: lg.players.map((x) => (x.slot === 12 ? {...x, mistakes: [], total: 0} : x))}, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: the row of a player who left doesn't say so");
+    // the path stops when they disconnect: its end, when before the abandon time, is when they left
+    const cut = {...leftG, match_paths: {...leftG.match_paths, paths: leftG.match_paths.paths.map((x) => (x.player_slot === 12 ? {...x, x_pos: x.x_pos.slice(0, 1000), y_pos: x.y_pos.slice(0, 1000)} : x))}};
+    expect(analyseMatch(cut).left[0].t === 999, `analysis: a leaver's path end is not used ${JSON.stringify(analyseMatch(cut).left)}`);
     // a Mid Boss killed by one team and claimed by the other
     const stole = analyseMatch({...made, mid_boss: [{team_killed: 1, team_claimed: 0, destroyed_time_s: 1400}]});
     expect(stole.stolen.length === 1 && stole.stolen[0].by === 0 && analyseMatch(made).stolen.length === 0, "analysis: a stolen Mid Boss is not found");

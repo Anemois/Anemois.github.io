@@ -78,7 +78,11 @@ export function decidedCard(A) {
         `<li><span class="t${x.t}">${esc(TEAMS[x.t])}</span> lost ${x.short.length === x.lost ? (x.lost === 2 ? "both" : "all " + x.lost) : `${x.short.length} of ${x.lost}`} fights after the lanes with fewer heroes there than the enemy: ` +
         `${list(x.short.map((f) => `${f.own} against ${f.foe} at ${mmss(f.t)}${f.away ? ` with ${f.away} away` : ""}`))}. ` +
         `<span class="dl-dim">Move to objectives and into enemy jungle as a group, and back off when heroes are missing until they are there: a hero short, a fight is much harder to win, and each death gives the enemy a respawn's time to push.</span> ${sureTag("likely")}</li>`).join("");
-    const notes = idle + unconverted + outnumbered + freeBoss + stolen + rejuv;
+    // players who left: the rest of the reading comes from an uneven game
+    const left = [0, 1].map((t) => (A.left || []).filter((x) => x.team === t)).filter((l) => l.length).map((l) =>
+        `<li><span class="t${l[0].team}">${esc(TEAMS[l[0].team])}</span> played ${l.length > 1 ? `${l.length} heroes` : "a hero"} short from ${list(l.map((x) => mmss(x.t)))}, after ${l.length > 1 ? `${l.length} of its players` : "one of its players"} left the match. ` +
+        `<span class="dl-dim">From then on the game was uneven: fights it lost a hero short aren't read as grouping mistakes, and nobody who left is judged on farm or items.</span> ${sureTag("sure")}</li>`).join("");
+    const notes = left + idle + unconverted + outnumbered + freeBoss + stolen + rejuv;
     return card("What decided it", head + facts + (notes ? `<ul class="idle">${notes}</ul>` : ""), help("turn"), "decided");
 
 }
@@ -140,7 +144,7 @@ export function mistakesCard(A, L, nameOf, focus = null) {
         const top = P.mistakes[0];
         const income = P.net_worth + P.dropped;
         const sum = `<summary><span class="who">${img(L.H(P.hero_id).icon, L.H(P.hero_id).name)}<span class="nm">${nameOf(P) ? `${esc(nameOf(P))}<small>${esc(L.H(P.hero_id).name)}</small>` : esc(L.H(P.hero_id).name)}</span></span>` +
-            `<span class="top">${top ? esc(top.title) : "No costly mistake found"}</span>` +
+            `<span class="top">${top ? esc(top.title) : P.gone != null ? `Left the match at ${mmss(P.gone)}` : "No costly mistake found"}</span>` +
             `<b class="cost${P.total ? "" : " none"}">${P.total ? souls(P.total) : "–"}${P.total && income && P.total < income ? `<small>${Math.round((P.total / income) * 100)}% of income</small>` : ""}</b></summary>`;
         const body = P.mistakes.map((m) => `<li><div class="mt"><b>${esc(m.title)}</b>${m.cost != null ? `<span class="cost">${souls(m.cost)}</span>` : ""}${sureTag(m.sure)}</div>` +
             `<p class="facts">${factsOf(m, L)}</p><p class="better">${esc(m.better)}</p></li>`).join("");
