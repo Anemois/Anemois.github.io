@@ -392,14 +392,16 @@ try {
     // so nobody there is flagged; a hero whose typical player hits little isn't flagged
     const withObj = (dmgOf, dists) => analyseMatch({...made, players: made.players.map((p, j) => ({...p, stats: p.stats.map((x) => ({...x, boss_damage: Math.round(dmgOf(j) * x.time_stamp_s / 1800)}))}))}, {dists});
     const objDmg = (j) => (j === 2 ? 900 : j < 6 ? 9000 : j === 8 ? 100 : 300);
-    const oA = withObj(objDmg), oP = (slot) => oA.players.find((x) => x.slot === slot).mistakes.find((m) => m.key === "objdmg");
-    expect(oP(3) && oP(3).sure === "maybe" && !oP(1) && !oP(9), "analysis: little objective damage not found, or found where the team didn't push");
     const objSpread = (mid) => Object.fromEntries([1, 5, 10, 25, 50, 75, 90, 95, 99].map((l) => ["percentile" + l, mid * (0.3 + l / 70)]));
+    const oA = withObj(objDmg), oP = (slot) => oA.players.find((x) => x.slot === slot).mistakes.find((m) => m.key === "objdmg");
+    expect(!oP(3), "analysis: little objective damage judged against teammates alone (anti-predictive on real matches)");
+    const tA = withObj(objDmg, Object.fromEntries(Array.from({length: 12}, (_, j) => [j + 1, {boss_damage_per_min: objSpread(300)}]))), tP = (slot) => tA.players.find((x) => x.slot === slot).mistakes.find((m) => m.key === "objdmg");
+    expect(tP(3) && !tP(1) && !tP(9), "analysis: little objective damage not found, or found where the team didn't push");
     expect(withObj(objDmg, {3: {boss_damage_per_min: objSpread(300)}}).players.find((x) => x.slot === 3).mistakes.find((m) => m.key === "objdmg")?.sure === "likely", "analysis: low objective damage against the hero's typical player is not Likely");
     expect(!withObj(objDmg, {3: {boss_damage_per_min: objSpread(25)}}).players.find((x) => x.slot === 3).mistakes.some((m) => m.key === "objdmg"), "analysis: a hero that rarely hits objectives is flagged");
     expect(!A.players.some((x) => x.mistakes.some((m) => m.key === "objdmg")), "analysis: objective damage judged without the field");
     const {decidedCard, mistakesCard} = await import(pathToFileURL(path.join(site, "deadlock/matchreport.js")));
-    expect(/Little damage on objectives/.test(mistakesCard(oA, {H: () => ({name: "X", icon: ""}), itemIcon: () => "", heroIcon: () => ""}, () => null)) && /teammates' median 300/.test(mistakesCard(oA, {H: () => ({name: "X", icon: ""}), itemIcon: () => "", heroIcon: () => ""}, () => null)), "analysis: objective damage not on the match page");
+    expect(/Little damage on objectives/.test(mistakesCard(tA, {H: () => ({name: "X", icon: ""}), itemIcon: () => "", heroIcon: () => ""}, () => null)) && /teammates' median 300/.test(mistakesCard(tA, {H: () => ({name: "X", icon: ""}), itemIcon: () => "", heroIcon: () => ""}, () => null)), "analysis: objective damage not on the match page");
     expect(/Archmother<\/span> let <span class="t0">Hidden King<\/span> take the Mid Boss at 23:20/.test(decidedCard(A)), "analysis: the uncontested Mid Boss is not on the match page");
 
     // positions: paths decode between each path's own bounds; slot 7's pick at 11:40 is alone or not

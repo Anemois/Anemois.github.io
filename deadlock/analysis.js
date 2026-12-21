@@ -1683,9 +1683,11 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
         const mateMed = median(mates);
         const objDist = dists?.[p.hero_id]?.boss_damage_per_min;
         const pct = objDist ? percentile(myObj / mins, objDist) : null;
-        if(mateMed >= OBJ_TEAM_MIN && myObj < mateMed * OBJ_TEAM && (pct == null || pct <= OBJ_PCT))
+        // only with the hero's typical players known: against teammates alone it marked winners about
+        // twice as often as losers in 90 real ranked matches (winners' teammates push a lot)
+        if(pct != null && mateMed >= OBJ_TEAM_MIN && myObj < mateMed * OBJ_TEAM && pct <= OBJ_PCT)
             out.push({
-                key: "objdmg", cost: null, sure: pct != null ? "likely" : "maybe", mine: myObj / mins, mates: mateMed / mins,
+                key: "objdmg", cost: null, sure: "likely", mine: myObj / mins, mates: mateMed / mins,
                 typical: objDist?.percentile50 ?? null, pct,
                 title: "Little damage on objectives",
                 better: "Your teammates hit structures and the Mid Boss far more than you did. When your side wins a fight or has the wave pushed, join the push: one more hero on a Walker takes it before the enemy respawns. Farm a side lane only while your team can't push.",
