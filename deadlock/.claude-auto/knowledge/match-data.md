@@ -41,3 +41,12 @@ sample matches (dev/deadlock/real.mjs) are where to confirm the JSON shape.
   "Time from 10:00" card and the farm rule's cause (time vs pace). Read as a number or its enum
   name. Not yet seen on a real match: real.mjs prints the value counts and checks that each
   path's combat_type is as long as its x_pos.
+
+## Accolade ids (hour 13)
+
+Valve's game file scripts/accolades.vdata (SteamDatabase GameTracking-Deadlock, read 2026-12-21) names
+each PlayerAccolade.accolade_id by the stat it tracks. All but first_blood (a fixed threshold of 1) have
+automatic thresholds; what accolade_threshold_achieved counts is not documented. Ids:
+1 kills; 2 assists; 3 healing; 4 player_damage; 5 net_worth (normal mode only); 6 trooper_last_hits; 7 neutral_last_hits (normal mode only); 8 last_hits; 9 secures (normal mode only); 10 denies (normal mode only); 11 breakables_destroyed (normal mode only); 12 pickups_collected_powerup (normal mode only); 13 returned_idol (normal mode only); 14 sinners_sacrifice_jackpot (normal mode only); 15 first_blood; 16 killstreak_kills; 17 closeup_kills; 18 long_distance_kills; 19 gun_kills; 20 melee_kills; 21 ability_kills; 22 bullet_damage; 23 melee_damage; 24 ability_damage; 25 weapon_damage; 26 damage_absorbed; 27 damage_mitigated; 28 headshots; 29 headshot_damage; 30 closeup_damage; 31 long_distance_damage.
+Not used yet: an awards row on the match page could show Valve's own accolades with these names once a
+real sample shows the field arrives (and what the threshold number means).

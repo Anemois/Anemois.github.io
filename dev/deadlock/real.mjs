@@ -172,6 +172,9 @@ for(const entry of index.matches || []) {
         console.log(`time from 10:00 (farm / heroes / out / dead): ${A.players.map((P) => P.time ? [P.time.farm, P.time.heroes, P.time.out, P.time.dead].map((x) => Math.round(x * 100)).join("/") : "-").join("  ")}`);
     if(A.paths)
         console.log(`picks: ${picks.length}; closest teammate ${picks.map((x) => x == null ? "?" : Math.round(x) + " m").join(", ")}`);
+    // picks on the enemy's half while the team was clearly behind (should be a minority of picks)
+    if(A.paths)
+        console.log(`picks on the enemy's half while behind: ${A.players.flatMap((P) => P.mistakes.filter((m) => m.key === "picked").flatMap((m) => m.deaths.filter((d) => d.deep).map((d) => `${mmss(d.t)} ${Math.round(d.deep)} behind`))).join(", ") || "none"}`);
     // heroes away from fights their team lost: how often, how far, doing what (should be a few a game at most)
     if(A.paths) {
 

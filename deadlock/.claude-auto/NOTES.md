@@ -562,3 +562,48 @@ Next:
 2. A rule from the map once real data allows: died alone on the enemy's half while the team was behind
    (souls lead at the death), Possible/Likely.
 3. Objective first_damage_time_s for failed pushes; awards from Valve's accolades.
+
+## 2026-12-21, hour 13 (02:12 UTC)
+
+Done:
+- Picks on the enemy's half while behind (the hour-12 "Next 2"). analysis.js `behindAt(lead, t, team)`
+  reads the souls gap at a moment (straight line between samples) and returns it when it is at least
+  4,000 and 5% of the trailing team's souls, like "lead not used". A pick (alone death after 9:00, nothing
+  traded) that the death map places past the line halfway between the bases while its team was that far
+  behind gets `deep` (the gap). No new mistake, no extra cost: the pick's facts add "on their half, your
+  team N behind" and its advice becomes "behind, farm your own half, waves first, go into their side only
+  with your team and a reason". "?" mistakes popup says how it is marked. The death map is now built
+  before the mistakes so they can use it (same result).
+- real.mjs prints every such pick with its gap.
+- Smoke: 12k behind marks it (and the page shows the gap), 12k ahead doesn't, 3k behind doesn't, behind
+  at its own base doesn't. Mutating the half check and the 4k line each fail a test.
+- Browser check: 23 pages x 4 widths pass (the mock match has no such pick; the new text sits in an
+  existing facts line, which wraps).
+- Patch check: Valve's 2026-11-26 and 11-29 notes (second-hand via patchbot.io and others) and SteamDB's
+  Rejuvenator page. The Rejuvenator rule's 3-minute window still holds (revive credits). Mid Boss roar and
+  crystal timer now depend on the net-worth gap; rich players respawn up to 20% slower; troopers hit
+  objectives up to 25% harder by 30:00; objective bounty to nearby heroes 40%. knowledge/macro.md
+  "Late-November patches", economy.md, sources.md. Nothing on the page depended on the changed numbers.
+- Valve's accolade ids named from the game's accolades.vdata (knowledge/match-data.md), for an awards row
+  later.
+- Pro guides: a research helper searched for post-09-29 text by Deathy, Average, Lomein, Wouks and Ghoul:
+  none found. YouTube, transcript sites, the wiki, reddit, statlocker, deadlocklabs and tftbook are all
+  refused by the proxy; vpesports' 2026 macro guide gives a client error by web fetch.
+
+Videos covered (add): none new.
+
+Not checked:
+- Real matches still: claude-auto (25 commits ahead of main) isn't merged, and the 22:37Z data run had no
+  samples/ folder.
+- Objective damage fields (Valve's Objective has creep_damage, player_damage, player_spirit_damage,
+  first_damage_time_s): considered a "structure taken by troopers" note, but raw creep damage may count
+  damage later regenerated, so it waits for real samples. real.mjs should print these per structure next.
+
+Next:
+1. Still first: real samples (merge claude-auto, run the data job), then real.mjs and retuning; check how
+   often "deep" picks fire.
+2. real.mjs: print each structure's creep/player/spirit damage and first-damage to destroyed time, to see
+   whether "taken by troopers" and "long siege / failed push" can be read.
+3. Awards row from Valve's accolades once a sample shows the field.
+4. Mid Boss let go while ahead: since 11-29 the leading team gets the roar at 60% HP, so a free Mid Boss
+   given up by a team that was ahead is less excusable; could raise that note's sureness then.

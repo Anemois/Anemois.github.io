@@ -301,6 +301,25 @@ try {
         expect(/class="dd d1 alone me"/.test(mine) && /class="kl"/.test(mine) && /<text class="dt"[^>]*>11:40/.test(mine) && /Seven: 11:40/.test(mine) && /Hero 7 \(Seven\) died at 11:40 to Hero 1, alone/.test(mine), "map: the picked player's death, time, killer line or title is missing");
         expect(/On the enemy's half<\/th><td>0<\/td><td>1<\/td>/.test(all), "map: enemy-half counts are wrong");
         expect(analyseMatch(made).map === null && mapCard(analyseMatch(made), Lm, () => "", null, null, () => "") === "", "map: drawn without positions");
+        // a pick on the enemy's half is marked only while the team was clearly behind in souls
+        const pick7 = (G) => G.players.find((x) => x.slot === 7).mistakes.find((m) => m.key === "picked");
+        const gapAt = (G, t) => { const r = G.lead.filter((x) => x[0] <= t).pop(); return r[1]; };
+        // team 1's souls moved by `by` a player from 9:00 on, so the gap at 11:40 (Archmother's lead) is set by the test
+        const shifted = (by) => ({...mapG, players: mapG.players.map((p) => p.team ? {...p, stats: p.stats.map((s) => ({...s, net_worth: s.net_worth + (s.time_stamp_s >= 540 ? by : 0)}))} : p)});
+        const base = gapAt(MA, 700);
+        const behind = analyseMatch(shifted(Math.round((base - 12000) / 6)));
+        expect(pick7(behind)?.deep === 1 && pick7(behind).deaths[0].deep >= 11000 && /enemy's half of the map while your team was clearly behind/.test(pick7(behind).better) && !/Farm within reach/.test(pick7(behind).better),
+            `analysis: a pick on the enemy's half while behind is not marked ${JSON.stringify(pick7(behind) && {deep: pick7(behind).deep, gap: gapAt(behind, 700)})}`);
+        expect(/11:40 \([^)]*on their half, your team 1\d(\.\d)?k behind\)/.test(mistakesCard(behind, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: the souls gap of a pick on the enemy's half is not on the match page");
+        const ahead = analyseMatch(shifted(Math.round((base + 12000) / 6)));
+        expect(pick7(ahead)?.deep === 0 && !pick7(ahead).deaths[0].deep, "analysis: a pick on the enemy's half while ahead is marked as behind");
+        // 3,000 behind is under the 4,000 line
+        const little = analyseMatch(shifted(Math.round((base - 3000) / 6)));
+        expect(pick7(little)?.deep === 0, `analysis: a small souls gap marks a pick as behind ${gapAt(little, 700)}`);
+        // behind, but at its own base: not marked
+        const homeG = shifted(Math.round((base - 12000) / 6));
+        homeG.players = homeG.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{...p.death_details[0], death_pos: {x: 7000, y: 0, z: 0}}]} : p);
+        expect(pick7(analyseMatch(homeG))?.deep === 0, "analysis: a pick on the team's own half is marked as on the enemy's");
 
     }
     expect(pick(analyseMatch(placed({7: 5000, 8: 5000})))?.near === 1, "analysis: a living teammate next to the pick is not seen");

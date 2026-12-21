@@ -433,6 +433,24 @@ function shortFightsOf(fights, objectives, away) {
 }
 
 
+// How far behind a team was at a moment: the souls gap, read in a straight line between the samples around
+// it, when it was at least LEAD_HELD and LEAD_SHARE of the team's own souls (as for a lead not used), else 0.
+// `lead` holds [time, hidden king's lead, the trailing team's souls] rows in time order.
+export function behindAt(lead, t, team) {
+
+    if(!lead.length)
+        return 0;
+    // the rows on either side of t (the first or last row alone outside them)
+    const i = lead.findIndex((r) => r[0] >= t);
+    const a = i < 0 ? lead[lead.length - 1] : lead[Math.max(0, i - 1)], b = i < 0 ? a : lead[i];
+    const f = b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 0;
+    const at = a[1] + (b[1] - a[1]) * f, low = a[2] + (b[2] - a[2]) * f;
+    const gap = team === 0 ? -at : at;
+    return gap > 0 && gap >= Math.max(LEAD_HELD, LEAD_SHARE * low) ? Math.round(gap) : 0;
+
+}
+
+
 // A stat at time t, read in a straight line between the samples around it (0 at the start).
 export function valueAt(stats, t, key = "net_worth") {
 
@@ -616,12 +634,14 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
         sizeFights(players, fights, at);
     const away = at && !brawl ? awayOf(players, fights, objectives, at, combatOf(mi.match_paths)) : new Map();
     const short = at && !brawl ? shortFightsOf(fights, objectives, away) : null;
-    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl, timeUse, away }));
+    const map = at ? deathMapOf(mi.match_paths, players, fights) : null;
+    // which half of the map each placed death was on (the death map's line between the bases)
+    const half = new Map((map?.deaths || []).map((d) => [`${d.slot}:${d.t}`, d.enemyHalf]));
+    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl, timeUse, away, half, lead }));
     for(const P of people)
         P.time = timeUse?.get(P.slot) || null;
     const stolen = objectives.filter((o) => o.stolen);
     const rejuv = rejuvsOf(objectives, fights, lead, dur);
-    const map = at ? deathMapOf(mi.match_paths, players, fights) : null;
     return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, rejuv, short, paths: !!at, map, time: !!timeUse, away: [...away.values()].reduce((n, l) => n + l.length, 0), ...team, players: people };
 
 }
@@ -762,7 +782,7 @@ function teamStory(lead, won, fights, objectives, dur) {
 
 
 // One player's mistakes, each {key, cost (souls, or null), sure, facts, better}. Sorted by cost.
-function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl, timeUse, away = new Map() }) {
+function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl, timeUse, away = new Map(), half = new Map(), lead = [] }) {
 
     const out = [];
     const last = p.stats[p.stats.length - 1];
@@ -793,8 +813,15 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
         // lane deaths are judged by the lane check, which already counts what they cost
         else if(traded || (d.t <= LANE_END && !brawl))
             continue;
-        else if(!fight || fight.list.length === 1)
+        else if(!fight || fight.list.length === 1) {
+
+            // on the enemy's half while the team was clearly behind in souls (not in street brawl, a map of its own)
+            const behind = brawl ? 0 : behindAt(lead, d.t, p.team);
+            if(half.get(`${p.player_slot}:${d.t}`) === true && behind)
+                e.deep = behind;
             kinds.alone.push(e);
+
+        }
         else if(fight.winner != null && fight.winner !== p.team)
             kinds.fight.push(e);
 
@@ -830,9 +857,13 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
             said.push(far === n ? `No teammate was within ${ALONE_M} m to help or trade.` : `${far} of them came with no teammate within ${ALONE_M} m.`);
         if(near)
             said.push(near === n ? (n > 1 ? `Each came with a teammate within ${ALONE_M} m who didn't trade back.` : `A teammate was within ${ALONE_M} m and didn't trade back.`) : `${near} came with a teammate within ${ALONE_M} m who didn't trade back.`);
-        said.push(near && !far ? "Take fights next to that teammate, or back off together." : "Farm within reach of your team or on the side of the map it holds, and leave enemy jungle when they go missing.");
+        const deep = kinds.alone.filter((d) => d.deep).length;
+        if(deep)
+            said.push(`${deep === n ? (n > 1 ? "Each came" : "It came") : `${deep} came`} on the enemy's half of the map while your team was clearly behind in souls. Behind, farm your own half, waves first, and go into their side only with your team and a reason (an objective, a pick you can see).`);
+        else
+            said.push(near && !far ? "Take fights next to that teammate, or back off together." : "Farm within reach of your team or on the side of the map it holds, and leave enemy jungle when they go missing.");
         out.push({
-            key: "picked", cost: sum(kinds.alone), sure: rough ? "maybe" : "sure", n, far, near, deaths: kinds.alone,
+            key: "picked", cost: sum(kinds.alone), sure: rough ? "maybe" : "sure", n, far, near, deep, deaths: kinds.alone,
             hunter: hunter && hunter[1] >= 2 ? { hero_id: Number(hunter[0]), n: hunter[1] } : null,
             title, better: said.join(" "),
         });

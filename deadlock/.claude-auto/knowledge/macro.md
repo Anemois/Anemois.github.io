@@ -77,7 +77,7 @@ dates, so numbers may lag a patch).
 - Base Guardians shield the Shrines from trooper damage until one set is down; a Shrine down
   sends stronger troopers down its lane.
 - Patron falls in two phases; after the first, the attackers' dead respawn up to 20 s sooner.
-- Mid Boss: killing it spawns the Rejuvenator (team buffs, instant respawns while it lasts).
+- Mid Boss: killing it spawns the Rejuvenator (OUT OF DATE: team buffs and instant respawns; since late 2026 it gives revive credits, see "The Rejuvenator window").
   Avoid dying when the Mid Boss is up or about to be. Used by: "Dead when the Mid Boss fell".
 - Urn from 10:00 every 5 min; Unstable Rift 10:00 to 12:00 then every 8 min; bridge buffs every
   5 min for 160 s. Not in the match metadata as far as known, so not used yet.
@@ -378,3 +378,44 @@ Site rule built on it (analysis.js `awayOf`, mistake key `away`, no soul cost):
   your team was behind" (would need the souls lead at the death, which the analysis has).
 
 Used by: the match page's "Where heroes died" card (counts only) and its "?" popup.
+
+Site rule since hour 13 (analysis.js `behindAt`, `e.deep` on a pick): a pick (no other death within
+20 s, nothing traded) on the enemy's half of the map, past the line halfway between the bases, while the
+team was clearly behind: at least 4,000 souls and 5% of its own souls (the "lead not used" line), the
+gap read in a straight line between the souls samples around the death. It is not a new mistake and
+adds no cost (the pick is already counted): the pick's facts say "on their half, your team N behind"
+and its advice becomes "behind, farm your own half, waves first, go into their side only with your
+team and a reason" (Deathy: behind, defend and punish; Handbook: from behind, steady wave and camp
+cycles, no desperation fights; Shotty and Metro: out of their jungle while their heroes are missing).
+Lane deaths (before 9:00) are left to the lane check as before. Not checked on real matches: how
+often it fires (real.mjs prints each one). If it marks most picks of a trailing team, the line between
+bases may be too close to the middle of a lane; consider requiring the death to be well past it.
+
+## Late-November patches that change the rules (hour 13)
+
+Sources: Valve's patch notes for 2026-11-26 and 2026-11-29 as reposted by patchbot.io, Mobalytics'
+patch notes page (upd. 2026-11-27), esports.gg (2026-11-28) and gamingdeputy (FR); SteamDB mechanics
+page (build of 2026-12-11) for the Rejuvenator. Read second-hand through a research helper; the wiki
+itself was unreachable this hour. CURRENT.
+
+- Rejuvenator: revive credits (one per ally), not the old team buff of faster respawns and stronger
+  troopers. Matches the wiki copy behind the hour-9 rule (3 minutes or until the credits are used), so
+  the "Rejuvenator not pushed with" window stands. macro.md line "team buffs, instant respawns" from the
+  older Strategy page is out of date.
+- Mid Boss (11-26): 12,500 HP + 250 a minute (was 15,600 + 234), 30% more damage. Its roar (the
+  warning to everyone) and the crystal fall time now depend on the net-worth gap (11-29): 15% behind,
+  roar at 10% HP and crystals in 6 s; even, 30% and 7.5 s; 15% ahead, 60% and 9 s. A team that is
+  ahead is warned earlier when the enemy starts the Mid Boss, so a Mid Boss "let go" by a team that was
+  ahead is less excusable. Not used yet: the site's REJUV_WINDOW uses 6.5-7 s for the drop, which is
+  inside this range.
+- Respawns (11-29): a player richer than the enemy average respawns 0-20% slower (was 15-30%),
+  rising from 10:00 to full at 25:00. The richest player's late death costs the most time. The site
+  reads each death's own duration from the match, so nothing changes there; the fallback table (used
+  only without durations) is a little short for rich players, which errs towards fewer claims.
+- Troopers deal more damage to objectives after 10:00: +0% at 10:00 to +25% at 30:00, not to the
+  Patron (11-29). So the "never let a big wave reach your Walker unanswered" advice gets stronger late.
+- Objective bounty to nearby heroes 25% -> 40% (11-29): a solo Walker or Guardian take pays its takers
+  more than the GuidesFactory 25/75 numbers in economy.md. economy.md updated.
+- Farm (11-29): camp bounty grows 1.5%/min (was 1.08%), Medium camp 85 (was 71); respawns Medium 280
+  s, Hard 320 s, crates 165 s. (11-26): crates 18 + 2/min and 36 + 4/min; first-kill bonus 175;
+  comeback souls about 5% lower and up to 80% of them go to the team's two poorest players.

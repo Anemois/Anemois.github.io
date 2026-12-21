@@ -103,7 +103,7 @@ export const HELP = {
         title: "How mistakes are costed",
         list: [
             "A death costs the souls it dropped plus the souls the lobby's typical player earned while this one was dead (respawn time from the match, or the wiki's respawn table).",
-            "Deaths in fights your side won, or traded evenly, are not counted. Picked off means no other hero died within 20 seconds. When the match has positions, alone means no living teammate was within 40 m (map units read as inches), close enough to join or trade.",
+            "Deaths in fights your side won, or traded evenly, are not counted. Picked off means no other hero died within 20 seconds. When the match has positions, alone means no living teammate was within 40 m (map units read as inches), close enough to join or trade. A pick is also marked when it came on the enemy's half of the map (past the line halfway between the bases) while your team was at least 4,000 souls and 5% behind.",
             "Lane: souls at 9:00 against the enemy heroes in the same lane.",
             "Farm: souls a minute against the typical player of the same hero at this rank and against your own team's median, whichever is lower, minus what deaths already explain, so nothing is counted twice.",
             "A structure that fell while you were dead shows what it gave the enemy team (Guardian 1,375, Walker 3,675, Base Guardian 1,000, Shrine 2,000, from the Deadlock wiki); that is the team's loss and is not added to yours.",

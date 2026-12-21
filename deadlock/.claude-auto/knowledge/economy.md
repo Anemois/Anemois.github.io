@@ -230,3 +230,12 @@ author replaced the video's numbers with wiki values. Not a pro.
 
 Use on the site: the farm advice (waves before camps) and the away/short notes already agree. The
 kill split explains why "Fights won" counts objectives taken after, not kills.
+
+## Patch of 2026-11-29 changes to the numbers above (hour 13)
+
+Valve's notes via patchbot.io (second-hand, see macro.md "Late-November patches"): the share of an
+objective's bounty that goes to the heroes nearby rose from 25% to 40%, so the 25/75 split in the
+section above is out of date for structures; camps grow 1.5% a minute (was 1.08%), so late camps pay
+about 9.5% more at 30:00 than the Handbook's figures; Medium camp 85 souls (was 71). Comeback souls
+(11-26) are about 5% smaller and up to 80% go to the two poorest players on the trailing team. The site
+shows no soul numbers that depend on these splits, so nothing on the page changes.

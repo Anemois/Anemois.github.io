@@ -91,7 +91,7 @@ function factsOf(m, L) {
     const ally = (d) => d.ally == null ? "" : `closest teammate ${Math.round(d.ally)} m`;
     const deathList = (ds) => ds.map((d) => {
 
-        const notes = [...(d.fell || []).map(fell), ally(d)].filter(Boolean);
+        const notes = [...(d.fell || []).map(fell), ally(d), d.deep ? `on their half, your team ${short(d.deep)} behind` : ""].filter(Boolean);
         return `${mmss(d.t)}${notes.length ? ` (${notes.join("; ")})` : ""}`;
 
     }).join(", ");
