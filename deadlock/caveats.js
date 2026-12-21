@@ -122,6 +122,20 @@ export const HELP = {
         text: "For each hero, the damage taken in the moments before each of their deaths over the whole game (about 40 seconds before each, as the match data records it), split by where it came from: enemy guns, abilities, melee, items and other effects, and troopers, structures and other units. Rejuvenator revives count as deaths here. On the right, the enemy hero who did the most of it and their share, and the seconds enemy heroes kept the hero stunned, asleep, tethered or rooted over the whole game (slows and silences not counted; two effects at once count twice).",
         instead: "Resist answers the kind that keeps killing you: bullet resist against guns, spirit resist against abilities, most of which deal spirit damage. Against a lot of stuns and roots, Debuff Reducer shortens them and Unstoppable, used before they land, stops them.",
     },
+    econ: {
+        title: "Souls over the game",
+        text: "Each hero's net worth at every stats sample of the match, in the team's colour. Net worth is everything earned less what deaths dropped, spent or not, so a line that flattens is a hero who stopped earning or kept dying. With a player chosen, their line is drawn over the rest, their lane opponents dashed, the items they bought at 3,200 souls or more are dots at the time of buying, and their deaths are crosses.",
+        instead: "A line that falls behind the lane opponents' before 9:00 is a lane lost; one that falls behind later is farm or deaths, which the Mistakes tab costs out.",
+    },
+    econrate: {
+        title: "Souls a minute",
+        text: "Net worth gained in each stretch, per minute, read in a straight line between the samples around the stretch's ends. The small number is the place in the lobby in that stretch; the top three are green and the bottom three red. A player who left the match has no number for the stretches after they left. Supports and heroes who fight a lot earn less by design, so compare players of the same role, and a hero who died often earns less in the stretch after.",
+    },
+    buytimes: {
+        title: "Buy times",
+        text: "Each item the player bought, in order, against the hero's usual buy time: the average time players of this hero at this match's rank buy that item, among those who buy it. A buy at least a minute and a tenth of the usual time away from it is marked earlier (green) or later (red). Usual times are kept for items of 3,000 souls and up that enough players of the hero buy, so cheaper and rare items show a dash.",
+        instead: "A late buy is not always a mistake: a situational item bought when it became needed is right. Late core items with souls already in hand are what the Mistakes tab flags.",
+    },
     timeuse: {
         title: "Where the time went",
         text: "From 10:00 to the end, what each hero was doing at every moment the match's paths record: hitting enemy troopers or structures, hitting neutrals (camps, Sinner's Sacrifice, the Mid Boss), fighting heroes, out of combat, or dead. Out of combat covers walking, ziplines and waiting, so some of it is always needed. The number is the farming share (the first two parts) and the tick on each bar is the lobby's median. Supports and heroes who fight a lot farm less by design: compare with the same role.",

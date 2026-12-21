@@ -1,8 +1,8 @@
 // Match lists (#/matches) and one match's page (#/match/<id>).
 import { literal, RANK_GROUPS, itemTimeAt } from "./core.js";
-import { analyseMatch, REJUV_FOR, RESIST_MIN, CC_ITEMS } from "./analysis.js";
+import { analyseMatch, econOf, REJUV_FOR, RESIST_MIN, CC_ITEMS } from "./analysis.js";
 import { distsByHero, isBrawl, matchScores, METRICS, verdict } from "./playerstats.js";
-import { decidedCard, mistakesCard, timeCard, killedCard, mapCard } from "./matchreport.js";
+import { decidedCard, mistakesCard, timeCard, killedCard, mapCard, econCards } from "./matchreport.js";
 import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat, help } from "./ui.js";
 
 
@@ -200,11 +200,20 @@ export async function matchView(ctx, idText, q = {}) {
 
     // the page in tabs, each drawn only when opened; a tab with nothing to show is left out
     const link = (k, extra = {}) => href("match/" + id, { tab: k === "overview" ? null : k, p: q.p, ...extra });
+    // the souls tab: souls over the game, souls a minute by stretch, the chosen player's buy times
+    const E = econOf(mi, {
+        badge: avg || null,
+        itemCost: (item) => S.assets.items[item]?.cost ?? null,
+        itemTime: (hero, item, badge) => itemTimeAt(S.general, hero, item, badge),
+        gone: Object.fromEntries((A?.left || []).map((x) => [x.slot, x.t])),
+    });
+    const economy = () => econCards(E, L, nameOf, focus, (P) => (P.account_id ? link("souls", { p: P.account_id }) : null));
     const deaths = A ? killedCard(A, L, nameOf) + mapCard(A, L, nameOf, focus, q.dm, (k) => link("deaths", { dm: k === "all" ? null : k })) : "";
     const list = [
         { k: "overview", label: "Overview" },
         A && { k: "mistakes", label: "Mistakes", n: A.players.reduce((n, P) => n + P.mistakes.length, 0) },
         A?.time && { k: "time", label: "Time" },
+        E && { k: "souls", label: "Souls" },
         deaths && { k: "deaths", label: "Deaths", n: players.reduce((n, p) => n + (p.deaths || 0), 0) },
     ].filter(Boolean);
     const tab = list.some((t) => t.k === q.tab) ? q.tab : "overview";
@@ -216,6 +225,7 @@ export async function matchView(ctx, idText, q = {}) {
             `<div class="dl-cols even">${lanesCard(ctx, players)}${objectivesCard(mi, A)}</div>`,
         mistakes: () => mistakesCard(A, L, nameOf, focus),
         time: () => timeCard(A, L, nameOf),
+        souls: economy,
         deaths: () => deaths,
     }[tab];
     return head + nav + body();

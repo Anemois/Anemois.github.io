@@ -94,3 +94,5 @@ To read next (none reachable or not tried yet):
 | youtubesummary o9-H6URkfDc (Deathy, "The Framework to be Top 1% in Any Game") | date not shown | 2026-12-21 (hour 17) | Practice method only, no Deadlock rules. Covered. |
 | youtubesummary ROM_mBFw73s ("This Is Your Final Warning About Deadlock") | date not shown | 2026-12-21 (hour 17) | Beginner overview, nothing new. Covered. |
 | Hour 17: youtube.com, youtubesummary, lunanotes, videohighlight, wiki, deadlock-api, statlocker, deadlocklabs by curl | 2026-12-21 | 2026-12-21 (hour 17) | All refused (proxy 403); web fetch still reaches youtubesummary for pages that exist. |
+| esports.gg, Complete Deadlock objective timing guide (Connor Knudsen) | 2024-09-26 | 2026-12-21 (hour 18) | OLD PATCH (launch-era map: 2 min / 7 min camps, Urn at 10:00). No pro cited. Not used. |
+| Hour 18 searches: farming benchmarks by Wouks / Deathy / Average; LunaNotes summaries | 2026-12-21 | 2026-12-21 (hour 18) | Only editorial guides (Mobalytics, Sportskeeda, Dexerto, BoostRoom, Dignitas, 1v9) without a named pro; no new summary of a top player's video found. YouTube still refused by the proxy. |

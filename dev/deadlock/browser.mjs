@@ -195,6 +195,8 @@ try {
         matches: "#/matches", match: `#/match/${matchId}`, "match-player": `#/match/${matchId}?p=${PLAYER}`,
         // the other tabs of the match page
         "match-mistakes-tab": `#/match/${matchId}?tab=mistakes&p=${PLAYER}`, "match-time": `#/match/${matchId}?tab=time`, "match-deaths": `#/match/${matchId}?tab=deaths`,
+        // the economy tab, with and without a player chosen (their line, lane opponents, buy times)
+        "match-economy": `#/match/${matchId}?tab=souls`, "match-econ-player": `#/match/${matchId}?tab=souls&p=${PLAYER}`,
         // a scoreboard row opened: build order, souls by source and the score's stat bars
         "match-row": {hash: `#/match/${matchId}`, click: "tr.prow"},
         // a mistakes row opened: the fake match 110000002 has a hero away from a fight their team lost
@@ -208,7 +210,7 @@ try {
         // the deaths map with a player picked and one stretch of the game chosen
         "match-map": {hash: `#/match/${matchId}?tab=deaths&p=${PLAYER}&dm=late`, shot: "section.deathmap"}, players: "#/players",
         player: `#/player/${PLAYER}`, "player-heroes": `#/player/${PLAYER}?tab=heroes`, "player-performance": `#/player/${PLAYER}?tab=performance`,
-        "player-laning": `#/player/${PLAYER}?tab=laning`, "player-analysis": `#/player/${PLAYER}?tab=analysis`, "player-economy": `#/player/${PLAYER}?tab=economy`, "player-builds": `#/player/${PLAYER}?tab=builds`,
+        "player-laning": `#/player/${PLAYER}?tab=laning`, "player-analysis": `#/player/${PLAYER}?tab=analysis`, "player-economy": `#/player/${PLAYER}?tab=souls`, "player-builds": `#/player/${PLAYER}?tab=builds`,
         leaderboard: "#/leaderboard", patches: "#/patches",
     };
     const only = process.argv.slice(2);
@@ -266,6 +268,10 @@ try {
             const rows = await tab.evaluate(() => [...document.querySelectorAll("#view tr")].filter((tr) => !["table-row", "none"].includes(getComputedStyle(tr).display)).length);
             if(rows)
                 fail(`${name} @${width}: ${rows} table rows are not drawn as table rows`);
+            // a page's tab row stays on one line (a wrapped row reads as two rows of tabs)
+            const wrapped = await tab.evaluate(() => [...document.querySelectorAll("#view nav.dl-tabs.ptabs")].filter((n) => new Set([...n.querySelectorAll("a")].map((a) => a.offsetTop)).size > 1).length);
+            if(wrapped)
+                fail(`${name} @${width}: a tab row wraps onto a second line`);
             const faint = await tab.evaluate(faintText);
             if(faint.length)
                 fail(`${name} @${width}: text hard to read: ${faint.join("; ")}`);

@@ -676,6 +676,72 @@ function rateAt(stats, t) {
 }
 
 
+// ---- the souls tab: each player's souls over the game, souls a minute in each stretch against
+// the lobby, and each item's buy time against the hero's usual time at the match's rank.
+export const STRETCHES = [{ k: "lane", label: "To 9:00", from: 0, to: LANE_END }, { k: "mid", label: "9–20 min", from: LANE_END, to: 1200 }, { k: "late", label: "20:00 on", from: 1200, to: Infinity }];
+const STRETCH_MIN = 180; // a stretch shorter than this (a game that ended just past 20:00) is left out
+export const ITEM_OFF = [60, 0.1]; // a buy counts as earlier or later than usual when off by this many seconds and this share
+const TOP_BOTTOM = 3; // in each stretch the lobby's top and bottom three are marked
+
+// mi: match_info. itemTime(hero, item, badge) is the hero's usual buy time of an item at that rank
+// (seconds, or null); gone (slot -> seconds) says when a player left, else abandon_match_time_s.
+// Returns null when fewer than two players have samples.
+export function econOf(mi, { itemTime = () => null, itemCost = () => null, badge = null, gone = {} } = {}) {
+
+    const raw = (mi.players || []).filter((p) => (p.stats || []).length);
+    if(raw.length < 2)
+        return null;
+    const dur = mi.duration_s || Math.max(...raw.map((p) => p.stats[p.stats.length - 1].time_stamp_s));
+    const stretches = STRETCHES.map((x) => ({ ...x, to: Math.min(x.to, dur) })).filter((x) => x.to - x.from >= STRETCH_MIN);
+    const players = raw.map((p) => {
+
+        const stats = p.stats.slice().sort((a, b) => a.time_stamp_s - b.time_stamp_s);
+        const left = gone[p.player_slot] ?? p.abandon_match_time_s ?? null;
+        // the samples stop short of the end: the final net worth closes the line at the match's end
+        // (for a player still there), so the graph, the last stretch and the whole game reach it
+        const last = stats[stats.length - 1];
+        if(p.net_worth && left == null && last.time_stamp_s < dur - 15)
+            stats.push({ time_stamp_s: dur, net_worth: p.net_worth });
+        const line = [[0, 0], ...stats.filter((s) => s.time_stamp_s <= dur).map((s) => [s.time_stamp_s, s.net_worth || 0])];
+        // souls a minute in a stretch; none for a player who had left before it ended
+        const rate = (x) => (left != null && left < x.to ? null : ((valueAt(stats, x.to) - valueAt(stats, x.from)) / (x.to - x.from)) * 60);
+        const items = (p.items || []).filter((x) => x.game_time_s != null && (itemCost(x.item_id) || 0) > 0).sort((a, b) => a.game_time_s - b.game_time_s).map((x) => {
+
+            const usual = itemTime(p.hero_id, x.item_id, badge);
+            const off = usual ? x.game_time_s - usual : null;
+            const big = off != null && Math.abs(off) >= Math.max(ITEM_OFF[0], ITEM_OFF[1] * usual);
+            return { id: x.item_id, t: x.game_time_s, sold: x.sold_time_s || null, cost: itemCost(x.item_id), usual: usual || null, off, early: big && off < 0, late: big && off > 0 };
+
+        });
+        return {
+            slot: p.player_slot, account_id: p.account_id, hero_id: p.hero_id, team: teamOf(p.team), lane: p.assigned_lane, left,
+            line,
+            // the whole game read from the same samples as the stretches and the graph, so the numbers agree
+            rates: stretches.map(rate), whole: left != null && left < dur ? null : (valueAt(stats, dur) / dur) * 60,
+            items, deaths: (p.death_details || []).map((d) => d.game_time_s).filter((t) => t != null && t <= dur).sort((a, b) => a - b),
+        };
+
+    });
+    // each stretch (and the whole game, last): lobby place among the players who were there, and
+    // each team's median
+    const cols = [...stretches.map((_, i) => (P) => P.rates[i]), (P) => P.whole];
+    const place = cols.map((f) => {
+
+        const ranked = players.filter((P) => f(P) != null).sort((a, b) => f(b) - f(a));
+        return { n: ranked.length, of: new Map(ranked.map((P, i) => [P.slot, i + 1])), team: [0, 1].map((t) => median(players.filter((P) => P.team === t).map(f))) };
+
+    });
+    for(const P of players) {
+
+        P.place = place.map((c) => c.of.get(P.slot) ?? null);
+        P.mark = place.map((c, i) => (P.place[i] == null || c.n < 2 * TOP_BOTTOM ? "" : P.place[i] <= TOP_BOTTOM ? "up" : P.place[i] > c.n - TOP_BOTTOM ? "down" : ""));
+
+    }
+    return { dur, won: teamOf(mi.winning_team), stretches, players, teamMedian: place.map((c) => c.team), counted: place.map((c) => c.n) };
+
+}
+
+
 // ---- what killed each hero, from Valve's damage matrix (match_info.damage_matrix). Lethal damage
 // (stat_type 4) is the damage a target took in the moments (about 40 s) before each time its health
 // reached 0, revives included; each series is cumulative and right-aligned to sample_time_s

@@ -777,3 +777,49 @@ Next:
 2. With tabs in place: an Items tab on the match page (each player's buys over time against the
    rank's usual times, side by side) is a natural fourth view, statlocker-style.
 3. Live values from /v1/assets/generic-data and /v1/assets/map in the hourly job.
+
+## 2026-12-21, hour 18 (07:12 UTC)
+
+Done:
+- New Souls tab on the match page (`?tab=souls`), after comparing the page with what statlocker and
+  deadlocklabs give per match (a per-player net worth graph and item timings are standard there; the
+  page only had the team lead graph and a build list per row):
+  - "Souls over the game": every hero's net worth line in the team colour. Choosing a player (hero
+    picker above the graph, `?p=`) draws their line on top, their lane opponents dashed, the rest faint,
+    their buys of 3,200+ as dots at the time of buying, and their deaths (death_details) as red crosses
+    on the line, so flat stretches read at a glance. Axis labels are HTML over an SVG with
+    preserveAspectRatio none, so they stay 11 px at every width (the souls lead graph's labels shrink to
+    about 4 px on a phone: fix next).
+  - "Souls a minute": everyone's rate to 9:00, 9 to 20 min, 20:00 on and over the game, with their place
+    in the lobby (top/bottom three green/red) and each team's median. A stretch under 3 minutes (game
+    ended just past 20:00) is left out; a player who left gets no number after leaving and isn't placed.
+  - "Buy times" for the chosen player: each buy against the hero's usual time at the match's rank
+    (`itemTimeAt`: average buy time among buyers, kept only for items of 3,000+), marked when off by a
+    minute and 10%. Counts of 3,200+ items earlier / later than usual.
+  - analysis.js `econOf` (no DOM). When the last stats sample is before the end, the final net worth
+    closes each line at the match's end (not for leavers), so graph, last stretch and whole game agree.
+  - "?" popups econ, econrate, buytimes. real.mjs prints sample spacing, the gap between the last sample
+    and the end and final net worth, each stretch's rates, and how many buys have a usual time.
+- Tab rows: the player page's seven tabs wrapped at 1024 px and below ("Builds" alone on a second row).
+  Tighter under 1100 px, a sideways-scrolling row on phones; browser.mjs now fails when any tab row wraps
+  (lessons.md row added). Match tabs fit one line at 390 px.
+- Mock API: a match's final net worth now carries on its samples' pace (it was random, unrelated to the
+  samples).
+- Smoke: tab and cards, picker links, chosen player drawn over the rest with buy times; econOf rates by
+  stretch, whole game from the same samples, places and marks, leaver, buy-time marks (20 s on time,
+  100 s of 1,000 early, 400 s late, no usual), short stretch dropped, one player, closing point (and not
+  for a leaver). Mutating the leaver check and the 10% line each fail a test.
+- Browser: 31 pages x 4 widths pass (new: match-economy, match-econ-player). Looked at 390, 768, 1440.
+- Pro guides: no new top-player text found (sources.md hour 18). YouTube still refused.
+
+Videos covered (add): none new.
+
+Not checked:
+- Real data still (deadlock-data has no samples/; claude-auto 31 commits ahead of main). Whether real
+  stats samples end near the match's end (real.mjs prints it), and how many buys get a usual time.
+
+Next:
+1. Still first: real samples (merge claude-auto, run the data job), then real.mjs and retuning.
+2. Souls lead graph labels: same HTML-label approach so they're readable on a phone.
+3. Souls tab: the first 3,200+ item against the lane opponent's (spike race), once real buy times show.
+4. Live values from /v1/assets/generic-data and /v1/assets/map in the hourly job.

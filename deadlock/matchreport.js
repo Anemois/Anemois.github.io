@@ -323,3 +323,150 @@ export function mapCard(A, L, nameOf, focus, phase, link) {
     return card("Where heroes died", phaseTabs + `<div class="dm-wrap"><div class="dm-map" style="flex-basis:${Math.round(Math.min(640, 640 / M.aspect))}px">${svg}</div><div class="dm-side">${legend}${table}${mineNote}${missing}</div></div>`, help("deathmap"), "deathmap");
 
 }
+
+
+// ---- Souls tab
+
+const ITEM_DOT = 3200; // items this dear (tier 3 and up) are marked on the chosen player's line
+const placeText = (n) => n + (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th");
+const nameCell = (P, L, nameOf) => {
+
+    const H = L.H(P.hero_id), name = nameOf(P);
+    return `<span class="who">${img(H.icon, H.name)}<span class="nm">${name ? `${esc(name)}<small>${esc(H.name)}</small>` : esc(H.name)}</span></span>`;
+
+};
+
+
+// The twelve heroes as a picker: each opens the tab with that player chosen (pick(P) gives the address,
+// or null for a player who can't be linked).
+function econPicker(E, L, nameOf, me, pick) {
+
+    const side = (t) => `<div class="ec-side t${t}">${E.players.filter((P) => P.team === t).map((P) => {
+
+        const H = L.H(P.hero_id), to = pick(P);
+        const title = esc((nameOf(P) ? nameOf(P) + ", " : "") + H.name);
+        // the hero's first letters where the picture is missing, so the picker never shows empty boxes
+        const pic = img(H.icon, H.name) || `<b class="ab">${esc(H.name.slice(0, 2))}</b>`;
+        return to ? `<a href="${to}" class="${P === me ? "on" : ""}" title="${title}"${P === me ? ' aria-current="true"' : ""}>${pic}</a>` : `<span title="${title}">${pic}</span>`;
+
+    }).join("")}</div>`;
+    return `<nav class="ec-pick" aria-label="Players">${side(0)}${side(1)}</nav>`;
+
+}
+
+
+// Every hero's souls over the game, one line each in the team's colour. With a player chosen, their
+// line is drawn bold over the rest, their lane opponents dashed, and their dearer items as dots.
+function econGraph(E, L, me) {
+
+    const W = 1000, H = 300;
+    const top = Math.max(1000, ...E.players.flatMap((P) => P.line.map((x) => x[1])));
+    const step = [2000, 5000, 10000, 20000, 25000, 50000].find((s) => top / s <= 5) || 100000;
+    const X = (t) => (t / E.dur) * W, Y = (v) => H - (v / top) * H;
+    const pctX = (t) => ((t / E.dur) * 100).toFixed(2), pctY = (v) => ((1 - v / top) * 100).toFixed(2);
+    const opp = me ? E.players.filter((P) => P.team !== me.team && me.lane != null && P.lane === me.lane) : [];
+    const cls = (P) => `el t${P.team}${!me ? "" : P === me ? " me" : opp.includes(P) ? " opp" : " dim"}`;
+    const line = (P) => `<path class="${cls(P)}" d="${P.line.map(([t, v], i) => `${i ? "L" : "M"}${X(t).toFixed(1)},${Y(v).toFixed(1)}`).join("")}"><title>${esc(L.H(P.hero_id).name)}: ${short(P.line[P.line.length - 1][1])}</title></path>`;
+    const grid = [], yl = [], xl = [];
+    for(let v = step; v < top; v += step) {
+
+        grid.push(`<line class="grid" x1="0" x2="${W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/>`);
+        yl.push(`<span class="ec-y" style="top:${pctY(v)}%">${short(v)}</span>`);
+
+    }
+    const every = E.dur > 2700 ? 600 : 300;
+    for(let t = every; t < E.dur - 60; t += every) {
+
+        grid.push(`<line class="grid" x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="0" y2="${H}"/>`);
+        xl.push(`<span class="ec-x" style="left:${pctX(t)}%">${mmss(t)}</span>`);
+
+    }
+    const order = [...E.players.filter((P) => P !== me && !opp.includes(P)), ...opp, ...(me ? [me] : [])];
+    const dots = me ? me.items.filter((x) => (x.cost || 0) >= ITEM_DOT && x.t <= E.dur).map((x) => {
+
+        const v = me.line.length > 1 ? lineAt(me.line, x.t) : 0;
+        return `<i class="ec-dot t${me.team}" style="left:${pctX(x.t)}%;top:${pctY(v)}%" title="${esc(L.I(x.id).name)} · ${mmss(x.t)}"></i>`;
+
+    }).join("") : "";
+    // the chosen player's deaths on their line, so a flat stretch reads at a glance
+    const died = me ? me.deaths.map((t) => `<i class="ec-death" style="left:${pctX(t)}%;top:${pctY(lineAt(me.line, t))}%" title="Died ${mmss(t)}"></i>`).join("") : "";
+    return `<div class="ec-graph"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Each hero's souls over the game">` +
+        grid.join("") + order.map(line).join("") + `</svg>${yl.join("")}${xl.join("")}${died}${dots}</div>`;
+
+}
+
+
+// A value on a [time, value] line, straight between its points.
+function lineAt(line, t) {
+
+    for(let i = 1; i < line.length; i++)
+        if(line[i][0] >= t) {
+
+            const [a, va] = line[i - 1], [b, vb] = line[i];
+            return b > a ? va + (vb - va) * ((t - a) / (b - a)) : vb;
+
+        }
+    return line[line.length - 1][1];
+
+}
+
+
+// Souls a minute in each stretch and over the game, every player with their place in the lobby
+// (the top and bottom three marked) and each team's median.
+function econTable(E, L, nameOf, me, pick) {
+
+    const heads = [...E.stretches.map((x) => x.label), "Game"];
+    const val = (P, i) => (i < E.stretches.length ? P.rates[i] : P.whole);
+    const cell = (P, i) => {
+
+        const v = val(P, i);
+        return v == null ? `<td class="n none">–</td>` : `<td class="n ${P.mark[i]}">${num(v)}<small>${placeText(P.place[i])}</small></td>`;
+
+    };
+    const row = (P) => {
+
+        const to = pick(P);
+        const who = nameCell(P, L, nameOf);
+        return `<tr class="${P === me ? "me" : ""}"><td class="pl">${to ? `<a href="${to}">${who}</a>` : who}</td>${heads.map((_, i) => cell(P, i)).join("")}</tr>`;
+
+    };
+    const side = (t) => `<tbody class="t${t}"><tr class="tm"><th colspan="${heads.length + 1}">${esc(TEAMS[t])}${E.won === t ? " <em>Victory</em>" : ""}</th></tr>` +
+        E.players.filter((P) => P.team === t).sort((a, b) => (b.whole ?? -1) - (a.whole ?? -1)).map(row).join("") +
+        `<tr class="med"><td class="pl">Median</td>${heads.map((_, i) => `<td class="n">${num(E.teamMedian[i][t])}</td>`).join("")}</tr></tbody>`;
+    return `<div class="dl-scroll"><table class="dl-tbl ec-tab"><thead><tr><th>Player</th>${heads.map((h) => `<th class="n">${esc(h)}</th>`).join("")}</tr></thead>${side(0)}${side(1)}</table></div>`;
+
+}
+
+
+// The chosen player's buys in order, each against the hero's usual buy time at this rank.
+function econItems(me, L, nameOf) {
+
+    if(!me.items.length)
+        return "";
+    const diff = (x) => (x.off == null ? "–" : `${x.off < 0 ? "−" : "+"}${mmss(Math.abs(x.off))}`);
+    const rows = me.items.map((x) => `<tr><td><div class="it">${L.itemIcon(x.id)}<span class="inm">${esc(L.I(x.id).name)}${x.sold ? `<small>sold ${mmss(x.sold)}</small>` : ""}</span></div></td>` +
+        `<td class="n">${mmss(x.t)}</td><td class="n">${x.usual ? mmss(x.usual) : "–"}</td><td class="n ${x.early ? "up" : x.late ? "down" : ""}">${diff(x)}</td></tr>`).join("");
+    const big = me.items.filter((x) => (x.cost || 0) >= ITEM_DOT && x.off != null);
+    const strip = big.length ? `<div class="dl-strip small">${stat(big.filter((x) => x.early).length, "Earlier than usual", `of ${big.length} items at 3,200+`)}${stat(big.filter((x) => x.late).length, "Later than usual", `of ${big.length} items at 3,200+`)}</div>` : "";
+    const who = nameOf(me) || L.H(me.hero_id).name;
+    return card(`Buy times, ${esc(who)}`, strip + `<div class="dl-scroll"><table class="dl-tbl ec-items"><thead><tr><th>Item</th><th class="n">Bought</th><th class="n">Usual</th><th class="n">+/−</th></tr></thead><tbody>${rows}</tbody></table></div>`, help("buytimes"), "ecitems");
+
+}
+
+
+// The Souls tab. E: analysis.js econOf. focus: an account id from the address; pick(P) the address
+// that chooses a player.
+export function econCards(E, L, nameOf, focus, pick) {
+
+    if(!E)
+        return "";
+    const me = focus != null ? E.players.find((P) => Number(P.account_id) === focus) || null : null;
+    const legend = `<ul class="tu-legend"><li><i class="ec-key t0"></i>${esc(TEAMS[0])}</li><li><i class="ec-key t1"></i>${esc(TEAMS[1])}</li>` +
+        (me ? `${E.players.some((P) => P.team !== me.team && me.lane != null && P.lane === me.lane) ? `<li><i class="ec-key opp t${1 - me.team}"></i>Lane opponents</li>` : ""}` +
+            `${me.items.some((x) => (x.cost || 0) >= ITEM_DOT) ? `<li><i class="ec-dot key t${me.team}"></i>Items at 3,200+</li>` : ""}` +
+            `${me.deaths.length ? `<li><i class="ec-death key"></i>Deaths</li>` : ""}` : "") + `</ul>`;
+    return card("Souls over the game", econPicker(E, L, nameOf, me, pick) + legend + econGraph(E, L, me), help("econ"), "econ") +
+        card("Souls a minute", econTable(E, L, nameOf, me, pick), help("econrate"), "econrate") +
+        (me ? econItems(me, L, nameOf) : "");
+
+}

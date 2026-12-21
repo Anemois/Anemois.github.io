@@ -198,6 +198,14 @@ try {
     expect(/class="on" aria-current="true">Overview/.test((await page(`#/match/${matchId}?tab=nonsense`)).html), "match: an unknown tab does not fall back to the overview");
     // the death map's stretch tabs stay on the Deaths tab and keep the player
     expect(/href="#\/match\/\d+\?tab=deaths&p=7&dm=late"/.test((await page(`#/match/${matchId}?tab=deaths&p=7`)).html), "match: the death map's stretches leave the Deaths tab");
+    // the Souls tab: every hero's line, souls a minute by stretch with lobby places, a picker; with a
+    // player chosen, their line drawn over the rest and their buy times against the usual ones
+    const soulsTab = (await page(`#/match/${matchId}?tab=souls`)).html;
+    const soulsMe = (await page(`#/match/${matchId}?tab=souls&p=1049966963`)).html;
+    expect(/href="#\/match\/\d+\?tab=souls">Souls</.test(overview) && /class="on" aria-current="true">Souls/.test(soulsTab), "match: no Souls tab");
+    expect(count(soulsTab, /<path class="el t[01]"/g) === 12 && /Souls a minute/.test(soulsTab) && count(soulsTab, /<td class="pl">/g) === 14 && !/Scoreboard|Buy times/.test(soulsTab), "match: the Souls tab is wrong");
+    expect(count(soulsTab, /href="#\/match\/\d+\?tab=souls&p=\d+"/g) >= 24, "match: the Souls tab's players can't be chosen");
+    expect(count(soulsMe, /<path class="el t[01] me"/g) === 1 && count(soulsMe, /el t[01] dim/g) >= 8 && /Buy times, /.test(soulsMe) && /class="ec-death" style="left:[\d.]+%;top:[\d.]+%" title="Died \d+:\d\d"/.test(soulsMe) && !/ec-death" style/.test(soulsTab) && /<tr class="me">/.test(soulsMe) && /data-pop="buytimes"/.test(soulsMe), "match: a chosen player is not drawn over the rest, or has no buy times");
     const match = overview + Object.values(tabHtml).join("");
     expect(count(match, /class="prow"/g) === 12, "match: scoreboard does not have 12 players");
     for(const [re, what] of [[/<svg class="souls"/, "souls graph"], [/class="iico/, "items"], [/td class="n best"/, "best marks"], [/class="buys"/, "build order"], [/Lanes at 9:00/, "lanes"], [/Objectives/, "objectives"], [/<rect class="rejuv r0" [^>]*><title>Rejuvenator, Hidden King, 25:07 to 28:07/, "Rejuvenator band"]])
@@ -224,6 +232,44 @@ try {
     // the match analysis on a hand-made match whose story is known:
     // even until 15:00, then Hidden King wins a 4-for-1 fight at 15:50 and takes a Walker at 16:40
     const {analyseMatch, respawnAt, objectiveName} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+
+    // the Souls tab's numbers (econOf): a 30-minute match, six players a side, net worth growing at a
+    // known pace; player 0 of team 0 earns 600 a minute to 9:00 then 300, the others 500 throughout
+    {
+
+        const {econOf} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+        const pace = (j, t) => (j === 0 ? (t <= 540 ? t * 10 : 5400 + (t - 540) * 5) : t * (500 + j) / 60);
+        const ps = Array.from({length: 12}, (_, j) => ({
+            player_slot: j + 1, account_id: 100 + j, hero_id: j + 1, team: j < 6 ? 0 : 1, assigned_lane: [1, 4, 6][j % 3],
+            stats: [180, 360, 540, 720, 900, 1200, 1500, 1800].map((t) => ({time_stamp_s: t, net_worth: Math.round(pace(j, t))})),
+            items: [{item_id: 1, game_time_s: 300}, {item_id: 2, game_time_s: 900}, {item_id: 3, game_time_s: 1000}, {item_id: 4, game_time_s: 1300}],
+        }));
+        ps[11].abandon_match_time_s = 1000;
+        const usual = {1: 280, 2: 1000, 3: 600, 4: null};
+        const E = econOf({duration_s: 1800, winning_team: 1, players: ps}, {itemTime: (h, i) => usual[i], itemCost: (i) => i * 1000});
+        const P0 = E.players[0];
+        expect(E.stretches.length === 3 && Math.abs(P0.rates[0] - 600) < 1 && Math.abs(P0.rates[1] - 300) < 1 && Math.abs(P0.rates[2] - 300) < 1, "souls tab: souls a minute by stretch are wrong");
+        expect(Math.abs(P0.whole - (5400 + 1260 * 5) / 30) < 1, "souls tab: the whole game does not read the same samples as the stretches");
+        expect(P0.place[0] === 1 && P0.mark[0] === "up" && P0.place[1] === 11 && P0.mark[1] === "down", "souls tab: lobby places or their marks are wrong");
+        // the player who left at 16:40 has no number for the stretches after, and isn't placed in them
+        const gone = E.players[11];
+        expect(gone.rates[0] != null && gone.rates[1] == null && gone.rates[2] == null && gone.whole == null && E.counted[1] === 11, "souls tab: a player who left is judged after leaving");
+        expect(E.players.find((P) => P.slot === 12).place[1] == null && E.won === 1, "souls tab: leaver placed, or the winner is wrong");
+        // buy times: 20 s off is on time, 400 s early and 100 s early (over a tenth of 1000) are marked, no usual time no mark
+        const [a, b, c, d] = P0.items;
+        expect(!a.early && !a.late && a.off === 20 && b.early && b.off === -100 && c.late && c.off === 400 && d.off == null && !d.late, "souls tab: buy times against the usual ones are wrong");
+        expect(E.players.every((P) => P.line[0][0] === 0 && P.line.length === 9), "souls tab: lines don't start at 0:00 or miss samples");
+        // a game that ended at 21:30 has no 20:00-on stretch (too short to read)
+        const short20 = econOf({duration_s: 1290, players: ps.map((p) => ({...p, abandon_match_time_s: undefined, stats: p.stats.filter((x) => x.time_stamp_s <= 1290)}))});
+        expect(short20.stretches.length === 2 && short20.players[0].rates.length === 2, "souls tab: a stretch too short to read is kept");
+        expect(econOf({players: [ps[0]]}) === null, "souls tab: one player is not a match");
+        // samples that stop at 25:00 of a 30:00 game: the final net worth closes the line at 30:00, but
+        // not for a player who left
+        const early = econOf({duration_s: 1800, players: ps.map((p, j) => ({...p, net_worth: 20000 + j, stats: p.stats.filter((x) => x.time_stamp_s <= 1500)}))});
+        const e0 = early.players[0];
+        expect(e0.line[e0.line.length - 1][0] === 1800 && e0.line[e0.line.length - 1][1] === 20000 && Math.abs(e0.whole - 20000 / 30) < 1 && early.players[11].line[early.players[11].line.length - 1][0] === 1500, "souls tab: the final net worth does not close the line, or closes a leaver's");
+
+    }
     const rate = (j, t) => {
 
         if(j === 0 && t < 540)

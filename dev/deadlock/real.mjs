@@ -15,7 +15,7 @@ import {fileURLToPath, pathToFileURL} from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
-const {analyseMatch, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M, CC_ITEMS} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+const {analyseMatch, econOf, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M, CC_ITEMS} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
 
 const folder = process.argv[2];
 const read = (file) => folder
@@ -276,6 +276,24 @@ for(const entry of index.matches || []) {
     // the lead at 9:00 per lane, as a sanity check of valueAt on real samples
     const nine = [0, 1].map((t) => players.filter((p) => (p.team === t || p.team === `Team${t}`)).reduce((n, p) => n + valueAt(p.stats, 540), 0));
     console.log(`team souls at 9:00: ${nine.map(Math.round).join(" vs ")}`);
+    // the Souls tab: sample spacing (the stretches are read in straight lines between samples), each
+    // stretch's souls a minute per player, and how many buys have a usual time to compare with
+    const E = econOf(mi, {itemCost, itemTime, gone: Object.fromEntries((A.left || []).map((x) => [x.slot, x.t]))});
+    if(!E)
+        warn(id, "souls tab: no numbers");
+    else {
+
+        const gaps = players.flatMap((p) => (p.stats || []).map((x, i, a) => (i ? x.time_stamp_s - a[i - 1].time_stamp_s : null)).filter((g) => g != null));
+        const buys = E.players.flatMap((P) => P.items);
+        console.log(`souls tab: samples every ${Math.min(...gaps)}-${Math.max(...gaps)} s; ${E.stretches.map((x, i) => `${x.label} ${E.players.map((P) => P.rates[i] == null ? "-" : Math.round(P.rates[i])).join("/")}`).join("; ")}; ` +
+            `buys with a usual time ${buys.filter((x) => x.usual).length}/${buys.length}, early ${buys.filter((x) => x.early).length}, late ${buys.filter((x) => x.late).length}`);
+        // how far the last sample is from the end, and from the final net worth that closes each line
+        const tail = players.map((p) => { const st = (p.stats || []).slice().sort((a, b) => a.time_stamp_s - b.time_stamp_s).pop(); return st ? [E.dur - st.time_stamp_s, (p.net_worth || 0) - (st.net_worth || 0)] : null; }).filter(Boolean);
+        console.log(`souls tab: last sample before the end by ${Math.min(...tail.map((x) => x[0]))}-${Math.max(...tail.map((x) => x[0]))} s, final net worth above it by ${Math.min(...tail.map((x) => x[1]))}-${Math.max(...tail.map((x) => x[1]))}`);
+        if(tail.some((x) => x[1] < -500))
+            warn(id, "souls tab: a final net worth is well below the last sample (the line's closing point would drop)");
+
+    }
 
 }
 

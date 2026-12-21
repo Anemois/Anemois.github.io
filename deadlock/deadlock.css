@@ -2790,14 +2790,24 @@ svg.souls .rejuv.r1 {
 }
 
 
-/* all four on one line on a phone */
+/* all five on one line on a phone (the row scrolls sideways rather than wrap, on the narrowest) */
 @media (max-width: 520px) {
+
+    .dl-tabs.ptabs.mtabs {
+
+        flex-wrap:nowrap;
+        overflow-x:auto;
+        scrollbar-width:none;
+
+    }
+
 
     .dl-tabs.ptabs.mtabs a {
 
-        font-size:13px;
-        letter-spacing:0.03em;
-        padding:9px 8px;
+        flex:none;
+        font-size:12.5px;
+        letter-spacing:0.02em;
+        padding:9px 5px;
 
     }
 
@@ -3368,6 +3378,42 @@ img.art {
     font-size:15px;
     padding:10px 16px;
     border-bottom:3px solid transparent;
+
+}
+
+
+/* a page's tabs stay one row: tighter under 1100 px, and on a phone the row scrolls sideways */
+@media (max-width:1100px) {
+
+    .dl-tabs.ptabs a {
+
+        font-size:14px;
+        letter-spacing:0.04em;
+        padding:10px 9px;
+
+    }
+
+}
+
+
+@media (max-width:520px) {
+
+    .dl-tabs.ptabs {
+
+        flex-wrap:nowrap;
+        overflow-x:auto;
+        scrollbar-width:none;
+
+    }
+
+
+    .dl-tabs.ptabs a {
+
+        flex:none;
+        font-size:13px;
+        padding:9px 7px;
+
+    }
 
 }
 
@@ -7169,5 +7215,525 @@ svg.dmap text.dt {
         font-size:44px;
 
     }
+
+}
+
+
+/* ------------------------------------------------------------ match page: Economy tab */
+
+.ec-pick {
+
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:space-between;
+    gap:8px 16px;
+    margin:0 0 12px;
+
+}
+
+
+.ec-side {
+
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+
+}
+
+
+.ec-side a,
+.ec-side span {
+
+    display:block;
+    padding:2px;
+    border:2px solid transparent;
+    border-radius:6px;
+    line-height:0;
+
+}
+
+
+.ec-side img {
+
+    width:34px;
+    height:34px;
+    border-radius:4px;
+    object-fit:cover;
+    opacity:0.75;
+
+}
+
+
+.ec-side a:hover img,
+.ec-side a.on img {
+
+    opacity:1;
+
+}
+
+
+.ec-side.t0 a.on {
+
+    border-color:var(--t0);
+
+}
+
+
+.ec-side.t1 a.on {
+
+    border-color:var(--t1);
+
+}
+
+
+@media (max-width:520px) {
+
+    .ec-side img {
+
+        width:28px;
+        height:28px;
+
+    }
+
+}
+
+
+.ec-key {
+
+    width:16px !important;
+    height:3px !important;
+    background:var(--t0);
+
+}
+
+
+.ec-key.t1 {
+
+    background:var(--t1);
+
+}
+
+
+.ec-key.opp {
+
+    height:0 !important;
+    background:none;
+    border-top:2px dashed var(--t0);
+
+}
+
+
+.ec-key.opp.t1 {
+
+    border-top-color:var(--t1);
+
+}
+
+
+.ec-graph {
+
+    position:relative;
+    height:260px;
+    margin:0 0 26px 38px;
+
+}
+
+
+@media (max-width:520px) {
+
+    .ec-graph {
+
+        height:200px;
+        margin-left:32px;
+
+    }
+
+}
+
+
+.ec-graph svg {
+
+    display:block;
+    width:100%;
+    height:100%;
+    overflow:visible;
+
+}
+
+
+.ec-graph .grid {
+
+    stroke:var(--line);
+    stroke-dasharray:3 5;
+    vector-effect:non-scaling-stroke;
+
+}
+
+
+.ec-graph .el {
+
+    fill:none;
+    stroke:var(--t0);
+    stroke-width:1.6;
+    stroke-linejoin:round;
+    opacity:0.8;
+    vector-effect:non-scaling-stroke;
+
+}
+
+
+.ec-graph .el.t1 {
+
+    stroke:var(--t1);
+
+}
+
+
+.ec-graph .el.dim {
+
+    opacity:0.28;
+
+}
+
+
+.ec-graph .el.opp {
+
+    opacity:0.95;
+    stroke-dasharray:6 4;
+    stroke-width:2;
+
+}
+
+
+.ec-graph .el.me {
+
+    opacity:1;
+    stroke-width:3.5;
+
+}
+
+
+.ec-y,
+.ec-x {
+
+    position:absolute;
+    color:var(--dim);
+    font-size:11px;
+    line-height:1;
+    white-space:nowrap;
+    pointer-events:none;
+
+}
+
+
+.ec-y {
+
+    right:100%;
+    margin-right:6px;
+    transform:translateY(-50%);
+
+}
+
+
+.ec-x {
+
+    top:100%;
+    margin-top:6px;
+    transform:translateX(-50%);
+
+}
+
+
+.ec-dot {
+
+    position:absolute;
+    width:9px;
+    height:9px;
+    margin:-6.5px 0 0 -6.5px;
+    border:2px solid var(--panel);
+    border-radius:50%;
+    background:var(--t0);
+
+}
+
+
+.ec-dot.t1 {
+
+    background:var(--t1);
+
+}
+
+
+.tu-legend .ec-dot.key {
+
+    position:static;
+    margin:0;
+    border-radius:50%;
+
+}
+
+
+.ec-tab td.pl {
+
+    max-width:12rem;
+
+}
+
+
+.ec-tab td.pl a {
+
+    color:inherit;
+
+}
+
+
+.ec-tab .who {
+
+    display:flex;
+    align-items:center;
+    gap:8px;
+    min-width:0;
+
+}
+
+
+.ec-tab .who img {
+
+    flex:none;
+    width:24px;
+    height:24px;
+    border-radius:4px;
+    object-fit:cover;
+
+}
+
+
+.ec-tab .nm {
+
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+    overflow:hidden;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+    font-size:13px;
+
+}
+
+
+.ec-tab .nm small {
+
+    overflow:hidden;
+    text-overflow:ellipsis;
+    color:var(--dim);
+    font-size:11px;
+
+}
+
+
+.ec-tab td.n small {
+
+    display:block;
+    color:var(--dim);
+    font-size:10px;
+
+}
+
+
+.ec-tab td.n.up {
+
+    color:var(--up);
+
+}
+
+
+.ec-tab td.n.down {
+
+    color:var(--down);
+
+}
+
+
+.ec-tab td.n.none {
+
+    color:var(--dim);
+
+}
+
+
+.ec-tab tr.tm th {
+
+    padding-top:14px;
+    font-family:var(--display);
+    font-size:15px;
+    font-weight:500;
+    letter-spacing:0.06em;
+    color:var(--t0);
+
+}
+
+
+.ec-tab tbody.t1 tr.tm th {
+
+    color:var(--t1);
+
+}
+
+
+.ec-tab tr.tm th em {
+
+    margin-left:6px;
+    font-style:normal;
+    color:var(--accent2);
+    font-size:12px;
+
+}
+
+
+.ec-tab tr.med td {
+
+    color:var(--dim);
+    font-size:12px;
+
+}
+
+
+.ec-tab tr.me,
+.ec-items tr.me {
+
+    background:rgba(242, 138, 46, 0.12);
+
+}
+
+
+.ec-items .it {
+
+    display:flex;
+    align-items:center;
+    gap:8px;
+
+}
+
+
+.ec-items .it .iico img {
+
+    width:30px;
+    height:30px;
+
+}
+
+
+.ec-items .inm {
+
+    display:flex;
+    flex-direction:column;
+    font-size:13px;
+
+}
+
+
+.ec-items .inm small {
+
+    color:var(--dim);
+    font-size:11px;
+
+}
+
+
+.ec-items td.n.up {
+
+    color:var(--up);
+
+}
+
+
+.ec-items td.n.down {
+
+    color:var(--down);
+
+}
+
+
+.ec-side .ab {
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:34px;
+    height:34px;
+    border-radius:4px;
+    background:var(--panel2);
+    color:var(--text);
+    font-size:12px;
+    line-height:1;
+
+}
+
+
+@media (max-width:520px) {
+
+    .ec-side .ab {
+
+        width:28px;
+        height:28px;
+
+    }
+
+
+    .ec-tab td,
+    .ec-tab th,
+    .ec-items td,
+    .ec-items th {
+
+        padding-left:5px;
+        padding-right:5px;
+
+    }
+
+
+    .ec-tab td.pl {
+
+        max-width:6.5rem;
+
+    }
+
+
+    .ec-tab th {
+
+        letter-spacing:0.02em;
+        font-size:10px;
+
+    }
+
+
+    .ec-items .inm {
+
+        min-width:6.5rem;
+
+    }
+
+}
+
+
+/* a death on the chosen player's line: a small red cross */
+.ec-death {
+
+    position:absolute;
+    width:10px;
+    height:10px;
+    margin:-5px 0 0 -5px;
+    pointer-events:auto;
+    background:
+        linear-gradient(45deg, transparent 40%, var(--down) 40%, var(--down) 60%, transparent 60%),
+        linear-gradient(-45deg, transparent 40%, var(--down) 40%, var(--down) 60%, transparent 60%);
+
+}
+
+
+.tu-legend .ec-death.key {
+
+    position:static;
+    margin:0;
+    border-radius:0;
 
 }
