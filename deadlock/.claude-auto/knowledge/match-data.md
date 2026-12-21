@@ -219,6 +219,7 @@ dying is rare and barely matters; and being caught on the enemy's half while beh
 single sign of a losing player. Late picks (20:00+) matter more than mid-game ones, matching Deathy's
 "don't die before an objective timer" and Metro's "late deaths cost a structure".
 
-Next to look at: "picked" with a teammate near reads as worse than alone, against the advice's
-emphasis on being alone; check whether "near" teammates were themselves fighting (a 2v3), which
-would make these lost small fights rather than picks.
+Checked: of picks with a teammate within 40 m, that teammate spent a quarter or more of the 10 s before
+the death fighting heroes (combat_type) in 69 of 184 (37%): small fights that got no kill back, not a
+teammate standing by. Both kinds came from losers about as often (P(loss) 0.71 and 0.70), so being near
+a teammate doesn't make a pick less costly; the advice names which it was.

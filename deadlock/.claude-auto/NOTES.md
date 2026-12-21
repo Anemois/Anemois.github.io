@@ -1084,19 +1084,26 @@ Done:
   diamond at typical 50, serif number and italic verdict) in an ink panel with a double brass frame and
   cut corners; the biggest-lever card uses the same frame instead of paper. Unused `gauge()` and its CSS
   removed. Looked at it at 1440 and 390.
+- Callouts (f874fe2): Strength / Weak spot / Best hero lose the filled squares and tags: a round medallion
+  in a double brass ring, coloured small capitals after a short rule, a double rule down the left edge in the
+  callout's colour, tenths in brass on the bar and the typical player as a brass diamond.
+- Picked: a pick on the enemy's half while behind leads the title (lift 8.5). A close teammate (40 m) who
+  spent a quarter of the 10 s before the death fighting heroes (combat_type) makes it "a small fight beside
+  a teammate that got no kill back" (37% of close teammates); one who wasn't "wasn't fighting and didn't
+  trade back"; without combat_type neither is claimed. Facts line: "closest teammate 25 m, fighting too".
+  `d.allyFought` set in markAllies (1b50e2e).
 - Pro guides: no transcripts (above). Mobalytics' Deathy Mirage build is from 2025-09 with old shop
   prices: not used.
 
 Videos covered (add): none new.
 
 Not checked:
-- Whether "picked with a teammate near" were really 2v3 fights where the teammate escaped.
+- Whether the 25% / 10 s line for "fighting too" is the best cut (only one line tried).
 
 Next:
-1. Picked: split "near" picks where the teammate was in combat (combat_type) into small lost fights.
+1. Rerun study.mjs on a fresh fetch every few hours (rules drift with patches); add a per-rank table.
 2. Away: the "Likely" tipping test predicts less than "Possible"; look at why (arrival time? the count?).
 3. Items late says nothing at high ranks (10% / 11%): compare to same-rank usual times per hero, or drop
    there.
-4. Deco: the remaining paper cards (callouts' filled tags Strength / Weak spot read as deadlocklabs');
-   rank pictures.
+4. Deco: rank pictures; the hero form rows and the Ranked card on the player page.
 5. Transcripts only if Anemois drops them into the project folder.
