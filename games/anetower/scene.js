@@ -118,11 +118,13 @@ export function createScene(canvas, top){
     function spots(){
 
         const all = view.battle?.foes ?? [];
-        const hidden = view.hidden?.size ?? 0;
-        if(layout && layout.count === all.length && layout.hidden === hidden)
+        // Keep targets in place through deaths and aiming. When the next
+        // wave appears, let it reclaim the gaps left by earlier summons.
+        const revealed = all.length - (view.hidden?.size ?? 0);
+        if(layout && layout.revealed === revealed)
             return layout.spots;
 
-        const foes = all.filter(f => !view.hidden?.has(f.key));
+        const foes = all.filter(f => !view.hidden?.has(f.key) && !anims.get(f.key)?.dead);
         const sizes = foes.map(f => FOES[f.id].size * 0.95);
         const widths = sizes.map(s => s * BOX * 0.72);
         const room = 700;
@@ -141,7 +143,7 @@ export function createScene(canvas, top){
 
         });
 
-        layout = {count: all.length, hidden, spots: positions};
+        layout = {revealed, spots: positions};
         return positions;
 
     }

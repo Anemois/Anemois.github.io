@@ -1066,7 +1066,33 @@ export function turnOutlook(b, act = null){
         if(e.type === "hit" && e.who === "hero")
             blocked += e.blocked;
 
-    return {hp: next.hero.hp, blocked, won: next.phase === "won"};
+    const result = {hp: next.hero.hp, blocked, won: next.phase === "won"};
+
+    // Aiming can spend Block, free a slot or push the Archivist into
+    // Revised Edition. Count the Pages that actually arrived in the copy.
+    const archivist = act && b.foes.find(f => f.hp > 0 && f.intent === "index");
+
+    if(archivist){
+
+        result.pages = next.foes.length - b.foes.length;
+        result.pageChange = result.pages - (intentOf(b, archivist).index?.count ?? 0);
+
+    }
+
+    return result;
+
+}
+
+
+// The Archivist acts first. Frozen Armor will already be in place when
+// Index checks the heroine's Block. Sealing never consumes that Block.
+function indexPlan(b, move){
+
+    const slots = Math.min(move.summon.length, MAX_FOES - alive(b).length);
+    const block = b.hero.block + (b.phase === "player" ? b.hero.powers.armor ?? 0 : 0);
+    const sealed = slots > 0 && block >= move.seal;
+
+    return {count: slots - (sealed ? 1 : 0), sealed, block, need: move.seal};
 
 }
 
@@ -1075,11 +1101,13 @@ function doMove(b, foe, id){
 
     const move = FOES[foe.id].moves[id];
     const h = b.hero;
+    const index = move.seal ? indexPlan(b, move) : null;
 
     foe.history.push(id);
     foe.turns++;
     foe.intent = null;
-    emit(b, "act", {who: foe.key, foeId: foe.id, move: move.name, attack: move.dmg !== undefined, boss: foe.boss && move.dmg !== undefined ? foe.id : null});
+    emit(b, "act", {who: foe.key, foeId: foe.id, move: move.name, index,
+        attack: move.dmg !== undefined, boss: foe.boss && move.dmg !== undefined ? foe.id : null});
 
     if(move.dmg !== undefined){
 
@@ -1136,7 +1164,9 @@ function doMove(b, foe, id){
 
     }
 
-    for(const id of move.summon ?? []){
+    const summons = index ? move.summon.slice(0, index.count) : move.summon;
+
+    for(const id of summons ?? []){
 
         if(alive(b).length < MAX_FOES){
 
@@ -1270,6 +1300,9 @@ export function intentOf(b, foe){
         return {name: "Lethal Poison", kinds, lethal: true, warning};
 
     const info = {name: move.name, kinds, warning, block: move.block, strAll: move.strAll};
+
+    if(move.seal)
+        info.index = indexPlan(b, move);
 
     if(move.dmg !== undefined){
 

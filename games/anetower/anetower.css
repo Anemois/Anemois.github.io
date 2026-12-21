@@ -754,9 +754,13 @@ button.at-card {
     color:#ffb0ba;
 }
 
-.at-intent.elite {
+.at-intent.elite, .at-intent.index {
     flex-direction:column;
     gap:0;
+}
+
+.at-intent.index {
+    bottom:min(100%, 25.2cqw);
 }
 
 .at-reprise, .at-cancelled {
@@ -880,6 +884,10 @@ button.at-card {
 
 .at-outlook.safe, .at-choice.safe, .at-skill-outlook.safe {
     color:var(--teal);
+}
+
+.at-choice.safe.more-pages, .at-skill-outlook.safe.more-pages {
+    color:var(--gold);
 }
 
 .at-outlook.lethal, .at-choice.lethal, .at-skill-outlook.lethal {

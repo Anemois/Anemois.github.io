@@ -222,6 +222,13 @@ export function openFight(app, b){
     }
 
 
+    function pages(count){
+
+        return count === 1 ? "1 Page" : `${count} Pages`;
+
+    }
+
+
     function intent(foe){
 
         if(busy || foe.hp <= 0)
@@ -237,6 +244,13 @@ export function openFight(app, b){
 
             if(k === "defend")
                 return INTENT_ICONS[k] + info.block;
+            if(k === "buff" && info.index){
+
+                if(info.index.count)
+                    return ` · Summon ${pages(info.index.count)}`;
+                return info.index.sealed ? " · No new Pages" : " · Index";
+
+            }
             if(k === "buff" && info.strAll)
                 return `${STATUS_ICONS.strength}+${info.strAll} all`;
             return INTENT_ICONS[k];
@@ -246,6 +260,19 @@ export function openFight(app, b){
         const tip = `<b>${esc(info.name)}</b><p>${describeIntent(info)}</p>`;
 
         let extra = info.lethal ? `<span class="at-cancelled">Lethal Poison</span>` : "";
+
+        if(info.index){
+
+            const {block, need, sealed, count} = info.index;
+
+            if(sealed)
+                extra = `<span class="at-cancelled">1 sealed · Keep ${need} Block</span>`;
+            else if(count)
+                extra = `<span class="at-reprise">Seal 1 · Your Block ${block}/${need}</span>`;
+            else
+                extra = `<span class="at-cancelled">No room for Pages</span>`;
+
+        }
 
         if(info.extra)
             extra = `<span class="at-reprise">+${info.extra} · Deal ${info.remaining} to cancel</span>`;
@@ -263,7 +290,7 @@ export function openFight(app, b){
 
         }
 
-        return `<div class="at-intent ${attack ? "attack" : ""} ${foe.elite || info.warning ? "elite" : ""}" data-tip="${esc(tip)}">
+        return `<div class="at-intent ${attack ? "attack" : ""} ${foe.elite || info.warning ? "elite" : ""} ${info.index ? "index" : ""}" data-tip="${esc(tip)}">
             ${info.lethal ? "" : `<span>${damage}${icons}</span>`}${extra}
         </div>`;
 
@@ -295,7 +322,20 @@ export function openFight(app, b){
         if(info.block)
             parts.push(`Gains ${info.block} Block.`);
 
-        if(info.strAll)
+        if(info.index){
+
+            const {count, need, sealed} = info.index;
+
+            if(!count && !sealed)
+                parts.push("Defeating a Page now opens a slot for a replacement.");
+            else if(count)
+                parts.push(`Summons ${pages(count)} if you end now.`);
+
+            parts.push(`End with ${need} Block to seal one Torn Page. Frozen Armor counts. The seal spends no Block.`);
+            parts.push("New Pages first act next turn. Watch for Chapter's End (3 hits).");
+
+        }
+        else if(info.strAll)
             parts.push(`Gives all foes ${info.strAll} Strength. Later attacks already include this bonus.`);
         else if(info.kinds.includes("buff"))
             parts.push("Grows stronger.");
@@ -374,8 +414,18 @@ export function openFight(app, b){
         if(el === ui.skillOutlook)
             label = result.finisher ? "Q · You win" : `Q then End · ${label}`;
 
+        // Don't cover every target with a repeat of the warden's intent.
+        if(result.pageChange && result.hp && !result.won){
+
+            if(el !== ui.skillOutlook && loss)
+                label = `−${loss} HP`;
+            label += ` · ${pages(result.pages)}`;
+
+        }
+
         setLabel(el, label);
         el.classList.toggle("safe", !loss);
+        el.classList.toggle("more-pages", result.pageChange > 0);
         el.classList.toggle("lethal", !result.hp);
         if(el === ui.outlook)
             el.dataset.tip = `<b>If you end now</b><p>${result.blocked} damage blocked. ${b.hero.hp} → ${result.hp} HP.</p>`;
@@ -861,6 +911,18 @@ export function openFight(app, b){
                 break;
 
             case "act":
+                if(e.index){
+
+                    const colour = e.index.sealed ? "#7ef0b4" : "#ffd282";
+                    fx.ring(at.x, at.y, 180, {colour, width: 4, life: e.windup});
+                    if(e.index.sealed){
+
+                        const hero = centre("hero");
+                        fx.text(hero.x, hero.y - 120, "Page sealed", {colour, size: 32, life: 1.1, rise: 32});
+
+                    }
+
+                }
                 if(e.attack) scene.foeWindup(e, late);
                 if(e.boss){
                     if(late < e.intro) sound.bossCut(e.boss, (e.intro - late) / app.profile.battleSpeed);

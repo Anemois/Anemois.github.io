@@ -207,7 +207,7 @@ export const FOES = {
         name: "The Clockwork Archivist", hp: [260, 260], size: 1.5, boss: true,
         colour: "#3a2448",
         moves: {
-            index: {name: "Index", summon: ["page", "page"], block: 10},
+            index: {name: "Index", summon: ["page", "page"], block: 10, seal: 10},
             overdue: {name: "Overdue!", dmg: 22},
             silence: {name: "Silence", weak: 2, frail: 2, block: 15},
             chapter: {name: "Chapter's End", dmg: 7, times: 3},
