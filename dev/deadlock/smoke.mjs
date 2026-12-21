@@ -850,7 +850,7 @@ try {
     expect(/href="#\/player\/1049966963"/.test((await page("#/players?q=Test Pro")).html), "players: search shows no result");
     // the player page: every tab scores games against typical players of the same hero
     const tabsWant = {
-        overview: [[/class="pscore"/, "score card"], [/class="ptrend"/, "score trend"], [/Hero form/, "hero form"], [/href="#\/match\/\d+\?p=1049966963"/, "match links"], [/Played with/, "mates"], [/class="places"/, "lobby places"]],
+        overview: [[/class="pdial"><span class="ptag">Score<\/span><svg class="dial"/, "score dial"], [/class="ptrend"/, "score trend"], [/Hero form/, "hero form"], [/href="#\/match\/\d+\?p=1049966963"/, "match links"], [/Played with/, "mates"], [/class="places"/, "lobby places"]],
         heroes: [[/class="phcard"/, "hero rows"], [/vs your average/, "hero vs your average"], [/Hero pool/, "hero pool"]],
         performance: [[/(Top|Bottom) \d+%/, "percentiles"], [/Patch by patch/, "patch by patch"], [/When it works/, "game length"]],
         laning: [[/Lane score/, "lane score"], [/class="lanecard l1"/, "lanes"], [/lane opponents/, "lane opponents"]],

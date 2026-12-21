@@ -3603,14 +3603,17 @@ img.art {
 }
 
 
+/* a lead card (the biggest lever) in the same Deco frame as the score dial */
 .pscore {
 
     position:relative;
-    padding:30px 22px 18px;
-    background:#e6dccb;
-    color:#1b1712;
-    box-shadow:0 6px 20px rgba(0, 0, 0, 0.45);
-    transform:rotate(-0.6deg);
+    padding:40px 22px 18px;
+    border:1px solid var(--brass);
+    outline:1px solid rgba(214, 184, 120, 0.18);
+    outline-offset:-6px;
+    background:var(--panel);
+    color:var(--text);
+    clip-path:polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
 
 }
 
@@ -3618,19 +3621,20 @@ img.art {
 .pscore .ptag {
 
     position:absolute;
-    top:-10px;
-    left:16px;
-    transform:rotate(-1.5deg);
+    top:10px;
+    left:18px;
+    background:transparent;
+    color:var(--accent);
 
 }
 
 
 .pscore .big {
 
-    font-family:var(--display);
-    font-size:84px;
+    font-family:var(--serif);
+    font-size:72px;
     line-height:0.95;
-    color:#1b1712;
+    color:var(--accent2);
 
 }
 
@@ -3638,8 +3642,8 @@ img.art {
 .pscore .big small {
 
     margin-left:6px;
-    font-size:26px;
-    color:#6f6556;
+    font-size:22px;
+    color:var(--dim);
 
 }
 
@@ -3647,9 +3651,10 @@ img.art {
 .pscore .verdict {
 
     margin:4px 0 12px;
-    font-family:var(--display);
+    font-family:var(--serif);
+    font-style:italic;
     font-size:22px;
-    color:#1b1712;
+    color:var(--text);
 
 }
 
@@ -3657,7 +3662,7 @@ img.art {
 .pscore .up,
 .pscore .verdict.up {
 
-    color:#23784a;
+    color:var(--up);
 
 }
 
@@ -3665,7 +3670,7 @@ img.art {
 .pscore .down,
 .pscore .verdict.down {
 
-    color:#b2392b;
+    color:var(--down);
 
 }
 
@@ -3674,9 +3679,9 @@ img.art {
 
     margin:12px 0 0;
     padding-top:10px;
-    border-top:1px dashed #b8ab95;
+    border-top:1px solid var(--brass);
     font-size:14px;
-    color:#3a332a;
+    color:var(--dim);
 
 }
 
@@ -3684,8 +3689,11 @@ img.art {
 .pscore h3 {
 
     margin:0 0 12px;
+    font-family:var(--serif);
+    font-weight:normal;
     font-size:34px;
-    color:#1b1712;
+    text-transform:none;
+    color:var(--accent2);
 
 }
 
@@ -3696,54 +3704,7 @@ img.art {
     font-size:12px;
     letter-spacing:0.14em;
     text-transform:uppercase;
-    color:#6f6556;
-
-}
-
-
-/* red to green, the player's marker, a tick for the typical player in the middle */
-.gauge {
-
-    position:relative;
-    height:8px;
-    border-radius:4px;
-    background:linear-gradient(90deg, #c0392b, #d89b3a 45%, #4aa55d 70%, #2f8a57);
-
-}
-
-
-.gauge b {
-
-    position:absolute;
-    left:50%;
-    top:-5px;
-    width:2px;
-    height:18px;
-    background:#1b1712;
-
-}
-
-
-.gauge i {
-
-    position:absolute;
-    top:-9px;
-    width:14px;
-    height:22px;
-    margin-left:-7px;
-    background:#1b1712;
-    clip-path:polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%);
-
-}
-
-
-.gauge-scale {
-
-    display:flex;
-    justify-content:space-between;
-    margin-top:6px;
-    font-size:11px;
-    color:#6f6556;
+    color:var(--dim);
 
 }
 
@@ -8318,5 +8279,194 @@ svg.dmap text.dt {
         font-size:23px;
 
     }
+
+}
+
+
+/* the score as a Deco dial: a half sunburst on ink in a double brass frame with stepped corners, a
+   needle at the score and a brass diamond at the typical player's 50, the number in the serif */
+.pdial {
+
+    position:relative;
+    padding:40px 18px 16px;
+    border:1px solid var(--brass);
+    outline:1px solid rgba(214, 184, 120, 0.18);
+    outline-offset:-6px;
+    background:
+        radial-gradient(120% 90% at 50% 100%, rgba(214, 184, 120, 0.10), transparent 60%),
+        var(--panel);
+    text-align:center;
+    clip-path:polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+
+}
+
+
+.pdial .ptag {
+
+    position:absolute;
+    top:10px;
+    left:16px;
+    padding:0;
+    background:transparent;
+    color:var(--accent);
+    white-space:nowrap;
+
+}
+
+
+.pdial .dial {
+
+    display:block;
+    width:100%;
+    max-width:250px;
+    margin:6px auto 0;
+    overflow:visible;
+
+}
+
+
+.pdial .rays line {
+
+    stroke:rgba(214, 184, 120, 0.13);
+    stroke-width:1;
+
+}
+
+
+.pdial .arc {
+
+    fill:none;
+    stroke-width:5;
+
+}
+
+
+.pdial .arc.down { stroke:rgba(238, 107, 91, 0.75); }
+.pdial .arc.mid { stroke:rgba(214, 184, 120, 0.5); }
+.pdial .arc.up { stroke:rgba(98, 211, 148, 0.75); }
+
+
+.pdial .ticks line {
+
+    stroke:var(--accent);
+    stroke-width:1;
+    opacity:0.55;
+
+}
+
+
+.pdial .ticks .md {
+
+    opacity:0.8;
+
+}
+
+
+.pdial .ticks .mj {
+
+    stroke-width:2;
+    opacity:1;
+
+}
+
+
+.pdial .typ {
+
+    fill:var(--accent);
+
+}
+
+
+.pdial .needle {
+
+    stroke:var(--accent2);
+    stroke-width:2.5;
+    stroke-linecap:round;
+
+}
+
+
+.pdial .hub {
+
+    fill:var(--panel);
+    stroke:var(--accent);
+    stroke-width:2;
+
+}
+
+
+.pdial .hub-in {
+
+    fill:var(--accent2);
+
+}
+
+
+.pdial text {
+
+    font-family:var(--display);
+    font-size:10px;
+    letter-spacing:0.08em;
+    text-anchor:middle;
+    fill:var(--dim);
+
+}
+
+
+.pdial .big {
+
+    margin-top:-2px;
+    font-family:var(--serif);
+    font-size:64px;
+    line-height:1;
+    color:var(--accent2);
+
+}
+
+
+.pdial .big small {
+
+    margin-left:6px;
+    font-family:var(--display);
+    font-size:18px;
+    color:var(--dim);
+
+}
+
+
+.pdial .verdict {
+
+    margin:4px 0 0;
+    font-family:var(--serif);
+    font-size:20px;
+    font-style:italic;
+    color:var(--text);
+
+}
+
+
+.pdial .big.up,
+.pdial .verdict.up {
+
+    color:var(--up);
+
+}
+
+
+.pdial .big.down,
+.pdial .verdict.down {
+
+    color:var(--down);
+
+}
+
+
+.pdial .foot {
+
+    margin:12px 0 0;
+    padding-top:10px;
+    border-top:1px solid var(--brass);
+    font-size:13px;
+    color:var(--dim);
 
 }

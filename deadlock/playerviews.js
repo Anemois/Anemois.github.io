@@ -17,23 +17,39 @@ const kda = (k, d, a) => ((k + a) / Math.max(1, d)).toFixed(2);
 
 // ------------------------------------------------------------ shared pieces
 
-// A 0 to 100 bar from red to green with the player's marker and the typical player at 50.
-function gauge(v, label = "typical") {
+// The card that leads each tab: the score on a Deco dial (a half sunburst from 0 to 100, the needle at
+// the score, a brass diamond at the typical player's 50), then the number and its verdict in the serif.
+// The arc is red below 45 and green from 55, the same lines as the numbers' colours.
+function dial(v) {
 
-    if(v == null)
-        return "";
-    return `<div class="gauge"><i style="left:${Math.max(0, Math.min(100, v)).toFixed(1)}%"></i><b></b></div>` +
-        `<div class="gauge-scale"><span>0</span><span>${esc(label)}</span><span>100</span></div>`;
+    const cx = 110, cy = 112, at = (x, r) => {
+
+        const a = Math.PI * (1 - Math.max(0, Math.min(100, x)) / 100);
+        return [(cx + r * Math.cos(a)).toFixed(1), (cy - r * Math.sin(a)).toFixed(1)];
+
+    };
+    const arc = (a, b, r) => `M${at(a, r).join(" ")}A${r} ${r} 0 0 1 ${at(b, r).join(" ")}`;
+    const rays = Array.from({ length: 17 }, (_, i) => (i + 1) * 100 / 18).map((x) => `<line x1="${at(x, 22).join('" y1="')}" x2="${at(x, 78).join('" y2="')}"/>`).join("");
+    const ticks = Array.from({ length: 21 }, (_, i) => i * 5).map((x) => `<line class="${x % 50 ? (x % 10 ? "mn" : "md") : "mj"}" x1="${at(x, 96).join('" y1="')}" x2="${at(x, x % 50 ? (x % 10 ? 100 : 103) : 107).join('" y2="')}"/>`).join("");
+    const [nx, ny] = at(v, 84), [tx, ty] = at(50, 114);
+    return `<svg class="dial" viewBox="0 0 220 128" role="img" aria-label="${r0(v)} of 100, typical 50">` +
+        `<g class="rays">${rays}</g>` +
+        `<path class="arc down" d="${arc(0, 45, 88)}"/><path class="arc mid" d="${arc(45, 55, 88)}"/><path class="arc up" d="${arc(55, 100, 88)}"/>` +
+        `<g class="ticks">${ticks}</g>` +
+        `<path class="typ" d="M${tx} ${(ty - 5).toFixed(1)}l4 5l-4 5l-4 -5z"/>` +
+        `<line class="needle" x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}"/><circle class="hub" cx="${cx}" cy="${cy}" r="7"/><circle class="hub-in" cx="${cx}" cy="${cy}" r="2.5"/>` +
+        `<text x="12" y="126">0</text><text class="typ-l" x="${cx}" y="${(ty - 9).toFixed(1)}">typical</text><text x="208" y="126">100</text></svg>`;
 
 }
 
 
-// The paper card that leads each tab: a big score, its verdict and the gauge.
 function scoreCard(title, score, foot = "") {
 
-    return `<section class="pscore"><span class="ptag">${esc(title)}</span>` +
+    if(score == null)
+        return `<section class="pdial"><span class="ptag">${esc(title)}</span><div class="big">–</div></section>`;
+    return `<section class="pdial"><span class="ptag">${esc(title)}</span>${dial(score)}` +
         `<div class="big ${grade(score)}">${r0(score)}<small>/ 100</small></div><p class="verdict ${grade(score)}">${esc(verdict(score))}</p>` +
-        gauge(score) + (foot ? `<p class="foot">${foot}</p>` : "") + `</section>`;
+        (foot ? `<p class="foot">${foot}</p>` : "") + `</section>`;
 
 }
 
