@@ -497,7 +497,7 @@ try {
         const shifted = (by) => ({...mapG, players: mapG.players.map((p) => p.team ? {...p, stats: p.stats.map((s) => ({...s, net_worth: s.net_worth + (s.time_stamp_s >= 540 ? by : 0)}))} : p)});
         const base = gapAt(MA, 700);
         const behind = analyseMatch(shifted(Math.round((base - 12000) / 6)));
-        expect(pick7(behind)?.deep === 1 && pick7(behind).deaths[0].deep >= 11000 && /enemy's half of the map while your team was clearly behind/.test(pick7(behind).better) && !/Farm within reach/.test(pick7(behind).better),
+        expect(pick7(behind)?.deep === 1 && pick7(behind).title === "Picked off on their half while behind" && pick7(behind).deaths[0].deep >= 11000 && /enemy's half of the map while your team was clearly behind/.test(pick7(behind).better) && !/Farm within reach/.test(pick7(behind).better),
             `analysis: a pick on the enemy's half while behind is not marked ${JSON.stringify(pick7(behind) && {deep: pick7(behind).deep, gap: gapAt(behind, 700)})}`);
         expect(/11:40 \([^)]*on their half, your team 1\d(\.\d)?k behind\)/.test(mistakesCard(behind, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: the souls gap of a pick on the enemy's half is not on the match page");
         const ahead = analyseMatch(shifted(Math.round((base + 12000) / 6)));
