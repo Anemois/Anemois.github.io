@@ -302,6 +302,20 @@ try {
     const respawned = placed({12: 6000});
     respawned.players = respawned.players.map((p) => p.player_slot === 12 ? {...p, death_details: [{game_time_s: 900, death_duration_s: 40}, ...p.death_details]} : p);
     expect(!awayM(analyseMatch(respawned)), "analysis: a hero who just respawned counts as away");
+    // heroes in each fight: Hidden King had 6 at the 15:50 fight, Archmother 5 (slot 12 away)
+    const f950 = aw.fights.find((f) => f.start === 950);
+    expect(f950?.size?.join() === "6,5" && analyseMatch(placed({})).fights.find((f) => f.start === 950).size.join() === "6,6" && !A.fights.some((f) => f.size), `analysis: heroes in a fight are miscounted ${f950?.size}`);
+    expect(/won a 4-for-1 fight at 15:50, 6 heroes against 5/.test(decidedCard(aw)) && !/heroes against/.test(decidedCard(A)), "analysis: the turning fight's numbers are not on the match page, or are made up without positions");
+    // fights lost a hero short: at 25:00 both Archmother deaths happen where Hidden King stands while
+    // the rest of Archmother is 203 m off: 2 against 6, and 15:50 was 5 against 6
+    const shortG = placed({12: 6000});
+    shortG.players = shortG.players.map((p) => p.player_slot >= 11 ? {...p, death_details: p.death_details.map((d) => d.game_time_s >= 1500 ? {...d, death_pos: {x: -8000, y: 0, z: 0}} : d)} : p);
+    const sh = analyseMatch(shortG);
+    expect(sh.short?.[1].lost === 2 && sh.short[1].short.map((f) => `${f.own}v${f.foe}/${f.away}`).join() === "5v6/1,2v6/4" && sh.short[0].short.length === 0, `analysis: fights lost a hero short are miscounted ${JSON.stringify(sh.short)}`);
+    expect(/Archmother<\/span> lost both fights after the lanes with fewer heroes there than the enemy: 5 against 6 at 15:50 with 1 away and 2 against 6 at 25:00 with 4 away/.test(decidedCard(sh)), "analysis: fights lost a hero short are not on the match page");
+    expect(!/fewer heroes/.test(decidedCard(aw)) && !/fewer heroes/.test(decidedCard(analyseMatch(placed({})))) && A.short === null && analyseMatch(placed({})).short[1].short.length === 0, "analysis: one fight lost short, even fights, or no positions make the fewer-heroes note");
+    const tradedShort = analyseMatch({...shortG, objectives: [...made.objectives, {team: 0, team_objective_id: 1, destroyed_time_s: 1520}]});
+    expect(tradedShort.short[1].short.length === 1, "analysis: a fight traded for a Guardian counts as taken short");
     // a Mid Boss killed by one team and claimed by the other
     const stole = analyseMatch({...made, mid_boss: [{team_killed: 1, team_claimed: 0, destroyed_time_s: 1400}]});
     expect(stole.stolen.length === 1 && stole.stolen[0].by === 0 && analyseMatch(made).stolen.length === 0, "analysis: a stolen Mid Boss is not found");

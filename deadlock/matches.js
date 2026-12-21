@@ -233,7 +233,7 @@ function soulsGraph(teams, mi, dur, A) {
         `<line class="zero" x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}"/><path d="${path}" class="ln"/>` +
         // won fights on the zero line, sized by the heroes that fell; a ring when an objective followed
         (A?.fights || []).filter((f) => f.winner != null).map((f) => `<circle class="fight f${f.winner}${f.took.length ? " took" : ""}" cx="${X((f.start + f.end) / 2).toFixed(1)}" cy="${Y(0)}" r="${(2.5 + Math.min(4, f.list.length) * 0.9).toFixed(1)}">` +
-            `<title>Fight at ${mmss(f.start)}: ${TEAMS[f.winner]} won ${f.lost[1 - f.winner]} for ${f.lost[f.winner]}${f.took.length ? ", then took " + f.took.map((o) => o.name).join(", ") : ""}</title></circle>`).join("") +
+            `<title>Fight at ${mmss(f.start)}: ${TEAMS[f.winner]} won ${f.lost[1 - f.winner]} for ${f.lost[f.winner]}${f.size ? `, ${f.size[f.winner]} heroes against ${f.size[1 - f.winner]}` : ""}${f.took.length ? ", then took " + f.took.map((o) => o.name).join(", ") : ""}</title></circle>`).join("") +
         ticks.map((k) => `<line class="tick b${k.by} ${k.k}" x1="${X(k.t).toFixed(1)}" x2="${X(k.t).toFixed(1)}" y1="${k.by ? Hh - 10 : 0}" y2="${k.by ? Hh : 10}"><title>${k.k === "boss" ? "Mid boss" : "Objective"} taken by ${TEAMS[k.by]} at ${mmss(k.t)}</title></line>`).join("") +
         `<text class="side s0" x="6" y="24">${TEAMS[0]}</text><text class="side s1" x="6" y="${Hh - 14}">${TEAMS[1]}</text>` +
         `<circle class="peak p${best[1] > 0 ? 0 : 1}" cx="${X(best[0]).toFixed(1)}" cy="${Y(best[1]).toFixed(1)}" r="4"/>` +

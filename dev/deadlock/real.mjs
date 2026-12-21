@@ -177,6 +177,10 @@ for(const entry of index.matches || []) {
 
         const away = A.players.flatMap((P) => P.mistakes.filter((m) => m.key === "away").flatMap((m) => m.list));
         console.log(`away from lost fights: ${away.length}; ${away.map((x) => `${mmss(x.t)} ${x.own}v${x.foe} ${Math.round(x.far)} m ${x.doing || "?"}${x.came ? " late" : ""}`).join(", ") || "-"}`);
+        // heroes in each fight with 2+ deaths (winner first), and fights lost a hero short per team:
+        // if most fights read as 6 v 6 or 1 v 1, the 60 m line is off
+        console.log(`fight sizes: ${A.fights.filter((f) => f.size && f.list.length >= 2).map((f) => `${mmss(f.start)} ${f.winner == null ? f.size.join("v") + " even" : `${f.size[f.winner]}v${f.size[1 - f.winner]}`}`).join(", ") || "-"}`);
+        console.log(`lost a hero short (team0, team1): ${(A.short || []).map((x) => `${x.short.length} of ${x.lost}`).join(", ")}`);
 
     }
     for(const P of A.players) {

@@ -477,3 +477,46 @@ Next:
 2. Team side of the same data: "fought N v M" for every lost fight on "What decided it" (fights
    taken outnumbered), if real data shows the counts are reliable.
 3. Objective first_damage_time_s for failed pushes; awards from Valve's accolades.
+
+## 2026-12-21, hour 11 (00:12 UTC)
+
+Done:
+- Heroes in each fight (analysis.js `sizeFights`): from match_paths, each fight gets f.size, heroes
+  of each team in it (died in it, landed one of its kills, or stood alive within 60 m of one of its
+  deaths as it happened). `awayOf` now reads its counts from there (same result; the smoke tests for
+  "away" pass unchanged).
+- Shown where it helps read a fight: the turning point's fight ("won a 4-for-1 fight at 15:50, 6
+  heroes against 5") and the tooltip of every fight dot on the souls graph. Nothing without paths.
+- New note on "What decided it" (`shortFightsOf`, `A.short`, Likely): a team lost 2+ fights after
+  9:00 with fewer heroes there than the enemy, and those are at least half of the fights it lost
+  then. Lists each as "5 against 6 at 15:50 with 1 away" (away = that team's heroes the "away" rule
+  counted). Fights traded for an objective are left out, as for "away". Advice: move as a group,
+  back off when heroes are missing. "?" turn popup says how heroes are counted.
+  Knowledge: macro.md "Fights taken a hero short".
+- real.mjs prints every fight's size and each team's fights lost short.
+- browser.mjs: a page can name `shot` (a selector saved alone as `<name>-<width>-open.png`); new
+  page `match-decided`. 22 pages x 4 widths pass. The mock match never loses fights short (its deaths
+  come in even waves), so I also rendered the smoke fixture's card alone at 390 and 1024 px: wraps,
+  no overflow.
+- Smoke: sizes 6,5 with a hero away and 6,6 without, none without paths; the head text; 5v6 and 2v6
+  found with their away counts and drawn; one short fight, even fights or no paths give no note; a
+  Guardian taken meanwhile drops the fight. Mutating `<` to `<=` and dropping the trade check both
+  fail the tests.
+- Pro guides: YouTube, youtubesummary, deadlock.wiki, reddit and deadlock-api all refused by the
+  proxy (403) this hour. Read GuidesFactory's souls guide (Nov 26 patch numbers: sharing and kill
+  bounty splits, objective 25/75 split, Soul Bag threshold) into economy.md; it also settles the
+  Guardian-bounty question from hour 9 in favour of a team total (macro.md). tftbook section list
+  (no late-game or base sections); a second LunaNotes page of Metro part 2.
+
+Videos covered (add): none new (Ansonex's souls video second-hand through GuidesFactory).
+
+Not checked:
+- Fight sizes on real matches (still no samples: claude-auto isn't merged yet, last data run
+  2026-12-20 22:37Z had no samples/ folder).
+
+Next:
+1. Still first: real samples (merge claude-auto, run the data job), then real.mjs: retune 40 m, 60 m,
+   FIGHT_GAP, LEAD_FOR and the farm/time thresholds; check fight sizes and how often "away" and
+   "short" fire.
+2. Objective first_damage_time_s for failed pushes; awards from Valve's accolades.
+3. Kill bounty splits (economy.md): could explain "souls from kills" on the scoreboard row.

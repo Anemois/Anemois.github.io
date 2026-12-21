@@ -187,33 +187,21 @@ function combatOf(mp) {
 }
 
 
-// Heroes who were alive and away while their team lost a fight (lost two or more heroes after the lane
-// phase): never within FIGHT_NEAR of any of its deaths at the moment it happened, not dead or only just
-// respawned, not fighting heroes elsewhere, and their team took no objective around it (a split push
-// that takes a Walker while the team fights is a trade: Metro). Who was in the fight on each side counts
-// heroes that died in it, landed one of its kills or stood within FIGHT_NEAR of one of its deaths. Returns slot => list of
-// {t, end, far, start, came, doing, own, foe, lost}. Needs positions; combat_type only adds what the
-// hero was doing. Deadlock Handbook mid game (2026-11-28): group when there is something to take, arrive
-// about 30 s early; a hero who farms all game and never joins fights hurts the team.
-function awayOf(players, fights, objectives, at, combat) {
+// Who was in each fight, from positions. Each fight gets f.spots (where each of its deaths happened:
+// death_pos, else the dead hero's path at that moment), f.near(p) (metres from p to the closest of
+// those deaths, at the moment each happened; null when p's position isn't known) and f.size: heroes of
+// each team in the fight, [team 0, team 1]. In the fight means: died in it, landed one of its kills, or
+// stood alive within FIGHT_NEAR of one of its deaths when it happened. A fight with no placed death
+// gets no size.
+function sizeFights(players, fights, at) {
 
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) / UNITS_PER_M;
-    const deadIn = (p, from, to) => p.deaths.some((d) => d.t < to && d.t + d.dur > from);
-    const out = new Map();
     for(const f of fights) {
 
-        if(f.winner == null || f.start <= LANE_END)
-            continue;
-        const lost = 1 - f.winner;
-        if(f.lost[lost] < 2)
-            continue;
-        // each death's spot: death_pos, else the dead hero's path at that moment
-        const spots = f.list.map((d) => ({ t: d.t, at: d.pos || at(d.slot, d.t) })).filter((x) => x.at);
-        if(!spots.length)
-            continue;
-        const closest = (p) => {
+        f.spots = f.list.map((d) => ({ t: d.t, at: d.pos || at(d.slot, d.t) })).filter((x) => x.at);
+        f.near = (p) => {
 
-            const ds = spots.map((s) => {
+            const ds = f.spots.map((s) => {
 
                 const here = at(p.player_slot, s.t);
                 return here ? dist(here, s.at) : null;
@@ -222,18 +210,51 @@ function awayOf(players, fights, objectives, at, combat) {
             return ds.length ? Math.min(...ds) : null;
 
         };
-        // in the fight: died in it, landed one of its kills, or stood within FIGHT_NEAR of one of its deaths
-        const inFight = (p) => f.list.some((d) => d.slot === p.player_slot || d.killer === p.player_slot) || (!deadIn(p, f.start, f.end + 1) && (closest(p) ?? Infinity) <= FIGHT_NEAR);
-        const count = (team) => players.filter((p) => p.team === team && inFight(p)).length;
-        const own = count(lost), foe = count(f.winner);
-        // a team that took an objective around the fight traded for it
-        if(objectives.some((o) => o.by === lost && o.t >= f.start - AWAY_TRADE[0] && o.t <= f.end + AWAY_TRADE[1]))
+        if(!f.spots.length)
             continue;
+        const took = (p) => f.list.some((d) => d.slot === p.player_slot || d.killer === p.player_slot);
+        const inFight = (p) => took(p) || (!deadIn(p, f.start, f.end + 1) && (f.near(p) ?? Infinity) <= FIGHT_NEAR);
+        f.size = [0, 1].map((team) => players.filter((p) => p.team === team && inFight(p)).length);
+
+    }
+
+}
+
+
+// Was a player dead at any moment between from and to?
+const deadIn = (p, from, to) => p.deaths.some((d) => d.t < to && d.t + d.dur > from);
+
+
+// The team that lost a fight took an objective around it: a split push that took something while the
+// rest fought is a trade (Metro), not a hero missing or a fight taken short.
+const traded = (f, objectives, team) => objectives.some((o) => o.by === team && o.t >= f.start - AWAY_TRADE[0] && o.t <= f.end + AWAY_TRADE[1]);
+
+
+// Heroes who were alive and away while their team lost a fight (lost two or more heroes after the lane
+// phase): never within FIGHT_NEAR of any of its deaths at the moment it happened, not dead or only just
+// respawned, not fighting heroes elsewhere, and their team took no objective around it (a split push
+// that takes a Walker while the team fights is a trade: Metro). Who was in the fight on each side is
+// f.size (sizeFights). Returns slot => list of {t, end, far, start, came, doing, own, foe, lost}. Needs
+// positions; combat_type only adds what the hero was doing. Deadlock Handbook mid game (2026-11-28):
+// group when there is something to take, arrive about 30 s early; a hero who farms all game and never
+// joins fights hurts the team.
+function awayOf(players, fights, objectives, at, combat) {
+
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) / UNITS_PER_M;
+    const out = new Map();
+    for(const f of fights) {
+
+        if(f.winner == null || f.start <= LANE_END || !f.size)
+            continue;
+        const lost = 1 - f.winner;
+        if(f.lost[lost] < 2 || traded(f, objectives, lost))
+            continue;
+        const own = f.size[lost], foe = f.size[f.winner];
         for(const p of players) {
 
             if(p.team !== lost || f.list.some((d) => d.slot === p.player_slot || d.killer === p.player_slot) || deadIn(p, f.start - AWAY_BEFORE, f.end + 1))
                 continue;
-            const far = closest(p);
+            const far = f.near(p);
             if(far == null || far <= FIGHT_NEAR)
                 continue;
             // what the hero was doing meanwhile, from combat_type: fighting heroes elsewhere isn't away
@@ -253,7 +274,7 @@ function awayOf(players, fights, objectives, at, combat) {
             if(seen && kinds.heroes / seen >= 0.25)
                 continue;
             const doing = seen ? Object.entries(kinds).sort((a, b) => b[1] - a[1])[0][0] : null;
-            const from = at(p.player_slot, f.start), first = spots[0].at;
+            const from = at(p.player_slot, f.start), first = f.spots[0].at;
             const start = from ? dist(from, first) : null;
             const list = out.get(p.player_slot) || [];
             list.push({ t: f.start, end: f.end, far, start, came: start != null && far < start * AWAY_CAME, doing, own, foe, lost: f.lost[lost], killed: f.lost[f.winner] });
@@ -263,6 +284,25 @@ function awayOf(players, fights, objectives, at, combat) {
 
     }
     return out;
+
+}
+
+
+// Fights each team lost after the lane phase with fewer heroes there than the enemy, and traded nothing
+// for. Per team: {lost: lost fights with a known size, short: [{t, own, foe, lost, killed, away}]}
+// (away: heroes of that team counted away from it). Fights are often lost to numbers: the Deadlock
+// Handbook (mid game, 2026-11-28) and Metro say to group before taking a fight or an objective, and
+// to back off when heroes are missing.
+function shortFightsOf(fights, objectives, away) {
+
+    return [0, 1].map((team) => {
+
+        const lost = fights.filter((f) => f.winner === 1 - team && f.size && f.start > LANE_END && f.lost[team] >= 2 && !traded(f, objectives, team));
+        const short = lost.filter((f) => f.size[team] < f.size[1 - team]).map((f) => ({ t: f.start, own: f.size[team], foe: f.size[1 - team], lost: f.lost[team], killed: f.lost[1 - team],
+            away: [...away.values()].filter((l) => l.some((x) => x.t === f.start)).length }));
+        return { lost: lost.length, short };
+
+    });
 
 }
 
@@ -445,13 +485,16 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     const team = teamStory(lead, won, fights, objectives, dur);
     const timeOf = (hero, item) => itemTime(hero, item, brawl ? null : badge);
     const timeUse = at ? timeUseOf(mi.match_paths, players, dur) : null;
+    if(at)
+        sizeFights(players, fights, at);
     const away = at && !brawl ? awayOf(players, fights, objectives, at, combatOf(mi.match_paths)) : new Map();
+    const short = at && !brawl ? shortFightsOf(fights, objectives, away) : null;
     const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl, timeUse, away }));
     for(const P of people)
         P.time = timeUse?.get(P.slot) || null;
     const stolen = objectives.filter((o) => o.stolen);
     const rejuv = rejuvsOf(objectives, fights, lead, dur);
-    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, rejuv, paths: !!at, time: !!timeUse, away: [...away.values()].reduce((n, l) => n + l.length, 0), ...team, players: people };
+    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, rejuv, short, paths: !!at, time: !!timeUse, away: [...away.values()].reduce((n, l) => n + l.length, 0), ...team, players: people };
 
 }
 

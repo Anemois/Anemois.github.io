@@ -31,7 +31,7 @@ export function decidedCard(A) {
 
         const fight = T.fights.filter((f) => f.winner === won).sort((a, b) => b.list.length - a.list.length)[0];
         const took = T.objectives.filter((o) => o.by === won);
-        const fightText = fight ? `won a ${fight.lost[1 - won]}-for-${fight.lost[won]} fight at ${mmss(fight.start)}` : "";
+        const fightText = fight ? `won a ${fight.lost[1 - won]}-for-${fight.lost[won]} fight at ${mmss(fight.start)}${fight.size ? `, ${fight.size[won]} heroes against ${fight.size[1 - won]}` : ""}` : "";
         const what = {
             "fight-objective": `${fightText}, then took ${objNames(took)}`,
             fight: fightText,
@@ -73,7 +73,12 @@ export function decidedCard(A) {
         `and no structure fell to them in the ${REJUV_FOR / 60} minutes it lasted${!r.deaths[0] && !r.deaths[1] ? ", while nobody died" : `, while ${r.deaths[0] ? `they died ${times(r.deaths[0])}` : "none of them died"} and <span class="t${1 - r.by}">${esc(TEAMS[1 - r.by])}</span> ${r.deaths[1] ? `died ${times(r.deaths[1])}` : "lost nobody"}`}` +
         `${r.against.length ? ` and took ${objNames(r.against.map((name) => ({ name })))}` : ""}. ` +
         `<span class="dl-dim">Push with it up: each revive brings a hero back where they fell after 3 s, so a fight at an enemy Walker or Base Guardian costs far less than usual. Go for the nearest Walker, or the base once the Walkers are down.</span> ${sureTag(r.sure)}</li>`).join("");
-    const notes = idle + unconverted + freeBoss + stolen + rejuv;
+    // fights a team kept losing with fewer heroes there than the enemy
+    const outnumbered = (A.short || []).map((x, t) => ({ ...x, t })).filter((x) => x.short.length >= 2 && x.short.length * 2 >= x.lost).map((x) =>
+        `<li><span class="t${x.t}">${esc(TEAMS[x.t])}</span> lost ${x.short.length === x.lost ? (x.lost === 2 ? "both" : "all " + x.lost) : `${x.short.length} of ${x.lost}`} fights after the lanes with fewer heroes there than the enemy: ` +
+        `${list(x.short.map((f) => `${f.own} against ${f.foe} at ${mmss(f.t)}${f.away ? ` with ${f.away} away` : ""}`))}. ` +
+        `<span class="dl-dim">Move to objectives and into enemy jungle as a group, and back off when heroes are missing until they are there: a hero short, a fight is much harder to win, and each death gives the enemy a respawn's time to push.</span> ${sureTag("likely")}</li>`).join("");
+    const notes = idle + unconverted + outnumbered + freeBoss + stolen + rejuv;
     return card("What decided it", head + facts + (notes ? `<ul class="idle">${notes}</ul>` : ""), help("turn"), "decided");
 
 }

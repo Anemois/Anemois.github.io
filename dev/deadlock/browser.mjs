@@ -196,7 +196,9 @@ try {
         // a scoreboard row opened: build order, souls by source and the score's stat bars
         "match-row": {hash: `#/match/${matchId}`, click: "tr.prow"},
         // a mistakes row opened: the fake match 110000002 has a hero away from a fight their team lost
-        "match-mistakes": {hash: "#/match/110000002", click: "details.mist:has-text(\"Away from\") > summary"}, players: "#/players",
+        "match-mistakes": {hash: "#/match/110000002", click: "details.mist:has-text(\"Away from\") > summary"},
+        // "What decided it" alone, to look at its notes at each width
+        "match-decided": {hash: "#/match/110000002", shot: "section.decided"}, players: "#/players",
         player: `#/player/${PLAYER}`, "player-heroes": `#/player/${PLAYER}?tab=heroes`, "player-performance": `#/player/${PLAYER}?tab=performance`,
         "player-laning": `#/player/${PLAYER}?tab=laning`, "player-analysis": `#/player/${PLAYER}?tab=analysis`, "player-economy": `#/player/${PLAYER}?tab=economy`, "player-builds": `#/player/${PLAYER}?tab=builds`,
         leaderboard: "#/leaderboard", patches: "#/patches",
@@ -242,6 +244,8 @@ try {
                 await open.screenshot({path: path.join(shots, `${name}-${width}-open.png`)}).catch(() => {});
 
             }
+            if(spec.shot)
+                await tab.locator(spec.shot).first().screenshot({path: path.join(shots, `${name}-${width}-open.png`)}).catch((e) => fail(`${name} @${width}: ${spec.shot} not on the page (${e.message.split("\n")[0]})`));
             const text = await tab.evaluate(() => document.querySelector("#view").innerText);
             if(/undefined|NaN|\[object Object\]/.test(text))
                 fail(`${name} @${width}: shows undefined, NaN or an object`);

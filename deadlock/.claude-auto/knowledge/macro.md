@@ -298,6 +298,11 @@ the window (a revive may itself be recorded as a death: check on real samples).
   falls (real.mjs prints stats).
 - Camps: a camp's respawn timer starts only once every neutral in it is dead (Strategy and Laning
   pages), so leaving one alive stalls it. Added to the farm-pace advice.
+- Hour 11: GuidesFactory's souls guide (ItzMaze, 2026-10-31, updated 11-28, Nov 26 patch, numbers
+  checked against the wiki) gives one rule for objectives: heroes nearby get 25% (cut 2026-09-16)
+  and the other 75% is split over all six; solo Walker about 1,380 for the taker and 459 a
+  teammate. That reads 1,375 as a team total, like the infobox. Still unconfirmed on real data;
+  the site's "1,375 souls to them" stays a team total.
 
 ## Grouping: who was missing when the team lost a fight (hour 10)
 
@@ -335,3 +340,22 @@ Site rule built on it (analysis.js `awayOf`, mistake key `away`, no soul cost):
 - My thresholds, not from a guide: 60 m (wider than the 40 m "alone" line, since a hero at the edge
   of a fight still counts), 20 s respawn grace, the trade window. Retune on real samples
   (real.mjs prints every case with distance and activity).
+
+## Fights taken a hero short (site rule, hour 11)
+
+- Who was in a fight: died in it, landed one of its kills, or stood alive within 60 m of one of its
+  deaths as it happened (same line as "away", FIGHT_NEAR). Each fight gets f.size [team 0, team 1].
+- Shown: the turning point's fight ("won a 4-for-1 fight at 15:50, 6 heroes against 5") and every
+  fight dot on the souls graph.
+- Note on "What decided it" (Likely): a team lost 2+ fights after 9:00 with fewer heroes there than
+  the enemy, and those are at least half the fights it lost then; fights it traded for an objective
+  (30 s before to 60 s after) are left out, as for "away". Each fight lists how many of that team's
+  heroes were counted away from it.
+- Basis: Metro part 2 (push Walkers only 2 heroes up; contest the Mid Boss even a hero or two down,
+  so being down isn't always wrong: the note needs a pattern, not one fight), Deadlock Handbook mid
+  game (group when there's something to take), tftbook pre-fight check (count visible and missing
+  enemies before a fight).
+- Can't tell a fight a team chose from one it was jumped into. The advice covers both (move as a
+  group, back off when heroes are missing).
+- Check on real samples (real.mjs prints every fight's size): if most read 6 v 6, the 60 m line
+  is too wide; if most read 1 v 1, too narrow.

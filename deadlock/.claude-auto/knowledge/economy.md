@@ -202,3 +202,31 @@ is the hero's farming time.
   that fell short (jungle, troopers, lane, kills) still leads when the time was on par.
 - Thresholds are guesses until real samples exist: check with real.mjs how wide the farm-time
   spread is within one team, and whether supports always sit low (then compare within role).
+
+## Soul numbers after the Nov 26 patch (GuidesFactory souls guide, hour 11)
+
+ItzMaze (GuidesFactory), "Deadlock Souls Explained", 2026-10-31, updated 2026-11-28 for the Nov 26
+patch, adapted from Ansonex's "How to Get MORE SOULS" (Feb 2026, before City Never Sleeps); the
+author replaced the video's numbers with wiki values. Not a pro.
+
+- Troopers: 100 each at 0:00, +2 a minute; half drops on the ground (can't be denied), half floats
+  and must be shot. Waves every 30 s to 20:00, 25 s to 35:00, 20 s after.
+- Sharing a trooper (each hero / total): 1 hero 100%, 2 heroes 54% (108%), 3 heroes 36% (108%),
+  4 heroes 25% (100%), 6 heroes 16% (96%). Sharing loses the team nothing up to four heroes;
+  each hero just gets less.
+- Kill bounty 200 +50 a minute, capped 2,200 at 40:00. Killer / each assister: alone 125%; with 1
+  assist 79% / 36%; 2 assists 44% / 20% (85% total); 3 assists 30% / 13% (70%). So more heroes in on
+  a kill pay out less in total: ganks with the whole team are for objectives, not for souls.
+- Objectives: 25% to heroes nearby, 75% over all six (see macro.md, Structure souls).
+- Camps (Haunts): small 43 +0.46/min (from 2:00, back 1:25), medium 71 +0.77/min (5:00, 4:50),
+  large 189 +2.04/min (8:00, 5:35); Sinner's Sacrifice 310 +3.35/min from 8:00.
+- Soul Bag on death: unsecured souls at or over 50 + 5 a minute drop as a bag (3 minutes, any hero
+  can take it with a heavy melee); under that they are lost. Securing: 0.375% of unsecured souls a
+  second plus a flat amount that grows (1,000 unsecured: about 6.3/s at 10:00, 9.3/s at 20:00),
+  up to 75% faster when 20% behind.
+- Comeback souls: up to about 28.5% extra from troopers, camps, Sinner's and objectives at a 20%
+  net worth gap; a trickle to the two poorest of each team after 8:00.
+- The video's "35-40k souls at 25 min, about 60k at 45" are one player's own games: not a benchmark.
+
+Use on the site: the farm advice (waves before camps) and the away/short notes already agree. The
+kill split explains why "Fights won" counts objectives taken after, not kills.
