@@ -26,9 +26,10 @@ function actionBeats(opener, outcomes, push, hero){
     const id = skill ? SKILL_ART[opener.id] : opener.id;
     const windsUp = !enemy || opener.attack;
     const timing = enemy ? foeTiming(opener.foeId ?? opener.boss) : HERO_BEAT;
-    let windup = windsUp ? timing.windup : .10;
-    // Let the seal register before the Pages appear together.
-    if(opener.index) windup = timing.windup;
+    // The Archivist's spells use the same anticipation and recovery as
+    // its attacks, without sending a projectile at the heroine.
+    const fullBeat = windsUp || opener.index || opener.silence;
+    let windup = fullBeat ? timing.windup : .10;
     if(!enemy && hero?.melee && CARDS[id]?.hero === hero.id) windup = .215;
     if(!enemy && isSelfCast(id)) windup = .19;
     opener.windup = windup;
@@ -58,7 +59,7 @@ function actionBeats(opener, outcomes, push, hero){
         }
         let hold = last ? FOLLOW : .14;
         if(enemy)
-            hold = windsUp || opener.index ? (last ? timing.recovery : .11) : .08;
+            hold = fullBeat ? (last ? timing.recovery : .11) : .08;
         push(group, melee && last ? STRIKE_HOLD + STEP_HOME : hold);
         repeat = true;
         hits.clear();

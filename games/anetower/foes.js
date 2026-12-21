@@ -15,6 +15,10 @@
 // shatters into when it falls. releasePoint marks the hand, jaw, or leading
 // edge at release, in sprite widths from the standing position.
 
+// A heroine's Skill can interrupt the Frail part of Silence. Both versions
+// take the same place in the Archivist's cycle.
+const SILENCE = {block: 15, weak: 2, silence: true};
+
 export const FOES = {
 
     /* ---------------- Act 1: The Fable Stacks ---------------- */
@@ -209,7 +213,8 @@ export const FOES = {
         moves: {
             index: {name: "Index", summon: ["page", "page"], block: 10, seal: 10},
             overdue: {name: "Overdue!", dmg: 22},
-            silence: {name: "Silence", weak: 2, frail: 2, block: 15},
+            silence: {...SILENCE, name: "Silence", frail: 2},
+            hush: {...SILENCE, name: "Broken Silence"},
             chapter: {name: "Chapter's End", dmg: 7, times: 3},
             revise: {name: "Revised Edition", str: 3, heal: 15}
         },

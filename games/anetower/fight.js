@@ -253,6 +253,18 @@ export function openFight(app, b){
             }
             if(k === "buff" && info.strAll)
                 return `${STATUS_ICONS.strength}+${info.strAll} all`;
+            if(k === "debuff"){
+
+                // Small foes stand close together even after a neighbour dies.
+                const separator = foe.boss || foe.elite ? " · " : "<br>";
+                const effects = info.debuffs.map(({id, turns}) => `${STATUS_NAMES[id]} ${turns}`);
+
+                if(info.gift)
+                    effects.push(`+${info.gift.count} ${CARDS[info.gift.id].name}`);
+
+                return `<span class="at-debuff">${attack || info.block ? " · " : ""}${effects.map(esc).join(separator)}</span>`;
+
+            }
             return INTENT_ICONS[k];
 
         }).join("");
@@ -274,6 +286,9 @@ export function openFight(app, b){
 
         }
 
+        if(info.silence)
+            extra = info.silence === "hush" ? `<span class="at-cancelled">Frail prevented</span>` : `<span class="at-reprise">Hit with Q to stop Frail</span>`;
+
         if(info.extra)
             extra = `<span class="at-reprise">+${info.extra} · Deal ${info.remaining} to cancel</span>`;
         else if(info.remaining === 0){
@@ -290,7 +305,7 @@ export function openFight(app, b){
 
         }
 
-        return `<div class="at-intent ${attack ? "attack" : ""} ${foe.elite || info.warning ? "elite" : ""} ${info.index ? "index" : ""}" data-tip="${esc(tip)}">
+        return `<div class="at-intent ${attack ? "attack" : ""} ${foe.elite || info.warning ? "elite" : ""} ${info.index ? "index" : info.silence ? "silence" : ""}" data-tip="${esc(tip)}">
             ${info.lethal ? "" : `<span>${damage}${icons}</span>`}${extra}
         </div>`;
 
@@ -340,8 +355,31 @@ export function openFight(app, b){
         else if(info.kinds.includes("buff"))
             parts.push("Grows stronger.");
 
-        if(info.kinds.includes("debuff"))
-            parts.push("Casts something nasty on you.");
+        for(const {id, turns} of info.debuffs ?? []){
+
+            const duration = `${turns} turn${turns === 1 ? "" : "s"}`;
+
+            if(id === "weak")
+                parts.push(`<b>Weak</b> reduces your attack damage by 25% for ${duration}.`);
+            if(id === "frail")
+                parts.push(`<b>Frail</b> reduces Block from cards by 25% for ${duration}.`);
+            if(id === "vuln")
+                parts.push(`<b>Vulnerable ${turns}</b> makes incoming attacks hit 50% harder. Drops by 1 when you end your turn.`);
+
+        }
+
+        if(info.gift){
+
+            const {id, count} = info.gift;
+
+            parts.push(`Adds ${count} unplayable <b>${esc(CARDS[id].name)}</b> card${count === 1 ? "" : "s"} to your discard pile.`);
+
+        }
+
+        if(info.silence === "silence")
+            parts.push(`Hit the Archivist with <b>${esc(hero.skill.name)} (Q)</b> this turn to prevent Frail. Weak still applies.`);
+        if(info.silence === "hush")
+            parts.push("Your Skill stopped Frail this turn.");
 
         return parts.join(" ");
 
@@ -422,6 +460,9 @@ export function openFight(app, b){
             label += ` · ${pages(result.pages)}`;
 
         }
+
+        if(result.stoppedFrail && result.hp && !result.won)
+            label += " · Stops Frail";
 
         setLabel(el, label);
         el.classList.toggle("safe", !loss);
@@ -853,7 +894,11 @@ export function openFight(app, b){
 
                 const good = ["strength", "dexterity", "thorns", "ritual"].includes(e.status);
 
-                fx.text(at.x + rand(40), at.y + 30, `${STATUS_ICONS[e.status]} ${e.amount > 0 ? "+" : ""}${e.amount}`, {colour: e.status === "poison" ? "#7ef0b4" : good ? "#ffe27a" : "#d9b8ff", size: 28});
+                // Weak can arrive together with Frail or Vulnerable.
+                if(e.who === "hero" && !good)
+                    fx.text(at.x, at.y + (e.status === "weak" ? 30 : 70), `${STATUS_NAMES[e.status]} +${e.amount}`, {colour: "#d9b8ff", size: 28});
+                else
+                    fx.text(at.x + rand(40), at.y + 30, `${STATUS_ICONS[e.status]} ${e.amount > 0 ? "+" : ""}${e.amount}`, {colour: e.status === "poison" ? "#7ef0b4" : good ? "#ffe27a" : "#d9b8ff", size: 28});
 
                 if(e.card)
                     sound.combat.contact(CARDS[e.card].hero, (at.x / DW - .5) * 1.2, false);
@@ -923,6 +968,8 @@ export function openFight(app, b){
                     }
 
                 }
+                if(e.silence)
+                    fx.ring(at.x, at.y, 160, {colour: e.silence === "hush" ? "#7ef0b4" : "#d9b8ff", width: 4, life: e.windup});
                 if(e.attack) scene.foeWindup(e, late);
                 if(e.boss){
                     if(late < e.intro) sound.bossCut(e.boss, (e.intro - late) / app.profile.battleSpeed);

@@ -21,6 +21,7 @@ export const OVERHEAT = 10;
 const DRAW = 5;
 const ENERGY = 3;
 const BURN = 3;
+const DEBUFFS = ["weak", "vuln", "frail"];
 
 
 export function createBattle({hero, hp, maxHp, deck, charms = [], foes, seed, difficulty = 1}){
@@ -393,6 +394,11 @@ function zap(b, foe, amount, kind = "skill"){
         return;
 
     hurt(b, foe, zapDamage(foe, amount), kind);
+
+    // Only the heroine's own Skill counts. A killing blow or a phase
+    // change from this hit has priority over interrupting Silence.
+    if(foe.hp > 0 && foe.intent === "silence" && kind === HERO[b.hero.id].skill.id)
+        foe.intent = "hush";
 
 }
 
@@ -962,7 +968,7 @@ export function endPlayerTurn(b){
 
     }
 
-    for(const status of ["weak", "vuln", "frail"])
+    for(const status of DEBUFFS)
         tick(h, status);
 
     return over(b) ? [] : alive(b).map(f => f.key);
@@ -1068,6 +1074,10 @@ export function turnOutlook(b, act = null){
 
     const result = {hp: next.hero.hp, blocked, won: next.phase === "won"};
 
+    // Only promise the counter when it survives the pre-move Poison tick.
+    if(act && b.foes.some(f => f.intent === "silence") && next.events.some(e => e.silence === "hush"))
+        result.stoppedFrail = true;
+
     // Aiming can spend Block, free a slot or push the Archivist into
     // Revised Edition. Count the Pages that actually arrived in the copy.
     const archivist = act && b.foes.find(f => f.hp > 0 && f.intent === "index");
@@ -1106,7 +1116,7 @@ function doMove(b, foe, id){
     foe.history.push(id);
     foe.turns++;
     foe.intent = null;
-    emit(b, "act", {who: foe.key, foeId: foe.id, move: move.name, index,
+    emit(b, "act", {who: foe.key, foeId: foe.id, move: move.name, index, silence: move.silence ? id : null,
         attack: move.dmg !== undefined, boss: foe.boss && move.dmg !== undefined ? foe.id : null});
 
     if(move.dmg !== undefined){
@@ -1151,7 +1161,7 @@ function doMove(b, foe, id){
     if(move.ritual)
         addStatus(b, foe, "ritual", move.ritual);
 
-    for(const status of ["weak", "vuln", "frail"])
+    for(const status of DEBUFFS)
         if(move[status])
             addStatus(b, h, status, move[status]);
 
@@ -1326,8 +1336,18 @@ export function intentOf(b, foe){
     if(move.str || move.strAll || move.heal || move.ritual || move.thorns || move.summon)
         kinds.push("buff");
 
-    if(move.weak || move.vuln || move.frail || move.add)
+    const debuffs = DEBUFFS.filter(id => move[id]).map(id => ({id, turns: move[id]}));
+
+    if(debuffs.length || move.add){
+
         kinds.push("debuff");
+        info.debuffs = debuffs;
+        if(move.add)
+            info.gift = {id: move.add, count: move.n};
+        if(move.silence)
+            info.silence = foe.intent;
+
+    }
 
     return info;
 
