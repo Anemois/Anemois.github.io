@@ -2,7 +2,7 @@
 // Hourly compiler: pulls fresh matches from deadlock-api.com, updates the pro match database and
 // writes the snapshot the page reads.
 //
-//   node deadlock/compile.mjs            # writes deadlock/data/snapshot.json and deadlock/data/pro/
+//   node deadlock/compile.mjs            # writes deadlock/data/snapshot.json, pro/ and samples/
 //   node deadlock/compile.mjs --out DIR  # writes them somewhere else
 //
 // GitHub Actions runs this every hour (.github/workflows/deadlock-data.yml) and keeps both on
@@ -19,6 +19,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeClient, buildSnapshot } from "./core.js";
 import { loadStore, saveStore } from "./store.js";
+import { updateSamples } from "./samples.js";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const argOut = process.argv.indexOf("--out");
@@ -50,5 +51,8 @@ const snap = await buildSnapshot({
 
 const saved = await saveStore(outDir, db, store);
 await writeJsonAtomic(join(outDir, "snapshot.json"), snap);
+// a few whole matches for checking the match analysis offline (dev/deadlock/real.mjs)
+const samples = await updateSamples(api, db, outDir, { log });
+log(`Samples: ${samples.kept} kept${samples.added ? `, added ${samples.added}` : ""}`);
 log(`Pro store: ${saved.weeks} weeks, ${saved.written} rewritten, ${saved.removed} dropped, ${Math.round(saved.bytes / 1024)} KB`);
 log(`Done: ${snap.db.added} new pro matches, ${snap.db.total} in the database, ${snap.api_calls} API calls, ${snap.took_s}s`);

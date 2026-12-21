@@ -42,11 +42,13 @@ export const LANES = { 1: "Yellow", 4: "Blue", 6: "Green" };
 export const rankName = (badge) => (badge ? `${RANKS[Math.floor(badge / 10)] || "Rank"} ${badge % 10 || ""}`.trim() : "Unranked");
 
 
+// The rank badge picture; no alt text, because the rank's name always stands next to it, and gone
+// if it fails to load (a broken-picture box would sit over the score).
 export function rankImg(badge, cls = "rank") {
 
     if(!(badge >= 11))
         return "";
-    return img(`https://api.deadlock-api.com/v1/assets/ranks/${Math.floor(badge / 10)}/${badge % 10 || 1}/image?format=webp`, rankName(badge), cls);
+    return img(`https://api.deadlock-api.com/v1/assets/ranks/${Math.floor(badge / 10)}/${badge % 10 || 1}/image?format=webp`, "", cls).replace("<img ", `<img onerror="this.remove()" `);
 
 }
 

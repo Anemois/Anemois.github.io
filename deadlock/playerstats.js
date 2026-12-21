@@ -1,6 +1,7 @@
 // The numbers behind a player's page: per-game scores against typical players of the same hero,
 // percentiles, lobby places, lanes, deaths and souls. Plain functions of the loaded data, no DOM,
 // so the smoke test can call them directly.
+import { spikeTimes } from "./core.js";
 
 export const LANE_END = 540; // 9:00, when deadlock-api's own tracker reads lane results
 
@@ -65,6 +66,50 @@ export function scoreGame(r, dists, { aim = true } = {}) {
 
     }
     return { score: weight ? sum / weight : null, parts };
+
+}
+
+
+// One match's metadata player as the detail row scoreGame reads: the totals from the player and
+// the rest from the last stats sample (the API's max_* fields are that sample's values).
+export function rowOfMeta(p, dur) {
+
+    const s = (p.stats || []).reduce((a, b) => ((b.time_stamp_s || 0) >= (a?.time_stamp_s || 0) ? b : a), null) || {};
+    return {
+        hero_id: p.hero_id, duration_s: dur,
+        kills: p.kills ?? s.kills ?? 0, deaths: p.deaths ?? s.deaths ?? 0, assists: p.assists ?? s.assists ?? 0,
+        net_worth: p.net_worth ?? s.net_worth ?? 0, last_hits: p.last_hits ?? s.creep_kills ?? 0,
+        max_player_damage: s.player_damage, max_boss_damage: s.boss_damage, max_player_healing: s.player_healing,
+        max_shots_hit: s.shots_hit, max_shots_missed: s.shots_missed,
+        max_hero_bullets_hit: s.hero_bullets_hit, max_hero_bullets_hit_crit: s.hero_bullets_hit_crit,
+    };
+
+}
+
+
+// Every player of one match scored against typical players of their hero (dists: by hero, at the
+// match's rank), and placed 1 to 12 in the lobby by that score. Aim counts only when the samples
+// carry shots, so a missing field doesn't sink a score. Players with no score get no place.
+// Returns {[player_slot]: {score, parts, place}}.
+export function matchScores(players, dists, dur) {
+
+    if(!dists)
+        return {};
+    const aim = players.every((p) => (p.stats || []).some((s) => s.shots_hit != null));
+    const out = {};
+    for(const p of players) {
+
+        const g = scoreGame(rowOfMeta(p, dur), dists, { aim });
+        // the typical player's value next to each stat, for the page
+        for(const M of METRICS)
+            if(g.parts[M.k])
+                g.parts[M.k].typical = dists[p.hero_id]?.[M.metric]?.percentile50 ?? null;
+        out[p.player_slot] = { ...g, place: null };
+
+    }
+    const ranked = players.filter((p) => out[p.player_slot].score != null).sort((a, b) => out[b.player_slot].score - out[a.player_slot].score);
+    ranked.forEach((p, i) => (out[p.player_slot].place = i + 1));
+    return out;
 
 }
 
@@ -340,7 +385,7 @@ export function deathsAndSwings(A, typicalItemTime) {
     for(const x of g)
         for(const u of x.r.upgrades || []) {
 
-            const t = typicalItemTime(x.r.hero_id, u.item_id);
+            const t = typicalItemTime(x.r.hero_id, u.item_id, x.r.average_badge);
             if(t && u.game_time_s && u.game_time_s > 300)
                 diffs.push(u.game_time_s - t);
 
@@ -380,6 +425,82 @@ export function economy(A) {
         // biggest first, "Other" always last
         sources: Object.entries(sums).map(([k, v]) => ({ k, perGame: v / n, share: total ? v / total : 0 })).filter((x) => x.perGame > 0)
             .sort((a, b) => (a.k === "Other") - (b.k === "Other") || b.perGame - a.perGame),
+    };
+
+}
+
+
+// ------------------------------------------------------------ builds
+
+export const BUILD_MIN_SHARE = 0.25; // an item is part of the player's build when a quarter of their games on the hero buy it
+export const BUILD_EVEN_S = 60; // buy times within a minute of the baseline count as on time (sell times are missing, see spikeTimes)
+const midOf = (a) => {
+
+    if(!a.length)
+        return null;
+    const s = a.slice().sort((x, y) => x - y), m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+
+};
+
+
+// What a player buys on one hero, from their detail rows on it (upgrades with buy times):
+//   items   bought in a quarter of the games or more, in the order they usually come: share of
+//           games, their median buy time, and the typical time at each game's own rank (timeAt
+//           per game, so a mix of ranks is judged fairly), with the typical share of games (share)
+//   spikes  median time to 4.8k souls in each shop category, as the pro builds count it
+//   missing items most pros on the hero buy (proPath) that the player buys in under a fifth of games
+// assets is the snapshot's assets; only shop items in it count (ability points are not items).
+export function heroBuild(rows, { assets, timeAt = () => null, share = () => null, proPath = [] } = {}) {
+
+    const n = rows.length;
+    const per = {};
+    const reach = { weapon: [], vitality: [], spirit: [] };
+    for(const r of rows) {
+
+        const first = new Map();
+        for(const u of r.upgrades || []) {
+
+            const it = assets.items[u.item_id];
+            if(!it || !(it.cost > 0) || u.game_time_s == null)
+                continue;
+            if(!first.has(u.item_id) || u.game_time_s < first.get(u.item_id))
+                first.set(u.item_id, u.game_time_s);
+
+        }
+        for(const [id, t] of first) {
+
+            const s = (per[id] ||= { item_id: id, games: 0, times: [], typical: [] });
+            s.games++;
+            s.times.push(t);
+            const ty = timeAt(id, r.average_badge);
+            if(ty)
+                s.typical.push(ty);
+
+        }
+        const sp = spikeTimes([...first].map(([id, t]) => [id, t]), assets);
+        for(const k of Object.keys(reach))
+            if(sp[k] != null)
+                reach[k].push(sp[k]);
+
+    }
+    const items = Object.values(per)
+        .filter((s) => s.games >= 2 && s.games / n >= BUILD_MIN_SHARE)
+        .map((s) => {
+
+            const time = midOf(s.times);
+            // the baseline only when it is known for most of the games that bought the item
+            const typical = s.typical.length >= s.games / 2 ? midOf(s.typical) : null;
+            return { item_id: s.item_id, games: s.games, share: s.games / n, typicalShare: share(s.item_id), time, typical, diff: typical != null ? time - typical : null };
+
+        })
+        .sort((a, b) => a.time - b.time);
+    const mine = (id) => (per[id]?.games || 0) / (n || 1);
+    return {
+        games: n, wins: rows.filter((r) => r.won).length, items,
+        // the same 30% rule as the pro builds: a category most games never reach has no spike
+        spikes: Object.fromEntries(Object.entries(reach).map(([k, ts]) => [k, ts.length >= n * 0.3 ? midOf(ts) : null])),
+        missing: n >= 5 ? proPath.filter((p) => mine(p.item_id) < 0.2).slice(0, 4) : [],
     };
 
 }

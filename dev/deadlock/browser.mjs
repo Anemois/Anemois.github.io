@@ -1,0 +1,302 @@
+// The Deadlock pages in a real headless browser, at phone to desktop widths (a minute):
+//   1. starts the fake API (mock-api.mjs) and compiles a snapshot from it,
+//   2. serves the site on 127.0.0.1 and opens every view with ?api= and ?data= pointing at the fakes
+//      (nothing leaves this computer: other hosts, like the wiki's pictures, are blocked),
+//   3. fails when a page scrolls sideways, leaves something sticking out of the screen, breaks a
+//      table row, has text too faint to read, shows undefined/NaN, or logs an error; saves a
+//      picture of each page per width.
+//
+//   node dev/deadlock/browser.mjs                 every page at 390, 768, 1024 and 1440 px
+//   node dev/deadlock/browser.mjs match player    only pages whose name contains one of these
+//   SHOTS=/some/dir node dev/deadlock/browser.mjs  where the pictures go (default /tmp/deadlock-shots)
+//
+// Needs Playwright with Chromium (`npm i -D playwright` then `npx playwright install chromium`),
+// or playwright-core plus @sparticuz/chromium in the folder named by PLAYWRIGHT_DIR.
+
+import {spawn, spawnSync} from "node:child_process";
+import {createRequire} from "node:module";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const site = path.resolve(here, "../..");
+const shots = process.env.SHOTS || path.join(os.tmpdir(), "deadlock-shots");
+const WIDTHS = [390, 768, 1024, 1440];
+const PLAYER = "1049966963";
+let failed = 0;
+const fail = (msg) => {
+
+    console.error("FAIL:", msg);
+    failed++;
+
+};
+
+
+// Playwright from the usual places, or playwright-core with a packaged Chromium
+async function launch() {
+
+    const dirs = [process.env.PLAYWRIGHT_DIR, site, process.cwd()].filter(Boolean);
+    for(const dir of dirs) {
+
+        const need = createRequire(path.join(dir, "noop.js"));
+        try {
+
+            const pw = need("playwright");
+            return await pw.chromium.launch();
+
+        }
+        catch { /* next */ }
+        try {
+
+            const core = need("playwright-core");
+            const packed = need("@sparticuz/chromium");
+            const chromium = packed.default ?? packed;
+            return await core.chromium.launch({executablePath: await chromium.executablePath(), args: chromium.args, headless: true});
+
+        }
+        catch { /* next */ }
+
+    }
+    throw new Error("no Playwright here: install playwright, or set PLAYWRIGHT_DIR to a folder with playwright-core and @sparticuz/chromium");
+
+}
+
+
+// the site folder plus the compiled snapshot at /__data/snapshot.json
+function serveSite(dataDir) {
+
+    const TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp"};
+    const server = http.createServer((req, res) => {
+
+        const url = new URL(req.url, "http://x");
+        const name = decodeURIComponent(url.pathname);
+        const file = name.startsWith("/__data/") ? path.join(dataDir, name.slice(8)) : path.join(site, name);
+        if(!file.startsWith(site) && !file.startsWith(dataDir))
+            return res.writeHead(403).end();
+        fs.readFile(file, (err, body) => {
+
+            if(err)
+                return res.writeHead(404).end();
+            res.writeHead(200, {"content-type": TYPES[path.extname(file)] || "application/octet-stream"}).end(body);
+
+        });
+
+    });
+    return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
+
+}
+
+
+// text too faint to read against what is behind it (contrast below 2:1), e.g. dark text left on a
+// tab that lost its fill; skips text over pictures and gradients, where the colour behind is unknown
+function faintText() {
+
+    const lum = (c) => {
+
+        const v = c.match(/[\d.]+/g).map(Number);
+        const [r, g, b] = v.slice(0, 3).map((x) => {
+
+            x /= 255;
+            return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+
+        });
+        return {l: 0.2126 * r + 0.7152 * g + 0.0722 * b, a: v[3] ?? 1};
+
+    };
+    const out = [];
+    for(const el of document.querySelectorAll("#view *")) {
+
+        const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+        const s = getComputedStyle(el);
+        if(!own || el instanceof SVGElement || s.visibility === "hidden" || Number(s.opacity) < 0.5 || !el.getClientRects().length)
+            continue;
+        let behind = null;
+        for(let p = el; p; p = p.parentElement) {
+
+            const ps = getComputedStyle(p);
+            if(ps.backgroundImage !== "none")
+                break;
+            if(lum(ps.backgroundColor).a > 0.5) {
+
+                behind = ps.backgroundColor;
+                break;
+
+            }
+
+        }
+        if(!behind)
+            continue;
+        const [a, b] = [lum(s.color).l, lum(behind).l].sort((x, y) => y - x);
+        const ratio = (a + 0.05) / (b + 0.05);
+        if(ratio < 2)
+            out.push(`"${el.textContent.trim().slice(0, 30)}" ${ratio.toFixed(1)}:1`);
+
+    }
+    return out.slice(0, 5);
+
+}
+
+
+// what sticks out past the right edge of the screen, outside anything that scrolls on its own
+function overflowReport() {
+
+    const W = document.documentElement.clientWidth;
+    const out = [];
+    const scrolls = (el) => {
+
+        for(let p = el.parentElement; p; p = p.parentElement) {
+
+            const s = getComputedStyle(p);
+            if(/(auto|scroll|hidden|clip)/.test(s.overflowX) && p !== document.body && p !== document.documentElement)
+                return true;
+
+        }
+        return false;
+
+    };
+    for(const el of document.querySelectorAll("#view *")) {
+
+        const r = el.getBoundingClientRect();
+        if(!r.width || r.right <= W + 1 || scrolls(el))
+            continue;
+        if(getComputedStyle(el).position === "fixed" || el.closest("[hidden]"))
+            continue;
+        out.push(`${el.tagName.toLowerCase()}.${[...el.classList].join(".")} right ${Math.round(r.right)} > ${W}`);
+
+    }
+    return {page: document.documentElement.scrollWidth - W, out: out.slice(0, 5)};
+
+}
+
+
+const mockPort = 8890 + Math.floor(Math.random() * 100);
+const mock = spawn(process.execPath, [path.join(here, "mock-api.mjs"), String(mockPort)], {stdio: "ignore"});
+await new Promise((r) => setTimeout(r, 500));
+const data = fs.mkdtempSync(path.join(os.tmpdir(), "deadlock-data-"));
+let server = null;
+let browser = null;
+
+try {
+
+    const env = {...process.env, DEADLOCK_API: `http://127.0.0.1:${mockPort}`, DEADLOCK_WIKI: `http://127.0.0.1:${mockPort}/api.php`, PRO_DAYS: "60", BACKFILL_DAYS: "60", NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1"};
+    const r = spawnSync(process.execPath, [path.join(site, "deadlock/compile.mjs"), "--out", data], {env, encoding: "utf8"});
+    if(r.status !== 0)
+        throw new Error("compile failed: " + r.stderr);
+    const snap = JSON.parse(fs.readFileSync(path.join(data, "snapshot.json"), "utf8"));
+    const matchId = snap.pro?.recent?.[0]?.id ?? snap.pro?.recent?.[0]?.match_id;
+
+    server = await serveSite(data);
+    const base = `http://127.0.0.1:${server.address().port}/deadlock/index.html?api=${encodeURIComponent(`http://127.0.0.1:${mockPort}`)}&data=/__data/snapshot.json`;
+    const pages = {
+        home: "#/", heroes: "#/heroes", "hero": "#/hero/test-hero-3", items: "#/items", item: "#/item/test-item-2", pro: "#/pro",
+        matches: "#/matches", match: `#/match/${matchId}`, "match-player": `#/match/${matchId}?p=${PLAYER}`,
+        // the other tabs of the match page
+        "match-mistakes-tab": `#/match/${matchId}?tab=mistakes&p=${PLAYER}`, "match-time": `#/match/${matchId}?tab=time`, "match-deaths": `#/match/${matchId}?tab=deaths`,
+        // the economy tab, with and without a player chosen (their line, lane opponents, buy times)
+        "match-economy": `#/match/${matchId}?tab=souls`, "match-econ-player": `#/match/${matchId}?tab=souls&p=${PLAYER}`,
+        // a scoreboard row opened: build order, souls by source and the score's stat bars
+        "match-row": {hash: `#/match/${matchId}`, click: "tr.prow"},
+        // a mistakes row opened: the fake match 110000002 has a hero away from a fight their team lost
+        "match-mistakes": {hash: "#/match/110000002?tab=mistakes", click: "details.mist:has-text(\"Away from\") > summary"},
+        // "What decided it" alone, to look at its notes at each width
+        "match-decided": {hash: "#/match/110000002", shot: "section.decided"},
+        // what killed them, and a mistakes row with the resist check opened (its suggested items)
+        "match-killed": {hash: "#/match/110000002?tab=deaths", shot: "section.killedby"},
+        "match-resist": {hash: "#/match/110000002?tab=mistakes", click: "details.mist:has-text(\"resist against\") > summary"},
+        "match-cc": {hash: "#/match/110000002?tab=mistakes", click: "details.mist:has-text(\"Stunned or rooted\") > summary"},
+        // the deaths map with a player picked and one stretch of the game chosen
+        "match-map": {hash: `#/match/${matchId}?tab=deaths&p=${PLAYER}&dm=late`, shot: "section.deathmap"}, players: "#/players",
+        player: `#/player/${PLAYER}`, "player-heroes": `#/player/${PLAYER}?tab=heroes`, "player-performance": `#/player/${PLAYER}?tab=performance`,
+        "player-laning": `#/player/${PLAYER}?tab=laning`, "player-analysis": `#/player/${PLAYER}?tab=analysis`, "player-economy": `#/player/${PLAYER}?tab=souls`, "player-builds": `#/player/${PLAYER}?tab=builds`,
+        leaderboard: "#/leaderboard", patches: "#/patches",
+    };
+    const only = process.argv.slice(2);
+    const chosen = Object.entries(pages).filter(([name]) => !only.length || only.some((o) => name.includes(o)));
+
+    fs.mkdirSync(shots, {recursive: true});
+    browser = await launch();
+    for(const width of WIDTHS) {
+
+        const tab = await browser.newPage({viewport: {width, height: 900}});
+        const errors = [];
+        tab.on("pageerror", (e) => errors.push(e.message));
+        tab.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
+        // offline: only this computer is reachable
+        await tab.route("**/*", (route) => /^https?:\/\/127\.0\.0\.1[:/]/.test(route.request().url()) ? route.continue() : route.abort());
+        await tab.goto(base + "#/");
+        await tab.waitForFunction(() => document.querySelector("#view")?.children.length && !document.querySelector("#view.loading"), null, {timeout: 30000});
+        for(const [name, spec] of chosen) {
+
+            const hash = typeof spec === "string" ? spec : spec.hash;
+            errors.length = 0;
+            await tab.evaluate((h) => { location.hash = h; }, hash);
+            await tab.waitForTimeout(150);
+            try {
+
+                await tab.waitForFunction(() => !document.querySelector("#view.loading"), null, {timeout: 30000});
+
+            }
+            catch {
+
+                fail(`${name} @${width}: still loading after 30 s`);
+
+            }
+            await tab.waitForTimeout(250);
+            if(spec.click) {
+
+                await tab.click(spec.click);
+                await tab.waitForTimeout(200);
+                // the opened part on its own, to look at without scrolling the whole page
+                const open = tab.locator(spec.click).first().locator("xpath=..");
+                await open.screenshot({path: path.join(shots, `${name}-${width}-open.png`)}).catch(() => {});
+
+            }
+            if(spec.shot)
+                await tab.locator(spec.shot).first().screenshot({path: path.join(shots, `${name}-${width}-open.png`)}).catch((e) => fail(`${name} @${width}: ${spec.shot} not on the page (${e.message.split("\n")[0]})`));
+            const text = await tab.evaluate(() => document.querySelector("#view").innerText);
+            if(/undefined|NaN|\[object Object\]/.test(text))
+                fail(`${name} @${width}: shows undefined, NaN or an object`);
+            if(/Something went wrong/.test(text))
+                fail(`${name} @${width}: the page failed`);
+            const o = await tab.evaluate(overflowReport);
+            if(o.page > 1 || o.out.length)
+                fail(`${name} @${width}: ${o.page > 1 ? `page scrolls sideways by ${o.page}px; ` : ""}${o.out.join("; ")}`);
+            // a table row styled as something else (two components sharing a class name) breaks the table
+            const rows = await tab.evaluate(() => [...document.querySelectorAll("#view tr")].filter((tr) => !["table-row", "none"].includes(getComputedStyle(tr).display)).length);
+            if(rows)
+                fail(`${name} @${width}: ${rows} table rows are not drawn as table rows`);
+            // a page's tab row stays on one line (a wrapped row reads as two rows of tabs)
+            const wrapped = await tab.evaluate(() => [...document.querySelectorAll("#view nav.dl-tabs.ptabs")].filter((n) => new Set([...n.querySelectorAll("a")].map((a) => a.offsetTop)).size > 1).length);
+            if(wrapped)
+                fail(`${name} @${width}: a tab row wraps onto a second line`);
+            const faint = await tab.evaluate(faintText);
+            if(faint.length)
+                fail(`${name} @${width}: text hard to read: ${faint.join("; ")}`);
+            for(const e of errors)
+                fail(`${name} @${width}: ${e}`);
+            await tab.screenshot({path: path.join(shots, `${name}-${width}.png`), fullPage: true});
+
+        }
+        await tab.close();
+
+    }
+    console.log(`deadlock browser: ${failed ? failed + " problems" : "ok"} (${chosen.length} pages x ${WIDTHS.length} widths, pictures in ${shots})`);
+
+}
+catch(e) {
+
+    fail(e.stack || e.message);
+
+}
+finally {
+
+    await browser?.close();
+    server?.close();
+    mock.kill();
+    fs.rmSync(data, {recursive: true, force: true});
+    process.exitCode = failed ? 1 : 0;
+
+}

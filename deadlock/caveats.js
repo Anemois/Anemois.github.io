@@ -94,6 +94,78 @@ export const HELP = {
         text: "Each shop category gives a big stat step once you hold 4,800 souls of its items (weapon damage, health, or spirit power). The times are when pros usually reach that, and when their first 6,400-soul item lands.",
         instead: "Fight around these moments, and expect the enemy carry to do the same.",
     },
+    turn: {
+        title: "Turning point",
+        text: "The stretch between two soul samples (usually 3 minutes apart, or two of them) where the winning team gained the most souls on the other. Kills there are grouped into fights: deaths no more than 20 seconds apart. A fight is won by the side that lost two fewer heroes, and turned into an objective when the winners take one within 90 seconds. A lead counts as unused when a team stayed 4,000 or more souls ahead, and at least 5% of the other team's souls, for 5 minutes and took no objective. The share matters late: the game's comeback souls grow with the gap in percent, and in 8,600 recent pro matches the typical winner ended 23k to 45k ahead (by game length), so a 4k gap at 35 minutes is under 2% of a team's souls. With positions in the match data, a hero counts as in a fight when they died in it, landed one of its kills, or stood within 60 m of one of its deaths as it happened. A team is noted for fights taken short when it lost two or more fights after 9:00 with fewer heroes there than the enemy, at least half of the fights it lost then, leaving out fights it traded for an objective. A Rejuvenator counts as unused when no structure fell to the team that took it within its 3 minutes and the half minute after (Possible when that team was behind): the Urn and the Rift aren't in the match data, so time spent on them can't be seen.",
+        instead: "Sure means the stretch holds almost half of the winner's whole gain; Possible means the game was won in many small steps.",
+    },
+    mistakes: {
+        title: "How mistakes are costed",
+        list: [
+            "A death costs the souls it dropped plus the souls the lobby's typical player earned while this one was dead (respawn time from the match, or the wiki's respawn table).",
+            "Deaths in fights your side won, or traded evenly, are not counted. Picked off means no other hero died within 20 seconds. When the match has positions, alone means no living teammate was within 40 m (39.37 map units to the metre), close enough to join or trade. A pick is also marked when it came on the enemy's half of the map (past the line halfway between the bases) while your team was at least 4,000 souls and 5% behind.",
+            "Lane: souls at 9:00 against the enemy heroes in the same lane.",
+            "Farm: souls a minute against the typical player of the same hero at this rank and against your own team's median, whichever is lower, minus what deaths already explain, so nothing is counted twice.",
+            "A structure that fell while you were dead shows what it gave the enemy team (Guardian 1,375, Walker 3,675, Base Guardian 1,000, Shrine 2,000, from the Deadlock wiki); that is the team's loss and is not added to yours.",
+            "Item timing compares big items (3,000 souls and up) with their average buy time on that hero in ranked games of the same rank group (all ranks when the rank is unknown, and in street brawl); it has no soul cost of its own.",
+            "Objectives: in games of 20 minutes and more, damage on structures and the Mid Boss under 40% of your teammates' median (when they did 4,000 or more) and, when typical players of the hero are known, in their bottom 20%. It has no soul cost.",
+            "Away from a fight: your team lost two or more heroes in a fight after 9:00 and took no objective around it, while you were alive, back for 20 seconds or more, not fighting heroes elsewhere, and never within 60 m of any of its deaths when it happened. The count on each side is the heroes who died in the fight, landed one of its kills, or stood within 60 m of one of its deaths. Needs the match's positions; it has no soul cost.",
+            "Positions come from each hero's path, lined up with that hero's own deaths (health drops to 0 just after each one), since a path doesn't always start at 0:00 or keep exact time. A path whose deaths don't line up gives no positions, and nothing on this page is read from it.",
+            "A player who left the match is not judged on farm, items or being away, and stays out of the team's medians; fights their team lost a hero short after they left are not counted as grouping mistakes.",
+            "Unspent: at a death that counted, the souls held a minute earlier, minus every item owned at the death and the souls the death dropped, were already enough for the next item bought (1,600 souls and up). The souls aren't lost, so it has no soul cost.",
+            "Stunned or rooted: three or more deaths after 9:00, and by the last of two or more of them enemy heroes had stunned, slept, tethered or rooted you for 20 seconds or more and at least 1.5 times the lobby's median at the same moment, with no Debuff Reducer, Dispel Magic or Unstoppable bought before them. The match data records crowd control in samples minutes apart, so it can't say which deaths it caused: it is Possible and has no soul cost.",
+            "Resist: three or more deaths after 9:00, and at least 60% of the enemy heroes' damage in the moments before two or more of them came from guns (or from abilities), with no item giving 12% or more bullet (or spirit) resist on its own bought before them. Abilities mostly deal spirit damage, not always, and an item might not have saved those deaths, so it is Possible and has no soul cost.",
+        ],
+    },
+    killedby: {
+        title: "What killed them",
+        text: "For each hero, the damage taken in the moments before each of their deaths over the whole game (about 40 seconds before each, as the match data records it), split by where it came from: enemy guns, abilities, melee, items and other effects, and troopers, structures and other units. Rejuvenator revives count as deaths here. On the right, the enemy hero who did the most of it and their share, and the seconds enemy heroes kept the hero stunned, asleep, tethered or rooted over the whole game (slows and silences not counted; two effects at once count twice).",
+        instead: "Resist answers the kind that keeps killing you: bullet resist against guns, spirit resist against abilities, most of which deal spirit damage. Against a lot of stuns and roots, Debuff Reducer shortens them and Unstoppable, used before they land, stops them.",
+    },
+    econ: {
+        title: "Souls over the game",
+        text: "Each hero's net worth at every stats sample of the match, in the team's colour. Net worth is everything earned less what deaths dropped, spent or not, so a line that flattens is a hero who stopped earning or kept dying. With a player chosen, their line is drawn over the rest, their lane opponents dashed, the items they bought at 3,200 souls or more are dots at the time of buying, and their deaths are crosses.",
+        instead: "A line that falls behind the lane opponents' before 9:00 is a lane lost; one that falls behind later is farm or deaths, which the Mistakes tab costs out.",
+    },
+    econrate: {
+        title: "Souls a minute",
+        text: "Net worth gained in each stretch, per minute, read in a straight line between the samples around the stretch's ends. The small number is the place in the lobby in that stretch; the top three are green and the bottom three red. A player who left the match has no number for the stretches after they left. Supports and heroes who fight a lot earn less by design, so compare players of the same role, and a hero who died often earns less in the stretch after.",
+    },
+    buytimes: {
+        title: "Buy times",
+        text: "Each item the player bought, in order, against the hero's usual buy time: the average time players of this hero at this match's rank buy that item, among those who buy it. A buy at least a minute and a tenth of the usual time away from it is marked earlier (green) or later (red). Usual times are kept for items of 3,000 souls and up that enough players of the hero buy, so cheaper and rare items show a dash.",
+        instead: "A late buy is not always a mistake: a situational item bought when it became needed is right. Late core items with souls already in hand are what the Mistakes tab flags.",
+    },
+    timeuse: {
+        title: "Where the time went",
+        text: "From 10:00 to the end, what each hero was doing at every moment the match's paths record: hitting enemy troopers or structures, hitting neutrals (camps, Sinner's Sacrifice, the Mid Boss), fighting heroes, out of combat, or dead. Out of combat covers walking, ziplines and waiting, so some of it is always needed. The number is the farming share (the first two parts) and the tick on each bar is the lobby's median. Supports and heroes who fight a lot farm less by design: compare with the same role.",
+        instead: "When a player farmed less than the team, the mistakes list says whether the time was short or the time was there and the pace was slow.",
+    },
+    deathmap: {
+        title: "Where heroes died",
+        text: "Each death at the spot the match data records for it (the hero's own path at that moment when a death has no spot), in the colour of the team that lost the hero. The shaded ground is everywhere a living hero stood in this match, darker where heroes spent more time, so the lanes and jungle routes draw themselves. The map is turned so each team's base, where its heroes stood at 0:00, is at its own end, and the dashed line is halfway between them. A ring is a hero who died alone: no other hero died within 20 seconds. With a player picked, their deaths show their time and a line from where the killer stood.",
+        instead: "Read the enemy's half with the souls lead: ahead, playing and farming on their side is the plan (Deathy's macro guide), while behind, deaths there are the overextension the leading team punishes. A ring past the middle line is a hero caught alone on their side; Shotty and Metro advise against farming the enemy's jungle while their heroes are missing from the map.",
+    },
+    objnums: {
+        title: "Heroes up when it fell",
+        text: "Each objective in order, coloured by the team that took it, with the heroes alive on each side at that moment (taker first), from each death's time and respawn length. Green marks two or more up, red a team that took it while outnumbered.",
+        instead: "Pro guides push Walkers and take the Mid Boss after a won fight, two or more heroes up, and contest the enemy's Mid Boss unless outnumbered (Metro and Deathy, macro guides).",
+    },
+    repeat: {
+        title: "Mistakes that repeat",
+        text: "The match analysis run over your newest games that have every player's timeline: how many games each kind of mistake shows up in, and the souls a game it cost. These games have no objective data and no record of souls dropped, so deaths before an objective don't appear here and the costs count only the farm missed while dead or behind.",
+        instead: "The date on each row is the game where that mistake cost the most; it leads to that match's full analysis.",
+    },
+    builds: {
+        title: "Item times",
+        text: "Your median buy time on this hero, from the games that bought the item. Your rank: the average buy time of the same item on the same hero in the rank group of each of your games (big items, 3,000 souls and up), or all ranks for cheaper items. Pros: Eternus 6 and Deadlock Night Shift players this week. Within a minute counts as on time. Players who are ahead buy sooner, so a late item is often a sign of a slow game rather than its cause.",
+        instead: "The 4.8k times are when your items in one shop category first add up to 4,800 souls, the big stat step. Sell times aren't in your match history, so they can read about 15 seconds sooner than the pros' times on average.",
+    },
+    mscore: {
+        title: "Score",
+        text: "Each player's game against typical players of the same hero at this match's rank (street brawl: street brawl players of all ranks), from the same stats and weights as the player page: damage, kills and assists, deaths, souls and last hits a minute, objective damage, healing and aim. 50 is the typical player; the small number is the place in this lobby by score, and the star marks the best.",
+        instead: "A support or frontline hero is measured against others on that hero, so low damage on a healer isn't held against them. The score reads the totals only: the match analysis above says what the souls were lost to.",
+    },
     vsavg: {
         title: "\u201cvs avg\u201d",
         text: "Each number compares with the average player on the same heroes at the same rank this week, so a hard hero or a high rank doesn't make the player look worse.",

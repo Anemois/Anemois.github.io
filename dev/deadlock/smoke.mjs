@@ -44,6 +44,30 @@ try {
         const store = r.stdout.match(/Pro store: (\d+) weeks, (\d+) rewritten/);
         if(!store || Number(store[1]) < 8 || (run === "second" && Number(store[2]) > 2))
             fail(`pro store: ${store?.[0] || "no summary"} (expected 8+ weeks, at most 2 rewritten on the hourly run)`);
+        // sample matches: the first run adds one, the hourly run keeps it and adds none
+        const samples = r.stdout.match(/Samples: (\d+) kept(, added (\d+))?/);
+        if(!samples || samples[1] !== "1" || (run === "first") !== !!samples[3])
+            fail(`samples: ${samples?.[0] || "no summary"} (expected one added on the first run, none on the second)`);
+
+    }
+    // the sample file is the whole metadata, and the index lists it
+    {
+
+        const {gunzipSync} = await import("node:zlib");
+        const index = JSON.parse(fs.readFileSync(path.join(out, "samples", "index.json"), "utf8"));
+        const one = index.matches?.[0];
+        const meta = one && JSON.parse(gunzipSync(fs.readFileSync(path.join(out, "samples", one.file))).toString("utf8"));
+        if(!meta?.match_info?.players?.length || meta.match_info.match_id !== one.id)
+            fail("samples: the stored file is not the match's metadata");
+        // the fake match's last path starts 30 s late: lined up with that hero's deaths, the rest stay on time
+        const {tracksOf} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+        const who = meta.match_info.players.map((p) => ({player_slot: p.player_slot, deaths: (p.death_details || []).map((d) => ({t: d.game_time_s}))}));
+        const tr = tracksOf(meta.match_info.match_paths, who);
+        const last = tr.get(12), lastDeaths = who.find((p) => p.player_slot === 12).deaths.length;
+        if(lastDeaths >= 3 ? last.shift !== -6 || !last.ok || last.matched !== lastDeaths : last.ok && lastDeaths >= 2)
+            fail(`paths: the late path is not lined up with its deaths ${JSON.stringify({...last, path: undefined})}, ${lastDeaths} deaths`);
+        if([...tr].some(([slot, k]) => slot !== 12 && k.deaths && (!k.nominal || k.matched !== k.deaths)))
+            fail("paths: a path on time was moved");
 
     }
 
@@ -86,6 +110,20 @@ try {
         fail("per-hero items, match length, trend or latest patch missing");
     if(!snap.pro.recent[0].teams[0][0].nw)
         fail("the pro match feed has no souls");
+    // big item timings by rank: Eternus lobbies (the fake API makes them 3 min sooner) are used for
+    // an Eternus match, all ranks when the match has no badge, and only items of 3,000+ souls are kept
+    {
+
+        const {itemTimeAt} = await import(pathToFileURL(path.join(site, "deadlock/core.js")));
+        const [hero, list] = Object.entries(G.item_times?.eternus || {})[0] || [];
+        const item = list?.[0]?.[0];
+        const all = item && itemTimeAt(G, hero, item, null), ete = item && itemTimeAt(G, hero, item, 114);
+        if(!item || all - ete !== 180)
+            fail(`item timings by rank: ${item ? `all ${all}, Eternus ${ete}` : "none in the snapshot"}`);
+        if(Object.values(G.item_times).some((t) => Object.values(t).flat().some(([id]) => !((snap.assets.items[id]?.cost || 0) >= 3000))))
+            fail("item timings by rank keep items under 3,000 souls");
+
+    }
     // older pro matches: the database reaches back past 30 days, with weekly picks
     if(!snap.pro.ranges?.["30"]?.cohorts?.pro?.heroes?.length || (snap.pro.weeks?.starts?.length || 0) < 5)
         fail("no 30-day pro tables or weekly picks from the older matches");
@@ -145,23 +183,567 @@ try {
     expect(matchId, "matches: rows do not open a match");
     expect(count((await page("#/matches?feed=top")).html, /class="mrow"/g) >= 5, "matches: the live Eternus feed is empty");
 
-    const match = (await page("#/match/" + matchId)).html;
+    // the match page is in tabs: Overview (decided, souls lead, scoreboard, lanes, objectives),
+    // Mistakes, Time and Deaths (what killed them, where heroes died); each tab draws only its own cards
+    const overview = (await page("#/match/" + matchId)).html;
+    const tabHtml = {};
+    for(const k of ["mistakes", "time", "deaths"])
+        tabHtml[k] = (await page(`#/match/${matchId}?tab=${k}`)).html;
+    expect(/<nav class="dl-tabs ptabs mtabs">/.test(overview) && /href="#\/match\/\d+\?tab=mistakes">Mistakes <small>\d+<\/small>/.test(overview) && /href="#\/match\/\d+\?tab=deaths">Deaths <small>\d+<\/small>/.test(overview) && /href="#\/match\/\d+\?tab=time">Time</.test(overview), "match: no tabs, or a tab without its count");
+    expect(/class="on" aria-current="true">Overview/.test(overview) && /class="on" aria-current="true">Mistakes/.test(tabHtml.mistakes) && /class="on" aria-current="true">Deaths/.test(tabHtml.deaths), "match: the open tab is not marked");
+    expect(/What decided it/.test(overview) && /Scoreboard/.test(overview) && !/Costliest mistakes|Time from 10:00|What killed them|Where heroes died/.test(overview), "match: the overview draws other tabs' cards");
+    expect(/Costliest mistakes/.test(tabHtml.mistakes) && !/Scoreboard|What decided it/.test(tabHtml.mistakes), "match: the mistakes tab is wrong");
+    expect(/Time from 10:00/.test(tabHtml.time) && !/Scoreboard|Costliest mistakes/.test(tabHtml.time), "match: the time tab is wrong");
+    expect(/What killed them/.test(tabHtml.deaths) && /Where heroes died/.test(tabHtml.deaths) && !/Scoreboard|Costliest mistakes/.test(tabHtml.deaths), "match: the deaths tab is wrong");
+    expect(/class="on" aria-current="true">Overview/.test((await page(`#/match/${matchId}?tab=nonsense`)).html), "match: an unknown tab does not fall back to the overview");
+    // the death map's stretch tabs stay on the Deaths tab and keep the player
+    expect(/href="#\/match\/\d+\?tab=deaths&p=7&dm=late"/.test((await page(`#/match/${matchId}?tab=deaths&p=7`)).html), "match: the death map's stretches leave the Deaths tab");
+    // the Souls tab: every hero's line, souls a minute by stretch with lobby places, a picker; with a
+    // player chosen, their line drawn over the rest and their buy times against the usual ones
+    const soulsTab = (await page(`#/match/${matchId}?tab=souls`)).html;
+    const soulsMe = (await page(`#/match/${matchId}?tab=souls&p=1049966963`)).html;
+    expect(/href="#\/match\/\d+\?tab=souls">Souls</.test(overview) && /class="on" aria-current="true">Souls/.test(soulsTab), "match: no Souls tab");
+    expect(count(soulsTab, /<path class="el t[01]"/g) === 12 && /Souls a minute/.test(soulsTab) && count(soulsTab, /<td class="pl">/g) === 14 && !/Scoreboard|Buy times/.test(soulsTab), "match: the Souls tab is wrong");
+    expect(count(soulsTab, /href="#\/match\/\d+\?tab=souls&p=\d+"/g) >= 24, "match: the Souls tab's players can't be chosen");
+    expect(count(soulsMe, /<path class="el t[01] me"/g) === 1 && count(soulsMe, /el t[01] dim/g) >= 8 && /Buy times, /.test(soulsMe) && /class="ec-death" style="left:[\d.]+%;top:[\d.]+%" title="Died \d+:\d\d"/.test(soulsMe) && !/ec-death" style/.test(soulsTab) && /<tr class="me">/.test(soulsMe) && /data-pop="buytimes"/.test(soulsMe), "match: a chosen player is not drawn over the rest, or has no buy times");
+    const match = overview + Object.values(tabHtml).join("");
     expect(count(match, /class="prow"/g) === 12, "match: scoreboard does not have 12 players");
-    for(const [re, what] of [[/<svg class="souls"/, "souls graph"], [/class="iico/, "items"], [/td class="n best"/, "best marks"], [/class="buys"/, "build order"], [/Lanes at 9:00/, "lanes"], [/Objectives/, "objectives"]])
+    for(const [re, what] of [[/<svg class="souls"/, "souls graph"], [/class="iico/, "items"], [/td class="n best"/, "best marks"], [/class="buys"/, "build order"], [/Lanes at 9:00/, "lanes"], [/Objectives/, "objectives"], [/<rect class="rejuv r0" [^>]*><title>Rejuvenator, Hidden King, 25:07 to 28:07/, "Rejuvenator band"]])
         expect(re.test(match), `match: no ${what}`);
+    expect(count(match, /<td class="n msc"><b class/g) === 12 && count(match, /★ 1st/g) === 1 && /class="mstats"/.test(match) && /typical /.test(match), "match: no score, lobby place or stat bars per player");
+    expect(/data-pop="mscore"/.test(match), "match: the score has no explanation");
+    // the mock's damage matrix: every player who died gets a "what killed them" bar, and the mock's
+    // resist items (two of each kind, one under a condition and one too small left out) reach the page
+    expect(/What killed them/.test(match) && count(match, /class="kb-row cc"/g) === 12 && /class="kb-(gun|ability)" style/.test(match) && /data-pop="killedby"/.test(match), "match: no what-killed-them card");
+    // its crowd control column, and the third player (stunned and rooted far more) gets the check,
+    // naming the shop's answers by name
+    expect(count(match, /class="kb-cc"/g) >= 6 && /Stunned, asleep, tethered or rooted by enemy heroes/.test(match), "match: no crowd control column");
+    expect(/Stunned or rooted \d+ s, with no answer bought/.test(match) && /Answers: <span class="its">/.test(match), "match: the crowd control check is not on the page");
     expect(/not available/.test((await page("#/match/1")).html), "match: a missing match shows no message");
+    expect(/<ol class="objlog">/.test(match) && /class="nv/.test(match), "match: no objectives in order with heroes up");
+    for(const [re, what] of [[/What decided it/, "turning point card"], [/Costliest mistakes/, "mistakes card"], [/class="mist/, "player mistakes"], [/class="turn"/, "turning point band on the souls graph"], [/circle class="fight/, "won fights on the souls graph"], [/Fights won/, "fights won"]])
+        expect(re.test(match), `match: no ${what}`);
+
+    expect(/class="mist[^"]* me" open>/.test((await page(`#/match/${matchId}?tab=mistakes&p=1049966963`)).html), "match: a player's own link does not open their mistakes");
+    const mine = (await page(`#/match/${matchId}?p=1049966963`)).html;
+    expect(count(mine, /class="prow open me"/g) === 1 && count(mine, /class="pdetail" data-for="[^"]+">/g) === 1 && count(mine, /class="pdetail" data-for="[^"]+" hidden>/g) === 11, "match: a player's own link does not open their scoreboard row");
+    expect(/href="#\/match\/\d+\?tab=mistakes&p=1049966963"/.test(mine), "match: the tabs drop the player");
+
+    // the match analysis on a hand-made match whose story is known:
+    // even until 15:00, then Hidden King wins a 4-for-1 fight at 15:50 and takes a Walker at 16:40
+    const {analyseMatch, respawnAt, objectiveName} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+
+    // the Souls tab's numbers (econOf): a 30-minute match, six players a side, net worth growing at a
+    // known pace; player 0 of team 0 earns 600 a minute to 9:00 then 300, the others 500 throughout
+    {
+
+        const {econOf} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+        const pace = (j, t) => (j === 0 ? (t <= 540 ? t * 10 : 5400 + (t - 540) * 5) : t * (500 + j) / 60);
+        const ps = Array.from({length: 12}, (_, j) => ({
+            player_slot: j + 1, account_id: 100 + j, hero_id: j + 1, team: j < 6 ? 0 : 1, assigned_lane: [1, 4, 6][j % 3],
+            stats: [180, 360, 540, 720, 900, 1200, 1500, 1800].map((t) => ({time_stamp_s: t, net_worth: Math.round(pace(j, t))})),
+            items: [{item_id: 1, game_time_s: 300}, {item_id: 2, game_time_s: 900}, {item_id: 3, game_time_s: 1000}, {item_id: 4, game_time_s: 1300}],
+        }));
+        ps[11].abandon_match_time_s = 1000;
+        const usual = {1: 280, 2: 1000, 3: 600, 4: null};
+        const E = econOf({duration_s: 1800, winning_team: 1, players: ps}, {itemTime: (h, i) => usual[i], itemCost: (i) => i * 1000});
+        const P0 = E.players[0];
+        expect(E.stretches.length === 3 && Math.abs(P0.rates[0] - 600) < 1 && Math.abs(P0.rates[1] - 300) < 1 && Math.abs(P0.rates[2] - 300) < 1, "souls tab: souls a minute by stretch are wrong");
+        expect(Math.abs(P0.whole - (5400 + 1260 * 5) / 30) < 1, "souls tab: the whole game does not read the same samples as the stretches");
+        expect(P0.place[0] === 1 && P0.mark[0] === "up" && P0.place[1] === 11 && P0.mark[1] === "down", "souls tab: lobby places or their marks are wrong");
+        // the player who left at 16:40 has no number for the stretches after, and isn't placed in them
+        const gone = E.players[11];
+        expect(gone.rates[0] != null && gone.rates[1] == null && gone.rates[2] == null && gone.whole == null && E.counted[1] === 11, "souls tab: a player who left is judged after leaving");
+        expect(E.players.find((P) => P.slot === 12).place[1] == null && E.won === 1, "souls tab: leaver placed, or the winner is wrong");
+        // buy times: 20 s off is on time, 400 s early and 100 s early (over a tenth of 1000) are marked, no usual time no mark
+        const [a, b, c, d] = P0.items;
+        expect(!a.early && !a.late && a.off === 20 && b.early && b.off === -100 && c.late && c.off === 400 && d.off == null && !d.late, "souls tab: buy times against the usual ones are wrong");
+        expect(E.players.every((P) => P.line[0][0] === 0 && P.line.length === 9), "souls tab: lines don't start at 0:00 or miss samples");
+        // a game that ended at 21:30 has no 20:00-on stretch (too short to read)
+        const short20 = econOf({duration_s: 1290, players: ps.map((p) => ({...p, abandon_match_time_s: undefined, stats: p.stats.filter((x) => x.time_stamp_s <= 1290)}))});
+        expect(short20.stretches.length === 2 && short20.players[0].rates.length === 2, "souls tab: a stretch too short to read is kept");
+        expect(econOf({players: [ps[0]]}) === null, "souls tab: one player is not a match");
+        // samples that stop at 25:00 of a 30:00 game: the final net worth closes the line at 30:00, but
+        // not for a player who left
+        const early = econOf({duration_s: 1800, players: ps.map((p, j) => ({...p, net_worth: 20000 + j, stats: p.stats.filter((x) => x.time_stamp_s <= 1500)}))});
+        const e0 = early.players[0];
+        expect(e0.line[e0.line.length - 1][0] === 1800 && e0.line[e0.line.length - 1][1] === 20000 && Math.abs(e0.whole - 20000 / 30) < 1 && early.players[11].line[early.players[11].line.length - 1][0] === 1500, "souls tab: the final net worth does not close the line, or closes a leaver's");
+
+    }
+    const rate = (j, t) => {
+
+        if(j === 0 && t < 540)
+            return 7; // the yellow lane hero falls behind in lane
+        if(j < 6 && t >= 900 && t < 1080)
+            return 10 + 6000 / 6 / 180;
+        return 10;
+
+    };
+    const nwAt = (j, t) => {
+
+        let n = 0;
+        for(let s = 0; s < t; s += 10)
+            n += rate(j, s) * Math.min(10, t - s);
+        return n;
+
+    };
+    const DEATHS = {6: [[700, 20]], 7: [[950, 40]], 8: [[955, 40]], 9: [[960, 40]], 10: [[962, 40], [1500, 60]], 11: [[1505, 60]], 1: [[958, 40]]};
+    const made = {
+        duration_s: 1800, winning_team: 0,
+        objectives: [{team: 1, team_objective_id: 5, destroyed_time_s: 1000}],
+        // a Mid Boss nobody fought over, with Archmother all up: let go for free
+        mid_boss: [{team_claimed: 0, destroyed_time_s: 1400}],
+        players: Array.from({length: 12}, (_, j) => {
+
+            const ds = DEATHS[j] || [];
+            const stats = Array.from({length: 10}, (_, k) => {
+
+                const t = (k + 1) * 180;
+                const dead = ds.filter(([d]) => d <= t).length;
+                return {time_stamp_s: t, net_worth: nwAt(j, t), deaths: dead, gold_death_loss: dead * 200, creep_kills: t / 10, gold_neutral_creep: t * 3, gold_lane_creep: t * 4};
+
+            });
+            return {player_slot: j + 1, team: j < 6 ? 0 : 1, hero_id: j + 1, assigned_lane: [1, 1, 4, 4, 6, 6][j % 6], net_worth: nwAt(j, 1800), stats,
+                death_details: ds.map(([t, dur]) => ({game_time_s: t, death_duration_s: dur, killer_player_slot: 1}))};
+
+        }),
+    };
+    const A = analyseMatch(made);
+    const P = (slot) => A.players.find((x) => x.slot === slot);
+    const has = (slot, key) => P(slot).mistakes.some((m) => m.key === key);
+    expect(A.turn && A.turn.from === 900 && A.turn.to === 1080 && A.turn.kind === "fight-objective", `analysis: wrong turning point ${JSON.stringify(A.turn && {from: A.turn.from, to: A.turn.to, kind: A.turn.kind})}`);
+    expect(A.turn.fights[0]?.lost.join() === "1,4" && A.turn.sure === "sure", "analysis: the deciding fight is not 4 for 1");
+    expect(A.fightsWon[0].won === 2 && A.fightsWon[0].converted === 1 && A.fightsWon[1].won === 0, `analysis: fights won or turned into objectives are miscounted ${JSON.stringify(A.fightsWon)}`);
+    expect(has(7, "picked") && !has(7, "lost-fights"), "analysis: a lone death is not a pick");
+    // heroes up when objectives fell: at 16:40 slot 11 (index 10) is still dead, slot 2 back up
+    expect(A.objectives[0].alive?.join() === "6,5", `analysis: heroes up at the Walker are wrong ${A.objectives[0].alive}`);
+    expect(A.freeBoss.length === 1 && A.freeBoss[0].by === 0 && A.freeBoss[0].alive.join() === "6,6", `analysis: the uncontested Mid Boss is not found ${JSON.stringify(A.freeBoss)}`);
+    // objective damage: slot 3 barely hit structures while its teammates did; slot 9's team did nothing,
+    // so nobody there is flagged; a hero whose typical player hits little isn't flagged
+    const withObj = (dmgOf, dists) => analyseMatch({...made, players: made.players.map((p, j) => ({...p, stats: p.stats.map((x) => ({...x, boss_damage: Math.round(dmgOf(j) * x.time_stamp_s / 1800)}))}))}, {dists});
+    const objDmg = (j) => (j === 2 ? 900 : j < 6 ? 9000 : j === 8 ? 100 : 300);
+    const oA = withObj(objDmg), oP = (slot) => oA.players.find((x) => x.slot === slot).mistakes.find((m) => m.key === "objdmg");
+    expect(oP(3) && oP(3).sure === "maybe" && !oP(1) && !oP(9), "analysis: little objective damage not found, or found where the team didn't push");
+    const objSpread = (mid) => Object.fromEntries([1, 5, 10, 25, 50, 75, 90, 95, 99].map((l) => ["percentile" + l, mid * (0.3 + l / 70)]));
+    expect(withObj(objDmg, {3: {boss_damage_per_min: objSpread(300)}}).players.find((x) => x.slot === 3).mistakes.find((m) => m.key === "objdmg")?.sure === "likely", "analysis: low objective damage against the hero's typical player is not Likely");
+    expect(!withObj(objDmg, {3: {boss_damage_per_min: objSpread(25)}}).players.find((x) => x.slot === 3).mistakes.some((m) => m.key === "objdmg"), "analysis: a hero that rarely hits objectives is flagged");
+    expect(!A.players.some((x) => x.mistakes.some((m) => m.key === "objdmg")), "analysis: objective damage judged without the field");
+    const {decidedCard, mistakesCard} = await import(pathToFileURL(path.join(site, "deadlock/matchreport.js")));
+    expect(/Little damage on objectives/.test(mistakesCard(oA, {H: () => ({name: "X", icon: ""}), itemIcon: () => "", heroIcon: () => ""}, () => null)) && /teammates' median 300/.test(mistakesCard(oA, {H: () => ({name: "X", icon: ""}), itemIcon: () => "", heroIcon: () => ""}, () => null)), "analysis: objective damage not on the match page");
+    expect(/Archmother<\/span> let <span class="t0">Hidden King<\/span> take the Mid Boss at 23:20/.test(decidedCard(A)), "analysis: the uncontested Mid Boss is not on the match page");
+
+    // positions: paths decode between each path's own bounds; slot 7's pick at 11:40 is alone or not
+    // depending on where its living teammates stand (game units, 39.37 to the metre)
+    const {pathsOf} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+    const decode = pathsOf({interval_s: 2, x_resolution: 100, y_resolution: 100, paths: [{player_slot: 1, x_min: -1000, x_max: 1000, y_min: 0, y_max: 500, x_pos: [0, 50, 100], y_pos: [0, 50, 100]}]});
+    expect(decode && decode(1, 2).x === 0 && decode(1, 2).y === 250 && decode(1, 4).x === 1000 && decode(1, 9) === null && decode(2, 0) === null, "analysis: match_paths positions decode wrongly");
+    expect(pathsOf({interval_s: 1, paths: []}) === null && pathsOf(null) === null, "analysis: empty paths are read as positions");
+    // path timing (deadlock-api's notes): samples are lined up with the player's deaths, each of which
+    // shows as health dropping to 0 about a sample later. x_pos holds the sample's own index here, so a
+    // position tells which sample was read.
+    const {tracksOf, timeUseOf: timeUse} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+    const who = [{player_slot: 1, deaths: [{t: 100, dur: 20}, {t: 250, dur: 20}, {t: 400, dur: 20}]}];
+    const timed = (index, extra = {}) => {
+
+        const health = Array(700).fill(100);
+        for(const d of who[0].deaths)
+            for(let i = index(d.t) + 1; i < index(d.t) + 21; i++)
+                health[i] = 0;
+        return {interval_s: 1, x_resolution: 1000, y_resolution: 1, paths: [{player_slot: 1, x_min: 0, x_max: 1000, y_min: 0, y_max: 0,
+            x_pos: Array.from({length: 700}, (_, i) => i), y_pos: Array(700).fill(0), health, ...extra}]};
+
+    };
+    const nominal = tracksOf(timed((t) => t), who).get(1);
+    expect(nominal.nominal && nominal.ok && nominal.matched === 3 && pathsOf(timed((t) => t), who)(1, 200).x === 200, `analysis: a path on time is moved ${JSON.stringify(nominal)}`);
+    // at a death the nearest sample may be the first at 0 health: the one before it is where the hero fell
+    expect(pathsOf(timed((t) => t), who)(1, 100.6)?.x === 100 && pathsOf(timed((t) => t), who)(1, 110) === null, "analysis: a death's spot is lost when the nearest sample is the first at 0 health");
+    const lateP = timed((t) => t - 30), lateT = tracksOf(lateP, who).get(1);
+    expect(lateT.shift === -30 && lateT.pace === 1 && lateT.ok && pathsOf(lateP, who)(1, 200).x === 170 && pathsOf(lateP, who)(1, 10) === null, `analysis: a path that starts 30 s late is read from 0:00 ${JSON.stringify(lateT)}`);
+    const slowP = timed((t) => Math.round(0.95 * t)), slow = tracksOf(slowP, who).get(1);
+    expect(Math.abs(slow.pace - 0.95) < 0.003 && slow.matched === 3 && Math.abs(pathsOf(slowP, who)(1, 500).x - 475) <= 1, `analysis: a path at 95% pace is read at 100% ${JSON.stringify(slow)}`);
+    // 0 health without a death (a Rejuvenator revive) gives no position and doesn't move the timing
+    const revive = timed((t) => t - 30);
+    revive.paths[0].health = revive.paths[0].health.map((v, i) => (i >= 300 && i < 303 ? 0 : v));
+    expect(tracksOf(revive, who).get(1).shift === -30 && pathsOf(revive, who)(1, 331) === null && pathsOf(revive, who)(1, 340).x === 310, "analysis: a revive's 0 health is read as a position, or moves the timing");
+    // deaths that line up with no drops: the path's timing can't be trusted, so it gives no positions
+    const lost = timed((t) => t);
+    lost.paths[0].health = Array(700).fill(100).map((v, i) => (i % 97 === 50 ? 0 : v));
+    expect(!tracksOf(lost, who).get(1).ok && pathsOf(lost, who)(1, 200) === null, "analysis: a path whose deaths match no health drop still gives positions");
+    // without health or without deaths: sample i is second i (as before)
+    expect(pathsOf(timed((t) => t - 30, {health: undefined}), who)(1, 200).x === 200 && pathsOf(lateP)(1, 200).x === 200, "analysis: a path without health or deaths is not read from 0:00");
+    // time use: a revive's seconds at 0 health count as down, not as farming
+    const rv = {interval_s: 1, paths: [{player_slot: 1, health: Array(1201).fill(100).map((v, i) => (i >= 700 && i < 703 ? 0 : v)), combat_type: Array(1201).fill(2)}]};
+    const rvT = timeUse(rv, [{player_slot: 1, deaths: []}], 1200).get(1);
+    expect(Math.abs(rvT.dead - 3 / 601) < 1e-9 && Math.abs(rvT.npc - 598 / 601) < 1e-9, `analysis: a revive's 0 health counts as time on troopers ${JSON.stringify(rvT)}`);
+    const placed = (where, extra = {}) => ({...made, ...extra, match_paths: {interval_s: 1, x_resolution: 20000, y_resolution: 1, paths: made.players.map((p) => ({
+        player_slot: p.player_slot, x_min: -10000, x_max: 10000, y_min: 0, y_max: 0, x_pos: Array(1800).fill(10000 + (where[p.player_slot] ?? (p.team ? 0 : -8000))), y_pos: Array(1800).fill(0)}))}});
+    const pick = (G) => G.players.find((x) => x.slot === 7).mistakes.find((m) => m.key === "picked");
+    // team 1 stands at 0; slot 7 at 5,000 units (127 m from them)
+    const far = analyseMatch(placed({7: 5000}));
+    expect(far.paths && pick(far)?.title === "Picked off alone" && pick(far).far === 1 && Math.round(pick(far).deaths[0].ally) === 127, `analysis: a pick 127 m from every teammate is not alone ${JSON.stringify(pick(far) && {t: pick(far).title, a: pick(far).deaths[0].ally})}`);
+    expect(/11:40 \(closest teammate 127 m\)/.test(mistakesCard(far, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: the closest teammate's distance is not on the match page");
+    const close = analyseMatch(placed({7: 1000}));
+    expect(pick(close)?.title === "Picked off" && pick(close).near === 1 && /didn't trade back/.test(pick(close).better), "analysis: a pick 25 m from a teammate is called alone");
+    // death_pos wins over the path; a teammate who is dead at the time doesn't count as near
+    const byPos = analyseMatch({...placed({7: 0}), players: placed({}).players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 700, death_duration_s: 20, death_pos: {x: 5000, y: 0, z: 0}}]} : p)});
+    expect(pick(byPos)?.far === 1, "analysis: death_pos is not used for where a hero died");
+    const deadMate = placed({7: 5000, 8: 5000}, {});
+    deadMate.players = deadMate.players.map((p) => p.player_slot === 8 ? {...p, death_details: [{game_time_s: 660, death_duration_s: 60}, ...p.death_details]} : p);
+    expect(pick(analyseMatch(deadMate))?.far === 1, "analysis: a dead teammate counts as close by");
+
+    // deaths map: the bases at their own ends (team 0 at the bottom, whichever world axis they lie on),
+    // deaths on each half, alone, the killer's spot, nothing drawn from time spent dead, no map without paths
+    {
+
+        const {mapCard} = await import(pathToFileURL(path.join(site, "deadlock/matchreport.js")));
+        const mapG = placed({});
+        mapG.players = mapG.players.map((p) => p.player_slot === 7 ? {...p, account_id: 777, death_details: [{game_time_s: 700, death_duration_s: 20, killer_player_slot: 1,
+            death_pos: {x: -7000, y: 0, z: 0}, killer_pos: {x: -7500, y: 0, z: 0}}]} : p);
+        // slot 2 stands far past Archmother's base only while dead (958 to 998)
+        mapG.match_paths.paths = mapG.match_paths.paths.map((x) => x.player_slot === 2 ? {...x, x_pos: x.x_pos.map((v, i) => (i >= 962 && i < 995 ? 19000 : v))} : x);
+        const MA = analyseMatch(mapG), M = MA.map;
+        const total = mapG.players.reduce((n, p) => n + p.death_details.length, 0);
+        expect(M && M.base && M.base[0].y > M.base[1].y && M.deaths.length === total && M.unplaced === 0, `map: bases or deaths wrong ${JSON.stringify(M && {base: M.base, n: M.deaths.length, total})}`);
+        const d7 = M.deaths.find((d) => d.slot === 7);
+        expect(d7.enemyHalf === true && d7.alone && d7.kx != null && d7.ky > d7.y, `map: a lone death near the enemy base is not on their half, or the killer's spot is wrong ${JSON.stringify(d7)}`);
+        expect(M.deaths.filter((d) => d.slot !== 7).every((d) => d.enemyHalf === false), "map: deaths at a team's own base read as on the enemy's half");
+        expect(M.base[1].y < 0.2 && M.cells.length && M.cells.every(([, , g]) => g >= 1 && g <= 4), `map: ground walked while dead was drawn, or shades out of range ${M.base[1].y}`);
+        const Lm = {H: (id) => ({name: "Hero " + id, icon: ""})};
+        const dots = (html) => (html.match(/<circle class="dd /g) || []).length;
+        const all = mapCard(MA, Lm, () => "", null, null, (k) => "#/m?dm=" + k);
+        expect(dots(all) === total && /Where heroes died/.test(all) && /To 9:00 <small>0<\/small>/.test(all), "map: card does not draw every death or count them per phase");
+        const late = mapCard(MA, Lm, () => "", null, "late", (k) => "#/m?dm=" + k);
+        expect(dots(late) === M.deaths.filter((d) => d.t >= 1200).length && /aria-current/.test(late), "map: a phase shows deaths outside it");
+        const mine = mapCard(MA, Lm, () => "Seven", 777, "all", (k) => "#/m?dm=" + k);
+        expect(/class="dd d1 alone me"/.test(mine) && /class="kl"/.test(mine) && /<text class="dt"[^>]*>11:40/.test(mine) && /Seven: 11:40/.test(mine) && /Hero 7 \(Seven\) died at 11:40 to Hero 1, alone/.test(mine), "map: the picked player's death, time, killer line or title is missing");
+        expect(/On the enemy's half<\/th><td>0<\/td><td>1<\/td>/.test(all), "map: enemy-half counts are wrong");
+        expect(analyseMatch(made).map === null && mapCard(analyseMatch(made), Lm, () => "", null, null, () => "") === "", "map: drawn without positions");
+        // a pick on the enemy's half is marked only while the team was clearly behind in souls
+        const pick7 = (G) => G.players.find((x) => x.slot === 7).mistakes.find((m) => m.key === "picked");
+        const gapAt = (G, t) => { const r = G.lead.filter((x) => x[0] <= t).pop(); return r[1]; };
+        // team 1's souls moved by `by` a player from 9:00 on, so the gap at 11:40 (Archmother's lead) is set by the test
+        const shifted = (by) => ({...mapG, players: mapG.players.map((p) => p.team ? {...p, stats: p.stats.map((s) => ({...s, net_worth: s.net_worth + (s.time_stamp_s >= 540 ? by : 0)}))} : p)});
+        const base = gapAt(MA, 700);
+        const behind = analyseMatch(shifted(Math.round((base - 12000) / 6)));
+        expect(pick7(behind)?.deep === 1 && pick7(behind).deaths[0].deep >= 11000 && /enemy's half of the map while your team was clearly behind/.test(pick7(behind).better) && !/Farm within reach/.test(pick7(behind).better),
+            `analysis: a pick on the enemy's half while behind is not marked ${JSON.stringify(pick7(behind) && {deep: pick7(behind).deep, gap: gapAt(behind, 700)})}`);
+        expect(/11:40 \([^)]*on their half, your team 1\d(\.\d)?k behind\)/.test(mistakesCard(behind, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: the souls gap of a pick on the enemy's half is not on the match page");
+        const ahead = analyseMatch(shifted(Math.round((base + 12000) / 6)));
+        expect(pick7(ahead)?.deep === 0 && !pick7(ahead).deaths[0].deep, "analysis: a pick on the enemy's half while ahead is marked as behind");
+        // 3,000 behind is under the 4,000 line
+        const little = analyseMatch(shifted(Math.round((base - 3000) / 6)));
+        expect(pick7(little)?.deep === 0, `analysis: a small souls gap marks a pick as behind ${gapAt(little, 700)}`);
+        // behind, but at its own base: not marked
+        const homeG = shifted(Math.round((base - 12000) / 6));
+        homeG.players = homeG.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{...p.death_details[0], death_pos: {x: 7000, y: 0, z: 0}}]} : p);
+        expect(pick7(analyseMatch(homeG))?.deep === 0, "analysis: a pick on the team's own half is marked as on the enemy's");
+
+    }
+    expect(pick(analyseMatch(placed({7: 5000, 8: 5000})))?.near === 1, "analysis: a living teammate next to the pick is not seen");
+    expect(pick(A)?.title === "Picked off" && pick(A).far === 0 && pick(A).near === 0 && !A.paths, "analysis: a match without positions claims where heroes were");
+    // away from a lost fight: Archmother loses 4 for 1 at 15:50-16:02 while slot 12 stands 6,000 units
+    // (152 m) from it; Hidden King had 6 there, Archmother 5, so slot 12 would have evened it
+    const pathOf = (G, slot, fn) => ({...G, match_paths: {...G.match_paths, paths: G.match_paths.paths.map((x) => x.player_slot === slot ? {...x, ...fn(x)} : x)}});
+    const awayM = (G, slot = 12) => G.players.find((x) => x.slot === slot).mistakes.find((m) => m.key === "away");
+    const aw = analyseMatch(placed({12: 6000}));
+    const aw12 = awayM(aw);
+    expect(aw12 && aw12.sure === "likely" && aw12.n === 1 && aw12.list[0].own === 5 && aw12.list[0].foe === 6 && Math.round(aw12.list[0].far) === 152 && aw12.title === "Away from a fight your team lost" && aw.away === 1,
+        `analysis: a hero away from a lost fight is not found ${JSON.stringify(aw12 && {s: aw12.sure, l: aw12.list, t: aw12.title})}`);
+    expect(/15:50: 5 against 6, lost 4 for 1; you were 152 m or more away/.test(mistakesCard(aw, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: the fight a hero was away from is not on the match page");
+    expect(!analyseMatch(placed({})).players.some((x) => awayM(analyseMatch(placed({})), x.slot)) && !A.away, "analysis: heroes next to the fight, or a match without positions, count as away");
+    expect(!awayM(analyseMatch({...placed({12: 6000}), objectives: [...made.objectives, {team: 0, team_objective_id: 1, destroyed_time_s: 990}]})), "analysis: a hero who was away while the team took a Guardian is flagged");
+    const busy = (kind) => analyseMatch(pathOf(placed({12: 6000}), 12, (x) => ({combat_type: x.x_pos.map((_, i) => kind(i))})));
+    expect(!awayM(busy((i) => (i >= 935 && i <= 962 ? 1 : 0))), "analysis: a hero fighting heroes elsewhere counts as away");
+    const wave = awayM(busy(() => 2)), camps = awayM(busy(() => 3));
+    expect(wave?.sure === "maybe" && /about to take your structure/.test(wave.better) && camps?.sure === "likely" && camps.list[0].doing === "neutral", "analysis: what an away hero was doing is misread");
+    expect(/on camps/.test(mistakesCard(analyseMatch(pathOf(placed({12: 6000}), 12, (x) => ({combat_type: x.x_pos.map(() => 3)}))), {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: an away hero's camps are not on the match page");
+    // a hero who landed one of the fight's kills from afar took part in it
+    const sniped = placed({12: 6000});
+    sniped.players = sniped.players.map((p) => p.player_slot === 2 ? {...p, death_details: p.death_details.map((d) => ({...d, killer_player_slot: 12}))} : p);
+    expect(!awayM(analyseMatch(sniped)), "analysis: a hero who landed a kill in the fight counts as away");
+    // walking in from 152 m to 76 m during the fight: late, not away
+    const late = awayM(analyseMatch(pathOf(placed({12: 6000}), 12, (x) => ({x_pos: x.x_pos.map((v, i) => (i <= 950 ? v : i >= 962 ? 13000 : 16000 - (i - 950) * 250))}))));
+    expect(late?.title === "Late to a fight your team lost" && Math.round(late.list[0].far) === 76 && /start moving when a fight is likely/.test(late.better), `analysis: a hero on the way to a fight is not late ${JSON.stringify(late && {t: late.title, l: late.list})}`);
+    // back from a death 10 s before the fight: not away
+    const respawned = placed({12: 6000});
+    respawned.players = respawned.players.map((p) => p.player_slot === 12 ? {...p, death_details: [{game_time_s: 900, death_duration_s: 40}, ...p.death_details]} : p);
+    expect(!awayM(analyseMatch(respawned)), "analysis: a hero who just respawned counts as away");
+    // heroes in each fight: Hidden King had 6 at the 15:50 fight, Archmother 5 (slot 12 away)
+    const f950 = aw.fights.find((f) => f.start === 950);
+    expect(f950?.size?.join() === "6,5" && analyseMatch(placed({})).fights.find((f) => f.start === 950).size.join() === "6,6" && !A.fights.some((f) => f.size), `analysis: heroes in a fight are miscounted ${f950?.size}`);
+    expect(/won a 4-for-1 fight at 15:50, 6 heroes against 5/.test(decidedCard(aw)) && !/heroes against/.test(decidedCard(A)), "analysis: the turning fight's numbers are not on the match page, or are made up without positions");
+    // fights lost a hero short: at 25:00 both Archmother deaths happen where Hidden King stands while
+    // the rest of Archmother is 203 m off: 2 against 6, and 15:50 was 5 against 6
+    const shortG = placed({12: 6000});
+    shortG.players = shortG.players.map((p) => p.player_slot >= 11 ? {...p, death_details: p.death_details.map((d) => d.game_time_s >= 1500 ? {...d, death_pos: {x: -8000, y: 0, z: 0}} : d)} : p);
+    const sh = analyseMatch(shortG);
+    expect(sh.short?.[1].lost === 2 && sh.short[1].short.map((f) => `${f.own}v${f.foe}/${f.away}`).join() === "5v6/1,2v6/4" && sh.short[0].short.length === 0, `analysis: fights lost a hero short are miscounted ${JSON.stringify(sh.short)}`);
+    expect(/Archmother<\/span> lost both fights after the lanes with fewer heroes there than the enemy: 5 against 6 at 15:50 with 1 away and 2 against 6 at 25:00 with 4 away/.test(decidedCard(sh)), "analysis: fights lost a hero short are not on the match page");
+    expect(!/fewer heroes/.test(decidedCard(aw)) && !/fewer heroes/.test(decidedCard(analyseMatch(placed({})))) && A.short === null && analyseMatch(placed({})).short[1].short.length === 0, "analysis: one fight lost short, even fights, or no positions make the fewer-heroes note");
+    const tradedShort = analyseMatch({...shortG, objectives: [...made.objectives, {team: 0, team_objective_id: 1, destroyed_time_s: 1520}]});
+    expect(tradedShort.short[1].short.length === 1, "analysis: a fight traded for a Guardian counts as taken short");
+    // a player who left (abandon_match_time_s, set ~300 s after they dropped): slot 12 gone from 15:00, so
+    // Archmother's later fights were lost a hero short for that reason, not grouping; slot 12 isn't away
+    // or judged on farm; the free Mid Boss at 23:20 was 6 up against 5, not let go
+    const leftG = {...shortG, players: shortG.players.map((p) => (p.player_slot === 12 ? {...p, abandon_match_time_s: 1200} : p))};
+    const lg = analyseMatch(leftG);
+    const lgP = lg.players.find((x) => x.slot === 12);
+    expect(lg.left.length === 1 && lg.left[0].t === 900 && lg.left[0].team === 1 && lgP.gone === 900, `analysis: a player who left is not found, or at the wrong time ${JSON.stringify(lg.left)}`);
+    expect(lg.short[1].short.length === 0 && !lgP.mistakes.some((m) => ["away", "farm", "items"].includes(m.key)) && lg.freeBoss.length === 0, `analysis: a player who left is read as away, short of farm, or the Mid Boss as let go ${JSON.stringify({short: lg.short, m: lgP.mistakes.map((m) => m.key), fb: lg.freeBoss})}`);
+    expect(/Archmother<\/span> played a hero short from 15:00, after one of its players left the match/.test(decidedCard(lg)) && !/fewer heroes/.test(decidedCard(lg)), "analysis: a player who left is not on the match page");
+    expect(/Left the match at 15:00/.test(mistakesCard({...lg, players: lg.players.map((x) => (x.slot === 12 ? {...x, mistakes: [], total: 0} : x))}, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: the row of a player who left doesn't say so");
+    // the path stops when they disconnect: its end, when before the abandon time, is when they left
+    const cut = {...leftG, match_paths: {...leftG.match_paths, paths: leftG.match_paths.paths.map((x) => (x.player_slot === 12 ? {...x, x_pos: x.x_pos.slice(0, 1000), y_pos: x.y_pos.slice(0, 1000)} : x))}};
+    expect(analyseMatch(cut).left[0].t === 999, `analysis: a leaver's path end is not used ${JSON.stringify(analyseMatch(cut).left)}`);
+    // a Mid Boss killed by one team and claimed by the other
+    const stole = analyseMatch({...made, mid_boss: [{team_killed: 1, team_claimed: 0, destroyed_time_s: 1400}]});
+    expect(stole.stolen.length === 1 && stole.stolen[0].by === 0 && analyseMatch(made).stolen.length === 0, "analysis: a stolen Mid Boss is not found");
+    expect(stole.freeBoss.length === 0 && !/let <span/.test(decidedCard(stole)), "analysis: a Mid Boss the enemy killed and lost is called let go");
+    expect(/Archmother<\/span> killed the Mid Boss at 23:20 and <span class="t0">Hidden King<\/span> took the Rejuvenator/.test(decidedCard(stole)), "analysis: the stolen Mid Boss is not on the match page");
+    const fought = analyseMatch({...made, mid_boss: [{team_claimed: 0, destroyed_time_s: 1490}]});
+    expect(!fought.freeBoss.length, "analysis: a Mid Boss with a fight around it counts as let go");
+    const traded = analyseMatch({...made, mid_boss: [{team_claimed: 0, destroyed_time_s: 1400}], objectives: [...made.objectives, {team: 0, team_objective_id: 6, destroyed_time_s: 1430}]});
+    expect(!traded.freeBoss.length, "analysis: a Mid Boss traded for a Walker counts as let go");
+    // a Rejuvenator (23:20, Hidden King, ahead) with no structure taken while it lasted (3 min + walk)
+    expect(A.rejuv.length === 1 && A.rejuv[0].by === 0 && A.rejuv[0].deaths.join() === "0,2" && A.rejuv[0].sure === "likely" && !A.rejuv[0].against.length, `analysis: an unused Rejuvenator is not found ${JSON.stringify(A.rejuv)}`);
+    expect(/Hidden King<\/span> took the Rejuvenator at 23:20 and no structure fell to them in the 3 minutes it lasted, while none of them died and <span class="t1">Archmother<\/span> died 2 times\./.test(decidedCard(A)), "analysis: the unused Rejuvenator is not on the match page");
+    expect(traded.rejuv.length === 1 && traded.rejuv[0].against.join() === "Walker" && /Archmother<\/span> died 2 times and took the Walker\./.test(decidedCard(traded)), "analysis: a structure lost while holding the Rejuvenator is not named");
+    expect(/in the 3 minutes it lasted, while nobody died\./.test(decidedCard({...A, rejuv: [{...A.rejuv[0], deaths: [0, 0]}]})), "analysis: a quiet Rejuvenator window reads wrongly");
+    const pushed = (t) => analyseMatch({...made, objectives: [...made.objectives, {team: 1, team_objective_id: 6, destroyed_time_s: t}]});
+    expect(!pushed(1600).rejuv.length && pushed(1640).rejuv.length === 1, "analysis: a Walker taken under the Rejuvenator still counts it unused, or one taken long after counts as used");
+    expect(!analyseMatch({...made, duration_s: 1550}).rejuv.length, "analysis: a Rejuvenator in the game's last minutes is judged");
+    expect(analyseMatch({...made, mid_boss: [{team_claimed: 1, destroyed_time_s: 1400}]}).rejuv[0]?.sure === "maybe", "analysis: an unused Rejuvenator of the team behind is more than Possible");
+    const rough = analyseMatch({...made, players: made.players.map((p) => ({...p, death_details: []}))});
+    expect(!rough.freeBoss.length && rough.objectives.every((o) => !o.alive), "analysis: heroes up are guessed without death times");
+    const twice = analyseMatch({...made, players: made.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 700, death_duration_s: 20, killer_player_slot: 3}, {game_time_s: 1300, death_duration_s: 30, killer_player_slot: 3}]} : p)});
+    expect(twice.players.find((x) => x.slot === 7).mistakes.find((m) => m.key === "picked")?.hunter?.hero_id === 3, "analysis: the hero who keeps picking a player off is not named");
+    expect(has(8, "dead-objective") && /Walker/.test(P(8).mistakes[0].title), "analysis: dying before the Walker fell is not found");
+    expect(has(11, "lost-fights") && has(11, "dead-objective"), "analysis: a death in a lost fight is not found");
+    expect(!has(2, "lost-fights") && !has(2, "picked"), "analysis: a death in a won fight counts as a mistake");
+    expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 300, death_duration_s: 15}]} : p)}).players.find((x) => x.slot === 7).mistakes.some((m) => m.key === "picked"), "analysis: a lane death is counted twice, as a pick and in the lane");
+    expect(has(1, "lane") && Math.abs(P(1).mistakes.find((m) => m.key === "lane").cost - 3 * 540) < 1, "analysis: the lost lane is missing or costed wrong");
+    expect(A.players.every((x) => x.mistakes.every((m) => m.cost == null || (isFinite(m.cost) && m.cost >= 0))), "analysis: a mistake has a negative or broken cost");
+    // farm: typical players far richer than this whole lobby must not flag everyone; one player
+    // well below their team, with no jungle after the lane, is flagged and pointed at the jungle
+    const rich = Object.fromEntries(Array.from({length: 12}, (_, j) => [j + 1, {net_worth_per_min: {percentile50: 900}}]));
+    expect(!analyseMatch(made, {dists: rich}).players.some((x) => x.mistakes.some((m) => m.key === "farm")), "analysis: farm is judged against typical players alone, not the team");
+    const poor = {...made, players: made.players.map((p) => p.player_slot !== 12 ? p : {...p, net_worth: p.net_worth * 0.6,
+        stats: p.stats.map((s) => ({...s, net_worth: s.net_worth * (s.time_stamp_s > 540 ? 0.6 : 1), gold_neutral_creep: Math.min(s.gold_neutral_creep, 540 * 3)}))})};
+    const farm = analyseMatch(poor, {dists: rich}).players.find((x) => x.slot === 12).mistakes.find((m) => m.key === "farm");
+    expect(farm && /jungle camps/.test(farm.better) && farm.cost > 0, "analysis: a player who stopped farming the jungle is not flagged");
+    // time use from combat_type (one entry a second here): slot 2 hits troopers the whole game and is
+    // dead 9:58 to 10:38 (40 s of the 1,201 samples from 10:00); names work like numbers; no
+    // combat_type, or a path that stops early, gives nothing
+    const {timeUseOf} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+    const {timeCard} = await import(pathToFileURL(path.join(site, "deadlock/matchreport.js")));
+    const combat = (G, kind, len = 1801) => ({...G, match_paths: {...placed({}).match_paths, paths: placed({}).match_paths.paths.map((p) => ({...p, combat_type: Array.from({length: len}, (_, i) => kind(p.player_slot, i))}))}});
+    const T1 = analyseMatch(combat(made, () => 2));
+    const t1 = T1.players.find((x) => x.slot === 2).time;
+    expect(T1.time && Math.abs(t1.dead - 40 / 1201) < 1e-9 && Math.abs(t1.npc - 1161 / 1201) < 1e-9 && t1.farmAlive === 1 && t1.out === 0, `analysis: time use from combat_type is wrong ${JSON.stringify(t1)}`);
+    const named = analyseMatch(combat(made, (s, i) => ["k_eCombatType_Out", "k_eCombatType_Player", "k_eCombatType_EnemyNPC", "k_eCombatType_Neutral"][i % 4])).players.find((x) => x.slot === 3).time;
+    expect(named && Math.abs(named.neutral - 0.25) < 0.01 && Math.abs(named.heroes - 0.25) < 0.01, "analysis: combat_type given as enum names is misread");
+    expect(!analyseMatch(placed({})).time && analyseMatch(placed({})).players.every((x) => x.time === null) && timeCard(analyseMatch(placed({})), {}, () => "") === "", "analysis: time use claimed without combat_type");
+    expect(analyseMatch(combat(made, () => 2, 1500)).players.every((x) => x.time === null), "analysis: a path that stops at 25:00 is read for a 30-minute game");
+    expect(timeUseOf({interval_s: 1, paths: []}, [], 800) === null, "analysis: time use read for a game that ended at 13:20");
+    // slot 12 farmed troopers and camps a fifth of its time alive, its teammates half: the gap is time
+    const poorTimed = combat(poor, (s, i) => (s === 12 ? (i % 10 < 2 ? 3 : 0) : i % 2 ? 2 : 0));
+    const ft = analyseMatch(poorTimed, {dists: rich}).players.find((x) => x.slot === 12).mistakes.find((m) => m.key === "farm");
+    expect(ft && /much less of your time alive/.test(ft.better) && Math.abs(ft.farmTime - 0.2) < 0.01 && Math.abs(ft.farmTimeMed - 0.5) < 0.01, `analysis: farm time short is not named as the cause ${JSON.stringify(ft && {b: ft.better, t: ft.farmTime, m: ft.farmTimeMed})}`);
+    const LT = {H: () => ({name: "X", icon: ""}), itemIcon: () => ""};
+    expect(/From 10:00: farming 20% of your time alive \(teammates' median 50%\), out of combat 80%/.test(mistakesCard(analyseMatch(poorTimed, {dists: rich}), LT, () => null)), "analysis: farm time is not in the facts");
+    // same farm time as the team: the source that fell short (jungle) still leads the advice
+    const sameTime = analyseMatch(combat(poor, (s, i) => (i % 2 ? 2 : 0)), {dists: rich}).players.find((x) => x.slot === 12).mistakes.find((m) => m.key === "farm");
+    expect(sameTime && /jungle camps/.test(sameTime.better), "analysis: equal farm time hides where the farm fell short");
+    const tc = timeCard(analyseMatch(poorTimed, {dists: rich}), LT, () => null);
+    expect((tc.match(/class="tu-row"/g) || []).length === 12 && (tc.match(/tu-mid" style/g) || []).length === 12 && /Lobby median farming 4[89]%/.test(tc) && /Time from 10:00/.test(tc), "analysis: the time card is not drawn");
+    // unspent souls: slot 8 dies at 15:50 (before the Walker fell). A minute earlier (the 12:00
+    // sample) it held more than an 800 item plus the next item it bought, after the souls dropped
+    const s8 = made.players[7], nw720 = s8.stats.find((x) => x.time_stamp_s === 720).net_worth;
+    const price = {1: 800};
+    const cost = (id) => price[id] ?? null;
+    const buys = (next) => ({...made, players: made.players.map((p) => p === s8 ? {...p, items: [{item_id: 1, game_time_s: 100}, {item_id: 2, game_time_s: 1100}, {item_id: 3, game_time_s: 940}].slice(0, next)} : p)});
+    price[2] = Math.floor(nw720 - 800 - 200) - 10;
+    const un = (m) => m.players.find((x) => x.slot === 8).mistakes.find((k) => k.key === "unspent");
+    const u1 = un(analyseMatch(buys(2), {itemCost: cost}));
+    expect(u1 && u1.list.length === 1 && u1.list[0].item === 2 && Math.abs(u1.list[0].souls - (nw720 - 1000)) < 1 && u1.cost == null, `analysis: dying with the next item's souls unspent is not found ${JSON.stringify(u1)}`);
+    price[2] = Math.floor(nw720 - 800 - 200) + 10;
+    expect(!un(analyseMatch(buys(2), {itemCost: cost})), "analysis: souls short of the next item count as unspent");
+    // an item bought after the sample but before the death was spent, not unspent
+    price[2] = Math.floor(nw720 - 800 - 200) - 10; price[3] = 1600;
+    expect(!un(analyseMatch(buys(3), {itemCost: cost})), "analysis: an item bought just before the death is not subtracted");
+    // no item bought after the death: nothing to point at
+    expect(!un(analyseMatch(buys(1), {itemCost: cost})), "analysis: unspent souls flagged with no later purchase");
+    // a death in a won fight never counts, souls or not
+    expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 2 ? {...p, items: [{item_id: 2, game_time_s: 1700}]} : p)}, {itemCost: () => 1600}).players.find((x) => x.slot === 2).mistakes.some((m) => m.key === "unspent"), "analysis: a death in a won fight counts as unspent");
+    expect(/15:50: [\d.,k]+ unspent/.test(mistakesCard(analyseMatch(buys(2), {itemCost: cost}), {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: unspent souls are not on the match page");
+    // what killed them (Valve's damage matrix, lethal damage) and the resist check: slot 3 dies at
+    // 11:40, 16:40, 21:40 and 26:40 to slot 8, mostly to guns
+    {
+
+        const T = Array.from({length: 10}, (_, k) => (k + 1) * 180);
+        const DT = [700, 1000, 1300, 1600];
+        const cum = (amount, from = 0) => T.map((t) => DT.filter((d) => d <= t && d >= from).length * amount);
+        // a series kept right-aligned: only its last `len` samples
+        const tail = (arr, len) => arr.slice(arr.length - len);
+        const dmOf = ({gun = 1500, ability = 300, groups = true, exact = true, units = 200, mate = 0, shortBy = 0} = {}) => ({
+            sample_time_s: T,
+            source_details: {stat_type: [4, 4, 4, 4, 4, 0, "k_eType_LethalDamage"], source_name: ["Bullet", "Ability", "citadel_weapon_hero", "ability_fireball", "Bullet", "Ability", "Melee"]},
+            damage_dealers: [
+                {dealer_player_slot: 8, damage_sources: [
+                    ...(groups ? [{source_details_index: 0, damage_to_players: [{target_player_slot: 3, damage: tail(cum(gun), 10 - shortBy)}]},
+                        {source_details_index: 1, damage_to_players: [{target_player_slot: 3, damage: cum(ability)}]}] : []),
+                    ...(exact ? [{source_details_index: 2, damage_to_players: [{target_player_slot: 3, damage: cum(gun)}]},
+                        {source_details_index: 3, damage_to_players: [{target_player_slot: 3, damage: cum(ability)}]}] : []),
+                    // plain damage is not lethal damage
+                    {source_details_index: 5, damage_to_players: [{target_player_slot: 3, damage: cum(50000)}]},
+                ]},
+                // slot 0 (no dealer slot written): troopers and structures
+                {damage_sources: [{source_details_index: 4, damage_to_players: [{target_player_slot: 3, damage: cum(units)}]}]},
+                // a teammate's damage (self-inflicted or friendly) never counts
+                ...(mate ? [{dealer_player_slot: 2, damage_sources: [{source_details_index: 6, damage_to_players: [{target_player_slot: 3, damage: cum(mate)}]}]}] : []),
+            ],
+        });
+        const dmMatch = (dm, items = []) => ({...made, damage_matrix: dm, players: made.players.map((p) => p.player_slot === 3
+            ? {...p, items, death_details: DT.map((t) => ({game_time_s: t, death_duration_s: 20, killer_player_slot: 8}))} : p)});
+        const RCOST = {50: 1600, 51: 3200, 52: 6400, 60: 1600, 61: 800};
+        const ropts = {itemCost: (id) => RCOST[id] ?? null, answers: {gun: new Set([50, 51, 52]), ability: new Set([60, 61])}};
+        const res3 = (M, o = ropts) => analyseMatch(M, o).players.find((x) => x.slot === 3).mistakes.find((m) => m.key === "resist");
+        const K = analyseMatch(dmMatch(dmOf()), ropts);
+        const k3 = K.players.find((x) => x.slot === 3).killed;
+        expect(K.killed && k3 && Math.abs(k3.shares.gun - 0.75) < 1e-9 && Math.abs(k3.shares.ability - 0.15) < 1e-9 && Math.abs(k3.shares.units - 0.1) < 1e-9,
+            `killed by: groups and exact sources both read, or plain damage counted ${JSON.stringify(k3?.shares)}`);
+        expect(k3.top?.hero_id === 8 && Math.abs(k3.top.share - 0.9) < 1e-9 && !k3.guess, "killed by: the top enemy hero or its share is wrong");
+        expect(K.players.filter((x) => x.killed).length === 1 && !analyseMatch(made).killed, "killed by: shown for players with no lethal damage, or without a damage matrix");
+        const r = res3(dmMatch(dmOf()));
+        expect(r && r.kind === "gun" && r.n === 4 && r.bought === null && Math.abs(r.share - 1500 / 1800) < 1e-9 && r.sure === "maybe" && r.cost === null,
+            `resist: no bullet resist against guns not found ${JSON.stringify(r)}`);
+        expect(r.suggest.join() === "50,51" && r.top?.hero_id === 8, "resist: the suggested items are not the cheapest two up to tier 3");
+        expect(!res3(dmMatch(dmOf(), [{item_id: 50, game_time_s: 650}])), "resist: flagged though the resist came before the deaths");
+        expect(!res3(dmMatch(dmOf(), [{item_id: 51, game_time_s: 900}])), "resist: flagged after a single death before the item");
+        const lateR = res3(dmMatch(dmOf(), [{item_id: 52, game_time_s: 1100}]));
+        expect(lateR && lateR.n === 2 && lateR.bought === 1100 && lateR.title === "Bullet resist only at 18:20, after 2 deaths", `resist: a late resist item not read ${JSON.stringify(lateR?.title)}`);
+        expect(res3(dmMatch(dmOf(), [{item_id: 60, game_time_s: 650}]))?.kind === "gun", "resist: a spirit item counted against guns");
+        expect(!res3(dmMatch(dmOf({gun: 1000, ability: 900}))), "resist: flagged under 60% of one kind");
+        const ab = res3(dmMatch(dmOf({gun: 300, ability: 1500})));
+        expect(ab?.kind === "ability" && ab.suggest.join() === "61,60" && /No spirit resist/.test(ab.title), "resist: abilities that did the killing not found");
+        expect(!res3(dmMatch(dmOf()), {...ropts, answers: null}) && !res3(dmMatch(dmOf()), {...ropts, brawl: true}), "resist: judged without the resist items, or in street brawl");
+        expect(!res3({...dmMatch(dmOf()), players: dmMatch(dmOf()).players.map((p) => p.player_slot === 3 ? {...p, death_details: p.death_details.slice(0, 2)} : p)}), "resist: judged from two deaths");
+        // only exact sources: kinds from the class names, marked as a guess
+        const ex = analyseMatch(dmMatch(dmOf({groups: false})), ropts).players.find((x) => x.slot === 3).killed;
+        expect(ex.guess && Math.abs(ex.shares.gun - 0.75) < 1e-9, "killed by: exact sources not sorted by class name");
+        // a series shorter than sample_time_s is right-aligned: 5 samples cover 18:00 to 30:00
+        const sh = analyseMatch(dmMatch(dmOf({shortBy: 5})), ropts).players.find((x) => x.slot === 3).killed;
+        expect(sh && Math.abs(sh.shares.gun - 0.75) < 1e-9, `killed by: a shorter series not right-aligned ${JSON.stringify(sh?.shares)}`);
+        const mt = analyseMatch(dmMatch(dmOf({mate: 9000})), ropts).players.find((x) => x.slot === 3).killed;
+        expect(Math.abs(mt.shares.gun - 0.75) < 1e-9 && mt.shares.melee === 0, "killed by: a teammate's damage counted");
+        const {killedCard} = await import(pathToFileURL(path.join(site, "deadlock/matchreport.js")));
+        const LK = {H: (id) => ({name: "Hero " + id, icon: ""}), itemIcon: (id) => `[item ${id}]`};
+        const kc = killedCard(K, LK, () => null);
+        expect(/What killed them/.test(kc) && /class="kb-gun" style="width:75.0%"/.test(kc) && /<b>90%<\/b>/.test(kc) && killedCard(analyseMatch(made), LK, () => null) === "", "killed by: the card is wrong or drawn without data");
+        expect(/After 9:00, 83% of the enemy heroes' damage before your 4 deaths came from guns \(Hero 8 dealt 100% of the heroes' damage\)\./.test(mistakesCard(K, LK, () => null)) && /\[item 50\][^]*\[item 51\]/.test(mistakesCard(K, LK, () => null)),
+            "resist: the facts are not on the match page");
+        // crowd control (stat_type 6, milliseconds by effect): slot 3 is stunned and rooted by slot 8
+        // around each death; slows and silences don't count as held; teammates and units never count
+        const ccDm = ({stun = 9000, root = 3000, others = 0, mate = 0, unit = 0, typeName = false} = {}) => {
+
+            const src = {stat_type: [typeName ? "k_eType_CrowdControl" : 6, 6, 6, 6, 4], source_name: ["Citadel_Graph_CrowdControl_Stun", "Citadel_Graph_CrowdControl_Root", "Citadel_Graph_CrowdControl_Slow", "Citadel_Graph_CrowdControl_Silence", "Bullet"]};
+            const every = (amount) => T.map((t) => Math.round((t / 180) * amount));
+            return {sample_time_s: T, source_details: src, damage_dealers: [
+                {dealer_player_slot: 8, damage_sources: [
+                    {source_details_index: 0, damage_to_players: [{target_player_slot: 3, damage: tail(cum(stun), 7)}, ...made.players.filter((x) => x.player_slot !== 3 && x.player_slot <= 6).map((x) => ({target_player_slot: x.player_slot, damage: every(others)}))]},
+                    {source_details_index: 1, damage_to_players: [{target_player_slot: 3, damage: cum(root)}]},
+                    {source_details_index: 2, damage_to_players: [{target_player_slot: 3, damage: cum(50000)}]},
+                    {source_details_index: 3, damage_to_players: [{target_player_slot: 3, damage: cum(50000)}]},
+                    {source_details_index: 4, damage_to_players: [{target_player_slot: 3, damage: cum(1500)}]},
+                ]},
+                {dealer_player_slot: 2, damage_sources: [{source_details_index: 0, damage_to_players: [{target_player_slot: 3, damage: cum(mate)}]}]},
+                // the other team's heroes, held by slot 1
+                {dealer_player_slot: 1, damage_sources: [{source_details_index: 0, damage_to_players: made.players.filter((x) => x.player_slot > 6).map((x) => ({target_player_slot: x.player_slot, damage: every(others)}))}]},
+                {damage_sources: [{source_details_index: 0, damage_to_players: [{target_player_slot: 3, damage: cum(unit)}]}]},
+            ]};
+
+        };
+        const copts = {itemCost: (id) => ({70: 1600, 71: 3200, 72: 6400})[id] ?? null, answers: {gun: new Set(), ability: new Set(), cc: new Set([70, 71, 72])}};
+        const cc3 = (M, o = copts) => analyseMatch(M, o).players.find((x) => x.slot === 3).mistakes.find((m) => m.key === "cc");
+        const C0 = analyseMatch(dmMatch(ccDm()), copts);
+        const h3 = C0.players.find((x) => x.slot === 3).held;
+        expect(C0.held && Math.abs(h3.held - 48) < 1e-9 && h3.kinds.slow === 200 && h3.kinds.silence === 200 && h3.top?.hero_id === 8 && h3.top.share === 1,
+            `held: stuns and roots misread, slows or silences counted, or the top hero wrong ${JSON.stringify(h3)}`);
+        const H2 = analyseMatch(dmMatch(ccDm({mate: 9000, unit: 9000})), copts).players.find((x) => x.slot === 3).held;
+        expect(Math.abs(H2.held - 48) < 1e-9 && !analyseMatch(made).held && !C0.players.find((x) => x.slot === 4).held.held, "held: a teammate's or a unit's crowd control counted, or shown without data");
+        expect(Math.abs(analyseMatch(dmMatch(ccDm({typeName: true})), copts).players.find((x) => x.slot === 3).held.held - 48) < 1e-9, "held: crowd control written as a type name not read");
+        const c = cc3(dmMatch(ccDm()));
+        // by the last death (26:40, read at the 27:00 sample): 4 x 9 s stunned + 4 x 3 s rooted
+        expect(c && c.n === 4 && Math.abs(c.held - 48) < 1e-9 && c.lobby === 0 && c.at === 1600 && c.sure === "maybe" && c.cost === null && c.item === null && c.suggest.join() === "70,71,72" &&
+            c.title === "Stunned or rooted 48 s, with no answer bought", `cc: held with no answer not found ${JSON.stringify(c)}`);
+        expect(!cc3(dmMatch(ccDm({stun: 2000, root: 2000}))), "cc: flagged under 20 seconds");
+        expect(!cc3(dmMatch(ccDm({others: 6000}))), "cc: flagged though the whole lobby was held about as much");
+        expect(!cc3(dmMatch(ccDm(), [{item_id: 70, game_time_s: 650}])) && !cc3(dmMatch(ccDm(), [{item_id: 72, game_time_s: 900}])), "cc: flagged though the answer came before two deaths");
+        const lateC = cc3(dmMatch(ccDm(), [{item_id: 71, game_time_s: 1100}]));
+        expect(lateC && lateC.n === 2 && lateC.at === 1000 && Math.abs(lateC.held - 24) < 1e-9 && lateC.title === "Stunned or rooted 24 s before an answer at 18:20", `cc: a late answer not read ${JSON.stringify(lateC)}`);
+        expect(!cc3(dmMatch(ccDm()), {...copts, answers: {...copts.answers, cc: new Set()}}) && !cc3(dmMatch(ccDm()), {...copts, brawl: true}), "cc: judged without the answer items, or in street brawl");
+        expect(!cc3({...dmMatch(ccDm()), players: dmMatch(ccDm()).players.map((p) => p.player_slot === 3 ? {...p, death_details: p.death_details.slice(0, 2)} : p)}), "cc: judged from two deaths");
+        const mcC = mistakesCard(C0, LK, () => null);
+        expect(/By 26:40, the last of your 4 deaths after 9:00 counted, enemy heroes had kept you stunned or rooted for 48 s \(36 s stunned and 12 s rooted\); the lobby's median by then was 0 s\. Hero 8 did 100% of it\./.test(mcC) && /Answers: <span class="its"><span class="buy">\[item 70\]/.test(mcC),
+            "cc: the facts are not on the match page");
+        const kcC = killedCard(C0, LK, () => null);
+        expect(/class="kb-row cc"/.test(kcC) && /title="stunned 36 s, rooted 12 s">48 s</.test(kcC) && /kb-cc none/.test(kcC) && !/kb-cc/.test(kc), "held: the card's column is wrong or drawn without data");
+        const {resistOf} = await import(pathToFileURL(path.join(site, "deadlock/core.js")));
+        expect(resistOf({properties: {BulletResist: {value: "35"}, TechResist: {value: 10, usage_flags: "ConditionallyApplied"}}}).join() === "35,0" &&
+            resistOf({properties: {X: {value: "-18", provided_property_type: "MODIFIER_VALUE_TECH_RESIST"}}}) === null &&
+            resistOf({properties: {Y: {value: "12", provided_property_type: "MODIFIER_VALUE_TECH_RESIST"}, Z: {value: 9, provided_property_type: "MODIFIER_VALUE_BULLET_ARMOR_DAMAGE_RESIST_REDUCTION"}}}).join() === "0,12" &&
+            resistOf({}) === null, "resistOf: an item's resist misread");
+
+    }
+
+    // late big items with farm on par: either the souls waited (held by the usual time) or went to
+    // other items first. Slot 3 has no other mistake in this match.
+    const clean = A.players.find((x) => x.slot === 3);
+    expect(clean && !clean.mistakes.length, "analysis: slot 3 is expected to play a clean game");
+    const lateBuys = (extra) => analyseMatch({...made, players: made.players.map((p) => p.player_slot === 3 ? {...p, items: [{item_id: 10, game_time_s: 1500}, {item_id: 11, game_time_s: 1600}, ...extra]} : p)},
+        {itemCost: (id) => (id >= 10 ? 3200 : 1600), itemTime: (h, id) => (id === 10 ? 1000 : id === 11 ? 1100 : null)}).players.find((x) => x.slot === 3).mistakes.find((m) => m.key === "items");
+    const waited = lateBuys([]), spent = lateBuys(Array.from({length: 8}, (_, k) => ({item_id: 20 + k, game_time_s: 300 + k * 60})));
+    expect(waited && /already held the souls/.test(waited.better) && spent && /other items first/.test(spent.better), `analysis: late items don't tell waiting souls from other buys ${waited?.better} / ${spent?.better}`);
+    // the usual time comes from the match's rank: 9 min late against all ranks, on time for Eternus
+    const byRank = (badge, brawl = false) => analyseMatch({...made, players: made.players.map((p) => p.player_slot === 3 ? {...p, items: [{item_id: 10, game_time_s: 1500}, {item_id: 11, game_time_s: 1600}]} : p)},
+        {badge, brawl, itemCost: (id) => (id >= 10 ? 3200 : 1600), itemTime: (h, id, b) => (b >= 111 ? 1500 : 960)}).players.find((x) => x.slot === 3).mistakes.some((m) => m.key === "items");
+    expect(byRank(null) && !byRank(114) && byRank(114, true), "analysis: big item timings ignore the match's rank (or use it in street brawl)");
+    // a lead not used: 4k+ and 5%+ of the trailing team's souls, held 5 minutes with no objective.
+    // Team 0 leads by `gap` souls from `from` to `to` (seconds), nobody dies, nothing falls.
+    const leadGame = (gap, from, to) => analyseMatch({duration_s: 2700, winning_team: 0, objectives: [], mid_boss: [],
+        players: Array.from({length: 12}, (_, j) => ({player_slot: j + 1, team: j < 6 ? 0 : 1, hero_id: j + 1, death_details: [],
+            stats: Array.from({length: 15}, (_, k) => {
+
+                const t = (k + 1) * 180;
+                return {time_stamp_s: t, net_worth: t * 14 + (j < 6 && t >= from && t <= to ? gap / 6 : 0)};
+
+            })}))});
+    // at 9:00-15:00 each team holds about 45k-76k: 5k is 6%+ of it
+    expect(leadGame(5000, 540, 900).idle.length === 1, "analysis: an early 5k lead held 5 minutes is not noted");
+    // at 30:00-36:00 each team holds about 150k-180k: 5k is under 5%, 10k is over
+    expect(!leadGame(5000, 1800, 2160).idle.length, "analysis: a 5k lead late in the game counts as a lead not used");
+    expect(leadGame(10000, 1800, 2160).idle.length === 1, "analysis: a 10k lead late in the game is not noted");
+    // the same reading over a player's recent lobbies: slot 7's lone death comes back every game
+    const {recurring} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+    const lob = made.players.map((p) => ({...p, account_id: 500 + p.player_slot, death_details: JSON.parse(JSON.stringify(p.death_details))}));
+    const R = recurring([1, 2, 3, 4, 5].map((i) => ({match_id: i, team: "Team1", won: false, duration_s: 1800, start_time: 1000 + i, hero_id: 7, upgrades: []})),
+        Object.fromEntries([1, 2, 3, 4, 5].map((i) => [i, lob])), 507);
+    const picks = R.list.find((k) => k.key === "picked");
+    expect(R.games === 5 && picks?.games === 5 && picks.perGame === 1 && picks.worst?.match_id, `analysis: repeating mistakes are miscounted ${JSON.stringify(R.list.map((k) => [k.key, k.games]))}`);
+    expect(respawnAt(1200) === 38 && respawnAt(4000) === 90 && objectiveName(5) === "Walker" && objectiveName("k_eCitadelTeamObjective_Tier1_Lane3") === "Guardian", "analysis: respawn table or objective names are wrong");
 
     expect((await page("#/players?q=76561199010232691")).out?.redirect === "#/player/1049966963", "players: a SteamID64 does not open the player");
     expect((await page("#/players?q=Test Hero 2")).out?.redirect === "#/hero/test-hero-2", "players: a hero name does not open the hero");
     expect(/href="#\/player\/1049966963"/.test((await page("#/players?q=Test Pro")).html), "players: search shows no result");
     // the player page: every tab scores games against typical players of the same hero
     const tabsWant = {
-        overview: [[/class="pscore"/, "score card"], [/class="ptrend"/, "score trend"], [/Hero form/, "hero form"], [/href="#\/match\/\d+"/, "match links"], [/Played with/, "mates"], [/class="places"/, "lobby places"]],
+        overview: [[/class="pscore"/, "score card"], [/class="ptrend"/, "score trend"], [/Hero form/, "hero form"], [/href="#\/match\/\d+\?p=1049966963"/, "match links"], [/Played with/, "mates"], [/class="places"/, "lobby places"]],
         heroes: [[/class="hcard"/, "hero rows"], [/vs your average/, "hero vs your average"], [/Hero pool/, "hero pool"]],
         performance: [[/(Top|Bottom) \d+%/, "percentiles"], [/Patch by patch/, "patch by patch"], [/When it works/, "game length"]],
         laning: [[/Lane score/, "lane score"], [/class="lanecard l1"/, "lanes"], [/lane opponents/, "lane opponents"]],
-        analysis: [[/Your biggest lever/, "biggest lever"], [/Your nightmare/, "nightmare"], [/Thrown \/ turned/, "thrown and turned"]],
+        analysis: [[/Your biggest lever/, "biggest lever"], [/Your nightmare/, "nightmare"], [/Thrown \/ turned/, "thrown and turned"], [/Mistakes that repeat/, "repeating mistakes"], [/class="w" href="#\/match\/\d+\?tab=mistakes&p=1049966963"/, "repeating mistakes linking their worst game's mistakes"]],
         economy: [[/Where your souls come from/, "soul sources"], [/Lane troopers/, "lane troopers"], [/Souls by hero/, "souls by hero"]],
+        builds: [[/class="dl-tbl pbuild-tbl"/, "build table"], [/Pro build ›/, "link to the pro build"], [/data-pop="builds"/, "item times explanation"]],
     };
     for(const [tab, checks] of Object.entries(tabsWant)) {
 
@@ -189,6 +771,50 @@ try {
     const dist = {percentile1: 1, percentile5: 5, percentile10: 10, percentile25: 25, percentile50: 50, percentile75: 75, percentile90: 90, percentile95: 95, percentile99: 99};
     expect(Math.abs(percentile(50, dist) - 50) < 0.01 && Math.abs(percentile(62.5, dist) - 62.5) < 0.01 && percentile(0, dist) === 0, "percentile is not read off the spread correctly");
     expect(analyse([], {dists: {}}).score === null, "an empty player has a score");
+
+    // match scores: each player against typical players of the hero, placed by score; aim only
+    // when every player's samples carry shots
+    const {matchScores, rowOfMeta} = await import(pathToFileURL(path.join(site, "deadlock/playerstats.js")));
+    const flat = (mid) => Object.fromEntries([1, 5, 10, 25, 50, 75, 90, 95, 99].map((l) => ["percentile" + l, mid * (0.3 + l / 70)]));
+    const msDists = {1: {player_damage_per_min: flat(600), kills_plus_assists: flat(16), deaths: flat(6), net_worth_per_min: flat(1100), last_hits: flat(190), boss_damage_per_min: flat(110), player_healing_per_min: flat(70), accuracy: flat(0.42), crit_shot_rate: flat(0.16)}};
+    const msPlayer = (slot, f, shots = true) => ({player_slot: slot, hero_id: 1, kills: 8 * f, deaths: Math.round(6 / f), assists: 8 * f, net_worth: 1100 * 30 * f, last_hits: 190 * f,
+        stats: [{time_stamp_s: 900, net_worth: 1}, {time_stamp_s: 1800, player_damage: 600 * 30 * f, boss_damage: 110 * 30 * f, player_healing: 70 * 30 * f, ...(shots ? {shots_hit: 42 * f, shots_missed: 100 - 42 * f, hero_bullets_hit: 100, hero_bullets_hit_crit: 16 * f} : {})}]});
+    const MS = matchScores([msPlayer(1, 1), msPlayer(2, 1.3), msPlayer(3, 0.7)], msDists, 1800);
+    expect(MS[2].place === 1 && MS[1].place === 2 && MS[3].place === 3, "match scores: places not by score");
+    expect(Math.abs(MS[1].score - 50) < 3 && MS[2].score > 60 && MS[3].score < 40, `match scores: a typical game is not near 50 (${MS[1].score})`);
+    expect(MS[1].parts.acc && MS[1].parts.dmg.typical === msDists[1].player_damage_per_min.percentile50, "match scores: aim or typical values missing");
+    expect(rowOfMeta(msPlayer(1, 1), 1800).max_player_damage === 18000, "match scores: the last sample is not the one read");
+    expect(!matchScores([msPlayer(1, 1), msPlayer(2, 1, false)], msDists, 1800)[1].parts.acc, "match scores: aim used when a player's samples have no shots");
+    expect(Object.keys(matchScores([msPlayer(1, 1)], null, 1800)).length === 0 && matchScores([{...msPlayer(1, 1), hero_id: 9}], msDists, 1800)[1].place === null, "match scores: a score or place without typical players");
+
+    // builds: order by usual buy time, share of games, baseline per game's rank, 4.8k spikes, pro items left out
+    const {heroBuild} = await import(pathToFileURL(path.join(site, "deadlock/playerstats.js")));
+    const bAssets = {items: {
+        1: {slot: "weapon", cost: 3200}, 2: {slot: "weapon", cost: 1600}, 3: {slot: "vitality", cost: 800}, 4: {slot: "spirit", cost: 6400}, 5: {slot: "spirit", cost: 3200},
+    }};
+    const bGame = (badge, buys, won = true) => ({hero_id: 7, won, average_badge: badge, upgrades: buys.map(([item_id, game_time_s]) => ({item_id, game_time_s}))});
+    const bRows = [
+        bGame(110, [[2, 300], [1, 900], [99, 100]]), // 99 is not a shop item (an ability point)
+        bGame(40, [[2, 330], [1, 1000], [3, 200]]),
+        bGame(40, [[2, 360], [1, 1100], [2, 1500]]), // a second buy of 2 is not a second game
+        bGame(40, [[2, 290], [3, 1900]], false),
+        bGame(40, [[2, 310]], false),
+    ];
+    const B = heroBuild(bRows, {
+        assets: bAssets,
+        timeAt: (id, badge) => ({1: badge >= 100 ? 700 : 1000, 2: 300}[id] || null),
+        share: (id) => ({1: 0.5, 2: 0.9}[id] ?? null),
+        proPath: [{item_id: 4, buy_s: 1500, buy_rate: 0.6}, {item_id: 2, buy_s: 280, buy_rate: 0.9}],
+    });
+    expect(B.games === 5 && B.wins === 3, "builds: game count or wins wrong");
+    expect(B.items.map((i) => i.item_id).join() === "2,1,3", `builds: items not in buy-time order (${B.items.map((i) => i.item_id)})`);
+    const b1 = B.items.find((i) => i.item_id === 1), b2 = B.items.find((i) => i.item_id === 2);
+    expect(b2.games === 5 && b2.share === 1 && b2.time === 310 && b2.typical === 300 && b2.typicalShare === 0.9, "builds: share, median time or typical of the core item wrong");
+    expect(b1.games === 3 && b1.time === 1000 && b1.typical === 1000 && b1.diff === 0, `builds: typical time is not taken at each game's rank (${b1.typical})`);
+    expect(!B.items.some((i) => i.item_id === 99), "builds: an ability point counted as an item");
+    expect(B.spikes.weapon === 1000 && B.spikes.vitality === null, `builds: 4.8k weapon spike wrong (${B.spikes.weapon})`);
+    expect(B.missing.length === 1 && B.missing[0].item_id === 4, "builds: the pro item never bought is not named, or a bought one is");
+    expect(heroBuild(bRows.slice(0, 4), {assets: bAssets, proPath: [{item_id: 4}]}).missing.length === 0, "builds: pro items named from under 5 games");
 
     const pro30 = (await page("#/pro?range=30")).html;
     expect(/30 days/.test(pro30) && /class="spark mini"/.test(pro30), "pro: no 30-day range or weekly pick lines");

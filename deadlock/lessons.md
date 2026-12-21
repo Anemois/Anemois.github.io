@@ -42,6 +42,13 @@ or turns out wrong.
 10. (Dec 20) "now the data is just in a humongus json file right? can you make it so that you
    will store it in an efficient way (database?) with some efficient algorithm for store and
    keep?"
+11. (Dec 20) "for every hour, try to think as much as you can, research deadlock, check other
+   deadlock stat sites (such as deadlocklabs.gg or statlocker) and continuously improve my
+   deadlock tab ... Learn macro, team positioning and economics, farm efficiency. Then create a
+   model that for each match, the website can analyze crucial macro decisions and errors for
+   people to improve on ... I want the results to be premium, correct, helpful, no mistakes."
+12. (Dec 20) "make it so that you may only commit to your own branch, which you can tell me the
+   changes when i ask and ill to the merge" (branch `claude-auto`; main stays theirs).
 
 ## What they need (the standing requirements)
 
@@ -55,7 +62,8 @@ or turns out wrong.
   workflow (they now run it every 3 hours).
 - Item art comes from the Deadlock wiki (cdn.deadlock.wiki), the coloured shop cards.
 - History reaches far back, not just the last week.
-- Every change is handed over as a patch; they commit and push.
+- Claude commits only to the `claude-auto` branch; Anemois reviews and merges it. Nothing goes
+  to main or deadlock-data from Claude.
 
 ## The deadlocklabs player page, from the Dec 20 screenshots
 
@@ -108,6 +116,16 @@ What each screen shows, so the player page can be checked against it:
 | Some wiki icons were the wrong picture. | Guessed `<Item>.png`; a few items share that name with a stat page, and the Items page uses `<Item> (item).png`. | Take the file names from the Items page's own image list (`itemsPageFiles`). |
 | The pro database was one file, rewritten and re-uploaded whole every run (about 9 MB zipped at 90 days). | One JSON object per match, and the publish step started a fresh repo each time. | `store.js`: one columnar file per week (about half the zipped size), only changed weeks rewritten, old weeks dropped as whole files; publish builds the commit in the checkout so unchanged files aren't uploaded again. The page's snapshot was left as is: it reaches the browser gzipped (about 230 KB). |
 | Mode tabs said All / Ranked / Unranked and left out street brawl. | Mirrored the API's match_mode, not the modes players pick. | One dropdown: All, Ranked, Standard, Street Brawl (`modeOf` in player.js); brawl games are scored against brawl players, all ranks. |
+| Scoreboard rows piled up into a grid; the match header and a card ran off a phone screen; the open player tab and some tags were unreadable. | Two components shared a class (`prow`, `repeat`), and colours set with `!important` won over local ones. Nothing looked at the pages in a browser. | `node dev/deadlock/browser.mjs` opens every view at 390 to 1440 px and fails on sideways scroll, broken table rows and text under 2:1 contrast. Run it after any CSS change; give new components their own class names. |
+| The Analysis tab's "Item timing" judged everyone against all-rank buy times. | It predates the rank-group item times. | Big items are judged against the game's own rank group, as the match analysis and the Builds tab do. |
+| The player page's tab row wrapped onto a second line at 1024 px and below ("Builds" alone on a row), and the match page's would have with a fifth tab. | Tabs sized for 1440 px; nothing checked that a row of tabs stays one row. | Tighter tabs under 1100 px, a sideways-scrolling row on phones; `browser.mjs` fails when a tab row wraps. |
+| An opened scoreboard row on a phone was as wide as the table, so the "souls from" shares and the right half of the stat bars sat off screen. | The row's content took the table's width inside the scroll box. | The scoreboard's scroll box is a size container and the opened row's content is sticky at its left edge, one container wide. The browser check now opens a row (`match-row`). |
+| A Mid Boss one team killed and the other stole would have been called "let go without a fight". | The analysis credited the team that claimed the Rejuvenator and never looked at who killed it. | Valve's format has `team_killed` and `team_claimed`: a steal is named on the match page and never counted as let go. Check new rules against the real field list in `.claude-auto/knowledge/match-data.md`. |
+| The souls graph and the Objectives card read the Mid Boss's team from `team_claimed` alone, while the analysis falls back to `team_killed`. | Each file had its own small helper. | `claimer()` in matches.js uses the same fallback as analysis.js; `teamOf` there also reads Valve's enum name. |
+| The analysis read every path as starting at 0:00 and took 0, 0 positions at 0 health as real spots. | The JSON's shape was guessed from Valve's message definitions; deadlock-api's own notes say paths can start late or drift, and dead samples are 0, 0. | `tracksOf` lines each path up with its deaths and refuses a path it can't line up; no position at 0 health. Read the API's notes (`knowledge/match-data.md`) before trusting a field. |
+| A player who left counted as on the map: their team's lost fights read as grouping mistakes and they were judged on farm. | Leavers weren't handled. | `goneAt` (path end, else abandon time minus 300 s): noted on "What decided it", left out of medians and away/farm/item checks, fights lost short after they left not counted. |
+| Numbers in a new card took the winning team's colour on one side only. | The old rule `.t1.won b` / `.t0.won b` colours every `b` inside a won team block. | Inside `.team` blocks give numbers a rule with three classes (`.tu-teams .team .tu-farm`), and look at both teams in the screenshots. |
+| The match page grew to nine cards and about 4,300 px at desktop width, with the scoreboard last. | Each hour added a card under the others and nobody looked at the whole page. | Tabs (`?tab=`): Overview (what decided it, souls lead, scoreboard, lanes, objectives), Mistakes, Time, Deaths. A new match card goes into the tab it belongs to, never onto Overview by default; look at the whole page before handing over. |
 
 ## Dec 20 round: checked against the screenshots
 
@@ -122,14 +140,45 @@ thrown/turned, souls lost, nightmare hero, item timing, deaths by game time, who
 souls score, per game/min, farm/min, lost/min, souls by source, souls by hero.
 
 Left out, and why:
-- "Died alone" and "where you die" on a map: need every player's position at each death and
-  the map image; the API has the positions (death_details, match paths) but not a cheap way to
-  read them for 100 games. Shown instead: deaths by game time and who kills you.
+- "Died alone" and "where you die" on a map across 100 games: needs every game's positions (the
+  match metadata), too much to load for a player page. Shown instead: deaths by game time and who
+  kills you. On one match's page both are there now (hour 12 of the hourly work): "Where heroes
+  died" draws every death on the ground heroes walked in that match, rings for deaths alone, the
+  picked player's deaths with their time and the killer's spot, per stretch of the game.
 - Lane "expected" souls: deadlocklabs has a model per matchup; we compare with the actual lane
   opponents instead.
-- Awards and Builds tabs, demotion protection: not built yet.
+- Match page score (hour 7 of the hourly work): each player's game score against typical players
+  of the hero at the match's rank, their place in the lobby (★ 1st), and under an opened row each
+  stat as a bar with the typical value, the same stats and weights as the player page.
+- Awards tab, demotion protection: not built yet. Builds tab built (hour 6 of the hourly work, on
+  `claude-auto`): per hero, the items in a quarter of the games or more, in buy order, with the
+  share of games against the typical share, the buy time against players of each game's rank
+  (big items) and against pros, the 4.8k category spikes against pros, and pro core items the
+  player rarely buys. Shown as order and timing, no early/mid/late percentages and no win rates
+  (who is ahead decides those).
 - The score is ours: a weighted average of percentiles against typical players of the same
   hero and rank, not deadlocklabs' formula. A rough 0 to 100 scale, 50 = typical.
+
+## Match analysis (Dec 20)
+
+The match page is in tabs: Overview (what decided it, souls lead, scoreboard, lanes, objectives), Mistakes, Time and Deaths; `?p=` opens that player's scoreboard row and mistakes. It reads each match for macro (`analysis.js`, drawn by `matchreport.js`): the turning
+point and leads nobody used, then each player's costliest mistakes in souls, each with a better
+option and a Sure / Likely / Possible tag. Rules and their sources are in
+`deadlock/.claude-auto/knowledge/`. Every claim on the page must follow from the match data:
+a death is "picked off" only when no other hero died within 20 s and the team took nothing; farm
+is judged against both the hero's typical player and the player's own team, so a lost game doesn't
+flag a whole team; nothing is costed twice. The player page's Analysis tab shows the same mistakes
+across recent games ("Mistakes that repeat"), each linking to the game where it cost the most. The
+Objectives card lists each objective with the heroes up on each side when it fell, and "What decided
+it" notes a Mid Boss the other team let go without a fight while not outnumbered. A death where the player
+already held the souls for their next item is flagged as "Died with an item's souls unspent" (no soul cost;
+the estimate only errs low), and late big items say whether the souls were in hand or went elsewhere. A lead "not used" must be 4k and
+5% of the trailing team's souls, since the game's comeback bonus works in percent. "Little damage on
+objectives" needs both the teammates (they did push) and typical players of the hero (it isn't a hero
+that rarely hits structures) to show it. Where the match's paths carry Valve's combat_type, a "Time from 10:00" card shows
+each player's time on troopers and structures, camps, hero fights, out of combat and dead, with the
+lobby's median farm share as a tick, and a "Farmed less than your team" mistake says whether the time
+was short or the time was there and the pace was low. A Rejuvenator after which the claiming team took no structure in its 3 minutes is noted under "What decided it" (never Sure: the Urn and Rift aren't in the data), and each Rejuvenator shows as a band on the souls graph on its team's side. With positions, a hero who was alive and 60 m or more from every death of a fight their team lost (and traded nothing for) gets "Away from a fight your team lost" (or "Late to" when they were closing in), with the count on each side and what they were doing; never Sure, no soul cost, and answering a wave at their own structure is called right. "Where heroes died" puts every death where the data says it happened, over the ground the heroes walked in that match (no map picture or guessed coordinates: the shape comes from the paths), turned so each team's base is at its own end; it counts deaths, deaths alone and deaths on the enemy's half per team for the whole game or one stretch (to 9:00, 9:00 to 20:00, 20:00 on), and makes no judgement on them, because a team that is ahead is meant to play on the enemy's side. A pick on the enemy's half while the team was clearly behind (4k and 5% of its souls) is marked on that pick, with the gap, and its advice turns to farming the team's own half; being on their side while ahead is never marked.
 
 ## Checklist before handing over
 
@@ -139,4 +188,5 @@ Left out, and why:
 - [ ] Every number has a baseline next to it.
 - [ ] No horizontal page scroll at narrow widths.
 - [ ] `node dev/check.mjs` and `node dev/deadlock/smoke.mjs` pass.
-- [ ] Nothing committed; a patch for the owner.
+- [ ] `node dev/deadlock/browser.mjs` passes (pages at 390, 768, 1024, 1440 px).
+- [ ] Committed only to `claude-auto`, never main; tests passed first.
