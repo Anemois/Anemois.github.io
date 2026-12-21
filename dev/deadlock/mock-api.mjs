@@ -274,7 +274,7 @@ createServer(async (req, res) => {
                 // deaths in waves every ~4 minutes, a few seconds apart across the lobby, so they group into fights
                 death_details: Array.from({ length: p.deaths }, (_, k) => ({ game_time_s: 200 + k * 240 + (j % 6) * 4, killer_player_slot: ((j + 6 + k) % 12) + 1, death_duration_s: Math.min(90, 8 + k * 9) })),
                 // the winners pull ahead from the 12th minute on, so the match has a turning point
-                stats: Array.from({ length: Math.floor(m.duration_s / 180) }, (_, k) => ({ time_stamp_s: (k + 1) * 180, net_worth: Math.round((k + 1) * (1000 + j * 40) * (1 + (p.won ? 0.05 : 0) * Math.max(0, k - 3))), kills: k, assists: k, creep_kills: k * 10, denies: k,
+                stats: Array.from({ length: Math.floor(m.duration_s / 180) }, (_, k) => ({ time_stamp_s: (k + 1) * 180, net_worth: Math.round((k + 1) * (1000 + j * 40) * (1 + (p.won ? 0.05 : 0) * Math.max(0, k - 3))), kills: k, assists: k, creep_kills: k * 10, possible_creeps: k * 14, denies: k,
                     deaths: Math.min(p.deaths, Math.max(0, Math.floor(((k + 1) * 180 - 200) / 240) + 1)),
                     player_damage: (k + 1) * (700 + j * 40), boss_damage: k * 200, player_healing: k * 50,
                     shots_hit: (k + 1) * 60, shots_missed: (k + 1) * (70 + j), hero_bullets_hit: (k + 1) * 30, hero_bullets_hit_crit: (k + 1) * (3 + (j % 4)), gold_lane_creep: k * 400, gold_neutral_creep: k * 300, gold_player: k * 200, gold_boss: k * 100, gold_treasure: 50,

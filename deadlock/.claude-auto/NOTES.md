@@ -918,3 +918,48 @@ Next:
    gridlines in brass, a Deco motif for the tier letters and rank pictures.
 3. Accolades and mvp_rank are in real metadata: an awards row on the match page.
 4. Live values from /v1/assets/generic-data and /v1/assets/map in the hourly job.
+
+## 2026-12-21, hour 21 (11:08 UTC)
+
+Done:
+- Lanes at 9:00 card rebuilt (it was one souls lead per lane). `lanesOf` (analysis.js) per lane: each
+  side's souls, the lead, and the tier 3 race (each side's first item of 3,200+ souls; a side is named
+  first when 30 s or more sooner, `RACE_EVEN`); per hero: souls, last hits out of Valve's
+  `possible_creeps`, denies, deaths to 9:00 (all read at 9:00 between samples), and the first tier 3
+  item against its usual time at the match's rank (green/red by `ITEM_OFF`, as the Souls tab). Drawn by
+  `lanesCard` (matchreport.js) as one table, a block per lane, a team edge on each row, a brass
+  diamond by the hero who won the race, "?" popup `lanes`. Full width now; Objectives under it.
+  Why: lanes are where the per-player baseline is the lane opponent, and the study (hour 19) found the
+  first big item ~40 s sooner is what separates winning regulars.
+- Tier 3 costs 3,200 (the snapshot's shop: 800 / 1,600 / 3,200 / 6,400), so LANE_BIG is 3,200.
+- `possible_creeps` meaning is not published by Valve: the popup and code say so. On the real match
+  every hero's last hits were at or under it (13 of 13 to 38 of 47).
+- Real match 158145996 via real.mjs (now prints the lanes): Yellow Archmother +4.2k and tier 3 3:08
+  sooner (Shiv 7:49); Blue Hidden King tier 3 4:58 sooner though 241 behind; Green Hidden King +1.5k.
+- Phones: the lanes table drops Denies and the item icon, names cut at 86 px, header "Tier 3", so the
+  tier 3 time stays on screen at 390 px. Browser check page `match-lanes` added.
+- Design (Deco): chart rules in brass on the souls lead graph and the Souls tab graph: a solid brass
+  zero line, beaded dotted gridlines, axis numbers in brass with tabular figures. Lane names in the
+  italic serif.
+- Fake API sends possible_creeps. Smoke: lanesOf cases (souls, last hits, denies read between samples;
+  deaths to 9:00; race winner, a 20 s tie, a side with no tier 3; one-sided lane and short samples left
+  out; no share without possible_creeps), and the card on the page. RACE_EVEN 10 fails a test.
+- Browser: 32 pages x 4 widths pass. Looked at the lanes card at 1440 and 390, souls graphs at 1440.
+- Pro guides: found deadlockacademy.com (Wouks' Deadlock Academy fan site): 13 guide pages, but each is
+  only a video embed and a section outline, no text. Its macro video id rhVLB8O3-Ho; youtubesummary
+  gives a client error for it and for N0nXHDbgTU4. youtube.com, deadlock-api, deadlocklabs and
+  statlocker still refused by the proxy (403) from this sandbox.
+
+Videos covered (add): none new (deadlockacademy outlines only).
+
+Not checked:
+- Lane numbers on more real matches (one sample still). Whether "possible" in real data counts denied
+  troopers too (Silver 13 of 13 with 5 denies hints it does not).
+
+Next:
+1. More real samples (every 12 h): rerun real.mjs, retune CC_MIN, fight gap, farm 10%, RACE_EVEN.
+2. Awards row on the match page: Valve's accolades (names in knowledge/match-data.md) and mvp_rank
+   (1 to 3, winners only on the sample).
+3. Player page Laning tab: tier 3 race won/lost per game against lane opponents, if the history has
+   buy times (it has items per game).
+4. Deco: turning point headline, tier letters, rank pictures.

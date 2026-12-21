@@ -203,6 +203,8 @@ try {
         "match-mistakes": {hash: "#/match/110000002?tab=mistakes", click: "details.mist:has-text(\"Away from\") > summary"},
         // "What decided it" alone, to look at its notes at each width
         "match-decided": {hash: "#/match/110000002", shot: "section.decided"},
+        // the lanes card alone: per lane lead and tier 3 race, each hero's row
+        "match-lanes": {hash: `#/match/${matchId}?p=${PLAYER}`, shot: "section.lanes"},
         // what killed them, and a mistakes row with the resist check opened (its suggested items)
         "match-killed": {hash: "#/match/110000002?tab=deaths", shot: "section.killedby"},
         "match-resist": {hash: "#/match/110000002?tab=mistakes", click: "details.mist:has-text(\"resist against\") > summary"},

@@ -768,6 +768,66 @@ export function econOf(mi, { itemTime = () => null, itemCost = () => null, badge
 }
 
 
+// ---- the lanes card: each lane's heroes at 9:00 (souls, last hits out of Valve's possible count,
+// denies, deaths) and each hero's first item of LANE_BIG souls and up against that item's usual
+// time at the match's rank. The lane opponents are each number's baseline; the big item is the
+// one where the top quarter of pro regulars pulls ahead (knowledge/top-players.md, hour 19).
+export const LANE_BIG = 3200; // tier 3: the cheapest price of 3,000 and up in the shop
+export const RACE_EVEN = 30; // first big items this close count as a tie in the lane
+
+// mi: match_info. itemCost(item) in souls, itemTime(hero, item, badge) the usual buy time (seconds,
+// or null). Returns [{lane, souls: [team 0, team 1], lead (team 0 minus team 1), heroes, race}] for
+// lanes with a hero on each side and samples reaching 9:00; race is {team, by} when one side's first
+// big item came RACE_EVEN s or more before the other's, {team: null} for a tie, null when a side
+// bought none.
+export function lanesOf(mi, { itemCost = () => null, itemTime = () => null, badge = null } = {}) {
+
+    const reach = (p) => (p.stats || []).some((s) => s.time_stamp_s >= LANE_END);
+    const byLane = new Map();
+    for(const p of mi.players || []) {
+
+        if(p.assigned_lane == null || !reach(p))
+            continue;
+        const stats = p.stats.slice().sort((a, b) => a.time_stamp_s - b.time_stamp_s);
+        const first = (p.items || []).filter((x) => x.game_time_s > 0 && (itemCost(x.item_id) || 0) >= LANE_BIG).sort((a, b) => a.game_time_s - b.game_time_s)[0];
+        const usual = first ? itemTime(p.hero_id, first.item_id, badge) || null : null;
+        // possible_creeps: Valve's count of the troopers the hero could have last-hit (its exact rule
+        // isn't published; on the first real match every hero's last hits were at or under it). Older
+        // samples don't have it, and then no share is shown
+        const possible = stats.some((s) => s.possible_creeps != null) ? Math.round(valueAt(stats, LANE_END, "possible_creeps")) : null;
+        const H = {
+            slot: p.player_slot, account_id: p.account_id, hero_id: p.hero_id, team: teamOf(p.team),
+            souls: Math.round(valueAt(stats, LANE_END)), lh: Math.round(valueAt(stats, LANE_END, "creep_kills")), possible,
+            denies: Math.round(valueAt(stats, LANE_END, "denies")),
+            deaths: (p.death_details || []).filter((d) => d.game_time_s != null && d.game_time_s <= LANE_END).length,
+            big: first ? { id: first.item_id, t: first.game_time_s, usual, off: usual ? first.game_time_s - usual : null } : null,
+        };
+        if(!byLane.has(p.assigned_lane))
+            byLane.set(p.assigned_lane, []);
+        byLane.get(p.assigned_lane).push(H);
+
+    }
+    return [...byLane.entries()].sort((a, b) => a[0] - b[0]).map(([lane, heroes]) => {
+
+        heroes.sort((a, b) => a.team - b.team || b.souls - a.souls);
+        const side = (t) => heroes.filter((H) => H.team === t);
+        if(!side(0).length || !side(1).length)
+            return null;
+        const souls = [0, 1].map((t) => side(t).reduce((n, H) => n + H.souls, 0));
+        // each side's first big item: the sooner of its heroes'
+        const firsts = [0, 1].map((t) => Math.min(...side(t).map((H) => H.big?.t ?? Infinity)));
+        const race = firsts.some((t) => t === Infinity) ? null
+            : Math.abs(firsts[0] - firsts[1]) < RACE_EVEN ? { team: null, by: Math.abs(firsts[0] - firsts[1]) }
+                : { team: firsts[0] < firsts[1] ? 0 : 1, by: Math.abs(firsts[0] - firsts[1]) };
+        for(const H of heroes)
+            H.first = race != null && race.team === H.team && H.big?.t === firsts[H.team];
+        return { lane, souls, lead: souls[0] - souls[1], heroes, race };
+
+    }).filter(Boolean);
+
+}
+
+
 // ---- what killed each hero, from Valve's damage matrix (match_info.damage_matrix). Lethal damage
 // (stat_type 4) is the damage a target took in the moments (about 40 s) before each time its health
 // reached 0, revives included; each series is cumulative and right-aligned to sample_time_s

@@ -131,6 +131,11 @@ export const HELP = {
         title: "Souls a minute",
         text: "Net worth gained in each stretch, per minute, read in a straight line between the samples around the stretch's ends. The small number is the place in the lobby in that stretch; the top three are green and the bottom three red. A player who left the match has no number for the stretches after they left. Supports and heroes who fight a lot earn less by design, so compare players of the same role, and a hero who died often earns less in the stretch after.",
     },
+    lanes: {
+        title: "Lanes at 9:00",
+        text: "Each lane's heroes when the lane phase is judged, at 9:00 (as on deadlock-api's tracker): souls, last hits out of the troopers Valve counts as possible for the hero (Valve doesn't publish how it counts them), denies and deaths, with the lane opponents as the baseline. The lead is the side's souls together. The last column is the hero's first tier 3 item (3,200 souls) and how far its time was from the hero's usual buy time of that item at this match's rank, green or red when a minute and a tenth of the usual time away. The side whose first tier 3 item came 30 s or more sooner is named and its hero's item marked: among regular pro players, the ones who win more buy their first big item about 40 s sooner, with less spent on small items before it.",
+        instead: "A lane with the farm but a late tier 3 item spent its souls on small items first; a lane behind in souls with an even item time kept up by spending well. Neither is a mistake by itself: the Mistakes tab flags the lanes that cost souls.",
+    },
     buytimes: {
         title: "Buy times",
         text: "Each item the player bought, in order, against the hero's usual buy time: the average time players of this hero at this match's rank buy that item, among those who buy it. A buy at least a minute and a tenth of the usual time away from it is marked earlier (green) or later (red). Usual times are kept for items of 3,000 souls and up that enough players of the hero buy, so cheaper and rare items show a dash.",

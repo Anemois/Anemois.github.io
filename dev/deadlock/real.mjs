@@ -15,7 +15,7 @@ import {fileURLToPath, pathToFileURL} from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
-const {analyseMatch, econOf, matchBadge, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M, CC_ITEMS} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+const {analyseMatch, econOf, lanesOf, matchBadge, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M, CC_ITEMS} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
 
 const folder = process.argv[2];
 const read = (file) => folder
@@ -299,6 +299,18 @@ for(const entry of index.matches || []) {
             warn(id, "souls tab: a final net worth is well below the last sample (the line's closing point would drop)");
 
     }
+
+    // the lanes card: each lane's lead and tier 3 race, each hero's numbers at 9:00
+    const lanes = lanesOf(mi, {itemCost, itemTime, badge: matchBadge(mi) || null});
+    if(lanes.length !== 3)
+        warn(id, `lanes: ${lanes.length} lanes with both sides (expected 3)`);
+    if(!players.every((p) => (p.stats || []).some((x) => x.time_stamp_s === 540)))
+        console.log("lanes: not every player has a sample at exactly 9:00 (values read between samples)");
+    if(!players.some((p) => (p.stats || []).some((x) => x.possible_creeps != null)))
+        warn(id, "lanes: no possible_creeps in the samples (last hits shown without a share)");
+    for(const x of lanes)
+        console.log(`lane ${x.lane}: lead ${x.lead} (${x.souls.join(" vs ")}), tier 3 race ${x.race ? (x.race.team == null ? "tie" : `team ${x.race.team} by ${mmss(x.race.by)}`) : "none"}; ` +
+            x.heroes.map((H) => `${heroName(H.hero_id)} t${H.team} ${H.souls} ${H.lh}/${H.possible ?? "?"} d${H.denies} x${H.deaths} ${H.big ? `${mmss(H.big.t)}${H.big.off != null ? `(${H.big.off > 0 ? "+" : ""}${H.big.off})` : ""}${H.first ? "*" : ""}` : "-"}`).join(", "));
 
 }
 

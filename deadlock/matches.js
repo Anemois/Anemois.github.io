@@ -1,13 +1,12 @@
 // Match lists (#/matches) and one match's page (#/match/<id>).
 import { literal, RANK_GROUPS, itemTimeAt } from "./core.js";
-import { analyseMatch, econOf, matchBadge, REJUV_FOR, RESIST_MIN, CC_ITEMS } from "./analysis.js";
+import { analyseMatch, econOf, lanesOf, matchBadge, REJUV_FOR, RESIST_MIN, CC_ITEMS } from "./analysis.js";
 import { distsByHero, isBrawl, matchScores, METRICS, verdict } from "./playerstats.js";
-import { decidedCard, mistakesCard, timeCard, killedCard, mapCard, econCards } from "./matchreport.js";
+import { decidedCard, mistakesCard, timeCard, killedCard, mapCard, econCards, lanesCard } from "./matchreport.js";
 import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat, help } from "./ui.js";
 
 
 const FEEDS = [{ k: "pro", label: "Pro matches" }, { k: "top", label: "Eternus lobbies, live" }];
-const LANE_END = 540; // 9:00, when lanes are judged (as on deadlock-api's own tracker)
 const teamOf = (t) => (t === 1 || t === "Team1" || t === "k_ECitadelLobbyTeam_Team1" ? 1 : 0);
 // the team that picked up a Mid Boss's Rejuvenator (it can differ from the one that killed it)
 const claimer = (o) => teamOf(o.team_claimed ?? o.team_killed);
@@ -206,6 +205,12 @@ export async function matchView(ctx, idText, q = {}) {
         itemTime: (hero, item, badge) => itemTimeAt(S.general, hero, item, badge),
         gone: Object.fromEntries((A?.left || []).map((x) => [x.slot, x.t])),
     });
+    // the lanes at 9:00 (street brawl has none)
+    const lanes = brawl ? [] : lanesOf(mi, {
+        badge: avg || null,
+        itemCost: (item) => S.assets.items[item]?.cost ?? null,
+        itemTime: (hero, item, badge) => itemTimeAt(S.general, hero, item, badge),
+    });
     const economy = () => econCards(E, L, nameOf, focus, (P) => (P.account_id ? link("souls", { p: P.account_id }) : null));
     const deaths = A ? killedCard(A, L, nameOf) + mapCard(A, L, nameOf, focus, q.dm, (k) => link("deaths", { dm: k === "all" ? null : k })) : "";
     const list = [
@@ -221,7 +226,7 @@ export async function matchView(ctx, idText, q = {}) {
         overview: () => (A ? decidedCard(A) : "") +
             card("Souls lead", soulsGraph(teams, mi, dur, A)) +
             scoreboard(ctx, teams, won, brawl ? "street brawl players" : group ? `${group.label || "same-rank"} players` : "players of all ranks", focus) +
-            `<div class="dl-cols even">${lanesCard(ctx, players)}${objectivesCard(mi, A)}</div>`,
+            lanesCard(lanes, L, nameOf, focus) + objectivesCard(mi, A),
         mistakes: () => mistakesCard(A, L, nameOf, focus),
         time: () => timeCard(A, L, nameOf),
         souls: economy,
@@ -416,27 +421,6 @@ function playerDetail(ctx, p, against) {
         (p.kp ? `<p class="dl-dim small">In <b class="kp">${pct(p.kp.share, 0)}</b> of the team's ${p.kp.kills} kills (teammates' median ${pct(p.kp.mates, 0)}).</p>` : "") +
         (s.gold_death_loss ? `<p class="dl-dim small">Lost ${num(s.gold_death_loss)} souls to deaths.</p>` : "") + `</div>` +
         statBars(p, against) + `</div>`;
-
-}
-
-
-// Each lane's souls at 9:00, side by side.
-function lanesCard(ctx, players) {
-
-    const { L } = ctx;
-    const lanes = Object.entries(LANES).map(([lane, name]) => {
-
-        const ps = players.filter((p) => p.assigned_lane === Number(lane));
-        const side = (t) => ps.filter((p) => p.team === t);
-        const souls = (t) => side(t).reduce((n, p) => n + (at(p.stats, LANE_END)?.net_worth || 0), 0);
-        if(!side(0).length || !side(1).length)
-            return "";
-        const lead = souls(0) - souls(1);
-        return `<div class="lane-row"><i class="lane l${lane}">${name}</i><span class="hs">${side(0).map((p) => L.heroIcon(p.hero_id, "small")).join("")}</span>` +
-            `<b class="${lead > 0 ? "t0" : "t1"}">${lead >= 0 ? "+" : "−"}${short(Math.abs(lead))}</b><span class="hs">${side(1).map((p) => L.heroIcon(p.hero_id, "small")).join("")}</span></div>`;
-
-    }).join("");
-    return card("Lanes at 9:00", lanes || empty("No lane data."), "", "lanes");
 
 }
 

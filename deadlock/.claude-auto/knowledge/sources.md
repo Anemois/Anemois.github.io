@@ -100,3 +100,5 @@ To read next (none reachable or not tried yet):
 | Lemmy thread on the Old Gods, New Blood update (comments recommend Deathy's laning and efficiency guides) | ~2026-01 | 2026-12-21 (hour 19) | No advice of its own; points to videos already covered. |
 | SteamDB mechanics, Patron (client-6785) | 2026-10-15 | 2026-12-21 (hour 19) | No health or bounty numbers; only that the Patron's access depends on the defences left. Not used. |
 | Hour 19: youtube.com, youtubesummary, deadlock-api, wiki by curl | 2026-12-21 | 2026-12-21 (hour 19) | All refused by the proxy (403). |
+| deadlockacademy.com/guides (Wouks' Deadlock Academy, unofficial fan site) | no dates | 2026-12-21 (hour 21) | 13 guide pages (laning, farming, macro rotations, 8 mistakes...), each only a video embed and an outline: no text to learn from. Macro video rhVLB8O3-Ho: unread lead (youtubesummary client error). |
+| Hour 21: youtube.com, deadlock-api, deadlocklabs.gg, statlocker.gg by curl | 2026-12-21 | 2026-12-21 (hour 21) | All refused by the proxy (403). |

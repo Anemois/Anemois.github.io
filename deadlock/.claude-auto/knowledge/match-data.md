@@ -139,3 +139,14 @@ Source: `samples/158145996.json.gz` on the deadlock-data branch, read with `dev/
   CC check's 20 s floor was never reached; one match is too little to retune it.
 - Per player also: `accolades` (id, stat value, threshold), `mvp_rank` (1 to 3 for three players),
   `player_match_outcome`, `ability_stats`, `pings`, `power_up_buffs`. Not used yet.
+
+## Lanes on the first real match (hour 21)
+
+- Every player has a stats sample at exactly 540 s (9:00). Lanes 1 / 4 / 6 (Yellow / Blue / Green), two
+  heroes a side.
+- `possible_creeps` is in every sample (Valve doesn't publish its rule). Last hits at 9:00 were 13 to 38,
+  always at or under it (13 of 13, 38 of 47). Denies 0 to 10.
+- Shop prices are 800 / 1,600 / 3,200 / 6,400: "tier 3" is 3,200. First tier 3 items came 7:49 to 16:11.
+  The losing lane (Yellow, 4.2k behind) was also 3:08 slower to tier 3; Blue's side 241 souls behind
+  still reached tier 3 4:58 sooner (items bought before it: 5,600 vs 10,400 to 12,800 souls, components
+  counted at full price).

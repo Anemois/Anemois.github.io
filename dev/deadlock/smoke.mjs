@@ -214,6 +214,9 @@ try {
     expect(count(match, /class="prow"/g) === 12, "match: scoreboard does not have 12 players");
     for(const [re, what] of [[/<svg class="souls"/, "souls graph"], [/class="iico/, "items"], [/td class="n best"/, "best marks"], [/class="buys"/, "build order"], [/Lanes at 9:00/, "lanes"], [/Objectives/, "objectives"], [/<rect class="rejuv r0" [^>]*><title>Rejuvenator, Hidden King, 25:07 to 28:07/, "Rejuvenator band"]])
         expect(re.test(match), `match: no ${what}`);
+    // the lanes card: three lanes, four heroes each, last hits out of Valve's possible count, help popup
+    const lanesHtml = (overview.match(/<table class="dl-tbl ec-tab ln-tab">[\s\S]*?<\/table>/) || [""])[0];
+    expect(count(lanesHtml, /<tbody class="ln">/g) === 3 && count(lanesHtml, /<tr class="t[01][^"]*"><td class="pl">/g) === 12 && count(lanesHtml, /\d<small>of \d+<\/small>/g) === 12 && /data-pop="lanes"/.test(overview) && /(Hidden King|Archmother) \+[\d.,]+k?<\/b>/.test(lanesHtml), "match: the lanes card is missing heroes, last hits out of possible, a lead or its explanation");
     // the souls lead graph stretches its lines but keeps its text HTML, so labels stay 11 px on a phone
     const sg = (overview.match(/<div class="sg-graph">[\s\S]*?<\/svg>([\s\S]*?)<\/div>/) || [])[0] || "";
     expect(/preserveAspectRatio="none"/.test(sg) && !/<text/.test(sg) && count(sg, /class="sg-x"/g) >= 3 && count(sg, /class="sg-y sg-t[01]"/g) === 2 && /class="sg-peakl sg-t[01][^"]*" style="left:[\d.]+%;top:[\d.]+%">\+[\d.,k]+ · \d+:\d\d</.test(sg) && count(sg, /class="sg-side sg-t[01]"/g) === 2, "match: the souls lead graph's labels are not HTML over a stretched chart");
@@ -297,6 +300,30 @@ try {
         const early = econOf({duration_s: 1800, players: ps.map((p, j) => ({...p, net_worth: 20000 + j, stats: p.stats.filter((x) => x.time_stamp_s <= 1500)}))});
         const e0 = early.players[0];
         expect(e0.line[e0.line.length - 1][0] === 1800 && e0.line[e0.line.length - 1][1] === 20000 && Math.abs(e0.whole - 20000 / 30) < 1 && early.players[11].line[early.players[11].line.length - 1][0] === 1500, "souls tab: the final net worth does not close the line, or closes a leaver's");
+        // the lanes card (lanesOf): two heroes a side in two lanes, samples at 6:00 and 12:00 (9:00 read
+        // between them), tier 3 is 3,200 souls
+        const {lanesOf, LANE_BIG} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+        const cost = {1: 800, 2: 1600, 3: 3200, 4: 6400};
+        const laner = (slot, team, lane, nw, buys, deaths = []) => ({player_slot: slot, account_id: slot, hero_id: slot, team, assigned_lane: lane,
+            stats: [{time_stamp_s: 360, net_worth: nw - 1000, creep_kills: 20, possible_creeps: 30, denies: 2}, {time_stamp_s: 720, net_worth: nw + 1000, creep_kills: 40, possible_creeps: 50, denies: 6}],
+            items: buys.map(([id, t]) => ({item_id: id, game_time_s: t})), death_details: deaths.map((t) => ({game_time_s: t}))});
+        const lanes = lanesOf({players: [
+            laner(1, 0, 1, 6000, [[1, 100], [3, 600]], [300, 500, 700]), laner(2, 0, 1, 5000, [[3, 700]]),
+            laner(3, 1, 1, 5500, [[2, 200], [3, 650]]), laner(4, 1, 1, 5000, [[4, 900]]),
+            laner(5, 0, 4, 5000, [[3, 800]]), laner(6, 1, 4, 5000, [[3, 820]]),
+            laner(7, 0, 6, 5000, []), laner(8, 1, 6, 5000, [[3, 500]]),
+            laner(9, 0, 9, 5000, [[3, 500]]),
+            {...laner(10, 1, 4, 9000, [[3, 100]]), stats: [{time_stamp_s: 360, net_worth: 3000}]},
+        ]}, {itemCost: (i) => cost[i] ?? null, itemTime: (h, i) => (i === 3 ? 640 : null)});
+        const yellow = lanes.find((x) => x.lane === 1), blue = lanes.find((x) => x.lane === 4), green = lanes.find((x) => x.lane === 6);
+        const h1 = yellow.heroes.find((H) => H.slot === 1);
+        expect(LANE_BIG === 3200 && lanes.length === 3 && !lanes.some((x) => x.lane === 9), "lanes: a lane with one side, or samples short of 9:00, not left out");
+        expect(yellow.souls[0] === 11000 && yellow.souls[1] === 10500 && yellow.lead === 500 && h1.lh === 30 && h1.possible === 40 && h1.denies === 4, "lanes: souls, last hits or denies not read at 9:00 between samples");
+        expect(h1.deaths === 2 && h1.big.id === 3 && h1.big.t === 600 && h1.big.off === -40 && h1.big.usual === 640, "lanes: deaths to 9:00 or the first tier 3 item against its usual time wrong");
+        expect(yellow.race.team === 0 && yellow.race.by === 50 && h1.first && !yellow.heroes.find((H) => H.slot === 2).first && !yellow.heroes.find((H) => H.slot === 3).first, "lanes: the side first to tier 3, or its hero, not found");
+        expect(blue.heroes.length === 2 && blue.race.team === null && blue.race.by === 20 && !blue.heroes.some((H) => H.first), "lanes: tier 3 items 20 s apart not a tie, or a hero who had no 9:00 sample counted");
+        expect(green.race === null && green.heroes.find((H) => H.slot === 7).big === null, "lanes: a side with no tier 3 item still raced");
+        expect(lanesOf({players: [{...laner(1, 0, 1, 5000, []), stats: [{time_stamp_s: 600, net_worth: 6000, creep_kills: 10}]}, laner(2, 1, 1, 5000, [])]})[0].heroes[0].possible === null, "lanes: last hits share shown without possible_creeps");
 
     }
     const rate = (j, t) => {

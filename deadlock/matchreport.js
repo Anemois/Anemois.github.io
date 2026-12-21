@@ -1,7 +1,7 @@
 // The analysis on one match's page: what decided the match, and each player's costliest macro
 // mistakes. analysis.js does the reading; this file only draws it.
-import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS, TIME_FROM, REJUV_FOR, KILL_KINDS, HELD } from "./analysis.js";
-import { esc, short, num, mmss, img, TEAMS, card, stat, help, tabs } from "./ui.js";
+import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS, TIME_FROM, REJUV_FOR, KILL_KINDS, HELD, ITEM_OFF } from "./analysis.js";
+import { esc, short, num, mmss, img, TEAMS, LANES, card, stat, help, tabs } from "./ui.js";
 
 
 const sureTag = (k) => `<span class="sure s-${k}">${SURE[k]}</span>`;
@@ -468,5 +468,45 @@ export function econCards(E, L, nameOf, focus, pick) {
     return card("Souls over the game", econPicker(E, L, nameOf, me, pick) + legend + econGraph(E, L, me), help("econ"), "econ") +
         card("Souls a minute", econTable(E, L, nameOf, me, pick), help("econrate"), "econrate") +
         (me ? econItems(me, L, nameOf) : "");
+
+}
+
+
+// The lanes at 9:00 (analysis.js lanesOf): per lane, which side was ahead in souls and which side
+// bought its first tier 3 item sooner, then each hero's souls, last hits (out of Valve's possible count),
+// denies, deaths and first tier 3 item against its usual time at this rank. focus: an
+// account id, whose row is marked.
+export function lanesCard(lanes, L, nameOf, focus) {
+
+    if(!lanes?.length)
+        return "";
+    const off = (b) => {
+
+        if(b.off == null)
+            return "";
+        const big = Math.abs(b.off) >= Math.max(ITEM_OFF[0], ITEM_OFF[1] * b.usual);
+        return `<small class="${big ? (b.off < 0 ? "up" : "down") : ""}">${b.off < 0 ? "−" : "+"}${mmss(Math.abs(b.off))}</small>`;
+
+    };
+    const row = (H) => {
+
+        const lh = H.possible ? `${num(H.lh)}<small>of ${num(H.possible)}</small>` : num(H.lh);
+        const big = H.big ? `<span class="ln-big${H.first ? " first" : ""}">${L.itemIcon(H.big.id, mmss(H.big.t))}<span><b>${H.first ? '<i class="ln-dia"></i>' : ""}${mmss(H.big.t)}</b>${off(H.big)}</span></span>` : '<span class="dl-dim">–</span>';
+        return `<tr class="t${H.team}${focus && H.account_id === focus ? " me" : ""}"><td class="pl">${nameCell(H, L, nameOf)}</td><td class="n">${num(H.souls)}</td><td class="n">${lh}</td>` +
+            `<td class="n">${num(H.denies)}</td><td class="n${H.deaths ? " down" : ""}">${H.deaths}</td><td class="n">${big}</td></tr>`;
+
+    };
+    const lane = (x) => {
+
+        const ahead = x.lead > 0 ? 0 : 1;
+        const race = !x.race ? "" : x.race.team == null
+            ? `<span class="ln-race">${x.race.by < 1 ? "First tier 3 items at the same time" : `First tier 3 items ${secs(x.race.by)} apart`}</span>`
+            : `<span class="ln-race">Tier 3 first: <b class="t${x.race.team}">${esc(TEAMS[x.race.team])}</b>, ${mmss(x.race.by)} sooner</span>`;
+        return `<tbody class="ln"><tr class="ln-h"><th colspan="6"><span class="ln-top"><i class="lane l${x.lane}">${esc(LANES[x.lane] || "Lane " + x.lane)}</i>` +
+            `<span class="ln-lead">${x.lead ? `<b class="t${ahead}">${esc(TEAMS[ahead])} +${short(Math.abs(x.lead))}</b>` : "Even"}</span></span>${race}</th></tr>` +
+            x.heroes.map(row).join("") + `</tbody>`;
+
+    };
+    return card("Lanes at 9:00", `<div class="dl-scroll"><table class="dl-tbl ec-tab ln-tab"><thead><tr><th>Player</th><th class="n">Souls</th><th class="n">Last hits</th><th class="n">Denies</th><th class="n">Deaths</th><th class="n"><span class="wide">First </span>tier 3</th></tr></thead>${lanes.map(lane).join("")}</table></div>`, help("lanes"), "lanes");
 
 }

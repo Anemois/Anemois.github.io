@@ -2741,10 +2741,11 @@ svg.souls .ln {
 }
 
 
+/* the charts' rules in brass: a solid line at zero, beaded dots for the grid (the Deco look) */
 svg.souls .zero,
 svg.souls .grid {
 
-    stroke:var(--line);
+    stroke:rgba(214, 184, 120, 0.55);
     vector-effect:non-scaling-stroke;
 
 }
@@ -2752,7 +2753,10 @@ svg.souls .grid {
 
 svg.souls .grid {
 
-    stroke-dasharray:3 5;
+    stroke:rgba(214, 184, 120, 0.22);
+    stroke-dasharray:1 6;
+    stroke-linecap:round;
+    stroke-width:1.5;
 
 }
 
@@ -3150,33 +3154,6 @@ svg.souls .rejuv.r1 {
 .legend b {
 
     margin-left:auto;
-
-}
-
-
-.lane-row {
-
-    display:grid;
-    grid-template-columns:60px 1fr 70px 1fr;
-    align-items:center;
-    gap:10px;
-    padding:6px 0;
-
-}
-
-
-.lane-row > b {
-
-    text-align:center;
-    font-family:var(--display);
-    font-size:18px;
-
-}
-
-
-.lane-row .hs:last-child {
-
-    justify-content:flex-end;
 
 }
 
@@ -7409,8 +7386,10 @@ svg.dmap text.dt {
 
 .ec-graph .grid {
 
-    stroke:var(--line);
-    stroke-dasharray:3 5;
+    stroke:rgba(214, 184, 120, 0.22);
+    stroke-dasharray:1 6;
+    stroke-linecap:round;
+    stroke-width:1.5;
     vector-effect:non-scaling-stroke;
 
 }
@@ -7463,7 +7442,9 @@ svg.dmap text.dt {
 .ec-x {
 
     position:absolute;
-    color:var(--dim);
+    color:#b3a079;
+    font-variant-numeric:tabular-nums;
+    letter-spacing:0.04em;
     font-size:11px;
     line-height:1;
     white-space:nowrap;
@@ -7804,7 +7785,9 @@ svg.dmap text.dt {
 
     top:100%;
     margin-top:6px;
-    color:var(--dim);
+    color:#b3a079;
+    font-variant-numeric:tabular-nums;
+    letter-spacing:0.04em;
     transform:translateX(-50%);
 
 }
@@ -7927,5 +7910,210 @@ svg.dmap text.dt {
 
     margin-left:10px;
     transform:translateY(-50%);
+
+}
+
+
+/* ------------------------------------------------------------ lanes at 9:00 (matchreport.js lanesCard) */
+
+.ln-tab tbody.ln tr.ln-h th {
+
+    padding:12px 10px 6px;
+    border-top:1px solid var(--line);
+    text-align:left;
+    font-weight:normal;
+
+}
+
+
+.ln-tab tbody.ln:first-of-type tr.ln-h th {
+
+    border-top:0;
+
+}
+
+
+.ln-tab .ln-top {
+
+    display:flex;
+    align-items:baseline;
+    gap:12px;
+
+}
+
+
+.ln-tab .ln-top .lane {
+
+    font-family:var(--serif);
+    font-size:17px;
+    font-style:italic;
+
+}
+
+
+.ln-tab .ln-lead b {
+
+    font-family:var(--display);
+    font-size:15px;
+    letter-spacing:0.02em;
+
+}
+
+
+.ln-tab .ln-race {
+
+    display:block;
+    margin-top:2px;
+    color:var(--dim);
+    font-size:12px;
+
+}
+
+
+.ln-tab b.t0 {
+
+    color:var(--t0);
+
+}
+
+
+.ln-tab b.t1 {
+
+    color:var(--t1);
+
+}
+
+
+/* a thin team edge on each hero's row */
+.ln-tab tbody.ln tr.t0 td.pl {
+
+    box-shadow:inset 3px 0 0 var(--t0);
+
+}
+
+
+.ln-tab tbody.ln tr.t1 td.pl {
+
+    box-shadow:inset 3px 0 0 var(--t1);
+
+}
+
+
+.ln-tab tr.me {
+
+    background:rgba(214, 184, 120, 0.12);
+
+}
+
+
+.ln-tab td.n.down {
+
+    color:var(--down);
+
+}
+
+
+.ln-tab .ln-big {
+
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+
+}
+
+
+.ln-tab .ln-big .iico img {
+
+    width:22px;
+    height:22px;
+
+}
+
+
+.ln-tab .ln-big > span {
+
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    line-height:1.15;
+
+}
+
+
+/* the side that reached tier 3 first: a brass diamond by its hero's time */
+.ln-tab .ln-big b {
+
+    font-weight:normal;
+    white-space:nowrap;
+
+}
+
+
+.ln-tab .ln-dia {
+
+    display:inline-block;
+    width:6px;
+    height:6px;
+    margin:0 6px 2px 0;
+    background:var(--accent);
+    transform:rotate(45deg);
+
+}
+
+
+.ln-tab td.n small.up {
+
+    color:var(--up);
+
+}
+
+
+.ln-tab td.n small.down {
+
+    color:var(--down);
+
+}
+
+
+/* phones: the denies column goes, so the first tier 3 item stays on screen */
+@media (max-width:560px) {
+
+    .ln-tab th:nth-child(4),
+    .ln-tab td:nth-child(4) {
+
+        display:none;
+
+    }
+
+
+    .ln-tab td.pl .who {
+
+        max-width:86px;
+
+    }
+
+
+    .ln-tab th .wide {
+
+        display:none;
+
+    }
+
+
+    .ln-tab .ln-big .iico {
+
+        display:none;
+
+    }
+
+
+    .ln-tab th,
+    .ln-tab td {
+
+        padding-left:6px;
+        padding-right:6px;
+
+    }
+
 
 }

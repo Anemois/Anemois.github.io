@@ -188,6 +188,11 @@ each player's time on troopers and structures, camps, hero fights, out of combat
 lobby's median farm share as a tick, and a "Farmed less than your team" mistake says whether the time
 was short or the time was there and the pace was low. A Rejuvenator after which the claiming team took no structure in its 3 minutes is noted under "What decided it" (never Sure: the Urn and Rift aren't in the data), and each Rejuvenator shows as a band on the souls graph on its team's side. With positions, a hero who was alive and 60 m or more from every death of a fight their team lost (and traded nothing for) gets "Away from a fight your team lost" (or "Late to" when they were closing in), with the count on each side and what they were doing; never Sure, no soul cost, and answering a wave at their own structure is called right. "Where heroes died" puts every death where the data says it happened, over the ground the heroes walked in that match (no map picture or guessed coordinates: the shape comes from the paths), turned so each team's base is at its own end; it counts deaths, deaths alone and deaths on the enemy's half per team for the whole game or one stretch (to 9:00, 9:00 to 20:00, 20:00 on), and makes no judgement on them, because a team that is ahead is meant to play on the enemy's side. A pick on the enemy's half while the team was clearly behind (4k and 5% of its souls) is marked on that pick, with the gap, and its advice turns to farming the team's own half; being on their side while ahead is never marked.
 
+The Overview's "Lanes at 9:00" card (hour 21) lists each lane's heroes with souls, last hits out of
+Valve's possible count, denies and deaths at 9:00, so the lane opponents are each number's baseline,
+and each hero's first tier 3 item against its usual time at the match's rank; the side that reached
+tier 3 30 s or more sooner is named. No verdict there: the Mistakes tab judges lanes.
+
 ## Checklist before handing over
 
 - [ ] Re-read section "What was asked" and the screenshot list above; tick off each item
