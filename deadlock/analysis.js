@@ -234,6 +234,31 @@ export function pathsOf(mp, players = []) {
 }
 
 
+// The match's average rank as a badge (tier * 10 + subrank), or 0. Real metadata (Dec 21 sample) has no
+// average_badge and 0 in average_badge_team0/1, but each player's rank is in player_rank_data. Ranks
+// are averaged on a flat scale (tier * 6 + subrank, as the badges skip 7 to 9): a plain mean of 106 and
+// 111 would be 108, which is no rank and falls between the rank groups. On the first real sample this
+// gives Valve's own average (113) where the plain mean gave 112.
+const flatRank = (b) => Math.floor(b / 10) * 6 + (b % 10);
+const fromFlat = (f) => Math.floor((f - 1) / 6) * 10 + ((f - 1) % 6) + 1;
+export function matchBadge(mi) {
+
+    if(mi?.average_badge > 0)
+        return mi.average_badge;
+    const mean = (badges) => {
+
+        const ok = badges.map(Number).filter((b) => b > 0 && b % 10 >= 1 && b % 10 <= 6);
+        return ok.length ? fromFlat(Math.round(ok.reduce((n, b) => n + flatRank(b), 0) / ok.length)) : 0;
+
+    };
+    const teams = [mi?.average_badge_team0, mi?.average_badge_team1];
+    if(teams.every((b) => b > 0))
+        return mean(teams);
+    return mean((mi?.players || []).map((p) => p.player_rank_data?.initial_display_rank ?? p.player_rank_initial_display_rank ?? 0));
+
+}
+
+
 // When a player who left the match was last in it, or null for one who stayed. deadlock-api's notes:
 // abandon_match_time_s is set when the reconnect window of about 300 s runs out, so a leaver's path
 // usually ends about 300 s before it (or at it, for one who left on purpose), and a path stops when its
@@ -696,7 +721,8 @@ export function econOf(mi, { itemTime = () => null, itemCost = () => null, badge
     const players = raw.map((p) => {
 
         const stats = p.stats.slice().sort((a, b) => a.time_stamp_s - b.time_stamp_s);
-        const left = gone[p.player_slot] ?? p.abandon_match_time_s ?? null;
+        // real metadata has abandon_match_time_s 0 for everyone who stayed: 0 is "never left"
+        const left = gone[p.player_slot] ?? (Number(p.abandon_match_time_s) || null);
         // the samples stop short of the end: the final net worth closes the line at the match's end
         // (for a player still there), so the graph, the last stretch and the whole game reach it
         const last = stats[stats.length - 1];
@@ -1252,7 +1278,8 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
         const after = p.stats.find((s) => s.time_stamp_s >= d.t) || last;
         const inWin = p.deaths.filter((x) => x.t > before.time_stamp_s && x.t <= after.time_stamp_s).length || 1;
         const drop = Math.max(0, ((after.gold_death_loss || 0) - (before.gold_death_loss || 0)) / inWin);
-        const missed = (d.dur * lobbyRate(d.t)) || 0;
+        // farm missed while dead stops at the match's end
+        const missed = (Math.max(0, Math.min(d.dur, dur - d.t)) * lobbyRate(d.t)) || 0;
         farmWhileDead += missed;
         const cost = drop + missed;
         const fight = fights.find((f) => f.list.some((x) => x.slot === p.player_slot && x.t === d.t));
@@ -1281,10 +1308,15 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     }
     const sum = (list, k = "cost") => list.reduce((n, x) => n + x[k], 0);
     const rough = p.deaths.some((d) => d.rough);
-    if(kinds.objective.length)
+    // the title counts the objectives, and the deaths when there were several (one death can see a
+    // Walker and a Shrine fall, and two deaths the same Base Guardian)
+    const fellSet = new Set(kinds.objective.flatMap((d) => d.fell));
+    const nDead = kinds.objective.length;
+    if(nDead)
         out.push({
-            key: "dead-objective", cost: sum(kinds.objective), sure: rough ? "likely" : "sure", n: kinds.objective.length,
-            deaths: kinds.objective, title: kinds.objective.length > 1 ? `Dead while ${kinds.objective.length} objectives fell` : `Dead when the ${kinds.objective[0].fell[0].name} fell`,
+            key: "dead-objective", cost: sum(kinds.objective), sure: rough ? "likely" : "sure", n: nDead,
+            deaths: kinds.objective,
+            title: fellSet.size > 1 ? `${nDead > 1 ? `${nDead} deaths` : "Dead"} while ${fellSet.size} objectives fell` : `Dead when the ${kinds.objective[0].fell[0].name} fell${nDead > 1 ? ` (${nDead} deaths)` : ""}`,
             better: "Back off before the enemy's push reaches the objective. Alive, you can defend it with the wave; dead, your team defends it a hero short.",
         });
     if(kinds.alone.length) {

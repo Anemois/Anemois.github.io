@@ -242,7 +242,10 @@ createServer(async (req, res) => {
     if(md) {
         const m = MATCHES.find((x) => x.match_id === Number(md[1]));
         if(!m) { res.writeHead(404); return res.end("{}"); }
+        // as real metadata (Dec 21 sample): no average_badge, 0 in the team averages, and
+        // abandon_match_time_s 0 for everyone who stayed; the rank is in each player's player_rank_data
         return send({ match_info: { match_id: m.match_id, start_time: m.start_time, duration_s: m.duration_s, match_mode: 4, game_mode: 1, winning_team: m.winning_team === "Team1" ? 1 : 0,
+            average_badge_team0: 0, average_badge_team1: 0,
             objectives: [{ team: 1, team_objective_id: 3, destroyed_time_s: 700 }, { team: 0, team_objective_id: 4, destroyed_time_s: 1300 }], mid_boss: [{ team_killed: 1, team_claimed: 0, destroyed_time_s: 1500 }],
             // positions every 5 s: each team in a loose line on its own side, the last hero of each far out
             // the last hero's path starts 30 s late (deadlock-api: a path can start late), so the page must
@@ -264,7 +267,7 @@ createServer(async (req, res) => {
 
             }) },
             damage_matrix: damageMatrix(m),
-            players: m.players.map((p, j) => ({ account_id: p.account_id, player_slot: j + 1, team: p.team === "Team1" ? 1 : 0, hero_id: p.hero_id, assigned_lane: p.assigned_lane, kills: p.kills, deaths: p.deaths, assists: p.assists,
+            players: m.players.map((p, j) => ({ account_id: p.account_id, player_slot: j + 1, team: p.team === "Team1" ? 1 : 0, hero_id: p.hero_id, assigned_lane: p.assigned_lane, kills: p.kills, deaths: p.deaths, assists: p.assists, abandon_match_time_s: 0,
                 // the final net worth carries on the samples' pace to the end (the last sample is before it)
                 net_worth: Math.round((m.duration_s / 180) * (1000 + j * 40) * (1 + (p.won ? 0.05 : 0) * Math.max(0, m.duration_s / 180 - 4))), level: 20, last_hits: 200, denies: 10, player_rank_data: { initial_display_rank: p.player_rank_initial_display_rank },
                 items: [...p.upgrades, { item_id: 5001, game_time_s: 30, sold_time_s: 0 }],

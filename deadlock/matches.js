@@ -1,6 +1,6 @@
 // Match lists (#/matches) and one match's page (#/match/<id>).
 import { literal, RANK_GROUPS, itemTimeAt } from "./core.js";
-import { analyseMatch, econOf, REJUV_FOR, RESIST_MIN, CC_ITEMS } from "./analysis.js";
+import { analyseMatch, econOf, matchBadge, REJUV_FOR, RESIST_MIN, CC_ITEMS } from "./analysis.js";
 import { distsByHero, isBrawl, matchScores, METRICS, verdict } from "./playerstats.js";
 import { decidedCard, mistakesCard, timeCard, killedCard, mapCard, econCards } from "./matchreport.js";
 import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat, help } from "./ui.js";
@@ -154,8 +154,7 @@ export async function matchView(ctx, idText, q = {}) {
     const dur = mi.duration_s || Math.max(...players.map((p) => p.last.time_stamp_s || 0));
     const teams = [0, 1].map((t) => players.filter((p) => p.team === t).sort((a, b) => (a.player_slot || 0) - (b.player_slot || 0)));
     const total = (t, k) => teams[t].reduce((n, p) => n + (k === "nw" ? p.net_worth || 0 : p[k] || 0), 0);
-    const badges = players.map((p) => p.badge).filter(Boolean);
-    const avg = mi.average_badge || (badges.length ? Math.round(badges.reduce((a, b) => a + b, 0) / badges.length) : 0);
+    const avg = matchBadge(mi);
 
     const head =
         `<header class="dl-matchhead"><p class="kicker">Match ${id}${mi.start_time ? " · " + esc(when(mi.start_time)) : ""}${mi.match_mode === 4 || mi.match_mode === "Ranked" ? " · ranked" : ""}</p>` +

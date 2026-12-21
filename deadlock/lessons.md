@@ -49,6 +49,10 @@ or turns out wrong.
    people to improve on ... I want the results to be premium, correct, helpful, no mistakes."
 12. (Dec 20) "make it so that you may only commit to your own branch, which you can tell me the
    changes when i ask and ill to the merge" (branch `claude-auto`; main stays theirs).
+13. (Dec 21) "i do think that the style is a bit "too much" like deadlock labs, i like how it looks,
+   but its bordering on copy, I want you to take the style and stuff as insperation, and go crazy, i
+   give you full creative freedom, i will only touch up on broken things". Since hour 20: an Art Deco
+   look of its own (brass, ivory, serif titles with a double rule and diamond).
 
 ## What they need (the standing requirements)
 
@@ -128,6 +132,8 @@ What each screen shows, so the player page can be checked against it:
 | The match page grew to nine cards and about 4,300 px at desktop width, with the scoreboard last. | Each hour added a card under the others and nobody looked at the whole page. | Tabs (`?tab=`): Overview (what decided it, souls lead, scoreboard, lanes, objectives), Mistakes, Time, Deaths. A new match card goes into the tab it belongs to, never onto Overview by default; look at the whole page before handing over. |
 | The player page's Heroes tab drew every hero as a 92 px strip, with the portrait and the "vs your average" numbers piled on each other. | Its cards used `hcard`, the class of the 92 px portrait cards on the Heroes page, so both sets of rules applied. `browser.mjs` opened the tab but only looked for things sticking out, not squeezed in. | The tab's cards are `phcard`; `browser.mjs` now fails when a card in a stacked column is under 40% of the column's width. Search the CSS for a class name before using it. |
 | The souls lead graph's labels were about 4 px tall on a phone and the chart about 70 px tall. | SVG text inside a 1000-wide viewBox shrinks with the chart; it was only checked at desktop width. | Stretched charts keep their text, dots and markers in HTML placed in percent over the SVG (`sg-*`, `ec-*`); look at every chart at 390 px. New classes never reuse short global names such as `.s0/.s1` (those carry swatch backgrounds). |
+| The Souls tab showed no rates on the first real match, the match rank came out wrong, and "Dead while 5 objectives fell" counted deaths. | The fake API sent what we expected (no abandon field, a rank average), not what deadlock-api sends (abandon 0 for everyone, no average_badge, team averages 0). | Run `dev/deadlock/real.mjs` on the data branch's samples after every analysis change; the fake API copies the real format (`knowledge/match-data.md`, "The first real sample"). Ranks are averaged on the flat scale (`matchBadge`). |
+| The home page's item tile was centred with its picture over its name. | Its class `item` is also the inline item chip's class. | `tile-item`. Search the CSS for a class name before using it (again). |
 
 ## Dec 20 round: checked against the screenshots
 

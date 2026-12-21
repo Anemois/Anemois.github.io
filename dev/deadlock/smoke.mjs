@@ -205,6 +205,10 @@ try {
     expect(/href="#\/match\/\d+\?tab=souls">Souls</.test(overview) && /class="on" aria-current="true">Souls/.test(soulsTab), "match: no Souls tab");
     expect(count(soulsTab, /<path class="el t[01]"/g) === 12 && /Souls a minute/.test(soulsTab) && count(soulsTab, /<td class="pl">/g) === 14 && !/Scoreboard|Buy times/.test(soulsTab), "match: the Souls tab is wrong");
     expect(count(soulsTab, /href="#\/match\/\d+\?tab=souls&p=\d+"/g) >= 24, "match: the Souls tab's players can't be chosen");
+    // the fake metadata has abandon_match_time_s 0 for everyone, as real metadata does: nobody left
+    expect(count(soulsTab, /<td class="n none">/g) === 0 && count(soulsTab, /<td class="n[^"]*">\d[\d,]*<small>/g) >= 12 * 3, "match: the Souls tab reads abandon time 0 as having left (rates missing)");
+    // real metadata has no average_badge: the rank comes from the players' own ranks
+    expect(/<div class="mid"><b>[\d:]+<\/b><img[^>]*>[^]*?<small>[A-Z][a-z]+ \d average<\/small>/.test(overview), "match: no rank in the header when the metadata has no average_badge");
     expect(count(soulsMe, /<path class="el t[01] me"/g) === 1 && count(soulsMe, /el t[01] dim/g) >= 8 && /Buy times, /.test(soulsMe) && /class="ec-death" style="left:[\d.]+%;top:[\d.]+%" title="Died \d+:\d\d"/.test(soulsMe) && !/ec-death" style/.test(soulsTab) && /<tr class="me">/.test(soulsMe) && /data-pop="buytimes"/.test(soulsMe), "match: a chosen player is not drawn over the rest, or has no buy times");
     const match = overview + Object.values(tabHtml).join("");
     expect(count(match, /class="prow"/g) === 12, "match: scoreboard does not have 12 players");
@@ -255,6 +259,8 @@ try {
             stats: [180, 360, 540, 720, 900, 1200, 1500, 1800].map((t) => ({time_stamp_s: t, net_worth: Math.round(pace(j, t))})),
             items: [{item_id: 1, game_time_s: 300}, {item_id: 2, game_time_s: 900}, {item_id: 3, game_time_s: 1000}, {item_id: 4, game_time_s: 1300}],
         }));
+        for(const p of ps)
+            p.abandon_match_time_s = 0; // as real metadata: 0 for everyone who stayed
         ps[11].abandon_match_time_s = 1000;
         const usual = {1: 280, 2: 1000, 3: 600, 4: null};
         const E = econOf({duration_s: 1800, winning_team: 1, players: ps}, {itemTime: (h, i) => usual[i], itemCost: (i) => i * 1000});
@@ -274,6 +280,18 @@ try {
         const short20 = econOf({duration_s: 1290, players: ps.map((p) => ({...p, abandon_match_time_s: undefined, stats: p.stats.filter((x) => x.time_stamp_s <= 1290)}))});
         expect(short20.stretches.length === 2 && short20.players[0].rates.length === 2, "souls tab: a stretch too short to read is kept");
         expect(econOf({players: [ps[0]]}) === null, "souls tab: one player is not a match");
+        expect(E.players.filter((P) => P.left == null).length === 11 && E.players.every((P) => P.slot === 12 || P.rates.every((r) => r != null)), "souls tab: abandon time 0 is read as having left");
+        // the match's rank (matchBadge): Valve's average when there; else the team averages, else the
+        // players' ranks, averaged on the flat rank scale (badges skip 7 to 9)
+        const {matchBadge} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+        const ranked = (badges) => ({players: badges.map((b) => ({player_rank_data: {initial_display_rank: b}}))});
+        expect(matchBadge({...ranked([105]), average_badge: 92}) === 92, "match rank: Valve's average_badge not used");
+        expect(matchBadge({...ranked([105]), average_badge_team0: 0, average_badge_team1: 0}) === 105, "match rank: team averages of 0 not skipped");
+        expect(matchBadge({average_badge_team0: 106, average_badge_team1: 112}) === 111, "match rank: team averages not on the flat scale");
+        // the first real sample: Valve's own average is 113, a plain mean of the badges gives 112
+        expect(matchBadge(ranked([116, 113, 115, 106, 114, 114, 116, 114, 105, 105, 115, 113])) === 113, "match rank: the real sample's rank is not 113");
+        expect(matchBadge(ranked([106, 111])) === 111 && matchBadge(ranked([106, 106, 111])) === 106, "match rank: a mean across tiers lands on no rank");
+        expect(matchBadge(ranked([0, 0, 110, 0])) === 0 && matchBadge({}) === 0 && matchBadge(ranked([0, 0, 96])) === 96, "match rank: unranked players or no rank counted");
         // samples that stop at 25:00 of a 30:00 game: the final net worth closes the line at 30:00, but
         // not for a player who left
         const early = econOf({duration_s: 1800, players: ps.map((p, j) => ({...p, net_worth: 20000 + j, stats: p.stats.filter((x) => x.time_stamp_s <= 1500)}))});
@@ -530,6 +548,17 @@ try {
     expect(twice.players.find((x) => x.slot === 7).mistakes.find((m) => m.key === "picked")?.hunter?.hero_id === 3, "analysis: the hero who keeps picking a player off is not named");
     expect(has(8, "dead-objective") && /Walker/.test(P(8).mistakes[0].title), "analysis: dying before the Walker fell is not found");
     expect(has(11, "lost-fights") && has(11, "dead-objective"), "analysis: a death in a lost fight is not found");
+    // the title counts objectives, not deaths: the real sample had "Dead while 5 objectives fell" for
+    // 5 deaths that saw 9 objectives fall, and "Dead when the Walker fell" for one death and two Walkers
+    const d8 = P(8).mistakes.find((m) => m.key === "dead-objective").deaths[0];
+    const titleOf = (extra, deaths) => analyseMatch({...made, objectives: [...made.objectives, ...extra], players: made.players.map((p) => p.player_slot === 8 && deaths ? {...p, death_details: deaths} : p)})
+        .players.find((x) => x.slot === 8).mistakes.find((m) => m.key === "dead-objective")?.title;
+    const foe = d8.fell[0].by === 0 ? 0 : 1;
+    expect(titleOf([{team: 1 - foe, team_objective_id: 10, destroyed_time_s: d8.t + 2}]) === "Dead while 2 objectives fell", `analysis: one death and two objectives titled ${titleOf([{team: 1 - foe, team_objective_id: 10, destroyed_time_s: d8.t + 2}])}`);
+    const both = titleOf([], [{game_time_s: d8.t - 2, death_duration_s: d8.dur + 5, killer_player_slot: 2}, {game_time_s: d8.t, death_duration_s: d8.dur, killer_player_slot: 2}]);
+    expect(/^Dead when the \w+ fell \(2 deaths\)$/.test(both), `analysis: two deaths and one objective titled ${both}`);
+    const many = titleOf([{team: 1 - foe, team_objective_id: 10, destroyed_time_s: d8.t + 2}], [{game_time_s: d8.t - 2, death_duration_s: d8.dur + 5, killer_player_slot: 2}, {game_time_s: d8.t, death_duration_s: d8.dur, killer_player_slot: 2}]);
+    expect(many === "2 deaths while 2 objectives fell", `analysis: two deaths and two objectives titled ${many}`);
     expect(!has(2, "lost-fights") && !has(2, "picked"), "analysis: a death in a won fight counts as a mistake");
     expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 300, death_duration_s: 15}]} : p)}).players.find((x) => x.slot === 7).mistakes.some((m) => m.key === "picked"), "analysis: a lane death is counted twice, as a pick and in the lane");
     expect(has(1, "lane") && Math.abs(P(1).mistakes.find((m) => m.key === "lane").cost - 3 * 540) < 1, "analysis: the lost lane is missing or costed wrong");

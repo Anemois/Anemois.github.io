@@ -31,7 +31,7 @@ export function homeView(ctx) {
         proFav && tile("Pros' favourite", proFav.hero_id, pct(proFav.pick_share), `of pro picks · wins ${pct(proFav.win_rate, 0)}`),
     ].filter(Boolean).join("");
     const item = proItem
-        ? `<a class="tile item" href="${href("item/" + L.I(proItem.item_id).slug)}">${itemImg(L.I(proItem.item_id))}<span class="lbl">Pros' most bought item</span><b>${esc(L.I(proItem.item_id).name)}</b><span class="big">${pct(proItem.buy_rate, 0)}</span><small>of pro games · ${pct(proItem.win_rate, 0)} won</small></a>`
+        ? `<a class="tile tile-item" href="${href("item/" + L.I(proItem.item_id).slug)}">${itemImg(L.I(proItem.item_id))}<span class="lbl">Pros' most bought item</span><b>${esc(L.I(proItem.item_id).name)}</b><span class="big">${pct(proItem.buy_rate, 0)}</span><small>of pro games · ${pct(proItem.win_rate, 0)} won</small></a>`
         : "";
 
     const above = rows.filter((r) => r.win_rate >= 0.52).length;

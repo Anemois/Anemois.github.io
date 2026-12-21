@@ -15,7 +15,7 @@ import {fileURLToPath, pathToFileURL} from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
-const {analyseMatch, econOf, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M, CC_ITEMS} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+const {analyseMatch, econOf, matchBadge, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M, CC_ITEMS} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
 
 const folder = process.argv[2];
 const read = (file) => folder
@@ -41,7 +41,8 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart
 const heroName = (id) => S.assets.heroes[id]?.name || `hero ${id}`;
 const itemCost = (id) => S.assets.items[id]?.cost ?? null;
 const heroItems = S.general?.hero_items || {};
-const itemTime = (hero, item) => heroItems[hero]?.find((x) => x[0] === item)?.[3] || null;
+const {itemTimeAt} = await import(pathToFileURL(path.join(site, "deadlock/core.js")));
+const itemTime = (hero, item, badge) => itemTimeAt(S.general, hero, item, badge);
 const median = (a) => {
 
     const s = [...a].sort((x, y) => x - y);
@@ -55,7 +56,11 @@ for(const entry of index.matches || []) {
     const meta = JSON.parse(gunzipSync(read(`samples/${entry.file}`)).toString("utf8"));
     const mi = meta.match_info || meta;
     const id = mi.match_id;
-    console.log(`\n=== Match ${id}, ${mmss(mi.duration_s || 0)}, winner team ${mi.winning_team}, badge ${mi.average_badge_team0 ?? mi.average_badge ?? "?"}`);
+    console.log(`\n=== Match ${id}, ${mmss(mi.duration_s || 0)}, winner team ${mi.winning_team}, badge ${matchBadge(mi) || "?"} (average_badge ${mi.average_badge ?? "none"}, teams ${mi.average_badge_team0}/${mi.average_badge_team1}${entry.avg ? `, pro database ${entry.avg}` : ""})`);
+    if(entry.avg && matchBadge(mi) && entry.avg !== matchBadge(mi))
+        warn(id, `rank from the players (${matchBadge(mi)}) differs from the database's average badge (${entry.avg})`);
+    if((mi.players || []).some((p) => p.abandon_match_time_s === 0))
+        console.log(`abandon_match_time_s is 0 for ${mi.players.filter((p) => p.abandon_match_time_s === 0).length} players who stayed (read as never left)`);
 
     // the fields the analysis reads
     const players = mi.players || [];
@@ -216,7 +221,7 @@ for(const entry of index.matches || []) {
     answers.cc = new Set(ccIds.length === CC_ITEMS.length ? ccIds : []);
     if(ccIds.length !== CC_ITEMS.length)
         warn(id, `crowd control items missing from the snapshot (renamed?): ${CC_ITEMS.filter((n) => !Object.values(S.assets.items).some((it) => it.name === n)).join(", ")}`);
-    const A = analyseMatch(mi, {itemCost, itemTime, answers});
+    const A = analyseMatch(mi, {itemCost, itemTime, answers, badge: matchBadge(mi) || null});
     if(!A) {
 
         warn(id, "no analysis");
@@ -278,7 +283,7 @@ for(const entry of index.matches || []) {
     console.log(`team souls at 9:00: ${nine.map(Math.round).join(" vs ")}`);
     // the Souls tab: sample spacing (the stretches are read in straight lines between samples), each
     // stretch's souls a minute per player, and how many buys have a usual time to compare with
-    const E = econOf(mi, {itemCost, itemTime, gone: Object.fromEntries((A.left || []).map((x) => [x.slot, x.t]))});
+    const E = econOf(mi, {itemCost, itemTime, badge: matchBadge(mi) || null, gone: Object.fromEntries((A.left || []).map((x) => [x.slot, x.t]))});
     if(!E)
         warn(id, "souls tab: no numbers");
     else {

@@ -1,18 +1,20 @@
-/* Deadlock pages, in the game's own look: near-black panels, amber highlights, condensed
-   uppercase headings, the shop's colours for item slots (weapon orange, vitality green,
-   spirit purple) and the two teams' colours (Hidden King amber, Archmother blue).
-   The site's topbar stays as it is on every page. */
+/* Deadlock pages: an Art Deco look of their own, after the game's 1920s city. Ink-dark panels,
+   brass and ivory for structure (headings, links, rules, corner marks), high-contrast serif
+   headings over a double rule with a brass diamond, and a condensed face kept for labels, tabs
+   and numbers so dense rows stay narrow. Colours that carry meaning stay the game's own: the
+   shop's slots (weapon orange, vitality green, spirit purple) and the two teams (Hidden King
+   amber, Archmother blue). The site's topbar stays as it is on every page. */
 
 .dl-body {
 
-    --bg:#0b0a09;
-    --panel:#14120f;
-    --panel2:#1b1814;
-    --line:#2b261f;
-    --text:#ece4d6;
-    --dim:#998e7e;
-    --accent:#f28a2e;
-    --accent2:#ffc078;
+    --bg:#09090b;
+    --panel:#111114;
+    --panel2:#17171b;
+    --line:#29282b;
+    --text:#ece6d8;
+    --dim:#9a948a;
+    --accent:#d6b878;
+    --accent2:#f0e1ba;
     --up:#62d394;
     --down:#ee6b5b;
     --t0:#e9a540;
@@ -21,9 +23,12 @@
     --vitality:#74c95c;
     --spirit:#b583ea;
     --display:"Oswald", "Bebas Neue", "Barlow Condensed", "Roboto Condensed", "Arial Narrow", Impact, sans-serif;
+    /* the headings' face: a Didone serif where the system has one, else Georgia */
+    --serif:"Didot", "Bodoni 72", "Bodoni MT", "Libre Bodoni", "Playfair Display", Georgia, "Times New Roman", serif;
+    --brass:rgba(214, 184, 120, 0.35);
 
     background:
-        radial-gradient(1200px 500px at 70% -10%, rgba(242, 138, 46, 0.10), transparent 70%),
+        radial-gradient(1200px 500px at 70% -10%, rgba(214, 184, 120, 0.10), transparent 70%),
         var(--bg);
 
     color:var(--text);
@@ -81,8 +86,10 @@
 .dl-side .brand b {
 
     display:block;
-    font-size:25px;
-    letter-spacing:0.02em;
+    font-family:var(--serif);
+    font-weight:400;
+    font-size:24px;
+    letter-spacing:0.1em;
 
 }
 
@@ -143,7 +150,7 @@
 .dl-side nav a.on {
 
     border-left-color:var(--accent);
-    background:linear-gradient(90deg, rgba(242, 138, 46, 0.16), transparent);
+    background:linear-gradient(90deg, rgba(214, 184, 120, 0.16), transparent);
     color:var(--accent2);
 
 }
@@ -323,9 +330,35 @@ p.small {
     display:flex;
     align-items:baseline;
     gap:14px;
-    margin:34px 0 12px !important;
+    margin:34px 0 14px !important;
+    padding-bottom:9px;
     font-size:22px;
     color:var(--accent);
+    border-bottom:3px double var(--brass);
+
+}
+
+
+/* the Deco headings: page titles and section titles in the serif, with a brass diamond */
+.dl-view h1,
+.dl-view .dl-h2 {
+
+    font-family:var(--serif);
+    font-weight:400;
+    letter-spacing:0.08em;
+
+}
+
+
+.dl-view .dl-h2::before {
+
+    content:"";
+    flex:none;
+    align-self:center;
+    width:7px;
+    height:7px;
+    background:var(--accent);
+    transform:rotate(45deg);
 
 }
 
@@ -396,7 +429,7 @@ p.small {
     margin-bottom:10px;
     border:1px solid var(--line);
     background:
-        linear-gradient(120deg, rgba(242, 138, 46, 0.18), transparent 55%),
+        linear-gradient(120deg, rgba(214, 184, 120, 0.18), transparent 55%),
         repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.015) 0 2px, transparent 2px 9px),
         var(--panel);
     clip-path:polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
@@ -406,20 +439,39 @@ p.small {
 
 .dl-home .logo {
 
-    font-size:clamp(48px, 8vw, 92px);
-    line-height:0.85;
+    font-size:clamp(44px, 7.4vw, 86px);
+    line-height:0.95;
+    letter-spacing:0.12em;
     color:var(--accent);
     text-shadow:0 3px 0 rgba(0, 0, 0, 0.6);
 
 }
 
 
+/* the subtitle between two brass rules, as on a Deco marquee */
 .dl-home .logo span {
 
-    display:block;
-    font-size:0.32em;
-    letter-spacing:0.25em;
+    display:flex;
+    align-items:center;
+    gap:14px;
+    max-width:620px;
+    margin-top:10px;
+    font-family:var(--display);
+    font-size:max(13px, 0.22em);
+    letter-spacing:0.42em;
     color:var(--text);
+
+}
+
+
+.dl-home .logo span::before,
+.dl-home .logo span::after {
+
+    content:"";
+    flex:1;
+    min-width:18px;
+    height:1px;
+    background:var(--brass);
 
 }
 
@@ -648,7 +700,7 @@ h4 .help {
     margin:-16px -18px 14px;
     padding:12px 18px;
     border-bottom:1px solid var(--line);
-    background:linear-gradient(90deg, rgba(242, 138, 46, 0.10), transparent 60%);
+    background:linear-gradient(90deg, rgba(214, 184, 120, 0.10), transparent 60%);
 
 }
 
@@ -959,7 +1011,7 @@ h4 .help {
 
 .dl-tbl tr.on {
 
-    background:rgba(242, 138, 46, 0.12);
+    background:rgba(214, 184, 120, 0.12);
 
 }
 
@@ -973,7 +1025,7 @@ h4 .help {
 
 .dl-tbl tr.click:hover {
 
-    background:rgba(242, 138, 46, 0.07);
+    background:rgba(214, 184, 120, 0.07);
 
 }
 
@@ -1375,11 +1427,49 @@ h1 .tier {
 
 /* ------------------------------------------------------------ home tiles */
 
+/* three to a row (the six tiles make two full rows), two on phones */
 .tiles {
 
     display:grid;
-    grid-template-columns:repeat(auto-fill, minmax(190px, 1fr));
+    grid-template-columns:repeat(3, minmax(0, 1fr));
     gap:12px;
+
+}
+
+
+@media (max-width:640px) {
+
+    .tiles {
+
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+
+    }
+
+
+    /* phones: the item's card is smaller and only the bottom lines keep clear of it */
+    .tiles .tile-item {
+
+        padding-right:14px;
+
+    }
+
+
+    .tiles .tile-item .big,
+    .tiles .tile-item small {
+
+        padding-right:50px;
+
+    }
+
+
+    .tiles .tile-item img {
+
+        width:44px;
+        height:44px;
+        right:10px;
+        bottom:12px;
+
+    }
 
 }
 
@@ -1414,12 +1504,21 @@ h1 .tier {
 }
 
 
-.tile.item img {
+/* the item's card sits bottom right, clear of the label and the name */
+.tile-item {
+
+    padding-right:96px;
+
+}
+
+
+.tile-item img {
 
     width:70px;
     height:70px;
-    right:10px;
-    top:14px;
+    right:14px;
+    top:auto;
+    bottom:14px;
     opacity:0.9;
     mask-image:none;
     -webkit-mask-image:none;
@@ -1469,6 +1568,22 @@ h1 .tier {
 }
 
 
+/* a brass corner mark on each tile */
+.tile::before {
+
+    content:"";
+    position:absolute;
+    left:-1px;
+    top:-1px;
+    width:16px;
+    height:16px;
+    border-top:2px solid var(--accent);
+    border-left:2px solid var(--accent);
+    pointer-events:none;
+
+}
+
+
 /* ------------------------------------------------------------ hero page */
 
 .dl-herohead {
@@ -1480,7 +1595,7 @@ h1 .tier {
     min-height:200px;
     margin-bottom:14px;
     padding:20px 24px;
-    background:linear-gradient(110deg, var(--panel) 40%, rgba(242, 138, 46, 0.14));
+    background:linear-gradient(110deg, var(--panel) 40%, rgba(214, 184, 120, 0.14));
     border:1px solid var(--line);
     overflow:hidden;
 
@@ -2780,7 +2895,7 @@ svg.souls .rejuv.r1 {
 
 .dl-tbl.score tr.prow.open {
 
-    background:rgba(242, 138, 46, 0.08);
+    background:rgba(214, 184, 120, 0.08);
 
 }
 
@@ -5221,7 +5336,7 @@ div.prow .v b {
     gap:4px;
     padding:28px 16px;
     border:2px solid var(--accent2);
-    background:radial-gradient(circle, rgba(242, 138, 46, 0.16), transparent 70%), #0f0d0b;
+    background:radial-gradient(circle, rgba(214, 184, 120, 0.16), transparent 70%), #0f0d0b;
     text-align:center;
 
 }
@@ -7524,7 +7639,7 @@ svg.dmap text.dt {
 .ec-tab tr.me,
 .ec-items tr.me {
 
-    background:rgba(242, 138, 46, 0.12);
+    background:rgba(214, 184, 120, 0.12);
 
 }
 

@@ -113,3 +113,29 @@ Ideas this opens:
   slot left out of the JSON is slot 0. Not settled: whether lethal damage is listed under the group
   names as plain damage is; if not, kinds come from class names (marked guess). real.mjs prints the
   lethal sources and warns.
+
+## The first real sample (match 158145996, Eternus, 26:07, read 2026-12-21 hour 20)
+
+What real metadata from deadlock-api actually holds, where it differs from what the page assumed.
+Source: `samples/158145996.json.gz` on the deadlock-data branch, read with `dev/deadlock/real.mjs`.
+
+- No `average_badge`; `average_badge_team0` and `average_badge_team1` are 0. The pro database has
+  this match at 113 (Eternus 3). Each player has `player_rank_data.initial_display_rank` (105 to 116
+  here). Averaging those on the flat scale (tier * 6 + subrank) gives 113, Valve's own value; a plain
+  mean of the badge numbers gave 112. Fixed: `matchBadge` in analysis.js.
+- `abandon_match_time_s` is 0 for every player who stayed (not missing). The Souls tab read 0 as "left
+  at 0:00" and showed no rates for anyone. Fixed; the fake API now sends 0 too.
+- Stats samples: 180, 360, 540, 720, 900, 1200, 1500, then the match's end (1567). So 180 s apart to
+  15:00, 300 s after, and the last sample is at the end (net worth there equals the final net_worth).
+  Stretches after 15:00 are read across 5-minute gaps: the turning point is only that fine.
+- `death_details` has game_time_s, time_to_kill_s, killer_player_slot, death_pos, killer_pos,
+  death_duration_s. 65 deaths, all placed.
+- `match_paths`: interval 1 s, 12 paths; 9 of 12 line up with their deaths, some with a small
+  shift or pace, one (slot 3) can't be lined up and gives no positions. combat_type values 0 to 3.
+- `damage_matrix`: 9 samples, 180 s apart. Lethal damage comes only under exact source names
+  (citadel_weapon_*, citadel_ability_*, upgrade_*, ability_familiar_*), never under the group names,
+  so "What killed them" always reads kinds from class names (marked as a guess).
+- Crowd control held (stun, root, sleep, tether) over the whole game: 0 to 15 s a player. The
+  CC check's 20 s floor was never reached; one match is too little to retune it.
+- Per player also: `accolades` (id, stat value, threshold), `mvp_rank` (1 to 3 for three players),
+  `player_match_outcome`, `ability_stats`, `pings`, `power_up_buffs`. Not used yet.

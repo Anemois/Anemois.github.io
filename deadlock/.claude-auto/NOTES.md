@@ -865,3 +865,53 @@ Next:
 3. Player page: kill share per game against typical players of the hero, if the player-stats
    metrics carry a kill-participation field (check the API's list).
 4. Live values from /v1/assets/generic-data and /v1/assets/map in the hourly job.
+
+## 2026-12-21, hour 20 (10:06 UTC)
+
+Done:
+- First real match on the data branch (158145996, Eternus 3, 26:07; their merge and the data job made
+  it). `real.mjs` on it found three things the fake matches hid:
+  - The Souls tab showed no souls-a-minute for anyone: real metadata has abandon_match_time_s 0 for
+    every player who stayed, and econOf read 0 as "left at 0:00". Now 0 means never left.
+  - Real metadata has no average_badge and 0 for both team averages. The page fell back to a plain
+    mean of the players' badges (112 here; Valve says 113), and a lobby mixing Ascendant 6 and Eternus 1
+    would have averaged to 108, no rank at all, so every "typical at this rank" baseline went to all
+    ranks. `matchBadge` (analysis.js) averages on the flat scale (tier * 6 + subrank): 113 on this match.
+  - "Dead while 5 objectives fell" counted the player's deaths, not the objectives (that player's 5
+    deaths saw 9 fall), and "Dead when the Walker fell" showed for one death that saw two Walkers fall.
+    Titles now: "Dead when the Walker fell", "Dead while 2 objectives fell", "5 deaths while 9
+    objectives fell", "Dead when the Walker fell (2 deaths)". Farm missed while dead now stops at the
+    match's end.
+- Fake API now sends what real metadata sends (abandon 0, team averages 0, no average_badge). Smoke:
+  Souls tab rates present on the fake match page, rank shown in the header without average_badge,
+  matchBadge cases (real sample = 113, 106 + 111, unranked, team averages), the three title forms.
+  Reverting each fix fails a test.
+- samples.js keeps the database's average badge in samples/index.json; real.mjs compares it with the
+  page's rank, prints the abandon-0 count, and judges buy times at the match's rank.
+- Design (their 12-21 ask for an identity of its own): an Art Deco theme after the game's 1920s city.
+  Brass and ivory in place of the orange accent, cooler ink panels, page and section titles in a
+  Didone serif (Georgia where the system has none) with a brass diamond and a double rule, the home
+  title between brass rules, a brass corner mark on tiles, the sidebar name in the serif. Labels, tabs
+  and numbers keep the condensed face so no row gets wider. Team and shop colours unchanged.
+- Home: the six "meta right now" tiles sat five to a row, leaving one alone with its item picture over
+  its name. Three to a row (two on phones); the item tile's class `item` collided with the inline item
+  chips' `.item` (centred text): now `tile-item`.
+- Browser: 31 pages x 4 widths pass. Looked at home at 1440 and 390 and a match page at 1440.
+- Pro guides: YouTube still refused from this sandbox (proxy 403, even after their Network access
+  change; that change may only reach new environments). Searched again: only Panda's Page "You Should
+  Be Farming" was new (no data, no author or patch; not used). The real sample's facts went to
+  knowledge/match-data.md instead.
+
+Videos covered (add): none new.
+
+Not checked:
+- One real match is too few to retune thresholds (CC floor 20 s never reached: 0 to 15 s held here).
+- How the Didone serif looks on Windows (Bodoni MT if Office is installed, else Georgia); tested only
+  with Linux's fallback serif.
+
+Next:
+1. More real samples arrive every 12 h: rerun real.mjs, retune CC_MIN, fight gap, farm 10%.
+2. Carry the Deco identity further: card headers (still the old condensed caps), the hero and player
+   page headers, a Deco frame on the match header board, and a brass motif on charts' axes.
+3. Accolades and mvp_rank are in real metadata: an awards row on the match page.
+4. Live values from /v1/assets/generic-data and /v1/assets/map in the hourly job.
