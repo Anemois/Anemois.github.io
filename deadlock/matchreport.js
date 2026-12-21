@@ -1,6 +1,6 @@
 // The analysis on one match's page: what decided the match, and each player's costliest macro
 // mistakes. analysis.js does the reading; this file only draws it.
-import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS, TIME_FROM, REJUV_FOR, KILL_KINDS } from "./analysis.js";
+import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS, TIME_FROM, REJUV_FOR, KILL_KINDS, HELD } from "./analysis.js";
 import { esc, short, num, mmss, img, TEAMS, card, stat, help, tabs } from "./ui.js";
 
 
@@ -8,6 +8,8 @@ const sureTag = (k) => `<span class="sure s-${k}">${SURE[k]}</span>`;
 const pct = (x) => `${Math.round(x * 100)}%`;
 const souls = (x) => `≈${short(Math.round(x / 50) * 50)}`;
 const times = (n) => (n === 1 ? "once" : `${n} times`);
+const secs = (x) => `${Math.round(x)} s`;
+const HELD_WORD = { stun: "stunned", sleep: "asleep", tether: "tethered", root: "rooted" };
 const list = (names) => names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0] || "";
 
 
@@ -134,6 +136,16 @@ function factsOf(m, L) {
                 (m.suggest.some((id) => id !== m.item) ? ` ${m.item != null ? "Others" : "Items that give it"}: <span class="its">${m.suggest.filter((id) => id !== m.item).map((id) => `<span class="buy">${L.itemIcon(id)}</span>`).join("")}</span>` : "");
 
         }
+        case "cc": {
+
+            const parts = HELD.filter((k) => m.kinds[k] >= 0.5).map((k) => `${secs(m.kinds[k])} ${HELD_WORD[k]}`);
+            const others = m.suggest.filter((id) => id !== m.item);
+            return `By ${mmss(m.at)}, the last of your ${m.n} deaths after 9:00 counted, enemy heroes had kept you stunned or rooted for ${secs(m.held)}${parts.length > 1 ? ` (${list(parts)})` : ""}; ` +
+                `the lobby's median by then was ${secs(m.lobby)}.${m.top ? ` ${esc(L.H(m.top.hero_id).name)} did ${pct(m.top.share)} of it.` : ""}` +
+                (m.item != null ? ` First answer: ${L.itemIcon(m.item)} at ${mmss(m.bought)}.` : "") +
+                (others.length ? ` ${m.item != null ? "Others" : "Answers"}: <span class="its">${others.map((id) => `<span class="buy">${L.itemIcon(id)}</span>`).join("")}</span>` : "");
+
+        }
         case "items":
             return `<span class="its">${m.items.map((x) => `<span class="buy">${L.itemIcon(x.id)}<small>${mmss(x.t)} · usual ${mmss(x.usual)}</small></span>`).join("")}</span>`;
 
@@ -203,7 +215,7 @@ export function timeCard(A, L, nameOf) {
 const KILL_PARTS = { gun: "Guns", ability: "Abilities", melee: "Melee", other: "Items, other", units: "Troopers, structures" };
 export function killedCard(A, L, nameOf) {
 
-    if(!A.killed)
+    if(!A.killed && !A.held)
         return "";
     const row = (P) => {
 
@@ -211,14 +223,18 @@ export function killedCard(A, L, nameOf) {
         const name = nameOf(P);
         const bar = K ? KILL_KINDS.filter((k) => K.shares[k] > 0).map((k) => `<i class="kb-${k}" style="width:${(K.shares[k] * 100).toFixed(1)}%" title="${esc(KILL_PARTS[k])}: ${pct(K.shares[k])}"></i>`).join("") : "";
         const top = K?.top ? L.H(K.top.hero_id) : null;
-        return `<div class="kb-row"><span class="who">${img(H.icon, H.name)}<span class="nm">${name ? `${esc(name)}<small>${esc(H.name)}</small>` : esc(H.name)}</span></span>` +
+        const C = P.held;
+        const cc = !A.held ? "" : C?.held >= 0.5
+            ? `<span class="kb-cc" title="${esc(HELD.filter((k) => C.kinds[k] >= 0.5).map((k) => `${HELD_WORD[k]} ${secs(C.kinds[k])}`).join(", "))}">${secs(C.held)}</span>`
+            : `<span class="kb-cc none">–</span>`;
+        return `<div class="kb-row${A.held ? " cc" : ""}"><span class="who">${img(H.icon, H.name)}<span class="nm">${name ? `${esc(name)}<small>${esc(H.name)}</small>` : esc(H.name)}</span></span>` +
             `<span class="kb-bar${K ? "" : " none"}">${bar}</span>` +
-            (top ? `<span class="kb-top" title="${esc(top.name)}">${img(top.icon, top.name)}<b>${pct(K.top.share)}</b></span>` : `<span class="kb-top none">–</span>`) + `</div>`;
+            (top ? `<span class="kb-top" title="${esc(top.name)}">${img(top.icon, top.name)}<b>${pct(K.top.share)}</b></span>` : `<span class="kb-top none">–</span>`) + cc + `</div>`;
 
     };
     const side = (t) => `<div class="team t${t}${A.won === t ? " won" : ""}"><h4>${esc(TEAMS[t])}</h4>` +
         A.players.filter((P) => P.team === t).sort((a, b) => b.deaths - a.deaths).map(row).join("") + `</div>`;
-    const legend = `<ul class="tu-legend">${KILL_KINDS.map((k) => `<li><i class="kb-${k}"></i>${esc(KILL_PARTS[k])}</li>`).join("")}<li><b class="kb-key">%</b>Enemy hero who did the most</li></ul>`;
+    const legend = `<ul class="tu-legend">${KILL_KINDS.map((k) => `<li><i class="kb-${k}"></i>${esc(KILL_PARTS[k])}</li>`).join("")}<li><b class="kb-key">%</b>Enemy hero who did the most</li>${A.held ? `<li><b class="kb-key">s</b>Stunned, asleep, tethered or rooted by enemy heroes</li>` : ""}</ul>`;
     return card("What killed them", legend + `<div class="tu-teams">${side(0)}${side(1)}</div>`, help("killedby"), "killedby");
 
 }

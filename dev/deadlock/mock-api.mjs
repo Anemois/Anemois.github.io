@@ -25,8 +25,10 @@ const RESIST = {
     16: { TechResist: { value: "20", provided_property_type: "MODIFIER_VALUE_TECH_RESIST", usage_flags: ["ConditionallyApplied"] } },
     19: { TechResist: { value: "8", provided_property_type: "MODIFIER_VALUE_TECH_RESIST" } },
 };
+// the crowd control answers go by their shop names (analysis.js CC_ITEMS)
+const NAMED = { 45: "Debuff Reducer", 46: "Dispel Magic", 47: "Unstoppable" };
 const ITEMS = Array.from({ length: 60 }, (_, i) => ({
-    id: 1000 + i, type: "upgrade", name: `Test Item ${i + 1}`, item_slot_type: ["weapon", "vitality", "spirit"][i % 3],
+    id: 1000 + i, type: "upgrade", name: NAMED[i] || `Test Item ${i + 1}`, item_slot_type: ["weapon", "vitality", "spirit"][i % 3],
     item_tier: 1 + (i % 4), cost: [800, 1600, 3200, 6400][i % 4], shopable: true,
     description: { desc: `<span>Test item ${i + 1} does a <b>thing</b>.</span>` },
     // a few items give bullet or spirit resist, written as the real asset list does (one only under a
@@ -44,7 +46,8 @@ const ITEMS = Array.from({ length: 60 }, (_, i) => ({
 function damageMatrix(m) {
 
     const times = Array.from({ length: Math.floor(m.duration_s / 180) }, (_, k) => (k + 1) * 180);
-    const source_details = { stat_type: [4, 4, 4, 4, 4, 0], source_name: ["Bullet", "Ability", "citadel_weapon_mock", "ability_mock", "Bullet", "Ability"] };
+    const source_details = { stat_type: [4, 4, 4, 4, 4, 0, 6, 6, 6], source_name: ["Bullet", "Ability", "citadel_weapon_mock", "ability_mock", "Bullet", "Ability",
+        "Citadel_Graph_CrowdControl_Stun", "Citadel_Graph_CrowdControl_Root", "Citadel_Graph_CrowdControl_Slow"] };
     const dealers = new Map();
     const add = (dealer, src, target, deathTimes, amount) => {
 
@@ -57,6 +60,7 @@ function damageMatrix(m) {
         by.set(key, arr);
 
     };
+    const most = m.players.reduce((b, p, j) => (p.deaths > m.players[b].deaths ? j : b), 0);
     m.players.forEach((p, j) => {
 
         for(let k = 0; k < p.deaths; k++) {
@@ -68,6 +72,12 @@ function damageMatrix(m) {
             add(killer, gun ? 1 : 0, j + 1, [t], 300);
             add(0, 4, j + 1, [t], 150);
             add(killer, 5, j + 1, [t], 5000);
+            // crowd control in milliseconds: a stun and a slow around every death, and the player who
+            // died most is stunned and rooted far more than the rest
+            add(killer, 6, j + 1, [t], j === most ? 9000 : 1500);
+            add(killer, 8, j + 1, [t], 4000);
+            if(j === most)
+                add(killer, 7, j + 1, [t], 4000);
 
         }
 

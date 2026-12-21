@@ -1,6 +1,6 @@
 // Match lists (#/matches) and one match's page (#/match/<id>).
 import { literal, RANK_GROUPS, itemTimeAt } from "./core.js";
-import { analyseMatch, REJUV_FOR, RESIST_MIN } from "./analysis.js";
+import { analyseMatch, REJUV_FOR, RESIST_MIN, CC_ITEMS } from "./analysis.js";
 import { distsByHero, isBrawl, matchScores, METRICS, verdict } from "./playerstats.js";
 import { decidedCard, mistakesCard, timeCard, killedCard, mapCard } from "./matchreport.js";
 import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat, help } from "./ui.js";
@@ -179,8 +179,14 @@ export async function matchView(ctx, idText, q = {}) {
         for(const [k, i] of [["gun", 0], ["ability", 1]])
             if((it.res?.[i] || 0) >= RESIST_MIN)
                 answers[k].add(Number(id));
+    if(answers.gun.size < 2 || answers.ability.size < 2)
+        answers.gun = answers.ability = new Set();
+    // the crowd control answers by name, only when the snapshot has all of them (a renamed item would
+    // otherwise read as never bought)
+    const ccIds = CC_ITEMS.map((n) => Object.keys(S.assets.items).find((id) => S.assets.items[id].name === n)).filter(Boolean).map(Number);
+    answers.cc = new Set(ccIds.length === CC_ITEMS.length ? ccIds : []);
     const A = analyseMatch(mi, {
-        brawl, badge: avg || null, answers: answers.gun.size >= 2 && answers.ability.size >= 2 ? answers : null,
+        brawl, badge: avg || null, answers,
         itemCost: (item) => S.assets.items[item]?.cost ?? null,
         itemTime: (hero, item, badge) => itemTimeAt(S.general, hero, item, badge),
         dists,

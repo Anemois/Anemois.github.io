@@ -419,3 +419,18 @@ itself was unreachable this hour. CURRENT.
 - Farm (11-29): camp bounty grows 1.5%/min (was 1.08%), Medium camp 85 (was 71); respawns Medium 280
   s, Hard 320 s, crates 165 s. (11-26): crates 18 + 2/min and 36 + 4/min; first-kill bonus 175;
   comeback souls about 5% lower and up to 80% of them go to the team's two poorest players.
+
+## Snowballing a lead (hour 16, LunaNotes summary of video Ae-XuUx7rMc, speaker Danny)
+
+Source: "Mastering Aeternus: How to Snowball and Dominate Deadlock", LunaNotes AI summary (page
+2026-06-04; video date unknown, so read numbers as mid 2026 or earlier). Not a named pro.
+- Bridge buffs from 5:00, every 5 minutes: shove the wave around 4:30, then take the nearest buff
+  first; taking it also denies it.
+- Ahead: take the enemy's camps, boxes and Guardians, and roam; all three Guardians first gives a flex
+  slot sooner (then one Walker, all three Walkers, a set of Base Guardians).
+- Never leave a wave behind; four troopers missed from a stacked wave can cost up to 300 souls.
+- Sinner's Sacrifice from 8:00, worth two camps or more; deny it if you can't take it.
+- Mid Boss: ranked teams rarely take it before about 20:00 (lower ranks 20-25). Shove waves into the
+  enemy base before starting it, wait out the enemy's big ultimates, and fight on their respawn with
+  the revives. Agrees with the site's Mid Boss and Rejuvenator notes; nothing new to build from it yet.
+- Idea, not built: "bridge buff taken" is not in the match data the site reads.

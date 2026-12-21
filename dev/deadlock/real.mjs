@@ -15,7 +15,7 @@ import {fileURLToPath, pathToFileURL} from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
-const {analyseMatch, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+const {analyseMatch, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M, CC_ITEMS} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
 
 const folder = process.argv[2];
 const read = (file) => folder
@@ -191,6 +191,13 @@ for(const entry of index.matches || []) {
         console.log(`  lethal sources: ${lethal.slice(0, 25).join(", ")}${lethal.length > 25 ? " ..." : ""}`);
         if(lethal.length && !lethal.some((n) => ["Bullet", "Ability", "Melee", "Misc", "UnknownAbility"].includes(n)))
             warn(id, "lethal damage has no group names: kinds come from class names (guess)");
+        // crowd control (stat_type 6): the names the held column reads (..._Stun, _Root, _Tether, _Sleep)
+        const crowd = Object.entries(types).find(([t]) => t === "6" || /crowd/i.test(t))?.[1] || [];
+        console.log(`  crowd control sources: ${crowd.join(", ") || "none"}`);
+        if(!crowd.length)
+            warn(id, "no crowd control in the damage matrix: the held column and the crowd control check stay hidden");
+        else if(!crowd.some((n) => /CrowdControl_?(Stun|Root|Tether|Sleep)$/i.test(String(n))))
+            warn(id, "crowd control names don't end in Stun, Root, Tether or Sleep: ccKind reads none of them");
 
     }
     // resist items as the snapshot reads them
@@ -203,7 +210,13 @@ for(const entry of index.matches || []) {
         for(const [k, i] of [["gun", 0], ["ability", 1]])
             if((it.res?.[i] || 0) >= 12)
                 answers[k].add(Number(iid));
-    const A = analyseMatch(mi, {itemCost, itemTime, answers: answers.gun.size >= 2 && answers.ability.size >= 2 ? answers : null});
+    if(answers.gun.size < 2 || answers.ability.size < 2)
+        answers.gun = answers.ability = new Set();
+    const ccIds = CC_ITEMS.map((n) => Object.keys(S.assets.items).find((iid) => S.assets.items[iid].name === n)).filter(Boolean).map(Number);
+    answers.cc = new Set(ccIds.length === CC_ITEMS.length ? ccIds : []);
+    if(ccIds.length !== CC_ITEMS.length)
+        warn(id, `crowd control items missing from the snapshot (renamed?): ${CC_ITEMS.filter((n) => !Object.values(S.assets.items).some((it) => it.name === n)).join(", ")}`);
+    const A = analyseMatch(mi, {itemCost, itemTime, answers});
     if(!A) {
 
         warn(id, "no analysis");
@@ -211,6 +224,9 @@ for(const entry of index.matches || []) {
 
     }
     const T = A.turn;
+    // seconds each hero was held (to tune CC_MIN and CC_RATIO), and who the check picks
+    if(A.held)
+        console.log(`held (s): ${A.players.map((P) => Math.round(P.held?.held || 0)).join(" ")}; crowd control check: ${A.players.flatMap((P) => P.mistakes.filter((m) => m.key === "cc").map((m) => `slot ${P.slot} ${Math.round(m.held)} s vs ${Math.round(m.lobby)} by ${mmss(m.at)}`)).join(", ") || "none"}`);
     console.log(T ? `turning point ${mmss(T.from)}-${mmss(T.to)} (${T.kind}, ${T.sure}, +${Math.round(T.gain)} souls, ${Math.round(T.share * 100)}% of the gain)` : "no turning point");
     console.log(`fights: ${A.fights.length} (${A.fights.filter((f) => f.list.length >= 2).length} with 2+ deaths); won/converted ${A.fightsWon.map((x) => `${x.won}/${x.converted}`).join(" vs ")}`);
     console.log(`ahead for good from ${mmss(A.forGood)}; leads not used ${A.idle.length}; free Mid Boss ${A.freeBoss.length}; stolen Mid Boss ${A.stolen.length}; Rejuvenators not pushed ${A.rejuv.length}; comeback ${A.comeback ? Math.round(A.comeback.down) : "none"}`);

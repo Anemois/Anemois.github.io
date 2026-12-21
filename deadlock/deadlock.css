@@ -6605,6 +6605,42 @@ ol.repeat p {
 }
 
 
+.kb-row.cc {
+
+    grid-template-columns:minmax(0, 10rem) minmax(0, 1fr) 4.2rem 2.8rem;
+
+}
+
+
+@media (max-width:520px) {
+
+    .kb-row.cc {
+
+        grid-template-columns:minmax(0, 6.5rem) minmax(0, 1fr) 3.8rem 2.4rem;
+
+    }
+
+}
+
+
+.kb-cc {
+
+    color:var(--text);
+    font-size:13px;
+    font-variant-numeric:tabular-nums;
+    text-align:right;
+    white-space:nowrap;
+
+}
+
+
+.kb-cc.none {
+
+    color:var(--dim);
+
+}
+
+
 .kb-row .who {
 
     display:flex;

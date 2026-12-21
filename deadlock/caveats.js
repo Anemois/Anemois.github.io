@@ -113,13 +113,14 @@ export const HELP = {
             "Positions come from each hero's path, lined up with that hero's own deaths (health drops to 0 just after each one), since a path doesn't always start at 0:00 or keep exact time. A path whose deaths don't line up gives no positions, and nothing on this page is read from it.",
             "A player who left the match is not judged on farm, items or being away, and stays out of the team's medians; fights their team lost a hero short after they left are not counted as grouping mistakes.",
             "Unspent: at a death that counted, the souls held a minute earlier, minus every item owned at the death and the souls the death dropped, were already enough for the next item bought (1,600 souls and up). The souls aren't lost, so it has no soul cost.",
+            "Stunned or rooted: three or more deaths after 9:00, and by the last of two or more of them enemy heroes had stunned, slept, tethered or rooted you for 20 seconds or more and at least 1.5 times the lobby's median at the same moment, with no Debuff Reducer, Dispel Magic or Unstoppable bought before them. The match data records crowd control in samples minutes apart, so it can't say which deaths it caused: it is Possible and has no soul cost.",
             "Resist: three or more deaths after 9:00, and at least 60% of the enemy heroes' damage in the moments before two or more of them came from guns (or from abilities), with no item giving 12% or more bullet (or spirit) resist on its own bought before them. Abilities mostly deal spirit damage, not always, and an item might not have saved those deaths, so it is Possible and has no soul cost.",
         ],
     },
     killedby: {
         title: "What killed them",
-        text: "For each hero, the damage taken in the moments before each of their deaths over the whole game (about 40 seconds before each, as the match data records it), split by where it came from: enemy guns, abilities, melee, items and other effects, and troopers, structures and other units. Rejuvenator revives count as deaths here. On the right, the enemy hero who did the most of it and their share.",
-        instead: "Resist answers the kind that keeps killing you: bullet resist against guns, spirit resist against abilities, most of which deal spirit damage.",
+        text: "For each hero, the damage taken in the moments before each of their deaths over the whole game (about 40 seconds before each, as the match data records it), split by where it came from: enemy guns, abilities, melee, items and other effects, and troopers, structures and other units. Rejuvenator revives count as deaths here. On the right, the enemy hero who did the most of it and their share, and the seconds enemy heroes kept the hero stunned, asleep, tethered or rooted over the whole game (slows and silences not counted; two effects at once count twice).",
+        instead: "Resist answers the kind that keeps killing you: bullet resist against guns, spirit resist against abilities, most of which deal spirit damage. Against a lot of stuns and roots, Debuff Reducer shortens them and Unstoppable, used before they land, stops them.",
     },
     timeuse: {
         title: "Where the time went",

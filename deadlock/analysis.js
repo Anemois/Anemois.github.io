@@ -38,6 +38,11 @@ const AWAY_CAME = 0.6; // an away hero who ended under this share of their first
 export const RESIST_MIN = 12; // an item gives "the resist" when it adds at least this many % of it on its own
 const RESIST_DEATHS = 3; // the resist check needs this many deaths after the lane ...
 export const RESIST_SHARE = 0.6; // ... and this share of the heroes' lethal damage of one kind
+export const CC_MIN = 20; // seconds held by enemy heroes that count as a lot (to tune on real matches) ...
+export const CC_RATIO = 1.5; // ... when also this many times the lobby's median at the same moment
+// the shop items that answer crowd control (names as the 2026-12 shop has them): Debuff Reducer
+// shortens every effect on you, Dispel Magic cleanses, Unstoppable makes you immune for a few seconds
+export const CC_ITEMS = ["Debuff Reducer", "Dispel Magic", "Unstoppable"];
 
 const mmssOf = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const teamOf = (t) => (t === 1 || t === "Team1" || t === "k_ECitadelLobbyTeam_Team1" ? 1 : 0);
@@ -789,6 +794,103 @@ function killedOf(p, players, lethal) {
 }
 
 
+// ---- crowd control each hero took, from the same damage matrix: stat_type 6 is milliseconds of the
+// effect its source names (Citadel_Graph_CrowdControl_Stun, _Slow, _Root, _Tether, _Sleep, _Silence),
+// per dealer and target, cumulative and right-aligned to sample_time_s like the damage (deadlock-api's
+// notes). The samples are minutes apart, so this says how much a hero was held over a stretch of the
+// game, not in the seconds before one death. "Held" counts the effects that stop a hero moving:
+// stun, sleep, tether and root (two of them at once count twice); slows and silences are kept apart.
+export const CC_KINDS = ["stun", "sleep", "tether", "root", "silence", "slow"];
+export const HELD = ["stun", "sleep", "tether", "root"];
+const CROWD = 6;
+const ccType = (v) => (typeof v === "number" ? v : /crowd/i.test(String(v)) ? CROWD : -1);
+const ccKind = (name) => {
+
+    const k = /CrowdControl_?([A-Za-z]+)$/i.exec(String(name))?.[1].toLowerCase();
+    return CC_KINDS.includes(k) ? k : null;
+
+};
+export function ccOf(dm) {
+
+    const det = dm?.source_details, times = dm?.sample_time_s;
+    if(!det || !Array.isArray(times) || !times.length || !Array.isArray(dm.damage_dealers))
+        return null;
+    const N = times.length;
+    // target slot -> [{dealer, kind, arr, off}]
+    const T = new Map();
+    for(const D of dm.damage_dealers) {
+
+        const dealer = D.dealer_player_slot ?? 0;
+        for(const S of D.damage_sources || []) {
+
+            const i = S.source_details_index ?? 0;
+            const kind = ccType(det.stat_type?.[i]) === CROWD ? ccKind(det.source_name?.[i]) : null;
+            if(!kind)
+                continue;
+            for(const P of S.damage_to_players || []) {
+
+                const arr = P.damage || [];
+                if(!arr.length || arr.length > N)
+                    continue;
+                const target = P.target_player_slot ?? 0;
+                if(!T.has(target))
+                    T.set(target, []);
+                T.get(target).push({ dealer, kind, arr, off: N - arr.length });
+
+            }
+
+        }
+
+    }
+    if(!T.size)
+        return null;
+    // crowd control a target took from 0:00 to the first sample at or after `t` (the sample that holds
+    // the moment), in seconds, by kind and by dealer. skip(dealer) leaves a dealer out.
+    const upTo = (target, t, skip = () => false) => {
+
+        let k = times.findIndex((x) => x >= t);
+        if(k < 0)
+            k = N - 1;
+        const out = { held: 0, kinds: Object.fromEntries(CC_KINDS.map((x) => [x, 0])), dealers: {} };
+        for(const x of T.get(target) || []) {
+
+            if(skip(x.dealer))
+                continue;
+            const v = k - x.off >= 0 ? (x.arr[k - x.off] || 0) / 1000 : 0;
+            if(!(v > 0))
+                continue;
+            out.kinds[x.kind] += v;
+            if(HELD.includes(x.kind)) {
+
+                out.held += v;
+                out.dealers[x.dealer] = (out.dealers[x.dealer] || 0) + v;
+
+            }
+
+        }
+        return out;
+
+    };
+    return { upTo, end: times[N - 1] };
+
+}
+
+
+// How long enemy heroes held one hero over the game (troopers, structures and teammates left out),
+// and the enemy hero who held them most.
+function heldOf(p, players, cc) {
+
+    if(!cc)
+        return null;
+    const own = new Set(players.filter((x) => x.team === p.team).map((x) => x.player_slot));
+    const C = cc.upTo(p.player_slot, Infinity, (d) => !d || own.has(d));
+    const top = Object.entries(C.dealers).sort((a, b) => b[1] - a[1])[0];
+    const by = top ? players.find((x) => x.player_slot === Number(top[0])) : null;
+    return { held: C.held, kinds: C.kinds, top: by && C.held ? { hero_id: by.hero_id, share: top[1] / C.held } : null };
+
+}
+
+
 // Every death in the match: from death_details when the data has them, else spread over the stats
 // samples (one per counted death, in the middle of its window, marked rough). Without a recorded
 // duration, the respawn time comes from the wiki's table.
@@ -916,16 +1018,18 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     // which half of the map each placed death was on (the death map's line between the bases)
     const half = new Map((map?.deaths || []).map((d) => [`${d.slot}:${d.t}`, d.enemyHalf]));
     const lethal = lethalOf(mi.damage_matrix);
-    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl, timeUse, away, half, lead, lethal, answers }));
+    const cc = ccOf(mi.damage_matrix);
+    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl, timeUse, away, half, lead, lethal, cc, answers }));
     for(const P of people) {
 
         P.time = timeUse?.get(P.slot) || null;
         P.killed = killedOf(players.find((p) => p.player_slot === P.slot), players, lethal);
+        P.held = heldOf(players.find((p) => p.player_slot === P.slot), players, cc);
 
     }
     const stolen = objectives.filter((o) => o.stolen);
     const rejuv = rejuvsOf(objectives, fights, lead, dur);
-    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, rejuv, short, left, paths: !!at, map, time: !!timeUse, killed: people.some((P) => P.killed), away: [...away.values()].reduce((n, l) => n + l.length, 0), ...team, players: people };
+    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, rejuv, short, left, paths: !!at, map, time: !!timeUse, killed: people.some((P) => P.killed), held: !!cc && people.some((P) => P.held?.held > 0), away: [...away.values()].reduce((n, l) => n + l.length, 0), ...team, players: people };
 
 }
 
@@ -1065,7 +1169,7 @@ function teamStory(lead, won, fights, objectives, dur) {
 
 
 // One player's mistakes, each {key, cost (souls, or null), sure, facts, better}. Sorted by cost.
-function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl, timeUse, away = new Map(), half = new Map(), lead = [], lethal = null, answers = null }) {
+function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl, timeUse, away = new Map(), half = new Map(), lead = [], lethal = null, cc = null, answers = null }) {
 
     const out = [];
     const last = p.stats[p.stats.length - 1];
@@ -1244,6 +1348,45 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
                     (kind === "ability" ? " Ability damage is mostly spirit damage; against one hero's single big ability, an item that cleanses or blocks it can be the better answer." : ""),
             });
             break;
+
+        }
+
+    }
+
+    // ---- held, with no answer: after the lane, enemy heroes stunned, slept, tethered or rooted the player
+    // far more than the lobby's median, over three or more deaths, and no Debuff Reducer, Dispel Magic or
+    // Unstoppable came until two or more of those deaths had passed. A guide on adapting builds (LunaNotes
+    // summary, creator not named) calls Unstoppable close to required on carries and says a 1,600-soul
+    // item that saves two deaths pays for itself; Lomein buys Dispel Magic about 4 minutes before other
+    // Eternus players on Holliday (knowledge/top-players.md). The samples are minutes apart, so this can't
+    // tie the effects to the deaths themselves: Possible, with no soul cost.
+    if(cc && answers?.cc?.size && !brawl && p.gone == null && later.length >= RESIST_DEATHS) {
+
+        const first = (p.items || []).filter((x) => answers.cc.has(x.item_id) && x.game_time_s > 0).sort((a, b) => a.game_time_s - b.game_time_s)[0] || null;
+        const before = first ? later.filter((d) => d.t < first.game_time_s) : later;
+        if(before.length >= 2) {
+
+            const t = before[before.length - 1].t;
+            const heldBy = (x) => {
+
+                const own = new Set(players.filter((y) => y.team === x.team).map((y) => y.player_slot));
+                return cc.upTo(x.player_slot, t, (d) => !d || own.has(d));
+
+            };
+            const C = heldBy(p);
+            const lobby = median(players.filter((x) => x.gone == null || x.gone > t).map((x) => heldBy(x).held)) || 0;
+            if(C.held >= CC_MIN && C.held >= CC_RATIO * lobby) {
+
+                const top = Object.entries(C.dealers).sort((a, b) => b[1] - a[1])[0];
+                const by = top ? players.find((x) => x.player_slot === Number(top[0])) : null;
+                out.push({
+                    key: "cc", cost: null, sure: "maybe", n: before.length, held: C.held, lobby, at: t, kinds: C.kinds,
+                    top: by ? { hero_id: by.hero_id, share: top[1] / C.held } : null, bought: first?.game_time_s ?? null, item: first?.item_id ?? null, suggest: [...answers.cc],
+                    title: first ? `Stunned or rooted ${Math.round(C.held)} s before an answer at ${mmssOf(first.game_time_s)}` : `Stunned or rooted ${Math.round(C.held)} s, with no answer bought`,
+                    better: "When stuns and roots keep landing on you, buy an answer before another damage item: Debuff Reducer shortens every effect on you, and Unstoppable, used before a stun lands, makes you immune to stuns, sleeps, roots and silences for a few seconds. Unstoppable and Dispel Magic can't be used while you are stunned or asleep, so they work when used early, or against the enemy's known setup.",
+                });
+
+            }
 
         }
 

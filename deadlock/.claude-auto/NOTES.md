@@ -696,3 +696,50 @@ Next:
 2. Crowd control before deaths (stat_type 6) from the same matrix: deaths after long stuns vs walking
    into a fight; Debuff Remover-type advice.
 3. Live values from /v1/assets/generic-data and /v1/assets/map in the hourly job.
+
+## 2026-12-21, hour 16 (05:12 UTC)
+
+Done:
+- Crowd control from the damage matrix (hour 15's "Next 2"): analysis.js `ccOf` reads stat_type 6
+  (milliseconds per effect, names ending Stun / Sleep / Tether / Root / Silence / Slow; a number 6 or a
+  type name containing "crowd"). `heldOf`: seconds each hero was stunned, asleep, tethered or rooted
+  by enemy heroes over the game (teammates and units out, slows and silences apart), and who did most.
+- "What killed them" card: a seconds column with the effects in its tooltip, a legend line, the "?"
+  popup and the resist hint extended. The card now also shows when only crowd control is there.
+- New mistake `cc` (Possible, no soul cost): 3+ deaths after 9:00, and by the last of 2+ of them
+  before any Debuff Reducer, Dispel Magic or Unstoppable, held 20 s+ and 1.5x the lobby's median at the
+  same sample. Facts: seconds by effect, lobby median, top hero, first answer and its time, the other
+  answers as item icons. Better option worded from the game files (Debuff Reducer shortens every
+  effect; Unstoppable before a stun lands; neither active can be used while stunned or asleep).
+- The answers go by shop name (analysis.js CC_ITEMS), checked against the snapshot: "Debuff Remover"
+  in older guides is Dispel Magic now. matches.js judges only when all three names are found, so a
+  rename silences the check instead of saying "never bought". matches.js `answers` is now always an
+  object (gun/ability sets empty unless 2+ each, as before).
+- Mock API: three items named as the shop does; a stun and a slow at every death, and the player who
+  died most is stunned and rooted far more. Smoke: seconds read, slows/silences out, teammate and unit
+  out, type name read, right-aligned short series, found, under 20 s, whole lobby held, answer before
+  two deaths, late answer (title and time), no answers / brawl, two deaths only, facts text, card
+  column. Mutations of the held filter, the lobby ratio, the own-team skip, the sample lookup and the
+  item time each fail a test.
+- Browser: new page match-cc; 26 pages x 4 widths pass. Looked at the card at 390 and 1440 and the
+  open row at 390 and 1024; reworded the facts sentence after looking.
+- real.mjs prints the crowd control source names (warns when none end in Stun/Root/Tether/Sleep),
+  everyone's seconds held, each cc finding, and warns when a CC item name is missing from the snapshot.
+- Pro guides: YouTube and transcript sites still refused. Found three new LunaNotes summaries (builds
+  that adapt; snowballing, video Ae-XuUx7rMc; side lane when behind, kccopDsv6uQ) and a new summary
+  site (videohighlight.com, only for videos already summarised there). knowledge/items.md "Crowd
+  control and its answers", macro.md "Snowballing a lead", sources.md.
+
+Videos covered (add): Ae-XuUx7rMc (via LunaNotes), kccopDsv6uQ (via LunaNotes), u0Qg4hkkqFs MarcoStyle
+beginners (via videohighlight, OLD PATCH).
+
+Not checked:
+- Real data: the CC names, how many seconds a real game holds a hero (CC_MIN 20 and CC_RATIO 1.5 are
+  guesses), and whether sample_time_s matches the stats samples.
+- Items with StatusResistancePercent other than the three (ancient_shield, nullification_aura,
+  blood_tribute...) may count as partial answers; left out until their wording is checked.
+
+Next:
+1. Still first: real samples (merge claude-auto, run the data job), then real.mjs and retuning.
+2. Live values from /v1/assets/generic-data and /v1/assets/map in the hourly job.
+3. An awards row from Valve's accolades once a sample shows the field.
