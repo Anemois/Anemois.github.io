@@ -82,6 +82,30 @@ export function slug(name) {
 const word = (t) => typeof t === "string" && /^[A-Za-z][A-Za-z '-]{1,22}$/.test(t);
 
 
+// Bullet and spirit resist (in %) an item gives on its own, from its stat lines: [bullet, spirit], or
+// null for none. Lines that apply only under a condition (a shield up, an active used) don't count.
+// The real list (scripts/abilities.vdata) names them BulletResist and TechResist, with provided
+// property types MODIFIER_VALUE_BULLET_ARMOR_DAMAGE_RESIST and MODIFIER_VALUE_TECH_RESIST.
+export function resistOf(it) {
+
+    let bullet = 0, spirit = 0;
+    for(const [key, prop] of Object.entries(it?.properties || {})) {
+
+        const v = parseFloat(prop?.value);
+        if(!(v > 0) || [].concat(prop?.usage_flags || []).some((f) => /conditional/i.test(String(f))))
+            continue;
+        const type = String(prop?.provided_property_type || "");
+        if(key === "BulletResist" || /BULLET_ARMOR_DAMAGE_RESIST$/.test(type))
+            bullet = Math.max(bullet, v);
+        else if(key === "TechResist" || /TECH_RESIST$|TECH_ARMOR_DAMAGE_RESIST$/.test(type))
+            spirit = Math.max(spirit, v);
+
+    }
+    return bullet || spirit ? [bullet, spirit] : null;
+
+}
+
+
 export async function fetchAssets(api) {
     const [heroes, items] = await Promise.all([
         api.get("/v1/assets/heroes"),
@@ -125,6 +149,9 @@ export async function fetchAssets(api) {
             desc: plainText(it.description?.passive || it.description?.desc || it.description?.active || ""),
             icon: it.shop_image_small_webp || it.shop_image_small || it.image_webp || it.image || "",
         };
+        const res = resistOf(it);
+        if(res)
+            I[it.id].res = res;
     }
     return { heroes: H, items: I, abilities: AB };
 }

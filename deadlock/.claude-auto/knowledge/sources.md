@@ -77,3 +77,9 @@ To read next (none reachable or not tried yet):
 | Mobalytics, Holiday Update patch notes | 2026-12-11 | 2026-12-21 (hour 14) | Winter event, cosmetic map changes only; nothing changes the rules. |
 | tacter.com, 5 laning tips into high MMR | before ranked (no author) | 2026-12-21 (hour 14) | Old, unattributed; not used. |
 | Hour 14 search: Deathy/Lomein late-2026 text, "When Should You Push" (DXPFsG5-lDs), jBjivpEDRKc via youtubesummary | 2026 | 2026-12-21 (hour 14) | Nothing new reachable; summary site client error. |
+| Dignitas, Understanding items in Deadlock (Zach) | 2024-10-13 (OLD PATCH) | 2026-12-21 (hour 15) | Resist for the damage you take; vitality when losing, damage when ahead. items.md. |
+| Dodge.gg, How to Get Better at Deadlock Fast (2026) | 2026-03-22, no patch | 2026-12-21 (hour 15) | Adapt the build to the enemy (early armour, Debuff Remover); review close losses. Not a pro. items.md. |
+| MetaBot, How to climb ranked (Dakota Chinnick) | 2026-07-28, upd. 2026-11-27 | 2026-12-21 (hour 15) | Review your three worst deaths; deaths near objectives cost double. items.md. |
+| SteamDB mechanics, damage and resists | build client-6909, 2026-12-11 | 2026-12-21 (hour 15) | Bullet resist vs bullet damage, spirit resist vs spirit damage; no formula given. |
+| Valve abilities.vdata (SteamDatabase GameTracking, raw) and citadel_gcmessages_common.proto (SteamDatabase Protobufs) | game files, read 2026-12-21 | 2026-12-21 (hour 15) | Resist property names and values per item; damage matrix message shape. items.md, match-data.md. |
+| Hour 15: youtube.com, transcript sites, reddit, wiki, mobalytics, metabot, game8, dexerto by curl | 2026-12-21 | 2026-12-21 (hour 15) | All refused by the proxy (403). Web fetch reached Dignitas, Dodge, MetaBot, SteamDB. |

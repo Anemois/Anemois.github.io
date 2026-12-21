@@ -199,6 +199,9 @@ try {
         "match-mistakes": {hash: "#/match/110000002", click: "details.mist:has-text(\"Away from\") > summary"},
         // "What decided it" alone, to look at its notes at each width
         "match-decided": {hash: "#/match/110000002", shot: "section.decided"},
+        // what killed them, and a mistakes row with the resist check opened (its suggested items)
+        "match-killed": {hash: "#/match/110000002", shot: "section.killedby"},
+        "match-resist": {hash: "#/match/110000002", click: "details.mist:has-text(\"resist against\") > summary"},
         // the deaths map with a player picked and one stretch of the game chosen
         "match-map": {hash: `#/match/${matchId}?p=${PLAYER}&dm=late`, shot: "section.deathmap"}, players: "#/players",
         player: `#/player/${PLAYER}`, "player-heroes": `#/player/${PLAYER}?tab=heroes`, "player-performance": `#/player/${PLAYER}?tab=performance`,

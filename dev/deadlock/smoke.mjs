@@ -189,6 +189,9 @@ try {
         expect(re.test(match), `match: no ${what}`);
     expect(count(match, /<td class="n msc"><b class/g) === 12 && count(match, /★ 1st/g) === 1 && /class="mstats"/.test(match) && /typical /.test(match), "match: no score, lobby place or stat bars per player");
     expect(/data-pop="mscore"/.test(match), "match: the score has no explanation");
+    // the mock's damage matrix: every player who died gets a "what killed them" bar, and the mock's
+    // resist items (two of each kind, one under a condition and one too small left out) reach the page
+    expect(/What killed them/.test(match) && count(match, /class="kb-row"/g) === 12 && /class="kb-(gun|ability)" style/.test(match) && /data-pop="killedby"/.test(match), "match: no what-killed-them card");
     expect(/not available/.test((await page("#/match/1")).html), "match: a missing match shows no message");
     expect(/<ol class="objlog">/.test(match) && /class="nv/.test(match), "match: no objectives in order with heroes up");
     for(const [re, what] of [[/What decided it/, "turning point card"], [/Costliest mistakes/, "mistakes card"], [/class="mist/, "player mistakes"], [/class="turn"/, "turning point band on the souls graph"], [/circle class="fight/, "won fights on the souls graph"], [/Fights won/, "fights won"]])
@@ -505,6 +508,80 @@ try {
     // a death in a won fight never counts, souls or not
     expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 2 ? {...p, items: [{item_id: 2, game_time_s: 1700}]} : p)}, {itemCost: () => 1600}).players.find((x) => x.slot === 2).mistakes.some((m) => m.key === "unspent"), "analysis: a death in a won fight counts as unspent");
     expect(/15:50: [\d.,k]+ unspent/.test(mistakesCard(analyseMatch(buys(2), {itemCost: cost}), {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: unspent souls are not on the match page");
+    // what killed them (Valve's damage matrix, lethal damage) and the resist check: slot 3 dies at
+    // 11:40, 16:40, 21:40 and 26:40 to slot 8, mostly to guns
+    {
+
+        const T = Array.from({length: 10}, (_, k) => (k + 1) * 180);
+        const DT = [700, 1000, 1300, 1600];
+        const cum = (amount, from = 0) => T.map((t) => DT.filter((d) => d <= t && d >= from).length * amount);
+        // a series kept right-aligned: only its last `len` samples
+        const tail = (arr, len) => arr.slice(arr.length - len);
+        const dmOf = ({gun = 1500, ability = 300, groups = true, exact = true, units = 200, mate = 0, shortBy = 0} = {}) => ({
+            sample_time_s: T,
+            source_details: {stat_type: [4, 4, 4, 4, 4, 0, "k_eType_LethalDamage"], source_name: ["Bullet", "Ability", "citadel_weapon_hero", "ability_fireball", "Bullet", "Ability", "Melee"]},
+            damage_dealers: [
+                {dealer_player_slot: 8, damage_sources: [
+                    ...(groups ? [{source_details_index: 0, damage_to_players: [{target_player_slot: 3, damage: tail(cum(gun), 10 - shortBy)}]},
+                        {source_details_index: 1, damage_to_players: [{target_player_slot: 3, damage: cum(ability)}]}] : []),
+                    ...(exact ? [{source_details_index: 2, damage_to_players: [{target_player_slot: 3, damage: cum(gun)}]},
+                        {source_details_index: 3, damage_to_players: [{target_player_slot: 3, damage: cum(ability)}]}] : []),
+                    // plain damage is not lethal damage
+                    {source_details_index: 5, damage_to_players: [{target_player_slot: 3, damage: cum(50000)}]},
+                ]},
+                // slot 0 (no dealer slot written): troopers and structures
+                {damage_sources: [{source_details_index: 4, damage_to_players: [{target_player_slot: 3, damage: cum(units)}]}]},
+                // a teammate's damage (self-inflicted or friendly) never counts
+                ...(mate ? [{dealer_player_slot: 2, damage_sources: [{source_details_index: 6, damage_to_players: [{target_player_slot: 3, damage: cum(mate)}]}]}] : []),
+            ],
+        });
+        const dmMatch = (dm, items = []) => ({...made, damage_matrix: dm, players: made.players.map((p) => p.player_slot === 3
+            ? {...p, items, death_details: DT.map((t) => ({game_time_s: t, death_duration_s: 20, killer_player_slot: 8}))} : p)});
+        const RCOST = {50: 1600, 51: 3200, 52: 6400, 60: 1600, 61: 800};
+        const ropts = {itemCost: (id) => RCOST[id] ?? null, answers: {gun: new Set([50, 51, 52]), ability: new Set([60, 61])}};
+        const res3 = (M, o = ropts) => analyseMatch(M, o).players.find((x) => x.slot === 3).mistakes.find((m) => m.key === "resist");
+        const K = analyseMatch(dmMatch(dmOf()), ropts);
+        const k3 = K.players.find((x) => x.slot === 3).killed;
+        expect(K.killed && k3 && Math.abs(k3.shares.gun - 0.75) < 1e-9 && Math.abs(k3.shares.ability - 0.15) < 1e-9 && Math.abs(k3.shares.units - 0.1) < 1e-9,
+            `killed by: groups and exact sources both read, or plain damage counted ${JSON.stringify(k3?.shares)}`);
+        expect(k3.top?.hero_id === 8 && Math.abs(k3.top.share - 0.9) < 1e-9 && !k3.guess, "killed by: the top enemy hero or its share is wrong");
+        expect(K.players.filter((x) => x.killed).length === 1 && !analyseMatch(made).killed, "killed by: shown for players with no lethal damage, or without a damage matrix");
+        const r = res3(dmMatch(dmOf()));
+        expect(r && r.kind === "gun" && r.n === 4 && r.bought === null && Math.abs(r.share - 1500 / 1800) < 1e-9 && r.sure === "maybe" && r.cost === null,
+            `resist: no bullet resist against guns not found ${JSON.stringify(r)}`);
+        expect(r.suggest.join() === "50,51" && r.top?.hero_id === 8, "resist: the suggested items are not the cheapest two up to tier 3");
+        expect(!res3(dmMatch(dmOf(), [{item_id: 50, game_time_s: 650}])), "resist: flagged though the resist came before the deaths");
+        expect(!res3(dmMatch(dmOf(), [{item_id: 51, game_time_s: 900}])), "resist: flagged after a single death before the item");
+        const lateR = res3(dmMatch(dmOf(), [{item_id: 52, game_time_s: 1100}]));
+        expect(lateR && lateR.n === 2 && lateR.bought === 1100 && lateR.title === "Bullet resist only at 18:20, after 2 deaths", `resist: a late resist item not read ${JSON.stringify(lateR?.title)}`);
+        expect(res3(dmMatch(dmOf(), [{item_id: 60, game_time_s: 650}]))?.kind === "gun", "resist: a spirit item counted against guns");
+        expect(!res3(dmMatch(dmOf({gun: 1000, ability: 900}))), "resist: flagged under 60% of one kind");
+        const ab = res3(dmMatch(dmOf({gun: 300, ability: 1500})));
+        expect(ab?.kind === "ability" && ab.suggest.join() === "61,60" && /No spirit resist/.test(ab.title), "resist: abilities that did the killing not found");
+        expect(!res3(dmMatch(dmOf()), {...ropts, answers: null}) && !res3(dmMatch(dmOf()), {...ropts, brawl: true}), "resist: judged without the resist items, or in street brawl");
+        expect(!res3({...dmMatch(dmOf()), players: dmMatch(dmOf()).players.map((p) => p.player_slot === 3 ? {...p, death_details: p.death_details.slice(0, 2)} : p)}), "resist: judged from two deaths");
+        // only exact sources: kinds from the class names, marked as a guess
+        const ex = analyseMatch(dmMatch(dmOf({groups: false})), ropts).players.find((x) => x.slot === 3).killed;
+        expect(ex.guess && Math.abs(ex.shares.gun - 0.75) < 1e-9, "killed by: exact sources not sorted by class name");
+        // a series shorter than sample_time_s is right-aligned: 5 samples cover 18:00 to 30:00
+        const sh = analyseMatch(dmMatch(dmOf({shortBy: 5})), ropts).players.find((x) => x.slot === 3).killed;
+        expect(sh && Math.abs(sh.shares.gun - 0.75) < 1e-9, `killed by: a shorter series not right-aligned ${JSON.stringify(sh?.shares)}`);
+        const mt = analyseMatch(dmMatch(dmOf({mate: 9000})), ropts).players.find((x) => x.slot === 3).killed;
+        expect(Math.abs(mt.shares.gun - 0.75) < 1e-9 && mt.shares.melee === 0, "killed by: a teammate's damage counted");
+        const {killedCard} = await import(pathToFileURL(path.join(site, "deadlock/matchreport.js")));
+        const LK = {H: (id) => ({name: "Hero " + id, icon: ""}), itemIcon: (id) => `[item ${id}]`};
+        const kc = killedCard(K, LK, () => null);
+        expect(/What killed them/.test(kc) && /class="kb-gun" style="width:75.0%"/.test(kc) && /<b>90%<\/b>/.test(kc) && killedCard(analyseMatch(made), LK, () => null) === "", "killed by: the card is wrong or drawn without data");
+        expect(/After 9:00, 83% of the enemy heroes' damage before your 4 deaths came from guns \(Hero 8 dealt 100% of the heroes' damage\)\./.test(mistakesCard(K, LK, () => null)) && /\[item 50\][^]*\[item 51\]/.test(mistakesCard(K, LK, () => null)),
+            "resist: the facts are not on the match page");
+        const {resistOf} = await import(pathToFileURL(path.join(site, "deadlock/core.js")));
+        expect(resistOf({properties: {BulletResist: {value: "35"}, TechResist: {value: 10, usage_flags: "ConditionallyApplied"}}}).join() === "35,0" &&
+            resistOf({properties: {X: {value: "-18", provided_property_type: "MODIFIER_VALUE_TECH_RESIST"}}}) === null &&
+            resistOf({properties: {Y: {value: "12", provided_property_type: "MODIFIER_VALUE_TECH_RESIST"}, Z: {value: 9, provided_property_type: "MODIFIER_VALUE_BULLET_ARMOR_DAMAGE_RESIST_REDUCTION"}}}).join() === "0,12" &&
+            resistOf({}) === null, "resistOf: an item's resist misread");
+
+    }
+
     // late big items with farm on par: either the souls waited (held by the usual time) or went to
     // other items first. Slot 3 has no other mistake in this match.
     const clean = A.players.find((x) => x.slot === 3);

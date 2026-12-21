@@ -17,15 +17,71 @@ const HEROES = Array.from({ length: 30 }, (_, i) => ({
 }));
 // four abilities per hero, listed with the items like the real asset list
 const ABILITIES = HEROES.flatMap((h, i) => [1, 2, 3, 4].map((k) => ({ id: 5000 + i * 4 + k, type: "ability", class_name: `ab_${i}_${k}`, name: `Ability ${h.id}.${k}` })));
+const RESIST = {
+    1: { BulletResist: { value: "18", provided_property_type: "MODIFIER_VALUE_BULLET_ARMOR_DAMAGE_RESIST", usage_flags: ["IntrinsicallyProvidedInAbility"] } },
+    5: { ArmorUp: { value: 20, provided_property_type: "MODIFIER_VALUE_BULLET_ARMOR_DAMAGE_RESIST" } },
+    4: { TechResist: { value: "15", provided_property_type: "MODIFIER_VALUE_TECH_RESIST" } },
+    10: { TechResist: { value: "18", provided_property_type: "MODIFIER_VALUE_TECH_RESIST" } },
+    16: { TechResist: { value: "20", provided_property_type: "MODIFIER_VALUE_TECH_RESIST", usage_flags: ["ConditionallyApplied"] } },
+    19: { TechResist: { value: "8", provided_property_type: "MODIFIER_VALUE_TECH_RESIST" } },
+};
 const ITEMS = Array.from({ length: 60 }, (_, i) => ({
     id: 1000 + i, type: "upgrade", name: `Test Item ${i + 1}`, item_slot_type: ["weapon", "vitality", "spirit"][i % 3],
     item_tier: 1 + (i % 4), cost: [800, 1600, 3200, 6400][i % 4], shopable: true,
     description: { desc: `<span>Test item ${i + 1} does a <b>thing</b>.</span>` },
+    // a few items give bullet or spirit resist, written as the real asset list does (one only under a
+    // condition, one too small to count)
+    ...(RESIST[i] ? { properties: RESIST[i] } : {}),
 })).concat([
     // these must be dropped by fetchAssets: unreleased, and a Street Brawl tier 5
     { id: 1900, type: "upgrade", name: "upgrade_secret", item_slot_type: "spirit", item_tier: 2, cost: 1600, shopable: true },
     { id: 1901, type: "upgrade", name: "Legend Item", item_slot_type: "spirit", item_tier: 5, cost: 9999, shopable: false },
 ]);
+// Valve's damage matrix for a mock match: lethal damage (stat_type 4) before each death from its
+// killer, guns for even killer slots and abilities for odd ones, listed under the group and again under
+// an exact source as the real data does, a little from troopers (slot 0), and plain damage (stat_type
+// 0) that the page must not read as lethal. Cumulative and right-aligned to sample_time_s.
+function damageMatrix(m) {
+
+    const times = Array.from({ length: Math.floor(m.duration_s / 180) }, (_, k) => (k + 1) * 180);
+    const source_details = { stat_type: [4, 4, 4, 4, 4, 0], source_name: ["Bullet", "Ability", "citadel_weapon_mock", "ability_mock", "Bullet", "Ability"] };
+    const dealers = new Map();
+    const add = (dealer, src, target, deathTimes, amount) => {
+
+        if(!dealers.has(dealer))
+            dealers.set(dealer, new Map());
+        const by = dealers.get(dealer);
+        const key = src + ":" + target;
+        const arr = by.get(key) || { src, target, damage: times.map(() => 0) };
+        times.forEach((t, i) => { arr.damage[i] += deathTimes.filter((d) => d <= t).length * amount; });
+        by.set(key, arr);
+
+    };
+    m.players.forEach((p, j) => {
+
+        for(let k = 0; k < p.deaths; k++) {
+
+            const t = 200 + k * 240 + (j % 6) * 4, killer = ((j + 6 + k) % 12) + 1;
+            const gun = killer % 2 === 0;
+            add(killer, gun ? 0 : 1, j + 1, [t], 1200);
+            add(killer, gun ? 2 : 3, j + 1, [t], 1200);
+            add(killer, gun ? 1 : 0, j + 1, [t], 300);
+            add(0, 4, j + 1, [t], 150);
+            add(killer, 5, j + 1, [t], 5000);
+
+        }
+
+    });
+    // right-aligned: drop the leading zeros of each series, as the real data may start late
+    const trim = (d) => { const i = d.findIndex((v) => v > 0); return i < 0 ? [] : d.slice(Math.max(0, i - 1)); };
+    return { sample_time_s: times, source_details, damage_dealers: [...dealers].map(([slot, by]) => ({
+        ...(slot ? { dealer_player_slot: slot } : {}),
+        damage_sources: [...by.values()].map((x) => ({ source_details_index: x.src, damage_to_players: [{ target_player_slot: x.target, damage: trim(x.damage) }] })),
+    })) };
+
+}
+
+
 const DLNS = [1049966963, 244109796, 298305257, 87241154];
 const NOW = Math.floor(Date.now() / 1000);
 
@@ -197,6 +253,7 @@ createServer(async (req, res) => {
                     combat_type: Array.from({ length: n }, (_, i) => { const k = (i + late + j) % 12; return k < 4 + (j % 3) ? 2 : k < 7 ? 3 : k < 9 ? 1 : 0; }) };
 
             }) },
+            damage_matrix: damageMatrix(m),
             players: m.players.map((p, j) => ({ account_id: p.account_id, player_slot: j + 1, team: p.team === "Team1" ? 1 : 0, hero_id: p.hero_id, assigned_lane: p.assigned_lane, kills: p.kills, deaths: p.deaths, assists: p.assists,
                 net_worth: p.net_worth, level: 20, last_hits: 200, denies: 10, player_rank_data: { initial_display_rank: p.player_rank_initial_display_rank },
                 items: [...p.upgrades, { item_id: 5001, game_time_s: 30, sold_time_s: 0 }],

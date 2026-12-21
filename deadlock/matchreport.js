@@ -1,6 +1,6 @@
 // The analysis on one match's page: what decided the match, and each player's costliest macro
 // mistakes. analysis.js does the reading; this file only draws it.
-import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS, TIME_FROM, REJUV_FOR } from "./analysis.js";
+import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS, TIME_FROM, REJUV_FOR, KILL_KINDS } from "./analysis.js";
 import { esc, short, num, mmss, img, TEAMS, card, stat, help, tabs } from "./ui.js";
 
 
@@ -125,6 +125,15 @@ function factsOf(m, L) {
         }
         case "objdmg":
             return `${short(m.mine)} objective damage a minute; your teammates' median ${short(m.mates)}${m.typical != null ? `, typical player ${short(m.typical)}` : ""}${m.pct != null ? ` (bottom ${Math.max(1, Math.round(m.pct))}%)` : ""}.`;
+        case "resist": {
+
+            const what = m.kind === "gun" ? "guns" : "abilities";
+            return `After 9:00, ${pct(m.share)} of the enemy heroes' damage before ${m.n > 1 ? `your ${m.n} deaths` : "your death"} ${m.bought != null ? `up to ${mmss(m.bought)} ` : ""}came from ${what}` +
+                `${m.top ? ` (${esc(L.H(m.top.hero_id).name)} dealt ${pct(m.top.share)} of the heroes' damage)` : ""}.` +
+                (m.item != null ? ` First ${m.kind === "gun" ? "bullet" : "spirit"} resist: ${L.itemIcon(m.item)} at ${mmss(m.bought)}.` : "") +
+                (m.suggest.some((id) => id !== m.item) ? ` ${m.item != null ? "Others" : "Items that give it"}: <span class="its">${m.suggest.filter((id) => id !== m.item).map((id) => `<span class="buy">${L.itemIcon(id)}</span>`).join("")}</span>` : "");
+
+        }
         case "items":
             return `<span class="its">${m.items.map((x) => `<span class="buy">${L.itemIcon(x.id)}<small>${mmss(x.t)} · usual ${mmss(x.usual)}</small></span>`).join("")}</span>`;
 
@@ -184,6 +193,33 @@ export function timeCard(A, L, nameOf) {
     const legend = `<ul class="tu-legend">${TIME_PARTS.map(([k, label]) => `<li><i class="tu-${k}"></i>${esc(label)}</li>`).join("")}` +
         (mid != null ? `<li><b class="tu-mid"></b>Lobby median farming ${pct(mid)}</li>` : "") + `</ul>`;
     return card(`Time from ${mmss(TIME_FROM)}`, legend + `<div class="tu-teams">${side(0)}${side(1)}</div>`, help("timeuse"), "timeuse");
+
+}
+
+
+// What killed each hero over the game, from the damage matrix's lethal damage: one bar per player
+// split by kind (guns, abilities, melee, items and other, troopers and structures), and the enemy
+// hero who did the most of it.
+const KILL_PARTS = { gun: "Guns", ability: "Abilities", melee: "Melee", other: "Items, other", units: "Troopers, structures" };
+export function killedCard(A, L, nameOf) {
+
+    if(!A.killed)
+        return "";
+    const row = (P) => {
+
+        const K = P.killed, H = L.H(P.hero_id);
+        const name = nameOf(P);
+        const bar = K ? KILL_KINDS.filter((k) => K.shares[k] > 0).map((k) => `<i class="kb-${k}" style="width:${(K.shares[k] * 100).toFixed(1)}%" title="${esc(KILL_PARTS[k])}: ${pct(K.shares[k])}"></i>`).join("") : "";
+        const top = K?.top ? L.H(K.top.hero_id) : null;
+        return `<div class="kb-row"><span class="who">${img(H.icon, H.name)}<span class="nm">${name ? `${esc(name)}<small>${esc(H.name)}</small>` : esc(H.name)}</span></span>` +
+            `<span class="kb-bar${K ? "" : " none"}">${bar}</span>` +
+            (top ? `<span class="kb-top" title="${esc(top.name)}">${img(top.icon, top.name)}<b>${pct(K.top.share)}</b></span>` : `<span class="kb-top none">–</span>`) + `</div>`;
+
+    };
+    const side = (t) => `<div class="team t${t}${A.won === t ? " won" : ""}"><h4>${esc(TEAMS[t])}</h4>` +
+        A.players.filter((P) => P.team === t).sort((a, b) => b.deaths - a.deaths).map(row).join("") + `</div>`;
+    const legend = `<ul class="tu-legend">${KILL_KINDS.map((k) => `<li><i class="kb-${k}"></i>${esc(KILL_PARTS[k])}</li>`).join("")}<li><b class="kb-key">%</b>Enemy hero who did the most</li></ul>`;
+    return card("What killed them", legend + `<div class="tu-teams">${side(0)}${side(1)}</div>`, help("killedby"), "killedby");
 
 }
 

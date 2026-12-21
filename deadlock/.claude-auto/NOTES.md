@@ -652,3 +652,47 @@ Next:
 2. Live values from /v1/assets/generic-data (objective souls, Rejuvenator duration) in the hourly job,
    in place of wiki numbers; /v1/assets/map structure positions for the deaths map.
 3. damage_matrix: lethal damage by group (spirit vs gun) at deaths, for a defensive-item note.
+
+## 2026-12-21, hour 15 (04:12 UTC)
+
+Done:
+- "What killed them" on the match page (the hour-14 "Next 3"): Valve's damage matrix, lethal damage
+  (stat_type 4), read by analysis.js `lethalOf` (group names where a dealer has them, else exact
+  sources sorted by class name and marked guess; right-aligned cumulative series; slot 0 = units;
+  teammates' damage left out). `killedOf` per player: shares of guns / abilities / melee / items and
+  other / troopers and structures over the game, and the enemy hero who did most. New card under the
+  Time card (matchreport.js `killedCard`, CSS `kb-*`, "?" popup `killedby`).
+- Resist check, a new mistake (`resist`, Possible, no soul cost): 3+ deaths after 9:00, 60%+ of the
+  enemy heroes' lethal damage before 2+ of them from guns (or abilities), and no item with 12%+ bullet
+  (or spirit) resist bought before them. Facts name the share, the hero who did most, the first resist
+  item and its time, and the cheapest two items that give it (up to tier 3). Ability case carries the
+  caveat that abilities mostly, not always, deal spirit damage.
+- core.js `resistOf`: items now keep `res: [bullet, spirit]` from the asset list's properties
+  (BulletResist / TechResist or the provided property types; conditional lines left out). The match
+  page judges resist only when the snapshot has 2+ items of each kind, so an old snapshot shows the
+  card but no resist mistakes until the data job has run.
+- Mock API: resist properties on six items (one conditional, one 8%), a damage matrix per match
+  (groups plus exact duplicates, units, plain damage that must be ignored, trimmed series).
+- Smoke: shares with groups and exact both present, top hero, no data, no-resist found, item before /
+  after one death / after two, spirit item doesn't answer guns, under 60%, ability case, no answers,
+  brawl, only two deaths, exact sources only, short right-aligned series, teammate damage, card and
+  facts text, resistOf. Six mutations (share line, group choice, teammate filter, alignment, item
+  timing, stat type filter) each fail a test.
+- Browser: new pages match-killed and match-resist; 25 pages x 4 widths pass. Looked at 390 and 1440.
+- real.mjs prints the damage matrix's stat types and lethal source names (warns when lethal has no
+  group names), the snapshot's resist items, each player's killed-by shares and every resist check.
+- Pro guides: YouTube and transcript sites still refused. Read Dignitas (items, OLD PATCH), Dodge.gg
+  2026 roadmap, MetaBot climb guide, SteamDB damage and resists; Valve's abilities.vdata for the resist
+  items. knowledge/items.md (new), sources.md.
+
+Videos covered (add): none new.
+
+Not checked:
+- Real data: whether lethal damage carries the group names, its sample spacing, and the live item
+  properties' names. real.mjs prints all three.
+
+Next:
+1. Still first: real samples (merge claude-auto, run the data job), then real.mjs.
+2. Crowd control before deaths (stat_type 6) from the same matrix: deaths after long stuns vs walking
+   into a fight; Debuff Remover-type advice.
+3. Live values from /v1/assets/generic-data and /v1/assets/map in the hourly job.

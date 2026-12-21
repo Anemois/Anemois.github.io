@@ -178,8 +178,32 @@ for(const entry of index.matches || []) {
 
     }
 
+    // the damage matrix: lethal damage (stat_type 4), and whether it is listed under the group names
+    const dm = mi.damage_matrix;
+    if(!dm?.source_details)
+        warn(id, "no damage_matrix: the what-killed-them card and the resist check stay hidden");
+    else {
+
+        const det = dm.source_details, types = {};
+        (det.stat_type || []).forEach((t, i) => { (types[t] ||= []).push(det.source_name?.[i]); });
+        console.log(`damage_matrix: ${dm.sample_time_s?.length} samples (${dm.sample_time_s?.slice(0, 3).join(", ")}...), ${dm.damage_dealers?.length} dealers; stat types ${Object.entries(types).map(([t, n]) => `${t}: ${n.length}`).join(", ")}`);
+        const lethal = Object.entries(types).find(([t]) => t === "4" || /lethal/i.test(t))?.[1] || [];
+        console.log(`  lethal sources: ${lethal.slice(0, 25).join(", ")}${lethal.length > 25 ? " ..." : ""}`);
+        if(lethal.length && !lethal.some((n) => ["Bullet", "Ability", "Melee", "Misc", "UnknownAbility"].includes(n)))
+            warn(id, "lethal damage has no group names: kinds come from class names (guess)");
+
+    }
+    // resist items as the snapshot reads them
+    const resist = Object.values(S.assets.items).filter((it) => it.res);
+    console.log(`resist items in the snapshot: ${resist.map((it) => `${it.name} ${it.res.join("/")}`).join(", ") || "none (snapshot older than resistOf)"}`);
+
     // what the analysis makes of it
-    const A = analyseMatch(mi, {itemCost, itemTime});
+    const answers = {gun: new Set(), ability: new Set()};
+    for(const [iid, it] of Object.entries(S.assets.items))
+        for(const [k, i] of [["gun", 0], ["ability", 1]])
+            if((it.res?.[i] || 0) >= 12)
+                answers[k].add(Number(iid));
+    const A = analyseMatch(mi, {itemCost, itemTime, answers: answers.gun.size >= 2 && answers.ability.size >= 2 ? answers : null});
     if(!A) {
 
         warn(id, "no analysis");
@@ -225,6 +249,8 @@ for(const entry of index.matches || []) {
         }
 
     }
+    console.log(`killed by (guns/abilities/melee/other/units %, top hero share): ${A.players.map((P) => P.killed ? `${["gun", "ability", "melee", "other", "units"].map((k) => Math.round(P.killed.shares[k] * 100)).join("/")} ${Math.round((P.killed.top?.share || 0) * 100)}%${P.killed.guess ? "?" : ""}` : "-").join("  ")}`);
+    console.log(`resist checks: ${A.players.flatMap((P) => P.mistakes.filter((m) => m.key === "resist").map((m) => `${heroName(P.hero_id)}: ${m.title} (${Math.round(m.share * 100)}%)`)).join("; ") || "none"}`);
     for(const P of A.players) {
 
         const list = P.mistakes.map((m) => `${m.title}${m.cost ? ` (${Math.round(m.cost)})` : ""} [${m.sure}]`).join("; ");

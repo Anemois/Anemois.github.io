@@ -102,3 +102,14 @@ Ideas this opens:
 2. Crowd control taken before deaths: deaths to a long stun chain vs walking into a fight.
 3. Structure souls and Rejuvenator duration from generic-data instead of wiki numbers.
 4. Deaths map drawn on the minimap mask with structure markers.
+
+## Used since hour 15
+
+- damage_matrix lethal damage (stat_type 4, as a number or an enum name containing "Lethal") drives the
+  match page's "What killed them" card and the resist check (analysis.js `lethalOf`, `killedOf`).
+  Shape from Valve's CMsgMatchPlayerDamageMatrix (SteamDatabase Protobufs, read 2026-12-21):
+  damage_dealers[] {dealer_player_slot, damage_sources[] {source_details_index, damage_to_players[]
+  {target_player_slot, damage[]}}}, sample_time_s[], source_details {stat_type[], source_name[]}. A
+  slot left out of the JSON is slot 0. Not settled: whether lethal damage is listed under the group
+  names as plain damage is; if not, kinds come from class names (marked guess). real.mjs prints the
+  lethal sources and warns.

@@ -1,8 +1,8 @@
 // Match lists (#/matches) and one match's page (#/match/<id>).
 import { literal, RANK_GROUPS, itemTimeAt } from "./core.js";
-import { analyseMatch, REJUV_FOR } from "./analysis.js";
+import { analyseMatch, REJUV_FOR, RESIST_MIN } from "./analysis.js";
 import { distsByHero, isBrawl, matchScores, METRICS, verdict } from "./playerstats.js";
-import { decidedCard, mistakesCard, timeCard, mapCard } from "./matchreport.js";
+import { decidedCard, mistakesCard, timeCard, killedCard, mapCard } from "./matchreport.js";
 import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat, help } from "./ui.js";
 
 
@@ -172,8 +172,15 @@ export async function matchView(ctx, idText, q = {}) {
         ? { bucket: "hero", game_mode: "street_brawl", match_mode: "ranked,unranked" }
         : { bucket: "hero", game_mode: "normal", match_mode: "ranked,unranked", min_average_badge: group?.min, max_average_badge: group?.max })).catch(() => []);
     const dists = Array.isArray(metrics) && metrics.length ? distsByHero(metrics) : null;
+    // the shop items that give bullet or spirit resist on their own (from the asset list), for the
+    // resist check; left out when the snapshot predates them, so nothing is judged without them
+    const answers = { gun: new Set(), ability: new Set() };
+    for(const [id, it] of Object.entries(S.assets.items))
+        for(const [k, i] of [["gun", 0], ["ability", 1]])
+            if((it.res?.[i] || 0) >= RESIST_MIN)
+                answers[k].add(Number(id));
     const A = analyseMatch(mi, {
-        brawl, badge: avg || null,
+        brawl, badge: avg || null, answers: answers.gun.size >= 2 && answers.ability.size >= 2 ? answers : null,
         itemCost: (item) => S.assets.items[item]?.cost ?? null,
         itemTime: (hero, item, badge) => itemTimeAt(S.general, hero, item, badge),
         dists,
@@ -187,7 +194,7 @@ export async function matchView(ctx, idText, q = {}) {
     return head +
         (A ? decidedCard(A) : "") +
         card("Souls lead", soulsGraph(teams, mi, dur, A)) +
-        (A ? mistakesCard(A, L, nameOf, Number(q.p) || null) + timeCard(A, L, nameOf) +
+        (A ? mistakesCard(A, L, nameOf, Number(q.p) || null) + timeCard(A, L, nameOf) + killedCard(A, L, nameOf) +
             mapCard(A, L, nameOf, Number(q.p) || null, q.dm, (k) => href("match/" + id, { p: q.p, dm: k === "all" ? null : k })) : "") +
         scoreboard(ctx, teams, won, brawl ? "street brawl players" : group ? `${group.label || "same-rank"} players` : "players of all ranks") +
         `<div class="dl-cols even">${lanesCard(ctx, players)}${objectivesCard(mi, A)}</div>`;

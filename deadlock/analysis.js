@@ -35,7 +35,11 @@ const AWAY_BEFORE = 20; // a hero who was dead this soon before a fight had only
 const AWAY_TRADE = [30, 60]; // an objective the team took this long before or after a lost fight makes absence a trade
 const AWAY_LOOK = 15; // what an away hero was doing: combat_type from this long before the fight to its end
 const AWAY_CAME = 0.6; // an away hero who ended under this share of their first distance was on the way
+export const RESIST_MIN = 12; // an item gives "the resist" when it adds at least this many % of it on its own
+const RESIST_DEATHS = 3; // the resist check needs this many deaths after the lane ...
+export const RESIST_SHARE = 0.6; // ... and this share of the heroes' lethal damage of one kind
 
+const mmssOf = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const teamOf = (t) => (t === 1 || t === "Team1" || t === "k_ECitadelLobbyTeam_Team1" ? 1 : 0);
 const median = (a) => {
 
@@ -667,6 +671,124 @@ function rateAt(stats, t) {
 }
 
 
+// ---- what killed each hero, from Valve's damage matrix (match_info.damage_matrix). Lethal damage
+// (stat_type 4) is the damage a target took in the moments (about 40 s) before each time its health
+// reached 0, revives included; each series is cumulative and right-aligned to sample_time_s
+// (deadlock-api's notes). Damage is listed under a group (Bullet, Ability, Melee, Misc,
+// UnknownAbility) and again under the exact source, so one of the two is read: the groups where a
+// dealer has them, else the exact sources sorted by their class names (marked `guess`). Slot 0 is
+// every unit that is not a hero (troopers, structures, neutrals, the Mid Boss, summons).
+export const KILL_KINDS = ["gun", "ability", "melee", "other", "units"];
+const KILL_GROUP = { Bullet: "gun", Ability: "ability", UnknownAbility: "ability", Melee: "melee", Misc: "other" };
+const LETHAL = 4;
+const statType = (v) => (typeof v === "number" ? v : /lethal/i.test(String(v)) ? LETHAL : -1);
+// an exact source's kind from its class name: weapons, melee, items (upgrade_...), else a hero's ability
+const sourceKind = (name) => (/weapon|bullet/i.test(name) ? "gun" : /melee/i.test(name) ? "melee" : /^upgrade_/i.test(name) ? "other" : "ability");
+export function lethalOf(dm) {
+
+    const det = dm?.source_details, times = dm?.sample_time_s;
+    if(!det || !Array.isArray(times) || !times.length || !Array.isArray(dm.damage_dealers))
+        return null;
+    const N = times.length;
+    // target slot -> dealer slot -> { group: [series], exact: [series] }
+    const T = new Map();
+    for(const D of dm.damage_dealers) {
+
+        const dealer = D.dealer_player_slot ?? 0;
+        for(const S of D.damage_sources || []) {
+
+            const i = S.source_details_index ?? 0;
+            if(statType(det.stat_type?.[i]) !== LETHAL)
+                continue;
+            const name = String(det.source_name?.[i] ?? "");
+            const group = Object.hasOwn(KILL_GROUP, name);
+            for(const P of S.damage_to_players || []) {
+
+                const arr = P.damage || [];
+                if(!arr.length || arr.length > N)
+                    continue;
+                const target = P.target_player_slot ?? 0;
+                if(!T.has(target))
+                    T.set(target, new Map());
+                const by = T.get(target);
+                if(!by.has(dealer))
+                    by.set(dealer, { group: [], exact: [] });
+                by.get(dealer)[group ? "group" : "exact"].push({ kind: dealer ? (group ? KILL_GROUP[name] : sourceKind(name)) : "units", arr, off: N - arr.length });
+
+            }
+
+        }
+
+    }
+    if(!T.size)
+        return null;
+    // a cumulative series at the last sample at or before time t
+    const atIdx = (k, x) => (k - x.off >= 0 ? x.arr[k - x.off] || 0 : 0);
+    const index = (t) => {
+
+        let k = -1;
+        for(let i = 0; i < N; i++)
+            if(times[i] <= t)
+                k = i;
+        return k;
+
+    };
+    // lethal damage a target took between two moments, by kind and by dealer. `to` is read at the
+    // first sample at or after it, so a death just before `to` counts in full.
+    const between = (target, from, to, skip = () => false) => {
+
+        const by = T.get(target);
+        const out = { total: 0, kinds: Object.fromEntries(KILL_KINDS.map((k) => [k, 0])), dealers: {}, guess: false };
+        if(!by)
+            return out;
+        const a = index(from);
+        let b = times.findIndex((x) => x >= to);
+        if(b < 0)
+            b = N - 1;
+        for(const [dealer, lists] of by) {
+
+            if(dealer && skip(dealer))
+                continue;
+            const use = lists.group.length ? lists.group : lists.exact;
+            if(!lists.group.length && lists.exact.length && dealer)
+                out.guess = true;
+            for(const x of use) {
+
+                const v = Math.max(0, atIdx(b, x) - (a >= 0 ? atIdx(a, x) : 0));
+                if(!v)
+                    continue;
+                out.total += v;
+                out.kinds[x.kind] += v;
+                out.dealers[dealer] = (out.dealers[dealer] || 0) + v;
+
+            }
+
+        }
+        return out;
+
+    };
+    return { between, end: times[N - 1] };
+
+}
+
+
+// One hero's deaths over the whole game by kind of damage, and the enemy hero who did most of it.
+function killedOf(p, players, lethal) {
+
+    if(!lethal || !p.deaths.length)
+        return null;
+    const own = new Set(players.filter((x) => x.team === p.team).map((x) => x.player_slot));
+    const L = lethal.between(p.player_slot, 0, Infinity, (d) => own.has(d));
+    if(!L.total)
+        return null;
+    const top = Object.entries(L.dealers).filter(([d]) => Number(d)).sort((a, b) => b[1] - a[1])[0];
+    const by = top ? players.find((x) => x.player_slot === Number(top[0])) : null;
+    return { total: L.total, shares: Object.fromEntries(KILL_KINDS.map((k) => [k, L.kinds[k] / L.total])), guess: L.guess,
+        top: by ? { hero_id: by.hero_id, slot: by.player_slot, share: top[1] / L.total } : null };
+
+}
+
+
 // Every death in the match: from death_details when the data has them, else spread over the stats
 // samples (one per counted death, in the middle of its window, marked rough). Without a recorded
 // duration, the respawn time comes from the wiki's table.
@@ -728,7 +850,7 @@ function fightsOf(players) {
 // The whole analysis. opts: {itemCost(id), itemTime(hero, item, badge) typical buy s at the match's
 // rank, badge: the match's average rank badge, dists: per hero metric percentiles from
 // /v1/analytics/player-stats/metrics, brawl: street brawl, which has no lane phase to judge}.
-export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null, badge = null, dists = null, brawl = false } = {}) {
+export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null, badge = null, dists = null, brawl = false, answers = null } = {}) {
 
     const raw = (mi.players || []).filter((p) => (p.stats || []).length);
     if(raw.length < 2)
@@ -793,12 +915,17 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     const map = at ? deathMapOf(mi.match_paths, players, fights) : null;
     // which half of the map each placed death was on (the death map's line between the bases)
     const half = new Map((map?.deaths || []).map((d) => [`${d.slot}:${d.t}`, d.enemyHalf]));
-    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl, timeUse, away, half, lead }));
-    for(const P of people)
+    const lethal = lethalOf(mi.damage_matrix);
+    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl, timeUse, away, half, lead, lethal, answers }));
+    for(const P of people) {
+
         P.time = timeUse?.get(P.slot) || null;
+        P.killed = killedOf(players.find((p) => p.player_slot === P.slot), players, lethal);
+
+    }
     const stolen = objectives.filter((o) => o.stolen);
     const rejuv = rejuvsOf(objectives, fights, lead, dur);
-    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, rejuv, short, left, paths: !!at, map, time: !!timeUse, away: [...away.values()].reduce((n, l) => n + l.length, 0), ...team, players: people };
+    return { won, dur, lead, fights, fightsWon, objectives, freeBoss, stolen, rejuv, short, left, paths: !!at, map, time: !!timeUse, killed: people.some((P) => P.killed), away: [...away.values()].reduce((n, l) => n + l.length, 0), ...team, players: people };
 
 }
 
@@ -938,7 +1065,7 @@ function teamStory(lead, won, fights, objectives, dur) {
 
 
 // One player's mistakes, each {key, cost (souls, or null), sure, facts, better}. Sorted by cost.
-function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl, timeUse, away = new Map(), half = new Map(), lead = [] }) {
+function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl, timeUse, away = new Map(), half = new Map(), lead = [], lethal = null, answers = null }) {
 
     const out = [];
     const last = p.stats[p.stats.length - 1];
@@ -1079,6 +1206,48 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
             title: unspent.length > 1 ? `Died ${unspent.length} times with an item's souls unspent` : `Died with ${Math.round(Math.max(...unspent.map((x) => x.souls)) / 100) / 10}k souls unspent`,
             better: "You already had the souls for your next item and fought without it. Stop at a shop before you join a fight or go into enemy ground; unspent souls add no power.",
         });
+
+    // ---- no resist against what kept killing: after the lane, most of the enemy heroes' damage in the
+    // moments before the player's deaths was of one kind (guns or abilities), and no item with that
+    // resist came until two or more of those deaths had passed (Dignitas: buy resist for the damage you
+    // are taking; Dodge: early armour in place of the usual rush item). Lomein, the clearest winner in
+    // the pro database, buys his defensive items about 4 minutes before other Eternus players on the
+    // same hero (knowledge/top-players.md). Ability damage is mostly spirit damage, not all of it, and
+    // an item may not have saved those deaths, so it is Possible, with no soul cost.
+    const later = p.deaths.filter((d) => d.t > LANE_END).sort((a, b) => a.t - b.t);
+    if(lethal && answers && !brawl && p.gone == null && later.length >= RESIST_DEATHS) {
+
+        const own = new Set(players.filter((x) => x.team === p.team).map((x) => x.player_slot));
+        for(const kind of ["gun", "ability"]) {
+
+            const set = answers[kind];
+            if(!set?.size)
+                continue;
+            const first = (p.items || []).filter((x) => set.has(x.item_id) && x.game_time_s > 0).sort((a, b) => a.game_time_s - b.game_time_s)[0] || null;
+            const before = first ? later.filter((d) => d.t < first.game_time_s) : later;
+            if(before.length < 2)
+                continue;
+            const L = lethal.between(p.player_slot, LANE_END, before[before.length - 1].t, (d) => own.has(d));
+            const heroes = L.total - L.kinds.units;
+            if(heroes <= 0 || L.kinds[kind] / heroes < RESIST_SHARE)
+                continue;
+            const top = Object.entries(L.dealers).filter(([d]) => Number(d)).sort((a, b) => b[1] - a[1])[0];
+            const by = top ? players.find((x) => x.player_slot === Number(top[0])) : null;
+            const word = kind === "gun" ? "bullet" : "spirit";
+            // the cheapest items that give it (tier 3 and under), to name in the facts
+            const suggest = [...set].map((id) => ({ id, cost: itemCost(id) })).filter((x) => x.cost && x.cost <= 3200).sort((a, b) => a.cost - b.cost || a.id - b.id).slice(0, 2).map((x) => x.id);
+            out.push({
+                key: "resist", kind, cost: null, sure: "maybe", n: before.length, share: L.kinds[kind] / heroes, guess: L.guess,
+                top: by ? { hero_id: by.hero_id, share: top[1] / heroes } : null, bought: first?.game_time_s ?? null, item: first?.item_id ?? null, suggest,
+                title: first ? `${word[0].toUpperCase() + word.slice(1)} resist only at ${mmssOf(first.game_time_s)}, after ${before.length} deaths` : `No ${word} resist against what killed you`,
+                better: `When one kind of damage keeps killing you, buy its resist before the next fight rather than another damage item. Top players do: in the pro database Lomein's defensive items come about 4 minutes before other Eternus players' on the same hero.` +
+                    (kind === "ability" ? " Ability damage is mostly spirit damage; against one hero's single big ability, an item that cleanses or blocks it can be the better answer." : ""),
+            });
+            break;
+
+        }
+
+    }
 
     // ---- lane: souls at 9:00 against the enemy heroes in the same lane
     const foes = players.filter((x) => x.team !== p.team && x.assigned_lane === p.assigned_lane && p.assigned_lane != null);
