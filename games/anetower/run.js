@@ -25,11 +25,11 @@ const KINDS = [["fight", 45], ["event", 22], ["elite", 13], ["rest", 11], ["shop
 const ODDS = {fight: [0.06, 0.34], elite: [0.16, 0.44], shop: [0.1, 0.4]};
 
 
-export function newRun(hero, seed = Math.floor(Math.random() * 2 ** 31)){
+export function newRun(hero, seed = Math.floor(Math.random() * 2 ** 31), difficulty = 1){
 
     const deck = HERO[hero].deck.map((id, i) => ({uid: i + 1, id, up: false}));
     const run = {
-        v: 1, start: seed, seed, hero,
+        v: 1, start: seed, seed, hero, difficulty,
         hp: HERO[hero].hp, maxHp: HERO[hero].hp, gold: 99,
         deck, nextUid: deck.length + 1,
         charms: [], sweets: Array(POCKETS).fill(null),
@@ -247,7 +247,7 @@ export function battleSetup(run){
 
     return {
         hero: run.hero, hp: run.hp, maxHp: run.maxHp, deck: run.deck,
-        charms: run.charms, foes: run.room.foes, seed: run.room.seed
+        charms: run.charms, foes: run.room.foes, seed: run.room.seed, difficulty: run.difficulty
     };
 
 }
@@ -256,6 +256,9 @@ export function battleSetup(run){
 /* ---------------- After a battle ---------------- */
 
 export function winBattle(run, b){
+
+    if(run.screen !== "battle" || b.phase !== "won" || b.hero.hp <= 0)
+        return;
 
     const kind = run.room.kind;
     const reward = {gold: 0, cards: null, sweet: null, charm: null, charms: null};
@@ -466,10 +469,25 @@ export function takeCharm(run, id){
 }
 
 
+// Only the last page after a full climb earns a clear. Reaching 30F
+// (even with a previous best of 30F) is not evidence of a victory.
+export function isClear(run){
+
+    return run.screen === "won" && !run.abandoned && run.hp > 0
+        && run.act === ACTS.length - 1 && run.stats?.bosses === ACTS.length
+        && run.floor === ACTS.length * (ROWS + 1) && run.pos?.row === ROWS
+        && run.room?.kind === "boss" && Boolean(run.room.reward);
+
+}
+
+
 // back to the map, or up to the next act after a boss
 export function leave(run){
 
     if(run.room?.kind === "boss"){
+
+        if(run.screen !== "reward")
+            return;
 
         if(run.act === ACTS.length - 1){
 

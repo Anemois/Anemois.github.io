@@ -230,7 +230,16 @@ export function openFight(app, b){
         const damage = attack ? `${INTENT_ICONS.attack}${info.dmg}${info.times > 1 ? "×" + info.times : ""}` : "";
         const tip = `<b>${esc(info.name)}</b><p>${describeIntent(info)}</p>`;
 
-        return `<div class="at-intent ${attack ? "attack" : ""}" data-tip="${esc(tip)}">${damage}${icons}</div>`;
+        let extra = "";
+
+        if(info.remaining !== undefined)
+            extra = info.extra
+                ? `<span class="at-reprise">+${info.extra} · Deal ${info.remaining} to cancel</span>`
+                : `<span class="at-cancelled">Reprise cancelled</span>`;
+
+        return `<div class="at-intent ${attack ? "attack" : ""} ${foe.elite ? "elite" : ""}" data-tip="${esc(tip)}">
+            <span>${damage}${icons}</span>${extra}
+        </div>`;
 
     }
 
@@ -241,6 +250,9 @@ export function openFight(app, b){
 
         if(info.kinds.includes("attack"))
             parts.push(`Attacks for ${info.dmg}${info.times > 1 ? ` x${info.times}` : ""}.`);
+
+        if(info.extra)
+            parts.push(`Reprise adds a separate hit for ${info.extra}. Take ${info.remaining} more HP off this foe this turn to cancel it, or Block it.`);
 
         if(info.kinds.includes("defend"))
             parts.push("Defends.");
@@ -399,6 +411,11 @@ export function openFight(app, b){
         take();
         renderControls();
         hand.render(busy);
+
+        // The next card is playable immediately. Update the counter while
+        // the swing is playing, keeping the HP bars on the contact beat.
+        if(b.phase === "player" && b.foes.some(foe => foe.reprise !== null))
+            renderFoes();
 
     }
 

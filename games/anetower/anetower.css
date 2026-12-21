@@ -715,7 +715,8 @@ button.at-card {
 
 .at-intent {
     position:absolute;
-    bottom:100%;
+    /* Leave room below the top bar even for the tallest warden. */
+    bottom:min(100%, 27cqw);
     display:flex;
     align-items:center;
     gap:.2em;
@@ -735,6 +736,21 @@ button.at-card {
     border-color:rgba(224, 72, 94, 0.9);
     background:linear-gradient(180deg, rgba(60, 10, 20, 0.95), rgba(20, 4, 8, 0.95));
     color:#ffb0ba;
+}
+
+.at-intent.elite {
+    flex-direction:column;
+    gap:0;
+}
+
+.at-reprise, .at-cancelled {
+    margin:0 .15em;
+    color:var(--gold);
+    font-size:.86em;
+}
+
+.at-cancelled {
+    color:var(--teal);
 }
 
 @keyframes at-bob {
@@ -1100,10 +1116,44 @@ button.at-card {
     right:2.6cqw;
     top:5%;
     width:44cqw;
-    max-height:74%;
+    max-height:60%;
+    padding-block:1.25cqw;
     overflow:auto;
     scrollbar-width:thin;
     scrollbar-color:#4a3a2a transparent;
+}
+
+.at-difficulty {
+    position:absolute;
+    right:2.6cqw;
+    bottom:8.6cqw;
+    width:44cqw;
+    padding:1cqw 1.5cqw;
+}
+
+.at-difficulty .at-row {
+    flex-wrap:nowrap;
+    gap:.65cqw;
+}
+
+.at-difficulty .at-btn {
+    width:3.1cqw;
+    padding:.35em 0;
+}
+
+.at-difficulty .at-row span {
+    margin-left:auto;
+    font-size:.92em;
+}
+
+.at-difficulty b, .at-progress {
+    color:var(--gold);
+}
+
+.at-difficulty p {
+    margin:.55em 0 0;
+    min-height:2.6em;
+    font-weight:500;
 }
 
 .at-stars {

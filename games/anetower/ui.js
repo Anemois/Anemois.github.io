@@ -80,7 +80,7 @@ export function topBar(run, hp = run.hp){
         <div class="at-pockets">${pockets}</div>
         <div class="at-charms">${charms}</div>
         <span class="at-spacer"></span>
-        <span class="at-floor">${run.floor}F · ${esc(act.name)}</span>
+        <span class="at-floor">D${run.difficulty} · ${run.floor}F · ${esc(act.name)}</span>
         <button class="at-btn plain" data-top="map" data-tip="Look at the map (M)">Map</button>
         <button class="at-btn plain" data-top="deck" data-tip="Look at your deck (D)">Deck ${run.deck.length}</button>
         <button class="at-btn plain" data-top="menu" data-tip="Menu (Esc)">☰</button>`;
