@@ -8470,3 +8470,105 @@ svg.dmap text.dt {
     color:var(--dim);
 
 }
+
+
+/* callouts in the Deco look: a round medallion in a double brass ring instead of a filled square,
+   the label as coloured small capitals after a short rule instead of a filled tag, a double rule
+   down the left edge in the callout's colour, and the bar's typical mark as a brass diamond */
+.pcall {
+
+    --tone:var(--accent);
+    position:relative;
+    border-color:var(--brass);
+    border-left:3px double var(--tone);
+
+}
+
+
+.pcall.good { --tone:var(--up); }
+.pcall.bad { --tone:var(--down); }
+
+
+.pcall .ico,
+.pcall.good .ico,
+.pcall.bad .ico {
+
+    width:46px;
+    height:46px;
+    border-radius:50%;
+    border:1px solid var(--accent);
+    box-shadow:0 0 0 3px var(--panel), 0 0 0 4px var(--brass);
+    background:radial-gradient(circle at 50% 35%, rgba(214, 184, 120, 0.16), transparent 70%), var(--panel2);
+    font:normal 22px/1 var(--serif);
+    color:var(--tone);
+
+}
+
+
+.pcall .ico img {
+
+    border-radius:50%;
+
+}
+
+
+.pcall .ptag,
+.pcall .ptag.good,
+.pcall .ptag.bad,
+.pcall .ptag.hero {
+
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    padding:0;
+    background:transparent;
+    color:var(--tone) !important;
+    font-size:12px;
+    letter-spacing:0.16em;
+
+}
+
+
+.pcall .ptag::before {
+
+    content:"";
+    width:16px;
+    border-top:1px solid var(--tone);
+
+}
+
+
+.pcall p {
+
+    margin:4px 0 9px;
+
+}
+
+
+.pcall .pbar {
+
+    height:3px;
+    background:
+        repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(214, 184, 120, 0.35) calc(10% - 1px) 10%),
+        var(--panel2);
+
+}
+
+
+.pcall .pbar i {
+
+    background:var(--tone);
+
+}
+
+
+.pcall .pbar b {
+
+    top:-4px;
+    width:7px;
+    height:7px;
+    margin-left:-3px;
+    background:var(--accent2);
+    transform:rotate(45deg);
+
+}
