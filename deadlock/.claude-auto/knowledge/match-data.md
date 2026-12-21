@@ -48,8 +48,15 @@ Valve's game file scripts/accolades.vdata (SteamDatabase GameTracking-Deadlock, 
 each PlayerAccolade.accolade_id by the stat it tracks. All but first_blood (a fixed threshold of 1) have
 automatic thresholds; what accolade_threshold_achieved counts is not documented. Ids:
 1 kills; 2 assists; 3 healing; 4 player_damage; 5 net_worth (normal mode only); 6 trooper_last_hits; 7 neutral_last_hits (normal mode only); 8 last_hits; 9 secures (normal mode only); 10 denies (normal mode only); 11 breakables_destroyed (normal mode only); 12 pickups_collected_powerup (normal mode only); 13 returned_idol (normal mode only); 14 sinners_sacrifice_jackpot (normal mode only); 15 first_blood; 16 killstreak_kills; 17 closeup_kills; 18 long_distance_kills; 19 gun_kills; 20 melee_kills; 21 ability_kills; 22 bullet_damage; 23 melee_damage; 24 ability_damage; 25 weapon_damage; 26 damage_absorbed; 27 damage_mitigated; 28 headshots; 29 headshot_damage; 30 closeup_damage; 31 long_distance_damage.
-Not used yet: an awards row on the match page could show Valve's own accolades with these names once a
-real sample shows the field arrives (and what the threshold number means).
+Read on the first real sample (match 158145996, hour 22): every player has 21 to 27 accolades (seemingly
+those with a stat above 0), each {accolade_id, accolade_stat_value, accolade_threshold_achieved}, the
+last ranging -1 to 2. First blood (one fixed threshold of 1) reads 0 for the one player who drew it, so
+-1 is not earned and 0, 1, 2 are tiers 1 to 3. Lists come with the best tiers first. Thresholds are not
+the same for everyone: breakables 111 reached tier 1 for one hero while 119 did not for another, and
+"Damage mitigated 89" was a tier 3 for Shiv. They look relative (per hero or per lobby), not absolute
+lines, so the page says only "Valve's own accolades" and never reads a tier as good play.
+mvp_rank: 1, 2, 3 for three players across both teams (pick 3 was on the losing side), null for the
+rest. Shown on the match page since hour 22 (`awardsOf`, `mvpOf` in analysis.js).
 
 ## deadlock-api's own notes on the JSON (hour 14, 2026-12-21)
 

@@ -171,6 +171,16 @@ export const HELP = {
         text: "Each player's game against typical players of the same hero at this match's rank (street brawl: street brawl players of all ranks), from the same stats and weights as the player page: damage, kills and assists, deaths, souls and last hits a minute, objective damage, healing and aim. 50 is the typical player; the small number is the place in this lobby by score, and the star marks the best.",
         instead: "A support or frontline hero is measured against others on that hero, so low damage on a healer isn't held against them. The score reads the totals only: the match analysis above says what the souls were lost to.",
     },
+    mvp: {
+        title: "MVP",
+        text: "Valve's own post-game pick of the lobby's three most valuable players, across both teams, so a player on the losing side can be one of them. Valve doesn't publish how it ranks them.",
+        instead: "The Score column is this site's own measure: each player against typical players of the same hero at this rank. The two can disagree.",
+    },
+    awards: {
+        title: "Accolades",
+        text: "Valve's own post-game accolades. Each one tracks a single stat and has up to three tiers, shown as diamonds; these are the player's best. Valve sets the tier lines itself and doesn't publish them, and they aren't the same for every player: in one real match, 111 breakables earned a tier for one hero while 119 didn't for another.",
+        instead: "An accolade says a stat was high, not that it helped win: compare the mistakes and the score before reading much into it.",
+    },
     vsavg: {
         title: "\u201cvs avg\u201d",
         text: "Each number compares with the average player on the same heroes at the same rank this week, so a hard hero or a high rank doesn't make the player look worse.",

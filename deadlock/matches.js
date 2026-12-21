@@ -1,6 +1,6 @@
 // Match lists (#/matches) and one match's page (#/match/<id>).
 import { literal, RANK_GROUPS, itemTimeAt } from "./core.js";
-import { analyseMatch, econOf, lanesOf, matchBadge, REJUV_FOR, RESIST_MIN, CC_ITEMS } from "./analysis.js";
+import { analyseMatch, econOf, lanesOf, matchBadge, REJUV_FOR, RESIST_MIN, CC_ITEMS, awardsOf, mvpOf, ACCOLADE_BIG } from "./analysis.js";
 import { distsByHero, isBrawl, matchScores, METRICS, verdict } from "./playerstats.js";
 import { decidedCard, mistakesCard, timeCard, killedCard, mapCard, econCards, lanesCard } from "./matchreport.js";
 import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat, help } from "./ui.js";
@@ -343,7 +343,7 @@ function scoreboard(ctx, teams, won, against, focus = null) {
         const items = p.final.map((x) => L.itemIcon(x.item_id, mmss(x.game_time_s))).join("");
         const mine = focus && p.account_id === focus;
         return `<tr class="prow${mine ? " open me" : ""}" data-toggle="${key}" tabindex="0">` +
-            `<td class="who"><div class="box">${L.heroIcon(p.hero_id)}<span class="lvl">${p.level || ""}</span><span class="nm">${p.account_id ? `<a href="${href("player/" + p.account_id)}">${esc(p.name || "Account " + p.account_id)}</a>` : "Bot"}<small>${esc(L.H(p.hero_id).name)}${lane ? ` · <i class="lane l${p.assigned_lane}">${lane}</i>` : ""}${p.badge ? " · " + esc(rankName(p.badge)) : ""}${p.abandon_match_time_s ? ` · <b class="down">left at ${mmss(p.abandon_match_time_s)}</b>` : ""}</small></span></div></td>` +
+            `<td class="who"><div class="box">${L.heroIcon(p.hero_id)}<span class="lvl">${p.level || ""}</span><span class="nm"><span class="nmline">${p.account_id ? `<a href="${href("player/" + p.account_id)}">${esc(p.name || "Account " + p.account_id)}</a>` : "Bot"}${medal(p)}</span><small>${esc(L.H(p.hero_id).name)}${lane ? ` · <i class="lane l${p.assigned_lane}">${lane}</i>` : ""}${p.badge ? " · " + esc(rankName(p.badge)) : ""}${p.abandon_match_time_s ? ` · <b class="down">left at ${mmss(p.abandon_match_time_s)}</b>` : ""}</small></span></div></td>` +
             (scored ? scoreCell(p) : "") +
             v(p, "net_worth", short(p.net_worth)) +
             `<td class="n kda"><span class="${p.kills && p.kills === best.kills ? "best" : ""}">${p.kills || 0}</span> / <span class="${p.deaths === minDeaths ? "best" : ""}">${p.deaths || 0}</span> / <span class="${p.assists && p.assists === best.assists ? "best" : ""}">${p.assists || 0}</span></td>` +
@@ -353,8 +353,17 @@ function scoreboard(ctx, teams, won, against, focus = null) {
 
     }).join("");
     const table = (t) => `<div class="team t${t}${won === t ? " won" : ""}"><h3>${TEAMS[t]}${won === t ? " <em>Victory</em>" : ""}</h3>` +
-        `<div class="dl-scroll"><table class="dl-tbl score"><thead><tr><th>Player</th>${scored ? `<th class="n">Score${help("mscore")}</th>` : ""}<th class="n">Souls</th><th class="n">K / D / A</th><th class="n">Hero dmg</th><th class="n">Obj dmg</th><th class="n">Healing</th><th class="n">LH / DN</th><th>Items</th></tr></thead><tbody>${rows(t)}</tbody></table></div></div>`;
+        `<div class="dl-scroll"><table class="dl-tbl score"><thead><tr><th>Player${all.some(mvpOf) ? help("mvp") : ""}</th>${scored ? `<th class="n">Score${help("mscore")}</th>` : ""}<th class="n">Souls</th><th class="n">K / D / A</th><th class="n">Hero dmg</th><th class="n">Obj dmg</th><th class="n">Healing</th><th class="n">LH / DN</th><th>Items</th></tr></thead><tbody>${rows(t)}</tbody></table></div></div>`;
     return `<section class="dl-card scoreboard"><header><h3>Scoreboard</h3></header>${table(0)}${table(1)}</section>`;
+
+}
+
+
+// Valve's own MVP pick (1 to 3 across the lobby) as a small brass medal by the name.
+function medal(p) {
+
+    const r = mvpOf(p);
+    return r ? `<b class="mvp m${r}" title="${r === 1 ? "Valve's MVP" : `Valve's MVP pick ${r}`}">${r === 1 ? "MVP" : ordinal(r)}</b>` : "";
 
 }
 
@@ -415,7 +424,9 @@ function playerDetail(ctx, p, against) {
     ].filter(([, n]) => n > 0);
     const sum = src.reduce((n, [, x]) => n + x, 0);
     const ten = at(p.stats, 600);
-    return `<div class="pd"><div><h4>Build order</h4><div class="buys">${buys || '<span class="dl-dim">No items.</span>'}</div></div>` +
+    const aw = awardsOf(p);
+    const awards = aw.length ? `<h4 class="awh">Accolades${help("awards")}</h4><ul class="awards">${aw.map((a) => `<li class="tier${a.tier}"><span class="pips" title="Tier ${a.tier} of 3">${"<i></i>".repeat(a.tier)}</span>${esc(a.name)}${a.value != null && a.id !== 15 ? `<b>${ACCOLADE_BIG.has(a.id) ? short(a.value) : num(a.value)}</b>` : ""}</li>`).join("")}</ul>` : "";
+    return `<div class="pd"><div><h4>Build order</h4><div class="buys">${buys || '<span class="dl-dim">No items.</span>'}</div>${awards}</div>` +
         `<div><h4>Souls from</h4>${sum ? `<div class="stack">${src.map(([k, n], i) => `<i class="s${i}" style="width:${((n / sum) * 100).toFixed(1)}%" title="${esc(k)}: ${num(n)}"></i>`).join("")}</div><ul class="legend">${src.map(([k, n], i) => `<li><i class="s${i}"></i>${esc(k)} <b>${pct(n / sum, 0)}</b></li>`).join("")}</ul>` : '<p class="dl-dim">No breakdown.</p>'}` +
         (ten ? `<p class="dl-dim small">At 10:00: ${num(ten.net_worth)} souls, ${ten.creep_kills || 0} last hits, ${ten.kills || 0}/${ten.deaths || 0}/${ten.assists || 0}.</p>` : "") +
         (p.kp ? `<p class="dl-dim small">In <b class="kp">${pct(p.kp.share, 0)}</b> of the team's ${p.kp.kills} kills (teammates' median ${pct(p.kp.mates, 0)}).</p>` : "") +

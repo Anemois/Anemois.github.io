@@ -230,6 +230,12 @@ try {
     expect(kdas.length === 12 && kp.every((x, i) => +x[2] === teamKills[i < 6 ? 0 : 1] && Math.abs(+x[1] - Math.min(100, (100 * (kdas[i][0] + kdas[i][1])) / +x[2])) < 0.51), "match: kill share does not match the scoreboard");
     expect(count(match, /<td class="n msc"><b class/g) === 12 && count(match, /★ 1st/g) === 1 && /class="mstats"/.test(match) && /typical /.test(match), "match: no score, lobby place or stat bars per player");
     expect(/data-pop="mscore"/.test(match), "match: the score has no explanation");
+    // Valve's MVP picks by the names (the fake match gives three), and each opened row's accolades:
+    // best tier first, nothing unearned or unknown, first blood without a number, an explanation
+    expect(count(overview, /<b class="mvp m1"[^>]*>MVP<\/b>/g) === 1 && count(overview, /<b class="mvp m2"[^>]*>2nd<\/b>/g) === 1 && count(overview, /<b class="mvp m3"[^>]*>3rd<\/b>/g) === 1 && /<th>Player<button class="help"[^>]*data-pop="mvp"/.test(overview), "match: Valve's MVP picks are not by the names, or have no explanation");
+    const aws = [...overview.matchAll(/<ul class="awards">([\s\S]*?)<\/ul>/g)].map((x) => [...x[1].matchAll(/<li class="tier(\d)">/g)].map((y) => +y[1]));
+    expect(aws.length === 12 && aws.every((t) => t.length && t.every((v, i) => i === 0 || v <= t[i - 1])) && aws.filter((t) => t[0] === 3).length === 4, "match: accolades missing from a row, or not best tier first");
+    expect(!/Breakables smashed/.test(overview) && count(overview, /<li class="tier1"><span class="pips"[^>]*><i><\/i><\/span>First blood<\/li>/g) === 1 && /<li class="tier3"><span class="pips"[^>]*>(<i><\/i>){3}<\/span>Ability damage<b>23(\.0)?k<\/b>/.test(overview) && /data-pop="awards"/.test(overview), "match: an unearned accolade shown, first blood with a number, or values and pips wrong");
     // the mock's damage matrix: every player who died gets a "what killed them" bar, and the mock's
     // resist items (two of each kind, one under a condition and one too small left out) reach the page
     expect(/What killed them/.test(match) && count(match, /class="kb-row cc"/g) === 12 && /class="kb-(gun|ability)" style/.test(match) && /data-pop="killedby"/.test(match), "match: no what-killed-them card");
@@ -324,6 +330,14 @@ try {
         expect(blue.heroes.length === 2 && blue.race.team === null && blue.race.by === 20 && !blue.heroes.some((H) => H.first), "lanes: tier 3 items 20 s apart not a tie, or a hero who had no 9:00 sample counted");
         expect(green.race === null && green.heroes.find((H) => H.slot === 7).big === null, "lanes: a side with no tier 3 item still raced");
         expect(lanesOf({players: [{...laner(1, 0, 1, 5000, []), stats: [{time_stamp_s: 600, net_worth: 6000, creep_kills: 10}]}, laner(2, 1, 1, 5000, [])]})[0].heroes[0].possible === null, "lanes: last hits share shown without possible_creeps");
+        // Valve's accolades (awardsOf): tiers 1 to 3 from -1..2, best first, Valve's order kept in a tie,
+        // unknown ids and -1 left out, capped; MVP picks 1 to 3 only
+        const {awardsOf, mvpOf} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+        const acc = (id, v, t) => ({accolade_id: id, accolade_stat_value: v, accolade_threshold_achieved: t});
+        const aw = awardsOf({accolades: [acc(1, 5, 0), acc(24, 9000, 2), acc(99, 1, 2), acc(28, 40, 1), acc(11, 119, -1), acc(2, 9, 0), acc(3, 100, 1), acc(4, 2, 0), acc(6, 1, 0)]});
+        expect(aw.map((a) => a.id + ":" + a.tier).join() === "24:3,28:2,3:2,1:1,2:1" && aw[0].name === "Ability damage" && aw[0].value === 9000, "accolades: tiers, order, unknown or unearned ids, or the cap wrong");
+        expect(awardsOf({}).length === 0 && awardsOf({accolades: [acc(15, 1, 0)]})[0].tier === 1 && awardsOf({accolades: [acc(15, 1, 3)]}).length === 0, "accolades: no list, first blood, or a tier past 3 wrong");
+        expect(mvpOf({mvp_rank: 1}) === 1 && mvpOf({mvp_rank: 3}) === 3 && mvpOf({mvp_rank: 0}) === null && mvpOf({mvp_rank: 4}) === null && mvpOf({}) === null, "mvp: Valve's picks not read as 1 to 3 only");
 
     }
     const rate = (j, t) => {

@@ -15,7 +15,7 @@ import {fileURLToPath, pathToFileURL} from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
-const {analyseMatch, econOf, lanesOf, matchBadge, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M, CC_ITEMS} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+const {analyseMatch, econOf, lanesOf, awardsOf, mvpOf, ACCOLADES, matchBadge, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M, CC_ITEMS} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
 
 const folder = process.argv[2];
 const read = (file) => folder
@@ -311,6 +311,19 @@ for(const entry of index.matches || []) {
     for(const x of lanes)
         console.log(`lane ${x.lane}: lead ${x.lead} (${x.souls.join(" vs ")}), tier 3 race ${x.race ? (x.race.team == null ? "tie" : `team ${x.race.team} by ${mmss(x.race.by)}`) : "none"}; ` +
             x.heroes.map((H) => `${heroName(H.hero_id)} t${H.team} ${H.souls} ${H.lh}/${H.possible ?? "?"} d${H.denies} x${H.deaths} ${H.big ? `${mmss(H.big.t)}${H.big.off != null ? `(${H.big.off > 0 ? "+" : ""}${H.big.off})` : ""}${H.first ? "*" : ""}` : "-"}`).join(", "));
+
+    // Valve's MVP picks and accolades: three picks, accolade ids all known, tiers -1 to 2
+    const mvps = players.map(mvpOf).filter(Boolean).sort();
+    if(mvps.join() !== "1,2,3")
+        warn(id, `mvp: picks ${mvps.join() || "none"} (expected 1, 2, 3)`);
+    const accs = players.flatMap((p) => p.accolades || []);
+    const unknown = [...new Set(accs.filter((a) => !ACCOLADES[a.accolade_id]).map((a) => a.accolade_id))];
+    if(unknown.length)
+        warn(id, `accolades: unknown ids ${unknown.join(", ")}`);
+    if(accs.some((a) => a.accolade_threshold_achieved < -1 || a.accolade_threshold_achieved > 2))
+        warn(id, "accolades: a tier outside -1 to 2");
+    for(const p of players)
+        console.log(`awards ${heroName(p.hero_id)} t${p.team}${mvpOf(p) ? ` mvp${mvpOf(p)}` : ""}: ${awardsOf(p).map((a) => `${a.name} ${a.value} (${a.tier})`).join(", ") || "none"}`);
 
 }
 

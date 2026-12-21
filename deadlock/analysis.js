@@ -1720,3 +1720,37 @@ export function recurring(rows, lobbies, accountId, opts = {}) {
     return { games, list };
 
 }
+
+
+// Valve's post-game accolades: the stat each accolade_id tracks (scripts/accolades.vdata in
+// SteamDatabase's GameTracking-Deadlock, read 2026-12-21).
+export const ACCOLADES = {
+    1: "Kills", 2: "Assists", 3: "Healing", 4: "Hero damage", 5: "Souls", 6: "Trooper last hits",
+    7: "Jungle last hits", 8: "Last hits", 9: "Orbs secured", 10: "Denies", 11: "Breakables smashed",
+    12: "Power-ups taken", 13: "Idol returned", 14: "Sinner's Sacrifice jackpots", 15: "First blood",
+    16: "Killstreak kills", 17: "Close-range kills", 18: "Long-range kills", 19: "Gun kills", 20: "Melee kills",
+    21: "Ability kills", 22: "Bullet damage", 23: "Melee damage", 24: "Ability damage", 25: "Weapon damage",
+    26: "Damage absorbed", 27: "Damage mitigated", 28: "Headshots", 29: "Headshot damage",
+    30: "Close-range damage", 31: "Long-range damage",
+};
+// the stats whose values are damage or healing totals (shown short, "23.0k")
+export const ACCOLADE_BIG = new Set([3, 4, 5, 22, 23, 24, 25, 26, 27, 29, 30, 31]);
+
+
+// A player's earned accolades, best tier first, at most `max`. accolade_threshold_achieved reads
+// -1 for none and 0, 1, 2 for tiers 1 to 3: first blood, whose one threshold is 1, reads 0 for the
+// player who drew it (real match 158145996). Ties keep Valve's own order. Unknown ids are left out.
+export function awardsOf(p, max = 5) {
+
+    return (p?.accolades || [])
+        .map((a, i) => ({ id: a.accolade_id, name: ACCOLADES[a.accolade_id], value: a.accolade_stat_value ?? null, tier: (a.accolade_threshold_achieved ?? -1) + 1, i }))
+        .filter((a) => a.name && a.tier >= 1 && a.tier <= 3)
+        .sort((a, b) => b.tier - a.tier || a.i - b.i)
+        .slice(0, max)
+        .map(({ i, ...a }) => a);
+
+}
+
+
+// Valve's own MVP pick for a player: 1 to 3 across the lobby, or null.
+export const mvpOf = (p) => ([1, 2, 3].includes(p?.mvp_rank) ? p.mvp_rank : null);

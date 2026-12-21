@@ -963,3 +963,38 @@ Next:
 3. Player page Laning tab: tier 3 race won/lost per game against lane opponents, if the history has
    buy times (it has items per game).
 4. Deco: turning point headline, tier letters, rank pictures.
+
+## 2026-12-21, hour 22 (12:05 UTC)
+
+Done:
+- Valve's own post-game picks on the match page:
+  - MVP: a brass medal by the name in the scoreboard (filled "MVP" for pick 1, outlined "2nd"/"3rd"),
+    a "?" (`mvp`) on the Player column saying it is Valve's pick across both teams and how it differs
+    from the site's Score. The player page already counted `mvp_rank === 1` as Lobby MVP; now both agree.
+  - Accolades: in each opened scoreboard row, under the build order, up to five of the player's earned
+    accolades, best tier first, tier as brass diamonds, the stat's value (first blood without one), "?"
+    (`awards`) saying Valve sets the tier lines and they differ between players (real-sample example).
+  - `ACCOLADES`, `ACCOLADE_BIG`, `awardsOf`, `mvpOf` in analysis.js. Tier reading from the real sample:
+    knowledge/match-data.md.
+- Fake API sends mvp_rank (one pick on the losing side) and accolades (tiers -1..2, an unknown id,
+  first blood). Smoke: awardsOf order/tier/cap/unknown/-1, mvpOf range, medals and accolade chips on the
+  page. Breaking the tier mapping or the sort fails tests.
+- real.mjs prints each player's MVP pick and accolades, warns on unknown ids, tiers outside -1..2, or
+  picks other than 1, 2, 3. On 158145996: all fine (Warden MVP, Ivy 2nd, Shiv 3rd on the losing team).
+- Design (Deco): the turning point is now a marquee: an outlined brass plaque with diamonds, the
+  headline in the serif (team in italic, ivory), its time line in the condensed face over a brass
+  hairline, a double brass bar at its left. Looked at it at 1440 and 390.
+- Pro guides: YouTube, deadlock-api, deadlocklabs, statlocker still refused by the proxy (403).
+  youtubesummary gives client errors for the unread leads (UdDHbUztIqw, DXPFsG5-lDs, jBjivpEDRKc), and
+  vpesports failed again. A web search found nothing new by Deathy, Average or Lomein.
+
+Videos covered (add): none new.
+
+Not checked:
+- What Valve's accolade tiers are relative to (hero, lobby, rank). One real match only.
+
+Next:
+1. More real samples (every 12 h): rerun real.mjs, retune CC_MIN, fight gap, farm 10%, RACE_EVEN.
+2. Player page Laning tab: tier 3 race won/lost per game against lane opponents.
+3. Deco: tier letters and rank pictures; the player page's score card.
+4. Live values from /v1/assets/generic-data and /v1/assets/map in the hourly job.

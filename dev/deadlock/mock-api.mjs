@@ -270,6 +270,12 @@ createServer(async (req, res) => {
             players: m.players.map((p, j) => ({ account_id: p.account_id, player_slot: j + 1, team: p.team === "Team1" ? 1 : 0, hero_id: p.hero_id, assigned_lane: p.assigned_lane, kills: p.kills, deaths: p.deaths, assists: p.assists, abandon_match_time_s: 0,
                 // the final net worth carries on the samples' pace to the end (the last sample is before it)
                 net_worth: Math.round((m.duration_s / 180) * (1000 + j * 40) * (1 + (p.won ? 0.05 : 0) * Math.max(0, m.duration_s / 180 - 4))), level: 20, last_hits: 200, denies: 10, player_rank_data: { initial_display_rank: p.player_rank_initial_display_rank },
+                // Valve's MVP picks (1 to 3 across the lobby, one on the losing side as in the real sample) and
+                // accolades as real metadata has them: tiers -1 (none) to 2, Valve's own order, an unknown id
+                mvp_rank: { 0: 1, 7: 2, 3: 3 }[j] ?? null,
+                accolades: [{ accolade_id: 24, accolade_stat_value: 22985 + j, accolade_threshold_achieved: j % 3 === 0 ? 2 : 0 }, { accolade_id: 1, accolade_stat_value: 12, accolade_threshold_achieved: 1 },
+                    { accolade_id: 99, accolade_stat_value: 5, accolade_threshold_achieved: 2 }, { accolade_id: 28, accolade_stat_value: 41, accolade_threshold_achieved: 0 },
+                    ...(j === 2 ? [{ accolade_id: 15, accolade_stat_value: 1, accolade_threshold_achieved: 0 }] : []), { accolade_id: 11, accolade_stat_value: 119, accolade_threshold_achieved: -1 }],
                 items: [...p.upgrades, { item_id: 5001, game_time_s: 30, sold_time_s: 0 }],
                 // deaths in waves every ~4 minutes, a few seconds apart across the lobby, so they group into fights
                 death_details: Array.from({ length: p.deaths }, (_, k) => ({ game_time_s: 200 + k * 240 + (j % 6) * 4, killer_player_slot: ((j + 6 + k) % 12) + 1, death_duration_s: Math.min(90, 8 + k * 9) })),

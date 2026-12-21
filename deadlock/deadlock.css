@@ -8117,3 +8117,200 @@ svg.dmap text.dt {
 
 
 }
+
+
+/* Valve's MVP picks by the name: a brass medal, filled for the MVP, an outline for picks 2 and 3 */
+.dl-tbl.score .nmline {
+
+    display:flex;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+
+}
+
+
+.dl-tbl.score .mvp {
+
+    flex:none;
+    padding:0 5px;
+    border:1px solid var(--accent);
+    border-radius:2px;
+    font-family:var(--display);
+    font-size:10px;
+    font-weight:normal;
+    line-height:15px;
+    letter-spacing:0.08em;
+    color:var(--accent);
+
+}
+
+
+.dl-tbl.score .mvp.m1 {
+
+    background:linear-gradient(180deg, var(--accent2), var(--accent));
+    color:#14110b;
+    box-shadow:0 0 0 2px var(--panel), 0 0 0 3px var(--brass);
+
+}
+
+
+/* accolades under the build order: one chip each, tier as brass diamonds */
+.pd .awh {
+
+    margin-top:14px;
+
+}
+
+
+.awards {
+
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    margin:0;
+    padding:0;
+    list-style:none;
+
+}
+
+
+.awards li {
+
+    display:flex;
+    align-items:center;
+    gap:6px;
+    padding:3px 8px;
+    border:1px solid var(--line);
+    background:var(--panel2);
+    font-size:12px;
+    white-space:nowrap;
+
+}
+
+
+.awards li.tier3 {
+
+    border-color:var(--accent);
+
+}
+
+
+/* ".pd" so the winning team's ".won b" colour doesn't reach the values */
+.pd .awards li b {
+
+    font-family:var(--display);
+    font-weight:normal;
+    color:var(--accent2);
+
+}
+
+
+.awards .pips {
+
+    display:inline-flex;
+    gap:3px;
+
+}
+
+
+.awards .pips i {
+
+    width:5px;
+    height:5px;
+    background:var(--accent);
+    transform:rotate(45deg);
+
+}
+
+
+/* the turning point as a Deco marquee: an outlined brass plaque flanked by diamonds, the headline in
+   the serif with the team in italic, and the stretch's numbers over a hairline */
+.decided .turn-head {
+
+    position:relative;
+    padding:4px 0 12px 18px;
+    border-bottom:1px solid var(--brass);
+
+}
+
+
+.decided .turn-head::before {
+
+    content:"";
+    position:absolute;
+    left:0;
+    top:6px;
+    bottom:14px;
+    width:3px;
+    border-left:1px solid var(--accent);
+    border-right:1px solid var(--accent);
+
+}
+
+
+.decided .turn-head .ptag {
+
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    padding:2px 10px;
+    border:1px solid var(--accent);
+    background:transparent;
+    color:var(--accent);
+    font-size:12px;
+
+}
+
+
+.decided .turn-head .ptag::before,
+.decided .turn-head .ptag::after {
+
+    content:"";
+    width:5px;
+    height:5px;
+    background:var(--accent);
+    transform:rotate(45deg);
+
+}
+
+
+.decided .turn-head h3 {
+
+    margin:10px 0 4px;
+    font-family:var(--serif);
+    font-size:30px;
+    font-weight:normal;
+    line-height:1.15;
+    letter-spacing:0;
+    text-transform:none;
+    color:var(--accent2);
+
+}
+
+
+.decided .turn-head h3 span {
+
+    font-style:italic;
+
+}
+
+
+.decided .turn-head p {
+
+    font-family:var(--display);
+    font-size:13px;
+    letter-spacing:0.06em;
+
+}
+
+
+@media (max-width:520px) {
+
+    .decided .turn-head h3 {
+
+        font-size:23px;
+
+    }
+
+}
