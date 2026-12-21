@@ -1058,3 +1058,45 @@ Next:
 3. Transcripts: if YouTube keeps the bot check, ask Anemois whether a captions file per video could be
    dropped into the project folder; else keep to written guides.
 4. Deco: rank pictures; the player page's score card.
+
+## 2026-12-21, hour 24 (13:04 UTC)
+
+Network: api.deadlock-api.com works (curl with a browser user agent). YouTube video pages and captions
+still stop at the bot check (redirect to google.com/sorry); not worked around. The coordinator asked
+(13:08) not to use transcript websites for videos YouTube refused: that counts as going round the
+block. Transcripts folder in the project files is empty. deadlocklabs.gg 403, statlocker.gg and
+deadlock.wiki refused by the network setting.
+
+Done:
+- 90 fresh real ranked matches (30 per rank band) plus typical-player metrics per rank group into
+  /tmp/real (not in the repo; refetch with the curl recipe in hour 23 and
+  `/v1/analytics/player-stats/metrics?bucket=hero&game_mode=normal&match_mode=ranked,unranked&min_average_badge=..&max_average_badge=..`
+  saved as metrics-<group>.json for RANK_GROUPS keys low/mid/high/eternus).
+- New `dev/deadlock/study.mjs <folder>`: per rule, share of winners and losers marked, lift, median cost
+  (in CLAUDE.md's test list). Table in knowledge/match-data.md "90 real ranked matches".
+- Fixes from it (commits d9ba81b, c047802):
+  - Farm: only time dead beyond the teammates' median comes off the gap (it fired for 1% / 0%).
+  - Lane: lost at 800+ behind and 15%+ of the opponent's souls (LANE_GAP, LANE_SHARE).
+  - Objective damage: needs typical players; without them it was inverted (winners marked twice as often).
+  - Mistakes popup: what Sure / Likely / Possible mean and how the rules did on 90 matches.
+  - Smoke: each fix has a test the old rule fails.
+- Design (cf92708): the player page's score card is a Deco dial (half sunburst, brass ticks, needle,
+  diamond at typical 50, serif number and italic verdict) in an ink panel with a double brass frame and
+  cut corners; the biggest-lever card uses the same frame instead of paper. Unused `gauge()` and its CSS
+  removed. Looked at it at 1440 and 390.
+- Pro guides: no transcripts (above). Mobalytics' Deathy Mirage build is from 2025-09 with old shop
+  prices: not used.
+
+Videos covered (add): none new.
+
+Not checked:
+- Whether "picked with a teammate near" were really 2v3 fights where the teammate escaped.
+
+Next:
+1. Picked: split "near" picks where the teammate was in combat (combat_type) into small lost fights.
+2. Away: the "Likely" tipping test predicts less than "Possible"; look at why (arrival time? the count?).
+3. Items late says nothing at high ranks (10% / 11%): compare to same-rank usual times per hero, or drop
+   there.
+4. Deco: the remaining paper cards (callouts' filled tags Strength / Weak spot read as deadlocklabs');
+   rank pictures.
+5. Transcripts only if Anemois drops them into the project folder.

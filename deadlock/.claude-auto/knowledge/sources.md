@@ -104,3 +104,6 @@ To read next (none reachable or not tried yet):
 | Hour 21: youtube.com, deadlock-api, deadlocklabs.gg, statlocker.gg by curl | 2026-12-21 | 2026-12-21 (hour 21) | All refused by the proxy (403). |
 | deadlocked.wiki, Patron | read 2026-12-21 | 2026-12-21 (hour 23) | Phase 2 is the "Weakened Patron"; phase 1 releases 500 souls in orbs, the Weakened Patron drops 250 that can't be spent. Names objective ids 9 and 0. |
 | deadlock-api.com, 36 ranked matches (badges 10-116) | 2026-12-19 to 12-21 | 2026-12-21 (hour 23) | Real timelines: how often each mistake fires for winners and losers. knowledge/match-data.md. |
+| deadlock-api.com, 90 ranked matches (badges 10-116) and typical-player metrics per rank group | 2026-12-18 to 12-21 | 2026-12-21 (hour 24) | Rule lifts; farm, lane and objective-damage rules fixed. knowledge/match-data.md. |
+| Mobalytics, Deathy's Mirage build | 2025-09-21, page says outdated | 2026-12-21 (hour 24) | Old shop prices (500 / 1,250 / 3,000 / 6,200 tiers). Not used: pre-dates the current shop. |
+| Hour 24: youtube.com captions and video pages | 2026-12-21 | 2026-12-21 (hour 24) | Still YouTube's bot check (google.com/sorry). Not worked around; transcript sites not used (going round the check). |

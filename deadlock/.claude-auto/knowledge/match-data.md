@@ -189,3 +189,36 @@ user agent (403 from the API itself).
 - Still open: "Died in a lost fight" now marks 51% of winners and 93% of losers, mostly the losing
   side's last fights. Next: count only lost fights the player's team entered outnumbered, or
   exclude the game's final fight.
+
+## 90 real ranked matches (hour 24, 2026-12-21)
+
+30 each in badges 10-46, 50-76, 80-116; 25-50 min; ended 12-18 to 12-21 (current patch). Fetched as in
+hour 23, plus typical players per rank group (`/v1/analytics/player-stats/metrics`, bucket=hero, saved as
+metrics-<group>.json). `node dev/deadlock/study.mjs <folder>` prints the table. Lift = share of losers
+marked / share of winners marked; a rule near 1 says little about what lost the game.
+
+| rule | winners | losers | lift | notes |
+| --- | --- | --- | --- | --- |
+| lost-fights (outnumbered) | 18% | 58% | 3.3 | best single rule |
+| farm (after fix) | 2% | 5% | 2.9 | was 1% / 0%: all of a player's time dead came off the gap, though the team's median and typical players already include theirs. Now only time dead beyond the teammates' median. |
+| unspent | 2% | 4% | 2.4 | rare |
+| dead-objective (one short) | 20% | 48% | 2.4 | 2+ such deaths: 3% / 15% (lift 5) |
+| items late | 6% | 11% | 2.0 | high ranks 10% / 11%: says nothing there |
+| objective damage | 4% | 8% | 2.0 | with typical players only. Teammates alone: low 18% / 8%, mid 14% / 10%, high 16% / 9%, inverted (winners' teammates push a lot). Now needs typical players. |
+| lane (after fix) | 14% | 29% | 2.0 | 800+ alone was 21% / 34%. Lanes lost by 800+ with no death before 9:00: 2% / 2% (lift 1.0). The lane deficits that matter come with deaths. Median souls at 9:00 6,387. |
+| away | 19% | 38% | 1.9 | "Likely" (would have evened the fight) 12% / 20% predicts less than "Possible" 8% / 17%. Low ranks 29% / 36%, high 13% / 40%. Per event: away in 20-30 min fights 76% from losers, before 20 min 62%. |
+| picked | 24% | 43% | 1.8 | with a teammate within 40 m who didn't trade: 9% / 21% (2.2); all alone: 15% / 21% (1.4); deep on the enemy half while behind: 1% / 9% (8.5); picks at 20:00+: 11% / 24% (2.3) vs before 20:00 16% / 24% (1.5). |
+| crowd control | 8% | 12% | 1.6 | Possible |
+| resist | 15% | 23% | 1.6 | Possible |
+
+The losing team's costed mistakes were larger in 80 of 90 matches.
+
+What this says for macro (from the data, not a guide): the deaths that lose games are the ones taken
+outnumbered and the ones that leave the team a hero short as a structure falls; a lane lost without
+dying is rare and barely matters; and being caught on the enemy's half while behind is the clearest
+single sign of a losing player. Late picks (20:00+) matter more than mid-game ones, matching Deathy's
+"don't die before an objective timer" and Metro's "late deaths cost a structure".
+
+Next to look at: "picked" with a teammate near reads as worse than alone, against the advice's
+emphasis on being alone; check whether "near" teammates were themselves fighting (a 2v3), which
+would make these lost small fights rather than picks.
