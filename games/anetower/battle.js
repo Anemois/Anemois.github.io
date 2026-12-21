@@ -288,11 +288,20 @@ function countDamage(b, who, lost){
 
         b.stats.dealt += lost;
 
-        // Only HP damage during the player's turn interrupts the extra hit.
+        // Count direct damage now. Poison only counts when it ticks before
+        // the move, since Bloom can still spend it. Mirror hits are too late.
         if(b.phase === "player" && who.reprise > 0)
             who.reprise = Math.max(0, who.reprise - lost);
 
     }
+
+}
+
+
+function halfMove(foe, hp){
+
+    if(!foe.halved && hp < foe.maxHp / 2)
+        return FOES[foe.id].ai.half;
 
 }
 
@@ -332,9 +341,9 @@ function afterHit(b, who){
 
     }
 
-    const half = FOES[who.id].ai.half;
+    const half = halfMove(who, who.hp);
 
-    if(half && !who.halved && who.hp < who.maxHp / 2){
+    if(half){
 
         who.halved = true;
         who.intent = half;
@@ -375,12 +384,15 @@ function strike(b, foe, base){
 
 // damage that is not an attack (Skills, Thousand Cuts, Ice Mirror, sweets):
 // only Vulnerable changes it
+const zapDamage = (foe, amount) => Math.floor(amount * (foe.st.vuln ? 1.5 : 1));
+
+
 function zap(b, foe, amount, kind = "skill"){
 
     if(foe.hp <= 0)
         return;
 
-    hurt(b, foe, Math.floor(amount * (foe.st.vuln ? 1.5 : 1)), kind);
+    hurt(b, foe, zapDamage(foe, amount), kind);
 
 }
 
@@ -660,6 +672,9 @@ function runOp(b, op, target, bonus){
 
 /* ---------------- Skill ---------------- */
 
+const bloomCost = poison => Math.ceil(poison / 2);
+
+
 // where the heroine's Skill stands: its gauge, and whether it can go now
 export function skillState(b){
 
@@ -734,8 +749,8 @@ export function useSkill(b, foeKey = null){
 
             zap(b, foe, poison * skill.mult, "bloom");
 
-            if(!h.powers.lotus)
-                foe.st.poison = Math.floor(poison / 2);
+            if(!h.powers.lotus && foe.hp > 0)
+                addStatus(b, foe, "poison", -bloomCost(poison));
 
         }
 
@@ -923,6 +938,9 @@ export function endPlayerTurn(b){
 const tick = (who, status) => who.st[status] && who.st[status]--;
 
 
+const repriseAfterPoison = foe => Math.max(0, foe.reprise - (foe.st.poison ?? 0));
+
+
 // one foe's turn: poison, then its move
 export function foeTurn(b, key){
 
@@ -940,11 +958,18 @@ export function foeTurn(b, key){
 
     if(foe.st.poison){
 
+        const charged = foe.reprise > 0;
+        if(charged)
+            foe.reprise = repriseAfterPoison(foe);
+
         loseHp(b, foe, foe.st.poison, "poison");
-        foe.st.poison--;
 
         if(foe.hp <= 0)
             return;
+
+        addStatus(b, foe, "poison", -1);
+        if(charged && !foe.reprise && FOES[foe.id].moves[foe.intent].dmg !== undefined)
+            emit(b, "interrupt", {who: foe.key});
 
     }
 
@@ -1109,6 +1134,16 @@ function chooseMove(b, foe){
 }
 
 
+function pendingMove(foe, loss = foe.st.poison ?? 0){
+
+    const hp = foe.hp - loss;
+
+    if(hp > 0)
+        return FOES[foe.id].moves[halfMove(foe, hp) ?? foe.intent];
+
+}
+
+
 // Vulnerable ticks before the first foe acts. Earlier foes can then
 // increase Strength or apply Vulnerable before this attack lands.
 function forecast(b, foe, base){
@@ -1120,10 +1155,8 @@ function forecast(b, foe, base){
 
         if(other === foe)
             break;
-        if(other.hp <= (other.st.poison ?? 0))
-            continue;
 
-        const move = FOES[other.id].moves[other.intent];
+        const move = pendingMove(other);
 
         strength += move?.strAll ?? 0;
         vuln += move?.vuln ?? 0;
@@ -1135,24 +1168,54 @@ function forecast(b, foe, base){
 }
 
 
+// Against heavy Block, bursting Poison can let an attack through again.
+// Warn on the affected foe before the player commits the skill.
+function bloomWarning(b, foe, move){
+
+    const h = b.hero;
+    const skill = HERO[h.id].skill;
+    const poison = foe.st.poison ?? 0;
+
+    if(skill.id !== "bloom" || !h.skillLeft || h.powers.lotus || !foe.block || poison < skill.need)
+        return;
+
+    const hit = Math.max(0, zapDamage(foe, poison * skill.mult) - foe.block);
+    const loss = hit + poison - bloomCost(poison);
+
+    if(loss >= poison || pendingMove(foe, loss)?.dmg === undefined)
+        return;
+    if(move?.dmg === undefined)
+        return "attack";
+    if(foe.reprise > loss && foe.reprise <= poison)
+        return "reprise";
+
+}
+
+
 // what a foe's intent shows: kinds (attack, defend, buff, debuff) and damage
 export function intentOf(b, foe){
 
-    const move = FOES[foe.id].moves[foe.intent];
-
-    if(!move)
+    if(!foe.intent || (foe.minion && b.foes.some(f => f.boss && f.hp <= (f.st.poison ?? 0))))
         return null;
 
+    const move = pendingMove(foe);
+    const warning = bloomWarning(b, foe, move);
     const kinds = [];
-    const info = {name: move.name, kinds};
+
+    if(!move)
+        return {name: "Lethal Poison", kinds, lethal: true, warning};
+
+    const info = {name: move.name, kinds, warning};
 
     if(move.dmg !== undefined){
 
         info.dmg = forecast(b, foe, move.dmg);
         if(foe.reprise !== null){
 
-            info.remaining = foe.reprise;
-            info.extra = foe.reprise > 0 ? REPRISE.damage : 0;
+            info.remaining = repriseAfterPoison(foe);
+            info.extra = info.remaining > 0 ? REPRISE.damage : 0;
+            if(foe.reprise > 0)
+                info.poison = foe.st.poison;
 
         }
         info.times = move.times ?? 1;

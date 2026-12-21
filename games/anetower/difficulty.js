@@ -6,8 +6,8 @@ export const REPRISE = {damage: 5, elite: 6, boss: 10};
 
 export const DIFFICULTIES = [
     "Turn the last page on 30F with any heroine. Each clear unlocks the next difficulty.",
-    `Elites add a ${REPRISE.damage}-damage Reprise to alternating attacks. Deal ${REPRISE.elite} HP damage to that elite this turn to cancel it.`,
-    `Elites and wardens use Reprise (+${REPRISE.damage}) on alternating attacks. Deal ${REPRISE.elite} HP damage to an elite or ${REPRISE.boss} to a warden this turn to cancel it.`
+    `Elites add Reprise (+${REPRISE.damage}) to alternating attacks. Deal ${REPRISE.elite} HP damage before the attack to cancel it. Poison counts.`,
+    `Reprise (+${REPRISE.damage}) on alternating attacks. Deal ${REPRISE.elite} HP damage to an elite or ${REPRISE.boss} to a warden before it attacks. Poison counts.`
 ];
 
 

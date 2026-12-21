@@ -10,7 +10,7 @@ const START = new Set(["play", "echo", "skill", "act"]);
 const STOP = new Set(["turn", "endTurn", "won", "lost", "pause"]);
 const HERO_BEAT = {windup: .30, flight: .215, repeatFlight: .155};
 const HOLD = {hit: .10, death: .16, summon: .20, pause: .12, turn: .10, endTurn: .35,
-    overheat: .2, enrage: .5, gift: .08, sweet: .08, won: 1.3, lost: 1.6};
+    overheat: .2, enrage: .5, interrupt: .22, gift: .08, sweet: .08, won: 1.3, lost: 1.6};
 
 function isContact(e, opener){
     if(opener.type === "act")

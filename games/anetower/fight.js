@@ -7,6 +7,7 @@ import {createPlayback} from "./combat-cues.js";
 import {createHand} from "./hand.js";
 import * as B from "./battle.js";
 import {CARDS, cardDef, needsTarget} from "./cards.js";
+import {REPRISE} from "./difficulty.js";
 import {FOES} from "./foes.js";
 import {HERO} from "./heroines.js";
 import {SWEETS} from "./items.js";
@@ -230,15 +231,26 @@ export function openFight(app, b){
         const damage = attack ? `${INTENT_ICONS.attack}${info.dmg}${info.times > 1 ? "×" + info.times : ""}` : "";
         const tip = `<b>${esc(info.name)}</b><p>${describeIntent(info)}</p>`;
 
-        let extra = "";
+        let extra = info.lethal ? `<span class="at-cancelled">Lethal Poison</span>` : "";
 
-        if(info.remaining !== undefined)
-            extra = info.extra
-                ? `<span class="at-reprise">+${info.extra} · Deal ${info.remaining} to cancel</span>`
-                : `<span class="at-cancelled">Reprise cancelled</span>`;
+        if(info.extra)
+            extra = `<span class="at-reprise">+${info.extra} · Deal ${info.remaining} to cancel</span>`;
+        else if(info.remaining === 0){
 
-        return `<div class="at-intent ${attack ? "attack" : ""} ${foe.elite ? "elite" : ""}" data-tip="${esc(tip)}">
-            <span>${damage}${icons}</span>${extra}
+            const label = info.poison ? `Poison stops +${REPRISE.damage}` : "Reprise cancelled";
+            extra = `<span class="at-cancelled">${label}</span>`;
+
+        }
+
+        if(info.warning){
+
+            const risk = info.warning === "attack" ? "attack" : `+${REPRISE.damage}`;
+            extra += `<span class="at-reprise">Bloom restores ${risk}</span>`;
+
+        }
+
+        return `<div class="at-intent ${attack ? "attack" : ""} ${foe.elite || info.warning ? "elite" : ""}" data-tip="${esc(tip)}">
+            ${info.lethal ? "" : `<span>${damage}${icons}</span>`}${extra}
         </div>`;
 
     }
@@ -248,11 +260,20 @@ export function openFight(app, b){
 
         const parts = [];
 
+        if(info.lethal)
+            parts.push("Poison will defeat this foe before it acts.");
+
         if(info.kinds.includes("attack"))
             parts.push(`Attacks for ${info.dmg}${info.times > 1 ? ` x${info.times}` : ""}.`);
 
+        if(info.poison)
+            parts.push(`Poison will deal ${info.poison} before the attack${info.extra ? "" : " and stop Reprise"}.`);
+
         if(info.extra)
             parts.push(`Reprise adds a separate hit for ${info.extra}. Take ${info.remaining} more HP off this foe this turn to cancel it, or Block it.`);
+
+        if(info.warning)
+            parts.push("Block will absorb too much of Toxic Bloom. Halving Poison will let the hit through again.");
 
         if(info.kinds.includes("defend"))
             parts.push("Defends.");
@@ -414,7 +435,7 @@ export function openFight(app, b){
 
         // The next card is playable immediately. Update the counter while
         // the swing is playing, keeping the HP bars on the contact beat.
-        if(b.phase === "player" && b.foes.some(foe => foe.reprise !== null))
+        if(b.phase === "player" && b.foes.some(foe => foe.reprise !== null || foe.st.poison))
             renderFoes();
 
     }
@@ -729,6 +750,14 @@ export function openFight(app, b){
                 const st = shown[e.who]?.st;
                 if(st) st[e.status] = e.value;
 
+                // Show spent Poison on contact without playing the cast again.
+                if(e.amount < 0){
+
+                    refreshPlate(e.who);
+                    break;
+
+                }
+
                 const good = ["strength", "dexterity", "thorns", "ritual"].includes(e.status);
 
                 fx.text(at.x + rand(40), at.y + 30, `${STATUS_ICONS[e.status]} ${e.amount > 0 ? "+" : ""}${e.amount}`, {colour: e.status === "poison" ? "#7ef0b4" : good ? "#ffe27a" : "#d9b8ff", size: 28});
@@ -782,6 +811,11 @@ export function openFight(app, b){
                 break;
 
             }
+
+            case "interrupt":
+                fx.ring(at.x, at.y, 105, {colour: HIT_COLOURS.poison, width: 5, life: .32});
+                fx.text(at.x, at.y + 42, "Reprise cancelled", {colour: "#7ef0b4", size: 27, life: .9, rise: 24});
+                break;
 
             case "act":
                 if(e.attack) scene.foeWindup(e, late);
