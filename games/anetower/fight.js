@@ -38,7 +38,10 @@ export function openFight(app, b){
             <div class="at-spot at-hero"></div>
             <button class="at-skill" style="--tint:${hero.colour}">
                 <div class="at-skill-core"><div><b></b><small>/${hero.skill.need}<br>${hero.skill.resource}</small></div></div>
-                <span class="at-skill-name">${esc(hero.skill.name)}</span>
+                <span class="at-skill-label">
+                    <span class="at-skill-name">${esc(hero.skill.name)}</span>
+                    <span class="at-skill-outlook" hidden></span>
+                </span>
             </button>
             <div class="at-foes"></div>
             <div class="at-energy" data-tip="<b>Energy</b><p>Cards cost energy. It refills at the start of each turn.</p>"></div>
@@ -60,7 +63,8 @@ export function openFight(app, b){
     const ui = {
         hero: $(".at-hero"), skill: $(".at-skill"), gauge: $(".at-skill-core b"), foes: $(".at-foes"), energy: $(".at-energy"),
         draw: $(".at-pile.draw"), exhaust: $(".at-pile.exhaust"), discard: $(".at-pile.discard"),
-        speed: $(".at-speed"), end: $(".at-end"), outlook: $(".at-outlook"), arrow: $(".at-arrow > path"), battle: $(".at-battle")
+        speed: $(".at-speed"), end: $(".at-end"), outlook: $(".at-outlook"), skillOutlook: $(".at-skill-outlook"),
+        arrow: $(".at-arrow > path"), battle: $(".at-battle")
     };
     const hand = createHand($(".at-hand"), $(".at-flight"), b, syncAnimations);
 
@@ -316,14 +320,20 @@ export function openFight(app, b){
     function renderSkill(s = B.skillState(b)){
 
         const fill = Math.min(1, s.value / s.need);
+        const result = busy ? null : B.skillOutlook(b, s);
+        const uses = s.left === 1 ? "1 use left" : `${s.left} uses left`;
 
         ui.skill.style.setProperty("--fill", fill);
         ui.skill.classList.toggle("ready", s.ready && !busy);
         ui.skill.classList.toggle("used", s.left <= 0);
-        ui.skill.dataset.tip = `<b>${esc(s.name)}</b> (once per turn, free)<p>${esc(s.text)}</p>` +
-            `<p>${s.resource}: ${s.value} / ${s.need}${s.left <= 0 ? " — used this turn" : ""}</p>` +
-            (s.note ? `<p>${esc(s.note)}</p>` : "");
+        ui.skill.dataset.tip = `<b>${esc(s.name)}</b> (Q · free)` +
+            `<p>${s.resource} ${s.value} / ${s.need} · ${uses} this turn</p>` +
+            (s.note ? `<p>${esc(s.note)}</p>` : "") +
+            (result ? `<p><b>Cast now</b> · ${result.damage} HP damage<br>${s.resource} gauge ${s.value} → ${result.gauge}</p>` +
+                (result.finisher ? "<p>You win immediately.</p>" : `<p>End immediately after · ${b.hero.hp} → ${result.hp} HP</p>`) : "") +
+            `<p><b>Base skill</b> · ${esc(s.text)}</p>`;
         setLabel(ui.gauge, s.value);
+        showOutlook(ui.skillOutlook, result);
 
     }
 
@@ -360,6 +370,9 @@ export function openFight(app, b){
             label = "You fall";
         else if(result.won)
             label = loss ? `Win · −${loss} HP` : "You win";
+
+        if(el === ui.skillOutlook)
+            label = result.finisher ? "Q · You win" : `Q then End · ${label}`;
 
         setLabel(el, label);
         el.classList.toggle("safe", !loss);
@@ -526,13 +539,12 @@ export function openFight(app, b){
 
         }
 
-        const targets = B.alive(b).filter(s.valid);
         const action = {kind: "skill"};
 
-        if(s.target && targets.length > 1)
+        if(s.aim)
             arm(action);
         else
-            perform(action, targets[0]?.key);
+            perform(action, s.key);
 
     }
 
@@ -575,6 +587,7 @@ export function openFight(app, b){
             return;
 
         arm(null);
+        app.tips.hide();
         busy = true;
         sound.click();
 

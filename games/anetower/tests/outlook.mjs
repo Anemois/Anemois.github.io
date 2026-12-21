@@ -17,6 +17,69 @@ function fight(...foes){
 }
 
 
+test("Q can cancel Reprise but still cost Shiro her last HP", () => {
+
+    const b = fight("oni");
+
+    b.hero.hp = 5;
+    assert.equal(B.skillOutlook(b), null);
+    assert.ok(B.play(b, b.hand.find(c => c.id === "wall").uid));
+    assert.equal(B.turnOutlook(b).hp, 1);
+    assert.deepEqual(B.skillOutlook(b), {hp: 0, blocked: 6, won: false, damage: 24, gauge: 6, finisher: false});
+    assert.ok(B.useSkill(b, B.skillState(b).key));
+    assert.equal(B.intentOf(b, b.foes[0]).extra, 0);
+    assert.equal(B.skillOutlook(b), null);
+    B.endTurn(b);
+    assert.equal(b.phase, "lost");
+
+});
+
+
+test("Diamond Dust previews both hits without spending Moon Mirror or drawing from Heart Locket", () => {
+
+    const run = R.newRun("shiro", 7919, 2);
+
+    run.room = {foes: ["twinA", "twinB"], seed: 2030886929};
+    run.charms = ["globe", "moonmirror", "locket"];
+    const b = B.createBattle(R.battleSetup(run));
+
+    assert.ok(B.skillState(b).aim);
+    assert.equal(B.skillOutlook(b), null);
+    b.hero.powers.dust = b.hero.powers.zero = 1;
+    const before = structuredClone(b);
+
+    for(let i = 0; i < 3; i++)
+        assert.deepEqual(B.skillOutlook(b), {hp: 74, blocked: 12, won: false, damage: 48, gauge: 12, finisher: false});
+
+    assert.deepEqual(b, before);
+    assert.ok(B.useSkill(b));
+    assert.equal(b.hand.length, before.hand.length + 1);
+    assert.equal(B.skillOutlook(b).damage, 48);
+    assert.ok(B.useSkill(b));
+    assert.equal(B.skillOutlook(b), null);
+
+});
+
+
+test("a finishing Supernova needs no End Turn, even at lethal Heat", () => {
+
+    const run = R.newRun("homura", 7919, 2);
+
+    run.room = {foes: ["oni"], seed: 2030886929};
+    run.hp = 3;
+    const b = B.createBattle(R.battleSetup(run));
+
+    b.hero.heat = 12;
+    b.hero.powers.sun = 1;
+    assert.equal(B.turnOutlook(b).hp, 0);
+    assert.deepEqual(B.skillOutlook(b), {hp: 3, blocked: 0, won: true, damage: 57, gauge: 6, finisher: true});
+    assert.ok(B.useSkill(b));
+    assert.equal(b.phase, "won");
+    assert.equal(b.hero.hp, 3);
+
+});
+
+
 test("the twins make spending Block a separate choice from cancelling Reprise", () => {
 
     const b = fight("twinA", "twinB");

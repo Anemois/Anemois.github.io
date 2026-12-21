@@ -707,10 +707,41 @@ export function skillState(b){
     else if(skill.id === "nova")
         value = h.heat;
 
+    const ready = b.phase === "player" && h.skillLeft > 0 && value >= skill.need;
+    const targets = ready ? alive(b).filter(valid) : [];
+
+    // Bloom may have just one valid target even with several foes alive.
+    // The preview and the Q key must agree on whether to start aiming.
     return {
-        ...skill, value, target, valid, note, left: h.skillLeft,
-        ready: b.phase === "player" && h.skillLeft > 0 && value >= skill.need
+        ...skill, value, target, valid, note, left: h.skillLeft, ready,
+        aim: target && targets.length > 1, key: targets[0]?.key
     };
+
+}
+
+
+// Measure the cast before Poison, enemy attacks and the next turn change
+// the gauge again. When aiming, each foe already has its own forecast.
+export function skillOutlook(b, skill = skillState(b)){
+
+    if(!skill.ready || skill.aim)
+        return null;
+
+    let damage, gauge, finisher;
+    const result = turnOutlook(b, next => {
+
+        if(!useSkill(next, skill.key))
+            return false;
+
+        damage = next.stats.dealt - b.stats.dealt;
+        gauge = skillState(next).value;
+        finisher = next.phase === "won";
+
+        return true;
+
+    });
+
+    return result && {...result, damage, gauge, finisher};
 
 }
 

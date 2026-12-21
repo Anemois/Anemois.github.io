@@ -841,7 +841,7 @@ button.at-card {
     min-width:10cqw;
 }
 
-.at-outlook, .at-choice {
+.at-outlook, .at-choice, .at-skill-outlook {
     position:absolute;
     /* Keep the aim arrow behind the forecast, even with the pointer over it. */
     z-index:5;
@@ -873,11 +873,16 @@ button.at-card {
     pointer-events:none;
 }
 
-.at-outlook.safe, .at-choice.safe {
+.at-skill-outlook {
+    position:static;
+    pointer-events:none;
+}
+
+.at-outlook.safe, .at-choice.safe, .at-skill-outlook.safe {
     color:var(--teal);
 }
 
-.at-outlook.lethal, .at-choice.lethal {
+.at-outlook.lethal, .at-choice.lethal, .at-skill-outlook.lethal {
     box-shadow:inset 0 0 0 .08cqw #ff7589;
     background:#73162c;
     color:white;
@@ -953,10 +958,18 @@ button.at-card {
     color:var(--dim);
 }
 
-.at-skill-name {
+.at-skill-label {
     position:absolute;
     top:100%;
     margin-top:.4cqw;
+    display:grid;
+    justify-items:center;
+    gap:.3cqw;
+    pointer-events:none;
+}
+
+.at-skill-name {
+    pointer-events:auto;
     padding:.1em .6em;
     border:.06cqw solid var(--edge);
     border-radius:.15cqw;

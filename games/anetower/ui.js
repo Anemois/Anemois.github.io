@@ -130,7 +130,9 @@ export function tips(stage, tip){
         const r = target.getBoundingClientRect();
         const w = tip.offsetWidth;
         const h = tip.offsetHeight;
-        let left = r.right - box.left + 8;
+        // The forecast can be wider than the skill ring.
+        const label = target.querySelector(".at-skill-label");
+        let left = Math.max(r.right, label?.getBoundingClientRect().right ?? 0) - box.left + 8;
         let top = r.top - box.top;
 
         if(left + w > box.width - 4)

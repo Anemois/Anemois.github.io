@@ -33,6 +33,47 @@ function guardedKnight(){
 }
 
 
+test("Bloom auto-casts on the only eligible foe, then waits for aim unless Overgrowth is active", () => {
+
+    const run = R.newRun("veria", 7919, 2);
+
+    run.room = {foes: ["twinA", "twinB"], seed: 8};
+    const b = B.createBattle(R.battleSetup(run));
+    const [lumi, nyx] = b.foes;
+
+    assert.ok(B.useSweet(b, "macaron", nyx.key));
+    assert.equal(B.skillState(b).key, nyx.key);
+    assert.equal(B.skillOutlook(b).damage, 21);
+    assert.ok(B.useSweet(b, "macaron", lumi.key));
+    assert.ok(B.skillState(b).aim);
+    assert.equal(B.skillOutlook(b), null);
+
+    b.hero.powers.overgrowth = b.hero.powers.lotus = 1;
+    assert.equal(B.skillOutlook(b).damage, 42);
+    assert.equal(B.skillOutlook(b).gauge, 7);
+
+});
+
+
+test("a Poison win after Bloom still needs an end turn", () => {
+
+    const b = fight("oni");
+    const foe = b.foes[0];
+
+    foe.hp = 24;
+    assert.ok(B.useSweet(b, "macaron", foe.key));
+    const result = B.skillOutlook(b);
+
+    assert.ok(result.won);
+    assert.equal(result.finisher, false);
+    assert.ok(B.useSkill(b, foe.key));
+    assert.equal(b.phase, "player");
+    B.endTurn(b);
+    assert.equal(b.phase, "won");
+
+});
+
+
 test("Poison interrupts through Block once, before the first swing", () => {
 
     const b = guardedKnight();
@@ -74,6 +115,8 @@ test("Bloom spends Poison and can rearm Reprise, unless enough damage gets throu
     const b = guardedKnight();
     const foe = b.foes[0];
 
+    assert.equal(B.turnOutlook(b).hp, 38);
+    assert.deepEqual(B.skillOutlook(b), {hp: 33, blocked: 0, won: false, damage: 1, gauge: 3, finisher: false});
     assert.ok(B.useSkill(b, foe.key));
     assert.equal(foe.st.poison, 3);
     assert.equal(b.stats.dealt, 1);
