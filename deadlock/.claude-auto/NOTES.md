@@ -893,6 +893,9 @@ Done:
   Didone serif (Georgia where the system has none) with a brass diamond and a double rule, the home
   title between brass rules, a brass corner mark on tiles, the sidebar name in the serif. Labels, tabs
   and numbers keep the condensed face so no row gets wider. Team and shop colours unchanged.
+- Second design pass: card titles in the serif with a brass top edge on every card; the match header
+  board gets a Deco double frame (a brass line just inside its border) and team names in the serif.
+  Looked at the match page at 1440 and 390 and the player page at 1440.
 - Home: the six "meta right now" tiles sat five to a row, leaving one alone with its item picture over
   its name. Three to a row (two on phones); the item tile's class `item` collided with the inline item
   chips' `.item` (centred text): now `tile-item`.
@@ -911,7 +914,7 @@ Not checked:
 
 Next:
 1. More real samples arrive every 12 h: rerun real.mjs, retune CC_MIN, fight gap, farm 10%.
-2. Carry the Deco identity further: card headers (still the old condensed caps), the hero and player
-   page headers, a Deco frame on the match header board, and a brass motif on charts' axes.
+2. Carry the Deco identity further: the turning point headline and stat labels, chart axes and
+   gridlines in brass, a Deco motif for the tier letters and rank pictures.
 3. Accolades and mvp_rank are in real metadata: an awards row on the match page.
 4. Live values from /v1/assets/generic-data and /v1/assets/map in the hourly job.
