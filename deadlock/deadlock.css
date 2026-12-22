@@ -11426,6 +11426,23 @@ svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dash
 }
 
 
+/* leaving through a sheet: the others and the string fall back while the view dives into it */
+.cw-wall.dive .cw-sheet,
+.cw-wall.dive .cw-strings {
+
+    transition:opacity 0.3s;
+
+}
+
+
+.cw-wall.dive .cw-sheet:not(.chosen),
+.cw-wall.dive .cw-strings {
+
+    opacity:0.2;
+
+}
+
+
 /* phones: the sheets in one column on the board, a string running down their left */
 @media (max-width:760px) {
 

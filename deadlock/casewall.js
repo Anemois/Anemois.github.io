@@ -14,6 +14,7 @@ export const WALL = { W: 1760, H: 1240 };
 const THREADS = [["meta", "tiers"], ["items", "pro"], ["pro", "matches"], ["matches", "board"], ["players", "tiers"], ["patches", "leaderboard"]];
 
 const MIN_S = 0.3;
+const VIEW_KEY = "dl-wall-view";
 const MAX_S = 1.6;
 
 
@@ -75,12 +76,27 @@ export function mountCaseWall(root) {
     const narrow = matchMedia("(max-width:760px)");
     let s = 1, x = 0, y = 0;
     let glide = false;
+    let saving = 0;
+    // where the wall was left, so coming back from a page lands on the same spot
+    const save = () => {
+
+        try {
+
+            if(!narrow.matches)
+                sessionStorage.setItem(VIEW_KEY, JSON.stringify({ s, x, y, w: box().width }));
+
+        }
+        catch {}
+
+    };
 
     const apply = () => {
 
         world.classList.toggle("glide", glide);
         world.style.transform = narrow.matches ? "" : `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${s.toFixed(4)})`;
         glide = false;
+        clearTimeout(saving);
+        saving = setTimeout(save, 250);
 
     };
     const box = () => wall.getBoundingClientRect();
@@ -295,7 +311,56 @@ export function mountCaseWall(root) {
 
     });
 
+    // leaving the wall through a sheet: the view dives into that sheet first, then the page opens
+    wall.addEventListener("click", (e) => {
+
+        if(e.defaultPrevented || narrow.matches || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
+            return;
+        const sh = e.target.closest(".cw-sheet");
+        if(!sh || e.target.closest("input, button, select, form"))
+            return;
+        const a = e.target.closest("a[href]");
+        const to = a ? a.getAttribute("href") : sh.dataset.href;
+        if(!to || !to.startsWith("#/"))
+            return;
+        e.preventDefault();
+        e.stopPropagation();
+        save();
+        clearTimeout(saving);
+        if(matchMedia("(prefers-reduced-motion: reduce)").matches) {
+
+            location.hash = to;
+            return;
+
+        }
+        const r = box();
+        const ns = Math.min(MAX_S * 1.5, Math.min(r.width / sh.offsetWidth, r.height / sh.offsetHeight) * 0.9);
+        x = r.width / 2 - (sh.offsetLeft + sh.offsetWidth / 2) * ns;
+        y = r.height / 2 - (sh.offsetTop + sh.offsetHeight / 2) * ns;
+        s = ns;
+        wall.classList.add("dive");
+        sh.classList.add("chosen");
+        world.classList.add("glide");
+        world.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${s.toFixed(4)})`;
+        setTimeout(() => { location.hash = to; }, 330);
+
+    });
+
     narrow.addEventListener?.("change", () => fit(false));
-    fit(false);
+    let kept = null;
+    try {
+
+        kept = JSON.parse(sessionStorage.getItem(VIEW_KEY) || "null");
+
+    }
+    catch {}
+    if(kept && !narrow.matches && Math.abs(kept.w - box().width) < 40 && [kept.s, kept.x, kept.y].every(Number.isFinite)) {
+
+        ({ s, x, y } = kept);
+        apply();
+
+    }
+    else
+        fit(false);
 
 }

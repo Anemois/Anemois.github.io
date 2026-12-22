@@ -41,14 +41,14 @@ of the hour on the top open item of the roadmap, then small fixes.
    lines leading and pinned the different tabs, so the whole thing is you moving
    around in a 2d space to see info"). First version done Dec 22 16:50 UTC: the
    home (`#/`) is `casewall.js`, every tab a pinned sheet with live evidence,
-   string, pan, zoom, pinch, keyboard; a column under 760 px. Next, in order:
-   (a) each page opens as a sheet zooming out of the wall (keep the wall behind
-   with a "back to the wall" pin) instead of a plain page swap, so the 2D space
-   is the whole tab; (b) the side menu shrinks to pins on the wall on desktop;
+   string, pan, zoom, pinch, keyboard; a column under 760 px. Leaving through
+   a sheet dives into it, and coming back lands on the view it was left at
+   (sessionStorage). Next, in order: (a) each page keeps the wall behind it:
+   open a page as the dived-into sheet grown to full size, with a pin back to
+   the wall, so the 2D space is the whole tab; (b) the side menu shrinks to pins on the wall on desktop;
    (c) more evidence on the wall: a top-of-ladder snapshot for Leaderboard (live
    fetch), the last match a visitor opened, a hero photo strip; (d) handwritten
-   labels on the strings ("counters", "built by", "played on"); (e) remember the
-   last view of the wall (localStorage).
+   labels on the strings ("counters", "built by", "played on").
 1. **Make the match review the headline.** Most mistake rules were retired as
    "just measures the losing team" (lessons.md). What's left is thin. Build
    the next generation from position data: rotations and objective presence
@@ -101,9 +101,11 @@ Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
   board with a map sketch, Patch notes and Leaderboard as paper notes) on a
   1760 x 1240 world, joined by sagging red string. Drag, wheel, trackpad,
   pinch, buttons and keys move it; a drag never opens a link; tabbing brings
-  the focused sheet into view. Checked in headless Chromium at 390 to 1440.
-  browser.mjs now skips absolutely placed elements in its "squeezed" check.
-  Next: roadmap 0 (a), pages opening out of the wall.
+  the focused sheet into view; leaving through a sheet dives into it and the
+  way back lands on the same view. Checked in headless Chromium at 390 to
+  1440; browser.mjs now tests the wall's moves (`wallMoves`) and skips placed
+  elements in its "squeezed" check. Next: roadmap 0 (a), pages that keep the
+  wall behind them.
 
 - **Dec 22 15:47 UTC.** Big piece: roadmap 2, the review joined to the
   board. Times in the turning point, lost-short fights, Mid Boss, Rejuvenator,

@@ -35,6 +35,45 @@ const fail = (msg) => {
 };
 
 
+// The case wall at desktop width: a drag moves it and opens nothing, the wheel zooms, a sheet opens
+// its page, and coming back lands on the same view.
+async function wallMoves(base) {
+
+    const tab = await browser.newPage({viewport: {width: 1440, height: 900}});
+    await tab.route("**/*", (route) => /^https?:\/\/127\.0\.0\.1[:/]/.test(route.request().url()) ? route.continue() : route.abort());
+    await tab.goto(base + "#/");
+    await tab.waitForSelector(".cw-wall[data-live]", {timeout: 30000});
+    const tf = () => tab.evaluate(() => document.querySelector(".cw-world").style.transform);
+    const start = await tf();
+    const sh = await tab.locator(".cw-sheet.cw-pro").boundingBox();
+    await tab.mouse.move(sh.x + 30, sh.y + 60);
+    await tab.mouse.down();
+    await tab.mouse.move(sh.x - 150, sh.y + 100, {steps: 6});
+    await tab.mouse.up();
+    await tab.waitForTimeout(300);
+    const moved = await tf();
+    if(moved === start || await tab.evaluate(() => location.hash) !== "#/")
+        fail("case wall: a drag from a link did not move the wall, or opened the link");
+    await tab.mouse.wheel(0, -300);
+    await tab.waitForTimeout(100);
+    if(await tf() === moved)
+        fail("case wall: the wheel does not zoom");
+    await tab.click(".cw-ctl [data-z=fit]");
+    await tab.waitForTimeout(400);
+    const before = await tf();
+    await tab.click(".cw-sheet.cw-board > header");
+    await tab.waitForTimeout(700);
+    if(await tab.evaluate(() => location.hash) !== "#/board")
+        fail("case wall: the Strategy board sheet does not open the board");
+    await tab.goBack();
+    await tab.waitForSelector(".cw-wall[data-live]");
+    if(await tf() !== before)
+        fail("case wall: coming back does not land on the view it was left at");
+    await tab.close();
+
+}
+
+
 // Playwright from the usual places, or playwright-core with a packaged Chromium
 async function launch() {
 
@@ -309,6 +348,8 @@ try {
         await tab.close();
 
     }
+    if(chosen.some(([name]) => name === "home"))
+        await wallMoves(base);
     console.log(`deadlock browser: ${failed ? failed + " problems" : "ok"} (${chosen.length} pages x ${WIDTHS.length} widths, pictures in ${shots})`);
 
 }
