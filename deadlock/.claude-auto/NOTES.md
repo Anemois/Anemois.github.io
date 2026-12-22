@@ -77,13 +77,18 @@ Done:
   Deco double-framed plaques; the match header's even-split diamond is a needle through the bar.
 - smoke: lone cell dropped, one-cell trail kept, board ground four smooth layers with no NaN, death map has no
   square ground.
+- Also: the accolade tiers as tally strokes and the farm-share needle with a round pin head. Second commit:
+  study.mjs gained lane and unspent sub-cases (findings in knowledge/match-data.md).
 
 Next:
 1. Board: lanes are visible as pale corridors now; consider marking the Urn / Rejuvenator spots only if the data
    gives them (it doesn't yet).
 2. Deco leftovers: tier3 award diamonds (`.awards li.tier3`), the turning point's Deco marquee comment, the
    farm-share needle's diamond.
-3. Lane and unspent fail on set C: split them before deciding.
+3. Done this run (study only, not acted on): lane and unspent split (knowledge/match-data.md, "Lane and unspent,
+   split"). Next run: narrow lane to lanes lost with no lane death (pooled 3.11 vs deaths, all three sets 2.5+;
+   with lane deaths 1.08) and unspent to deaths from 20:00 (1.70; before 20:00 0.47), then real.mjs, smoke and
+   the `mistakes` popup.
 
 ## 2026-12-22, run at 13:46 UTC (thread)
 

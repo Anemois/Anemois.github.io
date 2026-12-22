@@ -147,6 +147,27 @@ const SUBCASES = {
         "mild-souls-on-par": (m) => m.pct > 10 && m.soulsShare >= 0.9,
         "souls-on-par-not-behind": (m) => m.soulsShare != null && m.soulsShare >= 0.9 && !m.behind20,
     },
+    // behind in lane at 9:00: with or without lane deaths (souls lost to dying, or to the wave), by how far,
+    // and whether the last hits were behind too. A rule without deaths is tested on the mistake itself.
+    lane: {
+        "no-lane-death": (m) => m.laneDeaths === 0,
+        "lane-death": (m) => m.laneDeaths >= 1,
+        "two-lane-deaths": (m) => m.laneDeaths >= 2,
+        "gap-under-1.5k": (m) => m.cost < 1500,
+        "gap-1.5k-3k": (m) => m.cost >= 1500 && m.cost < 3000,
+        "gap-3k-up": (m) => m.cost >= 3000,
+        "lh-behind": (m) => m.lh < m.foeLh,
+        "lh-on-par": (m) => m.lh >= m.foeLh,
+        "no-death-lh-behind": (m) => m.laneDeaths === 0 && m.lh < m.foeLh,
+        "no-death-gap-1.5k-up": (m) => m.laneDeaths === 0 && m.cost >= 1500,
+    },
+    // died with an item's souls unspent: when, and how much was held
+    unspent: {
+        "before-20": (d) => d.t < 1200,
+        "from-20": (d) => d.t >= 1200,
+        "held-3k-up": (d) => d.souls >= 3000,
+        "held-under-3k": (d) => d.souls < 3000,
+    },
 };
 const keysOf = (m) => {
 

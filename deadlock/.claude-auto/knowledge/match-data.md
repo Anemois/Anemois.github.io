@@ -579,3 +579,26 @@ Third-set check of the rules still marked (odds vs deaths / +state / +fights on 
 Lane and unspent fail on C. Not acted on this run (the popup now says they are the softer signs); next: split
 them the same way before deciding. Lane carries real souls (a fact at 9:00), so it may move to a fact rather
 than a mistake; unspent has no soul cost.
+
+## Lane and unspent, split (2026-12-22, run at 14:46 UTC)
+
+`study.mjs --split` now has sub-cases for both. Odds vs deaths (after 9:00) on A / B / C, and pooled over all 360
+matches with the "+state" column (the game's state at 15:00 held equal too):
+
+| sub-case | A | B | C | pooled | pooled +state | found |
+| --- | --- | --- | --- | --- | --- | --- |
+| lane (all) | 1.19 | 1.38 | 0.99 | 1.17 | 1.05 | 843 |
+| lane, with a lane death | 1.10 | 1.32 | 0.88 | 1.08 | 0.97 | 795 |
+| lane, no lane death | 2.50 | 2.85 | 4.60 | 3.11 | 2.84 | 48 |
+| lane, no lane death, last hits behind | 5.05 | 1.88 | 4.25 | 3.58 | 3.14 | 37 |
+| lane, gap 1.5k to 3k | 1.04 | 1.41 | 0.98 | 1.12 | 1.02 | 462 |
+| unspent (all) | 1.57 | 1.20 | 0.80 | 1.16 | 1.13 | 112 |
+| unspent, death before 20:00 | 1.03 | 0.34 | 0.09 | 0.47 | 0.42 | 36 |
+| unspent, death from 20:00 | 1.91 | 2.04 | 1.35 | 1.70 | 1.68 | 76 |
+
+Reading: nearly every lane mark (795 of 843) comes with lane deaths, and those say nothing beyond the deaths and the
+game's state. A lane lost with no death (the wave and last hits lost, not a death) beats both controls on all
+three sets, but it is rare (about 1 player in 90). Unspent souls before 20:00 mark winners more; from 20:00 they
+beat the death count on all three sets (C only just). Not acted on yet (found at the end of a run): next, narrow
+lane to lanes lost without a lane death (the deaths keep their souls on the Lanes card as facts) and unspent to
+deaths from 20:00, then run real.mjs and smoke, and say so in the `mistakes` popup.
