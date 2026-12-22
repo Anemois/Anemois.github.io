@@ -15,7 +15,7 @@ import { playersView, playerView } from "./player.js";
 import { leaderboardView } from "./leaderboard.js";
 import { patchesView } from "./patches.js";
 import { boardView, mountBoards } from "./board.js";
-import { mountCaseWall, mountPage, pageSheet } from "./casewall.js";
+import { mountCaseWall, mountPage, pageSheet, noteCase } from "./casewall.js";
 
 
 // [address pattern, sidebar entry, view]
@@ -137,6 +137,10 @@ function boot() {
             window.scrollTo(0, 0);
         if(!same)
             mountPage($("view"), r.nav);
+        // a match or player opened: it goes on the wall's "Open cases" sheet
+        const kase = $("view").querySelector("[data-case]");
+        if(kase)
+            noteCase(path, kase.dataset.case);
 
     }
 

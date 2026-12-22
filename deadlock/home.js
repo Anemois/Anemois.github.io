@@ -3,7 +3,7 @@
 import { heroRows, tierGrid } from "./heroes.js";
 import { proBase } from "./pro.js";
 import { matchRow } from "./matches.js";
-import { caseWall, mapSketch } from "./casewall.js";
+import { caseWall, mapSketch, late, recentCases } from "./casewall.js";
 import { esc, pct, num, signed, ago, day, href, img, itemImg, tone, empty } from "./ui.js";
 
 
@@ -43,7 +43,8 @@ export function homeView(ctx) {
         `<li><b>${above}/${rows.length}</b> heroes above 52%</li>` +
         (patch ? `<li>Last patch <b>${esc(day(patch.t))}</b>, ${esc(ago(patch.t))}</li>` : "") + `</ul>`;
 
-    // positions are board pixels on a 1760 x 1240 wall; the case file sits in the middle and every
+    const home = homeRegion();
+    // positions are board pixels on a 1760 x 1680 wall; the case file sits in the middle and every
     // other sheet hangs off it by a string
     const sheets = [
         { id: "case", x: 640, y: 430, w: 480, r: -0.6, to: null, body:
@@ -60,11 +61,58 @@ export function homeView(ctx) {
         { id: "pro", x: 1460, y: 40, w: 270, r: -1.2, to: href("pro"), title: "Pro meta", tag: "Most active", body:
             `<ol class="mlist">${S.pro.players.slice(0, 6).map((p) => `<li><a class="nm" href="${href("player/" + p.account_id)}">${esc(p.name || "Account " + p.account_id)}</a><span class="hs">${p.heroes.slice(0, 2).map(([h]) => L.heroIcon(h, "small")).join("")}</span><small>${num(p.games)} games · <span class="${tone(p.wins / p.games, proBase(pc), 0.03)}">${pct(p.wins / p.games, 0)}</span></small></li>`).join("")}</ol>` },
         { id: "board", x: 690, y: 850, w: 340, r: -1.4, to: href("board"), title: "Strategy board", body: `<a class="cw-mapl" href="${href("board")}" tabindex="-1">${mapSketch(300)}</a>` },
-        { id: "patches", x: 1150, y: 900, w: 270, r: 2, paper: true, to: href("patches"), title: "Patch notes", body:
+        { id: "patches", x: 1060, y: 900, w: 270, r: 2, paper: true, to: href("patches"), title: "Patch notes", body:
             patch ? `<p class="cw-note"><b>${esc(day(patch.t))}</b>${esc(ago(patch.t))}</p>` : `<p class="cw-note"><b>Patch notes</b></p>` },
-        { id: "leaderboard", x: 1460, y: 880, w: 270, r: -1.8, paper: true, to: href("leaderboard"), title: "Leaderboard", body:
-            `<p class="cw-note"><b>Top of the ladder</b>by region, live</p>` },
+        { id: "leaderboard", x: 1460, y: 880, w: 270, r: -1.8, paper: true, to: href("leaderboard", { region: home === "Europe" ? null : home }), title: "Leaderboard", tag: REGION_NAME[home], body:
+            late(ladderTop(ctx, home), `<p class="cw-note"><b>Top of the ladder</b>${esc(REGION_NAME[home])}, live</p>`) },
     ];
+    // the line-up: every hero as a mugshot, best win rate first, the number held against 50%
+    const shots = rows.map((r) =>
+        `<li><a href="${href("hero/" + L.H(r.hero_id).slug)}"><span class="mug">${img(L.H(r.hero_id).card || L.H(r.hero_id).icon, "")}</span>` +
+        `<b>${esc(r.name)}</b><span class="plate"><small>${r.place}</small><span class="${tone(r.win_rate)}">${pct(r.win_rate)}</span></span></a></li>`).join("");
+    sheets.push({ id: "lineup", x: 40, y: 1270, w: 1690, r: -0.3, to: href("heroes"), title: "The line-up", tag: "Win rate vs 50%", body:
+        rows.length ? `<ol class="cw-mugs">${shots}</ol>` : empty("No heroes yet.") });
+    const open = recentCases().slice(0, 3);
+    if(open.length)
+        sheets.push({ id: "recent", x: 150, y: 1050, w: 440, r: 1.1, paper: true, title: "Open cases", body:
+            `<ol class="cw-cases">${open.map((c) => `<li><a href="${href(c.path)}"><span>${c.path.startsWith("match") ? "Match" : "Player"}</span>${esc(c.title)}</a><small>${esc(ago(c.t / 1000))}</small></li>`).join("")}</ol>` });
     return caseWall(sheets);
+
+}
+
+
+// the leaderboard region a visitor most likely plays in, from their time zone
+const REGION_NAME = { Europe: "Europe", NAmerica: "North America", SAmerica: "South America", Asia: "Asia", Oceania: "Oceania" };
+export function homeRegion(zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "") {
+
+    const [area, city = ""] = zone.split("/");
+    if(area === "Australia" || /^(Auckland|Fiji|Guam|Port_Moresby|Noumea)$/.test(city))
+        return "Oceania";
+    if(area === "Asia")
+        return "Asia";
+    if(area === "America")
+        return /^(Sao_Paulo|Buenos_Aires|Argentina|Santiago|Lima|Bogota|Caracas|Montevideo|Asuncion|La_Paz|Guayaquil|Cayenne|Paramaribo|Recife|Fortaleza|Belem|Manaus|Bahia|Cuiaba|Campo_Grande|Porto_Velho|Rio_Branco|Maceio|Araguaina|Santarem|Boa_Vista|Noronha|Punta_Arenas)$/.test(city) ? "SAmerica" : "NAmerica";
+    return "Europe";
+
+}
+
+
+// the top five of that region's ladder, live, as a pencilled list on the Leaderboard sheet
+export async function ladderTop(ctx, region) {
+
+    const { S, L } = ctx;
+    // the same call (and cache key) as the Leaderboard page, so opening it costs nothing more
+    const r = await ctx.live(`lb-${region}-null`, () => ctx.api.get(`/v1/leaderboard/${region}`));
+    const top = (r.entries || []).slice(0, 5);
+    if(!top.length)
+        return null;
+    return `<ol class="cw-ladder">${top.map((e) => {
+
+        const ids = e.possible_account_ids || [];
+        const name = esc(e.account_name || "Hidden");
+        const h = (e.top_hero_ids || []).find((id) => S.assets.heroes[id]);
+        return `<li><span class="rk">${num(e.rank)}</span>${ids.length === 1 ? `<a href="${href("player/" + ids[0])}">${name}</a>` : `<span class="nm">${name}</span>`}${h != null ? L.heroIcon(h, "small") : ""}</li>`;
+
+    }).join("")}</ol>`;
 
 }

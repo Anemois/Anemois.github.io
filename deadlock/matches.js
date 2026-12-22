@@ -172,7 +172,7 @@ export async function matchView(ctx, idText, q = {}) {
     const avg = matchBadge(mi);
 
     const head =
-        `<header class="dl-matchhead"><p class="kicker">Match ${id}${mi.start_time ? " · " + esc(when(mi.start_time)) : ""}${mi.match_mode === 4 || mi.match_mode === "Ranked" ? " · ranked" : ""}</p>` +
+        `<header class="dl-matchhead" data-case="${esc(won != null && TEAMS[won] ? `${TEAMS[won]} won ${total(won, "kills")} to ${total(1 - won, "kills")}, ${mmss(dur)}` : `Match ${id}, ${mmss(dur)}`)}"><p class="kicker">Match ${id}${mi.start_time ? " · " + esc(when(mi.start_time)) : ""}${mi.match_mode === 4 || mi.match_mode === "Ranked" ? " · ranked" : ""}</p>` +
         `<div class="board">` +
         `<div class="t0${won === 0 ? " won" : ""}"><span>${TEAMS[0]}</span><b>${total(0, "kills")}</b><small>${short(total(0, "nw"))} souls</small>${won === 0 ? "<em>Victory</em>" : ""}</div>` +
         `<div class="mid"><b>${mmss(dur)}</b>${avg ? `${rankImg(avg)}<small>${esc(rankName(avg))} average</small>` : ""}</div>` +

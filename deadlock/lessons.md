@@ -50,6 +50,8 @@ history.md and one short rule here.
 
 - `route` hangs every page but the home on the wall (`pageSheet`). Views return their
   plain HTML; don't wrap them again or add a second way back.
+- Live evidence on the case wall goes through `late()`: the wall never waits
+  for a fetch, and a failed fetch keeps the sheet's plain note.
 - Each case-wall sheet gets the class `cw-<id>`: keep sheet ids apart from
   the wall's own `cw-` classes (a sheet called "case" caught `.cw-case`).
 - Search `deadlock.css` for a class name before using it. Shared names

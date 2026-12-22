@@ -37,7 +37,7 @@ const fail = (msg) => {
 
 // The case wall at desktop width: a drag moves it and opens nothing, the wheel zooms, a sheet opens
 // its page, and coming back lands on the same view.
-async function wallMoves(base) {
+async function wallMoves(base, matchId) {
 
     const tab = await browser.newPage({viewport: {width: 1440, height: 900}});
     await tab.route("**/*", (route) => /^https?:\/\/127\.0\.0\.1[:/]/.test(route.request().url()) ? route.continue() : route.abort());
@@ -61,6 +61,27 @@ async function wallMoves(base) {
     await tab.click(".cw-ctl [data-z=fit]");
     await tab.waitForTimeout(400);
     const before = await tf();
+    // the whole wall, to look at the strings' labels and the live notes together
+    await tab.locator(".cw-wall").screenshot({path: path.join(shots, "home-wall-1440.png")});
+    if(await tab.locator(".cw-sheet.cw-leaderboard .cw-ladder li").count() !== 5)
+        fail("case wall: the Leaderboard note did not fill in with the live top five");
+    // a label sits on open board, not on a sheet, and most strings keep theirs
+    const shown = await tab.locator(".cw-label:not([hidden])").count();
+    if(shown < 5)
+        fail(`case wall: only ${shown} strings kept a label on open board`);
+    const covered = await tab.evaluate(() => [...document.querySelectorAll(".cw-label:not([hidden])")].filter((l) => {
+
+        const a = l.getBoundingClientRect();
+        return [...document.querySelectorAll(".cw-sheet")].some((sh) => {
+
+            const b = sh.getBoundingClientRect();
+            return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+        });
+
+    }).map((l) => l.textContent));
+    if(covered.length)
+        fail(`case wall: string labels over a sheet: ${covered.join(", ")}`);
     await tab.click(".cw-sheet.cw-board > header");
     await tab.waitForTimeout(700);
     if(await tab.evaluate(() => location.hash) !== "#/board")
@@ -85,6 +106,16 @@ async function wallMoves(base) {
     await tab.waitForSelector(".cw-wall[data-live]");
     if(await tab.evaluate(() => location.hash) !== "#/")
         fail("case wall: the pin on a page does not lead back to the wall");
+    // a match opened goes on the wall as an open case, and its link leads back to it
+    await tab.goto(base + `#/match/${matchId}`);
+    await tab.waitForSelector("header.dl-matchhead[data-case]", {timeout: 30000});
+    await tab.goto(base + "#/");
+    await tab.waitForSelector(".cw-wall[data-live]");
+    if(!await tab.locator(`.cw-sheet.cw-recent a[href="#/match/${matchId}"]`).count())
+        fail("case wall: an opened match is not on the Open cases sheet");
+    await tab.click(".cw-ctl [data-z=fit]");
+    await tab.waitForTimeout(400);
+    await tab.locator(".cw-wall").screenshot({path: path.join(shots, "home-wall-cases-1440.png")});
     await tab.close();
 
 }
@@ -365,7 +396,7 @@ try {
 
     }
     if(chosen.some(([name]) => name === "home"))
-        await wallMoves(base);
+        await wallMoves(base, matchId);
     console.log(`deadlock browser: ${failed ? failed + " problems" : "ok"} (${chosen.length} pages x ${WIDTHS.length} widths, pictures in ${shots})`);
 
 }

@@ -11391,6 +11391,238 @@ svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dash
 }
 
 
+/* a pencilled word on a scrap of paper taped over a string: what joins the two sheets */
+.cw-label {
+
+    position:absolute;
+    left:calc(var(--x) * 1px);
+    top:calc(var(--y) * 1px);
+    transform:translate(-50%, -50%) rotate(var(--r));
+    padding:3px 9px 2px;
+    background:#d6d0c2;
+    color:#2a2825;
+    font:19px/1.2 "Segoe Print", "Bradley Hand", "Marker Felt", "Chalkboard SE", "Comic Neue", cursive;
+    white-space:nowrap;
+    box-shadow:2px 3px 0 rgba(0, 0, 0, 0.55);
+    pointer-events:none;
+
+}
+
+
+.cw-label::before {
+
+    content:"";
+    position:absolute;
+    left:calc(50% - 14px);
+    top:-6px;
+    width:28px;
+    height:10px;
+    background:rgba(214, 208, 194, 0.55);
+    transform:rotate(-4deg);
+
+}
+
+
+/* the live top of the ladder, pencilled on the Leaderboard note */
+.cw-ladder,
+.cw-cases {
+
+    margin:0;
+    padding:0;
+    list-style:none;
+    display:grid;
+    gap:4px;
+    font:14px/1.3 var(--mono);
+    color:#2a2825;
+
+}
+
+
+.cw-ladder li {
+
+    display:grid;
+    grid-template-columns:28px minmax(0, 1fr) auto;
+    align-items:center;
+    gap:8px;
+    padding-bottom:3px;
+    border-bottom:1px solid rgba(0, 0, 0, 0.14);
+
+}
+
+
+.cw-ladder .rk {
+
+    font:700 15px/1 var(--serif);
+    color:#111;
+
+}
+
+
+.cw-ladder a,
+.cw-ladder .nm {
+
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    color:#1b1a18;
+
+}
+
+
+.cw-ladder .hico img {
+
+    width:24px;
+    height:24px;
+
+}
+
+
+.cw-cases li {
+
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) auto;
+    align-items:baseline;
+    gap:8px;
+
+}
+
+
+.cw-cases a {
+
+    min-width:0;
+    color:#1b1a18;
+    overflow-wrap:anywhere;
+
+}
+
+
+.cw-cases a span {
+
+    margin-right:8px;
+    padding:1px 5px 0;
+    border:1.5px solid var(--stamp);
+    color:var(--stamp);
+    font:700 11px/1.2 var(--mono);
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+
+}
+
+
+.cw-cases small {
+
+    color:#5a564e;
+    font-size:12px;
+
+}
+
+
+/* the line-up: every hero as a mugshot against a height chart, a plate with place and win rate */
+.cw-mugs {
+
+    margin:0;
+    padding:10px 6px 0;
+    list-style:none;
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(84px, 1fr));
+    gap:14px 10px;
+    background:repeating-linear-gradient(180deg, transparent 0 21px, rgba(201, 204, 209, 0.09) 21px 22px);
+
+}
+
+
+.cw-mugs a {
+
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:4px;
+    color:var(--accent2);
+    text-decoration:none;
+
+}
+
+
+.cw-mugs .mug {
+
+    width:100%;
+    aspect-ratio:1;
+    background:#0b0c0d;
+    border:1px solid #2c2f35;
+    overflow:hidden;
+
+}
+
+
+.cw-mugs .mug img {
+
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    object-position:50% 15%;
+    filter:grayscale(0.85) contrast(1.1);
+    transition:filter 0.2s;
+
+}
+
+
+.cw-mugs a:hover .mug img,
+.cw-mugs a:focus-visible .mug img {
+
+    filter:none;
+
+}
+
+
+.cw-mugs b {
+
+    max-width:100%;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    font:700 12px/1.2 var(--mono);
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+
+}
+
+
+.cw-mugs .plate {
+
+    display:flex;
+    gap:6px;
+    align-items:baseline;
+    padding:2px 6px 1px;
+    background:#0b0c0d;
+    border:1px solid #3a3d44;
+    font:13px/1.2 var(--mono);
+
+}
+
+
+.cw-mugs .plate small {
+
+    color:var(--dim);
+    font-size:11px;
+
+}
+
+
+.cw-late.in {
+
+    animation:cw-ink 0.4s ease-out;
+
+}
+
+
+@keyframes cw-ink {
+
+    from { opacity:0; }
+
+}
+
+
 .cw-ctl {
 
     position:absolute;
@@ -11428,6 +11660,7 @@ svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dash
 
 /* leaving through a sheet: the others and the string fall back while the view dives into it */
 .cw-wall.dive .cw-sheet,
+.cw-wall.dive .cw-label,
 .cw-wall.dive .cw-strings {
 
     transition:opacity 0.3s;
@@ -11436,6 +11669,7 @@ svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dash
 
 
 .cw-wall.dive .cw-sheet:not(.chosen),
+.cw-wall.dive .cw-label,
 .cw-wall.dive .cw-strings {
 
     opacity:0.2;
@@ -11475,6 +11709,7 @@ svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dash
 
 
     .cw-strings,
+    .cw-label,
     .cw-ctl {
 
         display:none;
@@ -11498,6 +11733,45 @@ svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dash
 
         left:-25px;
         top:16px;
+
+    }
+
+
+    .cw-sheet > header {
+
+        flex-wrap:wrap;
+
+    }
+
+
+    .cw-mugs {
+
+        grid-template-columns:repeat(auto-fill, minmax(62px, 1fr));
+        gap:10px 6px;
+        padding:6px 0 0;
+
+    }
+
+
+    .cw-mugs b {
+
+        font-size:10px;
+
+    }
+
+
+    .cw-mugs .plate {
+
+        padding:1px 3px 0;
+        gap:3px;
+        font-size:11px;
+
+    }
+
+
+    .cw-mugs .plate small {
+
+        display:none;
 
     }
 

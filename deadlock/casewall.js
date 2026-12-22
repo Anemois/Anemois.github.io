@@ -8,10 +8,16 @@ import { esc } from "./ui.js";
 
 
 // the world, in board pixels
-export const WALL = { W: 1760, H: 1240 };
+export const WALL = { W: 1760, H: 1680 };
 
-// sheets that string joins besides the spokes from the case file (each pair by id)
-const THREADS = [["meta", "tiers"], ["items", "pro"], ["pro", "matches"], ["matches", "board"], ["players", "tiers"], ["patches", "leaderboard"]];
+// sheets that string joins besides the spokes from the case file: [from, to, what the string says,
+// where along it the label would rather sit (0 at the first pin, 1 at the second)]; no words where
+// the sheets leave no open board between them
+const THREADS = [
+    ["meta", "tiers", "same patch", 0.5], ["items", "pro"], ["pro", "matches", "played in", 0.55],
+    ["matches", "board", "replay it", 0.6], ["players", "tiers", "who plays them", 0.62], ["patches", "leaderboard", "since then", 0.5],
+    ["recent", "players", "back on", 0.5], ["tiers", "lineup", "the usual suspects", 0.5],
+];
 
 const MIN_S = 0.3;
 const MAX_S = 1.6;
@@ -30,11 +36,34 @@ export function caseWall(sheets) {
     const pairs = [...sheets.slice(1).map((s) => [hub.id, s.id]), ...THREADS.filter(([a, b]) => at[a] && at[b])];
 
     // string sags a little under its own weight
-    const strings = pairs.map(([a, b]) => {
+    const curve = (a, b) => {
 
         const p = pin(at[a]), q = pin(at[b]);
         const sag = Math.min(70, Math.hypot(q.x - p.x, q.y - p.y) * 0.08);
-        return `<path d="M${p.x} ${p.y} Q${(p.x + q.x) / 2} ${(p.y + q.y) / 2 + sag} ${q.x} ${q.y}"/>`;
+        return { p, q, c: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 + sag } };
+
+    };
+    const strings = pairs.map(([a, b]) => {
+
+        const { p, q, c } = curve(a, b);
+        return `<path d="M${p.x} ${p.y} Q${c.x} ${c.y} ${q.x} ${q.y}"/>`;
+
+    }).join("");
+    // a word in pencil on a scrap taped over the string, turned with it but never past readable
+    const labels = pairs.filter((pr) => pr[2]).map(([a, b, text, t = 0.5]) => {
+
+        const { p, q, c } = curve(a, b);
+        const u = 1 - t;
+        const lx = u * u * p.x + 2 * u * t * c.x + t * t * q.x;
+        const ly = u * u * p.y + 2 * u * t * c.y + t * t * q.y;
+        let deg = Math.atan2(2 * u * (c.y - p.y) + 2 * t * (q.y - c.y), 2 * u * (c.x - p.x) + 2 * t * (q.x - c.x)) * 180 / Math.PI;
+        if(deg > 90)
+            deg -= 180;
+        if(deg < -90)
+            deg += 180;
+        deg = Math.max(-24, Math.min(24, deg));
+        // the curve goes along, so the browser can slide the label to where the string is not behind a sheet
+        return `<span class="cw-label" style="--x:${lx.toFixed(0)};--y:${ly.toFixed(0)};--r:${deg.toFixed(1)}deg" data-curve="${[p.x, p.y, c.x, c.y, q.x, q.y].map((v) => v.toFixed(0)).join(" ")}" data-t="${t}">${esc(text)}</span>`;
 
     }).join("");
 
@@ -47,7 +76,7 @@ export function caseWall(sheets) {
     return `<div class="cw-wall" tabindex="0" role="region" aria-label="Case wall: every Deadlock page pinned to one board">` +
         `<div class="cw-world" style="--W:${WALL.W};--H:${WALL.H}">` +
         `<svg class="cw-strings" viewBox="0 0 ${WALL.W} ${WALL.H}" aria-hidden="true">${strings}</svg>` +
-        sheets.map(sheet).join("") +
+        sheets.map(sheet).join("") + labels +
         `</div>` +
         `<div class="cw-ctl"><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="fit" aria-label="Show the whole wall">▢</button></div>` +
         `</div>`;
@@ -79,8 +108,136 @@ export function pageSheet(html) {
 }
 
 
+// Evidence that arrives after the wall is drawn (a live fetch): the sheet shows `placeholder` until
+// `promise` gives its HTML, then mountCaseWall swaps it in. Failures keep the placeholder.
+const pending = new Map();
+let lateSeq = 0;
+export function late(promise, placeholder) {
+
+    const key = "l" + ++lateSeq;
+    pending.set(key, Promise.resolve(promise).catch(() => null));
+    return `<div class="cw-late" data-late="${key}">${placeholder}</div>`;
+
+}
+
+
+function fillLate(root, filled) {
+
+    for(const el of root.querySelectorAll("[data-late]")) {
+
+        const p = pending.get(el.dataset.late);
+        pending.delete(el.dataset.late);
+        p?.then((html) => {
+
+            if(html && el.isConnected) {
+
+                el.innerHTML = html;
+                el.classList.add("in");
+                filled();
+
+            }
+
+        });
+
+    }
+    pending.clear();
+
+}
+
+
+// Slide each string's label along its string to the free spot nearest where it was meant to sit:
+// off every sheet and every other label. A label with no free spot stays hidden.
+function placeLabels(world) {
+
+    const boxes = [...world.querySelectorAll(".cw-sheet")].map((el) => ({ l: el.offsetLeft - 8, t: el.offsetTop - 8, r: el.offsetLeft + el.offsetWidth + 8, b: el.offsetTop + el.offsetHeight + 8 }));
+    const hit = (a) => boxes.some((b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t);
+    for(const el of world.querySelectorAll(".cw-label[data-curve]")) {
+
+        const [px, py, cx, cy, qx, qy] = el.dataset.curve.split(" ").map(Number);
+        const want = Number(el.dataset.t) || 0.5;
+        el.hidden = false; // measured as shown
+        const w = el.offsetWidth, h = el.offsetHeight;
+        const steps = Array.from({ length: 47 }, (_, i) => 0.04 + i * 0.02).sort((a, b) => Math.abs(a - want) - Math.abs(b - want));
+        let spot = null;
+        for(const t of steps) {
+
+            const u = 1 - t;
+            const x = u * u * px + 2 * u * t * cx + t * t * qx;
+            const y = u * u * py + 2 * u * t * cy + t * t * qy;
+            let deg = Math.atan2(2 * u * (cy - py) + 2 * t * (qy - cy), 2 * u * (cx - px) + 2 * t * (qx - cx)) * 180 / Math.PI;
+            deg = Math.max(-24, Math.min(24, deg > 90 ? deg - 180 : deg < -90 ? deg + 180 : deg));
+            // the turned label's bounding box
+            const k = Math.abs(Math.cos(deg * Math.PI / 180)), m = Math.abs(Math.sin(deg * Math.PI / 180));
+            const bw = w * k + h * m, bh = w * m + h * k;
+            const a = { l: x - bw / 2, t: y - bh / 2, r: x + bw / 2, b: y + bh / 2 };
+            if(!hit(a)) {
+
+                spot = { x, y, deg, a };
+                break;
+
+            }
+
+        }
+        el.hidden = !spot;
+        if(spot) {
+
+            el.style.setProperty("--x", spot.x.toFixed(0));
+            el.style.setProperty("--y", spot.y.toFixed(0));
+            el.style.setProperty("--r", spot.deg.toFixed(1) + "deg");
+            boxes.push(spot.a);
+
+        }
+
+    }
+
+}
+
+
+// The matches and players a visitor opened lately (newest first), kept in this browser only, for
+// the wall's "Open cases" sheet.
+const RECENT_KEY = "dl-recent-cases";
+const RECENT_MAX = 4;
+export function recentCases() {
+
+    try {
+
+        const list = JSON.parse(globalThis.localStorage?.getItem(RECENT_KEY) || "[]");
+        return Array.isArray(list) ? list.filter((c) => c && /^(match|player)\/[\w-]+$/.test(c.path) && c.title) : [];
+
+    }
+    catch {
+
+        return [];
+
+    }
+
+}
+
+
+// a match or player page just drawn: put it at the top of the open cases
+export function noteCase(path, title) {
+
+    if(!/^(match|player)\/[\w-]+$/.test(path) || !title)
+        return;
+    const list = [{ path, title: String(title).slice(0, 80), t: Date.now() }, ...recentCases().filter((c) => c.path !== path)].slice(0, RECENT_MAX);
+    try {
+
+        globalThis.localStorage?.setItem(RECENT_KEY, JSON.stringify(list));
+
+    }
+    catch {}
+
+}
+
+
 // the tab a sheet or a page belongs to: "#/heroes" and "hero/lash" -> "heroes"
-const navOf = (to) => String(to || "").replace(/^#\/?/, "").split(/[/?]/)[0];
+const ONE = { hero: "heroes", item: "items", match: "matches", player: "players" };
+export const navOf = (to) => {
+
+    const first = String(to || "").replace(/^#\/?/, "").split(/[/?]/)[0];
+    return ONE[first] || first;
+
+};
 
 
 function stored(key) {
@@ -152,6 +309,8 @@ export function mountCaseWall(root) {
         return;
     wall.dataset.live = "1";
     const world = wall.querySelector(".cw-world");
+    placeLabels(world);
+    fillLate(root, () => placeLabels(world));
     const narrow = matchMedia("(max-width:760px)");
     let s = 1, x = 0, y = 0;
     let glide = false;
@@ -432,7 +591,12 @@ export function mountCaseWall(root) {
 
     });
 
-    narrow.addEventListener?.("change", () => fit(false));
+    narrow.addEventListener?.("change", () => {
+
+        placeLabels(world);
+        fit(false);
+
+    });
     const kept = stored(VIEW_KEY);
     if(kept && !narrow.matches && Math.abs(kept.w - box().width) < 40 && [kept.s, kept.x, kept.y].every(Number.isFinite)) {
 
@@ -452,8 +616,10 @@ export function mountCaseWall(root) {
         store(PAGE_KEY, null);
         if(!from?.nav)
             return;
-        const all = [...world.querySelectorAll(".cw-sheet[data-href]")].filter((el) => navOf(el.dataset.href) === from.nav);
-        const sh = all.find((el) => el.dataset.id === stored("dl-wall-last")) || all[0];
+        // the sheet it was left through, if it leads there (its own link or one inside it), else the tab's sheet
+        const leads = (el) => [el.dataset.href, ...[...el.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"))].some((h) => h && navOf(h) === from.nav);
+        const left = [...world.querySelectorAll(".cw-sheet")].find((el) => el.dataset.id === stored("dl-wall-last"));
+        const sh = (left && leads(left) ? left : null) || [...world.querySelectorAll(".cw-sheet[data-href]")].find((el) => navOf(el.dataset.href) === from.nav);
         if(!sh || calm())
             return;
         if(narrow.matches) {

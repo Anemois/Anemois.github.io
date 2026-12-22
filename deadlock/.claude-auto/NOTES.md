@@ -48,13 +48,18 @@ of the hour on the top open item of the roadmap, then small fixes.
    grows out of the sheet it was opened through and pulls back into it on
    the way back; (b) done in part, the desktop side menu is the wall's
    index (a tack per tab on one red string, the open tab a red pin, "Case
-   wall" in place of "Home"). Next, in order: (c) more evidence on the
-   wall: a top-of-ladder snapshot for Leaderboard (live fetch), the last
-   match a visitor opened, a hero photo strip; (d) handwritten labels on
-   the strings ("counters", "built by", "played on"); (e) sub-pages as
-   their own small sheets beside the page (a hero's matchups pinned next
-   to the hero page) only if it reads better than tabs, so try it on one
-   page first.
+   wall" in place of "Home"). Dec 22 18:47 UTC: (c) and (d) done. The
+   Leaderboard note fills in live with the top five of the visitor's region
+   (from their time zone, `homeRegion`, through `late()`); "Open cases"
+   lists the last matches and players opened in this browser (localStorage,
+   `noteCase` reads each page's `data-case`); "The line-up" is every hero as
+   a mugshot in win-rate order across the bottom (wall now 1760 x 1680);
+   pencilled scraps on the strings say what joins two sheets, slid along the
+   string to open board by `placeLabels` (hidden where there is none).
+   Next: (e) sub-pages as their own small sheets beside the page (a hero's
+   matchups pinned next to the hero page), only if it reads better than
+   tabs, so try it on one page first. Then the line-up could open a hero's
+   "file" sheet in place on the wall instead of leaving it.
 1. **Make the match review the headline.** Most mistake rules were retired as
    "just measures the losing team" (lessons.md). What's left is thin. Build
    the next generation from position data: rotations and objective presence
@@ -101,6 +106,18 @@ with typical-player metrics when that endpoint stops giving 504; Away
 Each entry: what the big piece was, what small fixes, what blocked, next.
 Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
 
+- **Dec 22 18:47 UTC.** Big piece: roadmap 0 (c) and (d), live evidence on
+  the wall. Leaderboard note: live top five of the visitor's region. Open
+  cases: the last matches and players opened, strung to Players. The
+  line-up: every hero as a mugshot by win rate, held against 50%. String
+  labels ("same patch", "played in", "replay it", "since then", "back on",
+  "the usual suspects"), placed off every sheet in the browser. Small:
+  `navOf` now maps "hero/x" to "heroes" (and item, match, player), so a page
+  opened from a link inside a sheet grows out of it and the way back finds
+  that sheet. browser.mjs saves the whole wall (`home-wall-1440.png`,
+  `home-wall-cases-1440.png`) and checks the ladder, labels and Open cases.
+  Next: roadmap 0 (e) on one page, or roadmap 1.
+
 - **Dec 22 17:46 UTC.** Big piece: roadmap 0 (a), the case wall behind
   every page. Each page is one big sheet pinned on a patch of the board,
   string off its pin to the view's corners, a "Case wall" pin back; it
@@ -130,8 +147,3 @@ Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
   death, unspent only from 20:00 (Possible); popup and lessons updated, study
   numbers in knowledge/match-data.md. real.mjs exits 1 on known data warnings
   (paths not timed from 0:00, lethal damage without group names), not on this.
-- **Dec 22 15:32 UTC (notes trim).** Merged main (the owner's own trim of
-  CLAUDE.md and lessons.md). Rewrote this file around the big picture and
-  roadmap. Before it, 16 hourly runs (Dec 22 00:11 to 14:46 UTC) built
-  builds, noir and the board, retired eight mistake rules and built
-  `study.mjs` with three study sets; their entries are in git history.

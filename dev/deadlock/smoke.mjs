@@ -178,6 +178,39 @@ try {
     expect(count(home, /class="cw-sheet/g) - 1 <= count(home, /<path d="M[\d.]+ [\d.]+ Q/g), "home: a sheet hangs on the wall without a string");
     expect(/<svg class="cw-map"[^>]*><path class="g1"/.test(home), "home: the board sheet has no map sketch");
     expect(!/style="[^"]*NaN/.test(home), "home: a sheet's position is not a number");
+    // the strings say what joins two sheets; the Leaderboard note fills in live with that region's top five
+    expect(count(home, /<span class="cw-label" style="--x:\d+;--y:\d+;--r:-?[\d.]+deg" data-curve="[\d -]+" data-t="[\d.]+">[a-z ]+<\/span>/g) >= 5, "home: the strings between sheets have no labels");
+    {
+
+        const hm = await import(pathToFileURL(path.join(site, "deadlock/home.js")));
+        const cw = await import(pathToFileURL(path.join(site, "deadlock/casewall.js")));
+        const zones = {"Asia/Taipei": "Asia", "America/Sao_Paulo": "SAmerica", "America/Argentina/Buenos_Aires": "SAmerica", "America/New_York": "NAmerica", "Australia/Sydney": "Oceania", "Pacific/Auckland": "Oceania", "Europe/Berlin": "Europe", "UTC": "Europe"};
+        for(const [z, want] of Object.entries(zones))
+            expect(hm.homeRegion(z) === want, `home: the time zone ${z} gives the ${hm.homeRegion(z)} ladder, not ${want}`);
+        // the line-up: every hero with a mugshot plate, best win rate first
+        const mugs = [...home.matchAll(/<span class="plate"><small>(\d+)<\/small><span class="(?:up|down|)">([\d.]+)%<\/span>/g)];
+        expect(mugs.length === Object.values(snap.assets.heroes).length || mugs.length >= 20, `home: the line-up has ${mugs.length} heroes`);
+        expect(mugs.every((m, i) => +m[1] === i + 1 && (!i || +mugs[i - 1][2] >= +m[2])), "home: the line-up is not in win-rate order");
+        expect(/data-late="l\d+"/.test(home), "home: the Leaderboard note does not wait for the live ladder");
+        const top = await hm.ladderTop(ctx, "Asia");
+        expect(count(top || "", /<li><span class="rk">/g) === 5 && /href="#\/player\/\d+"/.test(top), "home: the live top of the ladder has no five rows or player links");
+        // a link inside a sheet counts for its tab ("hero/x" is the heroes tab), so the page grows out of it
+        expect(cw.navOf("#/hero/lash") === "heroes" && cw.navOf("#/match/1?t=2") === "matches" && cw.navOf("#/") === "", "case wall: a sub-page link does not count for its tab");
+        // the matches and players opened lately hang on the wall as "Open cases", newest first
+        const kept = new Map();
+        globalThis.localStorage = {getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k)};
+        expect(!/cw-recent/.test((await page("#/")).html), "home: an Open cases sheet with nothing opened yet");
+        cw.noteCase("player/1049966963", "Some player, Eternus 2");
+        cw.noteCase("match/110000002", "Hidden King won 31 to 25, 35:12");
+        cw.noteCase("match/110000002", "Hidden King won 31 to 25, 35:12");
+        cw.noteCase("heroes", "not a case");
+        const withCases = (await page("#/")).html;
+        const cases = withCases.match(/<ol class="cw-cases">[^]*?<\/ol>/)?.[0] || "";
+        expect(count(cases, /<li>/g) === 2 && cases.indexOf("match/110000002") < cases.indexOf("player/1049966963"), "home: Open cases does not list the opened match and player once each, newest first");
+        expect(/class="cw-label"[^>]*>back on</.test(withCases), "home: Open cases is not strung to the Players sheet");
+        delete globalThis.localStorage;
+
+    }
 
     const heroes = (await page("#/heroes")).html;
     expect(count(heroes, /<tr[ >]/g) >= 30 && /<tr data-href="#\/hero\//.test(heroes) && /class="tier tier-/.test(heroes), "heroes: table has no rows or tiers");
@@ -233,6 +266,8 @@ try {
     // the match page is in tabs: Overview (decided, souls lead, scoreboard, lanes, objectives),
     // Mistakes, Time and Deaths (what killed them, where heroes died); each tab draws only its own cards
     const overview = (await page("#/match/" + matchId)).html;
+    // the match names itself for the wall's Open cases: who won, the kills, the length
+    expect(/<header class="dl-matchhead" data-case="(Hidden King|Archmother) won \d+ to \d+, \d+:\d\d">/.test(overview), "match: no case name for the wall's Open cases");
     const tabHtml = {};
     for(const k of ["mistakes", "time", "deaths"])
         tabHtml[k] = (await page(`#/match/${matchId}?tab=${k}`)).html;
@@ -1012,6 +1047,7 @@ try {
 
     }
     const one = (await page("#/player/1049966963?hero=1&result=win&range=20")).html;
+    expect(/<header class="dl-playerhead" data-case="[^"]+">/.test(one), "player: no case name for the wall's Open cases");
     expect(/of \d+ games scored/.test(one) && !/No games match/.test(one) || /No games match/.test(one), "player: filters break the page");
     // the mode dropdown: the three modes split all games between them, and brawl games are scored
     // against street brawl players (that call sends no badge range, which the API refuses)

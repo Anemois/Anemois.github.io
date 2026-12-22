@@ -200,7 +200,7 @@ export async function playerView(ctx, idText, q) {
     const p = P.profile;
     const badge = P.rank?.badge || 0;
     const last = P.history[0];
-    const head = `<header class="dl-playerhead">${img(p?.avatarfull || p?.avatarmedium, "", "avatar")}<div>` +
+    const head = `<header class="dl-playerhead" data-case="${esc(p?.personaname || "Account " + id)}${badge ? ", " + esc(rankName(badge)) : ""}">${img(p?.avatarfull || p?.avatarmedium, "", "avatar")}<div>` +
         `<p class="kicker">Player · ID ${id}${last ? ` · last match ${esc(day(last.start_time))}` : ""}</p><h1>${esc(p?.personaname || "Account " + id)}</h1>` +
         `<p class="rankline">${rankImg(badge)} ${esc(rankName(badge))}${p?.profileurl && /^https:\/\//.test(p.profileurl) ? ` · <a href="${esc(p.profileurl)}">Steam profile</a>` : ""}</p></div></header>`;
     const nav = tabs(TABS, tab, (k) => link({ tab: k }), "ptabs");
