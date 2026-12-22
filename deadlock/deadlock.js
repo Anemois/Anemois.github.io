@@ -14,6 +14,7 @@ import { matchesView, matchView } from "./matches.js";
 import { playersView, playerView } from "./player.js";
 import { leaderboardView } from "./leaderboard.js";
 import { patchesView } from "./patches.js";
+import { boardView, mountBoards } from "./board.js";
 
 
 // [address pattern, sidebar entry, view]
@@ -30,6 +31,7 @@ const ROUTES = [
     [/^player\/([^/]+)$/, "players", (c, m, q) => playerView(c, m[1], q)],
     [/^leaderboard$/, "leaderboard", (c, m, q) => leaderboardView(c, q)],
     [/^patches$/, "patches", (c, m, q) => patchesView(c, q)],
+    [/^board$/, "board", (c) => boardView(c)],
 ];
 
 
@@ -119,6 +121,7 @@ function boot() {
         if(r.out?.redirect)
             return location.replace(r.out.redirect);
         $("view").innerHTML = r.out;
+        mountBoards($("view"));
         $("view").classList.remove("loading");
         for(const a of document.querySelectorAll(".dl-side a[data-nav]"))
             a.classList.toggle("on", a.dataset.nav === r.nav);

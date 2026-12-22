@@ -10142,3 +10142,608 @@ svg.dmap text.dt {
     transform:rotate(-3deg);
 
 }
+
+
+/* ------------------------------------------------------------ the strategy board (board.js)
+   A case board: the map as a dark surveyor's sheet pinned on the desk, hero tokens as photo pins,
+   ink in silver, stamp red or the team colours. Shared by #/board and a match's Board tab. */
+
+.sb {
+
+    margin:0 0 16px;
+    padding:14px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-top-color:var(--brass);
+    box-shadow:6px 6px 0 rgba(0, 0, 0, 0.55);
+
+}
+
+
+.sb-tools {
+
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:8px 14px;
+    margin:0 0 12px;
+
+}
+
+
+.sb-group {
+
+    display:flex;
+    flex-wrap:wrap;
+    gap:4px;
+
+}
+
+
+.sb-tool,
+.sb-act,
+.sb-play {
+
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    min-height:34px;
+    padding:6px 11px;
+    background:var(--panel2);
+    border:1px solid var(--line);
+    color:var(--dim);
+    font:700 12px/1 var(--mono);
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    cursor:pointer;
+
+}
+
+
+.sb-tool i {
+
+    font-style:normal;
+    font-size:15px;
+    line-height:1;
+
+}
+
+
+.sb-tool:hover,
+.sb-act:hover,
+.sb-play:hover {
+
+    color:var(--text);
+    border-color:var(--accent);
+
+}
+
+
+.sb-tool.on {
+
+    background:var(--accent);
+    border-color:var(--accent);
+    color:#0c0d0f;
+
+}
+
+
+.sb-swatch {
+
+    width:30px;
+    height:30px;
+    padding:0;
+    border:2px solid var(--line);
+    border-radius:50%;
+    cursor:pointer;
+
+}
+
+
+.sb-swatch.on {
+
+    border-color:var(--text);
+    box-shadow:0 0 0 2px var(--panel), 0 0 0 4px var(--text);
+
+}
+
+
+.sb-swatch.ink-silver { background:var(--accent); }
+.sb-swatch.ink-red { background:var(--stamp); }
+.sb-swatch.ink-t0 { background:var(--t0); }
+.sb-swatch.ink-t1 { background:var(--t1); }
+
+
+.sb-stage {
+
+    position:relative;
+    max-width:760px;
+    margin:0 auto;
+    border:1px solid var(--line);
+    background:#0a0b0c;
+
+}
+
+
+/* a frame of corner ticks, like a print pinned on a board */
+.sb-stage::before,
+.sb-stage::after {
+
+    content:"";
+    position:absolute;
+    width:22px;
+    height:22px;
+    border:2px solid var(--accent);
+    pointer-events:none;
+
+}
+
+
+.sb-stage::before {
+
+    top:-5px;
+    left:-5px;
+    border-right:0;
+    border-bottom:0;
+
+}
+
+
+.sb-stage::after {
+
+    right:-5px;
+    bottom:-5px;
+    border-left:0;
+    border-top:0;
+
+}
+
+
+svg.sb-map {
+
+    display:block;
+    width:100%;
+    height:auto;
+    touch-action:none;
+    user-select:none;
+    -webkit-user-select:none;
+
+}
+
+
+.sb[data-tool="move"] svg.sb-map { cursor:default; }
+.sb[data-tool="pen"] svg.sb-map,
+.sb[data-tool="arrow"] svg.sb-map,
+.sb[data-tool="pin"] svg.sb-map { cursor:crosshair; }
+.sb[data-tool="erase"] svg.sb-map { cursor:cell; }
+
+
+svg.sb-map .bg { fill:#0c0d0f; }
+svg.sb-map .g1 { fill:#1a1c1f; }
+svg.sb-map .g2 { fill:#24272b; }
+svg.sb-map .g3 { fill:#30343a; }
+svg.sb-map .g4 { fill:#41464d; }
+
+
+svg.sb-map .sb-half {
+
+    stroke:var(--dim);
+    stroke-width:1.5;
+    stroke-dasharray:6 12;
+    opacity:0.45;
+
+}
+
+
+svg.sb-map .sb-side {
+
+    font:700 22px var(--mono);
+    letter-spacing:0.16em;
+    text-transform:uppercase;
+    opacity:0.85;
+
+}
+
+
+svg.sb-map .sb-side.s0 { fill:var(--t0); }
+svg.sb-map .sb-side.s1 { fill:var(--t1); }
+
+
+/* structures: filled in their team's colour while standing, hollow and crossed out once fallen */
+svg.sb-map .sb-obj {
+
+    stroke:#07080a;
+    stroke-width:3;
+
+}
+
+
+svg.sb-map .sb-obj.o0 { fill:var(--t0); }
+svg.sb-map .sb-obj.o1 { fill:var(--t1); }
+
+
+svg.sb-map .sb-obj .x {
+
+    display:none;
+    stroke:var(--stamp);
+    stroke-width:4;
+    stroke-linecap:round;
+
+}
+
+
+svg.sb-map .sb-obj.down { fill:none; }
+svg.sb-map .sb-obj.down.o0 > :not(.x):not(title) { stroke:rgba(233, 165, 64, 0.55); }
+svg.sb-map .sb-obj.down.o1 > :not(.x):not(title) { stroke:rgba(109, 152, 242, 0.55); }
+svg.sb-map .sb-obj.down .x { display:inline; }
+
+
+svg.sb-map .sb-boss circle {
+
+    fill:none;
+    stroke:var(--accent);
+    stroke-width:3;
+    stroke-dasharray:4 5;
+
+}
+
+
+svg.sb-map .sb-boss circle.in {
+
+    fill:var(--accent);
+    stroke:none;
+
+}
+
+
+/* hero tokens: a photo in a team ring; the dead fade and show their respawn countdown */
+svg.sb-map .sb-tok { cursor:grab; }
+svg.sb-map .sb-tok.held { cursor:grabbing; }
+svg.sb-map .sb-tok .hit { fill:transparent; }
+
+
+svg.sb-map .sb-tok .ring {
+
+    fill:#16181b;
+    stroke-width:5;
+    filter:drop-shadow(3px 4px 0 rgba(0, 0, 0, 0.7));
+
+}
+
+
+svg.sb-map .sb-tok .ini {
+
+    fill:var(--text);
+    font:700 20px var(--mono);
+    text-anchor:middle;
+    pointer-events:none;
+
+}
+
+
+svg.sb-map .sb-tok.t0 .ring { stroke:var(--t0); }
+svg.sb-map .sb-tok.t1 .ring { stroke:var(--t1); }
+svg.sb-map .sb-tok.held .ring { stroke:var(--text); }
+
+
+svg.sb-map .sb-tok.dead image {
+
+    opacity:0.35;
+    filter:grayscale(1);
+
+}
+
+
+svg.sb-map .sb-tok.dead .ring {
+
+    stroke-dasharray:6 6;
+    fill:#0c0d0f;
+
+}
+
+
+svg.sb-map .sb-tok .cd {
+
+    fill:var(--stamp);
+    font:700 24px var(--mono);
+    text-anchor:middle;
+    paint-order:stroke;
+    stroke:#07080a;
+    stroke-width:5;
+
+}
+
+
+[data-tool]:not([data-tool="move"]) svg.sb-map .sb-tok { pointer-events:none; }
+
+
+/* ink */
+svg.sb-map .sb-line {
+
+    fill:none;
+    stroke-width:6;
+    stroke-linecap:round;
+    stroke-linejoin:round;
+
+}
+
+
+svg.sb-map .sb-pin circle {
+
+    fill:none;
+    stroke-width:4;
+
+}
+
+
+svg.sb-map .sb-pin path {
+
+    stroke-width:4;
+    stroke-linecap:round;
+
+}
+
+
+svg.sb-map .sb-pin .dot { stroke:none; }
+svg.sb-map .ink-silver { stroke:var(--accent); }
+svg.sb-map .ink-red { stroke:var(--stamp); }
+svg.sb-map .ink-t0 { stroke:var(--t0); }
+svg.sb-map .ink-t1 { stroke:var(--t1); }
+svg.sb-map marker.ink-silver path, svg.sb-map .sb-pin.ink-silver .dot { fill:var(--accent); }
+svg.sb-map marker.ink-red path, svg.sb-map .sb-pin.ink-red .dot { fill:var(--stamp); }
+svg.sb-map marker.ink-t0 path, svg.sb-map .sb-pin.ink-t0 .dot { fill:var(--t0); }
+svg.sb-map marker.ink-t1 path, svg.sb-map .sb-pin.ink-t1 .dot { fill:var(--t1); }
+
+
+/* the free board's hero pickers, one column per team */
+.sb-rosters {
+
+    display:grid;
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+    gap:12px;
+    max-width:760px;
+    margin:14px auto 0;
+
+}
+
+
+.sb-roster h4 {
+
+    margin:0 0 6px;
+    font:700 12px/1.2 var(--mono);
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+
+}
+
+
+.sb-roster.r0 h4 { color:var(--t0); }
+.sb-roster.r1 h4 { color:var(--t1); }
+
+
+.sb-roster select {
+
+    display:block;
+    width:100%;
+    min-width:0;
+    margin:0 0 4px;
+    padding:6px 8px;
+    background:var(--panel2);
+    border:1px solid var(--line);
+    border-left:3px solid var(--t0);
+    color:var(--text);
+    font:14px var(--mono);
+
+}
+
+
+.sb-roster.r1 select { border-left-color:var(--t1); }
+
+
+/* the match timeline: a play button, the time scrubber with its marks, the clock */
+.sb-time {
+
+    display:flex;
+    align-items:center;
+    gap:12px;
+    max-width:760px;
+    margin:0 auto 8px;
+
+}
+
+
+.sb-play {
+
+    flex:none;
+    justify-content:center;
+    width:40px;
+    height:40px;
+    padding:0;
+
+}
+
+
+.sb-play i {
+
+    font-style:normal;
+    font-size:14px;
+
+}
+
+
+.sb-play.on {
+
+    background:var(--stamp);
+    border-color:var(--stamp);
+    color:var(--text);
+
+}
+
+
+.sb-track {
+
+    position:relative;
+    flex:1 1 auto;
+    min-width:0;
+    padding:0 0 18px;
+
+}
+
+
+.sb-track input {
+
+    display:block;
+    width:100%;
+    margin:6px 0 0;
+    accent-color:var(--accent);
+
+}
+
+
+.sb-ticks {
+
+    position:relative;
+    height:14px;
+    margin:2px 9px 0;
+    border-top:1px solid var(--line);
+
+}
+
+
+.sb-ticks i {
+
+    position:absolute;
+    top:0;
+    width:2px;
+    margin-left:-1px;
+
+}
+
+
+.sb-ticks .k { height:6px; }
+.sb-ticks .k0 { background:var(--t0); }
+.sb-ticks .k1 { top:7px; background:var(--t1); }
+.sb-ticks .o { height:14px; width:3px; opacity:0.95; }
+.sb-ticks .o0 { background:var(--t0); }
+.sb-ticks .o1 { background:var(--t1); }
+.sb-ticks .m { height:14px; width:4px; background:var(--accent); }
+
+
+.sb-mins {
+
+    position:absolute;
+    right:9px;
+    bottom:0;
+    left:9px;
+    height:14px;
+
+}
+
+
+.sb-mins span {
+
+    position:absolute;
+    transform:translateX(-50%);
+    color:var(--dim);
+    font:11px/14px var(--mono);
+
+}
+
+
+.sb-clock {
+
+    flex:none;
+    min-width:58px;
+    color:var(--text);
+    font:700 20px/1 var(--mono);
+    text-align:right;
+
+}
+
+
+.sb-read {
+
+    display:flex;
+    flex-wrap:wrap;
+    align-items:baseline;
+    justify-content:center;
+    gap:6px 18px;
+    max-width:760px;
+    margin:0 auto 10px;
+    color:var(--dim);
+    font:13px/1.3 var(--mono);
+
+}
+
+
+.sb-read b {
+
+    color:var(--text);
+    font-family:var(--display);
+    font-size:20px;
+
+}
+
+
+.sb-read .r0 b { color:var(--t0); }
+.sb-read .r1 b { color:var(--t1); }
+.sb-read .sb-bossread:empty,
+.sb-read .sb-lost:empty { display:none; }
+.sb-read .sb-bossread,
+.sb-read .sb-lost { flex-basis:100%; text-align:center; }
+.sb-read .sb-lost { color:var(--stamp); }
+
+
+.sb-steps {
+
+    display:flex;
+    flex:none;
+    gap:4px;
+
+}
+
+
+.sb-jump { width:34px; }
+
+
+@media (max-width:600px) {
+
+    .sb { padding:10px; }
+    .sb-tools { gap:6px; }
+    .sb-tool, .sb-act { padding:6px 8px; font-size:11px; }
+    .sb-tool { min-width:38px; justify-content:center; }
+    .sb-tool span { display:none; }
+    .sb-time { gap:8px; }
+    .sb-play { width:34px; height:36px; }
+    .sb-tool i { font-size:13px; }
+    .sb-swatch { width:28px; height:28px; }
+    .sb-clock { min-width:48px; font-size:16px; }
+    .sb-mins span.odd { display:none; }
+
+}
+
+
+/* the turning point's stretch, linked to the Board tab at that moment */
+.decided .turn-head a.to-board {
+
+    color:var(--text);
+    text-decoration:none;
+    border-bottom:1px dashed var(--accent);
+
+}
+
+
+.decided .turn-head a.to-board i {
+
+    margin-right:4px;
+    color:var(--stamp);
+    font-style:normal;
+
+}
+
+
+.decided .turn-head a.to-board:hover {
+
+    border-bottom-style:solid;
+
+}

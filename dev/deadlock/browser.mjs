@@ -209,6 +209,8 @@ try {
         "match-killed": {hash: "#/match/110000002?tab=deaths", shot: "section.killedby"},
         // the deaths map with a player picked and one stretch of the game chosen
         "match-map": {hash: `#/match/${matchId}?tab=deaths&p=${PLAYER}&dm=late`, shot: "section.deathmap"}, players: "#/players",
+        // the strategy board, and a match's Board tab at 15:00 (tokens on the timeline)
+        board: {hash: "#/board", shot: "section.sb"}, "match-board": {hash: `#/match/${matchId}?tab=board&t=900`, shot: "section.sb"},
         player: `#/player/${PLAYER}`, "player-heroes": `#/player/${PLAYER}?tab=heroes`, "player-performance": `#/player/${PLAYER}?tab=performance`,
         "player-laning": `#/player/${PLAYER}?tab=laning`, "player-analysis": `#/player/${PLAYER}?tab=analysis`, "player-economy": `#/player/${PLAYER}?tab=souls`, "player-builds": `#/player/${PLAYER}?tab=builds`,
         leaderboard: "#/leaderboard", patches: "#/patches",

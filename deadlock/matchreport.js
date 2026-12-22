@@ -31,7 +31,8 @@ function objNames(objs) {
 
 
 // What decided it: the winner's best stretch, what happened in it, and leads nobody used.
-export function decidedCard(A) {
+// boardAt(t), when given, links the turning point's stretch to the Board tab at that moment.
+export function decidedCard(A, boardAt = null) {
 
     const T = A.turn, won = A.won;
     let head;
@@ -49,7 +50,7 @@ export function decidedCard(A) {
         }[T.kind];
         head = `<div class="turn-head"><span class="ptag">Turning point ${sureTag(T.sure)}</span>` +
             `<h3><span class="t${won}">${esc(TEAMS[won])}</span> ${esc(what)}</h3>` +
-            `<p class="dl-dim">${mmss(T.from)} to ${mmss(T.to)}: ${T.before >= 0 ? "+" : "−"}${short(Math.abs(T.before))} became ${T.after >= 0 ? "+" : "−"}${short(Math.abs(T.after))}</p></div>`;
+            `<p class="dl-dim">${boardAt ? `<a class="to-board" href="${boardAt(fight ? fight.start - 5 : T.from)}" title="This stretch on the board"><i aria-hidden="true">⌖</i>${mmss(T.from)} to ${mmss(T.to)}</a>` : `${mmss(T.from)} to ${mmss(T.to)}`}: ${T.before >= 0 ? "+" : "−"}${short(Math.abs(T.before))} became ${T.after >= 0 ? "+" : "−"}${short(Math.abs(T.after))}</p></div>`;
 
     }
     else

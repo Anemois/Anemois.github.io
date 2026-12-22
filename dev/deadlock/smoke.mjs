@@ -207,6 +207,21 @@ try {
     expect(/Time from 10:00/.test(tabHtml.time) && !/Scoreboard|Costliest mistakes/.test(tabHtml.time), "match: the time tab is wrong");
     expect(/What killed them/.test(tabHtml.deaths) && /Where heroes died/.test(tabHtml.deaths) && !/Scoreboard|Costliest mistakes/.test(tabHtml.deaths), "match: the deaths tab is wrong");
     expect(/class="on" aria-current="true">Overview/.test((await page(`#/match/${matchId}?tab=nonsense`)).html), "match: an unknown tab does not fall back to the overview");
+    // the strategy board (#/board) and a match's Board tab: twelve hero tokens on the map built from real
+    // paths (mapdata.js), every structure drawn; the match board adds a timeline with kills and structures
+    const free = (await page("#/board")).html;
+    expect(count(free, /class="sb-tok t[01]"/g) === 12 && count(free, /<select data-tok=/g) === 12 && count(free, /class="sb-obj /g) >= 20 && /data-tool="pen"/.test(free),
+        "board: tokens, hero pickers, structures or tools missing");
+    expect(/href="#\/match\/\d+\?tab=board">Board</.test(overview), "match: no Board tab");
+    expect(/class="to-board" href="#\/match\/\d+\?tab=board&t=\d+"/.test(overview), "match: the turning point does not open the board at its moment");
+    const boardTab = (await page(`#/match/${matchId}?tab=board&t=600`)).html;
+    expect(count(boardTab, /class="sb-tok t[01]"/g) === 12 && /type="range" min="0" max="\d+"[^>]*value="600"/.test(boardTab) && /class="k k[01]"/.test(boardTab) && /class="o o[01]"/.test(boardTab) && !/Scoreboard/.test(boardTab),
+        "match: the Board tab lacks tokens, the timeline at ?t=, or its kill and structure marks");
+    const {MAP, toBoard} = await import(pathToFileURL(path.join(site, "deadlock/mapdata.js")));
+    expect(MAP.ground.length === MAP.rows && MAP.ground.every((r) => r.length === MAP.cols && /^[0-4]+$/.test(r)) && MAP.base[0].y > MAP.base[1].y,
+        "map data: ground rows are malformed, or team 0 does not spawn at the bottom");
+    const back = toBoard({x: MAP.frame.ox, y: 0});
+    expect(isFinite(back.x) && isFinite(back.y), "map data: toBoard gives no number");
     // the death map's stretch tabs stay on the Deaths tab and keep the player
     expect(/href="#\/match\/\d+\?tab=deaths&p=7&dm=late"/.test((await page(`#/match/${matchId}?tab=deaths&p=7`)).html), "match: the death map's stretches leave the Deaths tab");
     // the Souls tab: every hero's line, souls a minute by stretch with lobby places, a picker; with a

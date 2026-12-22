@@ -1,7 +1,8 @@
 // Match lists (#/matches) and one match's page (#/match/<id>).
 import { literal, RANK_GROUPS, itemTimeAt, orderTimesKept, rivalsOf, ORDER_DAYS } from "./core.js";
 import { BALANCE_PATCH } from "./guides.js";
-import { analyseMatch, econOf, lanesOf, matchBadge, timing, LANE_BIG, REJUV_FOR, awardsOf, mvpOf, ACCOLADE_BIG } from "./analysis.js";
+import { analyseMatch, econOf, lanesOf, matchBadge, timing, LANE_BIG, REJUV_FOR, awardsOf, mvpOf, ACCOLADE_BIG, pathsOf, respawnAt } from "./analysis.js";
+import { matchBoard } from "./board.js";
 import { distsByHero, isBrawl, matchScores, METRICS, verdict } from "./playerstats.js";
 import { decidedCard, mistakesCard, timeCard, killedCard, mapCard, econCards, lanesCard } from "./matchreport.js";
 import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat, help } from "./ui.js";
@@ -220,6 +221,7 @@ export async function matchView(ctx, idText, q = {}) {
         A?.time && { k: "time", label: "Time" },
         E && { k: "souls", label: "Souls" },
         deaths && { k: "deaths", label: "Deaths", n: players.reduce((n, p) => n + (p.deaths || 0), 0) },
+        A?.paths && { k: "board", label: "Board" },
     ].filter(Boolean);
     const tab = list.some((t) => t.k === q.tab) ? q.tab : "overview";
     const order = (hero, buys, shares) => (group && !brawl ? sameOrder(ctx, hero, buys, group, S.general, shares) : Promise.resolve([]));
@@ -240,7 +242,7 @@ export async function matchView(ctx, idText, q = {}) {
         }));
     const nav = list.length > 1 ? tabs(list, tab, (k) => link(k), "ptabs mtabs") : "";
     const body = {
-        overview: () => (A ? decidedCard(A) : "") +
+        overview: () => (A ? decidedCard(A, A.paths ? (t) => link("board", { t: Math.max(0, Math.round(t)) }) : null) : "") +
             card("Souls lead", soulsGraph(teams, mi, dur, A)) +
             scoreboard(ctx, teams, won, brawl ? "street brawl players" : group ? `${group.label || "same-rank"} players` : "players of all ranks", focus) +
             lanesCard(lanes, L, nameOf, focus) + objectivesCard(mi, A),
@@ -248,8 +250,24 @@ export async function matchView(ctx, idText, q = {}) {
         time: () => timeCard(A, L, nameOf, q.tu, (k) => link("time", { tu: k === "all" ? null : k })),
         souls: economy,
         deaths: () => deaths,
+        board: () => boardTab(ctx, mi, players, dur, id, q.t),
     }[tab];
     return head + nav + body();
+
+}
+
+
+// The Board tab: the strategy board with a timeline of every player's position (board.js).
+function boardTab(ctx, mi, players, dur, id, start) {
+
+    const people = players.map((p) => ({
+        player_slot: p.player_slot, team: p.team, hero_id: p.hero_id, name: p.name,
+        deaths: (p.death_details || []).filter((d) => d.game_time_s != null).map((d) => ({ t: d.game_time_s, dur: d.death_duration_s || respawnAt(d.game_time_s) })),
+    }));
+    const order = [0, 1].flatMap((t) => people.filter((p) => p.team === t).sort((a, b) => a.player_slot - b.player_slot));
+    const objectives = (mi.objectives || []).map((o) => ({ ...o, team: teamOf(o.team) }));
+    const bosses = (mi.mid_boss || []).map((b) => ({ destroyed_time_s: b.destroyed_time_s, team: teamOf(b.team_killed ?? b.team_claimed) }));
+    return matchBoard(ctx, { players: order, at: pathsOf(mi.match_paths, order), dur, objectives, bosses, matchId: id, start });
 
 }
 

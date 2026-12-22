@@ -39,7 +39,8 @@ Plan, in order (each run takes the next open part, keeps the site working, and t
    score dial's sunburst, tier plaques' double frames, callout medallions): restyle them as case-file pieces
    when touching those cards; full-page screenshots show the fixed grain/blinds only in the first screen
    (a Playwright full-page quirk, not the page).
-3. Strategy board tab (`#/board`): a top-down map (draw it from the match paths' walked ground, as the death map
+3. Strategy board: DONE first cut (Dec 22 11:46 run), see the run entry below and lessons.md "Strategy board".
+   Original plan, kept for reference: a top-down map (draw it from the match paths' walked ground, as the death map
    does, since there's no licensed map picture; or the wiki map if its licence allows), hero tokens to drag
    (pointer events, touch too), lanes/objectives drawn, arrows and markers, saved in the address or localStorage.
    Then the match page: a timeline scrubber that places every player at their path position at that second
@@ -52,6 +53,36 @@ None from transcripts yet (YouTube refused again on Dec 22 08:46). Earlier hours
 Leads not covered (no transcript reachable): Deathy pwr2WGHEKMA (3 pillars of macro), YwWdz1h97xc (mid
 game), YHc-NMmPjHg (14 timers), 5O2xp1Rc9cU (early game), tsq0e24Cfi0 (9 things); Paz 2nnVJR_gCqM;
 Skill Capped ZX2YFNL06s0; Lomein saOEq3zRRMk (Shiv).
+
+## 2026-12-22, run at 11:46 UTC (thread)
+
+Network: YouTube not tried (known block); no transcripts folder. Playwright via `/tmp/pw` (reinstalled).
+
+Done:
+- Main: the strategy board (part 3 of the major update). `#/board` (sidebar "Board") and the match page's Board
+  tab, both `board.js`. Map = `mapdata.js`, built by `dev/deadlock/mapbuild.mjs` from the 360 study matches
+  (sets A, B, C): walked ground 96x107 cells, spawns, 26 structures placed where heroes hitting them (EnemyNPC
+  combat, 2+ within 25 m) stood in the 4 s before each fell (22-95 matches each; lanes come out left / middle /
+  right for objective ids 1 / 3 / 4 on both teams, and the two halves mirror each other), Mid Boss at the centre
+  from 451 kills. Tools: move, pen, arrow, pin, erase (nearest mark within 2.5% of the width), undo, clear,
+  inks silver / red / team colours; free board saved in localStorage `dl-board-v1` with a hero picker per token.
+  Match board: scrubber (`?t=`), kill and structure marks under it, play 12x, jump to previous / next kill or
+  structure, dead heroes greyed at their death spot with respawn seconds (drawn under the living), fallen
+  structures crossed out, kills and alive per team, Mid Boss kills; heroes whose path can't be lined up show
+  "No position: X" instead of a guessed spot (seen on real match 158479056, slot 8). "To strategy board"
+  carries the moment and its ink to `#/board`. The turning point's stretch on Overview links to the board at
+  that moment. Token pictures fall back to initials.
+- Checked on a real match in Chromium (390 and 1440) through a throwaway server that answers the API with a
+  sample's metadata (/tmp script, not kept); drag, pen, arrow, pin, erase, reload and clear tested by script.
+- smoke: board checks (tokens, pickers, structures, tools, Board tab with `?t=`, marks, map data shape, the
+  turning point link); browser.mjs: `board` and `match-board` pages; 34 pages x 4 widths pass.
+
+Next:
+1. The board: keyboard moves for tokens (arrow keys on a focused token), and per-match ink kept when leaving
+   the tab; maybe ability/ult ranges are not in the data, so don't draw any.
+2. Builds part 1 leftovers (player page Builds tab, Pro page, ability order).
+3. Deco leftovers from part 2 (souls bar diamonds, score dial, tier plaques, callout medallions) as case-file pieces.
+4. Rebuild mapdata.js when Valve changes the map (compare a new study set's structure spots with the old).
 
 ## 2026-12-22, run at 10:46 UTC (thread)
 

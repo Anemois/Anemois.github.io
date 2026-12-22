@@ -59,6 +59,7 @@ or turns out wrong.
    on the match page "a timeline when clicked will show each players position and map state, and you can also
    do the strategy board things there on the spot", "i dont want AI summeries of the build, rather i want you to
    grab the build id and builds from pro or eternus players that have high win rate". Plan in NOTES.md (top).
+   Strategy board built Dec 22 (19:46 Taipei run): see "Strategy board" below.
 
 ## What they need (the standing requirements)
 
@@ -208,6 +209,20 @@ The Overview's "Lanes at 9:00" card (hour 21) lists each lane's heroes with soul
 Valve's possible count, denies and deaths at 9:00, so the lane opponents are each number's baseline,
 and each hero's first tier 3 item against its usual time at the match's rank; the side that reached
 tier 3 30 s or more sooner is named. No verdict there: the Mistakes tab judges lanes.
+
+## Strategy board (Dec 22)
+
+`#/board` (Board in the sidebar) and the match page's Board tab, both from `board.js`. The map is no picture and
+no hand-placed points: `mapdata.js` is built by `dev/deadlock/mapbuild.mjs` from 360 real ranked matches' paths
+(the walked ground; each team's spawn; each structure where the heroes hitting it stood as it fell, 22 to 95
+matches each; the Mid Boss the same way from 451 kills). Team 0 is at the bottom, as on the death map. Tools:
+move, pen, arrow, pin, erase (by distance, so thin lines are easy to hit), undo, clear, four inks (silver, stamp
+red, the two teams); the free board keeps heroes, places and ink in localStorage. The match board: a scrubber
+(`?t=` opens a moment) with kills and structures marked under it, play at 12x, jump to the previous or next kill
+or structure; each hero at their path position that second, the dead greyed at the spot they fell with their
+respawn seconds and drawn under the living, fallen structures crossed out, kills and heroes alive per team, Mid
+Boss kills so far. A hero whose path can't be lined up with their deaths gets "No position", never a guessed spot.
+"To strategy board" carries the moment and its ink to `#/board`. Rebuild the map after a map change.
 
 ## Checklist before handing over
 
