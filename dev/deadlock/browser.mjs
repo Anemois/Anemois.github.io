@@ -427,6 +427,8 @@ try {
         "match-economy": `#/match/${matchId}?tab=souls`, "match-econ-player": `#/match/${matchId}?tab=souls&p=${PLAYER}`,
         // a scoreboard row opened: build order, souls by source and the score's stat bars
         "match-row": {hash: `#/match/${matchId}`, click: "tr.prow"},
+        // the scoreboard alone: a table on a wide screen, a card per player on a phone
+        "match-scoreboard": {hash: `#/match/${matchId}`, shot: "section.scoreboard"},
         // a mistakes row opened: the first costed player of the fake match
         "match-mistakes": {hash: `#/match/${matchId}?tab=mistakes`, click: "details.mist > summary"},
         // "What decided it" alone, to look at its notes at each width
@@ -498,10 +500,32 @@ try {
             const o = await tab.evaluate(overflowReport);
             if(o.page > 1 || o.out.length)
                 fail(`${name} @${width}: ${o.page > 1 ? `page scrolls sideways by ${o.page}px; ` : ""}${o.out.join("; ")}`);
-            // a table row styled as something else (two components sharing a class name) breaks the table
-            const rows = await tab.evaluate(() => [...document.querySelectorAll("#view tr")].filter((tr) => !["table-row", "none"].includes(getComputedStyle(tr).display)).length);
+            // a table row styled as something else (two components sharing a class name) breaks the table;
+            // a table turned into cards on purpose (the scoreboard on a phone) is no longer drawn as a table
+            const rows = await tab.evaluate(() => [...document.querySelectorAll("#view tr")].filter((tr) => getComputedStyle(tr.closest("table")).display === "table" && !["table-row", "none"].includes(getComputedStyle(tr).display)).length);
             if(rows)
                 fail(`${name} @${width}: ${rows} table rows are not drawn as table rows`);
+            // every scoreboard number is on screen without scrolling the table (the score used to sit past a phone's edge)
+            if(width <= 560) {
+
+                const hidden = await tab.evaluate((w) => [...document.querySelectorAll("#view .dl-tbl.score tr.prow > td")].filter((td) => td.getBoundingClientRect().right > w + 1).length, width);
+                if(hidden)
+                    fail(`${name} @${width}: ${hidden} scoreboard cells sit past the screen's edge`);
+                // a wide table scrolled to its far end keeps its first column (the name) in view
+                const lost = await tab.evaluate(() => [...document.querySelectorAll("#view .dl-scroll")].filter((d) => d.scrollWidth > d.clientWidth + 4 && d.querySelector("tbody tr > td") && !d.querySelector(".pbuild-tbl")).filter((d) => {
+
+                    const was = d.scrollLeft;
+                    d.scrollLeft = d.scrollWidth;
+                    const cell = d.querySelector("tbody tr > td").getBoundingClientRect();
+                    const box = d.getBoundingClientRect();
+                    d.scrollLeft = was;
+                    return cell.left < box.left - 1;
+
+                }).length);
+                if(lost)
+                    fail(`${name} @${width}: ${lost} wide tables lose their first column when scrolled`);
+
+            }
             // a page's tab row stays on one line (a wrapped row reads as two rows of tabs)
             const wrapped = await tab.evaluate(() => [...document.querySelectorAll("#view nav.dl-tabs.ptabs")].filter((n) => new Set([...n.querySelectorAll("a")].map((a) => a.offsetTop)).size > 1).length);
             if(wrapped)

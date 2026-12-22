@@ -375,10 +375,14 @@ try {
     const kpTeams = kp.reduce((m, x) => m.set(x[2], (m.get(x[2]) || 0) + 1), new Map());
     expect(kp.length === 12 && [...kpTeams.values()].every((n) => n % 6 === 0) && kp.every((x) => +x[1] <= 100 && +x[3] <= 100), "match: kill share is missing or not per team");
     // and it is (kills + assists) / team kills, read back from each row's K / D / A
-    const kdas = [...overview.matchAll(/<td class="n kda"><span[^>]*>(\d+)<\/span> \/ <span[^>]*>\d+<\/span> \/ <span[^>]*>(\d+)<\/span>/g)].map((x) => [+x[1], +x[2]]);
+    const kdas = [...overview.matchAll(/<td class="n kda"[^>]*><span[^>]*>(\d+)<\/span> \/ <span[^>]*>\d+<\/span> \/ <span[^>]*>(\d+)<\/span>/g)].map((x) => [+x[1], +x[2]]);
     const teamKills = [0, 1].map((t) => kdas.slice(t * 6, t * 6 + 6).reduce((n, x) => n + x[0], 0));
     expect(kdas.length === 12 && kp.every((x, i) => +x[2] === teamKills[i < 6 ? 0 : 1] && Math.abs(+x[1] - Math.min(100, (100 * (kdas[i][0] + kdas[i][1])) / +x[2])) < 0.51), "match: kill share does not match the scoreboard");
-    expect(count(match, /<td class="n msc"><b class/g) === 12 && count(match, /★ 1st/g) === 1 && /class="mstats"/.test(match) && /typical /.test(match), "match: no score, lobby place or stat bars per player");
+    expect(count(match, /<td class="n msc"[^>]*><b class/g) === 12 && count(match, /★ 1st/g) === 1 && /class="mstats"/.test(match) && /typical /.test(match), "match: no score, lobby place or stat bars per player");
+    // on a phone the header row is hidden and each stat carries its own label: every cell of every row needs one
+    const sbRows = [...match.matchAll(/<tr class="prow[^"]*"[^>]*>([\s\S]*?)<\/tr>/g)].map((x) => x[1]);
+    const unlabelled = sbRows.filter((r) => (r.match(/<td class="(?!who)[^"]*"/g) || []).length !== (r.match(/<td class="(?!who)[^"]*" data-l="/g) || []).length);
+    expect(sbRows.length === 12 && !unlabelled.length, `match: ${unlabelled.length} scoreboard rows have a stat cell without a phone label`);
     expect(/data-pop="mscore"/.test(match), "match: the score has no explanation");
     // Valve's MVP picks by the names (the fake match gives three), and each opened row's accolades:
     // best tier first, nothing unearned or unknown, first blood without a number, an explanation

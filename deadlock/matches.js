@@ -406,7 +406,8 @@ function scoreboard(ctx, teams, won, against, focus = null) {
             p.kp = kills >= 5 ? { share: Math.min(1, ((p.kills || 0) + (p.assists || 0)) / kills), kills, mates: median(team.filter((q) => q !== p).map((q) => Math.min(1, ((q.kills || 0) + (q.assists || 0)) / kills))) } : null;
 
     }
-    const v = (p, k, text) => `<td class="n${p[k] && p[k] === best[k] ? " best" : ""}">${text}</td>`;
+    // data-l names the column for the phone layout, where the header row is hidden
+    const v = (p, k, text, l) => `<td class="n${p[k] && p[k] === best[k] ? " best" : ""}" data-l="${l}">${text}</td>`;
     const rows = (t) => teams[t].map((p, i) => {
 
         const key = `p${t}${i}`;
@@ -416,10 +417,10 @@ function scoreboard(ctx, teams, won, against, focus = null) {
         return `<tr class="prow${mine ? " open me" : ""}" data-toggle="${key}" tabindex="0">` +
             `<td class="who"><div class="box">${L.heroIcon(p.hero_id)}<span class="lvl">${p.level || ""}</span><span class="nm"><span class="nmline">${p.account_id ? `<a href="${href("player/" + p.account_id)}">${esc(p.name || "Account " + p.account_id)}</a>` : "Bot"}${medal(p)}</span><small>${esc(L.H(p.hero_id).name)}${lane ? ` · <i class="lane l${p.assigned_lane}">${lane}</i>` : ""}${p.badge ? " · " + esc(rankName(p.badge)) : ""}${p.abandon_match_time_s ? ` · <b class="down">left at ${mmss(p.abandon_match_time_s)}</b>` : ""}</small></span></div></td>` +
             (scored ? scoreCell(p) : "") +
-            v(p, "net_worth", short(p.net_worth)) +
-            `<td class="n kda"><span class="${p.kills && p.kills === best.kills ? "best" : ""}">${p.kills || 0}</span> / <span class="${p.deaths === minDeaths ? "best" : ""}">${p.deaths || 0}</span> / <span class="${p.assists && p.assists === best.assists ? "best" : ""}">${p.assists || 0}</span></td>` +
-            v(p, "dmg", short(p.dmg)) + v(p, "obj", short(p.obj)) + v(p, "heal", short(p.heal)) + v(p, "lh", `${p.lh} / ${p.dn}`) +
-            `<td class="its">${items}</td></tr>` +
+            v(p, "net_worth", short(p.net_worth), "Souls") +
+            `<td class="n kda" data-l="K / D / A"><span class="${p.kills && p.kills === best.kills ? "best" : ""}">${p.kills || 0}</span> / <span class="${p.deaths === minDeaths ? "best" : ""}">${p.deaths || 0}</span> / <span class="${p.assists && p.assists === best.assists ? "best" : ""}">${p.assists || 0}</span></td>` +
+            v(p, "dmg", short(p.dmg), "Hero dmg") + v(p, "obj", short(p.obj), "Obj dmg") + v(p, "heal", short(p.heal), "Healing") + v(p, "lh", `${p.lh} / ${p.dn}`, "LH / DN") +
+            `<td class="its" data-l="Items">${items}</td></tr>` +
             `<tr class="pdetail" data-for="${key}"${mine ? "" : " hidden"}><td colspan="${scored ? 9 : 8}">${playerDetail(ctx, p, against)}</td></tr>`;
 
     }).join("");
@@ -445,9 +446,9 @@ function scoreCell(p) {
 
     const s = p.sc?.score;
     if(s == null)
-        return `<td class="n msc">–</td>`;
+        return `<td class="n msc" data-l="Score">–</td>`;
     const pl = p.sc.place;
-    return `<td class="n msc"><b class="${grade(s)}" title="${esc(verdict(s))}">${Math.round(s)}</b><small${pl === 1 ? ` class="first"` : ""}>${pl === 1 ? "★ 1st" : ordinal(pl)}</small></td>`;
+    return `<td class="n msc" data-l="Score"><b class="${grade(s)}" title="${esc(verdict(s))}">${Math.round(s)}</b><small${pl === 1 ? ` class="first"` : ""}>${pl === 1 ? "★ 1st" : ordinal(pl)}</small></td>`;
 
 }
 

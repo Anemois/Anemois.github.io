@@ -12324,3 +12324,144 @@ svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dash
     }
 
 }
+
+
+/* match scoreboard on a phone: nine columns don't fit 390 px, and the score, the column that
+   matters most, ended up past the edge. Each player becomes a card instead: name and hero across
+   the top, the stats four to a row with their own small labels (data-l), the items under them */
+@media (max-width: 560px) {
+
+    .dl-tbl.score thead {
+
+        display:none;
+
+    }
+
+
+    .dl-tbl.score,
+    .dl-tbl.score tbody,
+    .dl-tbl.score tr.pdetail,
+    .dl-tbl.score tr.pdetail > td {
+
+        display:block;
+        width:100%;
+        box-sizing:border-box;
+
+    }
+
+
+    .dl-tbl.score tr.pdetail[hidden] {
+
+        display:none;
+
+    }
+
+
+    .dl-tbl.score tr.prow {
+
+        display:grid;
+        grid-template-columns:repeat(4, minmax(0, 1fr));
+        gap:8px 10px;
+        padding:10px 8px;
+        border-bottom:1px solid var(--line, rgba(255, 255, 255, 0.08));
+
+    }
+
+
+    .dl-tbl.score tr.prow > td {
+
+        display:flex;
+        flex-wrap:wrap;
+        align-items:baseline;
+        column-gap:3px;
+        min-width:0;
+        padding:0;
+        border:0;
+        text-align:left;
+
+    }
+
+
+    .dl-tbl.score tr.prow > td.who,
+    .dl-tbl.score tr.prow > td.its {
+
+        grid-column:1 / -1;
+        min-width:0;
+
+    }
+
+
+    .dl-tbl.score tr.prow > td.who {
+
+        display:block;
+
+    }
+
+
+    /* the label goes first in the cell; ::before is taken by the best-in-match star */
+    .dl-tbl.score tr.prow > td[data-l]::after {
+
+        content:attr(data-l);
+        order:-1;
+        flex-basis:100%;
+        color:var(--dim);
+        font-size:10px;
+        font-weight:normal;
+        letter-spacing:0.08em;
+        text-transform:uppercase;
+        white-space:nowrap;
+
+    }
+
+
+    .dl-tbl.score td.msc b {
+
+        display:inline;
+
+    }
+
+
+    /* small enough that "★ 200 / 10" stays on one line in a quarter of the card */
+    .dl-tbl.score tr.prow > td.n {
+
+        font-size:13px;
+        white-space:nowrap;
+
+    }
+
+
+    .dl-tbl.score tr.pdetail .pd {
+
+        position:static;
+        width:auto;
+
+    }
+
+}
+
+
+/* every other wide table on a phone (heroes, items, pro matches, a player's games) scrolls
+   sideways inside its card; its first column (the name) stays pinned at the left edge,
+   so a row can still be read while the numbers scroll past it (a player's build table starts
+   with a row number, not a name, and is only a few pixels too wide, so it is left out) */
+@media (max-width: 560px) {
+
+    .dl-scroll > .dl-tbl:not(.score):not(.pbuild-tbl) tr > :first-child {
+
+        position:sticky;
+        left:0;
+        z-index:1;
+        background:var(--panel);
+        box-shadow:1px 0 0 var(--line);
+
+    }
+
+
+    /* the hero table's role tag pushed names onto three lines; the hero page says the role */
+    .dl-tbl.heroes td:first-child small {
+
+        display:none;
+
+    }
+
+}
