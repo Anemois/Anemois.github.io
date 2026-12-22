@@ -7,6 +7,7 @@ signal pause_pressed
 signal speed_pressed
 signal sound_pressed
 signal start_over
+signal start_pressed
 
 const Vane := preload("res://ui/vane.gd")
 const TowerCard := preload("res://ui/tower_card.gd")
@@ -28,6 +29,9 @@ var _tip := Style.label("", 17, Look.SOFT)
 var _banner := Style.label("", 46)
 var _under := Style.label("", 21, Look.SOFT)
 var _banner_left := 0.0
+var _banner_time := 3.0
+## Ends the longer break after a lost wave.
+var _start := Style.button("", 19)
 var _menu := PanelContainer.new()
 var _sure := false
 var _over := Style.button("Start over", 18)
@@ -67,6 +71,10 @@ func _ready() -> void:
 	_speed.pressed.connect(func() -> void: speed_pressed.emit())
 	_sound.pressed.connect(func() -> void: sound_pressed.emit())
 	add_child(_buttons)
+	_start.custom_minimum_size = Vector2(172, 68)
+	_start.pressed.connect(func() -> void: start_pressed.emit())
+	_start.hide()
+	add_child(_start)
 
 	bar.add_theme_constant_override("separation", 12)
 	for kind in Tuning.TOWER_ORDER:
@@ -97,22 +105,25 @@ func _ready() -> void:
 
 
 func _build_menu() -> void:
-	_menu.add_theme_stylebox_override("panel", Style.box(Color(Look.PANEL, 0.96), 20, Color(1, 1, 1, 0.16), 28))
+	_menu.add_theme_stylebox_override("panel", Style.box(Color(Look.PANEL, 0.96), 20, Color(1, 1, 1, 0.16), 16))
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 12)
-	var title := Style.label("Paused", 30)
+	var title := Style.label("Paused", 24)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rows.add_child(title)
-	var resume := Style.button("Go on  (Space)", 18)
-	resume.custom_minimum_size = Vector2(280, 48)
+	var plan := Style.label("You can still build,\nmove and upgrade.", 16, Look.SOFT)
+	plan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rows.add_child(plan)
+	var resume := Style.button("Go on  (Space)", 17)
+	resume.custom_minimum_size = Vector2(180, 46)
 	resume.pressed.connect(func() -> void: pause_pressed.emit())
 	rows.add_child(resume)
-	_over.custom_minimum_size = Vector2(280, 48)
+	_over.custom_minimum_size = Vector2(180, 46)
 	_over.pressed.connect(func() -> void:
 		if _sure:
 			start_over.emit()
 		_sure = not _sure
-		_over.text = "Sure? Everything is lost" if _sure else "Start over")
+		_over.text = "Lose everything?" if _sure else "Start over")
 	rows.add_child(_over)
 	_menu.add_child(rows)
 	_menu.hide()
@@ -140,14 +151,20 @@ func update(delta: float) -> void:
 		label.reset_size()
 		label.position = Vector2(roundf((screen.x - label.size.x) / 2.0), screen.y - 134)
 	_banner_left -= delta
-	var seen := clampf(minf(_banner_left * 1.6, (3.0 - _banner_left) * 5.0), 0.0, 1.0)
+	var seen := clampf(minf(_banner_left * 1.6, (_banner_time - _banner_left) * 5.0), 0.0, 1.0)
 	_banner.modulate.a = seen
 	_under.modulate.a = seen
 	_banner.size = Vector2(screen.x, 60)
 	_banner.position = Vector2(0, 92 - 10.0 * (1.0 - seen))
 	_under.size = Vector2(screen.x, 30)
 	_under.position = Vector2(0, 150)
-	_menu.position = ((screen - _menu.size) / 2.0).round()
+	_start.visible = battle.phase == Battle.Phase.BREAK and battle.tries > 0
+	if _start.visible:
+		_start.text = "Start now   %d" % ceili(battle.break_left)
+		# beside the cards: over the field it would hide the route's lowest bend
+		_start.position = Vector2(screen.x - _start.size.x - 14, screen.y - 84)
+	# over the harbour: the field stays free to plan on
+	_menu.position = Vector2(screen.x - _menu.size.x - 14, 74)
 
 	_gold_shown = lerpf(_gold_shown, battle.gold, 1.0 - exp(-delta * 9.0))
 	if absf(_gold_shown - battle.gold) < 0.6:
@@ -189,10 +206,11 @@ func gold_spot() -> Vector2:
 	return _stats.position + Vector2(134, 29)
 
 
-func banner(text: String, under: String) -> void:
+func banner(text: String, under: String, seconds := 3.0) -> void:
 	_banner.text = text
 	_under.text = under
-	_banner_left = 3.0
+	_banner_left = seconds
+	_banner_time = seconds
 
 
 func hint(text: String) -> void:

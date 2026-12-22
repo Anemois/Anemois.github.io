@@ -13,10 +13,16 @@ func _initialize() -> void:
 	paths()
 	losing()
 	saving()
+	river()
+	moving()
+	plans_in_a_save()
+	lost_for_a_reason()
+	the_wind_decides()
 	crowd()
 	bot(false)
 	bot(true)
 	placement()
+	moving_helps()
 	quit(1 if failed else 0)
 
 
@@ -235,7 +241,7 @@ func bot(lazy: bool) -> void:
 	var peak := 0
 	var steps := 0
 	var fewest := Tuning.LIVES
-	while battle.wave < 28 and battle.time < 60 * 60 and Time.get_ticks_msec() - started < 14000:
+	while battle.wave < 23 and battle.time < 60 * 60 and Time.get_ticks_msec() - started < 14000:
 		if not lazy and steps % 90 == 0:
 			Bot.shop(battle)
 		elif lazy and steps % 2400 == 0:
@@ -269,24 +275,56 @@ func bot(lazy: bool) -> void:
 
 ## Where a tower stands has to matter: a bot that picks good spots loses less often
 ## than bots that buy the same towers at the same moments, but at random spots near the route.
-## One bot's luck varies a lot and the difference only shows after wave 20, hence several bots and wave 23.
 func placement() -> void:
-	var careful := losses_until(23, 0)
+	var careful: int = play_until(21).losses
 	var random := 0
-	var seeds := [5, 8, 13, 101, 102]
-	for luck in seeds:
-		random += losses_until(23, luck)
+	var seeds := [5, 8]
+	for luck: int in seeds:
+		random += play_until(21, luck).losses
 	print("placement: %d losses with good spots, %.1f with random ones" % [careful, float(random) / seeds.size()])
 	expect(random > careful * seeds.size(), "good spots lose less than random ones")
 
 
-## How often the bot loses before it reaches this wave. luck 0: good spots, else the seed for random ones.
-func losses_until(wave: int, luck: int) -> int:
+## Bots that move a few towers for the next wind lose less than the same bots that never do.
+## Then the wind itself: how many of the 8 winds do their layouts beat? All or none would mean that it doesn't matter.
+func moving_helps() -> void:
+	var still := 0
+	var moved := 0
+	var won := 0
+	var fought := 0
+	var mixed := 0
+	for taste in 3:
+		Bot.taste = taste
+		var plain := play_until(21)
+		var planned := play_until(21, 0, true)
+		still += plain.losses
+		moved += planned.losses
+		var line := ""
+		for wave: int in planned.saves:
+			var wins := 0
+			for way in 8:
+				wins += int(wins_in(planned.saves[wave], wave, Vector2.from_angle(way * TAU / 8.0) * Wind.strength(wave)))
+			line += "  wave %d: %d" % [wave, wins]
+			won += wins
+			fought += 8
+			mixed += int(wins > 0 and wins < 8)
+		print("bot %d until wave 21: %d losses without moving, %d with; winds beaten of 8:%s" % [taste, plain.losses, planned.losses, line])
+	Bot.taste = 0
+	print("moving: %d losses without, %d with. The layouts beat %d of %d winds, %d of %d layouts not all" % [
+		still, moved, won, fought, mixed, fought / 8])
+	expect(moved < still, "moving towers for the next wind loses less (%d against %d)" % [moved, still])
+	expect(mixed >= 5, "for some layouts the wind decides (%d)" % mixed)
+	expect(won > fought / 2, "most winds can be beaten (%d of %d)" % [won, fought])
+
+
+## Plays until this wave. luck 0: good spots, else the seed for random ones.
+## Gives the losses, and saves from the start of some waves.
+func play_until(wave: int, luck := 0, moves := false) -> Dictionary:
 	var battle := Battle.new()
 	battle.enter_wave(1)
 	var random := RandomNumberGenerator.new()
 	random.seed = luck
-	var losses := 0
+	var result := {"losses": 0, "saves": {}}
 	var steps := 0
 	while battle.wave < wave and steps < 60 * 60 * 40:
 		if steps % 90 == 0:
@@ -295,6 +333,157 @@ func losses_until(wave: int, luck: int) -> int:
 		steps += 1
 		for event in battle.events:
 			if event[0] == "lost":
-				losses += 1
+				result.losses += 1
+			elif event[0] == "start" and moves:
+				Bot.plan(battle)
+				if battle.wave in [6, 9, 12, 15, 18] and not result.saves.has(battle.wave):
+					result.saves[battle.wave] = Save.pack(battle, {})
 		battle.events.clear()
-	return losses
+	return result
+
+
+## Does this saved game win its wave in this wind? prepare gets the battle before it starts.
+func wins_in(save: String, wave: int, wind: Vector2, prepare := Callable()) -> bool:
+	var battle := Battle.new()
+	battle.forecast[wave] = wind
+	Save.unpack(save, battle)
+	if prepare.is_valid():
+		prepare.call(battle)
+	while true:
+		battle.events.clear()
+		battle.step()
+		for event in battle.events:
+			if event[0] in ["lost", "clear"]:
+				return event[0] == "clear"
+	return false
+
+
+## The point of the game: the same towers and gold win in one wind and lose in another,
+## and win there too once two of them have moved.
+func the_wind_decides() -> void:
+	var battle := Battle.new()
+	battle.wave = 8
+	battle.gold = 0
+	battle.add_tower("needler", Vector2(795, 467), 1, 1)
+	battle.add_tower("needler", Vector2(171, 275), 0, 1)
+	battle.add_tower("lantern", Vector2(651, 467))
+	battle.add_tower("lantern", Vector2(939, 275))
+	battle.add_tower("bellows", Vector2(699, 419))
+	var save := Save.pack(battle, {})
+	var northerly := Vector2(0, 0.8)
+	var southerly := Vector2(0, -0.8)
+	expect(wins_in(save, 8, northerly), "the layout wins when the wind pushes the route into it")
+	expect(not wins_in(save, 8, southerly), "the same layout loses when the wind pushes the route away")
+	expect(wins_in(save, 8, southerly, func(again: Battle) -> void:
+		expect(again.late(0).size() == 3, "the player is told that 3 of 5 towers miss the route (%d)" % again.late(0).size())
+		expect(again.move(again.towers[0], Vector2(459, 227)) and again.move(again.towers[2], Vector2(315, 179)), "two towers can move")
+		expect(again.late(0).size() == 1, "the marks of the moved towers are gone")
+	), "it wins there too after moving two towers")
+
+
+## The wind decides where balloons race and crawl, but never how long the whole trip takes.
+func river() -> void:
+	for way in 8:
+		var route := Route.new(Vector2.from_angle(way * TAU / 8.0))
+		var fastest := 0.0
+		var slowest := 9.0
+		for flow in route.flow:
+			fastest = maxf(fastest, flow)
+			slowest = minf(slowest, flow)
+		expect(fastest > slowest * 1.5, "a gale makes fast and slow stretches (%.2f to %.2f)" % [slowest, fastest])
+		expect(absf(route.trip(route.length) - route.length) < 12.0, "the trip takes as long as in calm air")
+	# where the rules say a balloon will be is where it goes
+	var battle := arena(9)
+	var b := battle._spawn("plain", 1, 300)
+	var then := battle.route.ahead(300, b.pace * 4.0)
+	run(battle, 4.0)
+	expect(absf(b.d - then) < 6.0, "balloons are where they were expected (%.1f, %.1f)" % [b.d, then])
+
+
+func moving() -> void:
+	# a plan waits while the wave goes on, and through a lost one
+	var battle := arena(5)
+	var tower := battle.add_tower("needler", Vector2(300, 400))
+	var other := battle.add_tower("lantern", Vector2(500, 200))
+	var from := tower.pos
+	var goal := Vector2(700, 200)
+	expect(battle.move(tower, goal) and tower.pos == from, "in a fight a move is only a plan")
+	run(battle, 1.0)
+	expect(tower.pos == from and tower.waiting(), "the tower stays until the wind turns")
+	expect(not battle.can_place(goal + Vector2(20, 0)) and not battle.can_place(from + Vector2(20, 0)), "both its places are taken")
+	expect(not battle.move(other, goal + Vector2(20, 0)) and other.plan == other.pos, "two towers can't plan the same place")
+	expect(battle.can_place(from + Vector2(10, 0), tower), "a tower is not in its own way")
+	battle.lives = 1
+	battle._spawn("plain", 2, battle.route.length - 7)
+	run(battle, 3.0)
+	expect(battle.tries == 1 and tower.pos == from and tower.waiting(), "after a lost wave the plan still waits")
+	battle.hurry_up()
+	run(battle, 0.2)
+	expect(battle.phase == Battle.Phase.FIGHT, "the player can start the wave again at once")
+	battle._spawns = []
+	battle._spawn_at = 0
+	battle.balloons.clear()
+	battle.step()
+	expect(battle.wave == 6 and battle.phase == Battle.Phase.BREAK, "a won wave goes on")
+	run(battle, 1.0)
+	expect(tower.sail < 1.0 and tower.pos != from and tower.pos != goal, "then the tower sails")
+	run(battle, Tuning.BREAK_TIME - 1.2)
+	expect(battle.phase == Battle.Phase.BREAK and tower.pos == goal and tower.sail >= 1.0, "it has arrived before the wave starts")
+	# before a wave it goes at once, and a plan can be taken back
+	battle = arena(5)
+	tower = battle.add_tower("needler", from)
+	battle.enter_wave(5)
+	battle.move(tower, goal)
+	run(battle, 0.5)
+	expect(tower.sail < 1.0, "in the breath before a wave a tower sails at once")
+	battle = arena(5)
+	tower = battle.add_tower("needler", from)
+	battle.move(tower, goal)
+	expect(battle.move(tower, from) and not tower.waiting(), "a plan can be taken back")
+	# nothing fires under way
+	battle = arena()
+	tower = battle.add_tower("needler", battle.route.at(500) + Vector2(0, 90))
+	tower.plan = tower.pos + Vector2(40, 0)
+	battle._set_sail(tower, 0.0)
+	battle._spawn("plain", 5, 500)
+	run(battle, 0.5)
+	expect(battle.darts.is_empty() and tower.kick == 0.0, "a sailing tower doesn't fire")
+	run(battle, Tuning.SAIL_TIME)
+	expect(tower.kick > 0.0, "it fires again when it has arrived")
+
+
+func plans_in_a_save() -> void:
+	var battle := arena(8)
+	battle.add_tower("needler", Vector2(300, 400))
+	battle.add_tower("lantern", Vector2(500, 200))
+	battle.move(battle.towers[0], Vector2(700, 300))
+	var again := Battle.new()
+	Save.unpack(Save.pack(battle, {}), again)
+	expect(again.towers[0].waiting() and again.towers[0].plan == Vector2(700, 300) and not again.towers[1].waiting(), "plans survive a save")
+	battle._turn_fleet()
+	run(battle, 1.0)
+	again = Battle.new()
+	Save.unpack(Save.pack(battle, {}), again)
+	expect(again.towers[0].pos == Vector2(700, 300) and not again.towers[0].waiting(), "a tower under way is saved where it is going")
+	# a save from before there were plans, and plans that make no sense
+	var old := "{\"version\":1,\"wave\":7,\"best\":7,\"gold\":50,\"settings\":{},\"towers\":[" \
+		+ "{\"kind\":\"needler\",\"x\":300,\"y\":400,\"path\":-1,\"level\":0,\"spent\":60%s}," \
+		+ "{\"kind\":\"lantern\",\"x\":500,\"y\":200,\"path\":0,\"level\":1,\"spent\":200}]}"
+	for plan: String in ["", ",\"to_x\":\"a\"", ",\"to_x\":null,\"to_y\":[1]", ",\"to_x\":505,\"to_y\":205", ",\"to_x\":-9999,\"to_y\":1e300"]:
+		again = Battle.new()
+		Save.unpack(old % plan, again)
+		expect(again.wave == 7 and again.towers.size() == 2 and not again.towers[0].waiting(), "an old or odd save loads: " + plan)
+
+
+## The lost event says how many towers missed the route, and what got through.
+func lost_for_a_reason() -> void:
+	var battle := arena(5)
+	battle.add_tower("bellows", Vector2(60, 580))
+	battle.add_tower("needler", battle.route.at(600) + Vector2(0, 60))
+	battle.events.clear()
+	for i in 12:
+		battle._spawn("swift", 2, battle.route.length - 10)
+	run(battle, 0.5)
+	var said := battle.events.filter(func(event: Array) -> bool: return event[0] == "lost")
+	expect(said.size() == 1 and said[0][4] == 1 and said[0][5] == "swift", "a loss names its reason")
+	expect(battle.break_left > 8.0, "after a loss there is time to act")

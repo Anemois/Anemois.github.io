@@ -10,10 +10,16 @@ const FILE := "user://anetd.json"
 static func pack(battle: Battle, settings: Dictionary) -> String:
 	var towers: Array = []
 	for tower in battle.towers:
-		towers.append({
-			"kind": tower.kind, "x": roundf(tower.pos.x), "y": roundf(tower.pos.y),
+		# one that is under way has as good as arrived
+		var spot := tower.pos if tower.sail >= 1.0 else tower.plan
+		var entry := {
+			"kind": tower.kind, "x": roundf(spot.x), "y": roundf(spot.y),
 			"path": tower.path, "level": tower.level, "spent": tower.spent,
-		})
+		}
+		if tower.waiting():
+			entry.to_x = roundf(tower.plan.x)
+			entry.to_y = roundf(tower.plan.y)
+		towers.append(entry)
 	return JSON.stringify({
 		"version": VERSION, "wave": battle.wave, "best": battle.best, "gold": battle.gold,
 		"towers": towers, "settings": settings,
@@ -31,6 +37,7 @@ static func unpack(text: String, battle: Battle) -> Dictionary:
 		if data.get("settings") is Dictionary:
 			settings = data.settings
 		var towers: Array = data.towers if data.get("towers") is Array else []
+		var plans := {}
 		for entry: Variant in towers:
 			if not entry is Dictionary or not Tuning.TOWERS.has(entry.get("kind")):
 				continue
@@ -42,7 +49,12 @@ static func unpack(text: String, battle: Battle) -> Dictionary:
 			if path < 0 or level < 1:
 				path = -1
 				level = 0
-			battle.add_tower(entry.kind, spot, path, level, maxi(0, _number(entry, "spent", 0)))
+			var tower := battle.add_tower(entry.kind, spot, path, level, maxi(0, _number(entry, "spent", 0)))
+			plans[tower] = Vector2(_number(entry, "to_x", int(spot.x)), _number(entry, "to_y", int(spot.y)))
+		# once all of them stand, so that each plan is checked against everyone
+		for tower: Tower in plans:
+			if battle.can_place(plans[tower], tower):
+				tower.plan = plans[tower]
 		battle.enter_wave(clampi(_number(data, "wave", 1), 1, 100000))
 		# no towers and no money to buy one would be a dead end
 		if battle.towers.is_empty():

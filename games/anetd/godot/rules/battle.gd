@@ -17,10 +17,16 @@ var phase := Phase.WAIT
 ## Times this wave was lost.
 var tries := 0
 var break_left := 0.0
+var break_time := Tuning.BREAK_TIME
 var wind := Vector2.ZERO
 var wind_from := Vector2.ZERO
 var route := Route.new()
+var outlook := Outlook.new()
+## Winds that differ from the usual ones, by wave number (for tests).
+var forecast := {}
 var towers: Array[Tower] = []
+## Counts up whenever towers, their plans or the winds change, so that others know when to look again.
+var changes := 0
 var balloons: Array[Balloon] = []
 var darts: Array[Dart] = []
 ## Whirls on the route: {d, radius, left, tear, held}
@@ -32,9 +38,13 @@ var embers: Array[Dictionary] = []
 var events: Array[Array] = []
 var time := 0.0
 
+var _late: Array[Array] = [[], []]
+var _late_at := -1
 var _spawns: Array = []
 var _spawn_at := 0
 var _fight_time := 0.0
+## What got through in this wave: lives lost by kind.
+var _leaked := {}
 var _next_id := 0
 ## Parts of a gold piece not paid out yet.
 var _purse := 0.0
@@ -52,6 +62,18 @@ func _init() -> void:
 
 # ---------------------------------------------------------------- the loop
 
+## The towers that hardly touch the route in this wave's wind (0) or, with their plans, in the next (1).
+func late(which: int) -> Array:
+	if _late_at != changes:
+		_late_at = changes
+		_late = [outlook.missing(0, towers), outlook.missing(1, towers)]
+	return _late[which]
+
+
+func wind_of(number: int) -> Vector2:
+	return forecast.get(number, Wind.vector(number))
+
+
 ## Goes to a wave: the short breath before it, while the wind turns.
 func enter_wave(number: int) -> void:
 	wave = maxi(1, number)
@@ -64,12 +86,16 @@ func enter_wave(number: int) -> void:
 	_cracks.clear()
 	_spawns = Waves.make(wave)
 	_spawn_at = 0
+	_leaked.clear()
 	wind_from = wind
-	break_left = Tuning.BREAK_TIME
+	break_time = Tuning.LOST_TIME if tries > 0 else Tuning.BREAK_TIME
+	break_left = break_time
 	phase = Phase.WAIT if towers.is_empty() else Phase.BREAK
 	if phase == Phase.WAIT:
-		wind = Wind.vector(wave)
+		wind = wind_of(wave)
 		route.build(wind)
+	outlook.turn_to(wind_of(wave), wind_of(wave + 1))
+	changes += 1
 	events.append(["wave", wave])
 
 
@@ -78,10 +104,11 @@ func step() -> void:
 	time += dt
 	if phase == Phase.WAIT:
 		return
+	_sail_towers(dt)
 	if phase == Phase.BREAK:
 		break_left -= dt
-		var turned := smoothstep(0.0, 0.8, 1.0 - break_left / Tuning.BREAK_TIME)
-		var now := wind_from.lerp(Wind.vector(wave), turned)
+		var turned := smoothstep(0.0, 0.8, 1.0 - break_left / break_time)
+		var now := wind_from.lerp(wind_of(wave), turned)
 		if now != wind:
 			wind = now
 			route.build(wind)
@@ -103,7 +130,7 @@ func step() -> void:
 	_fill_grid()
 	for tower in towers:
 		tower.wait -= dt * (1.0 + tower.haste)
-		if tower.wait <= 0.0:
+		if tower.wait <= 0.0 and tower.sail >= 1.0:
 			_use(tower)
 	_move_darts(dt)
 	_move_shells(dt)
@@ -115,11 +142,18 @@ func step() -> void:
 		tries = 0
 		events.append(["clear", wave, bonus])
 		enter_wave(wave + 1)
+		_turn_fleet()
+
+
+## Ends the breath before a wave.
+func hurry_up() -> void:
+	if phase == Phase.BREAK:
+		break_left = minf(break_left, 0.05)
 
 
 func _start_fight() -> void:
 	phase = Phase.FIGHT
-	wind = Wind.vector(wave)
+	wind = wind_of(wave)
 	route.build(wind)
 	_random.seed = wave
 	_fight_time = 0.0
@@ -140,7 +174,7 @@ func _spawn(kind: String, layers: int, d: float) -> Balloon:
 	b.phase = _random.randf() * TAU
 	b.d = d
 	b.pos = route.at(d, b.lane)
-	b.haste = minf(1.0 + Tuning.FASTER * wave, Tuning.FASTEST)
+	b.haste = Tuning.hurry(wave)
 	b.refresh_pace()
 	balloons.append(b)
 	return b
@@ -149,6 +183,7 @@ func _spawn(kind: String, layers: int, d: float) -> Balloon:
 func _move_balloons(dt: float) -> void:
 	var points := route.points
 	var normals := route.normals
+	var flow := route.flow
 	var last := points.size() - 2
 	var goal := route.length - 6.0
 	for b in balloons:
@@ -170,7 +205,7 @@ func _move_balloons(dt: float) -> void:
 			b.tired -= dt * 0.22
 		if b.squash > 0.0:
 			b.squash -= dt * 5.0
-		b.d += pace * dt
+		b.d += pace * flow[mini(int(b.d / Route.GAP), last)] * dt
 		var spot := b.d / Route.GAP
 		var i := mini(int(spot), last)
 		b.pos = points[i].lerp(points[i + 1], minf(spot - i, 1.0)) + normals[i] * b.lane
@@ -185,10 +220,12 @@ func _leak(b: Balloon) -> void:
 	var cost: int = b.layers + int(Tuning.KINDS[b.kind].leak)
 	lives = maxi(0, lives - cost)
 	b.layers = 0
+	_leaked[b.kind] = int(_leaked.get(b.kind, 0)) + cost
 	events.append(["leak", b.pos, cost])
 
 
 ## The harbour goes dark: the same wave again, with everything the player has.
+## The event also says why: how many towers hardly touched the route, and which kind did the most harm.
 func _lose() -> void:
 	tries += 1
 	var lent := Tuning.comfort(wave, tries)
@@ -197,7 +234,11 @@ func _lose() -> void:
 	for b in balloons:
 		if b.layers > 0:
 			last.append([b.pos, b.layers, b.kind])
-	events.append(["lost", wave, lent, last])
+	var worst := "plain"
+	for kind: String in _leaked:
+		if _leaked[kind] > _leaked.get(worst, 0):
+			worst = kind
+	events.append(["lost", wave, lent, last, late(0).size(), worst])
 	darts.clear()
 	enter_wave(wave)
 
@@ -281,7 +322,7 @@ func lead(tower: Tower, b: Balloon) -> Vector2:
 	var flight := tower.pos.distance_to(b.pos) / speed
 	var way := b.pos - tower.pos
 	for i in 2:
-		way = route.at(b.d + pace * flight, b.lane) - carried * flight - tower.pos
+		way = route.at(route.ahead(b.d, pace * flight), b.lane) - carried * flight - tower.pos
 		flight = way.length() / speed
 	return way.normalized()
 
@@ -458,7 +499,7 @@ func _lob(tower: Tower, targets: Array[Balloon]) -> void:
 			best_target = tried
 	var pace := best_target.pace * (best_target.slow if best_target.chill > 0.0 else 1.0)
 	var center := tower.reach_center(wind)
-	var to := route.at(best_target.d + pace * float(stats.flight))
+	var to := route.at(route.ahead(best_target.d, pace * float(stats.flight)))
 	to = center + (to - center).limit_length(stats.range)
 	tower.aim = (to - tower.pos).angle()
 	shells.append({
@@ -558,13 +599,60 @@ func _burst_airship(b: Balloon) -> void:
 
 # ---------------------------------------------------------------- buying
 
-func can_place(spot: Vector2) -> bool:
+## Free of every tower, both where it stands and where it is going. A tower that moves is not in its own way.
+func can_place(spot: Vector2, mover: Tower = null) -> bool:
 	if not Tuning.BUILD_AREA.has_point(spot):
 		return false
+	var gap := Tuning.TOWER_GAP * Tuning.TOWER_GAP
 	for tower in towers:
-		if tower.pos.distance_squared_to(spot) < Tuning.TOWER_GAP * Tuning.TOWER_GAP:
+		if tower != mover and (tower.plan.distance_squared_to(spot) < gap
+				or tower.sail >= 1.0 and tower.pos.distance_squared_to(spot) < gap):
 			return false
 	return true
+
+
+## Moving is free. In a fight it is a plan for the next wind, before one the tower sails at once.
+## Its own place as the spot takes a plan back.
+func move(tower: Tower, spot: Vector2) -> bool:
+	var under_way := tower.sail < 1.0
+	if (spot != tower.pos or under_way) and not can_place(spot, tower):
+		return false
+	tower.plan = spot
+	changes += 1
+	if under_way or phase == Phase.BREAK and tower.waiting():
+		_set_sail(tower, 0.0)
+		events.append(["sail", [tower]])
+	else:
+		events.append(["planned", tower])
+	return true
+
+
+## The wind turns after a won wave: every tower with a plan goes, one just after the other.
+func _turn_fleet() -> void:
+	var fleet := towers.filter(func(tower: Tower) -> bool: return tower.waiting())
+	for i in fleet.size():
+		_set_sail(fleet[i], minf(0.08 * i, 0.6))
+	if not fleet.is_empty():
+		events.append(["sail", fleet])
+
+
+func _set_sail(tower: Tower, later: float) -> void:
+	tower.sail_from = tower.pos
+	tower.sail = -later / Tuning.SAIL_TIME
+
+
+func _sail_towers(dt: float) -> void:
+	for tower in towers:
+		if tower.sail >= 1.0:
+			continue
+		tower.sail += dt / Tuning.SAIL_TIME
+		tower.pos = tower.sail_from.lerp(tower.plan, smoothstep(0.0, 1.0, tower.sail))
+		if tower.sail >= 1.0:
+			tower.pos = tower.plan
+			tower.aim = (_nearest_route(tower.pos) - tower.pos).angle()
+			_share_light()
+			changes += 1
+			events.append(["arrived", tower])
 
 
 ## What the next tower of this kind costs.
@@ -585,6 +673,7 @@ func place(kind: String, spot: Vector2) -> Tower:
 	events.append(["placed", tower])
 	if phase == Phase.WAIT:
 		phase = Phase.BREAK
+		break_time = Tuning.BREAK_TIME
 		break_left = 1.4
 		wind_from = wind
 	return tower
@@ -595,6 +684,7 @@ func add_tower(kind: String, spot: Vector2, path := -1, level := 0, spent := 0) 
 	var tower := Tower.new()
 	tower.kind = kind
 	tower.pos = spot
+	tower.plan = spot
 	tower.path = path
 	tower.level = level
 	tower.spent = spent
@@ -637,6 +727,7 @@ func sell(tower: Tower) -> void:
 
 ## What each tower gets from the strongest Beacon that reaches it.
 func _share_light() -> void:
+	changes += 1
 	for tower in towers:
 		tower.haste = 0.0
 		tower.spark = 0

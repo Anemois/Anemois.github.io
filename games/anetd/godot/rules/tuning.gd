@@ -7,7 +7,10 @@ const FIELD := Vector2(1280, 720)
 const STEP := 1.0 / 60.0
 const LIVES := 20
 const START_GOLD := 110
-const BREAK_TIME := 3.6
+## The breath before a wave: the wind turns and the towers sail. After a lost one there is time to think.
+const BREAK_TIME := 4.4
+const LOST_TIME := 10.0
+const SAIL_TIME := 2.3
 const SELL_BACK := 0.7
 
 ## Where a tower may stand: inside this, and this far from the next one.
@@ -22,9 +25,9 @@ const DEARER := 0.25
 ## From this wave on every layer gets tougher by this factor per wave.
 const HARDER_FROM := 4
 const HARDER_BY := 1.115
-## Balloons drift a little faster every wave, up to a limit.
-const FASTER := 0.016
-const FASTEST := 1.6
+## Balloons drift a little faster every wave from the third on, up to a limit.
+const FASTER := 0.032
+const FASTEST := 1.5
 const LEAST_GOLD := 0.45
 
 ## Towers. The base stats, then what each level of a path changes in them.
@@ -38,7 +41,7 @@ const TOWERS := {
 		"about": "Fires a dart straight through several balloons. Best looking down a straight stretch.",
 		"pair": "Bellows line them up, a Beacon electrifies its darts.",
 		"base": {
-			"range": 140.0, "drift": 65.0, "cooldown": 0.85, "damage": 1.0, "pierce": 3, "speed": 640.0,
+			"range": 140.0, "drift": 25.0, "cooldown": 0.85, "damage": 1.0, "pierce": 3, "speed": 640.0,
 			"darts": 1, "fan": 0.0, "breaks": false, "drag": 0.0,
 		},
 		"paths": [
@@ -46,7 +49,7 @@ const TOWERS := {
 				{"cost": 80, "text": "A slow, heavy lance that breaks armour and pierces 8.",
 					"set": {"cooldown": 1.5, "damage": 2.0, "pierce": 8, "range": 172.0, "breaks": true, "speed": 760.0}},
 				{"cost": 210, "text": "Pierces everything in line, and flies much further.",
-					"set": {"damage": 4.0, "pierce": 999, "range": 228.0, "drift": 95.0, "speed": 900.0}},
+					"set": {"damage": 4.0, "pierce": 999, "range": 228.0, "drift": 40.0, "speed": 900.0}},
 				{"cost": 520, "text": "A harpoon: tears whole balloons apart and drags the rest back.",
 					"set": {"damage": 10.0, "cooldown": 1.3, "drag": 45.0, "range": 254.0}},
 			]},
@@ -65,7 +68,7 @@ const TOWERS := {
 		"about": "No damage. Puffs balloons back along the route.",
 		"pair": "Its clumps feed lightning, its cold makes every pop spread.",
 		"base": {
-			"range": 98.0, "drift": 50.0, "cooldown": 1.9, "push": 85.0, "cone": 0.7, "chill": 0.0, "slow": 1.0,
+			"range": 98.0, "drift": 20.0, "cooldown": 1.9, "push": 85.0, "cone": 0.7, "chill": 0.0, "slow": 1.0,
 			"freeze": 0.0, "crack": 0.0, "crack_count": 0, "whirl": 0.0, "whirl_time": 0.0, "tear": 0.0,
 		},
 		"paths": [
@@ -182,7 +185,12 @@ static func layer_gold(wave: int) -> float:
 
 ## What the harbour lends after a wave is lost: more each time, so that nobody stays stuck.
 static func comfort(wave: int, tries: int) -> int:
-	return clear_bonus(wave) * mini(tries, 5) / 2
+	return clear_bonus(wave) * mini(tries + 2, 6) / 2
+
+
+## Later waves drift faster.
+static func hurry(wave: int) -> float:
+	return clampf(1.0 + FASTER * (wave - 2), 1.0, FASTEST)
 
 
 static func armour(wave: int) -> float:
@@ -194,4 +202,4 @@ static func airship_health(wave: int) -> float:
 
 
 static func clear_bonus(wave: int) -> int:
-	return 14 + wave * 4
+	return 18 + wave * 4

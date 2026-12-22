@@ -207,6 +207,21 @@ func placed(at: Vector2) -> void:
 		_bit("dot", at + Vector2(0, 14), Vector2.from_angle(TAU * i / 8.0) * Vector2(150, 60), 0.4, 0.4, Look.CREAM)
 
 
+## A tower that missed the route now has a good place.
+func solved(at: Vector2) -> void:
+	_bit("ring", at, Vector2.ZERO, 0.55, 0.5, Look.NEXT).grow = 3.0
+	for i in 7:
+		_bit("spark", at, Vector2.from_angle(TAU * i / 7.0) * 110.0, 0.5, 0.6, Look.NEXT, true).spin = 3.0
+
+
+## Air left behind by a tower that sails.
+func wake(tower: Tower) -> void:
+	var back := (tower.sail_from - tower.plan).normalized()
+	var air := _bit("glow", tower.pos + Vector2(randf_range(-16, 16), 26) + back * 14.0, back * 40.0, 0.7, 0.3, Color(Look.CREAM, 1.0) * 0.45, true)
+	air.grow = 0.5
+	air.carried = 0.3
+
+
 func upgraded(at: Vector2) -> void:
 	_bit("ring", at, Vector2.ZERO, 0.5, 0.5, Look.ACCENT).grow = 3.4
 	_bit("glow", at, Vector2.ZERO, 0.4, 1.4, Look.ACCENT, true)

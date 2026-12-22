@@ -19,14 +19,15 @@ static func strength(wave: int) -> float:
 		return 0.0
 	if wave <= 5:
 		return 0.35 + 0.05 * (wave - 3)
-	return 0.45 + 0.55 * _random(wave, 2)
+	# gales only come later
+	return minf(0.45 + 0.55 * _random(wave, 2), 0.2 + 0.07 * wave)
 
 
 ## "Easterly, fresh"
-static func title(wave: int) -> String:
-	if wave <= 2:
+static func title(wind: Vector2) -> String:
+	var force := wind.length()
+	if force < 0.05:
 		return "Calm air"
-	var force := strength(wave)
 	var word := "light"
 	if force > 0.8:
 		word = "gale"
@@ -34,7 +35,7 @@ static func title(wave: int) -> String:
 		word = "strong"
 	elif force > 0.42:
 		word = "fresh"
-	return "%s, %s" % [FROM_NAMES[_compass(wave)], word]
+	return "%s, %s" % [FROM_NAMES[posmod(roundi(wind.angle() * 8.0 / TAU), 8)], word]
 
 
 ## Which of 8 directions: always at least a quarter turn from the wave before,

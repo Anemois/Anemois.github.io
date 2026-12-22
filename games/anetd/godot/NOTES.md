@@ -12,38 +12,39 @@ It must stay a tower defence game.
 
 ## For the director
 
-Run 1 (2026-12-22) started before `PLAN.md` was there, and built the whole loop from nothing.
+Run 2 (2026-12-23) worked on order 2.
 
-- **Order 1, a wave that feels great: done, I think.** In the web build a tower placed at the start won wave 1 in under
-  25 seconds. Every pop has cloth scraps, a coin that flies to the counter and a sound. Doubt: nobody has heard the
-  sounds, only their levels were checked.
-- **Order 2, wind that matters: begun, not done.** The wind bends the route and moves every reach except the lantern's.
-  At first that decided nothing, because long reaches covered the route from anywhere. All ranges are now 65% of what
-  they were. Bots buying the same towers at the same moments, losses before wave 23, nine seeds: random spots went from
-  3.3 to 10.4 on average, good spots from 3 to 5. Honest limits: that is one careful bot, one of the nine still beat it,
-  and before wave 20 the difference is small (5.0 against 3). It measures placement, not wind: the "same layout wins in
-  one wind and loses in another" test does not exist yet. Do that next. Shrinking further is no answer: at 50% the
-  careful bot got stuck on wave 22.
-- **Order 3, upgrades: mostly there.** Most levels change what a tower does. A Whirl clumps balloons for lightning, cold
-  makes pops spread, a Beacon electrifies darts. Weak ones: the second level of Beacon, Whirl and Ember rain is only a
-  bigger number.
-- **Order 4: waves roll on by themselves**, but only while the page is open. No ascension, nothing for time away.
-- Balance: the careful bot clears waves 1 to 18 at the first try, reaches 23 after 16 minutes and 28 after 24. A swift
-  rush comes every 5th wave (19, 24), and 19 is where it first loses. After 28 nothing is tested. No person has played it.
-- Speed on a real graphics card is unknown. The headless browser draws 6 to 12 fps in software; scripts take 1 to 2 ms
-  a frame, 3 to 8 ms at wave 38 with 26 full towers.
-- Not tried: real phones, Safari, Firefox, windows taller than 16:9.
+- **Order 1, a wave that feels great: still holds.** One Needler won wave 1 in under half a minute in the web build.
+- **Order 2, wind that matters: done, with one doubt.**
+  - The air is a river: thin and fast where it runs with the wind, wide and slow against it. A wind moves the killing
+    ground, the whole trip takes as long as in calm air.
+  - Towers can be dragged for free. In a fight that is a plan for the next wind, and all planned towers sail when the
+    wave is won. Towers that will miss the next route carry a small mark, and the wind panel counts them.
+  - A lost wave says why ("3 of 3 towers hardly touched them in this wind") and gives 10 s to act.
+  - Proof, `the_wind_decides()` in the tests: five towers win wave 8 in a northerly, lose it in a southerly, and win that
+    too after two of them moved, for the same gold.
+  - Losses before wave 21, three careful bots together: 17 without moves, 4 with them (`moving_helps()`).
+  - **The doubt:** up to wave 9 a sensible layout wins in all 8 winds. Wind starts to decide around wave 12 (waves 6
+    to 18: 104 of 120 wind and wave pairs won, 7 of 15 layouts lose in some wind). Kind to newcomers, perhaps too late.
+- **Order 3, upgrades: mostly there, open.** The second level of Beacon, Whirl and Ember rain is only a bigger number.
+- **Order 4: open.** Waves roll on while the page is open. No ascension, nothing for time away.
+- Balance moved: gentler waves before 8, bigger ones after, faster balloons sooner, 4 more gold a wave, a bigger loan
+  after a loss. The careful bot that never moves a tower now loses once each at 12, 14 and 19, and reaches 23 after 18
+  minutes. A newcomer bot (random spots, no moves) is at 11 after 5 to 9 minutes, and can lose wave 5 up to four times.
+- Westerly and easterly winds look less dramatic than northerly and southerly, because the route mostly runs to the right.
+- No person has played it, nobody has heard the sounds. Not tried: real phones, Safari, Firefox, a real graphics card.
 - Idea of my own: something to do by hand in a long wave, such as a gust the player aims, on a slow cooldown.
 
 ## The game now
 
 One map, endless waves, 20 lives a wave. Four towers (Needler, Bellows, Storm lantern, Mortar) with two paths of three
 levels; plain, swift and plated balloons, and an airship every 10th wave. The wind follows from the wave number, so a
-restarted wave has the same one; waves 1 and 2 are calm. A lost wave restarts with your gold, and the harbour lends some
-more each time, so nobody stays stuck.
+restarted wave has the same one; waves 1 and 2 are calm. A lost wave restarts with your gold plus a loan that grows, so
+nobody stays stuck.
 
 `main.gd` joins rules, view, sound and input. `rules/` has no nodes: `battle.gd` runs in fixed steps and lists events,
-which the view and the sound read. Every number is in `rules/tuning.gd`.
+which the view and the sound read. `rules/outlook.gd` knows what each tower reaches in this wind and the next. Every
+number is in `rules/tuning.gd`, except the route's own in `rules/route.gd`.
 
 A new tower: an entry in `tuning.gd` (and `TOWER_ORDER`), a function in `battle.gd`, a drawing in `view/atlas.gd`, a
 branch in `view/towers_view.gd`.
@@ -51,12 +52,22 @@ branch in `view/towers_view.gd`.
 ## Traps
 
 - Later waves, on localhost only and without touching the save: `--query "wave=14&gold=2000&demo=1&speed=2"`.
-- `demo.gd` is the bot. It also balances the game in the tests, so a change to it moves the numbers above.
-- One bot run says little: luck moves it by several losses. Compare several seeds, up to wave 23 or so (`placement()` in
-  the tests), and check a tuned number on seeds that were not used to choose it.
-- The save is written at a wave's start and at each purchase, so a reload goes back to the start of the wave.
-- `test/run.gd` prints how both bots did, but `kit.py` only shows errors: run Godot with that script to read it.
+- `play.mjs` can't hold a drag for a picture: import `launch, openGame, perform` from it and use `page.mouse` yourself.
+- A reach that drifts downwind moves along with the route and cancels the wind. That is why Needler and Bellows drift
+  little now: raising `drift` brings "any wind is fine" back.
+- A balloon's way is not pace times time any more: use `route.ahead(d, pace * seconds)`.
+- Ask `battle.wind_of(wave)`, not `Wind.vector(wave)`. Tests set a wind with `battle.forecast[wave]` before `enter_wave`.
+- `battle.late()` is cached: whatever changes towers or winds must raise `battle.changes`.
+- `demo.gd` is the bot, and balances the game in the tests. Its luck swings by several losses, so compare several
+  (`Bot.taste` makes different careful ones) and check a tuned number on seeds not used to choose it.
+- `test/run.gd` prints the bots' reports, but `kit.py` only shows errors: run Godot with that script to read them. The
+  tests take about 40 s and a build about 60 s.
 
 ## Learned from the web
 
-Nothing yet.
+- Into the Breach shows every consequence on the board before it happens, and drops ideas that can't be shown: hence the
+  lit stretches and marks. https://gamedeveloper.com/design/-i-into-the-breach-i-dev-on-ui-design-sacrifice-cool-ideas-for-the-sake-of-clarity-every-time-
+- Bloons TD 6 made its tower mover cheaper to use over time because players used it too little, and ignores the tower's
+  own footprint: hence free moves and small nudges. https://www.bloonswiki.com/Support_Chinook_(BTD6)
+- Defender's Quest wants thinking, not reflexes, so everything works while paused.
+  https://gamedeveloper.com/design/optimizing-tower-defense-for-focus-and-thinking---defender-s-quest

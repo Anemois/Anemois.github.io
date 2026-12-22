@@ -11,7 +11,7 @@ var on := true
 var awake := false
 
 var _streams := {}
-var _todo: Array[String] = ["pop", "shot", "lance", "puff", "zap", "chip", "break", "place", "upgrade", "coin", "clear", "leak", "lost", "whirl", "click", "burst", "lob", "blast", "wind"]
+var _todo: Array[String] = ["pop", "shot", "lance", "puff", "zap", "chip", "break", "place", "upgrade", "coin", "clear", "leak", "lost", "whirl", "click", "burst", "lob", "blast", "sail", "solved", "wind"]
 var _voices: Array[AudioStreamPlayer] = []
 var _bed := AudioStreamPlayer.new()
 var _last := {}
@@ -104,6 +104,12 @@ func _make(sound: String) -> AudioStreamWAV:
 			return _build(0.3, func(t: float) -> float: return sin(TAU * (95.0 * t + 8.0 * (1.0 - exp(-t * 24.0)))) * exp(-t * 13.0) + _hiss() * 0.2 * exp(-t * 50.0))
 		"blast":
 			return _build(0.6, func(t: float) -> float: return sin(TAU * (70.0 * t + 5.0 * (1.0 - exp(-t * 20.0)))) * 0.7 * exp(-t * 9.0) + _hiss() * (0.45 * exp(-t * 16.0) + 0.09 * exp(-t * 5.0)))
+		"sail":
+			# a long breath of wind in the sails, over a soft fifth
+			var air := _soft(0.1, func(t: float) -> float: return pow(sin(PI * t / 2.4), 2.0) * 2.0)
+			return _build(2.4, func(t: float) -> float: return float(air.call(t)) + (sin(TAU * 196.0 * t) + sin(TAU * 293.7 * t) * minf(1.0, t)) * 0.10 * pow(sin(PI * t / 2.4), 2.0))
+		"solved":
+			return _build(0.5, func(t: float) -> float: return _bell(659.3, t) * 0.7 + _bell(987.8, t - 0.07) * 0.7)
 		"wind":
 			return _wind()
 	return _build(0.04, func(t: float) -> float: return sin(TAU * 700.0 * t) * 0.4 * exp(-t * 110.0))

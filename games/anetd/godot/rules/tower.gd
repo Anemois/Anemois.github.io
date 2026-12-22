@@ -3,6 +3,11 @@ extends RefCounted
 
 var kind := "needler"
 var pos := Vector2.ZERO
+## Where it will stand in the next wind. Its own place: it stays.
+var plan := Vector2.ZERO
+## The way to the plan while it sails there: 0 to 1, and 1 when it stands. Below 0 it waits its turn.
+var sail := 1.0
+var sail_from := Vector2.ZERO
 var path := -1
 var level := 0
 var spent := 0
@@ -17,6 +22,8 @@ var lift := 0.0
 var kick := 0.0
 var shown_aim := 0.0
 var born := 0.0
+## How visible the mark is that says it hardly reaches the route.
+var mark := 0.0
 
 
 func refresh() -> void:
@@ -26,6 +33,16 @@ func refresh() -> void:
 ## Middle of the true reach in this wind.
 func reach_center(wind: Vector2) -> Vector2:
 	return pos + wind * float(stats.drift)
+
+
+## Has somewhere to go when the wind turns.
+func waiting() -> bool:
+	return sail >= 1.0 and plan != pos
+
+
+## Has not left yet for the place it is going to (also in a paused game).
+func leaving() -> bool:
+	return plan != pos and (sail >= 1.0 or sail <= 0.0)
 
 
 ## What the next level of a path costs, or -1 when it can't be bought.
