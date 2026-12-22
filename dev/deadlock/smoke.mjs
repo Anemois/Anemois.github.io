@@ -771,6 +771,9 @@ try {
     expect(!P(2).fightsLost && !P(2).picks, "analysis: a death in a won fight counts as a mistake");
     expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 300, death_duration_s: 15}]} : p)}).players.find((x) => x.slot === 7).picks, "analysis: a lane death is counted twice, as a pick and in the lane");
     expect(has(1, "lane") && Math.abs(P(1).mistakes.find((m) => m.key === "lane").cost - 3 * 540) < 1, "analysis: the lost lane is missing or costed wrong");
+    // the same lane lost with a death in it is not marked: the death says it already (study, Dec 22)
+    expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 1 ? {...p, death_details: [{game_time_s: 300, death_duration_s: 15}, ...p.death_details]} : p)}).players.find((x) => x.slot === 1).mistakes.some((m) => m.key === "lane"),
+        "analysis: a lane lost with a lane death is still marked");
     // the same 1,620 souls behind, but under 15% of the lane opponent's souls (everyone 10k richer)
     const richer = {...made, players: made.players.map((p) => ({...p, net_worth: p.net_worth + 10000, stats: p.stats.map((s) => ({...s, net_worth: s.net_worth + 10000}))}))};
     expect(!analyseMatch(richer).players.find((x) => x.slot === 1).mistakes.some((m) => m.key === "lane"), "analysis: a lane 1.6k behind at 15k a side (11%) counts as lost");
@@ -837,18 +840,20 @@ try {
     const buys = (next) => ({...made, players: made.players.map((p) => p === s8 ? {...p, items: [{item_id: 1, game_time_s: 100}, {item_id: 2, game_time_s: 1100}, {item_id: 3, game_time_s: 940}].slice(0, next)} : p)});
     price[2] = Math.floor(nw720 - 800 - 200) - 10;
     const un = (m) => m.players.find((x) => x.slot === 8).mistakes.find((k) => k.key === "unspent");
-    const u1 = un(analyseMatch(buys(2), {itemCost: cost}));
+    // (the rule judges deaths from 20:00 only; these checks move that start to 0 to test its working)
+    expect(!un(analyseMatch(buys(2), {itemCost: cost})), "analysis: unspent souls are judged at a death before 20:00");
+    const u1 = un(analyseMatch(buys(2), {itemCost: cost, unspentFrom: 0}));
     expect(u1 && u1.list.length === 1 && u1.list[0].item === 2 && Math.abs(u1.list[0].souls - (nw720 - 1000)) < 1 && u1.cost == null, `analysis: dying with the next item's souls unspent is not found ${JSON.stringify(u1)}`);
     price[2] = Math.floor(nw720 - 800 - 200) + 10;
-    expect(!un(analyseMatch(buys(2), {itemCost: cost})), "analysis: souls short of the next item count as unspent");
+    expect(!un(analyseMatch(buys(2), {itemCost: cost, unspentFrom: 0})), "analysis: souls short of the next item count as unspent");
     // an item bought after the sample but before the death was spent, not unspent
     price[2] = Math.floor(nw720 - 800 - 200) - 10; price[3] = 1600;
-    expect(!un(analyseMatch(buys(3), {itemCost: cost})), "analysis: an item bought just before the death is not subtracted");
+    expect(!un(analyseMatch(buys(3), {itemCost: cost, unspentFrom: 0})), "analysis: an item bought just before the death is not subtracted");
     // no item bought after the death: nothing to point at
-    expect(!un(analyseMatch(buys(1), {itemCost: cost})), "analysis: unspent souls flagged with no later purchase");
+    expect(!un(analyseMatch(buys(1), {itemCost: cost, unspentFrom: 0})), "analysis: unspent souls flagged with no later purchase");
     // a death in a won fight never counts, souls or not
-    expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 2 ? {...p, items: [{item_id: 2, game_time_s: 1700}]} : p)}, {itemCost: () => 1600}).players.find((x) => x.slot === 2).mistakes.some((m) => m.key === "unspent"), "analysis: a death in a won fight counts as unspent");
-    expect(/15:50: [\d.,k]+ unspent/.test(mistakesCard(analyseMatch(buys(2), {itemCost: cost}), {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: unspent souls are not on the match page");
+    expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 2 ? {...p, items: [{item_id: 2, game_time_s: 1700}]} : p)}, {itemCost: () => 1600, unspentFrom: 0}).players.find((x) => x.slot === 2).mistakes.some((m) => m.key === "unspent"), "analysis: a death in a won fight counts as unspent");
+    expect(/15:50: [\d.,k]+ unspent/.test(mistakesCard(analyseMatch(buys(2), {itemCost: cost, unspentFrom: 0}), {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: unspent souls are not on the match page");
     // what killed them (Valve's damage matrix, lethal damage), and no resist mistake: slot 3 dies at
     // 11:40, 16:40, 21:40 and 26:40 to slot 8, mostly to guns
     {

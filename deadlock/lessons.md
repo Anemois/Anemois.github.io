@@ -102,7 +102,8 @@ player and the player's own team. Tag each mistake Sure, Likely or Possible.
 - little damage on objectives
 - farm time late in the game (never shipped)
 
-The lane and unspent-souls rules are still in, but failed on the third set.
+Lane counts only lanes lost with no lane death, and unspent souls only deaths
+from 20:00 (tagged Possible: it fails "+fights" on set C).
 
 ## Checklist before handing over
 

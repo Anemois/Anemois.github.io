@@ -40,9 +40,8 @@ of the hour on the top open item of the roadmap, then small fixes.
    "just measures the losing team" (lessons.md). What's left is thin. Build
    the next generation from position data: rotations and objective presence
    from paths (`tracksOf`), judged with `study.mjs` on held-out sets. Next
-   concrete step: narrow lane to "lane lost with no lane death" and unspent
-   souls to "deaths from 20:00" (findings in `knowledge/match-data.md`,
-   "Lane and unspent, split"), then real.mjs and the `mistakes` popup.
+   step done Dec 22 15:58 UTC: lane and unspent narrowed to what held on all
+   three sets. Next: a rotation or objective-presence rule from paths.
 2. **Join the review to the board.** Mostly done (Dec 22 15:50 UTC): every
    time in "What decided it" and in the mistakes' facts links to the Board tab
    a few seconds before it (`?t=&c=&m=`), with a case line naming the finding
@@ -88,7 +87,10 @@ Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
   unused lead and each mistake's deaths and unspent souls open the Board tab
   at that moment with the heroes circled and a case line back. On 12 real
   matches: 70 links, none malformed. Small: two noir leftovers. Next: roadmap
-  1 (narrow lane and unspent), then mark the players of lost-short fights.
+  1, a rule from paths. Same run, second piece: lane now only without a lane
+  death, unspent only from 20:00 (Possible); popup and lessons updated, study
+  numbers in knowledge/match-data.md. real.mjs exits 1 on known data warnings
+  (paths not timed from 0:00, lethal damage without group names), not on this.
 - **Dec 22 15:32 UTC (notes trim).** Merged main (the owner's own trim of
   CLAUDE.md and lessons.md). Rewrote this file around the big picture and
   roadmap; the 16 hourly entries of Dec 22 are summarised below.

@@ -602,3 +602,9 @@ three sets, but it is rare (about 1 player in 90). Unspent souls before 20:00 ma
 beat the death count on all three sets (C only just). Not acted on yet (found at the end of a run): next, narrow
 lane to lanes lost without a lane death (the deaths keep their souls on the Lanes card as facts) and unspent to
 deaths from 20:00, then run real.mjs and smoke, and say so in the `mistakes` popup.
+
+Acted on (Dec 22, 15:58 UTC run): `analysis.js` now marks lane only with no lane death and unspent only at
+deaths from 20:00 (`UNSPENT_FROM`), and the `mistakes` popup says so. Rerun on A / B / C: lane 2.50 / 2.85 /
+4.60 (found 18 / 14 / 16), unspent 1.91 / 2.04 / 1.35 (26 / 28 / 22). Unspent's "+fights" on C is 0.59 and
+"+push" 0.35, so it is tagged Possible, not Likely. The losing team's costed total is now the larger in
+82 / 79 / 74 matches (235 of 360, was 261): the lane marks that went were mostly counting deaths. Farm still leaves out a lane lost by the margin whether or not it is marked (`laneLost`), so farm is unchanged.

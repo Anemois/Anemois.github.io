@@ -18,6 +18,7 @@ const TRADE = 60; // an objective the other team took this close to a Mid Boss k
 export const REJUV_FOR = 180;
 const REJUV_WINDOW = 7 + REJUV_FOR + 30;
 const HELD_FOR = 60; // souls counted as unspent at a death were already held this long before it
+const UNSPENT_FROM = 1200; // 20:00: unspent souls are judged only at deaths from here (see the rule)
 const NEXT_MIN = 1600; // the next purchase that counts for "unspent": tier 2 and up, not a cheap add-on
 export const UNITS_PER_M = 39.37; // map positions are game units: 39.37 to the metre (deadlock-api metadata notes)
 export const ALONE_M = 40; // a living teammate this close could join or trade (gun and most ability ranges are under 40 m)
@@ -1162,7 +1163,8 @@ function fightsOf(players) {
 // The whole analysis. opts: {itemCost(id), itemTime(hero, item, badge) typical buy s at the match's
 // rank, badge: the match's average rank badge, dists: per hero metric percentiles from
 // /v1/analytics/player-stats/metrics, brawl: street brawl, which has no lane phase to judge}.
-export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null, badge = null, dists = null, brawl = false } = {}) {
+// unspentFrom moves the unspent rule's 20:00 start (the tests use 0 to check its working on an early death).
+export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null, badge = null, dists = null, brawl = false, unspentFrom = UNSPENT_FROM } = {}) {
 
     const raw = (mi.players || []).filter((p) => (p.stats || []).length);
     if(raw.length < 2)
@@ -1230,7 +1232,7 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     const depth = new Map((map?.deaths || []).map((d) => [`${d.slot}:${d.t}`, d.depth]));
     const lethal = lethalOf(mi.damage_matrix);
     const cc = ccOf(mi.damage_matrix);
-    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl, timeUse, away, half, depth, lead }));
+    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl, timeUse, away, half, depth, lead, unspentFrom }));
     for(const P of people) {
 
         P.time = timeUse?.get(P.slot) || null;
@@ -1380,7 +1382,7 @@ function teamStory(lead, won, fights, objectives, dur) {
 
 
 // One player's mistakes, each {key, cost (souls, or null), sure, facts, better}. Sorted by cost.
-function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl, timeUse, away = new Map(), half = new Map(), depth = new Map(), lead = [] }) {
+function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl, timeUse, away = new Map(), half = new Map(), depth = new Map(), lead = [], unspentFrom = UNSPENT_FROM }) {
 
     const out = [];
     const last = p.stats[p.stats.length - 1];
@@ -1517,7 +1519,10 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     // ---- souls unspent at deaths that mattered: the player already held, for a minute or more, the
     // souls for the next item they went on to buy, and died without it (Wouks and Dignitas: spend as
     // you go; Deathy: reset and buy before the next fight). The souls aren't lost, so no soul cost.
-    const counted = [...kinds.objective, ...kinds.alone, ...kinds.fight].sort((a, b) => a.t - b.t);
+    // Only deaths from 20:00 (Dec 22, three sets of 120 ranked matches, knowledge/match-data.md "Lane and
+    // unspent, split"): there it beat the death count on all three (odds 1.91, 2.04, 1.35; 1.68 with the
+    // game's state at 15:00 held equal); before 20:00 it marked winners more (0.47 pooled).
+    const counted = [...kinds.objective, ...kinds.alone, ...kinds.fight].filter((d) => d.t >= unspentFrom).sort((a, b) => a.t - b.t);
     const unspent = [];
     for(const d of counted) {
 
@@ -1531,7 +1536,7 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     }
     if(unspent.length)
         out.push({
-            key: "unspent", cost: null, sure: "likely", n: unspent.length, list: unspent,
+            key: "unspent", cost: null, sure: "maybe", n: unspent.length, list: unspent,
             title: unspent.length > 1 ? `Died ${unspent.length} times with an item's souls unspent` : `Died with ${Math.round(Math.max(...unspent.map((x) => x.souls)) / 100) / 10}k souls unspent`,
             better: "You already had the souls for your next item and fought without it. Stop at a shop before you join a fight or go into enemy ground; unspent souls add no power.",
         });
@@ -1545,8 +1550,15 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     // true about what lost the game. What killed each hero and how long they were held stay on the Deaths
     // tab, without a verdict.
 
-    // ---- lane: souls at 9:00 against the enemy heroes in the same lane
+    // ---- lane: souls at 9:00 against the enemy heroes in the same lane, only when the lane was lost
+    // without a death in it (Dec 22, same three sets): lanes lost with a death (795 of 843 marked) said
+    // nothing beyond the deaths and the game's state (pooled 0.97 with the state held equal), while a lane
+    // lost on the wave alone beat both on every set (2.50, 2.85, 4.60). The deaths already cost their
+    // souls elsewhere, and the Lanes card still shows every lane.
     const foes = players.filter((x) => x.team !== p.team && x.assigned_lane === p.assigned_lane && p.assigned_lane != null);
+    // a lane lost by the rule's margin, marked or not: the farm check below leaves it out either way,
+    // so narrowing the lane rule doesn't move that gap into farm
+    let laneLost = 0;
     if(!brawl && foes.length && dur > LANE_END + 60 && (p.gone == null || p.gone > LANE_END + 60)) {
 
         const mine = valueAt(p.stats, LANE_END);
@@ -1555,12 +1567,12 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
         const lh = valueAt(p.stats, LANE_END, "creep_kills"), foeLh = foes.reduce((n, x) => n + valueAt(x.stats, LANE_END, "creep_kills"), 0) / foes.length;
         const laneDeaths = p.deaths.filter((d) => d.t <= LANE_END).length;
         if(gap >= LANE_GAP && gap >= theirs * LANE_SHARE)
+            laneLost = gap;
+        if(!laneDeaths && laneLost)
             out.push({
                 key: "lane", cost: gap, sure: "sure", mine, theirs, lh, foeLh, laneDeaths,
                 title: `Behind in lane by ${Math.round(gap / 100) / 10}k at 9:00`,
-                better: laneDeaths
-                    ? `${laneDeaths > 1 ? laneDeaths + " deaths" : "A death"} before 9:00 handed your lane opponent souls and a free wave. Play for last hits and denies until you have the items to trade.`
-                    : lh < foeLh - 5
+                better: lh < foeLh - 5
                         ? "You took fewer last hits than your lane opponent. Finish troopers yourself and deny theirs; a wave is worth more than chip damage."
                         : "Your opponent out-earned you without killing you: they took more of the wave's souls and orbs. Shove the wave first, then trade.",
             });
@@ -1585,7 +1597,7 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     const deadFarm = (x) => x.deaths.reduce((n, d) => n + (Math.max(0, Math.min(d.dur, dur - d.t)) * lobbyRate(d.t) || 0), 0);
     const matesDead = median(stayed.filter((x) => x.team === p.team && x !== p).map(deadFarm)) || 0;
     const extraDead = Math.max(0, farmWhileDead - matesDead);
-    const gapSouls = (ref - perMin) * mins - extraDead - (out.find((m) => m.key === "lane")?.cost || 0);
+    const gapSouls = (ref - perMin) * mins - extraDead - laneLost;
     if(p.gone == null && ref && perMin < base * (typical ? 0.9 : 0.8) && perMin < teamMed * 0.9 && gapSouls >= 1000) {
 
         // which source fell short: the lane phase against the team, then jungle, troopers and hero
