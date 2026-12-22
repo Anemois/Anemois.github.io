@@ -192,6 +192,8 @@ try {
     const base = `http://127.0.0.1:${server.address().port}/deadlock/index.html?api=${encodeURIComponent(`http://127.0.0.1:${mockPort}`)}&data=/__data/snapshot.json`;
     const pages = {
         home: "#/", heroes: "#/heroes", "heroes-tiers": "#/heroes?view=grid", "hero": "#/hero/test-hero-3", items: "#/items", item: "#/item/test-item-2", pro: "#/pro",
+        // the pros' winning builds alone (hero portrait, items, skill order), and the hero page's
+        "pro-builds": {hash: "#/pro", shot: "section.wbuilds"}, "hero-builds": {hash: "#/hero/test-hero-3", shot: "section.wbuilds"},
         matches: "#/matches", match: `#/match/${matchId}`, "match-player": `#/match/${matchId}?p=${PLAYER}`,
         // the other tabs of the match page
         "match-mistakes-tab": `#/match/${matchId}?tab=mistakes&p=${PLAYER}`, "match-time": `#/match/${matchId}?tab=time`, "match-time-late": {hash: `#/match/${matchId}?tab=time&tu=late`, shot: "section.timeuse"}, "match-deaths": `#/match/${matchId}?tab=deaths`,

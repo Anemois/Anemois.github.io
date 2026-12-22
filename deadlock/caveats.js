@@ -120,9 +120,9 @@ export const HELP = {
             "Missing resist or stun answers are not marked as a mistake. Those checks needed three or more deaths, so they marked more losers than winners, but among players with the same number of deaths after 9:00 the players they marked lost less often than the rest (120 real ranked matches). What killed each hero and how long they were held stay on the Deaths tab.",
         ],
     },
-    builds: {
+    wbuilds: {
         title: "Winning builds",
-        text: "Builds players saved in the game, by build id, that Eternus players (20 games or more) and the pros this site follows (3 or more) had picked when their games started over the last 30 days, with those games' results from deadlock-api. Only builds that won more than they lost are listed, ranked by the low end of the win rate's 95% range, so a build with a few lucky games doesn't top one with hundreds. The items are the build's latest version, which may have changed since some of those games; players also change items mid-game. Search the id in the game's build browser to use it.",
+        text: "Builds players saved in the game, by build id, that Eternus players (20 games or more) and the pros this site follows (3 or more) had picked when their games started over the last 30 days, with those games' results from deadlock-api. Only builds that won more than they lost are listed, ranked by the low end of the win rate's 95% range, so a build with a few lucky games doesn't top one with hundreds. The items are the build's latest version, which may have changed since some of those games; players also change items mid-game. The skill order is the build's own: each step an unlock (dashed frame) or an upgrade with its tier (I to III). Search the id in the game's build browser to use it.",
     },
     killedby: {
         title: "What killed them",

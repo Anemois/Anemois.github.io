@@ -173,6 +173,26 @@ const BUILD_MIN = { eternus: 20, pro: 3 }; // games a build needs in each group
 const BUILD_SHOW = { eternus: 3, pro: 2 };
 const wilsonLow = (w, n, z = 1.96) => (n ? (w / n + z * z / (2 * n) - z * Math.sqrt((w / n) * (1 - w / n) / n + z * z / (4 * n * n))) / (1 + z * z / n) : 0);
 
+
+// the best n rows with more wins than losses, by the cautious rate (heroId limits them to one hero)
+function winners(rows, n, { heroId, skip = new Set() } = {}) {
+
+    return (rows || []).filter((r) => (heroId == null || r.hero_id === heroId) && r.matches && r.wins > r.matches - r.wins && !skip.has(r.hero_build_id))
+        .map((r) => ({ ...r, low: wilsonLow(r.wins, r.matches) })).sort((a, b) => b.low - a.low).slice(0, n);
+
+}
+
+
+// each row with its build's latest version; rows whose build can't be read are dropped
+async function withBuilds(ctx, rows, group) {
+
+    const detail = (r) => ctx.live(`build-${r.hero_build_id}`, () => ctx.api.get("/v1/builds", { build_id: r.hero_build_id, only_latest: true }))
+        .then((x) => (Array.isArray(x) ? x[0]?.hero_build : null) || null).catch(() => null);
+    return (await Promise.all(rows.map(async (r) => ({ ...r, group, build: await detail(r) })))).filter((r) => r.build);
+
+}
+
+
 export async function topBuilds(ctx, id) {
 
     const { S } = ctx;
@@ -183,16 +203,27 @@ export async function topBuilds(ctx, id) {
         ask("eternus", { min_average_badge: eternus.min, max_average_badge: eternus.max, min_matches: BUILD_MIN.eternus }),
         pros.length ? ask("pro", { account_ids: pros.join(","), min_matches: BUILD_MIN.pro }) : [],
     ]);
-    // the best few with more wins than losses, by the cautious rate; a build in both lists shows once, as Eternus
-    const pick = (rows, n, skip = new Set()) => (rows || []).filter((r) => r.hero_id === id && r.matches && r.wins > r.matches - r.wins && !skip.has(r.hero_build_id))
-        .map((r) => ({ ...r, low: wilsonLow(r.wins, r.matches) })).sort((a, b) => b.low - a.low).slice(0, n);
-    const a = pick(top, BUILD_SHOW.eternus);
-    const b = pick(pro, BUILD_SHOW.pro, new Set(a.map((r) => r.hero_build_id)));
-    const detail = (r) => ctx.live(`build-${r.hero_build_id}`, () => ctx.api.get("/v1/builds", { build_id: r.hero_build_id, only_latest: true }))
-        .then((x) => (Array.isArray(x) ? x[0]?.hero_build : null) || null).catch(() => null);
-    const withDetail = async (rows, group) => (await Promise.all(rows.map(async (r) => ({ ...r, group, build: await detail(r) })))).filter((r) => r.build);
-    const [ea, pb] = await Promise.all([withDetail(a, "eternus"), withDetail(b, "pro")]);
+    // a build in both lists shows once, as Eternus
+    const a = winners(top, BUILD_SHOW.eternus, { heroId: id });
+    const b = winners(pro, BUILD_SHOW.pro, { heroId: id, skip: new Set(a.map((r) => r.hero_build_id)) });
+    const [ea, pb] = await Promise.all([withBuilds(ctx, a, "eternus"), withBuilds(ctx, b, "pro")]);
     return [...ea, ...pb];
+
+}
+
+
+// The pros' winning builds over every hero (or one hero), for the Pro page. key names the group of
+// accounts, so each group's answer is cached on its own.
+export const PRO_BUILDS_SHOW = { all: 6, hero: 4 };
+
+
+export async function proBuilds(ctx, key, accounts, heroId) {
+
+    if(!accounts.length)
+        return [];
+    const rows = await ctx.live(`builds-group-${key}-${heroId ?? "all"}`, () => ctx.api.get("/v1/analytics/hero-build-stats",
+        { game_mode: "normal", account_ids: accounts.join(","), min_matches: BUILD_MIN.pro, ...(heroId != null ? { hero_ids: heroId } : {}) }));
+    return withBuilds(ctx, winners(rows, heroId != null ? PRO_BUILDS_SHOW.hero : PRO_BUILDS_SHOW.all, { heroId }), "pro");
 
 }
 
@@ -210,31 +241,92 @@ const catName = (n) => {
 };
 
 
-export function buildsCard(ctx, id, builds) {
+// The build's skill order, from its ability_order: an unlock (currency 2) or an upgrade (currency 1;
+// costs 1, 2 and 5 points for tiers 1 to 3), in the order the build lists them. Abilities that aren't
+// the hero's are left out.
+export function buildSkills(heroAbilities, build) {
+
+    const own = new Set(heroAbilities || []);
+    const tier = {};
+    const out = [];
+    for(const c of build?.details?.ability_order?.currency_changes || []) {
+
+        if(!own.has(c.ability_id) || !(c.delta < 0) || (c.currency_type !== 1 && c.currency_type !== 2))
+            continue;
+        if(c.currency_type === 2)
+            out.push({ id: c.ability_id, up: 0 });
+        else
+            out.push({ id: c.ability_id, up: (tier[c.ability_id] = (tier[c.ability_id] || 0) + 1) });
+
+    }
+    return out.slice(0, 16);
+
+}
+
+
+function skillsHtml(ctx, heroId, build) {
+
+    const { L } = ctx;
+    const abilities = L.H(heroId).abilities || [];
+    const seq = buildSkills(abilities, build);
+    if(seq.length < 4)
+        return "";
+    // each step: the ability's picture, a dashed frame for an unlock, the tier (I to III) for an upgrade
+    return `<div class="wb-skills"><h5>Skill order</h5><ol>${seq.map((x, i) => {
+
+        const ab = L.AB(x.id);
+        const what = x.up ? `${ab.name}: upgrade ${x.up}` : `${ab.name}: unlock`;
+        return `<li class="wb-sk${x.up ? "" : " unlock"}" title="${esc(`${i + 1}. ${what}`)}">${img(ab.icon, what)}${x.up ? `<b>${"I".repeat(x.up)}</b>` : ""}</li>`;
+
+    }).join("")}</ol></div>`;
+
+}
+
+
+// One build as a ledger entry: name, id and author, the win rate on a 30 to 70% gauge, its categories
+// of items and its skill order. showHero puts the hero's portrait and name in front (Pro page).
+function buildEntry(ctx, r, { showHero = false } = {}) {
 
     const { S, L } = ctx;
+    const proName = Object.fromEntries((S.pro.players || []).map((p) => [p.account_id, p.name]));
+    const b = r.build, rate = r.wins / r.matches;
+    const by = b.author_account_id;
+    const cats = (b.details?.mod_categories || []).map((c) => ({ name: catName(c.name), items: (c.mods || []).map((m) => m.ability_id).filter((i) => S.assets.items[i]) })).filter((c) => c.items.length);
+    return `<article class="wb-build">` +
+        `<header class="wb-head">` +
+        (showHero ? `<span class="wb-hero">${L.heroIcon(r.hero_id)}</span>` : "") +
+        `<div class="wb-name"><h4>${showHero ? `<span class="wb-hname">${esc(L.H(r.hero_id).name)}</span>` : ""}${esc(b.name || "Untitled build")}</h4>` +
+        `<p><span class="wb-id">${esc(String(b.hero_build_id))}</span>${by ? `<a href="${href("player/" + by)}">${esc(proName[by] || "Account " + by)}</a>` : ""}<span class="wb-group ${r.group}">${r.group === "pro" ? "Pros" : "Eternus"}</span></p></div>` +
+        `<div class="wb-rate"><b class="${tone(rate)}">${pct(rate)}</b><small>${num(r.matches)} games · ${num(r.players)} player${r.players === 1 ? "" : "s"}</small>` +
+        // the win rate on a 30 to 70% scale, with the even line (50%) as its baseline
+        `<span class="wb-gauge"><i style="left:${(Math.max(0, Math.min(1, (rate - 0.3) / 0.4)) * 100).toFixed(1)}%"></i></span></div>` +
+        `</header>` +
+        (cats.length ? `<div class="wb-cats">${cats.map((c) => `<div class="wb-cat">${c.name ? `<h5>${esc(c.name)}</h5>` : ""}<div class="wb-items">${c.items.map((i) => `<a class="slot-${esc(L.I(i).slot)}" href="${href("item/" + L.I(i).slug)}" title="${esc(L.I(i).name)}">${itemImg(L.I(i), L.I(i).name)}</a>`).join("")}</div></div>`).join("")}</div>` : "") +
+        skillsHtml(ctx, r.hero_id, b) +
+        `</article>`;
+
+}
+
+
+export function buildsCard(ctx, id, builds) {
+
+    const { L } = ctx;
     const name = L.H(id).name;
     if(!builds?.length)
-        return card(`Winning builds on ${esc(name)} ${help("builds")}`, empty(builds ? `No build has won more than it lost in ${BUILD_MIN.eternus}+ Eternus games or ${BUILD_MIN.pro}+ pro games on ${name} this month.` : "Builds could not be loaded."), "", "wbuilds");
-    const proName = Object.fromEntries((S.pro.players || []).map((p) => [p.account_id, p.name]));
-    const one = (r) => {
+        return card(`Winning builds on ${esc(name)} ${help("wbuilds")}`, empty(builds ? `No build has won more than it lost in ${BUILD_MIN.eternus}+ Eternus games or ${BUILD_MIN.pro}+ pro games on ${name} this month.` : "Builds could not be loaded."), "", "wbuilds");
+    return card(`Winning builds on ${esc(name)} ${help("wbuilds")}`, `<div class="wb-list">${builds.map((r) => buildEntry(ctx, r)).join("")}</div>`, "", "wbuilds");
 
-        const b = r.build, rate = r.wins / r.matches;
-        const by = b.author_account_id;
-        const cats = (b.details?.mod_categories || []).map((c) => ({ name: catName(c.name), items: (c.mods || []).map((m) => m.ability_id).filter((i) => S.assets.items[i]) })).filter((c) => c.items.length);
-        return `<article class="wb-build">` +
-            `<header class="wb-head">` +
-            `<div class="wb-name"><h4>${esc(b.name || "Untitled build")}</h4>` +
-            `<p><span class="wb-id">${esc(String(b.hero_build_id))}</span>${by ? `<a href="${href("player/" + by)}">${esc(proName[by] || "Account " + by)}</a>` : ""}<span class="wb-group ${r.group}">${r.group === "pro" ? "Pros" : "Eternus"}</span></p></div>` +
-            `<div class="wb-rate"><b class="${tone(rate)}">${pct(rate)}</b><small>${num(r.matches)} games · ${num(r.players)} player${r.players === 1 ? "" : "s"}</small>` +
-            // the win rate on a 30 to 70% scale, with the even line (50%) as its baseline
-            `<span class="wb-gauge"><i style="left:${(Math.max(0, Math.min(1, (rate - 0.3) / 0.4)) * 100).toFixed(1)}%"></i></span></div>` +
-            `</header>` +
-            (cats.length ? `<div class="wb-cats">${cats.map((c) => `<div class="wb-cat">${c.name ? `<h5>${esc(c.name)}</h5>` : ""}<div class="wb-items">${c.items.map((i) => `<a class="slot-${esc(L.I(i).slot)}" href="${href("item/" + L.I(i).slug)}" title="${esc(L.I(i).name)}">${itemImg(L.I(i), L.I(i).name)}</a>`).join("")}</div></div>`).join("")}</div>` : "") +
-            `</article>`;
+}
 
-    };
-    return card(`Winning builds on ${esc(name)} ${help("builds")}`, `<div class="wb-list">${builds.map(one).join("")}</div>`, "", "wbuilds");
+
+// The Pro page's card: the group's winning builds, each with its hero, or one hero's when heroId is set.
+export function proBuildsCard(ctx, builds, { label, heroId }) {
+
+    const { L } = ctx;
+    const title = heroId != null ? `${esc(label)} builds that win on ${esc(L.H(heroId).name)}` : `${esc(label)} builds that win`;
+    if(!builds?.length)
+        return card(`${title} ${help("wbuilds")}`, empty(builds ? `No build has won more than it lost in ${BUILD_MIN.pro}+ games by these players this month.` : "Builds could not be loaded."), "", "wbuilds");
+    return card(`${title} ${help("wbuilds")}`, `<div class="wb-list">${builds.map((r) => buildEntry(ctx, r, { showHero: heroId == null })).join("")}</div>`, "", "wbuilds wb-pros");
 
 }
 

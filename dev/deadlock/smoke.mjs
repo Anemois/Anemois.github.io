@@ -183,11 +183,34 @@ try {
         "hero page: winning builds missing, out of order, or a build that lost more than it won is listed");
     expect(/wb-group pro/.test(hero) && !/class="plan"|class="why"|Strong and weak/.test(hero) && /<h5>Early game<\/h5>/.test(hero) && !/#Citadel_|<h5><\/h5>/.test(hero),
         "hero page: no pro builds, hand-written guide notes still shown, or a build category's name shown raw");
+    // the build's own skill order: four unlocks, then upgrades with their tier; foreign abilities and refunds left out
+    const sk = (hero.match(/<div class="wb-skills">[\s\S]*?<\/ol>/) || [""])[0];
+    expect(count(sk, /class="wb-sk unlock"/g) === 4 && count(sk, /class="wb-sk"/g) === 5 && /<b>III<\/b>/.test(sk) && !/999999/.test(sk) && /upgrade 2/.test(sk),
+        "hero page: a winning build's skill order is missing or misread");
+    // no popup key may be written twice in caveats.js: the second silently replaces the first
+    {
+        const src = fs.readFileSync(path.join(site, "deadlock/caveats.js"), "utf8");
+        const keys = [...src.matchAll(/^    ([a-z0-9]+): \{$/gm)].map((m) => m[1]);
+        const dup = keys.filter((k, i) => keys.indexOf(k) !== i);
+        expect(!dup.length, `caveats.js: popup key written twice (${dup.join(", ")})`);
+    }
+    expect(/data-pop="wbuilds"/.test(hero), "hero page: winning builds don't open their own explanation");
 
     const items = (await page("#/items")).html;
     expect(/data-pop="timing"/.test(items) && count(items, /<tr[ >]/g) >= 50, "items: no rows or tags");
     expect(/Heroes that buy it most/.test((await page("#/item/test-item-2")).html), "item page: no hero table");
     expect(/class="mrow"/.test((await page("#/pro?c=dlns")).html), "pro: no matches");
+    // the pros' winning builds over every hero, best cautious rate first, each with its hero; one hero's with ?hero=
+    {
+        const pro = (await page("#/pro")).html;
+        const ids = [...pro.matchAll(/class="wb-id">(\d+)</g)].map((m) => Number(m[1]));
+        expect(ids.length === 6 && ids[0] === 5011 && ids.every((b) => b % 1000 !== 14 && b % 1000 !== 13) && /Pro builds that win/.test(pro) && /class="wb-hero"/.test(pro) && /class="wb-skills"/.test(pro),
+            `pro: winning builds missing, out of order or a losing build listed (${ids.join(", ")})`);
+        const one = (await page("#/pro?hero=test-hero-2")).html;
+        const ids2 = [...one.matchAll(/class="wb-id">(\d+)</g)].map((m) => Number(m[1]));
+        expect(ids2.length >= 1 && ids2.every((b) => Math.floor(b / 1000) === 2) && /builds that win on Test Hero 2/.test(one) && !/class="wb-hero"/.test(one) && one.indexOf("wbuilds") < one.indexOf("Pick share"),
+            `pro: ?hero= doesn't show that hero's builds first (${ids2.join(", ")})`);
+    }
 
     const feed = (await page("#/matches")).html;
     const matchId = feed.match(/href="#\/match\/(\d+)"/)?.[1];

@@ -202,16 +202,26 @@ createServer(async (req, res) => {
             : heroStats());
         // builds players picked when the game started, with their results; the pro query (account_ids) gets fewer games
         case "/v1/analytics/hero-build-stats": {
-            const id = Number(url.searchParams.get("hero_ids")), pro = url.searchParams.has("account_ids");
-            return send([[1, 61, 40, 30], [2, 52, 48, 20], [3, 70, 75, 41], [4, 6, 9, 2]].map(([k, w, l, n]) => ({ hero_id: id, hero_build_id: id * 1000 + k + (pro ? 10 : 0),
-                bucket: 0, wins: pro ? Math.round(w / 6) : w, losses: pro ? Math.round(l / 6) : l, matches: pro ? Math.round(w / 6) + Math.round(l / 6) : w + l, players: n })));
+            // with no hero_ids (the Pro page asks over every hero) the first five heroes answer, the later ones with better records
+            const pro = url.searchParams.has("account_ids"), ids = url.searchParams.has("hero_ids") ? [Number(url.searchParams.get("hero_ids"))] : [1, 2, 3, 4, 5];
+            return send(ids.flatMap((id) => [[1, 61, 40, 30], [2, 52, 48, 20], [3, 70, 75, 41], [4, 6, 9, 2]].map(([k, w, l, n]) => {
+                const bonus = ids.length > 1 ? id * 6 : 0;
+                return { hero_id: id, hero_build_id: id * 1000 + k + (pro ? 10 : 0), bucket: 0,
+                    wins: (pro ? Math.round(w / 6) : w) + (w > l ? bonus : 0), losses: pro ? Math.round(l / 6) : l, matches: (pro ? Math.round(w / 6) + Math.round(l / 6) : w + l) + (w > l ? bonus : 0), players: n };
+            })));
         }
         case "/v1/builds": {
             const bid = Number(url.searchParams.get("build_id")), hero = Math.floor(bid / 1000);
             const ids = ITEMS.map((i) => i.id);
+            // the skill order as the game saves it: four unlocks (currency 2), then upgrades costing 1, 2 and 5 points
+            // (currency 1); an ability that isn't the hero's and a refund (+1) must be left out
+            const ab = ABILITIES.filter((x) => x.class_name.startsWith(`ab_${hero - 1}_`)).map((x) => x.id);
+            const step = (a, type, delta) => ({ ability_id: a, currency_type: type, delta, annotation: null });
+            const ability_order = { currency_changes: [...ab.map((a) => step(a, 2, -1)), step(ab[1], 1, -1), step(ab[1], 1, -2), step(999999, 1, -1), step(ab[0], 1, -1),
+                step(ab[0], 1, 1), step(ab[1], 1, -5), step(ab[2], 1, -1)] };
             return send([{ hero_build: { hero_id: hero, hero_build_id: bid, author_account_id: bid % 2 ? 1049966963 : 22, name: `Test build ${bid % 1000}`, version: 4, last_updated_timestamp: NOW - 86400,
                 details: { mod_categories: [{ name: "#Citadel_HeroBuilds_EarlyGame", mods: ids.slice(0, 5).map((a) => ({ ability_id: a })) }, { name: "Mid game, a long category name that wraps", mods: ids.slice(5, 11).map((a) => ({ ability_id: a })) },
-                    { name: "", mods: [...ids.slice(11, 15).map((a) => ({ ability_id: a })), { ability_id: 999999 }] }] } } }]);
+                    { name: "", mods: [...ids.slice(11, 15).map((a) => ({ ability_id: a })), { ability_id: 999999 }] }], ability_order } } }]);
         }
         case "/v1/analytics/ability-order-stats": {
             const id = Number(url.searchParams.get("hero_id")), a = ABILITIES.filter((x) => x.class_name.startsWith(`ab_${id - 1}_`)).map((x) => x.id);

@@ -19,8 +19,9 @@ Plan, in order (each run takes the next open part, keeps the site working, and t
    last 30 days), only builds with more wins than losses, ranked by the Wilson low end; items from
    `/v1/builds?build_id=&only_latest=true`. Hand-written guide notes (plan, per-item "why", spike notes, "Strong
    and weak") removed from the hero page; `guides.js` stays for BALANCE_PATCH (deleting it needs their yes).
-   Still to do: (a) the same builds on the Pro page (player page Builds tab done Dec 22 11:46 run); (b) author names for
-   non-pro authors (steam search by account); (c) show the ability order of the build if the API gives it;
+   Still to do: (a) DONE Dec 22 12:46 run: the Pro page lists its group's winning builds over every hero (one hero's
+   with `?hero=`), player page Builds tab done 11:46; (b) author names for non-pro authors (steam search by account);
+   (c) DONE Dec 22 12:46 run: each build shows its own skill order (`details.ability_order`);
    (d) checked against the real API in Node for Infernus, Wraith and Bebop (/tmp script, not kept): names are
    real players' (some are "1" or "asdf": shown as saved); the game's default category names come as
    "#Citadel_HeroBuilds_EarlyGame" tokens and now read "Early game"; every listed item id is in the assets.
@@ -53,6 +54,34 @@ None from transcripts yet (YouTube refused again on Dec 22 08:46). Earlier hours
 Leads not covered (no transcript reachable): Deathy pwr2WGHEKMA (3 pillars of macro), YwWdz1h97xc (mid
 game), YHc-NMmPjHg (14 timers), 5O2xp1Rc9cU (early game), tsq0e24Cfi0 (9 things); Paz 2nnVJR_gCqM;
 Skill Capped ZX2YFNL06s0; Lomein saOEq3zRRMk (Shiv).
+
+## 2026-12-22, run at 12:46 UTC (thread)
+
+Network: YouTube not retried (known block); no transcripts folder. deadlock-api answers. Playwright via `/tmp/pw`.
+
+Done:
+- Main: builds part 1 leftovers (a) and (c). The Pro page has "<group> builds that win": `proBuilds` in heroes.js
+  asks hero-build-stats once with the group's account ids (All pros, Eternus 6 or Night Shift, by the cohort tab)
+  and no hero, keeps builds with more wins than losses by the Wilson low end (3+ games, the API's default last 30
+  days, checked in its OpenAPI), six over all heroes, each led by its hero; with `?hero=` (the hero page's "Pro
+  stats" link) four of that hero's, above the heroes table. Two to a row where the column has room.
+- Every winning build (hero, player and Pro pages) shows its skill order from `details.ability_order`: currency 2
+  is an unlock, currency 1 an upgrade (costs 1, 2, 5 = tiers I to III); refunds and abilities that aren't the
+  hero's are left out (`buildSkills`). Checked on real build 814722 (Infernus): 4 unlocks then 12 upgrades, names
+  right. Drawn as a strip of ability pictures: dashed frame = unlock, typed tier in the corner = upgrade.
+- Fix: caveats.js had two `builds:` popups, so the winning builds' "?" showed the item-times text. The winning
+  builds' popup is now `wbuilds`; smoke fails on any popup key written twice.
+- Board: ink drawn on a match's Board tab is kept per match (localStorage `dl-board-matches-v1`, newest 20
+  matches), so leaving the tab or reloading keeps it.
+- smoke: skill order (unlocks, tiers, foreign ability and refund left out), Pro page builds over all heroes and
+  with `?hero=`, duplicate popup keys. browser.mjs: `pro-builds`, `hero-builds`.
+
+Next:
+1. Builds (b): author names for non-pro authors; the build's description and item annotations are the
+   author's own words (not AI), so they could show, kept short.
+2. Deco leftovers from part 2 (souls bar diamonds, score dial, tier plaques, callout medallions) as case-file pieces.
+3. Board: look at the match board on a real match on a phone again after the ink change.
+4. Lane and unspent fail on set C: split them before deciding.
 
 ## 2026-12-22, run at 11:46 UTC (thread)
 

@@ -151,6 +151,7 @@ What each screen shows, so the player page can be checked against it:
 | "Died in a lost fight" was the most common costed mistake (odds 3.06 against the death count) and advised taking fights only with the numbers. | Kept because it beat the death count, without asking which fights carried it. Split by where they came, all of it was fights lost while behind at the team's own structures as they fell (11.6); fights lost out on the map, the ones a player chooses, said nothing (1.09; not behind 0.59). | Retired (Dec 22); the deaths stay in `P.fightsLost` for the study. A death rule must also hold where the player had a choice, not only where the game was already being lost. The death map counts deaths as an objective fell per team, as a fact. |
 | "Away from a fight your team lost" (2.66 against the death count, the second strongest rule) said each hero should have been there. | The death count was the wrong control: away needs the team to lose fights, and losing teams lose more. Each lost fight is a chance to be away. | Retired (Dec 22). `study.mjs` adds a "+fights" column (deaths x the team's fights lost after the lane): away 0.55 / 0.82 on the two sets, and away from fights out on the map while not behind 0.49 / 0.64 (winners marked more). A rule about a team event is held at the number of such events, not only the player's deaths. |
 | A late farm-time rule looked solid in a side script (1.49 / 1.73 against the death count) and failed on one set once built into the analysis (0.95 / 1.36). | The script counted deaths, respawns and leavers its own way; odds moved by 0.5 with that alone. | Judge a candidate only inside analysis.js through `study.mjs`, on both sets; a side script is for finding candidates, never for keeping one. Not shipped (Dec 22). |
+| The winning builds' "?" opened the item-times text. | caveats.js had two popups under the key `builds`; in an object the second silently replaces the first. | The winning builds' popup is `wbuilds`; smoke fails on any popup key written twice. |
 | "Little damage on objectives" passed against the death count on every set (1.13 / 1.37 / 1.19) and its narrowest form looked strong (bottom 10% with souls on par: 4.99 / 3.06 / 1.96). | Objective damage is close to the result: the winners' team median was the higher in 353 of 360 real matches, so a bar against typical players is mostly a bar the losing team falls under. Where the player's team out-pushed the other, only winners were marked; where it didn't, only losers. | Retired (Dec 22); found cases stay in `P.objLow`. Before trusting a rule, ask whether its condition is close to the result at the team level, and split by it: a rule that marks only one side within each split says nothing about the player. A third held-out set (C) now exists; lane and unspent fail on it. |
 
 ## Dec 20 round: checked against the screenshots
@@ -222,7 +223,15 @@ red, the two teams); the free board keeps heroes, places and ink in localStorage
 or structure; each hero at their path position that second, the dead greyed at the spot they fell with their
 respawn seconds and drawn under the living, fallen structures crossed out, kills and heroes alive per team, Mid
 Boss kills so far. A hero whose path can't be lined up with their deaths gets "No position", never a guessed spot.
-"To strategy board" carries the moment and its ink to `#/board`. Rebuild the map after a map change.
+"To strategy board" carries the moment and its ink to `#/board`. Rebuild the map after a map change. Ink drawn on a match board is kept for that match (the newest 20 matches).
+
+## Builds (Dec 22)
+
+No written build summaries. The hero page, the player page's Builds tab and the Pro page show real in-game builds by
+build id (`/v1/analytics/hero-build-stats` for the games, `/v1/builds` for the build), from Eternus players and the
+pros this site follows, only those that won more than they lost, ranked by the low end of the win rate's 95% range.
+Each shows its categories of items and its own skill order (`details.ability_order`). The Pro page lists its group's
+builds over every hero, or one hero's with `?hero=`.
 
 ## Checklist before handing over
 

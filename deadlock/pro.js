@@ -1,6 +1,7 @@
 // The pro page (#/pro): Eternus 6 and Deadlock Night Shift players' heroes, items, duos and players.
 import { esc, pct, num, href, img, itemImg, tone, bar, help, tabs, sortTable, card, empty, stat, when, spark } from "./ui.js";
 import { matchRow } from "./matches.js";
+import { proBuilds, proBuildsCard } from "./heroes.js";
 
 
 const COHORT_TABS = [{ k: "pro", label: "All pros" }, { k: "e6", label: "Eternus 6" }, { k: "dlns", label: "Night Shift (DLNS)" }];
@@ -16,7 +17,7 @@ export function proBase(c) {
 }
 
 
-export function proView(ctx, q) {
+export async function proView(ctx, q) {
 
     const { S, L } = ctx;
     const key = S.pro.cohorts[q.c] ? q.c : "pro";
@@ -52,7 +53,12 @@ export function proView(ctx, q) {
         rowAttr: (h) => `data-href="${href("hero/" + L.H(h.hero_id).slug)}" class="click${h.hero_id === pick ? " on" : ""}"`, cls: "compact",
     }));
 
-    const ps = S.pro.players.filter((p) => (key === "e6" ? p.e6 : key === "dlns" ? p.dlns : true)).slice(0, 15);
+    const inGroup = S.pro.players.filter((p) => (key === "e6" ? p.e6 : key === "dlns" ? p.dlns : true));
+    const ps = inGroup.slice(0, 15);
+    // real in-game builds these players won with (by build id), over every hero or the picked one
+    const wins = await proBuilds(ctx, key, inGroup.map((p) => p.account_id), pick ?? null).catch(() => null);
+    const groupName = { pro: "Pro", e6: "Eternus 6", dlns: "Night Shift" }[key];
+    const builds = proBuildsCard(ctx, wins, { label: groupName, heroId: pick ?? null });
     const players = card("Most active pros", ps.length
         ? `<ol class="mlist">${ps.map((p) => `<li><a class="nm" href="${href("player/" + p.account_id)}">${esc(p.name || "Account " + p.account_id)}</a>${p.dlns ? '<span class="tag">DLNS</span>' : ""}${p.e6 ? '<span class="tag">E6</span>' : ""}<span class="hs">${p.heroes.map(([h]) => L.heroIcon(h, "small")).join("")}</span><small>${num(p.games)} games · ${pct(p.wins / p.games, 0)}</small></li>`).join("")}</ol>`
         : empty("No players yet."));
@@ -71,6 +77,6 @@ export function proView(ctx, q) {
         `<div class="dl-bar">${tabs(COHORT_TABS, key, (k) => link({ c: k === "pro" ? null : k, sort: null, dir: null }))}` +
         (ranges.length > 1 ? tabs(ranges, range, (k) => link({ range: k === "7" ? null : k }), "small") : "") + `</div>` +
         `<div class="dl-strip">${stat(num(c.matches), "Matches")}${stat(num(c.players), "Accounts")}${stat(num(c.player_games), "Hero picks")}${stat(pct(base), "Win rate")}</div>` +
-        `<div class="dl-cols"><div class="main">${heroes}${items}${recent}</div><aside>${players}${duos}</aside></div>`;
+        `<div class="dl-cols"><div class="main">${pick != null ? builds + heroes : heroes + builds}${items}${recent}</div><aside>${players}${duos}</aside></div>`;
 
 }

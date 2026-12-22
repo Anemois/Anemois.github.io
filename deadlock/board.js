@@ -244,6 +244,48 @@ function loadSaved() {
 }
 
 
+const cleanInk = (list) => (Array.isArray(list) ? list.filter((m) => m && Array.isArray(m.p) && m.p.length && INKS.some(([k]) => k === m.c)) : []);
+
+
+// Ink drawn on match boards, by match id; the newest MATCH_KEEP matches are kept.
+const MATCH_SAVE = "dl-board-matches-v1";
+const MATCH_KEEP = 20;
+
+
+function loadMatchInk(matchId) {
+
+    try {
+
+        return JSON.parse(localStorage.getItem(MATCH_SAVE) || "{}")?.[matchId]?.ink || [];
+
+    }
+    catch {
+
+        return [];
+
+    }
+
+}
+
+
+function saveMatchInk(matchId, ink) {
+
+    let all = {};
+    try {
+
+        all = JSON.parse(localStorage.getItem(MATCH_SAVE) || "{}") || {};
+
+    }
+    catch {}
+    delete all[matchId];
+    if(ink.length)
+        all[matchId] = { ink, at: Date.now() };
+    const keep = Object.entries(all).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, MATCH_KEEP);
+    localStorage.setItem(MATCH_SAVE, JSON.stringify(Object.fromEntries(keep)));
+
+}
+
+
 function mount(el, B) {
 
     const svg = el.querySelector(".sb-map");
@@ -256,11 +298,12 @@ function mount(el, B) {
 
     const save = () => {
 
-        if(B.mode !== "free")
-            return;
         try {
 
-            localStorage.setItem(SAVE, JSON.stringify({ toks: tokens.map((t) => ({ h: t.hero, x: +t.x.toFixed(4), y: +t.y.toFixed(4) })), ink }));
+            if(B.mode === "free")
+                localStorage.setItem(SAVE, JSON.stringify({ toks: tokens.map((t) => ({ h: t.hero, x: +t.x.toFixed(4), y: +t.y.toFixed(4) })), ink }));
+            else if(B.matchId)
+                saveMatchInk(B.matchId, ink);
 
         }
         catch {}
@@ -328,7 +371,14 @@ function mount(el, B) {
 
         }
         if(s && Array.isArray(s.ink))
-            ink = s.ink.filter((m) => m && Array.isArray(m.p) && m.p.length && INKS.some(([k]) => k === m.c));
+            ink = cleanInk(s.ink);
+        drawInk();
+
+    }
+    // a match board keeps the ink drawn on it, so leaving the tab and coming back loses nothing
+    else if(B.matchId) {
+
+        ink = cleanInk(loadMatchInk(B.matchId));
         drawInk();
 
     }
