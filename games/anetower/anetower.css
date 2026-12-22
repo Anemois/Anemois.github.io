@@ -1710,6 +1710,30 @@ button.at-card {
     background:linear-gradient(90deg,#f1c277,transparent);
 }
 
+.at-warden-note {
+    position:absolute;
+    top:5.6cqw;
+    right:3cqw;
+    display:grid;
+    gap:.4cqw;
+    max-width:42cqw;
+    padding:1cqw 1.5cqw;
+    border-left:.2cqw solid var(--gold);
+    background:linear-gradient(110deg, #211727f5, #0b0812de);
+    box-shadow:0 .3cqw 1.5cqw #0b050e85;
+    font-size:1.2cqw;
+}
+
+.at-warden-note b {
+    color:#ffda93;
+    font:600 1.62cqw/1.2 var(--serif);
+}
+
+.at-warden-note small {
+    font-size:1.1cqw;
+    color:var(--teal);
+}
+
 .at-point {
     position:absolute;
     width:16cqw;
@@ -2204,6 +2228,29 @@ button.at-card {
 
 .at-deck > p {
     margin:.6em 0 0;
+}
+
+.at-study {
+    justify-content:space-between;
+    margin-bottom:.6cqw;
+}
+
+.at-study b {
+    color:var(--teal);
+}
+
+.at-card[data-opening]::before {
+    content:attr(data-opening);
+    position:absolute;
+    top:2.95cqw;
+    left:.3cqw;
+    z-index:1;
+    padding:.13cqw .5cqw;
+    background:#103630;
+    border-right:.1cqw solid var(--teal);
+    color:var(--teal);
+    font:700 .99cqw/1.3 var(--face);
+    pointer-events:none;
 }
 
 .at-ending {

@@ -197,15 +197,49 @@ export function shop(app){
 }
 
 
+function wardenNote({name, floor, intent, last}){
+
+    const attack = intent.next ?? intent;
+    let move = intent.name;
+    let counter = "";
+
+    if(intent.index)
+        move += ` · End with ${intent.index.need} Block to seal one Page.`;
+    else if(attack.dmg !== undefined){
+
+        if(intent.next)
+            move += ` → ${attack.name}`;
+        move += ` · ${attack.dmg}×${attack.times}`;
+        if(attack.extra){
+
+            move += ` +${attack.extra}`;
+            counter = `Deal ${attack.remaining} damage on turn ${intent.next ? 2 : 1} to cancel +${attack.extra}.`;
+
+        }
+
+    }
+
+    return `<aside class="at-warden-note">
+        <b>${floor}F · ${esc(name)}</b>
+        <span>${esc(move)}</span>
+        ${counter ? `<span>${esc(counter)}</span>` : ""}
+        ${last ? "" : "<small>Win to start the next wing at full HP.</small>"}
+    </aside>`;
+
+}
+
+
 export function rest(app){
 
     const run = app.run;
     const canRest = R.canRest(run);
     const canStudy = run.deck.some(canUpgrade);
     const done = run.room.done;
+    const opening = R.wardenOpening(run);
     const gain = Math.min(R.restHeal(run), run.maxHp - run.hp);
-    const heal = gain > 0 ? `Heal ${gain} HP` : "Full health";
+    const heal = gain > 0 ? `Heal ${gain} HP → ${run.hp + gain}/${run.maxHp}` : "Full health";
     const choices = done ? `<p class="at-find" role="status">Ready for the next floor.</p>` : `
+        ${opening ? wardenNote(opening) : ""}
         ${point("rest", 36, 67, "Rest", canRest ? heal : "Blocked by Golden Hourglass", !canRest)}
         ${point("study", 72, 57, "Study", canStudy ? "Upgrade a card" : "All cards upgraded", !canStudy)}`;
     place(app, "Rest here, traveler.", `<div class="at-desk"></div>${choices}`, action => {
