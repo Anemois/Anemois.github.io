@@ -2,8 +2,8 @@
 
 Anemois cleared the old log on Dec 21 for a fresh start; it is still in git history (before commit
 bb9ceb8) if an old detail is needed. Keep each entry short: what changed and why, what blocked, next.
-Rules and findings live in `knowledge/`; what Anemois asked for and the mistakes made live in
-`deadlock/lessons.md`.
+Rules and findings live in `knowledge/`; what Anemois needs and the rules learned live in
+`deadlock/lessons.md`, and their requests word for word and every past mistake in `history.md`.
 
 ## TOP PRIORITY: the next major update (Anemois, Dec 22 17:55 Taipei)
 

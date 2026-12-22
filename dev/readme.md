@@ -2,20 +2,53 @@
 
 Tools for working on the site. Nothing here is loaded by the site itself.
 Everything runs with plain `node` (18 or newer); the browser checks also
-need Playwright.
+need Playwright (`npm i -D playwright`, then
+`npx playwright install chromium`).
+
+
+## Whole site
 
 | command | what it does |
 | --- | --- |
 | `node dev/check.mjs [folder]` | every script parses, every relative import exists (a few seconds) |
 | `node dev/serve.mjs` | the site on http://localhost:8765/?dev and the game server on ws://localhost:8787/ws |
-| `node dev/anecrawler/smoke.mjs [floors bosses rules net]` | AneCrawler without a browser: every floor, every boss, game rules, host + guest over a laggy fake network (a few seconds) |
-| `node dev/anecrawler/browser.mjs` | AneCrawler in a headless browser: one player, the map, two players joining; saves pictures |
+| `node dev/saves.mjs` | saves of AneFK, AneTD and AneCrawler: codes and stored saves round trip, stay short, refuse edits (a second) |
+| `node dev/site/smoke.mjs` | the homepage loader in a browser, including a game that fails to load |
+
+
+## Games
+
+| command | what it does |
+| --- | --- |
+| `node dev/anecrawler/smoke.mjs [floors bosses rules weapons net]` | AneCrawler without a browser: every floor, boss and weapon, game rules, host + guest over a laggy fake network |
+| `node dev/anecrawler/browser.mjs` | AneCrawler in a headless browser: solo run, sound, settings, the map, co-op join; pictures in `/tmp/anecrawler-shots` |
+| `node dev/anetower/smoke.mjs [climbs hand motion]` | AneTower's rules, pictures and bot climbs (`climbs`: only the balance table; `hand`: a browser check) |
+| `node --test games/anetower/tests/*.mjs` | AneTower's focused tests |
+| `node dev/anefk/smoke.mjs` | AneFK: upgrades, prestige, saves and pacing |
+| `node dev/anez/smoke.mjs [rooms graph combat loot progress legacy keepers wire fuzz]` | AneZ without a browser |
+| `node dev/brainstorm/godot.mjs export` | re-export 午後激盪 into `games/brainstorm` (needs Godot 4.7.2 and its web export templates) |
+| `node dev/brainstorm/godot.mjs server` | 午後激盪's server on ws://localhost:24242, used by the game when the site is on localhost |
 
 `dev/anecrawler/kit.mjs` and `dev/anecrawler/browser.mjs` also export
-helpers for writing a new check (a steppable game, a host + guest pair,
-pages with the game ready). When a bug gets fixed, add a check for it to
-`smoke.mjs` so it stays fixed.
+helpers for writing a new check (see `games/anecrawler/CLAUDE.md`). When a
+bug gets fixed, add a check for it to `smoke.mjs` so it stays fixed.
 
 Opening the site with `?dev` in the address puts the running AneCrawler at
-`window.anecrawler` (`session`, `profile`, `renderer`) for the browser
-console.
+`window.anecrawler` for the browser console.
+
+
+## Deadlock
+
+| command | what it does |
+| --- | --- |
+| `node dev/deadlock/smoke.mjs` | compile twice against a fake API, draw every view |
+| `node dev/deadlock/browser.mjs [pages]` | every view at 390 to 1440 px: sideways scroll, broken table rows, faint text; pictures in `/tmp/deadlock-shots` |
+| `node dev/deadlock/real.mjs [folder]` | the match analysis on the real sample matches (run `git fetch origin deadlock-data` first): field checks, then what it finds |
+| `node dev/deadlock/fetch-study.mjs <folder>` | download a folder of fresh real ranked matches for the studies below |
+| `node dev/deadlock/study.mjs <folder>` | how often each mistake rule marks winners and losers; a rule that marks both alike says little |
+| `node dev/deadlock/order-study.mjs <folder>` | whether buy times against the same build order tell losers from winners |
+| `node dev/deadlock/mapbuild.mjs <folders>` | rebuild `deadlock/mapdata.js`, the strategy board's map, after a map change |
+| `node dev/deadlock/dispatch.mjs` | start the data workflow on GitHub (the outside timer calls this) |
+
+When Playwright's own browser can't install, put `playwright-core` and
+`@sparticuz/chromium` in a folder and name it in `PLAYWRIGHT_DIR`.

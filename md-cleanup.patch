@@ -1,0 +1,1377 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index d7e3fdd..975fb0f 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -1,281 +1,104 @@
+ # Anemois's Website
+ 
+-A site of small browser games: plain ES modules and canvas, with no build
+-step and no dependencies. It is served from the NTU CSIE web space at
+-https://www.csie.ntu.edu.tw/~b14902029/ and pushed to
+-`github.com/Anemois/site`. The multiplayer relay (`server/`) runs on Render's
+-free tier at `wss://anemois-game-server.onrender.com/ws`.
++Small browser games and a Deadlock stats section: plain ES modules and
++canvas, with no build step and no dependencies. Repo:
++`github.com/Anemois/Anemois.github.io`. Live on the NTU CSIE web space at
++https://www.csie.ntu.edu.tw/~b14902029/. The multiplayer relay (`server/`)
++runs on Render's free tier at `wss://anemois-game-server.onrender.com/ws`.
+ 
+-Use the maps below to find your way. Grep for the name you need and read
+-only those lines, instead of reading whole files (most are 500–1800 lines).
++## Read the guide for the part you're changing
++
++| working on | read first |
++| --- | --- |
++| `deadlock/`, `dev/deadlock/` | `deadlock/CLAUDE.md` and `deadlock/lessons.md` |
++| `games/anecrawler/`, `dev/anecrawler/` | `games/anecrawler/CLAUDE.md` |
++| `games/anetower/`, `dev/anetower/` | `games/anetower/CLAUDE.md` |
++| `games/brainstorm*`, `server/brainstorm/` | `server/brainstorm/readme.md` |
++| `server/` | `server/README.md` |
++| any test or tool | `dev/readme.md` |
++
++Files can be long: grep for the name you need and read only those lines.
+ 
+ ## Ground rules
+ 
+-- **Never commit or push.** The owner commits and pushes themselves. Don't
+-  run git commands that change history or the working tree (commit, push,
+-  pull, stash, checkout, reset, merge). `git status`, `git diff` and
+-  `git log` are fine.
+-  In the owner's words: "you will NEVER commit on your own, and will always
+-  go through me." This holds even when Claude has GitHub access to this repo:
+-  show the owner the diff and let them commit. One exception (Dec 20): "you may
+-  only commit to your own branch, which you can tell me the changes when i ask
+-  and ill to the merge". Claude may commit and push to the `claude-auto` branch
+-  only, never to main or any other branch, and never force-push.
++- **Never commit or push.** Show the owner the diff and let them commit,
++  even when Claude has GitHub access to this repo. Don't run git commands
++  that change history or the working tree (commit, push, pull, stash,
++  checkout, reset, merge). `git status`, `git diff` and `git log` are fine.
++- **The one exception is the `claude-auto` branch.** Claude may commit and
++  push there, never to main or any other branch, and never force-push. The
++  owner asks what changed and does the merge.
+ - Don't touch uncommitted changes the owner made unless asked. Look at
+-  `git status` / `git diff` before editing a file someone else may be
+-  editing.
+-- Keep file and folder names lowercase.
++  `git status` and `git diff` before editing.
+ - Ask before deleting files.
+-- Code style:
+-  - 4-space indent.
+-  - A blank line after `{` and before `}` of multi-line blocks.
+-  - `if(x)` with no space.
+-  - Two blank lines between functions.
+-  - A short plain-English comment on anything not obvious.
+-  - Clean, modular, minimal code.
+ - After a change, say briefly what changed and what to try, and remind the
+-  owner it isn't committed. When the multiplayer format changes, mention
+-  that everyone in a co-op game must reload, because old and new copies
+-  can't play together.
+-
+-## Site map
+-
+-| path | what |
+-| --- | --- |
+-| `index.html/.css/.js` | The page. `GAMES` in index.js lists each game (`name`, `column` 0/1 or `full`, `order`). It loads `games/<name>/<name>.html/.css/.js`, calls the module's `init(container)`, and shows the page once all games have loaded. Cards: hovering opens one, a click pins it. The open card floats while its slot keeps the closed card's height, so nothing on the page moves (it keeps floating while it slides shut, `is-landing`). Full-width cards show only their header until opened, and index.js slides their body to its height with an inline max-height: never hide a game's `-content` with `display`, which can't slide. |
+-| `lib/fx.js` | Shared: `createFx` (particles, rings, bolts, floating text, `shake`/`setShake`), `alpha`, `mix`, `formatNumber`. |
+-| `lib/savebox.js` | `showSave`/`askSave`: the export/import save dialog (in the page, never `prompt`/`alert`; `load` may be async). |
+-| `lib/savecode.js` | Saves that can't be read or edited by hand (scrambled with the game's name and a salt, checksummed). `encodeCode`/`decodeCode` (async, deflated): the export codes; AneCrawler packs its bag into rows first. `storeSave`/`loadStored` (sync): what AneFK, AneTD and AneCrawler keep in localStorage, under `<key>-sealed`; an old plain save is moved over once, then plain JSON is ignored. Old plain-base64 codes are refused on purpose: they were how players cheated. |
+-| `lib/sound.js` | `createSound`: sound effects made in code (Web Audio, no files). `play(v => v.tone(...).noise(...), {group, gain, pan, key, gap})`, `loop()`, a volume per group, a limiter, and `unlock()` after the first click. |
+-| `games/click_speed`, `reaction_time`, `tetris`, `anetan` | Small games, one file each. |
+-| `games/anefk/` | AneFK, an idle blob-clicker: `data`, `economy`, `shop`, `orbs`, `seekers`, `golden`, `tree(-data)`, `save`, `amounts`. |
+-| `games/anetd/` | AneTD, a balloon tower defence: `game`, `battle`, `waves`, `map`, `shop`, `economy`, `sky(-data)`, `inspect`, `render`, `save`, `data`. |
+-| `games/anecrawler/` | AneCrawler, a co-op dungeon crawler (below). |
+-| `games/anetower/` | AneTower, a deckbuilding climb up the Endless Library, a dark library whose stories have come alive (fables, gothic tales, myths), with gacha-style heroines, each built around a Skill (Bloom, Iaido, Crash, Supernova). Only the heroines are cute; the rest is dark gold-and-ink. Rules, no DOM: `battle` (events in `b.events`), `run` (map, rooms, rewards; the run is the save), `cards`, `foes`, `items`, `events`, `heroines`, `rng`. View: `anetower.js` (glue, keys, frames), `screens`, `fight` (plays battle events back), `scene` (canvas: backdrop, heroine poses, foes; fetches a wing's foe pictures on its map), `card-fx` (each card's brushstroke effect, by the style it is listed under in `STYLES`; a missing card gets a plain look), `art` (loads the pictures; until one arrives its spot stays empty, there are no canvas stand-ins), `icons`, `ui`, `sounds`, `save`. Pictures live in `art/` and are named in heroines.js (`image` 800×1000, a square `face`, and `poses`, a 2×2 sheet: ready, attack, cast, in a room) and foes.js (`image` 640×640 with the feet at 306/320 of the height; `colour` is the ink a foe shatters into). These are transparent WebP; `art/backdrops/` holds a 1600×900 painting per wing. The smoke test checks all their sizes. `art/prompts.txt` holds the prompts that made them. |
+-| `games/brainstorm-card/` | 午後激盪, a Godot card battler by the owner and friends. `brainstorm-card.js` opens the Godot web export in `games/brainstorm/` in an iframe when Play is pressed (it is ~45 MB), passing the online server as `?server=`. `games/brainstorm/` is generated: never edit it, re-export it (Testing). The Godot project is a separate repo at `~/Desktop/afternoon-brainstorm`; its `script/net/net_transport.gd` picks WebSocket on the web. |
+-| `server/` | The relay: `server.js` and `websocket.js`, no dependencies, ES modules. It only pairs host and guests, and carries messages when a direct line fails. `render.yaml` deploys it. |
+-| `server/brainstorm/` | 午後激盪's own dedicated server for web players: a Dockerfile running Godot headless on `games/brainstorm/index.pck` with `transport=websocket`, a second Render service in `render.yaml` (`.dockerignore` at the top keeps its build small). See its readme. |
+-| `deadlock/` | The Deadlock stats pages (Deadlock in the top bar), one page with views picked by the address after `#`: `#/` home, `#/heroes`, `#/hero/<name>`, `#/items`, `#/item/<name>`, `#/pro`, `#/matches`, `#/match/<id>`, `#/players`, `#/player/<id>`, `#/leaderboard`, `#/patches`, `#/board`. The strategy board (`board.js`: hero tokens, pen, arrows, pins, eraser; the free board is kept in localStorage `dl-board-v1`) draws `mapdata.js`, a map built from real matches' paths by `dev/deadlock/mapbuild.mjs` (walked ground, spawns, each structure where heroes hitting it stood as it fell; `toBoard` puts game units on it); a match's Board tab (`?tab=board&t=<s>`) adds a timeline of every player's position. Views hand the board's data to `mountBoards`, which `deadlock.js` calls after drawing a page. `deadlock.js` routes and loads the snapshot; the match page (tabs Overview, Mistakes, Time, Deaths, by `?tab=`; `?p=<account>` marks one player) adds a macro analysis (`analysis.js`: turning point and each player's costliest mistakes in souls, plain functions; `matchreport.js` draws it; rule sources in `deadlock/.claude-auto/knowledge/`, Claude's log in `deadlock/.claude-auto/NOTES.md`); each view is `(ctx, query) => HTML` in its own file (`home`, `heroes`, `items`, `pro`, `matches`, `player`, `leaderboard`, `patches`), with shared helpers in `ui.js`. Filters and sorting are links in the address, so views stay plain functions; clicks on `[data-pop]` (the "?" explanations, from `HELP` in `caveats.js`), `tr[data-toggle]` (scoreboard rows) and `select[data-nav]` are handled once in `deadlock.js`. `core.js` holds the API client, the pro match database and every stat, and runs in the browser and in Node; `compile.mjs` is the hourly job; `dlns-players.json` lists the Deadlock Night Shift Steam accounts. `guides.js` holds `BALANCE_PATCH` (its hand-written per-hero notes are no longer shown: Anemois wants real builds, so the hero page's "Winning builds" fetches in-game build ids that Eternus players and pros won with, `/v1/analytics/hero-build-stats` + `/v1/builds`), `caveats.js` the item tags and the popup texts. Match, player, leaderboard, patch and skill-order data are fetched live in the browser (match: `/v1/matches/{id}/metadata`); everything else comes from the snapshot. The player page (`player.js` loads; `playerstats.js` scores each game as percentiles against typical players of the same hero and rank from `/v1/analytics/player-stats/metrics`; `playerviews.js` draws the tabs overview, heroes, performance, laning, analysis, economy). The player page's mode dropdown is All, Ranked, Standard (unranked normal games) or Street Brawl (`modeOf` in `player.js`); street brawl games are scored against street brawl players of all ranks, because those games have no badge. Item pictures are the icons on the wiki's Items page (`addWikiArt` in `core.js` takes the file names from that page's image list, saved as `art` on each item; `itemImg` in `ui.js` falls back to the API icon). `deadlock/lessons.md` records what the owner asked for and what went wrong: read it before changing the Deadlock pages and check the work against it. `player.html` only forwards old links. Data comes from api.deadlock-api.com (any site may call it). `.github/workflows/deadlock-data.yml` runs `compile.mjs` and force-pushes `snapshot.json`, `samples/` (a few whole real matches for `dev/deadlock/real.mjs`, `samples.js`) and `pro/` (the pro match database, 90 days, filled two weeks further back each run; `store.js` keeps it as one compact columnar file per week plus `index.json`, rewrites only the weeks that changed and drops weeks past the window, and the publish step pushes only changed files) to the `deadlock-data` branch, which the page reads from raw.githubusercontent.com; if that is missing or old, the page builds a smaller snapshot itself. GitHub's own hourly schedule in the workflow proved unreliable (hours with no run), so the hourly start comes from an outside timer calling the dispatch API: `dev/deadlock/dispatch.mjs` (token from `GH_DISPATCH_TOKEN` or `~/.deadlock-dispatch-token`, never in the repo) or a web cron service. Pages explain themselves by layout: no instruction lines ("click…", "hover…"); a small "?" opens a `HELP` popup where a number needs one. Test with `node dev/deadlock/smoke.mjs` (offline fake API). |
+-| `dev/` | The test kit (see Testing). The site never loads it. |
++  owner if it isn't committed.
+ 
+-## AneCrawler: how it is put together
++## Code style
+ 
+-The host's browser runs the whole game. Guests send inputs and draw
+-snapshots. A guest's own character is predicted, so it moves and fires at
+-once.
+-
+-```
+-sim/  the rules: deterministic, fixed steps (STEP = 1/60), seeded rng only
+-      (state.rng, never Math.random), no DOM. step(state, inputs) moves
+-      everything and pushes events to state.events, which the caller empties.
+-net/  host.js runs sim.step and sends snapshots (protocol.js encode, then
+-      compress per guest). client.js sends numbered inputs. predict.js
+-      replays the guest's own unanswered inputs on its copy of the player.
+-      p2p.js is the WebRTC data channel; relay.js is the room-code server
+-      fallback.
+-view/ draws a state: render.js (frame order, camera, map, props, strikes,
+-      lasers, light), actors.js (enemies, players, bullets, SHOT_LOOKS),
+-      effects.js (events -> particles, banners), sounds.js (events ->
+-      sounds), hud.js (incl. the M map), fog.js (explored tiles, minimap
+-      canvas), lighting.js, terrain.js (world looks, zones, air), sprites.js
+-      (weapons), draw.js (shapes, labels), input.js (keys/mouse -> intent)
+-ui/   DOM panels: bag (loadout), case (chest roll + rarity reveal), coop
+-      (host/join), vote, describe (weapon tags), settings (volumes, shake)
+-anecrawler.js  init(): wires session + renderer + sound + UI, the frame loop,
+-               UI keys (onKey: M map, Esc pause). With ?dev in the address,
+-               window.anecrawler = {session, profile, renderer, sound, settings}.
+-profile.js     the save (bag, loadout, shards, stats)
+-```
+-
+-**The sim files.** `data.js` holds every table: `PLAYER`, `WORLDS`,
+-`WEAPONS`, `ENEMIES`, `BOSSES`, `TINT(S)`, `ZONES`, `WAKE`, `ELITE`,
+-`CHAMPION` and the growth constants.
+-
+-| file | what |
+-| --- | --- |
+-| `sim.js` | `createSim`, `addPlayer`, `step`, `command` (loot, loadout, slot, start, quit, vote, startFloor), the player update (`movePlayer`, `switchSlot`, `resetHands`), props and portals (`PORTAL_GUARD` seals portals while enemies are near), revive (hold E), votes, travel. |
+-| `enemies.js` | `populate`, `makeEnemy`, `refreshLive`, statuses (burn, slow, chill/freeze, poison, stagger), and the `AI` table keyed by `ENEMIES[type].ai`. |
+-| `bosses.js` | `spawnBoss`, `updateBoss`, and the `PATTERNS` table. |
+-| `combat.js` | Weapons (`updateWeapon`, `trigger`, `coolDown`, `extraFor`, swings, `deflect`), bullets, splits, zaps, storm, strikes, lasers. |
+-| `flight.js` | Paths host and guest must agree on: lob, boomerang, split shards. |
+-| `world.js` | `emit`, `damagePlayer`/`damageEnemy`, `killEnemy`, `explode`, `enemyBullet` (options: r, dmg, life, homing, color, from, `arrow`), `ring`, pickups, crates. |
+-| map side | `mapgen.js` (floors, the lobby, vents), `map.js` (tiles FLOOR/WALL/CRATE/WATER/CHASM/LAVA, `walkable`/`solidAt`/`blocksAt`), `nav.js` (flow field), `grid.js` (`near()` lookups), `ground.js` (water, zones incl. the players' own acid/blaze, vents), `physics.js` (`moveBody`, `castRay`, `lineOfSight`), `loot.js` (`weaponStats`, `weaponPower`, `rollWeapon`, `floorName`, `isBossFloor`). |
++- Clean, modular, minimal code.
++- 4-space indent, and `if(x)` with no space.
++- A blank line after `{` and before `}` of multi-line blocks.
++- Two blank lines between functions.
++- A short plain-English comment on anything not obvious.
++- Lowercase file and folder names.
+ 
+-**The wire (`net/protocol.js`).**
++## How the page works
+ 
+-- Several lists travel as indexes: `TYPES` (built from ENEMIES + BOSSES),
+-  `MODES` (enemy modes), `ZONE_KINDS`, `STRIKE_LOOKS`, `PICKUPS` and
+-  `WEAPON_IDS`. Only ever append to them.
+-- Props are sent as an explicit field list (the `O:` rows).
+-- The guest's own body and hands come back in the `Y` row: slot, energy,
+-  reload, `co` (the put-away weapon's cooldown), `sp` (spin), burst,
+-  charge and so on.
+-- Players travel as plain objects (`encodePlayer`).
+-- Events reach a player only when they happen nearby, unless they are in
+-  `GLOBAL`.
+-- A guest drops its own `SHOWN_HERE` events (shot, swing, rail, shock,
+-  dash), because its screen already showed them.
++- `GAMES` in index.js lists each game (`name`, `title`, `column` 0/1 or
++  `full`, `order`). For each one it loads
++  `games/<name>/<name>.html/.css/.js` and calls the module's
++  `init(container)`.
++- The page appears once every game has loaded, so a slow game delays all of
++  them. A game that fails shows a message in its own card.
++- Hovering a card opens it and a click pins it. The open card floats while
++  its slot keeps the closed height, so nothing on the page moves.
++- Full-width cards show only their header until opened; index.js slides the
++  body with an inline max-height. Never hide a game's `-content` with
++  `display`: it can't slide.
+ 
+-**Trimmed snapshots.** `compress()` sends each guest only what changed since
+-its last snapshot:
++Games whose names don't say what they are:
+ 
+-- enemy rows;
+-- bullets, resent only when their course changes (the guest keeps moving
+-  them);
+-- zones, sent once (they burn down on the guest);
+-- pickups;
+-- the rarely changing player fields (`STATIC`), and player fields at their
+-  `RESTING` value.
++- `anefk`: an idle blob-clicker.
++- `anetd`: a balloon tower defence.
++- `anecrawler`: a co-op dungeon crawler.
++- `anez`: a roguelike dive into a drowned foundry, alone or with a partner.
++- `anetower`: a deckbuilding climb.
++- `brainstorm-card`: 午後激盪, a Godot card battler by the owner and friends.
++  It opens the web export in `games/brainstorm/`.
+ 
+-A whole snapshot (`full`) goes every second and on every new floor. The
+-guest's `expand()` and its kept maps rebuild the rest. A new per-snapshot
+-list with an id first can use `delta()` the same way. `trimEvent` rounds the
+-numbers in events sent to guests.
++Shared code in `lib/`:
+ 
+-## Recipes
++- `fx.js`: particles, rings, bolts, floating text, screen shake.
++- `sound.js`: sound effects made in code (Web Audio, no files).
++- `savebox.js`: the export/import dialog. Never use `prompt` or `alert`.
++- `savecode.js`: sealed saves and export codes. Old plain-base64 codes are
++  refused on purpose, because players used them to cheat.
+ 
+-Each recipe lists every place to touch. Missing one usually breaks only the
+-guest's screen, which a solo test won't show, so run the `net` smoke.
++## Generated files: never edit by hand
+ 
+-- **New enemy**:
+-  1. Add an `ENEMIES` entry in data.js: name, ai, hp, speed, radius, cost,
+-     `from` (first floor), color, plus fire/bullet if it shoots.
+-  2. Give it a weight in `WORLDS[i].enemies`.
+-  3. Write an `AI` function in enemies.js, or reuse one.
+-  4. Append any new `e.mode` to `MODES` in protocol.js.
+-  5. Add a body in `BODIES` in actors.js (missing ones fall back to the
+-     slime), an `EYES` colour, and a `glowOf` case if it should shine.
+-  6. Add death/attack events, effects and sounds as needed.
+-- **Enemy shot**: `enemyBullet(state, e, angle, speed, {r, color: TINT.x, arrow})`.
+-  Arrows can't be swatted by swings (`combat.js deflect`). They are drawn
+-  in actors.js `enemyArrow`.
+-- **New boss or boss attack**:
+-  - A boss is a `BOSSES` entry (id, name, hp, radius, speed, color, shape,
+-    patterns) plus an entry in `WORLDS[i].bosses`.
+-  - An attack is `PATTERNS.name(state, e, target, dt, P)` in bosses.js. It
+-    returns true when done. `P.t` is the time so far; `P.step`, `wait`,
+-    `count` and `fire` start at 0 for your use. Check `e.enraged` to make it
+-    harder.
+-  - A new `shape` is drawn in the boss branch of actors.js (square, diamond,
+-    lich, core).
+-  - New strike looks go in `STRIKE_LOOKS` and render.js `drawStrike`.
+-- **New weapon**:
+-  - Add a `WEAPONS` entry in data.js. Append it; don't insert into the list.
+-  - `kind` is gun, melee, charge or beam.
+-  - The stats are dmg, rate, energy and crit, then by kind: speed, size,
+-    life, spread, count, burst/burstGap (guns); range, arc, wave, shock
+-    (melee); charge, minCharge, rain, rail (charge).
+-  - Extras: pierce, bounce, explode, homing, pull, chain, slow, burn, tick.
+-  - Special behaviour fields (returns, lob, zone, split, spin, zap, chill,
+-    poison, stagger, leech, reflect, storm) are explained in a comment at
+-    the "second armoury" in data.js. Combine them before inventing new ones.
+-  - `look` picks how its shots are drawn (`SHOT_LOOKS` in actors.js), and
+-    `casing: true` ejects shells.
+-  - The held look is the `shape` list (rect/poly/circle parts, pointing
+-    right, grip at 0,0), drawn by sprites.js.
+-  - If it fires something new, mirror it in `net/predict.js` (flyers) so
+-    guests see it at once. Put shared paths in `flight.js`.
+-  - Add a line to `weaponPower` in loot.js if it adds damage, a tag in
+-    ui/describe.js, and check `voiceOf` in view/sounds.js picks a fitting
+-    sound.
+-- **New world**: a `WORLDS` entry (colours, `dark`, `light`, `terrain` options
+-  for mapgen, decor, ambience, enemies, bosses). Floors go in threes
+-  (`FLOORS_PER_WORLD`; the third is the boss floor). Its look comes from
+-  terrain.js and lighting.
+-- **Anything that changes how a player moves, swaps or fires**: change the
+-  sim *and* make predict.js run the same code. Share the function:
+-  predict.js imports `movePlayer`, `switchSlot`, `trigger`, `coolDown` and
+-  `extraFor`. Add any new hand or body state to the `Y` row and to
+-  predict.js `correct()`.
+-- **Player state other players need to see**: add it to `encodePlayer` in
+-  protocol.js. If it is usually some default value, add that to `RESTING`;
+-  if it rarely changes, add it to `STATIC`.
+-- **New event**:
+-  1. `emit(state, "name", {x, y, ...})` in the sim.
+-  2. A `case` in effects.js `handle`, or in render.js `handle` if it needs
+-     the state.
+-  3. Add it to `GLOBAL` if far-away players must get it.
+-  4. To make it heard: a sound in `SOUNDS` in view/sounds.js, a `case` in
+-     its `events`, and a `LOUDNESS` entry.
+-- **New prop**: `addProp(state, kind, x, y, extra)`. Add new fields to the
+-  `O:` rows in protocol.js, draw it in render.js `drawProp`, and make it
+-  usable through `nearestProp`/`interact` in sim.js.
+-- **Keys**:
+-  - Game actions go in input.js `ACTIONS` (they become intent flags such as
+-    fire, dash, swap and interact), and also in the `IDLE` intent in sim.js.
+-  - The button bits are defined in host.js (`FIRE`, `DASH`, `SWAP`,
+-    `INTERACT`), packed in client.js and unpacked in host.js.
+-  - UI-only keys go in anecrawler.js `onKey`.
+-- **HUD**: hud.js `draw` (screen space). The renderer exposes what
+-  anecrawler.js needs, for example `toggleMap`.
+-- **Settings**: ui/settings.js (saved in localStorage as
+-  `anecrawler-settings`, separate from the exported save).
++- `games/brainstorm/`: the Godot web export. Re-export it with
++  `node dev/brainstorm/godot.mjs export`.
++- `deadlock/mapdata.js`: built by `dev/deadlock/mapbuild.mjs`.
+ 
+-## Testing (dev/)
++## Testing
+ 
+ ```
+-node dev/check.mjs [folder]                parse + imports, whole site (seconds)
+-node dev/anecrawler/smoke.mjs [floors bosses rules weapons net]   a few seconds, no browser
+-node dev/anecrawler/browser.mjs            headless Chromium: solo run, sound, settings,
+-                                           M map, co-op join; starts dev/serve.mjs itself;
+-                                           pictures go to /tmp/anecrawler-shots
+-node dev/serve.mjs                         the site on http://localhost:8765/?dev and the
+-                                           game server on ws://localhost:8787/ws
+-node dev/anetower/smoke.mjs [rules climbs]  AneTower rules, and bot climbs per heroine (balance)
+-node dev/deadlock/smoke.mjs                 Deadlock pages: compile twice against a fake API, draw every view
+-node dev/deadlock/browser.mjs [pages]       Deadlock views in headless Chromium at 390-1440 px: sideways
+-                                           scroll, broken table rows, faint text; pictures to
+-                                           /tmp/deadlock-shots (PLAYWRIGHT_DIR: playwright-core +
+-                                           @sparticuz/chromium when Playwright's own browser can't install)
+-node dev/deadlock/real.mjs [folder]         the match analysis on the real sample matches the hourly
+-                                           job keeps (samples/ on deadlock-data, after git fetch):
+-                                           field checks, then what it finds in each match
+-node dev/deadlock/study.mjs <folder>        each mistake rule's share of winners and losers over a folder of
+-                                           real matches (as real.mjs reads, plus metrics-<group>.json for
+-                                           typical players): a rule marking winners as often says little
+-node dev/deadlock/mapbuild.mjs <folders>  rebuild deadlock/mapdata.js (the strategy board's map) from
+-                                           folders of real matches (samples/ as fetch-study.mjs writes)
+-node dev/saves.mjs                         saves of AneFK, AneTD, AneCrawler: codes and stored
+-                                           saves round trip, stay short, refuse edits (a second)
+-node dev/brainstorm/godot.mjs export       re-export 午後激盪 into games/brainstorm
+-                                           (needs Godot 4.7.2 + its web export templates)
+-node dev/brainstorm/godot.mjs server       午後激盪's server on ws://localhost:24242, used
+-                                           by the game when the site is on localhost
++node dev/check.mjs              every script parses, every import exists
++node dev/<area>/smoke.mjs       anecrawler, anetower, anefk, anez or deadlock
++node dev/saves.mjs              after touching saves or lib/savecode.js
++node dev/serve.mjs              the site on http://localhost:8765/?dev
+ ```
+ 
+-- Run check + smoke after every change, and browser.mjs when drawing or UI
+-  changed. browser.mjs needs Playwright (`npm i -D playwright` then
+-  `npx playwright install chromium`). Look at as few pictures as you can.
++- Run check and the area's smoke test after every change. Run its browser
++  test too when drawing or UI changed (see `dev/readme.md`).
+ - Add a check to smoke.mjs for every bug fixed and every new mechanic.
+-- Helpers in `dev/anecrawler/kit.mjs`:
+-  - `game({floor, players, quiet, alive, loadout})` returns `g` with
+-    `step(n, intents)`, `take()`, `count(type)`,
+-    `spawn(type, x, y, {asleep})`, `kill(e)`, `clear()`, `makeBoss(id)`,
+-    `spot(from, {sight})` and `openWay(from)`.
+-  - `link({delay, jitter, host, guest})` gives a host and a guest over a
+-    fake wire, with `start(floor)`, `frame(guestIntent, hostIntent)`,
+-    `frames(n, ...)`, `mine` and `mineOnHost`.
+-- Helpers in `dev/anecrawler/browser.mjs`: `launch`, `serve`, `open`, `aim`,
+-  `start`, `coop`, `startTogether`, `fps` and `shot`.
++- Look at as few screenshots as you can.
+ 
+-## Pitfalls already met
++## Pitfalls
+ 
+-- `node --check file.js` can pass a broken file here, because there is no
+-  package.json at the top. Use `dev/check.mjs` (`--input-type=module`).
+-- Keys only reach the game while the mouse is over it, and part of the
+-  canvas is covered by the page. In browser tests use `aim(tab)` after
+-  anything that changes the layout. Screenshots come out black when the
+-  mouse is elsewhere.
++- `node --check file.js` can pass a broken file, because there is no
++  package.json at the top. Use `dev/check.mjs`.
+ - Run only one `node server.js` at a time.
+-- In sim tests:
+-  - Slimes split and skeletons get up again: use `g.kill(e)` (final).
+-  - Two-player trips need a vote; kit `game()` handles it.
+-  - Exit portals stay sealed while an enemy in their sight is within 300 px.
+-  - A teleported body can land in rock: use `g.spot()`. To walk somewhere,
+-    use `openWay()`: a centre-line ray misses corners at the body's edge.
+-- Boss floors pick their boss by rng: use `g.makeBoss(id)`. Their home
+-  floors are warden/lich 3, queen 6, eclipse 9, forgeheart 12.
+-- Measure before optimizing. The idle page sits about 99% idle, and the sim
+-  takes about 0.5 ms a frame even with 200 enemies. The one known slow spot
+-  left is the first load: the page waits for all 92 files (about 1.6 s on a
+-  60 ms connection) before showing any game.
++- Measure before optimizing. The idle page is about 99% idle; the known
++  slow spot is the first load.
+diff --git a/deadlock/.claude-auto/NOTES.md b/deadlock/.claude-auto/NOTES.md
+index 3c1a45f..c59d2aa 100644
+--- a/deadlock/.claude-auto/NOTES.md
++++ b/deadlock/.claude-auto/NOTES.md
+@@ -2,8 +2,8 @@
+ 
+ Anemois cleared the old log on Dec 21 for a fresh start; it is still in git history (before commit
+ bb9ceb8) if an old detail is needed. Keep each entry short: what changed and why, what blocked, next.
+-Rules and findings live in `knowledge/`; what Anemois asked for and the mistakes made live in
+-`deadlock/lessons.md`.
++Rules and findings live in `knowledge/`; what Anemois needs and the rules learned live in
++`deadlock/lessons.md`, and their requests word for word and every past mistake in `history.md`.
+ 
+ ## TOP PRIORITY: the next major update (Anemois, Dec 22 17:55 Taipei)
+ 
+diff --git a/deadlock/.claude-auto/history.md b/deadlock/.claude-auto/history.md
+new file mode 100644
+index 0000000..515045d
+--- /dev/null
++++ b/deadlock/.claude-auto/history.md
+@@ -0,0 +1,221 @@
++# Deadlock tab: history
++
++The full record behind `deadlock/lessons.md`: the owner's requests in their own
++words, what was compared and left out, and every past mistake with its cause.
++Moved here word for word on Dec 22, 2026. Search it when a rule in lessons.md
++needs its reason. Add new requests and full write-ups here, and put the one-line
++rule in lessons.md.
++
++## What was asked, in their words (newest last)
++
++1. "create a deadlock match database analysis/compiler, kinda like what
++   https://deadlocklabs.gg/ does ... make a PRO section above it, where it filters out
++   data for eternus 6/DLNS players, the meta/builds/characters analysis."
++2. "pull the data everyhour" / "add another topbar called deadlock and make style fit my
++   website and do github actions from there"
++3. "you will NEVER commit on your own, and will always go through me" (also in the
++   repo's CLAUDE.md).
++4. "make a player viewer, so you can search a player and display detailed and sorted
++   stats of them (like in deadlocklabs there are lane stats/performance/etc..)",
++   "list out possible data fallacies that might occur for items" (Metal Skin is bought
++   by a team that is already losing), "i dont want the builds to show what percent are
++   early/mid/late ... rather show the builds and have explanations for the build timings
++   (when is spike? with ability?)".
++5. "include everything https://deadlocklabs.gg/ has, and i like their way of UI/UX ...
++   decide what information is worth showing", the "Before you trust an item's win rate"
++   section "is entirely redundant ... it should be a small popup", "matches cant be
++   clicked into to see finer statistics".
++6. "there are still useless comments that should be built in with UI/UX designs, not
++   spelt out ... no need to say any 'ohh click here to see what...' remove all of those,
++   if it is not intuitive enough then its built wrong", "some ui elements go off
++   screen", "the data still doesn't auto pull, only manual pulls".
++7. (Dec 20, with 9 deadlocklabs player-page screenshots) "pulls match data from way way
++   before", "pull the item images from deadlock wiki", "the stats you show still do not
++   contain everything from deadlocklabs.gg and not as clean as it, i dont want you to
++   copy one by one, but you still gotta have the functionality, we can make it BETTER ...
++   a score, a trend for your performance, what stats you square up against average
++   players of your hero, you can see individual stats per hero, for each hero it shows
++   your KDA, and it also compiles your soul income and many more... All made with clear
++   and nice looking UI/UX", "recurringly go back to this prompt and pictures and question
++   if what you made was correct".
++8. (Dec 20) "switch the icons to the ones on this page? https://deadlock.wiki/Items".
++9. (Dec 20) "no need for ranked ranked+standerd. Just make a dropdown of ranked,
++   standard, streetbrawl, and all".
++10. (Dec 20) "now the data is just in a humongus json file right? can you make it so that you
++   will store it in an efficient way (database?) with some efficient algorithm for store and
++   keep?"
++11. (Dec 20) "for every hour, try to think as much as you can, research deadlock, check other
++   deadlock stat sites (such as deadlocklabs.gg or statlocker) and continuously improve my
++   deadlock tab ... Learn macro, team positioning and economics, farm efficiency. Then create a
++   model that for each match, the website can analyze crucial macro decisions and errors for
++   people to improve on ... I want the results to be premium, correct, helpful, no mistakes."
++12. (Dec 20) "make it so that you may only commit to your own branch, which you can tell me the
++   changes when i ask and ill to the merge" (branch `claude-auto`; main stays theirs).
++13. (Dec 21) "i do think that the style is a bit "too much" like deadlock labs, i like how it looks,
++   but its bordering on copy, I want you to take the style and stuff as insperation, and go crazy, i
++   give you full creative freedom, i will only touch up on broken things". Since hour 20: an Art Deco
++   look of its own (brass, ivory, serif titles with a double rule and diamond). Since Dec 22 (18:46 Taipei): the
++   noir look (black, smoke greys, silver, one stamp red, typewriter titles, blind-slat light, film grain).
++14. (Dec 22) "change the websites style and color scheme and feel entirely new as the next major update, kinda
++   like Noir theme, cool detectivey feel", "a strategy board tab, where you can move charactes around a map",
++   on the match page "a timeline when clicked will show each players position and map state, and you can also
++   do the strategy board things there on the spot", "i dont want AI summeries of the build, rather i want you to
++   grab the build id and builds from pro or eternus players that have high win rate". Plan in NOTES.md (top).
++   Strategy board built Dec 22 (19:46 Taipei run): see "Strategy board" below.
++
++## The deadlocklabs player page, from the Dec 20 screenshots
++
++What each screen shows, so the player page can be checked against it:
++
++- Filters on every tab: mode (all, ranked, unranked), range (last 20, last 50, all),
++  result (all, wins, losses), hero. Count of games scored.
++- Overview card ("Labs score" 64/100, Strong): a 0 to 100 score against the average
++  player of your heroes, a marker on a red to green bar, "last 10 games +13 compared to
++  before". Avg place in lobby (4.0 of 12), lobby MVP count, results against expectation.
++  Three callouts: Strength (best percentile stat), Weak spot (worst), Best hero.
++- Ranked: current rank, record, rank movement, streak, a rank-over-games chart.
++- Performance: a bar per game (green win, red loss) of that game's score, with a rolling
++  average line, best game marked, dates under it. Patch by patch: score per patch.
++- Player profile: per stat (damage/min, kills+assists, deaths, souls/min, last hits,
++  objective damage/min, healing/min, accuracy, headshots) a bar against the typical
++  player, "Top 37%", your value, a dot for your wins and one for your losses.
++- Place in the lobby: how often you rank 1st to 12th of the 12 players, top 3 / bottom 3.
++- When it works: score in short, normal and long games; score in wins and losses against
++  a typical player with the same result.
++- Hero form: per hero score, games, W-L, best and worst stat tags, last N game scores,
++  avg place.
++- Heroes tab: per hero K/D/A, KDA, souls/min, damage, win rate, ranked games; opening a
++  hero shows "hero vs your average" (win rate, KDA, souls/min, deaths, damage, accuracy,
++  headshots, last hits) and the last 10 games. Hero pool shares, core pool, variety,
++  strong picks.
++- Laning: lane score, lanes won/even/lost, avg lead at 9:00, lane to win rate, strength
++  and weak spot, best lane, each lane (yellow, blue, green) with games, win rate, lead.
++- Analysis: your biggest lever (deaths in wins vs losses), deaths per game vs typical,
++  died alone, thrown/turned games (lost with a 10k lead / won from 10k down), souls lost
++  to death, nightmare hero (killed you most), item timing vs typical, where you die.
++- Economy: souls per game and per minute, farm/min and lost/min vs typical, souls by
++  source (lane troopers, jungle, secured orbs, kills, objectives, crates, denies, other),
++  souls lost to deaths.
++
++## Mistakes so far, and what fixed them
++
++| What went wrong | Why | Fix / rule now |
++| --- | --- | --- |
++| First version was a plain list of tables. | Built the data first and the reading experience last. | Design each view from the question a player asks, then fetch for it. |
++| A big "Before you trust an item's win rate" section. | Explained caveats in prose. | Item tags, each opening a small popup (`caveats.js` `HELP`). |
++| Builds showed early/mid/late percentages. | Copied a stat that misleads. | Builds show order and timing with short notes on spikes. |
++| Matches could not be opened. | Feed rows were not links. | `#/match/<id>` scoreboard, souls graph, lanes, objectives. |
++| Ledes and "click a hero to..." lines on every page. | Treated text as a fix for unclear layout. | Removed all; smoke test fails on "click/hover/tap" in page text. |
++| Scoreboard widened the whole page on narrow screens. | Grid column `1fr` has a min-content minimum. | `minmax(0, 1fr)`; wide tables scroll inside `.dl-scroll`. |
++| Hourly data stopped. | GitHub never ran the cron (only manual runs in 9 h), even after re-registering. | Outside timer calls the dispatch API (`dev/deadlock/dispatch.mjs` or a web cron). |
++| Player page was thin next to deadlocklabs. | Showed totals without a baseline. | Score and percentiles against typical players of the same hero (`/v1/analytics/player-stats/metrics`). |
++| Pro data kept only one week. | Database pruned to 7 days. | Keeps 90 days (backfilled a slice per run, stored gzipped); pro page has range tabs. |
++| Item icons were plain glyphs. | Used the API's small icons. | Wiki card art, looked up by the hourly job, with the API icon as fallback. |
++| Some wiki icons were the wrong picture. | Guessed `<Item>.png`; a few items share that name with a stat page, and the Items page uses `<Item> (item).png`. | Take the file names from the Items page's own image list (`itemsPageFiles`). |
++| The pro database was one file, rewritten and re-uploaded whole every run (about 9 MB zipped at 90 days). | One JSON object per match, and the publish step started a fresh repo each time. | `store.js`: one columnar file per week (about half the zipped size), only changed weeks rewritten, old weeks dropped as whole files; publish builds the commit in the checkout so unchanged files aren't uploaded again. The page's snapshot was left as is: it reaches the browser gzipped (about 230 KB). |
++| Mode tabs said All / Ranked / Unranked and left out street brawl. | Mirrored the API's match_mode, not the modes players pick. | One dropdown: All, Ranked, Standard, Street Brawl (`modeOf` in player.js); brawl games are scored against brawl players, all ranks. |
++| Scoreboard rows piled up into a grid; the match header and a card ran off a phone screen; the open player tab and some tags were unreadable. | Two components shared a class (`prow`, `repeat`), and colours set with `!important` won over local ones. Nothing looked at the pages in a browser. | `node dev/deadlock/browser.mjs` opens every view at 390 to 1440 px and fails on sideways scroll, broken table rows and text under 2:1 contrast. Run it after any CSS change; give new components their own class names. |
++| The Analysis tab's "Item timing" judged everyone against all-rank buy times. | It predates the rank-group item times. | Big items are judged against the game's own rank group, as the match analysis and the Builds tab do. |
++| The player page's tab row wrapped onto a second line at 1024 px and below ("Builds" alone on a row), and the match page's would have with a fifth tab. | Tabs sized for 1440 px; nothing checked that a row of tabs stays one row. | Tighter tabs under 1100 px, a sideways-scrolling row on phones; `browser.mjs` fails when a tab row wraps. |
++| An opened scoreboard row on a phone was as wide as the table, so the "souls from" shares and the right half of the stat bars sat off screen. | The row's content took the table's width inside the scroll box. | The scoreboard's scroll box is a size container and the opened row's content is sticky at its left edge, one container wide. The browser check now opens a row (`match-row`). |
++| A Mid Boss one team killed and the other stole would have been called "let go without a fight". | The analysis credited the team that claimed the Rejuvenator and never looked at who killed it. | Valve's format has `team_killed` and `team_claimed`: a steal is named on the match page and never counted as let go. Check new rules against the real field list in `.claude-auto/knowledge/match-data.md`. |
++| The souls graph and the Objectives card read the Mid Boss's team from `team_claimed` alone, while the analysis falls back to `team_killed`. | Each file had its own small helper. | `claimer()` in matches.js uses the same fallback as analysis.js; `teamOf` there also reads Valve's enum name. |
++| The analysis read every path as starting at 0:00 and took 0, 0 positions at 0 health as real spots. | The JSON's shape was guessed from Valve's message definitions; deadlock-api's own notes say paths can start late or drift, and dead samples are 0, 0. | `tracksOf` lines each path up with its deaths and refuses a path it can't line up; no position at 0 health. Read the API's notes (`knowledge/match-data.md`) before trusting a field. |
++| A player who left counted as on the map: their team's lost fights read as grouping mistakes and they were judged on farm. | Leavers weren't handled. | `goneAt` (path end, else abandon time minus 300 s): noted on "What decided it", left out of medians and away/farm/item checks, fights lost short after they left not counted. |
++| Numbers in a new card took the winning team's colour on one side only. | The old rule `.t1.won b` / `.t0.won b` colours every `b` inside a won team block. | Inside `.team` blocks give numbers a rule with three classes (`.tu-teams .team .tu-farm`), and look at both teams in the screenshots. |
++| The match page grew to nine cards and about 4,300 px at desktop width, with the scoreboard last. | Each hour added a card under the others and nobody looked at the whole page. | Tabs (`?tab=`): Overview (what decided it, souls lead, scoreboard, lanes, objectives), Mistakes, Time, Deaths. A new match card goes into the tab it belongs to, never onto Overview by default; look at the whole page before handing over. |
++| The player page's Heroes tab drew every hero as a 92 px strip, with the portrait and the "vs your average" numbers piled on each other. | Its cards used `hcard`, the class of the 92 px portrait cards on the Heroes page, so both sets of rules applied. `browser.mjs` opened the tab but only looked for things sticking out, not squeezed in. | The tab's cards are `phcard`; `browser.mjs` now fails when a card in a stacked column is under 40% of the column's width. Search the CSS for a class name before using it. |
++| The souls lead graph's labels were about 4 px tall on a phone and the chart about 70 px tall. | SVG text inside a 1000-wide viewBox shrinks with the chart; it was only checked at desktop width. | Stretched charts keep their text, dots and markers in HTML placed in percent over the SVG (`sg-*`, `ec-*`); look at every chart at 390 px. New classes never reuse short global names such as `.s0/.s1` (those carry swatch backgrounds). |
++| The Souls tab showed no rates on the first real match, the match rank came out wrong, and "Dead while 5 objectives fell" counted deaths. | The fake API sent what we expected (no abandon field, a rank average), not what deadlock-api sends (abandon 0 for everyone, no average_badge, team averages 0). | Run `dev/deadlock/real.mjs` on the data branch's samples after every analysis change; the fake API copies the real format (`knowledge/match-data.md`, "The first real sample"). Ranks are averaged on the flat scale (`matchBadge`). |
++| The home page's item tile was centred with its picture over its name. | Its class `item` is also the inline item chip's class. | `tile-item`. Search the CSS for a class name before using it (again). |
++| "Big items N min later than usual" marked 12% of winners and 13% of losers in 120 real ranked matches; with farm on par it marked winners more often. | The usual time is the API's average over every buyer of the item, so a rush and a sixth-item pickup share one number: everyone's first big item came about 3 minutes "early". | Rule retired (Dec 22). A baseline must compare like with like; check any new timing rule's lift with `study.mjs` before it ships. The Souls tab's buy times and the Lanes card's first tier 3 item now use a same-order baseline (`core.js` orderTimes: players of the hero at that rank who bought the item after the same big items and before the hero's other usual ones), and show a dash where fewer than 40 games match, never the mixed average. |
++| Times like 20:60 on the Items page's usual buy column. | `mmss` split minutes and seconds before rounding; the API's averages have fractions. | Round to the second first (`ui.js mmss`); smoke checks 1259.7 s reads 21:00. |
++| Even the same-order average left winners' buys about a minute "early" (60 real matches). | Buy times have a long right tail, so an average sits late; the API gives no median. | The Souls tab counts how many same-order players had the item by the buy's own time (`max_bought_at_s`) and marks only the soonest or latest quarter. |
++| The player page's Builds and Analysis tabs judged item timing against the mixed average (every rank's buyers, every build order), the bias the match page dropped. | The player page was built before the same-order baseline. | Both use the same build order (Dec 22): core big items, "N% bought later", dashes where thin. A rare pickup left out of the order (`orderTimesKept`), since it blanked every item after it on a real player. |
++| The resist and crowd control mistakes marked losers 1.0 to 1.6 times as often as winners on three sets, and looked weak but real. | Both need three or more deaths after 9:00, and losers die more: lift measured the deaths, not the missing item. Held at the same death count, the players they marked lost less often (odds 0.59 and 0.74, both halves agree). | Retired (Dec 22). `study.mjs` prints "odds vs deaths" (Mantel-Haenszel by deaths after 9:00) next to lift: a rule that needs deaths must beat the death count, not just the other team. |
++| "Picked off" (a Sure mistake with the death's soul cost) and its "on their half while behind" advice said nothing beyond the death count (odds 0.96), and the half-of-the-map sign was really the team being behind: picks on the team's own half while behind marked losers more (3.26 vs 1.81). | A sub-case was judged by its lift alone; "behind" is close to the result itself, so any rule that needs it looks strong. | Retired (Dec 22); picks stay in `P.picks` for the study. Test a sub-case against its control (`study.mjs --split`): the same condition without the part the advice is about. |
++| "Dead when an objective fell" counted Guardians and Walkers, and every rule's numbers came from the one set of 120 matches they were tuned on. | Rules were kept or dropped on a single set; one rule (unspent) swung from 1.42 to 0.99 on fresh matches. | A second, held-out set of 120 (Dec 22, `fetch-study.mjs --skip`): a rule is kept only when it beats the death count on both sets. Guardian and Walker deaths failed (0.75/0.93, 0.72/1.93) and no longer count; the Mid Boss and the base do. |
++| "Died in a lost fight" was the most common costed mistake (odds 3.06 against the death count) and advised taking fights only with the numbers. | Kept because it beat the death count, without asking which fights carried it. Split by where they came, all of it was fights lost while behind at the team's own structures as they fell (11.6); fights lost out on the map, the ones a player chooses, said nothing (1.09; not behind 0.59). | Retired (Dec 22); the deaths stay in `P.fightsLost` for the study. A death rule must also hold where the player had a choice, not only where the game was already being lost. The death map counts deaths as an objective fell per team, as a fact. |
++| "Away from a fight your team lost" (2.66 against the death count, the second strongest rule) said each hero should have been there. | The death count was the wrong control: away needs the team to lose fights, and losing teams lose more. Each lost fight is a chance to be away. | Retired (Dec 22). `study.mjs` adds a "+fights" column (deaths x the team's fights lost after the lane): away 0.55 / 0.82 on the two sets, and away from fights out on the map while not behind 0.49 / 0.64 (winners marked more). A rule about a team event is held at the number of such events, not only the player's deaths. |
++| A late farm-time rule looked solid in a side script (1.49 / 1.73 against the death count) and failed on one set once built into the analysis (0.95 / 1.36). | The script counted deaths, respawns and leavers its own way; odds moved by 0.5 with that alone. | Judge a candidate only inside analysis.js through `study.mjs`, on both sets; a side script is for finding candidates, never for keeping one. Not shipped (Dec 22). |
++| The winning builds' "?" opened the item-times text. | caveats.js had two popups under the key `builds`; in an object the second silently replaces the first. | The winning builds' popup is `wbuilds`; smoke fails on any popup key written twice. |
++| "Little damage on objectives" passed against the death count on every set (1.13 / 1.37 / 1.19) and its narrowest form looked strong (bottom 10% with souls on par: 4.99 / 3.06 / 1.96). | Objective damage is close to the result: the winners' team median was the higher in 353 of 360 real matches, so a bar against typical players is mostly a bar the losing team falls under. Where the player's team out-pushed the other, only winners were marked; where it didn't, only losers. | Retired (Dec 22); found cases stay in `P.objLow`. Before trusting a rule, ask whether its condition is close to the result at the team level, and split by it: a rule that marks only one side within each split says nothing about the player. A third held-out set (C) now exists; lane and unspent fail on it. |
++
++## Dec 20 round: checked against the screenshots
++
++Done: filters (mode, range, result, hero, games scored); score card with gauge and last-10
++change; avg place, lobby MVP, win rate, KDA; strength, weak spot and best hero callouts; rank,
++record, movement, streak and rank chart; score per game with average line and best game;
++patch by patch; "where you're strong" bars with top/bottom %, wins and losses dots; place in
++the lobby; short/normal/long games; hero form; heroes with K/D/A, souls/min, damage, hero vs
++your average and last games; hero pool and play style; lane score, lanes won/even/lost, lead at
++9:00, lane to win, best lane, each lane, lane opponents; biggest lever, deaths vs typical,
++thrown/turned, souls lost, nightmare hero, item timing, deaths by game time, who kills you;
++souls score, per game/min, farm/min, lost/min, souls by source, souls by hero.
++
++Left out, and why:
++- "Died alone" and "where you die" on a map across 100 games: needs every game's positions (the
++  match metadata), too much to load for a player page. Shown instead: deaths by game time and who
++  kills you. On one match's page both are there now (hour 12 of the hourly work): "Where heroes
++  died" draws every death on the ground heroes walked in that match, rings for deaths alone, the
++  picked player's deaths with their time and the killer's spot, per stretch of the game.
++- Lane "expected" souls: deadlocklabs has a model per matchup; we compare with the actual lane
++  opponents instead.
++- Match page score (hour 7 of the hourly work): each player's game score against typical players
++  of the hero at the match's rank, their place in the lobby (★ 1st), and under an opened row each
++  stat as a bar with the typical value, the same stats and weights as the player page.
++- Awards tab, demotion protection: not built yet. Builds tab built (hour 6 of the hourly work, on
++  `claude-auto`): per hero, the items in a quarter of the games or more, in buy order, with the
++  share of games against the typical share, the buy time against players of each game's rank
++  (big items) and against pros, the 4.8k category spikes against pros, and pro core items the
++  player rarely buys. Shown as order and timing, no early/mid/late percentages and no win rates
++  (who is ahead decides those).
++- The score is ours: a weighted average of percentiles against typical players of the same
++  hero and rank, not deadlocklabs' formula. A rough 0 to 100 scale, 50 = typical.
++
++## Match analysis (Dec 20)
++
++The match page is in tabs: Overview (what decided it, souls lead, scoreboard, lanes, objectives), Mistakes, Time and Deaths; `?p=` opens that player's scoreboard row and mistakes. It reads each match for macro (`analysis.js`, drawn by `matchreport.js`): the turning
++point and leads nobody used, then each player's costliest mistakes in souls, each with a better
++option and a Sure / Likely / Possible tag. Rules and their sources are in
++`deadlock/.claude-auto/knowledge/`. Every claim on the page must follow from the match data:
++a lone death (no other hero within 20 s, nothing taken) is no longer a mistake of its own (Dec 22: no signal once deaths are held equal); farm
++is judged against both the hero's typical player and the player's own team, so a lost game doesn't
++flag a whole team; nothing is costed twice. The player page's Analysis tab shows the same mistakes
++across recent games ("Mistakes that repeat"), each linking to the game where it cost the most. The
++Objectives card lists each objective with the heroes up on each side when it fell, and "What decided
++it" notes a Mid Boss the other team let go without a fight while not outnumbered. Only the Mid Boss and the base count for dying while an objective fell (Dec 22: Guardian and Walker deaths said nothing beyond the death count on two sets). A death where the player
++already held the souls for their next item is flagged as "Died with an item's souls unspent" (no soul cost;
++the estimate only errs low). Late big items are no longer a mistake (Dec 22: the baseline mixes build orders), nor missing resist or stun answers (Dec 22: no signal once the death count is held equal). A lead "not used" must be 4k and
++5% of the trailing team's souls, since the game's comeback bonus works in percent. Little damage on objectives is no longer marked (Dec 22: a
++team's objective damage is close to the result, so the rule read which team won). Where the match's paths carry Valve's combat_type, a "Time from 10:00" card (with a "From 20:00, alive" stretch, Dec 22) shows
++each player's time on troopers and structures, camps, hero fights, out of combat and dead, with the
++lobby's median farm share as a tick, and a "Farmed less than your team" mistake says whether the time
++was short or the time was there and the pace was low. A Rejuvenator after which the claiming team took no structure in its 3 minutes is noted under "What decided it" (never Sure: the Urn and Rift aren't in the data), and each Rejuvenator shows as a band on the souls graph on its team's side. Being away from a fight the team lost is no longer marked (Dec 22: held at the number of fights the team lost, 0.67 pooled; away from fights out on the map while not behind marked winners more); "What decided it" still counts the heroes away from fights lost short. "Where heroes died" puts every death where the data says it happened, over the ground the heroes walked in that match (no map picture or guessed coordinates: the shape comes from the paths), turned so each team's base is at its own end; it counts deaths, deaths alone and deaths on the enemy's half per team for the whole game or one stretch (to 9:00, 9:00 to 20:00, 20:00 on), and makes no judgement on them, because a team that is ahead is meant to play on the enemy's side. Picks on the enemy's half while behind are no longer marked (Dec 22: picks on the team's own half while behind marked losers more, so the sign was being behind). Deaths in lost fights are no longer marked either (Dec 22: their signal was all fights lost at the team's own structures while behind; fights out on the map said nothing); the death map counts, per team, deaths as an objective fell.
++
++The Overview's "Lanes at 9:00" card (hour 21) lists each lane's heroes with souls, last hits out of
++Valve's possible count, denies and deaths at 9:00, so the lane opponents are each number's baseline,
++and each hero's first tier 3 item against its usual time at the match's rank; the side that reached
++tier 3 30 s or more sooner is named. No verdict there: the Mistakes tab judges lanes.
++
++## Strategy board (Dec 22)
++
++`#/board` (Board in the sidebar) and the match page's Board tab, both from `board.js`. The map is no picture and
++no hand-placed points: `mapdata.js` is built by `dev/deadlock/mapbuild.mjs` from 360 real ranked matches' paths
++(the walked ground; each team's spawn; each structure where the heroes hitting it stood as it fell, 22 to 95
++matches each; the Mid Boss the same way from 451 kills). Team 0 is at the bottom, as on the death map. Tools:
++move, pen, arrow, pin, erase (by distance, so thin lines are easy to hit), undo, clear, four inks (silver, stamp
++red, the two teams); the free board keeps heroes, places and ink in localStorage. The match board: a scrubber
++(`?t=` opens a moment) with kills and structures marked under it, play at 12x, jump to the previous or next kill
++or structure; each hero at their path position that second, the dead greyed at the spot they fell with their
++respawn seconds and drawn under the living, fallen structures crossed out, kills and heroes alive per team, Mid
++Boss kills so far. A hero whose path can't be lined up with their deaths gets "No position", never a guessed spot.
++"To strategy board" carries the moment and its ink to `#/board`. Rebuild the map after a map change. Ink drawn on a match board is kept for that match (the newest 20 matches).
++
++## Builds (Dec 22)
++
++No written build summaries. The hero page, the player page's Builds tab and the Pro page show real in-game builds by
++build id (`/v1/analytics/hero-build-stats` for the games, `/v1/builds` for the build), from Eternus players and the
++pros this site follows, only those that won more than they lost, ranked by the low end of the win rate's 95% range.
++Each shows its categories of items and its own skill order (`details.ability_order`). The Pro page lists its group's
++builds over every hero, or one hero's with `?hero=`. Each build names its author: the pros by the name this site knows them by, everyone else by their Steam name with their current rank badge. The builds' own descriptions stay out (the real ones are stream links and jokes).
+diff --git a/deadlock/CLAUDE.md b/deadlock/CLAUDE.md
+new file mode 100644
+index 0000000..5cbb832
+--- /dev/null
++++ b/deadlock/CLAUDE.md
+@@ -0,0 +1,64 @@
++# Deadlock stats pages
++
++One page with views picked by the address after `#`. Read `lessons.md` in
++this folder before changing anything here, and check the work against it.
++
++## Where things are
++
++| file | what |
++| --- | --- |
++| `deadlock.js` | Routes (`ROUTES`), loads the snapshot, and handles the shared clicks: `[data-pop]`, `tr[data-toggle]`, `select[data-nav]`. |
++| `home`, `heroes`, `items`, `pro`, `matches`, `player`, `leaderboard`, `patches` | One file per view. A view is a plain function, `(ctx, query) => HTML`. |
++| `ui.js` | Shared HTML helpers. `itemImg` falls back to the API's icon. |
++| `core.js` | The API client, the pro match database and every stat. Runs in the browser and in Node. |
++| `analysis.js`, `matchreport.js` | The match page's macro analysis: `analysis.js` works it out (no DOM), `matchreport.js` draws it. |
++| `playerstats.js`, `playerviews.js` | The player page: scores against typical players, then the tabs. |
++| `board.js`, `mapdata.js` | The strategy board and its map. `mapdata.js` is generated by `dev/deadlock/mapbuild.mjs`. |
++| `caveats.js` | Item tags and the `HELP` popup texts. |
++| `guides.js` | `BALANCE_PATCH`. Its hand-written hero notes are no longer shown. |
++| `compile.mjs`, `store.js`, `samples.js` | The hourly job, the pro database on disk, and the sample matches. Node only. |
++| `dlns-players.json` | The Deadlock Night Shift Steam accounts. |
++| `player.html` | Only forwards old links. |
++
++- Filters and sorting are links in the address (`?tab=`, `?p=`, `?hero=`),
++  so views stay plain functions.
++- Views hand the board's data to `mountBoards`, which `deadlock.js` calls
++  after drawing a page.
++- `modeOf` in `player.js` sorts games into Ranked, Standard and Street
++  Brawl. Street Brawl is scored against brawl players of all ranks, because
++  those games have no badge.
++
++## Where the data comes from
++
++- **Live in the browser**, from api.deadlock-api.com (any site may call it):
++  matches, players, leaderboard, patches, skill order and winning builds.
++- **Everything else** comes from the snapshot on the `deadlock-data` branch,
++  read through raw.githubusercontent.com. If it is missing or old, the page
++  builds a smaller one itself.
++- `.github/workflows/deadlock-data.yml` runs `compile.mjs` and force-pushes
++  `snapshot.json`, `pro/` (90 days, one file per week) and `samples/` (a few
++  whole real matches) to that branch.
++- GitHub's own schedule skips hours, so an outside timer starts the workflow
++  through `dev/deadlock/dispatch.mjs` or a web cron. Its token comes from
++  `GH_DISPATCH_TOKEN` or `~/.deadlock-dispatch-token`: never put it in the
++  repo.
++
++## Testing
++
++```
++node dev/deadlock/smoke.mjs             after every change: offline, draws every view
++node dev/deadlock/browser.mjs [pages]   after any CSS or layout change: 390 to 1440 px
++node dev/deadlock/real.mjs [folder]     after any analysis change: real sample matches
++node dev/deadlock/study.mjs <folder>    before keeping an analysis rule: winners against losers
++```
++
++`dev/readme.md` has the setup and the other tools.
++
++## Notes
++
++- `lessons.md`: what the owner needs, and the rules learned so far.
++- `.claude-auto/knowledge/`: where each analysis rule comes from, and the
++  match data's field list (`match-data.md`).
++- `.claude-auto/NOTES.md`: Claude's running log and the plan. Read the top.
++- `.claude-auto/history.md`: the owner's requests word for word, and every
++  past mistake in full. Search it when a rule here needs its reason.
+diff --git a/deadlock/lessons.md b/deadlock/lessons.md
+index 8a855ac..e43c78b 100644
+--- a/deadlock/lessons.md
++++ b/deadlock/lessons.md
+@@ -1,245 +1,112 @@
+-# Deadlock tab: what Anemois asked for, and lessons
+-
+-Read this before changing anything under `deadlock/`, and check the work against it
+-again before handing it over. Add to it whenever something is asked for, gets fixed,
+-or turns out wrong.
+-
+-## What was asked, in their words (newest last)
+-
+-1. "create a deadlock match database analysis/compiler, kinda like what
+-   https://deadlocklabs.gg/ does ... make a PRO section above it, where it filters out
+-   data for eternus 6/DLNS players, the meta/builds/characters analysis."
+-2. "pull the data everyhour" / "add another topbar called deadlock and make style fit my
+-   website and do github actions from there"
+-3. "you will NEVER commit on your own, and will always go through me" (also in the
+-   repo's CLAUDE.md).
+-4. "make a player viewer, so you can search a player and display detailed and sorted
+-   stats of them (like in deadlocklabs there are lane stats/performance/etc..)",
+-   "list out possible data fallacies that might occur for items" (Metal Skin is bought
+-   by a team that is already losing), "i dont want the builds to show what percent are
+-   early/mid/late ... rather show the builds and have explanations for the build timings
+-   (when is spike? with ability?)".
+-5. "include everything https://deadlocklabs.gg/ has, and i like their way of UI/UX ...
+-   decide what information is worth showing", the "Before you trust an item's win rate"
+-   section "is entirely redundant ... it should be a small popup", "matches cant be
+-   clicked into to see finer statistics".
+-6. "there are still useless comments that should be built in with UI/UX designs, not
+-   spelt out ... no need to say any 'ohh click here to see what...' remove all of those,
+-   if it is not intuitive enough then its built wrong", "some ui elements go off
+-   screen", "the data still doesn't auto pull, only manual pulls".
+-7. (Dec 20, with 9 deadlocklabs player-page screenshots) "pulls match data from way way
+-   before", "pull the item images from deadlock wiki", "the stats you show still do not
+-   contain everything from deadlocklabs.gg and not as clean as it, i dont want you to
+-   copy one by one, but you still gotta have the functionality, we can make it BETTER ...
+-   a score, a trend for your performance, what stats you square up against average
+-   players of your hero, you can see individual stats per hero, for each hero it shows
+-   your KDA, and it also compiles your soul income and many more... All made with clear
+-   and nice looking UI/UX", "recurringly go back to this prompt and pictures and question
+-   if what you made was correct".
+-8. (Dec 20) "switch the icons to the ones on this page? https://deadlock.wiki/Items".
+-9. (Dec 20) "no need for ranked ranked+standerd. Just make a dropdown of ranked,
+-   standard, streetbrawl, and all".
+-10. (Dec 20) "now the data is just in a humongus json file right? can you make it so that you
+-   will store it in an efficient way (database?) with some efficient algorithm for store and
+-   keep?"
+-11. (Dec 20) "for every hour, try to think as much as you can, research deadlock, check other
+-   deadlock stat sites (such as deadlocklabs.gg or statlocker) and continuously improve my
+-   deadlock tab ... Learn macro, team positioning and economics, farm efficiency. Then create a
+-   model that for each match, the website can analyze crucial macro decisions and errors for
+-   people to improve on ... I want the results to be premium, correct, helpful, no mistakes."
+-12. (Dec 20) "make it so that you may only commit to your own branch, which you can tell me the
+-   changes when i ask and ill to the merge" (branch `claude-auto`; main stays theirs).
+-13. (Dec 21) "i do think that the style is a bit "too much" like deadlock labs, i like how it looks,
+-   but its bordering on copy, I want you to take the style and stuff as insperation, and go crazy, i
+-   give you full creative freedom, i will only touch up on broken things". Since hour 20: an Art Deco
+-   look of its own (brass, ivory, serif titles with a double rule and diamond). Since Dec 22 (18:46 Taipei): the
+-   noir look (black, smoke greys, silver, one stamp red, typewriter titles, blind-slat light, film grain).
+-14. (Dec 22) "change the websites style and color scheme and feel entirely new as the next major update, kinda
+-   like Noir theme, cool detectivey feel", "a strategy board tab, where you can move charactes around a map",
+-   on the match page "a timeline when clicked will show each players position and map state, and you can also
+-   do the strategy board things there on the spot", "i dont want AI summeries of the build, rather i want you to
+-   grab the build id and builds from pro or eternus players that have high win rate". Plan in NOTES.md (top).
+-   Strategy board built Dec 22 (19:46 Taipei run): see "Strategy board" below.
+-
+-## What they need (the standing requirements)
+-
+-- Same functionality as deadlocklabs.gg, presented cleaner. Not a copy: better.
+-- Numbers mean something only against a baseline: always show "you vs typical player of
+-  the same hero (and rank)", as a percentile or a marker on a bar, never a bare number.
+-- The layout explains itself. No instruction lines ("click", "hover", "tap"), no
+-  paragraphs explaining a chart. A short "?" popup is fine where a number needs it.
+-- Nothing may overflow the screen at any width (1440, 1024, 768, 390 px).
+-- Data refreshes on its own. GitHub's cron proved unreliable; an outside timer starts the
+-  workflow (they now run it every 3 hours).
+-- Item art comes from the Deadlock wiki (cdn.deadlock.wiki), the coloured shop cards.
+-- History reaches far back, not just the last week.
+-- Claude commits only to the `claude-auto` branch; Anemois reviews and merges it. Nothing goes
+-  to main or deadlock-data from Claude.
+-
+-## The deadlocklabs player page, from the Dec 20 screenshots
+-
+-What each screen shows, so the player page can be checked against it:
+-
+-- Filters on every tab: mode (all, ranked, unranked), range (last 20, last 50, all),
+-  result (all, wins, losses), hero. Count of games scored.
+-- Overview card ("Labs score" 64/100, Strong): a 0 to 100 score against the average
+-  player of your heroes, a marker on a red to green bar, "last 10 games +13 compared to
+-  before". Avg place in lobby (4.0 of 12), lobby MVP count, results against expectation.
+-  Three callouts: Strength (best percentile stat), Weak spot (worst), Best hero.
+-- Ranked: current rank, record, rank movement, streak, a rank-over-games chart.
+-- Performance: a bar per game (green win, red loss) of that game's score, with a rolling
+-  average line, best game marked, dates under it. Patch by patch: score per patch.
+-- Player profile: per stat (damage/min, kills+assists, deaths, souls/min, last hits,
+-  objective damage/min, healing/min, accuracy, headshots) a bar against the typical
+-  player, "Top 37%", your value, a dot for your wins and one for your losses.
+-- Place in the lobby: how often you rank 1st to 12th of the 12 players, top 3 / bottom 3.
+-- When it works: score in short, normal and long games; score in wins and losses against
+-  a typical player with the same result.
+-- Hero form: per hero score, games, W-L, best and worst stat tags, last N game scores,
+-  avg place.
+-- Heroes tab: per hero K/D/A, KDA, souls/min, damage, win rate, ranked games; opening a
+-  hero shows "hero vs your average" (win rate, KDA, souls/min, deaths, damage, accuracy,
+-  headshots, last hits) and the last 10 games. Hero pool shares, core pool, variety,
+-  strong picks.
+-- Laning: lane score, lanes won/even/lost, avg lead at 9:00, lane to win rate, strength
+-  and weak spot, best lane, each lane (yellow, blue, green) with games, win rate, lead.
+-- Analysis: your biggest lever (deaths in wins vs losses), deaths per game vs typical,
+-  died alone, thrown/turned games (lost with a 10k lead / won from 10k down), souls lost
+-  to death, nightmare hero (killed you most), item timing vs typical, where you die.
+-- Economy: souls per game and per minute, farm/min and lost/min vs typical, souls by
+-  source (lane troopers, jungle, secured orbs, kills, objectives, crates, denies, other),
+-  souls lost to deaths.
+-
+-## Mistakes so far, and what fixed them
+-
+-| What went wrong | Why | Fix / rule now |
+-| --- | --- | --- |
+-| First version was a plain list of tables. | Built the data first and the reading experience last. | Design each view from the question a player asks, then fetch for it. |
+-| A big "Before you trust an item's win rate" section. | Explained caveats in prose. | Item tags, each opening a small popup (`caveats.js` `HELP`). |
+-| Builds showed early/mid/late percentages. | Copied a stat that misleads. | Builds show order and timing with short notes on spikes. |
+-| Matches could not be opened. | Feed rows were not links. | `#/match/<id>` scoreboard, souls graph, lanes, objectives. |
+-| Ledes and "click a hero to..." lines on every page. | Treated text as a fix for unclear layout. | Removed all; smoke test fails on "click/hover/tap" in page text. |
+-| Scoreboard widened the whole page on narrow screens. | Grid column `1fr` has a min-content minimum. | `minmax(0, 1fr)`; wide tables scroll inside `.dl-scroll`. |
+-| Hourly data stopped. | GitHub never ran the cron (only manual runs in 9 h), even after re-registering. | Outside timer calls the dispatch API (`dev/deadlock/dispatch.mjs` or a web cron). |
+-| Player page was thin next to deadlocklabs. | Showed totals without a baseline. | Score and percentiles against typical players of the same hero (`/v1/analytics/player-stats/metrics`). |
+-| Pro data kept only one week. | Database pruned to 7 days. | Keeps 90 days (backfilled a slice per run, stored gzipped); pro page has range tabs. |
+-| Item icons were plain glyphs. | Used the API's small icons. | Wiki card art, looked up by the hourly job, with the API icon as fallback. |
+-| Some wiki icons were the wrong picture. | Guessed `<Item>.png`; a few items share that name with a stat page, and the Items page uses `<Item> (item).png`. | Take the file names from the Items page's own image list (`itemsPageFiles`). |
+-| The pro database was one file, rewritten and re-uploaded whole every run (about 9 MB zipped at 90 days). | One JSON object per match, and the publish step started a fresh repo each time. | `store.js`: one columnar file per week (about half the zipped size), only changed weeks rewritten, old weeks dropped as whole files; publish builds the commit in the checkout so unchanged files aren't uploaded again. The page's snapshot was left as is: it reaches the browser gzipped (about 230 KB). |
+-| Mode tabs said All / Ranked / Unranked and left out street brawl. | Mirrored the API's match_mode, not the modes players pick. | One dropdown: All, Ranked, Standard, Street Brawl (`modeOf` in player.js); brawl games are scored against brawl players, all ranks. |
+-| Scoreboard rows piled up into a grid; the match header and a card ran off a phone screen; the open player tab and some tags were unreadable. | Two components shared a class (`prow`, `repeat`), and colours set with `!important` won over local ones. Nothing looked at the pages in a browser. | `node dev/deadlock/browser.mjs` opens every view at 390 to 1440 px and fails on sideways scroll, broken table rows and text under 2:1 contrast. Run it after any CSS change; give new components their own class names. |
+-| The Analysis tab's "Item timing" judged everyone against all-rank buy times. | It predates the rank-group item times. | Big items are judged against the game's own rank group, as the match analysis and the Builds tab do. |
+-| The player page's tab row wrapped onto a second line at 1024 px and below ("Builds" alone on a row), and the match page's would have with a fifth tab. | Tabs sized for 1440 px; nothing checked that a row of tabs stays one row. | Tighter tabs under 1100 px, a sideways-scrolling row on phones; `browser.mjs` fails when a tab row wraps. |
+-| An opened scoreboard row on a phone was as wide as the table, so the "souls from" shares and the right half of the stat bars sat off screen. | The row's content took the table's width inside the scroll box. | The scoreboard's scroll box is a size container and the opened row's content is sticky at its left edge, one container wide. The browser check now opens a row (`match-row`). |
+-| A Mid Boss one team killed and the other stole would have been called "let go without a fight". | The analysis credited the team that claimed the Rejuvenator and never looked at who killed it. | Valve's format has `team_killed` and `team_claimed`: a steal is named on the match page and never counted as let go. Check new rules against the real field list in `.claude-auto/knowledge/match-data.md`. |
+-| The souls graph and the Objectives card read the Mid Boss's team from `team_claimed` alone, while the analysis falls back to `team_killed`. | Each file had its own small helper. | `claimer()` in matches.js uses the same fallback as analysis.js; `teamOf` there also reads Valve's enum name. |
+-| The analysis read every path as starting at 0:00 and took 0, 0 positions at 0 health as real spots. | The JSON's shape was guessed from Valve's message definitions; deadlock-api's own notes say paths can start late or drift, and dead samples are 0, 0. | `tracksOf` lines each path up with its deaths and refuses a path it can't line up; no position at 0 health. Read the API's notes (`knowledge/match-data.md`) before trusting a field. |
+-| A player who left counted as on the map: their team's lost fights read as grouping mistakes and they were judged on farm. | Leavers weren't handled. | `goneAt` (path end, else abandon time minus 300 s): noted on "What decided it", left out of medians and away/farm/item checks, fights lost short after they left not counted. |
+-| Numbers in a new card took the winning team's colour on one side only. | The old rule `.t1.won b` / `.t0.won b` colours every `b` inside a won team block. | Inside `.team` blocks give numbers a rule with three classes (`.tu-teams .team .tu-farm`), and look at both teams in the screenshots. |
+-| The match page grew to nine cards and about 4,300 px at desktop width, with the scoreboard last. | Each hour added a card under the others and nobody looked at the whole page. | Tabs (`?tab=`): Overview (what decided it, souls lead, scoreboard, lanes, objectives), Mistakes, Time, Deaths. A new match card goes into the tab it belongs to, never onto Overview by default; look at the whole page before handing over. |
+-| The player page's Heroes tab drew every hero as a 92 px strip, with the portrait and the "vs your average" numbers piled on each other. | Its cards used `hcard`, the class of the 92 px portrait cards on the Heroes page, so both sets of rules applied. `browser.mjs` opened the tab but only looked for things sticking out, not squeezed in. | The tab's cards are `phcard`; `browser.mjs` now fails when a card in a stacked column is under 40% of the column's width. Search the CSS for a class name before using it. |
+-| The souls lead graph's labels were about 4 px tall on a phone and the chart about 70 px tall. | SVG text inside a 1000-wide viewBox shrinks with the chart; it was only checked at desktop width. | Stretched charts keep their text, dots and markers in HTML placed in percent over the SVG (`sg-*`, `ec-*`); look at every chart at 390 px. New classes never reuse short global names such as `.s0/.s1` (those carry swatch backgrounds). |
+-| The Souls tab showed no rates on the first real match, the match rank came out wrong, and "Dead while 5 objectives fell" counted deaths. | The fake API sent what we expected (no abandon field, a rank average), not what deadlock-api sends (abandon 0 for everyone, no average_badge, team averages 0). | Run `dev/deadlock/real.mjs` on the data branch's samples after every analysis change; the fake API copies the real format (`knowledge/match-data.md`, "The first real sample"). Ranks are averaged on the flat scale (`matchBadge`). |
+-| The home page's item tile was centred with its picture over its name. | Its class `item` is also the inline item chip's class. | `tile-item`. Search the CSS for a class name before using it (again). |
+-| "Big items N min later than usual" marked 12% of winners and 13% of losers in 120 real ranked matches; with farm on par it marked winners more often. | The usual time is the API's average over every buyer of the item, so a rush and a sixth-item pickup share one number: everyone's first big item came about 3 minutes "early". | Rule retired (Dec 22). A baseline must compare like with like; check any new timing rule's lift with `study.mjs` before it ships. The Souls tab's buy times and the Lanes card's first tier 3 item now use a same-order baseline (`core.js` orderTimes: players of the hero at that rank who bought the item after the same big items and before the hero's other usual ones), and show a dash where fewer than 40 games match, never the mixed average. |
+-| Times like 20:60 on the Items page's usual buy column. | `mmss` split minutes and seconds before rounding; the API's averages have fractions. | Round to the second first (`ui.js mmss`); smoke checks 1259.7 s reads 21:00. |
+-| Even the same-order average left winners' buys about a minute "early" (60 real matches). | Buy times have a long right tail, so an average sits late; the API gives no median. | The Souls tab counts how many same-order players had the item by the buy's own time (`max_bought_at_s`) and marks only the soonest or latest quarter. |
+-| The player page's Builds and Analysis tabs judged item timing against the mixed average (every rank's buyers, every build order), the bias the match page dropped. | The player page was built before the same-order baseline. | Both use the same build order (Dec 22): core big items, "N% bought later", dashes where thin. A rare pickup left out of the order (`orderTimesKept`), since it blanked every item after it on a real player. |
+-| The resist and crowd control mistakes marked losers 1.0 to 1.6 times as often as winners on three sets, and looked weak but real. | Both need three or more deaths after 9:00, and losers die more: lift measured the deaths, not the missing item. Held at the same death count, the players they marked lost less often (odds 0.59 and 0.74, both halves agree). | Retired (Dec 22). `study.mjs` prints "odds vs deaths" (Mantel-Haenszel by deaths after 9:00) next to lift: a rule that needs deaths must beat the death count, not just the other team. |
+-| "Picked off" (a Sure mistake with the death's soul cost) and its "on their half while behind" advice said nothing beyond the death count (odds 0.96), and the half-of-the-map sign was really the team being behind: picks on the team's own half while behind marked losers more (3.26 vs 1.81). | A sub-case was judged by its lift alone; "behind" is close to the result itself, so any rule that needs it looks strong. | Retired (Dec 22); picks stay in `P.picks` for the study. Test a sub-case against its control (`study.mjs --split`): the same condition without the part the advice is about. |
+-| "Dead when an objective fell" counted Guardians and Walkers, and every rule's numbers came from the one set of 120 matches they were tuned on. | Rules were kept or dropped on a single set; one rule (unspent) swung from 1.42 to 0.99 on fresh matches. | A second, held-out set of 120 (Dec 22, `fetch-study.mjs --skip`): a rule is kept only when it beats the death count on both sets. Guardian and Walker deaths failed (0.75/0.93, 0.72/1.93) and no longer count; the Mid Boss and the base do. |
+-| "Died in a lost fight" was the most common costed mistake (odds 3.06 against the death count) and advised taking fights only with the numbers. | Kept because it beat the death count, without asking which fights carried it. Split by where they came, all of it was fights lost while behind at the team's own structures as they fell (11.6); fights lost out on the map, the ones a player chooses, said nothing (1.09; not behind 0.59). | Retired (Dec 22); the deaths stay in `P.fightsLost` for the study. A death rule must also hold where the player had a choice, not only where the game was already being lost. The death map counts deaths as an objective fell per team, as a fact. |
+-| "Away from a fight your team lost" (2.66 against the death count, the second strongest rule) said each hero should have been there. | The death count was the wrong control: away needs the team to lose fights, and losing teams lose more. Each lost fight is a chance to be away. | Retired (Dec 22). `study.mjs` adds a "+fights" column (deaths x the team's fights lost after the lane): away 0.55 / 0.82 on the two sets, and away from fights out on the map while not behind 0.49 / 0.64 (winners marked more). A rule about a team event is held at the number of such events, not only the player's deaths. |
+-| A late farm-time rule looked solid in a side script (1.49 / 1.73 against the death count) and failed on one set once built into the analysis (0.95 / 1.36). | The script counted deaths, respawns and leavers its own way; odds moved by 0.5 with that alone. | Judge a candidate only inside analysis.js through `study.mjs`, on both sets; a side script is for finding candidates, never for keeping one. Not shipped (Dec 22). |
+-| The winning builds' "?" opened the item-times text. | caveats.js had two popups under the key `builds`; in an object the second silently replaces the first. | The winning builds' popup is `wbuilds`; smoke fails on any popup key written twice. |
+-| "Little damage on objectives" passed against the death count on every set (1.13 / 1.37 / 1.19) and its narrowest form looked strong (bottom 10% with souls on par: 4.99 / 3.06 / 1.96). | Objective damage is close to the result: the winners' team median was the higher in 353 of 360 real matches, so a bar against typical players is mostly a bar the losing team falls under. Where the player's team out-pushed the other, only winners were marked; where it didn't, only losers. | Retired (Dec 22); found cases stay in `P.objLow`. Before trusting a rule, ask whether its condition is close to the result at the team level, and split by it: a rule that marks only one side within each split says nothing about the player. A third held-out set (C) now exists; lane and unspent fail on it. |
+-
+-## Dec 20 round: checked against the screenshots
+-
+-Done: filters (mode, range, result, hero, games scored); score card with gauge and last-10
+-change; avg place, lobby MVP, win rate, KDA; strength, weak spot and best hero callouts; rank,
+-record, movement, streak and rank chart; score per game with average line and best game;
+-patch by patch; "where you're strong" bars with top/bottom %, wins and losses dots; place in
+-the lobby; short/normal/long games; hero form; heroes with K/D/A, souls/min, damage, hero vs
+-your average and last games; hero pool and play style; lane score, lanes won/even/lost, lead at
+-9:00, lane to win, best lane, each lane, lane opponents; biggest lever, deaths vs typical,
+-thrown/turned, souls lost, nightmare hero, item timing, deaths by game time, who kills you;
+-souls score, per game/min, farm/min, lost/min, souls by source, souls by hero.
+-
+-Left out, and why:
+-- "Died alone" and "where you die" on a map across 100 games: needs every game's positions (the
+-  match metadata), too much to load for a player page. Shown instead: deaths by game time and who
+-  kills you. On one match's page both are there now (hour 12 of the hourly work): "Where heroes
+-  died" draws every death on the ground heroes walked in that match, rings for deaths alone, the
+-  picked player's deaths with their time and the killer's spot, per stretch of the game.
+-- Lane "expected" souls: deadlocklabs has a model per matchup; we compare with the actual lane
+-  opponents instead.
+-- Match page score (hour 7 of the hourly work): each player's game score against typical players
+-  of the hero at the match's rank, their place in the lobby (★ 1st), and under an opened row each
+-  stat as a bar with the typical value, the same stats and weights as the player page.
+-- Awards tab, demotion protection: not built yet. Builds tab built (hour 6 of the hourly work, on
+-  `claude-auto`): per hero, the items in a quarter of the games or more, in buy order, with the
+-  share of games against the typical share, the buy time against players of each game's rank
+-  (big items) and against pros, the 4.8k category spikes against pros, and pro core items the
+-  player rarely buys. Shown as order and timing, no early/mid/late percentages and no win rates
+-  (who is ahead decides those).
+-- The score is ours: a weighted average of percentiles against typical players of the same
+-  hero and rank, not deadlocklabs' formula. A rough 0 to 100 scale, 50 = typical.
+-
+-## Match analysis (Dec 20)
+-
+-The match page is in tabs: Overview (what decided it, souls lead, scoreboard, lanes, objectives), Mistakes, Time and Deaths; `?p=` opens that player's scoreboard row and mistakes. It reads each match for macro (`analysis.js`, drawn by `matchreport.js`): the turning
+-point and leads nobody used, then each player's costliest mistakes in souls, each with a better
+-option and a Sure / Likely / Possible tag. Rules and their sources are in
+-`deadlock/.claude-auto/knowledge/`. Every claim on the page must follow from the match data:
+-a lone death (no other hero within 20 s, nothing taken) is no longer a mistake of its own (Dec 22: no signal once deaths are held equal); farm
+-is judged against both the hero's typical player and the player's own team, so a lost game doesn't
+-flag a whole team; nothing is costed twice. The player page's Analysis tab shows the same mistakes
+-across recent games ("Mistakes that repeat"), each linking to the game where it cost the most. The
+-Objectives card lists each objective with the heroes up on each side when it fell, and "What decided
+-it" notes a Mid Boss the other team let go without a fight while not outnumbered. Only the Mid Boss and the base count for dying while an objective fell (Dec 22: Guardian and Walker deaths said nothing beyond the death count on two sets). A death where the player
+-already held the souls for their next item is flagged as "Died with an item's souls unspent" (no soul cost;
+-the estimate only errs low). Late big items are no longer a mistake (Dec 22: the baseline mixes build orders), nor missing resist or stun answers (Dec 22: no signal once the death count is held equal). A lead "not used" must be 4k and
+-5% of the trailing team's souls, since the game's comeback bonus works in percent. Little damage on objectives is no longer marked (Dec 22: a
+-team's objective damage is close to the result, so the rule read which team won). Where the match's paths carry Valve's combat_type, a "Time from 10:00" card (with a "From 20:00, alive" stretch, Dec 22) shows
+-each player's time on troopers and structures, camps, hero fights, out of combat and dead, with the
+-lobby's median farm share as a tick, and a "Farmed less than your team" mistake says whether the time
+-was short or the time was there and the pace was low. A Rejuvenator after which the claiming team took no structure in its 3 minutes is noted under "What decided it" (never Sure: the Urn and Rift aren't in the data), and each Rejuvenator shows as a band on the souls graph on its team's side. Being away from a fight the team lost is no longer marked (Dec 22: held at the number of fights the team lost, 0.67 pooled; away from fights out on the map while not behind marked winners more); "What decided it" still counts the heroes away from fights lost short. "Where heroes died" puts every death where the data says it happened, over the ground the heroes walked in that match (no map picture or guessed coordinates: the shape comes from the paths), turned so each team's base is at its own end; it counts deaths, deaths alone and deaths on the enemy's half per team for the whole game or one stretch (to 9:00, 9:00 to 20:00, 20:00 on), and makes no judgement on them, because a team that is ahead is meant to play on the enemy's side. Picks on the enemy's half while behind are no longer marked (Dec 22: picks on the team's own half while behind marked losers more, so the sign was being behind). Deaths in lost fights are no longer marked either (Dec 22: their signal was all fights lost at the team's own structures while behind; fights out on the map said nothing); the death map counts, per team, deaths as an objective fell.
+-
+-The Overview's "Lanes at 9:00" card (hour 21) lists each lane's heroes with souls, last hits out of
+-Valve's possible count, denies and deaths at 9:00, so the lane opponents are each number's baseline,
+-and each hero's first tier 3 item against its usual time at the match's rank; the side that reached
+-tier 3 30 s or more sooner is named. No verdict there: the Mistakes tab judges lanes.
+-
+-## Strategy board (Dec 22)
+-
+-`#/board` (Board in the sidebar) and the match page's Board tab, both from `board.js`. The map is no picture and
+-no hand-placed points: `mapdata.js` is built by `dev/deadlock/mapbuild.mjs` from 360 real ranked matches' paths
+-(the walked ground; each team's spawn; each structure where the heroes hitting it stood as it fell, 22 to 95
+-matches each; the Mid Boss the same way from 451 kills). Team 0 is at the bottom, as on the death map. Tools:
+-move, pen, arrow, pin, erase (by distance, so thin lines are easy to hit), undo, clear, four inks (silver, stamp
+-red, the two teams); the free board keeps heroes, places and ink in localStorage. The match board: a scrubber
+-(`?t=` opens a moment) with kills and structures marked under it, play at 12x, jump to the previous or next kill
+-or structure; each hero at their path position that second, the dead greyed at the spot they fell with their
+-respawn seconds and drawn under the living, fallen structures crossed out, kills and heroes alive per team, Mid
+-Boss kills so far. A hero whose path can't be lined up with their deaths gets "No position", never a guessed spot.
+-"To strategy board" carries the moment and its ink to `#/board`. Rebuild the map after a map change. Ink drawn on a match board is kept for that match (the newest 20 matches).
+-
+-## Builds (Dec 22)
+-
+-No written build summaries. The hero page, the player page's Builds tab and the Pro page show real in-game builds by
+-build id (`/v1/analytics/hero-build-stats` for the games, `/v1/builds` for the build), from Eternus players and the
+-pros this site follows, only those that won more than they lost, ranked by the low end of the win rate's 95% range.
+-Each shows its categories of items and its own skill order (`details.ability_order`). The Pro page lists its group's
+-builds over every hero, or one hero's with `?hero=`. Each build names its author: the pros by the name this site knows them by, everyone else by their Steam name with their current rank badge. The builds' own descriptions stay out (the real ones are stream links and jokes).
++# Deadlock tab: what the owner needs, and the rules learned
++
++Read this before changing anything under `deadlock/`, and check the work
++against it before handing it over. The full story behind each rule, with the
++owner's own words, is in `.claude-auto/history.md`.
++
++When something is asked for, fixed or turns out wrong, add the full entry to
++history.md and one short rule here.
++
++## What the owner needs
++
++- Everything deadlocklabs.gg can do, presented cleaner. It's inspiration, not
++  something to copy: the tab has its own look, and Claude has full creative
++  freedom on it.
++- The look is noir: black, smoke greys and silver, one stamp red, typewriter
++  titles, blind-slat light, film grain.
++- Premium, correct and helpful. Every claim must follow from the match data.
++- History reaches far back (90 days of pro matches), stored efficiently, and
++  the data refreshes on its own.
++- Real builds, never written summaries: in-game build ids from Eternus
++  players and pros with more wins than losses, in buy order. No
++  early/mid/late percentages.
++- One mode dropdown: All, Ranked, Standard, Street Brawl.
++- Item pictures are the icons on the wiki's Items page.
++- Claude commits only to `claude-auto`. Nothing goes to main or
++  `deadlock-data`.
++
++## Pages and layout
++
++- Design each view from the question a player asks, then fetch for it.
++- Always show a number against a baseline: a typical player of the same hero
++  and rank, as a percentile or a marker on a bar.
++- The layout explains itself. No "click", "hover" or "tap" lines and no
++  paragraphs explaining a chart. A small "?" popup (`HELP` in `caveats.js`)
++  is fine where a number needs it.
++- Nothing may overflow the screen at 390, 768, 1024 or 1440 px. Wide tables
++  scroll inside `.dl-scroll`, and grid columns use `minmax(0, 1fr)`.
++- A row of tabs stays on one row.
++- A new match card goes into the tab it belongs to, not onto Overview by
++  default. Look at the whole page before handing over.
++- Stretched charts keep their text and markers in HTML over the SVG. SVG text
++  shrinks to nothing on a phone.
++
++## CSS
++
++- Search `deadlock.css` for a class name before using it. Shared names
++  (`item`, `hcard`, `prow`) have broken pages three times.
++- Don't use short global names such as `.s0`, or `!important` colours.
++- Inside `.team` blocks, `.t0.won b` and `.t1.won b` colour every `b`. Give
++  numbers there a rule with three classes, and check both teams.
++
++## Data
++
++- Check each field against `.claude-auto/knowledge/match-data.md` before
++  trusting it. Guessed shapes have been wrong.
++- The fake API must copy the real format, not what we expect it to send.
++- Paths can start late or drift, and dead samples sit at 0, 0. Use `tracksOf`,
++  and show no position rather than a guessed one.
++- Handle leavers (`goneAt`): leave them out of medians and farm checks.
++- The Mid Boss has `team_killed` and `team_claimed`. A steal is not "let go".
++- Round times to the second before splitting them (`mmss`).
++- Never write the same popup key twice in `caveats.js`: the second silently
++  replaces the first.
++- Compare buy times only with players who bought in the same order
++  (`orderTimes`), never with the API's mixed average. Show a dash where the
++  data is thin.
++
++## Match analysis: judging a mistake rule
++
++Most rules that looked good only measured which team lost. Before a rule
++ships:
++
++1. Build it inside `analysis.js` and judge it with `study.mjs`. A side script
++   can find candidates but never decide.
++2. It must beat the death count ("odds vs deaths") on every held-out set, not
++   just the set it was tuned on.
++3. A rule about team events must also hold at the same number of those events
++   ("+fights").
++4. Test a sub-case against its control (`--split`): the same condition
++   without the part the advice is about.
++5. Ask whether its condition is close to the result itself, like being behind
++   or objective damage. If so, it says nothing about the player.
++6. It must hold where the player had a choice, not only where the game was
++   already being lost.
++
++Never cost the same thing twice. Judge farm against both the hero's typical
++player and the player's own team. Tag each mistake Sure, Likely or Possible.
++
++**Tried and retired. Don't bring these back without new evidence:**
++
++- late big items
++- missing resist or crowd-control answers
++- "picked off", lone deaths, and picks on the enemy's half while behind
++- dying in a lost fight
++- being away from a lost fight
++- dying as a Guardian or Walker fell (the Mid Boss and the base still count)
++- little damage on objectives
++- farm time late in the game (never shipped)
++
++The lane and unspent-souls rules are still in, but failed on the third set.
+ 
+ ## Checklist before handing over
+ 
+-- [ ] Re-read section "What was asked" and the screenshot list above; tick off each item
+-      or write down why it is left out.
+-- [ ] No instruction text on any page (smoke test checks it).
++- [ ] The work matches "What the owner needs", and anything left out has a
++      reason written in history.md.
++- [ ] No instruction text on any page.
+ - [ ] Every number has a baseline next to it.
+-- [ ] No horizontal page scroll at narrow widths.
++- [ ] No sideways page scroll at any width.
+ - [ ] `node dev/check.mjs` and `node dev/deadlock/smoke.mjs` pass.
+-- [ ] `node dev/deadlock/browser.mjs` passes (pages at 390, 768, 1024, 1440 px).
+-- [ ] Committed only to `claude-auto`, never main; tests passed first.
++- [ ] `node dev/deadlock/browser.mjs` passes after any layout change.
++- [ ] `node dev/deadlock/real.mjs` was run after any analysis change.
++- [ ] Committed only to `claude-auto`, after the tests passed.
+diff --git a/dev/readme.md b/dev/readme.md
+index 6deddb5..9faed0e 100644
+--- a/dev/readme.md
++++ b/dev/readme.md
+@@ -2,20 +2,53 @@
+ 
+ Tools for working on the site. Nothing here is loaded by the site itself.
+ Everything runs with plain `node` (18 or newer); the browser checks also
+-need Playwright.
++need Playwright (`npm i -D playwright`, then
++`npx playwright install chromium`).
++
++
++## Whole site
+ 
+ | command | what it does |
+ | --- | --- |
+ | `node dev/check.mjs [folder]` | every script parses, every relative import exists (a few seconds) |
+ | `node dev/serve.mjs` | the site on http://localhost:8765/?dev and the game server on ws://localhost:8787/ws |
+-| `node dev/anecrawler/smoke.mjs [floors bosses rules net]` | AneCrawler without a browser: every floor, every boss, game rules, host + guest over a laggy fake network (a few seconds) |
+-| `node dev/anecrawler/browser.mjs` | AneCrawler in a headless browser: one player, the map, two players joining; saves pictures |
++| `node dev/saves.mjs` | saves of AneFK, AneTD and AneCrawler: codes and stored saves round trip, stay short, refuse edits (a second) |
++| `node dev/site/smoke.mjs` | the homepage loader in a browser, including a game that fails to load |
++
++
++## Games
++
++| command | what it does |
++| --- | --- |
++| `node dev/anecrawler/smoke.mjs [floors bosses rules weapons net]` | AneCrawler without a browser: every floor, boss and weapon, game rules, host + guest over a laggy fake network |
++| `node dev/anecrawler/browser.mjs` | AneCrawler in a headless browser: solo run, sound, settings, the map, co-op join; pictures in `/tmp/anecrawler-shots` |
++| `node dev/anetower/smoke.mjs [climbs hand motion]` | AneTower's rules, pictures and bot climbs (`climbs`: only the balance table; `hand`: a browser check) |
++| `node --test games/anetower/tests/*.mjs` | AneTower's focused tests |
++| `node dev/anefk/smoke.mjs` | AneFK: upgrades, prestige, saves and pacing |
++| `node dev/anez/smoke.mjs [rooms graph combat loot progress legacy keepers wire fuzz]` | AneZ without a browser |
++| `node dev/brainstorm/godot.mjs export` | re-export 午後激盪 into `games/brainstorm` (needs Godot 4.7.2 and its web export templates) |
++| `node dev/brainstorm/godot.mjs server` | 午後激盪's server on ws://localhost:24242, used by the game when the site is on localhost |
+ 
+ `dev/anecrawler/kit.mjs` and `dev/anecrawler/browser.mjs` also export
+-helpers for writing a new check (a steppable game, a host + guest pair,
+-pages with the game ready). When a bug gets fixed, add a check for it to
+-`smoke.mjs` so it stays fixed.
++helpers for writing a new check (see `games/anecrawler/CLAUDE.md`). When a
++bug gets fixed, add a check for it to `smoke.mjs` so it stays fixed.
+ 
+ Opening the site with `?dev` in the address puts the running AneCrawler at
+-`window.anecrawler` (`session`, `profile`, `renderer`) for the browser
+-console.
++`window.anecrawler` for the browser console.
++
++
++## Deadlock
++
++| command | what it does |
++| --- | --- |
++| `node dev/deadlock/smoke.mjs` | compile twice against a fake API, draw every view |
++| `node dev/deadlock/browser.mjs [pages]` | every view at 390 to 1440 px: sideways scroll, broken table rows, faint text; pictures in `/tmp/deadlock-shots` |
++| `node dev/deadlock/real.mjs [folder]` | the match analysis on the real sample matches (run `git fetch origin deadlock-data` first): field checks, then what it finds |
++| `node dev/deadlock/fetch-study.mjs <folder>` | download a folder of fresh real ranked matches for the studies below |
++| `node dev/deadlock/study.mjs <folder>` | how often each mistake rule marks winners and losers; a rule that marks both alike says little |
++| `node dev/deadlock/order-study.mjs <folder>` | whether buy times against the same build order tell losers from winners |
++| `node dev/deadlock/mapbuild.mjs <folders>` | rebuild `deadlock/mapdata.js`, the strategy board's map, after a map change |
++| `node dev/deadlock/dispatch.mjs` | start the data workflow on GitHub (the outside timer calls this) |
++
++When Playwright's own browser can't install, put `playwright-core` and
++`@sparticuz/chromium` in a folder and name it in `PLAYWRIGHT_DIR`.
+diff --git a/games/anecrawler/CLAUDE.md b/games/anecrawler/CLAUDE.md
+new file mode 100644
+index 0000000..f8face4
+--- /dev/null
++++ b/games/anecrawler/CLAUDE.md
+@@ -0,0 +1,198 @@
++# AneCrawler
++
++A co-op dungeon crawler. The host's browser runs the whole game. Guests send
++inputs and draw snapshots. A guest's own character is predicted, so it moves
++and fires at once.
++
++When the multiplayer format changes, tell the owner that everyone in a co-op
++game must reload: old and new copies can't play together.
++
++## Layout
++
++```
++sim/  the rules: deterministic, fixed steps (STEP = 1/60), seeded rng only
++      (state.rng, never Math.random), no DOM. step(state, inputs) moves
++      everything and pushes events to state.events, which the caller empties.
++net/  host.js runs sim.step and sends snapshots (protocol.js encode, then
++      compress per guest). client.js sends numbered inputs. predict.js
++      replays the guest's own unanswered inputs on its copy of the player.
++      p2p.js is the WebRTC data channel; relay.js is the room-code server
++      fallback.
++view/ draws a state: render.js (frame order, camera, map, props, strikes,
++      lasers, light), actors.js (enemies, players, bullets, SHOT_LOOKS),
++      effects.js (events -> particles, banners), sounds.js (events ->
++      sounds), hud.js (incl. the M map), fog.js (explored tiles, minimap
++      canvas), lighting.js, terrain.js (world looks, zones, air), sprites.js
++      (weapons), draw.js (shapes, labels), input.js (keys/mouse -> intent)
++ui/   DOM panels: bag (loadout), case (chest roll + rarity reveal), coop
++      (host/join), vote, describe (weapon tags), settings (volumes, shake)
++anecrawler.js  init(): wires session + renderer + sound + UI, the frame loop,
++               UI keys (onKey: M map, Esc pause). With ?dev in the address,
++               window.anecrawler = {session, profile, renderer, sound, settings}.
++profile.js     the save (bag, loadout, shards, stats)
++```
++
++In `sim/`, `data.js` holds every table: `PLAYER`, `WORLDS`, `WEAPONS`,
++`ENEMIES`, `BOSSES`, `TINT(S)`, `ZONES`, `WAKE`, `ELITE`, `CHAMPION` and the
++growth constants.
++
++| file | what |
++| --- | --- |
++| `sim.js` | `createSim`, `addPlayer`, `step`, `command` (loot, loadout, slot, start, quit, vote, startFloor), the player update (`movePlayer`, `switchSlot`, `resetHands`), props and portals (`PORTAL_GUARD` seals portals while enemies are near), revive (hold E), votes, travel. |
++| `enemies.js` | `populate`, `makeEnemy`, `refreshLive`, statuses (burn, slow, chill/freeze, poison, stagger), and the `AI` table keyed by `ENEMIES[type].ai`. |
++| `bosses.js` | `spawnBoss`, `updateBoss`, and the `PATTERNS` table. |
++| `combat.js` | Weapons (`updateWeapon`, `trigger`, `coolDown`, `extraFor`, swings, `deflect`), bullets, splits, zaps, storm, strikes, lasers. |
++| `flight.js` | Paths host and guest must agree on: lob, boomerang, split shards. |
++| `world.js` | `emit`, `damagePlayer`/`damageEnemy`, `killEnemy`, `explode`, `enemyBullet` (options: r, dmg, life, homing, color, from, `arrow`), `ring`, pickups, crates. |
++| map side | `mapgen.js` (floors, the lobby, vents), `map.js` (tiles FLOOR/WALL/CRATE/WATER/CHASM/LAVA, `walkable`/`solidAt`/`blocksAt`), `nav.js` (flow field), `grid.js` (`near()` lookups), `ground.js` (water, zones incl. the players' own acid/blaze, vents), `physics.js` (`moveBody`, `castRay`, `lineOfSight`), `loot.js` (`weaponStats`, `weaponPower`, `rollWeapon`, `floorName`, `isBossFloor`). |
++
++## The wire (`net/protocol.js`)
++
++- Several lists travel as indexes: `TYPES` (built from ENEMIES + BOSSES),
++  `MODES` (enemy modes), `ZONE_KINDS`, `STRIKE_LOOKS`, `PICKUPS` and
++  `WEAPON_IDS`. Only ever append to them.
++- Props are sent as an explicit field list (the `O:` rows).
++- The guest's own body and hands come back in the `Y` row: slot, energy,
++  reload, `co` (the put-away weapon's cooldown), `sp` (spin), burst,
++  charge and so on.
++- Players travel as plain objects (`encodePlayer`).
++- Events reach a player only when they happen nearby, unless they are in
++  `GLOBAL`.
++- AneZ also uses `net/relay.js` and `net/config.js`: run
++  `dev/anez/smoke.mjs` after changing either.
++- A guest drops its own `SHOWN_HERE` events (shot, swing, rail, shock,
++  dash), because its screen already showed them.
++
++### Trimmed snapshots
++
++`compress()` sends each guest only what changed since its last snapshot:
++
++- enemy rows;
++- bullets, resent only when their course changes (the guest keeps moving
++  them);
++- zones, sent once (they burn down on the guest);
++- pickups;
++- the rarely changing player fields (`STATIC`), and player fields at their
++  `RESTING` value.
++
++A whole snapshot (`full`) goes every second and on every new floor. The
++guest's `expand()` and its kept maps rebuild the rest. A new per-snapshot
++list with an id first can use `delta()` the same way. `trimEvent` rounds the
++numbers in events sent to guests.
++
++## Recipes
++
++Each recipe lists every place to touch. Missing one usually breaks only the
++guest's screen, which a solo test won't show, so run the `net` smoke.
++
++- **New enemy**:
++  1. Add an `ENEMIES` entry in data.js: name, ai, hp, speed, radius, cost,
++     `from` (first floor), color, plus fire/bullet if it shoots.
++  2. Give it a weight in `WORLDS[i].enemies`.
++  3. Write an `AI` function in enemies.js, or reuse one.
++  4. Append any new `e.mode` to `MODES` in protocol.js.
++  5. Add a body in `BODIES` in actors.js (missing ones fall back to the
++     slime), an `EYES` colour, and a `glowOf` case if it should shine.
++  6. Add death/attack events, effects and sounds as needed.
++- **Enemy shot**: `enemyBullet(state, e, angle, speed, {r, color: TINT.x, arrow})`.
++  Arrows can't be swatted by swings (`combat.js deflect`). They are drawn
++  in actors.js `enemyArrow`.
++- **New boss or boss attack**:
++  - A boss is a `BOSSES` entry (id, name, hp, radius, speed, color, shape,
++    patterns) plus an entry in `WORLDS[i].bosses`.
++  - An attack is `PATTERNS.name(state, e, target, dt, P)` in bosses.js. It
++    returns true when done. `P.t` is the time so far; `P.step`, `wait`,
++    `count` and `fire` start at 0 for your use. Check `e.enraged` to make it
++    harder.
++  - A new `shape` is drawn in the boss branch of actors.js (square, diamond,
++    lich, core).
++  - New strike looks go in `STRIKE_LOOKS` and render.js `drawStrike`.
++- **New weapon**:
++  - Add a `WEAPONS` entry in data.js. Append it; don't insert into the list.
++  - `kind` is gun, melee, charge or beam.
++  - The stats are dmg, rate, energy and crit, then by kind: speed, size,
++    life, spread, count, burst/burstGap (guns); range, arc, wave, shock
++    (melee); charge, minCharge, rain, rail (charge).
++  - Extras: pierce, bounce, explode, homing, pull, chain, slow, burn, tick.
++  - Special behaviour fields (returns, lob, zone, split, spin, zap, chill,
++    poison, stagger, leech, reflect, storm) are explained in a comment at
++    the "second armoury" in data.js. Combine them before inventing new ones.
++  - `look` picks how its shots are drawn (`SHOT_LOOKS` in actors.js), and
++    `casing: true` ejects shells.
++  - The held look is the `shape` list (rect/poly/circle parts, pointing
++    right, grip at 0,0), drawn by sprites.js.
++  - If it fires something new, mirror it in `net/predict.js` (flyers) so
++    guests see it at once. Put shared paths in `flight.js`.
++  - Add a line to `weaponPower` in loot.js if it adds damage, a tag in
++    ui/describe.js, and check `voiceOf` in view/sounds.js picks a fitting
++    sound.
++- **New world**: a `WORLDS` entry (colours, `dark`, `light`, `terrain` options
++  for mapgen, decor, ambience, enemies, bosses). Floors go in threes
++  (`FLOORS_PER_WORLD`; the third is the boss floor). Its look comes from
++  terrain.js and lighting.
++- **Anything that changes how a player moves, swaps or fires**: change the
++  sim *and* make predict.js run the same code. Share the function:
++  predict.js imports `movePlayer`, `switchSlot`, `trigger`, `coolDown` and
++  `extraFor`. Add any new hand or body state to the `Y` row and to
++  predict.js `correct()`.
++- **Player state other players need to see**: add it to `encodePlayer` in
++  protocol.js. If it is usually some default value, add that to `RESTING`;
++  if it rarely changes, add it to `STATIC`.
++- **New event**:
++  1. `emit(state, "name", {x, y, ...})` in the sim.
++  2. A `case` in effects.js `handle`, or in render.js `handle` if it needs
++     the state.
++  3. Add it to `GLOBAL` if far-away players must get it.
++  4. To make it heard: a sound in `SOUNDS` in view/sounds.js, a `case` in
++     its `events`, and a `LOUDNESS` entry.
++- **New prop**: `addProp(state, kind, x, y, extra)`. Add new fields to the
++  `O:` rows in protocol.js, draw it in render.js `drawProp`, and make it
++  usable through `nearestProp`/`interact` in sim.js.
++- **Keys**:
++  - Game actions go in input.js `ACTIONS` (they become intent flags such as
++    fire, dash, swap and interact), and also in the `IDLE` intent in sim.js.
++  - The button bits are defined in host.js (`FIRE`, `DASH`, `SWAP`,
++    `INTERACT`), packed in client.js and unpacked in host.js.
++  - UI-only keys go in anecrawler.js `onKey`.
++- **HUD**: hud.js `draw` (screen space). The renderer exposes what
++  anecrawler.js needs, for example `toggleMap`.
++- **Settings**: ui/settings.js (saved in localStorage as
++  `anecrawler-settings`, separate from the exported save).
++
++## Testing
++
++```
++node dev/anecrawler/smoke.mjs [floors bosses rules weapons net]   no browser, a few seconds
++node dev/anecrawler/browser.mjs                                   headless Chromium
++```
++
++Run smoke after every change, and browser.mjs when drawing or UI changed.
++Its pictures go to `/tmp/anecrawler-shots`.
++
++- Helpers in `dev/anecrawler/kit.mjs`:
++  - `game({floor, players, quiet, alive, loadout})` returns `g` with
++    `step(n, intents)`, `take()`, `count(type)`,
++    `spawn(type, x, y, {asleep})`, `kill(e)`, `clear()`, `makeBoss(id)`,
++    `spot(from, {sight})` and `openWay(from)`.
++  - `link({delay, jitter, host, guest})` gives a host and a guest over a
++    fake wire, with `start(floor)`, `frame(guestIntent, hostIntent)`,
++    `frames(n, ...)`, `mine` and `mineOnHost`.
++- Helpers in `dev/anecrawler/browser.mjs`: `launch`, `serve`, `open`, `aim`,
++  `start`, `coop`, `startTogether`, `fps` and `shot`.
++
++## Pitfalls
++
++- Keys only reach the game while the mouse is over it, and part of the
++  canvas is covered by the page. In browser tests use `aim(tab)` after
++  anything that changes the layout. Screenshots come out black when the
++  mouse is elsewhere.
++- In sim tests:
++  - Slimes split and skeletons get up again: use `g.kill(e)` (final).
++  - Two-player trips need a vote; kit `game()` handles it.
++  - Exit portals stay sealed while an enemy in their sight is within 300 px.
++  - A teleported body can land in rock: use `g.spot()`. To walk somewhere,
++    use `openWay()`: a centre-line ray misses corners at the body's edge.
++- Boss floors pick their boss by rng: use `g.makeBoss(id)`. Their home
++  floors are warden/lich 3, queen 6, eclipse 9, forgeheart 12.
++- The sim takes about 0.5 ms a frame even with 200 enemies: measure before
++  optimizing it.
+diff --git a/games/anetower/CLAUDE.md b/games/anetower/CLAUDE.md
+new file mode 100644
+index 0000000..37ef779
+--- /dev/null
++++ b/games/anetower/CLAUDE.md
+@@ -0,0 +1,57 @@
++# AneTower
++
++A deckbuilding climb up the Endless Library, a dark library whose stories
++have come alive (fables, gothic tales, myths). The heroines are
++gacha-style, each built around one Skill: Bloom, Iaido, Crash or Supernova.
++
++**Look:** only the heroines are cute. Everything else is dark gold and ink.
++
++## Rules (no DOM, no drawing)
++
++- `battle.js`: one battle. Actions push events to `b.events`, which the view
++  plays back.
++- `run.js`: the map, rooms and rewards. The run is plain JSON, and it is the
++  save.
++- Tables: `cards.js`, `foes.js`, `items.js`, `events.js`, `heroines.js`,
++  `difficulty.js`.
++- `rng.js`: seeded luck. The rules never use Math.random; drawing may.
++
++## View
++
++- `anetower.js`: the glue, keys and frame loop.
++- `screens.js`: every screen but the battle. `places.js` holds the clickable
++  spots in the painted rooms.
++- `fight.js`: the battle screen; plays the battle's events back one by one.
++- `scene.js`: the canvas (backdrop, heroines, foes). It fetches a wing's foe
++  pictures while its map is open.
++- `fighter-motion.js` and `foe-motion.js`: how heroines and foes move.
++- `card-fx.js`: each card's effect, by the style it is listed under in
++  `STYLES`. A new card not listed there gets a plain look.
++- `art.js`: loads the pictures. A picture's spot stays empty until it
++  arrives.
++
++## Pictures (`art/`)
++
++Transparent WebP, named in heroines.js and foes.js. The smoke test checks
++the shapes.
++
++| picture | shape |
++| --- | --- |
++| heroine `image` | 4:5 portrait |
++| heroine `face` | square |
++| heroine `poses` | square 2×2 sheet: ready, attack, cast, in a room |
++| foe `image` | square, feet at 306/320 of the height |
++| `art/backdrops/` | 1600×900 |
++
++- A foe also needs a `colour`: the ink it shatters into.
++- `art/prompts.txt` holds the prompts that made the pictures. It is about
++  150 KB, so grep it.
++
++## Testing
++
++```
++node dev/anetower/smoke.mjs             rules, pictures and bot climbs (seconds)
++node dev/anetower/smoke.mjs climbs      only the climbs, with a balance table per heroine
++node --test games/anetower/tests/*.mjs  focused tests per mechanic
++node dev/anetower/smoke.mjs hand        card hover, in a browser (Playwright)
++```
+diff --git a/server/README.md b/server/README.md
+index 25d50ca..c323fd8 100644
+--- a/server/README.md
++++ b/server/README.md
+@@ -31,7 +31,7 @@ http://localhost:8787/health should say `game server ok`.
+ `render.yaml` at the top of the repo tells Render how to run this folder.
+ 
+ 1. Sign up at https://render.com with your GitHub account.
+-2. **New > Blueprint**, pick the `Anemois/site` repo, and confirm. Render
++2. **New > Blueprint**, pick the `Anemois/Anemois.github.io` repo, and confirm. Render
+    reads `render.yaml` and creates `anemois-game-server` (free, Singapore).
+ 3. When it is live, copy its address (`https://anemois-game-server-xxxx.onrender.com`)
+    and check that `/health` on it says `game server ok`.
