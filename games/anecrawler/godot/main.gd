@@ -1,0 +1,201 @@
+extends Node2D
+# Runs the game: turns keys and mouse into a pad, steps the world, and hands what happened to the view and the sounds.
+
+const MOST_STEPS := 6
+
+var world: World
+var stage: Stage
+var hud: Hud
+var menu := Menu.new()
+var sounds := Sounds.new()
+var save := Save.read()
+var params := Debug.params()
+var bots: Array[Bot] = []
+var veil := ColorRect.new()
+var _owed := 0.0
+var _dark := 1.0
+var _over := false
+
+
+func _ready() -> void:
+	RenderingServer.set_default_clear_color(Color.BLACK)
+	Type.prepare()
+	stage = Stage.new()
+	add_child(stage)
+	add_child(sounds)
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var vignette := TextureRect.new()
+	vignette.texture = Art._disc([0.0, 0.62, 1.0], [Color(0, 0, 0, 0), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.72)], 128)
+	vignette.stretch_mode = TextureRect.STRETCH_SCALE
+	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(vignette)
+	hud = Hud.new(stage)
+	hud.tips.known = save.known
+	layer.add_child(hud)
+	veil.color = Color(0.012, 0.01, 0.014)
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(veil)
+	layer.add_child(menu)
+	menu.chosen.connect(_choose)
+	menu.best = save
+	_mute(save.muted)
+	_begin()
+	if params.has("play"):
+		menu.open(Menu.NONE)
+	else:
+		stage.frame = Vector2(84, -70)
+		stage.show_world(world)
+		hud.visible = false
+		menu.open(Menu.TITLE)
+
+
+func _begin() -> void:
+	var run_seed := int(params.seed) if params.has("seed") else randi()
+	world = World.new(run_seed, int(params.get("players", "1")), int(params.get("floor", "1")))
+	Debug.apply(world, params)
+	bots.clear()
+	for hero in world.heroes:
+		if params.has("bot") or hero.id > 0:
+			bots.append(Bot.new(hero))
+	_over = false
+	_dark = 1.0
+	stage.show_world(world)
+	hud.visible = true
+
+
+func _choose(what: String) -> void:
+	sounds.play("take", -6.0)
+	match what:
+		"start":
+			world.time = 0.0
+			stage.frame = Vector2.ZERO
+			hud.visible = true
+			menu.open(Menu.NONE)
+			hud.announce("Depth " + Type.roman(world.depth))
+			sounds.play("lit", -6.0)
+		"resume":
+			menu.open(Menu.NONE)
+		"restart":
+			_begin()
+			menu.open(Menu.NONE)
+		"mute":
+			_mute(not menu.muted)
+
+
+func _mute(off: bool) -> void:
+	menu.muted = off
+	save.muted = off
+	AudioServer.set_bus_mute(0, off)
+	menu.queue_redraw()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event.is_pressed() or event.is_echo():
+		return
+	match (event as InputEventKey).physical_keycode:
+		KEY_M:
+			_mute(not menu.muted)
+		KEY_ESCAPE:
+			if menu.page == Menu.NONE:
+				menu.open(Menu.PAUSE)
+			elif menu.page == Menu.PAUSE:
+				menu.open(Menu.NONE)
+		KEY_ENTER, KEY_SPACE:
+			if menu.page == Menu.TITLE:
+				_choose("start")
+			elif menu.page == Menu.END and menu.time > 0.8:
+				_choose("restart")
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and menu.page == Menu.NONE and world != null and not params.has("play"):
+		menu.open(Menu.PAUSE)
+
+
+func _pads() -> Array[Pad]:
+	var pads: Array[Pad] = []
+	for hero in world.heroes:
+		pads.append(_mine() if hero.id == stage.my_id and not params.has("bot") else null)
+	for bot in bots:
+		pads[bot.hero.id] = bot.think(world)
+	return pads
+
+
+func _mine() -> Pad:
+	var pad := Pad.new()
+	pad.aim = stage.get_global_mouse_position()
+	if menu.page != Menu.NONE:
+		pad.aim = stage.me().pos + Vector2(60, 24)
+		return pad
+	pad.move = Vector2(
+		float(_key(KEY_D) or _key(KEY_RIGHT)) - float(_key(KEY_A) or _key(KEY_LEFT)),
+		float(_key(KEY_S) or _key(KEY_DOWN)) - float(_key(KEY_W) or _key(KEY_UP)))
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		pad.buttons |= Pad.STRIKE
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		pad.buttons |= Pad.THROW
+	if _key(KEY_SPACE):
+		pad.buttons |= Pad.DASH
+	if _key(KEY_E):
+		pad.buttons |= Pad.USE
+	return pad
+
+
+func _key(code: Key) -> bool:
+	return Input.is_physical_key_pressed(code)
+
+
+func _process(dt: float) -> void:
+	dt = minf(dt, 0.25)
+	if menu.page == Menu.PAUSE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		return
+	# the title shows the first room, waiting: nothing burns down there yet
+	var waits := menu.page == Menu.TITLE
+	_owed = minf(_owed + dt, MOST_STEPS * World.DT)
+	while _owed >= World.DT:
+		_owed -= World.DT
+		stage.remember()
+		world.step(_pads())
+		if waits:
+			world.flame.fuel = Flame.FULL
+	_show_events()
+	stage.aims = menu.page == Menu.NONE and not params.has("bot")
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if stage.aims else Input.MOUSE_MODE_VISIBLE
+	var part := _owed / World.DT
+	var hero := stage.me()
+	stage.advance(dt, part, stage.get_global_mouse_position() if not waits and not params.has("bot") else hero.pos)
+	hud.advance(dt)
+	if not waits:
+		sounds.tend(world, hero.pos)
+	_dark = move_toward(_dark, 1.0 if world.leave_t > 0.1 else 0.0, dt * (2.2 if world.leave_t > 0.1 else 1.3))
+	veil.color.a = _dark
+	veil.visible = _dark > 0.0
+	if world.over != "" and not _over and world.end_t > (1.3 if world.over == "dead" else 0.2):
+		_finish()
+
+
+func _show_events() -> void:
+	var here := stage.me().pos
+	for e in world.events:
+		if e.name == "floor":
+			if menu.page == Menu.NONE:
+				hud.announce("Depth " + Type.roman(e.depth))
+			_dark = 1.0
+		stage.show_event(e)
+		sounds.hear(e, here)
+		hud.hear(e)
+	world.events.clear()
+
+
+func _finish() -> void:
+	_over = true
+	menu.world = world
+	menu.record = Save.record(save, world)
+	save.known = hud.tips.known
+	Save.write(save)
+	hud.visible = false
+	menu.open(Menu.END)

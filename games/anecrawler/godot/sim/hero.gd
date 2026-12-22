@@ -1,0 +1,239 @@
+class_name Hero
+extends RefCounted
+
+const RADIUS := 13.0
+const SPEED := 212.0
+const DASH_TIME := 0.19
+const DASH_SPEED := 640.0
+const DASH_REST := 0.62
+const BUFFER := 0.2
+const GRAB := 120.0
+
+# time to the hit, whole time, reach, half arc, damage, push
+const LIGHT := [0.07, 0.27, 66.0, 1.0, 3, 190.0]
+# one heavy blow fells a shade, two fell a husk: that is what putting the flame down buys
+const HEAVY := [0.17, 0.46, 92.0, 1.5, 9, 430.0]
+const SPIN := [0.22, 0.62, 100.0, 3.2, 12, 560.0]
+
+var id := 0
+var pos := Vector2.ZERO
+var vel := Vector2.ZERO
+var push := Vector2.ZERO
+var aim := 0.0
+var hp := 5
+var max_hp := 5
+var relics: Array[String] = []
+
+var dash_t := 0.0
+var dash_dir := Vector2.RIGHT
+var dash_rest := 0.0
+var safe_t := 0.0
+var hurt_t := 0.0
+
+# 0 none, 1 light, 2 heavy, 3 the wide third one
+var swing := 0
+var swing_t := 0.0
+var swing_dir := 0.0
+var swing_side := 1
+var swing_done := false
+var combo := 0
+var combo_t := 0.0
+
+var edge_t := 0.0
+var down := false
+var down_t := 0.0
+# how far the flame has come in standing this hero up, 0..1
+var rise := 0.0
+
+var held := 0
+var want_strike := 0.0
+var want_dash := 0.0
+var want_throw := 0.0
+var want_use := 0.0
+
+
+# Remembers presses for a moment, also while the world stands still for a hit.
+func listen(pad: Pad, dt: float) -> void:
+	var fresh := pad.buttons & ~held
+	held = pad.buttons
+	want_strike = BUFFER if fresh & Pad.STRIKE else maxf(0.0, want_strike - dt)
+	want_dash = BUFFER if fresh & Pad.DASH else maxf(0.0, want_dash - dt)
+	want_throw = BUFFER if fresh & Pad.THROW else maxf(0.0, want_throw - dt)
+	want_use = BUFFER if fresh & Pad.USE else maxf(0.0, want_use - dt)
+
+
+func shape() -> Array:
+	return LIGHT if swing == 1 else (SPIN if swing == 3 else HEAVY)
+
+
+func step(world: World, pad: Pad, dt: float) -> void:
+	safe_t = maxf(0.0, safe_t - dt)
+	hurt_t = maxf(0.0, hurt_t - dt)
+	dash_rest = maxf(0.0, dash_rest - dt)
+	edge_t = maxf(0.0, edge_t - dt)
+	combo_t = maxf(0.0, combo_t - dt)
+	push = push.move_toward(Vector2.ZERO, 1500.0 * dt)
+	if down:
+		down_t += dt
+		pos = world.dungeon.slide(pos, push * dt, RADIUS)
+		return
+	var flame := world.flame
+	var holding := flame.in_hand(self)
+	if swing == 0:
+		aim = (pad.aim - pos).angle()
+
+	if want_dash > 0.0 and dash_rest <= 0.0 and dash_t <= 0.0 and not (swing > 1 and swing_t < 0.1):
+		_dash(world, pad)
+	if want_throw > 0.0 and dash_t <= 0.0:
+		_throw_or_take(world, pad, holding)
+	if want_use > 0.0:
+		_use(world, holding)
+	if (want_strike > 0.0 or held & Pad.STRIKE) and swing == 0 and dash_t <= 0.0:
+		_start_swing(world, holding)
+
+	if swing > 0:
+		_swing(world, holding, dt)
+	if dash_t > 0.0:
+		dash_t -= dt
+		vel = dash_dir * DASH_SPEED
+		if relics.has(Relics.EDGE) and flame.state == Flame.LYING and flame.burning and pos.distance_to(flame.pos) < 40.0 and edge_t < 5.5:
+			edge_t = 6.0
+			world.emit("edge", pos, {"id": id})
+		if dash_t <= 0.0:
+			vel *= 0.35
+	else:
+		var speed := SPEED
+		if swing > 0:
+			speed *= 0.75 if swing == 1 else 0.42
+		vel = vel.move_toward(pad.move.limit_length(1.0) * speed, 2300.0 * dt)
+	pos = world.dungeon.slide(pos, (vel + push) * dt, RADIUS)
+
+
+func _dash(world: World, pad: Pad) -> void:
+	want_dash = 0.0
+	dash_dir = pad.move.normalized() if pad.move != Vector2.ZERO else Vector2.from_angle(aim)
+	dash_t = DASH_TIME
+	dash_rest = DASH_REST
+	safe_t = maxf(safe_t, DASH_TIME + 0.07)
+	swing = 0
+	world.emit("dash", pos, {"angle": dash_dir.angle(), "id": id})
+
+
+func _throw_or_take(world: World, pad: Pad, holding: bool) -> void:
+	var flame := world.flame
+	if holding or (flame.state == Flame.ORBIT and flame.holder == id):
+		want_throw = 0.0
+		flame.throw(world, self, pad.aim)
+	elif flame.state == Flame.LYING:
+		if pos.distance_to(flame.pos) < GRAB:
+			want_throw = 0.0
+			flame.take(world, self)
+		elif relics.has(Relics.RETURN):
+			want_throw = 0.0
+			flame.recall(world, self)
+		elif want_throw >= BUFFER:
+			world.emit("far", flame.pos)
+
+
+func _use(world: World, holding: bool) -> void:
+	var gift := world.gift_near(pos)
+	if gift >= 0:
+		want_use = 0.0
+		world.take_gift(gift, self)
+	elif world.flame.state == Flame.LYING and pos.distance_to(world.flame.pos) < GRAB:
+		want_use = 0.0
+		world.flame.take(world, self)
+	elif holding and relics.has(Relics.ORBIT):
+		want_use = 0.0
+		world.flame.state = Flame.ORBIT
+		world.flame.t = 0.0
+		world.flame.spin = aim
+		world.emit("orbit", pos)
+	elif world.flame.state == Flame.ORBIT and world.flame.holder == id:
+		want_use = 0.0
+		world.flame.take(world, self)
+
+
+func _start_swing(world: World, holding: bool) -> void:
+	want_strike = 0.0
+	combo = combo + 1 if combo_t > 0.0 else 0
+	if holding:
+		swing = 1
+	else:
+		swing = 3 if combo % 3 == 2 else 2
+	combo_t = 0.95
+	swing_t = 0.0
+	swing_done = false
+	swing_dir = aim
+	swing_side = -swing_side
+	world.emit("swing", pos, {"id": id, "kind": swing})
+
+
+func _swing(world: World, holding: bool, dt: float) -> void:
+	swing_t += dt
+	var now := shape()
+	if not swing_done and swing_t >= now[0]:
+		swing_done = true
+		push += Vector2.from_angle(swing_dir) * (90.0 if swing == 1 else 230.0)
+		_strike(world, now)
+		if swing == 1 and holding and relics.has(Relics.SPIT) and world.flame.burning:
+			world.flame.hurt(world, 1.5)
+			world.bolts.append({"pos": pos, "vel": Vector2.from_angle(swing_dir) * 560.0, "t": 0.0, "by": id})
+			world.emit("spit", pos)
+	if swing_t >= now[1]:
+		swing = 0
+
+
+func _strike(world: World, now: Array) -> void:
+	var damage: int = now[4]
+	if edge_t > 0.0:
+		damage += 3
+	var hidden := relics.has(Relics.SHROUD) and not world.is_lit(pos)
+	var hits := 0
+	for foe in world.foes:
+		var way := foe.pos - pos
+		if way.length() > now[2] + foe.radius:
+			continue
+		if way.length() > foe.radius + 16.0 and absf(angle_difference(swing_dir, way.angle())) > now[3]:
+			continue
+		if not world.dungeon.clear_line(pos, foe.pos):
+			continue
+		var wound := damage
+		if hidden and foe.lit:
+			wound *= 2
+			world.emit("shroud", foe.pos)
+		if foe.hurt(world, wound, way.normalized(), now[5], id, swing > 1):
+			hits += 1
+	if hits > 0:
+		world.freeze = maxi(world.freeze, 2 if swing == 1 else (6 if swing == 3 else 5))
+
+
+func hurt(world: World, damage: int, dir: Vector2, by: String) -> bool:
+	if down or safe_t > 0.0 or world.over != "":
+		return false
+	hp -= 0 if world.god else damage
+	safe_t = 0.9
+	hurt_t = 0.3
+	push = dir * 420.0
+	swing = 0
+	world.freeze = maxi(world.freeze, 5)
+	world.emit("hurt", pos, {"id": id, "angle": dir.angle(), "by": by})
+	if world.flame.in_hand(self):
+		world.flame.hurt(world, 4.0)
+	if hp <= 0:
+		hp = 0
+		down = true
+		down_t = 0.0
+		rise = 0.0
+		if world.flame.holder == id:
+			world.flame.drop(world)
+		world.emit("down", pos, {"id": id})
+	return true
+
+
+func stand(world: World) -> void:
+	down = false
+	rise = 0.0
+	hp = 2
+	safe_t = 1.6
+	world.emit("stand", pos, {"id": id})

@@ -1,0 +1,199 @@
+class_name Stage
+extends Node2D
+# Shows one world. Reads its fields and events, never changes it.
+
+const ZOOM := 1.36
+
+var world: World
+var my_id := 0
+# runs on while the world stands still for a hit
+var time := 0.0
+var alpha := 1.0
+var aim_at := Vector2.ZERO
+# false while nobody aims: on the title and at the end
+var aims := false
+var noise: Texture2D
+var ground: Ground
+var actors: Actors
+var sparks: Sparks
+var lamp: Lamp
+var floor_view: FloorView
+var camera := Camera2D.new()
+# extra camera offset, used by the title
+var frame := Vector2.ZERO
+var _before := {}
+var _shake := 0.0
+var _punch := 0.0
+
+
+func _init() -> void:
+	Art.prepare()
+	noise = FloorView.make_noise()
+	floor_view = FloorView.new()
+	ground = Ground.new(self)
+	actors = Actors.new(self)
+	lamp = Lamp.new(self)
+	sparks = Sparks.new()
+	for node: Node in [floor_view, ground, actors, lamp, sparks, camera]:
+		add_child(node)
+	camera.zoom = Vector2(ZOOM, ZOOM)
+
+
+func me() -> Hero:
+	return world.heroes[my_id]
+
+
+func show_world(next: World) -> void:
+	world = next
+	_new_floor()
+
+
+func _new_floor() -> void:
+	floor_view.build(world.dungeon, noise)
+	ground.marks.clear()
+	actors.looks.clear()
+	_before.clear()
+	camera.position = me().pos + frame
+
+
+# Called before each step, so that drawing can glide between two of them.
+func remember() -> void:
+	for foe in world.foes:
+		_before[foe.id] = foe.pos
+	for hero in world.heroes:
+		_before[-1 - hero.id] = hero.pos
+	_before["flame"] = world.flame.pos
+
+
+func place(id: int, now: Vector2) -> Vector2:
+	return (_before[id] as Vector2).lerp(now, alpha) if _before.has(id) else now
+
+
+func flame_place() -> Vector2:
+	var now := world.flame.pos
+	return (_before["flame"] as Vector2).lerp(now, alpha) if _before.has("flame") else now
+
+
+func cam_near(p: Vector2) -> bool:
+	return absf(p.x - camera.position.x) < 720.0 and absf(p.y - camera.position.y) < 520.0
+
+
+func shake(amount: float) -> void:
+	_shake = minf(13.0, maxf(_shake, amount))
+
+
+func advance(dt: float, part: float, aim: Vector2) -> void:
+	time += dt
+	alpha = part
+	aim_at = aim
+	if world.dungeon != floor_view.dungeon:
+		_new_floor()
+	var hero := me()
+	var p := place(-1 - hero.id, hero.pos)
+	var ahead := (aim - p).limit_length(420.0) * 0.17
+	camera.position = camera.position.lerp(p + ahead + frame + Vector2(0, -14), 1.0 - exp(-7.0 * dt))
+	_shake = move_toward(_shake, 0.0, dt * 38.0)
+	_punch = move_toward(_punch, 0.0, dt * 0.35)
+	camera.offset = Vector2(sin(time * 71.0), cos(time * 83.0)) * _shake
+	camera.zoom = Vector2.ONE * ZOOM * (1.0 + _punch)
+	floor_view.advance(world, dt)
+	lamp.advance(dt)
+	actors.advance(dt)
+	sparks.advance(dt)
+	if hero.dash_t > 0.0:
+		sparks.add(Sparks.SMOKE, p + Vector2(randf_range(-8, 8), -10), Vector2.ZERO, 0.35, 13.0, Color(0.7, 0.66, 0.6, 0.25))
+	for foe in world.foes:
+		if foe.kind == "drinker" and foe.awake and not foe.lit and randf() < 0.5:
+			sparks.add(Sparks.SMOKE, foe.pos + Vector2(randf_range(-32, 32), randf_range(-90, 0)), Vector2(0, -20), 0.9, 26.0, Color(0.12, 0.15, 0.2, 0.5))
+	for bolt in world.bolts:
+		sparks.add(Sparks.EMBER, bolt.pos - Vector2(0, 16), Vector2.ZERO, 0.25, 9.0, Art.GOLD)
+
+
+# Turns one thing that happened into something to see.
+func show_event(e: Dictionary) -> void:
+	var p := Vector2(e.x, e.y)
+	var up := p + Vector2(0, -20)
+	match e.name:
+		"hit":
+			var n := 12 if e.heavy else 6
+			sparks.spray(Sparks.SHARD, up, n, e.angle, 0.8, 520.0, 0.32, 3.5, Art.BONE)
+			sparks.spray(Sparks.EMBER, up, n / 2, e.angle, 0.6, 330.0, 0.5, 4.0, Art.HOT)
+			shake(5.0 if e.heavy else 2.0)
+		"clang":
+			sparks.spray(Sparks.SHARD, up, 7, e.angle + PI, 0.9, 380.0, 0.25, 2.5, Art.COLD)
+			shake(2.0)
+		"smoke":
+			sparks.spray(Sparks.SMOKE, up, 6, e.angle, 1.0, 130.0, 0.6, 18.0, Color(0.3, 0.36, 0.45, 0.5))
+		"kill":
+			var big := 3 if e.kind == "drinker" else 1
+			sparks.spray(Sparks.SHARD, up, 16 * big, e.angle, 1.3, 560.0 + 160 * big, 0.55, 5.0, Art.BONE)
+			sparks.spray(Sparks.SMOKE, up, 6 * big, e.angle, PI, 130.0, 0.8, 26.0 * big, Color(0.02, 0.015, 0.02, 0.9))
+			ground.mark(p, 30.0 + 22.0 * (big - 1), Color(0.015, 0.01, 0.015, 0.92))
+			shake(6.0 * big)
+			_punch = 0.02 * big
+		"feed":
+			for i in clampi(int(e.n * 0.7), 3, 16):
+				sparks.add(Sparks.MOTE, up, Vector2.from_angle(randf() * TAU) * randf_range(90, 260), 2.0, randf_range(3.0, 5.5), Art.EMBER)
+		"burst":
+			lamp.kick(1.0)
+			shake(7.0)
+			_punch = 0.025
+			sparks.spray(Sparks.EMBER, p, 40, 0.0, PI, e.r * 7.0, 0.7, 4.6, Art.HOT)
+			sparks.spray(Sparks.SMOKE, p, 8, 0.0, PI, e.r * 2.6, 0.6, 22.0, Color(0.55, 0.4, 0.3, 0.3))
+			ground.mark(p, e.r * 0.62, Color(0.02, 0.012, 0.01, 0.75), 1.0)
+		"throw":
+			sparks.spray(Sparks.EMBER, up, 10, e.angle, 0.5, 260.0, 0.4, 4.0, Art.GOLD)
+		"take":
+			lamp.kick(0.35)
+			sparks.spray(Sparks.EMBER, up, 10, 0.0, PI, 150.0, 0.4, 4.0, Art.GOLD)
+		"thud":
+			sparks.spray(Sparks.SMOKE, p, 5, 0.0, PI, 90.0, 0.5, 14.0, Color(0.5, 0.45, 0.4, 0.3))
+		"hurt":
+			shake(9.0)
+			sparks.spray(Sparks.SHARD, up, 14, e.angle, 0.9, 480.0, 0.4, 4.0, Art.RUST)
+		"down":
+			shake(11.0)
+		"stand":
+			lamp.kick(1.0)
+		"out":
+			sparks.spray(Sparks.SMOKE, up, 14, -PI * 0.5, 0.7, 130.0, 1.4, 20.0, Color(0.5, 0.5, 0.5, 0.4))
+		"relight", "orbit", "recall":
+			lamp.kick(0.6)
+		"lit":
+			lamp.kick(0.8)
+			shake(6.0)
+			_punch = 0.03
+			sparks.spray(Sparks.EMBER, p + Vector2(0, -24), 50, -PI * 0.5, 1.5, 420.0, 1.3, 4.6, Art.HOT)
+		"door":
+			floor_view.open_door(e.door)
+			shake(4.0)
+			sparks.spray(Sparks.SMOKE, p, 12, 0.0, PI, 110.0, 0.9, 20.0, Color(0.5, 0.45, 0.4, 0.3))
+		"slam", "crash":
+			shake(10.0)
+			sparks.spray(Sparks.SHARD, p, 20, 0.0, PI, 420.0, 0.45, 4.0, Color(0.6, 0.55, 0.5))
+			sparks.spray(Sparks.SMOKE, p, 12, 0.0, PI, 190.0, 0.7, 24.0, Color(0.5, 0.45, 0.4, 0.4))
+			ground.mark(p, 46.0, Color(0.02, 0.015, 0.02, 0.6))
+		"petrify", "unstone":
+			sparks.spray(Sparks.SMOKE, up, 6, -PI * 0.5, 1.6, 90.0, 0.6, 16.0, Color(0.6, 0.57, 0.5, 0.35))
+		"crumble":
+			shake(5.0)
+			sparks.spray(Sparks.SHARD, up, 24, -PI * 0.5, 1.7, 260.0, 0.8, 7.0, Color(0.6, 0.52, 0.44))
+			ground.mark(p, 38.0, Color(0.3, 0.26, 0.22, 0.8))
+		"break":
+			shake(12.0)
+			sparks.spray(Sparks.EMBER, up + Vector2(0, -40), 40, 0.0, PI, 520.0, 0.9, 7.0, Art.GOLD)
+		"ring", "call":
+			shake(6.0)
+			sparks.spray(Sparks.SHARD, p, 18, 0.0, PI, 400.0, 0.5, 3.0, Art.COLD)
+		"edge":
+			lamp.kick(0.6)
+			sparks.spray(Sparks.EMBER, up, 24, 0.0, PI, 300.0, 0.6, 6.0, Art.GOLD)
+		"shroud":
+			sparks.spray(Sparks.SHARD, up, 14, 0.0, PI, 640.0, 0.3, 4.0, Color.WHITE)
+		"relic":
+			lamp.kick(0.7)
+			sparks.spray(Sparks.EMBER, up, 40, 0.0, PI, 360.0, 0.9, 6.0, Art.GOLD)
+		"far":
+			sparks.spray(Sparks.EMBER, up, 6, -PI * 0.5, 0.6, 160.0, 0.5, 4.0, Art.GOLD)
+		"spit", "gift":
+			sparks.spray(Sparks.EMBER, up, 8, 0.0, PI, 160.0, 0.5, 4.0, Art.EMBER)
