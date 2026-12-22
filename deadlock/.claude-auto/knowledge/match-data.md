@@ -401,3 +401,47 @@ it will always look strong. The fair test is the death count *and* the souls lea
 (stratify by deaths after 9:00 x behind / even / ahead). Do that in study.mjs before changing these two
 rules: dead-objective may need to shrink to the Mid Boss (and say plainly that base falls are the game
 ending), and lost-fights may need its cost shown only when the team wasn't already behind.
+
+## A held-out set of 120 matches, and the game's state held equal (2026-12-22, run at 05:47 UTC)
+
+Set B: `/mnt/project-files/deadlock-auto/study-2026-12-22b`, 120 more ranked matches (40 per band, started
+01:43 to 02:48 UTC Dec 22, none shared with set A; `fetch-study.mjs --skip`). Same snapshot and typical-player
+metrics as set A. `study.mjs` now takes several folders (pooled) and prints a second odds ratio, "+state":
+Mantel-Haenszel within deaths after 9:00 x the team's souls gap at 15:00 (behind by 3k+, within, ahead by 3k+).
+Holding the 15:00 state changed every rule by under 0.1: what carries "behind" is the gap at the death itself,
+which is close to the result. `--split` gained crossed sub-cases (from-20-not-behind, before-20-behind,
+boss-not-behind, base-not-behind) so "late" and "behind" can be told apart.
+
+Odds vs deaths, A / B / pooled (before this run's change):
+
+| rule | A | B | pooled |
+| --- | --- | --- | --- |
+| lost-fights | 3.77 | 2.59 | 3.16 |
+| away | 2.48 | 2.86 | 2.66 |
+| farm | 1.55 | 1.69 | 1.65 |
+| dead-objective | 1.44 | 2.91 | 1.98 |
+| unspent | 1.42 | 0.99 | 1.18 |
+| lane | 1.19 | 1.38 | 1.28 |
+| objdmg | 1.13 | 1.37 | 1.22 |
+| dead-objective: Guardian | 0.75 | 0.93 | 0.83 |
+| dead-objective: Walker | 0.72 | 1.93 | 1.10 |
+| dead-objective: Mid Boss | 3.58 | 2.86 | 3.21 |
+| dead-objective: base | 6.32 | 15.66 | 8.43 |
+| dead-objective: base, not behind | 2.84 | 3.53 | 3.08 |
+| lost-fights: not behind | 1.21 | 0.61 | 0.87 |
+| lost-fights: before 20:00 | 1.17 | 0.89 | 1.04 |
+| lost-fights: before 20:00, behind | 2.25 | 3.47 | 2.87 |
+| lost-fights: from 20:00, not behind | 1.73 | 0.93 | 1.26 |
+
+Acted on:
+- Dead-objective counts only the Mid Boss and the base (Base Guardians, Shrines, Patron): Guardian deaths had
+  no signal on both sets, Walker none pooled. Those deaths now fall through to the lost-fight check like any
+  other. After: dead-objective 5.32 / 6.59 (pooled 5.79), unspent 1.57 / 1.20 (pooled 1.37: kept, it now
+  stays above 1 on both sets, since its deaths are the counted ones), lost-fights 3.06 pooled. Losing team's
+  costed mistakes the larger in 205 of 240 (101 + 104).
+- Lane settled: 1.19 and 1.38, kept. Its "+state" figure (1.10 / 1.15) undercounts, since a lost lane is one
+  cause of the 15:00 gap.
+
+Open: lost-fights' whole signal is "behind" (not behind: 0.87 pooled). That fits the pro advice (behind, don't
+take even or short fights; defend under your own structures), but the data can't tell a chosen fight from a
+forced one. Next: check whether the deaths at the team's own structures (forced) carry it, using positions.

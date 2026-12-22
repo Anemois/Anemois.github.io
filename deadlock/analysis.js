@@ -63,6 +63,8 @@ export function objectiveName(id) {
 // Souls a structure gives the team that destroys it (deadlock.wiki Soul and Walkers pages, read
 // 2026-12-20; the Walker's 3,675 is the 2026-09-16 patch's +5%): part to the heroes nearby, the
 // rest split across their team.
+// objectives a death can be blamed for (the dead-objective rule): the Mid Boss and the base
+const OBJ_COUNTED = (o) => o.boss || (o.name !== "Guardian" && o.name !== "Walker");
 export const OBJ_SOULS = { Guardian: 1375, Walker: 3675, "Base Guardian": 1000, Shrine: 2000 };
 
 
@@ -1386,8 +1388,13 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
         // have held it: that is a lost fight, judged as one. With as many up or more, the team had the
         // heroes to defend. Unknown when death times are missing (then every fall counts, as Likely).
         const short1 = (o) => !o.alive || o.alive[p.team] + 1 === o.alive[1 - p.team];
-        const lost = swapped ? [] : objectives.filter((o) => o.by !== p.team && o.t > d.t && o.t <= d.t + d.dur + OBJ_GRACE && short1(o));
-        const e = { ...d, cost, drop, missed, fell: [...lost.filter((o) => !o.boss), ...lost.filter((o) => o.boss)] };
+        const fellAll = swapped ? [] : objectives.filter((o) => o.by !== p.team && o.t > d.t && o.t <= d.t + d.dur + OBJ_GRACE && short1(o));
+        // only the Mid Boss and the base (Base Guardians, Shrines, Patron) count. Deaths while a Guardian or
+        // a Walker fell said nothing beyond the death count on two sets of 120 real ranked matches (Guardian
+        // odds 0.75 and 0.93, Walker 0.72 and 1.93, 1.10 pooled); the lane towers fall in most games and a
+        // hero short there is a lost fight or a lane, judged as one. `fellAll` stays for the study script.
+        const lost = fellAll.filter(OBJ_COUNTED);
+        const e = { ...d, cost, drop, missed, fellAll, fell: [...lost.filter((o) => !o.boss), ...lost.filter((o) => o.boss)] };
         // kept for the study script's sub-cases: the team's souls gap at the death and the half it came on
         e.behind = brawl ? 0 : behindAt(lead, d.t, p.team) || 0;
         e.theirHalf = half.get(`${p.player_slot}:${d.t}`) ?? null;

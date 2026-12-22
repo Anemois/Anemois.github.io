@@ -7,10 +7,33 @@ Rules and findings live in `knowledge/`; what Anemois asked for and the mistakes
 
 ## Videos and transcripts covered
 
-None from transcripts yet (YouTube refused again on Dec 22 03:47). Earlier hours worked from written guides (see `knowledge/sources.md`).
+None from transcripts yet (YouTube refused again on Dec 22 05:47). Earlier hours worked from written guides (see `knowledge/sources.md`).
 Leads not covered (no transcript reachable): Deathy pwr2WGHEKMA (3 pillars of macro), YwWdz1h97xc (mid
 game), YHc-NMmPjHg (14 timers), 5O2xp1Rc9cU (early game), tsq0e24Cfi0 (9 things); Paz 2nnVJR_gCqM;
 Skill Capped ZX2YFNL06s0; Lomein saOEq3zRRMk (Shiv).
+
+## 2026-12-22, run at 05:47 UTC (thread)
+
+Network: YouTube and deadlock.wiki refused again; no transcripts folder. deadlock-api and statlocker.gg
+answer, deadlocklabs.gg 403. Playwright via `/tmp/pw`.
+
+Done:
+- Main: a held-out set. `fetch-study.mjs --skip <folder>` fetched 120 new ranked matches into
+  `/mnt/project-files/deadlock-auto/study-2026-12-22b` (none shared with the first set). `study.mjs` takes
+  several folders (pooled), prints "+state" odds (deaths x the team's souls gap at 15:00) and crossed
+  sub-cases. Table in knowledge/match-data.md "A held-out set of 120 matches". Lane settled (1.19 / 1.38, kept).
+  Dead-objective now counts only the Mid Boss and the base: Guardian deaths 0.75 / 0.93, Walker 0.72 / 1.93
+  (1.10 pooled). `fellAll` kept on each death for the study. Unspent rises to 1.57 / 1.20 after that (kept).
+  Popup `mistakes` updated (both sets, 205 of 240). Smoke: Walker deaths no longer count; the same fall as a
+  Shrine runs the old checks (heroes up, trades, titles). lessons.md row added.
+- Design: the match header has a split souls-share bar across the board (team colours, cut ends, a brass
+  diamond at the even split, the shares at each end), so the two soul totals read against each other.
+
+Next:
+1. Lost-fights: its whole signal is "behind" (not behind 0.87 pooled). Split by where the deaths came (at the
+   team's own structures, forced, vs out on the map, chosen) using positions, before rewording or narrowing it.
+2. Lanes card: fraction instead of the average gap, if the Overview can afford the lookups.
+3. Research statlocker.gg; transcripts only if YouTube opens or files appear.
 
 ## 2026-12-22, run at 04:46 UTC (thread)
 

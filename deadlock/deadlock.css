@@ -2643,6 +2643,96 @@ b.t1 {
 }
 
 
+/* each team's share of the souls: a split bar under the board, with the even split marked */
+.board > .mh-share {
+
+    grid-column:1 / -1;
+    flex-direction:row;
+    align-items:center;
+    gap:12px;
+    margin-top:-4px;
+
+}
+
+
+.mh-share small {
+
+    font-family:var(--display);
+    font-size:12px;
+    letter-spacing:0.12em;
+    min-width:3.2em;
+
+}
+
+
+.mh-share .mh-a {
+
+    color:var(--t0);
+
+}
+
+
+.mh-share .mh-b {
+
+    color:var(--t1);
+    text-align:right;
+
+}
+
+
+.mh-bar {
+
+    flex:1;
+    min-width:0;
+    display:flex;
+    gap:3px;
+    height:6px;
+    position:relative;
+
+}
+
+
+.mh-bar i {
+
+    min-width:0;
+    opacity:0.8;
+
+}
+
+
+/* the ends cut like the board's corners */
+.mh-bar i:first-child {
+
+    background:var(--t0);
+    clip-path:polygon(4px 0, 100% 0, 100% 100%, 0 100%, 0 4px);
+
+}
+
+
+.mh-bar i:last-child {
+
+    background:var(--t1);
+    clip-path:polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%);
+
+}
+
+
+/* the even split: a brass diamond across the bar */
+.mh-bar::after {
+
+    content:"";
+    position:absolute;
+    left:50%;
+    top:50%;
+    width:8px;
+    height:8px;
+    transform:translate(-50%, -50%) rotate(45deg);
+    background:var(--panel);
+    border:1px solid var(--accent2);
+
+}
+
+
 /* phones: no room for both team names beside the clock */
 @media (max-width:520px) {
 

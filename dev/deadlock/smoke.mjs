@@ -610,7 +610,7 @@ try {
     // a death in a lost fight counts only when the side fought it with fewer heroes (36 real matches:
     // every lost fight marked 93% of losers); without positions every lost fight still counts
     const lf = (X) => X.players.find((x) => x.slot === 11).mistakes.find((m) => m.key === "lost-fights");
-    expect(lf(sh)?.deaths[0].own === 2 && lf(sh).deaths[0].foe === 6 && /fewer heroes/.test(lf(sh).better) && !lf(analyseMatch(placed({}))) && lf(A) && /two or more/.test(lf(A).better),
+    expect(lf(sh)?.deaths.at(-1).own === 2 && lf(sh).deaths.at(-1).foe === 6 && /fewer heroes/.test(lf(sh).better) && !lf(analyseMatch(placed({}))) && lf(A) && /two or more/.test(lf(A).better),
         `analysis: a lost fight with even numbers counts, or one fought short doesn't ${JSON.stringify(lf(sh)?.deaths)}`);
     expect(/25:00 \(2 against 6/.test(mistakesCard(sh, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: a lost fight's numbers are not on the match page");
     const tradedShort = analyseMatch({...shortG, objectives: [...made.objectives, {team: 0, team_objective_id: 1, destroyed_time_s: 1520}]});
@@ -650,27 +650,38 @@ try {
     expect(!rough.freeBoss.length && rough.objectives.every((o) => !o.alive), "analysis: heroes up are guessed without death times");
     const twice = analyseMatch({...made, players: made.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 700, death_duration_s: 20, killer_player_slot: 3}, {game_time_s: 1300, death_duration_s: 30, killer_player_slot: 3}]} : p)});
     expect(twice.players.find((x) => x.slot === 7).picks?.hunter?.hero_id === 3, "analysis: the hero who keeps picking a player off is not found");
-    expect(has(8, "dead-objective") && /Walker/.test(P(8).mistakes[0].title), "analysis: dying before the Walker fell is not found");
-    expect(has(11, "lost-fights") && has(11, "dead-objective"), "analysis: a death in a lost fight is not found");
+    // dying while a Walker or a Guardian fell is not a mistake of its own (two sets of 120 real ranked
+    // matches: no signal beyond the death count); the made match's Walker at 16:40 then counts the death
+    // as the lost fight it was. The same fall as a Shrine (the base) still counts.
+    expect(!has(8, "dead-objective") && !has(11, "dead-objective") && has(11, "lost-fights") && P(8).mistakes.length === P(8).mistakes.filter((m) => m.key !== "dead-objective").length,
+        "analysis: dying while a Walker fell still counts as a mistake");
+    const madeB = {...made, objectives: [{team: 1, team_objective_id: 10, destroyed_time_s: 1000}]};
+    const AB = analyseMatch(madeB);
+    const PB = (slot) => AB.players.find((x) => x.slot === slot);
+    const hasB = (slot, key) => PB(slot).mistakes.some((m) => m.key === key);
+    expect(hasB(8, "dead-objective") && /Shrine/.test(PB(8).mistakes.find((m) => m.key === "dead-objective").title), "analysis: dying before a Shrine fell is not found");
+    expect(hasB(11, "lost-fights") && hasB(11, "dead-objective"), "analysis: a death in a lost fight is not found");
+    expect(PB(8).mistakes.find((m) => m.key === "dead-objective").deaths[0].fellAll.length === 1, "analysis: the fall is not kept for the study");
     // a fall counts against a death only when it left the team exactly one hero short (36 real
-    // matches: counting every fall flagged 100% of losers and 69% of winners). Walker at 16:40, 5 up
-    // against 6 in the made match; one more death on either side changes it.
-    const extra = (j, t) => analyseMatch({...made, players: made.players.map((p, k) => (k === j ? {...p, death_details: [...p.death_details, {game_time_s: t, death_duration_s: 40, killer_player_slot: 1}]} : p))});
+    // matches: counting every fall flagged 100% of losers and 69% of winners). The Shrine at 16:40, 5 up
+    // against 6; one more death on either side changes it.
+    const extra = (j, t) => analyseMatch({...madeB, players: madeB.players.map((p, k) => (k === j ? {...p, death_details: [...p.death_details, {game_time_s: t, death_duration_s: 40, killer_player_slot: 1}]} : p))});
     const deadObj = (X, slot) => X.players.find((x) => x.slot === slot).mistakes.some((m) => m.key === "dead-objective");
-    expect(A.objectives[0].alive.join() === "6,5" && deadObj(A, 8), `analysis: the made Walker fall is not 6 against 5 ${JSON.stringify(A.objectives[0].alive)}`);
+    expect(AB.objectives[0].alive.join() === "6,5" && deadObj(AB, 8), `analysis: the made Shrine fall is not 6 against 5 ${JSON.stringify(AB.objectives[0].alive)}`);
     expect(!deadObj(extra(11, 990), 8), "analysis: a fall two heroes short is counted against one death (one more hero would not have held it)");
     expect(!deadObj(extra(2, 990), 8), "analysis: a fall with as many heroes up on both sides is counted against a death");
-    expect(!deadObj(analyseMatch({...made, objectives: [...made.objectives, {team: 0, team_objective_id: 1, destroyed_time_s: 1005}]}), 8), "analysis: a structure trade is counted as dying while an objective fell");
+    expect(!deadObj(analyseMatch({...madeB, objectives: [...madeB.objectives, {team: 0, team_objective_id: 1, destroyed_time_s: 1005}]}), 8), "analysis: a structure trade is counted as dying while an objective fell");
     // the title counts objectives, not deaths: the real sample had "Dead while 5 objectives fell" for
     // 5 deaths that saw 9 objectives fall, and "Dead when the Walker fell" for one death and two Walkers
-    const d8 = P(8).mistakes.find((m) => m.key === "dead-objective").deaths[0];
-    const titleOf = (extra, deaths) => analyseMatch({...made, objectives: [...made.objectives, ...extra], players: made.players.map((p) => p.player_slot === 8 && deaths ? {...p, death_details: deaths} : p)})
+    const d8 = PB(8).mistakes.find((m) => m.key === "dead-objective").deaths[0];
+    const titleOf = (extra, deaths) => analyseMatch({...madeB, objectives: [...madeB.objectives, ...extra], players: madeB.players.map((p) => p.player_slot === 8 && deaths ? {...p, death_details: deaths} : p)})
         .players.find((x) => x.slot === 8).mistakes.find((m) => m.key === "dead-objective")?.title;
     const foe = d8.fell[0].by === 0 ? 0 : 1;
-    expect(titleOf([{team: 1 - foe, team_objective_id: 10, destroyed_time_s: d8.t + 2}]) === "Dead while 2 objectives fell", `analysis: one death and two objectives titled ${titleOf([{team: 1 - foe, team_objective_id: 10, destroyed_time_s: d8.t + 2}])}`);
+    expect(titleOf([{team: 1 - foe, team_objective_id: 12, destroyed_time_s: d8.t + 2}]) === "Dead while 2 objectives fell", `analysis: one death and two objectives titled ${titleOf([{team: 1 - foe, team_objective_id: 12, destroyed_time_s: d8.t + 2}])}`);
+    expect(titleOf([{team: 1 - foe, team_objective_id: 6, destroyed_time_s: d8.t + 2}]) === "Dead when the Shrine fell", "analysis: a Walker falling with the Shrine is counted in the title");
     const both = titleOf([], [{game_time_s: d8.t - 2, death_duration_s: d8.dur + 5, killer_player_slot: 2}, {game_time_s: d8.t, death_duration_s: d8.dur, killer_player_slot: 2}]);
     expect(/^Dead when the \w+ fell \(2 deaths\)$/.test(both), `analysis: two deaths and one objective titled ${both}`);
-    const many = titleOf([{team: 1 - foe, team_objective_id: 10, destroyed_time_s: d8.t + 2}], [{game_time_s: d8.t - 2, death_duration_s: d8.dur + 5, killer_player_slot: 2}, {game_time_s: d8.t, death_duration_s: d8.dur, killer_player_slot: 2}]);
+    const many = titleOf([{team: 1 - foe, team_objective_id: 12, destroyed_time_s: d8.t + 2}], [{game_time_s: d8.t - 2, death_duration_s: d8.dur + 5, killer_player_slot: 2}, {game_time_s: d8.t, death_duration_s: d8.dur, killer_player_slot: 2}]);
     expect(many === "2 deaths while 2 objectives fell", `analysis: two deaths and two objectives titled ${many}`);
     expect(!has(2, "lost-fights") && !P(2).picks, "analysis: a death in a won fight counts as a mistake");
     expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 300, death_duration_s: 15}]} : p)}).players.find((x) => x.slot === 7).picks, "analysis: a lane death is counted twice, as a pick and in the lane");

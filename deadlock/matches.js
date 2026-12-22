@@ -7,6 +7,20 @@ import { decidedCard, mistakesCard, timeCard, killedCard, mapCard, econCards, la
 import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat, help } from "./ui.js";
 
 
+// Each team's share of the match's souls as one split bar across the header, its ends cut, with a
+// brass diamond at the even split so the gap reads against it.
+function shareBar(a, b) {
+
+    if(!(a + b > 0))
+        return "";
+    const pa = (100 * a) / (a + b);
+    const pct = (x) => `${Math.round(x)}%`;
+    return `<div class="mh-share" role="img" aria-label="Share of souls: ${esc(TEAMS[0])} ${pct(pa)}, ${esc(TEAMS[1])} ${pct(100 - pa)}">` +
+        `<small class="mh-a">${pct(pa)}</small><div class="mh-bar"><i style="flex:${pa.toFixed(2)}"></i><i style="flex:${(100 - pa).toFixed(2)}"></i></div><small class="mh-b">${pct(100 - pa)}</small></div>`;
+
+}
+
+
 const FEEDS = [{ k: "pro", label: "Pro matches" }, { k: "top", label: "Eternus lobbies, live" }];
 const teamOf = (t) => (t === 1 || t === "Team1" || t === "k_ECitadelLobbyTeam_Team1" ? 1 : 0);
 // the team that picked up a Mid Boss's Rejuvenator (it can differ from the one that killed it)
@@ -162,6 +176,7 @@ export async function matchView(ctx, idText, q = {}) {
         `<div class="t0${won === 0 ? " won" : ""}"><span>${TEAMS[0]}</span><b>${total(0, "kills")}</b><small>${short(total(0, "nw"))} souls</small>${won === 0 ? "<em>Victory</em>" : ""}</div>` +
         `<div class="mid"><b>${mmss(dur)}</b>${avg ? `${rankImg(avg)}<small>${esc(rankName(avg))} average</small>` : ""}</div>` +
         `<div class="t1${won === 1 ? " won" : ""}"><span>${TEAMS[1]}</span><b>${total(1, "kills")}</b><small>${short(total(1, "nw"))} souls</small>${won === 1 ? "<em>Victory</em>" : ""}</div>` +
+        shareBar(total(0, "nw"), total(1, "nw")) +
         `</div></header>`;
 
     // typical players of each hero at this match's rank, for the farm check (street brawl: all ranks)
