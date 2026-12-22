@@ -19,7 +19,7 @@ Plan, in order (each run takes the next open part, keeps the site working, and t
    last 30 days), only builds with more wins than losses, ranked by the Wilson low end; items from
    `/v1/builds?build_id=&only_latest=true`. Hand-written guide notes (plan, per-item "why", spike notes, "Strong
    and weak") removed from the hero page; `guides.js` stays for BALANCE_PATCH (deleting it needs their yes).
-   Still to do: (a) the same builds on the player page Builds tab and the Pro page; (b) author names for
+   Still to do: (a) the same builds on the Pro page (player page Builds tab done Dec 22 11:46 run); (b) author names for
    non-pro authors (steam search by account); (c) show the ability order of the build if the API gives it;
    (d) checked against the real API in Node for Infernus, Wraith and Bebop (/tmp script, not kept): names are
    real players' (some are "1" or "asdf": shown as saved); the game's default category names come as
@@ -76,10 +76,13 @@ Done:
   sample's metadata (/tmp script, not kept); drag, pen, arrow, pin, erase, reload and clear tested by script.
 - smoke: board checks (tokens, pickers, structures, tools, Board tab with `?t=`, marks, map data shape, the
   turning point link); browser.mjs: `board` and `match-board` pages; 34 pages x 4 widths pass.
+- Second commit: tokens move with the arrow keys when focused (Shift for bigger steps); the player page's
+  Builds tab shows "Winning builds on <hero>" (heroes.js topBuilds/buildsCard, real build ids from Eternus and
+  pros) under the player's own build for their main or picked hero (builds part 1 leftover (a), player half).
 
 Next:
-1. The board: keyboard moves for tokens (arrow keys on a focused token), and per-match ink kept when leaving
-   the tab; maybe ability/ult ranges are not in the data, so don't draw any.
+1. The board: per-match ink kept when leaving the tab (keyboard moves done); ability ranges are not in the
+   data, so draw none.
 2. Builds part 1 leftovers (player page Builds tab, Pro page, ability order).
 3. Deco leftovers from part 2 (souls bar diamonds, score dial, tier plaques, callout medallions) as case-file pieces.
 4. Rebuild mapdata.js when Valve changes the map (compare a new study set's structure spots with the old).

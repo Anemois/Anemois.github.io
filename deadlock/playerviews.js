@@ -5,6 +5,7 @@ import { lanes, deathsAndSwings, economy, verdict, avg, isBrawl, heroBuild, buil
 import { recurring, timing, LANE_BIG } from "./analysis.js";
 import { RANK_GROUPS, ORDER_ITEMS, itemTimeAt } from "./core.js";
 import { sameOrder } from "./matches.js";
+import { topBuilds, buildsCard } from "./heroes.js";
 
 
 const r0 = (x) => (x == null || !isFinite(x) ? "–" : String(Math.round(x)));
@@ -617,8 +618,12 @@ export async function buildsTab({ ctx, S, L, rows, heroPick }) {
         : Object.keys(by).map(Number).filter((h) => by[h].length >= 3).sort((a, b) => by[b].length - by[a].length).slice(0, 3);
     if(!heroes.length)
         return empty("Three or more games on a hero are needed to read a build.");
-    const sets = await Promise.all(heroes.map((h) => buildTimes(ctx, S, h, by[h])));
-    return sets.map((x) => buildCard(L, x)).join("");
+    // beside the player's own build, the real in-game builds that win on their main (or picked) hero
+    const [sets, wins] = await Promise.all([
+        Promise.all(heroes.map((h) => buildTimes(ctx, S, h, by[h]))),
+        topBuilds(ctx, heroes[0]).catch(() => null),
+    ]);
+    return buildCard(L, sets[0]) + buildsCard(ctx, heroes[0], wins) + sets.slice(1).map((x) => buildCard(L, x)).join("");
 
 }
 

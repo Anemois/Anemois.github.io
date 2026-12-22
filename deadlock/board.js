@@ -95,7 +95,7 @@ function mapSvg(id, tokens) {
 function tokenSvg(id, t, i) {
 
     const x = (t.x * W).toFixed(1), y = (t.y * W).toFixed(1);
-    return `<g class="sb-tok t${t.team}" data-i="${i}" transform="translate(${x} ${y})"><title>${esc(t.label || t.name || "")}</title>` +
+    return `<g class="sb-tok t${t.team}" data-i="${i}" transform="translate(${x} ${y})" tabindex="0" role="button" aria-label="${esc(`${t.label || t.name || "Hero"}, ${TEAMS[t.team]}`)}"><title>${esc(t.label || t.name || "")}</title>` +
         `<circle class="hit" r="${TOKEN_R + 14}"/><circle class="ring" r="${TOKEN_R}"/>` +
         `<text class="ini" dy="0.36em">${esc(initials(t.name))}</text>` + (t.icon ? portrait(id, t.icon) : "") +
         `<text class="cd" y="${TOKEN_R + 26}"></text></g>`;
@@ -475,6 +475,23 @@ function mount(el, B) {
 
     };
     svg.addEventListener("pointerup", up);
+    // a focused token moves with the arrow keys (Shift for bigger steps)
+    svg.addEventListener("keydown", (e) => {
+
+        const tok = e.target.closest?.(".sb-tok");
+        const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+        if(!tok || !dir)
+            return;
+        e.preventDefault();
+        const i = Number(tok.dataset.i), t = tokens[i], k = e.shiftKey ? 0.04 : 0.01;
+        if(t.x < 0)
+            return;
+        t.x = Math.max(0, Math.min(1, t.x + dir[0] * k));
+        t.y = Math.max(0, Math.min(MAP.aspect, t.y + dir[1] * k));
+        place(i);
+        save();
+
+    });
     svg.addEventListener("pointercancel", up);
 
     el.querySelector(".sb-tools").addEventListener("click", (e) => {

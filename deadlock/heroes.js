@@ -173,7 +173,7 @@ const BUILD_MIN = { eternus: 20, pro: 3 }; // games a build needs in each group
 const BUILD_SHOW = { eternus: 3, pro: 2 };
 const wilsonLow = (w, n, z = 1.96) => (n ? (w / n + z * z / (2 * n) - z * Math.sqrt((w / n) * (1 - w / n) / n + z * z / (4 * n * n))) / (1 + z * z / n) : 0);
 
-async function topBuilds(ctx, id) {
+export async function topBuilds(ctx, id) {
 
     const { S } = ctx;
     const eternus = RANK_GROUPS.find((g) => g.key === "eternus");
@@ -210,7 +210,7 @@ const catName = (n) => {
 };
 
 
-function buildsCard(ctx, id, builds) {
+export function buildsCard(ctx, id, builds) {
 
     const { S, L } = ctx;
     const name = L.H(id).name;

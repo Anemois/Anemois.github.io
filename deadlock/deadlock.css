@@ -10423,7 +10423,9 @@ svg.sb-map .sb-tok .ini {
 
 svg.sb-map .sb-tok.t0 .ring { stroke:var(--t0); }
 svg.sb-map .sb-tok.t1 .ring { stroke:var(--t1); }
-svg.sb-map .sb-tok.held .ring { stroke:var(--text); }
+svg.sb-map .sb-tok.held .ring,
+svg.sb-map .sb-tok:focus-visible .ring { stroke:var(--text); }
+svg.sb-map .sb-tok:focus { outline:none; }
 
 
 svg.sb-map .sb-tok.dead image {
