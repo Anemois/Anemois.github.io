@@ -248,6 +248,16 @@ try {
         "map data: ground rows are malformed, or team 0 does not spawn at the bottom");
     const back = toBoard({x: MAP.frame.ox, y: 0});
     expect(isFinite(back.x) && isFinite(back.y), "map data: toBoard gives no number");
+    // the ground is drawn as smooth closed outlines: a lone cell is dropped as a speck, a one-cell trail
+    // stays, the board's four shades are all there, and no outline carries a NaN
+    const {groundPaths} = await import(pathToFileURL(path.join(site, "deadlock/ground.js")));
+    const grid = (rows) => (r, c) => +(rows[r]?.[c] || 0);
+    expect(groundPaths(grid(["000", "010", "000"]), 3, 3, 30, 30) === "", "ground: a lone walked cell is drawn");
+    expect(/<path class="g1" fill-rule="evenodd" d="M[^"]+Z"/.test(groundPaths(grid(["00000", "11111", "00000"]), 5, 3, 50, 30)), "ground: a one-cell trail is lost");
+    const boardGround = free.match(/<g class="sb-ground">(.*?)<\/g>/s)?.[1] || "";
+    expect([1, 2, 3, 4].every((g) => boardGround.includes(`<path class="g${g}"`)) && !/NaN|undefined/.test(boardGround) && !/<rect/.test(boardGround),
+        "board: the ground is not four smooth layers");
+    expect(!/<rect class="g[1-4]"/.test((await page(`#/match/${matchId}?tab=deaths`)).html), "match: the death map still draws its ground as squares");
     // the death map's stretch tabs stay on the Deaths tab and keep the player
     expect(/href="#\/match\/\d+\?tab=deaths&p=7&dm=late"/.test((await page(`#/match/${matchId}?tab=deaths&p=7`)).html), "match: the death map's stretches leave the Deaths tab");
     // the Souls tab: every hero's line, souls a minute by stretch with lobby places, a picker; with a

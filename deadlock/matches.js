@@ -9,7 +9,7 @@ import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TE
 
 
 // Each team's share of the match's souls as one split bar across the header, its ends cut, with a
-// brass diamond at the even split so the gap reads against it.
+// needle at the even split so the gap reads against it.
 function shareBar(a, b) {
 
     if(!(a + b > 0))

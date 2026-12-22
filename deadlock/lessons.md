@@ -223,7 +223,7 @@ red, the two teams); the free board keeps heroes, places and ink in localStorage
 or structure; each hero at their path position that second, the dead greyed at the spot they fell with their
 respawn seconds and drawn under the living, fallen structures crossed out, kills and heroes alive per team, Mid
 Boss kills so far. A hero whose path can't be lined up with their deaths gets "No position", never a guessed spot.
-"To strategy board" carries the moment and its ink to `#/board`. Rebuild the map after a map change. Ink drawn on a match board is kept for that match (the newest 20 matches).
+"To strategy board" carries the moment and its ink to `#/board`. Rebuild the map after a map change. Ink drawn on a match board is kept for that match (the newest 20 matches). The ground (board and death map) is drawn by `ground.js` as smooth outlines, one layer per shade (blurred, traced with marching squares, simplified, rounded), over a faint survey grid; a lone walked cell is dropped and a one-cell trail kept (Dec 22, was squares). No text inside the map's SVG beyond the team names: it shrinks to unreadable on a phone.
 
 ## Builds (Dec 22)
 

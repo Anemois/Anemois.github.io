@@ -37,8 +37,8 @@ Plan, in order (each run takes the next open part, keeps the site working, and t
    grain over the page (an inline SVG noise). Cards: hard 6 px shadow, dashed rule under a typed title; the
    paper card is a cool ruled report sheet; the match header's "Victory" is a tilted stamp. The noir rules
    sit together at the end of deadlock.css ("noir: the case-file finish"). Team, slot, tier and up/down
-   colours untouched. Still to do: the Deco leftovers drawn as silver now (diamonds on the souls bar, tier
-   plaques' double frames; the score dial and callout medallions DONE Dec 22 13:46 run): restyle them as
+   colours untouched. Still to do: the Deco leftovers drawn as silver now (the souls bar's diamond and the tier
+   plaques' double frames DONE Dec 22 14:46 run; the score dial and callout medallions DONE Dec 22 13:46 run): restyle them as
    case-file pieces when touching those cards; full-page screenshots show the fixed grain/blinds only in the first screen
    (a Playwright full-page quirk, not the page).
 3. Strategy board: DONE first cut (Dec 22 11:46 run), see the run entry below and lessons.md "Strategy board".
@@ -55,6 +55,35 @@ None from transcripts yet (YouTube refused again on Dec 22 08:46). Earlier hours
 Leads not covered (no transcript reachable): Deathy pwr2WGHEKMA (3 pillars of macro), YwWdz1h97xc (mid
 game), YHc-NMmPjHg (14 timers), 5O2xp1Rc9cU (early game), tsq0e24Cfi0 (9 things); Paz 2nnVJR_gCqM;
 Skill Capped ZX2YFNL06s0; Lomein saOEq3zRRMk (Shiv).
+
+## 2026-12-22, run at 14:46 UTC (thread)
+
+Network: YouTube refused again (proxy 403); no transcripts folder. deadlock-api answers; its picture host
+(assets-bucket) is refused from here, so live pages show initials and no pictures in this sandbox only.
+Playwright via `/tmp/pw` again.
+
+Done:
+- Live check, first time against the real API in a real browser: the hero page's winning builds (Infernus:
+  build 814722 by "ᵃ", Eternus 6, 55.7% over 70 games, skill order drawn; Renon's 252284 with its category
+  names) and a real match's Board tab at 390 px (158479056, slot 8 "No position", scrubber, alive counts) work.
+- Main: the strategy board's map no longer looks like a pixel blob. `ground.js` (new) draws walked ground as
+  smooth outlines: per shade the cells at that shade or more, a 3x3 blur, marching squares at 0.3 (a lone cell
+  at 0.25 drops, a one-cell trail at 0.5 stays), Ramer-Douglas-Peucker at 1.6 units, curves through side
+  midpoints. Board ground went from 130 KB of rects to 28 KB of paths. The outer edge has a silver ink line,
+  the busiest routes are the palest, so lanes read as corridors; a faint survey grid sits under it (no grid
+  labels: SVG text shrinks to ~6 px on a phone). The death map uses the same outlines; checked on the real
+  match: every death still sits on ground.
+- Design: tier grades are typed stamps (mono letter, one inked frame, the row's grade tilted -4 deg) instead of
+  Deco double-framed plaques; the match header's even-split diamond is a needle through the bar.
+- smoke: lone cell dropped, one-cell trail kept, board ground four smooth layers with no NaN, death map has no
+  square ground.
+
+Next:
+1. Board: lanes are visible as pale corridors now; consider marking the Urn / Rejuvenator spots only if the data
+   gives them (it doesn't yet).
+2. Deco leftovers: tier3 award diamonds (`.awards li.tier3`), the turning point's Deco marquee comment, the
+   farm-share needle's diamond.
+3. Lane and unspent fail on set C: split them before deciding.
 
 ## 2026-12-22, run at 13:46 UTC (thread)
 

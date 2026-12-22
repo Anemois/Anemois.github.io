@@ -4,6 +4,7 @@
 // a timeline puts every player where they stood at that second, with fallen structures and the dead.
 // Views build HTML strings (also drawn in Node for the tests); mountBoards() wires them up in the browser.
 import { MAP, toBoard } from "./mapdata.js";
+import { groundPaths } from "./ground.js";
 import { esc, href, mmss, TEAMS, help } from "./ui.js";
 
 
@@ -24,29 +25,10 @@ let boardSeq = 0;
 
 let groundCache = null;
 
-// The walked ground: one rect per run of same-shade cells in a row.
+// The walked ground as smooth outlines (ground.js), drawn once.
 function groundSvg() {
 
-    if(groundCache)
-        return groundCache;
-    const cw = W / MAP.cols, ch = H / MAP.rows;
-    let out = "";
-    MAP.ground.forEach((row, r) => {
-
-        for(let c = 0; c < row.length;) {
-
-            const g = row[c];
-            let e = c + 1;
-            while(e < row.length && row[e] === g)
-                e++;
-            if(g !== "0")
-                out += `<rect class="g${g}" x="${(c * cw).toFixed(1)}" y="${(r * ch).toFixed(1)}" width="${((e - c) * cw + 0.6).toFixed(1)}" height="${(ch + 0.6).toFixed(1)}"/>`;
-            c = e;
-
-        }
-
-    });
-    return (groundCache = out);
+    return (groundCache ??= groundPaths((r, c) => +MAP.ground[r][c], MAP.cols, MAP.rows, W, H));
 
 }
 
@@ -77,6 +59,19 @@ function structuresSvg() {
 }
 
 
+// a faint survey grid under the ground, one square per tenth of the width
+const gridSvg = () => {
+
+    let d = "";
+    for(let x = 100; x < W; x += 100)
+        d += `M${x} 0V${H}`;
+    for(let y = 100; y < H; y += 100)
+        d += `M0 ${y}H${W}`;
+    return `<path class="sb-grid" d="${d}"/>`;
+
+};
+
+
 function mapSvg(id, tokens) {
 
     const boss = MAP.boss ? `<g class="sb-boss"><title>Mid Boss</title><circle cx="${X(MAP.boss.x)}" cy="${X(MAP.boss.y)}" r="22"/>` +
@@ -85,7 +80,7 @@ function mapSvg(id, tokens) {
     return `<svg class="sb-map" viewBox="0 0 ${W} ${H}" role="img" aria-label="Strategy board map">` +
         `<defs><clipPath id="sbc-${id}" clipPathUnits="objectBoundingBox"><circle cx="0.5" cy="0.5" r="0.5"/></clipPath>` +
         INKS.map(([k]) => `<marker id="sba-${id}-${k}" class="ink-${k}" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker>`).join("") +
-        `</defs><rect class="bg" width="${W}" height="${H}"/><g class="sb-ground">${groundSvg()}</g>` +
+        `</defs><rect class="bg" width="${W}" height="${H}"/>${gridSvg()}<g class="sb-ground">${groundSvg()}</g>` +
         `<line class="sb-half" x1="0" x2="${W}" y1="${X(MAP.boss?.y ?? MAP.aspect / 2)}" y2="${X(MAP.boss?.y ?? MAP.aspect / 2)}"/>` +
         structuresSvg() + boss + side + `<g class="sb-ink"></g><g class="sb-toks">${tokens.map((t, i) => tokenSvg(id, t, i)).join("")}</g></svg>`;
 

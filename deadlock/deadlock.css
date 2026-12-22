@@ -1303,24 +1303,24 @@ h4 .help {
 
 /* ------------------------------------------------------------ tiers */
 
-/* a tier as a Deco plaque: the letter in the serif and the tier's colour, on ink, inside a double
-   rule (an outer line in that colour, a thin inner one fainter), lit from the top. Each tier keeps its
-   own colour so the scale still reads at a glance. */
+/* a tier as a case-file grade stamp: the letter typed in the tier's colour inside one inked frame, on a
+   faint wash of that colour. Each tier keeps its own colour so the scale still reads at a glance. */
 .tier {
 
     --tc:#868c95;
     display:inline-block;
     min-width:30px;
     padding:1px 7px 2px;
-    font-family:var(--serif);
+    font-family:var(--mono);
     font-size:16px;
     font-weight:700;
     line-height:1.2;
+    letter-spacing:0.02em;
     text-align:center;
     color:var(--tc);
-    background:linear-gradient(180deg, color-mix(in srgb, var(--tc) 24%, #0a0b0c), #0a0b0c 75%);
-    border:1px solid var(--tc);
-    box-shadow:inset 0 0 0 2px #0a0b0c, inset 0 0 0 3px color-mix(in srgb, var(--tc) 40%, transparent);
+    background:color-mix(in srgb, var(--tc) 10%, #0a0b0c);
+    border:2px solid color-mix(in srgb, var(--tc) 85%, transparent);
+    border-radius:2px;
 
 }
 
@@ -1398,12 +1398,16 @@ h1 .tier {
 }
 
 
+/* the row's grade, stamped on a little askew, with the ink worn thin along one edge */
 .tier-row > .tier {
 
     display:flex;
     align-items:center;
     justify-content:center;
     font-size:26px;
+    transform:rotate(-4deg);
+    border-width:3px;
+    box-shadow:inset 0 -6px 0 -4px color-mix(in srgb, var(--tc) 30%, transparent);
 
 }
 
@@ -2753,18 +2757,18 @@ b.t1 {
 }
 
 
-/* the even split: a brass diamond across the bar */
+/* the even split: a needle through the bar, standing out above and below it */
 .mh-bar::after {
 
     content:"";
     position:absolute;
     left:50%;
     top:50%;
-    width:8px;
-    height:8px;
-    transform:translate(-50%, -50%) rotate(45deg);
-    background:var(--panel);
-    border:1px solid var(--accent2);
+    width:2px;
+    height:calc(100% + 10px);
+    transform:translate(-50%, -50%);
+    background:var(--text);
+    box-shadow:0 0 0 1px #050506;
 
 }
 
@@ -7324,8 +7328,8 @@ ol.repeat p {
 }
 
 
-/* the lobby's median farming share: a brass needle through the frame with a small diamond on top. Its
-   left is a share of the inner strip, so it sits inside the 2px padding like the segments */
+/* the lobby's median farming share: a needle through the frame with a round pin head. Its left is a
+   share of the inner strip, so it sits inside the 2px padding like the segments */
 .tu-mid {
 
     position:absolute;
@@ -7349,12 +7353,12 @@ ol.repeat p {
 
     content:"";
     position:absolute;
-    top:-3px;
+    top:-4px;
     left:-2px;
     width:6px;
     height:6px;
+    border-radius:50%;
     background:var(--accent);
-    transform:rotate(45deg);
 
 }
 
@@ -7729,6 +7733,9 @@ svg.dmap .bg {
 svg.dmap .g1 {
 
     fill:#212427;
+    stroke:rgba(201, 204, 209, 0.32);
+    stroke-width:1.6;
+    stroke-linejoin:round;
 
 }
 
@@ -9264,7 +9271,7 @@ svg.dmap text.dt {
 }
 
 
-/* accolades under the build order: one chip each, tier as brass diamonds */
+/* accolades under the build order: one chip each, the tier as tally strokes */
 .pd .awh {
 
     margin-top:14px;
@@ -9325,10 +9332,9 @@ svg.dmap text.dt {
 
 .awards .pips i {
 
-    width:5px;
-    height:5px;
+    width:2px;
+    height:10px;
     background:var(--accent);
-    transform:rotate(45deg);
 
 }
 
@@ -10509,11 +10515,14 @@ svg.sb-map {
 .sb[data-tool="erase"] svg.sb-map { cursor:cell; }
 
 
-svg.sb-map .bg { fill:#0c0d0f; }
-svg.sb-map .g1 { fill:#1a1c1f; }
-svg.sb-map .g2 { fill:#24272b; }
-svg.sb-map .g3 { fill:#30343a; }
-svg.sb-map .g4 { fill:#41464d; }
+/* the map as a surveyor's sheet: a faint grid, the walked ground in four soft shades with a silver ink
+   edge, the busiest routes palest */
+svg.sb-map .bg { fill:#0b0c0e; }
+svg.sb-map .sb-grid { stroke:rgba(201, 204, 209, 0.06); stroke-width:1; fill:none; }
+svg.sb-map .g1 { fill:#141619; stroke:rgba(201, 204, 209, 0.38); stroke-width:1.6; stroke-linejoin:round; }
+svg.sb-map .g2 { fill:#1e2125; stroke:rgba(201, 204, 209, 0.1); stroke-width:1; }
+svg.sb-map .g3 { fill:#2d3137; }
+svg.sb-map .g4 { fill:#4a5059; }
 
 
 svg.sb-map .sb-half {

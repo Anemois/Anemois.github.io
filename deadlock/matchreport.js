@@ -2,6 +2,7 @@
 // mistakes. analysis.js does the reading; this file only draws it.
 import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS, TIME_FROM, LATE_FROM, REJUV_FOR, KILL_KINDS, HELD, ITEM_OFF, ALONE_M } from "./analysis.js";
 import { esc, short, num, mmss, img, TEAMS, LANES, card, stat, help, tabs } from "./ui.js";
+import { groundPaths } from "./ground.js";
 
 
 const sureTag = (k) => `<span class="sure s-${k}">${SURE[k]}</span>`;
@@ -277,20 +278,9 @@ export function mapCard(A, L, nameOf, focus, phase, link) {
     const heroOf = (slot) => (who.has(slot) ? L.H(who.get(slot).hero_id).name : "a hero");
     const mine = (d) => focus != null && Number(who.get(d.slot)?.account_id) === focus;
 
-    // the walked ground, one rect per run of cells with the same shade in a row
-    const cw = W / M.cols, ch = H / M.rows;
-    const cells = M.cells.slice().sort((a, b) => a[1] - b[1] || a[0] - b[0]);
-    let ground = "";
-    for(let i = 0; i < cells.length;) {
-
-        const [c, r, g] = cells[i];
-        let j = i + 1;
-        while(j < cells.length && cells[j][1] === r && cells[j][2] === g && cells[j][0] === cells[j - 1][0] + 1)
-            j++;
-        ground += `<rect class="g${g}" x="${(c * cw).toFixed(1)}" y="${(r * ch).toFixed(1)}" width="${((j - i) * cw + 0.6).toFixed(1)}" height="${(ch + 0.6).toFixed(1)}"/>`;
-        i = j;
-
-    }
+    // the walked ground as smooth outlines, as on the strategy board
+    const shades = new Map(M.cells.map(([c, r, g]) => [r * M.cols + c, g]));
+    const ground = groundPaths((r, c) => shades.get(r * M.cols + c) || 0, M.cols, M.rows, W, H);
     const shown = M.deaths.filter((d) => inPhase(d));
     const dot = (d) => {
 
