@@ -1,103 +1,85 @@
 # Godot games
 
 AneFK, AneTD, AneCrawler and AneZ are being remade in Godot, each on its own
-branch (`anefk-godot`, `anetd-godot`, `anecrawler-godot`, `anez-godot`), by
-hourly Claude runs. Anemois reads the result and does every merge to main.
-This folder is the same on all four branches, so that they merge cleanly:
-change it only to fix something broken, and say so in the game's notes.
-
-
-## Where things are
+branch (`<game>-godot`), by an hourly worker per game and one director for all
+four. Anemois does every merge to main. This folder and `lib/godot/` are the
+same on all four branches so that they merge cleanly: change them only to fix
+something broken.
 
 | path | what |
 | --- | --- |
-| `games/<game>/godot/` | the Godot project (source). `NOTES.md` in it is the memory between runs |
-| `games/<game>/godot/test/run.gd` | the game's own tests: a `SceneTree` script, `push_error` + `quit(1)` on a failure |
-| `games/<game>/web/` | the web build: `index.html` and `index.pck`, made by `kit.py build`, never edited by hand |
-| `lib/godot/` | the engine all four games share (stock Godot 4.7.2 web build, no threads) |
-| `games/<game>/<game>.html/.css/.js` | the game's card on the homepage. It opens the web build in an iframe |
+| `games/<game>/godot/` | the Godot project; its tests are in `test/run.gd` (a `SceneTree` script: `push_error` and `quit(1)` on a failure) |
+| `games/<game>/web/` | the web build, made by `kit.py build` |
+| `games/<game>/<game>.html/.css/.js` | the game's card on the homepage, which opens the web build in an iframe |
+| `lib/godot/` | the engine all four share (stock Godot 4.7.2 web build, no threads) |
 
 
 ## Commands
 
-    python3 dev/godot/kit.py setup            get Godot 4.7.2 and the web template (seconds)
+    python3 dev/godot/kit.py setup            get Godot and the web template (seconds)
     python3 dev/godot/kit.py new <game>       start an empty project
     python3 dev/godot/kit.py check <game>     script errors, 10 s of the real game, then its tests
     python3 dev/godot/kit.py build <game>     check, then export
-    node dev/godot/play.mjs <game> "wait 2; click 640 360; shot play"
-                                              play the web build in a headless browser (steps: see the file)
-    node dev/godot/play.mjs <game> "..." --card       the same, through its card on the homepage
-    node dev/godot/play.mjs <game> "..." --tabs 2 --query "server=ws://localhost:8787/ws"
-                                              two players and a local relay
+    node dev/godot/play.mjs <game> "wait 2; click 640 360; shot play"      play the web build (steps: see the file)
+    node dev/godot/play.mjs <game> "..." --card                            the same, through its homepage card
+    node dev/godot/play.mjs <game> "..." --tabs 2 --query "server=ws://localhost:8787/ws"     two players, local relay
     node dev/check.mjs                        every script on the site still parses
 
 
-## Rules for a game
+## Rules
 
-- **Stay inside `games/<game>/`** (plus this shared kit and `lib/godot/`, once).
-  Never touch `index.js`, `server/`, other games or main: that is what keeps
-  the four branches free of conflicts.
-- **Leave the old game's other files where they are.** AneZ imports
-  `games/anecrawler/net/`, and tests import some of the rest. Only the card's
-  three files get replaced. Anemois decides about deleting.
-- **Old saves stay untouched.** Never clear or overwrite the site's
-  localStorage. Godot's own saves (`user://`) live in the browser's IndexedDB.
-  Give the save a version number and keep loading older ones.
-- **The card** follows `games/brainstorm-card/`: the engine loads only when
-  Play is pressed, in an iframe, with a Close button that frees it. Give it the
-  game's own look. The class ending in `-content` and the header as first child
-  are needed by index.js (see the top `CLAUDE.md`).
-- **Small builds.** Every build stays in the git history, so keep `index.pck`
-  under 3 MB. Draw with code, shaders and particles, and make sounds in code
-  (`AudioStreamWAV`/generator). No downloaded art, fonts or music, and nothing
-  that copies another game's characters or assets.
-- **English text only.** The web build has no system fonts, and Godot's built-in
-  one has no Chinese.
-- **Renderer** is Compatibility (WebGL 2): no compute shaders, no threads. It
-  has to run at 60 fps on a normal laptop and be playable at 1280x720 as well
-  as in the smaller card. Sound starts only after a click.
-- **Code**: typed GDScript in small files by subject, game rules apart from
-  drawing so that `test/run.gd` can test them, a short plain-English comment on
-  anything not obvious, lowercase file names.
+- **Stay inside `games/<game>/`**, so the four branches never conflict.
+- **Leave the old game's other files in place**: AneZ imports
+  `games/anecrawler/net/`, and tests import more. Only the card's three files
+  are replaced.
+- **The card** follows `games/brainstorm-card/`: the engine loads when Play is
+  pressed, and Close frees it. index.js needs the header as first child and a
+  class ending in `-content`.
+- **Saves**: Godot's go in `user://`, with a version number so that older ones
+  keep loading. The site's localStorage holds players' old saves: leave it be.
+- **`index.pck` under 3 MB**, because every build stays in the git history. Draw
+  with code, shaders and particles, and make sounds in code. Everything is our
+  own: no downloaded art, fonts or music.
+- **English text**: the web build has no system fonts, and Godot's has no Chinese.
+- **Compatibility renderer** (WebGL 2: no compute shaders or threads), 60 fps on
+  a normal laptop, readable in the small card too. Sound needs a click first.
+- **Code**: typed GDScript, small files by subject, rules apart from drawing so
+  that tests can run them, comments only where something is not obvious.
 
 
 ## Multiplayer (AneCrawler, AneZ)
 
-The relay in `server/` already works for any game, so it needs no change (read
-the comment at the top of `server/server.js`, and `games/anecrawler/net/` for
-the old game's use of it). One player hosts and their browser runs the game; up
-to three guests join with a room code, send inputs and draw what the host sends.
+The relay in `server/` works for any game as it is (protocol: the comment at the
+top of `server/server.js`). One player hosts and their browser runs the game; up
+to three guests send inputs and draw what the host sends.
 
-- Address: `wss://anemois-game-server.onrender.com/ws`, or
-  `ws://localhost:8787/ws` when the page is on localhost or `?server=` says so
-  (read the page's address with `JavaScriptBridge`). It sleeps when unused:
-  waking it takes up to a minute, so show that.
-- Connect with `WebSocketPeer`. `{"t":"host","game":"<name>","v":2}` opens a
-  room and `{"t":"join","code":...,"v":2}` joins one. After that the host sends
-  `>ID text` and gets `.ID text`; a guest sends `^text` and gets `<text`.
-- Both browsers must run the same version: send it in the first message and
-  refuse politely when it differs.
-- A guest's own character moves at once on their screen (prediction), and the
-  others are drawn between two snapshots. Keep snapshots small (20 a second).
-- Everything also works alone, without the relay.
-- Test each change to it with `--tabs 2`.
+- `wss://anemois-game-server.onrender.com/ws`, or `ws://localhost:8787/ws` on
+  localhost or when `?server=` says so. It sleeps when unused and takes up to a
+  minute to wake, so show that.
+- `WebSocketPeer`: `{"t":"host","game":"<name>","v":2}` opens a room,
+  `{"t":"join","code":...,"v":2}` joins. Then the host sends `>ID text` and gets
+  `.ID text`; a guest sends `^text` and gets `<text`.
+- Send the game's version first and refuse politely when it differs.
+- A guest's own character moves at once (prediction); others are drawn between
+  two snapshots, about 20 a second.
+- Everything also works alone.
 
 
-## A run
+## The two files that carry the work from run to run
 
-1. Read `games/<game>/godot/NOTES.md`, then play the current build and look at it.
-2. Pick **one** goal for the hour: whatever makes the game most fun or most
-   finished now. Fix anything broken first.
-3. Build it, test it, play it. A half-done idea waits in the notes, not in the build.
-4. Update the notes, commit, push.
+Every chat starts fresh and reads both, so each line has to earn its place.
+Rewrite them, don't add to them: drop what is finished, outdated, or already
+clear from the code or `git log`.
 
-The first runs matter most: get a small, complete, playable loop on the page
-in the first one, then deepen it. After that, take turns between new things,
-feel and looks (animation, sound, impact), balance, and cleaning up, so that no
-run just piles on more. Every few runs, play from a fresh save as a newcomer:
-is the first minute clear and fun?
+**`PLAN.md`**, written only by the director, at most 60 lines: the game at its
+best, what holds it back most, three or four orders with a "Done when" that
+playing can check, what is not for now, and the last five reviews.
 
-**`NOTES.md`** stays under about 150 lines: the vision in a few sentences, what
-exists, known problems, ideas for next, and a log with one line per run
-(oldest lines get merged). Anything Anemois asked for goes under "Anemois's
-wishes" and stays there.
+**`NOTES.md`**, written only by the worker, at most 80 lines:
+
+- *Anemois's wishes*: always kept.
+- *For the director*: the order worked on, whether it is done and how you know,
+  doubts, and what you disagree with.
+- *The game now*: a few lines.
+- *Traps*: what cost time and can't be seen in the code.
+- *Learned from the web*: at most ten lines with links, only what changed the game.
