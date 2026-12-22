@@ -7,6 +7,8 @@ const HEAT := Color(1.0, 0.62, 0.3)
 var stage: Stage
 var light := PointLight2D.new()
 var braziers: Array[PointLight2D] = []
+# small lights without shadows, for candles, coals and burning brush
+var glows: Array[PointLight2D] = []
 var _size := 0.0
 var _kick := 0.0
 var _lean := 0.0
@@ -32,6 +34,13 @@ func _init(owner_stage: Stage) -> void:
 		add_child(one)
 		if i > 0:
 			braziers.append(one)
+	for i in 5:
+		var one := PointLight2D.new()
+		one.texture = Art.falloff
+		one.height = 30.0
+		one.enabled = false
+		add_child(one)
+		glows.append(one)
 
 
 # Makes the light jump, for a landing or a burst.
@@ -55,6 +64,7 @@ func advance(dt: float) -> void:
 	light.texture_scale = maxf(0.05, _size * (1.0 + 0.012 * flicker + 0.12 * _kick) / 128.0)
 	light.energy = 1.0 + 0.05 * flicker + 0.9 * _kick
 	_near_braziers(world, flicker)
+	_small_lights(world, flicker)
 	_shed(flame, p, speed, dt)
 	if flame.state == Flame.FLYING or flame.state == Flame.RETURNING:
 		_trail.append(p - Vector2(0, flame.z))
@@ -79,6 +89,29 @@ func _near_braziers(world: World, flicker: float) -> void:
 				one.texture_scale = 0.2
 			one.texture_scale = lerpf(one.texture_scale, 430.0 / 128.0, 0.08)
 			one.energy = 0.62 + 0.03 * flicker
+
+
+func _small_lights(world: World, flicker: float) -> void:
+	# [place, reach, strength]
+	var list: Array[Array] = []
+	if not world.hot.is_empty():
+		var sum := Vector2.ZERO
+		for tile: int in world.hot:
+			sum += Dungeon.middle(tile)
+		list.append([sum / world.hot.size(), 170.0 + 9.0 * minf(16.0, world.hot.size()), 1.0])
+	for candle in world.candles:
+		if candle.left > 0.0:
+			list.append([candle.pos, 150.0, minf(0.8, candle.left)])
+	for i in range(0, world.coals.size(), 3):
+		var coal := world.coals[i]
+		list.append([coal.pos, coal.reach * 1.5, minf(0.8, coal.left)])
+	list = list.filter(func(one: Array) -> bool: return stage.cam_near(one[0]))
+	for i in glows.size():
+		glows[i].enabled = i < list.size()
+		if glows[i].enabled:
+			glows[i].position = list[i][0]
+			glows[i].texture_scale = list[i][1] / 128.0
+			glows[i].energy = list[i][2] * (1.0 + 0.08 * flicker)
 
 
 func _shed(flame: Flame, p: Vector2, speed: Vector2, dt: float) -> void:

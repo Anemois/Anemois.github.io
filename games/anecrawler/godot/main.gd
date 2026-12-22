@@ -85,11 +85,24 @@ func _connect_friends() -> void:
 func _begin() -> void:
 	var run_seed := int(params.seed) if params.has("seed") else randi()
 	var own := int(params.get("players", "1"))
-	world = World.new(run_seed, own + party.others(), int(params.get("floor", "1")))
+	world = World.new(run_seed, own + party.others(), int(params.get("floor", "1")), _first_place(), _first_boss())
 	Debug.apply(world, params)
 	if party.host != null:
 		party.host.share(world, own)
 	_show_world()
+
+
+# From the address: ?boss=, or ?at= with a boss's name.
+func _first_boss() -> String:
+	var at := str(params.get("at", ""))
+	return str(params.get("boss", at if at in ["pair", "bell", "drinker"] else ""))
+
+
+# The very first floor a player sees has no law, so that they can learn the flame.
+func _first_place() -> String:
+	if params.has("place"):
+		return params.place
+	return Place.HALLS if int(save.get("depth", 0)) == 0 and not params.has("seed") else ""
 
 
 # Puts the world on the screen, seen from my hero.
@@ -125,7 +138,7 @@ func _arrived() -> void:
 	stage.frame = Vector2.ZERO
 	_show_world()
 	menu.open(Menu.NONE)
-	hud.announce("Depth " + Type.roman(world.depth))
+	hud.arrive()
 
 
 func _failed(why: String) -> void:
@@ -165,7 +178,7 @@ func _choose(what: String) -> void:
 			stage.frame = Vector2.ZERO
 			hud.visible = true
 			menu.open(Menu.NONE)
-			hud.announce("Depth " + Type.roman(world.depth))
+			hud.arrive()
 			sounds.play("lit", -6.0)
 		"resume":
 			menu.open(Menu.NONE)
@@ -325,7 +338,7 @@ func _show_events() -> void:
 	for e in world.events:
 		if e.name == "floor":
 			if menu.page == Menu.NONE:
-				hud.announce("Depth " + Type.roman(e.depth))
+				hud.arrive()
 			_dark = 1.0
 		stage.show_event(e)
 		sounds.hear(e, here)

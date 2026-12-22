@@ -3,6 +3,10 @@ extends RefCounted
 
 const RADIUS := 13.0
 const SPEED := 212.0
+# walking through water, for enemies too
+const WADE := 0.6
+# what the Last Oath takes from the flame
+const OATH := 40.0
 const DASH_TIME := 0.19
 const DASH_SPEED := 640.0
 const DASH_REST := 0.62
@@ -51,6 +55,12 @@ var combo := 0
 var combo_t := 0.0
 
 var edge_t := 0.0
+# quick from a kill in the dark
+var fleet_t := 0.0
+# the Last Oath still holds on this floor
+var oath := true
+# who struck last
+var fell_to := ""
 var down := false
 var down_t := 0.0
 # how far the flame has come in standing this hero up, 0..1
@@ -103,6 +113,7 @@ func step(world: World, pad: Pad, dt: float) -> void:
 	dash_rest = maxf(0.0, dash_rest - dt)
 	edge_t = maxf(0.0, edge_t - dt)
 	combo_t = maxf(0.0, combo_t - dt)
+	fleet_t = maxf(0.0, fleet_t - dt)
 	push = push.move_toward(Vector2.ZERO, 1500.0 * dt)
 	if down:
 		down_t += dt
@@ -136,6 +147,10 @@ func step(world: World, pad: Pad, dt: float) -> void:
 		var speed := SPEED
 		if swing > 0:
 			speed *= 0.75 if swing == 1 else 0.42
+		if fleet_t > 0.0:
+			speed *= 1.4
+		if world.dungeon.soil_at(pos) == Dungeon.WATER:
+			speed *= WADE
 		vel = vel.move_toward(pad.move.limit_length(1.0) * speed, 2300.0 * dt)
 	pos = world.dungeon.slide(pos, (vel + push) * dt, RADIUS)
 
@@ -147,7 +162,10 @@ func _dash(world: World, pad: Pad) -> void:
 	dash_rest = DASH_REST
 	safe_t = maxf(safe_t, DASH_TIME + 0.07)
 	swing = 0
-	world.emit("dash", pos, {"angle": dash_dir.angle(), "id": id})
+	var heel := relics.has(Relics.TRAIL) and world.flame.burning and (world.flame.in_hand(self) or world.flame.state == Flame.ORBIT and world.flame.holder == id)
+	world.emit("dash", pos, {"angle": dash_dir.angle(), "id": id, "heel": heel})
+	if heel:
+		Blaze.trail(world, pos, dash_dir.angle(), id)
 
 
 func _throw_or_take(world: World, pad: Pad, holding: bool) -> void:
@@ -185,6 +203,10 @@ func _use(world: World, holding: bool) -> void:
 		want_use = 0.0
 		_tell(world, "take")
 		world.flame.take(world, self)
+	elif holding and _bowl_near(world):
+		want_use = 0.0
+		_tell(world, "drop")
+		world.flame.drop(world)
 	elif holding and relics.has(Relics.ORBIT):
 		want_use = 0.0
 		_tell(world, "circle")
@@ -193,6 +215,12 @@ func _use(world: World, holding: bool) -> void:
 		want_use = 0.0
 		_tell(world, "take")
 		world.flame.take(world, self)
+
+
+# A bowl that waits for the flame to be laid in it.
+func _bowl_near(world: World) -> bool:
+	var room := world.dungeon.room_at(pos)
+	return room != null and room.task == Tasks.VIGIL and not room.lit and pos.distance_to(room.brazier) < Tasks.NEST - 12.0
 
 
 func _start_swing(world: World, holding: bool) -> void:
@@ -249,6 +277,14 @@ func _strike(world: World, now: Array) -> void:
 			world.emit("shroud", foe.pos)
 		if foe.hurt(world, wound, way.normalized(), now[5], id, swing > 1):
 			hits += 1
+	var flame := world.flame
+	# only when it is really aimed at, and never out of a bowl it has to lie in
+	if relics.has(Relics.GOLF) and flame.state == Flame.LYING and flame.burning and pos.distance_to(flame.pos) < 78.0 \
+			and not Tasks.nested(world, world.dungeon.room_at(flame.pos)) \
+			and (pos.distance_to(flame.pos) < 24.0 or absf(angle_difference(swing_dir, (flame.pos - pos).angle())) < 0.85):
+		_tell(world, "putt", pos + Vector2.from_angle(swing_dir) * 100.0)
+		flame.putt(world, self, swing_dir)
+		hits += 1
 	if hits > 0:
 		world.stop(2 if swing == 1 else (6 if swing == 3 else 5), id)
 
@@ -257,6 +293,7 @@ func hurt(world: World, damage: int, dir: Vector2, by: String) -> bool:
 	if remote or down or safe_t > 0.0 or world.over != "":
 		return false
 	hp -= 0 if world.god else damage
+	fell_to = by
 	safe_t = 0.9
 	hurt_t = 0.3
 	push = dir * 420.0
@@ -265,6 +302,13 @@ func hurt(world: World, damage: int, dir: Vector2, by: String) -> bool:
 	world.emit("hurt", pos, {"id": id, "angle": dir.angle(), "by": by})
 	if world.flame.in_hand(self):
 		world.flame.hurt(world, HIT_COST)
+	if hp <= 0 and relics.has(Relics.OATH) and oath and world.flame.burning and world.flame.fuel > OATH:
+		oath = false
+		hp = 1
+		safe_t = 1.8
+		world.flame.hurt(world, OATH)
+		world.emit("oath", pos, {"id": id})
+		world.burst(pos, World.RISE_REACH, World.RISE_WOUND, World.RISE_SHOVE, id)
 	if hp <= 0:
 		hp = 0
 		down = true
@@ -275,6 +319,14 @@ func hurt(world: World, damage: int, dir: Vector2, by: String) -> bool:
 			world.flame.drop(world)
 		world.emit("down", pos, {"id": id})
 	return true
+
+
+# My blow felled something.
+func killed(world: World) -> void:
+	if relics.has(Relics.PROWL) and not remote and not world.is_lit(pos):
+		fleet_t = 3.0
+		dash_rest = 0.0
+		world.emit("prowl", pos, {"id": id})
 
 
 func stand(world: World) -> void:

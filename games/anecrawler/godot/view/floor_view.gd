@@ -6,9 +6,21 @@ const SHADER := preload("res://view/floor.gdshader")
 # walls block light a little behind their edge, so that the edge itself catches it
 const INSET := 5.0
 
+# each place's stone in the light, and its dark
+const STONES := {
+	Place.HALLS: [Vector3(0.80, 0.74, 0.66), Vector3(0.20, 0.27, 0.36)],
+	Place.CISTERN: [Vector3(0.62, 0.78, 0.74), Vector3(0.13, 0.31, 0.34)],
+	Place.BELLOWS: [Vector3(0.92, 0.62, 0.52), Vector3(0.33, 0.22, 0.26)],
+	Place.TINDER: [Vector3(0.86, 0.80, 0.52), Vector3(0.27, 0.26, 0.24)],
+}
+
 var dungeon: Dungeon
 var _image: Image
 var _texture: ImageTexture
+# what lies on the floor: r water, g brush, b fire, a ash
+var _cover: Image
+var _cover_texture: ImageTexture
+var _burnt := {}
 var _seen: Array[float] = []
 var _wave: Array[float] = []
 var _halls: Array[float] = []
@@ -23,7 +35,7 @@ static func make_noise() -> ImageTexture:
 	return ImageTexture.create_from_image(noise.get_seamless_image(192, 192))
 
 
-func build(next: Dungeon, noise: Texture2D) -> void:
+func build(next: Dungeon, noise: Texture2D, place := Place.HALLS) -> void:
 	dungeon = next
 	for child in get_children():
 		child.queue_free()
@@ -36,12 +48,21 @@ func build(next: Dungeon, noise: Texture2D) -> void:
 		for x in Dungeon.W:
 			_image.set_pixel(x, y, Color(_kind(x, y) / 8.0, 0, 0))
 	_texture = ImageTexture.create_from_image(_image)
+	_burnt.clear()
+	_cover = Image.create(Dungeon.W, Dungeon.H, false, Image.FORMAT_RGBA8)
+	for i in Dungeon.W * Dungeon.H:
+		var soil := dungeon.soil[i]
+		_cover.set_pixel(i % Dungeon.W, i / Dungeon.W, Color(float(soil == Dungeon.WATER), float(soil == Dungeon.BRUSH), 0.0, float(soil == Dungeon.ASH)))
+	_cover_texture = ImageTexture.create_from_image(_cover)
 	var paint := ShaderMaterial.new()
 	paint.shader = SHADER
 	paint.set_shader_parameter("grid", _texture)
 	paint.set_shader_parameter("soft", _texture)
 	paint.set_shader_parameter("noise", noise)
 	paint.set_shader_parameter("size", Vector2(Dungeon.W, Dungeon.H))
+	paint.set_shader_parameter("cover", _cover_texture)
+	paint.set_shader_parameter("rock", STONES[place][0])
+	paint.set_shader_parameter("gloom", STONES[place][1])
 	material = paint
 	_shade_walls()
 	_shade_rest()
@@ -80,6 +101,23 @@ func advance(world: World, dt: float) -> void:
 			changed = true
 	if changed:
 		_texture.update(_image)
+	_burn(world)
+
+
+# Only tiles that burn or have just burned down change.
+func _burn(world: World) -> void:
+	if world.hot.is_empty() and _burnt.is_empty():
+		return
+	for tile: int in world.hot:
+		_burnt[tile] = true
+		var age: float = world.hot[tile]
+		var heat := minf(1.0, age / Blaze.GRACE) * minf(1.0, (Blaze.BURNS - age) * 2.0)
+		_cover.set_pixel(tile % Dungeon.W, tile / Dungeon.W, Color(0.0, 1.0 - age / Blaze.BURNS, heat, age / Blaze.BURNS))
+	for tile: int in _burnt.keys():
+		if not world.hot.has(tile):
+			_cover.set_pixel(tile % Dungeon.W, tile / Dungeon.W, Color(0, 0, 0, 1))
+			_burnt.erase(tile)
+	_cover_texture.update(_cover)
 
 
 func _paint(rect: Rect2i, seen: float, wave: float, from: Vector2) -> void:

@@ -26,6 +26,11 @@ func scale_to(floor_depth: int) -> void:
 	speed = 1.0 + 0.12 * (depth - 1)
 
 
+func step(world: World, dt: float) -> void:
+	super(world, dt)
+	pos = home(world, pos)
+
+
 func open() -> bool:
 	return state == "drink" or state == "reel"
 
@@ -153,8 +158,7 @@ func _after(_world: World, pause: float) -> void:
 
 
 func _ring(world: World) -> void:
-	world.rings.append({"pos": pos, "r": 30.0, "hit": [] as Array[int]})
-	world.emit("ring", pos)
+	world.ring(pos)
 	_after(world, 0.5)
 
 
@@ -189,11 +193,10 @@ func wake_alone(world: World) -> void:
 
 
 func wound(world: World, damage: int, dir: Vector2, shove: float, by: int, heavy: bool) -> void:
-	var before := hp * 8 / max_hp
+	var before := hp
 	wounds += damage
 	super(world, damage, dir, shove, by, heavy)
-	if hp > 0 and hp * 8 / max_hp < before:
-		world.flame.feed(world, 7.0, pos)
+	bleed(world, before, 7.0)
 
 
 func hurt(world: World, damage: int, dir: Vector2, shove: float, by: int, heavy := false) -> bool:

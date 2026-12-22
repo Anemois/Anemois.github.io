@@ -115,7 +115,9 @@ func _carry_out(hero: Hero, report: Array) -> void:
 		"hit":
 			var foe := world.foe_by(int(report[1]))
 			if foe != null and foe.hp > 0:
+				world.by_fire = report[6]
 				foe.wound(world, int(report[2]), Vector2.from_angle(report[3]), report[4], hero.id, report[5])
+				world.by_fire = false
 		"gift":
 			for i in world.gifts.size():
 				if world.gifts[i].id == int(report[1]) and world.may_take(world.gifts[i], hero):
@@ -133,6 +135,10 @@ func _show(hero: Hero, e: Dictionary) -> void:
 	world.events.append(e)
 	if e.name == "hurt" and world.flame.in_hand(hero):
 		world.flame.hurt(world, Hero.HIT_COST)
+	elif e.name == "oath":
+		world.flame.hurt(world, Hero.OATH)
+	elif e.name == "dash" and e.get("heel", false):
+		Blaze.trail(world, Vector2(e.x, e.y), e.angle, hero.id)
 	elif e.name == "spit":
 		world.events.pop_back()
 		hero.spit(world, e.angle)
@@ -154,8 +160,14 @@ func _flame(hero: Hero, what: String, from: Vector2, at: Vector2) -> void:
 				flame.pos = world.dungeon.slide(flame.to, Vector2.ZERO, 6.0)
 				flame.land(world)
 				lies = true
+			elif flame.state == Flame.ROLLING and flame.holder == hero.id:
+				flame.state = Flame.LYING
+				lies = true
 			if has or lies and flame.pos.distance_to(from) < Hero.GRAB + 60.0:
 				flame.take(world, hero)
+		"putt":
+			if lies and flame.pos.distance_to(from) < Hero.GRAB + 60.0:
+				flame.putt(world, hero, from.angle_to_point(at))
 		"recall":
 			if lies:
 				flame.recall(world, hero)
@@ -212,7 +224,7 @@ func tell(dt: float) -> void:
 
 # Not what the friend's own screen showed when it happened.
 func _for(e: Dictionary, id: int) -> bool:
-	if e.name == "floor" or e.name == "far":
+	if Wire.LOCAL.has(e.name):
 		return false
 	return not Wire.OWN.has(e.name) or e.get("from", e.get("id", -1)) != id or e.get("caught", false)
 
@@ -226,8 +238,8 @@ func _send_floor(friend: Friend, fresh: bool) -> void:
 	friend.quiet = 0.0
 	# the seed as text: it has more digits than JSON keeps
 	var start := {"w": friend.floor, "you": friend.hero.id, "fresh": fresh, "n": world.heroes.size(), "seed": str(world.seed_state), "first": world.seed_id,
-		"depth": world.depth, "crowd": world.crowd, "god": world.god}
-	line.send(friend.id, "F%s\n%s" % [JSON.stringify(start), JSON.stringify(Wire.world_row(world, time))])
+		"depth": world.depth, "place": world.place, "bosses": world.bosses_of, "passed": world.passed, "ways": world.ways, "crowd": world.crowd, "god": world.god}
+	line.send(friend.id, "F%s\n%s" % [JSON.stringify(start), JSON.stringify(Wire.world_row(world, time, true))])
 
 
 func look_away(away: bool) -> void:

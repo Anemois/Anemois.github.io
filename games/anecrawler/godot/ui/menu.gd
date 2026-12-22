@@ -11,6 +11,12 @@ const WAIT := "wait"
 const PAUSE := "pause"
 const END := "end"
 
+# how a run ended, by who struck last
+const FELLED := {
+	"husk": "A husk felled you", "shade": "A shade felled you", "warden": "A warden crushed you", "ring": "The cold took you",
+	"fire": "Your own fire took you", "drinker": "The Drinker felled you", "dusk": "Dusk felled you", "glare": "Glare crushed you", "bell": "The Cold Bell crushed you",
+}
+
 var page := NONE
 var time := 0.0
 var world: World
@@ -229,6 +235,25 @@ func _choice(what: String, text: String, y: float, x := 0.5) -> void:
 	Type.write(self, text, p, 32, Art.GOLD if over else Art.BONE)
 
 
+# The way this run took: each floor's sign, its boss under it, and where it ended.
+func _road(p: Vector2, a: float, won: bool) -> void:
+	for i in World.LAST_DEPTH:
+		var at := p + Vector2((i - 1) * 230.0, 0)
+		var been := i < world.passed.size()
+		var beaten := i < world.passed.size() - 1 or won
+		if i > 0:
+			draw_line(at + Vector2(-196, 0), at + Vector2(-34, 0), Color(Art.EMBER if been else Art.DIM * 0.6, a * (1.0 if been else 0.5)), 3.0)
+		draw_circle(at, 26.0, Color(Art.INK, a))
+		draw_arc(at, 26.0, 0.0, TAU, 32, Color(Art.EMBER if beaten else (Art.RUST if been else Art.DIM * 0.6), a), 3.0)
+		if not been:
+			Type.write(self, "?", at + Vector2(0, 9), 26, Color(Art.DIM, a * 0.7))
+			continue
+		Glyphs.place(self, world.passed[i], at, 14.0, Color(Art.BONE, a))
+		Type.write(self, Place.NAMES[world.passed[i]], at + Vector2(0, 50), 18, Color(Art.BONE if beaten else Art.EMBER, a))
+		if beaten:
+			Glyphs.boss(self, world.bosses_of[i], at + Vector2(30, -20), 9.0, Color(Art.GOLD, a))
+
+
 func _end() -> void:
 	var a := minf(1.0, time * 0.7)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.015, 0.02, 0.86 * a))
@@ -247,18 +272,23 @@ func _end() -> void:
 		draw_line(p + Vector2(-34, 0), p + Vector2(34, 0), Color(Art.BONE, a * 0.7), 3.0)
 		Art.disc(self, p, 13.0, Color(1.0, 0.3, 0.08, (0.4 + 0.3 * sin(time * 2.0)) * a))
 	Type.write(self, "THE FLAME LIVES" if won else "THE DARK KEEPS YOU", middle + Vector2(0, size.y * 0.37), 62, Color(Art.BONE, a), 0.5, Type.wide)
-	Type.write(self, "You carried it through all three floors." if won else "You fell on floor %s, %s" % [Type.roman(world.depth), "and the flame was too weak to lift you." if world.is_lit(hero.pos) else "out of the light's reach."],
+	Type.write(self, "You carried it through all three floors." if won else "%s %s, %s" % [FELLED.get(hero.fell_to, "You fell"), Place.IN[world.place], "and the flame was too weak to lift you." if world.is_lit(hero.pos) else "out of the light's reach."],
 		middle + Vector2(0, size.y * 0.435), 24, Color(Art.EMBER, a))
-	var facts := [["DEPTH", Type.roman(world.depth)], ["TIME", Type.clock(world.time)], ["SLAIN", str(world.kills)]]
-	for i in 3:
-		var p := middle + Vector2((i - 1) * 190.0, size.y * 0.56)
-		Type.write(self, facts[i][1], p, 44, Color(Art.GOLD, a))
-		Type.write(self, facts[i][0], p + Vector2(0, 30), 20, Color(Art.DIM, a))
+	_road(middle + Vector2(0, size.y * 0.505), a, won)
+	var facts := [["TIME", Type.clock(world.time)], ["SLAIN", str(world.kills)]]
+	if float(best.get("time", 0.0)) > 0.0:
+		facts.append(["BEST TIME", Type.clock(best.time)])
+	elif int(best.get("depth", 0)) > 0:
+		facts.append(["DEEPEST", Type.roman(best.depth)])
+	for i in facts.size():
+		var p := middle + Vector2((i - (facts.size() - 1) * 0.5) * 190.0, size.y * 0.662)
+		Type.write(self, facts[i][1], p, 38, Color(Art.GOLD, a))
+		Type.write(self, facts[i][0], p + Vector2(0, 26), 18, Color(Art.DIM, a))
 	var relics := hero.relics
 	for i in relics.size():
-		Glyphs.relic(self, relics[i], middle + Vector2((i - (relics.size() - 1) * 0.5) * 52.0, size.y * 0.68), 15.0, Color(Art.BONE, a))
+		Glyphs.relic(self, relics[i], middle + Vector2((i - (relics.size() - 1) * 0.5) * 52.0, size.y * 0.74), 15.0, Color(Art.BONE, a))
 	if record:
-		Type.write(self, "Your best yet", middle + Vector2(0, size.y * 0.755), 24, Color(Art.EMBER, a))
+		Type.write(self, "Your best yet", middle + Vector2(0, size.y * 0.79), 22, Color(Art.EMBER, a))
 	if time < 0.6:
 		return
 	if party.guest != null:

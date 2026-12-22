@@ -28,6 +28,12 @@ const RECIPES := {
 	"clang": [0.3, [[S, 1240, 1190, 0.24, 2.4, 0.0], [S, 1873, 1840, 0.16, 3.0, 0.0], [N, 6000, 3000, 0.3, 5.0, 0.0]]],
 	"roar": [1.1, [[B, 95, 48, 0.55, 0.9, 0.12], [N, 700, 260, 1.0, 1.0, 0.15], [S, 62, 40, 0.5, 0.8, 0.1]]],
 	"out": [0.9, [[N, 3800, 500, 0.6, 1.3, 0.02], [S, 240, 70, 0.2, 1.0, 0.02]]],
+	"bell": [2.2, [[S, 147, 146, 0.42, 1.6, 0.0], [S, 311, 309, 0.24, 2.0, 0.0], [S, 466, 464, 0.12, 2.6, 0.0], [N, 2400, 300, 0.4, 7.0, 0.0]]],
+	"hush": [1.0, [[N, 7600, 2600, 0.9, 1.1, 0.01], [N, 700, 200, 0.6, 2.0, 0.0]]],
+	"breath": [1.7, [[N, 260, 2100, 0.8, 0.2, 1.4], [S, 70, 190, 0.18, 0.3, 1.2]]],
+	"gust": [1.6, [[N, 2400, 420, 1.0, 0.7, 0.1], [S, 88, 56, 0.35, 0.8, 0.1]]],
+	"whoosh": [1.5, [[N, 500, 3400, 0.9, 1.0, 0.25], [S, 70, 120, 0.4, 1.0, 0.1], [N, 6500, 5200, 0.25, 0.8, 0.2]]],
+	"chime": [0.9, [[S, 523, 523, 0.24, 1.9, 0.0], [S, 1047, 1046, 0.10, 2.6, 0.0], [N, 3000, 900, 0.3, 5.0, 0.0]]],
 	"gone": [1.8, [[S, 110, 55, 0.6, 0.9, 0.05], [S, 131, 62, 0.4, 0.9, 0.05], [N, 300, 90, 0.8, 1.0, 0.1]]],
 }
 
@@ -39,6 +45,9 @@ const FOR := {
 	"sweep": ["heavy", 0], "charge": ["roar", -6], "ring": ["out", -2], "call": ["roar", -3], "break": ["kill", 0], "drink": ["roar", -4],
 	"petrify": ["grind", -6], "unstone": ["grind", -4], "crumble": ["slam", -5], "hurt": ["hurt", -1], "down": ["gone", -3], "stand": ["lit", 0],
 	"out": ["out", 0], "dead": ["gone", 0], "won": ["relic", 0], "stairs": ["door", 0], "kill": ["kill", -3], "spit": ["take", -9], "far": ["clang", -18],
+	"hiss": ["hush", 0], "breath": ["breath", -4], "gust": ["gust", 0], "ignite": ["whoosh", -3], "snatch": ["roar", 0], "rise": ["hiss", -10],
+	"vigil": ["lit", -4], "snuffed": ["out", -9], "chill": ["gust", -6], "mend": ["door", 0], "swap": ["throw", -4], "putt": ["heavyhit", 0], "oath": ["lit", 2],
+	"heart": ["relic", 0], "oil": ["lit", 0], "prowl": ["dash", -3], "bank": ["take", -12],
 	"shroud": ["heavyhit", -6], "gift": ["take", -12], "kindle": ["throw", -9],
 }
 
@@ -93,6 +102,11 @@ func hear(e: Dictionary, from: Vector2) -> void:
 			play("heavyhit" if e.heavy else "hit", far - 2.0, 0.7 if e.kind == "drinker" else 1.0)
 		"telegraph":
 			play("hiss" if e.kind in ["shade", "snuffer"] else "warn", far - 4.0, 0.6 if e.kind in ["drinker", "warden"] else 1.0)
+		"candle":
+			# one step higher for each that burns
+			play("chime", far + 1.0, [1.0, 1.125, 1.335, 1.5, 2.0][clampi(int(e.n), 1, 5) - 1])
+		"ring":
+			play("bell" if e.get("wide", 0.0) > 0.0 else "out", far - 2.0, 1.0)
 		"wake":
 			play("roar" if e.kind == "drinker" else "hiss", far - (0.0 if e.kind == "drinker" else 10.0))
 		_:

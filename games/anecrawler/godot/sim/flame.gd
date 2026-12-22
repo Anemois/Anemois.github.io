@@ -7,7 +7,14 @@ const FLYING := 1
 const LYING := 2
 const ORBIT := 3
 const RETURNING := 4
+# struck, and rolling over the floor
+const ROLLING := 5
 
+# what water takes at once, and each second
+const HISS := 25.0
+const DROWN := 12.0
+const ROLL_SPEED := 760.0
+const ROLL_TIME := 0.95
 const FULL := 100.0
 const BURN := 1.25
 # what a new brazier gives
@@ -30,6 +37,10 @@ var pos := Vector2.ZERO
 var z := 0.0
 var fuel := FULL
 var burning := true
+# 0..1, how much a gust makes it flare up
+var flare := 0.0
+# it lies in a bowl, out of the wind and the water
+var nest := false
 var from := Vector2.ZERO
 var to := Vector2.ZERO
 var t := 0.0
@@ -45,7 +56,7 @@ var led := true
 
 
 func radius() -> float:
-	return lerpf(SMALL, LARGE, sqrt(fuel / FULL)) if burning else 0.0
+	return lerpf(SMALL, LARGE, sqrt(fuel / FULL)) * (1.0 + 0.4 * flare) if burning else 0.0
 
 
 func in_hand(hero: Hero) -> bool:
@@ -62,7 +73,9 @@ func step(world: World, dt: float) -> void:
 		return
 	var hero := world.heroes[holder]
 	if burning and not world.mirror:
-		fuel -= BURN * dt * (2.4 if state == ORBIT else 1.0)
+		fuel -= BURN * dt * (2.4 if state == ORBIT else 1.0) * (1.0 + 1.2 * flare) * (0.5 if world.oiled else 1.0)
+		if state == LYING and not nest and world.dungeon.soil_at(pos) == Dungeon.WATER:
+			fuel -= DROWN * dt
 		if fuel <= 0.0:
 			fuel = 0.0
 			burning = false
@@ -75,12 +88,17 @@ func step(world: World, dt: float) -> void:
 		FLYING:
 			_fly(world)
 		LYING:
-			z = 0.0
+			z = 22.0 if nest else 0.0
+			if not nest:
+				_lie(world, dt)
+		ROLLING:
+			_roll(world, dt)
 		ORBIT:
 			spin += dt * 4.2
 			pos = world.dungeon.slide(hero.pos, Vector2.from_angle(spin) * 62.0, 4.0)
 			z = 18.0
 			_scorch(world, 26.0, 3, 0.0)
+			Blaze.light(world, pos, 0.0)
 			if t > 0.7:
 				t = 0.0
 				burned.clear()
@@ -109,7 +127,11 @@ func _carry(world: World, hero: Hero, dt: float) -> void:
 
 
 func throw(world: World, hero: Hero, aim: Vector2) -> void:
+	if hero.relics.has(Relics.BANK) and burning:
+		Blaze.lay(world, hero.pos, 6.0, 135.0, false, hero.id)
+		world.emit("bank", hero.pos, {"id": hero.id})
 	state = FLYING
+	nest = false
 	from = hero.pos
 	var way := (aim - hero.pos).limit_length(RANGE)
 	to = hero.pos + way
@@ -128,6 +150,55 @@ func recall(world: World, hero: Hero) -> void:
 	world.emit("recall", pos, {"id": hero.id})
 
 
+# The Long Swing: struck like a ball. It bounces off walls and burns all it crosses.
+func putt(world: World, hero: Hero, angle: float) -> void:
+	holder = hero.id
+	state = ROLLING
+	nest = false
+	t = 0.0
+	to = Vector2.from_angle(angle) * ROLL_SPEED
+	burned.clear()
+	world.emit("putt", pos, {"id": hero.id, "angle": angle})
+
+
+func _roll(world: World, dt: float) -> void:
+	z = 4.0 + 10.0 * absf(sin(t * 16.0)) * (1.0 - t / ROLL_TIME)
+	var step := to * (1.0 - 0.75 * t / ROLL_TIME) * dt
+	for axis: Vector2 in [Vector2(1, 0), Vector2(0, 1)]:
+		var next := pos + step * axis
+		if world.dungeon.is_solid(next + step.sign() * axis * 6.0):
+			to *= Vector2.ONE - 2.0 * axis
+			step *= Vector2.ONE - 2.0 * axis
+		else:
+			pos = next
+	pos = world.dungeon.slide(pos, Vector2.ZERO, 6.0)
+	_scorch(world, 30.0, 7, 320.0)
+	if burning:
+		Blaze.light(world, pos, 0.0)
+	if t >= ROLL_TIME:
+		state = LYING
+		t = 0.0
+		z = 0.0
+		if world.dungeon.soil_at(pos) == Dungeon.WATER:
+			_drown(world)
+
+
+# On the open floor the wind takes it, and brush catches.
+func _lie(world: World, dt: float) -> void:
+	if world.mirror or not burning:
+		return
+	if Wind.blows(world):
+		pos = world.dungeon.slide(pos, Wind.way(world) * Wind.PUSH * dt, 8.0)
+		_scorch(world, 34.0, 5, 200.0, true)
+	if world.tick % 12 == 0:
+		Blaze.light(world, pos, 6.0)
+
+
+func _drown(world: World) -> void:
+	world.emit("hiss", pos, {"id": holder})
+	hurt(world, HISS)
+
+
 func circle(world: World, hero: Hero) -> void:
 	state = ORBIT
 	t = 0.0
@@ -138,6 +209,7 @@ func circle(world: World, hero: Hero) -> void:
 
 func take(world: World, hero: Hero, caught := false) -> void:
 	state = HELD
+	nest = false
 	holder = hero.id
 	t = 0.0
 	world.emit("take", hero.pos, {"id": hero.id, "caught": caught})
@@ -153,6 +225,19 @@ func drop(world: World) -> void:
 		state = LYING
 		t = 0.0
 		pos = world.dungeon.slide(world.heroes[holder].pos, Vector2(14, 6), 6.0)
+		_find_dry(world)
+
+
+# A flame that slips from a falling hand does not have to drown.
+func _find_dry(world: World) -> void:
+	if world.dungeon.soil_at(pos) != Dungeon.WATER:
+		return
+	for ring: float in [48.0, 96.0, 144.0]:
+		for i in 12:
+			var p := pos + Vector2.from_angle(i * TAU / 12.0) * ring
+			if not world.dungeon.is_solid(p) and world.dungeon.soil_at(p) != Dungeon.WATER and world.dungeon.clear_line(pos, p):
+				pos = world.dungeon.slide(p, Vector2.ZERO, 6.0)
+				return
 
 
 func feed(world: World, amount: float, at: Vector2) -> void:
@@ -178,6 +263,8 @@ func light(world: World, amount: float) -> void:
 
 
 func _fly(world: World) -> void:
+	if Wind.blows(world):
+		to += Wind.way(world) * 170.0 * World.DT
 	var part := minf(t / flight, 1.0)
 	var next := from.lerp(to, part)
 	for hero in world.here:
@@ -198,7 +285,9 @@ func land(world: World) -> void:
 	z = 0.0
 	# not inside a pillar or a brazier
 	pos = world.dungeon.slide(pos, Vector2.ZERO, 6.0)
-	if burning:
+	if burning and world.dungeon.soil_at(pos) == Dungeon.WATER and not Tasks.nested(world, world.dungeon.room_at(pos)):
+		_drown(world)
+	elif burning:
 		world.burst(pos, 92.0, 4, 380.0, holder)
 		world.emit("land", pos, {"id": holder})
 	else:
@@ -217,10 +306,13 @@ func _caught(world: World, hero: Hero) -> void:
 
 
 # Burns what it touches, each thing once per pass.
-func _scorch(world: World, reach: float, damage: int, push: float) -> void:
-	if not burning or world.heroes[holder].remote:
+# anyone: the host judges it, also when the flame was a guest's.
+func _scorch(world: World, reach: float, damage: int, push: float, anyone := false) -> void:
+	if not burning or world.heroes[holder].remote and not anyone:
 		return
+	world.by_fire = true
 	for foe in world.foes:
 		if not burned.has(foe.id) and foe.pos.distance_to(pos) < reach + foe.radius:
 			burned.append(foe.id)
 			foe.hurt(world, damage, pos.direction_to(foe.pos), push, holder)
+	world.by_fire = false

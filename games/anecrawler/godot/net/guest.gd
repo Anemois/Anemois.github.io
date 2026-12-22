@@ -94,6 +94,10 @@ func _new_floor(start: Dictionary, all: Dictionary) -> void:
 	world.god = start.god
 	world.depth = int(start.depth)
 	world.crowd = int(start.crowd)
+	world.place = start.place
+	world.bosses_of.assign(start.bosses)
+	world.passed.assign(start.passed)
+	world.ways.assign(start.ways)
 	world.rng.state = str(start.seed).to_int()
 	world.seed_id = int(start.first)
 	world._next_id = world.seed_id
@@ -167,7 +171,8 @@ func _enter(all: Dictionary) -> void:
 			foe = World.make(Wire.KINDS[int(row[1])])
 			foe.id = id
 			foe.pos = Vector2(row[2], row[3]) * 0.1
-			foe.room = world.boss.room if world.boss != null else 0
+			var room := world.dungeon.room_at(foe.pos)
+			foe.room = room.id if room != null else 0
 			world.foes.append(foe)
 		foe.awake = true
 		foe.hp = int(row[5])
@@ -198,6 +203,13 @@ func _enter(all: Dictionary) -> void:
 	world.stairs_open = all.q[1] > 0
 	world.leave_t = all.q[2] * 0.001
 	world.kills = int(all.q[3])
+	world.leave_way = int(all.q[4])
+	world.oiled = all.q[5] > 0
+	for i in world.candles.size():
+		world.candles[i].left = all.n[i] * 0.1
+	for row: Array in all.b:
+		if not world.blazes.any(func(one: Dictionary) -> bool: return one.patch == int(row[0])):
+			world.blazes.append({"patch": int(row[0]), "from": int(row[1]), "at": row[2] * 0.001, "done": false})
 
 
 func _enter_rooms(all: Dictionary) -> void:
@@ -218,6 +230,8 @@ func _remove(foe: Foe) -> void:
 	foe.hp = 0
 	_dead[foe.id] = true
 	world.foes.erase(foe)
+	if foe == world.boss:
+		world.mourn(foe)
 
 
 # What glides: everything between two pieces of news.
@@ -303,7 +317,7 @@ func _place_flame(a: Dictionary, b: Dictionary, part: float) -> void:
 	flame.burning = row[6] > 0
 	var state := int(row[0])
 	var holder := int(row[1])
-	var moves := state == Flame.FLYING or state == Flame.RETURNING
+	var moves := state in [Flame.FLYING, Flame.RETURNING, Flame.ROLLING]
 	if flame.ahead:
 		# not heard there yet, or my throw is still in the air there
 		if a.heard < _flame_at or moves and holder == world.mine:
@@ -311,7 +325,7 @@ func _place_flame(a: Dictionary, b: Dictionary, part: float) -> void:
 				flame.pos = world.heroes[flame.holder].pos + Vector2(20, 2)
 			return
 		flame.ahead = false
-	var mine := holder == world.mine and state != Flame.LYING and state != Flame.FLYING
+	var mine := holder == world.mine and state != Flame.LYING and state != Flame.FLYING and state != Flame.ROLLING
 	flame.led = mine
 	if mine and flame.state == state and flame.holder == holder:
 		return
@@ -353,6 +367,13 @@ func _play(e: Dictionary) -> void:
 			var foe := world.foe_by(e.foe)
 			if foe != null:
 				_remove(foe)
+			if e.get("by", -1) == world.mine:
+				world.heroes[world.mine].killed(world)
+		"dash":
+			if e.get("heel", false):
+				Blaze.trail(world, p, e.angle, e.id)
+		"bank":
+			Blaze.lay(world, p, 6.0, 135.0, false, e.id)
 		"door":
 			if not world.dungeon.doors[e.door].open:
 				world.dungeon.open_door(e.door)
@@ -360,8 +381,8 @@ func _play(e: Dictionary) -> void:
 			world.dungeon.rooms[e.room].lit = true
 			world.dungeon.rooms[e.room].kindle = 1.0
 		"ring":
-			world.rings.append({"pos": p, "r": 30.0, "hit": [] as Array[int]})
-		"stairs":
+			world.rings.append({"pos": p, "r": 30.0, "hit": [] as Array[int], "gap": e.gap, "wide": e.wide})
+		"stairs", "break":
 			world.rings.clear()
 		"spit":
 			world.bolts.append({"pos": p, "vel": Vector2.from_angle(e.angle) * 560.0, "t": 0.0, "by": e.id})
@@ -393,7 +414,7 @@ func _take_reports() -> void:
 					_shoves[foe.id] = []
 				_shoves[foe.id].append({"push": Vector2.from_angle(report[3]) * report[4] * foe.weight, "age": 0.0, "back": -1.0,
 					"heavy": report[5], "damage": report[2]})
-			_out.append(["hit", report[1], report[2], snappedf(report[3], 0.01), report[4], report[5]])
+			_out.append(["hit", report[1], report[2], snappedf(report[3], 0.01), report[4], report[5], report[6]])
 		elif report[0] == "gift":
 			_out.append(report)
 		else:

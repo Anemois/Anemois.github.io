@@ -11,16 +11,20 @@ extends RefCounted
 #                 S{"e": events, "o": orders, "k": reports heard}\n{world}     about 20 times a second
 
 # raise it whenever older and newer pages would not understand each other
-const VERSION := 1
-const KINDS: Array[String] = ["husk", "shade", "warden", "snuffer", "drinker"]
-const STATES: Array[String] = ["idle", "chase", "windup", "strike", "spent", "reel", "stone", "drink", "seek", "aim", "charge", "gather", "rest"]
+const VERSION := 2
+const KINDS: Array[String] = ["husk", "shade", "warden", "snuffer", "drinker", "dusk", "glare", "bell"]
+const STATES: Array[String] = ["idle", "chase", "windup", "strike", "spent", "reel", "stone", "drink", "seek", "aim", "charge", "gather", "rest",
+	"swap", "toll", "snuff", "slam", "open"]
 const ENDS: Array[String] = ["", "dead", "won"]
-const RELICS: Array[String] = [Relics.RETURN, Relics.CATCH, Relics.EDGE, Relics.ORBIT, Relics.SPIT, Relics.SHROUD, Relics.BLOOD]
+const RELICS: Array[String] = [Relics.RETURN, Relics.CATCH, Relics.EDGE, Relics.ORBIT, Relics.SPIT, Relics.SHROUD, Relics.BLOOD,
+	Relics.GOLF, Relics.TRAIL, Relics.BANK, Relics.OATH, Relics.PROWL, Relics.FEAST]
 # what a hero does at once on its own screen, so that screen needs no telling
 const OWN: Array[String] = ["dash", "swing", "clang", "smoke", "shroud", "edge", "hurt", "down", "throw", "take", "recall", "orbit", "spit",
-	"burst", "land", "thud", "stand"]
+	"burst", "land", "thud", "stand", "hiss", "putt", "bank", "oath", "prowl"]
+# what every screen works out by itself
+const LOCAL: Array[String] = ["floor", "far", "breath", "gust"]
 # of those, what a guest passes on for the others to see. The rest follows from its reports.
-const SHOWN: Array[String] = ["dash", "swing", "clang", "smoke", "shroud", "edge", "hurt", "down", "spit"]
+const SHOWN: Array[String] = ["dash", "swing", "clang", "smoke", "shroud", "edge", "hurt", "down", "spit", "oath", "prowl"]
 
 
 # Null for anything that is not a message.
@@ -88,7 +92,8 @@ static func flame_row(flame: Flame) -> Array:
 
 
 # Everything a guest can't work out alone, at one moment. Foes still asleep stand where the floor put them.
-static func world_row(world: World, stamp: float) -> Dictionary:
+# whole: also the brush that has burned down long ago, for someone who has only just come.
+static func world_row(world: World, stamp: float, whole := false) -> Dictionary:
 	var rooms := []
 	var seen := 0
 	var took := []
@@ -109,7 +114,9 @@ static func world_row(world: World, stamp: float) -> Dictionary:
 		"r": rooms, "s": seen, "d": doors,
 		"g": world.gifts.map(func(gift: Dictionary) -> Array: return [gift.id, roundi(gift.pos.x), roundi(gift.pos.y), RELICS.find(gift.relic), gift.room]),
 		"y": took,
-		"q": [ENDS.find(world.over), int(world.stairs_open), _ms(world.leave_t), world.kills],
+		"q": [ENDS.find(world.over), int(world.stairs_open), _ms(world.leave_t), world.kills, world.leave_way, int(world.oiled)],
+		"n": world.candles.map(func(candle: Dictionary) -> int: return ceili(candle.left * 10.0)),
+		"b": world.blazes.filter(func(one: Dictionary) -> bool: return whole or not one.done).map(func(one: Dictionary) -> Array: return [one.patch, one.from, _ms(one.at)]),
 	}
 
 

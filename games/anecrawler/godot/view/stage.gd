@@ -25,6 +25,7 @@ var _before := {}
 var _shake := 0.0
 var _felt := 1.0
 var _punch := 0.0
+var _blown := 0.0
 
 
 func _init() -> void:
@@ -50,7 +51,7 @@ func show_world(next: World) -> void:
 
 
 func _new_floor() -> void:
-	floor_view.build(world.dungeon, noise)
+	floor_view.build(world.dungeon, noise, world.place)
 	ground.marks.clear()
 	actors.looks.clear()
 	_before.clear()
@@ -107,8 +108,27 @@ func advance(dt: float, part: float, aim: Vector2) -> void:
 	for foe in world.foes:
 		if foe.kind == "drinker" and foe.awake and not foe.lit and randf() < 0.5:
 			sparks.add(Sparks.SMOKE, foe.pos + Vector2(randf_range(-32, 32), randf_range(-90, 0)), Vector2(0, -20), 0.9, 26.0, Color(0.12, 0.15, 0.2, 0.5))
+	_weather(dt)
 	for bolt in world.bolts:
 		sparks.add(Sparks.EMBER, bolt.pos - Vector2(0, 16), Vector2.ZERO, 0.25, 9.0, Art.GOLD)
+
+
+# Streaks in the wind, sparks over burning brush.
+func _weather(dt: float) -> void:
+	var wind := Wind.phase(world)
+	if wind >= 0.0:
+		var way := Wind.way(world)
+		var blows := wind >= 1.0
+		_blown += dt * (190.0 if blows else 20.0 + 60.0 * wind)
+		while _blown > 1.0:
+			_blown -= 1.0
+			var p := camera.position + Vector2(randf_range(-560, 560), randf_range(-330, 330)) - way * 90.0
+			if not world.dungeon.is_solid(p):
+				sparks.add(Sparks.STREAK, p, way * randf_range(0.7, 1.2) * (1050.0 if blows else 420.0), 0.42, 2.2, Color(0.86, 0.80, 0.74, 0.75 if blows else 0.5))
+	for tile: int in world.hot:
+		if randf() < dt * 5.0:
+			var p := Dungeon.middle(tile) + Vector2(randf_range(-22, 22), randf_range(-22, 22))
+			sparks.add(Sparks.EMBER, p, Vector2(randf_range(-20, 20), randf_range(-150, -50)), randf_range(0.4, 1.0), randf_range(3.0, 6.5), Art.EMBER)
 
 
 # Turns one thing that happened into something to see.
@@ -195,6 +215,41 @@ func show_event(e: Dictionary) -> void:
 		"ring", "call":
 			shake(6.0)
 			sparks.spray(Sparks.SHARD, p, 18, 0.0, PI, 400.0, 0.5, 3.0, Art.COLD)
+		"candle":
+			lamp.kick(0.25)
+			sparks.spray(Sparks.EMBER, p + Vector2(0, -34), 22, -PI * 0.5, 1.6, 260.0, 0.8, 5.0, Art.GOLD)
+		"snuffed", "mend":
+			sparks.spray(Sparks.SMOKE, p + Vector2(0, -34), 8, -PI * 0.5, 0.6, 90.0, 1.0, 13.0, Color(0.55, 0.62, 0.7, 0.5))
+		"chill":
+			shake(5.0)
+			for i in 22:
+				sparks.add(Sparks.STREAK, p + Vector2.from_angle(e.angle) * e.r * i / 22.0 + Vector2(randf_range(-9, 9), randf_range(-9, 9)), Vector2.from_angle(e.angle) * 700.0, 0.35, 3.0, Art.COLD)
+		"hiss":
+			shake(4.0)
+			sparks.spray(Sparks.SMOKE, p, 20, -PI * 0.5, 1.2, 230.0, 1.2, 26.0, Color(0.75, 0.8, 0.82, 0.5))
+			sparks.spray(Sparks.SHARD, p, 16, -PI * 0.5, 1.0, 330.0, 0.4, 3.0, Art.COLD)
+		"ignite":
+			lamp.kick(0.4)
+			shake(3.0)
+			sparks.spray(Sparks.EMBER, p, 24, -PI * 0.5, 1.6, 300.0, 0.9, 5.5, Art.HOT)
+		"gust":
+			shake(6.0)
+		"snatch":
+			shake(12.0)
+			sparks.spray(Sparks.SMOKE, p, 26, 0.0, PI, 420.0, 0.9, 34.0, Color(0.05, 0.07, 0.1, 0.9))
+			sparks.spray(Sparks.SHARD, up, 26, 0.0, PI, 560.0, 0.5, 4.0, Art.COLD)
+		"rise", "swap":
+			sparks.spray(Sparks.SMOKE, up, 9, -PI * 0.5, PI, 130.0, 0.9, 26.0, Color(0.10, 0.13, 0.18, 0.85))
+			sparks.spray(Sparks.SHARD, up, 7, -PI * 0.5, 1.4, 260.0, 0.4, 2.5, Art.COLD)
+		"heart", "oil", "oath":
+			lamp.kick(1.0)
+			sparks.spray(Sparks.EMBER, up, 46, -PI * 0.5, PI, 380.0, 1.1, 6.0, Art.GOLD)
+		"putt":
+			lamp.kick(0.7)
+			shake(6.0)
+			sparks.spray(Sparks.EMBER, p, 26, e.angle, 0.6, 520.0, 0.5, 5.0, Art.HOT)
+		"prowl":
+			sparks.spray(Sparks.SHARD, up, 12, 0.0, PI, 300.0, 0.4, 3.0, Art.COLD)
 		"edge":
 			lamp.kick(0.6)
 			sparks.spray(Sparks.EMBER, up, 24, 0.0, PI, 300.0, 0.6, 6.0, Art.GOLD)

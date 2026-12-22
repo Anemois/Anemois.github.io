@@ -9,6 +9,8 @@ var tips := Tips.new()
 var covered := false
 var banner := ""
 var banner_t := 0.0
+# a second line under it: the law of a floor, or what a relic does
+var under := ""
 # something about friends or the line, in a quieter voice than a banner
 var note := ""
 var note_t := 0.0
@@ -23,9 +25,15 @@ func _init(shown: Stage) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func announce(text: String) -> void:
+func announce(text: String, more := "", seconds := 2.8) -> void:
 	banner = text
-	banner_t = 2.8
+	under = more
+	banner_t = seconds
+
+
+# The name of the floor and its law.
+func arrive() -> void:
+	announce(Place.NAMES[stage.world.place], Place.LAWS[stage.world.place], 4.2)
 
 
 func say(text: String) -> void:
@@ -37,6 +45,10 @@ func hear(e: Dictionary) -> void:
 	tips.hear(e, stage.world, stage.my_id)
 	if e.name == "relic" and e.id == stage.my_id:
 		announce(Relics.NAMES[e.relic])
+	elif e.name == "heart":
+		announce("Old Blood", "One more life")
+	elif e.name == "oil":
+		announce("Deep Oil", "The flame burns half as fast on this floor")
 	elif e.name == "joined" and e.id != stage.my_id:
 		say("A friend has come down to you")
 	elif e.name == "left" and party.shared():
@@ -70,8 +82,8 @@ func _draw() -> void:
 		draw_texture_rect(Art.glow, Rect2(-size * 0.6, size * 2.2), false, Color(0.7, 0.1, 0.03, _hurt * 0.25))
 	_life(hero)
 	_fuel(world)
-	Type.write(self, "DEPTH " + Type.roman(world.depth), Vector2(size.x - 36, 52), 24, Art.BONE, 1.0)
-	Type.write(self, Type.clock(world.time), Vector2(size.x - 36, 80), 20, Art.DIM, 1.0)
+	Type.write(self, "%s   %s" % [Type.roman(world.depth), Place.NAMES[world.place]], Vector2(size.x - 36, 50), 23, Art.BONE, 1.0)
+	_track(world)
 	for i in hero.relics.size():
 		var p := Vector2(58 + i * 54, 142)
 		draw_circle(p, 21.0, Color(Art.INK, 0.9))
@@ -81,8 +93,8 @@ func _draw() -> void:
 	_boss_bar(world)
 	_find_flame(world)
 	if party != null and party.host != null and world.here.size() < 4 and not covered:
-		Type.write(self, "Friends join with", Vector2(size.x - 36, 118), 20, Art.DIM, 1.0)
-		Type.write(self, party.code, Vector2(size.x - 27, 154), 34, Art.GOLD, 1.0, Type.wide)
+		Type.write(self, "Friends join with", Vector2(size.x - 36, 126), 20, Art.DIM, 1.0)
+		Type.write(self, party.code, Vector2(size.x - 27, 162), 34, Art.GOLD, 1.0, Type.wide)
 	var gift := world.gift_near(hero)
 	if gift >= 0:
 		var relic: String = world.gifts[gift].relic
@@ -95,12 +107,40 @@ func _draw() -> void:
 		_plate(Vector2(size.x * 0.5, size.y - 69), Vector2(wide + 130.0, 58), tips.alpha)
 		Type.write(self, tips.text, Vector2(size.x * 0.5, size.y - 60), 25, Color(Art.BONE, tips.alpha))
 	if banner_t > 0.0 and not covered:
-		var a := minf(1.0, minf(banner_t, (2.8 - banner_t) * 4.0))
+		var a := minf(1.0, banner_t)
 		Type.write(self, banner.to_upper(), Vector2(size.x * 0.5, size.y * 0.27), 50, Color(Art.BONE, a), 0.5, Type.wide)
+		if under != "":
+			Type.write(self, under, Vector2(size.x * 0.5, size.y * 0.27 + 38), 26, Color(Art.EMBER, a))
 	if note_t > 0.0 and not covered:
 		Type.write(self, note, Vector2(size.x * 0.5, size.y * 0.335), 26, Color(Art.EMBER, minf(1.0, note_t * 2.0)))
 	if stage.aims:
 		_cross(hero)
+
+
+# The run as a line: a mark for each floor, and on this one a dot for each room up to the boss.
+func _track(world: World) -> void:
+	var y := 78.0
+	var x := size.x - 44.0
+	for depth in range(World.LAST_DEPTH, 0, -1):
+		var now := depth == world.depth
+		var tint := Art.GOLD if now else (Art.BONE if depth < world.depth else Art.DIM * 0.75)
+		tint.a = 1.0
+		Glyphs.boss(self, world.bosses_of[depth - 1], Vector2(x, y), 10.0, tint)
+		x -= 24.0
+		if now:
+			for i in range(world.dungeon.rooms.size() - 1, -1, -1):
+				var room := world.dungeon.rooms[i]
+				if room.kind == "side" or room.kind == "boss":
+					continue
+				if room.lit:
+					draw_circle(Vector2(x, y), 4.0, Art.EMBER)
+				else:
+					draw_arc(Vector2(x, y), 3.5, 0.0, TAU, 12, Art.DIM, 1.5)
+				x -= 14.0
+			x -= 6.0
+		else:
+			draw_line(Vector2(x + 7, y), Vector2(x - 1, y), Art.DIM, 1.5)
+			x -= 14.0
 
 
 # A dark band that fades out to both sides, so that text reads on any floor.
@@ -202,13 +242,20 @@ func _fuel(world: World) -> void:
 func _boss_bar(world: World) -> void:
 	if world.boss == null or not world.boss.awake or world.boss.hp <= 0:
 		return
-	var wide := 460.0
-	var p := Vector2(size.x * 0.5 - wide * 0.5, 66)
-	Type.write(self, "THE DRINKER", Vector2(size.x * 0.5, 50), 24, Art.BONE, 0.5, Type.wide)
-	draw_rect(Rect2(p, Vector2(wide, 9)), Color(Art.INK, 0.9))
-	draw_rect(Rect2(p, Vector2(wide * _boss, 9)), Art.BONE)
-	draw_rect(Rect2(p, Vector2(wide * world.boss.hp / world.boss.max_hp, 9)), Art.EMBER if (world.boss as Drinker).open() else Art.RUST)
-	draw_rect(Rect2(p, Vector2(wide, 9)), Color(Art.BONE, 0.5), false, 1.5)
+	var names := {"drinker": "THE DRINKER", "bell": "THE COLD BELL", "dusk": "DUSK", "glare": "GLARE"}
+	var n := world.bosses.size()
+	var wide := 460.0 if n == 1 else 250.0
+	for i in n:
+		var foe := world.bosses[i]
+		var middle := size.x * 0.5 + (i - (n - 1) * 0.5) * (wide + 36.0)
+		var p := Vector2(middle - wide * 0.5, 66)
+		var open := foe.hp > 0 and foe.open()
+		Type.write(self, names[foe.kind], Vector2(middle, 50), 24, Art.BONE if foe.hp > 0 else Art.DIM * 0.7, 0.5, Type.wide)
+		draw_rect(Rect2(p, Vector2(wide, 9)), Color(Art.INK, 0.9))
+		if n == 1:
+			draw_rect(Rect2(p, Vector2(wide * _boss, 9)), Art.BONE)
+		draw_rect(Rect2(p, Vector2(wide * maxf(0.0, foe.hp) / foe.max_hp, 9)), Art.EMBER if open else Art.RUST * 0.8)
+		draw_rect(Rect2(p, Vector2(wide, 9)), Color(Art.GOLD if open else Art.BONE, 1.0 if open else 0.5), false, 2.5 if open else 1.5)
 
 
 # A small flame at the edge of the screen when the real one is out of sight.

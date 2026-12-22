@@ -72,11 +72,11 @@ func check(ok: bool, what: String) -> void:
 
 
 # A host and guests who have all arrived.
-func table(world_seed: int, guests: int, bots := false, bare := true) -> void:
+func table(world_seed: int, guests: int, bots := false, bare := true, place := Place.HALLS) -> void:
 	seats.clear()
 	cable = Cable.new()
 	var host := Seat.new()
-	host.world = World.new(world_seed)
+	host.world = World.new(world_seed, 1, 1, place)
 	if bare:
 		host.world.foes.clear()
 		for room in host.world.dungeon.rooms:
@@ -111,10 +111,12 @@ func run(seconds: float) -> void:
 
 func all() -> void:
 	_same_floor()
+	_same_dangers()
 	_own_body()
 	_blows()
 	_dashes()
 	_flame()
+	_relics()
 	_gifts()
 	_next_floor()
 	_slow_stairs()
@@ -158,6 +160,63 @@ func _same_floor() -> void:
 				worst = maxf(worst, off)
 	check(not trail.is_empty() and worst < 14.0, "a mirrored foe is %d px off its path" % worst)
 	print("friends: delay behind the host %.0f ms, longest message %d bytes" % [seats[1].party.guest.clock.delay * 1000.0, cable.longest])
+
+
+# What is new in the world reaches a guest's screen, and hurts the guest there.
+func _same_dangers() -> void:
+	for boss: String in ["pair", "bell"]:
+		seats.clear()
+		cable = Cable.new()
+		var host := Seat.new()
+		host.world = World.new(12, 1, 1, Place.TINDER, boss)
+		host.party._line = cable
+		host.party.host = Host.new(cable)
+		host.party.host.share(host.world)
+		seats.append(host)
+		var guest := sit("g1")
+		run(0.8)
+		var a := host.world
+		var b := guest.world
+		check(a.dungeon.soil == b.dungeon.soil and a.place == b.place and a.ways == b.ways and b.boss_kind() == boss, "a floor differs in its brush or its boss")
+		a.god = true
+		var room := a.dungeon.rooms[a.boss.room]
+		# fire
+		var tile := a.dungeon.patches[0][a.dungeon.patches[0].size() / 2]
+		guest.me().pos = Dungeon.middle(tile)
+		run(0.5)
+		Blaze.light(a, Dungeon.middle(tile), 0.0)
+		run(1.2)
+		check(b.blazes.size() == a.blazes.size() and guest.me().hp < 5 and guest.me().fell_to == "fire", "fire does not hurt a guest: %d" % guest.me().hp)
+		run(5.0)
+		check(a.dungeon.soil == b.dungeon.soil and a.dungeon.soil[tile] == Dungeon.ASH, "brush burns down differently")
+		# candles
+		for foe in a.bosses:
+			foe.awake = true
+			foe.go("chase")
+		if boss == "bell":
+			var candle := a.candles.filter(func(one: Dictionary) -> bool: return one.room == room.id)[0] as Dictionary
+			a.heroes[0].pos = candle.pos + Vector2(20, 0)
+			run(0.6)
+			check(Tasks.burning(b, room.id) == 1, "a guest does not see a candle burn")
+		# the boss's blow: the guest stands where it falls
+		a.heroes[0].pos = a.dungeon.rooms[0].center()
+		var foe := a.bosses[-1]
+		guest.heard.clear()
+		for i in 60 * 14:
+			guest.me().hp = 5
+			guest.me().pos = b.foe_by(foe.id).pos + Vector2(0, 70)
+			b.flame.burning = true
+			for seat in seats:
+				seat.frame()
+			if guest.hears("hurt") > 0:
+				break
+		check(guest.hears("hurt") > 0, "the %s never hurts a guest" % boss)
+		if boss == "pair":
+			var first := a.bosses[0]
+			first.hp = 0
+			a.kill(first, Vector2.UP)
+			run(0.6)
+			check(b.boss != null and b.boss.id == a.boss.id and b.boss.hp > 0, "a guest does not see who is left of the pair")
 
 
 func _own_body() -> void:
@@ -329,6 +388,57 @@ func _flame() -> void:
 		check(other.hears("take") == 1, "the catch is heard %d times" % other.hears("take"))
 
 
+# A guest's relics do to the host's flame what they do on the guest's screen.
+func _relics() -> void:
+	table(7, 1)
+	var world := seats[0].world
+	var guest := seats[1]
+	for relic: String in [Relics.GOLF, Relics.TRAIL, Relics.OATH, Relics.BANK]:
+		world.heroes[1].give(world, relic)
+	run(0.5)
+	check(guest.me().relics.size() == 4, "relics do not reach the guest: %s" % [guest.me().relics])
+	guest.me().pos = world.dungeon.rooms[0].center() + Vector2(-150, 80)
+	world.flame.drop(world)
+	world.flame.pos = guest.me().pos + Vector2(40, 0)
+	run(0.6)
+	var husk := _dummy("husk", guest.me().pos + Vector2(200, 0))
+	run(0.4)
+	guest.pad.aim = guest.me().pos + Vector2(100, 0)
+	guest.pad.buttons = Pad.STRIKE
+	run(0.24)
+	guest.pad.buttons = 0
+	check(guest.world.flame.state == Flame.ROLLING, "the guest can't strike the flame")
+	run(2.0)
+	check(husk.hp < husk.max_hp, "the guest's struck flame burns nobody")
+	check(world.flame.state == Flame.LYING and guest.world.flame.state == Flame.LYING and world.flame.pos.distance_to(guest.world.flame.pos) < 2.0
+		and world.flame.pos.distance_to(guest.me().pos) > 90.0, "the struck flame lies in two places, %s and %s" % [world.flame.pos, guest.world.flame.pos])
+	guest.me().pos = world.flame.pos + Vector2(30, 0)
+	world.flame.fuel = 90.0
+	run(0.6)
+	guest.pad.buttons = Pad.THROW
+	run(0.05)
+	guest.pad.buttons = 0
+	run(0.4)
+	guest.pad.move = Vector2.LEFT
+	guest.pad.buttons = Pad.DASH
+	run(0.05)
+	guest.pad.buttons = 0
+	guest.pad.move = Vector2.ZERO
+	run(0.4)
+	check(world.coals.size() >= 3 and guest.world.coals.size() >= 3, "the guest's heel burns on %d and %d tiles" % [world.coals.size(), guest.world.coals.size()])
+	guest.pad.aim = guest.me().pos + Vector2(-120, 0)
+	guest.pad.buttons = Pad.THROW
+	run(0.05)
+	guest.pad.buttons = 0
+	run(0.6)
+	check(world.coals.any(func(coal: Dictionary) -> bool: return not coal.burn), "the host does not see the guest's banked coal")
+	var fuel := world.flame.fuel
+	guest.me().safe_t = 0.0
+	guest.me().hurt(guest.world, 9, Vector2.RIGHT, "test")
+	run(0.6)
+	check(not guest.me().down and world.heroes[1].hp == 1 and world.flame.fuel < fuel - 30.0, "the guest's oath does not hold: life %d, fuel %.0f of %.0f" % [world.heroes[1].hp, world.flame.fuel, fuel])
+
+
 func _gifts() -> void:
 	table(7, 2)
 	var world := seats[0].world
@@ -354,14 +464,14 @@ func _next_floor() -> void:
 	table(7, 1)
 	var world := seats[0].world
 	world.stairs_open = true
-	seats[1].me().pos = world.dungeon.stairs
+	seats[1].me().pos = world.dungeon.stairs + Vector2(50, 0)
 	world.flame.take(world, seats[0].me())
-	seats[0].me().pos = world.dungeon.stairs + Vector2(50, 0)
+	seats[0].me().pos = world.dungeon.stairs
 	seats[1].me().hp = 2
 	run(2.0)
 	check(world.depth == 2 and seats[1].world.depth == 2, "not on the next floor together")
 	check(world.dungeon.grid == seats[1].world.dungeon.grid and world.foes.size() == seats[1].world.foes.size(), "the second floors differ")
-	check(seats[1].me().pos.distance_to(world.heroes[1].pos) < 4.0 and seats[1].me().hp == 3, "the guest arrives elsewhere, or hurt")
+	check(seats[1].me().pos.distance_to(world.heroes[1].pos) < 4.0 and seats[1].me().hp == 4, "the guest arrives elsewhere, or hurt")
 	# starting over takes everyone along
 	seats[0].world = World.new(8, 2)
 	seats[0].party.host.share(seats[0].world)
@@ -403,7 +513,7 @@ func _guest_leaves() -> void:
 
 
 func _host_leaves() -> void:
-	table(102, 1, true, false)
+	table(102, 1, true, false, Place.TINDER)
 	seats[0].world.god = true
 	run(0.5)
 	seats[1].world.god = true
@@ -414,7 +524,7 @@ func _host_leaves() -> void:
 	run(0.5)
 	check(not guest.world.mirror and guest.said != "" and guest.world.here.size() == 1, "the guest does not play on")
 	check(guest.world.flame.state != Flame.HELD or guest.world.flame.holder == 1, "a ghost holds the flame")
-	for i in 60 * 60 * 14:
+	for i in 60 * 60 * 24:
 		if guest.world.over != "":
 			break
 		guest.frame()
@@ -454,13 +564,13 @@ func _refused() -> void:
 
 
 func _whole_run(players: int) -> void:
-	table(200 + players, players - 1, true, false)
+	table(200 + players, players - 1, true, false, "")
 	var world := seats[0].world
 	world.god = true
 	for seat in seats:
 		seat.world.god = true
 	var steps := 0
-	while world.over == "" and steps < 60 * 60 * 10:
+	while world.over == "" and steps < 60 * 60 * 24:
 		steps += 1
 		for seat in seats:
 			seat.world.god = true

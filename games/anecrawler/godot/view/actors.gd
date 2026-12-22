@@ -40,10 +40,15 @@ func advance(dt: float) -> void:
 		if around.has_point(room.brazier) and room.seen:
 			look(200000 + room.id).follow(stage, room.brazier, room.lit or _shines_on(room.brazier), dt)
 			_list.append({"y": room.brazier.y, "p": room.brazier, "room": room})
+	for i in world.candles.size():
+		var candle := world.candles[i]
+		if around.has_point(candle.pos) and world.dungeon.rooms[candle.room].seen:
+			look(300000 + i).follow(stage, candle.pos, candle.left > 0.0 or _shines_on(candle.pos), dt)
+			_list.append({"y": candle.pos.y, "p": candle.pos, "candle": i})
 	for gift in world.gifts:
 		_list.append({"y": gift.pos.y, "p": gift.pos, "gift": gift})
 	if world.flame.state == Flame.LYING:
-		_list.append({"y": world.flame.pos.y - 2.0, "p": world.flame.pos, "flame": true})
+		_list.append({"y": world.flame.pos.y - (2.0 if world.flame.z < 5.0 else -3.0), "p": world.flame.pos, "flame": true})
 	_list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.y < b.y)
 	queue_redraw()
 
@@ -81,10 +86,15 @@ func _draw() -> void:
 			_pillar(p, look(100000 + one.pillar))
 		elif one.has("room"):
 			_brazier(p, one.room, look(200000 + one.room.id))
+		elif one.has("candle"):
+			var candle := world.candles[one.candle]
+			var boss: bool = world.dungeon.rooms[candle.room].kind == "boss"
+			Bosses.candle(self, p, candle.left, Tasks.BELL_CANDLE_LIFE if boss else Tasks.CANDLE_LIFE, look(300000 + one.candle), time)
 		elif one.has("gift"):
 			_gift(p, one.gift)
 		else:
 			stage.lamp.draw_flame(self)
+	stage.ground.signs(self)
 
 
 # A friend can always be found, also far from any light.

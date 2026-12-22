@@ -23,6 +23,8 @@ var flies := false
 # how strongly it can be shoved
 var weight := 1.0
 var ember := 8.0
+# until fire on the floor burns it again
+var scald := 0.0
 var way_t := 0.0
 var way_to := Vector2.ZERO
 
@@ -43,6 +45,8 @@ func step(world: World, dt: float) -> void:
 		return
 	vel = Vector2.ZERO
 	mind(world, dt)
+	if not flies and world.dungeon.soil_at(pos) == Dungeon.WATER:
+		vel *= Hero.WADE
 	pos = world.dungeon.slide(pos, (vel + push) * dt, radius, flies)
 
 
@@ -52,6 +56,16 @@ func reflect(world: World, dt: float) -> void:
 	if (world.tick + id) % 3 == 0:
 		lit = world.is_lit(pos)
 	blow(world)
+
+
+# A boss on a deeper floor.
+func scale_to(_depth: int) -> void:
+	pass
+
+
+# Its weak moment, for the bar at the top.
+func open() -> bool:
+	return false
 
 
 func mind(_world: World, _dt: float) -> void:
@@ -108,6 +122,18 @@ func walk(world: World, goal: Vector2, speed: float, dt: float) -> void:
 			vel += other.pos.direction_to(pos) * 60.0
 
 
+# A boss never leaves its room. Returns the nearest point inside.
+func home(world: World, p: Vector2) -> Vector2:
+	var area := world.dungeon.rooms[room].area().grow(-radius - 4.0)
+	return p.clamp(area.position, area.end)
+
+
+# Every eighth of a boss's life that is struck off feeds the flame, so that a long fight does not starve it.
+func bleed(world: World, before: int, amount: float) -> void:
+	if hp > 0 and hp * 8 / max_hp < before * 8 / max_hp:
+		world.flame.feed(world, amount, pos)
+
+
 # Asks whether a blow does something, and returns true when it does.
 func hurt(world: World, damage: int, dir: Vector2, shove: float, by: int, heavy := false) -> bool:
 	if hp <= 0:
@@ -121,7 +147,7 @@ func wound(world: World, damage: int, dir: Vector2, shove: float, by: int, heavy
 	flash = 0.12
 	world.emit("hit", pos, {"angle": dir.angle(), "heavy": heavy, "kind": kind, "n": damage, "by": by, "foe": id})
 	if world.mirror:
-		world.reports.append(["hit", id, damage, dir.angle(), shove, heavy])
+		world.reports.append(["hit", id, damage, dir.angle(), shove, heavy, world.by_fire])
 		return
 	awake = true
 	hp -= damage
