@@ -73,7 +73,8 @@ clear from the code or `git log`.
 
 **`PLAN.md`**, written only by the director, at most 60 lines: the game at its
 best, what holds it back most, three or four orders with a "Done when" that
-playing can check, what is not for now, and the last five reviews.
+playing can check, how to work (advice to the worker, at most eight lines), what
+is not for now, and the last five reviews.
 
 **`NOTES.md`**, written only by the worker, at most 80 lines:
 
