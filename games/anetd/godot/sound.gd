@@ -1,0 +1,177 @@
+class_name Sound
+extends Node
+## Every sound, made in code when the game starts (one per frame, so the start stays quick),
+## and a small set of voices so that a hundred pops at once are not a hundred times as loud.
+
+const RATE := 22050
+const VOICES := 10
+
+var on := true
+## Browsers only allow sound after a click; main sets this on the first one.
+var awake := false
+
+var _streams := {}
+var _todo: Array[String] = ["pop", "shot", "lance", "puff", "zap", "chip", "break", "place", "upgrade", "coin", "clear", "leak", "lost", "whirl", "click", "burst", "lob", "blast", "wind"]
+var _voices: Array[AudioStreamPlayer] = []
+var _bed := AudioStreamPlayer.new()
+var _last := {}
+var _streak := 0.0
+var _noise := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_noise.seed = 5
+	for i in VOICES:
+		var voice := AudioStreamPlayer.new()
+		add_child(voice)
+		_voices.append(voice)
+	_bed.volume_db = -60.0
+	add_child(_bed)
+
+
+## force: how strong the wind is, 0 to 1.
+func update(delta: float, force: float) -> void:
+	_streak = maxf(0.0, _streak - delta * 5.0)
+	if not _todo.is_empty():
+		var sound: String = _todo.pop_front()
+		_streams[sound] = _make(sound)
+	if awake and on and _streams.has("wind"):
+		if not _bed.playing:
+			_bed.stream = _streams.wind
+			_bed.play()
+		_bed.volume_db = lerpf(_bed.volume_db, linear_to_db(0.05 + 0.2 * force), minf(1.0, delta * 1.5))
+	elif _bed.playing:
+		_bed.stop()
+
+
+## Each quick pop after another sounds a little higher.
+func pop() -> void:
+	_streak = minf(_streak + 1.0, 18.0)
+	play("pop", -7.0, 0.85 + _streak * 0.055, 0.035)
+
+
+## gap: the same sound is not started again within this many seconds.
+func play(sound: String, volume := -8.0, pitch := 1.0, gap := 0.06) -> void:
+	if not on or not awake or not _streams.has(sound):
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - float(_last.get(sound, -1.0)) < gap:
+		return
+	_last[sound] = now
+	for voice in _voices:
+		if not voice.playing:
+			voice.stream = _streams[sound]
+			voice.volume_db = volume
+			voice.pitch_scale = pitch
+			voice.play()
+			return
+
+
+func _make(sound: String) -> AudioStreamWAV:
+	match sound:
+		"pop":
+			return _build(0.13, func(t: float) -> float: return sin(TAU * (330.0 * t + 32.0 * (1.0 - exp(-t * 26.0)) * 0.25)) * exp(-t * 34.0) + _hiss() * 0.25 * exp(-t * 190.0))
+		"shot":
+			return _build(0.12, func(t: float) -> float: return (_tri(190.0 - 700.0 * t, t) * 0.5 + _hiss() * 0.32) * exp(-t * 42.0))
+		"lance":
+			return _build(0.35, func(t: float) -> float: return sin(TAU * (120.0 * t - 90.0 * t * t)) * 0.8 * exp(-t * 11.0) + _hiss() * 0.4 * exp(-t * 26.0))
+		"puff":
+			return _build(0.42, _soft(0.12, func(t: float) -> float: return sin(PI * minf(1.0, t / 0.42)) * exp(-t * 4.0) * 2.8))
+		"whirl":
+			return _build(1.1, _soft(0.2, func(t: float) -> float: return sin(PI * t / 1.1) * (1.3 + 0.8 * sin(TAU * 7.0 * t))))
+		"zap":
+			return _build(0.22, func(t: float) -> float: return (signf(sin(TAU * (90.0 + 60.0 * sin(t * 400.0)) * t)) * 0.22 + _hiss() * 0.42) * exp(-t * 20.0))
+		"chip":
+			return _build(0.12, func(t: float) -> float: return (sin(TAU * 1870.0 * t) + sin(TAU * 2790.0 * t) * 0.6) * 0.3 * exp(-t * 48.0))
+		"break":
+			return _build(0.4, func(t: float) -> float: return (sin(TAU * 820.0 * t) + sin(TAU * 1310.0 * t) * 0.7 + sin(TAU * 2110.0 * t) * 0.4) * 0.3 * exp(-t * 13.0) + _hiss() * 0.3 * exp(-t * 60.0))
+		"place":
+			return _build(0.25, func(t: float) -> float: return sin(TAU * (150.0 * t + 6.0 * (1.0 - exp(-t * 30.0)))) * 0.8 * exp(-t * 18.0) + _hiss() * 0.2 * exp(-t * 90.0))
+		"upgrade":
+			return _build(0.6, func(t: float) -> float: return _bell(523.3, t) + _bell(784.0, t - 0.09) + _bell(1046.5, t - 0.18))
+		"coin":
+			return _build(0.16, func(t: float) -> float: return sin(TAU * 1568.0 * t) * 0.3 * exp(-t * 32.0))
+		"clear":
+			return _build(1.3, func(t: float) -> float: return _bell(392.0, t) + _bell(523.3, t - 0.15) + _bell(659.3, t - 0.3) * 1.2)
+		"leak":
+			return _build(0.5, func(t: float) -> float: return sin(TAU * (62.0 * t + 3.0 * (1.0 - exp(-t * 18.0)))) * exp(-t * 7.5) + _hiss() * 0.12 * exp(-t * 40.0))
+		"lost":
+			return _build(1.8, func(t: float) -> float: return _bell(261.6, t) + _bell(220.0, t - 0.3) + _bell(146.8, t - 0.62) * 1.5)
+		"burst":
+			return _build(1.0, func(t: float) -> float: return sin(TAU * (52.0 * t + 5.0 * (1.0 - exp(-t * 12.0)))) * exp(-t * 4.0) + _hiss() * 0.4 * exp(-t * 9.0))
+		"lob":
+			return _build(0.3, func(t: float) -> float: return sin(TAU * (95.0 * t + 8.0 * (1.0 - exp(-t * 24.0)))) * exp(-t * 13.0) + _hiss() * 0.2 * exp(-t * 50.0))
+		"blast":
+			return _build(0.6, func(t: float) -> float: return sin(TAU * (70.0 * t + 5.0 * (1.0 - exp(-t * 20.0)))) * 0.7 * exp(-t * 9.0) + _hiss() * (0.45 * exp(-t * 16.0) + 0.09 * exp(-t * 5.0)))
+		"wind":
+			return _wind()
+	return _build(0.04, func(t: float) -> float: return sin(TAU * 700.0 * t) * 0.4 * exp(-t * 110.0))
+
+
+func _hiss() -> float:
+	return _noise.randf_range(-1.0, 1.0)
+
+
+func _tri(pitch: float, t: float) -> float:
+	return absf(fposmod(pitch * t, 1.0) * 4.0 - 2.0) - 1.0
+
+
+func _bell(pitch: float, t: float) -> float:
+	if t < 0.0:
+		return 0.0
+	return (sin(TAU * pitch * t) + 0.35 * sin(TAU * pitch * 2.0 * t) * exp(-t * 6.0)) * 0.3 * exp(-t * 4.6) * minf(1.0, t * 200.0)
+
+
+## Noise with its high end taken off, shaped by `loud`.
+func _soft(keep: float, loud: Callable) -> Callable:
+	var state := [0.0]
+	return func(t: float) -> float:
+		state[0] += (_hiss() - state[0]) * keep
+		return state[0] * float(loud.call(t))
+
+
+func _build(seconds: float, wave: Callable) -> AudioStreamWAV:
+	var count := int(seconds * RATE)
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	for i in count:
+		var t := i / float(RATE)
+		# the last few milliseconds fade, so nothing clicks
+		var end := minf(1.0, (count - i) / 180.0)
+		data.encode_s16(i * 2, int(clampf(float(wave.call(t)) * end, -1.0, 1.0) * 30000.0))
+	return _stream(data, RATE)
+
+
+## Three seconds of soft noise whose end runs into its start.
+func _wind() -> AudioStreamWAV:
+	const LOW_RATE := 11025
+	var count := LOW_RATE * 3
+	var over := LOW_RATE / 2
+	var raw := PackedFloat32Array()
+	raw.resize(count + over)
+	var a := 0.0
+	var b := 0.0
+	for i in raw.size():
+		a += (_noise.randf_range(-1.0, 1.0) - a) * 0.09
+		b += (a - b) * 0.09
+		raw[i] = b * 3.4
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	for i in count:
+		var value := raw[i]
+		if i < over:
+			value = lerpf(raw[count + i], raw[i], i / float(over))
+		data.encode_s16(i * 2, int(clampf(value, -1.0, 1.0) * 30000.0))
+	var stream := _stream(data, LOW_RATE)
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_end = count
+	return stream
+
+
+func _stream(data: PackedByteArray, rate: int) -> AudioStreamWAV:
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = rate
+	stream.data = data
+	return stream

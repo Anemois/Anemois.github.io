@@ -1,0 +1,86 @@
+extends Node2D
+## Draws every balloon and dart from the one atlas.
+
+var battle: Battle
+var atlas: Atlas
+var _time := 0.0
+
+
+func _ready() -> void:
+	material = Bake.premult()
+
+
+func update(delta: float) -> void:
+	_time += delta
+	queue_redraw()
+
+
+func _draw() -> void:
+	var lean := battle.wind.x * 0.14
+	var sway := battle.wind * 3.0
+	for whirl in battle.whirls:
+		var at := battle.route.at(whirl.d)
+		var shown := minf(1.0, whirl.left * 3.0)
+		var size := Vector2(1, 0.8) * (0.55 + float(whirl.radius) / 130.0)
+		atlas.put(self, "whirl", at, Bake.fade(Color("ffe6f5"), 0.75 * shown), size, _time * 7.0)
+		atlas.put(self, "whirl", at, Bake.glow(Color("c79bff"), 0.5 * shown), size * 0.7, _time * 10.0 + 1.0)
+
+	# from the back of the armada to the front, so the leaders are on top
+	for i in range(battle.balloons.size() - 1, -1, -1):
+		var b := battle.balloons[i]
+		if b.layers <= 0:
+			continue
+		var beat := _time * 2.2 + b.phase
+		var at := b.pos + Vector2(sin(beat * 0.7) * 2.0, sin(beat) * 3.0) + sway * sin(beat * 0.45)
+		var hit := maxf(0.0, b.squash)
+		var squash := Vector2(1.0 + 0.22 * hit, 1.0 - 0.18 * hit)
+		var turn := lean + sin(beat * 0.8) * 0.05 - clampf(b.push / 1600.0, 0.0, 0.3)
+		match b.kind:
+			"airship":
+				_airship(b, at, squash)
+				continue
+			"swift":
+				var size: float = Tuning.LAYER_SIZE[b.layers] * 0.92
+				# leans into its flight and trembles with speed
+				turn = 0.24 + sin(beat * 1.6) * 0.08 - clampf(b.push / 900.0, 0.0, 0.6)
+				atlas.put(self, "swift", at, Tuning.LAYER_COLOR[b.layers].lightened(0.12), squash * size * Vector2(1.0 + 0.07 * sin(_time * 17.0 + b.phase), 1.0), turn)
+			_:
+				var size: float = Tuning.LAYER_SIZE[mini(b.layers, 5)] * float(Tuning.KINDS[b.kind].size)
+				atlas.put(self, "plain%d" % mini(b.layers, 5), at, Color.WHITE, squash * size, turn)
+				if b.armour > 0.0:
+					atlas.put(self, "plate", at, Color.WHITE, squash * size, turn)
+		if b.chill > 0.0:
+			atlas.put(self, "frost", at, Bake.fade(Color.WHITE, clampf(b.chill * 2.0, 0.0, 0.95)), squash * Tuning.LAYER_SIZE[mini(b.layers, 5)], turn)
+		if hit > 0.6:
+			atlas.put(self, "glow", at, Bake.glow(Color.WHITE, (hit - 0.6) * 1.2), Vector2.ONE * 0.6)
+
+	for ember in battle.embers:
+		var shown := minf(1.0, float(ember.left) * 1.5)
+		atlas.put(self, "glow", ember.pos, Bake.glow(Color("ff8a4a"), 0.42 * shown), Vector2.ONE * float(ember.radius) / 44.0)
+		for i in 14:
+			# sparks that sink slowly and start again at the top
+			var fall := fposmod(_time * 0.7 + i * 0.371, 1.0)
+			var spot := Vector2(sin(i * 2.4) * 0.9, fall * 1.7 - 0.85) * float(ember.radius)
+			atlas.put(self, "spark", Vector2(ember.pos) + spot, Bake.glow(Color("ffc06a"), shown * sin(fall * PI)), Vector2.ONE * (0.4 + 0.25 * sin(_time * 9.0 + i)), i + _time)
+	for shell in battle.shells:
+		var way := 1.0 - float(shell.left) / float(shell.flight)
+		var high := 90.0 if float(shell.flight) > 0.7 else 16.0
+		var spot := Vector2(shell.from).lerp(shell.to, way) - Vector2(0, sin(way * PI) * high)
+		atlas.put(self, "glow", spot, Bake.glow(Color("ffb45e"), 0.8), Vector2.ONE * 0.45)
+		atlas.put(self, "shell", spot, Color.WHITE, Vector2.ONE * ((0.95 + 0.35 * sin(way * PI)) if high > 50.0 else 0.5), _time * 8.0)
+
+	for dart in battle.darts:
+		var heavy := dart.breaks
+		var trail := -dart.velocity * 0.035
+		atlas.put(self, "glow", dart.pos + trail, Bake.glow(Look.STORM if dart.spark > 0 or heavy else Color("ffd9a0"), 0.55), Vector2(0.75, 0.13 if not heavy else 0.24), dart.angle)
+		atlas.put(self, "lance" if heavy else "dart", dart.pos, Color.WHITE, Vector2.ONE * (0.9 if heavy else 0.8), dart.angle)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _airship(b: Balloon, at: Vector2, squash: Vector2) -> void:
+	var turn := clampf((battle.route.at(b.d + 60) - battle.route.at(b.d - 60)).angle(), -0.35, 0.35) * 0.6
+	atlas.put(self, "airship", at, Color.WHITE, Vector2.ONE.lerp(squash, 0.25), turn)
+	draw_set_transform(at + Vector2(0, -58))
+	var part := clampf(b.hp / b.hp_max, 0.0, 1.0)
+	draw_rect(Rect2(-52, -5, 104, 10), Look.INK)
+	draw_rect(Rect2(-50, -3, 100 * part, 6), Look.ACCENT if part > 0.35 else Look.BAD)

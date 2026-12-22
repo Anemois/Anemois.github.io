@@ -1,0 +1,227 @@
+extends Control
+## Everything on top of the field. It only shows things and says what was pressed; main decides.
+
+signal card_down(kind: String)
+signal card_up
+signal pause_pressed
+signal speed_pressed
+signal sound_pressed
+signal start_over
+
+const Vane := preload("res://ui/vane.gd")
+const TowerCard := preload("res://ui/tower_card.gd")
+const TowerPanel := preload("res://ui/tower_panel.gd")
+
+var battle: Battle
+var atlas: Atlas
+var panel := TowerPanel.new()
+var cards: Array[TowerCard] = []
+var bar := HBoxContainer.new()
+var _stats := Control.new()
+var _vane := Vane.new()
+var _pause := Style.button("Pause", 17)
+var _speed := Style.button("x1", 17)
+var _sound := Style.button("Sound on", 17)
+var _buttons := HBoxContainer.new()
+var _hint := Style.label("", 19)
+var _tip := Style.label("", 17, Look.SOFT)
+var _banner := Style.label("", 46)
+var _under := Style.label("", 21, Look.SOFT)
+var _banner_left := 0.0
+var _menu := PanelContainer.new()
+var _sure := false
+var _over := Style.button("Start over", 18)
+var _gold_shown := 0.0
+var _gold_kick := 0.0
+var _lives_kick := 0.0
+var _lives_last := 20
+var _gold_last := -1
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stats.position = Vector2(14, 12)
+	_stats.size = Vector2(318, 58)
+	_stats.draw.connect(_draw_stats)
+	add_child(_stats)
+	var coin := Control.new()
+	coin.material = Bake.premult()
+	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coin.draw.connect(func() -> void:
+		atlas.put(coin, "coin", Vector2(134, 29), Color.WHITE, Vector2.ONE * (0.95 + 0.3 * _gold_kick))
+		atlas.put(coin, "lamp", Vector2(243, 29), Color.WHITE, Vector2.ONE * (0.95 + 0.4 * _lives_kick)))
+	_stats.add_child(coin)
+	_stats.set_meta("coin", coin)
+	_vane.battle = battle
+	add_child(_vane)
+
+	_buttons.add_theme_constant_override("separation", 8)
+	for button: Button in [_pause, _speed, _sound]:
+		button.custom_minimum_size = Vector2(58, 44)
+		_buttons.add_child(button)
+	_pause.custom_minimum_size.x = 84
+	_sound.custom_minimum_size.x = 104
+	_pause.pressed.connect(func() -> void: pause_pressed.emit())
+	_speed.pressed.connect(func() -> void: speed_pressed.emit())
+	_sound.pressed.connect(func() -> void: sound_pressed.emit())
+	add_child(_buttons)
+
+	bar.add_theme_constant_override("separation", 12)
+	for kind in Tuning.TOWER_ORDER:
+		var card := TowerCard.new()
+		card.kind = kind
+		card.number = cards.size() + 1
+		card.atlas = atlas
+		card.battle = battle
+		card.button_down.connect(func() -> void: card_down.emit(kind))
+		card.button_up.connect(func() -> void: card_up.emit())
+		cards.append(card)
+		bar.add_child(card)
+	add_child(bar)
+
+	for label: Label in [_hint, _tip, _banner, _under]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.add_theme_color_override("font_outline_color", Color(Look.INK, 0.85))
+		label.add_theme_constant_override("outline_size", 8)
+		add_child(label)
+	for label: Label in [_hint, _tip]:
+		label.add_theme_stylebox_override("normal", Style.box(Color(Look.PANEL, 0.8), 14, Color(1, 1, 1, 0.08), 16))
+		label.add_theme_constant_override("outline_size", 0)
+		label.add_theme_color_override("font_color", Look.CREAM)
+		label.hide()
+	panel.battle = battle
+	add_child(panel)
+	_build_menu()
+
+
+func _build_menu() -> void:
+	_menu.add_theme_stylebox_override("panel", Style.box(Color(Look.PANEL, 0.96), 20, Color(1, 1, 1, 0.16), 28))
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 12)
+	var title := Style.label("Paused", 30)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rows.add_child(title)
+	var resume := Style.button("Go on  (Space)", 18)
+	resume.custom_minimum_size = Vector2(280, 48)
+	resume.pressed.connect(func() -> void: pause_pressed.emit())
+	rows.add_child(resume)
+	_over.custom_minimum_size = Vector2(280, 48)
+	_over.pressed.connect(func() -> void:
+		if _sure:
+			start_over.emit()
+		_sure = not _sure
+		_over.text = "Sure? Everything is lost" if _sure else "Start over")
+	rows.add_child(_over)
+	_menu.add_child(rows)
+	_menu.hide()
+	add_child(_menu)
+
+
+## Called when the towers, the gold or the battle itself changed.
+func rebind(now: Battle) -> void:
+	battle = now
+	_vane.battle = now
+	panel.battle = now
+	panel.open(null)
+	for card in cards:
+		card.battle = now
+	_gold_last = -1
+
+
+func update(delta: float) -> void:
+	var screen := size
+	_vane.position = Vector2((screen.x - _vane.size.x) / 2.0, 12)
+	# next to the stats when the window is narrow
+	_buttons.position = Vector2(screen.x - _buttons.size.x - 14, 18)
+	bar.position = Vector2((screen.x - bar.size.x) / 2.0, screen.y - 84)
+	for label: Label in [_hint, _tip]:
+		label.reset_size()
+		label.position = Vector2(roundf((screen.x - label.size.x) / 2.0), screen.y - 134)
+	_banner_left -= delta
+	var seen := clampf(minf(_banner_left * 1.6, (3.0 - _banner_left) * 5.0), 0.0, 1.0)
+	_banner.modulate.a = seen
+	_under.modulate.a = seen
+	_banner.size = Vector2(screen.x, 60)
+	_banner.position = Vector2(0, 92 - 10.0 * (1.0 - seen))
+	_under.size = Vector2(screen.x, 30)
+	_under.position = Vector2(0, 150)
+	_menu.position = ((screen - _menu.size) / 2.0).round()
+
+	_gold_shown = lerpf(_gold_shown, battle.gold, 1.0 - exp(-delta * 9.0))
+	if absf(_gold_shown - battle.gold) < 0.6:
+		_gold_shown = battle.gold
+	_gold_kick = move_toward(_gold_kick, 0.0, delta * 5.0)
+	_lives_kick = move_toward(_lives_kick, 0.0, delta * 3.0)
+	if battle.lives < _lives_last:
+		_lives_kick = 1.0
+	_lives_last = battle.lives
+	_stats.queue_redraw()
+	_stats.get_meta("coin").queue_redraw()
+	if battle.gold != _gold_last:
+		_gold_last = battle.gold
+		for card in cards:
+			card.refresh()
+		if panel.visible:
+			panel.refresh()
+
+
+func _draw_stats() -> void:
+	var font := get_theme_default_font()
+	_stats.draw_style_box(Style.box(Look.PANEL, 16), Rect2(Vector2.ZERO, _stats.size))
+	_stats.draw_string(font, Vector2(16, 37), "Wave %d" % battle.wave, HORIZONTAL_ALIGNMENT_LEFT, 104, 22, Look.CREAM)
+	_stats.draw_string(font, Vector2(150, 37), _short(roundi(_gold_shown)), HORIZONTAL_ALIGNMENT_LEFT, 80, 22, Look.ACCENT)
+	_stats.draw_string(font, Vector2(260, 37), str(battle.lives), HORIZONTAL_ALIGNMENT_LEFT, 60, 22,
+		Look.CREAM.lerp(Look.BAD, maxf(_lives_kick, 1.0 - battle.lives / 10.0)))
+
+
+static func _short(amount: int) -> String:
+	return str(amount) if amount < 100000 else "%.1fk" % (amount / 1000.0)
+
+
+func gold_landed() -> void:
+	_gold_kick = 1.0
+
+
+## Where the coins fly to, on the screen.
+func gold_spot() -> Vector2:
+	return _stats.position + Vector2(134, 29)
+
+
+func banner(text: String, under: String) -> void:
+	_banner.text = text
+	_under.text = under
+	_banner_left = 3.0
+
+
+func hint(text: String) -> void:
+	_hint.text = text
+	_hint.visible = text != "" and _tip.text == ""
+
+
+## What the picked or pointed-at tower card is about. It takes the hint's place.
+func tip(text: String) -> void:
+	_tip.text = text
+	_tip.visible = text != ""
+	_hint.visible = _hint.text != "" and text == ""
+
+
+func show_settings(paused: bool, speed: int, sound: bool) -> void:
+	_pause.text = "Go on" if paused else "Pause"
+	_speed.text = "x%d" % speed
+	_sound.text = "Sound on" if sound else "Sound off"
+	_menu.visible = paused
+	_sure = false
+	_over.text = "Start over"
+
+
+func pointed_card() -> String:
+	for card in cards:
+		if card.is_hovered():
+			return card.kind
+	return ""
+
+
+func over_bar(at: Vector2) -> bool:
+	return Rect2(bar.position, bar.size).grow(8).has_point(at)
