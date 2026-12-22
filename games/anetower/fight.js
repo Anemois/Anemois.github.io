@@ -458,18 +458,20 @@ export function openFight(app, b){
         const fill = Math.min(1, s.value / s.need);
         const result = busy ? null : B.skillOutlook(b, s);
         const uses = s.left === 1 ? "1 use left" : `${s.left} uses left`;
+        const availability = busy ? "Wait for your turn" : `${uses} this turn`;
 
         ui.skill.style.setProperty("--fill", fill);
         ui.skill.classList.toggle("ready", s.ready && !busy);
         ui.skill.classList.toggle("used", s.left <= 0);
         ui.skill.dataset.tip = `<b>${esc(s.name)}</b> (Q · free)` +
-            `<p>${s.resource} ${s.value} / ${s.need} · ${uses} this turn</p>` +
+            `<p>${s.resource} ${s.value} / ${s.need} · ${availability}</p>` +
             (s.note ? `<p>${esc(s.note)}</p>` : "") +
             (result ? `<p><b>Cast now</b> · ${result.damage} HP damage<br>${s.resource} gauge ${s.value} → ${result.gauge}</p>` +
                 (result.finisher ? "<p>You win immediately.</p>" : `<p>End immediately after · ${b.hero.hp} → ${result.hp} HP</p>`) : "") +
             `<p><b>Base skill</b> · ${esc(s.text)}</p>`;
         setLabel(ui.gauge, s.value);
         showOutlook(ui.skillOutlook, result);
+        app.tips.refresh(ui.skill);
 
     }
 
@@ -479,6 +481,7 @@ export function openFight(app, b){
         const h = b.hero;
         const skill = B.skillState(b);
 
+        shown.skill = skill;
         renderSkill(skill);
         setLabel(ui.energy, `${h.energy}/${h.maxEnergy}`);
         ui.energy.classList.toggle("empty", h.energy === 0);
@@ -599,6 +602,39 @@ export function openFight(app, b){
     }
 
 
+    // Each strike gets a fixed spot above the HP bar, including the
+    // strike that spends the last Block and also takes HP.
+    function showStrike(e){
+
+        const {index, total, reprise} = e.volley;
+        const el = document.createElement("span");
+        const tag = reprise ? "<strong>Reprise</strong>" : "";
+        const loss = e.amount && e.blocked ? `−${e.amount} HP` : `−${e.amount}`;
+        const detail = e.amount && e.blocked ? `${e.blocked} blocked` : e.blocked ? "blocked" : "HP";
+
+        el.className = "at-strike";
+        el.classList.toggle("hurt", e.amount > 0);
+        el.innerHTML = `${tag}<b>${e.amount ? loss : e.blocked}</b><small>${detail}</small>`;
+
+        // Keep a five-hit flurry clear of the Skill and its next forecast.
+        const width = (total - 1) * 86;
+        const left = Math.min(HERO_SPOT.x - width / 2, SKILL_SPOT.x - 120 - width);
+
+        place(el, left + index * 86, GROUND - 100);
+        ui.battle.appendChild(el);
+        el.addEventListener("animationend", () => el.remove(), {once: true});
+
+    }
+
+
+    function clearStrikes(){
+
+        for(const el of ui.battle.querySelectorAll(".at-strike"))
+            el.remove();
+
+    }
+
+
     /* ---------------- Acting ---------------- */
 
     function arm(next){
@@ -676,6 +712,7 @@ export function openFight(app, b){
         if(!applyAction(b, action, key))
             return false;
 
+        clearStrikes();
         if(action.kind === "sweet"){
 
             app.run.sweets[action.slot] = null;
@@ -922,7 +959,11 @@ export function openFight(app, b){
                 const x = at.x + (e.side ? 36 * e.side : 0);
                 const y = at.y - (cuts ? 108 : 40);
 
-                if(e.amount > 0)
+                if(e.kind === "attack" && !e.volley?.index)
+                    clearStrikes();
+                if(e.volley)
+                    showStrike(e);
+                else if(e.amount > 0)
                     fx.text(x + rand(e.side ? 8 : 30), y + rand(20), e.amount, {colour, size: cuts ? 32 : e.amount >= 20 ? 58 : 44, pop: true, life: e.side ? .58 : 1, rise: 70});
                 else if(e.blocked)
                     fx.text(x, y, "Blocked", {colour: "#9fd8ff", size: e.side || cuts ? 24 : 30, life: e.side ? .28 : .75});
@@ -1063,6 +1104,13 @@ export function openFight(app, b){
                 fx.text(at.x, at.y + 42, "Reprise cancelled", {colour: "#7ef0b4", size: 27, life: .9, rise: 24});
                 break;
 
+            case "pause":
+                // Let the whole volley fade together after recovery. The
+                // next foe can wind up while the final hit is still visible.
+                for(const el of ui.battle.querySelectorAll(".at-strike"))
+                    el.classList.add("done");
+                break;
+
             case "act":
                 if(e.index){
 
@@ -1131,6 +1179,7 @@ export function openFight(app, b){
                 break;
 
             case "endTurn":
+                shown.defending = true;
                 hand.clear();
                 banner("Enemy Turn", true);
                 renderFoes();
@@ -1138,6 +1187,7 @@ export function openFight(app, b){
 
             case "turn":
                 busy = false;
+                shown.defending = false;
                 shown.piles = null;
                 syncShown();
                 renderAll();
@@ -1173,8 +1223,19 @@ export function openFight(app, b){
 
     function refreshPlate(key){
 
-        if(key === "hero")
+        if(key === "hero"){
+
             renderHero();
+            // Keep the last committed gauge until the hand clears.
+            // The rules have dealt the next hand by the time attacks land.
+            if(shown.defending && shown.skill.id === "crash" && shown.skill.value !== shown.hero.block){
+
+                shown.skill.value = shown.hero.block;
+                renderSkill(shown.skill);
+
+            }
+
+        }
         else{
 
             const el = ui.foes.querySelector(`[data-key="${key}"] .at-plate`);

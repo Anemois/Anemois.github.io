@@ -83,6 +83,10 @@ function actionBeats(opener, outcomes, push, hero){
             // new random star, gets a fresh stroke and a fresh release.
             if(e.type === "hit" && (hits.has(e.who) || (id === "star" && hits.size)))
                 flush();
+            // Space the contacts by the announced attack. A lethal hit or
+            // Ice Mirror can end it before the extra strike ever lands.
+            if(enemy && opener.total > 1)
+                e.volley = {index: stroke, total: opener.total, reprise: stroke === opener.hits};
             if(!enemy && (e.type === "hit" || !targets.has(e.who)))
                 e.card = id;
             if(e.type === "hit")

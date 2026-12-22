@@ -804,6 +804,54 @@ button.at-card {
     100% { opacity:0; transform:translateY(-.5cqw); }
 }
 
+.at-strike {
+    position:absolute;
+    translate:-50% -50%;
+    display:grid;
+    place-content:center;
+    width:5cqw;
+    height:3.3cqw;
+    border:.08cqw solid #7fb0df;
+    border-radius:.25cqw;
+    background:linear-gradient(#182e46, #080c18);
+    box-shadow:0 .15cqw .5cqw rgba(0, 0, 0, .65);
+    color:#c0e6ff;
+    font-size:1.3cqw;
+    line-height:1.1;
+    text-align:center;
+    white-space:nowrap;
+    pointer-events:none;
+}
+
+.at-strike.done {
+    animation:at-volley 1.5s ease-out forwards;
+}
+
+@keyframes at-volley {
+    0%, 70% { opacity:1; }
+    100% { opacity:0; transform:translateY(-.5cqw); }
+}
+
+.at-strike.hurt {
+    border-color:#e0485e;
+    background:linear-gradient(#490f1b, #140408);
+    color:#ffb0ba;
+}
+
+.at-strike small {
+    font-size:.93cqw;
+}
+
+.at-strike strong {
+    position:absolute;
+    bottom:100%;
+    width:100%;
+    padding:.15em 0;
+    background:var(--gold);
+    color:var(--void);
+    font-size:1cqw;
+}
+
 @keyframes at-bob {
     50% { transform:translateY(-.25cqw); }
 }

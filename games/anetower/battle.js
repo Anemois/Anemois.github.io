@@ -1195,6 +1195,8 @@ function doMove(b, foe, id){
     const move = FOES[foe.id].moves[id];
     const h = b.hero;
     const index = move.seal ? indexPlan(b, move) : null;
+    const hits = move.dmg !== undefined ? move.times ?? 1 : 0;
+    const total = hits && foe.reprise > 0 ? hits + 1 : hits;
 
     foe.history.push(id);
     foe.turns++;
@@ -1204,13 +1206,11 @@ function doMove(b, foe, id){
     foe.intent = move.reserve && h.energy > 0 ? move.reserve : null;
     emit(b, "act", {who: foe.key, foeId: foe.id, move: move.name, index, silence: move.silence ? id : null,
         gather: move.reserve ? {dimmed: Boolean(foe.intent)} : null,
-        attack: move.dmg !== undefined, boss: foe.boss && move.dmg !== undefined ? foe.id : null});
+        attack: hits > 0, hits, total, boss: foe.boss && hits ? foe.id : null});
 
-    if(move.dmg !== undefined){
+    if(hits){
 
         foe.attacks++;
-        const hits = move.times ?? 1;
-        const total = hits + (foe.reprise > 0 ? 1 : 0);
 
         for(let i = 0; i < total && foe.hp > 0 && !over(b); i++){
 

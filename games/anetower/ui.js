@@ -110,9 +110,8 @@ export function tips(stage, tip){
 
         }
 
-        tip.innerHTML = target.dataset.tip;
         tip.hidden = false;
-        place(target);
+        refresh(target);
 
     });
 
@@ -124,7 +123,12 @@ export function tips(stage, tip){
     });
 
 
-    function place(target){
+    function refresh(target){
+
+        if(target !== over || tip.hidden)
+            return;
+
+        tip.innerHTML = target.dataset.tip;
 
         const box = stage.getBoundingClientRect();
         const r = target.getBoundingClientRect();
@@ -152,7 +156,7 @@ export function tips(stage, tip){
 
     }
 
-    return {hide: () => { over = null; tip.hidden = true; }};
+    return {refresh, hide: () => { over = null; tip.hidden = true; }};
 
 }
 

@@ -201,6 +201,87 @@ test("warden flurries gain just one blockable contact at 3, cancelled at 10 HP",
 });
 
 
+function incoming(b, dt = .1){
+
+    const hits = [];
+    let frame = 0;
+    const playback = createPlayback(e => {
+
+        if(e.type === "hit")
+            hits.push({...e, frame});
+
+    });
+
+    playback.enqueue(B.takeEvents(b));
+    B.endTurn(b);
+    playback.enqueue(B.takeEvents(b));
+    while(!playback.advance(dt))
+        frame++;
+
+    return hits;
+
+}
+
+
+test("Foxfire shows each block and labels only the extra contact as Reprise", () => {
+
+    for(const dt of [1 / 60, .1]){
+
+        const b = fight(3, "kitsune");
+
+        assert.ok(B.play(b, b.hand.find(c => c.id === "wall").uid));
+        const hits = incoming(b, dt);
+
+        assert.deepEqual(hits.map(e => [e.blocked, e.amount]), [[4, 0], [4, 0], [4, 0], [0, 5]]);
+        for(const [index, hit] of hits.entries()){
+
+            assert.deepEqual(hit.volley, {index, total: 4, reprise: index === 3});
+            if(index)
+                assert.ok(hit.frame > hits[index - 1].frame);
+
+        }
+        assert.equal(b.hero.hp, 77);
+
+    }
+
+});
+
+
+test("Crash leaves a partial block, and its cancelled Reprise has no slot", () => {
+
+    const b = fight(3, "kitsune");
+
+    assert.ok(B.play(b, b.hand.find(c => c.id === "wall").uid));
+    assert.ok(B.useSkill(b, b.foes[0].key));
+    const hits = incoming(b).filter(e => e.who === "hero");
+
+    assert.deepEqual(hits.map(e => [e.blocked, e.amount]), [[4, 0], [2, 2], [0, 4]]);
+    assert.ok(hits.every(e => e.volley.total === 3 && !e.volley.reprise));
+    assert.equal(b.hero.hp, 76);
+
+});
+
+
+test("a lethal blow or Ice Mirror can end a volley early without a phantom Reprise", () => {
+
+    const lethal = fight(3, "kitsune");
+    const mirror = fight(2, "oni");
+
+    lethal.hero.hp = 9;
+    assert.deepEqual(incoming(lethal).map(e => [e.amount, e.volley.reprise]), [[4, false], [4, false], [1, false]]);
+    assert.equal(lethal.phase, "lost");
+
+    mirror.hero.powers.mirror = mirror.foes[0].hp;
+    const hits = incoming(mirror);
+
+    assert.deepEqual(hits.map(e => e.kind), ["attack", "mirror"]);
+    assert.deepEqual(hits[0].volley, {index: 0, total: 2, reprise: false});
+    assert.equal(hits[1].volley, undefined);
+    assert.equal(mirror.phase, "won");
+
+});
+
+
 test("damage previews account for expiring Vulnerable and earlier allies", () => {
 
     const b = fight(1, "shroom");
