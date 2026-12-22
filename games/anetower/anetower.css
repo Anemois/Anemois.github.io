@@ -856,7 +856,7 @@ button.at-card {
     min-width:10cqw;
 }
 
-.at-outlook, .at-choice, .at-skill-outlook {
+.at-outlook, .at-option, .at-skill-outlook {
     position:absolute;
     /* Keep the aim arrow behind the forecast, even with the pointer over it. */
     z-index:5;
@@ -879,13 +879,40 @@ button.at-card {
 }
 
 .at-choice {
+    position:absolute;
+    z-index:5;
     bottom:.3cqw;
+    max-width:100%;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:.12cqw;
+    pointer-events:none;
+}
+
+.at-option {
+    position:static;
     max-width:100%;
     padding:.2cqw .3cqw;
     line-height:1.25;
-    white-space:normal;
+    white-space:pre-line;
     text-wrap:balance;
-    pointer-events:none;
+}
+
+/* A full row of Torn Pages leaves no room below their intent for both lines. */
+.at-choice.page:has(.flash:not([hidden])) {
+    bottom:calc(100% + 4cqw);
+    /* The labels now sit outside the Page's normal target area. */
+    pointer-events:auto;
+}
+
+.at-choice.page:has(.flash:not([hidden])) .at-option {
+    font-size:.95cqw;
+}
+
+.at-option.flash {
+    color:#ffe7a6;
+    box-shadow:inset 0 0 0 .08cqw var(--gold);
 }
 
 .at-skill-outlook {
@@ -893,15 +920,15 @@ button.at-card {
     pointer-events:none;
 }
 
-.at-outlook.safe, .at-choice.safe, .at-skill-outlook.safe {
+.at-outlook.safe, .at-option.safe, .at-skill-outlook.safe {
     color:var(--teal);
 }
 
-.at-choice.safe.more-pages, .at-skill-outlook.safe.more-pages {
+.at-option.safe.more-pages, .at-skill-outlook.safe.more-pages {
     color:var(--gold);
 }
 
-.at-outlook.lethal, .at-choice.lethal, .at-skill-outlook.lethal {
+.at-outlook.lethal, .at-option.lethal, .at-skill-outlook.lethal {
     box-shadow:inset 0 0 0 .08cqw #ff7589;
     background:#73162c;
     color:white;

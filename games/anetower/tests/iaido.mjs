@@ -131,3 +131,102 @@ test("a reshuffle, Echo and spent Battle Focus leave the real draw and refund al
     assert.equal(preview(b, "mastery", true).damage, 30);
 
 });
+
+
+test("on the Twins, the smaller Flash can save Akane when both card-only lines are lethal", () => {
+
+    const b = fight(["twinA", "twinB"]);
+
+    B.endTurn(b);
+    B.endTurn(b);
+
+    // D3 climb 39595, 28F. Lumi has one Block left after Twin Blessing.
+    Object.assign(b.hero, {hp: 17, combo: 2, sharp: 4, powers: {cuts: 1}});
+    Object.assign(b.foes[0], {hp: 31, block: 1});
+    Object.assign(b.foes[1], {hp: 60, reprise: 5});
+    const uid = b.nextUid++;
+
+    b.hand = [{id: "twin", uid}];
+    const before = structuredClone(b);
+
+    for(const [i, target] of b.foes.entries()){
+
+        const play = next => B.play(next, uid, target.key);
+        const plan = B.aimOutlook(b, play);
+
+        assert.deepEqual(b, before);
+        assert.equal(plan.hp, 0);
+        assert.equal(plan.flash.damage, i ? 48 : 45);
+        assert.equal(plan.flash.hp, i ? 0 : 9);
+
+        const actual = structuredClone(b);
+
+        assert.ok(play(actual));
+        assert.deepEqual(plan.flash, B.skillOutlook(actual));
+        assert.ok(B.useSkill(actual));
+        B.endTurn(actual);
+        assert.equal(actual.hero.hp, plan.flash.hp);
+
+    }
+
+});
+
+
+test("an invalid aim, a spent Flash or lethal recoil cannot offer a follow-up", () => {
+
+    const b = fight(["doll", "hound"]);
+    const uid = b.nextUid++;
+
+    b.hand = [{id: "slash", uid}];
+    b.hero.combo = 2;
+    const play = next => B.play(next, uid, b.foes[0].key);
+
+    assert.equal(B.aimOutlook(b, next => B.play(next, uid)), null);
+    b.hero.skillLeft = 0;
+    assert.deepEqual(B.aimOutlook(b, play), B.turnOutlook(b, play));
+    b.hero.skillLeft = 1;
+    b.foes[0].st.thorns = b.hero.hp;
+    const plan = B.aimOutlook(b, play);
+
+    assert.equal(plan.hp, 0);
+    assert.equal(plan.flash, undefined);
+
+});
+
+
+test("the Flash line counts the replacement Page only if the cast frees its slot", () => {
+
+    const b = fight(["archivist", "page", "page", "page", "page"]);
+    const uid = b.nextUid++;
+
+    b.hand = [{id: "flurry", up: true, uid}];
+    b.hero.combo = 1;
+    const plan = B.aimOutlook(b, next => B.play(next, uid, b.foes[1].key));
+
+    assert.equal(plan.pages, 0);
+    assert.equal(plan.flash.pages, 1);
+    assert.equal(plan.flash.pageChange, 1);
+    assert.equal(plan.flash.hp, plan.hp + 6);
+
+});
+
+
+test("aiming ink distinguishes an immediate Flash victory from one needing a Poison tick", () => {
+
+    const b = fight(["doll", "hound"]);
+
+    b.hero.combo = 3;
+    b.foes[0].hp = 19;
+    b.foes[1].hp = 12;
+    const before = structuredClone(b);
+    const poison = B.aimOutlook(b, next => B.useSweet(next, "macaron", b.foes[0].key));
+    const hit = B.aimOutlook(b, next => B.useSweet(next, "soda", b.foes[0].key));
+
+    assert.deepEqual(b, before);
+    assert.ok(poison.flash.won);
+    assert.equal(poison.flash.finisher, false);
+    assert.equal(poison.flash.damage, 24);
+    assert.ok(hit.flash.finisher);
+    assert.equal(hit.flash.damage, 12);
+
+});

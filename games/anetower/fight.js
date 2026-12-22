@@ -211,7 +211,10 @@ export function openFight(app, b){
             return `<div class="at-spot at-foe ${dead ? "dead" : ""}" data-key="${foe.key}"
                 style="left:${(spot.x - spot.w / 2) / DW * 100}%;top:${(spot.y - spot.h) / DH * 100}%;width:${spot.w / DW * 100}%;height:${spot.h / DH * 100}%">
                 ${intent(foe)}
-                <span class="at-choice" hidden></span>
+                <span class="at-choice ${foe.id === "page" ? "page" : ""}" hidden>
+                    <span class="at-option"></span>
+                    <span class="at-option flash"></span>
+                </span>
                 <div class="at-plate">${foePlate(foe)}</div>
             </div>`;
 
@@ -504,20 +507,32 @@ export function openFight(app, b){
         else if(result.won)
             label = loss ? `Win · −${loss} HP` : "You win";
 
-        if(el === ui.skillOutlook)
+        const flash = el.classList.contains("flash");
+        const compare = flash || result.flash;
+
+        if(compare){
+
+            if(result.hp && !result.won)
+                label = `${result.hp} HP left`;
+            label = `End · ${label}`;
+            if(flash)
+                label = `Q · ${result.damage} total damage\n${result.finisher ? "You win" : label}`;
+
+        }
+        else if(el === ui.skillOutlook)
             label = result.finisher ? "Q · You win" : `Q then End · ${label}`;
 
         // Don't cover every target with a repeat of the warden's intent.
         if(result.pageChange && result.hp && !result.won){
 
-            if(el !== ui.skillOutlook && loss)
+            if(el !== ui.skillOutlook && loss && !compare)
                 label = `−${loss} HP`;
-            label += ` · ${pages(result.pages)}`;
+            label += (compare ? "\n" : " · ") + pages(result.pages);
 
         }
 
         if(result.stoppedFrail && result.hp && !result.won)
-            label += " · Stops Frail";
+            label += compare ? "\nStops Frail" : " · Stops Frail";
 
         setLabel(el, label);
         el.classList.toggle("safe", !loss);
@@ -538,10 +553,17 @@ export function openFight(app, b){
             const foe = B.foeByKey(b, Number(el.dataset.key));
             const ok = foe && armed && (!skill || skill.valid(foe));
 
-            const result = ok ? B.turnOutlook(b, next => applyAction(next, armed, foe.key)) : null;
+            const result = ok ? B.aimOutlook(b, next => applyAction(next, armed, foe.key)) : null;
+            const choice = el.querySelector(".at-choice");
 
             el.classList.toggle("targetable", Boolean(ok));
-            showOutlook(el.querySelector(".at-choice"), result);
+            choice.hidden = !result;
+            if(result){
+
+                showOutlook(choice.firstElementChild, result);
+                showOutlook(choice.lastElementChild, result.flash);
+
+            }
 
         }
 

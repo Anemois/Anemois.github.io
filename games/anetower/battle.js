@@ -1091,6 +1091,31 @@ export function endTurn(b){
 }
 
 
+// Compare ending after the aimed action with casting Flash first.
+// Branch after the hit so both lines share its target, recoil and draws.
+export function aimOutlook(b, act){
+
+    let flash;
+    const result = turnOutlook(b, next => {
+
+        if(!act(next))
+            return false;
+
+        if(next.hero.id === "akane")
+            flash = skillOutlook(next);
+
+        return true;
+
+    });
+
+    if(flash)
+        result.flash = flash;
+
+    return result;
+
+}
+
+
 // Resolve just the actions the player can see. Use the real turn order on
 // a separate battle so aiming can't spend cards, advance the seed or queue FX.
 export function turnOutlook(b, act = null){
