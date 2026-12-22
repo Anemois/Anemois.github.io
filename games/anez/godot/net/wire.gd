@@ -3,7 +3,7 @@ extends RefCounted
 ## How the game is written into bytes and read back. The relay only takes text, so the bytes travel as base64;
 ## a text that starts with "{" is JSON instead (hello, welcome, no, again).
 
-const VERSION := 1  # raise it whenever anything in here or in the rules changes
+const VERSION := 2  # raise it whenever anything in here or in the rules changes
 
 enum {SPOT, ANGLE, SMALL, BIG, TENTH, FLAG}
 
@@ -20,6 +20,7 @@ const EVENTS: Array[Array] = [
 	["clang", "at"], ["power", "on"], ["crate", "who", "at", "kind"], ["hurt", "who", "at", "way"], ["fall", "who", "at"],
 	["down", "who", "at"], ["up", "who", "at", "by"], ["died", "who", "at"], ["joined", "who"], ["left", "who"],
 	["ready", "who", "on"], ["surge", "number"], ["day"], ["night"], ["dawn"], ["bus"], ["won"], ["lost"],
+	["can", "who", "at"], ["poured", "who", "at", "kind"], ["low"], ["dry"], ["dusk"], ["hammer", "who", "at"],
 ]
 
 const ORDER_SIZE := 7
@@ -32,6 +33,7 @@ const DEEP := 4095.0 / Block.H
 class Snap:
 	var step := 0
 	var time := 0.0
+	var fuel := 0.0
 	var ack := 0  # the last of this guest's orders the host has used
 	var mine := PackedFloat32Array()  # exact: x, z, vx, vz, gun, reload, shove
 	var shells := 0
@@ -157,6 +159,7 @@ static func _get_spot(from: StreamPeerBuffer) -> Vector2:
 static func put_world(to: StreamPeerBuffer, step: int, world: World) -> void:
 	to.put_u32(step)
 	to.put_float(world.time)
+	to.put_u16(roundi(world.fuel * 256.0))
 	to.put_u8(world.players.size())
 	for p in world.players:
 		to.put_u8(p.id)
@@ -169,6 +172,7 @@ static func put_world(to: StreamPeerBuffer, step: int, world: World) -> void:
 		to.put_u8(roundi(clampf(p.saving, 0, 1) * 255.0))
 		to.put_u8(clampi(roundi(p.using * 50.0), 0, 255))
 		to.put_u16(p.kills)
+		to.put_u8(p.carrying)
 	to.put_u16(world.horde.count)
 	to.put_data(_bodies(world.horde))
 
@@ -190,11 +194,12 @@ static func _bodies(h: Horde) -> PackedByteArray:
 static func get_world(from: StreamPeerBuffer, s: Snap) -> bool:
 	s.step = from.get_u32()
 	s.time = from.get_float()
+	s.fuel = minf(from.get_u16() / 256.0, World.TANK)
 	for i in mini(from.get_u8(), 4):
 		var p := {"id": from.get_u8(), "pos": _get_spot(from), "aim": Vector2.from_angle(from.get_u8() * TAU / 256.0), "health": from.get_u8()}
 		var is_ := from.get_u8()
 		p.merge({"alive": is_ & 1 != 0, "down": is_ & 2 != 0, "ready": is_ & 4 != 0, "out": is_ & 8 != 0})
-		p.merge({"downs": from.get_u8(), "bleed": from.get_u8() / 8.0, "saving": from.get_u8() / 255.0, "using": from.get_u8() / 50.0, "kills": from.get_u16()})
+		p.merge({"downs": from.get_u8(), "bleed": from.get_u8() / 8.0, "saving": from.get_u8() / 255.0, "using": from.get_u8() / 50.0, "kills": from.get_u16(), "carrying": from.get_u8()})
 		s.players.append(p)
 	var n := from.get_u16()
 	if not is_finite(s.time) or from.get_available_bytes() < n * BODY_SIZE:
@@ -218,7 +223,7 @@ static func get_world(from: StreamPeerBuffer, s: Snap) -> bool:
 
 static func scene_of(w: World) -> PackedByteArray:
 	var to := StreamPeerBuffer.new()
-	for n: int in [w.phase, w.night, ceili(w.generator), mini(w.planks, 255), int(w.power) | int(w.waiting) << 1, ceili(w.bus_wait)]:
+	for n: int in [w.phase, w.night, ceili(w.generator), mini(w.planks, 255), int(w.power) | int(w.waiting) << 1, ceili(w.bus_wait), 255 if w.out_at < 0.0 else mini(int(w.out_at), 254), mini(int(w.lost_at), 254), mini(w.broken, 255), mini(int(w.dark), 255), int(w.last_run)]:
 		to.put_u8(n)
 	for n: int in [w.total, w.spawned, w.killed, w.all_killed]:
 		to.put_u16(n)
@@ -229,6 +234,10 @@ static func scene_of(w: World) -> PackedByteArray:
 	for c in w.crates:
 		to.put_u8(Block.CRATES.find(c[0]))
 		to.put_u8(c[1] as int)
+	to.put_u8(mini(w.cans.size(), 32))
+	for c in w.cans.slice(0, 32):
+		_put_spot(to, Vector2(c.x, c.y))
+		to.put_u8(int(c.z))
 	to.put_u8(w.boards.size())
 	for b in w.boards:
 		to.put_u16(b.id)
@@ -252,6 +261,12 @@ static func set_scene(data: PackedByteArray, w: World) -> void:
 	w.power = is_ & 1
 	w.waiting = is_ & 2
 	w.bus_wait = from.get_u8()
+	var out := from.get_u8()
+	w.out_at = -1.0 if out == 255 else float(out)
+	w.lost_at = from.get_u8()
+	w.broken = from.get_u8()
+	w.dark = from.get_u8()
+	w.last_run = from.get_u8() != 0
 	w.total = from.get_u16()
 	w.spawned = from.get_u16()
 	w.killed = from.get_u16()
@@ -268,6 +283,10 @@ static func set_scene(data: PackedByteArray, w: World) -> void:
 	for i in mini(from.get_u8(), 16):
 		var at := Block.CRATES[mini(from.get_u8(), Block.CRATES.size() - 1)]
 		w.crates.append([at, mini(from.get_u8(), 2)])
+	w.cans = []
+	for i in mini(from.get_u8(), 32):
+		var at := _get_spot(from)
+		w.cans.append(Vector3(at.x, at.y, from.get_u8()))
 	var old := {}
 	for b in w.boards:
 		old[b.id] = b

@@ -1,0 +1,73 @@
+class_name Words
+extends RefCounted
+## What the game tells the player about a night: before it, after it, and why it was lost. Plain words, no rules.
+
+const SIDES: Array[String] = ["WEST", "NORTH", "EAST", "WEST"]
+
+
+static func seconds(n: float) -> String:
+	var whole := maxi(1, roundi(n))
+	return "1 SECOND" if whole == 1 else "%d SECONDS" % whole
+
+
+static func from_where(world: World) -> String:
+	var names: Array[String] = []
+	for g: int in world.gates():
+		if not SIDES[g] in names:
+			names.append(SIDES[g])
+	return "EVERY SIDE" if names.size() > 2 else "THE " + " AND ".join(names)
+
+
+## How far the light will last, by day and by night.
+static func light(world: World) -> String:
+	if world.waiting:
+		return "THE DAY WAITS FOR A FRIEND, OR FOR YOUR FIRST CAN"
+	var left := World.NIGHT_TIME - (world.time if world.phase == World.NIGHT else 0.0)
+	if world.phase == World.NIGHT and not world.power:
+		return "THE GENERATOR IS DOWN: HOLD E THERE"
+	if world.fuel <= 0.0:
+		return "NO PETROL. IN THE DARK THEY RUN"
+	if world.fuel >= left - 0.5:
+		return "LIGHT UNTIL DAWN"
+	if world.phase == World.NIGHT:
+		return "THE LIGHT GOES OUT %s TOO EARLY" % seconds(left - world.fuel)
+	return "LIGHT FOR %d OF %d SECONDS" % [roundi(world.fuel), roundi(World.NIGHT_TIME)]
+
+
+static func night(world: World) -> String:
+	var stands := world.boards.size()
+	return "%d COME FROM %s.  %s" % [world.total, from_where(world), "NOTHING STANDS IN THEIR WAY" if stands == 0 else ("1 BARRICADE STANDS" if stands == 1 else "%d BARRICADES STAND" % stands)]
+
+
+static func dawn(world: World) -> String:
+	var text := "%d KILLED.  " % world.killed
+	if world.dark < 1.0:
+		text += "THE LIGHT HELD ALL NIGHT"
+	else:
+		text += "%s IN THE DARK" % seconds(world.dark)
+	if world.broken:
+		text += ".  %d BARRICADE%s LOST" % [world.broken, "" if world.broken == 1 else "S"]
+	return text
+
+
+static func cans_left(world: World) -> String:
+	var n := world.cans.size()
+	return "YOU HAD BURNT EVERY DROP THERE WAS." if n == 0 else ("ONE CAN WAS STILL OUT THERE." if n == 1 else "%s CANS WERE STILL OUT THERE." % ["TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN"][mini(n, 7) - 2])
+
+
+## Why the block fell: two lines.
+static func lost(world: World) -> Array[String]:
+	var short := World.NIGHT_TIME - world.lost_at
+	if world.last_run:
+		return ["THE BUS WAS %s AWAY." % ("ONLY A FEW STEPS" if world.lost_at > World.BUS_COMES else seconds(World.BUS_COMES - world.lost_at)), "STAY AHEAD OF THEM, AND KEEP SOME SHELLS FOR THE LAST RUN."]
+	if world.out_at >= 0.0:
+		var before := seconds(World.NIGHT_TIME - world.out_at)
+		if world.power:
+			return ["THE LIGHT WENT OUT %s BEFORE DAWN." % before, cans_left(world)]
+		return ["THEY BROKE THE GENERATOR %s BEFORE DAWN." % before, "HOLD E NEXT TO IT TO START IT AGAIN."]
+	if short <= 0.0:
+		return ["THE SUN WAS ALREADY UP. THE LAST OF THEM GOT YOU.", "SO CLOSE."]
+	var first := "THE LIGHT WAS ON, BUT THEY GOT YOU %s BEFORE DAWN." % seconds(short)
+	if world.boards.is_empty():
+		return [first, "NOTHING STOOD IN THEIR WAY: BUILD WHERE THE CHEVRONS RUN." if world.broken == 0 else "THEY TORE DOWN ALL %d BARRICADES. HOLD E TO HAMMER THEM UP AGAIN." % world.broken]
+	return [first, "THEY TORE DOWN %d BARRICADE%s." % [world.broken, "" if world.broken == 1 else "S"] if world.broken else "THEY FOUND A WAY AROUND YOUR BARRICADES."]

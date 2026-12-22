@@ -6,63 +6,74 @@
 
 ## For the director
 
-Run 2 (2026-12-23) worked on orders 1 and 2.
+Run 3 (2026-12-23) worked on order 3, day and night: **done**, by its "Done when". The game has a sentence now: keep the lights on.
 
-- **Order 1, horde and gun: done, except alone.** With 310 alive the browser build needs 2.5 ms per rules step and 1.2 ms for
-  the rest of the scripts, 40 draw calls. Two bots together saw 298 at once on night 3. Alone the most is about 143, although
-  the last surge is bigger now: with 420 bodies the solo bot won 0 of 5 runs, with 350 it wins 3 of 5. Your call.
-- **Order 2, a friend in it: done, up to four.** Played over the real relay in the browser: host and guests have the same
-  bodies in the same places (99 % within 0.1 m, worst 0.7 m), with 21 to 27 KB/s per guest at 300 alive. A guest leaving
-  does nothing to the others, and when the host leaves every guest plays on alone in their copy of the night.
-- **How to play it with two:** `--tabs 2` can't pass on the random room code, so use
-  `node games/anez/godot/test/friends.mjs "wait 5; both night" --host "dev=night2&bot&calm" --guest "bot"` (steps and options
-  are at its top; `--guests 3` for four players, `--size 480x270` is much quicker here).
-- **Probably too easy together.** Two bots won 4 of 4 runs and never went down. Each extra player adds 60 % more bodies.
-- **Order 3 is still not proven:** nobody has shown that a good day wins the night. The bot never builds.
+- **The proof** (`test/days.gd`: same luck, same night, same bot at night, only the day differs), alone, on six lucks nobody tuned on:
+
+  | | after a good day | after a wasted day |
+  | --- | --- | --- |
+  | night 1 | 6 of 6 | 5 of 6 (it only costs health; meant to be mild) |
+  | night 2 | 6 of 6 | 2 of 6 |
+  | night 3 | 5 of 6 | 1 of 6 |
+
+  As a pair, on the lucks used for tuning: nights 2 and 3 are held 6 of 6 against 0 of 6.
+- **Whole runs**, bot alone, new lucks: 4 of 8 won. With the first day wasted 3 of 6, so one bad day is no death spiral, but it also shows
+  that day 1 hardly matters for the run. Your call whether it should.
+- **The crowd alone is smaller again:** 165, 222, 217 bodies, because the solo bot never held night 3 with 300. The big crowd is there with friends.
+- **I don't like one rule:** each further player makes every body twice as tough, since two bots shrugged off a wasted day. Something
+  that needs two people in two places would be better. Three and four players are not balanced at all.
+- Whole runs as a pair are probably won less than half the time (1 of 2, and 1 of 4 when it was slightly harder).
 - **Order 4:** still only the firecracker. Gunfire doesn't draw them.
-- **Never tried for real:** 60 fps on a real graphics card, a real internet line, the Render relay (blocked here), hearing it.
-- Also weak: the run to the bus is short and easy. A guest gets no hit-stop for a multi-kill, because the kills come a moment
-  after the shot.
+- **Never tried for real:** a person playing it, hearing the sounds, 60 fps on a real graphics card, a real internet line, the Render relay
+  (blocked here).
+- Also weak: a red coat hides the red can in its arms; a guest gets no hit-stop for a multi-kill.
 
 ## The game now
 
-One rainy block as a toy diorama: ink-blue dark, amber lamps, pale heads, raincoats, text like a stencilled emergency
-notice. By day (45 s) you place barricades, and glowing chevrons on the asphalt show the way tonight's horde will take. At
-night (92 s) 120, 220, then 350 come in four surges from 1, 2, then 3 entrances. Shotgun, shove, firecracker lure,
-exploding barrels, and a generator that keeps the lamps on. After night 3, reach the bus.
+One rainy block as a toy diorama, text like a stencilled emergency notice. **By day** (50 s, warm light) the tank holds 18 of tonight's
+92 seconds. Petrol cans lie about, two near (+14), three far (+26), elsewhere each day: you carry one at a time, slower, and it pours at
+the generator. Also planks, shells, health; barricades go up within 9 m, and chevrons show the ways the horde will take. There is more
+than one player can fetch. **At night** four surges come from 2, 2, then 3 entrances. In the light they walk; when the petrol ends or the
+generator breaks they run, nearly as fast as you. Holding E hammers a barricade up again, and cans still lying about can be fetched in
+the dark. The bar on top shows how far the light reaches. **After night 3** the lamps go off from the north, about 120 run after you, and the bus
+comes in the south after 13 s. When you lose, the game says why.
 
-With friends: the host is on the street at once and friends drop in whenever they like, by code or link. Coats and callouts
-in yellow, red, blue, green. Who falls bleeds out in 28 s (then 19, then 14) unless a friend holds E for 2.6 s; the dead come
-back at dawn. All must be ready to start a night early.
+With friends: up to four, the host is on the street at once and friends drop in by code or link. Who falls bleeds out in 28 s (then 19,
+then 14) unless a friend holds E for 2.6 s; the dead come back at dawn. With friends there are more cans, each worth less.
 
-- `sim/` is all the rules, with no nodes. `view/` only reads the world and its `events`. `net/`: `host.gd` and `mirror.gd` (a
-  guest's copy of the World, so `view/` draws it like any other) know no sockets, `wire.gd` packs, `relay.gd` is the line,
-  `page.gd` what only the browser can do. `main.gd` ties them together (its friends part could move out, it is long).
-- For pictures and tests: `?dev=day1`, `night1` to `night3` or `bus`, plus `&bot`, `&calm` (can't die), `&crowd=300`, `&numbers`
-  (or F3), `&host`, `room=CODE`, `&down=1` (knocks that player down; not with `calm`).
-- Best result in `user://anez.json`, `version` 1.
+- `sim/` is all the rules, with no nodes. `view/` only reads the world and its `events` (`petrol.gd`: the bar and the signs over cans,
+  `words.gd`: every text that explains). `net/`: `host.gd` and `mirror.gd` (a guest's copy of the World, so `view/` draws it like any
+  other) know no sockets, `wire.gd` packs, `relay.gd` is the line. `main.gd` ties them together and is too long (780 lines).
+- For pictures and tests: `?dev=day1` to `day3`, `night1` to `night3` or `bus`, plus `&at=36` (seconds into it), `&fuel=5` (tank at night), `&bot`,
+  `&calm` (can't die), `&crowd=300`, `&numbers` (or F3), `&host`, `room=CODE`, `&down=1`. Good ones: dusk `dev=day2&bot&at=36`, the light
+  failing `dev=night2&bot&fuel=5&crowd=90`, the chase `dev=bus&bot`.
+- Two players in browsers: `node games/anez/godot/test/friends.mjs "wait 12; both f" --host "dev=night2&bot&calm&fuel=12" --guest "bot" --size 640x360`
+  (`--tabs 2` can't pass on the room code). By day it always says the crowds differ, because there is none. Best result: `user://anez.json`, `version` 1.
 
 ## Traps
 
-- Raise `Wire.VERSION` whenever the wire format or the rules change.
+- **After any change to `bot.gd` or the numbers in `world.gd`, print the proof again** on new lucks (last number):
+  `<godot> --headless --path . --script res://test/days_table.gd -- 0 1 6 900`, also `whole 1 8 900` and `bus 1 8 900`. A bot that plays
+  the night better also rescues wasted days.
+- `World.fate` decides what lies where and who comes, seeded per day and night. Never use it for something a player causes (that is
+  `random`), or it is no longer the same night.
+- In the headless browser a click in the first 8 s is lost, because the title still says "getting ready": start with `wait 9`.
+- `WorkerThreadPool` uses one core here, so `test/run.gd` starts its own threads. A full check takes 2 to 3 minutes.
+- A hosted first day stands still until a friend joins or the host picks something up, or the host could fetch every can for free.
+- Raise `Wire.VERSION` whenever the wire format or the rules change. `test/friends.gd` must not assume which guest gets which id.
 - A guest's body on the host moves only when an order arrives (up to three a step). That is why the guest's own reckoning
   comes out the same: don't make it "repeat the last order".
-- The relay closes on binary frames, so snapshots are base64 text.
-- On the web a `WebSocketPeer` opens between two polls: comparing the state before and after `poll()` misses it.
+- The relay closes on binary frames, so snapshots are base64 text. A `WebSocketPeer` on the web opens between two polls.
 - Compare what `JavaScriptBridge.eval` returns as strings; `== true` failed.
-- A hidden tab stops the engine, which would freeze everybody's game. `page.gd` keeps it going with a worker that is asked for
-  one tick at a time; a plain interval piled up and killed the page.
+- A hidden tab stops the engine; `page.gd` keeps it going with a worker asked for one tick at a time (an interval killed the page).
 - `Marshalls` and `JSON.parse_string` print errors on bad input, and `kit.py` counts them: use `Wire.to_bytes`, `Wire.to_json`.
 - MultiMesh in Compatibility: with custom data but no colours, the instance colour is garbage. Turn both on.
-- Our own light needs values well above 1 by day, because colours are made linear.
-- Houses are cut off where their walls stand on the ground (`street.gdshader`, by the lamp map's alpha). A new solid thing that
-  could hide bodies needs the same.
-- In the headless browser about 40 s of waiting is only 15 to 20 s of a night.
+- Our own light needs values well above 1 by day, because colours are made linear. Houses are cut off where their walls stand on the ground (`street.gdshader`, by the lamp map's alpha). A new solid thing needs the same.
 
 ## Learned from the web
 
-- Few bits per body, positions rounded to centimetres, drawn between two snapshots: https://gafferongames.com/post/snapshot_compression/
-- Helping a friend must nearly always be worth its cost, and nobody should want to split up (Left 4 Dead):
-  https://cdn.fastly.steamstatic.com/apps/valve/2009/GDC2009_ReplayableCooperativeGameDesign_Left4Dead.pdf
-- Players of Yet Another Zombie Defense love it with friends, and complain of repetition within half an hour and of solo:
-  https://vaporlens.app/app/270550/yet_another_zombie_defense
+- Fuel you fetched yourself keeps you safe, so you fear your own choices more than the monster (Amnesia: The Bunker): https://gamesradar.com/amnesia-the-bunker-generator
+- Gathering is a race against a deadline you can hear: https://www.gamedeveloper.com/road-to-igf-2023/how-dome-keeper-focuses-on-systems-that-feed-into-one-another
+- Few bits per body, drawn between two snapshots: https://gafferongames.com/post/snapshot_compression/
+- Nobody should want to split up for good (Left 4 Dead): https://cdn.fastly.steamstatic.com/apps/valve/2009/GDC2009_ReplayableCooperativeGameDesign_Left4Dead.pdf
+- Players of Yet Another Zombie Defense complain of repetition within half an hour: https://vaporlens.app/app/270550/yet_another_zombie_defense

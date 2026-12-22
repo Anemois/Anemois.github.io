@@ -22,6 +22,7 @@ class Flyer:
 	var bled := false
 
 
+var sweep := -9.0  # lamps north of this line are off for good
 var me := 0  # only my own gun shakes the picture hard
 var shake := 0.0
 var freeze := 0.0  # the hit-stop the last events asked for
@@ -181,8 +182,13 @@ func take(events: Array[Dictionary], world: World) -> void:
 				spray(Vector3(at.x, 0.3, at.y), Vector3.ZERO, 1.6, Color(0.6, 0.5, 0.35), 0.06, 8, 0.4)
 			"clang":
 				spray(Vector3(at.x, 1.0, at.y), Vector3.ZERO, 3.0, Color(1.0, 0.8, 0.4), 0.05, 3, 0.4)
-			"power":
-				if not e.on:
+			"poured":
+				ball(Vector3(Block.GENERATOR.x, 1.2, Block.GENERATOR.y), 3.4, Color(1.0, 0.65, 0.2, 1.3), 0.4)
+				spray(Vector3(Block.GENERATOR.x, 1.3, Block.GENERATOR.y), Vector3(0, 3, 0), 3.0, Color(1.0, 0.7, 0.2), 0.07, 16, 0.7)
+			"hammer":
+				spray(high, Vector3(0, 1.5, 0), 2.0, Color(0.85, 0.66, 0.40), 0.07, 4, 0.5)
+			"power", "dry":
+				if not e.get("on", false):
 					ball(Vector3(Block.GENERATOR.x, 1.0, Block.GENERATOR.y), 3.0, Color(0.6, 0.8, 1.0, 1.6), 0.3)
 					spray(Vector3(Block.GENERATOR.x, 1.0, Block.GENERATOR.y), Vector3(0, 3, 0), 5.0, Color(1.0, 0.85, 0.4), 0.06, 30, 0.8)
 			"hurt":
@@ -257,9 +263,12 @@ func draw(dt: float, world: World, lamps: float, night: float) -> void:
 func _draw_glows(dt: float, world: World, lamps: float, night: float) -> void:
 	var n := 0
 	for l in Block.LAMPS:
-		_glow(n, Vector3(l.x, 3.8, l.y), 1.9, Color(1.0, 0.58, 0.2, 0.8 * lamps * night))
+		_glow(n, Vector3(l.x, 3.8, l.y), 1.9, Color(1.0, 0.58, 0.2, 0.8 * lamps * night * float(l.y > sweep)))
 		n += 1
-	_glow(n, Vector3(22.6, 6.2, 20.0), 5.5, Color(1.0, 0.05, 0.1, 0.22 * lamps * night))
+	for c in world.cans:  # to be found in the dark
+		_glow(n, Vector3(c.x, 0.6, c.y), 1.5, Color(1.0, 0.42, 0.10, 0.75 * night))
+		n += 1
+	_glow(n, Vector3(22.6, 6.2, 20.0), 5.5, Color(1.0, 0.05, 0.1, 0.22 * lamps * night * float(sweep < 20.0)))
 	n += 1
 	for i in range(_balls.size() - 1, -1, -1):
 		var b := _balls[i]

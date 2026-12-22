@@ -145,6 +145,7 @@ static func all(expect_: Callable) -> void:
 	new.call(9)._first_day()
 	new.call(10, 1)._junk()
 	new.call(11)._too_late()
+	new.call(12)._petrol()
 
 
 func _same_fight() -> void:
@@ -262,7 +263,7 @@ func _leaving() -> void:
 	var before := alone.killed
 	var bot := Bot.new()
 	for i in 30 * 25:
-		alone.step({2: bot.order(alone, alone.player(2))})
+		alone.step({two.mirror.me: bot.order(alone, alone.player(two.mirror.me))})
 		alone.events = []
 	expect.call(alone.players.size() == 1 and there > 5 and alone.killed > before + 5, "the host leaves, and the fight goes on alone (%d alive, %d more killed)" % [there, alone.killed - before])
 	# somebody lying there must not keep a game going that everybody else has left
@@ -293,7 +294,7 @@ func _first_day() -> void:
 	expect.call(l.mirror.world.boards.size() == 1 and l.mirror.world.planks == w.planks and l.mirror.world.grid == w.grid, "the guest has the barricade and the same planks")
 	w.player(1).ready = true
 	run(0.5)
-	expect.call(w.phase == World.NIGHT and l.mirror.world.phase == World.NIGHT and l.mirror.world.total == roundi(120 * 1.6), "both ready: the night begins, with more bodies (%d)" % l.mirror.world.total)
+	expect.call(w.phase == World.NIGHT and l.mirror.world.phase == World.NIGHT and absf(l.mirror.world.total - World.COUNTS[0] * (1.0 + World.MORE[0])) < 1.0, "both ready: the night begins, with more bodies (%d)" % l.mirror.world.total)
 
 
 func _junk() -> void:
@@ -335,3 +336,34 @@ func _too_late() -> void:
 		if l.mirror.ready():
 			break
 	expect.call(l.mirror.ready() and l.mirror.world.phase == World.WON, "joining after the end shows the end")
+
+
+class WalkRight extends Bot:
+	func order(_world: World, me: Fighter) -> Order:
+		var o := Order.new()
+		o.aim = me.pos + Vector2.RIGHT
+		o.move = Vector2.RIGHT
+		return o
+
+
+## A guest fetches a can: slower on both sides, and everybody sees the tank fill.
+func _petrol() -> void:
+	var l := join(1)
+	run(1.0)
+	var w := host.world
+	w.cans = [Vector3(20, 24, 26), Vector3(50, 24, 14)]
+	w.player(1).pos = Vector2(17, 24)
+	run(1.0)
+	bots[1] = WalkRight.new()
+	l.jump = 0.0
+	run(2.0)
+	var there := l.mirror.world.player(1)
+	expect.call(there.carrying == 26 and l.mirror.world.cans.size() == 1, "a guest has the can in their arms, and it is gone from the street")
+	expect.call(l.jump < 0.6, "and walks as slowly as the host says (corrected by %.2f m at most)" % l.jump)
+	run(4.0)
+	expect.call(w.fuel > World.MORNING + 25.0 and absf(l.mirror.world.fuel - w.fuel) < 0.1 and there.carrying == 0, "both see the tank fill (%.0f)" % l.mirror.world.fuel)
+	w._begin_night()
+	w.fuel = 0.5
+	w.place(Vector2(40.5, 23.5), 1, w.player(0))
+	run(3.0)
+	expect.call(not l.mirror.world.lit() and l.counts.get("dry", 0) == 1 and l.mirror.world.out_at >= 0.0, "the light goes out for both")

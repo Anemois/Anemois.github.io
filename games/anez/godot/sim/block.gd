@@ -54,6 +54,15 @@ const GENERATOR := Vector2(30, 24)
 const BELL := Vector2(35.5, 20.5)
 const BUS := Vector2(30, 43.4)
 
+# cans of petrol: a small one or two lie near, the big ones far out
+const CANS_NEAR: Array[Vector2] = [
+	Vector2(22.5, 23.5), Vector2(31.5, 17), Vector2(37, 25), Vector2(27.5, 32.5), Vector2(38.5, 21.5), Vector2(21, 27.3),
+]
+const CANS_FAR: Array[Vector2] = [
+	Vector2(10.5, 12), Vector2(5.5, 22.5), Vector2(28.5, 5), Vector2(47, 16), Vector2(57.5, 24), Vector2(45.5, 34.5), Vector2(10, 37.5),
+	Vector2(50.5, 41.5), Vector2(55.5, 11.5), Vector2(18.5, 8.5),
+]
+
 const BARRELS: Array[Vector2] = [
 	Vector2(11.5, 24.5), Vector2(21.5, 26.5), Vector2(30.5, 11.5), Vector2(29.5, 16.5), Vector2(38.5, 22.5), Vector2(47.5, 23.5),
 	Vector2(30.5, 34.5), Vector2(17.5, 38.5),

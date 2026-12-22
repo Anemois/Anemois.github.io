@@ -4,6 +4,7 @@ extends Node3D
 ## chevrons and the barricade in your hand.
 
 const MARKS := 240
+const CANS := 16
 
 var _paint := Shapes.paint("street")
 var _boards: Dictionary = {}  # id -> node
@@ -15,15 +16,16 @@ var _ghost := MeshInstance3D.new()
 var _ghost_paint := Shapes.paint("ghost")
 var _generator: MeshInstance3D
 var _bus: MeshInstance3D
+var _cans: MultiMeshInstance3D
 var _crate_mesh: Array[Mesh] = []
 var _age := 0.0
 
 
 func _init() -> void:
 	var barrel := Shapes.new()
-	barrel.drum(Vector3.ZERO, 0.38, 0.98, Color(0.78, 0.12, 0.08))
-	barrel.drum(Vector3(0, 0.36, 0), 0.40, 0.24, Color(0.95, 0.78, 0.22))
-	barrel.drum(Vector3(0, 0.90, 0), 0.40, 0.08, Color(0.60, 0.10, 0.07))
+	barrel.drum(Vector3.ZERO, 0.38, 0.98, Color(0.50, 0.09, 0.07))
+	barrel.drum(Vector3(0, 0.36, 0), 0.40, 0.24, Color(0.88, 0.86, 0.78))
+	barrel.drum(Vector3(0, 0.90, 0), 0.40, 0.08, Color(0.36, 0.07, 0.06))
 	for i in Block.BARRELS.size():
 		_barrels.append(_add(barrel.mesh(_paint)))
 
@@ -73,6 +75,18 @@ func _init() -> void:
 		b.box(Vector3(0, 0, z), Vector3(2.8, 0.9, 0.95), Color(0.07, 0.07, 0.08))
 	_bus = _add(b.mesh(_paint))
 
+	var can := Shapes.new()
+	var red := Color(0.95, 0.13, 0.07)
+	can.box(Vector3.ZERO, Vector3(0.74, 0.86, 0.34), red)
+	can.box(Vector3(0, 0.30, 0), Vector3(0.77, 0.22, 0.37), Color(1.0, 0.80, 0.18))
+	can.box(Vector3(-0.12, 0.98, 0), Vector3(0.44, 0.09, 0.12), red.darkened(0.3))
+	for x: float in [-0.29, 0.05]:
+		can.box(Vector3(x, 0.86, 0), Vector3(0.09, 0.14, 0.12), red.darkened(0.3))
+	can.box(Vector3(0.27, 0.86, 0), Vector3(0.17, 0.22, 0.17), Color(0.12, 0.12, 0.13))
+	_cans = Shapes.multi(can.mesh(_paint), CANS + 4)
+	add_child(_cans)
+	for i in CANS + 4:
+		_cans.multimesh.set_instance_color(i, Color.WHITE)
 	_marks = Shapes.multi(Shapes.ground_quad(Shapes.paint("mark")), MARKS)
 	add_child(_marks)
 	var plank := Shapes.new()
@@ -94,8 +108,9 @@ func take(events: Array[Dictionary]) -> void:
 			_shaking[e.id] = 1.0
 
 
-func draw(dt: float, world: World) -> void:
+func draw(dt: float, world: World, part: float, clock: float) -> void:
 	_draw_boards(dt, world)
+	_draw_cans(world, part, clock)
 	for i in _barrels.size():
 		_barrels[i].visible = i < world.barrels.size()
 		if _barrels[i].visible:
@@ -109,7 +124,7 @@ func draw(dt: float, world: World) -> void:
 			_crates[i].mesh = _crate_mesh[world.crates[i][1]]
 			_crates[i].position = Vector3(at.x, 0.1 + 0.08 * sin(Time.get_ticks_msec() * 0.004 + i), at.y)
 			_crates[i].rotation.y = Time.get_ticks_msec() * 0.0008 + i
-	var rattle := 0.02 if world.power else 0.0
+	var rattle := 0.02 if world.lit() else 0.0
 	_generator.position.y = randf() * rattle
 	_bus.visible = world.bus_in > 0.0
 	_bus.position = Effects.bus_at(world)
@@ -119,6 +134,23 @@ func draw(dt: float, world: World) -> void:
 	if world.routes_new:
 		world.routes_new = false
 		_draw_marks(world)
+
+
+## Those lying around, and those in somebody's arms.
+func _draw_cans(world: World, part: float, clock: float) -> void:
+	var n := 0
+	for c in world.cans.slice(0, CANS):
+		var size := 1.35 if world.big(int(c.z)) else 1.0
+		var turn := Basis(Vector3.UP, clock * 0.9 + c.x) * Basis.from_scale(Vector3.ONE * size)
+		_cans.multimesh.set_instance_transform(n, Transform3D(turn, Vector3(c.x, 0.12 + 0.10 * sin(clock * 3.0 + c.x), c.y)))
+		n += 1
+	for p in world.players:
+		if p.carrying and p.alive:
+			var at := p.seen(part) + p.aim * 0.5
+			var turn := Basis(Vector3.UP, atan2(p.aim.x, p.aim.y)) * Basis.from_scale(Vector3.ONE * (1.1 if world.big(p.carrying) else 0.9))
+			_cans.multimesh.set_instance_transform(n, Transform3D(turn, Vector3(at.x, 0.62 + 0.04 * sin(clock * 9.0), at.y)))
+			n += 1
+	_cans.multimesh.visible_instance_count = n
 
 
 func _draw_boards(dt: float, world: World) -> void:
@@ -183,12 +215,12 @@ func _draw_marks(world: World) -> void:
 
 
 ## The barricade in your hand, by day.
-func ghost(world: World, at: Vector2, turn: int, on: bool) -> void:
+func ghost(world: World, at: Vector2, turn: int, on: bool, me: Vector2) -> void:
 	_ghost.visible = on
 	if not on:
 		return
 	var middle := Block.centre(Block.cell_of(at))
-	var fits := world.planks > 0 and not world.board_cells(at, turn).is_empty()
+	var fits := world.planks > 0 and at.distance_to(me) <= World.REACH and not world.board_cells(at, turn).is_empty()
 	_ghost.position = Vector3(middle.x, 0, middle.y)
 	_ghost.rotation.y = 0.0 if turn == 0 else PI * 0.5
 	_ghost_paint.set_shader_parameter("tint", Vector4(1.0, 0.72, 0.2, 0.45) if fits else Vector4(0.9, 0.08, 0.05, 0.35))

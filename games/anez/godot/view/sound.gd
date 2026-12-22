@@ -3,7 +3,7 @@ extends Node
 ## Every sound, made in code at the start: one per frame behind the title, so the page doesn't stall.
 
 const FULL := 22050
-const DULL: Array[String] = ["groan0", "groan1", "groan2", "siren", "dawn", "horde", "hum", "horn", "down", "up"]  # half the rate is enough
+const DULL: Array[String] = ["groan0", "groan1", "groan2", "siren", "dawn", "horde", "hum", "horn", "down", "up", "alarm", "sputter"]  # half the rate is enough
 
 var muted := false
 var ready_ := false
@@ -12,7 +12,7 @@ var _players: Array[AudioStreamPlayer] = []
 var _loops: Dictionary = {}
 var _at := 0
 var _todo: Array[String] = ["shot", "pump", "shell", "empty", "shove", "hit", "thud", "groan0", "groan1", "groan2", "crack", "crash",
-	"boom", "pop", "clang", "down", "up", "siren", "dawn", "hurt", "bell", "build", "horn", "rain", "horde", "hum"]
+	"boom", "pop", "clang", "down", "up", "siren", "dawn", "hurt", "bell", "build", "horn", "alarm", "sputter", "pour", "rain", "horde", "hum"]
 var _last: Dictionary = {}
 
 
@@ -104,6 +104,16 @@ func take(events: Array[Dictionary], ear: Vector2, me: int) -> void:
 			"crate": play("up", 0.35, 2.0)
 			"clang": play("clang", 0.35 * near, 1.0, 0.2)
 			"power": play("up" if e.on else "down", 1.0)
+			"can": play("clang", 0.8 if mine else 0.5 * near, 0.45)
+			"poured":
+				play("pour", 0.9)
+				play("up", 0.5, 1.2)
+			"hammer": play("build", 0.7 * near, 0.8)
+			"dusk": play("alarm", 0.7)
+			"low": play("sputter", 1.0)
+			"dry":
+				play("sputter", 1.0, 0.7)
+				play("down", 1.0)
 			"night":
 				play("bell", 0.6)
 				play("siren", 0.75)
@@ -125,7 +135,7 @@ func take(events: Array[Dictionary], ear: Vector2, me: int) -> void:
 func _make(what: String) -> AudioStreamWAV:
 	var long: float = {"shot": 1.0, "pump": 0.26, "shell": 0.12, "empty": 0.08, "shove": 0.3, "hit": 0.16, "thud": 0.25, "groan0": 1.1,
 		"groan1": 1.3, "groan2": 0.9, "crack": 0.14, "crash": 0.6, "boom": 1.6, "pop": 0.09, "clang": 0.25, "down": 1.3, "up": 0.7, "siren": 3.6,
-		"dawn": 2.8, "hurt": 0.22, "bell": 1.4, "build": 0.22, "horn": 1.0, "rain": 1.6, "horde": 2.4, "hum": 0.5}[what]
+		"dawn": 2.8, "hurt": 0.22, "bell": 1.4, "build": 0.22, "horn": 1.0, "alarm": 1.6, "sputter": 1.3, "pour": 0.8, "rain": 1.6, "horde": 2.4, "hum": 0.5}[what]
 	var RATE := FULL / 2 if what in DULL else FULL
 	var n := int(long * RATE)
 	var data := PackedByteArray()
@@ -198,6 +208,19 @@ func _make(what: String) -> AudioStreamWAV:
 						v += (sin(since * notes[k] * TAU) + 0.35 * sin(since * notes[k] * TAU * 2.0)) * exp(-since * 1.7) * minf(1.0, since * 40.0) * 0.24
 			"horn":
 				v = (signf(sin(t * TAU * 233.0)) + signf(sin(t * TAU * 294.0))) * 0.16 * float(fmod(t, 0.5) < 0.36)
+			"alarm":  # an ugly buzzer: back home
+				phase += (392.0 if fmod(t, 0.4) < 0.2 else 311.0) / RATE
+				low += ((0.6 if fmod(phase, 1.0) < 0.3 else -0.4) - low) * 0.6
+				v = low * minf(1.0, (long - t) * 8.0) * 0.55
+			"sputter":  # an engine that coughs
+				phase += lerpf(62.0, 30.0, part) / RATE
+				var cough := maxf(0.0, sin(t * TAU * lerpf(7.0, 3.0, part))) * (1.0 - part * 0.6)
+				low += (white - low) * 0.18
+				v = ((fmod(phase, 1.0) - 0.5) * 1.3 + low * 1.2) * cough
+			"pour":
+				phase += (260.0 + 170.0 * part + 120.0 * sin(t * 53.0) * sin(t * 17.0)) / RATE
+				low += (white - low) * 0.12
+				v = (sin(phase * TAU) * 0.4 + low * 0.7) * minf(1.0, minf(t * 20.0, (long - t) * 9.0)) * (0.6 + 0.4 * sin(t * 71.0))
 			"rain":
 				low += (white - low) * 0.42
 				lower += (low - lower) * 0.10

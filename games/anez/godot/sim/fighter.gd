@@ -4,6 +4,7 @@ extends RefCounted
 
 const SPEED := 4.7
 const CRAWL := 0.8
+const LOADED := 0.62  # how much slower with a can of petrol in the arms
 const SHELLS := 6
 const HEALTH := 100.0
 
@@ -25,6 +26,8 @@ var gun_wait := 0.0
 var reload_wait := 0.0
 var shove_wait := 0.0
 var crackers := 2
+var carrying := 0  # seconds of light in the can in their arms, 0 without one
+var left_can := Vector2.ZERO  # the can just put down: not taken up again before they have stepped away
 var using := 0.0  # seconds E has been held on something
 var task := ""  # what on
 var ready := false  # wants the night to begin

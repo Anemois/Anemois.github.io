@@ -76,7 +76,7 @@ void fragment(){
 		light += vec3(0.10, 0.13, 0.30) * night;
 	vec3 colour = base * light + glow;
 	if(kind == 1.0 || kind == 5.0){  // wet: puddles mirror the lamps
-		float pool = smoothstep(0.52, 0.66, noise(at.xz * 0.42 + 3.0)) * (kind == 1.0 ? 1.0 : 0.4);
+		float pool = smoothstep(0.52, 0.66, noise(at.xz * 0.42 + 3.0)) * (kind == 1.0 ? 1.0 : 0.4) * (0.2 + 0.8 * night);
 		float ripple = noise(at.xz * 5.0 + vec2(clock * 1.7, -clock * 1.3)) - 0.5;
 		vec3 mirror = texture(lamp_map, (at.xz + vec2(ripple * 1.2, -2.2 + ripple * 2.0)) / SIZE).rgb * lamp_power;
 		colour = mix(colour, colour * 0.55 + mirror * mirror * 0.9 + ambient.rgb * 0.16 + sun.rgb * 0.12, pool * 0.8);

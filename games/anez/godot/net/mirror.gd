@@ -200,7 +200,7 @@ func _correct(s: Wire.Snap) -> void:
 
 
 func _know(p: Fighter, one: Dictionary) -> void:
-	for what: String in ["alive", "down", "downs", "bleed", "saving", "using", "ready", "out", "kills"]:
+	for what: String in ["alive", "down", "downs", "bleed", "saving", "using", "ready", "out", "kills", "carrying"]:
 		p.set(what, one[what])
 	p.health = one.health
 
@@ -314,6 +314,7 @@ func _reach(s: Wire.Snap) -> void:
 		if h.uid[i] in _gone:
 			h.remove(i)
 	world.time = s.time
+	world.fuel = s.fuel
 	if not s.scene.is_empty():
 		var day := world.phase == World.DAY
 		var night := world.night
@@ -322,7 +323,7 @@ func _reach(s: Wire.Snap) -> void:
 			world._plan()
 	world.bus_in = 0.0
 	if world.phase == World.BUS:
-		world.bus_in = minf(1.0, world.time / 4.0)
+		world.bus_in = World.bus_near(world.time)
 	elif world.phase == World.WON:
 		world.bus_in = clampf(1.0 - (world.time - 0.8) / 4.0, 0.001, 1.0)
 	for one in s.players:
@@ -369,7 +370,7 @@ func carry_on() -> World:
 	w.mirror = false
 	w.waiting = false
 	var p := w.player(me)
-	var share := 1.0 + World.MORE * maxi(0, w.players.size() - 1)
+	var share := 1.0 + World.MORE[w.night - 1] * maxi(0, w.players.size() - 1)
 	w.players = [p]
 	w.total = w.spawned + roundi(maxi(0, w.total - w.spawned) / share)
 	p.off = Vector2.ZERO

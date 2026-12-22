@@ -48,20 +48,21 @@ func _draw() -> void:
 
 
 func _room() -> void:
-	var mid := size.x * 0.5
 	if status:
-		var wide := hud.width(status, 22) + 32
-		draw_rect(Rect2(mid - wide * 0.5, 20, wide, 40), Hud.INK)
-		_write(status, Vector2(mid, 48), 22, Hud.AMBER, 0.5)
+		var wide := hud.width(status, 18) + 32
+		var mid := size.x - 24 - wide * 0.5
+		draw_rect(Rect2(mid - wide * 0.5, 96, wide, 34), Hud.INK)
+		_write(status, Vector2(mid, 120), 18, Hud.AMBER, 0.5)
 		return
 	# big while the host is alone, smaller once somebody came
 	var big := world.players.size() < 2
 	var high := 104.0 if big else 62.0
 	var wide := 300.0 if big else 190.0
-	draw_rect(Rect2(mid - wide * 0.5, 20, wide, high), Hud.INK)
-	_write(" ".join(code.split("")), Vector2(mid, 78 if big else 54), 60 if big else 34, Hud.PAPER, 0.5)
+	var mid := size.x - 24 - wide * 0.5
+	draw_rect(Rect2(mid - wide * 0.5, 96, wide, high), Hud.INK)
+	_write(" ".join(code.split("")), Vector2(mid, 154 if big else 130), 60 if big else 34, Hud.PAPER, 0.5)
 	var note := "LINK COPIED" if copied > 0.0 else ("FRIENDS JOIN WITH THIS CODE.  C: COPY LINK" if big else "C: COPY LINK")
-	_write(note, Vector2(mid, 112 if big else 75), 15, Hud.AMBER, 0.5)
+	_write(note, Vector2(mid, 188 if big else 151), 15, Hud.AMBER, 0.5)
 
 
 ## Under the clock: who is waiting for whom.

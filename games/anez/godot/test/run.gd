@@ -14,9 +14,14 @@ func _initialize() -> void:
 	bus()
 	nobody_stuck()
 	speed()
-	bots()
+	places()
+	petrol()
+	dark()
+	hammer()
+	planks_buy_time()
+	same_night()
 	load("res://test/friends.gd").all(expect)
-	pairs()
+	days()
 	quit(1 if failed else 0)
 
 
@@ -38,6 +43,7 @@ func night(which := 1, luck := 7) -> World:
 	world.night = which
 	world._begin_day()
 	world._begin_night()
+	world.fuel = World.TANK
 	return world
 
 
@@ -57,7 +63,7 @@ func crosses(path: PackedVector2Array, x: int, z0: int, z1: int) -> bool:
 func reroute() -> void:
 	var world := World.new(1, 3)
 	run(world, 1.0)
-	expect(world.routes.size() == 3 and crosses(world.routes[1], 22, 20, 28), "the horde's way leads along main street")
+	expect(world.routes.size() == 6 and crosses(world.routes[1], 22, 20, 28), "the horde's way leads along main street")
 	wall(world, 22, 20, 27)
 	run(world, 1.0)
 	expect(not crosses(world.routes[1], 22, 20, 28) and world.routes[1].size() > 30, "a closed street sends them another way")
@@ -141,9 +147,10 @@ func generator() -> void:
 
 func bus() -> void:
 	var world := World.new(1, 4)
-	world.phase = World.BUS
+	world._begin_bus()
+	world.immortal = true
 	world.players[0].pos = Block.BUS + Vector2(0, -2)
-	run(world, 2.0)
+	run(world, World.BUS_COMES - 1.0)
 	expect(world.phase == World.BUS, "the bus has to arrive first")
 	run(world, 3.0)
 	expect(world.phase == World.WON, "reaching the bus wins")
@@ -198,46 +205,194 @@ func speed() -> void:
 	expect(each < 8.0, "a step is quick enough")
 
 
-func bots() -> void:
-	var lived := 0
-	var won := 0
-	var text := ""
-	var tries := 5
-	var most := 0
-	for luck in tries:
-		var world := World.new(1, 100 + luck)
-		var bot := Bot.new()
-		var limit := 0
-		while world.phase < World.WON and limit < 420:
-			run(world, 1.0, bot)
-			limit += 1
-			most = maxi(most, world.horde.count)
-		lived += 1 if world.night > 1 or world.phase == World.WON else 0
-		won += 1 if world.phase == World.WON else 0
-		text += " night %d (%s, %d kills, %d hp, %d shells)" % [world.night, "won" if world.phase == World.WON else "lost", world.all_killed, world.players[0].health, world.players[0].reserve]
-	print("bots:" + text + ", most alive at once %d" % most)
-	expect(lived >= tries - 2, "a simple bot survives night 1 (%d of %d)" % [lived, tries])
-	expect(won >= 1, "the whole run can be won (%d of %d)" % [won, tries])
+## A can: slower with it, poured in without a key, put down by shooting.
+func petrol() -> void:
+	var world := World.new(1, 3)
+	var p := world.players[0]
+	expect(world.cans.size() == 5 and world.fuel == World.MORNING, "a day begins with little petrol and five cans around")
+	world.cans = [Vector3(20, 24, 26)]
+	p.pos = Vector2(20, 24)
+	var o := Order.new()
+	o.move = Vector2.RIGHT
+	run_order(world, o, 1.0)
+	expect(p.carrying == 26 and world.cans.is_empty(), "walking over a can takes it up")
+	var from := p.pos.x
+	run_order(world, o, 1.0)
+	expect(absf(p.pos.x - from - Fighter.SPEED * Fighter.LOADED) < 0.3, "a can makes slow (%.1f m/s)" % (p.pos.x - from))
+	run_order(world, o, 3.0)
+	expect(p.carrying == 0 and is_equal_approx(world.fuel, World.MORNING + 26.0), "at the generator it is poured in")
+	world._begin_night()
+	p.carrying = 14
+	p.pos = Vector2(20, 24)
+	o = Order.new()
+	o.aim = Vector2(25, 24)
+	o.fire = true
+	run_order(world, o, 0.2)
+	expect(p.carrying == 0 and world.cans.size() == 1 and p.shells == Fighter.SHELLS - 1, "shooting puts it down")
+	run_order(world, Order.new(), 1.0)
+	expect(p.carrying == 0, "and it stays there until they have stepped away")
 
 
-## Two bots together, in one world: it can be won, and the crowd is really bigger.
-func pairs() -> void:
-	var won := 0
-	var most := 0
-	var text := ""
-	for luck in 4:
-		var world := World.new(2, 200 + luck)
-		var both := [Bot.new(), Bot.new()]
-		both[1].home = Vector2(33, 27)
-		var ups := 0
-		for i in 30 * 420:
-			world.step({0: both[0].order(world, world.players[0]), 1: both[1].order(world, world.players[1])})
-			ups += world.events.filter(func(e: Dictionary) -> bool: return e.what == "up" and e.by >= 0).size()
-			world.events.clear()
-			most = maxi(most, world.horde.count)
-			if world.phase >= World.WON:
+func run_order(world: World, o: Order, seconds: float) -> void:
+	for i in int(seconds * 30.0):
+		world.step({0: o})
+
+
+func dark() -> void:
+	var world := night()
+	world.immortal = true
+	world.total = 0
+	world.spawned = -1
+	world.players[0].pos = Vector2(54, 24)
+	world.fuel = 4.0
+	for i in 20:
+		world.horde.add(Vector2(4.0, 21.0 + i % 5), Horde.WALKER, 2.0)
+	var far := func() -> float:
+		var sum := 0.0
+		for i in world.horde.count:
+			sum += world.horde.x[i] / world.horde.count
+		return sum
+	run(world, 1.0)
+	var a: float = far.call()
+	run(world, 2.0)
+	var slow: float = (far.call() - a) / 2.0
+	run(world, 3.0)
+	expect(not world.lit() and world.out_at > 0.0, "an empty tank puts the light out")
+	a = far.call()
+	run(world, 2.0)
+	var fast: float = (far.call() - a) / 2.0
+	expect(fast > slow * 1.6 and fast < Fighter.SPEED, "in the dark they run (%.1f instead of %.1f m/s)" % [fast, slow])
+	world.players[0].pos = Vector2(28, 24)
+	world.players[0].carrying = 14
+	run(world, 3.0)
+	expect(world.lit() and world.out_at < 0.0 and world.rush < 0.1, "a can brings the light back and they slow down")
+
+
+func hammer() -> void:
+	var world := night()
+	world.planks = 1
+	world.place(Vector2(22.5, 22.5), 1, world.players[0])
+	world.hurt_boards(world.boards[0].cells[0], World.BOARDS_HEALTH * 0.6, Vector2.RIGHT)
+	world.players[0].pos = Vector2(24, 22.5)
+	var o := Order.new()
+	o.use = true
+	run_order(world, o, 3.0)
+	expect(world.boards[0].health > World.BOARDS_HEALTH * 0.7, "holding E hammers a barricade up again")
+
+
+## Four planks in the right street: how long until ten bodies are at the crossroads?
+func planks_buy_time() -> void:
+	var when := [0.0, 0.0]
+	for with: int in 2:
+		var world := night()
+		world.immortal = true
+		world.players[0].pos = Vector2(30, 21)
+		if with:
+			world.planks = 4
+			for b: Array in Bot.LINES[0] + Bot.LINES[3]:
+				world.place(b[0], b[1], world.players[0])
+		while world.time < 80.0:
+			run(world, 0.5)
+			var there := 0
+			for i in world.horde.count:
+				there += int(world.horde.x[i] > 22.0)
+			if there >= 10:
 				break
-		won += 1 if world.phase == World.WON else 0
-		text += " night %d (%s, %d kills, %d rescues)" % [world.night, "won" if world.phase == World.WON else "lost", world.all_killed, ups]
-	print("pairs:" + text)
-	expect(won >= 1 and most >= 280, "two can win it together (%d of 4), with up to %d alive at once" % [won, most])
+		when[with] = world.time
+	expect(when[1] > when[0] + 12.0, "planks across the street hold them back (%.0f s instead of %.0f s)" % [when[1], when[0]])
+
+
+## Whatever a day was used for, the same bodies come at the same moment.
+func same_night() -> void:
+	var seen: Array[String] = []
+	for used: int in [0, 500]:
+		var world := World.new(1, 77)
+		for i in used:
+			world.random.randf()
+		world._begin_night()
+		world.immortal = true
+		world.fuel = World.TANK if used else 1.0
+		var text := str(world.cans)
+		var from := 0
+		for i in 30 * 12:
+			world.step({})
+			while from < world.spawned:
+				from += 1
+			text += str(world.spawned)
+		text += str(world.fate.state)
+		seen.append(text)
+	expect(seen[0] == seen[1], "the same luck brings the same night, however the day was used")
+
+
+func places() -> void:
+	var flow := Flow.new(Block.grid())
+	var none := PackedInt32Array()
+	none.resize(Block.W * Block.H)
+	flow.begin(PackedInt32Array([Block.cell_of(Vector2(30, 27)), 0]))
+	flow.work(1 << 20, Block.grid(), none)
+	var bad := (Block.CANS_NEAR + Block.CANS_FAR + Block.CRATES).filter(func(p: Vector2) -> bool: return flow.dist[Block.cell_of(p)] >= Flow.FAR)
+	expect(bad.is_empty(), "every can and crate can be reached %s" % (str(bad) if bad else ""))
+
+
+## The proof of order 3, see days.gd: a table of nights held after a good day and after a wasted one, and whole runs.
+## Fewer lucks than days_table.gd can play, on all cores at once, or every check would take minutes.
+func days() -> void:
+	var play: GDScript = load("res://test/days.gd")
+	var jobs: Array[Dictionary] = []
+	# the slowest first, so that no core is left with one at the end
+	for luck in 2:
+		jobs.append({"people": 2, "luck": 100 + luck})
+	for people: int in [2, 1]:
+		for luck in (3 if people == 1 else 0):
+			jobs.append({"people": people, "luck": 100 + luck})
+		for n: int in [3, 2, 1]:
+			for luck in ([3, 5, 5][n - 1] if people == 1 else [1, 3, 3][n - 1]):
+				for good: bool in [true, false]:
+					jobs.append({"people": people, "luck": 100 + luck, "night": n, "good": good})
+	# own threads: with two cores the engine's pool has only one worker
+	var next := [0]
+	var lock := Mutex.new()
+	var work := func() -> void:
+		while true:
+			lock.lock()
+			var i: int = next[0]
+			next[0] += 1
+			lock.unlock()
+			if i >= jobs.size():
+				return
+			var j := jobs[i]
+			j.out = play.play(j.night, j.luck, j.good, j.people) if j.has("night") else play.whole(j.luck, j.people)
+	var threads: Array[Thread] = []
+	for i in OS.get_processor_count():
+		threads.append(Thread.new())
+		threads[-1].start(work)
+	for t in threads:
+		t.wait_to_finish()
+
+	for people: int in [1, 2]:
+		var who := "alone" if people == 1 else "a pair"
+		for n: int in [1, 2, 3]:
+			var held := {true: 0, false: 0}
+			var tries := 0
+			var health := {true: 0, false: 0}
+			for j in jobs:
+				if j.people == people and j.get("night", 0) == n:
+					tries += 1 if j.good else 0
+					held[j.good] += int(j.out.held as bool)
+					health[j.good] += j.out.health
+			var text := "night %d, %s: held %d of %d after a good day (%d health), %d of %d after a wasted one (%d health)" % [
+				n, who, held[true], tries, health[true] / tries, held[false], tries, health[false] / tries]
+			expect(held[true] >= ceili(tries * 0.6) and (n == 1 or held[false] <= 1), text)
+			if n == 1 and people == 1:
+				expect(health[false] < health[true] * 0.8, "even the first night hurts after a wasted day")
+		var won := 0
+		var tries := 0
+		var text := ""
+		for j in jobs:
+			if j.people == people and not j.has("night"):
+				var world: World = j.out
+				tries += 1
+				won += int(world.phase == World.WON)
+				text += ", " + ("won" if world.phase == World.WON else ("lost at the bus" if world.last_run else "lost in night %d" % world.night))
+		print("the whole run, %s: %d of %d won (%s)" % [who, won, tries, text.trim_prefix(", ")])
+		expect(won >= 1, "the whole run can be won, %s" % who)

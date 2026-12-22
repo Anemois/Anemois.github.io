@@ -7,6 +7,7 @@ global uniform vec4 ambient;
 global uniform vec4 sun;
 global uniform vec4 fog;
 global uniform float lamp_power;
+global uniform float lamp_sweep;  // the lamps north of this are off for good
 global uniform float night;
 global uniform float clock;
 global uniform vec4 flash;  // position and strength
@@ -42,7 +43,7 @@ vec3 light_at(vec3 p, vec3 n){
 	vec4 map = texture(lamp_map, (p.xz + n.xz * 0.7) / SIZE);
 	vec3 l = ambient.rgb * (0.62 + 0.38 * n.y) * mix(1.0, map.a, 0.55);
 	l += sun.rgb * max(dot(n, vec3(-0.45, 0.8, 0.4)), 0.0) * mix(1.0, map.a, 0.4);
-	l += map.rgb * 4.2 * lamp_power * exp(-max(p.y - 3.0, 0.0) * 0.55) * (0.72 + 0.28 * n.y);
+	l += map.rgb * 4.2 * lamp_power * smoothstep(lamp_sweep - 1.5, lamp_sweep + 1.5, p.z) * exp(-max(p.y - 3.0, 0.0) * 0.55) * (0.72 + 0.28 * n.y);
 	l += point_light(flash, vec3(1.6, 1.0, 0.45), p, n, 0.08);
 	l += point_light(boom, vec3(1.0, 0.5, 0.18), p, n, 0.05);
 	// the player's torch: a soft cone

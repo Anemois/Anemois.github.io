@@ -7,6 +7,7 @@ enum {WALKER, RUNNER, BIG}
 
 const RADIUS := 0.3
 const APART := 0.62  # how close two bodies get before they push
+const FASTEST := 4.5  # a player without a can is a little faster
 const HEALTH: Array[float] = [60.0, 42.0, 420.0]
 
 var count := 0
@@ -90,6 +91,7 @@ func step(dt: float, world: World) -> void:
 		_head[c] = i
 		crowd[c] += 1
 
+	var rush := 1.0 + 0.95 * world.rush  # in the dark they run
 	var fade := exp(-5.0 * dt)
 	var turn := minf(1.0, 7.0 * dt)
 	for i in count:
@@ -108,7 +110,7 @@ func step(dt: float, world: World) -> void:
 		if stun[i] > 0.0:
 			stun[i] -= dt
 		else:
-			var pace := speed[i] / (1.0 + 0.16 * maxi(0, here - 2))
+			var pace := minf(speed[i] * rush, FASTEST) / (1.0 + 0.16 * maxi(0, here - 2))
 			sx = wx[i] * pace
 			sz = wz[i] * pace
 		if here > 1:
@@ -147,8 +149,9 @@ func step(dt: float, world: World) -> void:
 								kz[i] *= 0.7
 					o = _more[o]
 
-		var nx := px + (vx[i] + kx[i]) * dt
-		var nz := pz + (vz[i] + kz[i]) * dt
+		# never further than the wall it is next to is thick, or a blast throws it through
+		var nx := clampf(px + (vx[i] + kx[i]) * dt, x[i] - 0.65, x[i] + 0.65)
+		var nz := clampf(pz + (vz[i] + kz[i]) * dt, z[i] - 0.65, z[i] + 0.65)
 		kx[i] *= fade
 		kz[i] *= fade
 		flash[i] *= 0.8
@@ -183,9 +186,16 @@ func _think(i: int, c: int, dt: float, world: World) -> void:
 	if prey:
 		way = at.direction_to(prey.pos)
 		near -= 1.9 if prey.down else 0.0
-		if near < 1.0 + 0.2 * (strong - 1.0) and bite[i] <= 0.0 and stun[i] <= 0.0:
-			bite[i] = 1.0
-			world.hurt_player(prey, 4.5 * strong, way)
+		if near < 1.0 + 0.2 * (strong - 1.0):
+			if bite[i] <= 0.0 and stun[i] <= 0.0:
+				bite[i] = 1.0
+				world.hurt_player(prey, 4.5 * strong, way)
+		else:
+			# somebody right behind a barricade doesn't keep them from tearing it down
+			var ahead := Block.cell_of(at + way * 0.8)
+			if world.grid[ahead] == Block.BOARDS and bite[i] <= 0.0 and stun[i] <= 0.0:
+				bite[i] = 0.8
+				world.hurt_boards(ahead, 5.0 * strong, way)
 	else:
 		var to := world.flow.next[c]
 		if to >= 0:
@@ -203,10 +213,10 @@ func _think(i: int, c: int, dt: float, world: World) -> void:
 					way = at.direction_to(Block.centre(to))
 			if to == c:
 				way = Vector2.ZERO
-	if world.power and at.distance_squared_to(Block.GENERATOR) < 3.6 and not world.lure_near(at):
+	if world.lit() and at.distance_squared_to(Block.GENERATOR) < 3.6 and not world.lure_near(at):
 		if bite[i] <= 0.0 and stun[i] <= 0.0:
 			bite[i] = 1.0
-			world.hurt_generator(2.2 * strong)
+			world.hurt_generator(1.0 * strong)
 	# they stagger: nobody walks a straight line
 	var sway := sin(_tick * 0.05 + uid[i] * 1.7) * 0.35
 	wx[i] = way.x - way.y * sway

@@ -111,9 +111,9 @@ func _title() -> void:
 	_stripes(Rect2(520, 0, 14, size.y))
 	var x := 56.0
 	write("ANEZ", Vector2(x - 6, 190), 200, AMBER)
-	write("HOLD THE BLOCK FOR THREE NIGHTS.", Vector2(x, 240), 28)
-	write("THEN THE BUS COMES.", Vector2(x, 274), 28)
-	var rows := [["WASD", "WALK"], ["LEFT CLICK", "SHOOT / BUILD BY DAY"], ["RIGHT CLICK", "SHOVE THEM BACK"], ["Q", "THROW A FIRECRACKER"], ["R", "TURN A BARRICADE"], ["E", "GENERATOR / GET A FRIEND UP"], ["ESC  M", "PAUSE, MUTE"]]
+	write("KEEP THE LIGHTS ON FOR THREE NIGHTS.", Vector2(x, 240), 28)
+	write("THEN RUN FOR THE BUS.", Vector2(x, 274), 28)
+	var rows := [["WASD", "WALK"], ["LEFT CLICK", "SHOOT / BUILD BY DAY"], ["RIGHT CLICK", "SHOVE THEM BACK"], ["Q", "THROW A FIRECRACKER"], ["R", "TURN A BARRICADE"], ["E", "HAMMER / GET A FRIEND UP"], ["ESC  M", "PAUSE, MUTE"]]
 	for i in rows.size():
 		var y := 318.0 + i * 31.0
 		write(rows[i][0], Vector2(x + 128, y), 23, AMBER, 1.0)
@@ -125,7 +125,7 @@ func _title() -> void:
 		_button("join", "JOIN", Rect2(x + 218, size.y - 178, 192, 52))
 		_button("friends", "PLAY WITH FRIENDS", Rect2(x, size.y - 116, 410, 58), true)
 	if best.get("nights", 0) > 0 or best.get("kills", 0) > 0:
-		write("BEST: %s, %d KILLS" % ["GOT OUT" if best.get("won", false) else "%d NIGHTS HELD" % best.nights, best.kills], Vector2(x, size.y - 28), 20, Color(PAPER, 0.75))
+		write("BEST: %s, %d KILLS" % ["GOT OUT" if best.get("won", false) else "%d OF 3 NIGHTS" % best.nights, best.kills], Vector2(x, size.y - 28), 20, Color(PAPER, 0.75))
 
 
 func _join() -> void:
@@ -199,10 +199,6 @@ func _play() -> void:
 		draw_rect(Rect2(right - 250, 20, 250, 62), INK)
 		var wide := write("%d" % maxi(0, w.left()), Vector2(right - 238, 60), 42, PAPER)
 		write("STILL COMING", Vector2(right - 226 + wide, 58), 22, Color(PAPER, 0.7))
-		draw_rect(Rect2(right - 250, 88, 250, 26), INK)
-		write("GENERATOR", Vector2(right - 238, 108), 17, PAPER if w.power else RED)
-		draw_rect(Rect2(right - 150, 96, 138, 9), Color(1, 1, 1, 0.13))
-		draw_rect(Rect2(right - 150, 96, 1.38 * w.generator, 9), AMBER if w.generator > 40.0 else RED)
 
 	for a in arrows:
 		var edge := a.clamp(Vector2(46, 150), size - Vector2(46, 110))
@@ -227,8 +223,10 @@ func _play() -> void:
 	_fallen(world.player(me))
 	if _news_age < 3.6 and screen == "":
 		var show_ := minf(1.0, minf(_news_age * 5.0, (3.6 - _news_age) * 2.0))
-		write(_news, Vector2(size.x * 0.5, 194), 76, Color(AMBER, show_), 0.5)
-		write(_news_small, Vector2(size.x * 0.5, 232), 27, Color(PAPER, show_), 0.5)
+		# low down, away from the bar and the marks
+		var low := size.y - (128.0 if world.player(me) and world.player(me).standing() else 240.0)
+		write(_news, Vector2(size.x * 0.5, low), 70, Color(AMBER, show_), 0.5)
+		write(_news_small, Vector2(size.x * 0.5, low + 38), 27, Color(PAPER, show_), 0.5)
 
 	var mouse := get_local_mouse_position()
 	if screen == "":
@@ -261,12 +259,16 @@ func _end() -> void:
 	var show_ := clampf(age * 1.5 - 0.3, 0.0, 1.0)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.05, 0.62 * show_))
 	var mid := size * 0.5
-	write(("YOU GOT OUT" if not shared or (world.player(me) and world.player(me).out) else "THE BUS LEFT WITHOUT YOU") if won else "THE BLOCK FELL", mid + Vector2(0, -120), 104, Color(AMBER if won else RED, show_), 0.5)
+	write(("YOU GOT OUT" if not shared or (world.player(me) and world.player(me).out) else "THE BUS LEFT WITHOUT YOU") if won else "THE BLOCK FELL", mid + Vector2(0, -120 if won else -124), 104, Color(AMBER if won else RED, show_), 0.5)
 	var held := World.NIGHTS if won else world.night - 1
 	if world.phase == World.LOST and world.bus_in > 0.0:
 		held = World.NIGHTS
-	write("%d OF 3 NIGHTS HELD     %d KILLS" % [held, world.all_killed], mid + Vector2(0, -52), 34, Color(PAPER, show_), 0.5)
-	write("BEST: %s, %d KILLS" % ["GOT OUT" if best.get("won", false) else "%d NIGHTS" % best.get("nights", 0), best.get("kills", 0)], mid + Vector2(0, -8), 24, Color(PAPER, show_ * 0.7), 0.5)
+	if not won:
+		var why := Words.lost(world)
+		write(why[0], mid + Vector2(0, -66), 34, Color(PAPER, show_), 0.5)
+		write(why[1], mid + Vector2(0, -32), 25, Color(AMBER, show_), 0.5)
+	write("%d OF 3 NIGHTS HELD     %d KILLS" % [held, world.all_killed], mid + Vector2(0, -52 if won else 6), 34 if won else 25, Color(PAPER, show_), 0.5)
+	write("BEST: %s, %d KILLS" % ["GOT OUT" if best.get("won", false) else "%d OF 3 NIGHTS" % best.get("nights", 0), best.get("kills", 0)], mid + Vector2(0, -8 if won else 34), 24 if won else 20, Color(PAPER, show_ * 0.7), 0.5)
 	if won and world.players.size() > 1:
 		var names := world.players.filter(func(p: Fighter) -> bool: return p.out).map(func(p: Fighter) -> String: return Team.called(p.id))
 		write("IN THE BUS: " + ", ".join(names), mid + Vector2(0, 26), 26, Color(PAPER, show_), 0.5)
