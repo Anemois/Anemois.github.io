@@ -7609,6 +7609,23 @@ ol.repeat p {
 }
 
 
+a.kb-top {
+
+    color:inherit;
+    text-decoration:none;
+
+}
+
+
+a.kb-top:hover b,
+a.kb-top:focus-visible b {
+
+    text-decoration:underline;
+    text-decoration-color:var(--stamp);
+
+}
+
+
 .kb-top img {
 
     flex:none;

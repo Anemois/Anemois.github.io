@@ -264,6 +264,15 @@ for(const entry of index.matches || []) {
 
     }
     console.log(`killed by (guns/abilities/melee/other/units %, top hero share): ${A.players.map((P) => P.killed ? `${["gun", "ability", "melee", "other", "units"].map((k) => Math.round(P.killed.shares[k] * 100)).join("/")} ${Math.round((P.killed.top?.share || 0) * 100)}%${P.killed.guess ? "?" : ""}` : "-").join("  ")}`);
+    // "What killed them" links its top hero to the board at the first death that hero finished
+    const tops = A.players.filter((P) => P.killed?.top);
+    const linked = tops.filter((P) => {
+
+        const by = A.players.find((x) => x.team !== P.team && x.hero_id === P.killed.top.hero_id)?.slot;
+        return by != null && A.map?.deaths?.some((d) => d.slot === P.slot && d.killer === by);
+
+    });
+    console.log(`top killer finished one of the deaths (board link): ${linked.length}/${tops.length}`);
     for(const P of A.players) {
 
         const list = P.mistakes.map((m) => `${m.title}${m.cost ? ` (${Math.round(m.cost)})` : ""} [${m.sure}]`).join("; ");

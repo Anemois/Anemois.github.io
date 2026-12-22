@@ -78,8 +78,10 @@ of the hour on the top open item of the roadmap, then small fixes.
    (`CASES` in matches.js). Dec 22 19:07 UTC: each death on the death map and
    the focused player's death times open the board 8 s before, the dead hero
    and the killer marked (case "died"). Left: lost-short fights mark nobody
-   yet (needs the fight's slots in `A.short`, an analysis change); "What
-   killed them" could link the same way.
+   yet (needs the fight's slots in `A.short`, an analysis change). "What
+   killed them" links too: each hero's top killer opens the board at the
+   first kill that hero finished (case "killer", Dec 22 19:47 UTC; 88% of
+   rows link on the Dec 22 samples, real.mjs prints the share).
 3. **Pro knowledge.** No transcripts yet: YouTube is refused from the run
    sandbox. Ask the owner to drop transcripts into
    `/mnt/project-files/deadlock-auto/transcripts/`; until then, written guides
@@ -120,8 +122,9 @@ Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
   Its links dive into the file and come back to the line-up. smoke checks a
   file per mug with baselines and no nested links; browser.mjs `wallFile`
   opens, closes (Escape, ×), follows it at 1440 and checks a phone still
-  leaves. Next: roadmap 1, a rotation rule from paths; it has waited four
-  runs while the wall moved on.
+  leaves. Small: "What killed them" links each top killer to the board at
+  their first kill on that hero. Next: roadmap 1, a rotation rule from
+  paths; it has waited four runs while the wall moved on.
 
 - **Dec 22 18:47 UTC.** Big piece: roadmap 0 (c) and (d), live evidence on
   the wall. Leaderboard note: live top five of the visitor's region. Open

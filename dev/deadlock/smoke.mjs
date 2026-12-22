@@ -332,6 +332,10 @@ try {
         const me = dm.match(/<p class="dm-me">[^]*?<\/p>/)?.[0] || "";
         expect(me && (/no deaths<\/p>$/.test(me) || count(me, /\d+:\d\d/g) === count(me, /c=died[^"]*">\d+:\d\d<\/a>/g)), `match: the focused player's death times do not open the board (${me.slice(0, 120)})`);
         expect(/A death on the map/.test((await page(`#/match/${matchId}?tab=board&t=300&c=died&m=1`)).html), "match: the board opened from a death does not name it");
+        // "What killed them": the enemy who did the most opens the board just before their first kill on that hero
+        const tops = count(dm, /<a class="kb-top" href="#\/match\/\d+\?tab=board&amp;p=\d+&amp;t=\d+&amp;c=killer&amp;m=\d+\.\d+" title="[^"]+: their first kill on [^"]+, \d+:\d\d, on the board">/g);
+        expect(tops >= 3 && tops <= count(dm, /class="kb-top"/g), `match: only ${tops} of the "what killed them" top killers open the board`);
+        expect(/First kill by the hero who did the most/.test((await page(`#/match/${matchId}?tab=board&t=300&c=killer&m=1`)).html), "match: the board opened from what killed them does not name it");
 
     }
     // the death map's stretch tabs stay on the Deaths tab and keep the player

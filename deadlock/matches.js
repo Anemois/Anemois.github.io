@@ -217,7 +217,7 @@ export async function matchView(ctx, idText, q = {}) {
     // a finding in the review opens the Board tab a few seconds before it, with the heroes it is about
     // marked and a line back to where it came from (CASES); null when the match has no paths
     const toBoard = A?.paths ? (t, c, slots = []) => link("board", { t: Math.max(0, Math.round(t)), c, m: slots.length ? [...new Set(slots)].join(".") : null }) : null;
-    const deaths = A ? killedCard(A, L, nameOf) + mapCard(A, L, nameOf, focus, q.dm, (k) => link("deaths", { dm: k === "all" ? null : k }), toBoard) : "";
+    const deaths = A ? killedCard(A, L, nameOf, toBoard) + mapCard(A, L, nameOf, focus, q.dm, (k) => link("deaths", { dm: k === "all" ? null : k }), toBoard) : "";
     const list = [
         { k: "overview", label: "Overview" },
         A && { k: "mistakes", label: "Mistakes", n: A.players.reduce((n, P) => n + P.mistakes.length, 0) },
@@ -270,6 +270,7 @@ const CASES = {
     death: ["Death near a fallen objective", "mistakes"],
     unspent: ["Souls unspent", "mistakes"],
     died: ["A death on the map", "deaths"],
+    killer: ["First kill by the hero who did the most", "deaths"],
 };
 
 

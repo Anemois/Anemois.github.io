@@ -224,13 +224,23 @@ export function timeCard(A, L, nameOf, stretch = null, link = null) {
 // split by kind (guns, abilities, melee, items and other, troopers and structures), and the enemy
 // hero who did the most of it.
 const KILL_PARTS = { gun: "Guns", ability: "Abilities", melee: "Melee", other: "Items, other", units: "Troopers, structures" };
-export function killedCard(A, L, nameOf) {
+export function killedCard(A, L, nameOf, toBoard = null) {
 
     if(!A.killed && !A.held)
         return "";
     // seconds held, against the lobby: each gauge runs to the most-held hero, the tick is the median
     const helds = A.players.map((P) => P.held?.held || 0);
     const most = Math.max(...helds, 1), mid = median(helds);
+    // the hero who did the most opens the board just before the first death they finished, both marked
+    const topHtml = (P, K, top) => {
+
+        const by = A.players.find((x) => x.team !== P.team && x.hero_id === K.top.hero_id)?.slot;
+        const d = toBoard && by != null ? A.map?.deaths?.find((x) => x.slot === P.slot && x.killer === by) : null;
+        const inner = `${img(top.icon, top.name)}<b>${pct(K.top.share)}</b>`;
+        return d ? `<a class="kb-top" href="${esc(toBoard(d.t - 8, "killer", [P.slot, by]))}" title="${esc(top.name)}: their first kill on ${esc(L.H(P.hero_id).name)}, ${mmss(d.t)}, on the board">${inner}</a>`
+            : `<span class="kb-top" title="${esc(top.name)}">${inner}</span>`;
+
+    };
     const row = (P) => {
 
         const K = P.killed, H = L.H(P.hero_id);
@@ -246,7 +256,7 @@ export function killedCard(A, L, nameOf) {
         const died = `<span class="kb-died">${P.deaths} ${P.deaths === 1 ? "death" : "deaths"}</span>`;
         return `<div class="kb-row${A.held ? " cc" : ""}"><span class="who">${img(H.icon, H.name)}<span class="nm">${name ? `${esc(name)}<small><span class="kb-hn">${esc(H.name)}</span>&nbsp;·&nbsp;${died}</small>` : `${esc(H.name)}<small>${died}</small>`}</span></span>` +
             `<span class="kb-bar${K ? "" : " none"}">${bar}</span>` +
-            (top ? `<span class="kb-top" title="${esc(top.name)}">${img(top.icon, top.name)}<b>${pct(K.top.share)}</b></span>` : `<span class="kb-top none">–</span>`) + cc + `</div>`;
+            (top ? topHtml(P, K, top) : `<span class="kb-top none">–</span>`) + cc + `</div>`;
 
     };
     const side = (t) => `<div class="team t${t}${A.won === t ? " won" : ""}"><h4>${esc(TEAMS[t])}</h4>` +
