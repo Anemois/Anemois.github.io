@@ -38,7 +38,7 @@ func mind(world: World, dt: float) -> void:
 				world.emit("lunge", pos, {"angle": strike})
 		"strike":
 			vel = Vector2.from_angle(strike) * 610.0
-			world.claw(self, 26.0, 3.2, 1)
+			blow(world)
 			if t > 0.62 or world.dungeon.is_solid(pos + vel.normalized() * 24.0):
 				go("spent")
 		"spent":
@@ -50,6 +50,11 @@ func mind(world: World, dt: float) -> void:
 		"reel":
 			if t > 0.45:
 				go("chase")
+
+
+func blow(world: World) -> void:
+	if state == "strike":
+		world.claw(self, 26.0, 3.2, 1)
 
 
 # One lunge at a time, so that each can be seen coming.

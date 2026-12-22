@@ -12,6 +12,8 @@ var kindle := 0.0
 var seen := false
 # offers relics when lit
 var gift := false
+# the heroes who have taken theirs
+var took: Array[int] = []
 var parent := -1
 # where the room is entered from
 var entry := Vector2.ZERO

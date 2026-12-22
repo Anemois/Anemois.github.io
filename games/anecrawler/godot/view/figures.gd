@@ -16,7 +16,10 @@ static func _moved(points: PackedVector2Array, p: Vector2, flip := false, size :
 
 
 static func hero(on: CanvasItem, p: Vector2, h: Hero, look: Look, time: float) -> void:
+	var scarf: Color = SCARVES[h.id % 4][0].lerp(SCARVES[h.id % 4][1], look.level)
 	var rim := look.rim().lerp(Color(1, 1, 1), 0.18)
+	if h.id > 0:
+		rim = rim.lerp(scarf, 0.55)
 	var body := look.body()
 	if h.hurt_t > 0.0:
 		rim = Color.WHITE
@@ -39,11 +42,10 @@ static func hero(on: CanvasItem, p: Vector2, h: Hero, look: Look, time: float) -
 		Vector2(-12 + sway * 0.7, 1), Vector2(-7 + sway, 4 + hem), Vector2(-2 + sway * 0.8, 1), Vector2(3 + sway, 4 - hem), Vector2(8 + sway * 0.8, 1), Vector2(13 + sway * 0.5, 2),
 		Vector2(11 + lean * 0.4, -15 + up), Vector2(10 + lean * 0.8, -27 + up), Vector2(7 + lean, -36 + up), Vector2(1 + lean * 1.3, -46 + up), Vector2(-6 + lean, -37 + up),
 		Vector2(-10 + lean * 0.8, -27 + up), Vector2(-11 + lean * 0.4, -14 + up)])
-	var scarf: Color = SCARVES[h.id % 4][0].lerp(SCARVES[h.id % 4][1], look.level)
 	var behind := sin(h.aim) < -0.2
 	if behind:
 		_blade(on, p + Vector2(0, -17 + up), h, look)
-	# the red scarf keeps the hero easy to find
+	# the scarf keeps the hero easy to find
 	var neck := p + Vector2(lean * 0.9, -29 + up)
 	var tail := PackedVector2Array([neck])
 	for i in range(1, 6):

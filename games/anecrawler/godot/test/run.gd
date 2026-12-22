@@ -10,9 +10,11 @@ func _initialize() -> void:
 	_light_rules()
 	_revive()
 	_relics()
+	_tips()
 	for players in [1, 2]:
 		for i in 3:
 			_run(players, 100 + i)
+	FriendsTest.new(check).all()
 	await _show()
 	quit(1 if failed else 0)
 
@@ -214,6 +216,22 @@ func _relics() -> void:
 
 
 # Draws every situation for a while: a broken shape prints an error, which the check looks for.
+# Nobody is told to use a flame that a friend is carrying.
+func _tips() -> void:
+	var world := World.new(7, 2)
+	for hero in world.heroes:
+		var tips := Tips.new()
+		tips.advance(world, hero, World.DT)
+		var bearer := world.flame.holder == hero.id
+		check(tips.text.contains("Bring the flame") == bearer, "the first tip of hero %d is: %s" % [hero.id, tips.text])
+		check(tips.text.contains("friend") != bearer, "the first tip of hero %d is: %s" % [hero.id, tips.text])
+	world.light_room(world.dungeon.rooms[0])
+	var late := Tips.new()
+	late.known = ["friend"]
+	late.advance(world, world.heroes[1], World.DT)
+	check(late.text == "", "a friend who comes later is told: " + late.text)
+
+
 func _show() -> void:
 	Type.prepare()
 	var stage := Stage.new()

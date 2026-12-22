@@ -45,6 +45,9 @@ func build(next: Dungeon, noise: Texture2D) -> void:
 	material = paint
 	_shade_walls()
 	_shade_rest()
+	for i in dungeon.doors.size():
+		if dungeon.doors[i].open:
+			open_door(i)
 	queue_redraw()
 
 
@@ -89,6 +92,8 @@ func _paint(rect: Rect2i, seen: float, wave: float, from: Vector2) -> void:
 
 
 func open_door(i: int) -> void:
+	if _door_shades[i] == null:
+		return
 	var rect: Rect2i = dungeon.doors[i].rect
 	for y in range(rect.position.y, rect.end.y):
 		for x in range(rect.position.x, rect.end.x):
@@ -97,6 +102,7 @@ func open_door(i: int) -> void:
 			_image.set_pixel(x, y, now)
 	_texture.update(_image)
 	_door_shades[i].queue_free()
+	_door_shades[i] = null
 
 
 func _dark(x: int, y: int) -> bool:

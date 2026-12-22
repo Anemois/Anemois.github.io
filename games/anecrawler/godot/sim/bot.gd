@@ -20,12 +20,12 @@ func think(world: World) -> Pad:
 	if hero.down:
 		return pad
 	var goal := _goal(world)
-	if hero.id == flame.holder or world.heroes[flame.holder].down:
+	if hero.id == flame.holder or not _up(world.heroes[flame.holder]):
 		if not mine and flame.state == Flame.LYING and not _fight_near(world, flame.pos):
 			goal = flame.pos
 			if hero.pos.distance_to(flame.pos) < 90.0 and beat:
 				pad.buttons |= Pad.THROW
-	if world.gift_near(hero.pos) >= 0 and beat:
+	if world.gift_near(hero) >= 0 and beat:
 		pad.buttons |= Pad.USE
 	var foe := _target(world)
 	if foe != null:
@@ -46,11 +46,12 @@ func think(world: World) -> Pad:
 
 
 func _goal(world: World) -> Vector2:
-	var leader := world.flame.holder == hero.id
-	if not leader:
-		return world.heroes[world.flame.holder].pos + Vector2(40, 0)
-	if not world.gifts.is_empty():
-		return world.gifts[0].pos
+	var gift: Variant = world.gift_for(hero)
+	if gift != null and hero.pos.distance_to(gift.pos) < 700.0:
+		return gift.pos
+	var bearer := world.heroes[world.flame.holder]
+	if bearer != hero and _up(bearer):
+		return bearer.pos + Vector2(40, 0)
 	if not world.flame.burning:
 		var best := world.dungeon.rooms[0]
 		for room in world.dungeon.rooms:
@@ -63,6 +64,10 @@ func _goal(world: World) -> Vector2:
 		if not room.lit and room.kind != "boss" and (room.parent < 0 or world.dungeon.rooms[room.parent].lit):
 			return room.brazier
 	return world.boss.pos
+
+
+func _up(who: Hero) -> bool:
+	return not who.down and not who.gone
 
 
 func _fight_near(world: World, p: Vector2) -> bool:

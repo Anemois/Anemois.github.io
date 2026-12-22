@@ -28,10 +28,14 @@ func mind(world: World, dt: float) -> void:
 				go("strike")
 				world.emit("claw", pos, {"angle": strike})
 		"strike":
-			if t < 0.12:
-				world.claw(self, 62.0, 1.0, 1)
-			elif t > 0.5:
+			blow(world)
+			if t > 0.5:
 				go("chase")
 		"reel":
 			if t > 0.38:
 				go("chase")
+
+
+func blow(world: World) -> void:
+	if state == "strike" and t < 0.12:
+		world.claw(self, 62.0, 1.0, 1)

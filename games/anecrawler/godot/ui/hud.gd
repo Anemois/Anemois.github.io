@@ -3,9 +3,15 @@ extends Control
 # Life, flame, depth, relics, the boss, and one line of help.
 
 var stage: Stage
+var party: Party
 var tips := Tips.new()
+# a menu lies over it
+var covered := false
 var banner := ""
 var banner_t := 0.0
+# something about friends or the line, in a quieter voice than a banner
+var note := ""
+var note_t := 0.0
 var _hp := 0.0
 var _boss := 0.0
 var _hurt := 0.0
@@ -22,10 +28,21 @@ func announce(text: String) -> void:
 	banner_t = 2.8
 
 
+func say(text: String) -> void:
+	note = text
+	note_t = 6.0
+
+
 func hear(e: Dictionary) -> void:
 	tips.hear(e, stage.world, stage.my_id)
-	if e.name == "relic":
+	if e.name == "relic" and e.id == stage.my_id:
 		announce(Relics.NAMES[e.relic])
+	elif e.name == "joined" and e.id != stage.my_id:
+		say("A friend has come down to you")
+	elif e.name == "left" and party.shared():
+		say("One of you is gone")
+	elif e.name == "left" and party.host != null:
+		say("Your friend is gone")
 	elif e.name == "hurt" and e.id == stage.my_id:
 		_hurt = 1.0
 
@@ -33,6 +50,10 @@ func hear(e: Dictionary) -> void:
 func advance(dt: float) -> void:
 	tips.advance(stage.world, stage.me(), dt)
 	banner_t = maxf(0.0, banner_t - dt)
+	note_t = maxf(0.0, note_t - dt)
+	if party != null and party.trouble() != "":
+		note = party.trouble()
+		note_t = 0.5
 	_hurt = maxf(0.0, _hurt - dt * 2.0)
 	_hp = lerpf(_hp, stage.me().hp, minf(1.0, dt * 8.0))
 	if stage.world.boss != null:
@@ -56,22 +77,28 @@ func _draw() -> void:
 		draw_circle(p, 21.0, Color(Art.INK, 0.9))
 		draw_arc(p, 21.0, 0.0, TAU, 28, Color(Art.EMBER, 0.8), 2.0)
 		Glyphs.relic(self, hero.relics[i], p, 13.0, Art.BONE)
+	_friends(world, 190.0 if hero.relics.size() > 0 else 136.0)
 	_boss_bar(world)
 	_find_flame(world)
-	var gift := world.gift_near(hero.pos)
+	if party != null and party.host != null and world.here.size() < 4 and not covered:
+		Type.write(self, "Friends join with", Vector2(size.x - 36, 118), 20, Art.DIM, 1.0)
+		Type.write(self, party.code, Vector2(size.x - 27, 154), 34, Art.GOLD, 1.0, Type.wide)
+	var gift := world.gift_near(hero)
 	if gift >= 0:
 		var relic: String = world.gifts[gift].relic
 		_plate(Vector2(size.x * 0.5, size.y - 84), Vector2(940, 134))
 		Type.write(self, Relics.NAMES[relic], Vector2(size.x * 0.5, size.y - 108), 32, Art.GOLD)
-		Type.write(self, Relics.TEXT[relic], Vector2(size.x * 0.5, size.y - 72), 22, Art.BONE)
-		Type.write(self, "E  take it, and leave the others", Vector2(size.x * 0.5, size.y - 38), 20, Art.EMBER)
-	elif tips.text != "" and tips.alpha > 0.0:
+		Type.write(self, Relics.TEXT[relic] if not hero.relics.has(relic) else "You have it already:  one more life instead", Vector2(size.x * 0.5, size.y - 72), 22, Art.BONE)
+		Type.write(self, "E  take it, and leave the others" if world.here.size() == 1 else "E  take it.  One for each of you", Vector2(size.x * 0.5, size.y - 38), 20, Art.EMBER)
+	elif not covered and tips.text != "" and tips.alpha > 0.0:
 		var wide := Type.bold.get_string_size(tips.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x
 		_plate(Vector2(size.x * 0.5, size.y - 69), Vector2(wide + 130.0, 58), tips.alpha)
 		Type.write(self, tips.text, Vector2(size.x * 0.5, size.y - 60), 25, Color(Art.BONE, tips.alpha))
-	if banner_t > 0.0:
+	if banner_t > 0.0 and not covered:
 		var a := minf(1.0, minf(banner_t, (2.8 - banner_t) * 4.0))
 		Type.write(self, banner.to_upper(), Vector2(size.x * 0.5, size.y * 0.27), 50, Color(Art.BONE, a), 0.5, Type.wide)
+	if note_t > 0.0 and not covered:
+		Type.write(self, note, Vector2(size.x * 0.5, size.y * 0.335), 26, Color(Art.EMBER, minf(1.0, note_t * 2.0)))
 	if stage.aims:
 		_cross(hero)
 
@@ -108,6 +135,49 @@ func _life(hero: Hero) -> void:
 			draw_colored_polygon(shape, Color(1, 1, 1, clampf(_hp - i, 0.0, 1.0)))
 		shape.append(shape[0])
 		draw_polyline(shape, Art.BONE if full else Art.DIM * 0.6, 2.0)
+
+
+# Each friend in the colour of their scarf: their life, and an arrow at the edge when they are out of sight.
+func _friends(world: World, y: float) -> void:
+	for hero in world.here:
+		if hero.id == stage.my_id:
+			continue
+		var tint: Color = Figures.SCARVES[hero.id % 4][1]
+		var p := Vector2(44, y)
+		y += 30.0
+		draw_circle(p, 10.0, Art.INK)
+		draw_circle(p, 7.5, tint)
+		if hero.down:
+			Type.write(self, "fallen" if hero.rise <= 0.0 else "stands up", p + Vector2(20, 7), 20, tint, 0.0)
+		else:
+			for i in hero.max_hp:
+				var spot := Rect2(p.x + 20 + i * 15, p.y - 8, 10, 16)
+				draw_rect(spot.grow(2.0), Art.INK)
+				draw_rect(spot, tint if i < hero.hp else Color(0.16, 0.14, 0.14))
+		if world.flame.holder == hero.id and world.flame.state in [Flame.HELD, Flame.ORBIT]:
+			Art.fire(self, p + Vector2(36 + (hero.max_hp * 15 if not hero.down else 90), 9), 15.0, stage.time)
+		var at := stage.get_viewport_transform() * stage.place(-1 - hero.id, hero.pos)
+		if not Rect2(Vector2.ZERO, size).grow(-10.0).has_point(at):
+			# beside the sign of the flame, when they carry it
+			_point_to(at, _edge(at) + Vector2(0, 46.0 if world.flame.holder == hero.id else 0.0), tint, hero.down)
+
+
+# Where the screen ends on the way to something, clear of the signs in the upper corners.
+func _edge(at: Vector2) -> Vector2:
+	var p := at.clamp(Vector2(60, 110), size - Vector2(60, 150))
+	if p.y < 230.0 and (p.x < 290.0 or p.x > size.x - 230.0):
+		p.y = 230.0
+	return p
+
+
+func _point_to(at: Vector2, p: Vector2, tint: Color, down: bool) -> void:
+	var way := p.direction_to(at)
+	var side := way.orthogonal()
+	Art.disc(self, p, 36.0, Color(tint, 0.45))
+	draw_colored_polygon(PackedVector2Array([p + way * 24.0, p + side * 13.0 - way * 8.0, p - side * 13.0 - way * 8.0]), Art.INK)
+	draw_colored_polygon(PackedVector2Array([p + way * 20.0, p + side * 9.5 - way * 5.5, p - side * 9.5 - way * 5.5]), tint)
+	if down and fmod(stage.time, 0.6) < 0.35:
+		draw_arc(p, 26.0, 0.0, TAU, 28, Art.RUST, 3.5)
 
 
 func _fuel(world: World) -> void:
@@ -147,6 +217,6 @@ func _find_flame(world: World) -> void:
 	var frame := Rect2(Vector2.ZERO, size)
 	if frame.has_point(at):
 		return
-	var p := at.clamp(Vector2(60, 110), size - Vector2(60, 150))
+	var p := _edge(at)
 	Art.disc(self, p, 34.0, Color(1.0, 0.45, 0.1, 0.6))
 	Art.fire(self, p + Vector2(0, 8), 22.0, stage.time)

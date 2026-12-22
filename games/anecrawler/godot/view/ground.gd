@@ -50,7 +50,7 @@ func _draw() -> void:
 			draw_arc(room.brazier, 40.0, -PI * 0.5, -PI * 0.5 + TAU * room.kindle, 40, Art.EMBER, 5.0)
 			draw_arc(room.brazier, 40.0, 0.0, TAU, 40, Color(Art.EMBER, 0.2), 2.0)
 	_landing(world)
-	for hero in world.heroes:
+	for hero in world.here:
 		if hero.down:
 			draw_arc(hero.pos, 34.0, -PI * 0.5, -PI * 0.5 + TAU * hero.rise, 32, Art.GOLD, 5.0)
 			draw_arc(hero.pos, 34.0, 0.0, TAU, 32, Color(Art.RUST, 0.5), 2.0)
@@ -96,7 +96,7 @@ func _shadows(world: World) -> void:
 	for foe in world.foes:
 		if foe.kind != "shade" or foe.lit:
 			_shadow(stage.place(foe.id, foe.pos), foe.radius * (0.9 if foe.kind != "snuffer" else 0.5), flame, reach, foe.lit)
-	for hero in world.heroes:
+	for hero in world.here:
 		_shadow(stage.place(-1 - hero.id, hero.pos), 11.0, flame, reach, world.flame.holder != hero.id or world.flame.state != Flame.HELD)
 
 

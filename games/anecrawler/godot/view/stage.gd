@@ -23,6 +23,7 @@ var camera := Camera2D.new()
 var frame := Vector2.ZERO
 var _before := {}
 var _shake := 0.0
+var _felt := 1.0
 var _punch := 0.0
 
 
@@ -60,7 +61,7 @@ func _new_floor() -> void:
 func remember() -> void:
 	for foe in world.foes:
 		_before[foe.id] = foe.pos
-	for hero in world.heroes:
+	for hero in world.here:
 		_before[-1 - hero.id] = hero.pos
 	_before["flame"] = world.flame.pos
 
@@ -79,7 +80,7 @@ func cam_near(p: Vector2) -> bool:
 
 
 func shake(amount: float) -> void:
-	_shake = minf(13.0, maxf(_shake, amount))
+	_shake = minf(13.0, maxf(_shake, amount * _felt))
 
 
 func advance(dt: float, part: float, aim: Vector2) -> void:
@@ -100,8 +101,9 @@ func advance(dt: float, part: float, aim: Vector2) -> void:
 	lamp.advance(dt)
 	actors.advance(dt)
 	sparks.advance(dt)
-	if hero.dash_t > 0.0:
-		sparks.add(Sparks.SMOKE, p + Vector2(randf_range(-8, 8), -10), Vector2.ZERO, 0.35, 13.0, Color(0.7, 0.66, 0.6, 0.25))
+	for one in world.here:
+		if one.dash_t > 0.0:
+			sparks.add(Sparks.SMOKE, place(-1 - one.id, one.pos) + Vector2(randf_range(-8, 8), -10), Vector2.ZERO, 0.35, 13.0, Color(0.7, 0.66, 0.6, 0.25))
 	for foe in world.foes:
 		if foe.kind == "drinker" and foe.awake and not foe.lit and randf() < 0.5:
 			sparks.add(Sparks.SMOKE, foe.pos + Vector2(randf_range(-32, 32), randf_range(-90, 0)), Vector2(0, -20), 0.9, 26.0, Color(0.12, 0.15, 0.2, 0.5))
@@ -113,6 +115,8 @@ func advance(dt: float, part: float, aim: Vector2) -> void:
 func show_event(e: Dictionary) -> void:
 	var p := Vector2(e.x, e.y)
 	var up := p + Vector2(0, -20)
+	# what my own hero does and suffers shakes the screen, a friend's blows only a little
+	_felt = 1.0 if e.get("id", e.get("by", my_id)) == my_id or world.here.size() == 1 else 0.4
 	match e.name:
 		"hit":
 			var n := 12 if e.heavy else 6
@@ -146,6 +150,12 @@ func show_event(e: Dictionary) -> void:
 		"take":
 			lamp.kick(0.35)
 			sparks.spray(Sparks.EMBER, up, 10, 0.0, PI, 150.0, 0.4, 4.0, Art.GOLD)
+		"joined":
+			lamp.kick(0.6)
+			sparks.spray(Sparks.EMBER, up, 30, -PI * 0.5, 1.4, 300.0, 0.9, 5.0, Figures.SCARVES[e.id % 4][1])
+		"left":
+			sparks.spray(Sparks.SMOKE, up, 16, -PI * 0.5, PI, 120.0, 1.1, 24.0, Color(0.5, 0.48, 0.5, 0.45))
+			sparks.spray(Sparks.EMBER, up, 14, -PI * 0.5, 1.2, 180.0, 1.0, 4.0, Figures.SCARVES[e.id % 4][1])
 		"thud":
 			sparks.spray(Sparks.SMOKE, p, 5, 0.0, PI, 90.0, 0.5, 14.0, Color(0.5, 0.45, 0.4, 0.3))
 		"hurt":

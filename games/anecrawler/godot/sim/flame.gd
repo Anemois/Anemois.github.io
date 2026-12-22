@@ -16,6 +16,12 @@ const SMALL := 125.0
 const LARGE := 330.0
 const REVIVE := 35.0
 const RANGE := 350.0
+# the Open Palm's burst
+const PALM_REACH := 120.0
+const PALM_WOUND := 5
+const PALM_SHOVE := 420.0
+# how close to a friend a throw has to be aimed for them to catch it
+const CATCH_REACH := 46.0
 
 var state := HELD
 var holder := 0
@@ -32,6 +38,10 @@ var spin := 0.0
 # how far to the side it is held
 var hand := 20.0
 var burned: Array[int] = []
+# In a mirror: my hero just did something to it, which the host doesn't know yet. Until it does, what I see is right.
+var ahead := false
+# in a mirror: it moves by the rules here and not as the host says, because it is with my hero or was just thrown
+var led := true
 
 
 func radius() -> float:
@@ -42,9 +52,16 @@ func in_hand(hero: Hero) -> bool:
 	return state == HELD and holder == hero.id
 
 
+func lead() -> void:
+	ahead = true
+	led = true
+
+
 func step(world: World, dt: float) -> void:
+	if not led:
+		return
 	var hero := world.heroes[holder]
-	if burning:
+	if burning and not world.mirror:
 		fuel -= BURN * dt * (2.4 if state == ORBIT else 1.0)
 		if fuel <= 0.0:
 			fuel = 0.0
@@ -108,33 +125,44 @@ func recall(world: World, hero: Hero) -> void:
 	state = RETURNING
 	t = 0.0
 	burned.clear()
-	world.emit("recall", pos)
+	world.emit("recall", pos, {"id": hero.id})
 
 
-func take(world: World, hero: Hero) -> void:
+func circle(world: World, hero: Hero) -> void:
+	state = ORBIT
+	t = 0.0
+	spin = hero.aim
+	burned.clear()
+	world.emit("orbit", pos, {"id": hero.id})
+
+
+func take(world: World, hero: Hero, caught := false) -> void:
 	state = HELD
 	holder = hero.id
 	t = 0.0
-	world.emit("take", hero.pos, {"id": hero.id})
+	world.emit("take", hero.pos, {"id": hero.id, "caught": caught})
 	if hero.relics.has(Relics.CATCH) and burning:
-		world.burst(hero.pos, 120.0, 5, 420.0, hero.id)
+		world.burst(hero.pos, PALM_REACH, PALM_WOUND, PALM_SHOVE, hero.id)
 
 
 func drop(world: World) -> void:
-	if state == HELD or state == ORBIT:
+	if state == RETURNING:
+		state = LYING
+		t = 0.0
+	elif state == HELD or state == ORBIT:
 		state = LYING
 		t = 0.0
 		pos = world.dungeon.slide(world.heroes[holder].pos, Vector2(14, 6), 6.0)
 
 
 func feed(world: World, amount: float, at: Vector2) -> void:
-	if burning:
+	if burning and not world.mirror:
 		fuel = minf(FULL, fuel + amount)
 		world.emit("feed", at, {"n": amount})
 
 
 func hurt(world: World, amount: float) -> void:
-	if not burning:
+	if not burning or world.mirror:
 		return
 	fuel -= amount
 	if fuel <= 0.0:
@@ -152,26 +180,45 @@ func light(world: World, amount: float) -> void:
 func _fly(world: World) -> void:
 	var part := minf(t / flight, 1.0)
 	var next := from.lerp(to, part)
+	for hero in world.here:
+		if hero.id != holder and not hero.down and to.distance_to(hero.pos) < CATCH_REACH and next.distance_to(hero.pos) < CATCH_REACH:
+			_caught(world, hero)
+			return
 	var hit_wall := world.dungeon.is_solid(next)
 	if not hit_wall:
 		pos = next
 	z = sin(part * PI) * (30.0 + from.distance_to(to) * 0.22) + 24.0 * (1.0 - part)
 	if part >= 1.0 or hit_wall:
-		state = LYING
+		land(world)
+
+
+func land(world: World) -> void:
+	state = LYING
+	t = 0.0
+	z = 0.0
+	# not inside a pillar or a brazier
+	pos = world.dungeon.slide(pos, Vector2.ZERO, 6.0)
+	if burning:
+		world.burst(pos, 92.0, 4, 380.0, holder)
+		world.emit("land", pos, {"id": holder})
+	else:
+		world.emit("thud", pos, {"id": holder})
+
+
+# Thrown right at a friend, it never touches the floor. In a mirror this is only a good guess, so nothing is said.
+func _caught(world: World, hero: Hero) -> void:
+	if world.mirror:
+		state = HELD
+		holder = hero.id
 		t = 0.0
-		z = 0.0
-		# not inside a pillar or a brazier
-		pos = world.dungeon.slide(pos, Vector2.ZERO, 6.0)
-		if burning:
-			world.burst(pos, 92.0, 4, 380.0, holder)
-			world.emit("land", pos)
-		else:
-			world.emit("thud", pos)
+		led = false
+	else:
+		take(world, hero, true)
 
 
 # Burns what it touches, each thing once per pass.
 func _scorch(world: World, reach: float, damage: int, push: float) -> void:
-	if not burning:
+	if not burning or world.heroes[holder].remote:
 		return
 	for foe in world.foes:
 		if not burned.has(foe.id) and foe.pos.distance_to(pos) < reach + foe.radius:

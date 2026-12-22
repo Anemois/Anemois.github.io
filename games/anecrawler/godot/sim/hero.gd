@@ -8,6 +8,10 @@ const DASH_SPEED := 640.0
 const DASH_REST := 0.62
 const BUFFER := 0.2
 const GRAB := 120.0
+# what a coal takes from the flame
+const SPIT_COST := 1.5
+# and a blow to who holds it
+const HIT_COST := 4.0
 
 # time to the hit, whole time, reach, half arc, damage, push
 const LIGHT := [0.07, 0.27, 66.0, 1.0, 3, 190.0]
@@ -23,6 +27,13 @@ var aim := 0.0
 var hp := 5
 var max_hp := 5
 var relics: Array[String] = []
+# lives on another screen, which decides what it does and what hurts it
+var remote := false
+# where that screen last said it is, and how long ago
+var told := Vector2.ZERO
+var told_t := 0.0
+# left the game
+var gone := false
 
 var dash_t := 0.0
 var dash_dir := Vector2.RIGHT
@@ -60,6 +71,26 @@ func listen(pad: Pad, dt: float) -> void:
 	want_dash = BUFFER if fresh & Pad.DASH else maxf(0.0, want_dash - dt)
 	want_throw = BUFFER if fresh & Pad.THROW else maxf(0.0, want_throw - dt)
 	want_use = BUFFER if fresh & Pad.USE else maxf(0.0, want_use - dt)
+
+
+# A hero from another screen: between two messages it goes on as it was.
+func glide(world: World, dt: float) -> void:
+	hurt_t = maxf(0.0, hurt_t - dt)
+	safe_t = maxf(0.0, safe_t - dt)
+	edge_t = maxf(0.0, edge_t - dt)
+	dash_t = maxf(0.0, dash_t - dt)
+	if down:
+		down_t += dt
+	if swing > 0:
+		swing_t += dt
+		if swing_t >= shape()[1]:
+			swing = 0
+	if world.mirror:
+		return
+	told_t += dt
+	if told_t < 0.2 and not down:
+		told = world.dungeon.slide(told, vel * dt, RADIUS)
+	pos = pos.lerp(told, 0.4) if pos.distance_to(told) < 180.0 else told
 
 
 func shape() -> Array:
@@ -123,34 +154,44 @@ func _throw_or_take(world: World, pad: Pad, holding: bool) -> void:
 	var flame := world.flame
 	if holding or (flame.state == Flame.ORBIT and flame.holder == id):
 		want_throw = 0.0
+		_tell(world, "throw", pad.aim)
 		flame.throw(world, self, pad.aim)
 	elif flame.state == Flame.LYING:
 		if pos.distance_to(flame.pos) < GRAB:
 			want_throw = 0.0
+			_tell(world, "take")
 			flame.take(world, self)
 		elif relics.has(Relics.RETURN):
 			want_throw = 0.0
+			_tell(world, "recall")
 			flame.recall(world, self)
 		elif want_throw >= BUFFER:
 			world.emit("far", flame.pos)
 
 
+# Whatever this hero does to the flame, the host has to hear of it.
+func _tell(world: World, what: String, at := Vector2.ZERO) -> void:
+	if world.mirror:
+		world.reports.append([what, pos, at])
+		world.flame.lead()
+
+
 func _use(world: World, holding: bool) -> void:
-	var gift := world.gift_near(pos)
+	var gift := world.gift_near(self)
 	if gift >= 0:
 		want_use = 0.0
 		world.take_gift(gift, self)
 	elif world.flame.state == Flame.LYING and pos.distance_to(world.flame.pos) < GRAB:
 		want_use = 0.0
+		_tell(world, "take")
 		world.flame.take(world, self)
 	elif holding and relics.has(Relics.ORBIT):
 		want_use = 0.0
-		world.flame.state = Flame.ORBIT
-		world.flame.t = 0.0
-		world.flame.spin = aim
-		world.emit("orbit", pos)
+		_tell(world, "circle")
+		world.flame.circle(world, self)
 	elif world.flame.state == Flame.ORBIT and world.flame.holder == id:
 		want_use = 0.0
+		_tell(world, "take")
 		world.flame.take(world, self)
 
 
@@ -177,11 +218,15 @@ func _swing(world: World, holding: bool, dt: float) -> void:
 		push += Vector2.from_angle(swing_dir) * (90.0 if swing == 1 else 230.0)
 		_strike(world, now)
 		if swing == 1 and holding and relics.has(Relics.SPIT) and world.flame.burning:
-			world.flame.hurt(world, 1.5)
-			world.bolts.append({"pos": pos, "vel": Vector2.from_angle(swing_dir) * 560.0, "t": 0.0, "by": id})
-			world.emit("spit", pos)
+			spit(world, swing_dir)
 	if swing_t >= now[1]:
 		swing = 0
+
+
+func spit(world: World, angle: float) -> void:
+	world.flame.hurt(world, SPIT_COST)
+	world.bolts.append({"pos": pos, "vel": Vector2.from_angle(angle) * 560.0, "t": 0.0, "by": id})
+	world.emit("spit", pos, {"id": id, "angle": angle})
 
 
 func _strike(world: World, now: Array) -> void:
@@ -205,35 +250,58 @@ func _strike(world: World, now: Array) -> void:
 		if foe.hurt(world, wound, way.normalized(), now[5], id, swing > 1):
 			hits += 1
 	if hits > 0:
-		world.freeze = maxi(world.freeze, 2 if swing == 1 else (6 if swing == 3 else 5))
+		world.stop(2 if swing == 1 else (6 if swing == 3 else 5), id)
 
 
 func hurt(world: World, damage: int, dir: Vector2, by: String) -> bool:
-	if down or safe_t > 0.0 or world.over != "":
+	if remote or down or safe_t > 0.0 or world.over != "":
 		return false
 	hp -= 0 if world.god else damage
 	safe_t = 0.9
 	hurt_t = 0.3
 	push = dir * 420.0
 	swing = 0
-	world.freeze = maxi(world.freeze, 5)
+	world.stop(5, id)
 	world.emit("hurt", pos, {"id": id, "angle": dir.angle(), "by": by})
 	if world.flame.in_hand(self):
-		world.flame.hurt(world, 4.0)
+		world.flame.hurt(world, HIT_COST)
 	if hp <= 0:
 		hp = 0
 		down = true
 		down_t = 0.0
 		rise = 0.0
-		if world.flame.holder == id:
+		if world.flame.holder == id and world.flame.state != Flame.LYING and world.flame.state != Flame.FLYING:
+			_tell(world, "drop")
 			world.flame.drop(world)
 		world.emit("down", pos, {"id": id})
 	return true
 
 
 func stand(world: World) -> void:
+	_order(world, "stand")
 	down = false
 	rise = 0.0
 	hp = 2
 	safe_t = 1.6
 	world.emit("stand", pos, {"id": id})
+
+
+func heal(world: World) -> void:
+	_order(world, "heal")
+	hp = mini(max_hp, hp + 1)
+
+
+# A relic. One that this hero has already is worth a life instead.
+func give(world: World, relic: String) -> void:
+	_order(world, "give", relic)
+	if relic == Relics.BLOOD or relics.has(relic):
+		max_hp += 1
+		hp = max_hp
+	else:
+		relics.append(relic)
+
+
+# What the host does to a hero has to reach the screen where that hero lives.
+func _order(world: World, what: String, value := "") -> void:
+	if remote and not world.mirror:
+		world.orders.append([id, what, value])

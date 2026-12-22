@@ -3,6 +3,7 @@ extends RefCounted
 # Jumps to any situation from the page's address, on localhost only:
 #   ?play=1        skip the title          ?seed=5  ?floor=2  ?players=2
 #   ?at=boss       or gift, stairs, a room number, or a lone husk, shade, warden, snuffer
+#   ?host=1 opens the game to friends at once   ?join=CODE   ?server=ws://...   ?lag=150 (ms, both ways)
 #   ?relics=return,orbit   ?fuel=30   ?hp=2   ?god=1   ?bot=1 (plays by itself)
 
 
@@ -20,6 +21,34 @@ static func params() -> Dictionary:
 		var parts := pair.split("=")
 		out[parts[0]] = parts[1] if parts.size() > 1 else "1"
 	return out
+
+
+static var _here := -1
+static var _next := 0
+
+
+static func _on_localhost() -> bool:
+	if _here < 0:
+		_here = int(OS.has_feature("web") and str(JavaScriptBridge.eval("location.hostname", true)) in ["localhost", "127.0.0.1"])
+	return _here == 1
+
+
+# Leaves something in window.ane for test/friends.mjs to read.
+static func tell(what: String, value: Variant) -> void:
+	if _on_localhost():
+		JavaScriptBridge.eval("(window.ane ??= {})[%s] = %s" % [JSON.stringify(what), JSON.stringify(value)], true)
+
+
+static func report(main: Node) -> void:
+	if not _on_localhost() or Time.get_ticks_msec() < _next:
+		return
+	_next = Time.get_ticks_msec() + 200
+	var world: World = main.world
+	tell("now", {"page": main.menu.page, "me": world.mine, "mirror": world.mirror, "depth": world.depth, "time": world.time, "over": world.over, "kills": world.kills,
+		"heroes": world.here.map(func(hero: Hero) -> Array: return [hero.id, roundi(hero.pos.x), roundi(hero.pos.y), hero.hp, hero.down]),
+		"foes": world.foes.map(func(foe: Foe) -> Array: return [foe.id, foe.kind, roundi(foe.pos.x), roundi(foe.pos.y), foe.hp]),
+		"flame": [world.flame.state, world.flame.holder, roundi(world.flame.pos.x), roundi(world.flame.pos.y)],
+		"sent": main.party.host.size if main.party.host != null else 0, "delay": main.party.guest.clock.delay if main.party.guest != null else 0.0})
 
 
 static func apply(world: World, p: Dictionary) -> void:
