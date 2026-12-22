@@ -7802,6 +7802,15 @@ svg.dmap .dd {
 }
 
 
+svg.dmap a:hover .dd,
+svg.dmap a:focus-visible .dd {
+
+    stroke:var(--stamp);
+    stroke-width:4;
+
+}
+
+
 svg.dmap .dd.d0 {
 
     fill:var(--t0);

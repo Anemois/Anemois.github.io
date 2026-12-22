@@ -314,6 +314,19 @@ try {
     expect([1, 2, 3, 4].every((g) => boardGround.includes(`<path class="g${g}"`)) && !/NaN|undefined/.test(boardGround) && !/<rect/.test(boardGround),
         "board: the ground is not four smooth layers");
     expect(!/<rect class="g[1-4]"/.test((await page(`#/match/${matchId}?tab=deaths`)).html), "match: the death map still draws its ground as squares");
+    // each death on the map, and each of the focused player's death times, opens the board just before it
+    {
+
+        const someone = (await page(`#/match/${matchId}?tab=souls`)).html.match(/tab=souls&(?:amp;)?p=(\d+)/)?.[1];
+        const dm = (await page(`#/match/${matchId}?tab=deaths&p=${someone}`)).html;
+        const dots = count(dm, /<circle class="dd /g);
+        const linked = count(dm, /<a href="#\/match\/\d+\?tab=board&amp;p=\d+&amp;t=\d+&amp;c=died&amp;m=\d+(?:\.\d+)?"><circle class="dd /g);
+        expect(dots > 0 && linked === dots, `match: ${linked} of ${dots} deaths on the map open the board`);
+        const me = dm.match(/<p class="dm-me">[^]*?<\/p>/)?.[0] || "";
+        expect(me && (/no deaths<\/p>$/.test(me) || count(me, /\d+:\d\d/g) === count(me, /c=died[^"]*">\d+:\d\d<\/a>/g)), `match: the focused player's death times do not open the board (${me.slice(0, 120)})`);
+        expect(/A death on the map/.test((await page(`#/match/${matchId}?tab=board&t=300&c=died&m=1`)).html), "match: the board opened from a death does not name it");
+
+    }
     // the death map's stretch tabs stay on the Deaths tab and keep the player
     expect(/href="#\/match\/\d+\?tab=deaths&p=7&dm=late"/.test((await page(`#/match/${matchId}?tab=deaths&p=7`)).html), "match: the death map's stretches leave the Deaths tab");
     // the Souls tab: every hero's line, souls a minute by stretch with lobby places, a picker; with a

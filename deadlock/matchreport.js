@@ -270,7 +270,7 @@ const PHASES = [
 // each team's base at its own end. A filled dot died in a fight, a ring died alone; the focused
 // player's deaths are drawn on top with their time and a line from where the killer stood.
 // phase: a PHASES key from the address; link(k) gives that phase's address.
-export function mapCard(A, L, nameOf, focus, phase, link) {
+export function mapCard(A, L, nameOf, focus, phase, link, toBoard = null) {
 
     const M = A?.map;
     if(!M)
@@ -291,8 +291,10 @@ export function mapCard(A, L, nameOf, focus, phase, link) {
 
         const name = nameOf(who.get(d.slot) || {});
         const how = d.alone ? "alone" : `in a fight, ${TEAMS[0]} lost ${d.fight[0]} and ${TEAMS[1]} ${d.fight[1]}`;
-        return `<circle class="dd d${d.team}${d.alone ? " alone" : ""}${mine(d) ? " me" : ""}" cx="${X(d.x)}" cy="${Y(d.y)}" r="${mine(d) ? 15 : 10}">` +
+        const c = `<circle class="dd d${d.team}${d.alone ? " alone" : ""}${mine(d) ? " me" : ""}" cx="${X(d.x)}" cy="${Y(d.y)}" r="${mine(d) ? 15 : 10}">` +
             `<title>${esc(heroOf(d.slot))}${name ? ` (${esc(name)})` : ""} died at ${mmss(d.t)}${d.killer != null && who.has(d.killer) ? ` to ${esc(heroOf(d.killer))}` : ""}, ${how}</title></circle>`;
+        // each death opens the board a few seconds before it, the dead hero and the killer marked
+        return toBoard ? `<a href="${esc(toBoard(d.t - 8, "died", [d.slot, ...(d.killer != null && who.has(d.killer) ? [d.killer] : [])]))}">${c}</a>` : c;
 
     };
     const focused = shown.filter(mine);
@@ -325,7 +327,8 @@ export function mapCard(A, L, nameOf, focus, phase, link) {
         `<span class="t1" role="columnheader">${esc(TEAMS[1])}</span></div>` +
         rows.map(([label, f]) => `<div class="dm-row" role="row"><span class="dm-lab" role="rowheader">${label}</span>${side(0, count(0, f))}${side(1, count(1, f))}</div>`).join("") + `</div>`;
     const me = focus != null ? A.players.find((x) => Number(x.account_id) === focus) : null;
-    const mineNote = me ? `<p class="dm-me">${esc(nameOf(me) || L.H(me.hero_id).name)}: ${focused.length ? focused.map((d) => mmss(d.t)).join(", ") : "no deaths"}</p>` : "";
+    const at = (d) => (toBoard ? `<a href="${esc(toBoard(d.t - 8, "died", [d.slot, ...(d.killer != null && who.has(d.killer) ? [d.killer] : [])]))}">${mmss(d.t)}</a>` : mmss(d.t));
+    const mineNote = me ? `<p class="dm-me">${esc(nameOf(me) || L.H(me.hero_id).name)}: ${focused.length ? focused.map(at).join(", ") : "no deaths"}</p>` : "";
     const legend = `<ul class="tu-legend dm-legend"><li><i class="dm-key"></i>Died in a fight</li><li><i class="dm-key alone"></i>Died alone</li>` +
         (focused.some((d) => d.kx != null) ? `<li><i class="dm-key kl"></i>From the killer</li>` : "") + `</ul>`;
     const lost = (M.unplacedAt || []).filter((t) => inPhase({ t })).length;

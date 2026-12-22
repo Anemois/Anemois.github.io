@@ -70,8 +70,10 @@ of the hour on the top open item of the roadmap, then small fixes.
    time in "What decided it" and in the mistakes' facts links to the Board tab
    a few seconds before it (`?t=&c=&m=`), with a case line naming the finding
    and linking back, and the heroes it is about circled in stamp red
-   (`CASES` in matches.js). Left: lost-short fights mark nobody yet (needs the
-   fight's slots in `A.short`, an analysis change); the death map and "What
+   (`CASES` in matches.js). Dec 22 19:07 UTC: each death on the death map and
+   the focused player's death times open the board 8 s before, the dead hero
+   and the killer marked (case "died"). Left: lost-short fights mark nobody
+   yet (needs the fight's slots in `A.short`, an analysis change); "What
    killed them" could link the same way.
 3. **Pro knowledge.** No transcripts yet: YouTube is refused from the run
    sandbox. Ask the owner to drop transcripts into
@@ -116,6 +118,7 @@ Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
   opened from a link inside a sheet grows out of it and the way back finds
   that sheet. browser.mjs saves the whole wall (`home-wall-1440.png`,
   `home-wall-cases-1440.png`) and checks the ladder, labels and Open cases.
+  Then roadmap 2: deaths on the death map open the board at that moment.
   Next: roadmap 0 (e) on one page, or roadmap 1.
 
 - **Dec 22 17:46 UTC.** Big piece: roadmap 0 (a), the case wall behind
