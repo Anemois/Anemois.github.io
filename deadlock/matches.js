@@ -245,7 +245,7 @@ export async function matchView(ctx, idText, q = {}) {
             scoreboard(ctx, teams, won, brawl ? "street brawl players" : group ? `${group.label || "same-rank"} players` : "players of all ranks", focus) +
             lanesCard(lanes, L, nameOf, focus) + objectivesCard(mi, A),
         mistakes: () => mistakesCard(A, L, nameOf, focus),
-        time: () => timeCard(A, L, nameOf),
+        time: () => timeCard(A, L, nameOf, q.tu, (k) => link("time", { tu: k === "all" ? null : k })),
         souls: economy,
         deaths: () => deaths,
     }[tab];

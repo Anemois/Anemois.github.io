@@ -513,3 +513,26 @@ rule left stays above 1 on both sets in all three odds columns (objdmg only just
 
 Caveat on the new column: fights lost is close to the result itself, so it is a hard control. It suits rules that
 need a lost fight to fire; for others (farm, lane) it is shown but is not the test they must pass.
+
+## Late farm time, measured and not shipped (2026-12-22, run at 08:46 UTC)
+
+Candidate (Next 1 of the last run, a rule about a choice): from 20:00 on, a hero spent half the teammates' median
+share of their time alive on troopers, structures and camps or less, with time out of combat at least 1.1 times
+theirs (so the time went idle, not into fights). Teammates share the game's state, so being behind or defending
+can't mark one of them alone. Built in analysis.js (`timeUseOf` now also counts the alive time from 20:00,
+`late` on each player's time) and measured with study.mjs on both sets, odds vs deaths / +state / +fights:
+
+| variant | A | B |
+| --- | --- | --- |
+| not with the farm mistake (as it would ship) | 0.95 / 0.88 / 0.79 | 1.36 / 1.39 / 1.38 |
+| on its own | one set 1.57 / 1.58 / 1.60, the other 1.05 / 0.98 / 0.91 (the two runs printed out of order) | |
+
+Reading: it holds on one set only, and next to the farm mistake it adds nothing on set A. Not shipped. A side
+script with its own death and respawn handling had shown 1.49 / 1.73: odds move by 0.5 with how deaths and leavers
+are counted, so a candidate is only judged inside analysis.js through study.mjs. Not tried: against typical players
+of the hero (no API baseline for time shares; a table from these 240 matches would be tuned on the test sets).
+Out of combat is 80% or more of the time alive for most heroes after 10:00 (walking, ziplines, waiting), so "idle"
+on its own separates nothing (out share 0.6+: 1.06 / 1.07 vs deaths).
+
+Used for display: the Time tab can show the time alive from 20:00 (`?tu=late`), a fact with the lobby's median
+farming share as its baseline, no verdict.

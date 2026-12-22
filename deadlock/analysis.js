@@ -30,6 +30,8 @@ export const TIME_FROM = 600; // time use is read from 10:00 on, when most heroe
 const TIME_MIN = 300; // ... and only in games that went at least this long past it
 const TIME_LOW = 0.8; // farm time under this share of the teammates' median: the gap is time spent elsewhere
 const TIME_SAME = 0.95; // farm time at least this share of it: the time was there, the pace wasn't
+export const LATE_FROM = 1200; // the late game's time use is read from 20:00 on, ...
+const LATE_ALIVE = 300; // ... when the hero was alive for at least this long of it
 export const FIGHT_NEAR = 60; // a living hero this close to a death of a fight, at that moment, was in the fight
 const AWAY_BEFORE = 20; // a hero who was dead this soon before a fight had only just respawned: not counted away
 const AWAY_TRADE = [30, 60]; // an objective the team took this long before or after a lost fight makes absence a trade
@@ -303,22 +305,33 @@ export function timeUseOf(mp, players, dur) {
         if(!Array.isArray(ct))
             continue;
         const n = { npc: 0, neutral: 0, heroes: 0, out: 0, dead: 0 };
-        let total = 0;
+        // the same counts from 20:00 on, alive samples only
+        const late = { npc: 0, neutral: 0, heroes: 0, out: 0 };
+        let total = 0, lateAlive = 0;
         for(let j = first; j <= last; j++) {
 
             const t = j * step, i = k.index(t);
             if(i < 0 || i >= ct.length)
                 continue;
             // 0 health without a death is a Rejuvenator revive: a few seconds that count as down
-            n[p.deaths.some((d) => d.t <= t && t < d.t + d.dur) || !k.alive(i) ? "dead" : combatKind(ct[i])]++;
+            const kind = p.deaths.some((d) => d.t <= t && t < d.t + d.dur) || !k.alive(i) ? "dead" : combatKind(ct[i]);
+            n[kind]++;
             total++;
+            if(t >= LATE_FROM && kind !== "dead") {
+
+                late[kind]++;
+                lateAlive++;
+
+            }
 
         }
         // a path that stops well before the end, or whose timing can't be trusted, can't speak for the game
         if(total < (last - first + 1) * 0.9)
             continue;
         const share = Object.fromEntries(Object.entries(n).map(([key, v]) => [key, v / total]));
-        out.set(p.player_slot, { ...share, farm: share.npc + share.neutral, farmAlive: total > n.dead ? (n.npc + n.neutral) / (total - n.dead) : 0 });
+        // late: shares of the time alive from 20:00 on (null when the hero was alive too little of it)
+        const lateShare = lateAlive * step >= LATE_ALIVE ? { npc: late.npc / lateAlive, neutral: late.neutral / lateAlive, heroes: late.heroes / lateAlive, out: late.out / lateAlive, dead: 0, farm: (late.npc + late.neutral) / lateAlive, alive: lateAlive * step } : null;
+        out.set(p.player_slot, { ...share, farm: share.npc + share.neutral, farmAlive: total > n.dead ? (n.npc + n.neutral) / (total - n.dead) : 0, late: lateShare });
 
     }
     return out.size ? out : null;
@@ -1636,6 +1649,11 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
             });
 
     }
+
+    // ---- no mistake for little farm time after 20:00. Measured Dec 22 on both 120-match sets (half the
+    // teammates' late farm share or less, time gone out of combat): odds vs deaths 0.95 / 1.36 next to the
+    // farm mistake, 1.57 / 1.05 on its own; it holds on one set only (knowledge/match-data.md, "Late farm
+    // time"). The late shares stay in timeUseOf for the Time tab.
 
     out.sort((a, b) => (b.cost ?? -1) - (a.cost ?? -1));
     const total = out.reduce((n, m) => n + (m.cost || 0), 0);

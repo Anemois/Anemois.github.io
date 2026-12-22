@@ -7,10 +7,36 @@ Rules and findings live in `knowledge/`; what Anemois asked for and the mistakes
 
 ## Videos and transcripts covered
 
-None from transcripts yet (YouTube refused again on Dec 22 07:46). Earlier hours worked from written guides (see `knowledge/sources.md`).
+None from transcripts yet (YouTube refused again on Dec 22 08:46). Earlier hours worked from written guides (see `knowledge/sources.md`).
 Leads not covered (no transcript reachable): Deathy pwr2WGHEKMA (3 pillars of macro), YwWdz1h97xc (mid
 game), YHc-NMmPjHg (14 timers), 5O2xp1Rc9cU (early game), tsq0e24Cfi0 (9 things); Paz 2nnVJR_gCqM;
 Skill Capped ZX2YFNL06s0; Lomein saOEq3zRRMk (Shiv).
+
+## 2026-12-22, run at 08:46 UTC (thread)
+
+Network: YouTube refused again; no transcripts folder. deadlock-api and statlocker.gg answer, deadlocklabs.gg
+403. Playwright via `/tmp/pw` (reinstalled).
+
+Done:
+- Main: measured a choice-based rule (Next 1): little farming after 20:00 against teammates, with the time gone
+  out of combat. As it would ship (not with the farm mistake): 0.95 / 1.36 vs deaths, 0.79 / 1.38 +fights. Holds
+  on one set only: not shipped (knowledge/match-data.md "Late farm time"). A side script had shown 1.49 / 1.73;
+  the gap came from its own death handling, so candidates are judged only through analysis.js + study.mjs.
+  Kept: `timeUseOf` counts the time alive from 20:00 (`late` on each player's time).
+- Design: the Time tab has two stretches as small tabs, From 10:00 and From 20:00, alive (`?tu=late`, only when a
+  hero was alive 5+ min after 20:00); the late view drops the dead part, so a long respawn doesn't hide what the
+  living time went to. The card's bars are now brass-framed strips of cut segments (like the lethal damage
+  bars), the lobby median a brass needle with a diamond cap, the farm share in the serif, portraits cut-corner.
+  Popup `timeuse` says what the 20:00 view counts. Smoke checks the late shares and the card; browser check adds
+  `match-time-late`.
+
+Next:
+1. objdmg is the weakest marked rule left (1.01 / 1.14 +fights): split its sub-cases (behind, Walker vs base
+   structures, hero types) through study.mjs.
+2. Another choice-based candidate, measured the same way before it ships: a Mid Boss the enemy took while the
+   player was alive and farming far away with the team outnumbered there.
+3. Lanes card: fraction instead of the average gap, if the Overview can afford the lookups.
+4. Research statlocker.gg; transcripts only if YouTube opens or files appear.
 
 ## 2026-12-22, run at 07:46 UTC (thread)
 

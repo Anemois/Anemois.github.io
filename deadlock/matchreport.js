@@ -1,6 +1,6 @@
 // The analysis on one match's page: what decided the match, and each player's costliest macro
 // mistakes. analysis.js does the reading; this file only draws it.
-import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS, TIME_FROM, REJUV_FOR, KILL_KINDS, HELD, ITEM_OFF, ALONE_M } from "./analysis.js";
+import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS, TIME_FROM, LATE_FROM, REJUV_FOR, KILL_KINDS, HELD, ITEM_OFF, ALONE_M } from "./analysis.js";
 import { esc, short, num, mmss, img, TEAMS, LANES, card, stat, help, tabs } from "./ui.js";
 
 
@@ -182,27 +182,35 @@ export function mistakesCard(A, L, nameOf, focus = null) {
 // fights with heroes, out of combat, dead. The tick on every bar is the lobby's median farm share,
 // so a short farm segment reads at a glance. Only for matches whose paths carry combat_type.
 const TIME_PARTS = [["npc", "Troopers, structures"], ["neutral", "Camps, Sinners, Mid Boss"], ["heroes", "Fighting heroes"], ["out", "Out of combat"], ["dead", "Dead"]];
-export function timeCard(A, L, nameOf) {
+export function timeCard(A, L, nameOf, stretch = null, link = null) {
 
     if(!A.time)
         return "";
-    const shares = A.players.map((P) => P.time?.farm).filter((v) => v != null).sort((a, b) => a - b);
+    // from 10:00 (dead included), or from 20:00 (the time each hero was alive, so a long respawn
+    // late doesn't hide what the living time went to)
+    const late = stretch === "late" && A.players.some((P) => P.time?.late);
+    const T0 = (P) => (late ? P.time?.late : P.time) || null;
+    const shares = A.players.map((P) => T0(P)?.farm).filter((v) => v != null).sort((a, b) => a - b);
     const mid = shares.length ? shares[Math.floor((shares.length - 1) / 2)] / 2 + shares[Math.ceil((shares.length - 1) / 2)] / 2 : null;
+    const parts = late ? TIME_PARTS.filter(([k]) => k !== "dead") : TIME_PARTS;
     const row = (P) => {
 
-        const T = P.time, H = L.H(P.hero_id);
+        const T = T0(P), H = L.H(P.hero_id);
         const name = nameOf(P);
-        const bar = T ? TIME_PARTS.map(([k, label]) => `<i class="tu-${k}" style="width:${(T[k] * 100).toFixed(1)}%" title="${esc(label)}: ${pct(T[k])}"></i>`).join("") : "";
+        const bar = T ? parts.map(([k, label]) => `<i class="tu-${k}" style="width:${(T[k] * 100).toFixed(1)}%" title="${esc(label)}: ${pct(T[k])}"></i>`).join("") : "";
         return `<div class="tu-row"><span class="who">${img(H.icon, H.name)}<span class="nm">${name ? `${esc(name)}<small>${esc(H.name)}</small>` : esc(H.name)}</span></span>` +
-            (T ? `<span class="tu-bar">${bar}${mid != null ? `<b class="tu-mid" style="left:${(mid * 100).toFixed(1)}%"></b>` : ""}</span><b class="tu-farm">${pct(T.farm)}</b>`
+            (T ? `<span class="tu-bar">${bar}${mid != null ? `<b class="tu-mid" style="--at:${mid.toFixed(3)}"></b>` : ""}</span><b class="tu-farm">${pct(T.farm)}</b>`
                 : `<span class="tu-bar none"></span><b class="tu-farm none">–</b>`) + `</div>`;
 
     };
     const side = (t) => `<div class="team t${t}${A.won === t ? " won" : ""}"><h4>${esc(TEAMS[t])}</h4>` +
-        A.players.filter((P) => P.team === t).sort((a, b) => (b.time?.farm ?? -1) - (a.time?.farm ?? -1)).map(row).join("") + `</div>`;
-    const legend = `<ul class="tu-legend">${TIME_PARTS.map(([k, label]) => `<li><i class="tu-${k}"></i>${esc(label)}</li>`).join("")}` +
+        A.players.filter((P) => P.team === t).sort((a, b) => (T0(b)?.farm ?? -1) - (T0(a)?.farm ?? -1)).map(row).join("") + `</div>`;
+    const legend = `<ul class="tu-legend">${parts.map(([k, label]) => `<li><i class="tu-${k}"></i>${esc(label)}</li>`).join("")}` +
         (mid != null ? `<li><b class="tu-mid"></b>Lobby median farming ${pct(mid)}</li>` : "") + `</ul>`;
-    return card(`Time from ${mmss(TIME_FROM)}`, legend + `<div class="tu-teams">${side(0)}${side(1)}</div>`, help("timeuse"), "timeuse");
+    // the two stretches as small tabs, only when the game ran long enough past 20:00 for anyone
+    const stretches = link && A.players.some((P) => P.time?.late) ?
+        tabs([{ k: "all", label: `From ${mmss(TIME_FROM)}` }, { k: "late", label: `From ${mmss(LATE_FROM)}, alive` }], late ? "late" : "all", link, "small tu-stretch") : "";
+    return card(late ? `Time alive from ${mmss(LATE_FROM)}` : `Time from ${mmss(TIME_FROM)}`, stretches + legend + `<div class="tu-teams">${side(0)}${side(1)}</div>`, help("timeuse"), "timeuse");
 
 }
 

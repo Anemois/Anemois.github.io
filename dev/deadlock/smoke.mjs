@@ -754,6 +754,13 @@ try {
     expect(sameTime && /jungle camps/.test(sameTime.better), "analysis: equal farm time hides where the farm fell short");
     const tc = timeCard(analyseMatch(poorTimed, {dists: rich}), LT, () => null);
     expect((tc.match(/class="tu-row"/g) || []).length === 12 && (tc.match(/tu-mid" style/g) || []).length === 12 && /Lobby median farming 4[89]%/.test(tc) && /Time from 10:00/.test(tc), "analysis: the time card is not drawn");
+    // from 20:00, the time alive only: slot 2 hits troopers all of it; the card switches by its stretch tabs
+    // and draws no dead part there; with no link it has no tabs
+    const l2 = T1.players.find((x) => x.slot === 2).time.late;
+    expect(l2 && l2.npc === 1 && l2.farm === 1 && l2.dead === 0 && l2.alive >= 600, `analysis: late time use is wrong ${JSON.stringify(l2)}`);
+    const tl = timeCard(analyseMatch(poorTimed, {dists: rich}), LT, () => null, "late", (k) => `#t-${k}`);
+    expect(/Time alive from 20:00/.test(tl) && /class="dl-tabs small tu-stretch"/.test(tl) && /href="#t-all"/.test(tl) && !/class="tu-dead"/.test(tl.split("tu-teams")[1]) && (tl.match(/class="tu-row"/g) || []).length === 12, "analysis: the time card's 20:00 stretch is wrong");
+    expect(!/tu-stretch/.test(tc), "analysis: the time card has stretch tabs without a link");
     // unspent souls: slot 8 dies at 15:50 (before the Walker fell). A minute earlier (the 12:00
     // sample) it held more than an 800 item plus the next item it bought, after the souls dropped
     const s8 = made.players[7], nw720 = s8.stats.find((x) => x.time_stamp_s === 720).net_worth;

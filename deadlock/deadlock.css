@@ -7205,27 +7205,32 @@ ol.repeat p {
 }
 
 
+/* the time bar as a brass-framed strip of cut segments, like the lethal damage bars: the two farming
+   parts first, so their joint run is the share the number gives */
 .tu-bar {
 
     position:relative;
     display:flex;
+    gap:2px;
     height:14px;
-    border-radius:3px;
+    padding:2px;
+    border:1px solid var(--brass);
     background:var(--panel2);
 
 }
 
 
-.tu-bar i:first-child {
+.tu-bar > i {
 
-    border-radius:3px 0 0 3px;
+    min-width:0;
+    box-shadow:inset 0 1px 0 rgba(255, 255, 255, 0.22);
 
 }
 
 
-.tu-bar i:last-of-type {
+.tu-bar.none {
 
-    border-radius:0 3px 3px 0;
+    border-color:var(--line);
 
 }
 
@@ -7233,8 +7238,10 @@ ol.repeat p {
 .tu-teams .team .tu-farm {
 
     color:var(--text);
+    font-family:var(--serif);
+    font-size:15px;
     text-align:right;
-    font-variant-numeric:tabular-nums;
+    font-variant-numeric:tabular-nums lining-nums;
 
 }
 
@@ -7281,14 +7288,58 @@ ol.repeat p {
 }
 
 
+/* the lobby's median farming share: a brass needle through the frame with a small diamond on top. Its
+   left is a share of the inner strip, so it sits inside the 2px padding like the segments */
 .tu-mid {
 
     position:absolute;
-    top:-3px;
+    top:-5px;
     bottom:-3px;
     width:2px;
-    margin-left:-1px;
-    background:var(--text);
+    margin-left:1px;
+    background:var(--accent);
+
+}
+
+
+.tu-bar .tu-mid {
+
+    left:calc(var(--at) * (100% - 4px));
+
+}
+
+
+.tu-mid::before {
+
+    content:"";
+    position:absolute;
+    top:-3px;
+    left:-2px;
+    width:6px;
+    height:6px;
+    background:var(--accent);
+    transform:rotate(45deg);
+
+}
+
+
+.tu-legend .tu-mid::before {
+
+    display:none;
+
+}
+
+
+.tu-row .who img {
+
+    clip-path:polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+
+}
+
+
+.tu-stretch {
+
+    margin:0 0 12px;
 
 }
 

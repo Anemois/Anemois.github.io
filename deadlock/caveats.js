@@ -146,7 +146,7 @@ export const HELP = {
     },
     timeuse: {
         title: "Where the time went",
-        text: "From 10:00 to the end, what each hero was doing at every moment the match's paths record: hitting enemy troopers or structures, hitting neutrals (camps, Sinner's Sacrifice, the Mid Boss), fighting heroes, out of combat, or dead. Out of combat covers walking, ziplines and waiting, so some of it is always needed. The number is the farming share (the first two parts) and the tick on each bar is the lobby's median. Supports and heroes who fight a lot farm less by design: compare with the same role.",
+        text: "From 10:00 to the end, what each hero was doing at every moment the match's paths record: hitting enemy troopers or structures, hitting neutrals (camps, Sinner's Sacrifice, the Mid Boss), fighting heroes, out of combat, or dead. Out of combat covers walking, ziplines and waiting, so some of it is always needed. The number is the farming share (the first two parts) and the tick on each bar is the lobby's median. From 20:00 shows only the time each hero was alive, so a long late respawn doesn't hide what the living time went to. Supports and heroes who fight a lot farm less by design: compare with the same role.",
         instead: "When a player farmed less than the team, the mistakes list says whether the time was short or the time was there and the pace was slow.",
     },
     deathmap: {
