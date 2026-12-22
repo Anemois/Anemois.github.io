@@ -43,12 +43,18 @@ of the hour on the top open item of the roadmap, then small fixes.
    home (`#/`) is `casewall.js`, every tab a pinned sheet with live evidence,
    string, pan, zoom, pinch, keyboard; a column under 760 px. Leaving through
    a sheet dives into it, and coming back lands on the view it was left at
-   (sessionStorage). Next, in order: (a) each page keeps the wall behind it:
-   open a page as the dived-into sheet grown to full size, with a pin back to
-   the wall, so the 2D space is the whole tab; (b) the side menu shrinks to pins on the wall on desktop;
-   (c) more evidence on the wall: a top-of-ladder snapshot for Leaderboard (live
-   fetch), the last match a visitor opened, a hero photo strip; (d) handwritten
-   labels on the strings ("counters", "built by", "played on").
+   (sessionStorage). Dec 22 17:46 UTC: (a) done, every other page hangs
+   on the same board as one big sheet (`pageSheet`, wrapped in `route`),
+   grows out of the sheet it was opened through and pulls back into it on
+   the way back; (b) done in part, the desktop side menu is the wall's
+   index (a tack per tab on one red string, the open tab a red pin, "Case
+   wall" in place of "Home"). Next, in order: (c) more evidence on the
+   wall: a top-of-ladder snapshot for Leaderboard (live fetch), the last
+   match a visitor opened, a hero photo strip; (d) handwritten labels on
+   the strings ("counters", "built by", "played on"); (e) sub-pages as
+   their own small sheets beside the page (a hero's matchups pinned next
+   to the hero page) only if it reads better than tabs, so try it on one
+   page first.
 1. **Make the match review the headline.** Most mistake rules were retired as
    "just measures the losing team" (lessons.md). What's left is thin. Build
    the next generation from position data: rotations and objective presence
@@ -95,6 +101,15 @@ with typical-player metrics when that endpoint stops giving 504; Away
 Each entry: what the big piece was, what small fixes, what blocked, next.
 Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
 
+- **Dec 22 17:46 UTC.** Big piece: roadmap 0 (a), the case wall behind
+  every page. Each page is one big sheet pinned on a patch of the board,
+  string off its pin to the view's corners, a "Case wall" pin back; it
+  grows out of the wall sheet it was opened through, and going back (pin
+  or browser back) starts zoomed into that sheet and pulls out to the
+  saved view (phones scroll the column to it; reduced motion skips both).
+  Small: the desktop side menu became tacks on a red string. Smoke checks
+  every page is a sheet with a way back; browser.mjs checks the hand-over.
+  Next: roadmap 0 (c), more live evidence on the wall.
 - **Dec 22 16:46 UTC.** Big piece: roadmap 0, the owner's detective-board
   idea. The home is now a case wall: ten sheets (case file, Players search,
   meta tiles, tier list top, latest pro matches, Items, Pro meta, Strategy
@@ -106,7 +121,6 @@ Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
   1440; browser.mjs now tests the wall's moves (`wallMoves`) and skips placed
   elements in its "squeezed" check. Next: roadmap 0 (a), pages that keep the
   wall behind them.
-
 - **Dec 22 15:47 UTC.** Big piece: roadmap 2, the review joined to the
   board. Times in the turning point, lost-short fights, Mid Boss, Rejuvenator,
   unused lead and each mistake's deaths and unspent souls open the Board tab
@@ -118,8 +132,6 @@ Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
   (paths not timed from 0:00, lethal damage without group names), not on this.
 - **Dec 22 15:32 UTC (notes trim).** Merged main (the owner's own trim of
   CLAUDE.md and lessons.md). Rewrote this file around the big picture and
-  roadmap; the 16 hourly entries of Dec 22 are summarised below.
-- **Dec 22 00:11 to 14:46 UTC (16 runs).** Built the three parts of the major
-  update (builds, noir, board). Tested and retired eight mistake rules (list
-  in lessons.md); moved item timing to same-order baselines (`orderTimes`);
-  built `study.mjs`, three study sets (A, B, C) and `fetch-study.mjs`.
+  roadmap. Before it, 16 hourly runs (Dec 22 00:11 to 14:46 UTC) built
+  builds, noir and the board, retired eight mistake rules and built
+  `study.mjs` with three study sets; their entries are in git history.

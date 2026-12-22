@@ -11651,3 +11651,82 @@ svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dash
     }
 
 }
+
+
+/* the side menu on desktop: the wall's index, every tab a tack on one red string, the open one a
+   stamp-red pin like the sheets' */
+@media (min-width:861px) {
+
+    .dl-side nav {
+
+        position:relative;
+
+    }
+
+
+    .dl-side nav::before {
+
+        content:"";
+        position:absolute;
+        left:18px;
+        top:18px;
+        bottom:18px;
+        width:2px;
+        background:rgba(var(--stamp-rgb), 0.55);
+        box-shadow:1px 2px 2px rgba(0, 0, 0, 0.6);
+
+    }
+
+
+    .dl-side nav a {
+
+        position:relative;
+
+    }
+
+
+    .dl-side nav a i,
+    .dl-side nav a.on i {
+
+        flex:none;
+        width:12px;
+        height:12px;
+        margin:0 3px;
+        font-size:0;
+        border-radius:50%;
+        background:radial-gradient(circle at 35% 32%, #b4b9c0, #50555d 55%, #1b1d21 100%);
+        box-shadow:1px 2px 2px rgba(0, 0, 0, 0.7);
+        transition:transform 0.15s;
+
+    }
+
+
+    .dl-side nav a.on {
+
+        border-left-color:transparent;
+
+    }
+
+
+    .dl-side nav a.on i {
+
+        background:radial-gradient(circle at 35% 32%, #f28b80, var(--stamp) 45%, #5a1410 100%);
+        transform:scale(1.35);
+
+    }
+
+
+    .dl-side nav a:hover i {
+
+        transform:scale(1.2);
+
+    }
+
+
+    .dl-side nav a.on:hover i {
+
+        transform:scale(1.35);
+
+    }
+
+}
