@@ -231,7 +231,7 @@ No written build summaries. The hero page, the player page's Builds tab and the 
 build id (`/v1/analytics/hero-build-stats` for the games, `/v1/builds` for the build), from Eternus players and the
 pros this site follows, only those that won more than they lost, ranked by the low end of the win rate's 95% range.
 Each shows its categories of items and its own skill order (`details.ability_order`). The Pro page lists its group's
-builds over every hero, or one hero's with `?hero=`.
+builds over every hero, or one hero's with `?hero=`. Each build names its author: the pros by the name this site knows them by, everyone else by their Steam name with their current rank badge. The builds' own descriptions stay out (the real ones are stream links and jokes).
 
 ## Checklist before handing over
 

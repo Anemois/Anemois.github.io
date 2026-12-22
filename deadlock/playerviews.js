@@ -19,8 +19,8 @@ const kda = (k, d, a) => ((k + a) / Math.max(1, d)).toFixed(2);
 
 // ------------------------------------------------------------ shared pieces
 
-// The card that leads each tab: the score on a Deco dial (a half sunburst from 0 to 100, the needle at
-// the score, a brass diamond at the typical player's 50), then the number and its verdict in the serif.
+// The card that leads each tab: the score on a case-file gauge (a half dial from 0 to 100 over a faint
+// ruled face, the needle at the score, a pin at the typical player's 50), then the number and its verdict.
 // The arc is red below 45 and green from 55, the same lines as the numbers' colours.
 function dial(v) {
 
@@ -31,14 +31,16 @@ function dial(v) {
 
     };
     const arc = (a, b, r) => `M${at(a, r).join(" ")}A${r} ${r} 0 0 1 ${at(b, r).join(" ")}`;
-    const rays = Array.from({ length: 17 }, (_, i) => (i + 1) * 100 / 18).map((x) => `<line x1="${at(x, 22).join('" y1="')}" x2="${at(x, 78).join('" y2="')}"/>`).join("");
+    // the face: three faint ruled arcs, like the lines of a form under the dial
+    const rules = [40, 58, 76].map((r) => `<path d="${arc(0, 100, r)}"/>`).join("");
     const ticks = Array.from({ length: 21 }, (_, i) => i * 5).map((x) => `<line class="${x % 50 ? (x % 10 ? "mn" : "md") : "mj"}" x1="${at(x, 96).join('" y1="')}" x2="${at(x, x % 50 ? (x % 10 ? 100 : 103) : 107).join('" y2="')}"/>`).join("");
     const [nx, ny] = at(v, 84), [tx, ty] = at(50, 114);
     return `<svg class="dial" viewBox="0 0 220 128" role="img" aria-label="${r0(v)} of 100, typical 50">` +
-        `<g class="rays">${rays}</g>` +
+        `<g class="rules">${rules}</g>` +
         `<path class="arc down" d="${arc(0, 45, 88)}"/><path class="arc mid" d="${arc(45, 55, 88)}"/><path class="arc up" d="${arc(55, 100, 88)}"/>` +
         `<g class="ticks">${ticks}</g>` +
-        `<path class="typ" d="M${tx} ${(ty - 5).toFixed(1)}l4 5l-4 5l-4 -5z"/>` +
+        // the typical player's mark: a pin pushed in just outside the scale
+        `<g class="typ"><line x1="${tx}" y1="${(+ty + 1).toFixed(1)}" x2="${tx}" y2="${(+ty + 6).toFixed(1)}"/><circle cx="${tx}" cy="${(+ty - 2).toFixed(1)}" r="3.6"/></g>` +
         `<line class="needle" x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}"/><circle class="hub" cx="${cx}" cy="${cy}" r="7"/><circle class="hub-in" cx="${cx}" cy="${cy}" r="2.5"/>` +
         `<text x="12" y="126">0</text><text class="typ-l" x="${cx}" y="${(ty - 9).toFixed(1)}">typical</text><text x="208" y="126">100</text></svg>`;
 

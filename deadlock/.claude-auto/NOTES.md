@@ -20,7 +20,8 @@ Plan, in order (each run takes the next open part, keeps the site working, and t
    `/v1/builds?build_id=&only_latest=true`. Hand-written guide notes (plan, per-item "why", spike notes, "Strong
    and weak") removed from the hero page; `guides.js` stays for BALANCE_PATCH (deleting it needs their yes).
    Still to do: (a) DONE Dec 22 12:46 run: the Pro page lists its group's winning builds over every hero (one hero's
-   with `?hero=`), player page Builds tab done 11:46; (b) author names for non-pro authors (steam search by account);
+   with `?hero=`), player page Builds tab done 11:46; (b) DONE Dec 22 13:46 run: authors named from Steam
+   with their current rank badge (`withAuthors`);
    (c) DONE Dec 22 12:46 run: each build shows its own skill order (`details.ability_order`);
    (d) checked against the real API in Node for Infernus, Wraith and Bebop (/tmp script, not kept): names are
    real players' (some are "1" or "asdf": shown as saved); the game's default category names come as
@@ -36,9 +37,9 @@ Plan, in order (each run takes the next open part, keeps the site working, and t
    grain over the page (an inline SVG noise). Cards: hard 6 px shadow, dashed rule under a typed title; the
    paper card is a cool ruled report sheet; the match header's "Victory" is a tilted stamp. The noir rules
    sit together at the end of deadlock.css ("noir: the case-file finish"). Team, slot, tier and up/down
-   colours untouched. Still to do: the Deco leftovers drawn as silver now (diamonds on the souls bar, the
-   score dial's sunburst, tier plaques' double frames, callout medallions): restyle them as case-file pieces
-   when touching those cards; full-page screenshots show the fixed grain/blinds only in the first screen
+   colours untouched. Still to do: the Deco leftovers drawn as silver now (diamonds on the souls bar, tier
+   plaques' double frames; the score dial and callout medallions DONE Dec 22 13:46 run): restyle them as
+   case-file pieces when touching those cards; full-page screenshots show the fixed grain/blinds only in the first screen
    (a Playwright full-page quirk, not the page).
 3. Strategy board: DONE first cut (Dec 22 11:46 run), see the run entry below and lessons.md "Strategy board".
    Original plan, kept for reference: a top-down map (draw it from the match paths' walked ground, as the death map
@@ -54,6 +55,30 @@ None from transcripts yet (YouTube refused again on Dec 22 08:46). Earlier hours
 Leads not covered (no transcript reachable): Deathy pwr2WGHEKMA (3 pillars of macro), YwWdz1h97xc (mid
 game), YHc-NMmPjHg (14 timers), 5O2xp1Rc9cU (early game), tsq0e24Cfi0 (9 things); Paz 2nnVJR_gCqM;
 Skill Capped ZX2YFNL06s0; Lomein saOEq3zRRMk (Shiv).
+
+## 2026-12-22, run at 13:46 UTC (thread)
+
+Network: YouTube not tried (known block); no transcripts folder. deadlock-api answers. Playwright: the
+Chromium download failed, so playwright-core + @sparticuz/chromium in `/tmp/pw` (`PLAYWRIGHT_DIR=/tmp/pw`).
+
+Done:
+- Main: builds part 1 (b). Every winning build names its author: pros keep the site's name for them, anyone
+  else gets their Steam name (`/v1/players/steam`) and their current rank badge (`/v1/players/rank`, badge 0 =
+  none shown), one ask each for the whole list (`withAuthors` in heroes.js). Checked on four real Eternus
+  Infernus builds: authors "ᵃ" (Eternus 6), "basil" (no rank), "Renon", "lordnm". The builds' own descriptions
+  are left out: the real ones are stream links and in-jokes ("peanut build", "yea"), not build notes.
+- Design: the player page's score dial lost its Deco sunburst and stepped double frame: a plain report panel
+  with faint ruled lines and a hard shadow, the label typed over a dashed rule, three dashed arcs for a face, and
+  the typical player's 50 as a pin instead of a diamond (the "typical" label had touched the label's rule; the
+  panel's top padding is now 54 px). Callouts: the round medallion is a tilted evidence photo (pale print border,
+  hard shadow, picture a little desaturated), a single left rule, a round pin for the bar's typical mark.
+- smoke: author name and rank, pro keeps the site's name. mock-api: `/v1/players/rank`. browser.mjs: `player-dial`.
+
+Next:
+1. Deco leftovers: the souls bar's diamonds and the tier plaques' double frames.
+2. Board: look at the match board on a real match on a phone again after the ink change.
+3. Lane and unspent fail on set C: split them before deciding.
+4. A build author's rank is their rank now, not when they wrote it; fine as a credential, say so if asked.
 
 ## 2026-12-22, run at 12:46 UTC (thread)
 

@@ -1,7 +1,7 @@
 // The hero tier list (#/heroes) and one hero's page (#/hero/<name>).
 import { RANK_GROUPS } from "./core.js";
 import { changesFor, changesCard } from "./patches.js";
-import { esc, pct, num, short, mmss, signed, href, img, itemImg, tierOf, tierBadge, tone, bar, help, tagHtml, tabs, sortTable, card, empty, stat, spark, day } from "./ui.js";
+import { esc, pct, num, short, mmss, signed, href, img, itemImg, tierOf, tierBadge, tone, bar, help, tagHtml, tabs, sortTable, card, empty, stat, spark, day, rankName, rankImg } from "./ui.js";
 
 
 const RANK_TABS = RANK_GROUPS.map((g) => ({ k: g.key, label: g.key === "all" ? "All ranks" : g.label }));
@@ -193,6 +193,30 @@ async function withBuilds(ctx, rows, group) {
 }
 
 
+// Each build's author by their Steam name and current rank badge (one ask each for the whole list).
+// The pros keep the name this site knows them by; a blank Steam name reads "Account <id>".
+async function withAuthors(ctx, rows) {
+
+    const ids = [...new Set(rows.map((r) => r.build.author_account_id).filter(Boolean))].sort((a, b) => a - b);
+    if(!ids.length)
+        return rows;
+    const key = ids.join(",");
+    const [steam, ranks] = await Promise.all([
+        ctx.live(`authors-${key}`, () => ctx.api.get("/v1/players/steam", { account_ids: key })).catch(() => []),
+        ctx.live(`author-ranks-${key}`, () => ctx.api.get("/v1/players/rank", { account_ids: key })).catch(() => []),
+    ]);
+    const name = Object.fromEntries((Array.isArray(steam) ? steam : []).map((p) => [p.account_id, (p.personaname || "").trim()]));
+    const badge = Object.fromEntries((Array.isArray(ranks) ? ranks : []).map((p) => [p.account_id, p.badge || 0]));
+    return rows.map((r) => {
+
+        const id = r.build.author_account_id;
+        return id ? { ...r, author: { id, name: name[id] || null, badge: badge[id] || 0 } } : r;
+
+    });
+
+}
+
+
 export async function topBuilds(ctx, id) {
 
     const { S } = ctx;
@@ -207,7 +231,7 @@ export async function topBuilds(ctx, id) {
     const a = winners(top, BUILD_SHOW.eternus, { heroId: id });
     const b = winners(pro, BUILD_SHOW.pro, { heroId: id, skip: new Set(a.map((r) => r.hero_build_id)) });
     const [ea, pb] = await Promise.all([withBuilds(ctx, a, "eternus"), withBuilds(ctx, b, "pro")]);
-    return [...ea, ...pb];
+    return withAuthors(ctx, [...ea, ...pb]);
 
 }
 
@@ -223,7 +247,7 @@ export async function proBuilds(ctx, key, accounts, heroId) {
         return [];
     const rows = await ctx.live(`builds-group-${key}-${heroId ?? "all"}`, () => ctx.api.get("/v1/analytics/hero-build-stats",
         { game_mode: "normal", account_ids: accounts.join(","), min_matches: BUILD_MIN.pro, ...(heroId != null ? { hero_ids: heroId } : {}) }));
-    return withBuilds(ctx, winners(rows, heroId != null ? PRO_BUILDS_SHOW.hero : PRO_BUILDS_SHOW.all, { heroId }), "pro");
+    return withAuthors(ctx, await withBuilds(ctx, winners(rows, heroId != null ? PRO_BUILDS_SHOW.hero : PRO_BUILDS_SHOW.all, { heroId }), "pro"));
 
 }
 
@@ -283,6 +307,14 @@ function skillsHtml(ctx, heroId, build) {
 }
 
 
+// The author's name, linked to their page, with their rank badge when they have one.
+function authorHtml(name, id, badge) {
+
+    return `<span class="wb-author"><a href="${href("player/" + id)}">${esc(name)}</a>${badge >= 11 ? `<span class="wb-arank" title="${esc(`Author's rank: ${rankName(badge)}`)}">${rankImg(badge, "wb-arimg")}${esc(rankName(badge))}</span>` : ""}</span>`;
+
+}
+
+
 // One build as a ledger entry: name, id and author, the win rate on a 30 to 70% gauge, its categories
 // of items and its skill order. showHero puts the hero's portrait and name in front (Pro page).
 function buildEntry(ctx, r, { showHero = false } = {}) {
@@ -296,7 +328,7 @@ function buildEntry(ctx, r, { showHero = false } = {}) {
         `<header class="wb-head">` +
         (showHero ? `<span class="wb-hero">${L.heroIcon(r.hero_id)}</span>` : "") +
         `<div class="wb-name"><h4>${showHero ? `<span class="wb-hname">${esc(L.H(r.hero_id).name)}</span>` : ""}${esc(b.name || "Untitled build")}</h4>` +
-        `<p><span class="wb-id">${esc(String(b.hero_build_id))}</span>${by ? `<a href="${href("player/" + by)}">${esc(proName[by] || "Account " + by)}</a>` : ""}<span class="wb-group ${r.group}">${r.group === "pro" ? "Pros" : "Eternus"}</span></p></div>` +
+        `<p><span class="wb-id">${esc(String(b.hero_build_id))}</span>${by ? authorHtml(proName[by] || r.author?.name || "Account " + by, by, r.author?.badge) : ""}<span class="wb-group ${r.group}">${r.group === "pro" ? "Pros" : "Eternus"}</span></p></div>` +
         `<div class="wb-rate"><b class="${tone(rate)}">${pct(rate)}</b><small>${num(r.matches)} games · ${num(r.players)} player${r.players === 1 ? "" : "s"}</small>` +
         // the win rate on a 30 to 70% scale, with the even line (50%) as its baseline
         `<span class="wb-gauge"><i style="left:${(Math.max(0, Math.min(1, (rate - 0.3) / 0.4)) * 100).toFixed(1)}%"></i></span></div>` +

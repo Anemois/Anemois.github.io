@@ -262,6 +262,8 @@ createServer(async (req, res) => {
         }
         case "/v1/players/steam-search": return send([{ account_id: DLNS[0], personaname: "Test Pro", avatar: "", avatarmedium: "", last_team_avg_badge: 114 }]);
         case "/v1/players/steam": return send(url.searchParams.get("account_ids").split(",").map((id) => ({ account_id: Number(id), personaname: `Player ${id}`, avatar: "", profileurl: "https://steamcommunity.com/profiles/x" })));
+        // current ranks as the real list answers (badge 0 = no rank): account 22 is Eternus 4
+        case "/v1/players/rank": return send(url.searchParams.get("account_ids").split(",").map((id) => ({ account_id: Number(id), badge: Number(id) === 22 ? 114 : 0, rank: 0, subrank: 0 })));
         case "/v1/players/hero-stats": return send(HEROES.slice(0, 6).map((h, i) => ({ account_id: DLNS[0], hero_id: h.id, matches_played: 20 - i, wins: 11, time_played: (20 - i) * 1800,
             kills: 100, deaths: 80, assists: 150, networth_per_min: 1100, damage_per_min: 700, last_hits_per_min: 7, accuracy: 0.45, crit_shot_rate: 0.18, mvp_rank_counts: [3, 2, 1], mvp_rated_matches: 20 - i, last_played: NOW - i * 3600 })));
     }

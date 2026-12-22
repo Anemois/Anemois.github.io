@@ -9425,20 +9425,19 @@ svg.dmap text.dt {
 }
 
 
-/* the score as a Deco dial: a half sunburst on ink in a double brass frame with stepped corners, a
-   needle at the score and a brass diamond at the typical player's 50, the number in the serif */
+/* the score as a case-file gauge: a plain report panel with a faintly ruled face, the dial drawn in
+   silver hairlines, a pin at the typical player's 50, the label typed above it and the number in the serif */
 .pdial {
 
     position:relative;
-    padding:40px 18px 16px;
-    border:1px solid var(--brass);
-    outline:1px solid rgba(var(--accent-rgb), 0.18);
-    outline-offset:-6px;
+    padding:54px 18px 16px;
+    border:1px solid var(--line);
     background:
-        radial-gradient(120% 90% at 50% 100%, rgba(var(--accent-rgb), 0.10), transparent 60%),
+        repeating-linear-gradient(180deg, transparent 0 27px, rgba(var(--accent-rgb), 0.05) 27px 28px),
+        radial-gradient(120% 90% at 50% 100%, rgba(var(--accent-rgb), 0.07), transparent 60%),
         var(--panel);
+    box-shadow:6px 6px 0 rgba(0, 0, 0, 0.55);
     text-align:center;
-    clip-path:polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
 
 }
 
@@ -9446,12 +9445,20 @@ svg.dmap text.dt {
 .pdial .ptag {
 
     position:absolute;
-    top:10px;
+    top:12px;
     left:16px;
-    padding:0;
+    right:16px;
+    padding:0 0 4px;
     background:transparent;
+    border-bottom:1px dashed var(--brass);
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:0.12em;
+    text-align:left;
     color:var(--accent);
     white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
 
 }
 
@@ -9467,10 +9474,12 @@ svg.dmap text.dt {
 }
 
 
-.pdial .rays line {
+.pdial .rules path {
 
-    stroke:rgba(var(--accent-rgb), 0.13);
+    fill:none;
+    stroke:rgba(var(--accent-rgb), 0.12);
     stroke-width:1;
+    stroke-dasharray:2 3;
 
 }
 
@@ -9512,9 +9521,19 @@ svg.dmap text.dt {
 }
 
 
-.pdial .typ {
+.pdial .typ circle {
 
-    fill:var(--accent);
+    fill:var(--accent2);
+    stroke:var(--panel);
+    stroke-width:1.5;
+
+}
+
+
+.pdial .typ line {
+
+    stroke:var(--accent);
+    stroke-width:1.2;
 
 }
 
@@ -9614,15 +9633,15 @@ svg.dmap text.dt {
 }
 
 
-/* callouts in the Deco look: a round medallion in a double brass ring instead of a filled square,
-   the label as coloured small capitals after a short rule instead of a filled tag, a double rule
-   down the left edge in the callout's colour, and the bar's typical mark as a brass diamond */
+/* callouts as case-file entries: the picture pinned on like an evidence photo (a pale print border,
+   a slight tilt, a hard shadow), the label as coloured small capitals after a short rule, a single rule
+   down the left edge in the callout's colour, and the bar's typical mark as a round pin */
 .pcall {
 
     --tone:var(--accent);
     position:relative;
     border-color:var(--brass);
-    border-left:3px double var(--tone);
+    border-left:3px solid var(--tone);
 
 }
 
@@ -9637,19 +9656,21 @@ svg.dmap text.dt {
 
     width:46px;
     height:46px;
-    border-radius:50%;
-    border:1px solid var(--accent);
-    box-shadow:0 0 0 3px var(--panel), 0 0 0 4px var(--brass);
-    background:radial-gradient(circle at 50% 35%, rgba(var(--accent-rgb), 0.16), transparent 70%), var(--panel2);
+    border-radius:0;
+    border:3px solid rgba(var(--accent-rgb), 0.82);
+    box-shadow:3px 3px 0 rgba(0, 0, 0, 0.6);
+    background:var(--panel2);
     font:normal 22px/1 var(--serif);
     color:var(--tone);
+    transform:rotate(-3deg);
 
 }
 
 
 .pcall .ico img {
 
-    border-radius:50%;
+    border-radius:0;
+    filter:grayscale(0.35) contrast(1.05);
 
 }
 
@@ -9706,12 +9727,13 @@ svg.dmap text.dt {
 
 .pcall .pbar b {
 
-    top:-4px;
-    width:7px;
-    height:7px;
-    margin-left:-3px;
+    top:-3px;
+    width:9px;
+    height:9px;
+    margin-left:-4px;
+    border-radius:50%;
     background:var(--accent2);
-    transform:rotate(45deg);
+    box-shadow:0 0 0 1.5px var(--panel);
 
 }
 
@@ -9789,6 +9811,40 @@ svg.dmap text.dt {
     padding:1px 6px;
     border:1px solid var(--brass);
     user-select:all;
+
+}
+
+
+/* the build's author: name, then their rank badge, typed small like a case file's signature line */
+.wb-author {
+
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+    overflow-wrap:anywhere;
+
+}
+
+
+.wb-arank {
+
+    display:inline-flex;
+    align-items:center;
+    gap:3px;
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--dim);
+    white-space:nowrap;
+
+}
+
+
+.wb-arimg {
+
+    width:16px;
+    height:16px;
+    object-fit:contain;
 
 }
 

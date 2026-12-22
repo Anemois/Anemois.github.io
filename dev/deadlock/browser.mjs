@@ -213,6 +213,8 @@ try {
         "match-map": {hash: `#/match/${matchId}?tab=deaths&p=${PLAYER}&dm=late`, shot: "section.deathmap"}, players: "#/players",
         // the strategy board, and a match's Board tab at 15:00 (tokens on the timeline)
         board: {hash: "#/board", shot: "section.sb"}, "match-board": {hash: `#/match/${matchId}?tab=board&t=900`, shot: "section.sb"},
+        // the score's gauge alone (its typed label, the typical player's pin over the scale)
+        "player-dial": {hash: `#/player/${PLAYER}`, shot: "section.pdial"},
         player: `#/player/${PLAYER}`, "player-heroes": `#/player/${PLAYER}?tab=heroes`, "player-performance": `#/player/${PLAYER}?tab=performance`,
         "player-laning": `#/player/${PLAYER}?tab=laning`, "player-analysis": `#/player/${PLAYER}?tab=analysis`, "player-economy": `#/player/${PLAYER}?tab=souls`, "player-builds": `#/player/${PLAYER}?tab=builds`,
         leaderboard: "#/leaderboard", patches: "#/patches",

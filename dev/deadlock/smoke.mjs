@@ -187,6 +187,9 @@ try {
     const sk = (hero.match(/<div class="wb-skills">[\s\S]*?<\/ol>/) || [""])[0];
     expect(count(sk, /class="wb-sk unlock"/g) === 4 && count(sk, /class="wb-sk"/g) === 5 && /<b>III<\/b>/.test(sk) && !/999999/.test(sk) && /upgrade 2/.test(sk),
         "hero page: a winning build's skill order is missing or misread");
+    // each build's author: a pro keeps the site's name for them; anyone else gets their Steam name and rank badge
+    expect(/class="wb-author"><a href="[^"]*player\/22">Player 22<\/a><span class="wb-arank"[^>]*>[\s\S]*?Eternus 4<\/span>/.test(hero) && !/Player 1049966963|Account 22/.test(hero),
+        "hero page: a build's author isn't named from Steam with their rank, or a pro lost the site's name for them");
     // no popup key may be written twice in caveats.js: the second silently replaces the first
     {
         const src = fs.readFileSync(path.join(site, "deadlock/caveats.js"), "utf8");
