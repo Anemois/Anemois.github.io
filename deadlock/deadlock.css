@@ -6991,7 +6991,7 @@ ol.repeat p {
 
 .kb-row.cc {
 
-    grid-template-columns:minmax(0, 10rem) minmax(0, 1fr) 4.2rem 2.8rem;
+    grid-template-columns:minmax(0, 10rem) minmax(0, 1fr) 4.2rem 3.4rem;
 
 }
 
@@ -7000,27 +7000,107 @@ ol.repeat p {
 
     .kb-row.cc {
 
-        grid-template-columns:minmax(0, 6.5rem) minmax(0, 1fr) 3.8rem 2.4rem;
+        grid-template-columns:minmax(0, 6.5rem) minmax(0, 1fr) 3.6rem 2.6rem;
 
     }
 
 }
 
 
+/* seconds held: the number over a thin gauge that runs to the lobby's most-held hero, with a brass
+   tick at the lobby's median */
 .kb-cc {
 
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    gap:4px;
     color:var(--text);
     font-size:13px;
     font-variant-numeric:tabular-nums;
-    text-align:right;
     white-space:nowrap;
 
 }
 
 
-.kb-cc.none {
+.tu-teams .team .kb-cc b {
+
+    color:var(--text);
+    font-weight:500;
+
+}
+
+
+.tu-teams .team .kb-row .nm small {
+
+    display:flex;
+    min-width:0;
+
+}
+
+
+.kb-row .nm .kb-hn {
+
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+
+}
+
+
+.kb-row .nm .kb-died {
+
+    flex:none;
+
+}
+
+
+.kb-cc.none b {
 
     color:var(--dim);
+
+}
+
+
+.kb-gauge {
+
+    position:relative;
+    display:block;
+    width:100%;
+    height:3px;
+    background:var(--panel2);
+
+}
+
+
+.kb-gauge > i {
+
+    position:absolute;
+    top:0;
+    left:0;
+    bottom:0;
+    background:var(--dim);
+
+}
+
+
+.kb-gauge > i.kb-mid,
+.tu-legend .kb-midkey {
+
+    top:-3px;
+    bottom:-3px;
+    width:2px;
+    margin-left:-1px;
+    background:#d6b878;
+
+}
+
+
+.tu-legend .kb-midkey {
+
+    display:inline-block;
+    height:11px;
+    margin:0;
 
 }
 
@@ -7069,13 +7149,31 @@ ol.repeat p {
 }
 
 
+/* the kinds of damage as cut segments in a thin brass frame */
 .kb-bar {
 
     display:flex;
-    height:14px;
+    gap:2px;
+    height:12px;
+    padding:2px;
     overflow:hidden;
-    border-radius:3px;
+    border:1px solid var(--brass);
     background:var(--panel2);
+
+}
+
+
+.kb-bar > i {
+
+    min-width:2px;
+    box-shadow:inset 0 1px 0 rgba(255, 255, 255, 0.22);
+
+}
+
+
+.kb-bar.none {
+
+    border-color:var(--line);
 
 }
 

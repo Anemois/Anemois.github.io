@@ -138,6 +138,7 @@ What each screen shows, so the player page can be checked against it:
 | Times like 20:60 on the Items page's usual buy column. | `mmss` split minutes and seconds before rounding; the API's averages have fractions. | Round to the second first (`ui.js mmss`); smoke checks 1259.7 s reads 21:00. |
 | Even the same-order average left winners' buys about a minute "early" (60 real matches). | Buy times have a long right tail, so an average sits late; the API gives no median. | The Souls tab counts how many same-order players had the item by the buy's own time (`max_bought_at_s`) and marks only the soonest or latest quarter. |
 | The player page's Builds and Analysis tabs judged item timing against the mixed average (every rank's buyers, every build order), the bias the match page dropped. | The player page was built before the same-order baseline. | Both use the same build order (Dec 22): core big items, "N% bought later", dashes where thin. A rare pickup left out of the order (`orderTimesKept`), since it blanked every item after it on a real player. |
+| The resist and crowd control mistakes marked losers 1.0 to 1.6 times as often as winners on three sets, and looked weak but real. | Both need three or more deaths after 9:00, and losers die more: lift measured the deaths, not the missing item. Held at the same death count, the players they marked lost less often (odds 0.59 and 0.74, both halves agree). | Retired (Dec 22). `study.mjs` prints "odds vs deaths" (Mantel-Haenszel by deaths after 9:00) next to lift: a rule that needs deaths must beat the death count, not just the other team. |
 
 ## Dec 20 round: checked against the screenshots
 
@@ -184,7 +185,7 @@ across recent games ("Mistakes that repeat"), each linking to the game where it 
 Objectives card lists each objective with the heroes up on each side when it fell, and "What decided
 it" notes a Mid Boss the other team let go without a fight while not outnumbered. A death where the player
 already held the souls for their next item is flagged as "Died with an item's souls unspent" (no soul cost;
-the estimate only errs low). Late big items are no longer a mistake (Dec 22: the baseline mixes build orders). A lead "not used" must be 4k and
+the estimate only errs low). Late big items are no longer a mistake (Dec 22: the baseline mixes build orders), nor missing resist or stun answers (Dec 22: no signal once the death count is held equal). A lead "not used" must be 4k and
 5% of the trailing team's souls, since the game's comeback bonus works in percent. "Little damage on
 objectives" needs both the teammates (they did push) and typical players of the hero (it isn't a hero
 that rarely hits structures) to show it. Where the match's paths carry Valve's combat_type, a "Time from 10:00" card shows

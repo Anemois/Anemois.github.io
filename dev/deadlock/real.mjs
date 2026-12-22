@@ -15,7 +15,7 @@ import {fileURLToPath, pathToFileURL} from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
-const {analyseMatch, econOf, lanesOf, awardsOf, mvpOf, ACCOLADES, matchBadge, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M, CC_ITEMS} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+const {analyseMatch, econOf, lanesOf, awardsOf, mvpOf, ACCOLADES, matchBadge, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
 
 const folder = process.argv[2];
 const read = (file) => folder
@@ -190,7 +190,7 @@ for(const entry of index.matches || []) {
     // the damage matrix: lethal damage (stat_type 4), and whether it is listed under the group names
     const dm = mi.damage_matrix;
     if(!dm?.source_details)
-        warn(id, "no damage_matrix: the what-killed-them card and the resist check stay hidden");
+        warn(id, "no damage_matrix: the what-killed-them card stays hidden");
     else {
 
         const det = dm.source_details, types = {};
@@ -214,18 +214,7 @@ for(const entry of index.matches || []) {
     console.log(`resist items in the snapshot: ${resist.map((it) => `${it.name} ${it.res.join("/")}`).join(", ") || "none (snapshot older than resistOf)"}`);
 
     // what the analysis makes of it
-    const answers = {gun: new Set(), ability: new Set()};
-    for(const [iid, it] of Object.entries(S.assets.items))
-        for(const [k, i] of [["gun", 0], ["ability", 1]])
-            if((it.res?.[i] || 0) >= 12)
-                answers[k].add(Number(iid));
-    if(answers.gun.size < 2 || answers.ability.size < 2)
-        answers.gun = answers.ability = new Set();
-    const ccIds = CC_ITEMS.map((n) => Object.keys(S.assets.items).find((iid) => S.assets.items[iid].name === n)).filter(Boolean).map(Number);
-    answers.cc = new Set(ccIds.length === CC_ITEMS.length ? ccIds : []);
-    if(ccIds.length !== CC_ITEMS.length)
-        warn(id, `crowd control items missing from the snapshot (renamed?): ${CC_ITEMS.filter((n) => !Object.values(S.assets.items).some((it) => it.name === n)).join(", ")}`);
-    const A = analyseMatch(mi, {itemCost, itemTime, answers, badge: matchBadge(mi) || null});
+    const A = analyseMatch(mi, {itemCost, itemTime, badge: matchBadge(mi) || null});
     if(!A) {
 
         warn(id, "no analysis");
@@ -275,7 +264,6 @@ for(const entry of index.matches || []) {
 
     }
     console.log(`killed by (guns/abilities/melee/other/units %, top hero share): ${A.players.map((P) => P.killed ? `${["gun", "ability", "melee", "other", "units"].map((k) => Math.round(P.killed.shares[k] * 100)).join("/")} ${Math.round((P.killed.top?.share || 0) * 100)}%${P.killed.guess ? "?" : ""}` : "-").join("  ")}`);
-    console.log(`resist checks: ${A.players.flatMap((P) => P.mistakes.filter((m) => m.key === "resist").map((m) => `${heroName(P.hero_id)}: ${m.title} (${Math.round(m.share * 100)}%)`)).join("; ") || "none"}`);
     for(const P of A.players) {
 
         const list = P.mistakes.map((m) => `${m.title}${m.cost ? ` (${Math.round(m.cost)})` : ""} [${m.sure}]`).join("; ");

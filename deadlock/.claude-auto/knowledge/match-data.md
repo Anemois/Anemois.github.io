@@ -328,3 +328,33 @@ same-order players who had the item by the player's buy time has a median of 45%
 losers, where the average gave winners -53 s. Soonest quarter 28% / 24%, latest quarter 18% / 25% (lift 1.4),
 latest tenth 9% / 10%. So the fraction is a fair baseline (about a quarter land in each end quarter), and a
 slow first big item is only a weak sign of a loss: kept as a display, never a mistake.
+
+## Rules against the death count (2026-12-22, run at 03:46 UTC)
+
+Lift (losers marked / winners marked) rewards any rule that needs several deaths, because losers die
+more. `study.mjs` now also prints a Mantel-Haenszel odds ratio of being marked for losers against
+winners, taken among players with the same number of deaths after 9:00 (0 to 7+). Same 120 matches:
+
+| rule | lift | odds vs deaths | odds, half A / half B |
+| --- | --- | --- | --- |
+| lost-fights | 3.16 | 3.77 | |
+| away | 1.97 | 2.48 | |
+| farm | 2.45 | 1.55 | |
+| dead-objective | 1.81 | 1.44 | |
+| unspent | 2.54 | 1.42 | |
+| lane | 1.22 | 1.19 | 1.49 / 0.93 |
+| objdmg | 1.54 | 1.13 | |
+| picked | 1.43 | 0.96 | 1.09 / 0.84 |
+| cc | 1.40 | 0.74 | 0.73 / 0.77 |
+| resist | 1.01 | 0.59 | 0.51 / 0.68 |
+
+Halves = alternate matches of the index. Resist and crowd control: at the same death count, the players
+they marked lost *less* often, in both halves, so both were retired (as late items was). The damage
+matrix can't do better: lethal damage is already the ~40 s before each death, but its samples are 180 s
+apart, so single deaths can't be told apart. What killed each hero and seconds held stay on the Deaths tab.
+
+Still to look at: "picked" (Sure, carries the death's soul cost) says nothing beyond the death count
+(0.96). Its cost is a death's cost, so it isn't wrong, but its sub-cases should be checked the same way
+(deep on the enemy half while behind had lift 8.5 on the 90-match set; with a teammate near 2.2). Lane is
+noisy between halves. Lost-fights and away gain once deaths are held equal: they are the macro rules
+that say most.

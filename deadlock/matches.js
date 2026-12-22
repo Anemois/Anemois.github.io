@@ -1,7 +1,7 @@
 // Match lists (#/matches) and one match's page (#/match/<id>).
 import { literal, RANK_GROUPS, itemTimeAt, orderTimesKept, rivalsOf, ORDER_DAYS } from "./core.js";
 import { BALANCE_PATCH } from "./guides.js";
-import { analyseMatch, econOf, lanesOf, matchBadge, timing, LANE_BIG, REJUV_FOR, RESIST_MIN, CC_ITEMS, awardsOf, mvpOf, ACCOLADE_BIG } from "./analysis.js";
+import { analyseMatch, econOf, lanesOf, matchBadge, timing, LANE_BIG, REJUV_FOR, awardsOf, mvpOf, ACCOLADE_BIG } from "./analysis.js";
 import { distsByHero, isBrawl, matchScores, METRICS, verdict } from "./playerstats.js";
 import { decidedCard, mistakesCard, timeCard, killedCard, mapCard, econCards, lanesCard } from "./matchreport.js";
 import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat, help } from "./ui.js";
@@ -171,21 +171,8 @@ export async function matchView(ctx, idText, q = {}) {
         ? { bucket: "hero", game_mode: "street_brawl", match_mode: "ranked,unranked" }
         : { bucket: "hero", game_mode: "normal", match_mode: "ranked,unranked", min_average_badge: group?.min, max_average_badge: group?.max })).catch(() => []);
     const dists = Array.isArray(metrics) && metrics.length ? distsByHero(metrics) : null;
-    // the shop items that give bullet or spirit resist on their own (from the asset list), for the
-    // resist check; left out when the snapshot predates them, so nothing is judged without them
-    const answers = { gun: new Set(), ability: new Set() };
-    for(const [id, it] of Object.entries(S.assets.items))
-        for(const [k, i] of [["gun", 0], ["ability", 1]])
-            if((it.res?.[i] || 0) >= RESIST_MIN)
-                answers[k].add(Number(id));
-    if(answers.gun.size < 2 || answers.ability.size < 2)
-        answers.gun = answers.ability = new Set();
-    // the crowd control answers by name, only when the snapshot has all of them (a renamed item would
-    // otherwise read as never bought)
-    const ccIds = CC_ITEMS.map((n) => Object.keys(S.assets.items).find((id) => S.assets.items[id].name === n)).filter(Boolean).map(Number);
-    answers.cc = new Set(ccIds.length === CC_ITEMS.length ? ccIds : []);
     const A = analyseMatch(mi, {
-        brawl, badge: avg || null, answers,
+        brawl, badge: avg || null,
         itemCost: (item) => S.assets.items[item]?.cost ?? null,
         itemTime: (hero, item, badge) => itemTimeAt(S.general, hero, item, badge),
         dists,

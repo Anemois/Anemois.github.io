@@ -35,14 +35,6 @@ const AWAY_BEFORE = 20; // a hero who was dead this soon before a fight had only
 const AWAY_TRADE = [30, 60]; // an objective the team took this long before or after a lost fight makes absence a trade
 const AWAY_LOOK = 15; // what an away hero was doing: combat_type from this long before the fight to its end
 const AWAY_CAME = 0.6; // an away hero who ended under this share of their first distance was on the way
-export const RESIST_MIN = 12; // an item gives "the resist" when it adds at least this many % of it on its own
-const RESIST_DEATHS = 3; // the resist check needs this many deaths after the lane ...
-export const RESIST_SHARE = 0.6; // ... and this share of the heroes' lethal damage of one kind
-export const CC_MIN = 20; // seconds held by enemy heroes that count as a lot (to tune on real matches) ...
-export const CC_RATIO = 1.5; // ... when also this many times the lobby's median at the same moment
-// the shop items that answer crowd control (names as the 2026-12 shop has them): Debuff Reducer
-// shortens every effect on you, Dispel Magic cleanses, Unstoppable makes you immune for a few seconds
-export const CC_ITEMS = ["Debuff Reducer", "Dispel Magic", "Unstoppable"];
 
 const mmssOf = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const teamOf = (t) => (t === 1 || t === "Team1" || t === "k_ECitadelLobbyTeam_Team1" ? 1 : 0);
@@ -1145,7 +1137,7 @@ function fightsOf(players) {
 // The whole analysis. opts: {itemCost(id), itemTime(hero, item, badge) typical buy s at the match's
 // rank, badge: the match's average rank badge, dists: per hero metric percentiles from
 // /v1/analytics/player-stats/metrics, brawl: street brawl, which has no lane phase to judge}.
-export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null, badge = null, dists = null, brawl = false, answers = null } = {}) {
+export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null, badge = null, dists = null, brawl = false } = {}) {
 
     const raw = (mi.players || []).filter((p) => (p.stats || []).length);
     if(raw.length < 2)
@@ -1212,7 +1204,7 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     const half = new Map((map?.deaths || []).map((d) => [`${d.slot}:${d.t}`, d.enemyHalf]));
     const lethal = lethalOf(mi.damage_matrix);
     const cc = ccOf(mi.damage_matrix);
-    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl, timeUse, away, half, lead, lethal, cc, answers }));
+    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl, timeUse, away, half, lead }));
     for(const P of people) {
 
         P.time = timeUse?.get(P.slot) || null;
@@ -1362,7 +1354,7 @@ function teamStory(lead, won, fights, objectives, dur) {
 
 
 // One player's mistakes, each {key, cost (souls, or null), sure, facts, better}. Sorted by cost.
-function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl, timeUse, away = new Map(), half = new Map(), lead = [], lethal = null, cc = null, answers = null }) {
+function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl, timeUse, away = new Map(), half = new Map(), lead = [] }) {
 
     const out = [];
     const last = p.stats[p.stats.length - 1];
@@ -1541,86 +1533,14 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
             better: "You already had the souls for your next item and fought without it. Stop at a shop before you join a fight or go into enemy ground; unspent souls add no power.",
         });
 
-    // ---- no resist against what kept killing: after the lane, most of the enemy heroes' damage in the
-    // moments before the player's deaths was of one kind (guns or abilities), and no item with that
-    // resist came until two or more of those deaths had passed (Dignitas: buy resist for the damage you
-    // are taking; Dodge: early armour in place of the usual rush item). Lomein, the clearest winner in
-    // the pro database, buys his defensive items about 4 minutes before other Eternus players on the
-    // same hero (knowledge/top-players.md). Ability damage is mostly spirit damage, not all of it, and
-    // an item may not have saved those deaths, so it is Possible, with no soul cost.
-    const later = p.deaths.filter((d) => d.t > LANE_END).sort((a, b) => a.t - b.t);
-    if(lethal && answers && !brawl && p.gone == null && later.length >= RESIST_DEATHS) {
-
-        const own = new Set(players.filter((x) => x.team === p.team).map((x) => x.player_slot));
-        for(const kind of ["gun", "ability"]) {
-
-            const set = answers[kind];
-            if(!set?.size)
-                continue;
-            const first = (p.items || []).filter((x) => set.has(x.item_id) && x.game_time_s > 0).sort((a, b) => a.game_time_s - b.game_time_s)[0] || null;
-            const before = first ? later.filter((d) => d.t < first.game_time_s) : later;
-            if(before.length < 2)
-                continue;
-            const L = lethal.between(p.player_slot, LANE_END, before[before.length - 1].t, (d) => own.has(d));
-            const heroes = L.total - L.kinds.units;
-            if(heroes <= 0 || L.kinds[kind] / heroes < RESIST_SHARE)
-                continue;
-            const top = Object.entries(L.dealers).filter(([d]) => Number(d)).sort((a, b) => b[1] - a[1])[0];
-            const by = top ? players.find((x) => x.player_slot === Number(top[0])) : null;
-            const word = kind === "gun" ? "bullet" : "spirit";
-            // the cheapest items that give it (tier 3 and under), to name in the facts
-            const suggest = [...set].map((id) => ({ id, cost: itemCost(id) })).filter((x) => x.cost && x.cost <= 3200).sort((a, b) => a.cost - b.cost || a.id - b.id).slice(0, 2).map((x) => x.id);
-            out.push({
-                key: "resist", kind, cost: null, sure: "maybe", n: before.length, share: L.kinds[kind] / heroes, guess: L.guess,
-                top: by ? { hero_id: by.hero_id, share: top[1] / heroes } : null, bought: first?.game_time_s ?? null, item: first?.item_id ?? null, suggest,
-                title: first ? `${word[0].toUpperCase() + word.slice(1)} resist only at ${mmssOf(first.game_time_s)}, after ${before.length} deaths` : `No ${word} resist against what killed you`,
-                better: `When one kind of damage keeps killing you, buy its resist before the next fight rather than another damage item. Top players do: in the pro database Lomein's defensive items come about 4 minutes before other Eternus players' on the same hero.` +
-                    (kind === "ability" ? " Ability damage is mostly spirit damage; against one hero's single big ability, an item that cleanses or blocks it can be the better answer." : ""),
-            });
-            break;
-
-        }
-
-    }
-
-    // ---- held, with no answer: after the lane, enemy heroes stunned, slept, tethered or rooted the player
-    // far more than the lobby's median, over three or more deaths, and no Debuff Reducer, Dispel Magic or
-    // Unstoppable came until two or more of those deaths had passed. A guide on adapting builds (LunaNotes
-    // summary, creator not named) calls Unstoppable close to required on carries and says a 1,600-soul
-    // item that saves two deaths pays for itself; Lomein buys Dispel Magic about 4 minutes before other
-    // Eternus players on Holliday (knowledge/top-players.md). The samples are minutes apart, so this can't
-    // tie the effects to the deaths themselves: Possible, with no soul cost.
-    if(cc && answers?.cc?.size && !brawl && p.gone == null && later.length >= RESIST_DEATHS) {
-
-        const first = (p.items || []).filter((x) => answers.cc.has(x.item_id) && x.game_time_s > 0).sort((a, b) => a.game_time_s - b.game_time_s)[0] || null;
-        const before = first ? later.filter((d) => d.t < first.game_time_s) : later;
-        if(before.length >= 2) {
-
-            const t = before[before.length - 1].t;
-            const heldBy = (x) => {
-
-                const own = new Set(players.filter((y) => y.team === x.team).map((y) => y.player_slot));
-                return cc.upTo(x.player_slot, t, (d) => !d || own.has(d));
-
-            };
-            const C = heldBy(p);
-            const lobby = median(players.filter((x) => x.gone == null || x.gone > t).map((x) => heldBy(x).held)) || 0;
-            if(C.held >= CC_MIN && C.held >= CC_RATIO * lobby) {
-
-                const top = Object.entries(C.dealers).sort((a, b) => b[1] - a[1])[0];
-                const by = top ? players.find((x) => x.player_slot === Number(top[0])) : null;
-                out.push({
-                    key: "cc", cost: null, sure: "maybe", n: before.length, held: C.held, lobby, at: t, kinds: C.kinds,
-                    top: by ? { hero_id: by.hero_id, share: top[1] / C.held } : null, bought: first?.game_time_s ?? null, item: first?.item_id ?? null, suggest: [...answers.cc],
-                    title: first ? `Stunned or rooted ${Math.round(C.held)} s before an answer at ${mmssOf(first.game_time_s)}` : `Stunned or rooted ${Math.round(C.held)} s, with no answer bought`,
-                    better: "When stuns and roots keep landing on you, buy an answer before another damage item: Debuff Reducer shortens every effect on you, and Unstoppable, used before a stun lands, makes you immune to stuns, sleeps, roots and silences for a few seconds. Unstoppable and Dispel Magic can't be used while you are stunned or asleep, so they work when used early, or against the enemy's known setup.",
-                });
-
-            }
-
-        }
-
-    }
+    // ---- no resist and no crowd control answer: not marked. Both rules (three or more deaths after the
+    // lane, most of the lethal damage of one kind or a lot of stuns and roots, and no item answering it
+    // until two deaths had passed) marked more losers than winners only because they need several deaths.
+    // Among players with the same number of deaths after 9:00, the players they marked lost less often
+    // than the ones they didn't (Mantel-Haenszel odds 0.59 for resist, 0.74 for crowd control, on 120 real
+    // ranked matches, Dec 22; both halves of the set agree; knowledge/match-data.md). So they said nothing
+    // true about what lost the game. What killed each hero and how long they were held stay on the Deaths
+    // tab, without a verdict.
 
     // ---- lane: souls at 9:00 against the enemy heroes in the same lane
     const foes = players.filter((x) => x.team !== p.team && x.assigned_lane === p.assigned_lane && p.assigned_lane != null);

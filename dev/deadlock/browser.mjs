@@ -205,10 +205,8 @@ try {
         "match-decided": {hash: "#/match/110000002", shot: "section.decided"},
         // the lanes card alone: per lane lead and tier 3 race, each hero's row
         "match-lanes": {hash: `#/match/${matchId}?p=${PLAYER}`, shot: "section.lanes"},
-        // what killed them, and a mistakes row with the resist check opened (its suggested items)
+        // what killed them (guns, abilities, units) and how long each hero was held
         "match-killed": {hash: "#/match/110000002?tab=deaths", shot: "section.killedby"},
-        "match-resist": {hash: "#/match/110000002?tab=mistakes", click: "details.mist:has-text(\"resist against\") > summary"},
-        "match-cc": {hash: "#/match/110000002?tab=mistakes", click: "details.mist:has-text(\"Stunned or rooted\") > summary"},
         // the deaths map with a player picked and one stretch of the game chosen
         "match-map": {hash: `#/match/${matchId}?tab=deaths&p=${PLAYER}&dm=late`, shot: "section.deathmap"}, players: "#/players",
         player: `#/player/${PLAYER}`, "player-heroes": `#/player/${PLAYER}?tab=heroes`, "player-performance": `#/player/${PLAYER}?tab=performance`,

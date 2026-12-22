@@ -7,6 +7,11 @@
 //
 //   node dev/deadlock/study.mjs <folder>            # one line per rule
 //   node dev/deadlock/study.mjs <folder> --json     # the same numbers as JSON
+//
+// Lift alone can mislead: losers die more, so any rule that needs several deaths marks more losers
+// whatever it checks. The "odds vs deaths" column is a Mantel-Haenszel odds ratio of being marked
+// for losers against winners, taken among players with the same number of deaths after 9:00
+// (0, 1, ... 7+). Near 1 means the rule says no more than the death count already does.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -16,7 +21,7 @@ import {fileURLToPath, pathToFileURL} from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
 const load = (f) => import(pathToFileURL(path.join(site, "deadlock", f)));
-const {analyseMatch, matchBadge, CC_ITEMS, RESIST_MIN} = await load("analysis.js");
+const {analyseMatch, matchBadge} = await load("analysis.js");
 const {itemTimeAt, RANK_GROUPS} = await load("core.js");
 const {distsByHero} = await load("playerstats.js");
 
@@ -44,22 +49,14 @@ const distsFor = (badge) => {
 
 };
 
-// the same answers the match page passes (resist and crowd control items)
-const answers = {gun: new Set(), ability: new Set()};
-for(const [id, it] of Object.entries(S.assets.items))
-    for(const [k, i] of [["gun", 0], ["ability", 1]])
-        if((it.res?.[i] || 0) >= RESIST_MIN)
-            answers[k].add(Number(id));
-if(answers.gun.size < 2 || answers.ability.size < 2)
-    answers.gun = answers.ability = new Set();
-const ccIds = CC_ITEMS.map((n) => Object.keys(S.assets.items).find((id) => S.assets.items[id].name === n)).filter(Boolean).map(Number);
-answers.cc = new Set(ccIds.length === CC_ITEMS.length ? ccIds : []);
-
 // per rule: players flagged on each side, the souls it cost them, and how sure it said it was
 const rules = new Map();
 const rule = (k) => rules.get(k) || rules.set(k, {won: 0, lost: 0, cost: [], sure: {}}).get(k);
 let matches = 0, players = [0, 0], skipped = 0;
 const teamCost = []; // [winner's total, loser's total] of costed mistakes per match
+// per death-count stratum: players on each side, and per rule how many of them it marked
+const strata = new Map();
+const stratum = (n) => strata.get(n) || strata.set(n, {won: 0, lost: 0, marked: new Map()}).get(n);
 const median = (a) => {
 
     const s = [...a].sort((x, y) => x - y);
@@ -84,7 +81,7 @@ for(const entry of index.matches || []) {
     const mi = meta.match_info || meta;
     const badge = matchBadge(mi) || null;
     const A = analyseMatch(mi, {
-        badge, answers, dists: distsFor(badge),
+        badge, dists: distsFor(badge),
         itemCost: (item) => S.assets.items[item]?.cost ?? null,
         itemTime: (hero, item, b) => itemTimeAt(S.general, hero, item, b),
     });
@@ -101,10 +98,15 @@ for(const entry of index.matches || []) {
 
         const won = P.team === winner;
         players[won ? 0 : 1]++;
+        const raw = mi.players.find((x) => x.player_slot === P.slot);
+        const st = stratum(Math.min(7, (raw?.death_details || []).filter((d) => d.game_time_s > 540).length));
+        st[won ? "won" : "lost"]++;
         for(const m of new Map(P.mistakes.map((m) => [m.key, m])).values()) {
 
             const r = rule(m.key);
             r[won ? "won" : "lost"]++;
+            const c = st.marked.get(m.key) || st.marked.set(m.key, [0, 0]).get(m.key);
+            c[won ? 0 : 1]++;
             r.sure[m.sure] = (r.sure[m.sure] || 0) + 1;
             if(m.cost) {
 
@@ -124,7 +126,20 @@ for(const entry of index.matches || []) {
 const rows = [...rules].map(([key, r]) => {
 
     const w = r.won / (players[0] || 1), l = r.lost / (players[1] || 1);
-    return {key, winners: w, losers: l, lift: w ? l / w : null, flagged: r.won + r.lost, medianCost: median(r.cost), sure: r.sure};
+    // Mantel-Haenszel: sum over strata of a*d/n over sum of b*c/n, where a = losers marked,
+    // b = losers not marked, c = winners marked, d = winners not marked
+    let top = 0, bottom = 0;
+    for(const st of strata.values()) {
+
+        const [cw, al] = st.marked.get(key) || [0, 0];
+        const n = st.won + st.lost;
+        if(!n)
+            continue;
+        top += al * (st.won - cw) / n;
+        bottom += (st.lost - al) * cw / n;
+
+    }
+    return {key, winners: w, losers: l, lift: w ? l / w : null, oddsVsDeaths: bottom ? top / bottom : null, flagged: r.won + r.lost, medianCost: median(r.cost), sure: r.sure};
 
 }).sort((a, b) => (b.lift ?? 99) - (a.lift ?? 99));
 const losersCostMore = teamCost.filter(([w, l]) => l > w).length;
@@ -136,9 +151,9 @@ else {
 
     const pct = (x) => `${Math.round(x * 100)}%`.padStart(4);
     console.log(`${matches} matches (${skipped} skipped), typical players for ${out.typical.join(", ") || "no rank group (farm and objective damage can't fire)"}`);
-    console.log("rule            winners losers  lift  median souls  how sure");
+    console.log("rule            winners losers  lift  odds vs deaths  median souls  how sure");
     for(const x of rows)
-        console.log(`${x.key.padEnd(15)} ${pct(x.winners)}   ${pct(x.losers)}  ${x.lift == null ? "  -  " : x.lift.toFixed(2).padStart(5)}  ${String(x.medianCost == null ? "-" : Math.round(x.medianCost)).padStart(11)}  ${Object.entries(x.sure).map(([k, n]) => `${k} ${n}`).join(", ")}`);
+        console.log(`${x.key.padEnd(15)} ${pct(x.winners)}   ${pct(x.losers)}  ${x.lift == null ? "  -  " : x.lift.toFixed(2).padStart(5)}  ${(x.oddsVsDeaths == null ? "-" : x.oddsVsDeaths.toFixed(2)).padStart(14)}  ${String(x.medianCost == null ? "-" : Math.round(x.medianCost)).padStart(11)}  ${Object.entries(x.sure).map(([k, n]) => `${k} ${n}`).join(", ")}`);
     console.log(`losing team's costed mistakes above the winner's in ${losersCostMore} of ${matches} matches`);
 
 }

@@ -7,10 +7,37 @@ Rules and findings live in `knowledge/`; what Anemois asked for and the mistakes
 
 ## Videos and transcripts covered
 
-None from transcripts yet (YouTube refused again on Dec 22 01:47). Earlier hours worked from written guides (see `knowledge/sources.md`).
+None from transcripts yet (YouTube refused again on Dec 22 03:47). Earlier hours worked from written guides (see `knowledge/sources.md`).
 Leads not covered (no transcript reachable): Deathy pwr2WGHEKMA (3 pillars of macro), YwWdz1h97xc (mid
 game), YHc-NMmPjHg (14 timers), 5O2xp1Rc9cU (early game), tsq0e24Cfi0 (9 things); Paz 2nnVJR_gCqM;
 Skill Capped ZX2YFNL06s0; Lomein saOEq3zRRMk (Shiv).
+
+## 2026-12-22, run at 03:46 UTC (thread)
+
+Network: YouTube and deadlock.wiki refused by this session's network settings; no transcripts folder.
+deadlock-api and statlocker.gg answer, deadlocklabs.gg 403. Playwright via `/tmp/pw`.
+
+Done:
+- Main: the resist and crowd control mistakes are retired. Both need 3+ deaths after 9:00, so lift partly
+  measured the deaths. `study.mjs` now prints "odds vs deaths" (Mantel-Haenszel odds ratio of being marked,
+  losers vs winners, within the same count of deaths after 9:00). On the 120-match folder: resist 0.59, cc
+  0.74 (both halves of the set agree: 0.51/0.68, 0.73/0.77): marked players lost less often than unmarked
+  ones with as many deaths. Removed from analysis.js (and the `answers` plumbing in matches.js, study.mjs,
+  real.mjs), matchreport.js, the mistakes popup (one line says why), smoke (checks they never fire) and
+  browser.mjs. Lost-fights 3.77 and away 2.48 get stronger once deaths are held equal; picked 0.96. Table in
+  knowledge/match-data.md "Rules against the death count"; lessons.md row added.
+- Design: "What killed them" (Deaths tab). Each row now gives the death count beside the hero (kept whole
+  when the hero name has to be cut on a phone); the seconds held sit over a thin gauge running to the lobby's
+  most-held hero with a brass tick at the lobby's median (the baseline that number lacked; key in the legend,
+  popup updated); the damage bar is cut segments in a thin brass frame. First try coloured the won team's
+  seconds in the team colour (the `.t0.won b` rule again): now a three-class rule.
+
+Next:
+1. Picked off (0.96 vs deaths): check its sub-cases the same way (enemy half while behind, teammate near,
+   20:00+) and keep the cost only where it beats the death count, or reword it as the death's cost.
+2. Lane: noisy (1.49 / 0.93 between halves); fetch another 120 matches to settle it.
+3. Lanes card: fraction instead of the average gap, if the Overview can afford the lookups.
+4. Research statlocker.gg (answers 200); transcripts only if YouTube opens.
 
 ## 2026-12-22, run at 02:46 UTC (thread)
 

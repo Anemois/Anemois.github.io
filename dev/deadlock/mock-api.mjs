@@ -25,7 +25,7 @@ const RESIST = {
     16: { TechResist: { value: "20", provided_property_type: "MODIFIER_VALUE_TECH_RESIST", usage_flags: ["ConditionallyApplied"] } },
     19: { TechResist: { value: "8", provided_property_type: "MODIFIER_VALUE_TECH_RESIST" } },
 };
-// the crowd control answers go by their shop names (analysis.js CC_ITEMS)
+// the crowd control answers by their shop names (Debuff Reducer, Dispel Magic, Unstoppable)
 const NAMED = { 45: "Debuff Reducer", 46: "Dispel Magic", 47: "Unstoppable" };
 const ITEMS = Array.from({ length: 60 }, (_, i) => ({
     id: 1000 + i, type: "upgrade", name: NAMED[i] || `Test Item ${i + 1}`, item_slot_type: ["weapon", "vitality", "spirit"][i % 3],

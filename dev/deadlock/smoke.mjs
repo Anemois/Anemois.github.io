@@ -245,10 +245,9 @@ try {
     // the mock's damage matrix: every player who died gets a "what killed them" bar, and the mock's
     // resist items (two of each kind, one under a condition and one too small left out) reach the page
     expect(/What killed them/.test(match) && count(match, /class="kb-row cc"/g) === 12 && /class="kb-(gun|ability)" style/.test(match) && /data-pop="killedby"/.test(match), "match: no what-killed-them card");
-    // its crowd control column, and the third player (stunned and rooted far more) gets the check,
-    // naming the shop's answers by name
+    // its crowd control column; missing resist or stun answers are never a mistake (retired Dec 22)
     expect(count(match, /class="kb-cc"/g) >= 6 && /Stunned, asleep, tethered or rooted by enemy heroes/.test(match), "match: no crowd control column");
-    expect(/Stunned or rooted \d+ s, with no answer bought/.test(match) && /Answers: <span class="its">/.test(match), "match: the crowd control check is not on the page");
+    expect(!/Stunned or rooted \d+ s|resist only at|No (bullet|spirit) resist against/.test(match), "match: a retired resist or crowd control mistake is on the page");
     expect(/not available/.test((await page("#/match/1")).html), "match: a missing match shows no message");
     expect(/<ol class="objlog">/.test(match) && /class="nv/.test(match), "match: no objectives in order with heroes up");
     for(const [re, what] of [[/What decided it/, "turning point card"], [/Costliest mistakes/, "mistakes card"], [/class="mist/, "player mistakes"], [/class="turn"/, "turning point band on the souls graph"], [/<i class="sg-fight sg-t[01][^"]*" style="left:[\d.]+%;top:[\d.]+%;width:[\d.]+px;height:[\d.]+px" title="Fight at \d+:\d\d: /, "won fights on the souls graph"], [/Fights won/, "fights won"]])
@@ -735,7 +734,7 @@ try {
     // a death in a won fight never counts, souls or not
     expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 2 ? {...p, items: [{item_id: 2, game_time_s: 1700}]} : p)}, {itemCost: () => 1600}).players.find((x) => x.slot === 2).mistakes.some((m) => m.key === "unspent"), "analysis: a death in a won fight counts as unspent");
     expect(/15:50: [\d.,k]+ unspent/.test(mistakesCard(analyseMatch(buys(2), {itemCost: cost}), {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: unspent souls are not on the match page");
-    // what killed them (Valve's damage matrix, lethal damage) and the resist check: slot 3 dies at
+    // what killed them (Valve's damage matrix, lethal damage), and no resist mistake: slot 3 dies at
     // 11:40, 16:40, 21:40 and 26:40 to slot 8, mostly to guns
     {
 
@@ -765,28 +764,15 @@ try {
         const dmMatch = (dm, items = []) => ({...made, damage_matrix: dm, players: made.players.map((p) => p.player_slot === 3
             ? {...p, items, death_details: DT.map((t) => ({game_time_s: t, death_duration_s: 20, killer_player_slot: 8}))} : p)});
         const RCOST = {50: 1600, 51: 3200, 52: 6400, 60: 1600, 61: 800};
-        const ropts = {itemCost: (id) => RCOST[id] ?? null, answers: {gun: new Set([50, 51, 52]), ability: new Set([60, 61])}};
-        const res3 = (M, o = ropts) => analyseMatch(M, o).players.find((x) => x.slot === 3).mistakes.find((m) => m.key === "resist");
+        const ropts = {itemCost: (id) => RCOST[id] ?? null};
         const K = analyseMatch(dmMatch(dmOf()), ropts);
         const k3 = K.players.find((x) => x.slot === 3).killed;
         expect(K.killed && k3 && Math.abs(k3.shares.gun - 0.75) < 1e-9 && Math.abs(k3.shares.ability - 0.15) < 1e-9 && Math.abs(k3.shares.units - 0.1) < 1e-9,
             `killed by: groups and exact sources both read, or plain damage counted ${JSON.stringify(k3?.shares)}`);
         expect(k3.top?.hero_id === 8 && Math.abs(k3.top.share - 0.9) < 1e-9 && !k3.guess, "killed by: the top enemy hero or its share is wrong");
         expect(K.players.filter((x) => x.killed).length === 1 && !analyseMatch(made).killed, "killed by: shown for players with no lethal damage, or without a damage matrix");
-        const r = res3(dmMatch(dmOf()));
-        expect(r && r.kind === "gun" && r.n === 4 && r.bought === null && Math.abs(r.share - 1500 / 1800) < 1e-9 && r.sure === "maybe" && r.cost === null,
-            `resist: no bullet resist against guns not found ${JSON.stringify(r)}`);
-        expect(r.suggest.join() === "50,51" && r.top?.hero_id === 8, "resist: the suggested items are not the cheapest two up to tier 3");
-        expect(!res3(dmMatch(dmOf(), [{item_id: 50, game_time_s: 650}])), "resist: flagged though the resist came before the deaths");
-        expect(!res3(dmMatch(dmOf(), [{item_id: 51, game_time_s: 900}])), "resist: flagged after a single death before the item");
-        const lateR = res3(dmMatch(dmOf(), [{item_id: 52, game_time_s: 1100}]));
-        expect(lateR && lateR.n === 2 && lateR.bought === 1100 && lateR.title === "Bullet resist only at 18:20, after 2 deaths", `resist: a late resist item not read ${JSON.stringify(lateR?.title)}`);
-        expect(res3(dmMatch(dmOf(), [{item_id: 60, game_time_s: 650}]))?.kind === "gun", "resist: a spirit item counted against guns");
-        expect(!res3(dmMatch(dmOf({gun: 1000, ability: 900}))), "resist: flagged under 60% of one kind");
-        const ab = res3(dmMatch(dmOf({gun: 300, ability: 1500})));
-        expect(ab?.kind === "ability" && ab.suggest.join() === "61,60" && /No spirit resist/.test(ab.title), "resist: abilities that did the killing not found");
-        expect(!res3(dmMatch(dmOf()), {...ropts, answers: null}) && !res3(dmMatch(dmOf()), {...ropts, brawl: true}), "resist: judged without the resist items, or in street brawl");
-        expect(!res3({...dmMatch(dmOf()), players: dmMatch(dmOf()).players.map((p) => p.player_slot === 3 ? {...p, death_details: p.death_details.slice(0, 2)} : p)}), "resist: judged from two deaths");
+        // four deaths mostly to guns with no resist item: retired, so no mistake (lift came from the deaths)
+        expect(!K.players.find((x) => x.slot === 3).mistakes.some((m) => m.key === "resist" || m.key === "cc"), "resist: a retired resist mistake was made");
         // only exact sources: kinds from the class names, marked as a guess
         const ex = analyseMatch(dmMatch(dmOf({groups: false})), ropts).players.find((x) => x.slot === 3).killed;
         expect(ex.guess && Math.abs(ex.shares.gun - 0.75) < 1e-9, "killed by: exact sources not sorted by class name");
@@ -799,8 +785,6 @@ try {
         const LK = {H: (id) => ({name: "Hero " + id, icon: ""}), itemIcon: (id) => `[item ${id}]`};
         const kc = killedCard(K, LK, () => null);
         expect(/What killed them/.test(kc) && /class="kb-gun" style="width:75.0%"/.test(kc) && /<b>90%<\/b>/.test(kc) && killedCard(analyseMatch(made), LK, () => null) === "", "killed by: the card is wrong or drawn without data");
-        expect(/After 9:00, 83% of the enemy heroes' damage before your 4 deaths came from guns \(Hero 8 dealt 100% of the heroes' damage\)\./.test(mistakesCard(K, LK, () => null)) && /\[item 50\][^]*\[item 51\]/.test(mistakesCard(K, LK, () => null)),
-            "resist: the facts are not on the match page");
         // crowd control (stat_type 6, milliseconds by effect): slot 3 is stunned and rooted by slot 8
         // around each death; slows and silences don't count as held; teammates and units never count
         const ccDm = ({stun = 9000, root = 3000, others = 0, mate = 0, unit = 0, typeName = false} = {}) => {
@@ -822,8 +806,7 @@ try {
             ]};
 
         };
-        const copts = {itemCost: (id) => ({70: 1600, 71: 3200, 72: 6400})[id] ?? null, answers: {gun: new Set(), ability: new Set(), cc: new Set([70, 71, 72])}};
-        const cc3 = (M, o = copts) => analyseMatch(M, o).players.find((x) => x.slot === 3).mistakes.find((m) => m.key === "cc");
+        const copts = {itemCost: (id) => ({70: 1600, 71: 3200, 72: 6400})[id] ?? null};
         const C0 = analyseMatch(dmMatch(ccDm()), copts);
         const h3 = C0.players.find((x) => x.slot === 3).held;
         expect(C0.held && Math.abs(h3.held - 48) < 1e-9 && h3.kinds.slow === 200 && h3.kinds.silence === 200 && h3.top?.hero_id === 8 && h3.top.share === 1,
@@ -831,22 +814,10 @@ try {
         const H2 = analyseMatch(dmMatch(ccDm({mate: 9000, unit: 9000})), copts).players.find((x) => x.slot === 3).held;
         expect(Math.abs(H2.held - 48) < 1e-9 && !analyseMatch(made).held && !C0.players.find((x) => x.slot === 4).held.held, "held: a teammate's or a unit's crowd control counted, or shown without data");
         expect(Math.abs(analyseMatch(dmMatch(ccDm({typeName: true})), copts).players.find((x) => x.slot === 3).held.held - 48) < 1e-9, "held: crowd control written as a type name not read");
-        const c = cc3(dmMatch(ccDm()));
-        // by the last death (26:40, read at the 27:00 sample): 4 x 9 s stunned + 4 x 3 s rooted
-        expect(c && c.n === 4 && Math.abs(c.held - 48) < 1e-9 && c.lobby === 0 && c.at === 1600 && c.sure === "maybe" && c.cost === null && c.item === null && c.suggest.join() === "70,71,72" &&
-            c.title === "Stunned or rooted 48 s, with no answer bought", `cc: held with no answer not found ${JSON.stringify(c)}`);
-        expect(!cc3(dmMatch(ccDm({stun: 2000, root: 2000}))), "cc: flagged under 20 seconds");
-        expect(!cc3(dmMatch(ccDm({others: 6000}))), "cc: flagged though the whole lobby was held about as much");
-        expect(!cc3(dmMatch(ccDm(), [{item_id: 70, game_time_s: 650}])) && !cc3(dmMatch(ccDm(), [{item_id: 72, game_time_s: 900}])), "cc: flagged though the answer came before two deaths");
-        const lateC = cc3(dmMatch(ccDm(), [{item_id: 71, game_time_s: 1100}]));
-        expect(lateC && lateC.n === 2 && lateC.at === 1000 && Math.abs(lateC.held - 24) < 1e-9 && lateC.title === "Stunned or rooted 24 s before an answer at 18:20", `cc: a late answer not read ${JSON.stringify(lateC)}`);
-        expect(!cc3(dmMatch(ccDm()), {...copts, answers: {...copts.answers, cc: new Set()}}) && !cc3(dmMatch(ccDm()), {...copts, brawl: true}), "cc: judged without the answer items, or in street brawl");
-        expect(!cc3({...dmMatch(ccDm()), players: dmMatch(ccDm()).players.map((p) => p.player_slot === 3 ? {...p, death_details: p.death_details.slice(0, 2)} : p)}), "cc: judged from two deaths");
-        const mcC = mistakesCard(C0, LK, () => null);
-        expect(/By 26:40, the last of your 4 deaths after 9:00 counted, enemy heroes had kept you stunned or rooted for 48 s \(36 s stunned and 12 s rooted\); the lobby's median by then was 0 s\. Hero 8 did 100% of it\./.test(mcC) && /Answers: <span class="its"><span class="buy">\[item 70\]/.test(mcC),
-            "cc: the facts are not on the match page");
+        // held 48 s with no answer bought, far over the lobby: retired, so no mistake
+        expect(!C0.players.find((x) => x.slot === 3).mistakes.some((m) => m.key === "cc"), "cc: a retired crowd control mistake was made");
         const kcC = killedCard(C0, LK, () => null);
-        expect(/class="kb-row cc"/.test(kcC) && /title="stunned 36 s, rooted 12 s">48 s</.test(kcC) && /kb-cc none/.test(kcC) && !/kb-cc/.test(kc), "held: the card's column is wrong or drawn without data");
+        expect(/class="kb-row cc"/.test(kcC) && /title="stunned 36 s, rooted 12 s"><b>48 s<\/b><i class="kb-gauge"><i style="width:100.0%"><\/i><i class="kb-mid" style="left:0.0%"><\/i>/.test(kcC) && /<small><span class="kb-died">4 deaths<\/span><\/small>/.test(kcC) && /Lobby's median/.test(kcC) && /kb-cc none/.test(kcC) && !/kb-cc/.test(kc), "held: the card's column (seconds over a gauge with the lobby's median), the deaths count, or its absence without data is wrong");
         const {resistOf} = await import(pathToFileURL(path.join(site, "deadlock/core.js")));
         expect(resistOf({properties: {BulletResist: {value: "35"}, TechResist: {value: 10, usage_flags: "ConditionallyApplied"}}}).join() === "35,0" &&
             resistOf({properties: {X: {value: "-18", provided_property_type: "MODIFIER_VALUE_TECH_RESIST"}}}) === null &&
