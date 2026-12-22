@@ -323,8 +323,10 @@ export function openFight(app, b){
 
             const next = info.next;
             const colour = next.dimmed ? "at-cancelled" : "at-reprise";
-            let label = `${esc(next.name)} ${attackLabel(next)}`;
+            let label = esc(next.name);
 
+            if(next.dmg !== undefined)
+                label += ` ${attackLabel(next)}`;
             if(next.dimmed)
                 label = `${esc(next.name)} ${next.full} → ${attackLabel(next)} · Keep 1 Energy`;
             else if(next.dimmed === false)
@@ -332,7 +334,18 @@ export function openFight(app, b){
             else if(next.vent)
                 label += ` → ${next.vent.dmg} if you break its Block`;
 
-            extra = `<span class="at-followup ${colour}">Next · ${label}</span>`;
+            const when = info.ward ? "Next if you end now" : "Next";
+            extra = `<span class="at-followup ${colour}">${when} · ${label}</span>`;
+
+        }
+
+        if(info.ward){
+
+            const {block, need, guarded} = info.ward;
+
+            extra += guarded
+                ? `<span class="at-cancelled">Vulnerable prevented · Keep ${need} Block</span>`
+                : `<span class="at-reprise">Stop Vulnerable · Block ${block}/${need}</span>`;
 
         }
 
@@ -419,11 +432,20 @@ export function openFight(app, b){
         if(info.summon)
             parts.push(`Summons ${info.summon} helpers.`);
 
+        if(info.ward){
+
+            parts.push(`End with <b>${info.ward.need} Block</b> to stop Hex from adding Vulnerable. Weak still applies.`);
+            if(b.hero.powers.armor)
+                parts.push("Includes Block from Frozen Armor.");
+
+        }
+
         if(info.next){
 
             const next = info.next;
 
-            parts.push(`<br>If you end now, <b>${esc(next.name)}</b> hits for ${attackLabel(next)} before Block next turn.`);
+            const effect = next.dmg === undefined ? "comes next" : `hits for ${attackLabel(next)} before Block next turn`;
+            parts.push(`<br>If you end now, <b>${esc(next.name)}</b> ${effect}.`);
             if(next.dimmed !== undefined)
                 parts.push(`Leave at least 1 Energy unspent this turn to dim Full Moon from ${next.full} to ${next.dim} damage.`);
             if(next.vent)
@@ -1152,6 +1174,12 @@ export function openFight(app, b){
                 refreshPlate(e.who);
                 break;
 
+            case "ward":
+                fx.ring(at.x, at.y, 135, {colour: "#7ef0b4", width: 5, life: .35});
+                fx.text(at.x, at.y + 70, "Vulnerable blocked", {colour: "#7ef0b4", size: 28});
+                sound.block();
+                break;
+
             case "status": {
 
                 const st = shown[e.who]?.st;
@@ -1257,6 +1285,8 @@ export function openFight(app, b){
                 }
                 if(e.silence)
                     fx.ring(at.x, at.y, 160, {colour: e.silence === "hush" ? "#7ef0b4" : "#d9b8ff", width: 4, life: e.windup});
+                if(e.ward)
+                    fx.ring(at.x, at.y, 150, {colour: "#d9b8ff", width: 4, life: e.windup});
                 if(e.pressure)
                     fx.ring(at.x, at.y - 30, 42, {from: 4, colour: "#ffc065", width: 6, life: e.windup});
                 if(e.gather){
