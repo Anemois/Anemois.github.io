@@ -755,6 +755,13 @@ button.at-card {
     color:#ffb0ba;
 }
 
+/* Adjacent Pages can both be dying from Poison. */
+.at-intent.poison {
+    max-width:100%;
+    white-space:normal;
+    line-height:1.08;
+}
+
 .at-intent.elite, .at-intent.index, .at-intent.silence, .at-intent:has(.at-followup) {
     flex-direction:column;
     gap:0;
@@ -967,15 +974,20 @@ button.at-card {
     text-wrap:balance;
 }
 
-/* A full row of Torn Pages leaves no room below their intent for both lines. */
-.at-choice.page:has(.flash:not([hidden])) {
-    bottom:calc(100% + 4cqw);
+/* Leave room for a two-line Lethal Poison intent above a crowded Page. */
+.at-choice.page:has(.cast:not([hidden])) {
+    bottom:calc(100% + 5cqw);
     /* The labels now sit outside the Page's normal target area. */
     pointer-events:auto;
 }
 
-.at-choice.page:has(.flash:not([hidden])) .at-option {
+.at-choice.page:has(.cast:not([hidden])) .at-option {
     font-size:.95cqw;
+}
+
+.at-option.bloom {
+    color:#a9f3ce;
+    box-shadow:inset 0 0 0 .08cqw #62b58e;
 }
 
 .at-option.flash {

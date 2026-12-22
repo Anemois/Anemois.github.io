@@ -212,8 +212,9 @@ export function openFight(app, b){
                 style="left:${(spot.x - spot.w / 2) / DW * 100}%;top:${(spot.y - spot.h) / DH * 100}%;width:${spot.w / DW * 100}%;height:${spot.h / DH * 100}%">
                 ${intent(foe)}
                 <span class="at-choice ${foe.id === "page" ? "page" : ""}" hidden>
-                    <span class="at-option"></span>
-                    <span class="at-option flash"></span>
+                    <span class="at-option cast bloom" hidden></span>
+                    <span class="at-option end"></span>
+                    <span class="at-option cast flash" hidden></span>
                 </span>
                 <div class="at-plate">${foePlate(foe)}</div>
             </div>`;
@@ -344,7 +345,7 @@ export function openFight(app, b){
 
         }
 
-        return `<div class="at-intent ${attack ? "attack" : ""} ${foe.elite || info.warning ? "elite" : ""} ${info.index ? "index" : info.silence ? "silence" : ""}" data-tip="${esc(tip)}">
+        return `<div class="at-intent ${attack ? "attack" : ""} ${foe.elite || info.warning ? "elite" : ""} ${info.lethal ? "poison" : info.index ? "index" : info.silence ? "silence" : ""}" data-tip="${esc(tip)}">
             ${info.lethal ? "" : `<span>${damage}${icons}</span>`}${extra}
         </div>`;
 
@@ -511,13 +512,13 @@ export function openFight(app, b){
             label = loss ? `Win · −${loss} HP` : "You win";
 
         const flash = el.classList.contains("flash");
-        const compare = flash || result.flash;
+        const compare = flash || result.flash || result.poison !== undefined;
 
         if(compare){
 
             if(result.hp && !result.won)
                 label = `${result.hp} HP left`;
-            label = `End · ${label}`;
+            label = result.finisher ? "You win now" : `End · ${label}`;
             if(flash)
                 label = `Q · ${result.damage} total damage\n${result.finisher ? "You win" : label}`;
 
@@ -556,17 +557,37 @@ export function openFight(app, b){
             const foe = B.foeByKey(b, Number(el.dataset.key));
             const ok = foe && armed && (!skill || skill.valid(foe));
 
-            const result = ok ? B.aimOutlook(b, next => applyAction(next, armed, foe.key)) : null;
             const choice = el.querySelector(".at-choice");
 
             el.classList.toggle("targetable", Boolean(ok));
-            choice.hidden = !result;
-            if(result){
+            if(!ok){
 
-                showOutlook(choice.firstElementChild, result);
-                showOutlook(choice.lastElementChild, result.flash);
+                choice.hidden = true;
+                continue;
 
             }
+
+            const result = skill ? B.skillOutlook(b, skill, foe.key)
+                : B.aimOutlook(b, next => applyAction(next, armed, foe.key));
+
+            choice.hidden = !result;
+            if(!result)
+                continue;
+
+            const bloom = choice.querySelector(".bloom");
+
+            bloom.hidden = result.poison === undefined;
+            if(!bloom.hidden){
+
+                const hit = result.damage ? `${result.damage} damage` : "Blocked";
+                const left = result.poison === null ? "Defeated" : `${result.poison} Poison left`;
+
+                setLabel(bloom, `Q · ${hit}\n${left}`);
+
+            }
+
+            showOutlook(choice.querySelector(".end"), result);
+            showOutlook(choice.querySelector(".flash"), result.flash);
 
         }
 
@@ -1088,6 +1109,14 @@ export function openFight(app, b){
 
             case "death": {
 
+                // A warden's helpers flee without taking a final hit.
+                if(e.fled){
+
+                    shown[e.who].hp = 0;
+                    refreshGauge();
+
+                }
+
                 scene.die(e.who);
                 fx.shatter(at.x, at.y, 40, FOES[b.foes.find(f => f.key === e.who).id].colour, {big: Boolean(e.boss)});
                 sound.death();
@@ -1221,21 +1250,35 @@ export function openFight(app, b){
     const rand = r => (Math.random() - 0.5) * r;
 
 
-    function refreshPlate(key){
+    // The rules have dealt the next hand by the time attacks land.
+    // Follow visible resources only once the player's queued actions finish.
+    function refreshGauge(){
 
-        if(key === "hero"){
+        if(!shown.defending)
+            return;
 
-            renderHero();
-            // Keep the last committed gauge until the hand clears.
-            // The rules have dealt the next hand by the time attacks land.
-            if(shown.defending && shown.skill.id === "crash" && shown.skill.value !== shown.hero.block){
+        const skill = shown.skill;
+        let value = skill.value;
 
-                shown.skill.value = shown.hero.block;
-                renderSkill(shown.skill);
+        if(skill.id === "crash")
+            value = shown.hero.block;
+        else if(skill.id === "bloom")
+            value = B.bloomGauge(b.foes.map(foe => shown[foe.key]));
 
-            }
+        if(value !== skill.value){
+
+            skill.value = value;
+            renderSkill(skill);
 
         }
+
+    }
+
+
+    function refreshPlate(key){
+
+        if(key === "hero")
+            renderHero();
         else{
 
             const el = ui.foes.querySelector(`[data-key="${key}"] .at-plate`);
@@ -1246,6 +1289,8 @@ export function openFight(app, b){
 
         }
 
+        refreshGauge();
+
     }
 
 
@@ -1253,7 +1298,8 @@ export function openFight(app, b){
 
         const foe = b.foes.find(f => f.key === key);
 
-        shown[key] = {hp: foe.hp, block: foe.block, st: {...foe.st}};
+        // Rose Garden applies at the next deal, after the summon appears.
+        shown[key] = {hp: foe.maxHp, block: 0, st: {}};
 
     }
 

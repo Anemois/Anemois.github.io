@@ -699,6 +699,21 @@ function runOp(b, op, target, bonus){
 const bloomCost = poison => Math.ceil(poison / 2);
 
 
+// Both the live battle and the plates during playback use the strongest
+// living stack. A summon may not have appeared on screen yet.
+export function bloomGauge(foes){
+
+    let value = 0;
+
+    for(const foe of foes)
+        if(foe?.hp > 0 && foe.st.poison > value)
+            value = foe.st.poison;
+
+    return value;
+
+}
+
+
 // where the heroine's Skill stands: its gauge, and whether it can go now
 export function skillState(b){
 
@@ -711,7 +726,8 @@ export function skillState(b){
 
     if(skill.id === "bloom"){
 
-        value = Math.max(0, ...alive(b).map(f => f.st.poison ?? 0));
+        value = bloomGauge(b.foes);
+        note = "The gauge shows the highest Poison among living enemies.";
         target = !h.powers.overgrowth;
         valid = foe => (foe.st.poison ?? 0) >= skill.need;
 
@@ -745,25 +761,32 @@ export function skillState(b){
 
 
 // Measure the cast before Poison, enemy attacks and the next turn change
-// the gauge again. When aiming, each foe already has its own forecast.
-export function skillOutlook(b, skill = skillState(b)){
+// the gauge again. Don't guess a target when the player needs to aim.
+export function skillOutlook(b, skill = skillState(b), key = skill.aim ? null : skill.key){
 
-    if(!skill.ready || skill.aim)
+    if(!skill.ready || (skill.target && key == null))
         return null;
 
-    let damage, gauge, finisher;
+    let damage, gauge, finisher, poison;
     const result = turnOutlook(b, next => {
 
-        if(!useSkill(next, skill.key))
+        if(!useSkill(next, key))
             return false;
 
         damage = next.stats.dealt - b.stats.dealt;
         gauge = skillState(next).value;
         finisher = next.phase === "won";
 
+        // Another foe can supply the gauge after Bloom spends this stack.
+        if(skill.aim && skill.id === "bloom")
+            poison = foeByKey(next, key)?.st.poison ?? null;
+
         return true;
 
     });
+
+    if(poison !== undefined)
+        result.poison = poison;
 
     return result && {...result, damage, gauge, finisher};
 

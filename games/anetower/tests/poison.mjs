@@ -55,6 +55,108 @@ test("Bloom auto-casts on the only eligible foe, then waits for aim unless Overg
 });
 
 
+function poisonedTwins(){
+
+    const run = R.newRun("veria", 7919, 3);
+
+    run.room = {foes: ["twinA", "twinB"], seed: 4};
+    run.deck[0].id = "mist";
+    run.deck[0].up = true;
+    run.deck[1].id = "bramble";
+
+    const b = B.createBattle(R.battleSetup(run));
+
+    for(const id of ["mist", "bramble", "kiss"])
+        assert.ok(B.play(b, b.hand.find(c => c.id === id).uid, b.foes[0].key));
+
+    return b;
+
+}
+
+
+test("aimed Bloom separates the target's remaining Poison from the strongest stack", () => {
+
+    const b = poisonedTwins();
+    const before = structuredClone(b);
+    const skill = B.skillState(b);
+
+    assert.equal(B.skillOutlook(b), null);
+    assert.equal(B.skillOutlook(b, skill, 99), null);
+    for(const [foe, damage, poison, gauge] of [[b.foes[0], 33, 5, 6], [b.foes[1], 18, 3, 11]]){
+
+        const plan = B.skillOutlook(b, skill, foe.key);
+        const actual = structuredClone(b);
+
+        assert.deepEqual([plan.damage, plan.poison, plan.gauge, plan.hp], [damage, poison, gauge, 56]);
+        assert.ok(B.useSkill(actual, foe.key));
+        assert.equal(B.foeByKey(actual, foe.key).st.poison, plan.poison);
+        assert.equal(B.skillState(actual).value, plan.gauge);
+        B.endTurn(actual);
+        assert.equal(actual.hero.hp, plan.hp);
+        assert.equal(B.skillState(actual).value, gauge - 1);
+
+    }
+    assert.deepEqual(b, before);
+
+});
+
+
+test("aimed Bloom respects Block, Lotus and damage capped by remaining HP", () => {
+
+    const b = poisonedTwins();
+    const foe = b.foes[0];
+    const aim = () => B.skillOutlook(b, B.skillState(b), foe.key);
+
+    foe.block = 40;
+    assert.equal(aim().damage, 0);
+    assert.equal(aim().poison, 5);
+    b.hero.powers.lotus = 1;
+    assert.equal(aim().poison, 11);
+    foe.block = 0;
+    foe.hp = 12;
+    assert.equal(aim().damage, 12);
+    assert.equal(aim().poison, null);
+    assert.equal(aim().gauge, 6);
+
+});
+
+
+test("a lethal Poison tick hands the gauge to the next living foe before it attacks", () => {
+
+    const b = poisonedTwins();
+    const [lumi, nyx] = b.foes;
+
+    lumi.hp = 10;
+    const shown = structuredClone(b.foes);
+    const values = [];
+    const playback = createPlayback(e => {
+
+        const foe = shown.find(f => f.key === e.who);
+
+        if(e.type === "hit" && foe)
+            foe.hp -= e.amount;
+        else if(e.type === "status" && e.status === "poison")
+            foe.st.poison = e.value;
+        else if(e.type !== "act")
+            return;
+
+        values.push([e.type, e.who, B.bloomGauge(shown)]);
+
+    });
+
+    B.takeEvents(b);
+    B.endTurn(b);
+    playback.enqueue(B.takeEvents(b));
+    playback.advance(10);
+    assert.deepEqual(values, [
+        ["hit", lumi.key, 6], ["hit", nyx.key, 6],
+        ["status", nyx.key, 5], ["act", nyx.key, 5]
+    ]);
+    assert.equal(B.skillState(b).value, 5);
+
+});
+
+
 test("a Poison win after Bloom still needs an end turn", () => {
 
     const b = fight("oni");
