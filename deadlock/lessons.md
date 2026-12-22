@@ -52,7 +52,14 @@ or turns out wrong.
 13. (Dec 21) "i do think that the style is a bit "too much" like deadlock labs, i like how it looks,
    but its bordering on copy, I want you to take the style and stuff as insperation, and go crazy, i
    give you full creative freedom, i will only touch up on broken things". Since hour 20: an Art Deco
-   look of its own (brass, ivory, serif titles with a double rule and diamond).
+   look of its own (brass, ivory, serif titles with a double rule and diamond). Since Dec 22 (18:46 Taipei): the
+   noir look (black, smoke greys, silver, one stamp red, typewriter titles, blind-slat light, film grain).
+14. (Dec 22) "change the websites style and color scheme and feel entirely new as the next major update, kinda
+   like Noir theme, cool detectivey feel", "a strategy board tab, where you can move charactes around a map",
+   on the match page "a timeline when clicked will show each players position and map state, and you can also
+   do the strategy board things there on the spot", "i dont want AI summeries of the build, rather i want you to
+   grab the build id and builds from pro or eternus players that have high win rate". Plan in NOTES.md (top).
+   Strategy board built Dec 22 (19:46 Taipei run): see "Strategy board" below.
 
 ## What they need (the standing requirements)
 
@@ -144,6 +151,8 @@ What each screen shows, so the player page can be checked against it:
 | "Died in a lost fight" was the most common costed mistake (odds 3.06 against the death count) and advised taking fights only with the numbers. | Kept because it beat the death count, without asking which fights carried it. Split by where they came, all of it was fights lost while behind at the team's own structures as they fell (11.6); fights lost out on the map, the ones a player chooses, said nothing (1.09; not behind 0.59). | Retired (Dec 22); the deaths stay in `P.fightsLost` for the study. A death rule must also hold where the player had a choice, not only where the game was already being lost. The death map counts deaths as an objective fell per team, as a fact. |
 | "Away from a fight your team lost" (2.66 against the death count, the second strongest rule) said each hero should have been there. | The death count was the wrong control: away needs the team to lose fights, and losing teams lose more. Each lost fight is a chance to be away. | Retired (Dec 22). `study.mjs` adds a "+fights" column (deaths x the team's fights lost after the lane): away 0.55 / 0.82 on the two sets, and away from fights out on the map while not behind 0.49 / 0.64 (winners marked more). A rule about a team event is held at the number of such events, not only the player's deaths. |
 | A late farm-time rule looked solid in a side script (1.49 / 1.73 against the death count) and failed on one set once built into the analysis (0.95 / 1.36). | The script counted deaths, respawns and leavers its own way; odds moved by 0.5 with that alone. | Judge a candidate only inside analysis.js through `study.mjs`, on both sets; a side script is for finding candidates, never for keeping one. Not shipped (Dec 22). |
+| The winning builds' "?" opened the item-times text. | caveats.js had two popups under the key `builds`; in an object the second silently replaces the first. | The winning builds' popup is `wbuilds`; smoke fails on any popup key written twice. |
+| "Little damage on objectives" passed against the death count on every set (1.13 / 1.37 / 1.19) and its narrowest form looked strong (bottom 10% with souls on par: 4.99 / 3.06 / 1.96). | Objective damage is close to the result: the winners' team median was the higher in 353 of 360 real matches, so a bar against typical players is mostly a bar the losing team falls under. Where the player's team out-pushed the other, only winners were marked; where it didn't, only losers. | Retired (Dec 22); found cases stay in `P.objLow`. Before trusting a rule, ask whether its condition is close to the result at the team level, and split by it: a rule that marks only one side within each split says nothing about the player. A third held-out set (C) now exists; lane and unspent fail on it. |
 
 ## Dec 20 round: checked against the screenshots
 
@@ -191,9 +200,8 @@ Objectives card lists each objective with the heroes up on each side when it fel
 it" notes a Mid Boss the other team let go without a fight while not outnumbered. Only the Mid Boss and the base count for dying while an objective fell (Dec 22: Guardian and Walker deaths said nothing beyond the death count on two sets). A death where the player
 already held the souls for their next item is flagged as "Died with an item's souls unspent" (no soul cost;
 the estimate only errs low). Late big items are no longer a mistake (Dec 22: the baseline mixes build orders), nor missing resist or stun answers (Dec 22: no signal once the death count is held equal). A lead "not used" must be 4k and
-5% of the trailing team's souls, since the game's comeback bonus works in percent. "Little damage on
-objectives" needs both the teammates (they did push) and typical players of the hero (it isn't a hero
-that rarely hits structures) to show it. Where the match's paths carry Valve's combat_type, a "Time from 10:00" card (with a "From 20:00, alive" stretch, Dec 22) shows
+5% of the trailing team's souls, since the game's comeback bonus works in percent. Little damage on objectives is no longer marked (Dec 22: a
+team's objective damage is close to the result, so the rule read which team won). Where the match's paths carry Valve's combat_type, a "Time from 10:00" card (with a "From 20:00, alive" stretch, Dec 22) shows
 each player's time on troopers and structures, camps, hero fights, out of combat and dead, with the
 lobby's median farm share as a tick, and a "Farmed less than your team" mistake says whether the time
 was short or the time was there and the pace was low. A Rejuvenator after which the claiming team took no structure in its 3 minutes is noted under "What decided it" (never Sure: the Urn and Rift aren't in the data), and each Rejuvenator shows as a band on the souls graph on its team's side. Being away from a fight the team lost is no longer marked (Dec 22: held at the number of fights the team lost, 0.67 pooled; away from fights out on the map while not behind marked winners more); "What decided it" still counts the heroes away from fights lost short. "Where heroes died" puts every death where the data says it happened, over the ground the heroes walked in that match (no map picture or guessed coordinates: the shape comes from the paths), turned so each team's base is at its own end; it counts deaths, deaths alone and deaths on the enemy's half per team for the whole game or one stretch (to 9:00, 9:00 to 20:00, 20:00 on), and makes no judgement on them, because a team that is ahead is meant to play on the enemy's side. Picks on the enemy's half while behind are no longer marked (Dec 22: picks on the team's own half while behind marked losers more, so the sign was being behind). Deaths in lost fights are no longer marked either (Dec 22: their signal was all fights lost at the team's own structures while behind; fights out on the map said nothing); the death map counts, per team, deaths as an objective fell.
@@ -202,6 +210,28 @@ The Overview's "Lanes at 9:00" card (hour 21) lists each lane's heroes with soul
 Valve's possible count, denies and deaths at 9:00, so the lane opponents are each number's baseline,
 and each hero's first tier 3 item against its usual time at the match's rank; the side that reached
 tier 3 30 s or more sooner is named. No verdict there: the Mistakes tab judges lanes.
+
+## Strategy board (Dec 22)
+
+`#/board` (Board in the sidebar) and the match page's Board tab, both from `board.js`. The map is no picture and
+no hand-placed points: `mapdata.js` is built by `dev/deadlock/mapbuild.mjs` from 360 real ranked matches' paths
+(the walked ground; each team's spawn; each structure where the heroes hitting it stood as it fell, 22 to 95
+matches each; the Mid Boss the same way from 451 kills). Team 0 is at the bottom, as on the death map. Tools:
+move, pen, arrow, pin, erase (by distance, so thin lines are easy to hit), undo, clear, four inks (silver, stamp
+red, the two teams); the free board keeps heroes, places and ink in localStorage. The match board: a scrubber
+(`?t=` opens a moment) with kills and structures marked under it, play at 12x, jump to the previous or next kill
+or structure; each hero at their path position that second, the dead greyed at the spot they fell with their
+respawn seconds and drawn under the living, fallen structures crossed out, kills and heroes alive per team, Mid
+Boss kills so far. A hero whose path can't be lined up with their deaths gets "No position", never a guessed spot.
+"To strategy board" carries the moment and its ink to `#/board`. Rebuild the map after a map change. Ink drawn on a match board is kept for that match (the newest 20 matches).
+
+## Builds (Dec 22)
+
+No written build summaries. The hero page, the player page's Builds tab and the Pro page show real in-game builds by
+build id (`/v1/analytics/hero-build-stats` for the games, `/v1/builds` for the build), from Eternus players and the
+pros this site follows, only those that won more than they lost, ranked by the low end of the win rate's 95% range.
+Each shows its categories of items and its own skill order (`details.ability_order`). The Pro page lists its group's
+builds over every hero, or one hero's with `?hero=`. Each build names its author: the pros by the name this site knows them by, everyone else by their Steam name with their current rank badge. The builds' own descriptions stay out (the real ones are stream links and jokes).
 
 ## Checklist before handing over
 

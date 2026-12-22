@@ -536,3 +536,46 @@ on its own separates nothing (out share 0.6+: 1.06 / 1.07 vs deaths).
 
 Used for display: the Time tab can show the time alive from 20:00 (`?tu=late`), a fact with the lobby's median
 farming share as its baseline, no verdict.
+
+## Little objective damage, split, and a third set (2026-12-22, run at 09:46 UTC)
+
+Set C: `/mnt/project-files/deadlock-auto/study-2026-12-22c`, 120 more ranked matches (40 per band, the 3 days
+before, none shared with A or B; `fetch-study.mjs --skip A --skip B`), typical-player metrics copied from A.
+
+objdmg sub-cases, odds vs deaths, A / B / C (from `study.mjs --split`; fields on the found case: `soulsShare`
+net worth against the teammates' median, `pct` against typical players, `matesVsEnemy` the teammates' median
+objective damage against the other team's, `heroPush` the hero's typical against every hero's):
+
+| sub-case | A | B | C |
+| --- | --- | --- | --- |
+| all | 1.13 | 1.37 | 1.19 |
+| bottom 10% of typical players | 2.59 | 1.81 | 1.63 |
+| 10 to 20% | 0.56 | 1.06 | 0.90 |
+| souls on par with teammates (0.9+) | 1.50 | 2.28 | 1.74 |
+| souls below teammates | 0.32 | 0.61 | 0.38 |
+| bottom 10% and souls on par | 4.99 | 3.06 | 1.96 |
+| a pushing kind of hero (`heroPush` 1+) | 1.06 | 1.23 | 0.89 |
+| the team out-pushed the other | only winners marked (27 / 29 / 26, no losers) | | |
+| the team was out-pushed | only losers marked (39 / 41 / 40, no winners) | | |
+
+Why it was retired rather than narrowed: at the team level objective damage is the result. In 353 of 360
+matches the winners' median objective damage was the higher; per minute the winners' team median ran 211 to
+394 (10th to 90th percentile) and the losers' 58 to 179, so the two barely overlap. Any bar against typical
+players of the hero ("bottom 20%") is mostly a bar the losing team falls under. A "+push" odds column (deaths x
+whether the team out-pushed the other) was added to study.mjs, but its strata are almost pure (7 of 360 teams
+lost while out-pushing), so its numbers swing wildly (farm 6.59 / 1.04 / 23.66) and it can't serve as a test.
+Even the narrowest sub-case (bottom 10%, souls on par) can't be told apart from the losing team pushing less.
+Acted on: objdmg no longer a mistake; found cases stay in `P.objLow` for study.mjs. Popup `mistakes` says why.
+
+Third-set check of the rules still marked (odds vs deaths / +state / +fights on C; pooled over A+B+C vs deaths):
+
+| rule | C | pooled |
+| --- | --- | --- |
+| dead-objective | 4.42 / 4.29 / 3.24 | 5.27 |
+| farm | 1.54 / 1.43 / 1.80 | 1.62 |
+| lane | 0.99 / 0.94 / 0.86 | 1.17 |
+| unspent | 0.80 / 0.80 / 0.44 | 1.16 |
+
+Lane and unspent fail on C. Not acted on this run (the popup now says they are the softer signs); next: split
+them the same way before deciding. Lane carries real souls (a fact at 9:00), so it may move to a fact rather
+than a mistake; unspent has no soul cost.

@@ -1,20 +1,26 @@
-/* Deadlock pages: an Art Deco look of their own, after the game's 1920s city. Ink-dark panels,
-   brass and ivory for structure (headings, links, rules, corner marks), high-contrast serif
-   headings over a double rule with a brass diamond, and a condensed face kept for labels, tabs
-   and numbers so dense rows stay narrow. Colours that carry meaning stay the game's own: the
-   shop's slots (weapon orange, vitality green, spirit purple) and the two teams (Hidden King
-   amber, Archmother blue). The site's topbar stays as it is on every page. */
+/* Deadlock pages: a noir look, the city after dark seen as a detective's case files. Near-black
+   rooms and smoke greys, paper-white type, hard light through venetian blinds, a fine film grain,
+   and one stamp red used sparingly (the open page, the case marks). Titles in an old print serif,
+   labels and card titles in a typewriter face, numbers in the condensed face so dense rows stay
+   narrow. The only colour that carries meaning is the data's: the shop's slots (weapon orange,
+   vitality green, spirit purple) and the two teams (Hidden King amber, Archmother blue), so it
+   stands out against the monochrome. The site's topbar stays as it is on every page. */
 
 .dl-body {
 
-    --bg:#09090b;
-    --panel:#111114;
-    --panel2:#17171b;
-    --line:#29282b;
-    --text:#ece6d8;
-    --dim:#9a948a;
-    --accent:#d6b878;
-    --accent2:#f0e1ba;
+    --bg:#07080a;
+    --panel:#0e0f11;
+    --panel2:#16181b;
+    --line:#26292e;
+    --text:#e3e4e6;
+    --dim:#8e939b;
+    /* structure is silver on black; --accent-rgb lets tints follow: rgba(var(--accent-rgb), 0.2) */
+    --accent:#c9ccd1;
+    --accent-rgb:201, 204, 209;
+    --accent2:#f4f5f6;
+    /* the stamp: kept for a few marks only, so it still reads as a mark */
+    --stamp:#c8372d;
+    --stamp-rgb:200, 55, 45;
     --up:#62d394;
     --down:#ee6b5b;
     --t0:#e9a540;
@@ -23,15 +29,45 @@
     --vitality:#74c95c;
     --spirit:#b583ea;
     --display:"Oswald", "Bebas Neue", "Barlow Condensed", "Roboto Condensed", "Arial Narrow", Impact, sans-serif;
-    /* the headings' face: a Didone serif where the system has one, else Georgia */
-    --serif:"Didot", "Bodoni 72", "Bodoni MT", "Libre Bodoni", "Playfair Display", Georgia, "Times New Roman", serif;
-    --brass:rgba(214, 184, 120, 0.35);
+    /* titles: an old print serif */
+    --serif:"Baskerville", "Libre Baskerville", "Baskerville Old Face", "Big Caslon", Georgia, "Times New Roman", serif;
+    /* the typewriter: card titles, case marks, ids and dates */
+    --mono:"Courier Prime", "American Typewriter", "Courier New", Courier, "Nimbus Mono PS", "Liberation Mono", monospace;
+    --brass:rgba(var(--accent-rgb), 0.28);
 
-    background:
-        radial-gradient(1200px 500px at 70% -10%, rgba(214, 184, 120, 0.10), transparent 70%),
-        var(--bg);
-
+    background:var(--bg);
     color:var(--text);
+
+}
+
+
+/* the room's light: a lamp glow up right, cut into slats by blinds, behind every panel */
+.dl-body::before {
+
+    content:"";
+    position:fixed;
+    inset:0;
+    z-index:-1;
+    pointer-events:none;
+    background:
+        repeating-linear-gradient(-24deg, rgba(255, 255, 255, 0.045) 0 34px, transparent 34px 74px),
+        radial-gradient(900px 620px at 88% -6%, rgba(255, 255, 255, 0.07), transparent 72%);
+    -webkit-mask-image:radial-gradient(1100px 760px at 88% -6%, #000 20%, transparent 78%);
+    mask-image:radial-gradient(1100px 760px at 88% -6%, #000 20%, transparent 78%);
+
+}
+
+
+/* film grain over everything, faint enough to leave text alone */
+.dl-body::after {
+
+    content:"";
+    position:fixed;
+    inset:0;
+    z-index:50;
+    pointer-events:none;
+    opacity:0.05;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
 
 }
 
@@ -150,7 +186,7 @@
 .dl-side nav a.on {
 
     border-left-color:var(--accent);
-    background:linear-gradient(90deg, rgba(214, 184, 120, 0.16), transparent);
+    background:linear-gradient(90deg, rgba(var(--accent-rgb), 0.16), transparent);
     color:var(--accent2);
 
 }
@@ -429,7 +465,7 @@ p.small {
     margin-bottom:10px;
     border:1px solid var(--line);
     background:
-        linear-gradient(120deg, rgba(214, 184, 120, 0.18), transparent 55%),
+        linear-gradient(120deg, rgba(var(--accent-rgb), 0.18), transparent 55%),
         repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.015) 0 2px, transparent 2px 9px),
         var(--panel);
     clip-path:polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
@@ -533,7 +569,7 @@ p.small {
     flex:1;
     min-width:0;
     padding:11px 14px;
-    background:#0e0d0b;
+    background:#0c0c0d;
     color:var(--text);
     border:1px solid var(--line);
     border-right:none;
@@ -554,7 +590,7 @@ p.small {
     padding:0 20px;
     border:none;
     background:var(--accent);
-    color:#1b1006;
+    color:#0c0d0f;
     font-family:var(--display);
     text-transform:uppercase;
     font-weight:700;
@@ -610,7 +646,7 @@ p.small {
 .dl-tabs a.on {
 
     background:var(--accent);
-    color:#1b1006 !important;
+    color:#0c0d0f !important;
 
 }
 
@@ -701,7 +737,7 @@ h4 .help {
     margin:-16px -18px 14px;
     padding:12px 18px;
     border-bottom:1px solid var(--line);
-    background:linear-gradient(90deg, rgba(214, 184, 120, 0.10), transparent 60%);
+    background:linear-gradient(90deg, rgba(var(--accent-rgb), 0.10), transparent 60%);
 
 }
 
@@ -920,7 +956,7 @@ h4 .help {
     margin:6px 0;
     padding-left:18px;
     line-height:1.5;
-    color:#d5ccbd;
+    color:#c5c8cd;
 
 }
 
@@ -1015,7 +1051,7 @@ h4 .help {
 
 .dl-tbl tr.on {
 
-    background:rgba(214, 184, 120, 0.12);
+    background:rgba(var(--accent-rgb), 0.12);
 
 }
 
@@ -1029,7 +1065,7 @@ h4 .help {
 
 .dl-tbl tr.click:hover {
 
-    background:rgba(214, 184, 120, 0.07);
+    background:rgba(var(--accent-rgb), 0.07);
 
 }
 
@@ -1088,7 +1124,7 @@ h4 .help {
 
 .kda {
 
-    color:#cfc6b6;
+    color:#bec2c7;
 
 }
 
@@ -1115,7 +1151,7 @@ h4 .help {
     width:70px;
     height:6px;
     margin-right:8px;
-    background:#25211b;
+    background:#1e2022;
     vertical-align:middle;
 
 }
@@ -1206,7 +1242,7 @@ h4 .help {
     line-height:0;
     padding:2px;
     border-radius:4px;
-    background:#221e18;
+    background:#1b1d1f;
     border-bottom:2px solid var(--line);
 
 }
@@ -1272,7 +1308,7 @@ h4 .help {
    own colour so the scale still reads at a glance. */
 .tier {
 
-    --tc:#9b8f80;
+    --tc:#868c95;
     display:inline-block;
     min-width:30px;
     padding:1px 7px 2px;
@@ -1282,9 +1318,9 @@ h4 .help {
     line-height:1.2;
     text-align:center;
     color:var(--tc);
-    background:linear-gradient(180deg, color-mix(in srgb, var(--tc) 24%, #0c0b0a), #0c0b0a 75%);
+    background:linear-gradient(180deg, color-mix(in srgb, var(--tc) 24%, #0a0b0c), #0a0b0c 75%);
     border:1px solid var(--tc);
-    box-shadow:inset 0 0 0 2px #0c0b0a, inset 0 0 0 3px color-mix(in srgb, var(--tc) 40%, transparent);
+    box-shadow:inset 0 0 0 2px #0a0b0c, inset 0 0 0 3px color-mix(in srgb, var(--tc) 40%, transparent);
 
 }
 
@@ -1319,7 +1355,7 @@ h4 .help {
 
 .tier-c {
 
-    --tc:#b3a796;
+    --tc:#9ea3ab;
 
 }
 
@@ -1387,7 +1423,7 @@ h1 .tier {
     display:flex;
     flex-direction:column;
     width:92px;
-    background:#0e0d0b;
+    background:#0c0c0d;
     border:1px solid var(--line);
     color:var(--text) !important;
     text-decoration:none !important;
@@ -1605,7 +1641,7 @@ h1 .tier {
     min-height:200px;
     margin-bottom:14px;
     padding:20px 24px;
-    background:linear-gradient(110deg, var(--panel) 40%, rgba(214, 184, 120, 0.14));
+    background:linear-gradient(110deg, var(--panel) 40%, rgba(var(--accent-rgb), 0.14));
     border:1px solid var(--line);
     overflow:hidden;
 
@@ -1636,7 +1672,7 @@ h1 .tier {
 
     margin:8px 0 0;
     max-width:620px;
-    color:#d5ccbd;
+    color:#c5c8cd;
     line-height:1.45;
 
 }
@@ -1788,7 +1824,7 @@ h1 .tier {
 
     padding:1px 6px;
     background:var(--accent);
-    color:#1b1006;
+    color:#0c0d0f;
     font-family:Arial, sans-serif;
     font-weight:bold;
 
@@ -1861,7 +1897,7 @@ h1 .tier {
 
     padding:0 4px;
     background:var(--accent);
-    color:#1b1006;
+    color:#0c0d0f;
     font-style:normal;
     font-size:9px;
     font-weight:bold;
@@ -2040,7 +2076,7 @@ h4.sub {
     display:grid;
     place-items:center;
     height:26px;
-    background:#1f1b16;
+    background:#191a1c;
     font-size:12px;
     font-weight:bold;
 
@@ -2058,7 +2094,7 @@ h4.sub {
 .cell.up {
 
     background:var(--accent);
-    color:#1b1006;
+    color:#0c0d0f;
 
 }
 
@@ -2222,7 +2258,7 @@ aside .mlist small {
     padding:1px 7px;
     border:1px solid var(--line);
     border-radius:10px;
-    background:#221e18;
+    background:#1b1d1f;
     color:var(--dim);
     font-size:11px;
     vertical-align:middle;
@@ -2249,7 +2285,7 @@ button.tag:hover {
 
 .tag-lane {
 
-    color:#c9c09a;
+    color:#acb1b7;
 
 }
 
@@ -2257,7 +2293,7 @@ button.tag:hover {
 .tag-late {
 
     color:#f0c070;
-    border-color:#5a4520;
+    border-color:#393c41;
 
 }
 
@@ -2373,7 +2409,7 @@ button.tag:hover {
 
 .mrow:hover {
 
-    background:#24201a;
+    background:#1d1f21;
     border-left-color:var(--accent);
 
 }
@@ -2841,7 +2877,7 @@ svg.souls .ln {
 svg.souls .zero,
 svg.souls .grid {
 
-    stroke:rgba(214, 184, 120, 0.55);
+    stroke:rgba(var(--accent-rgb), 0.55);
     vector-effect:non-scaling-stroke;
 
 }
@@ -2849,7 +2885,7 @@ svg.souls .grid {
 
 svg.souls .grid {
 
-    stroke:rgba(214, 184, 120, 0.22);
+    stroke:rgba(var(--accent-rgb), 0.22);
     stroke-dasharray:1 6;
     stroke-linecap:round;
     stroke-width:1.5;
@@ -3003,7 +3039,7 @@ svg.souls .rejuv.r1 {
 
 .dl-tbl.score tr.prow.open {
 
-    background:rgba(214, 184, 120, 0.08);
+    background:rgba(var(--accent-rgb), 0.08);
 
 }
 
@@ -3114,7 +3150,7 @@ svg.souls .rejuv.r1 {
 
 .pdetail td {
 
-    background:#100e0c;
+    background:#0d0e0f;
 
 }
 
@@ -3499,7 +3535,7 @@ img.art {
 
     border-radius:3px;
     object-fit:cover;
-    background:#e9dcc4;
+    background:#d4d6d9;
 
 }
 
@@ -3659,7 +3695,7 @@ img.art {
     display:inline-block;
     padding:3px 9px;
     background:var(--accent);
-    color:#1b1006;
+    color:#0c0d0f;
     font-family:var(--display);
     font-size:13px;
     letter-spacing:0.1em;
@@ -3688,7 +3724,7 @@ img.art {
 
     background:var(--accent);
     /* beats the hero-link colour (!important there), which puts light text on orange */
-    color:#1b1006 !important;
+    color:#0c0d0f !important;
 
 }
 
@@ -3699,7 +3735,7 @@ img.art {
     position:relative;
     padding:40px 22px 18px;
     border:1px solid var(--brass);
-    outline:1px solid rgba(214, 184, 120, 0.18);
+    outline:1px solid rgba(var(--accent-rgb), 0.18);
     outline-offset:-6px;
     background:var(--panel);
     color:var(--text);
@@ -3906,7 +3942,7 @@ img.art {
 
 .tri .e {
 
-    background:#77706a;
+    background:#6a6f77;
 
 }
 
@@ -4219,7 +4255,7 @@ svg.prank polygon.l {
 
     width:100%;
     min-height:2px;
-    background:#77706a;
+    background:#6a6f77;
 
 }
 
@@ -4316,14 +4352,14 @@ svg.prank polygon.l {
     gap:14px;
     padding:10px 10px 10px 14px;
     border-left:3px double var(--brass);
-    background:linear-gradient(90deg, rgba(214, 184, 120, 0.05), transparent 55%);
+    background:linear-gradient(90deg, rgba(var(--accent-rgb), 0.05), transparent 55%);
 
 }
 
 
 .hrow + .hrow {
 
-    border-top:1px solid rgba(214, 184, 120, 0.14);
+    border-top:1px solid rgba(var(--accent-rgb), 0.14);
 
 }
 
@@ -4366,8 +4402,8 @@ svg.prank polygon.l {
     left:0;
     bottom:0;
     padding:1px 5px;
-    background:#e6dccb;
-    color:#1b1712;
+    background:#d6d8db;
+    color:#151618;
     font-size:12px;
 
 }
@@ -4511,7 +4547,7 @@ svg.prank polygon.l {
     right:0;
     bottom:50%;
     z-index:1;
-    border-top:1px dotted rgba(240, 225, 186, 0.75);
+    border-top:1px dotted rgba(226, 228, 232, 0.75);
     pointer-events:none;
 
 }
@@ -4663,7 +4699,7 @@ svg.prank polygon.l {
 .phcard .who em.main {
 
     background:var(--accent);
-    color:#1b1006;
+    color:#0c0d0f;
 
 }
 
@@ -4737,8 +4773,8 @@ svg.prank polygon.l {
 
     margin:14px;
     padding:16px 18px;
-    background:#e6dccb;
-    color:#1b1712;
+    background:#d6d8db;
+    color:#151618;
 
 }
 
@@ -4747,8 +4783,8 @@ svg.prank polygon.l {
 
     margin:0 0 12px;
     padding-bottom:8px;
-    border-bottom:2px solid #1b1712;
-    color:#1b1712;
+    border-bottom:2px solid #151618;
+    color:#151618;
 
 }
 
@@ -4766,7 +4802,7 @@ svg.prank polygon.l {
 
     display:block;
     font-size:13px;
-    color:#4c443a;
+    color:#3e4248;
 
 }
 
@@ -4784,7 +4820,7 @@ svg.prank polygon.l {
 
     font-family:ui-monospace, monospace;
     font-size:12px;
-    color:#4c443a;
+    color:#3e4248;
 
 }
 
@@ -5035,8 +5071,8 @@ svg.prank polygon.l {
 /* "where you're strong": the paper profile */
 .dl-card.paper {
 
-    background:#e6dccb;
-    color:#1b1712;
+    background:#d6d8db;
+    color:#151618;
 
 }
 
@@ -5044,14 +5080,14 @@ svg.prank polygon.l {
 .dl-card.paper > header {
 
     background:none;
-    border-bottom:1px solid #b8ab95;
+    border-bottom:1px solid #a0a5ad;
 
 }
 
 
 .dl-card.paper > header h3 {
 
-    color:#1b1712;
+    color:#151618;
 
 }
 
@@ -5059,7 +5095,7 @@ svg.prank polygon.l {
 .dl-card.paper h4 {
 
     margin:16px 0 6px;
-    color:#6f6556;
+    color:#5c6169;
     letter-spacing:0.14em;
     text-transform:uppercase;
     font-size:12px;
@@ -5070,7 +5106,7 @@ svg.prank polygon.l {
 .paper .legend {
 
     margin-left:auto;
-    color:#4c443a;
+    color:#3e4248;
     font-size:12px;
 
 }
@@ -5092,7 +5128,7 @@ svg.prank polygon.l {
     width:14px;
     height:4px;
     border-radius:0;
-    background:#1b1712;
+    background:#151618;
 
 }
 
@@ -5137,7 +5173,7 @@ div.prow .nm b {
 div.prow .nm small,
 div.prow .v small {
 
-    color:#4c443a;
+    color:#3e4248;
     font-size:12px;
 
 }
@@ -5163,7 +5199,7 @@ div.prow .v b {
 
     position:relative;
     height:8px;
-    background:#cfc3ae;
+    background:#babec3;
 
 }
 
@@ -5172,7 +5208,7 @@ div.prow .v b {
 
     position:absolute;
     inset:0 auto 0 0;
-    background:#8a7f6d;
+    background:#737a84;
 
 }
 
@@ -5213,7 +5249,7 @@ div.prow .v b {
     top:-5px;
     width:2px;
     height:18px;
-    background:#1b1712;
+    background:#151618;
 
 }
 
@@ -5225,7 +5261,7 @@ div.prow .v b {
     width:14px;
     height:14px;
     margin-left:-7px;
-    border:2px solid #e6dccb;
+    border:2px solid #d6d8db;
     border-radius:50%;
 
 }
@@ -5489,7 +5525,7 @@ div.prow .v b {
     gap:4px;
     padding:28px 16px;
     border:2px solid var(--accent2);
-    background:radial-gradient(circle, rgba(214, 184, 120, 0.16), transparent 70%), #0f0d0b;
+    background:radial-gradient(circle, rgba(var(--accent-rgb), 0.16), transparent 70%), #0c0d0e;
     text-align:center;
 
 }
@@ -7283,7 +7319,7 @@ ol.repeat p {
 
 .tu-dead {
 
-    background:repeating-linear-gradient(135deg, #4a4339 0 3px, #2b261f 3px 6px);
+    background:repeating-linear-gradient(135deg, #3d4146 0 3px, #222528 3px 6px);
 
 }
 
@@ -7471,7 +7507,7 @@ ol.repeat p {
     bottom:-3px;
     width:2px;
     margin-left:-1px;
-    background:#d6b878;
+    background:var(--accent);
 
 }
 
@@ -7692,28 +7728,28 @@ svg.dmap .bg {
 
 svg.dmap .g1 {
 
-    fill:#2a251e;
+    fill:#212427;
 
 }
 
 
 svg.dmap .g2 {
 
-    fill:#3a3328;
+    fill:#2e3034;
 
 }
 
 
 svg.dmap .g3 {
 
-    fill:#4d4434;
+    fill:#3c4045;
 
 }
 
 
 svg.dmap .g4 {
 
-    fill:#615541;
+    fill:#4b5057;
 
 }
 
@@ -7730,7 +7766,7 @@ svg.dmap .half {
 
 svg.dmap .base {
 
-    stroke:#0b0a09;
+    stroke:#090a0b;
     stroke-width:3;
 
 }
@@ -7752,7 +7788,7 @@ svg.dmap .base.b1 {
 
 svg.dmap .dd {
 
-    stroke:#0b0a09;
+    stroke:#090a0b;
     stroke-width:2.5;
     fill-opacity:0.85;
 
@@ -7830,7 +7866,7 @@ svg.dmap text {
     letter-spacing:0.06em;
     text-transform:uppercase;
     paint-order:stroke;
-    stroke:#0b0a09;
+    stroke:#090a0b;
     stroke-width:6px;
 
 }
@@ -8225,7 +8261,7 @@ svg.dmap text.dt {
 
 .ec-graph .grid {
 
-    stroke:rgba(214, 184, 120, 0.22);
+    stroke:rgba(var(--accent-rgb), 0.22);
     stroke-dasharray:1 6;
     stroke-linecap:round;
     stroke-width:1.5;
@@ -8281,7 +8317,7 @@ svg.dmap text.dt {
 .ec-x {
 
     position:absolute;
-    color:#b3a079;
+    color:#8f959d;
     font-variant-numeric:tabular-nums;
     letter-spacing:0.04em;
     font-size:11px;
@@ -8466,7 +8502,7 @@ svg.dmap text.dt {
 
 .ec-tab tr.me {
 
-    background:rgba(214, 184, 120, 0.12);
+    background:rgba(var(--accent-rgb), 0.12);
 
 }
 
@@ -8606,7 +8642,7 @@ svg.dmap text.dt {
     margin:0 4px;
     background:
         linear-gradient(var(--brass), var(--brass)) 0 50% / 100% 1px no-repeat,
-        repeating-linear-gradient(90deg, rgba(214, 184, 120, 0.16) 0 1px, transparent 1px var(--bt-step, 100%));
+        repeating-linear-gradient(90deg, rgba(var(--accent-rgb), 0.16) 0 1px, transparent 1px var(--bt-step, 100%));
 
 }
 
@@ -8858,7 +8894,7 @@ svg.dmap text.dt {
 
     top:100%;
     margin-top:6px;
-    color:#b3a079;
+    color:#8f959d;
     font-variant-numeric:tabular-nums;
     letter-spacing:0.04em;
     transform:translateX(-50%);
@@ -9074,7 +9110,7 @@ svg.dmap text.dt {
 
 .ln-tab tr.me {
 
-    background:rgba(214, 184, 120, 0.12);
+    background:rgba(var(--accent-rgb), 0.12);
 
 }
 
@@ -9222,7 +9258,7 @@ svg.dmap text.dt {
 .dl-tbl.score .mvp.m1 {
 
     background:linear-gradient(180deg, var(--accent2), var(--accent));
-    color:#14110b;
+    color:#0e0f11;
     box-shadow:0 0 0 2px var(--panel), 0 0 0 3px var(--brass);
 
 }
@@ -9389,20 +9425,19 @@ svg.dmap text.dt {
 }
 
 
-/* the score as a Deco dial: a half sunburst on ink in a double brass frame with stepped corners, a
-   needle at the score and a brass diamond at the typical player's 50, the number in the serif */
+/* the score as a case-file gauge: a plain report panel with a faintly ruled face, the dial drawn in
+   silver hairlines, a pin at the typical player's 50, the label typed above it and the number in the serif */
 .pdial {
 
     position:relative;
-    padding:40px 18px 16px;
-    border:1px solid var(--brass);
-    outline:1px solid rgba(214, 184, 120, 0.18);
-    outline-offset:-6px;
+    padding:54px 18px 16px;
+    border:1px solid var(--line);
     background:
-        radial-gradient(120% 90% at 50% 100%, rgba(214, 184, 120, 0.10), transparent 60%),
+        repeating-linear-gradient(180deg, transparent 0 27px, rgba(var(--accent-rgb), 0.05) 27px 28px),
+        radial-gradient(120% 90% at 50% 100%, rgba(var(--accent-rgb), 0.07), transparent 60%),
         var(--panel);
+    box-shadow:6px 6px 0 rgba(0, 0, 0, 0.55);
     text-align:center;
-    clip-path:polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
 
 }
 
@@ -9410,12 +9445,20 @@ svg.dmap text.dt {
 .pdial .ptag {
 
     position:absolute;
-    top:10px;
+    top:12px;
     left:16px;
-    padding:0;
+    right:16px;
+    padding:0 0 4px;
     background:transparent;
+    border-bottom:1px dashed var(--brass);
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:0.12em;
+    text-align:left;
     color:var(--accent);
     white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
 
 }
 
@@ -9431,10 +9474,12 @@ svg.dmap text.dt {
 }
 
 
-.pdial .rays line {
+.pdial .rules path {
 
-    stroke:rgba(214, 184, 120, 0.13);
+    fill:none;
+    stroke:rgba(var(--accent-rgb), 0.12);
     stroke-width:1;
+    stroke-dasharray:2 3;
 
 }
 
@@ -9448,7 +9493,7 @@ svg.dmap text.dt {
 
 
 .pdial .arc.down { stroke:rgba(238, 107, 91, 0.75); }
-.pdial .arc.mid { stroke:rgba(214, 184, 120, 0.5); }
+.pdial .arc.mid { stroke:rgba(var(--accent-rgb), 0.5); }
 .pdial .arc.up { stroke:rgba(98, 211, 148, 0.75); }
 
 
@@ -9476,9 +9521,19 @@ svg.dmap text.dt {
 }
 
 
-.pdial .typ {
+.pdial .typ circle {
 
-    fill:var(--accent);
+    fill:var(--accent2);
+    stroke:var(--panel);
+    stroke-width:1.5;
+
+}
+
+
+.pdial .typ line {
+
+    stroke:var(--accent);
+    stroke-width:1.2;
 
 }
 
@@ -9578,15 +9633,15 @@ svg.dmap text.dt {
 }
 
 
-/* callouts in the Deco look: a round medallion in a double brass ring instead of a filled square,
-   the label as coloured small capitals after a short rule instead of a filled tag, a double rule
-   down the left edge in the callout's colour, and the bar's typical mark as a brass diamond */
+/* callouts as case-file entries: the picture pinned on like an evidence photo (a pale print border,
+   a slight tilt, a hard shadow), the label as coloured small capitals after a short rule, a single rule
+   down the left edge in the callout's colour, and the bar's typical mark as a round pin */
 .pcall {
 
     --tone:var(--accent);
     position:relative;
     border-color:var(--brass);
-    border-left:3px double var(--tone);
+    border-left:3px solid var(--tone);
 
 }
 
@@ -9601,19 +9656,21 @@ svg.dmap text.dt {
 
     width:46px;
     height:46px;
-    border-radius:50%;
-    border:1px solid var(--accent);
-    box-shadow:0 0 0 3px var(--panel), 0 0 0 4px var(--brass);
-    background:radial-gradient(circle at 50% 35%, rgba(214, 184, 120, 0.16), transparent 70%), var(--panel2);
+    border-radius:0;
+    border:3px solid rgba(var(--accent-rgb), 0.82);
+    box-shadow:3px 3px 0 rgba(0, 0, 0, 0.6);
+    background:var(--panel2);
     font:normal 22px/1 var(--serif);
     color:var(--tone);
+    transform:rotate(-3deg);
 
 }
 
 
 .pcall .ico img {
 
-    border-radius:50%;
+    border-radius:0;
+    filter:grayscale(0.35) contrast(1.05);
 
 }
 
@@ -9655,7 +9712,7 @@ svg.dmap text.dt {
 
     height:3px;
     background:
-        repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(214, 184, 120, 0.35) calc(10% - 1px) 10%),
+        repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(var(--accent-rgb), 0.35) calc(10% - 1px) 10%),
         var(--panel2);
 
 }
@@ -9670,11 +9727,1216 @@ svg.dmap text.dt {
 
 .pcall .pbar b {
 
-    top:-4px;
-    width:7px;
-    height:7px;
-    margin-left:-3px;
+    top:-3px;
+    width:9px;
+    height:9px;
+    margin-left:-4px;
+    border-radius:50%;
     background:var(--accent2);
-    transform:rotate(45deg);
+    box-shadow:0 0 0 1.5px var(--panel);
+
+}
+
+
+/* ------------------------------------------------------------ winning builds (hero page) */
+/* real in-game builds, each a ledger entry: name and id on the left, the win rate on a 30 to 70% gauge
+   with the even line marked on the right, then the build's own categories as rows of item art */
+
+.wbuilds .wb-list {
+
+    display:grid;
+    gap:14px;
+
+}
+
+
+.wb-build {
+
+    border:1px solid var(--line);
+    border-left:3px solid var(--accent);
+    background:var(--panel2);
+    padding:12px 14px;
+    min-width:0;
+
+}
+
+
+.wb-head {
+
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:14px;
+
+}
+
+
+.wb-name {
+
+    min-width:0;
+
+}
+
+
+.wb-name h4 {
+
+    margin:0 0 4px;
+    font-family:var(--serif);
+    font-size:18px;
+    font-weight:400;
+    color:var(--accent2);
+    overflow-wrap:anywhere;
+
+}
+
+
+.wb-name p {
+
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:6px 10px;
+    margin:0;
+    font-size:12px;
+    color:var(--dim);
+
+}
+
+
+.wb-id {
+
+    font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing:0.06em;
+    color:var(--text);
+    padding:1px 6px;
+    border:1px solid var(--brass);
+    user-select:all;
+
+}
+
+
+/* the build's author: name, then their rank badge, typed small like a case file's signature line */
+.wb-author {
+
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+    overflow-wrap:anywhere;
+
+}
+
+
+.wb-arank {
+
+    display:inline-flex;
+    align-items:center;
+    gap:3px;
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--dim);
+    white-space:nowrap;
+
+}
+
+
+.wb-arimg {
+
+    width:16px;
+    height:16px;
+    object-fit:contain;
+
+}
+
+
+.wb-group {
+
+    font-family:var(--display);
+    text-transform:uppercase;
+    letter-spacing:0.12em;
+    font-size:10px;
+    color:var(--accent);
+
+}
+
+
+.wb-rate {
+
+    display:grid;
+    justify-items:end;
+    gap:2px;
+    flex:0 0 auto;
+
+}
+
+
+.wb-rate b {
+
+    font-family:var(--display);
+    font-size:22px;
+    line-height:1;
+
+}
+
+
+.wb-rate small {
+
+    color:var(--dim);
+    font-size:11px;
+    white-space:nowrap;
+
+}
+
+
+/* 30% at the left end, 70% at the right; the brass line in the middle is an even record */
+.wb-gauge {
+
+    position:relative;
+    width:110px;
+    height:6px;
+    margin-top:4px;
+    background:linear-gradient(90deg, rgba(238, 107, 91, 0.35), rgba(98, 211, 148, 0.35));
+
+}
+
+
+.wb-gauge::after {
+
+    content:"";
+    position:absolute;
+    left:50%;
+    top:-3px;
+    bottom:-3px;
+    width:1px;
+    background:var(--accent);
+
+}
+
+
+.wb-gauge i {
+
+    position:absolute;
+    top:50%;
+    width:8px;
+    height:8px;
+    background:var(--accent2);
+    transform:translate(-50%, -50%) rotate(45deg);
+
+}
+
+
+.wb-cats {
+
+    display:grid;
+    gap:8px;
+    margin-top:10px;
+
+}
+
+
+.wb-cat h5 {
+
+    margin:0 0 4px;
+    font-family:var(--display);
+    font-weight:400;
+    text-transform:uppercase;
+    letter-spacing:0.1em;
+    font-size:11px;
+    color:var(--dim);
+    overflow-wrap:anywhere;
+
+}
+
+
+.wb-items {
+
+    display:flex;
+    flex-wrap:wrap;
+    gap:4px;
+
+}
+
+
+.wb-items a {
+
+    display:block;
+    width:40px;
+    height:40px;
+
+}
+
+
+.wb-items img {
+
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    display:block;
+
+}
+
+
+/* the Pro page lists builds over many heroes: two to a row where the column has room */
+.wb-pros .wb-list {
+
+    grid-template-columns:repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+
+}
+
+
+/* a pro page entry leads with the hero's portrait and name */
+.wb-hero {
+
+    flex:0 0 auto;
+
+}
+
+
+.wb-hero .hico img {
+
+    width:44px;
+    height:44px;
+    display:block;
+    object-fit:cover;
+    border:1px solid var(--brass);
+
+}
+
+
+.wb-head .wb-name {
+
+    flex:1 1 auto;
+
+}
+
+
+.wb-hname {
+
+    display:block;
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--dim);
+    margin-bottom:2px;
+
+}
+
+
+/* the build's skill order as a strip of ability pictures: a dashed frame is an unlock, a solid one an
+   upgrade with its tier typed in the corner */
+.wb-skills {
+
+    margin-top:10px;
+
+}
+
+
+.wb-skills h5 {
+
+    margin:0 0 4px;
+    font-family:var(--display);
+    font-weight:400;
+    text-transform:uppercase;
+    letter-spacing:0.1em;
+    font-size:11px;
+    color:var(--dim);
+
+}
+
+
+.wb-skills ol {
+
+    display:flex;
+    flex-wrap:wrap;
+    gap:4px;
+    margin:0;
+    padding:0;
+    list-style:none;
+
+}
+
+
+.wb-sk {
+
+    position:relative;
+    width:30px;
+    height:30px;
+    border:1px solid var(--accent);
+    background:var(--bg);
+
+}
+
+
+.wb-sk.unlock {
+
+    border-style:dashed;
+    border-color:var(--dim);
+
+}
+
+
+.wb-sk img {
+
+    width:100%;
+    height:100%;
+    display:block;
+    object-fit:contain;
+    padding:3px;
+    box-sizing:border-box;
+
+}
+
+
+.wb-sk.unlock img {
+
+    opacity:0.6;
+
+}
+
+
+.wb-sk b {
+
+    position:absolute;
+    right:-1px;
+    bottom:-1px;
+    padding:0 2px;
+    font-family:var(--mono);
+    font-size:9px;
+    line-height:11px;
+    font-weight:700;
+    color:var(--bg);
+    background:var(--accent);
+
+}
+
+
+@media (max-width:600px) {
+
+    .wb-head {
+
+        flex-direction:column;
+
+    }
+
+    .wb-rate {
+
+        justify-items:start;
+
+    }
+
+    .wb-items a {
+
+        width:34px;
+        height:34px;
+
+    }
+
+}
+
+
+/* ------------------------------------------------------------ noir: the case-file finish
+   Kept together at the end so the look reads in one place: the stamp on the open page and the
+   brand, typewriter labels, titles in the print serif over a plain rule with a redaction bar,
+   cards as sheets with a hard shadow, the turning point and the winner stamped. */
+
+.dl-side .brand {
+
+    color:var(--accent2);
+
+}
+
+
+.dl-side .brand b {
+
+    font-size:26px;
+    letter-spacing:0.06em;
+
+}
+
+
+/* "stats" as an ink stamp, slightly askew */
+.dl-side .brand span {
+
+    display:inline-block;
+    margin-top:8px;
+    padding:3px 7px 2px;
+    border:2px solid var(--stamp);
+    color:var(--stamp);
+    font:700 12px/1 var(--mono);
+    letter-spacing:0.28em;
+    transform:rotate(-3deg);
+
+}
+
+
+.dl-side nav a.on {
+
+    border-left-color:var(--stamp);
+    background:linear-gradient(90deg, rgba(var(--accent-rgb), 0.12), transparent);
+
+}
+
+
+.dl-side nav a.on i {
+
+    color:var(--stamp);
+
+}
+
+
+.dl-side .fresh,
+.kicker,
+.dl-foot summary {
+
+    font-family:var(--mono);
+    letter-spacing:0.08em;
+
+}
+
+
+.dl-view h1,
+.dl-view .dl-h2 {
+
+    letter-spacing:0.02em;
+
+}
+
+
+.dl-view .dl-h2 {
+
+    color:var(--accent2);
+    border-bottom:1px solid var(--line);
+
+}
+
+
+/* a redaction bar where the Deco diamond was */
+.dl-view .dl-h2::before {
+
+    width:16px;
+    height:5px;
+    background:var(--stamp);
+    transform:none;
+
+}
+
+
+.dl-hero h1 {
+
+    color:var(--accent2);
+
+}
+
+
+/* each card a sheet from the file: a hard shadow, a typed title over a perforated line */
+.dl-card {
+
+    border-top-color:var(--line);
+    box-shadow:6px 6px 0 rgba(0, 0, 0, 0.55);
+
+}
+
+
+.dl-card > header {
+
+    background:none;
+    border-bottom:1px dashed var(--line);
+
+}
+
+
+.dl-card > header h3 {
+
+    font:700 15px/1.2 var(--mono);
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--accent2);
+
+}
+
+
+.dl-card.paper > header h3 {
+
+    color:#151618;
+
+}
+
+
+/* the paper sheet: a typed report, ruled faintly */
+.dl-card.paper {
+
+    background:
+        repeating-linear-gradient(180deg, transparent 0 27px, rgba(21, 22, 24, 0.06) 27px 28px),
+        #d9dadc;
+
+}
+
+
+@media (max-width:860px) {
+
+    .dl-side nav a.on {
+
+        border-bottom-color:var(--stamp);
+
+    }
+
+}
+
+
+/* the turning point: a red stamp, the bar on its left in the stamp's red */
+.decided .turn-head::before {
+
+    border-left:3px solid var(--stamp);
+    border-right:none;
+
+}
+
+
+.decided .turn-head .ptag {
+
+    border:2px solid var(--stamp);
+    color:var(--stamp);
+    font-family:var(--mono);
+    font-weight:700;
+    letter-spacing:0.18em;
+    transform:rotate(-2deg);
+
+}
+
+
+.decided .turn-head .ptag::before,
+.decided .turn-head .ptag::after {
+
+    display:none;
+
+}
+
+
+.decided .turn-head p {
+
+    font-family:var(--mono);
+    letter-spacing:0.02em;
+
+}
+
+
+/* the winner stamped on the match header */
+.board em {
+
+    display:inline-block;
+    margin-top:4px;
+    padding:3px 8px 2px;
+    border:2px solid currentColor;
+    font:700 13px/1 var(--mono);
+    letter-spacing:0.2em;
+    transform:rotate(-3deg);
+
+}
+
+
+/* ------------------------------------------------------------ the strategy board (board.js)
+   A case board: the map as a dark surveyor's sheet pinned on the desk, hero tokens as photo pins,
+   ink in silver, stamp red or the team colours. Shared by #/board and a match's Board tab. */
+
+.sb {
+
+    margin:0 0 16px;
+    padding:14px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-top-color:var(--brass);
+    box-shadow:6px 6px 0 rgba(0, 0, 0, 0.55);
+
+}
+
+
+.sb-tools {
+
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:8px 14px;
+    margin:0 0 12px;
+
+}
+
+
+.sb-group {
+
+    display:flex;
+    flex-wrap:wrap;
+    gap:4px;
+
+}
+
+
+.sb-tool,
+.sb-act,
+.sb-play {
+
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    min-height:34px;
+    padding:6px 11px;
+    background:var(--panel2);
+    border:1px solid var(--line);
+    color:var(--dim);
+    font:700 12px/1 var(--mono);
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    cursor:pointer;
+
+}
+
+
+.sb-tool i {
+
+    font-style:normal;
+    font-size:15px;
+    line-height:1;
+
+}
+
+
+.sb-tool:hover,
+.sb-act:hover,
+.sb-play:hover {
+
+    color:var(--text);
+    border-color:var(--accent);
+
+}
+
+
+.sb-tool.on {
+
+    background:var(--accent);
+    border-color:var(--accent);
+    color:#0c0d0f;
+
+}
+
+
+.sb-swatch {
+
+    width:30px;
+    height:30px;
+    padding:0;
+    border:2px solid var(--line);
+    border-radius:50%;
+    cursor:pointer;
+
+}
+
+
+.sb-swatch.on {
+
+    border-color:var(--text);
+    box-shadow:0 0 0 2px var(--panel), 0 0 0 4px var(--text);
+
+}
+
+
+.sb-swatch.ink-silver { background:var(--accent); }
+.sb-swatch.ink-red { background:var(--stamp); }
+.sb-swatch.ink-t0 { background:var(--t0); }
+.sb-swatch.ink-t1 { background:var(--t1); }
+
+
+.sb-stage {
+
+    position:relative;
+    max-width:760px;
+    margin:0 auto;
+    border:1px solid var(--line);
+    background:#0a0b0c;
+
+}
+
+
+/* a frame of corner ticks, like a print pinned on a board */
+.sb-stage::before,
+.sb-stage::after {
+
+    content:"";
+    position:absolute;
+    width:22px;
+    height:22px;
+    border:2px solid var(--accent);
+    pointer-events:none;
+
+}
+
+
+.sb-stage::before {
+
+    top:-5px;
+    left:-5px;
+    border-right:0;
+    border-bottom:0;
+
+}
+
+
+.sb-stage::after {
+
+    right:-5px;
+    bottom:-5px;
+    border-left:0;
+    border-top:0;
+
+}
+
+
+svg.sb-map {
+
+    display:block;
+    width:100%;
+    height:auto;
+    touch-action:none;
+    user-select:none;
+    -webkit-user-select:none;
+
+}
+
+
+.sb[data-tool="move"] svg.sb-map { cursor:default; }
+.sb[data-tool="pen"] svg.sb-map,
+.sb[data-tool="arrow"] svg.sb-map,
+.sb[data-tool="pin"] svg.sb-map { cursor:crosshair; }
+.sb[data-tool="erase"] svg.sb-map { cursor:cell; }
+
+
+svg.sb-map .bg { fill:#0c0d0f; }
+svg.sb-map .g1 { fill:#1a1c1f; }
+svg.sb-map .g2 { fill:#24272b; }
+svg.sb-map .g3 { fill:#30343a; }
+svg.sb-map .g4 { fill:#41464d; }
+
+
+svg.sb-map .sb-half {
+
+    stroke:var(--dim);
+    stroke-width:1.5;
+    stroke-dasharray:6 12;
+    opacity:0.45;
+
+}
+
+
+svg.sb-map .sb-side {
+
+    font:700 22px var(--mono);
+    letter-spacing:0.16em;
+    text-transform:uppercase;
+    opacity:0.85;
+
+}
+
+
+svg.sb-map .sb-side.s0 { fill:var(--t0); }
+svg.sb-map .sb-side.s1 { fill:var(--t1); }
+
+
+/* structures: filled in their team's colour while standing, hollow and crossed out once fallen */
+svg.sb-map .sb-obj {
+
+    stroke:#07080a;
+    stroke-width:3;
+
+}
+
+
+svg.sb-map .sb-obj.o0 { fill:var(--t0); }
+svg.sb-map .sb-obj.o1 { fill:var(--t1); }
+
+
+svg.sb-map .sb-obj .x {
+
+    display:none;
+    stroke:var(--stamp);
+    stroke-width:4;
+    stroke-linecap:round;
+
+}
+
+
+svg.sb-map .sb-obj.down { fill:none; }
+svg.sb-map .sb-obj.down.o0 > :not(.x):not(title) { stroke:rgba(233, 165, 64, 0.55); }
+svg.sb-map .sb-obj.down.o1 > :not(.x):not(title) { stroke:rgba(109, 152, 242, 0.55); }
+svg.sb-map .sb-obj.down .x { display:inline; }
+
+
+svg.sb-map .sb-boss circle {
+
+    fill:none;
+    stroke:var(--accent);
+    stroke-width:3;
+    stroke-dasharray:4 5;
+
+}
+
+
+svg.sb-map .sb-boss circle.in {
+
+    fill:var(--accent);
+    stroke:none;
+
+}
+
+
+/* hero tokens: a photo in a team ring; the dead fade and show their respawn countdown */
+svg.sb-map .sb-tok { cursor:grab; }
+svg.sb-map .sb-tok.held { cursor:grabbing; }
+svg.sb-map .sb-tok .hit { fill:transparent; }
+
+
+svg.sb-map .sb-tok .ring {
+
+    fill:#16181b;
+    stroke-width:5;
+    filter:drop-shadow(3px 4px 0 rgba(0, 0, 0, 0.7));
+
+}
+
+
+svg.sb-map .sb-tok .ini {
+
+    fill:var(--text);
+    font:700 20px var(--mono);
+    text-anchor:middle;
+    pointer-events:none;
+
+}
+
+
+svg.sb-map .sb-tok.t0 .ring { stroke:var(--t0); }
+svg.sb-map .sb-tok.t1 .ring { stroke:var(--t1); }
+svg.sb-map .sb-tok.held .ring,
+svg.sb-map .sb-tok:focus-visible .ring { stroke:var(--text); }
+svg.sb-map .sb-tok:focus { outline:none; }
+
+
+svg.sb-map .sb-tok.dead image {
+
+    opacity:0.35;
+    filter:grayscale(1);
+
+}
+
+
+svg.sb-map .sb-tok.dead .ring {
+
+    stroke-dasharray:6 6;
+    fill:#0c0d0f;
+
+}
+
+
+svg.sb-map .sb-tok .cd {
+
+    fill:var(--stamp);
+    font:700 24px var(--mono);
+    text-anchor:middle;
+    paint-order:stroke;
+    stroke:#07080a;
+    stroke-width:5;
+
+}
+
+
+[data-tool]:not([data-tool="move"]) svg.sb-map .sb-tok { pointer-events:none; }
+
+
+/* ink */
+svg.sb-map .sb-line {
+
+    fill:none;
+    stroke-width:6;
+    stroke-linecap:round;
+    stroke-linejoin:round;
+
+}
+
+
+svg.sb-map .sb-pin circle {
+
+    fill:none;
+    stroke-width:4;
+
+}
+
+
+svg.sb-map .sb-pin path {
+
+    stroke-width:4;
+    stroke-linecap:round;
+
+}
+
+
+svg.sb-map .sb-pin .dot { stroke:none; }
+svg.sb-map .ink-silver { stroke:var(--accent); }
+svg.sb-map .ink-red { stroke:var(--stamp); }
+svg.sb-map .ink-t0 { stroke:var(--t0); }
+svg.sb-map .ink-t1 { stroke:var(--t1); }
+svg.sb-map marker.ink-silver path, svg.sb-map .sb-pin.ink-silver .dot { fill:var(--accent); }
+svg.sb-map marker.ink-red path, svg.sb-map .sb-pin.ink-red .dot { fill:var(--stamp); }
+svg.sb-map marker.ink-t0 path, svg.sb-map .sb-pin.ink-t0 .dot { fill:var(--t0); }
+svg.sb-map marker.ink-t1 path, svg.sb-map .sb-pin.ink-t1 .dot { fill:var(--t1); }
+
+
+/* the free board's hero pickers, one column per team */
+.sb-rosters {
+
+    display:grid;
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+    gap:12px;
+    max-width:760px;
+    margin:14px auto 0;
+
+}
+
+
+.sb-roster h4 {
+
+    margin:0 0 6px;
+    font:700 12px/1.2 var(--mono);
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+
+}
+
+
+.sb-roster.r0 h4 { color:var(--t0); }
+.sb-roster.r1 h4 { color:var(--t1); }
+
+
+.sb-roster select {
+
+    display:block;
+    width:100%;
+    min-width:0;
+    margin:0 0 4px;
+    padding:6px 8px;
+    background:var(--panel2);
+    border:1px solid var(--line);
+    border-left:3px solid var(--t0);
+    color:var(--text);
+    font:14px var(--mono);
+
+}
+
+
+.sb-roster.r1 select { border-left-color:var(--t1); }
+
+
+/* the match timeline: a play button, the time scrubber with its marks, the clock */
+.sb-time {
+
+    display:flex;
+    align-items:center;
+    gap:12px;
+    max-width:760px;
+    margin:0 auto 8px;
+
+}
+
+
+.sb-play {
+
+    flex:none;
+    justify-content:center;
+    width:40px;
+    height:40px;
+    padding:0;
+
+}
+
+
+.sb-play i {
+
+    font-style:normal;
+    font-size:14px;
+
+}
+
+
+.sb-play.on {
+
+    background:var(--stamp);
+    border-color:var(--stamp);
+    color:var(--text);
+
+}
+
+
+.sb-track {
+
+    position:relative;
+    flex:1 1 auto;
+    min-width:0;
+    padding:0 0 18px;
+
+}
+
+
+.sb-track input {
+
+    display:block;
+    width:100%;
+    margin:6px 0 0;
+    accent-color:var(--accent);
+
+}
+
+
+.sb-ticks {
+
+    position:relative;
+    height:14px;
+    margin:2px 9px 0;
+    border-top:1px solid var(--line);
+
+}
+
+
+.sb-ticks i {
+
+    position:absolute;
+    top:0;
+    width:2px;
+    margin-left:-1px;
+
+}
+
+
+.sb-ticks .k { height:6px; }
+.sb-ticks .k0 { background:var(--t0); }
+.sb-ticks .k1 { top:7px; background:var(--t1); }
+.sb-ticks .o { height:14px; width:3px; opacity:0.95; }
+.sb-ticks .o0 { background:var(--t0); }
+.sb-ticks .o1 { background:var(--t1); }
+.sb-ticks .m { height:14px; width:4px; background:var(--accent); }
+
+
+.sb-mins {
+
+    position:absolute;
+    right:9px;
+    bottom:0;
+    left:9px;
+    height:14px;
+
+}
+
+
+.sb-mins span {
+
+    position:absolute;
+    transform:translateX(-50%);
+    color:var(--dim);
+    font:11px/14px var(--mono);
+
+}
+
+
+.sb-clock {
+
+    flex:none;
+    min-width:58px;
+    color:var(--text);
+    font:700 20px/1 var(--mono);
+    text-align:right;
+
+}
+
+
+.sb-read {
+
+    display:flex;
+    flex-wrap:wrap;
+    align-items:baseline;
+    justify-content:center;
+    gap:6px 18px;
+    max-width:760px;
+    margin:0 auto 10px;
+    color:var(--dim);
+    font:13px/1.3 var(--mono);
+
+}
+
+
+.sb-read b {
+
+    color:var(--text);
+    font-family:var(--display);
+    font-size:20px;
+
+}
+
+
+.sb-read .r0 b { color:var(--t0); }
+.sb-read .r1 b { color:var(--t1); }
+.sb-read .sb-bossread:empty,
+.sb-read .sb-lost:empty { display:none; }
+.sb-read .sb-bossread,
+.sb-read .sb-lost { flex-basis:100%; text-align:center; }
+.sb-read .sb-lost { color:var(--stamp); }
+
+
+.sb-steps {
+
+    display:flex;
+    flex:none;
+    gap:4px;
+
+}
+
+
+.sb-jump { width:34px; }
+
+
+@media (max-width:600px) {
+
+    .sb { padding:10px; }
+    .sb-tools { gap:6px; }
+    .sb-tool, .sb-act { padding:6px 8px; font-size:11px; }
+    .sb-tool { min-width:38px; justify-content:center; }
+    .sb-tool span { display:none; }
+    .sb-time { gap:8px; }
+    .sb-play { width:34px; height:36px; }
+    .sb-tool i { font-size:13px; }
+    .sb-swatch { width:28px; height:28px; }
+    .sb-clock { min-width:48px; font-size:16px; }
+    .sb-mins span.odd { display:none; }
+
+}
+
+
+/* the turning point's stretch, linked to the Board tab at that moment */
+.decided .turn-head a.to-board {
+
+    color:var(--text);
+    text-decoration:none;
+    border-bottom:1px dashed var(--accent);
+
+}
+
+
+.decided .turn-head a.to-board i {
+
+    margin-right:4px;
+    color:var(--stamp);
+    font-style:normal;
+
+}
+
+
+.decided .turn-head a.to-board:hover {
+
+    border-bottom-style:solid;
 
 }

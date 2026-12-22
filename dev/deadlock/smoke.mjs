@@ -178,11 +178,42 @@ try {
     for(const [re, what] of [[/class="phase"/, "build phases"], [/class="skills"/, "skill order"], [/Items on Test Hero 3/, "items per hero"],
         [/Hard against/, "matchups"], [/Win rate by rank/, "rank card"], [/class="spark/, "trend"], [/Recent changes/, "patch changes"], [/class="abil"/, "abilities"]])
         expect(re.test(hero), `hero page: no ${what}`);
+    // winning builds: real build ids that won more than they lost, best cautious rate first; no hand-written notes
+    expect(/class="wb-id">3001</.test(hero) && /class="wb-id">3011</.test(hero) && !/class="wb-id">300[34]</.test(hero) && hero.indexOf(">3001<") < hero.indexOf(">3002<"),
+        "hero page: winning builds missing, out of order, or a build that lost more than it won is listed");
+    expect(/wb-group pro/.test(hero) && !/class="plan"|class="why"|Strong and weak/.test(hero) && /<h5>Early game<\/h5>/.test(hero) && !/#Citadel_|<h5><\/h5>/.test(hero),
+        "hero page: no pro builds, hand-written guide notes still shown, or a build category's name shown raw");
+    // the build's own skill order: four unlocks, then upgrades with their tier; foreign abilities and refunds left out
+    const sk = (hero.match(/<div class="wb-skills">[\s\S]*?<\/ol>/) || [""])[0];
+    expect(count(sk, /class="wb-sk unlock"/g) === 4 && count(sk, /class="wb-sk"/g) === 5 && /<b>III<\/b>/.test(sk) && !/999999/.test(sk) && /upgrade 2/.test(sk),
+        "hero page: a winning build's skill order is missing or misread");
+    // each build's author: a pro keeps the site's name for them; anyone else gets their Steam name and rank badge
+    expect(/class="wb-author"><a href="[^"]*player\/22">Player 22<\/a><span class="wb-arank"[^>]*>[\s\S]*?Eternus 4<\/span>/.test(hero) && !/Player 1049966963|Account 22/.test(hero),
+        "hero page: a build's author isn't named from Steam with their rank, or a pro lost the site's name for them");
+    // no popup key may be written twice in caveats.js: the second silently replaces the first
+    {
+        const src = fs.readFileSync(path.join(site, "deadlock/caveats.js"), "utf8");
+        const keys = [...src.matchAll(/^    ([a-z0-9]+): \{$/gm)].map((m) => m[1]);
+        const dup = keys.filter((k, i) => keys.indexOf(k) !== i);
+        expect(!dup.length, `caveats.js: popup key written twice (${dup.join(", ")})`);
+    }
+    expect(/data-pop="wbuilds"/.test(hero), "hero page: winning builds don't open their own explanation");
 
     const items = (await page("#/items")).html;
     expect(/data-pop="timing"/.test(items) && count(items, /<tr[ >]/g) >= 50, "items: no rows or tags");
     expect(/Heroes that buy it most/.test((await page("#/item/test-item-2")).html), "item page: no hero table");
     expect(/class="mrow"/.test((await page("#/pro?c=dlns")).html), "pro: no matches");
+    // the pros' winning builds over every hero, best cautious rate first, each with its hero; one hero's with ?hero=
+    {
+        const pro = (await page("#/pro")).html;
+        const ids = [...pro.matchAll(/class="wb-id">(\d+)</g)].map((m) => Number(m[1]));
+        expect(ids.length === 6 && ids[0] === 5011 && ids.every((b) => b % 1000 !== 14 && b % 1000 !== 13) && /Pro builds that win/.test(pro) && /class="wb-hero"/.test(pro) && /class="wb-skills"/.test(pro),
+            `pro: winning builds missing, out of order or a losing build listed (${ids.join(", ")})`);
+        const one = (await page("#/pro?hero=test-hero-2")).html;
+        const ids2 = [...one.matchAll(/class="wb-id">(\d+)</g)].map((m) => Number(m[1]));
+        expect(ids2.length >= 1 && ids2.every((b) => Math.floor(b / 1000) === 2) && /builds that win on Test Hero 2/.test(one) && !/class="wb-hero"/.test(one) && one.indexOf("wbuilds") < one.indexOf("Pick share"),
+            `pro: ?hero= doesn't show that hero's builds first (${ids2.join(", ")})`);
+    }
 
     const feed = (await page("#/matches")).html;
     const matchId = feed.match(/href="#\/match\/(\d+)"/)?.[1];
@@ -202,6 +233,21 @@ try {
     expect(/Time from 10:00/.test(tabHtml.time) && !/Scoreboard|Costliest mistakes/.test(tabHtml.time), "match: the time tab is wrong");
     expect(/What killed them/.test(tabHtml.deaths) && /Where heroes died/.test(tabHtml.deaths) && !/Scoreboard|Costliest mistakes/.test(tabHtml.deaths), "match: the deaths tab is wrong");
     expect(/class="on" aria-current="true">Overview/.test((await page(`#/match/${matchId}?tab=nonsense`)).html), "match: an unknown tab does not fall back to the overview");
+    // the strategy board (#/board) and a match's Board tab: twelve hero tokens on the map built from real
+    // paths (mapdata.js), every structure drawn; the match board adds a timeline with kills and structures
+    const free = (await page("#/board")).html;
+    expect(count(free, /class="sb-tok t[01]"/g) === 12 && count(free, /<select data-tok=/g) === 12 && count(free, /class="sb-obj /g) >= 20 && /data-tool="pen"/.test(free),
+        "board: tokens, hero pickers, structures or tools missing");
+    expect(/href="#\/match\/\d+\?tab=board">Board</.test(overview), "match: no Board tab");
+    expect(/class="to-board" href="#\/match\/\d+\?tab=board&t=\d+"/.test(overview), "match: the turning point does not open the board at its moment");
+    const boardTab = (await page(`#/match/${matchId}?tab=board&t=600`)).html;
+    expect(count(boardTab, /class="sb-tok t[01]"/g) === 12 && /type="range" min="0" max="\d+"[^>]*value="600"/.test(boardTab) && /class="k k[01]"/.test(boardTab) && /class="o o[01]"/.test(boardTab) && !/Scoreboard/.test(boardTab),
+        "match: the Board tab lacks tokens, the timeline at ?t=, or its kill and structure marks");
+    const {MAP, toBoard} = await import(pathToFileURL(path.join(site, "deadlock/mapdata.js")));
+    expect(MAP.ground.length === MAP.rows && MAP.ground.every((r) => r.length === MAP.cols && /^[0-4]+$/.test(r)) && MAP.base[0].y > MAP.base[1].y,
+        "map data: ground rows are malformed, or team 0 does not spawn at the bottom");
+    const back = toBoard({x: MAP.frame.ox, y: 0});
+    expect(isFinite(back.x) && isFinite(back.y), "map data: toBoard gives no number");
     // the death map's stretch tabs stay on the Deaths tab and keep the player
     expect(/href="#\/match\/\d+\?tab=deaths&p=7&dm=late"/.test((await page(`#/match/${matchId}?tab=deaths&p=7`)).html), "match: the death map's stretches leave the Deaths tab");
     // the Souls tab: every hero's line, souls a minute by stretch with lobby places, a picker; with a
@@ -424,20 +470,21 @@ try {
     // heroes up when objectives fell: at 16:40 slot 11 (index 10) is still dead, slot 2 back up
     expect(A.objectives[0].alive?.join() === "6,5", `analysis: heroes up at the Walker are wrong ${A.objectives[0].alive}`);
     expect(A.freeBoss.length === 1 && A.freeBoss[0].by === 0 && A.freeBoss[0].alive.join() === "6,6", `analysis: the uncontested Mid Boss is not found ${JSON.stringify(A.freeBoss)}`);
-    // objective damage: slot 3 barely hit structures while its teammates did; slot 9's team did nothing,
-    // so nobody there is flagged; a hero whose typical player hits little isn't flagged
+    // objective damage (retired as a mistake Dec 22: a team's objective damage is close to the result): the
+    // case is still found for the study (slot 3 barely hit structures while its teammates did; slot 9's team
+    // did nothing; a hero whose typical player hits little isn't found), and never shown as a mistake
     const withObj = (dmgOf, dists) => analyseMatch({...made, players: made.players.map((p, j) => ({...p, stats: p.stats.map((x) => ({...x, boss_damage: Math.round(dmgOf(j) * x.time_stamp_s / 1800)}))}))}, {dists});
     const objDmg = (j) => (j === 2 ? 900 : j < 6 ? 9000 : j === 8 ? 100 : 300);
     const objSpread = (mid) => Object.fromEntries([1, 5, 10, 25, 50, 75, 90, 95, 99].map((l) => ["percentile" + l, mid * (0.3 + l / 70)]));
-    const oA = withObj(objDmg), oP = (slot) => oA.players.find((x) => x.slot === slot).mistakes.find((m) => m.key === "objdmg");
+    const oA = withObj(objDmg), oP = (slot) => oA.players.find((x) => x.slot === slot).objLow;
     expect(!oP(3), "analysis: little objective damage judged against teammates alone (anti-predictive on real matches)");
-    const tA = withObj(objDmg, Object.fromEntries(Array.from({length: 12}, (_, j) => [j + 1, {boss_damage_per_min: objSpread(300)}]))), tP = (slot) => tA.players.find((x) => x.slot === slot).mistakes.find((m) => m.key === "objdmg");
-    expect(tP(3) && !tP(1) && !tP(9), "analysis: little objective damage not found, or found where the team didn't push");
-    expect(withObj(objDmg, {3: {boss_damage_per_min: objSpread(300)}}).players.find((x) => x.slot === 3).mistakes.find((m) => m.key === "objdmg")?.sure === "likely", "analysis: low objective damage against the hero's typical player is not Likely");
-    expect(!withObj(objDmg, {3: {boss_damage_per_min: objSpread(25)}}).players.find((x) => x.slot === 3).mistakes.some((m) => m.key === "objdmg"), "analysis: a hero that rarely hits objectives is flagged");
-    expect(!A.players.some((x) => x.mistakes.some((m) => m.key === "objdmg")), "analysis: objective damage judged without the field");
+    const tA = withObj(objDmg, Object.fromEntries(Array.from({length: 12}, (_, j) => [j + 1, {boss_damage_per_min: objSpread(300)}]))), tP = (slot) => tA.players.find((x) => x.slot === slot).objLow;
+    expect(tP(3) && !tP(1) && !tP(9), "analysis: little objective damage not found for the study, or found where the team didn't push");
+    expect(tP(3).soulsShare > 0.9 && tP(3).matesVsEnemy > 1 && tP(3).pct <= 10, `analysis: objective damage study fields are wrong ${JSON.stringify(tP(3))}`);
+    expect(!withObj(objDmg, {3: {boss_damage_per_min: objSpread(25)}}).players.find((x) => x.slot === 3).objLow, "analysis: a hero that rarely hits objectives is found");
+    expect(!tA.players.some((x) => x.mistakes.some((m) => m.key === "objdmg")) && !A.players.some((x) => x.objLow), "analysis: little objective damage is still marked as a mistake (retired Dec 22), or found without the field");
     const {decidedCard, mistakesCard} = await import(pathToFileURL(path.join(site, "deadlock/matchreport.js")));
-    expect(/Little damage on objectives/.test(mistakesCard(tA, {H: () => ({name: "X", icon: ""}), itemIcon: () => "", heroIcon: () => ""}, () => null)) && /teammates' median 300/.test(mistakesCard(tA, {H: () => ({name: "X", icon: ""}), itemIcon: () => "", heroIcon: () => ""}, () => null)), "analysis: objective damage not on the match page");
+    expect(!/Little damage on objectives/.test(mistakesCard(tA, {H: () => ({name: "X", icon: ""}), itemIcon: () => "", heroIcon: () => ""}, () => null)), "analysis: objective damage still on the match page as a mistake");
     expect(/Archmother<\/span> let <span class="t0">Hidden King<\/span> take the Mid Boss at 23:20/.test(decidedCard(A)), "analysis: the uncontested Mid Boss is not on the match page");
 
     // positions: paths decode between each path's own bounds; slot 7's pick at 11:40 is alone or not
@@ -919,7 +966,7 @@ try {
         laning: [[/Lane score/, "lane score"], [/class="lanecard l1"/, "lanes"], [/lane opponents/, "lane opponents"]],
         analysis: [[/Your biggest lever/, "biggest lever"], [/Your nightmare/, "nightmare"], [/Thrown \/ turned/, "thrown and turned"], [/Mistakes that repeat/, "repeating mistakes"], [/class="w" href="#\/match\/\d+\?tab=mistakes&p=1049966963"/, "repeating mistakes linking their worst game's mistakes"], [/Core items sooner than \d+% of players with the same build/, "item timing against the same build"]],
         economy: [[/Where your souls come from/, "soul sources"], [/Lane troopers/, "lane troopers"], [/Souls by hero/, "souls by hero"]],
-        builds: [[/class="dl-tbl pbuild-tbl"/, "build table"], [/Pro build ›/, "link to the pro build"], [/data-pop="builds"/, "item times explanation"], [/\d+% bought later/, "same-build buy shares"]],
+        builds: [[/class="dl-tbl pbuild-tbl"/, "build table"], [/Pro build ›/, "link to the pro build"], [/data-pop="builds"/, "item times explanation"], [/\d+% bought later/, "same-build buy shares"], [/Winning builds on /, "the winning builds of the player's main hero"]],
     };
     for(const [tab, checks] of Object.entries(tabsWant)) {
 

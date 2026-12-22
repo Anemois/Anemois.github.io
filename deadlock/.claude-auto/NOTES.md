@@ -5,12 +5,181 @@ bb9ceb8) if an old detail is needed. Keep each entry short: what changed and why
 Rules and findings live in `knowledge/`; what Anemois asked for and the mistakes made live in
 `deadlock/lessons.md`.
 
+## TOP PRIORITY: the next major update (Anemois, Dec 22 17:55 Taipei)
+
+Their words: "change the websites style and color scheme and feel entirely new as the next major update, kinda
+like Noir theme, cool detectivey feel. Also i want a strategy board tab, where you can move charactes around a
+map, also incorperate into match data's so there will be a timeline when clicked will show each players position
+and map state, and you can also do the strategy board things there on the spot. Also i dont want AI summeries of
+the build, rather i want you to grab the build id and builds from pro or eternus players that have high win rate."
+
+Plan, in order (each run takes the next open part, keeps the site working, and ticks it here):
+1. Builds (started Dec 22 09:46 run): DONE first cut. Hero page "Winning builds": in-game build ids from
+   `/v1/analytics/hero-build-stats` (Eternus 111-116, 20+ games; pros = `S.pro.players` account_ids, 3+ games;
+   last 30 days), only builds with more wins than losses, ranked by the Wilson low end; items from
+   `/v1/builds?build_id=&only_latest=true`. Hand-written guide notes (plan, per-item "why", spike notes, "Strong
+   and weak") removed from the hero page; `guides.js` stays for BALANCE_PATCH (deleting it needs their yes).
+   Still to do: (a) DONE Dec 22 12:46 run: the Pro page lists its group's winning builds over every hero (one hero's
+   with `?hero=`), player page Builds tab done 11:46; (b) DONE Dec 22 13:46 run: authors named from Steam
+   with their current rank badge (`withAuthors`);
+   (c) DONE Dec 22 12:46 run: each build shows its own skill order (`details.ability_order`);
+   (d) checked against the real API in Node for Infernus, Wraith and Bebop (/tmp script, not kept): names are
+   real players' (some are "1" or "asdf": shown as saved); the game's default category names come as
+   "#Citadel_HeroBuilds_EarlyGame" tokens and now read "Early game"; every listed item id is in the assets.
+   Not yet seen in a real browser against the live API.
+2. Noir theme: DONE first full pass (Dec 22 10:46 run), switched on for every page. Black and smoke greys
+   (every warm brown/ivory hex in deadlock.css turned into a cool grey of the same lightness by a script, so
+   contrast stayed as it was), silver structure (`--accent` #c9ccd1, tints through `--accent-rgb`), one stamp
+   red (`--stamp`) only on the open nav page, the brand's "stats" stamp, the section titles' redaction bar,
+   the turning point's stamp and bar. Type: `--serif` an old print serif (Baskerville, else Georgia) for titles,
+   `--mono` a typewriter (Courier) for card titles, the kicker lines, the sidebar's update line and the stamps.
+   Texture: `.dl-body::before` lamp light cut by blind slats (fixed, behind every panel), `::after` a 5% film
+   grain over the page (an inline SVG noise). Cards: hard 6 px shadow, dashed rule under a typed title; the
+   paper card is a cool ruled report sheet; the match header's "Victory" is a tilted stamp. The noir rules
+   sit together at the end of deadlock.css ("noir: the case-file finish"). Team, slot, tier and up/down
+   colours untouched. Still to do: the Deco leftovers drawn as silver now (diamonds on the souls bar, tier
+   plaques' double frames; the score dial and callout medallions DONE Dec 22 13:46 run): restyle them as
+   case-file pieces when touching those cards; full-page screenshots show the fixed grain/blinds only in the first screen
+   (a Playwright full-page quirk, not the page).
+3. Strategy board: DONE first cut (Dec 22 11:46 run), see the run entry below and lessons.md "Strategy board".
+   Original plan, kept for reference: a top-down map (draw it from the match paths' walked ground, as the death map
+   does, since there's no licensed map picture; or the wiki map if its licence allows), hero tokens to drag
+   (pointer events, touch too), lanes/objectives drawn, arrows and markers, saved in the address or localStorage.
+   Then the match page: a timeline scrubber that places every player at their path position at that second
+   (`tracksOf`/`pathsOf` already line paths up), with objectives standing/fallen and who's dead, and a button to
+   open that moment on the board to draw on.
+
 ## Videos and transcripts covered
 
 None from transcripts yet (YouTube refused again on Dec 22 08:46). Earlier hours worked from written guides (see `knowledge/sources.md`).
 Leads not covered (no transcript reachable): Deathy pwr2WGHEKMA (3 pillars of macro), YwWdz1h97xc (mid
 game), YHc-NMmPjHg (14 timers), 5O2xp1Rc9cU (early game), tsq0e24Cfi0 (9 things); Paz 2nnVJR_gCqM;
 Skill Capped ZX2YFNL06s0; Lomein saOEq3zRRMk (Shiv).
+
+## 2026-12-22, run at 13:46 UTC (thread)
+
+Network: YouTube not tried (known block); no transcripts folder. deadlock-api answers. Playwright: the
+Chromium download failed, so playwright-core + @sparticuz/chromium in `/tmp/pw` (`PLAYWRIGHT_DIR=/tmp/pw`).
+
+Done:
+- Main: builds part 1 (b). Every winning build names its author: pros keep the site's name for them, anyone
+  else gets their Steam name (`/v1/players/steam`) and their current rank badge (`/v1/players/rank`, badge 0 =
+  none shown), one ask each for the whole list (`withAuthors` in heroes.js). Checked on four real Eternus
+  Infernus builds: authors "ᵃ" (Eternus 6), "basil" (no rank), "Renon", "lordnm". The builds' own descriptions
+  are left out: the real ones are stream links and in-jokes ("peanut build", "yea"), not build notes.
+- Design: the player page's score dial lost its Deco sunburst and stepped double frame: a plain report panel
+  with faint ruled lines and a hard shadow, the label typed over a dashed rule, three dashed arcs for a face, and
+  the typical player's 50 as a pin instead of a diamond (the "typical" label had touched the label's rule; the
+  panel's top padding is now 54 px). Callouts: the round medallion is a tilted evidence photo (pale print border,
+  hard shadow, picture a little desaturated), a single left rule, a round pin for the bar's typical mark.
+- smoke: author name and rank, pro keeps the site's name. mock-api: `/v1/players/rank`. browser.mjs: `player-dial`.
+
+Next:
+1. Deco leftovers: the souls bar's diamonds and the tier plaques' double frames.
+2. Board: look at the match board on a real match on a phone again after the ink change.
+3. Lane and unspent fail on set C: split them before deciding.
+4. A build author's rank is their rank now, not when they wrote it; fine as a credential, say so if asked.
+
+## 2026-12-22, run at 12:46 UTC (thread)
+
+Network: YouTube not retried (known block); no transcripts folder. deadlock-api answers. Playwright via `/tmp/pw`.
+
+Done:
+- Main: builds part 1 leftovers (a) and (c). The Pro page has "<group> builds that win": `proBuilds` in heroes.js
+  asks hero-build-stats once with the group's account ids (All pros, Eternus 6 or Night Shift, by the cohort tab)
+  and no hero, keeps builds with more wins than losses by the Wilson low end (3+ games, the API's default last 30
+  days, checked in its OpenAPI), six over all heroes, each led by its hero; with `?hero=` (the hero page's "Pro
+  stats" link) four of that hero's, above the heroes table. Two to a row where the column has room.
+- Every winning build (hero, player and Pro pages) shows its skill order from `details.ability_order`: currency 2
+  is an unlock, currency 1 an upgrade (costs 1, 2, 5 = tiers I to III); refunds and abilities that aren't the
+  hero's are left out (`buildSkills`). Checked on real build 814722 (Infernus): 4 unlocks then 12 upgrades, names
+  right. Drawn as a strip of ability pictures: dashed frame = unlock, typed tier in the corner = upgrade.
+- Fix: caveats.js had two `builds:` popups, so the winning builds' "?" showed the item-times text. The winning
+  builds' popup is now `wbuilds`; smoke fails on any popup key written twice.
+- Board: ink drawn on a match's Board tab is kept per match (localStorage `dl-board-matches-v1`, newest 20
+  matches), so leaving the tab or reloading keeps it.
+- smoke: skill order (unlocks, tiers, foreign ability and refund left out), Pro page builds over all heroes and
+  with `?hero=`, duplicate popup keys. browser.mjs: `pro-builds`, `hero-builds`.
+
+Next:
+1. Builds (b): author names for non-pro authors; the build's description and item annotations are the
+   author's own words (not AI), so they could show, kept short.
+2. Deco leftovers from part 2 (souls bar diamonds, score dial, tier plaques, callout medallions) as case-file pieces.
+3. Board: look at the match board on a real match on a phone again after the ink change.
+4. Lane and unspent fail on set C: split them before deciding.
+
+## 2026-12-22, run at 11:46 UTC (thread)
+
+Network: YouTube not tried (known block); no transcripts folder. Playwright via `/tmp/pw` (reinstalled).
+
+Done:
+- Main: the strategy board (part 3 of the major update). `#/board` (sidebar "Board") and the match page's Board
+  tab, both `board.js`. Map = `mapdata.js`, built by `dev/deadlock/mapbuild.mjs` from the 360 study matches
+  (sets A, B, C): walked ground 96x107 cells, spawns, 26 structures placed where heroes hitting them (EnemyNPC
+  combat, 2+ within 25 m) stood in the 4 s before each fell (22-95 matches each; lanes come out left / middle /
+  right for objective ids 1 / 3 / 4 on both teams, and the two halves mirror each other), Mid Boss at the centre
+  from 451 kills. Tools: move, pen, arrow, pin, erase (nearest mark within 2.5% of the width), undo, clear,
+  inks silver / red / team colours; free board saved in localStorage `dl-board-v1` with a hero picker per token.
+  Match board: scrubber (`?t=`), kill and structure marks under it, play 12x, jump to previous / next kill or
+  structure, dead heroes greyed at their death spot with respawn seconds (drawn under the living), fallen
+  structures crossed out, kills and alive per team, Mid Boss kills; heroes whose path can't be lined up show
+  "No position: X" instead of a guessed spot (seen on real match 158479056, slot 8). "To strategy board"
+  carries the moment and its ink to `#/board`. The turning point's stretch on Overview links to the board at
+  that moment. Token pictures fall back to initials.
+- Checked on a real match in Chromium (390 and 1440) through a throwaway server that answers the API with a
+  sample's metadata (/tmp script, not kept); drag, pen, arrow, pin, erase, reload and clear tested by script.
+- smoke: board checks (tokens, pickers, structures, tools, Board tab with `?t=`, marks, map data shape, the
+  turning point link); browser.mjs: `board` and `match-board` pages; 34 pages x 4 widths pass.
+- Second commit: tokens move with the arrow keys when focused (Shift for bigger steps); the player page's
+  Builds tab shows "Winning builds on <hero>" (heroes.js topBuilds/buildsCard, real build ids from Eternus and
+  pros) under the player's own build for their main or picked hero (builds part 1 leftover (a), player half).
+
+Next:
+1. The board: per-match ink kept when leaving the tab (keyboard moves done); ability ranges are not in the
+   data, so draw none.
+2. Builds part 1 leftovers (player page Builds tab, Pro page, ability order).
+3. Deco leftovers from part 2 (souls bar diamonds, score dial, tier plaques, callout medallions) as case-file pieces.
+4. Rebuild mapdata.js when Valve changes the map (compare a new study set's structure spots with the old).
+
+## 2026-12-22, run at 10:46 UTC (thread)
+
+Network: YouTube still not reachable from here (not retried beyond the known block); no transcripts folder.
+Playwright's own Chromium download fails through the proxy; playwright-core + @sparticuz/chromium in /tmp/pw works.
+
+Done:
+- Main: the Noir theme (part 2 of the major update), whole site, switched on: see the plan above. Before and
+  after screenshots compared at 390 and 1440 (match, player, home, heroes tiers, hero, items).
+- browser.mjs: 32 pages x 4 widths pass; check and smoke pass.
+
+Next:
+1. Strategy board (part 3): `#/board` with a map drawn from walked ground (deathMapOf's cells), draggable hero
+   tokens, pen and arrows, saved in localStorage; then the match page timeline scrubber.
+2. Builds part 1 leftovers (player page Builds tab, Pro page, ability order).
+3. The Deco leftovers listed under part 2.
+
+## 2026-12-22, run at 09:46 UTC (thread)
+
+Network: YouTube refused again; no transcripts folder. deadlock-api and statlocker.gg answer, deadlocklabs.gg
+403. Playwright via `/tmp/pw` (reinstalled).
+
+Done:
+- Main: "Little damage on objectives" split (Next 1) and retired. Sub-cases on sets A / B and a new third set C
+  (`/mnt/project-files/deadlock-auto/study-2026-12-22c`, 120 matches, `fetch-study.mjs` takes `--skip` more than
+  once). Bottom 10% with souls on par looked strong (4.99 / 3.06 / 1.96), but objective damage is close to the
+  result: the winners' team median was the higher in 353 of 360 matches, and the rule marked only winners where
+  the team out-pushed the other and only losers where it didn't. Found cases stay in `P.objLow`. study.mjs
+  gained objdmg sub-cases and a "+push" column (too pure to use; documented). Set C: lane 0.99 and unspent 0.80
+  vs deaths (fail); dead-objective 4.42 and farm 1.54 hold. Popup `mistakes` rewritten for three sets.
+- Anemois' new major update logged above (top priority). Started part 1: hero page "Winning builds" (real
+  build ids, Eternus and pro, win rate on a 30-70% gauge with the even line); guide notes removed.
+- Design: the Deco pass planned for the match feed was dropped, since the Noir theme replaces the look.
+
+Next:
+1. The major update, parts 1 to 3 above (Noir theme is the biggest; plan it as one CSS pass).
+2. real.mjs on set C reports 316 field problems, the same count before and after this run (exit 1 either way):
+   look at what they are.
+3. Lane and unspent fail on set C: split them (lane by deaths before 9:00 vs none; unspent by souls held) before
+   deciding; lane may move to a fact.
 
 ## 2026-12-22, run at 08:46 UTC (thread)
 

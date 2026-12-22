@@ -1626,10 +1626,13 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     // on par (the only case it added anything) it marked winners more often than losers, so it said
     // nothing true about what lost the game. Buy times stay on the Souls tab, without a verdict.
 
-    // ---- objectives: little damage on structures and the Mid Boss while the rest of the team pushed,
-    // against both the teammates and typical players of the hero (so a hero that rarely hits
-    // structures isn't flagged). Pro guides: a won fight is worth what it's turned into, and Walkers
-    // fall to the team that pushes together after one (Metro, Deathy; knowledge/macro.md).
+    // ---- objectives: no mistake for little damage on structures and the Mid Boss (retired Dec 22). It was
+    // judged against the teammates and typical players of the hero, but a team's objective damage is close
+    // to the result itself: in 353 of 360 real ranked matches the winners' median was the higher (about 290
+    // a minute against 108). So the rule marked only winners where the player's team out-pushed the other
+    // and only losers where it didn't, and any bar against typical players measures which team won (odds
+    // vs deaths 1.13 / 1.37 / 1.19 on three sets). Found cases stay in `objLow` for study.mjs.
+    let objLow = null;
     const objOf = (x) => x.stats[x.stats.length - 1].boss_damage ?? x.max_boss_damage ?? null;
     const mates = players.filter((x) => x.team === p.team && x !== p && !x.abandon_match_time_s).map(objOf);
     const myObj = objOf(p);
@@ -1640,13 +1643,44 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
         const pct = objDist ? percentile(myObj / mins, objDist) : null;
         // only with the hero's typical players known: against teammates alone it marked winners about
         // twice as often as losers in 90 real ranked matches (winners' teammates push a lot)
-        if(pct != null && mateMed >= OBJ_TEAM_MIN && myObj < mateMed * OBJ_TEAM && pct <= OBJ_PCT)
-            out.push({
+        if(pct != null && mateMed >= OBJ_TEAM_MIN && myObj < mateMed * OBJ_TEAM && pct <= OBJ_PCT) {
+
+            // for the study only (study.mjs --split): the player's souls and hero damage against the
+            // teammates' medians, the team's state at 20:00 and how the hero's typical player compares
+            const mateRows = players.filter((x) => x.team === p.team && x !== p && !x.abandon_match_time_s).map((x) => x.stats[x.stats.length - 1]);
+            const shareOf = (key) => {
+
+                const m = median(mateRows.map((s) => s[key] || 0));
+                return m ? (last[key] || 0) / m : null;
+
+            };
+            const tu = timeUse?.get(p.player_slot);
+            const tuMates = median(players.filter((x) => x.team === p.team && x !== p).map((x) => timeUse?.get(x.player_slot)?.farmAlive).filter((v) => v != null));
+            objLow = {
                 key: "objdmg", cost: null, sure: "likely", mine: myObj / mins, mates: mateMed / mins,
                 typical: objDist?.percentile50 ?? null, pct,
+                soulsShare: shareOf("net_worth"), heroDmgShare: shareOf("player_damage"),
+                farmTimeShare: tu && tuMates ? tu.farmAlive / tuMates : null,
+                behind20: !!behindAt(lead, 1200, p.team), ahead20: !!behindAt(lead, 1200, 1 - p.team),
+                typicalVsMates: objDist?.percentile50 ? objDist.percentile50 / (mateMed / mins) : null,
+                // the hero's typical player against the typical player of every hero (the hero's kind, apart
+                // from this game), and the teammates against the other team (the game's own state)
+                heroPush: (() => {
+
+                    const all = median(Object.values(dists || {}).map((d) => d?.boss_damage_per_min?.percentile50).filter((v) => v > 0));
+                    return all && objDist?.percentile50 ? objDist.percentile50 / all : null;
+
+                })(),
+                matesVsEnemy: (() => {
+
+                    const foes = median(players.filter((x) => x.team !== p.team && !x.abandon_match_time_s).map(objOf).filter((v) => v != null));
+                    return foes ? mateMed / foes : null;
+
+                })(),
                 title: "Little damage on objectives",
-                better: "Your teammates hit structures and the Mid Boss far more than you did. When your side wins a fight or has the wave pushed, join the push: one more hero on a Walker takes it before the enemy respawns. Farm a side lane only while your team can't push.",
-            });
+            };
+
+        }
 
     }
 
@@ -1659,7 +1693,7 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     const total = out.reduce((n, m) => n + (m.cost || 0), 0);
     return {
         slot: p.player_slot, account_id: p.account_id, hero_id: p.hero_id, team: p.team, net_worth: p.net_worth || last.net_worth || 0,
-        deaths: p.deaths.length, dropped: lostTotal, farmWhileDead, mistakes: out, total, gone: p.gone, picks, fightsLost, awayFrom,
+        deaths: p.deaths.length, dropped: lostTotal, farmWhileDead, mistakes: out, total, gone: p.gone, picks, fightsLost, awayFrom, objLow,
     };
 
 }

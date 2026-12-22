@@ -31,7 +31,8 @@ function objNames(objs) {
 
 
 // What decided it: the winner's best stretch, what happened in it, and leads nobody used.
-export function decidedCard(A) {
+// boardAt(t), when given, links the turning point's stretch to the Board tab at that moment.
+export function decidedCard(A, boardAt = null) {
 
     const T = A.turn, won = A.won;
     let head;
@@ -49,7 +50,7 @@ export function decidedCard(A) {
         }[T.kind];
         head = `<div class="turn-head"><span class="ptag">Turning point ${sureTag(T.sure)}</span>` +
             `<h3><span class="t${won}">${esc(TEAMS[won])}</span> ${esc(what)}</h3>` +
-            `<p class="dl-dim">${mmss(T.from)} to ${mmss(T.to)}: ${T.before >= 0 ? "+" : "−"}${short(Math.abs(T.before))} became ${T.after >= 0 ? "+" : "−"}${short(Math.abs(T.after))}</p></div>`;
+            `<p class="dl-dim">${boardAt ? `<a class="to-board" href="${boardAt(fight ? fight.start - 5 : T.from)}" title="This stretch on the board"><i aria-hidden="true">⌖</i>${mmss(T.from)} to ${mmss(T.to)}</a>` : `${mmss(T.from)} to ${mmss(T.to)}`}: ${T.before >= 0 ? "+" : "−"}${short(Math.abs(T.before))} became ${T.after >= 0 ? "+" : "−"}${short(Math.abs(T.after))}</p></div>`;
 
     }
     else
@@ -120,8 +121,6 @@ function factsOf(m, L) {
                 (m.farmTime != null && m.farmTimeMed != null ? ` From 10:00: farming ${pct(m.farmTime)} of your time alive (teammates' median ${pct(m.farmTimeMed)}), out of combat ${pct(m.outTime)}.` : "");
         case "unspent":
             return m.list.map((x) => `${mmss(x.t)}: ${short(x.souls)} unspent; next buy ${L.itemIcon(x.item)} at ${mmss(x.bought)}`).join("<br>");
-        case "objdmg":
-            return `${short(m.mine)} objective damage a minute; your teammates' median ${short(m.mates)}${m.typical != null ? `, typical player ${short(m.typical)}` : ""}${m.pct != null ? ` (bottom ${Math.max(1, Math.round(m.pct))}%)` : ""}.`;
 
     }
     return "";

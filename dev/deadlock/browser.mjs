@@ -192,6 +192,8 @@ try {
     const base = `http://127.0.0.1:${server.address().port}/deadlock/index.html?api=${encodeURIComponent(`http://127.0.0.1:${mockPort}`)}&data=/__data/snapshot.json`;
     const pages = {
         home: "#/", heroes: "#/heroes", "heroes-tiers": "#/heroes?view=grid", "hero": "#/hero/test-hero-3", items: "#/items", item: "#/item/test-item-2", pro: "#/pro",
+        // the pros' winning builds alone (hero portrait, items, skill order), and the hero page's
+        "pro-builds": {hash: "#/pro", shot: "section.wbuilds"}, "hero-builds": {hash: "#/hero/test-hero-3", shot: "section.wbuilds"},
         matches: "#/matches", match: `#/match/${matchId}`, "match-player": `#/match/${matchId}?p=${PLAYER}`,
         // the other tabs of the match page
         "match-mistakes-tab": `#/match/${matchId}?tab=mistakes&p=${PLAYER}`, "match-time": `#/match/${matchId}?tab=time`, "match-time-late": {hash: `#/match/${matchId}?tab=time&tu=late`, shot: "section.timeuse"}, "match-deaths": `#/match/${matchId}?tab=deaths`,
@@ -209,6 +211,10 @@ try {
         "match-killed": {hash: "#/match/110000002?tab=deaths", shot: "section.killedby"},
         // the deaths map with a player picked and one stretch of the game chosen
         "match-map": {hash: `#/match/${matchId}?tab=deaths&p=${PLAYER}&dm=late`, shot: "section.deathmap"}, players: "#/players",
+        // the strategy board, and a match's Board tab at 15:00 (tokens on the timeline)
+        board: {hash: "#/board", shot: "section.sb"}, "match-board": {hash: `#/match/${matchId}?tab=board&t=900`, shot: "section.sb"},
+        // the score's gauge alone (its typed label, the typical player's pin over the scale)
+        "player-dial": {hash: `#/player/${PLAYER}`, shot: "section.pdial"},
         player: `#/player/${PLAYER}`, "player-heroes": `#/player/${PLAYER}?tab=heroes`, "player-performance": `#/player/${PLAYER}?tab=performance`,
         "player-laning": `#/player/${PLAYER}?tab=laning`, "player-analysis": `#/player/${PLAYER}?tab=analysis`, "player-economy": `#/player/${PLAYER}?tab=souls`, "player-builds": `#/player/${PLAYER}?tab=builds`,
         leaderboard: "#/leaderboard", patches: "#/patches",
