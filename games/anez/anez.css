@@ -1,117 +1,180 @@
+/* The card of AneZ: a street at dusk. The game itself is the Godot build in web/. */
+
 .anez {
-    --paper:#fff1cf;
-    --ink:#302440;
-    --red:#c34438;
-    --mint:#8cddc4;
-    --face:Nunito,ui-rounded,"Arial Rounded MT Bold","Trebuchet MS",sans-serif;
-    position:relative;
+    --ink:#12101f;
+    --amber:#ffb03b;
+    --paper:#f3ead6;
+    width:100%;
+    min-width:0;
+    padding:30px;
+    box-sizing:border-box;
+    background:#141414;
+    border:1px solid #374151;
     border-radius:15px;
-    overflow:hidden;
-    color:var(--ink);
-    background:var(--ink);
-    border:1px solid #60655f;
-    font:16px/1.45 "Helvetica Neue",Arial,sans-serif;
+    color:var(--paper);
+    text-align:left;
+    user-select:none;
     container-type:inline-size;
 }
-.anez *, .anez *::before, .anez *::after { box-sizing:border-box; }
-.anez [hidden] { display:none !important; }
-.az-card-header {
+
+.anez [hidden] {
+    display:none !important;
+}
+
+.az-header {
     display:flex;
     align-items:baseline;
     justify-content:space-between;
-    gap:10px;
-    padding:24px 78px 24px 30px;
-    background:#141414;
-    color:#a3a3a3;
+    gap:20px;
 }
-.az-card-header h2 { margin:0; font-size:24px; line-height:1; color:gray; }
-.game-slot.is-open .az-card-header h2 { color:white; }
-.az-card-header span { font-size:.85rem; }
-.az-stage { position:relative; aspect-ratio:16/9; isolation:isolate; }
-.az-field,.az-title-art { display:block; width:100%; height:100%; outline:none; }
-.az-cover,.az-overlay,.az-title-art { position:absolute; inset:0; }
-.az-cover { display:flex; align-items:center; background:#ffedbe; color:var(--ink); }
-.az-title-art { pointer-events:none; object-fit:fill; }
-.anez-content { font-family:var(--face); }
-.az-cover-copy { position:relative; margin-left:5.5%; width:39%; }
-.az-kicker,.az-room-code { font-family:var(--face); font-weight:900; }
-.az-kicker { display:block; margin:0; font-size:.74rem; letter-spacing:.105em; text-transform:uppercase; }
-.az-cover h3 { margin:.32em 0 0 -.35em; width:min(100%,330px); }
-.az-wordmark { display:block; width:100%; height:auto; }
-.az-intro { margin:.6em 0 1.05em; max-width:29ch; font-size:clamp(.9rem,1.75cqw,1.17rem); font-weight:600; line-height:1.4; }
-.az-actions,.az-tools,.az-keys,.az-bar,.az-legend { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.anez button,.anez input { font:750 .88rem/1.22 var(--face); }
-.anez button { color:var(--ink); background:#fff7de; border:2px solid var(--ink); border-radius:10px; padding:.66em .94em; cursor:pointer; box-shadow:0 3px 0 var(--ink); }
-.anez button:hover { background:#ffdda1; }
-.anez button:active { box-shadow:0 1px 0 var(--ink); transform:translateY(2px); }
-.anez button:focus-visible,.anez input:focus-visible { outline:3px solid #197374; outline-offset:3px; }
-.anez .az-gold { color:var(--ink); background:#ff9157; }
-.anez .az-gold:hover { background:#ffad65; }
-.anez .az-link { display:inline-block; margin-top:1.05em; padding:.12em 0; background:transparent; box-shadow:none; border:0; border-bottom:2px solid currentColor; border-radius:0; }
-.az-bar { justify-content:space-between; padding:9px 13px; color:#fff2d6; background:var(--ink); }
-.az-keys { gap:6px 12px; font-size:.78rem; }
-.az-keys span { display:flex; align-items:center; gap:4px; }
-.az-keys kbd { font:800 .75rem/1.3 var(--face); color:var(--ink); background:#e8dac6; border-radius:4px; padding:1px 5px; }
-.az-tools { margin-left:auto; }
-.anez .az-tools button { font-size:.78rem; padding:.4em .7em; border-color:#a89bb3; color:#fff3d5; background:#4f3e5d; box-shadow:none; }
-.az-overlay { z-index:2; display:grid; place-items:center; padding:12px; background:#302440a8; overflow:auto; }
-.az-panel { width:min(100%,510px); max-height:100%; overflow:auto; padding:clamp(14px,3cqw,29px); background:var(--paper); color:var(--ink); border:3px solid var(--ink); border-radius:22px 16px 24px 15px; box-shadow:3px 5px 0 var(--ink); }
-.az-panel h3 { margin:.16em 0 .45em; font-size:clamp(1.55rem,4.4cqw,2.45rem); line-height:1.05; letter-spacing:-.045em; font-weight:900; outline:none; }
-.az-body p { margin:.6em 0 1em; }
-.az-body form { display:flex; gap:8px; margin:13px 0; }
-.az-body input { width:8em; padding:8px; border:2px solid var(--ink); border-radius:8px; background:#fff9e9; color:var(--ink); text-transform:uppercase; letter-spacing:.12em; }
-.az-room-code { font-size:2rem; letter-spacing:.12em; }
-.az-offers { display:grid; gap:8px; }
-.anez .az-offers button { display:grid; gap:3px; text-align:left; }
-.az-offers strong { font-size:1.05rem; }
-.az-offers small { font-weight:normal; }
-.az-atlas { display:block; width:100%; height:auto; max-height:21vh; background:#453651; border-radius:10px; object-fit:contain; }
-.az-legend { font-size:.77rem; margin-top:7px; }
-.az-legend b { color:var(--red); }
-.az-plate { float:right; width:32%; margin:0 0 8px 12px; border:2px solid var(--ink); border-radius:45% 50% 44% 48%; background:#a8dfd1; }
-.az-journal-nav { clear:both; }
-.az-touch { display:none; }
-.az-panel.az-wide { width:min(100%,880px); }
-.az-dock { display:grid; grid-template-columns:1.15fr 1fr; gap:14px; }
-.az-dock h4 { margin:0 0 6px; font-size:1rem; }
-.az-hold { float:right; color:#b06a1f; }
-.az-heirs { display:grid; gap:6px; }
-.anez .az-heir { display:grid; gap:1px; text-align:left; padding:.5em .7em; box-shadow:0 2px 0 var(--ink); }
-.anez .az-heir[aria-pressed=true] { background:#ffd49a; outline:3px solid #ff9157; outline-offset:-1px; }
-.az-heir strong { font-size:1.02rem; }
-.az-heir small { font-weight:600; line-height:1.3; }
-.az-heir ul { margin:2px 0 0; padding-left:1.1em; font-size:.74rem; font-weight:600; }
-.az-heir em { font-style:normal; font-size:.74rem; color:#a2541b; }
-.az-lifts { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-top:9px; }
-.anez .az-lifts button { padding:.35em .6em; font-size:.76rem; }
-.anez .az-lifts button[aria-pressed=true] { background:#ff9157; }
-.az-workshop { list-style:none; margin:0; padding:0 4px 0 0; display:grid; gap:4px; max-height:min(52vh,330px); overflow:auto; }
-.az-workshop li { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px 6px; border-radius:8px; background:#f7e3bd; }
-.az-workshop strong { font-size:.86rem; }
-.az-workshop strong span { font-weight:600; color:#7a5f7e; }
-.az-workshop small { display:block; font-size:.72rem; font-weight:600; line-height:1.25; }
-.anez .az-workshop button { padding:.3em .55em; font-size:.76rem; white-space:nowrap; }
-.anez .az-workshop button:disabled { opacity:.45; cursor:default; transform:none; box-shadow:0 2px 0 var(--ink); }
-.az-relics { margin:.3em 0 .9em; padding-left:1.2em; font-size:.85rem; }
-.game-slot.full:fullscreen > .anez:first-child { width:min(100%,calc((100dvh - 155px) * 1.7778)) !important; }
-@media (pointer:coarse) {
-    .az-touch { display:flex; justify-content:space-between; gap:2px; padding:4px; background:var(--ink); }
-    .az-touch div { display:flex; gap:2px; }
-    .az-touch button { padding:7px clamp(3px,1cqw,10px); min-height:42px; font-size:.8rem; touch-action:none; user-select:none; -webkit-user-select:none; }
-    .az-keys { display:none; }
-    .game-slot.full:fullscreen > .anez:first-child { width:min(100%,calc((100dvh - 195px) * 1.7778)) !important; }
+
+.az-title {
+    margin:0;
+    color:gray;
+    font-size:24px;
+    line-height:1;
+    transition:color 0.2s ease;
 }
-@container (max-width:540px) {
-    .az-stage:has(.az-cover:not([hidden])) { min-height:280px; }
-    .az-stage:has(.az-overlay:not([hidden])) { min-height:300px; }
-    .az-title-art { width:100%; object-fit:cover; object-position:center; }
-    .az-cover-copy { width:44%; margin:0 4%; }
-    .az-genre { font-size:.56rem; }
-    .az-cover .az-actions { align-items:stretch; flex-direction:column; width:max-content; gap:4px; }
-    .az-cover h3 { margin-left:-.15em; }
-    .az-cover button { font-size:.76rem; }
-    .az-intro { margin:.7em 0; font-size:.81rem; }
-    .az-cover .az-link { margin-top:.55em; }
-    .az-bar { padding:5px 7px; }
-    .az-dock { grid-template-columns:1fr; }
+
+.game-slot.is-open .az-title {
+    color:white;
+}
+
+.az-stats {
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+    align-items:baseline;
+    gap:6px 20px;
+    color:#888;
+}
+
+/* the gap below the header belongs to the body, so that it slides away with it */
+.az-field {
+    position:relative;
+    aspect-ratio:16 / 9;
+    margin-top:24px;
+    background:var(--ink);
+    border-radius:10px;
+    overflow:hidden;
+}
+
+.az-field iframe {
+    display:block;
+    width:100%;
+    height:100%;
+    border:none;
+}
+
+
+/* ---------------- Cover ---------------- */
+
+.az-cover,
+.az-street {
+    position:absolute;
+    inset:0;
+}
+
+.az-street {
+    display:block;
+    width:100%;
+    height:100%;
+}
+
+.az-notice {
+    position:absolute;
+    left:6%;
+    top:50%;
+    width:min(40%, 380px);
+    transform:translateY(-50%);
+}
+
+.az-notice h3 {
+    margin:0;
+    color:var(--amber);
+    font:900 clamp(44px, 10cqw, 104px) / 0.9 Impact, "Arial Narrow", "Helvetica Neue", sans-serif;
+    letter-spacing:0.01em;
+}
+
+.az-notice p {
+    margin:16px 0 20px;
+    font-size:clamp(13px, 1.7cqw, 17px);
+    line-height:1.5;
+}
+
+.az-notice small {
+    display:block;
+    margin-top:14px;
+    color:#a79fb8;
+    font-size:12px;
+    line-height:1.4;
+}
+
+
+/* ---------------- Buttons ---------------- */
+
+.anez .az-play,
+.anez .az-close {
+    border:0;
+    border-radius:4px;
+    font:inherit;
+    cursor:pointer;
+    transition:
+        background 0.15s ease,
+        transform 0.15s ease;
+}
+
+.anez .az-play {
+    padding:11px 38px;
+    background:var(--amber);
+    color:var(--ink);
+    font-size:18px;
+    font-weight:800;
+}
+
+.anez .az-play:hover {
+    background:#ffc76e;
+}
+
+.anez .az-close {
+    padding:4px 10px;
+    background:#2b2838;
+    color:var(--paper);
+    font-size:12px;
+}
+
+.anez .az-close:hover {
+    background:#3b374c;
+}
+
+.anez .az-play:active,
+.anez .az-close:active {
+    transform:scale(0.96);
+}
+
+.anez .az-play:focus-visible,
+.anez .az-close:focus-visible {
+    outline:3px solid var(--paper);
+    outline-offset:3px;
+}
+
+
+/* ---------------- Small and full screens ---------------- */
+
+@container (max-width: 560px) {
+
+    .az-field {
+        aspect-ratio:auto;
+        min-height:380px;
+    }
+
+    .az-notice {
+        width:86%;
+    }
+
+}
+
+/* the field is 16:9, so fit it to the screen's height */
+.game-slot.full:fullscreen > .anez {
+    width:min(100%, calc((100vh - 160px) * 16 / 9 + 62px)) !important;
 }
