@@ -13,65 +13,68 @@ An AFK game: it plays itself, grows while you are away, and is worth coming back
 
 ## For the director
 
-- **Order 1: done** on 2026-12-22. **Order 2 (one long arc): done** on 2026-12-23, as three places you dive between.
-  Checked in the web build: a fresh pool, the first dive through the hole by click, buying there, going back up, a
-  version 1 save that loads and stays, the card. `test/run.gd` prints every milestone for two simulated players:
+- **Order 1: done** 2026-12-22. **Order 2: done** 2026-12-23. **Order 3 (the tide): done** on 2026-12-23: the moon as
+  the promise, a tree of ten buds, an event in three acts (hold and ebb, low tide, flood).
+- `test/run.gd` plays four tides with three builds and prints everything. When the tide goes out at each full moon:
 
-  | player | the Kelp | the Dark | tide possible | longest time without a milestone before the tide |
-  | --- | --- | --- | --- | --- |
-  | looks in now and then | 18 min | 1 h 48 | 4 h 43 | 40 min, their own time away |
-  | never leaves | 18 min | 1 h 03 | 1 h 57 | 9.2 min |
+  | build | first | second | third | fourth | light caught by hand early in tide 4 |
+  | --- | --- | --- | --- | --- | --- |
+  | lantern, looks in now and then | 4 h 43 | 2 h 00 | 2 h 00 | 2 h 43 | 70% |
+  | brood, looks in now and then | 4 h 43 | 2 h 40 | 2 h 40 | 2 h 01 | 50% |
+  | current, looks in now and then | 4 h 43 | 2 h 00 | 3 h 20 | 4 h 03 | 59% |
+  | the same three, never leave | 1 h 57 | 1 h 02 to 1 h 10 | 54 min to 1 h 29 | 1 h 02 to 1 h 40 | 70 to 80% |
 
-- The ten minutes hold only for the player who never leaves (the test asserts that one). For that player the tide comes
-  after two hours, which may be short for "a few hours"; raising `TIDE_NEED` alone opens a gap right before it.
-- After the tide only molts are left to want (11 in four hours): order 3 has to come next. `TIDE_NEED` in `balance.gd`
-  is where it becomes possible. Nothing in the game mentions it yet.
-- Order 4: the hand adds 2.4x what comes in by itself (1.6x before), because Eddy and Spark make long chains easy.
-  Moondrops still go to the hand only. Shine and Echo still only add numbers.
-- Seen while playing: the numbers of a catch are hard to read on the moon; a catch still counting up follows you
-  through a dive; stars sit on top of fronds and each other's arms.
-- Never tested: the sound by ear (levels, echoes and the dive are guesses), touch, a real graphics card. The software
-  renderer gives 10 frames a second in the Pool and the Kelp, 14 in the Dark.
-- For Anemois at the merge: `dev/site/smoke.mjs` ends by clicking the old AneFK's Constellation button (`.af-chart`),
-  which is gone with the old card. That check needs new lines; workers may not edit `dev/`.
+- Doubts: for a player who never leaves the builds differ in what happens, hardly in the hand's share. Current is the
+  slowest build. The tree costs 19 pearls, a full moon brings 3, so it fills after six or seven tides, and there is
+  nothing after it (only four were simulated).
+- Never tested: any sound by ear, touch, and the feel of the 1.8 s hold and 5 s event at more than 5 frames a second.
+- A pool with everything planted is crowded, and the numbers of a catch are hard to read on the moon.
+- For Anemois at the merge: `dev/site/smoke.mjs` still clicks the old card's `.af-chart` at its end and needs new lines.
 
 ## The game now
 
 Hold to gather motes, let go to catch them: more in one catch pay more each. Everything earned makes the light reach
 deeper, which opens the next species and the next place. All places earn all the time; only the one in view is drawn.
 
-| place | species | wonder (two levels, bought once each) |
-| --- | --- | --- |
-| The Pool: moon, rocks, a floor that opens during the first 18 minutes | Glim, Frill | Eddy: a whirl brings motes together |
-| The Kelp: green and gold fronds in a current, a hole towards the Dark | Jelly, Star | Shoal: fish gather motes, paid by the clock, also away |
-| The Dark: no floor, sinking snow, something huge passes now and then | Ribbon, Ray | Spark: sweeping the lantern wakes extra motes |
+The Pool has Glim, Frill and the Eddy (brings motes together); the Kelp has Jelly, Star and the Shoal (gathers motes,
+also away); the Dark has Ribbon, Ray and the Spark (sweeping wakes extra motes).
 
-Dive with the ladder on the right, the hole, keys 1 to 3 or the wheel; dots on the ladder say where something can be
-bought. Species molt at 10, 25 and every 25 after. Three hand upgrades, moondrops, hatchlings while away, save version 2.
+**The tide.** From the Dark on a moon waxes above the ladder. Click it (or 4, T) for the reef. When it is full, holding
+the button sends the water out: light, creatures, upgrades and wonders go, pearls and the reef stay. At low tide pearls
+are planted and taken back for free. Each next moon needs far more light (`TIDE_GROWTH`). Loose pearls give 10% each.
 
-Prepared pools (localhost only, `--query "demo=..."`): `1` early, `opening` the floor giving way, `2` the Kelp just
-opened (press 2), `3` the Dark just opened (press 3), `pool`, `kelp`, `dark` late, `away`.
+| arm | 1 pearl | 2 pearls | 3 pearls |
+| --- | --- | --- | --- |
+| lantern | Undertow: the catch runs outward | Afterglow: a catch makes creatures shine | Buoy: gathers alone, tap it |
+| brood | Budding: creatures split alone | Swarm: one species has its season | Old shells: last tide's molters give double |
+| current | Open floor: starts in the Kelp | Loose wonders: all at every depth | The Guest: sweep along its lamps |
+
+Prepared pools (localhost only, `--query "demo=..."`): `1`, `opening`, `2` (press 2), `3` (press 3), `pool`, `kelp`,
+`dark`, `away`, `moon` (full, press 4), `low` (low tide), `second` (some minutes into it), `reef` (all planted).
 
 ## Traps
 
-- Pacing is touchy: one changed price moves everything after it. After any change in `rules/balance.gd` run
-  `test/run.gd -- tune` (half a second). The prices came from an automatic search that is not in the repo.
-- Browsers stop a hidden tab: never count time with `delta`, only with the clock (`main.gd`).
-- A new place extends `scene/place.gd` and is listed in `World.make`. Its `surface` is the one pass that reads the
-  screen, the most expensive thing there is; `scene/ripples.gdshaderinc` holds the ripples all of them share.
-- What hardly changes is painted once and kept (`scene/still.gd`). Repainting it every frame halves the frame rate.
-- Godot culls things that only a vertex shader moves: `Specks` needs `canvas_item_set_custom_rect`.
-- `fwidth` of a `fract()` draws dotted seams: take it from the value before `fract`.
-- The `.gd.uid` files belong in git.
+- Pacing is touchy: after any change in `rules/balance.gd` run `kit.py check`, then `test/run.gd -- tune` to see it all
+  without failing. All tests take half a minute, nearly all of it the simulated tides.
+- Browsers stop a hidden tab: never count time with `delta`, only with the clock. Pay over time in `Pool.flow`, which
+  stops at every moment the income changes. `pass_time` may return only `{split}`: ask `report.has("seconds")`.
+- `rate()` has the Afterglow and the season in it, `rate_of()` and `each()` don't. Golden light paid in seconds of
+  `rate()` gets both boosts. A test that changes `planted` must set `pearls` too, loose ones raise all light.
+- New things to tap belong in `World.press`, before the hand. With Undertow every tap catches something.
+- A new layer of the picture must join both lists, `World.empty` and `World.flood`. The sand reads no screen.
+- The moon's size and face are in `pool/water.gdshader` and `shore.gdshader`: change both or it jumps.
+- Only a place's `surface` reads the screen, the most expensive thing there is. What hardly changes is painted once
+  (`scene/still.gd`). `Specks` needs `canvas_item_set_custom_rect`. `fwidth` of a `fract()` draws seams.
+- `play.mjs` can't hold the mouse: import `launch, openGame` from it and use `page.mouse`. Hold the tide's button for
+  15 s there, the slow renderer needs it. The `.gd.uid` files belong in git.
 
 ## Learned from the web
 
-- [AbyssRium review](https://toucharcade.com/2016/08/26/abyssrium-review/): people love watching the world itself grow;
-  fish that look alike and the same action over and over bore them. Hence places, not more fish, and the wonders.
-- [What makes an idle game fun](https://reddit.zackpollard.pro/r/incremental_games/comments/1ko0i7y/what_makes_an_idleincremental_game_actually):
-  always show that something new is coming; bigger numbers against the same problem feel dead; a prestige that only adds
-  a few percent feels pointless (for order 3).
-- [The math of idle games, part III](https://gamedeveloper.com/design/the-math-of-idle-games-part-iii): bumpy progress
-  beats a smooth curve; big multipliers at round levels make the bursts.
-- [ABZU's director](https://80.lv/articles/interview-with-the-creative-director-of-abzu/): murk, light and colour make
-  the mood of a place, simple shapes keep it readable.
+- [Prestige, for and against](https://reddit.birdcat.cafe/r/incremental_games/comments/1itf1er/do_you_prefer_games_with_or_without_prestige):
+  good when it makes sense in the world and adds mechanics, bad when short resets for tiny gains are the best play.
+- [Free respecs between runs](https://reddit.birdcat.cafe/r/incremental_games/comments/1kruvz0/im_considering_allowing_free_respecs_between_runs):
+  they let players try builds and spend everything. Hence replanting for free.
+- [Gnorp Apologue, reviews](https://vaporlens.app/app/1473350/the_gnorp_apologue): builds are loved; useless talents,
+  scarce points and unexplained mechanics are not. Hence one plain sentence per bud and no weak one.
+- [The math of idle games, part III](https://gamedeveloper.com/design/the-math-of-idle-games-part-iii): pearls from
+  this tide's light alone, with a small exponent, keep every tide worth playing.

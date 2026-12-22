@@ -37,6 +37,9 @@ var pops: Array[Pop] = []
 var waked := Vector2.ZERO
 var ready_sparks := 0.0
 var swept := 0
+## the ring of the Undertow: where it started, and seconds since
+var tow_at := Vector2.ZERO
+var tow := -1.0
 
 
 func _init() -> void:
@@ -79,28 +82,73 @@ func pull() -> float:
 	return pool.reach() * minf(1.0, 0.4 + held_for * 2.0) if holding else 0.0
 
 
-## Returns how many were caught.
+## How many motes the lantern holds right now.
+func holds() -> int:
+	var sum := 0
+	for spot in motes.places:
+		if spot.distance_to(at) < Motes.CATCH + 4.0:
+			sum += 1
+	return sum
+
+
+## A lamp of the Guest was woken, the nth of this visit.
+func lamp(n: int) -> void:
+	@warning_ignore("integer_division")
+	sounds.pop(PENTATONIC[(n - 1) % 5] + 12 * ((n - 1) / 5), -5.0)
+
+
+func tow_reach() -> float:
+	return pool.reach() * Balance.UNDERTOW
+
+
+## Lets go. Returns how many were caught.
 func release() -> int:
 	if not holding:
 		return 0
 	holding = false
-	var places := PackedVector2Array()
+	# what the lantern holds first, then what the ring will meet, in the order it does
+	var found: Array[Vector2] = []
+	var far := Motes.CATCH + 4.0
+	if pool.has("undertow"):
+		far = tow_reach()
+		tow = 0.0
+		tow_at = at
+		water.ripple(at, 0.9)
 	for i in range(motes.places.size() - 1, -1, -1):
-		if motes.places[i].distance_to(at) < Motes.CATCH + 4.0:
-			places.append(motes.places[i])
+		if motes.places[i].distance_to(at) < far:
+			found.append(motes.places[i])
 			motes.remove(i)
+	found.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(at) < b.distance_squared_to(at))
+	return pop_all(PackedVector2Array(found))
+
+
+## Gives the light back without catching anything.
+func drop() -> void:
+	holding = false
+
+
+## One catch: they pop one after another, each a note higher. Returns how many.
+func pop_all(places: PackedVector2Array, ripe := 1.0) -> int:
 	var chain := places.size()
 	if chain == 0:
 		return 0
-	var worth := pool.mote_worth(chain)
+	var worth := pool.mote_worth(chain) * ripe
+	pool.glow_on(chain)
 	# well above the flash, which would wash the words out
 	var above := Vector2(at.x, maxf(at.y - 78.0, 110.0))
 	var note := fx.note(above, "", Style.IVORY, mini(24 + chain, 38), 1.5 + chain * 0.05)
 	var total := 0.0
+	var wait := 0.0
 	for i in chain:
 		var pop := Pop.new()
 		pop.at = places[i]
-		pop.wait = i * 0.055
+		if i:
+			wait += 0.055 if i < 20 else 0.035
+		pop.wait = wait
+		if tow == 0.0:
+			# not before the ring is there
+			wait = maxf(wait, (places[i].distance_to(at) - Motes.CATCH) / Balance.UNDERTOW_SPEED)
+			pop.wait = wait
 		pop.worth = worth
 		total += worth
 		pop.total = total
@@ -108,17 +156,22 @@ func release() -> int:
 		pop.note = note
 		pop.last = i == chain - 1
 		pops.append(pop)
+	note.life = maxf(note.life, wait + 1.0)
 	pool.catches += 1
 	pool.best_chain = maxi(pool.best_chain, chain)
 	water.ripple(at, 0.55 + 0.05 * mini(chain, 14))
-	creatures.startle(at, 0.4 + 0.05 * chain)
+	creatures.startle(at, 0.4 + 0.05 * mini(chain, 16))
 	caught.emit(chain)
 	return chain
 
 
 func advance(delta: float) -> void:
 	glow = move_toward(glow, 1.0 if holding else 0.0, delta * (3.0 if holding else 5.0))
-	var sparks := Balance.SPARK_MOST[pool.wonders[2]] if pool.place == 2 else 0
+	var sparks := Balance.SPARK_MOST[pool.wonder_here(2)]
+	if tow >= 0.0:
+		tow += delta
+		if tow * Balance.UNDERTOW_SPEED > tow_reach():
+			tow = -1.0
 	ready_sparks = minf(ready_sparks + delta / Balance.SPARK_EVERY, sparks)
 	if sparks:
 		sweep()
@@ -172,6 +225,12 @@ func echo(from: Vector2, worth: float) -> void:
 func _draw() -> void:
 	for pop in pops:
 		draw_texture_rect(Textures.glow, Rect2(pop.at.x - 20.0, pop.at.y - 20.0, 40.0, 40.0), false, Color(1.0, 1.0, 0.8, 0.9))
+	if tow >= 0.0:
+		# a band of light that runs outward and thins
+		var out := Motes.CATCH + tow * Balance.UNDERTOW_SPEED
+		var left := clampf(1.0 - out / (tow_reach() + 30.0), 0.0, 1.0)
+		for i in 5:
+			draw_arc(tow_at, maxf(out - i * 9.0, 1.0), 0.0, TAU, 72, Color(motes.tint.lerp(Style.IVORY, 0.5), (0.75 - i * 0.14) * sqrt(left)), 3.4 - i * 0.5, true)
 	if glow <= 0.0:
 		return
 	var reach := pool.reach()

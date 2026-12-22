@@ -13,9 +13,13 @@ func _init() -> void:
 	away()
 	depths()
 	wonders()
+	reef()
+	low_tide()
+	honest()
 	saves()
 	formats()
 	pacing()
+	tides()
 	if failures:
 		push_error("%d test(s) failed" % failures)
 	quit(1 if failures else 0)
@@ -151,6 +155,18 @@ func saves() -> void:
 	var old := Save.decode("{\"game\":\"anefk\",\"version\":1,\"tide\":5e9,\"levels\":[150,104,60,27,12,4],\"molts\":[4,3,2,1,0,0],\"hand\":[3,3,2],\"time\":5}")
 	expect(old.pool.is_open(1) and old.pool.is_open(2) and old.pool.levels[5] == 4 and old.pool.place == 0, "an old save finds its species in their depths")
 	expect(old.pool.wonders == [0, 0, 0] and old.pool.visited == [1, 0, 0], "an old save still has the dives and wonders before it")
+	expect(not old.pool.low and old.pool.tides == 0 and old.pool.planted.is_empty() and not old.pool.tide_ready(), "an old save knows no tide")
+	var rich := Save.decode("{\"game\":\"anefk\",\"version\":2,\"tide\":8e12,\"light\":1e12,\"played\":9000,\"levels\":[190,110,90,50,30,9],\"visited\":[1,1,1],\"time\":5}")
+	expect(rich.pool.tide_ready() and rich.pool.moon() == 1.0 and rich.pool.pearls_now() == 7 and rich.pool.tide_time == 9000.0, "a rich old save finds a full moon")
+	pool.pearls = 9
+	pool.tides = 2
+	pool.low = true
+	pool.planted = ["moonpull", "budding", "swarm"]
+	pool.season = 3
+	back = Save.decode(Save.encode(pool, 1.0, false))
+	expect(back.pool.low and back.pool.planted == pool.planted and back.pool.season == 3 and back.pool.spare() == 5, "the save keeps the reef and the low tide")
+	odd = Save.decode("{\"game\":\"anefk\",\"version\":3,\"pearls\":4,\"tides\":0,\"low\":true,\"planted\":[\"shells\",\"undertow\",7,\"moonpull\",\"buoy\",\"moonpull\",null,\"loose\"],\"season\":77,\"buoy\":1e9}")
+	expect(odd.pool.planted == ["moonpull", "undertow"] and not odd.pool.low and odd.pool.season == -1 and odd.pool.buoy <= Balance.BUOY_MOST, "an odd save grows no bud without its parent")
 	var file := "user://test-anefk.json"
 	Save.write(Save.encode(pool, 1.0, false), file)
 	Save.write(Save.encode(pool, 2.0, false), file)
@@ -162,6 +178,91 @@ func saves() -> void:
 	for name: String in [file, file + ".bak"]:
 		DirAccess.remove_absolute(name)
 	expect(Save.read(file).is_empty(), "a missing save is a new game")
+
+
+## Pearls, what the tide takes and what it leaves.
+func low_tide() -> void:
+	var pool := Pool.new()
+	expect(pool.go_out().is_empty() and not pool.moon_known(), "a new pool knows no moon and no tide")
+	pool.earn(Balance.SPECIES[4].need)
+	expect(pool.moon_known() and pool.moon() < 0.05 and pool.pearls_now() == 0, "the moon comes with the Dark, as a crescent")
+	pool.earn(Balance.TIDE_NEED)
+	expect(pool.moon() == 1.0 and pool.pearls_now() == 3, "a full moon brings three pearls")
+	pool.earn(pool.light_for(5))
+	expect(pool.pearls_now() == 5, "waiting longer brings more")
+	pool.levels = [60, 40, 30, 20, 10, 5]
+	pool.molts = [3, 2, 2, 1, 1, 0]
+	pool.hand = [2, 2, 2]
+	pool.wonders = [2, 1, 1]
+	pool.place = 2
+	var ever := pool.ever
+	var report := pool.go_out()
+	expect(report.pearls == 5 and pool.pearls == 5 and pool.tides == 1 and pool.low, "the tide leaves its pearls")
+	expect(pool.light == 0.0 and pool.tide == 0.0 and pool.levels.max() == 0 and pool.wonders.max() == 0 and pool.hand.max() == 0 and pool.place == 0, "and takes the rest")
+	expect(pool.ever == ever and pool.go_out().is_empty(), "it goes out once")
+	expect(pool.pass_time(5000.0, RandomNumberGenerator.new()).is_empty() and pool.light == 0.0, "nothing happens at low tide")
+	pool.plant("moonpull")
+	pool.plant("openfloor")
+	pool.come_in()
+	expect(not pool.low and pool.is_open(1) and pool.levels[2] == 1 and pool.free[0] == Balance.RETURNING, "the open floor comes with a Jelly")
+	expect(near(pool.pull(), Balance.MOONPULL * (1.0 + 3 * Balance.PEARL_SHARE)), "pearls that are kept help a little")
+	expect(not pool.plant("undertow") and not pool.uproot("openfloor"), "the reef is planted at low tide only")
+	expect(pool.tide_need() > Balance.TIDE_NEED and pool.light_for(3) == pool.tide_need(), "the next moon asks for more")
+
+
+func reef() -> void:
+	var pool := Pool.new()
+	pool.low = true
+	pool.pearls = 4
+	expect(not pool.plant("undertow"), "no bud without its parent")
+	expect(pool.plant("moonpull") and pool.plant("undertow") and pool.plant("afterglow"), "buds grow outwards")
+	expect(pool.spare() == 0 and not pool.plant("budding"), "no bud without its pearls")
+	expect(not pool.uproot("moonpull") and not pool.uproot("undertow") and pool.uproot("afterglow") and pool.spare() == 2, "only the outermost can be taken back")
+	var sum := 0
+	for node in Reef.NODES:
+		sum += node.cost
+		expect(node.arm == Reef.CENTRE or not Reef.find(Reef.parent(node.id)).is_empty(), node.id + " has a parent")
+	expect(sum == 19, "the whole reef costs 19 pearls, not %d" % sum)
+	pool.planted = ["moonpull", "undertow", "afterglow"]
+	pool.low = false
+	pool.levels[0] = 10
+	var rate := pool.rate()
+	pool.glow_on(5)
+	expect(near(pool.shine, 15.0) and near(pool.rate(), rate * Balance.SHINE_GAIN), "a catch of five shines for 15 seconds")
+	pool.planted = ["moonpull", "budding", "swarm", "shells"]
+	pool.pearls = 7
+	pool.shells[0] = 3
+	pool.shine = 0.0
+	expect(near(pool.rate(), rate * Balance.SHELL_GAIN), "old shells pay")
+	var price := pool.price(0)
+	pool.turn_season()
+	expect(pool.season == 0 and near(pool.rate(), rate * Balance.SHELL_GAIN * Balance.SEASON_GAIN) and near(pool.price(0), price * Balance.SEASON_PRICE), "a season pays more and costs less")
+
+
+## A gap paid in one piece is worth the same as in small steps.
+func honest() -> void:
+	for hours: float in [2.0, 6.0]:
+		var pools: Array[Pool] = []
+		for whole: bool in [true, false]:
+			var pool := Pool.new()
+			pool.pearls = 40
+			pool.tides = 3
+			for node in Reef.NODES:
+				pool.planted.append(node.id)
+			pool.levels = [150, 100, 80, 40, 20, 8]
+			pool.wonders = [2, 2, 2]
+			pool.shine = 40.0
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 5
+			if whole:
+				pool.flow(hours * 3600.0, rng, true)
+			else:
+				for second in int(hours * 3600.0):
+					pool.flow(1.0, rng)
+			pools.append(pool)
+		var ratio := pools[0].light / pools[1].light
+		expect(ratio > 0.93 and ratio < 1.07, "%.1f h away in one piece pay %.3f of the same time in small steps" % [hours, ratio])
+		expect(pools[0].splits == pools[1].splits and pools[0].free == pools[1].free and near(pools[0].buoy, pools[1].buoy), "and the same creatures split")
 
 
 func formats() -> void:
@@ -221,3 +322,42 @@ func tell(who: String, player: Player) -> void:
 	print("shares of the three places: ", line)
 	print("levels ", player.pool.levels, " molts ", player.pool.molts, " earned ", Format.number(player.pool.tide),
 		"; the hand adds %.2fx" % (player.by_hand / player.alone))
+
+
+## Several tides with three builds of the reef, for a player who looks in now and then and one who never leaves.
+func tides() -> void:
+	const BUILDS := {
+		"lantern": ["moonpull", "undertow", "budding", "afterglow", "buoy", "openfloor", "loose", "swarm", "shells"],
+		"brood": ["moonpull", "budding", "swarm", "shells", "openfloor", "loose"],
+		"current": ["moonpull", "openfloor", "loose", "guest", "undertow", "budding", "afterglow", "swarm"],
+	}
+	for stays: bool in [false, true]:
+		print("\n== tides of a player who ", "stays all the time" if stays else "looks in now and then")
+		var played := {}
+		for name: String in BUILDS:
+			var player := Player.new(stays)
+			var wishes: Array[String] = []
+			wishes.assign(BUILDS[name])
+			player.run_tides(4, wishes)
+			played[name] = player.tides
+			print(name)
+			for i in player.tides.size():
+				var one := player.tides[i]
+				print("  tide %d: %s (%d%%), %d pearls, by hand %d%% (first hour %d%%), Kelp %s, Dark %s, %d splits, %d seasons, longest gap %d min, %d buds: %s" % [
+					i + 1, Format.duration(one.length), roundi(100.0 * one.length / player.tides[0].length), one.pearls,
+					roundi(one.hand * 100.0), roundi(one.hour * 100.0), Format.duration(one.kelp), Format.duration(one.dark), one.splits, one.seasons, roundi(one.gap),
+					one.planted.size(), ", ".join(one.planted.slice(1))])
+		if OS.get_cmdline_user_args().has("tune"):
+			continue
+		for name: String in played:
+			var rows: Array[Dictionary] = played[name]
+			var second: float = rows[1].length / rows[0].length
+			expect(second >= 0.35 and second <= 0.70, "%s: the second tide takes %d%% of the first" % [name, roundi(second * 100.0)])
+			for row in rows:
+				expect(row.length > 0.35 * rows[0].length and row.pearls >= 3, "%s: no tide shrinks to a short run" % name)
+		expect(played.current[1].kelp < 60.0 and played.lantern[1].kelp > 300.0, "the current build opens in the Kelp, the lantern build in the Pool")
+		expect(played.brood[2].splits > 10 and played.brood[2].seasons > 5 and played.lantern[2].seasons == 0, "the brood grows by itself")
+		if not stays:
+			# compared over the first hour, because both are there and away at the same times in it
+			expect(played.lantern[3].hour > played.brood[3].hour + 0.10, "the lantern build lives from the hand (%d%%), the brood less (%d%%)" % [
+				roundi(played.lantern[3].hour * 100.0), roundi(played.brood[3].hour * 100.0)])

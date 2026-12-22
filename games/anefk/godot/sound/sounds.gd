@@ -7,6 +7,11 @@ const RATE := 22050
 var players: Array[AudioStreamPlayer] = []
 var turn := 0
 var water_player := AudioStreamPlayer.new()
+## the sea that draws back and comes in: 0 silent, 1 loud
+var surf := AudioStreamPlayer.new()
+var surf_goal := 0.0
+var surf_now := 0.0
+var bare := false
 var plip_sound: AudioStreamWAV
 var pop_sound: AudioStreamWAV
 var bell_sound: AudioStreamWAV
@@ -46,6 +51,9 @@ func _init() -> void:
 	water_player.stream = night()
 	water_player.volume_db = -25.0
 	add_child(water_player)
+	surf.stream = water_player.stream
+	surf.volume_db = -60.0
+	add_child(surf)
 
 
 func tone(seconds: float, wave: Callable, rate := RATE) -> AudioStreamWAV:
@@ -101,6 +109,7 @@ func wake() -> void:
 		return
 	awake = true
 	water_player.play()
+	surf.play()
 
 
 func go_to(place: int) -> void:
@@ -117,7 +126,30 @@ func dive(down: bool, first: bool) -> void:
 	plip(-4.0)
 
 
+## Higher and louder the more the water moves.
+func rush(delta: float) -> void:
+	surf_now = lerpf(surf_now, surf_goal, 1.0 - exp(-4.0 * delta))
+	surf.volume_db = linear_to_db(maxf(surf_now, 0.001) * 0.75)
+	surf.pitch_scale = 1.3 + 1.9 * surf_now
+	# while the sand is bare even the night is quieter
+	water_player.volume_db = [-25.0, -23.0, -20.0][where] - (14.0 if bare else 0.0)
+
+
+## One pearl after another, each a step higher than the last.
+func pearl(n: int) -> void:
+	var steps: Array[int] = [0, 4, 7, 12, 16, 19, 24]
+	start(bell_sound, -5.0 + steps[n % 7] + 12.0 * float(n >= 7) * 0.5, -5.0)
+	start(pop_sound, 7.0 + steps[n % 7], -12.0)
+
+
+## The Guest: the long fall of the dive, very low and slow.
+func call_guest() -> void:
+	start(sink_sound, -9.0, -3.0)
+	start(swell_sound, -12.0, -4.0)
+
+
 func _process(delta: float) -> void:
+	rush(delta)
 	for i in range(echoes.size() - 1, -1, -1):
 		echoes[i][0] -= delta
 		if echoes[i][0] <= 0.0:

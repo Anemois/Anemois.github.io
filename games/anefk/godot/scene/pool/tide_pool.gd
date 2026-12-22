@@ -19,6 +19,9 @@ var rocks_view: TextureRect
 var open := -1.0
 var placed := -1.0
 var called := 0.0
+## pearls that aren't planted lie down here
+var pearls := Node2D.new()
+var lying := -1
 
 
 func _init() -> void:
@@ -30,7 +33,8 @@ func _init() -> void:
 	rocks_still.transparent_bg = true
 	rocks_still.add_child(rocks)
 	rocks_view = picture(rocks_still)
-	for node: Node in [floor_still, light, ground, tips, flora]:
+	pearls.draw.connect(paint_pearls)
+	for node: Node in [floor_still, light, ground, pearls, tips, flora]:
 		below.add_child(node)
 	for node: Node in [rocks_still, rocks_view]:
 		above.add_child(node)
@@ -66,13 +70,20 @@ func keep_light() -> void:
 
 
 func advance(delta: float, pool: Pool) -> void:
-	var goal := pool.opening(1)
+	var goal := 1.0 if pool.low else pool.opening(1)
 	open = goal if open < 0.0 else lerpf(open, goal, 1.0 - exp(-0.7 * delta))
 	place()
 	# the open floor glows, more so until someone has been down there
 	called = move_toward(called, 0.0 if not pool.is_open(1) else (0.6 if pool.visited[1] else 1.0), delta * 0.5)
 	var beat := 0.8 + 0.2 * sin(Time.get_ticks_msec() * 0.0022)
 	ground_look.set_shader_parameter("glow", called * beat)
+	# the moon swells as the tide comes near
+	var moon := pool.moon() if pool.moon_known() else 0.0
+	surface.set_shader_parameter("moon_radius", 62.0 + 17.0 * moon * moon)
+	surface.set_shader_parameter("halo", moon * moon * (1.0 + 0.25 * beat if pool.tide_ready() else 0.7))
+	if pool.spare() != lying:
+		lying = pool.spare()
+		pearls.queue_redraw()
 	tips.visible = open > 0.76
 	tips.modulate = Color(1, 1, 1, clampf((open - 0.76) * 4.2, 0.0, 1.0) * (0.65 + 0.35 * called))
 
@@ -89,3 +100,12 @@ func place() -> void:
 	floor_look.set_shader_parameter("open", open)
 	floor_still.refresh()
 	rocks_still.refresh()
+
+
+## In small heaps left of the hole, so that a glance counts them.
+func paint_pearls() -> void:
+	@warning_ignore_start("integer_division")
+	for n in mini(lying, 40):
+		var heap := n / 5
+		var spot := Vector2(0.35 + 0.06 * (heap % 4), 0.66 - 0.36 * (heap / 4)) * size
+		Pearl.draw(pearls, spot + Vector2.from_angle(n * 2.4 + heap) * 9.0 * sqrt(n % 5 + 0.2), 7.0, 0.95, 0.30)

@@ -29,16 +29,27 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	draw_texture_rect(Textures.glow, Rect2(2, 5, 64, 64), false, Color(Style.GOLD, 0.75 + 0.25 * bump))
 	draw_circle(Vector2(34, 37), 9.0 + bump * 2.0, Style.IVORY, true, -1.0, true)
+	if pool.shine > 0.0:
+		# the afterglow of a catch runs out around the light
+		draw_texture_rect(Textures.glow, Rect2(-14, -11, 96, 96), false, Color(Style.GOLD, 0.30))
+		draw_arc(Vector2(34, 37), 19.0, 0.0, TAU, 40, Color(Style.GOLD, 0.18), 3.0, true)
+		draw_arc(Vector2(34, 37), 19.0, -PI * 0.5, -PI * 0.5 + TAU * pool.shine / Balance.SHINE_MOST, 40, Style.GOLD, 3.0, true)
 	var font := Style.bold()
 	var wide := Style.text(self, font, Vector2(60, 53), Format.number(shown), 46, Style.IVORY.lerp(Color.WHITE, bump * 0.6))
 	Style.text(self, Style.plain(), Vector2(70 + wide, 53), "light", 20, Color(Style.IVORY, 0.75))
 	if pool.income() > 0.0:
-		Style.text(self, Style.plain(), Vector2(62, 81), "+%s a second" % Format.number(pool.income()), 20, Style.IVORY)
+		Style.text(self, Style.plain(), Vector2(62, 81), "+%s a second%s" % [Format.number(pool.income()), ", shining" if pool.shine > 0.0 else ""], 20,
+			Style.GOLD if pool.shine > 0.0 else Style.IVORY)
 
 	var here: String = Balance.PLACES[pool.place].name
 	var down := Format.depth(Balance.SPECIES[pool.place * Balance.PER_PLACE].depth)
 	Style.text(self, Style.bold(), Vector2(24, 117), "%s, %s down" % [here, down], 18, Color(Style.IVORY, 0.85))
 	var next := pool.next_kind()
+	if pool.season >= 0:
+		var kindly := Balance.SPECIES[pool.season]
+		var where: String = "" if Pool.place_of(pool.season) == pool.place else " in " + Balance.PLACES[Pool.place_of(pool.season)].name.replace("The", "the")
+		Style.text(self, Style.bold(), Vector2(24, 149 if next < 0 else 199), "%s season%s: x%d for %d s" % [kindly.name, where, int(Balance.SEASON_GAIN), ceili(pool.season_in)],
+			18, Looks.HUES[pool.season].lerp(Color.WHITE, 0.3))
 	if next < 0:
 		return
 	draw_rect(Rect2(24, 126, 190, 3), Color(Style.IVORY, 0.16))

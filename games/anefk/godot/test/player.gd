@@ -1,6 +1,7 @@
 extends RefCounted
 ## A simulated player: buys whatever pays itself back first, saves up for upgrades and wonders that are near,
 ## and writes down when each milestone came. One looks in now and then, the other never leaves.
+## run_tides() goes on through several tides with one build of the reef, and keeps a row for each.
 
 const STEP := 1.0
 ## saves up for an upgrade or wonder that costs less than these seconds of light
@@ -20,7 +21,15 @@ var tide_at := -1.0
 var shares: Array[Array] = []
 var by_hand := 0.0
 var alone := 0.0
+## what came in while nobody was there, and the hand's share in the first hour of this tide
+var absent := 0.0
+var share := 0.0
 var waiting := 0.0
+## when this tide began, what it is planted for (ids, the dearest wish first), and the tides behind it:
+## {length, pearls, planted, hand (its share), hour (that of the first hour), kelp, dark, splits, seasons, gap (longest, as in longest_gap)}
+var began := 0.0
+var build: Array[String] = []
+var tides: Array[Dictionary] = []
 
 
 func _init(stays: bool) -> void:
@@ -30,24 +39,59 @@ func _init(stays: bool) -> void:
 
 ## At the pool for the first 15 minutes, then 7 of every 15 until 1.5 h, then 6 of every 40.
 func here() -> bool:
-	if always or time < 900.0:
+	var since := time - began
+	if always or since < 900.0:
 		return true
-	if time < 5400.0:
-		return fmod(time, 900.0) < 420.0
-	return fmod(time, 2400.0) < 360.0
+	if since < 5400.0:
+		return fmod(since, 900.0) < 420.0
+	return fmod(since, 2400.0) < 360.0
 
 
 func run(until: float) -> void:
 	while time < until:
-		time += STEP
-		var before := pool.income()
-		if here():
-			pool.pass_time(STEP, rng)
-			play_hand(before)
-			shop()
-		else:
-			pool.earn(before * STEP)
-		watch()
+		step()
+
+
+func step() -> void:
+	time += STEP
+	var before := pool.income()
+	if here():
+		pool.pass_time(STEP, rng)
+		play_hand(before)
+		shop()
+	else:
+		pool.flow(STEP, rng)
+		absent += before * STEP
+	if time - began <= 3600.0:
+		share = by_hand / maxf(by_hand + alone + absent, 1.0)
+	watch()
+
+
+## Goes out as soon as the moon is full and someone is there to see it.
+func run_tides(amount: int, wishes: Array[String]) -> void:
+	build = wishes
+	while tides.size() < amount and time - began < 40.0 * 3600.0:
+		step()
+		if pool.tide_ready() and here():
+			turn_tide()
+
+
+func turn_tide() -> void:
+	var row := {"length": time - began, "planted": pool.planted.duplicate(), "hand": by_hand / (by_hand + alone + absent), "hour": share,
+		"kelp": opened[1] - began, "dark": opened[2] - began, "splits": pool.splits, "seasons": pool.seasons,
+		"gap": longest_gap(began, time)[0] / 60.0}
+	row.pearls = pool.go_out().pearls
+	tides.append(row)
+	for id in build:
+		pool.plant(id)
+	pool.come_in()
+	began = time
+	by_hand = 0.0
+	alone = 0.0
+	absent = 0.0
+	waiting = 0.0
+	opened = [time, -1.0, -1.0]
+	reached.fill(-1.0)
 
 
 func watch() -> void:
@@ -83,21 +127,34 @@ func longest_gap(from: float, to: float) -> Array:
 ## Catches in the place where it pays most: the whirl makes chains longer, the plankton comes on top.
 func play_hand(rate: float) -> void:
 	alone += rate * STEP
-	if time < 6.0:
+	if time - began < 6.0:
 		return
 	var chain := 5 + 2 * pool.hand[0] + 2 * pool.wonders[0]
 	var each := 1.0 / Balance.MOTE_EVERY
 	if pool.wonders[2] > 0:
-		chain = 5 + 2 * pool.hand[0] + 3 * pool.wonders[2]
+		chain = 5 + 2 * pool.hand[0] + 3 * pool.wonders[2] + (2 * pool.wonders[0] if pool.has("loose") else 0)
 		each += 0.5 / Balance.SPARK_EVERY
+	if pool.has("undertow"):
+		chain = mini(roundi(chain * 1.9), 26)
 	waiting += STEP * each
 	while waiting >= chain:
 		waiting -= chain
-		var got := pool.mote_worth(chain) * chain * (1.0 + pool.echo_share())
-		pool.earn(got)
-		by_hand += got
+		take(chain)
+	if pool.buoy >= 24.0:
+		take(pool.take_buoy(), Balance.BUOY_WORTH)
 	if pool.drops > 0:
 		by_hand += pool.take_drop()
+	if pool.guest_due():
+		for lamp in 9:
+			by_hand += pool.take_lamp()
+		pool.guest_left()
+
+
+func take(chain: int, ripe := 1.0) -> void:
+	var got := ripe * pool.mote_worth(chain) * chain * (1.0 + pool.echo_share())
+	pool.earn(got)
+	by_hand += got
+	pool.glow_on(chain)
 
 
 func shop() -> void:

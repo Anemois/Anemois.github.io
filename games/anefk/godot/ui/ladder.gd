@@ -65,6 +65,11 @@ func stop(i: int, at: Vector2) -> void:
 		draw_circle(at, wide, Color(hue, 0.16), true, -1.0, true)
 	picture(i, at, Color(hue, 1.0 if here else (0.75 if open else 0.22)))
 	draw_arc(at, wide, 0.0, TAU, 44, Color(hue if open else Style.DIM, 1.0 if here else (0.45 + warmth[i] * 0.4 if open else 0.22)), 2.6 if here else 1.4, true)
+	if pool.season >= 0 and Pool.place_of(pool.season) == i and not here:
+		# a season is on down there
+		var warm := Looks.HUES[pool.season]
+		draw_texture_rect(Textures.glow, Rect2(at - Vector2(46, 46), Vector2(92, 92)), false, Color(warm, 0.30 + 0.12 * sin(time * 4.0)))
+		draw_arc(at, wide + 4.0, 0.0, TAU, 44, Color(warm, 0.8), 2.0, true)
 	if not open:
 		draw_arc(at, wide, -PI * 0.5, -PI * 0.5 + TAU * pool.opening(i), 44, Color(hue, 0.85), 2.4, true)
 	var words := Format.depth(Balance.SPECIES[i * Balance.PER_PLACE].depth)

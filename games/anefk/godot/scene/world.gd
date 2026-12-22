@@ -26,6 +26,12 @@ var drops := Drops.new()
 var hand := Hand.new()
 var fx := Fx.new()
 var dive := Dive.new()
+var shore := Shore.new()
+var buoy := Buoy.new()
+var guest := Guest.new()
+## what this visit's lamps have paid, and the number that says so
+var guest_sum := 0.0
+var guest_note: Fx.Note
 var size := Vector2(1280, 720)
 ## arrivals after being away, let in one by one
 var arriving: Array[int] = []
@@ -39,13 +45,15 @@ var next_call := 0.0
 ## what the shoal brought since it last said so
 var shoal_sum := 0.0
 var shoal_wait := 6.0
+## what the flood carries in: how far behind the waterline each one rides
+var riding: Array[float] = []
 var rng := RandomNumberGenerator.new()
 
 
 func _init(with: Pool, noise: Sounds) -> void:
 	pool = with
 	sounds = noise
-	for node: Node in [below, eddy, creatures, motes, shoal, water, above, drops, hand, fx]:
+	for node: Node in [below, guest, eddy, creatures, motes, shoal, water, shore, above, buoy, drops, hand, fx]:
 		picture.add_child(node)
 	add_child(picture)
 	add_child(dive)
@@ -61,12 +69,24 @@ func _init(with: Pool, noise: Sounds) -> void:
 		water.ripple(at, 0.75)
 		sounds.plip(-7))
 	dive.turned.connect(enter)
+	shore.found.connect(show_pearl)
+	guest.came.connect(func() -> void:
+		guest_sum = 0.0
+		guest_note = null
+		sounds.call_guest()
+		water.ripple(place.area.get_center(), 1.2))
+	guest.woke.connect(wake_lamp)
+	guest.left.connect(func(_sum: int) -> void: pool.guest_left())
+	shore.emptied.connect(empty)
+	shore.filled.connect(func() -> void: riding.clear())
 
 
 func fit(area: Vector2) -> void:
 	size = area
 	water.size = area
 	dive.fit(area)
+	shore.fit(area)
+	guest.fit(area)
 	for one in places:
 		if one:
 			one.fit(area)
@@ -77,6 +97,9 @@ func fit(area: Vector2) -> void:
 func start() -> void:
 	opened = count_open()
 	enter(pool.place)
+	if pool.low:
+		shore.rest()
+		empty()
 
 
 # --- places
@@ -113,10 +136,12 @@ func enter(which: int) -> void:
 	drops.all.clear()
 	drops.queue_redraw()
 	next_arrival = 0.6
+	guest.vanish()
 	eddy.visible = false
-	shoal.visible = which == 1
+	eddy.shown = 0.0
+	shoal.visible = pool.wonder_here(1) > 0
 	shoal_sum = 0.0
-	hand.ready_sparks = Balance.SPARK_MOST[pool.wonders[2]]
+	hand.ready_sparks = Balance.SPARK_MOST[pool.wonder_here(2)]
 	sounds.go_to(which)
 	arrived.emit(which, first)
 
@@ -131,7 +156,7 @@ func settle() -> void:
 
 
 func dive_to(which: int) -> bool:
-	if dive.busy() or which == where or which < 0 or which > 2 or not pool.is_open(which):
+	if dive.busy() or shore.act != Shore.Act.NONE or which == where or which < 0 or which > 2 or not pool.is_open(which):
 		return false
 	hand.release()
 	var first := pool.visited[which] == 0
@@ -142,7 +167,7 @@ func dive_to(which: int) -> bool:
 
 ## Is this point on the open way down?
 func over_hole(at: Vector2) -> bool:
-	return where < 2 and pool.is_open(where + 1) and at.distance_to(place.hole) < size.y * 0.13
+	return where < 2 and not shore.visible and pool.is_open(where + 1) and at.distance_to(place.hole) < size.y * 0.13
 
 
 # --- every frame
@@ -151,19 +176,38 @@ func advance(delta: float) -> void:
 	dive.advance(delta)
 	picture.transform = dive.view()
 	place.advance(delta, pool)
-	if where == 0:
-		settle()
-		eddy.advance(delta, place.area, pool.wonders[0])
+	shore.advance(delta)
+	if pool.low and not shore.busy():
+		# nothing but sand: the water isn't even drawn
+		fx.advance(delta)
+		return
+	if not shore.dry():
+		if where == 0:
+			settle()
+		eddy.advance(delta, place.area, pool.wonder_here(0))
 		motes.whirl = eddy.middle
 		motes.whirl_reach = eddy.reach() if eddy.level else 0.0
-	elif where == 1:
 		show_shoal(delta)
-	let_in(delta)
-	call_down(delta)
+		show_buds()
+		let_in(delta)
+		call_down(delta)
+		if pool.guest_due() and not guest.here() and not quiet and not dive.busy():
+			guest.come()
+	guest.advance(delta, hand.at, hand.holding)
 	hand.advance(delta)
 	motes.advance(delta, hand.at, hand.pull())
+	creatures.after = move_toward(creatures.after, 1.0 if pool.shine > 0.0 else 0.0, delta * 1.6)
 	creatures.advance(delta, motes)
+	buoy.visible = pool.has("buoy") and not shore.visible
+	if buoy.visible:
+		buoy.tint = place.tint
+		buoy.advance(delta, place.area, pool.buoy)
+	if shore.visible:
+		carry()
 	drops.advance(delta)
+	if shore.dry() or shore.act == Shore.Act.PULL:
+		for drop in drops.all:
+			drop.at = shore.carry(drop.at, 80.0)
 	fx.advance(delta)
 	# now and then something breaks the surface by itself
 	idle_ripple -= delta
@@ -182,8 +226,8 @@ func count_open() -> int:
 ## The moment the floor opens, and the bubbles that rise from the hole until somebody dives.
 func call_down(delta: float) -> void:
 	var fresh := count_open() > opened
+	opened = count_open()
 	if fresh:
-		opened = count_open()
 		sounds.swell()
 		sounds.bell()
 	if where == 2 or not pool.is_open(where + 1) or pool.visited[where + 1] or dive.busy():
@@ -204,10 +248,11 @@ func call_down(delta: float) -> void:
 
 ## The rules pay the shoal by the clock; here it says what that was, whenever a school is in the middle.
 func show_shoal(delta: float) -> void:
+	shoal.visible = pool.wonder_here(1) > 0
+	if not shoal.visible:
+		return
 	shoal.match_to(pool.wonders[1])
 	shoal.advance(delta, motes)
-	if pool.wonders[1] == 0:
-		return
 	shoal_sum += pool.shoal_income() * delta
 	shoal_wait -= delta
 	if shoal_wait > 0.0 or quiet:
@@ -243,6 +288,135 @@ func let_in(delta: float) -> void:
 		return
 
 
+# --- the tide
+
+## The waterline takes along what swims. Coming back, it brings the first creatures.
+func carry() -> void:
+	if shore.act == Shore.Act.FLOOD:
+		for i in mini(riding.size(), creatures.all.size()):
+			var one := creatures.all[i]
+			if riding[i] < 0.0:
+				continue
+			one.at.x += riding[i] - shore.depth_at(one.at)
+			one.speed = Vector2(-260.0, 0.0)
+			one.heading = PI
+			# far enough in: it swims on by itself
+			if one.at.x < place.area.position.x + place.area.size.x * (0.30 + 0.17 * i):
+				riding[i] = -1.0
+		return
+	for one in creatures.all:
+		var to := shore.carry(one.at, 90.0 + 40.0 * sin(one.wander))
+		if one.kind == 4 and to != one.at:
+			for i in one.chain.size():
+				one.chain[i] += to - one.at
+		one.at = to
+	for i in motes.places.size():
+		motes.places[i] = shore.carry(motes.places[i], 40.0 + 60.0 * fposmod(motes.seeds[i], 1.0))
+
+
+## The water draws back for good: what lies on it goes too.
+func ebb(amount: int) -> void:
+	hand.drop()
+	arriving.clear()
+	guest.vanish()
+	motes.whirl_reach = 0.0
+	eddy.level = 0
+	shore.ebb(amount)
+	opened = 1
+
+
+func show_pearl(n: int, at: Vector2) -> void:
+	sounds.pearl(n)
+	fx.burst(at, 12, Color(0.95, 0.90, 0.80), 150.0, 9.0)
+	fx.ring(at, 62.0, Style.IVORY, 0.8)
+
+
+## Bare sand: the water below it needs no drawing.
+func empty() -> void:
+	creatures.all.clear()
+	for node: CanvasItem in [below, guest, eddy, creatures, motes, shoal, water, drops, hand, buoy]:
+		node.visible = false
+	# nor does the light on its floor; enter() wakes it again
+	(place as TidePool).light.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+func flood() -> void:
+	for node: CanvasItem in [below, creatures, motes, water, drops, hand]:
+		node.visible = true
+	enter(0)
+	opened = count_open()
+	shore.flood()
+	riding.clear()
+	for i in creatures.all.size():
+		riding.append(70.0 + 34.0 * i)
+		creatures.all[i].at = place.area.position + place.area.size * Vector2(2.0, 0.28 + 0.44 * fposmod(i * 0.618, 1.0))
+
+
+# --- what the reef's buds do
+
+## Creatures that split, and the seasons.
+func show_buds() -> void:
+	if creatures.season != pool.season:
+		creatures.show_season(pool.season)
+		if pool.season >= 0:
+			sounds.swell()
+			if Pool.place_of(pool.season) == where:
+				water.ripple(place.area.get_center(), 1.0)
+				fx.note(place.area.get_center() + Vector2(0.0, -120.0), "%s season" % Balance.SPECIES[pool.season].name,
+					Looks.HUES[pool.season].lerp(Color.WHITE, 0.3), 34, 3.0)
+
+
+func split(kind: int) -> void:
+	if Pool.place_of(kind) != where or shore.visible:
+		return
+	var at := creatures.split(kind)
+	if not at.is_finite():
+		return
+	creatures.match_to(pool, at, arriving)
+	if creatures.all[-1].born < 0.1:
+		creatures.all[-1].speed = -Vector2.from_angle(creatures.all[-1].heading) * 90.0
+	water.ripple(at, 0.6)
+	fx.ring(at, 90.0, Looks.HUES[kind], 0.9)
+	fx.burst(at, 18, Looks.HUES[kind], 170.0, 12.0)
+	fx.note(at + Vector2(0.0, -44.0), "+1 " + Balance.SPECIES[kind].name, Looks.HUES[kind].lerp(Color.WHITE, 0.35), 24, 2.0)
+	sounds.pop(-5)
+	sounds.pop(2)
+
+
+## Each lamp a note higher; the last one lets all of them ring.
+func wake_lamp(at: Vector2, sum: int) -> void:
+	guest_sum += pool.take_lamp()
+	hand.lamp(sum)
+	fx.burst(at, 12, Color("ffe2a0"), 190.0, 13.0)
+	fx.ring(at, 70.0, Color("ffe2a0"), 0.7)
+	# one number that follows the hand and grows
+	if guest_note == null or guest_note.age >= guest_note.life:
+		guest_note = fx.note(at, "", Style.GOLD, 26, 1.6)
+	guest_note.at = Vector2(clampf(at.x, 90.0, size.x - 170.0), at.y - 56.0)
+	guest_note.text = "+" + Format.number(guest_sum)
+	guest_note.big = 25 + sum
+	guest_note.punch = 1.0
+	guest_note.age = minf(guest_note.age, 0.3)
+	water.ripple(at, 0.35)
+	if sum == Balance.GUEST_LAMPS:
+		sounds.bell()
+		sounds.call_guest()
+		water.ripple(at, 1.6)
+		creatures.startle(at, 1.2)
+		for i in Balance.GUEST_LAMPS:
+			fx.burst(guest.lamp(i), 9, Style.GOLD, 260.0, 14.0)
+			fx.ring(guest.lamp(i), 120.0, Style.GOLD, 0.9)
+
+
+func pop_buoy() -> void:
+	hand.at = buoy.at
+	var places := buoy.places()
+	pool.take_buoy()
+	buoy.pulse = 1.0
+	sounds.plip()
+	hand.pop_all(places, Balance.BUOY_WORTH)
+
+
 func hatch_show(kind: int, at: Vector2) -> void:
 	water.ripple(at, 0.45)
 	fx.ring(at, 70.0, Looks.HUES[kind], 0.8)
@@ -273,6 +447,7 @@ func bought(kind: int, deal: Dictionary) -> void:
 func wondered() -> void:
 	sounds.swell()
 	var at := place.area.get_center()
+	shoal.visible = pool.wonder_here(1) > 0
 	if where == 0:
 		eddy.shown = 0.0
 		eddy.advance(0.0, place.area, pool.wonders[0])
@@ -290,9 +465,16 @@ func wondered() -> void:
 
 
 func press(at: Vector2) -> void:
+	if shore.act != Shore.Act.NONE:
+		if shore.act != Shore.Act.FLOOD:
+			shore.hurry = 4.0
+		return
 	if dive.busy():
 		return
 	var found := drops.at(at)
+	if found < 0 and buoy.has_point(at):
+		pop_buoy()
+		return
 	if found < 0:
 		hand.press(at)
 		return

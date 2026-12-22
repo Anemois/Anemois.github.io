@@ -66,6 +66,10 @@ func sign_at(at: Vector2, ink: Color) -> void:
 				draw_circle(spot, lerpf(5.0, 1.2, t), Color(ink, 1.0 - t * 0.75), true, -1.0, true)
 
 
+func share(level: int) -> float:
+	return Balance.SHOAL_SHARE[level] * (Balance.LOOSE_SHOAL if pool.has("loose") else 1.0)
+
+
 func tip() -> Dictionary:
 	var level := pool.wonders[which]
 	var kindly := Balance.WONDERS[which]
@@ -76,10 +80,10 @@ func tip() -> Dictionary:
 		0:
 			now = "Long catches come together in it by themselves." if level == 0 else ("Next: a wider and stronger whirl." if level == 1 else "It can't get any wider.")
 		1:
-			now = "It brings %d%% of what your creatures give" % roundi(Balance.SHOAL_SHARE[level] * 100.0)
-			now += ", also while you are away." if full() else (", then %d%%, also while you are away." % roundi(Balance.SHOAL_SHARE[level + 1] * 100.0))
+			now = "It brings %d%% of what your creatures give" % roundi(share(level) * 100.0)
+			now += ", also while you are away." if full() else (", then %d%%, also while you are away." % roundi(share(level + 1) * 100.0))
 			if level == 0:
-				now = "+%d%% of what your creatures give, also while you are away." % roundi(Balance.SHOAL_SHARE[1] * 100.0)
+				now = "+%d%% of what your creatures give, also while you are away." % roundi(share(1) * 100.0)
 		2:
 			now = "Up to %d wake in one sweep" % Balance.SPARK_MOST[maxi(level, 1)] + ("." if full() or level == 0 else ", then %d." % Balance.SPARK_MOST[level + 1])
 	return {"title": kindly.name, "lines": [kindly.about, now]}

@@ -40,8 +40,48 @@ const SHOAL_SHARE: Array[float] = [0.0, 0.15, 0.30]
 const SPARK_MOST: Array[int] = [0, 8, 14]
 const SPARK_EVERY := 2.0
 
-## Light earned since the last tide at which the tide could go out (prestige: not built yet).
+## Light earned since the last tide at which the moon is full and the tide can go out. Every tide asks for more
+## than the one before, or the late ones would shrink to minutes.
 const TIDE_NEED := 2.4e11
+const TIDE_GROWTH := 40.0
+const TIDE_BEND := 0.95
+## A tide leaves this many pearls, more when it went on past the full moon: (light / need) ^ power.
+const PEARLS := 3.0
+const PEARL_POWER := 0.25
+## what every pearl that isn't planted adds to all light
+const PEARL_SHARE := 0.10
+## the Glims that ride in on the first wave of a new tide
+const RETURNING := 3
+
+## What the buds of the reef do (rules/reef.gd says it in words).
+const MOONPULL := 3.0
+## how far the ring runs, in reaches of the lantern, and how fast
+const UNDERTOW := 1.9
+const UNDERTOW_SPEED := 560.0
+const SHINE_GAIN := 2.0
+const SHINE_EACH := 3.0
+const SHINE_MOST := 60.0
+const BUOY_EVERY := 15.0
+const BUOY_MOST := 40
+const BUOY_WORTH := 4.0
+## the seconds until the next creature splits: every split of this tide makes the next one a little later
+const BUD_FIRST := 25.0
+const BUD_EVERY := 150.0
+const BUD_SLOWER := 0.05
+const SEASON_FIRST := 45.0
+const SEASON_WAIT := 180.0
+const SEASON_LONG := 60.0
+const SEASON_GAIN := 8.0
+const SEASON_PRICE := 0.5
+## The Guest: seconds until it comes, how long it takes to pass, its lamps, and the seconds of light in each
+const GUEST_FIRST := 50.0
+const GUEST_EVERY := 210.0
+const GUEST_LONG := 24.0
+const GUEST_LAMPS := 12
+const GUEST_WORTH := 60.0
+const SHELL_GAIN := 2.0
+## a loose shoal hunts at three depths instead of one
+const LOOSE_SHOAL := 3.0
 
 ## A species molts at these levels, and every 25 after them. The buy that molts costs this many normal
 ## prices and multiplies what the species gives: the first two molts by "molt", all later ones by "grand".

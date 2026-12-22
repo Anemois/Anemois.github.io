@@ -9,6 +9,8 @@ uniform sampler2D noise : repeat_enable, filter_linear;
 uniform vec2 size = vec2(1280.0, 720.0);
 uniform vec2 moon = vec2(860.0, 250.0);
 uniform float moon_radius = 62.0;
+// a ring of light around it when the tide is near
+uniform float halo = 0.0;
 
 #include "res://scene/ripples.gdshaderinc"
 
@@ -64,6 +66,8 @@ void fragment(){
 
 	col = mix(col, face, disc * 0.93);
 	col += IVORY * (exp(-max(still - moon_radius, 0.0) / 42.0) * 0.26 + exp(-still / 300.0) * 0.11) * (1.0 - disc);
+
+	col += IVORY * halo * (0.20 * exp(-pow((still - moon_radius * 2.25) / 9.0, 2.0)) + 0.16 * exp(-max(still - moon_radius, 0.0) / 95.0)) * (1.0 - disc);
 
 	// the glitter around it: short bright dashes that come and go
 	float glow = exp(-still * still / 17000.0);

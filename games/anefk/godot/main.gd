@@ -11,6 +11,14 @@ var last := 0.0
 var next_save := SAVE_EVERY
 var demo := ""
 var front := CanvasLayer.new()
+## everything that makes room for the tide and its reef
+var chrome := Control.new()
+var moon: Moon
+var reef: ReefView
+## the moon was full a moment ago
+var was_full := false
+## what the last tide was: pool.go_out()
+var gone := {}
 var shelf: Shelf
 var status: Status
 var ladder: Ladder
@@ -43,14 +51,17 @@ func _ready() -> void:
 			report = pool.pass_time(Save.gap(saved.time, last), rng)
 	world = World.new(pool, sounds)
 	add_child(world)
-	if report:
+	if report.has("seconds"):
 		world.quiet = true
-		world.arriving.assign(report.hatched)
+		world.arriving.assign(report.hatched.slice(0, 12))
+	was_full = pool.tide_ready()
 	build_front()
 	get_viewport().size_changed.connect(fit)
 	fit()
 	world.start()
-	if report:
+	if pool.low:
+		reef.show_up()
+	if report.has("seconds"):
 		show_away(report)
 	watch_page()
 
@@ -62,10 +73,26 @@ func build_front() -> void:
 	ladder = Ladder.new(pool)
 	hint = Hint.new(pool, world)
 	hint.shelf = shelf
+	moon = Moon.new(pool)
+	reef = ReefView.new(pool, world.shore)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for part: Control in [title, hint, status, shelf, ladder, mute]:
+	chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for part: Control in [status, shelf, ladder, moon, mute]:
+		chrome.add_child(part)
+	for part: Control in [hint, chrome, reef, title]:
 		front.add_child(part)
 	add_child(front)
+	moon.chosen.connect(toggle_reef)
+	reef.closed.connect(toggle_reef)
+	reef.pulled.connect(pull)
+	reef.planted.connect(plant)
+	reef.flooded.connect(flood)
+	world.shore.purse = reef.purse
+	world.shore.found.connect(func(n: int, _at: Vector2) -> void: tally(n + 1))
+	world.shore.emptied.connect(func() -> void:
+		reef.show_up()
+		title.end())
+	world.shore.filled.connect(filled)
 	shelf.species_tapped.connect(buy)
 	shelf.hand_tapped.connect(buy_hand)
 	shelf.wonder_tapped.connect(buy_wonder)
@@ -152,6 +179,107 @@ func dive_to(where: int) -> void:
 		sounds.tick()
 
 
+# --- the tide
+
+## Nothing of the usual interface while the reef is open or the water is on the move.
+func bare() -> bool:
+	return reef.open or pool.low or world.shore.act in [Shore.Act.EBB, Shore.Act.PEARLS, Shore.Act.FLOOD]
+
+
+func toggle_reef() -> void:
+	sounds.wake()
+	if pool.low or world.shore.busy() or not pool.moon_known() or away and is_instance_valid(away):
+		return
+	world.hand.release()
+	hint.moon_seen = true
+	sounds.plip()
+	if reef.open:
+		reef.go()
+	else:
+		reef.show_up()
+
+
+## The button is held or let go. Elsewhere the way up to the Pool comes first.
+func pull(on: bool) -> void:
+	sounds.wake()
+	if on and world.where != 0:
+		world.dive_to(0)
+	if not on:
+		world.shore.pull(false)
+
+
+func run_tide(delta: float) -> void:
+	var shore := world.shore
+	if reef.holding and not shore.pulling and world.where == 0 and not world.dive.busy():
+		shore.pull(true)
+	if shore.pulling and shore.held >= 1.0:
+		go_out()
+	match shore.act:
+		Shore.Act.PULL: sounds.surf_goal = 0.15 + 0.6 * shore.held
+		Shore.Act.EBB: sounds.surf_goal = 0.85
+		Shore.Act.FLOOD: sounds.surf_goal = 1.0
+		Shore.Act.LOW: sounds.surf_goal = 0.05
+		_: sounds.surf_goal = 0.0
+	sounds.bare = shore.act in [Shore.Act.PEARLS, Shore.Act.LOW]
+	if pool.tide_ready() != was_full:
+		was_full = not was_full
+		if was_full:
+			hint.moon_seen = false
+			sounds.swell()
+			sounds.bell()
+	chrome.modulate.a = move_toward(chrome.modulate.a, 0.0 if bare() else 1.0, delta * 3.0)
+	chrome.visible = chrome.modulate.a > 0.0
+	hint.visible = not bare()
+
+
+func go_out() -> void:
+	gone = pool.go_out()
+	was_full = false
+	world.ebb(gone.pearls)
+	reef.go()
+	sounds.swell()
+	save()
+
+
+## The pearls count up under what the tide was.
+func tally(amount: int) -> void:
+	title.tell(ReefView.pearls(amount), "The %s tide: %s, %s light" % [ReefView.ordinal(pool.tides), Format.duration(gone.seconds), Format.number(gone.light)], amount > 1, 0.0, 0.60)
+
+
+func plant(id: String, on: bool) -> void:
+	sounds.wake()
+	if on:
+		sounds.pearl(Reef.find(id).step + 1)
+	else:
+		sounds.plip(-5.0)
+	save_soon()
+
+
+func flood() -> void:
+	sounds.wake()
+	pool.come_in()
+	hint.moon_seen = true
+	world.flood()
+	reef.go()
+	sounds.swell()
+	var names: Array[String] = []
+	for id in pool.planted:
+		names.append(Reef.find(id).name)
+	var line := "The water is back."
+	if names:
+		line = names[0] + " is in the water now." if names.size() == 1 else ", ".join(names.slice(0, -1)) + " and " + names[-1] + " are in the water now."
+	title.tell("The %s tide" % ReefView.ordinal(pool.tides + 1), line, false, 0.9, 0.60)
+	save()
+
+
+## The wave has passed. With the floor open it goes on downwards.
+func filled() -> void:
+	if pool.has("openfloor"):
+		await get_tree().create_timer(0.9).timeout
+		if world.where == 0 and not reef.open:
+			world.dive_to(1)
+
+
 func now() -> float:
 	return Time.get_unix_time_from_system()
 
@@ -163,6 +291,9 @@ func fit() -> void:
 	status.position = Vector2(14, 8)
 	mute.position = Vector2(area.x - 60.0, 16.0)
 	ladder.position = Vector2(area.x - 82.0, (area.y - 150.0 - ladder.size.y) * 0.5 + 30.0)
+	moon.position = ladder.position - Vector2(0.0, Ladder.STEP)
+	chrome.size = area
+	reef.size = area
 	hint.size = area
 	title.size = area
 	if away and is_instance_valid(away):
@@ -174,11 +305,14 @@ func _process(delta: float) -> void:
 	var gap := Save.gap(last, time)
 	last = time
 	var report := pool.pass_time(gap, rng)
-	if report:
+	if report.has("seconds"):
 		# the tab was hidden for a while
-		world.arriving.append_array(report.hatched)
+		world.arriving.append_array(report.hatched.slice(0, 12))
 		show_away(report)
+	for kind: int in report.get("split", []):
+		world.split(kind)
 	world.advance(minf(delta, 0.1))
+	run_tide(minf(delta, 0.1))
 	wheel_rest -= delta
 	next_save -= delta
 	if next_save <= 0.0:
@@ -204,6 +338,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if world:
 			world.hand.release()
+			reef.release()
 			save()
 
 
@@ -213,6 +348,8 @@ func save_soon() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouse and reef.open:
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			sounds.wake()
@@ -221,19 +358,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			let_go(event.position)
 	elif event is InputEventMouseMotion:
 		world.hand.move(event.position)
-		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if world.over_hole(event.position) else Input.CURSOR_ARROW)
+		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if world.over_hole(event.position) or world.buoy.has_point(event.position) else Input.CURSOR_ARROW)
 	elif event is InputEventMouseButton and event.pressed and wheel_rest <= 0.0:
 		var way := int(event.button_index == MOUSE_BUTTON_WHEEL_DOWN) - int(event.button_index == MOUSE_BUTTON_WHEEL_UP)
 		if way and pool.is_open(clampi(world.where + way, 0, 2)):
 			wheel_rest = 0.5
 			dive_to(clampi(world.where + way, 0, 2))
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode >= KEY_1 and event.keycode <= KEY_3:
-		dive_to(event.keycode - KEY_1)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode >= KEY_1 and event.keycode <= KEY_3 and not reef.open:
+			dive_to(event.keycode - KEY_1)
+		elif event.keycode in [KEY_4, KEY_T] or event.keycode == KEY_ESCAPE and reef.open:
+			toggle_reef()
 
 
 ## A short tap on the open way down dives, unless it caught something. The first time it always does.
 func let_go(at: Vector2) -> void:
 	var tapped := world.hand.holding and world.hand.held_for < 0.3
-	var chain := world.hand.release()
-	if tapped and world.over_hole(at) and (chain == 0 or pool.visited[world.where + 1] == 0):
+	if tapped and world.over_hole(at) and (world.hand.holds() == 0 or pool.visited[world.where + 1] == 0):
+		world.hand.drop()
 		dive_to(world.where + 1)
+		return
+	world.hand.release()

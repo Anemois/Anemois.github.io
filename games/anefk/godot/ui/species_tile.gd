@@ -30,7 +30,7 @@ func _process(delta: float) -> void:
 		portrait.shade(not known)
 		portrait.flash = 1.0
 		pulse = 1.0
-	portrait.molts = pool.molts[kind]
+	portrait.molts = pool.worn(kind)
 
 
 func bought() -> void:
@@ -50,7 +50,13 @@ func _draw() -> void:
 	var ready: bool = deal.price <= pool.light
 	var hue := Looks.HUES[kind]
 	var urgent := (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005)) if deal.molt else 0.0
-	back(ready, Looks.ACCENTS[kind] if deal.molt else hue, urgent)
+	var season := pool.season == kind
+	if season:
+		var glow := 0.30 + 0.12 * sin(Time.get_ticks_msec() * 0.004)
+		draw_texture_rect(Textures.glow, Rect2(Vector2(-60, -50), size + Vector2(120, 100)), false, Color(hue, glow))
+	back(ready, Looks.ACCENTS[kind] if deal.molt else hue, 0.7 if season else urgent)
+	if season:
+		draw_rect(Rect2(11, 4, (size.x - 22.0) * pool.season_in / Balance.SEASON_LONG, 2), hue)
 
 	var right := size.x - 11.0
 	Style.text(self, font, Vector2(right, 34), str(pool.count(kind)), 27 if pool.count(kind) < 1000 else 21, Style.IVORY, HORIZONTAL_ALIGNMENT_RIGHT, false)
@@ -77,8 +83,10 @@ func tip() -> Dictionary:
 	var deal := pool.offer(kind, amount)
 	var lines: Array[String] = [kindly.about]
 	if pool.count(kind) > 0:
-		lines.append("%s %s a second, %d%% of all." % ["It gives" if pool.count(kind) == 1 else "%d of them give" % pool.count(kind), Format.number(pool.rate_of(kind)),
-			roundi(100.0 * pool.rate_of(kind) / maxf(pool.rate(), 1e-9))])
+		lines.append("%s %s a second, %d%% of all." % ["It gives" if pool.count(kind) == 1 else "%d of them give" % pool.count(kind), Format.number(pool.now_of(kind)),
+			roundi(100.0 * pool.now_of(kind) / maxf(pool.rate(), 1e-9))])
+	if pool.season == kind:
+		lines.append("Its season: %d times the light, and half the price." % int(Balance.SEASON_GAIN))
 	if deal.molt:
 		lines.append("Molting now: every %s gives %s times as much." % [kindly.name, Format.number(pool.molt_gain(kind))])
 	else:

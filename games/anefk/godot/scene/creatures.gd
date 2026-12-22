@@ -16,6 +16,9 @@ class Creature:
 	var patience := 0.0
 	var wander := 0.0
 	var chain := PackedVector2Array()
+	## only here for the season of its species, and on its way out again
+	var guest := false
+	var leaving := false
 
 
 ## a creature reached its mote: where, and which kind
@@ -40,6 +43,9 @@ var where := 0
 var shine := 1.0
 var hungry := 1.0
 var clock := 0.0
+## the species in season or -1, and the afterglow of a catch: 0 to 1, slides
+var season := -1
+var after := 0.0
 
 
 func _init() -> void:
@@ -59,15 +65,40 @@ func _init() -> void:
 func number(kind: int) -> int:
 	var sum := 0
 	for one in all:
-		if one.kind == kind:
+		if one.kind == kind and not one.guest:
 			sum += 1
 	return sum
+
+
+## A season begins or ends: more of its species drop in for it, and swim off again.
+func show_season(kind: int) -> void:
+	season = kind
+	for one in all:
+		one.leaving = one.guest and one.kind != kind
+	if kind >= 0 and Pool.place_of(kind) == where:
+		for i in [7, 5, 4, 3, 3, 2][kind]:
+			hatch(kind).guest = true
+			all[-1].born = -0.25 * i
+
+
+## One of them splits: returns where, or INF when none of its kind is in view.
+func split(kind: int) -> Vector2:
+	var some := all.filter(func(one: Creature) -> bool: return one.kind == kind and one.born >= 1.0)
+	if some.is_empty():
+		return Vector2.INF
+	var one: Creature = some[rng.randi() % some.size()]
+	var way := Vector2.from_angle(one.heading).orthogonal()
+	one.flash = 1.4
+	one.born = 0.45
+	one.speed += way * 90.0
+	return one.at
 
 
 ## Another place: its own creatures, already at home.
 func move_to(place: int, pool: Pool, coming: Array[int]) -> void:
 	where = place
 	all.clear()
+	season = -1
 	match_to(pool, Vector2.INF, coming)
 	for one in all:
 		one.born = 1.0
@@ -80,8 +111,8 @@ func move_to(place: int, pool: Pool, coming: Array[int]) -> void:
 ## coming: kinds that the rules count already but that still have to arrive.
 func match_to(pool: Pool, at := Vector2.INF, coming: Array[int] = []) -> void:
 	for kind in Pool.kinds_in(where):
-		molts[kind] = pool.molts[kind]
-		scales[kind] = Looks.scale(kind, pool.count(kind), pool.molts[kind])
+		molts[kind] = pool.worn(kind)
+		scales[kind] = Looks.scale(kind, pool.count(kind), molts[kind])
 		for n in Looks.shown(kind, pool.count(kind) - coming.count(kind)) - number(kind):
 			hatch(kind, at)
 
@@ -136,6 +167,12 @@ func advance(delta: float, motes: Motes) -> void:
 		# one at a time gets an appetite, so the water never empties at once
 		hungry = rng.randf_range(0.5, 1.1)
 		chooser = rng.randi() % all.size()
+	for i in range(all.size() - 1, -1, -1):
+		if all[i].leaving:
+			all[i].born -= delta * 2.2
+			if all[i].born <= 0.0:
+				all.remove_at(i)
+				chooser = -1
 	for i in all.size():
 		var one := all[i]
 		var kind := one.kind
@@ -216,7 +253,7 @@ func steer(one: Creature, delta: float, motes: Motes) -> void:
 
 ## Hatching: grows with a little overshoot.
 func growth(one: Creature) -> float:
-	var t := one.born
+	var t := maxf(one.born, 0.0)
 	return 1.0 - pow(1.0 - t, 3.0) * cos(t * 9.0)
 
 
@@ -225,16 +262,21 @@ func paint_glow() -> void:
 		var kind := one.kind
 		var wide := (Looks.RADIUS[kind] if kind != 4 else 46.0) * scales[kind] * (1.9 + one.flash * 0.7) * (0.8 + 0.2 * shine)
 		var strength := (0.30 if kind != 5 else 0.22) + one.flash * 0.35 + molt_flash[kind] * 0.5
+		strength += 0.13 * after * (0.8 + 0.2 * sin(clock * 5.0 + one.wander))
+		wide *= 1.0 + 0.18 * after
+		if kind == season:
+			strength += 0.10
+			wide *= 1.12
 		var at := one.at if kind != 4 else one.chain[4]
 		glow.draw_texture_rect(Textures.glow, Rect2(at.x - wide, at.y - wide, wide * 2.0, wide * 2.0), false,
-			Color(Looks.HUES[kind], strength * one.born * shine))
+			Color(Looks.HUES[kind].lerp(Style.GOLD, 0.35 * after), strength * maxf(one.born, 0.0) * shine))
 
 
 func paint(layer: Node2D, kind: int) -> void:
 	for one in all:
 		if one.kind != kind:
 			continue
-		var info := Looks.info(one.beat, molts[kind], one.flash * 0.6 + molt_flash[kind], minf(one.born * 3.0, 1.0))
+		var info := Looks.info(one.beat, molts[kind], one.flash * 0.6 + molt_flash[kind] + after * 0.40 + (0.25 if kind == season else 0.0), clampf(one.born * 3.0, 0.0, 1.0))
 		var wide := Looks.RADIUS[kind] * scales[kind] * growth(one)
 		if kind == 4:
 			Eel.paint(layer.get_canvas_item(), one.chain, wide, info)
