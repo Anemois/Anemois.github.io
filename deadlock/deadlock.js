@@ -156,6 +156,16 @@ function boot() {
         }
         if(e.target.closest("#pop .close") || e.target.id === "pop")
             return closePop();
+        // a long list cut short: its button shows the rest, and hides it again
+        const more = e.target.closest("button[data-more]");
+        if(more) {
+
+            const all = more.closest(".dl-card").classList.toggle("all");
+            more.setAttribute("aria-expanded", String(all));
+            more.textContent = all ? more.dataset.less : more.dataset.more;
+            return;
+
+        }
         if(e.target.closest("a, button, input, select"))
             return;
         const row = e.target.closest("tr[data-toggle]");

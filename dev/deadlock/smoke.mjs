@@ -238,6 +238,9 @@ try {
     for(const [re, what] of [[/class="phase"/, "build phases"], [/class="skills"/, "skill order"], [/Items on Test Hero 3/, "items per hero"],
         [/Hard against/, "matchups"], [/Win rate by rank/, "rank card"], [/class="spark/, "trend"], [/Recent changes/, "patch changes"], [/class="abil"/, "abilities"]])
         expect(re.test(hero), `hero page: no ${what}`);
+    // the items table keeps every row in the page, the first twelve shown, a button for the rest with the right count
+    const itemRows = (hero.match(/Items on Test Hero 3[\s\S]*?<\/section>/)?.[0].match(/<tr data-href/g) || []).length;
+    expect(itemRows <= 12 || new RegExp(`class="dl-card clip12"[\\s\\S]*?data-more="All ${itemRows} items"`).test(hero), `hero page: ${itemRows} items but no button to show past the first twelve`);
     // winning builds: real build ids that won more than they lost, best cautious rate first; no hand-written notes
     expect(/class="wb-id">3001</.test(hero) && /class="wb-id">3011</.test(hero) && !/class="wb-id">300[34]</.test(hero) && hero.indexOf(">3001<") < hero.indexOf(">3002<"),
         "hero page: winning builds missing, out of order, or a build that lost more than it won is listed");

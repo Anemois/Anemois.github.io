@@ -571,6 +571,25 @@ try {
                     fail(`home @390: the column is ${tall} px tall`);
 
             }
+            // the hero page's items table shows twelve rows, its button opens the rest and closes them again
+            if(name === "hero" && width === 1440) {
+
+                const rows = () => tab.evaluate(() => [...document.querySelectorAll(".dl-card.clip12 tbody tr")].filter((tr) => tr.offsetParent).length);
+                const total = await tab.evaluate(() => document.querySelectorAll(".dl-card.clip12 tbody tr").length);
+                if(total && await rows() !== 12)
+                    fail(`hero @1440: the items table shows ${await rows()} rows, not 12`);
+                if(total) {
+
+                    await tab.click(".dl-card.clip12 .dl-more");
+                    if(await rows() !== total)
+                        fail(`hero @1440: the items button opened ${await rows()} of ${total} rows`);
+                    await tab.click(".dl-card.clip12 .dl-more");
+                    if(await rows() !== 12)
+                        fail("hero @1440: the items button does not close the table again");
+
+                }
+
+            }
             const faint = await tab.evaluate(faintText);
             if(faint.length)
                 fail(`${name} @${width}: text hard to read: ${faint.join("; ")}`);

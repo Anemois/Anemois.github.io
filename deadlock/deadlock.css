@@ -1634,6 +1634,39 @@ h1 .tier {
 }
 
 
+/* a long table cut to its first twelve rows until its button (.dl-more) opens the rest */
+.dl-card.clip12:not(.all) .dl-tbl tbody tr:nth-child(n+13) {
+
+    display:none;
+
+}
+
+
+.dl-more {
+
+    display:block;
+    width:100%;
+    margin-top:10px;
+    padding:8px 10px;
+    background:transparent;
+    border:1px dashed var(--line);
+    color:var(--text);
+    font:13px/1.2 var(--mono);
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    cursor:pointer;
+
+}
+
+
+.dl-more:hover,
+.dl-more:focus-visible {
+
+    border-color:rgba(var(--stamp-rgb), 0.8);
+
+}
+
+
 /* ------------------------------------------------------------ hero page */
 
 .dl-herohead {

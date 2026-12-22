@@ -475,9 +475,13 @@ function itemsCard(ctx, id, me) {
         { k: "wr", label: `Win rate <small>vs ${pct(base)}</small>`, n: 1, get: (r) => r.wr, fmt: (r) => `<span class="${tone(r.wr, base)}">${pct(r.wr)}</span>`, title: `Coloured against ${L.H(id).name}'s own ${pct(base)}` },
         { k: "t", label: "Usual buy", n: 1, get: (r) => r.t, fmt: (r) => mmss(r.t) },
     ];
+    // the twelve most bought show; the rest of the thirty wait behind the button, so the page's left
+    // column does not run a long way past the right one
+    const shown = rows.slice(0, 30);
+    const more = shown.length > 12 ? `<button class="dl-more" type="button" aria-expanded="false" data-more="All ${shown.length} items" data-less="The 12 most bought">All ${shown.length} items</button>` : "";
     return card(`Items on ${esc(L.H(id).name)}`,
-        sortTable({ cols, rows: rows.slice(0, 30), sort: "buy", dir: "desc", rowAttr: (r) => `data-href="${href("item/" + L.I(r.id).slug)}" class="click"`, cls: "compact" }),
-        help("winrate"));
+        sortTable({ cols, rows: shown, sort: "buy", dir: "desc", rowAttr: (r) => `data-href="${href("item/" + L.I(r.id).slug)}" class="click"`, cls: "compact" }) + more,
+        help("winrate"), more ? "clip12" : "");
 
 }
 
