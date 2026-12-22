@@ -2,7 +2,7 @@ extends Node2D
 ## Short-lived things: scraps of cloth, rings, sparks of gold, bolts, floating words.
 ## Bits come from a fixed pool; when it is full the oldest make room.
 
-const POOL := 420
+const POOL := 460
 
 class Bit:
 	var part := "dot"
@@ -36,6 +36,8 @@ var _words: Array[Dictionary] = []
 ## Big thin rings; the small ones are bits.
 var _waves: Array[Dictionary] = []
 var _pops_now := 0
+## Bursts in the last moment: many at once get fewer sparks each.
+var _busy := 0.0
 var _time := 0.0
 var _bolt_layer := Node2D.new()
 var _word_layer := Node2D.new()
@@ -57,6 +59,7 @@ func _ready() -> void:
 func update(delta: float) -> void:
 	_time += delta
 	_pops_now = 0
+	_busy = maxf(0.0, _busy - delta * 5.0)
 	var wind := battle.wind * 130.0
 	for bit in _bits:
 		if bit.left <= 0.0:
@@ -156,7 +159,8 @@ func blast(at: Vector2, radius: float) -> void:
 	var small := radius < 60.0
 	_bit("glow", at, Vector2.ZERO, 0.3, radius / 34.0, Color("ffcf8a"), true)
 	_waves.append({"at": at, "left": 0.35, "life": 0.35, "size": radius})
-	for i in (12 if small else 26):
+	_busy += 1.0
+	for i in (12 if small else 26 if _busy < 1.5 else 13):
 		var way := Vector2.from_angle(TAU * i / (12.0 if small else 13.0)) * radius * (3.6 if i < 13 else 2.2)
 		var spark := _bit("spark", at, way, randf_range(0.4, 0.65), 0.75, [Look.ACCENT, Look.ROSE, Look.CREAM][i % 3], true)
 		spark.spin = 7.0
@@ -169,6 +173,49 @@ func crack(at: Vector2, radius: float) -> void:
 	for i in 6:
 		var flake := _bit("flake", at, Vector2.from_angle(TAU * i / 6 + randf()) * radius * 3.0, 0.4, 0.7, Color("e9fbff"), true)
 		flake.spin = 5.0
+
+
+## The cold jumps over from a brittle pop to those it hits.
+func frost(at: Vector2, others: PackedVector2Array) -> void:
+	for other in others:
+		_line(PackedVector2Array([at, at.lerp(other, 0.5) + (other - at).orthogonal() * randf_range(-0.18, 0.18), other]), 1.0, Look.ICE, 0.32)
+		_bit("flake", other, Vector2(0, -26), 0.5, 1.1, Color("e9fbff"), true).spin = 3.0
+		_bit("glow", other, Vector2.ZERO, 0.3, 0.7, Look.ICE, true)
+
+
+## All that a whirl holds feel the same wound.
+func echo(at: Vector2, others: PackedVector2Array) -> void:
+	_bit("glow", at, Vector2.ZERO, 0.25, 1.1, Color("c79bff"), true)
+	for other in others:
+		_line(PackedVector2Array([at, other]), 0.8, Color("d5a6ff"), 0.22)
+
+
+## A whirl lets go: the air streams back up the route, from this distance along it.
+func fling(d: float, far: float) -> void:
+	_waves.append({"at": battle.route.at(d), "left": 0.4, "life": 0.4, "size": 120.0})
+	for i in 26:
+		var from := d - far * 0.6 * randf()
+		var way := battle.route.at(from - 12.0) - battle.route.at(from + 12.0)
+		var air := _bit("air", battle.route.at(from, randf_range(-26, 26)), way.normalized() * randf_range(260, 520), randf_range(0.35, 0.7), randf_range(0.8, 1.3), Color("ecd4ff"))
+		air.turn = way.angle()
+
+
+## A harpoon has pulled at a balloon here.
+func drag(at: Vector2, angle: float) -> void:
+	_bit("air", at, Vector2.from_angle(angle) * -260.0, 0.35, 1.0, Look.STORM).turn = angle
+
+
+## An arc between two lanterns strikes what crosses it.
+func strike(at: Vector2, a: Vector2, b: Vector2) -> void:
+	bolt(PackedVector2Array([a + Vector2(0, -12), at, b + Vector2(0, -12)]), 0.9)
+	_bit("ring", at, Vector2.ZERO, 0.25, 0.4, Look.STORM).grow = 4.0
+	for i in 4:
+		_bit("spark", at, Vector2.from_angle(randf() * TAU) * randf_range(90, 200), 0.3, 0.7, Color.WHITE, true).spin = 6.0
+
+
+## A beam has just caught some balloons.
+func lit(at: Vector2) -> void:
+	_bit("glow", at, Vector2.ZERO, 0.35, 0.9, Color("ffe08f"), true)
 
 
 func puff(tower: Tower) -> void:
@@ -247,9 +294,14 @@ func bolt(line: PackedVector2Array, thick: float) -> void:
 		for k in parts:
 			jagged.append(a.lerp(b, k / float(parts)) + side * (0.0 if k == 0 else randf_range(-7.5, 7.5)))
 	jagged.append(line[line.size() - 1])
-	_bolts.append({"points": jagged, "left": 0.2, "life": 0.2, "thick": thick})
+	_line(jagged, thick, Look.STORM, 0.2)
 	for i in range(1, mini(line.size(), 9)):
 		_bit("glow", line[i], Vector2.ZERO, 0.2, 0.7 * thick, Look.STORM, true)
+
+
+func _line(points: PackedVector2Array, thick: float, color: Color, life: float) -> void:
+	if _bolts.size() < 40:
+		_bolts.append({"points": points, "left": life, "life": life, "thick": thick, "color": color})
 
 
 func word(at: Vector2, text: String, color: Color) -> void:
@@ -279,8 +331,8 @@ func _draw() -> void:
 func _draw_bolts() -> void:
 	for bolt in _bolts:
 		var part: float = bolt.left / bolt.life
-		_bolt_layer.draw_polyline(bolt.points, Color(0.3, 0.42, 1.0, 0.45 * part), 11.0 * bolt.thick)
-		_bolt_layer.draw_polyline(bolt.points, Color(Look.STORM, 0.9 * part), 4.5 * bolt.thick, true)
+		_bolt_layer.draw_polyline(bolt.points, Color(Color(bolt.color).darkened(0.35), 0.4 * part), 11.0 * bolt.thick)
+		_bolt_layer.draw_polyline(bolt.points, Color(bolt.color, 0.9 * part), 4.5 * bolt.thick, true)
 		_bolt_layer.draw_polyline(bolt.points, Color(1, 1, 1, part), 1.8 * bolt.thick, true)
 
 

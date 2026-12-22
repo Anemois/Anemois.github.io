@@ -49,6 +49,17 @@ func _draw() -> void:
 				atlas.put(self, "plain%d" % mini(b.layers, 5), at, Color.WHITE, squash * size, turn)
 				if b.armour > 0.0:
 					atlas.put(self, "plate", at, Color.WHITE, squash * size, turn)
+		if b.push > 320.0:
+			# air torn along by what is flung back
+			var back := battle.route.at(b.d - 10.0) - battle.route.at(b.d + 10.0)
+			atlas.put(self, "air", at - back.normalized() * 34.0, Bake.fade(Color("f3e6ff"), minf(0.9, b.push / 900.0)), Vector2(1.2, 1.0), back.angle())
+		if b.lit > 0.0:
+			atlas.put(self, "glow", at, Bake.glow(Color("ffd070"), 0.5 * minf(1.0, b.lit)), Vector2.ONE * 0.72)
+			atlas.put(self, "ring", at + Vector2(0, -1), Bake.fade(Color("ffe6a3"), 0.9 * minf(1.0, b.lit)), squash * 0.86)
+		if b.burn > 0.0:
+			for k in 2:
+				var rise := fposmod(_time * 1.7 + k * 0.5 + b.phase, 1.0)
+				atlas.put(self, "spark", at + Vector2(sin(b.phase + k * 3.0) * 11.0, 10.0 - 34.0 * rise), Bake.glow(Color("ff9a45"), sin(rise * PI)), Vector2.ONE * 0.75, _time * 3.0)
 		if b.chill > 0.0:
 			atlas.put(self, "frost", at, Bake.fade(Color.WHITE, clampf(b.chill * 2.0, 0.0, 0.95)), squash * Tuning.LAYER_SIZE[mini(b.layers, 5)], turn)
 		if hit > 0.6:
@@ -56,8 +67,14 @@ func _draw() -> void:
 
 	for ember in battle.embers:
 		var shown := minf(1.0, float(ember.left) * 1.5)
-		atlas.put(self, "glow", ember.pos, Bake.glow(Color("ff8a4a"), 0.42 * shown), Vector2.ONE * float(ember.radius) / 44.0)
-		for i in 14:
+		# a fed fire burns brighter
+		var fed: float = ember.fed / float(Arms.FED_MOST)
+		atlas.put(self, "glow", ember.pos, Bake.glow(Color("ff8a4a").lerp(Color("ffb04a"), fed), (0.42 + 0.3 * fed) * shown), Vector2.ONE * float(ember.radius) / 44.0)
+		if ember.pace > 0.0:
+			# carried along: a warm trail behind
+			for i in 4:
+				atlas.put(self, "glow", battle.route.at(maxf(0.0, float(ember.d) - 30.0 - i * 26.0)), Bake.glow(Color("ff7a3a"), (0.22 - 0.045 * i) * shown), Vector2.ONE * (0.8 - 0.1 * i))
+		for i in 14 + int(12.0 * fed):
 			# sparks that sink slowly and start again at the top
 			var fall := fposmod(_time * 0.7 + i * 0.371, 1.0)
 			var spot := Vector2(sin(i * 2.4) * 0.9, fall * 1.7 - 0.85) * float(ember.radius)

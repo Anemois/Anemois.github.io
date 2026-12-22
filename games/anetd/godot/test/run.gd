@@ -19,10 +19,12 @@ func _initialize() -> void:
 	lost_for_a_reason()
 	the_wind_decides()
 	crowd()
+	choices()
 	bot(false)
 	bot(true)
 	placement()
 	moving_helps()
+	going_deep()
 	quit(1 if failed else 0)
 
 
@@ -75,7 +77,7 @@ func reach() -> void:
 	for i in 12:
 		var way := Vector2.from_angle(TAU * i / 12)
 		var speed: float = tower.stats.speed
-		var end := tower.pos + (way * speed + battle.drift_speed(tower)) * (float(tower.stats.range) / speed)
+		var end := tower.pos + (way * speed + tower.drift_speed(battle.wind)) * (float(tower.stats.range) / speed)
 		expect(absf(end.distance_to(center) - float(tower.stats.range)) < 1.0, "a dart flies exactly to the edge of the drawn reach")
 	# and a dart that is aimed does hit, in this wind
 	var b := battle._spawn("plain", 1, 500)
@@ -146,8 +148,10 @@ func paths() -> void:
 	battle.add_tower("bellows", middle + Vector2(0, 80), 1, 3)
 	run(battle, 1.5)
 	expect(absf(b.d - other.d) < 30, "a whirl gathers balloons")
-	run(battle, 1.2)
-	expect(third.layers == 2, "a full whirl tears three layers when it ends")
+	run(battle, 0.6)
+	expect(absf(third.hp - 0.4) < 0.01, "a full whirl tears at what it held when it ends (%.1f)" % third.hp)
+	run(battle, 0.6)
+	expect(third.d < 360, "and throws them far back up the route (%d)" % third.d)
 
 	battle = arena()
 	for i in 9:
@@ -173,6 +177,8 @@ func paths() -> void:
 	battle.add_tower("lantern", middle + Vector2(60, 120), 1, 1)
 	expect(needler.haste > 0 and needler.spark == 1, "a beacon helps the towers in its light")
 
+	new_rules()
+
 	# nothing can be held back forever, however many bellows there are
 	battle = arena()
 	for i in 8:
@@ -182,6 +188,188 @@ func paths() -> void:
 	b.hp = 1e9
 	run(battle, 240)
 	expect(b.layers == 0 or battle.lives < Tuning.LIVES, "bellows alone can't stall a balloon for 4 minutes (d %d)" % b.d)
+
+
+## One check for each level that brings a rule of its own.
+func new_rules() -> void:
+	var middle := Route.new().at(500)
+
+	# a lance gains with each balloon, and flies on beyond its reach
+	var battle := arena()
+	var route := battle.route
+	var from := route.at(300) + Vector2(-170, 0)
+	var row: Array[Balloon] = []
+	for i in 4:
+		row.append(battle._spawn("airship", 1, 300))
+		row[i].d = 300
+		row[i].pos = from + Vector2(60 + 50 * i, 0)
+	battle._fill_grid()
+	var lance := battle.add_tower("needler", from, 0, 1)
+	Arms.use(battle, lance)
+	for i in 40:
+		Arms.move_darts(battle, Tuning.STEP)
+	expect(row[0].hp > row[3].hp + 1.0, "a lance hits harder with each balloon it went through")
+	battle = arena()
+	lance = battle.add_tower("needler", from, 0, 2)
+	battle._spawn("plain", 1, 300)
+	battle._fill_grid()
+	Arms.use(battle, lance)
+	for i in 60:
+		Arms.move_darts(battle, Tuning.STEP)
+	expect(battle.darts.size() == 1 and battle.darts[0].pos.distance_to(from) > 700, "then it flies across the whole sky")
+	battle = arena()
+	var b := battle._spawn("plain", 5, 500)
+	b.hp = 1e6
+	battle.add_tower("needler", route.at(380), 0, 3)
+	run(battle, 0.6)
+	expect(b.d < 470, "a harpoon pulls balloons back to itself (%d)" % b.d)
+	b.d = 500
+	b.push = 0.0
+	battle.towers[0].pos = route.at(640)
+	battle.towers[0].wait = 0.0
+	run(battle, 0.6)
+	expect(b.d > 540, "but never on towards the harbour (%d)" % b.d)
+
+	# a Flurry winds up and comes to rest
+	var heats: Array[float] = []
+	var flurry: Tower
+	for count: int in [2, 9]:
+		battle = arena()
+		for i in count:
+			battle._spawn("plain", 5, 440 + 8 * i).hp = 1e6
+		flurry = battle.add_tower("needler", middle + Vector2(0, 60), 1, 2)
+		run(battle, 2.0)
+		heats.append(flurry.heat)
+	expect(heats[0] > 0.1 and heats[1] > heats[0] * 2.0, "a Flurry winds up, the more the more balloons are in reach")
+	battle.balloons.clear()
+	run(battle, 3.0)
+	expect(flurry.heat == 0.0, "and slows down when they are gone")
+
+	# the cold is catching, and runs through a crowd, but not forever
+	for level: int in [1, 2]:
+		battle = arena()
+		row.clear()
+		for i in 12:
+			row.append(battle._spawn("plain", 5, 300 + 45 * i))
+			row[i].lane = 0.0
+		var cold := Tuning.stats("bellows", 0, level)
+		row[0].cool(cold.chill, cold.slow, cold.crack, cold.crack_count, cold.catching)
+		battle.hurt(row[0], 1.0, false)
+		run(battle, 1.0)
+		var chilled := row.filter(func(each: Balloon) -> bool: return each.chill > 0.0).size()
+		expect(chilled == 1 if level == 1 else chilled >= 4 and chilled < 12, "frost runs through a crowd from level 2 on (%d at level %d)" % [chilled, level])
+
+	# what a whirl holds feels half of the heaviest hit
+	battle = arena()
+	row.clear()
+	for i in 5:
+		row.append(battle._spawn("plain", 5, 470 + 15 * i))
+		row[i].hp = 100.0
+	battle.add_tower("bellows", middle + Vector2(0, 80), 1, 2)
+	run(battle, 0.3)
+	battle.hurt(row[0], 10.0, false)
+	battle.hurt(row[1], 4.0, false)
+	battle.step()
+	expect(row[0].hp == 90.0 and row[1].hp == 91.0 and row[4].hp == 95.0, "a whirl shares the heaviest wound, once (%.1f %.1f %.1f)" % [row[0].hp, row[1].hp, row[4].hp])
+
+	# an arc between two lanterns strikes what crosses it, once each way
+	battle = arena()
+	var side := route.normals[62] * 90.0
+	battle.add_tower("lantern", route.at(496) + side)
+	battle.add_tower("lantern", route.at(496) - side, 0, 2)
+	expect(battle.fences().size() == 1 and battle.fences()[0].cuts.size() == 1, "two lanterns make an arc across the route")
+	for tower in battle.towers:
+		tower.wait = 1e6
+	b = battle._spawn("plain", 5, 480)
+	b.hp = 100.0
+	run(battle, 3.0)
+	expect(b.hp == 95.0, "an arc strikes what crosses it, once (%.1f)" % b.hp)
+	b.push = 1800.0
+	run(battle, 0.7)
+	expect(b.hp == 90.0, "and again when it is blown back")
+	battle.towers[1].level = 3
+	battle.towers[1].refresh()
+	battle._share_light()
+	b = battle._spawn("plain", 5, 490)
+	var other := battle._spawn("plain", 5, 440)
+	for each: Balloon in [b, other]:
+		each.hp = 100.0
+	run(battle, 0.3)
+	expect(b.hp == 94.0 and other.hp == 98.5, "at level 3 it leaps on into the crowd (%.1f %.1f)" % [b.hp, other.hp])
+	var beyond := battle.add_tower("lantern", route.at(496) + side + Vector2(400, 0))
+	expect(battle.fences().size() == 1 and beyond.sail >= 1.0, "no arc to a lantern far away")
+
+	# towers in the light of a Beacon share their gifts
+	battle = arena()
+	var needler := battle.add_tower("needler", middle + Vector2(0, 80))
+	battle.add_tower("bellows", Vector2(40, 560), 0, 1)
+	var beacon := battle.add_tower("lantern", middle + Vector2(60, 130), 1, 1)
+	battle.add_tower("bellows", middle + Vector2(110, 160), 0, 1).wait = 1e6
+	battle.add_tower("mortar", middle + Vector2(20, 180), 1, 1).wait = 1e6
+	battle.add_tower("mortar", middle + Vector2(-60, 180), 0, 1).wait = 1e6
+	expect(needler.gifts == 0, "a Beacon shares nothing at level 1")
+	beacon.level = 2
+	beacon.refresh()
+	battle._share_light()
+	beacon.wait = 1e6
+	expect(needler.gifts == Bonds.CHILL | Bonds.BURN | Bonds.BREAK and battle.towers[1].gifts == 0, "then it shares cold, embers and armour breaking")
+	b = battle._spawn("plated", 5, 500)
+	b.hp = 100.0
+	b.armour = 50.0
+	run(battle, 1.8)
+	expect(b.armour == 0.0 and b.chill > 0.0 and b.hp < 99.5, "a dart from the light breaks, chills and burns")
+
+	# its beam lights balloons up, and they take more
+	battle = arena()
+	battle.add_tower("lantern", middle + Vector2(0, 90), 1, 3).wait = 1e6
+	b = battle._spawn("plain", 5, 480)
+	b.hp = 100.0
+	b.frozen = 1e9
+	var seen := false
+	for i in int(Tuning.BEAM_TURN * 60):
+		battle.step()
+		if b.lit > 0.0:
+			seen = true
+			battle.hurt(b, 10.0, false)
+			break
+	expect(seen and b.hp == 80.0, "a lit balloon takes more (%.1f)" % b.hp)
+
+	# fireworks walk on with the wind, and at level 3 up the route
+	battle = arena(9)
+	var upwind := battle.wind * -150.0
+	battle.add_tower("mortar", battle.route.at(700) + upwind, 0, 2)
+	b = battle._spawn("plain", 5, 650)
+	b.hp = 1e6
+	run(battle, 2.3)
+	var bursts := battle.events.filter(func(event: Array) -> bool: return event[0] == "blast")
+	expect(bursts.size() == 4 and (bursts[3][1] - bursts[0][1]).normalized().dot(battle.wind.normalized()) > 0.99, "a firework walks on with the wind")
+	battle = arena(9)
+	battle.add_tower("mortar", battle.route.at(700) + upwind, 0, 3)
+	b = battle._spawn("plain", 5, 650)
+	other = battle._spawn("plain", 5, 300)
+	for each: Balloon in [b, other]:
+		each.hp = 1e6
+	run(battle, 2.4)
+	expect(other.hp < 1e6, "a grand finale rolls up the route to those behind")
+
+	# embers ride along, and pops feed them
+	battle = arena(9)
+	battle.add_tower("mortar", battle.route.at(300) + upwind, 1, 2)
+	b = battle._spawn("plain", 5, 250)
+	b.hp = 1e6
+	run(battle, 1.2)
+	var first: Vector2 = battle.embers[0].pos
+	run(battle, 1.6)
+	expect(battle.embers[0].pos.distance_to(b.pos) < 30.0 and first.distance_to(b.pos) > 60.0, "embers ride along with the balloons")
+	battle = arena()
+	battle.add_tower("mortar", middle + Vector2(0, 90), 1, 3)
+	battle._spawn("plain", 5, 480).hp = 1e6
+	run(battle, 1.2)
+	var fire := battle.embers[0]
+	var before: float = fire.radius
+	for i in 80:
+		Arms.feed(battle, fire.pos)
+	expect(fire.radius > before + 20.0 and fire.fed <= Arms.FED_MOST, "pops feed the fire, up to a limit")
 
 
 func losing() -> void:
@@ -315,6 +503,20 @@ func moving_helps() -> void:
 	expect(moved < still, "moving towers for the next wind loses less (%d against %d)" % [moved, still])
 	expect(mixed >= 5, "for some layouts the wind decides (%d)" % mixed)
 	expect(won > fought / 2, "most winds can be beaten (%d of %d)" % [won, fought])
+
+
+## Few towers with many levels should do about as well as many towers with few.
+func going_deep() -> void:
+	var losses := [0, 0]
+	for taste in 2:
+		Bot.taste = taste
+		for depth: int in [1, 2]:
+			Bot.depth = depth
+			losses[depth - 1] += int(play_until(23).losses)
+	Bot.taste = 0
+	Bot.depth = 1
+	print("until wave 23: %d losses with one level per tower, %d with two" % losses)
+	expect(losses[1] <= losses[0] + 6, "upgrades are worth their gold")
 
 
 ## Plays until this wave. luck 0: good spots, else the seed for random ones.
@@ -487,3 +689,129 @@ func lost_for_a_reason() -> void:
 	var said := battle.events.filter(func(event: Array) -> bool: return event[0] == "lost")
 	expect(said.size() == 1 and said[0][4] == 1 and said[0][5] == "swift", "a loss names its reason")
 	expect(battle.break_left > 8.0, "after a loss there is time to act")
+
+
+## Every path has to ask for a place or a partner of its own: what a tower adds to the same wave (layers torn)
+## beside three guns in the middle of the route, at six places, and in the middle with six kinds of partners.
+## The waves in which the second and the third levels are measured: about when they are bought.
+const MEASURED := {2: 18, 3: 23}
+const PLACES: Array[String] = ["early", "wide", "thin", "guns", "behind", "line"]
+const PARTNERS: Array[String] = ["alone", "quick", "lance", "mortar", "lantern", "mixed"]
+## Where the panel sends each level: the places or the partners it means, and the ones it warns off by not naming them.
+const ADVICE := {
+	"needler02": ["line"], "needler03": ["line"], "needler12": ["wide"], "needler13": ["wide", "line", "behind"],
+	"bellows02": ["quick"], "bellows03": ["wide"], "bellows12": ["lance"], "bellows13": ["behind"],
+	"lantern02": ["lantern"], "lantern03": ["lantern"], "lantern12": ["mixed"], "lantern13": ["mixed"],
+	"mortar02": ["wide"], "mortar03": ["wide", "behind"], "mortar12": ["early"], "mortar13": ["early"],
+}
+
+
+func choices() -> void:
+	print("path level     |", "".join((PLACES + PARTNERS).map(func(column: String) -> String: return "%8s" % column)))
+	for kind: String in Tuning.TOWER_ORDER:
+		for path in 2:
+			for level: int in [2, 3]:
+				var made := {}
+				var line := ""
+				for column in PLACES + PARTNERS:
+					made[column] = 0
+					for wind: Vector2 in ([Vector2(0.1, 0.7), Vector2(-0.5, -0.5)] if thorough else [Vector2(0.1, 0.7)]):
+						made[column] += added(kind, path, level, column if column in PLACES else "guns", "guns" if column in PLACES else column, wind)
+					line += "%8d" % made[column]
+				# the advice against the usual result of the other places, or of the other partners
+				var advice: Array = ADVICE["%s%d%d" % [kind, path, level]]
+				var others: Array = (PLACES if advice[0] in PLACES else PARTNERS).filter(func(column: String) -> bool: return column not in advice) \
+					.map(func(column: String) -> int: return made[column])
+				others.sort()
+				var best: int = advice.map(func(column: String) -> int: return made[column]).max()
+				var usual: int = others[others.size() / 2]
+				print("%-13s %d |%s | %s: %d, else %d" % [Tuning.TOWERS[kind].paths[path].name, level, line, " ".join(advice), best, usual])
+				expect(best * 4 > usual * 5, "%s %d: the panel's advice pays (%d against %d)" % [Tuning.TOWERS[kind].paths[path].name, level, best, usual])
+
+
+## Two winds instead of one, for whoever tunes the paths.
+var thorough := OS.get_cmdline_user_args().has("thorough")
+var _without := {}
+
+
+## The layers torn with this tower, less those torn without it.
+func added(kind: String, path: int, level: int, place: String, partner: String, wind: Vector2) -> int:
+	var key := "%d %s %s %s" % [level, place if partner in ["lantern"] else "", partner, wind]
+	if not _without.has(key):
+		_without[key] = torn("", 0, level, place, partner, wind)
+	return torn(kind, path, level, place, partner, wind) - int(_without[key])
+
+
+func torn(kind: String, path: int, level: int, place: String, partner: String, wind: Vector2) -> int:
+	var battle := Battle.new()
+	var wave: int = MEASURED[level]
+	battle.wave = wave
+	battle.forecast[wave] = wind
+	battle.enter_wave(wave)
+	battle._start_fight()
+	battle.lives = 1 << 30
+	battle._spawns = battle._spawns.filter(func(entry: Array) -> bool: return entry[0] < 16.0)
+	var route := battle.route
+	var guns := route.length * 0.5
+	match partner:
+		"guns":
+			battle.add_tower("needler", beside(route, guns, -70.0), 1, 1)
+			battle.add_tower("lantern", beside(route, guns, 70.0))
+			battle.add_tower("needler", beside(route, guns - 70.0, 70.0), 0, 1)
+		"quick":
+			battle.add_tower("needler", beside(route, guns, -70.0), 1, 1)
+			battle.add_tower("needler", beside(route, guns, 70.0), 1, 1)
+			battle.add_tower("needler", beside(route, guns + 80.0, 70.0), 1, 1)
+		"lance":
+			battle.add_tower("needler", beside(route, guns, -70.0), 0, 2)
+			battle.add_tower("needler", beside(route, guns - 60.0, 70.0), 0, 2)
+		"mortar":
+			battle.add_tower("mortar", beside(route, guns, -70.0) - wind * 150.0, 0, 1)
+			battle.add_tower("mortar", beside(route, guns, 80.0) - wind * 150.0, 0, 1)
+		"lantern":
+			battle.add_tower("lantern", beside(route, guns, 75.0))
+			battle.add_tower("lantern", beside(route, guns + 110.0, 75.0))
+		"mixed":
+			battle.add_tower("needler", beside(route, guns, -70.0), 1, 1)
+			battle.add_tower("bellows", beside(route, guns, 70.0), 0, 1)
+			battle.add_tower("mortar", beside(route, guns + 90.0, 70.0), 1, 1)
+			battle.add_tower("needler", beside(route, guns - 90.0, 70.0), 0, 1)
+	if kind != "":
+		var stats := Tuning.stats(kind, path, level)
+		var d := guns
+		match place:
+			"early":
+				d = route.length * 0.17
+			"behind":
+				d = route.length * 0.74
+			"wide", "thin":
+				var sign := 1.0 if place == "wide" else -1.0
+				var most := -INF
+				for i in range(20, 80):
+					var tried := route.length * i / 100.0
+					var air := route.air_in(route.at(tried), 90.0, 2) * sign
+					if air > most:
+						most = air
+						d = tried
+		var spot := beside(route, d + (40.0 if place == "guns" else 0.0), -65.0) - wind * float(stats.drift)
+		if place == "line":
+			var most := 0.0
+			for x in range(60, 1070, 45):
+				for y in range(120, 600, 45):
+					# a long line, and for towers with a reach balloons that stay in it
+					var met: float = battle.outlook.sight(0, stats, Vector2(x, y))[1] * (1.0 if stats.get("far", false) else sqrt(battle.outlook.air(0, stats, Vector2(x, y))))
+					if met > most:
+						most = met
+						spot = Vector2(x, y)
+		battle.add_tower(kind, spot.clamp(Tuning.BUILD_AREA.position, Tuning.BUILD_AREA.end), path, level)
+	var count := 0
+	while battle.phase == Battle.Phase.FIGHT and battle.time < 60.0:
+		battle.step()
+		for event in battle.events:
+			count += int(event[0] == "pop")
+		battle.events.clear()
+	return count
+
+
+func beside(route: Route, d: float, far: float) -> Vector2:
+	return route.at(d, far)

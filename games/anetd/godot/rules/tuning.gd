@@ -1,7 +1,7 @@
 class_name Tuning
 extends RefCounted
 ## Every number of the game. A new tower, balloon or level is an entry here,
-## plus (when it does something new) one function in battle.gd.
+## plus (when it does something new) one function in arms.gd.
 
 const FIELD := Vector2(1280, 720)
 const STEP := 1.0 / 60.0
@@ -18,19 +18,40 @@ const BUILD_AREA := Rect2(34, 104, 1040, 500)
 const TOWER_GAP := 50.0
 
 const HIT_RADIUS := 19.0
+## A dart that leaves this is gone.
+const SKY := Rect2(-60, 20, 1360, 680)
+
+## A brittle pop hits its neighbours with this part of a layer. It bursts a moment later, and sets off at most this many more one after another.
+const FROST_HIT := 0.3
+const FROST_BEAT := 0.07
+const FROST_CHAIN := 4
+## A Flurry is fully wound up with this many balloons in reach, and takes this many seconds for it.
+const SPIN_CROWD := 12.0
+const SPIN_UP := 2.5
+## A Beacon's beam: seconds for a turn, half its width (as an angle), how long it lights a balloon and what that does.
+const BEAM_TURN := 6.0
+const BEAM_WIDE := 0.19
+const LIT_TIME := 3.0
+const LIT_MORE := 2.0
+## What a shared gift does to whatever is hit.
+const GIFT_CHILL := 1.6
+const GIFT_SLOW := 0.7
+const GIFT_BURN := 2.0
+const GIFT_BURN_HIT := 0.3
 
 ## Each tower of a kind makes the next of that kind dearer by this part of its price.
 const DEARER := 0.25
 
 ## From this wave on every layer gets tougher by this factor per wave.
 const HARDER_FROM := 4
-const HARDER_BY := 1.115
+const HARDER_BY := 1.125
 ## Balloons drift a little faster every wave from the third on, up to a limit.
 const FASTER := 0.032
 const FASTEST := 1.5
 const LEAST_GOLD := 0.45
 
-## Towers. The base stats, then what each level of a path changes in them.
+## Towers. The base stats, then what each level of a path changes in them, what it does and where it wants to be.
+## Every level brings a rule of its own (in arms.gd or bonds.gd), never only bigger numbers.
 ## range and drift: the reach is a circle moved downwind by drift * wind.
 ## Keep the ranges short: with longer ones any spot near the route is as good as a well chosen one
 ## (placement() in test/run.gd measures it).
@@ -39,108 +60,130 @@ const TOWERS := {
 	"needler": {
 		"name": "Needler", "cost": 60,
 		"about": "Fires a dart straight through several balloons. Best looking down a straight stretch.",
-		"pair": "Bellows line them up, a Beacon electrifies its darts.",
 		"base": {
 			"range": 140.0, "drift": 25.0, "cooldown": 0.85, "damage": 1.0, "pierce": 3, "speed": 640.0,
-			"darts": 1, "fan": 0.0, "breaks": false, "drag": 0.0,
+			"darts": 1, "fan": 0.0, "breaks": false, "drag": 0.0, "grow": 0.0, "far": false, "spin": 0.0,
 		},
 		"paths": [
 			{"name": "Long lance", "levels": [
-				{"cost": 80, "text": "A slow, heavy lance that breaks armour and pierces 8.",
-					"set": {"cooldown": 1.5, "damage": 2.0, "pierce": 8, "range": 172.0, "breaks": true, "speed": 760.0}},
-				{"cost": 210, "text": "Pierces everything in line, and flies much further.",
-					"set": {"damage": 4.0, "pierce": 999, "range": 228.0, "drift": 40.0, "speed": 900.0}},
-				{"cost": 520, "text": "A harpoon: tears whole balloons apart and drags the rest back.",
-					"set": {"damage": 10.0, "cooldown": 1.3, "drag": 45.0, "range": 254.0}},
+				{"cost": 80, "text": "A heavy lance: breaks armour, and hits harder with each balloon it has gone through.",
+					"place": "Looking down a line of balloons.",
+					"set": {"cooldown": 1.5, "damage": 2.0, "pierce": 8, "range": 172.0, "breaks": true, "speed": 760.0, "grow": 0.5}},
+				{"cost": 210, "text": "It aims and flies across the whole sky, through every bend in its line.",
+					"place": "Far out, with bends or a slow stretch all in one line.",
+					"set": {"pierce": 999, "far": true, "range": 200.0, "damage": 1.3, "grow": 0.8, "speed": 900.0}},
+				{"cost": 520, "text": "A harpoon: pulls whatever it goes through towards itself, back up the route.",
+					"place": "Where it looks down the route, at their backs.",
+					"set": {"damage": 2.5, "drag": 130.0}},
 			]},
 			{"name": "Flurry", "levels": [
 				{"cost": 75, "text": "Three quick darts in a fan.",
+					"place": "Close to the route, so that all three hit.",
 					"set": {"cooldown": 0.62, "darts": 3, "fan": 0.3, "pierce": 2}},
-				{"cost": 190, "text": "Five darts, and faster still.",
-					"set": {"cooldown": 0.46, "darts": 5, "fan": 0.42}},
-				{"cost": 480, "text": "A ring of darts in every direction, without pause.",
-					"set": {"cooldown": 0.36, "darts": 12, "fan": TAU, "damage": 2.0, "pierce": 3}},
+				{"cost": 190, "text": "Winds up: the more balloons are in reach, the faster it fires, up to five times.",
+					"place": "At the widest, slowest air, where they crowd.",
+					"set": {"spin": 4.0}},
+				{"cost": 480, "text": "A ring of darts in every direction.",
+					"place": "Inside a bend, with the route all around.",
+					"set": {"cooldown": 0.7, "darts": 12, "fan": TAU, "damage": 1.5, "pierce": 3, "spin": 2.0}},
 			]},
 		],
 	},
 	"bellows": {
 		"name": "Bellows", "cost": 80,
 		"about": "No damage. Puffs balloons back along the route.",
-		"pair": "Its clumps feed lightning, its cold makes every pop spread.",
 		"base": {
 			"range": 98.0, "drift": 20.0, "cooldown": 1.9, "push": 85.0, "cone": 0.7, "chill": 0.0, "slow": 1.0,
-			"freeze": 0.0, "crack": 0.0, "crack_count": 0, "whirl": 0.0, "whirl_time": 0.0, "tear": 0.0,
+			"freeze": 0.0, "crack": 0.0, "crack_count": 0, "catching": false, "whirl": 0.0, "whirl_time": 0.0,
+			"share": 0.0, "tear": 0.0, "fling": 0.0,
 		},
 		"paths": [
 			{"name": "Cold front", "levels": [
 				{"cost": 90, "text": "The puff chills: slower, and brittle. A brittle pop also hits its neighbours.",
+					"place": "Just ahead of your towers, so they pop them brittle.",
 					"set": {"chill": 2.6, "slow": 0.6, "crack": 52.0, "crack_count": 2}},
-				{"cost": 200, "text": "Deeper cold. Brittle pops shatter over a wider circle.",
-					"set": {"chill": 3.6, "slow": 0.45, "crack": 74.0, "crack_count": 5, "range": 110.0}},
-				{"cost": 460, "text": "A blizzard in every direction that first freezes balloons solid.",
-					"set": {"cone": 4.0, "freeze": 0.9, "crack": 88.0, "crack_count": 8, "range": 120.0}},
+				{"cost": 200, "text": "The cold is catching: a brittle pop chills all it hits, so frost runs through a crowd.",
+					"place": "Beside quick towers: each pop passes it on.",
+					"set": {"catching": true, "chill": 5.0, "crack": 66.0, "crack_count": 4}},
+				{"cost": 460, "text": "A blizzard on every side that first freezes balloons solid.",
+					"place": "Amid your towers, inside a bend.",
+					"set": {"cone": 4.0, "freeze": 0.9, "slow": 0.5, "range": 120.0}},
 			]},
 			{"name": "Whirl", "levels": [
 				{"cost": 85, "text": "Throws a whirl that pulls balloons into a clump and holds them.",
+					"place": "In reach of a Storm lantern: lightning loves a clump.",
 					"set": {"whirl": 85.0, "whirl_time": 1.3, "cooldown": 4.2}},
-				{"cost": 190, "text": "A wider whirl that holds for longer.",
-					"set": {"whirl": 130.0, "whirl_time": 2.0, "range": 114.0}},
-				{"cost": 430, "text": "When it lets go, it tears three layers off all it held.",
-					"set": {"whirl": 170.0, "whirl_time": 2.3, "tear": 3.0, "range": 126.0}},
+				{"cost": 190, "text": "What it holds shares its wounds: all feel half of the heaviest hit on one.",
+					"place": "In reach of a Long lance, the harder the better.",
+					"set": {"share": 0.5, "whirl": 105.0, "whirl_time": 1.7}},
+				{"cost": 430, "text": "Letting go, it tears at them all and throws them far back up the route.",
+					"place": "Behind your last towers, so they pass them twice.",
+					"set": {"tear": 0.6, "fling": 760.0, "cooldown": 5.2}},
 			]},
 		],
 	},
 	"lantern": {
 		"name": "Storm lantern", "cost": 105,
 		"about": "Lightning that jumps between balloons close together. No wind can move it.",
-		"pair": "Loves the clumps a Whirl makes, and chilled balloons.",
 		"base": {
-			"range": 108.0, "drift": 0.0, "cooldown": 1.35, "damage": 1.0, "jumps": 3, "jump": 72.0, "bolts": 1,
-			"cold_bonus": 1.0, "aura": 0.0, "haste": 0.0, "spark": 0, "lift": 0.0,
+			"range": 108.0, "drift": 0.0, "cooldown": 1.35, "damage": 1.0, "jumps": 3, "jump": 72.0,
+			"cold_bonus": 1.0, "fence": 0.0, "fence_damage": 0.0, "fork": 0,
+			"aura": 0.0, "haste": 0.0, "spark": 0, "gathers": false, "beam": 0.0,
 		},
 		"paths": [
 			{"name": "Chain", "levels": [
 				{"cost": 95, "text": "Jumps through 7 balloons, and hits chilled ones twice as hard.",
+					"place": "Where a Cold front blows.",
 					"set": {"jumps": 7, "cold_bonus": 2.0, "jump": 84.0}},
-				{"cost": 220, "text": "12 jumps, longer ones, each tearing two layers.",
-					"set": {"jumps": 12, "damage": 2.0, "jump": 100.0}},
-				{"cost": 500, "text": "Two bolts at once, 16 jumps each. Chilled balloons take triple.",
-					"set": {"jumps": 16, "bolts": 2, "damage": 3.0, "cold_bonus": 3.0, "cooldown": 1.1}},
+				{"cost": 220, "text": "An arc to every other lantern nearby strikes whatever crosses it.",
+					"place": "With another lantern across the route. Any will do.",
+					"set": {"fence": 300.0, "fence_damage": 5.0}},
+				{"cost": 500, "text": "Every strike of an arc leaps on into the crowd.",
+					"place": "Arcs through slow air, where they crowd.",
+					"set": {"fork": 4, "fence_damage": 6.0, "damage": 1.5}},
 			]},
 			{"name": "Beacon", "levels": [
 				{"cost": 90, "text": "Rarely strikes. Towers in its light fire 25% faster, and darts carry a spark.",
+					"place": "Amid many towers, Needlers above all.",
 					"set": {"cooldown": 4.0, "aura": 150.0, "haste": 0.25, "spark": 1}},
-				{"cost": 210, "text": "A wider light: 45% faster.",
-					"set": {"aura": 195.0, "haste": 0.45}},
-				{"cost": 480, "text": "70% faster, every hit in its light is stronger, sparks jump three times.",
-					"set": {"aura": 230.0, "haste": 0.7, "spark": 3, "lift": 1.0}},
+				{"cost": 210, "text": "Towers in its light share their gifts: cold, embers and armour breaking go into every hit.",
+					"place": "Between a Cold front, an Ember rain and a Long lance.",
+					"set": {"gathers": true, "aura": 170.0, "haste": 0.35}},
+				{"cost": 480, "text": "A beam turns slowly. What it sweeps over takes twice as much from every hit for a while.",
+					"place": "Where the beam looks along the route.",
+					"set": {"beam": 330.0, "haste": 0.5}},
 			]},
 		],
 	},
 	"mortar": {
 		"name": "Mortar", "cost": 130,
 		"about": "Lobs a slow firework that bursts among the balloons. The wind carries it a long way.",
-		"pair": "Drop it on whatever a Whirl or the cold holds still.",
 		"base": {
 			"range": 152.0, "drift": 150.0, "cooldown": 2.5, "damage": 1.0, "flight": 1.05, "blast": 56.0,
-			"breaks": false, "pieces": 0, "ember": 0.0, "ember_time": 0.0,
+			"breaks": false, "walk": 0, "roll": 0, "stride": 0.0, "ember": 0.0, "ember_time": 0.0, "rides": false, "feeds": false,
 		},
 		"paths": [
 			{"name": "Grand finale", "levels": [
-				{"cost": 110, "text": "A bigger burst that tears two layers and cracks armour open.",
+				{"cost": 110, "text": "A bigger burst, twice as hard, that cracks armour open.",
+					"place": "Where armour flies in a crowd.",
 					"set": {"damage": 2.0, "blast": 72.0, "breaks": true}},
-				{"cost": 240, "text": "The burst throws out three more, which go off a moment later.",
-					"set": {"pieces": 3, "range": 168.0}},
-				{"cost": 540, "text": "Seven more bursts, and all of them tear four layers.",
-					"set": {"pieces": 7, "damage": 4.0, "blast": 84.0}},
+				{"cost": 240, "text": "The burst walks on with the wind: three more, each further downwind.",
+					"place": "Where the route runs against the wind: there they crowd.",
+					"set": {"walk": 3, "stride": 58.0, "damage": 3.5}},
+				{"cost": 540, "text": "Eight more bursts roll up the air current, against the balloons.",
+					"place": "Late on the route, with the whole crowd still to come.",
+					"set": {"walk": 0, "roll": 8, "stride": 66.0, "damage": 3.5}},
 			]},
 			{"name": "Ember rain", "levels": [
 				{"cost": 100, "text": "Embers stay in the air for 3 seconds and singe whatever drifts through.",
+					"place": "Over slow air, or where a Whirl holds them.",
 					"set": {"ember": 58.0, "ember_time": 3.0}},
-				{"cost": 220, "text": "A wider rain that lasts for 5 seconds.",
-					"set": {"ember": 82.0, "ember_time": 5.0}},
-				{"cost": 500, "text": "The embers burn twice as deep, and shells come much faster.",
-					"set": {"damage": 2.0, "cooldown": 1.5, "ember": 92.0}},
+				{"cost": 220, "text": "The embers ride the current along with the balloons, most of the way to the harbour.",
+					"place": "Early on the route: they burn all the way down.",
+					"set": {"ember_time": 12.0, "rides": true, "damage": 0.8}},
+				{"cost": 500, "text": "Every pop inside feeds the fire: it grows, and burns longer.",
+					"place": "Early, with quick towers all along its way.",
+					"set": {"feeds": true, "damage": 1.6, "cooldown": 2.0}},
 			]},
 		],
 	},

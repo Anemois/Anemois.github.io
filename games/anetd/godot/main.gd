@@ -14,7 +14,7 @@ const HINTS := {
 	"ghost": "The dotted line is where the next wind will push the route.",
 	"move": "Drag a tower to where the next wind needs it. It sails there when the wind turns.",
 	"flow": "Balloons race where the air runs thin, and crawl where it is wide.",
-	"upgrade": "Click a tower to upgrade it. Each has two paths, and you choose one.",
+	"upgrade": "Click a tower to upgrade it. Point at one of its two paths to see it on the field first.",
 }
 
 ## Why a wave was lost, when the towers did reach the route: by the kind that got through most.
@@ -96,6 +96,9 @@ func _ready() -> void:
 		battle.sell(hud.panel.tower)
 		_choose(null)
 		_save())
+
+	towers_view.deeds.joined.connect(func(arc: bool) -> void:
+		sound.play("arc" if arc else "solved", -9.0 if arc else -18.0, 1.0, 0.15))
 
 	_load()
 	ready_to_play = true
@@ -191,6 +194,7 @@ func _process(delta: float) -> void:
 		towers_view.hovered = null
 	elif not _touching():
 		towers_view.hovered = _tower_at(world.get_local_mouse_position())
+	towers_view.pointed = hud.panel.pointed if hud.panel.visible else -1
 	for tower in battle.towers:
 		if tower.sail > 0.0 and tower.sail < 0.9 and randf() < moving * 14.0:
 			effects.wake(tower)
@@ -202,7 +206,8 @@ func _process(delta: float) -> void:
 	effects.update(moving)
 	hud.update(delta)
 	if hud.panel.visible:
-		hud.panel.settle(hud.panel.tower.pos + world.position, room)
+		# the menu of a paused game keeps its place at the right
+		hud.panel.settle(hud.panel.tower.pos + world.position, room - Vector2(218 if paused else 0, 0))
 	sound.update(delta, 0.0 if paused else battle.wind.length())
 	_guide(delta)
 	if trial:
@@ -250,7 +255,8 @@ func _show_events() -> void:
 				sound.play("lob", -9.0, randf_range(0.92, 1.08))
 			"blast":
 				effects.blast(event[1], event[2])
-				sound.play("blast", -10.0 if event[2] > 60.0 else -15.0, randf_range(0.9, 1.15), 0.07)
+				# each further burst of the same firework a little higher
+				sound.play("blast", -10.0 if event[3] == 0 else -13.0, randf_range(0.9, 1.1) + 0.06 * event[3], 0.07)
 			"bolt":
 				effects.bolt(event[1], 1.0 + 0.15 * event[2].level)
 				sound.play("zap", -13.0, randf_range(0.9, 1.15), 0.08)
@@ -264,6 +270,26 @@ func _show_events() -> void:
 				sound.play("break", -12.0, randf_range(0.95, 1.1))
 			"crack":
 				effects.crack(event[1], event[2])
+				if not event[3].is_empty():
+					effects.frost(event[1], event[3])
+					sound.play("frost", -13.0, 0.8 + 0.12 * event[4], 0.05)
+			"fence":
+				effects.strike(event[1], event[2], event[3])
+				sound.play("fence", -12.0, randf_range(0.9, 1.15), 0.05)
+			"fork":
+				effects.bolt(event[1], 0.8)
+				sound.play("zap", -17.0, randf_range(1.2, 1.4), 0.1)
+			"echo":
+				effects.echo(event[1], event[2])
+				sound.play("echo", -11.0, randf_range(0.95, 1.05), 0.12)
+			"fling":
+				effects.fling(event[1], event[2])
+				sound.play("fling", -8.0, randf_range(0.95, 1.05), 0.2)
+			"drag":
+				effects.drag(event[1], event[2])
+			"lit":
+				effects.lit(event[1])
+				sound.play("lit", -19.0, 1.0, 1.0)
 			"burst":
 				effects.burst(event[1])
 				sound.play("burst", -4.0)

@@ -2,6 +2,7 @@ extends RefCounted
 ## Plays the real rules like a sensible player: puts towers where they reach much of the route
 ## in this wind and the next, and mixes the three kinds. The tests balance the game with it, and
 ## a page on localhost can start in a later wave with it: ?wave=14&gold=2000&demo=1
+## or with a small scene to look at one thing: ?wave=14&show=fence (see SCENES)
 
 const PLAN: Array[String] = ["needler", "needler", "lantern", "bellows", "mortar", "needler", "lantern", "bellows",
 	"needler", "mortar", "needler", "lantern"]
@@ -9,8 +10,31 @@ const PLAN: Array[String] = ["needler", "needler", "lantern", "bellows", "mortar
 const PATHS := {"needler": [1, 0], "bellows": [0, 1], "lantern": [0, 0, 1], "mortar": [0, 1]}
 
 
+## Scenes: [kind, path, level, how far along the route (0 to 1), how far beside it].
+const SCENES := {
+	"lance": [["needler", 0, 2, 0.4, 150], ["needler", 0, 1, 0.7, -80]],
+	"harpoon": [["needler", 0, 3, 0.2, 70], ["bellows", 0, 1, 0.6, -70]],
+	"flurry": [["needler", 1, 2, 0.45, -70], ["needler", 1, 3, 0.62, 70]],
+	"frost": [["bellows", 0, 2, 0.32, 65], ["needler", 1, 1, 0.38, -70], ["needler", 1, 1, 0.45, 75]],
+	"whirl": [["bellows", 1, 2, 0.5, 65], ["needler", 0, 1, 0.5, -80]],
+	"fling": [["bellows", 1, 3, 0.66, 65], ["needler", 1, 1, 0.45, -70]],
+	"fence": [["lantern", 0, 2, 0.42, 85], ["lantern", -1, 0, 0.42, -85]],
+	"fork": [["lantern", 0, 3, 0.42, 85], ["lantern", 0, 2, 0.46, -85], ["lantern", -1, 0, 0.64, 90]],
+	"beacon": [["lantern", 1, 2, 0.5, 100], ["bellows", 0, 1, 0.42, 65], ["mortar", 1, 1, 0.56, 85], ["needler", 0, 1, 0.5, -65]],
+	"beam": [["lantern", 1, 3, 0.5, 100], ["needler", 1, 1, 0.42, 65], ["needler", 1, 1, 0.58, 75]],
+	"choose": [["lantern", 0, 1, 0.42, 85], ["lantern", -1, 0, 0.42, -85], ["needler", 0, 1, 0.2, 90], ["mortar", 0, 1, 0.62, 80],
+		["mortar", 1, 1, 0.8, 80], ["bellows", 1, 2, 0.7, -70], ["bellows", 0, 1, 0.5, 80], ["lantern", 1, 1, 0.56, 125]],
+	"walk": [["mortar", 0, 2, 0.5, 60]],
+	"roll": [["mortar", 0, 3, 0.75, 60]],
+	"ember": [["mortar", 1, 2, 0.2, 60]],
+	"fire": [["mortar", 1, 3, 0.2, 60], ["needler", 1, 2, 0.45, -70], ["needler", 1, 1, 0.6, 70]],
+}
+
+
 ## Bots with another taste buy in another order and look at slightly other spots, so that a test can ask several.
 static var taste := 0
+## How many levels each tower gets before the next tower is bought.
+static var depth := 1
 
 
 ## luck: puts towers at random places near the route instead of the best ones.
@@ -39,12 +63,11 @@ static func _buy(battle: Battle, luck: RandomNumberGenerator = null) -> bool:
 			price = cost
 			cheapest = tower
 			cheapest.set_meta("path", path)
-	# about one level per tower before the next tower
 	var kind := PLAN[(count + taste * 5) % PLAN.size()]
-	if count < 3 or count < 26 and levels >= count - 2 or cheapest == null:
+	if count < 3 or count < 26 and levels >= (count - 2) * depth or cheapest == null:
 		if battle.gold < battle.cost_of(kind):
 			return false
-		return battle.place(kind, random_spot(battle, luck) if luck else best_spot(battle, Tuning.TOWERS[kind].base)) != null
+		return battle.place(kind, random_spot(battle, luck) if luck else best_spot(battle, Tuning.TOWERS[kind].base, null, kind)) != null
 	return battle.gold >= price and battle.upgrade(cheapest, cheapest.get_meta("path"))
 
 
@@ -64,14 +87,14 @@ static func plan(battle: Battle) -> void:
 	var least := battle.towers.filter(func(tower: Tower) -> bool: return tower.stats.get("aura", 0.0) <= 0.0)
 	least.sort_custom(func(a: Tower, b: Tower) -> bool: return reach.call(a) / a.stats.range < reach.call(b) / b.stats.range)
 	for tower: Tower in least.slice(0, 2 + least.size() / 6):
-		var spot := best_spot(battle, tower.stats, tower)
+		var spot := best_spot(battle, tower.stats, tower, tower.kind)
 		if battle.outlook.air(1, tower.stats, spot) > 1.4 * float(reach.call(tower)):
 			battle.move(tower, spot)
 
 
 ## The spot that has balloons in reach the longest: for a new tower in this wind and the next,
 ## for one that moves in the next only.
-static func best_spot(battle: Battle, stats: Dictionary, mover: Tower = null) -> Vector2:
+static func best_spot(battle: Battle, stats: Dictionary, mover: Tower = null, kind := "") -> Vector2:
 	var best := mover.plan if mover else Vector2(640, 300)
 	var most := -1.0
 	var outlook := battle.outlook
@@ -90,10 +113,22 @@ static func best_spot(battle: Battle, stats: Dictionary, mover: Tower = null) ->
 				# spread out over the route
 				if tower != mover:
 					score -= maxf(0.0, 1.0 - tower.plan.distance_to(spot) / 260.0) * 2.5
+			if kind == "lantern":
+				score += _company(battle, stats, spot, mover)
 			if score > most:
 				most = score
 				best = spot
 	return best
+
+
+## A lantern likes company: arcs that cross the route, and for a Beacon towers in its light.
+static func _company(battle: Battle, stats: Dictionary, spot: Vector2, mover: Tower) -> float:
+	if stats.aura > 0.0:
+		return 2.0 * mini(Bonds.lit(battle, stats, spot, true, mover).size(), 6)
+	var score := 0.0
+	for other in Bonds.partners(battle, stats, spot, true, mover):
+		score += 6.0 * Bonds.cuts(battle.outlook.routes[1], spot, other.plan).size()
+	return minf(score, 14.0)
 
 
 ## What the page's address asks for: {} for a normal start. Only works on the developer's own computer.
@@ -106,7 +141,7 @@ static func asked() -> Dictionary:
 	var result := {}
 	for pair in str(JavaScriptBridge.eval("location.search", true)).trim_prefix("?").split("&", false):
 		var parts := pair.split("=")
-		if parts[0] in ["wave", "gold", "demo", "speed"] and parts.size() == 2:
+		if parts[0] in ["wave", "gold", "demo", "speed", "show"] and parts.size() == 2:
 			result[parts[0]] = parts[1]
 	return result if result.has("wave") or result.has("gold") else {}
 
@@ -118,5 +153,10 @@ static func begin(battle: Battle, wanted: Dictionary) -> void:
 	if wanted.get("demo", "0") != "0":
 		while _buy(battle):
 			pass
+	for entry: Array in SCENES.get(wanted.get("show", ""), []):
+		var stats := Tuning.stats(entry[0], entry[1], entry[2])
+		var route := battle.outlook.routes[0]
+		var spot := route.at(route.length * entry[3], entry[4]) - battle.outlook.winds[0] * float(stats.drift)
+		battle.add_tower(entry[0], spot.clamp(Tuning.BUILD_AREA.position, Tuning.BUILD_AREA.end).round(), entry[1], entry[2])
 	battle.events.clear()
 	battle.enter_wave(battle.wave)

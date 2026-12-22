@@ -1,6 +1,8 @@
 extends Node2D
 ## Draws the towers, and what the chosen, moved or new one reaches: warm in this wind, pale blue in the next.
 
+const Deeds := preload("res://view/deeds.gd")
+
 var battle: Battle
 var atlas: Atlas
 var chosen: Tower = null
@@ -10,6 +12,9 @@ var placing := ""
 var spot := Vector2.ZERO
 ## The tower being dragged to `spot`.
 var dragged: Tower = null
+## The path the player points at in the chosen tower's panel, -1 for none: shown on the field before it is paid.
+var pointed := -1
+var deeds := Deeds.new()
 var _time := 0.0
 ## Circles and lines, under the towers. Smooth edges need normal blending.
 var _plain := Node2D.new()
@@ -22,6 +27,8 @@ func _ready() -> void:
 	_plain.show_behind_parent = true
 	_plain.draw.connect(_draw_reaches)
 	add_child(_plain)
+	deeds.show_behind_parent = true
+	add_child(deeds)
 	_top.draw.connect(_draw_top)
 	add_child(_top)
 
@@ -34,9 +41,32 @@ func update(delta: float) -> void:
 		tower.kick = move_toward(tower.kick, 0.0, delta * 3.2)
 		tower.born = move_toward(tower.born, 1.0, delta * 3.5)
 		tower.shown_aim = lerp_angle(tower.shown_aim, tower.aim, 1.0 - exp(-delta * 16.0))
+		tower.turned += delta * (1.0 + 9.0 * tower.heat)
+	deeds.battle = battle
+	deeds.update(delta, _subject())
 	queue_redraw()
 	_plain.queue_redraw()
 	_top.queue_redraw()
+
+
+## The stats of the chosen tower, or those it would have with the path the player points at.
+func _chosen_stats() -> Dictionary:
+	return chosen.stats if pointed < 0 or chosen.price(pointed) < 0 \
+		else Tuning.stats(chosen.kind, pointed, chosen.level + 1)
+
+
+## What the view of its deeds should show.
+func _subject() -> Dictionary:
+	if placing != "" and battle.can_place(spot):
+		return {"kind": placing, "stats": Tuning.TOWERS[placing].base, "spot": spot, "which": 0, "mover": null, "strength": 1.0, "moving": true}
+	if dragged and battle.can_place(spot, dragged):
+		return {"kind": dragged.kind, "stats": dragged.stats, "spot": spot, "which": 1 if battle.phase == Battle.Phase.FIGHT else 0,
+			"mover": dragged, "strength": 1.0, "moving": true}
+	var shown := chosen if chosen else hovered
+	if placing != "" or dragged or shown == null or not chosen and shown.sail < 1.0:
+		return {}
+	return {"kind": shown.kind, "stats": _chosen_stats() if chosen else shown.stats, "spot": shown.pos if shown.sail >= 1.0 else shown.plan,
+		"which": 0, "mover": shown, "strength": 1.0 if chosen else 0.6, "moving": false}
 
 
 func _draw_reaches() -> void:
@@ -60,9 +90,10 @@ func _draw_reaches() -> void:
 				_reach(1, spot, dragged.stats, Look.NEXT, 0.45)
 			_reach(0, spot, dragged.stats, Look.ACCENT if ok else Look.BAD, 1.0)
 	elif chosen:
-		if changing:
-			_reach(1, chosen.plan, chosen.stats, Look.NEXT, 0.6)
-		_reach(0, chosen.pos if chosen.sail >= 1.0 else chosen.plan, chosen.stats, Look.ACCENT, 1.0)
+		var stats := _chosen_stats()
+		if changing and pointed < 0:
+			_reach(1, chosen.plan, stats, Look.NEXT, 0.6)
+		_reach(0, chosen.pos if chosen.sail >= 1.0 else chosen.plan, stats, Look.ACCENT, 1.0)
 	elif hovered and hovered.sail >= 1.0:
 		_reach(0, hovered.pos, hovered.stats, Look.ACCENT, 0.6)
 
@@ -111,7 +142,9 @@ func _tower(tower: Tower) -> void:
 	match tower.kind:
 		"needler":
 			var back := Vector2.from_angle(tower.shown_aim) * -7.0 * kick * kick
-			var turn := tower.shown_aim if not (tower.path == 1 and tower.level == 3) else _time * 2.5
+			var turn := tower.shown_aim if not (tower.path == 1 and tower.level == 3) else tower.turned
+			if tower.heat > 0.05:
+				atlas.put(self, "glow", at, Bake.glow(Color("ff7a3c"), 0.75 * tower.heat), Vector2.ONE * (0.75 + 0.1 * sin(_time * 30.0) * tower.heat))
 			atlas.put(self, part, at + back + Vector2(0, -2), Color.WHITE, size, turn)
 		"mortar":
 			var back := Vector2.from_angle(tower.shown_aim) * -9.0 * kick * kick
@@ -137,6 +170,9 @@ func _tower(tower: Tower) -> void:
 ## The true reach in this wind (which 0) or the next (1): the circle the wind moves downwind,
 ## and the stretch of the route that lies in it.
 func _reach(which: int, from: Vector2, stats: Dictionary, color: Color, strength: float) -> void:
+	if stats.get("far", false):
+		# no circle: its line is drawn with its deeds
+		return
 	var center := from + battle.outlook.winds[which] * float(stats.drift)
 	_plain.draw_circle(center, stats.range, Color(color, 0.05 * strength), true, -1.0, true)
 	_circle(center, stats.range, Color(color, 0.6 * strength), 1.6)
@@ -177,11 +213,13 @@ func _draw_top() -> void:
 		var words := ["now " + _seconds(0, base, spot), "next " + _seconds(1, base, spot)]
 		if battle.outlook.winds[0].distance_to(battle.outlook.winds[1]) < 0.02:
 			words.resize(1)
-		_say(words, [Look.ACCENT, Look.NEXT])
+		_say(words, [Look.ACCENT, Look.NEXT], spot)
 	elif dragged and battle.can_place(spot, dragged):
 		var which := 1 if battle.phase == Battle.Phase.FIGHT else 0
 		_say([("next " if which else "now ") + _seconds(which, dragged.stats, spot), "was " + _seconds(which, dragged.stats, dragged.pos)],
-			[Look.NEXT if which else Look.ACCENT, Look.SOFT])
+			[Look.NEXT if which else Look.ACCENT, Look.SOFT], spot)
+	elif chosen and pointed >= 0:
+		_say([_promise(_chosen_stats())], [Look.ACCENT], chosen.pos)
 
 
 ## How long a plain balloon will be in reach.
@@ -189,14 +227,28 @@ func _seconds(which: int, stats: Dictionary, at: Vector2) -> String:
 	return "%.1f s" % battle.outlook.seconds(which, stats, at, battle.wave)
 
 
+## In a few words, what the path pointed at has to work with here.
+func _promise(stats: Dictionary) -> String:
+	if stats.get("aura", 0.0) > 0.0:
+		var count := Bonds.lit(battle, stats, chosen.pos, false, chosen).size()
+		return "%s in its light" % ("none" if count == 0 else str(count))
+	if stats.get("fence", 0.0) > 0.0:
+		var count := Bonds.partners(battle, stats, chosen.pos, false, chosen).size()
+		return "no lantern near" if count == 0 else "1 arc" if count == 1 else "%d arcs" % count
+	if stats.get("far", false):
+		var times: int = battle.outlook.sight(0, stats, chosen.pos)[2]
+		return "meets it %s" % ("once" if times == 1 else "twice" if times == 2 else "%d times" % times)
+	return _seconds(0, stats, chosen.pos) + " in reach"
+
+
 ## A few words above the spot, each with its own colour.
-func _say(words: Array, colors: Array) -> void:
+func _say(words: Array, colors: Array, over: Vector2) -> void:
 	var font := ThemeDB.fallback_font
 	var gap := 14.0
 	var wide := -gap
 	for word: String in words:
 		wide += font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + gap
-	var at := spot + Vector2(-wide / 2.0, -50.0 if spot.y > 175.0 else 66.0)
+	var at := over + Vector2(-wide / 2.0, -50.0 if over.y > 175.0 else 66.0)
 	_top.draw_style_box(Style.box(Look.PANEL, 10), Rect2(at + Vector2(-12, -21), Vector2(wide + 24, 30)))
 	for i in words.size():
 		_top.draw_string(font, at, words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, colors[i])

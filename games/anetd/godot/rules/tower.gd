@@ -17,10 +17,15 @@ var aim := 0.0
 ## From Beacons nearby.
 var haste := 0.0
 var spark := 0
-var lift := 0.0
+var gifts := 0
+## When it last had balloons in reach, how many, and how far a Flurry is wound up (0 to 1).
+var busy := -9.0
+var crowd := 0
+var heat := 0.0
 ## For drawing only: 1 when it fires, fading.
 var kick := 0.0
 var shown_aim := 0.0
+var turned := 0.0
 var born := 0.0
 ## How visible the mark is that says it hardly reaches the route.
 var mark := 0.0
@@ -33,6 +38,11 @@ func refresh() -> void:
 ## Middle of the true reach in this wind.
 func reach_center(wind: Vector2) -> Vector2:
 	return pos + wind * float(stats.drift)
+
+
+## Pixels per second the wind moves its shots.
+func drift_speed(wind: Vector2) -> Vector2:
+	return wind * float(stats.drift) * float(stats.speed) / float(stats.range)
 
 
 ## Has somewhere to go when the wind turns.

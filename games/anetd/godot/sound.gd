@@ -11,7 +11,7 @@ var on := true
 var awake := false
 
 var _streams := {}
-var _todo: Array[String] = ["pop", "shot", "lance", "puff", "zap", "chip", "break", "place", "upgrade", "coin", "clear", "leak", "lost", "whirl", "click", "burst", "lob", "blast", "sail", "solved", "wind"]
+var _todo: Array[String] = ["pop", "shot", "lance", "puff", "zap", "chip", "break", "place", "upgrade", "coin", "clear", "leak", "lost", "whirl", "click", "burst", "lob", "blast", "sail", "solved", "arc", "fence", "frost", "echo", "fling", "lit", "wind"]
 var _voices: Array[AudioStreamPlayer] = []
 var _bed := AudioStreamPlayer.new()
 var _last := {}
@@ -110,6 +110,20 @@ func _make(sound: String) -> AudioStreamWAV:
 			return _build(2.4, func(t: float) -> float: return float(air.call(t)) + (sin(TAU * 196.0 * t) + sin(TAU * 293.7 * t) * minf(1.0, t)) * 0.10 * pow(sin(PI * t / 2.4), 2.0))
 		"solved":
 			return _build(0.5, func(t: float) -> float: return _bell(659.3, t) * 0.7 + _bell(987.8, t - 0.07) * 0.7)
+		"arc":
+			# snaps on: a crackle that climbs into a clear fifth
+			return _build(0.55, func(t: float) -> float: return _tri(140.0 + 900.0 * minf(t, 0.12), t) * 0.3 * exp(-t * 16.0) + _hiss() * 0.4 * exp(-t * 45.0) + _bell(587.3, t - 0.06) * 0.7 + _bell(880.0, t - 0.1) * 0.7)
+		"fence":
+			return _build(0.18, func(t: float) -> float: return (signf(sin(TAU * (210.0 - 500.0 * t) * t)) * 0.2 + _hiss() * 0.3) * exp(-t * 26.0) + sin(TAU * 1760.0 * t) * 0.14 * exp(-t * 30.0))
+		"frost":
+			return _build(0.3, func(t: float) -> float: return (sin(TAU * 2093.0 * t) + sin(TAU * 3322.0 * t) * 0.6) * 0.17 * exp(-t * 19.0) + _hiss() * 0.16 * exp(-t * 70.0))
+		"echo":
+			return _build(0.3, func(t: float) -> float: return sin(TAU * (110.0 * t + 3.0 * (1.0 - exp(-t * 30.0)))) * 0.7 * exp(-t * 15.0) + sin(TAU * 165.0 * t) * 0.3 * exp(-t * 10.0))
+		"fling":
+			var rush := _soft(0.3, func(t: float) -> float: return sin(PI * pow(t / 0.75, 0.6)) * 1.9)
+			return _build(0.75, func(t: float) -> float: return float(rush.call(t)) + sin(TAU * (180.0 * t + 260.0 * t * t)) * 0.28 * sin(PI * t / 0.75))
+		"lit":
+			return _build(0.8, func(t: float) -> float: return _bell(1174.7, t) * 0.5 + _bell(1760.0, t - 0.05) * 0.35)
 		"wind":
 			return _wind()
 	return _build(0.04, func(t: float) -> float: return sin(TAU * 700.0 * t) * 0.4 * exp(-t * 110.0))
