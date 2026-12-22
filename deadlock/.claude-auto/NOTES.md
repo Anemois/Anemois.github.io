@@ -61,10 +61,14 @@ of the hour on the top open item of the roadmap, then small fixes.
    50%, picks vs the median hero, bans, week trend, busiest pros, two hard
    and two easy matchups and the best partner, all vs expected), zooms to
    at least 0.85 to read it, focus moves in; ×, Escape or the same mug take
-   it down; phones still go to the hero page. Next: (e) sub-pages as their
-   own small sheets beside the page (a hero's matchups pinned next to the
-   hero page), only if it reads better than tabs, so try it on one page
-   first. Or the same in-place file for a pro on the Pro meta sheet.
+   it down; phones still go to the hero page. Dec 22 21:46 UTC: the same
+   for pros: a name on the Pro meta sheet pins that pro's file beside the
+   sheet (`proFile`; week's win rate vs the busiest pros, games vs the
+   median of the 60 busiest, heroes played most, last pro match seen), and
+   the opening view keeps the top sheets whole. Next: (e) sub-pages as
+   their own small sheets beside the page (a hero's matchups pinned next to
+   the hero page), only if it reads better than tabs, so try it on one page
+   first; or roadmap 4, which no run has done since the wall.
 1. **Make the match review the headline.** Most mistake rules were retired as
    "just measures the losing team" (lessons.md). What's left is thin. Build
    the next generation from position data: rotations and objective presence
@@ -125,6 +129,19 @@ with typical-player metrics when that endpoint stops giving 504; Away
 Each entry: what the big piece was, what small fixes, what blocked, next.
 Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
 
+- **Dec 22 21:46 UTC.** Big piece: roadmap 0, a pro's file on the wall.
+  Each of the six pros on the Pro meta sheet keeps a file (`proFile` in
+  home.js, template per row); `openFile` takes any link in `.cw-filed` too
+  and hangs the file beside its sheet when there is no room above
+  (`cw-side`, tack on its side). Numbers checked on the Dec 22 study
+  snapshot (median 38 games; last-seen result matches the souls lead).
+  Small: the opening view top-aligns when the wall is taller than the
+  view, so no top sheet is cut at 1440; the wall's tier list puts two
+  heroes a row in the phone column. smoke checks the pro files;
+  browser.mjs opens one and checks the opening view. A whole-site
+  screenshot pass at 1440 (home, match) found nothing else broken. Next:
+  roadmap 4 properly (390 px too), or roadmap 0 (e).
+
 - **Dec 22 20:46 UTC.** Big piece: roadmap 1, the trade rule. Each own
   structure falling after 10:00 is recorded per living hero (away from its
   spot or not, whether the team took an enemy structure within 60 s, whether
@@ -170,14 +187,3 @@ Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
   Small: the desktop side menu became tacks on a red string. Smoke checks
   every page is a sheet with a way back; browser.mjs checks the hand-over.
   Next: roadmap 0 (c), more live evidence on the wall.
-- **Dec 22 16:46 UTC.** Big piece: roadmap 0, the owner's detective-board
-  idea. The home is now a case wall: ten sheets (case file, Players search,
-  meta tiles, tier list top, latest pro matches, Items, Pro meta, Strategy
-  board with a map sketch, Patch notes and Leaderboard as paper notes) on a
-  1760 x 1240 world, joined by sagging red string. Drag, wheel, trackpad,
-  pinch, buttons and keys move it; a drag never opens a link; tabbing brings
-  the focused sheet into view; leaving through a sheet dives into it and the
-  way back lands on the same view. Checked in headless Chromium at 390 to
-  1440; browser.mjs now tests the wall's moves (`wallMoves`) and skips placed
-  elements in its "squeezed" check. Next: roadmap 0 (a), pages that keep the
-  wall behind them.

@@ -244,6 +244,14 @@ async function wallFile(base) {
     await tab.setViewportSize({width: 390, height: 844});
     await tab.goto(base + "#/");
     await tab.waitForSelector(".cw-wall[data-live]");
+    // the tier list in the phone column puts two heroes a row
+    if(!await tab.evaluate(() => {
+
+        const c = [...document.querySelectorAll(".cw-tiers .hcard")].slice(0, 2).map((el) => el.getBoundingClientRect().top);
+        return c.length < 2 || Math.abs(c[0] - c[1]) < 2;
+
+    }))
+        fail("case wall: on a phone the tier list stacks one hero a row");
     await tab.locator(".cw-mugs a").nth(2).click();
     await tab.waitForTimeout(500);
     if(!/^#\/hero\//.test(await tab.evaluate(() => location.hash)))
