@@ -1,7 +1,7 @@
 // The analysis on one match's page: what decided the match, and each player's costliest macro
 // mistakes. analysis.js does the reading; this file only draws it.
-import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS, TIME_FROM, REJUV_FOR, KILL_KINDS, HELD } from "./analysis.js";
-import { esc, short, num, mmss, img, TEAMS, card, stat, help, tabs } from "./ui.js";
+import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS, TIME_FROM, LATE_FROM, REJUV_FOR, KILL_KINDS, HELD, ITEM_OFF, ALONE_M } from "./analysis.js";
+import { esc, short, num, mmss, img, TEAMS, LANES, card, stat, help, tabs } from "./ui.js";
 
 
 const sureTag = (k) => `<span class="sure s-${k}">${SURE[k]}</span>`;
@@ -10,6 +10,12 @@ const souls = (x) => `≈${short(Math.round(x / 50) * 50)}`;
 const times = (n) => (n === 1 ? "once" : `${n} times`);
 const secs = (x) => `${Math.round(x)} s`;
 const HELD_WORD = { stun: "stunned", sleep: "asleep", tether: "tethered", root: "rooted" };
+const median = (a) => {
+
+    const s = [...a].sort((x, y) => x - y), m = s.length >> 1;
+    return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : 0;
+
+};
 const list = (names) => names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0] || "";
 
 
@@ -93,21 +99,19 @@ export function decidedCard(A) {
 // Facts behind one mistake, as short numbers.
 function factsOf(m, L) {
 
-    const fell = (o) => `${esc(o.name)} fell ${mmss(o.t)}${OBJ_SOULS[o.name] ? `, ${num(OBJ_SOULS[o.name])} souls to them` : ""}`;
-    const ally = (d) => d.ally == null ? "" : `closest teammate ${Math.round(d.ally)} m`;
+    // heroes up on each side as it fell (your side first): the death left the team one short
+    const fell = (o) => `${esc(o.name)} fell ${mmss(o.t)}${o.alive ? ` with your team ${o.alive[m.team]} up against ${o.alive[1 - m.team]}` : ""}${OBJ_SOULS[o.name] ? `, ${num(OBJ_SOULS[o.name])} souls to them` : ""}`;
+    const ally = (d) => d.ally == null ? "" : `closest teammate ${Math.round(d.ally)} m${d.ally <= ALONE_M && d.allyFought ? ", fighting too" : ""}`;
     const deathList = (ds) => ds.map((d) => {
 
-        const notes = [...(d.fell || []).map(fell), ally(d), d.deep ? `on their half, your team ${short(d.deep)} behind` : ""].filter(Boolean);
+        const notes = [d.own != null ? `${d.own} against ${d.foe}` : "", ...(d.fell || []).map(fell), ally(d)].filter(Boolean);
         return `${mmss(d.t)}${notes.length ? ` (${notes.join("; ")})` : ""}`;
 
     }).join(", ");
     const dropped = (ds) => ds.reduce((n, d) => n + d.drop, 0), missed = (ds) => ds.reduce((n, d) => n + d.missed, 0);
     switch(m.key) {
 
-        case "picked":
-            return `Died ${deathList(m.deaths)}${m.hunter ? `; ${m.hunter.n} of them to ${esc(L.H(m.hunter.hero_id).name)}` : ""}. Dropped ${short(dropped(m.deaths))} souls, missed about ${short(Math.round(missed(m.deaths) / 50) * 50)} while dead.`;
         case "dead-objective":
-        case "lost-fights":
             return `Died ${deathList(m.deaths)}. Dropped ${short(dropped(m.deaths))} souls, missed about ${short(Math.round(missed(m.deaths) / 50) * 50)} while dead.`;
         case "lane":
             return `${short(m.mine)} souls against ${short(m.theirs)}; last hits ${Math.round(m.lh)} against ${Math.round(m.foeLh)}${m.laneDeaths ? `; ${m.laneDeaths} death${m.laneDeaths > 1 ? "s" : ""}` : ""}.`;
@@ -116,38 +120,8 @@ function factsOf(m, L) {
                 (m.farmTime != null && m.farmTimeMed != null ? ` From 10:00: farming ${pct(m.farmTime)} of your time alive (teammates' median ${pct(m.farmTimeMed)}), out of combat ${pct(m.outTime)}.` : "");
         case "unspent":
             return m.list.map((x) => `${mmss(x.t)}: ${short(x.souls)} unspent; next buy ${L.itemIcon(x.item)} at ${mmss(x.bought)}`).join("<br>");
-        case "away": {
-
-            const doing = { neutral: "on camps", npc: "on troopers or a structure", out: "out of combat" };
-            // the count on each side only when the winners' side could be placed at all
-            return m.list.map((x) => `${mmss(x.t)}: ${x.foe ? `${x.own} against ${x.foe}, ` : ""}lost ${x.lost} for ${x.killed}; you were ` +
-                `${x.start != null && x.came ? `${Math.round(x.start)} m away and got within ${Math.round(x.far)} m` : `${Math.round(x.far)} m or more away`}` +
-                `${x.doing ? `, ${doing[x.doing]}` : ""}`).join("<br>");
-
-        }
         case "objdmg":
             return `${short(m.mine)} objective damage a minute; your teammates' median ${short(m.mates)}${m.typical != null ? `, typical player ${short(m.typical)}` : ""}${m.pct != null ? ` (bottom ${Math.max(1, Math.round(m.pct))}%)` : ""}.`;
-        case "resist": {
-
-            const what = m.kind === "gun" ? "guns" : "abilities";
-            return `After 9:00, ${pct(m.share)} of the enemy heroes' damage before ${m.n > 1 ? `your ${m.n} deaths` : "your death"} ${m.bought != null ? `up to ${mmss(m.bought)} ` : ""}came from ${what}` +
-                `${m.top ? ` (${esc(L.H(m.top.hero_id).name)} dealt ${pct(m.top.share)} of the heroes' damage)` : ""}.` +
-                (m.item != null ? ` First ${m.kind === "gun" ? "bullet" : "spirit"} resist: ${L.itemIcon(m.item)} at ${mmss(m.bought)}.` : "") +
-                (m.suggest.some((id) => id !== m.item) ? ` ${m.item != null ? "Others" : "Items that give it"}: <span class="its">${m.suggest.filter((id) => id !== m.item).map((id) => `<span class="buy">${L.itemIcon(id)}</span>`).join("")}</span>` : "");
-
-        }
-        case "cc": {
-
-            const parts = HELD.filter((k) => m.kinds[k] >= 0.5).map((k) => `${secs(m.kinds[k])} ${HELD_WORD[k]}`);
-            const others = m.suggest.filter((id) => id !== m.item);
-            return `By ${mmss(m.at)}, the last of your ${m.n} deaths after 9:00 counted, enemy heroes had kept you stunned or rooted for ${secs(m.held)}${parts.length > 1 ? ` (${list(parts)})` : ""}; ` +
-                `the lobby's median by then was ${secs(m.lobby)}.${m.top ? ` ${esc(L.H(m.top.hero_id).name)} did ${pct(m.top.share)} of it.` : ""}` +
-                (m.item != null ? ` First answer: ${L.itemIcon(m.item)} at ${mmss(m.bought)}.` : "") +
-                (others.length ? ` ${m.item != null ? "Others" : "Answers"}: <span class="its">${others.map((id) => `<span class="buy">${L.itemIcon(id)}</span>`).join("")}</span>` : "");
-
-        }
-        case "items":
-            return `<span class="its">${m.items.map((x) => `<span class="buy">${L.itemIcon(x.id)}<small>${mmss(x.t)} · usual ${mmss(x.usual)}</small></span>`).join("")}</span>`;
 
     }
     return "";
@@ -160,21 +134,45 @@ function factsOf(m, L) {
 // page) opens that player's row.
 export function mistakesCard(A, L, nameOf, focus = null) {
 
+    // the lobby's largest total sets the length of every cost gauge, so the twelve rows compare at a glance
+    const most = Math.max(0, ...A.players.map((P) => P.total || 0));
     const row = (P) => {
 
         const top = P.mistakes[0];
         const income = P.net_worth + P.dropped;
+        const gauge = P.total ? `<i class="mi-gauge"><i style="width:${((P.total || 0) / most * 100).toFixed(1)}%"></i></i>` : "";
         const sum = `<summary><span class="who">${img(L.H(P.hero_id).icon, L.H(P.hero_id).name)}<span class="nm">${nameOf(P) ? `${esc(nameOf(P))}<small>${esc(L.H(P.hero_id).name)}</small>` : esc(L.H(P.hero_id).name)}</span></span>` +
             `<span class="top">${top ? esc(top.title) : P.gone != null ? `Left the match at ${mmss(P.gone)}` : "No costly mistake found"}</span>` +
-            `<b class="cost${P.total ? "" : " none"}">${P.total ? souls(P.total) : "–"}${P.total && income && P.total < income ? `<small>${Math.round((P.total / income) * 100)}% of income</small>` : ""}</b></summary>`;
+            `<b class="cost${P.total ? "" : " none"}">${P.total ? souls(P.total) : "–"}${P.total && income && P.total < income ? `<small>${Math.round((P.total / income) * 100)}% of income</small>` : ""}${gauge}</b></summary>`;
         const body = P.mistakes.map((m) => `<li><div class="mt"><b>${esc(m.title)}</b>${m.cost != null ? `<span class="cost">${souls(m.cost)}</span>` : ""}${sureTag(m.sure)}</div>` +
             `<p class="facts">${factsOf(m, L)}</p><p class="better">${esc(m.better)}</p></li>`).join("");
         const mine = focus && P.account_id === focus;
         return `<details class="mist${top ? "" : " clean"}${mine ? " me" : ""}"${mine ? " open" : ""}>${sum}${body ? `<ul>${body}</ul>` : ""}</details>`;
 
     };
-    const side = (t) => `<div class="team t${t}${A.won === t ? " won" : ""}"><h4>${esc(TEAMS[t])}${A.won === t ? " <em>Victory</em>" : ""}</h4>` +
-        A.players.filter((P) => P.team === t).sort((a, b) => b.total - a.total).map(row).join("") + `</div>`;
+    // each team's costed total, the other team's beside it as the baseline
+    const teamTotal = (t) => A.players.filter((P) => P.team === t).reduce((n, P) => n + (P.total || 0), 0);
+    // players with nothing to show gather on one line under their team, as portraits on a brass rail,
+    // instead of a row each saying the same thing
+    const clean = (P) => !P.mistakes.length && P.gone == null;
+    const chip = (P) => {
+
+        const H = L.H(P.hero_id), name = nameOf(P);
+        const mine = focus && P.account_id === focus;
+        return `<span class="mcl-chip${mine ? " me" : ""}" title="${esc(name ? `${name}, ${H.name}` : H.name)}"><i class="mcl-face">${img(H.icon, H.name)}</i>` +
+            `<small>${esc(name || H.name)}</small></span>`;
+
+    };
+    const roll = (ps) => !ps.length ? "" : `<div class="mcl"><span class="mcl-k">No costly mistake<b>${ps.length}</b></span>` +
+        `<span class="mcl-list">${ps.map(chip).join("")}</span></div>`;
+    const side = (t) => {
+
+        const ps = A.players.filter((P) => P.team === t);
+        return `<div class="team t${t}${A.won === t ? " won" : ""}"><h4><span>${esc(TEAMS[t])}${A.won === t ? " <em>Victory</em>" : ""}</span>` +
+            `<span class="mi-team${teamTotal(t) > teamTotal(1 - t) ? " more" : ""}">${teamTotal(t) ? souls(teamTotal(t)) : "–"}</span></h4>` +
+            ps.filter((P) => !clean(P)).sort((a, b) => b.total - a.total).map(row).join("") + roll(ps.filter(clean)) + `</div>`;
+
+    };
     return card("Costliest mistakes", `<div class="mists">${side(0)}${side(1)}</div>`, help("mistakes"), "mistakes");
 
 }
@@ -184,27 +182,35 @@ export function mistakesCard(A, L, nameOf, focus = null) {
 // fights with heroes, out of combat, dead. The tick on every bar is the lobby's median farm share,
 // so a short farm segment reads at a glance. Only for matches whose paths carry combat_type.
 const TIME_PARTS = [["npc", "Troopers, structures"], ["neutral", "Camps, Sinners, Mid Boss"], ["heroes", "Fighting heroes"], ["out", "Out of combat"], ["dead", "Dead"]];
-export function timeCard(A, L, nameOf) {
+export function timeCard(A, L, nameOf, stretch = null, link = null) {
 
     if(!A.time)
         return "";
-    const shares = A.players.map((P) => P.time?.farm).filter((v) => v != null).sort((a, b) => a - b);
+    // from 10:00 (dead included), or from 20:00 (the time each hero was alive, so a long respawn
+    // late doesn't hide what the living time went to)
+    const late = stretch === "late" && A.players.some((P) => P.time?.late);
+    const T0 = (P) => (late ? P.time?.late : P.time) || null;
+    const shares = A.players.map((P) => T0(P)?.farm).filter((v) => v != null).sort((a, b) => a - b);
     const mid = shares.length ? shares[Math.floor((shares.length - 1) / 2)] / 2 + shares[Math.ceil((shares.length - 1) / 2)] / 2 : null;
+    const parts = late ? TIME_PARTS.filter(([k]) => k !== "dead") : TIME_PARTS;
     const row = (P) => {
 
-        const T = P.time, H = L.H(P.hero_id);
+        const T = T0(P), H = L.H(P.hero_id);
         const name = nameOf(P);
-        const bar = T ? TIME_PARTS.map(([k, label]) => `<i class="tu-${k}" style="width:${(T[k] * 100).toFixed(1)}%" title="${esc(label)}: ${pct(T[k])}"></i>`).join("") : "";
+        const bar = T ? parts.map(([k, label]) => `<i class="tu-${k}" style="width:${(T[k] * 100).toFixed(1)}%" title="${esc(label)}: ${pct(T[k])}"></i>`).join("") : "";
         return `<div class="tu-row"><span class="who">${img(H.icon, H.name)}<span class="nm">${name ? `${esc(name)}<small>${esc(H.name)}</small>` : esc(H.name)}</span></span>` +
-            (T ? `<span class="tu-bar">${bar}${mid != null ? `<b class="tu-mid" style="left:${(mid * 100).toFixed(1)}%"></b>` : ""}</span><b class="tu-farm">${pct(T.farm)}</b>`
+            (T ? `<span class="tu-bar">${bar}${mid != null ? `<b class="tu-mid" style="--at:${mid.toFixed(3)}"></b>` : ""}</span><b class="tu-farm">${pct(T.farm)}</b>`
                 : `<span class="tu-bar none"></span><b class="tu-farm none">–</b>`) + `</div>`;
 
     };
     const side = (t) => `<div class="team t${t}${A.won === t ? " won" : ""}"><h4>${esc(TEAMS[t])}</h4>` +
-        A.players.filter((P) => P.team === t).sort((a, b) => (b.time?.farm ?? -1) - (a.time?.farm ?? -1)).map(row).join("") + `</div>`;
-    const legend = `<ul class="tu-legend">${TIME_PARTS.map(([k, label]) => `<li><i class="tu-${k}"></i>${esc(label)}</li>`).join("")}` +
+        A.players.filter((P) => P.team === t).sort((a, b) => (T0(b)?.farm ?? -1) - (T0(a)?.farm ?? -1)).map(row).join("") + `</div>`;
+    const legend = `<ul class="tu-legend">${parts.map(([k, label]) => `<li><i class="tu-${k}"></i>${esc(label)}</li>`).join("")}` +
         (mid != null ? `<li><b class="tu-mid"></b>Lobby median farming ${pct(mid)}</li>` : "") + `</ul>`;
-    return card(`Time from ${mmss(TIME_FROM)}`, legend + `<div class="tu-teams">${side(0)}${side(1)}</div>`, help("timeuse"), "timeuse");
+    // the two stretches as small tabs, only when the game ran long enough past 20:00 for anyone
+    const stretches = link && A.players.some((P) => P.time?.late) ?
+        tabs([{ k: "all", label: `From ${mmss(TIME_FROM)}` }, { k: "late", label: `From ${mmss(LATE_FROM)}, alive` }], late ? "late" : "all", link, "small tu-stretch") : "";
+    return card(late ? `Time alive from ${mmss(LATE_FROM)}` : `Time from ${mmss(TIME_FROM)}`, stretches + legend + `<div class="tu-teams">${side(0)}${side(1)}</div>`, help("timeuse"), "timeuse");
 
 }
 
@@ -217,6 +223,9 @@ export function killedCard(A, L, nameOf) {
 
     if(!A.killed && !A.held)
         return "";
+    // seconds held, against the lobby: each gauge runs to the most-held hero, the tick is the median
+    const helds = A.players.map((P) => P.held?.held || 0);
+    const most = Math.max(...helds, 1), mid = median(helds);
     const row = (P) => {
 
         const K = P.killed, H = L.H(P.hero_id);
@@ -224,17 +233,20 @@ export function killedCard(A, L, nameOf) {
         const bar = K ? KILL_KINDS.filter((k) => K.shares[k] > 0).map((k) => `<i class="kb-${k}" style="width:${(K.shares[k] * 100).toFixed(1)}%" title="${esc(KILL_PARTS[k])}: ${pct(K.shares[k])}"></i>`).join("") : "";
         const top = K?.top ? L.H(K.top.hero_id) : null;
         const C = P.held;
+        const gauge = `<i class="kb-gauge"><i style="width:${((C?.held || 0) / most * 100).toFixed(1)}%"></i><i class="kb-mid" style="left:${(mid / most * 100).toFixed(1)}%"></i></i>`;
         const cc = !A.held ? "" : C?.held >= 0.5
-            ? `<span class="kb-cc" title="${esc(HELD.filter((k) => C.kinds[k] >= 0.5).map((k) => `${HELD_WORD[k]} ${secs(C.kinds[k])}`).join(", "))}">${secs(C.held)}</span>`
-            : `<span class="kb-cc none">–</span>`;
-        return `<div class="kb-row${A.held ? " cc" : ""}"><span class="who">${img(H.icon, H.name)}<span class="nm">${name ? `${esc(name)}<small>${esc(H.name)}</small>` : esc(H.name)}</span></span>` +
+            ? `<span class="kb-cc" title="${esc(HELD.filter((k) => C.kinds[k] >= 0.5).map((k) => `${HELD_WORD[k]} ${secs(C.kinds[k])}`).join(", "))}"><b>${secs(C.held)}</b>${gauge}</span>`
+            : `<span class="kb-cc none"><b>–</b>${gauge}</span>`;
+        // the deaths count never gives way to a long hero name
+        const died = `<span class="kb-died">${P.deaths} ${P.deaths === 1 ? "death" : "deaths"}</span>`;
+        return `<div class="kb-row${A.held ? " cc" : ""}"><span class="who">${img(H.icon, H.name)}<span class="nm">${name ? `${esc(name)}<small><span class="kb-hn">${esc(H.name)}</span>&nbsp;·&nbsp;${died}</small>` : `${esc(H.name)}<small>${died}</small>`}</span></span>` +
             `<span class="kb-bar${K ? "" : " none"}">${bar}</span>` +
             (top ? `<span class="kb-top" title="${esc(top.name)}">${img(top.icon, top.name)}<b>${pct(K.top.share)}</b></span>` : `<span class="kb-top none">–</span>`) + cc + `</div>`;
 
     };
     const side = (t) => `<div class="team t${t}${A.won === t ? " won" : ""}"><h4>${esc(TEAMS[t])}</h4>` +
         A.players.filter((P) => P.team === t).sort((a, b) => b.deaths - a.deaths).map(row).join("") + `</div>`;
-    const legend = `<ul class="tu-legend">${KILL_KINDS.map((k) => `<li><i class="kb-${k}"></i>${esc(KILL_PARTS[k])}</li>`).join("")}<li><b class="kb-key">%</b>Enemy hero who did the most</li>${A.held ? `<li><b class="kb-key">s</b>Stunned, asleep, tethered or rooted by enemy heroes</li>` : ""}</ul>`;
+    const legend = `<ul class="tu-legend">${KILL_KINDS.map((k) => `<li><i class="kb-${k}"></i>${esc(KILL_PARTS[k])}</li>`).join("")}<li><b class="kb-key">%</b>Enemy hero who did the most</li>${A.held ? `<li><b class="kb-key">s</b>Stunned, asleep, tethered or rooted by enemy heroes</li><li><i class="kb-midkey"></i>Lobby's median</li>` : ""}</ul>`;
     return card("What killed them", legend + `<div class="tu-teams">${side(0)}${side(1)}</div>`, help("killedby"), "killedby");
 
 }
@@ -304,15 +316,20 @@ export function mapCard(A, L, nameOf, focus, phase, link) {
         (M.base ? `<text class="side s1" x="16" y="38">${esc(TEAMS[1])}</text><text class="side s0" x="16" y="${H - 18}">${esc(TEAMS[0])}</text>` : "") +
         `</svg>`;
 
-    // per team in the shown stretch: deaths, deaths alone, deaths past the middle
+    // per team in the shown stretch, as a tug ledger: each row's two counts grow out from a brass spine,
+    // team 0 to the left and team 1 to the right, on one scale (the larger death count) so rows compare
     const count = (t, f) => shown.filter((d) => d.team === t && f(d)).length;
     const rows = [
         ["Deaths", () => true],
         ["Died alone", (d) => d.alone],
         ...(M.mid != null ? [["On the enemy's half", (d) => d.enemyHalf]] : []),
+        ["As an objective fell", (d) => d.fell],
     ];
-    const table = `<table class="dm-tab"><thead><tr><th></th><th class="t0">${esc(TEAMS[0])}</th><th class="t1">${esc(TEAMS[1])}</th></tr></thead><tbody>` +
-        rows.map(([label, f]) => `<tr><th>${label}</th><td>${count(0, f)}</td><td>${count(1, f)}</td></tr>`).join("") + `</tbody></table>`;
+    const most = Math.max(1, count(0, () => true), count(1, () => true));
+    const side = (t, n) => `<span class="dm-arm a${t}"><i style="width:${n ? `max(3px, calc((100% - 40px) * ${(n / most).toFixed(3)}))` : 0}"></i><b>${n}</b></span>`;
+    const table = `<div class="dm-tug" role="table" aria-label="Deaths per team"><div class="dm-tug-head" role="row"><span class="t0" role="columnheader">${esc(TEAMS[0])}</span>` +
+        `<span class="t1" role="columnheader">${esc(TEAMS[1])}</span></div>` +
+        rows.map(([label, f]) => `<div class="dm-row" role="row"><span class="dm-lab" role="rowheader">${label}</span>${side(0, count(0, f))}${side(1, count(1, f))}</div>`).join("") + `</div>`;
     const me = focus != null ? A.players.find((x) => Number(x.account_id) === focus) : null;
     const mineNote = me ? `<p class="dm-me">${esc(nameOf(me) || L.H(me.hero_id).name)}: ${focused.length ? focused.map((d) => mmss(d.t)).join(", ") : "no deaths"}</p>` : "";
     const legend = `<ul class="tu-legend dm-legend"><li><i class="dm-key"></i>Died in a fight</li><li><i class="dm-key alone"></i>Died alone</li>` +
@@ -438,18 +455,38 @@ function econTable(E, L, nameOf, me, pick) {
 }
 
 
-// The chosen player's buys in order, each against the hero's usual buy time at this rank.
-function econItems(me, L, nameOf) {
+// The chosen player's buys in order on one time scale (0:00 to the match's end): each item a gem at its
+// buy time and, for big items with a same-order usual time, a brass mark there and a bar between the two,
+// green or red when off by enough to count. dur: the match's length in seconds.
+function econItems(me, L, nameOf, dur) {
 
     if(!me.items.length)
         return "";
+    const end = Math.max(dur, ...me.items.map((x) => Math.max(x.t, x.usual || 0))) || 1;
+    const at = (t) => ((Math.min(t, end) / end) * 100).toFixed(2);
     const diff = (x) => (x.off == null ? "–" : `${x.off < 0 ? "−" : "+"}${mmss(Math.abs(x.off))}`);
-    const rows = me.items.map((x) => `<tr><td><div class="it">${L.itemIcon(x.id)}<span class="inm">${esc(L.I(x.id).name)}${x.sold ? `<small>sold ${mmss(x.sold)}</small>` : ""}</span></div></td>` +
-        `<td class="n">${mmss(x.t)}</td><td class="n">${x.usual ? mmss(x.usual) : "–"}</td><td class="n ${x.early ? "up" : x.late ? "down" : ""}">${diff(x)}</td></tr>`).join("");
+    const ticks = [];
+    for(let t = 600; t < end - 150; t += 600)
+        ticks.push(`<span${(t / 600) % 2 ? ' class="odd"' : ""} style="left:${at(t)}%">${mmss(t)}</span>`);
+    const row = (x) => {
+
+        const big = (x.cost || 0) >= ITEM_DOT;
+        const mark = x.early ? "up" : x.late ? "down" : "";
+        const span = x.usual ? `<i class="bt-span" style="left:${at(Math.min(x.t, x.usual))}%;width:${(at(Math.max(x.t, x.usual)) - at(Math.min(x.t, x.usual))).toFixed(2)}%"></i><i class="bt-usual" style="left:${at(x.usual)}%" title="Average ${mmss(x.usual)}"></i>` : "";
+        // with the fraction known: how many of the same-order players bought it later (the average
+        // sits late, so a gap to it can read +1:00 for a buy sooner than most); else the gap to the average
+        const fig = x.share != null ? `<b title="Average ${mmss(x.usual)} (${diff(x)})">${Math.round((1 - x.share) * 100)}%</b><small>bought it later</small>` :
+            `<b>${diff(x)}</b><small>${x.usual ? `avg ${mmss(x.usual)}` : "no usual"}</small>`;
+        return `<li class="bt-row${big ? " big" : ""}${mark ? " " + mark : ""}"><div class="it">${L.itemIcon(x.id)}<span class="inm">${esc(L.I(x.id).name)}<small>${mmss(x.t)}${x.sold ? ` · sold ${mmss(x.sold)}` : ""}</small></span></div>` +
+            `<div class="bt-track">${span}<i class="bt-gem" style="left:${at(x.t)}%"></i></div>` +
+            `<span class="bt-off">${big ? fig : ""}</span></li>`;
+
+    };
     const big = me.items.filter((x) => (x.cost || 0) >= ITEM_DOT && x.off != null);
-    const strip = big.length ? `<div class="dl-strip small">${stat(big.filter((x) => x.early).length, "Earlier than usual", `of ${big.length} items at 3,200+`)}${stat(big.filter((x) => x.late).length, "Later than usual", `of ${big.length} items at 3,200+`)}</div>` : "";
+    const strip = big.length ? `<div class="dl-strip small">${stat(big.filter((x) => x.early).length, "Sooner than most", `of ${big.length} items at 3,200+`)}${stat(big.filter((x) => x.late).length, "Later than most", `of ${big.length} items at 3,200+`)}</div>` : "";
     const who = nameOf(me) || L.H(me.hero_id).name;
-    return card(`Buy times, ${esc(who)}`, strip + `<div class="dl-scroll"><table class="dl-tbl ec-items"><thead><tr><th>Item</th><th class="n">Bought</th><th class="n">Usual</th><th class="n">+/−</th></tr></thead><tbody>${rows}</tbody></table></div>`, help("buytimes"), "ecitems");
+    return card(`Buy times, ${esc(who)}`, strip + `<div class="bt"><div class="bt-scale">${ticks.join("")}</div>` +
+        `<ol class="bt-list" style="--bt-step:${((600 / end) * 100).toFixed(3)}%">${me.items.map(row).join("")}</ol></div>`, help("buytimes"), "ecitems");
 
 }
 
@@ -467,6 +504,46 @@ export function econCards(E, L, nameOf, focus, pick) {
             `${me.deaths.length ? `<li><i class="ec-death key"></i>Deaths</li>` : ""}` : "") + `</ul>`;
     return card("Souls over the game", econPicker(E, L, nameOf, me, pick) + legend + econGraph(E, L, me), help("econ"), "econ") +
         card("Souls a minute", econTable(E, L, nameOf, me, pick), help("econrate"), "econrate") +
-        (me ? econItems(me, L, nameOf) : "");
+        (me ? econItems(me, L, nameOf, E.dur) : "");
+
+}
+
+
+// The lanes at 9:00 (analysis.js lanesOf): per lane, which side was ahead in souls and which side
+// bought its first tier 3 item sooner, then each hero's souls, last hits (out of Valve's possible count),
+// denies, deaths and first tier 3 item against its usual time at this rank. focus: an
+// account id, whose row is marked.
+export function lanesCard(lanes, L, nameOf, focus) {
+
+    if(!lanes?.length)
+        return "";
+    const off = (b) => {
+
+        if(b.off == null)
+            return "";
+        const big = Math.abs(b.off) >= Math.max(ITEM_OFF[0], ITEM_OFF[1] * b.usual);
+        return `<small class="${big ? (b.off < 0 ? "up" : "down") : ""}">${b.off < 0 ? "−" : "+"}${mmss(Math.abs(b.off))}</small>`;
+
+    };
+    const row = (H) => {
+
+        const lh = H.possible ? `${num(H.lh)}<small>of ${num(H.possible)}</small>` : num(H.lh);
+        const big = H.big ? `<span class="ln-big${H.first ? " first" : ""}">${L.itemIcon(H.big.id, mmss(H.big.t))}<span><b>${H.first ? '<i class="ln-dia"></i>' : ""}${mmss(H.big.t)}</b>${off(H.big)}</span></span>` : '<span class="dl-dim">–</span>';
+        return `<tr class="t${H.team}${focus && H.account_id === focus ? " me" : ""}"><td class="pl">${nameCell(H, L, nameOf)}</td><td class="n">${num(H.souls)}</td><td class="n">${lh}</td>` +
+            `<td class="n">${num(H.denies)}</td><td class="n${H.deaths ? " down" : ""}">${H.deaths}</td><td class="n">${big}</td></tr>`;
+
+    };
+    const lane = (x) => {
+
+        const ahead = x.lead > 0 ? 0 : 1;
+        const race = !x.race ? "" : x.race.team == null
+            ? `<span class="ln-race">${x.race.by < 1 ? "First tier 3 items at the same time" : `First tier 3 items ${secs(x.race.by)} apart`}</span>`
+            : `<span class="ln-race">Tier 3 first: <b class="t${x.race.team}">${esc(TEAMS[x.race.team])}</b>, ${mmss(x.race.by)} sooner</span>`;
+        return `<tbody class="ln"><tr class="ln-h"><th colspan="6"><span class="ln-top"><i class="lane l${x.lane}">${esc(LANES[x.lane] || "Lane " + x.lane)}</i>` +
+            `<span class="ln-lead">${x.lead ? `<b class="t${ahead}">${esc(TEAMS[ahead])} +${short(Math.abs(x.lead))}</b>` : "Even"}</span></span>${race}</th></tr>` +
+            x.heroes.map(row).join("") + `</tbody>`;
+
+    };
+    return card("Lanes at 9:00", `<div class="dl-scroll"><table class="dl-tbl ec-tab ln-tab"><thead><tr><th>Player</th><th class="n">Souls</th><th class="n">Last hits</th><th class="n">Denies</th><th class="n">Deaths</th><th class="n"><span class="wide">First </span>tier 3</th></tr></thead>${lanes.map(lane).join("")}</table></div>`, help("lanes"), "lanes");
 
 }

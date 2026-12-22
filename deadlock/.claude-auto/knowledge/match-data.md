@@ -7,8 +7,9 @@ sample matches (dev/deadlock/real.mjs) are where to confirm the JSON shape.
 
 ## Settled open questions
 
-- team_objective_id is ECitadelTeamObjective: 0 Core, 1-4 Tier1 (Guardians), 5-8 Tier2
-  (Walkers), 9 Titan (Patron), 10-11 TitanShieldGenerator (Shrines), 12-15 BarrackBoss (Base
+- team_objective_id is ECitadelTeamObjective: 0 Core (the Weakened Patron, the Patron's second
+  phase: its fall ends the game), 1-4 Tier1 (Guardians), 5-8 Tier2 (Walkers), 9 Titan (Patron,
+  first phase: either team's can fall in one game, and it falls before 0), 10-11 TitanShieldGenerator (Shrines), 12-15 BarrackBoss (Base
   Guardians). The site's OBJ_NUM matches. An objective's `team` is the team that owned it.
 - mid_boss has both team_killed and team_claimed: the team that lands the kill and the team that
   picks up the Rejuvenator can differ (a steal). The site credits team_claimed and now names
@@ -48,8 +49,15 @@ Valve's game file scripts/accolades.vdata (SteamDatabase GameTracking-Deadlock, 
 each PlayerAccolade.accolade_id by the stat it tracks. All but first_blood (a fixed threshold of 1) have
 automatic thresholds; what accolade_threshold_achieved counts is not documented. Ids:
 1 kills; 2 assists; 3 healing; 4 player_damage; 5 net_worth (normal mode only); 6 trooper_last_hits; 7 neutral_last_hits (normal mode only); 8 last_hits; 9 secures (normal mode only); 10 denies (normal mode only); 11 breakables_destroyed (normal mode only); 12 pickups_collected_powerup (normal mode only); 13 returned_idol (normal mode only); 14 sinners_sacrifice_jackpot (normal mode only); 15 first_blood; 16 killstreak_kills; 17 closeup_kills; 18 long_distance_kills; 19 gun_kills; 20 melee_kills; 21 ability_kills; 22 bullet_damage; 23 melee_damage; 24 ability_damage; 25 weapon_damage; 26 damage_absorbed; 27 damage_mitigated; 28 headshots; 29 headshot_damage; 30 closeup_damage; 31 long_distance_damage.
-Not used yet: an awards row on the match page could show Valve's own accolades with these names once a
-real sample shows the field arrives (and what the threshold number means).
+Read on the first real sample (match 158145996, hour 22): every player has 21 to 27 accolades (seemingly
+those with a stat above 0), each {accolade_id, accolade_stat_value, accolade_threshold_achieved}, the
+last ranging -1 to 2. First blood (one fixed threshold of 1) reads 0 for the one player who drew it, so
+-1 is not earned and 0, 1, 2 are tiers 1 to 3. Lists come with the best tiers first. Thresholds are not
+the same for everyone: breakables 111 reached tier 1 for one hero while 119 did not for another, and
+"Damage mitigated 89" was a tier 3 for Shiv. They look relative (per hero or per lobby), not absolute
+lines, so the page says only "Valve's own accolades" and never reads a tier as good play.
+mvp_rank: 1, 2, 3 for three players across both teams (pick 3 was on the losing side), null for the
+rest. Shown on the match page since hour 22 (`awardsOf`, `mvpOf` in analysis.js).
 
 ## deadlock-api's own notes on the JSON (hour 14, 2026-12-21)
 
@@ -113,3 +121,418 @@ Ideas this opens:
   slot left out of the JSON is slot 0. Not settled: whether lethal damage is listed under the group
   names as plain damage is; if not, kinds come from class names (marked guess). real.mjs prints the
   lethal sources and warns.
+
+## The first real sample (match 158145996, Eternus, 26:07, read 2026-12-21 hour 20)
+
+What real metadata from deadlock-api actually holds, where it differs from what the page assumed.
+Source: `samples/158145996.json.gz` on the deadlock-data branch, read with `dev/deadlock/real.mjs`.
+
+- No `average_badge`; `average_badge_team0` and `average_badge_team1` are 0. The pro database has
+  this match at 113 (Eternus 3). Each player has `player_rank_data.initial_display_rank` (105 to 116
+  here). Averaging those on the flat scale (tier * 6 + subrank) gives 113, Valve's own value; a plain
+  mean of the badge numbers gave 112. Fixed: `matchBadge` in analysis.js.
+- `abandon_match_time_s` is 0 for every player who stayed (not missing). The Souls tab read 0 as "left
+  at 0:00" and showed no rates for anyone. Fixed; the fake API now sends 0 too.
+- Stats samples: 180, 360, 540, 720, 900, 1200, 1500, then the match's end (1567). So 180 s apart to
+  15:00, 300 s after, and the last sample is at the end (net worth there equals the final net_worth).
+  Stretches after 15:00 are read across 5-minute gaps: the turning point is only that fine.
+- `death_details` has game_time_s, time_to_kill_s, killer_player_slot, death_pos, killer_pos,
+  death_duration_s. 65 deaths, all placed.
+- `match_paths`: interval 1 s, 12 paths; 9 of 12 line up with their deaths, some with a small
+  shift or pace, one (slot 3) can't be lined up and gives no positions. combat_type values 0 to 3.
+- `damage_matrix`: 9 samples, 180 s apart. Lethal damage comes only under exact source names
+  (citadel_weapon_*, citadel_ability_*, upgrade_*, ability_familiar_*), never under the group names,
+  so "What killed them" always reads kinds from class names (marked as a guess).
+- Crowd control held (stun, root, sleep, tether) over the whole game: 0 to 15 s a player. The
+  CC check's 20 s floor was never reached; one match is too little to retune it.
+- Per player also: `accolades` (id, stat value, threshold), `mvp_rank` (1 to 3 for three players),
+  `player_match_outcome`, `ability_stats`, `pings`, `power_up_buffs`. Not used yet.
+
+## Lanes on the first real match (hour 21)
+
+- Every player has a stats sample at exactly 540 s (9:00). Lanes 1 / 4 / 6 (Yellow / Blue / Green), two
+  heroes a side.
+- `possible_creeps` is in every sample (Valve doesn't publish its rule). Last hits at 9:00 were 13 to 38,
+  always at or under it (13 of 13, 38 of 47). Denies 0 to 10.
+- Shop prices are 800 / 1,600 / 3,200 / 6,400: "tier 3" is 3,200. First tier 3 items came 7:49 to 16:11.
+  The losing lane (Yellow, 4.2k behind) was also 3:08 slower to tier 3; Blue's side 241 souls behind
+  still reached tier 3 4:58 sooner (items bought before it: 5,600 vs 10,400 to 12,800 souls, components
+  counted at full price).
+
+## 36 real ranked matches from deadlock-api (hour 23, 2026-12-21)
+
+Source: /v1/matches/metadata (ranked, normal mode, 25-50 min, ended 3 h to 2 days before
+2026-12-21 12:45 UTC) for match ids in three badge bands (10-46, 50-76, 80-116), then each match's
+/v1/matches/{id}/metadata. Patch of that time. The API answers curl but refuses Python's default
+user agent (403 from the API itself).
+
+- Objectives: 9 (Patron) falls before 0 in every match; in 3 of 36 both teams lost their Patron's
+  first phase. 0 falls at the match's last second. Wiki (deadlocked.wiki, Patron): phase 2 is the
+  "Weakened Patron"; the first phase releases 500 souls in orbs, the Weakened Patron drops 250 that
+  can't be spent. The site's OBJ_NUM now names 0 "Weakened Patron".
+- Base Guardians seen: 12, 14, 15 (no 13); Guardians 1, 3, 4; Walkers 5, 7, 8: three lanes.
+- Stats samples every 180 or 300 s (both seen), not a fixed 3 min.
+- How often each mistake fired, before this hour's change (432 players, 216 winners):
+  dead when an objective fell 69% of winners and 100% of losers; lost fights 32% / 47%; picked off
+  24% / 34%; lane 23% / 34%; away 23% / 38%; crowd control 8% / 16%; resist 13% / 25%; farm 0% / 1%
+  (needs the typical-player figures the page fetches, which the offline run leaves out).
+- Heroes up when each structure fell, taken against each death that saw it: counting only falls
+  that left the dead player's team exactly one short brings "dead when an objective fell" to 19% of
+  winners and 44% of losers. Also leaving out falls during a structure trade: same. Leaving out
+  only falls two or more short still flagged 99% of losers (losers end games dead in their base).
+- Seconds held by enemy crowd control per player-game: median 16, 75th 25, 90th 31, 95th 37;
+  winners' median 15, losers' 18. CC_MIN 20 with CC_RATIO 1.5 flags 8% of winners, 16% of losers:
+  kept.
+- Gaps between consecutive deaths in a match fall off smoothly (5 s bins: 567, 480, 350, 228, 162,
+  142, 116 ...): no natural break near FIGHT_GAP 20 s; kept.
+- The turning point came out "fight-objective, Sure" in 34 of 36.
+- Still open: "Died in a lost fight" now marks 51% of winners and 93% of losers, mostly the losing
+  side's last fights. Next: count only lost fights the player's team entered outnumbered, or
+  exclude the game's final fight.
+
+## 90 real ranked matches (hour 24, 2026-12-21)
+
+30 each in badges 10-46, 50-76, 80-116; 25-50 min; ended 12-18 to 12-21 (current patch). Fetched as in
+hour 23, plus typical players per rank group (`/v1/analytics/player-stats/metrics`, bucket=hero, saved as
+metrics-<group>.json). `node dev/deadlock/study.mjs <folder>` prints the table. Lift = share of losers
+marked / share of winners marked; a rule near 1 says little about what lost the game.
+
+| rule | winners | losers | lift | notes |
+| --- | --- | --- | --- | --- |
+| lost-fights (outnumbered) | 18% | 58% | 3.3 | best single rule |
+| farm (after fix) | 2% | 5% | 2.9 | was 1% / 0%: all of a player's time dead came off the gap, though the team's median and typical players already include theirs. Now only time dead beyond the teammates' median. |
+| unspent | 2% | 4% | 2.4 | rare |
+| dead-objective (one short) | 20% | 48% | 2.4 | 2+ such deaths: 3% / 15% (lift 5) |
+| items late | 6% | 11% | 2.0 | high ranks 10% / 11%: says nothing there |
+| objective damage | 4% | 8% | 2.0 | with typical players only. Teammates alone: low 18% / 8%, mid 14% / 10%, high 16% / 9%, inverted (winners' teammates push a lot). Now needs typical players. |
+| lane (after fix) | 14% | 29% | 2.0 | 800+ alone was 21% / 34%. Lanes lost by 800+ with no death before 9:00: 2% / 2% (lift 1.0). The lane deficits that matter come with deaths. Median souls at 9:00 6,387. |
+| away | 19% | 38% | 1.9 | "Likely" (would have evened the fight) 12% / 20% predicts less than "Possible" 8% / 17%. Low ranks 29% / 36%, high 13% / 40%. Per event: away in 20-30 min fights 76% from losers, before 20 min 62%. |
+| picked | 24% | 43% | 1.8 | with a teammate within 40 m who didn't trade: 9% / 21% (2.2); all alone: 15% / 21% (1.4); deep on the enemy half while behind: 1% / 9% (8.5); picks at 20:00+: 11% / 24% (2.3) vs before 20:00 16% / 24% (1.5). |
+| crowd control | 8% | 12% | 1.6 | Possible |
+| resist | 15% | 23% | 1.6 | Possible |
+
+The losing team's costed mistakes were larger in 80 of 90 matches.
+
+What this says for macro (from the data, not a guide): the deaths that lose games are the ones taken
+outnumbered and the ones that leave the team a hero short as a structure falls; a lane lost without
+dying is rare and barely matters; and being caught on the enemy's half while behind is the clearest
+single sign of a losing player. Late picks (20:00+) matter more than mid-game ones, matching Deathy's
+"don't die before an objective timer" and Metro's "late deaths cost a structure".
+
+Checked: of picks with a teammate within 40 m, that teammate spent a quarter or more of the 10 s before
+the death fighting heroes (combat_type) in 69 of 184 (37%): small fights that got no kill back, not a
+teammate standing by. Both kinds came from losers about as often (P(loss) 0.71 and 0.70), so being near
+a teammate doesn't make a pick less costly; the advice names which it was.
+
+
+## 120 real ranked matches (2026-12-22)
+
+40 each in badges 10-66, 71-96, 101-116; 25-50 min; started in the 3 days before Dec 22 (current patch).
+Fetched with the same recipe as hour 23 (metadata list, then `/v1/matches/{id}/metadata`); the typical-player
+metrics endpoint answered 504 three times, so farm and objective damage could not fire this run.
+
+| rule | winners | losers | lift |
+| --- | --- | --- | --- |
+| unspent | 1% | 4% | 5.2 |
+| lost-fights | 21% | 56% | 2.6 |
+| away | 16% | 38% | 2.4 |
+| dead-objective | 20% | 49% | 2.4 |
+| cc | 6% | 13% | 2.1 |
+| lane | 14% | 23% | 1.7 |
+| picked | 26% | 41% | 1.6 |
+| resist | 15% | 23% | 1.5 |
+| items late (retired) | 12% | 13% | 1.1 |
+
+Losing team's costed mistakes larger in 110 of 120.
+
+Why items late was retired. Each big item's buy time minus its usual time (snapshot `item_times`, the API's
+average buy time per hero, item and rank group): the player's 1st big item came a median 191 s before that
+"usual" time for winners and 172 s for losers; 2nd 178 s / 148 s; 3rd 101 s / 63 s. The average mixes
+players who rush the item with players who buy it late in long games, so an item's "usual" time is late for
+anyone who builds it early, and a big item counts as "late" mostly when it is a late pickup. Split by the
+rule's own advice: after a souls mistake 9.2% / 11.8% (only repeats that mistake), farm on par and souls
+elsewhere 2.1% / 1.3%, souls already held 0.8% / 0.3% (winners more often than losers). A fair item-timing
+check needs a baseline per build position (the API's item-stats has `item_order` and `min/max_bought_at_s`
+filters, not tried yet).
+
+Checked on the way: `unspentAt` (net worth minus owned items) averages about 3k souls after 10:00 for
+everyone, winners more (2.7k-4.1k middle half) than losers (2.2k-3.4k). That is not a bug: items come in
+3,200 and 6,400 chunks, so a player holds about half an item between buys, and winners earn faster.
+
+## Same-order buy times (2026-12-22, run at 00:46 UTC)
+
+`/v1/analytics/item-stats` takes `item_order` (repeat the parameter; each value `a,b` drops matches where
+the player bought both and b first; builds missing either item stay) and `include_item_ids`. The API
+refuses "Too many item_order constraints" somewhere between 10 pairs (answered) and 20 (refused); each
+call took 1 to 4 s.
+
+Checked on hero 1 at Emissary to Phantom (30 days, ranked): the item's average over all buyers against
+its average when bought before the hero's other usual big items: Toxic Bullets 18:00 vs 16:15, Rapid
+Recharge 15:55 vs 13:11, Dispel Magic 19:35 vs 15:49. On the real Eternus sample 158145996 the first big
+item's usual time moved a median of about 70 s earlier (up to 7.5 min for an early Spirit Resilience).
+So the "usual" average was minutes late for a rushed item, as study.mjs found.
+
+Now (`core.js` orderQuery/orderTimes): each big item is held against players of the hero at the match's
+rank, since the balance patch (30 days at most), who bought it after the player's earlier big items
+(`include_item_ids` + `prior,item` pairs) and before the hero's other usual big items (`item,rival` pairs,
+soonest rivals first, up to 10 pairs in all). Fewer than 40 matches like it: no usual time, never the
+mixed average. On the Eternus sample most 4th-6th items found fewer than 40 matches; mid ranks have more.
+Not yet tested for lift with study.mjs (needs the 120-match folder again).
+
+
+## 120 real ranked matches, second set, and the same-order check (2026-12-22, run at 01:47 UTC)
+
+Folder kept at /mnt/project-files/deadlock-auto/study-2026-12-22 (40 per band 10-66, 71-96, 101-116; 25-50
+min; started 3 h to 3 days before). Typical-player metrics answered this time.
+
+| rule | winners | losers | lift |
+| --- | --- | --- | --- |
+| lost-fights | 18% | 57% | 3.2 |
+| unspent | 2% | 5% | 2.5 |
+| farm | 2% | 4% | 2.5 |
+| away | 16% | 32% | 2.0 |
+| dead-objective | 26% | 47% | 1.8 |
+| objective damage | 4% | 6% | 1.5 |
+| picked | 27% | 38% | 1.4 |
+| cc | 8% | 11% | 1.4 |
+| lane | 17% | 21% | 1.2 |
+| resist | 19% | 19% | 1.0 |
+
+Losing team's costed mistakes larger in 104 of 120. Resist was 1.5-1.6 on the two earlier sets; three sets
+together it is weak, so it stays Possible with no soul cost until looked at.
+
+Same-order buy times (order-study.mjs, 60 of the matches, bands in turn, first three big items): a usual
+time was found for 702 of 718 first items, 644 of 716 second, 553 of 711 third. Buy minus the same-order
+average, median: first item winners -54 s, losers -19 s; second -68 / -61; third -109 / -100. So the
+same-order average still sits late (it is an average of a distribution with a long right tail; the API gives
+no median). Marked late by the page's old rule: 17% / 26% (1.5), 13% / 18% (1.3), 7% / 11% (1.6); per player
+any 25% / 34% (1.3); 2+ min late on the first item by band: low 6% / 25%, mid 14% / 12%, high 7% / 20%,
+Eternus 19% / 27% (about 240, 240, 170, 50 items: noisy). Not a mistake rule.
+
+`max_bought_at_s` on item-stats filters each player's buy of the item (hero 69, item 7409189, ranked low
+ranks: 112,518 buyers, 60,730 by 15:00, 77,262 by 20:00, 89,946 by 25:00, average moving 16:27 -> 9:36 ->
+11:16 -> 12:50). So "had it by time t" / "all" is the fraction of players who were as quick, a fair
+baseline where the average is not. The Souls tab uses it.
+
+Why resist says nothing on this set (same run): 276 of its 277 marks are the ability kind, split 138 winners /
+139 losers. The rule reads all lethal damage between 9:00 and the last death before the resist item, and in
+this patch ability damage is most of everyone's lethal damage, so it mostly marks heroes with 3+ later deaths
+who don't build spirit resist early. Tried holding the share against the lobby's share of that kind over the
+same stretch (both teams, own teammates left out): over by 0.10 gives 12% / 8%, by 0.15 7% / 4%, by 0.20 2% /
+2%. Being killed by abilities more than the lobby marks winners more, so that change was not kept. Next:
+count only the damage in the few seconds before each death (the death details), or retire the rule if three
+sets agree.
+
+The fraction checked (order-study.mjs --shares, 40 matches, first big item, 466 players): the share of
+same-order players who had the item by the player's buy time has a median of 45% for winners and 50% for
+losers, where the average gave winners -53 s. Soonest quarter 28% / 24%, latest quarter 18% / 25% (lift 1.4),
+latest tenth 9% / 10%. So the fraction is a fair baseline (about a quarter land in each end quarter), and a
+slow first big item is only a weak sign of a loss: kept as a display, never a mistake.
+
+## Rules against the death count (2026-12-22, run at 03:46 UTC)
+
+Lift (losers marked / winners marked) rewards any rule that needs several deaths, because losers die
+more. `study.mjs` now also prints a Mantel-Haenszel odds ratio of being marked for losers against
+winners, taken among players with the same number of deaths after 9:00 (0 to 7+). Same 120 matches:
+
+| rule | lift | odds vs deaths | odds, half A / half B |
+| --- | --- | --- | --- |
+| lost-fights | 3.16 | 3.77 | |
+| away | 1.97 | 2.48 | |
+| farm | 2.45 | 1.55 | |
+| dead-objective | 1.81 | 1.44 | |
+| unspent | 2.54 | 1.42 | |
+| lane | 1.22 | 1.19 | 1.49 / 0.93 |
+| objdmg | 1.54 | 1.13 | |
+| picked | 1.43 | 0.96 | 1.09 / 0.84 |
+| cc | 1.40 | 0.74 | 0.73 / 0.77 |
+| resist | 1.01 | 0.59 | 0.51 / 0.68 |
+
+Halves = alternate matches of the index. Resist and crowd control: at the same death count, the players
+they marked lost *less* often, in both halves, so both were retired (as late items was). The damage
+matrix can't do better: lethal damage is already the ~40 s before each death, but its samples are 180 s
+apart, so single deaths can't be told apart. What killed each hero and seconds held stay on the Deaths tab.
+
+Lane is noisy between halves. Lost-fights and away gain once deaths are held equal: they are the macro
+rules that say most.
+
+## Picked off, split into its sub-cases (2026-12-22, run at 04:46 UTC)
+
+`study.mjs --split` counts a player for a sub-case when one of their picks fits it (same 120 matches;
+a pick = no other hero died within 20 s and the team took nothing; deaths before 9:00 go to the lane):
+
+| sub-case | winners | losers | lift | odds vs deaths | half A / half B |
+| --- | --- | --- | --- | --- | --- |
+| any pick | 27% | 38% | 1.43 | 0.96 | 1.09 / 0.84 |
+| alone (no teammate within 40 m) | 19% | 25% | 1.37 | 0.89 | 0.92 / 0.84 |
+| teammate within 40 m, not fighting | 7% | 11% | 1.45 | 0.90 | 1.08 / 0.71 |
+| teammate within 40 m, fighting | 5% | 8% | 1.73 | 1.12 | 1.13 / 1.12 |
+| before 20:00 | 16% | 19% | 1.19 | 0.77 | 0.84 / 0.70 |
+| from 20:00 | 13% | 24% | 1.78 | 1.14 | 1.16 / 1.08 |
+| enemy half, team behind (the old `deep`) | 2% | 7% | 2.88 | 1.81 | 1.55 / 2.50 |
+| own half, team behind | 4% | 19% | 4.79 | 3.26 | 2.43 / 4.99 |
+| own half, not behind | 11% | 12% | 1.09 | 0.66 | 0.75 / 0.59 |
+| enemy half, not behind | 13% | 8% | 0.64 | 0.42 | 0.53 / 0.32 |
+
+Reading: no sub-case about *how* the pick happened beats the death count. The only strong ones are the
+"team behind" ones, and the own half beats the enemy half there in both halves of the set: the sign was
+the team being behind (which is close to the result itself), not where the player died. So the site's
+"Picked off" mistake and its "on their half while behind" title and advice were retired. Picks stay in
+`P.picks` (analysis.js) for the study script and `real.mjs`, still feed the unspent check, and show as
+rings on the Deaths map. Deaths on the enemy's half while *ahead* mark winners (0.42): pressure, not a
+mistake. With picks gone the losing team's costed mistakes are the larger in 105 of 120 matches (104
+before).
+
+## Dead-objective and lost-fights, split the same way (2026-12-22, run at 04:46 UTC; not acted on yet)
+
+Same 120 matches, `study.mjs --split` (odds vs deaths; halves A / B in brackets). Every death now carries
+`behind` and `theirHalf` in analysis.js, so any death rule can be split by them.
+
+- dead-objective: Guardian 0.75 (0.99 / 0.55), Walker 0.72 (0.71 / 0.74), not behind 0.91 (0.83 / 0.99),
+  before 20:00 0.72. Strong only for base structures (Shrine, Base Guardian, Patron) 6.32 (3.41 / 13.59),
+  the Mid Boss 3.58 (7.62 / 2.07), behind 2.65 and from 20:00 3.10. Losing the base is close to losing the
+  game itself, so that part is mostly the result, not a mistake. Dying as a Guardian or Walker falls says
+  nothing beyond the death count.
+- lost-fights: behind 9.02, from 20:00 6.20; not behind 1.21 (0.97 / 1.57), before 20:00 1.17. It keeps
+  some signal when the team isn't behind, unlike the others, but most of its strength is the trailing team.
+
+Method note: "behind" (4k and 5% of the team's souls) is nearly the result, so a rule or sub-case that needs
+it will always look strong. The fair test is the death count *and* the souls lead at the death held equal
+(stratify by deaths after 9:00 x behind / even / ahead). Do that in study.mjs before changing these two
+rules: dead-objective may need to shrink to the Mid Boss (and say plainly that base falls are the game
+ending), and lost-fights may need its cost shown only when the team wasn't already behind.
+
+## A held-out set of 120 matches, and the game's state held equal (2026-12-22, run at 05:47 UTC)
+
+Set B: `/mnt/project-files/deadlock-auto/study-2026-12-22b`, 120 more ranked matches (40 per band, started
+01:43 to 02:48 UTC Dec 22, none shared with set A; `fetch-study.mjs --skip`). Same snapshot and typical-player
+metrics as set A. `study.mjs` now takes several folders (pooled) and prints a second odds ratio, "+state":
+Mantel-Haenszel within deaths after 9:00 x the team's souls gap at 15:00 (behind by 3k+, within, ahead by 3k+).
+Holding the 15:00 state changed every rule by under 0.1: what carries "behind" is the gap at the death itself,
+which is close to the result. `--split` gained crossed sub-cases (from-20-not-behind, before-20-behind,
+boss-not-behind, base-not-behind) so "late" and "behind" can be told apart.
+
+Odds vs deaths, A / B / pooled (before this run's change):
+
+| rule | A | B | pooled |
+| --- | --- | --- | --- |
+| lost-fights | 3.77 | 2.59 | 3.16 |
+| away | 2.48 | 2.86 | 2.66 |
+| farm | 1.55 | 1.69 | 1.65 |
+| dead-objective | 1.44 | 2.91 | 1.98 |
+| unspent | 1.42 | 0.99 | 1.18 |
+| lane | 1.19 | 1.38 | 1.28 |
+| objdmg | 1.13 | 1.37 | 1.22 |
+| dead-objective: Guardian | 0.75 | 0.93 | 0.83 |
+| dead-objective: Walker | 0.72 | 1.93 | 1.10 |
+| dead-objective: Mid Boss | 3.58 | 2.86 | 3.21 |
+| dead-objective: base | 6.32 | 15.66 | 8.43 |
+| dead-objective: base, not behind | 2.84 | 3.53 | 3.08 |
+| lost-fights: not behind | 1.21 | 0.61 | 0.87 |
+| lost-fights: before 20:00 | 1.17 | 0.89 | 1.04 |
+| lost-fights: before 20:00, behind | 2.25 | 3.47 | 2.87 |
+| lost-fights: from 20:00, not behind | 1.73 | 0.93 | 1.26 |
+
+Acted on:
+- Dead-objective counts only the Mid Boss and the base (Base Guardians, Shrines, Patron): Guardian deaths had
+  no signal on both sets, Walker none pooled. Those deaths now fall through to the lost-fight check like any
+  other. After: dead-objective 5.32 / 6.59 (pooled 5.79), unspent 1.57 / 1.20 (pooled 1.37: kept, it now
+  stays above 1 on both sets, since its deaths are the counted ones), lost-fights 3.06 pooled. Losing team's
+  costed mistakes the larger in 205 of 240 (101 + 104).
+- Lane settled: 1.19 and 1.38, kept. Its "+state" figure (1.10 / 1.15) undercounts, since a lost lane is one
+  cause of the 15:00 gap.
+
+Open: lost-fights' whole signal is "behind" (not behind: 0.87 pooled). That fits the pro advice (behind, don't
+take even or short fights; defend under your own structures), but the data can't tell a chosen fight from a
+forced one. Next: check whether the deaths at the team's own structures (forced) carry it, using positions.
+
+## Lost fights, split by where they came (2026-12-22, run at 06:47 UTC)
+
+Both sets (A / B / pooled), `study.mjs --split`, odds vs deaths. Each counted death now carries `defending` (the
+enemy took one of the team's objectives, Mid Boss included, from 30 s before the fight to 60 s after it) and
+`depth` (0 at the team's own base, 1 at the enemy's, along the line between the bases from the death map).
+
+| lost-fights sub-case | A | B | pooled |
+| --- | --- | --- | --- |
+| all | 3.46 | 2.64 | 3.06 |
+| behind | 7.64 | 10.27 | 8.97 |
+| behind, defending (forced) | 11.18 | 11.67 | 11.64 |
+| behind, out on the map (chosen) | 1.72 | 3.97 | 2.67 |
+| behind, out, enemy's half | 1.48 | 2.50 | 1.97 |
+| defending | 6.37 | 2.98 | 4.31 |
+| out on the map | 0.86 | 1.44 | 1.09 |
+| not behind, out | 0.57 | 0.64 | 0.59 |
+| not behind, defending | 1.89 | 0.67 | 1.08 |
+| own third of the map | 6.99 | 7.38 | 7.22 |
+| middle third | 2.26 | 1.77 | 2.03 |
+| enemy's third | 0.93 | 1.29 | 1.18 |
+
+Reading: the rule's whole signal is the trailing team losing fights at its own structures as they fall, which is
+the game being lost, not a choice a player can be told to avoid. Fights the team chose, out on the map, say
+nothing beyond the death count, and while not behind they mark winners more (0.59). The pro advice "behind,
+don't take fights out on the map" (behind, out: 2.67) fails its control (behind, defending: 11.64), the same
+test that retired picks. Acted on: lost-fights retired as a costed mistake; the deaths stay in `P.fightsLost`
+(study.mjs counts it as "lost-fights (unmarked)"). After: losing team's costed mistakes the larger in 179 of
+240 (88 + 91; was 205), because lost fights were the most common cost. Marked rules left, pooled odds vs
+deaths: dead-objective 5.79, away 2.66, farm 1.65, unspent 1.37, lane 1.28, objdmg 1.22.
+
+Open: away (2.66) is built on the same lost fights. Split it the same way (defending vs out) before trusting it.
+
+
+## Away from a fight, held at the team's lost fights (2026-12-22, run at 07:46 UTC)
+
+Away needs the team to lose a fight (two or more heroes down after 9:00, nothing traded), so its count of chances
+is the number of such fights the player's team lost, and losing teams lose more of them. The death count is the
+wrong control for it. `study.mjs` now prints a third odds column, "+fights": Mantel-Haenszel within strata of the
+player's deaths after 9:00 (0 to 7+) crossed with the team's lost fights (`A.short[team].lost`, 0 to 6+). Each away
+entry now carries `defending` (the winners took one of the team's objectives from 30 s before the fight to 60 s
+after) and `behind` (the team's souls gap at the fight's start, `behindAt`). A / B / pooled:
+
+| rule or sub-case | vs deaths A | B | +fights A | B | pooled +fights |
+| --- | --- | --- | --- | --- | --- |
+| away (all) | 2.48 | 2.86 | 0.55 | 0.82 | 0.67 |
+| behind, defending | 5.43 | 4.85 | 1.47 | 1.01 | |
+| behind, out on the map | 3.84 | 3.74 | 0.56 | 1.04 | |
+| not behind, out on the map | 1.25 | 1.11 | 0.49 | 0.64 | |
+| outnumbered (the old "Likely") | 2.66 | 2.87 | 0.60 | 0.85 | |
+| idle (out of combat) | 2.46 | 3.13 | 0.53 | 1.04 | |
+| on camps | 1.89 | 1.68 | 0.73 | 0.34 | |
+| on the way (late) | 1.71 | 3.45 | 0.35 | 0.76 | |
+| dead-objective | 5.32 | 6.59 | 3.54 | 3.57 | 3.28 |
+| farm | 1.55 | 1.69 | 2.53 | 1.54 | 2.11 |
+| unspent | 1.57 | 1.20 | 1.35 | 1.14 | 1.17 |
+| lane | 1.19 | 1.38 | 1.35 | 1.23 | 1.31 |
+| objdmg | 1.13 | 1.37 | 1.01 | 1.14 | 1.16 |
+
+Reading: once the team's lost fights are held equal, a player being away from them says nothing about the result
+(below 1 on both sets, no sub-case above 1.5 on both), and away from fights out on the map while the team was not
+behind, the case the advice ("farm within reach, arrive 30 s early") is about, marks winners more. The 2.66 was
+the team losing more fights. Acted on: "away" retired as a mistake; found entries stay in `P.awayFrom` (study.mjs:
+"away (unmarked)"); "What decided it" still counts heroes away from fights a team lost short (a fact). Every marked
+rule left stays above 1 on both sets in all three odds columns (objdmg only just: 1.01 on A).
+
+Caveat on the new column: fights lost is close to the result itself, so it is a hard control. It suits rules that
+need a lost fight to fire; for others (farm, lane) it is shown but is not the test they must pass.
+
+## Late farm time, measured and not shipped (2026-12-22, run at 08:46 UTC)
+
+Candidate (Next 1 of the last run, a rule about a choice): from 20:00 on, a hero spent half the teammates' median
+share of their time alive on troopers, structures and camps or less, with time out of combat at least 1.1 times
+theirs (so the time went idle, not into fights). Teammates share the game's state, so being behind or defending
+can't mark one of them alone. Built in analysis.js (`timeUseOf` now also counts the alive time from 20:00,
+`late` on each player's time) and measured with study.mjs on both sets, odds vs deaths / +state / +fights:
+
+| variant | A | B |
+| --- | --- | --- |
+| not with the farm mistake (as it would ship) | 0.95 / 0.88 / 0.79 | 1.36 / 1.39 / 1.38 |
+| on its own | one set 1.57 / 1.58 / 1.60, the other 1.05 / 0.98 / 0.91 (the two runs printed out of order) | |
+
+Reading: it holds on one set only, and next to the farm mistake it adds nothing on set A. Not shipped. A side
+script with its own death and respawn handling had shown 1.49 / 1.73: odds move by 0.5 with how deaths and leavers
+are counted, so a candidate is only judged inside analysis.js through study.mjs. Not tried: against typical players
+of the hero (no API baseline for time shares; a table from these 240 matches would be tuned on the test sets).
+Out of combat is 80% or more of the time alive for most heroes after 10:00 (walking, ziplines, waiting), so "idle"
+on its own separates nothing (out share 0.6+: 1.06 / 1.07 vs deaths).
+
+Used for display: the Time tab can show the time alive from 20:00 (`?tu=late`), a fact with the lobby's median
+farming share as its baseline, no verdict.

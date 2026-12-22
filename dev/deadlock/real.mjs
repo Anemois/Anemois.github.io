@@ -15,7 +15,7 @@ import {fileURLToPath, pathToFileURL} from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
-const {analyseMatch, econOf, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M, CC_ITEMS} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+const {analyseMatch, econOf, lanesOf, awardsOf, mvpOf, ACCOLADES, matchBadge, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
 
 const folder = process.argv[2];
 const read = (file) => folder
@@ -41,7 +41,8 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart
 const heroName = (id) => S.assets.heroes[id]?.name || `hero ${id}`;
 const itemCost = (id) => S.assets.items[id]?.cost ?? null;
 const heroItems = S.general?.hero_items || {};
-const itemTime = (hero, item) => heroItems[hero]?.find((x) => x[0] === item)?.[3] || null;
+const {itemTimeAt} = await import(pathToFileURL(path.join(site, "deadlock/core.js")));
+const itemTime = (hero, item, badge) => itemTimeAt(S.general, hero, item, badge);
 const median = (a) => {
 
     const s = [...a].sort((x, y) => x - y);
@@ -55,7 +56,11 @@ for(const entry of index.matches || []) {
     const meta = JSON.parse(gunzipSync(read(`samples/${entry.file}`)).toString("utf8"));
     const mi = meta.match_info || meta;
     const id = mi.match_id;
-    console.log(`\n=== Match ${id}, ${mmss(mi.duration_s || 0)}, winner team ${mi.winning_team}, badge ${mi.average_badge_team0 ?? mi.average_badge ?? "?"}`);
+    console.log(`\n=== Match ${id}, ${mmss(mi.duration_s || 0)}, winner team ${mi.winning_team}, badge ${matchBadge(mi) || "?"} (average_badge ${mi.average_badge ?? "none"}, teams ${mi.average_badge_team0}/${mi.average_badge_team1}${entry.avg ? `, pro database ${entry.avg}` : ""})`);
+    if(entry.avg && matchBadge(mi) && entry.avg !== matchBadge(mi))
+        warn(id, `rank from the players (${matchBadge(mi)}) differs from the database's average badge (${entry.avg})`);
+    if((mi.players || []).some((p) => p.abandon_match_time_s === 0))
+        console.log(`abandon_match_time_s is 0 for ${mi.players.filter((p) => p.abandon_match_time_s === 0).length} players who stayed (read as never left)`);
 
     // the fields the analysis reads
     const players = mi.players || [];
@@ -88,10 +93,14 @@ for(const entry of index.matches || []) {
     const counts = {};
     for(const o of objs)
         counts[objectiveName(o.team_objective_id)] = (counts[objectiveName(o.team_objective_id)] || 0) + 1;
-    // a team has 4 Guardians, 4 Walkers, 4 Base Guardians, 2 Shrines and one Patron to lose
-    for(const [name, max] of [["Guardian", 8], ["Walker", 8], ["Base Guardian", 8], ["Shrine", 4], ["Patron", 2]])
+    // a team has 4 Guardians, 4 Walkers, 4 Base Guardians, 2 Shrines and a Patron (two phases) to lose;
+    // only one Weakened Patron can fall, and it ends the game
+    for(const [name, max] of [["Guardian", 8], ["Walker", 8], ["Base Guardian", 8], ["Shrine", 4], ["Patron", 2], ["Weakened Patron", 1]])
         if((counts[name] || 0) > max)
             warn(id, `${counts[name]} ${name}s destroyed: the id mapping is wrong`);
+    for(const o of objs.filter((x) => objectiveName(x.team_objective_id) === "Weakened Patron"))
+        if(Math.abs(o.destroyed_time_s - (mi.duration_s || 0)) > 5)
+            warn(id, `the Weakened Patron fell at ${mmss(o.destroyed_time_s)}, not at the end (${mmss(mi.duration_s || 0)})`);
     console.log("mid_boss: " + JSON.stringify(mi.mid_boss || []));
 
     // items: does the list keep components an upgrade consumed? Then owned items cost more than net worth.
@@ -181,7 +190,7 @@ for(const entry of index.matches || []) {
     // the damage matrix: lethal damage (stat_type 4), and whether it is listed under the group names
     const dm = mi.damage_matrix;
     if(!dm?.source_details)
-        warn(id, "no damage_matrix: the what-killed-them card and the resist check stay hidden");
+        warn(id, "no damage_matrix: the what-killed-them card stays hidden");
     else {
 
         const det = dm.source_details, types = {};
@@ -205,18 +214,7 @@ for(const entry of index.matches || []) {
     console.log(`resist items in the snapshot: ${resist.map((it) => `${it.name} ${it.res.join("/")}`).join(", ") || "none (snapshot older than resistOf)"}`);
 
     // what the analysis makes of it
-    const answers = {gun: new Set(), ability: new Set()};
-    for(const [iid, it] of Object.entries(S.assets.items))
-        for(const [k, i] of [["gun", 0], ["ability", 1]])
-            if((it.res?.[i] || 0) >= 12)
-                answers[k].add(Number(iid));
-    if(answers.gun.size < 2 || answers.ability.size < 2)
-        answers.gun = answers.ability = new Set();
-    const ccIds = CC_ITEMS.map((n) => Object.keys(S.assets.items).find((iid) => S.assets.items[iid].name === n)).filter(Boolean).map(Number);
-    answers.cc = new Set(ccIds.length === CC_ITEMS.length ? ccIds : []);
-    if(ccIds.length !== CC_ITEMS.length)
-        warn(id, `crowd control items missing from the snapshot (renamed?): ${CC_ITEMS.filter((n) => !Object.values(S.assets.items).some((it) => it.name === n)).join(", ")}`);
-    const A = analyseMatch(mi, {itemCost, itemTime, answers});
+    const A = analyseMatch(mi, {itemCost, itemTime, badge: matchBadge(mi) || null});
     if(!A) {
 
         warn(id, "no analysis");
@@ -230,19 +228,19 @@ for(const entry of index.matches || []) {
     console.log(T ? `turning point ${mmss(T.from)}-${mmss(T.to)} (${T.kind}, ${T.sure}, +${Math.round(T.gain)} souls, ${Math.round(T.share * 100)}% of the gain)` : "no turning point");
     console.log(`fights: ${A.fights.length} (${A.fights.filter((f) => f.list.length >= 2).length} with 2+ deaths); won/converted ${A.fightsWon.map((x) => `${x.won}/${x.converted}`).join(" vs ")}`);
     console.log(`ahead for good from ${mmss(A.forGood)}; leads not used ${A.idle.length}; free Mid Boss ${A.freeBoss.length}; stolen Mid Boss ${A.stolen.length}; Rejuvenators not pushed ${A.rejuv.length}; comeback ${A.comeback ? Math.round(A.comeback.down) : "none"}`);
-    const picks = A.players.flatMap((P) => P.mistakes.filter((m) => m.key === "picked").flatMap((m) => m.deaths.map((d) => d.ally)));
+    const picks = A.players.flatMap((P) => (P.picks?.deaths || []).map((d) => d.ally));
     if(A.time)
         console.log(`time from 10:00 (farm / heroes / out / dead): ${A.players.map((P) => P.time ? [P.time.farm, P.time.heroes, P.time.out, P.time.dead].map((x) => Math.round(x * 100)).join("/") : "-").join("  ")}`);
     if(A.paths)
         console.log(`picks: ${picks.length}; closest teammate ${picks.map((x) => x == null ? "?" : Math.round(x) + " m").join(", ")}`);
-    // picks on the enemy's half while the team was clearly behind (should be a minority of picks)
+    // picks (no longer marked as a mistake) on the enemy's half while the team was clearly behind
     if(A.paths)
-        console.log(`picks on the enemy's half while behind: ${A.players.flatMap((P) => P.mistakes.filter((m) => m.key === "picked").flatMap((m) => m.deaths.filter((d) => d.deep).map((d) => `${mmss(d.t)} ${Math.round(d.deep)} behind`))).join(", ") || "none"}`);
+        console.log(`picks on the enemy's half while behind: ${A.players.flatMap((P) => (P.picks?.deaths || []).filter((d) => d.deep).map((d) => `${mmss(d.t)} ${Math.round(d.deep)} behind`)).join(", ") || "none"}`);
     // heroes away from fights their team lost: how often, how far, doing what (should be a few a game at most)
     if(A.paths) {
 
-        const away = A.players.flatMap((P) => P.mistakes.filter((m) => m.key === "away").flatMap((m) => m.list));
-        console.log(`away from lost fights: ${away.length}; ${away.map((x) => `${mmss(x.t)} ${x.own}v${x.foe} ${Math.round(x.far)} m ${x.doing || "?"}${x.came ? " late" : ""}`).join(", ") || "-"}`);
+        const away = A.players.flatMap((P) => P.awayFrom?.list || []);
+        console.log(`away from lost fights (not marked): ${away.length}; ${away.map((x) => `${mmss(x.t)} ${x.own}v${x.foe} ${Math.round(x.far)} m ${x.doing || "?"}${x.came ? " late" : ""}`).join(", ") || "-"}`);
         // heroes in each fight with 2+ deaths (winner first), and fights lost a hero short per team:
         // if most fights read as 6 v 6 or 1 v 1, the 60 m line is off
         console.log(`fight sizes: ${A.fights.filter((f) => f.size && f.list.length >= 2).map((f) => `${mmss(f.start)} ${f.winner == null ? f.size.join("v") + " even" : `${f.size[f.winner]}v${f.size[1 - f.winner]}`}`).join(", ") || "-"}`);
@@ -266,7 +264,6 @@ for(const entry of index.matches || []) {
 
     }
     console.log(`killed by (guns/abilities/melee/other/units %, top hero share): ${A.players.map((P) => P.killed ? `${["gun", "ability", "melee", "other", "units"].map((k) => Math.round(P.killed.shares[k] * 100)).join("/")} ${Math.round((P.killed.top?.share || 0) * 100)}%${P.killed.guess ? "?" : ""}` : "-").join("  ")}`);
-    console.log(`resist checks: ${A.players.flatMap((P) => P.mistakes.filter((m) => m.key === "resist").map((m) => `${heroName(P.hero_id)}: ${m.title} (${Math.round(m.share * 100)}%)`)).join("; ") || "none"}`);
     for(const P of A.players) {
 
         const list = P.mistakes.map((m) => `${m.title}${m.cost ? ` (${Math.round(m.cost)})` : ""} [${m.sure}]`).join("; ");
@@ -278,7 +275,7 @@ for(const entry of index.matches || []) {
     console.log(`team souls at 9:00: ${nine.map(Math.round).join(" vs ")}`);
     // the Souls tab: sample spacing (the stretches are read in straight lines between samples), each
     // stretch's souls a minute per player, and how many buys have a usual time to compare with
-    const E = econOf(mi, {itemCost, itemTime, gone: Object.fromEntries((A.left || []).map((x) => [x.slot, x.t]))});
+    const E = econOf(mi, {itemCost, itemTime, badge: matchBadge(mi) || null, gone: Object.fromEntries((A.left || []).map((x) => [x.slot, x.t]))});
     if(!E)
         warn(id, "souls tab: no numbers");
     else {
@@ -294,6 +291,31 @@ for(const entry of index.matches || []) {
             warn(id, "souls tab: a final net worth is well below the last sample (the line's closing point would drop)");
 
     }
+
+    // the lanes card: each lane's lead and tier 3 race, each hero's numbers at 9:00
+    const lanes = lanesOf(mi, {itemCost, itemTime, badge: matchBadge(mi) || null});
+    if(lanes.length !== 3)
+        warn(id, `lanes: ${lanes.length} lanes with both sides (expected 3)`);
+    if(!players.every((p) => (p.stats || []).some((x) => x.time_stamp_s === 540)))
+        console.log("lanes: not every player has a sample at exactly 9:00 (values read between samples)");
+    if(!players.some((p) => (p.stats || []).some((x) => x.possible_creeps != null)))
+        warn(id, "lanes: no possible_creeps in the samples (last hits shown without a share)");
+    for(const x of lanes)
+        console.log(`lane ${x.lane}: lead ${x.lead} (${x.souls.join(" vs ")}), tier 3 race ${x.race ? (x.race.team == null ? "tie" : `team ${x.race.team} by ${mmss(x.race.by)}`) : "none"}; ` +
+            x.heroes.map((H) => `${heroName(H.hero_id)} t${H.team} ${H.souls} ${H.lh}/${H.possible ?? "?"} d${H.denies} x${H.deaths} ${H.big ? `${mmss(H.big.t)}${H.big.off != null ? `(${H.big.off > 0 ? "+" : ""}${H.big.off})` : ""}${H.first ? "*" : ""}` : "-"}`).join(", "));
+
+    // Valve's MVP picks and accolades: three picks, accolade ids all known, tiers -1 to 2
+    const mvps = players.map(mvpOf).filter(Boolean).sort();
+    if(mvps.join() !== "1,2,3")
+        warn(id, `mvp: picks ${mvps.join() || "none"} (expected 1, 2, 3)`);
+    const accs = players.flatMap((p) => p.accolades || []);
+    const unknown = [...new Set(accs.filter((a) => !ACCOLADES[a.accolade_id]).map((a) => a.accolade_id))];
+    if(unknown.length)
+        warn(id, `accolades: unknown ids ${unknown.join(", ")}`);
+    if(accs.some((a) => a.accolade_threshold_achieved < -1 || a.accolade_threshold_achieved > 2))
+        warn(id, "accolades: a tier outside -1 to 2");
+    for(const p of players)
+        console.log(`awards ${heroName(p.hero_id)} t${p.team}${mvpOf(p) ? ` mvp${mvpOf(p)}` : ""}: ${awardsOf(p).map((a) => `${a.name} ${a.value} (${a.tier})`).join(", ") || "none"}`);
 
 }
 

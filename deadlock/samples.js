@@ -58,7 +58,8 @@ export async function updateSamples(api, db, dir, { now = Math.floor(Date.now() 
                     continue;
                 const file = `${m.id}.json.gz`;
                 await writeAtomic(join(folder, file), data);
-                added = { id: m.id, t: m.t, d: m.d, file, bytes: data.length, added: now };
+                // avg: the database's average badge, which the metadata itself leaves out (real.mjs checks the page's rank against it)
+                added = { id: m.id, t: m.t, d: m.d, avg: m.avg || null, file, bytes: data.length, added: now };
                 list.push(added);
                 break;
 

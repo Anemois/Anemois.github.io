@@ -1,18 +1,20 @@
-/* Deadlock pages, in the game's own look: near-black panels, amber highlights, condensed
-   uppercase headings, the shop's colours for item slots (weapon orange, vitality green,
-   spirit purple) and the two teams' colours (Hidden King amber, Archmother blue).
-   The site's topbar stays as it is on every page. */
+/* Deadlock pages: an Art Deco look of their own, after the game's 1920s city. Ink-dark panels,
+   brass and ivory for structure (headings, links, rules, corner marks), high-contrast serif
+   headings over a double rule with a brass diamond, and a condensed face kept for labels, tabs
+   and numbers so dense rows stay narrow. Colours that carry meaning stay the game's own: the
+   shop's slots (weapon orange, vitality green, spirit purple) and the two teams (Hidden King
+   amber, Archmother blue). The site's topbar stays as it is on every page. */
 
 .dl-body {
 
-    --bg:#0b0a09;
-    --panel:#14120f;
-    --panel2:#1b1814;
-    --line:#2b261f;
-    --text:#ece4d6;
-    --dim:#998e7e;
-    --accent:#f28a2e;
-    --accent2:#ffc078;
+    --bg:#09090b;
+    --panel:#111114;
+    --panel2:#17171b;
+    --line:#29282b;
+    --text:#ece6d8;
+    --dim:#9a948a;
+    --accent:#d6b878;
+    --accent2:#f0e1ba;
     --up:#62d394;
     --down:#ee6b5b;
     --t0:#e9a540;
@@ -21,9 +23,12 @@
     --vitality:#74c95c;
     --spirit:#b583ea;
     --display:"Oswald", "Bebas Neue", "Barlow Condensed", "Roboto Condensed", "Arial Narrow", Impact, sans-serif;
+    /* the headings' face: a Didone serif where the system has one, else Georgia */
+    --serif:"Didot", "Bodoni 72", "Bodoni MT", "Libre Bodoni", "Playfair Display", Georgia, "Times New Roman", serif;
+    --brass:rgba(214, 184, 120, 0.35);
 
     background:
-        radial-gradient(1200px 500px at 70% -10%, rgba(242, 138, 46, 0.10), transparent 70%),
+        radial-gradient(1200px 500px at 70% -10%, rgba(214, 184, 120, 0.10), transparent 70%),
         var(--bg);
 
     color:var(--text);
@@ -81,8 +86,10 @@
 .dl-side .brand b {
 
     display:block;
-    font-size:25px;
-    letter-spacing:0.02em;
+    font-family:var(--serif);
+    font-weight:400;
+    font-size:24px;
+    letter-spacing:0.1em;
 
 }
 
@@ -143,7 +150,7 @@
 .dl-side nav a.on {
 
     border-left-color:var(--accent);
-    background:linear-gradient(90deg, rgba(242, 138, 46, 0.16), transparent);
+    background:linear-gradient(90deg, rgba(214, 184, 120, 0.16), transparent);
     color:var(--accent2);
 
 }
@@ -323,9 +330,35 @@ p.small {
     display:flex;
     align-items:baseline;
     gap:14px;
-    margin:34px 0 12px !important;
+    margin:34px 0 14px !important;
+    padding-bottom:9px;
     font-size:22px;
     color:var(--accent);
+    border-bottom:3px double var(--brass);
+
+}
+
+
+/* the Deco headings: page titles and section titles in the serif, with a brass diamond */
+.dl-view h1,
+.dl-view .dl-h2 {
+
+    font-family:var(--serif);
+    font-weight:400;
+    letter-spacing:0.08em;
+
+}
+
+
+.dl-view .dl-h2::before {
+
+    content:"";
+    flex:none;
+    align-self:center;
+    width:7px;
+    height:7px;
+    background:var(--accent);
+    transform:rotate(45deg);
 
 }
 
@@ -396,7 +429,7 @@ p.small {
     margin-bottom:10px;
     border:1px solid var(--line);
     background:
-        linear-gradient(120deg, rgba(242, 138, 46, 0.18), transparent 55%),
+        linear-gradient(120deg, rgba(214, 184, 120, 0.18), transparent 55%),
         repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.015) 0 2px, transparent 2px 9px),
         var(--panel);
     clip-path:polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
@@ -406,20 +439,39 @@ p.small {
 
 .dl-home .logo {
 
-    font-size:clamp(48px, 8vw, 92px);
-    line-height:0.85;
+    font-size:clamp(44px, 7.4vw, 86px);
+    line-height:0.95;
+    letter-spacing:0.12em;
     color:var(--accent);
     text-shadow:0 3px 0 rgba(0, 0, 0, 0.6);
 
 }
 
 
+/* the subtitle between two brass rules, as on a Deco marquee */
 .dl-home .logo span {
 
-    display:block;
-    font-size:0.32em;
-    letter-spacing:0.25em;
+    display:flex;
+    align-items:center;
+    gap:14px;
+    max-width:620px;
+    margin-top:10px;
+    font-family:var(--display);
+    font-size:max(13px, 0.22em);
+    letter-spacing:0.42em;
     color:var(--text);
+
+}
+
+
+.dl-home .logo span::before,
+.dl-home .logo span::after {
+
+    content:"";
+    flex:1;
+    min-width:18px;
+    height:1px;
+    background:var(--brass);
 
 }
 
@@ -635,6 +687,7 @@ h4 .help {
     padding:16px 18px;
     background:var(--panel);
     border:1px solid var(--line);
+    border-top-color:var(--brass);
 
 }
 
@@ -648,14 +701,17 @@ h4 .help {
     margin:-16px -18px 14px;
     padding:12px 18px;
     border-bottom:1px solid var(--line);
-    background:linear-gradient(90deg, rgba(242, 138, 46, 0.10), transparent 60%);
+    background:linear-gradient(90deg, rgba(214, 184, 120, 0.10), transparent 60%);
 
 }
 
 
 .dl-card > header h3 {
 
+    font-family:var(--serif);
+    font-weight:400;
     font-size:18px;
+    letter-spacing:0.07em;
     color:var(--accent2);
 
 }
@@ -959,7 +1015,7 @@ h4 .help {
 
 .dl-tbl tr.on {
 
-    background:rgba(242, 138, 46, 0.12);
+    background:rgba(214, 184, 120, 0.12);
 
 }
 
@@ -973,7 +1029,7 @@ h4 .help {
 
 .dl-tbl tr.click:hover {
 
-    background:rgba(242, 138, 46, 0.07);
+    background:rgba(214, 184, 120, 0.07);
 
 }
 
@@ -1211,60 +1267,66 @@ h4 .help {
 
 /* ------------------------------------------------------------ tiers */
 
+/* a tier as a Deco plaque: the letter in the serif and the tier's colour, on ink, inside a double
+   rule (an outer line in that colour, a thin inner one fainter), lit from the top. Each tier keeps its
+   own colour so the scale still reads at a glance. */
 .tier {
 
+    --tc:#9b8f80;
     display:inline-block;
     min-width:30px;
-    padding:2px 6px;
-    font-family:var(--display);
-    font-size:15px;
+    padding:1px 7px 2px;
+    font-family:var(--serif);
+    font-size:16px;
     font-weight:700;
+    line-height:1.2;
     text-align:center;
-    color:#120c06;
-    clip-path:polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+    color:var(--tc);
+    background:linear-gradient(180deg, color-mix(in srgb, var(--tc) 24%, #0c0b0a), #0c0b0a 75%);
+    border:1px solid var(--tc);
+    box-shadow:inset 0 0 0 2px #0c0b0a, inset 0 0 0 3px color-mix(in srgb, var(--tc) 40%, transparent);
 
 }
 
 
 .tier-sp {
 
-    background:#ff6a3d;
+    --tc:#ff7a4d;
 
 }
 
 
 .tier-s {
 
-    background:#f2a93b;
+    --tc:#f2b24f;
 
 }
 
 
 .tier-a {
 
-    background:#5fcf8a;
+    --tc:#6fd89a;
 
 }
 
 
 .tier-b {
 
-    background:#6a9de8;
+    --tc:#7eaaf0;
 
 }
 
 
 .tier-c {
 
-    background:#9b8f80;
+    --tc:#b3a796;
 
 }
 
 
 .tier-d {
 
-    background:#6b5656;
-    color:var(--text);
+    --tc:#b98c86;
 
 }
 
@@ -1375,11 +1437,49 @@ h1 .tier {
 
 /* ------------------------------------------------------------ home tiles */
 
+/* three to a row (the six tiles make two full rows), two on phones */
 .tiles {
 
     display:grid;
-    grid-template-columns:repeat(auto-fill, minmax(190px, 1fr));
+    grid-template-columns:repeat(3, minmax(0, 1fr));
     gap:12px;
+
+}
+
+
+@media (max-width:640px) {
+
+    .tiles {
+
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+
+    }
+
+
+    /* phones: the item's card is smaller and only the bottom lines keep clear of it */
+    .tiles .tile-item {
+
+        padding-right:14px;
+
+    }
+
+
+    .tiles .tile-item .big,
+    .tiles .tile-item small {
+
+        padding-right:50px;
+
+    }
+
+
+    .tiles .tile-item img {
+
+        width:44px;
+        height:44px;
+        right:10px;
+        bottom:12px;
+
+    }
 
 }
 
@@ -1414,12 +1514,21 @@ h1 .tier {
 }
 
 
-.tile.item img {
+/* the item's card sits bottom right, clear of the label and the name */
+.tile-item {
+
+    padding-right:96px;
+
+}
+
+
+.tile-item img {
 
     width:70px;
     height:70px;
-    right:10px;
-    top:14px;
+    right:14px;
+    top:auto;
+    bottom:14px;
     opacity:0.9;
     mask-image:none;
     -webkit-mask-image:none;
@@ -1469,6 +1578,22 @@ h1 .tier {
 }
 
 
+/* a brass corner mark on each tile */
+.tile::before {
+
+    content:"";
+    position:absolute;
+    left:-1px;
+    top:-1px;
+    width:16px;
+    height:16px;
+    border-top:2px solid var(--accent);
+    border-left:2px solid var(--accent);
+    pointer-events:none;
+
+}
+
+
 /* ------------------------------------------------------------ hero page */
 
 .dl-herohead {
@@ -1480,7 +1605,7 @@ h1 .tier {
     min-height:200px;
     margin-bottom:14px;
     padding:20px 24px;
-    background:linear-gradient(110deg, var(--panel) 40%, rgba(242, 138, 46, 0.14));
+    background:linear-gradient(110deg, var(--panel) 40%, rgba(214, 184, 120, 0.14));
     border:1px solid var(--line);
     overflow:hidden;
 
@@ -2434,6 +2559,9 @@ b.t1 {
     padding:18px 24px;
     background:var(--panel);
     border:1px solid var(--line);
+    /* a Deco double frame: a brass line just inside the border */
+    outline:1px solid var(--brass);
+    outline-offset:-6px;
 
 }
 
@@ -2464,9 +2592,10 @@ b.t1 {
 
 .board span {
 
-    font-family:var(--display);
+    font-family:var(--serif);
     text-transform:uppercase;
-    font-size:26px;
+    letter-spacing:0.08em;
+    font-size:25px;
     color:var(--dim);
 
 }
@@ -2510,6 +2639,96 @@ b.t1 {
 
     width:44px;
     height:44px;
+
+}
+
+
+/* each team's share of the souls: a split bar under the board, with the even split marked */
+.board > .mh-share {
+
+    grid-column:1 / -1;
+    flex-direction:row;
+    align-items:center;
+    gap:12px;
+    margin-top:-4px;
+
+}
+
+
+.mh-share small {
+
+    font-family:var(--display);
+    font-size:12px;
+    letter-spacing:0.12em;
+    min-width:3.2em;
+
+}
+
+
+.mh-share .mh-a {
+
+    color:var(--t0);
+
+}
+
+
+.mh-share .mh-b {
+
+    color:var(--t1);
+    text-align:right;
+
+}
+
+
+.mh-bar {
+
+    flex:1;
+    min-width:0;
+    display:flex;
+    gap:3px;
+    height:6px;
+    position:relative;
+
+}
+
+
+.mh-bar i {
+
+    min-width:0;
+    opacity:0.8;
+
+}
+
+
+/* the ends cut like the board's corners */
+.mh-bar i:first-child {
+
+    background:var(--t0);
+    clip-path:polygon(4px 0, 100% 0, 100% 100%, 0 100%, 0 4px);
+
+}
+
+
+.mh-bar i:last-child {
+
+    background:var(--t1);
+    clip-path:polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%);
+
+}
+
+
+/* the even split: a brass diamond across the bar */
+.mh-bar::after {
+
+    content:"";
+    position:absolute;
+    left:50%;
+    top:50%;
+    width:8px;
+    height:8px;
+    transform:translate(-50%, -50%) rotate(45deg);
+    background:var(--panel);
+    border:1px solid var(--accent2);
 
 }
 
@@ -2563,12 +2782,32 @@ b.t1 {
 }
 
 
+.sg-graph {
+
+    position:relative;
+    height:190px;
+    margin:0 0 24px 40px;
+
+}
+
+
+@media (max-width:520px) {
+
+    .sg-graph {
+
+        height:160px;
+        margin-left:34px;
+
+    }
+
+}
+
+
 svg.souls {
 
     display:block;
     width:100%;
-    height:auto;
-    max-height:260px;
+    height:100%;
     overflow:visible;
 
 }
@@ -2598,10 +2837,11 @@ svg.souls .ln {
 }
 
 
+/* the charts' rules in brass: a solid line at zero, beaded dots for the grid (the Deco look) */
 svg.souls .zero,
 svg.souls .grid {
 
-    stroke:var(--line);
+    stroke:rgba(214, 184, 120, 0.55);
     vector-effect:non-scaling-stroke;
 
 }
@@ -2609,16 +2849,10 @@ svg.souls .grid {
 
 svg.souls .grid {
 
-    stroke-dasharray:3 5;
-
-}
-
-
-svg.souls text {
-
-    fill:var(--dim);
-    font-size:11px;
-    text-anchor:middle;
+    stroke:rgba(214, 184, 120, 0.22);
+    stroke-dasharray:1 6;
+    stroke-linecap:round;
+    stroke-width:1.5;
 
 }
 
@@ -2769,7 +3003,7 @@ svg.souls .rejuv.r1 {
 
 .dl-tbl.score tr.prow.open {
 
-    background:rgba(242, 138, 46, 0.08);
+    background:rgba(214, 184, 120, 0.08);
 
 }
 
@@ -3020,33 +3254,6 @@ svg.souls .rejuv.r1 {
 }
 
 
-.lane-row {
-
-    display:grid;
-    grid-template-columns:60px 1fr 70px 1fr;
-    align-items:center;
-    gap:10px;
-    padding:6px 0;
-
-}
-
-
-.lane-row > b {
-
-    text-align:center;
-    font-family:var(--display);
-    font-size:18px;
-
-}
-
-
-.lane-row .hs:last-child {
-
-    justify-content:flex-end;
-
-}
-
-
 /* ------------------------------------------------------------ players */
 
 .dl-playerhead {
@@ -3255,65 +3462,6 @@ svg.souls .rejuv.r1 {
     font-size:10px;
     letter-spacing:0;
     text-transform:none;
-
-}
-
-
-/* team names and the biggest lead, drawn inside the souls chart */
-svg.souls text.side {
-
-    font-family:var(--display);
-    font-size:13px;
-    text-anchor:start;
-    text-transform:uppercase;
-    letter-spacing:0.08em;
-    opacity:0.8;
-
-}
-
-
-svg.souls .s0,
-svg.souls text.p0 {
-
-    fill:var(--t0);
-
-}
-
-
-svg.souls .s1,
-svg.souls text.p1 {
-
-    fill:var(--t1);
-
-}
-
-
-svg.souls circle.peak {
-
-    stroke:var(--bg);
-    stroke-width:2;
-
-}
-
-
-svg.souls circle.p0 {
-
-    fill:var(--t0);
-
-}
-
-
-svg.souls circle.p1 {
-
-    fill:var(--t1);
-
-}
-
-
-svg.souls text.peak {
-
-    font-size:12px;
-    font-weight:bold;
 
 }
 
@@ -3545,14 +3693,17 @@ img.art {
 }
 
 
+/* a lead card (the biggest lever) in the same Deco frame as the score dial */
 .pscore {
 
     position:relative;
-    padding:30px 22px 18px;
-    background:#e6dccb;
-    color:#1b1712;
-    box-shadow:0 6px 20px rgba(0, 0, 0, 0.45);
-    transform:rotate(-0.6deg);
+    padding:40px 22px 18px;
+    border:1px solid var(--brass);
+    outline:1px solid rgba(214, 184, 120, 0.18);
+    outline-offset:-6px;
+    background:var(--panel);
+    color:var(--text);
+    clip-path:polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
 
 }
 
@@ -3560,19 +3711,20 @@ img.art {
 .pscore .ptag {
 
     position:absolute;
-    top:-10px;
-    left:16px;
-    transform:rotate(-1.5deg);
+    top:10px;
+    left:18px;
+    background:transparent;
+    color:var(--accent);
 
 }
 
 
 .pscore .big {
 
-    font-family:var(--display);
-    font-size:84px;
+    font-family:var(--serif);
+    font-size:72px;
     line-height:0.95;
-    color:#1b1712;
+    color:var(--accent2);
 
 }
 
@@ -3580,8 +3732,8 @@ img.art {
 .pscore .big small {
 
     margin-left:6px;
-    font-size:26px;
-    color:#6f6556;
+    font-size:22px;
+    color:var(--dim);
 
 }
 
@@ -3589,9 +3741,10 @@ img.art {
 .pscore .verdict {
 
     margin:4px 0 12px;
-    font-family:var(--display);
+    font-family:var(--serif);
+    font-style:italic;
     font-size:22px;
-    color:#1b1712;
+    color:var(--text);
 
 }
 
@@ -3599,7 +3752,7 @@ img.art {
 .pscore .up,
 .pscore .verdict.up {
 
-    color:#23784a;
+    color:var(--up);
 
 }
 
@@ -3607,7 +3760,7 @@ img.art {
 .pscore .down,
 .pscore .verdict.down {
 
-    color:#b2392b;
+    color:var(--down);
 
 }
 
@@ -3616,9 +3769,9 @@ img.art {
 
     margin:12px 0 0;
     padding-top:10px;
-    border-top:1px dashed #b8ab95;
+    border-top:1px solid var(--brass);
     font-size:14px;
-    color:#3a332a;
+    color:var(--dim);
 
 }
 
@@ -3626,8 +3779,11 @@ img.art {
 .pscore h3 {
 
     margin:0 0 12px;
+    font-family:var(--serif);
+    font-weight:normal;
     font-size:34px;
-    color:#1b1712;
+    text-transform:none;
+    color:var(--accent2);
 
 }
 
@@ -3638,54 +3794,7 @@ img.art {
     font-size:12px;
     letter-spacing:0.14em;
     text-transform:uppercase;
-    color:#6f6556;
-
-}
-
-
-/* red to green, the player's marker, a tick for the typical player in the middle */
-.gauge {
-
-    position:relative;
-    height:8px;
-    border-radius:4px;
-    background:linear-gradient(90deg, #c0392b, #d89b3a 45%, #4aa55d 70%, #2f8a57);
-
-}
-
-
-.gauge b {
-
-    position:absolute;
-    left:50%;
-    top:-5px;
-    width:2px;
-    height:18px;
-    background:#1b1712;
-
-}
-
-
-.gauge i {
-
-    position:absolute;
-    top:-9px;
-    width:14px;
-    height:22px;
-    margin-left:-7px;
-    background:#1b1712;
-    clip-path:polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%);
-
-}
-
-
-.gauge-scale {
-
-    display:flex;
-    justify-content:space-between;
-    margin-top:6px;
-    font-size:11px;
-    color:#6f6556;
+    color:var(--dim);
 
 }
 
@@ -4030,27 +4139,52 @@ svg.prank {
     display:block;
     width:100%;
     height:80px;
+    margin-top:10px;
+    overflow:visible;
 
 }
 
 
+/* the rank as a stepped brass line over a beaded rule at the starting rank */
 svg.prank path {
 
     fill:none;
-    stroke:var(--dim);
+    stroke:var(--accent);
+    stroke-width:1.5;
+    stroke-linejoin:miter;
+    vector-effect:non-scaling-stroke;
+
+}
+
+
+svg.prank line.start {
+
+    stroke:var(--brass);
+    stroke-width:1.5;
+    stroke-dasharray:1 5;
+    stroke-linecap:round;
+    vector-effect:non-scaling-stroke;
+
+}
+
+
+/* each game a small cut gem: green won, red lost, edged in ink so neighbours stay apart */
+svg.prank polygon {
+
+    stroke:var(--panel);
     stroke-width:1.5;
 
 }
 
 
-svg.prank circle.w {
+svg.prank polygon.w {
 
     fill:var(--up);
 
 }
 
 
-svg.prank circle.l {
+svg.prank polygon.l {
 
     fill:var(--down);
 
@@ -4167,25 +4301,35 @@ svg.prank circle.l {
 
     display:flex;
     flex-direction:column;
-    gap:8px;
+    gap:0;
 
 }
 
 
+/* one hero per row, set like a ledger line: ink, a brass hairline between rows and a double rule
+   down the left edge */
 .hrow {
 
     display:grid;
-    grid-template-columns:64px minmax(0, 1.3fr) 90px minmax(80px, 1fr) 70px;
+    grid-template-columns:64px minmax(0, 1.3fr) 96px minmax(80px, 1fr) 70px;
     align-items:center;
     gap:14px;
-    padding:8px 10px;
-    background:var(--panel2);
+    padding:10px 10px 10px 14px;
+    border-left:3px double var(--brass);
+    background:linear-gradient(90deg, rgba(214, 184, 120, 0.05), transparent 55%);
+
+}
+
+
+.hrow + .hrow {
+
+    border-top:1px solid rgba(214, 184, 120, 0.14);
 
 }
 
 
 .hrow .pic,
-.hcard .pic {
+.phcard .pic {
 
     position:relative;
     display:block;
@@ -4195,8 +4339,17 @@ svg.prank circle.l {
 }
 
 
+/* the portrait in a Deco cut-corner frame with a brass line just inside */
+.hrow .pic {
+
+    clip-path:polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%, 0 10px);
+    box-shadow:inset 0 0 0 1px var(--brass);
+
+}
+
+
 .hrow .pic img,
-.hcard .pic img {
+.phcard .pic img {
 
     width:100%;
     height:100%;
@@ -4207,7 +4360,7 @@ svg.prank circle.l {
 
 
 .hrow .pic b,
-.hcard .pic b {
+.phcard .pic b {
 
     position:absolute;
     left:0;
@@ -4220,11 +4373,26 @@ svg.prank circle.l {
 }
 
 
+.hrow .pic b {
+
+    left:0;
+    right:0;
+    padding:1px 0;
+    text-align:center;
+    background:rgba(9, 9, 11, 0.82);
+    border-top:1px solid var(--brass);
+    color:var(--accent2);
+    font-family:var(--display);
+    letter-spacing:0.04em;
+
+}
+
+
 .hrow .who a {
 
     display:block;
-    font-family:var(--display);
-    font-size:20px;
+    font-family:var(--serif);
+    font-size:21px;
     color:var(--text);
     text-decoration:none;
 
@@ -4233,7 +4401,9 @@ svg.prank circle.l {
 
 .hrow .who small {
 
-    color:var(--accent2);
+    color:var(--dim);
+    font-family:var(--display);
+    letter-spacing:0.05em;
 
 }
 
@@ -4242,20 +4412,40 @@ svg.prank circle.l {
 
     display:flex;
     flex-wrap:wrap;
-    gap:4px;
-    margin-top:4px;
+    gap:4px 12px;
+    margin-top:5px;
 
 }
 
 
+/* best and worst stat as small capitals after a short rule, no filled tag */
 .hrow .chips em {
 
-    padding:1px 6px;
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
     font-size:11px;
     font-style:normal;
-    letter-spacing:0.06em;
+    letter-spacing:0.08em;
     text-transform:uppercase;
-    background:rgba(255, 255, 255, 0.05);
+
+}
+
+
+.hrow .chips em::before {
+
+    content:"";
+    width:10px;
+    border-top:1px solid currentColor;
+    opacity:0.7;
+
+}
+
+
+/* the score as a serif numeral over its verdict in italic */
+.hrow .sc {
+
+    text-align:center;
 
 }
 
@@ -4263,8 +4453,9 @@ svg.prank circle.l {
 .hrow .sc b {
 
     display:block;
-    font-family:var(--display);
+    font-family:var(--serif);
     font-size:34px;
+    font-weight:400;
     line-height:1;
 
 }
@@ -4272,8 +4463,12 @@ svg.prank circle.l {
 
 .hrow .sc small {
 
+    display:block;
+    margin-top:3px;
     color:var(--dim);
+    font-family:var(--serif);
     font-size:12px;
+    font-style:italic;
 
 }
 
@@ -4281,6 +4476,7 @@ svg.prank circle.l {
 .hrow .pl b {
 
     display:block;
+    font-family:var(--display);
     font-size:20px;
 
 }
@@ -4297,10 +4493,26 @@ svg.prank circle.l {
 /* recent scores as small bars */
 .spark-bars {
 
+    position:relative;
     display:flex;
     align-items:flex-end;
     gap:3px;
     height:44px;
+    border-bottom:1px solid var(--brass);
+
+}
+
+
+/* a beaded brass rule at 50, the typical player's score, so each bar reads against it */
+.spark-bars s {
+
+    position:absolute;
+    left:0;
+    right:0;
+    bottom:50%;
+    z-index:1;
+    border-top:1px dotted rgba(240, 225, 186, 0.75);
+    pointer-events:none;
 
 }
 
@@ -4326,6 +4538,14 @@ svg.prank circle.l {
     .hrow {
 
         grid-template-columns:56px minmax(0, 1fr) 70px;
+        gap:10px;
+
+    }
+
+    .hrow .pic {
+
+        width:56px;
+        height:56px;
 
     }
 
@@ -4340,7 +4560,7 @@ svg.prank circle.l {
 
 
 /* the heroes tab: a row per hero that opens */
-.hcards {
+.phcards {
 
     display:flex;
     flex-direction:column;
@@ -4349,7 +4569,7 @@ svg.prank circle.l {
 }
 
 
-.hcard {
+.phcard {
 
     background:var(--panel);
     border:1px solid var(--line);
@@ -4357,7 +4577,7 @@ svg.prank circle.l {
 }
 
 
-.hcard summary {
+.phcard summary {
 
     display:grid;
     grid-template-columns:64px minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 0.8fr);
@@ -4370,7 +4590,7 @@ svg.prank circle.l {
 }
 
 
-.hcard summary::-webkit-details-marker {
+.phcard summary::-webkit-details-marker {
 
     display:none;
 
@@ -4378,7 +4598,7 @@ svg.prank circle.l {
 
 
 /* the arrow at the end of the row turns when it opens */
-.hcard summary::after {
+.phcard summary::after {
 
     content:"▾";
     position:absolute;
@@ -4389,28 +4609,28 @@ svg.prank circle.l {
 }
 
 
-.hcard {
+.phcard {
 
     position:relative;
 
 }
 
 
-.hcard[open] summary {
+.phcard[open] summary {
 
     border-bottom:1px solid var(--line);
 
 }
 
 
-.hcard summary:hover {
+.phcard summary:hover {
 
     background:var(--panel2);
 
 }
 
 
-.hcard .who b {
+.phcard .who b {
 
     display:block;
     font-family:var(--display);
@@ -4419,14 +4639,14 @@ svg.prank circle.l {
 }
 
 
-.hcard .who small {
+.phcard .who small {
 
     color:var(--accent2);
 
 }
 
 
-.hcard .who em {
+.phcard .who em {
 
     display:inline-block;
     margin:4px 4px 0 0;
@@ -4440,7 +4660,7 @@ svg.prank circle.l {
 }
 
 
-.hcard .who em.main {
+.phcard .who em.main {
 
     background:var(--accent);
     color:#1b1006;
@@ -4448,8 +4668,8 @@ svg.prank circle.l {
 }
 
 
-.hcard .kda b,
-.hcard .num b {
+.phcard .kda b,
+.phcard .num b {
 
     display:block;
     font-family:var(--display);
@@ -4458,35 +4678,35 @@ svg.prank circle.l {
 }
 
 
-.hcard .kda i {
+.phcard .kda i {
 
     font-style:normal;
 
 }
 
 
-.hcard .kda .k {
+.phcard .kda .k {
 
     color:var(--up);
 
 }
 
 
-.hcard .kda .d {
+.phcard .kda .d {
 
     color:var(--down);
 
 }
 
 
-.hcard .kda .a {
+.phcard .kda .a {
 
     color:#7fb3ff;
 
 }
 
 
-.hcard summary small {
+.phcard summary small {
 
     color:var(--dim);
     font-size:11px;
@@ -4498,13 +4718,13 @@ svg.prank circle.l {
 
 @media (max-width:760px) {
 
-    .hcard summary {
+    .phcard summary {
 
         grid-template-columns:56px minmax(0, 1fr) minmax(0, 1fr);
 
     }
 
-    .hcard summary .num {
+    .phcard summary .num {
 
         display:none;
 
@@ -5269,7 +5489,7 @@ div.prow .v b {
     gap:4px;
     padding:28px 16px;
     border:2px solid var(--accent2);
-    background:radial-gradient(circle, rgba(242, 138, 46, 0.16), transparent 70%), #0f0d0b;
+    background:radial-gradient(circle, rgba(214, 184, 120, 0.16), transparent 70%), #0f0d0b;
     text-align:center;
 
 }
@@ -5480,6 +5700,45 @@ svg.souls rect.turn {
 }
 
 
+/* the team's name on the left, its costed total on the right over a brass hairline */
+.mists h4 {
+
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:10px;
+    padding-bottom:6px;
+    border-bottom:1px solid var(--brass);
+
+}
+
+
+.mists h4 + .mist {
+
+    border-top:0;
+
+}
+
+
+.mists h4 .mi-team {
+
+    color:var(--dim);
+    font-family:Arial, Helvetica, sans-serif;
+    font-size:13px;
+    font-variant-numeric:tabular-nums;
+    letter-spacing:0;
+    text-transform:none;
+
+}
+
+
+.mists .team h4 .mi-team.more {
+
+    color:var(--down);
+
+}
+
+
 .mists h4 em {
 
     margin-left:6px;
@@ -5605,6 +5864,45 @@ svg.souls rect.turn {
 }
 
 
+/* how this row's total compares with the lobby's largest: a thin track, a red fill ending in a cut tip
+   at the length (the bar runs leftward from under the figure) */
+.mist .mi-gauge {
+
+    position:relative;
+    display:block;
+    width:72px;
+    height:3px;
+    margin-top:4px;
+    background:var(--line);
+
+}
+
+
+.mist .mi-gauge > i {
+
+    position:absolute;
+    top:0;
+    right:0;
+    bottom:0;
+    background:linear-gradient(90deg, var(--down), rgba(238, 107, 91, 0.3));
+
+}
+
+
+.mist .mi-gauge > i::before {
+
+    content:"";
+    position:absolute;
+    top:-2px;
+    left:-3px;
+    width:7px;
+    height:7px;
+    background:var(--down);
+    transform:rotate(45deg);
+
+}
+
+
 .mist ul {
 
     margin:0;
@@ -5677,7 +5975,7 @@ svg.souls rect.turn {
 .mist .better {
 
     padding-left:10px;
-    border-left:2px solid var(--up);
+    border-left:3px double var(--up);
 
 }
 
@@ -5724,38 +6022,170 @@ svg.souls rect.turn {
 }
 
 
+/* the players with nothing to show: one line under the team, a label over a short brass rule and each
+   player as a portrait in a cut-corner frame with the name under it */
+.mcl {
+
+    display:grid;
+    grid-template-columns:auto minmax(0, 1fr);
+    align-items:start;
+    gap:14px;
+    padding:12px 2px 6px;
+    border-top:1px solid var(--line);
+
+}
+
+
+.mists h4 + .mcl {
+
+    border-top:0;
+
+}
+
+
+.mcl-k {
+
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    padding:4px 10px 0 0;
+    border-right:1px solid var(--brass);
+    color:var(--dim);
+    font-size:11px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    max-width:7.5em;
+
+}
+
+
+/* three classes, so the won team's colour rule for numbers (.t1.won b) doesn't reach it */
+.mists .team .mcl-k b {
+
+    color:var(--text);
+    font-family:var(--display);
+    font-size:22px;
+    font-weight:500;
+    letter-spacing:0;
+    line-height:1;
+
+}
+
+
+.mcl-list {
+
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px 12px;
+    min-width:0;
+
+}
+
+
+.mcl-chip {
+
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:4px;
+    width:68px;
+    min-width:0;
+
+}
+
+
+.mcl-face {
+
+    display:block;
+    width:40px;
+    height:40px;
+    padding:1px;
+    /* a brass hairline round a dark face, also when the portrait is missing */
+    background:linear-gradient(var(--panel2), var(--panel2)) content-box, var(--brass);
+    clip-path:polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+
+}
+
+
+.mcl-face img {
+
+    display:block;
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    background:var(--panel2);
+    clip-path:polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+
+}
+
+
+.mcl-chip small {
+
+    max-width:100%;
+    overflow:hidden;
+    color:var(--dim);
+    font-size:11px;
+    text-align:center;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+
+}
+
+
+/* phones: the label sits on one line above the portraits, so four fit across */
+@media (max-width:520px) {
+
+    .mcl {
+
+        grid-template-columns:minmax(0, 1fr);
+        gap:10px;
+
+    }
+
+    .mcl-k {
+
+        flex-direction:row;
+        align-items:baseline;
+        gap:8px;
+        max-width:none;
+        padding:0;
+        border-right:0;
+
+    }
+
+    .mists .team .mcl-k b {
+
+        font-size:18px;
+
+    }
+
+    .mcl-list {
+
+        gap:10px 8px;
+
+    }
+
+}
+
+
+.mcl-chip.me .mcl-face {
+
+    background:linear-gradient(var(--panel2), var(--panel2)) content-box, var(--accent);
+
+}
+
+
+.mcl-chip.me small {
+
+    color:var(--text);
+
+}
+
+
 .mist.me summary {
 
+    padding-left:10px;
     box-shadow:inset 3px 0 0 var(--accent);
-
-}
-
-
-svg.souls circle.fight {
-
-    stroke:var(--bg);
-    stroke-width:1.5;
-
-}
-
-
-svg.souls circle.fight.f0 {
-
-    fill:var(--t0);
-
-}
-
-
-svg.souls circle.fight.f1 {
-
-    fill:var(--t1);
-
-}
-
-
-svg.souls circle.fight.took {
-
-    stroke:var(--text);
 
 }
 
@@ -6127,6 +6557,204 @@ ol.repeat p {
 }
 
 
+/* the timeline column: every item of the card on one time scale, with brass lines every 10 minutes;
+   a gem at the player's median buy, a brass tick at the same build's average, a hollow diamond for pros */
+.pbuild-tbl th.tl,
+.pbuild-tbl td.tl {
+
+    width:34%;
+    min-width:150px;
+    padding-left:6px;
+    padding-right:6px;
+
+}
+
+
+.ptl-scale {
+
+    position:relative;
+    height:14px;
+    color:var(--dim);
+    font-family:var(--display);
+    font-size:10.5px;
+    font-weight:400;
+    letter-spacing:0.04em;
+    text-transform:none;
+
+}
+
+
+.ptl-scale span {
+
+    position:absolute;
+    top:0;
+    transform:translateX(-50%);
+    white-space:nowrap;
+
+}
+
+
+.ptl-track {
+
+    position:relative;
+    height:20px;
+    background:
+        linear-gradient(var(--brass), var(--brass)) 0 50% / 100% 1px no-repeat;
+
+}
+
+
+.ptl-gem,
+.ptl-pro {
+
+    position:absolute;
+    top:50%;
+    width:6px;
+    height:6px;
+    margin:-3px 0 0 -3px;
+    transform:rotate(45deg);
+
+}
+
+
+.ptl-gem {
+
+    background:var(--dim);
+
+}
+
+
+.pbuild-tbl tr.ptl-core .ptl-gem {
+
+    width:10px;
+    height:10px;
+    margin:-5px 0 0 -5px;
+    background:var(--accent2);
+    box-shadow:0 0 0 2px var(--panel);
+
+}
+
+
+.pbuild-tbl tr.ptl-up .ptl-gem {
+
+    background:var(--up);
+
+}
+
+
+.pbuild-tbl tr.ptl-down .ptl-gem {
+
+    background:var(--down);
+
+}
+
+
+.ptl-pro {
+
+    width:7px;
+    height:7px;
+    margin:-3.5px 0 0 -3.5px;
+    border:1px solid var(--accent);
+    background:transparent;
+
+}
+
+
+.ptl-usual {
+
+    position:absolute;
+    top:3px;
+    bottom:3px;
+    width:0;
+    border-left:2px solid var(--accent);
+
+}
+
+
+.ptl-span {
+
+    position:absolute;
+    top:50%;
+    height:4px;
+    margin-top:-2px;
+    background:var(--brass);
+
+}
+
+
+.pbuild-tbl tr.ptl-up .ptl-span {
+
+    background:rgba(98, 211, 148, 0.45);
+
+}
+
+
+.pbuild-tbl tr.ptl-down .ptl-span {
+
+    background:rgba(238, 107, 91, 0.45);
+
+}
+
+
+.pbuild-tbl tr:not(.ptl-core) td.it span {
+
+    color:var(--dim);
+
+}
+
+
+.ptl-key {
+
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+    gap:4px 16px;
+    margin:0 0 6px;
+    color:var(--dim);
+    font-family:var(--display);
+    font-size:11px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+
+}
+
+
+.ptl-key span {
+
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+
+}
+
+
+.ptl-key i {
+
+    position:relative;
+    top:auto;
+    bottom:auto;
+    display:inline-block;
+    margin:0;
+
+}
+
+
+.ptl-key .ptl-gem {
+
+    width:8px;
+    height:8px;
+    background:var(--accent2);
+
+}
+
+
+.ptl-key .ptl-usual {
+
+    height:12px;
+
+}
+
+
 @media (max-width:600px) {
 
     .dl-card.pbuild {
@@ -6176,6 +6804,15 @@ ol.repeat p {
     .pbuild-tbl td {
 
         padding:6px 4px;
+
+    }
+
+
+    /* a phone has no room for the timeline beside the numbers; the times stay in their columns */
+    .pbuild-tbl .tl,
+    .ptl-key {
+
+        display:none;
 
     }
 
@@ -6568,27 +7205,32 @@ ol.repeat p {
 }
 
 
+/* the time bar as a brass-framed strip of cut segments, like the lethal damage bars: the two farming
+   parts first, so their joint run is the share the number gives */
 .tu-bar {
 
     position:relative;
     display:flex;
+    gap:2px;
     height:14px;
-    border-radius:3px;
+    padding:2px;
+    border:1px solid var(--brass);
     background:var(--panel2);
 
 }
 
 
-.tu-bar i:first-child {
+.tu-bar > i {
 
-    border-radius:3px 0 0 3px;
+    min-width:0;
+    box-shadow:inset 0 1px 0 rgba(255, 255, 255, 0.22);
 
 }
 
 
-.tu-bar i:last-of-type {
+.tu-bar.none {
 
-    border-radius:0 3px 3px 0;
+    border-color:var(--line);
 
 }
 
@@ -6596,8 +7238,10 @@ ol.repeat p {
 .tu-teams .team .tu-farm {
 
     color:var(--text);
+    font-family:var(--serif);
+    font-size:15px;
     text-align:right;
-    font-variant-numeric:tabular-nums;
+    font-variant-numeric:tabular-nums lining-nums;
 
 }
 
@@ -6644,14 +7288,58 @@ ol.repeat p {
 }
 
 
+/* the lobby's median farming share: a brass needle through the frame with a small diamond on top. Its
+   left is a share of the inner strip, so it sits inside the 2px padding like the segments */
 .tu-mid {
 
     position:absolute;
-    top:-3px;
+    top:-5px;
     bottom:-3px;
     width:2px;
-    margin-left:-1px;
-    background:var(--text);
+    margin-left:1px;
+    background:var(--accent);
+
+}
+
+
+.tu-bar .tu-mid {
+
+    left:calc(var(--at) * (100% - 4px));
+
+}
+
+
+.tu-mid::before {
+
+    content:"";
+    position:absolute;
+    top:-3px;
+    left:-2px;
+    width:6px;
+    height:6px;
+    background:var(--accent);
+    transform:rotate(45deg);
+
+}
+
+
+.tu-legend .tu-mid::before {
+
+    display:none;
+
+}
+
+
+.tu-row .who img {
+
+    clip-path:polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+
+}
+
+
+.tu-stretch {
+
+    margin:0 0 12px;
 
 }
 
@@ -6683,7 +7371,7 @@ ol.repeat p {
 
 .kb-row.cc {
 
-    grid-template-columns:minmax(0, 10rem) minmax(0, 1fr) 4.2rem 2.8rem;
+    grid-template-columns:minmax(0, 10rem) minmax(0, 1fr) 4.2rem 3.4rem;
 
 }
 
@@ -6692,27 +7380,107 @@ ol.repeat p {
 
     .kb-row.cc {
 
-        grid-template-columns:minmax(0, 6.5rem) minmax(0, 1fr) 3.8rem 2.4rem;
+        grid-template-columns:minmax(0, 6.5rem) minmax(0, 1fr) 3.6rem 2.6rem;
 
     }
 
 }
 
 
+/* seconds held: the number over a thin gauge that runs to the lobby's most-held hero, with a brass
+   tick at the lobby's median */
 .kb-cc {
 
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    gap:4px;
     color:var(--text);
     font-size:13px;
     font-variant-numeric:tabular-nums;
-    text-align:right;
     white-space:nowrap;
 
 }
 
 
-.kb-cc.none {
+.tu-teams .team .kb-cc b {
+
+    color:var(--text);
+    font-weight:500;
+
+}
+
+
+.tu-teams .team .kb-row .nm small {
+
+    display:flex;
+    min-width:0;
+
+}
+
+
+.kb-row .nm .kb-hn {
+
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+
+}
+
+
+.kb-row .nm .kb-died {
+
+    flex:none;
+
+}
+
+
+.kb-cc.none b {
 
     color:var(--dim);
+
+}
+
+
+.kb-gauge {
+
+    position:relative;
+    display:block;
+    width:100%;
+    height:3px;
+    background:var(--panel2);
+
+}
+
+
+.kb-gauge > i {
+
+    position:absolute;
+    top:0;
+    left:0;
+    bottom:0;
+    background:var(--dim);
+
+}
+
+
+.kb-gauge > i.kb-mid,
+.tu-legend .kb-midkey {
+
+    top:-3px;
+    bottom:-3px;
+    width:2px;
+    margin-left:-1px;
+    background:#d6b878;
+
+}
+
+
+.tu-legend .kb-midkey {
+
+    display:inline-block;
+    height:11px;
+    margin:0;
 
 }
 
@@ -6761,13 +7529,31 @@ ol.repeat p {
 }
 
 
+/* the kinds of damage as cut segments in a thin brass frame */
 .kb-bar {
 
     display:flex;
-    height:14px;
+    gap:2px;
+    height:12px;
+    padding:2px;
     overflow:hidden;
-    border-radius:3px;
+    border:1px solid var(--brass);
     background:var(--panel2);
+
+}
+
+
+.kb-bar > i {
+
+    min-width:2px;
+    box-shadow:inset 0 1px 0 rgba(255, 255, 255, 0.22);
+
+}
+
+
+.kb-bar.none {
+
+    border-color:var(--line);
 
 }
 
@@ -7109,36 +7895,20 @@ svg.dmap text.dt {
 }
 
 
-.dm-tab {
+.dm-tug {
 
     width:100%;
-    border-collapse:collapse;
-    font-size:14px;
+    margin-top:4px;
 
 }
 
 
-.dm-tab th,
-.dm-tab td {
+.dm-tug-head {
 
-    padding:6px 4px;
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
+    padding-bottom:6px;
     border-bottom:1px solid var(--line);
-    text-align:right;
-
-}
-
-
-.dm-tab tbody th {
-
-    text-align:left;
-    font-weight:normal;
-    color:var(--dim);
-
-}
-
-
-.dm-tab thead th {
-
     font-family:var(--display);
     font-weight:500;
     letter-spacing:0.05em;
@@ -7148,24 +7918,116 @@ svg.dmap text.dt {
 }
 
 
-.dm-tab thead .t0 {
+.dm-tug-head .t0 {
 
     color:var(--t0);
+    padding-right:12px;
+    text-align:right;
 
 }
 
 
-.dm-tab thead .t1 {
+.dm-tug-head .t1 {
 
     color:var(--t1);
+    padding-left:12px;
 
 }
 
 
-.dm-tab td {
+/* one row: its label over the brass spine, then each team's count growing outward from it */
+.dm-row {
 
-    font-weight:bold;
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
+    padding:8px 0 9px;
+    border-bottom:1px solid var(--line);
+
+}
+
+
+.dm-lab {
+
+    grid-column:1 / -1;
+    justify-self:center;
+    margin-bottom:5px;
+    padding:0 10px;
+    font-size:11px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--dim);
+
+}
+
+
+.dm-arm {
+
+    display:flex;
+    align-items:center;
+    gap:8px;
+    min-width:0;
+    height:14px;
+
+}
+
+
+/* team 0's arm reads from the spine leftward, team 1's rightward; the spine is a brass hairline */
+.dm-arm.a0 {
+
+    flex-direction:row-reverse;
+    padding-right:5px;
+    border-right:1px solid var(--brass);
+
+}
+
+
+.dm-arm.a1 {
+
+    padding-left:5px;
+
+}
+
+
+.dm-arm i {
+
+    display:block;
+    height:6px;
+    flex:0 1 auto;
+
+}
+
+
+/* a cut end at the outer tip, like the souls-share bar in the match header */
+.dm-arm.a0 i {
+
+    background:var(--t0);
+    clip-path:polygon(4px 0, 100% 0, 100% 100%, 0 100%, 0 4px);
+
+}
+
+
+.dm-arm.a1 i {
+
+    background:var(--t1);
+    clip-path:polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%);
+
+}
+
+
+.dm-arm b {
+
+    flex:none;
+    min-width:2ch;
+    font-size:14px;
     font-variant-numeric:tabular-nums;
+    color:var(--text);
+
+}
+
+
+.dm-arm.a0 b {
+
+    text-align:right;
 
 }
 
@@ -7363,8 +8225,10 @@ svg.dmap text.dt {
 
 .ec-graph .grid {
 
-    stroke:var(--line);
-    stroke-dasharray:3 5;
+    stroke:rgba(214, 184, 120, 0.22);
+    stroke-dasharray:1 6;
+    stroke-linecap:round;
+    stroke-width:1.5;
     vector-effect:non-scaling-stroke;
 
 }
@@ -7417,7 +8281,9 @@ svg.dmap text.dt {
 .ec-x {
 
     position:absolute;
-    color:var(--dim);
+    color:#b3a079;
+    font-variant-numeric:tabular-nums;
+    letter-spacing:0.04em;
     font-size:11px;
     line-height:1;
     white-space:nowrap;
@@ -7598,41 +8464,134 @@ svg.dmap text.dt {
 }
 
 
-.ec-tab tr.me,
-.ec-items tr.me {
+.ec-tab tr.me {
 
-    background:rgba(242, 138, 46, 0.12);
+    background:rgba(214, 184, 120, 0.12);
 
 }
 
 
-.ec-items .it {
+/* Buy times: one time scale for the whole list. Each row is the item, its track (a gem at the buy,
+   a brass tick at the same-order usual time, a bar between them) and how far off it was. Thin brass
+   lines every 10 minutes run down every track, so the rows read as one chart. */
+.bt {
+
+    --bt-name:13rem;
+    --bt-off:5rem;
+
+}
+
+
+.bt-scale {
+
+    position:relative;
+    height:16px;
+    margin:4px var(--bt-off) 2px var(--bt-name);
+    color:var(--dim);
+    font-family:var(--display);
+    font-size:10.5px;
+    letter-spacing:0.04em;
+
+}
+
+
+.bt-scale span {
+
+    position:absolute;
+    top:0;
+    transform:translateX(-50%);
+    white-space:nowrap;
+
+}
+
+
+.bt-list {
+
+    margin:0;
+    padding:0;
+    list-style:none;
+
+}
+
+
+.bt-row {
+
+    display:grid;
+    grid-template-columns:var(--bt-name) minmax(0, 1fr) var(--bt-off);
+    align-items:center;
+    padding:5px 0;
+    border-top:1px solid var(--line);
+
+}
+
+
+.bt-row .it {
 
     display:flex;
     align-items:center;
     gap:8px;
+    min-width:0;
 
 }
 
 
-.ec-items .it .iico img {
+.bt-row .it .iico {
+
+    flex:none;
+    overflow:hidden;
+
+}
+
+
+.bt-row .it .iico img {
+
+    display:block;
+    width:22px;
+    height:22px;
+    opacity:0.75;
+
+}
+
+
+.bt-row.big .it .iico img {
 
     width:30px;
     height:30px;
+    opacity:1;
 
 }
 
 
-.ec-items .inm {
+.bt-row .inm {
 
     display:flex;
     flex-direction:column;
+    min-width:0;
+    color:var(--dim);
+    font-size:12px;
+
+}
+
+
+.bt-row.big .inm {
+
+    color:var(--text);
     font-size:13px;
 
 }
 
 
-.ec-items .inm small {
+.bt-row .inm,
+.bt-row .inm small {
+
+    overflow:hidden;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+
+}
+
+
+.bt-row .inm small {
 
     color:var(--dim);
     font-size:11px;
@@ -7640,16 +8599,166 @@ svg.dmap text.dt {
 }
 
 
-.ec-items td.n.up {
+.bt-track {
+
+    position:relative;
+    height:22px;
+    margin:0 4px;
+    background:
+        linear-gradient(var(--brass), var(--brass)) 0 50% / 100% 1px no-repeat,
+        repeating-linear-gradient(90deg, rgba(214, 184, 120, 0.16) 0 1px, transparent 1px var(--bt-step, 100%));
+
+}
+
+
+.bt-gem {
+
+    position:absolute;
+    top:50%;
+    width:6px;
+    height:6px;
+    margin:-3px 0 0 -3px;
+    background:var(--dim);
+    transform:rotate(45deg);
+
+}
+
+
+.bt-row.big .bt-gem {
+
+    width:10px;
+    height:10px;
+    margin:-5px 0 0 -5px;
+    background:var(--accent2);
+    box-shadow:0 0 0 2px var(--panel);
+
+}
+
+
+.bt-usual {
+
+    position:absolute;
+    top:3px;
+    bottom:3px;
+    width:0;
+    border-left:2px solid var(--accent);
+
+}
+
+
+.bt-span {
+
+    position:absolute;
+    top:50%;
+    height:4px;
+    margin-top:-2px;
+    background:var(--brass);
+
+}
+
+
+.bt-row.up .bt-span {
+
+    background:rgba(98, 211, 148, 0.45);
+
+}
+
+
+.bt-row.down .bt-span {
+
+    background:rgba(238, 107, 91, 0.45);
+
+}
+
+
+.bt-row.up .bt-gem {
+
+    background:var(--up);
+
+}
+
+
+.bt-row.down .bt-gem {
+
+    background:var(--down);
+
+}
+
+
+.bt-off {
+
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    line-height:1.15;
+
+}
+
+
+.bt-off b {
+
+    font-family:var(--display);
+    font-size:14px;
+    font-weight:500;
+    letter-spacing:0.03em;
+
+}
+
+
+.bt-row.up .bt-off b {
 
     color:var(--up);
 
 }
 
 
-.ec-items td.n.down {
+.bt-row.down .bt-off b {
 
     color:var(--down);
+
+}
+
+
+.bt-off small {
+
+    color:var(--dim);
+    font-size:10.5px;
+    white-space:nowrap;
+
+}
+
+
+@media (max-width:520px) {
+
+    .bt {
+
+        --bt-name:8.4rem;
+        --bt-off:3.9rem;
+
+    }
+
+
+    .bt-row.big .it .iico img {
+
+        width:24px;
+        height:24px;
+
+    }
+
+
+    .bt-off small {
+
+        font-size:9.5px;
+
+    }
+
+
+    /* a narrow track keeps only every 20 minutes labelled */
+    .bt-scale span.odd {
+
+        display:none;
+
+    }
 
 }
 
@@ -7681,9 +8790,7 @@ svg.dmap text.dt {
 
 
     .ec-tab td,
-    .ec-tab th,
-    .ec-items td,
-    .ec-items th {
+    .ec-tab th {
 
         padding-left:5px;
         padding-right:5px;
@@ -7702,13 +8809,6 @@ svg.dmap text.dt {
 
         letter-spacing:0.02em;
         font-size:10px;
-
-    }
-
-
-    .ec-items .inm {
-
-        min-width:6.5rem;
 
     }
 
@@ -7735,5 +8835,846 @@ svg.dmap text.dt {
     position:static;
     margin:0;
     border-radius:0;
+
+}
+
+
+/* the souls lead chart's labels and dots, HTML over the stretched SVG (matches.js soulsGraph) */
+.sg-x,
+.sg-y,
+.sg-side,
+.sg-peakl {
+
+    position:absolute;
+    font-size:11px;
+    line-height:1;
+    white-space:nowrap;
+    pointer-events:none;
+
+}
+
+
+.sg-x {
+
+    top:100%;
+    margin-top:6px;
+    color:#b3a079;
+    font-variant-numeric:tabular-nums;
+    letter-spacing:0.04em;
+    transform:translateX(-50%);
+
+}
+
+
+.sg-y {
+
+    right:100%;
+    margin-right:6px;
+    transform:translateY(-50%);
+
+}
+
+
+.sg-y.sg-t0,
+.sg-side.sg-t0,
+.sg-peakl.sg-t0 {
+
+    color:var(--t0);
+
+}
+
+
+.sg-y.sg-t1,
+.sg-side.sg-t1,
+.sg-peakl.sg-t1 {
+
+    color:var(--t1);
+
+}
+
+
+.sg-side {
+
+    left:8px;
+    font-family:var(--display);
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    opacity:0.85;
+
+}
+
+
+.sg-side.sg-t0 {
+
+    top:16px;
+
+}
+
+
+.sg-side.sg-t1 {
+
+    bottom:16px;
+
+}
+
+
+.sg-peak,
+.sg-fight {
+
+    position:absolute;
+    border-radius:50%;
+    transform:translate(-50%, -50%);
+
+}
+
+
+.sg-peak {
+
+    width:10px;
+    height:10px;
+    border:2px solid var(--bg);
+    pointer-events:none;
+
+}
+
+
+.sg-peak.sg-t0,
+.sg-fight.sg-t0 {
+
+    background:var(--t0);
+
+}
+
+
+.sg-peak.sg-t1,
+.sg-fight.sg-t1 {
+
+    background:var(--t1);
+
+}
+
+
+.sg-fight {
+
+    border:1.5px solid var(--bg);
+
+}
+
+
+.sg-fight.took {
+
+    border-color:var(--text);
+
+}
+
+
+.sg-peakl {
+
+    margin-left:-10px;
+    font-size:12px;
+    font-weight:bold;
+    transform:translate(-100%, -50%);
+
+}
+
+
+.sg-peakl.right {
+
+    margin-left:10px;
+    transform:translateY(-50%);
+
+}
+
+
+/* ------------------------------------------------------------ lanes at 9:00 (matchreport.js lanesCard) */
+
+.ln-tab tbody.ln tr.ln-h th {
+
+    padding:12px 10px 6px;
+    border-top:1px solid var(--line);
+    text-align:left;
+    font-weight:normal;
+
+}
+
+
+.ln-tab tbody.ln:first-of-type tr.ln-h th {
+
+    border-top:0;
+
+}
+
+
+.ln-tab .ln-top {
+
+    display:flex;
+    align-items:baseline;
+    gap:12px;
+
+}
+
+
+.ln-tab .ln-top .lane {
+
+    font-family:var(--serif);
+    font-size:17px;
+    font-style:italic;
+
+}
+
+
+.ln-tab .ln-lead b {
+
+    font-family:var(--display);
+    font-size:15px;
+    letter-spacing:0.02em;
+
+}
+
+
+.ln-tab .ln-race {
+
+    display:block;
+    margin-top:2px;
+    color:var(--dim);
+    font-size:12px;
+
+}
+
+
+.ln-tab b.t0 {
+
+    color:var(--t0);
+
+}
+
+
+.ln-tab b.t1 {
+
+    color:var(--t1);
+
+}
+
+
+/* a thin team edge on each hero's row */
+.ln-tab tbody.ln tr.t0 td.pl {
+
+    box-shadow:inset 3px 0 0 var(--t0);
+
+}
+
+
+.ln-tab tbody.ln tr.t1 td.pl {
+
+    box-shadow:inset 3px 0 0 var(--t1);
+
+}
+
+
+.ln-tab tr.me {
+
+    background:rgba(214, 184, 120, 0.12);
+
+}
+
+
+.ln-tab td.n.down {
+
+    color:var(--down);
+
+}
+
+
+.ln-tab .ln-big {
+
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+
+}
+
+
+.ln-tab .ln-big .iico img {
+
+    width:22px;
+    height:22px;
+
+}
+
+
+.ln-tab .ln-big > span {
+
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    line-height:1.15;
+
+}
+
+
+/* the side that reached tier 3 first: a brass diamond by its hero's time */
+.ln-tab .ln-big b {
+
+    font-weight:normal;
+    white-space:nowrap;
+
+}
+
+
+.ln-tab .ln-dia {
+
+    display:inline-block;
+    width:6px;
+    height:6px;
+    margin:0 6px 2px 0;
+    background:var(--accent);
+    transform:rotate(45deg);
+
+}
+
+
+.ln-tab td.n small.up {
+
+    color:var(--up);
+
+}
+
+
+.ln-tab td.n small.down {
+
+    color:var(--down);
+
+}
+
+
+/* phones: the denies column goes, so the first tier 3 item stays on screen */
+@media (max-width:560px) {
+
+    .ln-tab th:nth-child(4),
+    .ln-tab td:nth-child(4) {
+
+        display:none;
+
+    }
+
+
+    .ln-tab td.pl .who {
+
+        max-width:86px;
+
+    }
+
+
+    .ln-tab th .wide {
+
+        display:none;
+
+    }
+
+
+    .ln-tab .ln-big .iico {
+
+        display:none;
+
+    }
+
+
+    .ln-tab th,
+    .ln-tab td {
+
+        padding-left:6px;
+        padding-right:6px;
+
+    }
+
+
+}
+
+
+/* Valve's MVP picks by the name: a brass medal, filled for the MVP, an outline for picks 2 and 3 */
+.dl-tbl.score .nmline {
+
+    display:flex;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+
+}
+
+
+.dl-tbl.score .mvp {
+
+    flex:none;
+    padding:0 5px;
+    border:1px solid var(--accent);
+    border-radius:2px;
+    font-family:var(--display);
+    font-size:10px;
+    font-weight:normal;
+    line-height:15px;
+    letter-spacing:0.08em;
+    color:var(--accent);
+
+}
+
+
+.dl-tbl.score .mvp.m1 {
+
+    background:linear-gradient(180deg, var(--accent2), var(--accent));
+    color:#14110b;
+    box-shadow:0 0 0 2px var(--panel), 0 0 0 3px var(--brass);
+
+}
+
+
+/* accolades under the build order: one chip each, tier as brass diamonds */
+.pd .awh {
+
+    margin-top:14px;
+
+}
+
+
+.awards {
+
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    margin:0;
+    padding:0;
+    list-style:none;
+
+}
+
+
+.awards li {
+
+    display:flex;
+    align-items:center;
+    gap:6px;
+    padding:3px 8px;
+    border:1px solid var(--line);
+    background:var(--panel2);
+    font-size:12px;
+    white-space:nowrap;
+
+}
+
+
+.awards li.tier3 {
+
+    border-color:var(--accent);
+
+}
+
+
+/* ".pd" so the winning team's ".won b" colour doesn't reach the values */
+.pd .awards li b {
+
+    font-family:var(--display);
+    font-weight:normal;
+    color:var(--accent2);
+
+}
+
+
+.awards .pips {
+
+    display:inline-flex;
+    gap:3px;
+
+}
+
+
+.awards .pips i {
+
+    width:5px;
+    height:5px;
+    background:var(--accent);
+    transform:rotate(45deg);
+
+}
+
+
+/* the turning point as a Deco marquee: an outlined brass plaque flanked by diamonds, the headline in
+   the serif with the team in italic, and the stretch's numbers over a hairline */
+.decided .turn-head {
+
+    position:relative;
+    padding:4px 0 12px 18px;
+    border-bottom:1px solid var(--brass);
+
+}
+
+
+.decided .turn-head::before {
+
+    content:"";
+    position:absolute;
+    left:0;
+    top:6px;
+    bottom:14px;
+    width:3px;
+    border-left:1px solid var(--accent);
+    border-right:1px solid var(--accent);
+
+}
+
+
+.decided .turn-head .ptag {
+
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    padding:2px 10px;
+    border:1px solid var(--accent);
+    background:transparent;
+    color:var(--accent);
+    font-size:12px;
+
+}
+
+
+.decided .turn-head .ptag::before,
+.decided .turn-head .ptag::after {
+
+    content:"";
+    width:5px;
+    height:5px;
+    background:var(--accent);
+    transform:rotate(45deg);
+
+}
+
+
+.decided .turn-head h3 {
+
+    margin:10px 0 4px;
+    font-family:var(--serif);
+    font-size:30px;
+    font-weight:normal;
+    line-height:1.15;
+    letter-spacing:0;
+    text-transform:none;
+    color:var(--accent2);
+
+}
+
+
+.decided .turn-head h3 span {
+
+    font-style:italic;
+
+}
+
+
+.decided .turn-head p {
+
+    font-family:var(--display);
+    font-size:13px;
+    letter-spacing:0.06em;
+
+}
+
+
+@media (max-width:520px) {
+
+    .decided .turn-head h3 {
+
+        font-size:23px;
+
+    }
+
+}
+
+
+/* the score as a Deco dial: a half sunburst on ink in a double brass frame with stepped corners, a
+   needle at the score and a brass diamond at the typical player's 50, the number in the serif */
+.pdial {
+
+    position:relative;
+    padding:40px 18px 16px;
+    border:1px solid var(--brass);
+    outline:1px solid rgba(214, 184, 120, 0.18);
+    outline-offset:-6px;
+    background:
+        radial-gradient(120% 90% at 50% 100%, rgba(214, 184, 120, 0.10), transparent 60%),
+        var(--panel);
+    text-align:center;
+    clip-path:polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+
+}
+
+
+.pdial .ptag {
+
+    position:absolute;
+    top:10px;
+    left:16px;
+    padding:0;
+    background:transparent;
+    color:var(--accent);
+    white-space:nowrap;
+
+}
+
+
+.pdial .dial {
+
+    display:block;
+    width:100%;
+    max-width:250px;
+    margin:6px auto 0;
+    overflow:visible;
+
+}
+
+
+.pdial .rays line {
+
+    stroke:rgba(214, 184, 120, 0.13);
+    stroke-width:1;
+
+}
+
+
+.pdial .arc {
+
+    fill:none;
+    stroke-width:5;
+
+}
+
+
+.pdial .arc.down { stroke:rgba(238, 107, 91, 0.75); }
+.pdial .arc.mid { stroke:rgba(214, 184, 120, 0.5); }
+.pdial .arc.up { stroke:rgba(98, 211, 148, 0.75); }
+
+
+.pdial .ticks line {
+
+    stroke:var(--accent);
+    stroke-width:1;
+    opacity:0.55;
+
+}
+
+
+.pdial .ticks .md {
+
+    opacity:0.8;
+
+}
+
+
+.pdial .ticks .mj {
+
+    stroke-width:2;
+    opacity:1;
+
+}
+
+
+.pdial .typ {
+
+    fill:var(--accent);
+
+}
+
+
+.pdial .needle {
+
+    stroke:var(--accent2);
+    stroke-width:2.5;
+    stroke-linecap:round;
+
+}
+
+
+.pdial .hub {
+
+    fill:var(--panel);
+    stroke:var(--accent);
+    stroke-width:2;
+
+}
+
+
+.pdial .hub-in {
+
+    fill:var(--accent2);
+
+}
+
+
+.pdial text {
+
+    font-family:var(--display);
+    font-size:10px;
+    letter-spacing:0.08em;
+    text-anchor:middle;
+    fill:var(--dim);
+
+}
+
+
+.pdial .big {
+
+    margin-top:-2px;
+    font-family:var(--serif);
+    font-size:64px;
+    line-height:1;
+    color:var(--accent2);
+
+}
+
+
+.pdial .big small {
+
+    margin-left:6px;
+    font-family:var(--display);
+    font-size:18px;
+    color:var(--dim);
+
+}
+
+
+.pdial .verdict {
+
+    margin:4px 0 0;
+    font-family:var(--serif);
+    font-size:20px;
+    font-style:italic;
+    color:var(--text);
+
+}
+
+
+.pdial .big.up,
+.pdial .verdict.up {
+
+    color:var(--up);
+
+}
+
+
+.pdial .big.down,
+.pdial .verdict.down {
+
+    color:var(--down);
+
+}
+
+
+.pdial .foot {
+
+    margin:12px 0 0;
+    padding-top:10px;
+    border-top:1px solid var(--brass);
+    font-size:13px;
+    color:var(--dim);
+
+}
+
+
+/* callouts in the Deco look: a round medallion in a double brass ring instead of a filled square,
+   the label as coloured small capitals after a short rule instead of a filled tag, a double rule
+   down the left edge in the callout's colour, and the bar's typical mark as a brass diamond */
+.pcall {
+
+    --tone:var(--accent);
+    position:relative;
+    border-color:var(--brass);
+    border-left:3px double var(--tone);
+
+}
+
+
+.pcall.good { --tone:var(--up); }
+.pcall.bad { --tone:var(--down); }
+
+
+.pcall .ico,
+.pcall.good .ico,
+.pcall.bad .ico {
+
+    width:46px;
+    height:46px;
+    border-radius:50%;
+    border:1px solid var(--accent);
+    box-shadow:0 0 0 3px var(--panel), 0 0 0 4px var(--brass);
+    background:radial-gradient(circle at 50% 35%, rgba(214, 184, 120, 0.16), transparent 70%), var(--panel2);
+    font:normal 22px/1 var(--serif);
+    color:var(--tone);
+
+}
+
+
+.pcall .ico img {
+
+    border-radius:50%;
+
+}
+
+
+.pcall .ptag,
+.pcall .ptag.good,
+.pcall .ptag.bad,
+.pcall .ptag.hero {
+
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    padding:0;
+    background:transparent;
+    color:var(--tone) !important;
+    font-size:12px;
+    letter-spacing:0.16em;
+
+}
+
+
+.pcall .ptag::before {
+
+    content:"";
+    width:16px;
+    border-top:1px solid var(--tone);
+
+}
+
+
+.pcall p {
+
+    margin:4px 0 9px;
+
+}
+
+
+.pcall .pbar {
+
+    height:3px;
+    background:
+        repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(214, 184, 120, 0.35) calc(10% - 1px) 10%),
+        var(--panel2);
+
+}
+
+
+.pcall .pbar i {
+
+    background:var(--tone);
+
+}
+
+
+.pcall .pbar b {
+
+    top:-4px;
+    width:7px;
+    height:7px;
+    margin-left:-3px;
+    background:var(--accent2);
+    transform:rotate(45deg);
 
 }

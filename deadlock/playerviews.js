@@ -1,9 +1,10 @@
 // The tabs of a player's page. Each takes the loaded and analysed player (see player.js) and
 // returns HTML. Every number sits next to what a typical player of the same hero does.
 import { esc, pct, num, short, mmss, day, href, img, itemImg, rankImg, rankName, tone, card, empty, sortTable, help, LANES } from "./ui.js";
-import { lanes, deathsAndSwings, economy, verdict, avg, isBrawl, heroBuild, BUILD_EVEN_S } from "./playerstats.js";
-import { recurring } from "./analysis.js";
-import { itemTimeAt } from "./core.js";
+import { lanes, deathsAndSwings, economy, verdict, avg, isBrawl, heroBuild, buildOrder, BUILD_EVEN_S } from "./playerstats.js";
+import { recurring, timing, LANE_BIG } from "./analysis.js";
+import { RANK_GROUPS, ORDER_ITEMS, itemTimeAt } from "./core.js";
+import { sameOrder } from "./matches.js";
 
 
 const r0 = (x) => (x == null || !isFinite(x) ? "–" : String(Math.round(x)));
@@ -17,23 +18,39 @@ const kda = (k, d, a) => ((k + a) / Math.max(1, d)).toFixed(2);
 
 // ------------------------------------------------------------ shared pieces
 
-// A 0 to 100 bar from red to green with the player's marker and the typical player at 50.
-function gauge(v, label = "typical") {
+// The card that leads each tab: the score on a Deco dial (a half sunburst from 0 to 100, the needle at
+// the score, a brass diamond at the typical player's 50), then the number and its verdict in the serif.
+// The arc is red below 45 and green from 55, the same lines as the numbers' colours.
+function dial(v) {
 
-    if(v == null)
-        return "";
-    return `<div class="gauge"><i style="left:${Math.max(0, Math.min(100, v)).toFixed(1)}%"></i><b></b></div>` +
-        `<div class="gauge-scale"><span>0</span><span>${esc(label)}</span><span>100</span></div>`;
+    const cx = 110, cy = 112, at = (x, r) => {
+
+        const a = Math.PI * (1 - Math.max(0, Math.min(100, x)) / 100);
+        return [(cx + r * Math.cos(a)).toFixed(1), (cy - r * Math.sin(a)).toFixed(1)];
+
+    };
+    const arc = (a, b, r) => `M${at(a, r).join(" ")}A${r} ${r} 0 0 1 ${at(b, r).join(" ")}`;
+    const rays = Array.from({ length: 17 }, (_, i) => (i + 1) * 100 / 18).map((x) => `<line x1="${at(x, 22).join('" y1="')}" x2="${at(x, 78).join('" y2="')}"/>`).join("");
+    const ticks = Array.from({ length: 21 }, (_, i) => i * 5).map((x) => `<line class="${x % 50 ? (x % 10 ? "mn" : "md") : "mj"}" x1="${at(x, 96).join('" y1="')}" x2="${at(x, x % 50 ? (x % 10 ? 100 : 103) : 107).join('" y2="')}"/>`).join("");
+    const [nx, ny] = at(v, 84), [tx, ty] = at(50, 114);
+    return `<svg class="dial" viewBox="0 0 220 128" role="img" aria-label="${r0(v)} of 100, typical 50">` +
+        `<g class="rays">${rays}</g>` +
+        `<path class="arc down" d="${arc(0, 45, 88)}"/><path class="arc mid" d="${arc(45, 55, 88)}"/><path class="arc up" d="${arc(55, 100, 88)}"/>` +
+        `<g class="ticks">${ticks}</g>` +
+        `<path class="typ" d="M${tx} ${(ty - 5).toFixed(1)}l4 5l-4 5l-4 -5z"/>` +
+        `<line class="needle" x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}"/><circle class="hub" cx="${cx}" cy="${cy}" r="7"/><circle class="hub-in" cx="${cx}" cy="${cy}" r="2.5"/>` +
+        `<text x="12" y="126">0</text><text class="typ-l" x="${cx}" y="${(ty - 9).toFixed(1)}">typical</text><text x="208" y="126">100</text></svg>`;
 
 }
 
 
-// The paper card that leads each tab: a big score, its verdict and the gauge.
 function scoreCard(title, score, foot = "") {
 
-    return `<section class="pscore"><span class="ptag">${esc(title)}</span>` +
+    if(score == null)
+        return `<section class="pdial"><span class="ptag">${esc(title)}</span><div class="big">–</div></section>`;
+    return `<section class="pdial"><span class="ptag">${esc(title)}</span>${dial(score)}` +
         `<div class="big ${grade(score)}">${r0(score)}<small>/ 100</small></div><p class="verdict ${grade(score)}">${esc(verdict(score))}</p>` +
-        gauge(score) + (foot ? `<p class="foot">${foot}</p>` : "") + `</section>`;
+        (foot ? `<p class="foot">${foot}</p>` : "") + `</section>`;
 
 }
 
@@ -127,8 +144,13 @@ function rankCard(P, hist) {
     const lo = Math.min(...pts, badge || 999) - 1, hi = Math.max(...pts, badge) + 1;
     const W = 300, H = 70;
     const X = (i) => (pts.length > 1 ? (i / (pts.length - 1)) * W : W / 2), Y = (v) => H - ((v - lo) / (hi - lo || 1)) * H;
+    // a rank moves in steps, so the line runs flat between games and climbs or drops at each one;
+    // the starting rank is a beaded brass rule, so the climb reads against where the range began
+    const step = pts.map((v, i) => (i ? `H${X(i).toFixed(1)}V${Y(v).toFixed(1)}` : `M${X(0).toFixed(1)},${Y(v).toFixed(1)}`)).join("");
+    const gem = (x, y, r) => `${x},${(y - r).toFixed(1)} ${(x + r).toFixed(1)},${y} ${x},${(y + r).toFixed(1)} ${(x - r).toFixed(1)},${y}`;
     const chart = pts.length > 1
-        ? `<svg class="prank" viewBox="0 -6 ${W} ${H + 12}"><path d="${pts.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("")}"/>${pts.map((v, i) => `<circle class="${ranked[i].match_result === ranked[i].player_team ? "w" : "l"}" cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3.5"><title>${esc(rankName(v))}</title></circle>`).join("")}</svg>`
+        ? `<svg class="prank" viewBox="-6 -6 ${W + 12} ${H + 12}"><line class="start" x1="0" x2="${W}" y1="${Y(pts[0]).toFixed(1)}" y2="${Y(pts[0]).toFixed(1)}"/><path d="${step}"/>` +
+            pts.map((v, i) => `<polygon class="${ranked[i].match_result === ranked[i].player_team ? "w" : "l"}" points="${gem(+X(i).toFixed(1), +Y(v).toFixed(1), 4)}"><title>${esc(rankName(v))}</title></polygon>`).join("") + `</svg>`
         : "";
     return card("Ranked",
         `<div class="prankhead">${rankImg(badge, "rank big")}<div><b>${esc(rankName(badge))}</b><small>${ranked.length ? `${wins}–${ranked.length - wins} in ${ranked.length} ranked games` : "no ranked games in range"}</small></div></div>` +
@@ -177,7 +199,7 @@ function heroForm(L, A, limit = 20) {
         `<div class="who"><a href="${href("hero/" + L.H(h.hero_id).slug)}">${esc(L.H(h.hero_id).name)}</a><small>${h.games} games · ${h.wins}–${h.games - h.wins}</small>` +
         `<span class="chips">${h.best ? `<em class="up">▲ ${esc(h.best.label)}</em>` : ""}${h.worst ? `<em class="down">▼ ${esc(h.worst.label)}</em>` : ""}</span></div>` +
         `<div class="sc ${grade(h.score)}"><b>${r0(h.score)}</b><small>${esc(verdict(h.score))}</small></div>` +
-        `<div class="spark-bars">${h.recent.slice().reverse().map(([s, w]) => `<i class="${w ? "w" : "l"}" style="height:${Math.max(6, s ?? 0).toFixed(0)}%"></i>`).join("")}</div>` +
+        `<div class="spark-bars"><s></s>${h.recent.slice().reverse().map(([s, w]) => `<i class="${w ? "w" : "l"}" style="height:${Math.max(6, s ?? 0).toFixed(0)}%"></i>`).join("")}</div>` +
         `<div class="pl">${h.place != null ? `<b>${dec(h.place)}</b><small>avg. place</small>` : ""}</div></div>`).join("")}</div>`);
 
 }
@@ -232,7 +254,7 @@ export async function heroesTab({ L, A, hist, rows }) {
 
         const ds = detail[s.hero_id] || [];
         const mine = summary(ds.map((g) => g.r));
-        return `<details class="hcard"${i === 0 ? " open" : ""}><summary>` +
+        return `<details class="phcard"${i === 0 ? " open" : ""}><summary>` +
             `<span class="pic">${img(L.H(s.hero_id).card || L.H(s.hero_id).icon, "")}<b>${pct(s.wins / s.games, 0)}</b></span>` +
             `<span class="who"><b>${esc(L.H(s.hero_id).name)}</b><small>${s.games} games · ${s.wins} W ${s.games - s.wins} L</small>${i === 0 ? '<em class="main">Main</em>' : ""}${s.ranked ? `<em class="rk">Ranked ${s.ranked}</em>` : ""}</span>` +
             `<span class="kda"><b><i class="k">${dec(s.k / s.games)}</i> / <i class="d">${dec(s.d / s.games)}</i> / <i class="a">${dec(s.a / s.games)}</i></b><small>K / D / A · ${kda(s.k, s.d, s.a)} KDA</small></span>` +
@@ -243,7 +265,7 @@ export async function heroesTab({ L, A, hist, rows }) {
             `</details>`;
 
     }).join("");
-    return `<div class="dl-cols"><div class="main"><div class="hcards">${rowsHtml}</div></div><aside>${poolCard(L, list, total)}</aside></div>`;
+    return `<div class="dl-cols"><div class="main"><div class="phcards">${rowsHtml}</div></div><aside>${poolCard(L, list, total)}</aside></div>`;
 
 }
 
@@ -416,12 +438,10 @@ export async function laningTab({ L, A }) {
 
 // ------------------------------------------------------------ analysis
 
-export async function analysisTab({ S, L, A, P, rows, id }) {
+export async function analysisTab({ ctx, S, L, A, P, rows, id }) {
 
-    const items = S.general.hero_items || {};
-    // big items against the game's own rank group (pros buy them minutes sooner than average), the rest against all ranks
-    const typicalTime = (hero, item, badge) => itemTimeAt(S.general, hero, item, badge) || items[hero]?.find((x) => x[0] === item)?.[3] || null;
-    const D = deathsAndSwings(A, typicalTime);
+    const D = deathsAndSwings(A);
+    const T = await itemTiming(ctx, S, rows);
     const lever = D.lever;
     const leverCard = lever
         ? `<section class="pscore lever"><span class="ptag">Your biggest lever</span><p class="kick">${esc(lever.group)}</p><h3>${esc(lever.low ? "Die less" : "More " + lever.label.toLowerCase())}</h3>` +
@@ -436,7 +456,7 @@ export async function analysisTab({ S, L, A, P, rows, id }) {
         tile("Souls lost to death", num(D.soulsLost), D.soulsLostShare != null ? `per game · ${pct(D.soulsLostShare, 0)} of your souls` : "per game"),
     ], [
         nm ? callout("bad", "Your nightmare", `${esc(L.H(nm.hero_id).name)}: ${nm.kills} kills on you in ${nm.games} games`, Math.min(100, (nm.kills / Math.max(1, D.deathCount)) * 300), img(L.H(nm.hero_id).icon, "")) : "",
-        D.itemDiff != null ? callout(D.itemDiff <= 0 ? "good" : "bad", "Item timing", `Items ${dec(Math.abs(D.itemDiff) / 60)} min ${D.itemDiff <= 0 ? "earlier" : "later"} than typical on the same hero and rank`, 50 - Math.max(-50, Math.min(50, D.itemDiff / 6)), D.itemDiff <= 0 ? "▲" : "▼") : "",
+        T ? callout(T.later >= ITEM_LEAN ? "good" : T.later <= 1 - ITEM_LEAN ? "bad" : "hero", "Item timing", `Core items sooner than ${pct(T.later, 0)} of players with the same build`, T.later * 100, T.later >= 0.5 ? "▲" : "▼") : "",
         callout("hero", "Deadliest stretch", deadliest(D), null, "⌚"),
     ]);
     return top + repeatCard(L, S, P, rows, id) + `<div class="dl-cols even">${deathTimes(D)}${killersCard(L, A)}</div>`;
@@ -444,14 +464,29 @@ export async function analysisTab({ S, L, A, P, rows, id }) {
 }
 
 
+const ITEM_LEAN = 0.6; // the callout turns green or red when the core items average sooner (or later) than 60% of the same build
+
+
+// Across the three most played heroes: on average, what share of players with the same build bought
+// each core big item later than the player's usual time ({ later, n }), or null with under 3 items known.
+async function itemTiming(ctx, S, rows) {
+
+    const by = {};
+    for(const r of rows)
+        (by[r.hero_id] ||= []).push(r);
+    const heroes = Object.keys(by).map(Number).filter((h) => by[h].length >= 3).sort((a, b) => by[b].length - by[a].length).slice(0, 3);
+    const sets = await Promise.all(heroes.map((h) => buildTimes(ctx, S, h, by[h])));
+    const later = sets.flatMap((x) => [...x.times.values()].filter((t) => t?.share != null).map((t) => 1 - t.share));
+    return later.length >= 3 ? { later: avg(later), n: later.length } : null;
+
+}
+
+
 // The match analysis run over the newest games with full lobby data: the mistakes that come back.
 const REPEAT = {
-    "picked": ["Picked off", "Farm the side of the map your team holds; leave enemy jungle when they go missing."],
-    "lost-fights": ["Died in lost fights", "Take fights with the numbers, items or an objective on your side; leave early when one turns."],
     "unspent": ["Died with an item's souls unspent", "Stop at a shop before a fight; unspent souls add no power."],
     "lane": ["Behind in lane at 9:00", "Last-hit and deny first; trade only when it costs the enemy a wave."],
     "farm": ["Farmed less than your team", "Push the wave, then clear the nearest camp before the next one arrives."],
-    "items": ["Big items late", "Buy on the way to the next fight, not after it."],
     "dead-objective": ["Dead when an objective fell", "Back off before the enemy's push reaches the objective."],
     "objdmg": ["Little damage on objectives", "Join your team's push after a won fight; farm a side lane only while it can't push."],
 };
@@ -573,7 +608,7 @@ function farmByHero(L, A) {
 
 // What the player buys on each hero and when, against players of the same hero at each game's
 // rank and against the pro build. The picked hero, else the three most played (3+ games).
-export async function buildsTab({ S, L, rows, heroPick }) {
+export async function buildsTab({ ctx, S, L, rows, heroPick }) {
 
     const by = {};
     for(const r of rows)
@@ -583,12 +618,42 @@ export async function buildsTab({ S, L, rows, heroPick }) {
         : Object.keys(by).map(Number).filter((h) => by[h].length >= 3).sort((a, b) => by[b].length - by[a].length).slice(0, 3);
     if(!heroes.length)
         return empty("Three or more games on a hero are needed to read a build.");
-    return heroes.map((h) => buildCard(S, L, h, by[h])).join("");
+    const sets = await Promise.all(heroes.map((h) => buildTimes(ctx, S, h, by[h])));
+    return sets.map((x) => buildCard(L, x)).join("");
 
 }
 
 
-// "1:20 sooner" / "on time" / "2:05 later" against a baseline, coloured.
+// A hero's build from the player's games on it (playerstats heroBuild), with each core big item's
+// same-order buy time (matches.js sameOrder): players of the hero at the rank most of these games were
+// in, who bought it after the same big items, their average and the share of them who had it by the
+// player's median buy. Street brawl buys run on another clock, so brawl games are left out when there
+// are three others, and a hero played mostly in brawl gets no baseline. Cached by ctx.live, so the
+// Builds and Analysis tabs share the lookups.
+async function buildTimes(ctx, S, hero, games) {
+
+    const G = S.general || {};
+    const all = G.groups?.all?.heroes?.find((x) => x.hero_id === hero);
+    const typical = G.hero_items?.[hero] || [];
+    const pro = S.pro?.cohorts?.pro?.builds?.[hero];
+    const normal = games.filter((r) => !isBrawl(r));
+    const brawl = normal.length < 3;
+    const list = brawl ? games : normal;
+    const B = heroBuild(list, {
+        assets: S.assets,
+        // hero_items lists items in 3% of the hero's games and up, so a missing one is under 3%
+        share: (id) => (all?.matches && typical.length ? (typical.find((x) => x[0] === id)?.[1] || 0) / all.matches : null),
+        proPath: pro?.path || [],
+    });
+    const O = brawl ? { buys: [], group: null } : buildOrder(B, list, { assets: S.assets, groups: RANK_GROUPS, bigCost: LANE_BIG, max: ORDER_ITEMS });
+    const got = O.group && O.buys.length ? await sameOrder(ctx, hero, O.buys, O.group, G, true) : [];
+    const times = new Map(O.buys.map((b, i) => [b.id, got[i] ? timing(b.t, got[i].usual, got[i].share) : null]));
+    return { hero, B, pro, times };
+
+}
+
+
+// "1:20 sooner" / "on time" / "2:05 later" against a baseline, coloured (the 4.8k spikes against pros).
 function gap(d) {
 
     if(d == null)
@@ -600,40 +665,61 @@ function gap(d) {
 }
 
 
-function buildCard(S, L, hero, games) {
+// Beside the player's median buy: how many same-build players bought later, coloured only when the
+// buy is sooner or later than three quarters of them (analysis.js timing); without that share, the
+// gap to their average, when it is big enough to mark.
+function buyFig(t) {
 
-    const G = S.general || {};
-    const all = G.groups?.all?.heroes?.find((x) => x.hero_id === hero);
-    const typical = G.hero_items?.[hero] || [];
-    const pro = S.pro?.cohorts?.pro?.builds?.[hero];
+    if(!t)
+        return "";
+    const cls = t.early ? " up" : t.late ? " down" : "";
+    if(t.share != null)
+        return `<small class="gap${cls}">${Math.round((1 - t.share) * 100)}% bought later</small>`;
+    return cls ? `<small class="gap${cls}">${mmss(Math.abs(t.off))} ${t.early ? "sooner" : "later"}</small>` : "";
+
+}
+
+
+function buildCard(L, { hero, B, pro, times }) {
+
     const proItem = (id) => pro?.items?.find((i) => i.item_id === id);
-    const B = heroBuild(games, {
-        assets: S.assets,
-        // big items at the game's rank group; cheaper ones (and unknown ranks) against all ranks
-        timeAt: (id, badge) => itemTimeAt(G, hero, id, badge) || typical.find((x) => x[0] === id)?.[3] || null,
-        // hero_items lists items in 3% of the hero's games and up, so a missing one is under 3%
-        share: (id) => (all?.matches && typical.length ? (typical.find((x) => x[0] === id)?.[1] || 0) / all.matches : null),
-        proPath: pro?.path || [],
-    });
     const name = L.H(hero).name;
     const title = `${img(L.H(hero).icon, "")} ${esc(name)} <small>${B.games} games · ${pct(B.wins / B.games, 0)} won</small>`;
     const more = `<a class="more" href="${href("hero/" + L.H(hero).slug)}">Pro build ›</a>`;
     if(!B.items.length)
         return card(title, empty(`No item comes back in a quarter of these ${name} games.`), more, "pbuild");
 
+    // every row on one time scale, so the gaps between items read as the build's rhythm
+    const proT = (id) => proItem(id)?.buy_s || null;
+    const end = Math.max(...B.items.map((i) => Math.max(i.time, times.get(i.item_id)?.usual || 0, proT(i.item_id) || 0))) + 60;
+    const at = (t) => ((Math.min(t, end) / end) * 100).toFixed(2);
+    const scale = [];
+    for(let t = 600; t < end - 120; t += 600)
+        scale.push(`<span${(t / 600) % 2 ? ' class="odd"' : ""} style="left:${at(t)}%">${mmss(t)}</span>`);
+    const line = (i, t) => {
+
+        const p = proT(i.item_id);
+        const span = t?.usual ? `<i class="ptl-span" style="left:${at(Math.min(i.time, t.usual))}%;width:${(at(Math.max(i.time, t.usual)) - at(Math.min(i.time, t.usual))).toFixed(2)}%"></i><i class="ptl-usual" style="left:${at(t.usual)}%"></i>` : "";
+        return `<div class="ptl-track">${span}${p ? `<i class="ptl-pro" style="left:${at(p)}%"></i>` : ""}<i class="ptl-gem" style="left:${at(i.time)}%"></i></div>`;
+
+    };
     const rowsHtml = B.items.map((i, n) => {
 
         const it = L.I(i.item_id);
         const p = proItem(i.item_id);
-        return `<tr class="slot-${esc(it.slot)}"><td class="no">${n + 1}</td>` +
+        const t = times.get(i.item_id);
+        const cls = [`slot-${esc(it.slot)}`, times.has(i.item_id) && "ptl-core", t?.early && "ptl-up", t?.late && "ptl-down"].filter(Boolean).join(" ");
+        return `<tr class="${cls}"><td class="no">${n + 1}</td>` +
             `<td class="it"><a href="${href("item/" + it.slug)}">${itemImg(it)}<span>${esc(it.name)}</span></a></td>` +
+            `<td class="tl">${line(i, t)}</td>` +
             `<td class="n">${i.games}<small>/${B.games}</small><small class="sub">${i.typicalShare == null ? "" : i.typicalShare > 0 ? `typical ${pct(i.typicalShare, 0)}` : "typical <3%"}</small></td>` +
-            `<td class="n"><b>${mmss(i.time)}</b>${gap(i.diff)}</td>` +
-            `<td class="n">${i.typical != null ? mmss(i.typical) : "–"}</td>` +
+            `<td class="n"><b>${mmss(i.time)}</b>${buyFig(t)}</td>` +
+            `<td class="n">${t?.usual ? mmss(t.usual) : "–"}</td>` +
             `<td class="n">${p ? mmss(p.buy_s) : "–"}</td></tr>`;
 
     }).join("");
-    const table = `<div class="dl-scroll"><table class="dl-tbl pbuild-tbl"><thead><tr><th></th><th>Item</th><th class="n">Games</th><th class="n">You</th><th class="n">Your rank ${help("builds")}</th><th class="n">Pros</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
+    const key = `<div class="ptl-key"><span><i class="ptl-gem"></i>You</span><span><i class="ptl-usual"></i>Same build</span><span><i class="ptl-pro"></i>Pros</span></div>`;
+    const table = key + `<div class="dl-scroll"><table class="dl-tbl pbuild-tbl"><thead><tr><th></th><th>Item</th><th class="tl"><div class="ptl-scale">${scale.join("")}</div></th><th class="n">Games</th><th class="n">You</th><th class="n">Same build ${help("builds")}</th><th class="n">Pros</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
 
     const SPIKES = [["weapon", "Weapon"], ["vitality", "Vitality"], ["spirit", "Spirit"]];
     const spikes = SPIKES.filter(([k]) => B.spikes[k] != null || pro?.spikes?.[k] != null).map(([k, label]) => {

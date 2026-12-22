@@ -25,7 +25,7 @@ const RESIST = {
     16: { TechResist: { value: "20", provided_property_type: "MODIFIER_VALUE_TECH_RESIST", usage_flags: ["ConditionallyApplied"] } },
     19: { TechResist: { value: "8", provided_property_type: "MODIFIER_VALUE_TECH_RESIST" } },
 };
-// the crowd control answers go by their shop names (analysis.js CC_ITEMS)
+// the crowd control answers by their shop names (Debuff Reducer, Dispel Magic, Unstoppable)
 const NAMED = { 45: "Debuff Reducer", 46: "Dispel Magic", 47: "Unstoppable" };
 const ITEMS = Array.from({ length: 60 }, (_, i) => ({
     id: 1000 + i, type: "upgrade", name: NAMED[i] || `Test Item ${i + 1}`, item_slot_type: ["weapon", "vitality", "spirit"][i % 3],
@@ -105,7 +105,11 @@ for(let i = 0; i < 520; i++) {
         const team = j < 6 ? "Team0" : "Team1";
         const badge = rnd() < 0.15 ? 116 : pick([105, 111, 113, 114, 115]);
         const acct = j === 0 ? DLNS[0] : rnd() < 0.05 ? pick(DLNS.slice(1)) : 10_000_000 + Math.floor(rnd() * 5000);
-        const buys = [...ITEMS].sort(() => rnd() - 0.5).slice(0, 9).map((it, k) => ({ item_id: it.id, game_time_s: 60 + k * 150, sold_time_s: k < 2 && rnd() < 0.5 ? 1200 : 0 }));
+        // the tested player (j 0) always buys two big items fourth and sixth, a core build for the Builds tab
+        const core = j === 0 ? [1002, 1003] : [];
+        const picks = [...ITEMS].sort(() => rnd() - 0.5).slice(0, 9).map((it) => it.id).filter((id) => !core.includes(id)).slice(0, 9 - core.length);
+        if(core.length) picks.splice(3, 0, core[0]), picks.splice(5, 0, core[1]);
+        const buys = picks.map((item_id, k) => ({ item_id, game_time_s: 60 + k * 150, sold_time_s: k < 2 && rnd() < 0.5 ? 1200 : 0 }));
         return {
             match_id: 110_000_000 + i, account_id: acct, team, hero_id: h.id, won: team === win, kills: Math.floor(rnd() * 15),
             deaths: Math.floor(rnd() * 10), assists: Math.floor(rnd() * 20), net_worth: 20000 + Math.floor(rnd() * 30000),
@@ -141,7 +145,7 @@ const NUM = { Normal: 1, StreetBrawl: 4, Unranked: 1, Ranked: 4 };
 function graphql({ query }) {
     const variables = parseArgs(query);
     // the player page: one player's detailed rows, then everyone in their newest lobbies
-    const full = (m, p, j) => ({ ...p, duration_s: m.duration_s, ...modesOf(m.match_id), player_slot: j + 1,
+    const full = (m, p, j) => ({ ...p, duration_s: m.duration_s, average_badge: m.average_badge, ...modesOf(m.match_id), player_slot: j + 1,
         max_player_damage: 15000 + ((p.hero_id * 977 + p.match_id) % 12000), max_player_damage_taken: 18000, max_boss_damage: 2000 + (p.match_id % 5000), max_player_healing: 2000,
         max_shots_hit: 900, max_shots_missed: 1100, max_hero_bullets_hit: 500, max_hero_bullets_hit_crit: 90, max_gold_neutral_creep: 6000, max_gold_lane_creep: 9000,
         max_gold_player: 7000, max_gold_boss: 2500, max_gold_treasure: 900, max_gold_death_loss: 2500, mvp_rank: p.match_id % 7 === 0 ? 1 : 3,
@@ -212,6 +216,9 @@ createServer(async (req, res) => {
                 avg_buy_time_s: 200 + (i.id % 40) * 60 - (Number(url.searchParams.get("min_average_badge")) >= 111 ? 180 : 0) })))
             : url.searchParams.get("bucket") === "game_time_min"
             ? ITEMS.flatMap((i) => Array.from({ length: 30 }, (_, m) => ({ item_id: i.id, bucket: m, wins: Math.floor((40 - m) * 10), losses: 0, matches: 600 })))
+            // with max_bought_at_s, only the buys by then (the buy-time fractions on the Souls tab): more the later it is
+            : url.searchParams.has("max_bought_at_s")
+            ? ITEMS.map((i) => ({ item_id: i.id, bucket: 0, wins: 500, losses: 500, matches: Math.round(2000 * Math.min(1, Math.max(0, (Number(url.searchParams.get("max_bought_at_s")) - 300) / 1800))), avg_buy_time_s: 600 }))
             : ITEMS.map((i) => ({ item_id: i.id, bucket: 0, wins: 2000, losses: 2000, matches: 2000 + Math.floor(rnd() * 4000), avg_buy_time_s: 600 + rnd() * 900 })));
         case "/v1/analytics/hero-counter-stats": return send(HEROES.flatMap((h) => HEROES.filter((e) => e.id !== h.id).map((e) => ({ hero_id: h.id, enemy_hero_id: e.id, wins: 300 + Math.floor(rnd() * 200), matches_played: 800 }))));
         case "/v1/analytics/hero-synergy-stats": return send(HEROES.flatMap((h) => HEROES.filter((e) => e.id > h.id).map((e) => ({ hero_id1: h.id, hero_id2: e.id, wins: 300 + Math.floor(rnd() * 200), matches_played: 800 }))));
@@ -242,7 +249,10 @@ createServer(async (req, res) => {
     if(md) {
         const m = MATCHES.find((x) => x.match_id === Number(md[1]));
         if(!m) { res.writeHead(404); return res.end("{}"); }
+        // as real metadata (Dec 21 sample): no average_badge, 0 in the team averages, and
+        // abandon_match_time_s 0 for everyone who stayed; the rank is in each player's player_rank_data
         return send({ match_info: { match_id: m.match_id, start_time: m.start_time, duration_s: m.duration_s, match_mode: 4, game_mode: 1, winning_team: m.winning_team === "Team1" ? 1 : 0,
+            average_badge_team0: 0, average_badge_team1: 0,
             objectives: [{ team: 1, team_objective_id: 3, destroyed_time_s: 700 }, { team: 0, team_objective_id: 4, destroyed_time_s: 1300 }], mid_boss: [{ team_killed: 1, team_claimed: 0, destroyed_time_s: 1500 }],
             // positions every 5 s: each team in a loose line on its own side, the last hero of each far out
             // the last hero's path starts 30 s late (deadlock-api: a path can start late), so the page must
@@ -264,14 +274,21 @@ createServer(async (req, res) => {
 
             }) },
             damage_matrix: damageMatrix(m),
-            players: m.players.map((p, j) => ({ account_id: p.account_id, player_slot: j + 1, team: p.team === "Team1" ? 1 : 0, hero_id: p.hero_id, assigned_lane: p.assigned_lane, kills: p.kills, deaths: p.deaths, assists: p.assists,
+            players: m.players.map((p, j) => ({ account_id: p.account_id, player_slot: j + 1, team: p.team === "Team1" ? 1 : 0, hero_id: p.hero_id, assigned_lane: p.assigned_lane, kills: p.kills, deaths: p.deaths, assists: p.assists, abandon_match_time_s: 0,
                 // the final net worth carries on the samples' pace to the end (the last sample is before it)
                 net_worth: Math.round((m.duration_s / 180) * (1000 + j * 40) * (1 + (p.won ? 0.05 : 0) * Math.max(0, m.duration_s / 180 - 4))), level: 20, last_hits: 200, denies: 10, player_rank_data: { initial_display_rank: p.player_rank_initial_display_rank },
+                // Valve's MVP picks (1 to 3 across the lobby, one on the losing side as in the real sample) and
+                // accolades as real metadata has them: tiers -1 (none) to 2, Valve's own order, an unknown id
+                mvp_rank: { 0: 1, 7: 2, 3: 3 }[j] ?? null,
+                accolades: [{ accolade_id: 24, accolade_stat_value: 22985 + j, accolade_threshold_achieved: j % 3 === 0 ? 2 : 0 }, { accolade_id: 1, accolade_stat_value: 12, accolade_threshold_achieved: 1 },
+                    { accolade_id: 99, accolade_stat_value: 5, accolade_threshold_achieved: 2 }, { accolade_id: 28, accolade_stat_value: 41, accolade_threshold_achieved: 0 },
+                    ...(j === 2 ? [{ accolade_id: 15, accolade_stat_value: 1, accolade_threshold_achieved: 0 }] : []), { accolade_id: 11, accolade_stat_value: 119, accolade_threshold_achieved: -1 }],
                 items: [...p.upgrades, { item_id: 5001, game_time_s: 30, sold_time_s: 0 }],
                 // deaths in waves every ~4 minutes, a few seconds apart across the lobby, so they group into fights
                 death_details: Array.from({ length: p.deaths }, (_, k) => ({ game_time_s: 200 + k * 240 + (j % 6) * 4, killer_player_slot: ((j + 6 + k) % 12) + 1, death_duration_s: Math.min(90, 8 + k * 9) })),
                 // the winners pull ahead from the 12th minute on, so the match has a turning point
-                stats: Array.from({ length: Math.floor(m.duration_s / 180) }, (_, k) => ({ time_stamp_s: (k + 1) * 180, net_worth: Math.round((k + 1) * (1000 + j * 40) * (1 + (p.won ? 0.05 : 0) * Math.max(0, k - 3))), kills: k, assists: k, creep_kills: k * 10, denies: k,
+                // the second hero's lane goes badly (about 45% fewer souls by 9:00), so the Mistakes tab has a cost to draw
+                stats: Array.from({ length: Math.floor(m.duration_s / 180) }, (_, k) => ({ time_stamp_s: (k + 1) * 180, net_worth: Math.round((k + 1) * (1000 + j * 40) * (1 + (p.won ? 0.05 : 0) * Math.max(0, k - 3)) * (j === 1 && k < 3 ? 0.55 : 1)), kills: k, assists: k, creep_kills: k * 10, possible_creeps: k * 14, denies: k,
                     deaths: Math.min(p.deaths, Math.max(0, Math.floor(((k + 1) * 180 - 200) / 240) + 1)),
                     player_damage: (k + 1) * (700 + j * 40), boss_damage: k * 200, player_healing: k * 50,
                     shots_hit: (k + 1) * 60, shots_missed: (k + 1) * (70 + j), hero_bullets_hit: (k + 1) * 30, hero_bullets_hit_crit: (k + 1) * (3 + (j % 4)), gold_lane_creep: k * 400, gold_neutral_creep: k * 300, gold_player: k * 200, gold_boss: k * 100, gold_treasure: 50,

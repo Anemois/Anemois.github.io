@@ -191,22 +191,22 @@ try {
     server = await serveSite(data);
     const base = `http://127.0.0.1:${server.address().port}/deadlock/index.html?api=${encodeURIComponent(`http://127.0.0.1:${mockPort}`)}&data=/__data/snapshot.json`;
     const pages = {
-        home: "#/", heroes: "#/heroes", "hero": "#/hero/test-hero-3", items: "#/items", item: "#/item/test-item-2", pro: "#/pro",
+        home: "#/", heroes: "#/heroes", "heroes-tiers": "#/heroes?view=grid", "hero": "#/hero/test-hero-3", items: "#/items", item: "#/item/test-item-2", pro: "#/pro",
         matches: "#/matches", match: `#/match/${matchId}`, "match-player": `#/match/${matchId}?p=${PLAYER}`,
         // the other tabs of the match page
-        "match-mistakes-tab": `#/match/${matchId}?tab=mistakes&p=${PLAYER}`, "match-time": `#/match/${matchId}?tab=time`, "match-deaths": `#/match/${matchId}?tab=deaths`,
+        "match-mistakes-tab": `#/match/${matchId}?tab=mistakes&p=${PLAYER}`, "match-time": `#/match/${matchId}?tab=time`, "match-time-late": {hash: `#/match/${matchId}?tab=time&tu=late`, shot: "section.timeuse"}, "match-deaths": `#/match/${matchId}?tab=deaths`,
         // the economy tab, with and without a player chosen (their line, lane opponents, buy times)
         "match-economy": `#/match/${matchId}?tab=souls`, "match-econ-player": `#/match/${matchId}?tab=souls&p=${PLAYER}`,
         // a scoreboard row opened: build order, souls by source and the score's stat bars
         "match-row": {hash: `#/match/${matchId}`, click: "tr.prow"},
-        // a mistakes row opened: the fake match 110000002 has a hero away from a fight their team lost
-        "match-mistakes": {hash: "#/match/110000002?tab=mistakes", click: "details.mist:has-text(\"Away from\") > summary"},
+        // a mistakes row opened: the first costed player of the fake match
+        "match-mistakes": {hash: `#/match/${matchId}?tab=mistakes`, click: "details.mist > summary"},
         // "What decided it" alone, to look at its notes at each width
         "match-decided": {hash: "#/match/110000002", shot: "section.decided"},
-        // what killed them, and a mistakes row with the resist check opened (its suggested items)
+        // the lanes card alone: per lane lead and tier 3 race, each hero's row
+        "match-lanes": {hash: `#/match/${matchId}?p=${PLAYER}`, shot: "section.lanes"},
+        // what killed them (guns, abilities, units) and how long each hero was held
         "match-killed": {hash: "#/match/110000002?tab=deaths", shot: "section.killedby"},
-        "match-resist": {hash: "#/match/110000002?tab=mistakes", click: "details.mist:has-text(\"resist against\") > summary"},
-        "match-cc": {hash: "#/match/110000002?tab=mistakes", click: "details.mist:has-text(\"Stunned or rooted\") > summary"},
         // the deaths map with a player picked and one stretch of the game chosen
         "match-map": {hash: `#/match/${matchId}?tab=deaths&p=${PLAYER}&dm=late`, shot: "section.deathmap"}, players: "#/players",
         player: `#/player/${PLAYER}`, "player-heroes": `#/player/${PLAYER}?tab=heroes`, "player-performance": `#/player/${PLAYER}?tab=performance`,
@@ -272,6 +272,21 @@ try {
             const wrapped = await tab.evaluate(() => [...document.querySelectorAll("#view nav.dl-tabs.ptabs")].filter((n) => new Set([...n.querySelectorAll("a")].map((a) => a.offsetTop)).size > 1).length);
             if(wrapped)
                 fail(`${name} @${width}: a tab row wraps onto a second line`);
+            // a card squeezed into a sliver of the column it stacks in (a class name shared with a
+            // fixed-width component elsewhere): blocks and column stacks give their children full width
+            const squeezed = await tab.evaluate(() => [...document.querySelectorAll("#view *")].filter((el) => {
+
+                const up = el.parentElement;
+                const ps = getComputedStyle(up);
+                const stack = ps.display === "block" || (ps.display === "flex" && ps.flexDirection === "column");
+                if(!stack || !["block", "flex", "grid"].includes(getComputedStyle(el).display) || el.children.length < 2 || (el.innerText ?? "").trim().length < 40)
+                    return false;
+                const room = up.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight);
+                return room > 300 && el.getBoundingClientRect().width < room * 0.4;
+
+            }).map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join(".")}`));
+            if(squeezed.length)
+                fail(`${name} @${width}: squeezed into a narrow strip: ${[...new Set(squeezed)].slice(0, 5).join(", ")}`);
             const faint = await tab.evaluate(faintText);
             if(faint.length)
                 fail(`${name} @${width}: text hard to read: ${faint.join("; ")}`);
