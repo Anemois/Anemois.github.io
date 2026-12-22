@@ -25,19 +25,20 @@ Plan, in order (each run takes the next open part, keeps the site working, and t
    real players' (some are "1" or "asdf": shown as saved); the game's default category names come as
    "#Citadel_HeroBuilds_EarlyGame" tokens and now read "Early game"; every listed item id is in the assets.
    Not yet seen in a real browser against the live API.
-2. Noir theme: a complete new look, replacing the Art Deco brass. Direction: black and smoke greys, one cold
-   accent (sodium-lamp amber or a muted red) used sparingly, high-contrast type (a condensed grotesk for labels,
-   a typewriter/mono face for ids, numbers and "case file" metadata, a serif only for big titles), hard shadows
-   and venetian-blind light stripes as texture, cards as case files (paper-tab headers, stamped tags like
-   "WON"/"LOST", red-string connector lines in data visuals), film grain kept subtle so text stays readable.
-   Do it as one CSS theme pass (variables first: --bg, --panel, --accent...; then components), whole site at
-   390-1440 with browser.mjs, team colours and item slot colours kept distinguishable. Don't half-ship: build it
-   behind a body class until every page passes, then switch.
-   Prep done Dec 22 09:46: every brass tint is now `rgba(var(--accent-rgb), a)` (`--accent-rgb` next to
-   `--accent`), so a theme changes them by variables; screenshots before/after identical. Still hard-coded: about
-   140 hex colours (warm panels such as #1b1712, #1b1006, #24201a, #4c443a; reds; greens) to move into
-   variables first, then the Noir values. Compare screenshots before/after each step (PIL diff of
-   /tmp/deadlock-shots), as this run did.
+2. Noir theme: DONE first full pass (Dec 22 10:46 run), switched on for every page. Black and smoke greys
+   (every warm brown/ivory hex in deadlock.css turned into a cool grey of the same lightness by a script, so
+   contrast stayed as it was), silver structure (`--accent` #c9ccd1, tints through `--accent-rgb`), one stamp
+   red (`--stamp`) only on the open nav page, the brand's "stats" stamp, the section titles' redaction bar,
+   the turning point's stamp and bar. Type: `--serif` an old print serif (Baskerville, else Georgia) for titles,
+   `--mono` a typewriter (Courier) for card titles, the kicker lines, the sidebar's update line and the stamps.
+   Texture: `.dl-body::before` lamp light cut by blind slats (fixed, behind every panel), `::after` a 5% film
+   grain over the page (an inline SVG noise). Cards: hard 6 px shadow, dashed rule under a typed title; the
+   paper card is a cool ruled report sheet; the match header's "Victory" is a tilted stamp. The noir rules
+   sit together at the end of deadlock.css ("noir: the case-file finish"). Team, slot, tier and up/down
+   colours untouched. Still to do: the Deco leftovers drawn as silver now (diamonds on the souls bar, the
+   score dial's sunburst, tier plaques' double frames, callout medallions): restyle them as case-file pieces
+   when touching those cards; full-page screenshots show the fixed grain/blinds only in the first screen
+   (a Playwright full-page quirk, not the page).
 3. Strategy board tab (`#/board`): a top-down map (draw it from the match paths' walked ground, as the death map
    does, since there's no licensed map picture; or the wiki map if its licence allows), hero tokens to drag
    (pointer events, touch too), lanes/objectives drawn, arrows and markers, saved in the address or localStorage.
@@ -51,6 +52,22 @@ None from transcripts yet (YouTube refused again on Dec 22 08:46). Earlier hours
 Leads not covered (no transcript reachable): Deathy pwr2WGHEKMA (3 pillars of macro), YwWdz1h97xc (mid
 game), YHc-NMmPjHg (14 timers), 5O2xp1Rc9cU (early game), tsq0e24Cfi0 (9 things); Paz 2nnVJR_gCqM;
 Skill Capped ZX2YFNL06s0; Lomein saOEq3zRRMk (Shiv).
+
+## 2026-12-22, run at 10:46 UTC (thread)
+
+Network: YouTube still not reachable from here (not retried beyond the known block); no transcripts folder.
+Playwright's own Chromium download fails through the proxy; playwright-core + @sparticuz/chromium in /tmp/pw works.
+
+Done:
+- Main: the Noir theme (part 2 of the major update), whole site, switched on: see the plan above. Before and
+  after screenshots compared at 390 and 1440 (match, player, home, heroes tiers, hero, items).
+- browser.mjs: 32 pages x 4 widths pass; check and smoke pass.
+
+Next:
+1. Strategy board (part 3): `#/board` with a map drawn from walked ground (deathMapOf's cells), draggable hero
+   tokens, pen and arrows, saved in localStorage; then the match page timeline scrubber.
+2. Builds part 1 leftovers (player page Builds tab, Pro page, ability order).
+3. The Deco leftovers listed under part 2.
 
 ## 2026-12-22, run at 09:46 UTC (thread)
 

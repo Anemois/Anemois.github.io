@@ -52,7 +52,8 @@ or turns out wrong.
 13. (Dec 21) "i do think that the style is a bit "too much" like deadlock labs, i like how it looks,
    but its bordering on copy, I want you to take the style and stuff as insperation, and go crazy, i
    give you full creative freedom, i will only touch up on broken things". Since hour 20: an Art Deco
-   look of its own (brass, ivory, serif titles with a double rule and diamond).
+   look of its own (brass, ivory, serif titles with a double rule and diamond). Since Dec 22 (18:46 Taipei): the
+   noir look (black, smoke greys, silver, one stamp red, typewriter titles, blind-slat light, film grain).
 14. (Dec 22) "change the websites style and color scheme and feel entirely new as the next major update, kinda
    like Noir theme, cool detectivey feel", "a strategy board tab, where you can move charactes around a map",
    on the match page "a timeline when clicked will show each players position and map state, and you can also

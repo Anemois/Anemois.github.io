@@ -1,22 +1,26 @@
-/* Deadlock pages: an Art Deco look of their own, after the game's 1920s city. Ink-dark panels,
-   brass and ivory for structure (headings, links, rules, corner marks), high-contrast serif
-   headings over a double rule with a brass diamond, and a condensed face kept for labels, tabs
-   and numbers so dense rows stay narrow. Colours that carry meaning stay the game's own: the
-   shop's slots (weapon orange, vitality green, spirit purple) and the two teams (Hidden King
-   amber, Archmother blue). The site's topbar stays as it is on every page. */
+/* Deadlock pages: a noir look, the city after dark seen as a detective's case files. Near-black
+   rooms and smoke greys, paper-white type, hard light through venetian blinds, a fine film grain,
+   and one stamp red used sparingly (the open page, the case marks). Titles in an old print serif,
+   labels and card titles in a typewriter face, numbers in the condensed face so dense rows stay
+   narrow. The only colour that carries meaning is the data's: the shop's slots (weapon orange,
+   vitality green, spirit purple) and the two teams (Hidden King amber, Archmother blue), so it
+   stands out against the monochrome. The site's topbar stays as it is on every page. */
 
 .dl-body {
 
-    --bg:#09090b;
-    --panel:#111114;
-    --panel2:#17171b;
-    --line:#29282b;
-    --text:#ece6d8;
-    --dim:#9a948a;
-    --accent:#d6b878;
-    /* the accent as r, g, b, so tints of it follow a theme: rgba(var(--accent-rgb), 0.2) */
-    --accent-rgb:214, 184, 120;
-    --accent2:#f0e1ba;
+    --bg:#07080a;
+    --panel:#0e0f11;
+    --panel2:#16181b;
+    --line:#26292e;
+    --text:#e3e4e6;
+    --dim:#8e939b;
+    /* structure is silver on black; --accent-rgb lets tints follow: rgba(var(--accent-rgb), 0.2) */
+    --accent:#c9ccd1;
+    --accent-rgb:201, 204, 209;
+    --accent2:#f4f5f6;
+    /* the stamp: kept for a few marks only, so it still reads as a mark */
+    --stamp:#c8372d;
+    --stamp-rgb:200, 55, 45;
     --up:#62d394;
     --down:#ee6b5b;
     --t0:#e9a540;
@@ -25,15 +29,45 @@
     --vitality:#74c95c;
     --spirit:#b583ea;
     --display:"Oswald", "Bebas Neue", "Barlow Condensed", "Roboto Condensed", "Arial Narrow", Impact, sans-serif;
-    /* the headings' face: a Didone serif where the system has one, else Georgia */
-    --serif:"Didot", "Bodoni 72", "Bodoni MT", "Libre Bodoni", "Playfair Display", Georgia, "Times New Roman", serif;
-    --brass:rgba(var(--accent-rgb), 0.35);
+    /* titles: an old print serif */
+    --serif:"Baskerville", "Libre Baskerville", "Baskerville Old Face", "Big Caslon", Georgia, "Times New Roman", serif;
+    /* the typewriter: card titles, case marks, ids and dates */
+    --mono:"Courier Prime", "American Typewriter", "Courier New", Courier, "Nimbus Mono PS", "Liberation Mono", monospace;
+    --brass:rgba(var(--accent-rgb), 0.28);
 
-    background:
-        radial-gradient(1200px 500px at 70% -10%, rgba(var(--accent-rgb), 0.10), transparent 70%),
-        var(--bg);
-
+    background:var(--bg);
     color:var(--text);
+
+}
+
+
+/* the room's light: a lamp glow up right, cut into slats by blinds, behind every panel */
+.dl-body::before {
+
+    content:"";
+    position:fixed;
+    inset:0;
+    z-index:-1;
+    pointer-events:none;
+    background:
+        repeating-linear-gradient(-24deg, rgba(255, 255, 255, 0.045) 0 34px, transparent 34px 74px),
+        radial-gradient(900px 620px at 88% -6%, rgba(255, 255, 255, 0.07), transparent 72%);
+    -webkit-mask-image:radial-gradient(1100px 760px at 88% -6%, #000 20%, transparent 78%);
+    mask-image:radial-gradient(1100px 760px at 88% -6%, #000 20%, transparent 78%);
+
+}
+
+
+/* film grain over everything, faint enough to leave text alone */
+.dl-body::after {
+
+    content:"";
+    position:fixed;
+    inset:0;
+    z-index:50;
+    pointer-events:none;
+    opacity:0.05;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
 
 }
 
@@ -535,7 +569,7 @@ p.small {
     flex:1;
     min-width:0;
     padding:11px 14px;
-    background:#0e0d0b;
+    background:#0c0c0d;
     color:var(--text);
     border:1px solid var(--line);
     border-right:none;
@@ -556,7 +590,7 @@ p.small {
     padding:0 20px;
     border:none;
     background:var(--accent);
-    color:#1b1006;
+    color:#0c0d0f;
     font-family:var(--display);
     text-transform:uppercase;
     font-weight:700;
@@ -612,7 +646,7 @@ p.small {
 .dl-tabs a.on {
 
     background:var(--accent);
-    color:#1b1006 !important;
+    color:#0c0d0f !important;
 
 }
 
@@ -922,7 +956,7 @@ h4 .help {
     margin:6px 0;
     padding-left:18px;
     line-height:1.5;
-    color:#d5ccbd;
+    color:#c5c8cd;
 
 }
 
@@ -1090,7 +1124,7 @@ h4 .help {
 
 .kda {
 
-    color:#cfc6b6;
+    color:#bec2c7;
 
 }
 
@@ -1117,7 +1151,7 @@ h4 .help {
     width:70px;
     height:6px;
     margin-right:8px;
-    background:#25211b;
+    background:#1e2022;
     vertical-align:middle;
 
 }
@@ -1208,7 +1242,7 @@ h4 .help {
     line-height:0;
     padding:2px;
     border-radius:4px;
-    background:#221e18;
+    background:#1b1d1f;
     border-bottom:2px solid var(--line);
 
 }
@@ -1274,7 +1308,7 @@ h4 .help {
    own colour so the scale still reads at a glance. */
 .tier {
 
-    --tc:#9b8f80;
+    --tc:#868c95;
     display:inline-block;
     min-width:30px;
     padding:1px 7px 2px;
@@ -1284,9 +1318,9 @@ h4 .help {
     line-height:1.2;
     text-align:center;
     color:var(--tc);
-    background:linear-gradient(180deg, color-mix(in srgb, var(--tc) 24%, #0c0b0a), #0c0b0a 75%);
+    background:linear-gradient(180deg, color-mix(in srgb, var(--tc) 24%, #0a0b0c), #0a0b0c 75%);
     border:1px solid var(--tc);
-    box-shadow:inset 0 0 0 2px #0c0b0a, inset 0 0 0 3px color-mix(in srgb, var(--tc) 40%, transparent);
+    box-shadow:inset 0 0 0 2px #0a0b0c, inset 0 0 0 3px color-mix(in srgb, var(--tc) 40%, transparent);
 
 }
 
@@ -1321,7 +1355,7 @@ h4 .help {
 
 .tier-c {
 
-    --tc:#b3a796;
+    --tc:#9ea3ab;
 
 }
 
@@ -1389,7 +1423,7 @@ h1 .tier {
     display:flex;
     flex-direction:column;
     width:92px;
-    background:#0e0d0b;
+    background:#0c0c0d;
     border:1px solid var(--line);
     color:var(--text) !important;
     text-decoration:none !important;
@@ -1638,7 +1672,7 @@ h1 .tier {
 
     margin:8px 0 0;
     max-width:620px;
-    color:#d5ccbd;
+    color:#c5c8cd;
     line-height:1.45;
 
 }
@@ -1790,7 +1824,7 @@ h1 .tier {
 
     padding:1px 6px;
     background:var(--accent);
-    color:#1b1006;
+    color:#0c0d0f;
     font-family:Arial, sans-serif;
     font-weight:bold;
 
@@ -1863,7 +1897,7 @@ h1 .tier {
 
     padding:0 4px;
     background:var(--accent);
-    color:#1b1006;
+    color:#0c0d0f;
     font-style:normal;
     font-size:9px;
     font-weight:bold;
@@ -2042,7 +2076,7 @@ h4.sub {
     display:grid;
     place-items:center;
     height:26px;
-    background:#1f1b16;
+    background:#191a1c;
     font-size:12px;
     font-weight:bold;
 
@@ -2060,7 +2094,7 @@ h4.sub {
 .cell.up {
 
     background:var(--accent);
-    color:#1b1006;
+    color:#0c0d0f;
 
 }
 
@@ -2224,7 +2258,7 @@ aside .mlist small {
     padding:1px 7px;
     border:1px solid var(--line);
     border-radius:10px;
-    background:#221e18;
+    background:#1b1d1f;
     color:var(--dim);
     font-size:11px;
     vertical-align:middle;
@@ -2251,7 +2285,7 @@ button.tag:hover {
 
 .tag-lane {
 
-    color:#c9c09a;
+    color:#acb1b7;
 
 }
 
@@ -2259,7 +2293,7 @@ button.tag:hover {
 .tag-late {
 
     color:#f0c070;
-    border-color:#5a4520;
+    border-color:#393c41;
 
 }
 
@@ -2375,7 +2409,7 @@ button.tag:hover {
 
 .mrow:hover {
 
-    background:#24201a;
+    background:#1d1f21;
     border-left-color:var(--accent);
 
 }
@@ -3116,7 +3150,7 @@ svg.souls .rejuv.r1 {
 
 .pdetail td {
 
-    background:#100e0c;
+    background:#0d0e0f;
 
 }
 
@@ -3501,7 +3535,7 @@ img.art {
 
     border-radius:3px;
     object-fit:cover;
-    background:#e9dcc4;
+    background:#d4d6d9;
 
 }
 
@@ -3661,7 +3695,7 @@ img.art {
     display:inline-block;
     padding:3px 9px;
     background:var(--accent);
-    color:#1b1006;
+    color:#0c0d0f;
     font-family:var(--display);
     font-size:13px;
     letter-spacing:0.1em;
@@ -3690,7 +3724,7 @@ img.art {
 
     background:var(--accent);
     /* beats the hero-link colour (!important there), which puts light text on orange */
-    color:#1b1006 !important;
+    color:#0c0d0f !important;
 
 }
 
@@ -3908,7 +3942,7 @@ img.art {
 
 .tri .e {
 
-    background:#77706a;
+    background:#6a6f77;
 
 }
 
@@ -4221,7 +4255,7 @@ svg.prank polygon.l {
 
     width:100%;
     min-height:2px;
-    background:#77706a;
+    background:#6a6f77;
 
 }
 
@@ -4368,8 +4402,8 @@ svg.prank polygon.l {
     left:0;
     bottom:0;
     padding:1px 5px;
-    background:#e6dccb;
-    color:#1b1712;
+    background:#d6d8db;
+    color:#151618;
     font-size:12px;
 
 }
@@ -4513,7 +4547,7 @@ svg.prank polygon.l {
     right:0;
     bottom:50%;
     z-index:1;
-    border-top:1px dotted rgba(240, 225, 186, 0.75);
+    border-top:1px dotted rgba(226, 228, 232, 0.75);
     pointer-events:none;
 
 }
@@ -4665,7 +4699,7 @@ svg.prank polygon.l {
 .phcard .who em.main {
 
     background:var(--accent);
-    color:#1b1006;
+    color:#0c0d0f;
 
 }
 
@@ -4739,8 +4773,8 @@ svg.prank polygon.l {
 
     margin:14px;
     padding:16px 18px;
-    background:#e6dccb;
-    color:#1b1712;
+    background:#d6d8db;
+    color:#151618;
 
 }
 
@@ -4749,8 +4783,8 @@ svg.prank polygon.l {
 
     margin:0 0 12px;
     padding-bottom:8px;
-    border-bottom:2px solid #1b1712;
-    color:#1b1712;
+    border-bottom:2px solid #151618;
+    color:#151618;
 
 }
 
@@ -4768,7 +4802,7 @@ svg.prank polygon.l {
 
     display:block;
     font-size:13px;
-    color:#4c443a;
+    color:#3e4248;
 
 }
 
@@ -4786,7 +4820,7 @@ svg.prank polygon.l {
 
     font-family:ui-monospace, monospace;
     font-size:12px;
-    color:#4c443a;
+    color:#3e4248;
 
 }
 
@@ -5037,8 +5071,8 @@ svg.prank polygon.l {
 /* "where you're strong": the paper profile */
 .dl-card.paper {
 
-    background:#e6dccb;
-    color:#1b1712;
+    background:#d6d8db;
+    color:#151618;
 
 }
 
@@ -5046,14 +5080,14 @@ svg.prank polygon.l {
 .dl-card.paper > header {
 
     background:none;
-    border-bottom:1px solid #b8ab95;
+    border-bottom:1px solid #a0a5ad;
 
 }
 
 
 .dl-card.paper > header h3 {
 
-    color:#1b1712;
+    color:#151618;
 
 }
 
@@ -5061,7 +5095,7 @@ svg.prank polygon.l {
 .dl-card.paper h4 {
 
     margin:16px 0 6px;
-    color:#6f6556;
+    color:#5c6169;
     letter-spacing:0.14em;
     text-transform:uppercase;
     font-size:12px;
@@ -5072,7 +5106,7 @@ svg.prank polygon.l {
 .paper .legend {
 
     margin-left:auto;
-    color:#4c443a;
+    color:#3e4248;
     font-size:12px;
 
 }
@@ -5094,7 +5128,7 @@ svg.prank polygon.l {
     width:14px;
     height:4px;
     border-radius:0;
-    background:#1b1712;
+    background:#151618;
 
 }
 
@@ -5139,7 +5173,7 @@ div.prow .nm b {
 div.prow .nm small,
 div.prow .v small {
 
-    color:#4c443a;
+    color:#3e4248;
     font-size:12px;
 
 }
@@ -5165,7 +5199,7 @@ div.prow .v b {
 
     position:relative;
     height:8px;
-    background:#cfc3ae;
+    background:#babec3;
 
 }
 
@@ -5174,7 +5208,7 @@ div.prow .v b {
 
     position:absolute;
     inset:0 auto 0 0;
-    background:#8a7f6d;
+    background:#737a84;
 
 }
 
@@ -5215,7 +5249,7 @@ div.prow .v b {
     top:-5px;
     width:2px;
     height:18px;
-    background:#1b1712;
+    background:#151618;
 
 }
 
@@ -5227,7 +5261,7 @@ div.prow .v b {
     width:14px;
     height:14px;
     margin-left:-7px;
-    border:2px solid #e6dccb;
+    border:2px solid #d6d8db;
     border-radius:50%;
 
 }
@@ -5491,7 +5525,7 @@ div.prow .v b {
     gap:4px;
     padding:28px 16px;
     border:2px solid var(--accent2);
-    background:radial-gradient(circle, rgba(var(--accent-rgb), 0.16), transparent 70%), #0f0d0b;
+    background:radial-gradient(circle, rgba(var(--accent-rgb), 0.16), transparent 70%), #0c0d0e;
     text-align:center;
 
 }
@@ -7285,7 +7319,7 @@ ol.repeat p {
 
 .tu-dead {
 
-    background:repeating-linear-gradient(135deg, #4a4339 0 3px, #2b261f 3px 6px);
+    background:repeating-linear-gradient(135deg, #3d4146 0 3px, #222528 3px 6px);
 
 }
 
@@ -7694,28 +7728,28 @@ svg.dmap .bg {
 
 svg.dmap .g1 {
 
-    fill:#2a251e;
+    fill:#212427;
 
 }
 
 
 svg.dmap .g2 {
 
-    fill:#3a3328;
+    fill:#2e3034;
 
 }
 
 
 svg.dmap .g3 {
 
-    fill:#4d4434;
+    fill:#3c4045;
 
 }
 
 
 svg.dmap .g4 {
 
-    fill:#615541;
+    fill:#4b5057;
 
 }
 
@@ -7732,7 +7766,7 @@ svg.dmap .half {
 
 svg.dmap .base {
 
-    stroke:#0b0a09;
+    stroke:#090a0b;
     stroke-width:3;
 
 }
@@ -7754,7 +7788,7 @@ svg.dmap .base.b1 {
 
 svg.dmap .dd {
 
-    stroke:#0b0a09;
+    stroke:#090a0b;
     stroke-width:2.5;
     fill-opacity:0.85;
 
@@ -7832,7 +7866,7 @@ svg.dmap text {
     letter-spacing:0.06em;
     text-transform:uppercase;
     paint-order:stroke;
-    stroke:#0b0a09;
+    stroke:#090a0b;
     stroke-width:6px;
 
 }
@@ -8283,7 +8317,7 @@ svg.dmap text.dt {
 .ec-x {
 
     position:absolute;
-    color:#b3a079;
+    color:#8f959d;
     font-variant-numeric:tabular-nums;
     letter-spacing:0.04em;
     font-size:11px;
@@ -8860,7 +8894,7 @@ svg.dmap text.dt {
 
     top:100%;
     margin-top:6px;
-    color:#b3a079;
+    color:#8f959d;
     font-variant-numeric:tabular-nums;
     letter-spacing:0.04em;
     transform:translateX(-50%);
@@ -9224,7 +9258,7 @@ svg.dmap text.dt {
 .dl-tbl.score .mvp.m1 {
 
     background:linear-gradient(180deg, var(--accent2), var(--accent));
-    color:#14110b;
+    color:#0e0f11;
     box-shadow:0 0 0 2px var(--panel), 0 0 0 3px var(--brass);
 
 }
@@ -9906,5 +9940,205 @@ svg.dmap text.dt {
         height:34px;
 
     }
+
+}
+
+
+/* ------------------------------------------------------------ noir: the case-file finish
+   Kept together at the end so the look reads in one place: the stamp on the open page and the
+   brand, typewriter labels, titles in the print serif over a plain rule with a redaction bar,
+   cards as sheets with a hard shadow, the turning point and the winner stamped. */
+
+.dl-side .brand {
+
+    color:var(--accent2);
+
+}
+
+
+.dl-side .brand b {
+
+    font-size:26px;
+    letter-spacing:0.06em;
+
+}
+
+
+/* "stats" as an ink stamp, slightly askew */
+.dl-side .brand span {
+
+    display:inline-block;
+    margin-top:8px;
+    padding:3px 7px 2px;
+    border:2px solid var(--stamp);
+    color:var(--stamp);
+    font:700 12px/1 var(--mono);
+    letter-spacing:0.28em;
+    transform:rotate(-3deg);
+
+}
+
+
+.dl-side nav a.on {
+
+    border-left-color:var(--stamp);
+    background:linear-gradient(90deg, rgba(var(--accent-rgb), 0.12), transparent);
+
+}
+
+
+.dl-side nav a.on i {
+
+    color:var(--stamp);
+
+}
+
+
+.dl-side .fresh,
+.kicker,
+.dl-foot summary {
+
+    font-family:var(--mono);
+    letter-spacing:0.08em;
+
+}
+
+
+.dl-view h1,
+.dl-view .dl-h2 {
+
+    letter-spacing:0.02em;
+
+}
+
+
+.dl-view .dl-h2 {
+
+    color:var(--accent2);
+    border-bottom:1px solid var(--line);
+
+}
+
+
+/* a redaction bar where the Deco diamond was */
+.dl-view .dl-h2::before {
+
+    width:16px;
+    height:5px;
+    background:var(--stamp);
+    transform:none;
+
+}
+
+
+.dl-hero h1 {
+
+    color:var(--accent2);
+
+}
+
+
+/* each card a sheet from the file: a hard shadow, a typed title over a perforated line */
+.dl-card {
+
+    border-top-color:var(--line);
+    box-shadow:6px 6px 0 rgba(0, 0, 0, 0.55);
+
+}
+
+
+.dl-card > header {
+
+    background:none;
+    border-bottom:1px dashed var(--line);
+
+}
+
+
+.dl-card > header h3 {
+
+    font:700 15px/1.2 var(--mono);
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--accent2);
+
+}
+
+
+.dl-card.paper > header h3 {
+
+    color:#151618;
+
+}
+
+
+/* the paper sheet: a typed report, ruled faintly */
+.dl-card.paper {
+
+    background:
+        repeating-linear-gradient(180deg, transparent 0 27px, rgba(21, 22, 24, 0.06) 27px 28px),
+        #d9dadc;
+
+}
+
+
+@media (max-width:860px) {
+
+    .dl-side nav a.on {
+
+        border-bottom-color:var(--stamp);
+
+    }
+
+}
+
+
+/* the turning point: a red stamp, the bar on its left in the stamp's red */
+.decided .turn-head::before {
+
+    border-left:3px solid var(--stamp);
+    border-right:none;
+
+}
+
+
+.decided .turn-head .ptag {
+
+    border:2px solid var(--stamp);
+    color:var(--stamp);
+    font-family:var(--mono);
+    font-weight:700;
+    letter-spacing:0.18em;
+    transform:rotate(-2deg);
+
+}
+
+
+.decided .turn-head .ptag::before,
+.decided .turn-head .ptag::after {
+
+    display:none;
+
+}
+
+
+.decided .turn-head p {
+
+    font-family:var(--mono);
+    letter-spacing:0.02em;
+
+}
+
+
+/* the winner stamped on the match header */
+.board em {
+
+    display:inline-block;
+    margin-top:4px;
+    padding:3px 8px 2px;
+    border:2px solid currentColor;
+    font:700 13px/1 var(--mono);
+    letter-spacing:0.2em;
+    transform:rotate(-3deg);
 
 }
