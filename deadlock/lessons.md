@@ -36,6 +36,9 @@ history.md and one short rule here.
 - Nothing may overflow the screen at 390, 768, 1024 or 1440 px. Wide tables
   scroll inside `.dl-scroll`, and grid columns use `minmax(0, 1fr)`.
 - A row of tabs stays on one row.
+- A wide table on a phone keeps its name column pinned (sticky first
+  column); a table whose key number would sit past the edge becomes cards
+  under 560 px, each stat with its own `data-l` label.
 - A new match card goes into the tab it belongs to, not onto Overview by
   default. Look at the whole page before handing over.
 - A time in the match review links to the Board tab at that moment, with the

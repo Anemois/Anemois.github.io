@@ -225,3 +225,10 @@ build id (`/v1/analytics/hero-build-stats` for the games, `/v1/builds` for the b
 pros this site follows, only those that won more than they lost, ranked by the low end of the win rate's 95% range.
 Each shows its categories of items and its own skill order (`details.ability_order`). The Pro page lists its group's
 builds over every hero, or one hero's with `?hero=`. Each build names its author: the pros by the name this site knows them by, everyone else by their Steam name with their current rank badge. The builds' own descriptions stay out (the real ones are stream links and jokes).
+
+## Tables on phones (Dec 22, 22:47 UTC run)
+
+Found on the whole-site pass at 390 px: the match scoreboard's nine columns scrolled inside the card, and the score,
+the number a visitor opens the match for, sat past the right edge with only its first digit showing. Under 560 px
+it is now a card per player (stats with their own labels). The other wide tables (heroes, items, pro matches, a
+player's games) still scroll, but their name column stays pinned, so a row can be read at any scroll position.

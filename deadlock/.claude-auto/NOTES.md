@@ -101,7 +101,13 @@ of the hour on the top open item of the roadmap, then small fixes.
    ZX2YFNL06s0; Lomein saOEq3zRRMk.
 4. **Whole-site pass.** Walk every page at 390 and 1440 as a new visitor:
    does each page answer one question well, is anything duplicated, is the
-   first load fast enough. Fix the layout, not single cards.
+   first load fast enough. Fix the layout, not single cards. Dec 22 22:47
+   UTC, 390 px done for tables: the match scoreboard is a card per player
+   under 560 px (the score had sat past the edge), and every other wide
+   table pins its name column while the numbers scroll. Left: the 1440 pass
+   for duplicated cards (hero page left and right columns), the first load,
+   and the home column on phones (4,500 px tall; the line-up alone is 13
+   rows: try fewer mugs with a "whole line-up" sheet).
 5. **Noir leftovers: done** (Dec 22 17:05 UTC check). The `rotate(45deg)`
    left in `deadlock.css` are data markers (mistake gauge, timeline and build
    gems, builds gauge), kept on purpose; the Deco heading and turning-point
@@ -128,6 +134,19 @@ with typical-player metrics when that endpoint stops giving 504; Away
 
 Each entry: what the big piece was, what small fixes, what blocked, next.
 Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
+
+- **Dec 22 22:47 UTC.** Big piece: roadmap 4 at 390 px. A sweep of every
+  `.dl-scroll` at 390 (temporary print in browser.mjs) found tables wider
+  than the card on heroes, items, pro, player and match pages. Scoreboard:
+  a card per player under 560 px, each stat labelled by `data-l` (thead
+  hidden; the label is `::after` with `order:-1`, since `::before` is the
+  best-in-match star). Other tables: first column sticky, hero roles hidden
+  on phones; the player build table is left out (its first column is a row
+  number, and it is only 20 px too wide). smoke checks every stat cell has
+  a label; browser.mjs checks no scoreboard cell is past a phone's edge and
+  wide tables keep their first column, and its table-row check now skips
+  tables turned into cards. Next: roadmap 4's 1440 half and the phone home
+  column, or roadmap 0 (e).
 
 - **Dec 22 21:46 UTC.** Big piece: roadmap 0, a pro's file on the wall.
   Each of the six pros on the Pro meta sheet keeps a file (`proFile` in
@@ -177,13 +196,3 @@ Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
   `home-wall-cases-1440.png`) and checks the ladder, labels and Open cases.
   Then roadmap 2: deaths on the death map open the board at that moment.
   Next: roadmap 0 (e) on one page, or roadmap 1.
-
-- **Dec 22 17:46 UTC.** Big piece: roadmap 0 (a), the case wall behind
-  every page. Each page is one big sheet pinned on a patch of the board,
-  string off its pin to the view's corners, a "Case wall" pin back; it
-  grows out of the wall sheet it was opened through, and going back (pin
-  or browser back) starts zoomed into that sheet and pulls out to the
-  saved view (phones scroll the column to it; reduced motion skips both).
-  Small: the desktop side menu became tacks on a red string. Smoke checks
-  every page is a sheet with a way back; browser.mjs checks the hand-over.
-  Next: roadmap 0 (c), more live evidence on the wall.
