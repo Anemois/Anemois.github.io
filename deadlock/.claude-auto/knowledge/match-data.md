@@ -478,3 +478,38 @@ deaths: dead-objective 5.79, away 2.66, farm 1.65, unspent 1.37, lane 1.28, objd
 
 Open: away (2.66) is built on the same lost fights. Split it the same way (defending vs out) before trusting it.
 
+
+## Away from a fight, held at the team's lost fights (2026-12-22, run at 07:46 UTC)
+
+Away needs the team to lose a fight (two or more heroes down after 9:00, nothing traded), so its count of chances
+is the number of such fights the player's team lost, and losing teams lose more of them. The death count is the
+wrong control for it. `study.mjs` now prints a third odds column, "+fights": Mantel-Haenszel within strata of the
+player's deaths after 9:00 (0 to 7+) crossed with the team's lost fights (`A.short[team].lost`, 0 to 6+). Each away
+entry now carries `defending` (the winners took one of the team's objectives from 30 s before the fight to 60 s
+after) and `behind` (the team's souls gap at the fight's start, `behindAt`). A / B / pooled:
+
+| rule or sub-case | vs deaths A | B | +fights A | B | pooled +fights |
+| --- | --- | --- | --- | --- | --- |
+| away (all) | 2.48 | 2.86 | 0.55 | 0.82 | 0.67 |
+| behind, defending | 5.43 | 4.85 | 1.47 | 1.01 | |
+| behind, out on the map | 3.84 | 3.74 | 0.56 | 1.04 | |
+| not behind, out on the map | 1.25 | 1.11 | 0.49 | 0.64 | |
+| outnumbered (the old "Likely") | 2.66 | 2.87 | 0.60 | 0.85 | |
+| idle (out of combat) | 2.46 | 3.13 | 0.53 | 1.04 | |
+| on camps | 1.89 | 1.68 | 0.73 | 0.34 | |
+| on the way (late) | 1.71 | 3.45 | 0.35 | 0.76 | |
+| dead-objective | 5.32 | 6.59 | 3.54 | 3.57 | 3.28 |
+| farm | 1.55 | 1.69 | 2.53 | 1.54 | 2.11 |
+| unspent | 1.57 | 1.20 | 1.35 | 1.14 | 1.17 |
+| lane | 1.19 | 1.38 | 1.35 | 1.23 | 1.31 |
+| objdmg | 1.13 | 1.37 | 1.01 | 1.14 | 1.16 |
+
+Reading: once the team's lost fights are held equal, a player being away from them says nothing about the result
+(below 1 on both sets, no sub-case above 1.5 on both), and away from fights out on the map while the team was not
+behind, the case the advice ("farm within reach, arrive 30 s early") is about, marks winners more. The 2.66 was
+the team losing more fights. Acted on: "away" retired as a mistake; found entries stay in `P.awayFrom` (study.mjs:
+"away (unmarked)"); "What decided it" still counts heroes away from fights a team lost short (a fact). Every marked
+rule left stays above 1 on both sets in all three odds columns (objdmg only just: 1.01 on A).
+
+Caveat on the new column: fights lost is close to the result itself, so it is a hard control. It suits rules that
+need a lost fight to fire; for others (farm, lane) it is shown but is not the test they must pass.

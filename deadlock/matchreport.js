@@ -120,15 +120,6 @@ function factsOf(m, L) {
                 (m.farmTime != null && m.farmTimeMed != null ? ` From 10:00: farming ${pct(m.farmTime)} of your time alive (teammates' median ${pct(m.farmTimeMed)}), out of combat ${pct(m.outTime)}.` : "");
         case "unspent":
             return m.list.map((x) => `${mmss(x.t)}: ${short(x.souls)} unspent; next buy ${L.itemIcon(x.item)} at ${mmss(x.bought)}`).join("<br>");
-        case "away": {
-
-            const doing = { neutral: "on camps", npc: "on troopers or a structure", out: "out of combat" };
-            // the count on each side only when the winners' side could be placed at all
-            return m.list.map((x) => `${mmss(x.t)}: ${x.foe ? `${x.own} against ${x.foe}, ` : ""}lost ${x.lost} for ${x.killed}; you were ` +
-                `${x.start != null && x.came ? `${Math.round(x.start)} m away and got within ${Math.round(x.far)} m` : `${Math.round(x.far)} m or more away`}` +
-                `${x.doing ? `, ${doing[x.doing]}` : ""}`).join("<br>");
-
-        }
         case "objdmg":
             return `${short(m.mine)} objective damage a minute; your teammates' median ${short(m.mates)}${m.typical != null ? `, typical player ${short(m.typical)}` : ""}${m.pct != null ? ` (bottom ${Math.max(1, Math.round(m.pct))}%)` : ""}.`;
 
@@ -161,9 +152,27 @@ export function mistakesCard(A, L, nameOf, focus = null) {
     };
     // each team's costed total, the other team's beside it as the baseline
     const teamTotal = (t) => A.players.filter((P) => P.team === t).reduce((n, P) => n + (P.total || 0), 0);
-    const side = (t) => `<div class="team t${t}${A.won === t ? " won" : ""}"><h4><span>${esc(TEAMS[t])}${A.won === t ? " <em>Victory</em>" : ""}</span>` +
-        `<span class="mi-team${teamTotal(t) > teamTotal(1 - t) ? " more" : ""}">${teamTotal(t) ? souls(teamTotal(t)) : "–"}</span></h4>` +
-        A.players.filter((P) => P.team === t).sort((a, b) => b.total - a.total).map(row).join("") + `</div>`;
+    // players with nothing to show gather on one line under their team, as portraits on a brass rail,
+    // instead of a row each saying the same thing
+    const clean = (P) => !P.mistakes.length && P.gone == null;
+    const chip = (P) => {
+
+        const H = L.H(P.hero_id), name = nameOf(P);
+        const mine = focus && P.account_id === focus;
+        return `<span class="mcl-chip${mine ? " me" : ""}" title="${esc(name ? `${name}, ${H.name}` : H.name)}"><i class="mcl-face">${img(H.icon, H.name)}</i>` +
+            `<small>${esc(name || H.name)}</small></span>`;
+
+    };
+    const roll = (ps) => !ps.length ? "" : `<div class="mcl"><span class="mcl-k">No costly mistake<b>${ps.length}</b></span>` +
+        `<span class="mcl-list">${ps.map(chip).join("")}</span></div>`;
+    const side = (t) => {
+
+        const ps = A.players.filter((P) => P.team === t);
+        return `<div class="team t${t}${A.won === t ? " won" : ""}"><h4><span>${esc(TEAMS[t])}${A.won === t ? " <em>Victory</em>" : ""}</span>` +
+            `<span class="mi-team${teamTotal(t) > teamTotal(1 - t) ? " more" : ""}">${teamTotal(t) ? souls(teamTotal(t)) : "–"}</span></h4>` +
+            ps.filter((P) => !clean(P)).sort((a, b) => b.total - a.total).map(row).join("") + roll(ps.filter(clean)) + `</div>`;
+
+    };
     return card("Costliest mistakes", `<div class="mists">${side(0)}${side(1)}</div>`, help("mistakes"), "mistakes");
 
 }

@@ -6022,6 +6022,166 @@ svg.souls rect.turn {
 }
 
 
+/* the players with nothing to show: one line under the team, a label over a short brass rule and each
+   player as a portrait in a cut-corner frame with the name under it */
+.mcl {
+
+    display:grid;
+    grid-template-columns:auto minmax(0, 1fr);
+    align-items:start;
+    gap:14px;
+    padding:12px 2px 6px;
+    border-top:1px solid var(--line);
+
+}
+
+
+.mists h4 + .mcl {
+
+    border-top:0;
+
+}
+
+
+.mcl-k {
+
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    padding:4px 10px 0 0;
+    border-right:1px solid var(--brass);
+    color:var(--dim);
+    font-size:11px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    max-width:7.5em;
+
+}
+
+
+/* three classes, so the won team's colour rule for numbers (.t1.won b) doesn't reach it */
+.mists .team .mcl-k b {
+
+    color:var(--text);
+    font-family:var(--display);
+    font-size:22px;
+    font-weight:500;
+    letter-spacing:0;
+    line-height:1;
+
+}
+
+
+.mcl-list {
+
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px 12px;
+    min-width:0;
+
+}
+
+
+.mcl-chip {
+
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:4px;
+    width:68px;
+    min-width:0;
+
+}
+
+
+.mcl-face {
+
+    display:block;
+    width:40px;
+    height:40px;
+    padding:1px;
+    /* a brass hairline round a dark face, also when the portrait is missing */
+    background:linear-gradient(var(--panel2), var(--panel2)) content-box, var(--brass);
+    clip-path:polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+
+}
+
+
+.mcl-face img {
+
+    display:block;
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    background:var(--panel2);
+    clip-path:polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+
+}
+
+
+.mcl-chip small {
+
+    max-width:100%;
+    overflow:hidden;
+    color:var(--dim);
+    font-size:11px;
+    text-align:center;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+
+}
+
+
+/* phones: the label sits on one line above the portraits, so four fit across */
+@media (max-width:520px) {
+
+    .mcl {
+
+        grid-template-columns:minmax(0, 1fr);
+        gap:10px;
+
+    }
+
+    .mcl-k {
+
+        flex-direction:row;
+        align-items:baseline;
+        gap:8px;
+        max-width:none;
+        padding:0;
+        border-right:0;
+
+    }
+
+    .mists .team .mcl-k b {
+
+        font-size:18px;
+
+    }
+
+    .mcl-list {
+
+        gap:10px 8px;
+
+    }
+
+}
+
+
+.mcl-chip.me .mcl-face {
+
+    background:linear-gradient(var(--panel2), var(--panel2)) content-box, var(--accent);
+
+}
+
+
+.mcl-chip.me small {
+
+    color:var(--text);
+
+}
+
+
 .mist.me summary {
 
     padding-left:10px;

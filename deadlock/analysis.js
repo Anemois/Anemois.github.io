@@ -567,8 +567,10 @@ const traded = (f, objectives, team) => objectives.some((o) => o.by === team && 
 // f.size (sizeFights). Returns slot => list of {t, end, far, start, came, doing, own, foe, lost}. Needs
 // positions; combat_type only adds what the hero was doing. Deadlock Handbook mid game (2026-11-28):
 // group when there is something to take, arrive about 30 s early; a hero who farms all game and never
-// joins fights hurts the team.
-function awayOf(players, fights, objectives, at, combat) {
+// joins fights hurts the team. Each entry also says whether the enemy took one of the team's objectives
+// around the fight (defending: the fight came to the team) and how far behind the team was (behind, souls),
+// so the study script can tell fights the team chose from fights forced on it.
+function awayOf(players, fights, objectives, at, combat, lead = []) {
 
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) / UNITS_PER_M;
     const out = new Map();
@@ -580,6 +582,8 @@ function awayOf(players, fights, objectives, at, combat) {
         if(f.lost[lost] < 2 || traded(f, objectives, lost))
             continue;
         const own = f.size[lost], foe = f.size[f.winner];
+        const defending = objectives.some((o) => o.by === f.winner && o.t >= f.start - 30 && o.t <= f.end + 60);
+        const behind = behindAt(lead, f.start, lost) || 0;
         for(const p of players) {
 
             if(p.team !== lost || (p.gone != null && p.gone <= f.end) || f.list.some((d) => d.slot === p.player_slot || d.killer === p.player_slot) || deadIn(p, f.start - AWAY_BEFORE, f.end + 1))
@@ -607,7 +611,7 @@ function awayOf(players, fights, objectives, at, combat) {
             const from = at(p.player_slot, f.start), first = f.spots[0].at;
             const start = from ? dist(from, first) : null;
             const list = out.get(p.player_slot) || [];
-            list.push({ t: f.start, end: f.end, far, start, came: start != null && far < start * AWAY_CAME, doing, own, foe, lost: f.lost[lost], killed: f.lost[f.winner] });
+            list.push({ t: f.start, end: f.end, far, start, came: start != null && far < start * AWAY_CAME, doing, own, foe, lost: f.lost[lost], killed: f.lost[f.winner], defending, behind });
             out.set(p.player_slot, list);
 
         }
@@ -1205,7 +1209,7 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     const timeUse = at ? timeUseOf(mi.match_paths, players, dur) : null;
     if(at)
         sizeFights(players, fights, at);
-    const away = at && !brawl ? awayOf(players, fights, objectives, at, combatOf(tracks)) : new Map();
+    const away = at && !brawl ? awayOf(players, fights, objectives, at, combatOf(tracks), lead) : new Map();
     const short = at && !brawl ? shortFightsOf(fights, objectives, away) : null;
     const map = at ? deathMapOf(mi.match_paths, players, fights, objectives) : null;
     // which half of the map each placed death was on (the death map's line between the bases)
@@ -1488,31 +1492,14 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     // dropped, the unspent check and the Deaths tab; what was found stays in P.fightsLost for the study script.
     const fightsLost = kinds.fight.length ? { n: kinds.fight.length, cost: sum(kinds.fight), deaths: kinds.fight } : null;
 
-    // ---- away while the team lost a fight (positions needed). No soul cost: the fight's deaths are the
-    // teammates', and one more hero may not have saved it. Likely only when the team fought outnumbered and
-    // the heroes away from it would have evened the count, and this one wasn't busy with troopers or a
-    // structure (a wave about to take a structure is worth answering: Deadlock Handbook).
+    // ---- away while the team lost a fight (positions needed). Retired as a mistake (Dec 22): on two sets of
+    // 120 real ranked matches it marked losers 2.5 to 2.9 times as often as winners with the same deaths, but
+    // held at the same number of fights the team lost (each one a chance to be away) the odds fell to 0.55 and
+    // 0.82, and away from fights out on the map while not behind (the case the advice is about) marked winners
+    // more (0.49 / 0.64). It counted the team's lost fights, not where this hero stood. What was found stays
+    // in P.awayFrom for the study script; "What decided it" still counts heroes away from fights lost short.
     const gone = p.gone != null ? [] : away.get(p.player_slot) || [];
-    if(gone.length) {
-
-        const awayMates = (x) => players.filter((o) => o.team === p.team && (away.get(o.player_slot) || []).some((y) => y.t === x.t)).length;
-        const tipped = (x) => x.own < x.foe && x.own + awayMates(x) >= x.foe && x.doing !== "npc";
-        const came = gone.every((x) => x.came);
-        const said = [`Your team lost ${gone.length > 1 ? "these fights" : "this fight"} without you and took nothing for ${gone.length > 1 ? "them" : "it"}.`];
-        if(gone.some(tipped))
-            said.push("With you there it would have been an even fight.");
-        said.push(came
-            ? "You were on the way but arrived too late: start moving when a fight is likely (an objective about to spawn, the enemy grouped and missing), not when it starts."
-            : "When an objective is up or the enemy is grouped, farm within reach of your team and arrive about 30 s early; if you can't make it, call a retreat or take a structure elsewhere as a trade.");
-        if(gone.some((x) => x.doing === "npc"))
-            said.push("Answering a wave that was about to take your structure was right.");
-        out.push({
-            key: "away", cost: null, sure: gone.some(tipped) ? "likely" : "maybe", n: gone.length, list: gone,
-            title: gone.length > 1 ? `Away from ${gone.length} fights your team lost` : came ? "Late to a fight your team lost" : "Away from a fight your team lost",
-            better: said.join(" "),
-        });
-
-    }
+    const awayFrom = gone.length ? { n: gone.length, list: gone } : null;
 
     // ---- souls unspent at deaths that mattered: the player already held, for a minute or more, the
     // souls for the next item they went on to buy, and died without it (Wouks and Dignitas: spend as
@@ -1654,7 +1641,7 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     const total = out.reduce((n, m) => n + (m.cost || 0), 0);
     return {
         slot: p.player_slot, account_id: p.account_id, hero_id: p.hero_id, team: p.team, net_worth: p.net_worth || last.net_worth || 0,
-        deaths: p.deaths.length, dropped: lostTotal, farmWhileDead, mistakes: out, total, gone: p.gone, picks, fightsLost,
+        deaths: p.deaths.length, dropped: lostTotal, farmWhileDead, mistakes: out, total, gone: p.gone, picks, fightsLost, awayFrom,
     };
 
 }

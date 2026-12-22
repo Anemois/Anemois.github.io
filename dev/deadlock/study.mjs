@@ -13,6 +13,8 @@
 // whatever it checks. The "odds vs deaths" column is a Mantel-Haenszel odds ratio of being marked
 // for losers against winners, taken among players with the same number of deaths after 9:00
 // (0, 1, ... 7+). Near 1 means the rule says no more than the death count already does.
+// "+fights" holds the death count and the number of fights the player's team lost after the lane (two or
+// more heroes down) equal instead: the chances a rule about lost fights had to fire.
 // "odds vs deaths+state" holds the game's state at 15:00 equal too (the player's team behind by
 // STATE_GAP souls or more, within it, or ahead by it), since any rule about deaths while behind looks
 // strong when "behind" alone already marks the losing team. Several folders are read as one set.
@@ -93,13 +95,32 @@ const SUBCASES = {
         "not-behind-out": (d) => !d.behind && !d.defending,
         "not-behind-defending": (d) => !d.behind && d.defending,
     },
+    // away from a lost fight: whether the fight came to the team (the enemy took one of its objectives
+    // around it) or was out on the map, and whether the team was already behind; and what the hero did
+    away: {
+        "defending": (d) => d.defending,
+        "out": (d) => !d.defending,
+        "behind": (d) => d.behind > 0,
+        "not-behind": (d) => !d.behind,
+        "behind-defending": (d) => d.behind > 0 && d.defending,
+        "behind-out": (d) => d.behind > 0 && !d.defending,
+        "not-behind-out": (d) => !d.behind && !d.defending,
+        "not-behind-defending": (d) => !d.behind && d.defending,
+        "outnumbered": (d) => d.own < d.foe,
+        "farming": (d) => d.doing === "neutral",
+        "troopers": (d) => d.doing === "npc",
+        "idle": (d) => d.doing === "out",
+        "came": (d) => d.came,
+        "before-20": (d) => d.t < 1200,
+        "from-20": (d) => d.t >= 1200,
+    },
 };
 const keysOf = (m) => {
 
     const subs = split && SUBCASES[m.key];
     if(!subs)
         return [m.key];
-    return [m.key, ...Object.entries(subs).filter(([, f]) => (m.deaths || []).some(f)).map(([k]) => `${m.key}:${k}`)];
+    return [m.key, ...Object.entries(subs).filter(([, f]) => (m.deaths || m.list || []).some(f)).map(([k]) => `${m.key}:${k}`)];
 
 };
 // the first folder gives the snapshot and the typical players; every folder gives matches
@@ -127,7 +148,7 @@ const rule = (k) => rules.get(k) || rules.set(k, {won: 0, lost: 0, cost: [], sur
 let matches = 0, players = [0, 0], skipped = 0;
 const teamCost = []; // [winner's total, loser's total] of costed mistakes per match
 // per death-count stratum: players on each side, and per rule how many of them it marked
-const strata = new Map(), stateStrata = new Map();
+const strata = new Map(), stateStrata = new Map(), fightStrata = new Map();
 const stratum = (n, map = strata) => map.get(n) || map.set(n, {won: 0, lost: 0, marked: new Map()}).get(n);
 // the player's team at STATE_AT: -1 behind by STATE_GAP or more, 0 within it, 1 ahead (lead rows are team 0's lead)
 const stateOf = (lead, team) => {
@@ -183,17 +204,20 @@ for(const entry of entries) {
         const raw = mi.players.find((x) => x.player_slot === P.slot);
         const dn = Math.min(7, (raw?.death_details || []).filter((d) => d.game_time_s > 540).length);
         const st = stratum(dn), ss = stratum(`${dn}:${stateOf(A.lead || [[0, 0, 0]], P.team)}`, stateStrata);
-        st[won ? "won" : "lost"]++;
-        ss[won ? "won" : "lost"]++;
+        // the team's chances to be away: fights it lost after the lane with two or more heroes down
+        const fl = stratum(`${dn}:${Math.min(6, A.short?.[P.team]?.lost ?? 0)}`, fightStrata);
+        for(const x of [st, ss, fl])
+            x[won ? "won" : "lost"]++;
         // picks are no longer marked on the page, but still measured here, under "picked (unmarked)"
-        // lost fights likewise (retired Dec 22), under "lost-fights (unmarked)"
+        // lost fights and away likewise (retired Dec 22), under "lost-fights" and "away (unmarked)"
         const all = [...P.mistakes, ...(P.picks ? [{...P.picks, key: "picked", sure: "unmarked"}] : []),
-            ...(P.fightsLost ? [{...P.fightsLost, key: "lost-fights", sure: "unmarked"}] : [])];
+            ...(P.fightsLost ? [{...P.fightsLost, key: "lost-fights", sure: "unmarked"}] : []),
+            ...(P.awayFrom ? [{...P.awayFrom, key: "away", sure: "unmarked"}] : [])];
         for(const [key, m] of new Map(all.flatMap((m) => keysOf(m).map((k) => [k, m]))).entries()) {
 
             const r = rule(key);
             r[won ? "won" : "lost"]++;
-            for(const x of [st, ss]) {
+            for(const x of [st, ss, fl]) {
 
                 const c = x.marked.get(key) || x.marked.set(key, [0, 0]).get(key);
                 c[won ? 0 : 1]++;
@@ -236,7 +260,7 @@ const rows = [...rules].map(([key, r]) => {
         return bottom ? top / bottom : null;
 
     };
-    return {key, winners: w, losers: l, lift: w ? l / w : null, oddsVsDeaths: mh(strata), oddsVsState: mh(stateStrata), flagged: r.won + r.lost, medianCost: median(r.cost), sure: r.sure};
+    return {key, winners: w, losers: l, lift: w ? l / w : null, oddsVsDeaths: mh(strata), oddsVsState: mh(stateStrata), oddsVsFights: mh(fightStrata), flagged: r.won + r.lost, medianCost: median(r.cost), sure: r.sure};
 
 }).sort((a, b) => (b.lift ?? 99) - (a.lift ?? 99));
 const losersCostMore = teamCost.filter(([w, l]) => l > w).length;
@@ -249,9 +273,9 @@ else {
     const pct = (x) => `${Math.round(x * 100)}%`.padStart(4);
     console.log(`${matches} matches (${skipped} skipped), typical players for ${out.typical.join(", ") || "no rank group (farm and objective damage can't fire)"}`);
     const odds = (v, w) => (v == null ? "-" : v.toFixed(2)).padStart(w);
-    console.log("rule                    winners losers  lift  odds vs deaths  +state  median souls  how sure");
+    console.log("rule                    winners losers  lift  odds vs deaths  +state  +fights  median souls  how sure");
     for(const x of rows)
-        console.log(`${x.key.padEnd(23)} ${pct(x.winners)}   ${pct(x.losers)}  ${x.lift == null ? "  -  " : x.lift.toFixed(2).padStart(5)}  ${odds(x.oddsVsDeaths, 14)}  ${odds(x.oddsVsState, 6)}  ${String(x.medianCost == null ? "-" : Math.round(x.medianCost)).padStart(12)}  ${Object.entries(x.sure).map(([k, n]) => `${k} ${n}`).join(", ")}`);
+        console.log(`${x.key.padEnd(23)} ${pct(x.winners)}   ${pct(x.losers)}  ${x.lift == null ? "  -  " : x.lift.toFixed(2).padStart(5)}  ${odds(x.oddsVsDeaths, 14)}  ${odds(x.oddsVsState, 6)}  ${odds(x.oddsVsFights, 7)}  ${String(x.medianCost == null ? "-" : Math.round(x.medianCost)).padStart(12)}  ${Object.entries(x.sure).map(([k, n]) => `${k} ${n}`).join(", ")}`);
     console.log(`losing team's costed mistakes above the winner's in ${losersCostMore} of ${matches} matches`);
 
 }

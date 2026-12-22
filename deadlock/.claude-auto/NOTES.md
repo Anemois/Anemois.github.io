@@ -7,10 +7,36 @@ Rules and findings live in `knowledge/`; what Anemois asked for and the mistakes
 
 ## Videos and transcripts covered
 
-None from transcripts yet (YouTube refused again on Dec 22 06:47). Earlier hours worked from written guides (see `knowledge/sources.md`).
+None from transcripts yet (YouTube refused again on Dec 22 07:46). Earlier hours worked from written guides (see `knowledge/sources.md`).
 Leads not covered (no transcript reachable): Deathy pwr2WGHEKMA (3 pillars of macro), YwWdz1h97xc (mid
 game), YHc-NMmPjHg (14 timers), 5O2xp1Rc9cU (early game), tsq0e24Cfi0 (9 things); Paz 2nnVJR_gCqM;
 Skill Capped ZX2YFNL06s0; Lomein saOEq3zRRMk (Shiv).
+
+## 2026-12-22, run at 07:46 UTC (thread)
+
+Network: YouTube refused again; no transcripts folder. deadlock-api and statlocker.gg answer, deadlocklabs.gg
+403. Playwright via `/tmp/pw` (reinstalled).
+
+Done:
+- Main: "Away from a fight" retired (Next 1 of the last run). Away needs the team to lose fights, so the death
+  count was the wrong control. `study.mjs` gains a "+fights" odds column (deaths x the team's lost fights after
+  the lane) and away sub-cases; each away entry carries `defending` and `behind`. Away 0.55 / 0.82 (pooled 0.67);
+  not behind and out on the map 0.49 / 0.64 (winners marked more); no sub-case above 1.5 on both sets. Kept in
+  `P.awayFrom` for the study; "What decided it" still counts heroes away from fights lost short. Removed from
+  matchreport.js; popup `mistakes` says why; smoke checks it is found but never shown. Every marked rule left
+  stays above 1 on both sets in all three columns (objdmg barely). Table in knowledge/match-data.md; lessons row.
+- Design: the Mistakes tab no longer prints "No costly mistake found" on up to eleven rows. Players with nothing
+  to show sit on one line under their team: a "No costly mistake" label with the count over a brass rule, each
+  player as a portrait in a cut-corner brass frame with the name under it (the chosen player's frame in gold).
+  On phones the label goes above and four portraits fit across. Count kept out of the won team's colour rule.
+
+Next:
+1. The Mistakes tab is now mostly dead-objective, farm, lane, unspent, objdmg. Look for a choice-based rule that
+   holds on both sets in all three columns (e.g. farming far from the team while the enemy takes the Mid Boss,
+   time out of combat while alive after 20:00, Rejuvenator taken and not pushed), measured before it ships.
+2. objdmg is the weakest left (1.01 / 1.14 vs fights): look at its sub-cases.
+3. Lanes card: fraction instead of the average gap, if the Overview can afford the lookups.
+4. Research statlocker.gg; transcripts only if YouTube opens or files appear.
 
 ## 2026-12-22, run at 06:47 UTC (thread)
 

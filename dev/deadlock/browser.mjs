@@ -199,8 +199,8 @@ try {
         "match-economy": `#/match/${matchId}?tab=souls`, "match-econ-player": `#/match/${matchId}?tab=souls&p=${PLAYER}`,
         // a scoreboard row opened: build order, souls by source and the score's stat bars
         "match-row": {hash: `#/match/${matchId}`, click: "tr.prow"},
-        // a mistakes row opened: the fake match 110000002 has a hero away from a fight their team lost
-        "match-mistakes": {hash: "#/match/110000002?tab=mistakes", click: "details.mist:has-text(\"Away from\") > summary"},
+        // a mistakes row opened: the first costed player of the fake match
+        "match-mistakes": {hash: `#/match/${matchId}?tab=mistakes`, click: "details.mist > summary"},
         // "What decided it" alone, to look at its notes at each width
         "match-decided": {hash: "#/match/110000002", shot: "section.decided"},
         // the lanes card alone: per lane lead and tier 3 race, each hero's row
