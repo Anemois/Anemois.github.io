@@ -15,6 +15,10 @@
 // shatters into when it falls. releasePoint marks the hand, jaw, or leading
 // edge at release, in sprite widths from the standing position.
 
+// A heroine's Skill can interrupt the Frail part of Silence. Both versions
+// take the same place in the Archivist's cycle.
+const SILENCE = {block: 15, weak: 2, silence: true};
+
 export const FOES = {
 
     /* ---------------- Act 1: The Fable Stacks ---------------- */
@@ -181,8 +185,9 @@ export const FOES = {
         name: "Brass Colossus", hp: [112, 116], size: 1.25, elite: true,
         colour: "#8a6a3a",
         moves: {
-            charge: {name: "Build Pressure", block: 14},
+            charge: {name: "Build Pressure", block: 14, pressure: true},
             hammer: {name: "Steam Hammer", dmg: 28},
+            vented: {name: "Vented Hammer", dmg: 20},
             rivets: {name: "Rivet Rain", dmg: 6, times: 3}
         },
         ai: {first: "rivets", cycle: ["charge", "hammer", "rivets"]}
@@ -207,9 +212,10 @@ export const FOES = {
         name: "The Clockwork Archivist", hp: [260, 260], size: 1.5, boss: true,
         colour: "#3a2448",
         moves: {
-            index: {name: "Index", summon: ["page", "page"], block: 10},
+            index: {name: "Index", summon: ["page", "page"], block: 10, seal: 10},
             overdue: {name: "Overdue!", dmg: 22},
-            silence: {name: "Silence", weak: 2, frail: 2, block: 15},
+            silence: {...SILENCE, name: "Silence", frail: 2},
+            hush: {...SILENCE, name: "Broken Silence"},
             chapter: {name: "Chapter's End", dmg: 7, times: 3},
             revise: {name: "Revised Edition", str: 3, heal: 15}
         },
@@ -325,8 +331,9 @@ export const FOES = {
             blade: {name: "Lunar Blade", dmg: 10, times: 3},
             eclipse: {name: "Eclipse", vuln: 2, weak: 2, add: "dizzy", n: 3},
             barrier: {name: "Moonlit Barrier", block: 25, str: 2},
-            gather: {name: "Gather Moonlight", block: 10, str: 1},
+            gather: {name: "Gather Moonlight", block: 10, str: 1, reserve: "dim"},
             full: {name: "Full Moon", dmg: 38},
+            dim: {name: "Dimmed Moon", dmg: 30},
             wane: {name: "Crescent Fury", str: 3, heal: 20}
         },
         ai: {first: "eclipse", cycle: ["blade", "gather", "full", "barrier", "blade", "eclipse"], half: "wane"}

@@ -31,7 +31,7 @@ http://localhost:8787/health should say `game server ok`.
 `render.yaml` at the top of the repo tells Render how to run this folder.
 
 1. Sign up at https://render.com with your GitHub account.
-2. **New > Blueprint**, pick the `Anemois/site` repo, and confirm. Render
+2. **New > Blueprint**, pick the `Anemois/Anemois.github.io` repo, and confirm. Render
    reads `render.yaml` and creates `anemois-game-server` (free, Singapore).
 3. When it is live, copy its address (`https://anemois-game-server-xxxx.onrender.com`)
    and check that `/health` on it says `game server ok`.

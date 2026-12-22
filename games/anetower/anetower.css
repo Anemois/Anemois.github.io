@@ -623,7 +623,7 @@ button.at-card {
 }
 
 .at-plate .at-name {
-    max-width:13cqw;
+    max-width:min(100%, 13cqw);
     font-family:var(--serif);
     white-space:nowrap;
     overflow:hidden;
@@ -686,6 +686,22 @@ button.at-card {
     position:relative;
 }
 
+/* Summoned pages can share the stage with four other targets. */
+.at-foe .at-plate {
+    min-width:0;
+    max-width:100%;
+}
+
+.at-foe .at-bar-wrap, .at-foe .at-bar {
+    width:10cqw;
+    max-width:100%;
+}
+
+.at-foe .at-block {
+    left:-1.2cqw;
+    width:1.8cqw;
+}
+
 .at-statuses {
     display:flex;
     flex-wrap:wrap;
@@ -715,7 +731,8 @@ button.at-card {
 
 .at-intent {
     position:absolute;
-    bottom:100%;
+    /* Leave room below the top bar even for the tallest warden. */
+    bottom:min(100%, 27cqw);
     display:flex;
     align-items:center;
     gap:.2em;
@@ -726,6 +743,7 @@ button.at-card {
     background:rgba(12, 9, 16, 0.92);
     color:var(--ink);
     font-size:1.05em;
+    text-align:center;
     white-space:nowrap;
     box-shadow:0 .2cqw .8cqw rgba(0, 0, 0, 0.5);
     animation:at-bob 1.6s ease-in-out infinite;
@@ -735,6 +753,110 @@ button.at-card {
     border-color:rgba(224, 72, 94, 0.9);
     background:linear-gradient(180deg, rgba(60, 10, 20, 0.95), rgba(20, 4, 8, 0.95));
     color:#ffb0ba;
+}
+
+/* Adjacent Pages can both be dying from Poison. */
+.at-intent.poison {
+    max-width:100%;
+    white-space:normal;
+    line-height:1.08;
+}
+
+.at-intent.elite, .at-intent.index, .at-intent.silence, .at-intent:has(.at-followup) {
+    flex-direction:column;
+    gap:0;
+}
+
+.at-intent.index, .at-intent:has(.at-debuff, .at-buff) {
+    bottom:min(100%, 25.2cqw);
+}
+
+.at-buff {
+    color:#ffe3a6;
+    font-size:.86em;
+}
+
+.at-debuff {
+    color:#e4caff;
+    font-size:.86em;
+}
+
+.at-reprise, .at-cancelled {
+    margin:0 .15em;
+    color:var(--gold);
+    font-size:.86em;
+}
+
+.at-cancelled {
+    color:var(--teal);
+}
+
+.at-stop {
+    position:absolute;
+    translate:-50% -50%;
+    padding:.14em .5em;
+    border:.08cqw solid var(--teal);
+    border-radius:.2cqw;
+    background:rgba(6, 20, 24, .95);
+    color:var(--teal);
+    font-size:1.25cqw;
+    white-space:nowrap;
+    pointer-events:none;
+    animation:at-stop 1.6s ease-out forwards;
+}
+
+@keyframes at-stop {
+    0% { transform:translateY(.45cqw); }
+    8%, 78% { opacity:1; transform:none; }
+    100% { opacity:0; transform:translateY(-.5cqw); }
+}
+
+.at-strike {
+    position:absolute;
+    translate:-50% -50%;
+    display:grid;
+    place-content:center;
+    width:5cqw;
+    height:3.3cqw;
+    border:.08cqw solid #7fb0df;
+    border-radius:.25cqw;
+    background:linear-gradient(#182e46, #080c18);
+    box-shadow:0 .15cqw .5cqw rgba(0, 0, 0, .65);
+    color:#c0e6ff;
+    font-size:1.3cqw;
+    line-height:1.1;
+    text-align:center;
+    white-space:nowrap;
+    pointer-events:none;
+}
+
+.at-strike.done {
+    animation:at-volley 1.5s ease-out forwards;
+}
+
+@keyframes at-volley {
+    0%, 70% { opacity:1; }
+    100% { opacity:0; transform:translateY(-.5cqw); }
+}
+
+.at-strike.hurt {
+    border-color:#e0485e;
+    background:linear-gradient(#490f1b, #140408);
+    color:#ffb0ba;
+}
+
+.at-strike small {
+    font-size:.93cqw;
+}
+
+.at-strike strong {
+    position:absolute;
+    bottom:100%;
+    width:100%;
+    padding:.15em 0;
+    background:var(--gold);
+    color:var(--void);
+    font-size:1cqw;
 }
 
 @keyframes at-bob {
@@ -809,6 +931,116 @@ button.at-card {
     min-width:10cqw;
 }
 
+.at-hold {
+    position:absolute;
+    left:50%;
+    top:29%;
+    translate:-50% -50%;
+    width:19cqw;
+    padding:.45cqw;
+    background:linear-gradient(180deg, #402f21, #180f14);
+    letter-spacing:normal;
+}
+
+.at-hold small {
+    display:block;
+    color:var(--gold);
+    font:600 .95cqw/1.35 var(--face);
+    letter-spacing:normal;
+}
+
+.at-outlook, .at-option, .at-skill-outlook {
+    position:absolute;
+    /* Keep the aim arrow behind the forecast, even with the pointer over it. */
+    z-index:5;
+    padding:0 .45em;
+    box-shadow:inset 0 0 0 .08cqw var(--edge);
+    border-radius:.2cqw;
+    background:rgba(12, 9, 16, .95);
+    color:#ffb0ba;
+    font-size:1.05cqw;
+    font-variant-numeric:tabular-nums;
+    line-height:1.85cqw;
+    white-space:nowrap;
+    text-align:center;
+}
+
+.at-outlook {
+    right:1.6cqw;
+    top:78.6%;
+    width:10cqw;
+}
+
+.at-choice {
+    position:absolute;
+    z-index:5;
+    bottom:.3cqw;
+    max-width:100%;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:.12cqw;
+    pointer-events:none;
+}
+
+.at-option {
+    position:static;
+    max-width:100%;
+    padding:.2cqw .3cqw;
+    line-height:1.25;
+    white-space:pre-line;
+    text-wrap:balance;
+}
+
+/* Leave room for a two-line Lethal Poison intent above a crowded Page. */
+.at-choice.page:has(.cast:not([hidden])) {
+    bottom:calc(100% + 5cqw);
+    /* The labels now sit outside the Page's normal target area. */
+    pointer-events:auto;
+}
+
+.at-choice.page:has(.cast:not([hidden])) .at-option {
+    font-size:.95cqw;
+}
+
+.at-option.bloom {
+    color:#a9f3ce;
+    box-shadow:inset 0 0 0 .08cqw #62b58e;
+}
+
+.at-option.crash {
+    color:#c0e6ff;
+    box-shadow:inset 0 0 0 .08cqw #7fb0df;
+}
+
+.at-skill-label .crash {
+    white-space:nowrap;
+}
+
+.at-option.flash {
+    color:#ffe7a6;
+    box-shadow:inset 0 0 0 .08cqw var(--gold);
+}
+
+.at-skill-outlook {
+    position:static;
+    pointer-events:none;
+}
+
+.at-outlook.safe, .at-option.safe, .at-skill-outlook.safe {
+    color:var(--teal);
+}
+
+.at-option.safe.more-pages, .at-skill-outlook.safe.more-pages {
+    color:var(--gold);
+}
+
+.at-outlook.lethal, .at-option.lethal, .at-skill-outlook.lethal {
+    box-shadow:inset 0 0 0 .08cqw #ff7589;
+    background:#73162c;
+    color:white;
+}
+
 .at-speed {
     position:absolute;
     right:1.6cqw;
@@ -821,6 +1053,16 @@ button.at-card {
 .at-speed[aria-pressed="true"] {
     color:#fff0be;
     border-color:var(--gold);
+}
+
+@container (max-width:380px) {
+    .at-outlook {
+        top:79.2%;
+    }
+
+    .at-speed {
+        bottom:6.55cqw;
+    }
 }
 
 .at-end.done {
@@ -869,10 +1111,18 @@ button.at-card {
     color:var(--dim);
 }
 
-.at-skill-name {
+.at-skill-label {
     position:absolute;
     top:100%;
     margin-top:.4cqw;
+    display:grid;
+    justify-items:center;
+    gap:.3cqw;
+    pointer-events:none;
+}
+
+.at-skill-name {
+    pointer-events:auto;
     padding:.1em .6em;
     border:.06cqw solid var(--edge);
     border-radius:.15cqw;
@@ -943,6 +1193,40 @@ button.at-card {
     pointer-events:none;
 }
 
+/* Keep the badge off flying cards and out of the button's hit area. */
+.at-hand-card[data-uid] .at-card[data-flash]::before {
+    content:attr(data-flash);
+    position:absolute;
+    bottom:calc(100% + .2cqw);
+    left:.2cqw;
+    padding:.17cqw .44cqw;
+    border:.08cqw solid var(--gold);
+    border-radius:.22cqw;
+    background:linear-gradient(135deg, #4b1126, #130b18);
+    color:#ffe7a6;
+    font:700 .96cqw/1.3 var(--face);
+    font-variant-numeric:tabular-nums;
+    white-space:pre;
+    pointer-events:none;
+}
+
+/* Use the illustration space on the raised card so the Combo ring stays visible. */
+.at-hand-card[data-uid]:is(:hover, :focus-visible) .at-card[data-flash]::before {
+    content:attr(data-chain);
+    z-index:1;
+    inset:2.56cqw .78cqw auto;
+    height:5.65cqw;
+    display:grid;
+    place-content:center;
+    padding:0;
+    border:0;
+    background:rgba(20, 7, 19, .85);
+    font-size:.84cqw;
+    line-height:1.2;
+    white-space:pre-line;
+    color:var(--ink);
+}
+
 /* Keep the raised face clickable without letting a falling card take
    hover back from its neighbour. Undo the fan angle around the same pivot. */
 .at-hand-card:is(:hover, :focus-visible, .armed) {
@@ -974,6 +1258,20 @@ button.at-card {
 
 .at-hand-card.playable .at-card {
     box-shadow:0 0 0 .1cqw rgba(255, 220, 150, 0.9), 0 0 1.2cqw .2cqw rgba(224, 184, 98, 0.6);
+}
+
+.at-hand-card.held[data-uid] .at-card {
+    box-shadow:0 0 0 .18cqw var(--teal), 0 0 1.3cqw .2cqw #49877a;
+}
+
+.at-hand-card.held[data-uid] .at-card-art::before {
+    content:"Held";
+    float:left;
+    margin:.38cqw 0 0 -.1cqw;
+    padding:.1cqw .54cqw;
+    background:#103630;
+    color:var(--teal);
+    font:700 1.02cqw/1.3 var(--face);
 }
 
 .at-flight {
@@ -1100,10 +1398,44 @@ button.at-card {
     right:2.6cqw;
     top:5%;
     width:44cqw;
-    max-height:74%;
+    max-height:60%;
+    padding-block:1.25cqw;
     overflow:auto;
     scrollbar-width:thin;
     scrollbar-color:#4a3a2a transparent;
+}
+
+.at-difficulty {
+    position:absolute;
+    right:2.6cqw;
+    bottom:8.6cqw;
+    width:44cqw;
+    padding:1cqw 1.5cqw;
+}
+
+.at-difficulty .at-row {
+    flex-wrap:nowrap;
+    gap:.65cqw;
+}
+
+.at-difficulty .at-btn {
+    width:3.1cqw;
+    padding:.35em 0;
+}
+
+.at-difficulty .at-row span {
+    margin-left:auto;
+    font-size:.92em;
+}
+
+.at-difficulty b, .at-progress {
+    color:var(--gold);
+}
+
+.at-difficulty p {
+    margin:.55em 0 0;
+    min-height:2.6em;
+    font-weight:500;
 }
 
 .at-stars {

@@ -80,7 +80,7 @@ export function topBar(run, hp = run.hp){
         <div class="at-pockets">${pockets}</div>
         <div class="at-charms">${charms}</div>
         <span class="at-spacer"></span>
-        <span class="at-floor">${run.floor}F · ${esc(act.name)}</span>
+        <span class="at-floor">D${run.difficulty} · ${run.floor}F · ${esc(act.name)}</span>
         <button class="at-btn plain" data-top="map" data-tip="Look at the map (M)">Map</button>
         <button class="at-btn plain" data-top="deck" data-tip="Look at your deck (D)">Deck ${run.deck.length}</button>
         <button class="at-btn plain" data-top="menu" data-tip="Menu (Esc)">☰</button>`;
@@ -110,9 +110,8 @@ export function tips(stage, tip){
 
         }
 
-        tip.innerHTML = target.dataset.tip;
         tip.hidden = false;
-        place(target);
+        refresh(target);
 
     });
 
@@ -124,13 +123,20 @@ export function tips(stage, tip){
     });
 
 
-    function place(target){
+    function refresh(target){
+
+        if(target !== over || tip.hidden)
+            return;
+
+        tip.innerHTML = target.dataset.tip;
 
         const box = stage.getBoundingClientRect();
         const r = target.getBoundingClientRect();
         const w = tip.offsetWidth;
         const h = tip.offsetHeight;
-        let left = r.right - box.left + 8;
+        // The forecast can be wider than the skill ring.
+        const label = target.querySelector(".at-skill-label");
+        let left = Math.max(r.right, label?.getBoundingClientRect().right ?? 0) - box.left + 8;
         let top = r.top - box.top;
 
         if(left + w > box.width - 4)
@@ -150,7 +156,7 @@ export function tips(stage, tip){
 
     }
 
-    return {hide: () => { over = null; tip.hidden = true; }};
+    return {refresh, hide: () => { over = null; tip.hidden = true; }};
 
 }
 

@@ -1,6 +1,6 @@
 // A card keeps its button until it leaves the hand. The button owns the
 // resting hit area and the tooltip, while its child handles the animation.
-import {blocked, preview} from "./battle.js";
+import {blocked, iaidoOutlook, preview} from "./battle.js";
 import {cardDef, cardText} from "./cards.js";
 import {cardHTML} from "./ui.js";
 import {DW, DH} from "./scene.js";
@@ -24,10 +24,68 @@ function makeSlot(card, def, text){
 }
 
 
+function showFlash(button, result, crowded){
+
+    const face = button.firstElementChild;
+
+    if(!result){
+
+        if(!face.hasAttribute("data-flash"))
+            return;
+
+        delete face.dataset.flash;
+        delete face.dataset.chain;
+        button.removeAttribute("aria-description");
+        return;
+
+    }
+
+    const {combo, energy, focus, damage, won, next} = result;
+    const lines = [`${combo} Combo · ${energy} Energy left`];
+
+    if(focus)
+        lines.push(`Battle Focus +${focus} Energy`);
+    lines.push(won ? `Then Q · Win (${damage} HP)` : `Then Q · ${damage} HP damage`);
+    if(next){
+
+        const hits = next.times > 1 ? `×${next.times}` : "";
+        const extra = next.extra ? `+${next.extra}` : "";
+
+        lines.push(`Next · ${next.name} ${next.dmg}${hits}${extra}`);
+
+    }
+
+    const reserve = crowded ? "" : ` · ${energy} Energy left`;
+    face.dataset.flash = won ? "Q · Win" : `Q ${damage}${reserve}`;
+    face.dataset.chain = lines.join("\n");
+    button.setAttribute("aria-description", lines.join(". "));
+
+}
+
+
 export function createHand(root, flight, battle, syncAnimations){
 
     const slots = new Map();
     const find = uid => slots.get(uid)?.button;
+
+
+    // Cycling the hold shouldn't replay the deal or recalculate Iaido.
+    function markHeld(){
+
+        for(const card of battle.hand){
+
+            const button = find(card.uid);
+            const held = card.uid === battle.held;
+
+            if(button.classList.contains("held") === held)
+                continue;
+
+            button.classList.toggle("held", held);
+            button.setAttribute("aria-label", cardDef(card).name + (held ? ", held" : ""));
+
+        }
+
+    }
 
 
     function render(busy){
@@ -36,6 +94,8 @@ export function createHand(root, flight, battle, syncAnimations){
         const live = preview(battle);
         const step = Math.min(10.6, 64 / Math.max(1, cards.length));
         const present = new Set(cards.map(card => card.uid));
+        // Identical copies in the same hand have the same follow-up.
+        const flashes = battle.hero.id === "akane" ? new Map() : null;
 
         for(const [uid, slot] of slots){
 
@@ -75,6 +135,14 @@ export function createHand(root, flight, battle, syncAnimations){
             }
 
             const {button} = slot;
+            if(flashes){
+
+                if(!flashes.has(def))
+                    flashes.set(def, busy ? null : iaidoOutlook(battle, card));
+                showFlash(button, flashes.get(def), cards.length > 6);
+
+            }
+
             const offset = i - (cards.length - 1) / 2;
             button.style.setProperty("--x", offset * step + "cqw");
             button.style.setProperty("--y", offset ** 2 * .18 + "cqw");
@@ -83,6 +151,9 @@ export function createHand(root, flight, battle, syncAnimations){
             button.classList.toggle("short", Boolean(def.unplayable || def.cost > battle.hero.energy));
 
         });
+
+        if(battle.held !== null)
+            markHeld();
 
     }
 
@@ -114,6 +185,6 @@ export function createHand(root, flight, battle, syncAnimations){
     }
 
 
-    return {render, clear, find, fly};
+    return {render, clear, find, fly, markHeld};
 
 }
