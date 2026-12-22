@@ -14,8 +14,11 @@ export const WALL = { W: 1760, H: 1240 };
 const THREADS = [["meta", "tiers"], ["items", "pro"], ["pro", "matches"], ["matches", "board"], ["players", "tiers"], ["patches", "leaderboard"]];
 
 const MIN_S = 0.3;
-const VIEW_KEY = "dl-wall-view";
 const MAX_S = 1.6;
+// sessionStorage: where the wall was left, the sheet it was left through, and the page shown since
+const VIEW_KEY = "dl-wall-view";
+const DIVE_KEY = "dl-wall-dive";
+const PAGE_KEY = "dl-wall-page";
 
 
 // sheets: [{id, x, y, w, r (tilt in degrees), to (the tab it opens), title, body, paper (a light note)}]
@@ -36,7 +39,7 @@ export function caseWall(sheets) {
     }).join("");
 
     const sheet = (s) =>
-        `<section class="cw-sheet${s.paper ? " paper" : ""} cw-${s.id}"${s.to ? ` data-href="${esc(s.to)}"` : ""} style="--x:${s.x};--y:${s.y};--w:${s.w};--r:${s.r || 0}deg">` +
+        `<section class="cw-sheet${s.paper ? " paper" : ""} cw-${s.id}" data-id="${s.id}"${s.to ? ` data-href="${esc(s.to)}"` : ""} style="--x:${s.x};--y:${s.y};--w:${s.w};--r:${s.r || 0}deg">` +
         `<i class="cw-pin" aria-hidden="true"></i>` +
         (s.title ? `<header><h3><a href="${esc(s.to)}">${s.title}</a></h3>${s.tag ? `<span class="cw-tag">${s.tag}</span>` : ""}</header>` : "") +
         s.body + `</section>`;
@@ -64,7 +67,83 @@ export function mapSketch(w = 300) {
 }
 
 
+// Every other page of the tab is one big sheet pinned to the same board, string running off its pin
+// to the rest of the wall, and a pin back to it.
+export function pageSheet(html) {
+
+    return `<svg class="cw-page-strings" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">` +
+        `<path d="M50 10 Q22 3 0 0" vector-effect="non-scaling-stroke"/><path d="M50 10 Q80 4 100 1" vector-effect="non-scaling-stroke"/></svg>` +
+        `<article class="cw-page"><i class="cw-pin" aria-hidden="true"></i>` +
+        `<a class="cw-back" href="#/"><span aria-hidden="true">←</span>Case wall</a>${html}</article>`;
+
+}
+
+
+// the tab a sheet or a page belongs to: "#/heroes" and "hero/lash" -> "heroes"
+const navOf = (to) => String(to || "").replace(/^#\/?/, "").split(/[/?]/)[0];
+
+
+function stored(key) {
+
+    try {
+
+        return JSON.parse(sessionStorage.getItem(key) || "null");
+
+    }
+    catch {
+
+        return null;
+
+    }
+
+}
+
+
+function store(key, v) {
+
+    try {
+
+        if(v == null)
+            sessionStorage.removeItem(key);
+        else
+            sessionStorage.setItem(key, JSON.stringify(v));
+
+    }
+    catch {}
+
+}
+
+
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+
 // ------------------------------------------------------------ in the browser
+
+// A page just drawn (deadlock.js): remember it for the way back, and if the wall was left through a
+// sheet a moment ago, grow the page out of where that sheet ended up, so it reads as the same paper.
+export function mountPage(root, nav) {
+
+    const page = root.querySelector?.(".cw-page");
+    if(!page)
+        return;
+    store(PAGE_KEY, { nav });
+    const d = stored(DIVE_KEY);
+    store(DIVE_KEY, null);
+    if(!d || d.nav !== nav || Date.now() - d.t > 4000 || calm() || !d.rect)
+        return;
+    const r = page.getBoundingClientRect();
+    const k = d.rect.w / r.width;
+    page.style.transformOrigin = "0 0";
+    page.style.transform = `translate(${(d.rect.x - r.left).toFixed(1)}px, ${(d.rect.y - r.top).toFixed(1)}px) scale(${k.toFixed(4)})`;
+    page.style.opacity = "0.4";
+    page.getBoundingClientRect(); // start from there
+    page.classList.add("grow");
+    page.style.transform = "";
+    page.style.opacity = "";
+    setTimeout(() => page.classList.remove("grow"), 450);
+
+}
+
 
 export function mountCaseWall(root) {
 
@@ -327,7 +406,8 @@ export function mountCaseWall(root) {
         e.stopPropagation();
         save();
         clearTimeout(saving);
-        if(matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        store("dl-wall-last", sh.dataset.id);
+        if(calm()) {
 
             location.hash = to;
             return;
@@ -342,18 +422,18 @@ export function mountCaseWall(root) {
         sh.classList.add("chosen");
         world.classList.add("glide");
         world.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${s.toFixed(4)})`;
-        setTimeout(() => { location.hash = to; }, 330);
+        setTimeout(() => {
+
+            const b = sh.getBoundingClientRect();
+            store(DIVE_KEY, { nav: navOf(to), id: sh.dataset.id, t: Date.now(), rect: { x: b.left, y: b.top, w: b.width } });
+            location.hash = to;
+
+        }, 330);
 
     });
 
     narrow.addEventListener?.("change", () => fit(false));
-    let kept = null;
-    try {
-
-        kept = JSON.parse(sessionStorage.getItem(VIEW_KEY) || "null");
-
-    }
-    catch {}
+    const kept = stored(VIEW_KEY);
     if(kept && !narrow.matches && Math.abs(kept.w - box().width) < 40 && [kept.s, kept.x, kept.y].every(Number.isFinite)) {
 
         ({ s, x, y } = kept);
@@ -362,5 +442,40 @@ export function mountCaseWall(root) {
     }
     else
         fit(false);
+    comeBack();
+
+    // back from a page: start zoomed into that page's sheet and pull out to the wall (on a phone,
+    // scroll the column to it), so the page goes back to where it hangs
+    function comeBack() {
+
+        const from = stored(PAGE_KEY);
+        store(PAGE_KEY, null);
+        if(!from?.nav)
+            return;
+        const all = [...world.querySelectorAll(".cw-sheet[data-href]")].filter((el) => navOf(el.dataset.href) === from.nav);
+        const sh = all.find((el) => el.dataset.id === stored("dl-wall-last")) || all[0];
+        if(!sh || calm())
+            return;
+        if(narrow.matches) {
+
+            requestAnimationFrame(() => sh.scrollIntoView({ block: "center" }));
+            return;
+
+        }
+        const r = box();
+        const ns = Math.min(MAX_S * 1.5, Math.min(r.width / sh.offsetWidth, r.height / sh.offsetHeight) * 0.9);
+        const dx = r.width / 2 - (sh.offsetLeft + sh.offsetWidth / 2) * ns;
+        const dy = r.height / 2 - (sh.offsetTop + sh.offsetHeight / 2) * ns;
+        world.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${ns.toFixed(4)})`;
+        wall.classList.add("dive");
+        sh.classList.add("chosen");
+        world.getBoundingClientRect(); // start from there
+        world.classList.add("back");
+        wall.classList.remove("dive");
+        sh.classList.remove("chosen");
+        world.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${s.toFixed(4)})`;
+        setTimeout(() => world.classList.remove("back"), 600);
+
+    }
 
 }

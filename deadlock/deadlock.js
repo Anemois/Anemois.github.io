@@ -15,7 +15,7 @@ import { playersView, playerView } from "./player.js";
 import { leaderboardView } from "./leaderboard.js";
 import { patchesView } from "./patches.js";
 import { boardView, mountBoards } from "./board.js";
-import { mountCaseWall } from "./casewall.js";
+import { mountCaseWall, mountPage, pageSheet } from "./casewall.js";
 
 
 // [address pattern, sidebar entry, view]
@@ -65,11 +65,14 @@ export async function route(ctx, hash) {
     for(const [re, nav, view] of ROUTES) {
 
         const m = path.replace(/\/$/, "").match(re);
-        if(m)
-            return { nav, out: await view(ctx, m.map(decodeURIComponent), q) };
+        if(!m)
+            continue;
+        const out = await view(ctx, m.map(decodeURIComponent), q);
+        // the home is the case wall; every other page hangs on it as one big sheet
+        return { nav, out: typeof out === "string" && m[0] ? pageSheet(out) : out };
 
     }
-    return { nav: "", out: `<h1>Page not found</h1><p><a href="${href("")}">Back to the Deadlock home</a></p>` };
+    return { nav: "", out: pageSheet(`<h1>Page not found</h1>`) };
 
 }
 
@@ -122,6 +125,7 @@ function boot() {
         if(r.out?.redirect)
             return location.replace(r.out.redirect);
         $("view").innerHTML = r.out;
+        $("view").classList.toggle("on-wall", !!$("view").querySelector(".cw-page"));
         mountBoards($("view"));
         mountCaseWall($("view"));
         $("view").classList.remove("loading");
@@ -131,6 +135,8 @@ function boot() {
         document.title = (h1 ? h1.textContent.trim() + " - " : "") + "Deadlock - Anemois's Website";
         if(!same)
             window.scrollTo(0, 0);
+        if(!same)
+            mountPage($("view"), r.nav);
 
     }
 

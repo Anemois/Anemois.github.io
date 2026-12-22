@@ -159,6 +159,9 @@ try {
             fail(`${hash} has an instruction line`);
         if(/class="help"[^>]*>[^?<]/.test(html))
             fail(`${hash} has a help button with words instead of "?"`);
+        // every page but the home hangs on the case wall as one sheet, with a pin back to it
+        if(html && hash.replace(/^#\/?/, "") && !/^<svg class="cw-page-strings"[^]*<article class="cw-page"><i class="cw-pin"[^>]*><\/i><a class="cw-back" href="#\/">/.test(html))
+            fail(`${hash} is not a sheet on the case wall, or has no way back to it`);
         return {html, out: r.out, nav: r.nav};
 
     };
@@ -171,7 +174,7 @@ try {
     // the case wall: every tab of the side menu pinned as a sheet, each joined to the case file by string
     expect(/class="cw-wall"/.test(home) && /class="cw-sheet[^"]* cw-case"/.test(home), "home: no case wall or case file");
     for(const tab of ["heroes", "items", "pro", "matches", "board", "players", "leaderboard", "patches"])
-        expect(new RegExp(`class="cw-sheet[^"]*" data-href="#/${tab}"`).test(home), `home: no ${tab} sheet pinned to the case wall`);
+        expect(new RegExp(`class="cw-sheet[^"]*" data-id="[\\w-]+" data-href="#/${tab}"`).test(home), `home: no ${tab} sheet pinned to the case wall`);
     expect(count(home, /class="cw-sheet/g) - 1 <= count(home, /<path d="M[\d.]+ [\d.]+ Q/g), "home: a sheet hangs on the wall without a string");
     expect(/<svg class="cw-map"[^>]*><path class="g1"/.test(home), "home: the board sheet has no map sketch");
     expect(!/style="[^"]*NaN/.test(home), "home: a sheet's position is not a number");

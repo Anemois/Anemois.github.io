@@ -65,10 +65,26 @@ async function wallMoves(base) {
     await tab.waitForTimeout(700);
     if(await tab.evaluate(() => location.hash) !== "#/board")
         fail("case wall: the Strategy board sheet does not open the board");
+    // the page hangs on the wall as a sheet, grown out of the one it was opened from
+    await tab.waitForSelector(".dl-view.on-wall > .cw-page .cw-back", {timeout: 10000});
+    await tab.waitForTimeout(500);
+    if(JSON.stringify(await tab.evaluate(() => [sessionStorage.getItem("dl-wall-dive"), JSON.parse(sessionStorage.getItem("dl-wall-page") || "{}").nav])) !== '[null,"board"]')
+        fail("case wall: the page did not take over from the sheet it was opened through");
+    const pg = await tab.locator(".cw-page").boundingBox();
+    if(!pg || pg.width < 900)
+        fail("case wall: a page does not fill the view as one sheet");
     await tab.goBack();
     await tab.waitForSelector(".cw-wall[data-live]");
+    await tab.waitForTimeout(800); // the wall pulls back out of the sheet
     if(await tf() !== before)
         fail("case wall: coming back does not land on the view it was left at");
+    // and the pin on a page leads back to the wall
+    await tab.goto(base + "#/heroes");
+    await tab.waitForSelector(".cw-page .cw-back");
+    await tab.click(".cw-page .cw-back");
+    await tab.waitForSelector(".cw-wall[data-live]");
+    if(await tab.evaluate(() => location.hash) !== "#/")
+        fail("case wall: the pin on a page does not lead back to the wall");
     await tab.close();
 
 }
