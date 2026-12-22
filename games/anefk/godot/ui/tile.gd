@@ -25,6 +25,16 @@ func _init() -> void:
 		down = false)
 
 
+## On the shelf or out of sight. A hidden tile forgets the pointer.
+func put_out(on: bool) -> void:
+	visible = on
+	set_process(on)
+	if not on:
+		hover = false
+		down = false
+	pulse = 0.6
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		down = event.pressed

@@ -31,20 +31,21 @@ void fragment(){
 	float edge = smoothstep(0.055, 0.0, abs(d + 0.025));
 	float spine = exp(-y * y * 26.0);
 
-	vec3 col = mix(vec3(0.09, 0.17, 0.23), vec3(0.30, 0.40, 0.44), smoothstep(0.9, 0.0, y));
+	// dark velvet: what shines is its edge and its lights
+	vec3 col = mix(hue * 0.13, hue * 0.42, smoothstep(0.9, 0.0, y));
 	col *= 0.86 + 0.26 * sin(y * 7.0 - beat);
 	col += hue * spine * 0.22;
 	col = mix(col, mix(hue, vec3(1.0), 0.35), edge * 0.8);
 
 	// pale shoulders, and a chain of lights along each wing for every molt
 	float shoulder = smoothstep(0.17, 0.05, abs(length(vec2(x + 0.10, abs(p.y) - 0.26)) - 0.17));
-	col = mix(col, vec3(1.0, 0.96, 0.86), shoulder * 0.42 * step(x, 0.2));
+	col = mix(col, vec3(1.0, 0.96, 0.86), shoulder * 0.30 * step(x, 0.2));
 	for(float i = 0.0; i < min(molts + 1.0, 4.0); i++){
 
 		float line = front - 0.13 - i * 0.105;
 		float pearl = smoothstep(0.30, 0.12, length(vec2(fract(y * 10.0) - 0.5, (x - line) * 9.0)));
 		pearl *= smoothstep(0.10, 0.2, y) * smoothstep(0.92, 0.8, y) * step(back + 0.03, line);
-		col = mix(col, i < 0.5 ? vec3(1.0, 0.97, 0.88) : accent, pearl * (0.65 + 0.35 * sin(beat - y * 9.0)));
+		col = mix(col, i < 0.5 ? vec3(0.86, 0.95, 1.0) : accent, pearl * (0.65 + 0.35 * sin(beat - y * 9.0)));
 
 	}
 

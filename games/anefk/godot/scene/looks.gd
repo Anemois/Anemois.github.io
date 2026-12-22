@@ -1,5 +1,5 @@
 class_name Looks
-## How each species looks: its colours, size and how many are drawn at most (40 together).
+## How each species looks: its colours, size and how many are drawn at most.
 ## More than that make the drawn ones bigger instead.
 
 const SHADERS: Array[Shader] = [
@@ -8,14 +8,16 @@ const SHADERS: Array[Shader] = [
 	preload("res://scene/species/ribbon.gdshader"), preload("res://scene/species/ray.gdshader"),
 ]
 const HUES: Array[Color] = [
-	Color("ffc56e"), Color("ff8d78"), Color("a996ff"), Color("ef7fae"), Color("6fdcbb"), Color("f2e2ae"),
+	Color("ffc56e"), Color("ff8d78"), Color("a996ff"), Color("ef7fae"), Color("3df0c0"), Color("8f8bff"),
 ]
 const ACCENTS: Array[Color] = [
-	Color("ff9d6b"), Color("ffe08a"), Color("ff9fd0"), Color("ffc27a"), Color("f7f0a8"), Color("8fd8ff"),
+	Color("ff9d6b"), Color("ffe08a"), Color("ff9fd0"), Color("ffc27a"), Color("e8ff9a"), Color("ff8ade"),
 ]
-const MOST: Array[int] = [12, 8, 6, 5, 5, 4]
+const MOST: Array[int] = [16, 10, 9, 7, 7, 4]
 ## half the side of the square a body is drawn in; for the eel, half its strip's width
-const RADIUS: Array[float] = [21.0, 34.0, 46.0, 40.0, 17.0, 98.0]
+const RADIUS: Array[float] = [21.0, 34.0, 50.0, 46.0, 17.0, 94.0]
+## how much room each one keeps around itself
+const ROOM: Array[float] = [20.0, 32.0, 44.0, 46.0, 44.0, 112.0]
 
 
 static func shown(kind: int, count: int) -> int:

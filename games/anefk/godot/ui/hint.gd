@@ -4,6 +4,10 @@ extends Control
 
 var pool: Pool
 var world: World
+var shelf: Shelf
+## a wonder that was just bought for the first time, until it has been used (or some seconds have passed)
+var fresh := -1
+var fresh_for := 0.0
 var words := ""
 var shown := 0.0
 var time := 0.0
@@ -15,6 +19,11 @@ func _init(with: Pool, pond: World) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 
+func wonder(which: int) -> void:
+	fresh = which
+	fresh_for = 14.0 if which == 0 else 10.0
+
+
 func wanted() -> String:
 	if pool.catches == 0:
 		return "Hold on the water to gather light, let go to catch it"
@@ -24,6 +33,13 @@ func wanted() -> String:
 		return "Again! The more you catch in one go, the more each is worth"
 	if pool.moondrops == 0 and world.drops.all:
 		return "A moondrop washed in: touch it"
+	if fresh >= 0:
+		return ["Motes drift into the eddy: catch them all in its middle",
+			"The shoal gathers motes for you, even while you are away",
+			"Hold and sweep the lantern: it wakes plankton you can catch"][fresh]
+	for where: int in [1, 2]:
+		if pool.is_open(where) and pool.visited[where] == 0:
+			return ("The way down is open: dive into the glow, or press %d" if pool.place == where - 1 else "Another depth is open: press %d") % (where + 1)
 	if pool.molts.max() == 0:
 		for kind in 6:
 			if pool.molt_due(kind):
@@ -33,6 +49,9 @@ func wanted() -> String:
 
 func _process(delta: float) -> void:
 	time += delta
+	fresh_for -= delta
+	if fresh_for <= 0.0:
+		fresh = -1
 	var want := wanted()
 	if want != words:
 		shown = move_toward(shown, 0.0, delta * 3.0)
@@ -58,5 +77,5 @@ func _draw() -> void:
 		draw_arc(spot, wave, 0.0, TAU, 48, Color(Style.IVORY, sin(PI * t) * 0.75 * shown), 2.0, true)
 		draw_circle(spot, 7.0, Color(Style.IVORY, 0.7 * shown), true, -1.0, true)
 	elif pool.levels[0] == 0 and pool.light >= pool.price(0):
-		var tip := Vector2(maxf((size.x - 1210.0) * 0.5, 14.0) + 66.0, size.y - 152.0 + sin(time * 4.0) * 5.0)
+		var tip := Vector2(shelf.position.x + SpeciesTile.SIZE.x * 0.5, size.y - 152.0 + sin(time * 4.0) * 5.0)
 		draw_colored_polygon(PackedVector2Array([tip + Vector2(-13, -14), tip + Vector2(13, -14), tip]), Color(Style.IVORY, shown))

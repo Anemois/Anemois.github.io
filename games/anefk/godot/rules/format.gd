@@ -10,8 +10,11 @@ static func number(value: float) -> String:
 	if value < 0.0:
 		return "-" + number(-value)
 	if value < 1000.0:
-		if value < 10.0 and absf(value - roundf(value)) > 0.04:
-			return "%.1f" % value
+		var tenths := roundf(value * 10.0) / 10.0
+		if value < 10.0 and absf(tenths - roundf(tenths)) > 0.04:
+			return "%.1f" % tenths
+		if value < 10.0:
+			return str(int(roundf(tenths)))
 		return str(int(value + 0.0001))
 	var tier := int(floorf(log(value) / log(1000.0) + 1e-9))
 	var short := value / pow(1000.0, tier)
@@ -46,4 +49,4 @@ static func duration(seconds: float) -> String:
 static func depth(metres: float) -> String:
 	if metres < 1.0:
 		return "%d cm" % int(roundf(metres * 100.0))
-	return ("%.1f m" if metres < 10.0 else "%.0f m") % metres
+	return ("%.1f m" if metres < 9.95 and absf(metres - roundf(metres)) > 0.04 else "%.0f m") % metres

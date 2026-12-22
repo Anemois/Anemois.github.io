@@ -17,14 +17,19 @@ var drawn := -1.0
 
 
 func _init() -> void:
-	material = Textures.shaded(preload("res://scene/rock.gdshader"))
+	material = Textures.shaded(preload("res://scene/pool/rock.gdshader"))
 
 
-## Where the open water is at this stage; creatures and motes stay in it.
-static func water(size: Vector2, stage: float) -> Rect2:
-	var open := smoothstep(0.0, 3.6, stage)
-	var room := Vector2(size.x * lerpf(0.62, 0.90, open), (size.y - 90.0) * lerpf(0.72, 0.90, open))
+## Where the open water is when the floor has opened this far (0 to 1); creatures and motes stay in it.
+static func water(size: Vector2, open: float) -> Rect2:
+	var back := smoothstep(0.0, 1.0, open)
+	var room := Vector2(size.x * lerpf(0.62, 0.90, back), (size.y - 90.0) * lerpf(0.72, 0.90, back))
 	return Rect2(size * Vector2(0.5, 0.435) - room * 0.5, room)
+
+
+## The middle of the dark that opens in the floor, clear of the moon.
+static func hole(size: Vector2) -> Vector2:
+	return size * Vector2(0.40, 0.49)
 
 
 func fit(size: Vector2) -> void:
@@ -54,13 +59,13 @@ func fit(size: Vector2) -> void:
 			rocks.append(rock)
 
 
-func show_stage(stage: float) -> void:
-	drawn = stage
+func show_open(open: float) -> void:
+	drawn = open
 	queue_redraw()
 
 
 func _draw() -> void:
-	var back := smoothstep(0.0, 3.6, drawn)
+	var back := smoothstep(0.0, 1.0, drawn)
 	for i in rocks.size():
 		var rock := rocks[i]
 		# the inner stones go under one by one

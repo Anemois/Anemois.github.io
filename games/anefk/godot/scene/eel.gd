@@ -3,6 +3,7 @@ class_name Eel
 
 const JOINTS := 16
 const GAP := 11.0
+const MOST_BEND := 0.30
 
 static var order := PackedInt32Array()
 static var skin := PackedVector2Array()
@@ -28,9 +29,14 @@ static func start(at: Vector2, heading: float) -> PackedVector2Array:
 
 static func follow(chain: PackedVector2Array, head: Vector2, gap: float) -> void:
 	chain[0] = head
+	var before := 0.0
 	for i in range(1, chain.size()):
-		var back := chain[i] - chain[i - 1]
-		chain[i] = chain[i - 1] + back.normalized() * gap
+		var back := (chain[i] - chain[i - 1]).angle()
+		# never bends so sharply that its skin would fold
+		if i > 1:
+			back = before + clampf(angle_difference(before, back), -MOST_BEND, MOST_BEND)
+		chain[i] = chain[i - 1] + Vector2.from_angle(back) * gap
+		before = back
 
 
 static func paint(item: RID, chain: PackedVector2Array, wide: float, info: Color) -> void:

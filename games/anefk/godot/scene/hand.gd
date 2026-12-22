@@ -17,6 +17,8 @@ const PENTATONIC: Array[int] = [0, 2, 4, 7, 9]
 
 ## motes were caught together: how many
 signal caught(chain: int)
+## the lantern woke this many plankton in one sweep
+signal woke(sum: int)
 
 var pool: Pool
 var motes: Motes
@@ -31,6 +33,10 @@ var held_for := 0.0
 var next_ripple := 0.0
 var glow := 0.0
 var pops: Array[Pop] = []
+## the Dark's wonder: where the lantern last woke something, how many are ready to wake, and this sweep's sum
+var waked := Vector2.ZERO
+var ready_sparks := 0.0
+var swept := 0
 
 
 func _init() -> void:
@@ -41,6 +47,8 @@ func press(point: Vector2) -> void:
 	holding = true
 	at = point
 	held_for = 0.0
+	waked = at
+	swept = 0
 	next_ripple = 0.5
 	water.ripple(at, 0.8)
 	creatures.startle(at, 0.6)
@@ -51,13 +59,30 @@ func move(point: Vector2) -> void:
 	at = point
 
 
+## Moving the lantern through the dark leaves a trail of light, and wakes plankton that can be caught.
+func sweep() -> void:
+	if not holding or waked.distance_to(at) < 34.0:
+		return
+	var behind := waked.lerp(at, 0.4)
+	waked = at
+	fx.burst(behind, 5 if pool.wonders[2] == 1 else 9, motes.tint.lerp(Color("b79bff"), randf() * 0.8), 46.0, 9.0)
+	if ready_sparks < 1.0:
+		return
+	ready_sparks -= 1.0
+	swept += 1
+	motes.wake(behind + Vector2.from_angle(randf() * TAU) * 26.0)
+	sounds.pop(-12.0 + PENTATONIC[swept % 5], -17.0)
+	woke.emit(swept)
+
+
 func pull() -> float:
 	return pool.reach() * minf(1.0, 0.4 + held_for * 2.0) if holding else 0.0
 
 
-func release() -> void:
+## Returns how many were caught.
+func release() -> int:
 	if not holding:
-		return
+		return 0
 	holding = false
 	var places := PackedVector2Array()
 	for i in range(motes.places.size() - 1, -1, -1):
@@ -66,7 +91,7 @@ func release() -> void:
 			motes.remove(i)
 	var chain := places.size()
 	if chain == 0:
-		return
+		return 0
 	var worth := pool.mote_worth(chain)
 	# well above the flash, which would wash the words out
 	var above := Vector2(at.x, maxf(at.y - 78.0, 110.0))
@@ -88,10 +113,15 @@ func release() -> void:
 	water.ripple(at, 0.55 + 0.05 * mini(chain, 14))
 	creatures.startle(at, 0.4 + 0.05 * chain)
 	caught.emit(chain)
+	return chain
 
 
 func advance(delta: float) -> void:
 	glow = move_toward(glow, 1.0 if holding else 0.0, delta * (3.0 if holding else 5.0))
+	var sparks := Balance.SPARK_MOST[pool.wonders[2]] if pool.place == 2 else 0
+	ready_sparks = minf(ready_sparks + delta / Balance.SPARK_EVERY, sparks)
+	if sparks:
+		sweep()
 	if holding:
 		held_for += delta
 		next_ripple -= delta
@@ -112,8 +142,8 @@ func pay(pop: Pop) -> void:
 	@warning_ignore("integer_division")
 	var octave := mini(pop.step / 5, 3)
 	sounds.pop(PENTATONIC[pop.step % 5] + 12 * octave)
-	fx.burst(pop.at, 5 + mini(pop.step, 9), Motes.COLOR.lerp(Style.GOLD, minf(pop.step * 0.07, 0.8)), 120.0 + pop.step * 9.0)
-	fx.ring(pop.at, 26.0 + pop.step * 2.0, Motes.COLOR, 0.4)
+	fx.burst(pop.at, 5 + mini(pop.step, 9), motes.tint.lerp(Style.GOLD, minf(pop.step * 0.07, 0.8)), 120.0 + pop.step * 9.0)
+	fx.ring(pop.at, 26.0 + pop.step * 2.0, motes.tint, 0.4)
 	pop.note.text = "+" + Format.number(pop.total)
 	pop.note.punch = 1.0
 	pop.note.age = minf(pop.note.age, 0.3)

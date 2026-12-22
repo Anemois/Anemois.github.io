@@ -1,29 +1,53 @@
 class_name Balance
 ## Every number that decides the pacing. test/run.gd plays a simulated game with them and prints the times.
 
-## need: light earned in total before the species shows up. depth: the pool's depth in metres at that moment.
+## Three places, each with two species and one wonder. depth: in metres. A place opens with its first species.
+const PLACES: Array[Dictionary] = [
+	{"name": "The Pool", "about": "Moonlit and shallow."},
+	{"name": "The Kelp", "about": "A green forest in a slow current."},
+	{"name": "The Dark", "about": "No floor, no moon, only glow."},
+]
+const PER_PLACE := 2
+
+## need: light earned in total before the species shows up. depth: how deep the light reaches at that moment.
 const SPECIES: Array[Dictionary] = [
-	{"name": "Glim", "price": 10.0, "growth": 1.10, "rate": 0.3, "molt": 7.5, "need": 0.0, "depth": 0.2,
+	{"name": "Glim", "price": 10.0, "growth": 1.10, "rate": 0.3, "molt": 2.4, "grand": 5.6, "need": 0.0, "depth": 0.2,
 		"about": "A speck of glow that hums around."},
-	{"name": "Frill", "price": 120.0, "growth": 1.11, "rate": 1.5, "molt": 7.0, "need": 60.0, "depth": 0.5,
+	{"name": "Frill", "price": 120.0, "growth": 1.11, "rate": 1.5, "molt": 2.5, "grand": 4.2, "need": 60.0, "depth": 0.5,
 		"about": "A sea slug in a wavy coat."},
-	{"name": "Jelly", "price": 2.2e4, "growth": 1.12, "rate": 24.0, "molt": 6.0, "need": 1.1e4, "depth": 1.2,
+	{"name": "Jelly", "price": 2.5e5, "growth": 1.12, "rate": 360.0, "molt": 4.0, "grand": 7.0, "need": 5.6e6, "depth": 8.0,
 		"about": "Drifts by pulsing its bell."},
-	{"name": "Star", "price": 9.0e6, "growth": 1.13, "rate": 1500.0, "molt": 5.5, "need": 4.5e6, "depth": 3.0,
-		"about": "Crawls the floor, slow and sure."},
-	{"name": "Ribbon", "price": 1.6e8, "growth": 1.14, "rate": 1.2e4, "molt": 5.0, "need": 8.0e7, "depth": 8.0,
+	{"name": "Star", "price": 5.5e6, "growth": 1.13, "rate": 3900.0, "molt": 4.3, "grand": 3.3, "need": 1.5e7, "depth": 14.0,
+		"about": "Crawls over the fronds, slow and sure."},
+	{"name": "Ribbon", "price": 3.2e8, "growth": 1.14, "rate": 1.0e5, "molt": 4.4, "grand": 3.8, "need": 3.4e9, "depth": 120.0,
 		"about": "An eel that never stops turning."},
-	{"name": "Ray", "price": 1.9e9, "growth": 1.15, "rate": 9.0e4, "molt": 4.0, "need": 9.0e8, "depth": 20.0,
-		"about": "Wide wings from the dark below."},
+	{"name": "Ray", "price": 4.6e9, "growth": 1.15, "rate": 4.0e5, "molt": 3.4, "grand": 3.5, "need": 1.5e10, "depth": 300.0,
+		"about": "Wide wings from further down."},
 ]
 
-const STAGES: Array[String] = ["Rock puddle", "Tide pool", "Reef pool", "Kelp basin", "The drop-off", "Open dark"]
+## One wonder for each place: it shows in the water and changes how catching light works there.
+## Its second level shows and does more.
+const WONDERS: Array[Dictionary] = [
+	{"name": "Eddy", "prices": [1.2e5, 1.8e6], "about": "A slow whirl that brings the motes together."},
+	{"name": "Shoal", "prices": [1.1e7, 2.7e8], "about": "Silver fish that gather motes for you."},
+	{"name": "Spark", "prices": [3.1e8, 2.2e9], "about": "Sweeping the lantern wakes glowing plankton."},
+]
+## how far the whirl pulls, per level
+const EDDY_REACH: Array[float] = [0.0, 155.0, 215.0]
+## what the fish bring in, as a share of what the creatures give. Paid by the clock, seen or not.
+const SHOAL_SHARE: Array[float] = [0.0, 0.15, 0.30]
+## how many plankton one sweep can wake, and the seconds until another one is ready
+const SPARK_MOST: Array[int] = [0, 8, 14]
+const SPARK_EVERY := 2.0
 
-## A species molts at these levels, and every 50 after them. The buy that molts costs this many normal
-## prices, and multiplies what the species gives by its own "molt" number: more for the early ones, so that
-## they keep up.
-const MOLT_LEVELS: Array[int] = [25, 50]
-const MOLT_EVERY := 50
+## Light earned since the last tide at which the tide could go out (prestige: not built yet).
+const TIDE_NEED := 2.4e11
+
+## A species molts at these levels, and every 25 after them. The buy that molts costs this many normal
+## prices and multiplies what the species gives: the first two molts by "molt", all later ones by "grand".
+## These numbers decide each place's share of the income: test/run.gd checks that none fades away.
+const MOLT_LEVELS: Array[int] = [10, 25]
+const MOLT_EVERY := 25
 const MOLT_COST := 3.0
 
 ## The hand. A mote is worth a little by itself plus some seconds of the pool's light, and more in a chain.
@@ -37,11 +61,11 @@ const REACH := 130.0
 
 ## The three hand upgrades: what one level adds, and what each level costs.
 const HAND: Array[Dictionary] = [
-	{"name": "Reach", "step": 26.0, "prices": [400.0, 1.5e5, 8.0e7, 5.0e10],
+	{"name": "Reach", "step": 26.0, "prices": [600.0, 1.0e7, 1.0e8, 8.4e10],
 		"about": "The lantern gathers from further away."},
-	{"name": "Shine", "step": 0.10, "prices": [1.5e3, 6.0e5, 4.0e8, 4.0e11],
+	{"name": "Shine", "step": 0.10, "prices": [1.5e5, 8.7e6, 2.3e9, 1.4e10],
 		"about": "Every mote you catch is worth more."},
-	{"name": "Echo", "step": 0.15, "prices": [1.0e4, 5.0e6, 5.0e9],
+	{"name": "Echo", "step": 0.15, "prices": [7.7e4, 1.7e6, 1.5e8],
 		"about": "A second ring follows and pays again."},
 ]
 
@@ -59,6 +83,11 @@ const AWAY_DROP_EVERY := 1800.0
 const AWAY_DROPS := 5
 const AWAY_HATCH_EVERY := 5400.0
 const AWAY_HATCHES := 8
+
+
+## How much molt number n (from 0) multiplies.
+static func molt_gain(kind: int, n: int) -> float:
+	return SPECIES[kind].molt if n < MOLT_LEVELS.size() else SPECIES[kind].grand
 
 
 static func molt_level(done: int) -> int:

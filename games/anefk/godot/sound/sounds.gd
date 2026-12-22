@@ -11,7 +11,12 @@ var plip_sound: AudioStreamWAV
 var pop_sound: AudioStreamWAV
 var bell_sound: AudioStreamWAV
 var swell_sound: AudioStreamWAV
+var sink_sound: AudioStreamWAV
 var awake := false
+## deeper places sound lower and wider: everything a few semitones down, with echoes after it
+var where := 0
+## echoes still to play: [seconds, sound, semitones, volume]
+var echoes: Array[Array] = []
 var muted := false:
 	set(value):
 		muted = value
@@ -28,7 +33,13 @@ func _init() -> void:
 	swell_sound = tone(2.0, func(t: float) -> float:
 		var loud := sin(PI * minf(t / 2.0, 1.0))
 		return (sin(TAU * 110.0 * t) + 0.7 * sin(TAU * 164.8 * t) + 0.5 * sin(TAU * 220.5 * t) + 0.35 * sin(TAU * 329.6 * t) * t * 0.5) * loud * loud * 0.24)
-	for i in 10:
+	sink_sound = tone(2.6, func(t: float) -> float:
+		# a long fall, and bubbles that rise past
+		var loud := sin(PI * minf(t / 2.6, 1.0))
+		var bubble := fposmod(t * 6.0 + 0.6 * sin(t * 9.0), 1.0)
+		return (sin(TAU * (190.0 * t - 28.0 * t * t)) * 0.30 + sin(TAU * (95.0 * t - 13.0 * t * t)) * 0.34
+			+ sin(TAU * (380.0 + 420.0 * bubble) * bubble / 6.0) * exp(-bubble * 7.0) * 0.16) * loud)
+	for i in 16:
 		var player := AudioStreamPlayer.new()
 		players.append(player)
 		add_child(player)
@@ -92,7 +103,37 @@ func wake() -> void:
 	water_player.play()
 
 
+func go_to(place: int) -> void:
+	where = place
+	water_player.pitch_scale = [1.0, 0.74, 0.5][place]
+	water_player.volume_db = [-25.0, -23.0, -20.0][place]
+
+
+func dive(down: bool, first: bool) -> void:
+	if first:
+		start(sink_sound, 0.0, -2.0)
+	else:
+		start(sink_sound, 13.0 if down else 18.0, -11.0)
+	plip(-4.0)
+
+
+func _process(delta: float) -> void:
+	for i in range(echoes.size() - 1, -1, -1):
+		echoes[i][0] -= delta
+		if echoes[i][0] <= 0.0:
+			start(echoes[i][1], echoes[i][2], echoes[i][3])
+			echoes.remove_at(i)
+
+
 func play(sound: AudioStreamWAV, semitones := 0.0, volume := 0.0) -> void:
+	var low: float = semitones - [0.0, 3.0, 7.0][where]
+	start(sound, low, volume)
+	for i in where:
+		if echoes.size() < 24:
+			echoes.append([0.19 * (i + 1), sound, low, volume - 11.0 - 6.0 * i])
+
+
+func start(sound: AudioStreamWAV, semitones: float, volume: float) -> void:
 	if not awake or muted:
 		return
 	var player := players[turn]
@@ -107,8 +148,8 @@ func plip(semitones := 0.0) -> void:
 	play(plip_sound, semitones + randf_range(-1.5, 1.5), -9.0)
 
 
-func pop(semitones: float) -> void:
-	play(pop_sound, semitones, -8.0)
+func pop(semitones: float, volume := -8.0) -> void:
+	play(pop_sound, semitones, volume)
 
 
 func bell() -> void:

@@ -1,6 +1,6 @@
 class_name Creatures
 extends Node2D
-## Everything that lives in the pool: how it moves, looks for motes and gets drawn.
+## Everything that lives in the place in view: how it moves, looks for motes and gets drawn.
 
 
 class Creature:
@@ -34,6 +34,10 @@ var scales: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
 var molts: Array[int] = [0, 0, 0, 0, 0, 0]
 var molt_flash: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var rng := RandomNumberGenerator.new()
+## the depth in view: only its species are here
+var where := 0
+## how strongly bodies light up the water around them
+var shine := 1.0
 var hungry := 1.0
 var clock := 0.0
 
@@ -60,10 +64,22 @@ func number(kind: int) -> int:
 	return sum
 
 
-## Makes the pool show what the rules say. at: where a new one hatches (a random place without it).
+## Another place: its own creatures, already at home.
+func move_to(place: int, pool: Pool, coming: Array[int]) -> void:
+	where = place
+	all.clear()
+	match_to(pool, Vector2.INF, coming)
+	for one in all:
+		one.born = 1.0
+		one.flash = 0.0
+	for layer in layers:
+		layer.queue_redraw()
+
+
+## Makes the place show what the rules say. at: where a new one hatches (a random place without it).
 ## coming: kinds that the rules count already but that still have to arrive.
 func match_to(pool: Pool, at := Vector2.INF, coming: Array[int] = []) -> void:
-	for kind in 6:
+	for kind in Pool.kinds_in(where):
 		molts[kind] = pool.molts[kind]
 		scales[kind] = Looks.scale(kind, pool.count(kind), pool.molts[kind])
 		for n in Looks.shown(kind, pool.count(kind) - coming.count(kind)) - number(kind):
@@ -85,9 +101,20 @@ func hatch(kind: int, at := Vector2.INF) -> Creature:
 	return one
 
 
+## Somewhere with room: the best of a few random spots.
 func place() -> Vector2:
-	var turn := rng.randf() * TAU
-	return area.get_center() + Vector2(cos(turn), sin(turn)) * area.size * 0.5 * rng.randf_range(0.25, 0.85)
+	var best := area.get_center()
+	var most := -1.0
+	for tries in 7:
+		var turn := rng.randf() * TAU
+		var at := area.get_center() + Vector2(cos(turn), sin(turn)) * area.size * 0.5 * rng.randf_range(0.2, 0.88)
+		var room := INF
+		for one in all:
+			room = minf(room, one.at.distance_squared_to(at))
+		if room > most:
+			best = at
+			most = room
+	return best
 
 
 ## The water moved: what is near gets pushed and startled.
@@ -122,9 +149,27 @@ func advance(delta: float, motes: Motes) -> void:
 		one.at += one.speed * delta
 		if kind == 4:
 			Eel.follow(one.chain, one.at, Eel.GAP * scales[kind] * one.born)
+	keep_apart(delta)
 	glow.queue_redraw()
 	for layer in layers:
 		layer.queue_redraw()
+
+
+## Nobody likes to be swum over: close ones drift apart.
+func keep_apart(delta: float) -> void:
+	for i in all.size():
+		var one := all[i]
+		var room := Looks.ROOM[one.kind] * scales[one.kind]
+		for n in range(i + 1, all.size()):
+			var other := all[n]
+			var near := room + Looks.ROOM[other.kind] * scales[other.kind]
+			var away := one.at - other.at
+			var far := away.length_squared()
+			if far < near * near and far > 0.01:
+				far = sqrt(far)
+				var push := away / far * (near - far) * 3.0 * delta
+				one.speed += push * (0.3 if one.kind == 3 else 1.0)
+				other.speed -= push * (0.3 if other.kind == 3 else 1.0)
 
 
 func steer(one: Creature, delta: float, motes: Motes) -> void:
@@ -178,11 +223,11 @@ func growth(one: Creature) -> float:
 func paint_glow() -> void:
 	for one in all:
 		var kind := one.kind
-		var wide := (Looks.RADIUS[kind] if kind != 4 else 46.0) * scales[kind] * (1.9 + one.flash * 0.7)
-		var strength := (0.30 if kind != 5 else 0.18) + one.flash * 0.35 + molt_flash[kind] * 0.5
+		var wide := (Looks.RADIUS[kind] if kind != 4 else 46.0) * scales[kind] * (1.9 + one.flash * 0.7) * (0.8 + 0.2 * shine)
+		var strength := (0.30 if kind != 5 else 0.22) + one.flash * 0.35 + molt_flash[kind] * 0.5
 		var at := one.at if kind != 4 else one.chain[4]
 		glow.draw_texture_rect(Textures.glow, Rect2(at.x - wide, at.y - wide, wide * 2.0, wide * 2.0), false,
-			Color(Looks.HUES[kind], strength * one.born))
+			Color(Looks.HUES[kind], strength * one.born * shine))
 
 
 func paint(layer: Node2D, kind: int) -> void:

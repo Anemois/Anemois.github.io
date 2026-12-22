@@ -1,13 +1,15 @@
 shader_type canvas_item;
 render_mode unshaded, blend_disabled;
 
-// The bottom of the pool: sand, pebbles, and the dark that opens in the middle. Drawn once per stage
+// The bottom of the pool: sand, pebbles, and the dark that opens in the middle. Drawn once per step
 // (see still.gd); light.gdshader adds the moving light.
 
 uniform sampler2D noise : repeat_enable, filter_linear;
 uniform sampler2D cells : repeat_enable, filter_linear;
 uniform vec2 size = vec2(1280.0, 720.0);
-uniform float stage = 0.0;
+uniform vec2 hole = vec2(512.0, 350.0);
+// 0: a closed puddle, 1: the way down is open
+uniform float open = 0.0;
 
 
 void fragment(){
@@ -35,20 +37,21 @@ void fragment(){
 	sand = mix(sand, pebble * (1.0 - small_lit * 3.4), is_small * 0.8);
 	sand = mix(sand, pebble * (0.85 - big_lit * 5.0), is_big);
 
-	// the drop-off: how far the dark has opened
-	float open = smoothstep(0.8, 5.0, stage);
-	float ring = length(c * vec2(0.62, 1.0)) + (broad - 0.5) * 0.34 + (fine - 0.5) * 0.06;
-	float edge = mix(-0.12, 0.43, open);
-	float hole = smoothstep(edge + 0.05, edge - mix(0.3, 0.16, open), ring);
-	float ledge = smoothstep(0.05, 0.0, abs(ring - edge - 0.03)) * smoothstep(2.2, 3.4, stage);
+	// the way down: how far the dark has opened
+	vec2 h = (p - hole) / size.y;
+	float wide = smoothstep(0.42, 1.0, open);
+	float ring = length(h * vec2(0.72, 1.0)) + (broad - 0.5) * 0.24 + (fine - 0.5) * 0.06;
+	float edge = mix(-0.10, 0.255, wide);
+	float dark = smoothstep(edge + 0.04, edge - mix(0.25, 0.09, wide), ring);
+	float ledge = smoothstep(0.045, 0.0, abs(ring - edge - 0.03)) * smoothstep(0.7, 0.95, open);
 
 	float moonlight = exp(-dot(c - vec2(0.2, -0.1), c - vec2(0.2, -0.1)) * 1.25);
 	vec3 col = sand * mix(vec3(0.20, 0.32, 0.38), vec3(1.0, 0.98, 0.90), moonlight);
 	col += vec3(0.10, 0.17, 0.15) * ledge * (0.4 + moonlight);
-	col = mix(col, vec3(0.004, 0.022, 0.036) + vec3(0.0, 0.012, 0.018) * fine, hole * 0.96);
+	col = mix(col, vec3(0.004, 0.022, 0.036) + vec3(0.0, 0.016, 0.012) * fine, dark * 0.96);
 
 	// deeper water swallows the warm end of the light
-	col *= mix(vec3(1.0), vec3(0.62, 0.86, 1.0), clamp(stage / 5.0, 0.0, 1.0));
+	col *= mix(vec3(1.0), vec3(0.62, 0.86, 1.0), open * 0.75);
 
 	COLOR = vec4(col, 1.0);
 

@@ -1,11 +1,12 @@
 class_name Save
 ## The save file: versioned JSON, with the one before it kept as a backup.
 
-const VERSION := 1
+## 2 added the wonders and the places. Older saves simply lack them: light and creatures decide what is open.
+const VERSION := 2
 const FILE := "user://anefk.json"
 const NUMBERS: Array[String] = ["light", "tide", "ever", "drop_in", "played"]
-const COUNTS: Array[String] = ["drops", "catches", "best_chain", "moondrops"]
-const LISTS: Array[String] = ["levels", "free", "molts", "hand"]
+const COUNTS: Array[String] = ["drops", "catches", "best_chain", "moondrops", "place"]
+const LISTS: Array[String] = ["levels", "free", "molts", "hand", "wonders", "visited"]
 
 
 static func encode(pool: Pool, now: float, muted: bool) -> String:
@@ -39,6 +40,11 @@ static func decode(text: String) -> Dictionary:
 					list[i] = int(clampf(from[i], 0.0, 5000.0))
 	for i in pool.hand.size():
 		pool.hand[i] = mini(pool.hand[i], Balance.HAND[i].prices.size())
+	for i in pool.wonders.size():
+		pool.wonders[i] = mini(pool.wonders[i], Balance.WONDERS[i].prices.size())
+	pool.place = mini(pool.place, Balance.PLACES.size() - 1)
+	if not pool.is_open(pool.place):
+		pool.place = 0
 	pool.drops = mini(pool.drops, Balance.AWAY_DROPS)
 	pool.drop_in = minf(pool.drop_in, Balance.DROP_MAX)
 	return {"pool": pool, "time": data.time if is_number(data.get("time")) else 0.0, "muted": data.get("muted") == true}

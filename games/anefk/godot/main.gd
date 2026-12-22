@@ -13,9 +13,13 @@ var demo := ""
 var front := CanvasLayer.new()
 var shelf: Shelf
 var status: Status
+var ladder: Ladder
+var title := Title.new()
 var mute: Mute
 var hint: Hint
 var away: Away
+## seconds until the mouse wheel dives again
+var wheel_rest := 0.0
 ## kept here, or the browser would call into nothing
 var page_hidden: JavaScriptObject
 
@@ -55,12 +59,29 @@ func build_front() -> void:
 	shelf = Shelf.new(pool)
 	status = Status.new(pool)
 	mute = Mute.new(sounds)
+	ladder = Ladder.new(pool)
 	hint = Hint.new(pool, world)
-	for part: Control in [hint, status, shelf, mute]:
+	hint.shelf = shelf
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for part: Control in [title, hint, status, shelf, ladder, mute]:
 		front.add_child(part)
 	add_child(front)
 	shelf.species_tapped.connect(buy)
 	shelf.hand_tapped.connect(buy_hand)
+	shelf.wonder_tapped.connect(buy_wonder)
+	ladder.chosen.connect(dive_to)
+	world.arrived.connect(func(where: int, first: bool) -> void:
+		shelf.go_to(where)
+		if first:
+			title.say(where)
+		save_soon())
+	# a wonder's hint goes once the hand has done what it says
+	world.hand.caught.connect(func(chain: int) -> void:
+		if hint.fresh == 0 and chain >= 6 and world.hand.at.distance_to(world.eddy.middle) < 120.0:
+			hint.fresh = -1)
+	world.hand.woke.connect(func(sum: int) -> void:
+		if hint.fresh == 2 and sum >= 5:
+			hint.fresh = -1)
 	mute.tapped.connect(func() -> void:
 		sounds.wake()
 		sounds.muted = not sounds.muted
@@ -104,11 +125,31 @@ func buy_hand(which: int) -> void:
 		return
 	shelf.hands[which].pulse = 1.0
 	sounds.swell()
-	var middle := world.motes.area.get_center()
+	var middle := world.place.area.get_center()
 	world.water.ripple(middle, 1.2)
 	world.fx.ring(middle, 260.0, Style.IVORY, 1.2)
 	world.fx.burst(middle, 30, Style.IVORY, 300.0, 15.0)
 	save_soon()
+
+
+func buy_wonder(which: int) -> void:
+	sounds.wake()
+	if not pool.buy_wonder(which):
+		sounds.tick()
+		return
+	shelf.wonders[which].pulse = 1.0
+	world.wondered()
+	if pool.wonders[which] == 1:
+		hint.wonder(which)
+	save_soon()
+
+
+func dive_to(where: int) -> void:
+	sounds.wake()
+	if away and is_instance_valid(away):
+		return
+	if not world.dive_to(where) and where != world.where:
+		sounds.tick()
 
 
 func now() -> float:
@@ -121,7 +162,9 @@ func fit() -> void:
 	shelf.fit(area)
 	status.position = Vector2(14, 8)
 	mute.position = Vector2(area.x - 60.0, 16.0)
+	ladder.position = Vector2(area.x - 82.0, (area.y - 150.0 - ladder.size.y) * 0.5 + 30.0)
 	hint.size = area
+	title.size = area
 	if away and is_instance_valid(away):
 		away.size = area
 
@@ -136,6 +179,7 @@ func _process(delta: float) -> void:
 		world.arriving.append_array(report.hatched)
 		show_away(report)
 	world.advance(minf(delta, 0.1))
+	wheel_rest -= delta
 	next_save -= delta
 	if next_save <= 0.0:
 		save()
@@ -174,6 +218,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			sounds.wake()
 			world.press(event.position)
 		else:
-			world.hand.release()
+			let_go(event.position)
 	elif event is InputEventMouseMotion:
 		world.hand.move(event.position)
+		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if world.over_hole(event.position) else Input.CURSOR_ARROW)
+	elif event is InputEventMouseButton and event.pressed and wheel_rest <= 0.0:
+		var way := int(event.button_index == MOUSE_BUTTON_WHEEL_DOWN) - int(event.button_index == MOUSE_BUTTON_WHEEL_UP)
+		if way and pool.is_open(clampi(world.where + way, 0, 2)):
+			wheel_rest = 0.5
+			dive_to(clampi(world.where + way, 0, 2))
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode >= KEY_1 and event.keycode <= KEY_3:
+		dive_to(event.keycode - KEY_1)
+
+
+## A short tap on the open way down dives, unless it caught something. The first time it always does.
+func let_go(at: Vector2) -> void:
+	var tapped := world.hand.holding and world.hand.held_for < 0.3
+	var chain := world.hand.release()
+	if tapped and world.over_hole(at) and (chain == 0 or pool.visited[world.where + 1] == 0):
+		dive_to(world.where + 1)

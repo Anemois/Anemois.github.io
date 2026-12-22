@@ -1,6 +1,6 @@
 class_name Status
 extends Control
-## Top left: the light, what comes in, how deep the pool is and what waits further down.
+## Top left: the light, what comes in, where you are, and what waits further down.
 
 var pool: Pool
 ## the number on screen runs after the real one
@@ -32,13 +32,18 @@ func _draw() -> void:
 	var font := Style.bold()
 	var wide := Style.text(self, font, Vector2(60, 53), Format.number(shown), 46, Style.IVORY.lerp(Color.WHITE, bump * 0.6))
 	Style.text(self, Style.plain(), Vector2(70 + wide, 53), "light", 20, Color(Style.IVORY, 0.75))
-	if pool.rate() > 0.0:
-		Style.text(self, Style.plain(), Vector2(62, 81), "+%s a second" % Format.number(pool.rate()), 20, Style.IVORY)
+	if pool.income() > 0.0:
+		Style.text(self, Style.plain(), Vector2(62, 81), "+%s a second" % Format.number(pool.income()), 20, Style.IVORY)
 
-	var stage := pool.stage()
-	var i := int(stage)
-	Style.text(self, Style.plain(), Vector2(24, 116), "%s, %s deep" % [Balance.STAGES[i], Format.depth(pool.depth())], 17, Style.DIM)
-	if i < Balance.SPECIES.size() - 1:
-		draw_rect(Rect2(24, 125, 190, 3), Color(Style.IVORY, 0.16))
-		draw_rect(Rect2(24, 125, 190 * (stage - i), 3), Color(Style.IVORY, 0.8))
-		Style.text(self, Style.plain(), Vector2(24, 148), "Something stirs at %s" % Format.depth(Balance.SPECIES[i + 1].depth), 17, Style.FAINT)
+	var here: String = Balance.PLACES[pool.place].name
+	var down := Format.depth(Balance.SPECIES[pool.place * Balance.PER_PLACE].depth)
+	Style.text(self, Style.bold(), Vector2(24, 117), "%s, %s down" % [here, down], 18, Color(Style.IVORY, 0.85))
+	var next := pool.next_kind()
+	if next < 0:
+		return
+	draw_rect(Rect2(24, 126, 190, 3), Color(Style.IVORY, 0.16))
+	draw_rect(Rect2(24, 126, 190 * pool.way(), 3), Color(Style.IVORY, 0.8))
+	var depth: float = Balance.SPECIES[next].depth
+	var what := "Another place" if next % Balance.PER_PLACE == 0 else "Something stirs"
+	Style.text(self, Style.plain(), Vector2(24, 149), "%s at %s" % [what, Format.depth(depth)], 17, Style.DIM)
+	Style.text(self, Style.plain(), Vector2(24, 171), "Your light reaches %s" % Format.depth(pool.depth()), 17, Style.FAINT)

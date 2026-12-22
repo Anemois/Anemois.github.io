@@ -13,6 +13,10 @@ var levels: Array[int] = [0, 0, 0, 0, 0, 0]
 var free: Array[int] = [0, 0, 0, 0, 0, 0]
 var molts: Array[int] = [0, 0, 0, 0, 0, 0]
 var hand: Array[int] = [0, 0, 0]
+var wonders: Array[int] = [0, 0, 0]
+## the depth the player looks at, and the ones they have been to
+var place := 0
+var visited: Array[int] = [1, 0, 0]
 var drops := 0
 var drop_in := Balance.DROP_FIRST
 var played := 0.0
@@ -36,18 +40,34 @@ func count(i: int) -> int:
 
 
 func each(i: int) -> float:
-	return Balance.SPECIES[i].rate * pow(Balance.SPECIES[i].molt, molts[i])
+	var small := mini(molts[i], Balance.MOLT_LEVELS.size())
+	return Balance.SPECIES[i].rate * pow(Balance.SPECIES[i].molt, small) * pow(Balance.SPECIES[i].grand, molts[i] - small)
+
+
+## What the next molt multiplies by.
+func molt_gain(i: int) -> float:
+	return Balance.molt_gain(i, molts[i])
 
 
 func rate_of(i: int) -> float:
 	return each(i) * count(i)
 
 
+## What the creatures give together. A catch is measured in seconds of this.
 func rate() -> float:
 	var sum := 0.0
 	for i in levels.size():
 		sum += rate_of(i)
 	return sum
+
+
+## What comes in by itself: the creatures, and the shoal's catch.
+func income() -> float:
+	return rate() + shoal_income()
+
+
+func shoal_income() -> float:
+	return rate() * Balance.SHOAL_SHARE[wonders[1]]
 
 
 func known(i: int) -> bool:
@@ -76,7 +96,7 @@ func price(i: int, n: int = 1) -> float:
 func offer(i: int, amount: int) -> Dictionary:
 	if molt_due(i):
 		return {"molt": true, "n": 1, "price": price(i) * Balance.MOLT_COST,
-			"gain": rate_of(i) * (Balance.SPECIES[i].molt - 1.0)}
+			"gain": rate_of(i) * (molt_gain(i) - 1.0)}
 	var room := Balance.molt_level(molts[i]) - levels[i]
 	var n := mini(amount, room)
 	if amount == MAX:
@@ -158,39 +178,107 @@ func take_drop() -> float:
 	return worth
 
 
+# --- wonders
+
+func wonder_price(i: int) -> float:
+	var prices: Array = Balance.WONDERS[i].prices
+	return prices[wonders[i]] if wonders[i] < prices.size() else INF
+
+
+func wonder_known(i: int) -> bool:
+	return wonders[i] > 0 or (is_open(i) and tide >= Balance.WONDERS[i].prices[0] * 0.3)
+
+
+func buy_wonder(i: int) -> bool:
+	var cost := wonder_price(i)
+	if cost > light or not wonder_known(i):
+		return false
+	light -= cost
+	wonders[i] += 1
+	return true
+
+
 # --- depth
 
-## 0 to 5: whole at the moment a species shows up, in between it slides (on a log scale).
-func stage() -> float:
-	var last := Balance.SPECIES.size() - 1
-	for i in range(last, -1, -1):
-		var need: float = Balance.SPECIES[i].need
-		if tide >= need:
-			if i == last:
-				return i
-			var from := log(need + 10.0)
-			var to := log(Balance.SPECIES[i + 1].need + 10.0)
-			return i + clampf((log(tide + 10.0) - from) / (to - from), 0.0, 0.9999)
-	return 0.0
+static func place_of(kind: int) -> int:
+	@warning_ignore("integer_division")
+	return kind / Balance.PER_PLACE
 
 
+static func kinds_in(where: int) -> Array[int]:
+	var first := where * Balance.PER_PLACE
+	return [first, first + 1]
+
+
+func is_open(where: int) -> bool:
+	return kinds_in(where).any(known)
+
+
+## How far a place is on its way to opening, 0 to 1: on a log scale, from the opening of the one above it.
+func opening(where: int) -> float:
+	if is_open(where):
+		return 1.0
+	var from := log(Balance.SPECIES[(where - 1) * Balance.PER_PLACE].need / 10.0 + 1.0)
+	var to := log(Balance.SPECIES[where * Balance.PER_PLACE].need / 10.0 + 1.0)
+	return clampf((log(tide / 10.0 + 1.0) - from) / (to - from), 0.0, 0.999)
+
+
+## Is there something to buy in this place right now? 0: no, 1: a creature, 2: a molt or a wonder.
+func calls(where: int) -> int:
+	if not is_open(where):
+		return 0
+	if wonder_known(where) and wonder_price(where) <= light:
+		return 2
+	var found := 0
+	for kind in kinds_in(where):
+		if known(kind) and offer(kind, 1).price <= light:
+			found = maxi(found, 2 if molt_due(kind) or levels[kind] == 0 else 1)
+	return found
+
+
+## The next species that hasn't shown up, or -1.
+func next_kind() -> int:
+	for i in levels.size():
+		if not known(i):
+			return i
+	return -1
+
+
+## 0 to 1: from the last species that showed up to the next one.
+func way() -> float:
+	var next := next_kind()
+	if next < 1:
+		return 1.0
+	var from := log(Balance.SPECIES[next - 1].need + 10.0)
+	return clampf((log(tide + 10.0) - from) / (log(Balance.SPECIES[next].need + 10.0) - from), 0.0, 0.9999)
+
+
+## How many metres down the pool's light reaches.
 func depth() -> float:
-	var s := stage()
-	var i := int(s)
-	if i >= Balance.SPECIES.size() - 1:
-		return Balance.SPECIES[-1].depth * (1.0 + 0.12 * log(tide / Balance.SPECIES[-1].need))
-	return Balance.SPECIES[i].depth * pow(Balance.SPECIES[i + 1].depth / Balance.SPECIES[i].depth, s - i)
+	var next := next_kind()
+	if next < 1:
+		var last := Balance.SPECIES[-1]
+		return last.depth * (1.0 + 0.12 * log(maxf(1.0, tide / last.need)))
+	var from: float = Balance.SPECIES[next - 1].depth
+	return from * pow(Balance.SPECIES[next].depth / from, way())
+
+
+## Has this tide earned enough to go out? Nothing in the game asks yet: prestige comes later.
+func tide_ready() -> bool:
+	return tide >= Balance.TIDE_NEED
 
 
 # --- time
 
 ## Any gap between two moments, long or short, gets paid in full. Returns a report when it was long enough
-## to tell about: {seconds, light, drops, hatched: [species, ...]}. The caller lets those arrive.
+## to tell about: {seconds, light, shoal (its part of the light), drops,
+## hatched: [species, ...]}. The caller lets those arrive.
 func pass_time(seconds: float, rng: RandomNumberGenerator) -> Dictionary:
 	if not is_finite(seconds) or seconds <= 0.0:
 		return {}
-	var income := rate() * seconds
-	earn(income)
+	var earned := income() * seconds
+	var brought := shoal_income() * seconds
+	earn(earned)
 	if seconds < Balance.AWAY_PANEL:
 		played += seconds
 		drop_in -= seconds
@@ -211,4 +299,4 @@ func pass_time(seconds: float, rng: RandomNumberGenerator) -> Dictionary:
 			var kind := owned[rng.randi() % owned.size()]
 			free[kind] += 1
 			hatched.append(kind)
-	return {"seconds": seconds, "light": income, "drops": washed, "hatched": hatched}
+	return {"seconds": seconds, "light": earned, "shoal": brought, "drops": washed, "hatched": hatched}
