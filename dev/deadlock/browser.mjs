@@ -121,6 +121,81 @@ async function wallMoves(base, matchId) {
 }
 
 
+// A mugshot in the line-up pins the hero's file over the wall (wide screens) and leaves for the hero
+// page on a phone; Escape, the × and the same mugshot take the file down.
+async function wallFile(base) {
+
+    const tab = await browser.newPage({viewport: {width: 1440, height: 900}});
+    await tab.route("**/*", (route) => /^https?:\/\/127\.0\.0\.1[:/]/.test(route.request().url()) ? route.continue() : route.abort());
+    await tab.goto(base + "#/");
+    await tab.waitForSelector(".cw-wall[data-live]", {timeout: 30000});
+    await tab.click(".cw-ctl [data-z=fit]");
+    await tab.waitForTimeout(400);
+    const mug = tab.locator(".cw-mugs a").nth(5);
+    await mug.click();
+    await tab.waitForTimeout(500);
+    if(await tab.evaluate(() => location.hash) !== "#/" || !await tab.locator(".cw-dossier").count())
+        fail("case wall: a mugshot did not pin its hero's file on the wall");
+    else {
+
+        const bad = await tab.evaluate(() => {
+
+            const c = document.querySelector(".cw-dossier"), r = c.getBoundingClientRect(), v = document.querySelector(".cw-wall").getBoundingClientRect();
+            const out = [];
+            if(r.left < v.left - 2 || r.right > v.right + 2 || r.top < v.top - 2 || r.bottom > v.bottom + 2)
+                out.push("the file is not in view");
+            // from layout, since the file is turned a little
+            const right = (el) => {
+
+                let x = el.offsetWidth;
+                for(; el && el !== c; el = el.offsetParent)
+                    x += el.offsetLeft;
+                return x;
+
+            };
+            if(c.scrollWidth > c.clientWidth + 1)
+                out.push(`the file's text overflows it (${c.scrollWidth} > ${c.clientWidth}): ` + [...c.querySelectorAll("*")].filter((el) => el.offsetParent && right(el) > c.clientWidth + 1).map((el) => el.className || el.tagName).slice(0, 4).join(", "));
+            for(const el of c.querySelectorAll(".cw-dossier-mu li, .cw-facts li"))
+                if(el.scrollWidth > el.clientWidth + 1)
+                    out.push("overflowing: " + el.textContent.trim().slice(0, 30));
+            if(document.activeElement !== c.querySelector("h3 a"))
+                out.push("focus did not move into the file");
+            if(!document.querySelector(".cw-file-string path"))
+                out.push("no string to the mugshot");
+            return out;
+
+        });
+        for(const b of bad)
+            fail("case wall: " + b);
+        await tab.locator(".cw-wall").screenshot({path: path.join(shots, "home-file-1440.png")});
+        await tab.keyboard.press("Escape");
+        if(await tab.locator(".cw-dossier, .cw-file-string").count() || !await tab.evaluate(() => document.activeElement?.closest(".cw-mugs")))
+            fail("case wall: Escape did not take the file down and return to the mugshot");
+        await mug.click();
+        await tab.waitForTimeout(300);
+        await tab.click(".cw-dossier .cw-x");
+        if(await tab.locator(".cw-dossier").count())
+            fail("case wall: the file's × did not take it down");
+        await mug.click();
+        await tab.waitForTimeout(300);
+        await tab.click(".cw-dossier .cw-dossier-more");
+        await tab.waitForTimeout(800);
+        if(!/^#\/hero\//.test(await tab.evaluate(() => location.hash)))
+            fail("case wall: the file's link does not open the hero page");
+
+    }
+    await tab.setViewportSize({width: 390, height: 844});
+    await tab.goto(base + "#/");
+    await tab.waitForSelector(".cw-wall[data-live]");
+    await tab.locator(".cw-mugs a").nth(2).click();
+    await tab.waitForTimeout(500);
+    if(!/^#\/hero\//.test(await tab.evaluate(() => location.hash)))
+        fail("case wall: on a phone a mugshot does not open the hero page");
+    await tab.close();
+
+}
+
+
 // Playwright from the usual places, or playwright-core with a packaged Chromium
 async function launch() {
 
@@ -395,8 +470,12 @@ try {
         await tab.close();
 
     }
-    if(chosen.some(([name]) => name === "home"))
+    if(chosen.some(([name]) => name === "home")) {
+
         await wallMoves(base, matchId);
+        await wallFile(base);
+
+    }
     console.log(`deadlock browser: ${failed ? failed + " problems" : "ok"} (${chosen.length} pages x ${WIDTHS.length} widths, pictures in ${shots})`);
 
 }

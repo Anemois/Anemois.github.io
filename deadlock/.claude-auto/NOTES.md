@@ -56,10 +56,15 @@ of the hour on the top open item of the roadmap, then small fixes.
    a mugshot in win-rate order across the bottom (wall now 1760 x 1680);
    pencilled scraps on the strings say what joins two sheets, slid along the
    string to open board by `placeLabels` (hidden where there is none).
-   Next: (e) sub-pages as their own small sheets beside the page (a hero's
-   matchups pinned next to the hero page), only if it reads better than
-   tabs, so try it on one page first. Then the line-up could open a hero's
-   "file" sheet in place on the wall instead of leaving it.
+   Dec 22 19:47 UTC: the line-up opens a hero's file in place: a mugshot
+   pins a 360 px sheet above it with string down to the mug (win rate vs
+   50%, picks vs the median hero, bans, week trend, busiest pros, two hard
+   and two easy matchups and the best partner, all vs expected), zooms to
+   at least 0.85 to read it, focus moves in; ×, Escape or the same mug take
+   it down; phones still go to the hero page. Next: (e) sub-pages as their
+   own small sheets beside the page (a hero's matchups pinned next to the
+   hero page), only if it reads better than tabs, so try it on one page
+   first. Or the same in-place file for a pro on the Pro meta sheet.
 1. **Make the match review the headline.** Most mistake rules were retired as
    "just measures the losing team" (lessons.md). What's left is thin. Build
    the next generation from position data: rotations and objective presence
@@ -107,6 +112,16 @@ with typical-player metrics when that endpoint stops giving 504; Away
 
 Each entry: what the big piece was, what small fixes, what blocked, next.
 Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
+
+- **Dec 22 19:47 UTC.** Big piece: roadmap 0, a hero's file on the wall.
+  Clicking a mugshot in the line-up no longer leaves the wall: the hero's
+  file is pinned over it (template per mug, `heroFile` in home.js; numbers
+  checked against the Dec 22 snapshot: Baba, Apollo, Mirage read right).
+  Its links dive into the file and come back to the line-up. smoke checks a
+  file per mug with baselines and no nested links; browser.mjs `wallFile`
+  opens, closes (Escape, ×), follows it at 1440 and checks a phone still
+  leaves. Next: roadmap 1, a rotation rule from paths; it has waited four
+  runs while the wall moved on.
 
 - **Dec 22 18:47 UTC.** Big piece: roadmap 0 (c) and (d), live evidence on
   the wall. Leaderboard note: live top five of the visitor's region. Open

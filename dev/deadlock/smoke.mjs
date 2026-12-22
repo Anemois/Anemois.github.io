@@ -191,6 +191,13 @@ try {
         const mugs = [...home.matchAll(/<span class="plate"><small>(\d+)<\/small><span class="(?:up|down|)">([\d.]+)%<\/span>/g)];
         expect(mugs.length === Object.values(snap.assets.heroes).length || mugs.length >= 20, `home: the line-up has ${mugs.length} heroes`);
         expect(mugs.every((m, i) => +m[1] === i + 1 && (!i || +mugs[i - 1][2] >= +m[2])), "home: the line-up is not in win-rate order");
+        // each mugshot keeps its hero's file, pinned over the wall on a click: numbers against a
+        // baseline, matchups against what strength predicts, and the way to the full hero page
+        const files = [...home.matchAll(/<template data-file>([\s\S]*?)<\/template>/g)].map((m) => m[1]);
+        expect(files.length === mugs.length, `home: ${files.length} hero files for ${mugs.length} mugshots`);
+        expect(files.every((f) => /<h3><a href="#\/hero\/[a-z0-9_-]+">/.test(f) && /win rate, against 50%/.test(f) && /the usual hero \d+%/.test(f) && /class="cw-x"/.test(f) && /class="cw-dossier-more" href="#\/hero\//.test(f)), "home: a hero file misses its title link, a baseline, the close button or the way to the hero page");
+        expect(files.filter((f) => /<h4>Hard against<\/h4>/.test(f) && /<h4>Easy against<\/h4>/.test(f)).length >= files.length * 0.8, "home: most hero files have no matchups");
+        expect(files.every((f) => !/<a [^>]*>(?:(?!<\/a>)[\s\S])*<a /.test(f)), "home: a hero file has a link inside a link");
         expect(/data-late="l\d+"/.test(home), "home: the Leaderboard note does not wait for the live ladder");
         const top = await hm.ladderTop(ctx, "Asia");
         expect(count(top || "", /<li><span class="rk">/g) === 5 && /href="#\/player\/\d+"/.test(top), "home: the live top of the ladder has no five rows or player links");

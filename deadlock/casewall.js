@@ -529,23 +529,143 @@ export function mountCaseWall(root) {
 
         if(e.target === wall || !e.target.closest(".cw-sheet") || narrow.matches)
             return;
-        // where it sits on the world, from layout (a rect would catch a glide half way)
+        bring(e.target);
+
+    });
+
+    // glide an element into the middle of the view, unless it is already well inside it
+    function bring(target) {
+
+        const [px, py] = onWorld(target);
+        const r = box(), w = target.offsetWidth * s, h = target.offsetHeight * s, pad = 40;
+        const sx = x + px * s, sy = y + py * s;
+        if(sx >= pad && sx + w <= r.width - pad && sy >= pad && sy + h <= r.height - pad)
+            return;
+        x = r.width / 2 - (px * s + w / 2);
+        y = r.height / 2 - (py * s + h / 2);
+        clamp();
+        glide = true;
+        apply();
+
+    }
+
+    // where an element sits on the world, from layout (a rect would catch a glide half way)
+    function onWorld(el) {
+
         let ex = 0, ey = 0;
-        for(let el = e.target; el && el !== world; el = el.offsetParent) {
+        for(; el && el !== world; el = el.offsetParent) {
 
             ex += el.offsetLeft;
             ey += el.offsetTop;
 
         }
-        const r = box(), w = e.target.offsetWidth * s, h = e.target.offsetHeight * s, pad = 40;
-        const sx = x + ex * s, sy = y + ey * s;
-        if(sx >= pad && sx + w <= r.width - pad && sy >= pad && sy + h <= r.height - pad)
+        return [ex, ey];
+
+    }
+
+    // a mugshot in the line-up pins that hero's file over the wall, joined to it by string, instead
+    // of leaving; the same mugshot, the file's ×, or Escape takes it down
+    let file = null;
+    function closeFile(refocus) {
+
+        if(!file)
             return;
-        x = r.width / 2 - (ex * s + w / 2);
-        y = r.height / 2 - (ey * s + h / 2);
+        file.card.remove();
+        file.string.remove();
+        if(refocus)
+            file.mug.focus({ preventScroll: true });
+        file = null;
+
+    }
+
+    function openFile(mug) {
+
+        const again = file?.mug === mug;
+        closeFile(false);
+        const tpl = mug.parentElement.querySelector("template[data-file]");
+        if(again || !tpl)
+            return;
+        const li = mug.parentElement;
+        const [mx, my] = onWorld(li);
+        const w = 360;
+        const card = document.createElement("section");
+        card.className = "cw-sheet cw-dossier";
+        card.dataset.id = mug.closest(".cw-sheet").dataset.id;
+        card.dataset.href = mug.getAttribute("href");
+        card.setAttribute("role", "dialog");
+        card.setAttribute("aria-label", (mug.querySelector("b")?.textContent || "Hero") + "'s file");
+        // a slight tilt that stays the same for the same hero
+        const tilt = ((mug.getAttribute("href").length * 37) % 5 - 2) * 0.6;
+        card.style.cssText = `--x:${Math.round(Math.max(20, Math.min(WALL.W - w - 20, mx + li.offsetWidth / 2 - w / 2)))};--y:0;--w:${w};--r:${tilt}deg`;
+        card.innerHTML = `<i class="cw-pin" aria-hidden="true"></i>` + tpl.innerHTML;
+        world.appendChild(card);
+        // hang it above the mugshot, as far up as its height needs, never off the top
+        const top = Math.max(20, my - card.offsetHeight - 46);
+        card.style.setProperty("--y", top);
+        const p = { x: card.offsetLeft + w / 2, y: top + card.offsetHeight - 8 }, q = { x: mx + li.offsetWidth / 2, y: my + 4 };
+        // its own layer of string, over the line-up (which hides the wall's strings) and under the file
+        const string = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        string.setAttribute("class", "cw-strings cw-file-string");
+        string.setAttribute("viewBox", `0 0 ${WALL.W} ${WALL.H}`);
+        string.setAttribute("aria-hidden", "true");
+        string.innerHTML = `<path d="M${p.x} ${p.y} Q${(p.x + q.x) / 2} ${Math.max(p.y, q.y) + 14} ${q.x} ${q.y}"/>`;
+        world.insertBefore(string, card);
+        file = { card, string, mug };
+        const tack = document.createElement("i");
+        tack.className = "cw-pin cw-tack";
+        tack.setAttribute("aria-hidden", "true");
+        card.appendChild(tack);
+        // the file and its mugshot together in view, then focus inside it for the keyboard
+        const span = my + li.offsetHeight - top;
+        bringBox(Math.min(card.offsetLeft, mx), top, Math.max(card.offsetLeft + w, mx + li.offsetWidth) - Math.min(card.offsetLeft, mx), span);
+        card.querySelector("h3 a")?.focus({ preventScroll: true });
+
+    }
+
+    // glide a box of the world (board pixels) into view, unless it is already well inside it
+    function bringBox(px, py, bw, bh) {
+
+        // close enough to read the file, unless the box would not fit
+        const r = box(), pad = 30;
+        const ns = Math.max(MIN_S, Math.min(Math.max(s, 0.85), (r.width - pad * 2) / bw, (r.height - pad * 2) / bh));
+        const sx = x + px * ns, sy = y + py * ns;
+        if(ns === s && sx >= pad && sx + bw * s <= r.width - pad && sy >= pad && sy + bh * s <= r.height - pad)
+            return;
+        s = ns;
+        x = r.width / 2 - (px + bw / 2) * s;
+        y = r.height / 2 - (py + bh / 2) * s;
         clamp();
         glide = true;
         apply();
+
+    }
+
+    wall.addEventListener("click", (e) => {
+
+        if(e.defaultPrevented || narrow.matches || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
+            return;
+        if(e.target.closest(".cw-dossier .cw-x")) {
+
+            e.preventDefault();
+            closeFile(true);
+            return;
+
+        }
+        const mug = e.target.closest(".cw-mugs a");
+        if(!mug)
+            return;
+        e.preventDefault();
+        openFile(mug);
+
+    });
+    wall.addEventListener("keydown", (e) => {
+
+        if(e.key === "Escape" && file) {
+
+            e.preventDefault();
+            closeFile(true);
+
+        }
 
     });
 
@@ -593,6 +713,7 @@ export function mountCaseWall(root) {
 
     narrow.addEventListener?.("change", () => {
 
+        closeFile(false);
         placeLabels(world);
         fit(false);
 

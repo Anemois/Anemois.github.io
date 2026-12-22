@@ -1,6 +1,6 @@
 // The Deadlock home page (#/): a case wall with every tab pinned to it as a sheet of evidence (the
 // meta, the tier list's top, the latest pro games, the pros, the board...), joined by red string.
-import { heroRows, tierGrid } from "./heroes.js";
+import { heroRows, tierGrid, matchups } from "./heroes.js";
 import { proBase } from "./pro.js";
 import { matchRow } from "./matches.js";
 import { caseWall, mapSketch, late, recentCases } from "./casewall.js";
@@ -69,7 +69,8 @@ export function homeView(ctx) {
     // the line-up: every hero as a mugshot, best win rate first, the number held against 50%
     const shots = rows.map((r) =>
         `<li><a href="${href("hero/" + L.H(r.hero_id).slug)}"><span class="mug">${img(L.H(r.hero_id).card || L.H(r.hero_id).icon, "")}</span>` +
-        `<b>${esc(r.name)}</b><span class="plate"><small>${r.place}</small><span class="${tone(r.win_rate)}">${pct(r.win_rate)}</span></span></a></li>`).join("");
+        `<b>${esc(r.name)}</b><span class="plate"><small>${r.place}</small><span class="${tone(r.win_rate)}">${pct(r.win_rate)}</span></span></a>` +
+        `<template data-file>${heroFile(ctx, r, rows.length, medianPick)}</template></li>`).join("");
     sheets.push({ id: "lineup", x: 40, y: 1270, w: 1690, r: -0.3, to: href("heroes"), title: "The line-up", tag: "Win rate vs 50%", body:
         rows.length ? `<ol class="cw-mugs">${shots}</ol>` : empty("No heroes yet.") });
     const open = recentCases().slice(0, 3);
@@ -77,6 +78,37 @@ export function homeView(ctx) {
         sheets.push({ id: "recent", x: 150, y: 1050, w: 440, r: 1.1, paper: true, title: "Open cases", body:
             `<ol class="cw-cases">${open.map((c) => `<li><a href="${href(c.path)}"><span>${c.path.startsWith("match") ? "Match" : "Player"}</span>${esc(c.title)}</a><small>${esc(ago(c.t / 1000))}</small></li>`).join("")}</ol>` });
     return caseWall(sheets);
+
+}
+
+
+// A hero's file, kept in the line-up and pinned over the wall when its mugshot is clicked, so the
+// main facts read without leaving: win rate against 50%, how often it is picked against the usual
+// hero, its hardest and easiest matchups and best partner against what both heroes' strength predicts.
+export function heroFile(ctx, r, of, medianPick) {
+
+    const { S, L } = ctx;
+    const h = L.H(r.hero_id);
+    const m = matchups(ctx, r.hero_id);
+    // small samples swing the most, so prefer pairs with 150+ games, as the hero page does
+    const enough = (list) => (list.filter((x) => x.matches >= 150).length >= 8 ? list.filter((x) => x.matches >= 150) : list);
+    const vs = enough(m.vs), syn = enough(m.syn);
+    const who = (x) => `<li><a href="${href("hero/" + L.H(x.other).slug)}"><span class="ico">${img(L.H(x.other).icon, "")}</span><span>${esc(L.H(x.other).name)}</span></a><span class="${x.edge > 0.005 ? "up" : x.edge < -0.005 ? "down" : ""}">${signed(x.edge)}</span></li>`;
+    const list = (title, xs, cls = "") => (xs.length ? `<div${cls ? ` class="${cls}"` : ""}><h4>${title}</h4><ol>${xs.map(who).join("")}</ol></div>` : "");
+    const pros = S.pro.players.filter((p) => p.heroes.some(([id]) => id === r.hero_id)).length;
+    const facts = [
+        `<li><b class="${tone(r.win_rate)}">${pct(r.win_rate)}</b> win rate, against 50%</li>`,
+        `<li><b>${pct(r.pick_rate, 0)}</b> of matches, the usual hero ${pct(medianPick, 0)}</li>`,
+        r.ban != null ? `<li><b>${pct(r.ban)}</b> of matches banned</li>` : "",
+        r.trend != null && Math.abs(r.trend) >= 0.003 ? `<li><b class="${r.trend > 0 ? "up" : "down"}">${signed(r.trend)}</b> points this week against last</li>` : "",
+        pros ? `<li><b>${pros}</b> of the ${S.pro.players.length} busiest pros have it in their top three</li>` : "",
+    ].join("");
+    return `<header><h3><a href="${href("hero/" + h.slug)}">${esc(h.name)}</a></h3><span class="cw-tag">Tier ${esc(r.tier)} · ${r.place} of ${of}</span></header>` +
+        `<button class="cw-x" type="button" aria-label="Close ${esc(h.name)}'s file">×</button>` +
+        `<div class="cw-dossier-id"><span class="mug">${img(h.card || h.icon, "")}</span><ul class="cw-facts">${facts}</ul></div>` +
+        (vs.length || syn.length ? `<div class="cw-dossier-mu">${list("Hard against", vs.slice(-2).reverse())}${list("Easy against", vs.slice(0, 2))}${list("Best partner", syn.slice(0, 1), "partner")}</div>` +
+            `<p class="cw-dossier-note">Matchups: win rate against what both heroes' strength predicts, in Ascendant and Eternus games.</p>` : "") +
+        `<a class="cw-dossier-more" href="${href("hero/" + h.slug)}">${esc(h.name)}'s builds, items and every matchup</a>`;
 
 }
 

@@ -11618,6 +11618,260 @@ svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dash
 }
 
 
+/* a hero's file, pinned over the wall from the line-up, with string down to its mugshot */
+.cw-file-string {
+
+    z-index:2;
+
+}
+
+
+.cw-sheet.cw-dossier {
+
+    z-index:3;
+    padding-top:20px;
+    animation:cw-pinned 0.25s ease-out;
+
+}
+
+
+@keyframes cw-pinned {
+
+    from { opacity:0; transform:rotate(var(--r)) translateY(12px); }
+
+}
+
+
+.cw-dossier > header {
+
+    padding-right:28px;
+
+}
+
+
+.cw-tack {
+
+    top:auto;
+    bottom:-8px;
+
+}
+
+
+.cw-x {
+
+    position:absolute;
+    top:8px;
+    right:8px;
+    width:28px;
+    height:28px;
+    padding:0;
+    background:none;
+    border:1px solid var(--line);
+    color:var(--dim);
+    font:18px/1 var(--mono);
+    cursor:pointer;
+
+}
+
+
+.cw-x:hover,
+.cw-x:focus-visible {
+
+    color:var(--accent2);
+    border-color:rgba(var(--stamp-rgb), 0.7);
+
+}
+
+
+.cw-dossier-id {
+
+    display:grid;
+    grid-template-columns:84px 1fr;
+    gap:12px;
+    align-items:start;
+
+}
+
+
+.cw-dossier-id .mug {
+
+    aspect-ratio:1;
+    background:#0b0c0d;
+    border:1px solid #2c2f35;
+    overflow:hidden;
+
+}
+
+
+.cw-dossier-id .mug img {
+
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    object-position:50% 15%;
+
+}
+
+
+.cw-dossier .cw-facts {
+
+    padding-top:0;
+    border-top:0;
+    font-size:13px;
+
+}
+
+
+.cw-dossier .cw-facts b.up {
+
+    color:var(--up);
+
+}
+
+
+.cw-dossier .cw-facts b.down {
+
+    color:var(--down);
+
+}
+
+
+.cw-dossier-mu {
+
+    display:grid;
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+    gap:10px 16px;
+    margin-top:14px;
+    padding-top:10px;
+    border-top:1px dashed var(--line);
+
+}
+
+
+/* the best partner gets the whole row under the two matchup columns */
+.cw-dossier-mu > .partner {
+
+    grid-column:1 / -1;
+
+}
+
+
+.cw-dossier-mu h4 {
+
+    margin:0 0 6px;
+    font:11px/1.2 var(--mono);
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--dim);
+
+}
+
+
+.cw-dossier-mu ol {
+
+    margin:0;
+    padding:0;
+    list-style:none;
+    display:grid;
+    gap:6px;
+
+}
+
+
+.cw-dossier-mu li {
+
+    min-width:0;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:6px;
+    font:12px/1.2 var(--mono);
+
+}
+
+
+.cw-dossier-mu li > span {
+
+    flex:none;
+
+}
+
+
+.cw-dossier-mu li a {
+
+    display:flex;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+    color:var(--accent2);
+    text-decoration:none;
+
+}
+
+
+.cw-dossier-mu li a:hover span:last-child,
+.cw-dossier-mu li a:focus-visible span:last-child {
+
+    text-decoration:underline;
+
+}
+
+
+.cw-dossier-mu li a span:last-child {
+
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+
+}
+
+
+.cw-dossier-mu .ico {
+
+    flex:none;
+    width:24px;
+    height:24px;
+
+}
+
+
+.cw-dossier-mu .ico img {
+
+    width:100%;
+    height:100%;
+    object-fit:cover;
+
+}
+
+
+.cw-dossier-note {
+
+    margin:10px 0 0;
+    font:12px/1.35 var(--mono);
+    color:var(--dim);
+
+}
+
+
+.cw-dossier-more {
+
+    display:block;
+    margin-top:12px;
+    padding-top:10px;
+    border-top:1px solid var(--line);
+    font:13px/1.3 var(--mono);
+    color:var(--accent2);
+
+}
+
+
+.cw-dossier-more::after {
+
+    content:" →";
+
+}
+
+
 .cw-late.in {
 
     animation:cw-ink 0.4s ease-out;
