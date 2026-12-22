@@ -9156,7 +9156,7 @@ svg.dmap text.dt {
 }
 
 
-/* the side that reached tier 3 first: a brass diamond by its hero's time */
+/* the side that reached tier 3 first: a stamp-red mark by its hero's time */
 .ln-tab .ln-big b {
 
     font-weight:normal;
@@ -9171,8 +9171,7 @@ svg.dmap text.dt {
     width:6px;
     height:6px;
     margin:0 6px 2px 0;
-    background:var(--accent);
-    transform:rotate(45deg);
+    background:var(--stamp);
 
 }
 
@@ -9339,8 +9338,8 @@ svg.dmap text.dt {
 }
 
 
-/* the turning point as a Deco marquee: an outlined brass plaque flanked by diamonds, the headline in
-   the serif with the team in italic, and the stretch's numbers over a hairline */
+/* the turning point: a tag over the headline, the stretch's numbers over a hairline (stamped in the
+   noir block at the end) */
 .decided .turn-head {
 
     position:relative;
@@ -10925,6 +10924,20 @@ svg.sb-map marker.ink-t1 path, svg.sb-map .sb-pin.ink-t1 .dot { fill:var(--t1); 
 }
 
 
+/* a time in the review, linked to the Board tab at that moment */
+.dl-card a.to-board {
+
+    color:var(--text);
+    text-decoration:none;
+    white-space:nowrap;
+    border-bottom:1px dashed var(--stamp);
+
+}
+
+
+.dl-card a.to-board:hover { border-bottom-style:solid; }
+
+
 /* the turning point's stretch, linked to the Board tab at that moment */
 .decided .turn-head a.to-board {
 
@@ -10947,5 +10960,62 @@ svg.sb-map marker.ink-t1 path, svg.sb-map .sb-pin.ink-t1 .dot { fill:var(--t1); 
 .decided .turn-head a.to-board:hover {
 
     border-bottom-style:solid;
+
+}
+
+
+/* the board opened from a finding: its name with the way back, the moment, and the heroes it is about */
+.sb-case {
+
+    display:flex;
+    flex-wrap:wrap;
+    align-items:baseline;
+    gap:6px 14px;
+    max-width:760px;
+    margin:0 auto 10px;
+    padding:8px 12px;
+    border-left:3px solid var(--stamp);
+    background:rgba(var(--stamp-rgb), 0.07);
+    color:var(--dim);
+    font:13px/1.3 var(--mono);
+
+}
+
+
+.sb-case a {
+
+    color:var(--text);
+    text-decoration:none;
+    font:600 15px/1.2 var(--display);
+    letter-spacing:0.04em;
+    text-transform:uppercase;
+
+}
+
+
+.sb-case a i {
+
+    margin-right:6px;
+    color:var(--stamp);
+    font-style:normal;
+
+}
+
+
+.sb-case a:hover { color:var(--stamp); }
+.sb-case .who { display:flex; flex-wrap:wrap; gap:4px 10px; min-width:0; }
+.sb-case .who b { font-weight:700; overflow-wrap:anywhere; }
+.sb-case .who b.t0 { color:var(--t0); }
+.sb-case .who b.t1 { color:var(--t1); }
+
+
+/* a hero the finding is about: a stamp-red circle drawn round the token, like ink on a case photo */
+svg.sb-map .sb-tok .mark {
+
+    fill:none;
+    stroke:var(--stamp);
+    stroke-width:4;
+    stroke-dasharray:14 5;
+    pointer-events:none;
 
 }

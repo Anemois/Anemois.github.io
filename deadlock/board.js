@@ -90,8 +90,8 @@ function mapSvg(id, tokens) {
 function tokenSvg(id, t, i) {
 
     const x = (t.x * W).toFixed(1), y = (t.y * W).toFixed(1);
-    return `<g class="sb-tok t${t.team}" data-i="${i}" transform="translate(${x} ${y})" tabindex="0" role="button" aria-label="${esc(`${t.label || t.name || "Hero"}, ${TEAMS[t.team]}`)}"><title>${esc(t.label || t.name || "")}</title>` +
-        `<circle class="hit" r="${TOKEN_R + 14}"/><circle class="ring" r="${TOKEN_R}"/>` +
+    return `<g class="sb-tok t${t.team}${t.marked ? " marked" : ""}" data-i="${i}" transform="translate(${x} ${y})" tabindex="0" role="button" aria-label="${esc(`${t.label || t.name || "Hero"}, ${TEAMS[t.team]}`)}"><title>${esc(t.label || t.name || "")}</title>` +
+        `<circle class="hit" r="${TOKEN_R + 14}"/>${t.marked ? `<circle class="mark" r="${TOKEN_R + 9}"/>` : ""}<circle class="ring" r="${TOKEN_R}"/>` +
         `<text class="ini" dy="0.36em">${esc(initials(t.name))}</text>` + (t.icon ? portrait(id, t.icon) : "") +
         `<text class="cd" y="${TOKEN_R + 26}"></text></g>`;
 
@@ -154,12 +154,14 @@ export function boardView(ctx) {
 
 // players: [{player_slot, team, hero_id, name, deaths: [{t, dur}]}], from the match view.
 // at(slot, t) gives a position in game units (analysis.js pathsOf). objectives / bosses as in the metadata.
-export function matchBoard(ctx, { players, at, dur, objectives, bosses, matchId, start }) {
+// From the match review: mark lists the player slots a finding is about, and note ({label, back}) names
+// the finding and links back to it.
+export function matchBoard(ctx, { players, at, dur, objectives, bosses, matchId, start, mark = [], note = null }) {
 
     const { L } = ctx;
     const id = "b" + ++boardSeq;
     const end = Math.max(1, Math.floor(dur));
-    const tokens = players.map((p) => ({ team: p.team, hero: p.hero_id, name: L.H(p.hero_id).name, label: p.name ? `${L.H(p.hero_id).name} (${p.name})` : L.H(p.hero_id).name, icon: L.H(p.hero_id).icon, x: -1, y: -1 }));
+    const tokens = players.map((p) => ({ team: p.team, hero: p.hero_id, name: L.H(p.hero_id).name, label: p.name ? `${L.H(p.hero_id).name} (${p.name})` : L.H(p.hero_id).name, icon: L.H(p.hero_id).icon, x: -1, y: -1, marked: mark.includes(p.player_slot) }));
     // one position a second per player (NaN where the data has none: dead, or the path doesn't reach)
     const pos = players.map((p) => {
 
@@ -198,8 +200,12 @@ export function matchBoard(ctx, { players, at, dur, objectives, bosses, matchId,
         `<div class="sb-ticks">${ticks}</div><div class="sb-mins">${minutes}</div></div><output class="sb-clock">${mmss(BOARDS.get(id).start)}</output></div>`;
     const read = `<div class="sb-read"><span class="r0"><b data-r="k0">0</b> ${esc(TEAMS[0])}</span><span class="sb-alive"><b data-r="a0">6</b>–<b data-r="a1">6</b> alive</span>` +
         `<span class="r1">${esc(TEAMS[1])} <b data-r="k1">0</b></span><span class="sb-bossread" data-r="boss"></span><span class="sb-lost" data-r="lost"></span>${help("board")}</div>`;
+    // the finding this board was opened from, with the heroes it is about
+    const marked = tokens.filter((t) => t.marked);
+    const caseLine = note ? `<p class="sb-case"><a href="${note.back}"><i aria-hidden="true">⟵</i>${esc(note.label)}</a>` +
+        `<span>${mmss(BOARDS.get(id).start)}</span>${marked.length ? `<span class="who">${marked.map((t) => `<b class="t${t.team}">${esc(t.label)}</b>`).join("")}</span>` : ""}</p>` : "";
     return `<section class="sb sb-match" data-board="${id}">${toolsHtml(`<button type="button" class="sb-act" data-act="take">To strategy board</button>`)}` +
-        time + read + `<div class="sb-stage">${mapSvg(id, tokens)}</div></section>`;
+        caseLine + time + read + `<div class="sb-stage">${mapSvg(id, tokens)}</div></section>`;
 
 }
 

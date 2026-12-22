@@ -43,9 +43,13 @@ of the hour on the top open item of the roadmap, then small fixes.
    concrete step: narrow lane to "lane lost with no lane death" and unspent
    souls to "deaths from 20:00" (findings in `knowledge/match-data.md`,
    "Lane and unspent, split"), then real.mjs and the `mistakes` popup.
-2. **Join the review to the board.** Each mistake and the turning point opens
-   the match board at that second with the players involved marked, so the
-   review is something you can see, not only read.
+2. **Join the review to the board.** Mostly done (Dec 22 15:50 UTC): every
+   time in "What decided it" and in the mistakes' facts links to the Board tab
+   a few seconds before it (`?t=&c=&m=`), with a case line naming the finding
+   and linking back, and the heroes it is about circled in stamp red
+   (`CASES` in matches.js). Left: lost-short fights mark nobody yet (needs the
+   fight's slots in `A.short`, an analysis change); the death map and "What
+   killed them" could link the same way.
 3. **Pro knowledge.** No transcripts yet: YouTube is refused from the run
    sandbox. Ask the owner to drop transcripts into
    `/mnt/project-files/deadlock-auto/transcripts/`; until then, written guides
@@ -55,8 +59,10 @@ of the hour on the top open item of the roadmap, then small fixes.
 4. **Whole-site pass.** Walk every page at 390 and 1440 as a new visitor:
    does each page answer one question well, is anything duplicated, is the
    first load fast enough. Fix the layout, not single cards.
-5. **Noir leftovers (small).** Tier3 award diamonds (`.awards li.tier3`), the
-   farm-share needle's diamond, the turning point's old Deco comment.
+5. **Noir leftovers (small).** Awards, the farm-share needle and the turning
+   point are done. Left: brass diamonds still drawn with `rotate(45deg)` in
+   `deadlock.css` (Deco headings near line 397, and four more); check each
+   against the noir block at the end before changing.
 
 Small open items: rebuild `mapdata.js` after a map patch; rerun `study.mjs`
 with typical-player metrics when that endpoint stops giving 504; Away
@@ -77,6 +83,12 @@ with typical-player metrics when that endpoint stops giving 504; Away
 Each entry: what the big piece was, what small fixes, what blocked, next.
 Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
 
+- **Dec 22 15:47 UTC.** Big piece: roadmap 2, the review joined to the
+  board. Times in the turning point, lost-short fights, Mid Boss, Rejuvenator,
+  unused lead and each mistake's deaths and unspent souls open the Board tab
+  at that moment with the heroes circled and a case line back. On 12 real
+  matches: 70 links, none malformed. Small: two noir leftovers. Next: roadmap
+  1 (narrow lane and unspent), then mark the players of lost-short fights.
 - **Dec 22 15:32 UTC (notes trim).** Merged main (the owner's own trim of
   CLAUDE.md and lessons.md). Rewrote this file around the big picture and
   roadmap; the 16 hourly entries of Dec 22 are summarised below.

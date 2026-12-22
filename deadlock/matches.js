@@ -241,24 +241,40 @@ export async function matchView(ctx, idText, q = {}) {
 
         }));
     const nav = list.length > 1 ? tabs(list, tab, (k) => link(k), "ptabs mtabs") : "";
+    // a finding in the review opens the Board tab a few seconds before it, with the heroes it is about
+    // marked and a line back to where it came from (CASES); null when the match has no paths
+    const toBoard = A?.paths ? (t, c, slots = []) => link("board", { t: Math.max(0, Math.round(t)), c, m: slots.length ? [...new Set(slots)].join(".") : null }) : null;
     const body = {
-        overview: () => (A ? decidedCard(A, A.paths ? (t) => link("board", { t: Math.max(0, Math.round(t)) }) : null) : "") +
+        overview: () => (A ? decidedCard(A, toBoard) : "") +
             card("Souls lead", soulsGraph(teams, mi, dur, A)) +
             scoreboard(ctx, teams, won, brawl ? "street brawl players" : group ? `${group.label || "same-rank"} players` : "players of all ranks", focus) +
             lanesCard(lanes, L, nameOf, focus) + objectivesCard(mi, A),
-        mistakes: () => mistakesCard(A, L, nameOf, focus),
+        mistakes: () => mistakesCard(A, L, nameOf, focus, toBoard),
         time: () => timeCard(A, L, nameOf, q.tu, (k) => link("time", { tu: k === "all" ? null : k })),
         souls: economy,
         deaths: () => deaths,
-        board: () => boardTab(ctx, mi, players, dur, id, q.t),
+        board: () => boardTab(ctx, mi, players, dur, id, q, link),
     }[tab];
     return head + nav + body();
 
 }
 
 
+// The findings that link to the board (c= in the address): the line's name and the tab it came from.
+const CASES = {
+    turn: ["Turning point", "overview"],
+    fight: ["Fight lost a hero short", "overview"],
+    boss: ["Mid Boss", "overview"],
+    rejuv: ["Rejuvenator", "overview"],
+    idle: ["Lead not used", "overview"],
+    death: ["Death near a fallen objective", "mistakes"],
+    unspent: ["Souls unspent", "mistakes"],
+};
+
+
 // The Board tab: the strategy board with a timeline of every player's position (board.js).
-function boardTab(ctx, mi, players, dur, id, start) {
+// Opened from a finding, it marks the heroes in q.m and names the finding with a way back.
+function boardTab(ctx, mi, players, dur, id, q, link) {
 
     const people = players.map((p) => ({
         player_slot: p.player_slot, team: p.team, hero_id: p.hero_id, name: p.name,
@@ -267,7 +283,10 @@ function boardTab(ctx, mi, players, dur, id, start) {
     const order = [0, 1].flatMap((t) => people.filter((p) => p.team === t).sort((a, b) => a.player_slot - b.player_slot));
     const objectives = (mi.objectives || []).map((o) => ({ ...o, team: teamOf(o.team) }));
     const bosses = (mi.mid_boss || []).map((b) => ({ destroyed_time_s: b.destroyed_time_s, team: teamOf(b.team_killed ?? b.team_claimed) }));
-    return matchBoard(ctx, { players: order, at: pathsOf(mi.match_paths, order), dur, objectives, bosses, matchId: id, start });
+    const mark = !q.m ? [] : String(q.m).split(".").map(Number).filter((n) => Number.isInteger(n) && order.some((p) => p.player_slot === n));
+    const c = CASES[q.c];
+    const note = c ? { label: c[0], back: link(c[1]) } : null;
+    return matchBoard(ctx, { players: order, at: pathsOf(mi.match_paths, order), dur, objectives, bosses, matchId: id, start: q.t, mark, note });
 
 }
 

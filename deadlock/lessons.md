@@ -38,6 +38,9 @@ history.md and one short rule here.
 - A row of tabs stays on one row.
 - A new match card goes into the tab it belongs to, not onto Overview by
   default. Look at the whole page before handing over.
+- A time in the match review links to the Board tab at that moment, with the
+  heroes involved marked (`toBoard` and `CASES` in matches.js). A new timed
+  finding links the same way.
 - Map ground (board and death map) comes from `ground.js` as smooth outlines.
   Rebuild it after a map change.
 - Stretched charts keep their text and markers in HTML over the SVG. SVG text

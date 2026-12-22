@@ -239,7 +239,18 @@ try {
     expect(count(free, /class="sb-tok t[01]"/g) === 12 && count(free, /<select data-tok=/g) === 12 && count(free, /class="sb-obj /g) >= 20 && /data-tool="pen"/.test(free),
         "board: tokens, hero pickers, structures or tools missing");
     expect(/href="#\/match\/\d+\?tab=board">Board</.test(overview), "match: no Board tab");
-    expect(/class="to-board" href="#\/match\/\d+\?tab=board&t=\d+"/.test(overview), "match: the turning point does not open the board at its moment");
+    expect(/class="to-board" href="#\/match\/\d+\?tab=board&t=\d+&c=turn(&m=\d+(\.\d+)*)?"/.test(overview), "match: the turning point does not open the board at its moment");
+    // a finding opened on the board: its heroes marked, its name linking back to the tab it came from;
+    // an unknown finding or slot marks nothing
+    const opened = (await page(`#/match/${matchId}?tab=board&t=300&c=death&m=1.7.99&p=7`)).html;
+    expect(count(opened, /class="sb-tok t[01] marked"/g) === 2 && count(opened, /<circle class="mark"/g) === 2 &&
+        /<p class="sb-case"><a href="#\/match\/\d+\?tab=mistakes&p=7">/.test(opened) && /<span>5:00<\/span>/.test(opened),
+        "board: a finding opened on it does not mark its heroes or link back");
+    const stray = (await page(`#/match/${matchId}?tab=board&t=300&c=nonsense&m=`)).html;
+    expect(!/sb-case|marked/.test(stray), "board: an unknown finding or empty mark still draws a case line or marks");
+    const mistakesHtml = (await page(`#/match/${matchId}?tab=mistakes`)).html;
+    expect(!/class="to-board"/.test(mistakesHtml) || /class="to-board" href="#\/match\/\d+\?tab=board&t=\d+&c=(death|unspent)&m=\d+"/.test(mistakesHtml),
+        "mistakes: a timed fact links to the board without its case or player");
     const boardTab = (await page(`#/match/${matchId}?tab=board&t=600`)).html;
     expect(count(boardTab, /class="sb-tok t[01]"/g) === 12 && /type="range" min="0" max="\d+"[^>]*value="600"/.test(boardTab) && /class="k k[01]"/.test(boardTab) && /class="o o[01]"/.test(boardTab) && !/Scoreboard/.test(boardTab),
         "match: the Board tab lacks tokens, the timeline at ?t=, or its kill and structure marks");
