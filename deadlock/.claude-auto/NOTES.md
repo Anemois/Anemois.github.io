@@ -7,10 +7,44 @@ Rules and findings live in `knowledge/`; what Anemois asked for and the mistakes
 
 ## Videos and transcripts covered
 
-None from transcripts yet (YouTube refused again on Dec 22 00:46). Earlier hours worked from written guides (see `knowledge/sources.md`).
+None from transcripts yet (YouTube refused again on Dec 22 01:47). Earlier hours worked from written guides (see `knowledge/sources.md`).
 Leads not covered (no transcript reachable): Deathy pwr2WGHEKMA (3 pillars of macro), YwWdz1h97xc (mid
 game), YHc-NMmPjHg (14 timers), 5O2xp1Rc9cU (early game), tsq0e24Cfi0 (9 things); Paz 2nnVJR_gCqM;
 Skill Capped ZX2YFNL06s0; Lomein saOEq3zRRMk (Shiv).
+
+## 2026-12-22, run at 01:47 UTC (thread)
+
+Network: YouTube refused again; no transcripts folder. deadlock-api answers, and its player-stats metrics
+endpoint answered this time. deadlocklabs.gg 403. Playwright via `/tmp/pw` again.
+
+Done:
+- The 120-match folder now outlives runs: `/mnt/project-files/deadlock-auto/study-2026-12-22` (40 per band,
+  started in the 3 days before, with metrics-<group>.json and order-cache.json). New
+  `dev/deadlock/fetch-study.mjs` fetches such a folder; `dev/deadlock/order-study.mjs` measures the
+  same-order buy times (bands in turn, API answers cached in the folder).
+- study.mjs with typical players on it: lost-fights 3.2, unspent 2.5, farm 2.5, away 2.0, dead-objective
+  1.8, objdmg 1.5, picked 1.4, cc 1.4, lane 1.2, resist 1.0 (knowledge/match-data.md). Resist and lane are
+  weak on this sample.
+- Main: same-order buy times on 60 of those matches (718 players): the average of same-order players still
+  sits about 1 min after winners' buys (median -54 s first item, -68 s second, -109 s third), because buy
+  times run long to the right. Late marks: 17% / 26% of winners / losers on the first big item (lift 1.5),
+  per player 25% / 34% (1.3). Too weak to call a mistake; kept as a display only.
+- So the Souls tab's buy times now also ask how many same-order players had the item by the buy's own time
+  (item-stats `max_bought_at_s`, checked to filter each player's buy of the item: hero 69's 7409189 went
+  112k, 60.7k by 15:00, 77.3k by 20:00) and show "N% bought it later"; a buy is marked only in the soonest
+  or latest quarter (`ITEM_SHARE`). Average stays the brass tick; popup `buytimes` says why. Lanes card
+  still uses the average gap (12 more lookups there would double the Overview's wait).
+- Fix: `mmss` printed 20:60 for 1259.7 s (the Items page's "usual buy" column with real fractional
+  averages, and anywhere else); now rounds first and handles negatives. Smoke checks it.
+- Popup `buytimes` no longer says the Mistakes tab flags late core items (that rule was retired).
+
+Next:
+1. Lift of the fraction marks (soonest / latest quarter): rerun order-study with a `max_bought_at_s`
+   lookup per item (doubles its lookups; cached, so only the new ones are asked).
+2. Resist (lift 1.0 here, 1.5 before) and lane (1.2): look at which part of each rule fires on winners.
+3. Player page Builds and Analysis tabs still use the mixed average for item timing: move to the
+   fraction, or drop the marks.
+4. Lanes card: fraction instead of the average gap, if the Overview can afford the lookups.
 
 ## 2026-12-22, run at 00:46 UTC (thread)
 

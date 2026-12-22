@@ -731,12 +731,18 @@ const STRETCH_MIN = 180; // a stretch shorter than this (a game that ended just 
 export const ITEM_OFF = [60, 0.1]; // a buy counts as earlier or later than usual when off by this many seconds and this share
 const TOP_BOTTOM = 3; // in each stretch the lobby's top and bottom three are marked
 
-// A buy at t against a usual time (seconds, or null): how far off, and whether by enough to mark.
-export function timing(t, usual) {
+export const ITEM_SHARE = 0.25; // with a share known, a buy is marked when in the soonest or the latest quarter
+
+// A buy at t against a usual (average) time, seconds or null: how far off, and whether by enough to
+// mark. share (core.js orderTimes): the fraction of those players who had the item by t. When known it
+// decides the mark, since the average sits late (buy times run long to the right).
+export function timing(t, usual, share = null) {
 
     const off = usual ? t - usual : null;
+    if(share != null && usual)
+        return { usual, off, share, early: share <= ITEM_SHARE, late: share >= 1 - ITEM_SHARE };
     const big = off != null && Math.abs(off) >= Math.max(ITEM_OFF[0], ITEM_OFF[1] * usual);
-    return { usual: usual || null, off, early: big && off < 0, late: big && off > 0 };
+    return { usual: usual || null, off, share: null, early: big && off < 0, late: big && off > 0 };
 
 }
 

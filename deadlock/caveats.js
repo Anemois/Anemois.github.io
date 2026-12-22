@@ -140,8 +140,8 @@ export const HELP = {
     },
     buytimes: {
         title: "Buy times",
-        text: "Each item the player bought, in order. Items of 3,200 souls and up are held against players of this hero at this match's rank, since the last balance patch, who bought the same item after the same big items and before the hero's other usual ones: a rushed item against rushes, a late pickup against late pickups. An average over every buyer would mix the two and make each first item look minutes early. A buy at least a minute and a tenth of that usual time away is marked earlier (green) or later (red). Cheaper items, items past the sixth big one and orders that fewer than 40 games share show a dash.",
-        instead: "A late buy is not always a mistake: a situational item bought when it became needed is right. Late core items with souls already in hand are what the Mistakes tab flags.",
+        text: "Each item the player bought, in order. Items of 3,200 souls and up are held against players of this hero at this match's rank, since the last balance patch, who bought the same item after the same big items and before the hero's other usual ones: a rushed item against rushes, a late pickup against late pickups. The brass tick is those players' average and the figure beside each item says how many of them bought it later (or, when that count is missing, how far the buy was from the average). The average sits late, because a few very slow buys pull it up, so a buy is marked only when it is sooner (green) or later (red) than three quarters of them. Cheaper items, items past the sixth big one and orders that fewer than 40 games share show a dash.",
+        instead: "A late buy is not a mistake by itself: in 60 real ranked matches a late big item came from losers only a little more often than from winners, and a situational item bought when it became needed is right. The Mistakes tab judges the souls behind it (deaths, farm), not the clock.",
     },
     timeuse: {
         title: "Where the time went",

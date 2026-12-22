@@ -454,14 +454,18 @@ function econItems(me, L, nameOf, dur) {
 
         const big = (x.cost || 0) >= ITEM_DOT;
         const mark = x.early ? "up" : x.late ? "down" : "";
-        const span = x.usual ? `<i class="bt-span" style="left:${at(Math.min(x.t, x.usual))}%;width:${(at(Math.max(x.t, x.usual)) - at(Math.min(x.t, x.usual))).toFixed(2)}%"></i><i class="bt-usual" style="left:${at(x.usual)}%" title="Usual ${mmss(x.usual)}"></i>` : "";
+        const span = x.usual ? `<i class="bt-span" style="left:${at(Math.min(x.t, x.usual))}%;width:${(at(Math.max(x.t, x.usual)) - at(Math.min(x.t, x.usual))).toFixed(2)}%"></i><i class="bt-usual" style="left:${at(x.usual)}%" title="Average ${mmss(x.usual)}"></i>` : "";
+        // with the fraction known: how many of the same-order players bought it later (the average
+        // sits late, so a gap to it can read +1:00 for a buy sooner than most); else the gap to the average
+        const fig = x.share != null ? `<b title="Average ${mmss(x.usual)} (${diff(x)})">${Math.round((1 - x.share) * 100)}%</b><small>bought it later</small>` :
+            `<b>${diff(x)}</b><small>${x.usual ? `avg ${mmss(x.usual)}` : "no usual"}</small>`;
         return `<li class="bt-row${big ? " big" : ""}${mark ? " " + mark : ""}"><div class="it">${L.itemIcon(x.id)}<span class="inm">${esc(L.I(x.id).name)}<small>${mmss(x.t)}${x.sold ? ` · sold ${mmss(x.sold)}` : ""}</small></span></div>` +
             `<div class="bt-track">${span}<i class="bt-gem" style="left:${at(x.t)}%"></i></div>` +
-            `<span class="bt-off">${big ? `<b>${diff(x)}</b><small>${x.usual ? `usual ${mmss(x.usual)}` : "no usual"}</small>` : ""}</span></li>`;
+            `<span class="bt-off">${big ? fig : ""}</span></li>`;
 
     };
     const big = me.items.filter((x) => (x.cost || 0) >= ITEM_DOT && x.off != null);
-    const strip = big.length ? `<div class="dl-strip small">${stat(big.filter((x) => x.early).length, "Earlier than usual", `of ${big.length} items at 3,200+`)}${stat(big.filter((x) => x.late).length, "Later than usual", `of ${big.length} items at 3,200+`)}</div>` : "";
+    const strip = big.length ? `<div class="dl-strip small">${stat(big.filter((x) => x.early).length, "Sooner than most", `of ${big.length} items at 3,200+`)}${stat(big.filter((x) => x.late).length, "Later than most", `of ${big.length} items at 3,200+`)}</div>` : "";
     const who = nameOf(me) || L.H(me.hero_id).name;
     return card(`Buy times, ${esc(who)}`, strip + `<div class="bt"><div class="bt-scale">${ticks.join("")}</div>` +
         `<ol class="bt-list" style="--bt-step:${((600 / end) * 100).toFixed(3)}%">${me.items.map(row).join("")}</ol></div>`, help("buytimes"), "ecitems");

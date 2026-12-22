@@ -71,6 +71,12 @@ try {
 
     }
 
+    // times round to the second before splitting: the API's averages have fractions (1259.7 s is 21:00, not 20:60)
+    const {mmss} = await import(pathToFileURL(path.join(site, "deadlock/ui.js")));
+    for(const [s, want] of [[1259.7, "21:00"], [59.5, "1:00"], [0, "0:00"], [-30, "-0:30"], [null, "–"]])
+        if(mmss(s) !== want)
+            fail(`mmss(${s}) gave ${mmss(s)}, not ${want}`);
+
     // the weekly files give back exactly the matches that went in, and an old single-file database moves over
     const {encodeWeek, decodeWeek, loadStore, saveStore} = await import(pathToFileURL(path.join(site, "deadlock/store.js")));
     const kept = await loadStore(out);
@@ -301,6 +307,13 @@ try {
         const fake = {get: async (_, q) => (q.include_item_ids.at(-1) === 2 ? [{item_id: 2, matches: ORDER_MIN - 1, avg_buy_time_s: 700}] : q.include_item_ids.at(-1) === 3 ? Promise.reject(new Error("504")) : [{item_id: 9, matches: 999, avg_buy_time_s: 1}, {item_id: q.include_item_ids.at(-1), matches: 500, avg_buy_time_s: 610.4}])};
         const ot = await orderTimes(fake, {hero: 7, buys: [{id: 1}, {id: 2}, {id: 3}, {id: 4}], rivals: [], group: grp, since: 0});
         expect(ot[0]?.usual === 610 && ot[0].n === 500 && ot[1] === null && ot[2] === null && ot[3]?.usual === 610, "buy order: thin or failed lookups are not left empty");
+        // with shares: a second lookup with max_bought_at_s at the buy's own time gives the fraction who
+        // had it by then, and the mark comes from that fraction, not from the (late-sitting) average
+        const fake2 = {get: async (_, q) => [{item_id: q.include_item_ids.at(-1), matches: q.max_bought_at_s ? (q.max_bought_at_s < 600 ? 100 : 450) : 500, avg_buy_time_s: 700}]};
+        const os = await orderTimes(fake2, {hero: 7, buys: [{id: 1, t: 500.4}, {id: 2, t: 650}], rivals: [], group: grp, since: 0, shares: true});
+        const {timing} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+        const t1 = timing(500, os[0]?.usual, os[0]?.share), t2 = timing(650, os[1]?.usual, os[1]?.share), t3 = timing(650, 700, 0.5);
+        expect(os[0]?.share === 0.2 && os[1]?.share === 0.9 && t1.early && !t1.late && t2.late && !t2.early && !t3.early && !t3.late && ot[0]?.share === null, "buy order: shares or the marks from them are wrong");
         const noAvg = econOf({duration_s: 1800, players: ps}, {itemCost: (i) => i * 1000});
         expect(noAvg.players.every((P) => P.items.every((x) => x.usual == null && !x.early && !x.late)), "souls tab: buy times have a usual time without a same-order lookup");
         // the match's rank (matchBadge): Valve's average when there; else the team averages, else the

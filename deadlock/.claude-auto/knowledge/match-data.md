@@ -279,3 +279,37 @@ soonest rivals first, up to 10 pairs in all). Fewer than 40 matches like it: no 
 mixed average. On the Eternus sample most 4th-6th items found fewer than 40 matches; mid ranks have more.
 Not yet tested for lift with study.mjs (needs the 120-match folder again).
 
+
+## 120 real ranked matches, second set, and the same-order check (2026-12-22, run at 01:47 UTC)
+
+Folder kept at /mnt/project-files/deadlock-auto/study-2026-12-22 (40 per band 10-66, 71-96, 101-116; 25-50
+min; started 3 h to 3 days before). Typical-player metrics answered this time.
+
+| rule | winners | losers | lift |
+| --- | --- | --- | --- |
+| lost-fights | 18% | 57% | 3.2 |
+| unspent | 2% | 5% | 2.5 |
+| farm | 2% | 4% | 2.5 |
+| away | 16% | 32% | 2.0 |
+| dead-objective | 26% | 47% | 1.8 |
+| objective damage | 4% | 6% | 1.5 |
+| picked | 27% | 38% | 1.4 |
+| cc | 8% | 11% | 1.4 |
+| lane | 17% | 21% | 1.2 |
+| resist | 19% | 19% | 1.0 |
+
+Losing team's costed mistakes larger in 104 of 120. Resist was 1.5-1.6 on the two earlier sets; three sets
+together it is weak, so it stays Possible with no soul cost until looked at.
+
+Same-order buy times (order-study.mjs, 60 of the matches, bands in turn, first three big items): a usual
+time was found for 702 of 718 first items, 644 of 716 second, 553 of 711 third. Buy minus the same-order
+average, median: first item winners -54 s, losers -19 s; second -68 / -61; third -109 / -100. So the
+same-order average still sits late (it is an average of a distribution with a long right tail; the API gives
+no median). Marked late by the page's old rule: 17% / 26% (1.5), 13% / 18% (1.3), 7% / 11% (1.6); per player
+any 25% / 34% (1.3); 2+ min late on the first item by band: low 6% / 25%, mid 14% / 12%, high 7% / 20%,
+Eternus 19% / 27% (about 240, 240, 170, 50 items: noisy). Not a mistake rule.
+
+`max_bought_at_s` on item-stats filters each player's buy of the item (hero 69, item 7409189, ranked low
+ranks: 112,518 buyers, 60,730 by 15:00, 77,262 by 20:00, 89,946 by 25:00, average moving 16:27 -> 9:36 ->
+11:16 -> 12:50). So "had it by time t" / "all" is the fraction of players who were as quick, a fair
+baseline where the average is not. The Souls tab uses it.

@@ -220,13 +220,13 @@ export async function matchView(ctx, idText, q = {}) {
         deaths && { k: "deaths", label: "Deaths", n: players.reduce((n, p) => n + (p.deaths || 0), 0) },
     ].filter(Boolean);
     const tab = list.some((t) => t.k === q.tab) ? q.tab : "overview";
-    const order = (hero, buys) => (group && !brawl ? sameOrder(ctx, hero, buys, group, S.general) : Promise.resolve([]));
+    const order = (hero, buys, shares) => (group && !brawl ? sameOrder(ctx, hero, buys, group, S.general, shares) : Promise.resolve([]));
     if(tab === "souls" && E && focus) {
 
         const P = E.players.find((x) => Number(x.account_id) === focus);
         const big = P ? P.items.filter((x) => (x.cost || 0) >= LANE_BIG) : [];
-        const o = await order(P?.hero_id, big);
-        big.forEach((x, i) => Object.assign(x, timing(x.t, o[i]?.usual)));
+        const o = await order(P?.hero_id, big, true);
+        big.forEach((x, i) => Object.assign(x, timing(x.t, o[i]?.usual, o[i]?.share)));
 
     }
     if(tab === "overview")
@@ -255,13 +255,13 @@ export async function matchView(ctx, idText, q = {}) {
 // Each big item's usual time (in buy order) among players of the hero at the match's rank who bought
 // it after the same big items and before the hero's other usual ones (core.js orderTimes), since the
 // balance patch and at most ORDER_DAYS back. A lookup that fails or finds too few games gives none.
-function sameOrder(ctx, hero, buys, group, general) {
+function sameOrder(ctx, hero, buys, group, general, shares = false) {
 
     if(!hero || !buys.length)
         return Promise.resolve([]);
     const since = Math.max(Math.floor(Date.now() / 1000) - ORDER_DAYS * 86400, Math.floor(Date.parse(BALANCE_PATCH) / 1000) || 0);
-    const key = `order-${group.key}-${hero}-${buys.map((x) => x.id).join(".")}`;
-    return ctx.live(key, () => orderTimes(ctx.api, { hero, buys, rivals: rivalsOf(general, hero, group), group, since, limit: 3 })).catch(() => []);
+    const key = `order-${group.key}-${hero}-${buys.map((x) => x.id + (shares ? "@" + Math.round(x.t) : "")).join(".")}`;
+    return ctx.live(key, () => orderTimes(ctx.api, { hero, buys, rivals: rivalsOf(general, hero, group), group, since, limit: 3, shares })).catch(() => []);
 
 }
 

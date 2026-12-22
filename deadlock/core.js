@@ -846,9 +846,14 @@ export function orderQuery(hero, before, id, rivals, group, since) {
 }
 
 
-// The same-order usual time ({ usual, n } or null) of each of buys ([{ id }] big items in buy order).
-// A failed or thin lookup gives null: no usual time rather than the mixed average.
-export async function orderTimes(api, { hero, buys, rivals, group, since, limit = 4 }) {
+// The same-order usual time ({ usual, n, share } or null) of each of buys ([{ id, t }] big items in buy
+// order). A failed or thin lookup gives null: no usual time rather than the mixed average.
+// usual is those players' average buy time. Buy times run long to the right (a few very late buys pull
+// the average up), so in 60 real ranked matches winners' items came about a minute before it. With
+// `shares`, a second lookup counts those players who had the item by the buy's own time t
+// (max_bought_at_s filters each player's buy of it): share 0.3 means 30% had it by then, so the buy
+// was sooner than 70% of them. That fraction is fair where the average is not.
+export async function orderTimes(api, { hero, buys, rivals, group, since, limit = 4, shares = false }) {
 
     const out = buys.map(() => null);
     let next = 0;
@@ -859,8 +864,17 @@ export async function orderTimes(api, { hero, buys, rivals, group, since, limit 
             const i = next++;
             const rows = await api.get("/v1/analytics/item-stats", orderQuery(hero, buys.slice(0, i).map((x) => x.id), buys[i].id, rivals, group, since)).catch(() => null);
             const r = Array.isArray(rows) ? rows.find((x) => x.item_id === buys[i].id) : null;
-            if(r && r.matches >= ORDER_MIN && r.avg_buy_time_s)
-                out[i] = { usual: Math.round(r.avg_buy_time_s), n: r.matches };
+            if(!(r && r.matches >= ORDER_MIN && r.avg_buy_time_s))
+                continue;
+            out[i] = { usual: Math.round(r.avg_buy_time_s), n: r.matches, share: null };
+            if(shares && buys[i].t != null) {
+
+                const q = { ...orderQuery(hero, buys.slice(0, i).map((x) => x.id), buys[i].id, rivals, group, since), max_bought_at_s: Math.round(buys[i].t) };
+                const by = await api.get("/v1/analytics/item-stats", q).catch(() => null);
+                if(Array.isArray(by))
+                    out[i].share = Math.min(1, (by.find((x) => x.item_id === buys[i].id)?.matches || 0) / r.matches);
+
+            }
 
         }
 

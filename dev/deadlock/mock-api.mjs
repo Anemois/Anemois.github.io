@@ -212,6 +212,9 @@ createServer(async (req, res) => {
                 avg_buy_time_s: 200 + (i.id % 40) * 60 - (Number(url.searchParams.get("min_average_badge")) >= 111 ? 180 : 0) })))
             : url.searchParams.get("bucket") === "game_time_min"
             ? ITEMS.flatMap((i) => Array.from({ length: 30 }, (_, m) => ({ item_id: i.id, bucket: m, wins: Math.floor((40 - m) * 10), losses: 0, matches: 600 })))
+            // with max_bought_at_s, only the buys by then (the buy-time fractions on the Souls tab): more the later it is
+            : url.searchParams.has("max_bought_at_s")
+            ? ITEMS.map((i) => ({ item_id: i.id, bucket: 0, wins: 500, losses: 500, matches: Math.round(2000 * Math.min(1, Math.max(0, (Number(url.searchParams.get("max_bought_at_s")) - 300) / 1800))), avg_buy_time_s: 600 }))
             : ITEMS.map((i) => ({ item_id: i.id, bucket: 0, wins: 2000, losses: 2000, matches: 2000 + Math.floor(rnd() * 4000), avg_buy_time_s: 600 + rnd() * 900 })));
         case "/v1/analytics/hero-counter-stats": return send(HEROES.flatMap((h) => HEROES.filter((e) => e.id !== h.id).map((e) => ({ hero_id: h.id, enemy_hero_id: e.id, wins: 300 + Math.floor(rnd() * 200), matches_played: 800 }))));
         case "/v1/analytics/hero-synergy-stats": return send(HEROES.flatMap((h) => HEROES.filter((e) => e.id > h.id).map((e) => ({ hero_id1: h.id, hero_id2: e.id, wins: 300 + Math.floor(rnd() * 200), matches_played: 800 }))));
