@@ -59,7 +59,8 @@ export function homeView(ctx) {
             S.pro.recent.length ? `<div class="feed">${S.pro.recent.slice(0, 5).map((m) => matchRow(ctx, m)).join("")}</div>` : empty("No pro matches yet.") },
         { id: "items", x: 1170, y: 60, w: 260, r: 1.5, to: href("items"), title: "Items", body: item },
         { id: "pro", x: 1460, y: 40, w: 270, r: -1.2, to: href("pro"), title: "Pro meta", tag: "Most active", body:
-            `<ol class="mlist">${S.pro.players.slice(0, 6).map((p) => `<li><a class="nm" href="${href("player/" + p.account_id)}">${esc(p.name || "Account " + p.account_id)}</a><span class="hs">${p.heroes.slice(0, 2).map(([h]) => L.heroIcon(h, "small")).join("")}</span><small>${num(p.games)} games · <span class="${tone(p.wins / p.games, proBase(pc), 0.03)}">${pct(p.wins / p.games, 0)}</span></small></li>`).join("")}</ol>` },
+            `<ol class="mlist cw-filed">${S.pro.players.slice(0, 6).map((p, i) => `<li><a class="nm" href="${href("player/" + p.account_id)}">${esc(p.name || "Account " + p.account_id)}</a><span class="hs">${p.heroes.slice(0, 2).map(([h]) => L.heroIcon(h, "small")).join("")}</span><small>${num(p.games)} games · <span class="${tone(p.wins / p.games, proBase(pc), 0.03)}">${pct(p.wins / p.games, 0)}</span></small>` +
+                `<template data-file>${proFile(ctx, p, i + 1)}</template></li>`).join("")}</ol>` },
         { id: "board", x: 690, y: 850, w: 340, r: -1.4, to: href("board"), title: "Strategy board", body: `<a class="cw-mapl" href="${href("board")}" tabindex="-1">${mapSketch(300)}</a>` },
         { id: "patches", x: 1060, y: 900, w: 270, r: 2, paper: true, to: href("patches"), title: "Patch notes", body:
             patch ? `<p class="cw-note"><b>${esc(day(patch.t))}</b>${esc(ago(patch.t))}</p>` : `<p class="cw-note"><b>Patch notes</b></p>` },
@@ -109,6 +110,51 @@ export function heroFile(ctx, r, of, medianPick) {
         (vs.length || syn.length ? `<div class="cw-dossier-mu">${list("Hard against", vs.slice(-2).reverse())}${list("Easy against", vs.slice(0, 2))}${list("Best partner", syn.slice(0, 1), "partner")}</div>` +
             `<p class="cw-dossier-note">Matchups: win rate against what both heroes' strength predicts, in Ascendant and Eternus games.</p>` : "") +
         `<a class="cw-dossier-more" href="${href("hero/" + h.slug)}">${esc(h.name)}'s builds, items and every matchup</a>`;
+
+}
+
+
+// A pro's file, kept in the Pro meta sheet and pinned over the wall when their name is clicked: this
+// week's games and win rate against the busiest pros, the heroes they play most, and the last pro
+// match they were seen in, all from the snapshot (no fetch).
+export function proFile(ctx, p, place) {
+
+    const { S, L } = ctx;
+    const name = p.name || "Account " + p.account_id;
+    const ps = S.pro.players;
+    const base = proBase(S.pro.cohorts.pro);
+    const games = ps.map((x) => x.games).sort((a, b) => a - b);
+    const median = games.length ? games[Math.floor(games.length / 2)] : 0;
+    const wr = p.games ? p.wins / p.games : 0;
+    const groups = [p.dlns && "Deadlock Night Shift", p.e6 && "Eternus 6"].filter(Boolean).join(" · ");
+    const facts = [
+        `<li><b class="${tone(wr, base, 0.03)}">${pct(wr, 0)}</b> of ${num(p.games)} games won, the busiest pros ${pct(base, 0)}</li>`,
+        `<li><b>${num(p.games)}</b> games this week, the median of the ${ps.length} busiest ${num(median)}</li>`,
+        groups ? `<li>${esc(groups)}</li>` : "",
+    ].join("");
+    // the heroes they played most this week, as a share of their own games
+    const heroes = p.heroes.map(([h, n]) =>
+        `<li><a href="${href("hero/" + L.H(h).slug)}"><span class="ico">${img(L.H(h).icon, "")}</span><span>${esc(L.H(h).name)}</span></a><span>${num(n)} of ${num(p.games)}</span></li>`).join("");
+    // the newest pro match in the feed with them in it
+    let seen = "";
+    for(const m of S.pro.recent) {
+
+        const ti = m.teams.findIndex((t) => t.some((x) => x.a === p.account_id));
+        if(ti < 0)
+            continue;
+        const me = m.teams[ti].find((x) => x.a === p.account_id);
+        const won = (m.win === 1 || m.win === "Team1" || m.win === "k_ECitadelLobbyTeam_Team1" ? 1 : 0) === ti;
+        seen = `<div class="partner"><h4>Last seen</h4><ol><li><a href="${href("match/" + m.id)}"><span class="ico">${img(L.H(me.h).icon, "")}</span>` +
+            `<span>${esc(L.H(me.h).name)}, ${won ? "won" : "lost"} ${me.k}/${me.de}/${me.as}</span></a><span>${esc(ago(m.t))}</span></li></ol></div>`;
+        break;
+
+    }
+    const top = p.heroes[0] ? L.H(p.heroes[0][0]) : null;
+    return `<header><h3><a href="${href("player/" + p.account_id)}">${esc(name)}</a></h3><span class="cw-tag">${place} of ${ps.length} by games</span></header>` +
+        `<button class="cw-x" type="button" aria-label="Close ${esc(name)}'s file">×</button>` +
+        `<div class="cw-dossier-id"><span class="mug">${top ? img(top.card || top.icon, "") : ""}</span><ul class="cw-facts">${facts}</ul></div>` +
+        (heroes || seen ? `<div class="cw-dossier-mu">${heroes ? `<div class="partner"><h4>Plays most</h4><ol>${heroes}</ol></div>` : ""}${seen}</div>` : "") +
+        `<a class="cw-dossier-more" href="${href("player/" + p.account_id)}">${esc(name)}'s matches, scored against typical players</a>`;
 
 }
 

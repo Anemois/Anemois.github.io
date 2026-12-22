@@ -44,6 +44,15 @@ async function wallMoves(base, matchId) {
     await tab.goto(base + "#/");
     await tab.waitForSelector(".cw-wall[data-live]", {timeout: 30000});
     const tf = () => tab.evaluate(() => document.querySelector(".cw-world").style.transform);
+    // the opening view cuts no sheet at the top of the wall (the line-up may peek in at the bottom)
+    const cut = await tab.evaluate(() => {
+
+        const v = document.querySelector(".cw-wall").getBoundingClientRect();
+        return [...document.querySelectorAll(".cw-world > .cw-sheet")].filter((el) => el.getBoundingClientRect().top < v.top - 1).map((el) => el.dataset.id);
+
+    });
+    if(cut.length)
+        fail("case wall: the opening view cuts off the top of " + cut.join(", "));
     const start = await tf();
     const sh = await tab.locator(".cw-sheet.cw-pro").boundingBox();
     await tab.mouse.move(sh.x + 30, sh.y + 60);
@@ -182,6 +191,54 @@ async function wallFile(base) {
         await tab.waitForTimeout(800);
         if(!/^#\/hero\//.test(await tab.evaluate(() => location.hash)))
             fail("case wall: the file's link does not open the hero page");
+
+    }
+    // a pro's name on the Pro meta sheet (top right of the wall) pins their file beside the sheet
+    await tab.goto(base + "#/");
+    await tab.waitForSelector(".cw-wall[data-live]", {timeout: 30000});
+    await tab.click(".cw-ctl [data-z=fit]");
+    await tab.waitForTimeout(400);
+    await tab.locator(".cw-filed a.nm").nth(1).click();
+    await tab.waitForTimeout(500);
+    if(await tab.evaluate(() => location.hash) !== "#/" || !await tab.locator(".cw-dossier.cw-side").count())
+        fail("case wall: a pro's name did not pin their file beside the Pro meta sheet");
+    else {
+
+        const bad = await tab.evaluate(() => {
+
+            const c = document.querySelector(".cw-dossier"), r = c.getBoundingClientRect(), v = document.querySelector(".cw-wall").getBoundingClientRect();
+            const sh = document.querySelector(".cw-sheet.cw-pro").getBoundingClientRect();
+            const out = [];
+            if(r.left < v.left - 2 || r.right > v.right + 2 || r.top < v.top - 2 || r.bottom > v.bottom + 2)
+                out.push("the pro file is not in view");
+            if(r.right > sh.left + 4)
+                out.push("the pro file covers the Pro meta sheet");
+            // from layout (the file is turned a little), leaving out the tack that holds the string
+            const right = (el) => {
+
+                let x = el.offsetWidth;
+                for(; el && el !== c; el = el.offsetParent)
+                    x += el.offsetLeft;
+                return x;
+
+            };
+            const over = [...c.querySelectorAll("*")].filter((el) => el.offsetParent && !el.classList.contains("cw-pin") && right(el) > c.clientWidth + 1);
+            if(over.length)
+                out.push("the pro file's text overflows it: " + over.map((el) => el.className || el.tagName).slice(0, 4).join(", "));
+            for(const el of c.querySelectorAll(".cw-dossier-mu li, .cw-facts li"))
+                if(el.scrollWidth > el.clientWidth + 1)
+                    out.push("overflowing in the pro file: " + el.textContent.trim().slice(0, 30));
+            if(document.activeElement !== c.querySelector("h3 a"))
+                out.push("focus did not move into the pro file");
+            return out;
+
+        });
+        for(const b of bad)
+            fail("case wall: " + b);
+        await tab.locator(".cw-wall").screenshot({path: path.join(shots, "home-profile-1440.png")});
+        await tab.keyboard.press("Escape");
+        if(await tab.locator(".cw-dossier").count() || !await tab.evaluate(() => document.activeElement?.closest(".cw-filed")))
+            fail("case wall: Escape did not take the pro file down and return to the name");
 
     }
     await tab.setViewportSize({width: 390, height: 844});

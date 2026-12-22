@@ -11674,6 +11674,25 @@ svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dash
 }
 
 
+/* a file hung beside its sheet takes the string at its side, level with the link */
+.cw-side .cw-tack {
+
+    top:51px;
+    bottom:auto;
+    left:auto;
+    right:-9px;
+
+}
+
+
+.cw-side.cw-side-r .cw-tack {
+
+    right:auto;
+    left:-9px;
+
+}
+
+
 .cw-x {
 
     position:absolute;

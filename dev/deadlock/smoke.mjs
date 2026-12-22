@@ -193,7 +193,15 @@ try {
         expect(mugs.every((m, i) => +m[1] === i + 1 && (!i || +mugs[i - 1][2] >= +m[2])), "home: the line-up is not in win-rate order");
         // each mugshot keeps its hero's file, pinned over the wall on a click: numbers against a
         // baseline, matchups against what strength predicts, and the way to the full hero page
-        const files = [...home.matchAll(/<template data-file>([\s\S]*?)<\/template>/g)].map((m) => m[1]);
+        const allFiles = [...home.matchAll(/<template data-file>([\s\S]*?)<\/template>/g)].map((m) => m[1]);
+        const files = allFiles.filter((f) => /^<header><h3><a href="#\/hero\//.test(f));
+        // each pro on the Pro meta sheet keeps a file too: win rate against the busiest pros, games
+        // against the median busy pro, the heroes they play most, and the way to their player page
+        const proFiles = allFiles.filter((f) => /^<header><h3><a href="#\/player\//.test(f));
+        expect(proFiles.length === Math.min(6, snap.pro.players.length) && files.length + proFiles.length === allFiles.length, `home: ${proFiles.length} pro files for ${snap.pro.players.length} pros`);
+        expect(proFiles.every((f) => /games won, the busiest pros \d+%/.test(f) && /games this week, the median of the \d+ busiest \d+/.test(f) && /<h4>Plays most<\/h4>/.test(f) && /class="cw-x"/.test(f) && /class="cw-dossier-more" href="#\/player\/\d+"/.test(f)), "home: a pro file misses a baseline, its heroes, the close button or the way to the player page");
+        expect(proFiles.every((f) => !/<a [^>]*>(?:(?!<\/a>)[\s\S])*<a /.test(f)), "home: a pro file has a link inside a link");
+        expect(proFiles.some((f) => /<h4>Last seen<\/h4><ol><li><a href="#\/match\/\d+">[^]*?, (?:won|lost) \d+\/\d+\/\d+<\/span>/.test(f)), "home: no pro file shows the last pro match they were seen in");
         expect(files.length === mugs.length, `home: ${files.length} hero files for ${mugs.length} mugshots`);
         expect(files.every((f) => /<h3><a href="#\/hero\/[a-z0-9_-]+">/.test(f) && /win rate, against 50%/.test(f) && /the usual hero \d+%/.test(f) && /class="cw-x"/.test(f) && /class="cw-dossier-more" href="#\/hero\//.test(f)), "home: a hero file misses its title link, a baseline, the close button or the way to the hero page");
         expect(files.filter((f) => /<h4>Hard against<\/h4>/.test(f) && /<h4>Easy against<\/h4>/.test(f)).length >= files.length * 0.8, "home: most hero files have no matchups");

@@ -339,14 +339,15 @@ export function mountCaseWall(root) {
     };
     const box = () => wall.getBoundingClientRect();
 
-    // the opening view: the case file in the middle at a size that reads; "all" fits the whole wall
+    // the opening view: the wall across the middle at a size that reads; "all" fits the whole wall
     function fit(all) {
 
         const r = box();
         const whole = Math.min(r.width / WALL.W, r.height / WALL.H);
         s = all ? whole * 0.96 : Math.max(0.5, Math.min(1, whole * 1.15));
         x = (r.width - WALL.W * s) / 2;
-        y = (r.height - WALL.H * s) / 2;
+        // taller than the view: keep the top sheets whole and let the line-up peek in at the bottom
+        y = all || WALL.H * s <= r.height ? (r.height - WALL.H * s) / 2 : 16;
         apply();
 
     }
@@ -563,8 +564,8 @@ export function mountCaseWall(root) {
 
     }
 
-    // a mugshot in the line-up pins that hero's file over the wall, joined to it by string, instead
-    // of leaving; the same mugshot, the file's ×, or Escape takes it down
+    // a mugshot in the line-up (or a pro's name on the Pro meta sheet) pins that file over the wall,
+    // joined to it by string, instead of leaving; the same link, the file's ×, or Escape takes it down
     let file = null;
     function closeFile(refocus) {
 
@@ -593,16 +594,38 @@ export function mountCaseWall(root) {
         card.dataset.id = mug.closest(".cw-sheet").dataset.id;
         card.dataset.href = mug.getAttribute("href");
         card.setAttribute("role", "dialog");
-        card.setAttribute("aria-label", (mug.querySelector("b")?.textContent || "Hero") + "'s file");
+        card.setAttribute("aria-label", (mug.querySelector("b") || mug).textContent.trim() + "'s file");
         // a slight tilt that stays the same for the same hero
         const tilt = ((mug.getAttribute("href").length * 37) % 5 - 2) * 0.6;
         card.style.cssText = `--x:${Math.round(Math.max(20, Math.min(WALL.W - w - 20, mx + li.offsetWidth / 2 - w / 2)))};--y:0;--w:${w};--r:${tilt}deg`;
         card.innerHTML = `<i class="cw-pin" aria-hidden="true"></i>` + tpl.innerHTML;
         world.appendChild(card);
-        // hang it above the mugshot, as far up as its height needs, never off the top
-        const top = Math.max(20, my - card.offsetHeight - 46);
+        // hang it above the link, as far up as its height needs; where there is no room above (a
+        // sheet near the top of the wall), hang it beside the sheet instead, level with the link
+        const h = card.offsetHeight;
+        let top = my - h - 46, p, q;
+        if(top >= 20) {
+
+            p = { x: card.offsetLeft + w / 2, y: top + h - 8 };
+            q = { x: mx + li.offsetWidth / 2, y: my + 4 };
+
+        }
+        else {
+
+            const sheet = mug.closest(".cw-sheet");
+            const [sx] = onWorld(sheet);
+            const left = sx - w - 50 >= 20;
+            const fx = left ? sx - w - 50 : Math.min(WALL.W - w - 20, sx + sheet.offsetWidth + 50);
+            top = Math.max(20, Math.min(WALL.H - h - 20, my - 40));
+            card.style.setProperty("--x", Math.round(fx));
+            p = { x: left ? fx + w - 8 : fx + 8, y: top + 60 };
+            q = { x: left ? mx - 6 : mx + li.offsetWidth + 6, y: my + li.offsetHeight / 2 };
+            card.classList.add("cw-side");
+            if(!left)
+                card.classList.add("cw-side-r");
+
+        }
         card.style.setProperty("--y", top);
-        const p = { x: card.offsetLeft + w / 2, y: top + card.offsetHeight - 8 }, q = { x: mx + li.offsetWidth / 2, y: my + 4 };
         // its own layer of string, over the line-up (which hides the wall's strings) and under the file
         const string = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         string.setAttribute("class", "cw-strings cw-file-string");
@@ -615,9 +638,9 @@ export function mountCaseWall(root) {
         tack.className = "cw-pin cw-tack";
         tack.setAttribute("aria-hidden", "true");
         card.appendChild(tack);
-        // the file and its mugshot together in view, then focus inside it for the keyboard
-        const span = my + li.offsetHeight - top;
-        bringBox(Math.min(card.offsetLeft, mx), top, Math.max(card.offsetLeft + w, mx + li.offsetWidth) - Math.min(card.offsetLeft, mx), span);
+        // the file and its link together in view, then focus inside it for the keyboard
+        const y0 = Math.min(top, my), y1 = Math.max(top + h, my + li.offsetHeight);
+        bringBox(Math.min(card.offsetLeft, mx), y0, Math.max(card.offsetLeft + w, mx + li.offsetWidth) - Math.min(card.offsetLeft, mx), y1 - y0);
         card.querySelector("h3 a")?.focus({ preventScroll: true });
 
     }
@@ -651,7 +674,7 @@ export function mountCaseWall(root) {
             return;
 
         }
-        const mug = e.target.closest(".cw-mugs a");
+        const mug = e.target.closest(".cw-mugs a, .cw-filed a.nm");
         if(!mug)
             return;
         e.preventDefault();
