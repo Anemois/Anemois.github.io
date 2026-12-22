@@ -39,9 +39,11 @@ Done:
 - Popup `buytimes` no longer says the Mistakes tab flags late core items (that rule was retired).
 
 Next:
-1. Lift of the fraction marks (soonest / latest quarter): rerun order-study with a `max_bought_at_s`
-   lookup per item (doubles its lookups; cached, so only the new ones are asked).
-2. Resist (lift 1.0 here, 1.5 before) and lane (1.2): look at which part of each rule fires on winners.
+1. Done this run: on 40 matches the fraction is fair (median 45% winners / 50% losers) and the latest
+   quarter marks 18% / 25% (lift 1.4): display only. Items 2-3 not measured with --shares yet.
+2. Resist: on this set 276 of 277 marks are ability damage, 138 winners / 139 losers; holding it against the
+   lobby's share made it worse (winners marked more; knowledge/match-data.md). Try the damage in the seconds
+   before each death only; if still near 1, retire it as late items was. Lane (1.2): same question.
 3. Player page Builds and Analysis tabs still use the mixed average for item timing: move to the
    fraction, or drop the marks.
 4. Lanes card: fraction instead of the average gap, if the Overview can afford the lookups.

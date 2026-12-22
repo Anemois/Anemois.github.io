@@ -4,7 +4,10 @@
 // this prints how often winners and losers come out late or early, by item position and by margin.
 // The API's answers are kept in <folder>/order-cache.json, so a rerun asks only for what is new.
 //
-//   NODE_USE_ENV_PROXY=1 node dev/deadlock/order-study.mjs <folder> [items = 3] [matches = all]
+//   NODE_USE_ENV_PROXY=1 node dev/deadlock/order-study.mjs <folder> [items = 3] [matches = all] [--shares]
+//
+// --shares also asks, per item, how many of those players had it by the buy's time (the Souls tab's
+// marks: soonest or latest quarter), one more lookup per item.
 //
 // Matches are taken in turn from each rank band, so a limit keeps the bands even. About 30 lookups a
 // match at 1 to 4 s each: 60 matches take about 20 minutes the first time.
@@ -30,6 +33,7 @@ if(!folder) {
 }
 const ITEMS = Number(process.argv[3]) || 3;
 const MAX = Number(process.argv[4]) || Infinity;
+const SHARES = process.argv.includes("--shares");
 const read = (f) => fs.readFileSync(path.join(folder, f));
 const S = JSON.parse(read("snapshot.json").toString("utf8"));
 const index = JSON.parse(read("samples/index.json").toString("utf8"));
@@ -116,10 +120,10 @@ for(const entry of order.slice(0, MAX)) {
         const big = P.items.filter((x) => (x.cost || 0) >= LANE_BIG).slice(0, ITEMS);
         if(!big.length)
             return;
-        const o = await orderTimes(api, {hero: P.hero_id, buys: big, rivals: rivalsOf(S.general, P.hero_id, group), group, since, limit: 3});
+        const o = await orderTimes(api, {hero: P.hero_id, buys: big, rivals: rivalsOf(S.general, P.hero_id, group), group, since, limit: 3, shares: SHARES});
         const offs = big.map((x, i) => (o[i]?.usual ? x.t - o[i].usual : null));
-        big.forEach((x, i) => o[i] && rows.push({won, pos: i, off: offs[i], usual: o[i].usual, n: o[i].n, band: group.key, mark: timing(x.t, o[i].usual)}));
-        players.push({won, offs, marks: big.map((x, i) => (o[i] ? timing(x.t, o[i].usual) : null))});
+        big.forEach((x, i) => o[i] && rows.push({won, pos: i, off: offs[i], usual: o[i].usual, n: o[i].n, band: group.key, share: o[i].share, mark: timing(x.t, o[i].usual), qmark: timing(x.t, o[i].usual, o[i].share)}));
+        players.push({won, offs, marks: big.map((x, i) => (o[i] ? timing(x.t, o[i].usual) : null)), qmarks: big.map((x, i) => (o[i]?.share != null ? timing(x.t, o[i].usual, o[i].share) : null))});
 
     }));
     if(++n % 10 === 0) {
@@ -158,10 +162,21 @@ for(let i = 0; i < ITEMS; i++) {
     console.log(`  marked early (page rule): ${lift(r, (x) => x.mark.early)}`);
     for(const m of [120, 180, 300])
         console.log(`  ${m / 60}+ min late:            ${lift(r, (x) => x.off >= m)}`);
+    const q = r.filter((x) => x.share != null);
+    if(q.length) {
+
+        console.log(`  with a share (${q.length}): median share winners ${med(q.filter((x) => x.won).map((x) => x.share * 100))}%, losers ${med(q.filter((x) => !x.won).map((x) => x.share * 100))}%`);
+        console.log(`  latest quarter:          ${lift(q, (x) => x.qmark.late)}`);
+        console.log(`  soonest quarter:         ${lift(q, (x) => x.qmark.early)}`);
+        console.log(`  latest tenth:            ${lift(q, (x) => x.share >= 0.9)}`);
+
+    }
 
 }
 console.log("\nper player, any of the looked-up items:");
 console.log(`  late (page rule): ${lift(players, (p) => p.marks.some((m) => m?.late))}`);
+if(SHARES)
+    console.log(`  latest quarter:   ${lift(players, (p) => p.qmarks.some((m) => m?.late))}`);
 for(const m of [120, 180, 300])
     console.log(`  ${m / 60}+ min late:     ${lift(players, (p) => p.offs.some((o) => o != null && o >= m))}`);
 for(const g of RANK_GROUPS.filter((x) => x.key !== "all")) {

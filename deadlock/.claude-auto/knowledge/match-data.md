@@ -313,3 +313,18 @@ Eternus 19% / 27% (about 240, 240, 170, 50 items: noisy). Not a mistake rule.
 ranks: 112,518 buyers, 60,730 by 15:00, 77,262 by 20:00, 89,946 by 25:00, average moving 16:27 -> 9:36 ->
 11:16 -> 12:50). So "had it by time t" / "all" is the fraction of players who were as quick, a fair
 baseline where the average is not. The Souls tab uses it.
+
+Why resist says nothing on this set (same run): 276 of its 277 marks are the ability kind, split 138 winners /
+139 losers. The rule reads all lethal damage between 9:00 and the last death before the resist item, and in
+this patch ability damage is most of everyone's lethal damage, so it mostly marks heroes with 3+ later deaths
+who don't build spirit resist early. Tried holding the share against the lobby's share of that kind over the
+same stretch (both teams, own teammates left out): over by 0.10 gives 12% / 8%, by 0.15 7% / 4%, by 0.20 2% /
+2%. Being killed by abilities more than the lobby marks winners more, so that change was not kept. Next:
+count only the damage in the few seconds before each death (the death details), or retire the rule if three
+sets agree.
+
+The fraction checked (order-study.mjs --shares, 40 matches, first big item, 466 players): the share of
+same-order players who had the item by the player's buy time has a median of 45% for winners and 50% for
+losers, where the average gave winners -53 s. Soonest quarter 28% / 24%, latest quarter 18% / 25% (lift 1.4),
+latest tenth 9% / 10%. So the fraction is a fair baseline (about a quarter land in each end quarter), and a
+slow first big item is only a weak sign of a loss: kept as a display, never a mistake.
