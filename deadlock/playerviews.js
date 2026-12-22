@@ -488,7 +488,6 @@ const REPEAT = {
     "lane": ["Behind in lane at 9:00", "Last-hit and deny first; trade only when it costs the enemy a wave."],
     "farm": ["Farmed less than your team", "Push the wave, then clear the nearest camp before the next one arrives."],
     "dead-objective": ["Dead when an objective fell", "Back off before the enemy's push reaches the objective."],
-    "objdmg": ["Little damage on objectives", "Join your team's push after a won fight; farm a side lane only while it can't push."],
 };
 
 

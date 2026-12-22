@@ -1,6 +1,5 @@
 // The hero tier list (#/heroes) and one hero's page (#/hero/<name>).
 import { RANK_GROUPS } from "./core.js";
-import { guideFor } from "./guides.js";
 import { changesFor, changesCard } from "./patches.js";
 import { esc, pct, num, short, mmss, signed, href, img, itemImg, tierOf, tierBadge, tone, bar, help, tagHtml, tabs, sortTable, card, empty, stat, spark, day } from "./ui.js";
 
@@ -125,7 +124,6 @@ export async function heroView(ctx, slug, q) {
     const rank = q.rank || "all";
     const rows = heroRows(ctx, rank);
     const me = rows.find((r) => r.hero_id === id);
-    const guide = guideFor(h.name);
 
     // the live skill order is the only thing this page fetches itself
     const skills = await ctx.live(`abilities-${id}`, () => ctx.api.get("/v1/analytics/ability-order-stats", {
@@ -159,20 +157,81 @@ export async function heroView(ctx, slug, q) {
 
     const changes = await changesFor(ctx, [h.name, ...(h.abilities || []).map((a) => L.AB(a).name)]).catch(() => []);
 
-    const left = buildCard(ctx, id, guide) + skillCard(ctx, id, skills) + itemsCard(ctx, id, me);
-    const right = matchupCard(ctx, id) + rankCard(ctx, id) + lengthCard(ctx, id) + trendCard(ctx, id) + changesCard(changes) + guideCard(guide) + prosCard(ctx, id);
+    const builds = await topBuilds(ctx, id).catch(() => null);
+
+    const left = buildsCard(ctx, id, builds) + buildCard(ctx, id) + skillCard(ctx, id, skills) + itemsCard(ctx, id, me);
+    const right = matchupCard(ctx, id) + rankCard(ctx, id) + lengthCard(ctx, id) + trendCard(ctx, id) + changesCard(changes) + prosCard(ctx, id);
     return header + strip + `<div class="dl-cols"><div class="main">${left}</div><aside>${right}</aside></div>`;
 
 }
 
 
-// The build pros play: items in the order they finish them, by phase, with the guide's notes.
-function buildCard(ctx, id, guide) {
+// Real in-game builds (by build id) that Eternus players and pros picked when their games started, with
+// those games' results, ranked by a cautious win rate (the low end of its 95% range), so a build with a
+// few lucky games doesn't top one with hundreds. The build's own items come from its latest version.
+const BUILD_MIN = { eternus: 20, pro: 3 }; // games a build needs in each group
+const BUILD_SHOW = { eternus: 3, pro: 2 };
+const wilsonLow = (w, n, z = 1.96) => (n ? (w / n + z * z / (2 * n) - z * Math.sqrt((w / n) * (1 - w / n) / n + z * z / (4 * n * n))) / (1 + z * z / n) : 0);
+
+async function topBuilds(ctx, id) {
+
+    const { S } = ctx;
+    const eternus = RANK_GROUPS.find((g) => g.key === "eternus");
+    const pros = (S.pro.players || []).map((p) => p.account_id);
+    const ask = (key, params) => ctx.live(`builds-${key}-${id}`, () => ctx.api.get("/v1/analytics/hero-build-stats", { hero_ids: id, game_mode: "normal", ...params })).catch(() => []);
+    const [top, pro] = await Promise.all([
+        ask("eternus", { min_average_badge: eternus.min, max_average_badge: eternus.max, min_matches: BUILD_MIN.eternus }),
+        pros.length ? ask("pro", { account_ids: pros.join(","), min_matches: BUILD_MIN.pro }) : [],
+    ]);
+    // the best few with more wins than losses, by the cautious rate; a build in both lists shows once, as Eternus
+    const pick = (rows, n, skip = new Set()) => (rows || []).filter((r) => r.hero_id === id && r.matches && r.wins > r.matches - r.wins && !skip.has(r.hero_build_id))
+        .map((r) => ({ ...r, low: wilsonLow(r.wins, r.matches) })).sort((a, b) => b.low - a.low).slice(0, n);
+    const a = pick(top, BUILD_SHOW.eternus);
+    const b = pick(pro, BUILD_SHOW.pro, new Set(a.map((r) => r.hero_build_id)));
+    const detail = (r) => ctx.live(`build-${r.hero_build_id}`, () => ctx.api.get("/v1/builds", { build_id: r.hero_build_id, only_latest: true }))
+        .then((x) => (Array.isArray(x) ? x[0]?.hero_build : null) || null).catch(() => null);
+    const withDetail = async (rows, group) => (await Promise.all(rows.map(async (r) => ({ ...r, group, build: await detail(r) })))).filter((r) => r.build);
+    const [ea, pb] = await Promise.all([withDetail(a, "eternus"), withDetail(b, "pro")]);
+    return [...ea, ...pb];
+
+}
+
+
+function buildsCard(ctx, id, builds) {
+
+    const { S, L } = ctx;
+    const name = L.H(id).name;
+    if(!builds?.length)
+        return card(`Winning builds on ${esc(name)} ${help("builds")}`, empty(builds ? `No build has won more than it lost in ${BUILD_MIN.eternus}+ Eternus games or ${BUILD_MIN.pro}+ pro games on ${name} this month.` : "Builds could not be loaded."), "", "wbuilds");
+    const proName = Object.fromEntries((S.pro.players || []).map((p) => [p.account_id, p.name]));
+    const one = (r) => {
+
+        const b = r.build, rate = r.wins / r.matches;
+        const by = b.author_account_id;
+        const cats = (b.details?.mod_categories || []).map((c) => ({ name: c.name, items: (c.mods || []).map((m) => m.ability_id).filter((i) => S.assets.items[i]) })).filter((c) => c.items.length);
+        return `<article class="wb-build">` +
+            `<header class="wb-head">` +
+            `<div class="wb-name"><h4>${esc(b.name || "Untitled build")}</h4>` +
+            `<p><span class="wb-id">${esc(String(b.hero_build_id))}</span>${by ? `<a href="${href("player/" + by)}">${esc(proName[by] || "Account " + by)}</a>` : ""}<span class="wb-group ${r.group}">${r.group === "pro" ? "Pros" : "Eternus"}</span></p></div>` +
+            `<div class="wb-rate"><b class="${tone(rate)}">${pct(rate)}</b><small>${num(r.matches)} games · ${num(r.players)} player${r.players === 1 ? "" : "s"}</small>` +
+            // the win rate on a 30 to 70% scale, with the even line (50%) as its baseline
+            `<span class="wb-gauge"><i style="left:${(Math.max(0, Math.min(1, (rate - 0.3) / 0.4)) * 100).toFixed(1)}%"></i></span></div>` +
+            `</header>` +
+            (cats.length ? `<div class="wb-cats">${cats.map((c) => `<div class="wb-cat"><h5>${esc(c.name || "")}</h5><div class="wb-items">${c.items.map((i) => `<a class="slot-${esc(L.I(i).slot)}" href="${href("item/" + L.I(i).slug)}" title="${esc(L.I(i).name)}">${itemImg(L.I(i), L.I(i).name)}</a>`).join("")}</div></div>`).join("")}</div>` : "") +
+            `</article>`;
+
+    };
+    return card(`Winning builds on ${esc(name)} ${help("builds")}`, `<div class="wb-list">${builds.map(one).join("")}</div>`, "", "wbuilds");
+
+}
+
+
+// The build pros play: items in the order they finish them, by phase, from their matches alone.
+function buildCard(ctx, id) {
 
     const { S, L } = ctx;
     const b = S.pro.cohorts.pro.builds[id];
     const name = L.H(id).name;
-    const why = (iid) => guide?.items?.[L.I(iid).name] || "";
     if(!b)
         return card(`${esc(name)} build path`, empty(`Pros played ${name} fewer than 5 times this week, so there is no pro build. The items table below shows what everyone buys.`));
 
@@ -181,9 +240,8 @@ function buildCard(ctx, id, guide) {
     const step = (i) => {
 
         const it = L.I(i.item_id);
-        const note = why(i.item_id);
         n++;
-        return `<li class="slot-${esc(it.slot)}"><a href="${href("item/" + it.slug)}" title="${esc(it.desc || "")}"><span class="no">${n}</span>${itemImg(it)}<span class="nm">${esc(it.name)}${core.has(i.item_id) ? ' <em class="core">core</em>' : ""}</span><span class="t">~${mmss(i.buy_s)}</span></a>${note ? `<p class="why">${esc(note)}</p>` : ""}</li>`;
+        return `<li class="slot-${esc(it.slot)}"><a href="${href("item/" + it.slug)}" title="${esc(it.desc || "")}"><span class="no">${n}</span>${itemImg(it)}<span class="nm">${esc(it.name)}${core.has(i.item_id) ? ' <em class="core">core</em>' : ""}</span><span class="t">~${mmss(i.buy_s)}</span></a></li>`;
 
     };
     // Late items vary more, so the late phase also lists what at least a fifth of them buy.
@@ -193,7 +251,7 @@ function buildCard(ctx, id, guide) {
     const mixStep = (i) => {
 
         const it = L.I(i.item_id);
-        return `<li class="slot-${esc(it.slot)} mix"><a href="${href("item/" + it.slug)}" title="${esc(it.desc || "")}"><span class="no">·</span>${itemImg(it)}<span class="nm">${esc(it.name)} <small>${pct(i.buy_rate, 0)} of games</small></span><span class="t">~${mmss(i.buy_s)}</span></a>${why(i.item_id) ? `<p class="why">${esc(why(i.item_id))}</p>` : ""}</li>`;
+        return `<li class="slot-${esc(it.slot)} mix"><a href="${href("item/" + it.slug)}" title="${esc(it.desc || "")}"><span class="no">·</span>${itemImg(it)}<span class="nm">${esc(it.name)} <small>${pct(i.buy_rate, 0)} of games</small></span><span class="t">~${mmss(i.buy_s)}</span></a></li>`;
 
     };
     const phase = (title, span, from, to) => {
@@ -214,15 +272,11 @@ function buildCard(ctx, id, guide) {
     ].filter(Boolean).sort((a, b) => parseInt(a[0]) * 60 + parseInt(a[0].split(":")[1]) - (parseInt(b[0]) * 60 + parseInt(b[0].split(":")[1])));
 
     return card(`${esc(name)} build path <small>${num(b.games)} pro games</small>`,
-        (guide ? `<p class="plan">${esc(guide.plan)}</p>` : "") +
         `<div class="phases">${phase("Laning", "0–10 min", 0, 600)}${phase("Mid game", "10–22 min", 600, 1320)}${phase("Late game", "22+ min", 1320, 1e9)}</div>` +
-        (b.situational?.filter((i) => !lateIds.has(i.item_id)).length ? `<h4 class="sub">Also common</h4><div class="chips">${b.situational.filter((i) => !lateIds.has(i.item_id)).map((i) => `<a class="chip slot-${esc(L.I(i.item_id).slot)}" href="${href("item/" + L.I(i.item_id).slug)}" title="${esc(why(i.item_id) || L.I(i.item_id).desc || "")}">${itemImg(L.I(i.item_id))}${esc(L.I(i.item_id).name)}<small>${pct(i.buy_rate, 0)}</small></a>`).join("")}</div>` : "") +
-        (spikes.length || guide?.spikes?.length
-            ? `<h4 class="sub">Power spikes ${help("spikes")}</h4>` +
-              (spikes.length ? `<div class="spikes">${spikes.map(([t, k, s]) => `<div><b>${t}</b><span>${k}</span><small>${s}</small></div>`).join("")}</div>` : "") +
-              (guide?.spikes?.length ? `<ul class="notes">${guide.spikes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "")
-            : "") +
-        (guide ? `<p class="src">Notes from <a href="${esc(guide.source)}">${esc(new URL(guide.source).hostname)}</a> for the ${esc(guide.patch)} patch${guide.outdated ? `, older than the current balance patch, so some may no longer hold` : ""}.</p>` : ""),
+        (b.situational?.filter((i) => !lateIds.has(i.item_id)).length ? `<h4 class="sub">Also common</h4><div class="chips">${b.situational.filter((i) => !lateIds.has(i.item_id)).map((i) => `<a class="chip slot-${esc(L.I(i.item_id).slot)}" href="${href("item/" + L.I(i.item_id).slug)}" title="${esc(L.I(i.item_id).desc || "")}">${itemImg(L.I(i.item_id))}${esc(L.I(i.item_id).name)}<small>${pct(i.buy_rate, 0)}</small></a>`).join("")}</div>` : "") +
+        (spikes.length
+            ? `<h4 class="sub">Power spikes ${help("spikes")}</h4><div class="spikes">${spikes.map(([t, k, s]) => `<div><b>${t}</b><span>${k}</span><small>${s}</small></div>`).join("")}</div>`
+            : ""),
         `<a class="more" href="${href("pro", { hero: L.H(id).slug })}">Pro stats ›</a>`, "build");
 
 }
@@ -386,18 +440,6 @@ function trendCard(ctx, id) {
     return card(`Last 4 weeks${ch != null ? ` <small class="${ch > 0 ? "up" : ch < 0 ? "down" : ""}">${signed(ch)} this week</small>` : ""}`,
         spark(pts, { zero: 0.5, cls: "wide", h: 70, w: 300 }) +
         `<div class="axis"><span>${day(pts[0][0])}</span><span>50%</span><span>${day(pts[pts.length - 1][0])}</span></div>`);
-
-}
-
-
-function guideCard(guide) {
-
-    if(!guide)
-        return "";
-    return card("Strong and weak",
-        `<h4>Strong at</h4><ul class="notes">${guide.strong.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` +
-        `<h4>Weak to</h4><ul class="notes">${guide.weak.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` +
-        `<p class="dl-dim small">Hardest opponents: ${esc(guide.against)}</p>`);
 
 }
 

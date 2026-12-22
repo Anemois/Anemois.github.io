@@ -120,8 +120,6 @@ function factsOf(m, L) {
                 (m.farmTime != null && m.farmTimeMed != null ? ` From 10:00: farming ${pct(m.farmTime)} of your time alive (teammates' median ${pct(m.farmTimeMed)}), out of combat ${pct(m.outTime)}.` : "");
         case "unspent":
             return m.list.map((x) => `${mmss(x.t)}: ${short(x.souls)} unspent; next buy ${L.itemIcon(x.item)} at ${mmss(x.bought)}`).join("<br>");
-        case "objdmg":
-            return `${short(m.mine)} objective damage a minute; your teammates' median ${short(m.mates)}${m.typical != null ? `, typical player ${short(m.typical)}` : ""}${m.pct != null ? ` (bottom ${Math.max(1, Math.round(m.pct))}%)` : ""}.`;
 
     }
     return "";

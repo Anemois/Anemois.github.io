@@ -178,6 +178,10 @@ try {
     for(const [re, what] of [[/class="phase"/, "build phases"], [/class="skills"/, "skill order"], [/Items on Test Hero 3/, "items per hero"],
         [/Hard against/, "matchups"], [/Win rate by rank/, "rank card"], [/class="spark/, "trend"], [/Recent changes/, "patch changes"], [/class="abil"/, "abilities"]])
         expect(re.test(hero), `hero page: no ${what}`);
+    // winning builds: real build ids that won more than they lost, best cautious rate first; no hand-written notes
+    expect(/class="wb-id">3001</.test(hero) && /class="wb-id">3011</.test(hero) && !/class="wb-id">300[34]</.test(hero) && hero.indexOf(">3001<") < hero.indexOf(">3002<"),
+        "hero page: winning builds missing, out of order, or a build that lost more than it won is listed");
+    expect(/wb-group pro/.test(hero) && !/class="plan"|class="why"|Strong and weak/.test(hero), "hero page: no pro builds, or hand-written guide notes are still shown");
 
     const items = (await page("#/items")).html;
     expect(/data-pop="timing"/.test(items) && count(items, /<tr[ >]/g) >= 50, "items: no rows or tags");
@@ -424,20 +428,21 @@ try {
     // heroes up when objectives fell: at 16:40 slot 11 (index 10) is still dead, slot 2 back up
     expect(A.objectives[0].alive?.join() === "6,5", `analysis: heroes up at the Walker are wrong ${A.objectives[0].alive}`);
     expect(A.freeBoss.length === 1 && A.freeBoss[0].by === 0 && A.freeBoss[0].alive.join() === "6,6", `analysis: the uncontested Mid Boss is not found ${JSON.stringify(A.freeBoss)}`);
-    // objective damage: slot 3 barely hit structures while its teammates did; slot 9's team did nothing,
-    // so nobody there is flagged; a hero whose typical player hits little isn't flagged
+    // objective damage (retired as a mistake Dec 22: a team's objective damage is close to the result): the
+    // case is still found for the study (slot 3 barely hit structures while its teammates did; slot 9's team
+    // did nothing; a hero whose typical player hits little isn't found), and never shown as a mistake
     const withObj = (dmgOf, dists) => analyseMatch({...made, players: made.players.map((p, j) => ({...p, stats: p.stats.map((x) => ({...x, boss_damage: Math.round(dmgOf(j) * x.time_stamp_s / 1800)}))}))}, {dists});
     const objDmg = (j) => (j === 2 ? 900 : j < 6 ? 9000 : j === 8 ? 100 : 300);
     const objSpread = (mid) => Object.fromEntries([1, 5, 10, 25, 50, 75, 90, 95, 99].map((l) => ["percentile" + l, mid * (0.3 + l / 70)]));
-    const oA = withObj(objDmg), oP = (slot) => oA.players.find((x) => x.slot === slot).mistakes.find((m) => m.key === "objdmg");
+    const oA = withObj(objDmg), oP = (slot) => oA.players.find((x) => x.slot === slot).objLow;
     expect(!oP(3), "analysis: little objective damage judged against teammates alone (anti-predictive on real matches)");
-    const tA = withObj(objDmg, Object.fromEntries(Array.from({length: 12}, (_, j) => [j + 1, {boss_damage_per_min: objSpread(300)}]))), tP = (slot) => tA.players.find((x) => x.slot === slot).mistakes.find((m) => m.key === "objdmg");
-    expect(tP(3) && !tP(1) && !tP(9), "analysis: little objective damage not found, or found where the team didn't push");
-    expect(withObj(objDmg, {3: {boss_damage_per_min: objSpread(300)}}).players.find((x) => x.slot === 3).mistakes.find((m) => m.key === "objdmg")?.sure === "likely", "analysis: low objective damage against the hero's typical player is not Likely");
-    expect(!withObj(objDmg, {3: {boss_damage_per_min: objSpread(25)}}).players.find((x) => x.slot === 3).mistakes.some((m) => m.key === "objdmg"), "analysis: a hero that rarely hits objectives is flagged");
-    expect(!A.players.some((x) => x.mistakes.some((m) => m.key === "objdmg")), "analysis: objective damage judged without the field");
+    const tA = withObj(objDmg, Object.fromEntries(Array.from({length: 12}, (_, j) => [j + 1, {boss_damage_per_min: objSpread(300)}]))), tP = (slot) => tA.players.find((x) => x.slot === slot).objLow;
+    expect(tP(3) && !tP(1) && !tP(9), "analysis: little objective damage not found for the study, or found where the team didn't push");
+    expect(tP(3).soulsShare > 0.9 && tP(3).matesVsEnemy > 1 && tP(3).pct <= 10, `analysis: objective damage study fields are wrong ${JSON.stringify(tP(3))}`);
+    expect(!withObj(objDmg, {3: {boss_damage_per_min: objSpread(25)}}).players.find((x) => x.slot === 3).objLow, "analysis: a hero that rarely hits objectives is found");
+    expect(!tA.players.some((x) => x.mistakes.some((m) => m.key === "objdmg")) && !A.players.some((x) => x.objLow), "analysis: little objective damage is still marked as a mistake (retired Dec 22), or found without the field");
     const {decidedCard, mistakesCard} = await import(pathToFileURL(path.join(site, "deadlock/matchreport.js")));
-    expect(/Little damage on objectives/.test(mistakesCard(tA, {H: () => ({name: "X", icon: ""}), itemIcon: () => "", heroIcon: () => ""}, () => null)) && /teammates' median 300/.test(mistakesCard(tA, {H: () => ({name: "X", icon: ""}), itemIcon: () => "", heroIcon: () => ""}, () => null)), "analysis: objective damage not on the match page");
+    expect(!/Little damage on objectives/.test(mistakesCard(tA, {H: () => ({name: "X", icon: ""}), itemIcon: () => "", heroIcon: () => ""}, () => null)), "analysis: objective damage still on the match page as a mistake");
     expect(/Archmother<\/span> let <span class="t0">Hidden King<\/span> take the Mid Boss at 23:20/.test(decidedCard(A)), "analysis: the uncontested Mid Boss is not on the match page");
 
     // positions: paths decode between each path's own bounds; slot 7's pick at 11:40 is alone or not

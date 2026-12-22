@@ -5,12 +5,68 @@ bb9ceb8) if an old detail is needed. Keep each entry short: what changed and why
 Rules and findings live in `knowledge/`; what Anemois asked for and the mistakes made live in
 `deadlock/lessons.md`.
 
+## TOP PRIORITY: the next major update (Anemois, Dec 22 17:55 Taipei)
+
+Their words: "change the websites style and color scheme and feel entirely new as the next major update, kinda
+like Noir theme, cool detectivey feel. Also i want a strategy board tab, where you can move charactes around a
+map, also incorperate into match data's so there will be a timeline when clicked will show each players position
+and map state, and you can also do the strategy board things there on the spot. Also i dont want AI summeries of
+the build, rather i want you to grab the build id and builds from pro or eternus players that have high win rate."
+
+Plan, in order (each run takes the next open part, keeps the site working, and ticks it here):
+1. Builds (started Dec 22 09:46 run): DONE first cut. Hero page "Winning builds": in-game build ids from
+   `/v1/analytics/hero-build-stats` (Eternus 111-116, 20+ games; pros = `S.pro.players` account_ids, 3+ games;
+   last 30 days), only builds with more wins than losses, ranked by the Wilson low end; items from
+   `/v1/builds?build_id=&only_latest=true`. Hand-written guide notes (plan, per-item "why", spike notes, "Strong
+   and weak") removed from the hero page; `guides.js` stays for BALANCE_PATCH (deleting it needs their yes).
+   Still to do: (a) the same builds on the player page Builds tab and the Pro page; (b) author names for
+   non-pro authors (steam search by account); (c) show the ability order of the build if the API gives it;
+   (d) check the real page on a real hero in the browser (mock only so far; API answers checked by hand).
+2. Noir theme: a complete new look, replacing the Art Deco brass. Direction: black and smoke greys, one cold
+   accent (sodium-lamp amber or a muted red) used sparingly, high-contrast type (a condensed grotesk for labels,
+   a typewriter/mono face for ids, numbers and "case file" metadata, a serif only for big titles), hard shadows
+   and venetian-blind light stripes as texture, cards as case files (paper-tab headers, stamped tags like
+   "WON"/"LOST", red-string connector lines in data visuals), film grain kept subtle so text stays readable.
+   Do it as one CSS theme pass (variables first: --bg, --panel, --accent...; then components), whole site at
+   390-1440 with browser.mjs, team colours and item slot colours kept distinguishable. Don't half-ship: build it
+   behind a body class until every page passes, then switch.
+3. Strategy board tab (`#/board`): a top-down map (draw it from the match paths' walked ground, as the death map
+   does, since there's no licensed map picture; or the wiki map if its licence allows), hero tokens to drag
+   (pointer events, touch too), lanes/objectives drawn, arrows and markers, saved in the address or localStorage.
+   Then the match page: a timeline scrubber that places every player at their path position at that second
+   (`tracksOf`/`pathsOf` already line paths up), with objectives standing/fallen and who's dead, and a button to
+   open that moment on the board to draw on.
+
 ## Videos and transcripts covered
 
 None from transcripts yet (YouTube refused again on Dec 22 08:46). Earlier hours worked from written guides (see `knowledge/sources.md`).
 Leads not covered (no transcript reachable): Deathy pwr2WGHEKMA (3 pillars of macro), YwWdz1h97xc (mid
 game), YHc-NMmPjHg (14 timers), 5O2xp1Rc9cU (early game), tsq0e24Cfi0 (9 things); Paz 2nnVJR_gCqM;
 Skill Capped ZX2YFNL06s0; Lomein saOEq3zRRMk (Shiv).
+
+## 2026-12-22, run at 09:46 UTC (thread)
+
+Network: YouTube refused again; no transcripts folder. deadlock-api and statlocker.gg answer, deadlocklabs.gg
+403. Playwright via `/tmp/pw` (reinstalled).
+
+Done:
+- Main: "Little damage on objectives" split (Next 1) and retired. Sub-cases on sets A / B and a new third set C
+  (`/mnt/project-files/deadlock-auto/study-2026-12-22c`, 120 matches, `fetch-study.mjs` takes `--skip` more than
+  once). Bottom 10% with souls on par looked strong (4.99 / 3.06 / 1.96), but objective damage is close to the
+  result: the winners' team median was the higher in 353 of 360 matches, and the rule marked only winners where
+  the team out-pushed the other and only losers where it didn't. Found cases stay in `P.objLow`. study.mjs
+  gained objdmg sub-cases and a "+push" column (too pure to use; documented). Set C: lane 0.99 and unspent 0.80
+  vs deaths (fail); dead-objective 4.42 and farm 1.54 hold. Popup `mistakes` rewritten for three sets.
+- Anemois' new major update logged above (top priority). Started part 1: hero page "Winning builds" (real
+  build ids, Eternus and pro, win rate on a 30-70% gauge with the even line); guide notes removed.
+- Design: the Deco pass planned for the match feed was dropped, since the Noir theme replaces the look.
+
+Next:
+1. The major update, parts 1 to 3 above (Noir theme is the biggest; plan it as one CSS pass).
+2. real.mjs on set C reports 316 field problems, the same count before and after this run (exit 1 either way):
+   look at what they are.
+3. Lane and unspent fail on set C: split them (lane by deaths before 9:00 vs none; unspent by souls held) before
+   deciding; lane may move to a fact.
 
 ## 2026-12-22, run at 08:46 UTC (thread)
 

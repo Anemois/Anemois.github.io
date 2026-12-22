@@ -5,7 +5,8 @@
 //   NODE_USE_ENV_PROXY=1 node dev/deadlock/fetch-study.mjs <folder> [per band = 40] [days = 3] [--skip <other folder>]
 //
 // A rerun into the same folder keeps the matches it already has and only fetches the missing ones.
-// --skip leaves out every match another folder already holds, so a second folder can check the first.
+// --skip leaves out every match another folder already holds, so a second folder can check the first; give it
+// once per folder to skip several.
 
 import {execFileSync} from "node:child_process";
 import fs from "node:fs";
@@ -25,8 +26,8 @@ if(!folder) {
     process.exit(1);
 
 }
-const at = process.argv.indexOf("--skip");
-const skipFolder = at > 0 ? process.argv[at + 1] : null;
+// --skip may be given more than once (a third set skips both earlier ones)
+const skipFolders = process.argv.flatMap((a, i, all) => (all[i - 1] === "--skip" ? [a] : []));
 const args = process.argv.slice(3).filter((a, i, all) => a !== "--skip" && all[i - 1] !== "--skip");
 const perBand = Number(args[0]) || 40;
 const days = Number(args[1]) || 3;
@@ -68,7 +69,7 @@ const indexFile = path.join(folder, "samples/index.json");
 const index = fs.existsSync(indexFile) ? JSON.parse(fs.readFileSync(indexFile, "utf8")) : {format: "deadlock-samples", version: 1, matches: []};
 const have = new Set(index.matches.map((m) => m.id));
 // matches of the other folder count as had, but aren't in this folder's index
-if(skipFolder)
+for(const skipFolder of skipFolders)
     for(const m of JSON.parse(fs.readFileSync(path.join(skipFolder, "samples/index.json"), "utf8")).matches)
         have.add(m.id);
 const now = Math.floor(Date.now() / 1000);

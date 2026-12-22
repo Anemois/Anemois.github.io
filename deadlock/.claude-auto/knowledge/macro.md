@@ -226,6 +226,9 @@ Patch: January 2026, before the Sep 2026 map and soul changes; direction only, n
 Used from hour 7: "Little damage on objectives" (analysis.js objdmg) puts the first two points to a
 player: the team pushed (teammates' median objective damage 4,000+) and this player hit far less
 than them and than typical players of the hero. Possible / Likely only, no soul cost.
+Retired Dec 22 (knowledge/match-data.md, "Little objective damage"): a team's objective damage is
+close to the result (winners' median higher in 353 of 360 real matches), so the rule mostly read
+which team won. The advice is still sound; the data can't tell one player's choice from it.
 
 What the site could use in hour 4: nothing new as a rule (each point is already behind the fight
 conversion count, lead not used, Mid Boss let go and deaths before objectives). What it needs to
