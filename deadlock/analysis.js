@@ -428,9 +428,9 @@ const MAP_COLS = 64; // cells across the walked-ground grid behind the deaths ma
 // at the top. Positions are 0..1 across (x) and 0..aspect down (y).
 // Returns {aspect, cols, rows, cells: [[col, row, level 1..4]], base: [{x, y}, {x, y}] or null, mid
 // (the line halfway between the bases, or null), deaths: [{x, y, t, team, slot, killer, kx, ky, alone,
-// fight: [lost by team 0, lost by team 1], enemyHalf}], unplaced (a count), unplacedAt (their times)} or null
+// fight: [lost by team 0, lost by team 1], enemyHalf, depth, fell}], unplaced (a count), unplacedAt (their times)} or null
 // without positions.
-export function deathMapOf(mp, players, fights) {
+export function deathMapOf(mp, players, fights, objectives = []) {
 
     const paths = Array.isArray(mp?.paths) ? mp.paths : [];
     const step = Number(mp?.interval_s) || 0, rx = Number(mp?.x_resolution) || 0, ry = Number(mp?.y_resolution) || 0;
@@ -533,11 +533,17 @@ export function deathMapOf(mp, players, fights) {
     const cells = [...count].map(([k, n]) => [k % cols, Math.floor(k / cols), 1 + Math.min(3, Math.floor((Math.log1p(n) / top) * 4))]);
     const bases = base[0] && base[1] ? base.map((b) => norm(turn(b))) : null;
     const mid = bases ? (bases[0].y + bases[1].y) / 2 : null;
+    // depth: how far the death was from the dead hero's own base toward the enemy's, 0 at its own base and
+    // 1 at theirs (measured along the line between them; a little under 0 or over 1 behind a base)
+    const gap = bases ? bases[0].y - bases[1].y : 0;
     const deaths = placed.map(({ d, f, q, k }) => {
 
         const n = norm(q), kn = k ? norm(k) : null;
         return { x: n.x, y: n.y, t: d.t, team: d.team, slot: d.slot, killer: d.killer, kx: kn?.x ?? null, ky: kn?.y ?? null,
-            alone: f.list.length === 1, fight: f.lost, enemyHalf: mid == null ? null : d.team === 0 ? n.y < mid : n.y > mid };
+            alone: f.list.length === 1, fight: f.lost, enemyHalf: mid == null ? null : d.team === 0 ? n.y < mid : n.y > mid,
+            // the enemy took one of this team's objectives during the fight or just after it (as playerMistakes' defending)
+            fell: objectives.some((o) => o.by !== d.team && o.t >= f.start - 30 && o.t <= f.end + 60),
+            depth: !gap ? null : d.team === 0 ? (bases[0].y - n.y) / gap : (n.y - bases[1].y) / gap };
 
     }).sort((a, b) => a.t - b.t);
     return { aspect, cols, rows, cells, base: bases, mid, deaths, unplaced: unplacedAt.length, unplacedAt };
@@ -1201,12 +1207,13 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
         sizeFights(players, fights, at);
     const away = at && !brawl ? awayOf(players, fights, objectives, at, combatOf(tracks)) : new Map();
     const short = at && !brawl ? shortFightsOf(fights, objectives, away) : null;
-    const map = at ? deathMapOf(mi.match_paths, players, fights) : null;
+    const map = at ? deathMapOf(mi.match_paths, players, fights, objectives) : null;
     // which half of the map each placed death was on (the death map's line between the bases)
     const half = new Map((map?.deaths || []).map((d) => [`${d.slot}:${d.t}`, d.enemyHalf]));
+    const depth = new Map((map?.deaths || []).map((d) => [`${d.slot}:${d.t}`, d.depth]));
     const lethal = lethalOf(mi.damage_matrix);
     const cc = ccOf(mi.damage_matrix);
-    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl, timeUse, away, half, lead }));
+    const people = players.map((p) => playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime: timeOf, dists, brawl, timeUse, away, half, depth, lead }));
     for(const P of people) {
 
         P.time = timeUse?.get(P.slot) || null;
@@ -1356,7 +1363,7 @@ function teamStory(lead, won, fights, objectives, dur) {
 
 
 // One player's mistakes, each {key, cost (souls, or null), sure, facts, better}. Sorted by cost.
-function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl, timeUse, away = new Map(), half = new Map(), lead = [] }) {
+function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCost, itemTime, dists, brawl, timeUse, away = new Map(), half = new Map(), depth = new Map(), lead = [] }) {
 
     const out = [];
     const last = p.stats[p.stats.length - 1];
@@ -1385,19 +1392,24 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
         const swapped = objectives.some((o) => o.by === p.team && !o.boss && o.t >= d.t - 30 && o.t <= d.t + d.dur + OBJ_GRACE);
         // a fall counts against this death only when it left the team exactly one hero short as the
         // objective fell (with them up it would have been even). Further behind, one hero more would not
-        // have held it: that is a lost fight, judged as one. With as many up or more, the team had the
+        // have held it: that is a lost fight (sorted, not marked). With as many up or more, the team had the
         // heroes to defend. Unknown when death times are missing (then every fall counts, as Likely).
         const short1 = (o) => !o.alive || o.alive[p.team] + 1 === o.alive[1 - p.team];
         const fellAll = swapped ? [] : objectives.filter((o) => o.by !== p.team && o.t > d.t && o.t <= d.t + d.dur + OBJ_GRACE && short1(o));
         // only the Mid Boss and the base (Base Guardians, Shrines, Patron) count. Deaths while a Guardian or
         // a Walker fell said nothing beyond the death count on two sets of 120 real ranked matches (Guardian
         // odds 0.75 and 0.93, Walker 0.72 and 1.93, 1.10 pooled); the lane towers fall in most games and a
-        // hero short there is a lost fight or a lane, judged as one. `fellAll` stays for the study script.
+        // hero short there is a lost fight or a lane. `fellAll` stays for the study script.
         const lost = fellAll.filter(OBJ_COUNTED);
         const e = { ...d, cost, drop, missed, fellAll, fell: [...lost.filter((o) => !o.boss), ...lost.filter((o) => o.boss)] };
         // kept for the study script's sub-cases: the team's souls gap at the death and the half it came on
         e.behind = brawl ? 0 : behindAt(lead, d.t, p.team) || 0;
         e.theirHalf = half.get(`${p.player_slot}:${d.t}`) ?? null;
+        e.depth = depth.get(`${p.player_slot}:${d.t}`) ?? null;
+        // defending: the enemy took an objective of this team's (Mid Boss included) during the fight or
+        // just after it, so the fight came to the team rather than the team going out to it
+        const from = fight ? fight.start : d.t, to = fight ? fight.end : d.t;
+        e.defending = objectives.some((o) => o.by !== p.team && o.t >= from - 30 && o.t <= to + 60);
         if(e.fell.length)
             kinds.objective.push(e);
         // lane deaths are judged by the lane check, which already counts what they cost
@@ -1467,14 +1479,14 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
         };
 
     }
-    if(kinds.fight.length)
-        out.push({
-            key: "lost-fights", cost: sum(kinds.fight), sure: "likely", n: kinds.fight.length, deaths: kinds.fight,
-            title: `Died in ${kinds.fight.length > 1 ? kinds.fight.length + " lost fights" : "a lost fight"}`,
-            better: kinds.fight.every((d) => d.own != null)
-                ? `Your side fought ${kinds.fight.length > 1 ? "these" : "this one"} with fewer heroes and lost ${kinds.fight.length > 1 ? "them" : "it"}. Take fights when you have the numbers, the items or an objective to play around, and back off to your team when you see you are short.`
-                : `Your side lost ${kinds.fight.length > 1 ? "these fights" : "this fight"} by two or more heroes. Take fights when you have the numbers, the items or an objective to play around, and leave early when one turns against you.`,
-        });
+    // ---- lost fights: not marked. A death in a fight the side lost with fewer heroes marked losers 3 times as
+    // often as winners with the same death count, but split by where the fight came (two sets of 120 real
+    // ranked matches, Dec 22) all of it sat in fights the team lost while behind and while the enemy took one
+    // of its structures (odds 11.6 pooled; 11.2 and 11.7): a losing team losing its base, the result rather
+    // than a choice. Fights lost out on the map, where the team chose to be, said nothing beyond the death
+    // count (1.07; while not behind 0.59, so winners were marked more). The deaths still count in the souls
+    // dropped, the unspent check and the Deaths tab; what was found stays in P.fightsLost for the study script.
+    const fightsLost = kinds.fight.length ? { n: kinds.fight.length, cost: sum(kinds.fight), deaths: kinds.fight } : null;
 
     // ---- away while the team lost a fight (positions needed). No soul cost: the fight's deaths are the
     // teammates', and one more hero may not have saved it. Likely only when the team fought outnumbered and
@@ -1642,7 +1654,7 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     const total = out.reduce((n, m) => n + (m.cost || 0), 0);
     return {
         slot: p.player_slot, account_id: p.account_id, hero_id: p.hero_id, team: p.team, net_worth: p.net_worth || last.net_worth || 0,
-        deaths: p.deaths.length, dropped: lostTotal, farmWhileDead, mistakes: out, total, gone: p.gone, picks,
+        deaths: p.deaths.length, dropped: lostTotal, farmWhileDead, mistakes: out, total, gone: p.gone, picks, fightsLost,
     };
 
 }

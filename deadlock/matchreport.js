@@ -112,7 +112,6 @@ function factsOf(m, L) {
     switch(m.key) {
 
         case "dead-objective":
-        case "lost-fights":
             return `Died ${deathList(m.deaths)}. Dropped ${short(dropped(m.deaths))} souls, missed about ${short(Math.round(missed(m.deaths) / 50) * 50)} while dead.`;
         case "lane":
             return `${short(m.mine)} souls against ${short(m.theirs)}; last hits ${Math.round(m.lh)} against ${Math.round(m.foeLh)}${m.laneDeaths ? `; ${m.laneDeaths} death${m.laneDeaths > 1 ? "s" : ""}` : ""}.`;
@@ -300,15 +299,20 @@ export function mapCard(A, L, nameOf, focus, phase, link) {
         (M.base ? `<text class="side s1" x="16" y="38">${esc(TEAMS[1])}</text><text class="side s0" x="16" y="${H - 18}">${esc(TEAMS[0])}</text>` : "") +
         `</svg>`;
 
-    // per team in the shown stretch: deaths, deaths alone, deaths past the middle
+    // per team in the shown stretch, as a tug ledger: each row's two counts grow out from a brass spine,
+    // team 0 to the left and team 1 to the right, on one scale (the larger death count) so rows compare
     const count = (t, f) => shown.filter((d) => d.team === t && f(d)).length;
     const rows = [
         ["Deaths", () => true],
         ["Died alone", (d) => d.alone],
         ...(M.mid != null ? [["On the enemy's half", (d) => d.enemyHalf]] : []),
+        ["As an objective fell", (d) => d.fell],
     ];
-    const table = `<table class="dm-tab"><thead><tr><th></th><th class="t0">${esc(TEAMS[0])}</th><th class="t1">${esc(TEAMS[1])}</th></tr></thead><tbody>` +
-        rows.map(([label, f]) => `<tr><th>${label}</th><td>${count(0, f)}</td><td>${count(1, f)}</td></tr>`).join("") + `</tbody></table>`;
+    const most = Math.max(1, count(0, () => true), count(1, () => true));
+    const side = (t, n) => `<span class="dm-arm a${t}"><i style="width:${n ? `max(3px, calc((100% - 40px) * ${(n / most).toFixed(3)}))` : 0}"></i><b>${n}</b></span>`;
+    const table = `<div class="dm-tug" role="table" aria-label="Deaths per team"><div class="dm-tug-head" role="row"><span class="t0" role="columnheader">${esc(TEAMS[0])}</span>` +
+        `<span class="t1" role="columnheader">${esc(TEAMS[1])}</span></div>` +
+        rows.map(([label, f]) => `<div class="dm-row" role="row"><span class="dm-lab" role="rowheader">${label}</span>${side(0, count(0, f))}${side(1, count(1, f))}</div>`).join("") + `</div>`;
     const me = focus != null ? A.players.find((x) => Number(x.account_id) === focus) : null;
     const mineNote = me ? `<p class="dm-me">${esc(nameOf(me) || L.H(me.hero_id).name)}: ${focused.length ? focused.map((d) => mmss(d.t)).join(", ") : "no deaths"}</p>` : "";
     const legend = `<ul class="tu-legend dm-legend"><li><i class="dm-key"></i>Died in a fight</li><li><i class="dm-key alone"></i>Died alone</li>` +

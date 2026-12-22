@@ -78,6 +78,20 @@ const SUBCASES = {
         // the two splits crossed, so "late" and "behind" can be told apart
         "from-20-not-behind": (d) => d.t >= 1200 && !d.behind,
         "before-20-behind": (d) => d.t < 1200 && d.behind > 0,
+        // where the fight came: at the team's own structures as the enemy took one (forced), or out on the
+        // map (chosen); and how deep, from the team's own base (0) to the enemy's (1)
+        "defending": (d) => d.defending,
+        "out": (d) => !d.defending,
+        "own-third": (d) => d.depth != null && d.depth < 1 / 3,
+        "mid-third": (d) => d.depth != null && d.depth >= 1 / 3 && d.depth <= 2 / 3,
+        "far-third": (d) => d.depth != null && d.depth > 2 / 3,
+        "behind-defending": (d) => d.behind > 0 && d.defending,
+        "behind-out": (d) => d.behind > 0 && !d.defending,
+        "behind-own-half": (d) => d.behind > 0 && d.theirHalf === false,
+        "behind-their-half": (d) => d.behind > 0 && d.theirHalf === true,
+        "behind-out-their-half": (d) => d.behind > 0 && !d.defending && d.theirHalf === true,
+        "not-behind-out": (d) => !d.behind && !d.defending,
+        "not-behind-defending": (d) => !d.behind && d.defending,
     },
 };
 const keysOf = (m) => {
@@ -172,7 +186,9 @@ for(const entry of entries) {
         st[won ? "won" : "lost"]++;
         ss[won ? "won" : "lost"]++;
         // picks are no longer marked on the page, but still measured here, under "picked (unmarked)"
-        const all = P.picks ? [...P.mistakes, {...P.picks, key: "picked", sure: "unmarked"}] : P.mistakes;
+        // lost fights likewise (retired Dec 22), under "lost-fights (unmarked)"
+        const all = [...P.mistakes, ...(P.picks ? [{...P.picks, key: "picked", sure: "unmarked"}] : []),
+            ...(P.fightsLost ? [{...P.fightsLost, key: "lost-fights", sure: "unmarked"}] : [])];
         for(const [key, m] of new Map(all.flatMap((m) => keysOf(m).map((k) => [k, m]))).entries()) {
 
             const r = rule(key);

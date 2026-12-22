@@ -7,10 +7,36 @@ Rules and findings live in `knowledge/`; what Anemois asked for and the mistakes
 
 ## Videos and transcripts covered
 
-None from transcripts yet (YouTube refused again on Dec 22 05:47). Earlier hours worked from written guides (see `knowledge/sources.md`).
+None from transcripts yet (YouTube refused again on Dec 22 06:47). Earlier hours worked from written guides (see `knowledge/sources.md`).
 Leads not covered (no transcript reachable): Deathy pwr2WGHEKMA (3 pillars of macro), YwWdz1h97xc (mid
 game), YHc-NMmPjHg (14 timers), 5O2xp1Rc9cU (early game), tsq0e24Cfi0 (9 things); Paz 2nnVJR_gCqM;
 Skill Capped ZX2YFNL06s0; Lomein saOEq3zRRMk (Shiv).
+
+## 2026-12-22, run at 06:47 UTC (thread)
+
+Network: YouTube refused again; no transcripts folder. deadlock-api and statlocker.gg answer, deadlocklabs.gg
+403. Playwright via `/tmp/pw` (playwright-core + @sparticuz/chromium, reinstalled: new container).
+
+Done:
+- Main: lost fights split by where they came (Next 1 of the last run). Each death carries `defending` (the
+  enemy took one of the team's objectives from 30 s before the fight to 60 s after) and `depth` (0 own base,
+  1 enemy base, from the death map). Both sets: behind and defending 11.18 / 11.67, behind out on the map
+  1.72 / 3.97, out on the map 0.86 / 1.44, not behind and out 0.57 / 0.64 (winners marked more). The signal is
+  the trailing team losing at its own structures, i.e. the result; the advice part (chosen fights) failed its
+  control. "Died in a lost fight" retired: `P.fightsLost` keeps the deaths for study.mjs ("unmarked"); facts
+  case, player-page REPEAT entry, popup line gone; popup and smoke updated. Losing team's costed mistakes now
+  the larger in 179 of 240 (was 205). Table in knowledge/match-data.md, row in lessons.md.
+- Design: "Where heroes died" counts are a two-sided ledger: each row's label over a brass spine, team 0's
+  count growing left and team 1's right on one scale, cut ends; new row "As an objective fell" (deathMapOf
+  `fell`, a fact, no judgement). Popup `deathmap` says what the rows count. Smoke checks counts and depth.
+
+Next:
+1. Away (2.66) rests on the same lost fights: split it by defending vs out and by behind before trusting it.
+2. With lost fights gone, the Mistakes tab is thinner on most players. Look for a rule about choices that
+   holds on both sets (e.g. farm while the team fights out on the map, Mid Boss contests), rather than
+   re-adding a death count.
+3. Lanes card: fraction instead of the average gap, if the Overview can afford the lookups.
+4. Research statlocker.gg; transcripts only if YouTube opens or files appear.
 
 ## 2026-12-22, run at 05:47 UTC (thread)
 

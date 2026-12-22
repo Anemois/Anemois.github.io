@@ -7684,36 +7684,20 @@ svg.dmap text.dt {
 }
 
 
-.dm-tab {
+.dm-tug {
 
     width:100%;
-    border-collapse:collapse;
-    font-size:14px;
+    margin-top:4px;
 
 }
 
 
-.dm-tab th,
-.dm-tab td {
+.dm-tug-head {
 
-    padding:6px 4px;
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
+    padding-bottom:6px;
     border-bottom:1px solid var(--line);
-    text-align:right;
-
-}
-
-
-.dm-tab tbody th {
-
-    text-align:left;
-    font-weight:normal;
-    color:var(--dim);
-
-}
-
-
-.dm-tab thead th {
-
     font-family:var(--display);
     font-weight:500;
     letter-spacing:0.05em;
@@ -7723,24 +7707,116 @@ svg.dmap text.dt {
 }
 
 
-.dm-tab thead .t0 {
+.dm-tug-head .t0 {
 
     color:var(--t0);
+    padding-right:12px;
+    text-align:right;
 
 }
 
 
-.dm-tab thead .t1 {
+.dm-tug-head .t1 {
 
     color:var(--t1);
+    padding-left:12px;
 
 }
 
 
-.dm-tab td {
+/* one row: its label over the brass spine, then each team's count growing outward from it */
+.dm-row {
 
-    font-weight:bold;
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
+    padding:8px 0 9px;
+    border-bottom:1px solid var(--line);
+
+}
+
+
+.dm-lab {
+
+    grid-column:1 / -1;
+    justify-self:center;
+    margin-bottom:5px;
+    padding:0 10px;
+    font-size:11px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--dim);
+
+}
+
+
+.dm-arm {
+
+    display:flex;
+    align-items:center;
+    gap:8px;
+    min-width:0;
+    height:14px;
+
+}
+
+
+/* team 0's arm reads from the spine leftward, team 1's rightward; the spine is a brass hairline */
+.dm-arm.a0 {
+
+    flex-direction:row-reverse;
+    padding-right:5px;
+    border-right:1px solid var(--brass);
+
+}
+
+
+.dm-arm.a1 {
+
+    padding-left:5px;
+
+}
+
+
+.dm-arm i {
+
+    display:block;
+    height:6px;
+    flex:0 1 auto;
+
+}
+
+
+/* a cut end at the outer tip, like the souls-share bar in the match header */
+.dm-arm.a0 i {
+
+    background:var(--t0);
+    clip-path:polygon(4px 0, 100% 0, 100% 100%, 0 100%, 0 4px);
+
+}
+
+
+.dm-arm.a1 i {
+
+    background:var(--t1);
+    clip-path:polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%);
+
+}
+
+
+.dm-arm b {
+
+    flex:none;
+    min-width:2ch;
+    font-size:14px;
     font-variant-numeric:tabular-nums;
+    color:var(--text);
+
+}
+
+
+.dm-arm.a0 b {
+
+    text-align:right;
 
 }
 

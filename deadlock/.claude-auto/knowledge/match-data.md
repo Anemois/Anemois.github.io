@@ -445,3 +445,36 @@ Acted on:
 Open: lost-fights' whole signal is "behind" (not behind: 0.87 pooled). That fits the pro advice (behind, don't
 take even or short fights; defend under your own structures), but the data can't tell a chosen fight from a
 forced one. Next: check whether the deaths at the team's own structures (forced) carry it, using positions.
+
+## Lost fights, split by where they came (2026-12-22, run at 06:47 UTC)
+
+Both sets (A / B / pooled), `study.mjs --split`, odds vs deaths. Each counted death now carries `defending` (the
+enemy took one of the team's objectives, Mid Boss included, from 30 s before the fight to 60 s after it) and
+`depth` (0 at the team's own base, 1 at the enemy's, along the line between the bases from the death map).
+
+| lost-fights sub-case | A | B | pooled |
+| --- | --- | --- | --- |
+| all | 3.46 | 2.64 | 3.06 |
+| behind | 7.64 | 10.27 | 8.97 |
+| behind, defending (forced) | 11.18 | 11.67 | 11.64 |
+| behind, out on the map (chosen) | 1.72 | 3.97 | 2.67 |
+| behind, out, enemy's half | 1.48 | 2.50 | 1.97 |
+| defending | 6.37 | 2.98 | 4.31 |
+| out on the map | 0.86 | 1.44 | 1.09 |
+| not behind, out | 0.57 | 0.64 | 0.59 |
+| not behind, defending | 1.89 | 0.67 | 1.08 |
+| own third of the map | 6.99 | 7.38 | 7.22 |
+| middle third | 2.26 | 1.77 | 2.03 |
+| enemy's third | 0.93 | 1.29 | 1.18 |
+
+Reading: the rule's whole signal is the trailing team losing fights at its own structures as they fall, which is
+the game being lost, not a choice a player can be told to avoid. Fights the team chose, out on the map, say
+nothing beyond the death count, and while not behind they mark winners more (0.59). The pro advice "behind,
+don't take fights out on the map" (behind, out: 2.67) fails its control (behind, defending: 11.64), the same
+test that retired picks. Acted on: lost-fights retired as a costed mistake; the deaths stay in `P.fightsLost`
+(study.mjs counts it as "lost-fights (unmarked)"). After: losing team's costed mistakes the larger in 179 of
+240 (88 + 91; was 205), because lost fights were the most common cost. Marked rules left, pooled odds vs
+deaths: dead-objective 5.79, away 2.66, farm 1.65, unspent 1.37, lane 1.28, objdmg 1.22.
+
+Open: away (2.66) is built on the same lost fights. Split it the same way (defending vs out) before trusting it.
+

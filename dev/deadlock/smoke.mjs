@@ -534,6 +534,7 @@ try {
         const d7 = M.deaths.find((d) => d.slot === 7);
         expect(d7.enemyHalf === true && d7.alone && d7.kx != null && d7.ky > d7.y, `map: a lone death near the enemy base is not on their half, or the killer's spot is wrong ${JSON.stringify(d7)}`);
         expect(M.deaths.filter((d) => d.slot !== 7).every((d) => d.enemyHalf === false), "map: deaths at a team's own base read as on the enemy's half");
+        expect(d7.depth > 0.5 && M.deaths.filter((d) => d.slot !== 7).every((d) => d.depth < 0.5), `map: how deep a death was (own base 0, enemy base 1) is wrong ${d7.depth}`);
         expect(M.base[1].y < 0.2 && M.cells.length && M.cells.every(([, , g]) => g >= 1 && g <= 4), `map: ground walked while dead was drawn, or shades out of range ${M.base[1].y}`);
         const Lm = {H: (id) => ({name: "Hero " + id, icon: ""})};
         const dots = (html) => (html.match(/<circle class="dd /g) || []).length;
@@ -543,7 +544,11 @@ try {
         expect(dots(late) === M.deaths.filter((d) => d.t >= 1200).length && /aria-current/.test(late), "map: a phase shows deaths outside it");
         const mine = mapCard(MA, Lm, () => "Seven", 777, "all", (k) => "#/m?dm=" + k);
         expect(/class="dd d1 alone me"/.test(mine) && /class="kl"/.test(mine) && /<text class="dt"[^>]*>11:40/.test(mine) && /Seven: 11:40/.test(mine) && /Hero 7 \(Seven\) died at 11:40 to Hero 1, alone/.test(mine), "map: the picked player's death, time, killer line or title is missing");
-        expect(/On the enemy's half<\/th><td>0<\/td><td>1<\/td>/.test(all), "map: enemy-half counts are wrong");
+        const tug = (label) => (all.match(new RegExp(`${label}</span><span class="dm-arm a0"><i[^>]*></i><b>(\\d+)</b></span><span class="dm-arm a1"><i[^>]*></i><b>(\\d+)</b>`)) || []).slice(1).join();
+        expect(tug("On the enemy's half") === "0,1", `map: enemy-half counts are wrong ${tug("On the enemy's half")}`);
+        // deaths while the enemy took one of the team's objectives, counted per team (deathMapOf's fell)
+        const fellN = (t) => M.deaths.filter((d) => d.team === t && d.fell).length;
+        expect(M.deaths.every((d) => typeof d.fell === "boolean") && tug("As an objective fell") === `${fellN(0)},${fellN(1)}`, `map: objective-fell counts are wrong ${tug("As an objective fell")}`);
         expect(analyseMatch(made).map === null && mapCard(analyseMatch(made), Lm, () => "", null, null, () => "") === "", "map: drawn without positions");
         // a pick on the enemy's half is marked only while the team was clearly behind in souls
         const pick7 = (G) => G.players.find((x) => x.slot === 7).picks;
@@ -607,12 +612,15 @@ try {
     expect(sh.short?.[1].lost === 2 && sh.short[1].short.map((f) => `${f.own}v${f.foe}/${f.away}`).join() === "5v6/1,2v6/4" && sh.short[0].short.length === 0, `analysis: fights lost a hero short are miscounted ${JSON.stringify(sh.short)}`);
     expect(/Archmother<\/span> lost both fights after the lanes with fewer heroes there than the enemy: 5 against 6 at 15:50 with 1 away and 2 against 6 at 25:00 with 4 away/.test(decidedCard(sh)), "analysis: fights lost a hero short are not on the match page");
     expect(!/fewer heroes/.test(decidedCard(aw)) && !/fewer heroes/.test(decidedCard(analyseMatch(placed({})))) && A.short === null && analyseMatch(placed({})).short[1].short.length === 0, "analysis: one fight lost short, even fights, or no positions make the fewer-heroes note");
-    // a death in a lost fight counts only when the side fought it with fewer heroes (36 real matches:
-    // every lost fight marked 93% of losers); without positions every lost fight still counts
-    const lf = (X) => X.players.find((x) => x.slot === 11).mistakes.find((m) => m.key === "lost-fights");
-    expect(lf(sh)?.deaths.at(-1).own === 2 && lf(sh).deaths.at(-1).foe === 6 && /fewer heroes/.test(lf(sh).better) && !lf(analyseMatch(placed({}))) && lf(A) && /two or more/.test(lf(A).better),
-        `analysis: a lost fight with even numbers counts, or one fought short doesn't ${JSON.stringify(lf(sh)?.deaths)}`);
-    expect(/25:00 \(2 against 6/.test(mistakesCard(sh, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: a lost fight's numbers are not on the match page");
+    // a death in a lost fight is sorted (for the study) only when the side fought it with fewer heroes;
+    // without positions every lost fight is. It is no longer marked as a mistake (retired Dec 22: on two sets
+    // of 120 real ranked matches its signal was all fights lost at the team's own structures while behind)
+    const lf = (X) => X.players.find((x) => x.slot === 11).fightsLost;
+    expect(lf(sh)?.deaths.at(-1).own === 2 && lf(sh).deaths.at(-1).foe === 6 && !lf(analyseMatch(placed({}))) && lf(A),
+        `analysis: a lost fight with even numbers is sorted as fought short, or one fought short isn't ${JSON.stringify(lf(sh)?.deaths)}`);
+    expect(lf(sh).deaths.every((d) => typeof d.defending === "boolean" && (d.depth == null || isFinite(d.depth))) && [sh, A].every((X) => X.players.every((x) => !x.mistakes.some((m) => m.key === "lost-fights"))),
+        "analysis: a lost fight is still marked as a mistake, or its deaths lack where they came");
+    expect(!/lost fight/.test(mistakesCard(sh, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: a lost fight is still on the Mistakes tab");
     const tradedShort = analyseMatch({...shortG, objectives: [...made.objectives, {team: 0, team_objective_id: 1, destroyed_time_s: 1520}]});
     expect(tradedShort.short[1].short.length === 1, "analysis: a fight traded for a Guardian counts as taken short");
     // a player who left (abandon_match_time_s, set ~300 s after they dropped): slot 12 gone from 15:00, so
@@ -653,14 +661,14 @@ try {
     // dying while a Walker or a Guardian fell is not a mistake of its own (two sets of 120 real ranked
     // matches: no signal beyond the death count); the made match's Walker at 16:40 then counts the death
     // as the lost fight it was. The same fall as a Shrine (the base) still counts.
-    expect(!has(8, "dead-objective") && !has(11, "dead-objective") && has(11, "lost-fights") && P(8).mistakes.length === P(8).mistakes.filter((m) => m.key !== "dead-objective").length,
+    expect(!has(8, "dead-objective") && !has(11, "dead-objective") && P(11).fightsLost && P(8).mistakes.length === P(8).mistakes.filter((m) => m.key !== "dead-objective").length,
         "analysis: dying while a Walker fell still counts as a mistake");
     const madeB = {...made, objectives: [{team: 1, team_objective_id: 10, destroyed_time_s: 1000}]};
     const AB = analyseMatch(madeB);
     const PB = (slot) => AB.players.find((x) => x.slot === slot);
     const hasB = (slot, key) => PB(slot).mistakes.some((m) => m.key === key);
     expect(hasB(8, "dead-objective") && /Shrine/.test(PB(8).mistakes.find((m) => m.key === "dead-objective").title), "analysis: dying before a Shrine fell is not found");
-    expect(hasB(11, "lost-fights") && hasB(11, "dead-objective"), "analysis: a death in a lost fight is not found");
+    expect(PB(11).fightsLost && hasB(11, "dead-objective"), "analysis: a death in a lost fight is not found");
     expect(PB(8).mistakes.find((m) => m.key === "dead-objective").deaths[0].fellAll.length === 1, "analysis: the fall is not kept for the study");
     // a fall counts against a death only when it left the team exactly one hero short (36 real
     // matches: counting every fall flagged 100% of losers and 69% of winners). The Shrine at 16:40, 5 up
@@ -683,7 +691,7 @@ try {
     expect(/^Dead when the \w+ fell \(2 deaths\)$/.test(both), `analysis: two deaths and one objective titled ${both}`);
     const many = titleOf([{team: 1 - foe, team_objective_id: 12, destroyed_time_s: d8.t + 2}], [{game_time_s: d8.t - 2, death_duration_s: d8.dur + 5, killer_player_slot: 2}, {game_time_s: d8.t, death_duration_s: d8.dur, killer_player_slot: 2}]);
     expect(many === "2 deaths while 2 objectives fell", `analysis: two deaths and two objectives titled ${many}`);
-    expect(!has(2, "lost-fights") && !P(2).picks, "analysis: a death in a won fight counts as a mistake");
+    expect(!P(2).fightsLost && !P(2).picks, "analysis: a death in a won fight counts as a mistake");
     expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 300, death_duration_s: 15}]} : p)}).players.find((x) => x.slot === 7).picks, "analysis: a lane death is counted twice, as a pick and in the lane");
     expect(has(1, "lane") && Math.abs(P(1).mistakes.find((m) => m.key === "lane").cost - 3 * 540) < 1, "analysis: the lost lane is missing or costed wrong");
     // the same 1,620 souls behind, but under 15% of the lane opponent's souls (everyone 10k richer)
