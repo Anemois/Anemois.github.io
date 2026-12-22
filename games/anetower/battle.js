@@ -244,6 +244,23 @@ function heal(b, who, amount){
 }
 
 
+// Record what this hit stopped before another action can change the intent.
+// Poison has its own cue when it ticks. A phase change speaks for itself.
+function stoppedByHit(b, foe, lost){
+
+    if(!lost || b.phase !== "player" || !(foe.elite || foe.boss) || pendingMove(foe)?.dmg === undefined)
+        return;
+
+    if(lost === foe.hp)
+        return "attack";
+
+    if(repriseAfterPoison(foe) > 0 && lost >= foe.reprise &&
+        pendingMove(foe, lost + (foe.st.poison ?? 0))?.dmg !== undefined)
+        return "reprise";
+
+}
+
+
 // damage that goes through block
 function hurt(b, who, amount, kind = "hit"){
 
@@ -252,11 +269,12 @@ function hurt(b, who, amount, kind = "hit"){
 
     const blocked = Math.min(who.block, amount);
     const lost = Math.min(who.hp, amount - blocked);
+    const stopped = stoppedByHit(b, who, lost);
 
     who.block -= blocked;
     who.hp -= lost;
 
-    emit(b, "hit", {who: who.key, amount: lost, blocked, kind});
+    emit(b, "hit", {who: who.key, amount: lost, blocked, kind, stopped});
     countDamage(b, who, lost);
     afterHit(b, who);
 

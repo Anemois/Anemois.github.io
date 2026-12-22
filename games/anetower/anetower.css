@@ -784,6 +784,26 @@ button.at-card {
     color:var(--teal);
 }
 
+.at-stop {
+    position:absolute;
+    translate:-50% -50%;
+    padding:.14em .5em;
+    border:.08cqw solid var(--teal);
+    border-radius:.2cqw;
+    background:rgba(6, 20, 24, .95);
+    color:var(--teal);
+    font-size:1.25cqw;
+    white-space:nowrap;
+    pointer-events:none;
+    animation:at-stop 1.6s ease-out forwards;
+}
+
+@keyframes at-stop {
+    0% { transform:translateY(.45cqw); }
+    8%, 78% { opacity:1; transform:none; }
+    100% { opacity:0; transform:translateY(-.5cqw); }
+}
+
 @keyframes at-bob {
     50% { transform:translateY(-.25cqw); }
 }

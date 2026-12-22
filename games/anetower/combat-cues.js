@@ -37,11 +37,12 @@ function actionBeats(opener, outcomes, push, hero){
     if(opener.boss) opener.intro = .70;
     push([opener], windup + (opener.intro ?? 0));
 
-    let repeat = false;
+    let stroke = 0;
     let hits = new Set();
     let targets = new Set();
     let group = [];
     function flush(last = false){
+        const repeat = stroke > 0;
         if(!repeat && opener.target != null && !targets.size)
             targets.add(opener.target);
         const melee = !enemy && hero?.melee && CARDS[id]?.hero === hero.id && targets.size > 0 && !isSelfCast(id);
@@ -60,8 +61,17 @@ function actionBeats(opener, outcomes, push, hero){
         let hold = last ? FOLLOW : .14;
         if(enemy)
             hold = fullBeat ? (last ? timing.recovery : .11) : .08;
+        else if(!last || repeat){
+
+            // Alternate the numbers on repeated strikes. Leave passive
+            // damage and simultaneous hits on different foes centred.
+            for(const e of group)
+                if(e.type === "hit" && e.card)
+                    e.side = stroke % 2 ? 1 : -1;
+
+        }
         push(group, melee && last ? STRIKE_HOLD + STEP_HOME : hold);
-        repeat = true;
+        stroke++;
         hits.clear();
         targets.clear();
         group = [];

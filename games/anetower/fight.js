@@ -453,7 +453,7 @@ export function openFight(app, b){
     }
 
 
-    function renderSkill(s = B.skillState(b)){
+    function renderSkill(s){
 
         const fill = Math.min(1, s.value / s.need);
         const result = busy ? null : B.skillOutlook(b, s);
@@ -576,6 +576,23 @@ export function openFight(app, b){
 
         el.className = "at-banner" + (foe ? " foe" : "");
         el.textContent = text;
+        ui.battle.appendChild(el);
+        el.addEventListener("animationend", () => el.remove(), {once: true});
+
+    }
+
+
+    // Stay at the foe's feet through the sweep and the Enemy Turn banner.
+    // A finishing hit can replace an earlier Reprise cue on the same foe.
+    function showStop(e, at){
+
+        ui.battle.querySelector(`.at-stop[data-key="${e.who}"]`)?.remove();
+        const el = document.createElement("span");
+
+        el.className = "at-stop";
+        el.dataset.key = e.who;
+        el.textContent = e.stopped === "attack" ? "Attack stopped" : `+${REPRISE.damage} stopped`;
+        place(el, at.x, GROUND - 36);
         ui.battle.appendChild(el);
         el.addEventListener("animationend", () => el.remove(), {once: true});
 
@@ -759,6 +776,12 @@ export function openFight(app, b){
         busy = true;
         sound.click();
 
+        // The rules deal the next hand immediately. Keep the last playable
+        // resources and inspectable piles together until that deal is shown.
+        shown.piles = {draw: b.draw.slice(), discard: b.discard.slice(), exhaust: b.exhaust.slice()};
+        renderControls();
+        hand.render(busy);
+
         const keys = B.endPlayerTurn(b);
 
         take();
@@ -772,7 +795,6 @@ export function openFight(app, b){
 
         B.foesDone(b);
         take();
-        renderControls();
 
     }
 
@@ -789,6 +811,9 @@ export function openFight(app, b){
                 unseen.add(e.who);
             if(e.type === "play")
                 e.element = hand.find(e.uid);
+            // A winning sweep already has the victory banner.
+            if(e.stopped && b.phase === "won")
+                delete e.stopped;
 
         }
 
@@ -891,11 +916,16 @@ export function openFight(app, b){
                 }
 
                 const colour = HIT_COLOURS[e.kind] ?? (e.who === "hero" ? "#ff5a7a" : "#ffffff");
+                // Thousand Cuts lands with the card's first hit, even when
+                // the passive spends the last Block and the blade gets through.
+                const cuts = e.kind === "cuts";
+                const x = at.x + (e.side ? 36 * e.side : 0);
+                const y = at.y - (cuts ? 108 : 40);
 
                 if(e.amount > 0)
-                    fx.text(at.x + rand(30), at.y - 40 + rand(20), e.amount, {colour, size: e.amount >= 20 ? 58 : 44, pop: true, life: 1, rise: 70});
+                    fx.text(x + rand(e.side ? 8 : 30), y + rand(20), e.amount, {colour, size: cuts ? 32 : e.amount >= 20 ? 58 : 44, pop: true, life: e.side ? .58 : 1, rise: 70});
                 else if(e.blocked)
-                    fx.text(at.x, at.y - 40, "Blocked", {colour: "#9fd8ff", size: 30});
+                    fx.text(x, y, "Blocked", {colour: "#9fd8ff", size: e.side || cuts ? 24 : 30, life: e.side ? .28 : .75});
 
                 if(!e.amount && e.blocked){
                     if(e.who === "hero") scene.brace(late);
@@ -905,6 +935,8 @@ export function openFight(app, b){
                     break;
                 }
                 scene.hit(e.who, late, e.kind === "attack");
+                if(e.stopped)
+                    showStop(e, at);
 
                 if(e.who === "hero"){
 
@@ -1004,7 +1036,6 @@ export function openFight(app, b){
             case "combo":
             case "energy":
                 fx.text(SKILL_SPOT.x, SKILL_SPOT.y - 70, `${e.amount > 0 ? "+" : ""}${e.amount} ${e.type === "heat" ? "Heat" : e.type === "combo" ? "Combo" : "Energy"}`, {colour: e.type === "heat" ? "#ffb347" : e.type === "combo" ? "#ff7b86" : "#ffd36e", size: 26});
-                renderSkill();
                 break;
 
             case "skill":
@@ -1103,11 +1134,11 @@ export function openFight(app, b){
                 hand.clear();
                 banner("Enemy Turn", true);
                 renderFoes();
-                renderControls();
                 break;
 
             case "turn":
                 busy = false;
+                shown.piles = null;
                 syncShown();
                 renderAll();
 
@@ -1251,7 +1282,7 @@ export function openFight(app, b){
         else if(event.target.closest(".at-end"))
             endTurn();
         else if(event.target.closest(".at-pile"))
-            app.showPile(b, event.target.closest(".at-pile").dataset.pile);
+            app.showPile(shown.piles ?? b, event.target.closest(".at-pile").dataset.pile);
         else if(armed)
             arm(null);
 

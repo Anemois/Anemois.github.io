@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import * as B from "../battle.js";
 import * as R from "../run.js";
+import {createPlayback} from "../combat-cues.js";
+import {HERO} from "../heroines.js";
 
 
 function fight(foes = ["empress"]){
@@ -133,20 +135,29 @@ test("a reshuffle, Echo and spent Battle Focus leave the real draw and refund al
 });
 
 
-test("on the Twins, the smaller Flash can save Akane when both card-only lines are lethal", () => {
+function twins(){
 
     const b = fight(["twinA", "twinB"]);
 
     B.endTurn(b);
     B.endTurn(b);
+    B.takeEvents(b);
 
     // D3 climb 39595, 28F. Lumi has one Block left after Twin Blessing.
     Object.assign(b.hero, {hp: 17, combo: 2, sharp: 4, powers: {cuts: 1}});
     Object.assign(b.foes[0], {hp: 31, block: 1});
     Object.assign(b.foes[1], {hp: 60, reprise: 5});
-    const uid = b.nextUid++;
+    b.hand = [{id: "twin", uid: b.nextUid++}];
 
-    b.hand = [{id: "twin", uid}];
+    return b;
+
+}
+
+
+test("on the Twins, the smaller Flash can save Akane when both card-only lines are lethal", () => {
+
+    const b = twins();
+    const uid = b.hand[0].uid;
     const before = structuredClone(b);
 
     for(const [i, target] of b.foes.entries()){
@@ -166,6 +177,70 @@ test("on the Twins, the smaller Flash can save Akane when both card-only lines a
         assert.ok(B.useSkill(actual));
         B.endTurn(actual);
         assert.equal(actual.hero.hp, plan.flash.hp);
+
+    }
+
+});
+
+
+test("a queued Flash shows both stops on contact, before Nyx's surviving attack", () => {
+
+    for(const dt of [1 / 60, .1]){
+
+        const b = twins();
+        const [lumi, nyx] = b.foes;
+        const hits = [];
+        let frame = 0;
+        const playback = createPlayback(e => {
+
+            if(e.type === "hit")
+                hits.push({...e, frame});
+
+        }, HERO.akane);
+
+        assert.ok(B.play(b, b.hand[0].uid, lumi.key));
+        assert.ok(B.useSkill(b));
+        B.endTurn(b);
+        playback.enqueue(B.takeEvents(b));
+        while(!playback.advance(dt))
+            frame++;
+
+        const blades = hits.filter(e => e.kind === "hit");
+        const flash = hits.filter(e => e.kind === "iaido");
+
+        assert.deepEqual(blades.map(e => e.side), [-1, 1]);
+        assert.ok(blades[0].frame < blades[1].frame && blades[1].frame < flash[0].frame);
+        assert.equal(flash[0].frame, flash[1].frame);
+        assert.deepEqual(hits.filter(e => e.stopped), flash);
+        assert.deepEqual(flash.map(e => [e.who, e.amount, e.stopped]), [[lumi.key, 21, "attack"], [nyx.key, 24, "reprise"]]);
+        assert.deepEqual(hits.filter(e => e.who === "hero").map(e => e.amount), [8]);
+        assert.ok(hits.at(-1).frame > flash[0].frame);
+
+    }
+
+});
+
+
+test("only the hit that breaks Reprise earns its cue, never Block, Poison or a phase change", () => {
+
+    const b = twins();
+    const nyx = b.foes[1];
+
+    nyx.block = 6;
+    assert.ok(B.play(b, b.hand[0].uid, nyx.key));
+    assert.ok(B.useSkill(b));
+    const stops = B.takeEvents(b).filter(e => e.stopped);
+
+    assert.deepEqual(stops.map(e => [e.who, e.kind, e.stopped]), [[nyx.key, "hit", "reprise"]]);
+
+    for(const target of [{hp: 80}, {hp: 120, st: {poison: 10}}, {hp: 120, block: 3}]){
+
+        const boss = fight(["kitsune"]);
+
+        boss.hero.combo = 3;
+        Object.assign(boss.foes[0], target);
+        assert.ok(B.useSkill(boss));
+        assert.ok(!B.takeEvents(boss).some(e => e.stopped));
 
     }
 
