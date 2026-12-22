@@ -48,6 +48,8 @@ history.md and one short rule here.
 
 ## CSS
 
+- Each case-wall sheet gets the class `cw-<id>`: keep sheet ids apart from
+  the wall's own `cw-` classes (a sheet called "case" caught `.cw-case`).
 - Search `deadlock.css` for a class name before using it. Shared names
   (`item`, `hcard`, `prow`) have broken pages three times.
 - Don't use short global names such as `.s0`, or `!important` colours.

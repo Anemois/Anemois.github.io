@@ -15,6 +15,7 @@ import { playersView, playerView } from "./player.js";
 import { leaderboardView } from "./leaderboard.js";
 import { patchesView } from "./patches.js";
 import { boardView, mountBoards } from "./board.js";
+import { mountCaseWall } from "./casewall.js";
 
 
 // [address pattern, sidebar entry, view]
@@ -122,6 +123,7 @@ function boot() {
             return location.replace(r.out.redirect);
         $("view").innerHTML = r.out;
         mountBoards($("view"));
+        mountCaseWall($("view"));
         $("view").classList.remove("loading");
         for(const a of document.querySelectorAll(".dl-side a[data-nav]"))
             a.classList.toggle("on", a.dataset.nav === r.nav);

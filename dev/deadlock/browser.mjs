@@ -287,6 +287,9 @@ try {
                 const up = el.parentElement;
                 const ps = getComputedStyle(up);
                 const stack = ps.display === "block" || (ps.display === "flex" && ps.flexDirection === "column");
+                // placed on purpose (the case wall's sheets) is not stacked
+                if(["absolute", "fixed"].includes(getComputedStyle(el).position))
+                    return false;
                 if(!stack || !["block", "flex", "grid"].includes(getComputedStyle(el).display) || el.children.length < 2 || (el.innerText ?? "").trim().length < 40)
                     return false;
                 const room = up.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight);

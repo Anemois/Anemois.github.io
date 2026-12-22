@@ -11019,3 +11019,483 @@ svg.sb-map .sb-tok .mark {
     pointer-events:none;
 
 }
+
+
+/* ------------------------------------------------------------ the case wall (home, casewall.js)
+   A dark board in the room's light: every tab a sheet pinned to it, joined by stamp-red string.
+   The world is moved by a transform (pan, zoom, pinch); sheets sit on it at --x, --y, --w, tilted
+   by --r. Under 760 px the wall is one column of the same sheets and nothing moves. */
+
+.cw-wall {
+
+    position:relative;
+    height:clamp(520px, calc(100vh - 120px), 980px);
+    overflow:hidden;
+    border:1px solid var(--line);
+    background:
+        radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.035) 0 1px, transparent 1.5px) 0 0 / 7px 7px,
+        radial-gradient(circle at 70% 60%, rgba(0, 0, 0, 0.5) 0 1px, transparent 1.5px) 0 0 / 5px 5px,
+        radial-gradient(1200px 800px at 50% 40%, #1b1815, #0b0a09 80%);
+    box-shadow:inset 0 0 90px rgba(0, 0, 0, 0.85);
+    cursor:grab;
+    touch-action:none;
+    user-select:none;
+    -webkit-user-select:none;
+
+}
+
+
+.cw-wall.grab {
+
+    cursor:grabbing;
+
+}
+
+
+.cw-wall:focus-visible {
+
+    outline:2px solid var(--stamp);
+    outline-offset:-2px;
+
+}
+
+
+.cw-world {
+
+    position:absolute;
+    left:0;
+    top:0;
+    width:calc(var(--W) * 1px);
+    height:calc(var(--H) * 1px);
+    transform-origin:0 0;
+    will-change:transform;
+
+}
+
+
+.cw-world.glide {
+
+    transition:transform 0.25s ease-out;
+
+}
+
+
+.cw-wall a,
+.cw-wall img {
+
+    -webkit-user-drag:none;
+
+}
+
+
+.cw-strings {
+
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    pointer-events:none;
+
+}
+
+
+.cw-strings path {
+
+    fill:none;
+    stroke:var(--stamp);
+    stroke-width:2.2;
+    stroke-linecap:round;
+    opacity:0.85;
+    filter:drop-shadow(2px 4px 2px rgba(0, 0, 0, 0.7));
+
+}
+
+
+/* a sheet: dark case paper with a hard shadow, slightly askew, a pin at the top */
+.cw-sheet {
+
+    position:absolute;
+    left:calc(var(--x) * 1px);
+    top:calc(var(--y) * 1px);
+    width:calc(var(--w) * 1px);
+    box-sizing:border-box;
+    padding:22px 18px 18px;
+    background:linear-gradient(180deg, #17181b, #101113);
+    border:1px solid #2c2f35;
+    box-shadow:8px 10px 0 rgba(0, 0, 0, 0.55), 0 18px 40px rgba(0, 0, 0, 0.5);
+    transform:rotate(var(--r));
+    cursor:pointer;
+    transition:box-shadow 0.2s, border-color 0.2s;
+
+}
+
+
+.cw-sheet:hover,
+.cw-sheet:focus-within {
+
+    border-color:rgba(var(--stamp-rgb), 0.7);
+    box-shadow:8px 10px 0 rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(var(--stamp-rgb), 0.35), 0 22px 50px rgba(0, 0, 0, 0.6);
+
+}
+
+
+.cw-sheet.cw-case {
+
+    cursor:default;
+
+}
+
+
+.cw-pin {
+
+    position:absolute;
+    top:-7px;
+    left:calc(50% - 9px);
+    width:18px;
+    height:18px;
+    border-radius:50%;
+    background:radial-gradient(circle at 35% 32%, #f28b80, var(--stamp) 45%, #5a1410 100%);
+    box-shadow:2px 4px 3px rgba(0, 0, 0, 0.7);
+    z-index:1;
+
+}
+
+
+.cw-sheet > header {
+
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:10px;
+    margin-bottom:12px;
+    padding-bottom:8px;
+    border-bottom:1px dashed var(--line);
+
+}
+
+
+.cw-sheet > header h3 {
+
+    margin:0;
+    font:700 15px/1.2 var(--mono);
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+
+}
+
+
+.cw-sheet > header h3 a {
+
+    color:var(--accent2);
+    text-decoration:none;
+
+}
+
+
+.cw-sheet > header h3 a:hover,
+.cw-sheet > header h3 a:focus-visible {
+
+    color:var(--stamp);
+
+}
+
+
+.cw-tag {
+
+    flex:none;
+    font:12px/1 var(--mono);
+    letter-spacing:0.08em;
+    color:var(--dim);
+    text-transform:uppercase;
+
+}
+
+
+/* the case file: the title and the facts, with a stamp */
+.cw-file {
+
+    position:relative;
+    padding:6px 4px 4px;
+
+}
+
+
+.cw-file .logo {
+
+    margin:6px 0 14px;
+    font-size:64px;
+    line-height:0.95;
+    letter-spacing:0.12em;
+    color:var(--accent);
+    text-shadow:0 3px 0 rgba(0, 0, 0, 0.6);
+
+}
+
+
+.cw-file .logo span {
+
+    display:block;
+    margin-top:10px;
+    font:700 14px/1 var(--mono);
+    letter-spacing:0.3em;
+    text-transform:uppercase;
+    color:var(--dim);
+
+}
+
+
+.cw-facts {
+
+    margin:0;
+    padding:12px 0 0;
+    list-style:none;
+    border-top:1px solid var(--line);
+    display:grid;
+    gap:6px;
+    font:14px/1.35 var(--mono);
+    color:var(--dim);
+
+}
+
+
+.cw-facts b {
+
+    color:var(--accent2);
+
+}
+
+
+.cw-stamp {
+
+    position:absolute;
+    right:2px;
+    bottom:6px;
+    padding:4px 10px 3px;
+    border:3px solid var(--stamp);
+    color:var(--stamp);
+    font:700 18px/1 var(--mono);
+    letter-spacing:0.3em;
+    text-transform:uppercase;
+    transform:rotate(8deg);
+    opacity:0.85;
+
+}
+
+
+.cw-sheet .dl-search {
+
+    display:flex;
+    gap:8px;
+
+}
+
+
+.cw-sheet .dl-search input {
+
+    flex:1;
+    min-width:0;
+
+}
+
+
+.cw-sheet .tiles {
+
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+
+}
+
+
+.cw-sheet .tile {
+
+    min-height:130px;
+
+}
+
+
+.cw-sheet .tile-item {
+
+    min-height:120px;
+
+}
+
+
+.cw-sheet .feed .mrow {
+
+    margin:0;
+
+}
+
+
+.cw-mapl {
+
+    display:block;
+
+}
+
+
+svg.cw-map {
+
+    display:block;
+    width:100%;
+    height:auto;
+
+}
+
+
+svg.cw-map .g1 { fill:#141619; stroke:rgba(201, 204, 209, 0.38); stroke-width:1.2; stroke-linejoin:round; }
+svg.cw-map .g2 { fill:#1e2125; }
+svg.cw-map .g3 { fill:#2d3137; }
+svg.cw-map .g4 { fill:#4a5059; }
+svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dasharray:6 3; }
+
+
+/* a note in pencil on light paper, for the small sheets */
+.cw-sheet.paper {
+
+    background:linear-gradient(180deg, #d9d4c8, #c9c3b4);
+    border-color:#b3ac9c;
+    color:#1b1a18;
+
+}
+
+
+.cw-sheet.paper > header {
+
+    border-bottom-color:rgba(0, 0, 0, 0.25);
+
+}
+
+
+.cw-sheet.paper > header h3 a {
+
+    color:#1b1a18;
+
+}
+
+
+.cw-note {
+
+    margin:0;
+    font:15px/1.35 var(--mono);
+    color:#3a3833;
+
+}
+
+
+.cw-note b {
+
+    display:block;
+    font:700 26px/1.1 var(--serif);
+    color:#111;
+
+}
+
+
+.cw-ctl {
+
+    position:absolute;
+    right:12px;
+    bottom:12px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    z-index:2;
+
+}
+
+
+.cw-ctl button {
+
+    width:36px;
+    height:36px;
+    background:rgba(14, 15, 17, 0.92);
+    border:1px solid var(--line);
+    color:var(--accent2);
+    font:700 18px/1 var(--mono);
+    cursor:pointer;
+
+}
+
+
+.cw-ctl button:hover,
+.cw-ctl button:focus-visible {
+
+    border-color:var(--stamp);
+    color:var(--stamp);
+
+}
+
+
+/* phones: the sheets in one column on the board, a string running down their left */
+@media (max-width:760px) {
+
+    .cw-wall {
+
+        height:auto;
+        overflow:visible;
+        cursor:auto;
+        touch-action:auto;
+        user-select:auto;
+        -webkit-user-select:auto;
+        padding:18px 12px 18px 26px;
+
+    }
+
+
+    .cw-world {
+
+        position:relative;
+        width:auto;
+        height:auto;
+        display:flex;
+        flex-direction:column;
+        gap:22px;
+        transform:none;
+        border-left:2px solid rgba(var(--stamp-rgb), 0.7);
+        padding-left:14px;
+
+    }
+
+
+    .cw-strings,
+    .cw-ctl {
+
+        display:none;
+
+    }
+
+
+    .cw-sheet {
+
+        position:relative;
+        left:auto;
+        top:auto;
+        width:auto;
+        min-width:0;
+        transform:rotate(calc(var(--r) * 0.4));
+
+    }
+
+
+    .cw-pin {
+
+        left:-25px;
+        top:16px;
+
+    }
+
+
+    .cw-file .logo {
+
+        font-size:clamp(30px, 10vw, 44px);
+
+    }
+
+
+    .cw-sheet .tiles {
+
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+
+    }
+
+}

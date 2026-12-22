@@ -168,6 +168,13 @@ try {
     const home = (await page("#/")).html;
     expect(count(home, /class="tile/g) >= 4, "home: fewer than 4 meta tiles");
     expect(/class="tier-row"/.test(home) && /class="mrow"/.test(home), "home: no tier rows or pro matches");
+    // the case wall: every tab of the side menu pinned as a sheet, each joined to the case file by string
+    expect(/class="cw-wall"/.test(home) && /class="cw-sheet[^"]* cw-case"/.test(home), "home: no case wall or case file");
+    for(const tab of ["heroes", "items", "pro", "matches", "board", "players", "leaderboard", "patches"])
+        expect(new RegExp(`class="cw-sheet[^"]*" data-href="#/${tab}"`).test(home), `home: no ${tab} sheet pinned to the case wall`);
+    expect(count(home, /class="cw-sheet/g) - 1 <= count(home, /<path d="M[\d.]+ [\d.]+ Q/g), "home: a sheet hangs on the wall without a string");
+    expect(/<svg class="cw-map"[^>]*><path class="g1"/.test(home), "home: the board sheet has no map sketch");
+    expect(!/style="[^"]*NaN/.test(home), "home: a sheet's position is not a number");
 
     const heroes = (await page("#/heroes")).html;
     expect(count(heroes, /<tr[ >]/g) >= 30 && /<tr data-href="#\/hero\//.test(heroes) && /class="tier tier-/.test(heroes), "heroes: table has no rows or tiers");

@@ -62,6 +62,12 @@ rule in lessons.md.
    do the strategy board things there on the spot", "i dont want AI summeries of the build, rather i want you to
    grab the build id and builds from pro or eternus players that have high win rate". Plan in NOTES.md (top).
    Strategy board built Dec 22 (19:46 Taipei run): see "Strategy board" below.
+15. (Dec 23, 00:37 Taipei) "can you make the main screen like a jooted down detective board with lines leading
+   and pinned the different tabs, so the whole thing is you moving around in a 2d space to see info". Built as the
+   case wall (`casewall.js`, home.js): every tab a sheet pinned to a dark board, red string from the case file to
+   each and between related ones; drag, wheel or pinch to move and zoom, + / − / whole-wall buttons, arrows and
+   + / - / 0 on the keyboard, tabbing to a link brings its sheet into view. Under 760 px the same sheets stack in
+   one column on a red thread, so a phone scrolls as usual.
 
 ## The deadlocklabs player page, from the Dec 20 screenshots
 

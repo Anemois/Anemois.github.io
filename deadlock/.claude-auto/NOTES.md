@@ -36,6 +36,19 @@ of the hour on the top open item of the roadmap, then small fixes.
 
 ## Roadmap (largest value first; re-rank when something lands)
 
+0. **The case wall: the whole tab as one 2D detective board** (Anemois, Dec 23
+   00:37 Taipei: "make the main screen like a jooted down detective board with
+   lines leading and pinned the different tabs, so the whole thing is you moving
+   around in a 2d space to see info"). First version done Dec 22 16:50 UTC: the
+   home (`#/`) is `casewall.js`, every tab a pinned sheet with live evidence,
+   string, pan, zoom, pinch, keyboard; a column under 760 px. Next, in order:
+   (a) each page opens as a sheet zooming out of the wall (keep the wall behind
+   with a "back to the wall" pin) instead of a plain page swap, so the 2D space
+   is the whole tab; (b) the side menu shrinks to pins on the wall on desktop;
+   (c) more evidence on the wall: a top-of-ladder snapshot for Leaderboard (live
+   fetch), the last match a visitor opened, a hero photo strip; (d) handwritten
+   labels on the strings ("counters", "built by", "played on"); (e) remember the
+   last view of the wall (localStorage).
 1. **Make the match review the headline.** Most mistake rules were retired as
    "just measures the losing team" (lessons.md). What's left is thin. Build
    the next generation from position data: rotations and objective presence
@@ -81,6 +94,16 @@ with typical-player metrics when that endpoint stops giving 504; Away
 
 Each entry: what the big piece was, what small fixes, what blocked, next.
 Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
+
+- **Dec 22 16:46 UTC.** Big piece: roadmap 0, the owner's detective-board
+  idea. The home is now a case wall: ten sheets (case file, Players search,
+  meta tiles, tier list top, latest pro matches, Items, Pro meta, Strategy
+  board with a map sketch, Patch notes and Leaderboard as paper notes) on a
+  1760 x 1240 world, joined by sagging red string. Drag, wheel, trackpad,
+  pinch, buttons and keys move it; a drag never opens a link; tabbing brings
+  the focused sheet into view. Checked in headless Chromium at 390 to 1440.
+  browser.mjs now skips absolutely placed elements in its "squeezed" check.
+  Next: roadmap 0 (a), pages opening out of the wall.
 
 - **Dec 22 15:47 UTC.** Big piece: roadmap 2, the review joined to the
   board. Times in the turning point, lost-short fights, Mid Boss, Rejuvenator,
