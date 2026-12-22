@@ -185,8 +185,9 @@ export const FOES = {
         name: "Brass Colossus", hp: [112, 116], size: 1.25, elite: true,
         colour: "#8a6a3a",
         moves: {
-            charge: {name: "Build Pressure", block: 14},
+            charge: {name: "Build Pressure", block: 14, pressure: true},
             hammer: {name: "Steam Hammer", dmg: 28},
+            vented: {name: "Vented Hammer", dmg: 20},
             rivets: {name: "Rivet Rain", dmg: 6, times: 3}
         },
         ai: {first: "rivets", cycle: ["charge", "hammer", "rivets"]}

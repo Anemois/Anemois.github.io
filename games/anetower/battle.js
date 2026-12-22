@@ -269,10 +269,20 @@ function hurt(b, who, amount, kind = "hit"){
 
     const blocked = Math.min(who.block, amount);
     const lost = Math.min(who.hp, amount - blocked);
-    const stopped = stoppedByHit(b, who, lost);
+    let stopped = stoppedByHit(b, who, lost);
 
     who.block -= blocked;
     who.hp -= lost;
+
+    // Only a hit that spends the last Block can vent the hammer. Simply
+    // letting the shield expire at the start of the foe's turn won't do it.
+    if(who.intent === "hammer" && blocked && !who.block && who.hp > 0 && b.phase === "player"){
+
+        who.intent = "vented";
+        if(pendingMove(who))
+            stopped = "pressure";
+
+    }
 
     emit(b, "hit", {who: who.key, amount: lost, blocked, kind, stopped});
     countDamage(b, who, lost);
@@ -1240,6 +1250,7 @@ function doMove(b, foe, id){
     // The cycle and Reprise still advance on the usual turns.
     foe.intent = move.reserve && h.energy > 0 ? move.reserve : null;
     emit(b, "act", {who: foe.key, foeId: foe.id, move: move.name, index, silence: move.silence ? id : null,
+        pressure: move.pressure,
         gather: move.reserve ? {dimmed: Boolean(foe.intent)} : null,
         attack: hits > 0, hits, total, boss: foe.boss && hits ? foe.id : null});
 
@@ -1398,6 +1409,11 @@ function attackIntent(b, foe, move){
 
     const info = {name: move.name, times: move.times ?? 1, ...forecast(b, foe, move.dmg)};
 
+    if(foe.intent === "hammer" && foe.block)
+        info.vent = {block: foe.block, dmg: forecast(b, foe, FOES[foe.id].moves.vented.dmg).dmg};
+    if(foe.intent === "vented")
+        info.vented = true;
+
     if(foe.reprise !== null){
 
         info.remaining = repriseAfterPoison(foe);
@@ -1412,10 +1428,10 @@ function attackIntent(b, foe, move){
 }
 
 
-// Kaguya's spells can set up a lethal follow-up. Play out the current
+// Both Kaguya and the Colossus telegraph their next strike. Play out this
 // turn on a copy so Weak, Poison, phase changes and Reprise are resolved
 // in exactly the same order as they will be when the player presses End.
-function moonFollowup(b, foe, move){
+function followup(b, foe, move){
 
     const next = structuredClone({...b, events: []});
 
@@ -1423,21 +1439,21 @@ function moonFollowup(b, foe, move){
     if(next.phase !== "player")
         return;
 
-    const boss = foeByKey(next, foe.key);
-    const attack = boss && pendingMove(boss);
+    const attacker = foeByKey(next, foe.key);
+    const attack = attacker && pendingMove(attacker);
 
     if(attack?.dmg === undefined)
         return;
 
-    const info = attackIntent(next, boss, attack);
+    const info = attackIntent(next, attacker, attack);
 
     if(move.reserve){
 
         const moves = FOES[foe.id].moves;
 
-        info.dimmed = boss.intent === move.reserve;
-        info.full = forecast(next, boss, moves.full.dmg).dmg;
-        info.dim = forecast(next, boss, moves[move.reserve].dmg).dmg;
+        info.dimmed = attacker.intent === move.reserve;
+        info.full = forecast(next, attacker, moves.full.dmg).dmg;
+        info.dim = forecast(next, attacker, moves[move.reserve].dmg).dmg;
 
     }
 
@@ -1509,8 +1525,8 @@ export function intentOf(b, foe){
 
     }
 
-    if(foe.id === "empress" && move.dmg === undefined && b.phase === "player")
-        info.next = moonFollowup(b, foe, move);
+    if((foe.id === "empress" || move.pressure) && move.dmg === undefined && b.phase === "player")
+        info.next = followup(b, foe, move);
 
     const debuffs = DEBUFFS.filter(id => move[id]).map(id => ({id, turns: move[id]}));
 

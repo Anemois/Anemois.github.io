@@ -325,10 +325,17 @@ export function openFight(app, b){
                 label = `${esc(next.name)} ${next.full} → ${attackLabel(next)} · Keep 1 Energy`;
             else if(next.dimmed === false)
                 label += " · Need 1 Energy to dim";
+            else if(next.vent)
+                label += ` → ${next.vent.dmg} if you break its Block`;
 
             extra = `<span class="at-followup ${colour}">Next · ${label}</span>`;
 
         }
+
+        if(info.vent)
+            extra = `<span class="at-reprise">Break ${info.vent.block} Block → Hammer ${info.vent.dmg}</span>`;
+        if(info.vented)
+            extra = `<span class="at-cancelled">${esc(info.name)}</span>`;
 
         if(info.extra)
             extra = `<span class="at-reprise">+${info.extra} · Deal ${info.remaining} to cancel</span>`;
@@ -378,6 +385,11 @@ export function openFight(app, b){
         if(info.block)
             parts.push(`Gains ${info.block} Block.`);
 
+        if(info.vent)
+            parts.push(`Break the remaining <b>${info.vent.block} Block</b> this turn to vent pressure and cut the hit to ${info.vent.dmg}. Poison bypasses Block.`);
+        if(info.vented)
+            parts.push("Breaking the shield weakened this strike. You can still Block it.");
+
         if(info.index){
 
             const {count, need, sealed} = info.index;
@@ -410,6 +422,8 @@ export function openFight(app, b){
             parts.push(`<br>If you end now, <b>${esc(next.name)}</b> hits for ${attackLabel(next)} before Block next turn.`);
             if(next.dimmed !== undefined)
                 parts.push(`Leave at least 1 Energy unspent this turn to dim Full Moon from ${next.full} to ${next.dim} damage.`);
+            if(next.vent)
+                parts.push(`Break all ${next.vent.block} Block before the swing to vent pressure and cut the hit to ${next.vent.dmg}.`);
             if(next.extra)
                 parts.push(`The extra ${next.extra} is a separate Reprise you can cancel next turn.`);
 
@@ -652,7 +666,18 @@ export function openFight(app, b){
 
         el.className = "at-stop";
         el.dataset.key = e.who;
-        el.textContent = e.stopped === "attack" ? "Attack stopped" : `+${REPRISE.damage} stopped`;
+        if(e.stopped === "pressure"){
+
+            el.textContent = "Pressure vented";
+            for(const side of [-1, 1])
+                scene.fx.burst(at.x + side * 90, at.y - 60, {count: 7, shape: "smoke", colour: "#cceeff",
+                    angle: -Math.PI / 2 + side * .85, spread: .55, speed: 280, drag: 2, gravity: -90,
+                    size: 20, grow: 1.4, scatter: 10, life: .68});
+
+        }
+        else
+            el.textContent = e.stopped === "attack" ? "Attack stopped" : `+${REPRISE.damage} stopped`;
+
         place(el, at.x, GROUND - 36);
         ui.battle.appendChild(el);
         el.addEventListener("animationend", () => el.remove(), {once: true});
@@ -1027,9 +1052,12 @@ export function openFight(app, b){
                     showStrike(e);
                 else if(e.amount > 0)
                     fx.text(x + rand(e.side ? 8 : 30), y + rand(20), e.amount, {colour, size: cuts ? 32 : e.amount >= 20 ? 58 : 44, pop: true, life: e.side ? .58 : 1, rise: 70});
-                else if(e.blocked)
+                else if(e.blocked && e.stopped !== "pressure")
                     fx.text(x, y, "Blocked", {colour: "#9fd8ff", size: e.side || cuts ? 24 : 30, life: e.side ? .28 : .75});
 
+                // An exact shield break vents pressure without taking HP.
+                if(e.stopped)
+                    showStop(e, at);
                 if(!e.amount && e.blocked){
                     if(e.who === "hero") scene.brace(late);
                     fx.ring(at.x, at.y, 80, {colour: "#bfe6ff", width: 4, life: .2});
@@ -1038,8 +1066,6 @@ export function openFight(app, b){
                     break;
                 }
                 scene.hit(e.who, late, e.kind === "attack");
-                if(e.stopped)
-                    showStop(e, at);
 
                 if(e.who === "hero"){
 
@@ -1196,6 +1222,8 @@ export function openFight(app, b){
                 }
                 if(e.silence)
                     fx.ring(at.x, at.y, 160, {colour: e.silence === "hush" ? "#7ef0b4" : "#d9b8ff", width: 4, life: e.windup});
+                if(e.pressure)
+                    fx.ring(at.x, at.y - 30, 42, {from: 4, colour: "#ffc065", width: 6, life: e.windup});
                 if(e.gather){
 
                     const colour = e.gather.dimmed ? "#7ef0b4" : "#e7caff";
