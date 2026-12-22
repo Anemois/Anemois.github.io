@@ -4,6 +4,7 @@
 // run.js, then app.changed() saves and app.show() redraws.
 
 import * as R from "./run.js";
+import {DIFFICULTIES, clears, unlocked, winsFor} from "./difficulty.js";
 import {shop, rest, treasure} from "./places.js";
 import {HEROINES, HERO} from "./heroines.js";
 import {CARDS, cardDef} from "./cards.js";
@@ -25,7 +26,7 @@ function title(app){
 
     const run = app.run;
     const hero = HERO[run?.hero ?? app.profile.last];
-    const wins = Object.values(app.profile.wins).reduce((a, b) => a + b, 0);
+    const wins = clears(app.profile);
 
     app.scene.set({kind: "title", act: "title", hero});
     app.screen.innerHTML = `
@@ -33,7 +34,7 @@ function title(app){
             <h1 class="at-logo">AneTower</h1>
             <p class="at-subtitle">The Endless Library</p>
             <div class="at-row">
-                ${run ? `<button class="at-btn gold" data-go="continue">Continue · ${esc(HERO[run.hero].name)} ${run.floor}F</button>` : ""}
+                ${run ? `<button class="at-btn gold" data-go="continue">Continue · ${esc(HERO[run.hero].name)} ${run.floor}F · Difficulty ${run.difficulty}</button>` : ""}
                 <button class="at-btn ${run ? "" : "gold"}" data-go="new">New Climb</button>
                 <button class="at-btn plain" data-go="help">How to play</button>
             </div>
@@ -67,6 +68,43 @@ function title(app){
 
 /* ---------------- Choosing a heroine ---------------- */
 
+function progress(profile){
+
+    const level = unlocked(profile);
+    const count = clears(profile);
+
+    return level === DIFFICULTIES.length
+        ? `${count} clears · All difficulties unlocked`
+        : `${count}/${level} clears for Difficulty ${level + 1}`;
+
+}
+
+
+function difficultyPicker(app){
+
+    const level = unlocked(app.profile);
+    const buttons = DIFFICULTIES.map((text, i) => {
+
+        const n = i + 1;
+        const locked = n > level;
+        const label = `Difficulty ${n}` + (locked ? ` · Requires ${i} ${i === 1 ? "clear" : "clears"}` : "");
+
+        return `<button class="at-btn ${n === app.difficulty ? "gold" : "plain"}" data-difficulty="${n}"
+            aria-pressed="${n === app.difficulty}" aria-label="${label}" data-tip="${label}<p>${esc(text)}</p>" ${locked ? "disabled" : ""}>${n}</button>`;
+
+    });
+
+    return `<div class="at-panel at-difficulty" role="group" aria-label="Difficulty">
+        <div class="at-row">
+            <b>Difficulty</b>${buttons.join("")}
+            <span>${progress(app.profile)}</span>
+        </div>
+        <p aria-live="polite">${esc(DIFFICULTIES[app.difficulty - 1])}</p>
+    </div>`;
+
+}
+
+
 function select(app){
 
     const hero = HERO[app.selected];
@@ -90,19 +128,40 @@ function select(app){
             <div class="at-skillbox"><b>Skill · ${esc(hero.skill.name)}</b><br>${esc(hero.skill.text)}<br><small>Free, once per turn. Build your deck around it.</small></div>
             <span class="at-kicker">Starting deck</span>
             <div class="at-mini">${Object.entries(counts).map(([id, n]) => `<span>${esc(CARDS[id].name)}${n > 1 ? " ×" + n : ""}</span>`).join("")}</div>
-            <p style="margin:.8em 0 0;color:var(--dim)">Best floor: ${app.profile.best[hero.id] ?? 0}F · Last pages: ${app.profile.wins[hero.id] ?? 0}</p>
+            <p style="margin:.8em 0 0;color:var(--dim)">Best floor: ${app.profile.best[hero.id] ?? 0}F · Last pages: ${winsFor(app.profile, hero.id)}</p>
         </div>
         <div class="at-tabs">
             ${HEROINES.map(h => `<button class="${h.id === hero.id ? "on" : ""}" style="--tint:${h.colour}" data-hero="${h.id}" data-tip="<b>${esc(h.name)}</b> · ${esc(h.title)}"><img src="${faceURL(h)}" alt="${esc(h.name)}"></button>`).join("")}
         </div>
+        ${difficultyPicker(app)}
         <button class="at-btn gold at-go" data-go="start">Enter the library ✦</button>`;
 
     app.screen.onclick = event => {
 
         const pick = event.target.closest("[data-hero]")?.dataset.hero;
         const go = event.target.closest("[data-go]")?.dataset.go;
+        const level = event.target.closest("[data-difficulty]")?.dataset.difficulty;
 
-        if(pick){
+        if(level && Number(level) <= unlocked(app.profile)){
+
+            app.difficulty = Number(level);
+            app.sound.click();
+            app.tips.hide();
+            const picker = app.screen.querySelector(".at-difficulty");
+
+            picker.querySelector("p").textContent = DIFFICULTIES[app.difficulty - 1];
+            for(const button of picker.querySelectorAll("[data-difficulty]")){
+
+                const active = button.dataset.difficulty === level;
+
+                button.classList.toggle("gold", active);
+                button.classList.toggle("plain", !active);
+                button.setAttribute("aria-pressed", String(active));
+
+            }
+
+        }
+        else if(pick){
 
             app.selected = pick;
             app.sound.click();
@@ -312,7 +371,7 @@ function reward(app){
             if(skipped && !app.sure){
 
                 app.sure = true;
-                toast(app.stage, "Leave rewards behind? Click again to go.");
+                toast(app.screen, "Leave rewards behind? Click again to go.");
 
                 return;
 
@@ -324,7 +383,9 @@ function reward(app){
 
         }
 
-        app.changed();
+        // finish() saves the clear and removes the run together.
+        if(run.screen !== "won")
+            app.changed();
         app.show();
 
     };
@@ -533,7 +594,11 @@ function pick(app){
 function ending(app){
 
     const run = app.ended;
-    const won = run.screen === "won";
+    const won = R.isClear(run);
+    const count = clears(app.profile);
+    const note = won && count < DIFFICULTIES.length
+        ? `✦ Difficulty ${count + 1} unlocked · ${count} ${count === 1 ? "clear" : "clears"}`
+        : progress(app.profile);
     const hero = HERO[run.hero];
 
     app.top.hidden = true;
@@ -544,12 +609,14 @@ function ending(app){
             <h3>${won ? "The last page is turned" : run.abandoned ? `Stopped on ${run.floor}F` : `Fallen on ${run.floor}F`}</h3>
             <p class="at-blurb">${won ? `${esc(hero.name)} closes the final book. For one night, every story in the library sleeps.` : `${esc(hero.name)}'s story pauses here. The library keeps her place; it isn't going anywhere.`}</p>
             <dl>
+                <dt>Difficulty</dt><dd>${run.difficulty}</dd>
                 <dt>Floor</dt><dd>${run.floor}F · ${esc(ACTS[run.act].name)}</dd>
                 <dt>Monsters defeated</dt><dd>${run.stats.kills}</dd>
                 <dt>Elites · Guardians</dt><dd>${run.stats.elites} · ${run.stats.bosses}</dd>
                 <dt>Damage dealt</dt><dd>${run.stats.dealt}</dd>
                 <dt>Deck</dt><dd>${run.deck.length} cards, ${run.charms.length} charms</dd>
             </dl>
+            <p class="at-progress">${note}</p>
             <button class="at-btn gold" data-go="title">Back to the title</button>
         </div>`;
 
@@ -654,9 +721,10 @@ export function help(app){
             <span class="at-kicker">How to play</span>
             <h3>The Endless Library</h3>
             <p>Every story ever written has a floor in the library, and tonight the stories have come alive. Pick a <b>heroine</b> and climb its three wings by choosing a path on the map: living stories, elites, curio shops, bonfires, locked chests and strange "?" rooms. A warden waits at the top of each wing.</p>
-            <p>In battle you draw 5 cards each turn and have <b>3 Energy</b> to play them. Attacks deal damage, <b>Block</b> stops damage until your next turn. Above each monster, its <b>intent</b> shows what it will do next.</p>
-            <p>Every heroine has a <b>Skill</b>: the glowing ring beside her. It is free, once per turn, and it fills from her own style: Veria's <b>Poison</b>, Akane's <b>Combo</b>, Shiro's <b>Block</b> and Homura's <b>Heat</b>. Build your deck to fill it fast and hit hard.</p>
+            <p>In battle you draw 5 cards each turn and have <b>3 Energy</b> to play them. <b>Block</b> stops damage until your next turn. Monsters act from left to right. Their <b>intents</b> include bonuses from earlier allies. Check your HP loss under <b>End Turn</b>. While aiming, each target shows what you would lose if you chose it and then ended your turn.</p>
+            <p>The glowing ring is your free <b>Skill</b>. It fills with Veria's <b>Poison</b>, Akane's <b>Combo</b>, Shiro's <b>Block</b> or Homura's <b>Heat</b>. You normally get one use per turn. When the skill fires without aiming, <b>Q then End</b> shows what happens if you cast it and end your turn. Q alone only casts the skill.</p>
             <p>After a win, pick a new card (or skip it: a lean deck draws its best cards more often). <b>Charms</b> help for the whole climb; <b>inks</b> are one-use bottles that still remember a little of their story.</p>
+            <p>Turn the last page on 30F to unlock the next <b>difficulty</b>. Clears with any heroine and on any difficulty count. On higher difficulties, a marked foe adds a <b>Reprise</b> on its first attack and every other attack after that. Deal the indicated HP damage to cancel the extra hit, or Block it. The number already counts the Poison that will land before the attack.</p>
             <p>Keys while the game is open: <b>1-9</b> play a card, <b>Q</b> Skill, <b>E</b> end turn, <b>Esc</b> cancel or menu, <b>M</b> map, <b>D</b> deck. Right-click cancels aiming.</p>
             <p style="text-align:center"><button class="at-btn gold" data-close>Got it</button></p>
         </div>`, e => e.target.closest("[data-close]") && app.closeLayer());

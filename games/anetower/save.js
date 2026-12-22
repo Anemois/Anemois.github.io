@@ -3,13 +3,15 @@
 // turn) and a small record per heroine. Sealed by lib/savecode.js.
 
 import {storeSave, loadStored} from "../../lib/savecode.js";
+import {difficultyFor, winsFor} from "./difficulty.js";
+import {isClear} from "./run.js";
 import {HERO} from "./heroines.js";
 
 const KEY = "anetower-save";
 const GAME = "anetower";
 
 
-const fresh = () => ({v: 1, run: null, last: "veria", climbs: 0, wins: {}, best: {}, sound: true, battleSpeed: 1});
+const fresh = () => ({v: 1, run: null, last: "veria", difficulty: 1, climbs: 0, wins: {}, best: {}, sound: true, battleSpeed: 1});
 
 
 export function loadProfile(){
@@ -26,6 +28,11 @@ export function loadProfile(){
     // a run from a heroine that no longer exists is dropped
     if(profile.run && !HERO[profile.run.hero])
         profile.run = null;
+
+    profile.wins ??= {};
+    profile.difficulty = difficultyFor(profile, profile.difficulty);
+    if(profile.run)
+        profile.run.difficulty = difficultyFor(profile, profile.run.difficulty);
 
     return profile;
 
@@ -49,7 +56,7 @@ export function saveProfile(profile){
 
 
 // a climb ended: note how far it got
-export function endRun(profile, won){
+export function endRun(profile){
 
     const run = profile.run;
 
@@ -58,8 +65,8 @@ export function endRun(profile, won){
 
     profile.best[run.hero] = Math.max(profile.best[run.hero] ?? 0, run.floor);
 
-    if(won)
-        profile.wins[run.hero] = (profile.wins[run.hero] ?? 0) + 1;
+    if(isClear(run))
+        profile.wins[run.hero] = winsFor(profile, run.hero) + 1;
 
     profile.run = null;
 

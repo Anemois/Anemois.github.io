@@ -10,6 +10,7 @@
 import {createScene} from "./scene.js";
 import {createSounds} from "./sounds.js";
 import {loadProfile, saveProfile, endRun} from "./save.js";
+import {difficultyFor} from "./difficulty.js";
 import {createBattle} from "./battle.js";
 import {openFight} from "./fight.js";
 import * as R from "./run.js";
@@ -34,6 +35,7 @@ export function init(container){
         layer: $(".at-layer"),
         tips: tips(stage, $(".at-tip")),
         selected: profile.last,
+        difficulty: profile.difficulty,
         page: "title",          // title or select; null shows the climb
         fight: null,
         ended: null,            // the run whose ending is on screen
@@ -138,7 +140,8 @@ export function init(container){
 
     function startRun(hero){
 
-        profile.run = R.newRun(hero);
+        profile.difficulty = difficultyFor(profile, app.difficulty);
+        profile.run = R.newRun(hero, undefined, profile.difficulty);
         profile.last = hero;
         profile.climbs++;
         app.page = null;
@@ -154,7 +157,7 @@ export function init(container){
         const run = profile.run;
 
         app.ended = run;
-        endRun(profile, run.screen === "won");
+        endRun(profile);
         saveProfile(profile);
         closeLayer();
         show();

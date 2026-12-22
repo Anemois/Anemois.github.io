@@ -9,6 +9,7 @@
 //   b.phase: "player", "foes", "won" or "lost"
 
 import {cardDef, needsTarget} from "./cards.js";
+import {REPRISE} from "./difficulty.js";
 import {FOES} from "./foes.js";
 import {HERO} from "./heroines.js";
 import {int, pick, weighted, shuffle} from "./rng.js";
@@ -20,12 +21,13 @@ export const OVERHEAT = 10;
 const DRAW = 5;
 const ENERGY = 3;
 const BURN = 3;
+const DEBUFFS = ["weak", "vuln", "frail"];
 
 
-export function createBattle({hero, hp, maxHp, deck, charms = [], foes, seed}){
+export function createBattle({hero, hp, maxHp, deck, charms = [], foes, seed, difficulty = 1}){
 
     const b = {
-        seed,
+        seed, difficulty,
         turn: 0,
         phase: "player",
         events: [],
@@ -40,6 +42,7 @@ export function createBattle({hero, hp, maxHp, deck, charms = [], foes, seed}){
         foes: [],
         draw: deck.map(card => ({...card})),
         hand: [],
+        held: null,
         discard: [],
         exhaust: [],
         nextKey: 1,
@@ -79,7 +82,7 @@ function addFoe(b, id, minion = false){
     const hp = int(b, data.hp[0], data.hp[1]);
     const foe = {
         key: b.nextKey++, id, name: data.name, hp, maxHp: hp, block: 0, st: {},
-        intent: null, history: [], turns: 0, halved: false, minion,
+        intent: null, reprise: null, attacks: 0, history: [], turns: 0, halved: false, minion,
         boss: Boolean(data.boss), elite: Boolean(data.elite)
     };
 
@@ -242,6 +245,23 @@ function heal(b, who, amount){
 }
 
 
+// Record what this hit stopped before another action can change the intent.
+// Poison has its own cue when it ticks. A phase change speaks for itself.
+function stoppedByHit(b, foe, lost){
+
+    if(!lost || b.phase !== "player" || !(foe.elite || foe.boss) || pendingMove(foe)?.dmg === undefined)
+        return;
+
+    if(lost === foe.hp)
+        return "attack";
+
+    if(repriseAfterPoison(foe) > 0 && lost >= foe.reprise &&
+        pendingMove(foe, lost + (foe.st.poison ?? 0))?.dmg !== undefined)
+        return "reprise";
+
+}
+
+
 // damage that goes through block
 function hurt(b, who, amount, kind = "hit"){
 
@@ -250,11 +270,22 @@ function hurt(b, who, amount, kind = "hit"){
 
     const blocked = Math.min(who.block, amount);
     const lost = Math.min(who.hp, amount - blocked);
+    let stopped = stoppedByHit(b, who, lost);
 
     who.block -= blocked;
     who.hp -= lost;
 
-    emit(b, "hit", {who: who.key, amount: lost, blocked, kind});
+    // Only a hit that spends the last Block can vent the hammer. Simply
+    // letting the shield expire at the start of the foe's turn won't do it.
+    if(who.intent === "hammer" && blocked && !who.block && who.hp > 0 && b.phase === "player"){
+
+        who.intent = "vented";
+        if(pendingMove(who))
+            stopped = "pressure";
+
+    }
+
+    emit(b, "hit", {who: who.key, amount: lost, blocked, kind, stopped});
     countDamage(b, who, lost);
     afterHit(b, who);
 
@@ -283,8 +314,24 @@ function countDamage(b, who, lost){
 
     if(who === b.hero)
         b.stats.taken += lost;
-    else
+    else{
+
         b.stats.dealt += lost;
+
+        // Count direct damage now. Poison only counts when it ticks before
+        // the move, since Bloom can still spend it. Mirror hits are too late.
+        if(b.phase === "player" && who.reprise > 0)
+            who.reprise = Math.max(0, who.reprise - lost);
+
+    }
+
+}
+
+
+function halfMove(foe, hp){
+
+    if(!foe.halved && hp < foe.maxHp / 2)
+        return FOES[foe.id].ai.half;
 
 }
 
@@ -324,9 +371,9 @@ function afterHit(b, who){
 
     }
 
-    const half = FOES[who.id].ai.half;
+    const half = halfMove(who, who.hp);
 
-    if(half && !who.halved && who.hp < who.maxHp / 2){
+    if(half){
 
         who.halved = true;
         who.intent = half;
@@ -367,12 +414,20 @@ function strike(b, foe, base){
 
 // damage that is not an attack (Skills, Thousand Cuts, Ice Mirror, sweets):
 // only Vulnerable changes it
+const zapDamage = (foe, amount) => Math.floor(amount * (foe.st.vuln ? 1.5 : 1));
+
+
 function zap(b, foe, amount, kind = "skill"){
 
     if(foe.hp <= 0)
         return;
 
-    hurt(b, foe, Math.floor(amount * (foe.st.vuln ? 1.5 : 1)), kind);
+    hurt(b, foe, zapDamage(foe, amount), kind);
+
+    // Only the heroine's own Skill counts. A killing blow or a phase
+    // change from this hit has priority over interrupting Silence.
+    if(foe.hp > 0 && foe.intent === "silence" && kind === HERO[b.hero.id].skill.id)
+        foe.intent = "hush";
 
 }
 
@@ -445,6 +500,39 @@ export function blocked(b, card){
 }
 
 
+// While the Colossus builds pressure, one unplayed Attack can stay in
+// hand for the hammer. Picking it costs no Energy and reveals no draws.
+export function holdOptions(b){
+
+    if(b.phase !== "player" || !b.foes.some(foe => foe.intent && pendingMove(foe)?.pressure))
+        return [];
+
+    return b.hand.filter(card => {
+
+        const def = cardDef(card);
+
+        return def.type === "attack" && !def.ethereal;
+
+    });
+
+}
+
+
+export function cycleHold(b){
+
+    const options = holdOptions(b);
+
+    if(!options.length)
+        return false;
+
+    const index = options.findIndex(card => card.uid === b.held);
+
+    b.held = options[index + 1]?.uid ?? null;
+    return true;
+
+}
+
+
 // plays the card with this uid at a foe (when it needs one); false if it can't
 export function play(b, uid, foeKey = null){
 
@@ -468,6 +556,8 @@ export function play(b, uid, foeKey = null){
 
     b.hero.energy -= costOf(b, def);
     b.hand.splice(index, 1);
+    if(b.held === uid)
+        b.held = null;
     emit(b, "play", {uid, id: card.id, kind: def.type, target: target?.key ?? null});
 
     // an Encore waiting from before this card: it goes off twice
@@ -652,6 +742,24 @@ function runOp(b, op, target, bonus){
 
 /* ---------------- Skill ---------------- */
 
+const bloomCost = poison => Math.ceil(poison / 2);
+
+
+// Both the live battle and the plates during playback use the strongest
+// living stack. A summon may not have appeared on screen yet.
+export function bloomGauge(foes){
+
+    let value = 0;
+
+    for(const foe of foes)
+        if(foe?.hp > 0 && foe.st.poison > value)
+            value = foe.st.poison;
+
+    return value;
+
+}
+
+
 // where the heroine's Skill stands: its gauge, and whether it can go now
 export function skillState(b){
 
@@ -664,7 +772,8 @@ export function skillState(b){
 
     if(skill.id === "bloom"){
 
-        value = Math.max(0, ...alive(b).map(f => f.st.poison ?? 0));
+        value = bloomGauge(b.foes);
+        note = "The gauge shows the highest Poison among living enemies.";
         target = !h.powers.overgrowth;
         valid = foe => (foe.st.poison ?? 0) >= skill.need;
 
@@ -684,10 +793,100 @@ export function skillState(b){
     else if(skill.id === "nova")
         value = h.heat;
 
+    const ready = b.phase === "player" && h.skillLeft > 0 && value >= skill.need;
+    const targets = ready ? alive(b).filter(valid) : [];
+
+    // Bloom may have just one valid target even with several foes alive.
+    // The preview and the Q key must agree on whether to start aiming.
     return {
-        ...skill, value, target, valid, note, left: h.skillLeft,
-        ready: b.phase === "player" && h.skillLeft > 0 && value >= skill.need
+        ...skill, value, target, valid, note, left: h.skillLeft, ready,
+        aim: target && targets.length > 1, key: targets[0]?.key
     };
+
+}
+
+
+// Measure the cast before Poison, enemy attacks and the next turn change
+// the gauge again. Don't guess a target when the player needs to aim.
+export function skillOutlook(b, skill = skillState(b), key = skill.aim ? null : skill.key){
+
+    if(!skill.ready || (skill.target && key == null))
+        return null;
+
+    let damage, gauge, finisher, poison, crash;
+    const result = turnOutlook(b, next => {
+
+        if(!useSkill(next, key))
+            return false;
+
+        damage = next.stats.dealt - b.stats.dealt;
+        gauge = skillState(next).value;
+        finisher = next.phase === "won";
+
+        // Another foe can supply the gauge after Bloom spends this stack.
+        if(skill.aim && skill.id === "bloom")
+            poison = foeByKey(next, key)?.st.poison ?? null;
+
+        // Capture the target's Block on contact. The turn forecast counts
+        // Shiro's own Block, and the foe sheds its shield before acting.
+        if(skill.aim && skill.id === "crash"){
+
+            const hit = next.events.find(e => e.kind === "crash" && e.who === key);
+
+            crash = {blocked: hit.blocked, defeated: !foeByKey(next, key), stopsReprise: hit.stopped === "reprise"};
+
+        }
+
+        return true;
+
+    });
+
+    if(poison !== undefined)
+        result.poison = poison;
+    if(crash)
+        result.crash = crash;
+
+    return result && {...result, damage, gauge, finisher};
+
+}
+
+
+// A card can both charge Iaido and refund the Energy that dims Full Moon.
+// Play the pair on a copy. Never guess a target or reveal a random hit.
+export function iaidoOutlook(b, card){
+
+    if(b.hero.id !== "akane" || blocked(b, card))
+        return null;
+
+    const def = cardDef(card);
+
+    if(!b.hero.skillLeft && !def.do.some(op => op.skill))
+        return null;
+    if(def.type !== "attack" && !def.do.some(op => op.combo || op.skill || op.power === "mastery"))
+        return null;
+    if((needsTarget(def) || def.do.some(op => op.random)) && alive(b).length > 1)
+        return null;
+
+    const next = structuredClone({...b, events: []});
+
+    if(!play(next, card.uid))
+        return null;
+
+    const {combo, energy, focusDone} = next.hero;
+    const focus = focusDone && !b.hero.focusDone ? next.hero.powers.focus : 0;
+    const dealt = next.stats.dealt;
+
+    if(!useSkill(next))
+        return null;
+
+    const damage = next.stats.dealt - dealt;
+    const result = {combo, energy, focus, damage, won: next.phase === "won"};
+    const boss = next.foes[0];
+
+    if(!result.won && boss.id === "empress")
+        result.next = intentOf(next, boss)?.next;
+
+    return result;
 
 }
 
@@ -726,8 +925,8 @@ export function useSkill(b, foeKey = null){
 
             zap(b, foe, poison * skill.mult, "bloom");
 
-            if(!h.powers.lotus)
-                foe.st.poison = Math.floor(poison / 2);
+            if(!h.powers.lotus && foe.hp > 0)
+                addStatus(b, foe, "poison", -bloomCost(poison));
 
         }
 
@@ -750,8 +949,12 @@ export function useSkill(b, foeKey = null){
         for(const foe of skill.target ? [target] : alive(b))
             zap(b, foe, damage, "crash");
 
-        if(!h.powers.zero)
+        if(!h.powers.zero){
+
             h.block = Math.floor(h.block / 2);
+            emit(b, "unblock", {who: h.key, remaining: h.block});
+
+        }
 
     }
     else if(skill.id === "nova"){
@@ -828,6 +1031,33 @@ export function useSweet(b, id, foeKey = null){
 
 /* ---------------- Turns ---------------- */
 
+// Deal normally first. Removing the held card before a reshuffle would
+// change the seed and the rest of the hand. If we drew it, refill its slot.
+function dealHand(b){
+
+    drawCards(b, DRAW + (has(b, "wings") ? 1 : 0) + (b.turn === 1 && has(b, "bell") ? 2 : 0));
+
+    if(b.held === null)
+        return;
+
+    for(const pile of [b.hand, b.draw, b.discard]){
+
+        const index = pile.findIndex(card => card.uid === b.held);
+        if(index < 0)
+            continue;
+
+        const [card] = pile.splice(index, 1);
+
+        b.hand.unshift(card);
+        if(pile === b.hand)
+            drawCards(b, 1);
+        return;
+
+    }
+
+}
+
+
 function startTurn(b){
 
     const h = b.hero;
@@ -853,7 +1083,7 @@ function startTurn(b){
     if(has(b, "sheath"))
         addCombo(b, 1);
 
-    drawCards(b, DRAW + (has(b, "wings") ? 1 : 0) + (b.turn === 1 && has(b, "bell") ? 2 : 0));
+    dealHand(b);
 
 }
 
@@ -865,6 +1095,9 @@ export function endPlayerTurn(b){
 
     if(b.phase !== "player")
         return [];
+
+    if(b.held !== null && !holdOptions(b).some(card => card.uid === b.held))
+        b.held = null;
 
     b.phase = "foes";
     emit(b, "endTurn");
@@ -904,7 +1137,7 @@ export function endPlayerTurn(b){
 
     }
 
-    for(const status of ["weak", "vuln", "frail"])
+    for(const status of DEBUFFS)
         tick(h, status);
 
     return over(b) ? [] : alive(b).map(f => f.key);
@@ -913,6 +1146,9 @@ export function endPlayerTurn(b){
 
 
 const tick = (who, status) => who.st[status] && who.st[status]--;
+
+
+const repriseAfterPoison = foe => Math.max(0, foe.reprise - (foe.st.poison ?? 0));
 
 
 // one foe's turn: poison, then its move
@@ -932,11 +1168,18 @@ export function foeTurn(b, key){
 
     if(foe.st.poison){
 
+        const charged = foe.reprise > 0;
+        if(charged)
+            foe.reprise = repriseAfterPoison(foe);
+
         loseHp(b, foe, foe.st.poison, "poison");
-        foe.st.poison--;
 
         if(foe.hp <= 0)
             return;
+
+        addStatus(b, foe, "poison", -1);
+        if(charged && !foe.reprise && FOES[foe.id].moves[foe.intent].dmg !== undefined)
+            emit(b, "interrupt", {who: foe.key});
 
     }
 
@@ -977,21 +1220,116 @@ export function endTurn(b){
 }
 
 
+// Compare ending after the aimed action with casting Flash first.
+// Branch after the hit so both lines share its target, recoil and draws.
+export function aimOutlook(b, act){
+
+    let flash;
+    const result = turnOutlook(b, next => {
+
+        if(!act(next))
+            return false;
+
+        if(next.hero.id === "akane")
+            flash = skillOutlook(next);
+
+        return true;
+
+    });
+
+    if(flash)
+        result.flash = flash;
+
+    return result;
+
+}
+
+
+// Resolve just the actions the player can see. Use the real turn order on
+// a separate battle so aiming can't spend cards, advance the seed or queue FX.
+export function turnOutlook(b, act = null){
+
+    if(b.phase !== "player")
+        return null;
+
+    const next = structuredClone({...b, events: []});
+
+    if(act && !act(next))
+        return null;
+
+    for(const key of endPlayerTurn(next))
+        foeTurn(next, key);
+
+    let blocked = 0;
+
+    for(const e of next.events)
+        if(e.type === "hit" && e.who === "hero")
+            blocked += e.blocked;
+
+    const result = {hp: next.hero.hp, blocked, won: next.phase === "won"};
+
+    // Only promise the counter when it survives the pre-move Poison tick.
+    if(act && b.foes.some(f => f.intent === "silence") && next.events.some(e => e.silence === "hush"))
+        result.stoppedFrail = true;
+
+    // Aiming can spend Block, free a slot or push the Archivist into
+    // Revised Edition. Count the Pages that actually arrived in the copy.
+    const archivist = act && b.foes.find(f => f.hp > 0 && f.intent === "index");
+
+    if(archivist){
+
+        result.pages = next.foes.length - b.foes.length;
+        result.pageChange = result.pages - (intentOf(b, archivist).index?.count ?? 0);
+
+    }
+
+    return result;
+
+}
+
+
+// The Archivist acts first. Frozen Armor will already be in place when
+// Index checks the heroine's Block. Sealing never consumes that Block.
+function indexPlan(b, move){
+
+    const slots = Math.min(move.summon.length, MAX_FOES - alive(b).length);
+    const block = b.hero.block + (b.phase === "player" ? b.hero.powers.armor ?? 0 : 0);
+    const sealed = slots > 0 && block >= move.seal;
+
+    return {count: slots - (sealed ? 1 : 0), sealed, block, need: move.seal};
+
+}
+
+
 function doMove(b, foe, id){
 
     const move = FOES[foe.id].moves[id];
     const h = b.hero;
+    const index = move.seal ? indexPlan(b, move) : null;
+    const hits = move.dmg !== undefined ? move.times ?? 1 : 0;
+    const total = hits && foe.reprise > 0 ? hits + 1 : hits;
 
     foe.history.push(id);
     foe.turns++;
-    foe.intent = null;
-    emit(b, "act", {who: foe.key, foeId: foe.id, move: move.name, attack: move.dmg !== undefined, boss: foe.boss && move.dmg !== undefined ? foe.id : null});
 
-    if(move.dmg !== undefined){
+    // One unspent Energy during Gather replaces just the next strike.
+    // The cycle and Reprise still advance on the usual turns.
+    foe.intent = move.reserve && h.energy > 0 ? move.reserve : null;
+    emit(b, "act", {who: foe.key, foeId: foe.id, move: move.name, index, silence: move.silence ? id : null,
+        pressure: move.pressure,
+        gather: move.reserve ? {dimmed: Boolean(foe.intent)} : null,
+        attack: hits > 0, hits, total, boss: foe.boss && hits ? foe.id : null});
 
-        for(let i = 0; i < (move.times ?? 1) && foe.hp > 0 && !over(b); i++){
+    if(hits){
 
-            hurt(b, h, attackDamage(foe, h, move.dmg), "attack");
+        foe.attacks++;
+
+        for(let i = 0; i < total && foe.hp > 0 && !over(b); i++){
+
+            // Reprise is a separate, blockable hit with a fixed ceiling.
+            const damage = i === hits ? REPRISE.damage : attackDamage(foe, h, move.dmg);
+
+            hurt(b, h, damage, "attack");
 
             if(h.powers.mirror && h.hp > 0)
                 zap(b, foe, h.powers.mirror, "mirror");
@@ -1022,7 +1360,7 @@ function doMove(b, foe, id){
     if(move.ritual)
         addStatus(b, foe, "ritual", move.ritual);
 
-    for(const status of ["weak", "vuln", "frail"])
+    for(const status of DEBUFFS)
         if(move[status])
             addStatus(b, h, status, move[status]);
 
@@ -1035,7 +1373,9 @@ function doMove(b, foe, id){
 
     }
 
-    for(const id of move.summon ?? []){
+    const summons = index ? move.summon.slice(0, index.count) : move.summon;
+
+    for(const id of summons ?? []){
 
         if(alive(b).length < MAX_FOES){
 
@@ -1053,8 +1393,23 @@ function doMove(b, foe, id){
 
 function pickIntents(b){
 
-    for(const foe of alive(b))
+    for(const foe of alive(b)){
+
         foe.intent ??= chooseMove(b, foe);
+        foe.reprise = null;
+
+        // Count attacks, not turns. A buff or a phase change delays the
+        // next Reprise without consuming it or drawing another random roll.
+        if(foe.attacks % 2 === 0 && FOES[foe.id].moves[foe.intent].dmg !== undefined){
+
+            if(foe.elite && b.difficulty >= 2)
+                foe.reprise = REPRISE.elite;
+            if(foe.boss && b.difficulty >= 3)
+                foe.reprise = REPRISE.boss;
+
+        }
+
+    }
 
 }
 
@@ -1079,21 +1434,145 @@ function chooseMove(b, foe){
 }
 
 
+function pendingMove(foe, loss = foe.st.poison ?? 0){
+
+    const hp = foe.hp - loss;
+
+    if(hp > 0)
+        return FOES[foe.id].moves[halfMove(foe, hp) ?? foe.intent];
+
+}
+
+
+// Vulnerable ticks before the first foe acts. Earlier foes can then
+// increase Strength or apply Vulnerable before this attack lands.
+function forecast(b, foe, base){
+
+    let vuln = Math.max(0, (b.hero.st.vuln ?? 0) - 1);
+    let boost = 0;
+
+    for(const other of b.foes){
+
+        if(other === foe)
+            break;
+
+        const move = pendingMove(other);
+
+        boost += move?.strAll ?? 0;
+        vuln += move?.vuln ?? 0;
+
+    }
+
+    const strength = (foe.st.strength ?? 0) + boost;
+    const dmg = attackDamage({st: {strength, weak: foe.st.weak}}, {st: {vuln}}, base);
+
+    return {dmg, boost};
+
+}
+
+
+function attackIntent(b, foe, move){
+
+    const info = {name: move.name, times: move.times ?? 1, ...forecast(b, foe, move.dmg)};
+
+    if(foe.intent === "hammer" && foe.block)
+        info.vent = {block: foe.block, dmg: forecast(b, foe, FOES[foe.id].moves.vented.dmg).dmg};
+    if(foe.intent === "vented")
+        info.vented = true;
+
+    if(foe.reprise !== null){
+
+        info.remaining = repriseAfterPoison(foe);
+        info.extra = info.remaining > 0 ? REPRISE.damage : 0;
+        if(foe.reprise > 0)
+            info.poison = foe.st.poison;
+
+    }
+
+    return info;
+
+}
+
+
+// Both Kaguya and the Colossus telegraph their next strike. Play out this
+// turn on a copy so Weak, Poison, phase changes and Reprise are resolved
+// in exactly the same order as they will be when the player presses End.
+function followup(b, foe, move){
+
+    const next = structuredClone({...b, events: []});
+
+    endTurn(next);
+    if(next.phase !== "player")
+        return;
+
+    const attacker = foeByKey(next, foe.key);
+    const attack = attacker && pendingMove(attacker);
+
+    if(attack?.dmg === undefined)
+        return;
+
+    const info = attackIntent(next, attacker, attack);
+
+    if(move.reserve){
+
+        const moves = FOES[foe.id].moves;
+
+        info.dimmed = attacker.intent === move.reserve;
+        info.full = forecast(next, attacker, moves.full.dmg).dmg;
+        info.dim = forecast(next, attacker, moves[move.reserve].dmg).dmg;
+
+    }
+
+    return info;
+
+}
+
+
+// Against heavy Block, bursting Poison can let an attack through again.
+// Warn on the affected foe before the player commits the skill.
+function bloomWarning(b, foe, move){
+
+    const h = b.hero;
+    const skill = HERO[h.id].skill;
+    const poison = foe.st.poison ?? 0;
+
+    if(skill.id !== "bloom" || !h.skillLeft || h.powers.lotus || !foe.block || poison < skill.need)
+        return;
+
+    const hit = Math.max(0, zapDamage(foe, poison * skill.mult) - foe.block);
+    const loss = hit + poison - bloomCost(poison);
+
+    if(loss >= poison || pendingMove(foe, loss)?.dmg === undefined)
+        return;
+    if(move?.dmg === undefined)
+        return "attack";
+    if(foe.reprise > loss && foe.reprise <= poison)
+        return "reprise";
+
+}
+
+
 // what a foe's intent shows: kinds (attack, defend, buff, debuff) and damage
 export function intentOf(b, foe){
 
-    const move = FOES[foe.id].moves[foe.intent];
-
-    if(!move)
+    if(!foe.intent || (foe.minion && b.foes.some(f => f.boss && f.hp <= (f.st.poison ?? 0))))
         return null;
 
+    const move = pendingMove(foe);
+    const warning = bloomWarning(b, foe, move);
     const kinds = [];
-    const info = {name: move.name, kinds};
+
+    if(!move)
+        return {name: "Lethal Poison", kinds, lethal: true, warning};
+
+    const info = {name: move.name, kinds, warning, block: move.block, strAll: move.strAll};
+
+    if(move.seal)
+        info.index = indexPlan(b, move);
 
     if(move.dmg !== undefined){
 
-        info.dmg = attackDamage(foe, b.hero, move.dmg);
-        info.times = move.times ?? 1;
+        Object.assign(info, attackIntent(b, foe, move));
         kinds.push("attack");
 
     }
@@ -1101,11 +1580,32 @@ export function intentOf(b, foe){
     if(move.block)
         kinds.push("defend");
 
-    if(move.str || move.strAll || move.heal || move.ritual || move.thorns || move.summon)
-        kinds.push("buff");
+    if(move.str || move.strAll || move.heal || move.ritual || move.thorns || move.summon){
 
-    if(move.weak || move.vuln || move.frail || move.add)
+        kinds.push("buff");
+        info.str = move.str;
+        info.heal = move.heal;
+        info.ritual = move.ritual;
+        if(move.summon && !move.seal)
+            info.summon = move.summon.length;
+
+    }
+
+    if((foe.id === "empress" || move.pressure) && move.dmg === undefined && b.phase === "player")
+        info.next = followup(b, foe, move);
+
+    const debuffs = DEBUFFS.filter(id => move[id]).map(id => ({id, turns: move[id]}));
+
+    if(debuffs.length || move.add){
+
         kinds.push("debuff");
+        info.debuffs = debuffs;
+        if(move.add)
+            info.gift = {id: move.add, count: move.n};
+        if(move.silence)
+            info.silence = foe.intent;
+
+    }
 
     return info;
 
