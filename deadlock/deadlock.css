@@ -11215,7 +11215,7 @@ svg.sb-map .sb-tok .mark {
 .cw-file {
 
     position:relative;
-    padding:6px 4px 4px;
+    padding:6px 4px 44px;
 
 }
 
@@ -11269,7 +11269,7 @@ svg.sb-map .sb-tok .mark {
 
     position:absolute;
     right:2px;
-    bottom:6px;
+    bottom:0;
     padding:4px 10px 3px;
     border:3px solid var(--stamp);
     color:var(--stamp);

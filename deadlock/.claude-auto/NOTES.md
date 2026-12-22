@@ -71,10 +71,10 @@ of the hour on the top open item of the roadmap, then small fixes.
 4. **Whole-site pass.** Walk every page at 390 and 1440 as a new visitor:
    does each page answer one question well, is anything duplicated, is the
    first load fast enough. Fix the layout, not single cards.
-5. **Noir leftovers (small).** Awards, the farm-share needle and the turning
-   point are done. Left: brass diamonds still drawn with `rotate(45deg)` in
-   `deadlock.css` (Deco headings near line 397, and four more); check each
-   against the noir block at the end before changing.
+5. **Noir leftovers: done** (Dec 22 17:05 UTC check). The `rotate(45deg)`
+   left in `deadlock.css` are data markers (mistake gauge, timeline and build
+   gems, builds gauge), kept on purpose; the Deco heading and turning-point
+   diamonds are already turned off in the noir block.
 
 Small open items: rebuild `mapdata.js` after a map patch; rerun `study.mjs`
 with typical-player metrics when that endpoint stops giving 504; Away
