@@ -4049,27 +4049,52 @@ svg.prank {
     display:block;
     width:100%;
     height:80px;
+    margin-top:10px;
+    overflow:visible;
 
 }
 
 
+/* the rank as a stepped brass line over a beaded rule at the starting rank */
 svg.prank path {
 
     fill:none;
-    stroke:var(--dim);
+    stroke:var(--accent);
+    stroke-width:1.5;
+    stroke-linejoin:miter;
+    vector-effect:non-scaling-stroke;
+
+}
+
+
+svg.prank line.start {
+
+    stroke:var(--brass);
+    stroke-width:1.5;
+    stroke-dasharray:1 5;
+    stroke-linecap:round;
+    vector-effect:non-scaling-stroke;
+
+}
+
+
+/* each game a small cut gem: green won, red lost, edged in ink so neighbours stay apart */
+svg.prank polygon {
+
+    stroke:var(--panel);
     stroke-width:1.5;
 
 }
 
 
-svg.prank circle.w {
+svg.prank polygon.w {
 
     fill:var(--up);
 
 }
 
 
-svg.prank circle.l {
+svg.prank polygon.l {
 
     fill:var(--down);
 
@@ -4186,19 +4211,29 @@ svg.prank circle.l {
 
     display:flex;
     flex-direction:column;
-    gap:8px;
+    gap:0;
 
 }
 
 
+/* one hero per row, set like a ledger line: ink, a brass hairline between rows and a double rule
+   down the left edge */
 .hrow {
 
     display:grid;
-    grid-template-columns:64px minmax(0, 1.3fr) 90px minmax(80px, 1fr) 70px;
+    grid-template-columns:64px minmax(0, 1.3fr) 96px minmax(80px, 1fr) 70px;
     align-items:center;
     gap:14px;
-    padding:8px 10px;
-    background:var(--panel2);
+    padding:10px 10px 10px 14px;
+    border-left:3px double var(--brass);
+    background:linear-gradient(90deg, rgba(214, 184, 120, 0.05), transparent 55%);
+
+}
+
+
+.hrow + .hrow {
+
+    border-top:1px solid rgba(214, 184, 120, 0.14);
 
 }
 
@@ -4210,6 +4245,15 @@ svg.prank circle.l {
     display:block;
     width:64px;
     height:64px;
+
+}
+
+
+/* the portrait in a Deco cut-corner frame with a brass line just inside */
+.hrow .pic {
+
+    clip-path:polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%, 0 10px);
+    box-shadow:inset 0 0 0 1px var(--brass);
 
 }
 
@@ -4239,11 +4283,26 @@ svg.prank circle.l {
 }
 
 
+.hrow .pic b {
+
+    left:0;
+    right:0;
+    padding:1px 0;
+    text-align:center;
+    background:rgba(9, 9, 11, 0.82);
+    border-top:1px solid var(--brass);
+    color:var(--accent2);
+    font-family:var(--display);
+    letter-spacing:0.04em;
+
+}
+
+
 .hrow .who a {
 
     display:block;
-    font-family:var(--display);
-    font-size:20px;
+    font-family:var(--serif);
+    font-size:21px;
     color:var(--text);
     text-decoration:none;
 
@@ -4252,7 +4311,9 @@ svg.prank circle.l {
 
 .hrow .who small {
 
-    color:var(--accent2);
+    color:var(--dim);
+    font-family:var(--display);
+    letter-spacing:0.05em;
 
 }
 
@@ -4261,20 +4322,40 @@ svg.prank circle.l {
 
     display:flex;
     flex-wrap:wrap;
-    gap:4px;
-    margin-top:4px;
+    gap:4px 12px;
+    margin-top:5px;
 
 }
 
 
+/* best and worst stat as small capitals after a short rule, no filled tag */
 .hrow .chips em {
 
-    padding:1px 6px;
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
     font-size:11px;
     font-style:normal;
-    letter-spacing:0.06em;
+    letter-spacing:0.08em;
     text-transform:uppercase;
-    background:rgba(255, 255, 255, 0.05);
+
+}
+
+
+.hrow .chips em::before {
+
+    content:"";
+    width:10px;
+    border-top:1px solid currentColor;
+    opacity:0.7;
+
+}
+
+
+/* the score as a serif numeral over its verdict in italic */
+.hrow .sc {
+
+    text-align:center;
 
 }
 
@@ -4282,8 +4363,9 @@ svg.prank circle.l {
 .hrow .sc b {
 
     display:block;
-    font-family:var(--display);
+    font-family:var(--serif);
     font-size:34px;
+    font-weight:400;
     line-height:1;
 
 }
@@ -4291,8 +4373,12 @@ svg.prank circle.l {
 
 .hrow .sc small {
 
+    display:block;
+    margin-top:3px;
     color:var(--dim);
+    font-family:var(--serif);
     font-size:12px;
+    font-style:italic;
 
 }
 
@@ -4300,6 +4386,7 @@ svg.prank circle.l {
 .hrow .pl b {
 
     display:block;
+    font-family:var(--display);
     font-size:20px;
 
 }
@@ -4316,10 +4403,26 @@ svg.prank circle.l {
 /* recent scores as small bars */
 .spark-bars {
 
+    position:relative;
     display:flex;
     align-items:flex-end;
     gap:3px;
     height:44px;
+    border-bottom:1px solid var(--brass);
+
+}
+
+
+/* a beaded brass rule at 50, the typical player's score, so each bar reads against it */
+.spark-bars s {
+
+    position:absolute;
+    left:0;
+    right:0;
+    bottom:50%;
+    z-index:1;
+    border-top:1px dotted rgba(240, 225, 186, 0.75);
+    pointer-events:none;
 
 }
 
@@ -4345,6 +4448,14 @@ svg.prank circle.l {
     .hrow {
 
         grid-template-columns:56px minmax(0, 1fr) 70px;
+        gap:10px;
+
+    }
+
+    .hrow .pic {
+
+        width:56px;
+        height:56px;
 
     }
 

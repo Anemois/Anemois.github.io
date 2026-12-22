@@ -143,8 +143,13 @@ function rankCard(P, hist) {
     const lo = Math.min(...pts, badge || 999) - 1, hi = Math.max(...pts, badge) + 1;
     const W = 300, H = 70;
     const X = (i) => (pts.length > 1 ? (i / (pts.length - 1)) * W : W / 2), Y = (v) => H - ((v - lo) / (hi - lo || 1)) * H;
+    // a rank moves in steps, so the line runs flat between games and climbs or drops at each one;
+    // the starting rank is a beaded brass rule, so the climb reads against where the range began
+    const step = pts.map((v, i) => (i ? `H${X(i).toFixed(1)}V${Y(v).toFixed(1)}` : `M${X(0).toFixed(1)},${Y(v).toFixed(1)}`)).join("");
+    const gem = (x, y, r) => `${x},${(y - r).toFixed(1)} ${(x + r).toFixed(1)},${y} ${x},${(y + r).toFixed(1)} ${(x - r).toFixed(1)},${y}`;
     const chart = pts.length > 1
-        ? `<svg class="prank" viewBox="0 -6 ${W} ${H + 12}"><path d="${pts.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("")}"/>${pts.map((v, i) => `<circle class="${ranked[i].match_result === ranked[i].player_team ? "w" : "l"}" cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3.5"><title>${esc(rankName(v))}</title></circle>`).join("")}</svg>`
+        ? `<svg class="prank" viewBox="-6 -6 ${W + 12} ${H + 12}"><line class="start" x1="0" x2="${W}" y1="${Y(pts[0]).toFixed(1)}" y2="${Y(pts[0]).toFixed(1)}"/><path d="${step}"/>` +
+            pts.map((v, i) => `<polygon class="${ranked[i].match_result === ranked[i].player_team ? "w" : "l"}" points="${gem(+X(i).toFixed(1), +Y(v).toFixed(1), 4)}"><title>${esc(rankName(v))}</title></polygon>`).join("") + `</svg>`
         : "";
     return card("Ranked",
         `<div class="prankhead">${rankImg(badge, "rank big")}<div><b>${esc(rankName(badge))}</b><small>${ranked.length ? `${wins}–${ranked.length - wins} in ${ranked.length} ranked games` : "no ranked games in range"}</small></div></div>` +
@@ -193,7 +198,7 @@ function heroForm(L, A, limit = 20) {
         `<div class="who"><a href="${href("hero/" + L.H(h.hero_id).slug)}">${esc(L.H(h.hero_id).name)}</a><small>${h.games} games · ${h.wins}–${h.games - h.wins}</small>` +
         `<span class="chips">${h.best ? `<em class="up">▲ ${esc(h.best.label)}</em>` : ""}${h.worst ? `<em class="down">▼ ${esc(h.worst.label)}</em>` : ""}</span></div>` +
         `<div class="sc ${grade(h.score)}"><b>${r0(h.score)}</b><small>${esc(verdict(h.score))}</small></div>` +
-        `<div class="spark-bars">${h.recent.slice().reverse().map(([s, w]) => `<i class="${w ? "w" : "l"}" style="height:${Math.max(6, s ?? 0).toFixed(0)}%"></i>`).join("")}</div>` +
+        `<div class="spark-bars"><s></s>${h.recent.slice().reverse().map(([s, w]) => `<i class="${w ? "w" : "l"}" style="height:${Math.max(6, s ?? 0).toFixed(0)}%"></i>`).join("")}</div>` +
         `<div class="pl">${h.place != null ? `<b>${dec(h.place)}</b><small>avg. place</small>` : ""}</div></div>`).join("")}</div>`);
 
 }
@@ -467,7 +472,6 @@ const REPEAT = {
     "unspent": ["Died with an item's souls unspent", "Stop at a shop before a fight; unspent souls add no power."],
     "lane": ["Behind in lane at 9:00", "Last-hit and deny first; trade only when it costs the enemy a wave."],
     "farm": ["Farmed less than your team", "Push the wave, then clear the nearest camp before the next one arrives."],
-    "items": ["Big items late", "Buy on the way to the next fight, not after it."],
     "dead-objective": ["Dead when an objective fell", "Back off before the enemy's push reaches the objective."],
     "objdmg": ["Little damage on objectives", "Join your team's push after a won fight; farm a side lane only while it can't push."],
 };

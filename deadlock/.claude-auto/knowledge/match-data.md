@@ -223,3 +223,38 @@ Checked: of picks with a teammate within 40 m, that teammate spent a quarter or 
 the death fighting heroes (combat_type) in 69 of 184 (37%): small fights that got no kill back, not a
 teammate standing by. Both kinds came from losers about as often (P(loss) 0.71 and 0.70), so being near
 a teammate doesn't make a pick less costly; the advice names which it was.
+
+
+## 120 real ranked matches (2026-12-22)
+
+40 each in badges 10-66, 71-96, 101-116; 25-50 min; started in the 3 days before Dec 22 (current patch).
+Fetched with the same recipe as hour 23 (metadata list, then `/v1/matches/{id}/metadata`); the typical-player
+metrics endpoint answered 504 three times, so farm and objective damage could not fire this run.
+
+| rule | winners | losers | lift |
+| --- | --- | --- | --- |
+| unspent | 1% | 4% | 5.2 |
+| lost-fights | 21% | 56% | 2.6 |
+| away | 16% | 38% | 2.4 |
+| dead-objective | 20% | 49% | 2.4 |
+| cc | 6% | 13% | 2.1 |
+| lane | 14% | 23% | 1.7 |
+| picked | 26% | 41% | 1.6 |
+| resist | 15% | 23% | 1.5 |
+| items late (retired) | 12% | 13% | 1.1 |
+
+Losing team's costed mistakes larger in 110 of 120.
+
+Why items late was retired. Each big item's buy time minus its usual time (snapshot `item_times`, the API's
+average buy time per hero, item and rank group): the player's 1st big item came a median 191 s before that
+"usual" time for winners and 172 s for losers; 2nd 178 s / 148 s; 3rd 101 s / 63 s. The average mixes
+players who rush the item with players who buy it late in long games, so an item's "usual" time is late for
+anyone who builds it early, and a big item counts as "late" mostly when it is a late pickup. Split by the
+rule's own advice: after a souls mistake 9.2% / 11.8% (only repeats that mistake), farm on par and souls
+elsewhere 2.1% / 1.3%, souls already held 0.8% / 0.3% (winners more often than losers). A fair item-timing
+check needs a baseline per build position (the API's item-stats has `item_order` and `min/max_bought_at_s`
+filters, not tried yet).
+
+Checked on the way: `unspentAt` (net worth minus owned items) averages about 3k souls after 10:00 for
+everyone, winners more (2.7k-4.1k middle half) than losers (2.2k-3.4k). That is not a bug: items come in
+3,200 and 6,400 chunks, so a player holds about half an item between buys, and winners earn faster.

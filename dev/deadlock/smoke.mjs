@@ -819,18 +819,13 @@ try {
 
     }
 
-    // late big items with farm on par: either the souls waited (held by the usual time) or went to
-    // other items first. Slot 3 has no other mistake in this match.
+    // late big items are no mistake on their own (the usual time mixes build orders; 120 real ranked
+    // matches: winners marked as often as losers). Slot 3 has no other mistake in this match.
     const clean = A.players.find((x) => x.slot === 3);
     expect(clean && !clean.mistakes.length, "analysis: slot 3 is expected to play a clean game");
-    const lateBuys = (extra) => analyseMatch({...made, players: made.players.map((p) => p.player_slot === 3 ? {...p, items: [{item_id: 10, game_time_s: 1500}, {item_id: 11, game_time_s: 1600}, ...extra]} : p)},
-        {itemCost: (id) => (id >= 10 ? 3200 : 1600), itemTime: (h, id) => (id === 10 ? 1000 : id === 11 ? 1100 : null)}).players.find((x) => x.slot === 3).mistakes.find((m) => m.key === "items");
-    const waited = lateBuys([]), spent = lateBuys(Array.from({length: 8}, (_, k) => ({item_id: 20 + k, game_time_s: 300 + k * 60})));
-    expect(waited && /already held the souls/.test(waited.better) && spent && /other items first/.test(spent.better), `analysis: late items don't tell waiting souls from other buys ${waited?.better} / ${spent?.better}`);
-    // the usual time comes from the match's rank: 9 min late against all ranks, on time for Eternus
-    const byRank = (badge, brawl = false) => analyseMatch({...made, players: made.players.map((p) => p.player_slot === 3 ? {...p, items: [{item_id: 10, game_time_s: 1500}, {item_id: 11, game_time_s: 1600}]} : p)},
-        {badge, brawl, itemCost: (id) => (id >= 10 ? 3200 : 1600), itemTime: (h, id, b) => (b >= 111 ? 1500 : 960)}).players.find((x) => x.slot === 3).mistakes.some((m) => m.key === "items");
-    expect(byRank(null) && !byRank(114) && byRank(114, true), "analysis: big item timings ignore the match's rank (or use it in street brawl)");
+    const lateBuys = analyseMatch({...made, players: made.players.map((p) => p.player_slot === 3 ? {...p, items: [{item_id: 10, game_time_s: 1500}, {item_id: 11, game_time_s: 1600}]} : p)},
+        {itemCost: (id) => (id >= 10 ? 3200 : 1600), itemTime: (h, id) => (id === 10 ? 1000 : id === 11 ? 1100 : null)}).players.find((x) => x.slot === 3).mistakes;
+    expect(!lateBuys.length, `analysis: late big items alone still make a mistake (${lateBuys.map((m) => m.key)})`);
     // a lead not used: 4k+ and 5%+ of the trailing team's souls, held 5 minutes with no objective.
     // Team 0 leads by `gap` souls from `from` to `to` (seconds), nobody dies, nothing falls.
     const leadGame = (gap, from, to) => analyseMatch({duration_s: 2700, winning_team: 0, objectives: [], mid_boss: [],

@@ -134,6 +134,7 @@ What each screen shows, so the player page can be checked against it:
 | The souls lead graph's labels were about 4 px tall on a phone and the chart about 70 px tall. | SVG text inside a 1000-wide viewBox shrinks with the chart; it was only checked at desktop width. | Stretched charts keep their text, dots and markers in HTML placed in percent over the SVG (`sg-*`, `ec-*`); look at every chart at 390 px. New classes never reuse short global names such as `.s0/.s1` (those carry swatch backgrounds). |
 | The Souls tab showed no rates on the first real match, the match rank came out wrong, and "Dead while 5 objectives fell" counted deaths. | The fake API sent what we expected (no abandon field, a rank average), not what deadlock-api sends (abandon 0 for everyone, no average_badge, team averages 0). | Run `dev/deadlock/real.mjs` on the data branch's samples after every analysis change; the fake API copies the real format (`knowledge/match-data.md`, "The first real sample"). Ranks are averaged on the flat scale (`matchBadge`). |
 | The home page's item tile was centred with its picture over its name. | Its class `item` is also the inline item chip's class. | `tile-item`. Search the CSS for a class name before using it (again). |
+| "Big items N min later than usual" marked 12% of winners and 13% of losers in 120 real ranked matches; with farm on par it marked winners more often. | The usual time is the API's average over every buyer of the item, so a rush and a sixth-item pickup share one number: everyone's first big item came about 3 minutes "early". | Rule retired (Dec 22). A baseline must compare like with like; check any new timing rule's lift with `study.mjs` before it ships. |
 
 ## Dec 20 round: checked against the screenshots
 
@@ -180,7 +181,7 @@ across recent games ("Mistakes that repeat"), each linking to the game where it 
 Objectives card lists each objective with the heroes up on each side when it fell, and "What decided
 it" notes a Mid Boss the other team let go without a fight while not outnumbered. A death where the player
 already held the souls for their next item is flagged as "Died with an item's souls unspent" (no soul cost;
-the estimate only errs low), and late big items say whether the souls were in hand or went elsewhere. A lead "not used" must be 4k and
+the estimate only errs low). Late big items are no longer a mistake (Dec 22: the baseline mixes build orders). A lead "not used" must be 4k and
 5% of the trailing team's souls, since the game's comeback bonus works in percent. "Little damage on
 objectives" needs both the teammates (they did push) and typical players of the hero (it isn't a hero
 that rarely hits structures) to show it. Where the match's paths carry Valve's combat_type, a "Time from 10:00" card shows

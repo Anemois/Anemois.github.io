@@ -147,8 +147,6 @@ function factsOf(m, L) {
                 (others.length ? ` ${m.item != null ? "Others" : "Answers"}: <span class="its">${others.map((id) => `<span class="buy">${L.itemIcon(id)}</span>`).join("")}</span>` : "");
 
         }
-        case "items":
-            return `<span class="its">${m.items.map((x) => `<span class="buy">${L.itemIcon(x.id)}<small>${mmss(x.t)} · usual ${mmss(x.usual)}</small></span>`).join("")}</span>`;
 
     }
     return "";

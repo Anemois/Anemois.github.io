@@ -1683,27 +1683,12 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
 
     }
 
-    // ---- items: big buys (BIG_ITEM in core.js) against the usual buy time of the same item on the
-    // same hero at the match's rank
-    const big = (p.items || []).filter((x) => (itemCost(x.item_id) || 0) >= 3000 && x.game_time_s > 0);
-    const late = big.map((x) => ({ id: x.item_id, t: x.game_time_s, usual: itemTime(p.hero_id, x.item_id) })).filter((x) => x.usual);
-    if(late.length >= 2 && p.gone == null) {
-
-        const diffs = late.map((x) => x.t - x.usual);
-        const mid = median(diffs);
-        if(mid >= 150)
-            out.push({
-                key: "items", cost: null, sure: "maybe", delay: mid, items: late,
-                title: `Big items ${Math.round(mid / 60)} min later than usual`,
-                better: out.some((m) => m.key === "farm" || m.key.startsWith("dead") || m.key === "picked" || m.key === "lost-fights" || m.key === "lane")
-                    ? "The late items follow from the souls above. Fix those and the timings come with them."
-                    // at an item's usual time, did the player already hold its price unspent?
-                    : late.some((x) => (unspentAt(p, x.usual, itemCost) ?? -Infinity) >= itemCost(x.id))
-                        ? "Your farm was on par, and by the usual time you already held the souls. Buy on the way to the next fight rather than after it."
-                        : "Your farm was on par, but the souls went to other items first. If one of these is your power spike, buy it before the extras.",
-            });
-
-    }
+    // ---- items: no mistake for late big items. The usual time per item is the API's average over
+    // every buyer, so it mixes players who rush an item with players who pick it up sixth: in 120
+    // real ranked matches (Dec 22) the first big item came about 3 minutes before that "usual" time
+    // for winners and losers alike, and the rule marked 12% of winners and 13% of losers. With farm
+    // on par (the only case it added anything) it marked winners more often than losers, so it said
+    // nothing true about what lost the game. Buy times stay on the Souls tab, without a verdict.
 
     // ---- objectives: little damage on structures and the Mid Boss while the rest of the team pushed,
     // against both the teammates and typical players of the hero (so a hero that rarely hits
