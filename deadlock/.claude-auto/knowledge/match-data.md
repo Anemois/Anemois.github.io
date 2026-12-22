@@ -608,3 +608,24 @@ deaths from 20:00 (`UNSPENT_FROM`), and the `mistakes` popup says so. Rerun on A
 4.60 (found 18 / 14 / 16), unspent 1.91 / 2.04 / 1.35 (26 / 28 / 22). Unspent's "+fights" on C is 0.59 and
 "+push" 0.35, so it is tagged Possible, not Likely. The losing team's costed total is now the larger in
 82 / 79 / 74 matches (235 of 360, was 261): the lane marks that went were mostly counting deaths. Farm still leaves out a lane lost by the margin whether or not it is marked (`laneLost`), so farm is unchanged.
+
+## Away from a falling objective: not a mistake (2026-12-22, run at 19:47 UTC; candidate search only)
+
+Question for roadmap 1: when a team's own objective falls after 10:00, is a living defender who stood
+far from the attackers (median attacker position, over 100 m) making a mistake? Side script over the
+three 120-match sets (`study-2026-12-22`, `-22b`, `-22c`), one row per living defender per fallen
+objective, split by the defending team's souls at that moment (behind or ahead by 3000+, else even).
+`team` on an objective is its owner: 765 destroyed objectives belonged to losers, 393 to winners.
+
+| state | set | winners away | losers away |
+| --- | --- | --- | --- |
+| behind | 22 / 22b / 22c | 58% / 57% / 51% | 34% / 38% / 35% |
+| even | 22 / 22b / 22c | 69% / 66% / 68% | 61% / 62% / 60% |
+| ahead | 22 / 22b / 22c | 58% / 61% / 60% | 58% / 60% / 62% |
+
+Read: being away is never more common among losers. Behind, the eventual winners were away far more
+often (they took something elsewhere or saved their lives); the losers who gathered to defend were
+mostly being sieged. So "you weren't there to defend" would mark winners, and must not ship. 90 s
+before the fall the gap shrinks (behind: 68% vs 62% on set 22), so it is the fall itself that pulls
+losing teams together. A rule worth testing next instead: a team trading (taking an enemy objective
+within ~60 s of losing one) against one that collapsed onto a lost defence, judged inside `analysis.js`.

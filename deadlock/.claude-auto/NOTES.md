@@ -70,7 +70,11 @@ of the hour on the top open item of the roadmap, then small fixes.
    the next generation from position data: rotations and objective presence
    from paths (`tracksOf`), judged with `study.mjs` on held-out sets. Next
    step done Dec 22 15:58 UTC: lane and unspent narrowed to what held on all
-   three sets. Next: a rotation or objective-presence rule from paths.
+   three sets. Dec 22 19:47 UTC: objective presence checked and dropped:
+   standing away from a falling own objective is more common among winners
+   (knowledge/match-data.md, last section). Next: a trade rule (an enemy
+   objective taken within ~60 s of losing one) built in analysis.js and
+   judged with study.mjs.
 2. **Join the review to the board.** Mostly done (Dec 22 15:50 UTC): every
    time in "What decided it" and in the mistakes' facts links to the Board tab
    a few seconds before it (`?t=&c=&m=`), with a case line naming the finding
@@ -123,8 +127,10 @@ Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
   file per mug with baselines and no nested links; browser.mjs `wallFile`
   opens, closes (Escape, ×), follows it at 1440 and checks a phone still
   leaves. Small: "What killed them" links each top killer to the board at
-  their first kill on that hero. Next: roadmap 1, a rotation rule from
-  paths; it has waited four runs while the wall moved on.
+  their first kill on that hero. Roadmap 1 groundwork: "away from a
+  falling objective" tested on all three sets and dropped (winners do it
+  more). Next: roadmap 1, a trade rule built in analysis.js; it has waited
+  four runs while the wall moved on.
 
 - **Dec 22 18:47 UTC.** Big piece: roadmap 0 (c) and (d), live evidence on
   the wall. Leaderboard note: live top five of the visitor's region. Open
