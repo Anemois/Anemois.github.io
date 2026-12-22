@@ -197,6 +197,19 @@ async function topBuilds(ctx, id) {
 }
 
 
+// A category's name as the game shows it: the game's own default names come as tokens such as
+// "#Citadel_HeroBuilds_EarlyGame", which read "Early game"
+const catName = (n) => {
+
+    const m = /^#Citadel_HeroBuilds_(\w+)$/.exec(n || "");
+    if(!m)
+        return n || "";
+    const words = m[1].replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+
+};
+
+
 function buildsCard(ctx, id, builds) {
 
     const { S, L } = ctx;
@@ -208,7 +221,7 @@ function buildsCard(ctx, id, builds) {
 
         const b = r.build, rate = r.wins / r.matches;
         const by = b.author_account_id;
-        const cats = (b.details?.mod_categories || []).map((c) => ({ name: c.name, items: (c.mods || []).map((m) => m.ability_id).filter((i) => S.assets.items[i]) })).filter((c) => c.items.length);
+        const cats = (b.details?.mod_categories || []).map((c) => ({ name: catName(c.name), items: (c.mods || []).map((m) => m.ability_id).filter((i) => S.assets.items[i]) })).filter((c) => c.items.length);
         return `<article class="wb-build">` +
             `<header class="wb-head">` +
             `<div class="wb-name"><h4>${esc(b.name || "Untitled build")}</h4>` +
@@ -217,7 +230,7 @@ function buildsCard(ctx, id, builds) {
             // the win rate on a 30 to 70% scale, with the even line (50%) as its baseline
             `<span class="wb-gauge"><i style="left:${(Math.max(0, Math.min(1, (rate - 0.3) / 0.4)) * 100).toFixed(1)}%"></i></span></div>` +
             `</header>` +
-            (cats.length ? `<div class="wb-cats">${cats.map((c) => `<div class="wb-cat"><h5>${esc(c.name || "")}</h5><div class="wb-items">${c.items.map((i) => `<a class="slot-${esc(L.I(i).slot)}" href="${href("item/" + L.I(i).slug)}" title="${esc(L.I(i).name)}">${itemImg(L.I(i), L.I(i).name)}</a>`).join("")}</div></div>`).join("")}</div>` : "") +
+            (cats.length ? `<div class="wb-cats">${cats.map((c) => `<div class="wb-cat">${c.name ? `<h5>${esc(c.name)}</h5>` : ""}<div class="wb-items">${c.items.map((i) => `<a class="slot-${esc(L.I(i).slot)}" href="${href("item/" + L.I(i).slug)}" title="${esc(L.I(i).name)}">${itemImg(L.I(i), L.I(i).name)}</a>`).join("")}</div></div>`).join("")}</div>` : "") +
             `</article>`;
 
     };

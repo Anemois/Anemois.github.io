@@ -181,7 +181,8 @@ try {
     // winning builds: real build ids that won more than they lost, best cautious rate first; no hand-written notes
     expect(/class="wb-id">3001</.test(hero) && /class="wb-id">3011</.test(hero) && !/class="wb-id">300[34]</.test(hero) && hero.indexOf(">3001<") < hero.indexOf(">3002<"),
         "hero page: winning builds missing, out of order, or a build that lost more than it won is listed");
-    expect(/wb-group pro/.test(hero) && !/class="plan"|class="why"|Strong and weak/.test(hero), "hero page: no pro builds, or hand-written guide notes are still shown");
+    expect(/wb-group pro/.test(hero) && !/class="plan"|class="why"|Strong and weak/.test(hero) && /<h5>Early game<\/h5>/.test(hero) && !/#Citadel_|<h5><\/h5>/.test(hero),
+        "hero page: no pro builds, hand-written guide notes still shown, or a build category's name shown raw");
 
     const items = (await page("#/items")).html;
     expect(/data-pop="timing"/.test(items) && count(items, /<tr[ >]/g) >= 50, "items: no rows or tags");

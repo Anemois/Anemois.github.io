@@ -14,6 +14,8 @@
     --text:#ece6d8;
     --dim:#9a948a;
     --accent:#d6b878;
+    /* the accent as r, g, b, so tints of it follow a theme: rgba(var(--accent-rgb), 0.2) */
+    --accent-rgb:214, 184, 120;
     --accent2:#f0e1ba;
     --up:#62d394;
     --down:#ee6b5b;
@@ -25,10 +27,10 @@
     --display:"Oswald", "Bebas Neue", "Barlow Condensed", "Roboto Condensed", "Arial Narrow", Impact, sans-serif;
     /* the headings' face: a Didone serif where the system has one, else Georgia */
     --serif:"Didot", "Bodoni 72", "Bodoni MT", "Libre Bodoni", "Playfair Display", Georgia, "Times New Roman", serif;
-    --brass:rgba(214, 184, 120, 0.35);
+    --brass:rgba(var(--accent-rgb), 0.35);
 
     background:
-        radial-gradient(1200px 500px at 70% -10%, rgba(214, 184, 120, 0.10), transparent 70%),
+        radial-gradient(1200px 500px at 70% -10%, rgba(var(--accent-rgb), 0.10), transparent 70%),
         var(--bg);
 
     color:var(--text);
@@ -150,7 +152,7 @@
 .dl-side nav a.on {
 
     border-left-color:var(--accent);
-    background:linear-gradient(90deg, rgba(214, 184, 120, 0.16), transparent);
+    background:linear-gradient(90deg, rgba(var(--accent-rgb), 0.16), transparent);
     color:var(--accent2);
 
 }
@@ -429,7 +431,7 @@ p.small {
     margin-bottom:10px;
     border:1px solid var(--line);
     background:
-        linear-gradient(120deg, rgba(214, 184, 120, 0.18), transparent 55%),
+        linear-gradient(120deg, rgba(var(--accent-rgb), 0.18), transparent 55%),
         repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.015) 0 2px, transparent 2px 9px),
         var(--panel);
     clip-path:polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
@@ -701,7 +703,7 @@ h4 .help {
     margin:-16px -18px 14px;
     padding:12px 18px;
     border-bottom:1px solid var(--line);
-    background:linear-gradient(90deg, rgba(214, 184, 120, 0.10), transparent 60%);
+    background:linear-gradient(90deg, rgba(var(--accent-rgb), 0.10), transparent 60%);
 
 }
 
@@ -1015,7 +1017,7 @@ h4 .help {
 
 .dl-tbl tr.on {
 
-    background:rgba(214, 184, 120, 0.12);
+    background:rgba(var(--accent-rgb), 0.12);
 
 }
 
@@ -1029,7 +1031,7 @@ h4 .help {
 
 .dl-tbl tr.click:hover {
 
-    background:rgba(214, 184, 120, 0.07);
+    background:rgba(var(--accent-rgb), 0.07);
 
 }
 
@@ -1605,7 +1607,7 @@ h1 .tier {
     min-height:200px;
     margin-bottom:14px;
     padding:20px 24px;
-    background:linear-gradient(110deg, var(--panel) 40%, rgba(214, 184, 120, 0.14));
+    background:linear-gradient(110deg, var(--panel) 40%, rgba(var(--accent-rgb), 0.14));
     border:1px solid var(--line);
     overflow:hidden;
 
@@ -2841,7 +2843,7 @@ svg.souls .ln {
 svg.souls .zero,
 svg.souls .grid {
 
-    stroke:rgba(214, 184, 120, 0.55);
+    stroke:rgba(var(--accent-rgb), 0.55);
     vector-effect:non-scaling-stroke;
 
 }
@@ -2849,7 +2851,7 @@ svg.souls .grid {
 
 svg.souls .grid {
 
-    stroke:rgba(214, 184, 120, 0.22);
+    stroke:rgba(var(--accent-rgb), 0.22);
     stroke-dasharray:1 6;
     stroke-linecap:round;
     stroke-width:1.5;
@@ -3003,7 +3005,7 @@ svg.souls .rejuv.r1 {
 
 .dl-tbl.score tr.prow.open {
 
-    background:rgba(214, 184, 120, 0.08);
+    background:rgba(var(--accent-rgb), 0.08);
 
 }
 
@@ -3699,7 +3701,7 @@ img.art {
     position:relative;
     padding:40px 22px 18px;
     border:1px solid var(--brass);
-    outline:1px solid rgba(214, 184, 120, 0.18);
+    outline:1px solid rgba(var(--accent-rgb), 0.18);
     outline-offset:-6px;
     background:var(--panel);
     color:var(--text);
@@ -4316,14 +4318,14 @@ svg.prank polygon.l {
     gap:14px;
     padding:10px 10px 10px 14px;
     border-left:3px double var(--brass);
-    background:linear-gradient(90deg, rgba(214, 184, 120, 0.05), transparent 55%);
+    background:linear-gradient(90deg, rgba(var(--accent-rgb), 0.05), transparent 55%);
 
 }
 
 
 .hrow + .hrow {
 
-    border-top:1px solid rgba(214, 184, 120, 0.14);
+    border-top:1px solid rgba(var(--accent-rgb), 0.14);
 
 }
 
@@ -5489,7 +5491,7 @@ div.prow .v b {
     gap:4px;
     padding:28px 16px;
     border:2px solid var(--accent2);
-    background:radial-gradient(circle, rgba(214, 184, 120, 0.16), transparent 70%), #0f0d0b;
+    background:radial-gradient(circle, rgba(var(--accent-rgb), 0.16), transparent 70%), #0f0d0b;
     text-align:center;
 
 }
@@ -7471,7 +7473,7 @@ ol.repeat p {
     bottom:-3px;
     width:2px;
     margin-left:-1px;
-    background:#d6b878;
+    background:var(--accent);
 
 }
 
@@ -8225,7 +8227,7 @@ svg.dmap text.dt {
 
 .ec-graph .grid {
 
-    stroke:rgba(214, 184, 120, 0.22);
+    stroke:rgba(var(--accent-rgb), 0.22);
     stroke-dasharray:1 6;
     stroke-linecap:round;
     stroke-width:1.5;
@@ -8466,7 +8468,7 @@ svg.dmap text.dt {
 
 .ec-tab tr.me {
 
-    background:rgba(214, 184, 120, 0.12);
+    background:rgba(var(--accent-rgb), 0.12);
 
 }
 
@@ -8606,7 +8608,7 @@ svg.dmap text.dt {
     margin:0 4px;
     background:
         linear-gradient(var(--brass), var(--brass)) 0 50% / 100% 1px no-repeat,
-        repeating-linear-gradient(90deg, rgba(214, 184, 120, 0.16) 0 1px, transparent 1px var(--bt-step, 100%));
+        repeating-linear-gradient(90deg, rgba(var(--accent-rgb), 0.16) 0 1px, transparent 1px var(--bt-step, 100%));
 
 }
 
@@ -9074,7 +9076,7 @@ svg.dmap text.dt {
 
 .ln-tab tr.me {
 
-    background:rgba(214, 184, 120, 0.12);
+    background:rgba(var(--accent-rgb), 0.12);
 
 }
 
@@ -9396,10 +9398,10 @@ svg.dmap text.dt {
     position:relative;
     padding:40px 18px 16px;
     border:1px solid var(--brass);
-    outline:1px solid rgba(214, 184, 120, 0.18);
+    outline:1px solid rgba(var(--accent-rgb), 0.18);
     outline-offset:-6px;
     background:
-        radial-gradient(120% 90% at 50% 100%, rgba(214, 184, 120, 0.10), transparent 60%),
+        radial-gradient(120% 90% at 50% 100%, rgba(var(--accent-rgb), 0.10), transparent 60%),
         var(--panel);
     text-align:center;
     clip-path:polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
@@ -9433,7 +9435,7 @@ svg.dmap text.dt {
 
 .pdial .rays line {
 
-    stroke:rgba(214, 184, 120, 0.13);
+    stroke:rgba(var(--accent-rgb), 0.13);
     stroke-width:1;
 
 }
@@ -9448,7 +9450,7 @@ svg.dmap text.dt {
 
 
 .pdial .arc.down { stroke:rgba(238, 107, 91, 0.75); }
-.pdial .arc.mid { stroke:rgba(214, 184, 120, 0.5); }
+.pdial .arc.mid { stroke:rgba(var(--accent-rgb), 0.5); }
 .pdial .arc.up { stroke:rgba(98, 211, 148, 0.75); }
 
 
@@ -9604,7 +9606,7 @@ svg.dmap text.dt {
     border-radius:50%;
     border:1px solid var(--accent);
     box-shadow:0 0 0 3px var(--panel), 0 0 0 4px var(--brass);
-    background:radial-gradient(circle at 50% 35%, rgba(214, 184, 120, 0.16), transparent 70%), var(--panel2);
+    background:radial-gradient(circle at 50% 35%, rgba(var(--accent-rgb), 0.16), transparent 70%), var(--panel2);
     font:normal 22px/1 var(--serif);
     color:var(--tone);
 
@@ -9655,7 +9657,7 @@ svg.dmap text.dt {
 
     height:3px;
     background:
-        repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(214, 184, 120, 0.35) calc(10% - 1px) 10%),
+        repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(var(--accent-rgb), 0.35) calc(10% - 1px) 10%),
         var(--panel2);
 
 }

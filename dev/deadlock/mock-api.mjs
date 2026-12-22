@@ -210,8 +210,8 @@ createServer(async (req, res) => {
             const bid = Number(url.searchParams.get("build_id")), hero = Math.floor(bid / 1000);
             const ids = ITEMS.map((i) => i.id);
             return send([{ hero_build: { hero_id: hero, hero_build_id: bid, author_account_id: bid % 2 ? 1049966963 : 22, name: `Test build ${bid % 1000}`, version: 4, last_updated_timestamp: NOW - 86400,
-                details: { mod_categories: [{ name: "Early", mods: ids.slice(0, 5).map((a) => ({ ability_id: a })) }, { name: "Mid game, a long category name that wraps", mods: ids.slice(5, 11).map((a) => ({ ability_id: a })) },
-                    { name: "Late", mods: [...ids.slice(11, 15).map((a) => ({ ability_id: a })), { ability_id: 999999 }] }] } } }]);
+                details: { mod_categories: [{ name: "#Citadel_HeroBuilds_EarlyGame", mods: ids.slice(0, 5).map((a) => ({ ability_id: a })) }, { name: "Mid game, a long category name that wraps", mods: ids.slice(5, 11).map((a) => ({ ability_id: a })) },
+                    { name: "", mods: [...ids.slice(11, 15).map((a) => ({ ability_id: a })), { ability_id: 999999 }] }] } } }]);
         }
         case "/v1/analytics/ability-order-stats": {
             const id = Number(url.searchParams.get("hero_id")), a = ABILITIES.filter((x) => x.class_name.startsWith(`ab_${id - 1}_`)).map((x) => x.id);

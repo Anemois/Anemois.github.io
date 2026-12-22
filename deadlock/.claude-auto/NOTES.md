@@ -21,7 +21,10 @@ Plan, in order (each run takes the next open part, keeps the site working, and t
    and weak") removed from the hero page; `guides.js` stays for BALANCE_PATCH (deleting it needs their yes).
    Still to do: (a) the same builds on the player page Builds tab and the Pro page; (b) author names for
    non-pro authors (steam search by account); (c) show the ability order of the build if the API gives it;
-   (d) check the real page on a real hero in the browser (mock only so far; API answers checked by hand).
+   (d) checked against the real API in Node for Infernus, Wraith and Bebop (/tmp script, not kept): names are
+   real players' (some are "1" or "asdf": shown as saved); the game's default category names come as
+   "#Citadel_HeroBuilds_EarlyGame" tokens and now read "Early game"; every listed item id is in the assets.
+   Not yet seen in a real browser against the live API.
 2. Noir theme: a complete new look, replacing the Art Deco brass. Direction: black and smoke greys, one cold
    accent (sodium-lamp amber or a muted red) used sparingly, high-contrast type (a condensed grotesk for labels,
    a typewriter/mono face for ids, numbers and "case file" metadata, a serif only for big titles), hard shadows
@@ -30,6 +33,11 @@ Plan, in order (each run takes the next open part, keeps the site working, and t
    Do it as one CSS theme pass (variables first: --bg, --panel, --accent...; then components), whole site at
    390-1440 with browser.mjs, team colours and item slot colours kept distinguishable. Don't half-ship: build it
    behind a body class until every page passes, then switch.
+   Prep done Dec 22 09:46: every brass tint is now `rgba(var(--accent-rgb), a)` (`--accent-rgb` next to
+   `--accent`), so a theme changes them by variables; screenshots before/after identical. Still hard-coded: about
+   140 hex colours (warm panels such as #1b1712, #1b1006, #24201a, #4c443a; reds; greens) to move into
+   variables first, then the Noir values. Compare screenshots before/after each step (PIL diff of
+   /tmp/deadlock-shots), as this run did.
 3. Strategy board tab (`#/board`): a top-down map (draw it from the match paths' walked ground, as the death map
    does, since there's no licensed map picture; or the wiki map if its licence allows), hero tokens to drag
    (pointer events, touch too), lanes/objectives drawn, arrows and markers, saved in the address or localStorage.
