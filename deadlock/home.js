@@ -67,13 +67,14 @@ export function homeView(ctx) {
         { id: "leaderboard", x: 1460, y: 880, w: 270, r: -1.8, paper: true, to: href("leaderboard", { region: home === "Europe" ? null : home }), title: "Leaderboard", tag: REGION_NAME[home], body:
             late(ladderTop(ctx, home), `<p class="cw-note"><b>Top of the ladder</b>${esc(REGION_NAME[home])}, live</p>`) },
     ];
-    // the line-up: every hero as a mugshot, best win rate first, the number held against 50%
+    // the line-up: every hero as a mugshot, best win rate first, the number held against 50%; a phone
+    // shows the best and worst four until the button opens the rest
     const shots = rows.map((r) =>
         `<li><a href="${href("hero/" + L.H(r.hero_id).slug)}"><span class="mug">${img(L.H(r.hero_id).card || L.H(r.hero_id).icon, "")}</span>` +
         `<b>${esc(r.name)}</b><span class="plate"><small>${r.place}</small><span class="${tone(r.win_rate)}">${pct(r.win_rate)}</span></span></a>` +
         `<template data-file>${heroFile(ctx, r, rows.length, medianPick)}</template></li>`).join("");
     sheets.push({ id: "lineup", x: 40, y: 1270, w: 1690, r: -0.3, to: href("heroes"), title: "The line-up", tag: "Win rate vs 50%", body:
-        rows.length ? `<ol class="cw-mugs">${shots}</ol>` : empty("No heroes yet.") });
+        rows.length ? `<ol class="cw-mugs">${shots}</ol>` + (rows.length > 8 ? `<button class="cw-allmugs" type="button" aria-expanded="false" data-n="${rows.length}">All ${rows.length} heroes</button>` : "") : empty("No heroes yet.") });
     const open = recentCases().slice(0, 3);
     if(open.length)
         sheets.push({ id: "recent", x: 150, y: 1050, w: 440, r: 1.1, paper: true, title: "Open cases", body:

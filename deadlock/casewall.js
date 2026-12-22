@@ -734,6 +734,18 @@ export function mountCaseWall(root) {
 
     });
 
+    // phones: the line-up opens from the best and worst four to every hero, and back
+    wall.addEventListener("click", (e) => {
+
+        const b = e.target.closest(".cw-allmugs");
+        if(!b)
+            return;
+        const all = b.previousElementSibling.classList.toggle("all");
+        b.setAttribute("aria-expanded", String(all));
+        b.textContent = all ? "Best and worst four" : `All ${b.dataset.n} heroes`;
+
+    });
+
     narrow.addEventListener?.("change", () => {
 
         closeFile(false);

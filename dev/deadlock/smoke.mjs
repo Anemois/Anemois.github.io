@@ -191,6 +191,8 @@ try {
         const mugs = [...home.matchAll(/<span class="plate"><small>(\d+)<\/small><span class="(?:up|down|)">([\d.]+)%<\/span>/g)];
         expect(mugs.length === Object.values(snap.assets.heroes).length || mugs.length >= 20, `home: the line-up has ${mugs.length} heroes`);
         expect(mugs.every((m, i) => +m[1] === i + 1 && (!i || +mugs[i - 1][2] >= +m[2])), "home: the line-up is not in win-rate order");
+        // phones show the best and worst four; the button after the line-up names every hero's count
+        expect(mugs.length <= 8 || new RegExp(`</ol><button class="cw-allmugs" type="button" aria-expanded="false" data-n="${mugs.length}">All ${mugs.length} heroes</button>`).test(home), "home: the line-up's button for every hero is missing or miscounted");
         // each mugshot keeps its hero's file, pinned over the wall on a click: numbers against a
         // baseline, matchups against what strength predicts, and the way to the full hero page
         const allFiles = [...home.matchAll(/<template data-file>([\s\S]*?)<\/template>/g)].map((m) => m[1]);

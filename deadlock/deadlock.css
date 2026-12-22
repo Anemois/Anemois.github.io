@@ -11635,6 +11635,14 @@ svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dash
 }
 
 
+/* the line-up's "every hero" button lives only in the phone column */
+.cw-allmugs {
+
+    display:none;
+
+}
+
+
 /* a hero's file, pinned over the wall from the line-up, with string down to its mugshot */
 .cw-file-string {
 
@@ -12075,6 +12083,39 @@ svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dash
     }
 
 
+    /* the best and worst four stay; the middle of the line-up waits behind the button */
+    .cw-mugs:not(.all) li:nth-child(n+5):nth-last-child(n+5) {
+
+        display:none;
+
+    }
+
+
+    .cw-allmugs {
+
+        display:block;
+        width:100%;
+        margin-top:12px;
+        padding:9px 10px;
+        background:transparent;
+        border:1px dashed var(--line);
+        color:var(--text);
+        font:13px/1.2 var(--mono);
+        letter-spacing:0.08em;
+        text-transform:uppercase;
+        cursor:pointer;
+
+    }
+
+
+    .cw-allmugs:hover,
+    .cw-allmugs:focus-visible {
+
+        border-color:rgba(var(--stamp-rgb), 0.8);
+
+    }
+
+
     .cw-file .logo {
 
         font-size:clamp(30px, 10vw, 44px);
@@ -12082,9 +12123,88 @@ svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dash
     }
 
 
+    /* the meta's tiles become one line each: the label and name on the left, the number on the right */
     .cw-sheet .tiles {
 
-        grid-template-columns:repeat(2, minmax(0, 1fr));
+        grid-template-columns:minmax(0, 1fr);
+        gap:8px;
+
+    }
+
+
+    .cw-sheet .tile,
+    .cw-sheet .tile-item {
+
+        display:grid;
+        grid-template-columns:minmax(0, 1fr) auto;
+        grid-template-areas:"lbl big" "nm big" "sub sub";
+        align-items:center;
+        column-gap:12px;
+        row-gap:1px;
+        min-height:0;
+        padding:10px 12px;
+
+    }
+
+
+    .cw-sheet .tile .lbl {
+
+        grid-area:lbl;
+
+    }
+
+
+    .cw-sheet .tile b {
+
+        grid-area:nm;
+        font-size:18px;
+        overflow-wrap:anywhere;
+
+    }
+
+
+    .cw-sheet .tile .big {
+
+        grid-area:big;
+        margin:0;
+        font-size:28px;
+        text-align:right;
+
+    }
+
+
+    .cw-sheet .tile small {
+
+        grid-area:sub;
+
+    }
+
+
+    /* the item's card moves to the left of its line, clear of the number */
+    .cw-sheet .tile-item {
+
+        padding-left:64px;
+
+    }
+
+
+    .cw-sheet .tiles .tile-item .big,
+    .cw-sheet .tiles .tile-item small {
+
+        padding-right:0;
+
+    }
+
+
+    .cw-sheet .tiles .tile-item img {
+
+        width:40px;
+        height:40px;
+        left:12px;
+        right:auto;
+        top:50%;
+        bottom:auto;
+        transform:translateY(-50%);
 
     }
 

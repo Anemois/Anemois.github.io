@@ -548,6 +548,29 @@ try {
             }).map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join(".")}`));
             if(squeezed.length)
                 fail(`${name} @${width}: squeezed into a narrow strip: ${[...new Set(squeezed)].slice(0, 5).join(", ")}`);
+            // the home column on a phone: the line-up shows its best and worst four, opens to every hero
+            // and closes again, and the column stays short enough to scroll through (it was 4,200 px)
+            if(name === "home" && width === 390) {
+
+                const shown = () => tab.evaluate(() => [...document.querySelectorAll(".cw-mugs li")].filter((li) => li.offsetParent).length);
+                const total = await tab.evaluate(() => document.querySelectorAll(".cw-mugs li").length);
+                if(total > 8 && await shown() !== 8)
+                    fail(`home @390: the line-up shows ${await shown()} heroes, not the best and worst four`);
+                if(total > 8) {
+
+                    await tab.click(".cw-allmugs");
+                    if(await shown() !== total)
+                        fail(`home @390: the line-up's button opened ${await shown()} of ${total} heroes`);
+                    await tab.click(".cw-allmugs");
+                    if(await shown() !== 8)
+                        fail("home @390: the line-up's button does not close it again");
+
+                }
+                const tall = await tab.evaluate(() => document.querySelector("#view").scrollHeight);
+                if(tall > 3600)
+                    fail(`home @390: the column is ${tall} px tall`);
+
+            }
             const faint = await tab.evaluate(faintText);
             if(faint.length)
                 fail(`${name} @${width}: text hard to read: ${faint.join("; ")}`);
