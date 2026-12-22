@@ -731,6 +731,16 @@ const STRETCH_MIN = 180; // a stretch shorter than this (a game that ended just 
 export const ITEM_OFF = [60, 0.1]; // a buy counts as earlier or later than usual when off by this many seconds and this share
 const TOP_BOTTOM = 3; // in each stretch the lobby's top and bottom three are marked
 
+// A buy at t against a usual time (seconds, or null): how far off, and whether by enough to mark.
+export function timing(t, usual) {
+
+    const off = usual ? t - usual : null;
+    const big = off != null && Math.abs(off) >= Math.max(ITEM_OFF[0], ITEM_OFF[1] * usual);
+    return { usual: usual || null, off, early: big && off < 0, late: big && off > 0 };
+
+}
+
+
 // mi: match_info. itemTime(hero, item, badge) is the hero's usual buy time of an item at that rank
 // (seconds, or null); gone (slot -> seconds) says when a player left, else abandon_match_time_s.
 // Returns null when fewer than two players have samples.
@@ -756,10 +766,7 @@ export function econOf(mi, { itemTime = () => null, itemCost = () => null, badge
         const rate = (x) => (left != null && left < x.to ? null : ((valueAt(stats, x.to) - valueAt(stats, x.from)) / (x.to - x.from)) * 60);
         const items = (p.items || []).filter((x) => x.game_time_s != null && (itemCost(x.item_id) || 0) > 0).sort((a, b) => a.game_time_s - b.game_time_s).map((x) => {
 
-            const usual = itemTime(p.hero_id, x.item_id, badge);
-            const off = usual ? x.game_time_s - usual : null;
-            const big = off != null && Math.abs(off) >= Math.max(ITEM_OFF[0], ITEM_OFF[1] * usual);
-            return { id: x.item_id, t: x.game_time_s, sold: x.sold_time_s || null, cost: itemCost(x.item_id), usual: usual || null, off, early: big && off < 0, late: big && off > 0 };
+            return { id: x.item_id, t: x.game_time_s, sold: x.sold_time_s || null, cost: itemCost(x.item_id), ...timing(x.game_time_s, itemTime(p.hero_id, x.item_id, badge)) };
 
         });
         return {

@@ -437,18 +437,34 @@ function econTable(E, L, nameOf, me, pick) {
 }
 
 
-// The chosen player's buys in order, each against the hero's usual buy time at this rank.
-function econItems(me, L, nameOf) {
+// The chosen player's buys in order on one time scale (0:00 to the match's end): each item a gem at its
+// buy time and, for big items with a same-order usual time, a brass mark there and a bar between the two,
+// green or red when off by enough to count. dur: the match's length in seconds.
+function econItems(me, L, nameOf, dur) {
 
     if(!me.items.length)
         return "";
+    const end = Math.max(dur, ...me.items.map((x) => Math.max(x.t, x.usual || 0))) || 1;
+    const at = (t) => ((Math.min(t, end) / end) * 100).toFixed(2);
     const diff = (x) => (x.off == null ? "–" : `${x.off < 0 ? "−" : "+"}${mmss(Math.abs(x.off))}`);
-    const rows = me.items.map((x) => `<tr><td><div class="it">${L.itemIcon(x.id)}<span class="inm">${esc(L.I(x.id).name)}${x.sold ? `<small>sold ${mmss(x.sold)}</small>` : ""}</span></div></td>` +
-        `<td class="n">${mmss(x.t)}</td><td class="n">${x.usual ? mmss(x.usual) : "–"}</td><td class="n ${x.early ? "up" : x.late ? "down" : ""}">${diff(x)}</td></tr>`).join("");
+    const ticks = [];
+    for(let t = 600; t < end - 150; t += 600)
+        ticks.push(`<span${(t / 600) % 2 ? ' class="odd"' : ""} style="left:${at(t)}%">${mmss(t)}</span>`);
+    const row = (x) => {
+
+        const big = (x.cost || 0) >= ITEM_DOT;
+        const mark = x.early ? "up" : x.late ? "down" : "";
+        const span = x.usual ? `<i class="bt-span" style="left:${at(Math.min(x.t, x.usual))}%;width:${(at(Math.max(x.t, x.usual)) - at(Math.min(x.t, x.usual))).toFixed(2)}%"></i><i class="bt-usual" style="left:${at(x.usual)}%" title="Usual ${mmss(x.usual)}"></i>` : "";
+        return `<li class="bt-row${big ? " big" : ""}${mark ? " " + mark : ""}"><div class="it">${L.itemIcon(x.id)}<span class="inm">${esc(L.I(x.id).name)}<small>${mmss(x.t)}${x.sold ? ` · sold ${mmss(x.sold)}` : ""}</small></span></div>` +
+            `<div class="bt-track">${span}<i class="bt-gem" style="left:${at(x.t)}%"></i></div>` +
+            `<span class="bt-off">${big ? `<b>${diff(x)}</b><small>${x.usual ? `usual ${mmss(x.usual)}` : "no usual"}</small>` : ""}</span></li>`;
+
+    };
     const big = me.items.filter((x) => (x.cost || 0) >= ITEM_DOT && x.off != null);
     const strip = big.length ? `<div class="dl-strip small">${stat(big.filter((x) => x.early).length, "Earlier than usual", `of ${big.length} items at 3,200+`)}${stat(big.filter((x) => x.late).length, "Later than usual", `of ${big.length} items at 3,200+`)}</div>` : "";
     const who = nameOf(me) || L.H(me.hero_id).name;
-    return card(`Buy times, ${esc(who)}`, strip + `<div class="dl-scroll"><table class="dl-tbl ec-items"><thead><tr><th>Item</th><th class="n">Bought</th><th class="n">Usual</th><th class="n">+/−</th></tr></thead><tbody>${rows}</tbody></table></div>`, help("buytimes"), "ecitems");
+    return card(`Buy times, ${esc(who)}`, strip + `<div class="bt"><div class="bt-scale">${ticks.join("")}</div>` +
+        `<ol class="bt-list" style="--bt-step:${((600 / end) * 100).toFixed(3)}%">${me.items.map(row).join("")}</ol></div>`, help("buytimes"), "ecitems");
 
 }
 
@@ -466,7 +482,7 @@ export function econCards(E, L, nameOf, focus, pick) {
             `${me.deaths.length ? `<li><i class="ec-death key"></i>Deaths</li>` : ""}` : "") + `</ul>`;
     return card("Souls over the game", econPicker(E, L, nameOf, me, pick) + legend + econGraph(E, L, me), help("econ"), "econ") +
         card("Souls a minute", econTable(E, L, nameOf, me, pick), help("econrate"), "econrate") +
-        (me ? econItems(me, L, nameOf) : "");
+        (me ? econItems(me, L, nameOf, E.dur) : "");
 
 }
 

@@ -7,10 +7,42 @@ Rules and findings live in `knowledge/`; what Anemois asked for and the mistakes
 
 ## Videos and transcripts covered
 
-None from transcripts yet. Earlier hours worked from written guides (see `knowledge/sources.md`).
+None from transcripts yet (YouTube refused again on Dec 22 00:46). Earlier hours worked from written guides (see `knowledge/sources.md`).
 Leads not covered (no transcript reachable): Deathy pwr2WGHEKMA (3 pillars of macro), YwWdz1h97xc (mid
 game), YHc-NMmPjHg (14 timers), 5O2xp1Rc9cU (early game), tsq0e24Cfi0 (9 things); Paz 2nnVJR_gCqM;
 Skill Capped ZX2YFNL06s0; Lomein saOEq3zRRMk (Shiv).
+
+## 2026-12-22, run at 00:46 UTC (thread)
+
+Network: YouTube still refused (no transcripts; no transcripts folder in project files). deadlock-api answers;
+statlocker.gg 200. Playwright via `/tmp/pw` again.
+
+Done:
+- Main: buy times against the same build order. `core.js` `orderQuery` / `orderTimes` / `rivalsOf` ask item-stats
+  with `item_order` + `include_item_ids` for players of the hero at the match's rank (since the balance patch,
+  30 days at most) who bought the item after the same big items and before the hero's other usual ones. The
+  Souls tab (chosen player, first 6 big items) and the Overview's Lanes card (each hero's first tier 3) use it;
+  `econOf` / `lanesOf` on the match page no longer get the mixed average at all, so a thin lookup is a dash.
+  `analysis.js timing()` shared. Popups `buytimes` and `lanes` say what the baseline is. Smoke checks the
+  query, thin/failed lookups and that no usual time appears without a lookup. Findings in
+  knowledge/match-data.md "Same-order buy times".
+- Design: the buy-times table is now one chart on a shared time scale: per row the item, a track with brass
+  10-minute lines, a gem at the buy, a brass tick at the usual time and a green or red bar between, and the
+  +/- with "usual mm:ss" under it. Small items are dimmer rows with a small grey gem. Phones label every
+  20 minutes.
+
+Not checked:
+- Lift of the new marks (study.mjs needs the 120-match folder; it lived in /tmp of an earlier run).
+- The Overview now waits for 12 small item-stats lookups (about 2 s each, run together) the first time.
+
+Next:
+1. Player page: the Builds tab's and the Analysis tab's item timing still use the mixed average. Move them to
+   the same-order baseline (per hero, the player's usual first big item at least), or drop the marks.
+2. Rebuild the 120-match folder (save it under /mnt/project-files/deadlock-auto/ so it outlives the run) and
+   measure the same-order marks with study.mjs before calling them mistakes anywhere.
+3. Rerun study.mjs with typical-player metrics once that endpoint answers.
+4. Away: "Likely" predicts less than "Possible"; look at why.
+5. Research statlocker.gg; deadlocklabs.gg still blocked. Transcripts only if YouTube opens or files appear.
 
 ## 2026-12-22, run at 00:11 UTC (in a thread; scheduled runs can't push)
 

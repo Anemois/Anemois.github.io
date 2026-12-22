@@ -1,6 +1,7 @@
 // Match lists (#/matches) and one match's page (#/match/<id>).
-import { literal, RANK_GROUPS, itemTimeAt } from "./core.js";
-import { analyseMatch, econOf, lanesOf, matchBadge, REJUV_FOR, RESIST_MIN, CC_ITEMS, awardsOf, mvpOf, ACCOLADE_BIG } from "./analysis.js";
+import { literal, RANK_GROUPS, itemTimeAt, orderTimes, rivalsOf, ORDER_DAYS } from "./core.js";
+import { BALANCE_PATCH } from "./guides.js";
+import { analyseMatch, econOf, lanesOf, matchBadge, timing, LANE_BIG, REJUV_FOR, RESIST_MIN, CC_ITEMS, awardsOf, mvpOf, ACCOLADE_BIG } from "./analysis.js";
 import { distsByHero, isBrawl, matchScores, METRICS, verdict } from "./playerstats.js";
 import { decidedCard, mistakesCard, timeCard, killedCard, mapCard, econCards, lanesCard } from "./matchreport.js";
 import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat, help } from "./ui.js";
@@ -199,17 +200,15 @@ export async function matchView(ctx, idText, q = {}) {
     // the page in tabs, each drawn only when opened; a tab with nothing to show is left out
     const link = (k, extra = {}) => href("match/" + id, { tab: k === "overview" ? null : k, p: q.p, ...extra });
     // the souls tab: souls over the game, souls a minute by stretch, the chosen player's buy times
+    // Buy times there are held only against players who bought in the same order (sameOrder below,
+    // fetched for the tab that shows them), never against the API's mixed average.
     const E = econOf(mi, {
-        badge: avg || null,
         itemCost: (item) => S.assets.items[item]?.cost ?? null,
-        itemTime: (hero, item, badge) => itemTimeAt(S.general, hero, item, badge),
         gone: Object.fromEntries((A?.left || []).map((x) => [x.slot, x.t])),
     });
     // the lanes at 9:00 (street brawl has none)
     const lanes = brawl ? [] : lanesOf(mi, {
-        badge: avg || null,
         itemCost: (item) => S.assets.items[item]?.cost ?? null,
-        itemTime: (hero, item, badge) => itemTimeAt(S.general, hero, item, badge),
     });
     const economy = () => econCards(E, L, nameOf, focus, (P) => (P.account_id ? link("souls", { p: P.account_id }) : null));
     const deaths = A ? killedCard(A, L, nameOf) + mapCard(A, L, nameOf, focus, q.dm, (k) => link("deaths", { dm: k === "all" ? null : k })) : "";
@@ -221,6 +220,22 @@ export async function matchView(ctx, idText, q = {}) {
         deaths && { k: "deaths", label: "Deaths", n: players.reduce((n, p) => n + (p.deaths || 0), 0) },
     ].filter(Boolean);
     const tab = list.some((t) => t.k === q.tab) ? q.tab : "overview";
+    const order = (hero, buys) => (group && !brawl ? sameOrder(ctx, hero, buys, group, S.general) : Promise.resolve([]));
+    if(tab === "souls" && E && focus) {
+
+        const P = E.players.find((x) => Number(x.account_id) === focus);
+        const big = P ? P.items.filter((x) => (x.cost || 0) >= LANE_BIG) : [];
+        const o = await order(P?.hero_id, big);
+        big.forEach((x, i) => Object.assign(x, timing(x.t, o[i]?.usual)));
+
+    }
+    if(tab === "overview")
+        await Promise.all(lanes.flatMap((x) => x.heroes).filter((H) => H.big).map(async (H) => {
+
+            const [o] = await order(H.hero_id, [H.big]);
+            Object.assign(H.big, timing(H.big.t, o?.usual));
+
+        }));
     const nav = list.length > 1 ? tabs(list, tab, (k) => link(k), "ptabs mtabs") : "";
     const body = {
         overview: () => (A ? decidedCard(A) : "") +
@@ -233,6 +248,20 @@ export async function matchView(ctx, idText, q = {}) {
         deaths: () => deaths,
     }[tab];
     return head + nav + body();
+
+}
+
+
+// Each big item's usual time (in buy order) among players of the hero at the match's rank who bought
+// it after the same big items and before the hero's other usual ones (core.js orderTimes), since the
+// balance patch and at most ORDER_DAYS back. A lookup that fails or finds too few games gives none.
+function sameOrder(ctx, hero, buys, group, general) {
+
+    if(!hero || !buys.length)
+        return Promise.resolve([]);
+    const since = Math.max(Math.floor(Date.now() / 1000) - ORDER_DAYS * 86400, Math.floor(Date.parse(BALANCE_PATCH) / 1000) || 0);
+    const key = `order-${group.key}-${hero}-${buys.map((x) => x.id).join(".")}`;
+    return ctx.live(key, () => orderTimes(ctx.api, { hero, buys, rivals: rivalsOf(general, hero, group), group, since, limit: 3 })).catch(() => []);
 
 }
 

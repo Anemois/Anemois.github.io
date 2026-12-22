@@ -258,3 +258,24 @@ filters, not tried yet).
 Checked on the way: `unspentAt` (net worth minus owned items) averages about 3k souls after 10:00 for
 everyone, winners more (2.7k-4.1k middle half) than losers (2.2k-3.4k). That is not a bug: items come in
 3,200 and 6,400 chunks, so a player holds about half an item between buys, and winners earn faster.
+
+## Same-order buy times (2026-12-22, run at 00:46 UTC)
+
+`/v1/analytics/item-stats` takes `item_order` (repeat the parameter; each value `a,b` drops matches where
+the player bought both and b first; builds missing either item stay) and `include_item_ids`. The API
+refuses "Too many item_order constraints" somewhere between 10 pairs (answered) and 20 (refused); each
+call took 1 to 4 s.
+
+Checked on hero 1 at Emissary to Phantom (30 days, ranked): the item's average over all buyers against
+its average when bought before the hero's other usual big items: Toxic Bullets 18:00 vs 16:15, Rapid
+Recharge 15:55 vs 13:11, Dispel Magic 19:35 vs 15:49. On the real Eternus sample 158145996 the first big
+item's usual time moved a median of about 70 s earlier (up to 7.5 min for an early Spirit Resilience).
+So the "usual" average was minutes late for a rushed item, as study.mjs found.
+
+Now (`core.js` orderQuery/orderTimes): each big item is held against players of the hero at the match's
+rank, since the balance patch (30 days at most), who bought it after the player's earlier big items
+(`include_item_ids` + `prior,item` pairs) and before the hero's other usual big items (`item,rival` pairs,
+soonest rivals first, up to 10 pairs in all). Fewer than 40 matches like it: no usual time, never the
+mixed average. On the Eternus sample most 4th-6th items found fewer than 40 matches; mid ranks have more.
+Not yet tested for lift with study.mjs (needs the 120-match folder again).
+

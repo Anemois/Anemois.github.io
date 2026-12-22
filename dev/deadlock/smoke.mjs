@@ -290,6 +290,19 @@ try {
         expect(short20.stretches.length === 2 && short20.players[0].rates.length === 2, "souls tab: a stretch too short to read is kept");
         expect(econOf({players: [ps[0]]}) === null, "souls tab: one player is not a match");
         expect(E.players.filter((P) => P.left == null).length === 11 && E.players.every((P) => P.slot === 12 || P.rates.every((r) => r != null)), "souls tab: abandon time 0 is read as having left");
+        // buy times against the same build order (orderQuery / orderTimes): earlier big items must come
+        // first, the hero's other usual items after, never more pairs than the API takes, and a thin or
+        // failed lookup gives no usual time (never the mixed average)
+        const {orderQuery, orderTimes, ORDER_PAIRS, ORDER_MIN} = await import(pathToFileURL(path.join(site, "deadlock/core.js")));
+        const grp = {key: "mid", min: 71, max: 96};
+        const oq = orderQuery(7, [11, 12], 13, [13, 11, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30], grp, 1000);
+        expect(oq.include_item_ids.join() === "11,12,13" && oq.item_order.each.length === ORDER_PAIRS && oq.item_order.each[0] === "11,13" && oq.item_order.each[1] === "12,13" &&
+            oq.item_order.each[2] === "13,21" && !oq.item_order.each.includes("13,13") && !oq.item_order.each.includes("13,11") && oq.hero_ids === 7 && oq.min_average_badge === 71, "buy order: the same-order query is wrong");
+        const fake = {get: async (_, q) => (q.include_item_ids.at(-1) === 2 ? [{item_id: 2, matches: ORDER_MIN - 1, avg_buy_time_s: 700}] : q.include_item_ids.at(-1) === 3 ? Promise.reject(new Error("504")) : [{item_id: 9, matches: 999, avg_buy_time_s: 1}, {item_id: q.include_item_ids.at(-1), matches: 500, avg_buy_time_s: 610.4}])};
+        const ot = await orderTimes(fake, {hero: 7, buys: [{id: 1}, {id: 2}, {id: 3}, {id: 4}], rivals: [], group: grp, since: 0});
+        expect(ot[0]?.usual === 610 && ot[0].n === 500 && ot[1] === null && ot[2] === null && ot[3]?.usual === 610, "buy order: thin or failed lookups are not left empty");
+        const noAvg = econOf({duration_s: 1800, players: ps}, {itemCost: (i) => i * 1000});
+        expect(noAvg.players.every((P) => P.items.every((x) => x.usual == null && !x.early && !x.late)), "souls tab: buy times have a usual time without a same-order lookup");
         // the match's rank (matchBadge): Valve's average when there; else the team averages, else the
         // players' ranks, averaged on the flat rank scale (badges skip 7 to 9)
         const {matchBadge} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));

@@ -7703,41 +7703,134 @@ svg.dmap text.dt {
 }
 
 
-.ec-tab tr.me,
-.ec-items tr.me {
+.ec-tab tr.me {
 
     background:rgba(214, 184, 120, 0.12);
 
 }
 
 
-.ec-items .it {
+/* Buy times: one time scale for the whole list. Each row is the item, its track (a gem at the buy,
+   a brass tick at the same-order usual time, a bar between them) and how far off it was. Thin brass
+   lines every 10 minutes run down every track, so the rows read as one chart. */
+.bt {
+
+    --bt-name:13rem;
+    --bt-off:5rem;
+
+}
+
+
+.bt-scale {
+
+    position:relative;
+    height:16px;
+    margin:4px var(--bt-off) 2px var(--bt-name);
+    color:var(--dim);
+    font-family:var(--display);
+    font-size:10.5px;
+    letter-spacing:0.04em;
+
+}
+
+
+.bt-scale span {
+
+    position:absolute;
+    top:0;
+    transform:translateX(-50%);
+    white-space:nowrap;
+
+}
+
+
+.bt-list {
+
+    margin:0;
+    padding:0;
+    list-style:none;
+
+}
+
+
+.bt-row {
+
+    display:grid;
+    grid-template-columns:var(--bt-name) minmax(0, 1fr) var(--bt-off);
+    align-items:center;
+    padding:5px 0;
+    border-top:1px solid var(--line);
+
+}
+
+
+.bt-row .it {
 
     display:flex;
     align-items:center;
     gap:8px;
+    min-width:0;
 
 }
 
 
-.ec-items .it .iico img {
+.bt-row .it .iico {
+
+    flex:none;
+    overflow:hidden;
+
+}
+
+
+.bt-row .it .iico img {
+
+    display:block;
+    width:22px;
+    height:22px;
+    opacity:0.75;
+
+}
+
+
+.bt-row.big .it .iico img {
 
     width:30px;
     height:30px;
+    opacity:1;
 
 }
 
 
-.ec-items .inm {
+.bt-row .inm {
 
     display:flex;
     flex-direction:column;
+    min-width:0;
+    color:var(--dim);
+    font-size:12px;
+
+}
+
+
+.bt-row.big .inm {
+
+    color:var(--text);
     font-size:13px;
 
 }
 
 
-.ec-items .inm small {
+.bt-row .inm,
+.bt-row .inm small {
+
+    overflow:hidden;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+
+}
+
+
+.bt-row .inm small {
 
     color:var(--dim);
     font-size:11px;
@@ -7745,16 +7838,166 @@ svg.dmap text.dt {
 }
 
 
-.ec-items td.n.up {
+.bt-track {
+
+    position:relative;
+    height:22px;
+    margin:0 4px;
+    background:
+        linear-gradient(var(--brass), var(--brass)) 0 50% / 100% 1px no-repeat,
+        repeating-linear-gradient(90deg, rgba(214, 184, 120, 0.16) 0 1px, transparent 1px var(--bt-step, 100%));
+
+}
+
+
+.bt-gem {
+
+    position:absolute;
+    top:50%;
+    width:6px;
+    height:6px;
+    margin:-3px 0 0 -3px;
+    background:var(--dim);
+    transform:rotate(45deg);
+
+}
+
+
+.bt-row.big .bt-gem {
+
+    width:10px;
+    height:10px;
+    margin:-5px 0 0 -5px;
+    background:var(--accent2);
+    box-shadow:0 0 0 2px var(--panel);
+
+}
+
+
+.bt-usual {
+
+    position:absolute;
+    top:3px;
+    bottom:3px;
+    width:0;
+    border-left:2px solid var(--accent);
+
+}
+
+
+.bt-span {
+
+    position:absolute;
+    top:50%;
+    height:4px;
+    margin-top:-2px;
+    background:var(--brass);
+
+}
+
+
+.bt-row.up .bt-span {
+
+    background:rgba(98, 211, 148, 0.45);
+
+}
+
+
+.bt-row.down .bt-span {
+
+    background:rgba(238, 107, 91, 0.45);
+
+}
+
+
+.bt-row.up .bt-gem {
+
+    background:var(--up);
+
+}
+
+
+.bt-row.down .bt-gem {
+
+    background:var(--down);
+
+}
+
+
+.bt-off {
+
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    line-height:1.15;
+
+}
+
+
+.bt-off b {
+
+    font-family:var(--display);
+    font-size:14px;
+    font-weight:500;
+    letter-spacing:0.03em;
+
+}
+
+
+.bt-row.up .bt-off b {
 
     color:var(--up);
 
 }
 
 
-.ec-items td.n.down {
+.bt-row.down .bt-off b {
 
     color:var(--down);
+
+}
+
+
+.bt-off small {
+
+    color:var(--dim);
+    font-size:10.5px;
+    white-space:nowrap;
+
+}
+
+
+@media (max-width:520px) {
+
+    .bt {
+
+        --bt-name:8.4rem;
+        --bt-off:3.9rem;
+
+    }
+
+
+    .bt-row.big .it .iico img {
+
+        width:24px;
+        height:24px;
+
+    }
+
+
+    .bt-off small {
+
+        font-size:9.5px;
+
+    }
+
+
+    /* a narrow track keeps only every 20 minutes labelled */
+    .bt-scale span.odd {
+
+        display:none;
+
+    }
 
 }
 
@@ -7786,9 +8029,7 @@ svg.dmap text.dt {
 
 
     .ec-tab td,
-    .ec-tab th,
-    .ec-items td,
-    .ec-items th {
+    .ec-tab th {
 
         padding-left:5px;
         padding-right:5px;
@@ -7807,13 +8048,6 @@ svg.dmap text.dt {
 
         letter-spacing:0.02em;
         font-size:10px;
-
-    }
-
-
-    .ec-items .inm {
-
-        min-width:6.5rem;
 
     }
 

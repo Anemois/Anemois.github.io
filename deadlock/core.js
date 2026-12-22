@@ -46,7 +46,9 @@ export function makeClient({ base = API, fetchImpl = globalThis.fetch, log = () 
         const q = new URLSearchParams();
         for(const [k, v] of Object.entries(params)) {
             if(v === undefined || v === null || v === "") continue;
-            q.set(k, Array.isArray(v) ? v.join(",") : String(v));
+            // { each: [...] } repeats the parameter once per value (item_order); a plain list is one comma list
+            if(v.each) v.each.forEach((x) => q.append(k, String(x)));
+            else q.set(k, Array.isArray(v) ? v.join(",") : String(v));
         }
         const s = q.toString();
         return request(path + (s ? "?" + s : ""));
@@ -813,6 +815,66 @@ export function itemTimeAt(general, hero, item, badge) {
     if(ranked)
         return ranked.find((x) => x[0] === item)?.[1] || null;
     return general?.hero_items?.[hero]?.find((x) => x[0] === item)?.[3] || null;
+
+}
+
+
+// ---- buy times against players who bought in the same order. The API's usual buy time of an item
+// averages everyone who buys it, rushes and sixth-item pickups alike, so in 120 real ranked matches a
+// first big item came about 3 minutes before it (knowledge/match-data.md). Here each big item is held
+// against players of the hero at the same rank who bought it after the same big items and before the
+// hero's other usual big items (item-stats `item_order`): the baseline for a rushed item is a rush.
+export const ORDER_PAIRS = 10; // the API refuses many more item_order pairs (10 answered, 20 did not)
+export const ORDER_MIN = 40; // with fewer matches like it, an item gets no usual time
+export const ORDER_ITEMS = 6; // big items looked up per player, in buy order
+export const ORDER_DAYS = 30;
+
+// The query for item `id` bought after the big items `before` (ids, in order) by a player of `hero`
+// in rank group `group`. rivals: the hero's usual big items at that rank, soonest first; as many as
+// the pairs allow must come after the item. since: unix seconds.
+export function orderQuery(hero, before, id, rivals, group, since) {
+
+    const prior = [...new Set(before)].filter((x) => x !== id).slice(-(ORDER_PAIRS - 1));
+    const after = rivals.filter((x) => x !== id && !prior.includes(x)).slice(0, ORDER_PAIRS - prior.length);
+    return {
+        hero_ids: hero, game_mode: "normal", match_mode: "ranked", min_unix_timestamp: since,
+        min_average_badge: group.min, max_average_badge: group.max,
+        include_item_ids: [...prior, id],
+        item_order: { each: [...prior.map((x) => `${x},${id}`), ...after.map((x) => `${id},${x}`)] },
+    };
+
+}
+
+
+// The same-order usual time ({ usual, n } or null) of each of buys ([{ id }] big items in buy order).
+// A failed or thin lookup gives null: no usual time rather than the mixed average.
+export async function orderTimes(api, { hero, buys, rivals, group, since, limit = 4 }) {
+
+    const out = buys.map(() => null);
+    let next = 0;
+    const work = async () => {
+
+        while(next < Math.min(buys.length, ORDER_ITEMS)) {
+
+            const i = next++;
+            const rows = await api.get("/v1/analytics/item-stats", orderQuery(hero, buys.slice(0, i).map((x) => x.id), buys[i].id, rivals, group, since)).catch(() => null);
+            const r = Array.isArray(rows) ? rows.find((x) => x.item_id === buys[i].id) : null;
+            if(r && r.matches >= ORDER_MIN && r.avg_buy_time_s)
+                out[i] = { usual: Math.round(r.avg_buy_time_s), n: r.matches };
+
+        }
+
+    };
+    await Promise.all(Array.from({ length: limit }, work));
+    return out;
+
+}
+
+
+// The hero's usual big items at a rank group, soonest first (the rivals for orderQuery).
+export function rivalsOf(general, hero, group) {
+
+    return (general?.item_times?.[group.key]?.[hero] || []).slice().sort((a, b) => a[1] - b[1]).map((x) => x[0]);
 
 }
 
