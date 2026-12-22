@@ -731,6 +731,32 @@ try {
     expect(awayM(analyseMatch({...placed({12: 6000}), objectives: []}))?.list[0].defending === false, "analysis: a fight out on the map is marked as defending");
     expect(!analyseMatch(placed({})).players.some((x) => awayM(analyseMatch(placed({})), x.slot)) && !A.away, "analysis: heroes next to the fight, or a match without positions, count as away");
     expect(!awayM(analyseMatch({...placed({12: 6000}), objectives: [...made.objectives, {team: 0, team_objective_id: 1, destroyed_time_s: 990}]})), "analysis: a hero who was away while the team took a Guardian is flagged");
+    // the trade question (study only): Archmother's Walker falls at 16:40 and her team takes the other side's
+    // Guardian at 17:00; one of her heroes stands at that Guardian, the rest at the Walker
+    {
+
+        const {MAP: M} = await import(pathToFileURL(path.join(site, "deadlock/mapdata.js")));
+        const spot = (team, id) => {
+
+            const o = M.objectives.find((x) => x.team === team && x.id === id);
+            return {x: o.x * M.frame.size + M.frame.ox, y: -((o.y / M.aspect) * M.frame.sizeY + M.frame.oy)};
+
+        };
+        const walker = spot(1, 5), guardian = spot(0, 1);
+        const mine = made.players.filter((p) => p.team).map((p) => p.player_slot), trader = mine[0];
+        const G = analyseMatch({...made, objectives: [...made.objectives, {team: 0, team_objective_id: 1, destroyed_time_s: 1020}],
+            match_paths: {interval_s: 1, x_resolution: 1, y_resolution: 1, paths: made.players.map((p) => {
+
+                const q = p.player_slot === trader ? guardian : p.team ? walker : {x: 0, y: 0};
+                return {player_slot: p.player_slot, x_min: q.x, x_max: q.x, y_min: q.y, y_max: q.y, x_pos: Array(1800).fill(0), y_pos: Array(1800).fill(0)};
+
+            })}});
+        const fall = (slot) => G.players.find((x) => x.slot === slot).falls?.list.find((e) => e.t === 1000);
+        const t = fall(trader), d = fall(mine[1]);
+        expect(t?.away && t.atTrade && t.teamTraded && d && !d.away && !d.atTrade && d.teamTraded && d.far < 5,
+            `analysis: a structure fall is not read as away, at a trade or defended ${JSON.stringify({t, d})}`);
+
+    }
     const busy = (kind) => analyseMatch(pathOf(placed({12: 6000}), 12, (x) => ({combat_type: x.x_pos.map((_, i) => kind(i))})));
     expect(!awayM(busy((i) => (i >= 935 && i <= 962 ? 1 : 0))), "analysis: a hero fighting heroes elsewhere counts as away");
     const wave = awayM(busy(() => 2)), camps = awayM(busy(() => 3));

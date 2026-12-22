@@ -3,6 +3,7 @@
 // smoke test can call them. Each rule, and where it comes from, is in deadlock/.claude-auto/knowledge/.
 // Numbers marked as estimates are ours: they rank mistakes, they are not exact.
 import { percentile } from "./playerstats.js";
+import { MAP } from "./mapdata.js";
 
 const FIGHT_GAP = 20; // deaths this many seconds apart belong to one fight
 const OBJ_GRACE = 20; // an objective lost this soon after a respawn still fell while the player was away
@@ -567,6 +568,61 @@ export function deathMapOf(mp, players, fights, objectives = []) {
 
 // Was a player dead at any moment between from and to?
 const deadIn = (p, from, to) => p.deaths.some((d) => d.t < to && d.t + d.dur > from);
+
+
+// Where a structure stands in game units (the inverse of mapdata's toBoard), or null when the map has
+// no place for it. Places are the middle of the heroes hitting it as it fell, over many matches.
+function structureAt(owner, id) {
+
+    const o = MAP.objectives.find((x) => x.team === owner && x.id === id);
+    if(!o)
+        return null;
+    const { ox, oy, size, sizeY } = MAP.frame;
+    // the board is turned so "up" (0, 1) points to the top: board x is game x, board y is minus game y
+    return { x: o.x * size + ox, y: -((o.y / MAP.aspect) * sizeY + oy) };
+
+}
+
+
+// Each living hero's own-structure falls after FALL_FROM (lane towers to the base, not the Mid Boss), for
+// the study script's trade question (roadmap 1, not shown): was the hero away from the structure as it
+// fell (FALL_AWAY), did their team take an enemy structure within TRADE_WINDOW of it, and was the hero at
+// that trade (TRADE_AT of the enemy structure). Returns slot => [{t, name, far, away, teamTraded, atTrade, behind}].
+const FALL_FROM = 600, FALL_AWAY = 100, TRADE_WINDOW = 60, TRADE_AT = 40;
+function fallsOf(players, raw, at, lead = []) {
+
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) / UNITS_PER_M;
+    const all = (raw || []).filter((o) => o.destroyed_time_s).map((o) => ({ t: o.destroyed_time_s, owner: teamOf(o.team), id: o.team_objective_id, name: objectiveName(o.team_objective_id) }));
+    const out = new Map();
+    const up = (p, t) => (p.gone == null || p.gone > t) && !p.deaths.some((d) => d.t <= t && t < d.t + d.dur);
+    for(const o of all) {
+
+        const place = structureAt(o.owner, o.id);
+        if(o.t < FALL_FROM || !place)
+            continue;
+        const trades = all.filter((x) => x.owner !== o.owner && Math.abs(x.t - o.t) <= TRADE_WINDOW).map((x) => ({ ...x, place: structureAt(x.owner, x.id) }));
+        for(const p of players.filter((x) => x.team === o.owner && up(x, o.t))) {
+
+            const q = at(p.player_slot, o.t);
+            if(!q)
+                continue;
+            const far = Math.round(dist(q, place));
+            // at a trade: within TRADE_AT of an enemy structure as it fell
+            const atTrade = trades.some((x) => {
+
+                const w = x.place && at(p.player_slot, x.t);
+                return !!w && dist(w, x.place) <= TRADE_AT;
+
+            });
+            const e = { t: o.t, name: o.name, far, away: far > FALL_AWAY, teamTraded: trades.length > 0, atTrade, behind: behindAt(lead, o.t, p.team) || 0 };
+            (out.get(p.player_slot) || out.set(p.player_slot, []).get(p.player_slot)).push(e);
+
+        }
+
+    }
+    return out;
+
+}
 
 
 // The team that lost a fight took an objective around it: a split push that took something while the
@@ -1226,6 +1282,7 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
         sizeFights(players, fights, at);
     const away = at && !brawl ? awayOf(players, fights, objectives, at, combatOf(tracks), lead) : new Map();
     const short = at && !brawl ? shortFightsOf(fights, objectives, away) : null;
+    const falls = at && !brawl ? fallsOf(players, mi.objectives, at, lead) : new Map();
     const map = at ? deathMapOf(mi.match_paths, players, fights, objectives) : null;
     // which half of the map each placed death was on (the death map's line between the bases)
     const half = new Map((map?.deaths || []).map((d) => [`${d.slot}:${d.t}`, d.enemyHalf]));
@@ -1236,6 +1293,8 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     for(const P of people) {
 
         P.time = timeUse?.get(P.slot) || null;
+        // own structures that fell while this hero was up, for the study script (not shown)
+        P.falls = falls.has(P.slot) ? { key: "falls", list: falls.get(P.slot) } : null;
         P.killed = killedOf(players.find((p) => p.player_slot === P.slot), players, lethal);
         P.held = heldOf(players.find((p) => p.player_slot === P.slot), players, cc);
 

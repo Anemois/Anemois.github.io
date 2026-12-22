@@ -107,6 +107,7 @@ player and the player's own team. Tag each mistake Sure, Likely or Possible.
 - dying as a Guardian or Walker fell (the Mid Boss and the base still count)
 - little damage on objectives
 - farm time late in the game (never shipped)
+- being away from a falling structure, or not trading for it (only measures being behind)
 
 Lane counts only lanes lost with no lane death, and unspent souls only deaths
 from 20:00 (tagged Possible: it fails "+fights" on set C).

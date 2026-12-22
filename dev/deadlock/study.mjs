@@ -161,6 +161,21 @@ const SUBCASES = {
         "no-death-lh-behind": (m) => m.laneDeaths === 0 && m.lh < m.foeLh,
         "no-death-gap-1.5k-up": (m) => m.laneDeaths === 0 && m.cost >= 1500,
     },
+    // own structures that fell while the player was up (roadmap 1, the trade question): away from it or
+    // near it, and whether the team took an enemy structure within a minute (and the player was at it)
+    falls: {
+        "away-no-trade": (e) => e.away && !e.teamTraded,
+        "away-team-traded": (e) => e.away && e.teamTraded,
+        "away-at-trade": (e) => e.away && e.atTrade,
+        "away-team-traded-not-there": (e) => e.away && e.teamTraded && !e.atTrade,
+        "near-no-trade": (e) => !e.away && !e.teamTraded,
+        "near-team-traded": (e) => !e.away && e.teamTraded,
+        "away-no-trade-not-behind": (e) => e.away && !e.teamTraded && !e.behind,
+        "away-no-trade-behind": (e) => e.away && !e.teamTraded && e.behind > 0,
+        "away-at-trade-not-behind": (e) => e.away && e.atTrade && !e.behind,
+        "near-no-trade-not-behind": (e) => !e.away && !e.teamTraded && !e.behind,
+        "near-team-traded-not-behind": (e) => !e.away && e.teamTraded && !e.behind,
+    },
     // died with an item's souls unspent: when, and how much was held
     unspent: {
         "before-20": (d) => d.t < 1200,
@@ -276,7 +291,8 @@ for(const entry of entries) {
         const all = [...P.mistakes, ...(P.picks ? [{...P.picks, key: "picked", sure: "unmarked"}] : []),
             ...(P.fightsLost ? [{...P.fightsLost, key: "lost-fights", sure: "unmarked"}] : []),
             ...(P.awayFrom ? [{...P.awayFrom, key: "away", sure: "unmarked"}] : []),
-            ...(P.objLow ? [{...P.objLow, sure: "unmarked"}] : [])];
+            ...(P.objLow ? [{...P.objLow, sure: "unmarked"}] : []),
+            ...(P.falls ? [{...P.falls, sure: "unmarked"}] : [])];
         for(const [key, m] of new Map(all.flatMap((m) => keysOf(m).map((k) => [k, m]))).entries()) {
 
             const r = rule(key);

@@ -629,3 +629,28 @@ mostly being sieged. So "you weren't there to defend" would mark winners, and mu
 before the fall the gap shrinks (behind: 68% vs 62% on set 22), so it is the fall itself that pulls
 losing teams together. A rule worth testing next instead: a team trading (taking an enemy objective
 within ~60 s of losing one) against one that collapsed onto a lost defence, judged inside `analysis.js`.
+
+## Trading for a falling structure: not a mistake either (2026-12-22, run at 20:46 UTC; judged in analysis.js)
+
+Question for roadmap 1: when a team's own structure falls after 10:00 (lane towers to the base, not the Mid
+Boss), is a living hero who neither defended it nor helped take something back making a mistake? Built in
+`analysis.js` (`fallsOf`, P.falls, not shown on the page) and judged with `study.mjs --split` on the three
+120-match sets. Each fall per living hero: away (over 100 m from the structure's spot in mapdata.js; checked:
+the closest attacker stands a median 10 m from that spot), whether the team took an enemy structure within
+60 s, and whether the hero was within 40 m of it as it fell. Odds vs deaths (+state, +fights) per set 22 / 22b / 22c:
+
+| sub-case | vs deaths | +state | +fights |
+| --- | --- | --- | --- |
+| away, team took nothing | 1.84 / 1.36 / 1.92 | 1.84 / 1.41 / 1.88 | 1.46 / 1.03 / 1.27 |
+| same, not behind | 1.00 / 0.58 / 1.03 | 1.12 / 0.68 / 1.00 | 1.39 / 0.77 / 1.31 |
+| same, behind | 3.37 / 4.80 / 3.72 | 3.17 / 4.29 / 4.01 | 1.28 / 1.64 / 1.33 |
+| near it, team took nothing | 5.24 / 5.37 / 5.55 | 5.02 / 5.30 / 5.23 | 2.82 / 2.61 / 3.79 |
+| same, not behind | 1.06 / 0.80 / 1.09 | 1.11 / 0.86 / 1.08 | 1.19 / 0.65 / 1.45 |
+| away and at the trade | 0.78 / 0.60 / 0.90 | 0.81 / 0.60 / 0.92 | 1.19 / 0.83 / 1.02 |
+| same, not behind | 0.68 / 0.36 / 0.65 | 0.75 / 0.41 / 0.66 | 1.32 / 0.60 / 1.01 |
+
+Read: every "took nothing back" signal lives in the behind case and is gone when the team is not behind
+(rules 5 and 6 of "judging a mistake rule"): losing a structure without one back is the scoreboard, not a
+choice. Being at the trade leans to winners, most when not behind, but not once the team's lost fights are
+held equal, so it isn't shown as praise either. Nothing ships; `fallsOf` stays for the study script, so a later
+rule about where a hero was can start from it.

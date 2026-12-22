@@ -72,9 +72,12 @@ of the hour on the top open item of the roadmap, then small fixes.
    step done Dec 22 15:58 UTC: lane and unspent narrowed to what held on all
    three sets. Dec 22 19:47 UTC: objective presence checked and dropped:
    standing away from a falling own objective is more common among winners
-   (knowledge/match-data.md, last section). Next: a trade rule (an enemy
-   objective taken within ~60 s of losing one) built in analysis.js and
-   judged with study.mjs.
+   (knowledge/match-data.md). Dec 22 20:46 UTC: the trade rule built in
+   analysis.js (`fallsOf`, study only) and judged on all three sets: every
+   "took nothing back" signal is just being behind, so nothing ships (last
+   section of match-data.md). Two position rules have now failed the same
+   way: the next try needs a moment the player chose, such as arriving late
+   to a fight their own team started, not a structure falling on them.
 2. **Join the review to the board.** Mostly done (Dec 22 15:50 UTC): every
    time in "What decided it" and in the mistakes' facts links to the Board tab
    a few seconds before it (`?t=&c=&m=`), with a case line naming the finding
@@ -111,6 +114,9 @@ with typical-player metrics when that endpoint stops giving 504; Away
 - statlocker.gg answers; deadlocklabs.gg gives 403; YouTube is refused.
 - Playwright's own Chromium download fails: install `playwright-core` and
   `@sparticuz/chromium` in `/tmp/pw` and set `PLAYWRIGHT_DIR=/tmp/pw`.
+- `real.mjs` needs a folder until deadlock-data exists locally (e.g. a study
+  set), and exits 1 on known data warnings (paths not timed from 0:00,
+  lethal damage without group names); look for errors instead.
 - Study sets live under `/mnt/project-files/deadlock-auto/study-*`; keep new
   ones there so they outlive the run.
 
@@ -118,6 +124,16 @@ with typical-player metrics when that endpoint stops giving 504; Away
 
 Each entry: what the big piece was, what small fixes, what blocked, next.
 Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
+
+- **Dec 22 20:46 UTC.** Big piece: roadmap 1, the trade rule. Each own
+  structure falling after 10:00 is recorded per living hero (away from its
+  spot or not, whether the team took an enemy structure within 60 s, whether
+  the hero was at it), judged with `study.mjs --split` on all three sets.
+  Not behind, none of it beats the death count (0.58 to 1.09), so nothing
+  ships; lessons.md retires it, numbers in knowledge/match-data.md. smoke
+  checks the away / at-trade / defended reading on a placed match. Next:
+  roadmap 0 (e) or the pro file on the wall, or roadmap 4; roadmap 1 only
+  with a new idea about a moment the player chose.
 
 - **Dec 22 19:47 UTC.** Big piece: roadmap 0, a hero's file on the wall.
   Clicking a mugshot in the line-up no longer leaves the wall: the hero's
@@ -165,12 +181,3 @@ Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
   1440; browser.mjs now tests the wall's moves (`wallMoves`) and skips placed
   elements in its "squeezed" check. Next: roadmap 0 (a), pages that keep the
   wall behind them.
-- **Dec 22 15:47 UTC.** Big piece: roadmap 2, the review joined to the
-  board. Times in the turning point, lost-short fights, Mid Boss, Rejuvenator,
-  unused lead and each mistake's deaths and unspent souls open the Board tab
-  at that moment with the heroes circled and a case line back. On 12 real
-  matches: 70 links, none malformed. Small: two noir leftovers. Next: roadmap
-  1, a rule from paths. Same run, second piece: lane now only without a lane
-  death, unspent only from 20:00 (Possible); popup and lessons updated, study
-  numbers in knowledge/match-data.md. real.mjs exits 1 on known data warnings
-  (paths not timed from 0:00, lethal damage without group names), not on this.
