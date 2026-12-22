@@ -109,6 +109,7 @@ func grow() -> void:
 	var start := dungeon.rooms[0]
 	for hero in here:
 		hero.pos = start.center() + Vector2(-90 + 36 * (hero.id % 2), 76 + 30 * (hero.id / 2))
+		hero.told = hero.pos
 		hero.vel = Vector2.ZERO
 		hero.push = Vector2.ZERO
 		hero.down = false

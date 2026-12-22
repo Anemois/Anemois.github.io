@@ -188,7 +188,6 @@ func tell(dt: float) -> void:
 	if world.dungeon != _dungeon:
 		_dungeon = world.dungeon
 		for friend in friends:
-			friend.hero.told = friend.hero.pos
 			_send_floor(friend, false)
 	for e in world.events:
 		var out := {}

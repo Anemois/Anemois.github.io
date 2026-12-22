@@ -117,6 +117,7 @@ func all() -> void:
 	_flame()
 	_gifts()
 	_next_floor()
+	_slow_stairs()
 	_guest_leaves()
 	_host_leaves()
 	_slow_screens()
@@ -366,6 +367,20 @@ func _next_floor() -> void:
 	seats[0].party.host.share(seats[0].world)
 	run(0.6)
 	check(seats[1].world.dungeon.grid == seats[0].world.dungeon.grid and seats[1].me().hp == 5, "the guest does not follow into a new run")
+
+
+# The floor may change in the middle of a slow frame. The guest must not be pulled back to where they stood before.
+func _slow_stairs() -> void:
+	for stride: int in [2, 3, 5, 7]:
+		table(7, 1)
+		var world := seats[0].world
+		seats[0].stride = stride
+		world.stairs_open = true
+		seats[0].me().pos = world.dungeon.stairs
+		run(2.0)
+		var place := seats[1].me().pos
+		check(world.depth == 2 and place.distance_to(seats[0].me().pos) < 120.0 and not world.dungeon.is_solid(place),
+			"at %d steps a frame the guest arrives at %s, the host at %s" % [stride, place, seats[0].me().pos])
 
 
 func _guest_leaves() -> void:

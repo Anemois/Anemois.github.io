@@ -61,6 +61,7 @@
 - A test that crashes can leave its relay on port 8787, and the next test then talks to that one.
 - Headless Chromium draws 7 to 12 fps, so a thrown flame is easily missed between two pictures. Use `at=` with `bot=1`.
 - Balance is easy to misjudge: measure it with `test/styles.gd`.
+- Many steps can fall in one frame (always in these tests, and at any hiccup for a player): test net code with a `stride`.
 
 ## Learned from the web
 
