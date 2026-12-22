@@ -6,15 +6,23 @@ const SAVE := "user://anez.json"
 const PITCH := deg_to_rad(-59.0)
 const DISTANCE := 30.0
 const MOST_STEPS := 3  # per frame: a slow machine slows down instead of freezing
+const MOST_TICKS := 8  # the same for a guest, whose steps cost little
 
 var world: World
 var crowd: Crowd
 var effects: Effects
 var props: Props
 var hud: Hud
+var team: Team
 var sound: Sound
 var camera := Camera3D.new()
 var rain: MultiMeshInstance3D
+
+# With friends: a host runs the World and tells the guests, a guest draws its Mirror. Alone all three are null.
+var relay: Relay
+var host: Host
+var mirror: Mirror
+var me := 0  # which player I am
 
 var order := Order.new()
 var bot: Bot  # plays behind the title, or for ?bot
@@ -26,8 +34,12 @@ var lamps := 1.0
 var look := Vector3(30, 0, 25)
 var clock := 0.0
 var step_ms := 0.0
-var frame_ms := 0.0  # all scripts of a frame, steps included
+var draw_ms := 0.0  # all other scripts of a frame
 var show_numbers := false
+var _look_at := 0.0
+var _count_until := 0.0  # for the KB/s of F3
+var _counted := 0
+var _rate := 0.0
 var taps := {}  # buttons pressed since the last step, so a quick click is never lost
 var turn := 1  # across the main street, where most barricades go
 var let_go := false  # the click that started or resumed the game must not also shoot or build
@@ -58,14 +70,22 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
+	team = Team.new()
+	team.hud = hud
+	team.camera = camera
+	layer.add_child(team)
 	hud.best = best
-	if dev.has("dev"):
-		_start()
-	else:
-		_title()
+	Page.listen()
+	_title()
+	if dev.has("room"):
+		_join(Page.code_in(dev.room as String))
+	elif dev.has("dev") or dev.has("host"):
+		_start(dev.has("host"))
 
 
-## ?dev=night3, day1 or bus jumps there. ?bot lets the computer play. ?calm keeps you alive.
+## ?room=CODE joins a friend. For tests: ?dev=night3, day1 or bus jumps there, ?host does it with a room, ?bot lets
+## the computer play, ?calm keeps everybody alive, ?crowd=300 keeps that many bodies there at night, ?server= is
+## another relay, ?down=1 knocks that player down six seconds into the night, ?trace writes down where everybody is.
 func _read_address() -> void:
 	var text := " ".join(OS.get_cmdline_user_args())
 	if OS.has_feature("web"):
@@ -76,6 +96,7 @@ func _read_address() -> void:
 
 
 func _title() -> void:
+	_hang_up()
 	world = World.new(1)
 	world.night = 2
 	world._begin_day()
@@ -88,9 +109,18 @@ func _title() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-func _start() -> void:
+func _start(together := false) -> void:
 	world = World.new(1)
-	bot = Bot.new() if dev.has("bot") else null
+	if host:
+		host.restart(world)
+	elif together:
+		host = Host.new(world)
+		relay = Relay.new(_server())
+		world.waiting = true
+		Page.keep_running()
+	else:
+		_hang_up()
+	bot = _new_bot()
 	effects.clear()
 	day = 1.0
 	order = Order.new()
@@ -107,9 +137,154 @@ func _start() -> void:
 			world.time = 0.0
 		world.immortal = dev.has("calm")
 	hud.world = world
-	look = Vector3(world.players[0].pos.x, 0, world.players[0].pos.y)
+	_enter()
+
+
+func _new_bot() -> Bot:
+	if not dev.has("bot"):
+		return null
+	var new := Bot.new()
+	new.home += Vector2(4.5, -3) * me  # friends stand apart
+	return new
+
+
+func _enter() -> void:
+	var at := _seen_one().pos
+	look = Vector3(at.x, 0, at.y)
 	_screen("")
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+
+
+# --- friends ---
+
+func _server() -> String:
+	return dev.server.uri_decode() if dev.has("server") else (Relay.LOCAL if Page.is_local() else Relay.SERVER)
+
+
+func _join(code: String) -> void:
+	_title()
+	_screen("join")
+	hud.typed = code
+	hud.trouble = false
+	hud.line = ""
+	if code.length() == 4:
+		mirror = Mirror.new()
+		relay = Relay.new(_server(), code)
+		Page.keep_running()
+
+
+func _hang_up() -> void:
+	if relay:
+		relay.close()
+	relay = null
+	RenderingServer.render_loop_enabled = true
+	host = null
+	mirror = null
+	me = 0
+
+
+## Reads what came over the line and says how it is doing.
+func _talk(dt: float) -> void:
+	if not relay:
+		return
+	relay.poll(dt)
+	if mirror:
+		mirror.now += dt
+	var inbox := relay.inbox
+	relay.inbox = []
+	for one in inbox:
+		var key: String = one[1]
+		match one[0]:
+			"room": Page.run("window.anezRoom = '%s'" % relay.code)
+			"joined": mirror.hello()
+			"guest": host.arrive(key)
+			"left": host.leave(key)
+			"lost":
+				for other: String in host.guests.keys():
+					host.leave(other)
+			"text":
+				if host:
+					host.take(key, one[2] as String)
+				elif mirror:
+					mirror.take(one[2] as String)
+			"gone":
+				_line_gone(one[2] as String)
+				return
+	if host:
+		if host.again:
+			host.again = false
+			_start()
+		for key in host.kick:
+			relay.kick(key)
+		host.kick = []
+	elif mirror.refused:
+		_line_gone(mirror.refused)
+	elif hud.screen == "join":
+		hud.line = "KNOCKING..." if relay.waited < 4.0 else "WAKING THE SERVER...  THIS CAN TAKE A MINUTE"
+		if mirror.ready():
+			_drop_in()
+
+
+func _send() -> void:
+	if host:
+		host.send(relay.free_line())
+		for one in host.out:
+			relay.send(one[0] as String, one[1] as String)
+		host.out = []
+	elif mirror:
+		mirror.send()
+		for text in mirror.out:
+			relay.send("", text)
+		mirror.out = []
+
+
+## The first picture of the host's world is here.
+func _drop_in() -> void:
+	world = mirror.world
+	me = mirror.me
+	hud.world = world
+	bot = _new_bot()
+	order = Order.new()
+	effects.clear()
+	day = 1.0 if world.phase == World.DAY else 0.0
+	sound.start_loops()
+	_enter()
+	if world.phase >= World.WON:
+		_screen("end")
+	else:
+		hud.news("YOU ARE %s" % Team.called(me), "STAY CLOSE. HOLD E TO GET A FRIEND BACK UP.")
+
+
+## No line any more: a guest who was playing goes on alone in the copy of the world, others hear why.
+func _line_gone(reason: String) -> void:
+	if mirror and mirror.ready() and hud.screen != "join":
+		world = mirror.carry_on()
+		var id := me
+		_hang_up()
+		me = id
+		_show_events()
+		hud.news(reason, "YOU ARE ON YOUR OWN" if world.phase < World.WON else "")
+		return
+	var code := hud.typed
+	_title()
+	_screen("join")
+	hud.typed = code
+	hud.line = reason
+	hud.trouble = true
+
+
+func _shared() -> bool:
+	return mirror != null or (host != null and host.friends() > 0)
+
+
+## Whom the picture follows: me, or a friend once I have bled out.
+func _seen_one() -> Fighter:
+	var mine := world.player(me)
+	if mine and mine.alive:
+		return mine
+	for p in world.players:
+		if p.standing():
+			return p
+	return mine if mine else world.players[0]
 
 
 func _screen(what: String) -> void:
@@ -122,21 +297,15 @@ func _screen(what: String) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-		if hud and hud.screen == "" and not dev.has("bot"):
+		if hud and hud.screen == "" and not dev.has("bot") and not host and not mirror:
 			_screen("pause")
 
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
-		if hud.screen == "title":
-			if sound.ready_:
-				sound.start_loops()
-				_start()
-		elif hud.screen == "pause":
-			_screen("")
-		elif hud.screen == "end":
-			if hud.age > 1.0:
-				_start()
+		sound.start_loops()
+		if hud.screen != "":
+			_press(hud.hit(hud.get_local_mouse_position()))
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			taps.fire = true
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
@@ -144,7 +313,14 @@ func _input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			turn = 1 - turn
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if hud.screen == "join":
+			_type(event as InputEventKey)
+			return
 		match event.physical_keycode:
+			KEY_C:
+				if host and relay.code:
+					DisplayServer.clipboard_set(Page.invite(relay.code))
+					team.copied = 2.0
 			KEY_SPACE:
 				if world.phase != World.DAY:  # by day a shove takes a barricade back, that needs the mouse
 					taps.shove = true
@@ -155,13 +331,47 @@ func _input(event: InputEvent) -> void:
 			KEY_M: sound.mute(not sound.muted)
 			KEY_F3: show_numbers = not show_numbers
 			KEY_ESCAPE, KEY_P:
-				if hud.screen == "":
-					_screen("pause")
+				if hud.screen in ["", "pause"]:
+					_screen("pause" if hud.screen == "" else "")
+
+
+## A button on one of the screens.
+func _press(what: String) -> void:
+	match what:
+		"alone", "friends":
+			if sound.ready_:
+				_start(what == "friends")
+		"join": _join("")
+		"title": _title()
+		"on": _screen("")
+		"again":
+			if mirror:
+				relay.send("", JSON.stringify({"again": true}))
+			else:
+				_start()
+
+
+func _type(event: InputEventKey) -> void:
+	if event.physical_keycode == KEY_ESCAPE:
+		_title()
+	elif event.physical_keycode == KEY_BACKSPACE:
+		_join(hud.typed.left(-1))
+	elif event.physical_keycode == KEY_ENTER:
+		_join(hud.typed)
+	elif event.unicode and not event.ctrl_pressed and not event.meta_pressed and hud.typed.length() < 4:
+		var code := Page.code_in(hud.typed + char(event.unicode))
+		if code != hud.typed:
+			_join(code)
 
 
 ## What the player's hands are doing now.
 func _hands() -> Order:
 	var o := Order.new()
+	o.aim = order.aim
+	o.turn = turn
+	if hud.screen != "":
+		taps.clear()
+		return o
 	var key := func(k: Key) -> float: return 1.0 if Input.is_physical_key_pressed(k) else 0.0
 	o.move = Vector2(
 		maxf(key.call(KEY_D), key.call(KEY_RIGHT)) - maxf(key.call(KEY_A), key.call(KEY_LEFT)),
@@ -175,7 +385,6 @@ func _hands() -> Order:
 	o.throw = taps.has("throw")
 	o.ready = taps.has("ready")
 	o.use = Input.is_physical_key_pressed(KEY_E)
-	o.turn = turn
 	taps.clear()
 	return o
 
@@ -193,58 +402,145 @@ func _process(dt: float) -> void:
 	var began := Time.get_ticks_usec()
 	hud.loading = not sound.prepare()
 	clock += dt
-	if hud.screen != "pause":
-		freeze -= dt
-		if freeze <= 0.0:
-			behind += minf(dt, 0.12)
-		var steps := 0
-		while behind >= World.STEP:
-			behind -= World.STEP
-			steps += 1
-			if steps > MOST_STEPS:
-				behind = 0.0
-				break
-			_step()
+	if hud.screen == "join":
+		var text := Page.code_in(Page.pasted())
+		if text.length() == 4:
+			_join(text)
+	if relay and clock > _look_at:
+		_look_at = clock + 0.4
+		RenderingServer.render_loop_enabled = not Page.hidden()  # the game goes on, but nobody sees it
+	_talk(dt)
+	var halted := hud.screen == "pause" and not _shared()
+	if not halted:
+		_run(dt)
+	var stepped := Time.get_ticks_usec() - began
+	if relay:
+		_send()
 	_paint_sky(dt)
 	_camera(dt)
 	var part := clampf(behind / World.STEP, 0.0, 1.0)
 	crowd.draw(world, part)
-	effects.draw(dt if hud.screen != "pause" and freeze <= 0.0 else 0.0, world, lamps, 1.0 - day)
+	effects.draw(dt if not halted and freeze <= 0.0 else 0.0, world, lamps, 1.0 - day)
 	props.draw(dt, world)
 	var building := world.phase == World.DAY and hud.screen == "" and not bot
 	props.ghost(world, _mouse(0.0), turn, building or clock < 0.5)
+	_tell_texts(part)
 	_hints()
 	_loops(dt)
-	if show_numbers or dev.has("numbers"):
-		hud.overlay = "%d FPS   STEP %.2f MS   FRAME %.2f MS   %d ALIVE" % [Engine.get_frames_per_second(), step_ms, frame_ms, world.horde.count]
-	else:
-		hud.overlay = ""
-	frame_ms = lerpf(frame_ms, (Time.get_ticks_usec() - began) / 1000.0, 0.05)
+	hud.overlay = _numbers() if show_numbers or dev.has("numbers") else ""
+	draw_ms = lerpf(draw_ms, (Time.get_ticks_usec() - began - stepped) / 1000.0, 0.05)
+
+
+func _numbers() -> String:
+	var draws := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	var text := "%d FPS   STEP %.2f MS   DRAW %.2f MS   %d ALIVE   %d DRAWS" % [Engine.get_frames_per_second(), step_ms, draw_ms, world.horde.count, draws]
+	if host or mirror:
+		if clock > _count_until:
+			var bytes := host.bytes if host else mirror.bytes
+			_rate = (bytes - _counted) / 1000.0 / 2.0
+			_counted = bytes
+			_count_until = clock + 2.0
+		text += "   %.1f KB/S" % _rate
+	return text
+
+
+## Steps the world as far as the time has come. A hit-stop halts the world when alone; with friends only the
+## picture stands still for a moment and catches up.
+func _run(dt: float) -> void:
+	freeze -= dt
+	var playing := mirror != null and mirror.ready() and world == mirror.world
+	if _shared():
+		freeze = minf(freeze, 0.05)
+	if freeze <= 0.0 or _shared():
+		behind += minf(dt, 0.25 if playing else 0.12) * (mirror.pace() if playing else 1.0)
+	if freeze > 0.0:
+		return
+	var most := MOST_TICKS if playing else MOST_STEPS
+	var steps := 0
+	while behind >= World.STEP:
+		behind -= World.STEP
+		steps += 1
+		if steps > most:
+			behind = 0.0
+			break
+		_step()
 
 
 func _step() -> void:
 	var at := Time.get_ticks_usec()
-	var me := world.players[0]
-	order = bot.order(world, me) if bot else _hands()
-	world.step({me.id: order})
+	var mine := world.player(me)
+	order = bot.order(world, mine) if bot and mine else _hands()
+	if mirror and world == mirror.world:
+		mirror.tick(order)
+	else:
+		var orders := host.orders() if host else {}
+		orders[me] = order
+		if dev.has("crowd") and world.phase == World.NIGHT and hud.screen == "":
+			while world.horde.count < mini(int(dev.crowd as String), World.MOST):
+				world._add_body(randi() % 3, 1.0)
+		var unlucky := world.player(int(dev.get("down", "-1") as String))
+		if unlucky and world.phase == World.NIGHT and world.time > 6.0:
+			dev.erase("down")
+			world.hurt_player(unlucky, 500.0, Vector2.RIGHT)
+		world.step(orders)
+		if host:
+			host.stepped()
+	if dev.has("trace"):
+		_trace()
 	step_ms = lerpf(step_ms, (Time.get_ticks_usec() - at) / 1000.0, 0.05)
+	_show_events()
+
+
+func _show_events() -> void:
 	var events := world.events
 	world.events = []
 	if events.is_empty():
 		return
+	effects.me = me
 	effects.take(events, world)
 	freeze = maxf(freeze, effects.freeze)
 	effects.freeze = 0.0
 	props.take(events)
-	if hud.screen != "title":
-		sound.take(events, me.pos)
-		for e in events:
-			_news(e)
+	if hud.screen in ["title", "join"]:
+		return
+	sound.take(events, _seen_one().pos, me)
+	for e in events:
+		if e.get("who", me) == me:
+			_mine(e)
+		_news(e)
+
+
+## Every 15th step: where the bodies are, for test/friends.mjs to compare the host's with the guest's.
+func _trace() -> void:
+	var step := host.step if host else (mirror.shown if mirror else 0)
+	if step % 15 or step == 0:
+		return
+	var places := {}
+	for i in world.horde.count:
+		places[str(world.horde.uid[i])] = [snappedf(world.horde.x[i], 0.01), snappedf(world.horde.z[i], 0.01)]
+	var people := {}
+	for p in world.players:
+		people[str(p.id)] = [snappedf(p.pos.x, 0.01), snappedf(p.pos.y, 0.01)]
+	Page.run("(window.anezTrace ??= {})[%d] = %s" % [step, JSON.stringify({"bodies": places, "people": people})])
+
+
+## Hints I have understood, and what I feel.
+func _mine(e: Dictionary) -> void:
+	match e.what:
+		"hurt": hud.hurt = 1.0
+		"crate": tips.crate = true
+		"shot": tips.shoot = true
+		"shove": tips.shove = true
+		"throw": tips.throw = true
 
 
 func _news(e: Dictionary) -> void:
 	match e.what:
 		"day":
+			if hud.screen == "end":  # the host has started the next run
+				effects.clear()
+				day = 1.0
+				_enter()
 			if world.night == 1:
 				hud.news("DAY 1", "THE CHEVRONS SHOW WHERE THEY WILL COME FROM. BUILD IN THEIR WAY.")
 			else:
@@ -260,13 +556,21 @@ func _news(e: Dictionary) -> void:
 		"boomed":
 			if e.kills >= 6:
 				hud.news("%d AT ONCE" % e.kills)
-		"hurt": hud.hurt = 1.0
 		"built": tips.build = true
-		"crate": tips.crate = true
-		"shot": tips.shoot = true
-		"shove": tips.shove = true
-		"throw": tips.throw = true
 		"boom": tips.barrel = true
+		"joined":
+			if e.who != me:
+				hud.news("%s JOINED" % Team.called(e.who as int))
+		"left": hud.news("%s LEFT" % Team.called(e.who as int))
+		"down":
+			if e.who != me:
+				hud.news("%s IS DOWN" % Team.called(e.who as int), "GET THERE AND HOLD E")
+		"up":
+			if e.by < 4 and e.by >= 0:
+				hud.news("BACK ON YOUR FEET" if e.who == me else "%s IS BACK UP" % Team.called(e.who as int))
+		"died":
+			if e.who != me:
+				hud.news("%s BLED OUT" % Team.called(e.who as int), "BACK AT DAWN, IF YOU HOLD")
 		"won", "lost":
 			var held := world.night if world.phase == World.WON or world.bus_in > 0.0 else world.night - 1
 			if e.what == "won" or held > int(best.nights) or (held == int(best.nights) and world.all_killed > int(best.kills)):
@@ -274,6 +578,19 @@ func _news(e: Dictionary) -> void:
 				hud.best = best
 				_save()
 			_screen("end")
+
+
+func _tell_texts(part: float) -> void:
+	hud.mine = _seen_one()
+	hud.me = me
+	hud.shared = _shared()
+	team.world = world
+	team.me = me
+	team.part = part
+	team.code = relay.code if host and relay.code else ""
+	team.status = ""
+	if host and not relay.code:
+		team.status = "OPENING A ROOM..." if relay.waited < 4.0 else "WAKING THE SERVER...  PLAY ON, FRIENDS CAN JOIN IN A MOMENT"
 
 
 ## Short notes next to what they are about, until the player has done it once.
@@ -286,35 +603,38 @@ func _hints() -> void:
 		for g: int in world.gates():
 			var gate := Block.GATES[g].get_center()
 			hud.arrows.append(camera.unproject_position(Vector3(gate.x, 0, gate.y)))
-	var me := world.players[0]
+	var mine := world.player(me)
+	if not mine or not mine.standing():
+		return
 	var over := func(p: Vector2, high: float) -> Vector2: return camera.unproject_position(Vector3(p.x, high, p.y))
 	if world.phase == World.DAY:
 		if not tips.has("build"):
 			hud.hints.append(["LEFT CLICK: BUILD   R: TURN   RIGHT CLICK: TAKE BACK", get_viewport().get_mouse_position() + Vector2(0, 74)])
-		elif me.pos.distance_to(Block.BELL) < 2.2 or world.night == 1:
-			hud.hints.append(["HOLD E AT THE BELL OR PRESS ENTER: START THE NIGHT", over.call(Block.BELL, 2.6), me.using])
+		elif not mine.ready and (mine.pos.distance_to(Block.BELL) < 2.2 or world.night == 1):
+			hud.hints.append(["HOLD E AT THE BELL OR PRESS ENTER: %s" % ("READY FOR THE NIGHT" if world.players.size() > 1 else "START THE NIGHT"), over.call(Block.BELL, 2.6), mine.using])
 		if not tips.has("crate"):
 			for c in world.crates:
-				if me.pos.distance_to(c[0]) < 9.0:
+				if mine.pos.distance_to(c[0]) < 9.0:
 					hud.hints.append(["WALK OVER IT", over.call(c[0], 1.4)])
 					break
 	elif world.phase == World.NIGHT:
-		var close := world.horde.count > 0 and me.crowding > 1
+		var close := world.horde.count > 0 and mine.crowding > 1
 		if not tips.has("shoot") and world.horde.count > 0:
-			hud.hints.append(["LEFT CLICK: SHOOT", over.call(me.pos + Vector2(0, 3.4), 0.0)])
+			hud.hints.append(["LEFT CLICK: SHOOT", over.call(mine.pos + Vector2(0, 3.4), 0.0)])
 		elif not tips.has("shove") and (close or world.time > 24.0):
-			hud.hints.append(["RIGHT CLICK OR SPACE: SHOVE THEM BACK", over.call(me.pos + Vector2(0, 3.4), 0.0)])
+			hud.hints.append(["RIGHT CLICK OR SPACE: SHOVE THEM BACK", over.call(mine.pos + Vector2(0, 3.4), 0.0)])
 		elif not tips.has("throw") and world.time > 30.0:
-			hud.hints.append(["Q: THROW A FIRECRACKER, THEY FOLLOW THE NOISE", over.call(me.pos + Vector2(0, 3.4), 0.0)])
+			hud.hints.append(["Q: THROW A FIRECRACKER, THEY FOLLOW THE NOISE", over.call(mine.pos + Vector2(0, 3.4), 0.0)])
 		elif not tips.has("barrel"):
 			for b in world.barrels:
-				if b.distance_to(me.pos) < 9.0 and world.horde.crowd[Block.cell_of(b + Vector2(1, 0))] > 0:
+				if b.distance_to(mine.pos) < 9.0 and world.horde.crowd[Block.cell_of(b + Vector2(1, 0))] > 0:
 					hud.hints.append(["SHOOT IT", over.call(b, 1.6)])
 					break
-		if not world.power and (not tips.has("power") or me.pos.distance_to(Block.GENERATOR) < 2.8):
-			hud.hints.append(["HOLD E", over.call(Block.GENERATOR, 2.0), me.using / World.RESTART])
+		if not world.power and (not tips.has("power") or mine.pos.distance_to(Block.GENERATOR) < 2.8):
+			hud.hints.append(["HOLD E", over.call(Block.GENERATOR, 2.0), mine.using / World.RESTART])
 	elif world.phase == World.BUS:
-		hud.hints.append(["THE BUS: GET IN", over.call(Block.BUS, 2.5)])
+		var text := "THE BUS: GET IN" if world.bus_wait <= 0.0 else "THE BUS LEAVES IN %d" % ceili(World.BUS_WAIT - world.bus_wait)
+		hud.hints.append([text, over.call(Block.BUS, 2.5)])
 
 
 # --- light and camera ---
@@ -335,15 +655,15 @@ func _paint_sky(dt: float) -> void:
 	var ambient := Color(0.20, 0.23, 0.58).lerp(Color(1.75, 1.90, 2.02), day * day) + Color(0.55, 0.20, 0.16) * low
 	var sun := Color(0, 0, 0).lerp(Color(1.15, 1.10, 0.95), day) + Color(1.5, 0.62, 0.22) * low
 	var fog := Color(0.008, 0.009, 0.030).lerp(Color(0.42, 0.47, 0.50), day * day) + Color(0.09, 0.03, 0.03) * low
-	var me := world.players[0]
+	var mine := _seen_one()
 	var v := func(c: Color) -> Vector4: return Vector4(c.r, c.g, c.b, 0)
-	var at := me.before.lerp(me.pos, clampf(behind / World.STEP, 0, 1))
+	var at := mine.seen(clampf(behind / World.STEP, 0, 1))
 	var values := {
 		"clock": clock, "ambient": v.call(ambient), "sun": v.call(sun), "fog": v.call(fog),
 		"night": clampf(night * 1.6 - 0.3, 0.0, 1.0), "lamp_power": shown * clampf(night * 1.5 - 0.15, 0.0, 1.0),
 		"flash": effects.flash, "boom": effects.boom,
-		"torch": Vector4(at.x, 1.2, at.y, (0.45 if me.alive else 0.0) * night * (1.0 + 1.6 * (1.0 - lamps))),
-		"torch_way": Vector4(me.aim.x, -0.07, me.aim.y, 0), "hero": Vector4(at.x, 0, at.y, 0),
+		"torch": Vector4(at.x, 1.2, at.y, (0.45 if mine.alive else 0.0) * night * (1.0 + 1.6 * (1.0 - lamps))),
+		"torch_way": Vector4(mine.aim.x, -0.07, mine.aim.y, 0), "hero": Vector4(at.x, 0, at.y, 0),
 		"bus": Vector4(Block.BUS.x, 0, Effects.bus_at(world).z - 3.8, 1.3 * float(world.bus_in > 0.0)),
 	}
 	for k: String in values:
@@ -352,12 +672,12 @@ func _paint_sky(dt: float) -> void:
 
 
 func _camera(dt: float) -> void:
-	var me := world.players[0]
-	var goal := Vector3(me.pos.x, 0, me.pos.y)
-	if hud.screen == "title":
+	var mine := _seen_one()
+	var goal := Vector3(mine.pos.x + mine.off.x, 0, mine.pos.y + mine.off.y)
+	if hud.screen in ["title", "join"]:
 		goal = Vector3(24.0 + sin(clock * 0.1) * 3.0, 0, 25)
 	else:
-		var lead := _mouse(0.0) - me.pos if not bot else me.aim * 5.0
+		var lead := _mouse(0.0) - mine.pos if not bot else mine.aim * 5.0
 		lead = lead.limit_length(12.0) * 0.24
 		goal += Vector3(lead.x, 0, lead.y)
 	goal.x = clampf(goal.x, 13.0, Block.W - 13.0)
@@ -370,17 +690,17 @@ func _camera(dt: float) -> void:
 
 
 func _loops(dt: float) -> void:
-	if hud.screen == "title" or not sound.ready_:
+	if hud.screen in ["title", "join"] or not sound.ready_:
 		return
 	var h := world.horde
-	var me := world.players[0]
+	var mine := _seen_one()
 	var near := 0.0
 	for i in range(0, h.count, 3):
-		near += 3.0 / (4.0 + me.pos.distance_squared_to(Vector2(h.x[i], h.z[i])) * 0.12)
+		near += 3.0 / (4.0 + mine.pos.distance_squared_to(Vector2(h.x[i], h.z[i])) * 0.12)
 	var quiet := 0.25 if hud.screen == "pause" else 1.0
 	sound.loop("rain", 0.16 * quiet)
 	sound.loop("horde", clampf(near * 0.020, 0.0, 0.75) * quiet)
-	var hum := clampf(1.0 - me.pos.distance_to(Block.GENERATOR) / 16.0, 0.0, 1.0) * lamps * 0.16
+	var hum := clampf(1.0 - mine.pos.distance_to(Block.GENERATOR) / 16.0, 0.0, 1.0) * lamps * 0.16
 	sound.loop("hum", hum * quiet, 0.8 + 0.2 * lamps - 0.12 * randf() * float(world.generator < 40.0))
 	groan -= dt
 	if groan < 0.0 and h.count > 0:

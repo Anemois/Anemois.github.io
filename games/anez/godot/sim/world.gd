@@ -10,11 +10,15 @@ const NIGHTS := 3
 const DAY_TIME := 45.0
 const NIGHT_TIME := 92.0
 const DAWN_TIME := 8.0
-const MOST := 250  # bodies alive at once
+const MOST := 330  # bodies alive at once
 const SURGES := 4
 const SURGE_TIME := 9.0
 const SURGE_EVERY := 19.0
 const COUNTS: Array[int] = [120, 220, 350]
+# how much of a night comes in each surge
+const SHARES: Array[Array] = [[0.25, 0.25, 0.25, 0.25], [0.25, 0.25, 0.25, 0.25], [0.21, 0.23, 0.25, 0.31]]
+const SHARES_TOGETHER: Array[Array] = [[0.20, 0.22, 0.26, 0.32], [0.17, 0.20, 0.25, 0.38], [0.12, 0.14, 0.18, 0.56]]
+const MORE := 0.6  # this much of COUNTS again for each further player
 const GATES: Array[Array] = [[0], [1, 2], [0, 1, 2]]
 
 const BOARDS_HEALTH := 260.0
@@ -24,6 +28,12 @@ const PELLETS := 10
 const RANGE := 13.0
 const LURE_TIME := 5.5
 const LURE_FLIGHT := 0.6
+
+const BLEED := 28.0  # seconds a friend has to get you up
+const REVIVE := 2.6
+const BUS_WAIT := 15.0  # the bus leaves this long after the first one got in, whoever dawdles
+
+enum {SHOT = 1, SHOVED = 2, EMPTY = 4, SHELL = 8}  # what the hands did, see move_player
 
 
 class Boards:
@@ -64,6 +74,9 @@ var events: Array[Dictionary] = []
 var routes: Array[PackedVector2Array] = []  # by day: the ways tonight's horde will take
 var routes_new := false
 var immortal := false  # behind the title
+var waiting := false  # hosted and nobody has joined yet: the first day stands still
+var bus_wait := 0.0
+var mirror := false  # a guest's copy: what bodies suffer is only shown, the host decides
 var random := RandomNumberGenerator.new()
 
 var _made := 0
@@ -83,6 +96,63 @@ func _init(how_many := 1, luck := 0) -> void:
 	_begin_day()
 
 
+# --- who is here ---
+
+func player(id: int) -> Fighter:
+	for p in players:
+		if p.id == id:
+			return p
+	return null
+
+
+func standing() -> Array[Fighter]:
+	return players.filter(func(p: Fighter) -> bool: return p.standing())
+
+
+func add_player(id: int) -> Fighter:
+	var p := Fighter.new()
+	p.id = id
+	_arrive(p)
+	total += _share_left()
+	players.append(p)
+	waiting = false
+	events.append({"what": "joined", "who": id})
+	return p
+
+
+func remove_player(id: int) -> void:
+	var p := player(id)
+	if p:
+		players.erase(p)
+		total = maxi(spawned, total - _share_left())
+		events.append({"what": "left", "who": id})
+
+
+## The bodies one player more or less means for the rest of this night.
+func _share_left() -> int:
+	var part := 1.0 if phase == DAY else (clampf(1.0 - time / (SURGES * SURGE_EVERY), 0.0, 1.0) if phase == NIGHT else 0.0)
+	return roundi(COUNTS[night - 1] * MORE * part)
+
+
+## Next to the generator, where the fewest bodies are.
+func _arrive(p: Fighter) -> void:
+	var best := -INF
+	for k in 16:
+		var at := Block.GENERATOR + Vector2.from_angle(k * TAU / 16.0) * 3.0
+		if not _free(at):
+			continue
+		var room := 6.0
+		for i in horde.count:
+			room = minf(room, at.distance_to(Vector2(horde.x[i], horde.z[i])))
+		for other in players:
+			room = minf(room, at.distance_to(other.pos) * 2.0)
+		if room > best:
+			best = room
+			p.pos = at
+	p.before = p.pos
+	p.velocity = Vector2.ZERO
+
+
 func gates() -> Array:
 	return GATES[mini(night, NIGHTS) - 1]
 
@@ -91,12 +161,19 @@ func left() -> int:
 	return total - spawned + horde.count
 
 
+## An order per player id, or a list of them: a guest's may arrive in bunches, and nobody moves without one.
+## Whoever is not in there at all goes on as before.
 func step(orders: Dictionary) -> void:
-	time += STEP
+	if not (waiting and phase == DAY):
+		time += STEP
 	for p in players:
 		p.before = p.pos
-		if p.alive and phase < WON:
-			_player(p, orders.get(p.id, p.last) as Order)
+		var mine: Variant = orders.get(p.id, p.last)
+		for order: Order in (mine if mine is Array else [mine]):
+			if p.alive and phase < WON:
+				_player(p, order)
+	_fallen()
+	_everyone_ready()
 	_lures()
 	_fuses()
 	if phase != DAY:
@@ -117,7 +194,7 @@ func step(orders: Dictionary) -> void:
 			for i in horde.count:
 				if random.randf() < 0.022:
 					horde.health[i] = -1.0
-					events.append({"what": "burn", "at": Vector2(horde.x[i], horde.z[i])})
+					events.append({"what": "burn", "at": Vector2(horde.x[i], horde.z[i]), "uid": horde.uid[i]})
 			if time > DAWN_TIME:
 				if night >= NIGHTS:
 					phase = BUS
@@ -130,15 +207,11 @@ func step(orders: Dictionary) -> void:
 			bus_in = minf(1.0, time / 4.0)
 			if horde.count < 45 and random.randf() < 0.12:
 				_add_body([0, 2, 3][random.randi() % 3] as int, 0.2)
-			for p in players:
-				if p.alive and bus_in >= 1.0 and p.pos.distance_to(Block.BUS) < 3.4:
-					phase = WON
-					time = 0.0
-					events.append({"what": "won"})
+			_board()
 		WON:
 			# the bus drives off with everybody in it
 			bus_in = clampf(1.0 - (time - 0.8) / 4.0, 0.001, 1.0)
-	if phase < WON and players.all(func(p: Fighter) -> bool: return not p.alive):
+	if phase < WON and standing().is_empty():
 		phase = LOST
 		time = 0.0
 		events.append({"what": "lost"})
@@ -149,13 +222,15 @@ func step(orders: Dictionary) -> void:
 func _begin_day() -> void:
 	phase = DAY
 	time = 0.0
-	total = COUNTS[night - 1]
+	total = roundi(COUNTS[night - 1] * (1.0 + MORE * maxi(0, players.size() - 1)))
 	spawned = 0
 	killed = 0
 	horde = Horde.new()
 	planks += 3 if night > 1 else 0
 	for p in players:
 		p.crackers = 2
+		p.ready = false
+		p.downs = 0
 		if night > 1:
 			p.health = minf(Fighter.HEALTH, p.health + 50.0)
 			p.reserve += 40
@@ -175,6 +250,7 @@ func _begin_day() -> void:
 
 func _begin_night() -> void:
 	phase = NIGHT
+	waiting = false
 	time = 0.0
 	_surge = 0
 	_owed = 0.0
@@ -186,6 +262,32 @@ func _begin_dawn() -> void:
 	phase = DAWN
 	time = 0.0
 	events.append({"what": "dawn"})
+	for p in players:
+		if not p.standing():
+			if not p.alive:
+				_arrive(p)
+			_get_up(p, 60.0)
+
+
+## Everybody still on their feet has to agree.
+func _everyone_ready() -> void:
+	if phase == DAY and not players.is_empty() and standing().all(func(p: Fighter) -> bool: return p.ready):
+		_begin_night()
+
+
+func _board() -> void:
+	var up := standing()
+	var inside := up.filter(func(p: Fighter) -> bool: return p.pos.distance_to(Block.BUS) < 3.4)
+	if bus_in < 1.0 or inside.is_empty():
+		return
+	bus_wait += STEP
+	var helpless := players.any(func(p: Fighter) -> bool: return p.down)
+	if (inside.size() == up.size() and not helpless) or bus_wait > BUS_WAIT:
+		for p in players:
+			p.out = p in inside
+		phase = WON
+		time = 0.0
+		events.append({"what": "won"})
 
 
 ## A surge is coming in right now (between them the street gets a breather).
@@ -201,7 +303,8 @@ func _spawn() -> void:
 	if surge > _surge:
 		_surge = surge
 		events.append({"what": "surge", "number": surge})
-	_owed += total / (SURGES * SURGE_TIME) * STEP
+	var shares: Array = (SHARES if players.size() < 2 else SHARES_TOGETHER)[mini(night, NIGHTS) - 1]
+	_owed += total * (shares[mini(surge, SURGES - 1)] as float) / SURGE_TIME * STEP
 	while _owed >= 1.0 and spawned < total and horde.count < MOST:
 		_owed -= 1.0
 		var open := gates()
@@ -241,7 +344,7 @@ func _targets() -> PackedInt32Array:
 			late = 160
 	for p in players:
 		if p.alive:
-			out.append_array([Block.cell_of(p.pos), late])
+			out.append_array([Block.cell_of(p.pos), late + (150 if p.down else 0)])
 	if power and phase == NIGHT:
 		# the ground around it, since the machine itself is solid
 		for z in 4:
@@ -277,50 +380,97 @@ func lure_near(at: Vector2) -> bool:
 # --- players ---
 
 func _player(p: Fighter, order: Order) -> void:
-	p.gun_wait -= STEP
-	p.shove_wait -= STEP
-	var aim := order.aim - p.pos
-	if aim.length_squared() > 0.04:
-		p.aim = aim.normalized()
-
-	p.crowding = 0
-	for i in horde.count:
-		var dx := horde.x[i] - p.pos.x
-		var dz := horde.z[i] - p.pos.y
-		if dx * dx + dz * dz < 0.8:
-			p.crowding += 1
-	var pace := Fighter.SPEED * maxf(0.4, 1.0 - 0.13 * p.crowding)
-	if grid[Block.cell_of(p.pos)] == Block.BOARDS:
-		pace *= 0.45
-	p.velocity = p.velocity.lerp(order.move.limit_length(1.0) * pace, 0.35)
-	_walk(p, p.velocity * STEP)
-
-	var shoot := order.fire and not p.last.fire
-	if phase == DAY:
-		if shoot:
-			place(order.aim, order.turn, p)
-		if order.shove and not p.last.shove:
-			take_back(order.aim)
-		if order.ready and not p.last.ready:
-			_begin_night()
-	else:
-		if order.fire and p.gun_wait <= 0.0:
-			if p.shells > 0:
-				_shoot(p)
-			elif shoot:
-				events.append({"what": "empty", "at": p.pos})
-		if order.shove and p.shove_wait <= 0.0:
-			_shove(p)
-		if order.throw and not p.last.throw and p.crackers > 0:
+	p.crowding = crowding(p.pos)
+	var did := move_player(p, order)
+	show_hands(p, did)
+	if p.standing():
+		if phase == DAY:
+			if order.fire and not p.last.fire:
+				place(order.aim, order.turn, p)
+			if order.shove and not p.last.shove:
+				take_back(order.aim)
+			if order.ready and not p.last.ready:
+				p.ready = players.size() == 1 or not p.ready
+				events.append({"what": "ready", "who": p.id, "on": p.ready})
+		elif order.throw and not p.last.throw and p.crackers > 0:
 			p.crackers -= 1
 			var l := Lure.new()
 			l.from = p.pos
 			l.at = _landing(p.pos, order.aim)
 			lures.append(l)
-			events.append({"what": "throw", "at": p.pos, "to": l.at})
+			events.append({"what": "throw", "who": p.id, "at": p.pos, "to": l.at})
+		_use(p, order)
+		_pick_up(p)
+	p.last = order
 
-	_reload(p, order)
-	_use(p, order)
+
+## Bodies touching someone there.
+func crowding(at: Vector2) -> int:
+	var n := 0
+	for i in horde.count:
+		var dx := horde.x[i] - at.x
+		var dz := horde.z[i] - at.y
+		if dx * dx + dz * dz < 0.8:
+			n += 1
+	return n
+
+
+## All that only depends on a player's own orders and the street: walking, the magazine, the waits. A guest
+## works this out ahead of the host and gets the same. Returns what the hands did.
+func move_player(p: Fighter, order: Order) -> int:
+	p.gun_wait -= STEP
+	p.shove_wait -= STEP
+	p.safe -= STEP
+	var aim := order.aim - p.pos
+	if aim.length_squared() > 0.04:
+		p.aim = aim.normalized()
+	var pace := Fighter.SPEED * maxf(0.4, 1.0 - 0.13 * p.crowding)
+	if p.down:
+		pace = Fighter.CRAWL
+	if grid[Block.cell_of(p.pos)] == Block.BOARDS:
+		pace *= 0.45
+	p.velocity = p.velocity.lerp(order.move.limit_length(1.0) * pace, 0.35)
+	_walk(p, p.velocity * STEP)
+	if p.down:
+		return 0
+
+	var did := 0
+	if phase != DAY:
+		if order.fire and p.gun_wait <= 0.0:
+			if p.shells > 0:
+				did |= SHOT
+				p.shells -= 1
+				p.gun_wait = 0.65
+				p.velocity -= p.aim * 2.2
+			elif not p.last.fire:
+				did |= EMPTY
+		if order.shove and p.shove_wait <= 0.0:
+			did |= SHOVED
+			p.shove_wait = 1.5
+	if p.gun_wait > 0.0 or p.shells >= Fighter.SHELLS or p.reserve <= 0:
+		p.reload_wait = 0.32
+	else:
+		p.reload_wait -= STEP
+		if p.reload_wait <= 0.0:
+			p.reload_wait = 0.30
+			p.shells += 1
+			p.reserve -= 1
+			did |= SHELL
+	return did
+
+
+func show_hands(p: Fighter, did: int) -> void:
+	if did & SHOT:
+		_shoot(p)
+	if did & EMPTY:
+		events.append({"what": "empty", "who": p.id, "at": p.pos})
+	if did & SHOVED:
+		_shove(p)
+	if did & SHELL:
+		events.append({"what": "shell", "who": p.id, "at": p.pos, "full": p.shells == Fighter.SHELLS})
+
+
+func _pick_up(p: Fighter) -> void:
 	for i in range(crates.size() - 1, -1, -1):
 		var at: Vector2 = crates[i][0]
 		if at.distance_squared_to(p.pos) < 1.4:
@@ -331,9 +481,8 @@ func _player(p: Fighter, order: Order) -> void:
 				p.reserve += 18
 			else:
 				p.health = minf(Fighter.HEALTH, p.health + 40.0)
-			events.append({"what": "crate", "at": at, "kind": what})
+			events.append({"what": "crate", "who": p.id, "at": at, "kind": what})
 			crates.remove_at(i)
-	p.last = order
 
 
 func _walk(p: Fighter, by: Vector2) -> void:
@@ -353,45 +502,105 @@ func _free(at: Vector2) -> bool:
 	return what == Block.OPEN or what == Block.BOARDS
 
 
-func _reload(p: Fighter, order: Order) -> void:
-	if p.gun_wait > 0.0 or p.shells >= Fighter.SHELLS or p.reserve <= 0:
-		p.reload_wait = 0.32
-		return
-	p.reload_wait -= STEP
-	if p.reload_wait <= 0.0:
-		p.reload_wait = 0.30
-		p.shells += 1
-		p.reserve -= 1
-		events.append({"what": "shell", "at": p.pos, "full": p.shells == Fighter.SHELLS})
-
-
+## Holding E: a friend on the ground comes first, then the generator, then the bell.
 func _use(p: Fighter, order: Order) -> void:
-	if not order.use:
+	var friend := fallen_near(p)
+	var task := ""
+	var need := 1.0
+	if order.use:
+		if friend:
+			task = "friend%d" % friend.id
+			need = REVIVE
+		elif not power and p.pos.distance_to(Block.GENERATOR) < 2.6:
+			task = "power"
+			need = RESTART
+		elif phase == DAY and not p.ready and p.pos.distance_to(Block.BELL) < 2.2:
+			task = "bell"
+	if task != p.task or task == "":
+		p.task = task
 		p.using = 0.0
 		return
-	if not power and p.pos.distance_to(Block.GENERATOR) < 2.6:
-		p.using += STEP
-		if p.using >= RESTART:
-			p.using = 0.0
-			power = true
-			generator = GENERATOR_HEALTH * 0.7
-			events.append({"what": "power", "on": true})
-	elif phase == DAY and p.pos.distance_to(Block.BELL) < 2.2:
-		p.using += STEP
-		if p.using >= 1.0:
-			p.using = 0.0
-			_begin_night()
+	p.using += STEP
+	if p.using < need:
+		return
+	p.using = 0.0
+	if friend:
+		_get_up(friend, 40.0, p)
+	elif task == "power":
+		power = true
+		generator = GENERATOR_HEALTH * 0.7
+		events.append({"what": "power", "on": true})
 	else:
-		p.using = 0.0
+		p.ready = true
+		events.append({"what": "ready", "who": p.id, "on": true})
+
+
+## The friend on the ground within reach.
+func fallen_near(p: Fighter) -> Fighter:
+	var near := 2.6
+	var out: Fighter = null
+	for other in players:
+		if other.down and other != p and other.pos.distance_to(p.pos) < near:
+			near = other.pos.distance_to(p.pos)
+			out = other
+	return out
+
+
+## Those on the ground bleed, except while somebody is getting them up.
+func _fallen() -> void:
+	for p in players:
+		p.saving = 0.0
+		if not p.down:
+			continue
+		for other in players:
+			if other.standing() and other.task == "friend%d" % p.id:
+				p.saving = maxf(p.saving, other.using / REVIVE)
+		if p.saving <= 0.0 and phase < WON:
+			p.bleed -= STEP
+		if p.bleed <= 0.0:
+			p.down = false
+			p.alive = false
+			events.append({"what": "died", "who": p.id, "at": p.pos})
+
+
+func _get_up(p: Fighter, health: float, by: Fighter = null) -> void:
+	p.alive = true
+	p.down = false
+	p.health = health
+	p.safe = 1.5
+	events.append({"what": "up", "who": p.id, "at": p.pos, "by": by.id if by else -1})
+	if not by:
+		return
+	# both get a moment of room
+	for i in horde.count:
+		var to := Vector2(horde.x[i], horde.z[i]) - p.pos
+		if to.length() < 3.2:
+			horde.push(i, to.normalized(), 11.0 - to.length() * 2.0, 0.9)
+
+
+static func bleed_time(downs: int) -> float:
+	return BLEED / (1.0 + 0.5 * maxi(0, downs - 1))
 
 
 func hurt_player(p: Fighter, much: float, way: Vector2) -> void:
-	if not p.alive or phase >= WON or immortal:
+	if not p.alive or phase >= WON or immortal or p.safe > 0.0:
+		return
+	events.append({"what": "hurt", "who": p.id, "at": p.pos, "way": way})
+	if p.down:
+		p.bleed -= much * 0.07
 		return
 	p.health -= much
-	events.append({"what": "hurt", "who": p.id, "at": p.pos, "way": way})
-	if p.health <= 0.0:
-		p.health = 0.0
+	if p.health > 0.0:
+		return
+	p.health = 0.0
+	p.using = 0.0
+	p.task = ""
+	if players.size() > 1:
+		p.down = true
+		p.downs += 1
+		p.bleed = bleed_time(p.downs)
+		events.append({"what": "down", "who": p.id, "at": p.pos})
+	else:
 		p.alive = false
 		events.append({"what": "fall", "who": p.id, "at": p.pos})
 
@@ -399,8 +608,6 @@ func hurt_player(p: Fighter, much: float, way: Vector2) -> void:
 # --- the gun and the kick ---
 
 func _shoot(p: Fighter) -> void:
-	p.shells -= 1
-	p.gun_wait = 0.65
 	var from := p.pos + p.aim * 0.5
 	var kills := 0
 	var ends := PackedVector2Array()
@@ -435,7 +642,7 @@ func _shoot(p: Fighter) -> void:
 				reach = r.x
 		for b in barrels:
 			var to := b - from
-			if to.dot(way) > 0.0 and to.length() < reach and absf(to.cross(way)) < 0.55 and not fuses.has(b):
+			if to.dot(way) > 0.0 and to.length() < reach and absf(to.cross(way)) < 0.55 and not fuses.has(b) and not mirror:
 				fuses[b] = 0.12
 		ends.append(from + way * reach)
 	for i in horde.count:
@@ -445,8 +652,16 @@ func _shoot(p: Fighter) -> void:
 			horde.push(i, to.normalized(), (5.0 + hurt[i] * 0.07) * close, 0.35)
 			if hurt_body(i, hurt[i], to.normalized(), 6.0 * close, p):
 				kills += 1
-	p.velocity -= p.aim * 2.2
 	events.append({"what": "shot", "who": p.id, "at": from, "way": p.aim, "ends": ends, "kills": kills})
+
+
+## The ends of a friend's shot, which are not sent: only for the eye.
+func spread(from: Vector2, way: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for n in PELLETS:
+		var one := way.rotated(((n + 0.5) / PELLETS - 0.5) * 0.36)
+		out.append(from + one * _ray(from, one, RANGE))
+	return out
 
 
 ## How far a pellet flies before a wall stops it.
@@ -463,11 +678,11 @@ func _ray(from: Vector2, way: Vector2, far: float) -> float:
 func hurt_body(i: int, much: float, way: Vector2, power_: float, by: Fighter = null) -> bool:
 	if horde.health[i] <= 0.0:
 		return false
-	horde.health[i] -= much
+	horde.health[i] -= 0.0 if mirror else much
 	horde.flash[i] = 1.0
 	var at := Vector2(horde.x[i], horde.z[i])
 	if horde.health[i] > 0.0:
-		events.append({"what": "hit", "at": at, "way": way})
+		events.append({"what": "hit", "at": at, "way": way, "by": by.id if by else -1})
 		return false
 	if by:
 		by.kills += 1
@@ -476,7 +691,6 @@ func hurt_body(i: int, much: float, way: Vector2, power_: float, by: Fighter = n
 
 
 func _shove(p: Fighter) -> void:
-	p.shove_wait = 1.5
 	var n := 0
 	for i in horde.count:
 		var to := Vector2(horde.x[i], horde.z[i]) - p.pos
@@ -575,7 +789,7 @@ func board_cells(at: Vector2, turn: int) -> PackedInt32Array:
 func place(at: Vector2, turn: int, p: Fighter) -> bool:
 	var cells := board_cells(at, turn)
 	if planks <= 0 or cells.is_empty():
-		events.append({"what": "no", "at": at})
+		events.append({"what": "no", "who": p.id, "at": at})
 		return false
 	planks -= 1
 	var b := Boards.new()

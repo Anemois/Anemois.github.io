@@ -1,0 +1,297 @@
+class_name Wire
+extends RefCounted
+## How the game is written into bytes and read back. The relay only takes text, so the bytes travel as base64;
+## a text that starts with "{" is JSON instead (hello, welcome, no, again).
+
+const VERSION := 1  # raise it whenever anything in here or in the rules changes
+
+enum {SPOT, ANGLE, SMALL, BIG, TENTH, FLAG}
+
+const FIELDS := {
+	"at": SPOT, "to": SPOT, "way": ANGLE, "who": SMALL, "by": SMALL, "kills": SMALL, "hits": SMALL, "kind": SMALL,
+	"number": SMALL, "turn": SMALL, "uid": BIG, "id": BIG, "power": TENTH, "on": FLAG, "full": FLAG,
+}
+
+const EVENTS: Array[Array] = [
+	["shot", "who", "at", "way", "kills"], ["empty", "who", "at"], ["shell", "who", "at", "full"],
+	["shove", "who", "at", "way", "hits"], ["throw", "who", "at", "to"], ["hit", "at", "way", "by"],
+	["kill", "at", "way", "power", "uid", "kind"], ["burn", "at", "uid"], ["boom", "at"], ["boomed", "at", "kills"],
+	["crack", "at", "id", "way"], ["broken", "at", "way", "turn"], ["built", "at"], ["taken", "at"], ["no", "who", "at"],
+	["clang", "at"], ["power", "on"], ["crate", "who", "at", "kind"], ["hurt", "who", "at", "way"], ["fall", "who", "at"],
+	["down", "who", "at"], ["up", "who", "at", "by"], ["died", "who", "at"], ["joined", "who"], ["left", "who"],
+	["ready", "who", "on"], ["surge", "number"], ["day"], ["night"], ["dawn"], ["bus"], ["won"], ["lost"],
+]
+
+const ORDER_SIZE := 7
+const BODY_SIZE := 6
+const ACROSS := 4095.0 / Block.W  # 12 bits: steps of 1.5 cm
+const DEEP := 4095.0 / Block.H
+
+
+## One moment of the host's world, as a guest gets it.
+class Snap:
+	var step := 0
+	var time := 0.0
+	var ack := 0  # the last of this guest's orders the host has used
+	var mine := PackedFloat32Array()  # exact: x, z, vx, vz, gun, reload, shove
+	var shells := 0
+	var reserve := 0
+	var crackers := 0
+	var events: Array[Dictionary] = []  # each with the "step" it belongs to
+	var players: Array[Dictionary] = []
+	var uids := PackedInt32Array()
+	var x := PackedFloat32Array()
+	var z := PackedFloat32Array()
+	var marks := PackedByteArray()  # kind, +4 just hurt, +8 stunned
+	var scene := PackedByteArray()  # empty when nothing in it changed
+
+
+# --- text ---
+
+static func to_text(bytes: PackedByteArray) -> String:
+	return Marshalls.raw_to_base64(bytes)
+
+
+## Empty when it is not base64: Marshalls would complain loudly.
+static func to_bytes(text: String) -> PackedByteArray:
+	if text.is_empty() or text.length() % 4 or not _base64().search(text):
+		return PackedByteArray()
+	return Marshalls.base64_to_raw(text)
+
+
+static var _pattern: RegEx
+
+static func _base64() -> RegEx:
+	if not _pattern:
+		_pattern = RegEx.create_from_string("^[A-Za-z0-9+/]+={0,2}$")
+	return _pattern
+
+
+static func to_json(text: String) -> Dictionary:
+	var json := JSON.new()
+	if text.begins_with("{") and json.parse(text) == OK and json.data is Dictionary:
+		return json.data
+	return {}
+
+
+# --- a guest's orders ---
+
+static func put_order(to: StreamPeerBuffer, o: Order) -> void:
+	to.put_8(roundi(clampf(o.move.x, -1, 1) * 127.0))
+	to.put_8(roundi(clampf(o.move.y, -1, 1) * 127.0))
+	to.put_u16(clampi(roundi((o.aim.x + 32.0) * 512.0), 0, 65535))
+	to.put_u16(clampi(roundi((o.aim.y + 32.0) * 512.0), 0, 65535))
+	to.put_u8(int(o.fire) | int(o.shove) << 1 | int(o.use) << 2 | int(o.throw) << 3 | int(o.ready) << 4 | (o.turn & 1) << 5)
+
+
+static func get_order(from: StreamPeerBuffer) -> Order:
+	var o := Order.new()
+	o.move = Vector2(from.get_8() / 127.0, from.get_8() / 127.0).limit_length(1.0)
+	o.aim = Vector2(from.get_u16() / 512.0 - 32.0, from.get_u16() / 512.0 - 32.0)
+	var keys := from.get_u8()
+	o.fire = keys & 1
+	o.shove = keys & 2
+	o.use = keys & 4
+	o.throw = keys & 8
+	o.ready = keys & 16
+	o.turn = keys >> 5 & 1
+	return o
+
+
+# --- events ---
+
+static func put_event(to: StreamPeerBuffer, step: int, e: Dictionary) -> bool:
+	for i in EVENTS.size():
+		if EVENTS[i][0] != e.what:
+			continue
+		to.put_u8(i)
+		to.put_u16(step & 0xffff)
+		for k in range(1, EVENTS[i].size()):
+			var field: String = EVENTS[i][k]
+			match FIELDS[field]:
+				SPOT: _put_spot(to, e[field] as Vector2)
+				ANGLE: to.put_u8(_angle(e[field] as Vector2))
+				SMALL: to.put_u8(e[field] as int & 255)
+				BIG: to.put_u16(e[field] as int & 0xffff)
+				TENTH: to.put_u8(clampi(roundi(e[field] * 10.0), 0, 255))
+				FLAG: to.put_u8(int(e[field] as bool))
+		return true
+	return false
+
+
+static func get_event(from: StreamPeerBuffer) -> Dictionary:
+	var i := from.get_u8()
+	if i >= EVENTS.size():
+		return {}
+	var e := {"what": EVENTS[i][0], "step": from.get_u16()}
+	for k in range(1, EVENTS[i].size()):
+		var field: String = EVENTS[i][k]
+		match FIELDS[field]:
+			SPOT: e[field] = _get_spot(from)
+			ANGLE: e[field] = Vector2.from_angle(from.get_u8() * TAU / 256.0)
+			SMALL: e[field] = from.get_u8()
+			BIG: e[field] = from.get_u16()
+			TENTH: e[field] = from.get_u8() / 10.0
+			FLAG: e[field] = from.get_u8() != 0
+	return e
+
+
+static func _angle(way: Vector2) -> int:
+	return roundi(way.angle() * 256.0 / TAU) & 255
+
+
+static func _put_spot(to: StreamPeerBuffer, at: Vector2) -> void:
+	var x := clampi(roundi(at.x * ACROSS), 0, 4095)
+	var z := clampi(roundi(at.y * DEEP), 0, 4095)
+	to.put_u16(x | (z & 15) << 12)
+	to.put_u8(z >> 4)
+
+
+static func _get_spot(from: StreamPeerBuffer) -> Vector2:
+	var low := from.get_u16()
+	return Vector2((low & 4095) / ACROSS, (low >> 12 | from.get_u8() << 4) / DEEP)
+
+
+# --- the horde and the players ---
+
+static func put_world(to: StreamPeerBuffer, step: int, world: World) -> void:
+	to.put_u32(step)
+	to.put_float(world.time)
+	to.put_u8(world.players.size())
+	for p in world.players:
+		to.put_u8(p.id)
+		_put_spot(to, p.pos)
+		to.put_u8(_angle(p.aim))
+		to.put_u8(ceili(p.health))
+		to.put_u8(int(p.alive) | int(p.down) << 1 | int(p.ready) << 2 | int(p.out) << 3)
+		to.put_u8(p.downs)
+		to.put_u8(clampi(roundi(p.bleed * 8.0), 0, 255))
+		to.put_u8(roundi(clampf(p.saving, 0, 1) * 255.0))
+		to.put_u8(clampi(roundi(p.using * 50.0), 0, 255))
+		to.put_u16(p.kills)
+	to.put_u16(world.horde.count)
+	to.put_data(_bodies(world.horde))
+
+
+static func _bodies(h: Horde) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(h.count * BODY_SIZE)
+	for i in h.count:
+		var o := i * BODY_SIZE
+		var x := int(h.x[i] * ACROSS + 0.5)
+		var z := int(h.z[i] * DEEP + 0.5)
+		out.encode_u16(o, h.uid[i])
+		out.encode_u16(o + 2, x | (z & 15) << 12)
+		out[o + 4] = z >> 4
+		out[o + 5] = h.kind[i] | (4 if h.flash[i] > 0.6 else 0) | (8 if h.stun[i] > 0.0 else 0)
+	return out
+
+
+static func get_world(from: StreamPeerBuffer, s: Snap) -> bool:
+	s.step = from.get_u32()
+	s.time = from.get_float()
+	for i in mini(from.get_u8(), 4):
+		var p := {"id": from.get_u8(), "pos": _get_spot(from), "aim": Vector2.from_angle(from.get_u8() * TAU / 256.0), "health": from.get_u8()}
+		var is_ := from.get_u8()
+		p.merge({"alive": is_ & 1 != 0, "down": is_ & 2 != 0, "ready": is_ & 4 != 0, "out": is_ & 8 != 0})
+		p.merge({"downs": from.get_u8(), "bleed": from.get_u8() / 8.0, "saving": from.get_u8() / 255.0, "using": from.get_u8() / 50.0, "kills": from.get_u16()})
+		s.players.append(p)
+	var n := from.get_u16()
+	if not is_finite(s.time) or from.get_available_bytes() < n * BODY_SIZE:
+		return false
+	var data: PackedByteArray = from.get_data(n * BODY_SIZE)[1] if n else PackedByteArray()
+	s.uids.resize(n)
+	s.x.resize(n)
+	s.z.resize(n)
+	s.marks.resize(n)
+	for i in n:
+		var o := i * BODY_SIZE
+		var low := data.decode_u16(o + 2)
+		s.uids[i] = data.decode_u16(o)
+		s.x[i] = (low & 4095) / ACROSS
+		s.z[i] = (low >> 12 | data[o + 4] << 4) / DEEP
+		s.marks[i] = data[o + 5]
+	return true
+
+
+# --- what changes rarely ---
+
+static func scene_of(w: World) -> PackedByteArray:
+	var to := StreamPeerBuffer.new()
+	for n: int in [w.phase, w.night, ceili(w.generator), mini(w.planks, 255), int(w.power) | int(w.waiting) << 1, ceili(w.bus_wait)]:
+		to.put_u8(n)
+	for n: int in [w.total, w.spawned, w.killed, w.all_killed]:
+		to.put_u16(n)
+	for n in Block.BARRELS.size():
+		var at := Block.BARRELS[n]
+		to.put_u8(0 if not at in w.barrels else (2 if w.fuses.has(at) else 1))
+	to.put_u8(w.crates.size())
+	for c in w.crates:
+		to.put_u8(Block.CRATES.find(c[0]))
+		to.put_u8(c[1] as int)
+	to.put_u8(w.boards.size())
+	for b in w.boards:
+		to.put_u16(b.id)
+		to.put_u8(b.turn)
+		to.put_u8(clampi(ceili(b.health / World.BOARDS_HEALTH * 255.0), 0, 255))
+		to.put_u8(b.cells.size())
+		for c in b.cells:
+			to.put_u16(c)
+		to.put_u16(Block.cell_of(b.at))
+	return to.data_array
+
+
+static func set_scene(data: PackedByteArray, w: World) -> void:
+	var from := StreamPeerBuffer.new()
+	from.data_array = data
+	w.phase = clampi(from.get_u8(), World.DAY, World.LOST)
+	w.night = clampi(from.get_u8(), 1, World.NIGHTS)
+	w.generator = from.get_u8()
+	w.planks = from.get_u8()
+	var is_ := from.get_u8()
+	w.power = is_ & 1
+	w.waiting = is_ & 2
+	w.bus_wait = from.get_u8()
+	w.total = from.get_u16()
+	w.spawned = from.get_u16()
+	w.killed = from.get_u16()
+	w.all_killed = from.get_u16()
+	w.barrels = []
+	w.fuses = {}
+	for at in Block.BARRELS:
+		var there := from.get_u8()
+		if there:
+			w.barrels.append(at)
+		if there == 2:
+			w.fuses[at] = 1.0
+	w.crates = []
+	for i in mini(from.get_u8(), 16):
+		var at := Block.CRATES[mini(from.get_u8(), Block.CRATES.size() - 1)]
+		w.crates.append([at, mini(from.get_u8(), 2)])
+	var old := {}
+	for b in w.boards:
+		old[b.id] = b
+	w.boards = []
+	var changed := false
+	for i in from.get_u8():
+		var b := World.Boards.new()
+		b.id = from.get_u16()
+		b.turn = from.get_u8() & 1
+		b.health = from.get_u8() / 255.0 * World.BOARDS_HEALTH
+		for k in mini(from.get_u8(), 3):
+			b.cells.append(mini(from.get_u16(), Block.W * Block.H - 1))
+		b.at = Block.centre(from.get_u16())
+		w.boards.append(b)
+		if b.cells.is_empty():
+			w.boards.pop_back()
+		elif not old.erase(b.id):
+			changed = true
+	for b: World.Boards in old.values():
+		changed = true
+		for c in b.cells:
+			w.grid[c] = Block.OPEN
+	for b in w.boards:
+		for c in b.cells:
+			w.grid[c] = Block.BOARDS
+	if changed and w.phase == World.DAY:
+		w._plan()

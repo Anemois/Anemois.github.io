@@ -15,6 +15,8 @@ func _initialize() -> void:
 	nobody_stuck()
 	speed()
 	bots()
+	load("res://test/friends.gd").all(expect)
+	pairs()
 	quit(1 if failed else 0)
 
 
@@ -201,6 +203,7 @@ func bots() -> void:
 	var won := 0
 	var text := ""
 	var tries := 5
+	var most := 0
 	for luck in tries:
 		var world := World.new(1, 100 + luck)
 		var bot := Bot.new()
@@ -208,9 +211,33 @@ func bots() -> void:
 		while world.phase < World.WON and limit < 420:
 			run(world, 1.0, bot)
 			limit += 1
+			most = maxi(most, world.horde.count)
 		lived += 1 if world.night > 1 or world.phase == World.WON else 0
 		won += 1 if world.phase == World.WON else 0
 		text += " night %d (%s, %d kills, %d hp, %d shells)" % [world.night, "won" if world.phase == World.WON else "lost", world.all_killed, world.players[0].health, world.players[0].reserve]
-	print("bots:" + text)
+	print("bots:" + text + ", most alive at once %d" % most)
 	expect(lived >= tries - 2, "a simple bot survives night 1 (%d of %d)" % [lived, tries])
 	expect(won >= 1, "the whole run can be won (%d of %d)" % [won, tries])
+
+
+## Two bots together, in one world: it can be won, and the crowd is really bigger.
+func pairs() -> void:
+	var won := 0
+	var most := 0
+	var text := ""
+	for luck in 4:
+		var world := World.new(2, 200 + luck)
+		var both := [Bot.new(), Bot.new()]
+		both[1].home = Vector2(33, 27)
+		var ups := 0
+		for i in 30 * 420:
+			world.step({0: both[0].order(world, world.players[0]), 1: both[1].order(world, world.players[1])})
+			ups += world.events.filter(func(e: Dictionary) -> bool: return e.what == "up" and e.by >= 0).size()
+			world.events.clear()
+			most = maxi(most, world.horde.count)
+			if world.phase >= World.WON:
+				break
+		won += 1 if world.phase == World.WON else 0
+		text += " night %d (%s, %d kills, %d rescues)" % [world.night, "won" if world.phase == World.WON else "lost", world.all_killed, ups]
+	print("pairs:" + text)
+	expect(won >= 1 and most >= 280, "two can win it together (%d of 4), with up to %d alive at once" % [won, most])

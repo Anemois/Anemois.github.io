@@ -6,6 +6,7 @@ render_mode unshaded, cull_disabled;
 // UV.x = part (0 body, 1 head, 2 3 arms, 4 5 legs), UV.y = height of its joint, COLOR.a = how much the tint counts.
 // INSTANCE_CUSTOM = seed, pace (-1: limp), flash, tint
 uniform float player = 0.0;
+const vec3 COATS[4] = {vec3(1.0, 0.82, 0.10), vec3(0.95, 0.16, 0.13), vec3(0.16, 0.48, 1.0), vec3(0.15, 0.80, 0.35)};  // as in team.gd
 varying vec3 at;
 varying vec3 up;
 varying vec3 paint;
@@ -45,7 +46,7 @@ void vertex(){
 	at = (MODEL_MATRIX * vec4(v, 1.0)).xyz;
 	up = normalize((MODEL_MATRIX * vec4(n, 0.0)).xyz);
 	vec3 cloth = mix(mix(vec3(0.34, 0.36, 0.42), vec3(0.40, 0.31, 0.27), fract(INSTANCE_CUSTOM.w * 3.0)), vec3(0.30, 0.38, 0.32), fract(INSTANCE_CUSTOM.w * 7.0));
-	paint = mix(COLOR.rgb, cloth * (0.7 + 0.6 * INSTANCE_CUSTOM.w), COLOR.a);
+	paint = mix(COLOR.rgb, player > 0.5 ? COATS[int(INSTANCE_CUSTOM.w + 0.5)] : cloth * (0.7 + 0.6 * INSTANCE_CUSTOM.w), COLOR.a);
 	paint = pow(paint, vec3(2.2));
 	hurt = INSTANCE_CUSTOM.z;
 }

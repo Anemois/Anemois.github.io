@@ -39,19 +39,31 @@ func draw(world: World, part: float) -> void:
 	var h := world.horde
 	var n := mini(h.count, World.MOST + 10)
 	var b := _buffer
+	# local names: looking an array up in the horde for every number costs more than the sums
+	var uid := h.uid
+	var kind := h.kind
+	var xs := h.x
+	var zs := h.z
+	var ox := h.ox
+	var oz := h.oz
+	var vx := h.vx
+	var vz := h.vz
+	var wx := h.wx
+	var wz := h.wz
+	var flash := h.flash
 	for i in n:
-		var u := h.uid[i] & 1023
-		var fx := lerpf(_face_x[u], h.vx[i] * 0.4 + h.wx[i], 0.14)
-		var fz := lerpf(_face_z[u], h.vz[i] * 0.4 + h.wz[i], 0.14)
+		var u := uid[i] & 1023
+		var fx := lerpf(_face_x[u], vx[i] * 0.4 + wx[i], 0.14)
+		var fz := lerpf(_face_z[u], vz[i] * 0.4 + wz[i], 0.14)
 		_face_x[u] = fx
 		_face_z[u] = fz
 		var far := sqrt(fx * fx + fz * fz) + 0.0001
-		var seed_ := fposmod(h.uid[i] * 0.6180, 1.0)
-		var size := (0.90 + 0.22 * seed_) * (1.65 if h.kind[i] == Horde.BIG else 1.0)
+		var seed_ := fposmod(uid[i] * 0.6180, 1.0)
+		var size := (0.90 + 0.22 * seed_) * (1.65 if kind[i] == Horde.BIG else 1.0)
 		fx *= size / far
 		fz *= size / far
-		var x := h.ox[i] + (h.x[i] - h.ox[i]) * part
-		var z := h.oz[i] + (h.z[i] - h.oz[i]) * part
+		var x := ox[i] + (xs[i] - ox[i]) * part
+		var z := oz[i] + (zs[i] - oz[i]) * part
 		var o := i * FLOATS
 		b[o] = fz
 		b[o + 2] = fx
@@ -61,27 +73,29 @@ func draw(world: World, part: float) -> void:
 		b[o + 10] = fz
 		b[o + 11] = z
 		b[o + 16] = seed_
-		b[o + 17] = clampf(sqrt(h.vx[i] * h.vx[i] + h.vz[i] * h.vz[i]) * 0.6, 0.12, 2.0)
-		b[o + 18] = h.flash[i]
-		b[o + 19] = fposmod(h.uid[i] * 0.371, 1.0)
+		b[o + 17] = clampf(sqrt(vx[i] * vx[i] + vz[i] * vz[i]) * 0.6, 0.12, 2.0)
+		b[o + 18] = flash[i]
+		b[o + 19] = fposmod(uid[i] * 0.371, 1.0)
 		_shade(i, x, z, size * 1.0)
 	_zombies.multimesh.buffer = b
 	_zombies.multimesh.visible_instance_count = n
 
 	var k := 0
 	for p in world.players:
-		if world.phase == World.WON:
-			break  # they are in the bus
-		var at := p.before.lerp(p.pos, part)
+		if world.phase == World.WON and (p.out or world.players.size() == 1):
+			continue  # in the bus
+		var at := p.seen(part)
 		var yaw := atan2(p.aim.x, p.aim.y)
 		var kick := clampf((p.gun_wait - 0.45) * 5.0, 0.0, 1.0)
 		var basis_ := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -0.16 * kick)
 		if p.shove_wait > 1.2:
 			basis_ = basis_ * Basis(Vector3.RIGHT, 0.45)
-		_down[k] = 0.0 if p.alive else minf(PI * 0.5, _down[k] + 0.12)
-		basis_ = basis_ * Basis(Vector3.RIGHT, -_down[k])
-		_heroes.multimesh.set_instance_transform(k, Transform3D(basis_, Vector3(at.x, _down[k] * 0.14, at.y)))
-		_heroes.multimesh.set_instance_custom_data(k, Color(0, minf(p.velocity.length() * 0.3, 1.4), 0, 0))
+		var fallen := 0.0 if p.standing() else minf(PI * 0.5, _down[p.id] + 0.12)
+		_down[p.id] = fallen
+		basis_ = basis_ * Basis(Vector3.RIGHT, -fallen)
+		_heroes.multimesh.set_instance_transform(k, Transform3D(basis_, Vector3(at.x, fallen * 0.14, at.y)))
+		# the last number is the colour of the coat
+		_heroes.multimesh.set_instance_custom_data(k, Color(0, minf(p.velocity.length() * 0.3, 1.4), clampf(p.safe, 0.0, 0.5), p.id))
 		_shade(n + k, at.x, at.y, 1.2)
 		k += 1
 	_heroes.multimesh.visible_instance_count = k

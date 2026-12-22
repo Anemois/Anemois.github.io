@@ -74,19 +74,24 @@ func mute(on: bool) -> void:
 	AudioServer.set_bus_mute(0, on)
 
 
-func take(events: Array[Dictionary], ear: Vector2) -> void:
+func take(events: Array[Dictionary], ear: Vector2, me: int) -> void:
 	for e in events:
 		var at: Vector2 = e.get("at", ear)
 		var near := clampf(1.15 - ear.distance_to(at) / 24.0, 0.12, 1.0)
+		var mine: bool = e.get("who", me) == me
+		if not mine:
+			near *= 0.7
+			if e.what in ["empty", "shell", "no", "hurt", "crate"]:
+				continue
 		match e.what:
 			"shot":
-				play("shot", 1.0)
+				play("shot", 1.0 if mine else near)
 				get_tree().create_timer(0.27).timeout.connect(play.bind("pump", 0.6))
 				if e.kills > 0:
 					play("hit", 0.8, 0.8)
 			"empty": play("empty", 0.7)
 			"shell": play("pump" if e.full else "shell", 0.45, 1.1)
-			"shove": play("shove", 0.8)
+			"shove": play("shove", 0.8 if mine else 0.6 * near)
 			"hit": play("hit", 0.35 * near, 1.2)
 			"kill": play("thud", 0.55 * near, 1.0, 0.07)
 			"boom": play("boom", 1.2 * near)
@@ -108,7 +113,11 @@ func take(events: Array[Dictionary], ear: Vector2) -> void:
 			"dawn", "won": play("dawn", 0.8)
 			"bus": play("horn", 0.8)
 			"hurt": play("hurt", 0.6)
-			"fall", "lost": play("down", 0.9, 0.7)
+			"fall", "lost", "down": play("down", 0.9, 0.7)
+			"died": play("down", 0.7, 0.5)
+			"up": play("up", 0.8, 1.3)
+			"joined": play("up", 0.8, 1.6)
+			"ready": play("bell", 0.35, 1.4)
 
 
 # --- synthesis ---

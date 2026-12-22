@@ -22,6 +22,7 @@ class Flyer:
 	var bled := false
 
 
+var me := 0  # only my own gun shakes the picture hard
 var shake := 0.0
 var freeze := 0.0  # the hit-stop the last events asked for
 var flash := Vector4.ZERO
@@ -137,8 +138,8 @@ func take(events: Array[Dictionary], world: World) -> void:
 			"shot":
 				var mouth := high + way3 * 0.75
 				flash = Vector4(mouth.x, 1.5, mouth.z, 5.0)
-				shake = maxf(shake, 0.34 + 0.05 * mini(e.kills as int, 6))
-				if e.kills >= 3:
+				shake = maxf(shake, 0.34 + 0.05 * mini(e.kills as int, 6) if e.who == me else 0.12)
+				if e.kills >= 3 and e.who == me:
 					freeze = maxf(freeze, 0.045 + 0.008 * mini(e.kills as int, 6))
 				_shots.append([mouth, e.ends, 0.0])
 				ball(mouth, 1.3, Color(1.0, 0.75, 0.35, 1.6), 0.09)
@@ -157,8 +158,8 @@ func take(events: Array[Dictionary], world: World) -> void:
 				spray(high, way3 * 5.0, 2.0, Color(0.42, 0.03, 0.04), 0.085, 6)
 				stain(at + way * randf_range(0.3, 1.0), randf_range(0.9, 1.7))
 			"shove":
-				shake = maxf(shake, 0.16)
-				if e.hits >= 3:
+				shake = maxf(shake, 0.16 if e.who == me else 0.0)
+				if e.hits >= 3 and e.who == me:
 					freeze = maxf(freeze, 0.04)
 				spray(Vector3(at.x, 0.2, at.y) + way3, way3 * 5.0, 1.8, Color(0.5, 0.5, 0.5), 0.05, 8, 0.4)
 			"boom":
@@ -185,11 +186,17 @@ func take(events: Array[Dictionary], world: World) -> void:
 					ball(Vector3(Block.GENERATOR.x, 1.0, Block.GENERATOR.y), 3.0, Color(0.6, 0.8, 1.0, 1.6), 0.3)
 					spray(Vector3(Block.GENERATOR.x, 1.0, Block.GENERATOR.y), Vector3(0, 3, 0), 5.0, Color(1.0, 0.85, 0.4), 0.06, 30, 0.8)
 			"hurt":
-				shake = maxf(shake, 0.2)
+				shake = maxf(shake, 0.2 if e.who == me else 0.0)
 				spray(high, way3 * 2.0, 1.2, Color(0.5, 0.03, 0.04), 0.07, 3)
 			"fall":
 				stain(at, 2.2)
 				freeze = 0.25
+			"down":
+				stain(at, 2.2)
+				shake = maxf(shake, 0.5 if e.who == me else 0.2)
+			"up", "joined":
+				ball(high, 3.2, Color(1.0, 0.95, 0.75, 1.0), 0.35)
+				spray(Vector3(at.x, 0.3, at.y), Vector3(0, 2, 0), 4.0, Color(0.9, 0.9, 0.8), 0.06, 16, 0.5)
 			"burn":
 				ball(high, 1.1, Color(1.0, 0.5, 0.15, 1.2), 0.5)
 				throw_body(at, Vector2.from_angle(randf() * TAU), 0.6, randi() % 1000, false)

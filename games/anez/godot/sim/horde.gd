@@ -51,7 +51,7 @@ func add(at: Vector2, what: int, pace: float) -> void:
 	health.append(HEALTH[what])
 	speed.append(pace)
 	kind.append(what)
-	uid.append(_made)
+	uid.append(_made & 0xffff)
 	_cell.append(0)
 	_more.append(-1)
 	_made += 1
@@ -175,12 +175,14 @@ func _think(i: int, c: int, dt: float, world: World) -> void:
 	var near := 3.2
 	for p in world.players:
 		if p.alive:
-			var d := at.distance_to(p.pos)
+			# they leave those on the ground for later while somebody stands
+			var d := at.distance_to(p.pos) + (1.9 if p.down else 0.0)
 			if d < near:
 				near = d
 				prey = p
 	if prey:
 		way = at.direction_to(prey.pos)
+		near -= 1.9 if prey.down else 0.0
 		if near < 1.0 + 0.2 * (strong - 1.0) and bite[i] <= 0.0 and stun[i] <= 0.0:
 			bite[i] = 1.0
 			world.hurt_player(prey, 4.5 * strong, way)
