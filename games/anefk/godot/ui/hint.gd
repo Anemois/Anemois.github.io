@@ -1,0 +1,62 @@
+class_name Hint
+extends Control
+## One short hint at a time for a newcomer, gone as soon as it is done.
+
+var pool: Pool
+var world: World
+var words := ""
+var shown := 0.0
+var time := 0.0
+
+
+func _init(with: Pool, pond: World) -> void:
+	pool = with
+	world = pond
+	mouse_filter = MOUSE_FILTER_IGNORE
+
+
+func wanted() -> String:
+	if pool.catches == 0:
+		return "Hold on the water to gather light, let go to catch it"
+	if pool.levels[0] == 0:
+		if pool.light >= pool.price(0):
+			return "Enough light: hatch your first Glim on the shelf below"
+		return "Again! The more you catch in one go, the more each is worth"
+	if pool.moondrops == 0 and world.drops.all:
+		return "A moondrop washed in: touch it"
+	if pool.molts.max() == 0:
+		for kind in 6:
+			if pool.molt_due(kind):
+				return "%s is ready to molt: its next buy makes all of them shine" % Balance.SPECIES[kind].name
+	return ""
+
+
+func _process(delta: float) -> void:
+	time += delta
+	var want := wanted()
+	if want != words:
+		shown = move_toward(shown, 0.0, delta * 3.0)
+		if shown == 0.0:
+			words = want
+	else:
+		shown = move_toward(shown, 1.0 if words else 0.0, delta * 2.0)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if words.is_empty() or shown <= 0.0:
+		return
+	var at := Vector2(size.x * 0.5, 58.0)
+	var wide := Style.bold().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	draw_style_box(Style.box(Color(0.02, 0.06, 0.08, 0.62 * shown), Color(Style.IVORY, 0.20 * shown), 22), Rect2(at.x - wide * 0.5 - 24, at.y - 30, wide + 48, 44))
+	Style.text(self, Style.bold(), at, words, 22, Color(Style.IVORY, shown), HORIZONTAL_ALIGNMENT_CENTER, false)
+	if pool.catches == 0 and not world.hand.holding:
+		# a ring that closes, where a hand could be
+		var spot := Vector2(size.x * 0.40, size.y * 0.40)
+		var t := fposmod(time * 0.45, 1.0)
+		var wave := lerpf(80.0, 18.0, smoothstep(0.0, 0.75, t))
+		draw_arc(spot, wave, 0.0, TAU, 48, Color(Style.IVORY, sin(PI * t) * 0.75 * shown), 2.0, true)
+		draw_circle(spot, 7.0, Color(Style.IVORY, 0.7 * shown), true, -1.0, true)
+	elif pool.levels[0] == 0 and pool.light >= pool.price(0):
+		var tip := Vector2(maxf((size.x - 1210.0) * 0.5, 14.0) + 66.0, size.y - 152.0 + sin(time * 4.0) * 5.0)
+		draw_colored_polygon(PackedVector2Array([tip + Vector2(-13, -14), tip + Vector2(13, -14), tip]), Color(Style.IVORY, shown))

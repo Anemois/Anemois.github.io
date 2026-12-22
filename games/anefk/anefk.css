@@ -1,149 +1,282 @@
 .anefk {
-
-    --ink:#dcefff;
-    --glow:#86bbdf;
-    --line:#303741;
-    --muted:#a0a8b4;
-    --gold:#f1cf8b;
-    position:relative;
-    box-sizing:border-box;
     width:100%;
     min-width:0;
-    padding:24px clamp(16px, 3vw, 32px);
-    border:1px solid #343b43;
+    min-height:44px;
+    padding:30px;
+    box-sizing:border-box;
+    background:#0b151a;
+    border:1px solid #2b3f45;
     border-radius:15px;
-    background:#121519;
-    color:#e7ebef;
+    color:#f3e6c4;
     text-align:left;
-    font:14px/1.4 Arial, Helvetica, sans-serif;
-    font-variant-numeric:tabular-nums;
-
+    user-select:none;
 }
 
-.anefk [hidden] { display:none !important; }
-.anefk *, .anefk *::before, .anefk *::after { box-sizing:border-box; }
-.anefk :is(h2,h3,p) { margin:0; }
-.anefk button { font:inherit; cursor:pointer; }
-.anefk button:disabled { cursor:default; }
-.anefk :is(button,canvas):focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
-.af-head, .af-nav, .af-tabs, .af-stage-head, .af-command, .af-foot { display:flex; align-items:center; }
-.af-head, .af-stage-head, .af-nav, .af-command, .af-foot { justify-content:space-between; gap:12px; }
-.af-head { align-items:baseline; }
-.af-head h2 { color:gray; font-size:24px; line-height:1; transition:color 0.2s ease; }
-.game-slot.is-open .af-head h2 { color:white; }
-.af-summary, .af-goal, .af-status, .af-foot button, .af-reset-note { color:var(--muted); font-size:12px; }
-.af-nav { margin:20px 0 14px; padding-top:15px; border-top:1px solid var(--line); flex-wrap:wrap; }
-.af-tabs { gap:4px; flex-wrap:wrap; }
-.af-tabs button, .af-chart, .af-return, .af-ascend { border:1px solid transparent; padding:6px 10px; border-radius:6px; background:transparent; color:#bdc5cf; }
-.af-tabs button { display:inline-flex; align-items:center; gap:7px; }
-.af-tabs i { width:8px; height:8px; border:1px solid var(--tab-ink); border-radius:50%; }
-.af-tabs [aria-pressed="true"] { color:var(--ink); border-color:#4d5965; background:#232b32; }
-.af-tabs button:disabled { color:#88909b; }
-.af-tabs [aria-pressed="true"] i { background:var(--tab-ink); box-shadow:0 0 8px var(--glow); }
-.af-tabs button:disabled i { opacity:0.55; }
-.af-chart, .af-return { border-color:var(--line); }
-.af-chart span { color:var(--gold); font-size:17px; line-height:0; }
-.af-chart[aria-pressed="true"], .af-ascend { background:#312b21; color:var(--gold); border-color:#665638; }
-.af-layout { display:grid; grid-template-columns:minmax(0, 1fr) minmax(207px, 25%); gap:clamp(16px, 2vw, 26px); }
-.af-stage { border:1px solid #39414a; border-radius:10px; overflow:hidden; min-width:0; background:#101419; }
-.af-stage-head { padding:14px 18px 11px; border-bottom:1px solid var(--line); }
-.af-stage small, .af-discovery small { display:block; color:var(--muted); font:10px/1.45 ui-monospace, monospace; letter-spacing:1.3px; text-transform:uppercase; }
-.af-stage h3 { font:normal clamp(23px, 2.7vw, 32px)/1.16 Georgia, serif; letter-spacing:-1px; }
-.af-wallet { text-align:right; }
-.af-wallet strong { display:block; color:var(--ink); font-size:24px; font-weight:500; line-height:1.18; }
-.af-glass { position:relative; background:radial-gradient(ellipse at 48% 60%, color-mix(in srgb, var(--glow) 11%, #0c121a), #0a1016 80%); }
-.af-glass canvas { display:block; width:100%; aspect-ratio:20/11; height:auto; cursor:crosshair; touch-action:manipulation; }
-.af-glass canvas:focus-visible { outline-offset:-3px; }
-.af-command { min-height:38px; padding:7px 13px; border-top:1px solid var(--line); color:#b6bfca; font-size:12px; }
-.af-charge { color:var(--ink); white-space:nowrap; font:11px/1.4 ui-monospace, monospace; }
-.af-charge::before { content:""; display:inline-block; width:6px; height:6px; margin-right:6px; border-radius:50%; background:currentColor; }
-.af-charge[data-ready="false"] { color:#9b9faa; }
-.af-side { padding-top:5px; }
-.af-side h3 { font-size:17px; font-weight:600; letter-spacing:-0.4px; }
-.af-upgrades { margin:10px 0 17px; }
-.af-upgrades button { display:grid; width:100%; grid-template-columns:1fr auto; gap:4px 7px; align-items:center; border:0; border-bottom:1px solid var(--line); padding:11px 2px; text-align:left; background:transparent; color:#edf1f4; }
-.af-upgrades button:not(:disabled):hover, .af-tabs button:not(:disabled):hover, .af-return:hover, .af-chart:hover { background:#252b32; }
-.af-upgrades strong { font-weight:600; font-size:14px; }
-.af-upgrades small { color:var(--muted); font-size:11px; }
-.af-upgrades em { grid-area:1/2/3/3; border:1px solid #4b626e; border-radius:5px; padding:4px 7px; color:var(--ink); font:12px ui-monospace, monospace; }
-.af-upgrades button:disabled em { color:#a6afb8; border-color:#343b43; }
-.af-discovery { display:grid; gap:5px; }
-.af-discovery strong { font-weight:500; }
-.af-progress { width:100%; height:3px; margin:3px 0; border:0; background:#2a3036; appearance:none; }
-.af-progress::-webkit-progress-bar { background:#2a3036; }
-.af-progress::-webkit-progress-value { background:var(--glow); }
-.af-progress::-moz-progress-bar { background:var(--glow); }
-.af-foot { margin-top:12px; }
-.af-foot div { display:flex; gap:10px; }
-.af-foot button { background:transparent; border:0; padding:4px 2px; }
-.af-foot button:hover { color:white; }
-.af-prestige p { margin:13px 0 18px; color:#c0c6cc; }
-.af-prestige .af-discovery { border-top:1px solid var(--line); padding-top:14px; margin-bottom:16px; }
-.af-prestige button { margin:0 4px 6px 0; }
-.af-bonus { font-size:22px; color:var(--gold); }
-.af-nodes { position:absolute; inset:0; }
-.af-nodes button { position:absolute; transform:translate(-50%,-50%); border:1px solid #756749; border-radius:50%; width:42px; height:42px; background:#1d2022; color:#b4a587; font-size:23px; line-height:1; }
-.af-nodes button:not(:disabled), .af-nodes button[data-lit="true"] { background:#332c22; color:var(--gold); border-color:var(--gold); box-shadow:0 0 17px #d4a75d42; }
-.af-nodes button[data-lit="true"] { background:var(--gold); color:#342a1f; }
-
-@media(max-width:760px){
-
-    .af-layout { grid-template-columns:1fr; }
-    .af-upgrades { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
-    .af-upgrades button { display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:5px; }
-    .af-upgrades em { margin-top:auto; }
-    .af-side { padding:0; }
-
+.anefk-title {
+    margin:0;
+    color:gray;
+    font-size:24px;
+    line-height:1;
+    transition:color 0.2s ease;
 }
 
-@media(max-width:480px){
-
-    .anefk { padding:18px 12px; }
-    .af-nav { gap:6px; }
-    .af-tabs { gap:1px; }
-    .af-nav button { padding:6px; font-size:12px; }
-    .af-command { padding:7px; gap:6px; font-size:11px; }
-    .af-stage-head { padding:10px; }
-
+.game-slot.is-open .anefk .anefk-title {
+    color:#f3e6c4;
 }
 
-.af-chart[data-ready="true"] { border-color:#9a804e; color:var(--gold); }
-.af-nodes button:not(:disabled)::before {
+.anefk-header {
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:20px;
+}
 
-    content:"";
+.anefk-stats {
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+    align-items:baseline;
+    gap:6px 20px;
+    color:#8b9a96;
+}
+
+.anefk-content {
+    display:grid;
+    grid-template-columns:minmax(0, 1fr);
+    max-height:0;
+    margin-top:0;
+    opacity:0;
+    overflow:hidden;
+    transition:
+        max-height 0.25s ease,
+        margin-top 0.2s ease,
+        opacity 0.2s ease;
+}
+
+.game-slot.is-open .anefk .anefk-content {
+    max-height:760px;
+    margin-top:24px;
+    opacity:1;
+}
+
+.anefk [hidden] {
+    display:none !important;
+}
+
+
+/* ---------------- Field ---------------- */
+
+.afk-field {
+    position:relative;
+    aspect-ratio:16 / 9;
+    background:#06131a;
+    border:1px solid #21363d;
+    border-radius:10px;
+    overflow:hidden;
+}
+
+.afk-field iframe {
     position:absolute;
-    inset:-6px;
-    border:1px solid var(--gold);
+    inset:0;
+    display:block;
+    width:100%;
+    height:100%;
+    border:none;
+}
+
+.afk-cover {
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:flex-end;
+    gap:12px;
+    padding:0 30px 26px;
+    text-align:center;
+    background:
+        radial-gradient(ellipse 58% 62% at 50% 38%, #17424a 0%, #0d2a34 45%, #071820 72%, #040c11 100%);
+}
+
+.afk-cover > :not(.afk-night) {
+    position:relative;
+}
+
+.afk-cover strong {
+    font-size:42px;
+    letter-spacing:4px;
+    text-shadow:0 2px 18px #06131a;
+}
+
+.afk-cover small {
+    max-width:560px;
+    color:#c4cdbd;
+    font-size:14px;
+    line-height:1.5;
+    text-shadow:0 1px 6px #06131a;
+}
+
+.afk-cover .afk-note {
+    color:#8b9a96;
+    font-size:12px;
+}
+
+
+/* ---------------- The night pool on the cover ---------------- */
+
+.afk-night {
+    position:absolute;
+    inset:0;
+    overflow:hidden;
+}
+
+.afk-night i {
+    position:absolute;
+    left:50%;
+    top:27%;
     border-radius:50%;
-    animation:af-beacon 2s ease-out infinite;
-
 }
 
-@keyframes af-beacon {
-
-    from { opacity:0.65; transform:scale(0.88); }
-    to { opacity:0; transform:scale(1.35); }
-
+/* the moon's reflection: a disc cut in bands that slide apart when a ring passes */
+.afk-moon {
+    width:112px;
+    height:112px;
+    margin:-56px;
+    background:
+        radial-gradient(circle at 34% 34%, #c9bfa4 0 13%, transparent 24%),
+        radial-gradient(circle at 63% 42%, #cfc5aa 0 9%, transparent 19%),
+        radial-gradient(circle at 38% 66%, #d3c9ae 0 8%, transparent 17%),
+        #f3e6c4;
+    box-shadow:0 0 70px 16px #f3e6c43d;
+    animation:afk-moon 6s linear infinite;
 }
 
-@media(prefers-reduced-motion:reduce){
-
-    .af-nodes button:not(:disabled)::before { animation:none; opacity:0.4; }
-
+/* dark water between the bands */
+.afk-glint {
+    width:122px;
+    height:122px;
+    margin:-61px;
+    background:repeating-linear-gradient(0deg, transparent 0 9px, #12353ecc 11px 13px, transparent 15px 21px);
+    animation:afk-glint 6s ease-in-out infinite;
 }
 
-.af-destinations, .af-orders { display:flex; gap:6px; }
-.af-port, .af-expedition button, .af-away { background:transparent; color:#c9d5dd; border:1px solid var(--line); border-radius:6px; padding:6px 9px; }
-.af-port:disabled, .af-expedition button:disabled { color:#8f99a3; }
-.af-port[aria-pressed="true"], .af-expedition [aria-pressed="true"] { border-color:#688797; background:#233038; color:var(--ink); }
-.af-away { width:100%; margin-bottom:12px; text-align:left; color:var(--ink); }
-.af-away::after { content:"×"; float:right; }
-.af-expedition { display:grid; gap:7px; }
-.af-expedition > small, .af-contract small { color:var(--muted); letter-spacing:1px; font:11px ui-monospace,monospace; text-transform:uppercase; }
-.af-route { width:100%; height:5px; accent-color:var(--ink); }
-.af-arrival, .af-expedition p, .af-plan small { font-size:12px; color:var(--muted); }
-.af-contract { display:grid; gap:5px; margin:5px 0; padding:10px 0; border-block:1px solid var(--line); }
-.af-engage { justify-self:start; }
-.af-expedition summary { cursor:pointer; padding:4px 0; }
-.af-plan { display:grid; width:100%; gap:3px; text-align:left; margin:5px 0; }
-.af-expedition .af-field-return { justify-self:start; }
+.afk-ring {
+    width:640px;
+    height:400px;
+    margin:-200px -320px;
+    border:2px solid #f3e6c4;
+    opacity:0;
+    animation:afk-ring 6s cubic-bezier(0.2, 0.6, 0.5, 1) infinite;
+}
+
+.afk-ring:nth-of-type(4) {
+    animation-delay:0.28s;
+}
+
+.afk-ring:nth-of-type(5) {
+    animation-delay:0.6s;
+}
+
+.afk-mote {
+    width:7px;
+    height:7px;
+    background:#eaffb0;
+    box-shadow:0 0 14px 5px #cfe87a80;
+    animation:afk-mote 9s ease-in-out infinite alternate;
+}
+
+.afk-night .afk-mote:nth-of-type(6) { left:24%; top:34%; }
+.afk-night .afk-mote:nth-of-type(7) { left:71%; top:22%; animation-delay:-3s; }
+.afk-night .afk-mote:nth-of-type(8) { left:33%; top:14%; animation-delay:-5s; }
+.afk-night .afk-mote:nth-of-type(9) { left:78%; top:47%; animation-delay:-7s; }
+.afk-night .afk-mote:nth-of-type(10) { left:17%; top:55%; animation-delay:-1.5s; }
+
+@keyframes afk-ring {
+    0% { transform:scale(0); opacity:0; }
+    4% { opacity:0.6; }
+    55%, 100% { transform:scale(1.25); opacity:0; }
+}
+
+@keyframes afk-moon {
+    0%, 3% { transform:none; }
+    9% { transform:scale(1.14, 0.84) skewX(7deg); }
+    16% { transform:scale(0.90, 1.08) skewX(-6deg); }
+    24% { transform:scale(1.07, 0.94) skewX(3deg); }
+    33% { transform:scale(0.97, 1.02); }
+    45%, 100% { transform:none; }
+}
+
+@keyframes afk-glint {
+    0%, 3% { opacity:0.12; transform:none; }
+    10% { opacity:1; transform:translateY(5px) scaleY(1.3); }
+    22% { opacity:0.8; transform:translateY(-5px) scaleY(0.9); }
+    48%, 100% { opacity:0.12; transform:none; }
+}
+
+@keyframes afk-mote {
+    from { transform:translate(-14px, 8px); opacity:0.5; }
+    to { transform:translate(16px, -12px); opacity:1; }
+}
+
+/* only the open card's pool moves */
+.game-slot:not(.is-open) .afk-night i {
+    animation-play-state:paused;
+}
+
+@media (prefers-reduced-motion:reduce) {
+    .afk-night i {
+        animation:none;
+    }
+}
+
+
+/* ---------------- Buttons ---------------- */
+
+.anefk button {
+    background:#12262d;
+    border:1px solid #47606a;
+    border-radius:6px;
+    color:#f3e6c4;
+    padding:8px 14px;
+    font:inherit;
+    font-size:13px;
+    cursor:pointer;
+    transition:
+        background 0.15s ease,
+        transform 0.15s ease;
+}
+
+.anefk button:hover {
+    background:#1c3a44;
+}
+
+.anefk button:active {
+    transform:scale(0.95);
+}
+
+.anefk .afk-play {
+    padding:11px 44px;
+    background:#f3e6c4;
+    border-color:#f3e6c4;
+    border-radius:24px;
+    color:#06131a;
+    font-size:17px;
+    font-weight:bold;
+}
+
+.anefk .afk-play:hover {
+    background:#fff6dc;
+}
+
+.anefk .afk-close {
+    padding:4px 10px;
+    font-size:12px;
+}
+
+
+/* ---------------- Full screen ---------------- */
+
+/* the field alone is 16:9 (no side panel), so fit it to the screen's height */
+.game-slot.full:fullscreen > .game.anefk {
+    width:min(100%, calc((100vh - 160px) * 16 / 9 + 62px)) !important;
+}

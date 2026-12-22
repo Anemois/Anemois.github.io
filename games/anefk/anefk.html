@@ -1,77 +1,42 @@
 <div class="game anefk">
-    <header class="af-head">
-        <h2>AneFK</h2>
-        <span class="af-summary"></span>
-    </header>
-    <div class="anefk-content" inert>
-        <nav class="af-nav" aria-label="Seeker fields">
-            <div class="af-tabs"></div>
-            <div class="af-destinations">
-                <button class="af-port">Expedition</button>
-                <button class="af-chart"><span aria-hidden="true">✧</span> Constellation</button>
-            </div>
-        </nav>
-        <button class="af-away" hidden></button>
-        <div class="af-layout">
-            <section class="af-stage">
-                <header class="af-stage-head">
-                    <div><small class="af-sector"></small><h3 class="af-name"></h3></div>
-                    <div class="af-wallet"><strong></strong><small></small></div>
-                </header>
-                <div class="af-glass">
-                    <canvas tabindex="0" aria-label="Seeker field. Click to aim a dash, or press Space to dash toward the nearest orb."></canvas>
-                    <div class="af-nodes" hidden></div>
-                </div>
-                <div class="af-command"><span class="af-guide"></span><span class="af-charge"></span></div>
-            </section>
-            <aside class="af-side">
-                <section class="af-workshop">
-                    <h3>Seeker upgrades</h3>
-                    <div class="af-upgrades"></div>
-                    <div class="af-discovery">
-                        <small>Next discovery</small>
-                        <strong class="af-next"></strong>
-                        <progress class="af-progress" max="1" value="0"></progress>
-                        <span class="af-goal"></span>
-                    </div>
-                </section>
-                <section class="af-expedition" hidden>
-                    <small class="af-log-sector"></small>
-                    <h3 class="af-log-name"></h3>
-                    <progress class="af-route" max="1" value="0" aria-label="Survey progress"></progress>
-                    <span class="af-arrival"></span>
-                    <div class="af-orders"><button data-order="survey">Survey</button><button data-order="salvage">Salvage</button></div>
-                    <p class="af-salvage"></p>
-                    <section class="af-contract">
-                        <small>Guardian bounty</small>
-                        <strong class="af-target"></strong>
-                        <p class="af-intel"></p>
-                        <button class="af-engage"></button>
-                    </section>
-                    <details><summary>Field commissions</summary>
-                        <p class="af-commission"></p>
-                        <button class="af-deliver"></button>
-                    </details>
-                    <details><summary>Engineering</summary><div class="af-plans"></div></details>
-                    <details class="af-relics" hidden><summary>Equip a relic</summary><div class="af-gear"></div></details>
-                    <button class="af-field-return">Back to upgrades</button>
-                </section>
-                <section class="af-prestige" hidden>
-                    <h3>Prestige</h3>
-                    <p class="af-ritual"></p>
-                    <div class="af-discovery">
-                        <small>Permanent flight speed</small>
-                        <strong class="af-bonus"></strong>
-                        <span class="af-reset-note"></span>
-                    </div>
-                    <button class="af-ascend" hidden>Start new orbit</button>
-                    <button class="af-return">Return to field</button>
-                </section>
-            </aside>
+
+    <div class="anefk-header">
+        <h2 class="anefk-title">AneFK</h2>
+        <div class="anefk-stats">
+            <span>A tide pool that lives on without you</span>
+            <span>Made in Godot</span>
+            <button class="afk-close" title="Close the game and free its memory" hidden>Close</button>
         </div>
-        <footer class="af-foot">
-            <span class="af-status" role="status"></span>
-            <div><button class="af-export">Export</button><button class="af-import">Import</button></div>
-        </footer>
     </div>
+
+    <div class="anefk-content">
+
+        <div class="afk-field">
+
+            <div class="afk-cover">
+                <div class="afk-night" aria-hidden="true">
+                    <i class="afk-moon"></i>
+                    <i class="afk-glint"></i>
+                    <i class="afk-ring"></i>
+                    <i class="afk-ring"></i>
+                    <i class="afk-ring"></i>
+                    <i class="afk-mote"></i>
+                    <i class="afk-mote"></i>
+                    <i class="afk-mote"></i>
+                    <i class="afk-mote"></i>
+                    <i class="afk-mote"></i>
+                </div>
+                <strong>AneFK</strong>
+                <small>Gather light by hand, hatch glowing creatures, and let the pool deepen while you are away.</small>
+                <button class="afk-play">Play</button>
+                <small class="afk-note">
+                    The first start downloads the Godot engine (up to 45 MB); after that it comes from the cache.<br>
+                    Played the old AneFK? This is a new game with its own save. Your old save is kept untouched.
+                </small>
+            </div>
+
+        </div>
+
+    </div>
+
 </div>
