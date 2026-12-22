@@ -767,7 +767,7 @@ export function skillOutlook(b, skill = skillState(b), key = skill.aim ? null : 
     if(!skill.ready || (skill.target && key == null))
         return null;
 
-    let damage, gauge, finisher, poison;
+    let damage, gauge, finisher, poison, crash;
     const result = turnOutlook(b, next => {
 
         if(!useSkill(next, key))
@@ -781,12 +781,24 @@ export function skillOutlook(b, skill = skillState(b), key = skill.aim ? null : 
         if(skill.aim && skill.id === "bloom")
             poison = foeByKey(next, key)?.st.poison ?? null;
 
+        // Capture the target's Block on contact. The turn forecast counts
+        // Shiro's own Block, and the foe sheds its shield before acting.
+        if(skill.aim && skill.id === "crash"){
+
+            const hit = next.events.find(e => e.kind === "crash" && e.who === key);
+
+            crash = {blocked: hit.blocked, defeated: !foeByKey(next, key), stopsReprise: hit.stopped === "reprise"};
+
+        }
+
         return true;
 
     });
 
     if(poison !== undefined)
         result.poison = poison;
+    if(crash)
+        result.crash = crash;
 
     return result && {...result, damage, gauge, finisher};
 

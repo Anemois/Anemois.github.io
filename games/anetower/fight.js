@@ -40,6 +40,7 @@ export function openFight(app, b){
                 <div class="at-skill-core"><div><b></b><small>/${hero.skill.need}<br>${hero.skill.resource}</small></div></div>
                 <span class="at-skill-label">
                     <span class="at-skill-name">${esc(hero.skill.name)}</span>
+                    <span class="at-option crash" hidden></span>
                     <span class="at-skill-outlook" hidden></span>
                 </span>
             </button>
@@ -64,7 +65,7 @@ export function openFight(app, b){
         hero: $(".at-hero"), skill: $(".at-skill"), gauge: $(".at-skill-core b"), foes: $(".at-foes"), energy: $(".at-energy"),
         draw: $(".at-pile.draw"), exhaust: $(".at-pile.exhaust"), discard: $(".at-pile.discard"),
         speed: $(".at-speed"), end: $(".at-end"), outlook: $(".at-outlook"), skillOutlook: $(".at-skill-outlook"),
-        arrow: $(".at-arrow > path"), battle: $(".at-battle")
+        crashCost: $(".at-skill-label .crash"), arrow: $(".at-arrow > path"), battle: $(".at-battle")
     };
     const hand = createHand($(".at-hand"), $(".at-flight"), b, syncAnimations);
 
@@ -212,7 +213,7 @@ export function openFight(app, b){
                 style="left:${(spot.x - spot.w / 2) / DW * 100}%;top:${(spot.y - spot.h) / DH * 100}%;width:${spot.w / DW * 100}%;height:${spot.h / DH * 100}%">
                 ${intent(foe)}
                 <span class="at-choice ${foe.id === "page" ? "page" : ""}" hidden>
-                    <span class="at-option cast bloom" hidden></span>
+                    <span class="at-option cast ${hero.skill.id}" hidden></span>
                     <span class="at-option end"></span>
                     <span class="at-option cast flash" hidden></span>
                 </span>
@@ -492,7 +493,8 @@ export function openFight(app, b){
         ui.exhaust.hidden = !b.exhaust.length;
         ui.end.disabled = busy || b.phase !== "player";
         ui.end.classList.toggle("done", !ui.end.disabled && !skill.ready && !b.hand.some(card => !B.blocked(b, card)));
-        showOutlook(ui.outlook, ui.end.disabled ? null : B.turnOutlook(b));
+        shown.outlook = ui.end.disabled ? null : B.turnOutlook(b);
+        showOutlook(ui.outlook, shown.outlook);
 
     }
 
@@ -512,12 +514,15 @@ export function openFight(app, b){
             label = loss ? `Win · −${loss} HP` : "You win";
 
         const flash = el.classList.contains("flash");
-        const compare = flash || result.flash || result.poison !== undefined;
+        const compare = flash || result.flash || result.poison !== undefined || result.crash;
+        const hold = el === ui.outlook && armed?.kind === "skill";
+
+        // Compare casting with ending immediately in the same units.
+        if((compare || hold) && result.hp && !result.won)
+            label = `${result.hp} HP left`;
 
         if(compare){
 
-            if(result.hp && !result.won)
-                label = `${result.hp} HP left`;
             label = result.finisher ? "You win now" : `End · ${label}`;
             if(flash)
                 label = `Q · ${result.damage} total damage\n${result.finisher ? "You win" : label}`;
@@ -548,9 +553,43 @@ export function openFight(app, b){
     }
 
 
+    function showCast(el, result){
+
+        const {damage, poison, crash} = result;
+
+        el.hidden = poison === undefined && !crash;
+        if(el.hidden)
+            return;
+
+        const lines = [`Q · ${damage} damage`];
+
+        if(crash){
+
+            if(crash.blocked)
+                lines.push(`${crash.blocked} blocked`);
+            if(crash.defeated)
+                lines.push("Defeated");
+            else if(crash.stopsReprise)
+                lines.push(`Stops +${REPRISE.damage}`);
+
+        }
+        else{
+
+            if(!damage)
+                lines[0] = "Q · Blocked";
+            lines.push(poison === null ? "Defeated" : `${poison} Poison left`);
+
+        }
+
+        setLabel(el, lines.join("\n"));
+
+    }
+
+
     function markTargets(){
 
         const skill = armed?.kind === "skill" ? B.skillState(b) : null;
+        let afterCrash;
 
         for(const el of ui.foes.querySelectorAll(".at-foe")){
 
@@ -574,22 +613,20 @@ export function openFight(app, b){
             if(!result)
                 continue;
 
-            const bloom = choice.querySelector(".bloom");
+            if(result.crash)
+                afterCrash = result.gauge;
 
-            bloom.hidden = result.poison === undefined;
-            if(!bloom.hidden){
-
-                const hit = result.damage ? `${result.damage} damage` : "Blocked";
-                const left = result.poison === null ? "Defeated" : `${result.poison} Poison left`;
-
-                setLabel(bloom, `Q · ${hit}\n${left}`);
-
-            }
-
+            showCast(choice.firstElementChild, result);
             showOutlook(choice.querySelector(".end"), result);
             showOutlook(choice.querySelector(".flash"), result.flash);
 
         }
+
+        // The cost is the same for every target. Show it once by Shiro.
+        ui.crashCost.hidden = afterCrash === undefined;
+        if(!ui.crashCost.hidden)
+            setLabel(ui.crashCost, afterCrash === skill.value
+                ? `Q · Keep ${afterCrash} Block` : `Q · Block ${skill.value} → ${afterCrash}`);
 
     }
 
@@ -663,6 +700,8 @@ export function openFight(app, b){
         if(!armed && !next)
             return;
 
+        const wasSkill = armed?.kind === "skill";
+
         hand.find(armed?.uid)?.classList.remove("armed");
         armed = next;
         hand.find(next?.uid)?.classList.add("armed");
@@ -670,6 +709,8 @@ export function openFight(app, b){
         ui.arrow.toggleAttribute("hidden", !next);
         arrowDirty = Boolean(next);
         markTargets();
+        if(wasSkill !== (next?.kind === "skill"))
+            showOutlook(ui.outlook, shown.outlook);
 
     }
 
