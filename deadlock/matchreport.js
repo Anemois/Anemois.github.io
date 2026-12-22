@@ -104,15 +104,13 @@ function factsOf(m, L) {
     const ally = (d) => d.ally == null ? "" : `closest teammate ${Math.round(d.ally)} m${d.ally <= ALONE_M && d.allyFought ? ", fighting too" : ""}`;
     const deathList = (ds) => ds.map((d) => {
 
-        const notes = [d.own != null ? `${d.own} against ${d.foe}` : "", ...(d.fell || []).map(fell), ally(d), d.deep ? `on their half, your team ${short(d.deep)} behind` : ""].filter(Boolean);
+        const notes = [d.own != null ? `${d.own} against ${d.foe}` : "", ...(d.fell || []).map(fell), ally(d)].filter(Boolean);
         return `${mmss(d.t)}${notes.length ? ` (${notes.join("; ")})` : ""}`;
 
     }).join(", ");
     const dropped = (ds) => ds.reduce((n, d) => n + d.drop, 0), missed = (ds) => ds.reduce((n, d) => n + d.missed, 0);
     switch(m.key) {
 
-        case "picked":
-            return `Died ${deathList(m.deaths)}${m.hunter ? `; ${m.hunter.n} of them to ${esc(L.H(m.hunter.hero_id).name)}` : ""}. Dropped ${short(dropped(m.deaths))} souls, missed about ${short(Math.round(missed(m.deaths) / 50) * 50)} while dead.`;
         case "dead-objective":
         case "lost-fights":
             return `Died ${deathList(m.deaths)}. Dropped ${short(dropped(m.deaths))} souls, missed about ${short(Math.round(missed(m.deaths) / 50) * 50)} while dead.`;
@@ -146,20 +144,26 @@ function factsOf(m, L) {
 // page) opens that player's row.
 export function mistakesCard(A, L, nameOf, focus = null) {
 
+    // the lobby's largest total sets the length of every cost gauge, so the twelve rows compare at a glance
+    const most = Math.max(0, ...A.players.map((P) => P.total || 0));
     const row = (P) => {
 
         const top = P.mistakes[0];
         const income = P.net_worth + P.dropped;
+        const gauge = P.total ? `<i class="mi-gauge"><i style="width:${((P.total || 0) / most * 100).toFixed(1)}%"></i></i>` : "";
         const sum = `<summary><span class="who">${img(L.H(P.hero_id).icon, L.H(P.hero_id).name)}<span class="nm">${nameOf(P) ? `${esc(nameOf(P))}<small>${esc(L.H(P.hero_id).name)}</small>` : esc(L.H(P.hero_id).name)}</span></span>` +
             `<span class="top">${top ? esc(top.title) : P.gone != null ? `Left the match at ${mmss(P.gone)}` : "No costly mistake found"}</span>` +
-            `<b class="cost${P.total ? "" : " none"}">${P.total ? souls(P.total) : "–"}${P.total && income && P.total < income ? `<small>${Math.round((P.total / income) * 100)}% of income</small>` : ""}</b></summary>`;
+            `<b class="cost${P.total ? "" : " none"}">${P.total ? souls(P.total) : "–"}${P.total && income && P.total < income ? `<small>${Math.round((P.total / income) * 100)}% of income</small>` : ""}${gauge}</b></summary>`;
         const body = P.mistakes.map((m) => `<li><div class="mt"><b>${esc(m.title)}</b>${m.cost != null ? `<span class="cost">${souls(m.cost)}</span>` : ""}${sureTag(m.sure)}</div>` +
             `<p class="facts">${factsOf(m, L)}</p><p class="better">${esc(m.better)}</p></li>`).join("");
         const mine = focus && P.account_id === focus;
         return `<details class="mist${top ? "" : " clean"}${mine ? " me" : ""}"${mine ? " open" : ""}>${sum}${body ? `<ul>${body}</ul>` : ""}</details>`;
 
     };
-    const side = (t) => `<div class="team t${t}${A.won === t ? " won" : ""}"><h4>${esc(TEAMS[t])}${A.won === t ? " <em>Victory</em>" : ""}</h4>` +
+    // each team's costed total, the other team's beside it as the baseline
+    const teamTotal = (t) => A.players.filter((P) => P.team === t).reduce((n, P) => n + (P.total || 0), 0);
+    const side = (t) => `<div class="team t${t}${A.won === t ? " won" : ""}"><h4><span>${esc(TEAMS[t])}${A.won === t ? " <em>Victory</em>" : ""}</span>` +
+        `<span class="mi-team${teamTotal(t) > teamTotal(1 - t) ? " more" : ""}">${teamTotal(t) ? souls(teamTotal(t)) : "–"}</span></h4>` +
         A.players.filter((P) => P.team === t).sort((a, b) => b.total - a.total).map(row).join("") + `</div>`;
     return card("Costliest mistakes", `<div class="mists">${side(0)}${side(1)}</div>`, help("mistakes"), "mistakes");
 

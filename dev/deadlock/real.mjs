@@ -228,14 +228,14 @@ for(const entry of index.matches || []) {
     console.log(T ? `turning point ${mmss(T.from)}-${mmss(T.to)} (${T.kind}, ${T.sure}, +${Math.round(T.gain)} souls, ${Math.round(T.share * 100)}% of the gain)` : "no turning point");
     console.log(`fights: ${A.fights.length} (${A.fights.filter((f) => f.list.length >= 2).length} with 2+ deaths); won/converted ${A.fightsWon.map((x) => `${x.won}/${x.converted}`).join(" vs ")}`);
     console.log(`ahead for good from ${mmss(A.forGood)}; leads not used ${A.idle.length}; free Mid Boss ${A.freeBoss.length}; stolen Mid Boss ${A.stolen.length}; Rejuvenators not pushed ${A.rejuv.length}; comeback ${A.comeback ? Math.round(A.comeback.down) : "none"}`);
-    const picks = A.players.flatMap((P) => P.mistakes.filter((m) => m.key === "picked").flatMap((m) => m.deaths.map((d) => d.ally)));
+    const picks = A.players.flatMap((P) => (P.picks?.deaths || []).map((d) => d.ally));
     if(A.time)
         console.log(`time from 10:00 (farm / heroes / out / dead): ${A.players.map((P) => P.time ? [P.time.farm, P.time.heroes, P.time.out, P.time.dead].map((x) => Math.round(x * 100)).join("/") : "-").join("  ")}`);
     if(A.paths)
         console.log(`picks: ${picks.length}; closest teammate ${picks.map((x) => x == null ? "?" : Math.round(x) + " m").join(", ")}`);
-    // picks on the enemy's half while the team was clearly behind (should be a minority of picks)
+    // picks (no longer marked as a mistake) on the enemy's half while the team was clearly behind
     if(A.paths)
-        console.log(`picks on the enemy's half while behind: ${A.players.flatMap((P) => P.mistakes.filter((m) => m.key === "picked").flatMap((m) => m.deaths.filter((d) => d.deep).map((d) => `${mmss(d.t)} ${Math.round(d.deep)} behind`))).join(", ") || "none"}`);
+        console.log(`picks on the enemy's half while behind: ${A.players.flatMap((P) => (P.picks?.deaths || []).filter((d) => d.deep).map((d) => `${mmss(d.t)} ${Math.round(d.deep)} behind`)).join(", ") || "none"}`);
     // heroes away from fights their team lost: how often, how far, doing what (should be a few a game at most)
     if(A.paths) {
 

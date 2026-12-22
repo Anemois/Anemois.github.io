@@ -251,7 +251,7 @@ dates on the page.
 Used by: nothing new on the site; it backs the lane check's 9:00 caveat and the farm rule's
 better options (waves before camps).
 
-## Where heroes die: alone or near the team (site rule, hour 5)
+## Where heroes die: alone or near the team (site rule, hour 5; no longer a mistake since Dec 22)
 
 - A pick (no other death within 20 s, no objective taken) is "alone" when no living teammate
   was within 40 m. 40 m covers gun range and most ability ranges, so a teammate that close could
@@ -390,6 +390,13 @@ cycles, no desperation fights; Shotty and Metro: out of their jungle while their
 Lane deaths (before 9:00) are left to the lane check as before. Not checked on real matches: how
 often it fires (real.mjs prints each one). If it marks most picks of a trailing team, the line between
 bases may be too close to the middle of a lane; consider requiring the death to be well past it.
+
+Retired 2026-12-22 (04:46 UTC run): on 120 real ranked matches a lone death on the team's *own* half
+while behind marked losers more than one on the enemy's half (odds vs deaths 3.26 against 1.81, both
+halves of the set agree), so "farm your own half when behind" isn't what separates the result in this
+data; being behind is. The whole "Picked off" mistake went with it (0.96 vs the death count). See
+match-data.md "Picked off, split into its sub-cases". The guides' advice stays good practice; the site
+just can't show from this data that it decided games.
 
 ## Late-November patches that change the rules (hour 13)
 

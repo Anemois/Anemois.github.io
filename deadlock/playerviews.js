@@ -484,7 +484,6 @@ async function itemTiming(ctx, S, rows) {
 
 // The match analysis run over the newest games with full lobby data: the mistakes that come back.
 const REPEAT = {
-    "picked": ["Picked off", "Farm the side of the map your team holds; leave enemy jungle when they go missing."],
     "lost-fights": ["Died in lost fights", "Take fights with the numbers, items or an objective on your side; leave early when one turns."],
     "unspent": ["Died with an item's souls unspent", "Stop at a shop before a fight; unspent souls add no power."],
     "lane": ["Behind in lane at 9:00", "Last-hit and deny first; trade only when it costs the enemy a wave."],

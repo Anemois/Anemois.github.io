@@ -7,6 +7,7 @@
 //
 //   node dev/deadlock/study.mjs <folder>            # one line per rule
 //   node dev/deadlock/study.mjs <folder> --json     # the same numbers as JSON
+//   node dev/deadlock/study.mjs <folder> --split    # also each rule's sub-cases (picked:alone, ...)
 //
 // Lift alone can mislead: losers die more, so any rule that needs several deaths marks more losers
 // whatever it checks. The "odds vs deaths" column is a Mantel-Haenszel odds ratio of being marked
@@ -21,7 +22,7 @@ import {fileURLToPath, pathToFileURL} from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
 const load = (f) => import(pathToFileURL(path.join(site, "deadlock", f)));
-const {analyseMatch, matchBadge} = await load("analysis.js");
+const {analyseMatch, matchBadge, ALONE_M} = await load("analysis.js");
 const {itemTimeAt, RANK_GROUPS} = await load("core.js");
 const {distsByHero} = await load("playerstats.js");
 
@@ -33,6 +34,47 @@ if(!folder) {
 
 }
 const json = process.argv.includes("--json");
+const split = process.argv.includes("--split");
+// Sub-cases of a rule, each counted as a rule of its own with --split: a player counts for a sub-case
+// when at least one of the rule's deaths fits it.
+const SUBCASES = {
+    picked: {
+        alone: (d) => d.ally != null && d.ally > ALONE_M,
+        "near-idle": (d) => d.ally != null && d.ally <= ALONE_M && d.allyFought === false,
+        "near-fought": (d) => d.ally != null && d.ally <= ALONE_M && d.allyFought === true,
+        deep: (d) => !!d.deep,
+        "behind-own-half": (d) => d.behind > 0 && d.theirHalf === false,
+        "ahead-their-half": (d) => !d.behind && d.theirHalf === true,
+        "even-own-half": (d) => !d.behind && d.theirHalf === false,
+        "not-deep": (d) => !d.deep,
+        "before-20": (d) => d.t < 1200,
+        "from-20": (d) => d.t >= 1200,
+    },
+    "dead-objective": {
+        "boss": (d) => d.fell.some((o) => o.boss),
+        "guardian": (d) => d.fell.some((o) => o.name === "Guardian"),
+        "walker": (d) => d.fell.some((o) => o.name === "Walker"),
+        "base": (d) => d.fell.some((o) => !o.boss && o.name !== "Guardian" && o.name !== "Walker"),
+        "behind": (d) => d.behind > 0,
+        "not-behind": (d) => !d.behind,
+        "before-20": (d) => d.t < 1200,
+        "from-20": (d) => d.t >= 1200,
+    },
+    "lost-fights": {
+        "behind": (d) => d.behind > 0,
+        "not-behind": (d) => !d.behind,
+        "before-20": (d) => d.t < 1200,
+        "from-20": (d) => d.t >= 1200,
+    },
+};
+const keysOf = (m) => {
+
+    const subs = split && SUBCASES[m.key];
+    if(!subs)
+        return [m.key];
+    return [m.key, ...Object.entries(subs).filter(([, f]) => (m.deaths || []).some(f)).map(([k]) => `${m.key}:${k}`)];
+
+};
 const read = (f) => fs.readFileSync(path.join(folder, f));
 const S = JSON.parse(read("snapshot.json").toString("utf8"));
 const index = JSON.parse(read("samples/index.json").toString("utf8"));
@@ -101,14 +143,16 @@ for(const entry of index.matches || []) {
         const raw = mi.players.find((x) => x.player_slot === P.slot);
         const st = stratum(Math.min(7, (raw?.death_details || []).filter((d) => d.game_time_s > 540).length));
         st[won ? "won" : "lost"]++;
-        for(const m of new Map(P.mistakes.map((m) => [m.key, m])).values()) {
+        // picks are no longer marked on the page, but still measured here, under "picked (unmarked)"
+        const all = P.picks ? [...P.mistakes, {...P.picks, key: "picked", sure: "unmarked"}] : P.mistakes;
+        for(const [key, m] of new Map(all.flatMap((m) => keysOf(m).map((k) => [k, m]))).entries()) {
 
-            const r = rule(m.key);
+            const r = rule(key);
             r[won ? "won" : "lost"]++;
-            const c = st.marked.get(m.key) || st.marked.set(m.key, [0, 0]).get(m.key);
+            const c = st.marked.get(key) || st.marked.set(key, [0, 0]).get(key);
             c[won ? 0 : 1]++;
             r.sure[m.sure] = (r.sure[m.sure] || 0) + 1;
-            if(m.cost) {
+            if(m.cost && key === m.key && m.sure !== "unmarked") {
 
                 r.cost.push(m.cost);
                 cost[won ? 0 : 1] += m.cost;
@@ -151,9 +195,9 @@ else {
 
     const pct = (x) => `${Math.round(x * 100)}%`.padStart(4);
     console.log(`${matches} matches (${skipped} skipped), typical players for ${out.typical.join(", ") || "no rank group (farm and objective damage can't fire)"}`);
-    console.log("rule            winners losers  lift  odds vs deaths  median souls  how sure");
+    console.log("rule               winners losers  lift  odds vs deaths  median souls  how sure");
     for(const x of rows)
-        console.log(`${x.key.padEnd(15)} ${pct(x.winners)}   ${pct(x.losers)}  ${x.lift == null ? "  -  " : x.lift.toFixed(2).padStart(5)}  ${(x.oddsVsDeaths == null ? "-" : x.oddsVsDeaths.toFixed(2)).padStart(14)}  ${String(x.medianCost == null ? "-" : Math.round(x.medianCost)).padStart(11)}  ${Object.entries(x.sure).map(([k, n]) => `${k} ${n}`).join(", ")}`);
+        console.log(`${x.key.padEnd(18)} ${pct(x.winners)}   ${pct(x.losers)}  ${x.lift == null ? "  -  " : x.lift.toFixed(2).padStart(5)}  ${(x.oddsVsDeaths == null ? "-" : x.oddsVsDeaths.toFixed(2)).padStart(14)}  ${String(x.medianCost == null ? "-" : Math.round(x.medianCost)).padStart(11)}  ${Object.entries(x.sure).map(([k, n]) => `${k} ${n}`).join(", ")}`);
     console.log(`losing team's costed mistakes above the winner's in ${losersCostMore} of ${matches} matches`);
 
 }

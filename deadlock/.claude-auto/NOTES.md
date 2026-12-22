@@ -12,6 +12,39 @@ Leads not covered (no transcript reachable): Deathy pwr2WGHEKMA (3 pillars of ma
 game), YHc-NMmPjHg (14 timers), 5O2xp1Rc9cU (early game), tsq0e24Cfi0 (9 things); Paz 2nnVJR_gCqM;
 Skill Capped ZX2YFNL06s0; Lomein saOEq3zRRMk (Shiv).
 
+## 2026-12-22, run at 04:46 UTC (thread)
+
+Network: YouTube and deadlock.wiki refused again; no transcripts folder. deadlock-api and statlocker.gg answer,
+deadlocklabs.gg 403. Playwright via `/tmp/pw`.
+
+Done:
+- Main: "Picked off" retired (Next 1 of the last run). `study.mjs --split` counts each rule's sub-cases;
+  picked split 10 ways (knowledge/match-data.md "Picked off, split into its sub-cases"). Nothing about how
+  the pick happened beats the death count (alone 0.89, teammate idle 0.90, teammate fighting 1.12, before
+  20:00 0.77, from 20:00 1.14). The old "on their half while behind" (1.81) failed its control: a pick on the
+  team's own half while behind marked losers more (3.26; halves 2.43/4.99 vs 1.55/2.50), so the sign was the
+  team being behind, not the half. analysis.js keeps the sorting in `P.picks` (with `behind`, `theirHalf` on
+  each death) for study.mjs ("picked, unmarked") and real.mjs; the mistake, its titles, advice and facts are
+  gone from matchreport.js, playerviews.js and the popups (mistakes popup says why; the death map's popup no
+  longer says deaths on their half while behind are the overextension). Losing team's costed mistakes now the
+  larger in 105 of 120 (104 before). Smoke reworked (picks still sorted right, never shown); recurring test
+  now uses a lost lane. lessons.md row + Match analysis paragraph updated.
+- Design: Costliest mistakes card as a ledger. Each team heading has its costed total on the right over a
+  brass hairline (red on the side with more: the other team is its baseline); under each costed player's total
+  a thin gauge runs leftward to the lobby's largest total and ends in a cut red tip; the advice line has a
+  double rule; the opened player's row no longer has its name touching the brass marker. Mock: the second
+  hero's lane goes badly, so the browser check sees a costed row (with picks gone the mock had none).
+
+Next:
+1. Lane (1.19, halves 1.49/0.93): fetch another 120 matches (`fetch-study.mjs`) into a second folder and settle it.
+2. Dead-objective: split done this run (knowledge/match-data.md, last section): Guardian and Walker deaths
+   say nothing beyond the death count (0.72 to 0.75, both halves); base falls and the Mid Boss carry it, and
+   "behind" is close to the result. First add a deaths x souls-lead stratification to study.mjs, then decide
+   whether dead-objective shrinks to the Mid Boss and lost-fights counts only when not already behind.
+   Unspent (1.42) not split yet.
+3. Lanes card: fraction instead of the average gap, if the Overview can afford the lookups.
+4. Research statlocker.gg (answers 200); transcripts only if YouTube opens.
+
 ## 2026-12-22, run at 03:46 UTC (thread)
 
 Network: YouTube and deadlock.wiki refused by this session's network settings; no transcripts folder.

@@ -419,7 +419,7 @@ try {
     expect(A.turn && A.turn.from === 900 && A.turn.to === 1080 && A.turn.kind === "fight-objective", `analysis: wrong turning point ${JSON.stringify(A.turn && {from: A.turn.from, to: A.turn.to, kind: A.turn.kind})}`);
     expect(A.turn.fights[0]?.lost.join() === "1,4" && A.turn.sure === "sure", "analysis: the deciding fight is not 4 for 1");
     expect(A.fightsWon[0].won === 2 && A.fightsWon[0].converted === 1 && A.fightsWon[1].won === 0, `analysis: fights won or turned into objectives are miscounted ${JSON.stringify(A.fightsWon)}`);
-    expect(has(7, "picked") && !has(7, "lost-fights"), "analysis: a lone death is not a pick");
+    expect(P(7).picks?.n === 1 && !has(7, "picked") && !has(7, "lost-fights"), "analysis: a lone death is not a pick, or is still marked as a mistake (retired Dec 22)");
     // heroes up when objectives fell: at 16:40 slot 11 (index 10) is still dead, slot 2 back up
     expect(A.objectives[0].alive?.join() === "6,5", `analysis: heroes up at the Walker are wrong ${A.objectives[0].alive}`);
     expect(A.freeBoss.length === 1 && A.freeBoss[0].by === 0 && A.freeBoss[0].alive.join() === "6,6", `analysis: the uncontested Mid Boss is not found ${JSON.stringify(A.freeBoss)}`);
@@ -484,21 +484,33 @@ try {
     expect(Math.abs(rvT.dead - 3 / 601) < 1e-9 && Math.abs(rvT.npc - 598 / 601) < 1e-9, `analysis: a revive's 0 health counts as time on troopers ${JSON.stringify(rvT)}`);
     const placed = (where, extra = {}) => ({...made, ...extra, match_paths: {interval_s: 1, x_resolution: 20000, y_resolution: 1, paths: made.players.map((p) => ({
         player_slot: p.player_slot, x_min: -10000, x_max: 10000, y_min: 0, y_max: 0, x_pos: Array(1800).fill(10000 + (where[p.player_slot] ?? (p.team ? 0 : -8000))), y_pos: Array(1800).fill(0)}))}});
-    const pick = (G) => G.players.find((x) => x.slot === 7).mistakes.find((m) => m.key === "picked");
+    // picks are no longer a mistake (Dec 22), but the analysis still sorts them for the study script
+    const pick = (G) => G.players.find((x) => x.slot === 7).picks;
+    const card = (G) => mistakesCard(G, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "");
     // team 1 stands at 0; slot 7 at 5,000 units (127 m from them)
     const far = analyseMatch(placed({7: 5000}));
-    expect(far.paths && pick(far)?.title === "Picked off alone" && pick(far).far === 1 && Math.round(pick(far).deaths[0].ally) === 127, `analysis: a pick 127 m from every teammate is not alone ${JSON.stringify(pick(far) && {t: pick(far).title, a: pick(far).deaths[0].ally})}`);
-    expect(/11:40 \(closest teammate 127 m\)/.test(mistakesCard(far, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: the closest teammate's distance is not on the match page");
+    expect(far.paths && pick(far)?.far === 1 && Math.round(pick(far).deaths[0].ally) === 127, `analysis: a pick 127 m from every teammate is not alone ${JSON.stringify(pick(far) && {a: pick(far).deaths[0].ally})}`);
+    expect(!/Picked off|11:40/.test(card(far)), "analysis: a pick still shows as a mistake on the match page");
+    // the Mistakes card: each team's costed total, the larger in red, and a gauge only under rows with a cost
+    {
+
+        const html = card(A);
+        const totals = [0, 1].map((t) => A.players.filter((x) => x.team === t).reduce((n, x) => n + x.total, 0));
+        const costed = A.players.filter((x) => x.total > 0).length;
+        expect((html.match(/class="mi-team/g) || []).length === 2 && (html.match(/class="mi-team more"/g) || []).length === (totals[0] === totals[1] ? 0 : 1) &&
+            (html.match(/class="mi-gauge"/g) || []).length === costed && costed > 0 && /class="mi-gauge"><i style="width:100\.0%"/.test(html),
+            `mistakes card: team totals or cost gauges wrong ${JSON.stringify({totals, costed})}`);
+
+    }
     const close = analyseMatch(placed({7: 1000}));
-    expect(pick(close)?.title === "Picked off" && pick(close).near === 1 && /didn't trade back/.test(pick(close).better), "analysis: a pick 25 m from a teammate is called alone");
+    expect(pick(close)?.near === 1 && pick(close).far === 0, "analysis: a pick 25 m from a teammate is called alone");
     // with combat_type: the close teammate fighting heroes before the death makes it a small fight;
     // one hitting troopers stood by (slot 7 dies at 950; its closest teammate is slot 8)
     const withCt = (kind) => ({...placed({7: 1000}), match_paths: {...placed({7: 1000}).match_paths, paths: placed({7: 1000}).match_paths.paths.map((p) => ({...p, combat_type: Array(1800).fill(p.player_slot === 8 ? kind : 0)}))}});
     const pFought = pick(analyseMatch(withCt(1))), pIdle = pick(analyseMatch(withCt(2)));
-    expect(pFought?.deaths[0].allyFought === true && /small fight beside a teammate within 40 m that got no kill back/.test(pFought.better) && !/wasn't fighting/.test(pFought.better), `analysis: a close teammate fighting heroes is read as standing by ${pFought && pFought.better}`);
-    expect(/\(closest teammate 25 m, fighting too\)/.test(mistakesCard(analyseMatch(withCt(1)), {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: a small fight's teammate is not on the match page");
-    expect(pIdle?.deaths[0].allyFought === false && /wasn't fighting, and didn't trade back/.test(pIdle.better), `analysis: a close teammate hitting troopers is read as fighting ${pIdle && pIdle.better}`);
-    expect(pick(close).deaths[0].allyFought == null && !/wasn't fighting|small fight/.test(pick(close).better), "analysis: without combat_type a close teammate is said to have fought or not");
+    expect(pFought?.deaths[0].allyFought === true, "analysis: a close teammate fighting heroes is read as standing by");
+    expect(pIdle?.deaths[0].allyFought === false, "analysis: a close teammate hitting troopers is read as fighting");
+    expect(pick(close).deaths[0].allyFought == null, "analysis: without combat_type a close teammate is said to have fought or not");
     // death_pos wins over the path; a teammate who is dead at the time doesn't count as near
     const byPos = analyseMatch({...placed({7: 0}), players: placed({}).players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 700, death_duration_s: 20, death_pos: {x: 5000, y: 0, z: 0}}]} : p)});
     expect(pick(byPos)?.far === 1, "analysis: death_pos is not used for where a hero died");
@@ -534,15 +546,15 @@ try {
         expect(/On the enemy's half<\/th><td>0<\/td><td>1<\/td>/.test(all), "map: enemy-half counts are wrong");
         expect(analyseMatch(made).map === null && mapCard(analyseMatch(made), Lm, () => "", null, null, () => "") === "", "map: drawn without positions");
         // a pick on the enemy's half is marked only while the team was clearly behind in souls
-        const pick7 = (G) => G.players.find((x) => x.slot === 7).mistakes.find((m) => m.key === "picked");
+        const pick7 = (G) => G.players.find((x) => x.slot === 7).picks;
         const gapAt = (G, t) => { const r = G.lead.filter((x) => x[0] <= t).pop(); return r[1]; };
         // team 1's souls moved by `by` a player from 9:00 on, so the gap at 11:40 (Archmother's lead) is set by the test
         const shifted = (by) => ({...mapG, players: mapG.players.map((p) => p.team ? {...p, stats: p.stats.map((s) => ({...s, net_worth: s.net_worth + (s.time_stamp_s >= 540 ? by : 0)}))} : p)});
         const base = gapAt(MA, 700);
         const behind = analyseMatch(shifted(Math.round((base - 12000) / 6)));
-        expect(pick7(behind)?.deep === 1 && pick7(behind).title === "Picked off on their half while behind" && pick7(behind).deaths[0].deep >= 11000 && /enemy's half of the map while your team was clearly behind/.test(pick7(behind).better) && !/Farm within reach/.test(pick7(behind).better),
+        expect(pick7(behind)?.deep === 1 && pick7(behind).deaths[0].deep >= 11000 && pick7(behind).deaths[0].behind >= 11000 && pick7(behind).deaths[0].theirHalf === true,
             `analysis: a pick on the enemy's half while behind is not marked ${JSON.stringify(pick7(behind) && {deep: pick7(behind).deep, gap: gapAt(behind, 700)})}`);
-        expect(/11:40 \([^)]*on their half, your team 1\d(\.\d)?k behind\)/.test(mistakesCard(behind, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: the souls gap of a pick on the enemy's half is not on the match page");
+        expect(!/on their half|Picked off/.test(mistakesCard(behind, {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: a pick on the enemy's half while behind still shows as a mistake");
         const ahead = analyseMatch(shifted(Math.round((base + 12000) / 6)));
         expect(pick7(ahead)?.deep === 0 && !pick7(ahead).deaths[0].deep, "analysis: a pick on the enemy's half while ahead is marked as behind");
         // 3,000 behind is under the 4,000 line
@@ -555,7 +567,7 @@ try {
 
     }
     expect(pick(analyseMatch(placed({7: 5000, 8: 5000})))?.near === 1, "analysis: a living teammate next to the pick is not seen");
-    expect(pick(A)?.title === "Picked off" && pick(A).far === 0 && pick(A).near === 0 && !A.paths, "analysis: a match without positions claims where heroes were");
+    expect(pick(A) && pick(A).far === 0 && pick(A).near === 0 && !A.paths, "analysis: a match without positions claims where heroes were");
     // away from a lost fight: Archmother loses 4 for 1 at 15:50-16:02 while slot 12 stands 6,000 units
     // (152 m) from it; Hidden King had 6 there, Archmother 5, so slot 12 would have evened it
     const pathOf = (G, slot, fn) => ({...G, match_paths: {...G.match_paths, paths: G.match_paths.paths.map((x) => x.player_slot === slot ? {...x, ...fn(x)} : x)}});
@@ -637,7 +649,7 @@ try {
     const rough = analyseMatch({...made, players: made.players.map((p) => ({...p, death_details: []}))});
     expect(!rough.freeBoss.length && rough.objectives.every((o) => !o.alive), "analysis: heroes up are guessed without death times");
     const twice = analyseMatch({...made, players: made.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 700, death_duration_s: 20, killer_player_slot: 3}, {game_time_s: 1300, death_duration_s: 30, killer_player_slot: 3}]} : p)});
-    expect(twice.players.find((x) => x.slot === 7).mistakes.find((m) => m.key === "picked")?.hunter?.hero_id === 3, "analysis: the hero who keeps picking a player off is not named");
+    expect(twice.players.find((x) => x.slot === 7).picks?.hunter?.hero_id === 3, "analysis: the hero who keeps picking a player off is not found");
     expect(has(8, "dead-objective") && /Walker/.test(P(8).mistakes[0].title), "analysis: dying before the Walker fell is not found");
     expect(has(11, "lost-fights") && has(11, "dead-objective"), "analysis: a death in a lost fight is not found");
     // a fall counts against a death only when it left the team exactly one hero short (36 real
@@ -660,8 +672,8 @@ try {
     expect(/^Dead when the \w+ fell \(2 deaths\)$/.test(both), `analysis: two deaths and one objective titled ${both}`);
     const many = titleOf([{team: 1 - foe, team_objective_id: 10, destroyed_time_s: d8.t + 2}], [{game_time_s: d8.t - 2, death_duration_s: d8.dur + 5, killer_player_slot: 2}, {game_time_s: d8.t, death_duration_s: d8.dur, killer_player_slot: 2}]);
     expect(many === "2 deaths while 2 objectives fell", `analysis: two deaths and two objectives titled ${many}`);
-    expect(!has(2, "lost-fights") && !has(2, "picked"), "analysis: a death in a won fight counts as a mistake");
-    expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 300, death_duration_s: 15}]} : p)}).players.find((x) => x.slot === 7).mistakes.some((m) => m.key === "picked"), "analysis: a lane death is counted twice, as a pick and in the lane");
+    expect(!has(2, "lost-fights") && !P(2).picks, "analysis: a death in a won fight counts as a mistake");
+    expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 300, death_duration_s: 15}]} : p)}).players.find((x) => x.slot === 7).picks, "analysis: a lane death is counted twice, as a pick and in the lane");
     expect(has(1, "lane") && Math.abs(P(1).mistakes.find((m) => m.key === "lane").cost - 3 * 540) < 1, "analysis: the lost lane is missing or costed wrong");
     // the same 1,620 souls behind, but under 15% of the lane opponent's souls (everyone 10k richer)
     const richer = {...made, players: made.players.map((p) => ({...p, net_worth: p.net_worth + 10000, stats: p.stats.map((s) => ({...s, net_worth: s.net_worth + 10000}))}))};
@@ -853,8 +865,12 @@ try {
     const lob = made.players.map((p) => ({...p, account_id: 500 + p.player_slot, death_details: JSON.parse(JSON.stringify(p.death_details))}));
     const R = recurring([1, 2, 3, 4, 5].map((i) => ({match_id: i, team: "Team1", won: false, duration_s: 1800, start_time: 1000 + i, hero_id: 7, upgrades: []})),
         Object.fromEntries([1, 2, 3, 4, 5].map((i) => [i, lob])), 507);
-    const picks = R.list.find((k) => k.key === "picked");
-    expect(R.games === 5 && picks?.games === 5 && picks.perGame === 1 && picks.worst?.match_id, `analysis: repeating mistakes are miscounted ${JSON.stringify(R.list.map((k) => [k.key, k.games]))}`);
+    expect(R.games === 5 && !R.list.some((k) => k.key === "picked"), `analysis: repeating mistakes list a retired pick ${JSON.stringify(R.list.map((k) => [k.key, k.games]))}`);
+    // slot 1's lost lane comes back every game
+    const R1 = recurring([1, 2, 3, 4, 5].map((i) => ({match_id: i, team: "Team0", won: false, duration_s: 1800, start_time: 1000 + i, hero_id: 1, upgrades: []})),
+        Object.fromEntries([1, 2, 3, 4, 5].map((i) => [i, lob])), 501);
+    const lanes = R1.list.find((k) => k.key === "lane");
+    expect(R1.games === 5 && lanes?.games === 5 && lanes.perGame === 1 && lanes.worst?.match_id, `analysis: repeating mistakes are miscounted ${JSON.stringify(R1.list.map((k) => [k.key, k.games]))}`);
     expect(respawnAt(1200) === 38 && respawnAt(4000) === 90 && objectiveName(5) === "Walker" && objectiveName("k_eCitadelTeamObjective_Tier1_Lane3") === "Guardian", "analysis: respawn table or objective names are wrong");
 
     expect((await page("#/players?q=76561199010232691")).out?.redirect === "#/player/1049966963", "players: a SteamID64 does not open the player");

@@ -5610,6 +5610,45 @@ svg.souls rect.turn {
 }
 
 
+/* the team's name on the left, its costed total on the right over a brass hairline */
+.mists h4 {
+
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:10px;
+    padding-bottom:6px;
+    border-bottom:1px solid var(--brass);
+
+}
+
+
+.mists h4 + .mist {
+
+    border-top:0;
+
+}
+
+
+.mists h4 .mi-team {
+
+    color:var(--dim);
+    font-family:Arial, Helvetica, sans-serif;
+    font-size:13px;
+    font-variant-numeric:tabular-nums;
+    letter-spacing:0;
+    text-transform:none;
+
+}
+
+
+.mists .team h4 .mi-team.more {
+
+    color:var(--down);
+
+}
+
+
 .mists h4 em {
 
     margin-left:6px;
@@ -5735,6 +5774,45 @@ svg.souls rect.turn {
 }
 
 
+/* how this row's total compares with the lobby's largest: a thin track, a red fill ending in a cut tip
+   at the length (the bar runs leftward from under the figure) */
+.mist .mi-gauge {
+
+    position:relative;
+    display:block;
+    width:72px;
+    height:3px;
+    margin-top:4px;
+    background:var(--line);
+
+}
+
+
+.mist .mi-gauge > i {
+
+    position:absolute;
+    top:0;
+    right:0;
+    bottom:0;
+    background:linear-gradient(90deg, var(--down), rgba(238, 107, 91, 0.3));
+
+}
+
+
+.mist .mi-gauge > i::before {
+
+    content:"";
+    position:absolute;
+    top:-2px;
+    left:-3px;
+    width:7px;
+    height:7px;
+    background:var(--down);
+    transform:rotate(45deg);
+
+}
+
+
 .mist ul {
 
     margin:0;
@@ -5807,7 +5885,7 @@ svg.souls rect.turn {
 .mist .better {
 
     padding-left:10px;
-    border-left:2px solid var(--up);
+    border-left:3px double var(--up);
 
 }
 
@@ -5856,6 +5934,7 @@ svg.souls rect.turn {
 
 .mist.me summary {
 
+    padding-left:10px;
     box-shadow:inset 3px 0 0 var(--accent);
 
 }

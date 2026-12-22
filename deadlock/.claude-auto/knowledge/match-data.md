@@ -353,8 +353,51 @@ they marked lost *less* often, in both halves, so both were retired (as late ite
 matrix can't do better: lethal damage is already the ~40 s before each death, but its samples are 180 s
 apart, so single deaths can't be told apart. What killed each hero and seconds held stay on the Deaths tab.
 
-Still to look at: "picked" (Sure, carries the death's soul cost) says nothing beyond the death count
-(0.96). Its cost is a death's cost, so it isn't wrong, but its sub-cases should be checked the same way
-(deep on the enemy half while behind had lift 8.5 on the 90-match set; with a teammate near 2.2). Lane is
-noisy between halves. Lost-fights and away gain once deaths are held equal: they are the macro rules
-that say most.
+Lane is noisy between halves. Lost-fights and away gain once deaths are held equal: they are the macro
+rules that say most.
+
+## Picked off, split into its sub-cases (2026-12-22, run at 04:46 UTC)
+
+`study.mjs --split` counts a player for a sub-case when one of their picks fits it (same 120 matches;
+a pick = no other hero died within 20 s and the team took nothing; deaths before 9:00 go to the lane):
+
+| sub-case | winners | losers | lift | odds vs deaths | half A / half B |
+| --- | --- | --- | --- | --- | --- |
+| any pick | 27% | 38% | 1.43 | 0.96 | 1.09 / 0.84 |
+| alone (no teammate within 40 m) | 19% | 25% | 1.37 | 0.89 | 0.92 / 0.84 |
+| teammate within 40 m, not fighting | 7% | 11% | 1.45 | 0.90 | 1.08 / 0.71 |
+| teammate within 40 m, fighting | 5% | 8% | 1.73 | 1.12 | 1.13 / 1.12 |
+| before 20:00 | 16% | 19% | 1.19 | 0.77 | 0.84 / 0.70 |
+| from 20:00 | 13% | 24% | 1.78 | 1.14 | 1.16 / 1.08 |
+| enemy half, team behind (the old `deep`) | 2% | 7% | 2.88 | 1.81 | 1.55 / 2.50 |
+| own half, team behind | 4% | 19% | 4.79 | 3.26 | 2.43 / 4.99 |
+| own half, not behind | 11% | 12% | 1.09 | 0.66 | 0.75 / 0.59 |
+| enemy half, not behind | 13% | 8% | 0.64 | 0.42 | 0.53 / 0.32 |
+
+Reading: no sub-case about *how* the pick happened beats the death count. The only strong ones are the
+"team behind" ones, and the own half beats the enemy half there in both halves of the set: the sign was
+the team being behind (which is close to the result itself), not where the player died. So the site's
+"Picked off" mistake and its "on their half while behind" title and advice were retired. Picks stay in
+`P.picks` (analysis.js) for the study script and `real.mjs`, still feed the unspent check, and show as
+rings on the Deaths map. Deaths on the enemy's half while *ahead* mark winners (0.42): pressure, not a
+mistake. With picks gone the losing team's costed mistakes are the larger in 105 of 120 matches (104
+before).
+
+## Dead-objective and lost-fights, split the same way (2026-12-22, run at 04:46 UTC; not acted on yet)
+
+Same 120 matches, `study.mjs --split` (odds vs deaths; halves A / B in brackets). Every death now carries
+`behind` and `theirHalf` in analysis.js, so any death rule can be split by them.
+
+- dead-objective: Guardian 0.75 (0.99 / 0.55), Walker 0.72 (0.71 / 0.74), not behind 0.91 (0.83 / 0.99),
+  before 20:00 0.72. Strong only for base structures (Shrine, Base Guardian, Patron) 6.32 (3.41 / 13.59),
+  the Mid Boss 3.58 (7.62 / 2.07), behind 2.65 and from 20:00 3.10. Losing the base is close to losing the
+  game itself, so that part is mostly the result, not a mistake. Dying as a Guardian or Walker falls says
+  nothing beyond the death count.
+- lost-fights: behind 9.02, from 20:00 6.20; not behind 1.21 (0.97 / 1.57), before 20:00 1.17. It keeps
+  some signal when the team isn't behind, unlike the others, but most of its strength is the trailing team.
+
+Method note: "behind" (4k and 5% of the team's souls) is nearly the result, so a rule or sub-case that needs
+it will always look strong. The fair test is the death count *and* the souls lead at the death held equal
+(stratify by deaths after 9:00 x behind / even / ahead). Do that in study.mjs before changing these two
+rules: dead-objective may need to shrink to the Mid Boss (and say plainly that base falls are the game
+ending), and lost-fights may need its cost shown only when the team wasn't already behind.

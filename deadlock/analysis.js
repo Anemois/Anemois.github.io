@@ -1388,6 +1388,9 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
         const short1 = (o) => !o.alive || o.alive[p.team] + 1 === o.alive[1 - p.team];
         const lost = swapped ? [] : objectives.filter((o) => o.by !== p.team && o.t > d.t && o.t <= d.t + d.dur + OBJ_GRACE && short1(o));
         const e = { ...d, cost, drop, missed, fell: [...lost.filter((o) => !o.boss), ...lost.filter((o) => o.boss)] };
+        // kept for the study script's sub-cases: the team's souls gap at the death and the half it came on
+        e.behind = brawl ? 0 : behindAt(lead, d.t, p.team) || 0;
+        e.theirHalf = half.get(`${p.player_slot}:${d.t}`) ?? null;
         if(e.fell.length)
             kinds.objective.push(e);
         // lane deaths are judged by the lane check, which already counts what they cost
@@ -1396,9 +1399,8 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
         else if(!fight || fight.list.length === 1) {
 
             // on the enemy's half while the team was clearly behind in souls (not in street brawl, a map of its own)
-            const behind = brawl ? 0 : behindAt(lead, d.t, p.team);
-            if(half.get(`${p.player_slot}:${d.t}`) === true && behind)
-                e.deep = behind;
+            if(e.theirHalf === true && e.behind)
+                e.deep = e.behind;
             kinds.alone.push(e);
 
         }
@@ -1428,6 +1430,15 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
             better: rough ? "Back off before the enemy's push reaches the objective. Alive, you can defend it with the wave; dead, your team defends it a hero short."
                 : "Back off before the enemy's push reaches the objective. Alive, your team would have had as many heroes as theirs to defend it; dead, it was one short.",
         });
+    // ---- picked off: not marked. A lone death (no other hero within 20 s, nothing taken for it) needs a
+    // death, and losers die more, so it marked losers 1.4 times as often as winners; among players with the
+    // same number of deaths after 9:00 it said nothing more (Mantel-Haenszel odds 0.96 on 120 real ranked
+    // matches, Dec 22; 1.09 and 0.84 on the two halves). No sub-case held up either: alone, a teammate
+    // close by, before or after 20:00 all sit near 1. On the enemy's half while behind looked strong (1.81),
+    // but a lone death on the team's own half while behind marked losers more (3.26, both halves agree), so
+    // that sign was the team being behind, not where the death came. The deaths still count in the souls
+    // dropped (scoreboard), the unspent check and the Deaths tab; what was found stays in P.picks for the study script.
+    let picks = null;
     if(kinds.alone.length) {
 
         // the enemy hero who made most of these picks, when one made two or more
@@ -1440,40 +1451,13 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
 
         }
         const hunter = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
-        // with positions: picks with no living teammate within ALONE_M (nobody could help or trade), and
-        // picks with one close by who didn't trade back
-        const n = kinds.alone.length;
+        // with positions: picks with no living teammate within ALONE_M, and picks with one close by
         const far = kinds.alone.filter((d) => d.ally != null && d.ally > ALONE_M).length;
         const near = kinds.alone.filter((d) => d.ally != null && d.ally <= ALONE_M).length;
-        // a pick on the enemy's half while clearly behind leads the title: in 90 real ranked matches it
-        // marked 9% of losers and 1% of winners, the plainest sign of a losing player of any rule
-        const deep = kinds.alone.filter((d) => d.deep).length;
-        const title = deep
-            ? (n > 1 ? `Picked off ${n} times, ${deep === n ? "each" : deep} on their half while behind` : "Picked off on their half while behind")
-            : n > 1 ? `Picked off ${n} times${far === n ? ", alone each time" : far ? `, ${far} alone` : ""}` : far ? "Picked off alone" : "Picked off";
-        const said = [`No other hero died within 20 s of ${n > 1 ? "these deaths" : "this death"} and your team took no objective, so ${n > 1 ? "they" : "it"} bought nothing.`];
-        if(far)
-            said.push(far === n ? `No teammate was within ${ALONE_M} m to help or trade.` : `${far} of them came with no teammate within ${ALONE_M} m.`);
-        // a close teammate who was fighting heroes too made it a small fight that got no kill back; one
-        // who wasn't stood by (90 real matches: 37% of close teammates were fighting)
-        const close = (f) => kinds.alone.filter((d) => d.ally != null && d.ally <= ALONE_M && f(d.allyFought)).length;
-        const nearFought = close((x) => x === true), nearIdle = close((x) => x === false), nearUnknown = near - nearFought - nearIdle;
-        const some = (k, one, many) => (k === n ? (n > 1 ? `Each came ${many}` : one) : `${k} came ${many}`);
-        if(nearIdle)
-            said.push(some(nearIdle, `A teammate was within ${ALONE_M} m, wasn't fighting, and didn't trade back.`, `with a teammate within ${ALONE_M} m who wasn't fighting and didn't trade back.`));
-        if(nearFought)
-            said.push(some(nearFought, `It came in a small fight beside a teammate within ${ALONE_M} m that got no kill back.`, `in a small fight beside a teammate within ${ALONE_M} m that got no kill back.`));
-        if(nearUnknown)
-            said.push(some(nearUnknown, `A teammate was within ${ALONE_M} m and didn't trade back.`, `with a teammate within ${ALONE_M} m who didn't trade back.`));
-        if(deep)
-            said.push(`${deep === n ? (n > 1 ? "Each came" : "It came") : `${deep} came`} on the enemy's half of the map while your team was clearly behind in souls. Behind, farm your own half, waves first, and go into their side only with your team and a reason (an objective, a pick you can see).`);
-        else
-            said.push(near && !far ? "Take fights next to that teammate, or back off together." : "Farm within reach of your team or on the side of the map it holds, and leave enemy jungle when they go missing.");
-        out.push({
-            key: "picked", cost: sum(kinds.alone), sure: rough ? "maybe" : "sure", n, far, near, deep, deaths: kinds.alone,
+        picks = {
+            n: kinds.alone.length, cost: sum(kinds.alone), far, near, deep: kinds.alone.filter((d) => d.deep).length, deaths: kinds.alone,
             hunter: hunter && hunter[1] >= 2 ? { hero_id: Number(hunter[0]), n: hunter[1] } : null,
-            title, better: said.join(" "),
-        });
+        };
 
     }
     if(kinds.fight.length)
@@ -1651,7 +1635,7 @@ function playerMistakes(p, { players, fights, objectives, lobbyRate, dur, itemCo
     const total = out.reduce((n, m) => n + (m.cost || 0), 0);
     return {
         slot: p.player_slot, account_id: p.account_id, hero_id: p.hero_id, team: p.team, net_worth: p.net_worth || last.net_worth || 0,
-        deaths: p.deaths.length, dropped: lostTotal, farmWhileDead, mistakes: out, total, gone: p.gone,
+        deaths: p.deaths.length, dropped: lostTotal, farmWhileDead, mistakes: out, total, gone: p.gone, picks,
     };
 
 }
