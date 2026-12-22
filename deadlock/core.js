@@ -853,7 +853,8 @@ export function orderQuery(hero, before, id, rivals, group, since) {
 // `shares`, a second lookup counts those players who had the item by the buy's own time t
 // (max_bought_at_s filters each player's buy of it): share 0.3 means 30% had it by then, so the buy
 // was sooner than 70% of them. That fraction is fair where the average is not.
-export async function orderTimes(api, { hero, buys, rivals, group, since, limit = 4, shares = false }) {
+// want(i) limits the lookups to some of the buys (the others give null).
+export async function orderTimes(api, { hero, buys, rivals, group, since, limit = 4, shares = false, want = () => true }) {
 
     const out = buys.map(() => null);
     let next = 0;
@@ -862,6 +863,8 @@ export async function orderTimes(api, { hero, buys, rivals, group, since, limit 
         while(next < Math.min(buys.length, ORDER_ITEMS)) {
 
             const i = next++;
+            if(!want(i))
+                continue;
             const rows = await api.get("/v1/analytics/item-stats", orderQuery(hero, buys.slice(0, i).map((x) => x.id), buys[i].id, rivals, group, since)).catch(() => null);
             const r = Array.isArray(rows) ? rows.find((x) => x.item_id === buys[i].id) : null;
             if(!(r && r.matches >= ORDER_MIN && r.avg_buy_time_s))
@@ -880,6 +883,41 @@ export async function orderTimes(api, { hero, buys, rivals, group, since, limit 
 
     };
     await Promise.all(Array.from({ length: limit }, work));
+    return out;
+
+}
+
+
+// orderTimes, then again for the items after any that came back thin, with the thin ones left out of
+// the order. Each lookup asks for players who also bought every big item before it, so one pickup few
+// players make (Berserker in an otherwise usual Warden build, on a real Eternus player) left every item
+// after it without a baseline. A thin item keeps no time; an item found in an earlier round keeps the
+// time it got. Each extra round leaves out one item, at most ORDER_RETRIES of them.
+export const ORDER_RETRIES = 2;
+
+export async function orderTimesKept(api, opts) {
+
+    const out = opts.buys.map(() => null);
+    const dropped = new Set();
+    let ask = opts.buys.map((_, i) => i);
+    for(let round = 0; round <= ORDER_RETRIES && ask.length; round++) {
+
+        const keep = opts.buys.map((_, i) => i).filter((i) => !dropped.has(i));
+        const pos = keep.filter((i) => ask.includes(i)).map((i) => keep.indexOf(i));
+        const got = await orderTimes(api, { ...opts, buys: keep.map((i) => opts.buys[i]), want: (k) => pos.includes(k) });
+        const thin = [];
+        for(const k of pos)
+            if(k < ORDER_ITEMS)
+                got[k] ? (out[keep[k]] = got[k]) : thin.push(keep[k]);
+        // the first thin item, when an item after it is missing too: the later ones may be thin only
+        // because the order asked for it, so leave it out and ask for them again
+        const drop = thin.sort((a, b) => a - b).find((i) => keep.some((j) => j > i && !out[j]));
+        if(drop == null)
+            break;
+        dropped.add(drop);
+        ask = keep.filter((j) => j > drop && !out[j]);
+
+    }
     return out;
 
 }

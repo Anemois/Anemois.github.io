@@ -6228,6 +6228,204 @@ ol.repeat p {
 }
 
 
+/* the timeline column: every item of the card on one time scale, with brass lines every 10 minutes;
+   a gem at the player's median buy, a brass tick at the same build's average, a hollow diamond for pros */
+.pbuild-tbl th.tl,
+.pbuild-tbl td.tl {
+
+    width:34%;
+    min-width:150px;
+    padding-left:6px;
+    padding-right:6px;
+
+}
+
+
+.ptl-scale {
+
+    position:relative;
+    height:14px;
+    color:var(--dim);
+    font-family:var(--display);
+    font-size:10.5px;
+    font-weight:400;
+    letter-spacing:0.04em;
+    text-transform:none;
+
+}
+
+
+.ptl-scale span {
+
+    position:absolute;
+    top:0;
+    transform:translateX(-50%);
+    white-space:nowrap;
+
+}
+
+
+.ptl-track {
+
+    position:relative;
+    height:20px;
+    background:
+        linear-gradient(var(--brass), var(--brass)) 0 50% / 100% 1px no-repeat;
+
+}
+
+
+.ptl-gem,
+.ptl-pro {
+
+    position:absolute;
+    top:50%;
+    width:6px;
+    height:6px;
+    margin:-3px 0 0 -3px;
+    transform:rotate(45deg);
+
+}
+
+
+.ptl-gem {
+
+    background:var(--dim);
+
+}
+
+
+.pbuild-tbl tr.ptl-core .ptl-gem {
+
+    width:10px;
+    height:10px;
+    margin:-5px 0 0 -5px;
+    background:var(--accent2);
+    box-shadow:0 0 0 2px var(--panel);
+
+}
+
+
+.pbuild-tbl tr.ptl-up .ptl-gem {
+
+    background:var(--up);
+
+}
+
+
+.pbuild-tbl tr.ptl-down .ptl-gem {
+
+    background:var(--down);
+
+}
+
+
+.ptl-pro {
+
+    width:7px;
+    height:7px;
+    margin:-3.5px 0 0 -3.5px;
+    border:1px solid var(--accent);
+    background:transparent;
+
+}
+
+
+.ptl-usual {
+
+    position:absolute;
+    top:3px;
+    bottom:3px;
+    width:0;
+    border-left:2px solid var(--accent);
+
+}
+
+
+.ptl-span {
+
+    position:absolute;
+    top:50%;
+    height:4px;
+    margin-top:-2px;
+    background:var(--brass);
+
+}
+
+
+.pbuild-tbl tr.ptl-up .ptl-span {
+
+    background:rgba(98, 211, 148, 0.45);
+
+}
+
+
+.pbuild-tbl tr.ptl-down .ptl-span {
+
+    background:rgba(238, 107, 91, 0.45);
+
+}
+
+
+.pbuild-tbl tr:not(.ptl-core) td.it span {
+
+    color:var(--dim);
+
+}
+
+
+.ptl-key {
+
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+    gap:4px 16px;
+    margin:0 0 6px;
+    color:var(--dim);
+    font-family:var(--display);
+    font-size:11px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+
+}
+
+
+.ptl-key span {
+
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+
+}
+
+
+.ptl-key i {
+
+    position:relative;
+    top:auto;
+    bottom:auto;
+    display:inline-block;
+    margin:0;
+
+}
+
+
+.ptl-key .ptl-gem {
+
+    width:8px;
+    height:8px;
+    background:var(--accent2);
+
+}
+
+
+.ptl-key .ptl-usual {
+
+    height:12px;
+
+}
+
+
 @media (max-width:600px) {
 
     .dl-card.pbuild {
@@ -6277,6 +6475,15 @@ ol.repeat p {
     .pbuild-tbl td {
 
         padding:6px 4px;
+
+    }
+
+
+    /* a phone has no room for the timeline beside the numbers; the times stay in their columns */
+    .pbuild-tbl .tl,
+    .ptl-key {
+
+        display:none;
 
     }
 

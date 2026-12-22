@@ -354,7 +354,7 @@ export function lanes(A) {
 
 
 // The analysis tab: deaths, swings and the stat that separates wins from losses.
-export function deathsAndSwings(A, typicalItemTime) {
+export function deathsAndSwings(A) {
 
     const g = A.games;
     const wins = g.filter((x) => x.r.won), losses = g.filter((x) => !x.r.won);
@@ -380,16 +380,6 @@ export function deathsAndSwings(A, typicalItemTime) {
         }
     const swings = g.filter((x) => x.swing);
     const nw = per(g, (x) => x.r.net_worth), lost = per(g, (x) => x.r.max_gold_death_loss);
-    // item timing: the player's buys against the usual buy time of the same item on the same hero
-    const diffs = [];
-    for(const x of g)
-        for(const u of x.r.upgrades || []) {
-
-            const t = typicalItemTime(x.r.hero_id, u.item_id, x.r.average_badge);
-            if(t && u.game_time_s && u.game_time_s > 300)
-                diffs.push(u.game_time_s - t);
-
-        }
     return {
         lever: levers[0] || null,
         deaths: per(g, (x) => x.r.deaths), deathsWin: per(wins, (x) => x.r.deaths), deathsLoss: per(losses, (x) => x.r.deaths),
@@ -400,7 +390,6 @@ export function deathsAndSwings(A, typicalItemTime) {
         soulsLost: lost, soulsLostShare: nw && lost != null ? lost / (nw + lost) : null,
         nightmare: Object.values(killers).map((k) => ({ ...k, games: k.games.size })).sort((a, b) => b.kills - a.kills)[0] || null,
         minutes, deathCount,
-        itemDiff: diffs.length >= 5 ? avg(diffs) : null,
     };
 
 }
@@ -442,6 +431,32 @@ const midOf = (a) => {
     return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 
 };
+
+
+export const BUILD_CORE_SHARE = 0.5; // a big item is part of the player's build order when half their games on the hero buy it
+
+
+// The player's usual order of big items on a hero, for the same-order buy times (core.js orderTimes):
+// items of bigCost souls and up from heroBuild's list that half the games or more buy, in median buy
+// order, each with that median time (buys: [{ id, t }], at most max). A pickup in fewer games is left
+// out, so it doesn't narrow the players the items after it are held against. group: the rank group
+// (from groups, by each game's average badge) that most of the games were in, or null with no badge.
+export function buildOrder(B, rows, { assets, groups, bigCost, max = Infinity }) {
+
+    const buys = B.items.filter((i) => i.share >= BUILD_CORE_SHARE && (assets.items[i.item_id]?.cost || 0) >= bigCost)
+        .slice(0, max).map((i) => ({ id: i.item_id, t: i.time }));
+    const count = {};
+    for(const r of rows) {
+
+        const g = r.average_badge ? groups.find((x) => x.key !== "all" && r.average_badge >= x.min && r.average_badge <= x.max) : null;
+        if(g)
+            count[g.key] = (count[g.key] || 0) + 1;
+
+    }
+    const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
+    return { buys, group: top ? groups.find((x) => x.key === top[0]) : null };
+
+}
 
 
 // What a player buys on one hero, from their detail rows on it (upgrades with buy times):

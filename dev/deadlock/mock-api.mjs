@@ -105,7 +105,11 @@ for(let i = 0; i < 520; i++) {
         const team = j < 6 ? "Team0" : "Team1";
         const badge = rnd() < 0.15 ? 116 : pick([105, 111, 113, 114, 115]);
         const acct = j === 0 ? DLNS[0] : rnd() < 0.05 ? pick(DLNS.slice(1)) : 10_000_000 + Math.floor(rnd() * 5000);
-        const buys = [...ITEMS].sort(() => rnd() - 0.5).slice(0, 9).map((it, k) => ({ item_id: it.id, game_time_s: 60 + k * 150, sold_time_s: k < 2 && rnd() < 0.5 ? 1200 : 0 }));
+        // the tested player (j 0) always buys two big items fourth and sixth, a core build for the Builds tab
+        const core = j === 0 ? [1002, 1003] : [];
+        const picks = [...ITEMS].sort(() => rnd() - 0.5).slice(0, 9).map((it) => it.id).filter((id) => !core.includes(id)).slice(0, 9 - core.length);
+        if(core.length) picks.splice(3, 0, core[0]), picks.splice(5, 0, core[1]);
+        const buys = picks.map((item_id, k) => ({ item_id, game_time_s: 60 + k * 150, sold_time_s: k < 2 && rnd() < 0.5 ? 1200 : 0 }));
         return {
             match_id: 110_000_000 + i, account_id: acct, team, hero_id: h.id, won: team === win, kills: Math.floor(rnd() * 15),
             deaths: Math.floor(rnd() * 10), assists: Math.floor(rnd() * 20), net_worth: 20000 + Math.floor(rnd() * 30000),
@@ -141,7 +145,7 @@ const NUM = { Normal: 1, StreetBrawl: 4, Unranked: 1, Ranked: 4 };
 function graphql({ query }) {
     const variables = parseArgs(query);
     // the player page: one player's detailed rows, then everyone in their newest lobbies
-    const full = (m, p, j) => ({ ...p, duration_s: m.duration_s, ...modesOf(m.match_id), player_slot: j + 1,
+    const full = (m, p, j) => ({ ...p, duration_s: m.duration_s, average_badge: m.average_badge, ...modesOf(m.match_id), player_slot: j + 1,
         max_player_damage: 15000 + ((p.hero_id * 977 + p.match_id) % 12000), max_player_damage_taken: 18000, max_boss_damage: 2000 + (p.match_id % 5000), max_player_healing: 2000,
         max_shots_hit: 900, max_shots_missed: 1100, max_hero_bullets_hit: 500, max_hero_bullets_hit_crit: 90, max_gold_neutral_creep: 6000, max_gold_lane_creep: 9000,
         max_gold_player: 7000, max_gold_boss: 2500, max_gold_treasure: 900, max_gold_death_loss: 2500, mvp_rank: p.match_id % 7 === 0 ? 1 : 3,

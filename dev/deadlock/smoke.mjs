@@ -314,6 +314,16 @@ try {
         const {timing} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
         const t1 = timing(500, os[0]?.usual, os[0]?.share), t2 = timing(650, os[1]?.usual, os[1]?.share), t3 = timing(650, 700, 0.5);
         expect(os[0]?.share === 0.2 && os[1]?.share === 0.9 && t1.early && !t1.late && t2.late && !t2.early && !t3.early && !t3.late && ot[0]?.share === null, "buy order: shares or the marks from them are wrong");
+        // a rare pickup (99) leaves the items after it thin, since each asks for buyers of it too: orderTimesKept
+        // asks for them again without it, keeps 99 empty and keeps what the first round found
+        const {orderTimesKept} = await import(pathToFileURL(path.join(site, "deadlock/core.js")));
+        let asked = 0;
+        const fake3 = {get: async (_, q) => (asked++, [{item_id: q.include_item_ids.at(-1), matches: q.include_item_ids.includes(99) ? 5 : 500, avg_buy_time_s: 100 * q.include_item_ids.length}])};
+        const ok3 = await orderTimesKept(fake3, {hero: 7, buys: [{id: 11}, {id: 99}, {id: 12}, {id: 13}], rivals: [], group: grp, since: 0});
+        expect(ok3[0]?.usual === 100 && ok3[1] === null && ok3[2]?.usual === 200 && ok3[3]?.usual === 300 && asked === 6, `buy order: a rare pickup still blanks the items after it (${JSON.stringify(ok3)}, ${asked} lookups)`);
+        asked = 0;
+        const fake4 = {get: async (_, q) => (asked++, [{item_id: q.include_item_ids.at(-1), matches: 500, avg_buy_time_s: 600}])};
+        expect((await orderTimesKept(fake4, {hero: 7, buys: [{id: 11}, {id: 12}], rivals: [], group: grp, since: 0})).every(Boolean) && asked === 2, "buy order: lookups repeated when nothing was thin");
         const noAvg = econOf({duration_s: 1800, players: ps}, {itemCost: (i) => i * 1000});
         expect(noAvg.players.every((P) => P.items.every((x) => x.usual == null && !x.early && !x.late)), "souls tab: buy times have a usual time without a same-order lookup");
         // the match's rank (matchBadge): Valve's average when there; else the team averages, else the
@@ -885,9 +895,9 @@ try {
         heroes: [[/class="phcard"/, "hero rows"], [/vs your average/, "hero vs your average"], [/Hero pool/, "hero pool"]],
         performance: [[/(Top|Bottom) \d+%/, "percentiles"], [/Patch by patch/, "patch by patch"], [/When it works/, "game length"]],
         laning: [[/Lane score/, "lane score"], [/class="lanecard l1"/, "lanes"], [/lane opponents/, "lane opponents"]],
-        analysis: [[/Your biggest lever/, "biggest lever"], [/Your nightmare/, "nightmare"], [/Thrown \/ turned/, "thrown and turned"], [/Mistakes that repeat/, "repeating mistakes"], [/class="w" href="#\/match\/\d+\?tab=mistakes&p=1049966963"/, "repeating mistakes linking their worst game's mistakes"]],
+        analysis: [[/Your biggest lever/, "biggest lever"], [/Your nightmare/, "nightmare"], [/Thrown \/ turned/, "thrown and turned"], [/Mistakes that repeat/, "repeating mistakes"], [/class="w" href="#\/match\/\d+\?tab=mistakes&p=1049966963"/, "repeating mistakes linking their worst game's mistakes"], [/Core items sooner than \d+% of players with the same build/, "item timing against the same build"]],
         economy: [[/Where your souls come from/, "soul sources"], [/Lane troopers/, "lane troopers"], [/Souls by hero/, "souls by hero"]],
-        builds: [[/class="dl-tbl pbuild-tbl"/, "build table"], [/Pro build ›/, "link to the pro build"], [/data-pop="builds"/, "item times explanation"]],
+        builds: [[/class="dl-tbl pbuild-tbl"/, "build table"], [/Pro build ›/, "link to the pro build"], [/data-pop="builds"/, "item times explanation"], [/\d+% bought later/, "same-build buy shares"]],
     };
     for(const [tab, checks] of Object.entries(tabsWant)) {
 
@@ -959,6 +969,14 @@ try {
     expect(B.spikes.weapon === 1000 && B.spikes.vitality === null, `builds: 4.8k weapon spike wrong (${B.spikes.weapon})`);
     expect(B.missing.length === 1 && B.missing[0].item_id === 4, "builds: the pro item never bought is not named, or a bought one is");
     expect(heroBuild(bRows.slice(0, 4), {assets: bAssets, proPath: [{item_id: 4}]}).missing.length === 0, "builds: pro items named from under 5 games");
+
+    // the build order for the same-order buy times: core big items only, in median order; the rank group most games were in
+    const {buildOrder} = await import(pathToFileURL(path.join(site, "deadlock/playerstats.js")));
+    const {RANK_GROUPS: bGroups} = await import(pathToFileURL(path.join(site, "deadlock/core.js")));
+    const bo = buildOrder(B, bRows, {assets: bAssets, groups: bGroups, bigCost: 3200});
+    expect(bo.buys.length === 1 && bo.buys[0].id === 1 && bo.buys[0].t === 1000 && bo.group?.key === "low", `builds: build order or its rank group wrong (${JSON.stringify(bo)})`);
+    const bo2 = buildOrder({items: [{item_id: 1, share: 0.6, time: 1000}, {item_id: 5, share: 0.4, time: 1200}, {item_id: 4, share: 0.8, time: 1500}]}, [{}], {assets: bAssets, groups: bGroups, bigCost: 3200});
+    expect(bo2.buys.map((x) => x.id).join() === "1,4" && bo2.group === null, "builds: a pickup in under half the games entered the build order, or a group was guessed without badges");
 
     const pro30 = (await page("#/pro?range=30")).html;
     expect(/30 days/.test(pro30) && /class="spark mini"/.test(pro30), "pro: no 30-day range or weekly pick lines");

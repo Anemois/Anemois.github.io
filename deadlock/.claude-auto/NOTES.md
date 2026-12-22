@@ -12,6 +12,41 @@ Leads not covered (no transcript reachable): Deathy pwr2WGHEKMA (3 pillars of ma
 game), YHc-NMmPjHg (14 timers), 5O2xp1Rc9cU (early game), tsq0e24Cfi0 (9 things); Paz 2nnVJR_gCqM;
 Skill Capped ZX2YFNL06s0; Lomein saOEq3zRRMk (Shiv).
 
+## 2026-12-22, run at 02:46 UTC (thread)
+
+Network: YouTube refused again; no transcripts folder. deadlock-api answers. Playwright via `/tmp/pw`.
+
+Done:
+- Main: the player page no longer uses the mixed average for item timing (Next 3 of the last run).
+  - Builds tab: items of 3,200+ that half the player's games on the hero buy form their build order
+    (`playerstats.js buildOrder`, rank group = the one most games were in); each gets the same-order
+    average ("Same build" column) and "N% bought later" at the player's median buy, coloured only in the
+    soonest or latest quarter (analysis.js `timing`). Cheaper items, pickups in under half the games and
+    thin builds show a dash. Street brawl games are left out of a hero's build when 3 others exist.
+  - Analysis tab: "Item timing" now says "Core items sooner than N% of players with the same build",
+    averaged over the core items of the 3 most played heroes (green at 60%+, red at 40% or less);
+    `deathsAndSwings` lost `itemDiff`. Both tabs share the lookups through `ctx.live`.
+- Found on a real Eternus player (DMB, Warden): one rare pickup in the order (Berserker, typical 14%)
+  left every big item after it with no time, because each later lookup also asks for buyers of it.
+  `core.js orderTimesKept` asks again without the first thin item (up to 2 rounds, only the missing items),
+  and `matches.js sameOrder` uses it, so the Souls tab gains too: Warden's Mercurial Magnum, Spirit
+  Resilience and Toxic Bullets now have times (597, 242, 153 games); 3 sample matches x 4 players had 53
+  big rows with a share and 12 without.
+- Design: the Builds table has a timeline column: every item of the card on one time scale, a gem at the
+  player's median (green or red when marked), a brass tick at the same build's average with the bar
+  between, a hollow diamond at the pros' time, and a small key above. Cheaper items are dim rows. Phones
+  (600 px and under) hide the timeline: the times stay in their columns. First try named the rows `core`,
+  `up`, `down`: global classes (`.core` is a brass tag), so whole rows went brass; now `ptl-*`.
+- Mock: the tested player always buys two big items fourth and sixth, and detail rows carry average_badge,
+  so the smoke test sees the shares; smoke checks buildOrder and orderTimesKept.
+
+Next:
+1. Resist rule (1.0 lift) and lane (1.2): measure the damage just before each death; retire if still flat.
+2. Lanes card: fraction instead of the average gap, if the Overview can afford the lookups.
+3. Measure whether the player-page "Item timing" average separates players' wins from losses (it shouldn't
+   be read as a mistake until it does).
+4. Research statlocker.gg; deadlocklabs.gg still blocked. Transcripts only if YouTube opens.
+
 ## 2026-12-22, run at 01:47 UTC (thread)
 
 Network: YouTube refused again; no transcripts folder. deadlock-api answers, and its player-stats metrics

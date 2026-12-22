@@ -1,5 +1,5 @@
 // Match lists (#/matches) and one match's page (#/match/<id>).
-import { literal, RANK_GROUPS, itemTimeAt, orderTimes, rivalsOf, ORDER_DAYS } from "./core.js";
+import { literal, RANK_GROUPS, itemTimeAt, orderTimesKept, rivalsOf, ORDER_DAYS } from "./core.js";
 import { BALANCE_PATCH } from "./guides.js";
 import { analyseMatch, econOf, lanesOf, matchBadge, timing, LANE_BIG, REJUV_FOR, RESIST_MIN, CC_ITEMS, awardsOf, mvpOf, ACCOLADE_BIG } from "./analysis.js";
 import { distsByHero, isBrawl, matchScores, METRICS, verdict } from "./playerstats.js";
@@ -253,15 +253,16 @@ export async function matchView(ctx, idText, q = {}) {
 
 
 // Each big item's usual time (in buy order) among players of the hero at the match's rank who bought
-// it after the same big items and before the hero's other usual ones (core.js orderTimes), since the
-// balance patch and at most ORDER_DAYS back. A lookup that fails or finds too few games gives none.
-function sameOrder(ctx, hero, buys, group, general, shares = false) {
+// it after the same big items and before the hero's other usual ones (core.js orderTimesKept: a big
+// item too few of them buy is left out of the order), since the balance patch and at most ORDER_DAYS
+// back. A lookup that fails or finds too few games gives none.
+export function sameOrder(ctx, hero, buys, group, general, shares = false) {
 
     if(!hero || !buys.length)
         return Promise.resolve([]);
     const since = Math.max(Math.floor(Date.now() / 1000) - ORDER_DAYS * 86400, Math.floor(Date.parse(BALANCE_PATCH) / 1000) || 0);
     const key = `order-${group.key}-${hero}-${buys.map((x) => x.id + (shares ? "@" + Math.round(x.t) : "")).join(".")}`;
-    return ctx.live(key, () => orderTimes(ctx.api, { hero, buys, rivals: rivalsOf(general, hero, group), group, since, limit: 3, shares })).catch(() => []);
+    return ctx.live(key, () => orderTimesKept(ctx.api, { hero, buys, rivals: rivalsOf(general, hero, group), group, since, limit: 3, shares })).catch(() => []);
 
 }
 
