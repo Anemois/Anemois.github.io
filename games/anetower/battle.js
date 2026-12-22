@@ -42,6 +42,7 @@ export function createBattle({hero, hp, maxHp, deck, charms = [], foes, seed, di
         foes: [],
         draw: deck.map(card => ({...card})),
         hand: [],
+        held: null,
         discard: [],
         exhaust: [],
         nextKey: 1,
@@ -499,6 +500,39 @@ export function blocked(b, card){
 }
 
 
+// While the Colossus builds pressure, one unplayed Attack can stay in
+// hand for the hammer. Picking it costs no Energy and reveals no draws.
+export function holdOptions(b){
+
+    if(b.phase !== "player" || !b.foes.some(foe => foe.intent && pendingMove(foe)?.pressure))
+        return [];
+
+    return b.hand.filter(card => {
+
+        const def = cardDef(card);
+
+        return def.type === "attack" && !def.ethereal;
+
+    });
+
+}
+
+
+export function cycleHold(b){
+
+    const options = holdOptions(b);
+
+    if(!options.length)
+        return false;
+
+    const index = options.findIndex(card => card.uid === b.held);
+
+    b.held = options[index + 1]?.uid ?? null;
+    return true;
+
+}
+
+
 // plays the card with this uid at a foe (when it needs one); false if it can't
 export function play(b, uid, foeKey = null){
 
@@ -522,6 +556,8 @@ export function play(b, uid, foeKey = null){
 
     b.hero.energy -= costOf(b, def);
     b.hand.splice(index, 1);
+    if(b.held === uid)
+        b.held = null;
     emit(b, "play", {uid, id: card.id, kind: def.type, target: target?.key ?? null});
 
     // an Encore waiting from before this card: it goes off twice
@@ -995,6 +1031,33 @@ export function useSweet(b, id, foeKey = null){
 
 /* ---------------- Turns ---------------- */
 
+// Deal normally first. Removing the held card before a reshuffle would
+// change the seed and the rest of the hand. If we drew it, refill its slot.
+function dealHand(b){
+
+    drawCards(b, DRAW + (has(b, "wings") ? 1 : 0) + (b.turn === 1 && has(b, "bell") ? 2 : 0));
+
+    if(b.held === null)
+        return;
+
+    for(const pile of [b.hand, b.draw, b.discard]){
+
+        const index = pile.findIndex(card => card.uid === b.held);
+        if(index < 0)
+            continue;
+
+        const [card] = pile.splice(index, 1);
+
+        b.hand.unshift(card);
+        if(pile === b.hand)
+            drawCards(b, 1);
+        return;
+
+    }
+
+}
+
+
 function startTurn(b){
 
     const h = b.hero;
@@ -1020,7 +1083,7 @@ function startTurn(b){
     if(has(b, "sheath"))
         addCombo(b, 1);
 
-    drawCards(b, DRAW + (has(b, "wings") ? 1 : 0) + (b.turn === 1 && has(b, "bell") ? 2 : 0));
+    dealHand(b);
 
 }
 
@@ -1032,6 +1095,9 @@ export function endPlayerTurn(b){
 
     if(b.phase !== "player")
         return [];
+
+    if(b.held !== null && !holdOptions(b).some(card => card.uid === b.held))
+        b.held = null;
 
     b.phase = "foes";
     emit(b, "endTurn");

@@ -157,3 +157,90 @@ test("pressure builds through a heavy windup before Block lands, with no project
     assert.ok(!events.some(e => e.type === "release" || e.type === "turn"));
 
 });
+
+
+test("holding is optional, and cycling back to none leaves the battle untouched", () => {
+
+    const b = colossus(2, "akane");
+
+    assert.equal(B.cycleHold(b), false);
+    B.endTurn(b);
+    const before = structuredClone(b);
+
+    assert.deepEqual(B.holdOptions(b).map(c => c.uid), [5, 4]);
+    for(const uid of [5, 4, null]){
+
+        assert.ok(B.cycleHold(b));
+        assert.equal(b.held, uid);
+
+    }
+    assert.deepEqual(b, before);
+    B.cycleHold(b);
+    assert.ok(B.play(b, 5));
+    assert.equal(b.held, null);
+    assert.ok(B.play(before, 5));
+    B.endTurn(b);
+    B.endTurn(before);
+    assert.deepEqual(b, before);
+
+});
+
+
+test("hold preserves a seeded reshuffle whether the chosen Slash was due to be drawn or not", () => {
+
+    for(const uid of [5, 4]){
+
+        const b = colossus(3, "akane");
+
+        B.endTurn(b);
+        const normal = structuredClone(b);
+        const card = b.hand.find(c => c.uid === uid);
+
+        B.cycleHold(b);
+        if(uid === 4)
+            B.cycleHold(b);
+        assert.equal(intent(b).next.vent.block, 14);
+        assert.equal(b.held, uid);
+        B.endTurn(normal);
+        B.endTurn(b);
+        assert.equal(b.seed, normal.seed);
+        assert.equal(b.hand[0], card);
+        assert.equal(b.hand.length, 6);
+        assert.ok(normal.hand.every(c => b.hand.some(d => d.uid === c.uid)));
+        assert.equal(new Set([...b.hand, ...b.draw].map(c => c.uid)).size, 10);
+        assert.equal(b.draw.length, 4);
+        assert.equal(B.cycleHold(b), false);
+        B.endTurn(b);
+        assert.equal(b.held, null);
+        assert.equal(b.hand.length, 5);
+
+    }
+
+});
+
+
+test("an unplayed upgraded Attack survives the discard at zero Energy and can break the shield", () => {
+
+    const b = colossus(1, "akane");
+
+    B.endTurn(b);
+    const [card] = B.holdOptions(b);
+
+    card.up = true;
+    b.draw.push(...b.discard);
+    b.discard = [];
+    for(let i = 0; i < 3; i++)
+        play(b, "parry");
+
+    assert.equal(b.hero.energy, 0);
+    assert.ok(B.cycleHold(b));
+    B.endTurn(b);
+    assert.equal(b.hand[0], card);
+    assert.ok(!b.discard.includes(card));
+    assert.ok(B.play(b, card.uid));
+    assert.equal(b.hero.energy, 2);
+    assert.equal(intent(b).vent.block, 5);
+    play(b, "slash");
+    assert.ok(intent(b).vented);
+
+});

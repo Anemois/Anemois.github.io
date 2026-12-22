@@ -931,6 +931,24 @@ button.at-card {
     min-width:10cqw;
 }
 
+.at-hold {
+    position:absolute;
+    left:50%;
+    top:29%;
+    translate:-50% -50%;
+    width:19cqw;
+    padding:.45cqw;
+    background:linear-gradient(180deg, #402f21, #180f14);
+    letter-spacing:normal;
+}
+
+.at-hold small {
+    display:block;
+    color:var(--gold);
+    font:600 .95cqw/1.35 var(--face);
+    letter-spacing:normal;
+}
+
 .at-outlook, .at-option, .at-skill-outlook {
     position:absolute;
     /* Keep the aim arrow behind the forecast, even with the pointer over it. */
@@ -1240,6 +1258,20 @@ button.at-card {
 
 .at-hand-card.playable .at-card {
     box-shadow:0 0 0 .1cqw rgba(255, 220, 150, 0.9), 0 0 1.2cqw .2cqw rgba(224, 184, 98, 0.6);
+}
+
+.at-hand-card.held[data-uid] .at-card {
+    box-shadow:0 0 0 .18cqw var(--teal), 0 0 1.3cqw .2cqw #49877a;
+}
+
+.at-hand-card.held[data-uid] .at-card-art::before {
+    content:"Held";
+    float:left;
+    margin:.38cqw 0 0 -.1cqw;
+    padding:.1cqw .54cqw;
+    background:#103630;
+    color:var(--teal);
+    font:700 1.02cqw/1.3 var(--face);
 }
 
 .at-flight {

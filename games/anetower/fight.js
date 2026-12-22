@@ -51,6 +51,10 @@ export function openFight(app, b){
             <button class="at-pile discard" data-pile="discard" data-tip="Played and discarded cards. They shuffle back in when the draw pile runs out."><span></span><small>Discard</small></button>
             <button class="at-btn gold at-end" aria-describedby="at-outlook">End Turn</button>
             <span class="at-outlook" id="at-outlook" hidden></span>
+            <button type="button" class="at-btn at-hold" aria-keyshortcuts="R" hidden
+                data-tip="<b>Hold an Attack</b><p>While pressure builds, keep one unplayed Attack alongside your next draw. Play it now to cancel the hold.</p><p>Click or press R to cycle through Attacks and back to none.</p>">
+                <span aria-live="polite"></span><small></small>
+            </button>
             <button type="button" class="at-btn at-speed" aria-label="Double battle animation speed" title="Toggle battle speed"></button>
             <div class="at-hand"></div>
             <div class="at-hand at-flight" aria-hidden="true" inert></div>
@@ -64,7 +68,7 @@ export function openFight(app, b){
     const ui = {
         hero: $(".at-hero"), skill: $(".at-skill"), gauge: $(".at-skill-core b"), foes: $(".at-foes"), energy: $(".at-energy"),
         draw: $(".at-pile.draw"), exhaust: $(".at-pile.exhaust"), discard: $(".at-pile.discard"),
-        speed: $(".at-speed"), end: $(".at-end"), outlook: $(".at-outlook"), skillOutlook: $(".at-skill-outlook"),
+        speed: $(".at-speed"), end: $(".at-end"), hold: $(".at-hold"), outlook: $(".at-outlook"), skillOutlook: $(".at-skill-outlook"),
         crashCost: $(".at-skill-label .crash"), arrow: $(".at-arrow > path"), battle: $(".at-battle")
     };
     const hand = createHand($(".at-hand"), $(".at-flight"), b, syncAnimations);
@@ -492,6 +496,36 @@ export function openFight(app, b){
     }
 
 
+    function renderHold(){
+
+        const options = busy ? [] : B.holdOptions(b);
+
+        ui.hold.hidden = !options.length;
+        if(ui.hold.hidden)
+            return;
+
+        const card = options.find(c => c.uid === b.held);
+
+        ui.hold.classList.toggle("sky", Boolean(card));
+        setLabel(ui.hold.firstElementChild, card ? `Holding ${cardDef(card).name}` : "Hold an Attack");
+        setLabel(ui.hold.lastElementChild, card ? `Card ${b.hand.indexOf(card) + 1} · R to cycle or clear` : "R · Keep for next turn");
+
+    }
+
+
+    function cycleHold(){
+
+        if(busy || !B.cycleHold(b))
+            return false;
+
+        sound.click();
+        renderHold();
+        hand.markHeld();
+        return true;
+
+    }
+
+
     function renderControls(){
 
         const h = b.hero;
@@ -499,6 +533,7 @@ export function openFight(app, b){
 
         shown.skill = skill;
         renderSkill(skill);
+        renderHold();
         setLabel(ui.energy, `${h.energy}/${h.maxEnergy}`);
         ui.energy.classList.toggle("empty", h.energy === 0);
         setLabel(ui.draw.firstElementChild, b.draw.length);
@@ -1455,6 +1490,8 @@ export function openFight(app, b){
             aimAt(Number(foe.dataset.key));
         else if(event.target.closest(".at-skill"))
             chooseSkill();
+        else if(event.target.closest(".at-hold"))
+            cycleHold();
         else if(event.target.closest(".at-end"))
             endTurn();
         else if(event.target.closest(".at-pile"))
@@ -1509,6 +1546,9 @@ export function openFight(app, b){
             return true;
 
         }
+
+        if(k === "r" && !event.repeat)
+            return cycleHold();
 
         if(k === "escape" && armed){
 

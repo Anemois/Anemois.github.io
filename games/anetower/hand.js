@@ -69,6 +69,25 @@ export function createHand(root, flight, battle, syncAnimations){
     const find = uid => slots.get(uid)?.button;
 
 
+    // Cycling the hold shouldn't replay the deal or recalculate Iaido.
+    function markHeld(){
+
+        for(const card of battle.hand){
+
+            const button = find(card.uid);
+            const held = card.uid === battle.held;
+
+            if(button.classList.contains("held") === held)
+                continue;
+
+            button.classList.toggle("held", held);
+            button.setAttribute("aria-label", cardDef(card).name + (held ? ", held" : ""));
+
+        }
+
+    }
+
+
     function render(busy){
 
         const cards = battle.hand;
@@ -133,6 +152,9 @@ export function createHand(root, flight, battle, syncAnimations){
 
         });
 
+        if(battle.held !== null)
+            markHeld();
+
     }
 
 
@@ -163,6 +185,6 @@ export function createHand(root, flight, battle, syncAnimations){
     }
 
 
-    return {render, clear, find, fly};
+    return {render, clear, find, fly, markHeld};
 
 }
