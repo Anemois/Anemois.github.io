@@ -47,6 +47,10 @@ var clock := 0.0
 var season := -1
 var after := 0.0
 var young: Young
+## they lie still around what they laid until somebody touches the water, or a while has passed: 1 asleep, 0 awake
+var rest := 0.0
+var asleep := false
+var dozed := 0.0
 
 
 func _init() -> void:
@@ -164,11 +168,15 @@ func startle(at: Vector2, strength: float) -> void:
 
 func advance(delta: float, motes: Motes) -> void:
 	clock += delta
+	rest = move_toward(rest, float(asleep), delta * 1.4)
+	dozed = dozed + delta if asleep else 0.0
+	if dozed > 25.0:
+		asleep = false
 	hungry -= delta
 	for kind in 6:
 		molt_flash[kind] = maxf(0.0, molt_flash[kind] - delta * 0.6)
 	var chooser := -1
-	if hungry <= 0.0 and all:
+	if hungry <= 0.0 and all and not asleep:
 		# one at a time gets an appetite, so the water never empties at once
 		hungry = rng.randf_range(0.5, 1.1)
 		chooser = rng.randi() % all.size()
@@ -253,7 +261,7 @@ func steer(one: Creature, delta: float, motes: Motes) -> void:
 			pace *= 0.35 + 1.5 * maxf(0.0, -sin(one.beat * TAU + 0.6))
 		4:
 			one.heading += sin(one.beat * TAU) * 1.2 * delta
-	var goal := Vector2.from_angle(one.heading) * pace
+	var goal := Vector2.from_angle(one.heading) * pace * (1.0 - 0.85 * rest)
 	one.speed = one.speed.lerp(goal, 1.0 - exp(-2.6 * delta))
 
 
@@ -275,7 +283,7 @@ func paint_glow() -> void:
 			wide *= 1.12
 		var at := one.at if kind != 4 else one.chain[4]
 		glow.draw_texture_rect(Textures.glow, Rect2(at.x - wide, at.y - wide, wide * 2.0, wide * 2.0), false,
-			Color(Looks.HUES[kind].lerp(Style.GOLD, 0.35 * after), strength * maxf(one.born, 0.0) * shine))
+			Color(Looks.HUES[kind].lerp(Style.GOLD, 0.35 * after), strength * maxf(one.born, 0.0) * shine * (1.0 - 0.6 * rest)))
 
 
 func paint(layer: Node2D, kind: int) -> void:

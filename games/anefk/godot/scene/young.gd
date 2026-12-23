@@ -7,6 +7,9 @@ extends Node2D
 const MOST := 420
 const WIDE: Array[float] = [6.0, 7.0, 7.0, 7.0, 7.0, 8.0]
 const FLY := 2.4
+const SWARM := 4.0
+## the most young ones of one species that swim in a school
+const MOST_SCHOOL := 160
 
 
 ## One that has just hatched: it swims from where that was to its place.
@@ -20,6 +23,9 @@ class Fresh:
 var creatures: Creatures
 var counts: Array[int] = [0, 0, 0, 0, 0, 0]
 var fresh: Array[Fresh] = []
+## the young that hatched from clutches, and those of them that are still on their way (kind * 1000 + n)
+var schools: Array[int] = [0, 0, 0, 0, 0, 0]
+var hatched := {}
 
 
 func _init(of: Creatures) -> void:
@@ -44,11 +50,32 @@ func match_to(pool: Pool, coming: Array[int], at := Vector2.INF) -> void:
 				one.age = -0.05 * (n - counts[kind])
 				fresh.append(one)
 		counts[kind] = want
+		schools[kind] = mini(pool.broods[kind], MOST_SCHOOL) if Pool.place_of(kind) == creatures.where else 0
+
+
+## The young of a clutch, each out of its own egg and one after the other. They stay together as a school.
+func pour(pool: Pool, coming: Array[int], from: PackedVector2Array, long: float) -> void:
+	for kind in Pool.kinds_in(creatures.where):
+		var want := mini(pool.broods[kind], MOST_SCHOOL)
+		var n := want - coming.count(kind)
+		for i in from.size():
+			if coming[i] != kind:
+				continue
+			var one := Fresh.new()
+			one.kind = kind
+			one.n = n
+			one.from = from[i]
+			one.age = -long * i / from.size() / SWARM
+			hatched[kind * 1000 + n] = one
+			n += 1
+		schools[kind] = want
 
 
 func clear() -> void:
 	counts.fill(0)
+	schools.fill(0)
 	fresh.clear()
+	hatched.clear()
 
 
 func advance(delta: float) -> void:
@@ -56,6 +83,10 @@ func advance(delta: float) -> void:
 		fresh[i].age += delta / FLY
 		if fresh[i].age >= 1.0:
 			fresh.remove_at(i)
+	for key: int in hatched.keys():
+		hatched[key].age += delta / SWARM
+		if hatched[key].age >= 1.0:
+			hatched.erase(key)
 	queue_redraw()
 
 
@@ -92,8 +123,44 @@ func home(parent: Creatures.Creature, n: int, small: float) -> Vector2:
 	return parent.at - turned * far * (0.45 + 0.17 * row) + turned.orthogonal() * (fposmod(n * 0.381, 1.0) - 0.5) * far * (0.6 + 0.45 * row)
 
 
+## Where the nth of a school swims: all of them follow each other around the pool, each a little beside the way.
+func school(kind: int, n: int, late := 0.0) -> Vector2:
+	var time := creatures.clock - late
+	var way := 1.0 if kind % 2 == 0 else -1.0
+	var own := fposmod(n * 0.618, 1.0)
+	var turn := way * (time * 0.13 - n * 0.062 * (1.0 if n < 80 else 1.13)) + kind
+	var out := 0.31 + 0.035 * sin(turn * 3.0 + time * 0.21) + (own - 0.5) * 0.085
+	return creatures.area.get_center() + Vector2.from_angle(turn) * creatures.area.size * out + Vector2(4.0, 6.0) * sin(time * 2.2 + n * 1.9)
+
+
+func paint_school(kind: int) -> void:
+	var hue := Looks.HUES[kind]
+	var wide := WIDE[kind] * 2.8
+	for n in schools[kind]:
+		var at := school(kind, n)
+		var tail := school(kind, n, 0.42)
+		var size := wide * (0.92 + 0.12 * sin(creatures.clock * 3.0 + n))
+		if hatched.has(kind * 1000 + n):
+			var one: Fresh = hatched[kind * 1000 + n]
+			if one.age < 0.0:
+				continue
+			var t := smoothstep(0.0, 1.0, one.age)
+			var side := (at - one.from).orthogonal() * 0.35 * sin(PI * t) * (1.0 if n % 2 else -1.0)
+			tail = one.from.lerp(at, maxf(t - 0.05, 0.0)) + side
+			at = one.from.lerp(at, t) + side
+			size *= lerpf(2.4, 1.0, t)
+		# a head, a core and a short tail
+		var back := (tail - at).normalized() * size
+		if back != Vector2.ZERO:
+			draw_primitive(PackedVector2Array([at + back.orthogonal() * 0.20, at - back.orthogonal() * 0.20, at + back * 1.7]),
+				PackedColorArray([Color(hue, 0.6), Color(hue, 0.6), Color(hue, 0.0)]), PackedVector2Array())
+		draw_texture_rect(Textures.glow, Rect2(at.x - size, at.y - size, size * 2.0, size * 2.0), false, Color(hue, 0.92))
+		draw_texture_rect(Textures.glow, Rect2(at.x - size * 0.4, at.y - size * 0.4, size * 0.8, size * 0.8), false, Color(1.0, 1.0, 0.92, 1.0))
+
+
 func _draw() -> void:
 	for kind in Pool.kinds_in(creatures.where):
+		paint_school(kind)
 		if counts[kind] == 0:
 			continue
 		var parents: Array[Creatures.Creature] = []

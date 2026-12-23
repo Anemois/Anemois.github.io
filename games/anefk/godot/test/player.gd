@@ -11,7 +11,11 @@ enum Hands {NEVER, NOW_AND_THEN, ALWAYS}
 ## lead from the planned one, whatever is dearest, or whatever is cheapest.
 enum Buys {INCOME, PLAN, DEAREST, CHEAPEST}
 
-const STEP := 1.0
+## What becomes of a clutch: whatever the water shows (ripe ones hatch), always the same, or nothing.
+enum Answers {WATER, CATCH, HATCH, IGNORE}
+
+## the seconds between two looks at the pool
+var pace := 1.0
 ## saves up for an upgrade or wonder that costs less than these seconds of light
 const PATIENCE := 240.0
 ## the same for what only helps the hand, for a player who is careful with it
@@ -51,6 +55,9 @@ var by_hand := 0.0
 var alone := 0.0
 ## what came in while nobody was there, and the hand's share in the first hour of this tide
 var absent := 0.0
+## seconds since anybody was there, and what this one does with a clutch
+var gone := 0.0
+var answers := Answers.WATER
 var share := 0.0
 var waiting := 0.0
 ## when this tide began, what it is planted for (ids, the dearest wish first), and the tides behind it:
@@ -84,18 +91,60 @@ func run(until: float) -> void:
 
 
 func step() -> void:
-	time += STEP
+	time += pace
 	var before := pool.income()
 	if here():
-		pool.pass_time(STEP, rng)
+		if gone >= Balance.AWAY_LONG:
+			come_back()
+		gone = 0.0
+		pool.pass_time(pace, rng)
 		play_hand(before)
 		shop()
 	else:
-		pool.flow(STEP, rng)
-		absent += before * STEP
+		pool.flow(pace, rng)
+		absent += before * pace
+		gone += pace
 	if time - began <= 3600.0:
 		share = by_hand / maxf(by_hand + alone + absent, 1.0)
 	watch()
+
+
+## The leader of the deepest place with somebody in it has been at work.
+func come_back() -> void:
+	pool.place = 2 if pool.count(4) else (1 if pool.count(2) else 0)
+	pool.lay(gone)
+	answer(answers)
+
+
+func answer(how: Answers) -> void:
+	var clutch := pool.clutches[pool.place]
+	if clutch.is_empty() or how == Answers.IGNORE:
+		return
+	if how == Answers.HATCH or how == Answers.WATER and clutch.ripeness() >= 0.5 and clutch.young() > 0:
+		pool.hatch_clutch(pool.place)
+	else:
+		absent += pool.catch_clutch(pool.place)
+
+
+## Another one of the same mind in a copy of the pool, with the same luck.
+func twin() -> RefCounted:
+	var other: RefCounted = get_script().new(always, hands)
+	copy(self, other, ["pool", "rng", "milestones", "shares", "tides"])
+	copy(pool, other.pool, [])
+	other.rng.state = rng.state
+	return other
+
+
+static func copy(from: Object, to: Object, but: Array[String]) -> void:
+	for one in from.get_property_list():
+		if one.usage & PROPERTY_USAGE_SCRIPT_VARIABLE == 0 or but.has(one.name):
+			continue
+		var value: Variant = from.get(one.name)
+		if one.name == "clutches":
+			for i in value.size():
+				copy(value[i], to.clutches[i], [])
+		else:
+			to.set(one.name, value.duplicate() if value is Array or value is Dictionary else value)
 
 
 ## Goes out as soon as the moon is full and someone is there to see it.
@@ -138,7 +187,7 @@ func watch() -> void:
 				reach_milestone("%s lead" % Beam.names(now))
 	if tide_at < 0.0 and pool.tide_ready():
 		tide_at = time
-	if fmod(time, 900.0) < STEP and pool.rate() > 0.0:
+	if fmod(time, 900.0) < pace and pool.rate() > 0.0:
 		var row: Array = [time]
 		for where in 3:
 			var kept := 0.0
@@ -168,8 +217,8 @@ func longest_gap(from: float, to: float) -> Array:
 
 ## Catches in the place where it pays most: the whirl makes chains longer, the plankton comes on top.
 func play_hand(rate: float) -> void:
-	alone += rate * STEP
-	alone_at[stage()] += rate * STEP
+	alone += rate * pace
+	alone_at[stage()] += rate * pace
 	if time - began < 6.0:
 		return
 	var chain := 5 + 2 * pool.hand[0] + 2 * pool.wonders[0]
@@ -181,7 +230,7 @@ func play_hand(rate: float) -> void:
 		chain = mini(roundi(chain * 1.9), 26)
 	if hands != Hands.ALWAYS and pool.levels[0] >= 3:
 		each = 0.0
-	waiting += STEP * each
+	waiting += pace * each
 	if hands != Hands.NEVER:
 		play_gold(chain)
 	while waiting >= chain:
@@ -199,7 +248,7 @@ func play_hand(rate: float) -> void:
 
 ## Golden light one after another, each with the golden catch it brings: a quarter of a minute.
 func play_gold(chain: int) -> void:
-	busy -= STEP
+	busy -= pace
 	if busy > 0.0 or pool.drops <= 0:
 		return
 	busy = 15.0

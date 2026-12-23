@@ -54,6 +54,11 @@ var seasons := 0
 ## The Guest: seconds until it comes by. It waits for someone to be there, and pays nothing by itself.
 var guest_in := Balance.GUEST_FIRST
 
+## what lies in the water of each place since somebody was away, waiting for an answer
+var clutches: Array[Clutch] = [Clutch.new(0), Clutch.new(1), Clutch.new(2)]
+## the young that hatched from them in this tide, for each species: each adds a little to all light
+var broods: Array[int] = [0, 0, 0, 0, 0, 0]
+
 ## who leads, worked out anew when a level or molt has changed: a strength for each species, and for each place
 ## what its water gives
 var leads: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
@@ -227,10 +232,10 @@ func leader(where: int) -> int:
 	return -1
 
 
-## What the leads make of the light in a place, creatures and catches alike.
+## What the leads and the young make of the light in a place, creatures and catches alike.
 func water(where: int) -> float:
 	weigh()
-	return waters[where]
+	return waters[where] * (1.0 + liveliness())
 
 
 ## The verb of a species at this depth, 0 to 1: its own place's and those from above.
@@ -493,6 +498,9 @@ func light_for(amount: int) -> float:
 func go_out() -> Dictionary:
 	if not tide_ready():
 		return {}
+	# what still lies in the water goes out as light, in time to count for the pearls
+	for where in clutches.size():
+		catch_clutch(where)
 	var report := {"pearls": pearls_now(), "seconds": tide_time, "light": tide}
 	pearls += report.pearls
 	tides += 1
@@ -500,7 +508,7 @@ func go_out() -> Dictionary:
 	light = 0.0
 	tide = 0.0
 	tide_time = 0.0
-	for list: Array in [levels, free, molts, hand, wonders]:
+	for list: Array in [levels, free, molts, hand, wonders, broods]:
 		list.fill(0)
 	place = 0
 	drops = 0
@@ -625,6 +633,71 @@ func turn_season() -> void:
 	seasons += 1
 
 
+# --- the clutch
+
+## Nobody was here for so long: the leader of the place in view lays a clutch, or adds to the one that lies there.
+## That one stays its first layer's, whoever leads by now, so nothing in it is lost.
+func lay(seconds: float) -> void:
+	var clutch := clutches[place]
+	if low or not kinds_in(place).any(func(kind: int) -> bool: return count(kind) > 0):
+		return
+	if clutch.is_empty():
+		clutch.kind = leader(place)
+	clutch.grow(seconds, rate(true))
+
+
+## Whose young these are: the layer's, or a mix of all who live there.
+func layers(where: int) -> Array[int]:
+	var kind := clutches[where].kind
+	var some: Array[int] = []
+	some.assign(kinds_in(where).filter(func(one: int) -> bool: return one == kind or kind < 0 and count(one) > 0))
+	return some
+
+
+## The young of a clutch, one by one.
+func brood(where: int) -> Array[int]:
+	var some := layers(where)
+	var found: Array[int] = []
+	if some:
+		for n in clutches[where].young():
+			found.append(some[n % some.size()])
+	return found
+
+
+## What some young add to all light, as a share of what the pool gives without any.
+static func worth_of(young: Array[int]) -> float:
+	var sum := 0.0
+	for kind in young:
+		sum += Balance.YOUNG_WORTH[kind]
+	return sum
+
+
+## What all young of this tide add.
+func liveliness() -> float:
+	var sum := 0.0
+	for kind in broods.size():
+		sum += Balance.YOUNG_WORTH[kind] * broods[kind]
+	return sum
+
+
+## Takes the light of a clutch.
+func catch_clutch(where: int) -> float:
+	var worth := clutches[where].light
+	clutches[where] = Clutch.new(where)
+	earn(worth)
+	return worth
+
+
+## Lets it hatch. Returns the young. With nothing ripe in it, it stays where it is.
+func hatch_clutch(where: int) -> Array[int]:
+	var young := brood(where)
+	if young:
+		for kind in young:
+			broods[kind] += 1
+		clutches[where] = Clutch.new(where)
+	return young
+
+
 # --- time
 
 ## Pays every second of a gap, whatever happens in it. even: spreads the seasons, for long gaps. Returns the
@@ -666,14 +739,14 @@ func flow(seconds: float, rng: RandomNumberGenerator, even := false) -> Array[in
 	return split
 
 
-## Any gap between two moments, long or short, gets paid in full. Returns {split: [species, ...]}, and when it
+## Any gap between two moments, long or short, gets paid in full; a long one leaves a clutch on top. Returns {split: [species, ...]}, and when it
 ## was long enough to tell about also {seconds, light, shoal (its part of the light), drops,
 ## hatched: [species, ...]}. The caller lets those arrive.
 func pass_time(seconds: float, rng: RandomNumberGenerator) -> Dictionary:
 	if not is_finite(seconds) or seconds <= 0.0 or low:
 		return {}
 	var before := light
-	var away := seconds >= Balance.AWAY_PANEL
+	var away := seconds >= Balance.AWAY_LONG
 	var split := flow(seconds, rng, away)
 	if not away:
 		played += seconds
@@ -685,6 +758,7 @@ func pass_time(seconds: float, rng: RandomNumberGenerator) -> Dictionary:
 		return {"split": split} if split else {}
 	var earned := light - before
 	var share := shoal_share()
+	lay(seconds)
 	var washed := mini(int(seconds / Balance.AWAY_DROP_EVERY), maxi(0, Balance.AWAY_DROPS - drops))
 	drops += washed
 	var hatched: Array[int] = split

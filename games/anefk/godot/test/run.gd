@@ -5,16 +5,19 @@ const Player := preload("res://test/player.gd")
 const Buyers := preload("res://test/buyers.gd")
 const Leads := preload("res://test/leads.gd")
 const Catches := preload("res://test/catches.gd")
+const Away := preload("res://test/away.gd")
 
 var failures := 0
 
 
 func _init() -> void:
-	# "-- buyers" only compares the buyers, "-- catches" only plays the catches
+	# "-- buyers" only compares the buyers, "-- catches" only plays the catches, "-- away" only comes back
 	var asked := OS.get_cmdline_user_args()
-	if asked.has("buyers") or asked.has("catches"):
+	if asked.has("buyers") or asked.has("catches") or asked.has("away"):
 		if asked.has("buyers"):
 			buying()
+		elif asked.has("away"):
+			Away.run(expect)
 		else:
 			catching()
 		quit(1 if failures else 0)
@@ -38,6 +41,7 @@ func _init() -> void:
 	catching()
 	buying()
 	tides()
+	Away.run(expect)
 	if failures:
 		push_error("%d test(s) failed" % failures)
 	quit(1 if failures else 0)

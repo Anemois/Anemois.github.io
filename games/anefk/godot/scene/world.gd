@@ -18,6 +18,7 @@ var place: Place
 var where := 0
 var eddy := Eddy.new()
 var shoal := Shoal.new()
+var clutch := ClutchShow.new()
 var creatures := Creatures.new()
 var motes := Motes.new()
 var water := Water.new()
@@ -39,8 +40,6 @@ var size := Vector2(1280, 720)
 ## arrivals after being away, let in one by one
 var arriving: Array[int] = []
 var next_arrival := 0.0
-## true while the away panel is open: nothing arrives yet
-var quiet := false
 var idle_ripple := 1.5
 ## how many places were open a moment ago, and when the open hole calls again
 var opened := 1
@@ -56,7 +55,7 @@ var rng := RandomNumberGenerator.new()
 func _init(with: Pool, noise: Sounds) -> void:
 	pool = with
 	sounds = noise
-	for node: Node in [below, guest, eddy, creatures, motes, shoal, water, shore, above, buoy, veil, drops, gold, hand, fx]:
+	for node: Node in [below, guest, eddy, clutch, creatures, motes, shoal, water, shore, above, buoy, veil, drops, gold, hand, fx]:
 		picture.add_child(node)
 	veil.color = Color(0.0, 0.02, 0.04, 0.0)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -73,6 +72,11 @@ func _init(with: Pool, noise: Sounds) -> void:
 	gold.fx = fx
 	gold.sounds = sounds
 	gold.water = water
+	clutch.pool = pool
+	clutch.fx = fx
+	clutch.sounds = sounds
+	clutch.water = water
+	clutch.creatures = creatures
 	gold.ended.connect(func(at: Vector2, _all: bool) -> void: gold_ended(at))
 	creatures.ate.connect(func(at: Vector2, kind: int) -> void: fx.burst(at, 3, Looks.HUES[kind], 45.0, 8.0))
 	shoal.brought.connect(func(at: Vector2) -> void: fx.burst(at, 5, Color(0.85, 0.96, 1.0), 80.0, 9.0))
@@ -146,6 +150,7 @@ func enter(which: int) -> void:
 	creatures.shine = place.glow
 	settle()
 	motes.scatter()
+	clutch.clear()
 	creatures.move_to(which, pool, arriving)
 	# golden light is wherever you are
 	drops.go_to(which)
@@ -216,9 +221,11 @@ func advance(delta: float) -> void:
 		motes.whirl_reach = eddy.reach() if eddy.level else 0.0
 		show_shoal(delta)
 		show_buds()
+		clutch.match_to(where, place.area, place.hole)
+		clutch.advance(delta)
 		let_in(delta)
 		call_down(delta)
-		if pool.guest_due() and not guest.here() and not quiet and not dive.busy():
+		if pool.guest_due() and not guest.here() and not dive.busy():
 			guest.come()
 	guest.advance(delta, hand.at, hand.holding)
 	hand.advance(delta)
@@ -288,7 +295,7 @@ func show_shoal(delta: float) -> void:
 	shoal.advance(delta, motes)
 	shoal_sum += pool.shoal_income() * delta
 	shoal_wait -= delta
-	if shoal_wait > 0.0 or quiet:
+	if shoal_wait > 0.0:
 		return
 	for n in shoal.clocks.size():
 		if absf(shoal.clocks[n] - Shoal.SWEEP * 0.55) < 0.6:
@@ -302,7 +309,7 @@ func show_shoal(delta: float) -> void:
 ## there.
 func let_in(delta: float) -> void:
 	next_arrival -= delta
-	if next_arrival > 0.0 or quiet:
+	if next_arrival > 0.0:
 		return
 	if drops.all.size() < pool.drops:
 		drops.add()
@@ -319,6 +326,28 @@ func let_in(delta: float) -> void:
 			creatures.hatch(kind, at)
 		next_arrival = 0.55
 		return
+
+
+## Somebody is back. The creatures lie still around what they laid until the first touch.
+func returned(report: Dictionary) -> void:
+	arriving.append_array(report.hatched.slice(0, 12))
+	creatures.asleep = true
+	creatures.rest = 1.0
+	next_arrival = maxf(next_arrival, 1.5)
+
+
+## The answer to the clutch. False when nothing in it is ripe yet.
+func answer(hatch: bool) -> bool:
+	if not clutch.here():
+		return false
+	creatures.asleep = false
+	if not hatch:
+		clutch.caught(pool.catch_clutch(where))
+		return true
+	var young := pool.hatch_clutch(where)
+	if young:
+		clutch.hatched(young)
+	return not young.is_empty()
 
 
 # --- the tide
@@ -353,6 +382,7 @@ func ebb(amount: int) -> void:
 	gold.stop()
 	arriving.clear()
 	guest.vanish()
+	clutch.clear()
 	motes.whirl_reach = 0.0
 	eddy.level = 0
 	shore.ebb(amount)
@@ -369,14 +399,14 @@ func show_pearl(n: int, at: Vector2) -> void:
 func empty() -> void:
 	creatures.all.clear()
 	creatures.young.clear()
-	for node: CanvasItem in [below, guest, eddy, creatures, motes, shoal, water, drops, gold, hand, buoy]:
+	for node: CanvasItem in [below, guest, eddy, clutch, creatures, motes, shoal, water, drops, gold, hand, buoy]:
 		node.visible = false
 	# nor does the light on its floor; enter() wakes it again
 	(place as TidePool).light.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 func flood() -> void:
-	for node: CanvasItem in [below, creatures, motes, water, drops, gold, hand]:
+	for node: CanvasItem in [below, clutch, creatures, motes, water, drops, gold, hand]:
 		node.visible = true
 	enter(0)
 	opened = count_open()
@@ -483,6 +513,7 @@ func turn(leader: int) -> void:
 
 ## A buy: new ones hatch near the middle, a molt runs through the whole species.
 func bought(kind: int, deal: Dictionary) -> void:
+	creatures.asleep = false
 	if deal.molt:
 		creatures.match_to(pool, Vector2.INF, arriving)
 		creatures.molt_flash[kind] = 1.6
@@ -522,6 +553,7 @@ func wondered() -> void:
 
 
 func press(at: Vector2) -> void:
+	creatures.asleep = false
 	if shore.act != Shore.Act.NONE:
 		if shore.act != Shore.Act.FLOOD:
 			shore.hurry = 4.0

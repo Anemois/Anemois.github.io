@@ -1,8 +1,41 @@
 class_name Demo
 ## Prepared games to look at later stages, only on this computer and never saved. ?demo= takes 1 (an early pool),
 ## opening (the floor is giving way), 2 (the kelp has just opened), 3 (the first time in the dark), pool, kelp or dark (a late game seen from there),
-## and away. The tide: moon (full, ready to go out), low (low tide, pearls to plant), second (a second tide some
+## and away: 9.4 hours later, or as long as you like, under whom you like: demo=away&gone=60&lead=1 is an hour later
+## under the Frills, seen from their place (gone: minutes; lead: 0 to 5 as in Balance.SPECIES, -1: nobody leads, in the
+## place asked for with &place=0 to 2). The tide: moon (full, ready to go out), low (low tide, pearls to plant), second (a second tide some
 ## minutes in), reef (everything planted, late). Golden light, three waiting: gold1 (Pool), gold2 (Kelp), gold3 (Dark).
+
+
+## The number after a name in the address, or what it is without one.
+static func number(name: String, without: float) -> float:
+	if not OS.has_feature("web"):
+		return without
+	var value: Variant = JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s') || ''" % name, true)
+	return float(value) if value is String and value.is_valid_float() else without
+
+
+## How long demo=away was away, in seconds.
+static func gone() -> float:
+	return clampf(number("gone", 564.0), 0.0, 1e5) * 60.0
+
+
+## The same pool for every leader: each place is even, but for the one asked for.
+static func led(made: Pool, lead: int, place: int) -> void:
+	fill(made, 7.5e11, 4.7e10, [150, 129, 82, 58, 40, 26], [7, 6, 4, 3, 2, 2], [3, 4, 3], [2, 2, 2])
+	made.place = Pool.place_of(lead) if lead >= 0 else clampi(place, 0, 2)
+	made.visited = [1, 1, 1]
+	for where in 3:
+		for tries in 40:
+			var who := made.leader(where)
+			if who < 0 and (where != made.place or lead < 0):
+				break
+			if who == lead and where == made.place:
+				break
+			# take from the one that is ahead, or from the rival
+			var kinds := Pool.kinds_in(where)
+			var rival := who if where != made.place or lead < 0 else kinds[0] + kinds[1] - lead
+			made.levels[rival] -= 1
 
 
 static func asked() -> String:
@@ -77,8 +110,7 @@ static func pool(which: String) -> Pool:
 			made.place = 2
 			made.drops = 1
 		_:
-			fill(made, 7.5e11, 4.7e10, [140, 125, 84, 46, 40, 13], [6, 6, 4, 2, 2, 1], [3, 4, 3], [2, 2, 2])
-			made.visited = [1, 1, 1]
+			led(made, clampi(int(number("lead", 1.0)), -1, 5), int(number("place", 0.0)))
 			made.drops = 1
 	made.catches = 40
 	if which.begins_with("gold"):

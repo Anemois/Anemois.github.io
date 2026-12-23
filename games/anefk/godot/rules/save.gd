@@ -3,11 +3,12 @@ class_name Save
 
 ## 2 added the wonders and the places, 3 the tide and its reef. Older saves simply lack them: light and
 ## creatures decide what is open and how full the moon is. 4: golden light in parts, and the golden catch.
-const VERSION := 4
+## 5: what was laid while nobody was there, and its young.
+const VERSION := 5
 const FILE := "user://anefk.json"
 const NUMBERS: Array[String] = ["light", "tide", "ever", "drop_in", "played", "tide_time", "shine", "buoy", "bud_in", "season_in", "guest_in", "gold", "gold_rest"]
 const COUNTS: Array[String] = ["drops", "catches", "best_chain", "moondrops", "place", "tides", "pearls", "splits", "seasons", "charges", "goldens"]
-const LISTS: Array[String] = ["levels", "free", "molts", "hand", "wonders", "visited", "shells", "golds"]
+const LISTS: Array[String] = ["levels", "free", "molts", "hand", "wonders", "visited", "shells", "golds", "broods"]
 
 
 static func encode(pool: Pool, now: float, muted: bool) -> String:
@@ -15,6 +16,7 @@ static func encode(pool: Pool, now: float, muted: bool) -> String:
 		"low": pool.low, "planted": pool.planted, "season": pool.season}
 	for key in NUMBERS + COUNTS + LISTS:
 		data[key] = pool.get(key)
+	data.clutches = pool.clutches.map(func(one: Clutch) -> Array: return [one.kind, one.seconds, one.light])
 	return JSON.stringify(data, "", true, true)
 
 
@@ -48,6 +50,7 @@ static func decode(text: String) -> Dictionary:
 	if not pool.is_open(pool.place):
 		pool.place = 0
 	tide(pool, data)
+	clutches(pool, data.get("clutches"))
 	pool.drops = mini(pool.drops, Balance.AWAY_DROPS)
 	pool.drop_in = minf(pool.drop_in, Balance.DROP_MAX)
 	pool.charges = mini(pool.charges, Balance.GOLDEN_MOST)
@@ -55,6 +58,20 @@ static func decode(text: String) -> Dictionary:
 	pool.gold_rest = minf(pool.gold_rest, pool.gold)
 	pool.end_gold(0.0)
 	return {"pool": pool, "time": data.time if is_number(data.get("time")) else 0.0, "muted": data.get("muted") == true}
+
+
+## Its eggs follow from its time. One that no species of its place can have laid is nobody's.
+static func clutches(pool: Pool, from: Variant) -> void:
+	if not from is Array or pool.low:
+		return
+	for where in mini(pool.clutches.size(), from.size()):
+		var row: Variant = from[where]
+		if not row is Array or row.size() < 3 or not row.all(is_number) or row[1] <= 0.0:
+			continue
+		var clutch := pool.clutches[where]
+		clutch.kind = int(row[0]) if Pool.kinds_in(where).has(int(row[0])) else -1
+		clutch.grow(clampf(row[1], 0.0, 1e9), 0.0)
+		clutch.light = clampf(row[2], 0.0, 1e300)
 
 
 static func tide(pool: Pool, data: Dictionary) -> void:

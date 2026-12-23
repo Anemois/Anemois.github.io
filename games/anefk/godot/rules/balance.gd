@@ -150,12 +150,24 @@ const GOLDEN_CHAIN := 8
 const GOLDEN_HOLD := 0.6
 const GOLDEN_MOST := 6
 
-## Being away.
-const AWAY_PANEL := 120.0
+## Being away. From AWAY_LONG seconds on it is worth telling about, and the leader lays a clutch (rules/clutch.gd).
+const AWAY_LONG := 120.0
 const AWAY_DROP_EVERY := 1800.0
 const AWAY_DROPS := 5
 const AWAY_HATCH_EVERY := 5400.0
 const AWAY_HATCHES := 8
+## The light in a clutch, as a share of what came in meanwhile. It doubles after CLUTCH_THICKER seconds and goes on
+## growing with the time, up to CLUTCH_THICK.
+const CLUTCH_LIGHT := 0.02
+const CLUTCH_THICKER := 4200.0
+const CLUTCH_THICK := 28800.0
+## What its young add to all light when they are ripe after an hour, and how that grows with the time.
+const CLUTCH_YOUNG := 0.010
+const CLUTCH_BEND := 0.6
+## What one young one adds to all light while this tide lasts.
+const YOUNG_WORTH: Array[float] = [0.0007, 0.001, 0.0014, 0.0014, 0.0014, 0.0035]
+## The seconds until the eggs of each species are half ripe; the last one is for when nobody leads.
+const CLUTCH_RIPE: Array[float] = [3900.0, 1800.0, 3200.0, 2900.0, 2900.0, 4100.0, 2200.0]
 
 
 ## How much molt number n (from 0) multiplies.

@@ -215,6 +215,18 @@ func triumph() -> void:
 	start(swell_sound, 0.0, -5.0)
 
 
+## A clutch hatches: a warm swell, then one small voice after another, each with its own way up.
+func brood() -> void:
+	play(swell_sound, 7.0, -4.0)
+	start(sink_sound, 14.0, -14.0)
+
+
+func chirp(n: int, t: float) -> void:
+	var up: float = Hand.PENTATONIC[(n * 3) % 5] + 12.0 * float(n % 2)
+	play(plip_sound, up - 3.0 + 7.0 * t, -10.0)
+	start(pop_sound, up + 12.0, -17.0)
+
+
 func bell() -> void:
 	play(bell_sound, 0.0, -3.0)
 
