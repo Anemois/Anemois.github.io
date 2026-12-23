@@ -12,6 +12,18 @@ class Pop:
 	var last := false
 	var total := 0.0
 	var golden := false
+	## how many plain motes it counts for, its colour, and whether it is a star that bursts once more
+	var weight := 1.0
+	var hue := Color.WHITE
+	var again := false
+
+
+## Light on its way from one mote to the next.
+class Leap:
+	var from := Vector2.ZERO
+	var to := Vector2.ZERO
+	var wait := 0.0
+	var age := 0.0
 
 
 const PENTATONIC: Array[int] = [0, 2, 4, 7, 9]
@@ -36,6 +48,7 @@ var held_for := 0.0
 var next_ripple := 0.0
 var glow := 0.0
 var pops: Array[Pop] = []
+var leaps: Array[Leap] = []
 ## golden light is playing: the golden catch waits until it is over
 var waits := false
 ## 0 to 1: how golden the lantern is right now. ripe: letting go now makes a golden catch
@@ -111,13 +124,13 @@ func grip() -> float:
 	return Motes.CATCH + (22.0 if charged() else 4.0)
 
 
-## How many motes the lantern holds right now.
+## How many motes the lantern holds right now, precious ones counted for what they are worth.
 func holds() -> int:
-	var sum := 0
-	for spot in motes.places:
-		if spot.distance_to(at) < grip():
-			sum += 1
-	return sum
+	var sum := 0.0
+	for i in motes.places.size():
+		if motes.places[i].distance_to(at) < grip():
+			sum += motes.weight(i, false)
+	return roundi(sum)
 
 
 ## A lamp of the Guest was woken, the nth of this visit.
@@ -134,8 +147,6 @@ func tow_reach() -> float:
 func release() -> int:
 	if not holding:
 		return 0
-	# what the lantern holds first, then what the ring will meet, in the order it does
-	var found: Array[Vector2] = []
 	var far := grip()
 	var gold := charged()
 	holding = false
@@ -145,15 +156,34 @@ func release() -> int:
 		tow = 0.0
 		tow_at = at
 		water.ripple(at, 0.9)
-	for i in range(motes.places.size() - 1, -1, -1):
-		if motes.places[i].distance_to(at) < far:
-			found.append(motes.places[i])
-			motes.remove(i)
-	found.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(at) < b.distance_squared_to(at))
-	if gold and pool.golden(found.size(), held_for):
+	# what the lantern holds first, then what the ring will meet, in the order it does
+	var haul := motes.catch_at(at, far)
+	var found: Array[int] = haul.found
+	leaps.clear()
+	for pair: Array in haul.leaps:
+		var leap := Leap.new()
+		leap.from = pair[0]
+		leap.to = pair[1]
+		leap.wait = 0.05 * (found.size() - haul.leaps.size()) + 0.07 * leaps.size()
+		leaps.append(leap)
+	var some: Array[Pop] = []
+	var weight := 0.0
+	for i in found:
+		var pop := Pop.new()
+		pop.at = motes.places[i]
+		pop.weight = motes.weight(i, false)
+		pop.hue = motes.hue_of(i)
+		pop.again = motes.kinds[i] & Motes.STAR != 0
+		weight += pop.weight
+		some.append(pop)
+	found.sort()
+	found.reverse()
+	for i in found:
+		motes.remove(i)
+	if gold and pool.golden(weight, held_for):
 		lured = 0
-		return pop_all(PackedVector2Array(found), pool.spend_golden(), true)
-	return pop_all(PackedVector2Array(found))
+		return pop_all(some, pool.spend_golden(), true)
+	return pop_all(some)
 
 
 ## Gives the light back without catching anything.
@@ -161,13 +191,39 @@ func drop() -> void:
 	holding = false
 
 
-## One catch: they pop one after another, each a note higher. Returns how many.
-func pop_all(places: PackedVector2Array, times := 1.0, golden := false) -> int:
-	var chain := places.size()
+## The buoy gives plain motes.
+func pop_plain(places: PackedVector2Array, times: float) -> int:
+	var some: Array[Pop] = []
+	for spot in places:
+		var pop := Pop.new()
+		pop.at = spot
+		pop.hue = motes.tint
+		# one of these is worth a plain one in any water
+		pop.weight = pool.typical(pool.place)
+		some.append(pop)
+	return pop_all(some, times)
+
+
+## One catch: they pop one after another, each a note higher, and stars once more at the end. Returns how many.
+func pop_all(some: Array[Pop], times := 1.0, golden := false) -> int:
+	var chain := some.size()
 	if chain == 0:
 		return 0
-	var worth := pool.mote_worth(chain) * times
-	pool.glow_on(chain)
+	var weight := 0.0
+	var stars: Array[Pop] = []
+	for pop in some:
+		weight += pop.weight
+		if pop.again:
+			weight += pop.weight * Balance.STAR_AGAIN
+			var second := Pop.new()
+			second.at = pop.at
+			second.weight = pop.weight * Balance.STAR_AGAIN
+			second.hue = Looks.HUES[Lead.STAR]
+			second.again = true
+			stars.append(second)
+			pop.again = false
+	var worth := pool.catch_worth(weight, pool.place) * times / weight
+	pool.glow_on(weight / pool.typical(pool.place))
 	# well above the flash, which would wash the words out
 	var above := Vector2(at.x, maxf(at.y - 78.0, 110.0))
 	if waits:
@@ -176,22 +232,29 @@ func pop_all(places: PackedVector2Array, times := 1.0, golden := false) -> int:
 	var note := fx.note(above, "", Style.GOLD if golden else Style.IVORY, mini(24 + chain, 38), 1.5 + chain * 0.05)
 	var total := 0.0
 	var wait := 0.0
-	for i in chain:
-		var pop := Pop.new()
-		pop.at = places[i]
+	# many motes rattle, few precious ones ring one by one
+	var pace := 0.055 if weight < chain * 1.7 else 0.13
+	if chain > 18:
+		pace = 0.038
+	for i in chain + stars.size():
+		var pop := some[i] if i < chain else stars[i - chain]
 		if i:
-			wait += (0.055 if i < 20 else 0.035) * (1.5 if golden else 1.0)
+			wait += (pace if i < 20 else pace * 0.7) * (1.5 if golden else 1.0)
+		if i == chain:
+			wait += 0.32
+		elif i > chain:
+			wait += 0.07
 		pop.wait = wait
-		if tow == 0.0:
+		if tow == 0.0 and i < chain:
 			# not before the ring is there
-			wait = maxf(wait, (places[i].distance_to(at) - Motes.CATCH) / Balance.UNDERTOW_SPEED)
+			wait = maxf(wait, minf(pop.at.distance_to(at) - Motes.CATCH, tow_reach()) / Balance.UNDERTOW_SPEED)
 			pop.wait = wait
-		pop.worth = worth
-		total += worth
+		pop.worth = worth * pop.weight
+		total += pop.worth
 		pop.total = total
 		pop.step = i
 		pop.note = note
-		pop.last = i == chain - 1
+		pop.last = i == chain + stars.size() - 1
 		pop.golden = golden
 		pops.append(pop)
 	note.life = maxf(note.life, wait + 1.0)
@@ -241,6 +304,15 @@ func advance(delta: float) -> void:
 		if pops[i].wait <= 0.0:
 			pay(pops[i])
 			pops.remove_at(i)
+	for i in range(leaps.size() - 1, -1, -1):
+		leaps[i].wait -= delta
+		if leaps[i].wait <= 0.0:
+			if leaps[i].age == 0.0:
+				sounds.pop(19.0 + i % 3, -17.0)
+				fx.burst(leaps[i].to, 6, Looks.HUES[Lead.ARC], 190.0, 9.0)
+			leaps[i].age += delta
+			if leaps[i].age > 0.7:
+				leaps.remove_at(i)
 	queue_redraw()
 
 
@@ -252,13 +324,29 @@ func pay(pop: Pop) -> void:
 	if pop.golden:
 		pay_golden(pop)
 		return
-	sounds.pop(PENTATONIC[pop.step % 5] + 12 * octave)
-	fx.burst(pop.at, 5 + mini(pop.step, 9), motes.tint.lerp(Style.GOLD, minf(pop.step * 0.07, 0.8)), 120.0 + pop.step * 9.0)
-	fx.ring(pop.at, 26.0 + pop.step * 2.0, motes.tint, 0.4)
+	var heavy := pop.weight >= Balance.AMBER
+	if pop.again:
+		# the second burst of a star
+		sounds.ring(PENTATONIC[pop.step % 5] + 7.0, -9.0)
+		fx.rays(pop.at, pop.hue.lerp(Style.GOLD, 0.3))
+		fx.burst(pop.at, 10, pop.hue, 260.0, 13.0)
+	elif heavy:
+		sounds.ring(PENTATONIC[pop.step % 5] - (12.0 if pop.weight >= Balance.GIANT else 5.0), -6.0)
+		fx.burst(pop.at, 14, pop.hue, 210.0, 17.0)
+		fx.ring(pop.at, 60.0 if pop.weight < Balance.GIANT else 190.0, pop.hue, 0.7)
+		if pop.weight >= Balance.GIANT:
+			water.ripple(pop.at, 1.3)
+			fx.burst(pop.at, 16, Style.IVORY, 330.0, 20.0)
+	else:
+		sounds.pop(PENTATONIC[pop.step % 5] + 12 * octave)
+		fx.burst(pop.at, 5 + mini(pop.step, 9), pop.hue.lerp(Style.GOLD, minf(pop.step * 0.05, 0.6)), 120.0 + pop.step * 9.0)
+	fx.ring(pop.at, 26.0 + pop.step * 2.0, pop.hue, 0.4)
 	pop.note.text = "+" + Format.number(pop.total)
 	pop.note.punch = 1.0
 	pop.note.age = minf(pop.note.age, 0.3)
-	if chain > 1:
+	if pop.again:
+		pop.note.small = "and the stars ring again"
+	elif chain > 1:
 		pop.note.small = "%d in one catch" % chain
 	if not pop.last:
 		return
@@ -280,7 +368,7 @@ func pay_golden(pop: Pop) -> void:
 		water.ripple(pop.at, 0.7)
 	var note := pop.note
 	note.text = "+" + Format.number(pop.total)
-	note.small = "%d in one golden catch" % (pop.step + 1)
+	note.small = "and the stars ring again" if pop.again else "%d in one golden catch" % (pop.step + 1)
 	note.big = mini(34 + pop.step * 2, 68)
 	note.punch = 1.0
 	note.age = minf(note.age, 0.3)
@@ -312,6 +400,13 @@ func echo(from: Vector2, worth: float) -> void:
 func _draw() -> void:
 	for pop in pops:
 		draw_texture_rect(Textures.glow, Rect2(pop.at.x - 20.0, pop.at.y - 20.0, 40.0, 40.0), false, Color(1.0, 1.0, 0.8, 0.9))
+	for i in leaps.size():
+		var leap := leaps[i]
+		if leap.wait > 0.0:
+			continue
+		var left := 1.0 - leap.age / 0.7
+		for n in 2:
+			Motes.bolt(self, leap.from, leap.to, Color(Looks.HUES[Lead.ARC].lerp(Color.WHITE, 0.5 * n), left), i * 5 + int(leap.age * 14.0), 7.0 - 4.5 * n)
 	if tow >= 0.0:
 		# a band of light that runs outward and thins
 		var out := Motes.CATCH + tow * Balance.UNDERTOW_SPEED

@@ -16,6 +16,7 @@ static func asked() -> String:
 
 
 ## The numbers are those of the simulated player who never leaves (test/player.gd), at 4, 11, 18, 63 and 137 minutes.
+## pool, kelp and dark stand where neither of the two species leads and the light in hand can go to either.
 static func pool(which: String) -> Pool:
 	var made := Pool.new()
 	match which:
@@ -60,10 +61,24 @@ static func pool(which: String) -> Pool:
 			made.season_in = 6.0
 			made.seasons = 5
 			made.bud_in = 14.0
-		_:
-			fill(made, 7.5e11, 4.7e10, [199, 116, 93, 59, 40, 8], [8, 5, 4, 3, 2, 0], [3, 4, 3], [2, 2, 2])
+		"pool":
+			# the Glims and the Frills are even: whoever gets the light in hand leads
+			fill(made, 3.2e8, 4.4e7, [123, 92, 31, 14, 0, 0], [5, 4, 2, 1, 0, 0], [2, 2, 2], [2, 1, 0])
+			made.visited = [1, 1, 0]
+			made.drops = 1
+		"kelp":
+			fill(made, 7.2e9, 3.6e9, [119, 94, 60, 32, 1, 0], [5, 4, 3, 2, 0, 0], [2, 3, 3], [2, 2, 0])
 			made.visited = [1, 1, 1]
-			made.place = maxi(0, ["pool", "kelp", "dark"].find(which))
+			made.place = 1
+			made.drops = 1
+		"dark":
+			fill(made, 1.5e11, 6.0e10, [119, 94, 64, 27, 18, 9], [5, 4, 3, 2, 1, 0], [3, 3, 3], [2, 2, 1])
+			made.visited = [1, 1, 1]
+			made.place = 2
+			made.drops = 1
+		_:
+			fill(made, 7.5e11, 4.7e10, [140, 125, 84, 46, 40, 13], [6, 6, 4, 2, 2, 1], [3, 4, 3], [2, 2, 2])
+			made.visited = [1, 1, 1]
 			made.drops = 1
 	made.catches = 40
 	if which.begins_with("gold"):

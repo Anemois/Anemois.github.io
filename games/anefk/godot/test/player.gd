@@ -7,6 +7,10 @@ extends RefCounted
 ## (not very well), or catching without a break as well.
 enum Hands {NEVER, NOW_AND_THEN, ALWAYS}
 
+## How it buys: what pays itself back first (by what the tiles say), the same but for the species that would take the
+## lead from the planned one, whatever is dearest, or whatever is cheapest.
+enum Buys {INCOME, PLAN, DEAREST, CHEAPEST}
+
 const STEP := 1.0
 ## saves up for an upgrade or wonder that costs less than these seconds of light
 const PATIENCE := 240.0
@@ -19,6 +23,13 @@ var time := 0.0
 var always := false
 var hands := Hands.ALWAYS
 var careful := false
+var buys := Buys.INCOME
+## who should lead each place, for Buys.PLAN. The other species may have a little less than a third.
+var plan: Array[int] = []
+## looks ahead to the next molt: takes all levels up to it and the molt for one purchase
+var far := false
+## shifts the hours at which the visitor comes
+var phase := 0.0
 ## the share of its pieces this player catches
 var skill := 0.8
 ## seconds this one is still busy with golden light
@@ -32,7 +43,9 @@ var opened: Array[float] = [0.0, -1.0, -1.0]
 ## when each species was first bought
 var reached: Array[float] = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
 var tide_at := -1.0
-## each place's share of the light, every quarter of an hour: [time, pool, kelp, dark]
+## who leads each place
+var leaders: Array[int] = [-1, -1, -1]
+## what would be missing without each place (its creatures and what its lead does below), every quarter of an hour: [time, pool, kelp, dark]
 var shares: Array[Array] = []
 var by_hand := 0.0
 var alone := 0.0
@@ -61,8 +74,8 @@ func here() -> bool:
 	if always or since < 900.0:
 		return true
 	if since < 5400.0:
-		return fmod(since, 900.0) < 420.0
-	return fmod(since, 2400.0) < 360.0
+		return fmod(since + phase, 900.0) < 420.0
+	return fmod(since + phase, 2400.0) < 360.0
 
 
 func run(until: float) -> void:
@@ -117,12 +130,23 @@ func watch() -> void:
 		if opened[where] < 0.0 and pool.is_open(where):
 			opened[where] = time
 			reach_milestone(Balance.PLACES[where].name + " opens")
+	for where in 3:
+		var now := pool.leader(where)
+		if now != leaders[where]:
+			leaders[where] = now
+			if now >= 0:
+				reach_milestone("%s lead" % Beam.names(now))
 	if tide_at < 0.0 and pool.tide_ready():
 		tide_at = time
 	if fmod(time, 900.0) < STEP and pool.rate() > 0.0:
 		var row: Array = [time]
 		for where in 3:
-			row.append((pool.rate_of(where * 2) + pool.rate_of(where * 2 + 1)) / pool.rate())
+			var kept := 0.0
+			for kind in 6:
+				var from := Pool.place_of(kind)
+				if from != where:
+					kept += pool.rate_of(kind) / (1.0 if from < where else pool.water(where) / (pool.water(where - 1) if where else 1.0))
+			row.append(1.0 - kept / pool.rate())
 		shares.append(row)
 
 
@@ -204,15 +228,20 @@ func take(chain: int, ripe := 1.0) -> void:
 
 
 func shop() -> void:
+	if buys >= Buys.DEAREST:
+		grab()
+		return
 	if treat():
 		return
 	for tries in 40:
 		var best := -1
 		var best_time := INF
 		for i in 6:
-			if pool.known(i):
+			if pool.known(i) and fits_plan(i):
 				var deal := pool.offer(i, 1)
 				var payback: float = deal.price / maxf(deal.gain, 1e-9)
+				if far:
+					payback = minf(payback, molt_payback(i))
 				# the first of its kind is always worth having
 				if pool.levels[i] == 0:
 					payback *= 0.2
@@ -221,15 +250,66 @@ func shop() -> void:
 					best_time = payback
 		if best < 0:
 			break
-		var deal := pool.buy(best, 1)
-		if deal.is_empty():
+		if not take_one(best):
 			break
-		var kindly: String = Balance.SPECIES[best].name
-		if deal.molt:
-			reach_milestone("%s molts (%d)" % [kindly, pool.levels[best]])
-		elif reached[best] < 0.0:
-			reached[best] = time
-			reach_milestone("first " + kindly)
+
+
+## The same for everything up to the next molt, that one included.
+func molt_payback(kind: int) -> float:
+	var room := Balance.molt_level(pool.molts[kind]) - pool.levels[kind]
+	var price := pool.price(kind, room) + pool.price(kind) * pow(Balance.SPECIES[kind].growth, room) * Balance.MOLT_COST
+	var water := pool.water(Pool.place_of(kind))
+	return price / (pool.each(kind) * water * ((pool.count(kind) + room) * pool.molt_gain(kind) - pool.count(kind)))
+
+
+func take_one(kind: int) -> bool:
+	var deal := pool.buy(kind, 1)
+	if deal.is_empty():
+		return false
+	var kindly: String = Balance.SPECIES[kind].name
+	if deal.molt:
+		reach_milestone("%s molts (%d)" % [kindly, pool.levels[kind]])
+	elif reached[kind] < 0.0:
+		reached[kind] = time
+		reach_milestone("first " + kindly)
+	return true
+
+
+## Would this buy leave the planned species of its place in the lead?
+func fits_plan(kind: int) -> bool:
+	var where := Pool.place_of(kind)
+	if buys != Buys.PLAN or plan[where] == kind or pool.levels[kind] == 0:
+		return true
+	var share: float = pool.outlook(kind, 1).share
+	return (share if kind % Balance.PER_PLACE == 0 else 1.0 - share) < 1.0 - Balance.LEAD_FULL
+
+
+## Without a plan: the dearest tile there is light for, or the cheapest of all, again and again.
+func grab() -> void:
+	for tries in 60:
+		var best := -1
+		var best_price := 0.0 if buys == Buys.DEAREST else INF
+		for i in 12:
+			var price := INF
+			if i < 6 and pool.known(i):
+				price = pool.offer(i, 1).price
+			elif i >= 6 and i < 9 and pool.hand_known(i - 6):
+				price = pool.hand_price(i - 6)
+			elif i >= 9 and pool.wonder_known(i - 9):
+				price = pool.wonder_price(i - 9)
+			if price < INF and (price > best_price and price <= pool.light if buys == Buys.DEAREST else price < best_price):
+				best = i
+				best_price = price
+		if best < 0 or best_price > pool.light:
+			return
+		if best < 6:
+			take_one(best)
+		elif best < 9:
+			pool.buy_hand(best - 6)
+			reach_milestone("%s %d" % [Balance.HAND[best - 6].name, pool.hand[best - 6]])
+		else:
+			pool.buy_wonder(best - 9)
+			reach_milestone("%s %d" % [Balance.WONDERS[best - 9].name, pool.wonders[best - 9]])
 
 
 ## Upgrades and wonders. True while saving up for one.

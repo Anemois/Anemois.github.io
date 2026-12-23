@@ -184,6 +184,20 @@ func pop(semitones: float, volume := -8.0) -> void:
 	play(pop_sound, semitones, volume)
 
 
+## A precious mote: heavier, with a bell in it.
+func ring(semitones: float, volume := -7.0) -> void:
+	play(bell_sound, semitones, volume)
+	start(pop_sound, semitones, volume - 3.0)
+
+
+## A new leader: its long ones run up the scale, its rich ones ring low and slow.
+func lead(rich: bool) -> void:
+	play(swell_sound, -5.0 if rich else 2.0, -4.0)
+	for i in 3 if rich else 9:
+		echoes.append([0.2 + (0.34 if rich else 0.07) * i, bell_sound if rich else pop_sound,
+			[-12.0, -5.0, 0.0][i] if rich else Hand.PENTATONIC[i % 5] + 12.0 * float(i >= 5), -7.0 if rich else -11.0])
+
+
 ## The nth piece of golden light (from 1): up a scale of five, with a small bell in it.
 func gold(n: int, volume := -7.0) -> void:
 	var step := n - 1

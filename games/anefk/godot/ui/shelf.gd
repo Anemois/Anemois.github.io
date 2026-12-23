@@ -14,6 +14,7 @@ var species: Array[SpeciesTile] = []
 var wonders: Array[WonderTile] = []
 var hands: Array[HandTile] = []
 var amounts := Amounts.new()
+var beam: Beam
 var tip := Tip.new()
 
 
@@ -49,6 +50,9 @@ func _init(pool: Pool) -> void:
 		for tile in species:
 			tile.amount = amount)
 	add_child(amounts)
+	beam = Beam.new(pool)
+	beam.position = Vector2(0.0, -Beam.SIZE.y - 5.0)
+	add_child(beam)
 	add_child(tip)
 	size = Vector2(x + Amounts.SIZE.x, SpeciesTile.SIZE.y)
 
@@ -59,6 +63,7 @@ func go_to(where: int) -> void:
 		species[i].put_out(Pool.place_of(i) == where)
 	for i in wonders.size():
 		wonders[i].put_out(i == where)
+	beam.go_to(where)
 
 
 func fit(area: Vector2) -> void:
@@ -68,10 +73,17 @@ func fit(area: Vector2) -> void:
 func _process(delta: float) -> void:
 	var content := {}
 	var over := Vector2.ZERO
+	var kind := -1
 	for tile: Tile in tiles():
 		if tile.hover and tile.visible:
 			content = tile.tip()
 			over = tile.position + Vector2(tile.size.x * 0.5, 0.0)
+			if tile is SpeciesTile:
+				kind = tile.kind
+				if beam.visible:
+					# above the balance, which shows what the buy would do
+					over.y -= Beam.SIZE.y + 4.0
+	beam.look_at(kind, species[0].amount)
 	tip.update(content, over, size.x, delta)
 
 

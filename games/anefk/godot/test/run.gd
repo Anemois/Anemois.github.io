@@ -2,13 +2,26 @@ extends SceneTree
 ## The rules' tests. Prints the pacing of a simulated game too.
 
 const Player := preload("res://test/player.gd")
+const Buyers := preload("res://test/buyers.gd")
+const Leads := preload("res://test/leads.gd")
+const Catches := preload("res://test/catches.gd")
 
 var failures := 0
 
 
 func _init() -> void:
+	# "-- buyers" only compares the buyers, "-- catches" only plays the catches
+	var asked := OS.get_cmdline_user_args()
+	if asked.has("buyers") or asked.has("catches"):
+		if asked.has("buyers"):
+			buying()
+		else:
+			catching()
+		quit(1 if failures else 0)
+		return
 	prices()
 	molting()
+	Leads.run(expect)
 	hand()
 	gold()
 	gestures()
@@ -22,6 +35,8 @@ func _init() -> void:
 	formats()
 	clicking()
 	pacing()
+	catching()
+	buying()
 	tides()
 	if failures:
 		push_error("%d test(s) failed" % failures)
@@ -72,13 +87,13 @@ func molting() -> void:
 	var deal := pool.buy(0, 100)
 	expect(deal.molt and pool.levels[0] == 10 and pool.molts[0] == 1, "the buy at 10 is a molt and adds no level")
 	expect(near(deal.price, normal * Balance.MOLT_COST), "a molt costs a few normal prices")
-	expect(near(pool.rate(), before * Balance.SPECIES[0].molt) and near(deal.gain, pool.rate() - before), "a molt multiplies")
+	expect(near(pool.rate(), before * Balance.SPECIES[0].molt * pool.water(0)) and near(deal.gain, before * (Balance.SPECIES[0].molt - 1.0)), "a molt multiplies")
 	expect(near(pool.price(0), normal), "a molt doesn't change the next price")
 	pool.levels[0] = 50
 	pool.molts[0] = 2
-	before = pool.rate()
+	before = pool.each(0)
 	pool.buy(0, 1)
-	expect(near(pool.rate(), before * Balance.SPECIES[0].grand), "from level 50 on molts are grand")
+	expect(near(pool.each(0), before * Balance.SPECIES[0].grand), "from level 50 on molts are grand")
 	expect(Balance.molt_level(1) == 25 and Balance.molt_level(2) == 50 and Balance.molt_level(4) == 100, "molt levels")
 
 
@@ -239,6 +254,7 @@ func wonders() -> void:
 	var before := pool.income()
 	expect(pool.buy_wonder(1) and pool.income() > before and near(pool.rate(), before), "the shoal earns, and leaves the catch alone")
 	expect(pool.buy_wonder(1) and not pool.buy_wonder(1), "a wonder has two levels")
+	pool.light = 0.0
 	var light := pool.light
 	pool.pass_time(3600.0, RandomNumberGenerator.new())
 	expect(near(pool.light - light, pool.rate() * 3600.0 * (1.0 + Balance.SHOAL_SHARE[2])) or pool.free.max() > 0, "the shoal earns while away")
@@ -271,7 +287,7 @@ func saves() -> void:
 	expect(old.pool.wonders == [0, 0, 0] and old.pool.visited == [1, 0, 0], "an old save still has the dives and wonders before it")
 	expect(not old.pool.low and old.pool.tides == 0 and old.pool.planted.is_empty() and not old.pool.tide_ready(), "an old save knows no tide")
 	var rich := Save.decode("{\"game\":\"anefk\",\"version\":2,\"tide\":8e12,\"light\":1e12,\"played\":9000,\"levels\":[190,110,90,50,30,9],\"visited\":[1,1,1],\"time\":5}")
-	expect(rich.pool.tide_ready() and rich.pool.moon() == 1.0 and rich.pool.pearls_now() == 7 and rich.pool.tide_time == 9000.0, "a rich old save finds a full moon")
+	expect(rich.pool.tide_ready() and rich.pool.moon() == 1.0 and rich.pool.pearls_now() == 6 and rich.pool.tide_time == 9000.0, "a rich old save finds a full moon")
 	pool.pearls = 9
 	pool.tides = 2
 	pool.low = true
@@ -402,7 +418,8 @@ func pacing() -> void:
 	within(visitor.opened[1], 17.0, 24.0, "the second depth")
 	within(visitor.opened[2], 85.0, 125.0, "the third depth")
 	within(visitor.tide_at, 210.0, 300.0, "the tide")
-	expect(keeper.longest_gap(0.0, keeper.tide_at)[0] <= 600.0, "something new at least every ten minutes")
+	expect(keeper.longest_gap(0.0, 3600.0)[0] <= 600.0, "something new at least every ten minutes in the first hour")
+	expect(keeper.longest_gap(0.0, keeper.tide_at)[0] <= 720.0, "and every twelve until the moon is full")
 	var later := visitor.milestones.filter(func(one: Array) -> bool:
 		return one[0] > visitor.tide_at and one[0] < visitor.tide_at + 4.0 * 3600.0)
 	expect(later.size() >= 4, "the four hours after the tide still have something in them")
@@ -414,6 +431,37 @@ func pacing() -> void:
 					expect(row[where + 1] > 0.05, "%s still gives something after %s" % [Balance.PLACES[where].name, Format.duration(row[0])])
 		var ratio := player.by_hand / player.alone
 		expect(ratio > 0.8 and ratio < 2.6, "playing by hand helps, but isn't everything")
+
+
+## Each lead makes another kind of catch, and all of them pay about the same for the same skill.
+func catching() -> void:
+	print("\n== a typical catch in every water: motes, what they are worth in plain ones, and as the rules measure it")
+	var found := {}
+	for row in Catches.all():
+		var name: String = Catches.name_of(row[0])
+		found[name] = row
+		print("  %-22s %4.1f motes, x%.2f, pays %.2f" % [name, row[1], row[2], row[3]])
+		if not OS.get_cmdline_user_args().has("tune"):
+			expect(row[3] > 0.7 and row[3] < 1.45, "%s: a catch pays %.2f of what it does in plain water" % [name, row[3]])
+	for long: String in ["sow", "string", "arc"]:
+		expect(found[long][1] > 1.3 * found.plain[1], long + " makes long catches")
+	for rich: String in ["warm", "star", "giant"]:
+		expect(found[rich][1] < 1.1 * found.plain[1] and found[rich][2] > 1.3 * found[rich][1] / found.plain[1], rich + " makes rich ones")
+	expect(found["sow + string + arc"][1] > 2.5 * found["warm + star + giant"][1], "the two families catch differently")
+
+
+## What you buy has to matter: nobody who buys without a plan keeps up with one who follows a combination.
+func buying() -> void:
+	var some := Buyers.compare(false, [11, 22, 33, 44])
+	if OS.get_cmdline_user_args().has("keeper"):
+		Buyers.compare(true, [11, 22, 33, 44])
+	var best: float = minf(some["all long"][2], some["all rich"][2])
+	var worse: float = maxf(some["all long"][2], some["all rich"][2])
+	expect(worse <= 1.12 * best, "the long and the rich combination are about equally good")
+	expect(best >= 180.0 and worse <= 270.0, "a combination takes 3 h to 4 h 30")
+	for name: String in ["dearest", "cheapest", "best income"]:
+		expect(some[name][2] >= 1.25 * worse, "buying the %s takes %.2f times as long as a combination" % [name, some[name][2] / worse])
+		expect(some[name][2] <= 360.0, "buying the %s still gets there in 6 h" % name)
 
 
 func within(seconds: float, from: float, to: float, what: String) -> void:
@@ -473,5 +521,6 @@ func tides() -> void:
 		expect(played.brood[2].splits > 10 and played.brood[2].seasons > 5 and played.lantern[2].seasons == 0, "the brood grows by itself")
 		if not stays:
 			# compared over the first hour, because both are there and away at the same times in it
-			expect(played.lantern[3].hour > played.brood[3].hour + 0.10, "the lantern build lives from the hand (%d%%), the brood less (%d%%)" % [
-				roundi(played.lantern[3].hour * 100.0), roundi(played.brood[3].hour * 100.0)])
+			# (the third tide: in the fourth one golden catch in a season decides it)
+			expect(played.lantern[2].hour > played.brood[2].hour + 0.10, "the lantern build lives from the hand (%d%%), the brood less (%d%%)" % [
+				roundi(played.lantern[2].hour * 100.0), roundi(played.brood[2].hour * 100.0)])

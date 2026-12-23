@@ -54,6 +54,13 @@ var seasons := 0
 ## The Guest: seconds until it comes by. It waits for someone to be there, and pays nothing by itself.
 var guest_in := Balance.GUEST_FIRST
 
+## who leads, worked out anew when a level or molt has changed: a strength for each species, and for each place
+## what its water gives
+var leads: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var waters: Array[float] = [1.0, 1.0, 1.0]
+var weighed_levels: Array[int] = []
+var weighed_molts: Array[int] = []
+
 
 func earn(amount: float) -> void:
 	if amount > 0.0 and is_finite(amount):
@@ -90,7 +97,7 @@ func molt_gain(i: int) -> float:
 
 ## What a species gives on an ordinary day.
 func rate_of(i: int) -> float:
-	return each(i) * count(i)
+	return each(i) * count(i) * water(place_of(i))
 
 
 ## What it gives right now, in its season or in the afterglow of a catch. even: seasons spread over all the
@@ -153,7 +160,7 @@ func offer(i: int, amount: int) -> Dictionary:
 	var n := mini(amount, room)
 	if amount == MAX:
 		n = clampi(affordable(i), 1, room)
-	return {"molt": false, "n": n, "price": price(i, n), "gain": each(i) * n}
+	return {"molt": false, "n": n, "price": price(i, n), "gain": each(i) * n * water(place_of(i))}
 
 
 func affordable(i: int) -> int:
@@ -180,20 +187,102 @@ func buy(i: int, amount: int) -> Dictionary:
 	return deal
 
 
+# --- who leads
+
+## Compares what was spent on both species of every place.
+func weigh() -> void:
+	if weighed_levels == levels and weighed_molts == molts:
+		return
+	weighed_levels = levels.duplicate()
+	weighed_molts = molts.duplicate()
+	var gain := 1.0
+	for where in Balance.PLACES.size():
+		var most := 0.0
+		for kind in kinds_in(where):
+			leads[kind] = Lead.grip(share_of(kind)) if molts[kind] else 0.0
+			most = maxf(most, leads[kind] * Lead.skill(molts[kind]))
+		# what the plankton becomes sinks: a lead works in the places below too
+		gain *= 1.0 + Balance.LEAD_GAIN * most
+		waters[where] = gain
+
+
+## A species' share of the light that was spent in its place.
+func share_of(kind: int) -> float:
+	var own := Lead.spent(kind, levels[kind], molts[kind])
+	var other := kind + 1 if kind % Balance.PER_PLACE == 0 else kind - 1
+	return own / maxf(own + Lead.spent(other, levels[other], molts[other]), 1e-9)
+
+
+## How firmly it leads its place, 0 to 1.
+func lead(kind: int) -> float:
+	weigh()
+	return leads[kind]
+
+
+## Who leads a place clearly enough to be named, or -1.
+func leader(where: int) -> int:
+	for kind in kinds_in(where):
+		if lead(kind) >= 0.3:
+			return kind
+	return -1
+
+
+## What the leads make of the light in a place, creatures and catches alike.
+func water(where: int) -> float:
+	weigh()
+	return waters[where]
+
+
+## The verb of a species at this depth, 0 to 1: its own place's and those from above.
+func verb(kind: int, where: int) -> float:
+	return lead(kind) if place_of(kind) <= where else 0.0
+
+
+## How many plain motes one of a typical catch stands for in this water.
+func typical(where: int) -> float:
+	var sum := 1.0
+	for kind in levels.size():
+		sum *= 1.0 + (Balance.LEAD_CATCH[kind] - 1.0) * verb(kind, where)
+	return sum
+
+
+## What a buy would do to everything: {rate (the change of it), share (of the first species), leader}.
+func outlook(i: int, amount: int) -> Dictionary:
+	var deal := offer(i, amount)
+	var where := place_of(i)
+	var before := rate()
+	var had := levels[i]
+	var worn_before := molts[i]
+	if deal.molt:
+		molts[i] += 1
+	else:
+		levels[i] += deal.n
+	var seen := {"rate": rate() - before, "share": share_of(where * Balance.PER_PLACE), "leader": leader(where)}
+	levels[i] = had
+	molts[i] = worn_before
+	return seen
+
+
 # --- the hand
 
 func reach() -> float:
 	return Balance.REACH + Balance.HAND[0].step * hand[0]
 
 
-func mote_worth(chain: int) -> float:
+func mote_worth(chain: float) -> float:
 	var bright: float = 1.0 + Balance.HAND[1].step * hand[1]
 	var seconds := Balance.MOTE_SECONDS * bright
 	return (Balance.MOTE_BASE * bright * pull() + seconds * rate()) * (1.0 + Balance.CHAIN_BONUS * (chain - 1))
 
 
+## What a catch pays. weight: its motes, the precious ones counted as many as they are worth.
+func catch_worth(weight: float, where: int) -> float:
+	var plain := weight / typical(where)
+	return plain * mote_worth(maxf(plain, 1.0))
+
+
 ## A catch was made: with the Afterglow all creatures shine for a while.
-func glow_on(chain: int) -> void:
+func glow_on(chain: float) -> void:
 	if has("afterglow"):
 		shine = maxf(shine, minf(chain * Balance.SHINE_EACH, Balance.SHINE_MOST))
 
@@ -267,7 +356,7 @@ func end_gold(all: float) -> float:
 
 
 ## Would letting go now make this a golden catch?
-func golden(chain: int, held_for: float) -> bool:
+func golden(chain: float, held_for: float) -> bool:
 	return charges > 0 and chain >= Balance.GOLDEN_CHAIN and held_for >= Balance.GOLDEN_HOLD
 
 

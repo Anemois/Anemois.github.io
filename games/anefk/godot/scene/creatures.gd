@@ -46,6 +46,7 @@ var clock := 0.0
 ## the species in season or -1, and the afterglow of a catch: 0 to 1, slides
 var season := -1
 var after := 0.0
+var young: Young
 
 
 func _init() -> void:
@@ -53,6 +54,8 @@ func _init() -> void:
 	glow.material = Textures.additive()
 	glow.draw.connect(paint_glow)
 	add_child(glow)
+	young = Young.new(self)
+	add_child(young)
 	# the floor dwellers first, the small swimmers on top
 	for kind: int in [3, 5, 1, 2, 4, 0]:
 		var layer := Node2D.new()
@@ -98,6 +101,7 @@ func split(kind: int) -> Vector2:
 func move_to(place: int, pool: Pool, coming: Array[int]) -> void:
 	where = place
 	all.clear()
+	young.clear()
 	season = -1
 	match_to(pool, Vector2.INF, coming)
 	for one in all:
@@ -115,6 +119,7 @@ func match_to(pool: Pool, at := Vector2.INF, coming: Array[int] = []) -> void:
 		scales[kind] = Looks.scale(kind, pool.count(kind), molts[kind])
 		for n in Looks.shown(kind, pool.count(kind) - coming.count(kind)) - number(kind):
 			hatch(kind, at)
+	young.match_to(pool, coming, at)
 
 
 func hatch(kind: int, at := Vector2.INF) -> Creature:
@@ -187,6 +192,7 @@ func advance(delta: float, motes: Motes) -> void:
 		if kind == 4:
 			Eel.follow(one.chain, one.at, Eel.GAP * scales[kind] * one.born)
 	keep_apart(delta)
+	young.advance(delta)
 	glow.queue_redraw()
 	for layer in layers:
 		layer.queue_redraw()

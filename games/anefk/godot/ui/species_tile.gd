@@ -61,11 +61,21 @@ func _draw() -> void:
 	var right := size.x - 11.0
 	Style.text(self, font, Vector2(right, 34), str(pool.count(kind)), 27 if pool.count(kind) < 1000 else 21, Style.IVORY, HORIZONTAL_ALIGNMENT_RIGHT, false)
 	var adds: String = "x%s" % Format.number(pool.molt_gain(kind)) if deal.molt else "+" + Format.number(deal.gain)
-	Style.text(self, Style.plain(), Vector2(right, 57), adds, 17, hue.lerp(Color.WHITE, 0.25) if ready else Style.DIM, HORIZONTAL_ALIGNMENT_RIGHT, false)
+	var ink := hue.lerp(Color.WHITE, 0.25) if ready else Style.DIM
+	var led := pool.leader(Pool.place_of(kind))
+	if led >= 0 and led != kind:
+		# against the lead a buy can cost more than it brings: then that is what the tile says
+		var change: float = pool.outlook(kind, amount).rate
+		if change < 0.0:
+			adds = Beam.signed(change)
+			ink = Beam.WARN
+	Style.text(self, Style.plain(), Vector2(right, 57), adds, 17, ink, HORIZONTAL_ALIGNMENT_RIGHT, false)
 	var name: String = "Molt!" if deal.molt else kindly.name
+	if led == kind:
+		crown(Vector2(right - 6.0, 79))
 	Style.text(self, font, Vector2(11, 85), name, 18, Looks.ACCENTS[kind] if deal.molt else hue.lerp(Color.WHITE, 0.35), HORIZONTAL_ALIGNMENT_LEFT, false)
 	if deal.n > 1:
-		Style.text(self, Style.plain(), Vector2(right, 85), "x%d" % deal.n, 17, Style.DIM, HORIZONTAL_ALIGNMENT_RIGHT, false)
+		Style.text(self, Style.plain(), Vector2(right - (18.0 if led == kind else 0.0), 85), "x%d" % deal.n, 17, Style.DIM, HORIZONTAL_ALIGNMENT_RIGHT, false)
 	draw_circle(Vector2(17, 101), 4.5, Style.IVORY if ready else Style.FAINT)
 	Style.text(self, font, Vector2(27, 107), Format.number(deal.price), 18, Style.IVORY if ready else Style.FAINT, HORIZONTAL_ALIGNMENT_LEFT, false)
 
@@ -73,6 +83,13 @@ func _draw() -> void:
 	var line := Rect2(11, 114, size.x - 22, 3)
 	draw_rect(line, Color(hue, 0.18))
 	draw_rect(Rect2(line.position, Vector2(line.size.x * pool.molt_progress(kind), 3)), Color(hue, 0.95))
+
+
+## The small mark of who leads here.
+func crown(at: Vector2) -> void:
+	var hue := Looks.HUES[kind]
+	draw_texture_rect(Textures.glow, Rect2(at.x - 16.0, at.y - 16.0, 32.0, 32.0), false, Color(hue, 0.8))
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-8, 5), at + Vector2(-8, -5), at + Vector2(-3.5, 0), at + Vector2(0, -7), at + Vector2(3.5, 0), at + Vector2(8, -5), at + Vector2(8, 5)]), Style.IVORY)
 
 
 func tip() -> Dictionary:
@@ -92,4 +109,6 @@ func tip() -> Dictionary:
 	else:
 		lines.append("%s: +%s a second for %s light." % ["Hatch one" if deal.n == 1 else "Hatch %d" % deal.n, Format.number(deal.gain), Format.number(deal.price)])
 		lines.append("Molts at level %d (now %d): all of them x%s." % [Balance.molt_level(pool.molts[kind]), pool.levels[kind], Format.number(pool.molt_gain(kind))])
+	if pool.known(Pool.kinds_in(Pool.place_of(kind))[1]):
+		lines.append(Lead.ABOUT[kind] if pool.molts[kind] else "After the first molt they can lead this water.")
 	return {"title": kindly.name, "lines": lines}

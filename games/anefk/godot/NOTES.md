@@ -13,21 +13,25 @@ An AFK game: it plays itself, grows while you are away, and is worth coming back
 
 ## For the director
 
-- **Orders 1, 2 and 3: done. Order 4 (golden light): done** on 2026-12-23. **No order is open now.**
-- `test/run.gd` plays three people who are always there and shop equally well, but use the hand differently:
+**Order 1 (what you buy changes the water): done, but for one half of a line.** Orders 2, 3 and 4 are open. Minutes to
+the first moon for a player who looks in now and then, the mean of six seeds nobody tuned with:
 
-  | hand | Kelp | Dark | full moon | the hand adds at each depth |
-  | --- | --- | --- | --- | --- |
-  | never | 21 min | 1 h 39 | 4 h 01 | nothing |
-  | now and then: 15 s of gold every 3 min | 15 min | 1 h 05 | 2 h 27 | 41%, 90%, 98% |
-  | always | 12 min | 48 min | 1 h 42 | 76%, 158%, 227% |
+| buyer | before | now | now, leads switched off |
+| --- | --- | --- | --- |
+| dearest / cheapest / best income for its price | 145 / 162 / 238 | 313 / 355 / 249 | 336 / 362 / 396 |
+| plans "all long" / "all rich" | 234 / 222 | 183 / 198 | 373 / 390 |
+| best income, but saves for the next molt | 81 | 148 | 283 |
 
-- First tide 4 h 02 for a player who looks in now and then (it was 4 h 43), 1 h 55 for one who never leaves. Later
-  tides take 2 h to 4 h 03, and 56 min to 1 h 41.
-- Doubts: "now and then" is a simulated player who gathers 14 to 25 motes for the golden catch; a distracted one gets
-  less. In the first minutes the golden catch pays about as much as the beads, later more.
-- Never tested: any sound by ear, a finger, and the speed of the beads and the goldfin at 60 frames a second.
-- From before: the tree fills after six or seven tides and there is nothing after it; Current is the slowest build.
+- Two pictures from the same light: yes, for all three demos, bought by real clicks and looked at a minute later.
+- No plan at least a quarter later: the closest is 1.26 times the slower plan (it was 0.62). The two plans are 8% apart.
+- **3 to 6 hours whichever way they buy: partly.** Plans take 2 h 55 to 3 h 28, "cheapest" up to 6 h 09. Whoever saves
+  for molts needs only 2 h 28 and gets leaders without wanting them. The fastest and the slowest buyer are 2.4 times
+  apart: molts are still the strongest thing in the shop.
+- One more always shows: one young light for each creature beyond the drawn ones, up to 420 of a species.
+- Limits I moved: "something new every ten minutes" for a player who never leaves is now 12 between the Dark and the
+  moon (11.8, was 9.6). The lantern and the brood are compared in tide 3, in tide 4 one golden catch in a season
+  decided it.
+- Never tested: any sound by ear, a finger, 60 frames a second on a real screen. In software it is as fast as before.
 - For Anemois at the merge: `dev/site/smoke.mjs` still clicks the old card's `.af-chart` at its end and needs new lines.
 
 ## The game now
@@ -35,46 +39,42 @@ An AFK game: it plays itself, grows while you are away, and is worth coming back
 Hold to gather motes, let go to catch them: more in one catch pay more each. Everything earned makes the light reach
 deeper, which opens the next species and place. All places earn all the time; only the one in view is drawn.
 
-The Pool has Glim, Frill and the Eddy (brings motes together); the Kelp has Jelly, Star and the Shoal (gathers motes,
-also away); the Dark has Ribbon, Ray and the Spark (sweeping wakes extra motes).
+**Who leads.** The species with two thirds of the light spent in its place leads the water there and in the places
+below; near half and half nobody does. A lead adds up to a third to all light there, and changes the motes:
 
-**Golden light** comes about every three minutes and waits. The touch pays 40%, then it plays: the Pool's drop bursts
-into skipping beads to gather, the Kelp's goldfin wants to be kept in the light, the Dark's star scatters into a figure
-to draw in one stroke. It can't be failed. Then the lantern is golden for **one** catch of 8 or more motes: wide reach,
-four times the pay. Up to six such charges wait, as sparks around the pointer and the light at the top left.
+| | long catches | rich catches |
+| --- | --- | --- |
+| the Pool | Frills sow trails of spawn | Glims turn motes to amber, worth three |
+| the Kelp | Jellies string motes up, all of a string comes | Stars make motes that burst twice |
+| the Dark | Ribbons: the catch leaps on from mote to mote | Rays raise giants, worth eight, slow to reel in |
 
-**The tide.** From the Dark on a moon waxes above the ladder. Click it (or 4, T) for the reef. When it is full, holding
-the button sends the water out: all goes but pearls and reef. At low tide pearls are planted and taken back for free.
-The reef has ten buds in three arms: by hand, the creatures, the water (`rules/reef.gd`).
+The beam above the two tiles shows the balance and what the buy under the pointer would do; a buy that costs more light
+than it brings says so on its tile. Wonders: Eddy, Shoal, Spark. Golden light every three minutes, a gesture per depth,
+then one golden catch. The tide: a full moon, pearls, ten buds in three arms (`rules/reef.gd`).
 
-Prepared pools (localhost only, `--query "demo=..."`): `1`, `opening`, `2`, `3` (press 2 or 3), `pool`, `kelp`, `dark`,
-`gold1`, `gold2`, `gold3` (golden lights at each depth), `away`, `moon` (full, press 4), `low`, `second`, `reef`.
+Prepared pools (localhost only, `--query "demo=..."`): `1`, `opening`, `2`, `3`, `pool`, `kelp`, `dark` (nobody leads,
+the light in hand decides), `gold1` to `gold3`, `away`, `moon` (press 4), `low`, `second`, `reef`.
 
 ## Traps
 
-- Pacing is touchy: after any change in `rules/balance.gd` run `kit.py check`, then `test/run.gd -- tune` to see it all
-  without failing. The Kelp's 70% and the visitor's Dark (1 h 25) sit at the edge of what the tests allow, and later
-  tides jump by 20 minutes on tiny changes, because the visitor comes in blocks of time.
+- `test/run.gd -- buyers` (15 s) compares the buyers, add `keeper` for one who never leaves; `-- catches` (15 s) plays
+  catches in every water; `-- tune` prints all without failing. Check on other seeds than the ones in `buying()`.
+- Pacing is touchy. The Kelp's 70%, the plans' 3 h and the 12 minutes sit at the edge of what the tests allow.
+- `Balance.LEAD_CATCH` says what a typical catch is worth in each water, so that all pay about the same. Change how motes
+  behave and you must measure it again with `-- catches`.
+- Creatures eat all the time: whatever a verb makes has to grow again (`Motes.nibble`), or it is gone after a minute.
 - Browsers stop a hidden tab: never count time with `delta`, only with the clock. Pay over time in `Pool.flow`, which
   stops at every moment the income changes. `pass_time` may return only `{split}`: ask `report.has("seconds")`.
-- `rate()` has the Afterglow and the season in it, `rate_of()` and `each()` don't. Golden light is paid in seconds of
-  `rate()`, so it gets both. A test that changes `planted` must set `pearls` too, loose ones raise all light.
-- The gestures' logic is in `rules/gold/` (tests play it), the drawing in `scene/gold/`. New ones stay inside
-  `Gesture.room_in`. Whatever interrupts the play (dive, tide, reef, away panel) must call `gold.stop()`.
-- `Hand.waits` holds the golden catch back while a gesture plays. The buoy never spends a charge: that paid too much.
-- New things to tap belong in `World.press`, before the hand. With Undertow every tap catches something.
-- A new layer of the picture must join both lists, `World.empty` and `World.flood`. The sand reads no screen.
-- The moon's size and face are in `pool/water.gdshader` and `shore.gdshader`: change both or it jumps.
-- Only a place's `surface` reads the screen, the most expensive thing there is. What hardly changes is painted once
-  (`scene/still.gd`). `Specks` needs `canvas_item_set_custom_rect`. `fwidth` of a `fract()` draws seams.
+- `rate()` has the Afterglow, the season and the leads in it, `each()` doesn't. Golden light is paid in seconds of it.
+- Whatever interrupts golden light (dive, tide, reef, away panel) must call `gold.stop()`.
+- A new layer of the picture must join both lists, `World.empty` and `World.flood`. Only a place's `surface` reads the
+  screen, the most expensive thing there is. The moon's size is in `pool/water.gdshader` and `shore.gdshader`.
 - `play.mjs` can't hold the mouse: import `launch, openGame` from it. The slow renderer stretches time (steps are capped
-  at 0.1 s): hold the tide's button for 15 s, wait 25 s for a gesture to end alone.
+  at 0.1 s): a minute of waiting is about half a minute in the water.
 
 ## Learned from the web
 
-- [Golden cookies](https://cookieclicker.wiki.gg/wiki/Dragonflight) are deep because effects combine: hence the play,
-  then the golden catch. They vanish after 13 s, and [add-ons click them for people](https://addons.mozilla.org/en-US/firefox/addon/golden-bonus-cookies-autoclick/reviews/?score=5): hence ours waits.
-- [Catching fish](https://practiceflip.substack.com/p/exploring-fish-catching-mechanics): input must matter and one
-  mechanic gets stale. Hence a gesture per depth, short and without failure.
-- [Gnorp Apologue, reviews](https://vaporlens.app/app/1473350/the_gnorp_apologue): builds are loved, unexplained
-  mechanics are not. Hence one plain sentence per bud and per gesture.
+- [Gnorp Apologue's developer](https://gamedeveloper.com/design/interview-the-gnorp-apologue): an upgrade changes what its
+  unit does and asks to be combined. Hence six verbs, not six bonuses.
+- [Chillquarium's reviews](https://vaporlens.app/app/2276930/chillquarium): loved for watching, left because early fish
+  become obsolete and nothing is to decide. Hence young ones for each buy, and leads that work in the places below.

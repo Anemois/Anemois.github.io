@@ -142,6 +142,7 @@ func enter(which: int) -> void:
 	water.use(place.surface)
 	motes.tint = place.tint
 	motes.current = place.current
+	mix(0.0)
 	creatures.shine = place.glow
 	settle()
 	motes.scatter()
@@ -184,6 +185,18 @@ func over_hole(at: Vector2) -> bool:
 	return where < 2 and not shore.visible and pool.is_open(where + 1) and at.distance_to(place.hole) < size.y * 0.13
 
 
+## The motes become what the leaders of this place and of those above make of them. A new lead comes on slowly.
+func mix(delta: float) -> void:
+	for kind in 6:
+		var goal := pool.verb(kind, where)
+		motes.verbs[kind] = goal if delta == 0.0 else move_toward(motes.verbs[kind], goal, delta * 0.35)
+	motes.sowers.clear()
+	if where == 0 and motes.verbs[Lead.SOW] > 0.0:
+		for one in creatures.all:
+			if one.kind == Lead.SOW:
+				motes.sowers.append([one.at, one.heading])
+
+
 # --- every frame
 
 func advance(delta: float) -> void:
@@ -209,6 +222,7 @@ func advance(delta: float) -> void:
 			guest.come()
 	guest.advance(delta, hand.at, hand.holding)
 	hand.advance(delta)
+	mix(delta)
 	motes.advance(delta, hand.at, hand.pull(), 1.9 if hand.charged() else 1.0)
 	gold.advance(delta, hand.at, hand.holding)
 	dark = move_toward(dark, 1.0 if gold.active() else (0.8 if hand.holding and hand.charged() else 0.0), delta * 1.8)
@@ -354,6 +368,7 @@ func show_pearl(n: int, at: Vector2) -> void:
 ## Bare sand: the water below it needs no drawing.
 func empty() -> void:
 	creatures.all.clear()
+	creatures.young.clear()
 	for node: CanvasItem in [below, guest, eddy, creatures, motes, shoal, water, drops, gold, hand, buoy]:
 		node.visible = false
 	# nor does the light on its floor; enter() wakes it again
@@ -393,7 +408,7 @@ func split(kind: int) -> void:
 	if not at.is_finite():
 		return
 	creatures.match_to(pool, at, arriving)
-	if creatures.all[-1].born < 0.1:
+	if creatures.all[-1].kind == kind and creatures.all[-1].born < 0.1:
 		creatures.all[-1].speed = -Vector2.from_angle(creatures.all[-1].heading) * 90.0
 	water.ripple(at, 0.6)
 	fx.ring(at, 90.0, Looks.HUES[kind], 0.9)
@@ -434,7 +449,7 @@ func pop_buoy() -> void:
 	pool.take_buoy()
 	buoy.pulse = 1.0
 	sounds.plip()
-	hand.pop_all(places, Balance.BUOY_WORTH)
+	hand.pop_plain(places, Balance.BUOY_WORTH)
 
 
 func hatch_show(kind: int, at: Vector2) -> void:
@@ -442,6 +457,28 @@ func hatch_show(kind: int, at: Vector2) -> void:
 	fx.ring(at, 70.0, Looks.HUES[kind], 0.8)
 	fx.burst(at, 14, Looks.HUES[kind], 130.0)
 	sounds.pop(-12 + kind * 2)
+
+
+## Another species leads the water, or nobody does: light sweeps through it, and one line says what is new.
+func turn(leader: int) -> void:
+	var middle := place.area.get_center()
+	if leader < 0:
+		fx.note(middle + Vector2(0.0, -130.0), "Nobody leads %s now" % Balance.PLACES[where].name.replace("The", "the"), Style.DIM, 24, 2.6)
+		sounds.plip(-9.0)
+		return
+	var hue := Looks.HUES[leader]
+	fx.sweep(hue)
+	var note := fx.note(middle + Vector2(0.0, -120.0), "The %s lead %s" % [Beam.names(leader), Balance.PLACES[where].name.replace("The", "the")], hue.lerp(Color.WHITE, 0.4), 38, 4.2)
+	note.small = Lead.SAYS[leader]
+	# the shoal keeps its number to itself for so long
+	shoal_wait = maxf(shoal_wait, 5.0)
+	water.ripple(middle, 1.6)
+	sounds.lead(leader in [Lead.WARM, Lead.STAR, Lead.GIANT])
+	creatures.molt_flash[leader] = 1.6
+	for one in creatures.all:
+		if one.kind == leader:
+			fx.ring(one.at, 120.0, hue, 1.3)
+			fx.burst(one.at, 6, hue, 200.0, 13.0)
 
 
 ## A buy: new ones hatch near the middle, a molt runs through the whole species.

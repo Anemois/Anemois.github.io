@@ -11,17 +11,17 @@ const PER_PLACE := 2
 
 ## need: light earned in total before the species shows up. depth: how deep the light reaches at that moment.
 const SPECIES: Array[Dictionary] = [
-	{"name": "Glim", "price": 10.0, "growth": 1.10, "rate": 0.3, "molt": 2.4, "grand": 5.6, "need": 0.0, "depth": 0.2,
+	{"name": "Glim", "price": 10.0, "growth": 1.10, "rate": 0.276, "molt": 2.76, "grand": 3.62, "need": 0.0, "depth": 0.2,
 		"about": "A speck of glow that hums around."},
-	{"name": "Frill", "price": 120.0, "growth": 1.11, "rate": 1.5, "molt": 2.5, "grand": 4.2, "need": 60.0, "depth": 0.5,
+	{"name": "Frill", "price": 120.0, "growth": 1.11, "rate": 1.35, "molt": 3.00, "grand": 4.09, "need": 60.0, "depth": 0.5,
 		"about": "A sea slug in a wavy coat."},
-	{"name": "Jelly", "price": 2.5e5, "growth": 1.12, "rate": 360.0, "molt": 4.0, "grand": 7.0, "need": 5.6e6, "depth": 8.0,
+	{"name": "Jelly", "price": 2.5e5, "growth": 1.12, "rate": 310.0, "molt": 3.16, "grand": 4.43, "need": 5.6e6, "depth": 8.0,
 		"about": "Drifts by pulsing its bell."},
-	{"name": "Star", "price": 5.5e6, "growth": 1.13, "rate": 3900.0, "molt": 4.3, "grand": 3.3, "need": 1.5e7, "depth": 14.0,
+	{"name": "Star", "price": 5.5e6, "growth": 1.13, "rate": 3.03e3, "molt": 3.42, "grand": 4.97, "need": 1.5e7, "depth": 14.0,
 		"about": "Crawls over the fronds, slow and sure."},
-	{"name": "Ribbon", "price": 3.2e8, "growth": 1.14, "rate": 1.0e5, "molt": 4.4, "grand": 3.8, "need": 3.9e9, "depth": 120.0,
+	{"name": "Ribbon", "price": 3.2e8, "growth": 1.14, "rate": 8.6e4, "molt": 3.50, "grand": 5.14, "need": 4.8e9, "depth": 120.0,
 		"about": "An eel that never stops turning."},
-	{"name": "Ray", "price": 4.6e9, "growth": 1.15, "rate": 4.0e5, "molt": 3.4, "grand": 3.5, "need": 1.5e10, "depth": 300.0,
+	{"name": "Ray", "price": 1.6e9, "growth": 1.15, "rate": 4.83e5, "molt": 3.77, "grand": 5.74, "need": 9.0e9, "depth": 300.0,
 		"about": "Wide wings from further down."},
 ]
 
@@ -30,7 +30,7 @@ const SPECIES: Array[Dictionary] = [
 const WONDERS: Array[Dictionary] = [
 	{"name": "Eddy", "prices": [1.2e5, 1.8e6], "about": "A slow whirl that brings the motes together."},
 	{"name": "Shoal", "prices": [1.1e7, 2.7e8], "about": "Silver fish that gather motes for you."},
-	{"name": "Spark", "prices": [3.1e8, 2.2e9], "about": "Sweeping the lantern wakes glowing plankton."},
+	{"name": "Spark", "prices": [3.1e8, 5.0e9], "about": "Sweeping the lantern wakes glowing plankton."},
 ]
 ## how far the whirl pulls, per level
 const EDDY_REACH: Array[float] = [0.0, 155.0, 215.0]
@@ -42,9 +42,9 @@ const SPARK_EVERY := 2.0
 
 ## Light earned since the last tide at which the moon is full and the tide can go out. Every tide asks for more
 ## than the one before, or the late ones would shrink to minutes.
-const TIDE_NEED := 2.4e11
+const TIDE_NEED := 4.5e11
 const TIDE_GROWTH := 40.0
-const TIDE_BEND := 0.95
+const TIDE_BEND := 0.80
 ## A tide leaves this many pearls, more when it went on past the full moon: (light / need) ^ power.
 const PEARLS := 3.0
 const PEARL_POWER := 0.25
@@ -88,7 +88,24 @@ const LOOSE_SHOAL := 3.0
 ## These numbers decide each place's share of the income: test/run.gd checks that none fades away.
 const MOLT_LEVELS: Array[int] = [10, 25]
 const MOLT_EVERY := 25
-const MOLT_COST := 3.0
+const MOLT_COST := 1.0
+
+## Who leads a place (rules/lead.gd): from which share of its light on, and from which it leads fully.
+const LEAD_FROM := 0.60
+const LEAD_FULL := 0.69
+## What a full lead adds to the light of its place and of every place below it, and what later molts add to that.
+const LEAD_GAIN := 0.33
+const LEAD_MORE := 0.06
+const LEAD_MOLTS := 5
+## What the motes of a typical catch are worth with each verb, in plain motes. A catch is measured with it, so every
+## water pays about the same for the same skill; test/run.gd plays catches to check.
+const LEAD_CATCH: Array[float] = [2.1, 2.55, 1.6, 2.1, 1.4, 1.55]
+const AMBER := 3.0
+const STAR_AGAIN := 1.5
+const GIANT := 8.0
+## how far light leaps from one mote to the next, and how often after one catch
+const LEAP := 290.0
+const LEAPS := 9
 
 ## The hand. A mote is worth a little by itself plus some seconds of the pool's light, and more in a chain.
 const MOTE_BASE := 1.0
@@ -103,18 +120,18 @@ const REACH := 130.0
 const HAND: Array[Dictionary] = [
 	{"name": "Reach", "step": 26.0, "prices": [600.0, 1.0e7, 1.0e8, 8.4e10],
 		"about": "The lantern gathers from further away."},
-	{"name": "Shine", "step": 0.10, "prices": [1.5e5, 8.7e6, 2.3e9, 1.4e10],
+	{"name": "Shine", "step": 0.10, "prices": [1.5e5, 8.7e6, 2.4e9, 1.4e10],
 		"about": "Every mote you catch is worth more."},
 	{"name": "Echo", "step": 0.15, "prices": [7.7e4, 1.7e6, 1.5e8],
 		"about": "A second ring follows and pays again."},
 ]
 
 ## Golden light: only the hand takes it. It waits as long as it has to.
-const DROP_FIRST := 75.0
+const DROP_FIRST := 60.0
 const DROP_MIN := 150.0
 const DROP_MAX := 210.0
 const DROP_WAITING := 3
-const DROP_SECONDS := 84.0
+const DROP_SECONDS := 88.0
 const DROP_BASE := 25.0
 ## Touching it pays this share at once. The rest is in the pieces it breaks into: a missed one still pays a
 ## little, and all of them together bring some more.

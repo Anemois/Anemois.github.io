@@ -133,6 +133,7 @@ func show_away(report: Dictionary) -> void:
 func buy(kind: int) -> void:
 	sounds.wake()
 	var tile := shelf.species[kind]
+	var led := pool.leader(Pool.place_of(kind))
 	var deal := pool.buy(kind, tile.amount)
 	if deal.is_empty():
 		if tile.wait == Tile.REPEAT_AFTER:
@@ -143,6 +144,12 @@ func buy(kind: int) -> void:
 		tile.down = false
 	tile.bought()
 	world.bought(kind, deal)
+	var leads := pool.leader(Pool.place_of(kind))
+	if leads != led:
+		# a choice as well: holding the button stops here
+		tile.down = false
+		shelf.beam.pulse = 1.0
+		world.turn(leads)
 	save_soon()
 
 
