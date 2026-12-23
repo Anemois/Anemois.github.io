@@ -426,7 +426,9 @@ function sizeFights(players, fights, at) {
             continue;
         const took = (p) => f.list.some((d) => d.slot === p.player_slot || d.killer === p.player_slot);
         const inFight = (p) => took(p) || (!deadIn(p, f.start, f.end + 1) && (f.near(p) ?? Infinity) <= FIGHT_NEAR);
-        f.size = [0, 1].map((team) => players.filter((p) => p.team === team && inFight(p)).length);
+        // who was in it on each side (slots), for the board to mark
+        f.who = [0, 1].map((team) => players.filter((p) => p.team === team && inFight(p)).map((p) => p.player_slot));
+        f.size = f.who.map((l) => l.length);
 
     }
 
@@ -693,8 +695,8 @@ function awayOf(players, fights, objectives, at, combat, lead = []) {
 
 
 // Fights each team lost after the lane phase with fewer heroes there than the enemy, and traded nothing
-// for. Per team: {lost: lost fights with a known size, short: [{t, own, foe, lost, killed, away}]}
-// (away: heroes of that team counted away from it). Fights are often lost to numbers: the Deadlock
+// for. Per team: {lost: lost fights with a known size, short: [{t, own, foe, lost, killed, away, slots}]}
+// (away: heroes of that team counted away from it; slots: its heroes that were in the fight). Fights are often lost to numbers: the Deadlock
 // Handbook (mid game, 2026-11-28) and Metro say to group before taking a fight or an objective, and
 // to back off when heroes are missing.
 function shortFightsOf(fights, objectives, away) {
@@ -704,7 +706,7 @@ function shortFightsOf(fights, objectives, away) {
         // a team down a hero because one left lost it to that, not to how it grouped
         const lost = fights.filter((f) => f.winner === 1 - team && f.size && f.start > LANE_END && f.lost[team] >= 2 && !traded(f, objectives, team) && !((f.down?.[team] || 0) > (f.down?.[1 - team] || 0)));
         const short = lost.filter((f) => f.size[team] < f.size[1 - team]).map((f) => ({ t: f.start, own: f.size[team], foe: f.size[1 - team], lost: f.lost[team], killed: f.lost[1 - team],
-            away: [...away.values()].filter((l) => l.some((x) => x.t === f.start)).length }));
+            away: [...away.values()].filter((l) => l.some((x) => x.t === f.start)).length, slots: f.who?.[team] || [] }));
         return { lost: lost.length, short };
 
     });

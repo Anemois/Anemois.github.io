@@ -90,7 +90,7 @@ export function decidedCard(A, boardAt = null) {
     // fights a team kept losing with fewer heroes there than the enemy
     const outnumbered = (A.short || []).map((x, t) => ({ ...x, t })).filter((x) => x.short.length >= 2 && x.short.length * 2 >= x.lost).map((x) =>
         `<li><span class="t${x.t}">${esc(TEAMS[x.t])}</span> lost ${x.short.length === x.lost ? (x.lost === 2 ? "both" : "all " + x.lost) : `${x.short.length} of ${x.lost}`} fights after the lanes with fewer heroes there than the enemy: ` +
-        `${list(x.short.map((f) => `${f.own} against ${f.foe} at ${at(f.t, "fight")}${f.away ? ` with ${f.away} away` : ""}`))}. ` +
+        `${list(x.short.map((f) => `${f.own} against ${f.foe} at ${at(f.t, "fight", f.slots)}${f.away ? ` with ${f.away} away` : ""}`))}. ` +
         `<span class="dl-dim">Move to objectives and into enemy jungle as a group, and back off when heroes are missing until they are there: a hero short, a fight is much harder to win, and each death gives the enemy a respawn's time to push.</span> ${sureTag("likely")}</li>`).join("");
     // players who left: the rest of the reading comes from an uneven game
     const left = [0, 1].map((t) => (A.left || []).filter((x) => x.team === t)).filter((l) => l.length).map((l) =>

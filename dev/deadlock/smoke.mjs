@@ -811,6 +811,11 @@ try {
     const sh = analyseMatch(shortG);
     expect(sh.short?.[1].lost === 2 && sh.short[1].short.map((f) => `${f.own}v${f.foe}/${f.away}`).join() === "5v6/1,2v6/4" && sh.short[0].short.length === 0, `analysis: fights lost a hero short are miscounted ${JSON.stringify(sh.short)}`);
     expect(/Archmother<\/span> lost both fights after the lanes with fewer heroes there than the enemy: 5 against 6 at 15:50 with 1 away and 2 against 6 at 25:00 with 4 away/.test(decidedCard(sh)), "analysis: fights lost a hero short are not on the match page");
+    // each of those times opens the board with the short side's heroes that were there marked
+    const shSlots = sh.short?.[1].short.map((f) => f.slots.length).join();
+    const shCard = decidedCard(sh, (t, c, slots = []) => `#b?t=${t}&c=${c}&m=${slots.join(".")}`);
+    const m2500 = shCard.match(/href="#b\?t=1495&c=fight&m=([\d.]*)">25:00</)?.[1].split(".").map(Number) || [];
+    expect(shSlots === "5,2" && m2500.length === 2 && m2500.every((x) => sh.players.find((P) => P.slot === x)?.team === 1), `analysis: a fight lost short does not mark the short side's heroes on the board ${shSlots} ${m2500}`);
     expect(!/fewer heroes/.test(decidedCard(aw)) && !/fewer heroes/.test(decidedCard(analyseMatch(placed({})))) && A.short === null && analyseMatch(placed({})).short[1].short.length === 0, "analysis: one fight lost short, even fights, or no positions make the fewer-heroes note");
     // a death in a lost fight is sorted (for the study) only when the side fought it with fewer heroes;
     // without positions every lost fight is. It is no longer marked as a mistake (retired Dec 22: on two sets

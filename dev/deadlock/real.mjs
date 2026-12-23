@@ -244,7 +244,9 @@ for(const entry of index.matches || []) {
         // heroes in each fight with 2+ deaths (winner first), and fights lost a hero short per team:
         // if most fights read as 6 v 6 or 1 v 1, the 60 m line is off
         console.log(`fight sizes: ${A.fights.filter((f) => f.size && f.list.length >= 2).map((f) => `${mmss(f.start)} ${f.winner == null ? f.size.join("v") + " even" : `${f.size[f.winner]}v${f.size[1 - f.winner]}`}`).join(", ") || "-"}`);
-        console.log(`lost a hero short (team0, team1): ${(A.short || []).map((x) => `${x.short.length} of ${x.lost}`).join(", ")}`);
+        console.log(`lost a hero short (team0, team1): ${(A.short || []).map((x) => `${x.short.length} of ${x.lost}`).join(", ")}` +
+            // the board link marks the short side's heroes that were there: one count per such fight, never 0
+            `; heroes marked on the board: ${(A.short || []).flatMap((x) => x.short.map((f) => f.slots.length)).join(" ") || "none"}`);
         // players who left: when the page takes them as gone (path end, or abandon time minus 300 s)
         if(A.left?.length)
             console.log(`left the match: ${A.left.map((x) => `slot ${x.slot} gone ${x.t}s (abandon ${x.abandon}s)`).join(", ")}`);
