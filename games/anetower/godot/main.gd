@@ -157,5 +157,7 @@ func fight(action: String, index: int) -> void:
 		"card":
 			if Duel.play(run, index):
 				motion = "strike" if Book.card(before.fight.hand[index]).damage else "ward"
+				if run.fight.get("assisted", false) and not before.fight.get("assisted", false):
+					motion = "assist"
 	damage = before.hp - run.hp if motion == "enemy" else before.fight.hp - run.fight.hp
 	Climb.resolve(run)

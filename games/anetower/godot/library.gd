@@ -4,6 +4,7 @@ const Book := preload("book.gd")
 const Duel := preload("duel.gd")
 const Ledger := preload("ledger.gd")
 const Pact := preload("pact.gd")
+const Familiar := preload("familiar.gd")
 const ROOMS := {
 	"duel": ["Cross the stacks", "Defeat a story. Draft a card and earn 16 gold."],
 	"elite": ["Hunt a legend", "Harder duel. Upgraded draft and 32 gold."],
@@ -65,6 +66,9 @@ static func journey(p: Page, r: Dictionary) -> void:
 	if r.screen == "market":
 		scene = "shop"
 	p.backdrop(scene, .33)
+	if r.screen == "rescue":
+		rescue(p, r)
+		return
 	if r.screen in ["market", "reward"]:
 		draft(p, r)
 		return
@@ -75,13 +79,17 @@ static func journey(p: Page, r: Dictionary) -> void:
 		p.picture(portrait, Rect2(0, 143 + 5 * sin(p.clock), 500, 500))
 	else:
 		p.picture(portrait, Rect2(8, 103 + 4 * sin(p.clock * 1.4), 493, 617))
+	if r.has("cat_suit") and not portrait.begins_with("foes"):
+		p.picture("foes/cat", Rect2(32, 495 + 6 * sin(p.clock * 2), 190, 190))
 	p.box(Rect2(495, 120, 748, 532), Color("0a1021ea"), p.GOLD)
 	p.rule(545, 204, 646)
 	p.center(Book.WINGS[r.wing].to_upper(), 869, 178, 21, p.GOLD)
 	match r.screen:
 		"route":
 			p.center("Floor  %02d" % r.floor, 869, 263, 39)
-			p.center(Book.LINES[r.floor - 1], 869, 307, 17, p.DIM)
+			var trapped := Familiar.waiting(r)
+			var line := "A book with teeth is purring. “That’s me in here,” says a voice."
+			p.center(line if trapped else Book.LINES[r.floor - 1], 869, 307, 17, p.DIM)
 			for i in 10:
 				var x := 581 + 64 * i
 				var tone := p.GOLD if i <= (r.floor - 1) % 10 else p.EDGE
@@ -90,6 +98,8 @@ static func journey(p: Page, r: Dictionary) -> void:
 				p.diamond(Vector2(x, 354), 11 if i == (r.floor - 1) % 10 else 6, tone)
 			for i in r.options.size():
 				var room: Array = ROOMS[r.options[i]]
+				if trapped and r.options[i] == "elite":
+					room = ["Rescue the cat    /    Face the Book Eater", "Elite duel. Recruit a partner, draft an upgrade and earn 32 gold."]
 				var y: int = 390 + 112 * i
 				p.button(Rect2(550, y, 638, 59), room[0], "pick:%d" % i, p.GOLD if i == 0 else p.AQUA)
 				p.center(room[1], 869, y + 87, 20, p.DIM)
@@ -126,6 +136,9 @@ static func journey(p: Page, r: Dictionary) -> void:
 				p.center(endings[r.gifts.count("Shelter")], 869, 451, 19, p.GOLD)
 				if not friends.is_empty():
 					breakfast(p, friends)
+				if r.has("cat_suit"):
+					p.picture("foes/cat", Rect2(38, 104 + sin(p.clock) * 5, 153, 153))
+					p.center("Under the table, Index steals the first fish.", 869, 536, 17, p.GOLD)
 			elif not lost:
 				p.center("HP restored. Where will you send this hour of light?", 869, 406, 21, p.AQUA)
 				p.button(Rect2(542, 439, 654, 64), "Return it to the village    /    Start fights with %d block" % Book.SHELTER_BLOCK, "pick:0", p.AQUA)
@@ -148,6 +161,30 @@ static func breakfast(p: Page, friends: Array) -> void:
 	if friends == Book.WARDENS:
 		line = "Four bowls at breakfast. For once, nobody has to keep watch."
 	p.center(line, 869, 508, 20, p.AQUA)
+
+
+static func rescue(p: Page, r: Dictionary) -> void:
+	p.box(Rect2(379, 99, 863, 566), Color("0a1021ef"), p.GOLD)
+	var at := Vector2(196, 347 + 7 * sin(p.clock * 2))
+	for i in 3:
+		var a := p.clock * .25 + i * TAU / 3
+		p.draw_arc(at, 166, a, a + 1.96, 48, p.GOLD, 2, true)
+		p.diamond(at + Vector2.from_angle(a) * 166, 5, p.GOLD)
+	p.picture("foes/cat", Rect2(at - Vector2(187, 187), Vector2(374, 374)))
+	p.center("A cat called Index", 810, 161, 40)
+	p.center(Book.CAT_LINES[r.hero], 810, 202, 22, p.GOLD)
+	p.rule(595, 228, 430)
+	p.center("Choose a card. Its suit teaches Index one trick for this climb.", 810, 267, 21)
+	for i in r.options.size():
+		var c := Duel.card_stats(r, r.options[i])
+		var x: int = 544 + i * 266
+		p.card(Rect2(x - 119, 296, 238, 186), c, "pick:%d" % i)
+		var trick: Dictionary = Familiar.TRICKS[c.suit]
+		p.paw(Vector2(x - 99, 507))
+		p.center("First %s+ each turn" % c.suit, x + 13, 514, 17, p.GOLD)
+		p.center("%s   /   +%d %s" % [trick.name, trick.bonus, trick.stat], x, 540, 18, p.AQUA)
+	p.center("Index brings this card to your next opening hand.", 810, 586, 19, p.DIM)
+	p.button(Rect2(66, 571, 260, 55), "Let Index go", "leave", p.DIM)
 
 
 static func draft(p: Page, r: Dictionary) -> void:

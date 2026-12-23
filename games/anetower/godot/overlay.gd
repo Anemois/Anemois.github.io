@@ -2,6 +2,7 @@ extends RefCounted
 const Page := preload("canvas.gd")
 const Book := preload("book.gd")
 const Duel := preload("duel.gd")
+const Familiar := preload("familiar.gd")
 
 
 static func toolbar(p: Page, r: Dictionary, record: Dictionary) -> void:
@@ -45,7 +46,9 @@ static func show(p: Page, panel: String, r: Dictionary, page: int, id: String) -
 			var title := "Deck   /   %d cards" % r.deck.size()
 			if panel == "edit":
 				title = "Study   /   +3 damage or block" if study else "Remove one card   /   25 gold"
-			p.center(title, 640, 110, 32, p.GOLD)
+			p.center(title, 640, 93 if r.has("cat_suit") else 110, 30, p.GOLD)
+			if r.has("cat_suit"):
+				p.center("Index    /    " + Familiar.lesson(r.cat_suit), 640, 122, 19, p.AQUA)
 			for i in range(page * 12, mini(r.deck.size(), page * 12 + 12)):
 				var c := Duel.card_stats(r, r.deck[i])
 				var pos := Vector2(124 + i % 3 * 349, 138 + int(i % 12 / 3) * 80)
@@ -55,6 +58,8 @@ static func show(p: Page, panel: String, r: Dictionary, page: int, id: String) -
 				var tint := p.RED if c.suit == "Strike" else p.AQUA
 				p.box(rect, p.EDGE if hot else p.DARK, tint if enabled else p.EDGE)
 				p.center("%s   /   %d energy" % [c.name, c.cost], pos.x + 166, pos.y + 27, 20, tint)
+				if r.get("cat_suit") == c.suit and (study or r.deck[i].ends_with("+")):
+					p.paw(pos + Vector2(18, 20))
 				var effect := "   +%d %s" % [c.amount, c.effect] if c.amount else ""
 				p.center("%d dmg   %d block%s" % [c.damage, c.block, effect], pos.x + 166, pos.y + 54, 18)
 			for i in range(r.charms.size()):

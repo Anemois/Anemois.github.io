@@ -5,6 +5,7 @@ const Page := preload("canvas.gd")
 const Book := preload("book.gd")
 const Duel := preload("duel.gd")
 const Pact := preload("pact.gd")
+const Familiar := preload("familiar.gd")
 const CONTACT := .56
 const GROUND := 448.0
 
@@ -39,11 +40,45 @@ static func sparks(p: Page, at: Vector2, t: float, color: Color) -> void:
 		p.diamond(tip, (1 - t) * 5, fade)
 
 
+static func companion(p: Page, r: Dictionary, suit: String, active: bool, t: float) -> void:
+	var trick: Dictionary = Familiar.TRICKS[suit]
+	var attack := suit == "Ward"
+	var captive := not r.has("cat_suit")
+	var home := Vector2(640, 422) if captive else Vector2(92, 419)
+	if captive:
+		var center := Vector2(640, 355)
+		var freed: bool = r.fight.assisted
+		var ink := p.GOLD if freed else p.AQUA
+		p.draw_circle(center, 69, Color(p.DARK, .84))
+		for i in 4:
+			var a := p.clock * .55 + i * PI / 2
+			p.draw_arc(center, 69, a, a + 1.36, 24, ink, 2, true)
+			p.diamond(center + Vector2.from_angle(a) * 69, 4, ink)
+		var line := "Break the seal for %s    /    +%d %s" % [trick.name, trick.bonus, trick.stat]
+		p.box(Rect2(425, 430, 430, 37), p.PANEL, ink)
+		p.center("“Now get me out of this book!”" if freed else line, 640, 455, 18, ink)
+	var step := smoothstep(.15, CONTACT, t) - smoothstep(.67, 1.0, t) if active else 0.0
+	var pos := home.lerp(Vector2(862 if attack else 346, 370), step)
+	pos.y += 6 * sin(p.clock * 2.4) - 52 * sin(PI * step)
+	var frame := mini(15, int(16 * t)) if active else 0
+	p.draw_set_transform(pos, 0, Vector2(1 if captive and not attack else -1, 1))
+	actor(p, "foes/cat-battle", 4, frame, Vector2.ZERO, 151, .35 * step)
+	p.draw_set_transform(Vector2.ZERO)
+	if active and t >= CONTACT:
+		var hit := (t - CONTACT) / (1.0 - CONTACT)
+		var target := Vector2(962 if attack else 263, 319)
+		sparks(p, target, hit, p.GOLD)
+		var line := "%s   %s%d" % [trick.name, "-" if attack else "+", trick.bonus]
+		p.center(line, target.x, 285 - hit * 72, 32, p.GOLD)
+
+
 static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: int) -> void:
 	var f: Dictionary = r.fight
 	var enemy := motion == "enemy"
 	var giving := motion == "give"
-	var defending := motion == "ward"
+	var assisting := motion == "assist"
+	var suit := Familiar.suit_for(r)
+	var defending := motion == "ward" or (assisting and suit == "Ward")
 	var active := not motion.is_empty()
 	var hero_color := Color(Book.HEROES[r.hero].color)
 	var hit := clampf((t - CONTACT) / (1 - CONTACT), 0, 1)
@@ -63,7 +98,8 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 			foe_frame = mini(15, int(16 * t))
 			frame = 24 + mini(11, int(hit * 12)) if damage > 0 and hit > 0 else 0
 		else:
-			frame = mini(17, int(18 * t)) if motion == "strike" else 18 + mini(5, int(6 * t))
+			var strike: bool = motion == "strike" or (assisting and not defending)
+			frame = mini(17, int(18 * t)) if strike else 18 + mini(5, int(6 * t))
 	halo(p, hx, hero_color)
 	halo(p, fx, p.GOLD if giving else p.RED)
 	actor(p, "heroines/" + r.hero + "-battle", 6, frame,
@@ -71,6 +107,8 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	var folder := "bosses/" if f.boss else "foes/"
 	actor(p, folder + f.foe + "-battle", 4, foe_frame,
 		Vector2(fx - 40, GROUND + 25 + sin(p.clock * 2.8) * 4), 357 if f.boss else 322, kick if not enemy else 0)
+	if suit:
+		companion(p, r, suit, assisting, t)
 	if not active:
 		return
 	var source := Vector2(fx - 80, 308) if enemy else Vector2(hx + 76, 299)
@@ -90,7 +128,7 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 		sparks(p, target, hit, tone)
 		if giving:
 			return
-		var number := "-%d" % damage if damage > 0 else "GUARD"
+		var number := "-%d" % damage if damage > 0 and not defending else "GUARD"
 		p.center(number, target.x, target.y - 35 - hit * 68, 44, p.IVORY)
 
 
@@ -128,6 +166,13 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 	p.text(h.name, 60, 114, 24, tone)
 	p.center("%d / %d HP" % [r.hp, r.max_hp], 287, 113, 21)
 	p.bar(Rect2(59, 127, 316, 10), float(r.hp) / r.max_hp, tone)
+	if r.has("cat_suit"):
+		var trick: Dictionary = Familiar.TRICKS[r.cat_suit]
+		var used: bool = f.get("assisted", false)
+		var status: String = "Resting" if used else "First " + r.cat_suit + "+"
+		p.box(Rect2(40, 161, 354, 35), p.PANEL, p.EDGE)
+		p.paw(Vector2(58, 178), p.DIM if used else p.GOLD)
+		p.center("Index   /   %s   /   %s" % [trick.name, status], 228, 185, 18, p.DIM if used else p.GOLD)
 	p.box(Rect2(886, 81, 354, 75), p.PANEL, p.RED)
 	p.text(Book.ENEMIES[f.foe][0], 904, 114, 22)
 	p.center("%d / %d" % [maxi(0, f.hp), f.max_hp], 1160, 113, 20, p.RED)

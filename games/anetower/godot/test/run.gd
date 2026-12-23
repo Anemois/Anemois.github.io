@@ -53,7 +53,60 @@ func peaceful_climb() -> void:
 	check(ledger.record.wins == 1 and ledger.unlocked() == 2, "Peaceful clear counted incorrectly")
 
 
+func rescue_index() -> void:
+	var r := Climb.begin("akane", 1, 7919)
+	r.floor = 2
+	Climb.route(r)
+	Climb.enter(r, "elite")
+	check(r.fight.foe == "mimic" and r.fight.elite, "Rescue fork")
+	var unsealed := r.duplicate(true)
+	Duel.end_turn(unsealed)
+	check(unsealed.fight.energy == 2, "Book Eater did not steal energy")
+	Duel.end_turn(unsealed)
+	check(unsealed.fight.energy == 3, "Stolen energy never recovered")
+	r.fight.hand = ["slash", "parry"]
+	Duel.play(r, 0)
+	check(not r.fight.assisted, "Index jumped before the last seal")
+	var before: int = r.fight.hp
+	Duel.play(r, 1)
+	check(r.fight.assisted and r.fight.hp == before - 9, "Page theft counter missed")
+	Duel.end_turn(r)
+	check(r.fight.energy == 3, "Page theft ignored a broken seal")
+	r.fight.hp = 0
+	Climb.resolve(r)
+	check(r.screen == "rescue" and r.gold == 62, "Missing rescue reward")
+	var choices := {}
+	for i in r.options.size():
+		choices[Book.card(r.options[i]).suit] = i
+	check(choices.size() == 2, "Rescue needs both trick choices")
+	for suit in choices:
+		var copy := r.duplicate(true)
+		var chosen: String = copy.options[choices[suit]]
+		Climb.choose(copy, choices[suit])
+		copy = bytes_to_var(var_to_bytes(copy))
+		Climb.enter(copy, "duel")
+		check(copy.fight.hand[0] == chosen and not copy.has("bookmark"), "Index failed to fetch")
+		copy.fight.hand = ["slash", "parry+", "slash+", "parry+", "slash+"]
+		var ward: bool = suit == "Ward"
+		var first := 1 if ward else 2
+		Duel.play(copy, 0)
+		check(not copy.fight.assisted, "Starter card triggered Index")
+		var hp: int = copy.fight.hp
+		Duel.play(copy, first)
+		check(copy.fight.hp == hp - (9 if ward else 10), "Pounce damage")
+		check(copy.fight.block == (10 if ward else 6), "Cloak block")
+		copy = bytes_to_var(var_to_bytes(copy))
+		Duel.play(copy, first + 2)
+		check(copy.fight.hp == hp - (9 if ward else 20), "Repeated Pounce after reload")
+		check(copy.fight.block == (20 if ward else 6), "Repeated Cloak after reload")
+		Duel.end_turn(copy)
+		check(not copy.fight.assisted, "Index did not wake up")
+	Climb.leave(r)
+	check(r.floor == 3 and not r.has("cat_suit"), "Letting Index go")
+
+
 func _initialize() -> void:
+	rescue_index()
 	peaceful_climb()
 	var stream := {"seed": 7919}
 	for n in [69, 74, 37, 80, 24, 68]:

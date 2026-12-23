@@ -8,12 +8,14 @@ Keep changes maintainable and reviewable on GPTower. The owner merges.
 
 ## For the director
 
-Wardens can now travel home with you. On D1, Akane (seed 7919) made
-peace with all three using her starter deck, both Shelter gifts and the
-safer roads. She gave up the protection of Parry, spare energy, then
-Iaido. This also exposed the next big choice. Why risk a harder road
-or draft new cards when the starter deck already tells a complete story?
-Try a wing where a detour changes who you meet and what your deck can do.
+The first risky road can change the rest of a climb. In the seeded D1
+Akane fight (7919) a seal break let Index Pounce, and Spring ink+ could
+teach that trick permanently for this climb. A player now has a reason
+to study more Wards or chase another upgraded draft instead of resting.
+
+Next, play from a different heroine's first wish through Tamamo. The
+heroines have different hands but make the same story decisions. Let
+one heroine's promise change a choice on the road and pay it off later.
 
 ## The game now
 
@@ -25,6 +27,11 @@ returns an hour of light. The player decides who should receive it.
 F offers one gift per turn. Tamamo takes block, the Archivist takes
 energy after a broken seal and Kaguya takes a ready skill. A full set
 ends the encounter. Friends join the heroine at breakfast.
+
+Until recruited, Index appears on the elite road at 2F, 12F and 22F.
+Break Page Theft to try a trick. The rescue draft guarantees both suits.
+Your first upgraded card of the chosen suit each turn calls Index.
+A Ward calls Pounce for damage. A Strike calls Cloak for block.
 
 ## Traps
 
@@ -39,6 +46,8 @@ ends the encounter. Friends join the heroine at breakfast.
   its page. Native Godot reads them from the same location on disk.
 - pact.gd spends resources in the current duel. Only climb.gd records
   the outcome. Older v1 saves omit friends, offerings and offered_turn.
+- familiar.gd owns the trick rules. The bookmark moves one existing card
+  to the next opening hand. Selling the card first must not recreate it.
 - In cloud Chromium, the canvas can stay dark for several seconds after
   the loading bar leaves. Wait for the title before sending input.
 
@@ -47,5 +56,5 @@ ends the encounter. Friends join the heroine at breakfast.
 [Mike Stout on boss design](https://www.gamedeveloper.com/design/boss-battle-design-and-structure)
 connects a story climax to a test of learned skills. Each warden asks
 the player to spend a familiar resource on someone else's wish.
-[Justin Ma on communicating intent](https://www.gamedeveloper.com/design/-i-into-the-breach-i-dev-on-ui-design-sacrifice-cool-ideas-for-the-sake-of-clarity-every-time-)
-informed the seal sequence. Put the incoming move and the answer together.
+[Anthony Giovannetti on risk and reward](https://maintainersanonymous.com/games/)
+inspired making an early elite pay off in later drafts and camp choices.

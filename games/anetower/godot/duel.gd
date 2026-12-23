@@ -3,6 +3,7 @@ extends RefCounted
 ## stored on the run. No clocks, input, rendering or save calls in the rules.
 const Book := preload("book.gd")
 const Luck := preload("luck.gd")
+const Familiar := preload("familiar.gd")
 const NEED := {"veria": 5, "akane": 3, "shiro": 12, "homura": 6}
 const METER := {"veria": "poison", "akane": "combo", "shiro": "block", "homura": "heat"}
 
@@ -19,6 +20,7 @@ static func start(r: Dictionary, foe: String, elite: bool) -> void:
 		"discard": [], "hand": [], "phase_two": false
 	}
 	Luck.shuffle(r, r.fight.draw)
+	Familiar.fetch(r, r.fight.draw)
 	deal(r)
 
 
@@ -29,6 +31,7 @@ static func deal(r: Dictionary) -> void:
 	f.combo = 0
 	f.block = Book.SHELTER_BLOCK * r.gifts.count("Shelter") if f.turn == 1 else 0
 	f.used = false
+	f.assisted = false
 	f.matched = 0
 	f.hand.clear()
 	for i in 5:
@@ -72,6 +75,7 @@ static func card_stats(r: Dictionary, id: String) -> Dictionary:
 		c.damage += r.fight.get("flame", 0)
 	if c.suit == "Ward" and "Mantle" in r.charms:
 		c.block += 2
+	c.trick = Familiar.trick(r, id, c.suit)
 	return c
 
 
@@ -86,6 +90,9 @@ static func play(r: Dictionary, index: int) -> bool:
 	f.hand[index] = ""
 	f.discard.append(id)
 	f.energy -= c.cost
+	if not c.trick.is_empty():
+		c[c.trick.stat] += c.trick.bonus
+		f.assisted = true
 	f.hp -= c.damage
 	if c.suit == "Strike":
 		f.flame = 0
@@ -147,4 +154,7 @@ static func end_turn(r: Dictionary) -> void:
 	for id in f.hand:
 		if id != "":
 			f.discard.append(id)
+	var stolen: bool = f.move == "theft" and not sealed(f)
 	deal(r)
+	if stolen:
+		f.energy -= 1

@@ -28,6 +28,12 @@ const HEROES := {
 	},
 }
 const SHELTER_BLOCK := 5
+const CAT_LINES := {
+	"akane": "“Your sister owes me a rematch. I’ll come with you.”",
+	"veria": "“I ate the last of your catmint. I know where it grows.”",
+	"shiro": "“When the bells ring again, cover my ears, will you?”",
+	"homura": "“You carry the lamp. I’ll catch whatever it wakes.”"
+}
 const FLAME_DAMAGE := 6
 const WINGS := ["The Fable Stacks", "The Clockwork Archive", "The Lunar Vault"]
 const BACKS := ["stacks", "archive", "vault"]
@@ -111,6 +117,7 @@ const ENEMIES := {
 	"shroom": ["Nightcap", "venom jab heavy"],
 	"hound": ["Lost hound", "flurry jab flurry"],
 	"tanuki": ["The impostor", "hex heavy flurry"],
+	"mimic": ["The Book Eater", "theft heavy jab"],
 	"doll": ["Porcelain bride", "hex flurry heavy"],
 	"automaton": ["Iron watchman", "jab heavy heavy"],
 	"page": ["Runaway page", "flurry venom jab"],
@@ -124,6 +131,7 @@ const ENEMIES := {
 	"empress": ["Kaguya", "hex flurry heavy venom"]
 }
 const MOVES := {
+	"theft": ["Page theft", 0, "Next turn -1 energy"],
 	"jab": ["Ink strike", 0, ""],
 	"heavy": ["Falling sky", 5, ""],
 	"flurry": ["Three cuts", 2, ""],

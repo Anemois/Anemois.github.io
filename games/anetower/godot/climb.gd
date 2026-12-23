@@ -4,6 +4,7 @@ const Book := preload("book.gd")
 const Luck := preload("luck.gd")
 const Duel := preload("duel.gd")
 const Pact := preload("pact.gd")
+const Familiar := preload("familiar.gd")
 const LAST := 30
 
 
@@ -39,11 +40,19 @@ static func advance(r: Dictionary) -> void:
 	route(r)
 
 
-static func offer(r: Dictionary) -> void:
+static func offer(r: Dictionary, both_suits := false) -> void:
 	var pool: Array = Book.NEUTRAL.duplicate()
 	pool.append_array(Book.STARTERS[r.hero].slice(2))
 	Luck.shuffle(r, pool)
 	r.options = pool.slice(0, 3)
+	if both_suits:
+		# Keep the rolled draft unless all three cards teach the same trick.
+		var first: String = Book.card(pool[0]).suit
+		for card in pool:
+			if Book.card(card).suit != first:
+				if card not in r.options:
+					r.options[2] = card
+				break
 
 
 static func enter(r: Dictionary, room: String) -> void:
@@ -52,7 +61,9 @@ static func enter(r: Dictionary, room: String) -> void:
 	if room in ["duel", "elite", "warden"]:
 		var foes: Array = Book.FAMILIES[r.wing]
 		var foe: String = Book.WARDENS[r.wing]
-		if room != "warden":
+		if room == "elite" and Familiar.waiting(r):
+			foe = Familiar.CAPTOR
+		elif room != "warden":
 			foe = foes[2 + Luck.roll(r, 2)] if room == "elite" else foes[Luck.roll(r, 3)]
 		Duel.start(r, foe, room == "elite")
 		r.screen = "battle"
@@ -88,11 +99,12 @@ static func resolve(r: Dictionary) -> void:
 			r.screen = "won" if r.floor == LAST else "chapter"
 			r.options = ["Shelter", "Flame"]
 		else:
-			offer(r)
+			var rescue: bool = f.foe == Familiar.CAPTOR
+			offer(r, rescue)
 			if f.elite:
 				for i in r.options.size():
 					r.options[i] += "+"
-			r.screen = "reward"
+			r.screen = "rescue" if rescue else "reward"
 		r.fight = {}
 
 
@@ -104,7 +116,9 @@ static func choose(r: Dictionary, index: int) -> void:
 		"route":
 			enter(r, item)
 			return
-		"reward", "market":
+		"reward", "rescue", "market":
+			if r.screen == "rescue":
+				Familiar.recruit(r, item)
 			if r.screen == "market":
 				if r.gold < 30:
 					return
@@ -138,6 +152,6 @@ static func edit(r: Dictionary, index: int) -> void:
 static func leave(r: Dictionary) -> void:
 	if r.screen == "camp":
 		r.hp = mini(r.max_hp, r.hp + 24)
-	elif r.screen not in ["market", "reward"]:
+	elif r.screen not in ["market", "reward", "rescue"]:
 		return
 	advance(r)

@@ -44,8 +44,17 @@ func box(rect: Rect2, fill := PANEL, edge := EDGE) -> void:
 
 
 func diamond(at: Vector2, radius: float, color: Color) -> void:
+	if radius < .5:
+		return
 	draw_colored_polygon(PackedVector2Array([at + Vector2.UP * radius, at + Vector2.RIGHT * radius,
 		at + Vector2.DOWN * radius, at + Vector2.LEFT * radius]), color)
+
+
+func paw(at: Vector2, color := GOLD) -> void:
+	draw_circle(at + Vector2(0, 3), 5, color)
+	for i in 4:
+		var angle := -2.8 + .82 * i
+		draw_circle(at + Vector2.from_angle(angle) * 8, 2.5, color)
 
 
 func rule(x: float, y: float, width: float, tint := GOLD) -> void:
@@ -122,5 +131,8 @@ func card(rect: Rect2, data: Dictionary, action: String, key := "") -> void:
 		lines.append("+%d %s" % [data.amount, data.effect])
 	for i in lines.size():
 		center(lines[i], x, y + 115 + i * 28, 20, tint if i else IVORY)
+	if not data.get("trick", {}).is_empty():
+		paw(Vector2(x - 55, y + 164))
+		center("+%d %s" % [data.trick.bonus, data.trick.stat], x + 12, y + 171, 18, GOLD)
 	if not action:
 		draw_rect(rect, Color(DARK, .42))
