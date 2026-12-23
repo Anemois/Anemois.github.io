@@ -244,6 +244,14 @@ try {
     // the items table keeps every row in the page, the first twelve shown, a button for the rest with the right count
     const itemRows = (hero.match(/Items on Test Hero 3[\s\S]*?<\/section>/)?.[0].match(/<tr data-href/g) || []).length;
     expect(itemRows <= 12 || new RegExp(`class="dl-card clip12"[\\s\\S]*?data-more="All ${itemRows} items"`).test(hero), `hero page: ${itemRows} items but no button to show past the first twelve`);
+    // the skill order hangs in the side column next to the builds, and its grid shrinks to fit there
+    // (12 points in a 340 px column) instead of scrolling
+    const side = hero.match(/<aside>([\s\S]*)<\/aside>/)?.[1] || "";
+    expect(/class="skills"/.test(side) && side.indexOf('class="skills"') < side.indexOf("Hard against"), "hero page: the skill order is not first in the side column");
+    const css = fs.readFileSync(path.join(site, "deadlock/deadlock.css"), "utf8");
+    expect(/\.srow \{[^}]*grid-template-columns:minmax\(88px, 150px\) repeat\(var\(--n\), minmax\(15px, 26px\)\)/.test(css), "hero page: the skill grid no longer shrinks to fit a side column");
+    // a page's side column hangs as pinned notes on the wall, string behind them
+    expect(/\.cw-page \.dl-cols > aside > \.dl-card::before \{/.test(css) && /\.cw-page \.dl-cols > aside::before \{/.test(css), "pages: side-column cards are no longer pinned notes");
     // winning builds: real build ids that won more than they lost, best cautious rate first; no hand-written notes
     expect(/class="wb-id">3001</.test(hero) && /class="wb-id">3011</.test(hero) && !/class="wb-id">300[34]</.test(hero) && hero.indexOf(">3001<") < hero.indexOf(">3002<"),
         "hero page: winning builds missing, out of order, or a build that lost more than it won is listed");

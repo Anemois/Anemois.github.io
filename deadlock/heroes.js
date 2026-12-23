@@ -159,8 +159,9 @@ export async function heroView(ctx, slug, q) {
 
     const builds = await topBuilds(ctx, id).catch(() => null);
 
-    const left = buildsCard(ctx, id, builds) + buildCard(ctx, id) + skillCard(ctx, id, skills) + itemsCard(ctx, id, me);
-    const right = matchupCard(ctx, id) + rankCard(ctx, id) + lengthCard(ctx, id) + trendCard(ctx, id) + changesCard(changes) + prosCard(ctx, id);
+    // the skill order sits beside the builds, so the two columns end near each other
+    const left = buildsCard(ctx, id, builds) + buildCard(ctx, id) + itemsCard(ctx, id, me);
+    const right = skillCard(ctx, id, skills) + matchupCard(ctx, id) + rankCard(ctx, id) + lengthCard(ctx, id) + trendCard(ctx, id) + changesCard(changes) + prosCard(ctx, id);
     return header + strip + `<div class="dl-cols"><div class="main">${left}</div><aside>${right}</aside></div>`;
 
 }
@@ -447,7 +448,7 @@ function skillCard(ctx, id, rows) {
         const level = {};
         const cells = seq.map((a) => (level[a] = (level[a] ?? -1) + 1));
         return `<div class="skills" style="--n:${seq.length}">` +
-            own.map((a) => `<div class="srow"><span class="sname">${img(L.AB(a).icon, "")}${esc(L.AB(a).name)}</span>${seq.map((x, i) => `<span class="cell${x === a ? (cells[i] === 0 ? " unlock" : " up") : ""}">${x === a ? (cells[i] === 0 ? "●" : cells[i]) : ""}</span>`).join("")}</div>`).join("") +
+            own.map((a) => `<div class="srow"><span class="sname" title="${esc(L.AB(a).name)}">${img(L.AB(a).icon, "")}<span>${esc(L.AB(a).name)}</span></span>${seq.map((x, i) => `<span class="cell${x === a ? (cells[i] === 0 ? " unlock" : " up") : ""}">${x === a ? (cells[i] === 0 ? "●" : cells[i]) : ""}</span>`).join("")}</div>`).join("") +
             `</div>`;
 
     };

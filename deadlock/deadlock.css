@@ -2079,7 +2079,8 @@ h4.sub {
 .srow {
 
     display:grid;
-    grid-template-columns:150px repeat(var(--n), 26px);
+    /* the grid shrinks to fit a side column or a phone before it scrolls */
+    grid-template-columns:minmax(88px, 150px) repeat(var(--n), minmax(15px, 26px));
     gap:3px;
     align-items:center;
 
@@ -2098,8 +2099,17 @@ h4.sub {
 }
 
 
+.sname > span {
+
+    overflow:hidden;
+    text-overflow:ellipsis;
+
+}
+
+
 .sname img {
 
+    flex:none;
     width:22px;
     height:22px;
     border-radius:50%;
@@ -12373,6 +12383,80 @@ svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dash
     .cw-page {
 
         padding:22px 12px 30px;
+
+    }
+
+}
+
+
+/* a page's side column on desktop: each card a note pinned beside the sheet, hanging a little past
+   its edge onto the wall, one red string running from tack to tack behind them */
+@media (min-width:1101px) {
+
+    .cw-page .dl-cols > aside {
+
+        position:relative;
+        padding-top:10px;
+
+    }
+
+
+    .cw-page .dl-cols > aside::before {
+
+        content:"";
+        position:absolute;
+        left:calc(50% - 1px);
+        top:0;
+        bottom:24px;
+        width:2px;
+        background:rgba(var(--stamp-rgb), 0.75);
+        box-shadow:1px 2px 2px rgba(0, 0, 0, 0.6);
+
+    }
+
+
+    .cw-page .dl-cols > aside > .dl-card {
+
+        position:relative;
+        margin-bottom:26px;
+        background:linear-gradient(180deg, #1a1b1f, #141518 220px);
+        border-color:#33363d;
+        box-shadow:7px 9px 0 rgba(0, 0, 0, 0.6), 0 10px 22px rgba(0, 0, 0, 0.45);
+        transform:rotate(0.4deg);
+
+    }
+
+
+    .cw-page .dl-cols > aside > .dl-card:nth-child(even) {
+
+        transform:rotate(-0.5deg);
+
+    }
+
+
+    .cw-page .dl-cols > aside > .dl-card::before {
+
+        content:"";
+        position:absolute;
+        top:-8px;
+        left:calc(50% - 8px);
+        width:16px;
+        height:16px;
+        border-radius:50%;
+        background:radial-gradient(circle at 35% 32%, #f28b80, var(--stamp) 45%, #5a1410 100%);
+        box-shadow:2px 4px 3px rgba(0, 0, 0, 0.7);
+
+    }
+
+}
+
+
+/* with room on the wall, the notes hang past the sheet's right edge */
+@media (min-width:1300px) {
+
+    .cw-page .dl-cols > aside {
+
+        margin-right:-42px;
 
     }
 
