@@ -250,27 +250,30 @@ function boot() {
 
     async function fromFile() {
 
-        let best = null;
-        for(const url of params.get("data") ? [params.get("data")] : SOURCES) {
+        const urls = params.get("data") ? [params.get("data")] : SOURCES;
+        // the first source may already be on its way from index.html; it is used once, on the first load
+        const early = window.dlEarly;
+        window.dlEarly = null;
+        // every source at once, so a missing one costs no extra round trip; the newest wins
+        const got = await Promise.all(urls.map(async (url, i) => {
 
             try {
 
-                const r = await fetch(url, { cache: "no-cache" });
+                const r = (!i && early && await early) || await fetch(url, { cache: "no-cache" });
                 if(!r.ok)
                     throw new Error("HTTP " + r.status);
-                const s = await r.json();
-                if(!best || s.generated_at > best.generated_at)
-                    best = s;
+                return await r.json();
 
             }
             catch(e) {
 
                 log(`No snapshot at ${url.split("?")[0]} (${e.message || e}).`);
+                return null;
 
             }
 
-        }
-        return best;
+        }));
+        return got.filter(Boolean).reduce((best, s) => (!best || s.generated_at > best.generated_at ? s : best), null);
 
     }
 

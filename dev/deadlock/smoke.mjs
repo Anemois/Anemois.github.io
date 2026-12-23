@@ -1198,6 +1198,24 @@ try {
         expect(HELP[k], `no explanation for the "${k}" popup`);
     const index = fs.readFileSync(path.join(site, "deadlock/index.html"), "utf8");
     expect(/id="view"/.test(index) && /id="pop"/.test(index) && !/id="caveats"/.test(index), "index.html: missing view or popup, or the old caveats list is back");
+    // the first load: every module deadlock.js reaches is preloaded (no waterfall, no stale entry), and the
+    // snapshot fetched early from index.html is the same address deadlock.js would fetch first
+    const reach = new Set();
+    const walk = (f) => {
+
+        if(reach.has(f))
+            return;
+        reach.add(f);
+        for(const m of fs.readFileSync(path.join(site, "deadlock", f), "utf8").matchAll(/^import[^;]*?from\s+"\.\/([^"]+)"/gms))
+            walk(m[1]);
+
+    };
+    walk("deadlock.js");
+    reach.delete("deadlock.js");
+    const preloaded = [...index.matchAll(/rel="modulepreload" href="\.\/([^"]+)"/g)].map((m) => m[1]);
+    expect(preloaded.length === reach.size && preloaded.every((f) => reach.has(f)), `index.html: modulepreload list is out of date (missing ${[...reach].filter((f) => !preloaded.includes(f)).join(", ") || "none"}; extra ${preloaded.filter((f) => !reach.has(f)).join(", ") || "none"})`);
+    const early = index.match(/window\.dlEarly[\s\S]*?fetch\("([^"]+)"/)?.[1];
+    expect(early && fs.readFileSync(path.join(site, "deadlock/deadlock.js"), "utf8").includes(`"${early}"`), "index.html: the early snapshot fetch is missing or no longer matches SOURCES[0] in deadlock.js");
 
     if(!process.exitCode)
         console.log("deadlock smoke: ok");

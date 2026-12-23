@@ -21,6 +21,38 @@
         href="./deadlock.css"
     >
 
+    <!-- every module deadlock.js reaches, fetched at once instead of one import level at a time
+         (smoke.mjs checks this list against the imports) -->
+    <link rel="modulepreload" href="./core.js">
+    <link rel="modulepreload" href="./caveats.js">
+    <link rel="modulepreload" href="./ui.js">
+    <link rel="modulepreload" href="./home.js">
+    <link rel="modulepreload" href="./heroes.js">
+    <link rel="modulepreload" href="./patches.js">
+    <link rel="modulepreload" href="./pro.js">
+    <link rel="modulepreload" href="./matches.js">
+    <link rel="modulepreload" href="./guides.js">
+    <link rel="modulepreload" href="./analysis.js">
+    <link rel="modulepreload" href="./playerstats.js">
+    <link rel="modulepreload" href="./mapdata.js">
+    <link rel="modulepreload" href="./board.js">
+    <link rel="modulepreload" href="./ground.js">
+    <link rel="modulepreload" href="./matchreport.js">
+    <link rel="modulepreload" href="./casewall.js">
+    <link rel="modulepreload" href="./items.js">
+    <link rel="modulepreload" href="./player.js">
+    <link rel="modulepreload" href="./playerviews.js">
+    <link rel="modulepreload" href="./leaderboard.js">
+
+    <!-- the hourly snapshot starts downloading now, while the modules load; deadlock.js picks it up
+         (the address must match SOURCES[0] there: smoke.mjs checks it) -->
+    <script>
+
+        window.dlEarly = !new URLSearchParams(location.search).get("data") &&
+            fetch("https://raw.githubusercontent.com/Anemois/Anemois.github.io/deadlock-data/snapshot.json?h=" + Math.floor(Date.now() / 3.6e6), { cache: "no-cache" }).catch(() => null);
+
+    </script>
+
 </head>
 
 
