@@ -3,6 +3,7 @@ extends RefCounted
 const Book := preload("book.gd")
 const Luck := preload("luck.gd")
 const Duel := preload("duel.gd")
+const Pact := preload("pact.gd")
 const LAST := 30
 
 
@@ -73,11 +74,15 @@ static func resolve(r: Dictionary) -> void:
 	var f: Dictionary = r.fight
 	if r.hp <= 0:
 		r.screen = "lost"
-	elif f.hp <= 0:
+	elif f.hp <= 0 or Pact.complete(f):
 		r.gold += 32 if f.elite else 16
 		if "Dew" in r.charms:
 			r.hp = mini(r.max_hp, r.hp + 4)
 		if f.boss:
+			if Pact.complete(f):
+				if not r.has("friends"):
+					r.friends = []
+				r.friends.append(f.foe)
 			r.wardens.append(f.foe)
 			r.hp = r.max_hp
 			r.screen = "won" if r.floor == LAST else "chapter"

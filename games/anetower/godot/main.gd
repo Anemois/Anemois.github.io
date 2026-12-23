@@ -7,6 +7,7 @@ const Overlay := preload("overlay.gd")
 const Climb := preload("climb.gd")
 const Ledger := preload("ledger.gd")
 const Chime := preload("chime.gd")
+const Pact := preload("pact.gd")
 
 var ledger := Ledger.new()
 var chime := Chime.new()
@@ -36,7 +37,7 @@ func _process(delta: float) -> void:
 		var last := progress
 		progress += delta * (2.0 if ledger.record.fast else 1.0) / (.76 if motion == "enemy" else .54)
 		if last < Stage.CONTACT and progress >= Stage.CONTACT and ledger.record.sound:
-			chime.ring(147 if motion == "enemy" else (880 if motion == "skill" else 330))
+			chime.ring({"enemy": 147, "skill": 880, "give": 659}.get(motion, 330))
 		if progress >= 1.0:
 			motion = ""
 			before = {}
@@ -86,6 +87,7 @@ func _input(event: InputEvent) -> void:
 			KEY_D: action = "back" if panel else "deck"
 			KEY_E: action = "end"
 			KEY_Q: action = "skill"
+			KEY_F: action = "give"
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
 				action = "card:%d" % (event.keycode - KEY_1)
 	if action in zones:
@@ -134,7 +136,7 @@ func dispatch(action: String) -> void:
 		"modify":
 			panel = ""
 			Climb.edit(run, index)
-		"card", "end", "skill": fight(command, index)
+		"card", "end", "skill", "give": fight(command, index)
 	ledger.finish()
 	ledger.save()
 
@@ -143,6 +145,9 @@ func fight(action: String, index: int) -> void:
 	before = run.duplicate(true)
 	progress = 0.0
 	match action:
+		"give":
+			if Pact.give(run):
+				motion = "give"
 		"skill":
 			if Duel.skill(run):
 				motion = "skill"

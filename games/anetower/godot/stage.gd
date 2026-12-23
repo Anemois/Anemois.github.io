@@ -4,6 +4,7 @@ extends RefCounted
 const Page := preload("canvas.gd")
 const Book := preload("book.gd")
 const Duel := preload("duel.gd")
+const Pact := preload("pact.gd")
 const CONTACT := .56
 const GROUND := 448.0
 
@@ -41,6 +42,7 @@ static func sparks(p: Page, at: Vector2, t: float, color: Color) -> void:
 static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: int) -> void:
 	var f: Dictionary = r.fight
 	var enemy := motion == "enemy"
+	var giving := motion == "give"
 	var defending := motion == "ward"
 	var active := not motion.is_empty()
 	var hero_color := Color(Book.HEROES[r.hero].color)
@@ -51,6 +53,9 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	var step := thrust * (158 if r.hero == "akane" else 50) - 22 * recoil
 	var hx := 263.0 + (-kick * 29 if enemy else step)
 	var fx := 983.0 + (-103 * thrust + 21 * recoil if enemy else kick * 28)
+	if giving:
+		hx = 263.0 + 47 * thrust - 12 * recoil
+		fx = 983.0 - 25 * kick
 	var frame := 0
 	var foe_frame := 0
 	if active:
@@ -60,7 +65,7 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 		else:
 			frame = mini(17, int(18 * t)) if motion == "strike" else 18 + mini(5, int(6 * t))
 	halo(p, hx, hero_color)
-	halo(p, fx, p.RED)
+	halo(p, fx, p.GOLD if giving else p.RED)
 	actor(p, "heroines/" + r.hero + "-battle", 6, frame,
 		Vector2(hx, GROUND + sin(p.clock * 2) * 2), 320, kick * .58 if enemy else 0)
 	var folder := "bosses/" if f.boss else "foes/"
@@ -71,6 +76,8 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	var source := Vector2(fx - 80, 308) if enemy else Vector2(hx + 76, 299)
 	var target := Vector2(hx, 305) if enemy or defending else Vector2(fx, 300)
 	var tone := p.RED if enemy else (p.AQUA if defending else hero_color)
+	if giving:
+		tone = p.GOLD
 	if t < CONTACT:
 		var u := smoothstep(.23, CONTACT, t)
 		var tip := source.lerp(target, u) + Vector2(0, -75 * sin(u * PI))
@@ -81,8 +88,32 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 		p.diamond(tip, 16, p.IVORY)
 	else:
 		sparks(p, target, hit, tone)
+		if giving:
+			return
 		var number := "-%d" % damage if damage > 0 else "GUARD"
 		p.center(number, target.x, target.y - 35 - hit * 68, 44, p.IVORY)
+
+
+static func peace(p: Page, r: Dictionary) -> void:
+	var f: Dictionary = r.fight
+	var count: int = f.get("offerings", 0)
+	var total := Pact.goal(f.foe)
+	var ready := Pact.available(r)
+	p.box(Rect2(448, 291, 384, 171), Color("0a0f20f0"), p.GOLD if ready else p.EDGE)
+	p.center("PEACE    %d / %d" % [count, total], 555, 324, 20, p.GOLD)
+	for i in total:
+		var at := Vector2(724 + (i - (total - 1) * .5) * 36, 316)
+		var lit := i < count
+		var ink := p.GOLD if lit else p.EDGE
+		if lit:
+			p.draw_circle(at, 19 + 2 * sin(p.clock * 4 + i), Color(ink, .2))
+		p.draw_line(at + Vector2.UP * 14, at + Vector2.DOWN * 15, ink, 2)
+		p.box(Rect2(at - Vector2(9, 10), Vector2(18, 20)), ink if lit else p.DARK, ink)
+		p.diamond(at, 6, p.IVORY if lit else ink)
+	p.center(Book.PEACE[f.foe].voices[count], 640, 362, 18)
+	var label := "Offered this turn" if Pact.given(f) else "F    " + Pact.price(f.foe, r.hero)
+	p.button(Rect2(462, 376, 356, 48), label, "give" if ready else "", p.GOLD, ready, 19)
+	p.center("Once per turn    /    Light all to win", 640, 449, 17, p.DIM)
 
 
 static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) -> void:
@@ -90,6 +121,8 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 	var h: Dictionary = Book.HEROES[r.hero]
 	var tone := Color(h.color)
 	p.backdrop(Book.BACKS[r.wing], .14)
+	if f.boss:
+		peace(p, r)
 	exchange(p, r, motion, t, damage)
 	p.box(Rect2(40, 81, 354, 75), p.PANEL, tone)
 	p.text(h.name, 60, 114, 24, tone)

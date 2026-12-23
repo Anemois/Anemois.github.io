@@ -3,6 +3,7 @@ const Page := preload("canvas.gd")
 const Book := preload("book.gd")
 const Duel := preload("duel.gd")
 const Ledger := preload("ledger.gd")
+const Pact := preload("pact.gd")
 const ROOMS := {
 	"duel": ["Cross the stacks", "Defeat a story. Draft a card and earn 16 gold."],
 	"elite": ["Hunt a legend", "Harder duel. Upgraded draft and 32 gold."],
@@ -92,6 +93,11 @@ static func journey(p: Page, r: Dictionary) -> void:
 				var y: int = 390 + 112 * i
 				p.button(Rect2(550, y, 638, 59), room[0], "pick:%d" % i, p.GOLD if i == 0 else p.AQUA)
 				p.center(room[1], 869, y + 87, 20, p.DIM)
+			if "warden" in r.options:
+				var foe: String = Book.WARDENS[r.wing]
+				p.rule(680, 511, 378, p.AQUA)
+				p.center("For peace    /    " + Book.PEACE[foe].wish, 869, 553, 23, p.AQUA)
+				p.center("%s on %d turns" % [Pact.price(foe, r.hero), Pact.goal(foe)], 869, 596, 21)
 		"camp":
 			p.center("By the last candle", 869, 295, 40)
 			p.center("A page can be mended. A promise can be sharpened.", 869, 350, 21, p.DIM)
@@ -106,24 +112,50 @@ static func journey(p: Page, r: Dictionary) -> void:
 		"chapter", "won", "lost":
 			var lost: bool = r.screen == "lost"
 			var won: bool = r.screen == "won"
-			p.center("Lost in the stacks" if lost else ("Dawn returns" if won else "Chapter reclaimed"), 869, 287, 38)
-			p.center("A new path will open on your next climb." if lost else Book.LAST_WORDS[r.wing], 869, 351, 18)
+			var warden: String = Book.WARDENS[r.wing]
+			var friends: Array = r.get("friends", [])
+			var answer: String = Book.PEACE[warden].answer if warden in friends else Book.LAST_WORDS[r.wing]
+			var title := "Dawn returns" if won else "Chapter reclaimed"
+			if warden in friends:
+				title = "A seat at sunrise" if won else "A new companion"
+			p.center("Lost in the stacks" if lost else title, 869, 287, 38)
+			p.center("A new path will open on your next climb." if lost else answer, 869, 351, 18)
 			if won:
 				p.center(Book.HEROES[r.hero].ending, 869, 409, 20, p.AQUA)
 				var endings := ["The village wakes to a fierce white noon.", "The sun rises slowly over the rooftops.", "Every window holds a tiny sun of its own."]
 				p.center(endings[r.gifts.count("Shelter")], 869, 451, 19, p.GOLD)
+				if not friends.is_empty():
+					breakfast(p, friends)
 			elif not lost:
 				p.center("HP restored. Where will you send this hour of light?", 869, 406, 21, p.AQUA)
 				p.button(Rect2(542, 439, 654, 64), "Return it to the village    /    Start fights with %d block" % Book.SHELTER_BLOCK, "pick:0", p.AQUA)
 				p.button(Rect2(542, 525, 654, 64), "Keep the flame    /    First Strike each fight deals +%d" % Book.FLAME_DAMAGE, "pick:1")
 				return
-			p.button(Rect2(650, 497, 438, 65), "Return to title", "home", p.GOLD, true)
+			p.button(Rect2(650, 552, 438, 65), "Return to title", "home", p.GOLD, true)
+
+
+static func breakfast(p: Page, friends: Array) -> void:
+	var guests: PackedStringArray = []
+	for i in friends.size():
+		var foe: String = friends[i]
+		guests.append(Book.ENEMIES[foe][0])
+		var x := 250 + 134 * (i - (friends.size() - 1) * .5)
+		var at := Vector2(x, 604 + 4 * sin(p.clock + i))
+		p.draw_circle(at, 65, p.DARK)
+		p.draw_arc(at, 65, 0, TAU, 64, p.GOLD, 2, true)
+		p.picture("foes/" + foe, Rect2(at - Vector2(60, 60), Vector2(120, 120)))
+	var line := "At your breakfast table    /    " + "  ·  ".join(guests)
+	if friends == Book.WARDENS:
+		line = "Four bowls at breakfast. For once, nobody has to keep watch."
+	p.center(line, 869, 508, 20, p.AQUA)
 
 
 static func draft(p: Page, r: Dictionary) -> void:
 	var shop: bool = r.screen == "market"
 	p.center("The bookbinder" if shop else "A story joins your deck", 640, 170, 43)
 	p.center("One purchase   /   30 gold per card" if shop else "Choose one card or leave your deck as it is.", 640, 214, 22, p.GOLD)
+	var foe: String = Book.WARDENS[r.wing]
+	p.center("Peace with %s    /    %s on %d turns" % [Book.ENEMIES[foe][0], Pact.price(foe, r.hero), Pact.goal(foe)], 640, 252, 19, p.AQUA)
 	for i in r.options.size():
 		var action := "pick:%d" % i if not shop or r.gold >= 30 else ""
 		p.card(Rect2(221 + 291 * i, 284, 256, 190), Duel.card_stats(r, r.options[i]), action)

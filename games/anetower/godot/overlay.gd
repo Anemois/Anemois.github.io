@@ -35,10 +35,11 @@ static func show(p: Page, panel: String, r: Dictionary, page: int, id: String) -
 				"A complete seal cuts 6 damage and stops the curse. Block absorbs the rest.",
 				"Q triggers your free skill once per turn. D opens your deck and keepsakes.",
 				Book.HEROES[id].skill + "   /   " + Book.HEROES[id].description,
-				"Poison strikes before the foe moves, then fades by 1. Combo resets each turn."
+				"Poison strikes before the foe moves, then fades by 1. Combo resets each turn.",
+				"For peace, offer a gift with F once per turn. Light all lanterns to win a warden over."
 			]
 			for i in range(lines.size()):
-				p.center(lines[i], 640, 203 + i * 47, 22, p.AQUA if i == 6 else p.IVORY)
+				p.center(lines[i], 640, 188 + i * 45, 22, p.AQUA if i == 6 else p.IVORY)
 		"deck", "edit":
 			var study: bool = r.screen == "camp"
 			var title := "Deck   /   %d cards" % r.deck.size()

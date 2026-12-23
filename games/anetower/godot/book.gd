@@ -64,6 +64,37 @@ const LINES := [
 	"Kaguya closes the book. The stolen sun rests between its covers."
 ]
 const WARDENS := ["kitsune", "archivist", "empress"]
+# Each line lasts until the next offering. The final one leads into the chapter.
+const PEACE := {
+	"kitsune": {
+		"wish": "Light the road home",
+		"voices": [
+			"“Who will guard them if I leave?”",
+			"“A light in the schoolhouse…”",
+			"“Little feet on the bridge. One more!”"
+		],
+		"answer": "“They came to fetch me. I thought they’d forgotten the way.”"
+	},
+	"archivist": {
+		"wish": "Return the stolen hours",
+		"voices": [
+			"“Have you an hour to spare?”",
+			"“Listen. The little brass bird sings.”",
+			"“One more hour and it can fly.”"
+		],
+		"answer": "“There it goes. I’ve never seen tomorrow. May I come?”"
+	},
+	"empress": {
+		"wish": "Read the last pages together",
+		"voices": [
+			"“She used to read the other part.”",
+			"“A little softer. Like this…”",
+			"“Oh, I remember this bit!”",
+			"“Will you stay until the end?”"
+		],
+		"answer": "“She wrote in the margin. ‘When you finish, go outside.’”"
+	}
+}
 const LAST_WORDS := [
 	"“I hid the road to keep the children safe. They have grown old in the dark.”",
 	"“Every hour I saved here was an hour someone could have lived.”",
