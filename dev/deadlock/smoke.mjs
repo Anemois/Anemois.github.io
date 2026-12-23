@@ -352,6 +352,15 @@ try {
     expect(!/won \d+ for \d+[^<]*<small>undefined/.test(fightsHtml) && !/NaN|undefined/.test(fightsHtml.replace(/<script[\s\S]*?<\/script>/g, "")), "match: the Fights tab prints NaN or undefined");
     expect(fightRows <= 12 || !/fl-row even/.test(fightsHtml) || (/clipeven/.test(fightsHtml) && /data-more="Show the \d+ close fights? too"/.test(fightsHtml)), "match: a long fight list has no button for the close fights");
     expect(/<li class="fl-phase">In lane, to 9:00<\/li>/.test(fightsHtml) || !/>[0-8]:\d\d<\/a>/.test(fightsHtml), "match: the fight list does not open the lane stretch with its line");
+    // opened for a player, the Fights tab counts their fights against their teammates' and marks them
+    const fightsFor = (await page(`#/match/${matchId}?tab=souls`)).html.match(/tab=souls&(?:amp;)?p=(\d+)/)?.[1];
+    if(fightsFor) {
+
+        const mineHtml = (await page(`#/match/${matchId}?tab=fights&p=${fightsFor}`)).html;
+        const [, inN, ofN] = mineHtml.match(/<b>(\d+) \/ (\d+)<\/b><span class="sub">\d+ won, \d+ lost; teammates' median [\d.–]+/) || [];
+        expect(inN != null && Number(ofN) === fightRows && count(mineHtml, /<li class="fl-row[^"]* me"/g) === Number(inN), "match: the Fights tab does not count and mark the chosen player's fights");
+
+    }
     // the souls graph's fight dots open the board too
     expect(/<a class="sg-fight[^"]*"[^>]*href="#\/match\/\d+\?tab=board&amp;t=\d+&amp;c=fights/.test(overview), "match: the souls graph's fight dots do not open the board");
     const boardTab = (await page(`#/match/${matchId}?tab=board&t=600`)).html;

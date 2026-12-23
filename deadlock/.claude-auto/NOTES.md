@@ -169,8 +169,10 @@ Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
   button for the close ones (real sets: median 17 to 18 fights a match,
   about a third close). Checked on all 360 study matches (no NaN, a killer
   with no player no longer prints "undefined"). Small: the souls graph's
-  fight dots are links to the board. smoke and browser.mjs check each.
-  Next: roadmap 3 if transcripts arrive; else a real look at a live match's
+  fight dots are links to the board; opened for a player (?p=), the tab
+  counts the fights they were in against their teammates' median and marks
+  those rows and their own face in stamp red. smoke and browser.mjs check
+  each. Next: roadmap 3 if transcripts arrive; else a real look at a live match's
   Fights tab, then the case wall ideas that read better on a real look.
 
 - **Dec 23 02:47 UTC.** Big piece: roadmap 1's rate per chance (`lateOf`

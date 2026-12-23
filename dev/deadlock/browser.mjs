@@ -423,7 +423,7 @@ try {
         "pro-builds": {hash: "#/pro", shot: "section.wbuilds"}, "hero-builds": {hash: "#/hero/test-hero-3", shot: "section.wbuilds"},
         matches: "#/matches", match: `#/match/${matchId}`, "match-player": `#/match/${matchId}?p=${PLAYER}`,
         // the other tabs of the match page
-        "match-mistakes-tab": `#/match/${matchId}?tab=mistakes&p=${PLAYER}`, "match-time": `#/match/${matchId}?tab=time`, "match-time-late": {hash: `#/match/${matchId}?tab=time&tu=late`, shot: "section.timeuse"}, "match-deaths": `#/match/${matchId}?tab=deaths`, "match-fights": {hash: `#/match/${matchId}?tab=fights`, shot: "section.fights"},
+        "match-mistakes-tab": `#/match/${matchId}?tab=mistakes&p=${PLAYER}`, "match-time": `#/match/${matchId}?tab=time`, "match-time-late": {hash: `#/match/${matchId}?tab=time&tu=late`, shot: "section.timeuse"}, "match-deaths": `#/match/${matchId}?tab=deaths`, "match-fights": {hash: `#/match/${matchId}?tab=fights`, shot: "section.fights"}, "match-fights-player": {hash: `#/match/${matchId}?tab=fights&p=${PLAYER}`, shot: "section.fights"},
         // the economy tab, with and without a player chosen (their line, lane opponents, buy times)
         "match-economy": `#/match/${matchId}?tab=souls`, "match-econ-player": `#/match/${matchId}?tab=souls&p=${PLAYER}`,
         // a scoreboard row opened: build order, souls by source and the score's stat bars

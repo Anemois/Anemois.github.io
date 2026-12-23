@@ -12990,6 +12990,36 @@ svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dash
 }
 
 
+/* with a player chosen (?p=), the fights they were in carry a stamp-red mark, and their own face when they fell */
+.fl-row.me {
+
+    background:linear-gradient(90deg, rgba(var(--stamp-rgb), 0.1), transparent 60%);
+
+}
+
+
+.fl-row.me .fl-t::after {
+
+    content:"";
+    display:inline-block;
+    width:6px;
+    height:6px;
+    margin-left:6px;
+    border-radius:50%;
+    background:var(--stamp);
+    vertical-align:middle;
+
+}
+
+
+.fl-side .fl-dead.me {
+
+    box-shadow:0 0 0 2px var(--stamp);
+    filter:none;
+
+}
+
+
 /* a long list starts with the fights someone won, and a button for the close ones */
 .dl-card.fights.clipeven:not(.all) .fl-row.even {
 

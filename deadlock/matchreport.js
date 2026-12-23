@@ -561,7 +561,9 @@ export function lanesCard(lanes, L, nameOf, focus) {
 // it, or the losers took elsewhere meanwhile. Each time opens the Board tab a few seconds before the
 // fight with everyone who died or got a kill in it marked. Single kills are counted, not listed.
 const FIGHT_TRADE = 90; // an objective the losers took this soon after a fight's start was taken while it went on
-export function fightsCard(A, L, toBoard = null) {
+// focus (an account id, from a player's page) marks the fights that player was in and counts them
+// against their teammates'.
+export function fightsCard(A, L, toBoard = null, focus = null) {
 
     const fights = (A.fights || []).filter((f) => f.list.length >= 2);
     if(!fights.length)
@@ -578,7 +580,15 @@ export function fightsCard(A, L, toBoard = null) {
     // each side's fights won, against the other side's, and how many of them led to an objective
     const side = (t) => fights.filter((f) => f.winner === t);
     const even = fights.filter((f) => f.winner == null).length;
-    const strip = `<div class="dl-strip small">` +
+    // the focused player: the fights they were in (died, killed or stood near), against their teammates' median
+    const me = focus ? A.players.find((P) => Number(P.account_id) === focus) : null;
+    const inIt = (P, f) => f.who ? f.who[P.team].includes(P.slot) : f.list.some((d) => d.slot === P.slot || d.killer === P.slot);
+    const mine = me ? fights.filter((f) => inIt(me, f)) : [];
+    const mates = me ? A.players.filter((P) => P.team === me.team && P.slot !== me.slot).map((P) => fights.filter((f) => inIt(P, f)).length).sort((a, b) => a - b) : [];
+    const mateMid = mates.length ? (mates.length % 2 ? mates[(mates.length - 1) / 2] : (mates[mates.length / 2 - 1] + mates[mates.length / 2]) / 2) : null;
+    const meStat = me ? stat(`${mine.length} / ${fights.length}`, `Fights ${esc(heroOf(me.slot)?.name || "the player")} was in`,
+        `${mine.filter((f) => f.winner === me.team).length} won, ${mine.filter((f) => f.winner === 1 - me.team).length} lost; teammates' median ${mateMid ?? "–"}`) : "";
+    const strip = `<div class="dl-strip small">` + meStat +
         [won, 1 - won].map((t) => stat(`${side(t).length} / ${side(1 - t).length}`, `Fights won, <span class="t${t}">${esc(TEAMS[t])}</span>`, `${side(t).filter((f) => f.took.length).length} of them led to an objective`)).join("") +
         stat(String(even), "No clear winner", `of ${fights.length}; ${singles} single ${singles === 1 ? "kill" : "kills"} not listed`) +
         `</div>`;
@@ -586,7 +596,7 @@ export function fightsCard(A, L, toBoard = null) {
 
         const H = heroOf(d.slot), K = d.killer != null ? heroOf(d.killer) : null;
         const name = H?.name || "A hero";
-        return `<span class="fl-dead" title="${esc(name)} died ${mmss(d.t)}${K ? `, killed by ${esc(K.name)}` : ""}">${img(H?.icon, name) || esc(name.slice(0, 2))}</span>`;
+        return `<span class="fl-dead${me && d.slot === me.slot ? " me" : ""}" title="${esc(name)} died ${mmss(d.t)}${K ? `, killed by ${esc(K.name)}` : ""}">${img(H?.icon, name) || esc(name.slice(0, 2))}</span>`;
 
     }).join("");
     // whose half of the map a fight was on: where most of its placed deaths were (the death map's
@@ -621,7 +631,7 @@ export function fightsCard(A, L, toBoard = null) {
         ].filter(Boolean).join("; ");
         const fallen = [0, 1].map((t) => `<span class="fl-side t${t}">${icons(f.list.filter((d) => d.team === t)) || "<i>–</i>"}</span>`).join("");
         const ph = phaseOf(f.start), head = i === 0 || phaseOf(fights[i - 1].start) !== ph ? `<li class="fl-phase">${PH[ph][1]}</li>` : "";
-        return head + `<li class="fl-row${w == null ? " even" : ` w${w}`}${f.took.length ? " took" : ""}"><span class="fl-t">${time}</span>` +
+        return head + `<li class="fl-row${w == null ? " even" : ` w${w}`}${f.took.length ? " took" : ""}${me && inIt(me, f) ? " me" : ""}"><span class="fl-t">${time}</span>` +
             `<span class="fl-what"><b>${result}</b>${there ? `<small>${there}</small>` : ""}${after ? `<small class="fl-after">${after}</small>` : ""}</span>` +
             `<span class="fl-fallen">${fallen}</span></li>`;
 
