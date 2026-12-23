@@ -16,7 +16,6 @@
   30 to 40 times a run and people won't. Whether two beginners survive floor 2 needs a real try.
 - Still true from before: nobody has timed a run by hand (a bot: 9:40 alone), felt a hit at 60 fps, or heard any sound, and
   friends are only tried on localhost (the workers' network blocks onrender.com).
-- Left out: the Grasp, an enemy that holds you in the dark until a friend frees you. See the ideas.
 
 ## The game now
 
@@ -45,16 +44,15 @@
 - More friends bring bigger waves, but not more candles. Messages reach 4 KB with two players and 5.3 KB with three, 20 times a second,
   because parties meet many more foes now. Never tried on the real relay.
 - A full party room costs about three times as much per step as before (a guess; frame rate in a real browser unknown).
-- A pillar between you and a friend stops the throw from locking on, and nothing says why: three rescue throws in two real
-  tabs hit one that way. A thrown rescue across two tabs is so far only proven by `test/friends.gd`, not seen in a browser.
-- Friends have colours but no names. When the host of several guests leaves, each goes on alone.
+- A pillar in between, or a friend too far away, stops a throw from locking on, and nothing says why. Of four rescue throws in two
+  real tabs two fell short and two hit a pillar: a thrown rescue across tabs is only proven by `test/friends.gd` so far.
+- Friends have no names. When the host of several guests leaves, each goes on alone.
 
 ## Ideas for next
 
 1. The Grasp, only in parties: hands that creep through the dark and hold whoever strays from the light, until a friend
    strikes them or throws the flame. Or a moth that flies off with a lying flame (the fifth enemy).
-2. Candle rooms and seals that take two people at once when there are two.
-3. A direct line between browsers (WebRTC; the relay only introduces them): half the delay.
+2. Candle rooms and seals that take two people at once. 3. A direct line between browsers (WebRTC): half the delay.
 
 ## Traps
 
@@ -63,19 +61,16 @@
   `wound()`. Set `world.by_fire` around damage done by fire.
 - A new foe, state or relic goes into the lists in `net/wire.gd`, an event that every screen works out alone into
   `Wire.LOCAL`; raise `Wire.VERSION` when messages change. Wind and brush fire follow from `world.time` and the seed.
-- After a new `class_name`, run `kit.py check` (it imports first).
-- `test/run.gd` takes `-- rules`, `-- friends` or `-- show` for one part; all of it takes five minutes.
+- After a new `class_name`, run `kit.py check` (it imports first). `test/run.gd` takes `-- rules`, `-- friends` or `-- show` for one part; all of it takes five minutes.
 - A throw aimed within 90 px of a friend is a pass, in tests too: move the other hero away first.
 - What a guest's screen and the host's think can cross: a guest may fall while the host sees them catch the flame.
-- `test/pace.gd` clears events every second step, before the bots think. Any other order changes every result.
 - Headless Chromium draws 6 to 9 fps, so many steps fall in one frame: use `at=` with `bot=1`, and test net code with a `stride`.
   `click` in `play.mjs` is a left click: a throw needs `page.mouse` with the right button.
-- 12 runs are few to judge balance: measure with `test/pace.gd`. With `god=1` it finds dead ends.
+- Measure balance with `test/pace.gd` (12 runs are few; `god=1` finds dead ends). Moving its `events.clear()` changes every result.
 
 ## Learned from the web
 
 - Flat boosts bore, upgrades that change a move don't ([on Absolum](https://urflow.bearblog.dev/roguelites-absolum/)): so no relic is a number.
-- Two around one light need its edge to be easy to see ([Morkredd](https://80.lv/articles/morkredd-building-gameplay-with-shadows)).
 - Helping has to be easy and pay back soon, without leashes ([Valve on Left 4 Dead](https://cdn.fastly.steamstatic.com/apps/valve/2009/GDC2009_ReplayableCooperativeGameDesign_Left4Dead.pdf)).
 - A rescue where you must stand still fails among fast enemies ([Son of a Witch](https://bigosaur.com/blog/165-soaw-death)), and a
   free one kills the fear ([Helldivers 2](https://www.videogamer.com/news/og-helldivers-2-allowed-players-revive-downed-teammates-ruined-stress-of-the-game)): so it costs fuel, and the thrower stands in the dark.
