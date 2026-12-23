@@ -2,6 +2,10 @@ class_name Shade
 extends Foe
 # Only a pair of eyes in the dark, and nothing there to hit. It circles the edge of the light and lunges in.
 
+const LUNGE := 610.0
+# into the tall light of a flame that was set down: it falls short, and lies there to be struck
+const TIRED := 390.0
+
 var side := 1.0
 var wait := 1.6
 
@@ -37,7 +41,7 @@ func mind(world: World, dt: float) -> void:
 				go("strike")
 				world.emit("lunge", pos, {"angle": strike})
 		"strike":
-			vel = Vector2.from_angle(strike) * 610.0
+			vel = Vector2.from_angle(strike) * (TIRED if lit and world.flame.poise > 0 else LUNGE)
 			blow(world)
 			if t > 0.62 or world.dungeon.is_solid(pos + vel.normalized() * 24.0):
 				go("spent")

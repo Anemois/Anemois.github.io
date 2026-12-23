@@ -155,6 +155,13 @@ func _tasks(world: World) -> void:
 		elif room.kindle > 0.0:
 			draw_arc(room.brazier, 40.0, -PI * 0.5, -PI * 0.5 + TAU * room.kindle, 40, Art.EMBER, 5.0)
 			draw_arc(room.brazier, 40.0, 0.0, TAU, 40, Color(Art.EMBER, 0.2), 2.0)
+		if Tasks.guarded(world, room):
+			# what keeps the bowl cold
+			for foe in world.foes:
+				if foe.kind == "warden" and foe.room == room.id and foe.hp > 0:
+					draw_line(room.brazier, stage.place(foe.id, foe.pos), Color(Art.COLD, 0.10 + 0.04 * sin(stage.time * 3.0)), 5.0)
+			for i in 6:
+				draw_arc(room.brazier, 34.0, i * TAU / 6.0 + stage.time * 0.2, (i + 0.6) * TAU / 6.0 + stage.time * 0.2, 6, Color(Art.COLD, 0.55), 3.0)
 	for candle in world.candles:
 		var room: Room = world.dungeon.rooms[candle.room]
 		if room.lit or not room.seen:
@@ -207,7 +214,7 @@ func _warning(foe: Foe, p: Vector2) -> void:
 	match foe.kind:
 		"husk":
 			if foe.state == "windup":
-				_wedge(p, 72.0, foe.strike, 0.95, foe.t / (0.52 if foe.lit else 0.38), tint)
+				_wedge(p, 72.0, foe.strike, 0.95, foe.t / (0.52 if foe.lit and not (foe as Husk).daring(stage.world) else 0.38), tint)
 		"shade":
 			if foe.state == "windup":
 				_lane(p, foe.strike, 375.0, 13.0, foe.t / 0.52, tint)
@@ -224,6 +231,12 @@ func _warning(foe: Foe, p: Vector2) -> void:
 				_circle(foe.get("spot"), Twin.REACH, foe.t / 0.9, tint)
 			elif foe.state == "swap":
 				_circle(p, 46.0, foe.t / Twin.SWAP_TIME, Art.COLD)
+		"daw":
+			# the way it will come down
+			if foe.state == "cry" and stage.world.flame.state == Flame.LYING:
+				var to := stage.flame_place()
+				_lane(p, (to - p).angle(), p.distance_to(to), 9.0, foe.t / Daw.CRY, Birds.EYE)
+				draw_arc(to, 26.0, 0.0, TAU, 28, Color(Birds.EYE, 0.8), 3.0)
 		"bell":
 			_bell(foe as Bell, p, tint)
 		"drinker":

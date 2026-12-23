@@ -66,7 +66,7 @@ func advance(dt: float) -> void:
 	_near_braziers(world, flicker)
 	_small_lights(world, flicker)
 	_shed(flame, p, speed, dt)
-	if flame.state == Flame.FLYING or flame.state == Flame.RETURNING:
+	if _races(flame):
 		_trail.append(p - Vector2(0, flame.z))
 		if _trail.size() > 12:
 			_trail.remove_at(0)
@@ -119,7 +119,7 @@ func _shed(flame: Flame, p: Vector2, speed: Vector2, dt: float) -> void:
 		return
 	var at := p - Vector2(0, flame.z + 12.0)
 	stage.sparks.home = at
-	var moving := flame.state == Flame.FLYING or flame.state == Flame.RETURNING
+	var moving := _races(flame)
 	_drip += dt * (95.0 if moving else 7.0)
 	while _drip > 1.0:
 		_drip -= 1.0
@@ -127,6 +127,11 @@ func _shed(flame: Flame, p: Vector2, speed: Vector2, dt: float) -> void:
 			stage.sparks.add(Sparks.EMBER, at + Vector2(randf_range(-6, 6), randf_range(-6, 6)), speed * 0.12 + Vector2(randf_range(-50, 50), randf_range(-40, 40)), randf_range(0.3, 0.75), randf_range(3.0, 7.0), Art.EMBER)
 		else:
 			stage.sparks.add(Sparks.EMBER, at + Vector2(randf_range(-5, 5), 0), Vector2(randf_range(-22, 22), randf_range(-60, -20)), randf_range(0.5, 1.2), randf_range(1.5, 3.5), Art.EMBER)
+
+
+# Through the air, thrown or in a daw's claws.
+func _races(flame: Flame) -> bool:
+	return flame.state in [Flame.FLYING, Flame.RETURNING] or flame.thief >= 0 and flame.z > 12.0
 
 
 func _draw() -> void:
@@ -145,8 +150,13 @@ func draw_flame(on: CanvasItem) -> void:
 	if flame.state == Flame.FLYING:
 		turn = stage.time * 22.0
 		Art.disc(on, stage.flame_place(), 16.0, Color(0, 0, 0, 0.6))
+	elif flame.thief >= 0:
+		turn = _lean * 0.5
+	elif flame.poise < 0:
+		# thrown, it lies on its side
+		turn = 0.6
 	var part := flame.fuel / Flame.FULL
-	var size := 15.0 + 15.0 * part + 14.0 * _kick
+	var size := (15.0 + 15.0 * part) * (1.0 + 0.22 * flame.poise) + 14.0 * _kick
 	if flame.burning:
 		Art.disc(on, p + Vector2(0, -size * 0.5), 44.0 + 40.0 * part + 60.0 * _kick, Color(1.0, 0.47, 0.13, 0.42 + 0.3 * _kick))
 	# the little iron bowl it lives in

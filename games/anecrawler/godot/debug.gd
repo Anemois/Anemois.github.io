@@ -2,7 +2,8 @@ class_name Debug
 extends RefCounted
 # Jumps to any situation from the page's address, on localhost only:
 #   ?play=1        skip the title          ?seed=5  ?floor=2  ?players=2
-#   ?at=boss       or gift, stairs, a room number, or a lone husk, shade, warden, snuffer
+#   ?at=boss       or gift, stairs, a room number, or a lone husk, shade, warden, snuffer, daw
+#   ?at=huddle     or guard, ring, thieves, swarm, eclipse, bargain: that group in a plain fight, you just inside its door
 #   ?at=vigil      or candles, ambush, side, pair, bell, drinker     ?place=cistern|bellows|tinder|halls   ?boss=pair|bell|drinker
 #   ?at=fallen     a friend lies hurt in the dark across a fighting room, you hold the flame;  ?at=pass  foes between you and a friend.
 #                  Both with players=2 (the friend is a bot) or, in two tabs, in the address of both the host and the guest.
@@ -95,6 +96,10 @@ static func _go(world: World, at: String) -> void:
 	elif at == "side":
 		target = rooms.filter(func(room: Room) -> bool: return room.kind == "side")[0]
 		target = rooms[target.parent]
+	elif Packs.ALL.has(at):
+		var fights := rooms.filter(func(room: Room) -> bool: return room.kind == "fight" and room.task == Tasks.FIGHT)
+		enter(world, fights[mini(2, fights.size()) - 1], at)
+		return
 	else:
 		world.foes = world.foes.filter(func(foe: Foe) -> bool: return foe.room != 1)
 		world.spawn(at, target.center() + Vector2(120, 30), 1)
@@ -129,6 +134,27 @@ static func _go(world: World, at: String) -> void:
 	elif at == "end":
 		world.heroes[0].fell_to = world.boss.kind
 		world.over = "dead"
+
+
+# Everyone just inside the door of this room, all before it lit, and this group in it.
+static func enter(world: World, room: Room, pack: String) -> void:
+	var up := room.parent
+	while up >= 0:
+		world.foes = world.foes.filter(func(foe: Foe) -> bool: return foe.room != up)
+		world.light_room(world.dungeon.rooms[up])
+		up = world.dungeon.rooms[up].parent
+	world.foes = world.foes.filter(func(foe: Foe) -> bool: return foe.room != room.id)
+	room.pack = pack
+	world.people(room)
+	world.gifts.clear()
+	var p := room.entry + room.entry.direction_to(room.center()) * 40.0
+	for hero in world.heroes:
+		hero.pos = world.dungeon.slide(p + Vector2(0, 34 * hero.id), Vector2.ZERO, Hero.RADIUS)
+		hero.told = hero.pos
+	world.flame.state = Flame.HELD
+	world.flame.pos = p
+	world.flame.fuel = 75.0
+	world.events.clear()
 
 
 static func hero_to(world: World, p: Vector2) -> void:

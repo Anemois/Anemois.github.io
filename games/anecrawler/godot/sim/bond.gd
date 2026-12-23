@@ -33,8 +33,6 @@ const CALL_REST := 1.0
 const CALL_TIME := 1.5
 # another hero has to be this much closer than the bearer to be hunted instead
 const CLOSER := 0.6
-# what comes on top of a room's budget for two, by floor. They all go for the bearer.
-const HUNTERS := [5.0, 10.0, 10.0]
 
 
 static func party(world: World) -> bool:
@@ -125,6 +123,8 @@ static func _saved(world: World, hero: Hero, by: int) -> void:
 	flame.fuel -= Flame.REVIVE
 	flame.state = Flame.HELD
 	flame.nest = false
+	flame.thief = -1
+	flame.poise = 0
 	flame.holder = hero.id
 	flame.t = 0.0
 	hero.leap(world)
@@ -150,14 +150,6 @@ static func prey(world: World, p: Vector2) -> Hero:
 	if hunted == null or near.pos.distance_to(p) < hunted.pos.distance_to(p) * CLOSER:
 		return near
 	return hunted
-
-
-# What more a room or a wave gets: runners, and shades, which one throw through them fells. share: a wave's part of the room.
-static func hunters(world: World, share := 1.0) -> Array[String]:
-	var out: Array[String] = []
-	for i in roundi(HUNTERS[mini(world.depth, World.LAST_DEPTH) - 1] * pow(world.crowd - 1, 0.6) * share):
-		out.append("shade" if i % 2 == 1 else "husk")
-	return out
 
 
 # Foes that leave someone else for the new bearer stop short for a moment, and show it.
@@ -256,6 +248,8 @@ static func not_alone_in_the_dark(world: World) -> void:
 	flame.state = Flame.LYING
 	flame.lock = -1
 	flame.nest = false
+	flame.thief = -1
+	flame.poise = 0
 	flame.holder = hero.id
 	flame.t = 0.0
 	flame.z = 0.0

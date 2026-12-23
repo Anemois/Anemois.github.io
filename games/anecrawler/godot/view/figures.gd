@@ -144,6 +144,8 @@ static func foe(on: CanvasItem, p: Vector2, f: Foe, look: Look, time: float) -> 
 			_warden(on, p, f, look, time, rim, body)
 		"snuffer":
 			_snuffer(on, p, f, look, time, rim)
+		"daw":
+			Birds.daw(on, p, f, look, time, rim, body)
 		"dusk":
 			Bosses.dusk(on, p, f as Twin, look, time, rim, body)
 		"glare":

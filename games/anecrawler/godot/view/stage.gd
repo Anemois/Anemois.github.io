@@ -189,6 +189,22 @@ func show_event(e: Dictionary) -> void:
 			ground.mark(p, e.r * 0.62, Color(0.02, 0.012, 0.01, 0.75), 1.0)
 		"throw":
 			sparks.spray(Sparks.EMBER, up, 10, e.angle, 0.5, 260.0, 0.4, 4.0, Art.GOLD)
+		"cry":
+			sparks.spray(Sparks.SHARD, up, 8, -PI * 0.5, 1.6, 200.0, 0.5, 3.0, Birds.EYE)
+			sparks.spray(Sparks.SMOKE, up, 5, 0.0, PI, 110.0, 0.8, 13.0, Color(0.03, 0.02, 0.03, 0.9))
+		"steal":
+			lamp.kick(0.9)
+			shake(9.0)
+			sparks.spray(Sparks.EMBER, p, 30, -PI * 0.5, 1.3, 420.0, 0.8, 5.0, Art.HOT)
+			sparks.spray(Sparks.SMOKE, up, 12, 0.0, PI, 240.0, 0.9, 16.0, Color(0.03, 0.02, 0.03, 0.95))
+		"fall":
+			lamp.kick(0.6)
+			shake(4.0)
+			sparks.spray(Sparks.EMBER, p, 22, -PI * 0.5, 1.5, 280.0, 0.7, 4.5, Art.GOLD)
+		"set":
+			sparks.spray(Sparks.EMBER, p, 9, -PI * 0.5, 0.5, 130.0, 0.6, 3.5, Art.GOLD)
+		"flee":
+			sparks.spray(Sparks.SMOKE, up, 8, -PI * 0.5, PI, 130.0, 0.9, 14.0, Color(0.03, 0.02, 0.03, 0.9))
 		"take":
 			lamp.kick(0.35)
 			sparks.spray(Sparks.EMBER, up, 10, 0.0, PI, 150.0, 0.4, 4.0, Art.GOLD)

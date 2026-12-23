@@ -23,6 +23,12 @@ const SMALL := 125.0
 const LARGE := 330.0
 const REVIVE := 35.0
 const RANGE := 350.0
+# where a throw lands. With a heavy blow after it, that fells a husk.
+const BURST_REACH := 96.0
+const BURST_WOUND := 5
+# the light of a flame that was thrown, and of one that was set down
+const LOW := 0.6
+const TALL := 1.15
 # the Open Palm's burst
 const PALM_REACH := 120.0
 const PALM_WOUND := 5
@@ -39,6 +45,10 @@ var burning := true
 var flare := 0.0
 # it lies in a bowl, out of the wind and the water
 var nest := false
+# how it lies: 1 set down with care, upright, out of the wind's way;  -1 thrown, on its side and with a smaller light
+var poise := 0
+# the daw that carries it off, or -1. It counts as lying all the while.
+var thief := -1
 var from := Vector2.ZERO
 var to := Vector2.ZERO
 var t := 0.0
@@ -57,7 +67,7 @@ var led := true
 
 
 func radius() -> float:
-	return lerpf(SMALL, LARGE, sqrt(fuel / FULL)) * (1.0 + 0.4 * flare) if burning else 0.0
+	return lerpf(SMALL, LARGE, sqrt(fuel / FULL)) * (1.0 + 0.4 * flare) * (LOW if poise < 0 else (TALL if poise > 0 else 1.0)) if burning else 0.0
 
 
 func in_hand(hero: Hero) -> bool:
@@ -75,7 +85,7 @@ func step(world: World, dt: float) -> void:
 	var hero := world.heroes[holder]
 	if burning and not world.mirror:
 		fuel -= BURN * dt * (2.4 if state == ORBIT else 1.0) * (1.0 + 1.2 * flare) * (0.5 if world.oiled else 1.0)
-		if state == LYING and not nest and world.dungeon.soil_at(pos) == Dungeon.WATER:
+		if state == LYING and not nest and thief < 0 and world.dungeon.soil_at(pos) == Dungeon.WATER:
 			fuel -= DROWN * dt
 		if fuel <= 0.0:
 			fuel = 0.0
@@ -90,7 +100,9 @@ func step(world: World, dt: float) -> void:
 			_fly(world)
 		LYING:
 			z = 22.0 if nest else 0.0
-			if not nest:
+			if thief >= 0:
+				_carried(world)
+			elif not nest:
 				_lie(world, dt)
 		ROLLING:
 			_roll(world, dt)
@@ -117,6 +129,28 @@ func step(world: World, dt: float) -> void:
 				pos += way.normalized() * speed
 
 
+# In a daw's claws. It falls as soon as the daw is gone or does something else.
+func _carried(world: World) -> void:
+	var daw := world.foe_by(thief)
+	if daw == null or daw.hp <= 0 or daw.state not in ["carry", "brood"]:
+		fall(world)
+		return
+	pos = daw.pos
+	z = Daw.HIGH * minf(1.0, daw.t * 4.0) if daw.state == "carry" else 6.0
+
+
+# Out of the claws of a daw, to the floor under it.
+func fall(world: World) -> void:
+	thief = -1
+	state = LYING
+	poise = 0
+	t = 0.0
+	z = 0.0
+	pos = world.dungeon.slide(pos, Vector2.ZERO, 6.0)
+	_find_dry(world)
+	world.emit("fall", pos)
+
+
 # Beside the body, and closer to it along a wall: inside a wall it would light nothing.
 func _carry(world: World, hero: Hero, dt: float) -> void:
 	var side := 1.0 if cos(hero.aim) > 0.0 else -1.0
@@ -134,6 +168,7 @@ func throw(world: World, hero: Hero, aim: Vector2, at := -1, burst := false) -> 
 		world.emit("bank", hero.pos, {"id": hero.id})
 	state = FLYING
 	nest = false
+	poise = 0
 	from = hero.pos
 	lock = at
 	ripe = burst
@@ -152,6 +187,8 @@ func throw(world: World, hero: Hero, aim: Vector2, at := -1, burst := false) -> 
 func recall(world: World, hero: Hero) -> void:
 	holder = hero.id
 	state = RETURNING
+	thief = -1
+	poise = 0
 	t = 0.0
 	burned.clear()
 	world.emit("recall", pos, {"id": hero.id})
@@ -162,6 +199,7 @@ func putt(world: World, hero: Hero, angle: float) -> void:
 	holder = hero.id
 	state = ROLLING
 	nest = false
+	poise = 0
 	t = 0.0
 	to = Vector2.from_angle(angle) * ROLL_SPEED
 	burned.clear()
@@ -194,7 +232,7 @@ func _roll(world: World, dt: float) -> void:
 func _lie(world: World, dt: float) -> void:
 	if world.mirror or not burning:
 		return
-	if Wind.blows(world):
+	if Wind.blows(world) and poise < 1:
 		pos = world.dungeon.slide(pos, Wind.way(world) * Wind.PUSH * dt, 8.0)
 		_scorch(world, 34.0, 5, 200.0, true)
 	if world.tick % 12 == 0:
@@ -217,6 +255,8 @@ func circle(world: World, hero: Hero) -> void:
 func take(world: World, hero: Hero, caught := false, bursts := false) -> void:
 	state = HELD
 	nest = false
+	poise = 0
+	thief = -1
 	holder = hero.id
 	t = 0.0
 	world.emit("take", hero.pos, {"id": hero.id, "caught": caught, "ripe": bursts})
@@ -236,6 +276,17 @@ func drop(world: World) -> void:
 		t = 0.0
 		pos = world.dungeon.slide(world.heroes[holder].pos, Vector2(14, 6), 6.0)
 		_find_dry(world)
+
+
+# Down at the feet, without a burst: upright, so that its light reaches further.
+func set_down(world: World, hero: Hero) -> void:
+	state = LYING
+	t = 0.0
+	poise = 1
+	holder = hero.id
+	pos = world.dungeon.slide(hero.pos, Vector2(hand * 0.8, 6), 6.0)
+	_find_dry(world)
+	world.emit("set", pos, {"id": hero.id})
 
 
 # A flame that slips from a falling hand does not have to drown.
@@ -320,7 +371,8 @@ func land(world: World) -> void:
 	if burning and world.dungeon.soil_at(pos) == Dungeon.WATER and not Tasks.nested(world, world.dungeon.room_at(pos)):
 		_drown(world)
 	elif burning:
-		world.burst(pos, 92.0, 4, 380.0, holder)
+		poise = -1
+		world.burst(pos, BURST_REACH, BURST_WOUND, 380.0, holder, true, true)
 		world.emit("land", pos, {"id": holder})
 	else:
 		world.emit("thud", pos, {"id": holder})

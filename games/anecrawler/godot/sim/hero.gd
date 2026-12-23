@@ -190,8 +190,8 @@ func _throw_or_take(world: World, pad: Pad, holding: bool) -> void:
 		var ripe := Bond.ripe(world, self)
 		_tell(world, "throw", pad.aim, lock, ripe)
 		flame.throw(world, self, pad.aim, lock, ripe)
-	elif flame.state == Flame.LYING:
-		if pos.distance_to(flame.pos) < GRAB:
+	elif flame.state == Flame.LYING and (flame.thief < 0 or relics.has(Relics.RETURN)):
+		if flame.thief < 0 and pos.distance_to(flame.pos) < GRAB:
 			want_throw = 0.0
 			_tell(world, "take")
 			flame.take(world, self)
@@ -218,7 +218,7 @@ func _use(world: World, holding: bool) -> void:
 	if gift >= 0:
 		want_use = 0.0
 		world.take_gift(gift, self)
-	elif world.flame.state == Flame.LYING and pos.distance_to(world.flame.pos) < GRAB:
+	elif world.flame.state == Flame.LYING and world.flame.thief < 0 and pos.distance_to(world.flame.pos) < GRAB:
 		want_use = 0.0
 		_tell(world, "take")
 		world.flame.take(world, self)
@@ -230,6 +230,10 @@ func _use(world: World, holding: bool) -> void:
 		want_use = 0.0
 		_tell(world, "circle")
 		world.flame.circle(world, self)
+	elif holding:
+		want_use = 0.0
+		_tell(world, "set")
+		world.flame.set_down(world, self)
 	elif world.flame.state == Flame.ORBIT and world.flame.holder == id:
 		want_use = 0.0
 		_tell(world, "take")
@@ -306,7 +310,7 @@ func _strike(world: World, now: Array) -> void:
 			hits += 1
 	var flame := world.flame
 	# only when it is really aimed at, and never out of a bowl it has to lie in
-	if relics.has(Relics.GOLF) and flame.state == Flame.LYING and flame.burning and pos.distance_to(flame.pos) < 78.0 \
+	if relics.has(Relics.GOLF) and flame.state == Flame.LYING and flame.thief < 0 and flame.burning and pos.distance_to(flame.pos) < 78.0 \
 			and not Tasks.nested(world, world.dungeon.room_at(flame.pos)) \
 			and (pos.distance_to(flame.pos) < 24.0 or absf(angle_difference(swing_dir, (flame.pos - pos).angle())) < 0.85):
 		_tell(world, "putt", pos + Vector2.from_angle(swing_dir) * 100.0)

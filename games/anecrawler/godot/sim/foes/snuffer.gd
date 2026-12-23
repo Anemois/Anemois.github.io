@@ -2,7 +2,9 @@ class_name Snuffer
 extends Foe
 # A cold moth. It wants the flame, not you, and drinks it while it sits on it.
 
-const DRINK := 5.5
+# from a hand, and from a flame that nobody holds
+const DRINK := 3.5
+const GULP := 8.0
 
 var fed := 0.0
 
@@ -34,8 +36,9 @@ func mind(world: World, dt: float) -> void:
 				world.emit("telegraph", pos, {"kind": kind})
 		"drink":
 			vel = (goal + Vector2.from_angle(world.tick * 0.07 + id) * 16.0 - pos) * 9.0
-			flame.hurt(world, DRINK * dt)
-			fed += DRINK * dt
+			var sip := (DRINK if flame.state in [Flame.HELD, Flame.ORBIT] else GULP) * dt
+			flame.hurt(world, sip)
+			fed += sip
 			if gap > 60.0 or not flame.burning:
 				go("chase")
 		"reel":

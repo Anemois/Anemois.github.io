@@ -119,7 +119,7 @@ func _call(world: World) -> void:
 	if world.foes.size() > 3 + world.crowd:
 		return
 	called += 1
-	Tasks.wave(world, world.dungeon.rooms[room], 1.0 + 0.6 * depth + 0.8 * (world.crowd - 1))
+	Tasks.rise(world, world.dungeon.rooms[room], Packs.foes(Packs.WATCH, 1.0 + 0.6 * depth + 0.8 * (world.crowd - 1)))
 	world.emit("call", pos)
 
 

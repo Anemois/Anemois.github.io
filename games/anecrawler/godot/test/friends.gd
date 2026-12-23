@@ -116,6 +116,7 @@ func all() -> void:
 	_blows()
 	_dashes()
 	_flame()
+	_thief()
 	_relics()
 	_passes()
 	_saves()
@@ -397,6 +398,54 @@ func _flame() -> void:
 
 
 # Seats two players this far apart in the first room, the flame with one of them, long enough for it to be ripe.
+# A guest sees the daw fly off with the flame, can strike it free, and can set the flame down.
+func _thief() -> void:
+	table(7, 1)
+	var host := seats[0]
+	var guest := seats[1]
+	var a := host.world
+	a.god = true
+	guest.world.god = true
+	var home := a.dungeon.rooms[0].center()
+	a.flame.take(a, a.heroes[1])
+	run(0.5)
+	guest.pad.buttons = Pad.USE
+	run(0.05)
+	check(guest.world.flame.state == Flame.LYING and guest.world.flame.poise == 1, "a guest's flame is not down at once")
+	guest.pad.buttons = 0
+	run(0.6)
+	check(a.flame.state == Flame.LYING and a.flame.poise == 1 and guest.world.flame.poise == 1 and guest.hears("set") == 1, "a guest can't set the flame down: %d, %d times" % [a.flame.state, guest.hears("set")])
+	guest.me().pos = home + Vector2(-150, 60)
+	host.me().pos = home + Vector2(-190, 60)
+	var daw := a.spawn("daw", home + Vector2(160, -60), 0)
+	daw.awake = true
+	daw.go("chase")
+	var worst := 0.0
+	var before := guest.world.flame.pos
+	var steps := 0
+	while steps < 60 * 8 and not (guest.world.flame.thief >= 0 and daw.state == "brood"):
+		steps += 1
+		run(1.0 / 60.0)
+		worst = maxf(worst, guest.world.flame.pos.distance_to(before))
+		before = guest.world.flame.pos
+	var seen := guest.world.foe_by(daw.id)
+	check(daw.state == "brood" and seen != null and guest.world.flame.pos.distance_to(seen.pos) < 8.0 and guest.hears("cry") == 1 and guest.hears("steal") == 1, "a guest does not see the theft: %s" % daw.state)
+	check(worst < 14.0, "the carried flame jumps by %.0f px on the guest's screen" % worst)
+	guest.me().pos = seen.pos + Vector2(-50, 0)
+	run(0.3)
+	guest.pad.buttons = Pad.THROW
+	run(0.1)
+	guest.pad.buttons = 0
+	run(0.4)
+	check(a.flame.thief == daw.id and guest.world.flame.thief == daw.id, "a guest takes the flame out of its claws by hand")
+	_face(guest, seen.pos)
+	guest.pad.buttons = Pad.STRIKE
+	run(0.05)
+	guest.pad.buttons = 0
+	run(0.7)
+	check(a.flame.thief < 0 and guest.world.flame.thief < 0 and a.flame.state == Flame.LYING and guest.world.flame.pos.distance_to(a.flame.pos) < 2.0, "a guest's blow does not free the flame")
+
+
 func _pair(gap: float, bearer: int) -> void:
 	table(7, 1)
 	var world := seats[0].world

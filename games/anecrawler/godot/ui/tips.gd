@@ -4,8 +4,9 @@ extends RefCounted
 
 const FOES := {
 	"shade": "In the dark it has no body.  Strike it in the light.",
-	"warden": "Light turns it to stone.  Break it in the dark.",
-	"snuffer": "It drinks the flame.  Swat it.",
+	"warden": "Light turns it to stone, and its bowl stays cold.  Break it in the dark.",
+	"snuffer": "It drinks the flame, twice as fast when nobody holds it.  Swat it.",
+	"daw": "A thief.  It flies off with a flame that lies loose.  Hold on to it, or strike the thief.",
 	"drinker": "It is thirsty.  Leave the flame lying, then strike its open heart.",
 	"dusk": "Two of them.  Dusk bleeds only in light, Glare only in the dark.",
 	"glare": "Two of them.  Dusk bleeds only in light, Glare only in the dark.",
@@ -57,6 +58,9 @@ func hear(e: Dictionary, world: World, my_id: int) -> void:
 		"throw":
 			if e.id == my_id:
 				learn("throw")
+		"set":
+			if e.id == my_id:
+				learn("set")
 		"dash":
 			if e.id == my_id and known.has("strike"):
 				learn("dash")
@@ -153,6 +157,8 @@ func _choose(world: World, hero: Hero) -> String:
 	var boss_near := world.boss != null and world.boss.awake
 	if flame.state == Flame.LYING and not boss_near and not known.has("take") and known.has("throw"):
 		return "Right click near the flame  take it back"
+	if fighting and not known.has("set") and known.has("take") and flame.in_hand(hero) and not hero.relics.has(Relics.ORBIT):
+		return "E  set the flame down:  it stands tall, and shades fall short in its light"
 	if fighting and not known.has("dash"):
 		return "Space  dash through a blow"
 	var room := world.dungeon.room_at(hero.pos)

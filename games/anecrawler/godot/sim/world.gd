@@ -161,12 +161,15 @@ func grow() -> void:
 		hero.dash_t = 0.0
 		hero.oath = true
 	flame.nest = false
+	flame.thief = -1
+	flame.poise = 0
 	flame.lock = -1
 	flame.state = Flame.HELD
 	flame.fuel = maxf(flame.fuel, 55.0)
 	flame.burning = true
 	flame.pos = heroes[flame.holder].pos
 	start.seen = true
+	Packs.deal(rng, dungeon.rooms, place, depth)
 	for room in dungeon.rooms:
 		_fill(room)
 	emit("floor", start.center(), {"depth": depth})
@@ -191,7 +194,7 @@ func _fill(room: Room) -> void:
 		_toughen_boss()
 		return
 	var step := 2.0 if room.kind == "side" else float(room.id)
-	room.budget = ([2.1, 2.9, 4.5][mini(depth, LAST_DEPTH) - 1] + 0.26 * step) * (1.0 + 0.5 * (crowd - 1))
+	room.budget = [2.4, 4.3, 6.3][mini(depth, LAST_DEPTH) - 1] + 0.3 * step
 	var share := 1.0
 	match room.task:
 		Tasks.VIGIL, Tasks.AMBUSH:
@@ -200,15 +203,17 @@ func _fill(room: Room) -> void:
 			share = 0.55
 	if room.kind == "side":
 		share = 1.25
-	var kinds := Place.draw(rng, place, room.budget * share)
-	# the first fight of a run is an easy one, for a party too
-	var first := room.id == 1 and depth == 1
 	if share > 0.0:
-		kinds.append_array(Bond.hunters(self, 0.4 if first else share))
-	if first:
-		kinds.assign(kinds.map(func(_kind: String) -> String: return "husk"))
-	for kind: String in kinds:
-		spawn(kind, _spot(room), room.id)
+		# the first fight of a run is an easy one, for a party too
+		people(room, share, 0.4 if room.id == 1 and depth == 1 else share)
+
+
+# Puts the group of a room in its place. share: this much of what the room is worth, and of what a party adds to it.
+func people(room: Room, share := 1.0, more := 1.0) -> void:
+	var kinds := Packs.foes(room.pack, Packs.worth(room.budget * share, depth, crowd, more), crowd)
+	var spots := Packs.stand(self, room, kinds)
+	for i in kinds.size():
+		spawn(kinds[i], spots[i], room.id)
 
 
 func _toughen_boss() -> void:
@@ -233,7 +238,7 @@ func some_tile(room: Room) -> Vector2:
 
 
 # A free place in a room, away from its entrance.
-func _spot(room: Room) -> Vector2:
+func spot(room: Room) -> Vector2:
 	var best := room.brazier + Vector2(0, 60)
 	for i in 40:
 		var tile := Vector2i(rng.randi_range(room.rect.position.x + 1, room.rect.end.x - 2),
@@ -271,6 +276,8 @@ static func make(kind: String) -> Foe:
 			foe = Warden.new()
 		"snuffer":
 			foe = Snuffer.new()
+		"daw":
+			foe = Daw.new()
 		"dusk", "glare":
 			foe = Twin.new(kind)
 		"bell":
@@ -372,8 +379,8 @@ func claw(foe: Foe, reach: float, half: float, damage: int) -> void:
 			hero.hurt(self, damage, way.normalized(), foe.kind)
 
 
-# Fire bursting outward: wounds and shoves every foe near.
-func burst(p: Vector2, reach: float, damage: int, shove: float, by: int, stuns := false) -> void:
+# Fire bursting outward: wounds and shoves every foe near. through: a shade is only smoke to it.
+func burst(p: Vector2, reach: float, damage: int, shove: float, by: int, stuns := false, through := false) -> void:
 	if heroes[by].relics.has(Relics.FEAST) and flame.fuel > 70.0:
 		reach *= 1.6
 		damage += 3
@@ -384,6 +391,9 @@ func burst(p: Vector2, reach: float, damage: int, shove: float, by: int, stuns :
 	by_fire = true
 	for foe in foes:
 		if foe.pos.distance_to(p) < reach + foe.radius and dungeon.clear_line(p, foe.pos):
+			if through and foe.kind == "shade":
+				emit("smoke", foe.pos, {"angle": p.angle_to_point(foe.pos)})
+				continue
 			foe.hurt(self, damage, p.direction_to(foe.pos), shove, by, stuns)
 	by_fire = false
 

@@ -286,7 +286,7 @@ func _left_alone() -> void:
 func _alone() -> void:
 	_two(0.0, 1)
 	_go(90)
-	check.call(Bond.target(world, a, a.pos + Vector2(60, 0)) == null and Bond.hunters(world).is_empty(), "alone, there is a friend")
+	check.call(Bond.target(world, a, a.pos + Vector2(60, 0)) == null and Packs.worth(3.0, 2, 1) == 3.0, "alone, there is a friend")
 	var from := a.pos
 	_fell(a)
 	_go(30, _pad(a.pos, Pad.THROW, Vector2.RIGHT))

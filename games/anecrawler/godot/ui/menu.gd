@@ -48,8 +48,9 @@ func open(next: String) -> void:
 	page = next
 	time = 0.0
 	copied = -9.0
-	# at the end of a shared run no key should send a guest off alone by accident
-	_pick = -1 if page == END and party.guest != null else 0
+	# nothing is chosen yet where a key still pressed would do harm: Enter after the letters of a code would go back
+	# again, and at the end of a shared run a guest would go off alone
+	_pick = -1 if page == WAIT or page == END and party.guest != null else 0
 	mouse_filter = Control.MOUSE_FILTER_IGNORE if page == NONE else Control.MOUSE_FILTER_STOP
 	queue_redraw()
 
@@ -82,9 +83,12 @@ func typed(event: InputEventKey) -> bool:
 		elif event.unicode > 32 and not event.ctrl_pressed and not event.meta_pressed:
 			_type(Address.code_in(char(event.unicode)))
 		return event.physical_keycode != KEY_ESCAPE
+	# whoever dies is still pressing the keys to run and dash: at the end only arrows, Enter and the mouse choose
+	if page == END and event.physical_keycode in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SPACE]:
+		return true
 	match event.physical_keycode:
 		KEY_UP, KEY_LEFT, KEY_W, KEY_A:
-			_pick = posmod(_pick - 1, maxi(1, _order.size()))
+			_pick = posmod(maxi(_pick, 0) - 1, maxi(1, _order.size()))
 			return true
 		KEY_DOWN, KEY_RIGHT, KEY_S, KEY_D:
 			_pick = posmod(_pick + 1, maxi(1, _order.size()))

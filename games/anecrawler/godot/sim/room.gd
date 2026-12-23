@@ -16,6 +16,8 @@ var kindle := 0.0
 var seen := false
 # offers relics when lit
 var gift := false
+# the group of enemies in it, see packs.gd
+var pack := ""
 # what a side room holds: relic, heart or oil
 var prize := ""
 # the heroes who have taken theirs

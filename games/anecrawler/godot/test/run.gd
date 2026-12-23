@@ -15,6 +15,7 @@ func _initialize() -> void:
 		quit(1 if failed else 0)
 		return
 	if OS.get_cmdline_user_args().has("rules"):
+		FightsTest.new(check).all()
 		RulesTest.new(check).all()
 		BondsTest.new(check).all()
 		quit(1 if failed else 0)
@@ -25,6 +26,7 @@ func _initialize() -> void:
 	_revive()
 	_relics()
 	_tips()
+	FightsTest.new(check).all()
 	RulesTest.new(check).all()
 	BondsTest.new(check).all()
 	for players in [1, 2]:
@@ -260,7 +262,8 @@ func _show() -> void:
 	var hud := Hud.new(stage)
 	root.add_child(stage)
 	root.add_child(hud)
-	for at: String in ["husk", "shade", "warden", "snuffer", "boss", "gift", "stairs", "4", "vigil", "candles", "ambush", "side", "pair", "bell", "fallen", "pass"]:
+	for at: String in ["husk", "shade", "warden", "snuffer", "boss", "gift", "stairs", "4", "vigil", "candles", "ambush", "side", "pair", "bell", "fallen", "pass",
+			"daw", "huddle", "guard", "ring", "thieves", "swarm", "eclipse", "bargain"]:
 		for level in [1, 3]:
 			var place := Place.ALL[(at.length() + level) % 4]
 			var world := World.new(40 + level, level, level, place, at if at in ["pair", "bell"] else "")

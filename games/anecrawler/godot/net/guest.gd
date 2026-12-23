@@ -338,6 +338,8 @@ func _place_flame(a: Dictionary, b: Dictionary, part: float) -> void:
 	flame.to = Vector2(row[10], row[11])
 	flame.flight = row[12] * 0.001
 	flame.lock = int(row[13])
+	flame.poise = int(row[14])
+	flame.thief = int(row[15])
 	flame.pos = (Vector2(row[2], row[3]) * 0.1).lerp(Vector2(b.l[2], b.l[3]) * 0.1, part)
 	flame.z = lerpf(row[4], b.l[4], part)
 	if state == Flame.FLYING and flame.lock == world.mine:
