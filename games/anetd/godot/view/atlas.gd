@@ -326,6 +326,11 @@ class Painter extends Node2D:
 			_ball(Vector2.ZERO, Vector2(15, 15), Look.ROSE)
 			_ball(Vector2.ZERO, Vector2(7, 7), Look.BRASS)
 			return
+		if path == 1 and level == 2:
+			# a flywheel that winds up
+			_ball(Vector2(-6, 0), Vector2(14, 14), Look.ROSE)
+			for i in 6:
+				draw_circle(Vector2(-6, 0) + Vector2.from_angle(TAU * i / 6.0) * 10.5, 2.0, Look.CREAM)
 		var stocks := 1 if path != 1 else level + 1
 		for i in stocks:
 			var turn := (i - (stocks - 1) / 2.0) * 0.36
@@ -343,11 +348,24 @@ class Painter extends Node2D:
 		for end: Vector2 in [bow[0], bow[20]]:
 			draw_circle(end, thick * 0.5 + 2.2, Look.INK)
 			draw_circle(end, thick * 0.5 + 0.9, Look.ROSE if path == 1 else Look.CREAM)
+		if path == 0 and level >= 2:
+			# a second, shorter bow behind the first
+			var second := PackedVector2Array()
+			for i in 21:
+				var a := lerpf(-1.0, 1.0, i / 20.0)
+				second.append(Vector2(-3.0 - 9.0 * a * a, a * wide * 0.72))
+			draw_polyline(second, Look.INK, 6.0)
+			draw_polyline(second, Look.STORM, 3.2)
 		if path == 0:
 			var tip := 34.0 + level
 			_shape([Vector2(tip, 0), Vector2(20, -4 - level), Vector2(24, 0), Vector2(20, 4 + level)], Color("eef3ff"))
 			if level == 3:
-				_shape([Vector2(-15, -3), Vector2(-28, -11), Vector2(-22, 0), Vector2(-28, 11), Vector2(-15, 3)], Look.ROSE)
+				# barbs, and a reel for the rope
+				for side: float in [-1.0, 1.0]:
+					_shape([Vector2(31, side * 3), Vector2(18, side * 13), Vector2(24, side * 3)], Look.ROSE, Look.INK, 1.2)
+				_ball(Vector2(-17, 0), Vector2(8, 11), Look.ROSE)
+				draw_line(Vector2(-19, -8), Vector2(-19, 8), Look.CREAM, 1.6)
+				draw_line(Vector2(-15, -8), Vector2(-15, 8), Look.CREAM, 1.6)
 		_ball(Vector2(-4, 0), Vector2(6, 6), Look.BRASS if path != 0 else Color("9fb0dd"))
 
 
@@ -372,6 +390,12 @@ class Painter extends Node2D:
 			var tall := (20.0 - i * 2.7) * big
 			_ball(Vector2(x, 0), Vector2(5.4 * big, tall), skin if i % 2 == 0 else skin.lightened(0.25))
 		_shape([Vector2(9, -7 * big), Vector2(22, -4), Vector2(29, -6.5 - level), Vector2(31, 0), Vector2(29, 6.5 + level), Vector2(22, 4), Vector2(9, 7 * big)], trim)
+		if path == 0 and level >= 2:
+			# frost creeps over the folds; at the end it blows to every side
+			for i in (3 if level == 2 else 7):
+				var way := Vector2.from_angle(PI + (i - (1.0 if level == 2 else 3.0)) * (0.75 if level == 2 else 0.62))
+				var root := Vector2(-6, 0) + way * 15.0 * big
+				_shape([root + way.orthogonal() * 3.6, root + way * 9.0, root - way.orthogonal() * 3.6], Color("effcff"), Look.INK, 1.1)
 		if path == 0:
 			for i in level + 1:
 				var y := (i - level / 2.0) * 9.0
@@ -381,6 +405,14 @@ class Painter extends Node2D:
 			for i in 40:
 				spiral.append(Vector2(-4, 0) + Vector2.from_angle(i * 0.09 * (3 + level)) * (1.5 + i * 0.24 * big))
 			draw_polyline(spiral, Color("ffe3f1"), 2.0)
+			if level >= 2:
+				# beads on a string: what it holds hangs together
+				draw_arc(Vector2(-6, 0), 17.0, PI * 0.55, PI * 1.45, 20, Look.CREAM, 1.6)
+				for i in 5:
+					_ball(Vector2(-6, 0) + Vector2.from_angle(PI * (0.55 + 0.225 * i)) * 17.0, Vector2(3.4, 3.4), Look.ROSE, Look.INK, 1.0)
+			if level == 3:
+				for side: float in [-1.0, 1.0]:
+					_shape([Vector2(27, side * 6), Vector2(12, side * 24), Vector2(17, side * 10)], trim, Look.INK, 1.2)
 
 
 	## Points right: a short fat barrel with a band per level.
@@ -403,10 +435,19 @@ class Painter extends Node2D:
 		draw_colored_polygon(_oval(Vector2(long + 0.6, 0), Vector2(3.2, wide + 0.5)), Look.INK)
 		if path == 1:
 			draw_colored_polygon(_oval(Vector2(long + 0.8, 0), Vector2(2.2, wide - 2)), Color("ffb347"))
+			for i in (level - 1) * 2 + 1 if level >= 2 else 0:
+				# flames at the mouth
+				var y := (i - (level - 1.0)) * (5.0 if level == 3 else 7.0)
+				_shape([Vector2(long + 1, y - 3.5), Vector2(long + 9 - absf(y) * 0.3, y), Vector2(long + 1, y + 3.5)], Look.ACCENT, Color("c4502c"), 1.1)
 		_ball(Vector2(-10, 0), Vector2(4.5, 4.5), trim)
-		if path == 0 and level == 3:
+		if path == 0 and level >= 2:
+			# fins, and at the end a battery of small rockets on its back
 			for side: float in [-1.0, 1.0]:
 				_shape([Vector2(-8, side * wide), Vector2(-20, side * (wide + 9)), Vector2(4, side * (wide + 2))], trim)
+		if path == 0 and level == 3:
+			for i in 3:
+				var y := (i - 1) * 8.0
+				_shape([Vector2(-6, y - 2.6), Vector2(11, y - 2.6), Vector2(16, y), Vector2(11, y + 2.6), Vector2(-6, y + 2.6)], Look.CREAM if i % 2 else Look.ACCENT, Look.INK, 1.1)
 
 
 	## Stands upright, never turns.
@@ -427,6 +468,11 @@ class Painter extends Node2D:
 				draw_line(root, tip, Look.STORM, 2.2)
 				draw_circle(tip, 3.0, Look.INK)
 				draw_circle(tip, 2.0, Color.WHITE)
+		if path == 0 and level >= 2:
+			# the coils that hold an arc
+			for side: float in [-1.0, 1.0]:
+				_box(Rect2(side * 17 - 3, y - 2, 6, 14), Look.BRASS)
+				_ball(Vector2(side * 17, y - 5), Vector2(4.6, 4.6) * (1.0 if level == 2 else 1.3), Look.STORM)
 		if path == 1:
 			for i in level:
 				for side: float in [-1.0, 1.0]:
@@ -437,6 +483,10 @@ class Painter extends Node2D:
 		draw_line(Vector2(0, y - 6), Vector2(0, y + 11), Color(frame.darkened(0.2), 0.85), 1.6)
 		_shape([Vector2(-17, y - 6), Vector2(0, y - 17), Vector2(17, y - 6)], Look.ROSE if path == 1 else Color("3f4a7c"))
 		_ball(Vector2(0, y - 17), Vector2(2.8, 2.8), Look.BRASS)
+		if path == 1 and level >= 2:
+			# one gem for each gift
+			for i in 3:
+				_ball(Vector2((i - 1) * 8.0, y - 7), Vector2(3.0, 3.0), [Look.ICE, Color("ff9a45"), Color("cfd6ee")][i], Look.INK, 1.0)
 		_box(Rect2(-11, y + 10, 22, 3.4), frame.lightened(0.15))
 
 

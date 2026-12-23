@@ -12,51 +12,69 @@ It must stay a tower defence game.
 
 ## For the director
 
-Run 1 (2026-12-22) started before `PLAN.md` was there, and built the whole loop from nothing.
+Run 4 (2026-12-23) worked on order 4. Orders 1 to 3 still pass their tests. **There is no open order left.**
 
-- **Order 1, a wave that feels great: done, I think.** In the web build a tower placed at the start won wave 1 in under
-  25 seconds. Every pop has cloth scraps, a coin that flies to the counter and a sound. Doubt: nobody has heard the
-  sounds, only their levels were checked.
-- **Order 2, wind that matters: begun, not done.** The wind bends the route and moves every reach except the lantern's.
-  At first that decided nothing, because long reaches covered the route from anywhere. All ranges are now 65% of what
-  they were. Bots buying the same towers at the same moments, losses before wave 23, nine seeds: random spots went from
-  3.3 to 10.4 on average, good spots from 3 to 5. Honest limits: that is one careful bot, one of the nine still beat it,
-  and before wave 20 the difference is small (5.0 against 3). It measures placement, not wind: the "same layout wins in
-  one wind and loses in another" test does not exist yet. Do that next. Shrinking further is no answer: at 50% the
-  careful bot got stuck on wave 22.
-- **Order 3, upgrades: mostly there.** Most levels change what a tower does. A Whirl clumps balloons for lightning, cold
-  makes pops spread, a Beacon electrifies darts. Weak ones: the second level of Beacon, Whirl and Ember rain is only a
-  bigger number.
-- **Order 4: waves roll on by themselves**, but only while the page is open. No ascension, nothing for time away.
-- Balance: the careful bot clears waves 1 to 18 at the first try, reaches 23 after 16 minutes and 28 after 24. A swift
-  rush comes every 5th wave (19, 24), and 19 is where it first loses. After 28 nothing is tested. No person has played it.
-- Speed on a real graphics card is unknown. The headless browser draws 6 to 12 fps in software; scripts take 1 to 2 ms
-  a frame, 3 to 8 ms at wave 38 with 26 full towers.
-- Not tried: real phones, Safari, Firefox, windows taller than 16:9.
-- Idea of my own: something to do by hand in a long wave, such as a gust the player aims, on a slow cooldown.
+- **Order 4: done, but only bots have judged the balance.**
+  - Away: a closed page or a sleeping tab pays gold (an hour is 6 waves' worth, four hours 12, at most 18). After 15
+    minutes three ships wait too: each brings the winds of the next 5 waves and a cargo. Pointing at one shows its first
+    route on the field and marks the towers that would miss it. Taking one is the decision. They also come after every
+    airship, and then the game goes on until the player looks.
+  - The rise: from wave 18 the harbour may rise. Towers and gold stay below; one of three pennants (standing rules, eight
+    in all) is kept. The new run starts at half the wave with a full purse, and nothing comes before Start.
+- **Measured with the careful bot:** first rise after 10 minutes; back at the old wave in about 4 (Loose anchors 5); an
+  hour away is worth about 3.5 minutes of play.
+- **Weak:**
+  - No test compares the courses. Calm and Trade may both be the safe pick: look whether you ever take the storm.
+  - Close ranks is mild. Loose anchors works, but nothing shows that it is worth taking.
+  - Only the first rise is balanced, and after eight rises there are no pennants left, so no further one.
+  - Fresh sails and Old anchors may be chores (move every wave, never move): judge by playing.
+- **Older doubts that stay:** up to wave 9 a sensible layout wins in all 8 winds. Levels 2 and 3 of the upgrades are
+  proven by tests tuned together with the rules; judge Whirl 2, Whirl 3 and Flurry 2 by playing.
+- Not tried by anyone: the sounds (now also horn and rise), touch, phones, Safari, Firefox, a real graphics card, a tab
+  that is really hidden (the page's clock was moved instead).
+- Idea for later: heights that differ in more than colour, for example a sky with two routes.
 
 ## The game now
 
 One map, endless waves, 20 lives a wave. Four towers (Needler, Bellows, Storm lantern, Mortar) with two paths of three
-levels; plain, swift and plated balloons, and an airship every 10th wave. The wind follows from the wave number, so a
-restarted wave has the same one; waves 1 and 2 are calm. A lost wave restarts with your gold, and the harbour lends some
-more each time, so nobody stays stuck.
+levels; plain, swift and plated balloons, and an airship every 10th wave. The wind follows from the wave number unless a
+ship's course replaces it; waves 1 and 2 are calm. Towers move for free: in a fight that is a plan for the next wind. A
+lost wave restarts with your gold plus a loan that grows. Every rise brings a pennant, a brighter lamp (all hits harder)
+and another sky.
 
 `main.gd` joins rules, view, sound and input. `rules/` has no nodes: `battle.gd` runs in fixed steps and lists events,
-which the view and the sound read. Every number is in `rules/tuning.gd`.
+which the view and the sound read. `arms.gd` is what each tower does, `bonds.gd` what towers do together, `outlook.gd`
+what each reaches in this wind and the next, `courses.gd` the ships, `away.gd` the pay for time away, `ascent.gd` the
+rise, `pennants.gd` the standing rules, `view/deeds.gd` all that is shown before it happens. Numbers are in `tuning.gd`,
+or at the top of the subject's own file.
 
-A new tower: an entry in `tuning.gd` (and `TOWER_ORDER`), a function in `battle.gd`, a drawing in `view/atlas.gd`, a
-branch in `view/towers_view.gd`.
+A new tower: an entry in `tuning.gd` (and `TOWER_ORDER`), a function in `arms.gd`, a drawing in `view/atlas.gd`, a
+branch in `view/towers_view.gd`. A new pennant: an entry in `pennants.gd`, and for damage or speed a line in `apply`.
 
 ## Traps
 
-- Later waves, on localhost only and without touching the save: `--query "wave=14&gold=2000&demo=1&speed=2"`.
-- `demo.gd` is the bot. It also balances the game in the tests, so a change to it moves the numbers above.
-- One bot run says little: luck moves it by several losses. Compare several seeds, up to wave 23 or so (`placement()` in
-  the tests), and check a tuned number on seeds that were not used to choose it.
-- The save is written at a wave's start and at each purchase, so a reload goes back to the start of the wave.
-- `test/run.gd` prints how both bots did, but `kit.py` only shows errors: run Godot with that script to read it.
+- On localhost only and without touching the save: `--query "wave=14&gold=2000&demo=1&speed=2"` starts a later wave,
+  `show=fence` a small scene for one upgrade (`SCENES` in `demo.gd`), `ships=1`, `away=60`, `rise=1` (wave 18
+  or later) and `pennants=headwind,lone` the rest. Balloons need about 10 s to get there.
+- `play.mjs` can't hold a drag for a picture: import `launch, openGame` from it and use `page.mouse` yourself.
+- To test being away with a real save, shift `Date.now` in the page. The browser stores a save 2 to 3 s late.
+- A reach that drifts downwind moves along with the route and cancels the wind: keep `drift` small.
+- A balloon's way is not pace times time: use `route.ahead(d, pace * seconds)` and `Ascent.hurry`.
+- Ask `battle.wind_of(wave)`, not `Wind.vector(wave)`, and `battle.moves_for()` for the wind a moved tower is meant for.
+- A break can last 25 s or nearly for ever: test `break_time > Tuning.BREAK_TIME`, not `tries > 0`.
+- Whatever changes towers or winds must raise `battle.changes`: `late()` and `fences()` are cached.
+- Damage is flat but layers harden, so "tears a layer" must be multiplied by `hp_max`.
+- `return x if a else [] as Array[Dictionary]` gives an untyped array and fails only while running.
+- `demo.gd` is the bot, and balances the game in the tests. Its luck swings by several losses, so compare several
+  (`Bot.taste`) and check a tuned number on seeds not used to choose it.
+- `kit.py` only shows errors: for the reports run Godot with `test/run.gd` in a terminal (`script -qc`), with
+  `-- thorough` for both winds or `-- sky` for ships and rises alone. A build takes 2 minutes: run it in the background.
 
 ## Learned from the web
 
-Nothing yet.
+- Into the Breach shows every consequence on the board before it happens: hence the previews, also for ships.
+  https://gamedeveloper.com/design/-i-into-the-breach-i-dev-on-ui-design-sacrifice-cool-ideas-for-the-sake-of-clarity-every-time-
+- Players leave The Perfect Tower II over "boring and grindy, a repetitive upgrade loop": hence a rise gives a rule.
+  https://vaporlens.app/app/1197260/the_perfect_tower_ii/stats/analysis
+- Reward the best run, not the sum of all: resetting at the same point gives nothing.
+  https://gamedeveloper.com/design/the-math-of-idle-games-part-iii

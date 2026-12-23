@@ -17,60 +17,198 @@ var phase := Phase.WAIT
 ## Times this wave was lost.
 var tries := 0
 var break_left := 0.0
+var break_time := Tuning.BREAK_TIME
 var wind := Vector2.ZERO
 var wind_from := Vector2.ZERO
 var route := Route.new()
+var outlook := Outlook.new()
+## Winds that differ from the usual ones, by wave number: the course of a ship, or a test.
+var forecast := {}
+## What a won wave has paid lately, smoothed. 0: not known yet.
+var income := 0.0
+## Any number, different for every player: it decides what the ships and the rises offer.
+var luck := 0
+## When the player was last here, as the clock of the computer tells it.
+var seen := 0
+## The ships waiting at the pier: none or three, see Courses.
+var ships: Array[Dictionary] = []
+## The course taken last: {course, cargo, first, last} with the waves it blows in, or empty.
+var course := {}
+var free_levels := 0
+var free_towers := 0
+## Standing rules, how often the harbour rose, and the wave it last rose from, see Pennants and Ascent.
+var pennants: Array[String] = []
+var height := 0
+var summit := 0
+## A new sky: no balloon comes before the player says so.
+var resting := false
 var towers: Array[Tower] = []
+## Counts up whenever towers, their plans or the winds change, so that others know when to look again.
+var changes := 0
 var balloons: Array[Balloon] = []
 var darts: Array[Dart] = []
-## Whirls on the route: {d, radius, left, tear, held}
+## Whirls on the route (made in Arms, like the next three).
 var whirls: Array[Dictionary] = []
-## Firework shells on their way: {from, to, left, flight, damage, blast, breaks, pieces, ember, ember_time}
+var next_whirl := 0
+## Firework shells on their way.
 var shells: Array[Dictionary] = []
-## Embers hanging over the route: {pos, radius, left, damage, tick}
+## Fireworks that still have bursts to come: where, and how many went off.
+var fuses: Array[Dictionary] = []
+## Embers hanging over the route, or riding along.
 var embers: Array[Dictionary] = []
 var events: Array[Array] = []
 var time := 0.0
+## True while a whirl shares a wound, so that a shared wound is not shared again.
+var echoing := false
 
+var _late: Array[Array] = [[], []]
+var _late_at := -1
+var _fences: Array[Dictionary] = []
+var _fences_at := -1
 var _spawns: Array = []
 var _spawn_at := 0
 var _fight_time := 0.0
+## What got through in this wave: lives lost by kind.
+var _leaked := {}
 var _next_id := 0
 ## Parts of a gold piece not paid out yet.
 var _purse := 0.0
+## What this wave has paid so far, and what the course and the lamp make of a pop and of a hit.
+var _earned := 0.0
+var _pay := 1.0
+var _lamp := 1.0
+## Last light: where the last part of the route begins.
+var _last_light := false
+var _last_from := 0.0
 var _grid: Array[Array] = []
 var _used_cells: Array[int] = []
-## Bursts of brittle balloons, handled one step later so that they can set each other off.
-var _cracks: Array[Array] = []
+## Bursts of brittle balloons. Each waits a moment, so that one sees the frost run from balloon to balloon.
+var _cracks: Array[Dictionary] = []
+## How many bursts led to the hit that is being dealt.
+var _depth := 0
+var _ticks := 0
 var _random := RandomNumberGenerator.new()
 
 
 func _init() -> void:
 	for i in GRID_W * GRID_H:
 		_grid.append([])
+	luck = randi() % 1000000
+
+
+func flies(pennant: String) -> bool:
+	return pennant in pennants
+
+
+func most_lives() -> int:
+	return Tuning.LIVES + (Courses.MORE_LIVES if Courses.now(self).get("cargo") == "lives" else 0)
+
+
+## What a won wave pays: lately, or as far as one can tell.
+func usual() -> float:
+	return income if income > 0.0 else Away.worth(wave)
+
+
+func _earn(amount: int) -> void:
+	gold += amount
+	_earned += amount
+
+
+## Which wind a moved tower is moved for: 0 this one, 1 the next.
+func moves_for() -> int:
+	return 1 if phase == Phase.FIGHT and not flies("loose") else 0
 
 
 # ---------------------------------------------------------------- the loop
+
+## The towers that hardly touch the route in this wave's wind (0) or, with their plans, in the next (1).
+func late(which: int) -> Array:
+	if _late_at != changes:
+		_late_at = changes
+		_late = [outlook.missing(0, towers), outlook.missing(1, towers)]
+	return _late[which]
+
+
+## The arcs between lanterns, with the places where they cross the route.
+func fences() -> Array[Dictionary]:
+	if _fences_at != changes:
+		_fences_at = changes
+		_fences = Bonds.fences(self)
+	return _fences
+
+
+func wind_of(number: int) -> Vector2:
+	return forecast.get(number, Wind.vector(number))
+
 
 ## Goes to a wave: the short breath before it, while the wind turns.
 func enter_wave(number: int) -> void:
 	wave = maxi(1, number)
 	best = maxi(best, wave)
-	lives = Tuning.LIVES
+	lives = most_lives()
+	_earned = 0.0
+	_pay = Courses.LIST[course.course].get("pay", 1.0) if Courses.now(self) else 1.0
+	_lamp = Ascent.lamp(summit)
 	balloons.clear()
 	whirls.clear()
 	shells.clear()
+	fuses.clear()
 	embers.clear()
 	_cracks.clear()
 	_spawns = Waves.make(wave)
+	if wave < summit:
+		for spawn: Array in _spawns:
+			spawn[0] *= Ascent.KNOWN_SPAN
 	_spawn_at = 0
+	_leaked.clear()
 	wind_from = wind
-	break_left = Tuning.BREAK_TIME
+	break_time = Tuning.REST if resting else Tuning.LOST_TIME if tries > 0 else Tuning.BREAK_TIME
+	break_left = break_time
 	phase = Phase.WAIT if towers.is_empty() else Phase.BREAK
-	if phase == Phase.WAIT:
-		wind = Wind.vector(wave)
-		route.build(wind)
+	_look_out()
+	Pennants.apply(self)
 	events.append(["wave", wave])
+
+
+## The winds ahead are known anew.
+func _look_out() -> void:
+	if phase == Phase.WAIT:
+		wind = wind_of(wave)
+	_build_route()
+	outlook.headwind = flies("headwind")
+	outlook.summit = summit
+	outlook.turn_to(wind_of(wave), wind_of(wave + 1))
+	changes += 1
+
+
+func _build_route() -> void:
+	route.headwind = flies("headwind")
+	route.build(wind)
+
+
+## A course was taken. Before a wave its first wind comes at once, with time to move the towers.
+func change_wind() -> void:
+	if phase == Phase.BREAK:
+		wind_from = wind
+		break_time = Tuning.REST if resting else Tuning.SHIP_TIME
+		break_left = break_time
+		lives = most_lives()
+		_pay = Courses.LIST[course.course].get("pay", 1.0)
+	_look_out()
+
+
+## A new sky: nothing stands there yet, and nothing comes before the player is ready.
+func begin_again(number: int, purse: int) -> void:
+	towers.clear()
+	darts.clear()
+	forecast.clear()
+	course = {}
+	tries = 0
+	income = 0.0
+	gold = purse
+	_purse = 0.0
+	resting = true
+	enter_wave(number)
 
 
 func step() -> void:
@@ -78,16 +216,17 @@ func step() -> void:
 	time += dt
 	if phase == Phase.WAIT:
 		return
+	_sail_towers(dt)
 	if phase == Phase.BREAK:
 		break_left -= dt
-		var turned := smoothstep(0.0, 0.8, 1.0 - break_left / Tuning.BREAK_TIME)
-		var now := wind_from.lerp(Wind.vector(wave), turned)
+		var turned := smoothstep(0.0, 0.8 * Tuning.BREAK_TIME, break_time - break_left)
+		var now := wind_from.lerp(wind_of(wave), turned)
 		if now != wind:
 			wind = now
-			route.build(wind)
+			_build_route()
 		for tower in towers:
 			tower.wait = maxf(0.0, tower.wait - dt)
-		_move_darts(dt)
+		Arms.move_darts(self, dt)
 		if break_left <= 0.0:
 			_start_fight()
 		return
@@ -96,33 +235,61 @@ func step() -> void:
 	while _spawn_at < _spawns.size() and _spawns[_spawn_at][0] <= _fight_time:
 		_spawn(_spawns[_spawn_at][1], _spawns[_spawn_at][2], 0.0)
 		_spawn_at += 1
-	_move_whirls(dt)
+	_ticks += 1
+	Arms.move_whirls(self, dt)
 	_move_balloons(dt)
 	if phase != Phase.FIGHT:
 		return
 	_fill_grid()
 	for tower in towers:
-		tower.wait -= dt * (1.0 + tower.haste)
-		if tower.wait <= 0.0:
-			_use(tower)
-	_move_darts(dt)
-	_move_shells(dt)
-	_burst_cracks()
+		var quick := 1.0 + tower.haste + tower.zeal
+		if tower.kind == "needler" and tower.stats.spin > 0.0:
+			var busy: bool = time - tower.busy < 0.3 + float(tower.stats.cooldown)
+			tower.heat = move_toward(tower.heat, minf(1.0, tower.crowd / Tuning.SPIN_CROWD) if busy else 0.0, dt / Tuning.SPIN_UP)
+			quick *= 1.0 + tower.heat * float(tower.stats.spin)
+		tower.wait -= dt * quick
+		if tower.sail >= 1.0:
+			if tower.wait <= 0.0:
+				Arms.use(self, tower)
+			if _ticks % 6 == 0 and tower.kind == "lantern" and tower.stats.beam > 0.0:
+				Arms.sweep(self, tower)
+	Arms.cross_fences(self, dt)
+	Arms.fly(self, dt)
+	if _ticks % 30 == 0:
+		_smoulder()
+	_burst_cracks(dt)
 	_sweep()
 	if balloons.is_empty() and _spawn_at >= _spawns.size():
 		var bonus := Tuning.clear_bonus(wave)
-		gold += bonus
+		_earn(bonus)
+		income = lerpf(income, _earned, 0.35) if income > 0.0 else _earned
 		tries = 0
+		for tower in towers:
+			tower.still += 1
 		events.append(["clear", wave, bonus])
 		enter_wave(wave + 1)
+		_turn_fleet()
+		# whoever stays and plays meets the ships too
+		if wave % 10 == 1:
+			Courses.arrive(self)
+
+
+## Ends the breath before a wave.
+func hurry_up() -> void:
+	if phase == Phase.BREAK:
+		break_left = minf(break_left, 0.05)
 
 
 func _start_fight() -> void:
 	phase = Phase.FIGHT
-	wind = Wind.vector(wave)
-	route.build(wind)
+	resting = false
+	wind = wind_of(wave)
+	_build_route()
+	changes += 1
 	_random.seed = wave
 	_fight_time = 0.0
+	_last_light = flies("last")
+	_last_from = route.length * Pennants.LAST_PART
 	events.append(["start", wave])
 
 
@@ -139,8 +306,9 @@ func _spawn(kind: String, layers: int, d: float) -> Balloon:
 	b.lane = 0.0 if kind == "airship" else _random.randf_range(-13.0, 13.0)
 	b.phase = _random.randf() * TAU
 	b.d = d
+	b.was = d
 	b.pos = route.at(d, b.lane)
-	b.haste = minf(1.0 + Tuning.FASTER * wave, Tuning.FASTEST)
+	b.haste = Ascent.hurry(wave, summit)
 	b.refresh_pace()
 	balloons.append(b)
 	return b
@@ -149,10 +317,13 @@ func _spawn(kind: String, layers: int, d: float) -> Balloon:
 func _move_balloons(dt: float) -> void:
 	var points := route.points
 	var normals := route.normals
+	var flow := route.flow
 	var last := points.size() - 2
 	var goal := route.length - 6.0
 	for b in balloons:
 		var pace := b.pace
+		if b.lit > 0.0:
+			b.lit -= dt
 		if b.chill > 0.0:
 			b.chill -= dt
 			pace *= b.slow
@@ -162,6 +333,8 @@ func _move_balloons(dt: float) -> void:
 		if b.held:
 			pace = 0.0
 			b.held = false
+		else:
+			b.bound = 0
 		if b.push > 1.0:
 			b.d = maxf(0.0, b.d - b.push * dt)
 			b.push *= 1.0 - 5.0 * dt
@@ -170,7 +343,7 @@ func _move_balloons(dt: float) -> void:
 			b.tired -= dt * 0.22
 		if b.squash > 0.0:
 			b.squash -= dt * 5.0
-		b.d += pace * dt
+		b.d += pace * flow[mini(int(b.d / Route.GAP), last)] * dt
 		var spot := b.d / Route.GAP
 		var i := mini(int(spot), last)
 		b.pos = points[i].lerp(points[i + 1], minf(spot - i, 1.0)) + normals[i] * b.lane
@@ -185,10 +358,12 @@ func _leak(b: Balloon) -> void:
 	var cost: int = b.layers + int(Tuning.KINDS[b.kind].leak)
 	lives = maxi(0, lives - cost)
 	b.layers = 0
+	_leaked[b.kind] = int(_leaked.get(b.kind, 0)) + cost
 	events.append(["leak", b.pos, cost])
 
 
 ## The harbour goes dark: the same wave again, with everything the player has.
+## The event also says why: how many towers hardly touched the route, and which kind did the most harm.
 func _lose() -> void:
 	tries += 1
 	var lent := Tuning.comfort(wave, tries)
@@ -197,7 +372,11 @@ func _lose() -> void:
 	for b in balloons:
 		if b.layers > 0:
 			last.append([b.pos, b.layers, b.kind])
-	events.append(["lost", wave, lent, last])
+	var worst := "plain"
+	for kind: String in _leaked:
+		if _leaked[kind] > _leaked.get(worst, 0):
+			worst = kind
+	events.append(["lost", wave, lent, last, late(0).size(), worst])
 	darts.clear()
 	enter_wave(wave)
 
@@ -243,274 +422,34 @@ func near(spot: Vector2, radius: float) -> Array[Balloon]:
 
 
 func in_reach(tower: Tower) -> Array[Balloon]:
-	var found := near(tower.reach_center(wind), tower.stats.range)
+	var found := near(tower.reach_center(wind), tower.stats.range) if not tower.stats.get("far", false) \
+		else balloons.filter(func(b: Balloon) -> bool: return b.layers > 0 and Tuning.FIELD.x > b.pos.x and b.pos.x > 6.0)
 	found.sort_custom(func(a: Balloon, b: Balloon) -> bool: return a.d > b.d)
 	return found
 
 
-# ---------------------------------------------------------------- towers
-
-func _use(tower: Tower) -> void:
-	var targets := in_reach(tower)
-	if targets.is_empty():
-		# look again soon, not every step
-		tower.wait = 0.08
-		return
-	tower.wait = tower.stats.cooldown
-	tower.kick = 1.0
-	match tower.kind:
-		"needler":
-			_shoot(tower, targets)
-		"bellows":
-			if tower.stats.whirl > 0.0:
-				_throw_whirl(tower, targets)
-			else:
-				_puff(tower, targets)
-		"mortar":
-			_lob(tower, targets)
-		"lantern":
-			for i in mini(int(tower.stats.bolts), targets.size()):
-				_strike(tower, targets[i * (targets.size() / 2)])
-
-
-## The direction in which a dart, carried by the wind, meets this balloon.
-func lead(tower: Tower, b: Balloon) -> Vector2:
-	var speed: float = tower.stats.speed
-	var carried := drift_speed(tower)
-	var pace := b.pace * (b.slow if b.chill > 0.0 else 1.0)
-	var flight := tower.pos.distance_to(b.pos) / speed
-	var way := b.pos - tower.pos
-	for i in 2:
-		way = route.at(b.d + pace * flight, b.lane) - carried * flight - tower.pos
-		flight = way.length() / speed
-	return way.normalized()
-
-
-## Pixels per second the wind moves this tower's shots.
-func drift_speed(tower: Tower) -> Vector2:
-	return wind * float(tower.stats.drift) * float(tower.stats.speed) / float(tower.stats.range)
-
-
-func _shoot(tower: Tower, targets: Array[Balloon]) -> void:
-	var stats := tower.stats
-	var way := lead(tower, targets[0])
-	if int(stats.pierce) > 2 and targets.size() > 1:
-		# of the first few balloons, aim at the one with the most others behind or before it
-		var most := -1
-		for i in mini(5, targets.size()):
-			var tried := way if i == 0 else lead(tower, targets[i])
-			var count := 0
-			for b in targets:
-				var to := b.pos - tower.pos
-				if absf(to.cross(tried)) < 20.0 and to.dot(tried) > 0.0:
-					count += 1
-			if count > most:
-				most = count
-				way = tried
-	tower.aim = way.angle()
-	var amount: int = stats.darts
-	for i in amount:
-		var turn := 0.0
-		if amount > 1:
-			# a full circle would put the last dart on the first one
-			var parts := float(amount) if stats.fan > 6.0 else amount - 1.0
-			turn = float(stats.fan) * (i / parts - (0.0 if stats.fan > 6.0 else 0.5))
-		var dart := Dart.new()
-		dart.pos = tower.pos
-		dart.velocity = way.rotated(turn) * float(stats.speed) + drift_speed(tower)
-		dart.angle = dart.velocity.angle()
-		dart.left = float(stats.range) / float(stats.speed)
-		dart.damage = stats.damage + tower.lift
-		dart.pierce = stats.pierce
-		dart.breaks = stats.breaks
-		dart.drag = stats.drag
-		dart.spark = tower.spark
-		darts.append(dart)
-	events.append(["fire", tower])
-
-
-func _puff(tower: Tower, targets: Array[Balloon]) -> void:
-	var stats := tower.stats
-	var center := tower.reach_center(wind)
-	tower.aim = (targets[0].pos - tower.pos).angle()
-	var way := Vector2.from_angle(tower.aim)
-	for b in targets:
-		if stats.cone < PI and absf(way.angle_to(b.pos - tower.pos)) > float(stats.cone) \
-				and b.pos.distance_to(tower.pos) > 34.0:
-			continue
-		var near_part := 1.0 - 0.4 * b.pos.distance_to(center) / float(stats.range)
-		b.push = maxf(b.push, float(stats.push) * 5.0 * near_part / (b.weight * (1.0 + maxf(0.0, b.tired))))
-		b.tired = maxf(0.0, b.tired) + 0.55
-		if stats.chill > 0.0:
-			b.chill = stats.chill
-			b.slow = stats.slow if b.kind != "airship" else 0.8
-			b.crack = stats.crack
-			b.crack_count = stats.crack_count
-			if b.kind != "airship" and b.tired < 2.5:
-				b.frozen = maxf(b.frozen, stats.freeze)
-	events.append(["puff", tower])
-
-
-func _throw_whirl(tower: Tower, targets: Array[Balloon]) -> void:
-	# in the thick of them, not on the first
-	var middle := targets[targets.size() / 2]
-	tower.aim = (middle.pos - tower.pos).angle()
-	whirls.append({
-		"d": middle.d, "radius": float(tower.stats.whirl), "left": float(tower.stats.whirl_time),
-		"tear": float(tower.stats.tear) + (tower.lift if tower.stats.tear > 0.0 else 0.0),
-	})
-	events.append(["whirl", tower, middle.pos, tower.stats.whirl, tower.stats.whirl_time])
-
-
-func _move_whirls(dt: float) -> void:
-	for whirl in whirls:
-		whirl.left -= dt
-		var at: float = whirl.d
-		var radius: float = whirl.radius
-		var over: bool = whirl.left <= 0.0
-		for b in balloons:
-			if absf(b.d - at) > radius or b.kind == "airship" or b.tired > 3.0:
-				continue
-			b.d = move_toward(b.d, at, 130.0 * dt)
-			b.held = true
-			b.tired = maxf(0.0, b.tired) + dt * 0.8
-			if over and whirl.tear > 0.0:
-				hurt(b, whirl.tear, true)
-	whirls = whirls.filter(func(whirl: Dictionary) -> bool: return whirl.left > 0.0)
-
-
-## Lightning: hits a balloon, then the nearest one it has not hit, and so on.
-func _strike(tower: Tower, first: Balloon) -> void:
-	var stats := tower.stats
-	tower.aim = (first.pos - tower.pos).angle()
-	var line := PackedVector2Array([tower.pos + Vector2(0, -26)])
-	_jump(first, line, stats.jumps, stats.jump, stats.damage + tower.lift, stats.cold_bonus)
-	events.append(["bolt", line, tower])
-
-
-func _jump(first: Balloon, line: PackedVector2Array, jumps: int, reach: float, damage: float, cold: float) -> void:
-	var seen: Array[int] = []
-	var b := first
-	for i in jumps:
-		line.append(b.pos)
-		seen.append(b.id)
-		var spot := b.pos
-		hurt(b, damage * (cold if b.chill > 0.0 else 1.0), false)
-		var next: Balloon = null
-		var closest := INF
-		for other in near(spot, reach):
-			var away := other.pos.distance_squared_to(spot)
-			if away < closest and not other.id in seen:
-				closest = away
-				next = other
-		if next == null:
-			return
-		b = next
-
-
-func _move_darts(dt: float) -> void:
-	if darts.is_empty():
-		return
-	var gone := false
-	for dart in darts:
-		dart.pos += dart.velocity * dt
-		dart.left -= dt
-		if phase == Phase.FIGHT:
-			for b in near(dart.pos, Tuning.HIT_RADIUS if balloons.size() < 1 or balloons[0].kind != "airship" else 44.0):
-				if b.id in dart.seen:
-					continue
-				if b.kind != "airship" and b.pos.distance_squared_to(dart.pos) > Tuning.HIT_RADIUS * Tuning.HIT_RADIUS:
-					continue
-				dart.seen.append(b.id)
-				var spot := b.pos
-				if dart.drag > 0.0:
-					b.push = maxf(b.push, dart.drag * 5.0 / b.weight)
-				hurt(b, dart.damage, dart.breaks)
-				if dart.spark > 0:
-					# the spark leaps on to others close by, once per dart
-					for other in near(spot, 80.0):
-						if other.id not in dart.seen:
-							var line := PackedVector2Array([spot])
-							_jump(other, line, dart.spark, 80.0, 1.0, 1.0)
-							events.append(["spark", line])
-							dart.spark = 0
-							break
-				dart.pierce -= 1
-				if dart.pierce <= 0:
-					dart.left = 0.0
-					break
-		if dart.left <= 0.0:
-			gone = true
-	if gone:
-		darts = darts.filter(func(dart: Dart) -> bool: return dart.left > 0.0)
-
-
-## A shell for the thickest group, where that will be when it comes down.
-func _lob(tower: Tower, targets: Array[Balloon]) -> void:
-	var stats := tower.stats
-	var best_target := targets[0]
-	var most := -1
-	for i in mini(6, targets.size()):
-		var tried := targets[i * targets.size() / mini(6, targets.size())]
-		var count := near(tried.pos, stats.blast).size()
-		if count > most:
-			most = count
-			best_target = tried
-	var pace := best_target.pace * (best_target.slow if best_target.chill > 0.0 else 1.0)
-	var center := tower.reach_center(wind)
-	var to := route.at(best_target.d + pace * float(stats.flight))
-	to = center + (to - center).limit_length(stats.range)
-	tower.aim = (to - tower.pos).angle()
-	shells.append({
-		"from": tower.pos, "to": to, "left": stats.flight, "flight": stats.flight, "damage": stats.damage + tower.lift,
-		"blast": stats.blast, "breaks": stats.breaks, "pieces": stats.pieces, "ember": stats.ember, "ember_time": stats.ember_time,
-	})
-	events.append(["lob", tower])
-
-
-func _move_shells(dt: float) -> void:
-	for i in range(shells.size() - 1, -1, -1):
-		var shell := shells[i]
-		shell.left -= dt
-		if shell.left > 0.0:
-			continue
-		shells.remove_at(i)
-		events.append(["blast", shell.to, shell.blast])
-		for b in near(shell.to, float(shell.blast) + 8.0):
-			hurt(b, shell.damage, shell.breaks)
-		if shell.ember > 0.0:
-			embers.append({"pos": shell.to, "radius": shell.ember, "left": shell.ember_time, "damage": shell.damage, "tick": 0.6})
-		for k in int(shell.pieces):
-			var way := Vector2.from_angle(TAU * k / float(shell.pieces) + 0.5) * float(shell.blast) * 1.15
-			shells.append({
-				"from": shell.to, "to": shell.to + way, "left": 0.4 + 0.05 * k, "flight": 0.4 + 0.05 * k, "damage": shell.damage,
-				"blast": float(shell.blast) * 0.7, "breaks": shell.breaks, "pieces": 0, "ember": 0.0, "ember_time": 0.0,
-			})
-	for ember in embers:
-		ember.left -= dt
-		ember.tick -= dt
-		if ember.tick <= 0.0:
-			ember.tick = 0.6
-			for b in near(ember.pos, ember.radius):
-				hurt(b, ember.damage, false)
-	if not embers.is_empty():
-		embers = embers.filter(func(ember: Dictionary) -> bool: return ember.left > 0.0)
-
-
 # ---------------------------------------------------------------- damage
 
-func hurt(b: Balloon, damage: float, breaks: bool) -> void:
+## gifts: what a Beacon adds to this hit, see Bonds.
+func hurt(b: Balloon, damage: float, breaks: bool, gifts := 0) -> void:
 	if b.layers <= 0:
 		return
 	b.squash = 1.0
+	if not echoing:
+		damage *= _lamp
+	if gifts > 0:
+		touch(b, gifts)
+		breaks = breaks or gifts & Bonds.BREAK
+	if b.lit > 0.0:
+		damage *= Tuning.LIT_MORE
+	if b.bound > 0 and not echoing:
+		Arms.wound(self, b, damage, breaks)
 	if b.armour > 0.0:
 		b.armour = 0.0 if breaks else b.armour - damage * Tuning.CHIP
 		if b.armour > 0.0:
 			events.append(["chip", b.pos])
 			return
-		b.armour = 0.0
-		gold += 2
-		events.append(["break", b.pos])
+		_lose_armour(b)
 		if not breaks:
 			return
 	b.hp -= damage
@@ -520,36 +459,79 @@ func hurt(b: Balloon, damage: float, breaks: bool) -> void:
 		return
 	while b.hp <= 0.0 and b.layers > 0:
 		events.append(["pop", b.pos, b.layers, b.kind])
-		_purse += Tuning.layer_gold(wave)
-		gold += int(_purse)
+		_purse += Tuning.layer_gold(wave) * _pay * (Pennants.LAST_PAY if _last_light and b.d > _last_from else 1.0)
+		_earn(int(_purse))
 		_purse -= int(_purse)
-		if b.chill > 0.0 and b.crack_count > 0:
-			_cracks.append([b.pos, b.crack, b.crack_count, b.id])
+		if b.chill > 0.0 and b.crack_count > 0 and _depth < Tuning.FROST_CHAIN:
+			_cracks.append({
+				"pos": b.pos, "radius": b.crack, "count": b.crack_count, "from": b.id, "depth": _depth + 1,
+				"left": Tuning.FROST_BEAT, "chill": b.chill if b.catching else 0.0, "slow": b.slow,
+			})
+		if not embers.is_empty():
+			Arms.feed(self, b.pos)
 		b.layers -= 1
 		b.hp += b.hp_max
 	if b.layers > 0:
 		b.refresh_pace()
 
 
-func _burst_cracks() -> void:
+func _lose_armour(b: Balloon) -> void:
+	b.armour = 0.0
+	_earn(2)
+	events.append(["break", b.pos])
+
+
+## The shared gifts of a Beacon's light, on their own: also for a puff, which does no damage.
+func touch(b: Balloon, gifts: int) -> void:
+	if gifts & Bonds.CHILL and b.chill < Tuning.GIFT_CHILL:
+		b.cool(Tuning.GIFT_CHILL, minf(b.slow, Tuning.GIFT_SLOW), b.crack, b.crack_count, b.catching)
+	if gifts & Bonds.BURN:
+		b.burn = Tuning.GIFT_BURN
+	if gifts & Bonds.BREAK and b.armour > 0.0:
+		_lose_armour(b)
+
+
+## Twice a second: what caught fire in a Beacon's light burns on.
+func _smoulder() -> void:
+	for b in balloons:
+		if b.burn > 0.0:
+			b.burn -= 0.5
+			hurt(b, Tuning.GIFT_BURN_HIT, false)
+
+
+func _burst_cracks(dt: float) -> void:
 	if _cracks.is_empty():
 		return
 	var now := _cracks
 	_cracks = []
+	var most := 24
 	for crack in now:
-		events.append(["crack", crack[0], crack[1]])
-		var count: int = crack[2]
-		for b in near(crack[0], crack[1]):
-			if b.id != crack[3]:
-				hurt(b, 1.0, false)
-				count -= 1
-				if count <= 0:
-					break
+		crack.left -= dt
+		if crack.left > 0.0 or most <= 0:
+			_cracks.append(crack)
+			continue
+		most -= 1
+		var frozen := PackedVector2Array()
+		var count: int = crack.count
+		_depth = crack.depth
+		for b in near(crack.pos, crack.radius):
+			if b.id == crack.from:
+				continue
+			if crack.chill > 0.4:
+				if b.chill < crack.chill * 0.85:
+					b.cool(crack.chill * 0.85, crack.slow, crack.radius, crack.count, true)
+				frozen.append(b.pos)
+			hurt(b, maxf(1.0, Tuning.FROST_HIT * b.hp_max), false)
+			count -= 1
+			if count <= 0:
+				break
+		_depth = 0
+		events.append(["crack", crack.pos, crack.radius, frozen, crack.depth])
 
 
 func _burst_airship(b: Balloon) -> void:
 	b.layers = 0
-	gold += 25 + wave * 2
+	_earn(25 + wave * 2)
 	events.append(["burst", b.pos])
 	for i in 6 + wave / 3:
 		var small := _spawn("plain", clampi(wave / 7, 1, 5), clampf(b.d + _random.randf_range(-70, 50), 0, route.length - 60))
@@ -558,13 +540,64 @@ func _burst_airship(b: Balloon) -> void:
 
 # ---------------------------------------------------------------- buying
 
-func can_place(spot: Vector2) -> bool:
+## Free of every tower, both where it stands and where it is going. A tower that moves is not in its own way.
+func can_place(spot: Vector2, mover: Tower = null) -> bool:
 	if not Tuning.BUILD_AREA.has_point(spot):
 		return false
+	var gap := pow(Pennants.CLOSE_GAP if flies("close") else Tuning.TOWER_GAP, 2.0)
 	for tower in towers:
-		if tower.pos.distance_squared_to(spot) < Tuning.TOWER_GAP * Tuning.TOWER_GAP:
+		if tower != mover and (tower.plan.distance_squared_to(spot) < gap
+				or tower.sail >= 1.0 and tower.pos.distance_squared_to(spot) < gap):
 			return false
 	return true
+
+
+## Moving is free. In a fight it is a plan for the next wind, before one (or with Loose anchors) the tower sails at once.
+## Its own place as the spot takes a plan back.
+func move(tower: Tower, spot: Vector2) -> bool:
+	var under_way := tower.sail < 1.0
+	if (spot != tower.pos or under_way) and not can_place(spot, tower):
+		return false
+	tower.plan = spot
+	changes += 1
+	if under_way or moves_for() == 0 and phase != Phase.WAIT and tower.waiting():
+		_set_sail(tower, 0.0)
+		events.append(["sail", [tower]])
+	else:
+		events.append(["planned", tower])
+	return true
+
+
+## The wind turns after a won wave: every tower with a plan goes, one just after the other.
+func _turn_fleet() -> void:
+	var fleet := towers.filter(func(tower: Tower) -> bool: return tower.waiting())
+	for i in fleet.size():
+		_set_sail(fleet[i], minf(0.08 * i, 0.6))
+	if not fleet.is_empty():
+		events.append(["sail", fleet])
+
+
+func _set_sail(tower: Tower, later: float) -> void:
+	tower.sail_from = tower.pos
+	tower.sail = -later / Tuning.SAIL_TIME
+
+
+func _sail_towers(dt: float) -> void:
+	for tower in towers:
+		if tower.sail >= 1.0:
+			continue
+		tower.sail += dt / Tuning.SAIL_TIME
+		tower.pos = tower.sail_from.lerp(tower.plan, smoothstep(0.0, 1.0, tower.sail))
+		if tower.sail >= 1.0:
+			tower.pos = tower.plan
+			tower.still = 0
+			# with Loose anchors also in the middle of a fight: it is still this wave
+			if tower.sail_from.distance_to(tower.pos) >= Pennants.FRESH_FAR:
+				tower.fresh = wave
+			tower.aim = (_nearest_route(tower.pos) - tower.pos).angle()
+			_share_light()
+			changes += 1
+			events.append(["arrived", tower])
 
 
 ## What the next tower of this kind costs.
@@ -573,7 +606,7 @@ func cost_of(kind: String) -> int:
 	for tower in towers:
 		if tower.kind == kind:
 			count += 1
-	return int(Tuning.TOWERS[kind].cost * (1.0 + Tuning.DEARER * count))
+	return 0 if free_towers > 0 else int(Tuning.TOWERS[kind].cost * (1.0 + Tuning.DEARER * count))
 
 
 func place(kind: String, spot: Vector2) -> Tower:
@@ -581,11 +614,14 @@ func place(kind: String, spot: Vector2) -> Tower:
 	if gold < cost or not can_place(spot):
 		return null
 	gold -= cost
+	if free_towers > 0:
+		free_towers -= 1
 	var tower := add_tower(kind, spot, -1, 0, cost)
 	events.append(["placed", tower])
 	if phase == Phase.WAIT:
 		phase = Phase.BREAK
-		break_left = 1.4
+		break_time = Tuning.REST if resting else Tuning.BREAK_TIME
+		break_left = Tuning.REST if resting else 1.4
 		wind_from = wind
 	return tower
 
@@ -595,6 +631,7 @@ func add_tower(kind: String, spot: Vector2, path := -1, level := 0, spent := 0) 
 	var tower := Tower.new()
 	tower.kind = kind
 	tower.pos = spot
+	tower.plan = spot
 	tower.path = path
 	tower.level = level
 	tower.spent = spent
@@ -614,10 +651,17 @@ func _nearest_route(spot: Vector2) -> Vector2:
 	return best_point
 
 
+## What the next level of a path costs: -1 when it can't be bought, 0 when a ship brought it.
+func level_cost(tower: Tower, path: int) -> int:
+	return mini(tower.price(path), 0) if free_levels > 0 else tower.price(path)
+
+
 func upgrade(tower: Tower, path: int) -> bool:
-	var cost := tower.price(path)
+	var cost := level_cost(tower, path)
 	if cost < 0 or gold < cost:
 		return false
+	if free_levels > 0:
+		free_levels -= 1
 	gold -= cost
 	tower.spent += cost
 	tower.path = path
@@ -635,15 +679,8 @@ func sell(tower: Tower) -> void:
 	events.append(["sold", tower])
 
 
-## What each tower gets from the strongest Beacon that reaches it.
+## After any change to the towers.
 func _share_light() -> void:
-	for tower in towers:
-		tower.haste = 0.0
-		tower.spark = 0
-		tower.lift = 0.0
-		for other in towers:
-			if other != tower and other.kind == "lantern" and other.stats.aura > 0.0 \
-					and other.pos.distance_to(tower.pos) <= other.stats.aura and other.stats.haste > tower.haste:
-				tower.haste = other.stats.haste
-				tower.spark = other.stats.spark
-				tower.lift = other.stats.lift
+	changes += 1
+	Pennants.apply(self)
+	Bonds.share_light(self)

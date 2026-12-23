@@ -12,5 +12,7 @@ const WOOD_LIGHT := Color("b97b58")
 const BRASS := Color("e3a857")
 const ICE := Color("b5ecf7")
 const STORM := Color("a9c4ff")
+## Everything about the next wind.
+const NEXT := Color("bfe6ff")
 const ROSE := Color("e8708a")
 const BAD := Color("ff6a5e")

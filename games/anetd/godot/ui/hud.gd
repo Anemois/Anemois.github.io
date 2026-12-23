@@ -7,14 +7,24 @@ signal pause_pressed
 signal speed_pressed
 signal sound_pressed
 signal start_over
+signal start_pressed
+signal pier_pressed
+signal rise_pressed
 
 const Vane := preload("res://ui/vane.gd")
 const TowerCard := preload("res://ui/tower_card.gd")
 const TowerPanel := preload("res://ui/tower_panel.gd")
+const ShipsPanel := preload("res://ui/ships_panel.gd")
+const RisePanel := preload("res://ui/rise_panel.gd")
 
 var battle: Battle
 var atlas: Atlas
 var panel := TowerPanel.new()
+var ships := ShipsPanel.new()
+var rise := RisePanel.new()
+## The pennants that fly, small, under the stats.
+var _flags := Control.new()
+var _time := 0.0
 var cards: Array[TowerCard] = []
 var bar := HBoxContainer.new()
 var _stats := Control.new()
@@ -28,6 +38,12 @@ var _tip := Style.label("", 17, Look.SOFT)
 var _banner := Style.label("", 46)
 var _under := Style.label("", 21, Look.SOFT)
 var _banner_left := 0.0
+var _banner_time := 3.0
+## Ends the longer break after a lost wave.
+var _start := Style.button("", 19)
+## Under the ship that waits.
+var _pier := Style.button("Three ships wait", 17)
+var _up := Style.button("The harbour can rise", 17)
 var _menu := PanelContainer.new()
 var _sure := false
 var _over := Style.button("Start over", 18)
@@ -67,6 +83,23 @@ func _ready() -> void:
 	_speed.pressed.connect(func() -> void: speed_pressed.emit())
 	_sound.pressed.connect(func() -> void: sound_pressed.emit())
 	add_child(_buttons)
+	_start.custom_minimum_size = Vector2(172, 68)
+	_start.pressed.connect(func() -> void: start_pressed.emit())
+	_start.hide()
+	add_child(_start)
+	_pier.custom_minimum_size = Vector2(150, 42)
+	_pier.pressed.connect(func() -> void: pier_pressed.emit())
+	_pier.hide()
+	add_child(_pier)
+	_up.custom_minimum_size = Vector2(196, 42)
+	_up.add_theme_color_override("font_color", Look.ACCENT)
+	_up.pressed.connect(func() -> void: rise_pressed.emit())
+	_up.hide()
+	add_child(_up)
+	_flags.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flags.position = Vector2(14, 76)
+	_flags.draw.connect(_draw_flags)
+	add_child(_flags)
 
 	bar.add_theme_constant_override("separation", 12)
 	for kind in Tuning.TOWER_ORDER:
@@ -93,26 +126,34 @@ func _ready() -> void:
 		label.hide()
 	panel.battle = battle
 	add_child(panel)
+	ships.battle = battle
+	ships.atlas = atlas
+	add_child(ships)
 	_build_menu()
+	rise.battle = battle
+	add_child(rise)
 
 
 func _build_menu() -> void:
-	_menu.add_theme_stylebox_override("panel", Style.box(Color(Look.PANEL, 0.96), 20, Color(1, 1, 1, 0.16), 28))
+	_menu.add_theme_stylebox_override("panel", Style.box(Color(Look.PANEL, 0.96), 20, Color(1, 1, 1, 0.16), 16))
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 12)
-	var title := Style.label("Paused", 30)
+	var title := Style.label("Paused", 24)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rows.add_child(title)
-	var resume := Style.button("Go on  (Space)", 18)
-	resume.custom_minimum_size = Vector2(280, 48)
+	var plan := Style.label("You can still build,\nmove and upgrade.", 16, Look.SOFT)
+	plan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rows.add_child(plan)
+	var resume := Style.button("Go on  (Space)", 17)
+	resume.custom_minimum_size = Vector2(180, 46)
 	resume.pressed.connect(func() -> void: pause_pressed.emit())
 	rows.add_child(resume)
-	_over.custom_minimum_size = Vector2(280, 48)
+	_over.custom_minimum_size = Vector2(180, 46)
 	_over.pressed.connect(func() -> void:
 		if _sure:
 			start_over.emit()
 		_sure = not _sure
-		_over.text = "Sure? Everything is lost" if _sure else "Start over")
+		_over.text = "Lose everything?" if _sure else "Start over")
 	rows.add_child(_over)
 	_menu.add_child(rows)
 	_menu.hide()
@@ -124,6 +165,10 @@ func rebind(now: Battle) -> void:
 	battle = now
 	_vane.battle = now
 	panel.battle = now
+	ships.battle = now
+	ships.close()
+	rise.battle = now
+	rise.hide()
 	panel.open(null)
 	for card in cards:
 		card.battle = now
@@ -140,14 +185,31 @@ func update(delta: float) -> void:
 		label.reset_size()
 		label.position = Vector2(roundf((screen.x - label.size.x) / 2.0), screen.y - 134)
 	_banner_left -= delta
-	var seen := clampf(minf(_banner_left * 1.6, (3.0 - _banner_left) * 5.0), 0.0, 1.0)
+	var seen := clampf(minf(_banner_left * 1.6, (_banner_time - _banner_left) * 5.0), 0.0, 1.0)
 	_banner.modulate.a = seen
 	_under.modulate.a = seen
 	_banner.size = Vector2(screen.x, 60)
-	_banner.position = Vector2(0, 92 - 10.0 * (1.0 - seen))
+	_banner.position = Vector2(0, 98 - 10.0 * (1.0 - seen))
 	_under.size = Vector2(screen.x, 30)
-	_under.position = Vector2(0, 150)
-	_menu.position = ((screen - _menu.size) / 2.0).round()
+	_under.position = Vector2(0, 156)
+	ships.update(delta, screen)
+	bar.visible = not ships.visible
+	_hint.visible = _hint.text != "" and _tip.text == "" and not ships.visible
+	_vane.visible = not ships.visible
+	_up.visible = Ascent.ready(battle) and not _menu.visible and not ships.visible
+	_up.position = Vector2(screen.x - _up.size.x - 14, 74)
+	_time += delta
+	_flags.visible = battle.height > 0
+	_flags.queue_redraw()
+	_pier.visible = not battle.ships.is_empty() and not ships.visible
+	_pier.position = Vector2((screen.x - Tuning.FIELD.x) / 2.0 + 1106, screen.y - 160)
+	_start.visible = battle.phase == Battle.Phase.BREAK and battle.break_time > Tuning.BREAK_TIME and not ships.visible
+	if _start.visible:
+		_start.text = "Start" if battle.resting else "Start now   %d" % ceili(battle.break_left)
+		# beside the cards: over the field it would hide the route's lowest bend
+		_start.position = Vector2(screen.x - _start.size.x - 14, screen.y - 84)
+	# over the harbour: the field stays free to plan on
+	_menu.position = Vector2(screen.x - _menu.size.x - 14, 74)
 
 	_gold_shown = lerpf(_gold_shown, battle.gold, 1.0 - exp(-delta * 9.0))
 	if absf(_gold_shown - battle.gold) < 0.6:
@@ -165,6 +227,25 @@ func update(delta: float) -> void:
 			card.refresh()
 		if panel.visible:
 			panel.refresh()
+
+
+func _draw_flags() -> void:
+	var font := get_theme_default_font()
+	var wide := 118.0 + 27.0 * battle.pennants.size()
+	_flags.draw_style_box(Style.box(Color(Look.PANEL, 0.7), 12), Rect2(0, 0, wide, 34))
+	_flags.draw_string(font, Vector2(14, 23), Skies.of(battle.height).name, HORIZONTAL_ALIGNMENT_LEFT, 104, 15, Look.SOFT)
+	for i in battle.pennants.size():
+		RisePanel.flag(_flags, Vector2(120 + 27 * i, 7), Pennants.LIST[battle.pennants[i]].color, _time + i)
+
+
+## The rule of the pennant under the mouse.
+func pointed_pennant() -> String:
+	var at := _flags.get_local_mouse_position()
+	var i := floori((at.x - 114.0) / 27.0)
+	if not _flags.visible or at.y < 0.0 or at.y > 34.0 or i < 0 or i >= battle.pennants.size():
+		return ""
+	var info: Dictionary = Pennants.LIST[battle.pennants[i]]
+	return "%s: %s" % [info.name, info.text]
 
 
 func _draw_stats() -> void:
@@ -189,22 +270,21 @@ func gold_spot() -> Vector2:
 	return _stats.position + Vector2(134, 29)
 
 
-func banner(text: String, under: String) -> void:
+func banner(text: String, under: String, seconds := 3.0) -> void:
 	_banner.text = text
 	_under.text = under
-	_banner_left = 3.0
+	_banner_left = seconds
+	_banner_time = seconds
 
 
 func hint(text: String) -> void:
 	_hint.text = text
-	_hint.visible = text != "" and _tip.text == ""
 
 
 ## What the picked or pointed-at tower card is about. It takes the hint's place.
 func tip(text: String) -> void:
 	_tip.text = text
 	_tip.visible = text != ""
-	_hint.visible = _hint.text != "" and text == ""
 
 
 func show_settings(paused: bool, speed: int, sound: bool) -> void:
