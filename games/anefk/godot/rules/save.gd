@@ -1,15 +1,18 @@
 class_name Save
 ## The save file: versioned JSON, with the one before it kept as a backup.
 
-const VERSION := 1
+## 2 added the wonders and the places, 3 the tide and its reef. Older saves simply lack them: light and
+## creatures decide what is open and how full the moon is. 4: golden light in parts, and the golden catch.
+const VERSION := 4
 const FILE := "user://anefk.json"
-const NUMBERS: Array[String] = ["light", "tide", "ever", "drop_in", "played"]
-const COUNTS: Array[String] = ["drops", "catches", "best_chain", "moondrops"]
-const LISTS: Array[String] = ["levels", "free", "molts", "hand"]
+const NUMBERS: Array[String] = ["light", "tide", "ever", "drop_in", "played", "tide_time", "shine", "buoy", "bud_in", "season_in", "guest_in", "gold", "gold_rest"]
+const COUNTS: Array[String] = ["drops", "catches", "best_chain", "moondrops", "place", "tides", "pearls", "splits", "seasons", "charges", "goldens"]
+const LISTS: Array[String] = ["levels", "free", "molts", "hand", "wonders", "visited", "shells", "golds"]
 
 
 static func encode(pool: Pool, now: float, muted: bool) -> String:
-	var data := {"game": "anefk", "version": VERSION, "time": now, "muted": muted}
+	var data := {"game": "anefk", "version": VERSION, "time": now, "muted": muted,
+		"low": pool.low, "planted": pool.planted, "season": pool.season}
 	for key in NUMBERS + COUNTS + LISTS:
 		data[key] = pool.get(key)
 	return JSON.stringify(data, "", true, true)
@@ -39,9 +42,35 @@ static func decode(text: String) -> Dictionary:
 					list[i] = int(clampf(from[i], 0.0, 5000.0))
 	for i in pool.hand.size():
 		pool.hand[i] = mini(pool.hand[i], Balance.HAND[i].prices.size())
+	for i in pool.wonders.size():
+		pool.wonders[i] = mini(pool.wonders[i], Balance.WONDERS[i].prices.size())
+	pool.place = mini(pool.place, Balance.PLACES.size() - 1)
+	if not pool.is_open(pool.place):
+		pool.place = 0
+	tide(pool, data)
 	pool.drops = mini(pool.drops, Balance.AWAY_DROPS)
 	pool.drop_in = minf(pool.drop_in, Balance.DROP_MAX)
+	pool.charges = mini(pool.charges, Balance.GOLDEN_MOST)
+	# closed while golden light was playing: its pieces sink
+	pool.gold_rest = minf(pool.gold_rest, pool.gold)
+	pool.end_gold(0.0)
 	return {"pool": pool, "time": data.time if is_number(data.get("time")) else 0.0, "muted": data.get("muted") == true}
+
+
+static func tide(pool: Pool, data: Dictionary) -> void:
+	if not data.has("tide_time"):
+		pool.tide_time = pool.played
+	pool.low = data.get("low") == true and pool.tides > 0
+	# the table has every bud after its parent, so no odd save can grow one without it or without its pearls
+	if data.get("planted") is Array:
+		for node in Reef.NODES:
+			if data.planted.has(node.id) and pool.can_plant(node.id):
+				pool.planted.append(node.id)
+	if is_number(data.get("season")) and pool.has("swarm"):
+		pool.season = int(clampf(data.season, -1.0, pool.levels.size() - 1))
+	pool.shine = minf(pool.shine, Balance.SHINE_MOST)
+	pool.buoy = minf(pool.buoy, Balance.BUOY_MOST)
+	pool.season_in = minf(pool.season_in, Balance.SEASON_WAIT)
 
 
 static func is_number(value: Variant) -> bool:

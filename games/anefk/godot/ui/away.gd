@@ -17,16 +17,19 @@ func _init(of: Dictionary) -> void:
 	report = of
 	mouse_filter = MOUSE_FILTER_STOP
 	if report.drops > 0:
-		lines.append("A moondrop washed in and waits for you" if report.drops == 1 else "%d moondrops washed in and wait for you" % report.drops)
-	var kinds: Array[String] = []
-	for kind in 6:
-		var n: int = report.hatched.count(kind)
-		if n:
-			kinds.append("%d %s" % [n, Balance.SPECIES[kind].name])
-	if kinds:
-		lines.append(" and ".join([", ".join(kinds.slice(0, -1)), kinds[-1]]) + " hatched" if kinds.size() > 1 else kinds[0] + " hatched")
+		lines.append("Golden light came in and waits for your hand" if report.drops == 1 else "%d golden lights came in and wait for your hand" % report.drops)
+	for where in Balance.PLACES.size():
+		var kinds: Array[String] = []
+		for kind in Pool.kinds_in(where):
+			var n: int = report.hatched.count(kind)
+			if n:
+				kinds.append("%d %s" % [n, Balance.SPECIES[kind].name])
+		if kinds:
+			lines.append(" and ".join(kinds) + " hatched in " + Balance.PLACES[where].name.replace("The", "the"))
+	if report.shoal > 0.0:
+		lines.append("The shoal brought %s of the light" % Format.number(report.shoal))
 	if lines.is_empty():
-		lines.append("The pool was calm")
+		lines.append("The water was calm")
 
 
 func panel() -> Rect2:
@@ -77,4 +80,4 @@ func _draw() -> void:
 		Style.text(self, Style.plain(), Vector2(middle, big + 38 + i * 28.0), lines[i], 19, Color("dbe0cf", fade), HORIZONTAL_ALIGNMENT_CENTER, false)
 	var press := button()
 	draw_style_box(Style.box(Style.IVORY if hover else Color(Style.IVORY, 0.88), Color.TRANSPARENT, 23), press.grow(1.5 if hover else 0.0))
-	Style.text(self, Style.bold(), press.get_center() + Vector2(0, 7), "Back to the pool", 20, Style.INK, HORIZONTAL_ALIGNMENT_CENTER, false)
+	Style.text(self, Style.bold(), press.get_center() + Vector2(0, 7), "Back to the water", 20, Style.INK, HORIZONTAL_ALIGNMENT_CENTER, false)

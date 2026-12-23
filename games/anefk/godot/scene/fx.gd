@@ -37,6 +37,9 @@ var rings: Array[Ring] = []
 var notes: Array[Note] = []
 var light: Node2D
 var words: Node2D
+## a breath of gold over the whole picture, 0 to 1, fades
+var flash := 0.0
+var size := Vector2(1280, 720)
 var rng := RandomNumberGenerator.new()
 
 
@@ -85,6 +88,7 @@ func note(at: Vector2, text: String, color: Color, big := 26, life := 1.3) -> No
 
 func advance(delta: float) -> void:
 	var slow := exp(-2.4 * delta)
+	flash = maxf(0.0, flash - delta * 1.6)
 	for i in range(sparks.size() - 1, -1, -1):
 		var spark := sparks[i]
 		spark.life -= spark.fade * delta
@@ -109,6 +113,8 @@ func advance(delta: float) -> void:
 
 
 func paint_light() -> void:
+	if flash > 0.0:
+		light.draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.72, 0.30, 0.42 * flash * flash))
 	for spark in sparks:
 		var wide := spark.wide * (0.5 + spark.life * 0.5)
 		light.draw_texture_rect(Textures.glow, Rect2(spark.at.x - wide, spark.at.y - wide, wide * 2.0, wide * 2.0), false,
@@ -125,6 +131,10 @@ func paint_words() -> void:
 		var fade := clampf((one.life - one.age) * 2.2, 0.0, 1.0) * minf(one.age * 12.0, 1.0)
 		var scale_by := 1.0 + one.punch * 0.22
 		words.draw_set_transform(one.at, 0.0, Vector2.ONE * scale_by)
+		# a soft shadow, or the numbers drown in the moon
+		var wide := font.get_string_size(one.text, HORIZONTAL_ALIGNMENT_LEFT, -1, one.big).x * 0.5 + one.big * 1.1
+		var tall := one.big * 1.25 + (14.0 if one.small else 0.0)
+		words.draw_texture_rect(Textures.glow, Rect2(-wide, -one.big * 0.35 - tall + (8.0 if one.small else 0.0), wide * 2.0, tall * 2.0), false, Color(Style.INK, 0.62 * fade))
 		Style.text(words, font, Vector2.ZERO, one.text, one.big, Color(one.color, fade), HORIZONTAL_ALIGNMENT_CENTER)
 		if one.small:
-			Style.text(words, font, Vector2(0.0, 21.0), one.small, 17, Color(one.color, fade * 0.8), HORIZONTAL_ALIGNMENT_CENTER)
+			Style.text(words, font, Vector2(0.0, 23.0), one.small, 17 if one.big < 44 else 21, Color(one.color, fade * 0.95), HORIZONTAL_ALIGNMENT_CENTER)

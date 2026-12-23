@@ -7,11 +7,21 @@ const RATE := 22050
 var players: Array[AudioStreamPlayer] = []
 var turn := 0
 var water_player := AudioStreamPlayer.new()
+## the sea that draws back and comes in: 0 silent, 1 loud
+var surf := AudioStreamPlayer.new()
+var surf_goal := 0.0
+var surf_now := 0.0
+var bare := false
 var plip_sound: AudioStreamWAV
 var pop_sound: AudioStreamWAV
 var bell_sound: AudioStreamWAV
 var swell_sound: AudioStreamWAV
+var sink_sound: AudioStreamWAV
 var awake := false
+## deeper places sound lower and wider: everything a few semitones down, with echoes after it
+var where := 0
+## echoes still to play: [seconds, sound, semitones, volume]
+var echoes: Array[Array] = []
 var muted := false:
 	set(value):
 		muted = value
@@ -28,13 +38,22 @@ func _init() -> void:
 	swell_sound = tone(2.0, func(t: float) -> float:
 		var loud := sin(PI * minf(t / 2.0, 1.0))
 		return (sin(TAU * 110.0 * t) + 0.7 * sin(TAU * 164.8 * t) + 0.5 * sin(TAU * 220.5 * t) + 0.35 * sin(TAU * 329.6 * t) * t * 0.5) * loud * loud * 0.24)
-	for i in 10:
+	sink_sound = tone(2.6, func(t: float) -> float:
+		# a long fall, and bubbles that rise past
+		var loud := sin(PI * minf(t / 2.6, 1.0))
+		var bubble := fposmod(t * 6.0 + 0.6 * sin(t * 9.0), 1.0)
+		return (sin(TAU * (190.0 * t - 28.0 * t * t)) * 0.30 + sin(TAU * (95.0 * t - 13.0 * t * t)) * 0.34
+			+ sin(TAU * (380.0 + 420.0 * bubble) * bubble / 6.0) * exp(-bubble * 7.0) * 0.16) * loud)
+	for i in 16:
 		var player := AudioStreamPlayer.new()
 		players.append(player)
 		add_child(player)
 	water_player.stream = night()
 	water_player.volume_db = -25.0
 	add_child(water_player)
+	surf.stream = water_player.stream
+	surf.volume_db = -60.0
+	add_child(surf)
 
 
 func tone(seconds: float, wave: Callable, rate := RATE) -> AudioStreamWAV:
@@ -90,9 +109,63 @@ func wake() -> void:
 		return
 	awake = true
 	water_player.play()
+	surf.play()
+
+
+func go_to(place: int) -> void:
+	where = place
+	water_player.pitch_scale = [1.0, 0.74, 0.5][place]
+	water_player.volume_db = [-25.0, -23.0, -20.0][place]
+
+
+func dive(down: bool, first: bool) -> void:
+	if first:
+		start(sink_sound, 0.0, -2.0)
+	else:
+		start(sink_sound, 13.0 if down else 18.0, -11.0)
+	plip(-4.0)
+
+
+## Higher and louder the more the water moves.
+func rush(delta: float) -> void:
+	surf_now = lerpf(surf_now, surf_goal, 1.0 - exp(-4.0 * delta))
+	surf.volume_db = linear_to_db(maxf(surf_now, 0.001) * 0.75)
+	surf.pitch_scale = 1.3 + 1.9 * surf_now
+	# while the sand is bare even the night is quieter
+	water_player.volume_db = [-25.0, -23.0, -20.0][where] - (14.0 if bare else 0.0)
+
+
+## One pearl after another, each a step higher than the last.
+func pearl(n: int) -> void:
+	var steps: Array[int] = [0, 4, 7, 12, 16, 19, 24]
+	start(bell_sound, -5.0 + steps[n % 7] + 12.0 * float(n >= 7) * 0.5, -5.0)
+	start(pop_sound, 7.0 + steps[n % 7], -12.0)
+
+
+## The Guest: the long fall of the dive, very low and slow.
+func call_guest() -> void:
+	start(sink_sound, -9.0, -3.0)
+	start(swell_sound, -12.0, -4.0)
+
+
+func _process(delta: float) -> void:
+	rush(delta)
+	for i in range(echoes.size() - 1, -1, -1):
+		echoes[i][0] -= delta
+		if echoes[i][0] <= 0.0:
+			start(echoes[i][1], echoes[i][2], echoes[i][3])
+			echoes.remove_at(i)
 
 
 func play(sound: AudioStreamWAV, semitones := 0.0, volume := 0.0) -> void:
+	var low: float = semitones - [0.0, 3.0, 7.0][where]
+	start(sound, low, volume)
+	for i in where:
+		if echoes.size() < 24:
+			echoes.append([0.19 * (i + 1), sound, low, volume - 11.0 - 6.0 * i])
+
+
+func start(sound: AudioStreamWAV, semitones: float, volume: float) -> void:
 	if not awake or muted:
 		return
 	var player := players[turn]
@@ -107,8 +180,25 @@ func plip(semitones := 0.0) -> void:
 	play(plip_sound, semitones + randf_range(-1.5, 1.5), -9.0)
 
 
-func pop(semitones: float) -> void:
-	play(pop_sound, semitones, -8.0)
+func pop(semitones: float, volume := -8.0) -> void:
+	play(pop_sound, semitones, volume)
+
+
+## The nth piece of golden light (from 1): up a scale of five, with a small bell in it.
+func gold(n: int, volume := -7.0) -> void:
+	var step := n - 1
+	@warning_ignore("integer_division")
+	var up: float = Hand.PENTATONIC[step % 5] + 12 * mini(step / 5, 3)
+	play(pop_sound, up + 5.0, volume)
+	start(bell_sound, up - 2.0, volume - 5.0)
+
+
+## A chord that opens upwards.
+func triumph() -> void:
+	var steps: Array[int] = [-12, 0, 4, 7, 12, 16]
+	for i in steps.size():
+		echoes.append([0.06 * i, bell_sound, steps[i] - 2.0, -6.0 - 0.6 * i])
+	start(swell_sound, 0.0, -5.0)
 
 
 func bell() -> void:

@@ -9,9 +9,10 @@ uniform sampler2D noise : repeat_enable, filter_linear;
 uniform vec2 size = vec2(1280.0, 720.0);
 uniform vec2 moon = vec2(860.0, 250.0);
 uniform float moon_radius = 62.0;
-// x, y, age in seconds, strength
-uniform vec4 ripples[12];
-uniform int ripple_count = 0;
+// a ring of light around it when the tide is near
+uniform float halo = 0.0;
+
+#include "res://scene/ripples.gdshaderinc"
 
 const vec3 IVORY = vec3(0.953, 0.902, 0.769);
 
@@ -41,25 +42,7 @@ void fragment(){
 	vec4 slow = texture(noise, p / 460.0 + drift) - 0.5;
 	vec2 swell = slow.rg + slow.ba * 0.3;
 
-	vec2 waves = vec2(0.0);
-
-	for(int i = 0; i < ripple_count; i++){
-
-		vec4 r = ripples[i];
-		vec2 away = p - r.xy;
-		float far = length(away) + 0.01;
-		float behind = r.z * 200.0 - far;
-
-		// a few waves run behind the front, the later ones weaker
-		if(behind > -12.0 && behind < 230.0){
-
-			float height = smoothstep(-12.0, 10.0, behind) * exp(-max(behind, 0.0) * 0.015);
-			waves += away / far * sin(behind * 0.15) * height * r.w * exp(-r.z * 0.75);
-
-		}
-
-	}
-
+	vec2 waves = ripple_slope(p);
 	vec2 slope = swell * 0.42 + waves;
 	vec3 col = texture(screen, SCREEN_UV + slope * 23.0 * SCREEN_PIXEL_SIZE * vec2(1.0, -1.0)).rgb;
 
@@ -83,6 +66,8 @@ void fragment(){
 
 	col = mix(col, face, disc * 0.93);
 	col += IVORY * (exp(-max(still - moon_radius, 0.0) / 42.0) * 0.26 + exp(-still / 300.0) * 0.11) * (1.0 - disc);
+
+	col += IVORY * halo * (0.20 * exp(-pow((still - moon_radius * 2.25) / 9.0, 2.0)) + 0.16 * exp(-max(still - moon_radius, 0.0) / 95.0)) * (1.0 - disc);
 
 	// the glitter around it: short bright dashes that come and go
 	float glow = exp(-still * still / 17000.0);

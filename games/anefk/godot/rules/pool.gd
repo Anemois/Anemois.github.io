@@ -5,7 +5,7 @@ extends RefCounted
 const MAX := 0
 
 var light := 0.0
-## earned since the last tide (decides the depth) and earned ever: the coming prestige needs both
+## earned since the last tide (decides the depth, the moon and the pearls) and earned ever
 var tide := 0.0
 var ever := 0.0
 var levels: Array[int] = [0, 0, 0, 0, 0, 0]
@@ -13,13 +13,46 @@ var levels: Array[int] = [0, 0, 0, 0, 0, 0]
 var free: Array[int] = [0, 0, 0, 0, 0, 0]
 var molts: Array[int] = [0, 0, 0, 0, 0, 0]
 var hand: Array[int] = [0, 0, 0]
+var wonders: Array[int] = [0, 0, 0]
+## the depth the player looks at, and the ones they have been to
+var place := 0
+var visited: Array[int] = [1, 0, 0]
 var drops := 0
 var drop_in := Balance.DROP_FIRST
 var played := 0.0
 var catches := 0
 var best_chain := 0
-## moondrops popped so far
+## golden light touched so far, and the same for each place
 var moondrops := 0
+var golds: Array[int] = [0, 0, 0]
+## what the pieces of the one that plays right now are worth together, and what is still in them
+var gold := 0.0
+var gold_rest := 0.0
+## golden catches the lantern holds, and those made so far
+var charges := 0
+var goldens := 0
+
+## tides that have gone out, pearls found in all of them, and the buds they grew into
+var tides := 0
+var pearls := 0
+var planted: Array[String] = []
+## the water is out: pearls can be planted, nothing else happens
+var low := false
+## how long this tide has lasted, and the molts of the one before it
+var tide_time := 0.0
+var shells: Array[int] = [0, 0, 0, 0, 0, 0]
+## Afterglow: seconds left. Buoy: motes in it.
+var shine := 0.0
+var buoy := 0.0
+## Budding: seconds to the next split, and how many there were in this tide
+var bud_in := Balance.BUD_FIRST
+var splits := 0
+## Swarm: the species in season or -1, seconds until that changes, and how many seasons there were
+var season := -1
+var season_in := Balance.SEASON_FIRST
+var seasons := 0
+## The Guest: seconds until it comes by. It waits for someone to be there, and pays nothing by itself.
+var guest_in := Balance.GUEST_FIRST
 
 
 func earn(amount: float) -> void:
@@ -36,18 +69,56 @@ func count(i: int) -> int:
 
 
 func each(i: int) -> float:
-	return Balance.SPECIES[i].rate * pow(Balance.SPECIES[i].molt, molts[i])
+	var small := mini(molts[i], Balance.MOLT_LEVELS.size())
+	return Balance.SPECIES[i].rate * pow(Balance.SPECIES[i].molt, small) * pow(Balance.SPECIES[i].grand, maxi(0, molts[i] - Balance.MOLT_LEVELS.size())) * pull() * (Balance.SHELL_GAIN if in_shell(i) else 1.0)
 
 
+## Wears the shell of its last tide.
+func in_shell(i: int) -> bool:
+	return shells[i] > 0 and has("shells")
+
+
+## How many molts one can see on it.
+func worn(i: int) -> int:
+	return molts[i] + int(in_shell(i))
+
+
+## What the next molt multiplies by.
+func molt_gain(i: int) -> float:
+	return Balance.molt_gain(i, molts[i])
+
+
+## What a species gives on an ordinary day.
 func rate_of(i: int) -> float:
 	return each(i) * count(i)
 
 
-func rate() -> float:
+## What it gives right now, in its season or in the afterglow of a catch. even: seasons spread over all the
+## time, for being away.
+func now_of(i: int, even := false) -> float:
+	return rate_of(i) * season_gain(i, even) * (Balance.SHINE_GAIN if shine > 0.0 else 1.0)
+
+
+## What the creatures give together. A catch is measured in seconds of this.
+func rate(even := false) -> float:
 	var sum := 0.0
 	for i in levels.size():
-		sum += rate_of(i)
+		if count(i):
+			sum += now_of(i, even)
 	return sum
+
+
+## What comes in by itself: the creatures, and the shoal's catch.
+func income() -> float:
+	return rate() + shoal_income()
+
+
+func shoal_income() -> float:
+	return rate() * shoal_share()
+
+
+func shoal_share() -> float:
+	return Balance.SHOAL_SHARE[wonders[1]] * (Balance.LOOSE_SHOAL if has("loose") else 1.0)
 
 
 func known(i: int) -> bool:
@@ -69,14 +140,15 @@ func molt_progress(i: int) -> float:
 func price(i: int, n: int = 1) -> float:
 	var kind := Balance.SPECIES[i]
 	var growth: float = kind.growth
-	return kind.price * pow(growth, levels[i]) * (pow(growth, n) - 1.0) / (growth - 1.0)
+	var sale := Balance.SEASON_PRICE if season == i else 1.0
+	return kind.price * sale * pow(growth, levels[i]) * (pow(growth, n) - 1.0) / (growth - 1.0)
 
 
 ## What a buy of this amount (1, 10, 100 or MAX) would be: {molt, n, price, gain}.
 func offer(i: int, amount: int) -> Dictionary:
 	if molt_due(i):
 		return {"molt": true, "n": 1, "price": price(i) * Balance.MOLT_COST,
-			"gain": rate_of(i) * (Balance.SPECIES[i].molt - 1.0)}
+			"gain": rate_of(i) * (molt_gain(i) - 1.0)}
 	var room := Balance.molt_level(molts[i]) - levels[i]
 	var n := mini(amount, room)
 	if amount == MAX:
@@ -115,9 +187,22 @@ func reach() -> float:
 
 
 func mote_worth(chain: int) -> float:
-	var shine: float = 1.0 + Balance.HAND[1].step * hand[1]
-	var seconds := Balance.MOTE_SECONDS * shine
-	return (Balance.MOTE_BASE * shine + seconds * rate()) * (1.0 + Balance.CHAIN_BONUS * (chain - 1))
+	var bright: float = 1.0 + Balance.HAND[1].step * hand[1]
+	var seconds := Balance.MOTE_SECONDS * bright
+	return (Balance.MOTE_BASE * bright * pull() + seconds * rate()) * (1.0 + Balance.CHAIN_BONUS * (chain - 1))
+
+
+## A catch was made: with the Afterglow all creatures shine for a while.
+func glow_on(chain: int) -> void:
+	if has("afterglow"):
+		shine = maxf(shine, minf(chain * Balance.SHINE_EACH, Balance.SHINE_MOST))
+
+
+## Empties the buoy. Returns how many motes were in it.
+func take_buoy() -> int:
+	var caught := int(buoy)
+	buoy -= caught
+	return caught
 
 
 func echo_share() -> float:
@@ -142,66 +227,378 @@ func buy_hand(i: int) -> bool:
 	return true
 
 
-# --- moondrops
+# --- golden light
 
 func drop_worth() -> float:
-	return Balance.DROP_BASE + Balance.DROP_SECONDS * rate()
+	return (Balance.DROP_BASE * pull() + Balance.DROP_SECONDS * rate()) * (1.0 + Balance.GOLD_SHINE * hand[1])
 
 
+## Touches golden light: pays the first part, and what is left waits in its pieces. The lantern turns golden.
 func take_drop() -> float:
 	if drops <= 0:
 		return 0.0
+	end_gold(0.0)
 	drops -= 1
 	moondrops += 1
+	golds[place] += 1
+	charges = mini(charges + 1, Balance.GOLDEN_MOST)
 	var worth := drop_worth()
+	gold = worth * (1.0 - Balance.GOLD_TOUCH)
+	gold_rest = gold
+	earn(worth - gold)
+	return worth - gold
+
+
+## A piece of it was caught: this share of all of them.
+func take_gold(share: float) -> float:
+	var worth := minf(gold * share, gold_rest)
+	gold_rest -= worth
 	earn(worth)
 	return worth
 
 
+## It is over. all: every piece was caught.
+func end_gold(all: float) -> float:
+	var worth := gold_rest * Balance.GOLD_SUNK + gold * Balance.GOLD_ALL * all
+	gold = 0.0
+	gold_rest = 0.0
+	earn(worth)
+	return worth
+
+
+## Would letting go now make this a golden catch?
+func golden(chain: int, held_for: float) -> bool:
+	return charges > 0 and chain >= Balance.GOLDEN_CHAIN and held_for >= Balance.GOLDEN_HOLD
+
+
+## Spends the charge. Returns how many times the catch pays.
+func spend_golden() -> float:
+	charges -= 1
+	goldens += 1
+	return Balance.GOLDEN_WORTH
+
+
+# --- wonders
+
+func wonder_price(i: int) -> float:
+	var prices: Array = Balance.WONDERS[i].prices
+	return prices[wonders[i]] if wonders[i] < prices.size() else INF
+
+
+func wonder_known(i: int) -> bool:
+	return wonders[i] > 0 or (is_open(i) and tide >= Balance.WONDERS[i].prices[0] * 0.3)
+
+
+func buy_wonder(i: int) -> bool:
+	var cost := wonder_price(i)
+	if cost > light or not wonder_known(i):
+		return false
+	light -= cost
+	wonders[i] += 1
+	return true
+
+
+## The level of a wonder where the player is: at home, or anywhere once they are loose.
+func wonder_here(i: int) -> int:
+	return wonders[i] if place == i or has("loose") else 0
+
+
 # --- depth
 
-## 0 to 5: whole at the moment a species shows up, in between it slides (on a log scale).
-func stage() -> float:
-	var last := Balance.SPECIES.size() - 1
-	for i in range(last, -1, -1):
-		var need: float = Balance.SPECIES[i].need
-		if tide >= need:
-			if i == last:
-				return i
-			var from := log(need + 10.0)
-			var to := log(Balance.SPECIES[i + 1].need + 10.0)
-			return i + clampf((log(tide + 10.0) - from) / (to - from), 0.0, 0.9999)
-	return 0.0
+static func place_of(kind: int) -> int:
+	@warning_ignore("integer_division")
+	return kind / Balance.PER_PLACE
 
 
+static func kinds_in(where: int) -> Array[int]:
+	var first := where * Balance.PER_PLACE
+	return [first, first + 1]
+
+
+func is_open(where: int) -> bool:
+	return kinds_in(where).any(known)
+
+
+## How far a place is on its way to opening, 0 to 1: on a log scale, from the opening of the one above it.
+func opening(where: int) -> float:
+	if is_open(where):
+		return 1.0
+	var from := log(Balance.SPECIES[(where - 1) * Balance.PER_PLACE].need / 10.0 + 1.0)
+	var to := log(Balance.SPECIES[where * Balance.PER_PLACE].need / 10.0 + 1.0)
+	return clampf((log(tide / 10.0 + 1.0) - from) / (to - from), 0.0, 0.999)
+
+
+## Is there something to buy in this place right now? 0: no, 1: a creature, 2: a molt or a wonder.
+func calls(where: int) -> int:
+	if not is_open(where):
+		return 0
+	if wonder_known(where) and wonder_price(where) <= light:
+		return 2
+	var found := 0
+	for kind in kinds_in(where):
+		if known(kind) and offer(kind, 1).price <= light:
+			found = maxi(found, 2 if molt_due(kind) or levels[kind] == 0 else 1)
+	return found
+
+
+## The next species that hasn't shown up, or -1.
+func next_kind() -> int:
+	for i in levels.size():
+		if not known(i):
+			return i
+	return -1
+
+
+## 0 to 1: from the last species that showed up to the next one.
+func way() -> float:
+	var next := next_kind()
+	if next < 1:
+		return 1.0
+	var from := log(Balance.SPECIES[next - 1].need + 10.0)
+	return clampf((log(tide + 10.0) - from) / (log(Balance.SPECIES[next].need + 10.0) - from), 0.0, 0.9999)
+
+
+## How many metres down the pool's light reaches.
 func depth() -> float:
-	var s := stage()
-	var i := int(s)
-	if i >= Balance.SPECIES.size() - 1:
-		return Balance.SPECIES[-1].depth * (1.0 + 0.12 * log(tide / Balance.SPECIES[-1].need))
-	return Balance.SPECIES[i].depth * pow(Balance.SPECIES[i + 1].depth / Balance.SPECIES[i].depth, s - i)
+	var next := next_kind()
+	if next < 1:
+		var last := Balance.SPECIES[-1]
+		return last.depth * (1.0 + 0.12 * log(maxf(1.0, tide / last.need)))
+	var from: float = Balance.SPECIES[next - 1].depth
+	return from * pow(Balance.SPECIES[next].depth / from, way())
+
+
+# --- the tide
+
+## The light at which this tide's moon is full.
+func tide_need() -> float:
+	return Balance.TIDE_NEED * pow(Balance.TIDE_GROWTH, pow(tides, Balance.TIDE_BEND))
+
+
+func tide_ready() -> bool:
+	return not low and tide >= tide_need()
+
+
+## Nobody hears of the moon before the Dark has opened once.
+func moon_known() -> bool:
+	return tides > 0 or is_open(2)
+
+
+## How full the moon is, 0 to 1, on a log scale like the way to the next place.
+func moon() -> float:
+	var from := log(Balance.SPECIES[2 if tides else 4].need / 10.0 + 1.0)
+	return clampf((log(tide / 10.0 + 1.0) - from) / (log(tide_need() / 10.0 + 1.0) - from), 0.0, 1.0)
+
+
+## What the tide would leave if it went out now.
+func pearls_now() -> int:
+	return int(Balance.PEARLS * pow(tide / tide_need(), Balance.PEARL_POWER) + 1e-6) if tide_ready() else 0
+
+
+## The light at which it would leave this many.
+func light_for(amount: int) -> float:
+	return tide_need() * maxf(1.0, pow(amount / Balance.PEARLS, 1.0 / Balance.PEARL_POWER))
+
+
+## The water goes out and takes everything but the pearls and the reef. Returns {pearls, seconds, light}.
+func go_out() -> Dictionary:
+	if not tide_ready():
+		return {}
+	var report := {"pearls": pearls_now(), "seconds": tide_time, "light": tide}
+	pearls += report.pearls
+	tides += 1
+	shells = molts.duplicate()
+	light = 0.0
+	tide = 0.0
+	tide_time = 0.0
+	for list: Array in [levels, free, molts, hand, wonders]:
+		list.fill(0)
+	place = 0
+	drops = 0
+	charges = 0
+	gold = 0.0
+	gold_rest = 0.0
+	low = true
+	return report
+
+
+## The water comes back, with whatever the reef has changed.
+func come_in() -> void:
+	if not low:
+		return
+	low = false
+	drop_in = Balance.DROP_FIRST
+	shine = 0.0
+	buoy = 0.0
+	bud_in = Balance.BUD_FIRST
+	splits = 0
+	season = -1
+	season_in = Balance.SEASON_FIRST
+	seasons = 0
+	guest_in = Balance.GUEST_FIRST
+	free[0] = Balance.RETURNING
+	if has("openfloor"):
+		levels[2] = 1
+		visited[1] = 1
+
+
+# --- the reef
+
+func has(id: String) -> bool:
+	return planted.has(id)
+
+
+## Pearls that aren't planted.
+func spare() -> int:
+	var left := pearls
+	for id in planted:
+		left -= Reef.find(id).cost
+	return left
+
+
+## Everything the pool gives is multiplied by this.
+func pull() -> float:
+	return (Balance.MOONPULL if has("moonpull") else 1.0) * (1.0 + Balance.PEARL_SHARE * spare()) if pearls else 1.0
+
+
+func can_plant(id: String) -> bool:
+	var node := Reef.find(id)
+	if node.is_empty() or has(id) or node.cost > spare():
+		return false
+	return node.arm == Reef.CENTRE or has(Reef.parent(id))
+
+
+func can_uproot(id: String) -> bool:
+	return has(id) and not Reef.children(id).any(has)
+
+
+## Pearls go in and out for free, but only while the water is out.
+func plant(id: String) -> bool:
+	if not low or not can_plant(id):
+		return false
+	planted.append(id)
+	return true
+
+
+func uproot(id: String) -> bool:
+	if not low or not can_uproot(id):
+		return false
+	planted.erase(id)
+	return true
+
+
+# --- the Guest
+
+func guest_due() -> bool:
+	return has("guest") and guest_in <= 0.0
+
+
+func guest_left() -> void:
+	guest_in = Balance.GUEST_EVERY
+
+
+## One of its lamps was woken.
+func take_lamp() -> float:
+	var worth := rate() * Balance.GUEST_WORTH
+	earn(worth)
+	return worth
+
+
+# --- seasons
+
+func season_gain(i: int, even: bool) -> float:
+	if not has("swarm"):
+		return 1.0
+	if even:
+		var share := Balance.SEASON_LONG / (Balance.SEASON_LONG + Balance.SEASON_WAIT)
+		return 1.0 + (Balance.SEASON_GAIN - 1.0) * share / maxi(living().size(), 1)
+	return Balance.SEASON_GAIN if season == i else 1.0
+
+
+## The species that live here.
+func living() -> Array[int]:
+	var found: Array[int] = []
+	for i in levels.size():
+		if count(i) > 0:
+			found.append(i)
+	return found
+
+
+func turn_season() -> void:
+	var some := living()
+	if season >= 0 or some.is_empty():
+		season = -1
+		season_in = Balance.SEASON_WAIT
+		return
+	# the newest species first: that is the one people want more of
+	season = some[-1 - seasons % some.size()]
+	season_in = Balance.SEASON_LONG
+	seasons += 1
 
 
 # --- time
 
-## Any gap between two moments, long or short, gets paid in full. Returns a report when it was long enough
-## to tell about: {seconds, light, drops, hatched: [species, ...]}. The caller lets those arrive.
+## Pays every second of a gap, whatever happens in it. even: spreads the seasons, for long gaps. Returns the
+## species that split.
+func flow(seconds: float, rng: RandomNumberGenerator, even := false) -> Array[int]:
+	var split: Array[int] = []
+	if low:
+		return split
+	tide_time += seconds
+	var left := seconds
+	while left > 0.0:
+		# up to the next moment at which the income changes
+		var step := left
+		if shine > 0.0:
+			step = minf(step, shine)
+		if has("budding"):
+			step = minf(step, bud_in)
+		if has("swarm") and not even:
+			step = minf(step, season_in)
+		earn(rate(even) * (1.0 + shoal_share()) * step)
+		left -= step
+		shine = maxf(0.0, shine - step)
+		guest_in = maxf(0.0, guest_in - step)
+		if has("buoy"):
+			buoy = minf(buoy + step / Balance.BUOY_EVERY, Balance.BUOY_MOST)
+		if has("budding"):
+			bud_in -= step
+			if bud_in <= 1e-6:
+				splits += 1
+				bud_in = Balance.BUD_EVERY * (1.0 + Balance.BUD_SLOWER * splits)
+				var some := living()
+				if some:
+					split.append(some[rng.randi() % some.size()])
+					free[split[-1]] += 1
+		if has("swarm") and not even:
+			season_in -= step
+			if season_in <= 1e-6:
+				turn_season()
+	return split
+
+
+## Any gap between two moments, long or short, gets paid in full. Returns {split: [species, ...]}, and when it
+## was long enough to tell about also {seconds, light, shoal (its part of the light), drops,
+## hatched: [species, ...]}. The caller lets those arrive.
 func pass_time(seconds: float, rng: RandomNumberGenerator) -> Dictionary:
-	if not is_finite(seconds) or seconds <= 0.0:
+	if not is_finite(seconds) or seconds <= 0.0 or low:
 		return {}
-	var income := rate() * seconds
-	earn(income)
-	if seconds < Balance.AWAY_PANEL:
+	var before := light
+	var away := seconds >= Balance.AWAY_PANEL
+	var split := flow(seconds, rng, away)
+	if not away:
 		played += seconds
 		drop_in -= seconds
 		if drop_in <= 0.0:
 			drop_in = rng.randf_range(Balance.DROP_MIN, Balance.DROP_MAX)
 			if drops < Balance.DROP_WAITING:
 				drops += 1
-		return {}
+		return {"split": split} if split else {}
+	var earned := light - before
+	var share := shoal_share()
 	var washed := mini(int(seconds / Balance.AWAY_DROP_EVERY), maxi(0, Balance.AWAY_DROPS - drops))
 	drops += washed
-	var hatched: Array[int] = []
+	var hatched: Array[int] = split
 	var owned: Array[int] = []
 	for i in levels.size():
 		if levels[i] > 0:
@@ -211,4 +608,4 @@ func pass_time(seconds: float, rng: RandomNumberGenerator) -> Dictionary:
 			var kind := owned[rng.randi() % owned.size()]
 			free[kind] += 1
 			hatched.append(kind)
-	return {"seconds": seconds, "light": income, "drops": washed, "hatched": hatched}
+	return {"seconds": seconds, "light": earned, "shoal": earned * share / (1.0 + share), "drops": washed, "hatched": hatched}

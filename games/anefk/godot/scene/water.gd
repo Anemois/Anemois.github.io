@@ -1,6 +1,6 @@
 class_name Water
 extends ColorRect
-## The surface: keeps the ripples and hands them to the shader.
+## The surface: keeps the ripples and hands them to the shader of the place in view.
 
 const MOST := 12
 const LIFE := 3.2
@@ -13,18 +13,13 @@ var surface: ShaderMaterial
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	ripples.resize(MOST)
-	surface = Textures.shaded(preload("res://scene/water.gdshader"))
-	material = surface
 
 
-func fit(area: Vector2) -> void:
-	size = area
-	surface.set_shader_parameter("size", area)
-	surface.set_shader_parameter("moon", moon())
-
-
-func moon() -> Vector2:
-	return Vector2(size.x * 0.665, size.y * 0.335)
+## Another place, another surface: still water at first.
+func use(look: ShaderMaterial) -> void:
+	surface = look
+	material = look
+	used = 0
 
 
 func ripple(at: Vector2, strength: float) -> void:
