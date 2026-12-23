@@ -116,6 +116,18 @@ const SUBCASES = {
         "before-20": (d) => d.t < 1200,
         "from-20": (d) => d.t >= 1200,
     },
+    // late to a fight the own team opened: whether the hero got there, how the fight went, the game's state
+    late: {
+        "came": (d) => d.came,
+        "never": (d) => !d.came,
+        "won-fight": (d) => d.won,
+        "not-won": (d) => !d.won,
+        "behind": (d) => d.behind > 0,
+        "not-behind": (d) => !d.behind,
+        "not-behind-never": (d) => !d.behind && !d.came,
+        "before-20": (d) => d.t < 1200,
+        "from-20": (d) => d.t >= 1200,
+    },
     // little objective damage: whether the souls went elsewhere (farmed on par but didn't push), the player
     // was poor overall, fought heroes instead, and where the team stood at 20:00. A rule without deaths is
     // tested on the mistake itself (one item), not on a list.
@@ -292,7 +304,8 @@ for(const entry of entries) {
             ...(P.fightsLost ? [{...P.fightsLost, key: "lost-fights", sure: "unmarked"}] : []),
             ...(P.awayFrom ? [{...P.awayFrom, key: "away", sure: "unmarked"}] : []),
             ...(P.objLow ? [{...P.objLow, sure: "unmarked"}] : []),
-            ...(P.falls ? [{...P.falls, sure: "unmarked"}] : [])];
+            ...(P.falls ? [{...P.falls, sure: "unmarked"}] : []),
+            ...(P.late ? [{...P.late, sure: "unmarked"}] : [])];
         for(const [key, m] of new Map(all.flatMap((m) => keysOf(m).map((k) => [k, m]))).entries()) {
 
             const r = rule(key);

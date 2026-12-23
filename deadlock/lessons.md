@@ -55,6 +55,8 @@ history.md and one short rule here.
 
 - `route` hangs every page but the home on the wall (`pageSheet`). Views return their
   plain HTML; don't wrap them again or add a second way back.
+- A page's side column hangs as pinned notes on desktop (`.cw-page .dl-cols > aside`, tack and string
+  in CSS): put side cards in that `<aside>`, and don't style them per page.
 - Live evidence on the case wall goes through `late()`: the wall never waits
   for a fetch, and a failed fetch keeps the sheet's plain note.
 - Each case-wall sheet gets the class `cw-<id>`: keep sheet ids apart from
@@ -118,6 +120,7 @@ player and the player's own team. Tag each mistake Sure, Likely or Possible.
 - little damage on objectives
 - farm time late in the game (never shipped)
 - being away from a falling structure, or not trading for it (only measures being behind)
+- being late to a fight the own team opened (winners open more fights, so it marks them more)
 
 Lane counts only lanes lost with no lane death, and unspent souls only deaths
 from 20:00 (tagged Possible: it fails "+fights" on set C).

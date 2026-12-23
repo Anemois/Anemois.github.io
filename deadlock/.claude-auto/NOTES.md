@@ -65,10 +65,13 @@ of the hour on the top open item of the roadmap, then small fixes.
    for pros: a name on the Pro meta sheet pins that pro's file beside the
    sheet (`proFile`; week's win rate vs the busiest pros, games vs the
    median of the 60 busiest, heroes played most, last pro match seen), and
-   the opening view keeps the top sheets whole. Next: (e) sub-pages as
-   their own small sheets beside the page (a hero's matchups pinned next to
-   the hero page), only if it reads better than tabs, so try it on one page
-   first; roadmap 4 is mostly done.
+   the opening view keeps the top sheets whole. Dec 23 00:46 UTC: (e) in
+   its light form: on desktop every page's side column (hero, pro, player)
+   is a column of notes pinned beside the sheet, a tack each, one red string
+   behind, a slight tilt, hanging past the sheet's edge from 1300 px. Next:
+   (f) the same idea where a page has tabs (match, player): the tab row as
+   tabbed file folders, or the open tab's cards pinned like the side notes;
+   try it on the match page first and keep it only if it reads better.
 1. **Make the match review the headline.** Most mistake rules were retired as
    "just measures the losing team" (lessons.md). What's left is thin. Build
    the next generation from position data: rotations and objective presence
@@ -79,17 +82,20 @@ of the hour on the top open item of the roadmap, then small fixes.
    (knowledge/match-data.md). Dec 22 20:46 UTC: the trade rule built in
    analysis.js (`fallsOf`, study only) and judged on all three sets: every
    "took nothing back" signal is just being behind, so nothing ships (last
-   section of match-data.md). Two position rules have now failed the same
-   way: the next try needs a moment the player chose, such as arriving late
-   to a fight their own team started, not a structure falling on them.
-2. **Join the review to the board.** Mostly done (Dec 22 15:50 UTC): every
+   section of match-data.md). Dec 23 00:46 UTC: late to a fight the own team
+   opened (`lateOf`, study only) marks winners more on all three sets (odds
+   0.58 to 0.62; winners open more fights); dropped. Three position rules
+   have now failed. A fair next try is a rate per chance (late in what share
+   of the fights the team opened), or a different kind of evidence: item
+   timings against the hero's pros (`orderTimes`).
+2. **Join the review to the board.** Done (Dec 23 00:46 UTC: a fight lost
+   short marks the short side's heroes that were there, `f.who`). Earlier (Dec 22 15:50 UTC): every
    time in "What decided it" and in the mistakes' facts links to the Board tab
    a few seconds before it (`?t=&c=&m=`), with a case line naming the finding
    and linking back, and the heroes it is about circled in stamp red
    (`CASES` in matches.js). Dec 22 19:07 UTC: each death on the death map and
    the focused player's death times open the board 8 s before, the dead hero
-   and the killer marked (case "died"). Left: lost-short fights mark nobody
-   yet (needs the fight's slots in `A.short`, an analysis change). "What
+   and the killer marked (case "died"). "What
    killed them" links too: each hero's top killer opens the board at the
    first kill that hero finished (case "killer", Dec 22 19:47 UTC; 88% of
    rows link on the Dec 22 samples, real.mjs prints the share).
@@ -105,9 +111,9 @@ of the hour on the top open item of the roadmap, then small fixes.
    heroes" button, meta tiles one line each). 1440: the hero page's items
    table shows 12 rows with a button. First load: snapshot fetched early from
    index.html, modules preloaded, numbers to 5 decimals, e6 / DLNS build paths
-   dropped (real snapshot 265 to 175 KB gzipped; slow 3G 3.2 to 2.5 s). Left:
-   the hero page's left column is still about twice the right (the builds card
-   is most of it); the rest of the snapshot is `general` (405 KB raw, counters,
+   dropped (real snapshot 265 to 175 KB gzipped; slow 3G 3.2 to 2.5 s). The
+   hero page's columns now end near each other (skill order moved beside the
+   builds, Dec 23; its grid shrinks to fit instead of scrolling). Left: the rest of the snapshot is `general` (405 KB raw, counters,
    item times, hero items) and the pro build paths (350 KB). Look at a real
    phone home once the new snapshot is live (fake data has 30 long names).
 5. **Noir leftovers: done** (Dec 22 17:05 UTC check). The `rotate(45deg)`
@@ -136,6 +142,16 @@ with typical-player metrics when that endpoint stops giving 504; Away
 
 Each entry: what the big piece was, what small fixes, what blocked, next.
 Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
+
+- **Dec 23 00:46 UTC.** Big piece: roadmap 0 (e). Every page's side column
+  on desktop hangs as pinned notes beside the sheet (CSS only, in the
+  `.cw-page .dl-cols > aside` block); the hero page's skill order moved to
+  the top of that column and its grid shrinks to fit (it used to scroll on
+  phones too). Small: roadmap 2 closed, a fight lost short marks its heroes
+  on the board; roadmap 1's "late to a fight the team opened" built and
+  judged on three sets, winners do it more, dropped (match-data.md). smoke
+  checks each. Next: roadmap 0 (f) on the match page, or roadmap 4's
+  snapshot `general`.
 
 - **Dec 22 23:46 UTC.** Big piece: roadmap 4's second half. Phone home
   column (line-up best and worst four plus a button, meta tiles as lines),
@@ -183,16 +199,3 @@ Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
   checks the away / at-trade / defended reading on a placed match. Next:
   roadmap 0 (e) or the pro file on the wall, or roadmap 4; roadmap 1 only
   with a new idea about a moment the player chose.
-
-- **Dec 22 19:47 UTC.** Big piece: roadmap 0, a hero's file on the wall.
-  Clicking a mugshot in the line-up no longer leaves the wall: the hero's
-  file is pinned over it (template per mug, `heroFile` in home.js; numbers
-  checked against the Dec 22 snapshot: Baba, Apollo, Mirage read right).
-  Its links dive into the file and come back to the line-up. smoke checks a
-  file per mug with baselines and no nested links; browser.mjs `wallFile`
-  opens, closes (Escape, ×), follows it at 1440 and checks a phone still
-  leaves. Small: "What killed them" links each top killer to the board at
-  their first kill on that hero. Roadmap 1 groundwork: "away from a
-  falling objective" tested on all three sets and dropped (winners do it
-  more). Next: roadmap 1, a trade rule built in analysis.js; it has waited
-  four runs while the wall moved on.

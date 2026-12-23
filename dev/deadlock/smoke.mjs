@@ -800,6 +800,24 @@ try {
     const respawned = placed({12: 6000});
     respawned.players = respawned.players.map((p) => p.player_slot === 12 ? {...p, death_details: [{game_time_s: 900, death_duration_s: 40}, ...p.death_details]} : p);
     expect(!awayM(analyseMatch(respawned)), "analysis: a hero who just respawned counts as away");
+    // late to a fight the team opened (study only): slot 12, 152 m off at 15:50, is late only when its side
+    // landed that fight's first kill; at 25 m (in the fight) or 203 m (too far to have been there) never
+    {
+
+        const f = aw.fights.find((x) => x.start === 950);
+        const opened = 1 - f.list[0].team;
+        const lt = aw.players.find((P) => P.slot === 12);
+        const l950 = lt.late?.list.find((x) => x.t === 950);
+        expect(opened === lt.team ? l950 && Math.round(l950.start) === 152 && l950.came === false : !l950, `analysis: late to a fight the team opened is misread ${JSON.stringify(l950)} opened by ${opened}`);
+        // the side that opened it: one of its heroes with no part in the deaths, moved 152 m off the first death
+        const idle = aw.players.find((P) => P.team === opened && !f.list.some((d) => d.slot === P.slot || d.killer === P.slot) && !P.gone);
+        const spot = f.spots[0].at.x; // the first death (placed() offsets are map units)
+        const lt2 = idle && analyseMatch(placed({12: 6000, [idle.slot]: spot + 6000})).players.find((P) => P.slot === idle.slot).late?.list.find((x) => x.t === 950);
+        expect(idle && lt2 && Math.round(lt2.start) === 152 && lt2.came === false && lt2.won === (f.winner === opened), `analysis: a hero 152 m off a fight their side opened is not late to it ${idle?.slot} ${JSON.stringify(lt2)}`);
+        expect(!analyseMatch(placed({12: 1000})).players.find((P) => P.slot === 12).late?.list.some((x) => x.t === 950) &&
+            !analyseMatch(placed({12: 8000})).players.find((P) => P.slot === 12).late?.list.some((x) => x.t === 950), "analysis: a hero in the fight, or too far off, counts as late to it");
+
+    }
     // heroes in each fight: Hidden King had 6 at the 15:50 fight, Archmother 5 (slot 12 away)
     const f950 = aw.fights.find((f) => f.start === 950);
     expect(f950?.size?.join() === "6,5" && analyseMatch(placed({})).fights.find((f) => f.start === 950).size.join() === "6,6" && !A.fights.some((f) => f.size), `analysis: heroes in a fight are miscounted ${f950?.size}`);

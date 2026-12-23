@@ -714,6 +714,46 @@ function shortFightsOf(fights, objectives, away) {
 }
 
 
+// Late to a fight the team opened (study only): after the lanes, the team drew first blood in a fight of
+// two or more deaths, and a hero of that team who was up, not leaving and had no part in the deaths
+// stood WALK_FROM to WALK_TO m from that first death as it happened, close enough to have been there.
+// It is a moment the hero chose, unlike a fight that came to them (roadmap 1). Each entry: {t, start
+// (m at the first death), came (got within FIGHT_NEAR before it ended), won (the team won the fight
+// by the fight rule), behind (souls behind at the start, 0 if not)}.
+const WALK_FROM = 90, WALK_TO = 180;
+function lateOf(players, fights, at, lead = []) {
+
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) / UNITS_PER_M;
+    const out = new Map();
+    for(const f of fights) {
+
+        if(f.start <= LANE_END || f.list.length < 2 || !f.spots?.length)
+            continue;
+        const team = 1 - f.list[0].team; // the side that landed the first kill
+        const first = f.spots[0];
+        if(first.t !== f.start)
+            continue;
+        for(const p of players) {
+
+            if(p.team !== team || (p.gone != null && p.gone <= f.end) || f.list.some((d) => d.slot === p.player_slot || d.killer === p.player_slot) || deadIn(p, f.start - AWAY_BEFORE, f.end + 1))
+                continue;
+            const from = at(p.player_slot, f.start);
+            const start = from ? dist(from, first.at) : null;
+            if(start == null || start <= WALK_FROM || start > WALK_TO)
+                continue;
+            const far = f.near(p);
+            const list = out.get(p.player_slot) || [];
+            list.push({ t: f.start, start, came: far != null && far <= FIGHT_NEAR, won: f.winner === team, behind: behindAt(lead, f.start, team) || 0 });
+            out.set(p.player_slot, list);
+
+        }
+
+    }
+    return out;
+
+}
+
+
 // How far behind a team was at a moment: the souls gap, read in a straight line between the samples around
 // it, when it was at least LEAD_HELD and LEAD_SHARE of the team's own souls (as for a lead not used), else 0.
 // `lead` holds [time, hidden king's lead, the trailing team's souls] rows in time order.
@@ -1285,6 +1325,7 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
     const away = at && !brawl ? awayOf(players, fights, objectives, at, combatOf(tracks), lead) : new Map();
     const short = at && !brawl ? shortFightsOf(fights, objectives, away) : null;
     const falls = at && !brawl ? fallsOf(players, mi.objectives, at, lead) : new Map();
+    const lateTo = at && !brawl ? lateOf(players, fights, at, lead) : new Map();
     const map = at ? deathMapOf(mi.match_paths, players, fights, objectives) : null;
     // which half of the map each placed death was on (the death map's line between the bases)
     const half = new Map((map?.deaths || []).map((d) => [`${d.slot}:${d.t}`, d.enemyHalf]));
@@ -1297,6 +1338,8 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
         P.time = timeUse?.get(P.slot) || null;
         // own structures that fell while this hero was up, for the study script (not shown)
         P.falls = falls.has(P.slot) ? { key: "falls", list: falls.get(P.slot) } : null;
+        // fights the team opened while this hero was a short walk off, for the study script (not shown)
+        P.late = lateTo.has(P.slot) ? { key: "late", list: lateTo.get(P.slot) } : null;
         P.killed = killedOf(players.find((p) => p.player_slot === P.slot), players, lethal);
         P.held = heldOf(players.find((p) => p.player_slot === P.slot), players, cc);
 

@@ -654,3 +654,23 @@ Read: every "took nothing back" signal lives in the behind case and is gone when
 choice. Being at the trade leans to winners, most when not behind, but not once the team's lost fights are
 held equal, so it isn't shown as praise either. Nothing ships; `fallsOf` stays for the study script, so a later
 rule about where a hero was can start from it.
+
+## Late to a fight the own team opened: winners do it more (2026-12-23, run at 00:46 UTC; judged in analysis.js)
+
+Question for roadmap 1, the "moment the player chose" idea: after 9:00, the team lands the first kill of a
+fight with two or more deaths, and one of its heroes who is up, not leaving and has no part in the deaths
+stands 90 to 180 m from that first death (close enough to have been there, outside FIGHT_NEAR). Built in
+`analysis.js` (`lateOf`, P.late, not shown on the page), judged with `study.mjs --split` on the three
+120-match sets. Odds vs deaths (+state, +fights) per set 22 / 22b / 22c:
+
+| sub-case | vs deaths | +state | +fights |
+| --- | --- | --- | --- |
+| any late | 0.62 / 0.59 / 0.58 | 0.64 / 0.59 / 0.59 | 0.51 / 0.59 / 0.57 |
+| never got there, not behind | 0.63 / 0.44 / 0.62 | 0.69 / 0.48 / 0.64 | 0.61 / 0.57 / 0.72 |
+| the fight was not won | 1.06 / 0.99 / 0.97 | 1.06 / 0.92 / 1.03 | 0.80 / 0.74 / 0.89 |
+| behind | 1.85 / 1.92 / 1.86 | 1.58 / 1.56 / 1.92 | 0.90 / 0.68 / 0.55 |
+
+Read: winners open more fights, so they have more chances to have someone a walk away, and it marks them
+more on every set. Only the behind case leans to losers, and it fails "+fights" on all three sets and is
+the scoreboard again (rule 5). Nothing ships. `lateOf` stays for the study script. A fair next try would
+need a rate per chance (late in what share of the fights the team opened), not a flag per player.
