@@ -95,7 +95,15 @@ of the hour on the top open item of the roadmap, then small fixes.
    first big item is only a weak sign, kept as a display. Re-think before
    the next try: the next rule needs a new kind of evidence (what the hero
    did instead and whether it paid off), or the review leans on what it
-   already says well (turning point, fights, the board).
+   already says well (turning point, fights, the board). Dec 23 03:46 UTC:
+   took the second road. A Fights tab lists every fight of two or more
+   deaths in order, by stretch of the game: who won it and by how much, the
+   heroes each side had there, whose half it was on, who fell, what the
+   winners took off the back of it and what the losers took meanwhile; each
+   time, and each fight dot on the souls graph, opens the board with the
+   fight's heroes marked (case "fights"). Descriptive, so no study needed.
+   Next on this road: a fight's row could say what turned it (first death,
+   who came late) only if a rule for that passes the test.
 2. **Join the review to the board.** Done (Dec 23 00:46 UTC: a fight lost
    short marks the short side's heroes that were there, `f.who`). Earlier (Dec 22 15:50 UTC): every
    time in "What decided it" and in the mistakes' facts links to the Board tab
@@ -153,6 +161,18 @@ with typical-player metrics when that endpoint stops giving 504; Away
 Each entry: what the big piece was, what small fixes, what blocked, next.
 Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
 
+- **Dec 23 03:46 UTC.** Big piece: roadmap 1 re-thought as "lean on what
+  the review says well". New Fights tab (`fightsCard` in matchreport.js,
+  `?tab=fights`, HELP "fights"): every fight in order under stretch lines,
+  result, heroes there, whose half, the fallen as faces per team, what was
+  taken after or meanwhile; a long list opens on fights someone won with a
+  button for the close ones (real sets: median 17 to 18 fights a match,
+  about a third close). Checked on all 360 study matches (no NaN, a killer
+  with no player no longer prints "undefined"). Small: the souls graph's
+  fight dots are links to the board. smoke and browser.mjs check each.
+  Next: roadmap 3 if transcripts arrive; else a real look at a live match's
+  Fights tab, then the case wall ideas that read better on a real look.
+
 - **Dec 23 02:47 UTC.** Big piece: roadmap 1's rate per chance (`lateOf`
   counts chances, P.lateRate, four share rules in study.mjs), judged on all
   three sets: winners are late or absent as often or more, dropped
@@ -193,16 +213,3 @@ Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
   5 decimals and only the pro cohort keeps build paths. smoke and
   browser.mjs check each. Next: roadmap 0 (e), or a real-data look at the
   phone home; roadmap 1 only with a moment the player chose.
-
-- **Dec 22 22:47 UTC.** Big piece: roadmap 4 at 390 px. A sweep of every
-  `.dl-scroll` at 390 (temporary print in browser.mjs) found tables wider
-  than the card on heroes, items, pro, player and match pages. Scoreboard:
-  a card per player under 560 px, each stat labelled by `data-l` (thead
-  hidden; the label is `::after` with `order:-1`, since `::before` is the
-  best-in-match star). Other tables: first column sticky, hero roles hidden
-  on phones; the player build table is left out (its first column is a row
-  number, and it is only 20 px too wide). smoke checks every stat cell has
-  a label; browser.mjs checks no scoreboard cell is past a phone's edge and
-  wide tables keep their first column, and its table-row check now skips
-  tables turned into cards. Next: roadmap 4's 1440 half and the phone home
-  column, or roadmap 0 (e).

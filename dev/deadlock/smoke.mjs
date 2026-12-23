@@ -343,6 +343,17 @@ try {
     const mistakesHtml = (await page(`#/match/${matchId}?tab=mistakes`)).html;
     expect(!/class="to-board"/.test(mistakesHtml) || /class="to-board" href="#\/match\/\d+\?tab=board&t=\d+&c=(death|unspent)&m=\d+"/.test(mistakesHtml),
         "mistakes: a timed fact links to the board without its case or player");
+    // the Fights tab: every fight of two or more deaths in order, each time opening the board with its heroes marked
+    expect(/href="#\/match\/\d+\?tab=fights">Fights <small>\d+<\/small>/.test(overview), "match: no Fights tab with its count");
+    const fightsHtml = (await page(`#/match/${matchId}?tab=fights`)).html;
+    const fightRows = count(fightsHtml, /<li class="fl-row/g);
+    expect(/Every fight/.test(fightsHtml) && fightRows >= 1, "match: the Fights tab lists no fights");
+    expect(count(fightsHtml, /<a class="to-board" href="#\/match\/\d+\?tab=board&amp;t=\d+&amp;c=fights&amp;m=\d+(?:\.\d+)*"/g) === fightRows, "match: a fight in the list does not open the board with its heroes marked");
+    expect(!/won \d+ for \d+[^<]*<small>undefined/.test(fightsHtml) && !/NaN|undefined/.test(fightsHtml.replace(/<script[\s\S]*?<\/script>/g, "")), "match: the Fights tab prints NaN or undefined");
+    expect(fightRows <= 12 || !/fl-row even/.test(fightsHtml) || (/clipeven/.test(fightsHtml) && /data-more="Show the \d+ close fights? too"/.test(fightsHtml)), "match: a long fight list has no button for the close fights");
+    expect(/<li class="fl-phase">In lane, to 9:00<\/li>/.test(fightsHtml) || !/>[0-8]:\d\d<\/a>/.test(fightsHtml), "match: the fight list does not open the lane stretch with its line");
+    // the souls graph's fight dots open the board too
+    expect(/<a class="sg-fight[^"]*"[^>]*href="#\/match\/\d+\?tab=board&amp;t=\d+&amp;c=fights/.test(overview), "match: the souls graph's fight dots do not open the board");
     const boardTab = (await page(`#/match/${matchId}?tab=board&t=600`)).html;
     expect(count(boardTab, /class="sb-tok t[01]"/g) === 12 && /type="range" min="0" max="\d+"[^>]*value="600"/.test(boardTab) && /class="k k[01]"/.test(boardTab) && /class="o o[01]"/.test(boardTab) && !/Scoreboard/.test(boardTab),
         "match: the Board tab lacks tokens, the timeline at ?t=, or its kill and structure marks");
@@ -430,7 +441,7 @@ try {
     expect(!/Stunned or rooted \d+ s|resist only at|No (bullet|spirit) resist against/.test(match), "match: a retired resist or crowd control mistake is on the page");
     expect(/not available/.test((await page("#/match/1")).html), "match: a missing match shows no message");
     expect(/<ol class="objlog">/.test(match) && /class="nv/.test(match), "match: no objectives in order with heroes up");
-    for(const [re, what] of [[/What decided it/, "turning point card"], [/Costliest mistakes/, "mistakes card"], [/class="mist/, "player mistakes"], [/class="turn"/, "turning point band on the souls graph"], [/<i class="sg-fight sg-t[01][^"]*" style="left:[\d.]+%;top:[\d.]+%;width:[\d.]+px;height:[\d.]+px" title="Fight at \d+:\d\d: /, "won fights on the souls graph"], [/Fights won/, "fights won"]])
+    for(const [re, what] of [[/What decided it/, "turning point card"], [/Costliest mistakes/, "mistakes card"], [/class="mist/, "player mistakes"], [/class="turn"/, "turning point band on the souls graph"], [/<(?:i|a) class="sg-fight sg-t[01][^"]*" style="left:[\d.]+%;top:[\d.]+%;width:[\d.]+px;height:[\d.]+px" title="Fight at \d+:\d\d: /, "won fights on the souls graph"], [/Fights won/, "fights won"]])
         expect(re.test(match), `match: no ${what}`);
 
     // the player's own link opens their mistakes, or marks them among the players with none

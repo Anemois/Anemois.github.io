@@ -554,3 +554,80 @@ export function lanesCard(lanes, L, nameOf, focus) {
     return card("Lanes at 9:00", `<div class="dl-scroll"><table class="dl-tbl ec-tab ln-tab"><thead><tr><th>Player</th><th class="n">Souls</th><th class="n">Last hits</th><th class="n">Denies</th><th class="n">Deaths</th><th class="n"><span class="wide">First </span>tier 3</th></tr></thead>${lanes.map(lane).join("")}</table></div>`, help("lanes"), "lanes");
 
 }
+
+
+// Every fight of the game in order (deaths no more than 20 s apart, two or more of them): who won it
+// and by how much, the heroes each side had there, who fell, and what the winners took off the back of
+// it, or the losers took elsewhere meanwhile. Each time opens the Board tab a few seconds before the
+// fight with everyone who died or got a kill in it marked. Single kills are counted, not listed.
+const FIGHT_TRADE = 90; // an objective the losers took this soon after a fight's start was taken while it went on
+export function fightsCard(A, L, toBoard = null) {
+
+    const fights = (A.fights || []).filter((f) => f.list.length >= 2);
+    if(!fights.length)
+        return "";
+    const singles = (A.fights || []).length - fights.length;
+    // a slot with no player in the analysis (a killer who left before the stats began) has no hero
+    const heroOf = (slot) => {
+
+        const P = A.players.find((x) => x.slot === slot);
+        return P ? L.H(P.hero_id) : null;
+
+    };
+    const won = A.won;
+    // each side's fights won, against the other side's, and how many of them led to an objective
+    const side = (t) => fights.filter((f) => f.winner === t);
+    const even = fights.filter((f) => f.winner == null).length;
+    const strip = `<div class="dl-strip small">` +
+        [won, 1 - won].map((t) => stat(`${side(t).length} / ${side(1 - t).length}`, `Fights won, <span class="t${t}">${esc(TEAMS[t])}</span>`, `${side(t).filter((f) => f.took.length).length} of them led to an objective`)).join("") +
+        stat(String(even), "No clear winner", `of ${fights.length}; ${singles} single ${singles === 1 ? "kill" : "kills"} not listed`) +
+        `</div>`;
+    const icons = (ds) => ds.map((d) => {
+
+        const H = heroOf(d.slot), K = d.killer != null ? heroOf(d.killer) : null;
+        const name = H?.name || "A hero";
+        return `<span class="fl-dead" title="${esc(name)} died ${mmss(d.t)}${K ? `, killed by ${esc(K.name)}` : ""}">${img(H?.icon, name) || esc(name.slice(0, 2))}</span>`;
+
+    }).join("");
+    // whose half of the map a fight was on: where most of its placed deaths were (the death map's
+    // line between the bases); a fight split down the middle, or with nothing placed, names none
+    const halfOf = new Map((A.map?.deaths || []).filter((d) => d.enemyHalf != null).map((d) => [`${d.slot}:${d.t}`, d.enemyHalf ? 1 - d.team : d.team]));
+    const sideOf = (f) => {
+
+        const on = f.list.map((d) => halfOf.get(`${d.slot}:${d.t}`)).filter((x) => x != null);
+        const n1 = on.filter((x) => x === 1).length, n0 = on.length - n1;
+        return on.length && n0 !== n1 ? (n1 > n0 ? 1 : 0) : null;
+
+    };
+    // the game's stretches, each opened by a line in the list
+    const PH = [[0, "In lane, to 9:00"], [540, "9:00 to 20:00"], [1200, "20:00 on"]];
+    const phaseOf = (t) => PH.filter((p) => t >= p[0]).length - 1;
+    const rows = fights.map((f, i) => {
+
+        const w = f.winner;
+        const slots = f.list.flatMap((d) => [d.slot, d.killer]).filter((x) => x != null);
+        const time = toBoard ? `<a class="to-board" href="${esc(toBoard(f.start - 5, "fights", slots))}" title="This fight on the board"><i aria-hidden="true">⌖</i>${mmss(f.start)}</a>` : mmss(f.start);
+        const result = w == null ? `No clear winner: <span class="t0">${esc(TEAMS[0])}</span> lost ${f.lost[0]}, <span class="t1">${esc(TEAMS[1])}</span> ${f.lost[1]}` : `<span class="t${w}">${esc(TEAMS[w])}</span> won ${f.lost[1 - w]} for ${f.lost[w]}`;
+        // heroes there only when both sides were placed (a side of 0 means its killers had no position)
+        const where = sideOf(f);
+        const there = [
+            f.size?.[0] && f.size?.[1] ? `${f.size[w ?? 0]} heroes against ${f.size[1 - (w ?? 0)]}` : "",
+            where == null ? "" : `on <span class="t${where}">${esc(TEAMS[where])}</span>'s half`,
+        ].filter(Boolean).join(", ");
+        const traded = w == null ? [] : (A.objectives || []).filter((o) => o.by === 1 - w && o.t >= f.start && o.t <= f.start + FIGHT_TRADE);
+        const after = [
+            f.took.length ? `then took ${objNames(f.took)}` : "",
+            traded.length ? `<span class="t${1 - w}">${esc(TEAMS[1 - w])}</span> took ${objNames(traded)} meanwhile` : "",
+        ].filter(Boolean).join("; ");
+        const fallen = [0, 1].map((t) => `<span class="fl-side t${t}">${icons(f.list.filter((d) => d.team === t)) || "<i>–</i>"}</span>`).join("");
+        const ph = phaseOf(f.start), head = i === 0 || phaseOf(fights[i - 1].start) !== ph ? `<li class="fl-phase">${PH[ph][1]}</li>` : "";
+        return head + `<li class="fl-row${w == null ? " even" : ` w${w}`}${f.took.length ? " took" : ""}"><span class="fl-t">${time}</span>` +
+            `<span class="fl-what"><b>${result}</b>${there ? `<small>${there}</small>` : ""}${after ? `<small class="fl-after">${after}</small>` : ""}</span>` +
+            `<span class="fl-fallen">${fallen}</span></li>`;
+
+    }).join("");
+    // a long list opens on the fights someone won; the close ones are a button away
+    const more = fights.length > 12 && even ? `<button class="dl-more" type="button" aria-expanded="false" data-more="Show the ${even} close ${even === 1 ? "fight" : "fights"} too" data-less="Only fights someone won">Show the ${even} close ${even === 1 ? "fight" : "fights"} too</button>` : "";
+    return card("Every fight", strip + `<ol class="fl-list">${rows}</ol>` + more, help("fights"), "fights" + (more ? " clipeven" : ""));
+
+}

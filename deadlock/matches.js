@@ -4,7 +4,7 @@ import { BALANCE_PATCH } from "./guides.js";
 import { analyseMatch, econOf, lanesOf, matchBadge, timing, LANE_BIG, REJUV_FOR, awardsOf, mvpOf, ACCOLADE_BIG, pathsOf, respawnAt } from "./analysis.js";
 import { matchBoard } from "./board.js";
 import { distsByHero, isBrawl, matchScores, METRICS, verdict } from "./playerstats.js";
-import { decidedCard, mistakesCard, timeCard, killedCard, mapCard, econCards, lanesCard } from "./matchreport.js";
+import { decidedCard, fightsCard, mistakesCard, timeCard, killedCard, mapCard, econCards, lanesCard } from "./matchreport.js";
 import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, folder, card, empty, stat, help } from "./ui.js";
 
 
@@ -221,6 +221,7 @@ export async function matchView(ctx, idText, q = {}) {
     const list = [
         { k: "overview", label: "Overview" },
         A && { k: "mistakes", label: "Mistakes", n: A.players.reduce((n, P) => n + P.mistakes.length, 0) },
+        A?.fights?.some((f) => f.list.length >= 2) && { k: "fights", label: "Fights", n: A.fights.filter((f) => f.list.length >= 2).length },
         A?.time && { k: "time", label: "Time" },
         E && { k: "souls", label: "Souls" },
         deaths && { k: "deaths", label: "Deaths", n: players.reduce((n, p) => n + (p.deaths || 0), 0) },
@@ -246,10 +247,11 @@ export async function matchView(ctx, idText, q = {}) {
     const nav = list.length > 1 ? tabs(list, tab, (k) => link(k), "ptabs mtabs") : "";
     const body = {
         overview: () => (A ? decidedCard(A, toBoard) : "") +
-            card("Souls lead", soulsGraph(teams, mi, dur, A)) +
+            card("Souls lead", soulsGraph(teams, mi, dur, A, toBoard)) +
             scoreboard(ctx, teams, won, brawl ? "street brawl players" : group ? `${group.label || "same-rank"} players` : "players of all ranks", focus) +
             lanesCard(lanes, L, nameOf, focus) + objectivesCard(mi, A),
         mistakes: () => mistakesCard(A, L, nameOf, focus, toBoard),
+        fights: () => fightsCard(A, L, toBoard),
         time: () => timeCard(A, L, nameOf, q.tu, (k) => link("time", { tu: k === "all" ? null : k })),
         souls: economy,
         deaths: () => deaths,
@@ -271,6 +273,7 @@ const CASES = {
     unspent: ["Souls unspent", "mistakes"],
     died: ["A death on the map", "deaths"],
     killer: ["First kill by the hero who did the most", "deaths"],
+    fights: ["A fight in the list", "fights"],
 };
 
 
@@ -310,7 +313,7 @@ export function sameOrder(ctx, hero, buys, group, general, shares = false) {
 
 // Team souls difference over time, with destroyed objectives and mid boss kills as ticks, won
 // fights as dots and the turning point as a band.
-function soulsGraph(teams, mi, dur, A) {
+function soulsGraph(teams, mi, dur, A, toBoard = null) {
 
     const turn = A?.turn;
     const times = [...new Set(teams.flat().flatMap((p) => (p.stats || []).map((s) => s.time_stamp_s)))].sort((a, b) => a - b);
@@ -364,7 +367,9 @@ function soulsGraph(teams, mi, dur, A) {
 
         const d = (5 + Math.min(4, f.list.length) * 1.8 + 2).toFixed(1);
         const title = `Fight at ${mmss(f.start)}: ${TEAMS[f.winner]} won ${f.lost[1 - f.winner]} for ${f.lost[f.winner]}${f.size ? `, ${f.size[f.winner]} heroes against ${f.size[1 - f.winner]}` : ""}${f.took.length ? ", then took " + f.took.map((o) => o.name).join(", ") : ""}`;
-        return `<i class="sg-fight sg-t${f.winner}${f.took.length ? " took" : ""}" style="left:${px((f.start + f.end) / 2)}%;top:${py(0)}%;width:${d}px;height:${d}px" title="${esc(title)}"></i>`;
+        // with paths, each dot opens the board just before its fight, everyone who died or killed in it marked
+        const attr = `class="sg-fight sg-t${f.winner}${f.took.length ? " took" : ""}" style="left:${px((f.start + f.end) / 2)}%;top:${py(0)}%;width:${d}px;height:${d}px" title="${esc(title)}"`;
+        return toBoard ? `<a ${attr} href="${esc(toBoard(f.start - 5, "fights", f.list.flatMap((x) => [x.slot, x.killer]).filter((x) => x != null)))}" aria-label="${esc(title)}, on the board"></a>` : `<i ${attr}></i>`;
 
     }).join("");
     return `<div class="sg-graph"><svg class="souls" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" role="img" aria-label="Souls lead over the game">` +

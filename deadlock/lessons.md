@@ -87,6 +87,8 @@ history.md and one short rule here.
 - Round times to the second before splitting them (`mmss`).
 - Never write the same popup key twice in `caveats.js`: the second silently
   replaces the first.
+- Stats samples are 3 to 5 minutes apart: no souls swing can be pinned on one fight. Describe a
+  fight by its deaths, heroes there and the objectives around it.
 - Compare buy times only with players who bought in the same order
   (`orderTimes`), never with the API's mixed average. Show a dash where the
   data is thin.
