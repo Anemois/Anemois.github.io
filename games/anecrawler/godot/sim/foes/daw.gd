@@ -16,6 +16,8 @@ var nest := Vector2.ZERO
 var side := 1.0
 # until it dares again
 var shy := 0.0
+# how long it has got no nearer in a dive
+var _hangs := 0.0
 
 
 func _init() -> void:
@@ -48,12 +50,15 @@ func mind(world: World, dt: float) -> void:
 				go("chase")
 			elif t > (CRY_STEADY if flame.poise > 0 else CRY):
 				go("dive")
+				_hangs = 0.0
 				world.emit("dive", pos, {"angle": face})
 		"dive":
 			face = (flame.pos - pos).angle()
 			strike = face
-			vel = Vector2.from_angle(face) * minf(DIVE, 150.0 + 900.0 * t)
-			if not _loose(world) or t > 2.0:
+			vel = _way_to(world, flame.pos) * minf(DIVE, 150.0 + 900.0 * t)
+			# against rock it gives up at once
+			_hangs = _hangs + dt if world.dungeon.slide(pos, vel * dt, radius, true).distance_to(pos) < vel.length() * dt * 0.4 else 0.0
+			if not _loose(world) or t > 2.0 or _hangs > 0.15:
 				shy = 0.6
 				go("chase")
 			elif pos.distance_to(flame.pos) < 20.0:
@@ -75,6 +80,11 @@ func mind(world: World, dt: float) -> void:
 			vel = Vector2.from_angle(-PI * 0.5) * 60.0
 			if t > 0.9:
 				hp = 0
+
+
+# Straight at it, or round the rock in between.
+func _way_to(world: World, goal: Vector2) -> Vector2:
+	return pos.direction_to(goal if world.dungeon.clear_line(pos, goal) else world.dungeon.toward(pos, goal))
 
 
 # Somewhere on the edge of the light, never close to anyone.

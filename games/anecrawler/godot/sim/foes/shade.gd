@@ -41,7 +41,7 @@ func mind(world: World, dt: float) -> void:
 				go("strike")
 				world.emit("lunge", pos, {"angle": strike})
 		"strike":
-			vel = Vector2.from_angle(strike) * (TIRED if lit and world.flame.poise > 0 else LUNGE)
+			vel = Vector2.from_angle(strike) * (TIRED if lit and world.flame.poise > 0 and world.flame.loose < Loose.ALONE else LUNGE)
 			blow(world)
 			if t > 0.62 or world.dungeon.is_solid(pos + vel.normalized() * 24.0):
 				go("spent")

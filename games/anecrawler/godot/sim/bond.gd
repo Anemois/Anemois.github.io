@@ -8,13 +8,16 @@ const NEAR := 90.0
 const NEAR_FALLEN := 120.0
 const PASSING := 34.0
 const REACH := 520.0
-# the flame has to be in a hand for so long before a catch bursts
-const RIPE := 1.2
+# the flame has to be in the same hands for so many seconds of fighting until it longs for others. Then a catch bursts and
+# feeds it, and gives the catcher a life back; before that it is only a catch.
+const RIPE := 7.0
+const GULP := 14.0
 const CATCH_REACH := 135.0
 const CATCH_WOUND := 5
 const CATCH_SHOVE := 430.0
 # the thrown flame's own burn on the way to a friend
 const CROSS_WOUND := 9
+const CROSS_WEAK := 4
 const HOT_TIME := 3.0
 # nothing hurts whoever has just caught it
 const CATCH_SAFE := 0.5
@@ -51,7 +54,19 @@ static func can_lift(world: World) -> bool:
 
 static func ripe(world: World, hero: Hero) -> bool:
 	var flame := world.flame
-	return flame.burning and (flame.t >= RIPE or flame.state == Flame.ORBIT or hero.relics.has(Relics.CATCH))
+	return flame.burning and (flame.yearn >= RIPE or hero.relics.has(Relics.CATCH))
+
+
+# While something fights them, the flame tires of hands that keep it. Alone it never does.
+static func long_for(world: World, dt: float) -> void:
+	var flame := world.flame
+	if world.mirror or not flame.burning or flame.yearn >= RIPE or not party(world):
+		return
+	if not world.foes.any(func(foe: Foe) -> bool: return foe.awake and foe.hp > 0 and foe.pos.distance_squared_to(flame.pos) < 520.0 * 520.0):
+		return
+	flame.yearn += dt
+	if flame.yearn >= RIPE:
+		world.emit("yearn", flame.pos, {"id": flame.holder})
 
 
 # ---- The pass ----
@@ -106,6 +121,12 @@ static func caught(world: World, hero: Hero, was_ripe: bool) -> void:
 		_saved(world, hero, by)
 		return
 	flame.take(world, hero, true, was_ripe)
+	if flame.gift:
+		flame.gift = false
+		flame.feed(world, GULP, hero.pos)
+		# and it warms whoever caught it: a life back, so throw it to the one who is hurt
+		hero.heal(world)
+		world.emit("glad", hero.pos, {"id": hero.id, "by": by})
 	_turn_heads(world, hero)
 
 
@@ -126,6 +147,8 @@ static func _saved(world: World, hero: Hero, by: int) -> void:
 	flame.thief = -1
 	flame.poise = 0
 	flame.holder = hero.id
+	flame.keeper = hero.id
+	flame.yearn = 0.0
 	flame.t = 0.0
 	hero.leap(world)
 	saved_burst(world, hero)
@@ -266,3 +289,4 @@ static func beckon(world: World, hero: Hero) -> void:
 	hero.call_rest = CALL_REST
 	hero.call_t = CALL_TIME
 	world.emit("beckon", hero.pos, {"id": hero.id})
+	Reach.call_out(world, hero)

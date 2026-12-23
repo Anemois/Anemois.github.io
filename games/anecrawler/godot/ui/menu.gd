@@ -13,7 +13,7 @@ const END := "end"
 
 # how a run ended, by who struck last
 const FELLED := {
-	"husk": "A husk felled you", "shade": "A shade felled you", "warden": "A warden crushed you", "ring": "The cold took you",
+	"husk": "A husk felled you", "shade": "A shade felled you", "warden": "A warden crushed you", "ring": "The cold took you", "cold": "The cold took you",
 	"fire": "Your own fire took you", "drinker": "The Drinker felled you", "dusk": "Dusk felled you", "glare": "Glare crushed you", "bell": "The Cold Bell crushed you",
 }
 

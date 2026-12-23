@@ -1,23 +1,23 @@
 extends SceneTree
 # Not a test: every group against every way to use the flame, and whole runs of bots who only know one way.
 #   ~/.cache/anemois-godot/Godot_* --headless --path games/anecrawler/godot --script res://test/packs.gd -- rooms=30 from=100
-#   ... -- runs=16 from=700 style=choose        (or hold, throw, set)   players=2 help=1
+#   ... -- runs=16 from=700 style=choose        (or hold, throw, set)   players=2 help=1 pass=1
 const Pace := preload("res://test/pace.gd")
 const LIMIT := 60 * 60
 
 
 func _init() -> void:
-	var options := {"rooms": "30", "runs": "0", "from": "100", "style": "", "only": "", "players": "1", "help": "0", "depth": "0"}
+	var options := {"rooms": "30", "runs": "0", "from": "100", "style": "", "only": "", "players": "1", "help": "0", "pass": "0", "depth": "0"}
 	for arg in OS.get_cmdline_user_args():
 		options[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
 	if int(options.runs) > 0:
 		for style: String in (["hold", "throw", "set", "choose"] if options.style == "" else [options.style]):
-			_runs(style, int(options.from), int(options.runs), int(options.players), options.help == "1")
+			_runs(style, int(options.from), int(options.runs), int(options.players), options.help == "1", options["pass"] == "1")
 	else:
 		for pack: String in Packs.ALL:
 			if pack == Packs.WATCH or options.only != "" and not pack in options.only.split(","):
 				continue
-			print("%s, for %s (%s)" % [pack, options.players, Packs.use(pack)])
+			print("%s, for %s" % [pack, options.players])
 			for style: String in ["hold", "throw", "set", "choose"]:
 				_rooms(pack, style, int(options.from), int(options.rooms), int(options.players), int(options.depth))
 	quit(0)
@@ -83,7 +83,7 @@ func _step(world: World, bots: Array[Pace.Person]) -> void:
 	world.step(pads)
 
 
-func _runs(style: String, from: int, count: int, players: int, helps: bool) -> void:
+func _runs(style: String, from: int, count: int, players: int, helps: bool, gives: bool) -> void:
 	var lit: Array[int] = []
 	var won := 0
 	var ends := {}
@@ -93,6 +93,7 @@ func _runs(style: String, from: int, count: int, players: int, helps: bool) -> v
 		var bots := _bots(world, style, i, true)
 		for bot in bots:
 			bot.helps = helps
+			bot.passes = gives
 		var rooms := 0
 		var steps := 0
 		var last := 0
@@ -112,7 +113,7 @@ func _runs(style: String, from: int, count: int, players: int, helps: bool) -> v
 	var sum := 0
 	for n in lit:
 		sum += n
-	print("%s, %d players%s, seeds %d to %d: won %d of %d, rooms lit median %d, mean %.1f %s  passes %d  %s" % [style, players, ", helping" if helps else "", from, from + count - 1, won, count,
+	print("%s, %d players%s, seeds %d to %d: won %d of %d, rooms lit median %d, mean %.1f %s  passes %d  %s" % [style, players, (", helping" if helps else "") + (", passing" if gives else ""), from, from + count - 1, won, count,
 		lit[count / 2], float(sum) / count, lit, passes, ends])
 
 

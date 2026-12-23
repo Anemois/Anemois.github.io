@@ -49,6 +49,13 @@ var nest := false
 var poise := 0
 # the daw that carries it off, or -1. It counts as lying all the while.
 var thief := -1
+# how long it has lain on the open floor. A hand mends that again (loose.gd).
+var loose := 0.0
+# still sliding from a kick
+var skid := Vector2.ZERO
+# whose hands it was in last, and how long it has been in them while there was fighting (bond.gd)
+var keeper := 0
+var yearn := 0.0
 var from := Vector2.ZERO
 var to := Vector2.ZERO
 var t := 0.0
@@ -56,6 +63,8 @@ var flight := 1.0
 # the friend it flies to, or -1, and whether it will burst in their hands
 var lock := -1
 var ripe := false
+# and whether it is glad of the new hands
+var gift := false
 var spin := 0.0
 # how far to the side it is held
 var hand := 20.0
@@ -67,7 +76,7 @@ var led := true
 
 
 func radius() -> float:
-	return lerpf(SMALL, LARGE, sqrt(fuel / FULL)) * (1.0 + 0.4 * flare) * (LOW if poise < 0 else (TALL if poise > 0 else 1.0)) if burning else 0.0
+	return lerpf(SMALL, LARGE, sqrt(fuel / FULL)) * (1.0 + 0.4 * flare) * (1.0 - 0.34 * Loose.gutter(self)) * (LOW if poise < 0 else (TALL if poise > 0 else 1.0)) if burning else 0.0
 
 
 func in_hand(hero: Hero) -> bool:
@@ -92,6 +101,11 @@ func step(world: World, dt: float) -> void:
 			burning = false
 			world.emit("out", pos)
 	t += dt
+	if state != LYING:
+		loose = maxf(0.0, loose - Loose.MEND * dt)
+		skid = Vector2.ZERO
+	if state in [HELD, ORBIT]:
+		Bond.long_for(world, dt)
 	match state:
 		HELD:
 			_carry(world, hero, dt)
@@ -102,7 +116,9 @@ func step(world: World, dt: float) -> void:
 			z = 22.0 if nest else 0.0
 			if thief >= 0:
 				_carried(world)
-			elif not nest:
+			elif nest:
+				loose = 0.0
+			else:
 				_lie(world, dt)
 		ROLLING:
 			_roll(world, dt)
@@ -145,6 +161,7 @@ func fall(world: World) -> void:
 	state = LYING
 	poise = 0
 	t = 0.0
+	loose = 0.0
 	z = 0.0
 	pos = world.dungeon.slide(pos, Vector2.ZERO, 6.0)
 	_find_dry(world)
@@ -172,6 +189,7 @@ func throw(world: World, hero: Hero, aim: Vector2, at := -1, burst := false) -> 
 	from = hero.pos
 	lock = at
 	ripe = burst
+	gift = burst and lock >= 0 and yearn > Bond.RIPE - 0.4
 	burned.clear()
 	var way := (aim - hero.pos).limit_length(RANGE)
 	if lock >= 0:
@@ -232,6 +250,7 @@ func _roll(world: World, dt: float) -> void:
 func _lie(world: World, dt: float) -> void:
 	if world.mirror or not burning:
 		return
+	Loose.step(world, dt)
 	if Wind.blows(world) and poise < 1:
 		pos = world.dungeon.slide(pos, Wind.way(world) * Wind.PUSH * dt, 8.0)
 		_scorch(world, 34.0, 5, 200.0, true)
@@ -253,11 +272,15 @@ func circle(world: World, hero: Hero) -> void:
 
 
 func take(world: World, hero: Hero, caught := false, bursts := false) -> void:
+	var snatched := not caught and Loose.in_danger(world)
 	state = HELD
 	nest = false
 	poise = 0
 	thief = -1
 	holder = hero.id
+	if keeper != holder:
+		keeper = holder
+		yearn = 0.0
 	t = 0.0
 	world.emit("take", hero.pos, {"id": hero.id, "caught": caught, "ripe": bursts})
 	if bursts:
@@ -265,6 +288,8 @@ func take(world: World, hero: Hero, caught := false, bursts := false) -> void:
 		Bond.burst(world, hero)
 	elif hero.relics.has(Relics.CATCH) and burning:
 		world.burst(hero.pos, PALM_REACH, PALM_WOUND, PALM_SHOVE, hero.id)
+	if snatched:
+		Loose.flare(world, hero)
 
 
 func drop(world: World) -> void:
@@ -356,7 +381,7 @@ func _home_in(world: World) -> void:
 		return
 	pos = next
 	z = sin(part * PI) * (16.0 + from.distance_to(to) * 0.1) + 24.0 * (1.0 - part)
-	_scorch(world, 34.0, Bond.CROSS_WOUND, 200.0, false, true)
+	_scorch(world, 34.0, Bond.CROSS_WOUND if ripe else Bond.CROSS_WEAK, 200.0, false, true)
 	if part >= 1.0 or pos.distance_to(to) < 24.0:
 		_caught(world, friend)
 
@@ -372,7 +397,9 @@ func land(world: World) -> void:
 		_drown(world)
 	elif burning:
 		poise = -1
-		world.burst(pos, BURST_REACH, BURST_WOUND, 380.0, holder, true, true)
+		# a flame that has just lain about has little left to burst with
+		var tired := loose > Loose.TIRED
+		world.burst(pos, BURST_REACH, 2 if tired else BURST_WOUND, 200.0 if tired else 380.0, holder, not tired, true)
 		world.emit("land", pos, {"id": holder})
 	else:
 		world.emit("thud", pos, {"id": holder})

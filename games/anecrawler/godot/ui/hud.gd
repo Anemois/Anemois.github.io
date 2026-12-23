@@ -64,7 +64,7 @@ func hear(e: Dictionary) -> void:
 			announce("Caught", "Thrown to the fallen, and they stand", 3.2)
 	elif e.name == "lifted":
 		say("Your friend lifted you up" if e.id == stage.my_id else "They stand again")
-	elif e.name == "frost":
+	elif e.name == "frost" and not e.has("bite"):
 		say("The cold took one of your lives, for good" if e.id == stage.my_id else "The cold took a life from your friend, for good")
 	elif e.name == "hurt" and e.id == stage.my_id:
 		_hurt = 1.0

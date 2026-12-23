@@ -11,16 +11,16 @@ extends RefCounted
 #                 S{"e": events, "o": orders, "k": reports heard}\n{world}     about 20 times a second
 
 # raise it whenever older and newer pages would not understand each other
-const VERSION := 4
+const VERSION := 5
 const KINDS: Array[String] = ["husk", "shade", "warden", "snuffer", "drinker", "dusk", "glare", "bell", "daw"]
 const STATES: Array[String] = ["idle", "chase", "windup", "strike", "spent", "reel", "stone", "drink", "seek", "aim", "charge", "gather", "rest",
-	"swap", "toll", "snuff", "slam", "open", "cry", "dive", "carry", "brood", "flee"]
+	"swap", "toll", "snuff", "slam", "open", "cry", "dive", "carry", "brood", "flee", "lure", "lift", "stamp"]
 const ENDS: Array[String] = ["", "dead", "won"]
 const RELICS: Array[String] = [Relics.RETURN, Relics.CATCH, Relics.EDGE, Relics.ORBIT, Relics.SPIT, Relics.SHROUD, Relics.BLOOD,
 	Relics.GOLF, Relics.TRAIL, Relics.BANK, Relics.OATH, Relics.PROWL, Relics.FEAST]
 # what a hero does at once on its own screen, so that screen needs no telling
 const OWN: Array[String] = ["dash", "swing", "clang", "smoke", "shroud", "edge", "hurt", "down", "throw", "take", "recall", "orbit", "spit",
-	"burst", "land", "thud", "stand", "hiss", "putt", "bank", "oath", "prowl", "beckon", "set"]
+	"burst", "land", "thud", "stand", "hiss", "putt", "bank", "oath", "prowl", "beckon", "set", "flare"]
 # what every screen works out by itself
 const LOCAL: Array[String] = ["floor", "far", "breath", "gust"]
 # of those, what a guest passes on for the others to see. The rest follows from its reports.
@@ -90,7 +90,8 @@ static func foe_row(foe: Foe) -> Array:
 
 static func flame_row(flame: Flame) -> Array:
 	return [flame.state, flame.holder, roundi(flame.pos.x * 10.0), roundi(flame.pos.y * 10.0), roundi(flame.z), roundi(flame.fuel * 10.0), int(flame.burning),
-		_ms(flame.t), roundi(flame.from.x), roundi(flame.from.y), roundi(flame.to.x), roundi(flame.to.y), _ms(flame.flight), flame.lock, flame.poise, flame.thief]
+		_ms(flame.t), roundi(flame.from.x), roundi(flame.from.y), roundi(flame.to.x), roundi(flame.to.y), _ms(flame.flight), flame.lock, flame.poise, flame.thief,
+		_ms(flame.loose), _ms(flame.yearn)]
 
 
 # Everything a guest can't work out alone, at one moment. Foes still asleep stand where the floor put them.

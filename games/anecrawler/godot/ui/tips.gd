@@ -5,8 +5,8 @@ extends RefCounted
 const FOES := {
 	"shade": "In the dark it has no body.  Strike it in the light.",
 	"warden": "Light turns it to stone, and its bowl stays cold.  Break it in the dark.",
-	"snuffer": "It drinks the flame, twice as fast when nobody holds it.  Swat it.",
-	"daw": "A thief.  It flies off with a flame that lies loose.  Hold on to it, or strike the thief.",
+	"snuffer": "It drinks the flame, twice as fast on the floor.  Hold on to it, and swat.",
+	"daw": "A thief of loose flames.  Keep yours in your hand, or strike the thief.",
 	"drinker": "It is thirsty.  Leave the flame lying, then strike its open heart.",
 	"dusk": "Two of them.  Dusk bleeds only in light, Glare only in the dark.",
 	"glare": "Two of them.  Dusk bleeds only in light, Glare only in the dark.",
@@ -17,6 +17,8 @@ const LAWS := {
 	"hiss": "Water drowns a lying flame.  Set it down on stone.",
 	"breath": "Wind is coming.  A lying flame will roll with it, through whatever stands there.",
 	"ignite": "Brush burns whoever stands in it.",
+	"lure": "They run to stamp it out.  Strike them, or snatch it from under the foot.",
+	"gutter": "A flame on the floor dies, and your blade grows cold.  Pick it up.",
 	"snatch": "The dark took the flame.  Get it back.",
 }
 
@@ -29,6 +31,7 @@ var _foe := ""
 var _foe_t := 0.0
 var _law := ""
 var _law_t := 0.0
+var _glad_t := 0.0
 var _weak_t := 0
 var _friend_t := 0
 
@@ -69,7 +72,12 @@ func hear(e: Dictionary, world: World, my_id: int) -> void:
 				_foe = e.kind
 				_foe_t = 7.0
 				learn(e.kind)
-		"hiss", "breath", "ignite", "snatch":
+		"yearn":
+			_glad_t = 5.0 if not known.has("glad") else 0.0
+		"glad":
+			learn("glad")
+			_glad_t = 0.0
+		"hiss", "breath", "ignite", "snatch", "lure", "gutter":
 			if not known.has(e.name):
 				_law = e.name
 				_law_t = 6.0
@@ -95,6 +103,7 @@ func hear(e: Dictionary, world: World, my_id: int) -> void:
 func advance(world: World, hero: Hero, dt: float) -> void:
 	_foe_t -= dt
 	_law_t -= dt
+	_glad_t -= dt
 	_next = _choose(world, hero)
 	if _next != text:
 		alpha = move_toward(alpha, 0.0, dt * 5.0)
@@ -118,9 +127,11 @@ func _choose(world: World, hero: Hero) -> String:
 		if tip != "":
 			return tip
 	if not flame.burning:
-		return "The flame is out.  Carry it to a burning brazier."
+		return "The flame is out, and the cold bites.  Carry it to a burning brazier, quick"
 	if world.stairs_open and not known.has("stairs"):
 		return "Carry the flame down the stairs" if world.ways.is_empty() else "Two ways down.  Who carries the flame chooses."
+	if _glad_t > 0.0 and Bond.party(world):
+		return "The flame wants fresh hands.  Throw it to your friend:  it gives them a life" if flame.in_hand(hero) else "The flame wants your hands.  Right click  call for it"
 	if _foe_t > 0.0:
 		return FOES[_foe]
 	if _law_t > 0.0:
@@ -145,7 +156,7 @@ func _choose(world: World, hero: Hero) -> String:
 	if fighting and not known.has("strike"):
 		return "Left click  strike"
 	if fighting and not known.has("throw") and flame.in_hand(hero):
-		return "Right click  throw the flame, and strike with both hands"
+		return "Right click  throw the flame, strike with both hands, take it back"
 	if Bond.party(world) and known.has("strike"):
 		var near := world.here.any(func(one: Hero) -> bool: return one != hero and not one.down and one.pos.distance_to(hero.pos) < Bond.REACH)
 		if fighting and near and flame.in_hand(hero) and not known.has("pass"):
@@ -158,7 +169,7 @@ func _choose(world: World, hero: Hero) -> String:
 	if flame.state == Flame.LYING and not boss_near and not known.has("take") and known.has("throw"):
 		return "Right click near the flame  take it back"
 	if fighting and not known.has("set") and known.has("take") and flame.in_hand(hero) and not hero.relics.has(Relics.ORBIT):
-		return "E  set the flame down:  it stands tall, and shades fall short in its light"
+		return "E  set the flame down for two heavy blows.  Then back into your hand"
 	if fighting and not known.has("dash"):
 		return "Space  dash through a blow"
 	var room := world.dungeon.room_at(hero.pos)

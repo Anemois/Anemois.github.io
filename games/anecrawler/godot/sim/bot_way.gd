@@ -2,6 +2,9 @@ class_name BotWay
 extends RefCounted
 # What a bot does with the flame in a fight: it looks at who is there, like a player should.
 
+const HOLD := "hold"
+const THROW := "throw"
+const SET := "set"
 # far from everything made of stone, and let go
 const AWAY := "away"
 const NEAR := 300.0
@@ -11,32 +14,33 @@ const NEAR := 300.0
 static func now(world: World, hero: Hero, style := "", gives_in := true) -> String:
 	var room := world.dungeon.room_at(hero.pos)
 	if room == null or room.lit or room.kind == "boss" or room.task == Tasks.VIGIL:
-		return Packs.HOLD
+		return HOLD
 	var n := {"husk": 0, "shade": 0, "warden": 0, "snuffer": 0, "daw": 0}
 	for foe in world.foes:
 		if foe.hp > 0 and foe.room == room.id and n.has(foe.kind) and foe.state != "flee":
 			n[foe.kind] += 1
 	var others: int = n.husk + n.shade + n.snuffer
 	if style != "":
-		return AWAY if (gives_in or style == Packs.THROW) and n.warden > 0 and others == 0 and room.task != Tasks.CANDLES else style
+		return AWAY if (gives_in or style == THROW) and n.warden > 0 and others == 0 and room.task != Tasks.CANDLES else style
 	if room.task == Tasks.CANDLES or n.snuffer > 1:
-		return Packs.HOLD
+		return HOLD
 	if n.warden > 0:
-		return Packs.SET if n.shade > 0 else AWAY
+		return SET if n.shade > 0 else AWAY
 	if n.daw > 0:
-		return Packs.HOLD
+		return HOLD
 	if n.shade > 0:
-		return Packs.SET
-	return Packs.THROW if n.husk > 1 else (Packs.SET if n.husk == 1 else Packs.HOLD)
+		return SET
+	return THROW if n.husk > 1 else HOLD
 
 
 # Presses what the way asks for while the flame is in the hand.
-static func act(world: World, hero: Hero, way: String, pad: Pad, beat: bool) -> void:
+# lazy: puts it down again at once, however tired it is.
+static func act(world: World, hero: Hero, way: String, pad: Pad, beat: bool, lazy := false) -> void:
 	var flame := world.flame
-	if not flame.burning or not beat:
+	if not flame.burning or not beat or flame.loose > 0.5 and not lazy:
 		return
 	match way:
-		Packs.SET:
+		SET:
 			if _near(world, hero.pos, NEAR) > 0:
 				if hero.relics.has(Relics.ORBIT):
 					# there E does something else: throw it at the own feet
@@ -44,7 +48,7 @@ static func act(world: World, hero: Hero, way: String, pad: Pad, beat: bool) -> 
 					pad.buttons |= Pad.THROW
 				else:
 					pad.buttons |= Pad.USE
-		Packs.THROW:
+		THROW:
 			var at := _crowd(world, hero)
 			if at != Vector2.INF:
 				pad.aim = at
@@ -56,14 +60,17 @@ static func act(world: World, hero: Hero, way: String, pad: Pad, beat: bool) -> 
 				pad.buttons |= Pad.THROW
 
 
-# Is the lying flame where the way wants it?
-static func leaves(world: World, hero: Hero, way: String) -> bool:
+# Is the lying flame where the way wants it? lazy: for as long as anybody fights. Otherwise only until it begins to
+# gutter or a foot hangs over it.
+static func leaves(world: World, hero: Hero, way: String, lazy := false) -> bool:
 	var flame := world.flame
 	if flame.fuel < 14.0:
 		return false
 	if way == AWAY:
 		return world.foes.any(func(foe: Foe) -> bool: return foe.kind == "warden" and foe.hp > 0 and not foe.lit and foe.pos.distance_to(hero.pos) < 520.0)
-	return way != Packs.HOLD and _near(world, flame.pos, NEAR + 60.0) > 0
+	if not lazy and (flame.loose > Loose.ALONE or Loose.in_danger(world)):
+		return false
+	return way != HOLD and _near(world, flame.pos, NEAR + 60.0) > 0
 
 
 static func _near(world: World, p: Vector2, reach: float) -> int:

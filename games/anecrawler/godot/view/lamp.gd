@@ -14,6 +14,8 @@ var _kick := 0.0
 var _lean := 0.0
 var _last := Vector2.ZERO
 var _drip := 0.0
+# seconds since the flame began to long for other hands
+var _longs := 0.0
 # where the flame just was, for the ribbon of fire behind a throw
 var _trail := PackedVector2Array()
 
@@ -62,9 +64,11 @@ func advance(dt: float) -> void:
 	var t := stage.time
 	var flicker := sin(t * 11.0) * 0.5 + sin(t * 17.3 + 1.0) * 0.3 + sin(t * 29.1) * 0.2
 	light.texture_scale = maxf(0.05, _size * (1.0 + 0.012 * flicker + 0.12 * _kick) / 128.0)
-	light.energy = 1.0 + 0.05 * flicker + 0.9 * _kick
+	# a guttering flame shivers
+	light.energy = 1.0 + (0.05 + 0.42 * Loose.gutter(flame)) * flicker + 0.9 * _kick
 	_near_braziers(world, flicker)
 	_small_lights(world, flicker)
+	_longs = _longs + dt if flame.yearn >= Bond.RIPE else 0.0
 	_shed(flame, p, speed, dt)
 	if _races(flame):
 		_trail.append(p - Vector2(0, flame.z))
@@ -157,6 +161,8 @@ func draw_flame(on: CanvasItem) -> void:
 		turn = 0.6
 	var part := flame.fuel / Flame.FULL
 	var size := (15.0 + 15.0 * part) * (1.0 + 0.22 * flame.poise) + 14.0 * _kick
+	var sinks := Loose.gutter(flame)
+	size *= 1.0 - sinks * (0.45 + 0.2 * sin(stage.time * 31.0))
 	if flame.burning:
 		Art.disc(on, p + Vector2(0, -size * 0.5), 44.0 + 40.0 * part + 60.0 * _kick, Color(1.0, 0.47, 0.13, 0.42 + 0.3 * _kick))
 	# the little iron bowl it lives in
@@ -170,7 +176,7 @@ func draw_flame(on: CanvasItem) -> void:
 				Art.disc(on, p + Vector2.from_angle(a) * 8.0, 20.0, Color(1.0, 0.62, 0.22, 0.8))
 			Art.disc(on, p, 17.0, Color(1.0, 0.95, 0.8))
 		Art.fire(on, p + Vector2(0, -1), size, stage.time, _lean)
-		if flame.state == Flame.HELD and flame.t > Bond.RIPE and Bond.party(stage.world):
-			Bonds.ripe(on, p, size, stage.time, flame.t - Bond.RIPE)
+		if flame.state == Flame.HELD and flame.yearn >= Bond.RIPE and Bond.party(stage.world):
+			Bonds.ripe(on, p, size, stage.time, _longs)
 	else:
 		Art.disc(on, p + Vector2(0, -4), 7.0, Color(0.9, 0.25, 0.08, 0.5 + 0.3 * sin(stage.time * 3.0)))

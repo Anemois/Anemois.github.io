@@ -16,6 +16,8 @@ func all() -> void:
 	_aim()
 	_pass()
 	_ripe()
+	_longs()
+	_missed()
 	_gone()
 	_ring()
 	_lift()
@@ -97,7 +99,7 @@ func _aim() -> void:
 # Caught by a friend who runs, burning what stands between, and it bursts.
 func _pass() -> void:
 	_two()
-	_go(80)
+	world.flame.yearn = Bond.RIPE
 	var between := _husk(a.pos.lerp(b.pos, 0.5))
 	var beside := _husk(b.pos + Vector2(70, -40))
 	world.events.clear()
@@ -126,7 +128,7 @@ func _pass() -> void:
 
 func _ripe() -> void:
 	_two()
-	_go(80)
+	world.flame.yearn = Bond.RIPE
 	_throw(b.pos)
 	_go(45)
 	var husk := _husk(a.pos + Vector2(60, 0))
@@ -143,6 +145,52 @@ func _ripe() -> void:
 	_throw(b.pos)
 	_go(45)
 	check.call(world.flame.in_hand(b) and husk.hp < husk.max_hp and b.hot_t > Bond.HOT_TIME, "the Open Palm adds nothing to a catch")
+
+
+# In the same hands, while something fights them, the flame begins to want others. Then a pass feeds it; too early it doesn't.
+func _longs() -> void:
+	_two()
+	_go(60 * 7)
+	check.call(world.flame.yearn == 0.0, "the flame longs for other hands with nobody to fight")
+	var husk := _husk(a.pos + Vector2(-60, 200))
+	world.events.clear()
+	_go(60 * 4)
+	check.call(not _names().has("yearn") and not Bond.ripe(world, a), "the flame longs for other hands at once")
+	var fuel := world.flame.fuel
+	_throw(b.pos)
+	_go(45)
+	check.call(world.flame.in_hand(b) and world.flame.fuel < fuel and b.hot_t == 0.0 and not _names().has("glad"), "a pass too early feeds the flame")
+	check.call(world.flame.yearn < 1.0, "new hands are not new to it")
+	_go(int(60 * Bond.RIPE) + 10)
+	check.call(_names().count("yearn") == 1 and Bond.ripe(world, b), "the flame never longs for other hands")
+	world.flame.fuel = 50.0
+	a.hp = 2
+	_go(1, Pad.new(), _pad(a.pos, Pad.THROW))
+	_go(45)
+	check.call(a.hp == 3 and b.hp == b.max_hp, "a pass at the right moment warms nobody: %d" % a.hp)
+	check.call(world.flame.in_hand(a) and world.flame.fuel > 50.0 + Bond.GULP - 3.0 and a.hot_t > 0.0 and _names().has("glad"), "a pass at the right moment does not feed it: %.1f" % world.flame.fuel)
+	check.call(husk.hp > 0, "the test felled the husk")
+	# alone it never wants anything
+	_two(0.0, 1)
+	_husk(a.pos + Vector2(-60, 200))
+	_go(60 * 9)
+	check.call(world.flame.yearn == 0.0, "alone, the flame longs for a friend")
+
+
+# A throw or a call that can't reach a friend says why.
+func _missed() -> void:
+	for far: bool in [true, false]:
+		_two()
+		if far:
+			b.pos = world.dungeon.rooms[1].center()
+		else:
+			world.dungeon.pillars.append(a.pos.lerp(b.pos, 0.5))
+		world.events.clear()
+		_go(1, Pad.new(), _pad(a.pos, Pad.THROW))
+		_throw(b.pos)
+		var told := world.events.filter(func(e: Dictionary) -> bool: return e.name == "far").map(func(e: Dictionary) -> Array: return [e.id, e.why])
+		var why := "too far" if far else "a pillar is in the way"
+		check.call(told == [[1, why], [0, why]] and world.flame.lock == -1, "out of reach, and told: %s" % [told])
 
 
 # The friend leaves while the flame is on its way.

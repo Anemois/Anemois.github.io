@@ -1,13 +1,6 @@
 class_name Packs
 extends RefCounted
-# Groups of enemies that belong together. Each asks for one thing to be done with the flame, and no two fights in a row
-# ask for the same.
-
-const HOLD := "hold"
-const THROW := "throw"
-const SET := "set"
-# first one way, then another
-const MOVE := "move"
+# Groups of enemies that belong together. The same group never comes twice in a row.
 
 const HUDDLE := "huddle"
 const GUARD := "guard"
@@ -22,31 +15,27 @@ const WATCH := "watch"
 # what an enemy counts against a room's budget
 const PRICE := {"husk": 1.0, "shade": 1.25, "warden": 1.9, "snuffer": 0.75, "daw": 1.3}
 
-# use: what to do with the flame.   at: how common it is in each place.   core: who comes first, one for every so much
+# at: how common it is in each place.   core: who comes first, one for every so much
 # budget and at most so many (more in a party).   rest: who fills it up, in turn.   more: worth more than it looks.
 const ALL := {
-	# shoulder to shoulder in the dark: one throw into the middle
-	HUDDLE: {"use": THROW, "at": {"halls": 3, "cistern": 2, "bellows": 4, "tinder": 3}, "core": [], "rest": ["husk"], "more": 1.3},
-	# stone round the bowl: the light has to go far away
-	GUARD: {"use": THROW, "at": {"halls": 4, "cistern": 2, "bellows": 3, "tinder": 2}, "core": [["warden", 2.6, 2]], "rest": ["husk"]},
-	# they circle the light: set it down and strike with both hands
-	RING: {"use": SET, "at": {"halls": 3, "cistern": 4, "bellows": 2, "tinder": 4}, "core": [], "rest": ["shade"]},
-	# whatever lies on the floor is gone
-	THIEVES: {"use": HOLD, "at": {"halls": 3, "cistern": 2, "bellows": 4, "tinder": 3}, "core": [["daw", 2.2, 3]], "rest": ["husk", "shade"], "more": 1.25},
-	# they come to the flame, wherever it is: quick swings
-	SWARM: {"use": HOLD, "at": {"halls": 2, "cistern": 4, "bellows": 2, "tinder": 2}, "core": [["snuffer", 0.8, 8]], "rest": ["husk"]},
+	# shoulder to shoulder in the dark
+	HUDDLE: {"at": {"halls": 3, "cistern": 2, "bellows": 4, "tinder": 3}, "core": [], "rest": ["husk"], "more": 1.3},
+	# stone round the bowl
+	GUARD: {"at": {"halls": 4, "cistern": 2, "bellows": 3, "tinder": 2}, "core": [["warden", 2.6, 2]], "rest": ["husk"]},
+	# they circle the light
+	RING: {"at": {"halls": 3, "cistern": 4, "bellows": 2, "tinder": 4}, "core": [], "rest": ["shade"]},
+	# they wait for the flame to leave a hand
+	THIEVES: {"at": {"halls": 3, "cistern": 2, "bellows": 4, "tinder": 3}, "core": [["daw", 2.2, 3]], "rest": ["husk", "shade"], "more": 1.25},
+	# they come to the flame, wherever it is
+	SWARM: {"at": {"halls": 2, "cistern": 4, "bellows": 2, "tinder": 2}, "core": [["snuffer", 0.8, 8]], "rest": ["husk"]},
 	# one needs light, the other the dark
-	ECLIPSE: {"use": MOVE, "at": {"halls": 3, "cistern": 3, "bellows": 1, "tinder": 3}, "core": [["warden", 4.5, 2]], "rest": ["shade"], "more": 1.15},
+	ECLIPSE: {"at": {"halls": 3, "cistern": 3, "bellows": 1, "tinder": 3}, "core": [["warden", 4.5, 2]], "rest": ["shade"], "more": 1.15},
 	# the light must leave your hand, and someone waits for that
-	BARGAIN: {"use": MOVE, "at": {"halls": 3, "cistern": 2, "bellows": 3, "tinder": 2}, "core": [["warden", 3.0, 2], ["daw", 3.0, 2]], "rest": ["husk"]},
-	WATCH: {"use": SET, "at": {}, "core": [], "rest": ["shade", "husk"]},
+	BARGAIN: {"at": {"halls": 3, "cistern": 2, "bellows": 3, "tinder": 2}, "core": [["warden", 3.0, 2], ["daw", 3.0, 2]], "rest": ["husk"]},
+	WATCH: {"at": {}, "core": [], "rest": ["shade", "husk"]},
 }
 # what more friends add to a room for two, by floor
 const CROWD := [5.0, 8.5, 8.0]
-
-
-static func use(pack: String) -> String:
-	return ALL[pack].use if ALL.has(pack) else ""
 
 
 # How much a room for one is worth when more have come.
@@ -73,8 +62,7 @@ static func foes(pack: String, budget: float, crowd := 1) -> Array[String]:
 	return out
 
 
-# Gives every room on the way a group, so that no two in a row have the same best use of the flame. Tasks come first:
-# a vigil is always a flame set down, among candles it is always carried.
+# Gives every room on the way a group, never the same as in the rooms next to it.
 static func deal(rng: RandomNumberGenerator, rooms: Array[Room], place: String, depth: int) -> void:
 	var used := {}
 	for room in rooms:
@@ -88,11 +76,11 @@ static func deal(rng: RandomNumberGenerator, rooms: Array[Room], place: String, 
 			room.pack = HUDDLE
 			used[HUDDLE] = 1
 			continue
-		var shut: Array[String] = [use(rooms[room.parent].pack)]
+		var shut: Array[String] = [rooms[room.parent].pack]
 		# a side room lies between the room it hangs from and the next on the way
 		var next := room.parent + 1 if room.kind == "side" else room.id + 1
 		if rooms[next].kind == "fight":
-			shut.append(HOLD if rooms[next].task == Tasks.CANDLES else use(rooms[next].pack))
+			shut.append(rooms[next].pack)
 		room.pack = _pick(rng, room, place, shut, used)
 		used[room.pack] = used.get(room.pack, 0) + 1
 
@@ -100,11 +88,10 @@ static func deal(rng: RandomNumberGenerator, rooms: Array[Room], place: String, 
 static func _pick(rng: RandomNumberGenerator, room: Room, place: String, shut: Array[String], used: Dictionary) -> String:
 	var bag: Array[String] = []
 	for pack: String in ALL:
-		var now := use(pack)
-		if shut.has(now) or room.task == Tasks.CANDLES and now != HOLD:
+		if shut.has(pack):
 			continue
-		# nothing made of stone steps out of the dark
-		if room.task == Tasks.AMBUSH and pack in [GUARD, ECLIPSE, BARGAIN]:
+		# nothing made of stone steps out of the dark, and candles light it too soon
+		if room.task in [Tasks.AMBUSH, Tasks.CANDLES] and pack in [GUARD, ECLIPSE, BARGAIN]:
 			continue
 		# rather one that this floor has not seen yet
 		for i in ALL[pack].at.get(place, 0) * (1 if used.has(pack) else 6):

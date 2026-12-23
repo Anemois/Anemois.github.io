@@ -41,7 +41,10 @@ func _draw() -> void:
 	_tasks(world)
 	_coals(world)
 	_shadows(world)
+	Alarm.ring(self)
 	for foe in world.foes:
+		if foe.state == "lift":
+			Alarm.foot(self, foe)
 		_warning(foe, stage.place(foe.id, foe.pos))
 	for ring in world.rings:
 		var r: float = ring.r

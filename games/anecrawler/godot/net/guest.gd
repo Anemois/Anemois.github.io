@@ -327,6 +327,9 @@ func _place_flame(a: Dictionary, b: Dictionary, part: float) -> void:
 				flame.pos = world.heroes[flame.holder].pos + Vector2(20, 2)
 			return
 		flame.ahead = false
+	flame.loose = row[16] * 0.001
+	flame.yearn = row[17] * 0.001
+	flame.keeper = holder
 	var mine := holder == world.mine and state != Flame.LYING and state != Flame.FLYING and state != Flame.ROLLING
 	flame.led = mine
 	if mine and flame.state == state and flame.holder == holder:

@@ -28,6 +28,8 @@ var lock := -1
 var lock_t := 0.0
 # foes that just turned to a new bearer: id -> [time left, colour]
 var turned := {}
+# what was out of my reach just now: {to, why, left}
+var short := {}
 var _before := {}
 var _shake := 0.0
 var _felt := 1.0
@@ -62,6 +64,7 @@ func _new_floor() -> void:
 	ground.marks.clear()
 	actors.looks.clear()
 	turned.clear()
+	short = {}
 	lock = -1
 	_before.clear()
 	camera.position = me().pos + frame
@@ -108,6 +111,10 @@ func advance(dt: float, part: float, aim: Vector2) -> void:
 	camera.offset = Vector2(sin(time * 71.0), cos(time * 83.0)) * _shake
 	camera.zoom = Vector2.ONE * ZOOM * (1.0 + _punch)
 	_see_lock(dt)
+	if not short.is_empty():
+		short.left -= dt
+		if short.left <= 0.0:
+			short = {}
 	for id: int in turned.keys():
 		turned[id][0] -= dt
 		if turned[id][0] <= 0.0:
@@ -321,6 +328,30 @@ func show_event(e: Dictionary) -> void:
 			lamp.kick(0.7)
 			sparks.spray(Sparks.EMBER, up, 40, 0.0, PI, 360.0, 0.9, 6.0, Art.GOLD)
 		"far":
-			sparks.spray(Sparks.EMBER, up, 6, -PI * 0.5, 0.6, 160.0, 0.5, 4.0, Art.GOLD)
+			if e.id == my_id:
+				short = {"to": Vector2(e.tx, e.ty), "why": e.why, "left": Alarm.SHORT}
+		"lure":
+			turned[int(e.foe)] = [TURNED, Art.HOT]
+		"gutter":
+			sparks.spray(Sparks.EMBER, p + Vector2(0, -8), 7 + int(9.0 * e.n), -PI * 0.5, 1.3, 210.0, 0.5, 3.5, Art.HOT)
+			sparks.spray(Sparks.SMOKE, p + Vector2(0, -12), 4, -PI * 0.5, 0.5, 80.0, 1.0, 12.0, Color(0.5, 0.45, 0.42, 0.4))
+		"stamp":
+			_felt = 1.0
+			shake(8.0)
+			sparks.spray(Sparks.EMBER, p, 26, e.angle, 0.9, 430.0, 0.6, 5.0, Art.HOT)
+			sparks.spray(Sparks.SMOKE, p, 9, 0.0, PI, 150.0, 0.7, 20.0, Color(0.5, 0.45, 0.4, 0.4))
+			ground.mark(p, 34.0, Color(0.02, 0.012, 0.01, 0.8), 0.7)
+		"flare":
+			lamp.kick(1.7)
+			_punch = 0.045
+			sparks.spray(Sparks.EMBER, up, 34, -PI * 0.5, 1.1, 560.0, 0.9, 6.5, Art.GOLD)
+		"yearn":
+			lamp.kick(0.4)
+			sparks.spray(Sparks.EMBER, up, 16, -PI * 0.5, 1.0, 200.0, 0.9, 4.0, Art.GOLD)
+		"glad":
+			lamp.kick(1.6)
+			sparks.spray(Sparks.SHARD, up, 12, -PI * 0.5, 1.2, 260.0, 0.8, 5.0, Art.RUST)
+			for i in 14:
+				sparks.add(Sparks.MOTE, up, Vector2.from_angle(randf() * TAU) * randf_range(120, 300), 2.0, randf_range(3.5, 6.0), Art.GOLD)
 		"spit", "gift":
 			sparks.spray(Sparks.EMBER, up, 8, 0.0, PI, 160.0, 0.5, 4.0, Art.EMBER)

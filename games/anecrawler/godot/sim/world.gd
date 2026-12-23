@@ -13,6 +13,7 @@ const RISE_REACH := 150.0
 const RISE_WOUND := 4
 const RISE_SHOVE := 520.0
 const LEAVE_TIME := 1.1
+const BITE_EVERY := 4.0
 
 var rng := RandomNumberGenerator.new()
 var tick := 0
@@ -48,6 +49,8 @@ var coals: Array[Dictionary] = []
 # true while fire, not a blade, does the wounding
 var by_fire := false
 var wind_was := -1
+# how long the flame has been out since the cold last bit
+var out_t := 0.0
 # the flame burns half as fast on this floor
 var oiled := false
 # relics on offer: {id, pos, relic, room}. Each hero takes one from each room.
@@ -164,6 +167,7 @@ func grow() -> void:
 	flame.thief = -1
 	flame.poise = 0
 	flame.lock = -1
+	flame.loose = 0.0
 	flame.state = Flame.HELD
 	flame.fuel = maxf(flame.fuel, 55.0)
 	flame.burning = true
@@ -330,11 +334,23 @@ func step(pads: Array[Pad]) -> void:
 	_step_bolts()
 	_step_rings()
 	Tasks.tolls(self)
+	_bite()
 	if mirror:
 		return
 	_step_rooms()
 	_step_fallen()
 	foes = foes.filter(func(foe: Foe) -> bool: return foe.hp > 0)
+
+
+# While the flame is out, the cold bites everyone who stands in the dark. On each screen it bites the hero who lives there.
+func _bite() -> void:
+	out_t = 0.0 if flame.burning else out_t + DT
+	if out_t < BITE_EVERY:
+		return
+	out_t = 0.0
+	for hero in here:
+		if not hero.remote and not hero.down and not is_lit(hero.pos) and hero.hurt(self, 1, Vector2.ZERO, "cold"):
+			emit("frost", hero.pos, {"id": hero.id, "bite": true})
 
 
 # The weight of a hit: the world stands still. With friends in it, only for the one who struck, and shorter.
@@ -408,7 +424,7 @@ func kill(foe: Foe, dir: Vector2, by := -1) -> void:
 	var ember := foe.ember
 	if by_fire and by >= 0 and heroes[by].relics.has(Relics.FEAST):
 		ember *= 2.0
-	flame.feed(self, ember, foe.pos)
+	flame.feed(self, ember * Loose.hunger(self), foe.pos)
 	if by >= 0:
 		heroes[by].killed(self)
 	if last:

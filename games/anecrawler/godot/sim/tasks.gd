@@ -10,6 +10,8 @@ const AMBUSH := "ambush"
 # seconds the flame has to lie in the bowl
 const VIGIL_TIME := 12.0
 const NEST := 84.0
+# what a burning bowl gives a flame that went out
+const EMBERS := 38.0
 const CANDLE_REACH := 50.0
 const CANDLE_LIFE := 14.0
 const BELL_CANDLE_LIFE := 20.0
@@ -29,7 +31,7 @@ static func step(world: World) -> void:
 	for room in world.dungeon.rooms:
 		if room.lit:
 			if room == here and not flame.burning and flame.pos.distance_to(room.brazier) < 76.0:
-				flame.light(world, 60.0)
+				flame.light(world, EMBERS)
 			continue
 		if room.kind == "boss":
 			continue

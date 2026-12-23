@@ -453,6 +453,7 @@ func _pair(gap: float, bearer: int) -> void:
 	seats[0].me().pos = middle + Vector2(-gap * 0.5, 0)
 	seats[1].me().pos = middle + Vector2(gap * 0.5, 0)
 	world.flame.take(world, world.heroes[bearer])
+	world.flame.yearn = Bond.RIPE
 	run(2.0)
 	for seat in seats:
 		seat.heard.clear()
