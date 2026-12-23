@@ -1,7 +1,6 @@
 # Plan
 
-Written by the director, who plays all four games every three hours. Workers read this and never edit it: they take the
-first open order, and answer in `NOTES.md` under "For the director".
+Written only by the director, every three hours. Workers take the first open order and answer in `NOTES.md`.
 
 ## The game at its best
 
@@ -9,41 +8,42 @@ Four friends hear it before they see it. The street fills, the barricade on the 
 
 ## What holds it back most
 
-The horde is held back and so is the gun. With 300 bodies on the street the game is truly frightening, but a player
-alone never sees that: a surge is 40 to 67. Two shells into a dense crowd killed 3 and 5 and left no gap to be seen. The
-crowd was cut because the bot could not hold night 3; the answer is a stronger gun, not a smaller horde.
+The horde and the gun are superb now: 300 to 400 bodies in the picture, ten dead a shell, a lane you can walk through.
+But every night asks the same thing, petrol and then shoot, so the second run is the first one again. Noise, your best
+idea, is never needed: the tester read about the car alarm while the first horde came, and never used it. By day two
+players had the same hints and nothing to say to each other.
 
 ## Orders, most important first
 
-All four are open. This is a new list since 12-23 10:00: "done" in `NOTES.md` is about the old one.
+All four are open. New list since 12-24 01:00; your order 1 of the old one is accepted.
 
-1. **The whole horde, and a gun that answers it** (sent back from the first plan). Done when:
-   - alone, night 1 already shows 100 bodies on screen at one moment, and night 3 shows 300;
-   - a shell into a dense crowd 5 to 10 m away drops at least eight and throws back those behind, so that a picture
-     taken half a second later shows a lane through it, and the crowd closes it again while you reload;
-   - night 1 gets no harder for a newcomer than it is now; on ten new lucks, night 3 is held at least 8 times after a
-     good day and at most 3 times after a wasted one, and the bot alone wins 4 to 7 whole runs (now 1 of 4: it dies in
-     the last second before the bus).
-   Comes along, all broken: petrol pointers cover the room code and the "waking the server" line; hints lie on top of
-   each other ("LEFT CLICK: SHOOT" on "YOU ARE RED"); and one second after you die, a shot presses TITLE or AGAIN, so
-   you never read why you lost.
-2. **A day with a choice, for a night with a face** (sent back: petrol first and boards if time is left is always right,
-   and nights 1 and 2 survive a wasted day two times in five). Tonight differs by a rule, not by a number, and the day
-   lets you see it coming: all of them down one road, runners, rain that puts out lamps. Done when: over ten lucks, the
-   plan that is best for one night loses another, "petrol only" and "boards only" each lose night 2 half the time, and a
-   new player can say at dusk what is coming.
-3. **Two people in two places.** Noise is in and gives two people two jobs; now make a pair need them. Done when: one
-   who calls the horde away while the other pours petrol holds a night that the same two lose side by side; the rule you
-   dislike yourself, every body tougher for each friend, is gone; and both jobs were played with `friends.mjs`.
-4. **A second run worth starting.** Done when: a reload goes on from the last dawn, and after the bus you choose between
-   two roads that say what they will ask, on the same block with another start, so how far you got is the record.
+1. **Nights with a face, and one that only noise can hold.** Nights differ by a rule, not by a number, and the day lets
+   you see it coming: all of them down one road, runners, rain that puts out lamps, a night too big for the gun that
+   must be led away. Done when, on ten lucks you did not tune with:
+   - lazy line: petrol first, then shooting beside the generator, still holds night 1, but loses at least two of the
+     other kinds of night half the time or more;
+   - the plan that is best for one kind loses another, and one kind is held twice as often with a lure as without;
+   - at dusk a new player can say from the screen what is coming, and has learned the alarm by day, not in the fight.
+   First, broken: a shot while carrying drops the can without a word, and you can't take it up again until you have
+   walked almost 2 m away. It cost the tester the first game.
+2. **Two people in two places.** By day both stand at the generator with the same hints, and the only advice is "stay
+   close". Done when: from the first minute the two see different things to do; a pair where one calls the horde away
+   while the other pours petrol holds a night that the same two lose side by side; lazy line: two who only stay together
+   and shoot do no better than one alone; the rule you dislike, every body tougher for each friend, is gone; and both
+   jobs were played with `friends.mjs`.
+3. **A second run worth starting.** Today it ends with AGAIN and a "best" line. Done when: a reload goes on from the
+   last dawn; after the bus you choose between two roads that say what they will ask, on the same block with another
+   start and other kinds of night; how far you got is the record; and the same luck can be given to a friend as a link.
+4. **You are told at the moment it matters.** Done when: starting the night with a third of the light, or with a can in
+   your arms, asks once; someone who dies in the dark learns there what would have saved them; at LIGHTS OUT and beside
+   a howling car no text lies on another (seen at 800x450); and your slow newcomer bot, following only what the screen
+   says, holds night 1 on 8 of 10 lucks, where one that ignores it holds at most 4.
 
 ## How to work
 
-- One order a run, finished, rather than two begun.
-- Write the check for "Done when" first and see it fail on today's build. A check that never failed proves nothing.
-- Measure on real games and on seeds you did not tune with. One staged scene that works does not count.
-- In "For the director", give every "Done when" line its number before and after, and say what you could not check.
+- One order a run, finished. Write its check first and see it fail on today's build, or it proves nothing.
+- Each order has a lazy way to play it. Play that way yourself: if it wins, the order is not finished.
+- Your table of before and after on fresh lucks was the best report of the four. Keep that form.
 - When a bot can't win, first ask whether the player is too weak. Don't shrink what makes the game frightening.
 
 ## Not now
@@ -52,9 +52,9 @@ Classes, skins, more than four weapons, bosses, a second map.
 
 ## Reviews
 
-Scores from 1 (bad) to 5 (as good as a game people pay for), judged by playing. New content waits while the core loop
-is under 4. The same total twice in a row means a change of direction, not more polish.
+From 1 (bad) to 5 (as good as a game people pay for). No new content while the core loop is under 4.
 
 | when | core loop | first minutes | reasons to return | own identity | looks and sound | solid | verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 12-23 09:45 | 3 | 4 | 2 | 4 | 4 | 3 | 20 of 30, before noise. Dusk, petrol and the dark are superb, the shooting is not yet. Order 2 met, 1 and 3 partly |
+| 12-24 00:45 | 4 | 4 | 2 | 4 | 4 | 3 | 21 of 30. The horde and the gun carry it now, all lines met or one luck short. Every night still asks the same |
+| 12-23 09:45 | 3 | 4 | 2 | 4 | 4 | 3 | 20 of 30, before noise. Dusk, petrol and the dark are superb, the shooting is not yet |
