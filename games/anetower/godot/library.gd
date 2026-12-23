@@ -1,0 +1,132 @@
+extends RefCounted
+const Page := preload("canvas.gd")
+const Book := preload("book.gd")
+const Duel := preload("duel.gd")
+const Ledger := preload("ledger.gd")
+const ROOMS := {
+	"duel": ["Cross the stacks", "Defeat a story. Draft a card and earn 16 gold."],
+	"elite": ["Hunt a legend", "Harder duel. Upgraded draft and 32 gold."],
+	"market": ["The bookbinder", "Buy a card for 30 gold or cut one for 25."],
+	"camp": ["Candlelight", "Recover 24 HP or upgrade a card."],
+	"oath": ["A borrowed memory", "Bind one of two keepsakes to your deck."],
+	"warden": ["Face the warden", "Win to restore all HP and reclaim a chapter."]
+}
+
+
+static func title(p: Page, ledger: Ledger, chosen: int, tier: int) -> void:
+	p.backdrop("atrium", .5)
+	p.rule(82, 55, 235)
+	p.rule(963, 55, 235)
+	p.center("A N E T O W E R     /     V O L .    I", 640, 35, 17, p.GOLD)
+	p.center("The Borrowed Dawn", 640, 89, 50)
+	p.center("Thirty floors. Three wardens. One stolen sunrise.", 640, 123, 21, p.DIM)
+	for i in Book.HEROES.size():
+		var id: String = Book.HEROES.keys()[i]
+		var h: Dictionary = Book.HEROES[id]
+		var rect := Rect2(70 + 290 * i, 154, 270, 330)
+		var hot := p.zone(rect, "hero:%d" % i)
+		var active := i == chosen
+		if active or hot:
+			rect.position.y -= 9
+		var tone := Color(h.color)
+		var mid := rect.get_center().x
+		p.box(rect, p.DARK.lerp(tone, .24 if active else .1), tone if active else p.EDGE)
+		p.picture("heroines/" + id, rect.grow(-2), Color.WHITE if active or hot else Color("c7c4ce"))
+		p.draw_texture_rect(p.shade, Rect2(rect.position + Vector2(1, 136), Vector2(268, 193)), false)
+		p.center(h.name, mid, rect.end.y - 44, 34)
+		p.center(h.role.to_upper(), mid, rect.end.y - 16, 16, tone)
+		if active:
+			p.draw_rect(rect.grow(4), tone, false, 2)
+			p.diamond(Vector2(mid, rect.end.y + 4), 8, tone)
+	var hero: Dictionary = Book.HEROES.values()[chosen]
+	p.center(hero.wish, 640, 528, 24)
+	p.center("%d HP     /     %s     ·     %s" % [hero.hp, hero.skill, hero.description], 640, 566, 21, Color(hero.color))
+	var count: int = ledger.record.legacy + ledger.record.wins
+	for level in range(1, 4):
+		var available := level <= ledger.unlocked()
+		p.button(Rect2(70 + (level - 1) * 103, 600, 93, 50), "D%d" % level if available else "%d win%s" % [level-1, "s" if level == 3 else ""],
+			"tier:%d" % level if available else "", p.GOLD, tier == level, 18)
+	p.text("%d clear%s  /  %s" % [count, "" if count == 1 else "s", ["Standard seals", "Longer elite seals", "Longer elite and warden seals"][tier - 1]], 70, 684, 18, p.DIM)
+	p.button(Rect2(412, 600, 186, 50), "How to play", "help", p.AQUA)
+	var saved: Dictionary = ledger.record.run
+	if not saved.is_empty():
+		p.button(Rect2(626, 600, 262, 50), "Continue   /   %dF" % saved.floor, "resume", p.AQUA, true)
+		p.center("%s   ·   D%d" % [saved.hero.capitalize(), saved.tier], 757, 683, 18, p.AQUA)
+	p.button(Rect2(915, 600, 295, 50), "Begin with " + hero.name, "begin", p.GOLD, saved.is_empty())
+
+
+static func journey(p: Page, r: Dictionary) -> void:
+	if r.screen == "route":
+		p.art.get_art("heroines/" + r.hero + "-battle")
+	var scene: String = Book.BACKS[r.wing]
+	if r.screen == "camp":
+		scene = "bonfire"
+	if r.screen == "market":
+		scene = "shop"
+	p.backdrop(scene, .33)
+	if r.screen in ["market", "reward"]:
+		draft(p, r)
+		return
+	var portrait: String = "heroines/" + r.hero
+	if r.screen == "chapter" or r.screen == "won" or (r.screen == "route" and r.floor % 10 == 0):
+		portrait = "foes/" + Book.WARDENS[r.wing]
+	if portrait.begins_with("foes"):
+		p.picture(portrait, Rect2(0, 143 + 5 * sin(p.clock), 500, 500))
+	else:
+		p.picture(portrait, Rect2(8, 103 + 4 * sin(p.clock * 1.4), 493, 617))
+	p.box(Rect2(495, 120, 748, 532), Color("0a1021ea"), p.GOLD)
+	p.rule(545, 204, 646)
+	p.center(Book.WINGS[r.wing].to_upper(), 869, 178, 21, p.GOLD)
+	match r.screen:
+		"route":
+			p.center("Floor  %02d" % r.floor, 869, 263, 39)
+			p.center(Book.LINES[r.floor - 1], 869, 307, 17, p.DIM)
+			for i in 10:
+				var x := 581 + 64 * i
+				var tone := p.GOLD if i <= (r.floor - 1) % 10 else p.EDGE
+				if i != 9:
+					p.draw_line(Vector2(x, 354), Vector2(x + 64, 354), p.EDGE, 2)
+				p.diamond(Vector2(x, 354), 11 if i == (r.floor - 1) % 10 else 6, tone)
+			for i in r.options.size():
+				var room: Array = ROOMS[r.options[i]]
+				var y: int = 390 + 112 * i
+				p.button(Rect2(550, y, 638, 59), room[0], "pick:%d" % i, p.GOLD if i == 0 else p.AQUA)
+				p.center(room[1], 869, y + 87, 20, p.DIM)
+		"camp":
+			p.center("By the last candle", 869, 295, 40)
+			p.center("A page can be mended. A promise can be sharpened.", 869, 350, 21, p.DIM)
+			p.button(Rect2(575, 412, 588, 66), "Rest    /    %d HP to %d" % [r.hp, mini(r.max_hp, r.hp + 24)], "leave", p.AQUA)
+			p.button(Rect2(575, 500, 588, 66), "Study    /    upgrade one card", "edit")
+		"oath":
+			p.center("Take one memory", 869, 284, 38)
+			p.center("Its power stays with you for this climb.", 869, 332, 21, p.DIM)
+			for i in r.options.size():
+				var charm: String = r.options[i]
+				p.button(Rect2(540, 395 + i * 90, 658, 68), charm + "    /    " + Book.CHARMS[charm], "pick:%d" % i)
+		"chapter", "won", "lost":
+			var lost: bool = r.screen == "lost"
+			var won: bool = r.screen == "won"
+			p.center("Lost in the stacks" if lost else ("Dawn returns" if won else "Chapter reclaimed"), 869, 287, 38)
+			p.center("A new path will open on your next climb." if lost else Book.LAST_WORDS[r.wing], 869, 351, 18)
+			if won:
+				p.center(Book.HEROES[r.hero].ending, 869, 409, 20, p.AQUA)
+				var endings := ["The village wakes to a fierce white noon.", "The sun rises slowly over the rooftops.", "Every window holds a tiny sun of its own."]
+				p.center(endings[r.gifts.count("Shelter")], 869, 451, 19, p.GOLD)
+			elif not lost:
+				p.center("HP restored. Where will you send this hour of light?", 869, 406, 21, p.AQUA)
+				p.button(Rect2(542, 439, 654, 64), "Return it to the village    /    Start fights with %d block" % Book.SHELTER_BLOCK, "pick:0", p.AQUA)
+				p.button(Rect2(542, 525, 654, 64), "Keep the flame    /    First Strike each fight deals +%d" % Book.FLAME_DAMAGE, "pick:1")
+				return
+			p.button(Rect2(650, 497, 438, 65), "Return to title", "home", p.GOLD, true)
+
+
+static func draft(p: Page, r: Dictionary) -> void:
+	var shop: bool = r.screen == "market"
+	p.center("The bookbinder" if shop else "A story joins your deck", 640, 170, 43)
+	p.center("One purchase   /   30 gold per card" if shop else "Choose one card or leave your deck as it is.", 640, 214, 22, p.GOLD)
+	for i in r.options.size():
+		var action := "pick:%d" % i if not shop or r.gold >= 30 else ""
+		p.card(Rect2(221 + 291 * i, 284, 256, 190), Duel.card_stats(r, r.options[i]), action)
+	p.button(Rect2(510, 590, 260, 58), "Leave" if shop else "Skip", "leave")
+	if shop:
+		p.button(Rect2(455, 503, 370, 56), "Cut one card   /   25 gold", "edit" if r.gold >= 25 and r.deck.size() > 5 else "", p.AQUA)

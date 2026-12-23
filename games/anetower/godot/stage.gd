@@ -1,0 +1,135 @@
+extends RefCounted
+## Whole drawings for anticipation, release and recovery. Timing belongs here,
+## independent of turn resolution. Numbers change on contact, never on wind-up.
+const Page := preload("canvas.gd")
+const Book := preload("book.gd")
+const Duel := preload("duel.gd")
+const CONTACT := .56
+const GROUND := 448.0
+
+
+static func actor(p: Page, path: String, cols: int, frame: int, at: Vector2, size: float, flash: float) -> void:
+	var tex := p.art.get_art(path)
+	if not tex:
+		return
+	var cell := tex.get_width() / cols
+	var from := Rect2((frame % cols) * cell, int(frame / cols) * cell, cell, cell)
+	var body := Rect2(at.x - size * .5, at.y - size * .965, size, size)
+	p.draw_texture_rect_region(tex, body, from, Color(1 + flash, 1 + flash, 1 + flash))
+
+
+static func halo(p: Page, x: float, tint: Color) -> void:
+	p.draw_set_transform(Vector2(x, GROUND), 0, Vector2(1, .17))
+	p.draw_circle(Vector2.ZERO, 144, Color(p.DARK, .56))
+	for i in 3:
+		var a := p.clock * .35 + i * TAU / 3
+		p.draw_arc(Vector2.ZERO, 147, a, a + 1.8, 32, tint, 4, true)
+	p.draw_set_transform(Vector2.ZERO)
+
+
+static func sparks(p: Page, at: Vector2, t: float, color: Color) -> void:
+	var fade := Color(color, 1.0 - t)
+	p.draw_circle(at, 65 * (1 - t), Color(color, .4 * (1 - t)))
+	p.draw_arc(at, 32 + 85 * t, 0, TAU, 40, fade, 3, true)
+	for i in 17:
+		var d := Vector2.from_angle(2.4 * i)
+		var tip := at + d * (35 + t * (80 + i % 5 * 25))
+		p.draw_line(tip - d * (1 - t) * 36, tip, fade, 3, true)
+		p.diamond(tip, (1 - t) * 5, fade)
+
+
+static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: int) -> void:
+	var f: Dictionary = r.fight
+	var enemy := motion == "enemy"
+	var defending := motion == "ward"
+	var active := not motion.is_empty()
+	var hero_color := Color(Book.HEROES[r.hero].color)
+	var hit := clampf((t - CONTACT) / (1 - CONTACT), 0, 1)
+	var kick := sin(PI * sqrt(hit))
+	var thrust := smoothstep(.24, .54, t) - smoothstep(.66, 1.0, t)
+	var recoil := smoothstep(.0, .22, t) - smoothstep(.22, .4, t)
+	var step := thrust * (158 if r.hero == "akane" else 50) - 22 * recoil
+	var hx := 263.0 + (-kick * 29 if enemy else step)
+	var fx := 983.0 + (-103 * thrust + 21 * recoil if enemy else kick * 28)
+	var frame := 0
+	var foe_frame := 0
+	if active:
+		if enemy:
+			foe_frame = mini(15, int(16 * t))
+			frame = 24 + mini(11, int(hit * 12)) if damage > 0 and hit > 0 else 0
+		else:
+			frame = mini(17, int(18 * t)) if motion == "strike" else 18 + mini(5, int(6 * t))
+	halo(p, hx, hero_color)
+	halo(p, fx, p.RED)
+	actor(p, "heroines/" + r.hero + "-battle", 6, frame,
+		Vector2(hx, GROUND + sin(p.clock * 2) * 2), 320, kick * .58 if enemy else 0)
+	var folder := "bosses/" if f.boss else "foes/"
+	actor(p, folder + f.foe + "-battle", 4, foe_frame,
+		Vector2(fx - 40, GROUND + 25 + sin(p.clock * 2.8) * 4), 357 if f.boss else 322, kick if not enemy else 0)
+	if not active:
+		return
+	var source := Vector2(fx - 80, 308) if enemy else Vector2(hx + 76, 299)
+	var target := Vector2(hx, 305) if enemy or defending else Vector2(fx, 300)
+	var tone := p.RED if enemy else (p.AQUA if defending else hero_color)
+	if t < CONTACT:
+		var u := smoothstep(.23, CONTACT, t)
+		var tip := source.lerp(target, u) + Vector2(0, -75 * sin(u * PI))
+		for i in 11:
+			var k := maxf(0, u - .019 * i)
+			var trail := source.lerp(target, k) + Vector2(0, -75 * sin(k * PI))
+			p.draw_circle(trail, 16 - i, Color(tone, .5 - i * .04))
+		p.diamond(tip, 16, p.IVORY)
+	else:
+		sparks(p, target, hit, tone)
+		var number := "-%d" % damage if damage > 0 else "GUARD"
+		p.center(number, target.x, target.y - 35 - hit * 68, 44, p.IVORY)
+
+
+static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) -> void:
+	var f: Dictionary = r.fight
+	var h: Dictionary = Book.HEROES[r.hero]
+	var tone := Color(h.color)
+	p.backdrop(Book.BACKS[r.wing], .14)
+	exchange(p, r, motion, t, damage)
+	p.box(Rect2(40, 81, 354, 75), p.PANEL, tone)
+	p.text(h.name, 60, 114, 24, tone)
+	p.center("%d / %d HP" % [r.hp, r.max_hp], 287, 113, 21)
+	p.bar(Rect2(59, 127, 316, 10), float(r.hp) / r.max_hp, tone)
+	p.box(Rect2(886, 81, 354, 75), p.PANEL, p.RED)
+	p.text(Book.ENEMIES[f.foe][0], 904, 114, 22)
+	p.center("%d / %d" % [maxi(0, f.hp), f.max_hp], 1160, 113, 20, p.RED)
+	p.bar(Rect2(904, 127, 317, 10), float(f.hp) / f.max_hp, p.RED)
+	var move: Array = Book.MOVES[f.move]
+	var broken := Duel.sealed(f)
+	p.box(Rect2(415, 81, 450, 192), Color("0a0f20f0"), p.AQUA if broken else p.GOLD)
+	p.center("TURN %d   /   %s%s" % [f.turn, move[0].to_upper(), "   II" if f.phase_two else ""], 640, 110, 19, p.GOLD)
+	var debuff: String = "" if broken or not move[2] else "   +   " + move[2]
+	p.center("%d damage%s" % [Duel.incoming(f), debuff], 640, 146, 25, p.RED)
+	var count: int = f.seal.size()
+	for i in count:
+		var x := 640 - (count - 1) * 65 + i * 130
+		var tint := p.RED if f.seal[i] == "Strike" else p.AQUA
+		var done: bool = i < f.matched
+		p.box(Rect2(x - 59, 162, 118, 39), tint if done else p.DARK, tint)
+		p.center(f.seal[i], x + (8 if done else 0), 189, 20, p.DARK if done else tint)
+		if done:
+			p.draw_polyline(PackedVector2Array([Vector2(x - 46, 182), Vector2(x - 41, 187), Vector2(x - 33, 175)]), p.DARK, 3, true)
+	p.center("Seal broken   /   -6 damage, curse stopped" if broken else "Play in order to cut 6 damage and stop curses", 640, 229, 18, p.AQUA)
+	p.center("%d block    /    %d through" % [f.block, maxi(0, Duel.incoming(f) - f.block)], 640, 256, 18)
+	p.box(Rect2(0, 476, 1280, 244), Color("080e1cf5"), p.EDGE)
+	p.center("ENERGY   %d" % f.energy, 115, 529, 24, p.GOLD)
+	var meter: String = Duel.METER[r.hero]
+	p.center("%s  %d/%d" % [meter.capitalize(), f[meter], Duel.NEED[r.hero]], 115, 571, 21, tone)
+	p.button(Rect2(22, 593, 186, 60), "Q  " + h.skill, "skill" if Duel.ready(r) else "", tone, Duel.ready(r))
+	p.center("Used" if f.used else "Free skill", 115, 684, 17, p.DIM)
+	for i in range(f.hand.size()):
+		var rect := Rect2(228 + 175 * i, 504, 163, 185)
+		if f.hand[i] == "":
+			p.box(rect, p.DARK, Color("222940"))
+			continue
+		var c := Duel.card_stats(r, f.hand[i])
+		p.card(rect, c, "card:%d" % i if c.cost <= f.energy else "", str(i + 1))
+	p.center("Draw   %d" % f.draw.size(), 1180, 538, 20, p.DIM)
+	p.center("Spent   %d" % f.discard.size(), 1180, 572, 20, p.DIM)
+	p.button(Rect2(1105, 593, 150, 60), "End turn", "end", p.GOLD, f.energy == 0)
+	p.center("[ E ]", 1180, 684, 18, p.DIM)

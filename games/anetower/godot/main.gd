@@ -1,0 +1,156 @@
+extends "canvas.gd"
+## The controller routes input, snapshots a committed action for playback,
+## and checkpoints the result. Scenes never change campaign state.
+const Stage := preload("stage.gd")
+const Library := preload("library.gd")
+const Overlay := preload("overlay.gd")
+const Climb := preload("climb.gd")
+const Ledger := preload("ledger.gd")
+const Chime := preload("chime.gd")
+
+var ledger := Ledger.new()
+var chime := Chime.new()
+var run: Dictionary = {}
+var selected := 0
+var tier := 1
+var panel := ""
+var page := 0
+var motion := ""
+var before: Dictionary = {}
+var progress := 0.0
+var damage := 0
+
+
+func _ready() -> void:
+	setup()
+	add_child(chime)
+	ledger.restore()
+	if not ledger.record.run.is_empty():
+		tier = ledger.record.run.tier
+		selected = Book.HEROES.keys().find(ledger.record.run.hero)
+
+
+func _process(delta: float) -> void:
+	clock += delta
+	if motion:
+		var last := progress
+		progress += delta * (2.0 if ledger.record.fast else 1.0) / (.76 if motion == "enemy" else .54)
+		if last < Stage.CONTACT and progress >= Stage.CONTACT and ledger.record.sound:
+			chime.ring(147 if motion == "enemy" else (880 if motion == "skill" else 330))
+		if progress >= 1.0:
+			motion = ""
+			before = {}
+	queue_redraw()
+
+
+func _draw() -> void:
+	zones.clear()
+	if run.is_empty():
+		Library.title(self, ledger, selected, tier)
+	else:
+		if motion or run.screen == "battle":
+			var view := before if motion and progress < Stage.CONTACT else run
+			if run.fight.is_empty():
+				view = before
+			Stage.draw(self, view, motion, progress, damage)
+		else:
+			Library.journey(self, run)
+		if run.screen not in ["won", "lost"]:
+			Overlay.toolbar(self, run, ledger.record)
+	if panel:
+		var hero: String = Book.HEROES.keys()[selected] if run.is_empty() else run.hero
+		Overlay.show(self, panel, run, page, hero)
+	if not ledger.writable:
+		center("Save unavailable   /   playing in memory", 640, 711, 18, RED)
+	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if hit(pointer) and not motion else Input.CURSOR_ARROW)
+
+
+func hit(at: Vector2) -> String:
+	for action in zones:
+		if zones[action].has_point(at):
+			return action
+	return ""
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		pointer = event.position
+	if motion:
+		return
+	var action := ""
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		action = hit(event.position)
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_ESCAPE: action = "back" if panel else "home"
+			KEY_D: action = "back" if panel else "deck"
+			KEY_E: action = "end"
+			KEY_Q: action = "skill"
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
+				action = "card:%d" % (event.keycode - KEY_1)
+	if action in zones:
+		zones.clear()
+		dispatch(action)
+
+
+func dispatch(action: String) -> void:
+	if ledger.record.sound:
+		chime.ring(494)
+	var command := action.get_slice(":", 0)
+	var index := action.get_slice(":", 1).to_int()
+	match command:
+		"begin", "replace":
+			if command == "begin" and not ledger.record.run.is_empty():
+				panel = "confirm"
+				return
+			panel = ""
+			run = Climb.begin(Book.HEROES.keys()[selected], tier, randi())
+			ledger.record.run = run
+		"resume": run = ledger.record.run
+		"home": run = {}
+		"help", "deck", "edit":
+			page = 0
+			panel = action
+			return
+		"back":
+			panel = ""
+			return
+		"next":
+			page += 1
+			return
+		"prev":
+			page -= 1
+			return
+		"sound": ledger.record.sound = not ledger.record.sound
+		"fast": ledger.record.fast = not ledger.record.fast
+		"leave": Climb.leave(run)
+		"hero":
+			selected = index
+			return
+		"tier":
+			tier = index
+			return
+		"pick": Climb.choose(run, index)
+		"modify":
+			panel = ""
+			Climb.edit(run, index)
+		"card", "end", "skill": fight(command, index)
+	ledger.finish()
+	ledger.save()
+
+
+func fight(action: String, index: int) -> void:
+	before = run.duplicate(true)
+	progress = 0.0
+	match action:
+		"skill":
+			if Duel.skill(run):
+				motion = "skill"
+		"end":
+			motion = "enemy"
+			Duel.end_turn(run)
+		"card":
+			if Duel.play(run, index):
+				motion = "strike" if Book.card(before.fight.hand[index]).damage else "ward"
+	damage = before.hp - run.hp if motion == "enemy" else before.fight.hp - run.fight.hp
+	Climb.resolve(run)

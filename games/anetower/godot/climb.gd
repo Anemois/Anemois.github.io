@@ -1,0 +1,138 @@
+extends RefCounted
+## Only the campaign advances floors and grants rewards. Screens submit choices.
+const Book := preload("book.gd")
+const Luck := preload("luck.gd")
+const Duel := preload("duel.gd")
+const LAST := 30
+
+
+static func begin(hero: String, tier: int, initial_seed: int) -> Dictionary:
+	var set_list: Array = Book.STARTERS[hero]
+	var hp: int = Book.HEROES[hero].hp
+	var r := {
+		"hero": hero, "tier": tier, "floor": 1, "wing": 0, "seed": initial_seed,
+		"hp": hp, "max_hp": hp, "gold": 30, "deck": [], "charms": [],
+		"fight": {}, "wardens": [], "gifts": [], "screen": "route", "options": []
+	}
+	for i in [0, 0, 0, 0, 1, 1, 1, 2, 2, 3]:
+		r.deck.append(set_list[i])
+	route(r)
+	return r
+
+
+static func route(r: Dictionary) -> void:
+	r.screen = "route"
+	r.wing = int((r.floor - 1) / 10)
+	match int(r.floor) % 10:
+		1: r.options = ["duel"]
+		3, 7: r.options = ["duel", "market"]
+		4, 8: r.options = ["camp", "elite"]
+		5: r.options = ["oath"]
+		9: r.options = ["camp"]
+		0: r.options = ["warden"]
+		_: r.options = ["duel", "elite"]
+
+
+static func advance(r: Dictionary) -> void:
+	r.floor += 1
+	route(r)
+
+
+static func offer(r: Dictionary) -> void:
+	var pool: Array = Book.NEUTRAL.duplicate()
+	pool.append_array(Book.STARTERS[r.hero].slice(2))
+	Luck.shuffle(r, pool)
+	r.options = pool.slice(0, 3)
+
+
+static func enter(r: Dictionary, room: String) -> void:
+	if r.screen != "route" or room not in r.options:
+		return
+	if room in ["duel", "elite", "warden"]:
+		var foes: Array = Book.FAMILIES[r.wing]
+		var foe: String = Book.WARDENS[r.wing]
+		if room != "warden":
+			foe = foes[2 + Luck.roll(r, 2)] if room == "elite" else foes[Luck.roll(r, 3)]
+		Duel.start(r, foe, room == "elite")
+		r.screen = "battle"
+	else:
+		r.screen = room
+		if room == "market":
+			offer(r)
+		if room == "oath":
+			var choices := Book.CHARMS.keys()
+			for charm in r.charms:
+				choices.erase(charm)
+			Luck.shuffle(r, choices)
+			r.options = choices.slice(0, 2)
+
+
+static func resolve(r: Dictionary) -> void:
+	if r.screen != "battle":
+		return
+	var f: Dictionary = r.fight
+	if r.hp <= 0:
+		r.screen = "lost"
+	elif f.hp <= 0:
+		r.gold += 32 if f.elite else 16
+		if "Dew" in r.charms:
+			r.hp = mini(r.max_hp, r.hp + 4)
+		if f.boss:
+			r.wardens.append(f.foe)
+			r.hp = r.max_hp
+			r.screen = "won" if r.floor == LAST else "chapter"
+			r.options = ["Shelter", "Flame"]
+		else:
+			offer(r)
+			if f.elite:
+				for i in r.options.size():
+					r.options[i] += "+"
+			r.screen = "reward"
+		r.fight = {}
+
+
+static func choose(r: Dictionary, index: int) -> void:
+	if index < 0 or index >= r.options.size():
+		return
+	var item: String = r.options[index]
+	match r.screen:
+		"route":
+			enter(r, item)
+			return
+		"reward", "market":
+			if r.screen == "market":
+				if r.gold < 30:
+					return
+				r.gold -= 30
+			r.deck.append(item)
+		"chapter":
+			r.gifts.append(item)
+		"oath":
+			r.charms.append(item)
+			if item == "Crown":
+				r.max_hp += 12
+				r.hp += 12
+		_:
+			return
+	advance(r)
+
+
+static func edit(r: Dictionary, index: int) -> void:
+	if index < 0 or index >= r.deck.size():
+		return
+	if r.screen == "camp" and not r.deck[index].ends_with("+"):
+		r.deck[index] += "+"
+	elif r.screen == "market" and r.gold >= 25 and r.deck.size() > 5:
+		r.deck.remove_at(index)
+		r.gold -= 25
+	else:
+		return
+	advance(r)
+
+
+static func leave(r: Dictionary) -> void:
+	if r.screen == "camp":
+		r.hp = mini(r.max_hp, r.hp + 24)
+	elif r.screen not in ["market", "reward"]:
+		return
+	advance(r)

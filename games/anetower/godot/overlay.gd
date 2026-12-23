@@ -1,0 +1,67 @@
+extends RefCounted
+const Page := preload("canvas.gd")
+const Book := preload("book.gd")
+const Duel := preload("duel.gd")
+
+
+static func toolbar(p: Page, r: Dictionary, record: Dictionary) -> void:
+	p.draw_rect(Rect2(0, 0, 1280, 62), Color("090d1af5"))
+	p.text("D%d   /   %02d F" % [r.tier, r.floor], 24, 40, 22, p.GOLD)
+	p.text("%s    %d HP    ·    %d gold" % [r.hero.capitalize(), maxi(0, r.hp), r.gold], 180, 40, 21)
+	p.button(Rect2(600, 10, 122, 42), "Deck  D", "deck", p.AQUA, false, 18)
+	p.button(Rect2(735, 10, 122, 42), "Rules", "help", p.AQUA, false, 18)
+	p.button(Rect2(870, 10, 122, 42), "Sound on" if record.sound else "Muted", "sound", p.DIM, false, 18)
+	p.button(Rect2(1005, 10, 90, 42), "2x" if record.fast else "1x", "fast", p.DIM, false, 18)
+	p.button(Rect2(1108, 10, 148, 42), "Save & exit", "home", p.GOLD, false, 18)
+
+
+static func show(p: Page, panel: String, r: Dictionary, page: int, id: String) -> void:
+	p.zones.clear()
+	p.draw_rect(Rect2(0, 0, 1280, 720), Color("030613c8"))
+	p.box(Rect2(85, 54, 1110, 612), p.PANEL, p.GOLD)
+	p.button(Rect2(520, 589, 240, 54), "Back", "back", p.AQUA)
+	match panel:
+		"confirm":
+			p.center("Start over?", 640, 216, 45)
+			p.center("Your active Godot climb will be replaced. Your clears are safe.", 640, 293, 24)
+			p.button(Rect2(469, 376, 342, 65), "Begin a new climb", "replace", p.RED)
+		"help":
+			p.center("A reader’s guide", 640, 132, 41, p.GOLD)
+			var lines := [
+				"Take the dawn back from the three wardens on floors 10, 20 and 30.",
+				"Play cards with a tap or 1–5. The diamond shows the energy cost.",
+				"Strike deals damage. Ward adds block for this turn. E ends the turn.",
+				"Follow the seal in order. Other cards do not break your sequence.",
+				"A complete seal cuts 6 damage and stops the curse. Block absorbs the rest.",
+				"Q triggers your free skill once per turn. D opens your deck and keepsakes.",
+				Book.HEROES[id].skill + "   /   " + Book.HEROES[id].description,
+				"Poison strikes before the foe moves, then fades by 1. Combo resets each turn."
+			]
+			for i in range(lines.size()):
+				p.center(lines[i], 640, 203 + i * 47, 22, p.AQUA if i == 6 else p.IVORY)
+		"deck", "edit":
+			var study: bool = r.screen == "camp"
+			var title := "Deck   /   %d cards" % r.deck.size()
+			if panel == "edit":
+				title = "Study   /   +3 damage or block" if study else "Remove one card   /   25 gold"
+			p.center(title, 640, 110, 32, p.GOLD)
+			for i in range(page * 12, mini(r.deck.size(), page * 12 + 12)):
+				var c := Duel.card_stats(r, r.deck[i])
+				var pos := Vector2(124 + i % 3 * 349, 138 + int(i % 12 / 3) * 80)
+				var rect := Rect2(pos, Vector2(333, 70))
+				var enabled: bool = panel == "edit" and (not study or not r.deck[i].ends_with("+"))
+				var hot := enabled and p.zone(rect, "modify:%d" % i)
+				var tint := p.RED if c.suit == "Strike" else p.AQUA
+				p.box(rect, p.EDGE if hot else p.DARK, tint if enabled else p.EDGE)
+				p.center("%s   /   %d energy" % [c.name, c.cost], pos.x + 166, pos.y + 27, 20, tint)
+				var effect := "   +%d %s" % [c.amount, c.effect] if c.amount else ""
+				p.center("%d dmg   %d block%s" % [c.damage, c.block, effect], pos.x + 166, pos.y + 54, 18)
+			for i in range(r.charms.size()):
+				var name: String = r.charms[i]
+				p.center(name + "    /    " + Book.CHARMS[name], 640, 483 + i * 33, 19, p.GOLD)
+			if not r.gifts.is_empty():
+				p.center("Dawn    /    +%d starting block    ·    +%d on first Strike" % [Book.SHELTER_BLOCK * r.gifts.count("Shelter"), Book.FLAME_DAMAGE * r.gifts.count("Flame")], 640, 578, 17, p.AQUA)
+			if page > 0:
+				p.button(Rect2(123, 589, 210, 54), "Previous", "prev")
+			if (page + 1) * 12 < r.deck.size():
+				p.button(Rect2(945, 589, 210, 54), "Next", "next")

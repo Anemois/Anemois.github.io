@@ -1,0 +1,150 @@
+extends RefCounted
+## A duel owns only the current encounter. All state, including pile order, is
+## stored on the run. No clocks, input, rendering or save calls in the rules.
+const Book := preload("book.gd")
+const Luck := preload("luck.gd")
+const NEED := {"veria": 5, "akane": 3, "shiro": 12, "homura": 6}
+const METER := {"veria": "poison", "akane": "combo", "shiro": "block", "homura": "heat"}
+
+
+static func start(r: Dictionary, foe: String, elite: bool) -> void:
+	var boss := foe in Book.WARDENS
+	var health: int = [85, 140, 210][r.wing] if boss else 27 + 3 * r.floor
+	if elite:
+		health += 18
+	r.fight = {
+		"foe": foe, "hp": health, "max_hp": health, "elite": elite, "boss": boss,
+		"flame": Book.FLAME_DAMAGE * r.gifts.count("Flame"),
+		"poison": 0, "heat": 0, "curse": 0, "turn": 0, "draw": r.deck.duplicate(),
+		"discard": [], "hand": [], "phase_two": false
+	}
+	Luck.shuffle(r, r.fight.draw)
+	deal(r)
+
+
+static func deal(r: Dictionary) -> void:
+	var f: Dictionary = r.fight
+	f.turn += 1
+	f.energy = 4 if f.turn == 1 and "Flint" in r.charms else 3
+	f.combo = 0
+	f.block = Book.SHELTER_BLOCK * r.gifts.count("Shelter") if f.turn == 1 else 0
+	f.used = false
+	f.matched = 0
+	f.hand.clear()
+	for i in 5:
+		if f.draw.is_empty():
+			f.draw = f.discard
+			f.discard = []
+			Luck.shuffle(r, f.draw)
+		if not f.draw.is_empty():
+			f.hand.append(f.draw.pop_back())
+
+	var pattern: PackedStringArray = Book.ENEMIES[f.foe][1].split(" ")
+	f.phase_two = f.boss and f.hp * 2 <= f.max_hp
+	f.move = pattern[(f.turn - 1) % pattern.size()]
+	var first := "Strike" if (f.turn + r.wing) % 2 == 1 else "Ward"
+	var other := "Ward" if first == "Strike" else "Strike"
+	f.seal = [first, other]
+	if (r.tier >= 2 and f.elite) or (r.tier >= 3 and f.boss):
+		f.seal.append(first)
+	if f.phase_two:
+		f.seal.reverse()
+	var base: int = 7 + 5 * r.wing + (r.floor - 1) % 10 / 3
+	f.attack = base + Book.MOVES[f.move][1] + f.curse
+	f.attack += (3 if f.elite or f.boss else 0) + (4 if f.phase_two else 0)
+	if f.seal.size() == 3 and f.turn % 2 == 1:
+		f.attack += 5
+	f.curse = 0
+
+
+static func sealed(f: Dictionary) -> bool:
+	return f.matched == f.seal.size()
+
+
+static func incoming(f: Dictionary) -> int:
+	return maxi(0, f.attack - (6 if sealed(f) else 0))
+
+
+static func card_stats(r: Dictionary, id: String) -> Dictionary:
+	var c := Book.card(id)
+	if c.suit == "Strike":
+		c.damage += 2 if "Blade" in r.charms else 0
+		c.damage += r.fight.get("flame", 0)
+	if c.suit == "Ward" and "Mantle" in r.charms:
+		c.block += 2
+	return c
+
+
+static func play(r: Dictionary, index: int) -> bool:
+	var f: Dictionary = r.fight
+	if index < 0 or index >= f.hand.size() or f.hand[index] == "":
+		return false
+	var id: String = f.hand[index]
+	var c := card_stats(r, id)
+	if c.cost > f.energy:
+		return false
+	f.hand[index] = ""
+	f.discard.append(id)
+	f.energy -= c.cost
+	f.hp -= c.damage
+	if c.suit == "Strike":
+		f.flame = 0
+	f.block += c.block
+	if c.effect == "heal":
+		r.hp = mini(r.max_hp, r.hp + c.amount)
+	elif c.effect != "":
+		f[c.effect] += c.amount
+	if not sealed(f) and f.seal[f.matched] == c.suit:
+		f.matched += 1
+		if sealed(f) and "Mirror" in r.charms:
+			f.hp -= 6
+	return true
+
+
+static func ready(r: Dictionary) -> bool:
+	return not r.fight.used and r.fight[METER[r.hero]] >= NEED[r.hero]
+
+
+static func skill(r: Dictionary) -> bool:
+	if not ready(r):
+		return false
+	var f: Dictionary = r.fight
+	f.used = true
+	match r.hero:
+		"veria":
+			f.hp -= f.poison * 3
+			f.poison = int(f.poison / 2)
+		"shiro":
+			f.hp -= f.block * 2
+			f.block = int(f.block / 2)
+		"homura":
+			f.hp -= f.heat * 5
+			f.heat = 0
+		"akane":
+			f.hp -= f.combo * 5
+			f.combo = 0
+	return true
+
+
+static func end_turn(r: Dictionary) -> void:
+	var f: Dictionary = r.fight
+	if f.heat >= 10:
+		r.hp -= 3
+		if r.hp <= 0:
+			return
+	f.hp -= f.poison
+	f.poison = maxi(0, f.poison - 1)
+	if f.hp <= 0:
+		return
+	r.hp -= maxi(0, incoming(f) - f.block)
+	if not sealed(f):
+		if f.move == "hex":
+			f.curse = 5
+		if f.move == "venom":
+			r.hp -= 3
+	if r.hp <= 0:
+		return
+	for id in f.hand:
+		if id != "":
+			f.discard.append(id)
+	deal(r)
