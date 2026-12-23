@@ -3,9 +3,17 @@ extends Control
 # Life, flame, depth, relics, the boss, and one line of help.
 
 var stage: Stage
+var party: Party
 var tips := Tips.new()
+# a menu lies over it
+var covered := false
 var banner := ""
 var banner_t := 0.0
+# a second line under it: the law of a floor, or what a relic does
+var under := ""
+# something about friends or the line, in a quieter voice than a banner
+var note := ""
+var note_t := 0.0
 var _hp := 0.0
 var _boss := 0.0
 var _hurt := 0.0
@@ -17,15 +25,47 @@ func _init(shown: Stage) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func announce(text: String) -> void:
+func announce(text: String, more := "", seconds := 2.8) -> void:
 	banner = text
-	banner_t = 2.8
+	under = more
+	banner_t = seconds
+
+
+# The name of the floor and its law.
+func arrive() -> void:
+	announce(Place.NAMES[stage.world.place], Place.LAWS[stage.world.place], 4.2)
+
+
+func say(text: String) -> void:
+	note = text
+	note_t = 6.0
 
 
 func hear(e: Dictionary) -> void:
 	tips.hear(e, stage.world, stage.my_id)
-	if e.name == "relic":
+	if e.name == "relic" and e.id == stage.my_id:
 		announce(Relics.NAMES[e.relic])
+	elif e.name == "heart":
+		announce("Old Blood", "One more life")
+	elif e.name == "oil":
+		announce("Deep Oil", "The flame burns half as fast on this floor")
+	elif e.name == "joined" and e.id != stage.my_id:
+		say("A friend has come down to you")
+	elif e.name == "left" and party.shared():
+		say("One of you is gone")
+	elif e.name == "left" and party.host != null:
+		say("Your friend is gone")
+	elif e.name == "saved":
+		if e.id == stage.my_id:
+			announce("On your feet", "Your friend threw you the flame", 3.2)
+		elif e.by == stage.my_id:
+			announce("Caught", "They stand again.  Now you are in the dark", 3.2)
+		else:
+			announce("Caught", "Thrown to the fallen, and they stand", 3.2)
+	elif e.name == "lifted":
+		say("Your friend lifted you up" if e.id == stage.my_id else "They stand again")
+	elif e.name == "frost":
+		say("The cold took one of your lives, for good" if e.id == stage.my_id else "The cold took a life from your friend, for good")
 	elif e.name == "hurt" and e.id == stage.my_id:
 		_hurt = 1.0
 
@@ -33,6 +73,10 @@ func hear(e: Dictionary) -> void:
 func advance(dt: float) -> void:
 	tips.advance(stage.world, stage.me(), dt)
 	banner_t = maxf(0.0, banner_t - dt)
+	note_t = maxf(0.0, note_t - dt)
+	if party != null and party.trouble() != "":
+		note = party.trouble()
+		note_t = 0.5
 	_hurt = maxf(0.0, _hurt - dt * 2.0)
 	_hp = lerpf(_hp, stage.me().hp, minf(1.0, dt * 8.0))
 	if stage.world.boss != null:
@@ -49,31 +93,65 @@ func _draw() -> void:
 		draw_texture_rect(Art.glow, Rect2(-size * 0.6, size * 2.2), false, Color(0.7, 0.1, 0.03, _hurt * 0.25))
 	_life(hero)
 	_fuel(world)
-	Type.write(self, "DEPTH " + Type.roman(world.depth), Vector2(size.x - 36, 52), 24, Art.BONE, 1.0)
-	Type.write(self, Type.clock(world.time), Vector2(size.x - 36, 80), 20, Art.DIM, 1.0)
+	Type.write(self, "%s   %s" % [Type.roman(world.depth), Place.NAMES[world.place]], Vector2(size.x - 36, 50), 23, Art.BONE, 1.0)
+	_track(world)
 	for i in hero.relics.size():
 		var p := Vector2(58 + i * 54, 142)
 		draw_circle(p, 21.0, Color(Art.INK, 0.9))
 		draw_arc(p, 21.0, 0.0, TAU, 28, Color(Art.EMBER, 0.8), 2.0)
 		Glyphs.relic(self, hero.relics[i], p, 13.0, Art.BONE)
+	_friends(world, 190.0 if hero.relics.size() > 0 else 136.0)
 	_boss_bar(world)
 	_find_flame(world)
-	var gift := world.gift_near(hero.pos)
+	if party != null and party.host != null and world.here.size() < 4 and not covered:
+		Type.write(self, "Friends join with", Vector2(size.x - 36, 126), 20, Art.DIM, 1.0)
+		Type.write(self, party.code, Vector2(size.x - 27, 162), 34, Art.GOLD, 1.0, Type.wide)
+	var gift := world.gift_near(hero)
 	if gift >= 0:
 		var relic: String = world.gifts[gift].relic
 		_plate(Vector2(size.x * 0.5, size.y - 84), Vector2(940, 134))
 		Type.write(self, Relics.NAMES[relic], Vector2(size.x * 0.5, size.y - 108), 32, Art.GOLD)
-		Type.write(self, Relics.TEXT[relic], Vector2(size.x * 0.5, size.y - 72), 22, Art.BONE)
-		Type.write(self, "E  take it, and leave the others", Vector2(size.x * 0.5, size.y - 38), 20, Art.EMBER)
-	elif tips.text != "" and tips.alpha > 0.0:
+		Type.write(self, Relics.TEXT[relic] if not hero.relics.has(relic) else "You have it already:  one more life instead", Vector2(size.x * 0.5, size.y - 72), 22, Art.BONE)
+		Type.write(self, "E  take it, and leave the others" if world.here.size() == 1 else "E  take it.  One for each of you", Vector2(size.x * 0.5, size.y - 38), 20, Art.EMBER)
+	elif not covered and tips.text != "" and tips.alpha > 0.0:
 		var wide := Type.bold.get_string_size(tips.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x
 		_plate(Vector2(size.x * 0.5, size.y - 69), Vector2(wide + 130.0, 58), tips.alpha)
 		Type.write(self, tips.text, Vector2(size.x * 0.5, size.y - 60), 25, Color(Art.BONE, tips.alpha))
-	if banner_t > 0.0:
-		var a := minf(1.0, minf(banner_t, (2.8 - banner_t) * 4.0))
+	if banner_t > 0.0 and not covered:
+		var a := minf(1.0, banner_t)
 		Type.write(self, banner.to_upper(), Vector2(size.x * 0.5, size.y * 0.27), 50, Color(Art.BONE, a), 0.5, Type.wide)
+		if under != "":
+			Type.write(self, under, Vector2(size.x * 0.5, size.y * 0.27 + 38), 26, Color(Art.EMBER, a))
+	if note_t > 0.0 and not covered:
+		Type.write(self, note, Vector2(size.x * 0.5, size.y * 0.335), 26, Color(Art.EMBER, minf(1.0, note_t * 2.0)))
 	if stage.aims:
 		_cross(hero)
+
+
+# The run as a line: a mark for each floor, and on this one a dot for each room up to the boss.
+func _track(world: World) -> void:
+	var y := 78.0
+	var x := size.x - 44.0
+	for depth in range(World.LAST_DEPTH, 0, -1):
+		var now := depth == world.depth
+		var tint := Art.GOLD if now else (Art.BONE if depth < world.depth else Art.DIM * 0.75)
+		tint.a = 1.0
+		Glyphs.boss(self, world.bosses_of[depth - 1], Vector2(x, y), 10.0, tint)
+		x -= 24.0
+		if now:
+			for i in range(world.dungeon.rooms.size() - 1, -1, -1):
+				var room := world.dungeon.rooms[i]
+				if room.kind == "side" or room.kind == "boss":
+					continue
+				if room.lit:
+					draw_circle(Vector2(x, y), 4.0, Art.EMBER)
+				else:
+					draw_arc(Vector2(x, y), 3.5, 0.0, TAU, 12, Art.DIM, 1.5)
+				x -= 14.0
+			x -= 6.0
+		else:
+			draw_line(Vector2(x + 7, y), Vector2(x - 1, y), Art.DIM, 1.5)
+			x -= 14.0
 
 
 # A dark band that fades out to both sides, so that text reads on any floor.
@@ -110,6 +188,60 @@ func _life(hero: Hero) -> void:
 		draw_polyline(shape, Art.BONE if full else Art.DIM * 0.6, 2.0)
 
 
+# Each friend in the colour of their scarf: their life, and an arrow at the edge when they are out of sight.
+func _friends(world: World, y: float) -> void:
+	for hero in world.here:
+		if hero.id == stage.my_id:
+			continue
+		var tint: Color = Figures.SCARVES[hero.id % 4][1]
+		var p := Vector2(44, y)
+		y += 30.0
+		draw_circle(p, 10.0, Art.INK)
+		draw_circle(p, 7.5 if not hero.down else 4.0, tint)
+		if hero.down:
+			Bonds.ring(self, p, 11.0, 1.0 - hero.chill, tint, 4.0)
+			Type.write(self, "fallen" if hero.rise <= 0.0 else "stands up", p + Vector2(24, 7), 20, tint, 0.0)
+			y += 6.0
+		else:
+			for i in hero.max_hp:
+				var spot := Rect2(p.x + 20 + i * 15, p.y - 8, 10, 16)
+				draw_rect(spot.grow(2.0), Art.INK)
+				draw_rect(spot, tint if i < hero.hp else Color(0.16, 0.14, 0.14))
+		if world.flame.holder == hero.id and world.flame.state in [Flame.HELD, Flame.ORBIT]:
+			Art.fire(self, p + Vector2(36 + (hero.max_hp * 15 if not hero.down else 90), 9), 15.0, stage.time)
+		var at := stage.get_viewport_transform() * stage.place(-1 - hero.id, hero.pos)
+		if not Rect2(Vector2.ZERO, size).grow(-10.0).has_point(at):
+			# beside the sign of the flame, when they carry it
+			_point_to(at, _edge(at) + Vector2(0, 46.0 if world.flame.holder == hero.id else 0.0), tint, hero)
+
+
+# Where the screen ends on the way to something, clear of the signs in the upper corners.
+func _edge(at: Vector2) -> Vector2:
+	var p := at.clamp(Vector2(60, 110), size - Vector2(60, 150))
+	if p.y < 230.0 and (p.x < 290.0 or p.x > size.x - 230.0):
+		p.y = 230.0
+	return p
+
+
+func _point_to(at: Vector2, p: Vector2, tint: Color, hero: Hero) -> void:
+	var way := p.direction_to(at)
+	var side := way.orthogonal()
+	if hero.call_t > 0.0:
+		# calls for the flame, somewhere out there
+		var wave := fmod(Bond.CALL_TIME - hero.call_t, 0.5) / 0.5
+		Art.disc(self, p, 90.0, Color(tint, 0.7 * (1.0 - wave)))
+		draw_arc(p, 24.0 + 40.0 * wave, 0.0, TAU, 36, Color(tint, 1.0 - wave), 6.0)
+		var from := p - way * 46.0
+		draw_circle(from, 19.0, Art.INK)
+		draw_arc(from, 17.0, 0.0, TAU, 28, tint, 4.0)
+		Art.fire(self, from + Vector2(0, 9), 19.0, stage.time)
+	Art.disc(self, p, 36.0, Color(tint, 0.45))
+	draw_colored_polygon(PackedVector2Array([p + way * 24.0, p + side * 13.0 - way * 8.0, p - side * 13.0 - way * 8.0]), Art.INK)
+	draw_colored_polygon(PackedVector2Array([p + way * 20.0, p + side * 9.5 - way * 5.5, p - side * 9.5 - way * 5.5]), tint)
+	if hero.down:
+		Bonds.ring(self, p, 30.0, 1.0 - hero.chill, tint if hero.chill < 0.65 or fmod(stage.time, 0.4) < 0.25 else Art.COLD, 5.0)
+
+
 func _fuel(world: World) -> void:
 	var flame := world.flame
 	var p := Vector2(38, 46)
@@ -132,13 +264,20 @@ func _fuel(world: World) -> void:
 func _boss_bar(world: World) -> void:
 	if world.boss == null or not world.boss.awake or world.boss.hp <= 0:
 		return
-	var wide := 460.0
-	var p := Vector2(size.x * 0.5 - wide * 0.5, 66)
-	Type.write(self, "THE DRINKER", Vector2(size.x * 0.5, 50), 24, Art.BONE, 0.5, Type.wide)
-	draw_rect(Rect2(p, Vector2(wide, 9)), Color(Art.INK, 0.9))
-	draw_rect(Rect2(p, Vector2(wide * _boss, 9)), Art.BONE)
-	draw_rect(Rect2(p, Vector2(wide * world.boss.hp / world.boss.max_hp, 9)), Art.EMBER if (world.boss as Drinker).open() else Art.RUST)
-	draw_rect(Rect2(p, Vector2(wide, 9)), Color(Art.BONE, 0.5), false, 1.5)
+	var names := {"drinker": "THE DRINKER", "bell": "THE COLD BELL", "dusk": "DUSK", "glare": "GLARE"}
+	var n := world.bosses.size()
+	var wide := 460.0 if n == 1 else 250.0
+	for i in n:
+		var foe := world.bosses[i]
+		var middle := size.x * 0.5 + (i - (n - 1) * 0.5) * (wide + 36.0)
+		var p := Vector2(middle - wide * 0.5, 66)
+		var open := foe.hp > 0 and foe.open()
+		Type.write(self, names[foe.kind], Vector2(middle, 50), 24, Art.BONE if foe.hp > 0 else Art.DIM * 0.7, 0.5, Type.wide)
+		draw_rect(Rect2(p, Vector2(wide, 9)), Color(Art.INK, 0.9))
+		if n == 1:
+			draw_rect(Rect2(p, Vector2(wide * _boss, 9)), Art.BONE)
+		draw_rect(Rect2(p, Vector2(wide * maxf(0.0, foe.hp) / foe.max_hp, 9)), Art.EMBER if open else Art.RUST * 0.8)
+		draw_rect(Rect2(p, Vector2(wide, 9)), Color(Art.GOLD if open else Art.BONE, 1.0 if open else 0.5), false, 2.5 if open else 1.5)
 
 
 # A small flame at the edge of the screen when the real one is out of sight.
@@ -147,6 +286,6 @@ func _find_flame(world: World) -> void:
 	var frame := Rect2(Vector2.ZERO, size)
 	if frame.has_point(at):
 		return
-	var p := at.clamp(Vector2(60, 110), size - Vector2(60, 150))
+	var p := _edge(at)
 	Art.disc(self, p, 34.0, Color(1.0, 0.45, 0.1, 0.6))
 	Art.fire(self, p + Vector2(0, 8), 22.0, stage.time)

@@ -23,6 +23,8 @@ var flies := false
 # how strongly it can be shoved
 var weight := 1.0
 var ember := 8.0
+# until fire on the floor burns it again
+var scald := 0.0
 var way_t := 0.0
 var way_to := Vector2.ZERO
 
@@ -43,15 +45,57 @@ func step(world: World, dt: float) -> void:
 		return
 	vel = Vector2.ZERO
 	mind(world, dt)
+	if not flies and world.dungeon.soil_at(pos) == Dungeon.WATER:
+		vel *= Hero.WADE
 	pos = world.dungeon.slide(pos, (vel + push) * dt, radius, flies)
+
+
+# On a guest's screen the host moves it. Only light and blows are judged here, by what the guest sees.
+func reflect(world: World, dt: float) -> void:
+	flash = maxf(0.0, flash - dt)
+	if (world.tick + id) % 3 == 0:
+		lit = world.is_lit(pos)
+	blow(world)
+
+
+# A boss on a deeper floor.
+func scale_to(_depth: int) -> void:
+	pass
+
+
+# Its weak moment, for the bar at the top.
+func open() -> bool:
+	return false
 
 
 func mind(_world: World, _dt: float) -> void:
 	pass
 
 
+# Hurts whoever its attack touches at this moment.
+func blow(_world: World) -> void:
+	pass
+
+
+# What else a guest needs to draw it.
+func extra() -> Array:
+	return []
+
+
+func set_extra(_row: Array) -> void:
+	pass
+
+
+# The guest's screen becomes the world: whatever it was doing, it starts anew.
+func wake_alone(_world: World) -> void:
+	vel = Vector2.ZERO
+	push = Vector2.ZERO
+	if awake and state != "stone":
+		go("chase")
+
+
 func _sleep(world: World) -> void:
-	for hero in world.heroes:
+	for hero in world.here:
 		var here := world.dungeon.room_at(hero.pos)
 		if (here != null and here.id == room) or hero.pos.distance_to(pos) < 200.0:
 			awake = true
@@ -78,21 +122,46 @@ func walk(world: World, goal: Vector2, speed: float, dt: float) -> void:
 			vel += other.pos.direction_to(pos) * 60.0
 
 
-# Returns true when the blow did something.
+# A boss never leaves its room. Returns the nearest point inside.
+func home(world: World, p: Vector2) -> Vector2:
+	var area := world.dungeon.rooms[room].area().grow(-radius - 4.0)
+	return p.clamp(area.position, area.end)
+
+
+# Every eighth of a boss's life that is struck off feeds the flame, so that a long fight does not starve it.
+func bleed(world: World, before: int, amount: float) -> void:
+	if hp > 0 and hp * 8 / max_hp < before * 8 / max_hp:
+		world.flame.feed(world, amount, pos)
+
+
+# Asks whether a blow does something, and returns true when it does.
 func hurt(world: World, damage: int, dir: Vector2, shove: float, by: int, heavy := false) -> bool:
 	if hp <= 0:
 		return false
+	wound(world, damage, dir, shove, by, heavy)
+	return true
+
+
+# A blow that counts. A guest's blows were judged on the guest's screen and come straight here.
+func wound(world: World, damage: int, dir: Vector2, shove: float, by: int, heavy: bool) -> void:
+	flash = 0.12
+	world.emit("hit", pos, {"angle": dir.angle(), "heavy": heavy, "kind": kind, "n": damage, "by": by, "foe": id})
+	if world.mirror:
+		world.reports.append(["hit", id, damage, dir.angle(), shove, heavy, world.by_fire])
+		return
 	awake = true
 	hp -= damage
-	flash = 0.12
 	push = dir * shove * weight
-	world.emit("hit", pos, {"angle": dir.angle(), "heavy": heavy, "kind": kind, "n": damage, "by": by})
 	if hp <= 0:
-		world.kill(self, dir)
+		world.kill(self, dir, by)
 	elif heavy:
 		stagger()
+
+
+func can_stagger() -> bool:
 	return true
 
 
 func stagger() -> void:
-	go("reel")
+	if can_stagger():
+		go("reel")

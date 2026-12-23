@@ -26,6 +26,11 @@ func scale_to(floor_depth: int) -> void:
 	speed = 1.0 + 0.12 * (depth - 1)
 
 
+func step(world: World, dt: float) -> void:
+	super(world, dt)
+	pos = home(world, pos)
+
+
 func open() -> bool:
 	return state == "drink" or state == "reel"
 
@@ -36,7 +41,7 @@ func mind(world: World, dt: float) -> void:
 
 
 func _act(world: World, dt: float) -> void:
-	var prey := world.nearest(pos)
+	var prey := Bond.prey(world, pos)
 	if prey == null:
 		return
 	var flame := world.flame
@@ -79,9 +84,8 @@ func _act(world: World, dt: float) -> void:
 				go("strike")
 				world.emit("sweep", pos, {"angle": strike})
 		"strike":
-			if t < 0.14:
-				world.claw(self, 142.0, 1.25, 1)
-			elif t > 0.7 / speed:
+			blow(world)
+			if t > 0.7 / speed:
 				_after(world, 0.0)
 		"aim":
 			if t < 0.45:
@@ -92,7 +96,7 @@ func _act(world: World, dt: float) -> void:
 				world.emit("charge", pos, {"angle": strike})
 		"charge":
 			vel = Vector2.from_angle(strike) * 620.0
-			world.claw(self, 44.0, 3.2, 1)
+			blow(world)
 			if t > 0.08 and _blocked(world):
 				world.emit("crash", pos)
 				wounds = 0
@@ -154,8 +158,7 @@ func _after(_world: World, pause: float) -> void:
 
 
 func _ring(world: World) -> void:
-	world.rings.append({"pos": pos, "r": 30.0, "hit": [] as Array[int]})
-	world.emit("ring", pos)
+	world.ring(pos)
 	_after(world, 0.5)
 
 
@@ -169,20 +172,37 @@ func _blocked(world: World) -> bool:
 	return false
 
 
-func stagger() -> void:
-	pass
+func can_stagger() -> bool:
+	return false
+
+
+func blow(world: World) -> void:
+	if state == "strike" and t < 0.14:
+		world.claw(self, 142.0, 1.25, 1)
+	elif state == "charge":
+		world.claw(self, 44.0, 3.2, 1)
+
+
+func wake_alone(world: World) -> void:
+	super(world)
+	depth = world.depth
+	speed = 1.0 + 0.12 * (depth - 1)
+	last = "rest"
+	while spawned < depth and hp < max_hp * (0.66 - 0.3 * spawned):
+		spawned += 1
+
+
+func wound(world: World, damage: int, dir: Vector2, shove: float, by: int, heavy: bool) -> void:
+	var before := hp
+	wounds += damage
+	super(world, damage, dir, shove, by, heavy)
+	bleed(world, before, 7.0)
 
 
 func hurt(world: World, damage: int, dir: Vector2, shove: float, by: int, heavy := false) -> bool:
 	if not world.is_lit(pos):
 		world.emit("smoke", pos, {"angle": dir.angle()})
 		return false
-	var before := hp * 8 / max_hp
-	var wound := damage if open() else maxi(1, damage / 3)
-	wounds += wound
 	if not open():
 		world.emit("clang", pos, {"angle": dir.angle()})
-	var done := super(world, wound, dir, shove, by, heavy)
-	if hp > 0 and hp * 8 / max_hp < before:
-		world.flame.feed(world, 7.0, pos)
-	return done
+	return super(world, damage if open() else maxi(1, damage / 3), dir, shove, by, heavy)

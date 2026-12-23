@@ -7,57 +7,76 @@
 
 ## For the director
 
-- **Order 1, one great fight in the dark: built, half proven.** It grew into a whole short run, because the flame rules
-  needed rooms and a boss to matter.
-  - *Using the flame well beats ignoring it*: yes, measured with `test/styles.gd` (a bot that never dodges, 8 seeds,
-    death off for the hits). Hits taken per run outside the boss / by the boss: never throws 35 / 36, throws only at
-    the boss 21 / 4, throws in every fight 10 / 9. Wins with death on: 3, 5 and 5 of 8.
-  - *A hit feels like one*: not proven. Hit-stop, knockback, stagger, shake, sparks and sound are all in, but it was
-    only seen at about 8 fps in software and never heard. It needs a person at 60 fps.
-- Part of order 3 is already here (three floors, relics, boss). A run takes about 4 to 5 minutes, not 15.
-- Order 2 (a friend over the relay) is next. The rules already run with 1 to 4 heroes; only the network is missing.
+- **Order 4, needing each other: done, by bots.** Throwing the flame to a friend is now the answer to most trouble: they
+  catch it with a burst and a hot blade, and a fallen friend who catches it is up at once. `test/pace.gd` with two bots, seeds from 500:
+  - `help=1` (rescue, pass, strike with both hands): 6 of 8 won, median 28 rooms lit.
+  - `help=0` (side by side, the flame never thrown to each other): 2 of 10 won, median 18.5 rooms (15.5 on the same 8 seeds).
+  - Alone nothing changed: the same seeds end the same way.
+- **Doubts**: helpers may win too often (the third number of `HUNTERS` in `sim/bond.gd` makes floor 3 harder), but bots pass
+  30 to 40 times a run and people won't. Whether two beginners survive floor 2 needs a real try.
+- Still true from before: nobody has timed a run by hand (a bot: 9:40 alone), felt a hit at 60 fps, or heard any sound, and
+  friends are only tried on localhost (the workers' network blocks onrender.com).
 
 ## The game now
 
-- Title, three generated floors (start, 3 or 4 fights, a relic side room, boss, stairs), win or death screen, again.
-- **The flame**: held = light and quick weak swings; thrown = both hands free, heavy swings (a shade falls in one, a
-  husk in two) but you may stand in the dark. It shrinks, kills feed it, and 1.6 s at a cold brazier lights the room,
-  opens its doors and heals 1. Fall inside its light with 35 fuel and it stands you up; otherwise the run ends.
-- **Enemies**: husk (runs in the dark, shuffles in light), shade (only hurt in light), warden (stone in light, only
-  hurt in the dark), snuffer (drinks the flame). **Boss**: the Drinker, whose ribs open when it drinks a flame on the floor.
-- **Relics** (6, `sim/relics.gd`): the flame comes back when called, bursts when taken, sets the blade alight, circles
-  you, is spat as coals, or you strike double from the dark.
-- `sim/` rules without nodes (`world.step(pads)`), `view/` draws from the world's fields and `world.events` only,
-  `ui/`, `audio/` (sounds made in code), `main.gd` ties them together. `sim/bot.gd` plays by itself.
-- Address, on localhost: `play=1`, `seed=`, `floor=1..3`, `players=2` (bot partner), `at=boss|gift|stairs|<room>|husk|
-  shade|warden|snuffer`, `relics=return,catch,edge,orbit,spit,shroud`, `fuel=`, `hp=`, `god=1`, `bot=1`.
+- Title (alone, host, join), three floors, end screen with the road taken. Floor 1 has 7 rooms on the main way, 2 and 3
+  have 8, and there are 1 or 2 optional ones behind sealed doors that show their prize and drink 20 fuel.
+- **The flame**: held = light and quick weak swings; thrown = both hands free, heavy swings, but maybe in the dark.
+  It shrinks, kills feed it, braziers fill it.
+- **For each other** (`sim/bond.gd`, only with two or more here): a throw aimed near a friend locks on, burns what stands
+  between, and is caught with a burst. Foes hunt the bearer. The fallen crawl, and every 18 s in the dark costs them a
+  life for good; 35 of the flame lifts them, by hand (1.4 s) or thrown to them. Right click without it calls for it. Mercy when all lie down: once a run.
+- **Places** (`sim/place.gd`), each with one law: Old Halls (none, a player's first runs start here), Cistern (water
+  drowns the flame), Bellows (gusts roll a lying flame along), Tinder Halls (brush burns everyone).
+- **Rooms** (`sim/tasks.gd`): fight, vigil (flame in the bowl 12 s, waves come), candles (all alight at once), ambush.
+- **Enemies**: husk, shade (only hurt in light), warden (only in the dark), snuffer (drinks the flame). **Bosses**: Dusk
+  and Glare, the Cold Bell (four candles crack it open), and always last the Drinker.
+- `sim/` rules without nodes, `view/` draws from the world and `world.events` only, `ui/`, `audio/`, `main.gd`.
+- **`net/`**: the host's World is the real one, a guest runs a *mirror* about 100 ms behind. Each player's own screen
+  decides what their hero does, hits and is hit by; the host decides the rest.
+- Address, on localhost: `play=1`, `seed=`, `floor=1..3`, `place=halls|cistern|bellows|tinder`, `boss=pair|bell|drinker`,
+  `at=fallen|pass|vigil|candles|ambush|side|gift|pair|bell|drinker|boss|stairs|won|end|<room>|<enemy>`, `time=`, `players=2`,
+  `relics=` (ids in `sim/relics.gd`), `fuel=`, `hp=`, `god=1`, `bot=1`, `host=1`, `join=CODE`, `lag=`, `server=`.
 
 ## Known problems
 
-- You can run past a fight and light the brazier with enemies behind you. Maybe too strong.
-- The throw marker ignores walls and shut doors, though the flame stops at them.
-- One-handed swings "singe" only in looks. The snuffer's drinking has a sound but no warning on the floor.
-- The boss is the same on all floors, only tougher, faster and with snuffers. Rooms are boxes with pillars.
-- `dev/anecrawler/browser.mjs` tested the old card and can't work any more; `games/anecrawler/CLAUDE.md` still
-  describes the old game. Both are left for Anemois.
+- Never tried: a host who leaves in the middle of a vigil or candle room, the sleeping relay, a real hidden tab, two people.
+- More friends bring bigger waves, but not more candles. Messages reach 4 KB with two players and 5.3 KB with three, 20 times a second,
+  because parties meet many more foes now. Never tried on the real relay.
+- A full party room costs about three times as much per step as before (a guess; frame rate in a real browser unknown).
+- A pillar in between, or a friend too far away, stops a throw from locking on, and nothing says why. Of four rescue throws in two
+  real tabs two fell short and two hit a pillar: a thrown rescue across tabs is only proven by `test/friends.gd` so far.
+- Friends have no names. When the host of several guests leaves, each goes on alone.
 
 ## Ideas for next
 
-1. A friend over the relay: host and join with a code, prediction, one leaving doesn't break the other.
-2. Two-player verbs: throw the flame *to* a friend (caught without landing), and carry it to a fallen one.
-3. Rooms that differ: water that puts the flame out, wind, narrow bridges, a chain of small braziers.
-4. A different boss, or new attacks, per floor. Longer floors once rooms differ.
+1. The Grasp, only in parties: hands that creep through the dark and hold whoever strays from the light, until a friend
+   strikes them or throws the flame. Or a moth that flies off with a lying flame (the fifth enemy).
+2. Candle rooms and seals that take two people at once. 3. A direct line between browsers (WebRTC): half the delay.
 
 ## Traps
 
-- Headless Chromium draws this at 7 to 9 fps at 1280x720 (14 in the card), so a thrown flame or a swing is easily
-  missed between two pictures. Use `at=` with `bot=1` and take several pictures.
-- Balance is easy to misjudge: the first numbers let a bot that never dodges win 13 of 14. Measure with `styles.gd`.
+- `world.boss` is the one still standing, `world.bosses` are all. Loop over `world.here`: `world.heroes` keeps those who left.
+- A foe's damage belongs in `blow()`, or guests can't be hurt by it; whether a blow lands in `hurt()`, what it does in
+  `wound()`. Set `world.by_fire` around damage done by fire.
+- A new foe, state or relic goes into the lists in `net/wire.gd`, an event that every screen works out alone into
+  `Wire.LOCAL`; raise `Wire.VERSION` when messages change. Wind and brush fire follow from `world.time` and the seed.
+- After a new `class_name`, run `kit.py check` (it imports first). `test/run.gd` takes `-- rules`, `-- friends` or `-- show` for one part; all of it takes five minutes.
+- A throw aimed within 90 px of a friend is a pass, in tests too: move the other hero away first.
+- What a guest's screen and the host's think can cross: a guest may fall while the host sees them catch the flame.
+- Headless Chromium draws 6 to 9 fps, so many steps fall in one frame: use `at=` with `bot=1`, and test net code with a `stride`.
+  `click` in `play.mjs` is a left click: a throw needs `page.mouse` with the right button.
+- Measure balance with `test/pace.gd` (12 runs are few; `god=1` finds dead ends). Moving its `events.clear()` changes every result.
 
 ## Learned from the web
 
-Nothing yet.
+- Flat boosts bore, upgrades that change a move don't ([on Absolum](https://urflow.bearblog.dev/roguelites-absolum/)): so no relic is a number.
+- Helping has to be easy and pay back soon, without leashes ([Valve on Left 4 Dead](https://cdn.fastly.steamstatic.com/apps/valve/2009/GDC2009_ReplayableCooperativeGameDesign_Left4Dead.pdf)).
+- A rescue where you must stand still fails among fast enemies ([Son of a Witch](https://bigosaur.com/blog/165-soaw-death)), and a
+  free one kills the fear ([Helldivers 2](https://www.videogamer.com/news/og-helldivers-2-allowed-players-revive-downed-teammates-ruined-stress-of-the-game)): so it costs fuel, and the thrower stands in the dark.
+- Players hate a dodge that the host overrules ([Darktide forum](https://forums.fatsharkgames.com/t/server-authoritative-gameplay-is-terrible-and-needs-to-go/105184)): so whoever is hit decides.
 
 ## Log
 
-- 2026-12-22 23:07: first version: three floors, the flame, four enemies, the Drinker, six relics, sound, the card.
+- 2026-12-23 09:06: order 4: passes that lock on, falling and rescues, foes that hunt the bearer, the call, harder waves for parties.
+- 2026-12-23 05:06: order 3, a run with an end. 04:06: order 2, friends over the relay. 2026-12-22 23:07: first version.

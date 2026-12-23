@@ -5,11 +5,17 @@ shader_type canvas_item;
 uniform sampler2D grid : filter_nearest;
 uniform sampler2D soft : filter_linear;
 uniform sampler2D noise : filter_linear, repeat_enable;
-uniform vec2 size = vec2(88.0, 48.0);
+uniform vec2 size = vec2(110.0, 48.0);
+// r: water, g: brush, b: fire, a: ash
+uniform sampler2D cover : filter_linear;
+uniform vec3 rock = vec3(0.80, 0.74, 0.66);
+uniform vec3 gloom = vec3(0.20, 0.27, 0.36);
 
 varying vec2 at;
 varying vec3 stone;
 varying float stroke;
+varying float wet;
+varying float glint;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -91,15 +97,54 @@ void fragment() {
 		tone = 0.9 * (1.0 - smoothstep(4.0, 6.0, edge));
 		outline = 1.0 - smoothstep(1.5, 3.0, edge);
 	}
-	stone = vec3(0.80, 0.74, 0.66) * tone;
+	stone = rock * tone;
 	stroke = (at.x * turn + at.y) / 9.5 + n * 5.0;
+	wet = 0.0;
+	glint = 0.0;
+	vec3 own = vec3(0.0);
+	if (kind == 1.0) {
+		vec4 on = texture(cover, t / size);
+		float rag = (fine - 0.5) * 0.5 + (n - 0.5) * 0.3;
+		float shore = on.r + rag * 0.55;
+		wet = smoothstep(0.47, 0.5, shore);
+		if (wet > 0.0) {
+			// lying strokes that drift and break up, like light on water in a print
+			float sway = sin(at.x / 37.0 + TIME * 0.7) * 2.2 + sin(at.x / 13.0 - TIME * 1.1 + at.y / 23.0) * 1.1;
+			float row = (at.y + sway) / 8.5;
+			float part = texture(noise, vec2(at.x / 420.0 + TIME * 0.012 * (mod(floor(row), 2.0) * 2.0 - 1.0), floor(row) * 0.173)).r;
+			float wave = abs(fract(row) - 0.5) * 2.0;
+			glint = smoothstep(0.46, 0.53, part + 0.10 - wave * 0.42);
+			float brim = 1.0 - smoothstep(0.5, 0.60, shore);
+			outline = mix(outline, brim * 0.9 + glint * 0.10, wet);
+			stone = mix(stone, vec3(0.030, 0.045, 0.05) + rock * (glint * 0.62 + brim * 0.5), wet);
+			tone = mix(tone, 0.12 + glint * 0.6, wet);
+			bump *= 1.0 - wet;
+		}
+		float ash = smoothstep(0.35, 0.65, on.a + rag * 0.6);
+		stone *= 1.0 - 0.82 * ash;
+		tone *= 1.0 - 0.7 * ash;
+		// straw: short crossing cuts
+		vec2 q = at / vec2(7.0, 21.0);
+		q.x += (hash(vec2(floor(q.y), 3.0)) - 0.5) * 3.0 + (fract(q.y) - 0.5) * (hash(floor(q)) - 0.5) * 2.6;
+		vec2 q2 = vec2(at.x + at.y * 0.8, at.y - at.x * 0.6) / vec2(8.0, 27.0);
+		float blade = max(step(0.42, hash(floor(q))) * smoothstep(0.34, 0.2, abs(fract(q.x) - 0.5)), step(0.5, hash(floor(q2) + 5.0)) * smoothstep(0.3, 0.16, abs(fract(q2.x) - 0.5)));
+		float dry = smoothstep(0.42, 0.5, on.g + rag * 0.9);
+		vec3 straw = vec3(1.0, 0.80, 0.42) * (0.25 + 0.95 * blade * (0.7 + 0.5 * hash(floor(q) + 2.0)));
+		stone = mix(stone, straw, dry * (0.35 + 0.6 * blade));
+		tone = mix(tone, blade * 0.9 + 0.1, dry);
+		outline = max(outline * (1.0 - dry), dry * blade * 0.42);
+		// fire eats it from below: bright tongues in the same strokes
+		float lick = texture(noise, vec2(at.x / 150.0, at.y / 210.0 + TIME * 0.55)).r;
+		float hot = smoothstep(0.35, 0.62, on.b * 0.9 + (lick - 0.5) * 1.1 * step(0.02, on.b));
+		own = hot * mix(vec3(0.85, 0.22, 0.05), vec3(1.0, 0.80, 0.38), smoothstep(0.5, 0.72, lick + on.b * 0.15)) + on.b * vec3(0.30, 0.09, 0.02);
+	}
 	NORMAL = normalize(vec3(bump, 0.7));
 	float line = abs(fract(stroke) - 0.5) * 2.0;
 	float home = near.b;
 	float carved = mix(0.55, 1.0, smoothstep(line - 0.2, line + 0.2, home * 1.05));
 	vec3 warm = stone * vec3(0.62, 0.37, 0.21) * home * carved;
-	vec3 cold = vec3(0.20, 0.27, 0.36) * (outline * 0.62 + tone * 0.045) * near.g;
-	COLOR = vec4(warm + cold * (1.0 - home * 0.6) + vec3(0.35, 0.22, 0.13) * outline * home * step(kind, 0.5), 1.0);
+	vec3 cold = gloom * (outline * 0.62 + tone * 0.045) * near.g;
+	COLOR = vec4(warm + cold * (1.0 - home * 0.6) + vec3(0.35, 0.22, 0.13) * outline * home * step(kind, 0.5) + own * max(near.g, home), 1.0);
 }
 
 void light() {
@@ -111,5 +156,9 @@ void light() {
 	float cut = mix(0.34, 1.0, smoothstep(line - 0.22, line + 0.22, power * 1.75));
 	vec3 tint = mix(vec3(0.72, 0.2, 0.08), vec3(1.0, 0.56, 0.25), smoothstep(0.02, 0.42, f));
 	tint = mix(tint, vec3(1.0, 0.87, 0.62), smoothstep(0.5, 1.0, f));
+	// water throws the light back in its strokes, further than stone does
+	float mirror = wet * glint * smoothstep(0.03, 0.4, f) * 0.62;
+	cut = mix(cut, 1.0, wet);
+	power = power * (1.0 - 0.45 * wet) + mirror;
 	LIGHT = vec4(stone * tint * power * cut * LIGHT_ENERGY, 1.0);
 }

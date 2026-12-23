@@ -1,5 +1,5 @@
 extends SceneTree
-# Not a test: compares ways to play, to see whether the flame is worth using. Takes 1.5 minutes:
+# Not a test: compares ways to play, to see whether the flame is worth using. Takes a few minutes:
 #   ~/.cache/anemois-godot/Godot_* --headless --path games/anecrawler/godot --script res://test/styles.gd
 
 const RUNS := 8
@@ -14,12 +14,12 @@ class Holder extends Bot:
 
 
 class Thrower extends Bot:
-	func _fight_near(world: World, p: Vector2) -> bool:
+	func _leave_it(world: World) -> bool:
 		for foe in world.foes:
-			if foe.hp > 0 and foe.awake and foe.kind != "warden" and foe.pos.distance_to(p) < 260.0 \
+			if foe.hp > 0 and foe.awake and foe.kind != "warden" and foe.pos.distance_to(world.flame.pos) < 260.0 \
 					and world.flame.burning and world.flame.fuel > 45.0:
 				return true
-		return super._fight_near(world, p)
+		return super._leave_it(world)
 
 
 	func think(world: World) -> Pad:
@@ -59,12 +59,12 @@ func _play(style: String, world_seed: int, god: bool) -> Vector3i:
 		_:
 			bot = Bot.new(world.heroes[0])
 	var hits := Vector3i.ZERO
-	for i in 60 * 480:
+	for i in 60 * 1500:
 		var pads: Array[Pad] = [bot.think(world)]
 		world.step(pads)
 		for event in world.events:
 			if event.name == "hurt":
-				if event.by == "drinker":
+				if event.by in ["drinker", "ring", "dusk", "glare", "bell"]:
 					hits.x += 1
 				else:
 					hits.y += 1

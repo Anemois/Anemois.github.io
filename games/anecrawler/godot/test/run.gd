@@ -5,14 +5,32 @@ var failed := false
 
 
 func _initialize() -> void:
+	# only a part of them: add  -- rules, -- friends or -- show
+	if OS.get_cmdline_user_args().has("show"):
+		await _show()
+		quit(0)
+		return
+	if OS.get_cmdline_user_args().has("friends"):
+		FriendsTest.new(check).all()
+		quit(1 if failed else 0)
+		return
+	if OS.get_cmdline_user_args().has("rules"):
+		RulesTest.new(check).all()
+		BondsTest.new(check).all()
+		quit(1 if failed else 0)
+		return
 	_floors()
 	_flame()
 	_light_rules()
 	_revive()
 	_relics()
+	_tips()
+	RulesTest.new(check).all()
+	BondsTest.new(check).all()
 	for players in [1, 2]:
-		for i in 3:
+		for i in 4:
 			_run(players, 100 + i)
+	FriendsTest.new(check).all()
 	await _show()
 	quit(1 if failed else 0)
 
@@ -24,8 +42,8 @@ func check(ok: bool, what: String) -> void:
 
 
 func _floors() -> void:
-	for i in 90:
-		var world := World.new(i, 1, i % 3 + 1)
+	for i in 120:
+		var world := World.new(i, 1, i % 3 + 1, Place.ALL[i / 3 % 4])
 		var d := world.dungeon
 		for j in d.doors.size():
 			d.open_door(j)
@@ -37,7 +55,13 @@ func _floors() -> void:
 			check(not d.is_solid(room.brazier), "seed %d: brazier in a wall" % i)
 			for pillar in d.pillars:
 				check(pillar.distance_to(room.brazier) > 60.0, "seed %d: brazier in a pillar" % i)
-		check(not d.is_solid(d.stairs), "seed %d: stairs in a wall" % i)
+		for way in d.ways:
+			check(not d.is_solid(way) and d.soil_at(way) != Dungeon.WATER, "seed %d: stairs in a wall or water" % i)
+		for candle in world.candles:
+			check(not d.is_solid(candle.pos), "seed %d: a candle in a wall" % i)
+			check(not d.paths.get_id_path(Dungeon.tile_of(world.heroes[0].pos), Dungeon.tile_of(candle.pos)).is_empty(), "seed %d: a candle out of reach" % i)
+		for task: String in [Tasks.VIGIL, Tasks.CANDLES, Tasks.AMBUSH]:
+			check(d.rooms.any(func(room: Room) -> bool: return room.task == task), "seed %d: no %s" % [i, task])
 		for foe in world.foes:
 			check(not d.is_solid(foe.pos), "seed %d: %s in a wall" % [i, foe.kind])
 
@@ -214,16 +238,33 @@ func _relics() -> void:
 
 
 # Draws every situation for a while: a broken shape prints an error, which the check looks for.
+# Nobody is told to use a flame that a friend is carrying.
+func _tips() -> void:
+	var world := World.new(7, 2)
+	for hero in world.heroes:
+		var tips := Tips.new()
+		tips.advance(world, hero, World.DT)
+		var bearer := world.flame.holder == hero.id
+		check(tips.text.contains("Bring the flame") == bearer, "the first tip of hero %d is: %s" % [hero.id, tips.text])
+		check(tips.text.contains("friend") != bearer, "the first tip of hero %d is: %s" % [hero.id, tips.text])
+	world.light_room(world.dungeon.rooms[0])
+	var late := Tips.new()
+	late.known = ["friend"]
+	late.advance(world, world.heroes[1], World.DT)
+	check(late.text == "", "a friend who comes later is told: " + late.text)
+
+
 func _show() -> void:
 	Type.prepare()
 	var stage := Stage.new()
 	var hud := Hud.new(stage)
 	root.add_child(stage)
 	root.add_child(hud)
-	for at: String in ["husk", "shade", "warden", "snuffer", "boss", "gift", "stairs", "4"]:
+	for at: String in ["husk", "shade", "warden", "snuffer", "boss", "gift", "stairs", "4", "vigil", "candles", "ambush", "side", "pair", "bell", "fallen", "pass"]:
 		for level in [1, 3]:
-			var world := World.new(40 + level, level, level)
-			Debug.apply(world, {"at": at, "god": "1", "relics": "orbit,edge" if level == 1 else "return,spit,catch"})
+			var place := Place.ALL[(at.length() + level) % 4]
+			var world := World.new(40 + level, level, level, place, at if at in ["pair", "bell"] else "")
+			Debug.apply(world, {"at": at, "god": "1", "relics": "orbit,edge,trail,bank" if level == 1 else "return,spit,catch,golf,feast"})
 			var bots: Array[Bot] = []
 			for hero in world.heroes:
 				bots.append(Bot.new(hero))
@@ -247,22 +288,22 @@ func _show() -> void:
 
 # Whole runs by a bot that can't die.
 func _run(players: int, run_seed: int) -> void:
-	var world := World.new(run_seed, players)
+	var world := World.new(run_seed, players, 1, "")
 	world.god = true
 	var bots: Array[Bot] = []
 	for hero in world.heroes:
 		bots.append(Bot.new(hero))
 		if run_seed % 3 > 0:
-			hero.relics.append_array(Relics.ALL.slice(hero.id * 3, hero.id * 3 + 3))
+			hero.relics.append_array(Relics.ALL.slice((hero.id * 3 + run_seed * 4) % 10, (hero.id * 3 + run_seed * 4) % 10 + 3))
 	var steps := 0
-	while world.over == "" and steps < 60 * 60 * 14:
+	while world.over == "" and steps < 60 * 60 * 24:
 		steps += 1
 		var pads: Array[Pad] = []
 		for bot in bots:
 			pads.append(bot.think(world))
 		world.step(pads)
 		world.events.clear()
-	print("bot run: seed %d, %d players, %s on floor %d after %d s, %d kills" % [run_seed, players, world.over, world.depth, steps / 60, world.kills])
+	print("bot run: seed %d, %d players, %s on floor %d after %d s, %d kills, %s" % [run_seed, players, world.over, world.depth, steps / 60, world.kills, world.passed])
 	if world.over != "won":
 		var hero := world.heroes[0]
 		check(false, "seed %d with %d players: stuck on floor %d at %s, room %s, fuel %d, boss %s" % [run_seed, players, world.depth, hero.pos,

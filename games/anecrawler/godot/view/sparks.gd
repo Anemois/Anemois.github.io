@@ -7,6 +7,8 @@ const EMBER := 0
 const SHARD := 1
 const SMOKE := 2
 const MOTE := 3
+# a thin line of wind
+const STREAK := 4
 
 var pos := PackedVector2Array()
 var vel := PackedVector2Array()
@@ -88,6 +90,8 @@ func _draw() -> void:
 		if kind[i] == SMOKE:
 			var r := size[i] * (1.6 - part)
 			draw_texture_rect(Art.glow, Rect2(pos[i].x - r, pos[i].y - r, r * 2.0, r * 2.0), false, Color(color[i], color[i].a * part))
+		elif kind[i] == STREAK:
+			draw_line(pos[i], pos[i] - vel[i] * 0.06, Color(color[i], color[i].a * sin(part * PI)), size[i])
 		elif kind[i] == SHARD:
 			draw_line(pos[i], pos[i] - vel[i] * 0.03 - Vector2(0, 1), Color(color[i], minf(1.0, part * 2.0)), size[i] * (0.4 + part * 0.6))
 

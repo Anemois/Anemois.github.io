@@ -17,7 +17,7 @@ func _init() -> void:
 
 
 func mind(world: World, dt: float) -> void:
-	var prey := world.nearest(pos)
+	var prey := Bond.prey(world, pos)
 	if lit:
 		if state != "stone":
 			go("stone")
@@ -42,18 +42,34 @@ func mind(world: World, dt: float) -> void:
 			if t > 0.8:
 				go("strike")
 				world.emit("slam", spot)
-				for hero in world.heroes:
-					if hero.pos.distance_to(spot) < REACH:
-						hero.hurt(world, 1, spot.direction_to(hero.pos), kind)
+				blow(world)
 		"strike":
+			blow(world)
 			if t > 0.85:
 				go("chase")
 		"reel":
 			go("chase")
 
 
-func stagger() -> void:
-	pass
+# A moment long, so that a guest's screen can't miss it between two steps.
+func blow(world: World) -> void:
+	if state != "strike" or t > 0.05:
+		return
+	for hero in world.here:
+		if hero.pos.distance_to(spot) < REACH:
+			hero.hurt(world, 1, spot.direction_to(hero.pos), kind)
+
+
+func extra() -> Array:
+	return [roundi(spot.x), roundi(spot.y)]
+
+
+func set_extra(row: Array) -> void:
+	spot = Vector2(row[0], row[1])
+
+
+func can_stagger() -> bool:
+	return false
 
 
 func hurt(world: World, damage: int, dir: Vector2, shove: float, by: int, heavy := false) -> bool:

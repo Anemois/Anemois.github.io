@@ -16,7 +16,7 @@ func _init() -> void:
 
 
 func mind(world: World, dt: float) -> void:
-	var prey := world.nearest(pos)
+	var prey := Bond.prey(world, pos)
 	if prey == null:
 		return
 	match state:
@@ -38,7 +38,7 @@ func mind(world: World, dt: float) -> void:
 				world.emit("lunge", pos, {"angle": strike})
 		"strike":
 			vel = Vector2.from_angle(strike) * 610.0
-			world.claw(self, 26.0, 3.2, 1)
+			blow(world)
 			if t > 0.62 or world.dungeon.is_solid(pos + vel.normalized() * 24.0):
 				go("spent")
 		"spent":
@@ -52,12 +52,17 @@ func mind(world: World, dt: float) -> void:
 				go("chase")
 
 
-# One lunge at a time, so that each can be seen coming.
+func blow(world: World) -> void:
+	if state == "strike":
+		world.claw(self, 26.0, 3.2, 1)
+
+
+# One lunge at a time, so that each can be seen coming. Two at once in a party.
 func _taken(world: World) -> bool:
+	var others := 0
 	for other in world.foes:
-		if other != self and other.kind == kind and other.state == "windup":
-			return true
-	return false
+		others += int(other != self and other.kind == kind and other.state == "windup")
+	return others >= (2 if Bond.party(world) else 1)
 
 
 func _circle(world: World, prey: Hero, dt: float) -> void:

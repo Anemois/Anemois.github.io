@@ -1,75 +1,167 @@
 class_name World
 extends RefCounted
 # The whole game state and its rules, stepped 60 times a second. Knows nothing of nodes, input or drawing.
+#
+# With friends, one player's world is the real one. The others run a mirror of it (net/guest.gd fills it in), in which
+# only their own hero acts. Whoever's screen it is decides what that hero hits and what hits it; the rest is the host's.
 
 const DT := 1.0 / 60.0
 const LAST_DEPTH := 3
 const KINDLE_REACH := 66.0
-const SPAWNS := [
-	[["husk", "husk"], ["shade", "husk", "husk"], ["warden", "shade", "snuffer", "snuffer"], [], ["husk", "husk", "snuffer", "snuffer"]],
-	[["husk", "husk", "shade"], ["warden", "shade", "shade"], ["husk", "husk", "husk", "snuffer", "snuffer"], ["warden", "husk", "husk", "shade"],
-		["shade", "shade", "snuffer", "husk"]],
-	[["warden", "husk", "husk", "shade"], ["shade", "shade", "shade", "husk"], ["warden", "warden", "husk", "snuffer", "snuffer"],
-		["husk", "husk", "husk", "shade", "snuffer", "snuffer"], ["warden", "shade", "shade", "husk"]],
-]
+# the burst of a hero who stands up again
+const RISE_REACH := 150.0
+const RISE_WOUND := 4
+const RISE_SHOVE := 520.0
+const LEAVE_TIME := 1.1
 
 var rng := RandomNumberGenerator.new()
 var tick := 0
 var time := 0.0
 var depth := 1
+# what kind of floor this is, see place.gd
+var place := Place.HALLS
+# the floors so far, this one last
+var passed: Array[String] = []
+# where the stairs lead, in the order of dungeon.ways
+var ways: Array[String] = []
+# which boss waits on each floor
+var bosses_of: Array[String] = ["pair", "bell", "drinker"]
 var dungeon: Dungeon
+# by id. Who leaves keeps the place in this list and is only gone from here.
 var heroes: Array[Hero] = []
+var here: Array[Hero] = []
+# how many this floor was made for
+var crowd := 1
 var flame := Flame.new()
 var foes: Array[Foe] = []
 # {pos, vel, t, by}
 var bolts: Array[Dictionary] = []
-# growing circles of cold: {pos, r, hit}
+# growing circles of cold: {pos, r, hit, gap, wide}: nobody is hurt within wide of the angle gap
 var rings: Array[Dictionary] = []
-# relics on offer: {id, pos, relic, room}
+# {pos, room, left}: seconds a candle still burns
+var candles: Array[Dictionary] = []
+# burning brush, and which tiles are on fire right now and for how long (blaze.gd)
+var blazes: Array[Dictionary] = []
+var hot := {}
+# what relics leave on the floor: {pos, left, full, reach, burn, by}
+var coals: Array[Dictionary] = []
+# true while fire, not a blade, does the wounding
+var by_fire := false
+var wind_was := -1
+# the flame burns half as fast on this floor
+var oiled := false
+# relics on offer: {id, pos, relic, room}. Each hero takes one from each room.
 var gifts: Array[Dictionary] = []
 # {name, x, y, ...}: what the view turns into sparks, shaking and sound. The view empties it.
 var events: Array[Dictionary] = []
 # steps the world still stands still for the weight of a hit
 var freeze := 0
+# the boss, or the one of a pair that still stands
 var boss: Foe = null
+var bosses: Array[Foe] = []
 var stairs_open := false
 var leave_t := 0.0
+# the stairs someone stands on with the flame, or -1
+var leave_way := -1
 var end_t := 0.0
 var kills := 0
 # "", "dead" or "won"
 var over := ""
+# the flame can still lift the last who fell, when nobody stands: once in a run (bond.gd)
+var mercy := true
 var god := false
+# the hero of this screen
+var mine := 0
+# friends on other screens are in it
+var shared := false
+# this is a guest's picture of the host's world
+var mirror := false
+# in a mirror: what my hero did that the host has to carry out
+var reports: Array[Array] = []
+# in the host's world: what happened to heroes who live on other screens: [hero id, what, value]
+var orders: Array[Array] = []
+# what the floor grew from, so that a guest can grow the same one
+var seed_state := 0
+var seed_id := 1
 var _next_id := 1
 
 
-func _init(world_seed: int, players := 1, start_depth := 1) -> void:
+# With no players it stays empty, for a guest to fill.
+# start_place "" draws one.
+func _init(world_seed: int, players := 1, start_depth := 1, start_place := Place.HALLS, first_boss := "") -> void:
 	rng.seed = world_seed
+	if rng.randf() < 0.5:
+		bosses_of = ["bell", "pair", "drinker"]
+	if first_boss != "":
+		bosses_of.erase(first_boss)
+		bosses_of.insert(clampi(start_depth, 1, LAST_DEPTH) - 1, first_boss)
+	place = start_place if start_place != "" else Place.ALL[rng.randi_range(0, Place.ALL.size() - 1)]
 	for i in players:
-		var hero := Hero.new()
-		hero.id = i
-		heroes.append(hero)
+		add_hero()
 	depth = start_depth
-	_build()
+	if players > 0:
+		_build()
+
+
+func add_hero() -> Hero:
+	var hero := Hero.new()
+	hero.id = heroes.size()
+	heroes.append(hero)
+	count_heroes()
+	return hero
+
+
+func count_heroes() -> void:
+	here = heroes.filter(func(hero: Hero) -> bool: return not hero.gone)
 
 
 func _build() -> void:
+	crowd = here.size()
+	passed.append(place)
+	ways.clear()
+	var left := Place.ALL.filter(func(one: String) -> bool: return not passed.has(one))
+	while depth < LAST_DEPTH and ways.size() < 2:
+		ways.append(left.pop_at(rng.randi_range(0, left.size() - 1)))
+	seed_state = rng.state
+	seed_id = _next_id
+	grow()
+
+
+# Makes the floor from depth, place, bosses_of, crowd, rng.state and _next_id.
+func grow() -> void:
 	dungeon = Dungeon.new()
-	dungeon.generate(rng, depth)
+	dungeon.generate(rng, depth, place, boss_kind())
 	foes.clear()
 	bolts.clear()
 	rings.clear()
 	gifts.clear()
+	blazes.clear()
+	hot.clear()
+	coals.clear()
+	candles.clear()
+	for spot in dungeon.candles:
+		candles.append({"pos": spot.pos, "room": spot.room, "left": 0.0})
+	oiled = false
+	wind_was = -1
+	bosses = []
 	boss = null
 	stairs_open = false
 	leave_t = 0.0
+	leave_way = -1
 	var start := dungeon.rooms[0]
-	for hero in heroes:
+	for hero in here:
 		hero.pos = start.center() + Vector2(-90 + 36 * (hero.id % 2), 76 + 30 * (hero.id / 2))
+		hero.told = hero.pos
 		hero.vel = Vector2.ZERO
 		hero.push = Vector2.ZERO
 		hero.down = false
+		hero.rise = 0.0
+		hero.chill = 0.0
 		hero.swing = 0
 		hero.dash_t = 0.0
+		hero.oath = true
+	flame.nest = false
+	flame.lock = -1
 	flame.state = Flame.HELD
 	flame.fuel = maxf(flame.fuel, 55.0)
 	flame.burning = true
@@ -80,32 +172,74 @@ func _build() -> void:
 	emit("floor", start.center(), {"depth": depth})
 
 
+func boss_kind() -> String:
+	return bosses_of[clampi(depth, 1, LAST_DEPTH) - 1]
+
+
 func _fill(room: Room) -> void:
 	if room.kind == "start":
 		return
 	if room.kind == "boss":
-		boss = spawn("drinker", room.center() + Vector2(0, -110), room.id)
-		(boss as Drinker).scale_to(depth)
-		if heroes.size() > 1:
-			boss.max_hp = int(boss.max_hp * (1.0 + 0.6 * (heroes.size() - 1)))
-			boss.hp = boss.max_hp
+		match boss_kind():
+			"pair":
+				bosses = [spawn("dusk", room.center() + Vector2(-150, -90), room.id), spawn("glare", room.center() + Vector2(150, -90), room.id)]
+			"bell":
+				bosses = [spawn("bell", room.center() + Vector2(0, -100), room.id)]
+			_:
+				bosses = [spawn("drinker", room.center() + Vector2(0, -110), room.id)]
+		boss = bosses[0]
+		_toughen_boss()
 		return
-	var table: Array = SPAWNS[mini(depth, LAST_DEPTH) - 1]
-	var kinds: Array = (table[4] if room.kind == "side" else table[room.id - 1]).duplicate()
-	for i in heroes.size() - 1:
-		kinds.append("husk" if rng.randf() < 0.6 else "shade")
+	var step := 2.0 if room.kind == "side" else float(room.id)
+	room.budget = ([2.1, 2.9, 4.5][mini(depth, LAST_DEPTH) - 1] + 0.26 * step) * (1.0 + 0.5 * (crowd - 1))
+	var share := 1.0
+	match room.task:
+		Tasks.VIGIL, Tasks.AMBUSH:
+			share = 0.0
+		Tasks.CANDLES:
+			share = 0.55
+	if room.kind == "side":
+		share = 1.25
+	var kinds := Place.draw(rng, place, room.budget * share)
+	# the first fight of a run is an easy one, for a party too
+	var first := room.id == 1 and depth == 1
+	if share > 0.0:
+		kinds.append_array(Bond.hunters(self, 0.4 if first else share))
+	if first:
+		kinds.assign(kinds.map(func(_kind: String) -> String: return "husk"))
 	for kind: String in kinds:
 		spawn(kind, _spot(room), room.id)
 
 
+func _toughen_boss() -> void:
+	for one in bosses:
+		one.scale_to(depth)
+		one.max_hp = int(one.max_hp * (1.0 + 0.6 * (maxi(crowd, here.size()) - 1)))
+		one.hp = one.max_hp
+
+
+# Candles only catch once their boss is awake, or its room would be solved before it begins.
+func boss_minds_candles(room: Room) -> bool:
+	return room.kind != "boss" or boss.awake and boss.hp > 0 and boss.state != "open"
+
+
+func some_tile(room: Room) -> Vector2:
+	for i in 30:
+		var tile := Vector2i(rng.randi_range(room.rect.position.x + 1, room.rect.end.x - 2), rng.randi_range(room.rect.position.y + 1, room.rect.end.y - 2))
+		var p := (Vector2(tile) + Vector2(0.5, 0.5)) * Dungeon.TILE
+		if not dungeon.is_solid(p) and p.distance_to(room.brazier) > 50.0:
+			return p
+	return room.brazier + Vector2(0, 50)
+
+
 # A free place in a room, away from its entrance.
 func _spot(room: Room) -> Vector2:
-	var best := room.center() + Vector2(0, 60)
+	var best := room.brazier + Vector2(0, 60)
 	for i in 40:
 		var tile := Vector2i(rng.randi_range(room.rect.position.x + 1, room.rect.end.x - 2),
 			rng.randi_range(room.rect.position.y + 1, room.rect.end.y - 2))
 		var p := (Vector2(tile) + Vector2(0.5, 0.5)) * Dungeon.TILE
-		var free := p.distance_to(room.entry) > 250.0 and p.distance_to(room.brazier) > 60.0
+		var free := not dungeon.is_solid(p) and p.distance_to(room.entry) > 250.0 and p.distance_to(room.brazier) > 60.0
 		for pillar in dungeon.pillars:
 			free = free and p.distance_to(pillar) > 50.0
 		for foe in foes:
@@ -116,6 +250,17 @@ func _spot(room: Room) -> Vector2:
 
 
 func spawn(kind: String, pos: Vector2, room: int) -> Foe:
+	var foe := make(kind)
+	foe.id = _next_id
+	_next_id += 1
+	foe.pos = pos
+	foe.room = room
+	foe.face = PI * 0.5
+	foes.append(foe)
+	return foe
+
+
+static func make(kind: String) -> Foe:
 	var foe: Foe
 	match kind:
 		"husk":
@@ -126,15 +271,20 @@ func spawn(kind: String, pos: Vector2, room: int) -> Foe:
 			foe = Warden.new()
 		"snuffer":
 			foe = Snuffer.new()
+		"dusk", "glare":
+			foe = Twin.new(kind)
+		"bell":
+			foe = Bell.new()
 		_:
 			foe = Drinker.new()
-	foe.id = _next_id
-	_next_id += 1
-	foe.pos = pos
-	foe.room = room
-	foe.face = PI * 0.5
-	foes.append(foe)
 	return foe
+
+
+func foe_by(id: int) -> Foe:
+	for foe in foes:
+		if foe.id == id:
+			return foe
+	return null
 
 
 func emit(name: String, pos: Vector2, extra := {}) -> void:
@@ -145,8 +295,11 @@ func emit(name: String, pos: Vector2, extra := {}) -> void:
 
 
 func step(pads: Array[Pad]) -> void:
-	for hero in heroes:
-		hero.listen(pads[hero.id], DT)
+	for hero in here:
+		if hero.remote:
+			hero.glide(self, DT)
+		else:
+			hero.listen(pads[hero.id], DT)
 	if over != "":
 		end_t += DT
 		return
@@ -155,17 +308,34 @@ func step(pads: Array[Pad]) -> void:
 		return
 	tick += 1
 	time += DT
-	for hero in heroes:
-		hero.step(self, pads[hero.id], DT)
+	for hero in here:
+		if not hero.remote:
+			hero.step(self, pads[hero.id], DT)
+	Wind.step(self)
 	flame.step(self, DT)
 	for foe in foes.duplicate():
 		if foe.hp > 0:
-			foe.step(self, DT)
+			if mirror:
+				foe.reflect(self, DT)
+			else:
+				foe.step(self, DT)
+	Blaze.step(self)
 	_step_bolts()
 	_step_rings()
+	Tasks.tolls(self)
+	if mirror:
+		return
 	_step_rooms()
 	_step_fallen()
 	foes = foes.filter(func(foe: Foe) -> bool: return foe.hp > 0)
+
+
+# The weight of a hit: the world stands still. With friends in it, only for the one who struck, and shorter.
+func stop(steps: int, by: int) -> void:
+	if not shared or mirror and by == mine:
+		freeze = maxi(freeze, steps)
+	elif by == mine:
+		freeze = maxi(freeze, mini(steps, 3))
 
 
 # ---- Light ----
@@ -178,17 +348,17 @@ func is_lit(p: Vector2) -> bool:
 		var reach := flame.radius()
 		if p.distance_squared_to(flame.pos) < reach * reach and dungeon.clear_line(flame.pos, p):
 			return true
-	for hero in heroes:
+	for hero in here:
 		if hero.edge_t > 0.0 and hero.pos.distance_to(p) < 120.0:
 			return true
-	return false
+	return Blaze.lights(self, p)
 
 
 # ---- Helpers for heroes and foes ----
 
 func nearest(p: Vector2) -> Hero:
 	var best: Hero = null
-	for hero in heroes:
+	for hero in here:
 		if not hero.down and (best == null or hero.pos.distance_squared_to(p) < best.pos.distance_squared_to(p)):
 			best = hero
 	return best
@@ -196,27 +366,52 @@ func nearest(p: Vector2) -> Hero:
 
 # A foe's blow in the direction it aimed at.
 func claw(foe: Foe, reach: float, half: float, damage: int) -> void:
-	for hero in heroes:
+	for hero in here:
 		var way := hero.pos - foe.pos
 		if way.length() < reach + Hero.RADIUS and absf(angle_difference(foe.strike, way.angle())) < half:
 			hero.hurt(self, damage, way.normalized(), foe.kind)
 
 
 # Fire bursting outward: wounds and shoves every foe near.
-func burst(p: Vector2, reach: float, damage: int, shove: float, by: int) -> void:
-	emit("burst", p, {"r": reach})
+func burst(p: Vector2, reach: float, damage: int, shove: float, by: int, stuns := false) -> void:
+	if heroes[by].relics.has(Relics.FEAST) and flame.fuel > 70.0:
+		reach *= 1.6
+		damage += 3
+	emit("burst", p, {"r": reach, "id": by})
+	Blaze.light(self, p, reach * 0.6)
+	if heroes[by].remote:
+		return
+	by_fire = true
 	for foe in foes:
 		if foe.pos.distance_to(p) < reach + foe.radius and dungeon.clear_line(p, foe.pos):
-			foe.hurt(self, damage, p.direction_to(foe.pos), shove, by)
+			foe.hurt(self, damage, p.direction_to(foe.pos), shove, by, stuns)
+	by_fire = false
 
 
-func kill(foe: Foe, dir: Vector2) -> void:
+func kill(foe: Foe, dir: Vector2, by := -1) -> void:
 	kills += 1
-	freeze = maxi(freeze, 7 if foe != boss else 24)
-	emit("kill", foe.pos, {"kind": foe.kind, "angle": dir.angle()})
-	flame.feed(self, foe.ember, foe.pos)
-	if foe == boss:
+	stop(7, by)
+	var last := bosses.has(foe) and not bosses.any(func(one: Foe) -> bool: return one.hp > 0)
+	if last:
+		freeze = 24
+	emit("kill", foe.pos, {"kind": foe.kind, "angle": dir.angle(), "foe": foe.id, "by": by})
+	var ember := foe.ember
+	if by_fire and by >= 0 and heroes[by].relics.has(Relics.FEAST):
+		ember *= 2.0
+	flame.feed(self, ember, foe.pos)
+	if by >= 0:
+		heroes[by].killed(self)
+	if last:
 		_beat_boss()
+	elif bosses.has(foe):
+		mourn(foe)
+
+
+# One of a pair has fallen: the other is the boss now.
+func mourn(foe: Foe) -> void:
+	for one in bosses:
+		if one != foe and one.hp > 0:
+			boss = one
 
 
 func _beat_boss() -> void:
@@ -225,7 +420,7 @@ func _beat_boss() -> void:
 	for foe in foes:
 		if foe != boss and foe.hp > 0:
 			foe.hp = 0
-			emit("kill", foe.pos, {"kind": foe.kind, "angle": 0.0})
+			emit("kill", foe.pos, {"kind": foe.kind, "angle": 0.0, "foe": foe.id, "by": -1})
 	flame.light(self, Flame.FULL)
 	light_room(dungeon.rooms[boss.room])
 	emit("stairs", dungeon.stairs)
@@ -234,27 +429,12 @@ func _beat_boss() -> void:
 # ---- Rooms ----
 
 func _step_rooms() -> void:
-	for hero in heroes:
+	for hero in here:
 		var room := dungeon.room_at(hero.pos)
 		if room != null and not room.seen:
 			room.seen = true
 			emit("enter", room.center(), {"room": room.id, "kind": room.kind})
-	var here := dungeon.room_at(flame.pos)
-	for room in dungeon.rooms:
-		if room.lit:
-			if room == here and not flame.burning and flame.pos.distance_to(room.brazier) < 76.0:
-				flame.light(self, 60.0)
-			continue
-		var near := room == here and room.kind != "boss" and flame.burning and flame.state != Flame.FLYING \
-			and flame.pos.distance_to(room.brazier) < KINDLE_REACH
-		if near:
-			if room.kindle == 0.0:
-				emit("kindle", room.brazier)
-			room.kindle += DT / (0.5 if room.kind == "start" else 1.6)
-			if room.kindle >= 1.0:
-				light_room(room)
-		else:
-			room.kindle = maxf(0.0, room.kindle - DT * 0.7)
+	Tasks.step(self)
 	if stairs_open:
 		_step_stairs()
 
@@ -262,87 +442,144 @@ func _step_rooms() -> void:
 func light_room(room: Room) -> void:
 	room.lit = true
 	room.kindle = 1.0
-	if flame.burning:
+	flame.nest = false
+	if flame.burning and room.kind != "side":
 		flame.fuel = Flame.FULL if room.kind == "start" else minf(Flame.FULL, flame.fuel + Flame.GIFT)
-	for hero in heroes:
+	for hero in here:
 		if not hero.down:
-			hero.hp = mini(hero.max_hp, hero.hp + 1)
+			hero.heal(self)
 	emit("lit", room.brazier, {"room": room.id})
 	for i in dungeon.doors.size():
 		var door := dungeon.doors[i]
-		if not door.open and (door.a == room.id or door.b == room.id):
-			dungeon.open_door(i)
-			var rect: Rect2i = door.rect
-			emit("door", (Vector2(rect.position) + Vector2(rect.size) * 0.5) * Dungeon.TILE, {"door": i})
+		if not door.open and not door.toll and (door.a == room.id or door.b == room.id):
+			open(i)
 	for foe in foes:
 		# a warden caught by a lit room never wakes again
 		if foe.kind == "warden" and foe.room == room.id and foe.hp > 0:
 			foe.hp = 0
-			emit("crumble", foe.pos)
+			emit("crumble", foe.pos, {"foe": foe.id})
+	match room.prize:
+		"heart":
+			for hero in here:
+				hero.give(self, Relics.BLOOD)
+			emit("heart", room.brazier)
+		"oil":
+			oiled = true
+			flame.light(self, Flame.FULL)
+			emit("oil", room.brazier)
 	if room.gift:
 		_offer(room)
 
 
+func open(i: int) -> void:
+	dungeon.open_door(i)
+	emit("door", Dungeon.gate(dungeon.doors[i]), {"door": i, "toll": dungeon.doors[i].toll})
+
+
+# One more than there are heroes to choose, and first of all what nobody has yet.
 func _offer(room: Room) -> void:
 	var pool: Array[String] = []
+	var known: Array[String] = []
 	for relic in Relics.ALL:
-		var taken := false
-		for hero in heroes:
-			taken = taken or hero.relics.has(relic)
-		for gift in gifts:
-			taken = taken or gift.relic == relic
-		if not taken:
+		var owners := here.filter(func(hero: Hero) -> bool: return hero.relics.has(relic)).size()
+		if gifts.any(func(gift: Dictionary) -> bool: return gift.relic == relic):
+			owners += 1
+		if owners == 0:
 			pool.append(relic)
+		elif owners < here.size():
+			known.append(relic)
+	var wanted := 2 + here.size()
 	var picks: Array[String] = []
-	while picks.size() < (3 if depth == 1 else 2) and not pool.is_empty():
-		picks.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
-	if picks.size() < 2:
+	for from: Array[String] in [pool, known]:
+		while picks.size() < wanted and not from.is_empty():
+			picks.append(from.pop_at(rng.randi_range(0, from.size() - 1)))
+	while picks.size() < maxi(2, here.size()):
 		picks.append(Relics.BLOOD)
 	for i in picks.size():
-		var p := room.brazier + Vector2((i - (picks.size() - 1) * 0.5) * 104.0, 88.0 + (18.0 if picks.size() == 3 and i == 1 else 0.0))
+		var p := _shelf(room, Vector2((i - (picks.size() - 1) * 0.5) * 104.0, 88.0 + (18.0 if picks.size() > 2 and i % 2 == 1 else 0.0)))
 		gifts.append({"id": _next_id, "pos": p, "relic": picks[i], "room": room.id})
 		_next_id += 1
 		emit("gift", p)
 
 
-func gift_near(p: Vector2) -> int:
+# Where an offer stands: below the brazier, or above it when there is no room.
+func _shelf(room: Room, off: Vector2) -> Vector2:
+	for flip: float in [1.0, -1.0]:
+		var p := room.brazier + Vector2(off.x, off.y * flip)
+		if not dungeon.is_solid(p) and not dungeon.is_solid(p + Vector2(20, 0)) and not dungeon.is_solid(p - Vector2(20, 0)):
+			return p
+	return dungeon.slide(room.brazier, Vector2.ZERO, 40.0) + Vector2(off.x * 0.3, 40.0)
+
+
+func gift_near(hero: Hero) -> int:
 	var best := -1
 	var gap := 46.0
 	for i in gifts.size():
-		var away := p.distance_to(gifts[i].pos)
-		if away < gap:
+		var away := hero.pos.distance_to(gifts[i].pos)
+		if away < gap and may_take(gifts[i], hero):
 			gap = away
 			best = i
 	return best
 
 
+func may_take(gift: Dictionary, hero: Hero) -> bool:
+	return not dungeon.rooms[gift.room].took.has(hero.id)
+
+
+# The first relic this hero may still choose, or null.
+func gift_for(hero: Hero) -> Variant:
+	for gift in gifts:
+		if may_take(gift, hero):
+			return gift
+	return null
+
+
 func take_gift(i: int, hero: Hero) -> void:
 	var gift := gifts[i]
-	if gift.relic == Relics.BLOOD:
-		hero.max_hp += 1
-		hero.hp = hero.max_hp
-	else:
-		hero.relics.append(gift.relic)
+	if mirror:
+		reports.append(["gift", gift.id])
+		return
+	hero.give(self, gift.relic)
 	emit("relic", gift.pos, {"relic": gift.relic, "id": hero.id})
-	gifts = gifts.filter(func(other: Dictionary) -> bool: return other.room != gift.room)
+	dungeon.rooms[gift.room].took.append(hero.id)
+	gifts.remove_at(i)
+	clear_gifts()
+
+
+# An offer stays until everyone here has taken from it.
+func clear_gifts() -> void:
+	gifts = gifts.filter(func(gift: Dictionary) -> bool:
+		return here.any(func(hero: Hero) -> bool: return may_take(gift, hero)))
 
 
 func _step_stairs() -> void:
-	var there := false
-	for hero in heroes:
-		there = there or (not hero.down and hero.pos.distance_to(dungeon.stairs) < 40.0)
-	var carried := flame.state == Flame.HELD or flame.state == Flame.ORBIT or flame.pos.distance_to(dungeon.stairs) < 90.0
-	leave_t = leave_t + DT if there and carried else 0.0
-	if leave_t < 0.55:
+	# who carries the flame decides, and a flame on the steps belongs to whoever is there
+	var there: Hero = null
+	var way := -1
+	for hero in here:
+		if hero.down or flame.state in [Flame.HELD, Flame.ORBIT] and flame.holder != hero.id:
+			continue
+		for i in dungeon.ways.size():
+			var p := dungeon.ways[i]
+			if hero.pos.distance_to(p) < 46.0 and (flame.state in [Flame.HELD, Flame.ORBIT] or flame.pos.distance_to(p) < 90.0):
+				there = hero
+				way = i
+	leave_t = leave_t + DT if there != null and way == leave_way else 0.0
+	leave_way = way
+	if leave_t < LEAVE_TIME:
 		return
 	if depth >= LAST_DEPTH:
 		over = "won"
 		emit("won", dungeon.stairs)
 		return
+	place = ways[way]
 	depth += 1
 	flame.state = Flame.HELD
-	for hero in heroes:
-		hero.hp = mini(hero.max_hp, hero.hp + 1)
+	if heroes[flame.holder].gone:
+		flame.holder = there.id
+	for hero in here:
+		hero.heal(self)
+		hero.heal(self)
 	_build()
 
 
@@ -350,8 +587,13 @@ func _step_stairs() -> void:
 
 # A fallen hero stands up again when the flame's light reaches them and it has enough to give.
 func _step_fallen() -> void:
+	if Bond.party(self):
+		if not Bond.step(self):
+			over = "dead"
+			emit("dead", heroes[0].pos)
+		return
 	var hope := false
-	for hero in heroes:
+	for hero in here:
 		if not hero.down:
 			hope = true
 			continue
@@ -363,13 +605,75 @@ func _step_fallen() -> void:
 			if hero.rise >= 1.0:
 				flame.fuel -= Flame.REVIVE
 				hero.stand(self)
-				burst(hero.pos, 150.0, 4, 520.0, hero.id)
+				burst(hero.pos, RISE_REACH, RISE_WOUND, RISE_SHOVE, hero.id)
 		else:
 			hero.rise = 0.0
 			hope = hope or hero.down_t < 1.5
 	if not hope:
 		over = "dead"
 		emit("dead", heroes[0].pos)
+
+
+# ---- Friends ----
+
+# A friend comes in, into the first empty place, beside the flame.
+func welcome() -> Hero:
+	var hero: Hero = null
+	for one in heroes:
+		if one.gone:
+			hero = one
+			break
+	if hero == null:
+		hero = add_hero()
+	hero.gone = false
+	hero.down = false
+	hero.rise = 0.0
+	hero.chill = 0.0
+	hero.hp = hero.max_hp
+	hero.safe_t = 2.0
+	count_heroes()
+	var hub := flame.pos if flame.burning else heroes[mine].pos
+	hero.pos = dungeon.slide(hub, Vector2.ZERO, Hero.RADIUS)
+	for i in 8:
+		var p := hub + Vector2.from_angle(PI * 0.5 + i * TAU / 8.0) * 46.0
+		if not dungeon.is_solid(p) and dungeon.clear_line(hub, p):
+			hero.pos = dungeon.slide(p, Vector2.ZERO, Hero.RADIUS)
+			break
+	if boss != null and not boss.awake and boss.hp > 0:
+		_toughen_boss()
+	emit("joined", hero.pos, {"id": hero.id})
+	return hero
+
+
+func farewell(hero: Hero) -> void:
+	if hero.gone:
+		return
+	if flame.holder == hero.id:
+		flame.drop(self)
+	hero.gone = true
+	count_heroes()
+	clear_gifts()
+	Bond.not_alone_in_the_dark(self)
+	emit("left", hero.pos, {"id": hero.id})
+
+
+# The host is no more: this mirror becomes a world of its own, with only my hero in it.
+func wake_alone() -> void:
+	mirror = false
+	shared = false
+	reports.clear()
+	rng.randomize()
+	_next_id += 100000
+	for hero in heroes:
+		if hero.id != mine:
+			farewell(hero)
+	for foe in foes:
+		foe.wake_alone(self)
+	for room in dungeon.rooms:
+		if room.task == Tasks.VIGIL:
+			room.wave = ceili(room.kindle * 3.0)
+		elif room.task == Tasks.AMBUSH:
+			room.sprung = foes.any(func(foe: Foe) -> bool: return foe.room == room.id)
 
 
 # ---- Things in flight ----
@@ -382,20 +686,30 @@ func _step_bolts() -> void:
 			bolt.t = 9.0
 			emit("fizz", bolt.pos)
 			continue
+		Blaze.light(self, bolt.pos, 0.0)
 		for foe in foes:
 			if foe.hp > 0 and foe.pos.distance_to(bolt.pos) < foe.radius + 8.0:
-				foe.hurt(self, 2, bolt.vel.normalized(), 120.0, bolt.by)
+				if not heroes[bolt.by].remote:
+					foe.hurt(self, 2, bolt.vel.normalized(), 120.0, bolt.by)
 				bolt.t = 9.0
 				break
 	bolts = bolts.filter(func(bolt: Dictionary) -> bool: return bolt.t < 0.5)
 
 
+# A ring of cold, with a gap where gap points when wide is not 0.
+func ring(p: Vector2, gap := 0.0, wide := 0.0) -> void:
+	rings.append({"pos": p, "r": 30.0, "hit": [] as Array[int], "gap": gap, "wide": wide})
+	emit("ring", p, {"gap": gap, "wide": wide})
+
+
 func _step_rings() -> void:
 	for ring in rings:
 		ring.r += 330.0 * DT
-		for hero in heroes:
+		for hero in here:
 			var off: float = hero.pos.distance_to(ring.pos) - ring.r
 			if absf(off) < 14.0 and not ring.hit.has(hero.id):
+				if ring.get("wide", 0.0) > 0.0 and absf(angle_difference(ring.gap, (hero.pos - ring.pos).angle())) < ring.wide:
+					continue
 				if hero.hurt(self, 1, ring.pos.direction_to(hero.pos), "ring"):
 					ring.hit.append(hero.id)
 	rings = rings.filter(func(ring: Dictionary) -> bool: return ring.r < 430.0)

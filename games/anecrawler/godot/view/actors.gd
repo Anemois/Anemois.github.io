@@ -26,7 +26,7 @@ func advance(dt: float) -> void:
 		var p := stage.place(foe.id, foe.pos)
 		look(foe.id).follow(stage, p, foe.lit, dt)
 		_list.append({"y": p.y, "p": p, "foe": foe})
-	for hero in world.heroes:
+	for hero in world.here:
 		var p := stage.place(-1 - hero.id, hero.pos)
 		look(-1 - hero.id).follow(stage, p, world.is_lit(hero.pos), dt)
 		_list.append({"y": p.y, "p": p, "hero": hero})
@@ -40,10 +40,15 @@ func advance(dt: float) -> void:
 		if around.has_point(room.brazier) and room.seen:
 			look(200000 + room.id).follow(stage, room.brazier, room.lit or _shines_on(room.brazier), dt)
 			_list.append({"y": room.brazier.y, "p": room.brazier, "room": room})
+	for i in world.candles.size():
+		var candle := world.candles[i]
+		if around.has_point(candle.pos) and world.dungeon.rooms[candle.room].seen:
+			look(300000 + i).follow(stage, candle.pos, candle.left > 0.0 or _shines_on(candle.pos), dt)
+			_list.append({"y": candle.pos.y, "p": candle.pos, "candle": i})
 	for gift in world.gifts:
 		_list.append({"y": gift.pos.y, "p": gift.pos, "gift": gift})
 	if world.flame.state == Flame.LYING:
-		_list.append({"y": world.flame.pos.y - 2.0, "p": world.flame.pos, "flame": true})
+		_list.append({"y": world.flame.pos.y - (2.0 if world.flame.z < 5.0 else -3.0), "p": world.flame.pos, "flame": true})
 	_list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.y < b.y)
 	queue_redraw()
 
@@ -73,16 +78,30 @@ func _draw() -> void:
 					_stream(stage.flame_place(), p + Vector2(0, -90))
 		elif one.has("hero"):
 			var hero: Hero = one.hero
+			if hero.id != stage.my_id:
+				_glow(p, hero, look(-1 - hero.id).level)
 			Figures.hero(self, p, hero, look(-1 - hero.id), time)
 			Figures.swoosh(self, p + Vector2(0, -12), hero)
 		elif one.has("pillar"):
 			_pillar(p, look(100000 + one.pillar))
 		elif one.has("room"):
 			_brazier(p, one.room, look(200000 + one.room.id))
+		elif one.has("candle"):
+			var candle := world.candles[one.candle]
+			var boss: bool = world.dungeon.rooms[candle.room].kind == "boss"
+			Bosses.candle(self, p, candle.left, Tasks.BELL_CANDLE_LIFE if boss else Tasks.CANDLE_LIFE, look(300000 + one.candle), time)
 		elif one.has("gift"):
 			_gift(p, one.gift)
 		else:
 			stage.lamp.draw_flame(self)
+	stage.ground.signs(self)
+	Bonds.over(self)
+
+
+# A friend can always be found, also far from any light.
+func _glow(p: Vector2, hero: Hero, level: float) -> void:
+	var tint: Color = Figures.SCARVES[hero.id % 4][1]
+	Art.disc(self, p + Vector2(0, -6 if hero.down else -24), 54.0, Color(tint, lerpf(0.42, 0.14, level)))
 
 
 func _pillar(p: Vector2, how: Look) -> void:
@@ -122,7 +141,7 @@ func _brazier(p: Vector2, room: Room, how: Look) -> void:
 
 
 func _gift(p: Vector2, gift: Dictionary) -> void:
-	var closest := stage.world.gift_near(stage.me().pos)
+	var closest := stage.world.gift_near(stage.me())
 	var near: bool = closest >= 0 and stage.world.gifts[closest].id == gift.id
 	var base := PackedVector2Array([p + Vector2(-17, 7), p + Vector2(17, 7), p + Vector2(13, -12), p + Vector2(-13, -12)])
 	Art.cut(self, base, Color(0.12, 0.08, 0.07), Color(1.0, 0.68, 0.36), Vector2(0, -2.5))

@@ -63,7 +63,8 @@ function openGame(field){
 
     frame.title = "AneCrawler";
 
-    frame.allow = "fullscreen; autoplay";
+    // the clipboard is for the link that invites a friend
+    frame.allow = "fullscreen; autoplay; clipboard-write";
 
 
     // keys go to the game from the start
