@@ -93,8 +93,8 @@ func nearest(to: Vector2, within: float) -> int:
 	return best
 
 
-## pull: how far the lantern reaches, 0 when nobody holds it.
-func advance(delta: float, lantern: Vector2, pull: float) -> void:
+## pull: how far the lantern reaches, 0 when nobody holds it. haste: a golden lantern draws faster.
+func advance(delta: float, lantern: Vector2, pull: float, haste := 1.0) -> void:
 	time += delta
 	next -= delta
 	if next <= 0.0:
@@ -112,7 +112,7 @@ func advance(delta: float, lantern: Vector2, pull: float) -> void:
 		if pull > 0.0 and far < pull:
 			# inwards, and around: a spiral
 			var way := to / maxf(far, 1.0)
-			var inwards := clampf((far - 20.0) * 5.0, -60.0, 260.0)
+			var inwards := clampf((far - 20.0) * 5.0, -60.0, 260.0 * haste)
 			var wish := way * inwards + way.orthogonal() * (70.0 + 60.0 * (1.0 - far / pull))
 			speed = speed.lerp(wish, 1.0 - exp(-7.0 * delta))
 		else:

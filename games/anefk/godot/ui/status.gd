@@ -29,6 +29,14 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	draw_texture_rect(Textures.glow, Rect2(2, 5, 64, 64), false, Color(Style.GOLD, 0.75 + 0.25 * bump))
 	draw_circle(Vector2(34, 37), 9.0 + bump * 2.0, Style.IVORY, true, -1.0, true)
+	# a golden spark for every golden catch that waits in the lantern
+	for i in pool.charges:
+		for n in 5:
+			var spot := Vector2(34, 37) + Vector2.from_angle(Time.get_ticks_msec() * 0.0016 + TAU * i / pool.charges - n * 0.13) * 27.0
+			var small := 13.0 - 2.0 * n
+			draw_texture_rect(Textures.glow, Rect2(spot.x - small, spot.y - small, small * 2.0, small * 2.0), false, Color(1.0, 0.80, 0.38, 1.0 - 0.18 * n))
+			if n == 0:
+				draw_circle(spot, 3.2, Color("fff0c0"), true, -1.0, true)
 	if pool.shine > 0.0:
 		# the afterglow of a catch runs out around the light
 		draw_texture_rect(Textures.glow, Rect2(-14, -11, 96, 96), false, Color(Style.GOLD, 0.30))

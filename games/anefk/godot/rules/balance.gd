@@ -19,7 +19,7 @@ const SPECIES: Array[Dictionary] = [
 		"about": "Drifts by pulsing its bell."},
 	{"name": "Star", "price": 5.5e6, "growth": 1.13, "rate": 3900.0, "molt": 4.3, "grand": 3.3, "need": 1.5e7, "depth": 14.0,
 		"about": "Crawls over the fronds, slow and sure."},
-	{"name": "Ribbon", "price": 3.2e8, "growth": 1.14, "rate": 1.0e5, "molt": 4.4, "grand": 3.8, "need": 3.4e9, "depth": 120.0,
+	{"name": "Ribbon", "price": 3.2e8, "growth": 1.14, "rate": 1.0e5, "molt": 4.4, "grand": 3.8, "need": 3.9e9, "depth": 120.0,
 		"about": "An eel that never stops turning."},
 	{"name": "Ray", "price": 4.6e9, "growth": 1.15, "rate": 4.0e5, "molt": 3.4, "grand": 3.5, "need": 1.5e10, "depth": 300.0,
 		"about": "Wide wings from further down."},
@@ -92,7 +92,7 @@ const MOLT_COST := 3.0
 
 ## The hand. A mote is worth a little by itself plus some seconds of the pool's light, and more in a chain.
 const MOTE_BASE := 1.0
-const MOTE_SECONDS := 0.5
+const MOTE_SECONDS := 0.24
 const MOTE_EVERY := 1.35
 const MOTE_START := 16
 const MOTE_MAX := 22
@@ -109,13 +109,29 @@ const HAND: Array[Dictionary] = [
 		"about": "A second ring follows and pays again."},
 ]
 
-## Moondrops: only the hand takes them.
+## Golden light: only the hand takes it. It waits as long as it has to.
 const DROP_FIRST := 75.0
 const DROP_MIN := 150.0
 const DROP_MAX := 210.0
 const DROP_WAITING := 3
-const DROP_SECONDS := 60.0
+const DROP_SECONDS := 84.0
 const DROP_BASE := 25.0
+## Touching it pays this share at once. The rest is in the pieces it breaks into: a missed one still pays a
+## little, and all of them together bring some more.
+const GOLD_TOUCH := 0.4
+const GOLD_SUNK := 0.4
+const GOLD_ALL := 0.25
+## what a level of Shine adds to golden light
+const GOLD_SHINE := 0.10
+## It leaves the lantern golden for one catch: how far that one reaches, how many times it pays, the motes and
+## the seconds of holding it takes (or a stray tap would spend it), and how many of them the lantern can keep.
+## While it is held it lures this many extra motes out of nowhere, once for each golden catch.
+const GOLDEN_MOTES := 10
+const GOLDEN_REACH := 2.2
+const GOLDEN_WORTH := 4.0
+const GOLDEN_CHAIN := 8
+const GOLDEN_HOLD := 0.6
+const GOLDEN_MOST := 6
 
 ## Being away.
 const AWAY_PANEL := 120.0

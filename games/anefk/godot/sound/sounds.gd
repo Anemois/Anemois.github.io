@@ -184,6 +184,23 @@ func pop(semitones: float, volume := -8.0) -> void:
 	play(pop_sound, semitones, volume)
 
 
+## The nth piece of golden light (from 1): up a scale of five, with a small bell in it.
+func gold(n: int, volume := -7.0) -> void:
+	var step := n - 1
+	@warning_ignore("integer_division")
+	var up: float = Hand.PENTATONIC[step % 5] + 12 * mini(step / 5, 3)
+	play(pop_sound, up + 5.0, volume)
+	start(bell_sound, up - 2.0, volume - 5.0)
+
+
+## A chord that opens upwards.
+func triumph() -> void:
+	var steps: Array[int] = [-12, 0, 4, 7, 12, 16]
+	for i in steps.size():
+		echoes.append([0.06 * i, bell_sound, steps[i] - 2.0, -6.0 - 0.6 * i])
+	start(swell_sound, 0.0, -5.0)
+
+
 func bell() -> void:
 	play(bell_sound, 0.0, -3.0)
 

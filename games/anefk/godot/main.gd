@@ -117,6 +117,7 @@ func build_front() -> void:
 
 func show_away(report: Dictionary) -> void:
 	world.quiet = true
+	world.gold.stop()
 	save_soon()
 	if away and is_instance_valid(away):
 		away.queue_free()
@@ -191,6 +192,7 @@ func toggle_reef() -> void:
 	if pool.low or world.shore.busy() or not pool.moon_known() or away and is_instance_valid(away):
 		return
 	world.hand.release()
+	world.gold.stop()
 	hint.moon_seen = true
 	sounds.plip()
 	if reef.open:
@@ -374,7 +376,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## A short tap on the open way down dives, unless it caught something. The first time it always does.
 func let_go(at: Vector2) -> void:
 	var tapped := world.hand.holding and world.hand.held_for < 0.3
-	if tapped and world.over_hole(at) and (world.hand.holds() == 0 or pool.visited[world.where + 1] == 0):
+	if tapped and not world.gold.active() and world.over_hole(at) and (world.hand.holds() == 0 or pool.visited[world.where + 1] == 0):
 		world.hand.drop()
 		dive_to(world.where + 1)
 		return

@@ -17,7 +17,7 @@ func _init(of: Dictionary) -> void:
 	report = of
 	mouse_filter = MOUSE_FILTER_STOP
 	if report.drops > 0:
-		lines.append("A moondrop washed in and waits for you" if report.drops == 1 else "%d moondrops washed in and wait for you" % report.drops)
+		lines.append("Golden light came in and waits for your hand" if report.drops == 1 else "%d golden lights came in and wait for your hand" % report.drops)
 	for where in Balance.PLACES.size():
 		var kinds: Array[String] = []
 		for kind in Pool.kinds_in(where):

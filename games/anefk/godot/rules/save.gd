@@ -2,12 +2,12 @@ class_name Save
 ## The save file: versioned JSON, with the one before it kept as a backup.
 
 ## 2 added the wonders and the places, 3 the tide and its reef. Older saves simply lack them: light and
-## creatures decide what is open and how full the moon is.
-const VERSION := 3
+## creatures decide what is open and how full the moon is. 4: golden light in parts, and the golden catch.
+const VERSION := 4
 const FILE := "user://anefk.json"
-const NUMBERS: Array[String] = ["light", "tide", "ever", "drop_in", "played", "tide_time", "shine", "buoy", "bud_in", "season_in", "guest_in"]
-const COUNTS: Array[String] = ["drops", "catches", "best_chain", "moondrops", "place", "tides", "pearls", "splits", "seasons"]
-const LISTS: Array[String] = ["levels", "free", "molts", "hand", "wonders", "visited", "shells"]
+const NUMBERS: Array[String] = ["light", "tide", "ever", "drop_in", "played", "tide_time", "shine", "buoy", "bud_in", "season_in", "guest_in", "gold", "gold_rest"]
+const COUNTS: Array[String] = ["drops", "catches", "best_chain", "moondrops", "place", "tides", "pearls", "splits", "seasons", "charges", "goldens"]
+const LISTS: Array[String] = ["levels", "free", "molts", "hand", "wonders", "visited", "shells", "golds"]
 
 
 static func encode(pool: Pool, now: float, muted: bool) -> String:
@@ -50,6 +50,10 @@ static func decode(text: String) -> Dictionary:
 	tide(pool, data)
 	pool.drops = mini(pool.drops, Balance.AWAY_DROPS)
 	pool.drop_in = minf(pool.drop_in, Balance.DROP_MAX)
+	pool.charges = mini(pool.charges, Balance.GOLDEN_MOST)
+	# closed while golden light was playing: its pieces sink
+	pool.gold_rest = minf(pool.gold_rest, pool.gold)
+	pool.end_gold(0.0)
 	return {"pool": pool, "time": data.time if is_number(data.get("time")) else 0.0, "muted": data.get("muted") == true}
 
 

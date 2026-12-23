@@ -3,7 +3,6 @@ extends Node2D
 ## The place in view, from its floor up to the light on the water. One of three depths is shown and moved at a
 ## time; diving swaps it. The rules go on for all of them.
 
-signal took_drop(worth: float)
 ## arrived in another place. first: nobody has been there before.
 signal arrived(where: int, first: bool)
 
@@ -22,7 +21,11 @@ var shoal := Shoal.new()
 var creatures := Creatures.new()
 var motes := Motes.new()
 var water := Water.new()
+## darkens the place a little while gold plays, so that it is the brightest thing in the picture
+var veil := ColorRect.new()
+var dark := 0.0
 var drops := Drops.new()
+var gold := GoldShow.new()
 var hand := Hand.new()
 var fx := Fx.new()
 var dive := Dive.new()
@@ -53,8 +56,10 @@ var rng := RandomNumberGenerator.new()
 func _init(with: Pool, noise: Sounds) -> void:
 	pool = with
 	sounds = noise
-	for node: Node in [below, guest, eddy, creatures, motes, shoal, water, shore, above, buoy, drops, hand, fx]:
+	for node: Node in [below, guest, eddy, creatures, motes, shoal, water, shore, above, buoy, veil, drops, gold, hand, fx]:
 		picture.add_child(node)
+	veil.color = Color(0.0, 0.02, 0.04, 0.0)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(picture)
 	add_child(dive)
 	hand.pool = pool
@@ -63,6 +68,12 @@ func _init(with: Pool, noise: Sounds) -> void:
 	hand.creatures = creatures
 	hand.fx = fx
 	hand.sounds = sounds
+	hand.opened.connect(gold.let_go)
+	gold.pool = pool
+	gold.fx = fx
+	gold.sounds = sounds
+	gold.water = water
+	gold.ended.connect(func(at: Vector2, _all: bool) -> void: gold_ended(at))
 	creatures.ate.connect(func(at: Vector2, kind: int) -> void: fx.burst(at, 3, Looks.HUES[kind], 45.0, 8.0))
 	shoal.brought.connect(func(at: Vector2) -> void: fx.burst(at, 5, Color(0.85, 0.96, 1.0), 80.0, 9.0))
 	drops.landed.connect(func(at: Vector2) -> void:
@@ -84,6 +95,8 @@ func _init(with: Pool, noise: Sounds) -> void:
 func fit(area: Vector2) -> void:
 	size = area
 	water.size = area
+	veil.size = area
+	fx.size = area
 	dive.fit(area)
 	shore.fit(area)
 	guest.fit(area)
@@ -114,6 +127,7 @@ func make(which: int) -> Place:
 
 ## Puts another place in view, at once. The dive does it behind its veil.
 func enter(which: int) -> void:
+	gold.stop()
 	var first := pool.visited[which] == 0
 	pool.place = which
 	pool.visited[which] = 1
@@ -132,9 +146,8 @@ func enter(which: int) -> void:
 	settle()
 	motes.scatter()
 	creatures.move_to(which, pool, arriving)
-	# moondrops lie on the surface of wherever you are
-	drops.all.clear()
-	drops.queue_redraw()
+	# golden light is wherever you are
+	drops.go_to(which)
 	next_arrival = 0.6
 	guest.vanish()
 	eddy.visible = false
@@ -159,6 +172,7 @@ func dive_to(which: int) -> bool:
 	if dive.busy() or shore.act != Shore.Act.NONE or which == where or which < 0 or which > 2 or not pool.is_open(which):
 		return false
 	hand.release()
+	gold.stop()
 	var first := pool.visited[which] == 0
 	dive.start(where, which, place.hole, first)
 	sounds.dive(which > where, first)
@@ -195,7 +209,12 @@ func advance(delta: float) -> void:
 			guest.come()
 	guest.advance(delta, hand.at, hand.holding)
 	hand.advance(delta)
-	motes.advance(delta, hand.at, hand.pull())
+	motes.advance(delta, hand.at, hand.pull(), 1.9 if hand.charged() else 1.0)
+	gold.advance(delta, hand.at, hand.holding)
+	dark = move_toward(dark, 1.0 if gold.active() else (0.8 if hand.holding and hand.charged() else 0.0), delta * 1.8)
+	drops.back = move_toward(drops.back, 1.0 if gold.active() else 0.0, delta * 2.0)
+	veil.color.a = 0.42 * dark
+	veil.visible = dark > 0.0
 	creatures.after = move_toward(creatures.after, 1.0 if pool.shine > 0.0 else 0.0, delta * 1.6)
 	creatures.advance(delta, motes)
 	buoy.visible = pool.has("buoy") and not shore.visible
@@ -265,7 +284,7 @@ func show_shoal(delta: float) -> void:
 			shoal_wait = 6.0
 
 
-## Moondrops and hatchlings that the rules know of and the screen doesn't yet. Those of another depth wait
+## Golden light and hatchlings that the rules know of and the screen doesn't yet. Those of another depth wait
 ## there.
 func let_in(delta: float) -> void:
 	next_arrival -= delta
@@ -317,6 +336,7 @@ func carry() -> void:
 ## The water draws back for good: what lies on it goes too.
 func ebb(amount: int) -> void:
 	hand.drop()
+	gold.stop()
 	arriving.clear()
 	guest.vanish()
 	motes.whirl_reach = 0.0
@@ -334,14 +354,14 @@ func show_pearl(n: int, at: Vector2) -> void:
 ## Bare sand: the water below it needs no drawing.
 func empty() -> void:
 	creatures.all.clear()
-	for node: CanvasItem in [below, guest, eddy, creatures, motes, shoal, water, drops, hand, buoy]:
+	for node: CanvasItem in [below, guest, eddy, creatures, motes, shoal, water, drops, gold, hand, buoy]:
 		node.visible = false
 	# nor does the light on its floor; enter() wakes it again
 	(place as TidePool).light.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 func flood() -> void:
-	for node: CanvasItem in [below, creatures, motes, water, drops, hand]:
+	for node: CanvasItem in [below, creatures, motes, water, drops, gold, hand]:
 		node.visible = true
 	enter(0)
 	opened = count_open()
@@ -471,25 +491,40 @@ func press(at: Vector2) -> void:
 		return
 	if dive.busy():
 		return
-	var found := drops.at(at)
+	var found := -1 if gold.active() else drops.at(at)
 	if found < 0 and buoy.has_point(at):
 		pop_buoy()
 		return
 	if found < 0:
 		hand.press(at)
 		return
+	var facing := drops.all[found].heading
+	var from := drops.all[found].at
 	drops.all.remove_at(found)
 	drops.queue_redraw()
-	var worth := pool.take_drop()
+	hand.waits = true
+	gold.start(from, where, size, place.area, drops.looks, facing)
+	# the same touch goes on as the lantern
+	hand.press(at)
 	sounds.bell()
-	water.ripple(at, 1.7)
-	creatures.startle(at, 1.4)
-	fx.burst(at, 46, Style.GOLD, 420.0, 17.0)
-	fx.burst(at, 26, Style.IVORY, 170.0, 24.0)
-	fx.ring(at, 210.0, Style.GOLD, 0.9)
-	fx.ring(at, 120.0, Style.IVORY, 0.6)
-	fx.note(at + Vector2(0.0, -46.0), "+" + Format.number(worth), Style.GOLD, 46, 2.2)
-	took_drop.emit(worth)
+	water.ripple(from, 1.7)
+	creatures.startle(from, 1.4)
+	fx.burst(from, 46, Style.GOLD, 420.0, 17.0)
+	fx.burst(from, 26, Style.IVORY, 170.0, 24.0)
+	fx.ring(from, 210.0, Style.GOLD, 0.9)
+	fx.ring(from, 120.0, Style.IVORY, 0.6)
 	# a second, slower wave
 	await get_tree().create_timer(0.22).timeout
-	water.ripple(at, 1.1)
+	water.ripple(from, 1.1)
+
+
+## What is left of it goes into the lantern.
+func gold_ended(at: Vector2) -> void:
+	hand.waits = false
+	# whoever is still holding begins anew, or the golden catch would be gone before it was seen
+	hand.held_for = 0.0
+	fx.burst(at, 12, Style.GOLD, 120.0, 12.0)
+	if hand.at != Vector2.ZERO:
+		fx.burst(hand.at, 18, Style.GOLD, 150.0, 13.0)
+		fx.ring(hand.at, 90.0, Style.GOLD, 0.9)
+	sounds.gold(6, -13.0)

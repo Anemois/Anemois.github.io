@@ -22,8 +22,15 @@ var drop_in := Balance.DROP_FIRST
 var played := 0.0
 var catches := 0
 var best_chain := 0
-## moondrops popped so far
+## golden light touched so far, and the same for each place
 var moondrops := 0
+var golds: Array[int] = [0, 0, 0]
+## what the pieces of the one that plays right now are worth together, and what is still in them
+var gold := 0.0
+var gold_rest := 0.0
+## golden catches the lantern holds, and those made so far
+var charges := 0
+var goldens := 0
 
 ## tides that have gone out, pearls found in all of them, and the buds they grew into
 var tides := 0
@@ -220,20 +227,55 @@ func buy_hand(i: int) -> bool:
 	return true
 
 
-# --- moondrops
+# --- golden light
 
 func drop_worth() -> float:
-	return Balance.DROP_BASE * pull() + Balance.DROP_SECONDS * rate()
+	return (Balance.DROP_BASE * pull() + Balance.DROP_SECONDS * rate()) * (1.0 + Balance.GOLD_SHINE * hand[1])
 
 
+## Touches golden light: pays the first part, and what is left waits in its pieces. The lantern turns golden.
 func take_drop() -> float:
 	if drops <= 0:
 		return 0.0
+	end_gold(0.0)
 	drops -= 1
 	moondrops += 1
+	golds[place] += 1
+	charges = mini(charges + 1, Balance.GOLDEN_MOST)
 	var worth := drop_worth()
+	gold = worth * (1.0 - Balance.GOLD_TOUCH)
+	gold_rest = gold
+	earn(worth - gold)
+	return worth - gold
+
+
+## A piece of it was caught: this share of all of them.
+func take_gold(share: float) -> float:
+	var worth := minf(gold * share, gold_rest)
+	gold_rest -= worth
 	earn(worth)
 	return worth
+
+
+## It is over. all: every piece was caught.
+func end_gold(all: float) -> float:
+	var worth := gold_rest * Balance.GOLD_SUNK + gold * Balance.GOLD_ALL * all
+	gold = 0.0
+	gold_rest = 0.0
+	earn(worth)
+	return worth
+
+
+## Would letting go now make this a golden catch?
+func golden(chain: int, held_for: float) -> bool:
+	return charges > 0 and chain >= Balance.GOLDEN_CHAIN and held_for >= Balance.GOLDEN_HOLD
+
+
+## Spends the charge. Returns how many times the catch pays.
+func spend_golden() -> float:
+	charges -= 1
+	goldens += 1
+	return Balance.GOLDEN_WORTH
 
 
 # --- wonders
@@ -373,6 +415,9 @@ func go_out() -> Dictionary:
 		list.fill(0)
 	place = 0
 	drops = 0
+	charges = 0
+	gold = 0.0
+	gold_rest = 0.0
 	low = true
 	return report
 

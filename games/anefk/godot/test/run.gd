@@ -10,6 +10,8 @@ func _init() -> void:
 	prices()
 	molting()
 	hand()
+	gold()
+	gestures()
 	away()
 	depths()
 	wonders()
@@ -18,6 +20,7 @@ func _init() -> void:
 	honest()
 	saves()
 	formats()
+	clicking()
 	pacing()
 	tides()
 	if failures:
@@ -83,9 +86,117 @@ func hand() -> void:
 	var pool := Pool.new()
 	pool.levels[0] = 10
 	expect(pool.mote_worth(5) > pool.mote_worth(1) * 1.39, "a chain pays more for each mote")
+
+
+## Golden light pays in parts, and leaves the lantern golden for one real catch.
+func gold() -> void:
+	var paid: Array[float] = []
+	for caught: float in [0.0, 0.5, 1.0]:
+		var pool := Pool.new()
+		pool.levels[0] = 10
+		pool.drops = 1
+		var worth := pool.drop_worth()
+		expect(near(pool.take_drop(), worth * Balance.GOLD_TOUCH) and pool.charges == 1 and pool.drops == 0, "the touch pays at once and turns the lantern golden")
+		pool.take_gold(caught)
+		pool.end_gold(floorf(caught))
+		paid.append(pool.light / worth)
+		expect(pool.take_drop() == 0.0 and pool.take_gold(1.0) == 0.0 and pool.end_gold(0.0) == 0.0, "golden light pays once")
+	expect(paid[0] > 0.6 and paid[1] > paid[0] and paid[2] > paid[1] and paid[2] < 1.3, "every piece caught pays more, a missed one a little: %s" % [paid])
+	var pool := Pool.new()
+	expect(not pool.golden(20, 3.0), "no golden catch without golden light")
+	pool.charges = 1
+	expect(not pool.golden(2, 3.0) and not pool.golden(20, 0.1) and pool.golden(12, 1.0), "a stray tap doesn't spend it")
+	expect(pool.spend_golden() == Balance.GOLDEN_WORTH and pool.charges == 0, "a golden catch pays several times as much, once")
+	# closed in the middle
+	pool.levels[0] = 10
 	pool.drops = 1
-	var worth := pool.drop_worth()
-	expect(near(pool.take_drop(), worth) and near(pool.light, worth) and pool.take_drop() == 0.0, "a moondrop pays once")
+	pool.take_drop()
+	var light := pool.light
+	var back: Pool = Save.decode(Save.encode(pool, 1.0, false)).pool
+	expect(back.light > light and back.gold_rest == 0.0 and back.charges == 1 and back.golds[0] == 1, "a save in the middle loses nothing")
+
+
+## The three gestures of golden light, played by a hand that lags behind like a person's, and by nobody.
+func gestures() -> void:
+	for size: Vector2 in [Vector2(1280, 720), Vector2(1280, 960), Vector2(1560, 720)]:
+		var area := Rect2(size.x * 0.055, 62.0, size.x * 0.89, size.y - 250.0)
+		var room := Gesture.room_in(size, area)
+		expect(room.end.y <= size.y - 180.0 and room.end.x <= size.x - 110.0 and room.position.y >= 100.0, "golden light stays clear of the interface")
+		for n in 12:
+			var from := area.position + area.size * Vector2(0.15 + 0.7 * fposmod(n * 0.618, 1.0), 0.2 + 0.6 * fposmod(n * 0.381, 1.0))
+			for which in 3:
+				var name: String = ["beads", "goldfin", "constellation"][which]
+				var played := play(which, from, room, n + 1, true)
+				var idle := play(which, from, room, n + 1, false)
+				expect(played.caught >= played.gesture.total * (0.7 if which == 0 else 1.0), "a hand catches the %s, not %d of %d" % [name, played.caught, played.gesture.total])
+				expect(played.seconds < 13.0 and idle.seconds < 14.0 and idle.caught == 0, "the %s end by themselves (%.1f s, %.1f s)" % [name, played.seconds, idle.seconds])
+				expect(played.inside and idle.inside, "the %s stay in the room" % name)
+				if which == 1:
+					expect(played.seconds < 8.0 + Goldfin.LEAP, "the goldfin is caught in %.1f s" % played.seconds)
+
+
+## One gesture from the touch to its end: {gesture, caught, seconds, inside}.
+func play(which: int, from: Vector2, room: Rect2, seed_of: int, tries: bool) -> Dictionary:
+	const STEP := 1.0 / 30.0
+	var gesture: Gesture = Beads.new(from, room, seed_of) if which == 0 else (Goldfin.new(from, room, 0.0, seed_of) if which == 1 else Constellation.new(from, room, seed_of))
+	var inside := true
+	var hand := from
+	# where it saw its goal a quarter of a second ago
+	var seen: Array[Vector2] = []
+	var held := false
+	while not gesture.over and gesture.age < 30.0:
+		var goal := room.get_center()
+		if gesture is Beads:
+			for bead: Beads.Bead in gesture.beads:
+				inside = inside and (room.grow(1.0).has_point(bead.at) or bead.held)
+				if not bead.taken and not bead.held and bead.sunk == 0.0:
+					goal = bead.at
+			if held and gesture.age > 5.5:
+				held = false
+				gesture.let_go(hand)
+			else:
+				held = tries and gesture.age > 0.8 and gesture.age < 5.5
+		elif gesture is Goldfin:
+			goal = gesture.at
+			inside = inside and room.grow(1.0).has_point(gesture.at)
+			held = tries and gesture.age > 0.3
+		else:
+			for i in gesture.total:
+				inside = inside and room.grow(1.0).has_point(gesture.goals[i]) and not (gesture.goals[i].x < 310.0 and gesture.goals[i].y < 190.0)
+				if not gesture.lit[i]:
+					goal = gesture.goals[i]
+			held = tries and gesture.age > 1.2
+		seen.append(goal)
+		if seen.size() > 8:
+			hand = hand.move_toward(seen.pop_front(), 1100.0 * STEP)
+		gesture.advance(STEP, hand, held)
+	return {"gesture": gesture, "caught": gesture.caught, "seconds": gesture.age, "inside": inside}
+
+
+## Three who never leave and buy equally well, and use the hand never, now and then, or all the time.
+func clicking() -> void:
+	var players: Array[Player] = []
+	print("\n== the hand: when the Kelp opens, the Dark opens, the moon is full; what it adds to the light at each depth")
+	for use: Player.Hands in [Player.Hands.NEVER, Player.Hands.NOW_AND_THEN, Player.Hands.ALWAYS]:
+		var player := Player.new(true, use)
+		player.careful = true
+		while player.tide_at < 0.0 and player.time < 9.0 * 3600.0:
+			player.step()
+		players.append(player)
+		print("%-13s %s, %s, %s; +%d%%, +%d%%, +%d%%" % [["never", "now and then", "always"][use],
+			Format.duration(player.opened[1]), Format.duration(player.opened[2]), Format.duration(player.tide_at),
+			roundi(100.0 * player.hand_at[0] / player.alone_at[0]), roundi(100.0 * player.hand_at[1] / player.alone_at[1]), roundi(100.0 * player.hand_at[2] / player.alone_at[2])])
+	for i in 3:
+		var when: Array[float] = []
+		for player in players:
+			when.append([player.opened[1], player.opened[2], player.tide_at][i])
+		var name: String = ["the Kelp", "the Dark", "the full moon"][i]
+		print("  %s: now and then takes %d%% of never, always is %.2f times as fast as that" % [name, roundi(100.0 * when[1] / when[0]), when[1] / when[2]])
+		if OS.get_cmdline_user_args().has("tune"):
+			continue
+		expect(when[1] <= 0.70 * when[0], "a click now and then is clearly worth it until " + name)
+		expect(when[2] < when[1] and when[1] <= 1.5 * when[2], "nobody has to click all the time until " + name)
+		expect(players[1].hand_at[i] > 0.4 * players[1].alone_at[i], "the hand still matters at depth %d" % (i + 1))
 
 
 func away() -> void:
@@ -143,6 +254,9 @@ func saves() -> void:
 	pool.drops = 2
 	pool.wonders[0] = 1
 	pool.visited[1] = 1
+	pool.charges = 2
+	pool.goldens = 3
+	pool.golds[1] = 4
 	var back := Save.decode(Save.encode(pool, 99.5, true))
 	expect(back.muted and back.time == 99.5, "the save keeps its time and the sound setting")
 	for key in Save.NUMBERS + Save.COUNTS + Save.LISTS:

@@ -11,6 +11,7 @@ class Pop:
 	var note: Fx.Note
 	var last := false
 	var total := 0.0
+	var golden := false
 
 
 const PENTATONIC: Array[int] = [0, 2, 4, 7, 9]
@@ -19,6 +20,8 @@ const PENTATONIC: Array[int] = [0, 2, 4, 7, 9]
 signal caught(chain: int)
 ## the lantern woke this many plankton in one sweep
 signal woke(sum: int)
+## the button went up here
+signal opened(at: Vector2)
 
 var pool: Pool
 var motes: Motes
@@ -33,6 +36,16 @@ var held_for := 0.0
 var next_ripple := 0.0
 var glow := 0.0
 var pops: Array[Pop] = []
+## golden light is playing: the golden catch waits until it is over
+var waits := false
+## 0 to 1: how golden the lantern is right now. ripe: letting go now makes a golden catch
+var gilt := 0.0
+var ripe := false
+## how many motes this golden catch has lured so far
+var lured := 0
+## seconds since the pointer moved, and the time that turns the golden sparks around it
+var still := 0.0
+var time := 0.0
 ## the Dark's wonder: where the lantern last woke something, how many are ready to wake, and this sweep's sum
 var waked := Vector2.ZERO
 var ready_sparks := 0.0
@@ -50,6 +63,7 @@ func press(point: Vector2) -> void:
 	holding = true
 	at = point
 	held_for = 0.0
+	ripe = false
 	waked = at
 	swept = 0
 	next_ripple = 0.5
@@ -60,6 +74,12 @@ func press(point: Vector2) -> void:
 
 func move(point: Vector2) -> void:
 	at = point
+	still = 0.0
+
+
+## The next real catch is a golden one.
+func charged() -> bool:
+	return pool.charges > 0 and not waits
 
 
 ## Moving the lantern through the dark leaves a trail of light, and wakes plankton that can be caught.
@@ -79,14 +99,23 @@ func sweep() -> void:
 
 
 func pull() -> float:
-	return pool.reach() * minf(1.0, 0.4 + held_for * 2.0) if holding else 0.0
+	return reach() * minf(1.0, 0.4 + held_for * 2.0) if holding else 0.0
+
+
+## A golden lantern opens wide while it is held.
+func reach() -> float:
+	return pool.reach() * (lerpf(1.0, Balance.GOLDEN_REACH, smoothstep(0.1, 1.2, held_for)) if holding and charged() else 1.0)
+
+
+func grip() -> float:
+	return Motes.CATCH + (22.0 if charged() else 4.0)
 
 
 ## How many motes the lantern holds right now.
 func holds() -> int:
 	var sum := 0
 	for spot in motes.places:
-		if spot.distance_to(at) < Motes.CATCH + 4.0:
+		if spot.distance_to(at) < grip():
 			sum += 1
 	return sum
 
@@ -105,10 +134,12 @@ func tow_reach() -> float:
 func release() -> int:
 	if not holding:
 		return 0
-	holding = false
 	# what the lantern holds first, then what the ring will meet, in the order it does
 	var found: Array[Vector2] = []
-	var far := Motes.CATCH + 4.0
+	var far := grip()
+	var gold := charged()
+	holding = false
+	opened.emit(at)
 	if pool.has("undertow"):
 		far = tow_reach()
 		tow = 0.0
@@ -119,6 +150,9 @@ func release() -> int:
 			found.append(motes.places[i])
 			motes.remove(i)
 	found.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(at) < b.distance_squared_to(at))
+	if gold and pool.golden(found.size(), held_for):
+		lured = 0
+		return pop_all(PackedVector2Array(found), pool.spend_golden(), true)
 	return pop_all(PackedVector2Array(found))
 
 
@@ -128,22 +162,25 @@ func drop() -> void:
 
 
 ## One catch: they pop one after another, each a note higher. Returns how many.
-func pop_all(places: PackedVector2Array, ripe := 1.0) -> int:
+func pop_all(places: PackedVector2Array, times := 1.0, golden := false) -> int:
 	var chain := places.size()
 	if chain == 0:
 		return 0
-	var worth := pool.mote_worth(chain) * ripe
+	var worth := pool.mote_worth(chain) * times
 	pool.glow_on(chain)
 	# well above the flash, which would wash the words out
 	var above := Vector2(at.x, maxf(at.y - 78.0, 110.0))
-	var note := fx.note(above, "", Style.IVORY, mini(24 + chain, 38), 1.5 + chain * 0.05)
+	if waits:
+		# out of the way of what golden light says
+		above.y = at.y + 92.0
+	var note := fx.note(above, "", Style.GOLD if golden else Style.IVORY, mini(24 + chain, 38), 1.5 + chain * 0.05)
 	var total := 0.0
 	var wait := 0.0
 	for i in chain:
 		var pop := Pop.new()
 		pop.at = places[i]
 		if i:
-			wait += 0.055 if i < 20 else 0.035
+			wait += (0.055 if i < 20 else 0.035) * (1.5 if golden else 1.0)
 		pop.wait = wait
 		if tow == 0.0:
 			# not before the ring is there
@@ -155,8 +192,13 @@ func pop_all(places: PackedVector2Array, ripe := 1.0) -> int:
 		pop.step = i
 		pop.note = note
 		pop.last = i == chain - 1
+		pop.golden = golden
 		pops.append(pop)
 	note.life = maxf(note.life, wait + 1.0)
+	if golden:
+		sounds.bell()
+		fx.flash = maxf(fx.flash, 0.4)
+		water.ripple(at, 1.4)
 	pool.catches += 1
 	pool.best_chain = maxi(pool.best_chain, chain)
 	water.ripple(at, 0.55 + 0.05 * mini(chain, 14))
@@ -166,7 +208,20 @@ func pop_all(places: PackedVector2Array, ripe := 1.0) -> int:
 
 
 func advance(delta: float) -> void:
+	time += delta
+	still += delta
+	gilt = move_toward(gilt, 1.0 if charged() else 0.0, delta * 2.0)
 	glow = move_toward(glow, 1.0 if holding else 0.0, delta * (3.0 if holding else 5.0))
+	if holding and charged() and lured < Balance.GOLDEN_MOTES and held_for > 0.35 + 0.1 * lured:
+		lured += 1
+		var from := at + Vector2.from_angle(randf() * TAU) * reach() * randf_range(0.75, 0.95)
+		motes.wake(from.clamp(motes.area.position, motes.area.end))
+	if holding and charged() and not ripe and pool.golden(holds(), held_for):
+		# from here on letting go is a golden catch
+		ripe = true
+		sounds.gold(8, -12.0)
+		fx.ring(at, 120.0, Style.GOLD, 0.7)
+		fx.burst(at, 14, Style.GOLD, 160.0, 12.0)
 	var sparks := Balance.SPARK_MOST[pool.wonder_here(2)]
 	if tow >= 0.0:
 		tow += delta
@@ -194,6 +249,9 @@ func pay(pop: Pop) -> void:
 	var chain := pop.step + 1
 	@warning_ignore("integer_division")
 	var octave := mini(pop.step / 5, 3)
+	if pop.golden:
+		pay_golden(pop)
+		return
 	sounds.pop(PENTATONIC[pop.step % 5] + 12 * octave)
 	fx.burst(pop.at, 5 + mini(pop.step, 9), motes.tint.lerp(Style.GOLD, minf(pop.step * 0.07, 0.8)), 120.0 + pop.step * 9.0)
 	fx.ring(pop.at, 26.0 + pop.step * 2.0, motes.tint, 0.4)
@@ -210,6 +268,35 @@ func pay(pop: Pop) -> void:
 		fx.burst(at, 16, Style.GOLD, 260.0)
 	if pool.echo_share() > 0.0:
 		echo(pop.note.at, pop.total * pool.echo_share())
+
+
+## Each one of a golden catch: louder light, a longer run of notes, and an end that shakes the whole place.
+func pay_golden(pop: Pop) -> void:
+	sounds.gold(pop.step + 1)
+	fx.burst(pop.at, 9, Style.GOLD, 230.0 + pop.step * 14.0, 15.0)
+	fx.burst(pop.at, 2, Style.IVORY, 90.0, 22.0)
+	fx.ring(pop.at, 44.0 + pop.step * 4.0, Style.GOLD, 0.5)
+	if pop.step % 4 == 3:
+		water.ripple(pop.at, 0.7)
+	var note := pop.note
+	note.text = "+" + Format.number(pop.total)
+	note.small = "%d in one golden catch" % (pop.step + 1)
+	note.big = mini(34 + pop.step * 2, 68)
+	note.punch = 1.0
+	note.age = minf(note.age, 0.3)
+	if not pop.last:
+		return
+	note.life = 3.6
+	sounds.triumph()
+	fx.flash = 1.0
+	for i in 4:
+		fx.ring(at, 170.0 + 170.0 * i, Style.GOLD.lerp(Style.IVORY, 0.25 * i), 0.8 + 0.28 * i)
+	fx.burst(at, 90, Style.GOLD, 720.0, 19.0)
+	fx.burst(at, 26, Style.IVORY, 300.0, 28.0)
+	water.ripple(at, 2.0)
+	creatures.startle(at, 1.6)
+	if pool.echo_share() > 0.0:
+		echo(note.at, pop.total * pool.echo_share())
 
 
 ## The second ring, a moment later.
@@ -231,12 +318,47 @@ func _draw() -> void:
 		var left := clampf(1.0 - out / (tow_reach() + 30.0), 0.0, 1.0)
 		for i in 5:
 			draw_arc(tow_at, maxf(out - i * 9.0, 1.0), 0.0, TAU, 72, Color(motes.tint.lerp(Style.IVORY, 0.5), (0.75 - i * 0.14) * sqrt(left)), 3.4 - i * 0.5, true)
+	if gilt > 0.0 and at != Vector2.ZERO:
+		paint_golden()
 	if glow <= 0.0:
 		return
-	var reach := pool.reach()
+	var hue := Style.IVORY.lerp(Style.GOLD, gilt)
+	var reach := reach()
 	var wide := reach * (0.9 + 0.1 * sin(held_for * 5.0))
-	draw_texture_rect(Textures.glow, Rect2(at.x - wide, at.y - wide, wide * 2.0, wide * 2.0), false, Color(Style.IVORY, 0.26 * glow))
-	draw_texture_rect(Textures.glow, Rect2(at.x - 24.0, at.y - 24.0, 48.0, 48.0), false, Color(Style.IVORY, 0.55 * glow))
+	draw_texture_rect(Textures.glow, Rect2(at.x - wide, at.y - wide, wide * 2.0, wide * 2.0), false, Color(hue, (0.26 + 0.12 * gilt) * glow))
+	draw_texture_rect(Textures.glow, Rect2(at.x - 24.0, at.y - 24.0, 48.0, 48.0), false, Color(hue, 0.55 * glow))
 	for i in 5:
 		var turn := held_for * 0.8 + TAU * i / 5.0
-		draw_arc(at, reach * lerpf(0.6, 1.0, glow), turn, turn + 0.75, 12, Color(Style.IVORY, 0.34 * glow), 1.6, true)
+		draw_arc(at, reach * lerpf(0.6, 1.0, glow), turn, turn + 0.75, 24, Color(hue, (0.34 + 0.2 * gilt) * glow), 1.6 + gilt, true)
+
+
+## The golden lantern. Held: motes turn gold on their way in, and a ring counts them up to a golden catch.
+## At rest: a spark circles the pointer for every golden catch, fainter when it lies still.
+func paint_golden() -> void:
+	if not holding:
+		var there := gilt * lerpf(1.0, 0.45, smoothstep(2.0, 4.0, still))
+		draw_texture_rect(Textures.glow, Rect2(at.x - 60.0, at.y - 60.0, 120.0, 120.0), false, Color(1.0, 0.70, 0.25, there * (0.34 + 0.08 * sin(time * 3.0))))
+		for i in pool.charges:
+			for n in 9:
+				var spot := at + Vector2.from_angle(time * 2.6 + TAU * i / pool.charges - n * 0.13) * 30.0
+				var small := 19.0 - 1.7 * n
+				draw_texture_rect(Textures.glow, Rect2(spot.x - small, spot.y - small, small * 2.0, small * 2.0), false, Color(1.0, 0.78, 0.34, there * (1.0 - 0.11 * n)))
+			draw_circle(at + Vector2.from_angle(time * 2.6 + TAU * i / pool.charges) * 30.0, 3.2, Color(1.0, 0.95, 0.75, there), true, -1.0, true)
+		return
+	var far := maxf(pull(), 1.0)
+	for i in motes.places.size():
+		var spot := motes.places[i]
+		var near := smoothstep(far, far * 0.75, spot.distance_to(at)) * gilt * motes.ages[i]
+		if near <= 0.0:
+			continue
+		draw_line(spot, spot - motes.speeds[i] * 0.13, Color(1.0, 0.72, 0.28, 0.55 * near), 3.0, true)
+		draw_texture_rect(Textures.glow, Rect2(spot.x - 30.0, spot.y - 30.0, 60.0, 60.0), false, Color(1.0, 0.62, 0.16, 0.85 * near))
+		draw_texture_rect(Textures.glow, Rect2(spot.x - 9.0, spot.y - 9.0, 18.0, 18.0), false, Color(1.0, 0.94, 0.70, near))
+	var full := clampf(float(holds()) / Balance.GOLDEN_CHAIN, 0.0, 1.0)
+	var beat := 0.75 + 0.25 * sin(time * 9.0) if ripe else 0.55
+	# the more it holds, the more it glows
+	var crowd := clampf(holds() / 24.0, 0.0, 1.0)
+	var wide := 120.0 + 170.0 * crowd + 10.0 * sin(time * 9.0)
+	draw_texture_rect(Textures.glow, Rect2(at.x - wide, at.y - wide, wide * 2.0, wide * 2.0), false, Color(1.0, 0.62, 0.20, (0.25 + 0.55 * crowd) * gilt))
+	draw_arc(at, 84.0, 0.0, TAU, 64, Color(Style.GOLD, 0.16 * gilt), 5.0, true)
+	draw_arc(at, 84.0, -PI * 0.5, -PI * 0.5 + TAU * full, 64, Color(Style.GOLD, beat * gilt), 5.0, true)

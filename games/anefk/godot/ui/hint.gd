@@ -34,8 +34,14 @@ func wanted() -> String:
 		if pool.light >= pool.price(0):
 			return "Enough light: hatch your first Glim on the shelf below"
 		return "Again! The more you catch in one go, the more each is worth"
-	if pool.moondrops == 0 and world.drops.all:
-		return "A moondrop washed in: touch it"
+	if world.gold.active():
+		return ["Hold to draw the golden beads in, let go to catch them",
+			"Hold, and keep the goldfin inside your light",
+			"Hold, and draw through all the stars"][world.where] if pool.golds[world.where] <= 2 else ""
+	if pool.charges and pool.goldens == 0:
+		return "Your lantern is golden: hold, gather a crowd of motes, let go"
+	if pool.golds[world.where] == 0 and world.drops.all:
+		return ["Golden light on the water: touch it", "A golden fish circles in the kelp: touch it", "A golden star hangs in the dark: touch it"][world.where]
 	if fresh >= 0:
 		return ["Motes drift into the eddy: catch them all in its middle",
 			"The shoal gathers motes for you, even while you are away",

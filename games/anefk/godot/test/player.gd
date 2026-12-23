@@ -3,14 +3,29 @@ extends RefCounted
 ## and writes down when each milestone came. One looks in now and then, the other never leaves.
 ## run_tides() goes on through several tides with one build of the reef, and keeps a row for each.
 
+## What the hand does: nothing after the first creatures, only golden light and the golden catch it brings
+## (not very well), or catching without a break as well.
+enum Hands {NEVER, NOW_AND_THEN, ALWAYS}
+
 const STEP := 1.0
 ## saves up for an upgrade or wonder that costs less than these seconds of light
 const PATIENCE := 240.0
+## the same for what only helps the hand, for a player who is careful with it
+const LESS_PATIENCE := 60.0
 
 var pool := Pool.new()
 var rng := RandomNumberGenerator.new()
 var time := 0.0
 var always := false
+var hands := Hands.ALWAYS
+var careful := false
+## the share of its pieces this player catches
+var skill := 0.8
+## seconds this one is still busy with golden light
+var busy := 0.0
+## what came in while one, two and three places were open: by hand and by itself
+var hand_at: Array[float] = [0.0, 0.0, 0.0]
+var alone_at: Array[float] = [0.0, 0.0, 0.0]
 ## [time, what], in the order they came
 var milestones: Array[Array] = []
 var opened: Array[float] = [0.0, -1.0, -1.0]
@@ -32,8 +47,11 @@ var build: Array[String] = []
 var tides: Array[Dictionary] = []
 
 
-func _init(stays: bool) -> void:
+func _init(stays: bool, use := Hands.ALWAYS) -> void:
 	always = stays
+	hands = use
+	if use == Hands.NOW_AND_THEN:
+		skill = 0.66
 	rng.seed = 7
 
 
@@ -127,6 +145,7 @@ func longest_gap(from: float, to: float) -> Array:
 ## Catches in the place where it pays most: the whirl makes chains longer, the plankton comes on top.
 func play_hand(rate: float) -> void:
 	alone += rate * STEP
+	alone_at[stage()] += rate * STEP
 	if time - began < 6.0:
 		return
 	var chain := 5 + 2 * pool.hand[0] + 2 * pool.wonders[0]
@@ -136,24 +155,51 @@ func play_hand(rate: float) -> void:
 		each += 0.5 / Balance.SPARK_EVERY
 	if pool.has("undertow"):
 		chain = mini(roundi(chain * 1.9), 26)
+	if hands != Hands.ALWAYS and pool.levels[0] >= 3:
+		each = 0.0
 	waiting += STEP * each
+	if hands != Hands.NEVER:
+		play_gold(chain)
 	while waiting >= chain:
 		waiting -= chain
 		take(chain)
+	if hands != Hands.ALWAYS:
+		return
 	if pool.buoy >= 24.0:
 		take(pool.take_buoy(), Balance.BUOY_WORTH)
-	if pool.drops > 0:
-		by_hand += pool.take_drop()
 	if pool.guest_due():
 		for lamp in 9:
-			by_hand += pool.take_lamp()
+			gain(pool.take_lamp())
 		pool.guest_left()
+
+
+## Golden light one after another, each with the golden catch it brings: a quarter of a minute.
+func play_gold(chain: int) -> void:
+	busy -= STEP
+	if busy > 0.0 or pool.drops <= 0:
+		return
+	busy = 15.0
+	gain(pool.take_drop())
+	gain(pool.take_gold(skill))
+	gain(pool.end_gold(0.0))
+	# most of what drifts in the place, the more the further the lantern reaches, and what it lures
+	var near := mini(8 + chain - 5, 24 if pool.has("undertow") or pool.wonders[2] else 18)
+	take(near + roundi(Balance.GOLDEN_MOTES * skill), pool.spend_golden())
+
+
+func stage() -> int:
+	return 2 if opened[2] >= 0.0 else (1 if opened[1] >= 0.0 else 0)
+
+
+func gain(worth: float) -> void:
+	by_hand += worth
+	hand_at[stage()] += worth
 
 
 func take(chain: int, ripe := 1.0) -> void:
 	var got := ripe * pool.mote_worth(chain) * chain * (1.0 + pool.echo_share())
 	pool.earn(got)
-	by_hand += got
+	gain(got)
 	pool.glow_on(chain)
 
 
@@ -191,12 +237,15 @@ func treat() -> bool:
 	var cheapest := INF
 	var which := -1
 	for i in 6:
+		# nobody pays for what they don't use: whirl and plankton are for those who catch all the time
+		if i != 4 and (hands == Hands.NEVER or hands == Hands.NOW_AND_THEN and i > 2):
+			continue
 		var known := pool.hand_known(i) if i < 3 else pool.wonder_known(i - 3)
 		var price := pool.hand_price(i) if i < 3 else pool.wonder_price(i - 3)
 		if known and price < cheapest:
 			cheapest = price
 			which = i
-	if which < 0 or cheapest > maxf(pool.income() * PATIENCE, pool.light):
+	if which < 0 or cheapest > pool.income() * (LESS_PATIENCE if careful and which != 4 else PATIENCE) and cheapest > pool.light:
 		return false
 	if which < 3 and pool.buy_hand(which):
 		reach_milestone("%s %d" % [Balance.HAND[which].name, pool.hand[which]])
