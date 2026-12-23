@@ -48,6 +48,8 @@ history.md and one short rule here.
   Rebuild it after a map change.
 - Stretched charts keep their text and markers in HTML over the SVG. SVG text
   shrinks to nothing on a phone.
+- A list longer than a screen shows its strongest part and a button for the
+  rest (`button[data-more]` with `.clip12`, the line-up's `.cw-allmugs`).
 
 ## CSS
 
@@ -64,6 +66,11 @@ history.md and one short rule here.
   numbers there a rule with three classes, and check both teams.
 
 ## Data
+
+- The snapshot is the first download: put in it only what a page reads, and
+  keep numbers to 5 decimals (compile.mjs). Measure its size before adding to it.
+- A new module reached from deadlock.js goes in index.html's modulepreload
+  list (smoke checks it).
 
 - Check each field against `.claude-auto/knowledge/match-data.md` before
   trusting it. Guessed shapes have been wrong.

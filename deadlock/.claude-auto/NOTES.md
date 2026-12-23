@@ -68,7 +68,7 @@ of the hour on the top open item of the roadmap, then small fixes.
    the opening view keeps the top sheets whole. Next: (e) sub-pages as
    their own small sheets beside the page (a hero's matchups pinned next to
    the hero page), only if it reads better than tabs, so try it on one page
-   first; or roadmap 4, which no run has done since the wall.
+   first; roadmap 4 is mostly done.
 1. **Make the match review the headline.** Most mistake rules were retired as
    "just measures the losing team" (lessons.md). What's left is thin. Build
    the next generation from position data: rotations and objective presence
@@ -99,15 +99,17 @@ of the hour on the top open item of the roadmap, then small fixes.
    (`knowledge/sources.md`). Leads waiting: Deathy pwr2WGHEKMA, YwWdz1h97xc,
    YHc-NMmPjHg, 5O2xp1Rc9cU, tsq0e24Cfi0; Paz 2nnVJR_gCqM; Skill Capped
    ZX2YFNL06s0; Lomein saOEq3zRRMk.
-4. **Whole-site pass.** Walk every page at 390 and 1440 as a new visitor:
-   does each page answer one question well, is anything duplicated, is the
-   first load fast enough. Fix the layout, not single cards. Dec 22 22:47
-   UTC, 390 px done for tables: the match scoreboard is a card per player
-   under 560 px (the score had sat past the edge), and every other wide
-   table pins its name column while the numbers scroll. Left: the 1440 pass
-   for duplicated cards (hero page left and right columns), the first load,
-   and the home column on phones (4,500 px tall; the line-up alone is 13
-   rows: try fewer mugs with a "whole line-up" sheet).
+4. **Whole-site pass.** Mostly done (Dec 22 22:47 and 23:46 UTC runs).
+   390 px: scoreboard as player cards, name columns pinned; the home column
+   on phones 4,200 to 3,360 px (line-up best and worst four with an "All N
+   heroes" button, meta tiles one line each). 1440: the hero page's items
+   table shows 12 rows with a button. First load: snapshot fetched early from
+   index.html, modules preloaded, numbers to 5 decimals, e6 / DLNS build paths
+   dropped (real snapshot 265 to 175 KB gzipped; slow 3G 3.2 to 2.5 s). Left:
+   the hero page's left column is still about twice the right (the builds card
+   is most of it); the rest of the snapshot is `general` (405 KB raw, counters,
+   item times, hero items) and the pro build paths (350 KB). Look at a real
+   phone home once the new snapshot is live (fake data has 30 long names).
 5. **Noir leftovers: done** (Dec 22 17:05 UTC check). The `rotate(45deg)`
    left in `deadlock.css` are data markers (mistake gauge, timeline and build
    gems, builds gauge), kept on purpose; the Deco heading and turning-point
@@ -134,6 +136,17 @@ with typical-player metrics when that endpoint stops giving 504; Away
 
 Each entry: what the big piece was, what small fixes, what blocked, next.
 Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
+
+- **Dec 22 23:46 UTC.** Big piece: roadmap 4's second half. Phone home
+  column (line-up best and worst four plus a button, meta tiles as lines),
+  hero page items table to 12 rows with a shared `button[data-more]` /
+  `.clip12`, and the first load measured on a throttled line (temporary
+  script, not kept): the snapshot now starts from an inline fetch in
+  index.html, every module is modulepreloaded, both sources fetch in
+  parallel (the live site's ./data/ 404 cost a round trip), compile writes
+  5 decimals and only the pro cohort keeps build paths. smoke and
+  browser.mjs check each. Next: roadmap 0 (e), or a real-data look at the
+  phone home; roadmap 1 only with a moment the player chose.
 
 - **Dec 22 22:47 UTC.** Big piece: roadmap 4 at 390 px. A sweep of every
   `.dl-scroll` at 390 (temporary print in browser.mjs) found tables wider
@@ -183,16 +196,3 @@ Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
   falling objective" tested on all three sets and dropped (winners do it
   more). Next: roadmap 1, a trade rule built in analysis.js; it has waited
   four runs while the wall moved on.
-
-- **Dec 22 18:47 UTC.** Big piece: roadmap 0 (c) and (d), live evidence on
-  the wall. Leaderboard note: live top five of the visitor's region. Open
-  cases: the last matches and players opened, strung to Players. The
-  line-up: every hero as a mugshot by win rate, held against 50%. String
-  labels ("same patch", "played in", "replay it", "since then", "back on",
-  "the usual suspects"), placed off every sheet in the browser. Small:
-  `navOf` now maps "hero/x" to "heroes" (and item, match, player), so a page
-  opened from a link inside a sheet grows out of it and the way back finds
-  that sheet. browser.mjs saves the whole wall (`home-wall-1440.png`,
-  `home-wall-cases-1440.png`) and checks the ladder, labels and Open cases.
-  Then roadmap 2: deaths on the death map open the board at that moment.
-  Next: roadmap 0 (e) on one page, or roadmap 1.

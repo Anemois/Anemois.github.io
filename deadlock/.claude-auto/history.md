@@ -232,3 +232,15 @@ Found on the whole-site pass at 390 px: the match scoreboard's nine columns scro
 the number a visitor opens the match for, sat past the right edge with only its first digit showing. Under 560 px
 it is now a card per player (stats with their own labels). The other wide tables (heroes, items, pro matches, a
 player's games) still scroll, but their name column stays pinned, so a row can be read at any scroll position.
+
+## Long pages and the first load (Dec 23, 23:46 UTC run)
+
+Whole-site pass, second half. The home's phone column was about 4,200 px (fake data), most of it the line-up and
+the meta tiles two by two: phones now show the best and worst four heroes with a button for every hero, and the
+meta tiles one line each. The hero page's left column ran about 2,900 px past the right one at 1440, mostly a
+30-row items table: it shows the 12 most bought, with a shared `button[data-more]` / `.clip12` pattern for the rest.
+First load, measured on a throttled line with the real Dec 22 snapshot: the snapshot fetch waited for every module,
+the live site fetched `./data/snapshot.json` (a 404) after it in sequence, rates were 16-digit floats, and the e6 and
+DLNS cohorts carried build paths no page reads (about 40% of the file). Fixed all four; 1.68 MB / 265 KB gzipped to
+0.92 MB / 175 KB, home first load 3.2 s to 2.5 s on slow 3G and 0.91 s to 0.70 s on 4G.
+
