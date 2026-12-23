@@ -1303,24 +1303,24 @@ h4 .help {
 
 /* ------------------------------------------------------------ tiers */
 
-/* a tier as a Deco plaque: the letter in the serif and the tier's colour, on ink, inside a double
-   rule (an outer line in that colour, a thin inner one fainter), lit from the top. Each tier keeps its
-   own colour so the scale still reads at a glance. */
+/* a tier as a case-file grade stamp: the letter typed in the tier's colour inside one inked frame, on a
+   faint wash of that colour. Each tier keeps its own colour so the scale still reads at a glance. */
 .tier {
 
     --tc:#868c95;
     display:inline-block;
     min-width:30px;
     padding:1px 7px 2px;
-    font-family:var(--serif);
+    font-family:var(--mono);
     font-size:16px;
     font-weight:700;
     line-height:1.2;
+    letter-spacing:0.02em;
     text-align:center;
     color:var(--tc);
-    background:linear-gradient(180deg, color-mix(in srgb, var(--tc) 24%, #0a0b0c), #0a0b0c 75%);
-    border:1px solid var(--tc);
-    box-shadow:inset 0 0 0 2px #0a0b0c, inset 0 0 0 3px color-mix(in srgb, var(--tc) 40%, transparent);
+    background:color-mix(in srgb, var(--tc) 10%, #0a0b0c);
+    border:2px solid color-mix(in srgb, var(--tc) 85%, transparent);
+    border-radius:2px;
 
 }
 
@@ -1398,12 +1398,16 @@ h1 .tier {
 }
 
 
+/* the row's grade, stamped on a little askew, with the ink worn thin along one edge */
 .tier-row > .tier {
 
     display:flex;
     align-items:center;
     justify-content:center;
     font-size:26px;
+    transform:rotate(-4deg);
+    border-width:3px;
+    box-shadow:inset 0 -6px 0 -4px color-mix(in srgb, var(--tc) 30%, transparent);
 
 }
 
@@ -1626,6 +1630,39 @@ h1 .tier {
     border-top:2px solid var(--accent);
     border-left:2px solid var(--accent);
     pointer-events:none;
+
+}
+
+
+/* a long table cut to its first twelve rows until its button (.dl-more) opens the rest */
+.dl-card.clip12:not(.all) .dl-tbl tbody tr:nth-child(n+13) {
+
+    display:none;
+
+}
+
+
+.dl-more {
+
+    display:block;
+    width:100%;
+    margin-top:10px;
+    padding:8px 10px;
+    background:transparent;
+    border:1px dashed var(--line);
+    color:var(--text);
+    font:13px/1.2 var(--mono);
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    cursor:pointer;
+
+}
+
+
+.dl-more:hover,
+.dl-more:focus-visible {
+
+    border-color:rgba(var(--stamp-rgb), 0.8);
 
 }
 
@@ -2042,7 +2079,8 @@ h4.sub {
 .srow {
 
     display:grid;
-    grid-template-columns:150px repeat(var(--n), 26px);
+    /* the grid shrinks to fit a side column or a phone before it scrolls */
+    grid-template-columns:minmax(88px, 150px) repeat(var(--n), minmax(15px, 26px));
     gap:3px;
     align-items:center;
 
@@ -2061,8 +2099,17 @@ h4.sub {
 }
 
 
+.sname > span {
+
+    overflow:hidden;
+    text-overflow:ellipsis;
+
+}
+
+
 .sname img {
 
+    flex:none;
     width:22px;
     height:22px;
     border-radius:50%;
@@ -2753,18 +2800,18 @@ b.t1 {
 }
 
 
-/* the even split: a brass diamond across the bar */
+/* the even split: a needle through the bar, standing out above and below it */
 .mh-bar::after {
 
     content:"";
     position:absolute;
     left:50%;
     top:50%;
-    width:8px;
-    height:8px;
-    transform:translate(-50%, -50%) rotate(45deg);
-    background:var(--panel);
-    border:1px solid var(--accent2);
+    width:2px;
+    height:calc(100% + 10px);
+    transform:translate(-50%, -50%);
+    background:var(--text);
+    box-shadow:0 0 0 1px #050506;
 
 }
 
@@ -3580,7 +3627,9 @@ img.art {
 }
 
 
-@media (max-width:520px) {
+/* below the folder (861 px) a row too long for the sheet scrolls sideways instead of wrapping: the hero
+   page's five rank names and the player page's seven tabs pass 560 px */
+@media (max-width:860px) {
 
     .dl-tabs.ptabs {
 
@@ -3594,6 +3643,16 @@ img.art {
     .dl-tabs.ptabs a {
 
         flex:none;
+
+    }
+
+}
+
+
+@media (max-width:520px) {
+
+    .dl-tabs.ptabs a {
+
         font-size:13px;
         padding:9px 7px;
 
@@ -7324,8 +7383,8 @@ ol.repeat p {
 }
 
 
-/* the lobby's median farming share: a brass needle through the frame with a small diamond on top. Its
-   left is a share of the inner strip, so it sits inside the 2px padding like the segments */
+/* the lobby's median farming share: a needle through the frame with a round pin head. Its left is a
+   share of the inner strip, so it sits inside the 2px padding like the segments */
 .tu-mid {
 
     position:absolute;
@@ -7349,12 +7408,12 @@ ol.repeat p {
 
     content:"";
     position:absolute;
-    top:-3px;
+    top:-4px;
     left:-2px;
     width:6px;
     height:6px;
+    border-radius:50%;
     background:var(--accent);
-    transform:rotate(45deg);
 
 }
 
@@ -7605,6 +7664,23 @@ ol.repeat p {
 }
 
 
+a.kb-top {
+
+    color:inherit;
+    text-decoration:none;
+
+}
+
+
+a.kb-top:hover b,
+a.kb-top:focus-visible b {
+
+    text-decoration:underline;
+    text-decoration-color:var(--stamp);
+
+}
+
+
 .kb-top img {
 
     flex:none;
@@ -7729,6 +7805,9 @@ svg.dmap .bg {
 svg.dmap .g1 {
 
     fill:#212427;
+    stroke:rgba(201, 204, 209, 0.32);
+    stroke-width:1.6;
+    stroke-linejoin:round;
 
 }
 
@@ -7791,6 +7870,15 @@ svg.dmap .dd {
     stroke:#090a0b;
     stroke-width:2.5;
     fill-opacity:0.85;
+
+}
+
+
+svg.dmap a:hover .dd,
+svg.dmap a:focus-visible .dd {
+
+    stroke:var(--stamp);
+    stroke-width:4;
 
 }
 
@@ -9149,7 +9237,7 @@ svg.dmap text.dt {
 }
 
 
-/* the side that reached tier 3 first: a brass diamond by its hero's time */
+/* the side that reached tier 3 first: a stamp-red mark by its hero's time */
 .ln-tab .ln-big b {
 
     font-weight:normal;
@@ -9164,8 +9252,7 @@ svg.dmap text.dt {
     width:6px;
     height:6px;
     margin:0 6px 2px 0;
-    background:var(--accent);
-    transform:rotate(45deg);
+    background:var(--stamp);
 
 }
 
@@ -9264,7 +9351,7 @@ svg.dmap text.dt {
 }
 
 
-/* accolades under the build order: one chip each, tier as brass diamonds */
+/* accolades under the build order: one chip each, the tier as tally strokes */
 .pd .awh {
 
     margin-top:14px;
@@ -9325,16 +9412,15 @@ svg.dmap text.dt {
 
 .awards .pips i {
 
-    width:5px;
-    height:5px;
+    width:2px;
+    height:10px;
     background:var(--accent);
-    transform:rotate(45deg);
 
 }
 
 
-/* the turning point as a Deco marquee: an outlined brass plaque flanked by diamonds, the headline in
-   the serif with the team in italic, and the stretch's numbers over a hairline */
+/* the turning point: a tag over the headline, the stretch's numbers over a hairline (stamped in the
+   noir block at the end) */
 .decided .turn-head {
 
     position:relative;
@@ -10509,11 +10595,14 @@ svg.sb-map {
 .sb[data-tool="erase"] svg.sb-map { cursor:cell; }
 
 
-svg.sb-map .bg { fill:#0c0d0f; }
-svg.sb-map .g1 { fill:#1a1c1f; }
-svg.sb-map .g2 { fill:#24272b; }
-svg.sb-map .g3 { fill:#30343a; }
-svg.sb-map .g4 { fill:#41464d; }
+/* the map as a surveyor's sheet: a faint grid, the walked ground in four soft shades with a silver ink
+   edge, the busiest routes palest */
+svg.sb-map .bg { fill:#0b0c0e; }
+svg.sb-map .sb-grid { stroke:rgba(201, 204, 209, 0.06); stroke-width:1; fill:none; }
+svg.sb-map .g1 { fill:#141619; stroke:rgba(201, 204, 209, 0.38); stroke-width:1.6; stroke-linejoin:round; }
+svg.sb-map .g2 { fill:#1e2125; stroke:rgba(201, 204, 209, 0.1); stroke-width:1; }
+svg.sb-map .g3 { fill:#2d3137; }
+svg.sb-map .g4 { fill:#4a5059; }
 
 
 svg.sb-map .sb-half {
@@ -10916,6 +11005,20 @@ svg.sb-map marker.ink-t1 path, svg.sb-map .sb-pin.ink-t1 .dot { fill:var(--t1); 
 }
 
 
+/* a time in the review, linked to the Board tab at that moment */
+.dl-card a.to-board {
+
+    color:var(--text);
+    text-decoration:none;
+    white-space:nowrap;
+    border-bottom:1px dashed var(--stamp);
+
+}
+
+
+.dl-card a.to-board:hover { border-bottom-style:solid; }
+
+
 /* the turning point's stretch, linked to the Board tab at that moment */
 .decided .turn-head a.to-board {
 
@@ -10938,5 +11041,1819 @@ svg.sb-map marker.ink-t1 path, svg.sb-map .sb-pin.ink-t1 .dot { fill:var(--t1); 
 .decided .turn-head a.to-board:hover {
 
     border-bottom-style:solid;
+
+}
+
+
+/* the board opened from a finding: its name with the way back, the moment, and the heroes it is about */
+.sb-case {
+
+    display:flex;
+    flex-wrap:wrap;
+    align-items:baseline;
+    gap:6px 14px;
+    max-width:760px;
+    margin:0 auto 10px;
+    padding:8px 12px;
+    border-left:3px solid var(--stamp);
+    background:rgba(var(--stamp-rgb), 0.07);
+    color:var(--dim);
+    font:13px/1.3 var(--mono);
+
+}
+
+
+.sb-case a {
+
+    color:var(--text);
+    text-decoration:none;
+    font:600 15px/1.2 var(--display);
+    letter-spacing:0.04em;
+    text-transform:uppercase;
+
+}
+
+
+.sb-case a i {
+
+    margin-right:6px;
+    color:var(--stamp);
+    font-style:normal;
+
+}
+
+
+.sb-case a:hover { color:var(--stamp); }
+.sb-case .who { display:flex; flex-wrap:wrap; gap:4px 10px; min-width:0; }
+.sb-case .who b { font-weight:700; overflow-wrap:anywhere; }
+.sb-case .who b.t0 { color:var(--t0); }
+.sb-case .who b.t1 { color:var(--t1); }
+
+
+/* a hero the finding is about: a stamp-red circle drawn round the token, like ink on a case photo */
+svg.sb-map .sb-tok .mark {
+
+    fill:none;
+    stroke:var(--stamp);
+    stroke-width:4;
+    stroke-dasharray:14 5;
+    pointer-events:none;
+
+}
+
+
+/* ------------------------------------------------------------ the case wall (home, casewall.js)
+   A dark board in the room's light: every tab a sheet pinned to it, joined by stamp-red string.
+   The world is moved by a transform (pan, zoom, pinch); sheets sit on it at --x, --y, --w, tilted
+   by --r. Under 760 px the wall is one column of the same sheets and nothing moves. */
+
+.cw-wall {
+
+    position:relative;
+    height:clamp(520px, calc(100vh - 120px), 980px);
+    overflow:hidden;
+    border:1px solid var(--line);
+    background:
+        radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.035) 0 1px, transparent 1.5px) 0 0 / 7px 7px,
+        radial-gradient(circle at 70% 60%, rgba(0, 0, 0, 0.5) 0 1px, transparent 1.5px) 0 0 / 5px 5px,
+        radial-gradient(1200px 800px at 50% 40%, #1b1815, #0b0a09 80%);
+    box-shadow:inset 0 0 90px rgba(0, 0, 0, 0.85);
+    cursor:grab;
+    touch-action:none;
+    user-select:none;
+    -webkit-user-select:none;
+
+}
+
+
+.cw-wall.grab {
+
+    cursor:grabbing;
+
+}
+
+
+.cw-wall:focus-visible {
+
+    outline:2px solid var(--stamp);
+    outline-offset:-2px;
+
+}
+
+
+.cw-world {
+
+    position:absolute;
+    left:0;
+    top:0;
+    width:calc(var(--W) * 1px);
+    height:calc(var(--H) * 1px);
+    transform-origin:0 0;
+    will-change:transform;
+
+}
+
+
+.cw-world.glide {
+
+    transition:transform 0.25s ease-out;
+
+}
+
+
+.cw-wall a,
+.cw-wall img {
+
+    -webkit-user-drag:none;
+
+}
+
+
+.cw-strings {
+
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    pointer-events:none;
+
+}
+
+
+.cw-strings path {
+
+    fill:none;
+    stroke:var(--stamp);
+    stroke-width:2.2;
+    stroke-linecap:round;
+    opacity:0.85;
+    filter:drop-shadow(2px 4px 2px rgba(0, 0, 0, 0.7));
+
+}
+
+
+/* a sheet: dark case paper with a hard shadow, slightly askew, a pin at the top */
+.cw-sheet {
+
+    position:absolute;
+    left:calc(var(--x) * 1px);
+    top:calc(var(--y) * 1px);
+    width:calc(var(--w) * 1px);
+    box-sizing:border-box;
+    padding:22px 18px 18px;
+    background:linear-gradient(180deg, #17181b, #101113);
+    border:1px solid #2c2f35;
+    box-shadow:8px 10px 0 rgba(0, 0, 0, 0.55), 0 18px 40px rgba(0, 0, 0, 0.5);
+    transform:rotate(var(--r));
+    cursor:pointer;
+    transition:box-shadow 0.2s, border-color 0.2s;
+
+}
+
+
+.cw-sheet:hover,
+.cw-sheet:focus-within {
+
+    border-color:rgba(var(--stamp-rgb), 0.7);
+    box-shadow:8px 10px 0 rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(var(--stamp-rgb), 0.35), 0 22px 50px rgba(0, 0, 0, 0.6);
+
+}
+
+
+.cw-sheet.cw-case {
+
+    cursor:default;
+
+}
+
+
+.cw-pin {
+
+    position:absolute;
+    top:-7px;
+    left:calc(50% - 9px);
+    width:18px;
+    height:18px;
+    border-radius:50%;
+    background:radial-gradient(circle at 35% 32%, #f28b80, var(--stamp) 45%, #5a1410 100%);
+    box-shadow:2px 4px 3px rgba(0, 0, 0, 0.7);
+    z-index:1;
+
+}
+
+
+.cw-sheet > header {
+
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:10px;
+    margin-bottom:12px;
+    padding-bottom:8px;
+    border-bottom:1px dashed var(--line);
+
+}
+
+
+.cw-sheet > header h3 {
+
+    margin:0;
+    font:700 15px/1.2 var(--mono);
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+
+}
+
+
+.cw-sheet > header h3 a {
+
+    color:var(--accent2);
+    text-decoration:none;
+
+}
+
+
+.cw-sheet > header h3 a:hover,
+.cw-sheet > header h3 a:focus-visible {
+
+    color:var(--stamp);
+
+}
+
+
+.cw-tag {
+
+    flex:none;
+    font:12px/1 var(--mono);
+    letter-spacing:0.08em;
+    color:var(--dim);
+    text-transform:uppercase;
+
+}
+
+
+/* the case file: the title and the facts, with a stamp */
+.cw-file {
+
+    position:relative;
+    padding:6px 4px 44px;
+
+}
+
+
+.cw-file .logo {
+
+    margin:6px 0 14px;
+    font-size:64px;
+    line-height:0.95;
+    letter-spacing:0.12em;
+    color:var(--accent);
+    text-shadow:0 3px 0 rgba(0, 0, 0, 0.6);
+
+}
+
+
+.cw-file .logo span {
+
+    display:block;
+    margin-top:10px;
+    font:700 14px/1 var(--mono);
+    letter-spacing:0.3em;
+    text-transform:uppercase;
+    color:var(--dim);
+
+}
+
+
+.cw-facts {
+
+    margin:0;
+    padding:12px 0 0;
+    list-style:none;
+    border-top:1px solid var(--line);
+    display:grid;
+    gap:6px;
+    font:14px/1.35 var(--mono);
+    color:var(--dim);
+
+}
+
+
+.cw-facts b {
+
+    color:var(--accent2);
+
+}
+
+
+.cw-stamp {
+
+    position:absolute;
+    right:2px;
+    bottom:0;
+    padding:4px 10px 3px;
+    border:3px solid var(--stamp);
+    color:var(--stamp);
+    font:700 18px/1 var(--mono);
+    letter-spacing:0.3em;
+    text-transform:uppercase;
+    transform:rotate(8deg);
+    opacity:0.85;
+
+}
+
+
+.cw-sheet .dl-search {
+
+    display:flex;
+    gap:8px;
+
+}
+
+
+.cw-sheet .dl-search input {
+
+    flex:1;
+    min-width:0;
+
+}
+
+
+.cw-sheet .tiles {
+
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+
+}
+
+
+.cw-sheet .tile {
+
+    min-height:130px;
+
+}
+
+
+.cw-sheet .tile-item {
+
+    min-height:120px;
+
+}
+
+
+.cw-sheet .feed .mrow {
+
+    margin:0;
+
+}
+
+
+.cw-mapl {
+
+    display:block;
+
+}
+
+
+svg.cw-map {
+
+    display:block;
+    width:100%;
+    height:auto;
+
+}
+
+
+svg.cw-map .g1 { fill:#141619; stroke:rgba(201, 204, 209, 0.38); stroke-width:1.2; stroke-linejoin:round; }
+svg.cw-map .g2 { fill:#1e2125; }
+svg.cw-map .g3 { fill:#2d3137; }
+svg.cw-map .g4 { fill:#4a5059; }
+svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dasharray:6 3; }
+
+
+/* a note in pencil on light paper, for the small sheets */
+.cw-sheet.paper {
+
+    background:linear-gradient(180deg, #d9d4c8, #c9c3b4);
+    border-color:#b3ac9c;
+    color:#1b1a18;
+
+}
+
+
+.cw-sheet.paper > header {
+
+    border-bottom-color:rgba(0, 0, 0, 0.25);
+
+}
+
+
+.cw-sheet.paper > header h3 a {
+
+    color:#1b1a18;
+
+}
+
+
+.cw-note {
+
+    margin:0;
+    font:15px/1.35 var(--mono);
+    color:#3a3833;
+
+}
+
+
+.cw-note b {
+
+    display:block;
+    font:700 26px/1.1 var(--serif);
+    color:#111;
+
+}
+
+
+/* a pencilled word on a scrap of paper taped over a string: what joins the two sheets */
+.cw-label {
+
+    position:absolute;
+    left:calc(var(--x) * 1px);
+    top:calc(var(--y) * 1px);
+    transform:translate(-50%, -50%) rotate(var(--r));
+    padding:3px 9px 2px;
+    background:#d6d0c2;
+    color:#2a2825;
+    font:19px/1.2 "Segoe Print", "Bradley Hand", "Marker Felt", "Chalkboard SE", "Comic Neue", cursive;
+    white-space:nowrap;
+    box-shadow:2px 3px 0 rgba(0, 0, 0, 0.55);
+    pointer-events:none;
+
+}
+
+
+.cw-label::before {
+
+    content:"";
+    position:absolute;
+    left:calc(50% - 14px);
+    top:-6px;
+    width:28px;
+    height:10px;
+    background:rgba(214, 208, 194, 0.55);
+    transform:rotate(-4deg);
+
+}
+
+
+/* the live top of the ladder, pencilled on the Leaderboard note */
+.cw-ladder,
+.cw-cases {
+
+    margin:0;
+    padding:0;
+    list-style:none;
+    display:grid;
+    gap:4px;
+    font:14px/1.3 var(--mono);
+    color:#2a2825;
+
+}
+
+
+.cw-ladder li {
+
+    display:grid;
+    grid-template-columns:28px minmax(0, 1fr) auto;
+    align-items:center;
+    gap:8px;
+    padding-bottom:3px;
+    border-bottom:1px solid rgba(0, 0, 0, 0.14);
+
+}
+
+
+.cw-ladder .rk {
+
+    font:700 15px/1 var(--serif);
+    color:#111;
+
+}
+
+
+.cw-ladder a,
+.cw-ladder .nm {
+
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    color:#1b1a18;
+
+}
+
+
+.cw-ladder .hico img {
+
+    width:24px;
+    height:24px;
+
+}
+
+
+.cw-cases li {
+
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) auto;
+    align-items:baseline;
+    gap:8px;
+
+}
+
+
+.cw-cases a {
+
+    min-width:0;
+    color:#1b1a18;
+    overflow-wrap:anywhere;
+
+}
+
+
+.cw-cases a span {
+
+    margin-right:8px;
+    padding:1px 5px 0;
+    border:1.5px solid var(--stamp);
+    color:var(--stamp);
+    font:700 11px/1.2 var(--mono);
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+
+}
+
+
+.cw-cases small {
+
+    color:#5a564e;
+    font-size:12px;
+
+}
+
+
+/* the line-up: every hero as a mugshot against a height chart, a plate with place and win rate */
+.cw-mugs {
+
+    margin:0;
+    padding:10px 6px 0;
+    list-style:none;
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(84px, 1fr));
+    gap:14px 10px;
+    background:repeating-linear-gradient(180deg, transparent 0 21px, rgba(201, 204, 209, 0.09) 21px 22px);
+
+}
+
+
+.cw-mugs a {
+
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:4px;
+    color:var(--accent2);
+    text-decoration:none;
+
+}
+
+
+.cw-mugs .mug {
+
+    width:100%;
+    aspect-ratio:1;
+    background:#0b0c0d;
+    border:1px solid #2c2f35;
+    overflow:hidden;
+
+}
+
+
+.cw-mugs .mug img {
+
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    object-position:50% 15%;
+    filter:grayscale(0.85) contrast(1.1);
+    transition:filter 0.2s;
+
+}
+
+
+.cw-mugs a:hover .mug img,
+.cw-mugs a:focus-visible .mug img {
+
+    filter:none;
+
+}
+
+
+.cw-mugs b {
+
+    max-width:100%;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    font:700 12px/1.2 var(--mono);
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+
+}
+
+
+.cw-mugs .plate {
+
+    display:flex;
+    gap:6px;
+    align-items:baseline;
+    padding:2px 6px 1px;
+    background:#0b0c0d;
+    border:1px solid #3a3d44;
+    font:13px/1.2 var(--mono);
+
+}
+
+
+.cw-mugs .plate small {
+
+    color:var(--dim);
+    font-size:11px;
+
+}
+
+
+/* the line-up's "every hero" button lives only in the phone column */
+.cw-allmugs {
+
+    display:none;
+
+}
+
+
+/* a hero's file, pinned over the wall from the line-up, with string down to its mugshot */
+.cw-file-string {
+
+    z-index:2;
+
+}
+
+
+.cw-sheet.cw-dossier {
+
+    z-index:3;
+    padding-top:20px;
+    animation:cw-pinned 0.25s ease-out;
+
+}
+
+
+@keyframes cw-pinned {
+
+    from { opacity:0; transform:rotate(var(--r)) translateY(12px); }
+
+}
+
+
+.cw-dossier > header {
+
+    padding-right:28px;
+
+}
+
+
+.cw-tack {
+
+    top:auto;
+    bottom:-8px;
+
+}
+
+
+/* a file hung beside its sheet takes the string at its side, level with the link */
+.cw-side .cw-tack {
+
+    top:51px;
+    bottom:auto;
+    left:auto;
+    right:-9px;
+
+}
+
+
+.cw-side.cw-side-r .cw-tack {
+
+    right:auto;
+    left:-9px;
+
+}
+
+
+.cw-x {
+
+    position:absolute;
+    top:8px;
+    right:8px;
+    width:28px;
+    height:28px;
+    padding:0;
+    background:none;
+    border:1px solid var(--line);
+    color:var(--dim);
+    font:18px/1 var(--mono);
+    cursor:pointer;
+
+}
+
+
+.cw-x:hover,
+.cw-x:focus-visible {
+
+    color:var(--accent2);
+    border-color:rgba(var(--stamp-rgb), 0.7);
+
+}
+
+
+.cw-dossier-id {
+
+    display:grid;
+    grid-template-columns:84px 1fr;
+    gap:12px;
+    align-items:start;
+
+}
+
+
+.cw-dossier-id .mug {
+
+    aspect-ratio:1;
+    background:#0b0c0d;
+    border:1px solid #2c2f35;
+    overflow:hidden;
+
+}
+
+
+.cw-dossier-id .mug img {
+
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    object-position:50% 15%;
+
+}
+
+
+.cw-dossier .cw-facts {
+
+    padding-top:0;
+    border-top:0;
+    font-size:13px;
+
+}
+
+
+.cw-dossier .cw-facts b.up {
+
+    color:var(--up);
+
+}
+
+
+.cw-dossier .cw-facts b.down {
+
+    color:var(--down);
+
+}
+
+
+.cw-dossier-mu {
+
+    display:grid;
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+    gap:10px 16px;
+    margin-top:14px;
+    padding-top:10px;
+    border-top:1px dashed var(--line);
+
+}
+
+
+/* the best partner gets the whole row under the two matchup columns */
+.cw-dossier-mu > .partner {
+
+    grid-column:1 / -1;
+
+}
+
+
+.cw-dossier-mu h4 {
+
+    margin:0 0 6px;
+    font:11px/1.2 var(--mono);
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--dim);
+
+}
+
+
+.cw-dossier-mu ol {
+
+    margin:0;
+    padding:0;
+    list-style:none;
+    display:grid;
+    gap:6px;
+
+}
+
+
+.cw-dossier-mu li {
+
+    min-width:0;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:6px;
+    font:12px/1.2 var(--mono);
+
+}
+
+
+.cw-dossier-mu li > span {
+
+    flex:none;
+
+}
+
+
+.cw-dossier-mu li a {
+
+    display:flex;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+    color:var(--accent2);
+    text-decoration:none;
+
+}
+
+
+.cw-dossier-mu li a:hover span:last-child,
+.cw-dossier-mu li a:focus-visible span:last-child {
+
+    text-decoration:underline;
+
+}
+
+
+.cw-dossier-mu li a span:last-child {
+
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+
+}
+
+
+.cw-dossier-mu .ico {
+
+    flex:none;
+    width:24px;
+    height:24px;
+
+}
+
+
+.cw-dossier-mu .ico img {
+
+    width:100%;
+    height:100%;
+    object-fit:cover;
+
+}
+
+
+.cw-dossier-note {
+
+    margin:10px 0 0;
+    font:12px/1.35 var(--mono);
+    color:var(--dim);
+
+}
+
+
+.cw-dossier-more {
+
+    display:block;
+    margin-top:12px;
+    padding-top:10px;
+    border-top:1px solid var(--line);
+    font:13px/1.3 var(--mono);
+    color:var(--accent2);
+
+}
+
+
+.cw-dossier-more::after {
+
+    content:" →";
+
+}
+
+
+.cw-late.in {
+
+    animation:cw-ink 0.4s ease-out;
+
+}
+
+
+@keyframes cw-ink {
+
+    from { opacity:0; }
+
+}
+
+
+.cw-ctl {
+
+    position:absolute;
+    right:12px;
+    bottom:12px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    z-index:2;
+
+}
+
+
+.cw-ctl button {
+
+    width:36px;
+    height:36px;
+    background:rgba(14, 15, 17, 0.92);
+    border:1px solid var(--line);
+    color:var(--accent2);
+    font:700 18px/1 var(--mono);
+    cursor:pointer;
+
+}
+
+
+.cw-ctl button:hover,
+.cw-ctl button:focus-visible {
+
+    border-color:var(--stamp);
+    color:var(--stamp);
+
+}
+
+
+/* leaving through a sheet: the others and the string fall back while the view dives into it */
+.cw-wall.dive .cw-sheet,
+.cw-wall.dive .cw-label,
+.cw-wall.dive .cw-strings {
+
+    transition:opacity 0.3s;
+
+}
+
+
+.cw-wall.dive .cw-sheet:not(.chosen),
+.cw-wall.dive .cw-label,
+.cw-wall.dive .cw-strings {
+
+    opacity:0.2;
+
+}
+
+
+/* phones: the sheets in one column on the board, a string running down their left */
+@media (max-width:760px) {
+
+    .cw-wall {
+
+        height:auto;
+        overflow:visible;
+        cursor:auto;
+        touch-action:auto;
+        user-select:auto;
+        -webkit-user-select:auto;
+        padding:18px 12px 18px 26px;
+
+    }
+
+
+    .cw-world {
+
+        position:relative;
+        width:auto;
+        height:auto;
+        display:flex;
+        flex-direction:column;
+        gap:22px;
+        transform:none;
+        border-left:2px solid rgba(var(--stamp-rgb), 0.7);
+        padding-left:14px;
+
+    }
+
+
+    .cw-strings,
+    .cw-label,
+    .cw-ctl {
+
+        display:none;
+
+    }
+
+
+    .cw-sheet {
+
+        position:relative;
+        left:auto;
+        top:auto;
+        width:auto;
+        min-width:0;
+        transform:rotate(calc(var(--r) * 0.4));
+
+    }
+
+
+    .cw-pin {
+
+        left:-25px;
+        top:16px;
+
+    }
+
+
+    .cw-sheet > header {
+
+        flex-wrap:wrap;
+
+    }
+
+
+    .cw-mugs {
+
+        grid-template-columns:repeat(auto-fill, minmax(62px, 1fr));
+        gap:10px 6px;
+        padding:6px 0 0;
+
+    }
+
+
+    .cw-mugs b {
+
+        font-size:10px;
+
+    }
+
+
+    .cw-mugs .plate {
+
+        padding:1px 3px 0;
+        gap:3px;
+        font-size:11px;
+
+    }
+
+
+    .cw-mugs .plate small {
+
+        display:none;
+
+    }
+
+
+    /* the best and worst four stay; the middle of the line-up waits behind the button */
+    .cw-mugs:not(.all) li:nth-child(n+5):nth-last-child(n+5) {
+
+        display:none;
+
+    }
+
+
+    .cw-allmugs {
+
+        display:block;
+        width:100%;
+        margin-top:12px;
+        padding:9px 10px;
+        background:transparent;
+        border:1px dashed var(--line);
+        color:var(--text);
+        font:13px/1.2 var(--mono);
+        letter-spacing:0.08em;
+        text-transform:uppercase;
+        cursor:pointer;
+
+    }
+
+
+    .cw-allmugs:hover,
+    .cw-allmugs:focus-visible {
+
+        border-color:rgba(var(--stamp-rgb), 0.8);
+
+    }
+
+
+    .cw-file .logo {
+
+        font-size:clamp(30px, 10vw, 44px);
+
+    }
+
+
+    /* the meta's tiles become one line each: the label and name on the left, the number on the right */
+    .cw-sheet .tiles {
+
+        grid-template-columns:minmax(0, 1fr);
+        gap:8px;
+
+    }
+
+
+    .cw-sheet .tile,
+    .cw-sheet .tile-item {
+
+        display:grid;
+        grid-template-columns:minmax(0, 1fr) auto;
+        grid-template-areas:"lbl big" "nm big" "sub sub";
+        align-items:center;
+        column-gap:12px;
+        row-gap:1px;
+        min-height:0;
+        padding:10px 12px;
+
+    }
+
+
+    .cw-sheet .tile .lbl {
+
+        grid-area:lbl;
+
+    }
+
+
+    .cw-sheet .tile b {
+
+        grid-area:nm;
+        font-size:18px;
+        overflow-wrap:anywhere;
+
+    }
+
+
+    .cw-sheet .tile .big {
+
+        grid-area:big;
+        margin:0;
+        font-size:28px;
+        text-align:right;
+
+    }
+
+
+    .cw-sheet .tile small {
+
+        grid-area:sub;
+
+    }
+
+
+    /* the item's card moves to the left of its line, clear of the number */
+    .cw-sheet .tile-item {
+
+        padding-left:64px;
+
+    }
+
+
+    .cw-sheet .tiles .tile-item .big,
+    .cw-sheet .tiles .tile-item small {
+
+        padding-right:0;
+
+    }
+
+
+    .cw-sheet .tiles .tile-item img {
+
+        width:40px;
+        height:40px;
+        left:12px;
+        right:auto;
+        top:50%;
+        bottom:auto;
+        transform:translateY(-50%);
+
+    }
+
+}
+
+
+/* ------------------------------------------------------------ every other page on the wall (pageSheet)
+   The view becomes a patch of the same board, and the page one big sheet pinned to it, with string
+   running off its pin to the rest of the wall. Not tilted: a whole page askew reads badly. */
+
+.dl-view.on-wall {
+
+    --wall-pad:26px;
+    position:relative;
+    padding-top:var(--wall-pad);
+    background:
+        radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.035) 0 1px, transparent 1.5px) 0 0 / 7px 7px,
+        radial-gradient(circle at 70% 60%, rgba(0, 0, 0, 0.5) 0 1px, transparent 1.5px) 0 0 / 5px 5px,
+        radial-gradient(1200px 800px at 50% 30%, #1b1815, #0b0a09 80%);
+    box-shadow:inset 0 0 90px rgba(0, 0, 0, 0.85);
+
+}
+
+
+.cw-page-strings {
+
+    position:absolute;
+    left:0;
+    top:0;
+    width:100%;
+    height:calc(var(--wall-pad) + 4px);
+    overflow:visible;
+    pointer-events:none;
+    z-index:1;
+
+}
+
+
+.cw-page-strings path {
+
+    fill:none;
+    stroke:var(--stamp);
+    stroke-width:2.2;
+    stroke-linecap:round;
+    opacity:0.85;
+
+}
+
+
+.cw-page {
+
+    position:relative;
+    box-sizing:border-box;
+    min-height:70vh;
+    padding:30px 30px 40px;
+    background:linear-gradient(180deg, #141518, #0f1012 320px);
+    border:1px solid #2c2f35;
+    box-shadow:8px 10px 0 rgba(0, 0, 0, 0.55), 0 18px 40px rgba(0, 0, 0, 0.5);
+
+}
+
+
+.cw-page > .cw-pin {
+
+    top:-5px;
+    left:calc(50% - 9px);
+    z-index:2;
+
+}
+
+
+.cw-page.grow {
+
+    transition:transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.3s;
+
+}
+
+
+/* the pin back: a small typed label, the way back to the board */
+.dl-view .cw-back {
+
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    margin:-12px 0 14px -8px;
+    padding:5px 8px;
+    font:12px/1 var(--mono);
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--dim);
+    text-decoration:none;
+    border:1px dashed transparent;
+
+}
+
+
+.dl-view .cw-back span {
+
+    color:var(--stamp);
+    font-size:14px;
+
+}
+
+
+.dl-view .cw-back:hover,
+.dl-view .cw-back:focus-visible {
+
+    color:var(--accent2);
+    border-color:rgba(var(--stamp-rgb), 0.6);
+
+}
+
+
+/* back from a page: the wall pulls out of its sheet a little slower than a pan */
+.cw-world.back {
+
+    transition:transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+
+}
+
+
+@media (max-width:860px) {
+
+    .dl-view.on-wall {
+
+        --wall-pad:16px;
+        padding-left:8px;
+        padding-right:8px;
+
+    }
+
+
+    .cw-page {
+
+        padding:22px 12px 30px;
+
+    }
+
+}
+
+
+/* a page's side column on desktop: each card a note pinned beside the sheet, hanging a little past
+   its edge onto the wall, one red string running from tack to tack behind them */
+@media (min-width:1101px) {
+
+    .cw-page .dl-cols > aside {
+
+        position:relative;
+        padding-top:10px;
+
+    }
+
+
+    .cw-page .dl-cols > aside::before {
+
+        content:"";
+        position:absolute;
+        left:calc(50% - 1px);
+        top:0;
+        bottom:24px;
+        width:2px;
+        background:rgba(var(--stamp-rgb), 0.75);
+        box-shadow:1px 2px 2px rgba(0, 0, 0, 0.6);
+
+    }
+
+
+    .cw-page .dl-cols > aside > .dl-card {
+
+        position:relative;
+        margin-bottom:26px;
+        background:linear-gradient(180deg, #1a1b1f, #141518 220px);
+        border-color:#33363d;
+        box-shadow:7px 9px 0 rgba(0, 0, 0, 0.6), 0 10px 22px rgba(0, 0, 0, 0.45);
+        transform:rotate(0.4deg);
+
+    }
+
+
+    .cw-page .dl-cols > aside > .dl-card:nth-child(even) {
+
+        transform:rotate(-0.5deg);
+
+    }
+
+
+    .cw-page .dl-cols > aside > .dl-card::before {
+
+        content:"";
+        position:absolute;
+        top:-8px;
+        left:calc(50% - 8px);
+        width:16px;
+        height:16px;
+        border-radius:50%;
+        background:radial-gradient(circle at 35% 32%, #f28b80, var(--stamp) 45%, #5a1410 100%);
+        box-shadow:2px 4px 3px rgba(0, 0, 0, 0.7);
+
+    }
+
+}
+
+
+/* with room on the wall, the notes hang past the sheet's right edge */
+@media (min-width:1300px) {
+
+    .cw-page .dl-cols > aside {
+
+        margin-right:-42px;
+
+    }
+
+}
+
+
+/* a page with tabs on desktop (match, player): the tab row is a file folder's tabs, the closed ones
+   tucked a little lower behind, the open one joined to the folder that holds its cards. Only
+   transforms move the tabs, so every tab keeps the same offsetTop (the one-row check). */
+@media (min-width:861px) {
+
+    /* no z-index here: the closed tabs tuck behind the folder (z-index 1), the open one sits on it (2) */
+    .cw-page .dl-tabs.ptabs {
+
+        position:relative;
+        flex-wrap:nowrap;
+        gap:3px;
+        margin:10px 0 0;
+        padding:0 14px;
+        border-bottom:none;
+
+    }
+
+
+    .cw-page .dl-tabs.ptabs a {
+
+        position:relative;
+        padding:9px 16px 8px;
+        background:linear-gradient(180deg, #18191d, #121316);
+        border:1px solid #2f3238;
+        border-bottom:none;
+        border-radius:7px 7px 0 0;
+        transform:translateY(3px);
+        transition:transform 0.15s, color 0.15s;
+
+    }
+
+
+    .cw-page .dl-tabs.ptabs a:hover,
+    .cw-page .dl-tabs.ptabs a:focus-visible {
+
+        transform:translateY(0);
+
+    }
+
+
+    .cw-page .dl-tabs.ptabs a.on {
+
+        z-index:2;
+        background:#1d1e23;
+        border-color:#3a3d45;
+        transform:translateY(1px);
+
+    }
+
+
+    /* the open tab's stamp-red edge, and a strip that hides the folder's top line under it */
+    .cw-page .dl-tabs.ptabs a.on::before {
+
+        content:"";
+        position:absolute;
+        left:9px;
+        right:9px;
+        top:-1px;
+        height:3px;
+        background:var(--stamp);
+
+    }
+
+
+    .cw-page .dl-tabs.ptabs a.on::after {
+
+        content:"";
+        position:absolute;
+        left:0;
+        right:0;
+        bottom:-2px;
+        height:3px;
+        background:#1d1e23;
+
+    }
+
+
+    .cw-page .dl-folder {
+
+        position:relative;
+        z-index:1;
+        padding:20px 16px 4px;
+        background:linear-gradient(180deg, #1d1e23, #141518 280px);
+        border:1px solid #3a3d45;
+        box-shadow:6px 8px 0 rgba(0, 0, 0, 0.5), 0 14px 30px rgba(0, 0, 0, 0.4);
+
+    }
+
+}
+
+
+@media (min-width:861px) and (max-width:1100px) {
+
+    .cw-page .dl-tabs.ptabs {
+
+        padding:0 6px;
+
+    }
+
+
+    .cw-page .dl-tabs.ptabs a {
+
+        padding:9px 9px 8px;
+
+    }
+
+}
+
+
+/* the narrowest desktop sheet (side menu still open): seven tabs only fit one row in smaller type */
+@media (min-width:861px) and (max-width:1000px) {
+
+    .cw-page .dl-tabs.ptabs {
+
+        gap:2px;
+        padding:0 2px;
+
+    }
+
+
+    .cw-page .dl-tabs.ptabs a {
+
+        font-size:12px;
+        letter-spacing:0.02em;
+        padding:8px 6px 7px;
+
+    }
+
+}
+
+
+/* the side notes still hang past the sheet's edge when the folder holds them */
+@media (min-width:1300px) {
+
+    .cw-page .dl-folder .dl-cols > aside {
+
+        margin-right:-58px;
+
+    }
+
+}
+
+
+/* the side menu on desktop: the wall's index, every tab a tack on one red string, the open one a
+   stamp-red pin like the sheets' */
+@media (min-width:861px) {
+
+    .dl-side nav {
+
+        position:relative;
+
+    }
+
+
+    .dl-side nav::before {
+
+        content:"";
+        position:absolute;
+        left:18px;
+        top:18px;
+        bottom:18px;
+        width:2px;
+        background:rgba(var(--stamp-rgb), 0.55);
+        box-shadow:1px 2px 2px rgba(0, 0, 0, 0.6);
+
+    }
+
+
+    .dl-side nav a {
+
+        position:relative;
+
+    }
+
+
+    .dl-side nav a i,
+    .dl-side nav a.on i {
+
+        flex:none;
+        width:12px;
+        height:12px;
+        margin:0 3px;
+        font-size:0;
+        border-radius:50%;
+        background:radial-gradient(circle at 35% 32%, #b4b9c0, #50555d 55%, #1b1d21 100%);
+        box-shadow:1px 2px 2px rgba(0, 0, 0, 0.7);
+        transition:transform 0.15s;
+
+    }
+
+
+    .dl-side nav a.on {
+
+        border-left-color:transparent;
+
+    }
+
+
+    .dl-side nav a.on i {
+
+        background:radial-gradient(circle at 35% 32%, #f28b80, var(--stamp) 45%, #5a1410 100%);
+        transform:scale(1.35);
+
+    }
+
+
+    .dl-side nav a:hover i {
+
+        transform:scale(1.2);
+
+    }
+
+
+    .dl-side nav a.on:hover i {
+
+        transform:scale(1.35);
+
+    }
+
+}
+
+
+/* the wall's tier list in the phone column: two heroes a row, not one tall column beside the grade */
+@media (max-width:760px) {
+
+    .cw-sheet.cw-tiers .tier-cards {
+
+        display:grid;
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+
+    }
+
+
+    .cw-sheet.cw-tiers .hcard {
+
+        width:auto;
+        min-width:0;
+
+    }
+
+}
+
+
+/* match scoreboard on a phone: nine columns don't fit 390 px, and the score, the column that
+   matters most, ended up past the edge. Each player becomes a card instead: name and hero across
+   the top, the stats four to a row with their own small labels (data-l), the items under them */
+@media (max-width: 560px) {
+
+    .dl-tbl.score thead {
+
+        display:none;
+
+    }
+
+
+    .dl-tbl.score,
+    .dl-tbl.score tbody,
+    .dl-tbl.score tr.pdetail,
+    .dl-tbl.score tr.pdetail > td {
+
+        display:block;
+        width:100%;
+        box-sizing:border-box;
+
+    }
+
+
+    .dl-tbl.score tr.pdetail[hidden] {
+
+        display:none;
+
+    }
+
+
+    .dl-tbl.score tr.prow {
+
+        display:grid;
+        grid-template-columns:repeat(4, minmax(0, 1fr));
+        gap:8px 10px;
+        padding:10px 8px;
+        border-bottom:1px solid var(--line, rgba(255, 255, 255, 0.08));
+
+    }
+
+
+    .dl-tbl.score tr.prow > td {
+
+        display:flex;
+        flex-wrap:wrap;
+        align-items:baseline;
+        column-gap:3px;
+        min-width:0;
+        padding:0;
+        border:0;
+        text-align:left;
+
+    }
+
+
+    .dl-tbl.score tr.prow > td.who,
+    .dl-tbl.score tr.prow > td.its {
+
+        grid-column:1 / -1;
+        min-width:0;
+
+    }
+
+
+    .dl-tbl.score tr.prow > td.who {
+
+        display:block;
+
+    }
+
+
+    /* the label goes first in the cell; ::before is taken by the best-in-match star */
+    .dl-tbl.score tr.prow > td[data-l]::after {
+
+        content:attr(data-l);
+        order:-1;
+        flex-basis:100%;
+        color:var(--dim);
+        font-size:10px;
+        font-weight:normal;
+        letter-spacing:0.08em;
+        text-transform:uppercase;
+        white-space:nowrap;
+
+    }
+
+
+    .dl-tbl.score td.msc b {
+
+        display:inline;
+
+    }
+
+
+    /* small enough that "★ 200 / 10" stays on one line in a quarter of the card */
+    .dl-tbl.score tr.prow > td.n {
+
+        font-size:13px;
+        white-space:nowrap;
+
+    }
+
+
+    .dl-tbl.score tr.pdetail .pd {
+
+        position:static;
+        width:auto;
+
+    }
+
+}
+
+
+/* every other wide table on a phone (heroes, items, pro matches, a player's games) scrolls
+   sideways inside its card; its first column (the name) stays pinned at the left edge,
+   so a row can still be read while the numbers scroll past it (a player's build table starts
+   with a row number, not a name, and is only a few pixels too wide, so it is left out) */
+@media (max-width: 560px) {
+
+    .dl-scroll > .dl-tbl:not(.score):not(.pbuild-tbl) tr > :first-child {
+
+        position:sticky;
+        left:0;
+        z-index:1;
+        background:var(--panel);
+        box-shadow:1px 0 0 var(--line);
+
+    }
+
+
+    /* the hero table's role tag pushed names onto three lines; the hero page says the role */
+    .dl-tbl.heroes td:first-child small {
+
+        display:none;
+
+    }
 
 }

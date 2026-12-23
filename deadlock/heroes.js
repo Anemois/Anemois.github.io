@@ -1,7 +1,7 @@
 // The hero tier list (#/heroes) and one hero's page (#/hero/<name>).
 import { RANK_GROUPS } from "./core.js";
 import { changesFor, changesCard } from "./patches.js";
-import { esc, pct, num, short, mmss, signed, href, img, itemImg, tierOf, tierBadge, tone, bar, help, tagHtml, tabs, sortTable, card, empty, stat, spark, day, rankName, rankImg } from "./ui.js";
+import { esc, pct, num, short, mmss, signed, href, img, itemImg, tierOf, tierBadge, tone, bar, help, tagHtml, tabs, sortTable, card, empty, stat, spark, day, rankName, rankImg, folder } from "./ui.js";
 
 
 const RANK_TABS = RANK_GROUPS.map((g) => ({ k: g.key, label: g.key === "all" ? "All ranks" : g.label }));
@@ -141,8 +141,10 @@ export async function heroView(ctx, slug, q) {
         (h.abilities?.length ? `<div class="abil">${h.abilities.map((a, i) => `<span title="${esc(L.AB(a).name)}">${img(L.AB(a).icon, "")}<b>${i + 1}</b><small>${esc(L.AB(a).name)}</small></span>`).join("")}</div>` : "") +
         `</div></header>`;
 
+    // the rank tabs are the folder's tabs (ui.js folder), as on the match and player pages: every card under
+    // them is read at that rank
+    const nav = tabs(RANK_TABS, rank, (k) => href("hero/" + h.slug, { rank: k === "all" ? null : k }), "ptabs htabs");
     const strip =
-        `<div class="dl-bar">${tabs(RANK_TABS, rank, (k) => href("hero/" + h.slug, { rank: k === "all" ? null : k }))}</div>` +
         `<div class="dl-strip">` +
         (me
             ? stat(`<span class="${tone(me.win_rate)}">${pct(me.win_rate)}</span>`, "Win rate", `#${me.place} / ${rows.length} ${arrow(me.trend)}`) +
@@ -159,9 +161,10 @@ export async function heroView(ctx, slug, q) {
 
     const builds = await topBuilds(ctx, id).catch(() => null);
 
-    const left = buildsCard(ctx, id, builds) + buildCard(ctx, id) + skillCard(ctx, id, skills) + itemsCard(ctx, id, me);
-    const right = matchupCard(ctx, id) + rankCard(ctx, id) + lengthCard(ctx, id) + trendCard(ctx, id) + changesCard(changes) + prosCard(ctx, id);
-    return header + strip + `<div class="dl-cols"><div class="main">${left}</div><aside>${right}</aside></div>`;
+    // the skill order sits beside the builds, so the two columns end near each other
+    const left = buildsCard(ctx, id, builds) + buildCard(ctx, id) + itemsCard(ctx, id, me);
+    const right = skillCard(ctx, id, skills) + matchupCard(ctx, id) + rankCard(ctx, id) + lengthCard(ctx, id) + trendCard(ctx, id) + changesCard(changes) + prosCard(ctx, id);
+    return header + folder(nav, strip + `<div class="dl-cols"><div class="main">${left}</div><aside>${right}</aside></div>`);
 
 }
 
@@ -447,7 +450,7 @@ function skillCard(ctx, id, rows) {
         const level = {};
         const cells = seq.map((a) => (level[a] = (level[a] ?? -1) + 1));
         return `<div class="skills" style="--n:${seq.length}">` +
-            own.map((a) => `<div class="srow"><span class="sname">${img(L.AB(a).icon, "")}${esc(L.AB(a).name)}</span>${seq.map((x, i) => `<span class="cell${x === a ? (cells[i] === 0 ? " unlock" : " up") : ""}">${x === a ? (cells[i] === 0 ? "●" : cells[i]) : ""}</span>`).join("")}</div>`).join("") +
+            own.map((a) => `<div class="srow"><span class="sname" title="${esc(L.AB(a).name)}">${img(L.AB(a).icon, "")}<span>${esc(L.AB(a).name)}</span></span>${seq.map((x, i) => `<span class="cell${x === a ? (cells[i] === 0 ? " unlock" : " up") : ""}">${x === a ? (cells[i] === 0 ? "●" : cells[i]) : ""}</span>`).join("")}</div>`).join("") +
             `</div>`;
 
     };
@@ -475,9 +478,13 @@ function itemsCard(ctx, id, me) {
         { k: "wr", label: `Win rate <small>vs ${pct(base)}</small>`, n: 1, get: (r) => r.wr, fmt: (r) => `<span class="${tone(r.wr, base)}">${pct(r.wr)}</span>`, title: `Coloured against ${L.H(id).name}'s own ${pct(base)}` },
         { k: "t", label: "Usual buy", n: 1, get: (r) => r.t, fmt: (r) => mmss(r.t) },
     ];
+    // the twelve most bought show; the rest of the thirty wait behind the button, so the page's left
+    // column does not run a long way past the right one
+    const shown = rows.slice(0, 30);
+    const more = shown.length > 12 ? `<button class="dl-more" type="button" aria-expanded="false" data-more="All ${shown.length} items" data-less="The 12 most bought">All ${shown.length} items</button>` : "";
     return card(`Items on ${esc(L.H(id).name)}`,
-        sortTable({ cols, rows: rows.slice(0, 30), sort: "buy", dir: "desc", rowAttr: (r) => `data-href="${href("item/" + L.I(r.id).slug)}" class="click"`, cls: "compact" }),
-        help("winrate"));
+        sortTable({ cols, rows: shown, sort: "buy", dir: "desc", rowAttr: (r) => `data-href="${href("item/" + L.I(r.id).slug)}" class="click"`, cls: "compact" }) + more,
+        help("winrate"), more ? "clip12" : "");
 
 }
 

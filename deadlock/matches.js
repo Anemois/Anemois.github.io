@@ -5,11 +5,11 @@ import { analyseMatch, econOf, lanesOf, matchBadge, timing, LANE_BIG, REJUV_FOR,
 import { matchBoard } from "./board.js";
 import { distsByHero, isBrawl, matchScores, METRICS, verdict } from "./playerstats.js";
 import { decidedCard, mistakesCard, timeCard, killedCard, mapCard, econCards, lanesCard } from "./matchreport.js";
-import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat, help } from "./ui.js";
+import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, folder, card, empty, stat, help } from "./ui.js";
 
 
 // Each team's share of the match's souls as one split bar across the header, its ends cut, with a
-// brass diamond at the even split so the gap reads against it.
+// needle at the even split so the gap reads against it.
 function shareBar(a, b) {
 
     if(!(a + b > 0))
@@ -172,7 +172,7 @@ export async function matchView(ctx, idText, q = {}) {
     const avg = matchBadge(mi);
 
     const head =
-        `<header class="dl-matchhead"><p class="kicker">Match ${id}${mi.start_time ? " · " + esc(when(mi.start_time)) : ""}${mi.match_mode === 4 || mi.match_mode === "Ranked" ? " · ranked" : ""}</p>` +
+        `<header class="dl-matchhead" data-case="${esc(won != null && TEAMS[won] ? `${TEAMS[won]} won ${total(won, "kills")} to ${total(1 - won, "kills")}, ${mmss(dur)}` : `Match ${id}, ${mmss(dur)}`)}"><p class="kicker">Match ${id}${mi.start_time ? " · " + esc(when(mi.start_time)) : ""}${mi.match_mode === 4 || mi.match_mode === "Ranked" ? " · ranked" : ""}</p>` +
         `<div class="board">` +
         `<div class="t0${won === 0 ? " won" : ""}"><span>${TEAMS[0]}</span><b>${total(0, "kills")}</b><small>${short(total(0, "nw"))} souls</small>${won === 0 ? "<em>Victory</em>" : ""}</div>` +
         `<div class="mid"><b>${mmss(dur)}</b>${avg ? `${rankImg(avg)}<small>${esc(rankName(avg))} average</small>` : ""}</div>` +
@@ -214,7 +214,10 @@ export async function matchView(ctx, idText, q = {}) {
         itemCost: (item) => S.assets.items[item]?.cost ?? null,
     });
     const economy = () => econCards(E, L, nameOf, focus, (P) => (P.account_id ? link("souls", { p: P.account_id }) : null));
-    const deaths = A ? killedCard(A, L, nameOf) + mapCard(A, L, nameOf, focus, q.dm, (k) => link("deaths", { dm: k === "all" ? null : k })) : "";
+    // a finding in the review opens the Board tab a few seconds before it, with the heroes it is about
+    // marked and a line back to where it came from (CASES); null when the match has no paths
+    const toBoard = A?.paths ? (t, c, slots = []) => link("board", { t: Math.max(0, Math.round(t)), c, m: slots.length ? [...new Set(slots)].join(".") : null }) : null;
+    const deaths = A ? killedCard(A, L, nameOf, toBoard) + mapCard(A, L, nameOf, focus, q.dm, (k) => link("deaths", { dm: k === "all" ? null : k }), toBoard) : "";
     const list = [
         { k: "overview", label: "Overview" },
         A && { k: "mistakes", label: "Mistakes", n: A.players.reduce((n, P) => n + P.mistakes.length, 0) },
@@ -242,23 +245,38 @@ export async function matchView(ctx, idText, q = {}) {
         }));
     const nav = list.length > 1 ? tabs(list, tab, (k) => link(k), "ptabs mtabs") : "";
     const body = {
-        overview: () => (A ? decidedCard(A, A.paths ? (t) => link("board", { t: Math.max(0, Math.round(t)) }) : null) : "") +
+        overview: () => (A ? decidedCard(A, toBoard) : "") +
             card("Souls lead", soulsGraph(teams, mi, dur, A)) +
             scoreboard(ctx, teams, won, brawl ? "street brawl players" : group ? `${group.label || "same-rank"} players` : "players of all ranks", focus) +
             lanesCard(lanes, L, nameOf, focus) + objectivesCard(mi, A),
-        mistakes: () => mistakesCard(A, L, nameOf, focus),
+        mistakes: () => mistakesCard(A, L, nameOf, focus, toBoard),
         time: () => timeCard(A, L, nameOf, q.tu, (k) => link("time", { tu: k === "all" ? null : k })),
         souls: economy,
         deaths: () => deaths,
-        board: () => boardTab(ctx, mi, players, dur, id, q.t),
+        board: () => boardTab(ctx, mi, players, dur, id, q, link),
     }[tab];
-    return head + nav + body();
+    return head + folder(nav, body());
 
 }
 
 
+// The findings that link to the board (c= in the address): the line's name and the tab it came from.
+const CASES = {
+    turn: ["Turning point", "overview"],
+    fight: ["Fight lost a hero short", "overview"],
+    boss: ["Mid Boss", "overview"],
+    rejuv: ["Rejuvenator", "overview"],
+    idle: ["Lead not used", "overview"],
+    death: ["Death near a fallen objective", "mistakes"],
+    unspent: ["Souls unspent", "mistakes"],
+    died: ["A death on the map", "deaths"],
+    killer: ["First kill by the hero who did the most", "deaths"],
+};
+
+
 // The Board tab: the strategy board with a timeline of every player's position (board.js).
-function boardTab(ctx, mi, players, dur, id, start) {
+// Opened from a finding, it marks the heroes in q.m and names the finding with a way back.
+function boardTab(ctx, mi, players, dur, id, q, link) {
 
     const people = players.map((p) => ({
         player_slot: p.player_slot, team: p.team, hero_id: p.hero_id, name: p.name,
@@ -267,7 +285,10 @@ function boardTab(ctx, mi, players, dur, id, start) {
     const order = [0, 1].flatMap((t) => people.filter((p) => p.team === t).sort((a, b) => a.player_slot - b.player_slot));
     const objectives = (mi.objectives || []).map((o) => ({ ...o, team: teamOf(o.team) }));
     const bosses = (mi.mid_boss || []).map((b) => ({ destroyed_time_s: b.destroyed_time_s, team: teamOf(b.team_killed ?? b.team_claimed) }));
-    return matchBoard(ctx, { players: order, at: pathsOf(mi.match_paths, order), dur, objectives, bosses, matchId: id, start });
+    const mark = !q.m ? [] : String(q.m).split(".").map(Number).filter((n) => Number.isInteger(n) && order.some((p) => p.player_slot === n));
+    const c = CASES[q.c];
+    const note = c ? { label: c[0], back: link(c[1]) } : null;
+    return matchBoard(ctx, { players: order, at: pathsOf(mi.match_paths, order), dur, objectives, bosses, matchId: id, start: q.t, mark, note });
 
 }
 
@@ -385,7 +406,8 @@ function scoreboard(ctx, teams, won, against, focus = null) {
             p.kp = kills >= 5 ? { share: Math.min(1, ((p.kills || 0) + (p.assists || 0)) / kills), kills, mates: median(team.filter((q) => q !== p).map((q) => Math.min(1, ((q.kills || 0) + (q.assists || 0)) / kills))) } : null;
 
     }
-    const v = (p, k, text) => `<td class="n${p[k] && p[k] === best[k] ? " best" : ""}">${text}</td>`;
+    // data-l names the column for the phone layout, where the header row is hidden
+    const v = (p, k, text, l) => `<td class="n${p[k] && p[k] === best[k] ? " best" : ""}" data-l="${l}">${text}</td>`;
     const rows = (t) => teams[t].map((p, i) => {
 
         const key = `p${t}${i}`;
@@ -395,10 +417,10 @@ function scoreboard(ctx, teams, won, against, focus = null) {
         return `<tr class="prow${mine ? " open me" : ""}" data-toggle="${key}" tabindex="0">` +
             `<td class="who"><div class="box">${L.heroIcon(p.hero_id)}<span class="lvl">${p.level || ""}</span><span class="nm"><span class="nmline">${p.account_id ? `<a href="${href("player/" + p.account_id)}">${esc(p.name || "Account " + p.account_id)}</a>` : "Bot"}${medal(p)}</span><small>${esc(L.H(p.hero_id).name)}${lane ? ` · <i class="lane l${p.assigned_lane}">${lane}</i>` : ""}${p.badge ? " · " + esc(rankName(p.badge)) : ""}${p.abandon_match_time_s ? ` · <b class="down">left at ${mmss(p.abandon_match_time_s)}</b>` : ""}</small></span></div></td>` +
             (scored ? scoreCell(p) : "") +
-            v(p, "net_worth", short(p.net_worth)) +
-            `<td class="n kda"><span class="${p.kills && p.kills === best.kills ? "best" : ""}">${p.kills || 0}</span> / <span class="${p.deaths === minDeaths ? "best" : ""}">${p.deaths || 0}</span> / <span class="${p.assists && p.assists === best.assists ? "best" : ""}">${p.assists || 0}</span></td>` +
-            v(p, "dmg", short(p.dmg)) + v(p, "obj", short(p.obj)) + v(p, "heal", short(p.heal)) + v(p, "lh", `${p.lh} / ${p.dn}`) +
-            `<td class="its">${items}</td></tr>` +
+            v(p, "net_worth", short(p.net_worth), "Souls") +
+            `<td class="n kda" data-l="K / D / A"><span class="${p.kills && p.kills === best.kills ? "best" : ""}">${p.kills || 0}</span> / <span class="${p.deaths === minDeaths ? "best" : ""}">${p.deaths || 0}</span> / <span class="${p.assists && p.assists === best.assists ? "best" : ""}">${p.assists || 0}</span></td>` +
+            v(p, "dmg", short(p.dmg), "Hero dmg") + v(p, "obj", short(p.obj), "Obj dmg") + v(p, "heal", short(p.heal), "Healing") + v(p, "lh", `${p.lh} / ${p.dn}`, "LH / DN") +
+            `<td class="its" data-l="Items">${items}</td></tr>` +
             `<tr class="pdetail" data-for="${key}"${mine ? "" : " hidden"}><td colspan="${scored ? 9 : 8}">${playerDetail(ctx, p, against)}</td></tr>`;
 
     }).join("");
@@ -424,9 +446,9 @@ function scoreCell(p) {
 
     const s = p.sc?.score;
     if(s == null)
-        return `<td class="n msc">–</td>`;
+        return `<td class="n msc" data-l="Score">–</td>`;
     const pl = p.sc.place;
-    return `<td class="n msc"><b class="${grade(s)}" title="${esc(verdict(s))}">${Math.round(s)}</b><small${pl === 1 ? ` class="first"` : ""}>${pl === 1 ? "★ 1st" : ordinal(pl)}</small></td>`;
+    return `<td class="n msc" data-l="Score"><b class="${grade(s)}" title="${esc(verdict(s))}">${Math.round(s)}</b><small${pl === 1 ? ` class="first"` : ""}>${pl === 1 ? "★ 1st" : ordinal(pl)}</small></td>`;
 
 }
 

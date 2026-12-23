@@ -153,6 +153,15 @@ export function tagHtml(name, stats = {}) {
 }
 
 
+// A page's tab row and what it opens, held together as one file folder (the row its tabs, the open
+// one joined to the folder below; drawn as a folder only on the case wall, plain elsewhere).
+export function folder(nav, inner) {
+
+    return nav ? `${nav}<div class="dl-folder">${inner}</div>` : inner;
+
+}
+
+
 // Tabs that are plain links: [{k, label}], the current key, and a function key -> href.
 export function tabs(list, current, link, cls = "") {
 

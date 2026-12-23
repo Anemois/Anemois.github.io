@@ -116,6 +116,18 @@ const SUBCASES = {
         "before-20": (d) => d.t < 1200,
         "from-20": (d) => d.t >= 1200,
     },
+    // late to a fight the own team opened: whether the hero got there, how the fight went, the game's state
+    late: {
+        "came": (d) => d.came,
+        "never": (d) => !d.came,
+        "won-fight": (d) => d.won,
+        "not-won": (d) => !d.won,
+        "behind": (d) => d.behind > 0,
+        "not-behind": (d) => !d.behind,
+        "not-behind-never": (d) => !d.behind && !d.came,
+        "before-20": (d) => d.t < 1200,
+        "from-20": (d) => d.t >= 1200,
+    },
     // little objective damage: whether the souls went elsewhere (farmed on par but didn't push), the player
     // was poor overall, fought heroes instead, and where the team stood at 20:00. A rule without deaths is
     // tested on the mistake itself (one item), not on a list.
@@ -147,7 +159,50 @@ const SUBCASES = {
         "mild-souls-on-par": (m) => m.pct > 10 && m.soulsShare >= 0.9,
         "souls-on-par-not-behind": (m) => m.soulsShare != null && m.soulsShare >= 0.9 && !m.behind20,
     },
+    // behind in lane at 9:00: with or without lane deaths (souls lost to dying, or to the wave), by how far,
+    // and whether the last hits were behind too. A rule without deaths is tested on the mistake itself.
+    lane: {
+        "no-lane-death": (m) => m.laneDeaths === 0,
+        "lane-death": (m) => m.laneDeaths >= 1,
+        "two-lane-deaths": (m) => m.laneDeaths >= 2,
+        "gap-under-1.5k": (m) => m.cost < 1500,
+        "gap-1.5k-3k": (m) => m.cost >= 1500 && m.cost < 3000,
+        "gap-3k-up": (m) => m.cost >= 3000,
+        "lh-behind": (m) => m.lh < m.foeLh,
+        "lh-on-par": (m) => m.lh >= m.foeLh,
+        "no-death-lh-behind": (m) => m.laneDeaths === 0 && m.lh < m.foeLh,
+        "no-death-gap-1.5k-up": (m) => m.laneDeaths === 0 && m.cost >= 1500,
+    },
+    // own structures that fell while the player was up (roadmap 1, the trade question): away from it or
+    // near it, and whether the team took an enemy structure within a minute (and the player was at it)
+    falls: {
+        "away-no-trade": (e) => e.away && !e.teamTraded,
+        "away-team-traded": (e) => e.away && e.teamTraded,
+        "away-at-trade": (e) => e.away && e.atTrade,
+        "away-team-traded-not-there": (e) => e.away && e.teamTraded && !e.atTrade,
+        "near-no-trade": (e) => !e.away && !e.teamTraded,
+        "near-team-traded": (e) => !e.away && e.teamTraded,
+        "away-no-trade-not-behind": (e) => e.away && !e.teamTraded && !e.behind,
+        "away-no-trade-behind": (e) => e.away && !e.teamTraded && e.behind > 0,
+        "away-at-trade-not-behind": (e) => e.away && e.atTrade && !e.behind,
+        "near-no-trade-not-behind": (e) => !e.away && !e.teamTraded && !e.behind,
+        "near-team-traded-not-behind": (e) => !e.away && e.teamTraded && !e.behind,
+    },
+    // died with an item's souls unspent: when, and how much was held
+    unspent: {
+        "before-20": (d) => d.t < 1200,
+        "from-20": (d) => d.t >= 1200,
+        "held-3k-up": (d) => d.souls >= 3000,
+        "held-under-3k": (d) => d.souls < 3000,
+    },
 };
+// a rate needs a few chances to mean anything; each line is a rule of its own, marked when the share is met
+const lateRates = (r) => !r || r.n < 3 ? [] : [
+    ...(r.late / r.n >= 1 / 3 ? [{key: "late-rate:third", sure: "unmarked"}] : []),
+    ...(r.late / r.n >= 1 / 2 ? [{key: "late-rate:half", sure: "unmarked"}] : []),
+    ...(r.absent / r.n >= 1 / 2 ? [{key: "absent-rate:half", sure: "unmarked"}] : []),
+    ...(r.absent / r.n >= 2 / 3 ? [{key: "absent-rate:two-thirds", sure: "unmarked"}] : []),
+];
 const keysOf = (m) => {
 
     const subs = split && SUBCASES[m.key];
@@ -255,7 +310,11 @@ for(const entry of entries) {
         const all = [...P.mistakes, ...(P.picks ? [{...P.picks, key: "picked", sure: "unmarked"}] : []),
             ...(P.fightsLost ? [{...P.fightsLost, key: "lost-fights", sure: "unmarked"}] : []),
             ...(P.awayFrom ? [{...P.awayFrom, key: "away", sure: "unmarked"}] : []),
-            ...(P.objLow ? [{...P.objLow, sure: "unmarked"}] : [])];
+            ...(P.objLow ? [{...P.objLow, sure: "unmarked"}] : []),
+            ...(P.falls ? [{...P.falls, sure: "unmarked"}] : []),
+            ...(P.late ? [{...P.late, sure: "unmarked"}] : []),
+            // the late rule as a rate (roadmap 1): late, or absent, in a share of the team's opened fights
+            ...lateRates(P.lateRate)];
         for(const [key, m] of new Map(all.flatMap((m) => keysOf(m).map((k) => [k, m]))).entries()) {
 
             const r = rule(key);

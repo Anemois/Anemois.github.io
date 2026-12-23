@@ -383,7 +383,9 @@ export function computePro(db, assets, dlnsPlayers, { minHeroGames = 5, now = Ma
             player_games: rows.length,
             players: accounts.size,
             heroes: heroTable(rows, assets),
-            builds: buildTables(rows, assets, minHeroGames),
+            // build paths only for all pros: the hero and player pages read no other cohort's, and two more
+            // copies were about 40% of the snapshot the page downloads first
+            ...(key === "pro" ? { builds: buildTables(rows, assets, minHeroGames) } : {}),
             items: itemTable(rows, assets),
             duos: duoTable(matches, (p) => c.test(p, dl), assets),
         };

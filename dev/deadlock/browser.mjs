@@ -9,6 +9,7 @@
 //   node dev/deadlock/browser.mjs                 every page at 390, 768, 1024 and 1440 px
 //   node dev/deadlock/browser.mjs match player    only pages whose name contains one of these
 //   SHOTS=/some/dir node dev/deadlock/browser.mjs  where the pictures go (default /tmp/deadlock-shots)
+//   WIDTHS=870,940 node dev/deadlock/browser.mjs  other widths (default 390, 768, 1024 and 1440)
 //
 // Needs Playwright with Chromium (`npm i -D playwright` then `npx playwright install chromium`),
 // or playwright-core plus @sparticuz/chromium in the folder named by PLAYWRIGHT_DIR.
@@ -24,7 +25,7 @@ import {fileURLToPath} from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
 const shots = process.env.SHOTS || path.join(os.tmpdir(), "deadlock-shots");
-const WIDTHS = [390, 768, 1024, 1440];
+const WIDTHS = process.env.WIDTHS ? process.env.WIDTHS.split(",").map(Number) : [390, 768, 1024, 1440];
 const PLAYER = "1049966963";
 let failed = 0;
 const fail = (msg) => {
@@ -33,6 +34,232 @@ const fail = (msg) => {
     failed++;
 
 };
+
+
+// The case wall at desktop width: a drag moves it and opens nothing, the wheel zooms, a sheet opens
+// its page, and coming back lands on the same view.
+async function wallMoves(base, matchId) {
+
+    const tab = await browser.newPage({viewport: {width: 1440, height: 900}});
+    await tab.route("**/*", (route) => /^https?:\/\/127\.0\.0\.1[:/]/.test(route.request().url()) ? route.continue() : route.abort());
+    await tab.goto(base + "#/");
+    await tab.waitForSelector(".cw-wall[data-live]", {timeout: 30000});
+    const tf = () => tab.evaluate(() => document.querySelector(".cw-world").style.transform);
+    // the opening view cuts no sheet at the top of the wall (the line-up may peek in at the bottom)
+    const cut = await tab.evaluate(() => {
+
+        const v = document.querySelector(".cw-wall").getBoundingClientRect();
+        return [...document.querySelectorAll(".cw-world > .cw-sheet")].filter((el) => el.getBoundingClientRect().top < v.top - 1).map((el) => el.dataset.id);
+
+    });
+    if(cut.length)
+        fail("case wall: the opening view cuts off the top of " + cut.join(", "));
+    const start = await tf();
+    const sh = await tab.locator(".cw-sheet.cw-pro").boundingBox();
+    await tab.mouse.move(sh.x + 30, sh.y + 60);
+    await tab.mouse.down();
+    await tab.mouse.move(sh.x - 150, sh.y + 100, {steps: 6});
+    await tab.mouse.up();
+    await tab.waitForTimeout(300);
+    const moved = await tf();
+    if(moved === start || await tab.evaluate(() => location.hash) !== "#/")
+        fail("case wall: a drag from a link did not move the wall, or opened the link");
+    await tab.mouse.wheel(0, -300);
+    await tab.waitForTimeout(100);
+    if(await tf() === moved)
+        fail("case wall: the wheel does not zoom");
+    await tab.click(".cw-ctl [data-z=fit]");
+    await tab.waitForTimeout(400);
+    const before = await tf();
+    // the whole wall, to look at the strings' labels and the live notes together
+    await tab.locator(".cw-wall").screenshot({path: path.join(shots, "home-wall-1440.png")});
+    if(await tab.locator(".cw-sheet.cw-leaderboard .cw-ladder li").count() !== 5)
+        fail("case wall: the Leaderboard note did not fill in with the live top five");
+    // a label sits on open board, not on a sheet, and most strings keep theirs
+    const shown = await tab.locator(".cw-label:not([hidden])").count();
+    if(shown < 5)
+        fail(`case wall: only ${shown} strings kept a label on open board`);
+    const covered = await tab.evaluate(() => [...document.querySelectorAll(".cw-label:not([hidden])")].filter((l) => {
+
+        const a = l.getBoundingClientRect();
+        return [...document.querySelectorAll(".cw-sheet")].some((sh) => {
+
+            const b = sh.getBoundingClientRect();
+            return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+        });
+
+    }).map((l) => l.textContent));
+    if(covered.length)
+        fail(`case wall: string labels over a sheet: ${covered.join(", ")}`);
+    await tab.click(".cw-sheet.cw-board > header");
+    await tab.waitForTimeout(700);
+    if(await tab.evaluate(() => location.hash) !== "#/board")
+        fail("case wall: the Strategy board sheet does not open the board");
+    // the page hangs on the wall as a sheet, grown out of the one it was opened from
+    await tab.waitForSelector(".dl-view.on-wall > .cw-page .cw-back", {timeout: 10000});
+    await tab.waitForTimeout(500);
+    if(JSON.stringify(await tab.evaluate(() => [sessionStorage.getItem("dl-wall-dive"), JSON.parse(sessionStorage.getItem("dl-wall-page") || "{}").nav])) !== '[null,"board"]')
+        fail("case wall: the page did not take over from the sheet it was opened through");
+    const pg = await tab.locator(".cw-page").boundingBox();
+    if(!pg || pg.width < 900)
+        fail("case wall: a page does not fill the view as one sheet");
+    await tab.goBack();
+    await tab.waitForSelector(".cw-wall[data-live]");
+    await tab.waitForTimeout(800); // the wall pulls back out of the sheet
+    if(await tf() !== before)
+        fail("case wall: coming back does not land on the view it was left at");
+    // and the pin on a page leads back to the wall
+    await tab.goto(base + "#/heroes");
+    await tab.waitForSelector(".cw-page .cw-back");
+    await tab.click(".cw-page .cw-back");
+    await tab.waitForSelector(".cw-wall[data-live]");
+    if(await tab.evaluate(() => location.hash) !== "#/")
+        fail("case wall: the pin on a page does not lead back to the wall");
+    // a match opened goes on the wall as an open case, and its link leads back to it
+    await tab.goto(base + `#/match/${matchId}`);
+    await tab.waitForSelector("header.dl-matchhead[data-case]", {timeout: 30000});
+    await tab.goto(base + "#/");
+    await tab.waitForSelector(".cw-wall[data-live]");
+    if(!await tab.locator(`.cw-sheet.cw-recent a[href="#/match/${matchId}"]`).count())
+        fail("case wall: an opened match is not on the Open cases sheet");
+    await tab.click(".cw-ctl [data-z=fit]");
+    await tab.waitForTimeout(400);
+    await tab.locator(".cw-wall").screenshot({path: path.join(shots, "home-wall-cases-1440.png")});
+    await tab.close();
+
+}
+
+
+// A mugshot in the line-up pins the hero's file over the wall (wide screens) and leaves for the hero
+// page on a phone; Escape, the × and the same mugshot take the file down.
+async function wallFile(base) {
+
+    const tab = await browser.newPage({viewport: {width: 1440, height: 900}});
+    await tab.route("**/*", (route) => /^https?:\/\/127\.0\.0\.1[:/]/.test(route.request().url()) ? route.continue() : route.abort());
+    await tab.goto(base + "#/");
+    await tab.waitForSelector(".cw-wall[data-live]", {timeout: 30000});
+    await tab.click(".cw-ctl [data-z=fit]");
+    await tab.waitForTimeout(400);
+    const mug = tab.locator(".cw-mugs a").nth(5);
+    await mug.click();
+    await tab.waitForTimeout(500);
+    if(await tab.evaluate(() => location.hash) !== "#/" || !await tab.locator(".cw-dossier").count())
+        fail("case wall: a mugshot did not pin its hero's file on the wall");
+    else {
+
+        const bad = await tab.evaluate(() => {
+
+            const c = document.querySelector(".cw-dossier"), r = c.getBoundingClientRect(), v = document.querySelector(".cw-wall").getBoundingClientRect();
+            const out = [];
+            if(r.left < v.left - 2 || r.right > v.right + 2 || r.top < v.top - 2 || r.bottom > v.bottom + 2)
+                out.push("the file is not in view");
+            // from layout, since the file is turned a little
+            const right = (el) => {
+
+                let x = el.offsetWidth;
+                for(; el && el !== c; el = el.offsetParent)
+                    x += el.offsetLeft;
+                return x;
+
+            };
+            if(c.scrollWidth > c.clientWidth + 1)
+                out.push(`the file's text overflows it (${c.scrollWidth} > ${c.clientWidth}): ` + [...c.querySelectorAll("*")].filter((el) => el.offsetParent && right(el) > c.clientWidth + 1).map((el) => el.className || el.tagName).slice(0, 4).join(", "));
+            for(const el of c.querySelectorAll(".cw-dossier-mu li, .cw-facts li"))
+                if(el.scrollWidth > el.clientWidth + 1)
+                    out.push("overflowing: " + el.textContent.trim().slice(0, 30));
+            if(document.activeElement !== c.querySelector("h3 a"))
+                out.push("focus did not move into the file");
+            if(!document.querySelector(".cw-file-string path"))
+                out.push("no string to the mugshot");
+            return out;
+
+        });
+        for(const b of bad)
+            fail("case wall: " + b);
+        await tab.locator(".cw-wall").screenshot({path: path.join(shots, "home-file-1440.png")});
+        await tab.keyboard.press("Escape");
+        if(await tab.locator(".cw-dossier, .cw-file-string").count() || !await tab.evaluate(() => document.activeElement?.closest(".cw-mugs")))
+            fail("case wall: Escape did not take the file down and return to the mugshot");
+        await mug.click();
+        await tab.waitForTimeout(300);
+        await tab.click(".cw-dossier .cw-x");
+        if(await tab.locator(".cw-dossier").count())
+            fail("case wall: the file's × did not take it down");
+        await mug.click();
+        await tab.waitForTimeout(300);
+        await tab.click(".cw-dossier .cw-dossier-more");
+        await tab.waitForTimeout(800);
+        if(!/^#\/hero\//.test(await tab.evaluate(() => location.hash)))
+            fail("case wall: the file's link does not open the hero page");
+
+    }
+    // a pro's name on the Pro meta sheet (top right of the wall) pins their file beside the sheet
+    await tab.goto(base + "#/");
+    await tab.waitForSelector(".cw-wall[data-live]", {timeout: 30000});
+    await tab.click(".cw-ctl [data-z=fit]");
+    await tab.waitForTimeout(400);
+    await tab.locator(".cw-filed a.nm").nth(1).click();
+    await tab.waitForTimeout(500);
+    if(await tab.evaluate(() => location.hash) !== "#/" || !await tab.locator(".cw-dossier.cw-side").count())
+        fail("case wall: a pro's name did not pin their file beside the Pro meta sheet");
+    else {
+
+        const bad = await tab.evaluate(() => {
+
+            const c = document.querySelector(".cw-dossier"), r = c.getBoundingClientRect(), v = document.querySelector(".cw-wall").getBoundingClientRect();
+            const sh = document.querySelector(".cw-sheet.cw-pro").getBoundingClientRect();
+            const out = [];
+            if(r.left < v.left - 2 || r.right > v.right + 2 || r.top < v.top - 2 || r.bottom > v.bottom + 2)
+                out.push("the pro file is not in view");
+            if(r.right > sh.left + 4)
+                out.push("the pro file covers the Pro meta sheet");
+            // from layout (the file is turned a little), leaving out the tack that holds the string
+            const right = (el) => {
+
+                let x = el.offsetWidth;
+                for(; el && el !== c; el = el.offsetParent)
+                    x += el.offsetLeft;
+                return x;
+
+            };
+            const over = [...c.querySelectorAll("*")].filter((el) => el.offsetParent && !el.classList.contains("cw-pin") && right(el) > c.clientWidth + 1);
+            if(over.length)
+                out.push("the pro file's text overflows it: " + over.map((el) => el.className || el.tagName).slice(0, 4).join(", "));
+            for(const el of c.querySelectorAll(".cw-dossier-mu li, .cw-facts li"))
+                if(el.scrollWidth > el.clientWidth + 1)
+                    out.push("overflowing in the pro file: " + el.textContent.trim().slice(0, 30));
+            if(document.activeElement !== c.querySelector("h3 a"))
+                out.push("focus did not move into the pro file");
+            return out;
+
+        });
+        for(const b of bad)
+            fail("case wall: " + b);
+        await tab.locator(".cw-wall").screenshot({path: path.join(shots, "home-profile-1440.png")});
+        await tab.keyboard.press("Escape");
+        if(await tab.locator(".cw-dossier").count() || !await tab.evaluate(() => document.activeElement?.closest(".cw-filed")))
+            fail("case wall: Escape did not take the pro file down and return to the name");
+
+    }
+    await tab.setViewportSize({width: 390, height: 844});
+    await tab.goto(base + "#/");
+    await tab.waitForSelector(".cw-wall[data-live]");
+    // the tier list in the phone column puts two heroes a row
+    if(!await tab.evaluate(() => {
+
+        const c = [...document.querySelectorAll(".cw-tiers .hcard")].slice(0, 2).map((el) => el.getBoundingClientRect().top);
+        return c.length < 2 || Math.abs(c[0] - c[1]) < 2;
+
+    }))
+        fail("case wall: on a phone the tier list stacks one hero a row");
+    await tab.locator(".cw-mugs a").nth(2).click();
+    await tab.waitForTimeout(500);
+    if(!/^#\/hero\//.test(await tab.evaluate(() => location.hash)))
+        fail("case wall: on a phone a mugshot does not open the hero page");
+    await tab.close();
+
+}
 
 
 // Playwright from the usual places, or playwright-core with a packaged Chromium
@@ -201,6 +428,8 @@ try {
         "match-economy": `#/match/${matchId}?tab=souls`, "match-econ-player": `#/match/${matchId}?tab=souls&p=${PLAYER}`,
         // a scoreboard row opened: build order, souls by source and the score's stat bars
         "match-row": {hash: `#/match/${matchId}`, click: "tr.prow"},
+        // the scoreboard alone: a table on a wide screen, a card per player on a phone
+        "match-scoreboard": {hash: `#/match/${matchId}`, shot: "section.scoreboard"},
         // a mistakes row opened: the first costed player of the fake match
         "match-mistakes": {hash: `#/match/${matchId}?tab=mistakes`, click: "details.mist > summary"},
         // "What decided it" alone, to look at its notes at each width
@@ -213,6 +442,8 @@ try {
         "match-map": {hash: `#/match/${matchId}?tab=deaths&p=${PLAYER}&dm=late`, shot: "section.deathmap"}, players: "#/players",
         // the strategy board, and a match's Board tab at 15:00 (tokens on the timeline)
         board: {hash: "#/board", shot: "section.sb"}, "match-board": {hash: `#/match/${matchId}?tab=board&t=900`, shot: "section.sb"},
+        // the board opened from a finding in the review: its name, the moment and two heroes marked
+        "match-board-case": {hash: `#/match/${matchId}?tab=board&t=900&c=turn&m=1.7`, shot: "section.sb"},
         // the score's gauge alone (its typed label, the typical player's pin over the scale)
         "player-dial": {hash: `#/player/${PLAYER}`, shot: "section.pdial"},
         player: `#/player/${PLAYER}`, "player-heroes": `#/player/${PLAYER}?tab=heroes`, "player-performance": `#/player/${PLAYER}?tab=performance`,
@@ -270,10 +501,32 @@ try {
             const o = await tab.evaluate(overflowReport);
             if(o.page > 1 || o.out.length)
                 fail(`${name} @${width}: ${o.page > 1 ? `page scrolls sideways by ${o.page}px; ` : ""}${o.out.join("; ")}`);
-            // a table row styled as something else (two components sharing a class name) breaks the table
-            const rows = await tab.evaluate(() => [...document.querySelectorAll("#view tr")].filter((tr) => !["table-row", "none"].includes(getComputedStyle(tr).display)).length);
+            // a table row styled as something else (two components sharing a class name) breaks the table;
+            // a table turned into cards on purpose (the scoreboard on a phone) is no longer drawn as a table
+            const rows = await tab.evaluate(() => [...document.querySelectorAll("#view tr")].filter((tr) => getComputedStyle(tr.closest("table")).display === "table" && !["table-row", "none"].includes(getComputedStyle(tr).display)).length);
             if(rows)
                 fail(`${name} @${width}: ${rows} table rows are not drawn as table rows`);
+            // every scoreboard number is on screen without scrolling the table (the score used to sit past a phone's edge)
+            if(width <= 560) {
+
+                const hidden = await tab.evaluate((w) => [...document.querySelectorAll("#view .dl-tbl.score tr.prow > td")].filter((td) => td.getBoundingClientRect().right > w + 1).length, width);
+                if(hidden)
+                    fail(`${name} @${width}: ${hidden} scoreboard cells sit past the screen's edge`);
+                // a wide table scrolled to its far end keeps its first column (the name) in view
+                const lost = await tab.evaluate(() => [...document.querySelectorAll("#view .dl-scroll")].filter((d) => d.scrollWidth > d.clientWidth + 4 && d.querySelector("tbody tr > td") && !d.querySelector(".pbuild-tbl")).filter((d) => {
+
+                    const was = d.scrollLeft;
+                    d.scrollLeft = d.scrollWidth;
+                    const cell = d.querySelector("tbody tr > td").getBoundingClientRect();
+                    const box = d.getBoundingClientRect();
+                    d.scrollLeft = was;
+                    return cell.left < box.left - 1;
+
+                }).length);
+                if(lost)
+                    fail(`${name} @${width}: ${lost} wide tables lose their first column when scrolled`);
+
+            }
             // a page's tab row stays on one line (a wrapped row reads as two rows of tabs)
             const wrapped = await tab.evaluate(() => [...document.querySelectorAll("#view nav.dl-tabs.ptabs")].filter((n) => new Set([...n.querySelectorAll("a")].map((a) => a.offsetTop)).size > 1).length);
             if(wrapped)
@@ -285,6 +538,9 @@ try {
                 const up = el.parentElement;
                 const ps = getComputedStyle(up);
                 const stack = ps.display === "block" || (ps.display === "flex" && ps.flexDirection === "column");
+                // placed on purpose (the case wall's sheets) is not stacked
+                if(["absolute", "fixed"].includes(getComputedStyle(el).position))
+                    return false;
                 if(!stack || !["block", "flex", "grid"].includes(getComputedStyle(el).display) || el.children.length < 2 || (el.innerText ?? "").trim().length < 40)
                     return false;
                 const room = up.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight);
@@ -293,6 +549,48 @@ try {
             }).map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join(".")}`));
             if(squeezed.length)
                 fail(`${name} @${width}: squeezed into a narrow strip: ${[...new Set(squeezed)].slice(0, 5).join(", ")}`);
+            // the home column on a phone: the line-up shows its best and worst four, opens to every hero
+            // and closes again, and the column stays short enough to scroll through (it was 4,200 px)
+            if(name === "home" && width === 390) {
+
+                const shown = () => tab.evaluate(() => [...document.querySelectorAll(".cw-mugs li")].filter((li) => li.offsetParent).length);
+                const total = await tab.evaluate(() => document.querySelectorAll(".cw-mugs li").length);
+                if(total > 8 && await shown() !== 8)
+                    fail(`home @390: the line-up shows ${await shown()} heroes, not the best and worst four`);
+                if(total > 8) {
+
+                    await tab.click(".cw-allmugs");
+                    if(await shown() !== total)
+                        fail(`home @390: the line-up's button opened ${await shown()} of ${total} heroes`);
+                    await tab.click(".cw-allmugs");
+                    if(await shown() !== 8)
+                        fail("home @390: the line-up's button does not close it again");
+
+                }
+                const tall = await tab.evaluate(() => document.querySelector("#view").scrollHeight);
+                if(tall > 3600)
+                    fail(`home @390: the column is ${tall} px tall`);
+
+            }
+            // the hero page's items table shows twelve rows, its button opens the rest and closes them again
+            if(name === "hero" && width === 1440) {
+
+                const rows = () => tab.evaluate(() => [...document.querySelectorAll(".dl-card.clip12 tbody tr")].filter((tr) => tr.offsetParent).length);
+                const total = await tab.evaluate(() => document.querySelectorAll(".dl-card.clip12 tbody tr").length);
+                if(total && await rows() !== 12)
+                    fail(`hero @1440: the items table shows ${await rows()} rows, not 12`);
+                if(total) {
+
+                    await tab.click(".dl-card.clip12 .dl-more");
+                    if(await rows() !== total)
+                        fail(`hero @1440: the items button opened ${await rows()} of ${total} rows`);
+                    await tab.click(".dl-card.clip12 .dl-more");
+                    if(await rows() !== 12)
+                        fail("hero @1440: the items button does not close the table again");
+
+                }
+
+            }
             const faint = await tab.evaluate(faintText);
             if(faint.length)
                 fail(`${name} @${width}: text hard to read: ${faint.join("; ")}`);
@@ -302,6 +600,12 @@ try {
 
         }
         await tab.close();
+
+    }
+    if(chosen.some(([name]) => name === "home")) {
+
+        await wallMoves(base, matchId);
+        await wallFile(base);
 
     }
     console.log(`deadlock browser: ${failed ? failed + " problems" : "ok"} (${chosen.length} pages x ${WIDTHS.length} widths, pictures in ${shots})`);

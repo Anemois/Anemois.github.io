@@ -3,7 +3,7 @@
 // players of the same hero and rank (/v1/analytics/player-stats/metrics); playerstats.js does
 // the sums and playerviews.js draws the tabs.
 import { RANK_GROUPS, literal } from "./core.js";
-import { esc, pct, num, day, href, img, rankImg, rankName, tabs, card, empty } from "./ui.js";
+import { esc, pct, num, day, href, img, rankImg, rankName, tabs, folder, card, empty } from "./ui.js";
 import { analyse, distsByHero, isBrawl } from "./playerstats.js";
 import { overviewTab, heroesTab, performanceTab, laningTab, analysisTab, economyTab, buildsTab } from "./playerviews.js";
 
@@ -200,12 +200,12 @@ export async function playerView(ctx, idText, q) {
     const p = P.profile;
     const badge = P.rank?.badge || 0;
     const last = P.history[0];
-    const head = `<header class="dl-playerhead">${img(p?.avatarfull || p?.avatarmedium, "", "avatar")}<div>` +
+    const head = `<header class="dl-playerhead" data-case="${esc(p?.personaname || "Account " + id)}${badge ? ", " + esc(rankName(badge)) : ""}">${img(p?.avatarfull || p?.avatarmedium, "", "avatar")}<div>` +
         `<p class="kicker">Player · ID ${id}${last ? ` · last match ${esc(day(last.start_time))}` : ""}</p><h1>${esc(p?.personaname || "Account " + id)}</h1>` +
         `<p class="rankline">${rankImg(badge)} ${esc(rankName(badge))}${p?.profileurl && /^https:\/\//.test(p.profileurl) ? ` · <a href="${esc(p.profileurl)}">Steam profile</a>` : ""}</p></div></header>`;
     const nav = tabs(TABS, tab, (k) => link({ tab: k }), "ptabs");
     if(!P.history.length && !P.rows.length)
-        return head + nav + empty("No matches found for this account. Private match history or a new account looks like this.");
+        return head + folder(nav, empty("No matches found for this account. Private match history or a new account looks like this."));
 
     // the games every tab works from, after the filters
     const modeOk = (m) => modeOf(m) && (mode === "all" || modeOf(m) === mode);
@@ -227,7 +227,7 @@ export async function playerView(ctx, idText, q) {
     const env = { ctx, S, L, P, A, rows, hist, link, id, heroPick };
     const draw = { overview: overviewTab, heroes: heroesTab, performance: performanceTab, laning: laningTab, analysis: analysisTab, economy: economyTab, builds: buildsTab }[tab];
     const body = rows.length ? await draw(env) : empty("No games match these filters.");
-    return head + nav + filters + body + (tab === "overview" ? peopleCard(P) : "");
+    return head + folder(nav, filters + body + (tab === "overview" ? peopleCard(P) : ""));
 
 }
 

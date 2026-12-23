@@ -579,3 +579,119 @@ Third-set check of the rules still marked (odds vs deaths / +state / +fights on 
 Lane and unspent fail on C. Not acted on this run (the popup now says they are the softer signs); next: split
 them the same way before deciding. Lane carries real souls (a fact at 9:00), so it may move to a fact rather
 than a mistake; unspent has no soul cost.
+
+## Lane and unspent, split (2026-12-22, run at 14:46 UTC)
+
+`study.mjs --split` now has sub-cases for both. Odds vs deaths (after 9:00) on A / B / C, and pooled over all 360
+matches with the "+state" column (the game's state at 15:00 held equal too):
+
+| sub-case | A | B | C | pooled | pooled +state | found |
+| --- | --- | --- | --- | --- | --- | --- |
+| lane (all) | 1.19 | 1.38 | 0.99 | 1.17 | 1.05 | 843 |
+| lane, with a lane death | 1.10 | 1.32 | 0.88 | 1.08 | 0.97 | 795 |
+| lane, no lane death | 2.50 | 2.85 | 4.60 | 3.11 | 2.84 | 48 |
+| lane, no lane death, last hits behind | 5.05 | 1.88 | 4.25 | 3.58 | 3.14 | 37 |
+| lane, gap 1.5k to 3k | 1.04 | 1.41 | 0.98 | 1.12 | 1.02 | 462 |
+| unspent (all) | 1.57 | 1.20 | 0.80 | 1.16 | 1.13 | 112 |
+| unspent, death before 20:00 | 1.03 | 0.34 | 0.09 | 0.47 | 0.42 | 36 |
+| unspent, death from 20:00 | 1.91 | 2.04 | 1.35 | 1.70 | 1.68 | 76 |
+
+Reading: nearly every lane mark (795 of 843) comes with lane deaths, and those say nothing beyond the deaths and the
+game's state. A lane lost with no death (the wave and last hits lost, not a death) beats both controls on all
+three sets, but it is rare (about 1 player in 90). Unspent souls before 20:00 mark winners more; from 20:00 they
+beat the death count on all three sets (C only just). Not acted on yet (found at the end of a run): next, narrow
+lane to lanes lost without a lane death (the deaths keep their souls on the Lanes card as facts) and unspent to
+deaths from 20:00, then run real.mjs and smoke, and say so in the `mistakes` popup.
+
+Acted on (Dec 22, 15:58 UTC run): `analysis.js` now marks lane only with no lane death and unspent only at
+deaths from 20:00 (`UNSPENT_FROM`), and the `mistakes` popup says so. Rerun on A / B / C: lane 2.50 / 2.85 /
+4.60 (found 18 / 14 / 16), unspent 1.91 / 2.04 / 1.35 (26 / 28 / 22). Unspent's "+fights" on C is 0.59 and
+"+push" 0.35, so it is tagged Possible, not Likely. The losing team's costed total is now the larger in
+82 / 79 / 74 matches (235 of 360, was 261): the lane marks that went were mostly counting deaths. Farm still leaves out a lane lost by the margin whether or not it is marked (`laneLost`), so farm is unchanged.
+
+## Away from a falling objective: not a mistake (2026-12-22, run at 19:47 UTC; candidate search only)
+
+Question for roadmap 1: when a team's own objective falls after 10:00, is a living defender who stood
+far from the attackers (median attacker position, over 100 m) making a mistake? Side script over the
+three 120-match sets (`study-2026-12-22`, `-22b`, `-22c`), one row per living defender per fallen
+objective, split by the defending team's souls at that moment (behind or ahead by 3000+, else even).
+`team` on an objective is its owner: 765 destroyed objectives belonged to losers, 393 to winners.
+
+| state | set | winners away | losers away |
+| --- | --- | --- | --- |
+| behind | 22 / 22b / 22c | 58% / 57% / 51% | 34% / 38% / 35% |
+| even | 22 / 22b / 22c | 69% / 66% / 68% | 61% / 62% / 60% |
+| ahead | 22 / 22b / 22c | 58% / 61% / 60% | 58% / 60% / 62% |
+
+Read: being away is never more common among losers. Behind, the eventual winners were away far more
+often (they took something elsewhere or saved their lives); the losers who gathered to defend were
+mostly being sieged. So "you weren't there to defend" would mark winners, and must not ship. 90 s
+before the fall the gap shrinks (behind: 68% vs 62% on set 22), so it is the fall itself that pulls
+losing teams together. A rule worth testing next instead: a team trading (taking an enemy objective
+within ~60 s of losing one) against one that collapsed onto a lost defence, judged inside `analysis.js`.
+
+## Trading for a falling structure: not a mistake either (2026-12-22, run at 20:46 UTC; judged in analysis.js)
+
+Question for roadmap 1: when a team's own structure falls after 10:00 (lane towers to the base, not the Mid
+Boss), is a living hero who neither defended it nor helped take something back making a mistake? Built in
+`analysis.js` (`fallsOf`, P.falls, not shown on the page) and judged with `study.mjs --split` on the three
+120-match sets. Each fall per living hero: away (over 100 m from the structure's spot in mapdata.js; checked:
+the closest attacker stands a median 10 m from that spot), whether the team took an enemy structure within
+60 s, and whether the hero was within 40 m of it as it fell. Odds vs deaths (+state, +fights) per set 22 / 22b / 22c:
+
+| sub-case | vs deaths | +state | +fights |
+| --- | --- | --- | --- |
+| away, team took nothing | 1.84 / 1.36 / 1.92 | 1.84 / 1.41 / 1.88 | 1.46 / 1.03 / 1.27 |
+| same, not behind | 1.00 / 0.58 / 1.03 | 1.12 / 0.68 / 1.00 | 1.39 / 0.77 / 1.31 |
+| same, behind | 3.37 / 4.80 / 3.72 | 3.17 / 4.29 / 4.01 | 1.28 / 1.64 / 1.33 |
+| near it, team took nothing | 5.24 / 5.37 / 5.55 | 5.02 / 5.30 / 5.23 | 2.82 / 2.61 / 3.79 |
+| same, not behind | 1.06 / 0.80 / 1.09 | 1.11 / 0.86 / 1.08 | 1.19 / 0.65 / 1.45 |
+| away and at the trade | 0.78 / 0.60 / 0.90 | 0.81 / 0.60 / 0.92 | 1.19 / 0.83 / 1.02 |
+| same, not behind | 0.68 / 0.36 / 0.65 | 0.75 / 0.41 / 0.66 | 1.32 / 0.60 / 1.01 |
+
+Read: every "took nothing back" signal lives in the behind case and is gone when the team is not behind
+(rules 5 and 6 of "judging a mistake rule"): losing a structure without one back is the scoreboard, not a
+choice. Being at the trade leans to winners, most when not behind, but not once the team's lost fights are
+held equal, so it isn't shown as praise either. Nothing ships; `fallsOf` stays for the study script, so a later
+rule about where a hero was can start from it.
+
+## Late to a fight the own team opened: winners do it more (2026-12-23, run at 00:46 UTC; judged in analysis.js)
+
+Question for roadmap 1, the "moment the player chose" idea: after 9:00, the team lands the first kill of a
+fight with two or more deaths, and one of its heroes who is up, not leaving and has no part in the deaths
+stands 90 to 180 m from that first death (close enough to have been there, outside FIGHT_NEAR). Built in
+`analysis.js` (`lateOf`, P.late, not shown on the page), judged with `study.mjs --split` on the three
+120-match sets. Odds vs deaths (+state, +fights) per set 22 / 22b / 22c:
+
+| sub-case | vs deaths | +state | +fights |
+| --- | --- | --- | --- |
+| any late | 0.62 / 0.59 / 0.58 | 0.64 / 0.59 / 0.59 | 0.51 / 0.59 / 0.57 |
+| never got there, not behind | 0.63 / 0.44 / 0.62 | 0.69 / 0.48 / 0.64 | 0.61 / 0.57 / 0.72 |
+| the fight was not won | 1.06 / 0.99 / 0.97 | 1.06 / 0.92 / 1.03 | 0.80 / 0.74 / 0.89 |
+| behind | 1.85 / 1.92 / 1.86 | 1.58 / 1.56 / 1.92 | 0.90 / 0.68 / 0.55 |
+
+Read: winners open more fights, so they have more chances to have someone a walk away, and it marks them
+more on every set. Only the behind case leans to losers, and it fails "+fights" on all three sets and is
+the scoreboard again (rule 5). Nothing ships. `lateOf` stays for the study script. A fair next try would
+need a rate per chance (late in what share of the fights the team opened), not a flag per player.
+
+## Late or absent as a share of the team's opened fights: still not a mistake (2026-12-23, run at 02:47 UTC; judged in analysis.js)
+
+The rate per chance the last section asked for. `lateOf` now also counts, per hero, every fight the team
+opened while that hero was free (up, not leaving, not in the deaths): `n` chances, `absent` of them with
+the hero never within FIGHT_NEAR, `late` of them 90 to 180 m off and never there (P.lateRate, study only).
+`study.mjs` marks a hero with 3+ chances when a share is met. Odds vs deaths (+fights) per set 22 / 22b / 22c:
+
+| rule | marked, winners / losers (22) | vs deaths | +fights |
+| --- | --- | --- | --- |
+| late in a third or more | 8% / 8% | 1.06 / 0.72 / 0.57 | 0.70 / 0.50 / 0.50 |
+| late in half or more | 1% / 2% (22 players) | 2.01 / 0.98 / 0.59 | 0.98 / 0.38 / 0.47 |
+| absent from half or more | 28% / 21% | 0.76 / 0.57 / 0.79 | 0.72 / 0.58 / 0.67 |
+| absent from two thirds or more | 19% / 16% | 0.93 / 0.94 / 0.83 | 0.70 / 0.79 / 0.66 |
+
+Read: as a rate it still marks winners as much or more on every set (the one 2.01 is 22 players on one
+set). Being away from a fight your own team started is how winning teams play (someone keeps a lane or
+the jungle while four take the fight), not a loser's habit. Four position rules have now failed the same
+way: presence at fights and objectives, read from paths, does not tell the losing player apart. Don't
+try another presence rule without a new kind of evidence (what the hero was doing instead, and whether
+it paid off).

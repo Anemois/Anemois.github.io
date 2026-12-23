@@ -36,13 +36,34 @@ history.md and one short rule here.
 - Nothing may overflow the screen at 390, 768, 1024 or 1440 px. Wide tables
   scroll inside `.dl-scroll`, and grid columns use `minmax(0, 1fr)`.
 - A row of tabs stays on one row.
+- A wide table on a phone keeps its name column pinned (sticky first
+  column); a table whose key number would sit past the edge becomes cards
+  under 560 px, each stat with its own `data-l` label.
 - A new match card goes into the tab it belongs to, not onto Overview by
   default. Look at the whole page before handing over.
+- A time in the match review links to the Board tab at that moment, with the
+  heroes involved marked (`toBoard` and `CASES` in matches.js). A new timed
+  finding links the same way.
+- Map ground (board and death map) comes from `ground.js` as smooth outlines.
+  Rebuild it after a map change.
 - Stretched charts keep their text and markers in HTML over the SVG. SVG text
   shrinks to nothing on a phone.
+- A list longer than a screen shows its strongest part and a button for the
+  rest (`button[data-more]` with `.clip12`, the line-up's `.cw-allmugs`).
 
 ## CSS
 
+- `route` hangs every page but the home on the wall (`pageSheet`). Views return their
+  plain HTML; don't wrap them again or add a second way back.
+- A page's side column hangs as pinned notes on desktop (`.cw-page .dl-cols > aside`, tack and string
+  in CSS): put side cards in that `<aside>`, and don't style them per page.
+- A page's tab row and what it opens go through `folder()` (ui.js): a file folder on the wall. Its tabs
+  move only by transform (the one-row check reads offsetTop); test tab rows at 560 and 870 px too (`WIDTHS=`).
+  Below 861 px the row scrolls sideways and starts at the open tab (`showOpenTabs` in deadlock.js).
+- Live evidence on the case wall goes through `late()`: the wall never waits
+  for a fetch, and a failed fetch keeps the sheet's plain note.
+- Each case-wall sheet gets the class `cw-<id>`: keep sheet ids apart from
+  the wall's own `cw-` classes (a sheet called "case" caught `.cw-case`).
 - Search `deadlock.css` for a class name before using it. Shared names
   (`item`, `hcard`, `prow`) have broken pages three times.
 - Don't use short global names such as `.s0`, or `!important` colours.
@@ -50,6 +71,11 @@ history.md and one short rule here.
   numbers there a rule with three classes, and check both teams.
 
 ## Data
+
+- The snapshot is the first download: put in it only what a page reads, and
+  keep numbers to 5 decimals (compile.mjs). Measure its size before adding to it.
+- A new module reached from deadlock.js goes in index.html's modulepreload
+  list (smoke checks it).
 
 - Check each field against `.claude-auto/knowledge/match-data.md` before
   trusting it. Guessed shapes have been wrong.
@@ -96,8 +122,12 @@ player and the player's own team. Tag each mistake Sure, Likely or Possible.
 - dying as a Guardian or Walker fell (the Mid Boss and the base still count)
 - little damage on objectives
 - farm time late in the game (never shipped)
+- being away from a falling structure, or not trading for it (only measures being behind)
+- being late to a fight the own team opened (winners open more fights, so it marks them more)
+- being late to or absent from the team's opened fights as a share of chances (winners still do it as much or more)
 
-The lane and unspent-souls rules are still in, but failed on the third set.
+Lane counts only lanes lost with no lane death, and unspent souls only deaths
+from 20:00 (tagged Possible: it fails "+fights" on set C).
 
 ## Checklist before handing over
 

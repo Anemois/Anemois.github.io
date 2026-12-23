@@ -2,6 +2,7 @@
 // mistakes. analysis.js does the reading; this file only draws it.
 import { SURE, LEAD_HELD, LEAD_SHARE, OBJ_SOULS, TIME_FROM, LATE_FROM, REJUV_FOR, KILL_KINDS, HELD, ITEM_OFF, ALONE_M } from "./analysis.js";
 import { esc, short, num, mmss, img, TEAMS, LANES, card, stat, help, tabs } from "./ui.js";
+import { groundPaths } from "./ground.js";
 
 
 const sureTag = (k) => `<span class="sure s-${k}">${SURE[k]}</span>`;
@@ -31,10 +32,14 @@ function objNames(objs) {
 
 
 // What decided it: the winner's best stretch, what happened in it, and leads nobody used.
-// boardAt(t), when given, links the turning point's stretch to the Board tab at that moment.
+// boardAt(t, case, slots), when given, links the turning point and each timed note to the Board tab at
+// that moment, with the heroes involved marked (matches.js CASES).
 export function decidedCard(A, boardAt = null) {
 
     const T = A.turn, won = A.won;
+    // a time in a note, as a link to the board a few seconds before it
+    // (lead: seconds before it; a Mid Boss opens earlier, to show who stood around the pit)
+    const at = (t, c, slots = [], lead = 5) => boardAt ? `<a class="to-board" href="${boardAt(t - lead, c, slots)}">${mmss(t)}</a>` : mmss(t);
     let head;
     if(T) {
 
@@ -50,7 +55,7 @@ export function decidedCard(A, boardAt = null) {
         }[T.kind];
         head = `<div class="turn-head"><span class="ptag">Turning point ${sureTag(T.sure)}</span>` +
             `<h3><span class="t${won}">${esc(TEAMS[won])}</span> ${esc(what)}</h3>` +
-            `<p class="dl-dim">${boardAt ? `<a class="to-board" href="${boardAt(fight ? fight.start - 5 : T.from)}" title="This stretch on the board"><i aria-hidden="true">⌖</i>${mmss(T.from)} to ${mmss(T.to)}</a>` : `${mmss(T.from)} to ${mmss(T.to)}`}: ${T.before >= 0 ? "+" : "−"}${short(Math.abs(T.before))} became ${T.after >= 0 ? "+" : "−"}${short(Math.abs(T.after))}</p></div>`;
+            `<p class="dl-dim">${boardAt ? `<a class="to-board" href="${boardAt(fight ? fight.start - 5 : T.from, "turn", fight ? fight.list.flatMap((d) => [d.slot, d.killer]).filter((x) => x != null) : [])}" title="This stretch on the board"><i aria-hidden="true">⌖</i>${mmss(T.from)} to ${mmss(T.to)}</a>` : `${mmss(T.from)} to ${mmss(T.to)}`}: ${T.before >= 0 ? "+" : "−"}${short(Math.abs(T.before))} became ${T.after >= 0 ? "+" : "−"}${short(Math.abs(T.after))}</p></div>`;
 
     }
     else
@@ -63,29 +68,29 @@ export function decidedCard(A, boardAt = null) {
         stat(`${A.fightsWon[won].won} / ${A.fightsWon[1 - won].won}`, "Fights won", `${A.fightsWon[won].converted} / ${A.fightsWon[1 - won].converted} turned into objectives`) +
         stat(A.objectives.filter((o) => o.by === won && !o.boss).length + " / " + A.objectives.filter((o) => o.by !== won && !o.boss).length, "Objectives taken", `${esc(TEAMS[won])} / ${esc(TEAMS[1 - won])}`) +
         `</div>`;
-    const idle = A.idle.map((x) => `<li><span class="t${x.team}">${esc(TEAMS[x.team])}</span> led by ${LEAD_HELD / 1000}k+ (${LEAD_SHARE * 100}%+ of the other team's souls) from ${mmss(x.from)} to ${mmss(x.to)}, up to ${short(x.peak)}, and took no objective. ` +
+    const idle = A.idle.map((x) => `<li><span class="t${x.team}">${esc(TEAMS[x.team])}</span> led by ${LEAD_HELD / 1000}k+ (${LEAD_SHARE * 100}%+ of the other team's souls) from ${at(x.from, "idle")} to ${mmss(x.to)}, up to ${short(x.peak)}, and took no objective. ` +
         `<span class="dl-dim">Push side waves into their Guardians or Walkers while ahead: a lead you don't use shrinks, because kills on your team are worth more to the side that is behind.</span> ${sureTag("likely")}</li>`).join("");
     // a team that kept winning fights without taking anything after them
     const unconverted = [0, 1].filter((t) => A.fightsWon[t].won >= 3 && A.fightsWon[t].converted <= A.fightsWon[t].won / 3).map((t) =>
         `<li><span class="t${t}">${esc(TEAMS[t])}</span> won ${A.fightsWon[t].won} fights and took an objective after ${A.fightsWon[t].converted ? "only " + A.fightsWon[t].converted : "none"} of them. ` +
         `<span class="dl-dim">After a won fight the enemy is a hero or more short until they respawn (38 s at 20:00, up to 90 s late): push the nearest Guardian or Walker with the wave, or take the Mid Boss.</span> ${sureTag("likely")}</li>`).join("");
     // a Mid Boss the other team let go without a fight while not outnumbered
-    const freeBoss = (A.freeBoss || []).map((b) => `<li><span class="t${1 - b.by}">${esc(TEAMS[1 - b.by])}</span> let <span class="t${b.by}">${esc(TEAMS[b.by])}</span> take the Mid Boss at ${mmss(b.t)} ` +
+    const freeBoss = (A.freeBoss || []).map((b) => `<li><span class="t${1 - b.by}">${esc(TEAMS[1 - b.by])}</span> let <span class="t${b.by}">${esc(TEAMS[b.by])}</span> take the Mid Boss at ${at(b.t, "boss", [], 20)} ` +
         `with nobody dying around it, ${b.alive[1 - b.by]} heroes up against ${b.alive[b.by]}. ` +
         `<span class="dl-dim">Contest it unless outnumbered: heroes in the pit take damage, and the Rejuvenator gives extra lives for the next fights. If it can't be reached, take a Walker at the same time.</span> ${sureTag("maybe")}</li>`).join("");
     // a Mid Boss one team killed and the other took the Rejuvenator from
-    const stolen = (A.stolen || []).map((b) => `<li><span class="t${1 - b.by}">${esc(TEAMS[1 - b.by])}</span> killed the Mid Boss at ${mmss(b.t)} ` +
+    const stolen = (A.stolen || []).map((b) => `<li><span class="t${1 - b.by}">${esc(TEAMS[1 - b.by])}</span> killed the Mid Boss at ${at(b.t, "boss", [], 20)} ` +
         `and <span class="t${b.by}">${esc(TEAMS[b.by])}</span> took the Rejuvenator. ` +
         `<span class="dl-dim">Kill it only with the pit held, and grab the Rejuvenator straight away: whoever picks it up gets the extra lives, not whoever landed the kill.</span> ${sureTag("sure")}</li>`).join("");
     // a Rejuvenator taken and not pushed with
-    const rejuv = (A.rejuv || []).map((r) => `<li><span class="t${r.by}">${esc(TEAMS[r.by])}</span> took the Rejuvenator at ${mmss(r.t)} ` +
+    const rejuv = (A.rejuv || []).map((r) => `<li><span class="t${r.by}">${esc(TEAMS[r.by])}</span> took the Rejuvenator at ${at(r.t, "rejuv")} ` +
         `and no structure fell to them in the ${REJUV_FOR / 60} minutes it lasted${!r.deaths[0] && !r.deaths[1] ? ", while nobody died" : `, while ${r.deaths[0] ? `they died ${times(r.deaths[0])}` : "none of them died"} and <span class="t${1 - r.by}">${esc(TEAMS[1 - r.by])}</span> ${r.deaths[1] ? `died ${times(r.deaths[1])}` : "lost nobody"}`}` +
         `${r.against.length ? ` and took ${objNames(r.against.map((name) => ({ name })))}` : ""}. ` +
         `<span class="dl-dim">Push with it up: each revive brings a hero back where they fell after 3 s, so a fight at an enemy Walker or Base Guardian costs far less than usual. Go for the nearest Walker, or the base once the Walkers are down.</span> ${sureTag(r.sure)}</li>`).join("");
     // fights a team kept losing with fewer heroes there than the enemy
     const outnumbered = (A.short || []).map((x, t) => ({ ...x, t })).filter((x) => x.short.length >= 2 && x.short.length * 2 >= x.lost).map((x) =>
         `<li><span class="t${x.t}">${esc(TEAMS[x.t])}</span> lost ${x.short.length === x.lost ? (x.lost === 2 ? "both" : "all " + x.lost) : `${x.short.length} of ${x.lost}`} fights after the lanes with fewer heroes there than the enemy: ` +
-        `${list(x.short.map((f) => `${f.own} against ${f.foe} at ${mmss(f.t)}${f.away ? ` with ${f.away} away` : ""}`))}. ` +
+        `${list(x.short.map((f) => `${f.own} against ${f.foe} at ${at(f.t, "fight", f.slots)}${f.away ? ` with ${f.away} away` : ""}`))}. ` +
         `<span class="dl-dim">Move to objectives and into enemy jungle as a group, and back off when heroes are missing until they are there: a hero short, a fight is much harder to win, and each death gives the enemy a respawn's time to push.</span> ${sureTag("likely")}</li>`).join("");
     // players who left: the rest of the reading comes from an uneven game
     const left = [0, 1].map((t) => (A.left || []).filter((x) => x.team === t)).filter((l) => l.length).map((l) =>
@@ -98,7 +103,8 @@ export function decidedCard(A, boardAt = null) {
 
 
 // Facts behind one mistake, as short numbers.
-function factsOf(m, L) {
+// at(t, case) turns a time into a link to the board, or leaves it as text.
+function factsOf(m, L, at = (t) => mmss(t)) {
 
     // heroes up on each side as it fell (your side first): the death left the team one short
     const fell = (o) => `${esc(o.name)} fell ${mmss(o.t)}${o.alive ? ` with your team ${o.alive[m.team]} up against ${o.alive[1 - m.team]}` : ""}${OBJ_SOULS[o.name] ? `, ${num(OBJ_SOULS[o.name])} souls to them` : ""}`;
@@ -106,7 +112,7 @@ function factsOf(m, L) {
     const deathList = (ds) => ds.map((d) => {
 
         const notes = [d.own != null ? `${d.own} against ${d.foe}` : "", ...(d.fell || []).map(fell), ally(d)].filter(Boolean);
-        return `${mmss(d.t)}${notes.length ? ` (${notes.join("; ")})` : ""}`;
+        return `${at(d.t, "death")}${notes.length ? ` (${notes.join("; ")})` : ""}`;
 
     }).join(", ");
     const dropped = (ds) => ds.reduce((n, d) => n + d.drop, 0), missed = (ds) => ds.reduce((n, d) => n + d.missed, 0);
@@ -120,7 +126,7 @@ function factsOf(m, L) {
             return `${Math.round(m.perMin)} souls a minute; ${m.vsTypical ? "typical player" : "lobby median"} ${Math.round(m.base)}, your team's median ${Math.round(m.teamMed)}. After 9:00: jungle ${Math.round(m.jungle)} a minute (lobby ${Math.round(m.jungleMed || 0)}), troopers ${Math.round(m.lane)} (lobby ${Math.round(m.laneMed || 0)}).` +
                 (m.farmTime != null && m.farmTimeMed != null ? ` From 10:00: farming ${pct(m.farmTime)} of your time alive (teammates' median ${pct(m.farmTimeMed)}), out of combat ${pct(m.outTime)}.` : "");
         case "unspent":
-            return m.list.map((x) => `${mmss(x.t)}: ${short(x.souls)} unspent; next buy ${L.itemIcon(x.item)} at ${mmss(x.bought)}`).join("<br>");
+            return m.list.map((x) => `${at(x.t, "unspent")}: ${short(x.souls)} unspent; next buy ${L.itemIcon(x.item)} at ${mmss(x.bought)}`).join("<br>");
 
     }
     return "";
@@ -130,8 +136,8 @@ function factsOf(m, L) {
 
 // Everyone's mistakes, team by team. A player's row shows their total and costliest mistake; it
 // opens to all of them with the facts and a better option. `focus` (an account id, from a player's
-// page) opens that player's row.
-export function mistakesCard(A, L, nameOf, focus = null) {
+// page) opens that player's row. boardAt(t, case, slots) links each timed fact to the Board tab.
+export function mistakesCard(A, L, nameOf, focus = null, boardAt = null) {
 
     // the lobby's largest total sets the length of every cost gauge, so the twelve rows compare at a glance
     const most = Math.max(0, ...A.players.map((P) => P.total || 0));
@@ -144,7 +150,7 @@ export function mistakesCard(A, L, nameOf, focus = null) {
             `<span class="top">${top ? esc(top.title) : P.gone != null ? `Left the match at ${mmss(P.gone)}` : "No costly mistake found"}</span>` +
             `<b class="cost${P.total ? "" : " none"}">${P.total ? souls(P.total) : "–"}${P.total && income && P.total < income ? `<small>${Math.round((P.total / income) * 100)}% of income</small>` : ""}${gauge}</b></summary>`;
         const body = P.mistakes.map((m) => `<li><div class="mt"><b>${esc(m.title)}</b>${m.cost != null ? `<span class="cost">${souls(m.cost)}</span>` : ""}${sureTag(m.sure)}</div>` +
-            `<p class="facts">${factsOf(m, L)}</p><p class="better">${esc(m.better)}</p></li>`).join("");
+            `<p class="facts">${factsOf(m, L, boardAt ? (t, c) => `<a class="to-board" href="${boardAt(t - 5, c, [P.slot])}">${mmss(t)}</a>` : undefined)}</p><p class="better">${esc(m.better)}</p></li>`).join("");
         const mine = focus && P.account_id === focus;
         return `<details class="mist${top ? "" : " clean"}${mine ? " me" : ""}"${mine ? " open" : ""}>${sum}${body ? `<ul>${body}</ul>` : ""}</details>`;
 
@@ -218,13 +224,23 @@ export function timeCard(A, L, nameOf, stretch = null, link = null) {
 // split by kind (guns, abilities, melee, items and other, troopers and structures), and the enemy
 // hero who did the most of it.
 const KILL_PARTS = { gun: "Guns", ability: "Abilities", melee: "Melee", other: "Items, other", units: "Troopers, structures" };
-export function killedCard(A, L, nameOf) {
+export function killedCard(A, L, nameOf, toBoard = null) {
 
     if(!A.killed && !A.held)
         return "";
     // seconds held, against the lobby: each gauge runs to the most-held hero, the tick is the median
     const helds = A.players.map((P) => P.held?.held || 0);
     const most = Math.max(...helds, 1), mid = median(helds);
+    // the hero who did the most opens the board just before the first death they finished, both marked
+    const topHtml = (P, K, top) => {
+
+        const by = A.players.find((x) => x.team !== P.team && x.hero_id === K.top.hero_id)?.slot;
+        const d = toBoard && by != null ? A.map?.deaths?.find((x) => x.slot === P.slot && x.killer === by) : null;
+        const inner = `${img(top.icon, top.name)}<b>${pct(K.top.share)}</b>`;
+        return d ? `<a class="kb-top" href="${esc(toBoard(d.t - 8, "killer", [P.slot, by]))}" title="${esc(top.name)}: their first kill on ${esc(L.H(P.hero_id).name)}, ${mmss(d.t)}, on the board">${inner}</a>`
+            : `<span class="kb-top" title="${esc(top.name)}">${inner}</span>`;
+
+    };
     const row = (P) => {
 
         const K = P.killed, H = L.H(P.hero_id);
@@ -240,7 +256,7 @@ export function killedCard(A, L, nameOf) {
         const died = `<span class="kb-died">${P.deaths} ${P.deaths === 1 ? "death" : "deaths"}</span>`;
         return `<div class="kb-row${A.held ? " cc" : ""}"><span class="who">${img(H.icon, H.name)}<span class="nm">${name ? `${esc(name)}<small><span class="kb-hn">${esc(H.name)}</span>&nbsp;·&nbsp;${died}</small>` : `${esc(H.name)}<small>${died}</small>`}</span></span>` +
             `<span class="kb-bar${K ? "" : " none"}">${bar}</span>` +
-            (top ? `<span class="kb-top" title="${esc(top.name)}">${img(top.icon, top.name)}<b>${pct(K.top.share)}</b></span>` : `<span class="kb-top none">–</span>`) + cc + `</div>`;
+            (top ? topHtml(P, K, top) : `<span class="kb-top none">–</span>`) + cc + `</div>`;
 
     };
     const side = (t) => `<div class="team t${t}${A.won === t ? " won" : ""}"><h4>${esc(TEAMS[t])}</h4>` +
@@ -264,7 +280,7 @@ const PHASES = [
 // each team's base at its own end. A filled dot died in a fight, a ring died alone; the focused
 // player's deaths are drawn on top with their time and a line from where the killer stood.
 // phase: a PHASES key from the address; link(k) gives that phase's address.
-export function mapCard(A, L, nameOf, focus, phase, link) {
+export function mapCard(A, L, nameOf, focus, phase, link, toBoard = null) {
 
     const M = A?.map;
     if(!M)
@@ -277,27 +293,18 @@ export function mapCard(A, L, nameOf, focus, phase, link) {
     const heroOf = (slot) => (who.has(slot) ? L.H(who.get(slot).hero_id).name : "a hero");
     const mine = (d) => focus != null && Number(who.get(d.slot)?.account_id) === focus;
 
-    // the walked ground, one rect per run of cells with the same shade in a row
-    const cw = W / M.cols, ch = H / M.rows;
-    const cells = M.cells.slice().sort((a, b) => a[1] - b[1] || a[0] - b[0]);
-    let ground = "";
-    for(let i = 0; i < cells.length;) {
-
-        const [c, r, g] = cells[i];
-        let j = i + 1;
-        while(j < cells.length && cells[j][1] === r && cells[j][2] === g && cells[j][0] === cells[j - 1][0] + 1)
-            j++;
-        ground += `<rect class="g${g}" x="${(c * cw).toFixed(1)}" y="${(r * ch).toFixed(1)}" width="${((j - i) * cw + 0.6).toFixed(1)}" height="${(ch + 0.6).toFixed(1)}"/>`;
-        i = j;
-
-    }
+    // the walked ground as smooth outlines, as on the strategy board
+    const shades = new Map(M.cells.map(([c, r, g]) => [r * M.cols + c, g]));
+    const ground = groundPaths((r, c) => shades.get(r * M.cols + c) || 0, M.cols, M.rows, W, H);
     const shown = M.deaths.filter((d) => inPhase(d));
     const dot = (d) => {
 
         const name = nameOf(who.get(d.slot) || {});
         const how = d.alone ? "alone" : `in a fight, ${TEAMS[0]} lost ${d.fight[0]} and ${TEAMS[1]} ${d.fight[1]}`;
-        return `<circle class="dd d${d.team}${d.alone ? " alone" : ""}${mine(d) ? " me" : ""}" cx="${X(d.x)}" cy="${Y(d.y)}" r="${mine(d) ? 15 : 10}">` +
+        const c = `<circle class="dd d${d.team}${d.alone ? " alone" : ""}${mine(d) ? " me" : ""}" cx="${X(d.x)}" cy="${Y(d.y)}" r="${mine(d) ? 15 : 10}">` +
             `<title>${esc(heroOf(d.slot))}${name ? ` (${esc(name)})` : ""} died at ${mmss(d.t)}${d.killer != null && who.has(d.killer) ? ` to ${esc(heroOf(d.killer))}` : ""}, ${how}</title></circle>`;
+        // each death opens the board a few seconds before it, the dead hero and the killer marked
+        return toBoard ? `<a href="${esc(toBoard(d.t - 8, "died", [d.slot, ...(d.killer != null && who.has(d.killer) ? [d.killer] : [])]))}">${c}</a>` : c;
 
     };
     const focused = shown.filter(mine);
@@ -330,7 +337,8 @@ export function mapCard(A, L, nameOf, focus, phase, link) {
         `<span class="t1" role="columnheader">${esc(TEAMS[1])}</span></div>` +
         rows.map(([label, f]) => `<div class="dm-row" role="row"><span class="dm-lab" role="rowheader">${label}</span>${side(0, count(0, f))}${side(1, count(1, f))}</div>`).join("") + `</div>`;
     const me = focus != null ? A.players.find((x) => Number(x.account_id) === focus) : null;
-    const mineNote = me ? `<p class="dm-me">${esc(nameOf(me) || L.H(me.hero_id).name)}: ${focused.length ? focused.map((d) => mmss(d.t)).join(", ") : "no deaths"}</p>` : "";
+    const at = (d) => (toBoard ? `<a href="${esc(toBoard(d.t - 8, "died", [d.slot, ...(d.killer != null && who.has(d.killer) ? [d.killer] : [])]))}">${mmss(d.t)}</a>` : mmss(d.t));
+    const mineNote = me ? `<p class="dm-me">${esc(nameOf(me) || L.H(me.hero_id).name)}: ${focused.length ? focused.map(at).join(", ") : "no deaths"}</p>` : "";
     const legend = `<ul class="tu-legend dm-legend"><li><i class="dm-key"></i>Died in a fight</li><li><i class="dm-key alone"></i>Died alone</li>` +
         (focused.some((d) => d.kx != null) ? `<li><i class="dm-key kl"></i>From the killer</li>` : "") + `</ul>`;
     const lost = (M.unplacedAt || []).filter((t) => inPhase({ t })).length;

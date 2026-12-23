@@ -15,6 +15,7 @@ import { playersView, playerView } from "./player.js";
 import { leaderboardView } from "./leaderboard.js";
 import { patchesView } from "./patches.js";
 import { boardView, mountBoards } from "./board.js";
+import { mountCaseWall, mountPage, pageSheet, noteCase } from "./casewall.js";
 
 
 // [address pattern, sidebar entry, view]
@@ -64,11 +65,14 @@ export async function route(ctx, hash) {
     for(const [re, nav, view] of ROUTES) {
 
         const m = path.replace(/\/$/, "").match(re);
-        if(m)
-            return { nav, out: await view(ctx, m.map(decodeURIComponent), q) };
+        if(!m)
+            continue;
+        const out = await view(ctx, m.map(decodeURIComponent), q);
+        // the home is the case wall; every other page hangs on it as one big sheet
+        return { nav, out: typeof out === "string" && m[0] ? pageSheet(out) : out };
 
     }
-    return { nav: "", out: `<h1>Page not found</h1><p><a href="${href("")}">Back to the Deadlock home</a></p>` };
+    return { nav: "", out: pageSheet(`<h1>Page not found</h1>`) };
 
 }
 
@@ -79,6 +83,23 @@ const $ = (id) => globalThis.document?.getElementById?.(id);
 
 if($("view"))
     boot();
+
+
+// A tab row that scrolls sideways (narrow screens) starts with its open tab in view, so a tab past the
+// edge (the hero page's Eternus) is not hidden when it is the one open.
+export function showOpenTabs(root) {
+
+    for(const nav of root.querySelectorAll("nav.dl-tabs.ptabs")) {
+
+        const on = nav.querySelector("a.on");
+        if(!on || nav.scrollWidth <= nav.clientWidth)
+            continue;
+        const a = on.getBoundingClientRect(), n = nav.getBoundingClientRect();
+        nav.scrollLeft += a.left - n.left - (n.width - a.width) / 2;
+
+    }
+
+}
 
 
 function boot() {
@@ -121,7 +142,10 @@ function boot() {
         if(r.out?.redirect)
             return location.replace(r.out.redirect);
         $("view").innerHTML = r.out;
+        $("view").classList.toggle("on-wall", !!$("view").querySelector(".cw-page"));
         mountBoards($("view"));
+        mountCaseWall($("view"));
+        showOpenTabs($("view"));
         $("view").classList.remove("loading");
         for(const a of document.querySelectorAll(".dl-side a[data-nav]"))
             a.classList.toggle("on", a.dataset.nav === r.nav);
@@ -129,6 +153,12 @@ function boot() {
         document.title = (h1 ? h1.textContent.trim() + " - " : "") + "Deadlock - Anemois's Website";
         if(!same)
             window.scrollTo(0, 0);
+        if(!same)
+            mountPage($("view"), r.nav);
+        // a match or player opened: it goes on the wall's "Open cases" sheet
+        const kase = $("view").querySelector("[data-case]");
+        if(kase)
+            noteCase(path, kase.dataset.case);
 
     }
 
@@ -144,6 +174,16 @@ function boot() {
         }
         if(e.target.closest("#pop .close") || e.target.id === "pop")
             return closePop();
+        // a long list cut short: its button shows the rest, and hides it again
+        const more = e.target.closest("button[data-more]");
+        if(more) {
+
+            const all = more.closest(".dl-card").classList.toggle("all");
+            more.setAttribute("aria-expanded", String(all));
+            more.textContent = all ? more.dataset.less : more.dataset.more;
+            return;
+
+        }
         if(e.target.closest("a, button, input, select"))
             return;
         const row = e.target.closest("tr[data-toggle]");
@@ -228,27 +268,30 @@ function boot() {
 
     async function fromFile() {
 
-        let best = null;
-        for(const url of params.get("data") ? [params.get("data")] : SOURCES) {
+        const urls = params.get("data") ? [params.get("data")] : SOURCES;
+        // the first source may already be on its way from index.html; it is used once, on the first load
+        const early = window.dlEarly;
+        window.dlEarly = null;
+        // every source at once, so a missing one costs no extra round trip; the newest wins
+        const got = await Promise.all(urls.map(async (url, i) => {
 
             try {
 
-                const r = await fetch(url, { cache: "no-cache" });
+                const r = (!i && early && await early) || await fetch(url, { cache: "no-cache" });
                 if(!r.ok)
                     throw new Error("HTTP " + r.status);
-                const s = await r.json();
-                if(!best || s.generated_at > best.generated_at)
-                    best = s;
+                return await r.json();
 
             }
             catch(e) {
 
                 log(`No snapshot at ${url.split("?")[0]} (${e.message || e}).`);
+                return null;
 
             }
 
-        }
-        return best;
+        }));
+        return got.filter(Boolean).reduce((best, s) => (!best || s.generated_at > best.generated_at ? s : best), null);
 
     }
 

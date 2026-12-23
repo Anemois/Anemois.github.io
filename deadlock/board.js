@@ -4,6 +4,7 @@
 // a timeline puts every player where they stood at that second, with fallen structures and the dead.
 // Views build HTML strings (also drawn in Node for the tests); mountBoards() wires them up in the browser.
 import { MAP, toBoard } from "./mapdata.js";
+import { groundPaths } from "./ground.js";
 import { esc, href, mmss, TEAMS, help } from "./ui.js";
 
 
@@ -24,29 +25,10 @@ let boardSeq = 0;
 
 let groundCache = null;
 
-// The walked ground: one rect per run of same-shade cells in a row.
+// The walked ground as smooth outlines (ground.js), drawn once.
 function groundSvg() {
 
-    if(groundCache)
-        return groundCache;
-    const cw = W / MAP.cols, ch = H / MAP.rows;
-    let out = "";
-    MAP.ground.forEach((row, r) => {
-
-        for(let c = 0; c < row.length;) {
-
-            const g = row[c];
-            let e = c + 1;
-            while(e < row.length && row[e] === g)
-                e++;
-            if(g !== "0")
-                out += `<rect class="g${g}" x="${(c * cw).toFixed(1)}" y="${(r * ch).toFixed(1)}" width="${((e - c) * cw + 0.6).toFixed(1)}" height="${(ch + 0.6).toFixed(1)}"/>`;
-            c = e;
-
-        }
-
-    });
-    return (groundCache = out);
+    return (groundCache ??= groundPaths((r, c) => +MAP.ground[r][c], MAP.cols, MAP.rows, W, H));
 
 }
 
@@ -77,6 +59,19 @@ function structuresSvg() {
 }
 
 
+// a faint survey grid under the ground, one square per tenth of the width
+const gridSvg = () => {
+
+    let d = "";
+    for(let x = 100; x < W; x += 100)
+        d += `M${x} 0V${H}`;
+    for(let y = 100; y < H; y += 100)
+        d += `M0 ${y}H${W}`;
+    return `<path class="sb-grid" d="${d}"/>`;
+
+};
+
+
 function mapSvg(id, tokens) {
 
     const boss = MAP.boss ? `<g class="sb-boss"><title>Mid Boss</title><circle cx="${X(MAP.boss.x)}" cy="${X(MAP.boss.y)}" r="22"/>` +
@@ -85,7 +80,7 @@ function mapSvg(id, tokens) {
     return `<svg class="sb-map" viewBox="0 0 ${W} ${H}" role="img" aria-label="Strategy board map">` +
         `<defs><clipPath id="sbc-${id}" clipPathUnits="objectBoundingBox"><circle cx="0.5" cy="0.5" r="0.5"/></clipPath>` +
         INKS.map(([k]) => `<marker id="sba-${id}-${k}" class="ink-${k}" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker>`).join("") +
-        `</defs><rect class="bg" width="${W}" height="${H}"/><g class="sb-ground">${groundSvg()}</g>` +
+        `</defs><rect class="bg" width="${W}" height="${H}"/>${gridSvg()}<g class="sb-ground">${groundSvg()}</g>` +
         `<line class="sb-half" x1="0" x2="${W}" y1="${X(MAP.boss?.y ?? MAP.aspect / 2)}" y2="${X(MAP.boss?.y ?? MAP.aspect / 2)}"/>` +
         structuresSvg() + boss + side + `<g class="sb-ink"></g><g class="sb-toks">${tokens.map((t, i) => tokenSvg(id, t, i)).join("")}</g></svg>`;
 
@@ -95,8 +90,8 @@ function mapSvg(id, tokens) {
 function tokenSvg(id, t, i) {
 
     const x = (t.x * W).toFixed(1), y = (t.y * W).toFixed(1);
-    return `<g class="sb-tok t${t.team}" data-i="${i}" transform="translate(${x} ${y})" tabindex="0" role="button" aria-label="${esc(`${t.label || t.name || "Hero"}, ${TEAMS[t.team]}`)}"><title>${esc(t.label || t.name || "")}</title>` +
-        `<circle class="hit" r="${TOKEN_R + 14}"/><circle class="ring" r="${TOKEN_R}"/>` +
+    return `<g class="sb-tok t${t.team}${t.marked ? " marked" : ""}" data-i="${i}" transform="translate(${x} ${y})" tabindex="0" role="button" aria-label="${esc(`${t.label || t.name || "Hero"}, ${TEAMS[t.team]}`)}"><title>${esc(t.label || t.name || "")}</title>` +
+        `<circle class="hit" r="${TOKEN_R + 14}"/>${t.marked ? `<circle class="mark" r="${TOKEN_R + 9}"/>` : ""}<circle class="ring" r="${TOKEN_R}"/>` +
         `<text class="ini" dy="0.36em">${esc(initials(t.name))}</text>` + (t.icon ? portrait(id, t.icon) : "") +
         `<text class="cd" y="${TOKEN_R + 26}"></text></g>`;
 
@@ -159,12 +154,14 @@ export function boardView(ctx) {
 
 // players: [{player_slot, team, hero_id, name, deaths: [{t, dur}]}], from the match view.
 // at(slot, t) gives a position in game units (analysis.js pathsOf). objectives / bosses as in the metadata.
-export function matchBoard(ctx, { players, at, dur, objectives, bosses, matchId, start }) {
+// From the match review: mark lists the player slots a finding is about, and note ({label, back}) names
+// the finding and links back to it.
+export function matchBoard(ctx, { players, at, dur, objectives, bosses, matchId, start, mark = [], note = null }) {
 
     const { L } = ctx;
     const id = "b" + ++boardSeq;
     const end = Math.max(1, Math.floor(dur));
-    const tokens = players.map((p) => ({ team: p.team, hero: p.hero_id, name: L.H(p.hero_id).name, label: p.name ? `${L.H(p.hero_id).name} (${p.name})` : L.H(p.hero_id).name, icon: L.H(p.hero_id).icon, x: -1, y: -1 }));
+    const tokens = players.map((p) => ({ team: p.team, hero: p.hero_id, name: L.H(p.hero_id).name, label: p.name ? `${L.H(p.hero_id).name} (${p.name})` : L.H(p.hero_id).name, icon: L.H(p.hero_id).icon, x: -1, y: -1, marked: mark.includes(p.player_slot) }));
     // one position a second per player (NaN where the data has none: dead, or the path doesn't reach)
     const pos = players.map((p) => {
 
@@ -203,8 +200,12 @@ export function matchBoard(ctx, { players, at, dur, objectives, bosses, matchId,
         `<div class="sb-ticks">${ticks}</div><div class="sb-mins">${minutes}</div></div><output class="sb-clock">${mmss(BOARDS.get(id).start)}</output></div>`;
     const read = `<div class="sb-read"><span class="r0"><b data-r="k0">0</b> ${esc(TEAMS[0])}</span><span class="sb-alive"><b data-r="a0">6</b>–<b data-r="a1">6</b> alive</span>` +
         `<span class="r1">${esc(TEAMS[1])} <b data-r="k1">0</b></span><span class="sb-bossread" data-r="boss"></span><span class="sb-lost" data-r="lost"></span>${help("board")}</div>`;
+    // the finding this board was opened from, with the heroes it is about
+    const marked = tokens.filter((t) => t.marked);
+    const caseLine = note ? `<p class="sb-case"><a href="${note.back}"><i aria-hidden="true">⟵</i>${esc(note.label)}</a>` +
+        `<span>${mmss(BOARDS.get(id).start)}</span>${marked.length ? `<span class="who">${marked.map((t) => `<b class="t${t.team}">${esc(t.label)}</b>`).join("")}</span>` : ""}</p>` : "";
     return `<section class="sb sb-match" data-board="${id}">${toolsHtml(`<button type="button" class="sb-act" data-act="take">To strategy board</button>`)}` +
-        time + read + `<div class="sb-stage">${mapSvg(id, tokens)}</div></section>`;
+        caseLine + time + read + `<div class="sb-stage">${mapSvg(id, tokens)}</div></section>`;
 
 }
 

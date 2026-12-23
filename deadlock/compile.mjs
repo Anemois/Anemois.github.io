@@ -26,9 +26,9 @@ const argOut = process.argv.indexOf("--out");
 const outDir = argOut > 0 ? resolve(process.argv[argOut + 1]) : join(root, "data");
 const log = (s) => console.log(new Date().toISOString().slice(11, 19), s);
 
-async function writeJsonAtomic(path, data) {
+async function writeJsonAtomic(path, data, replacer) {
     const tmp = path + ".tmp";
-    await writeFile(tmp, JSON.stringify(data));
+    await writeFile(tmp, JSON.stringify(data, replacer));
     await rename(tmp, path); // the page never sees a half-written file
 }
 
@@ -50,7 +50,10 @@ const snap = await buildSnapshot({
 });
 
 const saved = await saveStore(outDir, db, store);
-await writeJsonAtomic(join(outDir, "snapshot.json"), snap);
+// rates and averages to 5 decimals (a thousandth of a percent point): every page shows at most 2, and
+// the 16-digit floats were a sixth of the file the page downloads first
+const trim = (k, v) => (typeof v === "number" && !Number.isInteger(v) ? Math.round(v * 1e5) / 1e5 : v);
+await writeJsonAtomic(join(outDir, "snapshot.json"), snap, trim);
 // a few whole matches for checking the match analysis offline (dev/deadlock/real.mjs)
 const samples = await updateSamples(api, db, outDir, { log });
 log(`Samples: ${samples.kept} kept${samples.added ? `, added ${samples.added}` : ""}`);

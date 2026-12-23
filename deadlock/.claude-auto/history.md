@@ -62,6 +62,12 @@ rule in lessons.md.
    do the strategy board things there on the spot", "i dont want AI summeries of the build, rather i want you to
    grab the build id and builds from pro or eternus players that have high win rate". Plan in NOTES.md (top).
    Strategy board built Dec 22 (19:46 Taipei run): see "Strategy board" below.
+15. (Dec 23, 00:37 Taipei) "can you make the main screen like a jooted down detective board with lines leading
+   and pinned the different tabs, so the whole thing is you moving around in a 2d space to see info". Built as the
+   case wall (`casewall.js`, home.js): every tab a sheet pinned to a dark board, red string from the case file to
+   each and between related ones; drag, wheel or pinch to move and zoom, + / − / whole-wall buttons, arrows and
+   + / - / 0 on the keyboard, tabbing to a link brings its sheet into view. Under 760 px the same sheets stack in
+   one column on a red thread, so a phone scrolls as usual.
 
 ## The deadlocklabs player page, from the Dec 20 screenshots
 
@@ -219,3 +225,33 @@ build id (`/v1/analytics/hero-build-stats` for the games, `/v1/builds` for the b
 pros this site follows, only those that won more than they lost, ranked by the low end of the win rate's 95% range.
 Each shows its categories of items and its own skill order (`details.ability_order`). The Pro page lists its group's
 builds over every hero, or one hero's with `?hero=`. Each build names its author: the pros by the name this site knows them by, everyone else by their Steam name with their current rank badge. The builds' own descriptions stay out (the real ones are stream links and jokes).
+
+## Tables on phones (Dec 22, 22:47 UTC run)
+
+Found on the whole-site pass at 390 px: the match scoreboard's nine columns scrolled inside the card, and the score,
+the number a visitor opens the match for, sat past the right edge with only its first digit showing. Under 560 px
+it is now a card per player (stats with their own labels). The other wide tables (heroes, items, pro matches, a
+player's games) still scroll, but their name column stays pinned, so a row can be read at any scroll position.
+
+## Long pages and the first load (Dec 23, 23:46 UTC run)
+
+Whole-site pass, second half. The home's phone column was about 4,200 px (fake data), most of it the line-up and
+the meta tiles two by two: phones now show the best and worst four heroes with a button for every hero, and the
+meta tiles one line each. The hero page's left column ran about 2,900 px past the right one at 1440, mostly a
+30-row items table: it shows the 12 most bought, with a shared `button[data-more]` / `.clip12` pattern for the rest.
+First load, measured on a throttled line with the real Dec 22 snapshot: the snapshot fetch waited for every module,
+the live site fetched `./data/snapshot.json` (a 404) after it in sequence, rates were 16-digit floats, and the e6 and
+DLNS cohorts carried build paths no page reads (about 40% of the file). Fixed all four; 1.68 MB / 265 KB gzipped to
+0.92 MB / 175 KB, home first load 3.2 s to 2.5 s on slow 3G and 0.91 s to 0.70 s on 4G.
+
+
+## Tabs as a file folder, and the tab row at 870 px (Dec 23, 01:46 UTC run)
+
+Roadmap 0 (f), from Anemois's case-wall idea (Dec 23 00:37 Taipei). The match and player pages' tab rows are now a
+file folder's tabs on desktop: `folder(nav, inner)` in ui.js wraps what a tab opens, the closed tabs tuck behind the
+folder (folder z-index 1, open tab 2, the nav itself none) and the open tab's strip hides the folder's top line.
+The tabs are moved only with transforms, because browser.mjs's one-row check compares each tab's offsetTop and a
+`top:` or a taller open tab would read as a wrap. Testing at 870 px (browser.mjs now takes `WIDTHS=`) found the
+player page's seven tabs wrapped onto a second line there before this change, and overflowed by 70 px once the
+folder row stopped wrapping; from 861 to 1000 px the tabs use 12 px type. Also measured: packing the snapshot's
+counters as arrays saves only 3 KB gzipped (keys compress well), so `general` stays as it is.

@@ -92,11 +92,14 @@ try {
     fs.rmSync(old, {recursive: true, force: true});
 
     const snap = JSON.parse(fs.readFileSync(path.join(out, "snapshot.json"), "utf8"));
+    // the snapshot is the page's first download: rates and averages are cut to 5 decimals
+    if(/\d\.\d{6,}/.test(fs.readFileSync(path.join(out, "snapshot.json"), "utf8")))
+        fail("snapshot: numbers with more than 5 decimals (the trim in compile.mjs is gone)");
     for(const k of ["e6", "dlns", "pro"]){
 
         const c = snap.pro.cohorts[k];
-        if(!c.matches || !c.heroes.length || !Object.keys(c.builds).length)
-            fail(`pro cohort ${k} is empty`);
+        if(!c.matches || !c.heroes.length || (k === "pro" ? !Object.keys(c.builds || {}).length : c.builds))
+            fail(`pro cohort ${k} is empty, or keeps build paths no page reads (only "pro" has them)`);
 
     }
     if(Object.keys(snap.assets.items).some((id) => Number(id) >= 1900))
@@ -159,6 +162,9 @@ try {
             fail(`${hash} has an instruction line`);
         if(/class="help"[^>]*>[^?<]/.test(html))
             fail(`${hash} has a help button with words instead of "?"`);
+        // every page but the home hangs on the case wall as one sheet, with a pin back to it
+        if(html && hash.replace(/^#\/?/, "") && !/^<svg class="cw-page-strings"[^]*<article class="cw-page"><i class="cw-pin"[^>]*><\/i><a class="cw-back" href="#\/">/.test(html))
+            fail(`${hash} is not a sheet on the case wall, or has no way back to it`);
         return {html, out: r.out, nav: r.nav};
 
     };
@@ -168,6 +174,63 @@ try {
     const home = (await page("#/")).html;
     expect(count(home, /class="tile/g) >= 4, "home: fewer than 4 meta tiles");
     expect(/class="tier-row"/.test(home) && /class="mrow"/.test(home), "home: no tier rows or pro matches");
+    // the case wall: every tab of the side menu pinned as a sheet, each joined to the case file by string
+    expect(/class="cw-wall"/.test(home) && /class="cw-sheet[^"]* cw-case"/.test(home), "home: no case wall or case file");
+    for(const tab of ["heroes", "items", "pro", "matches", "board", "players", "leaderboard", "patches"])
+        expect(new RegExp(`class="cw-sheet[^"]*" data-id="[\\w-]+" data-href="#/${tab}"`).test(home), `home: no ${tab} sheet pinned to the case wall`);
+    expect(count(home, /class="cw-sheet/g) - 1 <= count(home, /<path d="M[\d.]+ [\d.]+ Q/g), "home: a sheet hangs on the wall without a string");
+    expect(/<svg class="cw-map"[^>]*><path class="g1"/.test(home), "home: the board sheet has no map sketch");
+    expect(!/style="[^"]*NaN/.test(home), "home: a sheet's position is not a number");
+    // the strings say what joins two sheets; the Leaderboard note fills in live with that region's top five
+    expect(count(home, /<span class="cw-label" style="--x:\d+;--y:\d+;--r:-?[\d.]+deg" data-curve="[\d -]+" data-t="[\d.]+">[a-z ]+<\/span>/g) >= 5, "home: the strings between sheets have no labels");
+    {
+
+        const hm = await import(pathToFileURL(path.join(site, "deadlock/home.js")));
+        const cw = await import(pathToFileURL(path.join(site, "deadlock/casewall.js")));
+        const zones = {"Asia/Taipei": "Asia", "America/Sao_Paulo": "SAmerica", "America/Argentina/Buenos_Aires": "SAmerica", "America/New_York": "NAmerica", "Australia/Sydney": "Oceania", "Pacific/Auckland": "Oceania", "Europe/Berlin": "Europe", "UTC": "Europe"};
+        for(const [z, want] of Object.entries(zones))
+            expect(hm.homeRegion(z) === want, `home: the time zone ${z} gives the ${hm.homeRegion(z)} ladder, not ${want}`);
+        // the line-up: every hero with a mugshot plate, best win rate first
+        const mugs = [...home.matchAll(/<span class="plate"><small>(\d+)<\/small><span class="(?:up|down|)">([\d.]+)%<\/span>/g)];
+        expect(mugs.length === Object.values(snap.assets.heroes).length || mugs.length >= 20, `home: the line-up has ${mugs.length} heroes`);
+        expect(mugs.every((m, i) => +m[1] === i + 1 && (!i || +mugs[i - 1][2] >= +m[2])), "home: the line-up is not in win-rate order");
+        // phones show the best and worst four; the button after the line-up names every hero's count
+        expect(mugs.length <= 8 || new RegExp(`</ol><button class="cw-allmugs" type="button" aria-expanded="false" data-n="${mugs.length}">All ${mugs.length} heroes</button>`).test(home), "home: the line-up's button for every hero is missing or miscounted");
+        // each mugshot keeps its hero's file, pinned over the wall on a click: numbers against a
+        // baseline, matchups against what strength predicts, and the way to the full hero page
+        const allFiles = [...home.matchAll(/<template data-file>([\s\S]*?)<\/template>/g)].map((m) => m[1]);
+        const files = allFiles.filter((f) => /^<header><h3><a href="#\/hero\//.test(f));
+        // each pro on the Pro meta sheet keeps a file too: win rate against the busiest pros, games
+        // against the median busy pro, the heroes they play most, and the way to their player page
+        const proFiles = allFiles.filter((f) => /^<header><h3><a href="#\/player\//.test(f));
+        expect(proFiles.length === Math.min(6, snap.pro.players.length) && files.length + proFiles.length === allFiles.length, `home: ${proFiles.length} pro files for ${snap.pro.players.length} pros`);
+        expect(proFiles.every((f) => /games won, the busiest pros \d+%/.test(f) && /games this week, the median of the \d+ busiest \d+/.test(f) && /<h4>Plays most<\/h4>/.test(f) && /class="cw-x"/.test(f) && /class="cw-dossier-more" href="#\/player\/\d+"/.test(f)), "home: a pro file misses a baseline, its heroes, the close button or the way to the player page");
+        expect(proFiles.every((f) => !/<a [^>]*>(?:(?!<\/a>)[\s\S])*<a /.test(f)), "home: a pro file has a link inside a link");
+        expect(proFiles.some((f) => /<h4>Last seen<\/h4><ol><li><a href="#\/match\/\d+">[^]*?, (?:won|lost) \d+\/\d+\/\d+<\/span>/.test(f)), "home: no pro file shows the last pro match they were seen in");
+        expect(files.length === mugs.length, `home: ${files.length} hero files for ${mugs.length} mugshots`);
+        expect(files.every((f) => /<h3><a href="#\/hero\/[a-z0-9_-]+">/.test(f) && /win rate, against 50%/.test(f) && /the usual hero \d+%/.test(f) && /class="cw-x"/.test(f) && /class="cw-dossier-more" href="#\/hero\//.test(f)), "home: a hero file misses its title link, a baseline, the close button or the way to the hero page");
+        expect(files.filter((f) => /<h4>Hard against<\/h4>/.test(f) && /<h4>Easy against<\/h4>/.test(f)).length >= files.length * 0.8, "home: most hero files have no matchups");
+        expect(files.every((f) => !/<a [^>]*>(?:(?!<\/a>)[\s\S])*<a /.test(f)), "home: a hero file has a link inside a link");
+        expect(/data-late="l\d+"/.test(home), "home: the Leaderboard note does not wait for the live ladder");
+        const top = await hm.ladderTop(ctx, "Asia");
+        expect(count(top || "", /<li><span class="rk">/g) === 5 && /href="#\/player\/\d+"/.test(top), "home: the live top of the ladder has no five rows or player links");
+        // a link inside a sheet counts for its tab ("hero/x" is the heroes tab), so the page grows out of it
+        expect(cw.navOf("#/hero/lash") === "heroes" && cw.navOf("#/match/1?t=2") === "matches" && cw.navOf("#/") === "", "case wall: a sub-page link does not count for its tab");
+        // the matches and players opened lately hang on the wall as "Open cases", newest first
+        const kept = new Map();
+        globalThis.localStorage = {getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k)};
+        expect(!/cw-recent/.test((await page("#/")).html), "home: an Open cases sheet with nothing opened yet");
+        cw.noteCase("player/1049966963", "Some player, Eternus 2");
+        cw.noteCase("match/110000002", "Hidden King won 31 to 25, 35:12");
+        cw.noteCase("match/110000002", "Hidden King won 31 to 25, 35:12");
+        cw.noteCase("heroes", "not a case");
+        const withCases = (await page("#/")).html;
+        const cases = withCases.match(/<ol class="cw-cases">[^]*?<\/ol>/)?.[0] || "";
+        expect(count(cases, /<li>/g) === 2 && cases.indexOf("match/110000002") < cases.indexOf("player/1049966963"), "home: Open cases does not list the opened match and player once each, newest first");
+        expect(/class="cw-label"[^>]*>back on</.test(withCases), "home: Open cases is not strung to the Players sheet");
+        delete globalThis.localStorage;
+
+    }
 
     const heroes = (await page("#/heroes")).html;
     expect(count(heroes, /<tr[ >]/g) >= 30 && /<tr data-href="#\/hero\//.test(heroes) && /class="tier tier-/.test(heroes), "heroes: table has no rows or tiers");
@@ -178,6 +241,30 @@ try {
     for(const [re, what] of [[/class="phase"/, "build phases"], [/class="skills"/, "skill order"], [/Items on Test Hero 3/, "items per hero"],
         [/Hard against/, "matchups"], [/Win rate by rank/, "rank card"], [/class="spark/, "trend"], [/Recent changes/, "patch changes"], [/class="abil"/, "abilities"]])
         expect(re.test(hero), `hero page: no ${what}`);
+    // the items table keeps every row in the page, the first twelve shown, a button for the rest with the right count
+    const itemRows = (hero.match(/Items on Test Hero 3[\s\S]*?<\/section>/)?.[0].match(/<tr data-href/g) || []).length;
+    expect(itemRows <= 12 || new RegExp(`class="dl-card clip12"[\\s\\S]*?data-more="All ${itemRows} items"`).test(hero), `hero page: ${itemRows} items but no button to show past the first twelve`);
+    // the rank tabs are a file folder's tabs, as on the match and player pages: the strip and both columns
+    // sit in the one folder under them, read at the open rank
+    expect(/<nav class="dl-tabs ptabs htabs">[\s\S]*?All ranks[\s\S]*?<\/nav><div class="dl-folder"><div class="dl-strip">/.test(hero) && (hero.match(/class="dl-folder"/g) || []).length === 1 && /class="dl-folder">[\s\S]*class="dl-cols"/.test(hero), "hero page: the rank tabs are not a folder holding the page's cards");
+    // below the folder a long tab row scrolls sideways (five rank names wrapped at 560 px), and starts at
+    // the open tab
+    const tabCss = fs.readFileSync(path.join(site, "deadlock/deadlock.css"), "utf8");
+    expect(/@media \(max-width:860px\) \{\s*\.dl-tabs\.ptabs \{[^}]*flex-wrap:nowrap;[^}]*overflow-x:auto;/.test(tabCss) && /showOpenTabs\(\$\("view"\)\)/.test(fs.readFileSync(path.join(site, "deadlock/deadlock.js"), "utf8")), "pages: a long tab row wraps below 861 px, or does not start at its open tab");
+    // the skill order hangs in the side column next to the builds, and its grid shrinks to fit there
+    // (12 points in a 340 px column) instead of scrolling
+    const side = hero.match(/<aside>([\s\S]*)<\/aside>/)?.[1] || "";
+    expect(/class="skills"/.test(side) && side.indexOf('class="skills"') < side.indexOf("Hard against"), "hero page: the skill order is not first in the side column");
+    const css = fs.readFileSync(path.join(site, "deadlock/deadlock.css"), "utf8");
+    expect(/\.srow \{[^}]*grid-template-columns:minmax\(88px, 150px\) repeat\(var\(--n\), minmax\(15px, 26px\)\)/.test(css), "hero page: the skill grid no longer shrinks to fit a side column");
+    // a page's side column hangs as pinned notes on the wall, string behind them
+    expect(/\.cw-page \.dl-cols > aside > \.dl-card::before \{/.test(css) && /\.cw-page \.dl-cols > aside::before \{/.test(css), "pages: side-column cards are no longer pinned notes");
+    // on the wall a tab row is a folder's tabs: closed tabs tuck behind the folder, the open one sits on it,
+    // and only transforms move them (browser.mjs's one-row check reads offsetTop)
+    const fold = css.slice(css.indexOf(".cw-page .dl-tabs.ptabs {"), css.indexOf(".cw-page .dl-folder {") + 400);
+    expect(/\.cw-page \.dl-folder \{[^}]*z-index:1;/.test(fold) && /\.cw-page \.dl-tabs\.ptabs a\.on \{[^}]*z-index:2;/.test(fold) && !/\.cw-page \.dl-tabs\.ptabs \{[^}]*z-index/.test(fold) && !/\.cw-page \.dl-tabs\.ptabs a[^{]*\{[^}]*(\btop:|margin-bottom)/.test(fold.split(".cw-page .dl-folder {")[0].replace(/::(before|after) \{[^}]*\}/g, "")), "pages: the folder tabs lost their stacking, or move by something other than a transform");
+    // the player page's seven tabs on the narrowest desktop sheet (870 px) used to wrap, then overflow
+    expect(/@media \(min-width:861px\) and \(max-width:1000px\) \{\s*\.cw-page \.dl-tabs\.ptabs \{[\s\S]{0,200}\.cw-page \.dl-tabs\.ptabs a \{[^}]*font-size:12px/.test(css), "pages: the tab row lost its smaller type between 861 and 1000 px");
     // winning builds: real build ids that won more than they lost, best cautious rate first; no hand-written notes
     expect(/class="wb-id">3001</.test(hero) && /class="wb-id">3011</.test(hero) && !/class="wb-id">300[34]</.test(hero) && hero.indexOf(">3001<") < hero.indexOf(">3002<"),
         "hero page: winning builds missing, out of order, or a build that lost more than it won is listed");
@@ -223,10 +310,15 @@ try {
     // the match page is in tabs: Overview (decided, souls lead, scoreboard, lanes, objectives),
     // Mistakes, Time and Deaths (what killed them, where heroes died); each tab draws only its own cards
     const overview = (await page("#/match/" + matchId)).html;
+    // the match names itself for the wall's Open cases: who won, the kills, the length
+    expect(/<header class="dl-matchhead" data-case="(Hidden King|Archmother) won \d+ to \d+, \d+:\d\d">/.test(overview), "match: no case name for the wall's Open cases");
     const tabHtml = {};
     for(const k of ["mistakes", "time", "deaths"])
         tabHtml[k] = (await page(`#/match/${matchId}?tab=${k}`)).html;
     expect(/<nav class="dl-tabs ptabs mtabs">/.test(overview) && /href="#\/match\/\d+\?tab=mistakes">Mistakes <small>\d+<\/small>/.test(overview) && /href="#\/match\/\d+\?tab=deaths">Deaths <small>\d+<\/small>/.test(overview) && /href="#\/match\/\d+\?tab=time">Time</.test(overview), "match: no tabs, or a tab without its count");
+    // the tab row and what it opens are one file folder: the nav, then the folder holding the open tab
+    for(const html of [overview, tabHtml.mistakes, tabHtml.deaths])
+        expect(/<\/nav><div class="dl-folder">/.test(html) && (html.match(/class="dl-folder"/g) || []).length === 1, "match: the open tab's cards are not in one folder under the tab row");
     expect(/class="on" aria-current="true">Overview/.test(overview) && /class="on" aria-current="true">Mistakes/.test(tabHtml.mistakes) && /class="on" aria-current="true">Deaths/.test(tabHtml.deaths), "match: the open tab is not marked");
     expect(/What decided it/.test(overview) && /Scoreboard/.test(overview) && !/Costliest mistakes|Time from 10:00|What killed them|Where heroes died/.test(overview), "match: the overview draws other tabs' cards");
     expect(/Costliest mistakes/.test(tabHtml.mistakes) && !/Scoreboard|What decided it/.test(tabHtml.mistakes), "match: the mistakes tab is wrong");
@@ -239,7 +331,18 @@ try {
     expect(count(free, /class="sb-tok t[01]"/g) === 12 && count(free, /<select data-tok=/g) === 12 && count(free, /class="sb-obj /g) >= 20 && /data-tool="pen"/.test(free),
         "board: tokens, hero pickers, structures or tools missing");
     expect(/href="#\/match\/\d+\?tab=board">Board</.test(overview), "match: no Board tab");
-    expect(/class="to-board" href="#\/match\/\d+\?tab=board&t=\d+"/.test(overview), "match: the turning point does not open the board at its moment");
+    expect(/class="to-board" href="#\/match\/\d+\?tab=board&t=\d+&c=turn(&m=\d+(\.\d+)*)?"/.test(overview), "match: the turning point does not open the board at its moment");
+    // a finding opened on the board: its heroes marked, its name linking back to the tab it came from;
+    // an unknown finding or slot marks nothing
+    const opened = (await page(`#/match/${matchId}?tab=board&t=300&c=death&m=1.7.99&p=7`)).html;
+    expect(count(opened, /class="sb-tok t[01] marked"/g) === 2 && count(opened, /<circle class="mark"/g) === 2 &&
+        /<p class="sb-case"><a href="#\/match\/\d+\?tab=mistakes&p=7">/.test(opened) && /<span>5:00<\/span>/.test(opened),
+        "board: a finding opened on it does not mark its heroes or link back");
+    const stray = (await page(`#/match/${matchId}?tab=board&t=300&c=nonsense&m=`)).html;
+    expect(!/sb-case|marked/.test(stray), "board: an unknown finding or empty mark still draws a case line or marks");
+    const mistakesHtml = (await page(`#/match/${matchId}?tab=mistakes`)).html;
+    expect(!/class="to-board"/.test(mistakesHtml) || /class="to-board" href="#\/match\/\d+\?tab=board&t=\d+&c=(death|unspent)&m=\d+"/.test(mistakesHtml),
+        "mistakes: a timed fact links to the board without its case or player");
     const boardTab = (await page(`#/match/${matchId}?tab=board&t=600`)).html;
     expect(count(boardTab, /class="sb-tok t[01]"/g) === 12 && /type="range" min="0" max="\d+"[^>]*value="600"/.test(boardTab) && /class="k k[01]"/.test(boardTab) && /class="o o[01]"/.test(boardTab) && !/Scoreboard/.test(boardTab),
         "match: the Board tab lacks tokens, the timeline at ?t=, or its kill and structure marks");
@@ -248,6 +351,33 @@ try {
         "map data: ground rows are malformed, or team 0 does not spawn at the bottom");
     const back = toBoard({x: MAP.frame.ox, y: 0});
     expect(isFinite(back.x) && isFinite(back.y), "map data: toBoard gives no number");
+    // the ground is drawn as smooth closed outlines: a lone cell is dropped as a speck, a one-cell trail
+    // stays, the board's four shades are all there, and no outline carries a NaN
+    const {groundPaths} = await import(pathToFileURL(path.join(site, "deadlock/ground.js")));
+    const grid = (rows) => (r, c) => +(rows[r]?.[c] || 0);
+    expect(groundPaths(grid(["000", "010", "000"]), 3, 3, 30, 30) === "", "ground: a lone walked cell is drawn");
+    expect(/<path class="g1" fill-rule="evenodd" d="M[^"]+Z"/.test(groundPaths(grid(["00000", "11111", "00000"]), 5, 3, 50, 30)), "ground: a one-cell trail is lost");
+    const boardGround = free.match(/<g class="sb-ground">(.*?)<\/g>/s)?.[1] || "";
+    expect([1, 2, 3, 4].every((g) => boardGround.includes(`<path class="g${g}"`)) && !/NaN|undefined/.test(boardGround) && !/<rect/.test(boardGround),
+        "board: the ground is not four smooth layers");
+    expect(!/<rect class="g[1-4]"/.test((await page(`#/match/${matchId}?tab=deaths`)).html), "match: the death map still draws its ground as squares");
+    // each death on the map, and each of the focused player's death times, opens the board just before it
+    {
+
+        const someone = (await page(`#/match/${matchId}?tab=souls`)).html.match(/tab=souls&(?:amp;)?p=(\d+)/)?.[1];
+        const dm = (await page(`#/match/${matchId}?tab=deaths&p=${someone}`)).html;
+        const dots = count(dm, /<circle class="dd /g);
+        const linked = count(dm, /<a href="#\/match\/\d+\?tab=board&amp;p=\d+&amp;t=\d+&amp;c=died&amp;m=\d+(?:\.\d+)?"><circle class="dd /g);
+        expect(dots > 0 && linked === dots, `match: ${linked} of ${dots} deaths on the map open the board`);
+        const me = dm.match(/<p class="dm-me">[^]*?<\/p>/)?.[0] || "";
+        expect(me && (/no deaths<\/p>$/.test(me) || count(me, /\d+:\d\d/g) === count(me, /c=died[^"]*">\d+:\d\d<\/a>/g)), `match: the focused player's death times do not open the board (${me.slice(0, 120)})`);
+        expect(/A death on the map/.test((await page(`#/match/${matchId}?tab=board&t=300&c=died&m=1`)).html), "match: the board opened from a death does not name it");
+        // "What killed them": the enemy who did the most opens the board just before their first kill on that hero
+        const tops = count(dm, /<a class="kb-top" href="#\/match\/\d+\?tab=board&amp;p=\d+&amp;t=\d+&amp;c=killer&amp;m=\d+\.\d+" title="[^"]+: their first kill on [^"]+, \d+:\d\d, on the board">/g);
+        expect(tops >= 3 && tops <= count(dm, /class="kb-top"/g), `match: only ${tops} of the "what killed them" top killers open the board`);
+        expect(/First kill by the hero who did the most/.test((await page(`#/match/${matchId}?tab=board&t=300&c=killer&m=1`)).html), "match: the board opened from what killed them does not name it");
+
+    }
     // the death map's stretch tabs stay on the Deaths tab and keep the player
     expect(/href="#\/match\/\d+\?tab=deaths&p=7&dm=late"/.test((await page(`#/match/${matchId}?tab=deaths&p=7`)).html), "match: the death map's stretches leave the Deaths tab");
     // the Souls tab: every hero's line, souls a minute by stretch with lobby places, a picker; with a
@@ -277,10 +407,14 @@ try {
     const kpTeams = kp.reduce((m, x) => m.set(x[2], (m.get(x[2]) || 0) + 1), new Map());
     expect(kp.length === 12 && [...kpTeams.values()].every((n) => n % 6 === 0) && kp.every((x) => +x[1] <= 100 && +x[3] <= 100), "match: kill share is missing or not per team");
     // and it is (kills + assists) / team kills, read back from each row's K / D / A
-    const kdas = [...overview.matchAll(/<td class="n kda"><span[^>]*>(\d+)<\/span> \/ <span[^>]*>\d+<\/span> \/ <span[^>]*>(\d+)<\/span>/g)].map((x) => [+x[1], +x[2]]);
+    const kdas = [...overview.matchAll(/<td class="n kda"[^>]*><span[^>]*>(\d+)<\/span> \/ <span[^>]*>\d+<\/span> \/ <span[^>]*>(\d+)<\/span>/g)].map((x) => [+x[1], +x[2]]);
     const teamKills = [0, 1].map((t) => kdas.slice(t * 6, t * 6 + 6).reduce((n, x) => n + x[0], 0));
     expect(kdas.length === 12 && kp.every((x, i) => +x[2] === teamKills[i < 6 ? 0 : 1] && Math.abs(+x[1] - Math.min(100, (100 * (kdas[i][0] + kdas[i][1])) / +x[2])) < 0.51), "match: kill share does not match the scoreboard");
-    expect(count(match, /<td class="n msc"><b class/g) === 12 && count(match, /★ 1st/g) === 1 && /class="mstats"/.test(match) && /typical /.test(match), "match: no score, lobby place or stat bars per player");
+    expect(count(match, /<td class="n msc"[^>]*><b class/g) === 12 && count(match, /★ 1st/g) === 1 && /class="mstats"/.test(match) && /typical /.test(match), "match: no score, lobby place or stat bars per player");
+    // on a phone the header row is hidden and each stat carries its own label: every cell of every row needs one
+    const sbRows = [...match.matchAll(/<tr class="prow[^"]*"[^>]*>([\s\S]*?)<\/tr>/g)].map((x) => x[1]);
+    const unlabelled = sbRows.filter((r) => (r.match(/<td class="(?!who)[^"]*"/g) || []).length !== (r.match(/<td class="(?!who)[^"]*" data-l="/g) || []).length);
+    expect(sbRows.length === 12 && !unlabelled.length, `match: ${unlabelled.length} scoreboard rows have a stat cell without a phone label`);
     expect(/data-pop="mscore"/.test(match), "match: the score has no explanation");
     // Valve's MVP picks by the names (the fake match gives three), and each opened row's accolades:
     // best tier first, nothing unearned or unknown, first blood without a number, an explanation
@@ -641,6 +775,32 @@ try {
     expect(awayM(analyseMatch({...placed({12: 6000}), objectives: []}))?.list[0].defending === false, "analysis: a fight out on the map is marked as defending");
     expect(!analyseMatch(placed({})).players.some((x) => awayM(analyseMatch(placed({})), x.slot)) && !A.away, "analysis: heroes next to the fight, or a match without positions, count as away");
     expect(!awayM(analyseMatch({...placed({12: 6000}), objectives: [...made.objectives, {team: 0, team_objective_id: 1, destroyed_time_s: 990}]})), "analysis: a hero who was away while the team took a Guardian is flagged");
+    // the trade question (study only): Archmother's Walker falls at 16:40 and her team takes the other side's
+    // Guardian at 17:00; one of her heroes stands at that Guardian, the rest at the Walker
+    {
+
+        const {MAP: M} = await import(pathToFileURL(path.join(site, "deadlock/mapdata.js")));
+        const spot = (team, id) => {
+
+            const o = M.objectives.find((x) => x.team === team && x.id === id);
+            return {x: o.x * M.frame.size + M.frame.ox, y: -((o.y / M.aspect) * M.frame.sizeY + M.frame.oy)};
+
+        };
+        const walker = spot(1, 5), guardian = spot(0, 1);
+        const mine = made.players.filter((p) => p.team).map((p) => p.player_slot), trader = mine[0];
+        const G = analyseMatch({...made, objectives: [...made.objectives, {team: 0, team_objective_id: 1, destroyed_time_s: 1020}],
+            match_paths: {interval_s: 1, x_resolution: 1, y_resolution: 1, paths: made.players.map((p) => {
+
+                const q = p.player_slot === trader ? guardian : p.team ? walker : {x: 0, y: 0};
+                return {player_slot: p.player_slot, x_min: q.x, x_max: q.x, y_min: q.y, y_max: q.y, x_pos: Array(1800).fill(0), y_pos: Array(1800).fill(0)};
+
+            })}});
+        const fall = (slot) => G.players.find((x) => x.slot === slot).falls?.list.find((e) => e.t === 1000);
+        const t = fall(trader), d = fall(mine[1]);
+        expect(t?.away && t.atTrade && t.teamTraded && d && !d.away && !d.atTrade && d.teamTraded && d.far < 5,
+            `analysis: a structure fall is not read as away, at a trade or defended ${JSON.stringify({t, d})}`);
+
+    }
     const busy = (kind) => analyseMatch(pathOf(placed({12: 6000}), 12, (x) => ({combat_type: x.x_pos.map((_, i) => kind(i))})));
     expect(!awayM(busy((i) => (i >= 935 && i <= 962 ? 1 : 0))), "analysis: a hero fighting heroes elsewhere counts as away");
     const wave = awayM(busy(() => 2)), camps = awayM(busy(() => 3));
@@ -656,6 +816,24 @@ try {
     const respawned = placed({12: 6000});
     respawned.players = respawned.players.map((p) => p.player_slot === 12 ? {...p, death_details: [{game_time_s: 900, death_duration_s: 40}, ...p.death_details]} : p);
     expect(!awayM(analyseMatch(respawned)), "analysis: a hero who just respawned counts as away");
+    // late to a fight the team opened (study only): slot 12, 152 m off at 15:50, is late only when its side
+    // landed that fight's first kill; at 25 m (in the fight) or 203 m (too far to have been there) never
+    {
+
+        const f = aw.fights.find((x) => x.start === 950);
+        const opened = 1 - f.list[0].team;
+        const lt = aw.players.find((P) => P.slot === 12);
+        const l950 = lt.late?.list.find((x) => x.t === 950);
+        expect(opened === lt.team ? l950 && Math.round(l950.start) === 152 && l950.came === false : !l950, `analysis: late to a fight the team opened is misread ${JSON.stringify(l950)} opened by ${opened}`);
+        // the side that opened it: one of its heroes with no part in the deaths, moved 152 m off the first death
+        const idle = aw.players.find((P) => P.team === opened && !f.list.some((d) => d.slot === P.slot || d.killer === P.slot) && !P.gone);
+        const spot = f.spots[0].at.x; // the first death (placed() offsets are map units)
+        const lt2 = idle && analyseMatch(placed({12: 6000, [idle.slot]: spot + 6000})).players.find((P) => P.slot === idle.slot).late?.list.find((x) => x.t === 950);
+        expect(idle && lt2 && Math.round(lt2.start) === 152 && lt2.came === false && lt2.won === (f.winner === opened), `analysis: a hero 152 m off a fight their side opened is not late to it ${idle?.slot} ${JSON.stringify(lt2)}`);
+        expect(!analyseMatch(placed({12: 1000})).players.find((P) => P.slot === 12).late?.list.some((x) => x.t === 950) &&
+            !analyseMatch(placed({12: 8000})).players.find((P) => P.slot === 12).late?.list.some((x) => x.t === 950), "analysis: a hero in the fight, or too far off, counts as late to it");
+
+    }
     // heroes in each fight: Hidden King had 6 at the 15:50 fight, Archmother 5 (slot 12 away)
     const f950 = aw.fights.find((f) => f.start === 950);
     expect(f950?.size?.join() === "6,5" && analyseMatch(placed({})).fights.find((f) => f.start === 950).size.join() === "6,6" && !A.fights.some((f) => f.size), `analysis: heroes in a fight are miscounted ${f950?.size}`);
@@ -667,6 +845,11 @@ try {
     const sh = analyseMatch(shortG);
     expect(sh.short?.[1].lost === 2 && sh.short[1].short.map((f) => `${f.own}v${f.foe}/${f.away}`).join() === "5v6/1,2v6/4" && sh.short[0].short.length === 0, `analysis: fights lost a hero short are miscounted ${JSON.stringify(sh.short)}`);
     expect(/Archmother<\/span> lost both fights after the lanes with fewer heroes there than the enemy: 5 against 6 at 15:50 with 1 away and 2 against 6 at 25:00 with 4 away/.test(decidedCard(sh)), "analysis: fights lost a hero short are not on the match page");
+    // each of those times opens the board with the short side's heroes that were there marked
+    const shSlots = sh.short?.[1].short.map((f) => f.slots.length).join();
+    const shCard = decidedCard(sh, (t, c, slots = []) => `#b?t=${t}&c=${c}&m=${slots.join(".")}`);
+    const m2500 = shCard.match(/href="#b\?t=1495&c=fight&m=([\d.]*)">25:00</)?.[1].split(".").map(Number) || [];
+    expect(shSlots === "5,2" && m2500.length === 2 && m2500.every((x) => sh.players.find((P) => P.slot === x)?.team === 1), `analysis: a fight lost short does not mark the short side's heroes on the board ${shSlots} ${m2500}`);
     expect(!/fewer heroes/.test(decidedCard(aw)) && !/fewer heroes/.test(decidedCard(analyseMatch(placed({})))) && A.short === null && analyseMatch(placed({})).short[1].short.length === 0, "analysis: one fight lost short, even fights, or no positions make the fewer-heroes note");
     // a death in a lost fight is sorted (for the study) only when the side fought it with fewer heroes;
     // without positions every lost fight is. It is no longer marked as a mistake (retired Dec 22: on two sets
@@ -750,6 +933,9 @@ try {
     expect(!P(2).fightsLost && !P(2).picks, "analysis: a death in a won fight counts as a mistake");
     expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 7 ? {...p, death_details: [{game_time_s: 300, death_duration_s: 15}]} : p)}).players.find((x) => x.slot === 7).picks, "analysis: a lane death is counted twice, as a pick and in the lane");
     expect(has(1, "lane") && Math.abs(P(1).mistakes.find((m) => m.key === "lane").cost - 3 * 540) < 1, "analysis: the lost lane is missing or costed wrong");
+    // the same lane lost with a death in it is not marked: the death says it already (study, Dec 22)
+    expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 1 ? {...p, death_details: [{game_time_s: 300, death_duration_s: 15}, ...p.death_details]} : p)}).players.find((x) => x.slot === 1).mistakes.some((m) => m.key === "lane"),
+        "analysis: a lane lost with a lane death is still marked");
     // the same 1,620 souls behind, but under 15% of the lane opponent's souls (everyone 10k richer)
     const richer = {...made, players: made.players.map((p) => ({...p, net_worth: p.net_worth + 10000, stats: p.stats.map((s) => ({...s, net_worth: s.net_worth + 10000}))}))};
     expect(!analyseMatch(richer).players.find((x) => x.slot === 1).mistakes.some((m) => m.key === "lane"), "analysis: a lane 1.6k behind at 15k a side (11%) counts as lost");
@@ -816,18 +1002,20 @@ try {
     const buys = (next) => ({...made, players: made.players.map((p) => p === s8 ? {...p, items: [{item_id: 1, game_time_s: 100}, {item_id: 2, game_time_s: 1100}, {item_id: 3, game_time_s: 940}].slice(0, next)} : p)});
     price[2] = Math.floor(nw720 - 800 - 200) - 10;
     const un = (m) => m.players.find((x) => x.slot === 8).mistakes.find((k) => k.key === "unspent");
-    const u1 = un(analyseMatch(buys(2), {itemCost: cost}));
+    // (the rule judges deaths from 20:00 only; these checks move that start to 0 to test its working)
+    expect(!un(analyseMatch(buys(2), {itemCost: cost})), "analysis: unspent souls are judged at a death before 20:00");
+    const u1 = un(analyseMatch(buys(2), {itemCost: cost, unspentFrom: 0}));
     expect(u1 && u1.list.length === 1 && u1.list[0].item === 2 && Math.abs(u1.list[0].souls - (nw720 - 1000)) < 1 && u1.cost == null, `analysis: dying with the next item's souls unspent is not found ${JSON.stringify(u1)}`);
     price[2] = Math.floor(nw720 - 800 - 200) + 10;
-    expect(!un(analyseMatch(buys(2), {itemCost: cost})), "analysis: souls short of the next item count as unspent");
+    expect(!un(analyseMatch(buys(2), {itemCost: cost, unspentFrom: 0})), "analysis: souls short of the next item count as unspent");
     // an item bought after the sample but before the death was spent, not unspent
     price[2] = Math.floor(nw720 - 800 - 200) - 10; price[3] = 1600;
-    expect(!un(analyseMatch(buys(3), {itemCost: cost})), "analysis: an item bought just before the death is not subtracted");
+    expect(!un(analyseMatch(buys(3), {itemCost: cost, unspentFrom: 0})), "analysis: an item bought just before the death is not subtracted");
     // no item bought after the death: nothing to point at
-    expect(!un(analyseMatch(buys(1), {itemCost: cost})), "analysis: unspent souls flagged with no later purchase");
+    expect(!un(analyseMatch(buys(1), {itemCost: cost, unspentFrom: 0})), "analysis: unspent souls flagged with no later purchase");
     // a death in a won fight never counts, souls or not
-    expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 2 ? {...p, items: [{item_id: 2, game_time_s: 1700}]} : p)}, {itemCost: () => 1600}).players.find((x) => x.slot === 2).mistakes.some((m) => m.key === "unspent"), "analysis: a death in a won fight counts as unspent");
-    expect(/15:50: [\d.,k]+ unspent/.test(mistakesCard(analyseMatch(buys(2), {itemCost: cost}), {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: unspent souls are not on the match page");
+    expect(!analyseMatch({...made, players: made.players.map((p) => p.player_slot === 2 ? {...p, items: [{item_id: 2, game_time_s: 1700}]} : p)}, {itemCost: () => 1600, unspentFrom: 0}).players.find((x) => x.slot === 2).mistakes.some((m) => m.key === "unspent"), "analysis: a death in a won fight counts as unspent");
+    expect(/15:50: [\d.,k]+ unspent/.test(mistakesCard(analyseMatch(buys(2), {itemCost: cost, unspentFrom: 0}), {H: () => ({name: "x", icon: ""}), itemIcon: () => ""}, () => "")), "analysis: unspent souls are not on the match page");
     // what killed them (Valve's damage matrix, lethal damage), and no resist mistake: slot 3 dies at
     // 11:40, 16:40, 21:40 and 26:40 to slot 8, mostly to guns
     {
@@ -973,9 +1161,11 @@ try {
         const html = (await page(`#/player/1049966963${tab === "overview" ? "" : "?tab=" + tab}`)).html;
         for(const [re, what] of checks)
             expect(re.test(html), `player ${tab}: no ${what}`);
+        expect(/<nav class="dl-tabs ptabs">[\s\S]*?<\/nav><div class="dl-folder">/.test(html), `player ${tab}: the tab's cards are not in the folder under the tab row`);
 
     }
     const one = (await page("#/player/1049966963?hero=1&result=win&range=20")).html;
+    expect(/<header class="dl-playerhead" data-case="[^"]+">/.test(one), "player: no case name for the wall's Open cases");
     expect(/of \d+ games scored/.test(one) && !/No games match/.test(one) || /No games match/.test(one), "player: filters break the page");
     // the mode dropdown: the three modes split all games between them, and brawl games are scored
     // against street brawl players (that call sends no badge range, which the API refuses)
@@ -1059,6 +1249,24 @@ try {
         expect(HELP[k], `no explanation for the "${k}" popup`);
     const index = fs.readFileSync(path.join(site, "deadlock/index.html"), "utf8");
     expect(/id="view"/.test(index) && /id="pop"/.test(index) && !/id="caveats"/.test(index), "index.html: missing view or popup, or the old caveats list is back");
+    // the first load: every module deadlock.js reaches is preloaded (no waterfall, no stale entry), and the
+    // snapshot fetched early from index.html is the same address deadlock.js would fetch first
+    const reach = new Set();
+    const walk = (f) => {
+
+        if(reach.has(f))
+            return;
+        reach.add(f);
+        for(const m of fs.readFileSync(path.join(site, "deadlock", f), "utf8").matchAll(/^import[^;]*?from\s+"\.\/([^"]+)"/gms))
+            walk(m[1]);
+
+    };
+    walk("deadlock.js");
+    reach.delete("deadlock.js");
+    const preloaded = [...index.matchAll(/rel="modulepreload" href="\.\/([^"]+)"/g)].map((m) => m[1]);
+    expect(preloaded.length === reach.size && preloaded.every((f) => reach.has(f)), `index.html: modulepreload list is out of date (missing ${[...reach].filter((f) => !preloaded.includes(f)).join(", ") || "none"}; extra ${preloaded.filter((f) => !reach.has(f)).join(", ") || "none"})`);
+    const early = index.match(/window\.dlEarly[\s\S]*?fetch\("([^"]+)"/)?.[1];
+    expect(early && fs.readFileSync(path.join(site, "deadlock/deadlock.js"), "utf8").includes(`"${early}"`), "index.html: the early snapshot fetch is missing or no longer matches SOURCES[0] in deadlock.js");
 
     if(!process.exitCode)
         console.log("deadlock smoke: ok");
