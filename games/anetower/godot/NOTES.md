@@ -8,14 +8,14 @@ Keep changes maintainable and reviewable on GPTower. The owner merges.
 
 ## For the director
 
-The first risky road can change the rest of a climb. In the seeded D1
-Akane fight (7919) a seal break let Index Pounce, and Spring ink+ could
-teach that trick permanently for this climb. A player now has a reason
-to study more Wards or chase another upgraded draft instead of resting.
+Shiro crossed the first wing at full HP with a starter deck and Mantle
+on D1 seed 7919. Her new sixth floor asks whether to keep the ice whole
+or ring for the ferry. In that seed the first hand has no Strike. Waiting
+to ring makes the next hit dangerous. The quiet road is safer.
 
-Next, play from a different heroine's first wish through Tamamo. The
-heroines have different hands but make the same story decisions. Let
-one heroine's promise change a choice on the road and pay it off later.
+Next, follow another heroine through the Archive. Its rooms still repeat
+the first wing's rhythm. Give the clocks a rule that changes how that
+heroine weighs time against her wish, without repeating the crossing.
 
 ## The game now
 
@@ -32,6 +32,10 @@ Until recruited, Index appears on the elite road at 2F, 12F and 22F.
 Break Page Theft to try a trick. The rescue draft guarantees both suits.
 Your first upgraded card of the chosen suit each turn calls Index.
 A Ward calls Pounce for damage. A Strike calls Cloak for block.
+
+Shiro's 6F choice changes her fight and may earn aid at Tamamo and a
+different ending. The other heroines still have a duel or an elite there.
+Crossing progress lives on the fight. Only its result travels with the run.
 
 ## Traps
 
@@ -58,3 +62,6 @@ connects a story climax to a test of learned skills. Each warden asks
 the player to spend a familiar resource on someone else's wish.
 [Anthony Giovannetti on risk and reward](https://maintainersanonymous.com/games/)
 inspired making an early elite pay off in later drafts and camp choices.
+[Emily Short on choice and agency](https://emshort.blog/2013/04/25/the-walking-dead-telltale/)
+informed the lake. Both roads rejoin, but the player defines what keeping
+Shiro’s promise means by how they fight.

@@ -105,7 +105,48 @@ func rescue_index() -> void:
 	check(r.floor == 3 and not r.has("cat_suit"), "Letting Index go")
 
 
+func last_crossing() -> void:
+	for road in [0, 1]:
+		var r := Climb.begin("shiro", 1, 7919)
+		r.floor = 6
+		Climb.route(r)
+		Climb.choose(r, road)
+		var missed := r.duplicate(true)
+		missed.fight.block = 40
+		Duel.skill(missed)
+		Climb.resolve(missed)
+		check(missed.screen == "reward" and missed.crossing == "alone", "Damage bypassed the promise")
+		for turn in 2:
+			var f: Dictionary = r.fight
+			if road == 0:
+				f.block = Duel.incoming(f)
+				Duel.end_turn(r)
+			else:
+				f.hand = ["shard", "berg"]
+				Duel.play(r, turn)
+				Duel.play(r, 1 - turn)
+				var hp: int = f.hp
+				check(Duel.skill(r) and not Duel.skill(r), "Bell must ring once per turn")
+				check(f.hp == hp and f.block == 9, "Bell spent the wrong resource")
+			Climb.resolve(r)
+			if turn == 0:
+				r = bytes_to_var(var_to_bytes(r))
+				check(r.fight.distance == 1, "Lost crossing progress")
+				if road == 1:
+					Duel.end_turn(r)
+		check(r.screen == "reward" and r.wardens.is_empty(), "Crossing must be a normal reward")
+		check(r.gold == (46 if road == 0 else 62), "Wrong road reward")
+		r.floor = 10
+		Climb.route(r)
+		Climb.choose(r, 0)
+		check(Duel.sealed(r.fight) == (road == 1), "Unexpected help with Tamamo’s seal")
+		check(r.fight.get("offerings", 0) == (1 - road), "Unexpected help with Tamamo’s lanterns")
+		Duel.end_turn(r)
+		check(not Duel.sealed(r.fight), "Ferryman stayed for a second turn")
+
+
 func _initialize() -> void:
+	last_crossing()
 	rescue_index()
 	peaceful_climb()
 	var stream := {"seed": 7919}

@@ -118,6 +118,8 @@ const ENEMIES := {
 	"hound": ["Lost hound", "flurry jab flurry"],
 	"tanuki": ["The impostor", "hex heavy flurry"],
 	"mimic": ["The Book Eater", "theft heavy jab"],
+	"wisp": ["Lake fire", "flurry heavy jab"],
+	"knight": ["The Ferryman", "hex heavy flurry"],
 	"doll": ["Porcelain bride", "hex flurry heavy"],
 	"automaton": ["Iron watchman", "jab heavy heavy"],
 	"page": ["Runaway page", "flurry venom jab"],

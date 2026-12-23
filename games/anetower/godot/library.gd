@@ -5,6 +5,8 @@ const Duel := preload("duel.gd")
 const Ledger := preload("ledger.gd")
 const Pact := preload("pact.gd")
 const Familiar := preload("familiar.gd")
+const Crossing := preload("crossing.gd")
+const Lake := preload("lake.gd")
 const ROOMS := {
 	"duel": ["Cross the stacks", "Defeat a story. Draft a card and earn 16 gold."],
 	"elite": ["Hunt a legend", "Harder duel. Upgraded draft and 32 gold."],
@@ -60,6 +62,10 @@ static func title(p: Page, ledger: Ledger, chosen: int, tier: int) -> void:
 static func journey(p: Page, r: Dictionary) -> void:
 	if r.screen == "route":
 		p.art.get_art("heroines/" + r.hero + "-battle")
+		if Crossing.at_lake(r):
+			Lake.fork(p)
+			return
+	var road: Dictionary = Crossing.ROADS.get(r.get("crossing", ""), {})
 	var scene: String = Book.BACKS[r.wing]
 	if r.screen == "camp":
 		scene = "bonfire"
@@ -107,7 +113,9 @@ static func journey(p: Page, r: Dictionary) -> void:
 				var foe: String = Book.WARDENS[r.wing]
 				p.rule(680, 511, 378, p.AQUA)
 				p.center("For peace    /    " + Book.PEACE[foe].wish, 869, 553, 23, p.AQUA)
-				p.center("%s on %d turns" % [Pact.price(foe, r.hero), Pact.goal(foe)], 869, 596, 21)
+				p.center(Pact.requirement(r, foe), 869, 596, 21)
+				if r.floor == 10 and not road.is_empty():
+					p.center(road.aid, 869, 631, 18, p.GOLD)
 		"camp":
 			p.center("By the last candle", 869, 295, 40)
 			p.center("A page can be mended. A promise can be sharpened.", 869, 350, 21, p.DIM)
@@ -131,7 +139,7 @@ static func journey(p: Page, r: Dictionary) -> void:
 			p.center("Lost in the stacks" if lost else title, 869, 287, 38)
 			p.center("A new path will open on your next climb." if lost else answer, 869, 351, 18)
 			if won:
-				p.center(Book.HEROES[r.hero].ending, 869, 409, 20, p.AQUA)
+				p.center(road.get("ending", Book.HEROES[r.hero].ending), 869, 409, 20, p.AQUA)
 				var endings := ["The village wakes to a fierce white noon.", "The sun rises slowly over the rooftops.", "Every window holds a tiny sun of its own."]
 				p.center(endings[r.gifts.count("Shelter")], 869, 451, 19, p.GOLD)
 				if not friends.is_empty():
@@ -189,10 +197,17 @@ static func rescue(p: Page, r: Dictionary) -> void:
 
 static func draft(p: Page, r: Dictionary) -> void:
 	var shop: bool = r.screen == "market"
-	p.center("The bookbinder" if shop else "A story joins your deck", 640, 170, 43)
+	var title := "The bookbinder" if shop else "A story joins your deck"
+	if Crossing.at_lake(r) and r.has("crossing"):
+		var road: Dictionary = Crossing.ROADS.get(r.crossing, {})
+		title = "The crossing is lost" if road.is_empty() else "A promise kept"
+		p.center(road.get("arrival", "Shiro climbs alone. The lake falls silent."), 640, 526, 23, p.GOLD)
+		if not road.is_empty():
+			p.center(road.aid, 640, 561, 19, p.AQUA)
+	p.center(title, 640, 170, 43)
 	p.center("One purchase   /   30 gold per card" if shop else "Choose one card or leave your deck as it is.", 640, 214, 22, p.GOLD)
 	var foe: String = Book.WARDENS[r.wing]
-	p.center("Peace with %s    /    %s on %d turns" % [Book.ENEMIES[foe][0], Pact.price(foe, r.hero), Pact.goal(foe)], 640, 252, 19, p.AQUA)
+	p.center("Peace with %s    /    %s" % [Book.ENEMIES[foe][0], Pact.requirement(r, foe)], 640, 252, 19, p.AQUA)
 	for i in r.options.size():
 		var action := "pick:%d" % i if not shop or r.gold >= 30 else ""
 		p.card(Rect2(221 + 291 * i, 284, 256, 190), Duel.card_stats(r, r.options[i]), action)

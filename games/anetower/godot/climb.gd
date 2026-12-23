@@ -5,6 +5,7 @@ const Luck := preload("luck.gd")
 const Duel := preload("duel.gd")
 const Pact := preload("pact.gd")
 const Familiar := preload("familiar.gd")
+const Crossing := preload("crossing.gd")
 const LAST := 30
 
 
@@ -61,7 +62,9 @@ static func enter(r: Dictionary, room: String) -> void:
 	if room in ["duel", "elite", "warden"]:
 		var foes: Array = Book.FAMILIES[r.wing]
 		var foe: String = Book.WARDENS[r.wing]
-		if room == "elite" and Familiar.waiting(r):
+		if Crossing.at_lake(r):
+			foe = Crossing.FERRY if room == "elite" else Crossing.ICE
+		elif room == "elite" and Familiar.waiting(r):
 			foe = Familiar.CAPTOR
 		elif room != "warden":
 			foe = foes[2 + Luck.roll(r, 2)] if room == "elite" else foes[Luck.roll(r, 3)]
@@ -85,7 +88,9 @@ static func resolve(r: Dictionary) -> void:
 	var f: Dictionary = r.fight
 	if r.hp <= 0:
 		r.screen = "lost"
-	elif f.hp <= 0 or Pact.complete(f):
+	elif f.hp <= 0 or Pact.complete(f) or Crossing.complete(f):
+		if f.foe in Crossing.ROADS:
+			r.crossing = f.foe if Crossing.complete(f) else "alone"
 		r.gold += 32 if f.elite else 16
 		if "Dew" in r.charms:
 			r.hp = mini(r.max_hp, r.hp + 4)

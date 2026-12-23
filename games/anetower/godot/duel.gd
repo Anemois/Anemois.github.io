@@ -4,6 +4,7 @@ extends RefCounted
 const Book := preload("book.gd")
 const Luck := preload("luck.gd")
 const Familiar := preload("familiar.gd")
+const Crossing := preload("crossing.gd")
 const NEED := {"veria": 5, "akane": 3, "shiro": 12, "homura": 6}
 const METER := {"veria": "poison", "akane": "combo", "shiro": "block", "homura": "heat"}
 
@@ -22,6 +23,7 @@ static func start(r: Dictionary, foe: String, elite: bool) -> void:
 	Luck.shuffle(r, r.fight.draw)
 	Familiar.fetch(r, r.fight.draw)
 	deal(r)
+	Crossing.arrival(r)
 
 
 static func deal(r: Dictionary) -> void:
@@ -112,6 +114,10 @@ static func ready(r: Dictionary) -> bool:
 	return not r.fight.used and r.fight[METER[r.hero]] >= NEED[r.hero]
 
 
+static func rings(f: Dictionary) -> bool:
+	return f.foe == Crossing.FERRY and sealed(f)
+
+
 static func skill(r: Dictionary) -> bool:
 	if not ready(r):
 		return false
@@ -122,7 +128,13 @@ static func skill(r: Dictionary) -> bool:
 			f.hp -= f.poison * 3
 			f.poison = int(f.poison / 2)
 		"shiro":
-			f.hp -= f.block * 2
+			if f.foe == Crossing.ICE:
+				f.cracked = true
+			if rings(f):
+				# Redirect the blow into the ice. Even a lethal Crash can ring twice.
+				f.distance = f.get("distance", 0) + 1
+			else:
+				f.hp -= f.block * 2
 			f.block = int(f.block / 2)
 		"homura":
 			f.hp -= f.heat * 5
@@ -143,6 +155,7 @@ static func end_turn(r: Dictionary) -> void:
 	f.poison = maxi(0, f.poison - 1)
 	if f.hp <= 0:
 		return
+	var before_hit: int = r.hp
 	r.hp -= maxi(0, incoming(f) - f.block)
 	if not sealed(f):
 		if f.move == "hex":
@@ -150,6 +163,9 @@ static func end_turn(r: Dictionary) -> void:
 		if f.move == "venom":
 			r.hp -= 3
 	if r.hp <= 0:
+		return
+	Crossing.defend(f, r.hp == before_hit)
+	if Crossing.complete(f):
 		return
 	for id in f.hand:
 		if id != "":

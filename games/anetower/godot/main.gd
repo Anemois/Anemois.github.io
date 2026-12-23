@@ -37,7 +37,7 @@ func _process(delta: float) -> void:
 		var last := progress
 		progress += delta * (2.0 if ledger.record.fast else 1.0) / (.76 if motion == "enemy" else .54)
 		if last < Stage.CONTACT and progress >= Stage.CONTACT and ledger.record.sound:
-			chime.ring({"enemy": 147, "skill": 880, "give": 659}.get(motion, 330))
+			chime.ring({"enemy": 147, "skill": 880, "give": 659, "bell": 659}.get(motion, 330))
 		if progress >= 1.0:
 			motion = ""
 			before = {}
@@ -150,7 +150,7 @@ func fight(action: String, index: int) -> void:
 				motion = "give"
 		"skill":
 			if Duel.skill(run):
-				motion = "skill"
+				motion = "bell" if Duel.rings(before.fight) else "skill"
 		"end":
 			motion = "enemy"
 			Duel.end_turn(run)

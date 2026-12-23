@@ -6,6 +6,8 @@ const Book := preload("book.gd")
 const Duel := preload("duel.gd")
 const Pact := preload("pact.gd")
 const Familiar := preload("familiar.gd")
+const Crossing := preload("crossing.gd")
+const Lake := preload("lake.gd")
 const CONTACT := .56
 const GROUND := 448.0
 
@@ -114,7 +116,7 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	var source := Vector2(fx - 80, 308) if enemy else Vector2(hx + 76, 299)
 	var target := Vector2(hx, 305) if enemy or defending else Vector2(fx, 300)
 	var tone := p.RED if enemy else (p.AQUA if defending else hero_color)
-	if giving:
+	if giving or motion == "bell":
 		tone = p.GOLD
 	if t < CONTACT:
 		var u := smoothstep(.23, CONTACT, t)
@@ -126,6 +128,11 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 		p.diamond(tip, 16, p.IVORY)
 	else:
 		sparks(p, target, hit, tone)
+		if motion == "bell":
+			for i in 3:
+				p.draw_arc(target, (90 + 43 * i) * sqrt(hit), 0, TAU, 64, Color(p.GOLD, 1.0 - hit), 3, true)
+			p.center("TOLL", target.x, target.y - 35 - hit * 68, 38, p.GOLD)
+			return
 		if giving:
 			return
 		var number := "-%d" % damage if damage > 0 and not defending else "GUARD"
@@ -161,6 +168,8 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 	p.backdrop(Book.BACKS[r.wing], .14)
 	if f.boss:
 		peace(p, r)
+	elif f.foe in Crossing.ROADS:
+		Lake.progress(p, f)
 	exchange(p, r, motion, t, damage)
 	p.box(Rect2(40, 81, 354, 75), p.PANEL, tone)
 	p.text(h.name, 60, 114, 24, tone)
@@ -198,8 +207,12 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 	p.center("ENERGY   %d" % f.energy, 115, 529, 24, p.GOLD)
 	var meter: String = Duel.METER[r.hero]
 	p.center("%s  %d/%d" % [meter.capitalize(), f[meter], Duel.NEED[r.hero]], 115, 571, 21, tone)
-	p.button(Rect2(22, 593, 186, 60), "Q  " + h.skill, "skill" if Duel.ready(r) else "", tone, Duel.ready(r))
-	p.center("Used" if f.used else "Free skill", 115, 684, 17, p.DIM)
+	var ring := Duel.rings(f)
+	var hint := "Ring the bell" if ring else "Free skill"
+	if f.foe == Crossing.ICE and not f.get("cracked", false):
+		hint = "Breaks the ice"
+	p.button(Rect2(22, 593, 186, 60), "Q  " + h.skill, "skill" if Duel.ready(r) else "", p.GOLD if ring else tone, Duel.ready(r))
+	p.center("Used" if f.used else hint, 115, 684, 17, p.DIM)
 	for i in range(f.hand.size()):
 		var rect := Rect2(228 + 175 * i, 504, 163, 185)
 		if f.hand[i] == "":
