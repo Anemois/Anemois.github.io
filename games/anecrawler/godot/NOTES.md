@@ -45,6 +45,8 @@
 - More friends bring bigger waves, but not more candles. Messages reach 4 KB with two players and 5.3 KB with three, 20 times a second,
   because parties meet many more foes now. Never tried on the real relay.
 - A full party room costs about three times as much per step as before (a guess; frame rate in a real browser unknown).
+- A pillar between you and a friend stops the throw from locking on, and nothing says why: three rescue throws in two real
+  tabs hit one that way. A thrown rescue across two tabs is so far only proven by `test/friends.gd`, not seen in a browser.
 - Friends have colours but no names. When the host of several guests leaves, each goes on alone.
 
 ## Ideas for next
