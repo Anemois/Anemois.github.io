@@ -3,7 +3,7 @@ extends RefCounted
 ## How the game is written into bytes and read back. The relay only takes text, so the bytes travel as base64;
 ## a text that starts with "{" is JSON instead (hello, welcome, no, again).
 
-const VERSION := 4  # raise it whenever anything in here or in the rules changes
+const VERSION := 5  # raise it whenever anything in here or in the rules changes
 
 enum {SPOT, ANGLE, SMALL, BIG, TENTH, FLAG}
 
@@ -23,6 +23,7 @@ const EVENTS: Array[Array] = [
 	["can", "who", "at"], ["poured", "who", "at", "kind"], ["low"], ["dry"], ["dusk"], ["hammer", "who", "at"],
 	["swap", "who", "at"], ["nail", "who", "at", "way", "long", "on"], ["ring", "at", "kind"], ["heard", "at", "kind", "count"],
 	["alarm", "at"], ["silent", "at"], ["plough", "at", "kills"],
+	["dropped", "who", "at"], ["omen"], ["flare", "at"], ["strike", "on"],
 ]
 
 const ORDER_SIZE := 7
@@ -47,7 +48,7 @@ class Snap:
 	var uids := PackedInt32Array()
 	var x := PackedFloat32Array()
 	var z := PackedFloat32Array()
-	var marks := PackedByteArray()  # kind, +4 just hurt, +8 stunned, +16 looks where a noise was, +32 goes there, +64 lies on the ground
+	var marks := PackedByteArray()  # kind, +4 just hurt, +8 stunned, +16 looks where a noise was, +32 goes there, +64 lies on the ground, +128 led away
 	var scene := PackedByteArray()  # empty when nothing in it changed
 
 
@@ -191,7 +192,7 @@ static func _bodies(h: Horde) -> PackedByteArray:
 		out.encode_u16(o, h.uid[i])
 		out.encode_u16(o + 2, x | (z & 15) << 12)
 		out[o + 4] = z >> 4
-		out[o + 5] = h.kind[i] | (4 if h.flash[i] > 0.6 else 0) | (8 if h.stun[i] > 0.0 else 0) | (16 if h.blink[i] > 0.0 else 0) | (32 if h.heard[i] > 0.0 else 0) | (64 if h.down[i] > Horde.RISE else 0)
+		out[o + 5] = h.kind[i] | (4 if h.flash[i] > 0.6 else 0) | (8 if h.stun[i] > 0.0 else 0) | (16 if h.blink[i] > 0.0 else 0) | (32 if h.heard[i] > 0.0 else 0) | (64 if h.down[i] > Horde.RISE else 0) | (128 if h.led[i] else 0)
 	return out
 
 
@@ -227,10 +228,12 @@ static func get_world(from: StreamPeerBuffer, s: Snap) -> bool:
 
 static func scene_of(w: World) -> PackedByteArray:
 	var to := StreamPeerBuffer.new()
-	for n: int in [w.phase, w.night, ceili(w.generator), mini(w.planks, 255), int(w.power) | int(w.waiting) << 1, ceili(w.bus_wait), 255 if w.out_at < 0.0 else mini(int(w.out_at), 254), mini(int(w.lost_at), 254), mini(w.broken, 255), mini(int(w.dark), 255), int(w.last_run)]:
+	for n: int in [w.phase, w.night, ceili(w.generator), mini(w.planks, 255), int(w.power) | int(w.waiting) << 1, ceili(w.bus_wait), 255 if w.out_at < 0.0 else mini(int(w.out_at), 254), mini(int(w.lost_at), 254), mini(w.broken, 255), mini(int(w.dark), 255), int(w.last_run), w.kind, w.road, w.struck, w.strays.car + 1]:
 		to.put_u8(n)
-	for n: int in [w.total, w.spawned, w.killed, w.all_killed]:
+	for n: int in [w.total, w.spawned, w.killed, w.all_killed, w.led, w.all_led]:
 		to.put_u16(n)
+	to.put_u32(w.luck_ & 0xffffffff)  # the lightnings follow from it
+	_put_spot(to, w.strays.can)
 	for n in Block.BARRELS.size():
 		var at := Block.BARRELS[n]
 		to.put_u8(0 if not at in w.barrels else (2 if w.fuses.has(at) else 1))
@@ -275,10 +278,18 @@ static func set_scene(data: PackedByteArray, w: World) -> void:
 	w.broken = from.get_u8()
 	w.dark = from.get_u8()
 	w.last_run = from.get_u8() != 0
+	w.kind = clampi(from.get_u8(), 0, Kinds.HERD)
+	w.road = clampi(from.get_u8(), 0, 2)
+	w.struck = from.get_u8()
+	w.strays.car = mini(from.get_u8(), Block.CARS.size()) - 1
 	w.total = from.get_u16()
 	w.spawned = from.get_u16()
 	w.killed = from.get_u16()
 	w.all_killed = from.get_u16()
+	w.led = from.get_u16()
+	w.all_led = from.get_u16()
+	w.luck_ = from.get_u32()
+	w.strays.can = _get_spot(from)
 	w.barrels = []
 	w.fuses = {}
 	for at in Block.BARRELS:

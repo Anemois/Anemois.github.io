@@ -299,7 +299,7 @@ func _first_day() -> void:
 	expect.call(l.mirror.world.boards.size() == 1 and l.mirror.world.planks == w.planks and l.mirror.world.grid == w.grid, "the guest has the barricade and the same planks")
 	w.player(1).ready = true
 	run(0.5)
-	expect.call(w.phase == World.NIGHT and l.mirror.world.phase == World.NIGHT and absf(l.mirror.world.total - World.COUNTS[0] * (1.0 + World.MORE[0])) < 1.0, "both ready: the night begins, with more bodies (%d)" % l.mirror.world.total)
+	expect.call(w.phase == World.NIGHT and l.mirror.world.phase == World.NIGHT and absf(l.mirror.world.total - Kinds.COUNTS[0][0] * (1.0 + World.MORE[0])) < 1.0, "both ready: the night begins, with more bodies (%d)" % l.mirror.world.total)
 
 
 func _junk() -> void:

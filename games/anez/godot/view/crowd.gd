@@ -55,6 +55,7 @@ func draw(world: World, part: float) -> void:
 	var flash := h.flash
 	var blink := h.blink
 	var heard := h.heard
+	var led := h.led
 	var down := h.down
 	var kx := h.kx
 	var kz := h.kz
@@ -71,6 +72,8 @@ func draw(world: World, part: float) -> void:
 				look = 2.0
 			elif look < 0.2:
 				look = 1.12
+		elif led[i] and look < 0.2:
+			look = 1.12  # its eyes are on the way out
 		var lies := _lies[u]
 		var fx := _face_x[u]
 		var fz := _face_z[u]

@@ -1,4 +1,5 @@
 extends RefCounted
+## Nights 2 and 3 are whatever kind the luck deals, as in the game; one kind after the other: kinds_table.gd.
 ## The proof that the day decides the night: the same luck, the same night and the same bot in it, once after a day
 ## of work and once after a day of standing around. run.gd plays a part of it in every check; the whole table:
 ## godot --headless --path . --script res://test/days_table.gd -- 0 1 10 100
@@ -27,6 +28,7 @@ static func play(which: int, luck: int, good: bool, how_many := 1) -> Dictionary
 	out.health = roundi(world.players[0].health)
 	out.killed = world.killed
 	out.total = world.total
+	out.kind = world.kind
 	return out
 
 

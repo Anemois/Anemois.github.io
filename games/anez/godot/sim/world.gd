@@ -14,8 +14,8 @@ const MOST := 440  # bodies alive at once
 const SURGES := 4
 # seconds into the night, and how long each keeps coming: a pack, a breather, a bigger pack, and the whole street
 const SURGE_FROM: Array[float] = [1.0, 19.0, 37.0, 57.0]
+const STEADY := 72.0  # when there are no surges but one river: it ends here
 const SURGE_TIME: Array[float] = [8.0, 6.0, 6.0, 5.5]
-const COUNTS: Array[int] = [310, 730, 600]
 # how much of a night comes in each surge
 const SHARES: Array[Array] = [[0.10, 0.15, 0.20, 0.55], [0.18, 0.20, 0.20, 0.42], [0.10, 0.13, 0.17, 0.60]]
 const SHARES_TOGETHER: Array[Array] = [[0.13, 0.17, 0.22, 0.48], [0.13, 0.17, 0.24, 0.46], [0.15, 0.19, 0.24, 0.42]]
@@ -29,6 +29,7 @@ const CAN_NEAR := 12
 const CAN_FAR := 26
 const CAN_SHARE := 0.85
 const POUR := 0.8
+const CAN_BACK := 0.8  # seconds after the last shot until a can at one's feet is taken up again
 const LOW := 10.0  # the generator sputters
 const DUSK := 10.0  # the warning before the night
 
@@ -123,6 +124,14 @@ var mirror := false  # a guest's copy: what bodies suffer is only shown, the hos
 var random := RandomNumberGenerator.new()
 var fate := RandomNumberGenerator.new()  # what lies where, and who comes: the same however the day was used
 var luck_ := 0
+var kind := Kinds.PLAIN  # of tonight's horde
+var wish := -1  # for tests and pictures: this kind instead of the one the luck says
+var road := 1  # the entrance they all come through on a ROAD night
+var led := 0  # wandered out of town this night
+var all_led := 0
+var leaving := Leaving.new()
+var strays := Strays.new()
+var struck := 0  # lightnings so far tonight
 
 var _made := 0
 var _owed := 0.0
@@ -184,7 +193,7 @@ func remove_player(id: int) -> void:
 ## The bodies one player more or less means for the rest of this night.
 func _share_left() -> int:
 	var part := 1.0 if phase == DAY else (clampf(1.0 - time / (SURGE_FROM[-1] + SURGE_TIME[-1]), 0.0, 1.0) if phase == NIGHT else 0.0)
-	return roundi(COUNTS[night - 1] * MORE[night - 1] * part)
+	return roundi(Kinds.COUNTS[kind][night - 1] * MORE[night - 1] * part)
 
 
 ## Next to the generator, where the fewest bodies are.
@@ -207,6 +216,10 @@ func _arrive(p: Fighter) -> void:
 
 
 func gates() -> Array:
+	match kind:
+		Kinds.ROAD: return [road]
+		Kinds.STORM: return Kinds.EVERY_WAY
+		Kinds.RUNNERS, Kinds.HERD: return Kinds.ALL_SIDES
 	return GATES[mini(night, NIGHTS) - 1]
 
 
@@ -237,6 +250,7 @@ func step(orders: Dictionary) -> void:
 		horde.step(STEP, self)
 	else:
 		_routes()
+		_by_day()
 	_clear_dead()
 	match phase:
 		DAY:
@@ -246,6 +260,9 @@ func step(orders: Dictionary) -> void:
 				_begin_night()
 		NIGHT:
 			_spawn()
+			_storm()
+			if kind == Kinds.HERD:
+				leaving.step(self)
 			if time > NIGHT_TIME or left() == 0:
 				_begin_dawn()
 		DAWN:
@@ -279,7 +296,11 @@ func step(orders: Dictionary) -> void:
 func _begin_day() -> void:
 	phase = DAY
 	time = 0.0
-	total = roundi(COUNTS[night - 1] * (1.0 + MORE[night - 1] * maxi(0, players.size() - 1)))
+	kind = wish if wish >= 0 else Kinds.pick(luck_, night)
+	road = Kinds.road(luck_, night)
+	led = 0
+	struck = 0
+	total = roundi(Kinds.COUNTS[kind][night - 1] * (1.0 + MORE[night - 1] * maxi(0, players.size() - 1)))
 	spawned = 0
 	killed = 0
 	horde = Horde.new()
@@ -308,9 +329,12 @@ func _begin_day() -> void:
 	_lay(Block.CANS_NEAR, 2 + extra, CAN_NEAR)
 	_lay(Block.CANS_FAR, 3 + extra, CAN_FAR)
 	noises = Noises.new()
-	noises.charge(fate)
+	noises.charge(fate, Kinds.HERD_CARS if kind == Kinds.HERD else 0)
 	barrels = Block.BARRELS.duplicate()
 	fuses = {}
+	strays = Strays.new()
+	if night == 1:
+		strays.begin(self, fate)
 	routes_new = true
 	_plan()
 	events.append({"what": "day"})
@@ -343,6 +367,12 @@ func _begin_night() -> void:
 	broken = 0
 	dark = 0.0
 	fate.seed = hash([luck_, night, "night"])
+	# strays that are still here belong to the horde now
+	spawned += horde.count
+	strays.car = -1
+	noises.drowned = Kinds.DROWNED if kind == Kinds.STORM else 1.0
+	if kind == Kinds.HERD:
+		leaving.begin(self)
 	flow.busy = false
 	echo.busy = false
 	events.append({"what": "night"})
@@ -428,8 +458,17 @@ static func bus_near(since: float) -> float:
 
 ## A surge is coming in right now (between them the street gets a breather).
 func pouring() -> bool:
+	if phase == NIGHT and steady():
+		return time < STEADY
+	if kind == Kinds.RUNNERS:
+		return phase == NIGHT and Kinds.pack_at(time) >= 0
 	var surge := surge_at(time)
 	return phase == NIGHT and surge >= 0 and time < SURGE_FROM[surge] + SURGE_TIME[surge]
+
+
+## No breathers: one river, all night.
+func steady() -> bool:
+	return kind in [Kinds.ROAD, Kinds.STORM, Kinds.HERD]
 
 
 ## The last one that has begun, -1 before the first.
@@ -443,12 +482,17 @@ static func surge_at(since: float) -> int:
 func _spawn() -> void:
 	if not pouring():
 		return
-	var surge := surge_at(time)
-	if surge > _surge:
-		_surge = surge
-		events.append({"what": "surge", "number": surge})
-	var shares: Array = (SHARES if players.size() < 2 else SHARES_TOGETHER)[mini(night, NIGHTS) - 1]
-	_owed += total * (shares[surge] as float) / SURGE_TIME[surge] * STEP
+	if steady():
+		_owed += total / STEADY * lerpf(0.55, 1.45, time / STEADY) * STEP  # it swells
+	elif kind == Kinds.RUNNERS:
+		_owed += total * Kinds.pack_share(Kinds.pack_at(time)) / Kinds.PACK_TIME * STEP
+	else:
+		var surge := surge_at(time)
+		if surge > _surge:
+			_surge = surge
+			events.append({"what": "surge", "number": surge})
+		var shares: Array = (SHARES if players.size() < 2 else SHARES_TOGETHER)[mini(night, NIGHTS) - 1]
+		_owed += total * (shares[surge] as float) / SURGE_TIME[surge] * STEP
 	while _owed >= 1.0 and spawned < total and horde.count < MOST:
 		_owed -= 1.0
 		var open := gates()
@@ -467,6 +511,9 @@ func _add_body(gate: int, luck: float) -> void:
 	elif luck >= 1.0 and fate.randf() < 0.02:
 		what = Horde.BIG
 		pace = 1.5
+	if kind == Kinds.RUNNERS and phase == NIGHT:
+		what = Horde.RUNNER
+		pace = fate.randf_range(4.0, 4.5)
 	horde.add(at, what, pace)
 	horde.health[-1] *= 1.0 + TOUGHER * maxi(0, players.size() - 1)
 
@@ -478,6 +525,44 @@ func _chase() -> void:
 	var gate := from[fate.randi() % (from.size() if bus_in <= 0.0 else mini(from.size(), 6))]
 	if horde.count < CHASERS + 30 * players.size() and fate.randf() < (1.0 if time < 4.0 else 0.8):
 		_add_body(gate, 1.0)
+
+
+# --- what the kinds of night do ---
+
+## Lightning stops the generator: it is seen coming, and somebody has to start it again by hand.
+func _storm() -> void:
+	if kind != Kinds.STORM or struck >= Kinds.STRIKES.size():
+		return
+	var at := Kinds.strikes(luck_, night)[struck]
+	if time >= at - Kinds.OMEN and time - STEP < at - Kinds.OMEN:
+		events.append({"what": "omen"})
+	if time < at:
+		return
+	struck += 1
+	events.append({"what": "strike", "on": power and fuel > 0.0})
+	if power:
+		power = false
+		out_at = time if out_at < 0.0 else out_at
+
+
+## Seconds until the lightning strikes once it is in the air, else -1.
+func omen() -> float:
+	if kind != Kinds.STORM or phase != NIGHT or struck >= Kinds.STRIKES.size():
+		return -1.0
+	var left_ := Kinds.strikes(luck_, night)[struck] - time
+	return left_ if left_ < Kinds.OMEN else -1.0
+
+
+## The strays of the first day.
+func _by_day() -> void:
+	if horde.count == 0:
+		return
+	if noises.fresh:
+		noises.fresh = false
+		echo.begin(noises.targets(grid))
+	if echo.busy:
+		echo.work(900, grid, horde.crowd)
+	horde.step(STEP, self)
 
 
 # --- the light ---
@@ -516,6 +601,7 @@ func put_down(p: Fighter) -> void:
 	if p.carrying:
 		cans.append(Vector3(p.pos.x, p.pos.y, p.carrying))
 		p.left_can = p.pos
+		p.left_wait = CAN_BACK
 		p.carrying = 0
 
 
@@ -594,8 +680,12 @@ func _player(p: Fighter, order: Order) -> void:
 					place(order.aim, order.turn, p)
 				else:
 					events.append({"what": "no", "who": p.id, "at": order.aim})
-			if order.shove and not p.last.shove and order.aim.distance_to(p.pos) <= REACH:
-				take_back(order.aim)
+			if order.shove and not p.last.shove:
+				if strays.beside(p.pos, order.aim):
+					noises.howl(strays.car, self)
+					strays.car = -1
+				elif order.aim.distance_to(p.pos) <= REACH:
+					take_back(order.aim)
 			if order.ready and not p.last.ready:
 				p.ready = players.size() == 1 or not p.ready
 				events.append({"what": "ready", "who": p.id, "on": p.ready})
@@ -607,6 +697,7 @@ func _player(p: Fighter, order: Order) -> void:
 			lures.append(l)
 			events.append({"what": "throw", "who": p.id, "at": p.pos, "to": l.at})
 		_use(p, order)
+		_left_can(p, order)
 		_pick_up(p)
 	p.last = order
 
@@ -693,6 +784,7 @@ func move_player(p: Fighter, order: Order) -> int:
 func show_hands(p: Fighter, did: int) -> void:
 	if did & DROPPED and not mirror:
 		put_down(p)
+		events.append({"what": "dropped", "who": p.id, "at": p.pos})
 	if did & SWAPPED:
 		events.append({"what": "swap", "who": p.id, "at": p.pos})
 	if did & SHOT:
@@ -705,6 +797,29 @@ func show_hands(p: Fighter, did: int) -> void:
 		_shove(p)
 	if did & SHELL:
 		events.append({"what": "shell", "who": p.id, "at": p.pos, "full": p.gun == Fighter.NAILER or p.shells == Fighter.SHELLS})
+
+
+## The can put down to shoot comes back into the arms by itself a moment after the last shot, or at once with E.
+func _left_can(p: Fighter, order: Order) -> void:
+	if not p.left_can:
+		return
+	p.left_wait = CAN_BACK if order.fire else p.left_wait - STEP
+	if p.left_can.distance_squared_to(p.pos) > 3.0:
+		p.left_can = Vector2.ZERO
+	elif order.use or p.left_wait <= 0.0:
+		var at := p.left_can
+		p.left_can = Vector2.ZERO
+		for i in cans.size():
+			if at.distance_squared_to(Vector2(cans[i].x, cans[i].y)) < 0.1:
+				_take_can(p, i)
+				return
+
+
+func _take_can(p: Fighter, i: int) -> void:
+	p.carrying = int(cans[i].z)
+	waiting = false
+	events.append({"what": "can", "who": p.id, "at": Vector2(cans[i].x, cans[i].y)})
+	cans.remove_at(i)
 
 
 func _pick_up(p: Fighter) -> void:
@@ -721,17 +836,12 @@ func _pick_up(p: Fighter) -> void:
 			events.append({"what": "crate", "who": p.id, "at": at, "kind": what})
 			waiting = false
 			crates.remove_at(i)
-	if p.left_can.distance_squared_to(p.pos) > 3.0:
-		p.left_can = Vector2.ZERO
 	if p.carrying or p.left_can:
 		return
 	for i in cans.size():
 		var at := Vector2(cans[i].x, cans[i].y)
 		if at.distance_squared_to(p.pos) < 1.2:
-			p.carrying = int(cans[i].z)
-			waiting = false
-			cans.remove_at(i)
-			events.append({"what": "can", "who": p.id, "at": at})
+			_take_can(p, i)
 			return
 
 
@@ -769,7 +879,7 @@ func _use(p: Fighter, order: Order) -> void:
 			need = REVIVE
 		elif not power and by_machine and phase == NIGHT:
 			task = "power"
-			need = RESTART
+			need = restart_time()
 		elif phase == DAY and not p.ready and p.pos.distance_to(Block.BELL) < 2.2:
 			task = "bell"
 		elif not order.fire:
@@ -798,9 +908,28 @@ func _use(p: Fighter, order: Order) -> void:
 		if fuel > 0.0:
 			out_at = -1.0
 			events.append({"what": "power", "on": true})
+			if kind == Kinds.STORM:
+				_flare()
 	else:
 		p.ready = true
 		events.append({"what": "ready", "who": p.id, "on": true})
+
+
+## Holding E at the generator takes longer the longer it has stood in the rain.
+func restart_time() -> float:
+	if kind != Kinds.STORM or out_at < 0.0:
+		return RESTART
+	return Kinds.CRANK + clampf((time - out_at - 2.6) * Kinds.WET, 0.0, Kinds.WET_MOST)
+
+
+## All lamps at once, out of the black: whoever is near is blinded and falls over.
+func _flare() -> void:
+	events.append({"what": "flare", "at": Block.GENERATOR})
+	for i in horde.count:
+		var to := Vector2(horde.x[i], horde.z[i]) - Block.GENERATOR
+		if to.length() < Kinds.FLARE:
+			horde.knock(i, to.normalized(), 13.0 - to.length(), Kinds.FLARE_DOWN)
+			hurt_body(i, Kinds.FLARE_HURTS * (1.0 - to.length() / 13.0), to.normalized(), 3.0)
 
 
 ## The damaged barricade within reach of a hammer.
@@ -862,7 +991,8 @@ static func bleed_time(downs: int) -> float:
 
 func bite_player(p: Fighter, much: float, way: Vector2) -> void:
 	if p.sore <= 0.0:
-		p.sore = SORE_DARK if phase == NIGHT and not lit() else SORE
+		# in a storm it is dark five times: there the dark must leave time to hold E
+		p.sore = SORE_DARK if phase == NIGHT and not lit() and kind != Kinds.STORM else SORE
 		hurt_player(p, much, way)
 
 
@@ -873,6 +1003,8 @@ func hurt_player(p: Fighter, much: float, way: Vector2) -> void:
 	if p.down:
 		p.bleed -= much * 0.07
 		return
+	if phase == DAY:
+		much = clampf(p.health - Strays.LEAST, 0.0, much)
 	p.health -= much
 	if p.health > 0.0:
 		return
@@ -1109,7 +1241,7 @@ func explode(at: Vector2) -> void:
 func hurt_generator(much: float) -> void:
 	if not lit() or phase != NIGHT:
 		return
-	generator -= much
+	generator -= much * Kinds.HARM[kind]
 	events.append({"what": "clang", "at": Block.GENERATOR})
 	if generator <= 0.0:
 		generator = 0.0
@@ -1184,7 +1316,7 @@ func hurt_boards(cell: int, much: float, way: Vector2) -> void:
 	var b := boards_at(cell)
 	if not b:
 		return
-	b.health -= much
+	b.health -= much * (Kinds.TRAMPLE if kind == Kinds.HERD and phase == NIGHT else 1.0)
 	events.append({"what": "crack", "at": b.at, "id": b.id, "way": way})
 	if b.health <= 0.0:
 		_remove(b)

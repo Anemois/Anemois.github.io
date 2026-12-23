@@ -33,6 +33,8 @@ func _init() -> void:
 	world.mirror = true
 	world.events = []
 	world.crates = []
+	world.horde = Horde.new()  # the strays of its own first day
+	world.strays = Strays.new()
 	_slot.resize(65536)
 
 
@@ -270,6 +272,7 @@ func _head_for(s: Wire.Snap) -> void:
 		if s.marks[n] & 4:
 			h.flash[i] = maxf(h.flash[i], 0.8)
 		h.heard[i] = 0.5 if s.marks[n] & 32 else 0.0
+		h.led[i] = s.marks[n] >> 7
 		if s.marks[n] & 64:
 			h.down[i] = maxf(h.down[i], Horde.RISE + 0.15)
 		if s.marks[n] & 16:
@@ -420,6 +423,11 @@ func carry_on() -> World:
 		h.kz[i] = 0.0
 		h._made = maxi(h._made, h.uid[i] + 1)
 	w._made = 1000
+	w.wish = -1
+	if w.phase == World.NIGHT:
+		w.noises.drowned = Kinds.DROWNED if w.kind == Kinds.STORM else 1.0
+		if w.kind == Kinds.HERD:
+			w.leaving.begin(w)
 	w.flow.busy = false
 	if w.phase == World.DAY:
 		w._plan()

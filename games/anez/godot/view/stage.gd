@@ -22,6 +22,18 @@ func pack(world: World) -> void:
 		world.horde.add(Vector2(18.0 - randf() * 13.0, randf_range(20.4, 27.6)), Horde.WALKER, randf_range(1.8, 2.6))
 
 
+## ?kind=storm: this kind of night, whatever the luck says. Before the day or the night is begun.
+func choose(world: World) -> void:
+	if dev.has("kind"):
+		world.wish = Kinds.named(dev.kind as String)
+
+
+## ?at=30: lightnings that would have been before that are over.
+func skip(world: World) -> void:
+	while world.struck < Kinds.STRIKES.size() and Kinds.STRIKES[world.struck] + Kinds.STRIKE_LATE < world.time:
+		world.struck += 1
+
+
 ## The order for the staged shell, or null when there is none. True in `halted` once the picture is there.
 func order(world: World) -> Order:
 	if dev.get("dev", "") != "shell":
@@ -53,7 +65,7 @@ func before_step(world: World, playing: bool) -> void:
 		return
 	if dev.has("crowd") and playing and dev.get("dev", "") != "shell":
 		while world.horde.count < mini(int(dev.crowd as String), World.MOST):
-			world._add_body(randi() % 3, 1.0)
+			world._add_body(world.gates().pick_random() as int, 1.0)
 	if dev.has("alarm") and world.time > float(dev.alarm as String) + float(dev.get("at", "0") as String) and world.noises.cars:
 		dev.erase("alarm")
 		world.noises.howl(world.noises.cars[0], world)

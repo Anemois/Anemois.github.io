@@ -8,6 +8,7 @@ static func night(which: int, luck: int, far := 0.0) -> Dictionary:
 	var days: GDScript = load("res://test/days.gd")
 	var world := World.new(1, luck)
 	world.night = which
+	world.wish = Kinds.PLAIN
 	world._begin_day()
 	var bots: Array[Bot] = [Bot.new()]
 	var p := world.players[0]

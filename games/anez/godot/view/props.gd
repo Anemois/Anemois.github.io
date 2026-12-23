@@ -207,9 +207,9 @@ func _draw_marks(world: World) -> void:
 			used[spot] = true
 			var to := here.direction_to(ahead)
 			var warn := 1.0 if world.grid[Block.cell_of(way[i])] == Block.BOARDS or world.grid[Block.cell_of(way[i + 1])] == Block.BOARDS else 0.0
-			var turn := Basis(Vector3.UP, atan2(to.x, to.y)) * Basis.from_scale(Vector3(1.7, 1, 1.5))
+			var turn := Basis(Vector3.UP, atan2(to.x, to.y)) * Basis.from_scale(Vector3(3.4, 1, 1.7) if world.kind == Kinds.ROAD else Vector3(1.7, 1, 1.5))
 			_marks.multimesh.set_instance_transform(n, Transform3D(turn, Vector3(here.x, 0.07, here.y)))
-			_marks.multimesh.set_instance_custom_data(n, Color(walked, warn, 1.0, 0))
+			_marks.multimesh.set_instance_custom_data(n, Color(walked, warn, 1.0, 1.0 if world.kind == Kinds.RUNNERS else 0.0))
 			n += 1
 	_marks.multimesh.visible_instance_count = n
 

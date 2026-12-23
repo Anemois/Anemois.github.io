@@ -36,7 +36,13 @@ func _apart() -> void:
 		hud.world = world
 		team.code = "ABCD" if i % 5 else ""
 		team.status = "" if i % 5 else "WAKING THE SERVER...  PLAY ON, FRIENDS CAN JOIN IN A MOMENT"
-		hud.others = team.panels()
+		var tonight := Tonight.new()
+		tonight.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		tonight.size = hud.size
+		tonight.world = world
+		world.kind = i % 5
+		hud.others = team.panels() + tonight.panels()
+		tonight.free()
 		if i % 3 == 0:
 			hud.news("YOU ARE RED", "STAY CLOSE. HOLD E TO GET A FRIEND BACK UP.")
 		var spot := func() -> Vector2: return Vector2(r.randf_range(-300, hud.size.x + 300), r.randf_range(-200, hud.size.y + 200))

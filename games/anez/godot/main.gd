@@ -14,6 +14,8 @@ var loud: Loud
 var hud: Hud
 var team: Team
 var petrol: Petrol
+var tonight: Tonight
+var omens: Omens
 var sound: Sound
 var camera := Camera3D.new()
 var rain: MultiMeshInstance3D
@@ -83,6 +85,11 @@ func _ready() -> void:
 	petrol.hud = hud
 	petrol.camera = camera
 	layer.add_child(petrol)
+	tonight = Tonight.new()
+	tonight.hud = hud
+	layer.add_child(tonight)
+	omens = Omens.new()
+	add_child(omens)
 	hud.best = best
 	Page.listen()
 	_title()
@@ -92,7 +99,7 @@ func _ready() -> void:
 		_start(dev.has("host"))
 
 
-## ?room=CODE joins a friend. For tests: ?dev=night3, day1, bus or shell (one shell into a packed street, &hold=0.5 stops the world that long after it) jumps there, ?host does it with a room, ?bot lets
+## ?room=CODE joins a friend. For tests: ?dev=night3, day1, bus or shell (one shell into a packed street, &hold=0.5 stops the world that long after it) jumps there, &kind=road, runners, storm, herd or plain says what comes that night, ?host does it with a room, ?bot lets
 ## the computer play, ?calm keeps everybody alive, ?crowd=300 keeps that many bodies there at night, ?server= is
 ## another relay, ?at=30 begins that many seconds into it, ?fuel=12 with so much in the tank at night, ?alarm=3 lets a car howl three seconds later (?car=0 says which), ?gun=1 is the nail gun, ?down=1 knocks that player down six seconds into the night, ?trace writes down where everybody is.
 func _read_address() -> void:
@@ -108,6 +115,7 @@ func _title() -> void:
 	_hang_up()
 	world = World.new(1)
 	world.night = 2
+	world.wish = Kinds.PLAIN
 	world._begin_day()
 	world._begin_night()
 	world.immortal = true
@@ -140,6 +148,7 @@ func _start(together := false) -> void:
 	var to: String = dev.get("dev", "")
 	if to:
 		world.night = clampi(int(to.right(1)), 1, 3) if to != "bus" else 3
+		stage.choose(world)
 		world._begin_day()
 		if to.begins_with("night") or to == "shell":
 			world.fuel = float(dev.get("fuel", "70") as String)
@@ -150,6 +159,7 @@ func _start(together := false) -> void:
 			day = 0.1
 		world.immortal = dev.has("calm")
 		world.time = float(dev.get("at", "0") as String)
+		stage.skip(world)
 		if to == "shell":
 			stage.pack(world)
 		if dev.has("car"):
@@ -456,6 +466,7 @@ func _process(dt: float) -> void:
 	crowd.draw(world, part)
 	effects.draw(dt if not halted and freeze <= 0.0 else 0.0, world, lamps, 1.0 - day)
 	props.draw(dt, world, part, clock)
+	omens.draw(dt if not halted else 0.0, world, clock, day)
 	loud.draw(dt if not halted else 0.0, world, effects, clock, day)
 	var building := world.phase == World.DAY and hud.screen == "" and not bot
 	var i := world.player(me)
@@ -463,7 +474,8 @@ func _process(dt: float) -> void:
 	_tell_texts(part)
 	_hints()
 	_shout(dt)
-	hud.others = team.panels()
+	tonight.world = world
+	hud.others = team.panels() + tonight.panels()
 	_loops(dt)
 	hud.overlay = _numbers() if show_numbers or dev.has("numbers") else ""
 	draw_ms = lerpf(draw_ms, (Time.get_ticks_usec() - began - stepped) / 1000.0, 0.05)
@@ -536,6 +548,7 @@ func _show_events() -> void:
 	effects.freeze = 0.0
 	props.take(events)
 	loud.take(events)
+	omens.take(events)
 	if hud.screen in ["title", "join"]:
 		return
 	sound.take(events, _seen_one().pos, me)
@@ -590,8 +603,14 @@ func _news(e: Dictionary) -> void:
 				hud.news("KEEP THE LIGHTS ON", "BRING PETROL TO THE GENERATOR BEFORE NIGHT")
 			else:
 				hud.news("DAY %d" % world.night, "%d COME TONIGHT, FROM %s" % [world.total, Words.from_where(world)])
-		"dusk": hud.news("NIGHT IN %d SECONDS" % int(World.DUSK), Words.light(world))
-		"night": hud.news("NIGHT %d" % world.night, Words.night(world))
+		"dusk": hud.news("TONIGHT: %s" % Words.kind(world), " ".join(Words.plan(world)))
+		"night": hud.news("NIGHT %d: %s" % [world.night, Words.kind(world)], Words.night(world))
+		"strike":
+			if e.on:
+				hud.news("LIGHTS OUT", "LIGHTNING STOPPED THE GENERATOR: HOLD E THERE")
+		"dropped":
+			if e.who == me:
+				shouts.append(["CAN DOWN", e.at, 0.0])
 		"dawn": hud.news("DAWN", Words.dawn(world))
 		"bus": hud.news("THE GENERATOR IS FINISHED", "RUN FOR THE BUS: SOUTH, DOWN THE AVENUE")
 		"low": hud.news("THE LIGHT IS GOING", "%s OF PETROL LEFT" % Words.seconds(world.fuel))
@@ -685,6 +704,7 @@ func _hints() -> void:
 	var on := camera.unproject_position(Vector3(mine.pos.x, 0.8, mine.pos.y))
 	hud.body = Rect2(on - Vector2(26, 34), Vector2(52, 68))
 	var over := func(p: Vector2, high: float) -> Vector2: return camera.unproject_position(Vector3(p.x, high, p.y))
+	hud.hints.append_array(Tonight.notes(world, mine, over))
 	if world.phase == World.DAY:
 		if mine.carrying:
 			if not tips.has("pour"):
@@ -698,7 +718,7 @@ func _hints() -> void:
 		elif not mine.ready and (mine.pos.distance_to(Block.BELL) < 2.2 or world.night == 1):
 			hud.hints.append(["HOLD E AT THE BELL OR PRESS ENTER: %s" % ("READY FOR THE NIGHT" if world.players.size() > 1 else "START THE NIGHT"), over.call(Block.BELL, 2.6), mine.using])
 		var parked := world.noises.car_at(mine.pos, 4.0)
-		if parked >= 0 and not tips.has("alarm"):
+		if parked >= 0 and parked != world.strays.car and not tips.has("alarm"):
 			hud.hints.append(["ITS ALARM STILL WORKS: IT WILL CALL THEM AT NIGHT", over.call(Noises.car_middle(parked), 2.6) + Vector2(0, -36)])
 		if not tips.has("crate") and tips.has("pour"):
 			for c in world.crates:
@@ -731,7 +751,7 @@ func _hints() -> void:
 		if mine.carrying and close:
 			hud.hints.append(["SHOOTING DROPS THE CAN", over.call(mine.pos + Vector2(0, 3.4), 0.0)])
 		if not world.power and (not tips.has("power") or mine.pos.distance_to(Block.GENERATOR) < 2.8):
-			hud.hints.push_front(["HOLD E", over.call(Block.GENERATOR, 2.0), mine.using / World.RESTART])
+			hud.hints.push_front(["HOLD E", over.call(Block.GENERATOR, 2.0), mine.using / world.restart_time()])
 	elif world.phase == World.BUS:
 		var text := ("THE BUS COMES HERE IN %d" % ceili(World.BUS_COMES - world.time) if world.bus_in < 1.0 else "THE BUS: GET IN") if world.bus_wait <= 0.0 else "THE BUS LEAVES IN %d" % ceili(World.BUS_WAIT - world.bus_wait)
 		hud.hints.append([text, over.call(Block.BUS, 2.5)])
@@ -755,6 +775,7 @@ func _paint_sky(dt: float) -> void:
 		World.DAWN: want = 0.55 if world.night < World.NIGHTS else 0.22
 		World.BUS: want = 0.12
 		World.WON: want = 0.5
+	want *= 1.0 - 0.55 * omens.gloom
 	day = move_toward(day, want, dt * 0.22)
 	var low := 4.0 * day * (1.0 - day)  # dusk and dawn
 	# after the last night they go off one after the other, from the north end towards the bus
@@ -767,8 +788,10 @@ func _paint_sky(dt: float) -> void:
 		# the generator coughs, more and more often
 		if sin(clock * 9.0) + sin(clock * 23.0) > lerpf(0.4, 1.5, world.fuel / World.LOW):
 			shown *= 0.25
+	shown *= omens.dim
 	var night := 1.0 - day
 	var ambient := (Color(0.20, 0.23, 0.58) * lerpf(0.55, 1.0, shown)).lerp(Color(2.35, 2.25, 1.95), day * day) + Color(0.55, 0.20, 0.16) * low
+	ambient += Color(2.6, 2.9, 3.6) * omens.flash * omens.flash
 	var sun := Color(0, 0, 0).lerp(Color(3.3, 2.8, 1.9), day * day) + Color(1.5, 0.62, 0.22) * low
 	var fog := Color(0.008, 0.009, 0.030).lerp(Color(0.62, 0.60, 0.52), day * day) + Color(0.09, 0.03, 0.03) * low
 	var mine := _seen_one()
@@ -784,7 +807,7 @@ func _paint_sky(dt: float) -> void:
 	}
 	for k: String in values:
 		RenderingServer.global_shader_parameter_set(k, values[k])
-	rain.multimesh.visible_instance_count = int(420 * clampf(1.0 - day * 0.9, 0.0, 1.0))
+	rain.multimesh.visible_instance_count = int(420 * clampf(1.0 - day * 0.9 + omens.gloom, 0.0, 1.0))
 	RenderingServer.set_default_clear_color(fog.linear_to_srgb())
 
 
@@ -814,8 +837,10 @@ func _loops(dt: float) -> void:
 	for i in range(0, h.count, 3):
 		near += 3.0 / (4.0 + mine.pos.distance_squared_to(Vector2(h.x[i], h.z[i])) * 0.12)
 	var quiet := 0.25 if hud.screen == "pause" else 1.0
-	sound.loop("rain", 0.16 * quiet * (1.0 - 0.75 * day))
-	sound.loop("horde", clampf(near * 0.020, 0.0, 0.75) * quiet)
+	sound.loop("rain", (0.16 + 0.22 * omens.gloom) * quiet * (1.0 - 0.75 * day))
+	sound.loop("horde", clampf(near * 0.020 + omens.rumble, 0.0, 0.75) * quiet)
+	if omens.thunder > 0.0:
+		sound.play("boom", omens.thunder * quiet, 0.45)
 	var hum := clampf(1.0 - mine.pos.distance_to(Block.GENERATOR) / 16.0, 0.0, 1.0) * lamps * 0.16
 	sound.loop("hum", hum * quiet, 0.8 + 0.2 * lamps - (0.12 * randf() + 0.15 * float(sin(clock * 23.0) > 0.3)) * float(world.generator < 40.0 or world.fuel < World.LOW))
 	groan -= dt

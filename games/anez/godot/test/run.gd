@@ -24,6 +24,7 @@ func _initialize() -> void:
 	lane()
 	load("res://test/screen.gd").all(expect)
 	load("res://test/noise.gd").all(expect)
+	load("res://test/kinds.gd").all(expect)
 	load("res://test/friends.gd").all(expect)
 	days()
 	quit(1 if failed else 0)
@@ -47,6 +48,8 @@ func night(which := 1, luck := 7) -> World:
 	world.night = which
 	world._begin_day()
 	world._begin_night()
+	world.horde = Horde.new()  # no strays
+	world.spawned = 0
 	world.fuel = World.TANK
 	return world
 
@@ -271,8 +274,8 @@ func petrol() -> void:
 	o.fire = true
 	run_order(world, o, 0.2)
 	expect(p.carrying == 0 and world.cans.size() == 1 and p.shells == Fighter.SHELLS - 1, "shooting puts it down")
-	run_order(world, Order.new(), 1.0)
-	expect(p.carrying == 0, "and it stays there until they have stepped away")
+	run_order(world, Order.new(), 0.5)
+	expect(p.carrying == 0, "and it stays there for a moment")
 
 
 func run_order(world: World, o: Order, seconds: float) -> void:

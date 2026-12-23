@@ -35,6 +35,7 @@ var shove_wait := 0.0
 var crackers := 2
 var carrying := 0  # seconds of light in the can in their arms, 0 without one
 var left_can := Vector2.ZERO  # the can just put down: not taken up again before they have stepped away
+var left_wait := 0.0  # seconds until it is taken up again
 var using := 0.0  # seconds E has been held on something
 var task := ""  # what on
 var ready := false  # wants the night to begin

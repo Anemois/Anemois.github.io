@@ -124,7 +124,13 @@ func take(events: Array[Dictionary], ear: Vector2, me: int) -> void:
 				play("up", 0.5, 1.2)
 			"hammer": play("build", 0.7 * near, 0.8)
 			"dusk": play("alarm", 0.7)
-			"low": play("sputter", 1.0)
+			"low", "omen": play("sputter", 1.0)
+			"strike":
+				play("boom", 1.3, 0.55, 0.0)
+				play("crash", 0.8, 0.5)
+				if e.on:
+					play("down", 1.0)
+			"dropped": play("clang", 0.9 if mine else 0.4 * near, 0.35)
 			"dry":
 				play("sputter", 1.0, 0.7)
 				play("down", 1.0)

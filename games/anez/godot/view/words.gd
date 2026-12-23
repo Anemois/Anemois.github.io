@@ -5,6 +5,34 @@ extends RefCounted
 const SIDES: Array[String] = ["WEST", "NORTH", "EAST", "WEST"]
 
 
+const KINDS: Array[String] = ["THE CROWD", "ONE ROAD", "RUNNERS", "STORM", "THE HERD"]
+
+
+## The name of tonight's horde.
+static func kind(world: World) -> String:
+	return KINDS[world.kind]
+
+
+## What holds it, in two short lines: eight words at most.
+static func plan(world: World) -> Array[String]:
+	match world.kind:
+		Kinds.ROAD: return ["ALL FROM %s. BUILD" % from_where(world), "BOARDS BEHIND BOARDS."]
+		Kinds.RUNNERS: return ["THEY SPRINT IN PACKS.", "BOARD UP THE CROSSING."]
+		Kinds.STORM: return ["LIGHTNING STOPS THE LIGHT.", "STAY BY THE GENERATOR."]
+		Kinds.HERD: return ["TOO MANY TO SHOOT.", "CAR ALARMS LEAD THEM OFF."]
+	return ["PETROL FIRST,", "THEN BOARDS IN THEIR WAY."]
+
+
+## What would have held it, for whoever has just lost.
+static func would_hold(world: World) -> String:
+	match world.kind:
+		Kinds.ROAD: return "ONE ROAD: THREE ROWS OF BOARDS ACROSS IT, AND YOU BEHIND THEM."
+		Kinds.RUNNERS: return "RUNNERS: BOARDS ALL AROUND THE CROSSING BUY YOU THE SECONDS."
+		Kinds.STORM: return "A STORM: STAY AT THE GENERATOR AND HOLD E AFTER EVERY FLASH."
+		Kinds.HERD: return "A HERD: SHOOT A CAR WITH A RED LIGHT. WHO COMES TO IT LEAVES TOWN."
+	return ""
+
+
 static func seconds(n: float) -> String:
 	var whole := maxi(1, roundi(n))
 	return "1 SECOND" if whole == 1 else "%d SECONDS" % whole
@@ -40,7 +68,7 @@ static func night(world: World) -> String:
 
 
 static func dawn(world: World) -> String:
-	var text := "%d KILLED.  " % world.killed
+	var text := "%d KILLED%s.  " % [world.killed, ", %d LED AWAY" % world.led if world.led else ""]
 	if world.dark < 1.0:
 		text += "THE LIGHT HELD ALL NIGHT"
 	else:
@@ -60,6 +88,9 @@ static func lost(world: World) -> Array[String]:
 	var short := World.NIGHT_TIME - world.lost_at
 	if world.last_run:
 		return ["THE BUS WAS %s AWAY." % ("ONLY A FEW STEPS" if world.lost_at > World.BUS_COMES else seconds(World.BUS_COMES - world.lost_at)), "STAY AHEAD OF THEM, AND KEEP SOME SHELLS FOR THE LAST RUN."]
+	if world.kind != Kinds.PLAIN and short > 0.0:
+		var how := "THE BLOCK WENT DARK" if world.out_at >= 0.0 else "THEY GOT YOU"
+		return ["%s %s BEFORE DAWN." % [how, seconds(World.NIGHT_TIME - (world.out_at if world.out_at >= 0.0 else world.lost_at))], would_hold(world)]
 	if world.out_at >= 0.0:
 		var before := seconds(World.NIGHT_TIME - world.out_at)
 		if world.power:

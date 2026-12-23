@@ -33,6 +33,7 @@ class Heard:
 var list: Array[Heard] = []
 var cars: Array[int] = []  # places in Block.CARS: those with a battery
 var fresh := false  # there is a new place to go to
+var drowned := 1.0  # under thunder noise carries only this part of its reach
 var _made := 0
 
 
@@ -48,14 +49,14 @@ static func car_away(car: int, from: Vector2) -> float:
 
 
 ## Two of them have a barrel close by: a trap for whoever sees it.
-func charge(fate: RandomNumberGenerator) -> void:
+func charge(fate: RandomNumberGenerator, more := 0) -> void:
 	cars = []
 	var traps: Array[int] = []
 	var others: Array[int] = []
 	for car in Block.CARS.size():
 		var by_barrel := Block.BARRELS.any(func(b: Vector2) -> bool: return car_away(car, b) < 2.6)
 		(traps if by_barrel else others).append(car)
-	for i in BATTERIES:
+	for i in BATTERIES + more:
 		var from := traps if i < 2 else others
 		cars.append(from.pop_at(fate.randi() % from.size()))
 
@@ -81,7 +82,7 @@ func make(kind: int, at: Vector2, who := -1) -> Heard:
 	n.kind = kind
 	n.who = who
 	n.at = at
-	n.reach = REACH[kind]
+	n.reach = REACH[kind] * (drowned if kind != SHOT else 1.0)
 	n.loud = LASTS[kind]
 	n.ring = -1.0
 	n.next = 0.0

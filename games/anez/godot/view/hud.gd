@@ -373,7 +373,7 @@ func _end() -> void:
 		var why := Words.lost(world)
 		write(why[0], mid + Vector2(0, -66), 34, Color(PAPER, show_), 0.5)
 		write(why[1], mid + Vector2(0, -32), 25, Color(AMBER, show_), 0.5)
-	write("%d OF 3 NIGHTS HELD     %d KILLS" % [held, world.all_killed], mid + Vector2(0, -52 if won else 6), 34 if won else 25, Color(PAPER, show_), 0.5)
+	write("%d OF 3 NIGHTS HELD     %d KILLS" % [held, world.all_killed] + ("     %d LED AWAY" % world.all_led if world.all_led else ""), mid + Vector2(0, -52 if won else 6), 34 if won else 25, Color(PAPER, show_), 0.5)
 	write("BEST: %s, %d KILLS" % ["GOT OUT" if best.get("won", false) else "%d OF 3 NIGHTS" % best.get("nights", 0), best.get("kills", 0)], mid + Vector2(0, -8 if won else 34), 24 if won else 20, Color(PAPER, show_ * 0.7), 0.5)
 	if won and world.players.size() > 1:
 		var names := world.players.filter(func(p: Fighter) -> bool: return p.out).map(func(p: Fighter) -> String: return Team.called(p.id))

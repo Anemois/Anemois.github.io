@@ -36,6 +36,7 @@ var ear := PackedInt32Array()  # which noise: its number, doubled, and 1 more wh
 var sees := PackedInt32Array()  # 1 when it is after a player
 var kind := PackedInt32Array()
 var uid := PackedInt32Array()
+var led := PackedInt32Array()  # 1 for those an alarm has led away: they only want out of town
 var crowd := PackedInt32Array()  # bodies per cell
 
 var _cell := PackedInt32Array()
@@ -58,6 +59,7 @@ func add(at: Vector2, what: int, pace: float) -> void:
 	for a: PackedFloat32Array in [vx, vz, kx, kz, wx, wz, bite, stun, down, flash, blink, heard]:
 		a.append(0.0)
 	ear.append(0)
+	led.append(0)
 	sees.append(0)
 	health.append(HEALTH[what])
 	speed.append(pace)
@@ -74,7 +76,7 @@ func remove(i: int) -> void:
 	for a: PackedFloat32Array in [x, z, ox, oz, vx, vz, kx, kz, wx, wz, health, speed, bite, stun, down, flash, blink, heard]:
 		a[i] = a[count]
 		a.resize(count)
-	for b: PackedInt32Array in [kind, uid, _cell, _more, ear, sees]:
+	for b: PackedInt32Array in [kind, uid, _cell, _more, ear, sees, led]:
 		b[i] = b[count]
 		b.resize(count)
 
@@ -105,6 +107,8 @@ func hear(noise: Noises.Heard, from: float, to: float) -> int:
 	var inner := from * from if from > 0.0 else -1.0
 	var outer := to * to
 	for i in count:
+		if led[i]:
+			continue
 		var dx := ax - x[i]
 		var dz := az - z[i]
 		var d2 := dx * dx + dz * dz
@@ -249,6 +253,15 @@ func _think(i: int, c: int, dt: float, world: World) -> void:
 	if blink[i] > 0.0:
 		return
 	heard[i] -= dt
+	if led[i]:
+		_leave(i, c, at, world)
+		return
+	if world.phase == World.DAY:
+		var wants := world.strays.way(i, at, world)
+		if wants != Vector2.INF:
+			wx[i] = wants.x
+			wz[i] = wants.y
+			return
 	var called := heard[i] > 0.0
 	var strong := 4.0 if kind[i] == BIG else 1.0
 	var way := Vector2.ZERO
@@ -257,6 +270,8 @@ func _think(i: int, c: int, dt: float, world: World) -> void:
 	var near := CLOSE if world.hunting else SIGHT
 	if called and ear[i] & 1:
 		near = 1.5
+		if world.kind == Kinds.HERD and world.phase == World.NIGHT and _follows(at, world):
+			led[i] = 1
 	for p in world.players:
 		if p.alive:
 			# they leave those on the ground for later while somebody stands
@@ -303,6 +318,33 @@ func _think(i: int, c: int, dt: float, world: World) -> void:
 			bite[i] = 1.0
 			world.hurt_generator(World.GENERATOR_BITE * strong)
 	# they stagger: nobody walks a straight line
+	var sway := sin(_tick * 0.05 + uid[i] * 1.7) * 0.35
+	wx[i] = way.x - way.y * sway
+	wz[i] = way.y + way.x * sway
+
+
+## Close to a howling car far from the hum: this one won't come back.
+func _follows(at: Vector2, world: World) -> bool:
+	for n in world.noises.list:
+		if n.kind == Noises.ALARM and n.loud > 0.0 and n.at.distance_squared_to(at) < Kinds.LED_NEAR * Kinds.LED_NEAR:
+			return n.at.distance_to(Block.GENERATOR) > Kinds.LED_FAR
+	return false
+
+
+## Led away: out of town by the nearest entrance. Only who stands right in the way is bitten.
+func _leave(i: int, c: int, at: Vector2, world: World) -> void:
+	sees[i] = 0
+	var to := world.leaving.way.next[c]
+	if to < 0:
+		return
+	var way := at.direction_to(Block.centre(to))
+	if world.grid[to] == Block.BOARDS and bite[i] <= 0.0:
+		bite[i] = 0.8
+		world.hurt_boards(to, 5.0, way)
+	for p in world.players:
+		if p.alive and bite[i] <= 0.0 and at.distance_to(p.pos) < 1.0:
+			bite[i] = 1.0
+			world.bite_player(p, 4.5, at.direction_to(p.pos))
 	var sway := sin(_tick * 0.05 + uid[i] * 1.7) * 0.35
 	wx[i] = way.x - way.y * sway
 	wz[i] = way.y + way.x * sway
