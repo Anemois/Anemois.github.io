@@ -92,6 +92,9 @@ try {
     fs.rmSync(old, {recursive: true, force: true});
 
     const snap = JSON.parse(fs.readFileSync(path.join(out, "snapshot.json"), "utf8"));
+    // the snapshot is the page's first download: rates and averages are cut to 5 decimals
+    if(/\d\.\d{6,}/.test(fs.readFileSync(path.join(out, "snapshot.json"), "utf8")))
+        fail("snapshot: numbers with more than 5 decimals (the trim in compile.mjs is gone)");
     for(const k of ["e6", "dlns", "pro"]){
 
         const c = snap.pro.cohorts[k];
