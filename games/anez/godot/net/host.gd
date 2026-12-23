@@ -138,7 +138,7 @@ func stepped() -> void:
 func send(line_free := true) -> void:
 	if _due > 0 or not line_free or friends() == 0:
 		return
-	_due = 2 if world.horde.count < 150 else 3
+	_due = 2 if world.horde.count < 150 else (3 if world.horde.count < 300 else 4)
 	var picture := StreamPeerBuffer.new()
 	Wire.put_world(picture, step, world)
 	var scene := Wire.scene_of(world)

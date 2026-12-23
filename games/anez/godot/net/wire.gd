@@ -3,7 +3,7 @@ extends RefCounted
 ## How the game is written into bytes and read back. The relay only takes text, so the bytes travel as base64;
 ## a text that starts with "{" is JSON instead (hello, welcome, no, again).
 
-const VERSION := 3  # raise it whenever anything in here or in the rules changes
+const VERSION := 4  # raise it whenever anything in here or in the rules changes
 
 enum {SPOT, ANGLE, SMALL, BIG, TENTH, FLAG}
 
@@ -22,7 +22,7 @@ const EVENTS: Array[Array] = [
 	["ready", "who", "on"], ["surge", "number"], ["day"], ["night"], ["dawn"], ["bus"], ["won"], ["lost"],
 	["can", "who", "at"], ["poured", "who", "at", "kind"], ["low"], ["dry"], ["dusk"], ["hammer", "who", "at"],
 	["swap", "who", "at"], ["nail", "who", "at", "way", "long", "on"], ["ring", "at", "kind"], ["heard", "at", "kind", "count"],
-	["alarm", "at"], ["silent", "at"],
+	["alarm", "at"], ["silent", "at"], ["plough", "at", "kills"],
 ]
 
 const ORDER_SIZE := 7
@@ -47,7 +47,7 @@ class Snap:
 	var uids := PackedInt32Array()
 	var x := PackedFloat32Array()
 	var z := PackedFloat32Array()
-	var marks := PackedByteArray()  # kind, +4 just hurt, +8 stunned, +16 looks where a noise was, +32 goes there
+	var marks := PackedByteArray()  # kind, +4 just hurt, +8 stunned, +16 looks where a noise was, +32 goes there, +64 lies on the ground
 	var scene := PackedByteArray()  # empty when nothing in it changed
 
 
@@ -191,7 +191,7 @@ static func _bodies(h: Horde) -> PackedByteArray:
 		out.encode_u16(o, h.uid[i])
 		out.encode_u16(o + 2, x | (z & 15) << 12)
 		out[o + 4] = z >> 4
-		out[o + 5] = h.kind[i] | (4 if h.flash[i] > 0.6 else 0) | (8 if h.stun[i] > 0.0 else 0) | (16 if h.blink[i] > 0.0 else 0) | (32 if h.heard[i] > 0.0 else 0)
+		out[o + 5] = h.kind[i] | (4 if h.flash[i] > 0.6 else 0) | (8 if h.stun[i] > 0.0 else 0) | (16 if h.blink[i] > 0.0 else 0) | (32 if h.heard[i] > 0.0 else 0) | (64 if h.down[i] > Horde.RISE else 0)
 	return out
 
 

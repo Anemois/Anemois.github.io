@@ -3,8 +3,6 @@ extends Node3D
 ## to the picture, the sound and the text. No rules in here.
 
 const SAVE := "user://anez.json"
-const PITCH := deg_to_rad(-59.0)
-const DISTANCE := 30.0
 const MOST_STEPS := 3  # per frame: a slow machine slows down instead of freezing
 const MOST_TICKS := 8  # the same for a guest, whose steps cost little
 
@@ -29,11 +27,13 @@ var me := 0  # which player I am
 var order := Order.new()
 var bot: Bot  # plays behind the title, or for ?bot
 var dev := {}
+var stage := Stage.new(dev)
 var behind := 0.0  # time not yet simulated
 var freeze := 0.0
 var day := 0.0  # how light the sky is
 var lamps := 1.0
 var look := Vector3(30, 0, 25)
+var back := Eye.NEAR  # how far away the camera is: further with a crowd around
 var clock := 0.0
 var step_ms := 0.0
 var draw_ms := 0.0  # all other scripts of a frame
@@ -68,7 +68,7 @@ func _ready() -> void:
 	for i in 420:
 		rain.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(randf() * 60, randf() * 13, randf() * 48)))
 	add_child(rain)
-	camera.fov = 36.0
+	camera.fov = Eye.FOV
 	camera.near = 1.0
 	camera.far = 120.0
 	add_child(camera)
@@ -92,7 +92,7 @@ func _ready() -> void:
 		_start(dev.has("host"))
 
 
-## ?room=CODE joins a friend. For tests: ?dev=night3, day1 or bus jumps there, ?host does it with a room, ?bot lets
+## ?room=CODE joins a friend. For tests: ?dev=night3, day1, bus or shell (one shell into a packed street, &hold=0.5 stops the world that long after it) jumps there, ?host does it with a room, ?bot lets
 ## the computer play, ?calm keeps everybody alive, ?crowd=300 keeps that many bodies there at night, ?server= is
 ## another relay, ?at=30 begins that many seconds into it, ?fuel=12 with so much in the tank at night, ?alarm=3 lets a car howl three seconds later (?car=0 says which), ?gun=1 is the nail gun, ?down=1 knocks that player down six seconds into the night, ?trace writes down where everybody is.
 func _read_address() -> void:
@@ -141,7 +141,7 @@ func _start(together := false) -> void:
 	if to:
 		world.night = clampi(int(to.right(1)), 1, 3) if to != "bus" else 3
 		world._begin_day()
-		if to.begins_with("night"):
+		if to.begins_with("night") or to == "shell":
 			world.fuel = float(dev.get("fuel", "70") as String)
 			world._begin_night()
 			day = 0.0
@@ -150,6 +150,8 @@ func _start(together := false) -> void:
 			day = 0.1
 		world.immortal = dev.has("calm")
 		world.time = float(dev.get("at", "0") as String)
+		if to == "shell":
+			stage.pack(world)
 		if dev.has("car"):
 			world.noises.cars = [int(dev.car as String) % Block.CARS.size()]
 	hud.world = world
@@ -167,6 +169,7 @@ func _new_bot() -> Bot:
 func _enter() -> void:
 	var at := _seen_one().pos
 	look = Vector3(at.x, 0, at.y)
+	back = Eye.distance(Eye.around(world.horde, at))
 	_screen("")
 
 
@@ -308,6 +311,8 @@ func _screen(what: String) -> void:
 	let_go = false
 	taps = {}
 	hud.age = 0.0
+	hud.quiet = 0.0
+	hud.may_leave = false
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if what == "" else Input.MOUSE_MODE_VISIBLE
 
 
@@ -321,7 +326,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		sound.start_loops()
 		if hud.screen != "":
-			_press(hud.hit(hud.get_local_mouse_position()))
+			var what := hud.hit(hud.get_local_mouse_position())
+			hud.quiet = 0.0
+			_press(what)
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			taps.fire = true
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
@@ -349,7 +356,11 @@ func _input(event: InputEvent) -> void:
 			KEY_2: gun = Fighter.NAILER
 			KEY_R:
 				turn = 1 - turn
-			KEY_ENTER: taps.ready = true
+			KEY_ENTER:
+				if hud.screen == "end":
+					_press("again" if hud.may_leave else "")
+				else:
+					taps.ready = true
 			KEY_M: sound.mute(not sound.muted)
 			KEY_F3: show_numbers = not show_numbers
 			KEY_ESCAPE, KEY_P:
@@ -433,7 +444,7 @@ func _process(dt: float) -> void:
 		_look_at = clock + 0.4
 		RenderingServer.render_loop_enabled = not Page.hidden()  # the game goes on, but nobody sees it
 	_talk(dt)
-	var halted := hud.screen == "pause" and not _shared()
+	var halted := (hud.screen == "pause" and not _shared()) or stage.halted()
 	if not halted:
 		_run(dt)
 	var stepped := Time.get_ticks_usec() - began
@@ -452,6 +463,7 @@ func _process(dt: float) -> void:
 	_tell_texts(part)
 	_hints()
 	_shout(dt)
+	hud.others = team.panels()
 	_loops(dt)
 	hud.overlay = _numbers() if show_numbers or dev.has("numbers") else ""
 	draw_ms = lerpf(draw_ms, (Time.get_ticks_usec() - began - stepped) / 1000.0, 0.05)
@@ -496,21 +508,14 @@ func _step() -> void:
 	var at := Time.get_ticks_usec()
 	var mine := world.player(me)
 	order = bot.order(world, mine) if bot and mine else _hands()
+	var staged := stage.order(world)
+	order = staged if staged else order
 	if mirror and world == mirror.world:
 		mirror.tick(order)
 	else:
 		var orders := host.orders() if host else {}
 		orders[me] = order
-		if dev.has("crowd") and world.phase == World.NIGHT and hud.screen == "":
-			while world.horde.count < mini(int(dev.crowd as String), World.MOST):
-				world._add_body(randi() % 3, 1.0)
-		if dev.has("alarm") and world.phase == World.NIGHT and world.time > float(dev.alarm as String) + float(dev.get("at", "0") as String) and world.noises.cars:
-			dev.erase("alarm")
-			world.noises.howl(world.noises.cars[0], world)
-		var unlucky := world.player(int(dev.get("down", "-1") as String))
-		if unlucky and world.phase == World.NIGHT and world.time > 6.0:
-			dev.erase("down")
-			world.hurt_player(unlucky, 500.0, Vector2.RIGHT)
+		stage.before_step(world, hud.screen == "")
 		world.step(orders)
 		if host:
 			host.stepped()
@@ -658,7 +663,8 @@ func _shout(dt: float) -> void:
 		hud.shouts.append([s[0], camera.unproject_position(Vector3(at.x, 3.0 + s[2] * 0.5, at.y)), minf(1.0, (2.6 - s[2]) * 2.0)])
 
 
-## Short notes next to what they are about, until the player has done it once.
+## Short notes next to what they are about, until the player has done it once. Only the first two are shown, so
+## what is urgent goes to the front.
 func _hints() -> void:
 	hud.hints = []
 	hud.arrows = []
@@ -673,8 +679,11 @@ func _hints() -> void:
 			var gate := Block.GATES[g].get_center()
 			hud.arrows.append(camera.unproject_position(Vector3(gate.x, 0, gate.y)))
 	var mine := world.player(me)
+	hud.body = Rect2()
 	if not mine or not mine.standing():
 		return
+	var on := camera.unproject_position(Vector3(mine.pos.x, 0.8, mine.pos.y))
+	hud.body = Rect2(on - Vector2(26, 34), Vector2(52, 68))
 	var over := func(p: Vector2, high: float) -> Vector2: return camera.unproject_position(Vector3(p.x, high, p.y))
 	if world.phase == World.DAY:
 		if mine.carrying:
@@ -718,11 +727,11 @@ func _hints() -> void:
 			hud.hints.append(["SHOOT OR SHOVE IT: THE ALARM CALLS THEM AWAY", over.call(Noises.car_middle(parked), 2.6) + Vector2(0, -36)])
 		var worn := world.worn_near(mine)
 		if worn and not tips.has("hammer") and worn.health < World.BOARDS_HEALTH * 0.8:
-			hud.hints.append(["HOLD E: HAMMER IT UP AGAIN", over.call(worn.at, 2.2)])
+			hud.hints.push_front(["HOLD E: HAMMER IT UP AGAIN", over.call(worn.at, 2.2)])
 		if mine.carrying and close:
 			hud.hints.append(["SHOOTING DROPS THE CAN", over.call(mine.pos + Vector2(0, 3.4), 0.0)])
 		if not world.power and (not tips.has("power") or mine.pos.distance_to(Block.GENERATOR) < 2.8):
-			hud.hints.append(["HOLD E", over.call(Block.GENERATOR, 2.0), mine.using / World.RESTART])
+			hud.hints.push_front(["HOLD E", over.call(Block.GENERATOR, 2.0), mine.using / World.RESTART])
 	elif world.phase == World.BUS:
 		var text := ("THE BUS COMES HERE IN %d" % ceili(World.BUS_COMES - world.time) if world.bus_in < 1.0 else "THE BUS: GET IN") if world.bus_wait <= 0.0 else "THE BUS LEAVES IN %d" % ceili(World.BUS_WAIT - world.bus_wait)
 		hud.hints.append([text, over.call(Block.BUS, 2.5)])
@@ -786,15 +795,14 @@ func _camera(dt: float) -> void:
 		goal = Vector3(24.0 + sin(clock * 0.1) * 3.0, 0, 25)
 	else:
 		var lead := _mouse(0.0) - mine.pos if not bot else mine.aim * 5.0
-		lead = lead.limit_length(12.0) * 0.24
-		goal += Vector3(lead.x, 0, lead.y)
-	goal.x = clampf(goal.x, 13.0, Block.W - 13.0)
-	goal.z = clampf(goal.z, 9.0, Block.H - 7.0)
+		goal = Eye.goal(Vector2(goal.x, goal.z), lead)
+	var far := Eye.distance(Eye.around(world.horde, Vector2(goal.x, goal.z))) if hud.screen != "title" else Eye.NEAR
+	back = lerpf(back, far, 1.0 - exp(-dt * Eye.PACE))
 	look = look.lerp(goal, 1.0 - exp(-dt * 6.0))
 	var s := effects.shake * effects.shake
 	var off := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * s * 0.75
-	camera.basis = Basis(Vector3.RIGHT, PITCH) * Basis(Vector3.BACK, randf_range(-1, 1) * s * 0.015)
-	camera.position = look + camera.basis.z * (DISTANCE - s * 0.8) + off
+	camera.basis = Basis(Vector3.RIGHT, Eye.PITCH) * Basis(Vector3.BACK, randf_range(-1, 1) * s * 0.015)
+	camera.position = look - Vector3(effects.kick.x, 0, effects.kick.y) + camera.basis.z * (back - s * 0.8) + off
 
 
 func _loops(dt: float) -> void:

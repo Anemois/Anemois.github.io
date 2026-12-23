@@ -4,6 +4,7 @@ extends Control
 ## the way to the generator for whoever has one in their arms.
 
 const WIDE := 620.0
+const HALF := 42.0  # of a pointer at the edge, with its arrow
 const DEEP_BLUE := Color(0.13, 0.17, 0.42)
 
 var world: World
@@ -96,6 +97,7 @@ func _point(at: Vector2, high: float, room: Rect2, worth: int, wanted: bool) -> 
 	var strong := 1.0 if wanted else 0.45
 	var beat := absf(sin(_age * 4.0)) * 6.0 if wanted else 0.0
 	if room.has_point(spot):
+		spot = spot_for(spot, false, worth > 0)
 		var tip := spot - Vector2(0, beat)
 		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-13, -16), tip + Vector2(13, -16)]), Color(Hud.AMBER, strong))
 		if worth:
@@ -107,7 +109,7 @@ func _point(at: Vector2, high: float, room: Rect2, worth: int, wanted: bool) -> 
 	var middle := room.get_center()
 	var way := (spot - middle).normalized()
 	var reach := minf(room.size.x * 0.5 / maxf(absf(way.x), 0.001), room.size.y * 0.5 / maxf(absf(way.y), 0.001))
-	var edge := middle + way * reach
+	var edge := spot_for(middle + way * reach, true, worth > 0)
 	draw_circle(edge, 25.0, Hud.INK)
 	var side := way.orthogonal() * 13.0
 	var tip := edge + way * (40.0 + beat * 0.6)
@@ -116,6 +118,13 @@ func _point(at: Vector2, high: float, room: Rect2, worth: int, wanted: bool) -> 
 		_can(edge, 1.0, 1.2 if world.big(worth) else 0.9)
 	else:
 		hud.write("GEN", edge + Vector2(0, 7), 19, Hud.AMBER, 0.5, true, self)
+
+
+## The nearest place for a mark that nothing else has taken: aside when a panel or a note is there already.
+func spot_for(at: Vector2, edge: bool, worth: bool) -> Vector2:
+	var box := Rect2(at - Vector2(HALF, HALF), Vector2(HALF, HALF) * 2.0) if edge else (
+		Rect2(at - Vector2(34, 52), Vector2(78, 54)) if worth else Rect2(at - Vector2(15, 24), Vector2(30, 26)))
+	return at + hud.places.settle(box, Rect2(Vector2.ZERO, size)).position - box.position
 
 
 func _can(at: Vector2, strong: float, big := 1.0) -> void:

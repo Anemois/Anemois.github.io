@@ -192,14 +192,14 @@ func _three_hundred() -> void:
 	join(1)
 	join(2)
 	run(1.0)
-	while host.world.horde.count < 300:
+	while host.world.horde.count < World.MOST:
 		host.world._add_body(host.world.random.randi() % 3, 1.0)
 	run(3.0)
 	var from := lines[0].mirror.bytes
 	var most := 0
 	var sum := 0.0
 	for i in 10:
-		while host.world.horde.count < 300:
+		while host.world.horde.count < World.MOST:
 			host.world._add_body(host.world.random.randi() % 3, 1.0)
 		run(1.0)
 		sum += host.world.horde.count

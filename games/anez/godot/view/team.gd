@@ -47,6 +47,21 @@ func _draw() -> void:
 		_ready_line()
 
 
+## The panels up here, for the others to keep clear of.
+func panels() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if status:
+		var wide := hud.width(status, 18) + 32
+		out.append(Rect2(size.x - 24 - wide, 96, wide, 34))
+	elif code:
+		var big := world.players.size() < 2
+		var wide := 300.0 if big else 190.0
+		out.append(Rect2(size.x - 24 - wide, 96, wide, 104.0 if big else 62.0))
+	if world.players.size() > 1 and world.phase == World.DAY:
+		out.append(Rect2(24, 88, 268, 34))
+	return out
+
+
 func _room() -> void:
 	if status:
 		var wide := hud.width(status, 18) + 32
@@ -128,7 +143,7 @@ func _arrow(p: Fighter, spot: Vector2, room: Rect2) -> void:
 	if p.down:
 		grow = 1.35 + 0.25 * sin(hud.age * 10.0)
 		color = color.lerp(Color.WHITE, 0.35 + 0.35 * sin(hud.age * 10.0))
-	var at := middle + way * reach
+	var at := hud.places.settle(Rect2(middle + way * reach - Vector2(32, 32), Vector2(64, 64)), Rect2(Vector2.ZERO, size)).get_center()
 	var side := way.orthogonal() * 15.0 * grow
 	var head := PackedVector2Array([at + way * 20.0 * grow, at + side - way * 8.0, at - way * 2.0, at - side - way * 8.0])
 	draw_colored_polygon(PackedVector2Array([head[0] + way * 5.0, head[1] + side * 0.3 - way * 5.0, head[3] - side * 0.3 - way * 5.0]), Hud.INK)

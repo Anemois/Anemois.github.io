@@ -7,17 +7,18 @@ enum {DAY, NIGHT, DAWN, BUS, WON, LOST}
 
 const STEP := 1.0 / 30.0
 const NIGHTS := 3
-const DAY_TIME := 50.0
+const DAY_TIME := 60.0
 const NIGHT_TIME := 92.0
 const DAWN_TIME := 8.0
-const MOST := 330  # bodies alive at once
+const MOST := 440  # bodies alive at once
 const SURGES := 4
-const SURGE_TIME := 9.0
-const SURGE_EVERY := 19.0
-const COUNTS: Array[int] = [185, 246, 195]
+# seconds into the night, and how long each keeps coming: a pack, a breather, a bigger pack, and the whole street
+const SURGE_FROM: Array[float] = [1.0, 19.0, 37.0, 57.0]
+const SURGE_TIME: Array[float] = [8.0, 6.0, 6.0, 5.5]
+const COUNTS: Array[int] = [310, 730, 600]
 # how much of a night comes in each surge
-const SHARES: Array[Array] = [[0.25, 0.25, 0.25, 0.25], [0.25, 0.25, 0.25, 0.25], [0.21, 0.23, 0.25, 0.31]]
-const SHARES_TOGETHER: Array[Array] = [[0.20, 0.22, 0.26, 0.32], [0.17, 0.20, 0.25, 0.38], [0.17, 0.21, 0.27, 0.35]]
+const SHARES: Array[Array] = [[0.10, 0.15, 0.20, 0.55], [0.18, 0.20, 0.20, 0.42], [0.10, 0.13, 0.17, 0.60]]
+const SHARES_TOGETHER: Array[Array] = [[0.13, 0.17, 0.22, 0.48], [0.13, 0.17, 0.24, 0.46], [0.15, 0.19, 0.24, 0.42]]
 const TOUGHER := 1.15  # each further player makes every body this much harder to kill
 const MORE: Array[float] = [1.3, 1.4, 0.6]  # by night: this much of COUNTS again for each further player
 const GATES: Array[Array] = [[0, 3], [1, 2], [0, 1, 2]]
@@ -31,14 +32,20 @@ const POUR := 0.8
 const LOW := 10.0  # the generator sputters
 const DUSK := 10.0  # the warning before the night
 
-const BOARDS_HEALTH := 1500.0
-const HAMMER := 190.0  # health a second
+const BOARDS_HEALTH := 2000.0
+const HAMMER := 270.0  # health a second
 const REACH := 9.0  # how far away a barricade can be placed
 const GENERATOR_HEALTH := 100.0
-const GENERATOR_BITE := 0.5
+const GENERATOR_BITE := 0.3
 const RESTART := 2.5
 const PELLETS := 10
-const RANGE := 13.0
+const PELLET := 90.0  # the damage one can do before it is spent
+const SPREAD := 0.40
+const RANGE := 14.0
+const THROW := 11.0  # how hard a shell throws those it doesn't kill
+const THROW_ASIDE := 0.9  # and how much of that goes to the sides
+const SORE := 0.28  # only so many mouths get at one player: the crowd holds you, it doesn't delete you
+const SORE_DARK := 0.17  # without light at night they are wilder
 const NAIL := 24.0  # what one does to a body
 const UNAWARE := 2.6  # times that to one that has not noticed anybody: a walker drops at once
 const NAIL_RANGE := 16.0
@@ -51,7 +58,11 @@ const LURE_FLIGHT := 0.6
 
 const BLEED := 28.0  # seconds a friend has to get you up
 const REVIVE := 2.6
-const BUS_COMES := 13.0
+const BUS_COMES := 14.0
+const CHASE_EARLY: Array[int] = [1, 0, 2]
+const CHASE_LATE: Array[int] = [1, 0, 3, 3, 5, 5, 4, 4]
+const CHASERS := 270  # after the last night, and 30 more for each player
+const BUS_CLEARS := 5.0  # metres in front of it, as it brakes
 const BUS_WAIT := 15.0  # the bus leaves this long after the first one got in, whoever dawdles
 
 enum {SHOT = 1, SHOVED = 2, EMPTY = 4, SHELL = 8, DROPPED = 16, NAILED = 32, SWAPPED = 64}  # what the hands did, see move_player
@@ -172,7 +183,7 @@ func remove_player(id: int) -> void:
 
 ## The bodies one player more or less means for the rest of this night.
 func _share_left() -> int:
-	var part := 1.0 if phase == DAY else (clampf(1.0 - time / (SURGES * SURGE_EVERY), 0.0, 1.0) if phase == NIGHT else 0.0)
+	var part := 1.0 if phase == DAY else (clampf(1.0 - time / (SURGE_FROM[-1] + SURGE_TIME[-1]), 0.0, 1.0) if phase == NIGHT else 0.0)
 	return roundi(COUNTS[night - 1] * MORE[night - 1] * part)
 
 
@@ -210,6 +221,7 @@ func step(orders: Dictionary) -> void:
 		time += STEP
 	for p in players:
 		p.before = p.pos
+		p.sore -= STEP
 		var mine: Variant = orders.get(p.id, p.last)
 		for order: Order in (mine if mine is Array else [mine]):
 			if p.alive and phase < WON:
@@ -249,6 +261,7 @@ func step(orders: Dictionary) -> void:
 					_begin_day()
 		BUS:
 			bus_in = bus_near(time)
+			_plough()
 			_chase()
 			_board()
 		WON:
@@ -380,6 +393,34 @@ func _board() -> void:
 		events.append({"what": "won"})
 
 
+## The bus drives right through them, and throws aside those in front of it.
+func _plough() -> void:
+	if bus_in <= 0.0:
+		return
+	if bus_near(time - STEP) <= 0.0:
+		events.append({"what": "plough", "at": Block.BUS, "kills": 0})
+	var front := bus_front(bus_in)
+	var kills := 0
+	for i in horde.count:
+		var side := horde.x[i] - Block.BUS.x
+		var ahead := front - horde.z[i]
+		if ahead > BUS_CLEARS or absf(side) > 1.7 + maxf(ahead, 0.0) * 0.7 or bus_in >= 1.0:
+			continue
+		var way := Vector2(signf(side) * 1.1, -0.8).normalized()
+		if ahead < 0.8 and absf(side) < 1.8:
+			kills += int(hurt_body(i, 9999.0, way, 9.0))
+		elif horde.down[i] <= 0.1:
+			# those right in front only fall over, and it goes over them
+			horde.knock(i, way, 2.0 if absf(side) < 1.4 else 12.0, 1.5)
+	if kills:
+		events.append({"what": "plough", "at": Vector2(Block.BUS.x, front), "kills": kills})
+
+
+## Where its nose is.
+static func bus_front(in_: float) -> float:
+	return Block.BUS.y - 0.9 + 16.0 * pow(1.0 - in_, 2.0)
+
+
 ## How far the bus has come: it drives up in the last four seconds.
 static func bus_near(since: float) -> float:
 	return clampf((since - BUS_COMES + 4.0) / 4.0, 0.0, 1.0)
@@ -387,19 +428,27 @@ static func bus_near(since: float) -> float:
 
 ## A surge is coming in right now (between them the street gets a breather).
 func pouring() -> bool:
-	var since := time - 1.0
-	return phase == NIGHT and since > 0.0 and since < SURGES * SURGE_EVERY and fmod(since, SURGE_EVERY) < SURGE_TIME
+	var surge := surge_at(time)
+	return phase == NIGHT and surge >= 0 and time < SURGE_FROM[surge] + SURGE_TIME[surge]
+
+
+## The last one that has begun, -1 before the first.
+static func surge_at(since: float) -> int:
+	var n := -1
+	while n + 1 < SURGES and since > SURGE_FROM[n + 1]:
+		n += 1
+	return n
 
 
 func _spawn() -> void:
 	if not pouring():
 		return
-	var surge := int((time - 1.0) / SURGE_EVERY)
+	var surge := surge_at(time)
 	if surge > _surge:
 		_surge = surge
 		events.append({"what": "surge", "number": surge})
 	var shares: Array = (SHARES if players.size() < 2 else SHARES_TOGETHER)[mini(night, NIGHTS) - 1]
-	_owed += total * (shares[mini(surge, SURGES - 1)] as float) / SURGE_TIME * STEP
+	_owed += total * (shares[surge] as float) / SURGE_TIME[surge] * STEP
 	while _owed >= 1.0 and spawned < total and horde.count < MOST:
 		_owed -= 1.0
 		var open := gates()
@@ -423,11 +472,12 @@ func _add_body(gate: int, luck: float) -> void:
 
 
 ## After the last night everything left in the city runs after them: from the north and the sides, then out of the
-## side street next to the bus.
+## side streets next to the stop and from the south, right behind it, until the bus drives over those.
 func _chase() -> void:
-	var gate: int = [1, 0, 2, 1, 3, 3][fate.randi() % (6 if time > 2.0 else 3)]
-	if horde.count < 90 + 30 * players.size() and fate.randf() < (1.0 if time < 1.5 else 0.45):
-		_add_body(gate, 0.6)
+	var from := CHASE_LATE if time > 2.5 else CHASE_EARLY
+	var gate := from[fate.randi() % (from.size() if bus_in <= 0.0 else mini(from.size(), 6))]
+	if horde.count < CHASERS + 30 * players.size() and fate.randf() < (1.0 if time < 4.0 else 0.8):
+		_add_body(gate, 1.0)
 
 
 # --- the light ---
@@ -561,13 +611,13 @@ func _player(p: Fighter, order: Order) -> void:
 	p.last = order
 
 
-## Bodies touching someone there.
+## Bodies on their feet touching someone there.
 func crowding(at: Vector2) -> int:
 	var n := 0
 	for i in horde.count:
 		var dx := horde.x[i] - at.x
 		var dz := horde.z[i] - at.y
-		if dx * dx + dz * dz < 0.8:
+		if dx * dx + dz * dz < 0.8 and horde.down[i] <= 0.0:
 			n += 1
 	return n
 
@@ -803,11 +853,17 @@ func _get_up(p: Fighter, health: float, by: Fighter = null) -> void:
 	for i in horde.count:
 		var to := Vector2(horde.x[i], horde.z[i]) - p.pos
 		if to.length() < 3.2:
-			horde.push(i, to.normalized(), 11.0 - to.length() * 2.0, 0.9)
+			horde.knock(i, to.normalized(), 11.0 - to.length() * 2.0, 0.9)
 
 
 static func bleed_time(downs: int) -> float:
 	return BLEED / (1.0 + 0.5 * maxi(0, downs - 1))
+
+
+func bite_player(p: Fighter, much: float, way: Vector2) -> void:
+	if p.sore <= 0.0:
+		p.sore = SORE_DARK if phase == NIGHT and not lit() else SORE
+		hurt_player(p, much, way)
 
 
 func hurt_player(p: Fighter, much: float, way: Vector2) -> void:
@@ -836,6 +892,8 @@ func hurt_player(p: Fighter, much: float, way: Vector2) -> void:
 
 # --- the gun and the kick ---
 
+## Every pellet has so much to give. A body takes what it needs to fall and the rest flies on into the next, so the
+## thicker the crowd, the better the shell. Whoever else is in the way is thrown down and aside: a lane opens.
 func _shoot(p: Fighter) -> void:
 	var from := p.pos + p.aim * 0.5
 	var kills := 0
@@ -852,34 +910,50 @@ func _shoot(p: Fighter) -> void:
 
 	var hurt := PackedFloat32Array()
 	hurt.resize(horde.count)
+	var walls := PackedFloat32Array()
 	for n in PELLETS:
-		var way := p.aim.rotated(((n + 0.5) / PELLETS - 0.5) * 0.36 + random.randf_range(-0.02, 0.02))
+		var way := p.aim.rotated(((n + 0.5) / PELLETS - 0.5) * SPREAD + random.randf_range(-0.02, 0.02))
 		var reach := _ray(from, way, RANGE)
-		var bite := 37.0
-		var hits := 0
+		walls.append(reach)
+		var left_ := PELLET
 		for r in row:
 			var i := int(r.y)
-			if r.x > reach or hits >= 4:
+			if r.x > reach:
 				break
+			var wants := horde.health[i] - hurt[i]
+			if wants <= 0.0:
+				continue
 			var to := Vector2(horde.x[i], horde.z[i]) - from
 			if absf(to.cross(way)) > (0.75 if horde.kind[i] == Horde.BIG else 0.4) or to.dot(way) < -0.4:
 				continue
-			hurt[i] += bite * clampf(1.35 - r.x / RANGE, 0.3, 1.15)
-			bite *= 0.72
-			hits += 1
-			if hits == 4:
+			left_ = minf(left_, PELLET * clampf(1.3 - r.x * 0.045, 0.3, 1.0))
+			var takes := minf(left_, wants)
+			hurt[i] += takes
+			left_ -= takes
+			if left_ < 6.0:
 				reach = r.x
+				break
 		for b in barrels:
 			var to := b - from
 			if to.dot(way) > 0.0 and to.length() < reach and absf(to.cross(way)) < 0.55 and not fuses.has(b) and not mirror:
 				fuses[b] = 0.12
 		ends.append(from + way * reach)
-	for i in horde.count:
+	for r in row:
+		var i := int(r.y)
+		var to := Vector2(horde.x[i], horde.z[i]) - p.pos
+		var side := to.cross(p.aim)
+		var wide := 0.9 + r.x * 0.2
+		var column := clampi(int((0.5 + p.aim.angle_to(to) / SPREAD) * PELLETS), 0, PELLETS - 1)
+		if hurt[i] <= 0.0 and (absf(side) > wide or r.x > walls[column] + 0.3):
+			continue
+		var close := clampf(1.35 - r.x / RANGE, 0.35, 1.1)
+		# away from the gun, and out of the middle to both sides
+		var aside := p.aim.orthogonal() * signf(side) * (1.0 - 0.5 * minf(absf(side) / wide, 1.0))
+		var way := (to.normalized() + aside * THROW_ASIDE).normalized()
+		horde.knock(i, way, THROW * close, (Horde.RISE + 0.25 if mirror else 0.75 + 0.55 * close + 0.3 * fposmod(horde.uid[i] * 0.618, 1.0)))
 		if hurt[i] > 0.0:
-			var to := Vector2(horde.x[i], horde.z[i]) - p.pos
-			var close := clampf(1.4 - to.length() / 9.0, 0.35, 1.3)
-			horde.push(i, to.normalized(), (5.0 + hurt[i] * 0.07) * close, 0.35)
-			if hurt_body(i, hurt[i], to.normalized(), 6.0 * close, p):
+			# the dead fly back down the lane and stay lying in it
+			if hurt_body(i, hurt[i], (to.normalized() + aside * 0.25).normalized(), 5.5 * close, p) or (mirror and hurt[i] >= horde.health[i]):
 				kills += 1
 	events.append({"what": "shot", "who": p.id, "at": from, "way": p.aim, "ends": ends, "kills": kills})
 	_hit_mark(p, RANGE)
@@ -927,7 +1001,7 @@ func _hit_mark(p: Fighter, reach: float) -> bool:
 func spread(from: Vector2, way: Vector2) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for n in PELLETS:
-		var one := way.rotated(((n + 0.5) / PELLETS - 0.5) * 0.36)
+		var one := way.rotated(((n + 0.5) / PELLETS - 0.5) * SPREAD)
 		out.append(from + one * _ray(from, one, RANGE))
 	return out
 
@@ -965,7 +1039,7 @@ func _shove(p: Fighter) -> void:
 		var d := to.length()
 		if d < 2.7 and (d < 0.9 or to.normalized().dot(p.aim) > 0.2):
 			var way := (to.normalized() + p.aim * 0.6).normalized()
-			horde.push(i, way, 13.0 - d * 2.0, 0.8)
+			horde.knock(i, way, 13.0 - d * 2.0, 0.7)
 			hurt_body(i, 9.0, way, 5.0, p)
 			n += 1
 	events.append({"what": "shove", "who": p.id, "at": p.pos, "way": p.aim, "hits": n})
@@ -1014,7 +1088,7 @@ func explode(at: Vector2) -> void:
 		var d := to.length()
 		if d < 5.2:
 			var close := 1.0 - d / 5.2
-			horde.push(i, to.normalized(), 6.0 + 14.0 * close, 0.8)
+			horde.knock(i, to.normalized(), 6.0 + 14.0 * close, 1.0 + close)
 			if hurt_body(i, 30.0 + 260.0 * close, to.normalized(), 6.0 + 9.0 * close):
 				kills += 1
 	for p in players:

@@ -23,6 +23,7 @@ var down := false  # bleeding on the ground, waiting for a friend
 var downs := 0  # times down this night
 var bleed := 0.0  # seconds left while down
 var saving := 0.0  # how far a friend is with getting this one up, 0 to 1
+var sore := 0.0  # seconds until the next bite can land
 var safe := 0.0  # seconds nothing can hurt them, right after getting up
 var shells := SHELLS
 var reserve := 66

@@ -9,6 +9,7 @@ const RADIUS := 0.3
 const APART := 0.62  # how close two bodies get before they push
 const SIGHT := 6.5  # while the generator hums they only notice a player this near
 const CLOSE := 3.2
+const RISE := 0.35  # the last part of lying down: it is getting up
 const FASTEST := 4.5  # a player without a can is a little faster
 const HEALTH: Array[float] = [60.0, 42.0, 420.0]
 
@@ -27,6 +28,7 @@ var health := PackedFloat32Array()
 var speed := PackedFloat32Array()
 var bite := PackedFloat32Array()  # time to its next hit
 var stun := PackedFloat32Array()
+var down := PackedFloat32Array()  # seconds until it is back on its feet: it lies in the street, in nobody's way
 var flash := PackedFloat32Array()  # 1 when just hurt
 var blink := PackedFloat32Array()  # just heard something: stands and looks there this long
 var heard := PackedFloat32Array()  # how long it still cares for the noise
@@ -53,7 +55,7 @@ func add(at: Vector2, what: int, pace: float) -> void:
 	z.append(at.y)
 	ox.append(at.x)
 	oz.append(at.y)
-	for a: PackedFloat32Array in [vx, vz, kx, kz, wx, wz, bite, stun, flash, blink, heard]:
+	for a: PackedFloat32Array in [vx, vz, kx, kz, wx, wz, bite, stun, down, flash, blink, heard]:
 		a.append(0.0)
 	ear.append(0)
 	sees.append(0)
@@ -69,7 +71,7 @@ func add(at: Vector2, what: int, pace: float) -> void:
 
 func remove(i: int) -> void:
 	count -= 1
-	for a: PackedFloat32Array in [x, z, ox, oz, vx, vz, kx, kz, wx, wz, health, speed, bite, stun, flash, blink, heard]:
+	for a: PackedFloat32Array in [x, z, ox, oz, vx, vz, kx, kz, wx, wz, health, speed, bite, stun, down, flash, blink, heard]:
 		a[i] = a[count]
 		a.resize(count)
 	for b: PackedInt32Array in [kind, uid, _cell, _more, ear, sees]:
@@ -84,6 +86,13 @@ func push(i: int, way: Vector2, power: float, stunned: float) -> void:
 	kx[i] += way.x * power
 	kz[i] += way.y * power
 	stun[i] = maxf(stun[i], stunned)
+
+
+## Off its feet for so many seconds. The big ones only stagger.
+func knock(i: int, way: Vector2, power: float, seconds: float) -> void:
+	push(i, way, power, seconds)
+	if kind[i] != BIG:
+		down[i] = maxf(down[i], seconds)
 
 
 ## The ring of a noise passes over those between two distances from it. Returns how many turned.
@@ -130,6 +139,8 @@ func step(dt: float, world: World) -> void:
 	for i in count:
 		var c := int(z[i]) * W + int(x[i])
 		_cell[i] = c
+		if down[i] > 0.0:
+			continue
 		_more[i] = _head[c]
 		_head[c] = i
 		crowd[c] += 1
@@ -143,6 +154,10 @@ func step(dt: float, world: World) -> void:
 		var pz := z[i]
 		ox[i] = px
 		oz[i] = pz
+		if down[i] > 0.0:
+			down[i] -= dt
+			_slide(i, px, pz, dt, fade, grid)
+			continue
 		if (i + _tick) % 4 == 0:
 			_think(i, c, dt * 4.0, world)
 
@@ -212,6 +227,21 @@ func step(dt: float, world: World) -> void:
 		z[i] = nz
 
 
+## Thrown or lying: it only slides until something solid stops it.
+func _slide(i: int, px: float, pz: float, dt: float, fade: float, grid: PackedByteArray) -> void:
+	vx[i] = 0.0
+	vz[i] = 0.0
+	flash[i] *= 0.8
+	var nx := px + clampf(kx[i] * dt, -0.65, 0.65)
+	var nz := pz + clampf(kz[i] * dt, -0.65, 0.65)
+	kx[i] *= fade
+	kz[i] *= fade
+	if grid[int(pz) * Block.W + int(nx + (RADIUS if nx > px else -RADIUS))] == 0:
+		x[i] = nx
+	if grid[int(nz + (RADIUS if nz > pz else -RADIUS)) * Block.W + int(x[i])] == 0:
+		z[i] = nz
+
+
 ## Looks where to go and hits what is in reach. Each body does this every fourth step.
 func _think(i: int, c: int, dt: float, world: World) -> void:
 	var at := Vector2(x[i], z[i])
@@ -241,7 +271,7 @@ func _think(i: int, c: int, dt: float, world: World) -> void:
 		if near < 1.0 + 0.2 * (strong - 1.0):
 			if bite[i] <= 0.0 and stun[i] <= 0.0:
 				bite[i] = 1.0
-				world.hurt_player(prey, 4.5 * strong, way)
+				world.bite_player(prey, 4.5 * strong, way)
 		else:
 			# somebody right behind a barricade doesn't keep them from tearing it down
 			var ahead := Block.cell_of(at + way * 0.8)

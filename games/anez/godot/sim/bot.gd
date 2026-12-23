@@ -133,19 +133,20 @@ func _night(world: World, me: Fighter, o: Order) -> Order:
 	var near := 99.0
 	var target := -1
 	var close := 0
+	var many := 0
+	var there_ := PackedVector2Array()  # those near enough to matter for where to walk
 	for i in h.count:
 		var d := me.pos.distance_to(Vector2(h.x[i], h.z[i]))
-		if d < 1.7:
-			close += 1
+		if d < 7.8:
+			there_.append(Vector2(h.x[i], h.z[i]))
+			many += int(d < 7.0)
+			close += int(d < 1.7)
 		if d < near:
 			near = d
 			target = i
 	if target >= 0:
 		o.aim = Vector2(h.x[target], h.z[target])
 	# the quiet gun for a few, the loud one for a crowd
-	var many := 0
-	for i in h.count:
-		many += int(me.pos.distance_squared_to(Vector2(h.x[i], h.z[i])) < 49.0)
 	o.gun = me.gun
 	if many > 4 and me.shells + me.reserve > 0:
 		o.gun = Fighter.SHOTGUN
@@ -209,8 +210,8 @@ func _night(world: World, me: Fighter, o: Order) -> Order:
 			if not world._free(me.pos + way * d):
 				score -= 6.0
 		var spot := me.pos + way * 1.8
-		for i in h.count:
-			var d2 := spot.distance_squared_to(Vector2(h.x[i], h.z[i]))
+		for b in there_:
+			var d2 := spot.distance_squared_to(b)
 			if d2 < 36.0:
 				score -= 2.0 / (0.3 + d2)
 		if score > best:

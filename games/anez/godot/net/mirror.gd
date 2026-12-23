@@ -238,6 +238,7 @@ func _glide() -> void:
 		h.z[i] += (h.vz[i] + h.kz[i]) * World.STEP
 		h.flash[i] *= 0.8
 		h.blink[i] -= World.STEP
+		h.down[i] -= World.STEP
 		h.crowd[clampi(int(h.z[i]), 0, Block.H - 1) * Block.W + clampi(int(h.x[i]), 0, Block.W - 1)] += 1
 	for p in world.players:
 		if p.id != me:
@@ -269,6 +270,8 @@ func _head_for(s: Wire.Snap) -> void:
 		if s.marks[n] & 4:
 			h.flash[i] = maxf(h.flash[i], 0.8)
 		h.heard[i] = 0.5 if s.marks[n] & 32 else 0.0
+		if s.marks[n] & 64:
+			h.down[i] = maxf(h.down[i], Horde.RISE + 0.15)
 		if s.marks[n] & 16:
 			if h.blink[i] <= 0.0:
 				h.blink[i] = 0.3
@@ -405,7 +408,7 @@ func carry_on() -> World:
 	if w.phase < World.WON and not p.standing():
 		w._get_up(p, 40.0)
 	if w.phase == World.NIGHT:
-		w._surge = clampi(int((w.time - 1.0) / World.SURGE_EVERY), 0, World.SURGES)
+		w._surge = maxi(0, World.surge_at(w.time))
 	for b: Vector2 in w.fuses:
 		w.fuses[b] = 0.2
 	var h := w.horde
