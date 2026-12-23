@@ -14,7 +14,7 @@
 - *One way only gets clearly less far than choosing*: **not met, only throwing falls behind**. One player, seeds 700 to 715 (`test/packs.gd`), runs won of 16 and
   rooms lit (median, mean): chooses 7 (26, 22.6), always holds 6 (26, 22.9), always throws 1 (22, 18.4), always sets down 4 (27, 23.6).
   So throwing is no longer the answer to everything, but looking at the room does not pay yet. All these bots do put the flame away for stone guards.
-- Two who help each other: 2 of 6 won, median 27 rooms, seeds 700 to 705 (last hour 6 of 8, 28 rooms, other seeds). Against a pair that doesn't: not measured yet.
+- **Lost on the way: helping each other no longer pays.** Pairs, seeds 700 to 705: helping 2 of 6 won, median 27 rooms, 97 passes; side by side 4 of 6, median 28 (last hour 6 of 8 against 2 of 10). Few runs, but the gap is gone.
 - The two small breaks are fixed: Enter after a room code, and WASD or Space on the last screen (there only arrows, Enter and the mouse choose now).
 - Not checked: every group against every use on this version, two real people, sound, 60 fps, the real relay (the workers' network blocks it).
 
@@ -49,7 +49,8 @@
 
 ## Ideas for next
 
-1. Finish order 1: find where holding and setting down win too cheaply (run the matrix in `test/packs.gd` first). Suspects: a blow to the bearer costs only 4 fuel, quick
+1. A daw seems to dive straight at the flame even with rock between (seen once in the browser, `seed=31&place=halls&at=daw`): look at `Daw._loose`.
+   Then finish order 1 and win back the worth of helping: find where holding and setting down win too cheaply (run the matrix in `test/packs.gd` first). Suspects: a blow to the bearer costs only 4 fuel, quick
    swings fell a shade in time, and nothing hunts a bearer who is alone.
 2. The Grasp, only in parties: hands in the dark that hold whoever strays, until a friend strikes them. 3. Candle rooms and seals for two at once.
 
@@ -66,7 +67,6 @@
   `click` in `play.mjs` is a left click: a throw needs `page.mouse` with the right button.
 - One run of a bot takes about 15 s of real time, so 16 seeds for one way take four minutes; `test/packs.gd -- runs=16 from=700 style=hold` does one way.
 - While a daw carries the flame it still counts as `LYING`, with `flame.thief` set: ask for both wherever a lying flame matters.
-- A drawn polygon can fail far from the origin although it is fine near it. Test the points that will be drawn.
 - Measure balance with `test/pace.gd` (12 runs are few; `god=1` finds dead ends). Moving its `events.clear()` changes every result.
 
 ## Learned from the web
