@@ -5,6 +5,7 @@ const Book := preload("book.gd")
 const Luck := preload("luck.gd")
 const Familiar := preload("familiar.gd")
 const Crossing := preload("crossing.gd")
+const Clockflower := preload("clockflower.gd")
 const NEED := {"veria": 5, "akane": 3, "shiro": 12, "homura": 6}
 const METER := {"veria": "poison", "akane": "combo", "shiro": "block", "homura": "heat"}
 
@@ -90,8 +91,25 @@ static func play(r: Dictionary, index: int) -> bool:
 	if c.cost > f.energy:
 		return false
 	f.hand[index] = ""
-	f.discard.append(id)
 	f.energy -= c.cost
+	resolve_card(r, id, c)
+	return true
+
+
+static func harvest(r: Dictionary) -> bool:
+	if r.screen != "battle" or not Clockflower.active(r):
+		return false
+	var id := Clockflower.ripe_card(r.fight)
+	if id.is_empty():
+		return false
+	r.fight.flower.picked = id
+	resolve_card(r, id, card_stats(r, id))
+	return true
+
+
+static func resolve_card(r: Dictionary, id: String, c: Dictionary) -> void:
+	var f: Dictionary = r.fight
+	f.discard.append(id)
 	if not c.trick.is_empty():
 		c[c.trick.stat] += c.trick.bonus
 		f.assisted = true
@@ -107,7 +125,6 @@ static func play(r: Dictionary, index: int) -> bool:
 		f.matched += 1
 		if sealed(f) and "Mirror" in r.charms:
 			f.hp -= 6
-	return true
 
 
 static func ready(r: Dictionary) -> bool:

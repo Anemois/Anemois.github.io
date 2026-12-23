@@ -2,6 +2,7 @@ extends RefCounted
 const Page := preload("canvas.gd")
 const Book := preload("book.gd")
 const Duel := preload("duel.gd")
+const Greenhouse := preload("greenhouse.gd")
 const Familiar := preload("familiar.gd")
 
 
@@ -22,6 +23,7 @@ static func show(p: Page, panel: String, r: Dictionary, page: int, id: String) -
 	p.box(Rect2(85, 54, 1110, 612), p.PANEL, p.GOLD)
 	p.button(Rect2(520, 589, 240, 54), "Back", "back", p.AQUA)
 	match panel:
+		"sow": Greenhouse.select_card(p, r)
 		"confirm":
 			p.center("Start over?", 640, 216, 45)
 			p.center("Your active Godot climb will be replaced. Your clears are safe.", 640, 293, 24)

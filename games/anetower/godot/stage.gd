@@ -8,6 +8,8 @@ const Pact := preload("pact.gd")
 const Familiar := preload("familiar.gd")
 const Crossing := preload("crossing.gd")
 const Lake := preload("lake.gd")
+const Clockflower := preload("clockflower.gd")
+const Greenhouse := preload("greenhouse.gd")
 const CONTACT := .56
 const GROUND := 448.0
 
@@ -116,6 +118,9 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	var source := Vector2(fx - 80, 308) if enemy else Vector2(hx + 76, 299)
 	var target := Vector2(hx, 305) if enemy or defending else Vector2(fx, 300)
 	var tone := p.RED if enemy else (p.AQUA if defending else hero_color)
+	if motion == "plant":
+		target = Greenhouse.DIAL
+		tone = Greenhouse.LILAC
 	if giving or motion == "bell":
 		tone = p.GOLD
 	if t < CONTACT:
@@ -133,7 +138,7 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 				p.draw_arc(target, (90 + 43 * i) * sqrt(hit), 0, TAU, 64, Color(p.GOLD, 1.0 - hit), 3, true)
 			p.center("TOLL", target.x, target.y - 35 - hit * 68, 38, p.GOLD)
 			return
-		if giving:
+		if giving or motion == "plant":
 			return
 		var number := "-%d" % damage if damage > 0 and not defending else "GUARD"
 		p.center(number, target.x, target.y - 35 - hit * 68, 44, p.IVORY)
@@ -170,6 +175,8 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 		peace(p, r)
 	elif f.foe in Crossing.ROADS:
 		Lake.progress(p, f)
+	elif Clockflower.active(r):
+		Greenhouse.bed(p, r)
 	exchange(p, r, motion, t, damage)
 	p.box(Rect2(40, 81, 354, 75), p.PANEL, tone)
 	p.text(h.name, 60, 114, 24, tone)

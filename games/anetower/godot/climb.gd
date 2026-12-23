@@ -6,6 +6,7 @@ const Duel := preload("duel.gd")
 const Pact := preload("pact.gd")
 const Familiar := preload("familiar.gd")
 const Crossing := preload("crossing.gd")
+const Clockflower := preload("clockflower.gd")
 const LAST := 30
 
 
@@ -24,6 +25,7 @@ static func begin(hero: String, tier: int, initial_seed: int) -> Dictionary:
 
 
 static func route(r: Dictionary) -> void:
+	r.erase("harvest")
 	r.screen = "route"
 	r.wing = int((r.floor - 1) / 10)
 	match int(r.floor) % 10:
@@ -104,6 +106,7 @@ static func resolve(r: Dictionary) -> void:
 			r.screen = "won" if r.floor == LAST else "chapter"
 			r.options = ["Shelter", "Flame"]
 		else:
+			Clockflower.keep(r)
 			var rescue: bool = f.foe == Familiar.CAPTOR
 			offer(r, rescue)
 			if f.elite:

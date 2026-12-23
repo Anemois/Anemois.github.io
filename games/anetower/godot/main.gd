@@ -8,6 +8,7 @@ const Climb := preload("climb.gd")
 const Ledger := preload("ledger.gd")
 const Chime := preload("chime.gd")
 const Pact := preload("pact.gd")
+const Clockflower := preload("clockflower.gd")
 
 var ledger := Ledger.new()
 var chime := Chime.new()
@@ -37,7 +38,7 @@ func _process(delta: float) -> void:
 		var last := progress
 		progress += delta * (2.0 if ledger.record.fast else 1.0) / (.76 if motion == "enemy" else .54)
 		if last < Stage.CONTACT and progress >= Stage.CONTACT and ledger.record.sound:
-			chime.ring({"enemy": 147, "skill": 880, "give": 659, "bell": 659}.get(motion, 330))
+			chime.ring({"enemy": 147, "skill": 880, "give": 659, "bell": 659, "plant": 784}.get(motion, 330))
 		if progress >= 1.0:
 			motion = ""
 			before = {}
@@ -87,9 +88,16 @@ func _input(event: InputEvent) -> void:
 			KEY_D: action = "back" if panel else "deck"
 			KEY_E: action = "end"
 			KEY_Q: action = "skill"
-			KEY_F: action = "give"
+			KEY_F:
+				action = "give"
+				if "sow" in zones:
+					action = "sow"
+				elif "harvest" in zones:
+					action = "harvest"
+				elif panel == "sow":
+					action = "back"
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
-				action = "card:%d" % (event.keycode - KEY_1)
+				action = ("plant:%d" if panel == "sow" else "card:%d") % (event.keycode - KEY_1)
 	if action in zones:
 		zones.clear()
 		dispatch(action)
@@ -110,7 +118,7 @@ func dispatch(action: String) -> void:
 			ledger.record.run = run
 		"resume": run = ledger.record.run
 		"home": run = {}
-		"help", "deck", "edit":
+		"help", "deck", "edit", "sow":
 			page = 0
 			panel = action
 			return
@@ -136,7 +144,7 @@ func dispatch(action: String) -> void:
 		"modify":
 			panel = ""
 			Climb.edit(run, index)
-		"card", "end", "skill", "give": fight(command, index)
+		"plant", "harvest", "card", "end", "skill", "give": fight(command, index)
 	ledger.finish()
 	ledger.save()
 
@@ -154,9 +162,16 @@ func fight(action: String, index: int) -> void:
 		"end":
 			motion = "enemy"
 			Duel.end_turn(run)
-		"card":
-			if Duel.play(run, index):
-				motion = "strike" if Book.card(before.fight.hand[index]).damage else "ward"
+		"plant":
+			panel = ""
+			if Clockflower.plant(run, index):
+				motion = "plant"
+		"card", "harvest":
+			var picking := action == "harvest"
+			var id: String = Clockflower.ripe_card(before.fight) if picking else before.fight.hand[index]
+			var played := Duel.harvest(run) if picking else Duel.play(run, index)
+			if played:
+				motion = "strike" if Book.card(id).damage else "ward"
 				if run.fight.get("assisted", false) and not before.fight.get("assisted", false):
 					motion = "assist"
 	damage = before.hp - run.hp if motion == "enemy" else before.fight.hp - run.fight.hp

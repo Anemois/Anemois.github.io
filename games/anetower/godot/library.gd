@@ -6,6 +6,8 @@ const Ledger := preload("ledger.gd")
 const Pact := preload("pact.gd")
 const Familiar := preload("familiar.gd")
 const Crossing := preload("crossing.gd")
+const Greenhouse := preload("greenhouse.gd")
+const Clockflower := preload("clockflower.gd")
 const Lake := preload("lake.gd")
 const ROOMS := {
 	"duel": ["Cross the stacks", "Defeat a story. Draft a card and earn 16 gold."],
@@ -87,6 +89,9 @@ static func journey(p: Page, r: Dictionary) -> void:
 		p.picture(portrait, Rect2(8, 103 + 4 * sin(p.clock * 1.4), 493, 617))
 	if r.has("cat_suit") and not portrait.begins_with("foes"):
 		p.picture("foes/cat", Rect2(32, 495 + 6 * sin(p.clock * 2), 190, 190))
+	if r.screen == "route" and r.floor == 11:
+		Greenhouse.entrance(p, r)
+		return
 	p.box(Rect2(495, 120, 748, 532), Color("0a1021ea"), p.GOLD)
 	p.rule(545, 204, 646)
 	p.center(Book.WINGS[r.wing].to_upper(), 869, 178, 21, p.GOLD)
@@ -139,7 +144,10 @@ static func journey(p: Page, r: Dictionary) -> void:
 			p.center("Lost in the stacks" if lost else title, 869, 287, 38)
 			p.center("A new path will open on your next climb." if lost else answer, 869, 351, 18)
 			if won:
-				p.center(road.get("ending", Book.HEROES[r.hero].ending), 869, 409, 20, p.AQUA)
+				var ending: String = road.get("ending", Book.HEROES[r.hero].ending)
+				if r.has("garden"):
+					ending = Clockflower.GARDENS[r.garden.suit].dawn
+				p.center(ending, 869, 409, 20, p.AQUA)
 				var endings := ["The village wakes to a fierce white noon.", "The sun rises slowly over the rooftops.", "Every window holds a tiny sun of its own."]
 				p.center(endings[r.gifts.count("Shelter")], 869, 451, 19, p.GOLD)
 				if not friends.is_empty():
@@ -198,6 +206,11 @@ static func rescue(p: Page, r: Dictionary) -> void:
 static func draft(p: Page, r: Dictionary) -> void:
 	var shop: bool = r.screen == "market"
 	var title := "The bookbinder" if shop else "A story joins your deck"
+	if r.has("harvest"):
+		title = Book.card(r.harvest).name + " takes root"
+		p.center("Your deck keeps the upgrade.", 640, 529, 20, p.AQUA)
+		if r.get("garden", {}).get("floor", 0) == r.floor:
+			p.center(Clockflower.GARDENS[r.garden.suit].root, 640, 563, 21, p.GOLD)
 	if Crossing.at_lake(r) and r.has("crossing"):
 		var road: Dictionary = Crossing.ROADS.get(r.crossing, {})
 		title = "The crossing is lost" if road.is_empty() else "A promise kept"

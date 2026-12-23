@@ -5,6 +5,7 @@ const Duel := preload("../duel.gd")
 const Luck := preload("../luck.gd")
 const Book := preload("../book.gd")
 const Pact := preload("../pact.gd")
+const Flower := preload("../clockflower.gd")
 var failed := false
 
 
@@ -145,7 +146,45 @@ func last_crossing() -> void:
 		check(not Duel.sealed(r.fight), "Ferryman stayed for a second turn")
 
 
+func clockflower() -> void:
+	var r := Climb.begin("veria", 1, 7919)
+	r.floor = 11
+	Climb.route(r)
+	Climb.enter(r, "duel")
+	var f: Dictionary = r.fight
+	var index: int = f.hand.find("thorn")
+	check(Flower.plant(r, index) and f.energy == 2, "Planting cost")
+	check(not Duel.play(r, index) and not Flower.plant(r, 0), "Seed reused")
+	check(not Duel.harvest(r) and f.discard.is_empty(), "Seed played immediately")
+	Duel.end_turn(r)
+	r = bytes_to_var(var_to_bytes(r))
+	var early := r.duplicate(true)
+	check(Duel.harvest(early) and early.fight.matched == 1, "Free Strike missed the seal")
+	check(early.fight.energy == 3 and not Duel.harvest(early), "Harvest cost or repeated harvest")
+	early.fight.hp = 0
+	Climb.resolve(early)
+	check(not early.has("garden") and not early.has("harvest"), "Early harvest upgraded")
+	Duel.end_turn(r)
+	r.cat_suit = "Strike"
+	check(Duel.harvest(r) and r.fight.assisted and r.fight.discard.has("thorn+"), "Ripe Strike missed Index")
+	r = bytes_to_var(var_to_bytes(r))
+	check(not Duel.harvest(r) and not Flower.can_plant(r), "Flower reset on reload")
+	var loss := r.duplicate(true)
+	loss.hp = 0
+	Climb.resolve(loss)
+	check(loss.screen == "lost" and "thorn+" not in loss.deck, "Loss granted a flower")
+	r.fight.hp = 0
+	Climb.resolve(r)
+	check(r.deck.count("thorn+") == 1 and r.deck.size() == 10 and r.garden.suit == "Strike", "Wrong harvest")
+	Climb.leave(r)
+	check(not r.has("harvest"), "Draft repeated harvest")
+	r.erase("cat_suit")
+	Climb.enter(r, "elite")
+	check(not Flower.can_plant(r), "Flower covered the rescue")
+
+
 func _initialize() -> void:
+	clockflower()
 	last_crossing()
 	rescue_index()
 	peaceful_climb()

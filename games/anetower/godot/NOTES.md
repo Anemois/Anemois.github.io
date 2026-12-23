@@ -8,14 +8,14 @@ Keep changes maintainable and reviewable on GPTower. The owner merges.
 
 ## For the director
 
-Shiro crossed the first wing at full HP with a starter deck and Mantle
-on D1 seed 7919. Her new sixth floor asks whether to keep the ice whole
-or ring for the ferry. In that seed the first hand has no Strike. Waiting
-to ring makes the next hit dangerous. The quiet road is safer.
+The clockflower gives the Archive a reason to slow down. On 11F at D1
+(seed 7919, Blade and Shelter), Veria can finish in two turns or hold
+a Thorn for a third turn and grow a permanent upgrade. With good seals
+both are safe. Watch how many free upgrades reach the Vault.
 
-Next, follow another heroine through the Archive. Its rooms still repeat
-the first wing's rhythm. Give the clocks a rule that changes how that
-heroine weighs time against her wish, without repeating the crossing.
+Next, play the last wing with Homura. Can the hours sent home or kept
+earlier change what the village looks like from the moon and who can
+help her light the way? Give the climb a payoff before the final duel.
 
 ## The game now
 
@@ -37,6 +37,11 @@ Shiro's 6F choice changes her fight and may earn aid at Tamamo and a
 different ending. The other heroines still have a duel or an elite there.
 Crossing progress lives on the fight. Only its result travels with the run.
 
+In Archive duels and elites, F plants one unupgraded card for one energy.
+Play it free next turn or wait another turn for the +. Win to keep it.
+The first mature card decides Veria’s garden. The rescue and warden
+keep their own rules.
+
 ## Traps
 
 - The shared web runtime and kit live on main. In a disposable checkout
@@ -50,18 +55,18 @@ Crossing progress lives on the fight. Only its result travels with the run.
   its page. Native Godot reads them from the same location on disk.
 - pact.gd spends resources in the current duel. Only climb.gd records
   the outcome. Older v1 saves omit friends, offerings and offered_turn.
-- familiar.gd owns the trick rules. The bookmark moves one existing card
-  to the next opening hand. Selling the card first must not recreate it.
+- A planted card waits outside the piles. Its turn and ID live on the fight.
+  Duel resolves it like any card. Climb grants the upgrade on victory.
 - In cloud Chromium, the canvas can stay dark for several seconds after
   the loading bar leaves. Wait for the title before sending input.
 
 ## Learned from the web
 
-[Mike Stout on boss design](https://www.gamedeveloper.com/design/boss-battle-design-and-structure)
-connects a story climax to a test of learned skills. Each warden asks
-the player to spend a familiar resource on someone else's wish.
 [Anthony Giovannetti on risk and reward](https://maintainersanonymous.com/games/)
 inspired making an early elite pay off in later drafts and camp choices.
 [Emily Short on choice and agency](https://emshort.blog/2013/04/25/the-walking-dead-telltale/)
 informed the lake. Both roads rejoin, but the player defines what keeping
 Shiro’s promise means by how they fight.
+[Mark Rosewater on time as a resource](https://magic.wizards.com/en/news/making-magic/27-things-you-might-not-have-known-about-time-spiral-block-2021-03-08)
+explains why a delayed play should be optional. Every seed can instead
+be played as an ordinary card, even on the last turn of the fight.
