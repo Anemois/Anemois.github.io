@@ -93,6 +93,12 @@ func _building(b: Array, i: int) -> void:
 			_s.turned(from, Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(b[0] + 1.2 + k * 1.2, 2.15, b[1] + d + 0.45)))
 
 
+## Which way a car faces: none stands quite straight.
+static func car_turn(i: int) -> float:
+	var c := Block.CARS[i]
+	return (0.0 if int(c[2]) > int(c[3]) else PI * 0.5) + (0.05 if i % 2 else -0.07) + (PI if i % 3 == 0 else 0.0)
+
+
 func _car(c: Array, i: int) -> void:
 	var colours: Array[Color] = [Color(0.45, 0.16, 0.15), Color(0.26, 0.36, 0.46), Color(0.55, 0.54, 0.50), Color(0.20, 0.30, 0.26), Color(0.48, 0.38, 0.20)]
 	var paint := colours[i % 5]
@@ -105,8 +111,7 @@ func _car(c: Array, i: int) -> void:
 	for z: float in [-0.55, 0.55]:
 		_s.box(Vector3(1.85, 0.5, z), Vector3(0.06, 0.16, 0.3), Color(0.75, 0.74, 0.62))
 		_s.box(Vector3(-1.85, 0.5, z), Vector3(0.06, 0.16, 0.3), Color(0.55, 0.07, 0.06))
-	var turn := (0.0 if int(c[2]) > int(c[3]) else PI * 0.5) + (0.05 if i % 2 else -0.07) + (PI if i % 3 == 0 else 0.0)
-	_s.turned(from, Transform3D(Basis(Vector3.UP, turn), Vector3(c[0] + c[2] * 0.5, 0, c[1] + c[3] * 0.5)))
+	_s.turned(from, Transform3D(Basis(Vector3.UP, car_turn(i)), Vector3(c[0] + c[2] * 0.5, 0, c[1] + c[3] * 0.5)))
 
 
 func _fence(f: Array) -> void:

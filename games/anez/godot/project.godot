@@ -46,6 +46,10 @@ lamp_power={
 "type": "float",
 "value": 1.0
 }
+lamp_sweep={
+"type": "float",
+"value": -9.0
+}
 night={
 "type": "float",
 "value": 1.0

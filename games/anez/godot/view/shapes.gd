@@ -105,17 +105,20 @@ static func zombie() -> Shapes:
 static func hero() -> Shapes:
 	var s := Shapes.new()
 	var coat := Color(1.0, 0.82, 0.10)
-	s._part(0, 0, Vector3(0, 0.50, 0), Vector3(0.62, 0.40, 0.44), coat, 0.0)
-	s._part(0, 0, Vector3(0, 0.86, 0), Vector3(0.52, 0.52, 0.34), coat, 0.0)
+	s._part(0, 0, Vector3(0, 0.50, 0), Vector3(0.62, 0.40, 0.44), coat, 1.0)
+	s._part(0, 0, Vector3(0, 0.86, 0), Vector3(0.52, 0.52, 0.34), coat, 1.0)
 	s._part(0, 0, Vector3(0, 0.80, 0.18), Vector3(0.05, 0.5, 0.02), Color(0.35, 0.28, 0.05), 0.0)
-	s._part(1, 1.4, Vector3(0, 1.36, 0), Vector3(0.46, 0.46, 0.44), coat, 0.0)
+	s._part(1, 1.4, Vector3(0, 1.36, 0), Vector3(0.46, 0.46, 0.44), coat, 1.0)
 	s._part(1, 1.4, Vector3(0, 1.42, 0.20), Vector3(0.28, 0.26, 0.05), Color(0.93, 0.72, 0.58), 0.0)
-	# the shotgun belongs to the trunk, so it stays level
-	s._part(0, 0, Vector3(0.16, 1.02, 0.62), Vector3(0.08, 0.09, 0.95), Color(0.13, 0.13, 0.15), 0.0)
-	s._part(0, 0, Vector3(0.16, 0.97, 0.72), Vector3(0.12, 0.09, 0.30), Color(0.45, 0.25, 0.12), 0.0)
-	s._part(0, 0, Vector3(0.16, 0.95, 0.12), Vector3(0.10, 0.15, 0.34), Color(0.45, 0.25, 0.12), 0.0)
+	# the guns belong to the trunk, so they stay level: part 6 the shotgun, 7 the nail gun
+	s._part(6, 0, Vector3(0.16, 1.02, 0.62), Vector3(0.08, 0.09, 0.95), Color(0.13, 0.13, 0.15), 0.0)
+	s._part(6, 0, Vector3(0.16, 0.97, 0.72), Vector3(0.12, 0.09, 0.30), Color(0.45, 0.25, 0.12), 0.0)
+	s._part(6, 0, Vector3(0.16, 0.95, 0.12), Vector3(0.10, 0.15, 0.34), Color(0.45, 0.25, 0.12), 0.0)
+	s._part(7, 0, Vector3(0.16, 1.00, 0.42), Vector3(0.17, 0.20, 0.46), Color(0.10, 0.62, 0.62), 0.0)
+	s._part(7, 0, Vector3(0.16, 0.72, 0.52), Vector3(0.10, 0.30, 0.16), Color(0.85, 0.85, 0.82), 0.0)
+	s._part(7, 0, Vector3(0.16, 1.04, 0.72), Vector3(0.07, 0.08, 0.18), Color(0.80, 0.80, 0.80), 0.0)
 	for side: float in [-1.0, 1.0]:
-		s._part(2.5 + side * 0.5, 1.28, Vector3(side * 0.27, 0.66, 0), Vector3(0.17, 0.62, 0.19), coat, 0.0)
+		s._part(2.5 + side * 0.5, 1.28, Vector3(side * 0.27, 0.66, 0), Vector3(0.17, 0.62, 0.19), coat, 1.0)
 		s._part(4.5 + side * 0.5, 0.60, Vector3(side * 0.14, 0, 0.02), Vector3(0.22, 0.60, 0.28), Color(0.13, 0.20, 0.22), 0.0)
 	return s
 

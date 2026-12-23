@@ -1,6 +1,9 @@
 // The homepage card of AneZ. The game is made in Godot (source in godot/, build in web/). The
 // engine is big, so it only loads when Play is pressed, in an iframe that Close removes again.
 
+const RELAY = "https://anemois-game-server.onrender.com/health";
+const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+
 
 export function init(container){
 
@@ -18,6 +21,7 @@ export function init(container){
     card.querySelector(".az-play").addEventListener("click", () => {
 
         frame ??= openGame(field);
+        wakeRelay();
         cover.hidden = true;
         close.hidden = false;
 
@@ -36,13 +40,22 @@ export function init(container){
 }
 
 
+// The server that connects friends sleeps when unused and needs up to a minute to wake, so it is called early.
+function wakeRelay(){
+
+    if(!LOCAL)
+        fetch(RELAY, {mode: "no-cors"}).catch(() => {});
+
+}
+
+
 function openGame(field){
 
     const frame = document.createElement("iframe");
 
     frame.src = new URL("web/index.html", import.meta.url).href;
     frame.title = "AneZ";
-    frame.allow = "fullscreen; autoplay";
+    frame.allow = "fullscreen; autoplay; clipboard-read; clipboard-write";
 
     // keys go to the game from the start
     frame.addEventListener("load", () => frame.focus());
