@@ -3,13 +3,13 @@ extends RefCounted
 ## How the game is written into bytes and read back. The relay only takes text, so the bytes travel as base64;
 ## a text that starts with "{" is JSON instead (hello, welcome, no, again).
 
-const VERSION := 2  # raise it whenever anything in here or in the rules changes
+const VERSION := 3  # raise it whenever anything in here or in the rules changes
 
 enum {SPOT, ANGLE, SMALL, BIG, TENTH, FLAG}
 
 const FIELDS := {
 	"at": SPOT, "to": SPOT, "way": ANGLE, "who": SMALL, "by": SMALL, "kills": SMALL, "hits": SMALL, "kind": SMALL,
-	"number": SMALL, "turn": SMALL, "uid": BIG, "id": BIG, "power": TENTH, "on": FLAG, "full": FLAG,
+	"number": SMALL, "turn": SMALL, "uid": BIG, "id": BIG, "power": TENTH, "on": FLAG, "full": FLAG, "long": TENTH, "count": BIG,
 }
 
 const EVENTS: Array[Array] = [
@@ -21,6 +21,8 @@ const EVENTS: Array[Array] = [
 	["down", "who", "at"], ["up", "who", "at", "by"], ["died", "who", "at"], ["joined", "who"], ["left", "who"],
 	["ready", "who", "on"], ["surge", "number"], ["day"], ["night"], ["dawn"], ["bus"], ["won"], ["lost"],
 	["can", "who", "at"], ["poured", "who", "at", "kind"], ["low"], ["dry"], ["dusk"], ["hammer", "who", "at"],
+	["swap", "who", "at"], ["nail", "who", "at", "way", "long", "on"], ["ring", "at", "kind"], ["heard", "at", "kind", "count"],
+	["alarm", "at"], ["silent", "at"],
 ]
 
 const ORDER_SIZE := 7
@@ -37,6 +39,7 @@ class Snap:
 	var ack := 0  # the last of this guest's orders the host has used
 	var mine := PackedFloat32Array()  # exact: x, z, vx, vz, gun, reload, shove
 	var shells := 0
+	var nails := 0
 	var reserve := 0
 	var crackers := 0
 	var events: Array[Dictionary] = []  # each with the "step" it belongs to
@@ -44,7 +47,7 @@ class Snap:
 	var uids := PackedInt32Array()
 	var x := PackedFloat32Array()
 	var z := PackedFloat32Array()
-	var marks := PackedByteArray()  # kind, +4 just hurt, +8 stunned
+	var marks := PackedByteArray()  # kind, +4 just hurt, +8 stunned, +16 looks where a noise was, +32 goes there
 	var scene := PackedByteArray()  # empty when nothing in it changed
 
 
@@ -83,7 +86,7 @@ static func put_order(to: StreamPeerBuffer, o: Order) -> void:
 	to.put_8(roundi(clampf(o.move.y, -1, 1) * 127.0))
 	to.put_u16(clampi(roundi((o.aim.x + 32.0) * 512.0), 0, 65535))
 	to.put_u16(clampi(roundi((o.aim.y + 32.0) * 512.0), 0, 65535))
-	to.put_u8(int(o.fire) | int(o.shove) << 1 | int(o.use) << 2 | int(o.throw) << 3 | int(o.ready) << 4 | (o.turn & 1) << 5)
+	to.put_u8(int(o.fire) | int(o.shove) << 1 | int(o.use) << 2 | int(o.throw) << 3 | int(o.ready) << 4 | (o.turn & 1) << 5 | (o.gun & 1) << 6)
 
 
 static func get_order(from: StreamPeerBuffer) -> Order:
@@ -97,6 +100,7 @@ static func get_order(from: StreamPeerBuffer) -> Order:
 	o.throw = keys & 8
 	o.ready = keys & 16
 	o.turn = keys >> 5 & 1
+	o.gun = keys >> 6 & 1
 	return o
 
 
@@ -166,7 +170,7 @@ static func put_world(to: StreamPeerBuffer, step: int, world: World) -> void:
 		_put_spot(to, p.pos)
 		to.put_u8(_angle(p.aim))
 		to.put_u8(ceili(p.health))
-		to.put_u8(int(p.alive) | int(p.down) << 1 | int(p.ready) << 2 | int(p.out) << 3)
+		to.put_u8(int(p.alive) | int(p.down) << 1 | int(p.ready) << 2 | int(p.out) << 3 | p.gun << 4)
 		to.put_u8(p.downs)
 		to.put_u8(clampi(roundi(p.bleed * 8.0), 0, 255))
 		to.put_u8(roundi(clampf(p.saving, 0, 1) * 255.0))
@@ -187,7 +191,7 @@ static func _bodies(h: Horde) -> PackedByteArray:
 		out.encode_u16(o, h.uid[i])
 		out.encode_u16(o + 2, x | (z & 15) << 12)
 		out[o + 4] = z >> 4
-		out[o + 5] = h.kind[i] | (4 if h.flash[i] > 0.6 else 0) | (8 if h.stun[i] > 0.0 else 0)
+		out[o + 5] = h.kind[i] | (4 if h.flash[i] > 0.6 else 0) | (8 if h.stun[i] > 0.0 else 0) | (16 if h.blink[i] > 0.0 else 0) | (32 if h.heard[i] > 0.0 else 0)
 	return out
 
 
@@ -198,7 +202,7 @@ static func get_world(from: StreamPeerBuffer, s: Snap) -> bool:
 	for i in mini(from.get_u8(), 4):
 		var p := {"id": from.get_u8(), "pos": _get_spot(from), "aim": Vector2.from_angle(from.get_u8() * TAU / 256.0), "health": from.get_u8()}
 		var is_ := from.get_u8()
-		p.merge({"alive": is_ & 1 != 0, "down": is_ & 2 != 0, "ready": is_ & 4 != 0, "out": is_ & 8 != 0})
+		p.merge({"alive": is_ & 1 != 0, "down": is_ & 2 != 0, "ready": is_ & 4 != 0, "out": is_ & 8 != 0, "gun": is_ >> 4 & 1})
 		p.merge({"downs": from.get_u8(), "bleed": from.get_u8() / 8.0, "saving": from.get_u8() / 255.0, "using": from.get_u8() / 50.0, "kills": from.get_u16(), "carrying": from.get_u8()})
 		s.players.append(p)
 	var n := from.get_u16()
@@ -230,6 +234,10 @@ static func scene_of(w: World) -> PackedByteArray:
 	for n in Block.BARRELS.size():
 		var at := Block.BARRELS[n]
 		to.put_u8(0 if not at in w.barrels else (2 if w.fuses.has(at) else 1))
+	var charged := 0
+	for car in w.noises.cars:
+		charged |= 1 << car
+	to.put_u16(charged)
 	to.put_u8(w.crates.size())
 	for c in w.crates:
 		to.put_u8(Block.CRATES.find(c[0]))
@@ -279,6 +287,11 @@ static func set_scene(data: PackedByteArray, w: World) -> void:
 			w.barrels.append(at)
 		if there == 2:
 			w.fuses[at] = 1.0
+	w.noises.cars = []
+	var charged := from.get_u16()
+	for car in Block.CARS.size():
+		if charged >> car & 1:
+			w.noises.cars.append(car)
 	w.crates = []
 	for i in mini(from.get_u8(), 16):
 		var at := Block.CRATES[mini(from.get_u8(), Block.CRATES.size() - 1)]

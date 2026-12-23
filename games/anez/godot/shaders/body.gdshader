@@ -4,13 +4,14 @@ render_mode unshaded, cull_disabled;
 
 // Zombies, corpses and players: one mesh of boxes whose limbs swing here.
 // UV.x = part (0 body, 1 head, 2 3 arms, 4 5 legs), UV.y = height of its joint, COLOR.a = how much the tint counts.
-// INSTANCE_CUSTOM = seed, pace (-1: limp), flash, tint
+// INSTANCE_CUSTOM = seed (a player: the gun in hand, parts 6 and 7), pace (-1: limp), flash (over 1: heard something), tint
 uniform float player = 0.0;
 const vec3 COATS[4] = {vec3(1.0, 0.82, 0.10), vec3(0.95, 0.16, 0.13), vec3(0.16, 0.48, 1.0), vec3(0.15, 0.80, 0.35)};  // as in team.gd
 varying vec3 at;
 varying vec3 up;
 varying vec3 paint;
 varying float hurt;
+varying float pale;
 
 void swing(inout vec3 v, inout vec3 n, float joint, float a){
 	float c = cos(a);
@@ -27,7 +28,9 @@ void vertex(){
 	float pace = INSTANCE_CUSTOM.y;
 	float t = clock * (4.0 + 3.5 * max(pace, 0.0)) + seed * 40.0;
 	float side = mod(UV.x, 2.0) * 2.0 - 1.0;
-	if(UV.x > 3.5)
+	if(UV.x > 5.5)  // a gun
+		v *= step(abs(UV.x - 6.0 - seed), 0.5);
+	else if(UV.x > 3.5)
 		swing(v, n, UV.y, pace < 0.0 ? (seed - 0.5) * side * 1.6 : sin(t + side * 1.57) * 0.75 * min(pace, 1.0));
 	else if(UV.x > 1.5){
 		float raised = 1.2 + 0.35 * sin(seed * 50.0 + side) + sin(t * 0.6 + side) * 0.2;
@@ -48,7 +51,8 @@ void vertex(){
 	vec3 cloth = mix(mix(vec3(0.34, 0.36, 0.42), vec3(0.40, 0.31, 0.27), fract(INSTANCE_CUSTOM.w * 3.0)), vec3(0.30, 0.38, 0.32), fract(INSTANCE_CUSTOM.w * 7.0));
 	paint = mix(COLOR.rgb, player > 0.5 ? COATS[int(INSTANCE_CUSTOM.w + 0.5)] : cloth * (0.7 + 0.6 * INSTANCE_CUSTOM.w), COLOR.a);
 	paint = pow(paint, vec3(2.2));
-	hurt = INSTANCE_CUSTOM.z;
+	hurt = INSTANCE_CUSTOM.z > 1.0 ? 0.0 : INSTANCE_CUSTOM.z;
+	pale = max(INSTANCE_CUSTOM.z - 1.0, 0.0) * (UV.x > 0.5 && UV.x < 1.5 ? 1.0 : 0.02);
 }
 
 void fragment(){
@@ -57,5 +61,6 @@ void fragment(){
 	light += vec3(0.05, 0.06, 0.10) * night + player * vec3(0.55, 0.55, 0.45) * night;
 	vec3 colour = paint * light;
 	colour = mix(colour, vec3(1.0, 0.75, 0.6), hurt * 0.75);
+	colour = mix(colour, vec3(1.0, 0.86, 0.55), pale * 0.85);
 	ALBEDO = with_fog(colour, at);
 }

@@ -14,30 +14,38 @@ const MOST := 330  # bodies alive at once
 const SURGES := 4
 const SURGE_TIME := 9.0
 const SURGE_EVERY := 19.0
-const COUNTS: Array[int] = [165, 222, 217]
+const COUNTS: Array[int] = [185, 246, 195]
 # how much of a night comes in each surge
 const SHARES: Array[Array] = [[0.25, 0.25, 0.25, 0.25], [0.25, 0.25, 0.25, 0.25], [0.21, 0.23, 0.25, 0.31]]
 const SHARES_TOGETHER: Array[Array] = [[0.20, 0.22, 0.26, 0.32], [0.17, 0.20, 0.25, 0.38], [0.17, 0.21, 0.27, 0.35]]
-const TOUGHER := 1.0  # each further player makes every body this much harder to kill
-const MORE: Array[float] = [1.3, 1.25, 0.5]  # by night: this much of COUNTS again for each further player
+const TOUGHER := 1.15  # each further player makes every body this much harder to kill
+const MORE: Array[float] = [1.3, 1.4, 0.6]  # by night: this much of COUNTS again for each further player
 const GATES: Array[Array] = [[0, 3], [1, 2], [0, 1, 2]]
 
 const TANK := NIGHT_TIME  # seconds of light: a full tank lasts exactly until dawn
-const MORNING := 18  # what is in the tank each day at least
-const CAN_NEAR := 14
+const MORNING := 8  # what is in the tank each day at least
+const CAN_NEAR := 12
 const CAN_FAR := 26
-const CAN_SHARE := 0.6
+const CAN_SHARE := 0.85
 const POUR := 0.8
 const LOW := 10.0  # the generator sputters
 const DUSK := 10.0  # the warning before the night
 
-const BOARDS_HEALTH := 1100.0
-const HAMMER := 140.0  # health a second
+const BOARDS_HEALTH := 1500.0
+const HAMMER := 190.0  # health a second
 const REACH := 9.0  # how far away a barricade can be placed
 const GENERATOR_HEALTH := 100.0
+const GENERATOR_BITE := 0.5
 const RESTART := 2.5
 const PELLETS := 10
 const RANGE := 13.0
+const NAIL := 24.0  # what one does to a body
+const UNAWARE := 2.6  # times that to one that has not noticed anybody: a walker drops at once
+const NAIL_RANGE := 16.0
+const NAIL_FAR := 24.0  # to a car or a barrel under the mouse
+const NAIL_WAIT := 0.28
+const NAIL_RELOAD := 1.5
+const SWAP := 0.22
 const LURE_TIME := 5.5
 const LURE_FLIGHT := 0.6
 
@@ -46,7 +54,7 @@ const REVIVE := 2.6
 const BUS_COMES := 13.0
 const BUS_WAIT := 15.0  # the bus leaves this long after the first one got in, whoever dawdles
 
-enum {SHOT = 1, SHOVED = 2, EMPTY = 4, SHELL = 8, DROPPED = 16}  # what the hands did, see move_player
+enum {SHOT = 1, SHOVED = 2, EMPTY = 4, SHELL = 8, DROPPED = 16, NAILED = 32, SWAPPED = 64}  # what the hands did, see move_player
 
 
 class Boards:
@@ -82,7 +90,10 @@ var broken := 0  # barricades torn down this night
 var generator := GENERATOR_HEALTH
 var planks := 5
 var grid := Block.grid()
-var flow := Flow.new(grid)
+var flow := Flow.new(grid)  # to the hum of the generator, or in the dark to the players
+var echo := Flow.new(grid, flow)  # to the noises, for those who heard one
+var noises := Noises.new()
+var hunting := false  # no hum hides the players: every body knows where they are
 var horde := Horde.new()
 var players: Array[Fighter] = []
 var boards: Array[Boards] = []
@@ -105,6 +116,7 @@ var luck_ := 0
 var _made := 0
 var _owed := 0.0
 var _surge := 0
+var _by_turns := false
 
 
 func _init(how_many := 1, luck := 0) -> void:
@@ -207,6 +219,7 @@ func step(orders: Dictionary) -> void:
 	_lures()
 	_fuses()
 	_light()
+	noises.step(self)
 	if phase != DAY:
 		_flow()
 		horde.step(STEP, self)
@@ -268,7 +281,7 @@ func _begin_day() -> void:
 		p.ready = false
 		p.downs = 0
 		if night > 1:
-			p.health = minf(Fighter.HEALTH, p.health + 50.0)
+			p.health = minf(Fighter.HEALTH, p.health + 65.0)
 			p.reserve += 40
 	# the crates and barrels lie somewhere else each day
 	var spots := Block.CRATES.duplicate()
@@ -281,6 +294,8 @@ func _begin_day() -> void:
 	var extra := maxi(0, players.size() - 1)
 	_lay(Block.CANS_NEAR, 2 + extra, CAN_NEAR)
 	_lay(Block.CANS_FAR, 3 + extra, CAN_FAR)
+	noises = Noises.new()
+	noises.charge(fate)
 	barrels = Block.BARRELS.duplicate()
 	fuses = {}
 	routes_new = true
@@ -316,6 +331,7 @@ func _begin_night() -> void:
 	dark = 0.0
 	fate.seed = hash([luck_, night, "night"])
 	flow.busy = false
+	echo.busy = false
 	events.append({"what": "night"})
 
 
@@ -455,30 +471,48 @@ func put_down(p: Fighter) -> void:
 
 # --- where the horde goes ---
 
+## One slice of one field per step: a new noise first, else the two by turns.
 func _flow() -> void:
-	if not flow.busy:
-		flow.begin(_targets())
-	flow.work(420, grid, horde.crowd)
+	hunting = not (lit() and phase == NIGHT)
+	if noises.fresh:
+		noises.fresh = false
+		echo.begin(noises.targets(grid))
+	elif not flow.busy and not echo.busy:
+		_by_turns = not _by_turns and not noises.list.is_empty()
+		if _by_turns:
+			echo.begin(noises.targets(grid))
+		else:
+			flow.begin(_targets())
+	(echo if echo.busy else flow).work(420, grid, horde.crowd)
 
 
-## Pairs of cell and head start in tenths of a metre. A lure beats a player who is up to 16 m nearer.
+## Pairs of cell and head start in tenths of a metre. While the generator runs its hum drowns the players' steps.
 func _targets() -> PackedInt32Array:
 	var out := PackedInt32Array()
-	var late := 0
-	for l in lures:
-		if l.age > LURE_FLIGHT:
-			out.append_array([Block.cell_of(l.at), 0])
-			late = 160
-	for p in players:
-		if p.alive:
-			out.append_array([Block.cell_of(p.pos), late + (150 if p.down else 0)])
-	if lit() and phase == NIGHT:
-		# the ground around it, since the machine itself is solid
-		for z in 4:
-			for x in 4:
-				if x == 0 or x == 3 or z == 0 or z == 3:
-					out.append_array([(22 + z) * Block.W + 28 + x, late + 40])
+	if hunting:
+		for p in players:
+			if p.alive:
+				out.append_array([Block.cell_of(p.pos), 150 if p.down else 0])
+		return out
+	# the ground around it, since the machine itself is solid
+	for z in 4:
+		for x in 4:
+			if x == 0 or x == 3 or z == 0 or z == 3:
+				out.append_array([(22 + z) * Block.W + 28 + x, 0])
 	return out
+
+
+## Can a body there see a player here? Never through a house; past a car only from close by.
+func sees(from: Vector2, to: Vector2) -> bool:
+	var far := from.distance_to(to)
+	var by := (to - from) / maxf(far, 0.01) * 0.6
+	var at := from
+	for i in int(far / 0.6):
+		at += by
+		var what := grid[int(at.y) * Block.W + int(at.x)]
+		if what == Block.WALL or (what == Block.LOW and far > Horde.CLOSE):
+			return false
+	return true
 
 
 ## By day: works out the ways from tonight's entrances to the generator again whenever a barricade changed.
@@ -495,13 +529,6 @@ func _routes() -> void:
 				var at := area.position + area.size * Vector2(0.5, 0.5) + (area.size - Vector2(2, 2)) * (i - 1) * 0.4
 				routes.append(flow.path(Block.cell_of(at)))
 		routes_new = true
-
-
-func lure_near(at: Vector2) -> bool:
-	for l in lures:
-		if l.age > LURE_FLIGHT and l.at.distance_squared_to(at) < 400.0:
-			return true
-	return false
 
 
 # --- players ---
@@ -551,6 +578,7 @@ func move_player(p: Fighter, order: Order) -> int:
 	p.gun_wait -= STEP
 	p.shove_wait -= STEP
 	p.safe -= STEP
+	p.mark = order.aim
 	var aim := order.aim - p.pos
 	if aim.length_squared() > 0.04:
 		p.aim = aim.normalized()
@@ -567,11 +595,21 @@ func move_player(p: Fighter, order: Order) -> int:
 		return 0
 
 	var did := 0
+	if order.gun != p.gun:
+		p.gun = order.gun
+		p.gun_wait = maxf(p.gun_wait, SWAP)
+		p.reload_wait = 0.32 if p.gun == Fighter.SHOTGUN else NAIL_RELOAD
+		did |= SWAPPED
 	if phase != DAY:
 		if order.fire and p.carrying:
 			did |= DROPPED
 		if order.fire and p.gun_wait <= 0.0:
-			if p.shells > 0:
+			if p.gun == Fighter.NAILER:
+				if p.nails > 0:
+					did |= NAILED
+					p.nails -= 1
+					p.gun_wait = NAIL_WAIT
+			elif p.shells > 0:
 				did |= SHOT
 				p.shells -= 1
 				p.gun_wait = 0.65
@@ -581,7 +619,16 @@ func move_player(p: Fighter, order: Order) -> int:
 		if order.shove and p.shove_wait <= 0.0:
 			did |= SHOVED
 			p.shove_wait = 1.5
-	if p.gun_wait > 0.0 or p.shells >= Fighter.SHELLS or p.reserve <= 0:
+	if p.gun == Fighter.NAILER:
+		# a new magazine when it is empty, or after a moment without firing
+		if p.nails >= Fighter.NAILS or (p.nails > 0 and p.gun_wait > -0.8):
+			p.reload_wait = NAIL_RELOAD
+		else:
+			p.reload_wait -= STEP
+			if p.reload_wait <= 0.0:
+				p.nails = Fighter.NAILS
+				did |= SHELL
+	elif p.gun_wait > 0.0 or p.shells >= Fighter.SHELLS or p.reserve <= 0:
 		p.reload_wait = 0.32
 	else:
 		p.reload_wait -= STEP
@@ -596,14 +643,18 @@ func move_player(p: Fighter, order: Order) -> int:
 func show_hands(p: Fighter, did: int) -> void:
 	if did & DROPPED and not mirror:
 		put_down(p)
+	if did & SWAPPED:
+		events.append({"what": "swap", "who": p.id, "at": p.pos})
 	if did & SHOT:
 		_shoot(p)
+	if did & NAILED:
+		_nail(p)
 	if did & EMPTY:
 		events.append({"what": "empty", "who": p.id, "at": p.pos})
 	if did & SHOVED:
 		_shove(p)
 	if did & SHELL:
-		events.append({"what": "shell", "who": p.id, "at": p.pos, "full": p.shells == Fighter.SHELLS})
+		events.append({"what": "shell", "who": p.id, "at": p.pos, "full": p.gun == Fighter.NAILER or p.shells == Fighter.SHELLS})
 
 
 func _pick_up(p: Fighter) -> void:
@@ -831,6 +882,45 @@ func _shoot(p: Fighter) -> void:
 			if hurt_body(i, hurt[i], to.normalized(), 6.0 * close, p):
 				kills += 1
 	events.append({"what": "shot", "who": p.id, "at": from, "way": p.aim, "ends": ends, "kills": kills})
+	_hit_mark(p, RANGE)
+	if not mirror:
+		noises.make(Noises.SHOT, p.pos, p.id)
+
+
+## The quiet gun: one nail, one body. It pins those it does not kill and calls nobody.
+func _nail(p: Fighter) -> void:
+	var from := p.pos + p.aim * 0.4
+	var reach := _ray(from, p.aim, NAIL_RANGE)
+	var hit := -1
+	if not _hit_mark(p, NAIL_FAR):
+		for i in horde.count:
+			var to := Vector2(horde.x[i], horde.z[i]) - from
+			var ahead := to.dot(p.aim)
+			if ahead > -0.3 and ahead < reach and absf(to.cross(p.aim)) < (0.8 if horde.kind[i] == Horde.BIG else 0.42) and horde.health[i] > 0.0:
+				reach = ahead
+				hit = i
+	else:
+		reach = from.distance_to(p.mark)
+	events.append({"what": "nail", "who": p.id, "at": from, "way": p.aim, "long": maxf(reach, 0.0), "on": hit >= 0})
+	if hit >= 0:
+		horde.push(hit, p.aim, 1.2, 0.55)
+		hurt_body(hit, NAIL * (1.0 if horde.sees[hit] else UNAWARE), p.aim, 0.5, p)
+
+
+## A barrel or a car with a battery right under the mouse is hit over everybody's heads.
+func _hit_mark(p: Fighter, reach: float) -> bool:
+	var far := p.pos.distance_to(p.mark)
+	if far > reach or _ray(p.pos, p.pos.direction_to(p.mark), far) < far - 0.5:
+		return false
+	for b in barrels:
+		if b.distance_to(p.mark) < 0.8:
+			if not fuses.has(b) and not mirror:
+				fuses[b] = 0.12
+			return true
+	var car := noises.car_at(p.mark, 0.4)
+	if car >= 0 and not mirror:
+		noises.howl(car, self)
+	return car >= 0
 
 
 ## The ends of a friend's shot, which are not sent: only for the eye.
@@ -879,6 +969,9 @@ func _shove(p: Fighter) -> void:
 			hurt_body(i, 9.0, way, 5.0, p)
 			n += 1
 	events.append({"what": "shove", "who": p.id, "at": p.pos, "way": p.aim, "hits": n})
+	var car := noises.car_at(p.pos + p.aim * 0.8, 0.8)
+	if car >= 0 and not mirror:
+		noises.howl(car, self)
 
 
 # --- things in the street ---
@@ -896,7 +989,10 @@ func _landing(from: Vector2, to: Vector2) -> Vector2:
 
 func _lures() -> void:
 	for i in range(lures.size() - 1, -1, -1):
+		var before := lures[i].age
 		lures[i].age += STEP
+		if before <= LURE_FLIGHT and lures[i].age > LURE_FLIGHT and not mirror:
+			noises.make(Noises.CRACKER, lures[i].at)
 		if lures[i].age > LURE_TIME:
 			lures.remove_at(i)
 
@@ -933,6 +1029,7 @@ func explode(at: Vector2) -> void:
 		if b.distance_to(at) < 5.0 and not fuses.has(b):
 			fuses[b] = 0.25
 	events.append({"what": "boomed", "at": at, "kills": kills})
+	noises.make(Noises.BOOM, at)
 
 
 func hurt_generator(much: float) -> void:

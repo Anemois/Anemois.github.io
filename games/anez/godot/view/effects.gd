@@ -150,6 +150,16 @@ func take(events: Array[Dictionary], world: World) -> void:
 				for end: Vector2 in e.ends:
 					if randf() < 0.5:
 						spray(Vector3(end.x, 0.6, end.y), Vector3.ZERO, 2.0, Color(0.7, 0.65, 0.55), 0.05, 1, 0.4)
+			"nail":
+				var mouth := high + way3 * 0.6
+				flash = Vector4(mouth.x, 1.4, mouth.z, maxf(flash.w, 1.2))
+				shake = maxf(shake, 0.10 if e.who == me else 0.0)
+				var end := at + way * (e.long as float)
+				_shots.append([mouth, PackedVector2Array([end]), 0.0])
+				ball(mouth, 0.5, Color(0.7, 0.95, 1.0, 1.2), 0.06)
+				spray(Vector3(end.x, 0.9, end.y), -way3 * 2.5, 1.2, Color(0.85, 0.95, 1.0), 0.045, 4 if not e.on else 2, 0.25)
+			"alarm":
+				spray(high, Vector3(0, 3, 0), 3.0, Color(0.8, 0.9, 1.0), 0.06, 14, 0.6)
 			"hit":
 				spray(high, way3 * 4.0, 1.4, Color(0.42, 0.03, 0.04), 0.07, 3)
 				if randf() < 0.4:

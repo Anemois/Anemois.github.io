@@ -142,7 +142,16 @@ func _night(world: World, me: Fighter, o: Order) -> Order:
 			target = i
 	if target >= 0:
 		o.aim = Vector2(h.x[target], h.z[target])
-	o.fire = near < 7.5
+	# the quiet gun for a few, the loud one for a crowd
+	var many := 0
+	for i in h.count:
+		many += int(me.pos.distance_squared_to(Vector2(h.x[i], h.z[i])) < 49.0)
+	o.gun = me.gun
+	if many > 4 and me.shells + me.reserve > 0:
+		o.gun = Fighter.SHOTGUN
+	elif many < 3:
+		o.gun = Fighter.NAILER
+	o.fire = near < (7.5 if o.gun == Fighter.SHOTGUN else 11.0)
 	o.shove = close >= 2
 
 	var goal := home
@@ -212,11 +221,33 @@ func _night(world: World, me: Fighter, o: Order) -> Order:
 		o.move = Vector2.ZERO
 	elif near > 4.0 and goal != home:
 		o.move = me.pos.direction_to(toward)
+	if at_machine >= 6 and world.phase == World.NIGHT and world.lit() and not me.carrying:
+		_call_away(world, me, o)
 	# a crowd and a spare cracker: send them away
 	if close >= 4 and me.crackers > 0 and not me.last.throw:
 		o.throw = true
 		o.aim = me.pos - o.move * 9.0
 	return o
+
+
+## They are at the generator: a howling car if one is in sight, else a cracker down the street.
+func _call_away(world: World, me: Fighter, o: Order) -> void:
+	for n in world.noises.list:
+		if n.loud > 0.0:
+			return
+	if world.lures.size() > 0:
+		return
+	for car in world.noises.cars:
+		var at := Noises.car_middle(car)
+		var far := me.pos.distance_to(at)
+		if far < World.NAIL_FAR and at.distance_to(Block.GENERATOR) > 8.0 and world._ray(me.pos, me.pos.direction_to(at), far) >= far - 0.5:
+			o.aim = at
+			o.gun = Fighter.NAILER
+			o.fire = true
+			return
+	if me.crackers > 0 and not me.last.throw:
+		o.throw = true
+		o.aim = me.pos + Block.GENERATOR.direction_to(me.pos) * 12.0
 
 
 ## The nearest can, once the light won't last and nobody nearer goes for it.

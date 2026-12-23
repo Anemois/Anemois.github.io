@@ -21,7 +21,16 @@ var _left := 0
 var busy := false
 
 
-func _init(grid: PackedByteArray) -> void:
+## `like`: another field of the same street, to save working out the neighbours again.
+func _init(grid: PackedByteArray, like: Flow = null) -> void:
+	_ring.resize(RING)
+	dist.resize(grid.size())
+	dist.fill(FAR)
+	next.resize(grid.size())
+	next.fill(-1)
+	if like:
+		_near = like._near
+		return
 	var ways: Array[Vector2i] = [
 		Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 		Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1),
@@ -39,11 +48,6 @@ func _init(grid: PackedByteArray) -> void:
 				# no cutting corners
 				if grid[to] == Block.OPEN and grid[cell + w.x] == Block.OPEN and grid[cell + w.y * Block.W] == Block.OPEN:
 					_near[cell * 8 + k] = to
-	_ring.resize(RING)
-	dist.resize(grid.size())
-	dist.fill(FAR)
-	next.resize(grid.size())
-	next.fill(-1)
 
 
 ## targets: pairs of cell and head start (0 = most wanted).

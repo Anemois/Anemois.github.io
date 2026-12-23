@@ -89,6 +89,7 @@ func _read(data: PackedByteArray) -> Wire.Snap:
 		if not is_finite(s.mine[i]):
 			return null
 	s.shells = from.get_u8()
+	s.nails = from.get_u8()
 	s.reserve = from.get_u16()
 	s.crackers = from.get_u8()
 	for i in from.get_u16():
@@ -181,6 +182,7 @@ func _correct(s: Wire.Snap) -> void:
 	p.reload_wait = s.mine[5]
 	p.shove_wait = s.mine[6]
 	p.shells = s.shells
+	p.nails = s.nails
 	p.reserve = s.reserve
 	p.crackers = s.crackers
 	for one in s.players:
@@ -200,7 +202,7 @@ func _correct(s: Wire.Snap) -> void:
 
 
 func _know(p: Fighter, one: Dictionary) -> void:
-	for what: String in ["alive", "down", "downs", "bleed", "saving", "using", "ready", "out", "kills", "carrying"]:
+	for what: String in ["alive", "down", "downs", "bleed", "saving", "using", "ready", "out", "kills", "carrying", "gun"]:
 		p.set(what, one[what])
 	p.health = one.health
 
@@ -215,6 +217,7 @@ func _advance() -> void:
 		world.time += World.STEP
 	_glide()
 	world._lures()
+	world.noises.step(world)
 	if world.phase == World.DAY:
 		world._routes()
 	if _snaps[0].step <= shown:
@@ -234,6 +237,7 @@ func _glide() -> void:
 		h.x[i] += (h.vx[i] + h.kx[i]) * World.STEP
 		h.z[i] += (h.vz[i] + h.kz[i]) * World.STEP
 		h.flash[i] *= 0.8
+		h.blink[i] -= World.STEP
 		h.crowd[clampi(int(h.z[i]), 0, Block.H - 1) * Block.W + clampi(int(h.x[i]), 0, Block.W - 1)] += 1
 	for p in world.players:
 		if p.id != me:
@@ -264,6 +268,11 @@ func _head_for(s: Wire.Snap) -> void:
 		var vz := (s.z[n] - h.z[i]) * per
 		if s.marks[n] & 4:
 			h.flash[i] = maxf(h.flash[i], 0.8)
+		h.heard[i] = 0.5 if s.marks[n] & 32 else 0.0
+		if s.marks[n] & 16:
+			if h.blink[i] <= 0.0:
+				h.blink[i] = 0.3
+			_look(i)
 		if s.marks[n] & 8:  # thrown back: still facing us
 			h.kx[i] = vx
 			h.kz[i] = vz
@@ -308,6 +317,19 @@ func _head_for(s: Wire.Snap) -> void:
 			world.players.erase(p)
 
 
+## A body that has just heard something turns towards the last ring that reached it.
+func _look(i: int) -> void:
+	var h := world.horde
+	var at := Vector2(h.x[i], h.z[i])
+	var last := 99.0
+	for n in world.noises.list:
+		if n.quiet < last and n.at.distance_to(at) < n.reach + 1.0:
+			last = n.quiet
+			var way := at.direction_to(n.at)
+			h.wx[i] = way.x
+			h.wz[i] = way.y
+
+
 func _reach(s: Wire.Snap) -> void:
 	var h := world.horde
 	for i in range(h.count - 1, -1, -1):
@@ -335,7 +357,7 @@ func _reach(s: Wire.Snap) -> void:
 func _happen(e: Dictionary) -> void:
 	var mine: bool = e.get("who", -1) == me or e.get("by", -1) == me
 	match e.what:
-		"shot", "shove", "empty", "shell", "hit":
+		"shot", "shove", "empty", "shell", "hit", "swap", "nail":
 			if mine:
 				return  # shown already, when the button was pressed
 			var p := world.player(e.get("who", -1) as int)
@@ -343,8 +365,12 @@ func _happen(e: Dictionary) -> void:
 				e.ends = world.spread(e.at as Vector2, e.way as Vector2)
 				if p:
 					p.gun_wait = 0.65
+			elif e.what == "nail" and p:
+				p.gun_wait = World.NAIL_WAIT
 			elif e.what == "shove" and p:
 				p.shove_wait = 1.5
+		"ring":
+			world.noises.shown(clampi(e.kind as int, 0, Noises.BOOM), e.at as Vector2)
 		"kill", "burn":
 			var h := world.horde
 			var i := _slot[e.uid]

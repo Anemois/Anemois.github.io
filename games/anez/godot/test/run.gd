@@ -20,6 +20,8 @@ func _initialize() -> void:
 	hammer()
 	planks_buy_time()
 	same_night()
+	load("res://test/noise.gd").all(expect)
+	load("res://test/noise.gd").all(expect)
 	load("res://test/friends.gd").all(expect)
 	days()
 	quit(1 if failed else 0)

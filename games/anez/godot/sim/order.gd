@@ -10,4 +10,5 @@ var use := false
 var throw := false
 var reload := false
 var ready := false  # start the night early
+var gun := 0  # the one to have in hand: 0 the shotgun, 1 the nail gun
 var turn := 0  # 0 or 1: which way a barricade lies

@@ -160,8 +160,13 @@ func _same_fight() -> void:
 	var n := l.apart.size()
 	# the worst are bodies in the middle of an explosion, thrown one way and back between two snapshots
 	expect.call(n > 5000 and l.apart[n / 2] < 0.03 and l.apart[n * 99 / 100] < 0.3, "both see the bodies in the same places (half within %.3f m, 99 %% within %.2f, worst %.2f, %d compared)" % [l.apart[n / 2], l.apart[n * 99 / 100], l.apart[-1], n])
+	# standing still, or what the guest walks while the host is stopped would count as a difference
+	var walker: Bot = bots[1]
+	bots.erase(1)
+	run(0.7)
 	host_pace = 0.0
 	run(1.0)
+	bots[1] = walker
 	var once := l.kills.values().all(func(n: int) -> bool: return n == 1)
 	var missing := 0
 	for uid: int in told:

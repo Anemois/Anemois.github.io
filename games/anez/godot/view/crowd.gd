@@ -51,10 +51,23 @@ func draw(world: World, part: float) -> void:
 	var wx := h.wx
 	var wz := h.wz
 	var flash := h.flash
+	var blink := h.blink
+	var heard := h.heard
 	for i in n:
 		var u := uid[i] & 1023
-		var fx := lerpf(_face_x[u], vx[i] * 0.4 + wx[i], 0.14)
-		var fz := lerpf(_face_z[u], vz[i] * 0.4 + wz[i], 0.14)
+		# who just heard something jumps round to it, with a pale face
+		var quick := 0.14
+		var high := 0.0
+		var look := flash[i]
+		if heard[i] > 0.0:
+			if blink[i] > 0.0:
+				quick = 0.45
+				high = 0.42 * sin(minf(blink[i], 0.3) * PI / 0.3)
+				look = 2.0
+			elif look < 0.2:
+				look = 1.3
+		var fx := lerpf(_face_x[u], vx[i] * 0.4 + wx[i], quick)
+		var fz := lerpf(_face_z[u], vz[i] * 0.4 + wz[i], quick)
 		_face_x[u] = fx
 		_face_z[u] = fz
 		var far := sqrt(fx * fx + fz * fz) + 0.0001
@@ -69,12 +82,13 @@ func draw(world: World, part: float) -> void:
 		b[o + 2] = fx
 		b[o + 3] = x
 		b[o + 5] = size
+		b[o + 7] = high
 		b[o + 8] = -fx
 		b[o + 10] = fz
 		b[o + 11] = z
 		b[o + 16] = seed_
 		b[o + 17] = clampf(sqrt(vx[i] * vx[i] + vz[i] * vz[i]) * 0.6, 0.12, 2.0)
-		b[o + 18] = flash[i]
+		b[o + 18] = look
 		b[o + 19] = fposmod(uid[i] * 0.371, 1.0)
 		_shade(i, x, z, size * 1.0)
 	_zombies.multimesh.buffer = b
@@ -86,7 +100,7 @@ func draw(world: World, part: float) -> void:
 			continue  # in the bus
 		var at := p.seen(part)
 		var yaw := atan2(p.aim.x, p.aim.y)
-		var kick := clampf((p.gun_wait - 0.45) * 5.0, 0.0, 1.0)
+		var kick := clampf((p.gun_wait - 0.45) * 5.0, 0.0, 1.0) if p.gun == Fighter.SHOTGUN else clampf((p.gun_wait - 0.2) * 5.0, 0.0, 0.5)
 		var basis_ := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -0.16 * kick)
 		if p.shove_wait > 1.2:
 			basis_ = basis_ * Basis(Vector3.RIGHT, 0.45)
@@ -94,8 +108,8 @@ func draw(world: World, part: float) -> void:
 		_down[p.id] = fallen
 		basis_ = basis_ * Basis(Vector3.RIGHT, -fallen)
 		_heroes.multimesh.set_instance_transform(k, Transform3D(basis_, Vector3(at.x, fallen * 0.14, at.y)))
-		# the last number is the colour of the coat
-		_heroes.multimesh.set_instance_custom_data(k, Color(0, minf(p.velocity.length() * 0.3, 1.4), clampf(p.safe, 0.0, 0.5), p.id))
+		# the first number is the gun in hand, the last the colour of the coat
+		_heroes.multimesh.set_instance_custom_data(k, Color(p.gun, minf(p.velocity.length() * 0.3, 1.4), clampf(p.safe, 0.0, 0.5), p.id))
 		_shade(n + k, at.x, at.y, 1.2)
 		k += 1
 	_heroes.multimesh.visible_instance_count = k

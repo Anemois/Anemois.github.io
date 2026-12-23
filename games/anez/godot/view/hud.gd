@@ -5,6 +5,7 @@ extends Control
 const AMBER := Color(1.0, 0.70, 0.18)
 const PAPER := Color(0.95, 0.93, 0.86)
 const RED := Color(1.0, 0.27, 0.20)
+const STEEL := Color(0.45, 0.88, 0.92)  # the quiet gun
 const DARK := Color(0.05, 0.04, 0.04)
 const NARROW := 0.76
 const INK := Color(0.03, 0.03, 0.05, 0.78)
@@ -21,6 +22,8 @@ var buttons: Dictionary[String, Rect2] = {}  # what can be clicked on this scree
 var best := {}
 var hints: Array[Array] = []  # text, place on the screen
 var arrows: Array[Vector2] = []  # places on the screen the horde is pouring in from, usually outside it
+var alarms: Array[Vector2] = []  # places on the screen of the cars that can still howl
+var shouts: Array[Array] = []  # text, place on the screen, how strong
 var overlay := ""  # F3
 var loading := false
 var age := 0.0  # seconds this screen has been up
@@ -113,11 +116,11 @@ func _title() -> void:
 	write("ANEZ", Vector2(x - 6, 190), 200, AMBER)
 	write("KEEP THE LIGHTS ON FOR THREE NIGHTS.", Vector2(x, 240), 28)
 	write("THEN RUN FOR THE BUS.", Vector2(x, 274), 28)
-	var rows := [["WASD", "WALK"], ["LEFT CLICK", "SHOOT / BUILD BY DAY"], ["RIGHT CLICK", "SHOVE THEM BACK"], ["Q", "THROW A FIRECRACKER"], ["R", "TURN A BARRICADE"], ["E", "HAMMER / GET A FRIEND UP"], ["ESC  M", "PAUSE, MUTE"]]
+	var rows := [["WASD", "WALK"], ["LEFT CLICK", "SHOOT / BUILD BY DAY"], ["RIGHT CLICK", "SHOVE THEM BACK"], ["F  1  2  WHEEL", "SHOTGUN / QUIET NAIL GUN"], ["Q", "THROW A FIRECRACKER"], ["R", "TURN A BARRICADE"], ["E", "HAMMER / GET A FRIEND UP"], ["ESC  M", "PAUSE, MUTE"]]
 	for i in rows.size():
-		var y := 318.0 + i * 31.0
-		write(rows[i][0], Vector2(x + 128, y), 23, AMBER, 1.0)
-		write(rows[i][1], Vector2(x + 146, y), 23)
+		var y := 313.0 + i * 28.5
+		write(rows[i][0], Vector2(x + 142, y), 22, AMBER, 1.0)
+		write(rows[i][1], Vector2(x + 158, y), 22)
 	if loading:
 		write("GETTING READY...", Vector2(x, size.y - 96), 40, AMBER)
 	else:
@@ -172,10 +175,7 @@ func _play() -> void:
 		var wide := write("%d" % w.planks, Vector2(right - 288, y + 3), 36, AMBER if w.planks > 0 else RED)
 		write("BARRICADES LEFT", Vector2(right - 276 + wide, y), 24)
 	else:
-		for i in Fighter.SHELLS:
-			draw_rect(Rect2(right - 288 + i * 17, y - 28, 11, 32), Color(0.85, 0.20, 0.14) if i < mine.shells else Color(1, 1, 1, 0.13))
-			draw_rect(Rect2(right - 288 + i * 17, y - 2, 11, 7), AMBER if i < mine.shells else Color(1, 1, 1, 0.13))
-		write("%d" % mine.reserve, Vector2(right - 140, y + 1), 30, PAPER if mine.reserve > 0 else RED, 0.5)
+		_guns(right, y)
 		for i in 2:
 			draw_circle(Vector2(right - 92 + i * 22, y - 12), 8.0, AMBER if i < mine.crackers else Color(1, 1, 1, 0.13))
 		var ready_ := clampf(1.0 - mine.shove_wait / 1.5, 0.0, 1.0)
@@ -220,6 +220,22 @@ func _play() -> void:
 		if h.size() > 2 and h[2] > 0.0:
 			draw_rect(Rect2(at.x - wide * 0.5 - 12, at.y + 11, (wide + 24) * h[2], 6), PAPER)
 
+	for a in alarms:
+		if a.y < 100.0 or a.y > size.y - 100.0:
+			continue
+		var strong := 0.55 + 0.45 * float(fmod(age, 1.2) < 0.5)
+		draw_circle(a, 15.0, INK)
+		draw_circle(a, 4.5, Color(RED, strong))
+		for k in 2:
+			draw_arc(a, 8.5 + k * 4.0, -0.7, 0.7, 6, Color(RED, strong), 2.5)
+			draw_arc(a, 8.5 + k * 4.0, PI - 0.7, PI + 0.7, 6, Color(RED, strong), 2.5)
+	for s in shouts:
+		var at: Vector2 = s[1]
+		var wide := width(s[0] as String, 40) * 0.5 + 30
+		at = at.clamp(Vector2(wide, 160), size - Vector2(wide, 160))
+		draw_rect(Rect2(at.x - wide + 14, at.y - 37, wide * 2.0 - 28, 48), Color(INK, 0.7 * s[2]))
+		write(s[0] as String, at, 40, Color(AMBER, s[2] as float), 0.5)
+
 	_fallen(world.player(me))
 	if _news_age < 3.6 and screen == "":
 		var show_ := minf(1.0, minf(_news_age * 5.0, (3.6 - _news_age) * 2.0))
@@ -232,11 +248,41 @@ func _play() -> void:
 	if screen == "":
 		var c := Color(PAPER, 0.9)
 		if w.phase != World.DAY:
-			for k in 4:
+			if mine.gun == Fighter.NAILER:
+				draw_arc(mouse, 8.0 + maxf(0.0, mine.gun_wait) * 14.0, 0, TAU, 20, STEEL, 2.0)
+			for k in (4 if mine.gun == Fighter.SHOTGUN else 0):
 				var way := Vector2.from_angle(k * PI * 0.5 + PI * 0.25)
 				var gap := 9.0 + maxf(0.0, mine.gun_wait) * 22.0
 				draw_line(mouse + way * gap, mouse + way * (gap + 9.0), c, 3.0)
 		draw_circle(mouse, 2.5, c)
+
+
+## The two guns: the one in hand is lit, and says whether it calls them.
+func _guns(right: float, y: float) -> void:
+	for gun in 2:
+		var tab := Rect2(right - 300 + gun * 151, y - 78, 149, 36)
+		var on := mine.gun == gun
+		draw_rect(tab, (AMBER if gun == Fighter.SHOTGUN else STEEL) if on else INK)
+		var ink := DARK if on else Color(PAPER, 0.45)
+		write("%d" % (gun + 1), tab.position + Vector2(8, 26), 20, Color(ink, ink.a * 0.7), 0.0, false)
+		write("LOUD" if gun == Fighter.SHOTGUN else "QUIET", tab.position + Vector2(28, 27), 25, ink, 0.0, false)
+		var ear := tab.position + Vector2(108, 18)
+		draw_circle(ear, 4.0, ink)
+		if gun == Fighter.SHOTGUN:
+			for k in 3:
+				draw_arc(ear, 11.0 + k * 7.0, -0.8, 0.8, 8, ink, 3.0)
+	if mine.gun == Fighter.SHOTGUN:
+		for i in Fighter.SHELLS:
+			draw_rect(Rect2(right - 288 + i * 17, y - 28, 11, 32), Color(0.85, 0.20, 0.14) if i < mine.shells else Color(1, 1, 1, 0.13))
+			draw_rect(Rect2(right - 288 + i * 17, y - 2, 11, 7), AMBER if i < mine.shells else Color(1, 1, 1, 0.13))
+		write("%d" % mine.reserve, Vector2(right - 140, y + 1), 30, PAPER if mine.reserve > 0 else RED, 0.5)
+		return
+	for i in Fighter.NAILS:
+		var nail := STEEL if i < mine.nails else Color(1, 1, 1, 0.13)
+		draw_rect(Rect2(right - 288 + i * 15, y - 28, 10, 5), nail)
+		draw_rect(Rect2(right - 285 + i * 15, y - 23, 4, 28), nail)
+	if mine.reload_wait < World.NAIL_RELOAD - 0.05:
+		draw_rect(Rect2(right - 288, y + 8, 118 * (1.0 - mine.reload_wait / World.NAIL_RELOAD), 5), STEEL)
 
 
 ## What happens to me when I am not on my feet.

@@ -151,6 +151,7 @@ func send(line_free := true) -> void:
 		for f: float in [p.pos.x, p.pos.y, p.velocity.x, p.velocity.y, p.gun_wait, p.reload_wait, p.shove_wait]:
 			to.put_float(f)
 		to.put_u8(p.shells)
+		to.put_u8(p.nails)
 		to.put_u16(p.reserve)
 		to.put_u8(p.crackers)
 		to.put_u16(g.many)
