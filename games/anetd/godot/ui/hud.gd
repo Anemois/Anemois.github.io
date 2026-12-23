@@ -71,6 +71,7 @@ func _ready() -> void:
 	_stats.add_child(coin)
 	_stats.set_meta("coin", coin)
 	_vane.battle = battle
+	_vane.atlas = atlas
 	add_child(_vane)
 
 	_buttons.add_theme_constant_override("separation", 8)
@@ -177,7 +178,7 @@ func rebind(now: Battle) -> void:
 
 func update(delta: float) -> void:
 	var screen := size
-	_vane.position = Vector2((screen.x - _vane.size.x) / 2.0, 12)
+	_vane.position = Vector2(maxf((screen.x - _vane.size.x) / 2.0, 342.0), 12)
 	# next to the stats when the window is narrow
 	_buttons.position = Vector2(screen.x - _buttons.size.x - 14, 18)
 	bar.position = Vector2((screen.x - bar.size.x) / 2.0, screen.y - 84)
@@ -236,6 +237,12 @@ func _draw_flags() -> void:
 	_flags.draw_string(font, Vector2(14, 23), Skies.of(battle.height).name, HORIZONTAL_ALIGNMENT_LEFT, 104, 15, Look.SOFT)
 	for i in battle.pennants.size():
 		RisePanel.flag(_flags, Vector2(120 + 27 * i, 7), Pennants.LIST[battle.pennants[i]].color, _time + i)
+
+
+## What there is to know about the balloons under the mouse, at the top.
+func pointed_kind() -> String:
+	var kind := _vane.pointed()
+	return "" if kind == "" else Tuning.KINDS[kind].about
 
 
 ## The rule of the pennant under the mouse.

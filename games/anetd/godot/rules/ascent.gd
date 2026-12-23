@@ -9,7 +9,7 @@ const OFFERS := 3
 ## The new run starts at this part of the wave reached.
 const START_AT := 0.5
 ## The purse, as a part of all the gold the waves before that hold. More than all: a whole harbour bought at once.
-const PURSE := 1.3
+const PURSE := 1.5
 ## Waves that an earlier run has seen come thicker and faster, so that nobody waits for what they know.
 const KNOWN_SPAN := 0.6
 const KNOWN_PACE := 1.25

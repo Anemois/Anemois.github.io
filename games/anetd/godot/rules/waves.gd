@@ -3,6 +3,45 @@ extends RefCounted
 ## What each wave sends, made from its number alone: a list of [time, kind, layers], sorted by time.
 
 
+## The kinds that lead each wave, by its last digit modulo 5. Every other wave is a crowd of plain ones.
+const LEADS: Array[Array] = [["plain"], ["plated"], ["swift"], ["plated"], ["swift"]]
+## From this wave on every fifth wave has two leaders.
+const MIXED_FROM := 13
+## How many come, by kind: a crowd is a rest between two harder waves, and the others are few enough
+## for one good tower in the right place, but not for many in the wrong ones.
+const MANY := {"plain": 0.7, "swift": 0.68, "plated": 0.6}
+
+
+## Who leads this wave: one kind, sometimes two.
+static func leads(wave: int) -> Array:
+	if wave < 4 or wave == 5:
+		return ["plain"]
+	if wave >= MIXED_FROM and wave % 5 == 3:
+		return ["plated", "swift"]
+	return LEADS[wave % 5]
+
+
+## How many of each kind come: {kind: count}.
+static func count(wave: int) -> Dictionary:
+	var counts := {}
+	for spawn: Array in make(wave):
+		counts[spawn[1]] = int(counts.get(spawn[1], 0)) + 1
+	return counts
+
+
+## What part of the wave each kind is, by what it takes to pop it: {kind: 0 to 1}.
+static func mix(wave: int) -> Dictionary:
+	var parts := {}
+	var sum := 0.0
+	for spawn: Array in make(wave):
+		if spawn[1] != "airship":
+			parts[spawn[1]] = float(parts.get(spawn[1], 0.0)) + spawn[2]
+			sum += spawn[2]
+	for kind: String in parts:
+		parts[kind] /= sum
+	return parts
+
+
 static func make(wave: int) -> Array:
 	var random := RandomNumberGenerator.new()
 	random.seed = wave * 7919 + 17
@@ -24,13 +63,12 @@ static func make(wave: int) -> Array:
 		out.append([span * 0.45, "airship", 1])
 		budget *= 0.7
 
+	var leaders := leads(wave)
+	budget *= MANY[leaders[0]] if wave > 5 else 1.0
 	for g in groups:
 		var share := budget / groups
-		var kind := "plain"
-		if wave >= 4 and (wave % 5 == 4 and g % 2 == 0 or random.randf() < 0.16):
-			kind = "swift"
-		elif wave >= 6 and (wave % 5 == 2 and g % 2 == 1 or random.randf() < 0.18):
-			kind = "plated"
+		# every fourth train is plain, whoever leads
+		var kind: String = leaders[g % leaders.size()] if g % 4 != 3 else "plain"
 		var layers := clampi(top - random.randi_range(0, 2), 1, 5)
 		if kind == "swift":
 			layers = clampi(top - 2, 1, 3)

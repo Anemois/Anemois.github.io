@@ -85,32 +85,31 @@ static func random_spot(battle: Battle, luck: RandomNumberGenerator) -> Vector2:
 	return best_spot(battle, Tuning.TOWERS.needler.base)
 
 
-## Moves at most this many towers for a wind, like a person who has other things to do.
-const MOVES := 2
+## Moves at most this many towers for a wave, and the second only when it changes much.
+static var moves := 2
+const SECOND := 1.4
 
 
-## Looks at the next wind (1), or after a lost wave at the one that beat it (0), and moves the towers that gain most.
-## Gives how many it moved.
-static func plan(battle: Battle, which := 1) -> int:
-	var moved := 0
-	for tower: Tower in losing_most(battle, which).slice(0, MOVES):
-		var spot := best_spot(battle, tower.stats, tower, tower.kind, which)
-		if battle.outlook.air(which, tower.stats, spot) > 1.4 * battle.outlook.air(which, tower.stats, tower.plan) and battle.move(tower, spot):
-			moved += 1
-	return moved
+## Looks at the next wave (1), or after a lost one at that same wave (0), and makes the move that is worth most against
+## its wind and its balloons, by the judgement the player sees too (Outlook). Gives how many it moved.
+static func plan(battle: Battle, which := 1, most := moves) -> int:
+	for i in most:
+		var best := best_move(battle, which)
+		if best.is_empty() or best[0] < (Outlook.WORTH if i == 0 else SECOND) or not battle.move(best[1], best[2]):
+			return i
+	return most
 
 
-## The towers by how much gold stands idle in this wind: what they cost, times the part of their best reach that they miss.
-static func losing_most(battle: Battle, which: int) -> Array[Tower]:
-	var idle := {}
+## [gain, tower, spot] of the best single move, or nothing.
+static func best_move(battle: Battle, which: int) -> Array:
+	var best := []
 	for tower in battle.towers:
-		if tower.stats.get("aura", 0.0) <= 0.0:
-			var most := battle.outlook.air(which, tower.stats, best_spot(battle, tower.stats, tower, tower.kind, which))
-			idle[tower] = (1.0 - battle.outlook.air(which, tower.stats, tower.plan) / maxf(most, 1.0)) * (tower.spent + 1.0)
-	var order: Array[Tower] = []
-	order.assign(idle.keys())
-	order.sort_custom(func(a: Tower, b: Tower) -> bool: return idle[a] > idle[b])
-	return order
+		if tower.stats.get("aura", 0.0) > 0.0:
+			continue
+		var found := battle.outlook.best_place(which, battle.towers, tower, battle.can_place)
+		if best.is_empty() or found[0] > best[0]:
+			best = [found[0], tower, found[1]]
+	return best
 
 
 ## The spot that has balloons in reach the longest: for a new tower in this wind and the next,

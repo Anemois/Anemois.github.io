@@ -25,8 +25,9 @@ static func start(luck: int) -> Battle:
 
 static func play(luck: int, moves: bool, keep: Array = []) -> Dictionary:
 	var battle := start(luck)
-	var result := {"losses": 0, "saves": {}, "lost_in": [], "minutes": 0.0, "wave": 1, "moves": 0}
+	var result := {"losses": 0, "saves": {}, "lost_in": [], "minutes": 0.0, "wave": 1, "moves": 0, "in_a_row": 0}
 	var steps := 0
+	var planned := 1
 	while battle.wave < UNTIL and steps < 60 * 60 * 60:
 		if steps % 90 == 0:
 			Bot.shop(battle)
@@ -36,14 +37,18 @@ static func play(luck: int, moves: bool, keep: Array = []) -> Dictionary:
 			if event[0] == "lost":
 				result.losses += 1
 				result.lost_in.append(battle.wave)
+				result.in_a_row = maxi(result.in_a_row, battle.tries)
+				planned = 0
 				if moves:
 					result.moves += Bot.plan(battle, 0)
 			elif event[0] == "start":
 				if battle.wave in keep and not result.saves.has(battle.wave):
 					result.saves[battle.wave] = Save.pack(battle, {})
-				if moves:
-					result.moves += Bot.plan(battle)
 		battle.events.clear()
+		# once in each fight, when moves are for the next wave
+		if moves and planned != battle.wave and battle.phase == Battle.Phase.FIGHT and battle.moves_for() == 1:
+			planned = battle.wave
+			result.moves += Bot.plan(battle)
 	result.minutes = battle.time / 60.0
 	result.wave = battle.wave
 	return result
@@ -68,14 +73,27 @@ static func wins_in(save: String, wave: int, wind: Vector2, prepare := Callable(
 	return false
 
 
-## Does it win after one or two moves? A player looks for the good move too: tries the pairs among the four heaviest idle towers.
-static func can_be_saved(save: String, wave: int, wind: Vector2) -> bool:
-	for pair: Array in [[0, 1], [0, 2], [1, 2], [0, 3]]:
-		if wins_in(save, wave, wind, func(battle: Battle) -> void:
-			var idle := Bot.losing_most(battle, 0)
-			for i: int in pair:
-				if i < idle.size():
-					battle.move(idle[i], Bot.best_spot(battle, idle[i].stats, idle[i], idle[i].kind, 0))
-		):
-			return true
-	return false
+## Does it win after this many moves, chosen once for its wind and its balloons, without trying them out first?
+static func can_be_saved(save: String, wave: int, wind: Vector2, moves := 1) -> bool:
+	return wins_in(save, wave, wind, func(battle: Battle) -> void: Bot.plan(battle, 0, moves))
+
+
+## Does it win without thinking? The two dearest crossed towers, dropped at the bit of the river nearest to each.
+static func lazily(save: String, wave: int, wind: Vector2) -> bool:
+	return wins_in(save, wave, wind, func(battle: Battle) -> void:
+		for tower in dearest(battle):
+			battle.move(tower, nearest_bit(battle, tower)))
+
+
+static func dearest(battle: Battle) -> Array:
+	var crossed: Array = battle.late(0).duplicate()
+	crossed.sort_custom(func(a: Tower, b: Tower) -> bool: return a.spent > b.spent)
+	return crossed.slice(0, 2)
+
+
+static func nearest_bit(battle: Battle, tower: Tower) -> Vector2:
+	var best := Vector2(-INF, 0)
+	for point in battle.outlook.routes[0].points:
+		if Tuning.BUILD_AREA.has_point(point) and point.distance_to(tower.plan) < best.distance_to(tower.plan):
+			best = point
+	return battle.nearest_free(best)

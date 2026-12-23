@@ -14,11 +14,14 @@ const LOST_TIME := 10.0
 const SHIP_TIME := 25.0
 const REST := 1e6
 const SAIL_TIME := 2.3
+## So long after a wave has begun a moved tower still sails at once, for this wave: the balloons are only just coming.
+const LATE_START := 5.0
 const SELL_BACK := 0.7
 
 ## Where a tower may stand: inside this, and this far from the next one.
 ## It ends well before the harbour: every river passes there, so a tower there would never have to move.
-const BUILD_AREA := Rect2(34, 104, 900, 500)
+## Below it lie the hints and the cards.
+const BUILD_AREA := Rect2(34, 104, 900, 452)
 const TOWER_GAP := 50.0
 
 const HIT_RADIUS := 19.0
@@ -201,14 +204,18 @@ const LAYER_COLOR: Array[Color] = [
 ]
 
 const KINDS := {
-	"plain": {"speed": 1.0, "size": 1.0, "weight": 1.0, "leak": 0},
-	"swift": {"speed": 1.85, "size": 0.8, "weight": 0.8, "leak": 0},
-	"plated": {"speed": 0.8, "size": 1.12, "weight": 1.8, "leak": 1},
-	"airship": {"speed": 0.42, "size": 1.0, "weight": 8.0, "leak": 20},
+	"plain": {"speed": 1.0, "size": 1.0, "weight": 1.0, "leak": 0, "them": "the crowd",
+		"about": "A crowd of plain ones. They bunch where the river is wide and slow."},
+	"swift": {"speed": 2.15, "size": 0.8, "weight": 0.8, "leak": 0, "them": "the swift ones",
+		"about": "Swift ones are kites: they hang still in the lull, and race everywhere else."},
+	"plated": {"speed": 0.8, "size": 1.12, "weight": 1.8, "leak": 1, "them": "the armour",
+		"about": "Plates rattle open in the rapids, at any hit. Elsewhere only a Long lance or a Grand finale opens them."},
+	"airship": {"speed": 0.42, "size": 1.0, "weight": 8.0, "leak": 20, "them": "the airship",
+		"about": "An airship: slow and huge. It bursts into a swarm."},
 }
 
 ## Light hits do this much of their damage to armour.
-const CHIP := 0.3
+const CHIP := 0.15
 
 
 ## The stats of a tower with this many levels of a path bought (path -1: none).
@@ -235,13 +242,23 @@ static func comfort(wave: int, tries: int) -> int:
 	return clear_bonus(wave) * mini(tries + 2, 6) / 2
 
 
+## A wave that has won twice in a row comes back a little weaker each time.
+static func weary(tries: int) -> float:
+	return pow(0.75, maxi(0, tries - 1))
+
+
 ## Later waves drift faster.
 static func hurry(wave: int) -> float:
 	return clampf(1.0 + FASTER * (wave - 2), 1.0, FASTEST)
 
 
+## In the rapids one hit opens all plates this close to it.
+const CLATTER := 95.0
+
+
+## Shut plates are worth this many layers, and light hits only chip them: open them first (Battle.hurt).
 static func armour(wave: int) -> float:
-	return 1.0 + wave * 0.08
+	return 7.0 * layer_health(wave)
 
 
 static func airship_health(wave: int) -> float:

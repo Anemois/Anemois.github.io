@@ -12,8 +12,10 @@ const Demo := preload("res://demo.gd")
 
 const HINTS := {
 	"place": "Pick a tower below and put it beside the air current.",
-	"ghost": "The pale river is where the next wind will take it. A crossed ring marks a tower that will miss it.",
-	"move": "Drag a tower to where the next wind needs it. It sails there when the wind turns.",
+	"ghost": "The pale river is where the next wind will take it, and at the top you see who comes with it.",
+	"move": "The bold ring marks the tower that matters most. Drag it to where the next wave is weak.",
+	"swift": "Swift ones come next. They are kites: they hang still in the lull, lit up on the pale river.",
+	"plated": "Armour comes next. Its plates rattle open in the rapids, lit up on the pale river.",
 	"flow": "Balloons race where the air runs thin, and crawl where it is wide.",
 	"rise": "You have come far enough to rise to a higher sky. There is no hurry.",
 	"start": "Build a whole harbour at once: nothing comes before you press Start.",
@@ -24,8 +26,8 @@ const HINTS := {
 ## Why a wave was lost, when the towers did reach the route: by the kind that got through most.
 const REASONS := {
 	"plain": "Too many came at once. Towers do most where the air is wide and slow.",
-	"swift": "The swift ones slipped by. Catch them where the air is wide and slow.",
-	"plated": "Armour got through. A Long lance or a Grand finale breaks it.",
+	"swift": "The swift ones slipped by. They hang still in the lull: put a strong tower there.",
+	"plated": "Armour got through. Any hit opens it in the rapids; a Long lance or a Grand finale opens it anywhere.",
 	"airship": "The airship got through. Put your strongest towers where it crawls.",
 }
 
@@ -447,7 +449,8 @@ func _show_events() -> void:
 				sound.play("lost", -7.0)
 				harbour.dark = 2.0
 				effects.fly_off(event[3])
-				hud.banner("The harbour goes dark", "Wave %d comes again, in the same wind. The harbour lends you %d gold." % [event[1], event[2]], 4.0)
+				hud.banner("The harbour goes dark", "Wave %d comes again, %s. The harbour lends you %d gold." % [event[1],
+					"in the same wind" if battle.tries < 2 else "but wearier", event[2]], 4.0)
 				_reason = _why_lost(event[4], event[5])
 				hud.hint(_reason)
 			"wave":
@@ -508,6 +511,8 @@ func _guide(delta: float) -> void:
 		elif not "move" in hints_seen and battle.phase == Battle.Phase.FIGHT and not battle.late(1).is_empty() \
 				and battle.wind_of(battle.wave + 1) != Vector2.ZERO:
 			next = "move"
+		elif _news() != "" and battle.phase == Battle.Phase.FIGHT:
+			next = _news()
 		elif not "flow" in hints_seen and battle.phase == Battle.Phase.FIGHT and battle.wave >= 3:
 			next = "flow"
 		elif not "ships" in hints_seen and not battle.ships.is_empty():
@@ -535,7 +540,16 @@ func _guide(delta: float) -> void:
 		if done:
 			_drop_hint()
 	var kind := towers_view.placing if towers_view.placing != "" else hud.pointed_card()
-	hud.tip(hud.pointed_pennant() if kind == "" else Tuning.TOWERS[kind].about)
+	var other := hud.pointed_kind() if towers_view.dragged == null else ""
+	hud.tip(Tuning.TOWERS[kind].about if kind != "" else other if other != "" else hud.pointed_pennant())
+
+
+## The kind that leads the next wave, when it is one with a rule the player has not met yet.
+func _news() -> String:
+	for kind: String in Waves.leads(battle.wave + 1):
+		if kind in HINTS and not kind in hints_seen:
+			return kind
+	return ""
 
 
 func _drop_hint() -> void:
@@ -640,11 +654,15 @@ func _drop(tower: Tower, spot: Vector2) -> void:
 			return
 		spot = tower.pos
 	var which := battle.moves_for()
-	var missed := tower in battle.late(which)
+	var better := battle.outlook.gain(which, battle.towers, tower, spot) >= Outlook.WORTH
 	if not battle.move(tower, spot):
+		towers_view.say(battle.refusal(spot, tower), spot, Look.BAD)
 		sound.play("chip", -20.0, 0.6)
 		return
-	if missed and not tower in battle.late(which):
+	# which wave it is for: just after the wind turned that is still this one
+	towers_view.say("sails now, for wave %d" % battle.wave if which == 0 else "sails when wave %d comes" % (battle.wave + 1),
+		spot, Look.ACCENT if which == 0 else Look.NEXT)
+	if better:
 		effects.solved(spot)
 		sound.play("solved", -13.0)
 	_save()

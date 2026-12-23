@@ -17,7 +17,16 @@ var pointed := -1
 var deeds := Deeds.new()
 ## The towers that miss the wind of a ship the player looks at, shown instead of the usual ones.
 var asked: Variant = null
+var advice := Advice.new()
 var _time := 0.0
+## A few words that stay for a moment where a tower was dropped: why it was refused, or when it sails.
+var _said := ""
+var _said_at := Vector2.ZERO
+var _said_ink := Color.WHITE
+var _said_left := 0.0
+## What the place under the mouse is worth, and for which question that was worked out.
+var _worth := 1.0
+var _worth_of := []
 ## Circles and lines, under the towers. Smooth edges need normal blending.
 var _plain := Node2D.new()
 ## Words and marks, over the towers.
@@ -35,11 +44,39 @@ func _ready() -> void:
 	add_child(_top)
 
 
+const QUIET := 0.35
+
+
+func matters(tower: Tower) -> bool:
+	return advice.towers.has(tower) and battle.phase != Battle.Phase.WAIT
+
+
+## Says something for a moment at a place on the field.
+func say(text: String, at: Vector2, ink: Color) -> void:
+	_said = text
+	_said_at = at
+	_said_ink = ink
+	_said_left = 2.6
+
+
+## How much better all towers together do against the coming balloons with the dragged one at the mouse: 1 as before.
+func worth() -> float:
+	var now := [dragged, spot, battle.changes, battle.moves_for()]
+	if now != _worth_of:
+		_worth_of = now
+		_worth = battle.outlook.gain(battle.moves_for(), battle.towers, dragged, spot)
+	return _worth
+
+
 func update(delta: float) -> void:
 	_time += delta
 	var late: Array = battle.late(battle.moves_for() if battle.phase != Battle.Phase.WAIT else 1) if asked == null else asked
+	advice.update(battle)
+	_said_left -= delta
 	for tower in battle.towers:
-		tower.mark = move_toward(tower.mark, 1.0 if tower in late else 0.0, delta * 3.0)
+		# the ones that matter most stand out, others that miss the river stay quiet
+		var mark := 1.0 if (matters(tower) if asked == null else tower in late) else QUIET if tower in late else 0.0
+		tower.mark = move_toward(tower.mark, mark, delta * 3.0)
 		tower.kick = move_toward(tower.kick, 0.0, delta * 3.2)
 		tower.born = move_toward(tower.born, 1.0, delta * 3.5)
 		tower.shown_aim = lerp_angle(tower.shown_aim, tower.aim, 1.0 - exp(-delta * 16.0))
@@ -94,7 +131,7 @@ func _draw_reaches() -> void:
 		if which == 0 and changing and ok:
 			_reach(1, spot, dragged.stats, Look.NEXT, 0.45)
 		# it lights up where the tower does more than at the place it has
-		var better := battle.outlook.air(which, dragged.stats, spot) > battle.outlook.air(which, dragged.stats, dragged.plan)
+		var better := ok and worth() > 1.03
 		_reach(which, spot, dragged.stats, Look.BAD if not ok else Look.NEXT if which else Look.ACCENT, 1.8 if better or not ok else 0.6)
 	elif chosen:
 		var stats := _chosen_stats()
@@ -214,25 +251,46 @@ func _way(from: Vector2, to: Vector2, strength: float) -> void:
 
 func _draw_top() -> void:
 	var ink := Look.ACCENT if battle.moves_for() == 0 else Look.NEXT
+	var late := battle.late(battle.moves_for())
 	for tower in battle.towers:
 		if tower.mark > 0.0:
 			# by the place it is about: a plan can miss too
 			var at := tower.plan if tower.waiting() and ink == Look.NEXT else tower.pos
+			var loud := clampf((tower.mark - QUIET) / (1.0 - QUIET), 0.0, 1.0)
+			var wide := 33.0 + loud * (2.0 + 2.0 * sin(_time * 4.0))
 			for i in 8:
-				_top.draw_arc(at + Vector2(0, 4), 33.0, TAU * (i + 0.12) / 8.0, TAU * (i + 0.7) / 8.0, 8, Color(ink, 0.8 * tower.mark), 2.2, true)
-			_mark(at + Vector2(25, -25), Color(ink, tower.mark))
+				_top.draw_arc(at + Vector2(0, 4), wide, TAU * (i + 0.12) / 8.0, TAU * (i + 0.7) / 8.0, 8, Color(ink, tower.mark), 1.6 + 2.0 * loud, true)
+			if loud > 0.0:
+				_mark(at + Vector2(25, -25), Color(ink, loud), tower in late or asked != null)
+	if _said_left > 0.0 and dragged == null:
+		_say([_said], [Color(_said_ink, minf(1.0, _said_left * 2.0))], _said_at)
 	if placing != "" and battle.can_place(spot):
 		var base: Dictionary = Tuning.TOWERS[placing].base
 		var words := ["now " + _seconds(0, base, spot), "next " + _seconds(1, base, spot)]
 		if battle.outlook.winds[0].distance_to(battle.outlook.winds[1]) < 0.02:
 			words.resize(1)
 		_say(words, [Look.ACCENT, Look.NEXT], spot)
-	elif dragged and battle.can_place(spot, dragged):
+	elif placing != "" and Rect2(Vector2.ZERO, Tuning.FIELD).has_point(spot) and spot.y < 620.0:
+		_say([battle.refusal(spot)], [Look.BAD], spot)
+	elif dragged and not battle.can_place(spot, dragged):
+		if spot.distance_to(dragged.pos) >= 14.0:
+			_say([battle.refusal(spot, dragged)], [Look.BAD], spot)
+	elif dragged and dragged.stats.get("aura", 0.0) > 0.0:
+		# a Beacon works through others: what counts is who stands in its light
+		_say(["wave %d" % (battle.wave + battle.moves_for()), "%d in its light" % Bonds.lit(battle, dragged.stats, spot, true, dragged).size()],
+			[Look.NEXT if battle.moves_for() else Look.ACCENT, Look.CREAM], spot)
+	elif dragged:
 		var which := battle.moves_for()
-		_say([("next " if which else "now ") + _seconds(which, dragged.stats, spot), "was " + _seconds(which, dragged.stats, dragged.pos)],
-			[Look.NEXT if which else Look.ACCENT, Look.SOFT], spot)
+		var change := roundi((worth() - 1.0) * 100.0)
+		_say(["wave %d" % (battle.wave + which), "no better against %s" % _them(which) if change in [-1, 0, 1, 2] else "%+d%% against %s" % [change, _them(which)]],
+			[Look.NEXT if which else Look.ACCENT, Look.CREAM if change > 2 else Look.BAD if change < -2 else Look.SOFT], spot)
 	elif chosen and pointed >= 0:
 		_say([_promise(_chosen_stats())], [Look.ACCENT], chosen.pos)
+
+
+## Who leads this wave (0) or the next (1), in words.
+func _them(which: int) -> String:
+	return " and ".join(Waves.leads(battle.wave + which).map(func(kind: String) -> String: return Tuning.KINDS[kind].them))
 
 
 ## How long a plain balloon will be in reach.
@@ -262,17 +320,22 @@ func _say(words: Array, colors: Array, over: Vector2) -> void:
 	for word: String in words:
 		wide += font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + gap
 	var at := over + Vector2(-wide / 2.0, -50.0 if over.y > 175.0 else 66.0)
+	at.x = clampf(at.x, 20.0, Tuning.FIELD.x - wide - 20.0)
 	_top.draw_style_box(Style.box(Look.PANEL, 10), Rect2(at + Vector2(-12, -21), Vector2(wide + 24, 30)))
 	for i in words.size():
 		_top.draw_string(font, at, words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, colors[i])
 		at.x += font.get_string_size(words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + gap
 
 
-## Hardly reaches the route: a crossed ring.
-func _mark(at: Vector2, color: Color) -> void:
+## Moving it is worth most: a crossed ring when it misses the river, else an arrow.
+func _mark(at: Vector2, color: Color, crossed: bool) -> void:
 	_top.draw_circle(at, 13.0, Color(Look.INK, 0.9 * color.a), true, -1.0, true)
-	_top.draw_arc(at, 8.5, 0, TAU, 28, color, 2.4, true)
-	_top.draw_line(at + Vector2(-5.8, 5.8), at + Vector2(5.8, -5.8), color, 2.4, true)
+	if crossed:
+		_top.draw_arc(at, 8.5, 0, TAU, 28, color, 2.4, true)
+		_top.draw_line(at + Vector2(-5.8, 5.8), at + Vector2(5.8, -5.8), color, 2.4, true)
+	else:
+		_top.draw_line(at + Vector2(0, 7), at + Vector2(0, -5), color, 2.6, true)
+		_top.draw_polyline([at + Vector2(-5.5, -1), at + Vector2(0, -7), at + Vector2(5.5, -1)], color, 2.6, true)
 
 
 func _circle(center: Vector2, radius: float, color: Color, width: float) -> void:

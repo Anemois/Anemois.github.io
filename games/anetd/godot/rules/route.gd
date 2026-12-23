@@ -41,12 +41,29 @@ const AIR := 1650.0
 const PULL := 200.0
 const PULLED := 1.0
 
+## How each kind takes the air. Swift ones are kites: in the lull they nearly hang still, and race everywhere else.
+## Plated ones are too heavy for the wind: they keep their own pace. All others go as the air goes.
+enum {DRIFTS, HANGS, PLODS}
+const RIDES := {"swift": HANGS, "plated": PLODS}
+## Every wind makes one lull, where the river runs most against it, and one stretch of rapids, where it runs most with it.
+const STRETCH := 152.0
+const HANG := 0.04
+## Rapids lie early enough that something comes after them. Both lie where towers can reach them.
+const RAPIDS_END := 0.62
+const REACHED := Vector2(80, 880)
+
 var points := PackedVector2Array()
 var normals := PackedVector2Array()
 ## How fast the air moves at each point: 1 is a balloon's own pace.
 var flow := PackedFloat32Array()
 ## The trip up to each point, counted in pixels of calm air: what a balloon covers by its own pace.
 var clock := PackedFloat32Array()
+## The same two for each way to ride: rides[DRIFTS] is flow.
+var rides: Array[PackedFloat32Array] = []
+var clocks: Array[PackedFloat32Array] = []
+## From where to where, as distances along the river. In calm air there is neither.
+var lull := Vector2(-1, -1)
+var rapids := Vector2(-1, -1)
 var length := 0.0
 ## The pennant Headwind: where the route runs against the wind it takes balloons much longer.
 var headwind := false
@@ -74,21 +91,68 @@ func build(wind: Vector2) -> void:
 	clock.resize(count)
 	for i in count:
 		points[i] = curve.sample_baked(minf(i * GAP, length))
+	var along := PackedFloat32Array()
+	along.resize(count)
+	for i in count:
+		var ahead_of := (points[mini(i + 1, count - 1)] - points[maxi(i - 1, 0)]).normalized()
+		normals[i] = ahead_of.orthogonal()
+		along[i] = wind.dot(ahead_of)
+	lull = _stretch(along, -1.0, 1.0) if wind.length() > 0.1 else Vector2(-1, -1)
+	rapids = _stretch(along, 1.0, RAPIDS_END) if wind.length() > 0.1 else Vector2(-1, -1)
+	rides.clear()
+	clocks.clear()
+	for ride in 3:
+		_ride(ride, along)
+	flow = rides[DRIFTS]
+	clock = clocks[DRIFTS]
+
+
+## How fast this kind goes at each point, and how long that takes.
+func _ride(ride: int, along: PackedFloat32Array) -> void:
+	var count := along.size()
+	var speeds := PackedFloat32Array()
+	speeds.resize(count)
 	var sum := 0.0
 	for i in count:
-		var along := (points[mini(i + 1, count - 1)] - points[maxi(i - 1, 0)]).normalized()
-		normals[i] = along.orthogonal()
-		flow[i] = exp(CARRY * wind.dot(along)) * (1.0 + PULLED * smoothstep(length - PULL, length, i * GAP))
-		sum += clampf(length - i * GAP, 0.0, GAP) / flow[i]
+		var d := i * GAP
+		var speed := 1.0 if ride == PLODS else exp(CARRY * along[i])
+		if ride == HANGS and lull.y > 0.0:
+			speed *= lerpf(1.0, HANG, smoothstep(lull.x - 24.0, lull.x + 24.0, d) * smoothstep(lull.y + 24.0, lull.y - 24.0, d))
+		speeds[i] = speed * (1.0 + PULLED * smoothstep(length - PULL, length, d))
+		sum += clampf(length - d, 0.0, GAP) / speeds[i]
 	var even := sum / AIR
+	var times := PackedFloat32Array()
+	times.resize(count)
 	sum = 0.0
 	for i in count:
-		flow[i] *= even
+		speeds[i] *= even
 		if headwind:
-			var along := (points[mini(i + 1, count - 1)] - points[maxi(i - 1, 0)]).normalized()
-			flow[i] *= lerpf(1.0, Pennants.HEADWIND, clampf(-wind.dot(along) / 0.35, 0.0, 1.0))
-		clock[i] = sum
-		sum += GAP / flow[i]
+			speeds[i] *= lerpf(1.0, Pennants.HEADWIND, clampf(-along[i] / 0.35, 0.0, 1.0))
+		times[i] = sum
+		sum += GAP / speeds[i]
+	rides.append(speeds)
+	clocks.append(times)
+
+
+## The stretch that runs most with the wind (sign 1) or most against it (-1), before this part of the river.
+func _stretch(along: PackedFloat32Array, sign: float, before: float) -> Vector2:
+	var wide := int(STRETCH / GAP)
+	var best := 0
+	var most := -INF
+	for from in range(0, int(along.size() * before) - wide, 2):
+		if points[from].x < REACHED.x or points[from + wide].x > REACHED.y:
+			continue
+		var sum := 0.0
+		for i in range(from, from + wide + 1, 2):
+			sum += along[i] * sign
+		if sum > most:
+			most = sum
+			best = from
+	return Vector2(best, best + wide) * GAP
+
+
+static func inside(stretch: Vector2, d: float) -> bool:
+	return d >= stretch.x and d <= stretch.y
 
 
 ## Between the calm river and the two rivers next to this wind's direction. A light wind only takes it half the way.
@@ -113,21 +177,22 @@ func at(d: float, lane := 0.0) -> Vector2:
 
 
 ## The trip up to distance d, in pixels of calm air.
-func trip(d: float) -> float:
+func trip(d: float, ride := DRIFTS) -> float:
 	var spot := clampf(d / GAP, 0.0, points.size() - 1.001)
 	var i := int(spot)
-	return lerpf(clock[i], clock[i + 1], spot - i)
+	return lerpf(clocks[ride][i], clocks[ride][i + 1], spot - i)
 
 
 ## How far along a balloon is when it has gone this much further by its own pace.
-func ahead(d: float, by: float) -> float:
-	return after(trip(d) + by)
+func ahead(d: float, by: float, ride := DRIFTS) -> float:
+	return after(trip(d, ride) + by, ride)
 
 
 ## The distance at which the trip has taken this much calm air.
-func after(air: float) -> float:
-	var i := clampi(clock.bsearch(air) - 1, 0, clock.size() - 2)
-	return minf((i + (air - clock[i]) / (clock[i + 1] - clock[i])) * GAP, length)
+func after(air: float, ride := DRIFTS) -> float:
+	var times := clocks[ride]
+	var i := clampi(times.bsearch(air) - 1, 0, times.size() - 2)
+	return minf((i + (air - times[i]) / (times[i + 1] - times[i])) * GAP, length)
 
 
 ## How much of the trip lies in a circle, in pixels of calm air: divided by a balloon's pace it is the time in there.

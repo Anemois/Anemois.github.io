@@ -8,6 +8,8 @@ var layers := 1
 var hp := 1.0
 var hp_max := 1.0
 var armour := 0.0
+## How it takes the air, see Route.
+var ride := 0
 var d := 0.0
 ## Where it was one step ago.
 var was := 0.0
@@ -51,7 +53,10 @@ func blow(far: float) -> void:
 	tired = maxf(0.0, tired) + 0.55
 
 
+## Shut plates keep the cold out.
 func cool(time: float, slower: float, radius: float, count: int, spreads: bool) -> void:
+	if armour > 0.0:
+		return
 	chill = time
 	slow = slower if kind != "airship" else 0.8
 	crack = radius

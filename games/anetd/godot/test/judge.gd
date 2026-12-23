@@ -2,7 +2,9 @@ extends SceneTree
 ## Judges whether the wind decides, on whole games of the bot with the strongest paths. Slow, so not part of the tests:
 ##   godot --headless --path games/anetd/godot --script res://test/judge.gd -- still 101     one game that never moves a tower
 ##   ... -- moves 101        the same game with towers moved for the wind
-##   ... -- layouts 101      freezes layouts from both games and runs each in all 8 winds
+##   ... -- one 101          the same with at most one move a wave (and one more after a loss)
+##   ... -- layouts 101      freezes layouts from both games and runs each in all 8 winds: how many of the lost ones
+##                           a chosen move wins (one, two), and how many the lazy line (the two dearest crossed towers, nearest bit)
 ##   ... -- margin 101 still   how much tougher the balloons could be in each wind before the layout loses: the
 ##                           spread between its best and its worst wind is what the wind is worth
 ##   ... -- still 101 lance  Long lances instead of Flurries, which reach across the whole sky (with any of these)
@@ -26,9 +28,10 @@ func _initialize() -> void:
 		"margin":
 			margin(int(args[1]), args[2])
 		_:
-			var game := Games.play(int(args[1]), args[0] == "moves")
-			print("%s seed %s: %d losses, wave %d at %.1f min, %.1f moves a wave; lost in %s" % [
-				args[0], " ".join(args.slice(1)), game.losses, game.wave, game.minutes, game.moves / float(game.wave), game.lost_in])
+			Bot.moves = 1 if args[0] == "one" else 2
+			var game := Games.play(int(args[1]), args[0] != "still")
+			print("%s seed %s: %d losses, at most %d in a row, wave %d at %.1f min, %.2f moves a wave; lost in %s" % [
+				args[0], " ".join(args.slice(1)), game.losses, game.in_a_row, game.wave, game.minutes, game.moves / float(game.wave), game.lost_in])
 	quit()
 
 
@@ -61,13 +64,17 @@ func layouts(luck: int) -> void:
 		for wave: int in game.saves:
 			var lost: Array[int] = []
 			var saved := 0
+			var twice := 0
+			var lazy := 0
 			for way in 8:
 				var wind := Vector2.from_angle(way * TAU / 8.0) * Wind.strength(wave)
 				if not Games.wins_in(game.saves[wave], wave, wind):
 					lost.append(way)
 					saved += int(Games.can_be_saved(game.saves[wave], wave, wind))
-			print("layout seed %d %s wave %d: loses in %d of 8 %s, %d of those won after two moves" % [
-				luck, "moves" if moves else "still", wave, lost.size(), lost, saved])
+					twice += int(Games.can_be_saved(game.saves[wave], wave, wind, 2))
+					lazy += int(Games.lazily(game.saves[wave], wave, wind))
+			print("layout seed %d %s wave %d (%s): loses in %d of 8 %s, won after one chosen move %d, after two %d, after two lazy ones %d" % [
+				luck, "moves" if moves else "still", wave, " ".join(Waves.leads(wave)), lost.size(), lost, saved, twice, lazy])
 
 
 ## For a plain reach: the best place in each wind, and the place that is best in its worst wind.

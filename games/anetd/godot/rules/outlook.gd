@@ -1,6 +1,7 @@
 class_name Outlook
 extends RefCounted
-## What a tower gets to do in this wave's wind and in the next one: how long balloons stay in its reach.
+## What a tower gets to do in this wave's wind and in the next one: how long balloons stay in its reach,
+## and what a move is worth against the kinds that come then. The bot and the screen ask the same functions here.
 
 ## A tower that has balloons in reach for less than this part of its range (in calm air) hardly touches them.
 const HARDLY := 1.0
@@ -12,10 +13,26 @@ var routes: Array[Route] = [Route.new(), Route.new()]
 var headwind := false
 ## Waves before this one come quicker, see Ascent.
 var summit := 0
+## What part of this wave and of the next each kind is, see Waves.mix.
+var mixes: Array[Dictionary] = [{}, {}]
+
+## The river is judged at every third of its points.
+const STRIDE := 3
+## Plates that are still shut let this much through.
+const SHUT := 0.2
+## How well a tower opens the plates of all that pass it: quick ones hit everything on the short way through the rapids.
+const OPENS := {"needler": 0.9, "lantern": 0.85, "mortar": 0.7, "bellows": 0.0}
+const BREAKS := 0.7
+## Bellows hurt nothing: they make all that comes after them do more, the colder the more and the further.
+const HARM := {"needler": 1.0, "lantern": 1.0, "mortar": 1.0, "bellows": 0.1}
+## A move is worth showing when all towers together do this much more after it.
+const WORTH := 1.12
 
 
-func turn_to(now: Vector2, next: Vector2) -> void:
+func turn_to(now: Vector2, next: Vector2, wave := 0) -> void:
 	winds = [now, next]
+	if wave > 0:
+		mixes = [Waves.mix(wave), Waves.mix(wave + 1)]
 	for i in 2:
 		routes[i].headwind = headwind
 		routes[i].build(winds[i])
@@ -53,6 +70,147 @@ func _has_arc(which: int, tower: Tower, towers: Array[Tower]) -> bool:
 		return other != tower and other.kind == "lantern" \
 			and spot.distance_to(_place(which, other)) <= maxf(tower.stats.fence, other.stats.fence) \
 			and not Bonds.cuts(routes[which], spot, _place(which, other)).is_empty())
+
+
+# ---------------------------------------------------------------- what a move is worth
+
+## What all towers together do to the wave, tower by tower and place by place: made once, then asked about many moves.
+## Leaves out the mover. At each point: here, the strength in reach; shut, the part of the plates that is not open yet;
+## held, how much more everything does there because of Bellows.
+func _crew(which: int, towers: Array[Tower], mover: Tower) -> Dictionary:
+	var count := routes[which].points.size() / STRIDE + 1
+	var here := PackedFloat32Array()
+	here.resize(count)
+	var shut := PackedFloat32Array()
+	shut.resize(count)
+	shut.fill(1.0)
+	var held := PackedFloat32Array()
+	held.resize(count)
+	for tower in towers:
+		if tower != mover:
+			_add(which, tower.kind, tower.stats, _place(which, tower), value(tower), here, shut, held)
+	return {"here": here, "shut": shut, "held": held}
+
+
+## Adds one tower to a crew.
+func _add(which: int, kind: String, stats: Dictionary, spot: Vector2, worth: float, here: PackedFloat32Array, shut: PackedFloat32Array, held: PackedFloat32Array) -> void:
+	if stats.get("aura", 0.0) > 0.0:
+		return
+	var route := routes[which]
+	var center := spot + winds[which] * float(stats.drift)
+	var far: bool = stats.get("far", false)
+	var most: float = stats.range * stats.range
+	var harm: float = worth * HARM[kind] * (0.3 if far else 1.0)
+	var opens: float = BREAKS if stats.get("breaks", false) else 0.0
+	var first := -1
+	var last := -1
+	var points := route.points
+	for k in here.size():
+		var i := mini(k * STRIDE, points.size() - 1)
+		if points[i].x < 6.0 or not far and points[i].distance_squared_to(center) > most:
+			continue
+		here[k] += harm
+		last = k
+		if kind == "bellows" and first < 0:
+			first = k
+		if first < 0:
+			if opens > 0.0:
+				first = k
+			elif Route.inside(route.rapids, i * Route.GAP) and OPENS[kind] > 0.0:
+				# it has to see a good part of the rapids, not only their edge
+				var middle := route.at((route.rapids.x + route.rapids.y) / 2.0)
+				opens = OPENS[kind] * clampf(1.6 - 1.1 * middle.distance_to(center) / float(stats.range), 0.0, 1.0)
+				first = k
+	if kind == "bellows":
+		if first >= 0:
+			var more := help(stats)
+			for k in range(first, mini(last + int(more.y / (STRIDE * Route.GAP)), held.size())):
+				held[k] = maxf(held[k], more.x)
+	elif first >= 0:
+		for k in range(first, shut.size()):
+			shut[k] *= 1.0 - opens
+
+
+## How much more others do to what these Bellows have blown at, and how far down the river from there.
+static func help(stats: Dictionary) -> Vector2:
+	if stats.get("catching", false):
+		return Vector2(1.0, 460.0)
+	if stats.get("chill", 0.0) > 0.0 or stats.get("whirl", 0.0) > 0.0:
+		return Vector2(0.5, 200.0)
+	return Vector2(0.2, 60.0)
+
+
+## The gold in a tower: what it can do, without the place.
+static func value(tower: Tower) -> float:
+	return maxf(tower.spent, Tuning.TOWERS[tower.kind].cost)
+
+
+## How hard a crew hits the kinds of this wave. The kind it is worst against counts most: that is the one that gets through.
+func _strength(which: int, crew: Dictionary) -> float:
+	var mix := mixes[which]
+	if mix.is_empty():
+		mix = {"plain": 1.0}
+	var route := routes[which]
+	var here: PackedFloat32Array = crew.here
+	var shut: PackedFloat32Array = crew.shut
+	var held: PackedFloat32Array = crew.held
+	var pains := 0.0
+	for kind: String in mix:
+		var ride := route.rides[Route.RIDES.get(kind, Route.DRIFTS)]
+		var plated := kind == "plated"
+		var sum := 1.0
+		for k in here.size():
+			if here[k] > 0.0:
+				# shut plates keep out the cold, and most of everything else
+				var open := 1.0 - shut[k] if plated else 1.0
+				sum += here[k] * (1.0 + held[k] * open) * (SHUT + (1.0 - SHUT) * open) / ride[mini(k * STRIDE, ride.size() - 1)]
+		pains += mix[kind] * float(Tuning.KINDS[kind].speed) / sum
+	return 1.0 / pains
+
+
+## How much better all towers together do against what comes, with this one here instead of
+## where it will stand: 1 the same, 2 twice as good.
+func gain(which: int, towers: Array[Tower], mover: Tower, spot: Vector2) -> float:
+	var crew := _crew(which, towers, mover)
+	return _with(which, crew, mover, spot) / _with(which, crew, mover, _place(which, mover))
+
+
+func _with(which: int, crew: Dictionary, mover: Tower, spot: Vector2) -> float:
+	var here: PackedFloat32Array = crew.here.duplicate()
+	var shut: PackedFloat32Array = crew.shut.duplicate()
+	var held: PackedFloat32Array = crew.held.duplicate()
+	_add(which, mover.kind, mover.stats, spot, value(mover), here, shut, held)
+	return _strength(which, {"here": here, "shut": shut, "held": held})
+
+
+## The best place for a tower against what comes: [gain, spot]. free: whether it may stand somewhere.
+func best_place(which: int, towers: Array[Tower], mover: Tower, free: Callable) -> Array:
+	var crew := _crew(which, towers, mover)
+	var before := _with(which, crew, mover, _place(which, mover))
+	var best := [1.0, mover.plan]
+	for spot in _places(which, mover):
+		if free.call(spot, mover):
+			var after := _with(which, crew, mover, spot) / before
+			if after > best[0]:
+				best = [after, spot]
+	return best
+
+
+## Places worth trying: around the lull and the rapids, and all over the field.
+func _places(which: int, mover: Tower) -> PackedVector2Array:
+	var route := routes[which]
+	var spots := PackedVector2Array()
+	var lean := winds[which] * float(mover.stats.drift)
+	for stretch: Vector2 in [route.lull, route.rapids]:
+		if stretch.y > 0.0:
+			for d: float in [0.25, 0.5, 0.75]:
+				for side: float in [-70.0, 0.0, 70.0]:
+					spots.append((route.at(lerpf(stretch.x, stretch.y, d), side) - lean).round())
+	var area := Tuning.BUILD_AREA
+	for x in range(int(area.position.x) + 30, int(area.end.x), 84):
+		for y in range(int(area.position.y) + 30, int(area.end.y), 84):
+			spots.append(Vector2(x, y))
+	return spots
 
 
 ## The straight line from this spot that has the most balloons on it: much of the route, and where the air is slow.

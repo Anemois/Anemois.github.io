@@ -118,7 +118,7 @@ func _earn(amount: int) -> void:
 
 ## Which wind a moved tower is moved for: 0 this one, 1 the next.
 func moves_for() -> int:
-	return 1 if phase == Phase.FIGHT and not flies("loose") else 0
+	return 1 if phase == Phase.FIGHT and _fight_time >= Tuning.LATE_START and not flies("loose") else 0
 
 
 # ---------------------------------------------------------------- the loop
@@ -179,7 +179,7 @@ func _look_out() -> void:
 	_build_route()
 	outlook.headwind = flies("headwind")
 	outlook.summit = summit
-	outlook.turn_to(wind_of(wave), wind_of(wave + 1))
+	outlook.turn_to(wind_of(wave), wind_of(wave + 1), wave)
 	changes += 1
 
 
@@ -300,11 +300,12 @@ func _spawn(kind: String, layers: int, d: float) -> Balloon:
 	_next_id += 1
 	b.id = _next_id
 	b.kind = kind
+	b.ride = Route.RIDES.get(kind, Route.DRIFTS)
 	b.layers = layers
 	b.weight = Tuning.KINDS[kind].weight
-	b.hp = (Tuning.airship_health(wave) if kind == "airship" else Tuning.layer_health(wave)) * trial
+	b.hp = (Tuning.airship_health(wave) if kind == "airship" else Tuning.layer_health(wave)) * trial * Tuning.weary(tries)
 	b.hp_max = b.hp
-	b.armour = Tuning.armour(wave) * trial if kind == "plated" else 0.0
+	b.armour = Tuning.armour(wave) * trial * Tuning.weary(tries) if kind == "plated" else 0.0
 	b.lane = 0.0 if kind == "airship" else _random.randf_range(-13.0, 13.0)
 	b.phase = _random.randf() * TAU
 	b.d = d
@@ -319,7 +320,7 @@ func _spawn(kind: String, layers: int, d: float) -> Balloon:
 func _move_balloons(dt: float) -> void:
 	var points := route.points
 	var normals := route.normals
-	var flow := route.flow
+	var rides := route.rides
 	var last := points.size() - 2
 	var goal := route.length - 6.0
 	for b in balloons:
@@ -338,14 +339,16 @@ func _move_balloons(dt: float) -> void:
 		else:
 			b.bound = 0
 		if b.push > 1.0:
-			b.d = maxf(0.0, b.d - b.push * dt)
+			# the lull takes the force out of a gust too, or Bellows could hold a kite there for ever
+			var give := minf(1.0, rides[b.ride][mini(int(b.d / Route.GAP), last)]) if b.ride == Route.HANGS else 1.0
+			b.d = maxf(0.0, b.d - b.push * give * dt)
 			b.push *= 1.0 - 5.0 * dt
 			pace *= maxf(0.0, 1.0 - b.push / 120.0)
 		if b.tired > 0.0:
 			b.tired -= dt * 0.22
 		if b.squash > 0.0:
 			b.squash -= dt * 5.0
-		b.d += pace * flow[mini(int(b.d / Route.GAP), last)] * dt
+		b.d += pace * rides[b.ride][mini(int(b.d / Route.GAP), last)] * dt
 		var spot := b.d / Route.GAP
 		var i := mini(int(spot), last)
 		b.pos = points[i].lerp(points[i + 1], minf(spot - i, 1.0)) + normals[i] * b.lane
@@ -447,11 +450,19 @@ func hurt(b: Balloon, damage: float, breaks: bool, gifts := 0) -> void:
 	if b.bound > 0 and not echoing:
 		Arms.wound(self, b, damage, breaks)
 	if b.armour > 0.0:
+		# in the rapids the plates rattle open
+		var loose := Route.inside(route.rapids, b.d)
+		breaks = breaks or loose
 		b.armour = 0.0 if breaks else b.armour - damage * Tuning.CHIP
 		if b.armour > 0.0:
 			events.append(["chip", b.pos])
 			return
 		_lose_armour(b)
+		if loose:
+			# the clatter shakes loose the plates around it too
+			for other in near(b.pos, Tuning.CLATTER):
+				if other.armour > 0.0:
+					_lose_armour(other)
 		if not breaks:
 			return
 	b.hp -= damage
@@ -544,8 +555,24 @@ func _burst_airship(b: Balloon) -> void:
 
 ## Free of every tower, both where it stands and where it is going. A tower that moves is not in its own way.
 func can_place(spot: Vector2, mover: Tower = null) -> bool:
-	if not Tuning.BUILD_AREA.has_point(spot):
-		return false
+	return Tuning.BUILD_AREA.has_point(spot) and _is_free(spot, mover)
+
+
+## Why nothing may stand here, in a few words, or "" where it may.
+func refusal(spot: Vector2, mover: Tower = null) -> String:
+	var area := Tuning.BUILD_AREA
+	if spot.x >= area.end.x:
+		return "too close to the harbour"
+	if spot.y < area.position.y:
+		return "too high up"
+	if spot.y >= area.end.y:
+		return "too low down"
+	if spot.x < area.position.x:
+		return "too far out"
+	return "" if _is_free(spot, mover) else "too close to another tower"
+
+
+func _is_free(spot: Vector2, mover: Tower) -> bool:
 	var gap := pow(Pennants.CLOSE_GAP if flies("close") else Tuning.TOWER_GAP, 2.0)
 	for tower in towers:
 		if tower != mover and (tower.plan.distance_squared_to(spot) < gap

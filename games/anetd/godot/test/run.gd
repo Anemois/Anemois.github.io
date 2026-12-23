@@ -9,6 +9,13 @@ var failed := false
 
 
 func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if "only" in args:
+		# -- only answers advice: just these
+		for name in args.slice(args.find("only") + 1):
+			call(name)
+		quit(1 if failed else 0)
+		return
 	away_and_rising()
 	if "sky" in OS.get_cmdline_user_args():
 		quit(1 if failed else 0)
@@ -28,6 +35,11 @@ func _initialize() -> void:
 	plans_in_a_save()
 	old_borders()
 	lost_for_a_reason()
+	weak_places()
+	who_comes()
+	just_in_time()
+	advice()
+	answers()
 	no_place_is_always_good()
 	the_wind_decides()
 	crowd()
@@ -59,6 +71,7 @@ func arena(wave := 1) -> Battle:
 	var battle := Battle.new()
 	battle.enter_wave(wave)
 	battle._start_fight()
+	battle._fight_time = Tuning.LATE_START
 	battle._spawns = [[100000.0, "plain", 1]]
 	battle._spawn_at = 0
 	return battle
@@ -208,6 +221,15 @@ func paths() -> void:
 	b.hp = 1e9
 	run(battle, 240)
 	expect(b.layers == 0 or battle.lives < Tuning.LIVES, "bellows alone can't stall a balloon for 4 minutes (d %d)" % b.d)
+	for entry: Array in [["swift", 0], ["swift", 1], ["plated", 0]]:
+		battle = arena(9)
+		var middle_of := (battle.route.lull.x + battle.route.lull.y) / 2.0
+		for i in 6:
+			battle.add_tower("bellows", battle.route.at(middle_of + 55.0 * (i - 2.5), 40.0), entry[1], 3)
+		b = battle._spawn(entry[0], 1, 0)
+		b.hp = 1e9
+		run(battle, 240)
+		expect(b.layers == 0 or battle.lives < Tuning.LIVES, "nor in the lull (%s, d %d)" % [entry[0], b.d])
 
 
 ## One check for each level that brings a rule of its own.
@@ -549,25 +571,33 @@ func the_wind_decides() -> void:
 	var beaten := 0
 	var lost := 0
 	var saved := 0
+	var lazy := 0
+	var moved := 0
+	var in_a_row := 0
 	for luck: int in [102, 103]:
 		for moves in 2:
-			var game := Games.play(luck, moves == 1, [9 + moves * 3, 18 + moves * 3] if luck == 103 else [])
+			var game := Games.play(luck, moves == 1, [9 + moves * 3, 18 + moves * 3])
 			losses[moves] += game.losses
+			moved += game.moves
+			in_a_row = maxi(in_a_row, game.in_a_row if moves else 0)
 			for wave: int in game.saves:
 				var here := 0
 				for way in 8:
 					var wind := Vector2.from_angle(way * TAU / 8.0) * Wind.strength(wave)
 					if not Games.wins_in(game.saves[wave], wave, wind):
 						here += 1
-						saved += int(Games.can_be_saved(game.saves[wave], wave, wind))
+						saved += int(Games.can_be_saved(game.saves[wave], wave, wind, 2))
+						lazy += int(Games.lazily(game.saves[wave], wave, wind))
 				lost += here
 				beaten += int(here >= 2)
 	Games.strong(false)
-	print("the wind decides: %d losses without moving, %d with; %d of 4 layouts lose in two or more winds, %d of %d of those won after moves" % [
-		losses[0], losses[1], beaten, saved, lost])
+	print("the wind decides: %d losses without moving, %d with (%d in a row, %.1f moves a wave); %d of 8 layouts lose in two or more winds, %d of %d of those won after chosen moves, %d after lazy ones" % [
+		losses[0], losses[1], in_a_row, moved / 2.0 / Games.UNTIL, beaten, saved, lost, lazy])
 	expect(losses[0] >= 3 * maxi(losses[1], 1), "whoever never moves loses far more often (%d against %d)" % [losses[0], losses[1]])
-	expect(beaten >= 3, "no layout is good in every wind")
-	expect(saved * 2 > lost and lost < 4 * 6, "one or two moves turn most lost winds (%d of %d)" % [saved, lost])
+	expect(beaten >= 6, "no layout is good in every wind")
+	expect(saved * 2 > lost and lost < 8 * 6, "one or two moves turn most lost winds (%d of %d)" % [saved, lost])
+	expect(lazy < saved, "a tower dropped at the nearest bit of river wins less than one put where the balloons are weak (%d, %d)" % [lazy, saved])
+	expect(in_a_row <= 2, "no wave beats a player who moves again and again (%d in a row)" % in_a_row)
 
 
 ## The wind decides where balloons race and crawl, but never how long the whole trip takes.
@@ -587,6 +617,132 @@ func river() -> void:
 	var then := battle.route.ahead(300, b.pace * 4.0)
 	run(battle, 4.0)
 	expect(absf(b.d - then) < 6.0, "balloons are where they were expected (%.1f, %.1f)" % [b.d, then])
+
+
+## Every wind makes one lull and one stretch of rapids, both in reach. Kites hang in the lull, plates open in the rapids.
+func weak_places() -> void:
+	for way in 8:
+		var route := Route.new(Vector2.from_angle(way * TAU / 8.0) * 0.6)
+		for stretch: Vector2 in [route.lull, route.rapids]:
+			for d: float in [stretch.x, stretch.y]:
+				expect(route.at(d).x > 60.0 and route.at(d).x < 900.0, "a weak place lies where towers reach it (wind %d)" % way)
+		var hanging := route.trip(route.lull.y, Route.HANGS) - route.trip(route.lull.x, Route.HANGS)
+		expect(hanging > Route.AIR * 0.5, "a kite spends most of its trip in the lull (%d)" % hanging)
+		for ride in 3:
+			expect(absf(route.trip(route.length, ride) - Route.AIR) < 12.0, "no kind takes longer in another wind")
+		var steady := route.rides[Route.PLODS]
+		expect(absf(steady[10] - steady[steady.size() / 2]) < 0.001, "the wind can't hurry the heavy ones")
+	expect(Route.new().lull.y < 0.0 and Route.new().rapids.y < 0.0, "calm air has neither")
+	var battle := arena(9)
+	var middle := func(stretch: Vector2) -> float: return (stretch.x + stretch.y) / 2.0
+	var b := battle._spawn("plated", 3, middle.call(battle.route.lull))
+	battle.hurt(b, 1.0, false)
+	expect(b.armour > 0.0, "outside the rapids plates stay shut")
+	battle.hurt(b, 1.0, true)
+	expect(b.armour == 0.0, "unless a heavy hit breaks them")
+	b = battle._spawn("plated", 3, middle.call(battle.route.rapids))
+	battle.hurt(b, 0.1, false)
+	expect(b.armour == 0.0 and b.layers == 3, "in the rapids any hit opens them")
+	# where the rules say a kite will be is where it goes
+	b = battle._spawn("swift", 1, 100)
+	var then := battle.route.ahead(100, b.pace * 4.0, b.ride)
+	run(battle, 4.0)
+	expect(absf(b.d - then) < 12.0, "kites are where they were expected (%.1f, %.1f)" % [b.d, then])
+
+
+## Each wave has a clear leader, which the preview names, and two waves in a row never have the same one.
+func who_comes() -> void:
+	for wave in range(1, 40):
+		var counts := Waves.count(wave)
+		var mix := Waves.mix(wave)
+		var led := 0.0
+		for kind: String in Waves.leads(wave):
+			expect(counts.get(kind, 0) > 0, "who leads wave %d comes" % wave)
+			led += mix[kind]
+		expect(led > 0.5, "the leaders are most of wave %d (%.2f)" % [wave, led])
+		expect(wave < 4 or Waves.leads(wave) != Waves.leads(wave + 1), "wave %d asks something else than the next" % wave)
+		if wave < 6:
+			expect(not counts.has("plated") and (wave == 4 or not counts.has("swift")), "the first waves are gentle")
+
+
+## The first seconds of a wave still belong to it, and a refused place says why.
+func just_in_time() -> void:
+	var battle := arena(5)
+	battle._fight_time = 0.0
+	var tower := battle.add_tower("needler", Vector2(300, 400))
+	expect(battle.moves_for() == 0, "just after the wind turned a move is for this wave")
+	battle.move(tower, Vector2(700, 200))
+	run(battle, Tuning.SAIL_TIME + 0.2)
+	expect(tower.pos == Vector2(700, 200), "and the tower sails at once")
+	run(battle, Tuning.LATE_START)
+	expect(battle.moves_for() == 1, "later it is for the next")
+	for spot: Vector2 in [Vector2(520, 90), Vector2(1000, 300), Vector2(500, 600), Vector2(10, 300), Vector2(710, 210)]:
+		expect(battle.refusal(spot) != "" and not battle.can_place(spot), "a refused place says why: %s" % spot)
+	expect(battle.refusal(Vector2(400, 300)) == "" and battle.can_place(Vector2(400, 300)), "a good place says nothing")
+	expect(Tuning.BUILD_AREA.end.y + 28.0 < Tuning.FIELD.y - 134.0, "no tower stands under the hints or the cards")
+
+
+## The towers marked on the field are the ones the judgement would move, and it knows the weak places.
+func advice() -> void:
+	for wave: int in [15, 16]:
+		var battle := arena(wave)
+		var weak := battle.outlook.routes[1].lull if "swift" in Waves.leads(wave + 1) else battle.outlook.routes[1].rapids
+		for i in 5:
+			battle.add_tower("needler", Vector2(60 + 60 * i, 110 if battle.outlook.routes[1].at(300).y > 330.0 else 550), 1, 1, 135 + 100 * int(i == 3))
+		var advice := Advice.new()
+		for i in 12:
+			advice.update(battle)
+		var best := Bot.best_move(battle, 1)
+		expect(advice.towers.size() in [1, 2] and advice.towers.has(best[1]), "one or two towers stand out in wave %d" % wave)
+		if weak.y > 0.0 and Waves.leads(wave + 1) != ["plain"]:
+			expect(best[2].distance_to(battle.outlook.routes[1].at((weak.x + weak.y) / 2.0)) < 150.0, "their best place is where the balloons are weak")
+		expect(absf(battle.outlook.gain(1, battle.towers, best[1], best[2]) - best[0]) < 0.001, "a drag shows what the judgement thinks")
+
+
+## Every kind falls to several towers in the right place: layers torn there, against the same tower somewhere else.
+func answers() -> void:
+	for wave: int in [11, 12]:
+		var kind: String = Waves.leads(wave)[0]
+		var good: Array[String] = []
+		var line := ""
+		for entry: Array in [["needler", 0, 2], ["needler", 1, 2], ["bellows", 0, 2], ["lantern", 0, 1], ["mortar", 0, 2], ["mortar", 1, 2]]:
+			var there := 0
+			var elsewhere := 0
+			for wind: Vector2 in [Vector2(-0.5, 0.4), Vector2(0.6, 0), Vector2(0, 0.6)]:
+				there += answered(wave, wind, entry, true)
+				elsewhere += answered(wave, wind, entry, false)
+			line += "  %s%d %d/%d" % [entry[0], entry[1], there, elsewhere]
+			if there * 4 > elsewhere * 5:
+				good.append(entry[0])
+		print("answers to %s, layers torn in the weak place / elsewhere:%s" % [kind, line])
+		var towers := {}
+		for tower in good:
+			towers[tower] = true
+		expect(towers.size() >= 3, "%s ones fall to at least three kinds of towers in the right place (%s)" % [kind, " ".join(good)])
+
+
+## What a small harbour with this tower tears off, in the weak place or far from it.
+func answered(wave: int, wind: Vector2, entry: Array, weak: bool) -> int:
+	var battle := Battle.new()
+	battle.wave = wave
+	battle.forecast[wave] = wind
+	battle.enter_wave(wave)
+	battle._start_fight()
+	battle.lives = 1 << 30
+	var route := battle.route
+	var stretch := route.lull if Waves.leads(wave)[0] == "swift" else route.rapids
+	var d := (stretch.x + stretch.y) / 2.0
+	var other := d + 420.0 if d + 420.0 < route.length - 250.0 else d - 420.0
+	battle.add_tower("needler", beside(route, route.length * 0.72, 60.0), 1, 1)
+	battle.add_tower("lantern", beside(route, route.length * 0.72, -60.0))
+	battle.add_tower(entry[0], beside(route, d if weak else other, 45.0), entry[1], entry[2])
+	var count := 0
+	while battle.phase == Battle.Phase.FIGHT and battle.time < 70.0:
+		battle.step()
+		for event in battle.events:
+			count += int(event[0] == "pop")
+		battle.events.clear()
+	return count
 
 
 func moving() -> void:
@@ -692,8 +848,9 @@ func lost_for_a_reason() -> void:
 
 ## Every path has to ask for a place or a partner of its own: what a tower adds to the same wave (layers torn)
 ## beside three guns in the middle of the route, at six places, and in the middle with six kinds of partners.
-## The waves in which the second and the third levels are measured: about when they are bought.
-const MEASURED := {2: 18, 3: 23}
+## The waves in which the second and the third levels are measured: about when they are bought. Both are crowds of
+## plain ones: swift and plated waves have a weak place of their own, which would be measured instead (see answers).
+const MEASURED := {2: 15, 3: 20}
 const PLACES: Array[String] = ["early", "wide", "thin", "guns", "behind", "line"]
 const PARTNERS: Array[String] = ["alone", "quick", "lance", "mortar", "lantern", "mixed"]
 ## Where the panel sends each level: the places or the partners it means, and the ones it warns off by not naming them.
