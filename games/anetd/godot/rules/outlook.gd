@@ -3,7 +3,7 @@ extends RefCounted
 ## What a tower gets to do in this wave's wind and in the next one: how long balloons stay in its reach.
 
 ## A tower that has balloons in reach for less than this part of its range (in calm air) hardly touches them.
-const HARDLY := 0.8
+const HARDLY := 1.0
 
 ## This wave, then the next.
 var winds: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]

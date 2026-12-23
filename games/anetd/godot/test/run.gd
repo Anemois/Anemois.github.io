@@ -3,6 +3,7 @@ extends SceneTree
 
 const Bot := preload("res://demo.gd")
 const SkyTests := preload("res://test/sky.gd")
+const Games := preload("res://test/games.gd")
 
 var failed := false
 
@@ -10,6 +11,10 @@ var failed := false
 func _initialize() -> void:
 	away_and_rising()
 	if "sky" in OS.get_cmdline_user_args():
+		quit(1 if failed else 0)
+		return
+	if "choices" in OS.get_cmdline_user_args():
+		choices()
 		quit(1 if failed else 0)
 		return
 	wind_and_route()
@@ -21,14 +26,15 @@ func _initialize() -> void:
 	river()
 	moving()
 	plans_in_a_save()
+	old_borders()
 	lost_for_a_reason()
+	no_place_is_always_good()
 	the_wind_decides()
 	crowd()
 	choices()
 	bot(false)
 	bot(true)
 	placement()
-	moving_helps()
 	going_deep()
 	quit(1 if failed else 0)
 
@@ -71,7 +77,7 @@ func wind_and_route() -> void:
 		expect(wind == Wind.vector(wave) and wind.length() <= 1.001, "the wind of a wave never changes")
 		var route := Route.new(wind)
 		var last := route.points.size() - 1
-		expect(route.points[0].distance_to(still.points[0]) < 0.1, "the route's start stays")
+		expect(route.points[0].x < -40.0, "balloons come from outside the picture")
 		expect(route.points[last].distance_to(still.points[still.points.size() - 1]) < 0.1, "the route's end stays")
 		var moved := 0.0
 		for i in range(0, last, 5):
@@ -297,10 +303,10 @@ func new_rules() -> void:
 	b = battle._spawn("plain", 5, 480)
 	b.hp = 100.0
 	run(battle, 3.0)
-	expect(b.hp == 95.0, "an arc strikes what crosses it, once (%.1f)" % b.hp)
+	expect(b.hp == 94.0, "an arc strikes what crosses it, once (%.1f)" % b.hp)
 	b.push = 1800.0
 	run(battle, 0.7)
-	expect(b.hp == 90.0, "and again when it is blown back")
+	expect(b.hp == 88.0, "and again when it is blown back")
 	battle.towers[1].level = 3
 	battle.towers[1].refresh()
 	battle._share_light()
@@ -309,7 +315,7 @@ func new_rules() -> void:
 	for each: Balloon in [b, other]:
 		each.hp = 100.0
 	run(battle, 0.3)
-	expect(b.hp == 94.0 and other.hp == 98.5, "at level 3 it leaps on into the crowd (%.1f %.1f)" % [b.hp, other.hp])
+	expect(b.hp == 92.0 and other.hp == 98.0, "at level 3 it leaps on into the crowd (%.1f %.1f)" % [b.hp, other.hp])
 	var beyond := battle.add_tower("lantern", route.at(496) + side + Vector2(400, 0))
 	expect(battle.fences().size() == 1 and beyond.sail >= 1.0, "no arc to a lantern far away")
 
@@ -478,45 +484,13 @@ func bot(lazy: bool) -> void:
 ## Where a tower stands has to matter: a bot that picks good spots loses less often
 ## than bots that buy the same towers at the same moments, but at random spots near the route.
 func placement() -> void:
-	var careful: int = play_until(21).losses
+	var careful: int = play_until(21)
 	var random := 0
 	var seeds := [5, 8]
 	for luck: int in seeds:
-		random += play_until(21, luck).losses
+		random += play_until(21, luck)
 	print("placement: %d losses with good spots, %.1f with random ones" % [careful, float(random) / seeds.size()])
 	expect(random > careful * seeds.size(), "good spots lose less than random ones")
-
-
-## Bots that move a few towers for the next wind lose less than the same bots that never do.
-## Then the wind itself: how many of the 8 winds do their layouts beat? All or none would mean that it doesn't matter.
-func moving_helps() -> void:
-	var still := 0
-	var moved := 0
-	var won := 0
-	var fought := 0
-	var mixed := 0
-	for taste in 3:
-		Bot.taste = taste
-		var plain := play_until(21)
-		var planned := play_until(21, 0, true)
-		still += plain.losses
-		moved += planned.losses
-		var line := ""
-		for wave: int in planned.saves:
-			var wins := 0
-			for way in 8:
-				wins += int(wins_in(planned.saves[wave], wave, Vector2.from_angle(way * TAU / 8.0) * Wind.strength(wave)))
-			line += "  wave %d: %d" % [wave, wins]
-			won += wins
-			fought += 8
-			mixed += int(wins > 0 and wins < 8)
-		print("bot %d until wave 21: %d losses without moving, %d with; winds beaten of 8:%s" % [taste, plain.losses, planned.losses, line])
-	Bot.taste = 0
-	print("moving: %d losses without, %d with. The layouts beat %d of %d winds, %d of %d layouts not all" % [
-		still, moved, won, fought, mixed, fought / 8])
-	expect(moved < still, "moving towers for the next wind loses less (%d against %d)" % [moved, still])
-	expect(mixed >= 5, "for some layouts the wind decides (%d)" % mixed)
-	expect(won > fought / 2, "most winds can be beaten (%d of %d)" % [won, fought])
 
 
 ## Few towers with many levels should do about as well as many towers with few.
@@ -526,7 +500,7 @@ func going_deep() -> void:
 		Bot.taste = taste
 		for depth: int in [1, 2]:
 			Bot.depth = depth
-			losses[depth - 1] += int(play_until(23).losses)
+			losses[depth - 1] += play_until(23)
 	Bot.taste = 0
 	Bot.depth = 1
 	print("until wave 23: %d losses with one level per tower, %d with two" % losses)
@@ -534,13 +508,13 @@ func going_deep() -> void:
 
 
 ## Plays until this wave. luck 0: good spots, else the seed for random ones.
-## Gives the losses, and saves from the start of some waves.
-func play_until(wave: int, luck := 0, moves := false) -> Dictionary:
+## Gives the losses.
+func play_until(wave: int, luck := 0) -> int:
 	var battle := Battle.new()
 	battle.enter_wave(1)
 	var random := RandomNumberGenerator.new()
 	random.seed = luck
-	var result := {"losses": 0, "saves": {}}
+	var losses := 0
 	var steps := 0
 	while battle.wave < wave and steps < 60 * 60 * 40:
 		if steps % 90 == 0:
@@ -548,53 +522,52 @@ func play_until(wave: int, luck := 0, moves := false) -> Dictionary:
 		battle.step()
 		steps += 1
 		for event in battle.events:
-			if event[0] == "lost":
-				result.losses += 1
-			elif event[0] == "start" and moves:
-				Bot.plan(battle)
-				if battle.wave in [6, 9, 12, 15, 18] and not result.saves.has(battle.wave):
-					result.saves[battle.wave] = Save.pack(battle, {})
+			losses += int(event[0] == "lost")
 		battle.events.clear()
-	return result
+	return losses
 
 
-## Does this saved game win its wave in this wind? prepare gets the battle before it starts.
-func wins_in(save: String, wave: int, wind: Vector2, prepare := Callable()) -> bool:
-	var battle := Battle.new()
-	battle.forecast[wave] = wind
-	Save.unpack(save, battle)
-	if prepare.is_valid():
-		prepare.call(battle)
-	while true:
-		battle.events.clear()
-		battle.step()
-		for event in battle.events:
-			if event[0] in ["lost", "clear"]:
-				return event[0] == "clear"
-	return false
+## Wherever a tower stands, some wind takes the river away from it.
+func no_place_is_always_good() -> void:
+	for force: float in [0.5, 1.0]:
+		var routes := range(8).map(func(way: int) -> Route: return Route.new(Vector2.from_angle(way * TAU / 8.0) * force))
+		var best := 0.0
+		var steadiest := 0.0
+		for x in range(40, int(Tuning.BUILD_AREA.end.x), 40):
+			for y in range(110, int(Tuning.BUILD_AREA.end.y), 40):
+				var there := routes.map(func(route: Route) -> float: return route.air_in(Vector2(x, y), 140.0, 3))
+				best = maxf(best, there.max())
+				steadiest = maxf(steadiest, there.min())
+		expect(steadiest < best * 0.2, "no place is good in every wind (%d in its worst, the best place has %d)" % [steadiest, best])
 
 
-## The point of the game: the same towers and gold win in one wind and lose in another,
-## and win there too once two of them have moved.
+## A short version of test/judge.gd, on whole games: a bot that never moves a tower loses far more often than the
+## same bot with moves, its layouts lose in some of the 8 winds, and moving one or two towers wins most of those.
 func the_wind_decides() -> void:
-	var battle := Battle.new()
-	battle.wave = 8
-	battle.gold = 0
-	battle.add_tower("needler", Vector2(795, 467), 1, 1)
-	battle.add_tower("needler", Vector2(171, 275), 0, 1)
-	battle.add_tower("lantern", Vector2(651, 467))
-	battle.add_tower("lantern", Vector2(939, 275))
-	battle.add_tower("bellows", Vector2(699, 419))
-	var save := Save.pack(battle, {})
-	var northerly := Vector2(0, 0.8)
-	var southerly := Vector2(0, -0.8)
-	expect(wins_in(save, 8, northerly), "the layout wins when the wind pushes the route into it")
-	expect(not wins_in(save, 8, southerly), "the same layout loses when the wind pushes the route away")
-	expect(wins_in(save, 8, southerly, func(again: Battle) -> void:
-		expect(again.late(0).size() == 3, "the player is told that 3 of 5 towers miss the route (%d)" % again.late(0).size())
-		expect(again.move(again.towers[0], Vector2(459, 227)) and again.move(again.towers[2], Vector2(315, 179)), "two towers can move")
-		expect(again.late(0).size() == 1, "the marks of the moved towers are gone")
-	), "it wins there too after moving two towers")
+	Games.strong()
+	var losses := [0, 0]
+	var beaten := 0
+	var lost := 0
+	var saved := 0
+	for luck: int in [102, 103]:
+		for moves in 2:
+			var game := Games.play(luck, moves == 1, [9 + moves * 3, 18 + moves * 3] if luck == 103 else [])
+			losses[moves] += game.losses
+			for wave: int in game.saves:
+				var here := 0
+				for way in 8:
+					var wind := Vector2.from_angle(way * TAU / 8.0) * Wind.strength(wave)
+					if not Games.wins_in(game.saves[wave], wave, wind):
+						here += 1
+						saved += int(Games.can_be_saved(game.saves[wave], wave, wind))
+				lost += here
+				beaten += int(here >= 2)
+	Games.strong(false)
+	print("the wind decides: %d losses without moving, %d with; %d of 4 layouts lose in two or more winds, %d of %d of those won after moves" % [
+		losses[0], losses[1], beaten, saved, lost])
+	expect(losses[0] >= 3 * maxi(losses[1], 1), "whoever never moves loses far more often (%d against %d)" % [losses[0], losses[1]])
+	expect(beaten >= 3, "no layout is good in every wind")
+	expect(saved * 2 > lost and lost < 4 * 6, "one or two moves turn most lost winds (%d of %d)" % [saved, lost])
 
 
 ## The wind decides where balloons race and crawl, but never how long the whole trip takes.
@@ -607,7 +580,7 @@ func river() -> void:
 			fastest = maxf(fastest, flow)
 			slowest = minf(slowest, flow)
 		expect(fastest > slowest * 1.5, "a gale makes fast and slow stretches (%.2f to %.2f)" % [slowest, fastest])
-		expect(absf(route.trip(route.length) - route.length) < 12.0, "the trip takes as long as in calm air")
+		expect(absf(route.trip(route.length) - Route.AIR) < 12.0, "the trip takes as long as in calm air")
 	# where the rules say a balloon will be is where it goes
 	var battle := arena(9)
 	var b := battle._spawn("plain", 1, 300)
@@ -668,6 +641,18 @@ func moving() -> void:
 	expect(tower.kick > 0.0, "it fires again when it has arrived")
 
 
+## A save from when one could build further to the right: the towers come inside, each to a place of its own.
+func old_borders() -> void:
+	var battle := Battle.new()
+	for spot: Vector2 in [Vector2(1060, 300), Vector2(1010, 300), Vector2(1060, 350), Vector2(1070, 600), Vector2(500, 200)]:
+		battle.add_tower("needler", spot, 1, 2, 325)
+	var again := Battle.new()
+	Save.unpack(Save.pack(battle, {}), again)
+	expect(again.towers.size() == 5 and again.towers[4].pos == Vector2(500, 200), "towers from outside are kept")
+	for tower in again.towers:
+		expect(Tuning.BUILD_AREA.has_point(tower.pos) and again.can_place(tower.pos, tower) and not tower.waiting(), "they stand inside, apart from each other")
+
+
 func plans_in_a_save() -> void:
 	var battle := arena(8)
 	battle.add_tower("needler", Vector2(300, 400))
@@ -713,10 +698,10 @@ const PLACES: Array[String] = ["early", "wide", "thin", "guns", "behind", "line"
 const PARTNERS: Array[String] = ["alone", "quick", "lance", "mortar", "lantern", "mixed"]
 ## Where the panel sends each level: the places or the partners it means, and the ones it warns off by not naming them.
 const ADVICE := {
-	"needler02": ["line"], "needler03": ["line"], "needler12": ["wide"], "needler13": ["wide", "line", "behind"],
-	"bellows02": ["quick"], "bellows03": ["wide"], "bellows12": ["lance"], "bellows13": ["behind"],
+	"needler02": ["line"], "needler03": ["line"], "needler12": ["wide", "line"], "needler13": ["wide", "line", "behind"],
+	"bellows02": ["quick"], "bellows03": ["wide"], "bellows12": ["lance"], "bellows13": ["mixed"],
 	"lantern02": ["lantern"], "lantern03": ["lantern"], "lantern12": ["mixed"], "lantern13": ["mixed"],
-	"mortar02": ["wide"], "mortar03": ["wide", "behind"], "mortar12": ["early"], "mortar13": ["early"],
+	"mortar02": ["wide"], "mortar03": ["mixed"], "mortar12": ["early"], "mortar13": ["early"],
 }
 
 
@@ -729,7 +714,7 @@ func choices() -> void:
 				var line := ""
 				for column in PLACES + PARTNERS:
 					made[column] = 0
-					for wind: Vector2 in ([Vector2(0.1, 0.7), Vector2(-0.5, -0.5)] if thorough else [Vector2(0.1, 0.7)]):
+					for wind: Vector2 in ([Vector2(-0.45, -0.45), Vector2(-0.45, 0.45)] + ([Vector2(0.6, 0), Vector2(-0.6, 0)] if thorough else [])):
 						made[column] += added(kind, path, level, column if column in PLACES else "guns", "guns" if column in PLACES else column, wind)
 					line += "%8d" % made[column]
 				# the advice against the usual result of the other places, or of the other partners
@@ -743,7 +728,7 @@ func choices() -> void:
 				expect(best * 4 > usual * 5, "%s %d: the panel's advice pays (%d against %d)" % [Tuning.TOWERS[kind].paths[path].name, level, best, usual])
 
 
-## Two winds instead of one, for whoever tunes the paths.
+## Four winds instead of two, for whoever tunes the paths.
 var thorough := OS.get_cmdline_user_args().has("thorough")
 var _without := {}
 

@@ -7,15 +7,39 @@ extends RefCounted
 const GAP := 8.0
 
 ## How much a gale speeds balloons up along the stretches that run with it, and slows them against it.
-## The whole trip always takes as long as in calm air: a wind moves the slow stretch, it is not harder by itself.
+## The whole trip always takes as long as in calm air (AIR): a wind moves the slow stretch, it is not harder by itself.
 const CARRY := 1.3
 
-## x, y, and how far the wind moves this point (0: fixed).
-const MAP: Array[Vector3] = [
-	Vector3(-60, 300, 0), Vector3(130, 265, 0.5), Vector3(300, 215, 1.0), Vector3(440, 385, 0.9),
-	Vector3(590, 480, 1.0), Vector3(735, 340, 0.9), Vector3(870, 225, 1.0), Vector3(985, 330, 0.6),
-	Vector3(1122, 372, 0),
+## The knots of the river in calm air. The last one, the harbour, never moves.
+const CALM: Array[Vector2] = [
+	Vector2(-60, 300), Vector2(130, 265), Vector2(300, 215), Vector2(440, 385),
+	Vector2(590, 480), Vector2(735, 340), Vector2(870, 225), Vector2(985, 330), Vector2(1122, 372),
 ]
+## Where a strong wind takes it, one river for each of the 8 ways it can blow to, from right by down to left and up.
+## They lie further apart than a tower reaches, so that no place is good in all of them (test/judge.gd, "spots").
+const RIVERS: Array[Array] = [
+	# right: a snake
+	[Vector2(-60, 330), Vector2(110, 170), Vector2(235, 370), Vector2(360, 570), Vector2(485, 370), Vector2(610, 170), Vector2(735, 370), Vector2(860, 570)],
+	# right and down: from the top left to the bottom right
+	[Vector2(-60, 200), Vector2(90, 165), Vector2(230, 180), Vector2(370, 290), Vector2(510, 450), Vector2(650, 565), Vector2(800, 585), Vector2(960, 540)],
+	# down: along the lower edge
+	[Vector2(-60, 520), Vector2(90, 560), Vector2(230, 590), Vector2(370, 560), Vector2(510, 590), Vector2(650, 560), Vector2(800, 590), Vector2(960, 545)],
+	# left and down: over a hill
+	[Vector2(-60, 540), Vector2(90, 580), Vector2(230, 520), Vector2(340, 300), Vector2(470, 165), Vector2(620, 300), Vector2(750, 520), Vector2(920, 580)],
+	# left: the snake the other way up
+	[Vector2(-60, 400), Vector2(110, 570), Vector2(235, 370), Vector2(360, 170), Vector2(485, 370), Vector2(610, 570), Vector2(735, 370), Vector2(860, 170)],
+	# left and up: through a valley
+	[Vector2(-60, 200), Vector2(90, 160), Vector2(230, 220), Vector2(340, 440), Vector2(470, 575), Vector2(620, 440), Vector2(750, 220), Vector2(920, 160)],
+	# up: along the upper edge
+	[Vector2(-60, 220), Vector2(90, 180), Vector2(230, 150), Vector2(370, 180), Vector2(510, 150), Vector2(650, 180), Vector2(800, 150), Vector2(960, 195)],
+	# right and up: from the bottom left to the top right
+	[Vector2(-60, 540), Vector2(90, 575), Vector2(230, 560), Vector2(370, 450), Vector2(510, 290), Vector2(650, 175), Vector2(800, 155), Vector2(960, 200)],
+]
+## Every river takes this long, in pixels of calm air: a longer one runs faster.
+const AIR := 1650.0
+## The last stretch, where the harbour pulls balloons in: how long it is and how much faster it runs.
+const PULL := 200.0
+const PULLED := 1.0
 
 var points := PackedVector2Array()
 var normals := PackedVector2Array()
@@ -33,11 +57,7 @@ func _init(wind := Vector2.ZERO) -> void:
 
 
 func build(wind: Vector2) -> void:
-	var force := wind.length()
-	var shift := wind.normalized() * (50.0 * minf(1.0, force / 0.3) + 60.0 * force) * Vector2(1.3, 1.0)
-	var knots: Array[Vector2] = []
-	for knot in MAP:
-		knots.append(Vector2(knot.x, knot.y) + shift * knot.z)
+	var knots := _knots(wind)
 	var curve := Curve2D.new()
 	curve.bake_interval = GAP
 	for i in knots.size():
@@ -58,9 +78,9 @@ func build(wind: Vector2) -> void:
 	for i in count:
 		var along := (points[mini(i + 1, count - 1)] - points[maxi(i - 1, 0)]).normalized()
 		normals[i] = along.orthogonal()
-		flow[i] = exp(CARRY * wind.dot(along))
-		sum += GAP / flow[i]
-	var even := sum / (count * GAP)
+		flow[i] = exp(CARRY * wind.dot(along)) * (1.0 + PULLED * smoothstep(length - PULL, length, i * GAP))
+		sum += clampf(length - i * GAP, 0.0, GAP) / flow[i]
+	var even := sum / AIR
 	sum = 0.0
 	for i in count:
 		flow[i] *= even
@@ -69,6 +89,20 @@ func build(wind: Vector2) -> void:
 			flow[i] *= lerpf(1.0, Pennants.HEADWIND, clampf(-wind.dot(along) / 0.35, 0.0, 1.0))
 		clock[i] = sum
 		sum += GAP / flow[i]
+
+
+## Between the calm river and the two rivers next to this wind's direction. A light wind only takes it half the way.
+func _knots(wind: Vector2) -> Array[Vector2]:
+	var force := wind.length()
+	var part := 0.85 * smoothstep(0.1, 0.6, force) + 0.15 * force
+	var way := fposmod(wind.angle() * 8.0 / TAU, 8.0)
+	var one: Array = RIVERS[int(way) % 8]
+	var other: Array = RIVERS[(int(way) + 1) % 8]
+	var knots: Array[Vector2] = []
+	for i in one.size():
+		knots.append(CALM[i].lerp(one[i].lerp(other[i], way - floorf(way)), part))
+	knots.append(CALM[-1])
+	return knots
 
 
 ## The place at distance d, moved sideways by lane.

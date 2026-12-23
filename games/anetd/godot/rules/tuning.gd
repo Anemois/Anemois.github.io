@@ -8,7 +8,7 @@ const STEP := 1.0 / 60.0
 const LIVES := 20
 const START_GOLD := 110
 ## The breath before a wave: the wind turns and the towers sail. After a lost one there is time to think.
-const BREAK_TIME := 4.4
+const BREAK_TIME := 6.0
 const LOST_TIME := 10.0
 ## After a ship's course is taken, and in a new sky (as good as for ever).
 const SHIP_TIME := 25.0
@@ -17,7 +17,8 @@ const SAIL_TIME := 2.3
 const SELL_BACK := 0.7
 
 ## Where a tower may stand: inside this, and this far from the next one.
-const BUILD_AREA := Rect2(34, 104, 1040, 500)
+## It ends well before the harbour: every river passes there, so a tower there would never have to move.
+const BUILD_AREA := Rect2(34, 104, 900, 500)
 const TOWER_GAP := 50.0
 
 const HIT_RADIUS := 19.0
@@ -47,7 +48,7 @@ const DEARER := 0.25
 
 ## From this wave on every layer gets tougher by this factor per wave.
 const HARDER_FROM := 4
-const HARDER_BY := 1.125
+const HARDER_BY := 1.13
 ## Balloons drift a little faster every wave from the third on, up to a limit.
 const FASTER := 0.032
 const FASTEST := 1.5
@@ -84,7 +85,7 @@ const TOWERS := {
 					"place": "Close to the route, so that all three hit.",
 					"set": {"cooldown": 0.62, "darts": 3, "fan": 0.3, "pierce": 2}},
 				{"cost": 190, "text": "Winds up: the more balloons are in reach, the faster it fires, up to five times.",
-					"place": "At the widest, slowest air, where they crowd.",
+					"place": "Where much slow air runs through its reach: there they crowd.",
 					"set": {"spin": 4.0}},
 				{"cost": 480, "text": "A ring of darts in every direction.",
 					"place": "Inside a bend, with the route all around.",
@@ -120,7 +121,7 @@ const TOWERS := {
 					"place": "In reach of a Long lance, the harder the better.",
 					"set": {"share": 0.5, "whirl": 105.0, "whirl_time": 1.7}},
 				{"cost": 430, "text": "Letting go, it tears at them all and throws them far back up the route.",
-					"place": "Behind your last towers, so they pass them twice.",
+					"place": "Amid towers of every kind: they finish what it tears.",
 					"set": {"tear": 0.6, "fling": 760.0, "cooldown": 5.2}},
 			]},
 		],
@@ -140,10 +141,10 @@ const TOWERS := {
 					"set": {"jumps": 7, "cold_bonus": 2.0, "jump": 84.0}},
 				{"cost": 220, "text": "An arc to every other lantern nearby strikes whatever crosses it.",
 					"place": "With another lantern across the route. Any will do.",
-					"set": {"fence": 300.0, "fence_damage": 5.0}},
+					"set": {"fence": 240.0, "fence_damage": 6.0}},
 				{"cost": 500, "text": "Every strike of an arc leaps on into the crowd.",
 					"place": "Arcs through slow air, where they crowd.",
-					"set": {"fork": 4, "fence_damage": 6.0, "damage": 1.5}},
+					"set": {"fork": 4, "fence_damage": 8.0, "damage": 2.0}},
 			]},
 			{"name": "Beacon", "levels": [
 				{"cost": 90, "text": "Rarely strikes. Towers in its light fire 25% faster, and darts carry a spark.",
@@ -160,9 +161,9 @@ const TOWERS := {
 	},
 	"mortar": {
 		"name": "Mortar", "cost": 130,
-		"about": "Lobs a slow firework that bursts among the balloons. The wind carries it a long way.",
+		"about": "Lobs a slow firework that bursts among the balloons. The wind carries it a little.",
 		"base": {
-			"range": 152.0, "drift": 150.0, "cooldown": 2.5, "damage": 1.0, "flight": 1.05, "blast": 56.0,
+			"range": 146.0, "drift": 40.0, "cooldown": 2.5, "damage": 1.0, "flight": 1.05, "blast": 56.0,
 			"breaks": false, "walk": 0, "roll": 0, "stride": 0.0, "ember": 0.0, "ember_time": 0.0, "rides": false, "feeds": false,
 		},
 		"paths": [
@@ -174,19 +175,19 @@ const TOWERS := {
 					"place": "Where the route runs against the wind: there they crowd.",
 					"set": {"walk": 3, "stride": 58.0, "damage": 3.5}},
 				{"cost": 540, "text": "Eight more bursts roll up the air current, against the balloons.",
-					"place": "Late on the route, with the whole crowd still to come.",
+					"place": "Beside other kinds of towers, which hold the crowd for it.",
 					"set": {"walk": 0, "roll": 8, "stride": 66.0, "damage": 3.5}},
 			]},
 			{"name": "Ember rain", "levels": [
 				{"cost": 100, "text": "Embers stay in the air for 3 seconds and singe whatever drifts through.",
 					"place": "Over slow air, or where a Whirl holds them.",
 					"set": {"ember": 58.0, "ember_time": 3.0}},
-				{"cost": 220, "text": "The embers ride the current along with the balloons, most of the way to the harbour.",
-					"place": "Early on the route: they burn all the way down.",
-					"set": {"ember_time": 12.0, "rides": true, "damage": 0.8}},
+				{"cost": 220, "text": "The embers ride the current along with the balloons for 6 seconds.",
+					"place": "Early on the route, while the crowd is still whole.",
+					"set": {"ember_time": 6.0, "rides": true, "damage": 1.3}},
 				{"cost": 500, "text": "Every pop inside feeds the fire: it grows, and burns longer.",
 					"place": "Early, with quick towers all along its way.",
-					"set": {"feeds": true, "damage": 1.6, "cooldown": 2.0}},
+					"set": {"feeds": true, "damage": 2.2, "cooldown": 2.0}},
 			]},
 		],
 	},

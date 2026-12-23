@@ -12,7 +12,7 @@ const Demo := preload("res://demo.gd")
 
 const HINTS := {
 	"place": "Pick a tower below and put it beside the air current.",
-	"ghost": "The dotted line is where the next wind will push the route.",
+	"ghost": "The pale river is where the next wind will take it. A crossed ring marks a tower that will miss it.",
 	"move": "Drag a tower to where the next wind needs it. It sails there when the wind turns.",
 	"flow": "Balloons race where the air runs thin, and crawl where it is wide.",
 	"rise": "You have come far enough to rise to a higher sky. There is no hurry.",
@@ -486,8 +486,8 @@ func _show_events() -> void:
 func _why_lost(late: int, worst: String) -> String:
 	var count := battle.towers.size()
 	if late > 0 and late * 4 >= count:
-		return "%s hardly touched them in this wind. Drag %s to the slow air." % [
-			"Your tower" if count == 1 else "%d of %d towers" % [late, count], "it" if late == 1 else "them"]
+		return "The wind took the river away: %s hardly touched it. Drag %s back to it." % [
+			"your tower" if count == 1 else "%d of %d towers" % [late, count], "it" if late == 1 else "them"]
 	return REASONS[worst]
 
 

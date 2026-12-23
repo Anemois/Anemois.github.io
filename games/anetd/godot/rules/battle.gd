@@ -58,6 +58,8 @@ var fuses: Array[Dictionary] = []
 var embers: Array[Dictionary] = []
 var events: Array[Array] = []
 var time := 0.0
+## Only for test/judge.gd: how much tougher everything is, to find out by how much a layout wins.
+var trial := 1.0
 ## True while a whirl shares a wound, so that a shared wound is not shared again.
 var echoing := false
 
@@ -300,9 +302,9 @@ func _spawn(kind: String, layers: int, d: float) -> Balloon:
 	b.kind = kind
 	b.layers = layers
 	b.weight = Tuning.KINDS[kind].weight
-	b.hp = Tuning.airship_health(wave) if kind == "airship" else Tuning.layer_health(wave)
+	b.hp = (Tuning.airship_health(wave) if kind == "airship" else Tuning.layer_health(wave)) * trial
 	b.hp_max = b.hp
-	b.armour = Tuning.armour(wave) if kind == "plated" else 0.0
+	b.armour = Tuning.armour(wave) * trial if kind == "plated" else 0.0
 	b.lane = 0.0 if kind == "airship" else _random.randf_range(-13.0, 13.0)
 	b.phase = _random.randf() * TAU
 	b.d = d
@@ -550,6 +552,18 @@ func can_place(spot: Vector2, mover: Tower = null) -> bool:
 				or tower.sail >= 1.0 and tower.pos.distance_squared_to(spot) < gap):
 			return false
 	return true
+
+
+## The free place closest to a spot, also when the spot is outside: for towers from a save with other borders.
+func nearest_free(spot: Vector2) -> Vector2:
+	var area := Tuning.BUILD_AREA.grow(-1.0)
+	spot = spot.clamp(area.position, area.end)
+	for i in 400:
+		# a spiral outwards
+		var tried := (spot + Vector2.from_angle(i * 2.4) * 14.0 * sqrt(i)).round()
+		if can_place(tried):
+			return tried
+	return spot
 
 
 ## Moving is free. In a fight it is a plan for the next wind, before one (or with Loose anchors) the tower sails at once.

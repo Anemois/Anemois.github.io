@@ -1,5 +1,5 @@
 extends Node2D
-## Draws the route, wide where the air is slow, and the dotted ghost of where the next wind will push it.
+## Draws the route, wide where the air is slow, and the ghost of where the next wind will take it.
 
 ## How far the ribbon goes on to the left: wide windows see further than the field.
 const BEFORE := 900.0
@@ -13,6 +13,8 @@ var asked: Variant = null
 var _ribbon := MeshInstance2D.new()
 var _mesh := ArrayMesh.new()
 var _dots := Node2D.new()
+## The bed of the ghost, under its dots. Smooth edges need normal blending.
+var _bed := Node2D.new()
 var _ghost := Route.new()
 var _ghost_wave := -1
 var _ghost_wind := Vector2.ZERO
@@ -26,6 +28,8 @@ func _ready() -> void:
 	_ribbon.material = ShaderMaterial.new()
 	_ribbon.material.shader = preload("res://view/air.gdshader")
 	add_child(_ribbon)
+	_bed.draw.connect(_draw_bed)
+	add_child(_bed)
 	_dots.material = Bake.premult()
 	_dots.draw.connect(_draw_ghost)
 	add_child(_dots)
@@ -54,6 +58,7 @@ func update(delta: float) -> void:
 		_ghost.build(next)
 	_ghost_shown = move_toward(_ghost_shown, 1.0, delta * (0.8 if asked == null else 1.8))
 	_dots.queue_redraw()
+	_bed.queue_redraw()
 
 
 ## The ribbon as a strip of our own: a Line2D this wide tears open in a sharp bend.
@@ -95,6 +100,20 @@ func _room(normals: PackedVector2Array, side: float) -> PackedFloat32Array:
 	return room
 
 
+## One bold, pale band with clear edges, that runs in from the left when it is new.
+func _draw_bed() -> void:
+	if battle == null or _ghost_wind.distance_to(battle.wind) < 0.02:
+		return
+	var shown := maxi(3, int(_ghost.points.size() * smoothstep(0.0, 1.0, _ghost_shown)))
+	var strength := 1.0 if asked == null else 1.4
+	_bed.draw_polyline(_ghost.points.slice(0, shown), Color(Look.NEXT, 0.13 * strength), 40.0, true)
+	for side: float in [-20.0, 20.0]:
+		var edge := PackedVector2Array()
+		for i in shown:
+			edge.append(_ghost.points[i] + _ghost.normals[i] * side)
+		_bed.draw_polyline(edge, Color(Look.NEXT, 0.5 * strength), 1.8, true)
+
+
 func _draw_ghost() -> void:
 	if battle != null and battle.flies("last"):
 		# Last light: gold dust along the stretch that pays double
@@ -109,6 +128,6 @@ func _draw_ghost() -> void:
 	# the dots drift like balloons will: close together where it will be slow
 	var air := fmod(_time * 16.0, 24.0)
 	var whole := _ghost.trip(_ghost.length)
-	while air < whole * _ghost_shown:
+	while air < whole * smoothstep(0.0, 1.0, _ghost_shown):
 		atlas.put(_dots, "dot", _ghost.at(_ghost.after(air)), tint, Vector2.ONE * (0.36 if asked == null else 0.5))
 		air += 24.0

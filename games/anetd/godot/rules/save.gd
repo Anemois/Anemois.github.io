@@ -55,9 +55,7 @@ static func unpack(text: String, battle: Battle) -> Dictionary:
 		for entry: Variant in towers:
 			if not entry is Dictionary or not Tuning.TOWERS.has(entry.get("kind")):
 				continue
-			var spot := Vector2(_number(entry, "x", 0), _number(entry, "y", 0))
-			if not battle.can_place(spot):
-				continue
+			var spot := battle.nearest_free(Vector2(_number(entry, "x", 0), _number(entry, "y", 0)))
 			var path := clampi(_number(entry, "path", -1), -1, 1)
 			var level := clampi(_number(entry, "level", 0), 0, 3)
 			if path < 0 or level < 1:

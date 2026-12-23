@@ -231,27 +231,29 @@ func pennants() -> void:
 func placements() -> void:
 	var better := {}
 	for pennant: String in ["", "lone", "close"]:
-		var layers := [0, 0]
+		var layers := [0.0, 0.0]
 		for crowded in 2:
 			var battle := _flying(pennant, 12) if pennant else arena.call(12) as Battle
 			battle.lives = 100000
 			battle.gold = 0
 			var middle := battle.route.length * 0.45
+			# a crowd is as tight as the rules allow
+			var step := 18.0 if pennant == "close" else 27.0
 			for i in 6:
-				var spot := battle.route.at(middle + (i - 2.5) * 27.0, 62.0 if i % 2 else -62.0) if crowded \
+				var spot := battle.route.at(middle + (i - 2.5) * step, 62.0 if i % 2 else -62.0) if crowded \
 					else battle.route.at(250.0 + i * 170.0, 62.0 if i % 2 else -62.0)
 				battle.add_tower("needler", spot)
 			for i in 40:
 				battle._spawn("plain", 5, i * 12.0)
 			run.call(battle, 20.0)
-			layers[crowded] = battle.gold
+			layers[crowded] = _worn(battle, 40)
 		better[pennant] = layers[0] / float(layers[1])
-		print("six needlers with '%s': %d gold spread out, %d in a crowd" % [pennant, layers[0], layers[1]])
+		print("six needlers with '%s': %d layers torn spread out, %d in a crowd" % [pennant, layers[0], layers[1]])
 	expect.call(better.lone > better[""] * 1.1, "Lone watch asks for wide apart")
 	expect.call(better.close < better[""] * 0.95, "Close ranks asks for one crowd")
 
 
-## The gold that towers beside the middle of the route earn in 6 seconds, in a strong wind from above.
+## The layers that towers beside the middle of the route tear in 6 seconds, in a strong wind from above.
 func _torn(pennant: String, towers: Array) -> float:
 	var battle := _flying(pennant)
 	battle.wind = Vector2(0, 0.9)
@@ -263,7 +265,18 @@ func _torn(pennant: String, towers: Array) -> float:
 	for entry: Array in towers:
 		battle.add_tower(entry[0], battle.route.at(battle.route.length * 0.5) + Vector2(0, entry[1]))
 	run.call(battle, 6.0)
-	return battle.gold
+	return _worn(battle, 30)
+
+
+## The layers that towers tore off these plain balloons of 5, also parts of one.
+func _worn(battle: Battle, count: int) -> float:
+	var left := 0.0
+	for event in battle.events:
+		if event[0] == "leak":
+			left += event[2]
+	for b in battle.balloons:
+		left += b.layers - 1.0 + b.hp / b.hp_max
+	return count * 5.0 - left
 
 
 func rising() -> void:

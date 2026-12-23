@@ -16,7 +16,7 @@ static func make(wave: int) -> Array:
 	var budget := 10.0 + 6.5 * wave + 0.72 * wave * wave
 	# gentler while the first towers are bought
 	budget *= minf(1.0, 0.6 + 0.05 * wave)
-	var span := 14.0 + minf(wave, 24.0) * 0.8
+	var span := 17.0 + minf(wave, 24.0)
 	var groups := 2 + mini(wave / 3, 5)
 	var top := clampi(1 + wave / 3, 1, 5)
 

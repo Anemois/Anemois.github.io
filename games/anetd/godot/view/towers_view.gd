@@ -89,13 +89,13 @@ func _draw_reaches() -> void:
 		_reach(0, spot, base, Look.ACCENT if ok else Look.BAD, 1.0)
 	elif dragged:
 		var ok := battle.can_place(spot, dragged)
+		var which := battle.moves_for()
 		_way(dragged.pos, spot, 0.9)
-		if battle.moves_for() == 1:
-			_reach(1, spot, dragged.stats, Look.NEXT if ok else Look.BAD, 1.0)
-		else:
-			if changing and ok:
-				_reach(1, spot, dragged.stats, Look.NEXT, 0.45)
-			_reach(0, spot, dragged.stats, Look.ACCENT if ok else Look.BAD, 1.0)
+		if which == 0 and changing and ok:
+			_reach(1, spot, dragged.stats, Look.NEXT, 0.45)
+		# it lights up where the tower does more than at the place it has
+		var better := battle.outlook.air(which, dragged.stats, spot) > battle.outlook.air(which, dragged.stats, dragged.plan)
+		_reach(which, spot, dragged.stats, Look.BAD if not ok else Look.NEXT if which else Look.ACCENT, 1.8 if better or not ok else 0.6)
 	elif chosen:
 		var stats := _chosen_stats()
 		if changing and pointed < 0:
@@ -217,7 +217,10 @@ func _draw_top() -> void:
 	for tower in battle.towers:
 		if tower.mark > 0.0:
 			# by the place it is about: a plan can miss too
-			_mark((tower.plan if tower.waiting() and ink == Look.NEXT else tower.pos) + Vector2(25, -25), Color(ink, tower.mark))
+			var at := tower.plan if tower.waiting() and ink == Look.NEXT else tower.pos
+			for i in 8:
+				_top.draw_arc(at + Vector2(0, 4), 33.0, TAU * (i + 0.12) / 8.0, TAU * (i + 0.7) / 8.0, 8, Color(ink, 0.8 * tower.mark), 2.2, true)
+			_mark(at + Vector2(25, -25), Color(ink, tower.mark))
 	if placing != "" and battle.can_place(spot):
 		var base: Dictionary = Tuning.TOWERS[placing].base
 		var words := ["now " + _seconds(0, base, spot), "next " + _seconds(1, base, spot)]
@@ -265,11 +268,11 @@ func _say(words: Array, colors: Array, over: Vector2) -> void:
 		at.x += font.get_string_size(words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + gap
 
 
-## Hardly reaches the route: a small crossed ring.
+## Hardly reaches the route: a crossed ring.
 func _mark(at: Vector2, color: Color) -> void:
-	_top.draw_circle(at, 9.5, Color(Look.INK, 0.8 * color.a), true, -1.0, true)
-	_top.draw_arc(at, 6.5, 0, TAU, 24, color, 1.8, true)
-	_top.draw_line(at + Vector2(-4.4, 4.4), at + Vector2(4.4, -4.4), color, 1.8, true)
+	_top.draw_circle(at, 13.0, Color(Look.INK, 0.9 * color.a), true, -1.0, true)
+	_top.draw_arc(at, 8.5, 0, TAU, 28, color, 2.4, true)
+	_top.draw_line(at + Vector2(-5.8, 5.8), at + Vector2(5.8, -5.8), color, 2.4, true)
 
 
 func _circle(center: Vector2, radius: float, color: Color, width: float) -> void:

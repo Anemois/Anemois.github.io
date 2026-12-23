@@ -9,6 +9,8 @@ const PLAN: Array[String] = ["needler", "needler", "lantern", "bellows", "mortar
 	"needler", "mortar", "needler", "lantern"]
 ## The path each kind takes, in turn.
 const PATHS := {"needler": [1, 0], "bellows": [0, 1], "lantern": [0, 0, 1], "mortar": [0, 1]}
+## The strongest paths, the judge's bot: Flurry, Cold front, Chain and Ember rain.
+const STRONGEST := {"needler": [1], "bellows": [0], "lantern": [0], "mortar": [1]}
 
 
 ## Scenes: [kind, path, level, how far along the route (0 to 1), how far beside it].
@@ -36,6 +38,7 @@ const SCENES := {
 static var taste := 0
 ## How many levels each tower gets before the next tower is bought.
 static var depth := 1
+static var paths := PATHS
 
 
 ## luck: puts towers at random places near the route instead of the best ones.
@@ -57,14 +60,15 @@ static func _buy(battle: Battle, luck: RandomNumberGenerator = null) -> bool:
 		for j in i:
 			if battle.towers[j].kind == tower.kind:
 				same += 1
-		var choices: Array = PATHS[tower.kind]
+		var choices: Array = paths[tower.kind]
 		var path: int = tower.path if tower.path >= 0 else choices[same % choices.size()]
 		var cost := tower.price(path)
 		if cost > 0 and cost < price:
 			price = cost
 			cheapest = tower
 			cheapest.set_meta("path", path)
-	var kind := PLAN[(count + taste * 5) % PLAN.size()]
+	# the first one has to be cheap enough to start with
+	var kind := PLAN[(count + taste * 5) % PLAN.size()] if count > 0 else "needler"
 	if count < 3 or count < 26 and levels >= (count - 2) * depth or cheapest == null:
 		if battle.gold < battle.cost_of(kind):
 			return false
@@ -81,31 +85,48 @@ static func random_spot(battle: Battle, luck: RandomNumberGenerator) -> Vector2:
 	return best_spot(battle, Tuning.TOWERS.needler.base)
 
 
-## Looks at the next wind and plans a better place for the few towers that reach least of its route,
-## when it is much better.
-static func plan(battle: Battle) -> void:
-	var reach := func(tower: Tower) -> float: return battle.outlook.air(1, tower.stats, tower.plan)
-	var least := battle.towers.filter(func(tower: Tower) -> bool: return tower.stats.get("aura", 0.0) <= 0.0)
-	least.sort_custom(func(a: Tower, b: Tower) -> bool: return reach.call(a) / a.stats.range < reach.call(b) / b.stats.range)
-	for tower: Tower in least.slice(0, 2 + least.size() / 6):
-		var spot := best_spot(battle, tower.stats, tower, tower.kind)
-		if battle.outlook.air(1, tower.stats, spot) > 1.4 * float(reach.call(tower)):
-			battle.move(tower, spot)
+## Moves at most this many towers for a wind, like a person who has other things to do.
+const MOVES := 2
+
+
+## Looks at the next wind (1), or after a lost wave at the one that beat it (0), and moves the towers that gain most.
+## Gives how many it moved.
+static func plan(battle: Battle, which := 1) -> int:
+	var moved := 0
+	for tower: Tower in losing_most(battle, which).slice(0, MOVES):
+		var spot := best_spot(battle, tower.stats, tower, tower.kind, which)
+		if battle.outlook.air(which, tower.stats, spot) > 1.4 * battle.outlook.air(which, tower.stats, tower.plan) and battle.move(tower, spot):
+			moved += 1
+	return moved
+
+
+## The towers by how much gold stands idle in this wind: what they cost, times the part of their best reach that they miss.
+static func losing_most(battle: Battle, which: int) -> Array[Tower]:
+	var idle := {}
+	for tower in battle.towers:
+		if tower.stats.get("aura", 0.0) <= 0.0:
+			var most := battle.outlook.air(which, tower.stats, best_spot(battle, tower.stats, tower, tower.kind, which))
+			idle[tower] = (1.0 - battle.outlook.air(which, tower.stats, tower.plan) / maxf(most, 1.0)) * (tower.spent + 1.0)
+	var order: Array[Tower] = []
+	order.assign(idle.keys())
+	order.sort_custom(func(a: Tower, b: Tower) -> bool: return idle[a] > idle[b])
+	return order
 
 
 ## The spot that has balloons in reach the longest: for a new tower in this wind and the next,
-## for one that moves in the next only.
-static func best_spot(battle: Battle, stats: Dictionary, mover: Tower = null, kind := "") -> Vector2:
+## for one that moves only in the wind it moves for.
+static func best_spot(battle: Battle, stats: Dictionary, mover: Tower = null, kind := "", wanted := 1) -> Vector2:
 	var best := mover.plan if mover else Vector2(640, 300)
 	var most := -1.0
 	var outlook := battle.outlook
-	for x in range(100 + taste * 17 % 48, 1060, 48):
-		for y in range(120 + taste * 29 % 48, 600, 48):
+	var area := Tuning.BUILD_AREA
+	for x in range(int(area.position.x) + 6 + taste * 17 % 48, int(area.end.x), 48):
+		for y in range(int(area.position.y) + 6 + taste * 29 % 48, int(area.end.y), 48):
 			var spot := Vector2(x, y)
 			if not battle.can_place(spot, mover):
 				continue
 			var score := 0.0
-			for which in [1] if mover else [0, 1]:
+			for which in [wanted] if mover else [0, 1]:
 				var route := outlook.routes[which]
 				var center: Vector2 = spot + outlook.winds[which] * float(stats.drift)
 				var part := (route.air_in(center, stats.range, 4) - route.air_in(spot, 40.0, 4)) / (Route.GAP * 4.0)
@@ -115,7 +136,7 @@ static func best_spot(battle: Battle, stats: Dictionary, mover: Tower = null, ki
 				if tower != mover:
 					score -= maxf(0.0, 1.0 - tower.plan.distance_to(spot) / 260.0) * 2.5
 			if kind == "lantern":
-				score += _company(battle, stats, spot, mover)
+				score += _company(battle, stats, spot, mover, wanted)
 			if score > most:
 				most = score
 				best = spot
@@ -123,12 +144,12 @@ static func best_spot(battle: Battle, stats: Dictionary, mover: Tower = null, ki
 
 
 ## A lantern likes company: arcs that cross the route, and for a Beacon towers in its light.
-static func _company(battle: Battle, stats: Dictionary, spot: Vector2, mover: Tower) -> float:
+static func _company(battle: Battle, stats: Dictionary, spot: Vector2, mover: Tower, which: int) -> float:
 	if stats.aura > 0.0:
 		return 2.0 * mini(Bonds.lit(battle, stats, spot, true, mover).size(), 6)
 	var score := 0.0
 	for other in Bonds.partners(battle, stats, spot, true, mover):
-		score += 6.0 * Bonds.cuts(battle.outlook.routes[1], spot, other.plan).size()
+		score += 6.0 * Bonds.cuts(battle.outlook.routes[which], spot, other.plan).size()
 	return minf(score, 14.0)
 
 
