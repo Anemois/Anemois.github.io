@@ -3,6 +3,8 @@ extends RefCounted
 # Plays badly but tirelessly: for the tests, and for looking at the game from the page's address (?bot=1).
 
 var hero: Hero
+# goes back for the fallen, and passes the flame when it is pressed
+var helps := false
 var _presses := 0
 var _still := 0
 var _was := Vector2.ZERO
@@ -21,10 +23,16 @@ func think(world: World) -> Pad:
 	var beat := _presses % 24 < 3
 	pad.aim = hero.pos + Vector2.RIGHT * 50.0
 	if hero.down:
+		pad.move = _way(world, flame.pos)
+		if helps and _presses % 180 < 3:
+			pad.buttons |= Pad.THROW
 		return pad
 	var room := next_room(world)
 	var goal := _goal(world, room)
 	var leads := hero.id == flame.holder or not _up(world.heroes[flame.holder])
+	var lost := _fallen(world) if helps else null
+	if lost != null and mine and Bond.can_lift(world):
+		goal = lost.pos
 	if leads and not mine and flame.state == Flame.LYING and not _leave_it(world):
 		goal = flame.pos
 		if hero.pos.distance_to(flame.pos) < 90.0 and beat:
@@ -47,6 +55,11 @@ func think(world: World) -> Pad:
 			pad.buttons |= Pad.THROW
 	if mine and flame.burning:
 		_part_from_glare(world, pad, beat)
+	if lost != null and mine and Bond.can_lift(world):
+		# whoever lies there comes before any fight, but a hand's breadth away is near enough
+		goal = lost.pos if hero.pos.distance_to(lost.pos) > 52.0 else hero.pos
+	if helps and mine:
+		_pass_on(world, pad, lost, beat)
 	pad.move = _way(world, goal)
 	_flee_fire(world, pad)
 	_get_unstuck(pad)
@@ -70,6 +83,44 @@ func _part_from_glare(world: World, pad: Pad, beat: bool) -> void:
 					best = way * far
 			pad.aim = hero.pos + best.limit_length(Flame.RANGE)
 			pad.buttons |= Pad.THROW
+
+
+# The nearest friend who lies on the floor.
+func _fallen(world: World) -> Hero:
+	var best: Hero = null
+	for friend in world.here:
+		if friend.down and friend != hero and (best == null or hero.pos.distance_to(friend.pos) < hero.pos.distance_to(best.pos)):
+			best = friend
+	return best
+
+
+# To the fallen as soon as a throw can reach them, and to a friend with more room when foes close in.
+func _pass_on(world: World, pad: Pad, lost: Hero, beat: bool) -> void:
+	if not beat:
+		return
+	if lost != null:
+		if Bond.target(world, hero, lost.pos) == lost:
+			pad.aim = lost.pos
+			pad.buttons = Pad.THROW
+		return
+	# a boss is fought with the flame where it needs to lie
+	if not Bond.ripe(world, hero) or world.boss != null and world.boss.awake and world.boss.hp > 0:
+		return
+	var pressed := _pressed(world, hero)
+	for friend in world.here:
+		if friend == hero or pressed == 0 or Bond.target(world, hero, friend.pos) != friend:
+			continue
+		var between := world.foes.filter(func(foe: Foe) -> bool:
+			return foe.awake and foe.kind != "warden" and Geometry2D.get_closest_point_to_segment(foe.pos, hero.pos, friend.pos).distance_to(foe.pos) < 34.0 + foe.radius).size()
+		var near := _pressed(world, friend)
+		if friend.hp > 1 and (between > 0 or pressed + near > 2) or hero.hp == 1 and friend.hp > 2 and near < 3:
+			pad.aim = friend.pos
+			pad.buttons = Pad.THROW
+			return
+
+
+func _pressed(world: World, who: Hero) -> int:
+	return world.foes.filter(func(foe: Foe) -> bool: return foe.hp > 0 and foe.awake and foe.pos.distance_to(who.pos) < 135.0 + foe.radius).size()
 
 
 # The room to do now: side rooms while the flame can pay for them.

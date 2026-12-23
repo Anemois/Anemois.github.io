@@ -95,6 +95,7 @@ func _draw() -> void:
 		else:
 			stage.lamp.draw_flame(self)
 	stage.ground.signs(self)
+	Bonds.over(self)
 
 
 # A friend can always be found, also far from any light.

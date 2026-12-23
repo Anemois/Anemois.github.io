@@ -186,6 +186,7 @@ func _enter(all: Dictionary) -> void:
 		var hero := world.heroes[id]
 		if id == world.mine:
 			hero.rise = row[9] * 0.01
+			hero.chill = row[20] * 0.01
 			continue
 		if hero.gone:
 			hero.gone = false
@@ -194,6 +195,7 @@ func _enter(all: Dictionary) -> void:
 		Wire.put_life(hero, row)
 		Wire.put_relics(hero, row)
 		hero.rise = row[9] * 0.01
+		hero.chill = row[20] * 0.01
 	for hero in world.heroes:
 		if hero.id != world.mine:
 			hero.gone = not there.has(hero.id)
@@ -335,8 +337,13 @@ func _place_flame(a: Dictionary, b: Dictionary, part: float) -> void:
 	flame.from = Vector2(row[8], row[9])
 	flame.to = Vector2(row[10], row[11])
 	flame.flight = row[12] * 0.001
+	flame.lock = int(row[13])
 	flame.pos = (Vector2(row[2], row[3]) * 0.1).lerp(Vector2(b.l[2], b.l[3]) * 0.1, part)
 	flame.z = lerpf(row[4], b.l[4], part)
+	if state == Flame.FLYING and flame.lock == world.mine:
+		# to where I am by now, not to where the host last saw me
+		var gone := clampf((flame.t + shown - a.at) / flame.flight, 0.0, 1.0)
+		flame.pos = flame.from.lerp(world.heroes[world.mine].pos, gone)
 
 
 # ---- What the host says ----
@@ -352,6 +359,11 @@ func _obey(order: Array) -> void:
 		"stand":
 			hero.stand(world)
 			world.burst(hero.pos, World.RISE_REACH, World.RISE_WOUND, World.RISE_SHOVE, hero.id)
+		"leap":
+			hero.leap(world)
+			Bond.saved_burst(world, hero)
+		"freeze":
+			hero.freeze(world)
 
 
 func _play(e: Dictionary) -> void:
@@ -372,6 +384,10 @@ func _play(e: Dictionary) -> void:
 		"dash":
 			if e.get("heel", false):
 				Blaze.trail(world, p, e.angle, e.id)
+		"beckon":
+			world.heroes[e.id].call_t = Bond.CALL_TIME
+		"saved":
+			world.freeze = 14
 		"bank":
 			Blaze.lay(world, p, 6.0, 135.0, false, e.id)
 		"door":
@@ -387,7 +403,9 @@ func _play(e: Dictionary) -> void:
 		"spit":
 			world.bolts.append({"pos": p, "vel": Vector2.from_angle(e.angle) * 560.0, "t": 0.0, "by": e.id})
 		"take":
-			if e.id == world.mine and world.heroes[world.mine].relics.has(Relics.CATCH) and world.flame.burning:
+			if e.id == world.mine and e.get("ripe", false):
+				Bond.burst(world, world.heroes[world.mine])
+			elif e.id == world.mine and world.heroes[world.mine].relics.has(Relics.CATCH) and world.flame.burning:
 				world.burst(world.heroes[world.mine].pos, Flame.PALM_REACH, Flame.PALM_WOUND, Flame.PALM_SHOVE, world.mine)
 	e["told"] = true
 	world.events.append(e)
@@ -419,7 +437,7 @@ func _take_reports() -> void:
 			_out.append(report)
 		else:
 			_flame_at = _reported
-			_out.append([report[0], roundi(report[1].x), roundi(report[1].y), roundi(report[2].x), roundi(report[2].y)])
+			_out.append([report[0], roundi(report[1].x), roundi(report[1].y), roundi(report[2].x), roundi(report[2].y), report[3], report[4]])
 	world.reports.clear()
 
 

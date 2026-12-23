@@ -27,8 +27,6 @@ const RANGE := 350.0
 const PALM_REACH := 120.0
 const PALM_WOUND := 5
 const PALM_SHOVE := 420.0
-# how close to a friend a throw has to be aimed for them to catch it
-const CATCH_REACH := 46.0
 
 var state := HELD
 var holder := 0
@@ -45,6 +43,9 @@ var from := Vector2.ZERO
 var to := Vector2.ZERO
 var t := 0.0
 var flight := 1.0
+# the friend it flies to, or -1, and whether it will burst in their hands
+var lock := -1
+var ripe := false
 var spin := 0.0
 # how far to the side it is held
 var hand := 20.0
@@ -126,19 +127,25 @@ func _carry(world: World, hero: Hero, dt: float) -> void:
 	pos = hero.pos + Vector2(hand, 2.0)
 
 
-func throw(world: World, hero: Hero, aim: Vector2) -> void:
+# at: the friend it is meant for, see Bond.target
+func throw(world: World, hero: Hero, aim: Vector2, at := -1, burst := false) -> void:
 	if hero.relics.has(Relics.BANK) and burning:
 		Blaze.lay(world, hero.pos, 6.0, 135.0, false, hero.id)
 		world.emit("bank", hero.pos, {"id": hero.id})
 	state = FLYING
 	nest = false
 	from = hero.pos
+	lock = at
+	ripe = burst
+	burned.clear()
 	var way := (aim - hero.pos).limit_length(RANGE)
+	if lock >= 0:
+		way = world.heroes[lock].pos - hero.pos
 	to = hero.pos + way
-	flight = 0.26 + way.length() / 1000.0
+	flight = 0.26 + way.length() / 1000.0 if lock < 0 else 0.2 + way.length() / 1150.0
 	t = 0.0
 	pos = from
-	world.emit("throw", pos, {"angle": way.angle(), "id": hero.id})
+	world.emit("throw", pos, {"angle": way.angle(), "id": hero.id, "lock": lock})
 
 
 # The Homing Wick: the flame comes from anywhere, straight through whatever stands between.
@@ -207,13 +214,16 @@ func circle(world: World, hero: Hero) -> void:
 	world.emit("orbit", pos, {"id": hero.id})
 
 
-func take(world: World, hero: Hero, caught := false) -> void:
+func take(world: World, hero: Hero, caught := false, bursts := false) -> void:
 	state = HELD
 	nest = false
 	holder = hero.id
 	t = 0.0
-	world.emit("take", hero.pos, {"id": hero.id, "caught": caught})
-	if hero.relics.has(Relics.CATCH) and burning:
+	world.emit("take", hero.pos, {"id": hero.id, "caught": caught, "ripe": bursts})
+	if bursts:
+		# for someone on another screen this is only the sight of it: what it wounds is decided there
+		Bond.burst(world, hero)
+	elif hero.relics.has(Relics.CATCH) and burning:
 		world.burst(hero.pos, PALM_REACH, PALM_WOUND, PALM_SHOVE, hero.id)
 
 
@@ -263,14 +273,13 @@ func light(world: World, amount: float) -> void:
 
 
 func _fly(world: World) -> void:
+	if lock >= 0:
+		_home_in(world)
+		return
 	if Wind.blows(world):
 		to += Wind.way(world) * 170.0 * World.DT
 	var part := minf(t / flight, 1.0)
 	var next := from.lerp(to, part)
-	for hero in world.here:
-		if hero.id != holder and not hero.down and to.distance_to(hero.pos) < CATCH_REACH and next.distance_to(hero.pos) < CATCH_REACH:
-			_caught(world, hero)
-			return
 	var hit_wall := world.dungeon.is_solid(next)
 	if not hit_wall:
 		pos = next
@@ -279,8 +288,31 @@ func _fly(world: World) -> void:
 		land(world)
 
 
+# To a friend, wherever they run, through whatever stands between.
+func _home_in(world: World) -> void:
+	var friend := world.heroes[lock]
+	if friend.gone or friend.down and not Bond.can_lift(world):
+		# nobody there to catch it: it falls where it is
+		lock = -1
+		to = pos
+		flight = maxf(t, 0.01)
+		return
+	to = friend.pos
+	var part := minf(t / flight, 1.0)
+	var next := from.lerp(to, part)
+	if world.dungeon.is_solid(next):
+		land(world)
+		return
+	pos = next
+	z = sin(part * PI) * (16.0 + from.distance_to(to) * 0.1) + 24.0 * (1.0 - part)
+	_scorch(world, 34.0, Bond.CROSS_WOUND, 200.0, false, true)
+	if part >= 1.0 or pos.distance_to(to) < 24.0:
+		_caught(world, friend)
+
+
 func land(world: World) -> void:
 	state = LYING
+	lock = -1
 	t = 0.0
 	z = 0.0
 	# not inside a pillar or a brazier
@@ -302,17 +334,18 @@ func _caught(world: World, hero: Hero) -> void:
 		t = 0.0
 		led = false
 	else:
-		take(world, hero, true)
+		Bond.caught(world, hero, ripe)
+	lock = -1
 
 
 # Burns what it touches, each thing once per pass.
 # anyone: the host judges it, also when the flame was a guest's.
-func _scorch(world: World, reach: float, damage: int, push: float, anyone := false) -> void:
+func _scorch(world: World, reach: float, damage: int, push: float, anyone := false, heavy := false) -> void:
 	if not burning or world.heroes[holder].remote and not anyone:
 		return
 	world.by_fire = true
 	for foe in world.foes:
 		if not burned.has(foe.id) and foe.pos.distance_to(pos) < reach + foe.radius:
 			burned.append(foe.id)
-			foe.hurt(world, damage, pos.direction_to(foe.pos), push, holder)
+			foe.hurt(world, damage, pos.direction_to(foe.pos), push, holder, heavy)
 	world.by_fire = false

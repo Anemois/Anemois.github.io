@@ -40,7 +40,7 @@ func _other(world: World) -> Twin:
 
 
 func mind(world: World, dt: float) -> void:
-	var prey := world.nearest(pos)
+	var prey := Bond.prey(world, pos)
 	if prey == null:
 		return
 	var twin := _other(world)

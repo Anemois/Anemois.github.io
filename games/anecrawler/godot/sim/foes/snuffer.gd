@@ -20,7 +20,7 @@ func mind(world: World, dt: float) -> void:
 	var flame := world.flame
 	var goal := flame.pos
 	if not flame.burning:
-		var prey := world.nearest(pos)
+		var prey := Bond.prey(world, pos)
 		if prey == null:
 			return
 		goal = prey.pos + Vector2.from_angle(world.tick * 0.03 + id) * 120.0

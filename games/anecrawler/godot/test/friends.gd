@@ -117,6 +117,11 @@ func all() -> void:
 	_dashes()
 	_flame()
 	_relics()
+	_passes()
+	_saves()
+	_cold()
+	_calls()
+	_leaves_lying()
 	_gifts()
 	_next_floor()
 	_slow_stairs()
@@ -327,6 +332,9 @@ func _flame() -> void:
 	table(7, 1)
 	var host := seats[0]
 	var guest := seats[1]
+	# not near where the throw goes, or it would be a pass
+	guest.me().pos = host.me().pos + Vector2(120, 0)
+	run(0.4)
 	host.pad.aim = host.me().pos + Vector2(-90, 40)
 	host.pad.buttons = Pad.THROW
 	run(0.05)
@@ -386,6 +394,166 @@ func _flame() -> void:
 		for seat in seats:
 			check(seat.world.flame.state == Flame.HELD and seat.world.flame.holder == 1 - from, "a flame thrown by %d is not caught" % from)
 		check(other.hears("take") == 1, "the catch is heard %d times" % other.hears("take"))
+
+
+# Seats two players this far apart in the first room, the flame with one of them, long enough for it to be ripe.
+func _pair(gap: float, bearer: int) -> void:
+	table(7, 1)
+	var world := seats[0].world
+	var middle := world.dungeon.rooms[0].center() + Vector2(0, 60)
+	seats[0].me().pos = middle + Vector2(-gap * 0.5, 0)
+	seats[1].me().pos = middle + Vector2(gap * 0.5, 0)
+	world.flame.take(world, world.heroes[bearer])
+	run(2.0)
+	for seat in seats:
+		seat.heard.clear()
+
+
+func _click(seat: Seat, at: Vector2) -> void:
+	seat.pad.aim = at
+	seat.pad.buttons = Pad.THROW
+	run(0.04)
+	seat.pad.buttons = 0
+
+
+# A pass from each to the other, who runs: caught on both screens, and it bursts once, where the catcher is.
+func _passes() -> void:
+	for from: int in [0, 1]:
+		_pair(260.0, from)
+		var thrower := seats[from]
+		var other := seats[1 - from]
+		var world := seats[0].world
+		var between := _dummy("husk", thrower.me().pos.lerp(other.me().pos, 0.5))
+		var beside := _dummy("husk", other.me().pos + Vector2(0, -90))
+		run(0.4)
+		other.pad.move = Vector2.UP * 0.5
+		_click(thrower, thrower.world.heroes[1 - from].pos + Vector2(10, 50))
+		check(thrower.world.flame.state == Flame.FLYING and thrower.world.flame.lock == 1 - from, "%d's throw does not lock at once" % from)
+		var seen := false
+		var worst := 0.0
+		for i in 80:
+			for seat in seats:
+				seat.frame()
+			seen = seen or other.world.flame.state == Flame.FLYING and other.world.flame.lock == 1 - from
+			if thrower.world.flame.state == Flame.HELD:
+				worst = maxf(worst, float(thrower.world.flame.holder == from))
+		other.pad.move = Vector2.ZERO
+		check(seen, "%d does not see the flame come" % (1 - from))
+		check(worst == 0.0, "the flame jumps back to %d" % from)
+		run(0.5)
+		for seat in seats:
+			check(seat.world.flame.state == Flame.HELD and seat.world.flame.holder == 1 - from, "a pass by %d is not caught on every screen" % from)
+		check(other.me().hot_t > 0.0 and thrower.world.heroes[1 - from].hot_t > 0.0, "the blade of %d is not hot on both screens" % (1 - from))
+		check(other.hears("take") == 1 and other.hears("burst") == 1 and thrower.hears("burst") == 1, "a catch by %d bursts %d and %d times" % [1 - from, other.hears("burst"), thrower.hears("burst")])
+		check(between.hp < between.max_hp and beside.hp < beside.max_hp, "a pass by %d burns %d and %d" % [from, between.max_hp - between.hp, beside.max_hp - beside.hp])
+		check(world.heroes[1].pos.distance_to(seats[1].me().pos) < 4.0, "the guest stands in two places")
+
+
+# The flame thrown to a fallen friend, both ways. And by hand, by the guest.
+func _saves() -> void:
+	for from: int in [0, 1]:
+		_pair(300.0, from)
+		var other := seats[1 - from]
+		other.me().safe_t = 0.0
+		other.me().hurt(other.world, 9, Vector2.RIGHT, "test")
+		run(0.7)
+		check(seats[from].world.heroes[1 - from].down, "%d does not see the friend lie there" % from)
+		var fuel := seats[0].world.flame.fuel
+		_click(seats[from], seats[from].world.heroes[1 - from].pos)
+		run(2.0)
+		for seat in seats:
+			var risen := seat.world.heroes[1 - from]
+			check(not risen.down and risen.hp == 3 and seat.world.flame.in_hand(risen), "saved by %d, seen by %d: down %s, life %d, flame %d with %d" % [
+				from, seat.world.mine, risen.down, risen.hp, seat.world.flame.state, seat.world.flame.holder])
+			check(seat.hears("saved") == 1, "%d hears of it %d times" % [seat.world.mine, seat.hears("saved")])
+		check(seats[0].world.flame.fuel < fuel - Flame.REVIVE, "it costs nothing")
+		# and on it goes
+		_click(other, other.world.heroes[from].pos)
+		run(1.2)
+		check(seats[0].world.flame.holder == from and seats[1].world.flame.holder == from, "who was saved can't throw it back")
+	# the guest falls just when the host sees them catch it: they still have it, and stand
+	_pair(300.0, 0)
+	_click(seats[0], seats[0].world.heroes[1].pos)
+	for i in 60:
+		if seats[0].world.flame.in_hand(seats[0].world.heroes[1]):
+			break
+		for seat in seats:
+			seat.frame()
+	seats[1].me().safe_t = 0.0
+	seats[1].me().hurt(seats[1].world, 9, Vector2.RIGHT, "test")
+	run(1.5)
+	check(not seats[1].me().down and not seats[0].world.heroes[1].down and seats[1].world.flame.in_hand(seats[1].me()), "someone lies there with the flame in the hand")
+	_pair(60.0, 1)
+	seats[0].me().safe_t = 0.0
+	seats[0].me().hurt(seats[0].world, 9, Vector2.RIGHT, "test")
+	seats[0].me().push = Vector2.ZERO
+	run(0.7)
+	check(seats[0].me().down and seats[1].world.heroes[0].rise > 0.0, "the guest does not see the lift")
+	run(1.5)
+	check(not seats[0].me().down and not seats[1].world.heroes[0].down, "a guest can't lift the host")
+
+
+# A guest who lies in the dark crawls at once, and loses the same life on both screens.
+func _cold() -> void:
+	_pair(100.0, 0)
+	var guest := seats[1]
+	guest.me().pos = guest.world.dungeon.rooms[1].center()
+	run(0.4)
+	guest.me().safe_t = 0.0
+	guest.me().hurt(guest.world, 9, Vector2.RIGHT, "test")
+	run(1.2)
+	var from := guest.me().pos
+	guest.pad.move = Vector2.LEFT
+	run(1.0)
+	guest.pad.move = Vector2.ZERO
+	check(absf(from.x - guest.me().pos.x - Bond.CRAWL) < 8.0, "a guest crawls %.0f px" % (from.x - guest.me().pos.x))
+	run(0.5)
+	check(seats[0].world.heroes[1].pos.distance_to(guest.me().pos) < 3.0, "the host sees the guest crawl elsewhere")
+	run(10.0)
+	check(absf(guest.me().chill - seats[0].world.heroes[1].chill) < 0.05 and guest.me().chill > 0.5, "the guest does not see the ring")
+	run(8.0)
+	check(guest.me().max_hp == 4 and seats[0].world.heroes[1].max_hp == 4 and guest.hears("frost") == 1, "the cold takes %d and %d" % [5 - guest.me().max_hp, 5 - seats[0].world.heroes[1].max_hp])
+
+
+# Two call at once, and each is heard once by everyone.
+func _calls() -> void:
+	table(7, 2)
+	seats[0].world.flame.take(seats[0].world, seats[0].me())
+	run(0.5)
+	for seat in seats:
+		seat.heard.clear()
+	seats[1].pad.buttons = Pad.THROW
+	seats[2].pad.buttons = Pad.THROW
+	run(0.05)
+	check(seats[1].me().call_t > 0.0, "my own call waits for the line")
+	seats[1].pad.buttons = 0
+	seats[2].pad.buttons = 0
+	run(0.5)
+	for seat in seats:
+		check(seat.hears("beckon") == 2 and seat.world.heroes[1].call_t > 0.0 and seat.world.heroes[2].call_t > 0.0, "%d hears %d calls" % [seat.world.mine, seat.hears("beckon")])
+	check(seats[0].world.flame.in_hand(seats[0].me()), "a call takes the flame")
+
+
+func _leaves_lying() -> void:
+	# a guest who leaves while the flame flies to them
+	_pair(300.0, 0)
+	_click(seats[0], seats[0].world.heroes[1].pos)
+	run(0.1)
+	seats[1].party.part()
+	seats.remove_at(1)
+	run(1.5)
+	check(seats[0].world.flame.state == Flame.LYING and seats[0].world.here.size() == 1, "the flame hangs in the air after a friend left")
+	# the host goes while the guest lies far away in the dark
+	_pair(100.0, 0)
+	var guest := seats[1]
+	guest.me().pos = guest.world.dungeon.rooms[1].center()
+	guest.me().safe_t = 0.0
+	guest.me().hurt(guest.world, 9, Vector2.RIGHT, "test")
+	run(1.0)
+	cable.close()
+	seats.remove_at(0)
+	run(3.0)
+	check(not guest.world.mirror and guest.world.over == "" and not guest.me().down, "a guest whose host left lies there for ever")
 
 
 # A guest's relics do to the host's flame what they do on the guest's screen.

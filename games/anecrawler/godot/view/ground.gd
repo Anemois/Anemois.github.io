@@ -54,10 +54,7 @@ func _draw() -> void:
 		draw_arc(ring.pos, r - 12.0, from, to, 56, Color(Art.COLD, 0.4), 2.0)
 	_landing(world)
 	_breath(world)
-	for hero in world.here:
-		if hero.down:
-			draw_arc(hero.pos, 34.0, -PI * 0.5, -PI * 0.5 + TAU * hero.rise, 32, Art.GOLD, 5.0)
-			draw_arc(hero.pos, 34.0, 0.0, TAU, 32, Color(Art.RUST, 0.5), 2.0)
+	Bonds.under(self)
 
 
 # Where the coming gust will take the flame.
@@ -76,7 +73,7 @@ func _breath(world: World) -> void:
 # Where a throw would land, drawn as a few thin strokes.
 func _landing(world: World) -> void:
 	var hero := stage.me()
-	if not world.flame.in_hand(hero) or hero.down or not stage.aims:
+	if not world.flame.in_hand(hero) or hero.down or not stage.aims or stage.lock >= 0:
 		return
 	var way := (stage.aim_at - hero.pos).limit_length(Flame.RANGE)
 	if way.length() < 70.0:

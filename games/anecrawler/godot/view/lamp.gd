@@ -160,5 +160,7 @@ func draw_flame(on: CanvasItem) -> void:
 				Art.disc(on, p + Vector2.from_angle(a) * 8.0, 20.0, Color(1.0, 0.62, 0.22, 0.8))
 			Art.disc(on, p, 17.0, Color(1.0, 0.95, 0.8))
 		Art.fire(on, p + Vector2(0, -1), size, stage.time, _lean)
+		if flame.state == Flame.HELD and flame.t > Bond.RIPE and Bond.party(stage.world):
+			Bonds.ripe(on, p, size, stage.time, flame.t - Bond.RIPE)
 	else:
 		Art.disc(on, p + Vector2(0, -4), 7.0, Color(0.9, 0.25, 0.08, 0.5 + 0.3 * sin(stage.time * 3.0)))

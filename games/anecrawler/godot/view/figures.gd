@@ -28,9 +28,17 @@ static func hero(on: CanvasItem, p: Vector2, h: Hero, look: Look, time: float) -
 		body = body.lerp(Art.BONE, 0.55)
 		rim = Color.WHITE
 	if h.down:
-		var heap := PackedVector2Array([Vector2(-20, 2), Vector2(-15, -8), Vector2(-4, -13), Vector2(8, -10), Vector2(18, -5), Vector2(22, 3), Vector2(6, 6), Vector2(-10, 6)])
-		Art.cut(on, _moved(heap, p), look.body(), rim, look.side)
-		on.draw_line(p + Vector2(-26, 9), p + Vector2(10, 12), Art.BONE * (0.4 + 0.5 * look.level), 3.0)
+		var flip := cos(h.aim) < 0.0
+		# dragging itself on: an arm goes out, the body follows
+		var pull := sin(time * 6.0) if h.vel.length() > 5.0 else 0.0
+		var heap := PackedVector2Array([Vector2(-20 - pull * 3.0, 2), Vector2(-15 - pull * 2.0, -8), Vector2(-4, -13 - pull * 2.0), Vector2(8, -10), Vector2(18, -5), Vector2(22, 3), Vector2(6, 6), Vector2(-10, 6)])
+		var turn := -1.0 if flip else 1.0
+		var hand := p + Vector2(turn * (32.0 + 6.0 * pull), 2.0 - 3.0 * pull)
+		on.draw_line(p + Vector2(turn * 14.0, -3.0), hand, Art.INK, 9.0)
+		on.draw_line(p + Vector2(turn * 14.0, -3.0), hand, rim, 3.5)
+		Art.cut(on, _moved(heap, p, flip), look.body(), rim, look.side)
+		on.draw_line(p + Vector2(turn * 9.0, -9.0), p + Vector2(turn * -16.0, -5.0 + pull), scarf, 5.0)
+		on.draw_line(p + Vector2(turn * -26.0, 9), p + Vector2(turn * 10.0, 12), Art.BONE * (0.4 + 0.5 * look.level), 3.0)
 		return
 	var speed := h.vel.length() / Hero.SPEED
 	var bob := absf(sin(time * 10.0)) * 3.0 * minf(speed, 1.0)
@@ -72,10 +80,11 @@ static func _blade(on: CanvasItem, hand: Vector2, h: Hero, look: Look) -> void:
 	var shape := PackedVector2Array([from - side * 2.6, from + way * size * 0.8 - side * 3.4, tip, from + way * size * 0.8 + side * 2.2, from + side * 2.6])
 	var steel := (Art.BONE * 0.55).lerp(Art.BONE, look.level)
 	steel.a = 1.0
-	if h.edge_t > 0.0:
-		steel = Art.GOLD
+	if h.edge_t > 0.0 or h.hot_t > 0.0:
+		steel = Art.GOLD if h.hot_t <= 0.0 else Color(1.0, 0.95, 0.8)
+		var glow := 13.0 if h.hot_t <= 0.0 else 20.0 + 3.0 * sin(look.side.x + h.hot_t * 30.0)
 		for i in 4:
-			Art.disc(on, from + way * size * (i / 3.0), 13.0, Color(1.0, 0.45, 0.12, 0.75))
+			Art.disc(on, from + way * size * (i / 3.0), glow, Color(1.0, 0.45, 0.12, 0.75))
 	on.draw_colored_polygon(Transform2D(0.0, Vector2(1.5, 2.0)) * shape, Art.INK)
 	on.draw_colored_polygon(shape, steel)
 	on.draw_line(from - side * 6.0, from + side * 6.0, Art.RUST, 3.0)
@@ -103,12 +112,15 @@ static func swoosh(on: CanvasItem, p: Vector2, h: Hero) -> void:
 	var from := h.swing_dir - h.swing_side * (half + 0.2)
 	var to := swing_angle(h)
 	var fade := 1.0 - clampf((since - 0.1) / 0.14, 0.0, 1.0)
-	var tint := Color(1.0, 0.6, 0.25) if h.swing == 1 or h.edge_t > 0.0 else Art.BONE
+	var tint := Color(1.0, 0.6, 0.25) if h.swing == 1 or h.edge_t > 0.0 or h.hot_t > 0.0 else Art.BONE
 	var out := PackedVector2Array()
 	var inner := PackedVector2Array()
 	var colors := PackedColorArray()
 	var back := PackedColorArray()
 	var reach: float = now[2]
+	if h.hot_t > 0.0:
+		tint = Color(1.0, 0.78, 0.4)
+		reach += 14.0
 	for i in 15:
 		var u := i / 14.0
 		var way := Vector2.from_angle(lerpf(from, to, u))

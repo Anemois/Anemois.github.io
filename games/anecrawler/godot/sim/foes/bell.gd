@@ -82,7 +82,7 @@ func mind(world: World, _dt: float) -> void:
 
 
 func _choose(world: World, mine: Array[Dictionary], lights: int) -> void:
-	var prey := world.nearest(pos)
+	var prey := Bond.prey(world, pos)
 	if prey == null:
 		return
 	if pos.distance_to(prey.pos) < REACH and last != "slam":

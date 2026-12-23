@@ -34,12 +34,16 @@ const RECIPES := {
 	"gust": [1.6, [[N, 2400, 420, 1.0, 0.7, 0.1], [S, 88, 56, 0.35, 0.8, 0.1]]],
 	"whoosh": [1.5, [[N, 500, 3400, 0.9, 1.0, 0.25], [S, 70, 120, 0.4, 1.0, 0.1], [N, 6500, 5200, 0.25, 0.8, 0.2]]],
 	"chime": [0.9, [[S, 523, 523, 0.24, 1.9, 0.0], [S, 1047, 1046, 0.10, 2.6, 0.0], [N, 3000, 900, 0.3, 5.0, 0.0]]],
+	"catch": [0.7, [[N, 2200, 260, 0.9, 1.9, 0.0], [S, 130, 48, 0.8, 1.6, 0.0], [S, 660, 990, 0.20, 1.5, 0.01], [S, 990, 1485, 0.10, 1.8, 0.03]]],
+	"beckon": [0.42, [[S, 494, 740, 0.30, 1.3, 0.02], [S, 988, 1480, 0.08, 1.6, 0.02], [B, 247, 370, 0.06, 1.2, 0.03]]],
+	"frost": [1.1, [[N, 9000, 1500, 0.9, 4.5, 0.0], [S, 1760, 1720, 0.22, 3.2, 0.0], [S, 2637, 2590, 0.14, 3.8, 0.0], [S, 98, 49, 0.6, 1.2, 0.05]]],
+	"saved": [2.3, [[N, 400, 3600, 0.9, 1.7, 0.10], [S, 65, 65, 0.8, 1.3, 0.02], [S, 262, 262, 0.22, 1.1, 0.02], [S, 392, 392, 0.20, 1.1, 0.12], [S, 523, 523, 0.18, 1.0, 0.24], [S, 784, 784, 0.13, 0.9, 0.38]]],
 	"gone": [1.8, [[S, 110, 55, 0.6, 0.9, 0.05], [S, 131, 62, 0.4, 0.9, 0.05], [N, 300, 90, 0.8, 1.0, 0.1]]],
 }
 
 # event -> [sound, loudness in dB]
 const FOR := {
-	"dash": ["dash", -7], "throw": ["throw", -3], "burst": ["land", 0], "thud": ["hit", -10], "take": ["take", -6],
+	"dash": ["dash", -7], "throw": ["throw", -3], "burst": ["land", 0], "thud": ["hit", -10],
 	"lit": ["lit", 0], "relight": ["lit", -4], "door": ["door", -5], "relic": ["relic", -2], "edge": ["lit", -7], "orbit": ["take", -4], "recall": ["throw", -8],
 	"clang": ["clang", -7], "smoke": ["dash", -12], "slam": ["slam", 0], "crash": ["slam", 0], "claw": ["swing", -5], "lunge": ["heavy", -4],
 	"sweep": ["heavy", 0], "charge": ["roar", -6], "ring": ["out", -2], "call": ["roar", -3], "break": ["kill", 0], "drink": ["roar", -4],
@@ -48,7 +52,7 @@ const FOR := {
 	"hiss": ["hush", 0], "breath": ["breath", -4], "gust": ["gust", 0], "ignite": ["whoosh", -3], "snatch": ["roar", 0], "rise": ["hiss", -10],
 	"vigil": ["lit", -4], "snuffed": ["out", -9], "chill": ["gust", -6], "mend": ["door", 0], "swap": ["throw", -4], "putt": ["heavyhit", 0], "oath": ["lit", 2],
 	"heart": ["relic", 0], "oil": ["lit", 0], "prowl": ["dash", -3], "bank": ["take", -12],
-	"shroud": ["heavyhit", -6], "gift": ["take", -12], "kindle": ["throw", -9],
+	"shroud": ["heavyhit", -6], "gift": ["take", -12], "beckon": ["beckon", -4], "frost": ["frost", 0], "saved": ["saved", 3], "lifted": ["relic", -5], "turn": ["warn", -14], "kindle": ["throw", -9],
 }
 
 var _made := {}
@@ -102,6 +106,8 @@ func hear(e: Dictionary, from: Vector2) -> void:
 			play("heavyhit" if e.heavy else "hit", far - 2.0, 0.7 if e.kind == "drinker" else 1.0)
 		"telegraph":
 			play("hiss" if e.kind in ["shade", "snuffer"] else "warn", far - 4.0, 0.6 if e.kind in ["drinker", "warden"] else 1.0)
+		"take":
+			play("catch" if e.get("ripe", false) else "take", far - (1.0 if e.get("ripe", false) else 6.0))
 		"candle":
 			# one step higher for each that burns
 			play("chime", far + 1.0, [1.0, 1.125, 1.335, 1.5, 2.0][clampi(int(e.n), 1, 5) - 1])

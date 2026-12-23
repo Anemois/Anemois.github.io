@@ -111,6 +111,7 @@ func _show_world() -> void:
 	for hero in world.heroes:
 		if not hero.remote and (params.has("bot") or hero.id != world.mine):
 			bots.append(Bot.new(hero))
+			bots[-1].helps = true
 	_over = false
 	_dark = 1.0
 	stage.my_id = world.mine
@@ -135,6 +136,7 @@ func _opened() -> void:
 
 func _arrived() -> void:
 	world = party.guest.world
+	Debug.arrive(world, world.heroes[world.mine], str(params.get("at", "")))
 	stage.frame = Vector2.ZERO
 	_show_world()
 	menu.open(Menu.NONE)

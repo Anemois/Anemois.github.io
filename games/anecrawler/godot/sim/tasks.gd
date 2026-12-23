@@ -99,7 +99,9 @@ static func _vigil(world: World, room: Room) -> void:
 
 # Enemies step out of the dark, away from everyone.
 static func wave(world: World, room: Room, budget: float) -> void:
-	for kind in Place.draw(world.rng, world.place, budget):
+	var kinds := Place.draw(world.rng, world.place, budget)
+	kinds.append_array(Bond.hunters(world, budget / room.budget))
+	for kind in kinds:
 		if kind == "warden" and room.task == VIGIL:
 			kind = "husk"
 		var best := room.center()

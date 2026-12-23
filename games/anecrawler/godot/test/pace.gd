@@ -1,5 +1,7 @@
 extends SceneTree
 # Not a test: how long runs last and how often they are won, by a bot that plays more like a person. A few minutes:
+# last=2 stops after the second floor, for a quicker look.
+# With two or more: help=1 they go back for the fallen and pass the flame when pressed, help=0 they play side by side.
 #   ~/.cache/anemois-godot/Godot_* --headless --path games/anecrawler/godot --script res://test/pace.gd -- runs=12 players=1
 
 
@@ -51,7 +53,7 @@ func _name(room: Room) -> String:
 
 
 func _init() -> void:
-	var options := {"runs": "12", "players": "1", "god": "0"}
+	var options := {"runs": "12", "players": "1", "god": "0", "help": "0", "last": "3"}
 	for arg in OS.get_cmdline_user_args():
 		options[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
 	var times: Array[float] = []
@@ -59,6 +61,10 @@ func _init() -> void:
 	var won := 0
 	var ends := {}
 	var fell := {}
+	# rooms lit over a whole run
+	var lit: Array[int] = []
+	var falls := 0
+	var saves := {"saved": 0, "lifted": 0, "frost": 0, "take": 0}
 	for i in range(int(options.get("from", "0")), int(options.get("from", "0")) + int(options.runs)):
 		var world := World.new(500 + i, int(options.players), 1, "")
 		world.god = options.god == "1"
@@ -66,28 +72,36 @@ func _init() -> void:
 		for hero in world.heroes:
 			bots.append(Person.new(hero))
 			bots[-1]._dice.seed = i
+			bots[-1].helps = options.help == "1"
+		var rooms := 0
 		var depth := 1
 		var began := 0.0
 		var steps := 0
-		while world.over == "" and steps < 60 * 60 * 25:
+		while world.over == "" and world.depth <= int(options.last) and steps < 60 * 60 * 25:
 			steps += 1
 			world.events.clear() if steps % 2 == 0 else null
 			var pads: Array[Pad] = []
 			for bot in bots:
 				pads.append(bot.think(world))
+			var old := world.events.size()
 			world.step(pads)
+			for e in world.events.slice(old):
+				rooms += int(e.name == "lit")
+				falls += int(e.name == "down")
+				if saves.has(e.name) and (e.name != "take" or e.caught):
+					saves[e.name] += 1
 			if world.depth != depth or world.over == "won":
 				floors[depth - 1].append(world.time - began)
 				depth = world.depth
 				began = world.time
-		if world.over == "":
+		if world.over == "" and world.depth <= int(options.last):
 			var me := world.heroes[0]
 			var room := bots[0].next_room(world)
 			print("    stairs %s way %d t %.2f freeze %d ways %s" % [world.stairs_open, world.leave_way, world.leave_t, world.freeze, world.dungeon.ways])
 			print("    stuck at %s in %s, next %s, fuel %d, flame %d at %s, boss %s, foes %s" % [me.pos, _name(world.dungeon.room_at(me.pos)), _name(room), world.flame.fuel,
 				world.flame.state, world.flame.pos, world.bosses.map(func(foe: Foe) -> String: return "%s %s %d %s" % [foe.kind, foe.state, foe.hp, foe.pos]),
 				world.foes.filter(func(foe: Foe) -> bool: return foe.awake).map(func(foe: Foe) -> String: return "%s %s %s" % [foe.kind, foe.state, foe.pos])])
-		var end := "%s %d" % [world.over if world.over != "" else "stuck", world.depth]
+		var end := "%s %d" % [world.over if world.over != "" else ("alive" if world.depth > int(options.last) else "stuck"), world.depth]
 		ends[end] = ends.get(end, 0) + 1
 		if world.over == "won":
 			won += 1
@@ -95,9 +109,12 @@ func _init() -> void:
 		elif world.over == "dead":
 			var by := "%s/%s" % [world.heroes[0].fell_to, world.place]
 			fell[by] = fell.get(by, 0) + 1
-		print("  %d: %s, %s, %d s, %d kills, relics %d" % [500 + i, end, world.passed, world.time, world.kills, world.heroes[0].relics.size()])
+		lit.append(rooms)
+		print("  %d: %s, %s, %d s, %d kills, relics %d, rooms %d" % [500 + i, end, world.passed, world.time, world.kills, world.heroes[0].relics.size(), rooms])
 	times.sort()
 	print("players %s: won %d of %s, median %s s, ends %s, felled %s" % [options.players, won, options.runs, times[times.size() / 2] if times.size() > 0 else "-", ends, fell])
+	lit.sort()
+	print("  rooms lit: median %d of %s, falls %d, %s" % [lit[lit.size() / 2], lit, falls, saves])
 	for i in 3:
 		var list: Array = floors[i]
 		list.sort()

@@ -39,15 +39,24 @@ func learn(what: String) -> void:
 
 func hear(e: Dictionary, world: World, my_id: int) -> void:
 	match e.name:
+		"take":
+			if e.get("caught", false):
+				learn("pass" if e.id != my_id else "caught")
+			if e.id == my_id:
+				learn("take")
+		"saved", "lifted":
+			learn("lift")
+		"beckon":
+			if e.id == my_id:
+				learn("beckon")
+				if world.heroes[my_id].down:
+					learn("beckon2")
 		"hit":
 			if e.get("by", -1) == my_id:
 				learn("strike")
 		"throw":
 			if e.id == my_id:
 				learn("throw")
-		"take":
-			if e.id == my_id:
-				learn("take")
 		"dash":
 			if e.id == my_id and known.has("strike"):
 				learn("dash")
@@ -95,8 +104,15 @@ func _choose(world: World, hero: Hero) -> String:
 	var flame := world.flame
 	if world.over != "":
 		return ""
+	if hero.down and Bond.party(world):
+		return _lying(world, hero)
 	if hero.down:
 		return "The flame lifts you up" if hero.rise > 0.0 else "Too far from the light"
+	var fallen := world.here.filter(func(one: Hero) -> bool: return one.down)
+	if not fallen.is_empty() and flame.burning:
+		var tip := _for_the_fallen(world, hero, fallen[0])
+		if tip != "":
+			return tip
 	if not flame.burning:
 		return "The flame is out.  Carry it to a burning brazier."
 	if world.stairs_open and not known.has("stairs"):
@@ -126,6 +142,12 @@ func _choose(world: World, hero: Hero) -> String:
 		return "Left click  strike"
 	if fighting and not known.has("throw") and flame.in_hand(hero):
 		return "Right click  throw the flame, and strike with both hands"
+	if Bond.party(world) and known.has("strike"):
+		var near := world.here.any(func(one: Hero) -> bool: return one != hero and not one.down and one.pos.distance_to(hero.pos) < Bond.REACH)
+		if fighting and near and flame.in_hand(hero) and not known.has("pass"):
+			return "Right click on your friend  throw them the flame.  It burns all between you."
+		if fighting and with_friend and not known.has("beckon"):
+			return "You have both hands free:  hit hard.   Right click  call for the flame"
 	if world.gift_for(hero) != null and not known.has("relic"):
 		return "Choose one relic"
 	var boss_near := world.boss != null and world.boss.awake
@@ -144,3 +166,30 @@ func _choose(world: World, hero: Hero) -> String:
 	if not known.has("light2") and not with_friend and world.dungeon.room_at(hero.pos) != null and not world.dungeon.room_at(hero.pos).lit:
 		return "Keep the flame at the brazier until it catches"
 	return ""
+
+
+# What I can do for someone who lies on the floor.
+func _for_the_fallen(world: World, hero: Hero, friend: Hero) -> String:
+	var flame := world.flame
+	if not Bond.can_lift(world):
+		return "Your friend has fallen, but the flame is too weak.  Feed it: kills, or a new brazier."
+	if known.has("lift"):
+		return ""
+	if flame.in_hand(hero):
+		if friend.rise > 0.0:
+			return "Stay close.  They are getting up."
+		return "Your friend has fallen.  Right click on them  throw the flame, or bring it close"
+	return "Your friend has fallen.  Take the flame to them" if Bond.bearer(world) == null else ""
+
+
+# What I can do while I lie there.
+func _lying(world: World, hero: Hero) -> String:
+	if hero.rise > 0.0:
+		return "The flame lifts you up"
+	if not Bond.can_lift(world):
+		return "The flame is too weak to lift you.  Kills and braziers feed it."
+	if not known.has("beckon2"):
+		return "You have fallen.   W A S D  crawl to the light    Right click  call your friend"
+	if world.is_lit(hero.pos):
+		return "The light keeps the cold away.  Your friend can lift you, or throw you the flame"
+	return "When the ring runs out, the cold takes a life for good.  Crawl to the light" if hero.max_hp > Bond.LEAST else "Crawl to the light.  Your friend can lift you"

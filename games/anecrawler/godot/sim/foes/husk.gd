@@ -10,13 +10,13 @@ func _init() -> void:
 
 
 func mind(world: World, dt: float) -> void:
-	var prey := world.nearest(pos)
+	var prey := Bond.prey(world, pos)
 	if prey == null:
 		return
 	var gap := pos.distance_to(prey.pos)
 	match state:
 		"chase":
-			walk(world, prey.pos, 62.0 if lit else 158.0, dt)
+			walk(world, prey.pos, _shuffle(world, prey) if lit else 158.0, dt)
 			if gap < 56.0 and t > 0.0:
 				strike = (prey.pos - pos).angle()
 				face = strike
@@ -34,6 +34,11 @@ func mind(world: World, dt: float) -> void:
 		"reel":
 			if t > 0.38:
 				go("chase")
+
+
+# In a party they push through the light to get at whoever carries it.
+func _shuffle(world: World, prey: Hero) -> float:
+	return Bond.EAGER if Bond.party(world) and Bond.bearer(world) == prey else 62.0
 
 
 func blow(world: World) -> void:

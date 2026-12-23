@@ -126,7 +126,7 @@ func _carry_out(hero: Hero, report: Array) -> void:
 		"show":
 			_show(hero, Wire.put_event(report[1]))
 		_:
-			_flame(hero, report[0], Vector2(report[1], report[2]), Vector2(report[3], report[4]))
+			_flame(hero, report[0], Vector2(report[1], report[2]), Vector2(report[3], report[4]), int(report[5]), report[6])
 
 
 # Something seen on a friend's screen, for this one and the others.
@@ -135,6 +135,8 @@ func _show(hero: Hero, e: Dictionary) -> void:
 	world.events.append(e)
 	if e.name == "hurt" and world.flame.in_hand(hero):
 		world.flame.hurt(world, Hero.HIT_COST)
+	elif e.name == "beckon":
+		hero.call_t = Bond.CALL_TIME
 	elif e.name == "oath":
 		world.flame.hurt(world, Hero.OATH)
 	elif e.name == "dash" and e.get("heel", false):
@@ -145,7 +147,7 @@ func _show(hero: Hero, e: Dictionary) -> void:
 
 
 # If two grab at once, the first to be heard here has it. The other sees that as soon as the answer is back.
-func _flame(hero: Hero, what: String, from: Vector2, at: Vector2) -> void:
+func _flame(hero: Hero, what: String, from: Vector2, at: Vector2, lock: int, ripe: bool) -> void:
 	var flame := world.flame
 	var lies := flame.state == Flame.LYING
 	var has := flame.holder == hero.id and not lies and flame.state != Flame.FLYING
@@ -153,7 +155,8 @@ func _flame(hero: Hero, what: String, from: Vector2, at: Vector2) -> void:
 	match what:
 		"throw":
 			if has:
-				flame.throw(world, hero, at)
+				var there := lock >= 0 and lock < world.heroes.size() and not world.heroes[lock].gone
+				flame.throw(world, hero, at, lock if there else -1, ripe)
 		"take":
 			if flame.state == Flame.FLYING and flame.holder == hero.id:
 				# on the friend's screen it has landed already

@@ -41,7 +41,7 @@ func mind(world: World, dt: float) -> void:
 
 
 func _act(world: World, dt: float) -> void:
-	var prey := world.nearest(pos)
+	var prey := Bond.prey(world, pos)
 	if prey == null:
 		return
 	var flame := world.flame

@@ -36,7 +36,7 @@ const NAMES := {
 
 const TEXT := {
 	RETURN: "Right click calls the flame back from anywhere. It burns all it crosses.",
-	CATCH: "Taking the flame back bursts it around you.",
+	CATCH: "Taking the flame back bursts it around you. A friend's throw bursts wider still.",
 	EDGE: "Dash through the lying flame: your blade burns for a while.",
 	ORBIT: "E sets the held flame circling you. Both hands free, but it burns fast.",
 	SPIT: "With the flame in hand, every swing spits a coal.",

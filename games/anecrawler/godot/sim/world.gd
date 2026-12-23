@@ -67,6 +67,8 @@ var end_t := 0.0
 var kills := 0
 # "", "dead" or "won"
 var over := ""
+# the flame can still lift the last who fell, when nobody stands: once in a run (bond.gd)
+var mercy := true
 var god := false
 # the hero of this screen
 var mine := 0
@@ -153,10 +155,13 @@ func grow() -> void:
 		hero.vel = Vector2.ZERO
 		hero.push = Vector2.ZERO
 		hero.down = false
+		hero.rise = 0.0
+		hero.chill = 0.0
 		hero.swing = 0
 		hero.dash_t = 0.0
 		hero.oath = true
 	flame.nest = false
+	flame.lock = -1
 	flame.state = Flame.HELD
 	flame.fuel = maxf(flame.fuel, 55.0)
 	flame.burning = true
@@ -196,7 +201,11 @@ func _fill(room: Room) -> void:
 	if room.kind == "side":
 		share = 1.25
 	var kinds := Place.draw(rng, place, room.budget * share)
-	if room.id == 1 and depth == 1:
+	# the first fight of a run is an easy one, for a party too
+	var first := room.id == 1 and depth == 1
+	if share > 0.0:
+		kinds.append_array(Bond.hunters(self, 0.4 if first else share))
+	if first:
 		kinds.assign(kinds.map(func(_kind: String) -> String: return "husk"))
 	for kind: String in kinds:
 		spawn(kind, _spot(room), room.id)
@@ -364,7 +373,7 @@ func claw(foe: Foe, reach: float, half: float, damage: int) -> void:
 
 
 # Fire bursting outward: wounds and shoves every foe near.
-func burst(p: Vector2, reach: float, damage: int, shove: float, by: int) -> void:
+func burst(p: Vector2, reach: float, damage: int, shove: float, by: int, stuns := false) -> void:
 	if heroes[by].relics.has(Relics.FEAST) and flame.fuel > 70.0:
 		reach *= 1.6
 		damage += 3
@@ -375,7 +384,7 @@ func burst(p: Vector2, reach: float, damage: int, shove: float, by: int) -> void
 	by_fire = true
 	for foe in foes:
 		if foe.pos.distance_to(p) < reach + foe.radius and dungeon.clear_line(p, foe.pos):
-			foe.hurt(self, damage, p.direction_to(foe.pos), shove, by)
+			foe.hurt(self, damage, p.direction_to(foe.pos), shove, by, stuns)
 	by_fire = false
 
 
@@ -578,6 +587,11 @@ func _step_stairs() -> void:
 
 # A fallen hero stands up again when the flame's light reaches them and it has enough to give.
 func _step_fallen() -> void:
+	if Bond.party(self):
+		if not Bond.step(self):
+			over = "dead"
+			emit("dead", heroes[0].pos)
+		return
 	var hope := false
 	for hero in here:
 		if not hero.down:
@@ -614,6 +628,7 @@ func welcome() -> Hero:
 	hero.gone = false
 	hero.down = false
 	hero.rise = 0.0
+	hero.chill = 0.0
 	hero.hp = hero.max_hp
 	hero.safe_t = 2.0
 	count_heroes()
@@ -638,6 +653,7 @@ func farewell(hero: Hero) -> void:
 	hero.gone = true
 	count_heroes()
 	clear_gifts()
+	Bond.not_alone_in_the_dark(self)
 	emit("left", hero.pos, {"id": hero.id})
 
 

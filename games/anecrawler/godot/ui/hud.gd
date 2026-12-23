@@ -55,6 +55,17 @@ func hear(e: Dictionary) -> void:
 		say("One of you is gone")
 	elif e.name == "left" and party.host != null:
 		say("Your friend is gone")
+	elif e.name == "saved":
+		if e.id == stage.my_id:
+			announce("On your feet", "Your friend threw you the flame", 3.2)
+		elif e.by == stage.my_id:
+			announce("Caught", "They stand again.  Now you are in the dark", 3.2)
+		else:
+			announce("Caught", "Thrown to the fallen, and they stand", 3.2)
+	elif e.name == "lifted":
+		say("Your friend lifted you up" if e.id == stage.my_id else "They stand again")
+	elif e.name == "frost":
+		say("The cold took one of your lives, for good" if e.id == stage.my_id else "The cold took a life from your friend, for good")
 	elif e.name == "hurt" and e.id == stage.my_id:
 		_hurt = 1.0
 
@@ -186,9 +197,11 @@ func _friends(world: World, y: float) -> void:
 		var p := Vector2(44, y)
 		y += 30.0
 		draw_circle(p, 10.0, Art.INK)
-		draw_circle(p, 7.5, tint)
+		draw_circle(p, 7.5 if not hero.down else 4.0, tint)
 		if hero.down:
-			Type.write(self, "fallen" if hero.rise <= 0.0 else "stands up", p + Vector2(20, 7), 20, tint, 0.0)
+			Bonds.ring(self, p, 11.0, 1.0 - hero.chill, tint, 4.0)
+			Type.write(self, "fallen" if hero.rise <= 0.0 else "stands up", p + Vector2(24, 7), 20, tint, 0.0)
+			y += 6.0
 		else:
 			for i in hero.max_hp:
 				var spot := Rect2(p.x + 20 + i * 15, p.y - 8, 10, 16)
@@ -199,7 +212,7 @@ func _friends(world: World, y: float) -> void:
 		var at := stage.get_viewport_transform() * stage.place(-1 - hero.id, hero.pos)
 		if not Rect2(Vector2.ZERO, size).grow(-10.0).has_point(at):
 			# beside the sign of the flame, when they carry it
-			_point_to(at, _edge(at) + Vector2(0, 46.0 if world.flame.holder == hero.id else 0.0), tint, hero.down)
+			_point_to(at, _edge(at) + Vector2(0, 46.0 if world.flame.holder == hero.id else 0.0), tint, hero)
 
 
 # Where the screen ends on the way to something, clear of the signs in the upper corners.
@@ -210,14 +223,23 @@ func _edge(at: Vector2) -> Vector2:
 	return p
 
 
-func _point_to(at: Vector2, p: Vector2, tint: Color, down: bool) -> void:
+func _point_to(at: Vector2, p: Vector2, tint: Color, hero: Hero) -> void:
 	var way := p.direction_to(at)
 	var side := way.orthogonal()
+	if hero.call_t > 0.0:
+		# calls for the flame, somewhere out there
+		var wave := fmod(Bond.CALL_TIME - hero.call_t, 0.5) / 0.5
+		Art.disc(self, p, 90.0, Color(tint, 0.7 * (1.0 - wave)))
+		draw_arc(p, 24.0 + 40.0 * wave, 0.0, TAU, 36, Color(tint, 1.0 - wave), 6.0)
+		var from := p - way * 46.0
+		draw_circle(from, 19.0, Art.INK)
+		draw_arc(from, 17.0, 0.0, TAU, 28, tint, 4.0)
+		Art.fire(self, from + Vector2(0, 9), 19.0, stage.time)
 	Art.disc(self, p, 36.0, Color(tint, 0.45))
 	draw_colored_polygon(PackedVector2Array([p + way * 24.0, p + side * 13.0 - way * 8.0, p - side * 13.0 - way * 8.0]), Art.INK)
 	draw_colored_polygon(PackedVector2Array([p + way * 20.0, p + side * 9.5 - way * 5.5, p - side * 9.5 - way * 5.5]), tint)
-	if down and fmod(stage.time, 0.6) < 0.35:
-		draw_arc(p, 26.0, 0.0, TAU, 28, Art.RUST, 3.5)
+	if hero.down:
+		Bonds.ring(self, p, 30.0, 1.0 - hero.chill, tint if hero.chill < 0.65 or fmod(stage.time, 0.4) < 0.25 else Art.COLD, 5.0)
 
 
 func _fuel(world: World) -> void:

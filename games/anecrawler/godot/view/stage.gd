@@ -3,6 +3,8 @@ extends Node2D
 # Shows one world. Reads its fields and events, never changes it.
 
 const ZOOM := 1.36
+# how long a foe shows that it has turned to someone else
+const TURNED := 0.8
 
 var world: World
 var my_id := 0
@@ -21,6 +23,11 @@ var floor_view: FloorView
 var camera := Camera2D.new()
 # extra camera offset, used by the title
 var frame := Vector2.ZERO
+# the friend my throw would go to right now, or -1, and for how long already
+var lock := -1
+var lock_t := 0.0
+# foes that just turned to a new bearer: id -> [time left, colour]
+var turned := {}
 var _before := {}
 var _shake := 0.0
 var _felt := 1.0
@@ -54,6 +61,8 @@ func _new_floor() -> void:
 	floor_view.build(world.dungeon, noise, world.place)
 	ground.marks.clear()
 	actors.looks.clear()
+	turned.clear()
+	lock = -1
 	_before.clear()
 	camera.position = me().pos + frame
 
@@ -98,6 +107,11 @@ func advance(dt: float, part: float, aim: Vector2) -> void:
 	_punch = move_toward(_punch, 0.0, dt * 0.35)
 	camera.offset = Vector2(sin(time * 71.0), cos(time * 83.0)) * _shake
 	camera.zoom = Vector2.ONE * ZOOM * (1.0 + _punch)
+	_see_lock(dt)
+	for id: int in turned.keys():
+		turned[id][0] -= dt
+		if turned[id][0] <= 0.0:
+			turned.erase(id)
 	floor_view.advance(world, dt)
 	lamp.advance(dt)
 	actors.advance(dt)
@@ -111,6 +125,14 @@ func advance(dt: float, part: float, aim: Vector2) -> void:
 	_weather(dt)
 	for bolt in world.bolts:
 		sparks.add(Sparks.EMBER, bolt.pos - Vector2(0, 16), Vector2.ZERO, 0.25, 9.0, Art.GOLD)
+
+
+func _see_lock(dt: float) -> void:
+	var hero := me()
+	var friend := Bond.target(world, hero, aim_at) if aims and not hero.down and world.flame.in_hand(hero) else null
+	var now := friend.id if friend != null else -1
+	lock_t = lock_t + dt if now == lock else 0.0
+	lock = now
 
 
 # Streaks in the wind, sparks over burning brush.
@@ -170,6 +192,30 @@ func show_event(e: Dictionary) -> void:
 		"take":
 			lamp.kick(0.35)
 			sparks.spray(Sparks.EMBER, up, 10, 0.0, PI, 150.0, 0.4, 4.0, Art.GOLD)
+			if e.get("ripe", false):
+				lamp.kick(1.3)
+				_punch = 0.035
+				sparks.spray(Sparks.SHARD, up, 16, 0.0, PI, 620.0, 0.4, 4.5, Figures.SCARVES[int(e.id) % 4][1])
+		"saved":
+			_felt = 1.0
+			lamp.kick(2.4)
+			shake(13.0)
+			_punch = 0.09
+			for i in 2:
+				sparks.spray(Sparks.EMBER, up, 40, -PI * 0.5, 1.0 + i * 2.0, 640.0, 1.3, 7.0, Art.GOLD if i == 0 else Art.HOT)
+			sparks.spray(Sparks.SHARD, up, 30, 0.0, PI, 820.0, 0.6, 5.0, Figures.SCARVES[int(e.id) % 4][1])
+			ground.mark(p, 130.0, Color(0.02, 0.012, 0.01, 0.8), 1.0)
+		"lifted":
+			sparks.spray(Sparks.EMBER, up, 26, -PI * 0.5, 0.9, 360.0, 1.0, 5.0, Figures.SCARVES[int(e.id) % 4][1])
+		"frost":
+			shake(8.0)
+			sparks.spray(Sparks.SHARD, p, 26, 0.0, PI, 380.0, 0.7, 5.0, Art.COLD)
+			sparks.spray(Sparks.SMOKE, p, 8, 0.0, PI, 80.0, 1.0, 24.0, Color(0.5, 0.62, 0.72, 0.45))
+		"beckon":
+			sparks.spray(Sparks.EMBER, p + Vector2(0, -56), 8, -PI * 0.5, 1.2, 170.0, 0.5, 4.0, Figures.SCARVES[int(e.id) % 4][1])
+		"turn":
+			for id: float in e.foes:
+				turned[int(id)] = [TURNED, Figures.SCARVES[int(e.id) % 4][1]]
 		"joined":
 			lamp.kick(0.6)
 			sparks.spray(Sparks.EMBER, up, 30, -PI * 0.5, 1.4, 300.0, 0.9, 5.0, Figures.SCARVES[e.id % 4][1])

@@ -4,6 +4,8 @@ extends RefCounted
 #   ?play=1        skip the title          ?seed=5  ?floor=2  ?players=2
 #   ?at=boss       or gift, stairs, a room number, or a lone husk, shade, warden, snuffer
 #   ?at=vigil      or candles, ambush, side, pair, bell, drinker     ?place=cistern|bellows|tinder|halls   ?boss=pair|bell|drinker
+#   ?at=fallen     a friend lies hurt in the dark across a fighting room, you hold the flame;  ?at=pass  foes between you and a friend.
+#                  Both with players=2 (the friend is a bot) or, in two tabs, in the address of both the host and the guest.
 #   ?at=end        or won: the last screen
 #   ?host=1 opens the game to friends at once   ?join=CODE   ?server=ws://...   ?lag=150 (ms, both ways)
 #   ?relics=return,orbit   ?fuel=30   ?hp=2   ?time=5 (a gust of the Bellows comes at 5.8)   ?god=1   ?bot=1 (plays by itself)
@@ -75,6 +77,9 @@ static func apply(world: World, p: Dictionary) -> void:
 
 
 static func _go(world: World, at: String) -> void:
+	if at in ["fallen", "pass"]:
+		_friends(world, at)
+		return
 	var rooms := world.dungeon.rooms
 	var target := rooms[1]
 	if at.is_valid_int():
@@ -128,3 +133,52 @@ static func _go(world: World, at: String) -> void:
 
 static func hero_to(world: World, p: Vector2) -> void:
 	world.heroes[0].pos = world.dungeon.slide(p, Vector2.ZERO, Hero.RADIUS)
+
+
+# A fight in the second room with a friend on its far side.
+static func _friends(world: World, at: String) -> void:
+	var room := world.dungeon.rooms[2]
+	for up in 2:
+		world.light_room(world.dungeon.rooms[up])
+	world.gifts.clear()
+	world.foes = world.foes.filter(func(foe: Foe) -> bool: return foe.room > 2)
+	var here := _spots(world, room)
+	world.heroes[0].pos = here[0]
+	world.flame.pos = here[0]
+	world.flame.fuel = 80.0
+	var way := here[0].direction_to(here[1])
+	for i in 4 if at == "pass" else 3:
+		var p := here[0].lerp(here[1], 0.45 + 0.13 * i) + way.orthogonal() * (26.0 if i % 2 == 0 else -26.0)
+		world.spawn("shade" if i == 3 else "husk", world.dungeon.slide(p, Vector2.ZERO, 14.0), room.id)
+	for hero in world.heroes.slice(1):
+		arrive(world, hero, at)
+
+
+# Puts a friend in place: on the host's screen a bot, on a guest's own screen the guest.
+static func arrive(world: World, hero: Hero, at: String) -> void:
+	if not at in ["fallen", "pass"] or hero.id == 0:
+		return
+	hero.pos = world.dungeon.slide(_spots(world, world.dungeon.rooms[2])[1] + Vector2(0, 34 * (hero.id - 1)), Vector2.ZERO, Hero.RADIUS)
+	hero.told = hero.pos
+	if at == "fallen":
+		hero.hp = 0
+		hero.down = true
+		hero.down_t = 2.0
+		hero.chill = 0.3
+
+
+# The two places furthest apart in a room that see each other and are still within a throw.
+static func _spots(world: World, room: Room) -> Array[Vector2]:
+	var best: Array[Vector2] = [room.brazier + Vector2(-60, 60), room.brazier + Vector2(60, 60)]
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 4
+	for i in 400:
+		var ends: Array[Vector2] = []
+		for j in 2:
+			var tile := Vector2i(dice.randi_range(room.rect.position.x + 1, room.rect.end.x - 2), dice.randi_range(room.rect.position.y + 1, room.rect.end.y - 2))
+			ends.append((Vector2(tile) + Vector2(0.5, 0.5)) * Dungeon.TILE)
+		var gap := ends[0].distance_to(ends[1])
+		if gap > best[0].distance_to(best[1]) and gap < 440.0 and absf(ends[0].y - ends[1].y) < 190.0 and not world.dungeon.is_solid(ends[0]) and not world.dungeon.is_solid(ends[1]) \
+				and world.dungeon.clear_line(ends[0], ends[1]) and ends[1].distance_to(room.brazier) > 90.0:
+			best = ends
+	return best

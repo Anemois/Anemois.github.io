@@ -17,7 +17,7 @@ func _init() -> void:
 
 
 func mind(world: World, dt: float) -> void:
-	var prey := world.nearest(pos)
+	var prey := Bond.prey(world, pos)
 	if lit:
 		if state != "stone":
 			go("stone")

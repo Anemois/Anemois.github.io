@@ -57,6 +57,11 @@ var combo_t := 0.0
 var edge_t := 0.0
 # quick from a kill in the dark
 var fleet_t := 0.0
+# a friend's throw was caught: quick swings hit like heavy ones
+var hot_t := 0.0
+# calls for the flame: how long the sign still shows, and until the next call
+var call_t := 0.0
+var call_rest := 0.0
 # the Last Oath still holds on this floor
 var oath := true
 # who struck last
@@ -65,6 +70,8 @@ var down := false
 var down_t := 0.0
 # how far the flame has come in standing this hero up, 0..1
 var rise := 0.0
+# how much of the ring around a fallen hero the dark has eaten, 0..1
+var chill := 0.0
 
 var held := 0
 var want_strike := 0.0
@@ -88,6 +95,8 @@ func glide(world: World, dt: float) -> void:
 	hurt_t = maxf(0.0, hurt_t - dt)
 	safe_t = maxf(0.0, safe_t - dt)
 	edge_t = maxf(0.0, edge_t - dt)
+	hot_t = maxf(0.0, hot_t - dt)
+	call_t = maxf(0.0, call_t - dt)
 	dash_t = maxf(0.0, dash_t - dt)
 	if down:
 		down_t += dt
@@ -112,12 +121,16 @@ func step(world: World, pad: Pad, dt: float) -> void:
 	hurt_t = maxf(0.0, hurt_t - dt)
 	dash_rest = maxf(0.0, dash_rest - dt)
 	edge_t = maxf(0.0, edge_t - dt)
+	hot_t = maxf(0.0, hot_t - dt)
+	call_t = maxf(0.0, call_t - dt)
+	call_rest = maxf(0.0, call_rest - dt)
 	combo_t = maxf(0.0, combo_t - dt)
 	fleet_t = maxf(0.0, fleet_t - dt)
 	push = push.move_toward(Vector2.ZERO, 1500.0 * dt)
 	if down:
 		down_t += dt
-		pos = world.dungeon.slide(pos, push * dt, RADIUS)
+		Bond.crawl(world, self, pad, dt)
+		pos = world.dungeon.slide(pos, (vel + push) * dt, RADIUS)
 		return
 	var flame := world.flame
 	var holding := flame.in_hand(self)
@@ -172,8 +185,11 @@ func _throw_or_take(world: World, pad: Pad, holding: bool) -> void:
 	var flame := world.flame
 	if holding or (flame.state == Flame.ORBIT and flame.holder == id):
 		want_throw = 0.0
-		_tell(world, "throw", pad.aim)
-		flame.throw(world, self, pad.aim)
+		var friend := Bond.target(world, self, pad.aim)
+		var lock := friend.id if friend != null else -1
+		var ripe := Bond.ripe(world, self)
+		_tell(world, "throw", pad.aim, lock, ripe)
+		flame.throw(world, self, pad.aim, lock, ripe)
 	elif flame.state == Flame.LYING:
 		if pos.distance_to(flame.pos) < GRAB:
 			want_throw = 0.0
@@ -185,12 +201,15 @@ func _throw_or_take(world: World, pad: Pad, holding: bool) -> void:
 			flame.recall(world, self)
 		elif want_throw >= BUFFER:
 			world.emit("far", flame.pos)
+	elif flame.state in [Flame.HELD, Flame.ORBIT]:
+		want_throw = 0.0
+		Bond.beckon(world, self)
 
 
 # Whatever this hero does to the flame, the host has to hear of it.
-func _tell(world: World, what: String, at := Vector2.ZERO) -> void:
+func _tell(world: World, what: String, at := Vector2.ZERO, lock := -1, ripe := false) -> void:
 	if world.mirror:
-		world.reports.append([what, pos, at])
+		world.reports.append([what, pos, at, lock, ripe])
 		world.flame.lead()
 
 
@@ -259,13 +278,21 @@ func spit(world: World, angle: float) -> void:
 
 func _strike(world: World, now: Array) -> void:
 	var damage: int = now[4]
+	var reach: float = now[2]
+	var shove: float = now[5]
+	var heavy := swing > 1
+	if hot_t > 0.0 and not heavy:
+		damage = HEAVY[4]
+		reach += 14.0
+		shove = 330.0
+		heavy = true
 	if edge_t > 0.0:
 		damage += 3
 	var hidden := relics.has(Relics.SHROUD) and not world.is_lit(pos)
 	var hits := 0
 	for foe in world.foes:
 		var way := foe.pos - pos
-		if way.length() > now[2] + foe.radius:
+		if way.length() > reach + foe.radius:
 			continue
 		if way.length() > foe.radius + 16.0 and absf(angle_difference(swing_dir, way.angle())) > now[3]:
 			continue
@@ -275,7 +302,7 @@ func _strike(world: World, now: Array) -> void:
 		if hidden and foe.lit:
 			wound *= 2
 			world.emit("shroud", foe.pos)
-		if foe.hurt(world, wound, way.normalized(), now[5], id, swing > 1):
+		if foe.hurt(world, wound, way.normalized(), shove, id, heavy):
 			hits += 1
 	var flame := world.flame
 	# only when it is really aimed at, and never out of a bowl it has to lie in
@@ -314,6 +341,8 @@ func hurt(world: World, damage: int, dir: Vector2, by: String) -> bool:
 		down = true
 		down_t = 0.0
 		rise = 0.0
+		chill = 0.0
+		hot_t = 0.0
 		if world.flame.holder == id and world.flame.state != Flame.LYING and world.flame.state != Flame.FLYING:
 			_tell(world, "drop")
 			world.flame.drop(world)
@@ -333,9 +362,26 @@ func stand(world: World) -> void:
 	_order(world, "stand")
 	down = false
 	rise = 0.0
+	chill = 0.0
 	hp = 2
 	safe_t = 1.6
 	world.emit("stand", pos, {"id": id})
+
+
+# Up at once, by a flame thrown to where they lay.
+func leap(world: World) -> void:
+	_order(world, "leap")
+	down = false
+	rise = 0.0
+	chill = 0.0
+	hp = mini(max_hp, 3)
+	safe_t = 1.8
+
+
+# The cold keeps one life for good.
+func freeze(world: World) -> void:
+	_order(world, "freeze")
+	max_hp = maxi(Bond.LEAST, max_hp - 1)
 
 
 func heal(world: World) -> void:
