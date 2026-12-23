@@ -5,7 +5,7 @@ import { analyseMatch, econOf, lanesOf, matchBadge, timing, LANE_BIG, REJUV_FOR,
 import { matchBoard } from "./board.js";
 import { distsByHero, isBrawl, matchScores, METRICS, verdict } from "./playerstats.js";
 import { decidedCard, mistakesCard, timeCard, killedCard, mapCard, econCards, lanesCard } from "./matchreport.js";
-import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, card, empty, stat, help } from "./ui.js";
+import { esc, pct, num, short, mmss, ago, when, href, img, rankImg, rankName, TEAMS, LANES, tabs, folder, card, empty, stat, help } from "./ui.js";
 
 
 // Each team's share of the match's souls as one split bar across the header, its ends cut, with a
@@ -255,7 +255,7 @@ export async function matchView(ctx, idText, q = {}) {
         deaths: () => deaths,
         board: () => boardTab(ctx, mi, players, dur, id, q, link),
     }[tab];
-    return head + nav + body();
+    return head + folder(nav, body());
 
 }
 

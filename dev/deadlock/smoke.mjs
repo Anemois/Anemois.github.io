@@ -252,6 +252,10 @@ try {
     expect(/\.srow \{[^}]*grid-template-columns:minmax\(88px, 150px\) repeat\(var\(--n\), minmax\(15px, 26px\)\)/.test(css), "hero page: the skill grid no longer shrinks to fit a side column");
     // a page's side column hangs as pinned notes on the wall, string behind them
     expect(/\.cw-page \.dl-cols > aside > \.dl-card::before \{/.test(css) && /\.cw-page \.dl-cols > aside::before \{/.test(css), "pages: side-column cards are no longer pinned notes");
+    // on the wall a tab row is a folder's tabs: closed tabs tuck behind the folder, the open one sits on it,
+    // and only transforms move them (browser.mjs's one-row check reads offsetTop)
+    const fold = css.slice(css.indexOf(".cw-page .dl-tabs.ptabs {"), css.indexOf(".cw-page .dl-folder {") + 400);
+    expect(/\.cw-page \.dl-folder \{[^}]*z-index:1;/.test(fold) && /\.cw-page \.dl-tabs\.ptabs a\.on \{[^}]*z-index:2;/.test(fold) && !/\.cw-page \.dl-tabs\.ptabs \{[^}]*z-index/.test(fold) && !/\.cw-page \.dl-tabs\.ptabs a[^{]*\{[^}]*(\btop:|margin-bottom)/.test(fold.split(".cw-page .dl-folder {")[0].replace(/::(before|after) \{[^}]*\}/g, "")), "pages: the folder tabs lost their stacking, or move by something other than a transform");
     // winning builds: real build ids that won more than they lost, best cautious rate first; no hand-written notes
     expect(/class="wb-id">3001</.test(hero) && /class="wb-id">3011</.test(hero) && !/class="wb-id">300[34]</.test(hero) && hero.indexOf(">3001<") < hero.indexOf(">3002<"),
         "hero page: winning builds missing, out of order, or a build that lost more than it won is listed");
@@ -303,6 +307,9 @@ try {
     for(const k of ["mistakes", "time", "deaths"])
         tabHtml[k] = (await page(`#/match/${matchId}?tab=${k}`)).html;
     expect(/<nav class="dl-tabs ptabs mtabs">/.test(overview) && /href="#\/match\/\d+\?tab=mistakes">Mistakes <small>\d+<\/small>/.test(overview) && /href="#\/match\/\d+\?tab=deaths">Deaths <small>\d+<\/small>/.test(overview) && /href="#\/match\/\d+\?tab=time">Time</.test(overview), "match: no tabs, or a tab without its count");
+    // the tab row and what it opens are one file folder: the nav, then the folder holding the open tab
+    for(const html of [overview, tabHtml.mistakes, tabHtml.deaths])
+        expect(/<\/nav><div class="dl-folder">/.test(html) && (html.match(/class="dl-folder"/g) || []).length === 1, "match: the open tab's cards are not in one folder under the tab row");
     expect(/class="on" aria-current="true">Overview/.test(overview) && /class="on" aria-current="true">Mistakes/.test(tabHtml.mistakes) && /class="on" aria-current="true">Deaths/.test(tabHtml.deaths), "match: the open tab is not marked");
     expect(/What decided it/.test(overview) && /Scoreboard/.test(overview) && !/Costliest mistakes|Time from 10:00|What killed them|Where heroes died/.test(overview), "match: the overview draws other tabs' cards");
     expect(/Costliest mistakes/.test(tabHtml.mistakes) && !/Scoreboard|What decided it/.test(tabHtml.mistakes), "match: the mistakes tab is wrong");
@@ -1145,6 +1152,7 @@ try {
         const html = (await page(`#/player/1049966963${tab === "overview" ? "" : "?tab=" + tab}`)).html;
         for(const [re, what] of checks)
             expect(re.test(html), `player ${tab}: no ${what}`);
+        expect(/<nav class="dl-tabs ptabs">[\s\S]*?<\/nav><div class="dl-folder">/.test(html), `player ${tab}: the tab's cards are not in the folder under the tab row`);
 
     }
     const one = (await page("#/player/1049966963?hero=1&result=win&range=20")).html;

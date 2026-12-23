@@ -12463,6 +12463,127 @@ svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dash
 }
 
 
+/* a page with tabs on desktop (match, player): the tab row is a file folder's tabs, the closed ones
+   tucked a little lower behind, the open one joined to the folder that holds its cards. Only
+   transforms move the tabs, so every tab keeps the same offsetTop (the one-row check). */
+@media (min-width:861px) {
+
+    /* no z-index here: the closed tabs tuck behind the folder (z-index 1), the open one sits on it (2) */
+    .cw-page .dl-tabs.ptabs {
+
+        position:relative;
+        flex-wrap:nowrap;
+        gap:3px;
+        margin:10px 0 0;
+        padding:0 14px;
+        border-bottom:none;
+
+    }
+
+
+    .cw-page .dl-tabs.ptabs a {
+
+        position:relative;
+        padding:9px 16px 8px;
+        background:linear-gradient(180deg, #18191d, #121316);
+        border:1px solid #2f3238;
+        border-bottom:none;
+        border-radius:7px 7px 0 0;
+        transform:translateY(3px);
+        transition:transform 0.15s, color 0.15s;
+
+    }
+
+
+    .cw-page .dl-tabs.ptabs a:hover,
+    .cw-page .dl-tabs.ptabs a:focus-visible {
+
+        transform:translateY(0);
+
+    }
+
+
+    .cw-page .dl-tabs.ptabs a.on {
+
+        z-index:2;
+        background:#1d1e23;
+        border-color:#3a3d45;
+        transform:translateY(1px);
+
+    }
+
+
+    /* the open tab's stamp-red edge, and a strip that hides the folder's top line under it */
+    .cw-page .dl-tabs.ptabs a.on::before {
+
+        content:"";
+        position:absolute;
+        left:9px;
+        right:9px;
+        top:-1px;
+        height:3px;
+        background:var(--stamp);
+
+    }
+
+
+    .cw-page .dl-tabs.ptabs a.on::after {
+
+        content:"";
+        position:absolute;
+        left:0;
+        right:0;
+        bottom:-2px;
+        height:3px;
+        background:#1d1e23;
+
+    }
+
+
+    .cw-page .dl-folder {
+
+        position:relative;
+        z-index:1;
+        padding:20px 16px 4px;
+        background:linear-gradient(180deg, #1d1e23, #141518 280px);
+        border:1px solid #3a3d45;
+        box-shadow:6px 8px 0 rgba(0, 0, 0, 0.5), 0 14px 30px rgba(0, 0, 0, 0.4);
+
+    }
+
+}
+
+
+@media (min-width:861px) and (max-width:1100px) {
+
+    .cw-page .dl-tabs.ptabs {
+
+        padding:0 6px;
+
+    }
+
+
+    .cw-page .dl-tabs.ptabs a {
+
+        padding:9px 9px 8px;
+
+    }
+
+}
+
+
+/* the side notes still hang past the sheet's edge when the folder holds them */
+@media (min-width:1300px) {
+
+    .cw-page .dl-folder .dl-cols > aside {
+
+        margin-right:-58px;
+
+    }
+
+}
+
+
 /* the side menu on desktop: the wall's index, every tab a tack on one red string, the open one a
    stamp-red pin like the sheets' */
 @media (min-width:861px) {
