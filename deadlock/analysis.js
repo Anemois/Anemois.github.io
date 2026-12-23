@@ -724,7 +724,8 @@ const WALK_FROM = 90, WALK_TO = 180;
 function lateOf(players, fights, at, lead = []) {
 
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) / UNITS_PER_M;
-    const out = new Map();
+    const out = new Map(), chances = new Map();
+    out.chances = chances;
     for(const f of fights) {
 
         if(f.start <= LANE_END || f.list.length < 2 || !f.spots?.length)
@@ -739,9 +740,15 @@ function lateOf(players, fights, at, lead = []) {
                 continue;
             const from = at(p.player_slot, f.start);
             const start = from ? dist(from, first.at) : null;
+            const far = f.near(p);
+            // every fight the team opened while the hero was free counts as a chance, wherever they stood
+            const c = chances.get(p.player_slot) || { n: 0, absent: 0 };
+            c.n++;
+            if(far == null || far > FIGHT_NEAR)
+                c.absent++;
+            chances.set(p.player_slot, c);
             if(start == null || start <= WALK_FROM || start > WALK_TO)
                 continue;
-            const far = f.near(p);
             const list = out.get(p.player_slot) || [];
             list.push({ t: f.start, start, came: far != null && far <= FIGHT_NEAR, won: f.winner === team, behind: behindAt(lead, f.start, team) || 0 });
             out.set(p.player_slot, list);
@@ -1340,6 +1347,9 @@ export function analyseMatch(mi, { itemCost = () => null, itemTime = () => null,
         P.falls = falls.has(P.slot) ? { key: "falls", list: falls.get(P.slot) } : null;
         // fights the team opened while this hero was a short walk off, for the study script (not shown)
         P.late = lateTo.has(P.slot) ? { key: "late", list: lateTo.get(P.slot) } : null;
+        // the same as a share of the fights the team opened while this hero was free (study only)
+        const ch = lateTo.chances?.get(P.slot);
+        P.lateRate = ch ? { n: ch.n, absent: ch.absent, late: (lateTo.get(P.slot) || []).filter((x) => !x.came).length } : null;
         P.killed = killedOf(players.find((p) => p.player_slot === P.slot), players, lethal);
         P.held = heldOf(players.find((p) => p.player_slot === P.slot), players, cc);
 

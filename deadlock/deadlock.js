@@ -85,6 +85,23 @@ if($("view"))
     boot();
 
 
+// A tab row that scrolls sideways (narrow screens) starts with its open tab in view, so a tab past the
+// edge (the hero page's Eternus) is not hidden when it is the one open.
+export function showOpenTabs(root) {
+
+    for(const nav of root.querySelectorAll("nav.dl-tabs.ptabs")) {
+
+        const on = nav.querySelector("a.on");
+        if(!on || nav.scrollWidth <= nav.clientWidth)
+            continue;
+        const a = on.getBoundingClientRect(), n = nav.getBoundingClientRect();
+        nav.scrollLeft += a.left - n.left - (n.width - a.width) / 2;
+
+    }
+
+}
+
+
 function boot() {
 
     const params = new URLSearchParams(location.search);
@@ -128,6 +145,7 @@ function boot() {
         $("view").classList.toggle("on-wall", !!$("view").querySelector(".cw-page"));
         mountBoards($("view"));
         mountCaseWall($("view"));
+        showOpenTabs($("view"));
         $("view").classList.remove("loading");
         for(const a of document.querySelectorAll(".dl-side a[data-nav]"))
             a.classList.toggle("on", a.dataset.nav === r.nav);

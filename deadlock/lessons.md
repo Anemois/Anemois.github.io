@@ -58,7 +58,8 @@ history.md and one short rule here.
 - A page's side column hangs as pinned notes on desktop (`.cw-page .dl-cols > aside`, tack and string
   in CSS): put side cards in that `<aside>`, and don't style them per page.
 - A page's tab row and what it opens go through `folder()` (ui.js): a file folder on the wall. Its tabs
-  move only by transform (the one-row check reads offsetTop); test tab rows at 870 px too (`WIDTHS=`).
+  move only by transform (the one-row check reads offsetTop); test tab rows at 560 and 870 px too (`WIDTHS=`).
+  Below 861 px the row scrolls sideways and starts at the open tab (`showOpenTabs` in deadlock.js).
 - Live evidence on the case wall goes through `late()`: the wall never waits
   for a fetch, and a failed fetch keeps the sheet's plain note.
 - Each case-wall sheet gets the class `cw-<id>`: keep sheet ids apart from
@@ -123,6 +124,7 @@ player and the player's own team. Tag each mistake Sure, Likely or Possible.
 - farm time late in the game (never shipped)
 - being away from a falling structure, or not trading for it (only measures being behind)
 - being late to a fight the own team opened (winners open more fights, so it marks them more)
+- being late to or absent from the team's opened fights as a share of chances (winners still do it as much or more)
 
 Lane counts only lanes lost with no lane death, and unspent souls only deaths
 from 20:00 (tagged Possible: it fails "+fights" on set C).

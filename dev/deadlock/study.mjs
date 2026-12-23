@@ -196,6 +196,13 @@ const SUBCASES = {
         "held-under-3k": (d) => d.souls < 3000,
     },
 };
+// a rate needs a few chances to mean anything; each line is a rule of its own, marked when the share is met
+const lateRates = (r) => !r || r.n < 3 ? [] : [
+    ...(r.late / r.n >= 1 / 3 ? [{key: "late-rate:third", sure: "unmarked"}] : []),
+    ...(r.late / r.n >= 1 / 2 ? [{key: "late-rate:half", sure: "unmarked"}] : []),
+    ...(r.absent / r.n >= 1 / 2 ? [{key: "absent-rate:half", sure: "unmarked"}] : []),
+    ...(r.absent / r.n >= 2 / 3 ? [{key: "absent-rate:two-thirds", sure: "unmarked"}] : []),
+];
 const keysOf = (m) => {
 
     const subs = split && SUBCASES[m.key];
@@ -305,7 +312,9 @@ for(const entry of entries) {
             ...(P.awayFrom ? [{...P.awayFrom, key: "away", sure: "unmarked"}] : []),
             ...(P.objLow ? [{...P.objLow, sure: "unmarked"}] : []),
             ...(P.falls ? [{...P.falls, sure: "unmarked"}] : []),
-            ...(P.late ? [{...P.late, sure: "unmarked"}] : [])];
+            ...(P.late ? [{...P.late, sure: "unmarked"}] : []),
+            // the late rule as a rate (roadmap 1): late, or absent, in a share of the team's opened fights
+            ...lateRates(P.lateRate)];
         for(const [key, m] of new Map(all.flatMap((m) => keysOf(m).map((k) => [k, m]))).entries()) {
 
             const r = rule(key);

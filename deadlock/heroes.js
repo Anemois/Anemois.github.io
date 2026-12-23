@@ -1,7 +1,7 @@
 // The hero tier list (#/heroes) and one hero's page (#/hero/<name>).
 import { RANK_GROUPS } from "./core.js";
 import { changesFor, changesCard } from "./patches.js";
-import { esc, pct, num, short, mmss, signed, href, img, itemImg, tierOf, tierBadge, tone, bar, help, tagHtml, tabs, sortTable, card, empty, stat, spark, day, rankName, rankImg } from "./ui.js";
+import { esc, pct, num, short, mmss, signed, href, img, itemImg, tierOf, tierBadge, tone, bar, help, tagHtml, tabs, sortTable, card, empty, stat, spark, day, rankName, rankImg, folder } from "./ui.js";
 
 
 const RANK_TABS = RANK_GROUPS.map((g) => ({ k: g.key, label: g.key === "all" ? "All ranks" : g.label }));
@@ -141,8 +141,10 @@ export async function heroView(ctx, slug, q) {
         (h.abilities?.length ? `<div class="abil">${h.abilities.map((a, i) => `<span title="${esc(L.AB(a).name)}">${img(L.AB(a).icon, "")}<b>${i + 1}</b><small>${esc(L.AB(a).name)}</small></span>`).join("")}</div>` : "") +
         `</div></header>`;
 
+    // the rank tabs are the folder's tabs (ui.js folder), as on the match and player pages: every card under
+    // them is read at that rank
+    const nav = tabs(RANK_TABS, rank, (k) => href("hero/" + h.slug, { rank: k === "all" ? null : k }), "ptabs htabs");
     const strip =
-        `<div class="dl-bar">${tabs(RANK_TABS, rank, (k) => href("hero/" + h.slug, { rank: k === "all" ? null : k }))}</div>` +
         `<div class="dl-strip">` +
         (me
             ? stat(`<span class="${tone(me.win_rate)}">${pct(me.win_rate)}</span>`, "Win rate", `#${me.place} / ${rows.length} ${arrow(me.trend)}`) +
@@ -162,7 +164,7 @@ export async function heroView(ctx, slug, q) {
     // the skill order sits beside the builds, so the two columns end near each other
     const left = buildsCard(ctx, id, builds) + buildCard(ctx, id) + itemsCard(ctx, id, me);
     const right = skillCard(ctx, id, skills) + matchupCard(ctx, id) + rankCard(ctx, id) + lengthCard(ctx, id) + trendCard(ctx, id) + changesCard(changes) + prosCard(ctx, id);
-    return header + strip + `<div class="dl-cols"><div class="main">${left}</div><aside>${right}</aside></div>`;
+    return header + folder(nav, strip + `<div class="dl-cols"><div class="main">${left}</div><aside>${right}</aside></div>`);
 
 }
 

@@ -244,6 +244,13 @@ try {
     // the items table keeps every row in the page, the first twelve shown, a button for the rest with the right count
     const itemRows = (hero.match(/Items on Test Hero 3[\s\S]*?<\/section>/)?.[0].match(/<tr data-href/g) || []).length;
     expect(itemRows <= 12 || new RegExp(`class="dl-card clip12"[\\s\\S]*?data-more="All ${itemRows} items"`).test(hero), `hero page: ${itemRows} items but no button to show past the first twelve`);
+    // the rank tabs are a file folder's tabs, as on the match and player pages: the strip and both columns
+    // sit in the one folder under them, read at the open rank
+    expect(/<nav class="dl-tabs ptabs htabs">[\s\S]*?All ranks[\s\S]*?<\/nav><div class="dl-folder"><div class="dl-strip">/.test(hero) && (hero.match(/class="dl-folder"/g) || []).length === 1 && /class="dl-folder">[\s\S]*class="dl-cols"/.test(hero), "hero page: the rank tabs are not a folder holding the page's cards");
+    // below the folder a long tab row scrolls sideways (five rank names wrapped at 560 px), and starts at
+    // the open tab
+    const tabCss = fs.readFileSync(path.join(site, "deadlock/deadlock.css"), "utf8");
+    expect(/@media \(max-width:860px\) \{\s*\.dl-tabs\.ptabs \{[^}]*flex-wrap:nowrap;[^}]*overflow-x:auto;/.test(tabCss) && /showOpenTabs\(\$\("view"\)\)/.test(fs.readFileSync(path.join(site, "deadlock/deadlock.js"), "utf8")), "pages: a long tab row wraps below 861 px, or does not start at its open tab");
     // the skill order hangs in the side column next to the builds, and its grid shrinks to fit there
     // (12 points in a 340 px column) instead of scrolling
     const side = hero.match(/<aside>([\s\S]*)<\/aside>/)?.[1] || "";

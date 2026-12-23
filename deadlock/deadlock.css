@@ -3627,7 +3627,9 @@ img.art {
 }
 
 
-@media (max-width:520px) {
+/* below the folder (861 px) a row too long for the sheet scrolls sideways instead of wrapping: the hero
+   page's five rank names and the player page's seven tabs pass 560 px */
+@media (max-width:860px) {
 
     .dl-tabs.ptabs {
 
@@ -3641,6 +3643,16 @@ img.art {
     .dl-tabs.ptabs a {
 
         flex:none;
+
+    }
+
+}
+
+
+@media (max-width:520px) {
+
+    .dl-tabs.ptabs a {
+
         font-size:13px;
         padding:9px 7px;
 

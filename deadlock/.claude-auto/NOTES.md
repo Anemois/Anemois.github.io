@@ -72,8 +72,9 @@ of the hour on the top open item of the roadmap, then small fixes.
    Dec 23 01:46 UTC: (f) done. On desktop the match and player tab rows are
    a file folder's tabs (closed ones tucked behind, the open one joined to
    the folder holding its cards; `folder()` in ui.js, CSS after the side
-   notes). The case wall's main pieces are all in; next ideas only if they
-   read better on a real look (e.g. the hero page's sections as a folder).
+   notes). Dec 23 02:47 UTC: the hero page's rank tabs are a folder too,
+   holding the strip and both columns. The case wall's main pieces are all
+   in; next ideas only if they read better on a real look.
 1. **Make the match review the headline.** Most mistake rules were retired as
    "just measures the losing team" (lessons.md). What's left is thin. Build
    the next generation from position data: rotations and objective presence
@@ -86,10 +87,15 @@ of the hour on the top open item of the roadmap, then small fixes.
    "took nothing back" signal is just being behind, so nothing ships (last
    section of match-data.md). Dec 23 00:46 UTC: late to a fight the own team
    opened (`lateOf`, study only) marks winners more on all three sets (odds
-   0.58 to 0.62; winners open more fights); dropped. Three position rules
-   have now failed. A fair next try is a rate per chance (late in what share
-   of the fights the team opened), or a different kind of evidence: item
-   timings against the hero's pros (`orderTimes`).
+   0.58 to 0.62; winners open more fights); dropped. Dec 23 02:47 UTC: the
+   same as a rate per chance (late or absent in a share of the team's opened
+   fights) still marks winners as much or more on all three sets; dropped.
+   Four presence rules have failed: stop trying them. Item timings were
+   already judged (Dec 22, match-data.md "Same-order buy times"): a slow
+   first big item is only a weak sign, kept as a display. Re-think before
+   the next try: the next rule needs a new kind of evidence (what the hero
+   did instead and whether it paid off), or the review leans on what it
+   already says well (turning point, fights, the board).
 2. **Join the review to the board.** Done (Dec 23 00:46 UTC: a fight lost
    short marks the short side's heroes that were there, `f.who`). Earlier (Dec 22 15:50 UTC): every
    time in "What decided it" and in the mistakes' facts links to the Board tab
@@ -147,6 +153,16 @@ with typical-player metrics when that endpoint stops giving 504; Away
 Each entry: what the big piece was, what small fixes, what blocked, next.
 Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
 
+- **Dec 23 02:47 UTC.** Big piece: roadmap 1's rate per chance (`lateOf`
+  counts chances, P.lateRate, four share rules in study.mjs), judged on all
+  three sets: winners are late or absent as often or more, dropped
+  (match-data.md, last section; lessons.md). Then roadmap 0: the hero page's
+  rank tabs are a file folder holding the strip and both columns. Small:
+  `.ptabs` rows wrapped at 560 px (hero, and the player page's tabs before
+  this run); below 861 px they now scroll sideways and start at the open tab
+  (`showOpenTabs`). smoke checks each. Next: roadmap 1 needs a re-think, not
+  another presence rule; or roadmap 3 if transcripts arrive.
+
 - **Dec 23 01:46 UTC.** Big piece: roadmap 0 (f). The match and player
   pages' tab rows are file-folder tabs on desktop, the open one joined to a
   folder holding its cards (tabs move only by transform, so browser.mjs's
@@ -190,16 +206,3 @@ Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
   wide tables keep their first column, and its table-row check now skips
   tables turned into cards. Next: roadmap 4's 1440 half and the phone home
   column, or roadmap 0 (e).
-
-- **Dec 22 21:46 UTC.** Big piece: roadmap 0, a pro's file on the wall.
-  Each of the six pros on the Pro meta sheet keeps a file (`proFile` in
-  home.js, template per row); `openFile` takes any link in `.cw-filed` too
-  and hangs the file beside its sheet when there is no room above
-  (`cw-side`, tack on its side). Numbers checked on the Dec 22 study
-  snapshot (median 38 games; last-seen result matches the souls lead).
-  Small: the opening view top-aligns when the wall is taller than the
-  view, so no top sheet is cut at 1440; the wall's tier list puts two
-  heroes a row in the phone column. smoke checks the pro files;
-  browser.mjs opens one and checks the opening view. A whole-site
-  screenshot pass at 1440 (home, match) found nothing else broken. Next:
-  roadmap 4 properly (390 px too), or roadmap 0 (e).

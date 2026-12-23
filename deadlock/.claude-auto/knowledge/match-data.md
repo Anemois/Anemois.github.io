@@ -674,3 +674,24 @@ Read: winners open more fights, so they have more chances to have someone a walk
 more on every set. Only the behind case leans to losers, and it fails "+fights" on all three sets and is
 the scoreboard again (rule 5). Nothing ships. `lateOf` stays for the study script. A fair next try would
 need a rate per chance (late in what share of the fights the team opened), not a flag per player.
+
+## Late or absent as a share of the team's opened fights: still not a mistake (2026-12-23, run at 02:47 UTC; judged in analysis.js)
+
+The rate per chance the last section asked for. `lateOf` now also counts, per hero, every fight the team
+opened while that hero was free (up, not leaving, not in the deaths): `n` chances, `absent` of them with
+the hero never within FIGHT_NEAR, `late` of them 90 to 180 m off and never there (P.lateRate, study only).
+`study.mjs` marks a hero with 3+ chances when a share is met. Odds vs deaths (+fights) per set 22 / 22b / 22c:
+
+| rule | marked, winners / losers (22) | vs deaths | +fights |
+| --- | --- | --- | --- |
+| late in a third or more | 8% / 8% | 1.06 / 0.72 / 0.57 | 0.70 / 0.50 / 0.50 |
+| late in half or more | 1% / 2% (22 players) | 2.01 / 0.98 / 0.59 | 0.98 / 0.38 / 0.47 |
+| absent from half or more | 28% / 21% | 0.76 / 0.57 / 0.79 | 0.72 / 0.58 / 0.67 |
+| absent from two thirds or more | 19% / 16% | 0.93 / 0.94 / 0.83 | 0.70 / 0.79 / 0.66 |
+
+Read: as a rate it still marks winners as much or more on every set (the one 2.01 is 22 players on one
+set). Being away from a fight your own team started is how winning teams play (someone keeps a lane or
+the jungle while four take the fight), not a loser's habit. Four position rules have now failed the same
+way: presence at fights and objectives, read from paths, does not tell the losing player apart. Don't
+try another presence rule without a new kind of evidence (what the hero was doing instead, and whether
+it paid off).
