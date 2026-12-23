@@ -98,8 +98,8 @@ try {
     for(const k of ["e6", "dlns", "pro"]){
 
         const c = snap.pro.cohorts[k];
-        if(!c.matches || !c.heroes.length || !Object.keys(c.builds).length)
-            fail(`pro cohort ${k} is empty`);
+        if(!c.matches || !c.heroes.length || (k === "pro" ? !Object.keys(c.builds || {}).length : c.builds))
+            fail(`pro cohort ${k} is empty, or keeps build paths no page reads (only "pro" has them)`);
 
     }
     if(Object.keys(snap.assets.items).some((id) => Number(id) >= 1900))
