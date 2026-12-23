@@ -57,6 +57,8 @@ history.md and one short rule here.
   plain HTML; don't wrap them again or add a second way back.
 - A page's side column hangs as pinned notes on desktop (`.cw-page .dl-cols > aside`, tack and string
   in CSS): put side cards in that `<aside>`, and don't style them per page.
+- A page's tab row and what it opens go through `folder()` (ui.js): a file folder on the wall. Its tabs
+  move only by transform (the one-row check reads offsetTop); test tab rows at 870 px too (`WIDTHS=`).
 - Live evidence on the case wall goes through `late()`: the wall never waits
   for a fetch, and a failed fetch keeps the sheet's plain note.
 - Each case-wall sheet gets the class `cw-<id>`: keep sheet ids apart from

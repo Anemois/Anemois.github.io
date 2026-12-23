@@ -244,3 +244,14 @@ the live site fetched `./data/snapshot.json` (a 404) after it in sequence, rates
 DLNS cohorts carried build paths no page reads (about 40% of the file). Fixed all four; 1.68 MB / 265 KB gzipped to
 0.92 MB / 175 KB, home first load 3.2 s to 2.5 s on slow 3G and 0.91 s to 0.70 s on 4G.
 
+
+## Tabs as a file folder, and the tab row at 870 px (Dec 23, 01:46 UTC run)
+
+Roadmap 0 (f), from Anemois's case-wall idea (Dec 23 00:37 Taipei). The match and player pages' tab rows are now a
+file folder's tabs on desktop: `folder(nav, inner)` in ui.js wraps what a tab opens, the closed tabs tuck behind the
+folder (folder z-index 1, open tab 2, the nav itself none) and the open tab's strip hides the folder's top line.
+The tabs are moved only with transforms, because browser.mjs's one-row check compares each tab's offsetTop and a
+`top:` or a taller open tab would read as a wrap. Testing at 870 px (browser.mjs now takes `WIDTHS=`) found the
+player page's seven tabs wrapped onto a second line there before this change, and overflowed by 70 px once the
+folder row stopped wrapping; from 861 to 1000 px the tabs use 12 px type. Also measured: packing the snapshot's
+counters as arrays saves only 3 KB gzipped (keys compress well), so `general` stays as it is.

@@ -9,6 +9,7 @@
 //   node dev/deadlock/browser.mjs                 every page at 390, 768, 1024 and 1440 px
 //   node dev/deadlock/browser.mjs match player    only pages whose name contains one of these
 //   SHOTS=/some/dir node dev/deadlock/browser.mjs  where the pictures go (default /tmp/deadlock-shots)
+//   WIDTHS=870,940 node dev/deadlock/browser.mjs  other widths (default 390, 768, 1024 and 1440)
 //
 // Needs Playwright with Chromium (`npm i -D playwright` then `npx playwright install chromium`),
 // or playwright-core plus @sparticuz/chromium in the folder named by PLAYWRIGHT_DIR.
@@ -24,7 +25,7 @@ import {fileURLToPath} from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
 const shots = process.env.SHOTS || path.join(os.tmpdir(), "deadlock-shots");
-const WIDTHS = [390, 768, 1024, 1440];
+const WIDTHS = process.env.WIDTHS ? process.env.WIDTHS.split(",").map(Number) : [390, 768, 1024, 1440];
 const PLAYER = "1049966963";
 let failed = 0;
 const fail = (msg) => {

@@ -12572,6 +12572,28 @@ svg.cw-map .boss { fill:none; stroke:var(--stamp); stroke-width:2.5; stroke-dash
 }
 
 
+/* the narrowest desktop sheet (side menu still open): seven tabs only fit one row in smaller type */
+@media (min-width:861px) and (max-width:1000px) {
+
+    .cw-page .dl-tabs.ptabs {
+
+        gap:2px;
+        padding:0 2px;
+
+    }
+
+
+    .cw-page .dl-tabs.ptabs a {
+
+        font-size:12px;
+        letter-spacing:0.02em;
+        padding:8px 6px 7px;
+
+    }
+
+}
+
+
 /* the side notes still hang past the sheet's edge when the folder holds them */
 @media (min-width:1300px) {
 

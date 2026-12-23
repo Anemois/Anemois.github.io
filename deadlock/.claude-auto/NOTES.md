@@ -68,10 +68,12 @@ of the hour on the top open item of the roadmap, then small fixes.
    the opening view keeps the top sheets whole. Dec 23 00:46 UTC: (e) in
    its light form: on desktop every page's side column (hero, pro, player)
    is a column of notes pinned beside the sheet, a tack each, one red string
-   behind, a slight tilt, hanging past the sheet's edge from 1300 px. Next:
-   (f) the same idea where a page has tabs (match, player): the tab row as
-   tabbed file folders, or the open tab's cards pinned like the side notes;
-   try it on the match page first and keep it only if it reads better.
+   behind, a slight tilt, hanging past the sheet's edge from 1300 px.
+   Dec 23 01:46 UTC: (f) done. On desktop the match and player tab rows are
+   a file folder's tabs (closed ones tucked behind, the open one joined to
+   the folder holding its cards; `folder()` in ui.js, CSS after the side
+   notes). The case wall's main pieces are all in; next ideas only if they
+   read better on a real look (e.g. the hero page's sections as a folder).
 1. **Make the match review the headline.** Most mistake rules were retired as
    "just measures the losing team" (lessons.md). What's left is thin. Build
    the next generation from position data: rotations and objective presence
@@ -113,8 +115,10 @@ of the hour on the top open item of the roadmap, then small fixes.
    index.html, modules preloaded, numbers to 5 decimals, e6 / DLNS build paths
    dropped (real snapshot 265 to 175 KB gzipped; slow 3G 3.2 to 2.5 s). The
    hero page's columns now end near each other (skill order moved beside the
-   builds, Dec 23; its grid shrinks to fit instead of scrolling). Left: the rest of the snapshot is `general` (405 KB raw, counters,
-   item times, hero items) and the pro build paths (350 KB). Look at a real
+   builds, Dec 23; its grid shrinks to fit instead of scrolling). The
+   snapshot's `general` part was checked Dec 23: every field is read by a
+   page, and packing counters as arrays saves only 3 KB gzipped, so it is
+   not worth a change. Look at a real
    phone home once the new snapshot is live (fake data has 30 long names).
 5. **Noir leftovers: done** (Dec 22 17:05 UTC check). The `rotate(45deg)`
    left in `deadlock.css` are data markers (mistake gauge, timeline and build
@@ -142,6 +146,16 @@ with typical-player metrics when that endpoint stops giving 504; Away
 
 Each entry: what the big piece was, what small fixes, what blocked, next.
 Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
+
+- **Dec 23 01:46 UTC.** Big piece: roadmap 0 (f). The match and player
+  pages' tab rows are file-folder tabs on desktop, the open one joined to a
+  folder holding its cards (tabs move only by transform, so browser.mjs's
+  one-row check still holds). Small: roadmap 4's `general` measured (not
+  worth packing); the player page's seven tabs overflowed at 870 px (older
+  bug, they wrapped before), smaller type from 861 to 1000 px;
+  browser.mjs takes `WIDTHS=`. smoke checks each. Next: roadmap 1 with a
+  different kind of evidence (item timings against the hero's pros,
+  `orderTimes`), since the case wall's main pieces are in.
 
 - **Dec 23 00:46 UTC.** Big piece: roadmap 0 (e). Every page's side column
   on desktop hangs as pinned notes beside the sheet (CSS only, in the
@@ -189,13 +203,3 @@ Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
   browser.mjs opens one and checks the opening view. A whole-site
   screenshot pass at 1440 (home, match) found nothing else broken. Next:
   roadmap 4 properly (390 px too), or roadmap 0 (e).
-
-- **Dec 22 20:46 UTC.** Big piece: roadmap 1, the trade rule. Each own
-  structure falling after 10:00 is recorded per living hero (away from its
-  spot or not, whether the team took an enemy structure within 60 s, whether
-  the hero was at it), judged with `study.mjs --split` on all three sets.
-  Not behind, none of it beats the death count (0.58 to 1.09), so nothing
-  ships; lessons.md retires it, numbers in knowledge/match-data.md. smoke
-  checks the away / at-trade / defended reading on a placed match. Next:
-  roadmap 0 (e) or the pro file on the wall, or roadmap 4; roadmap 1 only
-  with a new idea about a moment the player chose.

@@ -256,6 +256,8 @@ try {
     // and only transforms move them (browser.mjs's one-row check reads offsetTop)
     const fold = css.slice(css.indexOf(".cw-page .dl-tabs.ptabs {"), css.indexOf(".cw-page .dl-folder {") + 400);
     expect(/\.cw-page \.dl-folder \{[^}]*z-index:1;/.test(fold) && /\.cw-page \.dl-tabs\.ptabs a\.on \{[^}]*z-index:2;/.test(fold) && !/\.cw-page \.dl-tabs\.ptabs \{[^}]*z-index/.test(fold) && !/\.cw-page \.dl-tabs\.ptabs a[^{]*\{[^}]*(\btop:|margin-bottom)/.test(fold.split(".cw-page .dl-folder {")[0].replace(/::(before|after) \{[^}]*\}/g, "")), "pages: the folder tabs lost their stacking, or move by something other than a transform");
+    // the player page's seven tabs on the narrowest desktop sheet (870 px) used to wrap, then overflow
+    expect(/@media \(min-width:861px\) and \(max-width:1000px\) \{\s*\.cw-page \.dl-tabs\.ptabs \{[\s\S]{0,200}\.cw-page \.dl-tabs\.ptabs a \{[^}]*font-size:12px/.test(css), "pages: the tab row lost its smaller type between 861 and 1000 px");
     // winning builds: real build ids that won more than they lost, best cautious rate first; no hand-written notes
     expect(/class="wb-id">3001</.test(hero) && /class="wb-id">3011</.test(hero) && !/class="wb-id">300[34]</.test(hero) && hero.indexOf(">3001<") < hero.indexOf(">3002<"),
         "hero page: winning builds missing, out of order, or a build that lost more than it won is listed");
