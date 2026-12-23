@@ -1,5 +1,8 @@
 extends Control
 ## The wind now and the next one: an arrow each (longer when stronger) with its name.
+## Under them the course of the ship that was taken, for as long as it blows.
+
+const ShipsPanel := preload("res://ui/ships_panel.gd")
 
 var battle: Battle
 var _turn := Vector2.ZERO
@@ -27,7 +30,7 @@ func _process(delta: float) -> void:
 
 ## Before a wave moves are for the wind that is coming now, in a fight for the next one.
 func _side() -> int:
-	return 0 if battle.phase == Battle.Phase.BREAK else 1
+	return 0 if battle.phase == Battle.Phase.BREAK else battle.moves_for()
 
 
 ## "3 of 7 miss it"
@@ -44,8 +47,25 @@ func _draw() -> void:
 	_one(0.0, "now", Wind.title(battle.wind_of(battle.wave)), _turn, Look.CREAM, Look.ACCENT)
 	_one(254.0, "next", Wind.title(battle.wind_of(battle.wave + 1)), battle.wind_of(battle.wave + 1), Look.SOFT, Look.NEXT)
 	draw_line(Vector2(252, 12), Vector2(252, 46), Color(1, 1, 1, 0.14), 1.0)
+	_course()
 	if turning:
 		draw_arc(Vector2(32, 29), 21, 0, TAU, 40, Color(Look.ACCENT, 0.8), 1.5, true)
+
+
+## Its name and the winds that are still to come, this wave's first.
+func _course() -> void:
+	var from := maxi(battle.wave, int(battle.course.get("first", 0)))
+	var count := int(battle.course.get("last", 0)) - from + 1
+	if count <= 0:
+		return
+	var font := get_theme_default_font()
+	var text: String = Courses.LIST[battle.course.course].name
+	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 24.0
+	var box := Rect2((size.x - wide - count * 30.0 - 6.0) / 2.0, 63, wide + count * 30.0 + 6.0, 32)
+	draw_style_box(Style.box(Color(Look.PANEL, 0.7), 12), box)
+	draw_string(font, box.position + Vector2(14, 21), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Look.SOFT)
+	for i in count:
+		ShipsPanel.arrow(self, box.position + Vector2(wide + 12 + i * 30, 16), battle.wind_of(from + i), from + i == battle.wave)
 
 
 func _one(x: float, head: String, text: String, wind: Vector2, ink: Color, color: Color) -> void:

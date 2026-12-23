@@ -24,6 +24,8 @@ var flow := PackedFloat32Array()
 ## The trip up to each point, counted in pixels of calm air: what a balloon covers by its own pace.
 var clock := PackedFloat32Array()
 var length := 0.0
+## The pennant Headwind: where the route runs against the wind it takes balloons much longer.
+var headwind := false
 
 
 func _init(wind := Vector2.ZERO) -> void:
@@ -62,6 +64,9 @@ func build(wind: Vector2) -> void:
 	sum = 0.0
 	for i in count:
 		flow[i] *= even
+		if headwind:
+			var along := (points[mini(i + 1, count - 1)] - points[maxi(i - 1, 0)]).normalized()
+			flow[i] *= lerpf(1.0, Pennants.HEADWIND, clampf(-wind.dot(along) / 0.35, 0.0, 1.0))
 		clock[i] = sum
 		sum += GAP / flow[i]
 

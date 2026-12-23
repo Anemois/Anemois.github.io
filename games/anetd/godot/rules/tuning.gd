@@ -10,6 +10,9 @@ const START_GOLD := 110
 ## The breath before a wave: the wind turns and the towers sail. After a lost one there is time to think.
 const BREAK_TIME := 4.4
 const LOST_TIME := 10.0
+## After a ship's course is taken, and in a new sky (as good as for ever).
+const SHIP_TIME := 25.0
+const REST := 1e6
 const SAIL_TIME := 2.3
 const SELL_BACK := 0.7
 

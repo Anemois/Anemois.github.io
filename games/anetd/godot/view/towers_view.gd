@@ -15,6 +15,8 @@ var dragged: Tower = null
 ## The path the player points at in the chosen tower's panel, -1 for none: shown on the field before it is paid.
 var pointed := -1
 var deeds := Deeds.new()
+## The towers that miss the wind of a ship the player looks at, shown instead of the usual ones.
+var asked: Variant = null
 var _time := 0.0
 ## Circles and lines, under the towers. Smooth edges need normal blending.
 var _plain := Node2D.new()
@@ -35,7 +37,7 @@ func _ready() -> void:
 
 func update(delta: float) -> void:
 	_time += delta
-	var late := battle.late(0 if battle.phase == Battle.Phase.BREAK else 1)
+	var late: Array = battle.late(battle.moves_for() if battle.phase != Battle.Phase.WAIT else 1) if asked == null else asked
 	for tower in battle.towers:
 		tower.mark = move_toward(tower.mark, 1.0 if tower in late else 0.0, delta * 3.0)
 		tower.kick = move_toward(tower.kick, 0.0, delta * 3.2)
@@ -60,7 +62,7 @@ func _subject() -> Dictionary:
 	if placing != "" and battle.can_place(spot):
 		return {"kind": placing, "stats": Tuning.TOWERS[placing].base, "spot": spot, "which": 0, "mover": null, "strength": 1.0, "moving": true}
 	if dragged and battle.can_place(spot, dragged):
-		return {"kind": dragged.kind, "stats": dragged.stats, "spot": spot, "which": 1 if battle.phase == Battle.Phase.FIGHT else 0,
+		return {"kind": dragged.kind, "stats": dragged.stats, "spot": spot, "which": battle.moves_for(),
 			"mover": dragged, "strength": 1.0, "moving": true}
 	var shown := chosen if chosen else hovered
 	if placing != "" or dragged or shown == null or not chosen and shown.sail < 1.0:
@@ -73,6 +75,11 @@ func _draw_reaches() -> void:
 	for tower in battle.towers:
 		if tower.leaving() and tower != dragged:
 			_way(tower.pos, tower.plan, 0.5)
+	if battle.flies("old"):
+		# Old anchors: a ring that closes with every wave in the same place
+		for tower in battle.towers:
+			if tower.still > 0 and tower.sail >= 1.0:
+				_plain.draw_arc(tower.pos + Vector2(0, 12), 34.0, -PI / 2.0, -PI / 2.0 + TAU * minf(1.0, tower.still / float(Pennants.OLD_MOST)), 40, Color(Look.BRASS, 0.9), 2.6, true)
 	var changing := battle.outlook.winds[0].distance_to(battle.outlook.winds[1]) > 0.02
 	if placing != "":
 		var ok := battle.can_place(spot)
@@ -83,7 +90,7 @@ func _draw_reaches() -> void:
 	elif dragged:
 		var ok := battle.can_place(spot, dragged)
 		_way(dragged.pos, spot, 0.9)
-		if battle.phase == Battle.Phase.FIGHT:
+		if battle.moves_for() == 1:
 			_reach(1, spot, dragged.stats, Look.NEXT if ok else Look.BAD, 1.0)
 		else:
 			if changing and ok:
@@ -105,6 +112,9 @@ func _draw() -> void:
 			atlas.put(self, "glow", tower.pos, Bake.glow(Color("ffb85e"), 0.26 + 0.03 * sin(_time * 2.0)), Vector2.ONE * size)
 
 	for tower in battle.towers:
+		# Fresh sails: it hits harder in this wave
+		if tower.fresh == battle.wave and tower.sail >= 1.0 and battle.flies("fresh"):
+			atlas.put(self, "glow", tower.pos, Bake.glow(Color("ffe9b0"), 0.6 + 0.15 * sin(_time * 5.0)), Vector2.ONE * 1.15)
 		_tower(tower)
 
 	for tower in battle.towers:
@@ -203,7 +213,7 @@ func _way(from: Vector2, to: Vector2, strength: float) -> void:
 
 
 func _draw_top() -> void:
-	var ink := Look.ACCENT if battle.phase == Battle.Phase.BREAK else Look.NEXT
+	var ink := Look.ACCENT if battle.moves_for() == 0 else Look.NEXT
 	for tower in battle.towers:
 		if tower.mark > 0.0:
 			# by the place it is about: a plan can miss too
@@ -215,7 +225,7 @@ func _draw_top() -> void:
 			words.resize(1)
 		_say(words, [Look.ACCENT, Look.NEXT], spot)
 	elif dragged and battle.can_place(spot, dragged):
-		var which := 1 if battle.phase == Battle.Phase.FIGHT else 0
+		var which := battle.moves_for()
 		_say([("next " if which else "now ") + _seconds(which, dragged.stats, spot), "was " + _seconds(which, dragged.stats, dragged.pos)],
 			[Look.NEXT if which else Look.ACCENT, Look.SOFT], spot)
 	elif chosen and pointed >= 0:

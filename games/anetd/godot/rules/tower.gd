@@ -18,6 +18,12 @@ var aim := 0.0
 var haste := 0.0
 var spark := 0
 var gifts := 0
+## From the pennants: how much faster it fires and how much harder it hits.
+var zeal := 0.0
+var might := 1.0
+## The wave it last sailed far for, and the waves it has won without moving.
+var fresh := 0
+var still := 0
 ## When it last had balloons in reach, how many, and how far a Flurry is wound up (0 to 1).
 var busy := -9.0
 var crowd := 0
@@ -33,6 +39,10 @@ var mark := 0.0
 
 func refresh() -> void:
 	stats = Tuning.stats(kind, path, level)
+	if might != 1.0:
+		for hit: String in ["damage", "grow", "fence_damage"]:
+			if stats.has(hit):
+				stats[hit] *= might
 
 
 ## Middle of the true reach in this wind.

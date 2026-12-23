@@ -2,11 +2,16 @@ extends SceneTree
 ## The game's tests, without a screen. Any failure ends with exit code 1.
 
 const Bot := preload("res://demo.gd")
+const SkyTests := preload("res://test/sky.gd")
 
 var failed := false
 
 
 func _initialize() -> void:
+	away_and_rising()
+	if "sky" in OS.get_cmdline_user_args():
+		quit(1 if failed else 0)
+		return
 	wind_and_route()
 	reach()
 	layers_and_armour()
@@ -26,6 +31,15 @@ func _initialize() -> void:
 	moving_helps()
 	going_deep()
 	quit(1 if failed else 0)
+
+
+## The tests in sky.gd: being away, ships, pennants and the rise. `-- sky` runs only these.
+func away_and_rising() -> void:
+	var tests := SkyTests.new()
+	tests.expect = expect
+	tests.arena = arena
+	tests.run = run
+	tests.all()
 
 
 func expect(ok: bool, what: String) -> void:

@@ -47,7 +47,7 @@ func _draw() -> void:
 	var enough := _enough()
 	draw_string(font, Vector2(76, 31), Tuning.TOWERS[kind].name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Look.CREAM if enough else Color(Look.SOFT, 0.6))
 	draw_circle(Vector2(83, 48), 5.5, Look.ACCENT if enough else Color(Look.SOFT, 0.4), true, -1.0, true)
-	draw_string(font, Vector2(94, 54), str(battle.cost_of(kind)), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Look.ACCENT if enough else Color(Look.SOFT, 0.6))
+	draw_string(font, Vector2(94, 54), "free" if battle.free_towers > 0 else str(battle.cost_of(kind)), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Look.ACCENT if enough else Color(Look.SOFT, 0.6))
 	draw_string(font, Vector2(size.x - 24, 54), str(number), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(Look.SOFT, 0.6))
 	if picked:
 		draw_style_box(Style.box(Color(0, 0, 0, 0), 16, Look.ACCENT), Rect2(Vector2.ZERO, size))

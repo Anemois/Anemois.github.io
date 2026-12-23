@@ -97,8 +97,9 @@ static func _shoot(battle: Battle, tower: Tower, targets: Array[Balloon]) -> voi
 		dart.velocity = way.rotated(turn) * float(stats.speed) + tower.drift_speed(battle.wind)
 		dart.angle = dart.velocity.angle()
 		dart.left = 9.0 if stats.far else float(stats.range) / float(stats.speed)
-		dart.damage = stats.damage
-		dart.grow = stats.grow
+		var tail := Pennants.tail(battle, dart.velocity)
+		dart.damage = stats.damage * tail
+		dart.grow = stats.grow * tail
 		dart.pierce = stats.pierce
 		dart.breaks = stats.breaks
 		dart.drag = stats.drag
@@ -357,6 +358,9 @@ static func _lob(battle: Battle, tower: Tower, targets: Array[Balloon]) -> void:
 	var to := battle.route.at(d)
 	to = center + (to - center).limit_length(stats.range)
 	tower.aim = (to - tower.pos).angle()
+	if battle.flies("tail"):
+		stats = stats.duplicate()
+		stats.damage *= Pennants.tail(battle, to - tower.pos)
 	battle.shells.append({
 		"from": tower.pos, "to": to, "left": stats.flight, "flight": stats.flight, "stats": stats,
 		"d": d, "pace": pace, "gifts": tower.gifts,

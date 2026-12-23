@@ -109,11 +109,11 @@ func refresh() -> void:
 	_sell.text = "Sell  %d" % tower.sell_value()
 	for i in 2:
 		var path: Dictionary = info.paths[i]
-		var cost := tower.price(i)
+		var cost := battle.level_cost(tower, i)
 		var closed := tower.path >= 0 and tower.path != i
 		_paths[i].visible = not closed
 		_titles[i].text = path.name
-		_prices[i].text = str(cost) if cost >= 0 else "full"
+		_prices[i].text = "full" if cost < 0 else "free" if cost == 0 else str(cost)
 		var enough := cost >= 0 and battle.gold >= cost
 		_paths[i].disabled = not enough
 		_prices[i].add_theme_color_override("font_color", Look.ACCENT if enough else Color(Look.SOFT, 0.6))

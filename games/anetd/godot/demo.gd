@@ -3,6 +3,7 @@ extends RefCounted
 ## in this wind and the next, and mixes the three kinds. The tests balance the game with it, and
 ## a page on localhost can start in a later wave with it: ?wave=14&gold=2000&demo=1
 ## or with a small scene to look at one thing: ?wave=14&show=fence (see SCENES)
+## or for the rest: away=60 (minutes), ships=1, rise=1, pennants=headwind,lone
 
 const PLAN: Array[String] = ["needler", "needler", "lantern", "bellows", "mortar", "needler", "lantern", "bellows",
 	"needler", "mortar", "needler", "lantern"]
@@ -141,12 +142,19 @@ static func asked() -> Dictionary:
 	var result := {}
 	for pair in str(JavaScriptBridge.eval("location.search", true)).trim_prefix("?").split("&", false):
 		var parts := pair.split("=")
-		if parts[0] in ["wave", "gold", "demo", "speed", "show"] and parts.size() == 2:
+		if parts[0] in ["wave", "gold", "demo", "speed", "show", "away", "ships", "rise", "pennants"] and parts.size() == 2:
 			result[parts[0]] = parts[1]
-	return result if result.has("wave") or result.has("gold") else {}
+	return result
 
 
 static func begin(battle: Battle, wanted: Dictionary) -> void:
+	for name in str(wanted.get("pennants", "")).split(",", false):
+		if Pennants.LIST.has(name):
+			battle.pennants.append(name)
+			battle.height += 1
+			battle.summit = Ascent.need(battle) if battle.height > 1 else Ascent.FIRST
+	if wanted.has("rise"):
+		wanted.wave = str(maxi(int(wanted.get("wave", "0")), Ascent.need(battle)))
 	# first, so that the bot knows the winds
 	battle.enter_wave(maxi(1, int(wanted.get("wave", "1"))))
 	battle.gold = int(wanted.get("gold", "110"))
@@ -158,5 +166,11 @@ static func begin(battle: Battle, wanted: Dictionary) -> void:
 		var route := battle.outlook.routes[0]
 		var spot := route.at(route.length * entry[3], entry[4]) - battle.outlook.winds[0] * float(stats.drift)
 		battle.add_tower(entry[0], spot.clamp(Tuning.BUILD_AREA.position, Tuning.BUILD_AREA.end).round(), entry[1], entry[2])
+	for tower in battle.towers:
+		tower.born = 1.0
 	battle.events.clear()
+	# with pennants but no towers it looks like the start of a run in a higher sky
+	battle.resting = battle.height > 0 and battle.towers.is_empty()
+	if wanted.has("ships"):
+		Courses.arrive(battle)
 	battle.enter_wave(battle.wave)

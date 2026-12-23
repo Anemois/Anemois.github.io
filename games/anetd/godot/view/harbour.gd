@@ -30,7 +30,7 @@ func _ready() -> void:
 func update(delta: float) -> void:
 	_time += delta
 	dark = maxf(0.0, dark - delta)
-	var goal := 0.0 if dark > 0.0 else 0.15 + 0.85 * battle.lives / float(Tuning.LIVES)
+	var goal := 0.0 if dark > 0.0 else 0.15 + 0.85 * battle.lives / float(battle.most_lives())
 	light = move_toward(light, goal, delta * (4.0 if dark > 0.0 else 0.8))
 	flicker = move_toward(flicker, 0.0, delta * 1.6)
 	sweep = move_toward(sweep, 0.0, delta / 1.9)
@@ -40,7 +40,9 @@ func update(delta: float) -> void:
 
 func _draw_flags() -> void:
 	for i in FLAGS.size():
-		_flag(FLAGS[i], [Look.ROSE, Look.ACCENT, Look.ROSE][i], i)
+		# the newest pennants fly from the masts
+		var number := battle.pennants.size() - 1 - i
+		_flag(FLAGS[i], [Look.ROSE, Look.ACCENT, Look.ROSE][i] if number < 0 else Pennants.LIST[battle.pennants[number]].color, i)
 
 
 func _draw() -> void:
@@ -66,7 +68,7 @@ func _draw() -> void:
 
 
 func _far_island(at: Vector2, size: float) -> void:
-	var color := Bake.fade(Color(0.45, 0.24, 0.43), 0.45)
+	var color := Bake.fade(Color(0.45, 0.24, 0.43) * Skies.of(battle.height).tint, 0.45)
 	draw_set_transform(at, 0.0, Vector2.ONE * size)
 	# grass on top, rock below, and a few trees and roofs against the sky
 	draw_colored_polygon([Vector2(-66, 0), Vector2(-54, -5), Vector2(52, -5), Vector2(68, 0), Vector2(50, 10), Vector2(38, 12),

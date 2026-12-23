@@ -8,11 +8,16 @@ const HARDLY := 0.8
 ## This wave, then the next.
 var winds: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 var routes: Array[Route] = [Route.new(), Route.new()]
+## Whether the pennant Headwind flies, see Route.
+var headwind := false
+## Waves before this one come quicker, see Ascent.
+var summit := 0
 
 
 func turn_to(now: Vector2, next: Vector2) -> void:
 	winds = [now, next]
 	for i in 2:
+		routes[i].headwind = headwind
 		routes[i].build(winds[i])
 
 
@@ -23,7 +28,7 @@ func air(which: int, stats: Dictionary, spot: Vector2) -> float:
 
 ## The seconds a plain balloon spends in reach.
 func seconds(which: int, stats: Dictionary, spot: Vector2, wave: int) -> float:
-	return air(which, stats, spot) / (Tuning.LAYER_SPEED[1] * Tuning.hurry(wave + which))
+	return air(which, stats, spot) / (Tuning.LAYER_SPEED[1] * Ascent.hurry(wave + which, summit))
 
 
 ## A Beacon works through others, and a far lance sees the whole sky: they never miss.

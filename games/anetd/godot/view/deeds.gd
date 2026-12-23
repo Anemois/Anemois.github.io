@@ -140,7 +140,7 @@ func _draw() -> void:
 					draw_circle(spots[i], stats.blast, Color(Look.ROSE, (0.07 + 0.13 * maxf(0.0, 1.0 - beat * 3.0)) * strength), true, -1.0, true)
 					draw_arc(spots[i], stats.blast, 0, TAU, 48, Color(Look.ROSE, (0.45 + 0.5 * maxf(0.0, 1.0 - beat * 3.0)) * strength), 1.5, true)
 				if stats.rides:
-					var pace := Tuning.LAYER_SPEED[2] * Tuning.hurry(battle.wave)
+					var pace := Tuning.LAYER_SPEED[2] * Ascent.hurry(battle.wave, battle.summit)
 					_along(route, d, route.ahead(d, pace * float(stats.ember_time)), Color("ff9a55"), strength)
 		"bellows":
 			var d := _middle(route, spot + wind * float(stats.drift), stats.range)
@@ -156,6 +156,29 @@ func _draw() -> void:
 			if stats.beam > 0.0:
 				_dashes(spot, stats.beam, Color(Look.ACCENT, 0.4 * strength))
 	_gifts(stats, spot, strength)
+	_rules(spot, strength)
+
+
+## What the pennants make of this spot.
+func _rules(spot: Vector2, strength: float) -> void:
+	var planned: bool = subject.which == 1 or subject.moving
+	if battle.flies("close"):
+		for other in Pennants.around(battle, spot, Pennants.CLOSE_FAR, planned, subject.mover):
+			draw_line(spot, _place(other), Color(Pennants.LIST.close.color, 0.85 * strength), 3.0, true)
+	if battle.flies("lone"):
+		var others := Pennants.around(battle, spot, Pennants.LONE_FAR, planned, subject.mover)
+		var color: Color = Pennants.LIST.lone.color if others.is_empty() else Color(Look.SOFT, 0.5)
+		_dashes(spot, Pennants.LONE_FAR, Color(color, (0.9 if others.is_empty() else 0.35) * strength))
+		for other in others:
+			draw_dashed_line(spot, _place(other), Color(Look.BAD, 0.45 * strength), 1.5, 6.0, true, true)
+	if battle.flies("tail") and subject.kind in ["needler", "mortar"]:
+		# an arrow where shots fly with the wind, longer when they gain more
+		var wind := battle.outlook.winds[subject.which]
+		if wind.length() > 0.05:
+			var color: Color = Pennants.LIST.tail.color
+			var way := wind.normalized()
+			for i in 3:
+				_arrow(spot + way * (44.0 + i * 13.0), way, Color(color, strength * (0.95 - 0.25 * i)))
 
 
 ## Who is in the light, and what they share.
