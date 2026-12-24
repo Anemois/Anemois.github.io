@@ -17,6 +17,8 @@ const Birthday := preload("birthday.gd")
 const Letter := preload("letter.gd")
 const Orchard := preload("orchard.gd")
 const Snare := preload("snare.gd")
+const Chorus := preload("chorus.gd")
+const Lamps := preload("lamps.gd")
 const DOOR := Orchard.DOOR
 const REUNION := 10
 const LAST := 30
@@ -84,6 +86,14 @@ static func train(r: Dictionary, index: int) -> void:
 	r.bookmark = Forms.STYLES[r.style].card
 	r.deck[r.deck.find(Forms.TWIN)] = r.bookmark
 	enter(r, "duel")
+
+
+static func follow_moth(r: Dictionary) -> void:
+	# Existing saves at the gate list only the ordinary duel in their options.
+	if r.screen != "route" or r.floor != Chorus.FLOOR or not Lamps.available(r):
+		return
+	Duel.start(r, Chorus.FOE, false)
+	r.screen = "battle"
 
 
 static func enter(r: Dictionary, room: String) -> void:
@@ -175,7 +185,9 @@ static func resolve(r: Dictionary) -> void:
 			r.options.append(extra)
 		r.screen = "reward"
 		r.fight = {}
-	elif f.hp <= 0 or Pact.complete(f) or Crossing.complete(f) or Letter.delivered(f) or Snare.freed(f):
+	elif f.hp <= 0 or Pact.complete(f) or Crossing.complete(f) or Letter.delivered(f) or Snare.freed(f) or Chorus.reunited(r):
+		if Chorus.reunited(r):
+			r.chorus = true
 		if Snare.freed(f):
 			Snare.rescue(r)
 		if f.foe == Reader.FOE:

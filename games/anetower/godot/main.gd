@@ -17,6 +17,7 @@ const Pact := preload("pact.gd")
 const Clockflower := preload("clockflower.gd")
 const Letter := preload("letter.gd")
 const Snare := preload("snare.gd")
+const Chorus := preload("chorus.gd")
 
 var ledger := Ledger.new()
 var chime := Chime.new()
@@ -46,7 +47,10 @@ func _process(delta: float) -> void:
 	if motion:
 		var last := progress
 		var long_move := motion in Stage.FOE_MOVES or motion in ["borrow", "partner", "tend", "deliver", "free_hound"]
-		progress += delta * (2.0 if ledger.record.fast else 1.0) / (.76 if long_move else .54)
+		var duration := .76 if long_move else .54
+		if motion == "reunite":
+			duration = 1.25
+		progress += delta * (2.0 if ledger.record.fast else 1.0) / duration
 		if last < Stage.CONTACT and progress >= Stage.CONTACT and ledger.record.sound:
 			chime.ring({"enemy": 147, "intercept": 147, "skill": 880, "give": 659, "bell": 659, "plant": 784}.get(motion, 330))
 		if progress >= 1.0:
@@ -175,6 +179,7 @@ func dispatch(action: String) -> void:
 			tier = index
 			return
 		"train": Climb.train(run, index)
+		"moth": Climb.follow_moth(run)
 		"pick": Climb.choose(run, index)
 		"modify":
 			panel = ""
@@ -237,4 +242,6 @@ func fight(action: String, index: int) -> void:
 				elif run.fight.get("assisted", false) and not before.fight.get("assisted", false):
 					motion = "assist"
 	damage = before.hp - run.hp if motion in Stage.FOE_MOVES else before.fight.hp - run.fight.hp
+	if Chorus.reunited(run):
+		motion = "reunite"
 	Climb.resolve(run)

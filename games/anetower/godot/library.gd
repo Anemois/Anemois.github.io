@@ -22,6 +22,7 @@ const Clockflower := preload("clockflower.gd")
 const Lamps := preload("lamps.gd")
 const Street := preload("street.gd")
 const Village := preload("village.gd")
+const Chorus := preload("chorus.gd")
 const Lake := preload("lake.gd")
 const Forms := preload("forms.gd")
 const Dojo := preload("dojo.gd")
@@ -122,7 +123,7 @@ static func journey(p: Page, r: Dictionary) -> void:
 		if Forms.invited(r):
 			Dojo.invitation(p)
 			return
-		if r.floor == 21 and Lamps.available(r):
+		if r.floor == Chorus.FLOOR and Lamps.available(r):
 			Village.show(p, r)
 			return
 		if Crossing.at_lake(r):
@@ -177,6 +178,8 @@ static func journey(p: Page, r: Dictionary) -> void:
 				line = Birthday.story(r).nest
 			elif r.has("bird") and r.floor == Birthday.GATE:
 				line = Birthday.story(r).gate
+			elif r.floor == 28 and r.get("chorus", false):
+				line = "Two cups on the sill. Both warm. Sota is teaching his mother your song."
 			elif r.floor == Climb.LAST and r.has("last_page"):
 				line = Reader.PAGES[r.last_page].gate
 			p.center(line, 869, 307, 17, p.DIM)
@@ -334,7 +337,12 @@ static func draft(p: Page, r: Dictionary) -> void:
 		title = Reader.PAGES[r.last_page].reward
 	if r.floor == Ink.FLOOR and r.has("pages_saved"):
 		title = Folio.aftermath(p, r.pages_saved)
-	if r.hero == "homura" and r.floor in r.get("signals", {}).values():
+	if r.floor == Chorus.FLOOR and r.get("chorus", false):
+		title = "“Sota!”    “Mama, I’m right here!”"
+		p.center("Village chorus    /    Break the first seal each fight for +%d energy" % Chorus.ENERGY, 640, 525, 20, p.AQUA)
+		var reply := "Mio starts a lullaby. Her boy takes the high part. Soon the whole street is singing."
+		p.center(Lamps.last_answer(r).reply if r.hero == "homura" else reply, 640, 560, 20, p.GOLD)
+	elif r.hero == "homura" and r.floor in r.get("signals", {}).values():
 		var sender := Lamps.last_answer(r)
 		p.center(sender.name + " answers", 640, 525, 19, p.AQUA)
 		p.center(sender.reply, 640, 560, 21, p.GOLD)

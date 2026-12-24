@@ -8,13 +8,12 @@ Keep changes maintainable and reviewable on GPTower. The owner merges.
 
 ## For the director
 
-On D1 seed 7919, Veria used to win with Bloom on turn one.
-Opening with Ward twice instead freed Bramble after a reload,
-upgraded Sting and earned a guard at Tamamo’s gate on 10F.
+On a saved D1 Homura climb (7919), the Wind thief fell in two turns
+with both lights intact. On the new 21F road, Shelter and two seals
+reunited Mio and Sota. On 22F the chorus paid for another Spark.
 
-Next, look at the climb after the Archivist. The Vault has a strong
-finish but a quiet entrance. Try letting the village call in a debt
-that changes the route to Kaguya.
+Next, make the return to the village playable. Who would the heroine
+spend her first free morning with? Let the climb decide who is there.
 
 ## The game now
 
@@ -23,12 +22,13 @@ highest Classic win count seen, plus validated Godot clears. The three
 wardens can join you at breakfast if you make peace with F. The first
 two return light to the village or your blade. In the Vault, L calls
 each light once. Homura remembers the last reply.
+On 21F follow the moth to win by lighting a lantern and breaking
+two seals. The village pays back one energy on the first seal you
+break in each later battle. A damage win alone earns the usual draft.
 
-The snare only appears in new Hound fights. Cutting spends direct
-damage. Secondary effects still work, so poison can kill the Hound.
-
-Light three lamps with L as Homura before 10F for a head start on
-peace or Nova. With Shelter, Nao answers in the Vault.
+Cut Bramble’s snare with direct damage. Poison can still kill him.
+Light three lamps as Homura for peace or Nova at 10F. With Shelter,
+Nao answers in the Vault.
 
 After a first clear, invite one of two partners for 30 gold or keep
 the solo start. Play her two suits in order in one turn. Tap the
@@ -75,6 +75,6 @@ decides whether the first Ward or Strike echoes each turn at Kaguya.
 
 ## Learned from the web
 
-[Mega Crit on enemy intent](https://arstechnica.com/video/watch/war-stories-slay-the-spire-war-stories/)
-showed how a foe can react to your choices. With the snare exposed
-the Strike shows its new target, then the Hound’s attack falls.
+[Foreseeing Meaningful Choices](https://www.cs.uky.edu/~sgware/reading/papers/cardonarivera2014foreseeing.pdf)
+informed the fork at the moon. Players can weigh a light for Kaguya
+against the village singing through the rest of the climb.

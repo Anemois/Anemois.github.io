@@ -14,6 +14,7 @@ const Pocket := preload("pocket.gd")
 const Rounds := preload("rounds.gd")
 const Orchard := preload("orchard.gd")
 const Snare := preload("snare.gd")
+const Chorus := preload("chorus.gd")
 const Ink := preload("ink.gd")
 const NEED := {"veria": 5, "akane": 3, "shiro": 12, "homura": 6}
 const METER := {"veria": "poison", "akane": "combo", "shiro": "block", "homura": "heat"}
@@ -215,8 +216,10 @@ static func resolve_card(r: Dictionary, c: Dictionary, id: String) -> void:
 		f[c.effect] = f.get(c.effect, 0) + c.amount
 	if not sealed(f) and f.seal[f.matched] == c.suit:
 		f.matched += 1
-		if sealed(f) and "Mirror" in r.charms:
-			f.hp -= 6
+		if sealed(f):
+			Chorus.on_break(r)
+			if "Mirror" in r.charms:
+				f.hp -= 6
 
 
 static func ready(r: Dictionary) -> bool:

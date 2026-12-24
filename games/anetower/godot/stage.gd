@@ -28,6 +28,8 @@ const Post := preload("post.gd")
 const OrchardView := preload("orchard_view.gd")
 const Snare := preload("snare.gd")
 const SnareView := preload("snare_view.gd")
+const Chorus := preload("chorus.gd")
+const ChorusView := preload("chorus_view.gd")
 const CONTACT := .56
 const FOE_MOVES := ["enemy", "intercept", "erase", "save"]
 const GROUND := 448.0
@@ -132,7 +134,8 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	var assisting := motion == "assist"
 	var suit := Familiar.suit_for(r)
 	var mailing := motion in ["stamp", "deliver"]
-	var signaling := mailing or motion in ["shelter", "relight", "borrow", "tend"]
+	var reunion := motion == "reunite"
+	var signaling := mailing or reunion or motion in ["shelter", "relight", "borrow", "tend"]
 	var defending := guarding or signaling or motion == "ward" or (assisting and suit == "Ward")
 	var active := not motion.is_empty()
 	var hero_color := Color(Book.HEROES[r.hero].color)
@@ -155,6 +158,10 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 			leap = 83 * sin(PI * hit)
 	if signaling or guarding or (f.foe == Reader.FOE and defending):
 		fx = 983.0
+	if reunion:
+		var flight := smoothstep(.34, 1, t)
+		fx += 490 * flight * flight
+		leap = 184 * flight + 37 * sin(flight * TAU)
 	if giving:
 		hx = 263.0 + 47 * thrust - 12 * recoil
 		fx = 983.0 - 25 * kick
@@ -191,6 +198,12 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 		companion(p, r, suit, assisting, t)
 	if f.has("snare"):
 		SnareView.show(p, f, cutting, freeing, hit)
+	if reunion:
+		for i in 2:
+			var u := smoothstep(.18 + .1 * i, CONTACT, t)
+			var path := Vector2(946, 291).lerp(Vector2(525 + i * 230, 359), u)
+			p.diamond(path + Vector2.UP * sin(u * PI) * 87, 12 * sin(PI * u), p.GOLD)
+		return
 	if Duel.sheltered(f) or intercept:
 		var opacity := 1.0 - hit if intercept else 1.0
 		p.draw_arc(Vector2(hx, 313), 137, -1.25, 1.17, 46, Color(p.AQUA, opacity), 4, true)
@@ -295,6 +308,9 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int, 
 		peace(p, r)
 	elif f.foe == Reader.FOE:
 		Glass.response(p, f)
+	elif f.foe == Chorus.FOE:
+		var reunion := smoothstep(CONTACT, 1, t) if motion == "reunite" else 0.0
+		ChorusView.show(p, r, reunion)
 	elif f.foe in Crossing.ROADS:
 		Lake.progress(p, f)
 	elif Clockflower.active(r):
@@ -364,6 +380,8 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int, 
 		var label := "Next paid Strike costs 0" if free == 1 else "Next %d paid Strikes cost 0" % free
 		p.center(label, 640, 494, 16, p.GOLD)
 	p.center("ENERGY   %d" % f.energy, 115, 529, 24, p.GOLD)
+	if r.get("chorus", false):
+		ChorusView.energy(p, f)
 	var meter: String = Duel.METER[r.hero]
 	p.center("%s  %d/%d" % [meter.capitalize(), f[meter], Duel.NEED[r.hero]], 115, 571, 21, tone)
 	var ring := Duel.rings(f)

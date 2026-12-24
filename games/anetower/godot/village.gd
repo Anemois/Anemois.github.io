@@ -3,6 +3,7 @@ extends RefCounted
 ## which hours went home, even after the player has used both signals.
 const Page := preload("canvas.gd")
 const Lamps := preload("lamps.gd")
+const Chorus := preload("chorus.gd")
 const EMBER := Color("ffb36d")
 
 
@@ -60,12 +61,13 @@ static func show(p: Page, r: Dictionary) -> void:
 	rooftops(p, lights)
 	p.picture("heroines/" + r.hero, Rect2(-28, 132 + 3 * sin(p.clock), 507, 634))
 	p.center("21 F    /    THE LUNAR VAULT" if intro else "THE LUNAR VAULT    /    %d F" % r.floor, 836, 111, 19, p.GOLD)
-	p.center("The road of lights", 836, 166, 43)
+	if intro:
+		p.picture("foes/moth", Rect2(332 + 9 * cos(p.clock), 77 + 10 * sin(p.clock * 1.8), 156, 156))
+	p.center("The moth of lost names" if intro else "The road of lights", 836, 166, 43)
 	p.center(Lamps.SKY[lights], 836, 208, 20)
-	var line := "Each hour you saved has one last gift."
-	if r.hero == "homura" and intro:
-		line = "“All those nights I lit their way. Who’s lighting mine?”"
+	var line := "It stole two names. A mother walks past her own boy in the street."
 	if not intro:
+		line = "“All those nights I lit their way. Who’s lighting mine?”" if r.hero == "homura" else "Each hour you saved has one last gift."
 		var source := Lamps.last_answer(r)
 		if not source.is_empty():
 			line = source.reply if r.hero == "homura" else source.name + " answered your call."
@@ -88,10 +90,13 @@ static func show(p: Page, r: Dictionary) -> void:
 			hint = "%d    Light now" % (i + 1)
 			p.draw_rect(Rect2(x - 163, 467, 326, 44), tint.lightened(.2) if hot else tint)
 		p.center(hint, x, 496, 18, p.DARK if not intro and not status else p.DIM)
-	p.center("One use per lantern for the whole Vault. One per turn. You can save them for Kaguya.", 838, 569, 18)
 	if intro:
-		p.button(Rect2(583, 601, 506, 62), "Enter the Vault    /    L opens lanterns in battle", "pick:0", p.GOLD, true, 19)
+		p.center("Each lantern burns once. Save both for Kaguya or spend one to guide them home.", 836, 557, 18)
+		p.center("Light a lantern (L) and break two seals    /    +%d energy on each fight’s first break" % Chorus.ENERGY, 836, 590, 18, p.GOLD)
+		p.button(Rect2(444, 609, 304, 59), "Take the usual duel", "pick:0", p.AQUA)
+		p.button(Rect2(766, 609, 468, 59), "Follow the moth", "moth", p.GOLD, true)
 	else:
+		p.center("One use per lantern for the whole Vault. One per turn. You can save them for Kaguya.", 838, 569, 18)
 		p.button(Rect2(654, 601, 368, 62), "Back to battle    /    L", "back", p.AQUA)
 
 

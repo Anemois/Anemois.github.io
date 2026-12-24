@@ -193,6 +193,47 @@ func clockflower() -> void:
 	check(not Flower.can_plant(r), "Flower covered the rescue")
 
 
+func lost_names() -> void:
+	var r := Climb.begin("akane", 1, 7919)
+	Climb.follow_moth(r)
+	check(r.screen == "route", "Moth outside the Vault")
+	r.floor = 21
+	r.gifts = ["Shelter", "Flame"]
+	Climb.route(r)
+	var usual := r.duplicate(true)
+	Climb.choose(usual, 0)
+	check(usual.fight.foe in Book.FAMILIES[2] and Lamps.remaining(usual) == 2, "Lost the ordinary road")
+	Climb.follow_moth(r)
+	r.fight.hand = ["slash", "parry"]
+	Duel.play(r, 0)
+	Duel.play(r, 1)
+	var early := r.duplicate(true)
+	Lamps.light(early, 0)
+	early.fight.hp = 0
+	Climb.resolve(early)
+	check(early.screen == "reward" and not early.has("chorus"), "One seal earned the chorus")
+	Duel.end_turn(r)
+	r = bytes_to_var(var_to_bytes(r))
+	r.fight.hand = ["parry", "slash"]
+	Duel.play(r, 0)
+	Duel.play(r, 1)
+	Climb.resolve(r)
+	check(r.screen == "battle" and r.fight.names == 2, "Won without a signal or lost the first name")
+	check(Lamps.light(r, 1), "Could not light the way after the last seal")
+	Climb.resolve(r)
+	check(r.screen == "reward" and r.get("chorus", false) and "flyleaf" in r.options, "Missing rescue or rewrite")
+	Climb.leave(r)
+	Climb.enter(r, "duel")
+	check(Lamps.remaining(r) == 1 and r.fight.energy == 3, "Lantern or energy carried over")
+	for turn in 2:
+		r.fight.hand = ["slash", "parry"]
+		Duel.play(r, turn)
+		Duel.play(r, 1 - turn)
+		check(r.fight.energy == 2 - turn, "Chorus must sing once per fight")
+		r = bytes_to_var(var_to_bytes(r))
+		Duel.end_turn(r)
+
+
 func road_of_lights() -> void:
 	var r := Climb.begin("homura", 1, 7919)
 	r.gifts = ["Shelter", "Flame"]
@@ -789,6 +830,7 @@ func _initialize() -> void:
 	rescue_pages()
 	sisters()
 	road_of_lights()
+	lost_names()
 	clockflower()
 	last_crossing()
 	rescue_index()
