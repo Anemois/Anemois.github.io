@@ -1,5 +1,7 @@
 extends RefCounted
 const Page := preload("canvas.gd")
+const Birthday := preload("birthday.gd")
+const Aviary := preload("aviary.gd")
 const Book := preload("book.gd")
 const Duel := preload("duel.gd")
 const Ledger := preload("ledger.gd")
@@ -71,6 +73,9 @@ static func title(p: Page, ledger: Ledger, chosen: int, tier: int) -> void:
 static func journey(p: Page, r: Dictionary) -> void:
 	if r.screen == "route":
 		p.art.get_art("heroines/" + r.hero + "-battle")
+		if r.floor == Birthday.FLOOR:
+			Aviary.meet(p, r, ROOMS)
+			return
 		if r.floor == Ink.FLOOR:
 			Folio.fork(p, ROOMS.market)
 			return
@@ -117,8 +122,14 @@ static func journey(p: Page, r: Dictionary) -> void:
 		"route":
 			p.center("Floor  %02d" % r.floor, 869, 263, 39)
 			var trapped := Familiar.waiting(r)
-			var line := "A book with teeth is purring. “That’s me in here,” says a voice."
-			p.center(line if trapped else Book.LINES[r.floor - 1], 869, 307, 17, p.DIM)
+			var line: String = Book.LINES[r.floor - 1]
+			if trapped:
+				line = "A book with teeth is purring. “That’s me in here,” says a voice."
+			elif r.has("bird") and r.floor == 18:
+				line = Birthday.story(r).nest
+			elif r.has("bird") and r.floor == Birthday.GATE:
+				line = Birthday.story(r).gate
+			p.center(line, 869, 307, 17, p.DIM)
 			for i in 10:
 				var x := 581 + 64 * i
 				var tone := p.GOLD if i <= (r.floor - 1) % 10 else p.EDGE
@@ -139,6 +150,9 @@ static func journey(p: Page, r: Dictionary) -> void:
 				p.center(Pact.requirement(r, foe), 869, 596, 21)
 				if r.floor == 10 and not road.is_empty():
 					p.center(road.aid, 869, 631, 18, p.GOLD)
+				elif r.floor == Birthday.GATE and r.has("bird"):
+					var aid := "Her hour lights the first lantern." if Birthday.kept(r) else "The bird is empty. You can still make peace."
+					p.center(aid, 869, 631, 18, p.GOLD)
 		"camp":
 			p.center("By the last candle", 869, 295, 40)
 			p.center("A page can be mended. A promise can be sharpened.", 869, 350, 21, p.DIM)
@@ -156,6 +170,9 @@ static func journey(p: Page, r: Dictionary) -> void:
 			var warden: String = Book.WARDENS[r.wing]
 			var friends: Array = r.get("friends", [])
 			var answer: String = Book.PEACE[warden].answer if warden in friends else Book.LAST_WORDS[r.wing]
+			if r.has("bird") and r.floor == Birthday.GATE:
+				var story := Birthday.story(r)
+				answer = story.peace if warden in friends else story.duel
 			var title := "Dawn returns" if won else "Chapter reclaimed"
 			if warden in friends:
 				title = "A seat at sunrise" if won else "A new companion"

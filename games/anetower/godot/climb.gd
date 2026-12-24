@@ -9,6 +9,7 @@ const Crossing := preload("crossing.gd")
 const Clockflower := preload("clockflower.gd")
 const Forms := preload("forms.gd")
 const Ink := preload("ink.gd")
+const Birthday := preload("birthday.gd")
 const LAST := 30
 
 
@@ -83,6 +84,8 @@ static func enter(r: Dictionary, room: String) -> void:
 			foe = Familiar.CAPTOR
 		elif room != "warden":
 			foe = foes[2 + Luck.roll(r, 2)] if room == "elite" else foes[Luck.roll(r, 3)]
+		if r.floor == Birthday.FLOOR:
+			r.bird = "carried"
 		Duel.start(r, foe, room == "elite")
 		r.screen = "battle"
 	else:

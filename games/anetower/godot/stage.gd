@@ -2,6 +2,8 @@ extends RefCounted
 ## Whole drawings for anticipation, release and recovery. Timing belongs here,
 ## independent of turn resolution. Numbers change on contact, never on wind-up.
 const Page := preload("canvas.gd")
+const Birthday := preload("birthday.gd")
+const Aviary := preload("aviary.gd")
 const Book := preload("book.gd")
 const Duel := preload("duel.gd")
 const Pact := preload("pact.gd")
@@ -91,7 +93,7 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	var giving := motion == "give"
 	var assisting := motion == "assist"
 	var suit := Familiar.suit_for(r)
-	var signaling := motion in ["shelter", "relight"]
+	var signaling := motion in ["shelter", "relight", "borrow"]
 	var defending := signaling or motion == "ward" or (assisting and suit == "Ward")
 	var active := not motion.is_empty()
 	var hero_color := Color(Book.HEROES[r.hero].color)
@@ -132,7 +134,7 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	if Duel.sheltered(f) or intercept:
 		var opacity := 1.0 - hit if intercept else 1.0
 		p.draw_arc(Vector2(hx, 313), 137, -1.25, 1.17, 46, Color(p.AQUA, opacity), 4, true)
-	if not active:
+	if not active or motion == "borrow":
 		return
 	if signaling:
 		Village.answer(p, Vector2(hx, 302), motion == "shelter", t, CONTACT)
@@ -198,7 +200,10 @@ static func peace(p: Page, r: Dictionary) -> void:
 		p.draw_line(at + Vector2.UP * 14, at + Vector2.DOWN * 15, ink, 2)
 		p.box(Rect2(at - Vector2(9, 10), Vector2(18, 20)), ink if lit else p.DARK, ink)
 		p.diamond(at, 6, p.IVORY if lit else ink)
-	p.center(Book.PEACE[f.foe].voices[count], 640, 362, 18)
+	var voices: Array = Book.PEACE[f.foe].voices
+	if f.foe == "archivist" and r.has("bird"):
+		voices = Birthday.story(r).voices
+	p.center(voices[count], 640, 362, 18)
 	var label := "Offered this turn" if Pact.given(f) else "F    " + Pact.price(f.foe, r.hero)
 	p.button(Rect2(462, 376, 356, 48), label, "give" if ready else "", p.GOLD, ready, 19)
 	p.center("Once per turn    /    Light all to win", 640, 449, 17, p.DIM)
@@ -239,6 +244,8 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 	p.bar(Rect2(904, 127, 317, 10), float(remaining) / f.max_hp, p.RED)
 	if Lamps.available(r):
 		Village.shortcut(p, r)
+	elif Birthday.available(r):
+		p.button(Rect2(886, 161, 354, 42), "B    The brass bird    /    +%d energy" % Birthday.ENERGY, "bird", p.GOLD, false, 19)
 	var move: Array = Book.MOVES[f.move]
 	var broken := Duel.sealed(f)
 	p.box(Rect2(415, 81, 450, 192), Color("0a0f20f0"), p.AQUA if broken else p.GOLD)
@@ -302,3 +309,5 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 	p.button(Rect2(1105, 593, 150, 60), end, "end", p.GOLD, f.energy == 0)
 	if not r.has("pockets"):
 		p.center("[ E ]", 1180, 684, 18, p.DIM)
+	if motion == "borrow":
+		Aviary.flight(p, t, CONTACT)

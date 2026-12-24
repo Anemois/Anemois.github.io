@@ -8,14 +8,15 @@ Keep changes maintainable and reviewable on GPTower. The owner merges.
 
 ## For the director
 
-There is now a reason to save gold on the story routes. In Chromium
-on D1 seed 7919, Akane paid 80 of 158 gold to set Parry aside. On 11F
-she drew five Strikes. Parry from the cover broke the Watchman's seal
-with Quickdraw, at the cost of Swallow's free opening.
+Homura met the Archivist's daughter through the brass bird. In Chromium
+on D1 seed 7919, the Page had 19 HP after Nova. Spending the hour let
+Homura finish on turn one with Wildfire and Kindle. Keeping it leaves
+two paid offerings at the gate. D1 alone won't tell us how tempting
+the redraw is against the longer seals.
 
-Next, take a different heroine through the Archive. Planting a card is
-a good reason to stay in a fight, but where is the inventor of all
-these clocks? Make an encounter change what the Archivist means to her.
+Next, give the Lunar Vault a playable climax before Kaguya. Who sat in
+the empty chair on 22F? Let the player meet them through a fight and
+decide which ending of the book to carry upstairs.
 
 ## The game now
 
@@ -35,7 +36,10 @@ hit to save it. Each rescue pays 8 gold. Saving either or both adds
 one special card to the usual draft.
 
 In the Archive, plant a card with F and wait twice for an upgrade.
-The first mature harvest decides Veria’s garden.
+The first mature harvest decides Veria’s garden. Both roads at 16F
+bring the bird. B opens a choice to redraw with two extra energy
+once. An unspent hour lights a lantern at 20F. The Archivist recalls
+the choice in battle and after either victory.
 
 Before choosing a chapter gift, the bookbinder can sew one deck card
 into the cover. Undo until departure. Press R or tap Pocket and play
@@ -59,15 +63,16 @@ one stored card per battle at normal cost, even with two pockets.
   Settle the page before checking for a reward. Poison is included once
   in the preview and carried over at one less stack.
 - Pocket cards are removed from the deck, never discarded. Only the
-  current fight remembers which one was played. Keep v1 fields optional.
+  current fight remembers which one was played. The bird belongs to the run.
+  A redraw must leave the turn, flower age and spent abilities alone.
 - In cloud Chromium, the canvas can stay dark for several seconds after
   the loading bar leaves. Wait for the title before sending input.
 
 ## Learned from the web
 
+[Bruno Dias on merging story paths](https://sub-q.com/making-interactive-fiction-the-branch-and-the-merge/)
+inspired Eight candles. Remember the choice when the paths meet at
+the gate, then let the player decide how to face the Archivist.
 [Mark Rosewater on decisions](https://magic.wizards.com/en/news/making-magic/decisions-decisions-part-i-2009-07-27)
 inspired the pocket. You can guarantee access to a card if you give
 up drawing it again after the shuffle.
-[Subset Games on protecting a second target](https://www.gamedeveloper.com/game-platforms/road-to-the-igf-subset-games-i-into-the-breach-i-)
-inspired the two pages. The threat is visible before the player chooses
-how much of the hit to take for someone else.

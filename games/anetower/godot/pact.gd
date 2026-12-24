@@ -2,7 +2,6 @@ extends RefCounted
 ## An optional victory in a live warden duel. Older runs have no offerings.
 const Book := preload("book.gd")
 const Duel := preload("duel.gd")
-const Crossing := preload("crossing.gd")
 const LIGHT := 6
 const HOUR := 1
 
@@ -20,7 +19,7 @@ static func price(foe: String, hero: String) -> String:
 
 
 static func requirement(r: Dictionary, foe: String) -> String:
-	var turns := goal(foe) - Crossing.lanterns(r, foe)
+	var turns := goal(foe) - Duel.initial_offerings(r, foe)
 	return "%s on %d turns" % [price(foe, r.hero), turns]
 
 

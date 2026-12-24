@@ -8,6 +8,7 @@ const Pact := preload("../pact.gd")
 const Flower := preload("../clockflower.gd")
 const Pocket := preload("../pocket.gd")
 const Ink := preload("../ink.gd")
+const Birthday := preload("../birthday.gd")
 const Lamps := preload("../lamps.gd")
 var failed := false
 
@@ -362,7 +363,46 @@ func hidden_pocket() -> void:
 	check(Duel.play(r, 1, true) and not Duel.play(r, 0, true), "Pocket uses must be shared")
 
 
+func birthday() -> void:
+	var r := Climb.begin("homura", 1, 7919)
+	r.floor = Birthday.FLOOR
+	Climb.route(r)
+	Climb.choose(r, 0)
+	var kept: Dictionary = bytes_to_var(var_to_bytes(r))
+	check(Birthday.available(kept), "Lost the bird on reload")
+	var f: Dictionary = r.fight
+	check(Flower.plant(r, 0) and Duel.play(r, 2) and Duel.play(r, 1), "Set up the birthday hand")
+	var block: int = f.block
+	var energy: int = f.energy
+	f.used = true
+	check(Duel.borrow(r) and f.energy == energy + Birthday.ENERGY, "Borrow the hour")
+	check(f.turn == 1 and f.used and f.block == block and Duel.sealed(f), "Borrow reset the turn")
+	check(Flower.ripe_card(f) == "" and f.hand.size() == 5, "Borrow aged the flower")
+	var cards: Array = f.draw + f.hand + f.discard + [f.flower.card]
+	cards.sort()
+	var deck: Array = r.deck.duplicate()
+	deck.sort()
+	check(cards == deck, "Redraw changed deck contents")
+	r = bytes_to_var(var_to_bytes(r))
+	check(not Duel.borrow(r), "Spent the hour twice after reload")
+	for run: Dictionary in [r, kept]:
+		run.floor = Birthday.GATE
+		Climb.route(run)
+		var lit := 1 if Birthday.kept(run) else 0
+		check(Pact.requirement(run, "archivist").ends_with("%d turns" % (3 - lit)), "Promised wrong number of turns")
+		Climb.choose(run, 0)
+		check(run.fight.get("offerings", 0) == lit and not Duel.borrow(run), "Wrong lanterns at the gate")
+		for turn in 3 - lit:
+			run.fight.matched = run.fight.seal.size()
+			check(Pact.give(run), "Gift consumed the first turn")
+			Climb.resolve(run)
+			if run.screen == "battle":
+				Duel.end_turn(run)
+		check(run.screen == "chapter" and run.friends == ["archivist"], "Birthday blocked peace")
+
+
 func _initialize() -> void:
+	birthday()
 	hidden_pocket()
 	rescue_pages()
 	sisters()

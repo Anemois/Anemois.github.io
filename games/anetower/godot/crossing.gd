@@ -37,12 +37,3 @@ static func complete(f: Dictionary) -> bool:
 
 static func lanterns(r: Dictionary, foe: String) -> int:
 	return 1 if foe == "kitsune" and r.get("crossing") == ICE else 0
-
-
-static func arrival(r: Dictionary) -> void:
-	var f: Dictionary = r.fight
-	var lit := lanterns(r, f.foe)
-	if lit:
-		f.offerings = lit
-	if f.foe == "kitsune" and r.get("crossing") == FERRY:
-		f.matched = f.seal.size()

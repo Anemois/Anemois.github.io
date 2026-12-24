@@ -2,6 +2,7 @@ extends RefCounted
 ## A duel owns only the current encounter. All state, including pile order, is
 ## stored on the run. No clocks, input, rendering or save calls in the rules.
 const Book := preload("book.gd")
+const Birthday := preload("birthday.gd")
 const Luck := preload("luck.gd")
 const Familiar := preload("familiar.gd")
 const Crossing := preload("crossing.gd")
@@ -29,7 +30,18 @@ static func start(r: Dictionary, foe: String, elite: bool) -> void:
 	Luck.shuffle(r, r.fight.draw)
 	Familiar.fetch(r, r.fight.draw)
 	deal(r)
-	Crossing.arrival(r)
+	if boss:
+		var lights := initial_offerings(r, foe)
+		if lights:
+			r.fight.offerings = lights
+		if foe == "kitsune" and r.get("crossing") == Crossing.FERRY:
+			r.fight.matched = r.fight.seal.size()
+
+
+static func initial_offerings(r: Dictionary, foe: String) -> int:
+	if foe == "archivist" and Birthday.kept(r):
+		return 1
+	return Crossing.lanterns(r, foe)
 
 
 static func deal(r: Dictionary) -> void:
@@ -43,14 +55,7 @@ static func deal(r: Dictionary) -> void:
 	f.used = false
 	f.assisted = false
 	f.matched = 0
-	f.hand.clear()
-	for i in 5:
-		if f.draw.is_empty():
-			f.draw = f.discard
-			f.discard = []
-			Luck.shuffle(r, f.draw)
-		if not f.draw.is_empty():
-			f.hand.append(f.draw.pop_back())
+	draw_hand(r)
 
 	var pattern: PackedStringArray = Book.ENEMIES[f.foe][1].split(" ")
 	f.phase_two = f.boss and f.hp * 2 <= f.max_hp
@@ -241,11 +246,38 @@ static func end_turn(r: Dictionary, cover := false) -> void:
 	next_hand(r)
 
 
-static func next_hand(r: Dictionary) -> void:
-	var f: Dictionary = r.fight
+static func discard_hand(f: Dictionary) -> void:
 	for id in f.hand:
 		if id != "":
 			f.discard.append(id)
+	f.hand.clear()
+
+
+static func draw_hand(r: Dictionary) -> void:
+	var f: Dictionary = r.fight
+	for i in 5:
+		if f.draw.is_empty():
+			f.draw = f.discard
+			f.discard = []
+			Luck.shuffle(r, f.draw)
+		if not f.draw.is_empty():
+			f.hand.append(f.draw.pop_back())
+
+
+# The hour replaces cards inside the same turn. No second skill or flower tick.
+static func borrow(r: Dictionary) -> bool:
+	if not Birthday.available(r):
+		return false
+	r.bird = "spent"
+	discard_hand(r.fight)
+	draw_hand(r)
+	r.fight.energy += Birthday.ENERGY
+	return true
+
+
+static func next_hand(r: Dictionary) -> void:
+	var f: Dictionary = r.fight
+	discard_hand(f)
 	var stolen: bool = f.move == "theft" and cursed(f)
 	deal(r)
 	if stolen:

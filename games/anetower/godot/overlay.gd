@@ -1,5 +1,6 @@
 extends RefCounted
 const Forms := preload("forms.gd")
+const Aviary := preload("aviary.gd")
 const Bindery := preload("bindery.gd")
 const Page := preload("canvas.gd")
 const Book := preload("book.gd")
@@ -22,6 +23,9 @@ static func toolbar(p: Page, r: Dictionary, record: Dictionary) -> void:
 
 static func show(p: Page, panel: String, r: Dictionary, page: int, id: String, marked: int) -> void:
 	p.zones.clear()
+	if panel == "bird":
+		Aviary.choose(p, r)
+		return
 	if panel == "bindery":
 		Bindery.shop(p, r, page, marked)
 		return
