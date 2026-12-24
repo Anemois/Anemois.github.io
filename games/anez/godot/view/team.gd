@@ -50,18 +50,36 @@ func panels() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	if status:
 		var wide := hud.width(status, 18) + 32
-		out.append(Rect2(size.x - 24 - wide, _top(), wide, 34))
+		out.append(Rect2(size.x - 24 - wide, _status_top(), wide, 34))
 	elif code:
 		var big := world.players.size() < 2
 		var wide := 300.0 if big else 190.0
 		out.append(Rect2(size.x - 24 - wide, _top(), wide, 104.0 if big else 62.0))
-	# and the tags over their heads
-	for p in world.players if camera else []:
-		var over := camera.unproject_position(Vector3(p.pos.x, 2.5, p.pos.y))
-		if p.id != me and p.alive and _room_for_tags().has_point(over):
-			var wide := hud.width(_tag(p), 17) + 12.0
-			out.append(Rect2(over.x - wide * 0.5, over.y - 18, wide, 27))
 	return out
+
+
+## The tags over their heads, and what to do for one on the ground: hud.lay_out finds room for them.
+func tags() -> Array[Array]:
+	var out: Array[Array] = []
+	for p in world.players if camera and world else []:
+		var at := p.seen(part)
+		var spot := camera.unproject_position(Vector3(at.x, 0.6, at.y))
+		if p.id == me or not p.alive or not _room_for_tags().has_point(spot):
+			continue
+		var top := camera.unproject_position(Vector3(at.x, 2.5, at.y))
+		if p.down:
+			top.y = spot.y - 48.0
+		var wide := maxf(hud.width(_tag(p), 17), 54.0) + 12.0
+		out.append([p.id, Rect2(top.x - wide * 0.5, top.y - 18, wide, 27)])
+		if _can_help(p):
+			wide = hud.width("HOLD E: GET %s UP" % called(p.id), 21) + 22
+			out.append(["up", Rect2(spot.x - wide * 0.5, spot.y + 46, wide, 30)])
+	return out
+
+
+func _can_help(p: Fighter) -> bool:
+	var i := world.player(me)
+	return p.down and i != null and i.standing() and p.saving <= 0.0 and world.fallen_near(i) == p
 
 
 func _room_for_tags() -> Rect2:
@@ -73,12 +91,17 @@ func _top() -> float:
 	return 140.0 if world.phase == World.NIGHT and world.kind == Kinds.HERD else 96.0
 
 
+## A long line: below the voice in the middle.
+func _status_top() -> float:
+	return 200.0
+
+
 func _room() -> void:
 	if status:
 		var wide := hud.width(status, 18) + 32
 		var mid := size.x - 24 - wide * 0.5
-		draw_rect(Rect2(mid - wide * 0.5, _top(), wide, 34), Hud.INK)
-		_write(status, Vector2(mid, _top() + 24), 18, Hud.AMBER, 0.5)
+		draw_rect(Rect2(mid - wide * 0.5, _status_top(), wide, 34), Hud.INK)
+		_write(status, Vector2(mid, _status_top() + 24), 18, Hud.AMBER, 0.5)
 		return
 	# big while the host is alone, smaller once somebody came
 	var big := world.players.size() < 2
@@ -115,11 +138,12 @@ func _friend(p: Fighter) -> void:
 		_ring(p, spot, mine)
 		if mine:
 			return
-	var top := camera.unproject_position(Vector3(at.x, 2.5, at.y))
-	if p.down:
-		top.y = spot.y - 48.0
-	var wide := maxf(hud.width(_tag(p), 17), 54.0) + 12.0
-	draw_rect(Rect2(top.x - wide * 0.5, top.y - 18, wide, 27), Hud.INK)
+	if not hud.tag_at.has(p.id):
+		return
+	var box: Rect2 = hud.tag_at[p.id]
+	var wide := box.size.x
+	var top := box.position + Vector2(wide * 0.5, 18)
+	draw_rect(box, Hud.INK)
 	_write(_tag(p), top + Vector2(0, -2), 17, color, 0.5)
 	if not p.down:
 		draw_rect(Rect2(top.x - wide * 0.5 + 5, top.y + 2, wide - 10, 4), Color(1, 1, 1, 0.2))
@@ -135,11 +159,10 @@ func _ring(p: Fighter, spot: Vector2, mine: bool) -> void:
 		draw_arc(spot, 34.0, -PI * 0.5, -PI * 0.5 + TAU * p.saving, 40, Hud.PAPER, 8.0, true)
 	else:
 		draw_arc(spot, 34.0, -PI * 0.5, -PI * 0.5 + TAU * left, 40, Color(Hud.RED.lightened(0.2), beat), 8.0, true)
-	var i := world.player(me)
-	if not mine and i and i.standing() and p.saving <= 0.0 and world.fallen_near(i) == p:
-		var wide := hud.width("HOLD E: GET %s UP" % called(p.id), 21) + 22
-		draw_rect(Rect2(spot.x - wide * 0.5, spot.y + 46, wide, 30), Hud.AMBER)
-		_write("HOLD E: GET %s UP" % called(p.id), spot + Vector2(0, 68), 21, Hud.DARK, 0.5)
+	if not mine and hud.tag_at.has("up") and _can_help(p):
+		var box: Rect2 = hud.tag_at.up
+		draw_rect(box, Hud.AMBER)
+		_write("HOLD E: GET %s UP" % called(p.id), Vector2(box.get_center().x, box.position.y + 22), 21, Hud.DARK, 0.5)
 
 
 func _arrow(p: Fighter, spot: Vector2, room: Rect2) -> void:
@@ -151,14 +174,18 @@ func _arrow(p: Fighter, spot: Vector2, room: Rect2) -> void:
 	if p.down:
 		grow = 1.35 + 0.25 * sin(hud.age * 10.0)
 		color = color.lerp(Color.WHITE, 0.35 + 0.35 * sin(hud.age * 10.0))
-	var at := hud.places.settle(Rect2(middle + way * reach - Vector2(32, 32), Vector2(64, 64)), Rect2(Vector2.ZERO, size)).get_center()
+	# the arrow and the name beside it want one room for both
+	var text := called(p.id) + " IS DOWN" if p.down else _tag(p)
+	var wide := hud.width(text, 17) + 12.0
+	var off := -way * (30.0 + absf(way.x) * wide * 0.5)
+	var both := Rect2(-32, -32, 64, 64).merge(Rect2(off.x - wide * 0.5, off.y - 12, wide, 23))
+	var from := middle + way * reach
+	var at := hud.places.settle(Rect2(from + both.position, both.size), Rect2(Vector2.ZERO, size)).position - both.position
 	var side := way.orthogonal() * 15.0 * grow
 	var head := PackedVector2Array([at + way * 20.0 * grow, at + side - way * 8.0, at - way * 2.0, at - side - way * 8.0])
 	draw_colored_polygon(PackedVector2Array([head[0] + way * 5.0, head[1] + side * 0.3 - way * 5.0, head[3] - side * 0.3 - way * 5.0]), Hud.INK)
 	draw_colored_polygon(head, color)
-	var text := called(p.id) + " IS DOWN" if p.down else _tag(p)
-	var wide := hud.width(text, 17) + 12.0
-	var label := at - way * (30.0 + absf(way.x) * wide * 0.5)
+	var label := at + off
 	draw_rect(Rect2(label.x - wide * 0.5, label.y - 12, wide, 23), Hud.INK)
 	_write(text, label + Vector2(0, 6), 17, color, 0.5)
 

@@ -15,6 +15,10 @@ var team: Team
 var petrol: Petrol
 var tonight: Tonight
 var jobs: Jobs
+var radio: Radio
+var voice := Voice.new()  # the one thing to do right now
+var ask := Ask.new()  # before a night that begins in need
+var lesson := {}  # what would have saved me
 var omens: Omens
 var fork: Fork
 var sound: Sound
@@ -95,6 +99,11 @@ func _ready() -> void:
 	jobs = Jobs.new()
 	jobs.hud = hud
 	layer.add_child(jobs)
+	radio = Radio.new()
+	radio.hud = hud
+	radio.camera = camera
+	radio.voice = voice
+	layer.add_child(radio)
 	fork = Fork.new()
 	fork.hud = hud
 	layer.add_child(fork)
@@ -102,6 +111,12 @@ func _ready() -> void:
 	add_child(omens)
 	hud.dare = dare
 	stage.fill(book)
+	if dev.has("new"):
+		book.learned = {}
+	voice.learned = book.learned
+	for lesson_: String in ["shove", "wire"]:
+		if Advice.knows(voice.learned, lesson_):
+			tips["wired" if lesson_ == "wire" else lesson_] = true
 	Page.listen()
 	_title()
 	if dev.has("room"):
@@ -110,9 +125,9 @@ func _ready() -> void:
 		_start(dev.has("host"))
 
 
-## ?room=CODE joins a friend, ?luck=5&beat=2.1.0 is a friend's luck and how far they came (Page.dare). For tests: ?dev=night3, day1, bus, roads (the two signs), lost (the end), title or shell (one shell into a packed street, &hold=0.5 stops the world that long after it) jumps there, &kind=road, runners, storm, herd or plain says what comes that night, ?host does it with a room, ?bot lets
+## ?room=CODE joins a friend, ?luck=5&beat=2.1.0 is a friend's luck and how far they came (Page.dare). For tests: ?dev=night3, day1, bus, roads (the two signs), lost (the end, &at=60&out=45 in the dark since then), title or shell (one shell into a packed street, &hold=0.5 stops the world that long after it) jumps there, &kind=road, runners, storm, herd or plain says what comes that night, ?host does it with a room, ?bot lets
 ## the computer play, ?calm keeps everybody alive, ?crowd=300 keeps that many bodies there at night, ?server= is
-## another relay, ?bot=call, carry or side plays that job, ?at=30 begins that many seconds into it, ?fuel=12 with so much in the tank at night, ?alarm=3 lets a car howl three seconds later (?car=0 says which), ?gun=1 is the nail gun, ?stop=2&start=boarded, depot, cars or dusk is another stop, ?kept=2.3 is a run on the title that can go on (stop, day), ?road=1 takes the right-hand road by itself, ?save writes the save in spite of ?dev, ?down=1 knocks that player down six seconds into the night, ?trace writes down where everybody is.
+## another relay, ?bot=call, carry or side plays that job, ?at=30 begins that many seconds into it, ?fuel=12 with so much in the tank at night, ?alarm=3 lets a car howl three seconds later (?car=0 says which), ?gun=1 is the nail gun, ?stop=2&start=boarded, depot, cars or dusk is another stop, ?kept=2.3 is a run on the title that can go on (stop, day), ?road=1 takes the right-hand road by itself, ?save writes the save in spite of ?dev, ?down=1 knocks that player down six seconds into the night, ?new forgets what the voice has taught, ?trace writes down where everybody is.
 func _read_address() -> void:
 	var text := " ".join(OS.get_cmdline_user_args())
 	if OS.has_feature("web"):
@@ -188,6 +203,7 @@ func _start(together := false, from := {}) -> void:
 		if dev.has("car"):
 			world.noises.cars = [int(dev.car as String) % Block.CARS.size()]
 	hud.world = world
+	lesson = {}
 	_enter()
 
 
@@ -477,6 +493,7 @@ func _hands() -> Order:
 	o.ready = taps.has("ready")
 	o.use = Input.is_physical_key_pressed(KEY_E)
 	taps.clear()
+	ask.hear(o, world, me)
 	return o
 
 
@@ -519,12 +536,18 @@ func _process(dt: float) -> void:
 	var i := world.player(me)
 	props.ghost(world, _mouse(0.0), turn, building or clock < 0.5, i.pos if i else Vector2.ZERO)
 	_tell_texts(part)
-	Hints.collect(hud, world, me, tips, clock, camera)
+	Hints.collect(hud, world, me, tips, clock, camera, voice.said if hud.screen == "" else {})
+	loud.beacon = voice.said.at if voice.urgent() and voice.said.what == "can" and hud.screen == "" else Vector2.ZERO
 	_shout(dt)
 	tonight.world = world
 	jobs.world = world
 	jobs.me = me
-	hud.others = team.panels() + tonight.panels() + jobs.panels()
+	radio.world = world
+	radio.me = me
+	hud.others = team.panels() + tonight.panels() + jobs.panels() + radio.panels()
+	hud.tags = team.tags()
+	hud.ask = ask.text if hud.screen == "" else ([] as Array[String])
+	hud.lesson = lesson
 	_loops(dt)
 	if hud.screen == "fork" and dev.has("road") and hud.age > 5.0 and not mirror:
 		_press("road%d" % (int(dev.road as String) & 1))
@@ -584,6 +607,9 @@ func _step() -> void:
 			host.stepped()
 	if dev.has("trace"):
 		_trace()
+	voice.hear(world, me)
+	if voice.urgent() and voice.age == 0.0 and hud.screen == "":
+		sound.play("empty", 0.7, 1.7)  # the radio clicks
 	step_ms = lerpf(step_ms, (Time.get_ticks_usec() - at) / 1000.0, 0.05)
 	_show_events()
 
@@ -626,20 +652,18 @@ func _trace() -> void:
 
 ## Hints I have understood, and what I feel.
 func _mine(e: Dictionary) -> void:
+	if Voice.TEACHES.has(e.what) and (e.what != "ready" or e.on) and not bot and voice.done(Voice.TEACHES[e.what] as String, world):
+		book.learned = voice.learned
+		if not dev.has("dev") or dev.has("save"):
+			book.save()
 	match e.what:
 		"hurt": hud.hurt = 1.0
 		"crate": tips.crate = true
 		"can": tips.can = true
 		"poured": tips.pour = true
-		"hammer": tips.hammer = true
-		"no":
-			var mine := world.player(me)
-			if mine and world.phase == World.DAY and mine.pos.distance_to(e.at as Vector2) > World.REACH:
-				hud.news("", "TOO FAR AWAY TO BUILD: GO NEARER")
-			elif world.planks <= 0:
-				hud.news("", "NO PLANKS LEFT: LOOK FOR CRATES WITH WOOD")
-		"shot", "nail": tips.shoot = true
-		"shove": tips.shove = true
+		"down", "fall":  # the World is still as it was: what lay where, and for how long it was dark
+			lesson = Lesson.of(world, me, world.lost_at if world.phase == World.LOST else world.time)
+		"up": lesson = {}
 		"throw": tips.throw = true
 		"swap": tips.swap = true
 		"wired": tips.wired = true
@@ -649,53 +673,22 @@ func _news(e: Dictionary) -> void:
 	match e.what:
 		"day":
 			_note()
+			lesson = {}
 			if hud.screen in ["end", "fork"]:  # down the road, or the host has started the next run
 				if mirror and hud.screen == "end":
 					was_best = book.best
 				effects.clear()
 				sky.day = 1.0
 				_enter()
-			if world.way > 1 and world.night == 1:
-				hud.news("STOP %d: %s" % [world.stop(), Roads.NAMES[world.start]], Words.arrived(world))
-			elif _shared():
-				hud.news("YOU: %s" % Jobs.NAMES[world.player(me).job], Jobs.told(world, me))
-			elif world.night == 1:
-				hud.news("KEEP THE LIGHTS ON", "BRING PETROL TO THE GENERATOR BEFORE NIGHT")
-			else:
-				hud.news("DAY %d" % world.night, "%d COME TONIGHT, FROM %s" % [world.total, Words.from_where(world)])
-		"dusk": hud.news("TONIGHT: %s" % Words.kind(world), " ".join(Words.plan(world)))
-		"night":
-			_note(true)
-			hud.news("NIGHT %d: %s" % [world.night, Words.kind(world)], Words.night(world))
-		"strike":
-			if e.on:
-				hud.news("LIGHTS OUT", "LIGHTNING STOPPED THE GENERATOR: HOLD E THERE")
+		"night", "bus": _note(true)
+		"dawn": _note()
 		"dropped":
 			if e.who == me:
 				shouts.append(["CAN DOWN", e.at, 0.0])
-		"dawn":
-			_note()
-			hud.news("DAWN", Words.dawn(world))
-		"bus":
-			_note(true)
-			hud.news("THE GENERATOR IS FINISHED", "RUN FOR THE BUS: SOUTH, DOWN THE AVENUE")
-		"low": hud.news("THE LIGHT IS GOING", "%s OF PETROL LEFT" % Words.seconds(world.fuel))
-		"dry": hud.news("LIGHTS OUT", "PETROL WITHIN %d SECONDS, OR THE BLOCK FALLS" % ceili(World.DARK_SHARED) if _shared() else "NOW THEY HEAR YOUR STEPS, AND THEY RUN." if world.cans.is_empty() else "NOW THEY HEAR YOUR STEPS, AND THEY RUN. THERE IS STILL PETROL OUT THERE.")
 		"poured":
 			petrol.glow = 1.0
 			if world.phase == World.NIGHT:
 				shouts.append([("+%d" if e.who == me else Team.called(e.who as int) + ": +%d") % e.kind, Block.GENERATOR, 0.0])
-		"power":
-			if not e.on:
-				hud.news("LIGHTS OUT", "THEY BROKE THE GENERATOR: HOLD E THERE" if _shared() else "THEY BROKE THE GENERATOR. NOW THEY HEAR YOUR STEPS, AND THEY RUN.")
-			else:
-				hud.news("LIGHT", "THEY SLOW DOWN AGAIN")
-			tips.power = tips.has("power") or e.on
-		"surge": hud.news("", ["", "MORE OF THEM", "THEY KEEP COMING", "THE LAST WAVE"][e.number])
-		"boomed":
-			if e.kills >= 6:
-				hud.news("%d AT ONCE" % e.kills)
-		"built": tips.build = true
 		"boom": tips.barrel = true
 		"alarm":
 			tips.alarm = true
@@ -704,22 +697,14 @@ func _news(e: Dictionary) -> void:
 		"heard":
 			if e.count > 0 and e.kind in [Noises.ALARM, Noises.CRACKER]:
 				shouts.append(["%d HEARD THAT" % e.count, e.at, 0.0])
-		"joined":
-			if e.who != me:
-				hud.news("%s JOINED" % Team.called(e.who as int), "YOU: %s. %s" % [Jobs.NAMES[world.player(me).job], Jobs.told(world, me)] if world.phase == World.DAY else "")
-		"left": hud.news("%s LEFT" % Team.called(e.who as int))
-		"down":
-			if e.who != me:
-				hud.news("%s IS DOWN" % Team.called(e.who as int), "GET THERE AND HOLD E")
-		"up":
-			if e.by < 4 and e.by >= 0:
-				hud.news("BACK ON YOUR FEET" if e.who == me else "%s IS BACK UP" % Team.called(e.who as int))
-		"died":
-			if e.who != me:
-				hud.news("%s BLED OUT" % Team.called(e.who as int), "BACK AT DAWN, IF YOU HOLD")
 		"won", "lost":
+			if e.what == "lost" and lesson.is_empty():
+				lesson = Lesson.of(world, me, world.lost_at)
 			_note(e.what == "lost")
 			_screen("end" if e.what == "lost" else "fork")
+	var two := News.of(e, world, me, _shared())
+	if two:
+		hud.news(two[0], two[1])
 
 
 ## Into the book: how far this run has come, and where it can go on. `tried` once something has begun that can be lost:

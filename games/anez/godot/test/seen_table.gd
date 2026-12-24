@@ -1,5 +1,7 @@
 extends SceneTree
-## `-- night 3 lucks first [camera distance]`, `-- shell lucks first` or `-- new lucks first`.
+## `-- night 3 lucks first [camera distance]`, `-- shell lucks first` or `-- new lucks first [all] [hasty]`:
+## newcomers, who read the screen and who don't, with a line for each luck; hasty ones start
+## the first night in its first second.
 
 
 func _initialize() -> void:
@@ -27,12 +29,13 @@ func _initialize() -> void:
 				text += "  %d (%d>%d>%d)" % [r.kills, r.before, r.after, r.closed]
 			print("%2d m, kills (lane before > after 0.5 s > after 3 s):%s" % [away, text])
 	else:
-		for good: bool in [true, false]:
+		var hasty := a.size() > 4
+		for reads: bool in [true, false]:
 			var held := 0
-			var text := ""
 			for l in int(a[1]):
-				var r: Dictionary = seen.newcomer(int(a[2]) + l, good)
+				var r: Dictionary = seen.newcomer(int(a[2]) + l, reads, hasty)
 				held += int(r.held as bool)
-				text += " %d" % (r.health if r.held else -r.at)
-			print("a newcomer, %s first day: held %d of %d, health left (or -second lost)%s" % ["good" if good else "wasted", held, int(a[1]), text])
+				if a.size() > 3:
+					print("  luck %d: %s at %d s, %d hp, light for %d s at nightfall, %d s in the dark, %d boards, %d cans left%s %s" % [int(a[2]) + l, "held" if r.held else "LOST", r.at, r.health, r.fuel, r.dark, r.boards, r.cans, "" if r.power else ", generator down", r.heard])
+			print("a newcomer who %s the screen, lucks %s up: holds night 1 on %d of %s" % ["reads" if reads else "ignores", a[2], held, a[1]])
 	quit()

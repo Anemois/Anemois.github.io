@@ -90,6 +90,12 @@ static func line(world: World, me: int) -> String:
 	return ""
 
 
+## The same as it is drawn: the voice may be saying already that petrol is wanted.
+static func heading(world: World, me: int, told: bool) -> String:
+	var text := line(world, me)
+	return "" if told and text.begins_with("TANK LOW") else text
+
+
 ## Marks over cars: place, is it ready to howl, and is it mine to see to.
 static func marks(world: World, me: int) -> Array[Array]:
 	var out: Array[Array] = []
@@ -138,7 +144,7 @@ func panels() -> Array[Rect2]:
 		return out
 	if world.phase == World.DAY:
 		out.append(Rect2(LIST, Vector2(268, 8 + ROW * world.players.size())))
-	var text := line(world, me)
+	var text := heading(world, me, hud.one_thing != Vector2.ZERO)
 	if text:
 		out.append(_line_box(text))
 	return out
@@ -157,7 +163,7 @@ func _draw() -> void:
 	if _pulse > 0.0:
 		for k in 4:
 			draw_rect(Rect2(Vector2.ONE * (k * 8.0 + 4.0), size - Vector2.ONE * (k * 16.0 + 8.0)), Color(_color, _pulse * (0.5 - k * 0.12)), false, 8.0)
-	var text := line(world, me)
+	var text := heading(world, me, hud.one_thing != Vector2.ZERO)
 	if text:
 		var box := _line_box(text)
 		var calls := world.quiet > 0 and world.lit()

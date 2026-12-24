@@ -229,6 +229,7 @@ func _advance() -> void:
 			_head_for(_snaps[0])
 	while not _events.is_empty() and _events[0].step <= shown:
 		_happen(_events.pop_front() as Dictionary)
+	world.note_light()
 
 
 func _glide() -> void:
@@ -392,6 +393,8 @@ func _happen(e: Dictionary) -> void:
 			l.from = e.at
 			l.at = e.to
 			world.lures.append(l)
+		"night":
+			world.blackouts = []
 	world.events.append(e)
 
 

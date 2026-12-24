@@ -41,7 +41,8 @@ func travel(world: World) -> void:
 		world.arrive()
 
 
-## ?dev=roads: in the bus, before the two signs. ?dev=lost: a run that has just ended, after ?at seconds of night 2.
+## ?dev=roads: in the bus, before the two signs. ?dev=lost: a run that has just ended, after ?at seconds of night 2,
+## and in the dark since second ?out.
 func end(world: World, which: String) -> void:
 	travel(world)
 	world.all_killed = 812
@@ -58,6 +59,10 @@ func end(world: World, which: String) -> void:
 	world._begin_day()
 	world._begin_night()
 	world.time = float(dev.get("at", "60") as String)
+	if dev.has("out"):  # it went dark then, and the cans are still out there
+		world.fuel = 0.0
+		world.out_at = float(dev.out as String)
+		world.blackouts = [Vector2(world.out_at, world.time)]
 	for i in 40:
 		world._add_body(world.gates().pick_random() as int, 0.0)
 	world.players[0].alive = false

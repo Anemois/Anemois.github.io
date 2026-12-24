@@ -97,8 +97,10 @@ func _marks() -> void:
 		_point(Block.GENERATOR, 2.0, room, 0, true)
 	var enough := world.fuel >= (World.NIGHT_TIME - world.time if world.phase == World.NIGHT else world.tank() - 1.0) or not Jobs.mine(world, me, Fighter.PETROL)
 	for c in world.cans:
-		_point(Vector2(c.x, c.y), 1.7, room, int(c.z), not mine.carrying and not enough)
-	for m in Jobs.marks(world, me):
+		var at := Vector2(c.x, c.y)
+		# while the voice is urgent, there is one thing to do and not five
+		_point(at, 1.7, room, int(c.z), not mine.carrying and not enough and (not hud.one_thing or at.distance_to(hud.one_thing) < 0.5))
+	for m in Jobs.marks(world, me) if not hud.one_thing else []:
 		_point(m[0], 2.2, room, CAR if m[1] else DEAD_CAR, m[2])
 
 
@@ -123,6 +125,8 @@ func _point(at: Vector2, high: float, room: Rect2, worth: int, wanted: bool) -> 
 	var reach := minf(room.size.x * 0.5 / maxf(absf(way.x), 0.001), room.size.y * 0.5 / maxf(absf(way.y), 0.001))
 	var edge := spot_for(middle + way * reach, true, true)
 	draw_circle(edge, 25.0, Hud.INK)
+	if at.distance_to(hud.target) < 0.5:
+		draw_arc(edge, 28.0 + absf(sin(_age * 4.0)) * 4.0, 0, TAU, 32, Hud.AMBER, 5.0, true)
 	var side := way.orthogonal() * 13.0
 	var tip := edge + way * (40.0 + beat * 0.6)
 	draw_colored_polygon(PackedVector2Array([tip, tip - way * 14.0 + side, tip - way * 14.0 - side]), Hud.AMBER)

@@ -10,7 +10,8 @@ const DARK := Color(0.05, 0.04, 0.04)
 const NARROW := 0.76
 const INK := Color(0.03, 0.03, 0.05, 0.78)
 const NEWS := 3.6  # seconds a piece of news stays
-const MOST_HINTS := 2  # at once
+const COLUMN := 612.0  # between the panel on the left and the guns on the right
+const MOST_HINTS := 1  # at once: who has to read two reads none
 const READ := 2.2  # seconds the end screen only tells why, before it can be left
 const STILL := 0.5  # and it wants a moment without clicks first, from whoever was still shooting
 
@@ -32,6 +33,12 @@ var copied := 0.0
 var hints: Array[Array] = []  # text, place on the screen
 var arrows: Array[Vector2] = []  # places on the screen the horde is pouring in from, usually outside it
 var alarms: Array[Vector2] = []  # places on the screen of the cars that can still howl
+var tags: Array[Array] = []  # over my friends: whose, and the box it wants; lay_out finds the room
+var tag_at := {}  # whose -> where it went
+var ask: Array[String] = []  # what is at stake, asked before the night begins
+var lesson := {}  # what would have saved me, see Lesson
+var target := Vector2.ZERO  # the place in the street the voice points at
+var one_thing := Vector2.ZERO  # the same when it is urgent: the rest steps back
 var shouts: Array[Array] = []  # text, place on the screen, how strong
 var overlay := ""  # F3
 var places := Places.new()  # what is taken on the screen this frame, for everybody who draws on it
@@ -169,21 +176,57 @@ func panels() -> Array[Rect2]:
 	var me_ := world.player(me)
 	var up := me_ != null and me_.standing()
 	if me_ and not up:
-		out.append(Rect2(size.x * 0.5 - 230, size.y - 190, 460, 84))
-	if _news_age < NEWS:
-		var low := _news_low(up)
-		if _news:
-			var wide := width(_news, 70)
-			out.append(Rect2(size.x * 0.5 - wide * 0.5, low - 56, wide, 62))
-		if _news_small:
-			var wide := width(_news_small, 27)
-			out.append(Rect2(size.x * 0.5 - wide * 0.5, low + 12, wide, 34))
+		out.append(_fallen_box(me_))
+	if ask:
+		out.append(_ask_box())
+	elif _news_age < NEWS:
+		for row in news_rows():
+			var wide := width(row[0] as String, row[1] as int)
+			out.append(Rect2(size.x * 0.5 - wide * 0.5, row[2] - row[1] * 0.8, wide, row[1] as float))
 	return out
 
 
-## Low down, away from the bar and the marks.
-func _news_low(up: bool) -> float:
-	return size.y - (128.0 if up else 240.0)
+func _ask_box() -> Rect2:
+	return Rect2(size.x * 0.5 - COLUMN * 0.5, size.y - 220, COLUMN, 132)
+
+
+func _fallen_box(me_: Fighter) -> Rect2:
+	var high := 112.0 if not me_.alive and Lesson.short(lesson) else 84.0
+	return Rect2(size.x * 0.5 - COLUMN * 0.5, size.y - 106 - high, COLUMN, high)
+
+
+## Low down, away from the bar and the marks: the big line above the guns, the small one between them and my health, in
+## two rows when it is long. Each row: text, size of the letters, height on the screen.
+func news_rows() -> Array[Array]:
+	var me_ := world.player(me)
+	var low := _fallen_box(me_).position.y - 50.0 if me_ and not me_.standing() else size.y - 128.0
+	var rows: Array[Array] = []
+	var small: Array[String] = [_news_small]
+	if width(_news_small, 27) > COLUMN:
+		small = _halves(_news_small)
+		low -= 30.0
+	if _news:
+		rows.append([_news, _fitting(_news, 70, size.x - 60.0), low])
+	for k in small.size():
+		if small[k]:
+			rows.append([small[k], _fitting(small[k], 27, COLUMN), low + 38.0 + k * 30.0])
+	return rows
+
+
+## The letters as big as asked, or smaller so that the line has room.
+func _fitting(text: String, size_: int, wide: float) -> int:
+	return mini(size_, int(size_ * wide / maxf(1.0, width(text, size_))))
+
+
+## A long line in two, at the space nearest to its middle.
+static func _halves(text: String) -> Array[String]:
+	var cut := -1
+	for k in text.length():
+		if text[k] == " " and absf(k - text.length() * 0.5) < absf(cut - text.length() * 0.5):
+			cut = k
+	if cut < 0:
+		return [text]
+	return [text.left(cut).strip_edges(), text.substr(cut + 1).strip_edges()]
 
 
 ## Where each hint, shout and red arrow goes. The rest of the screen then asks `places` in turn.
@@ -194,7 +237,10 @@ func lay_out() -> Dictionary:
 	var room := Rect2(24, 96, size.x - 48, size.y - 130)
 	if body.has_area():
 		places.taken.append(body)
-	var out := {"hints": [], "shouts": [], "arrows": []}
+	var out := {"hints": [], "shouts": [], "arrows": [], "alarms": []}
+	tag_at = {}
+	for t in tags:
+		tag_at[t[0]] = places.settle(t[1] as Rect2, Rect2(24, 96, size.x - 48, size.y - 120))
 	for h in hints.slice(0, MOST_HINTS):
 		var wide := width(h[0] as String, 23) + 24
 		out.hints.append(places.settle(Rect2((h[1] as Vector2) - Vector2(wide * 0.5, 23), Vector2(wide, 40)), room))
@@ -205,6 +251,11 @@ func lay_out() -> Dictionary:
 		var edge := a.clamp(Vector2(46, 130), size - Vector2(46, 110))
 		if edge.distance_to(a) > 20.0:
 			out.arrows.append([places.settle(Rect2(edge - Vector2(28, 28), Vector2(56, 56)), room).get_center(), (a - size * 0.5).normalized()])
+	for a in alarms:
+		if room.has_point(a) and a.y < size.y - 100.0:
+			var spot := places.settle(Rect2(a - Vector2(17, 17), Vector2(34, 34)), room).get_center()
+			if spot.distance_to(a) < 70.0:  # further off nobody would know which car it means
+				out.alarms.append(spot)
 	return out
 
 
@@ -278,9 +329,7 @@ func _play() -> void:
 		if h.size() > 2 and h[2] > 0.0:
 			draw_rect(Rect2(box.position + Vector2(0, 34), Vector2(box.size.x * h[2], 6)), PAPER)
 
-	for a in alarms:
-		if a.y < 100.0 or a.y > size.y - 100.0:
-			continue
+	for a: Vector2 in spots.alarms:
 		var strong := 0.55 + 0.45 * float(fmod(age, 1.2) < 0.5)
 		draw_circle(a, 15.0, INK)
 		draw_circle(a, 4.5, Color(RED, strong))
@@ -294,11 +343,12 @@ func _play() -> void:
 		write(s[0] as String, Vector2(box.get_center().x, box.position.y + 38), 40, Color(AMBER, s[2] as float), 0.5)
 
 	_fallen(world.player(me))
-	if _news_age < NEWS and screen == "":
+	if ask and screen == "":
+		_question()
+	elif _news_age < NEWS and screen == "":
 		var show_ := minf(1.0, minf(_news_age * 5.0, (NEWS - _news_age) * 2.0))
-		var low := _news_low(world.player(me) != null and world.player(me).standing())
-		write(_news, Vector2(size.x * 0.5, low), 70, Color(AMBER, show_), 0.5)
-		write(_news_small, Vector2(size.x * 0.5, low + 38), 27, Color(PAPER, show_), 0.5)
+		for row in news_rows():
+			write(row[0] as String, Vector2(size.x * 0.5, row[2]), row[1] as int, Color(AMBER if row[0] == _news else PAPER, show_), 0.5)
 
 	var mouse := get_local_mouse_position()
 	if screen == "":
@@ -341,12 +391,24 @@ func _guns(right: float, y: float) -> void:
 		draw_rect(Rect2(right - 288, y + 8, 118 * (1.0 - mine.reload_wait / World.NAIL_RELOAD), 5), STEEL)
 
 
+## What is at stake when the night is about to begin. The day goes on behind it.
+func _question() -> void:
+	var box := _ask_box()
+	draw_rect(box, Color(DARK, 0.92))
+	stripes(Rect2(box.position, Vector2(box.size.x, 12)))
+	var mid := box.get_center().x
+	write(ask[0], Vector2(mid, box.position.y + 54), _fitting(ask[0], 40, COLUMN - 40.0), AMBER, 0.5)
+	write(ask[1], Vector2(mid, box.position.y + 84), 27, PAPER, 0.5)
+	write("ENTER AGAIN, AND THE NIGHT BEGINS ANYWAY", Vector2(mid, box.position.y + 116), 20, Color(PAPER, 0.7), 0.5)
+
+
 ## What happens to me when I am not on my feet.
 func _fallen(me_: Fighter) -> void:
 	if not me_ or me_.standing() or world.phase >= World.WON:
 		return
-	var at := Vector2(size.x * 0.5, size.y - 150)
-	draw_rect(Rect2(at.x - 230, at.y - 40, 460, 84), INK)
+	var box := _fallen_box(me_)
+	var at := Vector2(size.x * 0.5, box.position.y + 40)
+	draw_rect(box, INK)
 	if me_.down:
 		write("HOLD ON..." if me_.saving > 0.0 else "YOU ARE DOWN", at, 40, PAPER if me_.saving > 0.0 else RED, 0.5)
 		write("A FRIEND NEXT TO YOU CAN HOLD E.  %d SECONDS LEFT" % ceili(me_.bleed), at + Vector2(0, 30), 20, PAPER, 0.5)
@@ -354,3 +416,4 @@ func _fallen(me_: Fighter) -> void:
 		write("YOU BLED OUT", at, 40, RED, 0.5)
 		var who := "WATCHING %s.  " % Team.called(mine.id) if mine != me_ else ""
 		write(who + "YOU ARE BACK AT DAWN" if world.phase == World.NIGHT else who, at + Vector2(0, 30), 20, PAPER, 0.5)
+		write(Lesson.short(lesson), at + Vector2(0, 58), 22, AMBER, 0.5)

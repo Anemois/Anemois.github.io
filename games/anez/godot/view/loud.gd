@@ -7,6 +7,8 @@ const RINGS := 14
 const GLOWS := 44
 const FADE: Array[float] = [0.4, 0.4, 0.5, 0.5]  # how long the ring stands at its full reach, by kind
 
+var beacon := Vector2.ZERO  # what the voice sends me to in the dark: it glows
+
 var _rings: MultiMeshInstance3D
 var _glows: MultiMeshInstance3D
 var _live: Array[Array] = []  # place, kind, age
@@ -46,6 +48,17 @@ func draw(dt: float, world: World, effects: Effects, clock: float, day: float) -
 			n = _glow(n, car, Vector3(0, 1.6, 0), 5.5, Color(1.0, 0.42, 0.06, 0.55))
 			if effects.flash.w < 3.0:
 				effects.flash = Vector4(noise.at.x, 2.2, noise.at.y, 3.0)
+	if beacon and n + 2 < GLOWS:
+		var beat := 0.75 + 0.25 * sin(clock * 6.0)
+		var at := Vector3(beacon.x, 0.8, beacon.y)
+		var eye := get_viewport().get_camera_3d().position
+		for k in 2:
+			# nearer to the camera and smaller, so it looks the same: else the street cuts its lower half off
+			var wide := (3.2 + 5.0 * k) * beat
+			var part := wide * 0.7 / at.distance_to(eye)
+			_glows.multimesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * wide * (1.0 - part)), at.lerp(eye, part)))
+			_glows.multimesh.set_instance_custom_data(n, Color(1.0, 0.55, 0.10, 1.5 - k * 0.8))
+			n += 1
 	_glows.multimesh.visible_instance_count = n
 
 

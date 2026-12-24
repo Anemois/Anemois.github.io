@@ -99,6 +99,7 @@ var rush := 0.0  # 1 when the dark makes them run
 var out_at := -1.0  # when the light went out this night, -1 while it is on
 var lost_at := 0.0  # the second of the phase it was lost in
 var dark := 0.0  # seconds without light this night
+var blackouts: Array[Vector2] = []  # from and to, in seconds of this night: for the bar at the end
 var last_run := false  # it was lost on the way to the bus
 var broken := 0  # barricades torn down this night
 var generator := GENERATOR_HEALTH
@@ -416,6 +417,7 @@ func _begin_night() -> void:
 	_owed = 0.0
 	broken = 0
 	dark = 0.0
+	blackouts = []
 	fate.seed = hash([fortune(), night, "night"])
 	# strays that are still here belong to the horde now
 	spawned += horde.count
@@ -676,7 +678,18 @@ func dark_left() -> float:
 	return DARK_SHARED - (time - out_at)
 
 
+## Writes down when it was dark. A guest does so too, from what it sees.
+func note_light() -> void:
+	if phase != NIGHT or lit():
+		return
+	if blackouts and time - blackouts[-1].y < 0.3:
+		blackouts[-1].y = time
+	else:
+		blackouts.append(Vector2(time, time))
+
+
 func _light() -> void:
+	note_light()
 	rush = move_toward(rush, 0.0 if lit() or phase == DAY or phase == DAWN else 1.0, STEP * 1.2)
 	if phase == NIGHT and not lit():
 		dark += STEP

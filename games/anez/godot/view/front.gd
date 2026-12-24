@@ -59,14 +59,19 @@ static func end(hud: Hud) -> void:
 	var show_ := clampf(hud.age * 1.5 - 0.3, 0.0, 1.0)
 	hud.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.05, 0.66 * show_))
 	var mid := size * 0.5
-	hud.write("THE BLOCK FELL", mid + Vector2(0, -216), 88, Color(Hud.RED, show_), 0.5)
-	var why := Words.lost(world)
-	hud.write(why[0], mid + Vector2(0, -166), 32, Color(Hud.PAPER, show_), 0.5)
-	hud.write(why[1], mid + Vector2(0, -134), 25, Color(Hud.AMBER, show_), 0.5)
+	# after a night its bar stands above the board, and everything moves up for it
+	var night := not world.last_run and world.lost_at < World.NIGHT_TIME
+	var top := -266.0 if night else -216.0
+	hud.write("THE BLOCK FELL", mid + Vector2(0, top), 88, Color(Hud.RED, show_), 0.5)
+	var why: Array = hud.lesson.text if hud.lesson else Words.lost(world)
+	hud.write(why[0], mid + Vector2(0, top + 50), 32, Color(Hud.PAPER, show_), 0.5)
+	hud.write(why[1], mid + Vector2(0, top + 86), 30 if hud.lesson else 25, Color(Hud.AMBER, show_), 0.5)
+	if night:
+		Lesson.bar(hud, world, hud.lesson, Rect2(mid.x - 346, mid.y + top + 110, 660, 44), show_)
 
 	# how far it went, on its own board
 	var now := Book.far_of(world)
-	var box := Rect2(mid.x - 330, mid.y - 112, 660, 176)
+	var box := Rect2(mid.x - 330, mid.y + top + (190 if night else 104), 660, 166)
 	hud.draw_rect(box, Color(0.045, 0.045, 0.065, 0.94 * show_))
 	hud.draw_rect(box, Color(Hud.AMBER if hud.record else Hud.PAPER, (1.0 if hud.record else 0.45) * show_), false, 5.0 if hud.record else 3.0)
 	hud.write(Words.stood(now), Vector2(mid.x, box.position.y + 68), 60, Color(Hud.AMBER, show_), 0.5)

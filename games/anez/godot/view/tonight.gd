@@ -99,8 +99,4 @@ static func notes(world: World, mine: Fighter, over: Callable) -> Array[Array]:
 	if world.phase == World.DAY and world.strays.car >= 0 and world.strays.can and world.horde.count > 0:
 		if mine.pos.distance_to(world.strays.can) < 12.0:
 			out.append(["RIGHT CLICK THE CAR: THEY FOLLOW ITS ALARM", over.call(Noises.car_middle(world.strays.car), 2.6) + Vector2(0, -36)])
-	elif world.phase == World.NIGHT:
-		var omen := world.omen()
-		if omen >= 0.0 and world.power:
-			out.append(["LIGHTNING IN %d: BE AT THE GENERATOR" % ceili(omen), over.call(Block.GENERATOR, 2.4)])
 	return out
