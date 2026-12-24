@@ -13,6 +13,9 @@ var routes: Array[Route] = [Route.new(), Route.new()]
 var headwind := false
 ## Waves before this one come quicker, see Ascent.
 var summit := 0
+var wave_now := 0
+## What pennants and courses make of a tower, in this wave and in the next.
+var standings: Array[Standing] = [Standing.new(), Standing.new()]
 ## What part of this wave and of the next each kind is, see Waves.mix.
 var mixes: Array[Dictionary] = [{}, {}]
 
@@ -29,13 +32,21 @@ const HARM := {"needler": 1.0, "lantern": 1.0, "mortar": 1.0, "bellows": 0.1}
 const WORTH := 1.12
 
 
+func _init() -> void:
+	for i in 2:
+		standings[i].route = routes[i]
+
+
 func turn_to(now: Vector2, next: Vector2, wave := 0) -> void:
 	winds = [now, next]
+	wave_now = wave
 	if wave > 0:
 		mixes = [Waves.mix(wave), Waves.mix(wave + 1)]
 	for i in 2:
 		routes[i].headwind = headwind
 		routes[i].build(winds[i])
+		standings[i].wind = winds[i]
+		standings[i].route = routes[i]
 
 
 ## Which wave: 0 this one, 1 the next.
@@ -51,6 +62,12 @@ func seconds(which: int, stats: Dictionary, spot: Vector2, wave: int) -> float:
 ## A Beacon works through others, and a far lance sees the whole sky: they never miss.
 func misses(which: int, stats: Dictionary, spot: Vector2) -> bool:
 	return stats.get("aura", 0.0) <= 0.0 and not stats.get("far", false) and air(which, stats, spot) < HARDLY * float(stats.range)
+
+
+## The same for one river.
+static func touches(route: Route, stats: Dictionary, spot: Vector2) -> bool:
+	return stats.get("aura", 0.0) > 0.0 or stats.get("far", false) \
+		or route.air_in(spot + route.wind * float(stats.drift), stats.range) >= HARDLY * float(stats.range)
 
 
 ## The towers that hardly touch this wave (where they stand) or the next (where they will stand).
@@ -86,10 +103,57 @@ func _crew(which: int, towers: Array[Tower], mover: Tower) -> Dictionary:
 	shut.fill(1.0)
 	var held := PackedFloat32Array()
 	held.resize(count)
+	var rest := PackedVector2Array()
+	var worths := PackedFloat32Array()
+	var still := 0
 	for tower in towers:
 		if tower != mover:
-			_add(which, tower.kind, tower.stats, _place(which, tower), value(tower), here, shut, held)
-	return {"here": here, "shut": shut, "held": held}
+			still = maxi(still, tower.still)
+			var worth := value(tower) * _power(which, tower, _place(which, tower), _others(which, towers, tower, mover))
+			rest.append(_place(which, tower))
+			worths.append(value(tower))
+			_add(which, tower.kind, tower.stats, _place(which, tower), worth, here, shut, held)
+	return {"here": here, "shut": shut, "held": held, "rest": rest, "worths": worths, "still": still}
+
+
+func _others(which: int, towers: Array[Tower], but: Tower, mover: Tower) -> PackedVector2Array:
+	var spots := PackedVector2Array()
+	if not standings[which].pennants.is_empty():
+		for tower in towers:
+			if tower != but and tower != mover:
+				spots.append(_place(which, tower))
+	return spots
+
+
+## How much more a tower does by the rules of that wave, standing at a spot (1: as usual).
+func _power(which: int, tower: Tower, spot: Vector2, others: PackedVector2Array) -> float:
+	var rules := standings[which]
+	if rules.is_plain():
+		return 1.0
+	var stays := spot == tower.pos and tower.sail >= 1.0
+	var from := tower.sail_from if tower.sail < 1.0 else tower.pos
+	var far := tower.fresh == wave_now + which if stays else from.distance_to(spot) >= Pennants.FRESH_FAR
+	var might := rules.might(tower.kind, spot, others, tower.still + which if stays else 0, far)
+	return might * (1.0 + tower.haste + rules.haste(tower.stats, spot, others)) / (1.0 + tower.haste)
+
+
+## What a newcomer at this spot does to its neighbours, as if it were strength of its own.
+func _company(which: int, crew: Dictionary, spot: Vector2) -> float:
+	var rules := standings[which]
+	if not rules.flies("lone") and not rules.flies("close"):
+		return 0.0
+	var rest: PackedVector2Array = crew.rest
+	var worths: PackedFloat32Array = crew.worths
+	var sum := 0.0
+	for i in rest.size():
+		var far := rest[i].distance_to(spot)
+		if rules.flies("lone") and far <= Pennants.LONE_FAR and rules.company(rest[i], rest, Pennants.LONE_FAR) == 1:
+			sum -= worths[i] * (Pennants.LONE_HASTE + Pennants.LONE_SLOW)
+		if rules.flies("close") and far <= Pennants.CLOSE_FAR:
+			var many := rules.company(rest[i], rest, Pennants.CLOSE_FAR) - 1
+			sum += worths[i] * (Pennants.CLOSE_MORE if many >= Pennants.CLOSE_LEAST else 0.0 if many + 1 < Pennants.CLOSE_LEAST
+				else Pennants.CLOSE_LESS + Pennants.CLOSE_MORE * Pennants.CLOSE_LEAST)
+	return sum
 
 
 ## Adds one tower to a crew.
@@ -105,11 +169,13 @@ func _add(which: int, kind: String, stats: Dictionary, spot: Vector2, worth: flo
 	var first := -1
 	var last := -1
 	var points := route.points
+	var rules := standings[which]
+	var uneven := rules.flies("last") or rules.flies("tail") or rules.flies("headwind")
 	for k in here.size():
 		var i := mini(k * STRIDE, points.size() - 1)
 		if points[i].x < 6.0 or not far and points[i].distance_squared_to(center) > most:
 			continue
-		here[k] += harm
+		here[k] += harm * rules.along(kind, spot, points[i], i * Route.GAP) if uneven else harm
 		last = k
 		if kind == "bellows" and first < 0:
 			first = k
@@ -179,17 +245,26 @@ func _with(which: int, crew: Dictionary, mover: Tower, spot: Vector2) -> float:
 	var here: PackedFloat32Array = crew.here.duplicate()
 	var shut: PackedFloat32Array = crew.shut.duplicate()
 	var held: PackedFloat32Array = crew.held.duplicate()
-	_add(which, mover.kind, mover.stats, spot, value(mover), here, shut, held)
-	return _strength(which, {"here": here, "shut": shut, "held": held})
+	var worth := value(mover) * _power(which, mover, spot, crew.rest) + _company(which, crew, spot)
+	_add(which, mover.kind, mover.stats, spot, worth, here, shut, held)
+	return _strength(which, {"here": here, "shut": shut, "held": held}) * _loosened(which, crew, mover, spot)
+
+
+## Old anchors: what all lose when this one sails.
+func _loosened(which: int, crew: Dictionary, mover: Tower, spot: Vector2) -> float:
+	if not standings[which].flies("old") or spot == mover.pos:
+		return 1.0
+	return (1.0 - Pennants.OLD_LESS) / (1.0 - Pennants.OLD_LESS + Pennants.OLD_MORE * mini(crew.still + which, Pennants.OLD_MOST))
 
 
 ## The best place for a tower against what comes: [gain, spot]. free: whether it may stand somewhere.
-func best_place(which: int, towers: Array[Tower], mover: Tower, free: Callable) -> Array:
+## far: only places that are at least so far away, even when they are no better.
+func best_place(which: int, towers: Array[Tower], mover: Tower, free: Callable, far := 0.0) -> Array:
 	var crew := _crew(which, towers, mover)
 	var before := _with(which, crew, mover, _place(which, mover))
-	var best := [1.0, mover.plan]
+	var best := [1.0 if far == 0.0 else 0.0, mover.plan]
 	for spot in _places(which, mover):
-		if free.call(spot, mover):
+		if (far == 0.0 or spot.distance_to(mover.pos) >= far) and free.call(spot, mover):
 			var after := _with(which, crew, mover, spot) / before
 			if after > best[0]:
 				best = [after, spot]

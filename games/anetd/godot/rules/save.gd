@@ -36,6 +36,7 @@ static func pack(battle: Battle, settings: Dictionary) -> String:
 		# since version 2
 		"seen": battle.seen, "luck": battle.luck, "income": snappedf(battle.income, 0.01), "resting": battle.resting,
 		"ships": Courses.pack(battle.ships), "course": battle.course, "winds": winds,
+		"tries": battle.behind.get("tries", battle.tries), "ledger": battle.pack_ledger(),
 		"free_levels": battle.free_levels, "free_towers": battle.free_towers,
 		"pennants": battle.pennants, "height": battle.height, "summit": battle.summit,
 	})
@@ -91,6 +92,8 @@ static func _unpack_sky(data: Dictionary, battle: Battle) -> void:
 	battle.resting = data.get("resting") is bool and data.resting
 	battle.free_levels = clampi(_number(data, "free_levels", 0), 0, 99)
 	battle.free_towers = clampi(_number(data, "free_towers", 0), 0, 99)
+	battle.tries = clampi(_number(data, "tries", 0), 0, 1000)
+	battle.unpack_ledger(data.get("ledger"))
 	battle.height = clampi(_number(data, "height", 0), 0, 1000)
 	battle.summit = clampi(_number(data, "summit", 0), 0, 100000)
 	for name: Variant in data.pennants if data.get("pennants") is Array else []:
@@ -105,7 +108,8 @@ static func _unpack_sky(data: Dictionary, battle: Battle) -> void:
 	var course: Variant = data.get("course")
 	if course is Dictionary and Courses.LIST.has(course.get("course")) and Courses.CARGO.has(course.get("cargo")):
 		var first := _number(course, "first", 0)
-		battle.course = {"course": course.course, "cargo": course.cargo, "first": first, "last": mini(_number(course, "last", 0), first + Courses.WAVES - 1)}
+		battle.course = {"course": course.course, "cargo": course.cargo, "first": first, "last": mini(_number(course, "last", 0), first + Courses.WAVES - 1),
+			"dues": clampi(_number(course, "dues", Courses.dues(battle)), 0, 1000000), "begun": course.get("begun") is bool and course.begun}
 
 
 static func write(text: String) -> void:

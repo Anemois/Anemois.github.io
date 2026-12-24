@@ -267,14 +267,18 @@ static func layer_gold(wave: int) -> float:
 	return clampf(1.0 - 0.04 * (wave - 5), LEAST_GOLD, 1.0)
 
 
-## What the harbour lends after a wave is lost: more each time, so that nobody stays stuck.
+## What the harbour lends after a wave is lost: less each time, and in the end nothing. By then the wave has wearied.
 static func comfort(wave: int, tries: int) -> int:
-	return clear_bonus(wave) * mini(tries + 2, 6) / 2
+	return clear_bonus(wave) * maxi(0, LOANS - tries)
 
 
 ## A wave that has won twice in a row comes back half as strong: nobody meets the same wall for long.
 static func weary(tries: int) -> float:
 	return pow(0.5, maxi(0, tries - 1))
+
+
+## The first loan is one less than this, in clear bonuses.
+const LOANS := 4
 
 
 ## Later waves drift faster.

@@ -18,6 +18,10 @@ var pointed_level := 0
 var deeds := Deeds.new()
 ## The towers that miss the wind of a ship the player looks at, shown instead of the usual ones.
 var asked: Variant = null
+## The towers that the ship would serve, and how hard the chain of a tower shakes that was dragged in a storm.
+var served := []
+var _rattled: Tower = null
+var _shaking := 0.0
 var advice := Advice.new()
 var _time := 0.0
 ## A few words that stay for a moment where a tower was dropped: why it was refused, or when it sails.
@@ -60,6 +64,12 @@ func say(text: String, at: Vector2, ink: Color) -> void:
 	_said_left = 2.6
 
 
+## In a storm no tower sails: its chain shakes instead.
+func rattle(tower: Tower) -> void:
+	_rattled = tower
+	_shaking = 1.0
+
+
 ## How much better all towers together do against the coming balloons with the dragged one at the mouse: 1 as before.
 func worth() -> float:
 	var now := [dragged, spot, battle.changes, battle.moves_for()]
@@ -74,6 +84,7 @@ func update(delta: float) -> void:
 	var late: Array = battle.late(battle.moves_for() if battle.phase != Battle.Phase.WAIT else 1) if asked == null else asked
 	advice.update(battle)
 	_said_left -= delta
+	_shaking = move_toward(_shaking, 0.0, delta * 1.6)
 	for tower in battle.towers:
 		# the ones that matter most stand out, others that miss the river stay quiet
 		var mark := 1.0 if (matters(tower) if asked == null else tower in late) else QUIET if tower in late else 0.0
@@ -160,11 +171,19 @@ func _draw() -> void:
 			var size: float = tower.stats.aura / 46.0
 			atlas.put(self, "glow", tower.pos, Bake.glow(Color("ffb85e"), 0.26 + 0.03 * sin(_time * 2.0)), Vector2.ONE * size)
 
+	var chained := battle.chained()
+	var kit := battle.outlook.standings[0].kit
 	for tower in battle.towers:
+		if tower in served:
+			atlas.put(self, "glow", tower.pos, Bake.glow(Look.ACCENT, 0.5 + 0.12 * sin(_time * 4.0)), Vector2.ONE * 1.1)
 		# Fresh sails: it hits harder in this wave
 		if tower.fresh == battle.wave and tower.sail >= 1.0 and battle.flies("fresh"):
 			atlas.put(self, "glow", tower.pos, Bake.glow(Color("ffe9b0"), 0.6 + 0.15 * sin(_time * 5.0)), Vector2.ONE * 1.15)
+		if chained:
+			_chain(tower)
 		_tower(tower)
+		if tower.kind == kit:
+			_keg(tower)
 
 	for tower in battle.towers:
 		if tower.leaving() and tower != dragged:
@@ -175,6 +194,27 @@ func _draw() -> void:
 		_ghost(dragged.kind, Atlas.tower_part(dragged.kind, dragged.path, dragged.level), spot,
 			Bake.fade(Color.WHITE if battle.can_place(spot, dragged) else Color("ff8f86"), 0.85))
 	draw_set_transform(Vector2.ZERO)
+
+
+## The anchor chain that holds a tower in a storm.
+func _chain(tower: Tower) -> void:
+	var shakes := _shaking if tower == _rattled else 0.0
+	for i in 6:
+		var at := tower.pos + Vector2(sin(_time * 1.6 + tower.pos.x + i * 0.5) * i * 0.7 + sin(_time * 55.0 + i * 1.7) * 6.0 * shakes, 36 + i * 7)
+		draw_set_transform(at, 0.0, Vector2(0.55 if i % 2 else 1.0, 1.0))
+		draw_arc(Vector2.ZERO, 4.0, 0, TAU, 14, Look.INK, 4.0, true)
+		draw_arc(Vector2.ZERO, 4.0, 0, TAU, 14, Look.BAD if shakes > 0.05 else Look.BRASS, 2.0, true)
+	draw_set_transform(Vector2.ZERO)
+
+
+## The little keg on the mooring of a tower that got its kit from a ship.
+func _keg(tower: Tower) -> void:
+	var at := tower.pos + Vector2(20, 13 + sin(_time * 1.3 + tower.pos.x * 0.05) * 1.6)
+	draw_set_transform(Vector2.ZERO)
+	draw_rect(Rect2(at - Vector2(6, 7), Vector2(12, 14)), Look.INK)
+	draw_rect(Rect2(at - Vector2(4.5, 5.5), Vector2(9, 11)), Look.WOOD_LIGHT)
+	draw_line(at + Vector2(-5, -2), at + Vector2(5, -2), Look.ACCENT, 1.6)
+	draw_line(at + Vector2(-5, 3), at + Vector2(5, 3), Look.ACCENT, 1.6)
 
 
 ## A tower that is not there yet.

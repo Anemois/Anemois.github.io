@@ -65,15 +65,19 @@ var clocks: Array[PackedFloat32Array] = []
 var lull := Vector2(-1, -1)
 var rapids := Vector2(-1, -1)
 var length := 0.0
+## How much the route runs against the wind at each point: 0 to 1, and 1 everywhere when no wind blows.
+var against := PackedFloat32Array()
 ## The pennant Headwind: where the route runs against the wind it takes balloons much longer.
 var headwind := false
+var wind := Vector2.ZERO
 
 
-func _init(wind := Vector2.ZERO) -> void:
-	build(wind)
+func _init(blows := Vector2.ZERO) -> void:
+	build(blows)
 
 
-func build(wind: Vector2) -> void:
+func build(blows: Vector2) -> void:
+	wind = blows
 	var knots := _knots(wind)
 	var curve := Curve2D.new()
 	curve.bake_interval = GAP
@@ -97,6 +101,9 @@ func build(wind: Vector2) -> void:
 		var ahead_of := (points[mini(i + 1, count - 1)] - points[maxi(i - 1, 0)]).normalized()
 		normals[i] = ahead_of.orthogonal()
 		along[i] = wind.dot(ahead_of)
+	against.resize(count)
+	for i in count:
+		against[i] = clampf(-along[i] / 0.35, 0.0, 1.0) if wind.length() > 0.1 else 1.0
 	lull = _stretch(along, -1.0, 1.0) if wind.length() > 0.1 else Vector2(-1, -1)
 	rapids = _stretch(along, 1.0, RAPIDS_END) if wind.length() > 0.1 else Vector2(-1, -1)
 	rides.clear()
@@ -127,7 +134,7 @@ func _ride(ride: int, along: PackedFloat32Array) -> void:
 	for i in count:
 		speeds[i] *= even
 		if headwind:
-			speeds[i] *= lerpf(1.0, Pennants.HEADWIND, clampf(-along[i] / 0.35, 0.0, 1.0))
+			speeds[i] *= lerpf(1.0, Pennants.HEADWIND, against[i])
 		times[i] = sum
 		sum += GAP / speeds[i]
 	rides.append(speeds)
@@ -193,6 +200,11 @@ func after(air: float, ride := DRIFTS) -> float:
 	var times := clocks[ride]
 	var i := clampi(times.bsearch(air) - 1, 0, times.size() - 2)
 	return minf((i + (air - times[i]) / (times[i + 1] - times[i])) * GAP, length)
+
+
+## Headwind: how hard a hit is at this part of the river.
+func exposed(d: float) -> float:
+	return lerpf(Pennants.HEADWIND_LESS, 1.0, against[clampi(int(d / GAP), 0, against.size() - 1)])
 
 
 ## How much of the trip lies in a circle, in pixels of calm air: divided by a balloon's pace it is the time in there.

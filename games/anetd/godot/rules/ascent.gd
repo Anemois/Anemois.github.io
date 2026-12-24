@@ -23,15 +23,20 @@ static func need(battle: Battle) -> int:
 
 
 static func ready(battle: Battle) -> bool:
-	return battle.wave >= need(battle) and battle.pennants.size() < Pennants.LIST.size()
+	return battle.wave >= need(battle) and not left(battle).is_empty()
+
+
+## The pennants this harbour can still have: never one that asks for the opposite of what it has.
+static func left(battle: Battle) -> Array:
+	return Pennants.LIST.keys().filter(func(name: String) -> bool:
+		return not battle.flies(name) and not battle.flies(Pennants.OPPOSITES.get(name, "")))
 
 
 ## The pennants to choose from: the same ones however often one looks.
 static func offers(battle: Battle) -> Array:
 	var random := RandomNumberGenerator.new()
 	random.seed = hash([battle.luck, battle.height])
-	var left := Pennants.LIST.keys().filter(func(name: String) -> bool: return not battle.flies(name))
-	return Courses._shuffled(left, random).slice(0, OFFERS)
+	return Courses._shuffled(left(battle), random).slice(0, OFFERS)
 
 
 static func start_wave(battle: Battle) -> int:

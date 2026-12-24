@@ -258,7 +258,7 @@ func pointed_pennant() -> String:
 	if not _flags.visible or at.y < 0.0 or at.y > 34.0 or i < 0 or i >= battle.pennants.size():
 		return ""
 	var info: Dictionary = Pennants.LIST[battle.pennants[i]]
-	return "%s: %s" % [info.name, info.text]
+	return "%s: %s %s" % [info.name, info.text, info.takes]
 
 
 func _draw_stats() -> void:

@@ -19,6 +19,7 @@ var _late := 0
 var _late_side := 0
 ## What _leaders found, by wave.
 var _known := {}
+var _known_course := {}
 
 
 func _init() -> void:
@@ -46,8 +47,14 @@ func _process(delta: float) -> void:
 
 ## The kinds that lead a wave with how many of them come: [[kind, count]]. Kept, because it is asked every frame.
 func _leaders(wave: int) -> Array:
+	# a course may bring more of them
+	if _known_course != battle.course:
+		_known_course = battle.course.duplicate()
+		_known.clear()
 	if not _known.has(wave):
-		var counts := Waves.count(wave)
+		var counts := {}
+		for spawn: Array in battle.coming(wave):
+			counts[spawn[1]] = int(counts.get(spawn[1], 0)) + 1
 		var kinds := Waves.leads(wave).filter(func(kind: String) -> bool: return counts.has(kind))
 		if counts.has("airship"):
 			kinds.push_front("airship")

@@ -369,6 +369,7 @@ func _process(delta: float) -> void:
 	var looks := hud.ships.visible and hud.ships.shown >= 0
 	route_view.asked = hud.ships.wind() if looks else null
 	towers_view.asked = hud.ships.missing() if looks else null
+	towers_view.served = hud.ships.served() if looks else []
 	route_view.update(delta if looks else moving)
 	pier.update(delta)
 	harbour.update(delta)
@@ -497,13 +498,19 @@ func _show_events() -> void:
 				harbour.sweep = 1.0
 				effects.word(Harbour.LAMP + Vector2(0, -46), "+%d" % event[2], Look.ACCENT)
 				sound.play("clear", -9.0)
+			"dues":
+				for tower: Tower in event[1]:
+					effects.word(tower.pos + Vector2(0, -34), "+%d" % event[2], Look.ACCENT)
+				sound.play("coin", -10.0)
 			"lost":
 				_saved_by_gust = 0
 				sound.play("lost", -7.0)
 				harbour.dark = 2.0
 				effects.fly_off(event[3])
-				hud.banner("The harbour goes dark", "Wave %d comes again, %s. The harbour lends you %d gold." % [event[1],
-					"in the same wind" if battle.tries < 2 else "but wearier", event[2]], 4.0)
+				hud.banner("The harbour goes dark", "Wave %d comes again, %s. %s" % [event[1],
+					"in the same wind" if battle.tries < 2 else "but wearier",
+					"The harbour lends you %d gold; what this wave has paid, it won't pay twice." % event[2] if event[2] > 0
+					else "It holds only the gold it has not paid yet."], 5.0)
 				_reason = _why_lost(event[4], event[5])
 				hud.hint(_reason)
 				# the reason stands where the dock is: unless the player is busy with it, it makes room
@@ -522,6 +529,8 @@ func _show_events() -> void:
 				if _reason != "":
 					_reason = ""
 					hud.hint(HINTS.get(_hint_now, ""), _hint_now == "gust")
+				if battle.chained() and event[1] == int(battle.course.first):
+					sound.play("chain", -7.0, 0.8)
 				hud.banner("Wave %d" % event[1], Wind.title(battle.wind) + (", an airship is coming" if event[1] % 10 == 0 else ""))
 			"placed":
 				effects.placed(event[1].pos)
@@ -725,7 +734,11 @@ func _drop(tower: Tower, spot: Vector2) -> void:
 	var better := battle.outlook.gain(which, battle.towers, tower, spot) >= Outlook.WORTH
 	if not battle.move(tower, spot):
 		towers_view.say(battle.refusal(spot, tower), spot, Look.BAD)
-		sound.play("chip", -20.0, 0.6)
+		if battle.chained():
+			towers_view.rattle(tower)
+			sound.play("chain", -9.0)
+		else:
+			sound.play("chip", -20.0, 0.6)
 		return
 	# which wave it is for: just after the wind turned that is still this one
 	towers_view.say("sails now, for wave %d" % battle.wave if which == 0 else "sails when wave %d comes" % (battle.wave + 1),

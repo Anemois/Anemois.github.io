@@ -11,7 +11,7 @@ var on := true
 var awake := false
 
 var _streams := {}
-var _todo: Array[String] = ["pop", "shot", "lance", "puff", "zap", "chip", "break", "place", "upgrade", "coin", "clear", "leak", "lost", "whirl", "click", "burst", "lob", "blast", "sail", "solved", "arc", "fence", "frost", "echo", "fling", "lit", "horn", "rise", "wind", "gust", "hush"]
+var _todo: Array[String] = ["pop", "shot", "lance", "puff", "zap", "chip", "break", "place", "upgrade", "coin", "clear", "leak", "lost", "whirl", "click", "burst", "lob", "blast", "sail", "solved", "arc", "fence", "frost", "echo", "fling", "lit", "horn", "rise", "wind", "gust", "hush", "chain"]
 var _voices: Array[AudioStreamPlayer] = []
 var _bed := AudioStreamPlayer.new()
 var _last := {}
@@ -144,6 +144,15 @@ func _make(sound: String) -> AudioStreamWAV:
 				var pitch := 146.8 if t < 0.62 else 196.0
 				var loud := smoothstep(0.0, 0.09, t) * (1.0 - smoothstep(0.5, 0.62, t)) if t < 0.62 else smoothstep(0.62, 0.72, t) * (1.0 - smoothstep(1.1, 1.7, t))
 				return (sin(TAU * pitch * t) + 0.5 * sin(TAU * pitch * 2.0 * t) + 0.3 * sin(TAU * pitch * 3.0 * t) + 0.12 * sin(TAU * pitch * 5.0 * t)) * 0.33 * loud, RATE / 2)
+		"chain":
+			# three links pulled tight, one after another
+			return _build(0.6, func(t: float) -> float:
+				var sum := 0.0
+				for i in 3:
+					var since := t - i * 0.085
+					if since >= 0.0:
+						sum += (sin(TAU * (610.0 + 130.0 * i) * since) + sin(TAU * (1435.0 + 90.0 * i) * since) * 0.5) * 0.3 * exp(-since * 26.0) + _hiss() * 0.22 * exp(-since * 70.0)
+				return sum + sin(TAU * 92.0 * t) * 0.4 * exp(-t * 11.0))
 		"wind":
 			return _wind()
 	return _build(0.04, func(t: float) -> float: return sin(TAU * 700.0 * t) * 0.4 * exp(-t * 110.0))

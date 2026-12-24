@@ -185,6 +185,10 @@ func _rules(spot: Vector2, strength: float) -> void:
 		_dashes(spot, Pennants.LONE_FAR, Color(color, (0.9 if others.is_empty() else 0.35) * strength))
 		for other in others:
 			draw_dashed_line(spot, _place(other), Color(Look.BAD, 0.45 * strength), 1.5, 6.0, true, true)
+	if battle.flies("loose"):
+		# so far off the current does not tug at it
+		var tugged := battle.outlook.standings[subject.which].near_river(spot)
+		_dashes(spot, Pennants.TUG_FAR, Color(Look.BAD if tugged else Pennants.LIST.loose.color, 0.8 * strength))
 	if battle.flies("tail") and subject.kind in ["needler", "mortar"]:
 		# an arrow where shots fly with the wind, longer when they gain more
 		var wind := battle.outlook.winds[subject.which]

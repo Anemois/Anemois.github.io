@@ -2,6 +2,8 @@ extends RefCounted
 ## Tests for being away, the ships and their courses, the pennants and the rise. run.gd calls all().
 
 const Bot := preload("res://demo.gd")
+const Games := preload("res://test/games.gd")
+const Choosing := preload("res://test/choosing.gd")
 
 var expect: Callable
 ## An empty wave that never ends, and time passing: both from run.gd.
@@ -13,6 +15,10 @@ func all() -> void:
 	away()
 	offers()
 	courses()
+	gifts_and_prices()
+	in_a_storm()
+	paid_once()
+	choosing()
 	old_saves()
 	pennants()
 	placements()
@@ -85,13 +91,13 @@ func courses() -> void:
 	battle.income = 200.0
 	battle.ships.assign([_ship("storm", "gold")])
 	Courses.take(battle, 0)
-	expect.call(battle.gold == 400 and battle.ships.is_empty(), "a cargo of gold is two waves' worth")
+	expect.call(battle.gold == 200 and battle.ships.is_empty(), "a cargo of gold is a wave's worth")
 	expect.call(battle.wind == Wind.vector(12) and battle.wind_of(12) == Wind.vector(12), "in a fight the wind stays")
 	expect.call(battle.wind_of(13) == Vector2(0, 0.6) and battle.wind_of(17) == Vector2(0, 0.6) and battle.wind_of(18) == Wind.vector(18), "the course blows in the next 5 waves")
 	expect.call(battle.outlook.winds[1] == Vector2(0, 0.6), "and the next wind is known at once")
 	var again := Battle.new()
 	Save.unpack(Save.pack(battle, {}), again)
-	expect.call(again.wind_of(15).distance_to(Vector2(0, 0.6)) < 0.01 and again.course.last == 17 and again.gold == 400, "a course survives a reload")
+	expect.call(again.wind_of(15).distance_to(Vector2(0, 0.6)) < 0.01 and again.course.last == 17 and again.gold == 200, "a course survives a reload")
 	again.enter_wave(13)
 	again.gold = 0
 	var b := again._spawn("plain", 5, 400)
@@ -120,6 +126,142 @@ func courses() -> void:
 	battle._spawns.clear()
 	run.call(battle, 0.1)
 	expect.call(battle.wave == 11 and battle.ships.size() == 3, "ships come in after the airship's wave")
+
+
+## A battle in the first wave of a course, with a few towers.
+func _under(course: String, cargo := "lives", winds: Array[Vector2] = []) -> Battle:
+	var battle: Battle = arena.call(12)
+	battle.income = 200.0
+	for i in 4:
+		battle.add_tower(["needler", "mortar", "needler", "lantern"][i], Vector2(200 + i * 160, 300), 0, 1)
+	battle.enter_wave(12)
+	var offer := _ship(course, cargo)
+	if winds:
+		offer.winds = winds
+	battle.ships.assign([offer])
+	Courses.take(battle, 0)
+	battle.gold = 5000
+	return battle
+
+
+## Every course does what its card says, and only while it blows.
+func gifts_and_prices() -> void:
+	for course: String in Courses.LIST:
+		expect.call(Courses.LIST[course].has("gift") and Courses.LIST[course].has("price"), course + " gives and takes")
+	var battle := _under("trade")
+	var tower := battle.towers[0]
+	expect.call(battle.level_cost(tower, 0) == roundi(tower.price(0) * 0.8) and battle.cost_of("bellows") == 120, "trade wind: cheap upgrades, dear towers")
+	battle.enter_wave(17)
+	expect.call(battle.level_cost(tower, 0) == tower.price(0) and battle.cost_of("bellows") == 80, "trade wind: until it ends")
+
+	battle = _under("calm", "level", [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+	expect.call(absf(battle._spawns.size() / float(Waves.make(12).size()) - 1.5) < 0.05, "calm air: half as many more")
+	tower = battle.towers[0]
+	expect.call(battle.level_cost(tower, 0) == 0 and battle.upgrade(tower, 0) and battle.gold == 5000 and battle.free_levels == 0, "a second level can be free")
+	battle.free_levels = 1
+	expect.call(battle.level_cost(tower, 0) == tower.price(0) and battle.upgrade(tower, 0) and battle.free_levels == 1, "a third one never is")
+
+	var two: Array[Vector2] = [Vector2(0, 0.66), Vector2(0, -0.66), Vector2(0, 0.66), Vector2(0, -0.66), Vector2(0, 0.66)]
+	battle = _under("swing", "powder", two)
+	expect.call(battle.towers[1].might == 1.5 and battle.towers[0].might == 1.0, "a kit is for its own kind")
+	var both := Courses.on_both(battle, two)
+	for other in battle.towers:
+		expect.call(other.zeal == (0.0 if other in both else -0.3), "swinging wind: slow away from the crossing")
+	var gold := battle.gold
+	battle._win(12, 0.0)
+	expect.call(battle.gold == gold + Tuning.clear_bonus(12) + both.size() * int(battle.course.dues) and battle.course.dues == 12, "swinging wind pays those on both rivers")
+
+	battle = _under("veer")
+	battle.move(battle.towers[0], Vector2(220, 480))
+	battle.move(battle.towers[2], Vector2(530, 310))
+	run.call(battle, 4.0)
+	expect.call(battle.towers[0].might == 0.75 and battle.towers[2].might == 1.0, "turning wind: a long trip tires")
+	expect.call(Courses.earners(battle, 12) == [battle.towers[0]], "turning wind pays for a long trip only")
+
+
+## The short form of test/choices.gd: two harbours are best served by two ships, the best paid one is not always right,
+## and losing on purpose earns less than playing.
+func choosing() -> void:
+	var best := []
+	var fooled := 0
+	for luck: int in [951, 957]:
+		var save: String = Choosing.offers(luck, 12)[0].save
+		var battle := Battle.new()
+		Save.unpack(save, battle)
+		var gains := Choosing.try_ships(save, luck, 1).map(func(one: Array) -> float: return one[0])
+		var top := gains.find(gains.max())
+		best.append(battle.ships[top].course)
+		var pays := battle.ships.map(func(ship: Dictionary) -> float: return Choosing.paid(battle, ship))
+		fooled += int(pays.find(pays.max()) != top)
+		if luck == 951:
+			var good := Choosing.play_well(save, 5.0)
+			for way: String in ["sell", "few", "reload", "call"]:
+				var lost := Choosing.lose_on_purpose(save, 10.0, way)
+				expect.call(lost.losses > 9 and lost.gold < 0.6 * good, "losing on purpose (%s) earns %d, five good minutes %d" % [way, lost.gold, good])
+	print("best ships of two harbours: ", best)
+	expect.call(best[0] != best[1] and fooled > 0, "two harbours want two ships, and not always the best paid (%s, %d)" % [best, fooled])
+	Games.strong(false)
+	Bot.moves = 2
+
+
+## Once a storm blows, no tower sails, and that is said. Before it, and for the wave after it, they do.
+func in_a_storm() -> void:
+	var battle := _under("storm")
+	var tower := battle.towers[0]
+	var spot := Vector2(220, 480)
+	expect.call(battle.move(tower, spot), "a storm lets one arrange the towers before it blows")
+	run.call(battle, 30.0)
+	expect.call(tower.pos == spot and battle.phase == Battle.Phase.FIGHT, "they arrive in time")
+	expect.call(not battle.move(tower, Vector2(200, 300)) and "storm" in battle.refusal(Vector2(200, 300), tower), "then its anchor holds, and it says why")
+	expect.call(battle.place("needler", Vector2(700, 480)) != null, "building still works")
+	var again := Battle.new()
+	Save.unpack(Save.pack(battle, {}), again)
+	expect.call(again.chained() and not again.move(again.towers[0], Vector2(200, 300)), "a reload does not lift the anchor")
+	battle.enter_wave(16)
+	battle._start_fight()
+	run.call(battle, 1.0)
+	expect.call(battle.chained(), "also in its last wave")
+	battle._fight_time = Tuning.LATE_START
+	expect.call(battle.move(tower, Vector2(200, 300)) and tower.waiting(), "but a plan for the wave after it counts")
+
+
+## A wave holds its gold once, however often it is lost, saved or called.
+func paid_once() -> void:
+	var battle: Battle = arena.call(12)
+	battle.add_tower("bellows", Vector2(60, 540))
+	battle.gold = 1000
+	battle.hurt(battle._spawn("plain", 5, 300), 100.0, false)
+	var paid := battle.gold - 1000
+	battle._lose()
+	expect.call(paid > 0 and battle.gold == 1000 + paid + Tuning.comfort(12, 1), "a lost wave lends")
+	var gold := battle.gold
+	var again := Battle.new()
+	Save.unpack(Save.pack(battle, {}), again)
+	expect.call(again.tries == 1 and not again.can_call(), "a reload forgets no loss")
+	for one: Battle in [battle, again]:
+		one._start_fight()
+		one.hurt(one._spawn("plain", 5, 300), 100000.0, false)
+		expect.call(one.gold == gold, "the same pops pay nothing again (%d)" % (one.gold - gold))
+		one.hurt(one._spawn("plain", 5, 300), 100000.0, false)
+		expect.call(one.gold > gold, "what it has not paid yet, it pays")
+	for i in 10:
+		battle._lose()
+	gold = battle.gold
+	battle._lose()
+	expect.call(battle.gold == gold, "the loans end")
+	# nobody is ever left with nothing
+	battle.sell(battle.towers[0])
+	battle.gold = 0
+	battle._lose()
+	expect.call(battle.gold >= battle.cost_of("needler") and battle.gold < Tuning.START_GOLD, "a harbour without towers can always buy one")
+	# paid for a call once
+	battle = arena.call(5)
+	battle.add_tower("needler", Vector2(300, 400))
+	battle.enter_wave(6)
+	expect.call(battle.call_early() > 0, "a call pays")
+	again = Battle.new()
+	Save.unpack(Save.pack(battle, {}), again)
+	expect.call(not again.can_call(), "but not again after a reload")
 
 
 func old_saves() -> void:
@@ -154,6 +296,9 @@ func pennants() -> void:
 	battle.move(tower, Vector2(700, 500))
 	run.call(battle, 2.5)
 	expect.call(tower.pos == Vector2(700, 500) and battle.phase == Battle.Phase.FIGHT, "loose anchors: it sails in the middle of a fight")
+	var tugged := battle.add_tower("needler", battle.nearest_free(battle.route.at(battle.route.length * 0.4)))
+	var back := battle.add_tower("needler", battle.nearest_free(battle.route.at(battle.route.length * 0.4, 110.0)))
+	expect.call(tugged.zeal == -Pennants.TUG_SLOW and (back.zeal == 0.0 or battle.outlook.standings[0].near_river(back.pos)), "loose anchors: the current tugs beside the river")
 
 	var wind := Vector2(0, 0.9)
 	var plain := Route.new(wind)
@@ -167,7 +312,7 @@ func pennants() -> void:
 			against += 1
 			expect.call(absf(slower.flow[i] / plain.flow[i] - Pennants.HEADWIND) < 0.01, "headwind: much slower against the wind")
 		elif along > 0.0:
-			expect.call(slower.flow[i] == plain.flow[i], "headwind: no slower with the wind")
+			expect.call(slower.flow[i] == plain.flow[i] and slower.exposed(i * Route.GAP) == Pennants.HEADWIND_LESS, "headwind: no slower with the wind, and weaker hits")
 	expect.call(against > 20, "there is a stretch against the wind")
 	battle = _flying("headwind")
 	expect.call(battle.route.headwind and battle.outlook.routes[1].headwind, "headwind: shown for the next wave too")
@@ -183,14 +328,15 @@ func pennants() -> void:
 	tower = battle.add_tower("needler", Vector2(300, 400))
 	expect.call(tower.zeal > 0.5, "lone watch: alone it is fast")
 	battle.add_tower("needler", Vector2(400, 400))
-	expect.call(tower.zeal == 0.0, "lone watch: not with another close by")
+	expect.call(tower.zeal == -Pennants.LONE_SLOW, "lone watch: slow with another close by")
 
 	battle = _flying("close")
 	tower = battle.add_tower("needler", Vector2(300, 400))
+	expect.call(absf(tower.stats.damage - 0.6) < 0.01, "close ranks: weak alone (%.2f)" % tower.stats.damage)
 	expect.call(battle.can_place(Vector2(336, 400)) and not battle.can_place(Vector2(325, 400)), "close ranks: towers may stand closer")
 	for i in 5:
 		battle.add_tower("needler", Vector2(300, 400) + Vector2.from_angle(i * TAU / 5) * 45.0)
-	expect.call(absf(tower.stats.damage - 1.45) < 0.01, "close ranks: five neighbours, 45%% harder (%.2f)" % tower.stats.damage)
+	expect.call(absf(tower.stats.damage - 1.6) < 0.01, "close ranks: five neighbours, 60%% harder (%.2f)" % tower.stats.damage)
 
 	battle = _flying("fresh")
 	tower = battle.add_tower("needler", Vector2(300, 400))
@@ -207,17 +353,17 @@ func pennants() -> void:
 	Save.unpack(Save.pack(battle, {}), again)
 	expect.call(absf(again.towers[0].stats.damage - 1.6) < 0.01, "fresh sails survive a reload")
 	battle.enter_wave(11)
-	expect.call(tower.stats.damage == 1.0, "fresh sails: only for that wave")
+	expect.call(absf(tower.stats.damage - 0.7) < 0.01, "fresh sails: only for that wave, and weaker after it")
 
 	battle = _flying("old")
 	tower = battle.add_tower("needler", Vector2(300, 400))
 	tower.still = 7
 	battle._spawns.clear()
 	run.call(battle, 0.1)
-	expect.call(absf(tower.stats.damage - 1.56) < 0.01, "old anchors: 8 waves in one place (%.2f)" % tower.stats.damage)
+	expect.call(absf(tower.stats.damage - 1.6) < 0.01, "old anchors: 8 waves in one place (%.2f)" % tower.stats.damage)
 	battle.move(tower, Vector2(320, 420))
 	run.call(battle, 3.0)
-	expect.call(tower.stats.damage == 1.0, "old anchors: lost by moving")
+	expect.call(absf(tower.stats.damage - 0.64) < 0.01, "old anchors: weak after a move")
 
 	battle = _flying("last")
 	battle.gold = 0
@@ -313,6 +459,16 @@ func rising() -> void:
 	expect.call(not Ascent.ready(battle), "the next rise needs a better wave")
 	battle.enter_wave(20)
 	expect.call(Ascent.ready(battle) and not offered[1] in Ascent.offers(battle), "and offers other pennants")
+	battle.pennants.assign(["lone", "old", "loose", "headwind", "tail"])
+	expect.call(Ascent.ready(battle) and Ascent.offers(battle) == ["last"], "never the opposite of one that flies")
+	battle.pennants.append("last")
+	expect.call(not Ascent.ready(battle), "and no rise without a pennant to win")
+	# a save from before may have both
+	battle.pennants.append("close")
+	again = Battle.new()
+	Save.unpack(Save.pack(battle, {}), again)
+	run.call(again, 1.0)
+	expect.call(again.pennants.size() == 7, "opposites in an old save both stay")
 
 
 ## A bot that rises, builds anew and gets back to its old wave.
