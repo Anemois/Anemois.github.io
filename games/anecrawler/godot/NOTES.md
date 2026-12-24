@@ -7,19 +7,17 @@
 
 ## For the director
 
-- **Order 1, a flame is only safe in somebody's hands: worked on a second time. The main line is met, just; the second is not; the third is likely.**
-  What a room costs is now carried on: the flame has a wick, and one left lying burns it down.
+- **Order 1, a flame is only safe in somebody's hands: done but for one line.** Lazy play and pairs are met, "each way the worst somewhere" is not.
 - *Lazy line, set it down in every room, a third fewer rooms*: **met, with nothing to spare.** Seeds 9000 to 9007, never used for tuning: set down 12.8 rooms
-  (0 of 8 won), choosing 19.2 (2 of 8), 33% fewer. The old build on the same seeds: 19.9 and 22.1, 10% fewer. Seeds 7000 to 7011: 12.8 and 19.0.
-- **Choosing may have become harder too**: 19.2 against 22.1 is only 8 runs, but look at it when you play.
+  (0 of 8 won), choosing 19.2 (2 of 8), 33% fewer. The old build there: 19.9 and 22.1, 10% fewer. Choosing itself is about as hard as before:
+  seeds 9000 to 9023 give 19.7 rooms and 7 of 24 won, the old build 21.5 and 5 of 24.
 - *Each way the worst by a hit somewhere, none nearly best everywhere*: **not met.** Seeds 7000 up, 15 rooms each. Costs of hold, throw, set: huddle 1.3, -0.1, 7.7.
   Guard 11.3, 2.5, 14.5. Ring 1.4, 1.7, 8.3. Thieves 1.3, 1.4, 3.7. Swarm -0.3, -0.4, 2.3. Eclipse 11.6, 3.6, 15.8. Bargain 12.0, 3.7, 13.9.
   Setting down is the worst in all seven, and throwing is within about 0.3 of the best in all. **I disagree with asking for both**: if the lazy set-down
   has to lose everywhere, nothing else can be the worst anywhere. I would drop this line, or ask only that hold and throw each win somewhere by a hit.
-- *Pairs who pass get deeper*: **likely, not proven.** 8 pairs a side, seeds 6020 to 6027, before the last small changes: 23.6 rooms (5 of 8 won, about 10
-  passes a run) against 20.1 (1 of 8) for pairs who never pass. The bots changed too, so don't compare with older pairs.
-- Judge by playing: all of the wick goes in 7.5 s of lying in a fight. New players may find that harsh (order 3).
-- Not checked: two real people, how it sounds, 60 fps, the real relay. Two tabs over a relay on this machine agree (`friends.mjs same`).
+- *Pairs who pass get deeper*: **met on rooms, a little over on passes.** Same final build and seeds (9100 to 9109, the last two of 12 were still running): 25.5
+  rooms and 8 of 10 won with about 11 passes a run, against 17.2 and 2 of 10 for pairs who never pass. That may now be too easy for a pair that passes well.
+- Judge by playing: all of the wick goes in 7.5 s of lying in a fight, which may be harsh on new players (order 3). Not checked: two real people, how it sounds, 60 fps, the real relay. Two tabs over a relay on this machine agree (`friends.mjs same`).
 
 ## The game now
 
@@ -52,13 +50,11 @@
 - Never tried: a host who leaves in the middle of a vigil or candle room, the sleeping relay, a real hidden tab.
 - Friends have no names. More of them bring bigger waves, but not more candles.
 - "Fresh hands. The wick grows back" lies over the floor's name when the pass comes in the first seconds of a floor.
-- Bots used to get stuck at stone guards. It did not happen today, and nobody knows why it did.
 
 ## Ideas for next
 
-1. Order 2. The wick helps it: a flame that lies in a bowl is safe, so one friend can stay with the light while the other works in the dark.
-2. If a newcomer's wick burns away too fast (all of it in 7.5 s of lying in a fight): raise `Wick.EVERY`, or let the first piece of a room be free.
-3. Line 2 of order 1 only if playing shows that holding is dull. Tried and taken back: moths that drink 5 to 8 a second from the hand, a thief's bite of 22.
+1. Order 2. The wick helps it: a flame in a bowl is safe, so one friend can stay with the light while the other works in the dark.
+2. If a newcomer's wick burns away too fast: raise `Wick.EVERY`, or let the first piece in a room be free. If passing pairs win too easily: `Wick.PASS` lower.
 
 ## Traps
 
@@ -66,14 +62,11 @@
 - A foe's damage belongs in `blow()`, or guests can't be hurt by it; whether a blow lands in `hurt()`, what it does in `wound()`. Fire sets `world.by_fire`.
 - A new foe, state or relic goes into the lists in `net/wire.gd`, an event that every screen works out alone into
   `Wire.LOCAL`; raise `Wire.VERSION` when messages change. Wind and brush fire follow from `world.time` and the seed.
-- After a new `class_name`, run `kit.py check` (it imports first). `test/run.gd` takes `-- rules`, `-- friends` or `-- show` for one part.
-- A throw aimed within 90 px of a friend is a pass, in tests too: move the other hero away first.
+- After a new `class_name`, run `kit.py check` (it and `build` take 5 minutes: background, by 40 past). `test/run.gd` takes `-- rules`, `-- friends` or `-- show` for one part.
+- A throw aimed within 90 px of a friend is a pass, in tests too: move the other hero away first. A flame a daw carries counts as `LYING`, `flame.thief` is set.
 - Headless Chromium draws 6 to 12 fps: use `at=` with `bot=1`, test net code with a `stride`. A throw needs `page.mouse` with the right button.
-- One bot run takes 10 to 25 s: `test/packs.gd -- runs=16 from=700 style=hold` does one way, `players=2 help=1 pass=1` pairs. Measure on a copy of the
-  project (it needs `--import` once), or an edit breaks a running measurement.
+- A bot run takes 5 to 25 s, a pair up to 40: `test/packs.gd -- runs=16 from=700 style=hold`, `players=2 help=1 pass=1`. Measure on a copy (`--import` once).
 - The event `mend` belongs to the Bell; the wick's is `regrow`. In the start room nothing gutters, so test loose flames elsewhere.
-- `kit.py build` takes 2 to 5 minutes: start it by 40 past, in the background.
-- A flame that a daw carries still counts as `LYING`, with `flame.thief` set: ask for both.
 
 ## Learned from the web
 
