@@ -14,6 +14,7 @@ const Reader := preload("../reader.gd")
 const Rounds := preload("../rounds.gd")
 const Lamps := preload("../lamps.gd")
 const Letter := preload("../letter.gd")
+const Orchard := preload("../orchard.gd")
 var failed := false
 
 
@@ -680,7 +681,58 @@ func last_post() -> void:
 	check(r.floor == 14 and r.wardens.is_empty(), "Delivery counted as a warden")
 
 
+func taste_of_summer() -> void:
+	var r := Climb.begin("veria", 1, 7919)
+	Climb.enter(r, "duel")
+	var red := r.duplicate(true)
+	red.fight.poison = 5
+	check(Duel.skill(red), "Could not turn the pear red")
+	Duel.end_turn(red)
+	red = bytes_to_var(var_to_bytes(red))
+	for path: Dictionary in [r, red]:
+		path.fight.hp = 0
+		Climb.resolve(path)
+	check(r.options.back() == Orchard.SNOW and red.options.back() == Orchard.FIRE, "Pear forgot Bloom")
+	check(r.options.slice(0, 3) == red.options.slice(0, 3), "Pear replaced a normal draft")
+	Climb.leave(red)
+	Climb.enter(red, "elite")
+	check(not red.fight.has("pear"), "Pear took over the rescue")
+	Climb.choose(r, 3)
+	Climb.enter(r, "duel")
+	check(r.fight.hand.front() == Orchard.SNOW and not r.fight.has("pear"), "Second fruit or missed draw")
+	check(Duel.play(r, 0) and r.fight.energy == 3 and r.fight.poison == 3, "Snow pear play")
+	r.fight.hp = 0
+	Climb.resolve(r)
+	Climb.leave(r)
+	Climb.enter(r, "market")
+	var cut := r.duplicate(true)
+	Climb.edit(cut, cut.deck.find(Orchard.SNOW))
+	Climb.leave(r)
+	for path: Dictionary in [r, cut]:
+		Climb.enter(path, "camp")
+		Climb.edit(path, path.deck.size() - 1)
+	check(cut.options == ["oath"] and Orchard.at_door(r), "Missing fruit or phantom gift")
+	r.partner = "akane"
+	var share := r.duplicate(true)
+	Climb.enter(share, "share")
+	Climb.enter(r, "oath")
+	check(Climb.can_lend(share) and r.options == share.options, "Ren blocked the partner or changed charms")
+	check(Orchard.fruit(share.deck).is_empty(), "Gift still in deck")
+	Climb.lend(share)
+	share = bytes_to_var(var_to_bytes(share))
+	Climb.enter(share, "duel")
+	check(share.fight.poison == Orchard.SEEDS, "Ren lost the seeds on reload")
+	Duel.end_turn(share)
+	check(share.fight.poison == Orchard.SEEDS - 1, "Seeds repeated every turn")
+	Climb.choose(r, 0)
+	r.bookmark = "thorn"
+	Climb.enter(r, "duel")
+	check(r.fight.hand.front() == "thorn" and r.fight.hand[1] == Orchard.SNOW + "+", "Lost upgrade or bookmark")
+	check(r.fight.poison == 0 and not r.fight.has("pear"), "Kept both gifts")
+
+
 func _initialize() -> void:
+	taste_of_summer()
 	last_post()
 	rewrites()
 	last_street()

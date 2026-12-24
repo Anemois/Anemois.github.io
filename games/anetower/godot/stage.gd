@@ -25,6 +25,7 @@ const Ink := preload("ink.gd")
 const Folio := preload("folio.gd")
 const Bindery := preload("bindery.gd")
 const Post := preload("post.gd")
+const OrchardView := preload("orchard_view.gd")
 const CONTACT := .56
 const FOE_MOVES := ["enemy", "intercept", "erase", "save"]
 const GROUND := 448.0
@@ -301,7 +302,9 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int, 
 	var remaining: int = Ink.pressure(f) if pages else maxi(0, f.hp)
 	p.center("%d ink" % remaining if pages else "%d / %d" % [remaining, f.max_hp], 1160, 113, 20, p.RED)
 	p.bar(Rect2(904, 127, 317, 10), float(remaining) / f.max_hp, p.RED)
-	if f.has("stamps"):
+	if f.has("pear"):
+		OrchardView.status(p, f.pear)
+	elif f.has("stamps"):
 		Post.shortcut(p, f)
 	elif Lamps.available(r):
 		Village.shortcut(p, r)

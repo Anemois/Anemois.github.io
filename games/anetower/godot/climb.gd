@@ -15,7 +15,8 @@ const Rounds := preload("rounds.gd")
 const Ink := preload("ink.gd")
 const Birthday := preload("birthday.gd")
 const Letter := preload("letter.gd")
-const DOOR := 5
+const Orchard := preload("orchard.gd")
+const DOOR := Orchard.DOOR
 const REUNION := 10
 const LAST := 30
 
@@ -46,7 +47,7 @@ static func route(r: Dictionary) -> void:
 		1: r.options = ["duel"]
 		3, 7: r.options = ["duel", "market"]
 		4, 8: r.options = ["camp", "elite"]
-		5: r.options = ["oath"]
+		DOOR: r.options = ["oath", "share"] if Orchard.at_door(r) else ["oath"]
 		9: r.options = ["camp"]
 		0:
 			r.options = ["warden"]
@@ -89,6 +90,11 @@ static func enter(r: Dictionary, room: String) -> void:
 		return
 	if Rounds.opening(r):
 		r.street = []
+	if Orchard.opening(r):
+		r.pear = "cutting"
+	if Orchard.at_door(r):
+		Orchard.answer(r, room == "share")
+		room = "oath"
 	if Rounds.at_gate(r) and Rounds.complete(r):
 		r.spark = "nova" if room == "kindle" else "peace"
 		room = "warden"
@@ -191,6 +197,8 @@ static func resolve(r: Dictionary) -> void:
 				Letter.receive(r)
 			var rescue: bool = f.foe == Familiar.CAPTOR
 			offer(r, rescue)
+			if f.has("pear"):
+				r.options.append(f.pear)
 			if f.elite:
 				for i in r.options.size():
 					r.options[i] += "+"
@@ -228,6 +236,9 @@ static func choose(r: Dictionary, index: int) -> void:
 					return
 			else:
 				r.deck.append(item)
+				if Orchard.is_pear(item):
+					r.pear = "picked"
+					r.bookmark = item
 		"chapter":
 			r.erase("stitch_at")
 			r.gifts.append(item)

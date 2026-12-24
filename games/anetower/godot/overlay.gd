@@ -11,6 +11,7 @@ const Village := preload("village.gd")
 const Greenhouse := preload("greenhouse.gd")
 const Post := preload("post.gd")
 const Familiar := preload("familiar.gd")
+const Orchard := preload("orchard.gd")
 
 
 static func toolbar(p: Page, r: Dictionary, record: Dictionary) -> void:
@@ -76,6 +77,12 @@ static func show(p: Page, panel: String, r: Dictionary, page: int, id: String, m
 			if panel == "edit":
 				title = "Study   /   +3 damage or block" if study else "Remove one card   /   25 gold"
 			var lessons: PackedStringArray = []
+			if r.get("pear") == "seeds":
+				lessons.append("Ren’s seeds    /    %d starting poison" % Orchard.SEEDS)
+			elif r.get("pear") == "breakfast" and Orchard.fruit(r.deck):
+				lessons.append("Pear    /    Every opening hand")
+			elif r.get("pear") == "picked" and Orchard.fruit(r.deck):
+				lessons.append("Bring the pear to Ren on %dF" % Orchard.DOOR)
 			if r.has("style"):
 				lessons.append(Forms.lesson(r.style))
 			if r.has("cat_suit"):

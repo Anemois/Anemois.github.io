@@ -12,6 +12,7 @@ const Clockflower := preload("clockflower.gd")
 const Forms := preload("forms.gd")
 const Pocket := preload("pocket.gd")
 const Rounds := preload("rounds.gd")
+const Orchard := preload("orchard.gd")
 const Ink := preload("ink.gd")
 const NEED := {"veria": 5, "akane": 3, "shiro": 12, "homura": 6}
 const METER := {"veria": "poison", "akane": "combo", "shiro": "block", "homura": "heat"}
@@ -31,6 +32,7 @@ static func start(r: Dictionary, foe: String, elite: bool) -> void:
 	if foe == Ink.FOE:
 		Ink.open(r)
 	Luck.shuffle(r, r.fight.draw)
+	Orchard.start(r)
 	Familiar.fetch(r, r.fight.draw)
 	deal(r)
 	if boss:
@@ -221,6 +223,8 @@ static func skill(r: Dictionary) -> bool:
 	f.used = true
 	match r.hero:
 		"veria":
+			if f.has("pear"):
+				f.pear = Orchard.FIRE
 			f.hp -= f.poison * 3
 			f.poison = int(f.poison / 2)
 		"shiro":

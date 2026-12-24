@@ -6,7 +6,7 @@ const HEROES := {
 	"veria": {
 		"name": "Veria", "role": "The botanist", "hp": 70, "color": "b695ff",
 		"skill": "Bloom", "description": "At 5 poison, deal triple its value. Halve poison.",
-		"wish": "She remembers the first flower that opened at sunrise.",
+		"wish": "Her little brother has only seen pears in books.",
 		"ending": "At first light, every seed in her pockets splits open."
 	},
 	"akane": {
@@ -151,6 +151,8 @@ const CARDS := {
 	"rose": ["Briar veil", 1, 0, 6, "poison", 2],
 	"sting": ["Sting", 0, 3, 0, "poison", 2],
 	"garden": ["Night garden", 2, 0, 9, "poison", 6],
+	"fire_pear": ["Fire pear", 1, 10, 0, "poison", 4],
+	"snow_pear": ["Snow pear", 0, 0, 5, "poison", 3],
 	"slash": ["Slash", 1, 7, 0, "combo", 1],
 	"parry": ["Parry", 1, 0, 7, "combo", 1],
 	"dash": ["Quickdraw", 0, 4, 0, "combo", 1],

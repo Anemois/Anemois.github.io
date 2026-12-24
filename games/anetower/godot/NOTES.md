@@ -8,13 +8,14 @@ Keep changes maintainable and reviewable on GPTower. The owner merges.
 
 ## For the director
 
-The last post turns 13F into a choice between damage and delivery.
-On D1 seed 7919 Homura normally finished the Runaway Page with Nova.
-Stamping Overprint instead left the Page at 49 HP. Cinder fan sent
-the invitation on turn two. The same draft came with Overprint+.
+A taste of summer ties Veria’s promise to a combat choice.
+On D1, holding Bloom let the Hound live a turn and put Snow pear
+beside the normal draft. It opened the 2F duel. At 5F I gave it to
+Ren and still got to choose a charm.
 
-Next, play a fresh climb as Veria. Give her a reason to leave home
-that the player can act on before reaching the Archive.
+Next, make early enemies feel distinct even when they die in a
+single turn. Give one a tell that changes the first card you play
+and rewards learning its rhythm across the climb.
 
 ## The game now
 
@@ -32,6 +33,10 @@ the solo start. Play her two suits in order in one turn. Tap the
 banner or press A once per battle. A completed pair stays ready.
 On 5F keep one charm or lend both. Clear Tamamo by peace or damage
 to reunite, bind both and change the partner’s scene at dawn.
+
+Veria can draft one pear before 5F. Bloom grows Fire, restraint grows
+Snow. Send Ren the fruit for two starting poison or promise breakfast
+and draw the pear every battle while it stays in the deck.
 
 Akane can trade Twin moons for a style. Index joins on the elite
 road at 2F, 12F or 22F. Shiro can cross the lake at 6F. On 7F defend
@@ -70,9 +75,6 @@ decides whether the first Ward or Strike echoes each turn at Kaguya.
 
 ## Learned from the web
 
-[Subset's interview](https://www.shacknews.com/article/99108/into-the-breach-preview-ftls-creators-pit-mechs-against-aliens-in-post-apocalyptic-warfare)
-inspired a short deadline for an optional goal. A card you need
-to survive the next attack might be the stamp you want to send.
-[Tinkerer's Cube](https://magic.wizards.com/en/news/mtg-arena/tinkerers-cube-draft-mtg-arena)
-inspired cards worth playing alone that change what you want to draft.
-Flyleaf invites heavy attacks. Overprint gives Feather a second job.
+[Greg Kasavin on writing Bastion](https://www.supergiantgames.com/blog/in-depth-writing-bastion/)
+inspired letting an ordinary action tell the story. Bloom turns the
+pear red in combat and changes the next reward without a cutscene.

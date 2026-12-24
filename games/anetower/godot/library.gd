@@ -29,6 +29,8 @@ const Rounds := preload("rounds.gd")
 const Ink := preload("ink.gd")
 const Folio := preload("folio.gd")
 const Bindery := preload("bindery.gd")
+const Orchard := preload("orchard.gd")
+const OrchardView := preload("orchard_view.gd")
 const ROOMS := {
 	"duel": ["Cross the stacks", "Defeat a story. Draft a card and earn 16 gold."],
 	"elite": ["Hunt a legend", "Harder duel. Upgraded draft and 32 gold."],
@@ -95,6 +97,12 @@ static func journey(p: Page, r: Dictionary) -> void:
 		p.art.get_art("heroines/" + r.hero + "-battle")
 		if r.has("partner"):
 			p.art.get_art("heroines/" + r.partner + "-battle")
+		if Orchard.opening(r):
+			OrchardView.opening(p)
+			return
+		if Orchard.at_door(r):
+			OrchardView.door(p, r)
+			return
 		if Rounds.opening(r) or Rounds.at_gate(r):
 			Street.meeting(p, r)
 			return
@@ -156,6 +164,10 @@ static func journey(p: Page, r: Dictionary) -> void:
 			var line: String = Book.LINES[r.floor - 1]
 			if r.floor == Climb.DOOR and r.has("partner"):
 				line = "%s stops at a little door. You can smell supper on the other side." % r.partner.capitalize()
+			elif r.floor == Climb.DOOR + 1 and r.get("pear") == "seeds":
+				line = "A crunch. Then Ren slides half the seeds back under the door."
+			elif r.floor == Climb.DOOR + 1 and r.get("pear") == "breakfast":
+				line = "“I’ll set the table.” His chair scrapes all the way back to the kitchen."
 			elif trapped:
 				line = "A book with teeth is purring. “That’s me in here,” says a voice."
 			elif r.has("bird") and r.floor == 18:
@@ -221,6 +233,8 @@ static func journey(p: Page, r: Dictionary) -> void:
 			p.center("Lost in the stacks" if lost else title, 869, 287, 38)
 			p.center("A new path will open on your next climb." if lost else answer, 869, 351, 18)
 			if won:
+				if r.get("pear") in ["seeds", "breakfast"]:
+					OrchardView.breakfast(p, r.pear == "seeds")
 				var ending: String = road.get("ending", Book.HEROES[r.hero].ending)
 				if r.has("garden"):
 					ending = Clockflower.GARDENS[r.garden.suit].dawn
@@ -341,21 +355,28 @@ static func draft(p: Page, r: Dictionary) -> void:
 		p.center(road.get("arrival", "Shiro climbs alone. The lake falls silent."), 640, 526, 23, p.GOLD)
 		if not road.is_empty():
 			p.center(road.aid, 640, 561, 19, p.AQUA)
-	p.center(title, 640, 170, 43)
+	if Orchard.is_pear(r.options.back()):
+		OrchardView.reward(p, r)
+	else:
+		p.center(title, 640, 170, 43)
+		p.center(draft_instruction(shop, rewrite), 640, 214, 22, p.GOLD)
 	draft_cards(p, r, shop, rewrite)
 
 
-static func draft_cards(p: Page, r: Dictionary, shop: bool, rewrite: bool) -> void:
-	var instruction := "One purchase   /   30 gold per card" if shop else "Choose one card or leave your deck as it is."
+static func draft_instruction(shop: bool, rewrite: bool) -> String:
 	if rewrite:
-		instruction = "Choose one. A rewrite replaces a starter and goes into your next opening hand."
+		return "Choose one. A rewrite replaces a starter and goes into your next opening hand."
+	return "One purchase   /   30 gold per card" if shop else "Choose one card or leave your deck as it is."
+
+
+static func draft_cards(p: Page, r: Dictionary, shop: bool, rewrite: bool) -> void:
+	if rewrite:
 		p.rule(57, 252, 213, p.AQUA)
 		p.rule(490, 252, 213, p.AQUA)
 		p.center("ADD TO DECK", 380, 259, 20, p.AQUA)
 		p.rule(795, 252, 125)
 		p.rule(1100, 252, 125)
 		p.center("REWRITE", 1010, 259, 20, p.GOLD)
-	p.center(instruction, 640, 214, 22, p.GOLD)
 	var foe: String = Book.WARDENS[r.wing]
 	p.center("Peace with %s    /    %s" % [Book.ENEMIES[foe][0], Pact.requirement(r, foe)], 640, 688 if rewrite else 252, 19, p.AQUA)
 	for i in r.options.size():
