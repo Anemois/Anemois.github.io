@@ -31,6 +31,7 @@ const Folio := preload("folio.gd")
 const Bindery := preload("bindery.gd")
 const Orchard := preload("orchard.gd")
 const OrchardView := preload("orchard_view.gd")
+const SnareView := preload("snare_view.gd")
 const ROOMS := {
 	"duel": ["Cross the stacks", "Defeat a story. Draft a card and earn 16 gold."],
 	"elite": ["Hunt a legend", "Harder duel. Upgraded draft and 32 gold."],
@@ -168,6 +169,8 @@ static func journey(p: Page, r: Dictionary) -> void:
 				line = "A crunch. Then Ren slides half the seeds back under the door."
 			elif r.floor == Climb.DOOR + 1 and r.get("pear") == "breakfast":
 				line = "“I’ll set the table.” His chair scrapes all the way back to the kitchen."
+			elif r.floor == Climb.REUNION and r.has("hound"):
+				line = "“Bramble!” Tamamo drops her book. A green tail sweeps the stars off the page."
 			elif trapped:
 				line = "A book with teeth is purring. “That’s me in here,” says a voice."
 			elif r.has("bird") and r.floor == 18:
@@ -361,6 +364,8 @@ static func draft(p: Page, r: Dictionary) -> void:
 		p.center(title, 640, 170, 43)
 		p.center(draft_instruction(shop, rewrite), 640, 214, 22, p.GOLD)
 	draft_cards(p, r, shop, rewrite)
+	if r.screen == "reward" and r.get("hound", {}).get("floor") == r.floor:
+		SnareView.farewell(p, r.hound)
 
 
 static func draft_instruction(shop: bool, rewrite: bool) -> String:

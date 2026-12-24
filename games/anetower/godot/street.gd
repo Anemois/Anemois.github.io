@@ -102,7 +102,7 @@ static func meeting(p: Page, r: Dictionary) -> void:
 
 
 static func compact(r: Dictionary) -> bool:
-	return r.fight.foe in [Ink.FOE, Familiar.CAPTOR]
+	return r.fight.has("snare") or r.fight.foe in [Ink.FOE, Familiar.CAPTOR]
 
 
 static func stop(p: Page, r: Dictionary) -> void:

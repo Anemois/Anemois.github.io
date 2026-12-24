@@ -26,6 +26,8 @@ const Folio := preload("folio.gd")
 const Bindery := preload("bindery.gd")
 const Post := preload("post.gd")
 const OrchardView := preload("orchard_view.gd")
+const Snare := preload("snare.gd")
+const SnareView := preload("snare_view.gd")
 const CONTACT := .56
 const FOE_MOVES := ["enemy", "intercept", "erase", "save"]
 const GROUND := 448.0
@@ -123,6 +125,8 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	var enemy := motion in FOE_MOVES
 	var intercept := motion == "intercept"
 	var giving := motion == "give"
+	var freeing := motion == "free_hound"
+	var cutting := freeing or motion == "cut"
 	var calling := motion == "partner"
 	var guarding: bool = calling and Duet.PARTNERS[r.partner].effects.has("block")
 	var assisting := motion == "assist"
@@ -143,6 +147,12 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	if intercept:
 		hx = 263.0
 	var fx := 983.0 + (-103 * thrust + 21 * recoil if enemy else kick * 28)
+	var leap := 0.0
+	if cutting:
+		fx = 983 - 22 * thrust
+		if freeing:
+			fx += 490 * hit * hit
+			leap = 83 * sin(PI * hit)
 	if signaling or guarding or (f.foe == Reader.FOE and defending):
 		fx = 983.0
 	if giving:
@@ -155,12 +165,12 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 			foe_frame = mini(15, int(16 * t))
 			frame = 24 + mini(11, int(hit * 12)) if damage > 0 and hit > 0 else 0
 		else:
-			var strike: bool = motion == "strike" or (assisting and not defending)
+			var strike: bool = motion == "strike" or cutting or (assisting and not defending)
 			if motion == "skill" and r.hero == "akane":
 				strike = true
 			frame = mini(17, int(18 * t)) if strike else 18 + mini(5, int(6 * t))
 	halo(p, hx, hero_color)
-	halo(p, fx, p.GOLD if giving else p.RED)
+	halo(p, fx, p.GOLD if giving or cutting else p.RED)
 	if r.has("partner") and not calling:
 		partner(p, r, false, false, t)
 	var sheet: String = "heroines/" + r.hero + "-battle"
@@ -174,10 +184,13 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 		reflection(p, sheet, Vector2(fx + 26, GROUND), enemy, not enemy and not defending and damage > 0, t, hit)
 	else:
 		var folder := "bosses/" if f.boss else "foes/"
+		var flash := kick if not enemy and not signaling and not cutting else 0.0
 		actor(p, folder + f.foe + "-battle", 4, foe_frame,
-			Vector2(fx - 40, GROUND + 25 + sin(p.clock * 2.8) * 4), 357 if f.boss else 322, kick if not enemy and not signaling else 0)
+			Vector2(fx - 40, GROUND + 25 + sin(p.clock * 2.8) * 4 - leap), 357 if f.boss else 322, flash)
 	if suit:
 		companion(p, r, suit, assisting, t)
+	if f.has("snare"):
+		SnareView.show(p, f, cutting, freeing, hit)
 	if Duel.sheltered(f) or intercept:
 		var opacity := 1.0 - hit if intercept else 1.0
 		p.draw_arc(Vector2(hx, 313), 137, -1.25, 1.17, 46, Color(p.AQUA, opacity), 4, true)
@@ -192,6 +205,9 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	var source := Vector2(fx - 80, 308) if enemy else Vector2(hx + 76, 299)
 	var target := Vector2(hx, 305) if enemy or defending else Vector2(fx, 300)
 	var tone := p.RED if enemy else (p.AQUA if defending else hero_color)
+	if cutting:
+		target = SnareView.CENTER
+		tone = p.GOLD
 	if calling:
 		source = Vector2(352, 288)
 		tone = Color(Book.HEROES[r.partner].color)
@@ -223,6 +239,8 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 		p.diamond(tip, 16, p.IVORY)
 	else:
 		sparks(p, target, hit, tone)
+		if cutting:
+			return
 		if motion in ["save", "erase"]:
 			p.center("SAFE" if motion == "save" else "LOST", target.x, 360 - hit * 48, 32, tone)
 			return
@@ -310,6 +328,10 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int, 
 		Village.shortcut(p, r)
 	elif Birthday.available(r):
 		p.button(Rect2(886, 161, 354, 42), "B    The brass bird    /    +%d energy" % Birthday.ENERGY, "bird", p.GOLD, false, 19)
+	elif Snare.guards(r):
+		p.box(Rect2(886, 161, 354, 43), p.PANEL, p.GOLD)
+		p.paw(Vector2(911, 182))
+		p.center("Bramble   /   +%d opening block" % Snare.GUARD, 1080, 189, 19, p.GOLD)
 	var move: Array = Book.MOVES[f.move]
 	var broken := Duel.sealed(f)
 	p.box(Rect2(415, 81, 450, 192), Color("0a0f20f0"), p.AQUA if broken else p.GOLD)

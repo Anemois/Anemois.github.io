@@ -15,6 +15,7 @@ const Rounds := preload("../rounds.gd")
 const Lamps := preload("../lamps.gd")
 const Letter := preload("../letter.gd")
 const Orchard := preload("../orchard.gd")
+const Snare := preload("../snare.gd")
 var failed := false
 
 
@@ -731,7 +732,51 @@ func taste_of_summer() -> void:
 	check(r.fight.poison == 0 and not r.fight.has("pear"), "Kept both gifts")
 
 
+func lost_hound() -> void:
+	var r := Climb.begin("veria", 1, 7919)
+	Climb.enter(r, "duel")
+	check(r.fight.foe == Snare.FOE, "Missing Hound")
+	var old := r.duplicate(true)
+	old.fight.erase("snare")
+	Duel.play(old, 2)
+	check(not Duel.card_stats(old, "sting").cut, "Changed a saved battle")
+	var fast := r.duplicate(true)
+	for i in [0, 1, 2, 3]:
+		Duel.play(fast, i)
+	check(Duel.skill(fast) and fast.fight.hp <= 0, "Strike opener lost damage")
+	Climb.resolve(fast)
+	check(not fast.has("hound") and fast.options.back() == Orchard.FIRE, "Rescue on ordinary win")
+
+	Duel.play(r, 2)
+	check(Duel.card_stats(r, "sting").cut, "Ward did not expose the snare")
+	var attack: int = Duel.incoming(r.fight)
+	Duel.play(r, 0)
+	r = bytes_to_var(var_to_bytes(r))
+	check(r.fight.hp == 30 and r.fight.poison == 4, "Cut dealt damage or lost poison")
+	check(Duel.incoming(r.fight) == attack - Snare.CALM and not Duel.card_stats(r, "thorn").cut, "Cut twice on reload")
+	Duel.end_turn(r)
+	Duel.play(r, 4)
+	Duel.play(r, 0)
+	check(Snare.freed(r.fight) and r.fight.hp == 26 and r.hp == 70, "Failed rescue")
+	var loss := r.duplicate(true)
+	loss.hp = 0
+	Climb.resolve(loss)
+	check(loss.screen == "lost" and not loss.has("hound"), "Rescue credited on defeat")
+	Climb.resolve(r)
+	Climb.resolve(r)
+	check(r.gold == 46 and r.deck.count("sting+") == 1 and r.options.back() == Orchard.SNOW, "Missing or duplicate rescue reward")
+	check(r.options.slice(0, 3) == fast.options.slice(0, 3), "Rescue rerolled the draft")
+	r = bytes_to_var(var_to_bytes(r))
+	r.floor = Climb.REUNION
+	Climb.route(r)
+	Climb.enter(r, "warden")
+	check(r.fight.block == Snare.GUARD and Pact.give(r), "Bramble missed Tamamo")
+	Duel.end_turn(r)
+	check(r.fight.block == 0 and not Snare.guards(r), "Bramble guarded twice")
+
+
 func _initialize() -> void:
+	lost_hound()
 	taste_of_summer()
 	last_post()
 	rewrites()

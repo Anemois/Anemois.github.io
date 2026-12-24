@@ -16,6 +16,7 @@ const Ink := preload("ink.gd")
 const Birthday := preload("birthday.gd")
 const Letter := preload("letter.gd")
 const Orchard := preload("orchard.gd")
+const Snare := preload("snare.gd")
 const DOOR := Orchard.DOOR
 const REUNION := 10
 const LAST := 30
@@ -111,6 +112,9 @@ static func enter(r: Dictionary, room: String) -> void:
 			foe = Familiar.CAPTOR
 		elif room != "warden":
 			foe = foes[2 + Luck.roll(r, 2)] if room == "elite" else foes[Luck.roll(r, 3)]
+			# Bramble is already on the road home. Preserve the seeded draw.
+			if foe == Snare.FOE and r.has("hound"):
+				foe = "tanuki" if room == "elite" else foes[r.floor % 2]
 		if r.floor == Birthday.FLOOR:
 			r.bird = "carried"
 		Duel.start(r, foe, room == "elite")
@@ -171,7 +175,9 @@ static func resolve(r: Dictionary) -> void:
 			r.options.append(extra)
 		r.screen = "reward"
 		r.fight = {}
-	elif f.hp <= 0 or Pact.complete(f) or Crossing.complete(f) or Letter.delivered(f):
+	elif f.hp <= 0 or Pact.complete(f) or Crossing.complete(f) or Letter.delivered(f) or Snare.freed(f):
+		if Snare.freed(f):
+			Snare.rescue(r)
 		if f.foe == Reader.FOE:
 			r.last_page = Reader.page(f.elite)
 		if f.foe in Crossing.ROADS:

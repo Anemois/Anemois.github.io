@@ -153,7 +153,9 @@ func card(rect: Rect2, data: Dictionary, action: String, key := "") -> void:
 	center(data.name, x, y + 66, 22, IVORY)
 	rule(pos.x + 22, y + 82, rect.size.x - 44, Color(tint, .6))
 	var lines: Array[String] = []
-	if data.damage:
+	if data.get("cut", false) and key:
+		lines.append("Cut a link")
+	elif data.damage:
 		lines.append("%d damage" % data.damage)
 	if data.block:
 		lines.append("%d block" % data.block)

@@ -13,6 +13,7 @@ const Forms := preload("forms.gd")
 const Pocket := preload("pocket.gd")
 const Rounds := preload("rounds.gd")
 const Orchard := preload("orchard.gd")
+const Snare := preload("snare.gd")
 const Ink := preload("ink.gd")
 const NEED := {"veria": 5, "akane": 3, "shiro": 12, "homura": 6}
 const METER := {"veria": "poison", "akane": "combo", "shiro": "block", "homura": "heat"}
@@ -31,6 +32,8 @@ static func start(r: Dictionary, foe: String, elite: bool) -> void:
 	}
 	if foe == Ink.FOE:
 		Ink.open(r)
+	elif foe == Snare.FOE:
+		Snare.open(r.fight)
 	Luck.shuffle(r, r.fight.draw)
 	Orchard.start(r)
 	Familiar.fetch(r, r.fight.draw)
@@ -67,6 +70,10 @@ static func deal(r: Dictionary) -> void:
 	f.energy = 4 if f.turn == 1 and "Flint" in r.charms else 3
 	f.combo = 0
 	f.block = Book.SHELTER_BLOCK * r.gifts.count("Shelter") if f.turn == 1 else 0
+	if Snare.guards(r):
+		f.block += Snare.GUARD
+	if f.has("snare"):
+		f.snare.stance = "watch"
 	f.used = false
 	f.assisted = false
 	f.matched = 0
@@ -143,6 +150,7 @@ static func card_stats(r: Dictionary, id: String, harvested := false) -> Diction
 	if c.suit == "Ward" and "Mantle" in r.charms:
 		c.block += 2
 	c.trick = Familiar.trick(r, id, c.suit)
+	c.cut = Snare.aims(f, c.suit)
 	return c
 
 
@@ -162,7 +170,7 @@ static func play(r: Dictionary, index: int, from_pocket := false) -> bool:
 	else:
 		f.hand[index] = ""
 		f.discard.append(id)
-	resolve_card(r, c)
+	resolve_card(r, c, id)
 	return true
 
 
@@ -175,11 +183,11 @@ static func harvest(r: Dictionary) -> bool:
 	r.fight.flower.picked = id
 	var c := card_stats(r, id, true)
 	r.fight.discard.append(id)
-	resolve_card(r, c)
+	resolve_card(r, c, id)
 	return true
 
 
-static func resolve_card(r: Dictionary, c: Dictionary) -> void:
+static func resolve_card(r: Dictionary, c: Dictionary, id: String) -> void:
 	var f: Dictionary = r.fight
 	Duet.match_card(r, c.suit)
 	Reader.play(f, c)
@@ -194,7 +202,10 @@ static func resolve_card(r: Dictionary, c: Dictionary) -> void:
 		f.assisted = true
 	if Ink.feeds(f, c.suit):
 		f.attack += Ink.FEED
-	f.hp -= c.damage
+	# A cutting Strike still grants its block, poison, combo and seal step.
+	Snare.play(f, c, id)
+	if not c.cut:
+		f.hp -= c.damage
 	if c.suit == "Strike":
 		f.flame = 0
 	f.block += c.block

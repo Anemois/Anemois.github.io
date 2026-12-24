@@ -8,14 +8,13 @@ Keep changes maintainable and reviewable on GPTower. The owner merges.
 
 ## For the director
 
-A taste of summer ties Veria’s promise to a combat choice.
-On D1, holding Bloom let the Hound live a turn and put Snow pear
-beside the normal draft. It opened the 2F duel. At 5F I gave it to
-Ren and still got to choose a charm.
+On D1 seed 7919, Veria used to win with Bloom on turn one.
+Opening with Ward twice instead freed Bramble after a reload,
+upgraded Sting and earned a guard at Tamamo’s gate on 10F.
 
-Next, make early enemies feel distinct even when they die in a
-single turn. Give one a tell that changes the first card you play
-and rewards learning its rhythm across the climb.
+Next, look at the climb after the Archivist. The Vault has a strong
+finish but a quiet entrance. Try letting the village call in a debt
+that changes the route to Kaguya.
 
 ## The game now
 
@@ -24,6 +23,9 @@ highest Classic win count seen, plus validated Godot clears. The three
 wardens can join you at breakfast if you make peace with F. The first
 two return light to the village or your blade. In the Vault, L calls
 each light once. Homura remembers the last reply.
+
+The snare only appears in new Hound fights. Cutting spends direct
+damage. Secondary effects still work, so poison can kill the Hound.
 
 Light three lamps with L as Homura before 10F for a head start on
 peace or Nova. With Shelter, Nao answers in the Vault.
@@ -62,19 +64,17 @@ decides whether the first Ward or Strike echoes each turn at Kaguya.
 - The web game streams the original WebP sheets from ../art/ relative to
   its page. Native Godot reads them from the same location on disk.
 - Keep optional v1 fields optional. Index, Akane and rewrites share
-  the one-shot opening bookmark. A harvest counts as a free play
-  for Overprint and Swallow. It spends neither Flyleaf nor energy.
+  the one-shot opening bookmark.
 - Each Wraith page spends its own HP as ink. Zero HP can happen mid-turn.
   Settle the page before checking for a reward. Poison is included once
   in the preview and carried over at one less stack.
 - Pocket cards are removed from the deck, never discarded. Only the
-  current fight remembers which one was played. The bird belongs to the run.
-  A redraw must leave the turn, flower age and spent abilities alone.
+  current fight remembers which one was played.
 - In cloud Chromium, the canvas can stay dark for several seconds after
   the loading bar leaves. Wait for the title before sending input.
 
 ## Learned from the web
 
-[Greg Kasavin on writing Bastion](https://www.supergiantgames.com/blog/in-depth-writing-bastion/)
-inspired letting an ordinary action tell the story. Bloom turns the
-pear red in combat and changes the next reward without a cutscene.
+[Mega Crit on enemy intent](https://arstechnica.com/video/watch/war-stories-slay-the-spire-war-stories/)
+showed how a foe can react to your choices. With the snare exposed
+the Strike shows its new target, then the Hound’s attack falls.

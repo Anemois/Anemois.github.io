@@ -16,6 +16,7 @@ const Chime := preload("chime.gd")
 const Pact := preload("pact.gd")
 const Clockflower := preload("clockflower.gd")
 const Letter := preload("letter.gd")
+const Snare := preload("snare.gd")
 
 var ledger := Ledger.new()
 var chime := Chime.new()
@@ -44,7 +45,7 @@ func _process(delta: float) -> void:
 	clock += delta
 	if motion:
 		var last := progress
-		var long_move := motion in Stage.FOE_MOVES or motion in ["borrow", "partner", "tend", "deliver"]
+		var long_move := motion in Stage.FOE_MOVES or motion in ["borrow", "partner", "tend", "deliver", "free_hound"]
 		progress += delta * (2.0 if ledger.record.fast else 1.0) / (.76 if long_move else .54)
 		if last < Stage.CONTACT and progress >= Stage.CONTACT and ledger.record.sound:
 			chime.ring({"enemy": 147, "intercept": 147, "skill": 880, "give": 659, "bell": 659, "plant": 784}.get(motion, 330))
@@ -229,8 +230,11 @@ func fight(action: String, index: int) -> void:
 			if played:
 				panel = ""
 				var id: String = run.fight.pocket_used if reserve else run.fight.discard.back()
-				motion = "strike" if Book.card(id).damage else "ward"
-				if run.fight.get("assisted", false) and not before.fight.get("assisted", false):
+				var suit: String = Book.card(id).suit
+				motion = "strike" if suit == "Strike" else "ward"
+				if Snare.aims(before.fight, suit):
+					motion = "free_hound" if Snare.freed(run.fight) else "cut"
+				elif run.fight.get("assisted", false) and not before.fight.get("assisted", false):
 					motion = "assist"
 	damage = before.hp - run.hp if motion in Stage.FOE_MOVES else before.fight.hp - run.fight.hp
 	Climb.resolve(run)
