@@ -177,7 +177,18 @@ const CARDS := {
 	"overprint": ["Overprint", 1, 7, 0, "overprint", 6],
 	"nightfall": ["Nightfall", 1, 14, 0, "", 0],
 	"sunrise": ["First light", 1, 0, 14, "", 0],
-	"everafter": ["Ever after", 1, 10, 10, "", 0]
+	"everafter": ["Ever after", 1, 10, 10, "", 0],
+	# Signed at breakfast. Each replaces one basic card of the same suit.
+	"pip": ["Pip", 0, 2, 0, "poison", 1],
+	"spoons": ["Spoon duel", 0, 2, 2, "", 0],
+	"toll": ["First toll", 2, 0, 16, "", 0],
+	"match": ["Matchbox", 1, 3, 0, "free_strikes", 1],
+	"foxstep": ["Fox step", 0, 0, 4, "", 0],
+	"sundial": ["Sundial", 1, 6, 0, "overprint", 4],
+	"teacup": ["Second cup", 1, 0, 4, "heal", 2],
+	"fishbone": ["Fishbone", 1, 9, 0, "", 0],
+	"faithful": ["Faithful", 1, 4, 5, "", 0],
+	"refrain": ["Refrain", 1, 0, 4, "free_strikes", 1]
 }
 const STARTERS := {
 	"veria": ["thorn", "rose", "sting", "garden"],

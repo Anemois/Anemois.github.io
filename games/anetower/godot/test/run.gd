@@ -16,6 +16,7 @@ const Lamps := preload("../lamps.gd")
 const Letter := preload("../letter.gd")
 const Orchard := preload("../orchard.gd")
 const Snare := preload("../snare.gd")
+const Postcards := preload("../postcards.gd")
 var failed := false
 
 
@@ -62,6 +63,47 @@ func peaceful_climb() -> void:
 	ledger.finish()
 	ledger.finish()
 	check(ledger.record.wins == 1 and ledger.unlocked() == 2, "Peaceful clear counted incorrectly")
+	check(ledger.album() == ["akane", "kitsune", "archivist", "empress"], "Wrong breakfast guests")
+
+
+func first_morning() -> void:
+	var ledger := Ledger.new()
+	ledger.record.legacy = 1
+	ledger.select_guest("hound")
+	check(ledger.selected_guest().is_empty() and ledger.album().is_empty(), "Inferred a rescue from a Classic clear")
+	var r := Climb.begin("veria", 1, 7919)
+	r.partner = "homura"
+	r.chorus = true
+	r.cat_suit = "Strike"
+	r.hound = {"card": "thorn+"}
+	r.wardens = Book.WARDENS.duplicate()
+	r.floor = Climb.LAST
+	r.screen = "lost"
+	ledger.record.run = r
+	ledger.finish()
+	check(ledger.album().is_empty(), "Guests arrived after a loss")
+	r.screen = "won"
+	ledger.record.run = r
+	ledger.finish()
+	ledger.finish()
+	check(ledger.album() == ["veria", "homura", "cat", "hound", "moth"], "Missing or repeated postcards")
+	ledger.select_guest("moth")
+	ledger.record = bytes_to_var(var_to_bytes(ledger.record))
+	check(ledger.selected_guest() == "moth" and ledger.clears() == 2, "Lost the postcard or repeated the win")
+	r = Climb.begin("akane", 2, 7919, true, ledger.selected_guest())
+	ledger.record.run = r
+	ledger.select_guest("")
+	check(ledger.selected_guest() == "" and r.deck.count("refrain") == 1, "A menu choice edited the live deck")
+	Climb.choose(r, 2)
+	Climb.train(r, 0)
+	check(r.fight.hand.slice(0, 2) == ["quill", "refrain"] and not r.has("postcard"), "Postcard displaced Akane’s style")
+	for id in Postcards.GUESTS:
+		var card: String = Postcards.GUESTS[id].card
+		var run := Climb.begin("shiro", 1, 7919, true, id)
+		check(run.deck.size() == 10 and run.deck.count(card) == 1, "Postcard inflated the deck")
+		Climb.choose(run, 2)
+		Climb.choose(run, 0)
+		check(run.fight.hand[0] == card and Duel.play(run, 0), "Unplayable postcard " + id)
 
 
 func rescue_index() -> void:
@@ -835,6 +877,7 @@ func _initialize() -> void:
 	last_crossing()
 	rescue_index()
 	peaceful_climb()
+	first_morning()
 	var stream := {"seed": 7919}
 	for n in [69, 74, 37, 80, 24, 68]:
 		check(Luck.roll(stream, 100) == n, "Classic seed stream changed")

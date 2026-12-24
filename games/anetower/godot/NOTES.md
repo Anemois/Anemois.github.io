@@ -8,20 +8,20 @@ Keep changes maintainable and reviewable on GPTower. The owner merges.
 
 ## For the director
 
-On a saved D1 Homura climb (7919), the Wind thief fell in two turns
-with both lights intact. On the new 21F road, Shelter and two seals
-reunited Mio and Sota. On 22F the chorus paid for another Spark.
+Veria’s D1 peace ending on seed 7919 went from a single exit to six
+places at breakfast. Pour Kaguya a second cup to take her Ward into
+the next climb. Only validated wins add guests to the album.
 
-Next, make the return to the village playable. Who would the heroine
-spend her first free morning with? Let the climb decide who is there.
+Next, give returning climbers a new purpose in the Fable Stacks.
+Try a D2 journey that changes who guards the first gate.
 
 ## The game now
 
-Play opens Godot. Classic keeps its own run. The ledger credits the
-highest Classic win count seen, plus validated Godot clears. The three
-wardens can join you at breakfast if you make peace with F. The first
-two return light to the village or your blade. In the Vault, L calls
-each light once. Homura remembers the last reply.
+Classic keeps its run and contributes its highest clear count. Keep
+postcards from the party, peaceful wardens, Index, Bramble and the
+reunited family. Pack one on the title screen to swap a basic card
+of the same suit on future climbs. Both it and a style open on 1F.
+Make peace with F. In the Vault, L calls each chapter light once.
 On 21F follow the moth to win by lighting a lantern and breaking
 two seals. The village pays back one energy on the first seal you
 break in each later battle. A damage win alone earns the usual draft.
@@ -63,8 +63,8 @@ decides whether the first Ward or Strike echoes each turn at Kaguya.
   kit’s Godot 4.7.2. Commit the web pair with the source.
 - The web game streams the original WebP sheets from ../art/ relative to
   its page. Native Godot reads them from the same location on disk.
-- Keep optional v1 fields optional. Index, Akane and rewrites share
-  the one-shot opening bookmark.
+- Keep optional v1 fields optional. The album stores guest IDs.
+  The run stores the actual card and owns its first draw.
 - Each Wraith page spends its own HP as ink. Zero HP can happen mid-turn.
   Settle the page before checking for a reward. Poison is included once
   in the preview and carried over at one less stack.
@@ -75,6 +75,6 @@ decides whether the first Ward or Strike echoes each turn at Kaguya.
 
 ## Learned from the web
 
-[Foreseeing Meaningful Choices](https://www.cs.uky.edu/~sgware/reading/papers/cardonarivera2014foreseeing.pdf)
-informed the fork at the moon. Players can weigh a light for Kaguya
-against the village singing through the rest of the climb.
+[Larian on playable epilogues](https://baldursgate3.game/news/community-update-25-ain-t-no-party-like-a-withers-party_100)
+inspired a farewell that remembers who came home. Guests leave
+cards that change the next heroine’s opening hand.

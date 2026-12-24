@@ -19,12 +19,14 @@ static func recruit(r: Dictionary, card: String) -> void:
 
 
 static func fetch(r: Dictionary, draw: Array) -> void:
-	if not r.has("bookmark"):
-		return
-	if r.bookmark in draw:
-		draw.erase(r.bookmark)
-		draw.push_back(r.bookmark)
-	r.erase("bookmark")
+	# Akane can learn a style before dealing her first postcard.
+	for key in ["postcard", "bookmark"]:
+		if not r.has(key):
+			continue
+		if r[key] in draw:
+			draw.erase(r[key])
+			draw.push_back(r[key])
+		r.erase(key)
 
 
 static func suit_for(r: Dictionary) -> String:

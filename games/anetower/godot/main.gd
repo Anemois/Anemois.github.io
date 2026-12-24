@@ -18,6 +18,8 @@ const Clockflower := preload("clockflower.gd")
 const Letter := preload("letter.gd")
 const Snare := preload("snare.gd")
 const Chorus := preload("chorus.gd")
+const Postcards := preload("postcards.gd")
+const Breakfast := preload("breakfast.gd")
 
 var ledger := Ledger.new()
 var chime := Chime.new()
@@ -59,9 +61,15 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+func guests() -> Array:
+	return ledger.album() if run.is_empty() else Postcards.guests(run)
+
+
 func _draw() -> void:
 	zones.clear()
-	if run.is_empty():
+	if panel == "breakfast":
+		Breakfast.show(self, guests(), marked, ledger.selected_guest(), Book.HEROES.keys()[selected], run.is_empty())
+	elif run.is_empty():
 		Library.title(self, ledger, selected, tier)
 	else:
 		if motion or run.screen == "battle":
@@ -74,7 +82,7 @@ func _draw() -> void:
 			Library.journey(self, run)
 		if run.screen not in ["won", "lost"]:
 			Overlay.toolbar(self, run, ledger.record)
-	if panel:
+	if panel and panel != "breakfast":
 		var hero: String = Book.HEROES.keys()[selected] if run.is_empty() else run.hero
 		Overlay.show(self, panel, run, page, hero, marked)
 	if not ledger.writable:
@@ -143,10 +151,18 @@ func dispatch(action: String) -> void:
 				panel = "confirm"
 				return
 			panel = ""
-			run = Climb.begin(Book.HEROES.keys()[selected], tier, randi(), ledger.clears() > 0)
+			run = Climb.begin(Book.HEROES.keys()[selected], tier, randi(), ledger.clears() > 0, ledger.selected_guest())
 			ledger.record.run = run
 		"resume": run = ledger.record.run
-		"home": run = {}
+		"home":
+			run = {}
+			panel = ""
+		"breakfast":
+			panel = action
+			marked = maxi(0, guests().find(ledger.selected_guest()))
+			return
+		"pack": ledger.select_guest(guests()[marked])
+		"unpack": ledger.select_guest("")
 		"help", "deck", "edit", "sow", "lamps", "bindery", "pocket", "bird", "letter":
 			marked = -1
 			page = 0

@@ -33,6 +33,7 @@ const Bindery := preload("bindery.gd")
 const Orchard := preload("orchard.gd")
 const OrchardView := preload("orchard_view.gd")
 const SnareView := preload("snare_view.gd")
+const Postcards := preload("postcards.gd")
 const ROOMS := {
 	"duel": ["Cross the stacks", "Defeat a story. Draft a card and earn 16 gold."],
 	"elite": ["Hunt a legend", "Harder duel. Upgraded draft and 32 gold."],
@@ -53,7 +54,13 @@ static func title(p: Page, ledger: Ledger, chosen: int, tier: int) -> void:
 	var subtitle := "Thirty floors. Three wardens. One stolen sunrise."
 	if count > 0:
 		subtitle = "Two invitations await your next climb. Travel together or go alone."
-	p.center(subtitle, 640, 123, 21, p.DIM)
+	if ledger.album().is_empty():
+		p.center(subtitle, 640, 123, 21, p.DIM)
+	else:
+		var guest := ledger.selected_guest()
+		var packed := Postcards.card_name(guest) if guest else "Original deck"
+		var label := "Postcards   %d / %d     ·     %s" % [ledger.album().size(), Postcards.GUESTS.size(), packed]
+		p.button(Rect2(376, 98, 528, 40), label, "breakfast", p.AQUA, false, 19)
 	for i in Book.HEROES.size():
 		var id: String = Book.HEROES.keys()[i]
 		var h: Dictionary = Book.HEROES[id]
@@ -270,7 +277,11 @@ static func journey(p: Page, r: Dictionary) -> void:
 				p.button(Rect2(542, 536, 654, 56), "Keep the flame    /    First Strike each fight deals +%d" % Book.FLAME_DAMAGE, "pick:1")
 				p.center("Vault lantern    /    " + Lamps.effect("Flame", r.hero), 869, 619, 18, p.GOLD)
 				return
-			p.button(Rect2(650, 552, 438, 65), "Return to title", "home", p.GOLD, true)
+			if won:
+				p.button(Rect2(542, 552, 399, 65), "Share breakfast", "breakfast", p.GOLD, true)
+				p.button(Rect2(957, 552, 239, 65), "Return to title", "home", p.AQUA)
+			else:
+				p.button(Rect2(650, 552, 438, 65), "Return to title", "home", p.GOLD, true)
 
 
 static func breakfast(p: Page, friends: Array) -> void:

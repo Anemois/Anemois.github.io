@@ -19,12 +19,13 @@ const Orchard := preload("orchard.gd")
 const Snare := preload("snare.gd")
 const Chorus := preload("chorus.gd")
 const Lamps := preload("lamps.gd")
+const Postcards := preload("postcards.gd")
 const DOOR := Orchard.DOOR
 const REUNION := 10
 const LAST := 30
 
 
-static func begin(hero: String, tier: int, initial_seed: int, returning := false) -> Dictionary:
+static func begin(hero: String, tier: int, initial_seed: int, returning := false, guest := "") -> Dictionary:
 	var set_list: Array = Book.STARTERS[hero]
 	var hp: int = Book.HEROES[hero].hp
 	var r := {
@@ -34,6 +35,7 @@ static func begin(hero: String, tier: int, initial_seed: int, returning := false
 	}
 	for i in [0, 0, 0, 0, 1, 1, 1, 2, 2, 3]:
 		r.deck.append(set_list[i])
+	Postcards.pack(r, guest)
 	if returning:
 		r.screen = "invitations"
 		r.options = Duet.invitations(r)
