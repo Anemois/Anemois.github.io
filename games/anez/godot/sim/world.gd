@@ -7,38 +7,48 @@ enum {DAY, NIGHT, DAWN, BUS, WON, LOST}
 
 const STEP := 1.0 / 30.0
 const NIGHTS := 3
-const DAY_TIME := 50.0
+const DAY_TIME := 60.0
 const NIGHT_TIME := 92.0
 const DAWN_TIME := 8.0
-const MOST := 330  # bodies alive at once
+const MOST := 440  # bodies alive at once
 const SURGES := 4
-const SURGE_TIME := 9.0
-const SURGE_EVERY := 19.0
-const COUNTS: Array[int] = [185, 246, 195]
+# seconds into the night, and how long each keeps coming: a pack, a breather, a bigger pack, and the whole street
+const SURGE_FROM: Array[float] = [1.0, 19.0, 37.0, 57.0]
+const STEADY := 72.0  # when there are no surges but one river: it ends here
+const SURGE_TIME: Array[float] = [8.0, 6.0, 6.0, 5.5]
 # how much of a night comes in each surge
-const SHARES: Array[Array] = [[0.25, 0.25, 0.25, 0.25], [0.25, 0.25, 0.25, 0.25], [0.21, 0.23, 0.25, 0.31]]
-const SHARES_TOGETHER: Array[Array] = [[0.20, 0.22, 0.26, 0.32], [0.17, 0.20, 0.25, 0.38], [0.17, 0.21, 0.27, 0.35]]
-const TOUGHER := 1.15  # each further player makes every body this much harder to kill
-const MORE: Array[float] = [1.3, 1.4, 0.6]  # by night: this much of COUNTS again for each further player
+const SHARES: Array[Array] = [[0.10, 0.15, 0.20, 0.55], [0.18, 0.20, 0.20, 0.42], [0.10, 0.13, 0.17, 0.60]]
+const SHARES_TOGETHER: Array[Array] = [[0.13, 0.17, 0.22, 0.48], [0.13, 0.17, 0.24, 0.46], [0.15, 0.19, 0.24, 0.42]]
+const MORE: Array[float] = [1.2, 1.5, 1.5]  # by night: this much of COUNTS again for each further player
 const GATES: Array[Array] = [[0, 3], [1, 2], [0, 1, 2]]
 
 const TANK := NIGHT_TIME  # seconds of light: a full tank lasts exactly until dawn
+const TANK_SHARED: Array[float] = [62.0, 40.0, 40.0]  # with friends it is full here: the rest is fetched in the night
 const MORNING := 8  # what is in the tank each day at least
 const CAN_NEAR := 12
 const CAN_FAR := 26
-const CAN_SHARE := 0.85
 const POUR := 0.8
+const CAN_BACK := 0.8  # seconds after the last shot until a can at one's feet is taken up again
 const LOW := 10.0  # the generator sputters
+const DARK_SHARED := 15.0  # with friends the block falls after so long without light: two could run from them for ever
 const DUSK := 10.0  # the warning before the night
 
-const BOARDS_HEALTH := 1500.0
-const HAMMER := 190.0  # health a second
+const BOARDS_HEALTH := 2000.0
+const HAMMER := 270.0  # health a second
 const REACH := 9.0  # how far away a barricade can be placed
 const GENERATOR_HEALTH := 100.0
-const GENERATOR_BITE := 0.5
+const GENERATOR_BITE := 0.3
 const RESTART := 2.5
+const SWARM := 3  # with friends: more of them around the generator, and nobody can pour
+const WIRE := 2.5  # seconds of holding E until a dead car can howl again
 const PELLETS := 10
-const RANGE := 13.0
+const PELLET := 90.0  # the damage one can do before it is spent
+const SPREAD := 0.40
+const RANGE := 14.0
+const THROW := 11.0  # how hard a shell throws those it doesn't kill
+const THROW_ASIDE := 0.9  # and how much of that goes to the sides
+const SORE := 0.28  # only so many mouths get at one player: the crowd holds you, it doesn't delete you
+const SORE_DARK := 0.17  # without light at night they are wilder
 const NAIL := 24.0  # what one does to a body
 const UNAWARE := 2.6  # times that to one that has not noticed anybody: a walker drops at once
 const NAIL_RANGE := 16.0
@@ -51,7 +61,11 @@ const LURE_FLIGHT := 0.6
 
 const BLEED := 28.0  # seconds a friend has to get you up
 const REVIVE := 2.6
-const BUS_COMES := 13.0
+const BUS_COMES := 14.0
+const CHASE_EARLY: Array[int] = [1, 0, 2]
+const CHASE_LATE: Array[int] = [1, 0, 3, 3, 5, 5, 4, 4]
+const CHASERS := 270  # after the last night, and 30 more for each player
+const BUS_CLEARS := 5.0  # metres in front of it, as it brakes
 const BUS_WAIT := 15.0  # the bus leaves this long after the first one got in, whoever dawdles
 
 enum {SHOT = 1, SHOVED = 2, EMPTY = 4, SHELL = 8, DROPPED = 16, NAILED = 32, SWAPPED = 64}  # what the hands did, see move_player
@@ -85,6 +99,7 @@ var rush := 0.0  # 1 when the dark makes them run
 var out_at := -1.0  # when the light went out this night, -1 while it is on
 var lost_at := 0.0  # the second of the phase it was lost in
 var dark := 0.0  # seconds without light this night
+var blackouts: Array[Vector2] = []  # from and to, in seconds of this night: for the bar at the end
 var last_run := false  # it was lost on the way to the bus
 var broken := 0  # barricades torn down this night
 var generator := GENERATOR_HEALTH
@@ -112,6 +127,22 @@ var mirror := false  # a guest's copy: what bodies suffer is only shown, the hos
 var random := RandomNumberGenerator.new()
 var fate := RandomNumberGenerator.new()  # what lies where, and who comes: the same however the day was used
 var luck_ := 0
+var way := 1  # the roads taken so far, see Roads
+var start := Roads.USUAL  # what this stop gives and takes
+var wish_start := -1  # for tests and pictures, as `wish`
+var day_time := DAY_TIME
+var back := 0  # times somebody went back to a dawn in this run
+var kept := {}  # all it takes to begin again at the last dawn, see Keep
+var kind := Kinds.PLAIN  # of tonight's horde
+var wish := -1  # for tests and pictures: this kind instead of the one the luck says
+var road := 1  # the entrance they all come through on a ROAD night
+var led := 0  # wandered out of town this night
+var all_led := 0
+var leaving := Leaving.new()
+var strays := Strays.new()
+var struck := 0  # lightnings so far tonight
+var quiet := 0  # seconds a howling car will still hold them
+var caller := -1  # and who made it howl
 
 var _made := 0
 var _owed := 0.0
@@ -125,6 +156,7 @@ func _init(how_many := 1, luck := 0) -> void:
 	for i in how_many:
 		var p := Fighter.new()
 		p.id = i
+		p.job = i % 2
 		p.pos = Vector2(28 + i, 28)
 		p.before = p.pos
 		players.append(p)
@@ -147,15 +179,20 @@ func standing() -> Array[Fighter]:
 func add_player(id: int) -> Fighter:
 	var p := Fighter.new()
 	p.id = id
+	p.job = id % 2
 	_arrive(p)
 	total += _share_left()
-	var was_big := cans.map(func(c: Vector3) -> bool: return big(int(c.z)))
 	players.append(p)
+	if out_at >= 0.0 and players.size() == 2:
+		out_at = time  # only from now on the darkness counts
 	if phase == DAY:
-		for i in cans.size():
-			cans[i].z = can_worth(CAN_FAR if was_big[i] else CAN_NEAR)
-		_lay(Block.CANS_NEAR, 1, CAN_NEAR)
-		_lay(Block.CANS_FAR, 1, CAN_FAR)
+		var near := mini(Roads.cans(start).x, 1)
+		_lay(Block.CANS_NEAR, near, CAN_NEAR)
+		_lay(Block.CANS_FAR, 2 - near, CAN_FAR)
+	if waiting and start != Roads.CARS:
+		# the day has not begun: it is laid out for two from here on
+		while noises.cars.size() > Noises.BATTERIES_SHARED + (Kinds.HERD_CARS if kind == Kinds.HERD else 0) + int(strays.car >= 0):
+			noises.cars.pop_at(0 if noises.cars[-1] == strays.car else -1)
 	waiting = false
 	events.append({"what": "joined", "who": id})
 	return p
@@ -172,8 +209,29 @@ func remove_player(id: int) -> void:
 
 ## The bodies one player more or less means for the rest of this night.
 func _share_left() -> int:
-	var part := 1.0 if phase == DAY else (clampf(1.0 - time / (SURGES * SURGE_EVERY), 0.0, 1.0) if phase == NIGHT else 0.0)
-	return roundi(COUNTS[night - 1] * MORE[night - 1] * part)
+	var part := 1.0 if phase == DAY else (clampf(1.0 - time / (SURGE_FROM[-1] + SURGE_TIME[-1]), 0.0, 1.0) if phase == NIGHT else 0.0)
+	return roundi(_crowd() * MORE[night - 1] * part)
+
+
+## Bodies tonight for one player.
+func _crowd() -> float:
+	return Roads.crowd(stop(), night, kind)
+
+
+func stop() -> int:
+	return Roads.stop(way)
+
+
+## All dice of this stop: at the first one the luck itself.
+func fortune() -> int:
+	return luck_ if way == 1 else hash([luck_, way])
+
+
+## Nights held at this stop.
+func held() -> int:
+	if last_run or phase == WON:
+		return NIGHTS
+	return night if phase == DAWN or (phase == LOST and lost_at >= NIGHT_TIME) else night - 1
 
 
 ## Next to the generator, where the fewest bodies are.
@@ -196,6 +254,10 @@ func _arrive(p: Fighter) -> void:
 
 
 func gates() -> Array:
+	match kind:
+		Kinds.ROAD: return [road]
+		Kinds.STORM: return Kinds.EVERY_WAY
+		Kinds.RUNNERS, Kinds.HERD: return Kinds.ALL_SIDES
 	return GATES[mini(night, NIGHTS) - 1]
 
 
@@ -210,6 +272,7 @@ func step(orders: Dictionary) -> void:
 		time += STEP
 	for p in players:
 		p.before = p.pos
+		p.sore -= STEP
 		var mine: Variant = orders.get(p.id, p.last)
 		for order: Order in (mine if mine is Array else [mine]):
 			if p.alive and phase < WON:
@@ -220,20 +283,27 @@ func step(orders: Dictionary) -> void:
 	_fuses()
 	_light()
 	noises.step(self)
+	var call := noises.calling()
+	quiet = call.left() if call else 0
+	caller = call.who if call else -1
 	if phase != DAY:
 		_flow()
 		horde.step(STEP, self)
 	else:
 		_routes()
+		_by_day()
 	_clear_dead()
 	match phase:
 		DAY:
-			if time > DAY_TIME - DUSK and time - STEP <= DAY_TIME - DUSK and not waiting:
+			if time > day_time - DUSK and time - STEP <= day_time - DUSK and not waiting:
 				events.append({"what": "dusk"})
-			if time > DAY_TIME:
+			if time > day_time:
 				_begin_night()
 		NIGHT:
 			_spawn()
+			_storm()
+			if kind == Kinds.HERD:
+				leaving.step(self)
 			if time > NIGHT_TIME or left() == 0:
 				_begin_dawn()
 		DAWN:
@@ -249,12 +319,13 @@ func step(orders: Dictionary) -> void:
 					_begin_day()
 		BUS:
 			bus_in = bus_near(time)
+			_plough()
 			_chase()
 			_board()
 		WON:
 			# the bus drives off with everybody in it
 			bus_in = clampf(1.0 - (time - 0.8) / 4.0, 0.001, 1.0)
-	if phase < WON and standing().is_empty():
+	if phase < WON and (standing().is_empty() or dark_left() < 0.0):
 		phase = LOST
 		lost_at = time if phase != DAWN else NIGHT_TIME
 		time = 0.0
@@ -264,18 +335,26 @@ func step(orders: Dictionary) -> void:
 # --- the phases ---
 
 func _begin_day() -> void:
+	kept = Keep.of(self, Keep.DAY, night)
+	var place := Roads.here(luck_, way)
+	start = wish_start if wish_start >= 0 else place.start
 	phase = DAY
 	time = 0.0
-	total = roundi(COUNTS[night - 1] * (1.0 + MORE[night - 1] * maxi(0, players.size() - 1)))
+	day_time = Roads.day_time(start)
+	kind = wish if wish >= 0 else place.kinds[night - 1]
+	road = Kinds.road(fortune(), night)
+	led = 0
+	struck = 0
+	total = roundi(_crowd() * (1.0 + MORE[night - 1] * maxi(0, players.size() - 1)))
 	spawned = 0
 	killed = 0
 	horde = Horde.new()
-	planks += 3 if night > 1 else 0
-	fuel = maxf(fuel, can_worth(MORNING))
+	planks += 3 if night > 1 and Roads.planks(start) > 0 else 0
+	fuel = maxf(fuel, Roads.morning(self))
 	power = true
 	generator = GENERATOR_HEALTH
 	out_at = -1.0
-	fate.seed = hash([luck_, night, "day"])
+	fate.seed = hash([fortune(), night, "day"])
 	for p in players:
 		p.crackers = 2
 		p.ready = false
@@ -290,32 +369,41 @@ func _begin_day() -> void:
 		var at := fate.randi() % spots.size()
 		crates.append([spots[at], [0, 1, 0, 1, 2, 1, 0][i]])
 		spots.remove_at(at)
+	if Roads.planks(start) == 0:
+		crates = crates.filter(func(c: Array) -> bool: return c[1] == 2)
 	cans = []
 	var extra := maxi(0, players.size() - 1)
-	_lay(Block.CANS_NEAR, 2 + extra, CAN_NEAR)
-	_lay(Block.CANS_FAR, 3 + extra, CAN_FAR)
+	var many := Roads.cans(start)
+	_lay(Block.CANS_NEAR, many.x + (extra if many.x else 0), CAN_NEAR)
+	_lay(Block.CANS_FAR, many.y + (extra if many.x else extra * 2), CAN_FAR)
 	noises = Noises.new()
-	noises.charge(fate)
+	noises.charge(fate, Kinds.HERD_CARS if kind == Kinds.HERD else 0, players.size() > 1, Roads.LIVE if start == Roads.CARS else 0)
 	barrels = Block.BARRELS.duplicate()
 	fuses = {}
+	strays = Strays.new()
+	if night == 1 and way == 1:
+		strays.begin(self, fate)
+	if night == 1 and start == Roads.BOARDED and boards.is_empty():
+		Roads.board_up(self, fate)
 	routes_new = true
 	_plan()
 	events.append({"what": "day"})
 
 
-## More friends, more cans, but each lasts for less: everybody has as much to carry as somebody alone.
-func can_worth(seconds: int) -> int:
-	return roundi(seconds / (1.0 + CAN_SHARE * maxi(0, players.size() - 1)))
+## Where the tank is full. Alone it holds a whole night, with friends somebody has to go out there in the dark.
+func tank() -> float:
+	if players.size() < 2:
+		return TANK
+	return TANK_SHARED[0 if kind == Kinds.STORM else mini(night, NIGHTS) - 1]  # in a storm nobody can call them away
 
 
 func big(seconds: int) -> bool:
-	return seconds > 1.3 * can_worth(CAN_NEAR)
+	return seconds > 1.3 * CAN_NEAR
 
 
 func _lay(where: Array[Vector2], how_many: int, seconds: int) -> void:
-	seconds = can_worth(seconds)
 	var spots := where.filter(func(p: Vector2) -> bool: return not cans.any(func(c: Vector3) -> bool: return p.distance_to(Vector2(c.x, c.y)) < 1.0))
-	for i in how_many:
+	for i in mini(how_many, spots.size()):
 		var at := fate.randi() % spots.size()
 		cans.append(Vector3(spots[at].x, spots[at].y, seconds))
 		spots.remove_at(at)
@@ -329,7 +417,14 @@ func _begin_night() -> void:
 	_owed = 0.0
 	broken = 0
 	dark = 0.0
-	fate.seed = hash([luck_, night, "night"])
+	blackouts = []
+	fate.seed = hash([fortune(), night, "night"])
+	# strays that are still here belong to the horde now
+	spawned += horde.count
+	strays.car = -1
+	noises.drowned = Kinds.DROWNED if kind == Kinds.STORM else 1.0
+	if kind == Kinds.HERD:
+		leaving.begin(self)
 	flow.busy = false
 	echo.busy = false
 	events.append({"what": "night"})
@@ -344,9 +439,11 @@ func _begin_dawn() -> void:
 			if not p.alive:
 				_arrive(p)
 			_get_up(p, 60.0)
+	kept = Keep.of(self, Keep.DAY if night < NIGHTS else Keep.BUS, mini(night + 1, NIGHTS))
 
 
 func _begin_bus() -> void:
+	kept = Keep.of(self, Keep.BUS, NIGHTS)
 	phase = BUS
 	time = 0.0
 	last_run = true
@@ -355,8 +452,58 @@ func _begin_bus() -> void:
 		p.carrying = 0
 		if p.standing():
 			p.health = minf(Fighter.HEALTH, p.health + 10.0)
-	fate.seed = hash([luck_, "bus"])
+	fate.seed = hash([fortune(), "bus"])
 	events.append({"what": "bus"})
+
+
+## The bus leaves with these.
+func _get_in(inside: Array[Fighter]) -> void:
+	for p in players:
+		p.out = p in inside
+	phase = WON
+	time = 0.0
+	kept = Keep.of(self, Keep.FORK, NIGHTS)
+	events.append({"what": "won"})
+
+
+## Down one of the two roads, to the next stop.
+func take_road(which: int) -> void:
+	if phase != WON:
+		return
+	way = Roads.on(way, which)
+	arrive()
+
+
+## The first day of a stop: the same crossing, with nothing of the last one left.
+func arrive() -> void:
+	night = 1
+	fuel = 0.0
+	bus_in = 0.0
+	bus_wait = 0.0
+	last_run = false
+	rush = 0.0
+	dark = 0.0
+	broken = 0
+	lures = []
+	clear_boards()
+	start = wish_start if wish_start >= 0 else Roads.here(luck_, way).start
+	planks = Roads.planks(start)
+	for i in players.size():
+		var p := players[i]
+		p.health = clampf((p.health if p.standing() else 0.0) + Roads.REST, Roads.LEAST_HEALTH, Fighter.HEALTH)
+		p.reserve = maxi(p.reserve, Roads.LEAST_SHELLS)
+		p.shells = Fighter.SHELLS
+		p.alive = true
+		p.down = false
+		p.out = false
+		p.carrying = 0
+		p.left_can = Vector2.ZERO
+		p.task = ""
+		p.using = 0.0
+		p.pos = Vector2(28 + i, 28)
+		p.before = p.pos
+		p.velocity = Vector2.ZERO
+	_begin_day()
 
 
 ## Everybody still on their feet has to agree.
@@ -373,11 +520,35 @@ func _board() -> void:
 	bus_wait += STEP
 	var helpless := players.any(func(p: Fighter) -> bool: return p.down)
 	if (inside.size() == up.size() and not helpless) or bus_wait > BUS_WAIT:
-		for p in players:
-			p.out = p in inside
-		phase = WON
-		time = 0.0
-		events.append({"what": "won"})
+		_get_in(inside)
+
+
+## The bus drives right through them, and throws aside those in front of it.
+func _plough() -> void:
+	if bus_in <= 0.0:
+		return
+	if bus_near(time - STEP) <= 0.0:
+		events.append({"what": "plough", "at": Block.BUS, "kills": 0})
+	var front := bus_front(bus_in)
+	var kills := 0
+	for i in horde.count:
+		var side := horde.x[i] - Block.BUS.x
+		var ahead := front - horde.z[i]
+		if ahead > BUS_CLEARS or absf(side) > 1.7 + maxf(ahead, 0.0) * 0.7 or bus_in >= 1.0:
+			continue
+		var way := Vector2(signf(side) * 1.1, -0.8).normalized()
+		if ahead < 0.8 and absf(side) < 1.8:
+			kills += int(hurt_body(i, 9999.0, way, 9.0))
+		elif horde.down[i] <= 0.1:
+			# those right in front only fall over, and it goes over them
+			horde.knock(i, way, 2.0 if absf(side) < 1.4 else 12.0, 1.5)
+	if kills:
+		events.append({"what": "plough", "at": Vector2(Block.BUS.x, front), "kills": kills})
+
+
+## Where its nose is.
+static func bus_front(in_: float) -> float:
+	return Block.BUS.y - 0.9 + 16.0 * pow(1.0 - in_, 2.0)
 
 
 ## How far the bus has come: it drives up in the last four seconds.
@@ -387,23 +558,45 @@ static func bus_near(since: float) -> float:
 
 ## A surge is coming in right now (between them the street gets a breather).
 func pouring() -> bool:
-	var since := time - 1.0
-	return phase == NIGHT and since > 0.0 and since < SURGES * SURGE_EVERY and fmod(since, SURGE_EVERY) < SURGE_TIME
+	if phase == NIGHT and steady():
+		return time < STEADY
+	if kind == Kinds.RUNNERS:
+		return phase == NIGHT and Kinds.pack_at(time) >= 0
+	var surge := surge_at(time)
+	return phase == NIGHT and surge >= 0 and time < SURGE_FROM[surge] + SURGE_TIME[surge]
+
+
+## No breathers: one river, all night.
+func steady() -> bool:
+	return kind in [Kinds.ROAD, Kinds.STORM, Kinds.HERD]
+
+
+## The last one that has begun, -1 before the first.
+static func surge_at(since: float) -> int:
+	var n := -1
+	while n + 1 < SURGES and since > SURGE_FROM[n + 1]:
+		n += 1
+	return n
 
 
 func _spawn() -> void:
 	if not pouring():
 		return
-	var surge := int((time - 1.0) / SURGE_EVERY)
-	if surge > _surge:
-		_surge = surge
-		events.append({"what": "surge", "number": surge})
-	var shares: Array = (SHARES if players.size() < 2 else SHARES_TOGETHER)[mini(night, NIGHTS) - 1]
-	_owed += total * (shares[mini(surge, SURGES - 1)] as float) / SURGE_TIME * STEP
+	if steady():
+		_owed += total / STEADY * lerpf(0.55, 1.45, time / STEADY) * STEP  # it swells
+	elif kind == Kinds.RUNNERS:
+		_owed += total * Kinds.pack_share(Kinds.pack_at(time)) / Kinds.PACK_TIME * STEP
+	else:
+		var surge := surge_at(time)
+		if surge > _surge:
+			_surge = surge
+			events.append({"what": "surge", "number": surge})
+		var shares: Array = (SHARES if players.size() < 2 else SHARES_TOGETHER)[mini(night, NIGHTS) - 1]
+		_owed += total * (shares[surge] as float) / SURGE_TIME[surge] * STEP
 	while _owed >= 1.0 and spawned < total and horde.count < MOST:
 		_owed -= 1.0
 		var open := gates()
-		_add_body(open[fate.randi() % open.size()] as int, (night - 1) * 0.5)
+		_add_body(open[fate.randi() % open.size()] as int, (night - 1) * 0.5 + Roads.wild(stop()))
 		spawned += 1
 
 
@@ -418,16 +611,57 @@ func _add_body(gate: int, luck: float) -> void:
 	elif luck >= 1.0 and fate.randf() < 0.02:
 		what = Horde.BIG
 		pace = 1.5
-	horde.add(at, what, pace)
-	horde.health[-1] *= 1.0 + TOUGHER * maxi(0, players.size() - 1)
+	if kind == Kinds.RUNNERS and phase == NIGHT:
+		what = Horde.RUNNER
+		pace = fate.randf_range(4.0, 4.5)
+	horde.add(at, what, Roads.pace(stop(), pace))
 
 
 ## After the last night everything left in the city runs after them: from the north and the sides, then out of the
-## side street next to the bus.
+## side streets next to the stop and from the south, right behind it, until the bus drives over those.
 func _chase() -> void:
-	var gate: int = [1, 0, 2, 1, 3, 3][fate.randi() % (6 if time > 2.0 else 3)]
-	if horde.count < 90 + 30 * players.size() and fate.randf() < (1.0 if time < 1.5 else 0.45):
-		_add_body(gate, 0.6)
+	var from := CHASE_LATE if time > 2.5 else CHASE_EARLY
+	var gate := from[fate.randi() % (from.size() if bus_in <= 0.0 else mini(from.size(), 6))]
+	if horde.count < CHASERS + 30 * players.size() and fate.randf() < (1.0 if time < 4.0 else 0.8):
+		_add_body(gate, 1.0)
+
+
+# --- what the kinds of night do ---
+
+## Lightning stops the generator: it is seen coming, and somebody has to start it again by hand.
+func _storm() -> void:
+	if kind != Kinds.STORM or struck >= Kinds.STRIKES.size():
+		return
+	var at := Kinds.strikes(fortune(), night)[struck]
+	if time >= at - Kinds.OMEN and time - STEP < at - Kinds.OMEN:
+		events.append({"what": "omen"})
+	if time < at:
+		return
+	struck += 1
+	events.append({"what": "strike", "on": power and fuel > 0.0})
+	if power:
+		power = false
+		out_at = time if out_at < 0.0 else out_at
+
+
+## Seconds until the lightning strikes once it is in the air, else -1.
+func omen() -> float:
+	if kind != Kinds.STORM or phase != NIGHT or struck >= Kinds.STRIKES.size():
+		return -1.0
+	var left_ := Kinds.strikes(fortune(), night)[struck] - time
+	return left_ if left_ < Kinds.OMEN else -1.0
+
+
+## The strays of the first day.
+func _by_day() -> void:
+	if horde.count == 0:
+		return
+	if noises.fresh:
+		noises.fresh = false
+		echo.begin(noises.targets(grid))
+	if echo.busy:
+		echo.work(900, grid, horde.crowd)
+	horde.step(STEP, self)
 
 
 # --- the light ---
@@ -437,7 +671,25 @@ func lit() -> bool:
 	return power and fuel > 0.0 and phase != BUS and phase != LOST
 
 
+## With friends: seconds until the block falls because there is no light. As long as it burns, all of them.
+func dark_left() -> float:
+	if players.size() < 2 or phase != NIGHT or out_at < 0.0 or lit() or immortal:
+		return DARK_SHARED
+	return DARK_SHARED - (time - out_at)
+
+
+## Writes down when it was dark. A guest does so too, from what it sees.
+func note_light() -> void:
+	if phase != NIGHT or lit():
+		return
+	if blackouts and time - blackouts[-1].y < 0.3:
+		blackouts[-1].y = time
+	else:
+		blackouts.append(Vector2(time, time))
+
+
 func _light() -> void:
+	note_light()
 	rush = move_toward(rush, 0.0 if lit() or phase == DAY or phase == DAWN else 1.0, STEP * 1.2)
 	if phase == NIGHT and not lit():
 		dark += STEP
@@ -454,9 +706,11 @@ func _light() -> void:
 
 func _pour(p: Fighter) -> void:
 	var dark := not lit()
-	fuel = minf(TANK, fuel + p.carrying)
-	events.append({"what": "poured", "who": p.id, "at": p.pos, "kind": p.carrying})
-	p.carrying = 0
+	var fits := clampi(ceili(tank() - fuel), 0, p.carrying)
+	fuel += minf(fits, tank() - fuel)
+	events.append({"what": "poured", "who": p.id, "at": p.pos, "kind": fits})
+	# what the small tank has no room for in the night stays in the can
+	p.carrying = p.carrying - fits if phase == NIGHT and players.size() > 1 else 0
 	if dark and lit():
 		out_at = -1.0
 		events.append({"what": "power", "on": true})
@@ -466,6 +720,7 @@ func put_down(p: Fighter) -> void:
 	if p.carrying:
 		cans.append(Vector3(p.pos.x, p.pos.y, p.carrying))
 		p.left_can = p.pos
+		p.left_wait = CAN_BACK
 		p.carrying = 0
 
 
@@ -544,8 +799,12 @@ func _player(p: Fighter, order: Order) -> void:
 					place(order.aim, order.turn, p)
 				else:
 					events.append({"what": "no", "who": p.id, "at": order.aim})
-			if order.shove and not p.last.shove and order.aim.distance_to(p.pos) <= REACH:
-				take_back(order.aim)
+			if order.shove and not p.last.shove:
+				if strays.beside(p.pos, order.aim):
+					_set_off(strays.car, p)
+					strays.car = -1
+				elif order.aim.distance_to(p.pos) <= REACH:
+					take_back(order.aim)
 			if order.ready and not p.last.ready:
 				p.ready = players.size() == 1 or not p.ready
 				events.append({"what": "ready", "who": p.id, "on": p.ready})
@@ -557,17 +816,18 @@ func _player(p: Fighter, order: Order) -> void:
 			lures.append(l)
 			events.append({"what": "throw", "who": p.id, "at": p.pos, "to": l.at})
 		_use(p, order)
+		_left_can(p, order)
 		_pick_up(p)
 	p.last = order
 
 
-## Bodies touching someone there.
+## Bodies on their feet touching someone there.
 func crowding(at: Vector2) -> int:
 	var n := 0
 	for i in horde.count:
 		var dx := horde.x[i] - at.x
 		var dz := horde.z[i] - at.y
-		if dx * dx + dz * dz < 0.8:
+		if dx * dx + dz * dz < 0.8 and horde.down[i] <= 0.0:
 			n += 1
 	return n
 
@@ -643,6 +903,7 @@ func move_player(p: Fighter, order: Order) -> int:
 func show_hands(p: Fighter, did: int) -> void:
 	if did & DROPPED and not mirror:
 		put_down(p)
+		events.append({"what": "dropped", "who": p.id, "at": p.pos})
 	if did & SWAPPED:
 		events.append({"what": "swap", "who": p.id, "at": p.pos})
 	if did & SHOT:
@@ -655,6 +916,30 @@ func show_hands(p: Fighter, did: int) -> void:
 		_shove(p)
 	if did & SHELL:
 		events.append({"what": "shell", "who": p.id, "at": p.pos, "full": p.gun == Fighter.NAILER or p.shells == Fighter.SHELLS})
+
+
+## The can put down to shoot comes back into the arms by itself a moment after the last shot, or at once with E.
+func _left_can(p: Fighter, order: Order) -> void:
+	if not p.left_can:
+		return
+	p.left_wait = CAN_BACK if order.fire else p.left_wait - STEP
+	if p.left_can.distance_squared_to(p.pos) > 3.0:
+		p.left_can = Vector2.ZERO
+	elif order.use or p.left_wait <= 0.0:
+		var at := p.left_can
+		p.left_can = Vector2.ZERO
+		for i in cans.size():
+			if at.distance_squared_to(Vector2(cans[i].x, cans[i].y)) < 0.1:
+				_take_can(p, i)
+				return
+
+
+func _take_can(p: Fighter, i: int) -> void:
+	p.carrying = int(cans[i].z)
+	p.job = Fighter.PETROL
+	waiting = false
+	events.append({"what": "can", "who": p.id, "at": Vector2(cans[i].x, cans[i].y)})
+	cans.remove_at(i)
 
 
 func _pick_up(p: Fighter) -> void:
@@ -671,17 +956,12 @@ func _pick_up(p: Fighter) -> void:
 			events.append({"what": "crate", "who": p.id, "at": at, "kind": what})
 			waiting = false
 			crates.remove_at(i)
-	if p.left_can.distance_squared_to(p.pos) > 3.0:
-		p.left_can = Vector2.ZERO
-	if p.carrying or p.left_can:
+	if p.carrying or p.left_can or (phase == DAY and fuel >= tank() - 1.0):
 		return
 	for i in cans.size():
 		var at := Vector2(cans[i].x, cans[i].y)
 		if at.distance_squared_to(p.pos) < 1.2:
-			p.carrying = int(cans[i].z)
-			waiting = false
-			cans.remove_at(i)
-			events.append({"what": "can", "who": p.id, "at": at})
+			_take_can(p, i)
 			return
 
 
@@ -710,16 +990,21 @@ func _use(p: Fighter, order: Order) -> void:
 	var need := 1.0
 	var by_machine := p.pos.distance_to(Block.GENERATOR) < 2.6
 	var worn: Boards = null
-	if p.carrying and by_machine and fuel < TANK - 1.0 and phase <= NIGHT:
+	var car := -1
+	if p.carrying and by_machine and fuel < tank() - 1.0 and phase <= NIGHT and not swarmed():
 		task = "pour"
 		need = POUR
+	elif p.carrying and by_machine and phase == DAY:
+		# no room left: it stays here for the night
+		put_down(p)
+		p.left_can = Vector2.ZERO
 	elif order.use:
 		if friend:
 			task = "friend%d" % friend.id
 			need = REVIVE
 		elif not power and by_machine and phase == NIGHT:
 			task = "power"
-			need = RESTART
+			need = restart_time()
 		elif phase == DAY and not p.ready and p.pos.distance_to(Block.BELL) < 2.2:
 			task = "bell"
 		elif not order.fire:
@@ -727,6 +1012,11 @@ func _use(p: Fighter, order: Order) -> void:
 			if worn:
 				task = "hammer"
 				need = 0.4
+			else:
+				car = dead_car(p.pos)
+				if car >= 0:
+					task = "wire%d" % car
+					need = WIRE
 	if task != p.task or task == "":
 		p.task = task
 		p.using = 0.0
@@ -742,15 +1032,68 @@ func _use(p: Fighter, order: Order) -> void:
 		events.append({"what": "hammer", "who": p.id, "at": worn.at})
 	elif friend:
 		_get_up(friend, 40.0, p)
+	elif car >= 0:
+		noises.cars.append(car)
+		noises.wired.append(car)
+		p.job = Fighter.NOISE
+		waiting = false
+		events.append({"what": "wired", "who": p.id, "at": Noises.car_middle(car)})
 	elif task == "power":
 		power = true
 		generator = GENERATOR_HEALTH * 0.7
 		if fuel > 0.0:
 			out_at = -1.0
 			events.append({"what": "power", "on": true})
+			if kind == Kinds.STORM:
+				_flare()
 	else:
 		p.ready = true
 		events.append({"what": "ready", "who": p.id, "on": true})
+
+
+## With friends nobody can pour while they are all over the generator: somebody has to call them away first.
+func swarmed() -> bool:
+	if players.size() < 2 or phase != NIGHT or kind == Kinds.STORM:  # there thunder drowns every call
+		return false
+	var n := 0
+	for i in horde.count:
+		# those on their way to a noise only pass by
+		if horde.heard[i] <= 0.0 and horde.down[i] <= 0.0 and Block.GENERATOR.distance_squared_to(Vector2(horde.x[i], horde.z[i])) < 12.0:
+			n += 1
+	return n > SWARM
+
+
+## Holding E at the generator takes longer the longer it has stood in the rain.
+func restart_time() -> float:
+	if kind != Kinds.STORM or out_at < 0.0:
+		return RESTART
+	return Kinds.CRANK + clampf((time - out_at - 2.6) * Kinds.WET, 0.0, Kinds.WET_MOST)
+
+
+## All lamps at once, out of the black: whoever is near is blinded and falls over.
+func _flare() -> void:
+	events.append({"what": "flare", "at": Block.GENERATOR})
+	for i in horde.count:
+		var to := Vector2(horde.x[i], horde.z[i]) - Block.GENERATOR
+		if to.length() < Kinds.FLARE:
+			horde.knock(i, to.normalized(), 13.0 - to.length(), Kinds.FLARE_DOWN)
+			hurt_body(i, Kinds.FLARE_HURTS * (1.0 - to.length() / 13.0), to.normalized(), 3.0)
+
+
+## A car within reach whose alarm could be wired: not one that is ready to howl, or howling.
+func dead_car(at: Vector2) -> int:
+	if phase != DAY and phase != NIGHT:
+		return -1
+	for car in Block.CARS.size():
+		if Noises.car_away(car, at) < 1.3 and not car in noises.cars and not noises.howling(car):
+			return car
+	return -1
+
+
+## Somebody has made a car howl.
+func _set_off(car: int, p: Fighter) -> void:
+	noises.howl(car, self, p.id)
+	p.job = Fighter.NOISE
 
 
 ## The damaged barricade within reach of a hammer.
@@ -803,11 +1146,18 @@ func _get_up(p: Fighter, health: float, by: Fighter = null) -> void:
 	for i in horde.count:
 		var to := Vector2(horde.x[i], horde.z[i]) - p.pos
 		if to.length() < 3.2:
-			horde.push(i, to.normalized(), 11.0 - to.length() * 2.0, 0.9)
+			horde.knock(i, to.normalized(), 11.0 - to.length() * 2.0, 0.9)
 
 
 static func bleed_time(downs: int) -> float:
 	return BLEED / (1.0 + 0.5 * maxi(0, downs - 1))
+
+
+func bite_player(p: Fighter, much: float, way: Vector2) -> void:
+	if p.sore <= 0.0:
+		# in a storm it is dark five times: there the dark must leave time to hold E
+		p.sore = SORE_DARK if phase == NIGHT and not lit() and kind != Kinds.STORM else SORE
+		hurt_player(p, much, way)
 
 
 func hurt_player(p: Fighter, much: float, way: Vector2) -> void:
@@ -817,6 +1167,8 @@ func hurt_player(p: Fighter, much: float, way: Vector2) -> void:
 	if p.down:
 		p.bleed -= much * 0.07
 		return
+	if phase == DAY:
+		much = clampf(p.health - Strays.LEAST, 0.0, much)
 	p.health -= much
 	if p.health > 0.0:
 		return
@@ -836,6 +1188,8 @@ func hurt_player(p: Fighter, much: float, way: Vector2) -> void:
 
 # --- the gun and the kick ---
 
+## Every pellet has so much to give. A body takes what it needs to fall and the rest flies on into the next, so the
+## thicker the crowd, the better the shell. Whoever else is in the way is thrown down and aside: a lane opens.
 func _shoot(p: Fighter) -> void:
 	var from := p.pos + p.aim * 0.5
 	var kills := 0
@@ -852,34 +1206,50 @@ func _shoot(p: Fighter) -> void:
 
 	var hurt := PackedFloat32Array()
 	hurt.resize(horde.count)
+	var walls := PackedFloat32Array()
 	for n in PELLETS:
-		var way := p.aim.rotated(((n + 0.5) / PELLETS - 0.5) * 0.36 + random.randf_range(-0.02, 0.02))
+		var way := p.aim.rotated(((n + 0.5) / PELLETS - 0.5) * SPREAD + random.randf_range(-0.02, 0.02))
 		var reach := _ray(from, way, RANGE)
-		var bite := 37.0
-		var hits := 0
+		walls.append(reach)
+		var left_ := PELLET
 		for r in row:
 			var i := int(r.y)
-			if r.x > reach or hits >= 4:
+			if r.x > reach:
 				break
+			var wants := horde.health[i] - hurt[i]
+			if wants <= 0.0:
+				continue
 			var to := Vector2(horde.x[i], horde.z[i]) - from
 			if absf(to.cross(way)) > (0.75 if horde.kind[i] == Horde.BIG else 0.4) or to.dot(way) < -0.4:
 				continue
-			hurt[i] += bite * clampf(1.35 - r.x / RANGE, 0.3, 1.15)
-			bite *= 0.72
-			hits += 1
-			if hits == 4:
+			left_ = minf(left_, PELLET * clampf(1.3 - r.x * 0.045, 0.3, 1.0))
+			var takes := minf(left_, wants)
+			hurt[i] += takes
+			left_ -= takes
+			if left_ < 6.0:
 				reach = r.x
+				break
 		for b in barrels:
 			var to := b - from
 			if to.dot(way) > 0.0 and to.length() < reach and absf(to.cross(way)) < 0.55 and not fuses.has(b) and not mirror:
 				fuses[b] = 0.12
 		ends.append(from + way * reach)
-	for i in horde.count:
+	for r in row:
+		var i := int(r.y)
+		var to := Vector2(horde.x[i], horde.z[i]) - p.pos
+		var side := to.cross(p.aim)
+		var wide := 0.9 + r.x * 0.2
+		var column := clampi(int((0.5 + p.aim.angle_to(to) / SPREAD) * PELLETS), 0, PELLETS - 1)
+		if hurt[i] <= 0.0 and (absf(side) > wide or r.x > walls[column] + 0.3):
+			continue
+		var close := clampf(1.35 - r.x / RANGE, 0.35, 1.1)
+		# away from the gun, and out of the middle to both sides
+		var aside := p.aim.orthogonal() * signf(side) * (1.0 - 0.5 * minf(absf(side) / wide, 1.0))
+		var way := (to.normalized() + aside * THROW_ASIDE).normalized()
+		horde.knock(i, way, THROW * close, (Horde.RISE + 0.25 if mirror else 0.75 + 0.55 * close + 0.3 * fposmod(horde.uid[i] * 0.618, 1.0)))
 		if hurt[i] > 0.0:
-			var to := Vector2(horde.x[i], horde.z[i]) - p.pos
-			var close := clampf(1.4 - to.length() / 9.0, 0.35, 1.3)
-			horde.push(i, to.normalized(), (5.0 + hurt[i] * 0.07) * close, 0.35)
-			if hurt_body(i, hurt[i], to.normalized(), 6.0 * close, p):
+			# the dead fly back down the lane and stay lying in it
+			if hurt_body(i, hurt[i], (to.normalized() + aside * 0.25).normalized(), 5.5 * close, p) or (mirror and hurt[i] >= horde.health[i]):
 				kills += 1
 	events.append({"what": "shot", "who": p.id, "at": from, "way": p.aim, "ends": ends, "kills": kills})
 	_hit_mark(p, RANGE)
@@ -917,9 +1287,9 @@ func _hit_mark(p: Fighter, reach: float) -> bool:
 			if not fuses.has(b) and not mirror:
 				fuses[b] = 0.12
 			return true
-	var car := noises.car_at(p.mark, 0.4)
+	var car := noises.car_at(p.mark, 0.4, true)
 	if car >= 0 and not mirror:
-		noises.howl(car, self)
+		_set_off(car, p)
 	return car >= 0
 
 
@@ -927,7 +1297,7 @@ func _hit_mark(p: Fighter, reach: float) -> bool:
 func spread(from: Vector2, way: Vector2) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for n in PELLETS:
-		var one := way.rotated(((n + 0.5) / PELLETS - 0.5) * 0.36)
+		var one := way.rotated(((n + 0.5) / PELLETS - 0.5) * SPREAD)
 		out.append(from + one * _ray(from, one, RANGE))
 	return out
 
@@ -965,13 +1335,13 @@ func _shove(p: Fighter) -> void:
 		var d := to.length()
 		if d < 2.7 and (d < 0.9 or to.normalized().dot(p.aim) > 0.2):
 			var way := (to.normalized() + p.aim * 0.6).normalized()
-			horde.push(i, way, 13.0 - d * 2.0, 0.8)
+			horde.knock(i, way, 13.0 - d * 2.0, 0.7)
 			hurt_body(i, 9.0, way, 5.0, p)
 			n += 1
 	events.append({"what": "shove", "who": p.id, "at": p.pos, "way": p.aim, "hits": n})
 	var car := noises.car_at(p.pos + p.aim * 0.8, 0.8)
 	if car >= 0 and not mirror:
-		noises.howl(car, self)
+		_set_off(car, p)
 
 
 # --- things in the street ---
@@ -1014,7 +1384,7 @@ func explode(at: Vector2) -> void:
 		var d := to.length()
 		if d < 5.2:
 			var close := 1.0 - d / 5.2
-			horde.push(i, to.normalized(), 6.0 + 14.0 * close, 0.8)
+			horde.knock(i, to.normalized(), 6.0 + 14.0 * close, 1.0 + close)
 			if hurt_body(i, 30.0 + 260.0 * close, to.normalized(), 6.0 + 9.0 * close):
 				kills += 1
 	for p in players:
@@ -1035,7 +1405,7 @@ func explode(at: Vector2) -> void:
 func hurt_generator(much: float) -> void:
 	if not lit() or phase != NIGHT:
 		return
-	generator -= much
+	generator -= much * Kinds.HARM[kind]
 	events.append({"what": "clang", "at": Block.GENERATOR})
 	if generator <= 0.0:
 		generator = 0.0
@@ -1068,18 +1438,30 @@ func place(at: Vector2, turn: int, p: Fighter) -> bool:
 		events.append({"what": "no", "who": p.id, "at": at})
 		return false
 	planks -= 1
+	var b := stand(at, turn, cells, BOARDS_HEALTH)
+	events.append({"what": "built", "at": b.at})
+	_plan()
+	return true
+
+
+## Puts one there, whoever built it.
+func stand(at: Vector2, turn: int, cells: PackedInt32Array, health: float) -> Boards:
 	var b := Boards.new()
 	_made += 1
 	b.id = _made
 	b.at = Block.centre(Block.cell_of(at))
 	b.turn = turn
 	b.cells = cells
+	b.health = health
 	for c in cells:
 		grid[c] = Block.BOARDS
 	boards.append(b)
-	events.append({"what": "built", "at": b.at})
-	_plan()
-	return true
+	return b
+
+
+func clear_boards() -> void:
+	for b in boards.duplicate():
+		_remove(b)
 
 
 func take_back(at: Vector2) -> bool:
@@ -1110,7 +1492,7 @@ func hurt_boards(cell: int, much: float, way: Vector2) -> void:
 	var b := boards_at(cell)
 	if not b:
 		return
-	b.health -= much
+	b.health -= much * (Kinds.TRAMPLE if kind == Kinds.HERD and phase == NIGHT else 1.0)
 	events.append({"what": "crack", "at": b.at, "id": b.id, "way": way})
 	if b.health <= 0.0:
 		_remove(b)

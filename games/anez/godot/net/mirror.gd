@@ -33,6 +33,9 @@ func _init() -> void:
 	world.mirror = true
 	world.events = []
 	world.crates = []
+	world.kept = {}
+	world.horde = Horde.new()  # the strays of its own first day
+	world.strays = Strays.new()
 	_slot.resize(65536)
 
 
@@ -202,7 +205,7 @@ func _correct(s: Wire.Snap) -> void:
 
 
 func _know(p: Fighter, one: Dictionary) -> void:
-	for what: String in ["alive", "down", "downs", "bleed", "saving", "using", "ready", "out", "kills", "carrying", "gun"]:
+	for what: String in ["alive", "down", "downs", "bleed", "saving", "using", "ready", "out", "kills", "carrying", "gun", "job"]:
 		p.set(what, one[what])
 	p.health = one.health
 
@@ -226,6 +229,7 @@ func _advance() -> void:
 			_head_for(_snaps[0])
 	while not _events.is_empty() and _events[0].step <= shown:
 		_happen(_events.pop_front() as Dictionary)
+	world.note_light()
 
 
 func _glide() -> void:
@@ -238,6 +242,7 @@ func _glide() -> void:
 		h.z[i] += (h.vz[i] + h.kz[i]) * World.STEP
 		h.flash[i] *= 0.8
 		h.blink[i] -= World.STEP
+		h.down[i] -= World.STEP
 		h.crowd[clampi(int(h.z[i]), 0, Block.H - 1) * Block.W + clampi(int(h.x[i]), 0, Block.W - 1)] += 1
 	for p in world.players:
 		if p.id != me:
@@ -269,6 +274,9 @@ func _head_for(s: Wire.Snap) -> void:
 		if s.marks[n] & 4:
 			h.flash[i] = maxf(h.flash[i], 0.8)
 		h.heard[i] = 0.5 if s.marks[n] & 32 else 0.0
+		h.led[i] = s.marks[n] >> 7
+		if s.marks[n] & 64:
+			h.down[i] = maxf(h.down[i], Horde.RISE + 0.15)
 		if s.marks[n] & 16:
 			if h.blink[i] <= 0.0:
 				h.blink[i] = 0.3
@@ -337,6 +345,8 @@ func _reach(s: Wire.Snap) -> void:
 			h.remove(i)
 	world.time = s.time
 	world.fuel = s.fuel
+	world.quiet = s.quiet
+	world.caller = s.caller if s.caller < 4 else -1
 	if not s.scene.is_empty():
 		var day := world.phase == World.DAY
 		var night := world.night
@@ -383,6 +393,8 @@ func _happen(e: Dictionary) -> void:
 			l.from = e.at
 			l.at = e.to
 			world.lures.append(l)
+		"night":
+			world.blackouts = []
 	world.events.append(e)
 
 
@@ -405,7 +417,7 @@ func carry_on() -> World:
 	if w.phase < World.WON and not p.standing():
 		w._get_up(p, 40.0)
 	if w.phase == World.NIGHT:
-		w._surge = clampi(int((w.time - 1.0) / World.SURGE_EVERY), 0, World.SURGES)
+		w._surge = maxi(0, World.surge_at(w.time))
 	for b: Vector2 in w.fuses:
 		w.fuses[b] = 0.2
 	var h := w.horde
@@ -417,6 +429,14 @@ func carry_on() -> World:
 		h.kz[i] = 0.0
 		h._made = maxi(h._made, h.uid[i] + 1)
 	w._made = 1000
+	w.wish = -1
+	w.wish_start = -1
+	# the host had the last dawn: from here on what there is now stands for it
+	w.kept = Keep.of(w, Keep.FORK if w.phase == World.WON else (Keep.BUS if w.last_run else Keep.DAY), w.night)
+	if w.phase == World.NIGHT:
+		w.noises.drowned = Kinds.DROWNED if w.kind == Kinds.STORM else 1.0
+		if w.kind == Kinds.HERD:
+			w.leaving.begin(w)
 	w.flow.busy = false
 	if w.phase == World.DAY:
 		w._plan()

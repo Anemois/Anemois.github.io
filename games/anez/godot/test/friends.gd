@@ -192,14 +192,14 @@ func _three_hundred() -> void:
 	join(1)
 	join(2)
 	run(1.0)
-	while host.world.horde.count < 300:
+	while host.world.horde.count < World.MOST:
 		host.world._add_body(host.world.random.randi() % 3, 1.0)
 	run(3.0)
 	var from := lines[0].mirror.bytes
 	var most := 0
 	var sum := 0.0
 	for i in 10:
-		while host.world.horde.count < 300:
+		while host.world.horde.count < World.MOST:
 			host.world._add_body(host.world.random.randi() % 3, 1.0)
 		run(1.0)
 		sum += host.world.horde.count
@@ -220,6 +220,7 @@ func _down_and_up() -> void:
 	host.world.total = 0
 	host.world.spawned = -1
 	host.world.horde = Horde.new()
+	host.world.fuel = World.NIGHT_TIME  # without light the block would fall before anybody has bled out
 	var w := host.world
 	var friend := w.player(1)
 	w.hurt_player(friend, 500.0, Vector2.RIGHT)
@@ -299,7 +300,7 @@ func _first_day() -> void:
 	expect.call(l.mirror.world.boards.size() == 1 and l.mirror.world.planks == w.planks and l.mirror.world.grid == w.grid, "the guest has the barricade and the same planks")
 	w.player(1).ready = true
 	run(0.5)
-	expect.call(w.phase == World.NIGHT and l.mirror.world.phase == World.NIGHT and absf(l.mirror.world.total - World.COUNTS[0] * (1.0 + World.MORE[0])) < 1.0, "both ready: the night begins, with more bodies (%d)" % l.mirror.world.total)
+	expect.call(w.phase == World.NIGHT and l.mirror.world.phase == World.NIGHT and absf(l.mirror.world.total - Kinds.COUNTS[0][0] * (1.0 + World.MORE[0])) < 1.0, "both ready: the night begins, with more bodies (%d)" % l.mirror.world.total)
 
 
 func _junk() -> void:

@@ -11,6 +11,7 @@ var _buffer := PackedFloat32Array()
 var _dark := PackedFloat32Array()
 var _face_x := PackedFloat32Array()  # smoothed facing, by uid
 var _face_z := PackedFloat32Array()
+var _lies := PackedFloat32Array()  # how far each body has fallen over, by uid: 0 stands, 1 lies
 var _down := PackedFloat32Array([0, 0, 0, 0])  # how far each player has fallen over
 
 
@@ -32,6 +33,7 @@ func _init() -> void:
 				a[i + k] = 1.0
 	_face_x.resize(1024)
 	_face_z.resize(1024)
+	_lies.resize(1024)
 
 
 ## `part`: how far the picture is between the last two steps, 0 to 1.
@@ -53,6 +55,10 @@ func draw(world: World, part: float) -> void:
 	var flash := h.flash
 	var blink := h.blink
 	var heard := h.heard
+	var led := h.led
+	var down := h.down
+	var kx := h.kx
+	var kz := h.kz
 	for i in n:
 		var u := uid[i] & 1023
 		# who just heard something jumps round to it, with a pale face
@@ -65,11 +71,23 @@ func draw(world: World, part: float) -> void:
 				high = 0.42 * sin(minf(blink[i], 0.3) * PI / 0.3)
 				look = 2.0
 			elif look < 0.2:
-				look = 1.3
-		var fx := lerpf(_face_x[u], vx[i] * 0.4 + wx[i], quick)
-		var fz := lerpf(_face_z[u], vz[i] * 0.4 + wz[i], quick)
+				look = 1.12
+		elif led[i] and look < 0.2:
+			look = 1.12  # its eyes are on the way out
+		var lies := _lies[u]
+		var fx := _face_x[u]
+		var fz := _face_z[u]
+		if down[i] > Horde.RISE:
+			lies += (1.0 - lies) * 0.3
+			fx = lerpf(fx, -kx[i], 0.06)  # falls on its back, the way it was thrown
+			fz = lerpf(fz, -kz[i], 0.06)
+		else:
+			lies = 0.0 if lies < 0.02 else lies * 0.86
+			fx = lerpf(fx, vx[i] * 0.4 + wx[i], quick)
+			fz = lerpf(fz, vz[i] * 0.4 + wz[i], quick)
 		_face_x[u] = fx
 		_face_z[u] = fz
+		_lies[u] = lies
 		var far := sqrt(fx * fx + fz * fz) + 0.0001
 		var seed_ := fposmod(uid[i] * 0.6180, 1.0)
 		var size := (0.90 + 0.22 * seed_) * (1.65 if kind[i] == Horde.BIG else 1.0)
@@ -78,13 +96,22 @@ func draw(world: World, part: float) -> void:
 		var x := ox[i] + (xs[i] - ox[i]) * part
 		var z := oz[i] + (zs[i] - oz[i]) * part
 		var o := i * FLOATS
+		var s := 0.0
+		var c := 1.0
+		if lies > 0.0:
+			s = sin(lies * 1.5)
+			c = cos(lies * 1.5)
+			high += 0.12 * lies
 		b[o] = fz
-		b[o + 2] = fx
+		b[o + 1] = -s * fx
+		b[o + 2] = c * fx
 		b[o + 3] = x
-		b[o + 5] = size
+		b[o + 5] = c * size
+		b[o + 6] = s * size
 		b[o + 7] = high
 		b[o + 8] = -fx
-		b[o + 10] = fz
+		b[o + 9] = -s * fz
+		b[o + 10] = c * fz
 		b[o + 11] = z
 		b[o + 16] = seed_
 		b[o + 17] = clampf(sqrt(vx[i] * vx[i] + vz[i] * vz[i]) * 0.6, 0.12, 2.0)

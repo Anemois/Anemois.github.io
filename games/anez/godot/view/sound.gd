@@ -86,12 +86,16 @@ func take(events: Array[Dictionary], ear: Vector2, me: int) -> void:
 		match e.what:
 			"shot":
 				play("shot", 1.0 if mine else near)
+				if e.kills >= 5:  # the weight of a whole rank going down
+					play("boom", (0.2 + 0.03 * mini(e.kills as int, 14)) * near, 1.5)
+					play("thud", 0.8 * near, 0.6, 0.0)
 				get_tree().create_timer(0.27).timeout.connect(play.bind("pump", 0.6))
 				if e.kills > 0:
 					play("hit", 0.8, 0.8)
 			"nail": play("nail", 0.75 if mine else 0.4 * near, 1.0, 0.02)
 			"swap": play("pump", 0.4, 1.25)
 			"alarm": play("crack", 0.8 * near, 1.5)
+			"wired": play("bell", 0.5 * near, 1.7)
 			"ring":
 				if e.kind == Noises.ALARM:
 					play("howl", 1.0 * near)
@@ -121,7 +125,13 @@ func take(events: Array[Dictionary], ear: Vector2, me: int) -> void:
 				play("up", 0.5, 1.2)
 			"hammer": play("build", 0.7 * near, 0.8)
 			"dusk": play("alarm", 0.7)
-			"low": play("sputter", 1.0)
+			"low", "omen": play("sputter", 1.0)
+			"strike":
+				play("boom", 1.3, 0.55, 0.0)
+				play("crash", 0.8, 0.5)
+				if e.on:
+					play("down", 1.0)
+			"dropped": play("clang", 0.9 if mine else 0.4 * near, 0.35)
 			"dry":
 				play("sputter", 1.0, 0.7)
 				play("down", 1.0)
@@ -133,6 +143,11 @@ func take(events: Array[Dictionary], ear: Vector2, me: int) -> void:
 					play("groan%d" % k, 0.6, 0.75)
 			"dawn", "won": play("dawn", 0.8)
 			"bus": play("horn", 0.8)
+			"plough":
+				if e.kills:
+					play("crash", 0.8, 0.8, 0.12)
+				else:
+					play("horn", 1.0, 0.9)
 			"hurt": play("hurt", 0.6)
 			"fall", "lost", "down": play("down", 0.9, 0.7)
 			"died": play("down", 0.7, 0.5)

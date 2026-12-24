@@ -48,6 +48,7 @@ const GATES: Array[Rect2] = [
 	Rect2(56.8, 21, 2, 6),  # 2 east, main street
 	Rect2(1.2, 37.2, 2, 2.4),  # 3 west, side street
 	Rect2(27, 44.8, 6, 2),  # 4 south, avenue. The bus comes here
+	Rect2(55.5, 39, 3, 5),  # 5 east, the yard behind the last houses: only for the last run
 ]
 
 const GENERATOR := Vector2(30, 24)

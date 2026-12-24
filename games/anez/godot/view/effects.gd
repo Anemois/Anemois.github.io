@@ -3,8 +3,8 @@ extends Node3D
 ## What a fight leaves behind and throws around: flying bodies, corpses, blood, splinters, casings, flashes.
 ## Only for the eye: none of it changes the game.
 
-const CORPSES := 150
-const BITS := 320
+const CORPSES := 360
+const BITS := 420
 const STAINS := 320
 const GLOWS := 48
 const GRAVITY := 19.0
@@ -25,6 +25,7 @@ class Flyer:
 var sweep := -9.0  # lamps north of this line are off for good
 var me := 0  # only my own gun shakes the picture hard
 var shake := 0.0
+var kick := Vector2.ZERO  # my gun pushes the picture the way it was fired, and it comes back
 var freeze := 0.0  # the hit-stop the last events asked for
 var flash := Vector4.ZERO
 var boom := Vector4.ZERO
@@ -138,13 +139,19 @@ func take(events: Array[Dictionary], world: World) -> void:
 		match e.what:
 			"shot":
 				var mouth := high + way3 * 0.75
-				flash = Vector4(mouth.x, 1.5, mouth.z, 5.0)
-				shake = maxf(shake, 0.34 + 0.05 * mini(e.kills as int, 6) if e.who == me else 0.12)
-				if e.kills >= 3 and e.who == me:
-					freeze = maxf(freeze, 0.045 + 0.008 * mini(e.kills as int, 6))
+				var many := mini(e.kills as int, 14)
+				flash = Vector4(mouth.x + way.x, 1.7, mouth.z + way.y, 7.0 + 0.4 * many)
+				shake = maxf(shake, 0.36 + 0.032 * many if e.who == me else 0.12)
+				if e.who == me:
+					kick = way * (0.5 + 0.05 * many)
+					if many >= 3:
+						freeze = maxf(freeze, 0.04 + 0.006 * many)
 				_shots.append([mouth, e.ends, 0.0])
-				ball(mouth, 1.3, Color(1.0, 0.75, 0.35, 1.6), 0.09)
-				spray(mouth, way3 * 9.0, 2.5, Color(1.0, 0.75, 0.3), 0.05, 7, 0.22)
+				ball(mouth, 1.7, Color(1.0, 0.75, 0.35, 1.9), 0.11)
+				ball(mouth + way3 * 1.5, 1.1, Color(1.0, 0.6, 0.22, 1.4), 0.08)
+				spray(mouth, way3 * 10.0, 3.0, Color(1.0, 0.75, 0.3), 0.055, 10, 0.24)
+				if many >= 6:
+					spray(Vector3(at.x, 0.3, at.y) + way3 * 5.0, way3 * 6.0, 3.0, Color(0.34, 0.03, 0.04), 0.10, 14, 0.8)
 				var side := Vector3(-way.y, 0, way.x)
 				bit(high, side * 2.4 + Vector3(0, 3.2, 0), Color(0.75, 0.12, 0.08), 0.11, 9.0)
 				for end: Vector2 in e.ends:
@@ -173,6 +180,10 @@ func take(events: Array[Dictionary], world: World) -> void:
 				if e.hits >= 3 and e.who == me:
 					freeze = maxf(freeze, 0.04)
 				spray(Vector3(at.x, 0.2, at.y) + way3, way3 * 5.0, 1.8, Color(0.5, 0.5, 0.5), 0.05, 8, 0.4)
+			"plough":
+				shake = maxf(shake, 0.3 + 0.08 * mini(e.kills as int, 8) if e.kills else 0.0)
+				if e.kills:
+					spray(high, Vector3(0, 3, -5), 4.0, Color(0.42, 0.03, 0.04), 0.1, 12)
 			"boom":
 				boom = Vector4(at.x, 2.0, at.y, 16.0)
 				shake = 1.0
@@ -223,6 +234,7 @@ func draw(dt: float, world: World, lamps: float, night: float) -> void:
 	flash.w = maxf(0.0, flash.w - dt * 38.0)
 	boom.w *= exp(-dt * 6.0)
 	shake = maxf(0.0, shake - dt * 1.9)
+	kick *= exp(-dt * 11.0)
 
 	for i in range(_flyers.size() - 1, -1, -1):
 		var f := _flyers[i]
@@ -308,7 +320,7 @@ func _draw_glows(dt: float, world: World, lamps: float, night: float) -> void:
 
 
 static func bus_at(world: World) -> Vector3:
-	return Vector3(Block.BUS.x, 0, Block.BUS.y + 3.0 + 16.0 * pow(1.0 - world.bus_in, 2.0))
+	return Vector3(Block.BUS.x, 0, World.bus_front(world.bus_in) + 3.9)
 
 
 func _glow(i: int, at: Vector3, size: float, color: Color) -> void:

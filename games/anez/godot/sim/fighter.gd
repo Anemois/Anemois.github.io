@@ -10,6 +10,7 @@ const NAILS := 8
 const HEALTH := 100.0
 
 enum {SHOTGUN, NAILER}
+enum {PETROL, NOISE}  # with friends: who fetches, and who calls them away
 
 var id := 0
 var pos := Vector2(30, 27)
@@ -23,6 +24,7 @@ var down := false  # bleeding on the ground, waiting for a friend
 var downs := 0  # times down this night
 var bleed := 0.0  # seconds left while down
 var saving := 0.0  # how far a friend is with getting this one up, 0 to 1
+var sore := 0.0  # seconds until the next bite can land
 var safe := 0.0  # seconds nothing can hurt them, right after getting up
 var shells := SHELLS
 var reserve := 66
@@ -34,10 +36,12 @@ var shove_wait := 0.0
 var crackers := 2
 var carrying := 0  # seconds of light in the can in their arms, 0 without one
 var left_can := Vector2.ZERO  # the can just put down: not taken up again before they have stepped away
+var left_wait := 0.0  # seconds until it is taken up again
 var using := 0.0  # seconds E has been held on something
 var task := ""  # what on
 var ready := false  # wants the night to begin
 var out := false  # was in the bus when it left
+var job := PETROL  # what they did last: the first is given, then whatever they do makes it theirs
 var crowding := 0  # bodies touching: slows you down
 var kills := 0
 var last := Order.new()  # the previous order, to notice a fresh press

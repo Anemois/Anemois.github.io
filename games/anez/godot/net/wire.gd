@@ -3,7 +3,7 @@ extends RefCounted
 ## How the game is written into bytes and read back. The relay only takes text, so the bytes travel as base64;
 ## a text that starts with "{" is JSON instead (hello, welcome, no, again).
 
-const VERSION := 3  # raise it whenever anything in here or in the rules changes
+const VERSION := 7  # raise it whenever anything in here or in the rules changes
 
 enum {SPOT, ANGLE, SMALL, BIG, TENTH, FLAG}
 
@@ -22,7 +22,8 @@ const EVENTS: Array[Array] = [
 	["ready", "who", "on"], ["surge", "number"], ["day"], ["night"], ["dawn"], ["bus"], ["won"], ["lost"],
 	["can", "who", "at"], ["poured", "who", "at", "kind"], ["low"], ["dry"], ["dusk"], ["hammer", "who", "at"],
 	["swap", "who", "at"], ["nail", "who", "at", "way", "long", "on"], ["ring", "at", "kind"], ["heard", "at", "kind", "count"],
-	["alarm", "at"], ["silent", "at"],
+	["alarm", "who", "at"], ["silent", "at"], ["plough", "at", "kills"],
+	["dropped", "who", "at"], ["omen"], ["flare", "at"], ["strike", "on"], ["wired", "who", "at"],
 ]
 
 const ORDER_SIZE := 7
@@ -44,10 +45,12 @@ class Snap:
 	var crackers := 0
 	var events: Array[Dictionary] = []  # each with the "step" it belongs to
 	var players: Array[Dictionary] = []
+	var quiet := 0  # seconds the howling car will still hold them, and who made it howl
+	var caller := 255
 	var uids := PackedInt32Array()
 	var x := PackedFloat32Array()
 	var z := PackedFloat32Array()
-	var marks := PackedByteArray()  # kind, +4 just hurt, +8 stunned, +16 looks where a noise was, +32 goes there
+	var marks := PackedByteArray()  # kind, +4 just hurt, +8 stunned, +16 looks where a noise was, +32 goes there, +64 lies on the ground, +128 led away
 	var scene := PackedByteArray()  # empty when nothing in it changed
 
 
@@ -170,13 +173,16 @@ static func put_world(to: StreamPeerBuffer, step: int, world: World) -> void:
 		_put_spot(to, p.pos)
 		to.put_u8(_angle(p.aim))
 		to.put_u8(ceili(p.health))
-		to.put_u8(int(p.alive) | int(p.down) << 1 | int(p.ready) << 2 | int(p.out) << 3 | p.gun << 4)
+		to.put_u8(int(p.alive) | int(p.down) << 1 | int(p.ready) << 2 | int(p.out) << 3 | p.gun << 4 | p.job << 5)
 		to.put_u8(p.downs)
 		to.put_u8(clampi(roundi(p.bleed * 8.0), 0, 255))
 		to.put_u8(roundi(clampf(p.saving, 0, 1) * 255.0))
 		to.put_u8(clampi(roundi(p.using * 50.0), 0, 255))
 		to.put_u16(p.kills)
 		to.put_u8(p.carrying)
+	var call := world.noises.calling()
+	to.put_u8(call.left() if call else 0)
+	to.put_u8(call.who & 255 if call else 255)
 	to.put_u16(world.horde.count)
 	to.put_data(_bodies(world.horde))
 
@@ -191,7 +197,7 @@ static func _bodies(h: Horde) -> PackedByteArray:
 		out.encode_u16(o, h.uid[i])
 		out.encode_u16(o + 2, x | (z & 15) << 12)
 		out[o + 4] = z >> 4
-		out[o + 5] = h.kind[i] | (4 if h.flash[i] > 0.6 else 0) | (8 if h.stun[i] > 0.0 else 0) | (16 if h.blink[i] > 0.0 else 0) | (32 if h.heard[i] > 0.0 else 0)
+		out[o + 5] = h.kind[i] | (4 if h.flash[i] > 0.6 else 0) | (8 if h.stun[i] > 0.0 else 0) | (16 if h.blink[i] > 0.0 else 0) | (32 if h.heard[i] > 0.0 else 0) | (64 if h.down[i] > Horde.RISE else 0) | (128 if h.led[i] else 0)
 	return out
 
 
@@ -202,9 +208,11 @@ static func get_world(from: StreamPeerBuffer, s: Snap) -> bool:
 	for i in mini(from.get_u8(), 4):
 		var p := {"id": from.get_u8(), "pos": _get_spot(from), "aim": Vector2.from_angle(from.get_u8() * TAU / 256.0), "health": from.get_u8()}
 		var is_ := from.get_u8()
-		p.merge({"alive": is_ & 1 != 0, "down": is_ & 2 != 0, "ready": is_ & 4 != 0, "out": is_ & 8 != 0, "gun": is_ >> 4 & 1})
+		p.merge({"alive": is_ & 1 != 0, "down": is_ & 2 != 0, "ready": is_ & 4 != 0, "out": is_ & 8 != 0, "gun": is_ >> 4 & 1, "job": is_ >> 5 & 1})
 		p.merge({"downs": from.get_u8(), "bleed": from.get_u8() / 8.0, "saving": from.get_u8() / 255.0, "using": from.get_u8() / 50.0, "kills": from.get_u16(), "carrying": from.get_u8()})
 		s.players.append(p)
+	s.quiet = from.get_u8()
+	s.caller = from.get_u8()
 	var n := from.get_u16()
 	if not is_finite(s.time) or from.get_available_bytes() < n * BODY_SIZE:
 		return false
@@ -227,10 +235,15 @@ static func get_world(from: StreamPeerBuffer, s: Snap) -> bool:
 
 static func scene_of(w: World) -> PackedByteArray:
 	var to := StreamPeerBuffer.new()
-	for n: int in [w.phase, w.night, ceili(w.generator), mini(w.planks, 255), int(w.power) | int(w.waiting) << 1, ceili(w.bus_wait), 255 if w.out_at < 0.0 else mini(int(w.out_at), 254), mini(int(w.lost_at), 254), mini(w.broken, 255), mini(int(w.dark), 255), int(w.last_run)]:
+	for n: int in [w.phase, w.night, ceili(w.generator), mini(w.planks, 255), int(w.power) | int(w.waiting) << 1, ceili(w.bus_wait), 255 if w.out_at < 0.0 else mini(int(w.out_at), 254), mini(int(w.lost_at), 254), mini(w.broken, 255), mini(int(w.dark), 255), int(w.last_run), w.kind, w.road, w.struck, w.strays.car + 1]:
 		to.put_u8(n)
-	for n: int in [w.total, w.spawned, w.killed, w.all_killed]:
+	for n: int in [w.total, w.spawned, w.killed, w.all_killed, w.led, w.all_led]:
 		to.put_u16(n)
+	to.put_u32(w.luck_ & 0xffffffff)  # the lightnings follow from it
+	to.put_u64(w.way)
+	to.put_u8(w.start)
+	to.put_u8(mini(w.back, 255))
+	_put_spot(to, w.strays.can)
 	for n in Block.BARRELS.size():
 		var at := Block.BARRELS[n]
 		to.put_u8(0 if not at in w.barrels else (2 if w.fuses.has(at) else 1))
@@ -238,6 +251,10 @@ static func scene_of(w: World) -> PackedByteArray:
 	for car in w.noises.cars:
 		charged |= 1 << car
 	to.put_u16(charged)
+	var wired := 0
+	for car in w.noises.wired:
+		wired |= 1 << car
+	to.put_u16(wired)
 	to.put_u8(w.crates.size())
 	for c in w.crates:
 		to.put_u8(Block.CRATES.find(c[0]))
@@ -275,10 +292,22 @@ static func set_scene(data: PackedByteArray, w: World) -> void:
 	w.broken = from.get_u8()
 	w.dark = from.get_u8()
 	w.last_run = from.get_u8() != 0
+	w.kind = clampi(from.get_u8(), 0, Kinds.HERD)
+	w.road = clampi(from.get_u8(), 0, 2)
+	w.struck = from.get_u8()
+	w.strays.car = mini(from.get_u8(), Block.CARS.size()) - 1
 	w.total = from.get_u16()
 	w.spawned = from.get_u16()
 	w.killed = from.get_u16()
 	w.all_killed = from.get_u16()
+	w.led = from.get_u16()
+	w.all_led = from.get_u16()
+	w.luck_ = from.get_u32()
+	w.way = clampi(from.get_u64(), 1, Roads.LONGEST * 2)
+	w.start = clampi(from.get_u8(), 0, Roads.DUSK)
+	w.day_time = Roads.day_time(w.start)
+	w.back = from.get_u8()
+	w.strays.can = _get_spot(from)
 	w.barrels = []
 	w.fuses = {}
 	for at in Block.BARRELS:
@@ -288,10 +317,14 @@ static func set_scene(data: PackedByteArray, w: World) -> void:
 		if there == 2:
 			w.fuses[at] = 1.0
 	w.noises.cars = []
+	w.noises.wired = []
 	var charged := from.get_u16()
+	var wired := from.get_u16()
 	for car in Block.CARS.size():
 		if charged >> car & 1:
 			w.noises.cars.append(car)
+		if wired >> car & 1:
+			w.noises.wired.append(car)
 	w.crates = []
 	for i in mini(from.get_u8(), 16):
 		var at := Block.CRATES[mini(from.get_u8(), Block.CRATES.size() - 1)]

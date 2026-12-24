@@ -9,6 +9,7 @@ const RADIUS := 0.3
 const APART := 0.62  # how close two bodies get before they push
 const SIGHT := 6.5  # while the generator hums they only notice a player this near
 const CLOSE := 3.2
+const RISE := 0.35  # the last part of lying down: it is getting up
 const FASTEST := 4.5  # a player without a can is a little faster
 const HEALTH: Array[float] = [60.0, 42.0, 420.0]
 
@@ -27,6 +28,7 @@ var health := PackedFloat32Array()
 var speed := PackedFloat32Array()
 var bite := PackedFloat32Array()  # time to its next hit
 var stun := PackedFloat32Array()
+var down := PackedFloat32Array()  # seconds until it is back on its feet: it lies in the street, in nobody's way
 var flash := PackedFloat32Array()  # 1 when just hurt
 var blink := PackedFloat32Array()  # just heard something: stands and looks there this long
 var heard := PackedFloat32Array()  # how long it still cares for the noise
@@ -34,6 +36,7 @@ var ear := PackedInt32Array()  # which noise: its number, doubled, and 1 more wh
 var sees := PackedInt32Array()  # 1 when it is after a player
 var kind := PackedInt32Array()
 var uid := PackedInt32Array()
+var led := PackedInt32Array()  # 1 for those an alarm has led away: they only want out of town
 var crowd := PackedInt32Array()  # bodies per cell
 
 var _cell := PackedInt32Array()
@@ -53,9 +56,10 @@ func add(at: Vector2, what: int, pace: float) -> void:
 	z.append(at.y)
 	ox.append(at.x)
 	oz.append(at.y)
-	for a: PackedFloat32Array in [vx, vz, kx, kz, wx, wz, bite, stun, flash, blink, heard]:
+	for a: PackedFloat32Array in [vx, vz, kx, kz, wx, wz, bite, stun, down, flash, blink, heard]:
 		a.append(0.0)
 	ear.append(0)
+	led.append(0)
 	sees.append(0)
 	health.append(HEALTH[what])
 	speed.append(pace)
@@ -69,10 +73,10 @@ func add(at: Vector2, what: int, pace: float) -> void:
 
 func remove(i: int) -> void:
 	count -= 1
-	for a: PackedFloat32Array in [x, z, ox, oz, vx, vz, kx, kz, wx, wz, health, speed, bite, stun, flash, blink, heard]:
+	for a: PackedFloat32Array in [x, z, ox, oz, vx, vz, kx, kz, wx, wz, health, speed, bite, stun, down, flash, blink, heard]:
 		a[i] = a[count]
 		a.resize(count)
-	for b: PackedInt32Array in [kind, uid, _cell, _more, ear, sees]:
+	for b: PackedInt32Array in [kind, uid, _cell, _more, ear, sees, led]:
 		b[i] = b[count]
 		b.resize(count)
 
@@ -86,6 +90,13 @@ func push(i: int, way: Vector2, power: float, stunned: float) -> void:
 	stun[i] = maxf(stun[i], stunned)
 
 
+## Off its feet for so many seconds. The big ones only stagger.
+func knock(i: int, way: Vector2, power: float, seconds: float) -> void:
+	push(i, way, power, seconds)
+	if kind[i] != BIG:
+		down[i] = maxf(down[i], seconds)
+
+
 ## The ring of a noise passes over those between two distances from it. Returns how many turned.
 func hear(noise: Noises.Heard, from: float, to: float) -> int:
 	var strong := noise.kind != Noises.SHOT
@@ -96,6 +107,8 @@ func hear(noise: Noises.Heard, from: float, to: float) -> int:
 	var inner := from * from if from > 0.0 else -1.0
 	var outer := to * to
 	for i in count:
+		if led[i]:
+			continue
 		var dx := ax - x[i]
 		var dz := az - z[i]
 		var d2 := dx * dx + dz * dz
@@ -130,6 +143,8 @@ func step(dt: float, world: World) -> void:
 	for i in count:
 		var c := int(z[i]) * W + int(x[i])
 		_cell[i] = c
+		if down[i] > 0.0:
+			continue
 		_more[i] = _head[c]
 		_head[c] = i
 		crowd[c] += 1
@@ -143,6 +158,10 @@ func step(dt: float, world: World) -> void:
 		var pz := z[i]
 		ox[i] = px
 		oz[i] = pz
+		if down[i] > 0.0:
+			down[i] -= dt
+			_slide(i, px, pz, dt, fade, grid)
+			continue
 		if (i + _tick) % 4 == 0:
 			_think(i, c, dt * 4.0, world)
 
@@ -212,6 +231,21 @@ func step(dt: float, world: World) -> void:
 		z[i] = nz
 
 
+## Thrown or lying: it only slides until something solid stops it.
+func _slide(i: int, px: float, pz: float, dt: float, fade: float, grid: PackedByteArray) -> void:
+	vx[i] = 0.0
+	vz[i] = 0.0
+	flash[i] *= 0.8
+	var nx := px + clampf(kx[i] * dt, -0.65, 0.65)
+	var nz := pz + clampf(kz[i] * dt, -0.65, 0.65)
+	kx[i] *= fade
+	kz[i] *= fade
+	if grid[int(pz) * Block.W + int(nx + (RADIUS if nx > px else -RADIUS))] == 0:
+		x[i] = nx
+	if grid[int(nz + (RADIUS if nz > pz else -RADIUS)) * Block.W + int(x[i])] == 0:
+		z[i] = nz
+
+
 ## Looks where to go and hits what is in reach. Each body does this every fourth step.
 func _think(i: int, c: int, dt: float, world: World) -> void:
 	var at := Vector2(x[i], z[i])
@@ -219,6 +253,15 @@ func _think(i: int, c: int, dt: float, world: World) -> void:
 	if blink[i] > 0.0:
 		return
 	heard[i] -= dt
+	if led[i]:
+		_leave(i, c, at, world)
+		return
+	if world.phase == World.DAY:
+		var wants := world.strays.way(i, at, world)
+		if wants != Vector2.INF:
+			wx[i] = wants.x
+			wz[i] = wants.y
+			return
 	var called := heard[i] > 0.0
 	var strong := 4.0 if kind[i] == BIG else 1.0
 	var way := Vector2.ZERO
@@ -227,6 +270,8 @@ func _think(i: int, c: int, dt: float, world: World) -> void:
 	var near := CLOSE if world.hunting else SIGHT
 	if called and ear[i] & 1:
 		near = 1.5
+		if world.kind == Kinds.HERD and world.phase == World.NIGHT and _follows(at, world):
+			led[i] = 1
 	for p in world.players:
 		if p.alive:
 			# they leave those on the ground for later while somebody stands
@@ -241,7 +286,7 @@ func _think(i: int, c: int, dt: float, world: World) -> void:
 		if near < 1.0 + 0.2 * (strong - 1.0):
 			if bite[i] <= 0.0 and stun[i] <= 0.0:
 				bite[i] = 1.0
-				world.hurt_player(prey, 4.5 * strong, way)
+				world.bite_player(prey, 4.5 * strong, way)
 		else:
 			# somebody right behind a barricade doesn't keep them from tearing it down
 			var ahead := Block.cell_of(at + way * 0.8)
@@ -273,6 +318,33 @@ func _think(i: int, c: int, dt: float, world: World) -> void:
 			bite[i] = 1.0
 			world.hurt_generator(World.GENERATOR_BITE * strong)
 	# they stagger: nobody walks a straight line
+	var sway := sin(_tick * 0.05 + uid[i] * 1.7) * 0.35
+	wx[i] = way.x - way.y * sway
+	wz[i] = way.y + way.x * sway
+
+
+## Close to a howling car far from the hum: this one won't come back.
+func _follows(at: Vector2, world: World) -> bool:
+	for n in world.noises.list:
+		if n.kind == Noises.ALARM and n.loud > 0.0 and n.at.distance_squared_to(at) < Kinds.LED_NEAR * Kinds.LED_NEAR:
+			return n.at.distance_to(Block.GENERATOR) > Kinds.LED_FAR
+	return false
+
+
+## Led away: out of town by the nearest entrance. Only who stands right in the way is bitten.
+func _leave(i: int, c: int, at: Vector2, world: World) -> void:
+	sees[i] = 0
+	var to := world.leaving.way.next[c]
+	if to < 0:
+		return
+	var way := at.direction_to(Block.centre(to))
+	if world.grid[to] == Block.BOARDS and bite[i] <= 0.0:
+		bite[i] = 0.8
+		world.hurt_boards(to, 5.0, way)
+	for p in world.players:
+		if p.alive and bite[i] <= 0.0 and at.distance_to(p.pos) < 1.0:
+			bite[i] = 1.0
+			world.bite_player(p, 4.5, at.direction_to(p.pos))
 	var sway := sin(_tick * 0.05 + uid[i] * 1.7) * 0.35
 	wx[i] = way.x - way.y * sway
 	wz[i] = way.y + way.x * sway

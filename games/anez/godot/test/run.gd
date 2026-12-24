@@ -20,9 +20,15 @@ func _initialize() -> void:
 	hammer()
 	planks_buy_time()
 	same_night()
+	plough()
+	lane()
+	load("res://test/screen.gd").all(expect)
 	load("res://test/noise.gd").all(expect)
-	load("res://test/noise.gd").all(expect)
+	load("res://test/kinds.gd").all(expect)
 	load("res://test/friends.gd").all(expect)
+	load("res://test/jobs.gd").all(expect)
+	load("res://test/roads.gd").all(expect)
+	load("res://test/told.gd").all(expect)
 	days()
 	quit(1 if failed else 0)
 
@@ -45,6 +51,8 @@ func night(which := 1, luck := 7) -> World:
 	world.night = which
 	world._begin_day()
 	world._begin_night()
+	world.horde = Horde.new()  # no strays
+	world.spawned = 0
 	world.fuel = World.TANK
 	return world
 
@@ -158,6 +166,44 @@ func bus() -> void:
 	expect(world.phase == World.WON, "reaching the bus wins")
 
 
+## The bus drives through whoever stands at the stop, and throws those around it aside.
+func plough() -> void:
+	var world := World.new(1, 4)
+	world._begin_bus()
+	world.immortal = true
+	world.players[0].pos = Vector2(33, 41)
+	world.time = World.BUS_COMES - 4.1
+	for i in 60:
+		world.horde.add(Vector2(28.0 + i % 8 * 0.6, 40.5 + i / 8 * 0.7), Horde.WALKER, 0.5)
+	var kills := 0
+	var lying := 0
+	for i in 30 * 4:
+		world.step({0: Order.new()})
+		for e in world.events:
+			kills += e.kills if e.what == "plough" else 0
+		world.events.clear()
+		var n := 0
+		for d in world.horde.down:
+			n += int(d > 0.0)
+		lying = maxi(lying, n)
+	expect(kills > 8 and lying > 8, "the bus runs over %d and throws %d aside" % [kills, lying])
+
+
+## Order 1: one shell into a packed street kills at least eight and opens a lane, which closes while you reload.
+func lane() -> void:
+	var seen: GDScript = load("res://test/seen.gd")
+	for away: float in [5.0, 7.0, 10.0]:
+		var least := 99
+		var sums := {"before": 0, "after": 0, "closed": 0}
+		for luck in 4:
+			var r: Dictionary = seen.shell(away, 100 + luck)
+			least = mini(least, r.kills)
+			for k: String in sums:
+				sums[k] += r[k]
+		expect(least >= 8 and sums.after < sums.before * 0.35 and sums.closed > sums.before * 0.8,
+			"a shell from %d m kills at least %d; on their feet in the lane %d, half a second later %d, after reloading %d" % [away, least, sums.before / 4, sums.after / 4, sums.closed / 4])
+
+
 ## Bodies must find their way out of every corner: all of them reach a player in the far yard.
 func nobody_stuck() -> void:
 	var world := night(3)
@@ -192,7 +238,7 @@ func speed() -> void:
 	var world := night(3)
 	world.immortal = true
 	world.players[0].pos = Vector2(24, 27)
-	for i in 250:
+	for i in 420:
 		world._add_body(i % 3, 1.0)
 	run(world, 6.0)
 	var alive := world.horde.count
@@ -231,8 +277,8 @@ func petrol() -> void:
 	o.fire = true
 	run_order(world, o, 0.2)
 	expect(p.carrying == 0 and world.cans.size() == 1 and p.shells == Fighter.SHELLS - 1, "shooting puts it down")
-	run_order(world, Order.new(), 1.0)
-	expect(p.carrying == 0, "and it stays there until they have stepped away")
+	run_order(world, Order.new(), 0.5)
+	expect(p.carrying == 0, "and it stays there for a moment")
 
 
 func run_order(world: World, o: Order, seconds: float) -> void:
@@ -342,7 +388,7 @@ func days() -> void:
 	var play: GDScript = load("res://test/days.gd")
 	var jobs: Array[Dictionary] = []
 	# the slowest first, so that no core is left with one at the end
-	for luck in 2:
+	for luck in 3:
 		jobs.append({"people": 2, "luck": 100 + luck})
 	for people: int in [2, 1]:
 		for luck in (3 if people == 1 else 0):
@@ -351,6 +397,12 @@ func days() -> void:
 			for luck in ([3, 5, 5][n - 1] if people == 1 else [1, 3, 3][n - 1]):
 				for good: bool in [true, false]:
 					jobs.append({"people": people, "luck": 100 + luck, "night": n, "good": good})
+	var seen: GDScript = load("res://test/seen.gd")
+	for n: int in [3, 1]:
+		for luck in 3:
+			jobs.append({"people": 0, "luck": 110 + luck, "night": n, "seen": true})
+	for luck in 4:
+		jobs.append({"people": 0, "luck": 110 + luck, "new": true})
 	# own threads: with two cores the engine's pool has only one worker
 	var next := [0]
 	var lock := Mutex.new()
@@ -363,6 +415,9 @@ func days() -> void:
 			if i >= jobs.size():
 				return
 			var j := jobs[i]
+			if j.people == 0:
+				j.out = seen.night(j.night, j.luck) if j.has("seen") else seen.newcomer(j.luck)
+				continue
 			j.out = play.play(j.night, j.luck, j.good, j.people) if j.has("night") else play.whole(j.luck, j.people)
 	var threads: Array[Thread] = []
 	for i in OS.get_processor_count():
@@ -370,6 +425,19 @@ func days() -> void:
 		threads[-1].start(work)
 	for t in threads:
 		t.wait_to_finish()
+
+	for n: int in [1, 3]:
+		var least := 9999
+		var kills := 0
+		var shots := 0
+		for j in jobs:
+			if j.has("seen") and j.night == n:
+				least = mini(least, j.out.seen)
+				kills += j.out.kills
+				shots += j.out.shots
+		expect(least >= [0, 100, 0, 300][n] and kills >= shots * 8, "night %d, alone: at least %d bodies in the picture at one moment, and %.1f fall to a shell into a crowd" % [n, least, kills / maxf(1.0, shots)])
+	var new := jobs.filter(func(j: Dictionary) -> bool: return j.has("new"))
+	expect(new.filter(func(j: Dictionary) -> bool: return j.out.held).size() >= 3, "a newcomer holds the first night (%s health left)" % ", ".join(new.map(func(j: Dictionary) -> String: return str(j.out.health))))
 
 	for people: int in [1, 2]:
 		var who := "alone" if people == 1 else "a pair"
