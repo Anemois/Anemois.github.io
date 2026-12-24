@@ -143,6 +143,7 @@ func dispatch(action: String) -> void:
 		"tier":
 			tier = index
 			return
+		"train": Climb.train(run, index)
 		"pick": Climb.choose(run, index)
 		"modify":
 			panel = ""

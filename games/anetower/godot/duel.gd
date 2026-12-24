@@ -6,6 +6,7 @@ const Luck := preload("luck.gd")
 const Familiar := preload("familiar.gd")
 const Crossing := preload("crossing.gd")
 const Clockflower := preload("clockflower.gd")
+const Forms := preload("forms.gd")
 const NEED := {"veria": 5, "akane": 3, "shiro": 12, "homura": 6}
 const METER := {"veria": "poison", "akane": "combo", "shiro": "block", "homura": "heat"}
 
@@ -31,6 +32,7 @@ static func deal(r: Dictionary) -> void:
 	var f: Dictionary = r.fight
 	f.turn += 1
 	f.erase("signal")
+	f.erase("form_hit")
 	f.energy = 4 if f.turn == 1 and "Flint" in r.charms else 3
 	f.combo = 0
 	f.block = Book.SHELTER_BLOCK * r.gifts.count("Shelter") if f.turn == 1 else 0
@@ -102,7 +104,6 @@ static func play(r: Dictionary, index: int) -> bool:
 	if c.cost > f.energy:
 		return false
 	f.hand[index] = ""
-	f.energy -= c.cost
 	resolve_card(r, id, c)
 	return true
 
@@ -114,12 +115,16 @@ static func harvest(r: Dictionary) -> bool:
 	if id.is_empty():
 		return false
 	r.fight.flower.picked = id
-	resolve_card(r, id, card_stats(r, id))
+	var c := card_stats(r, id)
+	c.cost = 0
+	resolve_card(r, id, c)
 	return true
 
 
 static func resolve_card(r: Dictionary, id: String, c: Dictionary) -> void:
 	var f: Dictionary = r.fight
+	Forms.apply(r, c)
+	f.energy -= c.cost
 	f.discard.append(id)
 	if not c.trick.is_empty():
 		c[c.trick.stat] += c.trick.bonus

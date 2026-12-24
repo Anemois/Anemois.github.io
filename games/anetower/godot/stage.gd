@@ -12,6 +12,8 @@ const Clockflower := preload("clockflower.gd")
 const Greenhouse := preload("greenhouse.gd")
 const Lamps := preload("lamps.gd")
 const Village := preload("village.gd")
+const Forms := preload("forms.gd")
+const Dojo := preload("dojo.gd")
 const CONTACT := .56
 const FOE_MOVES := ["enemy", "intercept"]
 const GROUND := 448.0
@@ -112,6 +114,8 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 			frame = 24 + mini(11, int(hit * 12)) if damage > 0 and hit > 0 else 0
 		else:
 			var strike: bool = motion == "strike" or (assisting and not defending)
+			if motion == "skill" and r.hero == "akane":
+				strike = true
 			frame = mini(17, int(18 * t)) if strike else 18 + mini(5, int(6 * t))
 	halo(p, hx, hero_color)
 	halo(p, fx, p.GOLD if giving else p.RED)
@@ -142,6 +146,12 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 		tone = Greenhouse.LILAC
 	if giving or motion == "bell":
 		tone = p.GOLD
+	if motion == "skill" and r.hero == "akane":
+		var willow: bool = r.get("style") == "Willow" and f.get("form_hit", false)
+		tone = p.AQUA if willow else hero_color
+		Dojo.cut(p, target, t, CONTACT, willow, tone)
+		if t < CONTACT:
+			return
 	if t < CONTACT:
 		var u := smoothstep(.23, CONTACT, t)
 		var tip := source.lerp(target, u) + Vector2(0, -75 * sin(u * PI))
@@ -201,6 +211,8 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 	p.text(h.name, 60, 114, 24, tone)
 	p.center("%d / %d HP" % [r.hp, r.max_hp], 287, 113, 21)
 	p.bar(Rect2(59, 127, 316, 10), float(r.hp) / r.max_hp, tone)
+	if r.has("style"):
+		Dojo.status(p, r)
 	if r.has("cat_suit"):
 		var trick: Dictionary = Familiar.TRICKS[r.cat_suit]
 		var used: bool = f.get("assisted", false)
@@ -249,6 +261,8 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 			continue
 		var c := Duel.card_stats(r, f.hand[i])
 		p.card(rect, c, "card:%d" % i if c.cost <= f.energy else "", str(i + 1))
+		if Forms.lands(r, c):
+			p.center("%s  /  %d combo" % [r.style, Forms.COMBO], rect.get_center().x, 710, 16, p.GOLD)
 	p.center("Draw   %d" % f.draw.size(), 1180, 538, 20, p.DIM)
 	p.center("Spent   %d" % f.discard.size(), 1180, 572, 20, p.DIM)
 	p.button(Rect2(1105, 593, 150, 60), "End turn", "end", p.GOLD, f.energy == 0)

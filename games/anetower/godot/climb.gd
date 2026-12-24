@@ -7,6 +7,7 @@ const Pact := preload("pact.gd")
 const Familiar := preload("familiar.gd")
 const Crossing := preload("crossing.gd")
 const Clockflower := preload("clockflower.gd")
+const Forms := preload("forms.gd")
 const LAST := 30
 
 
@@ -56,6 +57,15 @@ static func offer(r: Dictionary, both_suits := false) -> void:
 				if card not in r.options:
 					r.options[2] = card
 				break
+
+
+static func train(r: Dictionary, index: int) -> void:
+	if not Forms.invited(r) or index < 0 or index >= Forms.STYLES.size():
+		return
+	r.style = Forms.STYLES.keys()[index]
+	r.bookmark = Forms.STYLES[r.style].card
+	r.deck[r.deck.find(Forms.TWIN)] = r.bookmark
+	enter(r, "duel")
 
 
 static func enter(r: Dictionary, room: String) -> void:

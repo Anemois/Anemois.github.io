@@ -1,4 +1,5 @@
 extends RefCounted
+const Forms := preload("forms.gd")
 const Page := preload("canvas.gd")
 const Book := preload("book.gd")
 const Duel := preload("duel.gd")
@@ -52,9 +53,13 @@ static func show(p: Page, panel: String, r: Dictionary, page: int, id: String) -
 			var title := "Deck   /   %d cards" % r.deck.size()
 			if panel == "edit":
 				title = "Study   /   +3 damage or block" if study else "Remove one card   /   25 gold"
-			p.center(title, 640, 93 if r.has("cat_suit") else 110, 30, p.GOLD)
+			var lessons: PackedStringArray = []
+			if r.has("style"):
+				lessons.append(Forms.lesson(r.style))
 			if r.has("cat_suit"):
-				p.center("Index    /    " + Familiar.lesson(r.cat_suit), 640, 122, 19, p.AQUA)
+				lessons.append("Index    /    " + Familiar.lesson(r.cat_suit))
+			p.center(title, 640, 110 if lessons.is_empty() else 93, 30, p.GOLD)
+			p.center("      ·      ".join(lessons), 640, 122, 18, p.AQUA)
 			for i in range(page * 12, mini(r.deck.size(), page * 12 + 12)):
 				var c := Duel.card_stats(r, r.deck[i])
 				var pos := Vector2(124 + i % 3 * 349, 138 + int(i % 12 / 3) * 80)

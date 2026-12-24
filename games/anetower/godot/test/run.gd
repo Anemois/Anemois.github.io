@@ -228,7 +228,46 @@ func road_of_lights() -> void:
 		check(Pact.give(r) and not Pact.give(r) and r.fight.offerings == 2, "Lamp bypassed the pact")
 
 
+func sisters() -> void:
+	var r := Climb.begin("akane", 1, 7919)
+	Climb.train(r, 0)
+	check(r.fight.hand[0] == "quill" and "twin" not in r.deck and r.deck.size() == 10, "Swallow trade")
+	Climb.train(r, 1)
+	check(r.style == "Swallow" and not r.has("bookmark"), "Second lesson")
+	Duel.play(r, 0)
+	r = bytes_to_var(var_to_bytes(r))
+	check(r.fight.combo == 2 and r.fight.form_hit, "Opening lost on reload")
+	r.fight.hand = ["dash"]
+	Duel.play(r, 0)
+	check(r.fight.combo == 3 and Duel.skill(r), "Repeated opener")
+	Duel.end_turn(r)
+	r.fight.hand = ["slash", "feather"]
+	Duel.play(r, 0)
+	Duel.play(r, 1)
+	check(r.fight.combo == 1 and not r.fight.form_hit, "Late Swallow")
+	Duel.end_turn(r)
+	r.fight.hand = ["dash+"]
+	Duel.play(r, 0)
+	check(r.fight.combo == 2, "Quickdraw should give two total")
+
+	r = Climb.begin("akane", 1, 7919)
+	Climb.train(r, 1)
+	var f: Dictionary = r.fight
+	check(f.hand[0] == "wall", "Willow opener")
+	f.hand = ["wall", "slash", "sip+"]
+	r.hp -= 4
+	Duel.play(r, 0)
+	Duel.play(r, 1)
+	check(f.combo == 1 and not f.has("form_hit"), "Early Willow")
+	r.wing = 1
+	f.flower = {"card": "parry", "turn": 0}
+	check(Duel.harvest(r) and f.energy == 1 and f.combo == 2, "Free harvest spent last energy")
+	Duel.play(r, 2)
+	check(f.form_hit and f.combo == 4 and r.hp == r.max_hp - 1, "Willow lost Spring ink heal")
+
+
 func _initialize() -> void:
+	sisters()
 	road_of_lights()
 	clockflower()
 	last_crossing()

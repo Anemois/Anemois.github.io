@@ -11,6 +11,8 @@ const Clockflower := preload("clockflower.gd")
 const Lamps := preload("lamps.gd")
 const Village := preload("village.gd")
 const Lake := preload("lake.gd")
+const Forms := preload("forms.gd")
+const Dojo := preload("dojo.gd")
 const ROOMS := {
 	"duel": ["Cross the stacks", "Defeat a story. Draft a card and earn 16 gold."],
 	"elite": ["Hunt a legend", "Harder duel. Upgraded draft and 32 gold."],
@@ -66,6 +68,9 @@ static func title(p: Page, ledger: Ledger, chosen: int, tier: int) -> void:
 static func journey(p: Page, r: Dictionary) -> void:
 	if r.screen == "route":
 		p.art.get_art("heroines/" + r.hero + "-battle")
+		if Forms.invited(r):
+			Dojo.invitation(p)
+			return
 		if r.floor == 21 and Lamps.available(r):
 			Village.show(p, r)
 			return
@@ -152,6 +157,8 @@ static func journey(p: Page, r: Dictionary) -> void:
 				var ending: String = road.get("ending", Book.HEROES[r.hero].ending)
 				if r.has("garden"):
 					ending = Clockflower.GARDENS[r.garden.suit].dawn
+				if r.has("style"):
+					ending = Forms.STYLES[r.style].dawn
 				if r.hero == "homura" and Lamps.available(r) and Lamps.remaining(r) == 0:
 					ending = Lamps.last_answer(r).dawn
 				p.center(ending, 869, 409, 20, p.AQUA)
@@ -209,12 +216,17 @@ static func rescue(p: Page, r: Dictionary) -> void:
 		p.center("First %s+ each turn" % c.suit, x + 13, 514, 17, p.GOLD)
 		p.center("%s   /   +%d %s" % [trick.name, trick.bonus, trick.stat], x, 540, 18, p.AQUA)
 	p.center("Index brings this card to your next opening hand.", 810, 586, 19, p.DIM)
+	if r.has("style"):
+		p.center(Forms.lesson(r.style), 810, 628, 20, p.GOLD)
 	p.button(Rect2(66, 571, 260, 55), "Let Index go", "leave", p.DIM)
 
 
 static func draft(p: Page, r: Dictionary) -> void:
 	var shop: bool = r.screen == "market"
 	var title := "The bookbinder" if shop else "A story joins your deck"
+	if r.has("style"):
+		p.box(Rect2(329, 75, 622, 42), p.PANEL, p.GOLD)
+		p.center(Forms.lesson(r.style), 640, 103, 20, p.GOLD)
 	if r.hero == "homura" and r.floor in r.get("signals", {}).values():
 		var sender := Lamps.last_answer(r)
 		p.center(sender.name + " answers", 640, 525, 19, p.AQUA)
@@ -236,7 +248,11 @@ static func draft(p: Page, r: Dictionary) -> void:
 	p.center("Peace with %s    /    %s" % [Book.ENEMIES[foe][0], Pact.requirement(r, foe)], 640, 252, 19, p.AQUA)
 	for i in r.options.size():
 		var action := "pick:%d" % i if not shop or r.gold >= 30 else ""
-		p.card(Rect2(221 + 291 * i, 284, 256, 190), Duel.card_stats(r, r.options[i]), action)
+		var card := Duel.card_stats(r, r.options[i])
+		var rect := Rect2(221 + 291 * i, 284, 256, 190)
+		p.card(rect, card, action)
+		if r.has("style") and Forms.fits(r.style, card):
+			p.center(r.style, rect.get_center().x, 496, 18, p.GOLD)
 	p.button(Rect2(510, 590, 260, 58), "Leave" if shop else "Skip", "leave")
 	if shop:
 		p.button(Rect2(455, 503, 370, 56), "Cut one card   /   25 gold", "edit" if r.gold >= 25 and r.deck.size() > 5 else "", p.AQUA)
