@@ -13,6 +13,12 @@ func _init(with: Callable) -> void:
 
 func all() -> void:
 	_floors()
+	_quiet()
+	_wakes()
+	_rims()
+	_wrongs()
+	_says()
+	_mine_first()
 	_plates()
 	_flame()
 	_falls()
@@ -75,6 +81,178 @@ func _floors() -> void:
 			for y in range(hall.position.y - 1, hall.end.y + 1):
 				for x in range(hall.position.x - 1, hall.end.x + 1):
 					check.call(d.grid[y * Dungeon.W + x] != Dungeon.RIFT, "seed %d: the chasm runs into a door" % i)
+
+
+# Nobody has to hurry before the fire has once grown: a minute and a half of standing about costs nothing, wherever the flame
+# lies, in the wind and the water too, and whatever came after them loses them.
+func _quiet() -> void:
+	for i in 12:
+		var players := 1 + i % 2
+		var world := World.new(700 + i, players, i % 3 + 1, Place.ALL[i % 4])
+		var room := enter(world)
+		var hero := world.heroes[0]
+		for kind: String in ["husk", "daw"]:
+			world.spawn(kind, hero.pos + Vector2(40, 0), room.id - 1).awake = true
+		world.flame.fuel = 60.0
+		if players > 1:
+			world.heroes[1].pos = Rift.moon(room) + Vector2(0, 90)
+		if i % 3 > 0:
+			world.flame.set_down(world, hero)
+			world.flame.pos = Rift.sun(room) if i % 3 == 1 else world.some_tile(room)
+		_idle(world, 90.0)
+		var flame := world.flame
+		check.call(world.quiet and flame.burning and flame.fuel == 60.0 and flame.wick == Flame.FULL, "seed %d: waiting in the rift costs %.1f of the flame, %.0f of the wick" % [700 + i, 60.0 - flame.fuel, Flame.FULL - flame.wick])
+		check.call(world.here.all(func(one: Hero) -> bool: return one.hp == one.max_hp and one.chill == 0.0) and not hero.hurt(world, 1, Vector2.LEFT, "husk"), "seed %d: waiting in the rift costs a life" % (700 + i))
+		check.call(not world.foes.any(func(foe: Foe) -> bool: return foe.awake) and room.wave == 0, "seed %d: foes come to a quiet rift" % (700 + i))
+	# but a friend in there does not make another fight harmless
+	var world := World.new(3, 2, 1, Place.HALLS)
+	var room := enter(world)
+	world.heroes[1].pos = Rift.moon(room)
+	var side: Room = world.dungeon.rooms.filter(func(one: Room) -> bool: return one.kind == "fight" and one.id > room.id)[0]
+	world.heroes[0].pos = side.brazier + Vector2(0, 50)
+	_idle(world, 1.0)
+	check.call(not world.quiet and world.flame.fuel < Flame.FULL, "the flame rests in another dark room")
+
+
+# First the fire grows, for a few seconds, and only then the dark opens its eyes and time runs. It never sinks again.
+func _wakes() -> void:
+	for alone: bool in [false, true]:
+		var world := World.new(3, 1 if alone else 2, 1, Place.HALLS)
+		var room := enter(world)
+		world.heroes[0].pos = Rift.sun(room)
+		_idle(world, 0.1)
+		if alone:
+			world.flame.set_down(world, world.heroes[0])
+		world.heroes[-1].pos = Rift.moon(room)
+		_idle(world, 1.4)
+		check.call(room.kindle > 0.0 and world.quiet and world.foes.filter(func(foe: Foe) -> bool: return foe.awake).is_empty(), "foes come before the fire has grown")
+		var fuel := world.flame.fuel
+		_idle(world, 3.2 if alone else 1.0)
+		var first := world.foes.filter(func(foe: Foe) -> bool: return foe.room == room.id and foe.awake)
+		check.call(not world.quiet and not first.is_empty() and world.flame.fuel < fuel, "the dark never notices the fire")
+		world.foes.clear()
+		var grown := room.kindle
+		world.heroes[-1].pos = Rift.moon(room) + Vector2(0, 90)
+		_idle(world, 8.0)
+		check.call(room.kindle == grown, "the fire does not wait for whoever steps off to fight")
+
+
+# What is drawn counts, with a foot on the rim too, and who stands beside it does not. A flame near a plate rolls onto it.
+func _rims() -> void:
+	for i in 8:
+		var world := World.new(3, 2, 1, Place.HALLS)
+		var room := enter(world, true)
+		var way := Vector2.from_angle(i * TAU / 8.0)
+		world.heroes[0].pos = Rift.sun(room) + way * (Rift.PLATE + 6.0)
+		world.heroes[1].pos = Rift.moon(room) + way * (Rift.PLATE + 6.0)
+		check.call(Rift.warmth(world, room) == 1.0 and Rift.watcher(world, room) == world.heroes[1], "a foot on the rim does not count, at %d" % i)
+		world.heroes[0].pos = Rift.sun(room) + way * (Rift.PLATE + Hero.RADIUS)
+		world.heroes[1].pos = Rift.moon(room) + way * (Rift.PLATE + Hero.RADIUS)
+		check.call(Rift.warmth(world, room) == 0.0 and Rift.watcher(world, room) == null, "standing beside a plate counts, at %d" % i)
+		var p := Rift.sun(room) + way * 98.0
+		if world.dungeon.is_solid(p):
+			continue
+		world.heroes[0].pos = p
+		world.flame.set_down(world, world.heroes[0])
+		_idle(world, 0.6)
+		check.call(world.flame.pos == Rift.sun(room), "a flame set down close by does not settle on its plate, at %d" % i)
+	# thrown from one plate at the other
+	var world := World.new(3, 1, 1, Place.HALLS)
+	var room := enter(world, true)
+	world.heroes[0].pos = Rift.moon(room)
+	var pad := Pad.new()
+	pad.aim = Rift.sun(room)
+	pad.buttons = Pad.THROW
+	world.step([pad] as Array[Pad])
+	_idle(world, 2.0)
+	check.call(Rift.warmth(world, room) == Rift.UNHELD, "a throw from plate to plate falls short")
+
+
+# Each mistake is said within half a second, once, and what is right never is.
+func _wrongs() -> void:
+	for case: Array in [["beside", 1], ["cold", 1], ["cold", 2], ["bare", 2], ["bare", 1], ["edge", 2], ["", 1], ["", 2]]:
+		var world := World.new(3, case[1], 1, Place.HALLS)
+		var room := enter(world)
+		var hero := world.heroes[0]
+		var last := world.heroes[-1]
+		hero.pos = Rift.sun(room)
+		match case:
+			["beside", 1]:
+				hero.pos = Rift.sun(room) + Vector2(0, 150.0 * signf(room.brazier.y - Rift.sun(room).y))
+				world.flame.set_down(world, hero)
+			["cold", _]:
+				hero.pos = Rift.moon(room)
+				last.pos = Rift.sun(room) if case[1] == 2 else hero.pos
+			["bare", 2]:
+				hero.pos = Rift.sun(room) + Vector2(0, 150.0 * signf(room.brazier.y - Rift.sun(room).y))
+				last.pos = Rift.sun(room)
+			["bare", 1]:
+				world.flame.set_down(world, hero)
+				world.flame.pos = Rift.moon(room) + Vector2(0, 40)
+				room.since = 8.0
+				world.flame.t = 9.0
+			["edge", 2]:
+				last.pos = Rift.moon(room) + Vector2(0, Rift.STAND + 8.0)
+			["", 2]:
+				last.pos = Rift.moon(room)
+		world.events.clear()
+		_idle(world, 0.5)
+		var told := world.events.filter(func(e: Dictionary) -> bool: return e.name == "amiss").map(func(e: Dictionary) -> String: return e.why)
+		check.call(told == ([] if case[0] == "" else [case[0]]), "%s: the rift says %s" % [case, told])
+		var tips := Tips.new()
+		tips.advance(world, hero, World.DT)
+		check.call(tips.text != "" and tips.text.length() < 60, "%s: no word, or too many: %s" % [case, tips.text])
+
+
+# My own feet come before a friend's flame, and a turn is said in words for as long as it is new.
+func _mine_first() -> void:
+	var world := World.new(3, 2, 1, Place.HALLS)
+	var room := enter(world)
+	var down := signf(room.brazier.y - Rift.sun(room).y)
+	world.heroes[0].pos = Rift.sun(room) + Vector2(0, 150.0 * down)
+	world.flame.set_down(world, world.heroes[0])
+	world.heroes[1].pos = Rift.moon(room) + Vector2(0, Rift.STAND + 8.0)
+	_idle(world, 0.5)
+	for case: Array in [[0, "take it up"], [1, "One step more"]]:
+		var tips := Tips.new()
+		tips.advance(world, world.heroes[case[0]], World.DT)
+		check.call(room.wrong == "beside" and tips.text.contains(case[1]), "hero %d reads: %s" % [case[0], tips.text])
+	world = World.new(3, 1, 1, Place.HALLS)
+	room = enter(world, true)
+	world.heroes[0].pos = Rift.sun(room)
+	world.flame.set_down(world, world.heroes[0])
+	world.heroes[0].pos = Rift.moon(room)
+	room.kindle = 0.499
+	_idle(world, Rift.WARN + 1.0)
+	for late: bool in [false, true]:
+		room.since = Rift.GRACE + 1.0 if late else room.since
+		var tips := Tips.new()
+		tips.advance(world, world.heroes[0], World.DT)
+		check.call(tips.text.contains("swapped") != late and tips.text.contains("fetch the flame"), "after a turn: " + tips.text)
+
+
+# A foe that comes at somebody on a plate is spoken of there and then, and the lesson of a death here comes back here.
+func _says() -> void:
+	var world := World.new(3, 1, 1, Place.HALLS)
+	var room := enter(world)
+	var hero := world.heroes[0]
+	hero.pos = Rift.moon(room)
+	room.wave = 1
+	var tips := Tips.new()
+	tips.advance(world, hero, World.DT)
+	check.call(not tips.text.contains("fight"), "a fight is spoken of with nobody there: " + tips.text)
+	world.spawn("husk", hero.pos + Vector2(0, 120), room.id).awake = true
+	for known: Array in [[], ["rift"]]:
+		tips = Tips.new()
+		tips.known = known
+		tips.advance(world, hero, World.DT)
+		check.call(tips.text.contains("fight") and tips.text.contains("waits"), "nobody says what to do about a foe at the plate: " + tips.text)
+	hero.hurt(world, 1, Vector2.LEFT, "husk")
+	check.call(Lesson.choose(hero) == "rift", "a blow in the dark of the rift teaches " + Lesson.choose(hero))
+	tips = Tips.new()
+	tips.lesson = "rift"
+	tips.advance(world, hero, World.DT)
+	check.call(tips.text == Lesson.SAID.rift[1] and tips.lesson == "", "the lesson of the rift does not come back: " + tips.text)
 
 
 # Only both together feed the fire, a flame on the floor more slowly, and then they change places.

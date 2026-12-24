@@ -32,7 +32,7 @@ const FLARE_SHOVE := 470.0
 # Does it lie where nothing keeps it, with somebody up who could fetch it?
 static func open(world: World) -> bool:
 	var flame := world.flame
-	if flame.state != Flame.LYING or not flame.burning or flame.nest or flame.thief >= 0:
+	if world.quiet or flame.state != Flame.LYING or not flame.burning or flame.nest or flame.thief >= 0:
 		return false
 	var room := world.dungeon.room_at(flame.pos)
 	return (room == null or not room.lit and room.kind != "boss" and room.kind != "start") and world.nearest(flame.pos) != null

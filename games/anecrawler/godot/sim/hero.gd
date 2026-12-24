@@ -337,7 +337,7 @@ func _strike(world: World, now: Array) -> void:
 
 
 func hurt(world: World, damage: int, dir: Vector2, by: String) -> bool:
-	if remote or down or safe_t > 0.0 or world.over != "":
+	if remote or down or safe_t > 0.0 or world.over != "" or world.quiet:
 		return false
 	hp -= 0 if world.god else damage
 	fell_to = by

@@ -54,6 +54,8 @@ var _blows: Array[Array] = []
 var _blow := ""
 var _blow_t := 0.0
 var _lesson_t := 0.0
+# the dark has just noticed the fire in the rift
+var _woken_t := 0.0
 var _said := ""
 var _law := ""
 var _law_t := 0.0
@@ -122,6 +124,8 @@ func hear(e: Dictionary, world: World, my_id: int) -> void:
 				_law = what
 				_law_t = 6.0
 				learn(what)
+		"woken":
+			_woken_t = 3.5
 		"vigil":
 			learn("bowl")
 		"turned":
@@ -147,6 +151,7 @@ func hear(e: Dictionary, world: World, my_id: int) -> void:
 func advance(world: World, hero: Hero, dt: float) -> void:
 	_blow_t -= dt
 	_lesson_t -= dt
+	_woken_t -= dt
 	_law_t -= dt
 	_glad_t -= dt
 	if _law_t <= 0.0:
@@ -232,18 +237,16 @@ func _choose(world: World, hero: Hero) -> String:
 			return tip
 	if not flame.burning:
 		return "The flame is out.  Carry it to a burning bowl, quick."
-	if not known.has("rift"):
-		var split := world.dungeon.room_at(hero.pos)
-		if split != null and split.task == Tasks.RIFT and not split.lit:
-			return _rift(world, hero, split)
+	var split := world.dungeon.room_at(hero.pos)
+	if split != null and split.task == Tasks.RIFT and not split.lit:
+		var line := _in_rift(world, hero, split)
+		if line != "":
+			return line
 	if world.stairs_open and not known.has("stairs"):
 		return "Carry the flame down the stairs" if world.ways.is_empty() else "Two ways down.  Who carries the flame chooses."
 	if _glad_t > 0.0 and Bond.party(world):
 		return "The flame wants fresh hands.  Throw it to your friend:  it warms you both" if flame.in_hand(hero) else "The flame wants your hands.  Right click  call for it"
-	if lesson != "" and Lesson.SAID.has(lesson) and Lesson.looms(lesson, world, _screen(hero)):
-		_lesson_t = 6.0
-		_said = Lesson.SAID[lesson][1]
-		lesson = ""
+	_recall(world, hero)
 	if _blow == MANY and _crowd(world, hero) < 3:
 		_blow = "husk"
 	if _blow_t > 0.0 and _sees(world, hero, "husk" if _blow == MANY else _blow):
@@ -296,7 +299,7 @@ func _choose(world: World, hero: Hero) -> String:
 		return "E  set the flame down, strike twice, take it up"
 	if fighting and not known.has("dash"):
 		return "Space  dash through a blow"
-	var room := world.dungeon.room_at(hero.pos)
+	var room := split
 	if room != null and not room.lit and room.task == Tasks.VIGIL and not known.has("bowl"):
 		return "E at the bowl  lay the flame in it, and guard it" if flame.in_hand(hero) else "The flame has to lie in this bowl.  Guard it."
 	if room != null and not room.lit and room.task == Tasks.CANDLES and not known.has("candles"):
@@ -307,6 +310,14 @@ func _choose(world: World, hero: Hero) -> String:
 	if not known.has("light2") and not with_friend and world.dungeon.room_at(hero.pos) != null and not world.dungeon.room_at(hero.pos).lit:
 		return "Keep the flame at the brazier until it catches"
 	return ""
+
+
+# What the last run taught, now that its danger is back.
+func _recall(world: World, hero: Hero) -> void:
+	if lesson != "" and Lesson.SAID.has(lesson) and Lesson.looms(lesson, world, _screen(hero)):
+		_lesson_t = 6.0
+		_said = Lesson.SAID[lesson][1]
+		lesson = ""
 
 
 # What I can do for someone who lies on the floor.
@@ -353,19 +364,68 @@ func _lying_alone(world: World, hero: Hero) -> String:
 	return "W A S D  crawl to a burning bowl"
 
 
-# In a room with a rift: what I can do right now. The same signs are on the plates.
+# In a room with a rift. First what cannot wait, also for those who know it: a foe that comes at me, and what I do wrong.
+func _in_rift(world: World, hero: Hero, room: Room) -> String:
+	if lesson in ["rift", "embers"]:
+		_recall(world, hero)
+	if _lesson_t > 0.0 and _said in [Lesson.SAID.rift[1], Lesson.SAID.embers[1]]:
+		return _said
+	var stands := hero.pos.distance_to(Rift.sun(room)) < Rift.STAND or hero.pos.distance_to(Rift.moon(room)) < Rift.STAND
+	if (stands or not known.has("rift")) and Rift.pressed(world, hero):
+		return "Step off the plate and fight.  The fire waits." if stands else "Fight first.  The fire waits."
+	if Rift.short_of(world, room, hero):
+		return "One step more, onto the plate."
+	if room.turning <= 0.0 and room.wrong != "" and room.wrong_t > Rift.TOLD:
+		return _amiss(world, hero, room)
+	if known.has("rift"):
+		return ""
+	if _woken_t > 0.0:
+		return "The dark has seen the fire.  Foes will come."
+	var line := _rift(world, hero, room)
+	# it happened under their feet, and the arrows now run the other way
+	return "The plates have swapped.  " + line if room.turns > 0 and room.since > 0.0 and room.since < Rift.GRACE and Rift.warmth(world, room) == 0.0 and line != "" else line
+
+
+func _amiss(world: World, hero: Hero, room: Room) -> String:
+	var mine := world.flame.in_hand(hero)
+	match room.wrong:
+		"beside":
+			var near := not mine and hero.pos.distance_to(world.flame.pos) < Hero.GRAB
+			return "Not there.  Right click  take it up again" if near else "Not there.  The flame must lie on orange."
+		"cold":
+			return "Blue wants empty hands.  Take the flame to orange." if mine or world.flame.state == Flame.LYING else "Blue wants empty hands:  yours."
+		"bare":
+			if hero.pos.distance_to(Rift.sun(room)) < Rift.STAND:
+				return "Orange wants the flame.  Yours is the blue plate." if Bond.party(world) else "Orange wants the flame.  Bring it here."
+			return "Bring the flame to orange." if mine else ""
+	return ""
+
+
+# What I can do right now. The same signs are on the plates, and the way to the next one lights up (view/rifts.gd).
 func _rift(world: World, hero: Hero, room: Room) -> String:
 	var flame := world.flame
+	if room.turning > 0.0:
+		return "The plates change places!"
 	var bearer := flame.in_hand(hero)
 	var friend := world.here.any(func(one: Hero) -> bool: return one != hero and not one.down and world.dungeon.room_at(one.pos) == room)
-	if room.turning > 0.0 or room.turns > 0 and Rift.warmth(world, room) == 0.0 and room.bank(flame.pos) != room.sun:
-		if bearer:
-			return "The plates change places.  Throw the flame over the rift"
-		return "The plates change places.  The flame has to come to you" if friend else "The plates change places.  Throw the flame over the rift"
+	var guard := Rift.watcher(world, room)
+	var over := room.bank(hero.pos) != room.sun
 	if Rift.warmth(world, room) > 0.0:
-		if Rift.watcher(world, room) != null:
-			return "Hold both plates"
-		return "The other plate wants somebody with empty hands" if bearer else "Stand on the cold plate, over the rift"
+		if guard != null and guard != hero and not bearer and flame.state == Flame.LYING:
+			return "Good.  Right click  hold it there yourself:  twice as fast"
+		if guard != null:
+			return "Stay.  The fire grows while you hold both."
+		if bearer:
+			return "Now a friend on the blue plate." if friend else "E  leave the flame here on orange"
+		return "Now stand on the blue plate" if over else "Now run round to the blue plate"
 	if bearer:
-		return "One plate wants the flame, the other a friend with empty hands" if friend else "E on the burning sign  leave the flame, run to the other plate"
-	return "Stand on the cold plate.  Your friend brings the flame." if friend else ""
+		if not over:
+			return "Carry the flame onto the orange plate" if friend else "E on the orange plate  leave the flame there"
+		return "Right click on your friend  throw the flame over" if friend else "Right click on the orange plate  throw the flame over"
+	if flame.state == Flame.LYING:
+		if room.bank(flame.pos) != room.bank(hero.pos):
+			return "Stay.  The flame has to come over to you." if friend else "Run round and fetch the flame"
+		return "Right click  take the flame" if hero.pos.distance_to(flame.pos) < Hero.GRAB + 40.0 else "Fetch the flame"
+	if not friend or flame.state == Flame.FLYING:
+		return ""
+	return "Blue wants you, orange wants the flame" if over else ("The flame has to come over to you.  Right click  call it" if room.bank(flame.pos) != room.sun else "Run round to the blue plate")

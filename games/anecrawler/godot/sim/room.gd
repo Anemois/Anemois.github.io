@@ -35,6 +35,14 @@ var plates := PackedVector2Array()
 var sun := 0
 var turns := 0
 var turning := 0.0
+# on this screen: how the plates were a moment ago, seconds since they turned, what somebody does wrong with them, where, and
+# for how long
+var warmed := false
+var watched := false
+var since := 99.0
+var wrong := ""
+var wrong_at := Vector2.ZERO
+var wrong_t := 0.0
 
 
 func center() -> Vector2:

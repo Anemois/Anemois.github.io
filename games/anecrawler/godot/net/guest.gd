@@ -223,6 +223,7 @@ func _enter_rooms(all: Dictionary) -> void:
 		var room := world.dungeon.rooms[int(row[0])]
 		room.sun = int(row[1])
 		room.turning = row[2] * 0.001
+		room.wave = int(row[3])
 		# the fire comes in whole hundredths
 		room.turns = floori(room.kindle * Rift.parts(world) + 0.025)
 	for i in world.dungeon.doors.size():
@@ -387,7 +388,7 @@ func _play(e: Dictionary) -> void:
 			var foe := world.foe_by(e.foe)
 			if foe != null:
 				foe.flash = 0.12
-		"kill", "crumble", "plunge":
+		"kill", "crumble", "plunge", "hushed":
 			var foe := world.foe_by(e.foe)
 			if foe != null:
 				_remove(foe)

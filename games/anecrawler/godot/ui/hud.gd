@@ -21,6 +21,8 @@ var _hurt := 0.0
 var _wick := Flame.FULL
 var _wick_was := Flame.FULL
 var _wick_t := 9.0
+# 0 to 1: the flame does not burn down now
+var _rest := 0.0
 
 
 func _init(shown: Stage) -> void:
@@ -269,6 +271,12 @@ func _fuel(world: World) -> void:
 	draw_rect(Rect2(p + Vector2(22 + 2.0 * Flame.REVIVE, -11), Vector2(2, 20)), Art.BONE)
 	draw_rect(Rect2(p + Vector2(20, -7), Vector2(204, 12)), Color(Art.BONE, 0.5), false, 1.5)
 	_charred(p + Vector2(22, -5), flame)
+	_rest = move_toward(_rest, 1.0 if world.quiet and flame.burning else 0.0, stage.get_process_delta_time() * 3.0)
+	if _rest > 0.0:
+		# nothing burns away now: the bar lies still in a frame of its own
+		var calm := Color(Art.GOLD, _rest * (0.7 + 0.2 * sin(stage.time * 1.6)))
+		draw_rect(Rect2(p + Vector2(15, -12), Vector2(214, 22)), calm, false, 2.5)
+		Type.write(self, "at rest", p + Vector2(240, 6), 20, calm, 0.0)
 	if flame.burning:
 		Art.disc(self, p + Vector2(6, -4), 28.0, Color(1.0, 0.45, 0.1, 0.5))
 		Art.fire(self, p + Vector2(6, 6), 17.0 + 10.0 * part, stage.time)

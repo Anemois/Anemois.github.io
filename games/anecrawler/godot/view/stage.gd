@@ -212,10 +212,27 @@ func show_event(e: Dictionary) -> void:
 			lamp.kick(0.5)
 			sparks.spray(Sparks.SMOKE, p, 14, -PI * 0.5, 1.4, 200.0, 0.9, 20.0, Color(0.5, 0.62, 0.72, 0.4))
 			sparks.spray(Sparks.EMBER, p, 18, e.angle, 0.8, 330.0, 0.7, 4.5, Art.HOT)
+		"warmed":
+			lamp.kick(0.35)
+			sparks.spray(Sparks.EMBER, p, 18, -PI * 0.5, 1.5, 230.0, 0.7, 4.0, Art.HOT)
+		"watched":
+			sparks.spray(Sparks.SHARD, p, 14, -PI * 0.5, 1.5, 210.0, 0.7, 4.0, Art.COLD)
 		"rift":
 			_felt = 1.0
-			shake(7.0)
+			shake(8.0)
+			lamp.kick(1.3)
+			_punch = 0.04
 			_rift_dust(int(world.dungeon.room_at(p).id))
+			var split := world.dungeon.room_at(p)
+			for i in 2:
+				var inward := 0.0 if i == 0 else PI
+				sparks.spray(Sparks.EMBER if i == split.sun else Sparks.SHARD, split.plates[i], 34, inward, 0.35, 620.0, 0.9, 5.0, Art.HOT if i == split.sun else Art.COLD)
+		"woken":
+			_felt = 1.0
+			shake(9.0)
+			sparks.spray(Sparks.SMOKE, Vector2(p.x, world.dungeon.room_at(p).plates[0].y), 26, -PI * 0.5, 1.4, 260.0, 1.5, 26.0, Color(0.03, 0.02, 0.03, 0.9))
+		"hushed":
+			sparks.spray(Sparks.SMOKE, up, 10, 0.0, PI, 120.0, 0.9, 20.0, Color(0.03, 0.02, 0.03, 0.9))
 		"turning":
 			_felt = 1.0
 			shake(6.0)

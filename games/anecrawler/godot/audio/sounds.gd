@@ -54,7 +54,11 @@ const RECIPES := {
 	"turned": [1.0, [[N, 1700, 120, 1.0, 2.4, 0.0], [S, 82, 34, 0.9, 1.4, 0.0], [S, 784, 784, 0.2, 1.5, 0.01], [S, 1175, 1175, 0.09, 1.8, 0.02]]],
 	# a long way down
 	"plunge": [1.4, [[N, 2600, 180, 0.7, 1.6, 0.0], [B, 520, 70, 0.22, 1.1, 0.04], [S, 640, 60, 0.26, 1.2, 0.05], [S, 58, 30, 0.8, 0.7, 1.0]]],
-	"rift": [1.8, [[S, 55, 82, 0.8, 0.9, 0.3], [N, 180, 900, 0.8, 0.9, 0.5], [S, 196, 196, 0.13, 1.0, 0.4], [S, 294, 294, 0.11, 1.0, 0.7]]],
+	# one plate gives the low half of a chord, the other the high one, and both together all of it
+	"warmed": [1.2, [[S, 196, 196, 0.30, 1.3, 0.02], [S, 294, 294, 0.20, 1.4, 0.06], [N, 400, 1500, 0.4, 1.6, 0.08]]],
+	"watched": [1.2, [[S, 392, 392, 0.22, 1.3, 0.02], [S, 587, 587, 0.16, 1.5, 0.08], [S, 1175, 1175, 0.04, 1.6, 0.1]]],
+	"amiss": [0.4, [[S, 156, 98, 0.6, 2.0, 0.0], [B, 104, 70, 0.16, 2.2, 0.0], [N, 700, 200, 0.4, 2.6, 0.0]]],
+	"rift": [2.4, [[S, 392, 392, 0.17, 1.0, 0.2], [S, 587, 587, 0.14, 1.0, 0.45], [S, 784, 784, 0.10, 1.0, 0.7], [S, 55, 82, 0.8, 0.9, 0.3], [N, 180, 900, 0.8, 0.9, 0.5], [S, 196, 196, 0.13, 1.0, 0.4], [S, 294, 294, 0.11, 1.0, 0.7]]],
 	# two eyes open: a breath drawn in, and a thin note over it
 	"eyes": [0.95, [[N, 700, 2300, 0.45, 0.8, 0.35], [S, 466, 494, 0.10, 1.3, 0.12], [S, 699, 698, 0.06, 1.6, 0.2], [S, 58, 52, 0.55, 1.2, 0.05]]],
 	"gone": [1.8, [[S, 110, 55, 0.6, 0.9, 0.05], [S, 131, 62, 0.4, 0.9, 0.05], [N, 300, 90, 0.8, 1.0, 0.1]]],
@@ -72,7 +76,7 @@ const FOR := {
 	"vigil": ["lit", -4], "snuffed": ["out", -9], "chill": ["gust", -6], "mend": ["door", 0], "swap": ["throw", -4], "putt": ["heavyhit", 0], "oath": ["lit", 2],
 	"heart": ["relic", 0], "oil": ["lit", 0], "prowl": ["dash", -3], "bank": ["take", -12],
 	"shroud": ["heavyhit", -6], "gift": ["take", -12], "beckon": ["beckon", -4], "frost": ["frost", 0], "saved": ["saved", 3], "lifted": ["relic", -5], "turn": ["warn", -14], "kindle": ["throw", -9],
-	"plunge": ["plunge", 0], "hop": ["hush", -8], "rift": ["rift", 0], "turning": ["turning", 3], "turned": ["turned", 0],
+	"plunge": ["plunge", 0], "hop": ["hush", -8], "rift": ["rift", 2], "warmed": ["warmed", -4], "watched": ["watched", -4], "amiss": ["amiss", -2], "woken": ["roar", -3], "hushed": ["dash", -12], "turning": ["turning", 3], "turned": ["turned", 0],
 	"cry": ["caw", 1], "dive": ["wings", -2], "steal": ["steal", 2], "fall": ["clang", -4], "set": ["set", -3], "flee": ["wings", -6],
 	"comes": ["warn", -15], "held": ["hit", -2], "spark": ["regrow", -1], "called": ["throw", 0], "lure": ["hiss", -9], "gutter": ["whimper", -2], "stamp": ["stamp", 1], "flare": ["saved", -3], "yearn": ["long", 0], "glad": ["relic", -3], "char": ["char", 2], "fret": ["whimper", 0],
 }

@@ -75,6 +75,8 @@ var clawed := -9.0
 # the flame can still lift the last who fell, when nobody stands: once in a run (bond.gd)
 var mercy := true
 var god := false
+# nobody and nothing can come to harm just now, see Rift.quiet
+var quiet := false
 # the hero of this screen
 var mine := 0
 # friends on other screens are in it
@@ -321,6 +323,9 @@ func step(pads: Array[Pad]) -> void:
 		return
 	tick += 1
 	time += DT
+	quiet = Rift.quiet(self)
+	if quiet and not mirror:
+		Rift.hush(self)
 	for hero in here:
 		if not hero.remote:
 			hero.step(self, pads[hero.id], DT)
@@ -336,6 +341,7 @@ func step(pads: Array[Pad]) -> void:
 	_step_bolts()
 	_step_rings()
 	Tasks.tolls(self)
+	Rift.watch(self)
 	_bite()
 	if mirror:
 		return
@@ -346,7 +352,7 @@ func step(pads: Array[Pad]) -> void:
 
 # While the flame is out, the cold bites everyone who stands in the dark. On each screen it bites the hero who lives there.
 func _bite() -> void:
-	out_t = 0.0 if flame.burning else out_t + DT
+	out_t = 0.0 if flame.burning or quiet else out_t + DT
 	if out_t < BITE_EVERY:
 		return
 	out_t = 0.0
@@ -689,7 +695,6 @@ func wake_alone() -> void:
 			room.wave = ceili(room.kindle * 3.0)
 		elif room.task == Tasks.RIFT:
 			room.turns = floori(room.kindle * Rift.parts(self) + 0.01)
-			room.wave = ceili(room.kindle * Rift.parts(self) * Rift.WAVES.size())
 		elif room.task == Tasks.AMBUSH:
 			room.sprung = foes.any(func(foe: Foe) -> bool: return foe.room == room.id)
 

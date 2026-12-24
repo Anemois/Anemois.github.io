@@ -63,7 +63,7 @@ static func ripe(world: World, hero: Hero) -> bool:
 # While something fights them, the flame tires of hands that keep it. Alone it never does.
 static func long_for(world: World, dt: float) -> void:
 	var flame := world.flame
-	if world.mirror or not flame.burning or not party(world):
+	if world.mirror or world.quiet or not flame.burning or not party(world):
 		return
 	if not world.foes.any(func(foe: Foe) -> bool: return foe.awake and foe.hp > 0 and foe.pos.distance_squared_to(flame.pos) < 520.0 * 520.0):
 		return
@@ -266,7 +266,7 @@ static func step(world: World) -> bool:
 			continue
 		hero.rise = maxf(0.0, hero.rise - World.DT * 0.22)
 		hope = hope or hero.down_t < (1.5 if standing else Fallen.LAST)
-		if hero.max_hp > LEAST and hero.down_t > 1.0 and not world.is_lit(hero.pos):
+		if hero.max_hp > LEAST and hero.down_t > 1.0 and not world.quiet and not world.is_lit(hero.pos):
 			hero.chill += World.DT / RING
 			if hero.chill >= 1.0:
 				hero.chill = 0.0

@@ -10,7 +10,7 @@ const PUSH := 300.0
 
 # Below 0 calm, 0 to 1 it draws breath, 1 to 2 it blows.
 static func phase(world: World) -> float:
-	if world.place != Place.BELLOWS:
+	if world.place != Place.BELLOWS or world.quiet:
 		return -1.0
 	var t := fmod(world.time, EVERY) - (EVERY - WARN - BLOW)
 	if t < 0.0:

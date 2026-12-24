@@ -254,7 +254,15 @@ func _rift() -> void:
 	var b := seats[1].world
 	var room := RiftsTest.room_of(a)
 	var mirror := b.dungeon.rooms[room.id]
+	# both know that nothing can happen yet, and both know when that is over
+	a.heroes[0].pos = Rift.sun(room) + Vector2(0, 90)
+	run(0.2)
+	a.flame.fuel = 70.0
+	run(1.0)
+	check(a.quiet and b.quiet and a.flame.fuel == 70.0 and not seats[1].me().hurt(b, 1, Vector2.LEFT, "husk"), "the rift is not quiet for both: %s %s" % [a.quiet, b.quiet])
 	room.wave = 99
+	run(0.5)
+	check(not a.quiet and not b.quiet and mirror.wave == 99 and a.flame.fuel < 70.0, "a guest does not know that the dark is awake")
 	check(mirror.task == Tasks.RIFT and mirror.plates == room.plates and mirror.brazier == room.brazier, "the plates lie elsewhere for a guest")
 	a.heroes[0].pos = Rift.sun(room)
 	seats[1].me().pos = Rift.moon(mirror)

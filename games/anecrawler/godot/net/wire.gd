@@ -11,7 +11,7 @@ extends RefCounted
 #                 S{"e": events, "o": orders, "k": reports heard}\n{world}     about 20 times a second
 
 # raise it whenever older and newer pages would not understand each other
-const VERSION := 8
+const VERSION := 9
 const KINDS: Array[String] = ["husk", "shade", "warden", "snuffer", "drinker", "dusk", "glare", "bell", "daw"]
 const STATES: Array[String] = ["idle", "chase", "windup", "strike", "spent", "reel", "stone", "drink", "seek", "aim", "charge", "gather", "rest",
 	"swap", "toll", "snuff", "slam", "open", "cry", "dive", "carry", "brood", "flee", "lure", "lift", "stamp", "peer", "held"]
@@ -22,7 +22,7 @@ const RELICS: Array[String] = [Relics.RETURN, Relics.CATCH, Relics.EDGE, Relics.
 const OWN: Array[String] = ["dash", "swing", "clang", "smoke", "shroud", "edge", "hurt", "down", "throw", "take", "recall", "orbit", "spit",
 	"burst", "land", "thud", "stand", "hiss", "putt", "bank", "oath", "prowl", "beckon", "set", "flare", "hop"]
 # what every screen works out by itself
-const LOCAL: Array[String] = ["floor", "far", "breath", "gust"]
+const LOCAL: Array[String] = ["floor", "far", "breath", "gust", "warmed", "watched", "amiss"]
 # of those, what a guest passes on for the others to see. The rest follows from its reports.
 const SHOWN: Array[String] = ["dash", "swing", "clang", "smoke", "shroud", "edge", "hurt", "down", "spit", "oath", "prowl", "beckon"]
 
@@ -118,7 +118,7 @@ static func world_row(world: World, stamp: float, whole := false) -> Dictionary:
 		"g": world.gifts.map(func(gift: Dictionary) -> Array: return [gift.id, roundi(gift.pos.x), roundi(gift.pos.y), RELICS.find(gift.relic), gift.room]),
 		"y": took,
 		"q": [ENDS.find(world.over), int(world.stairs_open), _ms(world.leave_t), world.kills, world.leave_way, int(world.oiled)],
-		"v": world.dungeon.rooms.filter(func(room: Room) -> bool: return room.task == Tasks.RIFT).map(func(room: Room) -> Array: return [room.id, room.sun, _ms(room.turning)]),
+		"v": world.dungeon.rooms.filter(func(room: Room) -> bool: return room.task == Tasks.RIFT).map(func(room: Room) -> Array: return [room.id, room.sun, _ms(room.turning), room.wave]),
 		"n": world.candles.map(func(candle: Dictionary) -> int: return ceili(candle.left * 10.0)),
 		"b": world.blazes.filter(func(one: Dictionary) -> bool: return whole or not one.done).map(func(one: Dictionary) -> Array: return [one.patch, one.from, _ms(one.at)]),
 	}
