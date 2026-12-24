@@ -17,6 +17,10 @@ var note_t := 0.0
 var _hp := 0.0
 var _boss := 0.0
 var _hurt := 0.0
+# the wick as it was before it last changed, and how long ago
+var _wick := Flame.FULL
+var _wick_was := Flame.FULL
+var _wick_t := 9.0
 
 
 func _init(shown: Stage) -> void:
@@ -62,15 +66,19 @@ func hear(e: Dictionary) -> void:
 			announce("Caught", "They stand again.  Now you are in the dark", 3.2)
 		else:
 			announce("Caught", "Thrown to the fallen, and they stand", 3.2)
+	elif e.name == "regrow" and e.why == "pass":
+		say("Fresh hands.  The wick grows back")
 	elif e.name == "lifted":
 		say("Your friend lifted you up" if e.id == stage.my_id else "They stand again")
-	elif e.name == "frost":
+	elif e.name == "frost" and not e.has("bite"):
 		say("The cold took one of your lives, for good" if e.id == stage.my_id else "The cold took a life from your friend, for good")
 	elif e.name == "hurt" and e.id == stage.my_id:
 		_hurt = 1.0
 
 
 func advance(dt: float) -> void:
+	var half := stage.get_viewport_rect().size * 0.5 / stage.camera.zoom - Vector2(20, 20)
+	tips.view = Rect2(stage.camera.position - half, half * 2.0)
 	tips.advance(stage.world, stage.me(), dt)
 	banner_t = maxf(0.0, banner_t - dt)
 	note_t = maxf(0.0, note_t - dt)
@@ -78,6 +86,11 @@ func advance(dt: float) -> void:
 		note = party.trouble()
 		note_t = 0.5
 	_hurt = maxf(0.0, _hurt - dt * 2.0)
+	_wick_t += dt
+	if stage.world.flame.wick != _wick:
+		_wick_was = _wick if _wick_t > 0.8 or signf(stage.world.flame.wick - _wick) != signf(_wick - _wick_was) else _wick_was
+		_wick = stage.world.flame.wick
+		_wick_t = 0.0
 	_hp = lerpf(_hp, stage.me().hp, minf(1.0, dt * 8.0))
 	if stage.world.boss != null:
 		_boss = lerpf(_boss, float(stage.world.boss.hp) / stage.world.boss.max_hp, minf(1.0, dt * 6.0))
@@ -102,6 +115,7 @@ func _draw() -> void:
 		Glyphs.relic(self, hero.relics[i], p, 13.0, Art.BONE)
 	_friends(world, 190.0 if hero.relics.size() > 0 else 136.0)
 	_boss_bar(world)
+	Eyes.edge(self)
 	_find_flame(world)
 	if party != null and party.host != null and world.here.size() < 4 and not covered:
 		Type.write(self, "Friends join with", Vector2(size.x - 36, 126), 20, Art.DIM, 1.0)
@@ -254,11 +268,48 @@ func _fuel(world: World) -> void:
 	# below this notch the flame can't lift anyone up again
 	draw_rect(Rect2(p + Vector2(22 + 2.0 * Flame.REVIVE, -11), Vector2(2, 20)), Art.BONE)
 	draw_rect(Rect2(p + Vector2(20, -7), Vector2(204, 12)), Color(Art.BONE, 0.5), false, 1.5)
+	_charred(p + Vector2(22, -5), flame)
 	if flame.burning:
 		Art.disc(self, p + Vector2(6, -4), 28.0, Color(1.0, 0.45, 0.1, 0.5))
 		Art.fire(self, p + Vector2(6, 6), 17.0 + 10.0 * part, stage.time)
 	else:
 		draw_circle(p + Vector2(6, 0), 5.0, Art.DIM)
+
+
+# The part of the bar that has burnt away: black and cracked, smoking where it ends. What has just gone crumbles, what
+# has just grown back glows.
+func _charred(p: Vector2, flame: Flame) -> void:
+	var end := 2.0 * flame.wick
+	var new := maxf(0.0, 1.0 - _wick_t / 1.3)
+	if flame.wick < Flame.FULL:
+		var edge := PackedVector2Array([p + Vector2(end, -3)])
+		for i in 5:
+			edge.append(p + Vector2(end + (3.5 if i % 2 == 0 else -2.0), -3 + (i + 0.5) * 2.8))
+		edge.append_array([p + Vector2(end, 11), p + Vector2(203, 11), p + Vector2(203, -3)])
+		draw_colored_polygon(edge, Color(0.13, 0.10, 0.10))
+		var x := ceilf((end + 5.0) / 20.0) * 20.0
+		while x < 199.0:
+			draw_polyline(PackedVector2Array([p + Vector2(x, -3), p + Vector2(x + 4, 1), p + Vector2(x - 2, 5), p + Vector2(x + 2, 11)]), Color(0.42, 0.33, 0.30), 1.5)
+			x += 20.0
+		var pulse := 0.6 + 0.4 * sin(stage.time * 4.0)
+		draw_polyline(edge.slice(0, 7), Art.RUST.lerp(Art.EMBER, pulse), 2.5)
+		for i in 4:
+			var u := fmod(stage.time * 0.45 + i * 0.25, 1.0)
+			Art.disc(self, p + Vector2(end + 3.0 + sin(stage.time * 2.0 + i * 2.0) * 4.0 * u, -4.0 - 26.0 * u), 5.0 + 7.0 * u, Color(0.6, 0.55, 0.52, 0.55 * (1.0 - u)))
+	if new <= 0.0 or absf(_wick_was - flame.wick) < 5.0:
+		return
+	var low := minf(_wick_was, flame.wick) * 2.0
+	var wide := absf(_wick_was - flame.wick) * 2.0
+	if _wick_was < flame.wick:
+		Art.disc(self, p + Vector2(low + wide * 0.5, 4), wide * 0.6 + 30.0, Color(Art.GOLD, 0.8 * new))
+		draw_rect(Rect2(p + Vector2(low, -4.0 * new), Vector2(wide * minf(1.0, _wick_t * 4.0), 8.0 + 8.0 * new)), Art.GOLD.lerp(Color.WHITE, new))
+		return
+	# four bits that glow, turn black and fall
+	for i in 4:
+		var fall := 90.0 * _wick_t * _wick_t * (0.7 + 0.25 * i)
+		var at := p + Vector2(low + wide * (i + 0.5) / 4.0 + (i - 1.5) * 9.0 * _wick_t, 4.0 + fall)
+		var tint := Art.GOLD.lerp(Color(0.05, 0.03, 0.03), minf(1.0, _wick_t * 1.6))
+		draw_colored_polygon(Transform2D((i - 1.5) * 1.7 * _wick_t, at) * PackedVector2Array([Vector2(-wide * 0.12, -5), Vector2(wide * 0.11, -4), Vector2(wide * 0.13, 5), Vector2(-wide * 0.1, 4)]), Color(tint, minf(1.0, new * 2.0)))
 
 
 func _boss_bar(world: World) -> void:

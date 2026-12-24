@@ -112,11 +112,13 @@ func _show_world() -> void:
 		if not hero.remote and (params.has("bot") or hero.id != world.mine):
 			bots.append(Bot.new(hero))
 			bots[-1].helps = true
+			bots[-1].passes = true
 	_over = false
 	_dark = 1.0
 	stage.my_id = world.mine
 	stage.show_world(world)
 	hud.visible = true
+	hud.tips.lesson = str(save.get("lesson", ""))
 
 
 # ---- Friends ----
@@ -354,6 +356,7 @@ func _finish() -> void:
 	menu.hero = stage.me()
 	menu.record = Save.record(save, world)
 	save.known = hud.tips.known
+	save.lesson = Lesson.choose(menu.hero) if world.over == "dead" else ""
 	Save.write(save)
 	hud.visible = false
 	menu.open(Menu.END)

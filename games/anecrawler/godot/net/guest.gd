@@ -219,6 +219,12 @@ func _enter_rooms(all: Dictionary) -> void:
 		room.lit = all.r[room.id] > 100
 		room.kindle = minf(1.0, all.r[room.id] * 0.01)
 		room.seen = int(all.s) & (1 << room.id) > 0
+	for row: Array in all.v:
+		var room := world.dungeon.rooms[int(row[0])]
+		room.sun = int(row[1])
+		room.turning = row[2] * 0.001
+		# the fire comes in whole hundredths
+		room.turns = floori(room.kindle * Rift.parts(world) + 0.025)
 	for i in world.dungeon.doors.size():
 		if int(all.d) & (1 << i) and not world.dungeon.doors[i].open:
 			world.dungeon.open_door(i)
@@ -316,6 +322,7 @@ func _place_flame(a: Dictionary, b: Dictionary, part: float) -> void:
 	var flame := world.flame
 	var row: Array = a.l
 	flame.fuel = lerpf(row[5], b.l[5], part) * 0.1
+	flame.wick = row[18] * 0.1
 	flame.burning = row[6] > 0
 	var state := int(row[0])
 	var holder := int(row[1])
@@ -327,6 +334,9 @@ func _place_flame(a: Dictionary, b: Dictionary, part: float) -> void:
 				flame.pos = world.heroes[flame.holder].pos + Vector2(20, 2)
 			return
 		flame.ahead = false
+	flame.loose = row[16] * 0.001
+	flame.yearn = row[17] * 0.001
+	flame.keeper = holder
 	var mine := holder == world.mine and state != Flame.LYING and state != Flame.FLYING and state != Flame.ROLLING
 	flame.led = mine
 	if mine and flame.state == state and flame.holder == holder:
@@ -338,6 +348,8 @@ func _place_flame(a: Dictionary, b: Dictionary, part: float) -> void:
 	flame.to = Vector2(row[10], row[11])
 	flame.flight = row[12] * 0.001
 	flame.lock = int(row[13])
+	flame.poise = int(row[14])
+	flame.thief = int(row[15])
 	flame.pos = (Vector2(row[2], row[3]) * 0.1).lerp(Vector2(b.l[2], b.l[3]) * 0.1, part)
 	flame.z = lerpf(row[4], b.l[4], part)
 	if state == Flame.FLYING and flame.lock == world.mine:
@@ -375,7 +387,7 @@ func _play(e: Dictionary) -> void:
 			var foe := world.foe_by(e.foe)
 			if foe != null:
 				foe.flash = 0.12
-		"kill", "crumble":
+		"kill", "crumble", "plunge":
 			var foe := world.foe_by(e.foe)
 			if foe != null:
 				_remove(foe)

@@ -8,13 +8,19 @@ const NEAR := 90.0
 const NEAR_FALLEN := 120.0
 const PASSING := 34.0
 const REACH := 520.0
-# the flame has to be in a hand for so long before a catch bursts
-const RIPE := 1.2
+# the flame has to be in the same hands for so many seconds of fighting until it longs for others. Then a catch bursts and
+# feeds it, mends its wick, and gives both a life back; before that it is only a catch.
+const RIPE := 9.0
+# how much longer it bears the same hands before it burns down its wick in them, and seconds for each piece
+const PATIENCE := 5.0
+const FRET := 3.0
+const GULP := 14.0
 const CATCH_REACH := 135.0
 const CATCH_WOUND := 5
 const CATCH_SHOVE := 430.0
 # the thrown flame's own burn on the way to a friend
 const CROSS_WOUND := 9
+const CROSS_WEAK := 4
 const HOT_TIME := 3.0
 # nothing hurts whoever has just caught it
 const CATCH_SAFE := 0.5
@@ -33,8 +39,6 @@ const CALL_REST := 1.0
 const CALL_TIME := 1.5
 # another hero has to be this much closer than the bearer to be hunted instead
 const CLOSER := 0.6
-# what comes on top of a room's budget for two, by floor. They all go for the bearer.
-const HUNTERS := [5.0, 10.0, 10.0]
 
 
 static func party(world: World) -> bool:
@@ -53,7 +57,42 @@ static func can_lift(world: World) -> bool:
 
 static func ripe(world: World, hero: Hero) -> bool:
 	var flame := world.flame
-	return flame.burning and (flame.t >= RIPE or flame.state == Flame.ORBIT or hero.relics.has(Relics.CATCH))
+	return flame.burning and (flame.yearn >= RIPE or hero.relics.has(Relics.CATCH))
+
+
+# While something fights them, the flame tires of hands that keep it. Alone it never does.
+static func long_for(world: World, dt: float) -> void:
+	var flame := world.flame
+	if world.mirror or not flame.burning or not party(world):
+		return
+	if not world.foes.any(func(foe: Foe) -> bool: return foe.awake and foe.hp > 0 and foe.pos.distance_squared_to(flame.pos) < 520.0 * 520.0):
+		return
+	var was := flame.yearn
+	flame.yearn += dt
+	if was < RIPE and flame.yearn >= RIPE:
+		world.emit("yearn", flame.pos, {"id": flame.holder})
+	elif flame.yearn > RIPE and not _wanted(world):
+		# nobody there to take it: it waits
+		flame.yearn = was
+	elif flame.yearn >= RIPE + PATIENCE:
+		flame.yearn -= FRET
+		Wick.blacken(world, Wick.PIECE, "hands")
+	if was < RIPE + PATIENCE - FRET and flame.yearn >= RIPE + PATIENCE - FRET:
+		world.emit("fret", flame.pos, {"id": flame.holder})
+
+
+# Is there somebody up who could take it now? A boss it fears more than any hands.
+static func _wanted(world: World) -> bool:
+	var flame := world.flame
+	var room := world.dungeon.room_at(flame.pos)
+	if room == null or room.lit or room.kind == "boss":
+		return false
+	return world.here.any(func(hero: Hero) -> bool: return hero.id != flame.holder and not hero.down and hero.pos.distance_to(flame.pos) < REACH and world.dungeon.clear_line(hero.pos, flame.pos))
+
+
+# 0 until its patience begins to run out, 1 when the next piece of the wick goes.
+static func frets(flame: Flame) -> float:
+	return clampf((flame.yearn - RIPE - PATIENCE + FRET) / FRET, 0.0, 1.0)
 
 
 # ---- The pass ----
@@ -108,6 +147,15 @@ static func caught(world: World, hero: Hero, was_ripe: bool) -> void:
 		_saved(world, hero, by)
 		return
 	flame.take(world, hero, true, was_ripe)
+	if flame.gift:
+		flame.gift = false
+		Wick.mend(world, Wick.PASS, "pass")
+		flame.feed(world, GULP, hero.pos)
+		# and it warms them both, whoever threw it and whoever caught it: a life back for each
+		hero.heal(world)
+		if not world.heroes[by].gone and not world.heroes[by].down:
+			world.heroes[by].heal(world)
+		world.emit("glad", hero.pos, {"id": hero.id, "by": by})
 	_turn_heads(world, hero)
 
 
@@ -125,7 +173,11 @@ static func _saved(world: World, hero: Hero, by: int) -> void:
 	flame.fuel -= Flame.REVIVE
 	flame.state = Flame.HELD
 	flame.nest = false
+	flame.thief = -1
+	flame.poise = 0
 	flame.holder = hero.id
+	flame.keeper = hero.id
+	flame.yearn = 0.0
 	flame.t = 0.0
 	hero.leap(world)
 	saved_burst(world, hero)
@@ -147,17 +199,14 @@ static func prey(world: World, p: Vector2) -> Hero:
 	if near == null or not party(world):
 		return near
 	var hunted := bearer(world)
+	if hunted != null and Rift.between(world, p, hunted.pos) != null:
+		# whoever stands on this side of a rift comes first
+		for hero in world.here:
+			if not hero.down and Rift.between(world, p, hero.pos) == null and hero.pos.distance_to(p) < hunted.pos.distance_to(p):
+				return hero
 	if hunted == null or near.pos.distance_to(p) < hunted.pos.distance_to(p) * CLOSER:
 		return near
 	return hunted
-
-
-# What more a room or a wave gets: runners, and shades, which one throw through them fells. share: a wave's part of the room.
-static func hunters(world: World, share := 1.0) -> Array[String]:
-	var out: Array[String] = []
-	for i in roundi(HUNTERS[mini(world.depth, World.LAST_DEPTH) - 1] * pow(world.crowd - 1, 0.6) * share):
-		out.append("shade" if i % 2 == 1 else "husk")
-	return out
 
 
 # Foes that leave someone else for the new bearer stop short for a moment, and show it.
@@ -216,7 +265,7 @@ static func step(world: World) -> bool:
 				world.emit("lifted", hero.pos, {"id": hero.id, "by": flame.holder})
 			continue
 		hero.rise = maxf(0.0, hero.rise - World.DT * 0.22)
-		hope = hope or hero.down_t < 1.5
+		hope = hope or hero.down_t < (1.5 if standing else Fallen.LAST)
 		if hero.max_hp > LEAST and hero.down_t > 1.0 and not world.is_lit(hero.pos):
 			hero.chill += World.DT / RING
 			if hero.chill >= 1.0:
@@ -256,11 +305,14 @@ static func not_alone_in_the_dark(world: World) -> void:
 	flame.state = Flame.LYING
 	flame.lock = -1
 	flame.nest = false
+	flame.thief = -1
+	flame.poise = 0
 	flame.holder = hero.id
 	flame.t = 0.0
 	flame.z = 0.0
 	flame.pos = world.dungeon.slide(hero.pos, Vector2(14, 6), 6.0)
 	flame.burning = true
+	flame.wick = maxf(flame.wick, Flame.REVIVE + 15.0)
 	flame.fuel = maxf(flame.fuel, Flame.REVIVE + 15.0)
 
 
@@ -272,3 +324,4 @@ static func beckon(world: World, hero: Hero) -> void:
 	hero.call_rest = CALL_REST
 	hero.call_t = CALL_TIME
 	world.emit("beckon", hero.pos, {"id": hero.id})
+	Reach.call_out(world, hero)

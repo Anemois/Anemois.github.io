@@ -149,8 +149,8 @@ func _show(hero: Hero, e: Dictionary) -> void:
 # If two grab at once, the first to be heard here has it. The other sees that as soon as the answer is back.
 func _flame(hero: Hero, what: String, from: Vector2, at: Vector2, lock: int, ripe: bool) -> void:
 	var flame := world.flame
-	var lies := flame.state == Flame.LYING
-	var has := flame.holder == hero.id and not lies and flame.state != Flame.FLYING
+	var lies := flame.state == Flame.LYING and flame.thief < 0
+	var has := flame.holder == hero.id and flame.state != Flame.LYING and flame.state != Flame.FLYING
 	hero.pos = from
 	match what:
 		"throw":
@@ -172,7 +172,7 @@ func _flame(hero: Hero, what: String, from: Vector2, at: Vector2, lock: int, rip
 			if lies and flame.pos.distance_to(from) < Hero.GRAB + 60.0:
 				flame.putt(world, hero, from.angle_to_point(at))
 		"recall":
-			if lies:
+			if flame.state == Flame.LYING:
 				flame.recall(world, hero)
 		"circle":
 			if has:
@@ -180,6 +180,9 @@ func _flame(hero: Hero, what: String, from: Vector2, at: Vector2, lock: int, rip
 		"drop":
 			if has:
 				flame.drop(world)
+		"set":
+			if has:
+				flame.set_down(world, hero)
 
 
 # ---- What friends are told ----

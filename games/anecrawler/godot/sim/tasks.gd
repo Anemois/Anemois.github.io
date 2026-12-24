@@ -6,10 +6,13 @@ const FIGHT := "fight"
 const VIGIL := "vigil"
 const CANDLES := "candles"
 const AMBUSH := "ambush"
+const RIFT := "rift"
 
 # seconds the flame has to lie in the bowl
 const VIGIL_TIME := 12.0
 const NEST := 84.0
+# what a burning bowl gives a flame that went out
+const EMBERS := 38.0
 const CANDLE_REACH := 50.0
 const CANDLE_LIFE := 14.0
 const BELL_CANDLE_LIFE := 20.0
@@ -19,7 +22,7 @@ const TOLL_TIME := 1.2
 
 
 static func nested(world: World, room: Room) -> bool:
-	return room != null and room.task == VIGIL and not room.lit and world.flame.state == Flame.LYING and world.flame.pos.distance_to(room.brazier) < NEST
+	return room != null and room.task == VIGIL and not room.lit and world.flame.state == Flame.LYING and world.flame.thief < 0 and world.flame.pos.distance_to(room.brazier) < NEST
 
 
 static func step(world: World) -> void:
@@ -29,7 +32,7 @@ static func step(world: World) -> void:
 	for room in world.dungeon.rooms:
 		if room.lit:
 			if room == here and not flame.burning and flame.pos.distance_to(room.brazier) < 76.0:
-				flame.light(world, 60.0)
+				flame.light(world, EMBERS)
 			continue
 		if room.kind == "boss":
 			continue
@@ -38,18 +41,30 @@ static func step(world: World) -> void:
 				_vigil(world, room)
 			CANDLES:
 				_candle_room(world, room)
+			RIFT:
+				Rift.step(world, room)
 			_:
 				_kindle(world, room, room == here)
 
 
+# While its enemies are about, a bowl catches slowly.
+static func contested(world: World, room: Room) -> bool:
+	return world.foes.any(func(foe: Foe) -> bool: return foe.room == room.id and foe.hp > 0 and foe.awake and foe.kind in ["husk", "shade"])
+
+
+# A bowl stays cold while a stone guard of its room still stands.
+static func guarded(world: World, room: Room) -> bool:
+	return room.kind != "boss" and not room.lit and world.foes.any(func(foe: Foe) -> bool: return foe.kind == "warden" and foe.room == room.id and foe.hp > 0)
+
+
 static func _kindle(world: World, room: Room, here: bool) -> void:
 	var flame := world.flame
-	if not (here and flame.burning and flame.state != Flame.FLYING and flame.pos.distance_to(room.brazier) < World.KINDLE_REACH):
+	if not (here and flame.burning and flame.state != Flame.FLYING and flame.thief < 0 and not guarded(world, room) and flame.pos.distance_to(room.brazier) < World.KINDLE_REACH):
 		room.kindle = maxf(0.0, room.kindle - World.DT * 0.7)
 		return
 	if room.kindle == 0.0:
 		world.emit("kindle", room.brazier)
-	room.kindle += World.DT / (0.5 if room.kind == "start" else 1.6)
+	room.kindle += World.DT / (0.5 if room.kind == "start" else (4.5 if contested(world, room) else 1.6))
 	if room.task == AMBUSH and not room.sprung and room.kindle > 0.6:
 		_snatch(world, room)
 	elif room.kindle >= 1.0:
@@ -67,12 +82,14 @@ static func _snatch(world: World, room: Room) -> void:
 			best = p
 	var flame := world.flame
 	flame.state = Flame.FLYING
+	flame.poise = 0
+	flame.lock = -1
 	flame.from = flame.pos
 	flame.to = best
 	flame.flight = 0.65
 	flame.t = 0.0
 	world.emit("snatch", room.brazier, {"room": room.id})
-	wave(world, room, room.budget)
+	wave(world, room, 1.0)
 
 
 static func _vigil(world: World, room: Room) -> void:
@@ -91,19 +108,20 @@ static func _vigil(world: World, room: Room) -> void:
 	var waves := 3 if world.depth < 3 else 4
 	if room.wave < waves and room.kindle > room.wave * 0.8 / waves:
 		room.wave += 1
-		wave(world, room, room.budget * (0.62 if world.depth < 3 else 0.55))
+		wave(world, room, 0.62 if world.depth < 3 else 0.55)
 	if room.kindle >= 1.0:
 		flame.nest = false
 		world.light_room(room)
 
 
+# More of the room's group: this much of what the room is worth.
+static func wave(world: World, room: Room, share: float) -> void:
+	rise(world, room, Packs.foes(room.pack, Packs.worth(room.budget * share, world.depth, world.crowd, share), world.crowd))
+
+
 # Enemies step out of the dark, away from everyone.
-static func wave(world: World, room: Room, budget: float) -> void:
-	var kinds := Place.draw(world.rng, world.place, budget)
-	kinds.append_array(Bond.hunters(world, budget / room.budget))
+static func rise(world: World, room: Room, kinds: Array[String]) -> void:
 	for kind in kinds:
-		if kind == "warden" and room.task == VIGIL:
-			kind = "husk"
 		var best := room.center()
 		var far := -1.0
 		for i in 14:
@@ -114,9 +132,7 @@ static func wave(world: World, room: Room, budget: float) -> void:
 				far = gap
 				best = p
 		var foe := world.spawn(kind, best, room.id)
-		foe.awake = true
-		foe.go("chase")
-		foe.t = -0.7
+		foe.peer(world, Vector2.INF)
 		world.emit("rise", best, {"kind": kind})
 
 
@@ -151,7 +167,7 @@ static func _candle_room(world: World, room: Room) -> void:
 	room.kindle = 0.0
 	if now >= 2 and room.wave == 0 and world.depth > 1 or now >= 1 and room.wave == 0 and world.crowd > 1:
 		room.wave = 1
-		wave(world, room, room.budget * 0.5)
+		wave(world, room, 0.5)
 	if now == all.size():
 		world.light_room(room)
 
@@ -163,7 +179,7 @@ static func tolls(world: World) -> void:
 		var door := world.dungeon.doors[i]
 		if not door.toll or door.open:
 			continue
-		var near: bool = world.dungeon.rooms[door.a].lit and flame.burning and flame.fuel > TOLL + 12.0 and flame.state in [Flame.HELD, Flame.LYING] \
+		var near: bool = world.dungeon.rooms[door.a].lit and flame.burning and flame.fuel > TOLL + 12.0 and flame.thief < 0 and flame.state in [Flame.HELD, Flame.LYING] \
 			and flame.pos.distance_to(Dungeon.gate(door)) < 74.0
 		door.warm = minf(1.0, door.warm + World.DT / TOLL_TIME) if near else maxf(0.0, door.warm - World.DT)
 		if door.warm >= 1.0 and not world.mirror:

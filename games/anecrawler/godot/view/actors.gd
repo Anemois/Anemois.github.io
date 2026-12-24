@@ -29,6 +29,7 @@ func advance(dt: float) -> void:
 	for hero in world.here:
 		var p := stage.place(-1 - hero.id, hero.pos)
 		look(-1 - hero.id).follow(stage, p, world.is_lit(hero.pos), dt)
+		look(-1 - hero.id).heat = _heat(world, hero)
 		_list.append({"y": p.y, "p": p, "hero": hero})
 	var around := Rect2(middle - Vector2(700, 460), Vector2(1400, 920))
 	for i in world.dungeon.pillars.size():
@@ -51,6 +52,13 @@ func advance(dt: float) -> void:
 		_list.append({"y": world.flame.pos.y - (2.0 if world.flame.z < 5.0 else -3.0), "p": world.flame.pos, "flame": true})
 	_list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.y < b.y)
 	queue_redraw()
+
+
+# What a loose flame does to a blade in two hands: 1 warm while it still stands, down to -1 when it is nearly gone.
+func _heat(world: World, hero: Hero) -> float:
+	if not Loose.open(world):
+		return 0.0
+	return -Loose.chill(world, hero) if world.flame.loose > Loose.ALONE else 1.0 - 0.5 * world.flame.loose / Loose.ALONE
 
 
 func _known(p: Vector2) -> bool:
@@ -81,7 +89,7 @@ func _draw() -> void:
 			if hero.id != stage.my_id:
 				_glow(p, hero, look(-1 - hero.id).level)
 			Figures.hero(self, p, hero, look(-1 - hero.id), time)
-			Figures.swoosh(self, p + Vector2(0, -12), hero)
+			Figures.swoosh(self, p + Vector2(0, -12), hero, look(-1 - hero.id).heat)
 		elif one.has("pillar"):
 			_pillar(p, look(100000 + one.pillar))
 		elif one.has("room"):

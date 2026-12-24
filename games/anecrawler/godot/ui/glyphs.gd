@@ -105,6 +105,49 @@ static func prize(on: CanvasItem, name: String, p: Vector2, r: float, color: Col
 			on.draw_circle(p, r * 0.26, Art.INK)
 
 
+# Who takes lives: the same eyes that look out of the dark, in a bare outline.
+static func foe(on: CanvasItem, name: String, p: Vector2, r: float, color: Color) -> void:
+	var w := maxf(1.6, r * 0.17)
+	match name:
+		"husk":
+			on.draw_polyline(PackedVector2Array([p + Vector2(-r * 0.75, r * 0.1), p + Vector2(-r * 0.55, -r * 0.75), p + Vector2(r * 0.1, -r), p + Vector2(r * 0.7, -r * 0.6), p + Vector2(r * 0.75, r * 0.15), p + Vector2(r * 0.4, r * 0.8), p + Vector2(-r * 0.35, r * 0.85), p + Vector2(-r * 0.75, r * 0.1)]), color, w)
+			for flip: float in [-1.0, 1.0]:
+				on.draw_colored_polygon(PackedVector2Array([p + Vector2(flip * r * 0.1, r * 0.12), p + Vector2(flip * r * 0.55, -r * 0.3), p + Vector2(flip * r * 0.5, r * 0.15)]), color)
+			for i in 3:
+				on.draw_line(p + Vector2((i - 1) * r * 0.25, r * 0.4), p + Vector2((i - 1) * r * 0.25, r * 0.7), color, w * 0.8)
+		"shade":
+			on.draw_polyline(PackedVector2Array([p + Vector2(-r * 0.75, r), p + Vector2(-r * 0.6, -r * 0.4), p + Vector2(0, -r), p + Vector2(r * 0.6, -r * 0.4), p + Vector2(r * 0.75, r), p + Vector2(r * 0.3, r * 0.6), p + Vector2(0, r), p + Vector2(-r * 0.3, r * 0.6), p + Vector2(-r * 0.75, r)]), color, w)
+			for flip: float in [-1.0, 1.0]:
+				var at := p + Vector2(flip * r * 0.26, -r * 0.15)
+				on.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r * 0.38), at + Vector2(r * 0.14, 0), at + Vector2(0, r * 0.38), at + Vector2(-r * 0.14, 0)]), color)
+		"warden":
+			# a fist of stone
+			on.draw_polyline(PackedVector2Array([p + Vector2(-r * 0.85, -r * 0.45), p + Vector2(r * 0.6, -r * 0.75), p + Vector2(r * 0.9, r * 0.3), p + Vector2(r * 0.3, r * 0.85), p + Vector2(-r * 0.8, r * 0.6), p + Vector2(-r * 0.85, -r * 0.45)]), color, w * 1.3)
+			for i in 3:
+				on.draw_line(p + Vector2(r * (-0.45 + i * 0.4), -r * (0.5 + 0.08 * i)), p + Vector2(r * (-0.4 + i * 0.4), -r * 0.02), color, w)
+		"ring":
+			for i in 3:
+				on.draw_arc(p, r * (0.35 + 0.32 * i), 0.0, TAU, 24, Color(color, color.a * (1.0 - 0.25 * i)), w)
+		"cold":
+			for i in 3:
+				var way := Vector2.from_angle(PI * 0.5 + i * PI / 3.0) * r
+				on.draw_line(p - way, p + way, color, w)
+				for flip: float in [-1.0, 1.0]:
+					for turn: float in [-0.5, 0.5]:
+						on.draw_line(p + way * flip * 0.55, p + way * flip * 0.55 + (way * flip * 0.38).rotated(turn), color, w * 0.8)
+		"fire":
+			on.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r * 0.55, -r * 0.1), p + Vector2(r * 0.5, r * 0.6), p + Vector2(0, r * 0.95), p + Vector2(-r * 0.5, r * 0.6), p + Vector2(-r * 0.55, 0), p + Vector2(-r * 0.2, -r * 0.2)]), color)
+		"dusk":
+			on.draw_circle(p, r * 0.75, color)
+		"glare":
+			on.draw_arc(p, r * 0.7, 0.0, TAU, 24, color, w * 1.6)
+		"bell", "drinker":
+			boss(on, name, p, r, color)
+		_:
+			on.draw_line(p + Vector2(-r, -r) * 0.6, p + Vector2(r, r) * 0.6, color, w)
+			on.draw_line(p + Vector2(r, -r) * 0.6, p + Vector2(-r, r) * 0.6, color, w)
+
+
 # Each boss by its face.
 static func boss(on: CanvasItem, name: String, p: Vector2, r: float, color: Color) -> void:
 	match name:

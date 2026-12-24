@@ -70,6 +70,11 @@ var down := false
 var down_t := 0.0
 # how far the flame has come in standing this hero up, 0..1
 var rise := 0.0
+# falls so far, and until the next grip from down there (fallen.gd)
+var falls := 0
+var grip_t := 0.0
+# how the last lives were lost (lesson.gd)
+var wounds: Array[Dictionary] = []
 # how much of the ring around a fallen hero the dark has eaten, 0..1
 var chill := 0.0
 
@@ -129,7 +134,7 @@ func step(world: World, pad: Pad, dt: float) -> void:
 	push = push.move_toward(Vector2.ZERO, 1500.0 * dt)
 	if down:
 		down_t += dt
-		Bond.crawl(world, self, pad, dt)
+		Fallen.act(world, self, pad, dt)
 		pos = world.dungeon.slide(pos, (vel + push) * dt, RADIUS)
 		return
 	var flame := world.flame
@@ -188,10 +193,12 @@ func _throw_or_take(world: World, pad: Pad, holding: bool) -> void:
 		var friend := Bond.target(world, self, pad.aim)
 		var lock := friend.id if friend != null else -1
 		var ripe := Bond.ripe(world, self)
+		if friend == null:
+			Reach.throw(world, self, pad.aim)
 		_tell(world, "throw", pad.aim, lock, ripe)
 		flame.throw(world, self, pad.aim, lock, ripe)
 	elif flame.state == Flame.LYING:
-		if pos.distance_to(flame.pos) < GRAB:
+		if flame.thief < 0 and pos.distance_to(flame.pos) < GRAB:
 			want_throw = 0.0
 			_tell(world, "take")
 			flame.take(world, self)
@@ -200,7 +207,7 @@ func _throw_or_take(world: World, pad: Pad, holding: bool) -> void:
 			_tell(world, "recall")
 			flame.recall(world, self)
 		elif want_throw >= BUFFER:
-			world.emit("far", flame.pos)
+			Reach.hand(world, self)
 	elif flame.state in [Flame.HELD, Flame.ORBIT]:
 		want_throw = 0.0
 		Bond.beckon(world, self)
@@ -218,7 +225,7 @@ func _use(world: World, holding: bool) -> void:
 	if gift >= 0:
 		want_use = 0.0
 		world.take_gift(gift, self)
-	elif world.flame.state == Flame.LYING and pos.distance_to(world.flame.pos) < GRAB:
+	elif world.flame.state == Flame.LYING and world.flame.thief < 0 and pos.distance_to(world.flame.pos) < GRAB:
 		want_use = 0.0
 		_tell(world, "take")
 		world.flame.take(world, self)
@@ -230,10 +237,16 @@ func _use(world: World, holding: bool) -> void:
 		want_use = 0.0
 		_tell(world, "circle")
 		world.flame.circle(world, self)
+	elif holding:
+		want_use = 0.0
+		_tell(world, "set")
+		world.flame.set_down(world, self)
 	elif world.flame.state == Flame.ORBIT and world.flame.holder == id:
 		want_use = 0.0
 		_tell(world, "take")
 		world.flame.take(world, self)
+	elif world.flame.state == Flame.LYING and want_use >= BUFFER:
+		Reach.hand(world, self)
 
 
 # A bowl that waits for the flame to be laid in it.
@@ -289,6 +302,8 @@ func _strike(world: World, now: Array) -> void:
 	if edge_t > 0.0:
 		damage += 3
 	var hidden := relics.has(Relics.SHROUD) and not world.is_lit(pos)
+	# both hands are strong while the flame burns well. A guttering one leaves the blade cold.
+	var cold := Loose.chill(world, self) if swing > 1 else 0.0
 	var hits := 0
 	for foe in world.foes:
 		var way := foe.pos - pos
@@ -299,14 +314,19 @@ func _strike(world: World, now: Array) -> void:
 		if not world.dungeon.clear_line(pos, foe.pos):
 			continue
 		var wound := damage
+		var strong := heavy
 		if hidden and foe.lit:
 			wound *= 2
 			world.emit("shroud", foe.pos)
-		if foe.hurt(world, wound, way.normalized(), shove, id, heavy):
+		# stone does not mind
+		if cold > 0.0 and foe.kind != "warden":
+			wound = roundi(lerpf(wound, wound * Loose.COLD, cold))
+			strong = strong and cold < 0.35
+		if foe.hurt(world, wound, way.normalized(), shove if strong or not heavy else 160.0, id, strong):
 			hits += 1
 	var flame := world.flame
 	# only when it is really aimed at, and never out of a bowl it has to lie in
-	if relics.has(Relics.GOLF) and flame.state == Flame.LYING and flame.burning and pos.distance_to(flame.pos) < 78.0 \
+	if relics.has(Relics.GOLF) and flame.state == Flame.LYING and flame.thief < 0 and flame.burning and pos.distance_to(flame.pos) < 78.0 \
 			and not Tasks.nested(world, world.dungeon.room_at(flame.pos)) \
 			and (pos.distance_to(flame.pos) < 24.0 or absf(angle_difference(swing_dir, (flame.pos - pos).angle())) < 0.85):
 		_tell(world, "putt", pos + Vector2.from_angle(swing_dir) * 100.0)
@@ -321,6 +341,7 @@ func hurt(world: World, damage: int, dir: Vector2, by: String) -> bool:
 		return false
 	hp -= 0 if world.god else damage
 	fell_to = by
+	Lesson.note(world, self, by)
 	safe_t = 0.9
 	hurt_t = 0.3
 	push = dir * 420.0
@@ -339,6 +360,7 @@ func hurt(world: World, damage: int, dir: Vector2, by: String) -> bool:
 	if hp <= 0:
 		hp = 0
 		down = true
+		falls += 1
 		down_t = 0.0
 		rise = 0.0
 		chill = 0.0

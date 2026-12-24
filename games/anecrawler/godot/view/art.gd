@@ -68,6 +68,9 @@ static func fire(on: CanvasItem, p: Vector2, size: float, time: float, lean := 0
 	var colors := [Color(0.85, 0.25, 0.07), EMBER, Color(1.0, 0.86, 0.5), Color(1.0, 0.98, 0.88)]
 	for layer in 4:
 		var s := size * (1.0 - layer * 0.235)
+		# too small to be drawn as a shape: far from the origin its corners would be rounded into one another
+		if s < 4.0:
+			break
 		var points := PackedVector2Array()
 		for i in 13:
 			var a := PI * (i / 12.0)

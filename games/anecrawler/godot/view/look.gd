@@ -5,6 +5,8 @@ extends RefCounted
 var level := 0.0
 # where its rim is drawn: towards the light
 var side := Vector2(0, -1.5)
+# of a hero's blade, see actors.gd
+var heat := 0.0
 
 
 func follow(stage: Stage, p: Vector2, lit: bool, dt: float) -> void:
