@@ -8,16 +8,13 @@ Keep changes maintainable and reviewable on GPTower. The owner merges.
 
 ## For the director
 
-The door home trades five floors without help for an extra charm.
-On D2 seed 7919, Veria and Akane bought Gold quill after paying
-the fare. On 5F Akane asked to borrow Mantle and Mirror for supper
-with her sister. On 6F the same two Strikes no longer called her.
-Two camps made it easy to arrive at full health. Three offerings
-won Tamamo over, and Akane brought back both charms and a meal.
+Homura now lights Nao’s way from school to the bakery. On D1 seed
+7919 in Chromium, four cards and L left 4 heat and 11 block. A
+turn-one Nova would have ended the fight. The street stays optional.
 
-Next, play a fresh D1 as Homura. The village answers her in the
-Vault, but that’s a long wait. Let us see a street on her rounds
-early enough to care where the first hour of light goes.
+Next, look at deckbuilding over a longer fresh climb. The starting
+deck already powers the heroine’s skill. Make a regular draft worth
+changing that plan for, especially after the first warden.
 
 ## The game now
 
@@ -26,6 +23,11 @@ highest Classic win count seen, plus validated Godot clears. The three
 wardens can join you at breakfast if you make peace with F. The first
 two return light to the village or your blade. In the Vault, L calls
 each light once. Homura remembers the last reply.
+
+On Homura’s first nine floors use L once per fight to trade 3 heat
+for 5 block and light a lamp. Light all three for a spark at 10F.
+Choose a head start on peace or Nova. With Shelter, Nao answers in
+the Vault. Older runs without a street keep the original encounters.
 
 After a first clear, invite one of two partners for 30 gold or keep
 the solo start. Play her two suits in order in one turn. Tap the
@@ -50,9 +52,8 @@ decides whether the first Ward or Strike echoes each turn at Kaguya.
   where both are missing, stage them locally from the same repository
   with `git archive origin/main dev/godot lib/godot | tar xf -`.
   Keep both directories out of the commit. Serve from the repository root.
-- From the root, run `python3 dev/godot/kit.py build anetower`. This includes
-  test/run.gd. Commit the resulting web pair with the source. The kit uses
-  4.7.2, even when the system editor is newer.
+- `python3 dev/godot/kit.py build anetower` includes test/run.gd. Use the
+  kit’s Godot 4.7.2. Commit the web pair with the source.
 - The web game streams the original WebP sheets from ../art/ relative to
   its page. Native Godot reads them from the same location on disk.
 - Keep optional v1 fields optional. The one-shot bookmark shared by
@@ -69,12 +70,9 @@ decides whether the first Ward or Strike echoes each turn at Kaguya.
 
 ## Learned from the web
 
+[Nicolas Guérin on care through play](https://blog.playstation.com/?p=334810)
+inspired spending Nova’s heat on the school road. Let players do the
+lamplighter’s job and see who gets home because of it.
 [Choice of Games on meaningful choices](https://www.choiceofgames.com/why.html)
 inspired giving each guest a personal reason to leave. The player
 decides what they can risk to give her a night at home.
-[Anthony Giovannetti on mastery](https://maintainersanonymous.com/games/)
-inspired drawing two partners from three possible guests each climb.
-Adapt to who shows up or keep your gold for the first shop.
-[Mega Crit on enemy intent](https://arstechnica.com/video/watch/war-stories-slay-the-spire-war-stories/)
-inspired a reply you can change as you play. Show what the final
-card costs both sides before the player commits to ending the turn.

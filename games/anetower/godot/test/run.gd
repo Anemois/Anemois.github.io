@@ -11,6 +11,7 @@ const Pocket := preload("../pocket.gd")
 const Ink := preload("../ink.gd")
 const Birthday := preload("../birthday.gd")
 const Reader := preload("../reader.gd")
+const Rounds := preload("../rounds.gd")
 const Lamps := preload("../lamps.gd")
 var failed := false
 
@@ -553,7 +554,57 @@ func the_door_home() -> void:
 		check(Duet.call_partner(gate) and gate.max_hp == hp + 12, "Companion or Crown after reunion")
 
 
+func last_street() -> void:
+	var r := Climb.begin("homura", 1, 7919)
+	Climb.enter(r, "duel")
+	var old := r.duplicate(true)
+	old.erase("street")
+	old.fight.heat = 6
+	check(not Rounds.light(old) and Duel.skill(old), "Changed a saved Homura duel")
+	r.fight.hand = ["wick", "spark", "spark"]
+	Duel.play(r, 0)
+	check(not Rounds.light(r) and r.fight.heat == 2, "Unpaid light")
+	Duel.play(r, 1)
+	Duel.play(r, 2)
+	check(Duel.ready(r) and Rounds.light(r), "Cannot redirect Nova")
+	check(not Duel.ready(r) and r.fight.heat == 3 and r.fight.block == 5, "Lamp exchange")
+	Duel.end_turn(r)
+	r = bytes_to_var(var_to_bytes(r))
+	check(not Rounds.light(r) and r.street == [1], "Relit a lamp after loading")
+	var partial := r.duplicate(true)
+	partial.floor = Rounds.GATE
+	Climb.route(partial)
+	Climb.enter(partial, "kindle")
+	check(partial.screen == "route" and partial.options == ["warden"], "Unearned spark")
+	for floor_number in [2, 6]:
+		r.floor = floor_number
+		Climb.route(r)
+		Climb.enter(r, "duel")
+		r.fight.heat = Rounds.COST
+		check(Rounds.light(r), "Lost street progress")
+	r.floor = 8
+	Climb.route(r)
+	Climb.enter(r, "elite")
+	r.fight.heat = 6
+	check(not Rounds.light(r) and r.fight.heat == 6, "Fourth lamp")
+	r.floor = Rounds.GATE
+	Climb.route(r)
+	for i in 2:
+		var gate: Dictionary = bytes_to_var(var_to_bytes(r))
+		Climb.choose(gate, i)
+		var f: Dictionary = gate.fight
+		check(f.foe == "kitsune" and f.get("offerings", 0) == 1 - i, "Nao's peace lantern")
+		check(f.heat == i * Rounds.COST and not Rounds.light(gate), "Nao's heat")
+		f.hp = 0
+		Climb.resolve(gate)
+		Climb.choose(gate, 0)
+		Climb.enter(gate, "duel")
+		check(gate.fight.heat == 0 and not Rounds.on_duty(gate), "Unexpected spark on 11F")
+		check(Lamps.source(gate, 0).sign.begins_with("Nao"), "Lost the schoolhouse reply")
+
+
 func _initialize() -> void:
+	last_street()
 	the_door_home()
 	invitations()
 	last_reader()

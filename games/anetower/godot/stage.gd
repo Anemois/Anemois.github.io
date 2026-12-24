@@ -16,9 +16,11 @@ const Lake := preload("lake.gd")
 const Clockflower := preload("clockflower.gd")
 const Greenhouse := preload("greenhouse.gd")
 const Lamps := preload("lamps.gd")
+const Street := preload("street.gd")
 const Village := preload("village.gd")
 const Forms := preload("forms.gd")
 const Dojo := preload("dojo.gd")
+const Rounds := preload("rounds.gd")
 const Ink := preload("ink.gd")
 const Folio := preload("folio.gd")
 const Bindery := preload("bindery.gd")
@@ -123,7 +125,7 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	var guarding: bool = calling and Duet.PARTNERS[r.partner].effects.has("block")
 	var assisting := motion == "assist"
 	var suit := Familiar.suit_for(r)
-	var signaling := motion in ["shelter", "relight", "borrow"]
+	var signaling := motion in ["shelter", "relight", "borrow", "tend"]
 	var defending := guarding or signaling or motion == "ward" or (assisting and suit == "Ward")
 	var active := not motion.is_empty()
 	var hero_color := Color(Book.HEROES[r.hero].color)
@@ -177,6 +179,9 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 		var opacity := 1.0 - hit if intercept else 1.0
 		p.draw_arc(Vector2(hx, 313), 137, -1.25, 1.17, 46, Color(p.AQUA, opacity), 4, true)
 	if not active or motion == "borrow":
+		return
+	if motion == "tend":
+		Street.fly(p, r, Vector2(hx + 76, 299), t, CONTACT)
 		return
 	if signaling:
 		Village.answer(p, Vector2(hx, 302), motion == "shelter", t, CONTACT)
@@ -273,6 +278,8 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int, 
 		Lake.progress(p, f)
 	elif Clockflower.active(r):
 		Greenhouse.bed(p, r)
+	if Rounds.on_duty(r):
+		Street.stop(p, r)
 	exchange(p, r, motion, t, damage, echo)
 	p.box(Rect2(40, 81, 354, 75), p.PANEL, tone)
 	p.text(h.name, 60, 114, 24, tone)

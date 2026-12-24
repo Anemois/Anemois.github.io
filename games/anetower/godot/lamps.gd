@@ -45,7 +45,14 @@ static func remaining(r: Dictionary) -> int:
 
 
 static func source(r: Dictionary, slot: int) -> Dictionary:
-	return SOURCES[slot][r.gifts[slot]]
+	var sender: Dictionary = SOURCES[slot][r.gifts[slot]]
+	if slot == 0 and r.has("spark") and r.gifts[slot] == "Shelter":
+		return sender.merged({
+			"sign": "Nao holds a light to the glass.",
+			"reply": "“I know the way, Miss Homura. I can take the last street.”",
+			"dawn": "Nao takes the last street. Homura watches her first sunrise."
+		}, true)
+	return sender
 
 
 static func last_answer(r: Dictionary) -> Dictionary:

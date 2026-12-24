@@ -17,10 +17,12 @@ const Crossing := preload("crossing.gd")
 const Greenhouse := preload("greenhouse.gd")
 const Clockflower := preload("clockflower.gd")
 const Lamps := preload("lamps.gd")
+const Street := preload("street.gd")
 const Village := preload("village.gd")
 const Lake := preload("lake.gd")
 const Forms := preload("forms.gd")
 const Dojo := preload("dojo.gd")
+const Rounds := preload("rounds.gd")
 const Ink := preload("ink.gd")
 const Folio := preload("folio.gd")
 const Bindery := preload("bindery.gd")
@@ -90,6 +92,9 @@ static func journey(p: Page, r: Dictionary) -> void:
 		p.art.get_art("heroines/" + r.hero + "-battle")
 		if r.has("partner"):
 			p.art.get_art("heroines/" + r.partner + "-battle")
+		if Rounds.opening(r) or Rounds.at_gate(r):
+			Street.meeting(p, r)
+			return
 		if r.floor == Reader.FLOOR:
 			Glass.meeting(p, r)
 			return
@@ -230,7 +235,10 @@ static func journey(p: Page, r: Dictionary) -> void:
 					p.center("Under the table, Index steals the first fish.", 869, 536, 17, p.GOLD)
 			elif not lost:
 				Bindery.invitation(p, r)
-				p.center("HP restored. Where will you send this hour of light?", 869, 406, 21, p.AQUA)
+				var question := "HP restored. Where will you send this hour of light?"
+				if Rounds.at_gate(r):
+					question = "Nao looks up from the bakery. Who gets the first hour of light?"
+				p.center(question, 869, 406, 20, p.AQUA)
 				p.button(Rect2(542, 428, 654, 56), "Return it to the village    /    Start fights with %d block" % Book.SHELTER_BLOCK, "pick:0", p.AQUA)
 				p.center("Vault lantern    /    " + Lamps.effect("Shelter", r.hero), 869, 510, 18, p.AQUA)
 				p.button(Rect2(542, 536, 654, 56), "Keep the flame    /    First Strike each fight deals +%d" % Book.FLAME_DAMAGE, "pick:1")
@@ -278,6 +286,8 @@ static func rescue(p: Page, r: Dictionary) -> void:
 	p.center("Index brings this card to your next opening hand.", 810, 586, 19, p.DIM)
 	if r.has("style"):
 		p.center(Forms.lesson(r.style), 810, 628, 20, p.GOLD)
+	if Rounds.lit_here(r):
+		p.center(Rounds.STOPS[Rounds.count(r) - 1].reply, 810, 628, 18, p.GOLD)
 	p.button(Rect2(66, 571, 260, 55), "Let Index go", "leave", p.DIM)
 
 
@@ -287,6 +297,13 @@ static func draft(p: Page, r: Dictionary) -> void:
 	if r.has("style"):
 		p.box(Rect2(329, 75, 622, 42), p.PANEL, p.GOLD)
 		p.center(Forms.lesson(r.style), 640, 103, 20, p.GOLD)
+	if Rounds.lit_here(r):
+		var stop: Dictionary = Rounds.STOPS[Rounds.count(r) - 1]
+		if r.floor == Ink.FLOOR:
+			p.center(stop.reply, 640, 107, 20, p.GOLD)
+		else:
+			p.center("%s lit    /    %d of %d" % [stop.name, Rounds.count(r), Rounds.STOPS.size()], 640, 525, 20, p.AQUA)
+			p.center(stop.reply, 640, 562, 21, p.GOLD)
 	if r.floor == Reader.FLOOR and r.has("last_page"):
 		title = Reader.PAGES[r.last_page].reward
 	if r.floor == Ink.FLOOR and r.has("pages_saved"):

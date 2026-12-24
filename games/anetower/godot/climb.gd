@@ -10,6 +10,7 @@ const Familiar := preload("familiar.gd")
 const Crossing := preload("crossing.gd")
 const Clockflower := preload("clockflower.gd")
 const Forms := preload("forms.gd")
+const Rounds := preload("rounds.gd")
 const Ink := preload("ink.gd")
 const Birthday := preload("birthday.gd")
 const DOOR := 5
@@ -45,7 +46,10 @@ static func route(r: Dictionary) -> void:
 		4, 8: r.options = ["camp", "elite"]
 		5: r.options = ["oath"]
 		9: r.options = ["camp"]
-		0: r.options = ["warden"]
+		0:
+			r.options = ["warden"]
+			if Rounds.at_gate(r) and Rounds.complete(r):
+				r.options.append("kindle")
 		_: r.options = ["duel", "elite"]
 
 
@@ -81,6 +85,11 @@ static func train(r: Dictionary, index: int) -> void:
 static func enter(r: Dictionary, room: String) -> void:
 	if r.screen != "route" or room not in r.options:
 		return
+	if Rounds.opening(r):
+		r.street = []
+	if Rounds.at_gate(r) and Rounds.complete(r):
+		r.spark = "nova" if room == "kindle" else "peace"
+		room = "warden"
 	if room in ["duel", "elite", "warden"]:
 		var foes: Array = Book.FAMILIES[r.wing]
 		var foe: String = Book.WARDENS[r.wing]

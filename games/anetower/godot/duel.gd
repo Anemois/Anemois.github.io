@@ -11,6 +11,7 @@ const Crossing := preload("crossing.gd")
 const Clockflower := preload("clockflower.gd")
 const Forms := preload("forms.gd")
 const Pocket := preload("pocket.gd")
+const Rounds := preload("rounds.gd")
 const Ink := preload("ink.gd")
 const NEED := {"veria": 5, "akane": 3, "shiro": 12, "homura": 6}
 const METER := {"veria": "poison", "akane": "combo", "shiro": "block", "homura": "heat"}
@@ -36,11 +37,15 @@ static func start(r: Dictionary, foe: String, elite: bool) -> void:
 		var lights := initial_offerings(r, foe)
 		if lights:
 			r.fight.offerings = lights
+		if foe == "kitsune" and r.get("spark") == "nova":
+			r.fight.heat = Rounds.COST
 		if foe == "kitsune" and r.get("crossing") == Crossing.FERRY:
 			r.fight.matched = r.fight.seal.size()
 
 
 static func initial_offerings(r: Dictionary, foe: String) -> int:
+	if foe == "kitsune" and r.get("spark") == "peace":
+		return 1
 	if foe == "archivist" and Birthday.kept(r):
 		return 1
 	return Crossing.lanterns(r, foe)
