@@ -43,8 +43,10 @@ const SPARK_EVERY := 2.0
 ## Light earned since the last tide at which the moon is full and the tide can go out. Every tide asks for more
 ## than the one before, or the late ones would shrink to minutes.
 const TIDE_NEED := 4.5e11
-const TIDE_GROWTH := 60.0
+const TIDE_GROWTH := 70.0
 const TIDE_BEND := 0.70
+## The second one asks for this many times more: the first buds help it more than any later ones help theirs.
+const TIDE_SECOND := 3.7
 ## A tide leaves this many pearls, more when it went on past the full moon: (light / need) ^ power.
 const PEARLS := 3.0
 const PEARL_POWER := 0.25
@@ -58,20 +60,35 @@ const MOONPULL := 3.0
 ## how far the ring runs, in reaches of the lantern, and how fast
 const UNDERTOW := 1.9
 const UNDERTOW_SPEED := 560.0
-const SHINE_GAIN := 2.0
-const SHINE_EACH := 3.0
-const SHINE_MOST := 60.0
+## and what the motes do for the Frills: their price falls towards this part of it, half of the way after so many motes
+const FED_KIND := 1
+const FED_GAIN := 9.0
+const FED_HALF := 500.0
+## what is left of the light of the Glims, who go hungry for it.
+const HUNGRY_KIND := 0
+const HUNGRY := 0.05
+const SHINE_GAIN := 1.8
+const SHINE_EACH := 7.0
+const SHINE_MOST := 170.0
 const BUOY_EVERY := 15.0
 const BUOY_MOST := 40
 const BUOY_WORTH := 4.0
+## of the kind there is most of, one more hatches with each for every so many there are. The Glims have the largest litters.
+const LITTER: Array[int] = [45, 90, 90, 90, 90, 90]
 ## the seconds until the next creature splits: every split of this tide makes the next one a little later
 const BUD_FIRST := 25.0
 const BUD_EVERY := 150.0
 const BUD_SLOWER := 0.05
+## Open floor: the Jellies that wait in the Kelp besides the first, what the current has carried up when the tide begins, and
+## how many more with every Jelly that hatches. And how much more light the Jellies give
+const OPEN_JELLIES := 2
+const JELLY_GAIN := 8.0
+const CARRIED_FIRST: Array[int] = [80, 50, 0, 0, 0, 0]
+const CARRIED_EACH: Array[float] = [1.0, 0.9, 0.0, 0.0, 0.0, 0.0]
 const SEASON_FIRST := 45.0
-const SEASON_WAIT := 180.0
+const SEASON_WAIT := 165.0
 const SEASON_LONG := 60.0
-const SEASON_GAIN := 8.0
+const SEASON_GAIN := 3.0
 const SEASON_PRICE := 0.5
 ## The Guest: seconds until it comes, how long it takes to pass, its lamps, and the seconds of light in each
 const GUEST_FIRST := 50.0
@@ -81,7 +98,7 @@ const GUEST_LAMPS := 12
 const GUEST_WORTH := 60.0
 const SHELL_GAIN := 2.0
 ## a loose shoal hunts at three depths instead of one
-const LOOSE_SHOAL := 3.0
+const LOOSE_SHOAL := 4.0
 
 ## A species can molt at these levels, and every 25 after them, and grows no further before it has. A molt multiplies what the
 ## species gives: the first two by "molt", all later ones by "grand".

@@ -4,7 +4,8 @@ class_name Demo
 ## and away: 9.4 hours later, or as long as you like, under whom you like: demo=away&gone=60&lead=1 is an hour later
 ## under the Frills, seen from their place (gone: minutes; lead: 0 to 5 as in Balance.SPECIES, -1: nobody leads, in the
 ## place asked for with &place=0 to 2). The tide: moon (full, ready to go out), low (low tide, pearls to plant), second (a second tide some
-## minutes in), reef (everything planted, late). molt1 to molt6: species 0 to 5 is ready to molt, with 60% of the price in hand
+## minutes in), demo=second&arm=0 to 2 (the same eight minutes in with only that arm's first bud: by hand, the creatures, the water),
+## demo=start&arm=0 to 2 (such a tide has just come in), reef (everything planted, late). molt1 to molt6: species 0 to 5 is ready to molt, with 60% of the price in hand
 ## and the rest coming in within 15 seconds. What wakes in the Pool, some seconds before it does: wake1 (anemones),
 ## wake2 (rain), wake3 (a falling star), wake4 (the moon), wake5 (a stray Jelly). Golden light, three waiting: gold1 (Pool), gold2 (Kelp), gold3 (Dark);
 ## golden: the lantern is golden already, three times over.
@@ -100,6 +101,10 @@ static func pool(which: String) -> Pool:
 			made.drops = 1
 			if which == "low":
 				made.go_out()
+		"start":
+			begin(made, clampi(int(number("arm", 0.0)), 0, 2))
+		"second" when number("arm", -1.0) >= 0.0:
+			grow(made, clampi(int(number("arm", 0.0)), 0, 2))
 		"second":
 			reefed(made, 1, 3, ["moonpull", "undertow", "budding"])
 			fill(made, 4.0e5, 5.0e3, [52, 27, 0, 0, 0, 0], [2, 2, 0, 0, 0, 0], [1, 1, 1], [1, 0, 0])
@@ -150,6 +155,35 @@ static func pool(which: String) -> Pool:
 		made.golds = [1, 1, 1]
 		made.goldens = 1
 	return made
+
+
+## A second tide that has just come in, with Moonpull and the first bud of one arm.
+static func begin(made: Pool, arm: int) -> void:
+	reefed(made, 1, 3, ["moonpull", ["undertow", "budding", "openfloor"][arm]])
+	made.low = true
+	made.come_in()
+	made.place = int(arm == 2)
+
+
+## The same tide eight minutes later, as the simulated player of test/reefs.gd who only plays golden light has it.
+static func grow(made: Pool, arm: int) -> void:
+	const LEVELS: Array[Array] = [[44, 74, 9, 0, 0, 0], [93, 38, 0, 0, 0, 0], [0, 0, 34, 1, 0, 0]]
+	const MOLTS: Array[Array] = [[2, 3, 0, 0, 0, 0], [4, 2, 0, 0, 0, 0], [0, 4, 2, 0, 0, 0]]
+	const FREE: Array[Array] = [[3, 3, 0, 0, 0, 0], [112, 0, 0, 0, 0, 0], [3, 0, 2, 0, 0, 0]]
+	begin(made, arm)
+	var levels: Array[int] = []
+	var molts: Array[int] = []
+	var hand: Array[int] = []
+	var wonders: Array[int] = []
+	levels.assign(LEVELS[arm])
+	molts.assign(MOLTS[arm])
+	hand.assign([[2, 2, 2], [1, 1, 2], [3, 2, 3]][arm])
+	wonders.assign([0, 2 if arm == 2 else 0, 0])
+	fill(made, [2.9e7, 5.0e6, 1.16e9][arm], [4.3e6, 2.0e6, 3.8e8][arm], levels, molts, hand, wonders)
+	made.free.assign(FREE[arm])
+	made.tide_time = 480.0
+	made.reeled = 323.0 if arm == 0 else 0.0
+	made.visited = [1, int(arm != 1), 0]
 
 
 ## One species is due for its next molt. The pearls are only there to make its light come in fast.

@@ -3,11 +3,12 @@ class_name Save
 
 ## 2 added the wonders and the places, 3 the tide and its reef. Older saves simply lack them: light and
 ## creatures decide what is open and how full the moon is. 4: golden light in parts, and the golden catch.
-## 5: what was laid while nobody was there, and its young. 6: the Pool wakes.
-const VERSION := 6
+## 5: what was laid while nobody was there, and its young. 6: the Pool wakes. 7: the first bud of each arm changes what one
+## buys. A tide that began before that goes on without a current: only "rising" says that there is one.
+const VERSION := 7
 const FILE := "user://anefk.json"
-const NUMBERS: Array[String] = ["light", "tide", "ever", "drop_in", "played", "tide_time", "shine", "buoy", "bud_in", "season_in", "guest_in", "gold", "gold_rest", "stir_in", "quiet"]
-const COUNTS: Array[String] = ["drops", "catches", "best_chain", "moondrops", "place", "tides", "pearls", "splits", "seasons", "charges", "goldens", "nudged"]
+const NUMBERS: Array[String] = ["light", "tide", "ever", "drop_in", "played", "tide_time", "shine", "buoy", "bud_in", "season_in", "guest_in", "gold", "gold_rest", "stir_in", "quiet", "reeled"]
+const COUNTS: Array[String] = ["drops", "catches", "best_chain", "moondrops", "place", "tides", "pearls", "splits", "seasons", "charges", "goldens", "nudged", "rising"]
 const LISTS: Array[String] = ["levels", "free", "molts", "hand", "wonders", "visited", "shells", "golds", "broods", "woke", "tended", "led"]
 
 
@@ -94,6 +95,7 @@ static func tide(pool: Pool, data: Dictionary) -> void:
 				pool.planted.append(node.id)
 	if is_number(data.get("season")) and pool.has("swarm"):
 		pool.season = int(clampf(data.season, -1.0, pool.levels.size() - 1))
+	pool.rising = mini(pool.rising, 1) if pool.has("openfloor") and not pool.low else 0
 	pool.shine = minf(pool.shine, Balance.SHINE_MOST)
 	pool.buoy = minf(pool.buoy, Balance.BUOY_MOST)
 	pool.season_in = minf(pool.season_in, Balance.SEASON_WAIT)

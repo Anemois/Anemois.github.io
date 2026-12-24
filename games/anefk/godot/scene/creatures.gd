@@ -136,8 +136,9 @@ func move_to(place: int, pool: Pool, coming: Array[int]) -> void:
 func match_to(pool: Pool, at := Vector2.INF, coming: Array[int] = []) -> void:
 	for kind in Pool.kinds_in(where):
 		molts[kind] = pool.worn(kind)
-		scales[kind] = Looks.scale(kind, pool.count(kind), molts[kind])
-		for n in Looks.shown(kind, pool.count(kind) - coming.count(kind)) - number(kind):
+		var swarm := pool.has("budding") and pool.swarming() == kind
+		scales[kind] = Looks.scale(kind, pool.count(kind), molts[kind], swarm)
+		for n in Looks.shown(kind, pool.count(kind) - coming.count(kind), swarm) - number(kind):
 			hatch(kind, at)
 	young.match_to(pool, coming, at)
 

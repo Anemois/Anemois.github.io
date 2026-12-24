@@ -31,6 +31,10 @@ var careful := false
 var buys := Buys.INCOME
 ## who should lead each place, for Buys.PLAN. The other species may have a little less than a third.
 var plan: Array[int] = []
+## somebody else's shopping list, one species for every press: buys the first one on it that is known here and waits until there is
+## light for it, whatever the tiles say. And this one's own list so far.
+var list: Array[int] = []
+var pressed: Array[int] = []
 ## looks ahead to the next molt: takes all levels up to it and the molt for one purchase
 var far := false
 ## shifts the hours at which the visitor comes
@@ -342,6 +346,7 @@ func take(chain: int, ripe := 1.0) -> void:
 	pool.earn(got)
 	gain(got)
 	pool.glow_on(chain)
+	pool.feed(chain * ripe)
 
 
 func shop() -> void:
@@ -349,6 +354,9 @@ func shop() -> void:
 		grab()
 		return
 	if treat():
+		return
+	if list:
+		copy_list()
 		return
 	for tries in 40:
 		var best := advised() if buys == Buys.TIP else -1
@@ -375,9 +383,19 @@ func shop() -> void:
 			break
 
 
+func copy_list() -> void:
+	for tries in 40:
+		var at := 0
+		while at < list.size() and not pool.known(list[at]):
+			at += 1
+		if at == list.size() or not take_one(list[at]):
+			return
+		list.remove_at(at)
+
+
 ## The same for everything up to the next molt, that one included.
 func molt_payback(kind: int) -> float:
-	var room := Balance.molt_level(pool.molts[kind]) - pool.levels[kind]
+	var room := Balance.molt_level(pool.molts[kind]) - pool.grown(kind)
 	var price := pool.price(kind, room) + pool.price(kind) * pow(Balance.SPECIES[kind].growth, room) * Balance.molt_cost(kind, pool.molts[kind])
 	var water := pool.water(Pool.place_of(kind))
 	return price / (pool.each(kind) * water * ((pool.count(kind) + room) * pool.molt_gain(kind) - pool.count(kind)))
@@ -387,6 +405,7 @@ func take_one(kind: int) -> bool:
 	var deal := pool.buy(kind, 1)
 	if deal.is_empty():
 		return false
+	pressed.append(kind)
 	var kindly: String = Balance.SPECIES[kind].name
 	if deal.molt:
 		reach_milestone("%s molts (%d)" % [kindly, pool.levels[kind]])

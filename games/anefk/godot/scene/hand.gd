@@ -265,6 +265,7 @@ func pop_all(some: Array[Pop], times := 1.0, golden := false) -> int:
 			pop.again = false
 	var worth := pool.catch_worth(weight, pool.place) * times / weight
 	pool.glow_on(weight / pool.typical(pool.place))
+	pool.feed(weight / pool.typical(pool.place) * times)
 	# well above the flash, which would wash the words out
 	var above := Vector2(at.x, maxf(at.y - 78.0, 110.0))
 	if waits:

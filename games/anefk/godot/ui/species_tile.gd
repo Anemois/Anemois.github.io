@@ -82,8 +82,9 @@ func _draw() -> void:
 	if led == kind:
 		crown(Vector2(right - 6.0, 79))
 	Style.text(self, font, Vector2(11, 85), name, 18, Looks.ACCENTS[kind] if deal.molt else hue.lerp(Color.WHITE, 0.35), HORIZONTAL_ALIGNMENT_LEFT, false)
-	if deal.n > 1:
-		Style.text(self, Style.plain(), Vector2(right - (18.0 if led == kind else 0.0), 85), "x%d" % deal.n, 17, Style.DIM, HORIZONTAL_ALIGNMENT_RIGHT, false)
+	var many: int = deal.n + deal.get("more", 0)
+	if many > 1:
+		Style.text(self, Style.plain(), Vector2(right - (18.0 if led == kind else 0.0), 85), "x%d" % many, 17, Style.DIM, HORIZONTAL_ALIGNMENT_RIGHT, false)
 	draw_circle(Vector2(17, 101), 4.5, Style.IVORY if ready else Style.FAINT)
 	Style.text(self, font, Vector2(27, 107), Format.number(deal.price), 18, Style.IVORY if ready else Style.FAINT, HORIZONTAL_ALIGNMENT_LEFT, false)
 
@@ -133,15 +134,31 @@ func tip() -> Dictionary:
 			roundi(100.0 * pool.now_of(kind) / maxf(pool.rate(), 1e-9))])
 	if pool.season == kind:
 		lines.append("Its season: %d times the light, and half the price." % int(Balance.SEASON_GAIN))
+	var bud := arm()
+	if bud:
+		lines.append(bud)
 	if deal.molt:
 		lines.append("A molt: they slip out of their old skins, and every %s gives %s times as much." % [kindly.name, Format.number(deal.times)])
 		lines.append(advice())
 	else:
-		lines.append("%s: +%s a second for %s light." % ["Hatch one" if deal.n == 1 else "Hatch %d" % deal.n, Format.number(deal.gain), Format.number(deal.price)])
-		lines.append("Can molt at level %d (now %d): all of them x%s." % [Balance.molt_level(pool.molts[kind]), pool.levels[kind], Format.number(pool.molt_gain(kind))])
+		lines.append("%s: +%s a second for %s light." % ["Hatch one" if deal.n + deal.more == 1 else "Hatch %d" % (deal.n + deal.more), Format.number(deal.gain), Format.number(deal.price)])
+		lines.append("Can molt at level %d (now %d): all of them x%s." % [Balance.molt_level(pool.molts[kind]), pool.grown(kind), Format.number(pool.molt_gain(kind))])
 	if pool.known(Pool.kinds_in(Pool.place_of(kind))[1]):
 		lines.append(Lead.ABOUT[kind] if pool.molts[kind] else "After the first molt they can lead this water.")
 	return {"title": kindly.name, "lines": lines}
+
+
+## What the first buds of the reef do to this species, or "".
+func arm() -> String:
+	if pool.rising and kind == 2:
+		return "The current: they give %d times the light, and each one brings more Glims and Frills up into the Pool." % int(Balance.JELLY_GAIN)
+	if pool.has("budding") and pool.swarming() == kind:
+		return "There are most of these, so they come in litters: one more with each for every %d." % Balance.LITTER[kind]
+	if kind == Balance.FED_KIND and pool.has("undertow"):
+		return "Fed by your catches: %s times cheaper by now. Every mote helps." % Format.number(pool.feast())
+	if kind == Balance.HUNGRY_KIND and pool.has("undertow"):
+		return "Hungry: the Frills eat what you catch. These give little."
+	return "%d came up with the current. Every Jelly brings more." % pool.carried(kind) if pool.carried(kind) else ""
 
 
 ## Is it wise to molt now? One plain sentence, from the numbers of this moment.

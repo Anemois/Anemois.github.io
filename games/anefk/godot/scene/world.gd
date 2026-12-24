@@ -405,7 +405,7 @@ func carry() -> void:
 			one.speed = Vector2(-260.0, 0.0)
 			one.heading = PI
 			# far enough in: it swims on by itself
-			if one.at.x < place.area.position.x + place.area.size.x * (0.30 + 0.17 * i):
+			if one.at.x < place.area.position.x + place.area.size.x * (0.30 + 0.17 * (i % 5)):
 				riding[i] = -1.0
 		return
 	for one in creatures.all:
@@ -486,7 +486,7 @@ func split(kind: int) -> void:
 	water.ripple(at, 0.6)
 	fx.ring(at, 90.0, Looks.HUES[kind], 0.9)
 	fx.burst(at, 18, Looks.HUES[kind], 170.0, 12.0)
-	fx.note(at + Vector2(0.0, -44.0), "+1 " + Balance.SPECIES[kind].name, Looks.HUES[kind].lerp(Color.WHITE, 0.35), 24, 2.0)
+	fx.note(at + Vector2(0.0, -44.0), "+%d %s" % [pool.split_of, Balance.SPECIES[kind].name if pool.split_of == 1 else Beam.names(kind)], Looks.HUES[kind].lerp(Color.WHITE, 0.35), 24, 2.0)
 	sounds.pop(-5)
 	sounds.pop(2)
 

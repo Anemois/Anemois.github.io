@@ -7,6 +7,7 @@ const Leads := preload("res://test/leads.gd")
 const Catches := preload("res://test/catches.gd")
 const Away := preload("res://test/away.gd")
 const News := preload("res://test/news.gd")
+const Reefs := preload("res://test/reefs.gd")
 const Waking := preload("res://test/stirs.gd")
 
 ## the longest anybody who is there may stand before a pool where there is light for nothing, in minutes
@@ -17,15 +18,20 @@ var failures := 0
 
 func _init() -> void:
 	# "-- buyers" only compares the buyers, "-- catches" only plays the catches, "-- away" only comes back, "-- news" only
-	# asks what is new in the first twenty minutes, "-- stirs" only plays what wakes in the Pool
+	# asks what is new in the first twenty minutes, "-- stirs" only plays what wakes in the Pool, "-- reefs" only plays
+	# the second tide with each arm of the reef, "-- tides" only goes through several tides
 	var asked := OS.get_cmdline_user_args()
-	if asked.has("buyers") or asked.has("catches") or asked.has("away") or asked.has("news") or asked.has("stirs"):
+	if asked.has("tides") or asked.has("buyers") or asked.has("catches") or asked.has("away") or asked.has("news") or asked.has("stirs") or asked.has("reefs"):
 		if asked.has("buyers"):
 			buying()
+		elif asked.has("tides"):
+			tides()
 		elif asked.has("away"):
 			Away.run(expect)
 		elif asked.has("news"):
 			News.run(expect)
+		elif asked.has("reefs"):
+			Reefs.run(expect)
 		elif asked.has("stirs"):
 			Waking.run(expect)
 		else:
@@ -53,6 +59,7 @@ func _init() -> void:
 	catching()
 	buying()
 	tides()
+	Reefs.run(expect)
 	Away.run(expect)
 	if failures:
 		push_error("%d test(s) failed" % failures)
@@ -414,11 +421,13 @@ func reef() -> void:
 	pool.levels[0] = 10
 	var rate := pool.rate()
 	pool.glow_on(5)
-	expect(near(pool.shine, 15.0) and near(pool.rate(), rate * Balance.SHINE_GAIN), "a catch of five shines for 15 seconds")
+	expect(near(pool.shine, 5 * Balance.SHINE_EACH) and near(pool.rate(), rate * Balance.SHINE_GAIN), "a catch of five shines for a while")
 	pool.planted = ["moonpull", "budding", "swarm", "shells"]
 	pool.pearls = 7
-	pool.shells[0] = 3
 	pool.shine = 0.0
+	# without the lantern's arm the Glims no longer go hungry
+	rate = pool.rate()
+	pool.shells[0] = 3
 	expect(near(pool.rate(), rate * Balance.SHELL_GAIN), "old shells pay")
 	var price := pool.price(0)
 	pool.turn_season()
