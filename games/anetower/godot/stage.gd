@@ -2,9 +2,11 @@ extends RefCounted
 ## Whole drawings for anticipation, release and recovery. Timing belongs here,
 ## independent of turn resolution. Numbers change on contact, never on wind-up.
 const Page := preload("canvas.gd")
+const Glass := preload("looking_glass.gd")
 const Birthday := preload("birthday.gd")
 const Aviary := preload("aviary.gd")
 const Book := preload("book.gd")
+const Reader := preload("reader.gd")
 const Duel := preload("duel.gd")
 const Pact := preload("pact.gd")
 const Familiar := preload("familiar.gd")
@@ -24,14 +26,14 @@ const FOE_MOVES := ["enemy", "intercept", "erase", "save"]
 const GROUND := 448.0
 
 
-static func actor(p: Page, path: String, cols: int, frame: int, at: Vector2, size: float, flash: float) -> void:
+static func actor(p: Page, path: String, cols: int, frame: int, at: Vector2, size: float, flash: float, tint := Color.WHITE) -> void:
 	var tex := p.art.get_art(path)
 	if not tex:
 		return
 	var cell := tex.get_width() / cols
 	var from := Rect2((frame % cols) * cell, int(frame / cols) * cell, cell, cell)
 	var body := Rect2(at.x - size * .5, at.y - size * .965, size, size)
-	p.draw_texture_rect_region(tex, body, from, Color(1 + flash, 1 + flash, 1 + flash))
+	p.draw_texture_rect_region(tex, body, from, tint * Color(1 + flash, 1 + flash, 1 + flash))
 
 
 static func halo(p: Page, x: float, tint: Color) -> void:
@@ -86,7 +88,19 @@ static func companion(p: Page, r: Dictionary, suit: String, active: bool, t: flo
 		p.center(line, target.x, 285 - hit * 72, 32, p.GOLD)
 
 
-static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: int) -> void:
+static func reflection(p: Page, sheet: String, at: Vector2, enemy: bool, struck: bool, t: float, hit: float) -> void:
+	var frame := 0
+	if enemy:
+		frame = mini(17, int(18 * t))
+	elif struck and hit > 0:
+		frame = 24 + mini(11, int(12 * hit))
+	Glass.mirror(p, at + Vector2(0, -120), 111)
+	p.draw_set_transform(at, 0, Vector2(-1, 1))
+	actor(p, sheet, 6, frame, Vector2.ZERO, 255, sin(PI * sqrt(hit)) if struck else 0.0, Glass.GLASS)
+	p.draw_set_transform(Vector2.ZERO)
+
+
+static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: int, echo: bool) -> void:
 	var f: Dictionary = r.fight
 	var enemy := motion in FOE_MOVES
 	var intercept := motion == "intercept"
@@ -106,7 +120,7 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	if intercept:
 		hx = 263.0
 	var fx := 983.0 + (-103 * thrust + 21 * recoil if enemy else kick * 28)
-	if signaling:
+	if signaling or (f.foe == Reader.FOE and defending):
 		fx = 983.0
 	if giving:
 		hx = 263.0 + 47 * thrust - 12 * recoil
@@ -124,11 +138,17 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 			frame = mini(17, int(18 * t)) if strike else 18 + mini(5, int(6 * t))
 	halo(p, hx, hero_color)
 	halo(p, fx, p.GOLD if giving else p.RED)
-	actor(p, "heroines/" + r.hero + "-battle", 6, frame,
-		Vector2(hx, GROUND + sin(p.clock * 2) * 2), 320, kick * .58 if enemy and not intercept else 0)
-	var folder := "bosses/" if f.boss else "foes/"
-	actor(p, folder + f.foe + "-battle", 4, foe_frame,
-		Vector2(fx - 40, GROUND + 25 + sin(p.clock * 2.8) * 4), 357 if f.boss else 322, kick if not enemy and not signaling else 0)
+	var sheet: String = "heroines/" + r.hero + "-battle"
+	if echo:
+		var glow := sin(PI * t)
+		actor(p, sheet, 6, frame, Vector2(hx - 102 * glow, GROUND - 20 * glow), 320, .35, Color(Glass.SILVER, .85 * glow))
+	actor(p, sheet, 6, frame, Vector2(hx, GROUND + sin(p.clock * 2) * 2), 320, kick * .58 if enemy and not intercept else 0)
+	if f.foe == Reader.FOE:
+		reflection(p, sheet, Vector2(fx + 26, GROUND), enemy, not enemy and not defending and damage > 0, t, hit)
+	else:
+		var folder := "bosses/" if f.boss else "foes/"
+		actor(p, folder + f.foe + "-battle", 4, foe_frame,
+			Vector2(fx - 40, GROUND + 25 + sin(p.clock * 2.8) * 4), 357 if f.boss else 322, kick if not enemy and not signaling else 0)
 	if suit:
 		companion(p, r, suit, assisting, t)
 	if Duel.sheltered(f) or intercept:
@@ -209,7 +229,7 @@ static func peace(p: Page, r: Dictionary) -> void:
 	p.center("Once per turn    /    Light all to win", 640, 449, 17, p.DIM)
 
 
-static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) -> void:
+static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int, echo: bool) -> void:
 	var f: Dictionary = r.fight
 	var h: Dictionary = Book.HEROES[r.hero]
 	var tone := Color(h.color)
@@ -219,11 +239,13 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 		Folio.defend(p, r)
 	elif f.boss:
 		peace(p, r)
+	elif f.foe == Reader.FOE:
+		Glass.response(p, f)
 	elif f.foe in Crossing.ROADS:
 		Lake.progress(p, f)
 	elif Clockflower.active(r):
 		Greenhouse.bed(p, r)
-	exchange(p, r, motion, t, damage)
+	exchange(p, r, motion, t, damage, echo)
 	p.box(Rect2(40, 81, 354, 75), p.PANEL, tone)
 	p.text(h.name, 60, 114, 24, tone)
 	p.center("%d / %d HP" % [r.hp, r.max_hp], 287, 113, 21)
@@ -290,6 +312,8 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 		var c := Duel.card_stats(r, f.hand[i])
 		p.card(rect, c, "card:%d" % i if c.cost <= f.energy else "", str(i + 1))
 		var tags: PackedStringArray = []
+		if c.echo:
+			tags.append("Echo")
 		if Forms.lands(r, c):
 			tags.append("%d combo" % Forms.COMBO if pages else "%s  /  %d combo" % [r.style, Forms.COMBO])
 		if Ink.feeds(f, c.suit):

@@ -2,6 +2,7 @@ extends "canvas.gd"
 ## The controller routes input, snapshots a committed action for playback,
 ## and checkpoints the result. Scenes never change campaign state.
 const Pocket := preload("pocket.gd")
+const Reader := preload("reader.gd")
 const Ink := preload("ink.gd")
 const Lamps := preload("lamps.gd")
 const Stage := preload("stage.gd")
@@ -58,7 +59,8 @@ func _draw() -> void:
 			var view := before if motion and progress < Stage.CONTACT else run
 			if run.fight.is_empty() or motion in ["erase", "save"]:
 				view = before
-			Stage.draw(self, view, motion, progress, damage)
+			var echo: bool = motion in ["strike", "ward", "assist"] and run.fight.get("echoed", false) and not before.fight.get("echoed", false)
+			Stage.draw(self, view, motion, progress, damage, echo)
 		else:
 			Library.journey(self, run)
 		if run.screen not in ["won", "lost"]:
@@ -194,6 +196,8 @@ func fight(action: String, index: int) -> void:
 			if action == "end" and run.fight.foe == Ink.FOE:
 				motion = "erase" if Duel.through(run.fight) else "save"
 			Duel.end_turn(run, action == "cover")
+			if run.fight.foe == Reader.FOE and run.fight.hp <= 0:
+				motion = "strike"
 		"plant":
 			panel = ""
 			if Clockflower.plant(run, index):

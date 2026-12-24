@@ -1,6 +1,7 @@
 extends RefCounted
 ## Only the campaign advances floors and grants rewards. Screens submit choices.
 const Book := preload("book.gd")
+const Reader := preload("reader.gd")
 const Luck := preload("luck.gd")
 const Duel := preload("duel.gd")
 const Pact := preload("pact.gd")
@@ -80,6 +81,8 @@ static func enter(r: Dictionary, room: String) -> void:
 			foe = Crossing.FERRY if room == "elite" else Crossing.ICE
 		elif r.floor == Ink.FLOOR and room == "duel":
 			foe = Ink.FOE
+		elif r.floor == Reader.FLOOR:
+			foe = Reader.FOE
 		elif room == "elite" and Familiar.waiting(r):
 			foe = Familiar.CAPTOR
 		elif room != "warden":
@@ -118,6 +121,8 @@ static func resolve(r: Dictionary) -> void:
 		r.screen = "reward"
 		r.fight = {}
 	elif f.hp <= 0 or Pact.complete(f) or Crossing.complete(f):
+		if f.foe == Reader.FOE:
+			r.last_page = Reader.page(f.elite)
 		if f.foe in Crossing.ROADS:
 			r.crossing = f.foe if Crossing.complete(f) else "alone"
 		r.gold += 32 if f.elite else 16

@@ -9,6 +9,7 @@ const Flower := preload("../clockflower.gd")
 const Pocket := preload("../pocket.gd")
 const Ink := preload("../ink.gd")
 const Birthday := preload("../birthday.gd")
+const Reader := preload("../reader.gd")
 const Lamps := preload("../lamps.gd")
 var failed := false
 
@@ -401,7 +402,52 @@ func birthday() -> void:
 		check(run.screen == "chapter" and run.friends == ["archivist"], "Birthday blocked peace")
 
 
+func last_reader() -> void:
+	for elite in [false, true]:
+		var r := Climb.begin("veria", 2, 7919)
+		r.floor = Reader.FLOOR
+		Climb.route(r)
+		Climb.enter(r, "elite" if elite else "duel")
+		var f: Dictionary = r.fight
+		check(f.foe == Reader.FOE and f.seal.size() == (3 if elite else 2), "Reader route or seal")
+		f.hand = ["thorn", "rose", "sting"]
+		Duel.play(r, 0)
+		check(Duel.incoming(f) == f.attack + Reader.CUT, "Missing reflected strike")
+		Duel.play(r, 1)
+		var hp := Reader.after_turn(f)
+		check(hp == f.max_hp - f.poison and Reader.swing(f) == -Reader.MEND, "Last ward heals before poison")
+		var hit := Duel.through(f)
+		r = bytes_to_var(var_to_bytes(r))
+		Duel.end_turn(r)
+		check(r.hp == r.max_hp - hit and r.fight.hp == hp and Reader.swing(r.fight) == 0, "Reader exchange changed on reload")
+		r.fight.hp = 10
+		r.fight.hand = ["sting"]
+		Duel.play(r, 0)
+		hp = r.hp
+		check(Duel.incoming(r.fight) == 0, "Lethal reflection still threatens damage")
+		Duel.end_turn(r)
+		Climb.resolve(r)
+		check(r.hp == hp and r.screen == "reward" and r.options[0].ends_with("+") == elite, "Reader draft")
+		r = bytes_to_var(var_to_bytes(r))
+		r.floor = Climb.LAST
+		r.charms = ["Blade", "Mantle"]
+		Climb.route(r)
+		Climb.enter(r, "warden")
+		var card := "thorn+" if elite else "rose+"
+		r.pockets = [card]
+		check(not Duel.card_stats(r, "rose" if elite else "thorn").echo, "Echo on wrong suit")
+		Duel.play(r, 0, true)
+		f = r.fight
+		check((f.max_hp - f.hp if elite else f.block) == 20, "Copy base value once, then add charm")
+		check(f.poison == (1 if elite else 2), "Echo duplicated poison")
+		r = bytes_to_var(var_to_bytes(r))
+		check(not Duel.card_stats(r, card).echo, "Echo repeated after reload")
+		Duel.end_turn(r)
+		check(Duel.card_stats(r, card).echo, "Echo missing next turn")
+
+
 func _initialize() -> void:
+	last_reader()
 	birthday()
 	hidden_pocket()
 	rescue_pages()

@@ -2,6 +2,7 @@ extends RefCounted
 ## A duel owns only the current encounter. All state, including pile order, is
 ## stored on the run. No clocks, input, rendering or save calls in the rules.
 const Book := preload("book.gd")
+const Reader := preload("reader.gd")
 const Birthday := preload("birthday.gd")
 const Luck := preload("luck.gd")
 const Familiar := preload("familiar.gd")
@@ -49,6 +50,8 @@ static func deal(r: Dictionary) -> void:
 	f.turn += 1
 	f.erase("signal")
 	f.erase("form_hit")
+	f.erase("last_suit")
+	f.erase("echoed")
 	f.energy = 4 if f.turn == 1 and "Flint" in r.charms else 3
 	f.combo = 0
 	f.block = Book.SHELTER_BLOCK * r.gifts.count("Shelter") if f.turn == 1 else 0
@@ -95,6 +98,10 @@ static func incoming(f: Dictionary) -> int:
 	if sheltered(f):
 		return 0
 	var power: int = Ink.pressure(f) if f.foe == Ink.FOE else f.attack
+	if f.foe == Reader.FOE:
+		if Reader.after_turn(f) <= 0:
+			return 0
+		power += Reader.swing(f)
 	return maxi(0, power - (6 if sealed(f) else 0))
 
 
@@ -104,6 +111,13 @@ static func through(f: Dictionary) -> int:
 
 static func card_stats(r: Dictionary, id: String) -> Dictionary:
 	var c := Book.card(id)
+	# Copy the printed value before Flame, charms or Index add their bonuses.
+	c.echo = Reader.echoes(r, c.suit)
+	if c.echo:
+		if c.suit == "Ward":
+			c.block *= 2
+		else:
+			c.damage *= 2
 	if c.suit == "Strike":
 		c.damage += 2 if "Blade" in r.charms else 0
 		c.damage += r.fight.get("flame", 0)
@@ -149,6 +163,7 @@ static func harvest(r: Dictionary) -> bool:
 
 static func resolve_card(r: Dictionary, c: Dictionary) -> void:
 	var f: Dictionary = r.fight
+	Reader.play(f, c)
 	Forms.apply(r, c)
 	f.energy -= c.cost
 	if not c.trick.is_empty():
@@ -227,12 +242,13 @@ static func end_turn(r: Dictionary, cover := false) -> void:
 		if not f.finished:
 			next_hand(r)
 		return
-	f.hp -= f.poison
+	var wound := through(f)
+	f.hp = Reader.after_turn(f) if f.foe == Reader.FOE else f.hp - f.poison
 	f.poison = maxi(0, f.poison - 1)
 	if f.hp <= 0:
 		return
 	var before_hit: int = r.hp
-	r.hp -= through(f)
+	r.hp -= wound
 	if cursed(f):
 		if f.move == "hex":
 			f.curse = 5

@@ -114,6 +114,7 @@ const FAMILIES := [
 ]
 # Each encounter has a signature rhythm. A curse only lands on an unbroken seal.
 const ENEMIES := {
+	"reader": ["The Last Reader", "jab flurry heavy"],
 	"ink": ["Ink Wraith", "erase"],
 	"puff": ["Ink puff", "jab heavy jab"],
 	"shroom": ["Nightcap", "venom jab heavy"],

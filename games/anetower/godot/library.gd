@@ -1,10 +1,13 @@
 extends RefCounted
 const Page := preload("canvas.gd")
+const Glass := preload("looking_glass.gd")
 const Birthday := preload("birthday.gd")
 const Aviary := preload("aviary.gd")
 const Book := preload("book.gd")
+const Reader := preload("reader.gd")
 const Duel := preload("duel.gd")
 const Ledger := preload("ledger.gd")
+const Climb := preload("climb.gd")
 const Pact := preload("pact.gd")
 const Familiar := preload("familiar.gd")
 const Crossing := preload("crossing.gd")
@@ -73,6 +76,9 @@ static func title(p: Page, ledger: Ledger, chosen: int, tier: int) -> void:
 static func journey(p: Page, r: Dictionary) -> void:
 	if r.screen == "route":
 		p.art.get_art("heroines/" + r.hero + "-battle")
+		if r.floor == Reader.FLOOR:
+			Glass.meeting(p, r)
+			return
 		if r.floor == Birthday.FLOOR:
 			Aviary.meet(p, r, ROOMS)
 			return
@@ -129,6 +135,8 @@ static func journey(p: Page, r: Dictionary) -> void:
 				line = Birthday.story(r).nest
 			elif r.has("bird") and r.floor == Birthday.GATE:
 				line = Birthday.story(r).gate
+			elif r.floor == Climb.LAST and r.has("last_page"):
+				line = Reader.PAGES[r.last_page].gate
 			p.center(line, 869, 307, 17, p.DIM)
 			for i in 10:
 				var x := 581 + 64 * i
@@ -153,6 +161,8 @@ static func journey(p: Page, r: Dictionary) -> void:
 				elif r.floor == Birthday.GATE and r.has("bird"):
 					var aid := "Her hour lights the first lantern." if Birthday.kept(r) else "The bird is empty. You can still make peace."
 					p.center(aid, 869, 631, 18, p.GOLD)
+				elif r.floor == Climb.LAST and r.has("last_page"):
+					p.center("Mirror    /    " + Reader.PAGES[r.last_page].gift, 869, 631, 18, Glass.SILVER)
 		"camp":
 			p.center("By the last candle", 869, 295, 40)
 			p.center("A page can be mended. A promise can be sharpened.", 869, 350, 21, p.DIM)
@@ -173,6 +183,9 @@ static func journey(p: Page, r: Dictionary) -> void:
 			if r.has("bird") and r.floor == Birthday.GATE:
 				var story := Birthday.story(r)
 				answer = story.peace if warden in friends else story.duel
+			if won and r.has("last_page"):
+				var page: Dictionary = Reader.PAGES[r.last_page]
+				answer = page.peace if warden in friends else page.duel
 			var title := "Dawn returns" if won else "Chapter reclaimed"
 			if warden in friends:
 				title = "A seat at sunrise" if won else "A new companion"
@@ -253,6 +266,8 @@ static func draft(p: Page, r: Dictionary) -> void:
 	if r.has("style"):
 		p.box(Rect2(329, 75, 622, 42), p.PANEL, p.GOLD)
 		p.center(Forms.lesson(r.style), 640, 103, 20, p.GOLD)
+	if r.floor == Reader.FLOOR and r.has("last_page"):
+		title = Reader.PAGES[r.last_page].reward
 	if r.floor == Ink.FLOOR and r.has("pages_saved"):
 		title = Folio.aftermath(p, r.pages_saved)
 	if r.hero == "homura" and r.floor in r.get("signals", {}).values():
