@@ -90,6 +90,7 @@ func _init(with: Pool, noise: Sounds) -> void:
 	clutch.water = water
 	clutch.creatures = creatures
 	gold.ended.connect(func(at: Vector2, _all: bool) -> void: gold_ended(at))
+	creatures.shed.connect(shed)
 	creatures.ate.connect(func(at: Vector2, kind: int) -> void: fx.burst(at, 3, Looks.HUES[kind], 45.0, 8.0))
 	shoal.brought.connect(func(at: Vector2) -> void: fx.burst(at, 5, Color(0.85, 0.96, 1.0), 80.0, 9.0))
 	drops.landed.connect(func(at: Vector2) -> void:
@@ -165,6 +166,8 @@ func enter(which: int) -> void:
 	motes.scatter()
 	clutch.clear()
 	creatures.move_to(which, pool, arriving)
+	for kind in Pool.kinds_in(which):
+		creatures.tight[kind] = pool.ripe(kind)
 	# golden light is wherever you are
 	drops.go_to(which)
 	next_arrival = 0.6
@@ -254,6 +257,7 @@ func advance(delta: float) -> void:
 	veil.color.a = 0.42 * dark
 	veil.visible = dark > 0.0
 	creatures.after = move_toward(creatures.after, 1.0 if pool.shine > 0.0 else 0.0, delta * 1.6)
+	tighten(delta)
 	creatures.advance(delta, motes)
 	buoy.visible = pool.has("buoy") and not shore.visible
 	if buoy.visible:
@@ -550,20 +554,60 @@ func turn(leader: int) -> void:
 			fx.burst(one.at, 6, hue, 200.0, 13.0)
 
 
+## The skins grow tight while light gathers for a molt. The moment there is enough of it, they are about to burst.
+func tighten(delta: float) -> void:
+	for kind in Pool.kinds_in(where):
+		var goal := pool.ripe(kind)
+		var before := creatures.tight[kind]
+		creatures.tight[kind] = move_toward(before, goal, delta * maxf(0.25, absf(goal - before) * 2.0))
+		if creatures.tight[kind] >= 1.0 and before < 1.0 and before > 0.0:
+			sounds.ripen()
+			for one in creatures.all:
+				if one.kind == kind:
+					fx.ring(one.at, 26.0 + Looks.RADIUS[kind] * 1.1, Looks.ACCENTS[kind], 0.9)
+
+
+## A species molts: light runs through the water, and one after another slips out of its old skin.
+func molt(kind: int, gain: float) -> void:
+	var hue := Looks.ACCENTS[kind]
+	var middle := place.area.get_center()
+	var long := creatures.molt(kind)
+	creatures.match_to(pool, Vector2.INF, arriving)
+	sounds.molt(long)
+	fx.sweep(hue)
+	water.ripple(middle, 0.9)
+	var note := fx.note(middle + Vector2(0.0, -110.0), "The %s molt" % Beam.names(kind) if pool.count(kind) != 1 else "The %s molts" % Balance.SPECIES[kind].name, hue.lerp(Color.WHITE, 0.45), 40, long + 3.0)
+	note.small = "each gives x%s from now on" % Format.number(gain)
+	shoal_wait = maxf(shoal_wait, long + 3.0)
+
+
+## The nth of them is out of its skin. The last one sends a wave through all of the water.
+func shed(at: Vector2, kind: int, n: int, of: int) -> void:
+	var hue := Looks.ACCENTS[kind]
+	var wide := Looks.RADIUS[kind] * creatures.scales[kind]
+	sounds.shed(n, of)
+	water.ripple(at, 0.55)
+	fx.ring(at, 60.0 + wide * 1.7, hue, 1.0)
+	@warning_ignore("integer_division")
+	fx.burst(at, clampi(110 / of, 8, 22), hue, 120.0 + wide * 2.4, 9.0 + wide * 0.12)
+	if n < of:
+		return
+	var middle := place.area.get_center()
+	sounds.triumph()
+	water.ripple(middle, 1.8)
+	creatures.molt_flash[kind] = 0.9
+	for i in 3:
+		fx.ring(middle, 260.0 + 210.0 * i, hue, 1.0 + 0.45 * i)
+	for one in creatures.all:
+		if one.kind != kind:
+			one.speed += (one.at - middle).normalized() * 60.0
+
+
 ## A buy: new ones hatch near the middle, a molt runs through the whole species.
 func bought(kind: int, deal: Dictionary) -> void:
 	creatures.asleep = false
 	if deal.molt:
-		creatures.match_to(pool, Vector2.INF, arriving)
-		creatures.molt_flash[kind] = 1.6
-		sounds.swell()
-		var shown := 0
-		for one in creatures.all:
-			if one.kind == kind and shown < 6:
-				shown += 1
-				water.ripple(one.at, 0.7)
-				fx.ring(one.at, 110.0, Looks.ACCENTS[kind], 1.1)
-				fx.burst(one.at, 12, Looks.ACCENTS[kind], 190.0, 14.0)
+		molt(kind, deal.times)
 		return
 	var at := creatures.place()
 	hatch_show(kind, at)

@@ -15,13 +15,17 @@ static func run(expect: Callable) -> void:
 
 
 static func weighing(expect: Callable) -> void:
-	# what is spent on creatures is what they cost, however they were bought
+	# what is spent on hatching is what the creatures cost, however they were bought. A molt counts like one more of them.
 	var pool := Pool.new()
 	pool.light = 1e9
 	pool.tide = 100.0
+	var hatching := 0.0
 	for n in 40:
-		pool.buy(0, [1, 10, Pool.MAX][n % 3] if n < 8 else 1)
-	expect.call(near(1e9 - pool.light, Lead.spent(0, pool.levels[0], pool.molts[0])), "the spent light follows from levels and molts")
+		var normal := pool.price(0)
+		var deal := pool.buy(0, [1, 10, Pool.MAX][n % 3] if n < 8 else 1)
+		hatching += normal * Balance.MOLT_WEIGHT if deal.molt else deal.price
+	expect.call(near(hatching, Lead.spent(0, pool.levels[0], pool.molts[0])), "the light spent on hatching follows from levels and molts")
+	keeping(expect)
 	var light := pool.light
 	pool.buy(1, 10)
 	expect.call(near(light - pool.light, Lead.spent(1, 10, 0)), "for every species")
@@ -31,9 +35,9 @@ static func weighing(expect: Callable) -> void:
 	expect.call(fresh.leader(0) == -1 and near(fresh.water(0), 1.0), "nobody leads before the first molt")
 	fresh.molts[0] = 1
 	expect.call(fresh.leader(0) == 0 and fresh.lead(0) == 1.0, "the first molt teaches the verb")
-	# changing one's mind is a matter of the light in hand
+	# changing one's mind is a matter of the light in hand (with no molt in the way: that one has to be saved for)
 	var even := Pool.new()
-	even.levels = [123, 92, 0, 0, 0, 0]
+	even.levels = [112, 81, 0, 0, 0, 0]
 	even.molts = [5, 4, 0, 0, 0, 0]
 	even.tide = 1e8
 	for kind: int in [0, 1]:
@@ -41,7 +45,7 @@ static func weighing(expect: Callable) -> void:
 		one.levels = even.levels.duplicate()
 		one.molts = even.molts.duplicate()
 		one.tide = 1e8
-		one.light = 4.4e7
+		one.light = 1.6e7
 		var seen := {}
 		while true:
 			seen = one.outlook(kind, 1)
@@ -50,6 +54,35 @@ static func weighing(expect: Callable) -> void:
 				break
 			expect.call(near(one.rate() - before, seen.rate) and seen.leader == one.leader(0), "the balance foretells what a buy does")
 		expect.call(even.leader(0) == -1 and one.leader(0) == kind, "the same light makes either of two lead")
+
+
+## A dear molt doesn't turn the lead over, and a save from before molts were dear wakes up with the same leaders.
+static func keeping(expect: Callable) -> void:
+	for kind in 6:
+		for done in range(1, 8):
+			var pool := Pool.new()
+			var other := kind + 1 if kind % 2 == 0 else kind - 1
+			pool.tide = 1e12
+			pool.levels[kind] = Balance.molt_level(done)
+			pool.molts[kind] = done
+			for level in range(10, 220, 7):
+				pool.levels[other] = level
+				pool.molts[other] = 2
+				var before := pool.lead(kind) - pool.lead(other)
+				pool.molts[kind] = done + 1
+				var after := pool.lead(kind) - pool.lead(other)
+				pool.molts[kind] = done
+				expect.call(after >= before - 1e-9 and after - before < 0.45, "molt %d of the %s moves the lead from %.2f to %.2f" % [done + 1, Beam.names(kind), before, after])
+	# [levels, molts, who led each place when a molt still cost one normal price]
+	for row: Array in [
+		[[150, 60, 40, 12, 0, 0], [7, 3, 2, 1, 0, 0], [0, -1, -1]],
+		[[122, 94, 46, 38, 23, 22], [5, 4, 2, 2, 1, 1], [-1, 3, 5]],
+		[[150, 125, 50, 34, 10, 25], [7, 6, 3, 2, 1, 1], [1, 3, 5]],
+		[[123, 98, 63, 26, 35, 16], [5, 4, 3, 2, 2, 1], [1, 2, 4]],
+		[[138, 95, 48, 40, 25, 24], [6, 4, 2, 2, 2, 1], [0, 3, 5]],
+	]:
+		var old: Pool = Save.decode(JSON.stringify({"game": "anefk", "version": 6, "tide": 5e10, "levels": row[0], "molts": row[1], "time": 5})).pool
+		expect.call([old.leader(0), old.leader(1), old.leader(2)] == row[2], "an old save finds its leaders again: %s" % [[old.leader(0), old.leader(1), old.leader(2)]])
 
 
 static func verbs(expect: Callable) -> void:

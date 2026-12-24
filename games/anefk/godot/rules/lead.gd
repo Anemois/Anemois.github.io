@@ -1,5 +1,5 @@
 class_name Lead
-## In each place two species live. The one that more light was spent on leads its water, and its verb decides
+## In each place two species live. The one that more light was spent on hatching leads its water, and its verb decides
 ## what becomes of the motes there and everywhere below. The numbers are in balance.gd, the drawing in scene/.
 ## Three verbs make long catches (many motes), three make rich ones (few motes that are worth more).
 
@@ -21,13 +21,14 @@ const ABOUT: Array[String] = [
 ]
 
 
-## Light spent on a species. It follows from its levels and molts, so nothing has to be saved for it.
+## Light spent on hatching a species. It follows from its levels and molts, so nothing has to be saved for it. A molt counts like
+## one more hatching: with its real price a single buy would turn the lead over, and so would every change of that price.
 static func spent(kind: int, levels: int, molts: int) -> float:
 	var info := Balance.SPECIES[kind]
 	var growth: float = info.growth
 	var sum := (pow(growth, levels) - 1.0) / (growth - 1.0)
 	for n in molts:
-		sum += Balance.MOLT_COST * pow(growth, Balance.molt_level(n))
+		sum += Balance.MOLT_WEIGHT * pow(growth, Balance.molt_level(n))
 	return info.price * sum
 
 

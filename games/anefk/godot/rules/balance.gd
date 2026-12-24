@@ -11,17 +11,17 @@ const PER_PLACE := 2
 
 ## need: light earned in total before the species shows up. depth: how deep the light reaches at that moment.
 const SPECIES: Array[Dictionary] = [
-	{"name": "Glim", "price": 10.0, "growth": 1.10, "rate": 0.276, "molt": 2.76, "grand": 3.62, "need": 0.0, "depth": 0.2,
+	{"name": "Glim", "price": 10.0, "growth": 1.10, "rate": 0.359, "molt": 2.76, "grand": 3.62, "need": 0.0, "depth": 0.2,
 		"about": "A speck of glow that hums around."},
-	{"name": "Frill", "price": 120.0, "growth": 1.11, "rate": 1.35, "molt": 3.00, "grand": 4.09, "need": 60.0, "depth": 0.5,
+	{"name": "Frill", "price": 120.0, "growth": 1.11, "rate": 1.755, "molt": 3.00, "grand": 4.09, "need": 60.0, "depth": 0.5,
 		"about": "A sea slug in a wavy coat."},
-	{"name": "Jelly", "price": 2.5e5, "growth": 1.12, "rate": 310.0, "molt": 3.16, "grand": 4.43, "need": 5.6e6, "depth": 8.0,
+	{"name": "Jelly", "price": 2.5e5, "growth": 1.12, "rate": 604.0, "molt": 3.16, "grand": 4.43, "need": 5.8e6, "depth": 8.0,
 		"about": "Drifts by pulsing its bell."},
-	{"name": "Star", "price": 5.5e6, "growth": 1.13, "rate": 3.03e3, "molt": 3.42, "grand": 4.97, "need": 1.5e7, "depth": 14.0,
+	{"name": "Star", "price": 5.5e6, "growth": 1.13, "rate": 5.91e3, "molt": 3.42, "grand": 4.97, "need": 1.5e7, "depth": 14.0,
 		"about": "Crawls over the fronds, slow and sure."},
-	{"name": "Ribbon", "price": 3.2e8, "growth": 1.14, "rate": 8.6e4, "molt": 3.50, "grand": 5.14, "need": 4.8e9, "depth": 120.0,
+	{"name": "Ribbon", "price": 3.2e8, "growth": 1.14, "rate": 1.68e5, "molt": 3.50, "grand": 5.14, "need": 4.3e9, "depth": 120.0,
 		"about": "An eel that never stops turning."},
-	{"name": "Ray", "price": 1.6e9, "growth": 1.15, "rate": 4.83e5, "molt": 3.77, "grand": 5.74, "need": 9.0e9, "depth": 300.0,
+	{"name": "Ray", "price": 1.6e9, "growth": 1.15, "rate": 9.42e5, "molt": 3.77, "grand": 5.74, "need": 9.0e9, "depth": 300.0,
 		"about": "Wide wings from further down."},
 ]
 
@@ -43,8 +43,8 @@ const SPARK_EVERY := 2.0
 ## Light earned since the last tide at which the moon is full and the tide can go out. Every tide asks for more
 ## than the one before, or the late ones would shrink to minutes.
 const TIDE_NEED := 4.5e11
-const TIDE_GROWTH := 40.0
-const TIDE_BEND := 0.80
+const TIDE_GROWTH := 60.0
+const TIDE_BEND := 0.70
 ## A tide leaves this many pearls, more when it went on past the full moon: (light / need) ^ power.
 const PEARLS := 3.0
 const PEARL_POWER := 0.25
@@ -83,18 +83,26 @@ const SHELL_GAIN := 2.0
 ## a loose shoal hunts at three depths instead of one
 const LOOSE_SHOAL := 3.0
 
-## A species molts at these levels, and every 25 after them. The buy that molts costs this many normal
-## prices and multiplies what the species gives: the first two molts by "molt", all later ones by "grand".
+## A species can molt at these levels, and every 25 after them, and grows no further before it has. A molt multiplies what the
+## species gives: the first two by "molt", all later ones by "grand".
 ## These numbers decide each place's share of the income: test/run.gd checks that none fades away.
 const MOLT_LEVELS: Array[int] = [10, 25]
 const MOLT_EVERY := 25
-const MOLT_COST := 1.0
+## A molt gives as much as so and so many more creatures would, and costs this share of their price: for each place its 1st
+## molt, the 2nd ... and the last number for all others. In the Pool they are quick until the Kelp opens, because they teach
+## what a molt is; then they are what one saves up for. The smaller the share, the more a molt is a shortcut for those who
+## know, and a hump for those who don't: the first ones further down count for that as well.
+const MOLT_SHARES: Array[Array] = [[0.085, 0.04, 0.05, 0.08, 0.30], [0.5], [0.5]]
+## From this share of its price on, a held button no longer spends the light somebody is saving for a molt.
+const MOLT_SAVED := 0.25
+## What a molt counts for in who leads, in normal prices. Always one, whatever it costs: hatching decides who leads.
+const MOLT_WEIGHT := 1.0
 
 ## Who leads a place (rules/lead.gd): from which share of its light on, and from which it leads fully.
 const LEAD_FROM := 0.60
 const LEAD_FULL := 0.69
 ## What a full lead adds to the light of its place and of every place below it, and what later molts add to that.
-const LEAD_GAIN := 0.33
+const LEAD_GAIN := 0.50
 const LEAD_MORE := 0.06
 const LEAD_MOLTS := 5
 ## What the motes of a typical catch are worth with each verb, in plain motes. A catch is measured with it, so every
@@ -131,7 +139,7 @@ const DROP_FIRST := 60.0
 const DROP_MIN := 150.0
 const DROP_MAX := 210.0
 const DROP_WAITING := 3
-const DROP_SECONDS := 88.0
+const DROP_SECONDS := 91.0
 const DROP_BASE := 25.0
 ## Touching it pays this share at once. The rest is in the pieces it breaks into: a missed one still pays a
 ## little, and all of them together bring some more.
@@ -173,6 +181,13 @@ const CLUTCH_RIPE: Array[float] = [3900.0, 1800.0, 3200.0, 2900.0, 2900.0, 4100.
 ## How much molt number n (from 0) multiplies.
 static func molt_gain(kind: int, n: int) -> float:
 	return SPECIES[kind].molt if n < MOLT_LEVELS.size() else SPECIES[kind].grand
+
+
+## What molt number n (from 0) costs, in normal prices.
+static func molt_cost(kind: int, n: int) -> float:
+	var shares := MOLT_SHARES[Pool.place_of(kind)]
+	var share: float = shares[mini(n, shares.size() - 1)]
+	return share * molt_level(n) * (molt_gain(kind, n) - 1.0)
 
 
 static func molt_level(done: int) -> int:

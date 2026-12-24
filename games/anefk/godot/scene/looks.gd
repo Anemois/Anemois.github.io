@@ -37,6 +37,13 @@ static func material(kind: int) -> ShaderMaterial:
 	return made
 
 
-## The four numbers a body's shader reads, packed in a colour (see common.gdshaderinc).
-static func info(beat: float, molts: int, flash: float, alpha: float) -> Color:
-	return Color(beat, minf(molts, 9.0) / 10.0, flash, alpha)
+## The skin a species leaves behind: the same body, pale, torn along its seams.
+static func husk(kind: int) -> ShaderMaterial:
+	var made := material(kind)
+	made.set_shader_parameter("husk", 1.0)
+	return made
+
+
+## The four numbers a body's shader reads, packed in a colour (see common.gdshaderinc). tight: how near its molt.
+static func info(beat: float, molts: int, flash: float, alpha: float, tight := 0.0) -> Color:
+	return Color(beat, (minf(molts, 9.0) + 0.45 * clampf(tight, 0.0, 1.0)) / 10.0, flash, alpha)

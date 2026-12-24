@@ -7,7 +7,7 @@ class_name Save
 const VERSION := 6
 const FILE := "user://anefk.json"
 const NUMBERS: Array[String] = ["light", "tide", "ever", "drop_in", "played", "tide_time", "shine", "buoy", "bud_in", "season_in", "guest_in", "gold", "gold_rest", "stir_in", "quiet"]
-const COUNTS: Array[String] = ["drops", "catches", "best_chain", "moondrops", "place", "tides", "pearls", "splits", "seasons", "charges", "goldens"]
+const COUNTS: Array[String] = ["drops", "catches", "best_chain", "moondrops", "place", "tides", "pearls", "splits", "seasons", "charges", "goldens", "nudged"]
 const LISTS: Array[String] = ["levels", "free", "molts", "hand", "wonders", "visited", "shells", "golds", "broods", "woke", "tended", "led"]
 
 

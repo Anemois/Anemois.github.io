@@ -121,7 +121,8 @@ func build_front() -> void:
 func returned(report: Dictionary) -> void:
 	world.gold.stop()
 	world.returned(report)
-	away.tell(report.seconds, report.light)
+	var ready := Pool.kinds_in(pool.place).filter(func(kind: int) -> bool: return pool.ripe(kind) >= 1.0)
+	away.tell(report.seconds, report.light, ready[0] if ready else -1)
 	save_soon()
 
 
@@ -135,12 +136,22 @@ func answer(hatch: bool) -> void:
 func buy(kind: int) -> void:
 	sounds.wake()
 	var tile := shelf.species[kind]
-	var led := pool.leader(Pool.place_of(kind))
+	var where := Pool.place_of(kind)
+	if tile.wait != Tile.REPEAT_AFTER:
+		# a held button never buys a molt by itself, and never eats the light somebody is saving for one: a click still can
+		var saving := pool.saving_for(where)
+		if pool.molt_due(kind) or saving >= 0:
+			tile.down = false
+			if saving >= 0:
+				shelf.species[saving].pulse = 1.0
+			return
+	var led := pool.leader(where)
 	var deal := pool.buy(kind, tile.amount)
 	if deal.is_empty():
 		if tile.wait == Tile.REPEAT_AFTER:
 			sounds.tick()
 		return
+	hint.spent(kind, deal.price)
 	# holding the button stops at a molt: that one is a choice
 	if deal.molt or pool.molt_due(kind):
 		tile.down = false
@@ -157,9 +168,11 @@ func buy(kind: int) -> void:
 
 func buy_hand(which: int) -> void:
 	sounds.wake()
+	var cost := pool.hand_price(which)
 	if not pool.buy_hand(which):
 		sounds.tick()
 		return
+	hint.spent(-1, cost)
 	shelf.hands[which].pulse = 1.0
 	sounds.swell()
 	var middle := world.place.area.get_center()
@@ -171,9 +184,11 @@ func buy_hand(which: int) -> void:
 
 func buy_wonder(which: int) -> void:
 	sounds.wake()
+	var cost := pool.wonder_price(which)
 	if not pool.buy_wonder(which):
 		sounds.tick()
 		return
+	hint.spent(-1, cost)
 	shelf.wonders[which].pulse = 1.0
 	world.wondered()
 	if pool.wonders[which] == 1:

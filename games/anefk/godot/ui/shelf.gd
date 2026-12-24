@@ -74,14 +74,31 @@ func _process(delta: float) -> void:
 	var content := {}
 	var right := false
 	var kind := -1
+	var hovered: Tile = null
 	for tile: Tile in tiles():
 		if tile.hover and tile.visible:
+			hovered = tile
 			content = tile.tip()
 			right = tile is HandTile
 			if tile is SpeciesTile:
 				kind = tile.kind
 	beam.look_at(kind, species[0].amount)
+	for tile in species:
+		tile.eaten = price_of(hovered) if hovered and hovered != tile else 0.0
 	tip.update(content, right, Rect2(position, size), get_viewport_rect().size, delta)
+
+
+## What a click on this tile would cost right now, 0 without the light for it.
+func price_of(tile: Tile) -> float:
+	var pool := beam.pool
+	var price := 0.0
+	if tile is SpeciesTile and tile.known:
+		price = pool.offer(tile.kind, tile.amount).price
+	elif tile is WonderTile and pool.wonder_known(wonders.find(tile)):
+		price = pool.wonder_price(wonders.find(tile))
+	elif tile is HandTile and pool.hand_known(hands.find(tile)):
+		price = pool.hand_price(hands.find(tile))
+	return price if price <= pool.light else 0.0
 
 
 func tiles() -> Array[Tile]:

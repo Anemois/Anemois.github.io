@@ -35,10 +35,13 @@ void fragment(){
 	col = mix(col, skin, body);
 	alpha = max(alpha, body * 0.95);
 
+	// one long tear down the back, from the head on
+	taut(col, alpha, abs(y + 0.16 * sin(x * 42.0)) * 0.42, x);
+
 	// eyes
 	float eye = smoothstep(0.016, 0.009, length(vec2(x - 0.040, (abs(y) - 0.24) * 0.075)));
-	col = mix(col, vec3(0.02, 0.05, 0.06), eye);
+	col = mix(col, vec3(0.02, 0.05, 0.06), eye * (1.0 - husk));
 
-	COLOR = vec4(seen(col * (1.0 + info.b * 0.6)), alpha * info.a);
+	COLOR = vec4(seen(col * (1.0 + info.b * (1.0 - husk) * 0.6)), alpha * (1.0 - 0.45 * husk * info.b) * info.a);
 
 }

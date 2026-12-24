@@ -30,6 +30,8 @@ var gold := 0.0
 var gold_rest := 0.0
 ## golden catches the lantern holds, and those made so far
 var charges := 0
+## heard once that saving for a molt is worth it
+var nudged := 0
 var goldens := 0
 
 ## tides that have gone out, pearls found in all of them, and the buds they grew into
@@ -156,6 +158,46 @@ func molt_due(i: int) -> bool:
 	return levels[i] >= Balance.molt_level(molts[i])
 
 
+## How much of the light for its molt is there, from a little to 1: how tight its skin looks. 0 while no molt is due.
+func ripe(i: int) -> float:
+	if count(i) == 0 or not molt_due(i):
+		return 0.0
+	return 0.12 + 0.88 * clampf(light / offer(i, 1).price, 0.0, 1.0)
+
+
+## The seconds until there is light for this price, if nothing else is bought and the hand rests.
+func wait_for(cost: float) -> float:
+	return maxf(0.0, cost - light) / maxf(income(), 1e-9)
+
+
+## What a molt that is due competes with. {wait: seconds until there is light for it, back: seconds until it has paid itself back,
+## other: the creature that pays itself back first or -1, other_back: after how many seconds}. While that is less than the
+## wait, buying the other one first brings the molt sooner.
+func weigh_molt(i: int) -> Dictionary:
+	var found := {"wait": wait_for(offer(i, 1).price), "back": pays_back(i), "other": -1, "other_back": INF}
+	for kind in levels.size():
+		if kind != i and known(kind):
+			var back := pays_back(kind)
+			if back < found.other_back:
+				found.other = kind
+				found.other_back = back
+	return found
+
+
+## The seconds after which the next buy of a species has paid for itself, with all it does to who leads.
+func pays_back(i: int) -> float:
+	var more: float = outlook(i, 1).rate * (1.0 + shoal_share())
+	return offer(i, 1).price / more if more > 0.0 else INF
+
+
+## The species in this place whose molt somebody is saving for: it is due, and a good part of its light is there. Or -1.
+func saving_for(where: int) -> int:
+	for kind in kinds_in(where):
+		if molt_due(kind) and light >= Balance.MOLT_SAVED * offer(kind, 1).price:
+			return kind
+	return -1
+
+
 ## How far the species is on its way to the next molt, 0 to 1.
 func molt_progress(i: int) -> float:
 	var from := 0 if molts[i] == 0 else Balance.molt_level(molts[i] - 1)
@@ -171,11 +213,11 @@ func price(i: int, n: int = 1) -> float:
 	return kind.price * sale * pow(growth, levels[i]) * (pow(growth, n) - 1.0) / (growth - 1.0)
 
 
-## What a buy of this amount (1, 10, 100 or MAX) would be: {molt, n, price, gain}.
+## What a buy of this amount (1, 10, 100 or MAX) would be: {molt, n, price, gain}, for a molt also times: what it multiplies by.
 func offer(i: int, amount: int) -> Dictionary:
 	if molt_due(i):
-		return {"molt": true, "n": 1, "price": price(i) * Balance.MOLT_COST,
-			"gain": rate_of(i) * (molt_gain(i) - 1.0)}
+		return {"molt": true, "n": 1, "price": price(i) * Balance.molt_cost(i, molts[i]),
+			"gain": rate_of(i) * (molt_gain(i) - 1.0), "times": molt_gain(i)}
 	var room := Balance.molt_level(molts[i]) - levels[i]
 	var n := mini(amount, room)
 	if amount == MAX:

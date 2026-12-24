@@ -206,6 +206,30 @@ func lead(rich: bool) -> void:
 			[-12.0, -5.0, 0.0][i] if rich else Hand.PENTATONIC[i % 5] + 12.0 * float(i >= 5), -7.0 if rich else -11.0])
 
 
+## Skins about to burst: two soft notes that lean on each other.
+func ripen() -> void:
+	play(swell_sound, 9.0, -9.0)
+	for i in 3:
+		echoes.append([0.12 + 0.17 * i, bell_sound, [2.0, 7.0, 14.0][i], -14.0])
+
+
+## A molt begins: something large breathes in, for as long as it takes, and rises.
+func molt(long: float) -> void:
+	start(sink_sound, -7.0, -6.0)
+	for i in ceili(long / 0.7) + 1:
+		echoes.append([0.7 * i, swell_sound, -7.0 + 2.5 * i, -6.0])
+
+
+## The nth of so many is out of its skin: each a step higher than the last.
+func shed(n: int, of: int) -> void:
+	var step := roundi(14.0 * n / maxf(of, 1.0))
+	@warning_ignore("integer_division")
+	var up: float = Hand.PENTATONIC[step % 5] + 12 * (step / 5)
+	start(puff_sound, up * 0.35 - 2.0, -13.0)
+	play(pop_sound, up - 7.0, -8.0)
+	start(bell_sound, up - 12.0, -13.0)
+
+
 ## The nth piece of golden light (from 1): up a scale of five, with a small bell in it.
 func gold(n: int, volume := -7.0) -> void:
 	var step := n - 1

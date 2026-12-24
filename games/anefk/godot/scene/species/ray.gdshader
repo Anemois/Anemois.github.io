@@ -49,10 +49,16 @@ void fragment(){
 
 	}
 
-	float eyes = dots(vec2(x, abs(p.y)), vec2(0.30, 0.150), 0.035);
-	col = mix(col, vec3(0.01, 0.03, 0.05), eyes);
-
 	float alpha = skin * 0.93;
+
+	// along the spine first, then out along both wings
+	float spine_seam = abs(p.y + 0.02 * sin(p.x * 16.0));
+	float wing_seam = abs(x - front + 0.20 + 0.03 * sin(y * 19.0)) * 0.9;
+	bool on_wing = wing_seam < spine_seam;
+	taut(col, alpha, on_wing ? wing_seam : spine_seam, on_wing ? 0.25 + 0.75 * y : clamp(0.35 - x, 0.0, 1.0) * 0.6);
+
+	float eyes = dots(vec2(x, abs(p.y)), vec2(0.30, 0.150), 0.035);
+	col = mix(col, vec3(0.01, 0.03, 0.05), eyes * (1.0 - husk));
 
 	// the tail
 	float sway = 0.05 * sin(p.x * 7.0 + beat) * smoothstep(-0.3, -1.0, p.x);
@@ -60,6 +66,6 @@ void fragment(){
 	col = mix(col, hue * 0.8, tail * (1.0 - skin));
 	alpha = max(alpha, tail * 0.9);
 
-	COLOR = vec4(seen(col * (1.0 + info.b * 0.5)), alpha * info.a);
+	COLOR = vec4(seen(col * (1.0 + info.b * (1.0 - husk) * 0.5)), alpha * (1.0 - 0.45 * husk * info.b) * info.a);
 
 }

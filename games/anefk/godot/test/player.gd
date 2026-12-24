@@ -8,8 +8,9 @@ extends RefCounted
 enum Hands {NEVER, NOW_AND_THEN, ALWAYS}
 
 ## How it buys: what pays itself back first (by what the tiles say), the same but for the species that would take the
-## lead from the planned one, whatever is dearest, or whatever is cheapest.
-enum Buys {INCOME, PLAN, DEAREST, CHEAPEST}
+## lead from the planned one, what the tip of a molt says, only ever one species in each place, whatever is dearest, whatever is
+## cheapest, any tile there is light for, or the cheapest that is no molt for as long as any creature can be hatched.
+enum Buys {INCOME, PLAN, TIP, ONE, DEAREST, CHEAPEST, ANY, SHY}
 
 ## What becomes of a clutch: whatever the water shows (ripe ones hatch), always the same, or nothing.
 enum Answers {WATER, CATCH, HATCH, IGNORE}
@@ -44,6 +45,9 @@ var whims := RandomNumberGenerator.new()
 var stir_left := 0.0
 ## how often each kind was met, and what answering them brought
 var by_stirs := 0.0
+## seconds somebody has been here without light for anything at all, and the longest such wait in the first three hours: [seconds, until when]
+var stuck := 0.0
+var longest_stuck: Array[float] = [0.0, 0.0]
 ## what came in while one, two and three places were open: by hand and by itself
 var hand_at: Array[float] = [0.0, 0.0, 0.0]
 var alone_at: Array[float] = [0.0, 0.0, 0.0]
@@ -108,6 +112,7 @@ func step() -> void:
 		play_hand(before)
 		if stage() == 0:
 			meet()
+		wait_for_light()
 		shop()
 	else:
 		pool.flow(pace, rng)
@@ -206,6 +211,15 @@ func watch() -> void:
 					kept += pool.rate_of(kind) / (1.0 if from < where else pool.water(where) / (pool.water(where - 1) if where else 1.0))
 			row.append(1.0 - kept / pool.rate())
 		shares.append(row)
+
+
+## Is there light for anything in the whole pool?
+func wait_for_light() -> void:
+	var can := range(6).any(func(i: int) -> bool: return pool.known(i) and pool.offer(i, 1).price <= pool.light)
+	can = can or range(3).any(func(i: int) -> bool: return pool.hand_known(i) and pool.hand_price(i) <= pool.light or pool.wonder_known(i) and pool.wonder_price(i) <= pool.light)
+	stuck = 0.0 if can else stuck + pace
+	if stuck > longest_stuck[0] and time <= 3.0 * 3600.0:
+		longest_stuck = [stuck, time]
 
 
 func reach_milestone(what: String) -> void:
@@ -337,7 +351,11 @@ func shop() -> void:
 	if treat():
 		return
 	for tries in 40:
-		var best := -1
+		var best := advised() if buys == Buys.TIP else -1
+		if best >= 0:
+			if not take_one(best):
+				break
+			continue
 		var best_time := INF
 		for i in 6:
 			if pool.known(i) and fits_plan(i):
@@ -360,7 +378,7 @@ func shop() -> void:
 ## The same for everything up to the next molt, that one included.
 func molt_payback(kind: int) -> float:
 	var room := Balance.molt_level(pool.molts[kind]) - pool.levels[kind]
-	var price := pool.price(kind, room) + pool.price(kind) * pow(Balance.SPECIES[kind].growth, room) * Balance.MOLT_COST
+	var price := pool.price(kind, room) + pool.price(kind) * pow(Balance.SPECIES[kind].growth, room) * Balance.molt_cost(kind, pool.molts[kind])
 	var water := pool.water(Pool.place_of(kind))
 	return price / (pool.each(kind) * water * ((pool.count(kind) + room) * pool.molt_gain(kind) - pool.count(kind)))
 
@@ -378,9 +396,22 @@ func take_one(kind: int) -> bool:
 	return true
 
 
+## What the tip of a molt that is due says: something else first when that pays itself back before there is light for the molt.
+func advised() -> int:
+	for kind in 6:
+		if pool.known(kind) and pool.molt_due(kind):
+			var seen := pool.weigh_molt(kind)
+			if seen.other_back < seen.wait and not pool.molt_due(seen.other):
+				return seen.other
+			return kind
+	return -1
+
+
 ## Would this buy leave the planned species of its place in the lead?
 func fits_plan(kind: int) -> bool:
 	var where := Pool.place_of(kind)
+	if buys == Buys.ONE:
+		return plan[where] == kind
 	if buys != Buys.PLAN or plan[where] == kind or pool.levels[kind] == 0:
 		return true
 	var share: float = pool.outlook(kind, 1).share
@@ -390,8 +421,11 @@ func fits_plan(kind: int) -> bool:
 ## Without a plan: the dearest tile there is light for, or the cheapest of all, again and again.
 func grab() -> void:
 	for tries in 60:
+		# no molt while any creature can still be hatched
+		var shy := buys == Buys.SHY and range(6).any(func(i: int) -> bool: return pool.known(i) and not pool.molt_due(i))
 		var best := -1
 		var best_price := 0.0 if buys == Buys.DEAREST else INF
+		var some: Array[int] = []
 		for i in 12:
 			var price := INF
 			if i < 6 and pool.known(i):
@@ -400,9 +434,18 @@ func grab() -> void:
 				price = pool.hand_price(i - 6)
 			elif i >= 9 and pool.wonder_known(i - 9):
 				price = pool.wonder_price(i - 9)
+			if shy and i < 6 and pool.known(i) and pool.molt_due(i):
+				continue
+			if buys == Buys.ANY:
+				if price <= pool.light:
+					some.append(i)
+				continue
 			if price < INF and (price > best_price and price <= pool.light if buys == Buys.DEAREST else price < best_price):
 				best = i
 				best_price = price
+		if some:
+			best = some[whims.randi() % some.size()]
+			best_price = 0.0
 		if best < 0 or best_price > pool.light:
 			return
 		if best < 6:

@@ -12,8 +12,11 @@ func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 
-func tell(seconds: float, light: float) -> void:
+## ready: a species that can molt now, or -1.
+func tell(seconds: float, light: float, ready := -1) -> void:
 	words = "%s away: +%s light" % [Format.duration(seconds), Format.number(light)]
+	if ready >= 0:
+		words += ", enough for the %s to molt" % Beam.names(ready)
 	age = 0.0
 
 

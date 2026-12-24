@@ -36,6 +36,12 @@ void fragment(){
 	col += vec3(1.0, 0.95, 1.0) * smoothstep(0.16, 0.0, length(p - vec2(0.16, -0.18))) * 0.35;
 	float alpha = skin * clamp(0.42 + 0.5 * rim + 0.5 * inner + 0.2 * ribs, 0.0, 0.95);
 
+	// the bell tears between its ribs, from the rim inwards
+	float slice = TAU / 8.0;
+	float ca = a + 0.22 * sin(r * 14.0) * r;
+	float tear = abs(mod(ca, slice) - slice * 0.5) * r;
+	taut(col, alpha, tear, 1.0 - r / bell);
+
 	// tentacles trail outwards and wave
 	float strands = 12.0 + 2.0 * min(molts, 4.0);
 	float swing = a + 0.16 * sin(r * 9.0 - beat) + 0.1 * (1.0 - open) * r;
@@ -44,6 +50,6 @@ void fragment(){
 	col = mix(col, mix(hue, accent, 0.35) * 1.05, (1.0 - skin));
 	alpha = max(alpha, strand * reach * 0.62);
 
-	COLOR = vec4(seen(col * (1.0 + info.b * 0.8)), alpha * info.a);
+	COLOR = vec4(seen(col * (1.0 + info.b * (1.0 - husk) * 0.8)), alpha * (1.0 - 0.45 * husk * info.b) * info.a);
 
 }

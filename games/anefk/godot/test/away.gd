@@ -210,7 +210,7 @@ static func keeping(expect: Callable) -> void:
 	for where in 3:
 		var a := pool.clutches[where]
 		var b := back.clutches[where]
-		expect.call(a.kind == b.kind and a.seconds == b.seconds and a.light == b.light and is_equal_approx(a.eggs, b.eggs), "the save keeps the clutch of place %d" % where)
+		expect.call(a.kind == b.kind and a.seconds == b.seconds and is_equal_approx(a.light, b.light) and is_equal_approx(a.eggs, b.eggs), "the save keeps the clutch of place %d" % where)
 	expect.call(back.broods == pool.broods and is_equal_approx(back.rate(), pool.rate()), "and the young")
 	pool.hatch_clutch(0)
 	back = Save.decode(Save.encode(pool, 5.0, false)).pool

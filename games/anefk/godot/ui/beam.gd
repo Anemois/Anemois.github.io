@@ -58,7 +58,7 @@ func words() -> Dictionary:
 		return {"text": "Weakens %s lead: %s a second" % ["the " + names(now) + "'" if now >= 0 else "the", signed(ahead.rate)], "color": WARN}
 	if now >= 0:
 		return {"text": "%s lead: %s" % [names(now), Lead.SAYS[now]], "color": Looks.HUES[now].lerp(Color.WHITE, 0.35)}
-	return {"text": "Nobody leads: two thirds of the light would do it", "color": Style.DIM}
+	return {"text": "Nobody leads: two thirds of the hatching do it", "color": Style.DIM}
 
 
 static func signed(value: float) -> String:

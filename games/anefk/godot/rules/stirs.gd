@@ -19,7 +19,7 @@ const ALL: Array[Dictionary] = [
 ]
 
 ## So many seconds without anything new, and that one can't wait for the light any longer: it comes up to meet it.
-const QUIET: Array[float] = [160.0, 160.0, 164.0, 170.0, 170.0]
+const QUIET: Array[float] = [160.0, 160.0, 160.0, 170.0, 170.0]
 ## the least time between two of them, and until a known one comes back
 const BREATH := 22.0
 const AGAIN_FIRST := 100.0
