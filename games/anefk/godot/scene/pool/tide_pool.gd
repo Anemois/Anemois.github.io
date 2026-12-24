@@ -19,6 +19,8 @@ var rocks_view: TextureRect
 var open := -1.0
 var placed := -1.0
 var called := 0.0
+## the moon's light comes loose, 0 to 1 (scene/stir/)
+var loosened := 0.0
 ## pearls that aren't planted lie down here
 var pearls := Node2D.new()
 var lying := -1
@@ -80,7 +82,7 @@ func advance(delta: float, pool: Pool) -> void:
 	# the moon swells as the tide comes near
 	var moon := pool.moon() if pool.moon_known() else 0.0
 	surface.set_shader_parameter("moon_radius", 62.0 + 17.0 * moon * moon)
-	surface.set_shader_parameter("halo", moon * moon * (1.0 + 0.25 * beat if pool.tide_ready() else 0.7))
+	surface.set_shader_parameter("halo", maxf(moon * moon * (1.0 + 0.25 * beat if pool.tide_ready() else 0.7), loosened * (0.8 + 0.3 * beat)))
 	if pool.spare() != lying:
 		lying = pool.spare()
 		pearls.queue_redraw()

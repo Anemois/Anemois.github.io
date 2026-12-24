@@ -39,13 +39,19 @@ static func follow(chain: PackedVector2Array, head: Vector2, gap: float) -> void
 		before = back
 
 
-static func paint(item: RID, chain: PackedVector2Array, wide: float, info: Color) -> void:
+## half: only the skin on one side of its back, -1 or 1.
+static func paint(item: RID, chain: PackedVector2Array, wide: float, info: Color, half := 0) -> void:
 	prepare()
 	var points := PackedVector2Array()
 	points.resize(JOINTS * 2)
 	for i in JOINTS:
 		var way := chain[maxi(i - 1, 0)] - chain[mini(i + 1, JOINTS - 1)]
 		var side := way.normalized().orthogonal() * wide
-		points[i * 2] = chain[i] + side
-		points[i * 2 + 1] = chain[i] - side
-	RenderingServer.canvas_item_add_triangle_array(item, order, points, PackedColorArray([info]), skin)
+		points[i * 2] = chain[i] + side * float(half <= 0)
+		points[i * 2 + 1] = chain[i] - side * float(half >= 0)
+	var on := skin
+	if half:
+		on = skin.duplicate()
+		for i in range(1 if half < 0 else 0, on.size(), 2):
+			on[i].y = 0.5
+	RenderingServer.canvas_item_add_triangle_array(item, order, points, PackedColorArray([info]), on)

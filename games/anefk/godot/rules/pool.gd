@@ -30,6 +30,8 @@ var gold := 0.0
 var gold_rest := 0.0
 ## golden catches the lantern holds, and those made so far
 var charges := 0
+## heard once that saving for a molt is worth it
+var nudged := 0
 var goldens := 0
 
 ## tides that have gone out, pearls found in all of them, and the buds they grew into
@@ -44,15 +46,48 @@ var shells: Array[int] = [0, 0, 0, 0, 0, 0]
 ## Afterglow: seconds left. Buoy: motes in it.
 var shine := 0.0
 var buoy := 0.0
+## Undertow: the motes the Frills were fed with in this tide
+var reeled := 0.0
+## Open floor: 1 in a tide that began with it. The current then carries small ones up into the Pool.
+var rising := 0
 ## Budding: seconds to the next split, and how many there were in this tide
 var bud_in := Balance.BUD_FIRST
 var splits := 0
+## how many hatched in the last one
+var split_of := 1
 ## Swarm: the species in season or -1, seconds until that changes, and how many seasons there were
 var season := -1
 var season_in := Balance.SEASON_FIRST
 var seasons := 0
 ## The Guest: seconds until it comes by. It waits for someone to be there, and pays nothing by itself.
 var guest_in := Balance.GUEST_FIRST
+
+## what lies in the water of each place since somebody was away, waiting for an answer
+var clutches: Array[Clutch] = [Clutch.new(0), Clutch.new(1), Clutch.new(2)]
+## the young that hatched from them in this tide, for each species: each adds a little to all light
+var broods: Array[int] = [0, 0, 0, 0, 0, 0]
+
+## how the Pool wakes (rules/stirs.gd): how often each thing came up and how often a hand answered it, the one that is
+## there now or -1, and the one before it
+var woke: Array[int] = [0, 0, 0, 0, 0]
+var tended: Array[int] = [0, 0, 0, 0, 0]
+var stir := -1
+var last_stir := -1
+## seconds until a known one comes again, since the last one left, and since anything was new
+var stir_in := 0.0
+var rested := 60.0
+var quiet := 0.0
+var news := 0
+## who has ever led the Pool, and how full each anemone is, 0 to 1
+var led: Array[int] = [0, 0]
+var fed: Array[float] = [0.0, 0.0, 0.0]
+
+## who leads, worked out anew when a level or molt has changed: a strength for each species, and for each place
+## what its water gives
+var leads: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var waters: Array[float] = [1.0, 1.0, 1.0]
+var weighed_levels: Array[int] = []
+var weighed_molts: Array[int] = []
 
 
 func earn(amount: float) -> void:
@@ -65,12 +100,69 @@ func earn(amount: float) -> void:
 # --- creatures
 
 func count(i: int) -> int:
-	return levels[i] + free[i]
+	return levels[i] + free[i] + carried(i)
+
+
+## Open floor: how many of a species the current has carried up into the Pool. More for every Jelly that hatches.
+func carried(i: int) -> int:
+	return rising * (Balance.CARRIED_FIRST[i] + int(Balance.CARRIED_EACH[i] * levels[2]))
+
+
+## How far a species has grown, for its price, its molts and who leads: what the current carried up counts as if it had been hatched.
+func grown(i: int) -> int:
+	return levels[i] + carried(i)
+
+
+## Budding: the kind there is most of comes in litters. This many more with the next one that hatches, for so many there.
+func litter(i: int, there: int) -> int:
+	@warning_ignore("integer_division")
+	return there / Balance.LITTER[i] if has("budding") and i == swarming() else 0
+
+
+## The kind there is most of, or -1 in an empty pool.
+func swarming() -> int:
+	var found := -1
+	var most := 0
+	for i in levels.size():
+		if count(i) > most:
+			most = count(i)
+			found = i
+	return found
+
+
+## The species from furthest down that lives here, or -1.
+func newest() -> int:
+	for i in range(levels.size() - 1, -1, -1):
+		if count(i) > 0:
+			return i
+	return -1
+
+
+## How many come along for free when so many hatch.
+func litters(i: int, n: int) -> int:
+	var more := 0
+	if has("budding") and i == swarming():
+		@warning_ignore("integer_division")
+		for one in n:
+			more += (count(i) + one + more) / Balance.LITTER[i]
+	return more
 
 
 func each(i: int) -> float:
 	var small := mini(molts[i], Balance.MOLT_LEVELS.size())
-	return Balance.SPECIES[i].rate * pow(Balance.SPECIES[i].molt, small) * pow(Balance.SPECIES[i].grand, maxi(0, molts[i] - Balance.MOLT_LEVELS.size())) * pull() * (Balance.SHELL_GAIN if in_shell(i) else 1.0)
+	return Balance.SPECIES[i].rate * pow(Balance.SPECIES[i].molt, small) * pow(Balance.SPECIES[i].grand, maxi(0, molts[i] - Balance.MOLT_LEVELS.size())) * pull() * (Balance.SHELL_GAIN if in_shell(i) else 1.0) * arm_gain(i)
+
+
+## What the first buds do to the light of single species.
+func arm_gain(i: int) -> float:
+	if i == Balance.HUNGRY_KIND and has("undertow"):
+		return Balance.HUNGRY
+	return Balance.JELLY_GAIN if rising and i == 2 else 1.0
+
+
+## Undertow: how many times cheaper the Frills are after all the motes the hand has caught in this tide.
+func feast() -> float:
+	return 1.0 + (Balance.FED_GAIN - 1.0) * reeled / (reeled + Balance.FED_HALF) if has("undertow") else 1.0
 
 
 ## Wears the shell of its last tide.
@@ -90,7 +182,7 @@ func molt_gain(i: int) -> float:
 
 ## What a species gives on an ordinary day.
 func rate_of(i: int) -> float:
-	return each(i) * count(i)
+	return each(i) * count(i) * water(place_of(i))
 
 
 ## What it gives right now, in its season or in the afterglow of a catch. even: seasons spread over all the
@@ -126,14 +218,54 @@ func known(i: int) -> bool:
 
 
 func molt_due(i: int) -> bool:
-	return levels[i] >= Balance.molt_level(molts[i])
+	return grown(i) >= Balance.molt_level(molts[i])
+
+
+## How much of the light for its molt is there, from a little to 1: how tight its skin looks. 0 while no molt is due.
+func ripe(i: int) -> float:
+	if count(i) == 0 or not molt_due(i):
+		return 0.0
+	return 0.12 + 0.88 * clampf(light / offer(i, 1).price, 0.0, 1.0)
+
+
+## The seconds until there is light for this price, if nothing else is bought and the hand rests.
+func wait_for(cost: float) -> float:
+	return maxf(0.0, cost - light) / maxf(income(), 1e-9)
+
+
+## What a molt that is due competes with. {wait: seconds until there is light for it, back: seconds until it has paid itself back,
+## other: the creature that pays itself back first or -1, other_back: after how many seconds}. While that is less than the
+## wait, buying the other one first brings the molt sooner.
+func weigh_molt(i: int) -> Dictionary:
+	var found := {"wait": wait_for(offer(i, 1).price), "back": pays_back(i), "other": -1, "other_back": INF}
+	for kind in levels.size():
+		if kind != i and known(kind):
+			var back := pays_back(kind)
+			if back < found.other_back:
+				found.other = kind
+				found.other_back = back
+	return found
+
+
+## The seconds after which the next buy of a species has paid for itself, with all it does to who leads.
+func pays_back(i: int) -> float:
+	var more: float = outlook(i, 1).rate * (1.0 + shoal_share())
+	return offer(i, 1).price / more if more > 0.0 else INF
+
+
+## The species in this place whose molt somebody is saving for: it is due, and a good part of its light is there. Or -1.
+func saving_for(where: int) -> int:
+	for kind in kinds_in(where):
+		if molt_due(kind) and light >= Balance.MOLT_SAVED * offer(kind, 1).price:
+			return kind
+	return -1
 
 
 ## How far the species is on its way to the next molt, 0 to 1.
 func molt_progress(i: int) -> float:
 	var from := 0 if molts[i] == 0 else Balance.molt_level(molts[i] - 1)
 	var to := Balance.molt_level(molts[i])
-	return clampf(float(levels[i] - from) / (to - from), 0.0, 1.0)
+	return clampf(float(grown(i) - from) / (to - from), 0.0, 1.0)
 
 
 ## The price of the next n levels together.
@@ -141,19 +273,31 @@ func price(i: int, n: int = 1) -> float:
 	var kind := Balance.SPECIES[i]
 	var growth: float = kind.growth
 	var sale := Balance.SEASON_PRICE if season == i else 1.0
-	return kind.price * sale * pow(growth, levels[i]) * (pow(growth, n) - 1.0) / (growth - 1.0)
+	if i == Balance.FED_KIND:
+		sale /= feast()
+	return kind.price * sale * pow(growth, grown(i)) * (pow(growth, n) - 1.0) / (growth - 1.0)
 
 
-## What a buy of this amount (1, 10, 100 or MAX) would be: {molt, n, price, gain}.
+## What a buy of this amount (1, 10, 100 or MAX) would be: {molt, n, price, gain}, for a molt also times: what it multiplies by,
+## otherwise also more: how many come along for free.
 func offer(i: int, amount: int) -> Dictionary:
 	if molt_due(i):
-		return {"molt": true, "n": 1, "price": price(i) * Balance.MOLT_COST,
-			"gain": rate_of(i) * (molt_gain(i) - 1.0)}
-	var room := Balance.molt_level(molts[i]) - levels[i]
+		return {"molt": true, "n": 1, "price": price(i) * Balance.molt_cost(i, molts[i]),
+			"gain": rate_of(i) * (molt_gain(i) - 1.0), "times": molt_gain(i)}
+	var room := Balance.molt_level(molts[i]) - grown(i)
 	var n := mini(amount, room)
 	if amount == MAX:
 		n = clampi(affordable(i), 1, room)
-	return {"molt": false, "n": n, "price": price(i, n), "gain": each(i) * n}
+	var more := litters(i, n)
+	var gain := each(i) * (n + more) * water(place_of(i))
+	if rising and i == 2:
+		# with it the current carries more up into the Pool
+		for small in kinds_in(0):
+			var now := carried(small)
+			levels[i] += n
+			gain += each(small) * (carried(small) - now) * water(0)
+			levels[i] -= n
+	return {"molt": false, "n": n, "price": price(i, n), "gain": gain, "more": more}
 
 
 func affordable(i: int) -> int:
@@ -177,7 +321,87 @@ func buy(i: int, amount: int) -> Dictionary:
 		molts[i] += 1
 	else:
 		levels[i] += deal.n
+		free[i] += deal.more
 	return deal
+
+
+# --- who leads
+
+## Compares what was spent on both species of every place.
+func weigh() -> void:
+	if weighed_levels == levels and weighed_molts == molts:
+		return
+	weighed_levels = levels.duplicate()
+	weighed_molts = molts.duplicate()
+	var gain := 1.0
+	for where in Balance.PLACES.size():
+		var most := 0.0
+		for kind in kinds_in(where):
+			leads[kind] = Lead.grip(share_of(kind)) if molts[kind] else 0.0
+			most = maxf(most, leads[kind] * Lead.skill(molts[kind]))
+		# what the plankton becomes sinks: a lead works in the places below too
+		gain *= 1.0 + Balance.LEAD_GAIN * most
+		waters[where] = gain
+
+
+## A species' share of the light that was spent in its place.
+func share_of(kind: int) -> float:
+	var own := Lead.spent(kind, grown(kind), molts[kind])
+	var other := kind + 1 if kind % Balance.PER_PLACE == 0 else kind - 1
+	return own / maxf(own + Lead.spent(other, grown(other), molts[other]), 1e-9)
+
+
+## How firmly it leads its place, 0 to 1.
+func lead(kind: int) -> float:
+	weigh()
+	return leads[kind]
+
+
+## Who leads a place clearly enough to be named, or -1.
+func leader(where: int) -> int:
+	for kind in kinds_in(where):
+		if lead(kind) >= 0.3:
+			return kind
+	return -1
+
+
+## What the leads and the young make of the light in a place, creatures and catches alike.
+func water(where: int) -> float:
+	weigh()
+	return waters[where] * (1.0 + liveliness())
+
+
+## The verb of a species at this depth, 0 to 1: its own place's and those from above.
+func verb(kind: int, where: int) -> float:
+	return lead(kind) if place_of(kind) <= where else 0.0
+
+
+## How many plain motes one of a typical catch stands for in this water.
+func typical(where: int) -> float:
+	var sum := 1.0
+	for kind in levels.size():
+		sum *= 1.0 + (Balance.LEAD_CATCH[kind] - 1.0) * verb(kind, where)
+	return sum
+
+
+## What a buy would do to everything: {rate (the change of it), share (of the first species), leader}.
+func outlook(i: int, amount: int) -> Dictionary:
+	var deal := offer(i, amount)
+	var where := place_of(i)
+	var before := rate()
+	var had := levels[i]
+	var had_free := free[i]
+	var worn_before := molts[i]
+	if deal.molt:
+		molts[i] += 1
+	else:
+		levels[i] += deal.n
+		free[i] += deal.more
+	var seen := {"rate": rate() - before, "share": share_of(where * Balance.PER_PLACE), "leader": leader(where)}
+	levels[i] = had
+	free[i] = had_free
+	molts[i] = worn_before
+	return seen
 
 
 # --- the hand
@@ -186,14 +410,26 @@ func reach() -> float:
 	return Balance.REACH + Balance.HAND[0].step * hand[0]
 
 
-func mote_worth(chain: int) -> float:
+func mote_worth(chain: float) -> float:
 	var bright: float = 1.0 + Balance.HAND[1].step * hand[1]
 	var seconds := Balance.MOTE_SECONDS * bright
 	return (Balance.MOTE_BASE * bright * pull() + seconds * rate()) * (1.0 + Balance.CHAIN_BONUS * (chain - 1))
 
 
+## What a catch pays. weight: its motes, the precious ones counted as many as they are worth.
+func catch_worth(weight: float, where: int) -> float:
+	var plain := weight / typical(where)
+	return plain * mote_worth(maxf(plain, 1.0))
+
+
+## A catch was made, worth so many plain motes: with the Undertow it feeds the Frills.
+func feed(motes: float) -> void:
+	if has("undertow"):
+		reeled += motes
+
+
 ## A catch was made: with the Afterglow all creatures shine for a while.
-func glow_on(chain: int) -> void:
+func glow_on(chain: float) -> void:
 	if has("afterglow"):
 		shine = maxf(shine, minf(chain * Balance.SHINE_EACH, Balance.SHINE_MOST))
 
@@ -267,7 +503,7 @@ func end_gold(all: float) -> float:
 
 
 ## Would letting go now make this a golden catch?
-func golden(chain: int, held_for: float) -> bool:
+func golden(chain: float, held_for: float) -> bool:
 	return charges > 0 and chain >= Balance.GOLDEN_CHAIN and held_for >= Balance.GOLDEN_HOLD
 
 
@@ -372,7 +608,7 @@ func depth() -> float:
 
 ## The light at which this tide's moon is full.
 func tide_need() -> float:
-	return Balance.TIDE_NEED * pow(Balance.TIDE_GROWTH, pow(tides, Balance.TIDE_BEND))
+	return Balance.TIDE_NEED * pow(Balance.TIDE_GROWTH, pow(tides, Balance.TIDE_BEND)) * (Balance.TIDE_SECOND if tides == 1 else 1.0)
 
 
 func tide_ready() -> bool:
@@ -404,6 +640,9 @@ func light_for(amount: int) -> float:
 func go_out() -> Dictionary:
 	if not tide_ready():
 		return {}
+	# what still lies in the water goes out as light, in time to count for the pearls
+	for where in clutches.size():
+		catch_clutch(where)
 	var report := {"pearls": pearls_now(), "seconds": tide_time, "light": tide}
 	pearls += report.pearls
 	tides += 1
@@ -411,8 +650,12 @@ func go_out() -> Dictionary:
 	light = 0.0
 	tide = 0.0
 	tide_time = 0.0
-	for list: Array in [levels, free, molts, hand, wonders]:
+	for list: Array in [levels, free, molts, hand, wonders, broods]:
 		list.fill(0)
+	fed.fill(0.0)
+	reeled = 0.0
+	rising = 0
+	stir = -1
 	place = 0
 	drops = 0
 	charges = 0
@@ -436,9 +679,15 @@ func come_in() -> void:
 	season_in = Balance.SEASON_FIRST
 	seasons = 0
 	guest_in = Balance.GUEST_FIRST
+	quiet = 0.0
+	stir_in = Stirs.AGAIN_MIN
 	free[0] = Balance.RETURNING
+	if has("undertow"):
+		free[Balance.FED_KIND] = Balance.RETURNING
 	if has("openfloor"):
 		levels[2] = 1
+		free[2] = Balance.OPEN_JELLIES
+		rising = 1
 		visited[1] = 1
 
 
@@ -511,29 +760,84 @@ func season_gain(i: int, even: bool) -> float:
 		return 1.0
 	if even:
 		var share := Balance.SEASON_LONG / (Balance.SEASON_LONG + Balance.SEASON_WAIT)
-		return 1.0 + (Balance.SEASON_GAIN - 1.0) * share / maxi(living().size(), 1)
+		return 1.0 + (Balance.SEASON_GAIN - 1.0) * share * 0.5 * (int(i == swarming()) + int(i == newest()))
 	return Balance.SEASON_GAIN if season == i else 1.0
 
 
-## The species that live here.
-func living() -> Array[int]:
-	var found: Array[int] = []
-	for i in levels.size():
-		if count(i) > 0:
-			found.append(i)
-	return found
-
-
 func turn_season() -> void:
-	var some := living()
-	if season >= 0 or some.is_empty():
+	if season >= 0 or swarming() < 0:
 		season = -1
 		season_in = Balance.SEASON_WAIT
 		return
-	# the newest species first: that is the one people want more of
-	season = some[-1 - seasons % some.size()]
+	# the kind there is most of and the newest one take turns
+	season = swarming() if seasons % 2 == 0 else newest()
 	season_in = Balance.SEASON_LONG
 	seasons += 1
+
+
+# --- the clutch
+
+## Nobody was here for so long: the leader of the place in view lays a clutch, or adds to the one that lies there.
+## That one stays its first layer's, whoever leads by now, so nothing in it is lost.
+func lay(seconds: float) -> void:
+	var clutch := clutches[place]
+	if low or not kinds_in(place).any(func(kind: int) -> bool: return count(kind) > 0):
+		return
+	if clutch.is_empty():
+		clutch.kind = leader(place)
+	clutch.grow(seconds, rate(true))
+
+
+## Whose young these are: the layer's, or a mix of all who live there.
+func layers(where: int) -> Array[int]:
+	var kind := clutches[where].kind
+	var some: Array[int] = []
+	some.assign(kinds_in(where).filter(func(one: int) -> bool: return one == kind or kind < 0 and count(one) > 0))
+	return some
+
+
+## The young of a clutch, one by one.
+func brood(where: int) -> Array[int]:
+	var some := layers(where)
+	var found: Array[int] = []
+	if some:
+		for n in clutches[where].young():
+			found.append(some[n % some.size()])
+	return found
+
+
+## What some young add to all light, as a share of what the pool gives without any.
+static func worth_of(young: Array[int]) -> float:
+	var sum := 0.0
+	for kind in young:
+		sum += Balance.YOUNG_WORTH[kind]
+	return sum
+
+
+## What all young of this tide add.
+func liveliness() -> float:
+	var sum := 0.0
+	for kind in broods.size():
+		sum += Balance.YOUNG_WORTH[kind] * broods[kind]
+	return sum
+
+
+## Takes the light of a clutch.
+func catch_clutch(where: int) -> float:
+	var worth := clutches[where].light
+	clutches[where] = Clutch.new(where)
+	earn(worth)
+	return worth
+
+
+## Lets it hatch. Returns the young. With nothing ripe in it, it stays where it is.
+func hatch_clutch(where: int) -> Array[int]:
+	var young := brood(where)
+	if young:
+		for kind in young:
+			broods[kind] += 1
+		clutches[where] = Clutch.new(where)
+	return young
 
 
 # --- time
@@ -545,6 +849,7 @@ func flow(seconds: float, rng: RandomNumberGenerator, even := false) -> Array[in
 	if low:
 		return split
 	tide_time += seconds
+	Stirs.feed(self, seconds)
 	var left := seconds
 	while left > 0.0:
 		# up to the next moment at which the income changes
@@ -566,10 +871,11 @@ func flow(seconds: float, rng: RandomNumberGenerator, even := false) -> Array[in
 			if bud_in <= 1e-6:
 				splits += 1
 				bud_in = Balance.BUD_EVERY * (1.0 + Balance.BUD_SLOWER * splits)
-				var some := living()
-				if some:
-					split.append(some[rng.randi() % some.size()])
-					free[split[-1]] += 1
+				var kind := swarming()
+				if kind >= 0:
+					split.append(kind)
+					split_of = 1 + litter(kind, count(kind))
+					free[kind] += split_of
 		if has("swarm") and not even:
 			season_in -= step
 			if season_in <= 1e-6:
@@ -577,17 +883,18 @@ func flow(seconds: float, rng: RandomNumberGenerator, even := false) -> Array[in
 	return split
 
 
-## Any gap between two moments, long or short, gets paid in full. Returns {split: [species, ...]}, and when it
+## Any gap between two moments, long or short, gets paid in full; a long one leaves a clutch on top. Returns {split: [species, ...]}, and when it
 ## was long enough to tell about also {seconds, light, shoal (its part of the light), drops,
 ## hatched: [species, ...]}. The caller lets those arrive.
 func pass_time(seconds: float, rng: RandomNumberGenerator) -> Dictionary:
 	if not is_finite(seconds) or seconds <= 0.0 or low:
 		return {}
 	var before := light
-	var away := seconds >= Balance.AWAY_PANEL
+	var away := seconds >= Balance.AWAY_LONG
 	var split := flow(seconds, rng, away)
 	if not away:
 		played += seconds
+		Stirs.wait(self, seconds)
 		drop_in -= seconds
 		if drop_in <= 0.0:
 			drop_in = rng.randf_range(Balance.DROP_MIN, Balance.DROP_MAX)
@@ -596,6 +903,7 @@ func pass_time(seconds: float, rng: RandomNumberGenerator) -> Dictionary:
 		return {"split": split} if split else {}
 	var earned := light - before
 	var share := shoal_share()
+	lay(seconds)
 	var washed := mini(int(seconds / Balance.AWAY_DROP_EVERY), maxi(0, Balance.AWAY_DROPS - drops))
 	drops += washed
 	var hatched: Array[int] = split

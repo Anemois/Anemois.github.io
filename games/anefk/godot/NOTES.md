@@ -1,9 +1,6 @@
 # AneFK (Godot remake)
-
-An AFK game: it plays itself, grows while you are away, and is worth coming back to. That must stay true.
-
+An AFK game: it plays itself, grows while you are away, and is worth coming back to.
 ## Anemois's wishes (from the first AneFK)
-
 - Clicking stays rewarding for the whole game, through a few big click upgrades. No long upgrade lists to scroll.
 - Early helpers never become useless: at milestones a helper "ascends" for a big buff.
 - Prestige opens a skill tree: start in the centre, better nodes at the edges, easy to extend.
@@ -12,69 +9,72 @@ An AFK game: it plays itself, grows while you are away, and is worth coming back
 - Buy x10, x100 and max. A clean screen without a cluttered top bar.
 
 ## For the director
+**Order 4 (a second tide with another shopping list): built, every line holds with the 3 pearls a first tide leaves.** Orders 1 to 3
+are built too and not reviewed yet (3: the molt saver is 7% behind the slowest plan; more in the commit before).
+The first bud of each arm now changes a rule of buying. Look with `demo=second&arm=0|1|2` (eight minutes in) or `demo=start&arm=0|1|2`.
 
-- **Orders 1, 2 and 3: done. Order 4 (golden light): done** on 2026-12-23. **No order is open now.**
-- `test/run.gd` plays three people who are always there and shop equally well, but use the hand differently:
+| half an hour into tide 2 | the lantern (Undertow) | the brood (Budding) | the current (Open floor) |
+| --- | --- | --- | --- |
+| what is new | every mote caught makes Frills cheaper, Glims go hungry | the biggest kind comes in litters | Jellies first, x8; they fill the Pool from below |
+| leads / there is most of | Frills / 120 to 144 Frills | Glims / 830 to 1556 Glims | Jellies in the Kelp, nobody in the Pool |
 
-  | hand | Kelp | Dark | full moon | the hand adds at each depth |
-  | --- | --- | --- | --- | --- |
-  | never | 21 min | 1 h 39 | 4 h 01 | nothing |
-  | now and then: 15 s of gold every 3 min | 15 min | 1 h 05 | 2 h 27 | 41%, 90%, 98% |
-  | always | 12 min | 48 min | 1 h 42 | 76%, 158%, 227% |
-
-- First tide 4 h 02 for a player who looks in now and then (it was 4 h 43), 1 h 55 for one who never leaves. Later
-  tides take 2 h to 4 h 03, and 56 min to 1 h 41.
-- Doubts: "now and then" is a simulated player who gathers 14 to 25 motes for the golden catch; a distracted one gets
-  less. In the first minutes the golden catch pays about as much as the beads, later more.
-- Never tested: any sound by ear, a finger, and the speed of the beads and the goldfin at 60 frames a second.
-- From before: the tree fills after six or seven tides and there is nothing after it; Current is the slowest build.
+- Before, on every seed: the same 102 Glims, 73 Frills and 43 Jellies whatever was planted, lists 96 to 99% alike.
+- Now, on ten seeds, seven of them only looked at afterwards: another leader or biggest species for every pair on every seed; lists 10 to 61%
+  alike; the slowest arm takes 1.08 to 1.18 times the best (asked: 1.5). For who looks in the moon comes after 145 to 171 min, for who stays 66 to 78.
+- Lazy way: the first tide's list costs 19 to 45% more time in the lantern and the brood, over 60% in the current (closest: the lantern's in the brood, 16%).
+- **With 4 pearls (the second bud too) the arms are further apart** (seeds 271828 606 1999): the slowest takes 1.49 (looks in) and 1.42 times (stays) the best,
+  just inside; the lantern falls behind for a weak hand (138 min, the brood 93). Look there first.
+- Tide 2 asks for 4.3 times the light it did, or it would be too short. Somebody in the middle of tide 2 sees the moon move away.
+- Not good yet: the brood's first minute looks like any tide (litters start at 45 Glims). In the current both tiles of the Pool say "Molt!" from
+  the start, and the Dark opens after about 7 minutes, maybe too soon.
+- Never tested: sound by ear, a finger, 60 frames, a hidden tab. Old doubt: buying whatever is cheapest is only 5 to 16% slower than a plan in tide 1.
+- Played in the web build: planting and letting the water in for the brood and the current, all three arms after eight minutes, a return after 3 h in each.
 - For Anemois at the merge: `dev/site/smoke.mjs` still clicks the old card's `.af-chart` at its end and needs new lines.
 
 ## The game now
+Hold to gather motes, let go to catch them: more in one catch pay more each. All light earned opens the next species and place. All places earn.
+**Molts.** At level 10, 25, 50 ... a species stops growing until it molts. While light gathers its skins pale and glow, at 100% they shiver;
+then one after another slips out. The tile says how long the light takes, the tip whether to save or buy first.
 
-Hold to gather motes, let go to catch them: more in one catch pay more each. Everything earned makes the light reach
-deeper, which opens the next species and place. All places earn all the time; only the one in view is drawn.
+**Who leads.** The species with two thirds of the hatching in its place (a molt counts as one) leads the water there and in the places
+below; near half and half nobody does. A lead adds up to half to all light there, changes the motes, and lays:
 
-The Pool has Glim, Frill and the Eddy (brings motes together); the Kelp has Jelly, Star and the Shoal (gathers motes,
-also away); the Dark has Ribbon, Ray and the Spark (sweeping wakes extra motes).
+| | long catches | rich catches |
+| --- | --- | --- |
+| the Pool | Frills sow trails of spawn; egg ribbons | Glims turn motes to amber, worth three; heaps |
+| the Kelp | Jellies string motes up; curtains of light | Stars make motes that burst twice; constellations |
+| the Dark | Ribbons: the catch leaps on; knots | Rays raise giants, worth eight; a few big purses |
 
-**Golden light** comes about every three minutes and waits. The touch pays 40%, then it plays: the Pool's drop bursts
-into skipping beads to gather, the Kelp's goldfin wants to be kept in the light, the Dark's star scatters into a figure
-to draw in one stroke. It can't be failed. Then the lantern is golden for **one** catch of 8 or more motes: wide reach,
-four times the pay. Up to six such charges wait, as sparks around the pointer and the light at the top left.
-
-**The tide.** From the Dark on a moon waxes above the ladder. Click it (or 4, T) for the reef. When it is full, holding
-the button sends the water out: all goes but pearls and reef. At low tide pearls are planted and taken back for free.
-The reef has ten buds in three arms: by hand, the creatures, the water (`rules/reef.gd`).
-
-Prepared pools (localhost only, `--query "demo=..."`): `1`, `opening`, `2`, `3` (press 2 or 3), `pool`, `kelp`, `dark`,
-`gold1`, `gold2`, `gold3` (golden lights at each depth), `away`, `moon` (full, press 4), `low`, `second`, `reef`.
+**What wakes in the Pool** (`rules/stirs.gd`), every 3 to 5 minutes: anemones at 1.2 m (hold), rain at 3.4 (tap the drops), a fallen star at 4.7
+(draw along it), the moon at 6 (circle it), a Jelly at 7.1 (stay near). Wonders: Eddy, Shoal, Spark. Golden light every three minutes, then one golden catch. The tide: a full moon, pearls, ten buds (`rules/reef.gd`);
+the first bud of an arm decides what one buys, the later ones go along with it.
+Prepared pools (localhost, `--query "demo=..."`): see the top of `demo.gd`; `wake1` to `wake5`, `gold1` to `gold3`, `golden`, `molt1` to
+`molt6`, `moon` (press 4), `low`, `second`, `start`, `kelp`, `dark`, `reef`, and `demo=away&gone=480&lead=1` (minutes; leader 0 to 5, -1 nobody).
 
 ## Traps
-
-- Pacing is touchy: after any change in `rules/balance.gd` run `kit.py check`, then `test/run.gd -- tune` to see it all
-  without failing. The Kelp's 70% and the visitor's Dark (1 h 25) sit at the edge of what the tests allow, and later
-  tides jump by 20 minutes on tiny changes, because the visitor comes in blocks of time.
-- Browsers stop a hidden tab: never count time with `delta`, only with the clock. Pay over time in `Pool.flow`, which
-  stops at every moment the income changes. `pass_time` may return only `{split}`: ask `report.has("seconds")`.
-- `rate()` has the Afterglow and the season in it, `rate_of()` and `each()` don't. Golden light is paid in seconds of
-  `rate()`, so it gets both. A test that changes `planted` must set `pearls` too, loose ones raise all light.
-- The gestures' logic is in `rules/gold/` (tests play it), the drawing in `scene/gold/`. New ones stay inside
-  `Gesture.room_in`. Whatever interrupts the play (dive, tide, reef, away panel) must call `gold.stop()`.
-- `Hand.waits` holds the golden catch back while a gesture plays. The buoy never spends a charge: that paid too much.
-- New things to tap belong in `World.press`, before the hand. With Undertow every tap catches something.
-- A new layer of the picture must join both lists, `World.empty` and `World.flood`. The sand reads no screen.
-- The moon's size and face are in `pool/water.gdshader` and `shore.gdshader`: change both or it jumps.
-- Only a place's `surface` reads the screen, the most expensive thing there is. What hardly changes is painted once
-  (`scene/still.gd`). `Specks` needs `canvas_item_set_custom_rect`. `fwidth` of a `fract()` draws seams.
-- `play.mjs` can't hold the mouse: import `launch, openGame` from it. The slow renderer stretches time (steps are capped
-  at 0.1 s): hold the tide's button for 15 s, wait 25 s for a gesture to end alone.
+- `test/run.gd -- buyers 1 2 3 4` compares the buyers on those seeds (2 min; add `always` or `tune`), `-- catches` plays catches, `-- away 41
+  42` (100 s) the returns, `-- news` the first 20 minutes, `-- stirs` what wakes, `-- tides` (35 s) four tides, `-- reefs 1 2` the arms (add `four` for
+  4 pearls, `lazy` for all lists). All: 6 minutes; `kit.py` gives up at 10.
+- `tides()` "the lantern build lives from the hand" passes at its limit: `SHINE_*`, `SEASON_*` or `HUNGRY` can flip it. Run `-- tides` first.
+- Price, molts and leads go by `grown(i)`, never `levels[i]`: what the current carried up counts as hatched. Steer a list with price, not
+  with light: a cheaper species is bought just as much and speeds the tide up far less.
+- Pacing is chaotic: 5% more of anything can hand the molt saver a lead by accident. Look at four seeds. Rebalance two species with `rate`,
+  never with `price`: the lead follows from prices. `creatures.molt()` comes before `match_to()`.
+- A held button never buys a molt (`Tile.wait != REPEAT_AFTER`): a script that calls `main.buy()` has to set `wait` first.
+- `Balance.LEAD_CATCH` is a typical catch's worth in each water: measure it again when motes change (`-- catches`).
+- Creatures eat all the time: whatever a verb makes has to grow again (`Motes.nibble`), or it is gone after a minute.
+- Browsers stop a hidden tab: never count time with `delta`, only with the clock. Pay over time in `Pool.flow`, which stops at every moment
+  the income changes. `pass_time` may return only `{split}`: ask `report.has("seconds")`.
+- `rate()` has the Afterglow, the season, the leads and the young in it, `each()` doesn't. What interrupts golden light (dive, tide, reef,
+  coming back) must call `gold.stop()`.
+- Woken motes (`Motes.WOKEN`, `ties`) stay out of `most()`, or lazy hands lose motes. A stir must end itself (`over`), or nothing else comes up.
+- A new layer of the picture must join both lists, `World.empty` and `World.flood`. Only a place's `surface` reads the screen, the most
+  expensive thing there is. The moon's size is in `pool/water.gdshader` and `shore.gdshader`.
+- `play.mjs` can't hold the mouse: import `launch, openGame` from it. For a real absence add to `Date.now()` in the page.
 
 ## Learned from the web
-
-- [Golden cookies](https://cookieclicker.wiki.gg/wiki/Dragonflight) are deep because effects combine: hence the play,
-  then the golden catch. They vanish after 13 s, and [add-ons click them for people](https://addons.mozilla.org/en-US/firefox/addon/golden-bonus-cookies-autoclick/reviews/?score=5): hence ours waits.
-- [Catching fish](https://practiceflip.substack.com/p/exploring-fish-catching-mechanics): input must matter and one
-  mechanic gets stale. Hence a gesture per depth, short and without failure.
-- [Gnorp Apologue, reviews](https://vaporlens.app/app/1473350/the_gnorp_apologue): builds are loved, unexplained
-  mechanics are not. Hence one plain sentence per bud and per gesture.
+- [Forager's developer](https://gamedeveloper.com/design/when-grinding-is-fun-i-forager-i-s-compelling-approach-to-idle-game-design): something new just as one tires, and it changes what you do. Hence five gestures, not five bonuses.
+- [Cookie Clicker, the maths](https://erikdemaine.org/papers/CookieClicker_JCDCGGG2017/paper.pdf): good play is a buying phase, then a waiting phase. Hence a molt dear enough that everybody ends up waiting for it.
+- [Realm Grinder](https://www.killtenrats.com/category/flash-games/page/3/): factions for clickers, for many small buildings, for few big ones. Hence hand, litters, Jellies.
+- [Slay the Spire's patterns](https://saschb2b.github.io/game-mechanics/games/slay-the-spire/patterns): what changes a build changes a rule and has a price. Hence the hungry Glims.
+- [An optimizer's bug report](https://bitbucket.org/Riimu/cookie-clicker-optimizer/issues/11/misleading-efficiency-and-highlighting): players distrust a highlighted "best buy". Hence plain words on how fast a molt pays itself back, and no coloured right answer.

@@ -19,10 +19,15 @@ class Creature:
 	## only here for the season of its species, and on its way out again
 	var guest := false
 	var leaving := false
+	## seconds until its turn to molt, or -1; and how new its skin is, 1 to 0
+	var turn := -1.0
+	var fresh := 0.0
 
 
 ## a creature reached its mote: where, and which kind
 signal ate(at: Vector2, kind: int)
+## one of them slipped out of its old skin: the nth of so many
+signal shed(at: Vector2, kind: int, n: int, of: int)
 
 const PACE: Array[float] = [46.0, 24.0, 26.0, 7.0, 62.0, 40.0]
 const TURN: Array[float] = [4.5, 1.3, 1.2, 0.5, 1.15, 0.7]
@@ -36,6 +41,14 @@ var area := Rect2(100, 100, 1000, 500)
 var scales: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
 var molts: Array[int] = [0, 0, 0, 0, 0, 0]
 var molt_flash: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+## how tight the skins are, 0 to 1: slides after Pool.ripe
+var tight: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+## what those who wait for their turn still look like: how many molts, how large, how tight
+var old_molts: Array[int] = [0, 0, 0, 0, 0, 0]
+var old_scales: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+var turns: Array[int] = [0, 0, 0, 0, 0, 0]
+var turned: Array[int] = [0, 0, 0, 0, 0, 0]
+var husks := Husks.new()
 var rng := RandomNumberGenerator.new()
 ## the depth in view: only its species are here
 var where := 0
@@ -46,6 +59,11 @@ var clock := 0.0
 ## the species in season or -1, and the afterglow of a catch: 0 to 1, slides
 var season := -1
 var after := 0.0
+var young: Young
+## they lie still around what they laid until somebody touches the water, or a while has passed: 1 asleep, 0 awake
+var rest := 0.0
+var asleep := false
+var dozed := 0.0
 
 
 func _init() -> void:
@@ -53,6 +71,9 @@ func _init() -> void:
 	glow.material = Textures.additive()
 	glow.draw.connect(paint_glow)
 	add_child(glow)
+	young = Young.new(self)
+	add_child(young)
+	add_child(husks)
 	# the floor dwellers first, the small swimmers on top
 	for kind: int in [3, 5, 1, 2, 4, 0]:
 		var layer := Node2D.new()
@@ -98,6 +119,9 @@ func split(kind: int) -> Vector2:
 func move_to(place: int, pool: Pool, coming: Array[int]) -> void:
 	where = place
 	all.clear()
+	young.clear()
+	husks.clear()
+	tight.fill(0.0)
 	season = -1
 	match_to(pool, Vector2.INF, coming)
 	for one in all:
@@ -112,9 +136,56 @@ func move_to(place: int, pool: Pool, coming: Array[int]) -> void:
 func match_to(pool: Pool, at := Vector2.INF, coming: Array[int] = []) -> void:
 	for kind in Pool.kinds_in(where):
 		molts[kind] = pool.worn(kind)
-		scales[kind] = Looks.scale(kind, pool.count(kind), molts[kind])
-		for n in Looks.shown(kind, pool.count(kind) - coming.count(kind)) - number(kind):
+		var swarm := pool.has("budding") and pool.swarming() == kind
+		scales[kind] = Looks.scale(kind, pool.count(kind), molts[kind], swarm)
+		for n in Looks.shown(kind, pool.count(kind) - coming.count(kind), swarm) - number(kind):
 			hatch(kind, at)
+	young.match_to(pool, coming, at)
+
+
+## All of a species molt, one after the other: a wave that starts in the middle of the shoal. Call it before the rules'
+## new look comes in with match_to. Returns the seconds it takes.
+func molt(kind: int) -> float:
+	var some := all.filter(func(one: Creature) -> bool: return one.kind == kind and not one.leaving)
+	if some.is_empty():
+		return 0.0
+	old_molts[kind] = molts[kind]
+	old_scales[kind] = scales[kind]
+	var middle := Vector2.ZERO
+	for one: Creature in some:
+		middle += one.at / some.size()
+	some.sort_custom(func(a: Creature, b: Creature) -> bool: return a.at.distance_squared_to(middle) < b.at.distance_squared_to(middle))
+	var step := clampf(1.7 / some.size(), 0.11, 0.42)
+	for i in some.size():
+		some[i].turn = 0.30 + step * i
+	turns[kind] = some.size()
+	turned[kind] = 0
+	return 0.30 + step * some.size()
+
+
+## Its turn: the skin drifts off, and it comes out larger.
+func slip_out(one: Creature) -> void:
+	one.turn = -1.0
+	one.fresh = 1.0
+	one.flash = 1.8
+	husks.add(one, Looks.RADIUS[one.kind] * old_scales[one.kind], old_molts[one.kind])
+	one.speed += Vector2.from_angle(one.heading) * 70.0
+	turned[one.kind] += 1
+	shed.emit(one.at, one.kind, turned[one.kind], turns[one.kind])
+
+
+## How large it is now. Out of the old skin it swells, a little too much at first.
+func size_of(one: Creature) -> float:
+	if one.turn >= 0.0:
+		return old_scales[one.kind] * (1.0 + 0.10 * maxf(0.0, 1.0 - one.turn * 2.5))
+	if one.fresh <= 0.0:
+		return scales[one.kind]
+	var t := 1.0 - one.fresh
+	return lerpf(old_scales[one.kind] * 0.82, scales[one.kind], minf(t * 3.0, 1.0)) * (1.0 + 0.42 * sin(PI * minf(t * 1.6, 1.0)))
+
+
+func tight_of(one: Creature) -> float:
+	return 1.0 if one.turn >= 0.0 else (tight[one.kind] if one.fresh <= 0.0 else 0.0)
 
 
 func hatch(kind: int, at := Vector2.INF) -> Creature:
@@ -159,11 +230,16 @@ func startle(at: Vector2, strength: float) -> void:
 
 func advance(delta: float, motes: Motes) -> void:
 	clock += delta
+	rest = move_toward(rest, float(asleep), delta * 1.4)
+	dozed = dozed + delta if asleep else 0.0
+	if dozed > 25.0:
+		asleep = false
 	hungry -= delta
 	for kind in 6:
 		molt_flash[kind] = maxf(0.0, molt_flash[kind] - delta * 0.6)
+	husks.advance(delta)
 	var chooser := -1
-	if hungry <= 0.0 and all:
+	if hungry <= 0.0 and all and not asleep:
 		# one at a time gets an appetite, so the water never empties at once
 		hungry = rng.randf_range(0.5, 1.1)
 		chooser = rng.randi() % all.size()
@@ -178,6 +254,11 @@ func advance(delta: float, motes: Motes) -> void:
 		var kind := one.kind
 		one.born = minf(one.born + delta * 0.9, 1.0)
 		one.flash = maxf(0.0, one.flash - delta * 1.6)
+		one.fresh = maxf(0.0, one.fresh - delta * 0.75)
+		if one.turn >= 0.0:
+			one.turn -= delta
+			if one.turn < 0.0:
+				slip_out(one)
 		one.beat = fposmod(one.beat + delta * TEMPO[kind] * one.tempo, 1.0)
 		if i == chooser and one.target < 0:
 			one.target = motes.nearest(one.at, SIGHT)
@@ -185,8 +266,9 @@ func advance(delta: float, motes: Motes) -> void:
 		steer(one, delta, motes)
 		one.at += one.speed * delta
 		if kind == 4:
-			Eel.follow(one.chain, one.at, Eel.GAP * scales[kind] * one.born)
+			Eel.follow(one.chain, one.at, Eel.GAP * lerpf(scales[kind], size_of(one), 0.5) * one.born)
 	keep_apart(delta)
+	young.advance(delta)
 	glow.queue_redraw()
 	for layer in layers:
 		layer.queue_redraw()
@@ -247,7 +329,7 @@ func steer(one: Creature, delta: float, motes: Motes) -> void:
 			pace *= 0.35 + 1.5 * maxf(0.0, -sin(one.beat * TAU + 0.6))
 		4:
 			one.heading += sin(one.beat * TAU) * 1.2 * delta
-	var goal := Vector2.from_angle(one.heading) * pace
+	var goal := Vector2.from_angle(one.heading) * pace * (1.0 - 0.85 * rest)
 	one.speed = one.speed.lerp(goal, 1.0 - exp(-2.6 * delta))
 
 
@@ -260,24 +342,37 @@ func growth(one: Creature) -> float:
 func paint_glow() -> void:
 	for one in all:
 		var kind := one.kind
-		var wide := (Looks.RADIUS[kind] if kind != 4 else 46.0) * scales[kind] * (1.9 + one.flash * 0.7) * (0.8 + 0.2 * shine)
-		var strength := (0.30 if kind != 5 else 0.22) + one.flash * 0.35 + molt_flash[kind] * 0.5
+		var wide := (Looks.RADIUS[kind] if kind != 4 else 46.0) * scales[kind] * (1.9 + minf(one.flash, 1.3) * 0.7) * (0.8 + 0.2 * shine)
+		var strength := (0.30 if kind != 5 else 0.22) + minf(one.flash, 1.0) * 0.35 + molt_flash[kind] * 0.5
 		strength += 0.13 * after * (0.8 + 0.2 * sin(clock * 5.0 + one.wander))
 		wide *= 1.0 + 0.18 * after
 		if kind == season:
 			strength += 0.10
 			wide *= 1.12
+		# the light in a tight skin shines out of it: this is what one sees from the other side of the room
+		var near := tight_of(one)
+		var tone := Looks.HUES[kind].lerp(Style.GOLD, 0.35 * after)
+		if near > 0.0:
+			var throb := sin(clock * (2.0 + 4.0 * float(near >= 1.0)) + one.wander * 0.2)
+			strength += near * near * (0.34 + 0.12 * throb)
+			wide *= 1.0 + 0.30 * near * near + 0.05 * near * throb
+			tone = tone.lerp(Looks.ACCENTS[kind].lerp(Color.WHITE, 0.25), 0.7 * near)
 		var at := one.at if kind != 4 else one.chain[4]
 		glow.draw_texture_rect(Textures.glow, Rect2(at.x - wide, at.y - wide, wide * 2.0, wide * 2.0), false,
-			Color(Looks.HUES[kind].lerp(Style.GOLD, 0.35 * after), strength * maxf(one.born, 0.0) * shine))
+			Color(tone, strength * maxf(one.born, 0.0) * shine * (1.0 - (0.6 - 0.45 * near) * rest)))
 
 
 func paint(layer: Node2D, kind: int) -> void:
 	for one in all:
 		if one.kind != kind:
 			continue
-		var info := Looks.info(one.beat, molts[kind], one.flash * 0.6 + molt_flash[kind] + after * 0.40 + (0.25 if kind == season else 0.0), clampf(one.born * 3.0, 0.0, 1.0))
-		var wide := Looks.RADIUS[kind] * scales[kind] * growth(one)
+		var near := tight_of(one)
+		var info := Looks.info(one.beat, molts[kind] if one.turn < 0.0 else old_molts[kind], one.flash * 0.6 + molt_flash[kind] + after * 0.40 + (0.25 if kind == season else 0.0), clampf(one.born * 3.0, 0.0, 1.0), near)
+		var wide := Looks.RADIUS[kind] * size_of(one) * growth(one)
+		# at the very end they shiver
+		var at := one.at
+		if near >= 1.0:
+			at += Vector2(sin(clock * 41.0 + one.wander), cos(clock * 37.0 + one.wander * 2.0)) * (0.7 if one.turn < 0.0 else 2.2)
 		if kind == 4:
 			Eel.paint(layer.get_canvas_item(), one.chain, wide, info)
 			continue
@@ -285,5 +380,5 @@ func paint(layer: Node2D, kind: int) -> void:
 		var turn := one.heading
 		if kind == 3:
 			turn = one.wander + clock * 0.03 * one.tempo
-		layer.draw_set_transform(one.at, turn)
+		layer.draw_set_transform(at, turn)
 		layer.draw_rect(Rect2(-wide, -wide, wide * 2.0, wide * 2.0), info)

@@ -25,7 +25,8 @@ var ladder: Ladder
 var title := Title.new()
 var mute: Mute
 var hint: Hint
-var away: Away
+var away := Away.new()
+var clutch: ClutchSign
 ## seconds until the mouse wheel dives again
 var wheel_rest := 0.0
 ## kept here, or the browser would call into nothing
@@ -42,7 +43,7 @@ func _ready() -> void:
 	if demo:
 		pool = Demo.pool(demo)
 		if demo == "away":
-			report = pool.pass_time(9.4 * 3600.0, rng)
+			report = pool.pass_time(Demo.gone(), rng)
 	else:
 		var saved := Save.read()
 		pool = saved.pool if saved else Pool.new()
@@ -51,9 +52,6 @@ func _ready() -> void:
 			report = pool.pass_time(Save.gap(saved.time, last), rng)
 	world = World.new(pool, sounds)
 	add_child(world)
-	if report.has("seconds"):
-		world.quiet = true
-		world.arriving.assign(report.hatched.slice(0, 12))
 	was_full = pool.tide_ready()
 	build_front()
 	get_viewport().size_changed.connect(fit)
@@ -62,7 +60,9 @@ func _ready() -> void:
 	if pool.low:
 		reef.show_up()
 	if report.has("seconds"):
-		show_away(report)
+		returned(report)
+	if demo == "away":
+		hint.moon_seen = true
 	watch_page()
 
 
@@ -73,15 +73,17 @@ func build_front() -> void:
 	ladder = Ladder.new(pool)
 	hint = Hint.new(pool, world)
 	hint.shelf = shelf
+	clutch = ClutchSign.new(pool, world)
 	moon = Moon.new(pool)
 	reef = ReefView.new(pool, world.shore)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for part: Control in [status, shelf, ladder, moon, mute]:
+	for part: Control in [clutch, status, away, shelf, ladder, moon, mute]:
 		chrome.add_child(part)
 	for part: Control in [hint, chrome, reef, title]:
 		front.add_child(part)
 	add_child(front)
+	clutch.chosen.connect(answer)
 	moon.chosen.connect(toggle_reef)
 	reef.closed.connect(toggle_reef)
 	reef.pulled.connect(pull)
@@ -115,42 +117,62 @@ func build_front() -> void:
 		save())
 
 
-func show_away(report: Dictionary) -> void:
-	world.quiet = true
+## After some time away: one line, and everything else is in the water.
+func returned(report: Dictionary) -> void:
 	world.gold.stop()
+	world.returned(report)
+	var ready := Pool.kinds_in(pool.place).filter(func(kind: int) -> bool: return pool.ripe(kind) >= 1.0)
+	away.tell(report.seconds, report.light, ready[0] if ready else -1)
 	save_soon()
-	if away and is_instance_valid(away):
-		away.queue_free()
-	away = Away.new(report)
-	away.size = get_viewport_rect().size
-	away.closed.connect(func() -> void:
-		sounds.wake()
-		sounds.plip()
-		world.quiet = false)
-	front.add_child(away)
+
+
+func answer(hatch: bool) -> void:
+	sounds.wake()
+	if not world.answer(hatch):
+		sounds.tick()
+	save_soon()
 
 
 func buy(kind: int) -> void:
 	sounds.wake()
 	var tile := shelf.species[kind]
+	var where := Pool.place_of(kind)
+	if tile.wait != Tile.REPEAT_AFTER:
+		# a held button never buys a molt by itself, and never eats the light somebody is saving for one: a click still can
+		var saving := pool.saving_for(where)
+		if pool.molt_due(kind) or saving >= 0:
+			tile.down = false
+			if saving >= 0:
+				shelf.species[saving].pulse = 1.0
+			return
+	var led := pool.leader(where)
 	var deal := pool.buy(kind, tile.amount)
 	if deal.is_empty():
 		if tile.wait == Tile.REPEAT_AFTER:
 			sounds.tick()
 		return
+	hint.spent(kind, deal.price)
 	# holding the button stops at a molt: that one is a choice
 	if deal.molt or pool.molt_due(kind):
 		tile.down = false
 	tile.bought()
 	world.bought(kind, deal)
+	var leads := pool.leader(Pool.place_of(kind))
+	if leads != led:
+		# a choice as well: holding the button stops here
+		tile.down = false
+		shelf.beam.pulse = 1.0
+		world.turn(leads)
 	save_soon()
 
 
 func buy_hand(which: int) -> void:
 	sounds.wake()
+	var cost := pool.hand_price(which)
 	if not pool.buy_hand(which):
 		sounds.tick()
 		return
+	hint.spent(-1, cost)
 	shelf.hands[which].pulse = 1.0
 	sounds.swell()
 	var middle := world.place.area.get_center()
@@ -162,9 +184,11 @@ func buy_hand(which: int) -> void:
 
 func buy_wonder(which: int) -> void:
 	sounds.wake()
+	var cost := pool.wonder_price(which)
 	if not pool.buy_wonder(which):
 		sounds.tick()
 		return
+	hint.spent(-1, cost)
 	shelf.wonders[which].pulse = 1.0
 	world.wondered()
 	if pool.wonders[which] == 1:
@@ -174,8 +198,6 @@ func buy_wonder(which: int) -> void:
 
 func dive_to(where: int) -> void:
 	sounds.wake()
-	if away and is_instance_valid(away):
-		return
 	if not world.dive_to(where) and where != world.where:
 		sounds.tick()
 
@@ -189,7 +211,7 @@ func bare() -> bool:
 
 func toggle_reef() -> void:
 	sounds.wake()
-	if pool.low or world.shore.busy() or not pool.moon_known() or away and is_instance_valid(away):
+	if pool.low or world.shore.busy() or not pool.moon_known():
 		return
 	world.hand.release()
 	world.gold.stop()
@@ -298,8 +320,8 @@ func fit() -> void:
 	reef.size = area
 	hint.size = area
 	title.size = area
-	if away and is_instance_valid(away):
-		away.size = area
+	clutch.size = area
+	away.position = Vector2(22.0, 188.0)
 
 
 func _process(delta: float) -> void:
@@ -309,8 +331,7 @@ func _process(delta: float) -> void:
 	var report := pool.pass_time(gap, rng)
 	if report.has("seconds"):
 		# the tab was hidden for a while
-		world.arriving.append_array(report.hatched.slice(0, 12))
-		show_away(report)
+		returned(report)
 	for kind: int in report.get("split", []):
 		world.split(kind)
 	world.advance(minf(delta, 0.1))

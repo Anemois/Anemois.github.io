@@ -2,6 +2,9 @@ class_name Hint
 extends Control
 ## One short hint at a time for a newcomer, gone as soon as it is done.
 
+## seconds a molt waits before anybody says a word about it
+const WAITED := 240.0
+
 var pool: Pool
 var world: World
 var shelf: Shelf
@@ -11,6 +14,12 @@ var fresh_for := 0.0
 ## the reef has been opened since the moon last had news
 var moon_seen := false
 var moon_for := 16.0
+## who has been waiting for a molt: the species or -1, for how many seconds, and what was spent on other things meanwhile
+var due := -1
+var due_for := 0.0
+var elsewhere := 0.0
+## seconds the word about it is still to be read
+var nudge_for := 0.0
 var words := ""
 var shown := 0.0
 var time := 0.0
@@ -27,6 +36,33 @@ func wonder(which: int) -> void:
 	fresh_for = 14.0 if which == 0 else 10.0
 
 
+## Something was bought.
+func spent(kind: int, price: float) -> void:
+	if kind != due:
+		elsewhere += price
+
+
+## Somebody who keeps spending while a molt waits hears about it once in a whole game.
+func watch_molts(delta: float) -> void:
+	if due < 0 or not pool.molt_due(due) or Pool.place_of(due) != world.where:
+		due = -1
+		due_for = 0.0
+		elsewhere = 0.0
+		for kind in Pool.kinds_in(world.where):
+			if pool.known(kind) and pool.molt_due(kind):
+				due = kind
+				break
+		return
+	due_for += delta
+	if pool.nudged or pool.tides or due_for < WAITED:
+		return
+	var seen := pool.weigh_molt(due)
+	# not while buying something else first is the faster way
+	if elsewhere > 0.5 * pool.offer(due, 1).price and seen.wait > 0.0 and seen.other_back > seen.wait:
+		pool.nudged = 1
+		nudge_for = 14.0
+
+
 func wanted() -> String:
 	if pool.catches == 0:
 		return "Hold on the water to gather light, let go to catch it"
@@ -38,6 +74,8 @@ func wanted() -> String:
 		return ["Hold to draw the golden beads in, let go to catch them",
 			"Hold, and keep the goldfin inside your light",
 			"Hold, and draw through all the stars"][world.where] if pool.golds[world.where] <= 2 else ""
+	if world.where == 0 and world.stirs.words():
+		return world.stirs.words()
 	if pool.charges and pool.goldens == 0:
 		return "Your lantern is golden: hold, gather a crowd of motes, let go"
 	if pool.golds[world.where] == 0 and world.drops.all:
@@ -57,15 +95,21 @@ func wanted() -> String:
 		return "The Guest is here: hold and sweep the lantern along its back"
 	if pool.buoy >= Balance.BUOY_MOST and pool.tides < 5:
 		return "The buoy is full: touch it"
+	if nudge_for > 0.0 and due >= 0:
+		return "The %s are bursting out of their skins: save %s light, and they can molt" % [Beam.names(due), Format.number(pool.offer(due, 1).price)]
 	if pool.molts.max() == 0 and pool.tides == 0:
 		for kind in 6:
 			if pool.molt_due(kind):
-				return "%s is ready to molt: its next buy makes all of them shine" % Balance.SPECIES[kind].name
+				if pool.ripe(kind) >= 1.0:
+					return "Your %s are bursting out of their skins: let them molt, on the shelf below" % Beam.names(kind)
+				return "The skins of your %s grow tight: gather light, and all of them can molt" % Beam.names(kind)
 	return ""
 
 
 func _process(delta: float) -> void:
 	time += delta
+	nudge_for -= delta
+	watch_molts(delta)
 	fresh_for -= delta
 	if words.begins_with("The moon pulls"):
 		moon_for -= delta

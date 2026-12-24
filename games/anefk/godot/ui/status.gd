@@ -61,8 +61,15 @@ func _draw() -> void:
 	if next < 0:
 		return
 	draw_rect(Rect2(24, 126, 190, 3), Color(Style.IVORY, 0.16))
-	draw_rect(Rect2(24, 126, 190 * pool.way(), 3), Color(Style.IVORY, 0.8))
 	var depth: float = Balance.SPECIES[next].depth
 	var what := "Another place" if next % Balance.PER_PLACE == 0 else "Something stirs"
+	var way := pool.way()
+	var wish := Stirs.wish(pool)
+	if wish:
+		# the Pool itself wakes first
+		depth = wish.depth
+		what = "Something stirs"
+		way = wish.way
+	draw_rect(Rect2(24, 126, 190 * way, 3), Color(Style.IVORY, 0.8))
 	Style.text(self, Style.plain(), Vector2(24, 149), "%s at %s" % [what, Format.depth(depth)], 17, Style.DIM)
 	Style.text(self, Style.plain(), Vector2(24, 171), "Your light reaches %s" % Format.depth(pool.depth()), 17, Style.FAINT)
