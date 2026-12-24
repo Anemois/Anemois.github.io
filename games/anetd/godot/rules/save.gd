@@ -24,16 +24,19 @@ static func pack(battle: Battle, settings: Dictionary) -> String:
 			entry.to_x = roundf(tower.plan.x)
 			entry.to_y = roundf(tower.plan.y)
 		towers.append(entry)
+	# a wave left behind by an early call is not won yet
+	var at: int = battle.behind.get("wave", battle.wave)
 	var winds := {}
 	for wave: int in battle.forecast:
-		if wave >= battle.wave:
+		if wave >= at:
 			winds[str(wave)] = Courses.pack_winds([battle.forecast[wave]])
 	return JSON.stringify({
-		"version": VERSION, "wave": battle.wave, "best": battle.best, "gold": battle.gold,
+		"version": VERSION, "wave": at, "best": battle.best, "gold": battle.gold,
 		"towers": towers, "settings": settings,
 		# since version 2
 		"seen": battle.seen, "luck": battle.luck, "income": snappedf(battle.income, 0.01), "resting": battle.resting,
 		"ships": Courses.pack(battle.ships), "course": battle.course, "winds": winds,
+		"tries": battle.behind.get("tries", battle.tries), "ledger": battle.pack_ledger(),
 		"free_levels": battle.free_levels, "free_towers": battle.free_towers,
 		"pennants": battle.pennants, "height": battle.height, "summit": battle.summit,
 	})
@@ -55,9 +58,7 @@ static func unpack(text: String, battle: Battle) -> Dictionary:
 		for entry: Variant in towers:
 			if not entry is Dictionary or not Tuning.TOWERS.has(entry.get("kind")):
 				continue
-			var spot := Vector2(_number(entry, "x", 0), _number(entry, "y", 0))
-			if not battle.can_place(spot):
-				continue
+			var spot := battle.nearest_free(Vector2(_number(entry, "x", 0), _number(entry, "y", 0)))
 			var path := clampi(_number(entry, "path", -1), -1, 1)
 			var level := clampi(_number(entry, "level", 0), 0, 3)
 			if path < 0 or level < 1:
@@ -91,6 +92,8 @@ static func _unpack_sky(data: Dictionary, battle: Battle) -> void:
 	battle.resting = data.get("resting") is bool and data.resting
 	battle.free_levels = clampi(_number(data, "free_levels", 0), 0, 99)
 	battle.free_towers = clampi(_number(data, "free_towers", 0), 0, 99)
+	battle.tries = clampi(_number(data, "tries", 0), 0, 1000)
+	battle.unpack_ledger(data.get("ledger"))
 	battle.height = clampi(_number(data, "height", 0), 0, 1000)
 	battle.summit = clampi(_number(data, "summit", 0), 0, 100000)
 	for name: Variant in data.pennants if data.get("pennants") is Array else []:
@@ -105,7 +108,8 @@ static func _unpack_sky(data: Dictionary, battle: Battle) -> void:
 	var course: Variant = data.get("course")
 	if course is Dictionary and Courses.LIST.has(course.get("course")) and Courses.CARGO.has(course.get("cargo")):
 		var first := _number(course, "first", 0)
-		battle.course = {"course": course.course, "cargo": course.cargo, "first": first, "last": mini(_number(course, "last", 0), first + Courses.WAVES - 1)}
+		battle.course = {"course": course.course, "cargo": course.cargo, "first": first, "last": mini(_number(course, "last", 0), first + Courses.WAVES - 1),
+			"dues": clampi(_number(course, "dues", Courses.dues(battle)), 0, 1000000), "begun": course.get("begun") is bool and course.begun}
 
 
 static func write(text: String) -> void:

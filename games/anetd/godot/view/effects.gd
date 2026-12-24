@@ -200,6 +200,17 @@ func fling(d: float, far: float) -> void:
 		air.turn = way.angle()
 
 
+## The player's gust runs up the river to this place.
+func gust(d: float) -> void:
+	var long := battle.route.length - d
+	for i in 54:
+		var from := d + long * i / 54.0
+		var way := (battle.route.at(from - 12.0) - battle.route.at(from + 12.0)).normalized()
+		var air := _bit("air", battle.route.at(from, randf_range(-44, 44)), way * randf_range(300, 640), randf_range(0.5, 1.15), randf_range(0.8, 1.6), Color("fff4dc"))
+		air.turn = way.angle()
+	_waves.append({"at": battle.route.at(d), "left": 0.7, "life": 0.7, "size": 130.0})
+
+
 ## A harpoon has pulled at a balloon here.
 func drag(at: Vector2, angle: float) -> void:
 	_bit("air", at, Vector2.from_angle(angle) * -260.0, 0.35, 1.0, Look.STORM).turn = angle
@@ -343,6 +354,6 @@ func _draw_words() -> void:
 	var font := ThemeDB.fallback_font
 	for word in _words:
 		var seen := minf(1.0, word.left * 2.0)
-		var at: Vector2 = word.pos + Vector2(-60, 0)
-		_word_layer.draw_string_outline(font, at, word.text, HORIZONTAL_ALIGNMENT_CENTER, 120, 21, 7, Color(Look.INK, seen))
-		_word_layer.draw_string(font, at, word.text, HORIZONTAL_ALIGNMENT_CENTER, 120, 21, Color(word.color, seen))
+		var at: Vector2 = word.pos + Vector2(-120, 0)
+		_word_layer.draw_string_outline(font, at, word.text, HORIZONTAL_ALIGNMENT_CENTER, 240, 21, 7, Color(Look.INK, seen))
+		_word_layer.draw_string(font, at, word.text, HORIZONTAL_ALIGNMENT_CENTER, 240, 21, Color(word.color, seen))

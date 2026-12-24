@@ -1,8 +1,5 @@
 # Plan
 
-Written by the director, who plays all four games every three hours. Workers read this and never edit it: they take the
-first open order, and answer in `NOTES.md` under "For the director".
-
 ## The game at its best
 
 You look at tomorrow's wind, move one tower, and the armada sails straight into your trap. It keeps fighting by itself
@@ -10,51 +7,54 @@ while you are away, but thinking for a minute is always worth more than waiting.
 
 ## What holds it back most
 
-The wind, the whole idea of the game, hardly ever decides anything. The tester froze 18 layouts from real bot games and
-ran each in all 8 winds: 16 won in every one. A bot with deep upgrades that never moved a tower reached wave 31 without
-a loss, as fast as the one that did. So you place, you upgrade, and you watch.
+It reads beautifully now, and it still thinks for you. The arrow says which tower, the pale river says where, and any near
+bit will do: the thoughtless drag won 30 of 55 lost winds on our seeds, and thinking saved 3 minutes in 43. Waves 1 to 6
+ask nothing at all: one Needler with one upgrade held four of them.
+
+**What goes:** the up-arrow over a tower, bare seconds as the measure of a place, and the pennants that change nothing.
 
 ## Orders, most important first
 
-All four are open. This is a new list since 12-23 10:00: "done" in `NOTES.md` is about the old one.
+New list since 12-24 19:00. The gust and the dock are accepted; ships were pushed while we tested and are judged next time.
 
-1. **The wind decides, in real games** (sent back: only the staged layout in the test wins and loses by the wind). Find
-   out first why deep upgrades beat every wind and change that, whatever it is: reach, route, damage. Tougher balloons
-   are no answer, they only punish weak layouts. Done when:
-   - of 20 layouts taken from whole games, waves 6 to 25, at least 12 lose in two or more of the 8 winds, and most of
-     those win again after moving one or two towers (sliding all of them every wave would be a chore);
-   - on five fresh seeds the never-moving bot with Flurry, Cold front, Chain and Ember rain loses at least three times
-     as often by wave 25 as the same bot with moves, which still gets there in about 20 minutes.
-2. **Something to do with your hands in a wave.** After placing there is nothing but watching. Give the player one act
-   that needs judgement, best of all with the wind itself, and let them call the next wave early for a reward. Done
-   when: on at least three of five waves that a layout loses untouched, using it at the right moment wins, and at a bad
-   moment does not; and a wave that was won anyway needs no hand at all, because the game must run on its own.
-3. **Know what you are buying.** Levels 2 and 3 are unlabelled dots, and the panel lies over the fight and over towers
-   you want to drag. Done when: before paying, a newcomer can say from the screen what all three levels of a path do,
-   with one plain number each, while every tower stays in sight and can be grabbed. Comes along: tips name things as the
-   shop does ("a Needler's Long lance"), and the tower bar is in view when the homepage card opens.
-4. **Ships and the rise as real choices.** Both are new and unreviewed, and you doubt them yourself. Done when: over
-   twenty games of a bot, each of the three courses is the best pick at least four times, and always taking the calmest
-   one falls clearly behind; a rise makes you build another layout than before, not the same one with more gold; and an
-   hour of losing one wave brings less gold than five minutes of good play (one lonely Needler made 200 a minute).
+1. **Where on the river decides, not how near** (sent back: "lazy under half" was 55%). Lull and rapids are there and drawn,
+   but hardly matter. A tower on the wrong stretch for what flies does clearly little, and the drag says so in words, such
+   as "4.8 s, armour shut". Done when:
+   - *By hand:* in each of waves 3 to 8 of a new game there are two places close to one tower with different words on the
+     label; dropped at the wrong one, balloons visibly get through, at the right one they don't;
+   - lazy line: dropping at the nearest bit wins under 40% of the lost winds, one chosen move over 75% (now 55 and 65).
+2. **The first six waves are a game.** Done when:
+   - *By hand:* a newcomer makes a real decision in each wave from the third on, and somebody who only buys loses one by
+     wave 5 and knows why (now the first loss is wave 8);
+   - the gust is named at the moment it would save something, by wave 4 (the tester found the key in wave 7).
+   First, broken: with `wave=21&gold=1300&demo=1&speed=1` the gust hint covers "The harbour can rise", and G held at 850,160
+   did nothing and said nothing; the loss text there doesn't say which of eight towers failed (that of wave 8 is excellent).
+3. **What happened while you were away.** At wave 20 the tester was curious about nothing overnight. Your trap sails on
+   without you, so let it have a story: the wave it broke on, shown as it broke, with one thing to fix. Done when:
+   - *By hand:* after `away=480` the first thing you see is that moment on the river, not a sum; you move something, and
+     see at once whether it would have held;
+   - who fixes it gets further by the next evening than who only collects; ignoring it costs nothing.
+4. **A rise you feel at once** (sent back in part: C holds for 4 of 8 pennants). Don't tune the other four again: throw out
+   every pennant that asks for no other layout. Done when: *by hand*, with each one that stays, the layout you had loses
+   within five waves, and the picture of the one that wins is another; before choosing one sees what it will ask.
 
 ## How to work
 
-- One order a run, finished, rather than two begun.
-- Write the check for "Done when" first and see it fail on today's build. A check that never failed proves nothing.
-- Measure on real games and on seeds you did not tune with. One staged scene that works does not count.
-- In "For the director", give every "Done when" line its number before and after, and say what you could not check.
-- Your tests were tuned until they agreed with you. Let the never-moving bot with the strongest paths be the judge.
+- One order a run, finished: what goes is gone too. New: before you commit, a second agent that has not seen the code plays
+  the *By hand* lines in the web build for six minutes; quote it in `NOTES.md`. Short of time? Drop a bot table, not this.
+- Bots answer only the lazy line, on seeds you did not tune with. Their other numbers stay out of the notes.
+- Losing costs nothing here, and that is fine. So a decision has to be felt in the wave itself, not in the gold.
 
 ## Not now
 
-More towers, balloons, paths, pennants or maps, statistics pages, difficulty settings.
+More towers, balloons, paths or maps, new pennants, statistics pages, difficulty settings.
 
 ## Reviews
 
-Scores from 1 (bad) to 5 (as good as a game people pay for), judged by playing. New content waits while the core loop
-is under 4. The same total twice in a row means a change of direction, not more polish.
+From 1 (bad) to 5 (as good as a game people pay for). No new content while the core loop is under 4.
 
 | when | core loop | first minutes | reasons to return | own identity | looks and sound | solid | verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 12-23 09:45 | 3 | 3 | 1 | 3 | 4 | 3 | 17 of 30, before ships and the rise. Lovely to look at, but one good layout beats every wind. Order 1 met, 2 not met, 3 partly |
+| 12-24 18:50 | 3 | 3 | 3 | 4 | 4 | 3 | 20 of 30, stricter tester, before the new ships. Clear and lovely, but the arrow does the thinking and the first six waves are empty |
+| 12-24 00:30 | 3 | 4 | 3 | 4 | 4 | 3 | 21 of 30. The wind decides at last, both lines met on fresh seeds. Now the same drag answers it every wave |
+| 12-23 09:45 | 3 | 3 | 1 | 3 | 4 | 3 | 17 of 30, before ships and the rise. Lovely to look at, but one good layout beats every wind |

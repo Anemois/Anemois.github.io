@@ -60,7 +60,7 @@ static func lead(battle: Battle, tower: Tower, b: Balloon) -> Vector2:
 	var flight := tower.pos.distance_to(b.pos) / speed
 	var way := b.pos - tower.pos
 	for i in 2:
-		way = battle.route.at(battle.route.ahead(b.d, pace * flight), b.lane) - carried * flight - tower.pos
+		way = battle.route.at(battle.route.ahead(b.d, pace * flight, b.ride), b.lane) - carried * flight - tower.pos
 		flight = way.length() / speed
 	return way.normalized()
 
@@ -354,7 +354,7 @@ static func _lob(battle: Battle, tower: Tower, targets: Array[Balloon]) -> void:
 			best_target = tried
 	var pace := best_target.pace * (best_target.slow if best_target.chill > 0.0 else 1.0)
 	var center := tower.reach_center(battle.wind)
-	var d := battle.route.ahead(best_target.d, pace * float(stats.flight))
+	var d := battle.route.ahead(best_target.d, pace * float(stats.flight), best_target.ride)
 	var to := battle.route.at(d)
 	to = center + (to - center).limit_length(stats.range)
 	tower.aim = (to - tower.pos).angle()
@@ -363,7 +363,7 @@ static func _lob(battle: Battle, tower: Tower, targets: Array[Balloon]) -> void:
 		stats.damage *= Pennants.tail(battle, to - tower.pos)
 	battle.shells.append({
 		"from": tower.pos, "to": to, "left": stats.flight, "flight": stats.flight, "stats": stats,
-		"d": d, "pace": pace, "gifts": tower.gifts,
+		"d": d, "pace": pace, "ride": best_target.ride, "gifts": tower.gifts,
 	})
 	battle.events.append(["lob", tower])
 
@@ -397,7 +397,7 @@ static func _move_shells(battle: Battle, dt: float) -> void:
 		if shell.stats.ember > 0.0:
 			battle.embers.append({
 				"pos": shell.to, "radius": shell.stats.ember, "left": shell.stats.ember_time, "damage": shell.stats.damage, "tick": 0.6,
-				"d": shell.d, "pace": shell.pace if shell.stats.rides else 0.0, "feeds": shell.stats.feeds, "fed": 0, "gifts": shell.gifts,
+				"d": shell.d, "pace": shell.pace if shell.stats.rides else 0.0, "ride": shell.ride, "feeds": shell.stats.feeds, "fed": 0, "gifts": shell.gifts,
 			})
 	for i in range(battle.fuses.size() - 1, -1, -1):
 		var fuse := battle.fuses[i]
@@ -423,7 +423,7 @@ static func _burn_embers(battle: Battle, dt: float) -> void:
 		ember.left -= dt
 		ember.tick -= dt
 		if ember.pace > 0.0:
-			ember.d = battle.route.ahead(ember.d, ember.pace * dt)
+			ember.d = battle.route.ahead(ember.d, ember.pace * dt, ember.ride)
 			ember.pos = battle.route.at(ember.d)
 			if ember.d >= battle.route.length - 8.0:
 				ember.left = 0.0

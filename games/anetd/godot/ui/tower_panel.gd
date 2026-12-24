@@ -1,140 +1,206 @@
-extends PanelContainer
-## The panel beside a clicked tower: its two paths and Sell. Each path says what the next level does and where
-## the tower then wants to be. main.gd shows the one that is pointed at on the field.
+extends Control
+## The dock at the bottom while a tower is chosen, in place of the four cards: its two paths with all three levels each.
+## Every level keeps its place, whatever is bought. A closed path makes room for the longer words of the other one.
+## main.gd shows the level that is pointed at on the field.
 
 signal wants_upgrade(path: int)
 signal wants_sale
+signal wants_close
+## A click on the next level without the gold for it.
+signal too_dear
+## The mouse has come to a level.
+signal looked(level: int)
 
-const WIDTH := 330.0
+const Cell := preload("res://ui/level_cell.gd")
+
+const HIGH := 116.0
+const WIDE := 1074.0
+## What stays free at its right for Start and Call.
+const FOR_START := 196.0
+const TITLE := 27.0
+const HEAD := 132.0
+const GAP := 12.0
+## Between the two paths, where it says "or": buying from one closes the other.
+const OR := 24.0
 
 var battle: Battle
 var tower: Tower = null
-## The path under the mouse, -1 for none.
+## The path and the level under the mouse, -1 for none.
 var pointed := -1
-var _reach := 0.0
-var _name := Style.label("", 21)
-var _paths: Array[Button] = []
+var pointed_level := 0
+var cells: Array[Cell] = []
+var _name := Style.label("", 17)
+var _sell := Style.button("Sell", 16)
+var _close := Style.button("Back", 16)
 var _titles: Array[Label] = []
-var _texts: Array[Label] = []
 var _places: Array[Label] = []
-var _prices: Array[Label] = []
-var _sell := Style.button("Sell", 17)
+var _more := Style.label("", 17)
+var _more_title := Style.label("", 16, Look.ACCENT)
+var _more_place := Style.label("", 15, Look.NEXT)
 
 
 func _ready() -> void:
-	add_theme_stylebox_override("panel", Style.box(Color(Look.PANEL, 0.95), 18, Color(1, 1, 1, 0.16), 16))
-	custom_minimum_size.x = WIDTH
+	size = Vector2(WIDE, HIGH)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var rows := VBoxContainer.new()
-	rows.add_theme_constant_override("separation", 9)
-	add_child(rows)
-	var head := HBoxContainer.new()
-	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(_name)
+	_name.position = Vector2(GAP + 2, 5)
+	add_child(_name)
+	for button: Button in [_sell, _close]:
+		button.position = Vector2(GAP, 35 if button == _sell else 74)
+		for state: String in ["normal", "hover", "pressed"]:
+			var box: StyleBoxFlat = button.get_theme_stylebox(state).duplicate()
+			box.set_content_margin_all(5)
+			if state == "normal":
+				box.bg_color = Color(1, 1, 1, 0.06)
+			button.add_theme_stylebox_override(state, box)
+		button.size = Vector2(HEAD - 12, 35)
+		add_child(button)
 	_sell.pressed.connect(func() -> void: wants_sale.emit())
-	head.add_child(_sell)
-	rows.add_child(head)
-	for i in 2:
-		rows.add_child(_path_button(i))
+	_close.pressed.connect(func() -> void: wants_close.emit())
+	for path in 2:
+		var left := _left(path)
+		var title := Style.label("", 17)
+		title.position = Vector2(left + 2, 2)
+		var place := Style.label("", 14, Look.NEXT)
+		place.position.y = 5
+		_titles.append(title)
+		_places.append(place)
+		add_child(title)
+		add_child(place)
+		for level: int in [1, 2, 3]:
+			var cell := Cell.new()
+			cell.path = path
+			cell.level = level
+			cell.position = Vector2(left + (level - 1) * (Cell.SIZE.x + GAP), TITLE)
+			cell.pressed.connect(_press.bind(cell))
+			cell.mouse_entered.connect(func() -> void:
+				_point(path, level)
+				looked.emit(level))
+			cell.mouse_exited.connect(func() -> void:
+				if pointed == path and pointed_level == level:
+					_point(-1, 0))
+			cells.append(cell)
+			add_child(cell)
+	for label: Label in [_more_title, _more, _more_place]:
+		add_child(label)
+	_more.size = Vector2(_half() - 28, 48)
+	_more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_more.add_theme_constant_override("line_spacing", -3)
 	hide()
 
 
-func _path_button(path: int) -> Button:
-	var made := Style.button("")
-	made.custom_minimum_size = Vector2(WIDTH - 34, 108)
-	made.pressed.connect(func() -> void: wants_upgrade.emit(path))
-	made.mouse_entered.connect(func() -> void: pointed = path)
-	made.mouse_exited.connect(func() -> void:
-		if pointed == path:
-			pointed = -1)
-	var title := Style.label("", 18)
-	title.position = Vector2(14, 8)
-	var price := Style.label("", 18, Look.ACCENT)
-	price.position = Vector2(WIDTH - 34 - 134, 8)
-	price.size.x = 120
-	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var text := Style.label("", 16, Look.SOFT)
-	text.position = Vector2(14, 36)
-	text.size = Vector2(WIDTH - 62, 66)
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.add_theme_constant_override("line_spacing", -2)
-	var place := Style.label("", 15, Look.NEXT)
-	place.position.x = 32
-	place.size.x = WIDTH - 80
-	place.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	place.add_theme_constant_override("line_spacing", -2)
-	for label: Label in [title, price, text, place]:
-		made.add_child(label)
-	made.draw.connect(func() -> void:
-		# three marks: how far this path is
-		if tower == null:
-			return
-		var done := tower.level if tower.path == path else 0
-		for i in 3:
-			var at := Vector2(24 + title.get_minimum_size().x + i * 13, 21)
-			made.draw_circle(at, 4.0, Look.ACCENT if i < done else Color(1, 1, 1, 0.2), true, -1.0, true)
-		if place.text != "":
-			# a small pin on the map, for the line that says where
-			var pin := Vector2(21, place.position.y + 9)
-			made.draw_colored_polygon([pin + Vector2(-4.4, 0), pin + Vector2(4.4, 0), pin + Vector2(0, 8.5)], Look.NEXT)
-			made.draw_circle(pin + Vector2(0, -1.5), 5.0, Look.NEXT, true, -1.0, true)
-			made.draw_circle(pin + Vector2(0, -1.5), 1.9, Look.PANEL.darkened(0.3), true, -1.0, true))
-	_paths.append(made)
-	_titles.append(title)
-	_texts.append(text)
-	_places.append(place)
-	_prices.append(price)
-	return made
+func _half() -> float:
+	return Cell.SIZE.x * 3 + GAP * 2
+
+
+func _left(path: int) -> float:
+	return GAP + HEAD + path * (_half() + OR)
+
+
+## At the bottom of the window. Its right end is where the last card ends, and Sell and Back lie left of the first one,
+## so that a double click on them can't pick a card.
+func settle(screen: Vector2) -> void:
+	position = Vector2(minf(screen.x / 2.0 + 444.0, screen.x - FOR_START) - WIDE, screen.y - HIGH).round()
+
+
+func under(mouse: Vector2) -> bool:
+	return visible and Rect2(position, size).has_point(mouse)
 
 
 func open(chosen: Tower) -> void:
+	if chosen != tower:
+		forget()
 	tower = chosen
-	pointed = -1
 	visible = tower != null
-	if tower:
-		# the widest reach it can buy next; not changed by buying, so that the buttons stay under the mouse
-		_reach = tower.stats.range
-		for i in 2:
-			if tower.price(i) >= 0:
-				_reach = maxf(_reach, Tuning.stats(tower.kind, i, tower.level + 1).range)
-		_reach += 14.0
 	refresh()
+
+
+## Nothing is pointed at while a tower hangs at the mouse.
+func forget() -> void:
+	if pointed >= 0:
+		_point(-1, 0)
+
+
+func _point(path: int, level: int) -> void:
+	pointed = path
+	pointed_level = level
+	for cell in cells:
+		cell.meant = cell.path == path and cell.level == level
+		cell.queue_redraw()
+	_tell()
+
+
+## Only the next level can be bought, and only by a click on itself.
+func _press(cell: Cell) -> void:
+	if cell.ready_to_buy():
+		wants_upgrade.emit(cell.path)
+		# from here on it is about the next one, until the mouse moves on
+		forget()
+	elif cell.state == Cell.State.NEXT:
+		too_dear.emit()
 
 
 func refresh() -> void:
 	if tower == null:
 		return
-	var info: Dictionary = Tuning.TOWERS[tower.kind]
-	_name.text = info.name
+	_name.text = Tuning.TOWERS[tower.kind].name
 	_sell.text = "Sell  %d" % tower.sell_value()
-	for i in 2:
-		var path: Dictionary = info.paths[i]
-		var cost := battle.level_cost(tower, i)
-		var closed := tower.path >= 0 and tower.path != i
-		_paths[i].visible = not closed
-		_titles[i].text = path.name
-		_prices[i].text = "full" if cost < 0 else "free" if cost == 0 else str(cost)
-		var enough := cost >= 0 and battle.gold >= cost
-		_paths[i].disabled = not enough
-		_prices[i].add_theme_color_override("font_color", Look.ACCENT if enough else Color(Look.SOFT, 0.6))
-		_titles[i].add_theme_color_override("font_color", Look.CREAM if enough or cost < 0 else Color(Look.CREAM, 0.6))
-		var level := mini(tower.level if tower.path == i else 0, 2)
-		_texts[i].text = path.levels[level].text
-		_places[i].text = path.levels[level].place
-		_places[i].position.y = 40 + _texts[i].get_line_count() * 21
-		_paths[i].custom_minimum_size.y = _places[i].position.y + 14 + _places[i].get_line_count() * 19
-		_paths[i].queue_redraw()
-	reset_size()
+	for cell in cells:
+		cell.visible = tower.path in [-1, cell.path]
+		cell.show_level(tower, battle.level_cost(tower, cell.path), battle.gold, Plain.pace(battle))
+	_tell()
 
 
-## Beside the tower's reach (at: the tower on the screen), so that the panel doesn't hide what a path would do.
-## Always fully in the window.
-func settle(at: Vector2, screen: Vector2) -> void:
-	var most := screen.x - size.x - 12.0
-	var middle := at.x + battle.wind.x * float(tower.stats.drift)
-	var x := maxf(at.x + 76.0, middle + _reach)
-	if x > most:
-		x = minf(at.x - 76.0, middle - _reach) - size.x
-	if x < 12.0:
-		x = at.x + 76.0 if at.x + 76.0 <= most else at.x - 76.0 - size.x
-	position = Vector2(clampf(x, 12.0, most), clampf(at.y - size.y * 0.5, 84.0, screen.y - size.y - 104.0)).round()
+## The words around the cells: where the level pointed at, or else the next one, wants to be.
+func _tell() -> void:
+	if tower == null:
+		return
+	var info: Dictionary = Tuning.TOWERS[tower.kind]
+	var open_both := tower.path < 0
+	for path in 2:
+		_titles[path].visible = tower.path in [-1, path]
+		_titles[path].text = info.paths[path].name
+		_places[path].visible = open_both
+		_places[path].text = info.paths[path].levels[pointed_level - 1 if pointed == path else 0].place
+		_places[path].position.x = _titles[path].position.x + _titles[path].get_minimum_size().x + 32.0
+	for label: Label in [_more_title, _more, _more_place]:
+		label.visible = not open_both
+	if not open_both:
+		var level := pointed_level if pointed >= 0 else mini(tower.level + 1, 3)
+		var at: Dictionary = info.paths[tower.path].levels[level - 1]
+		var left := _left(1 - tower.path) + 14.0
+		_more_title.text = "Level %d%s" % [level, "" if level > tower.level else ", yours"]
+		_more_title.position = Vector2(left, 7)
+		_more.text = at.text
+		_more.position = Vector2(left, 30)
+		_more_place.text = at.place
+		_more_place.position = Vector2(left + 18, 85)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if tower == null:
+		return
+	var back := Style.box(Color(Look.PANEL, 0.95), 18, Color(1, 1, 1, 0.16))
+	back.corner_radius_bottom_left = 0
+	back.corner_radius_bottom_right = 0
+	draw_style_box(back, Rect2(0, 0, WIDE, HIGH + 2))
+	for cell in cells:
+		if cell.visible and cell.level > 1:
+			# the step from the level before it
+			var at := cell.position + Vector2(-GAP / 2.0, Cell.SIZE.y / 2.0)
+			var ink := Look.ACCENT if cell.state != Cell.State.LATER else Color(Look.SOFT, 0.45)
+			draw_polyline([at + Vector2(-2.5, -5), at + Vector2(2.5, 0), at + Vector2(-2.5, 5)], ink, 2.0, true)
+	if tower.path < 0:
+		for path in 2:
+			_pin(_places[path].position + Vector2(-10, 10))
+		draw_string(get_theme_default_font(), Vector2(_left(1) - OR, TITLE + Cell.SIZE.y / 2.0 + 5.0), "or", HORIZONTAL_ALIGNMENT_CENTER, OR, 14, Look.SOFT)
+	else:
+		draw_style_box(Style.box(Color(0, 0, 0, 0.16), 12, Color(1, 1, 1, 0.05)), Rect2(_left(1 - tower.path), 7, _half(), HIGH - 14))
+		_pin(_more_place.position + Vector2(-10, 10))
+
+
+## A small pin on the map, for the line that says where.
+func _pin(at: Vector2) -> void:
+	draw_colored_polygon([at + Vector2(-4.4, 0), at + Vector2(4.4, 0), at + Vector2(0, 8.5)], Look.NEXT)
+	draw_circle(at + Vector2(0, -1.5), 5.0, Look.NEXT, true, -1.0, true)
+	draw_circle(at + Vector2(0, -1.5), 1.9, Look.PANEL.darkened(0.3), true, -1.0, true)

@@ -12,69 +12,69 @@ It must stay a tower defence game.
 
 ## For the director
 
-Run 4 (2026-12-23) worked on order 4. Orders 1 to 3 still pass their tests. **There is no open order left.**
+Run 9 (2026-12-24) built order 4: **lines A, B and D are met, C (the rise) clearly for only 4 of 8 pennants.** Runs 6 to 8
+did 1 to 3, not judged by you yet. No other order is open. All below on seeds not tuned with, unless it says otherwise.
 
-- **Order 4: done, but only bots have judged the balance.**
-  - Away: a closed page or a sleeping tab pays gold (an hour is 6 waves' worth, four hours 12, at most 18). After 15
-    minutes three ships wait too: each brings the winds of the next 5 waves and a cargo. Pointing at one shows its first
-    route on the field and marks the towers that would miss it. Taking one is the decision. They also come after every
-    airship, and then the game goes on until the player looks.
-  - The rise: from wave 18 the harbour may rise. Towers and gold stay below; one of three pennants (standing rules, eight
-    in all) is kept. The new run starts at half the wave with a full purse, and nothing comes before Start.
-- **Measured with the careful bot:** first rise after 10 minutes; back at the old wave in about 4 (Loose anchors 5); an
-  hour away is worth about 3.5 minutes of play.
-- **Weak:**
-  - No test compares the courses. Calm and Trade may both be the safe pick: look whether you ever take the storm.
-  - Close ranks is mild. Loose anchors works, but nothing shows that it is worth taking.
-  - Only the first rise is balanced, and after eight rises there are no pennants left, so no further one.
-  - Fresh sails and Old anchors may be chores (move every wave, never move): judge by playing.
-- **Older doubts that stay:** up to wave 9 a sensible layout wins in all 8 winds. Levels 2 and 3 of the upgrades are
-  proven by tests tuned together with the rules; judge Whirl 2, Whirl 3 and Flurry 2 by playing.
-- Not tried by anyone: the sounds (now also horn and rise), touch, phones, Safari, Firefox, a real graphics card, a tab
-  that is really hidden (the page's clock was moved instead).
-- Idea for later: heights that differ in more than colour, for example a sky with two routes.
+- **Ships** (1301 to 1310, 20 offers; best = most gold a minute until the course ends, mean of three bots). Before, on
+  951 to 960: Storm front best 16 of 17 times offered. Now: Turning wind 7 of 11, Trade 4, Storm, Swinging and Calm 3 each.
+- **Lazy line:** always the best paid ship brings 92% of the best one's gold, as much as any ship at random (before 99.6%).
+  Chosen by your own towers it is 98%. But that chooser (`fits`) reckons more than a newcomer would, a simpler one is untried.
+- **An hour of losing** (1321, waves 6, 12, 19): 287, 468, 673 gold at most; five good minutes 801, 1403, 1676. Before (951):
+  11,600 to 88,900 an hour. Whole games lose about as often as before (951 to 955: 23 times with one move a wave, was 26).
+- **The rise:** how much tougher balloons a layout built for the pennant stands than one that doesn't know it; in brackets the
+  same without the pennant, where 1 or less means it is really another layout. Two seeds each, so very noisy.
+  On 1311 and 1312: Old anchors 2.64 (1.32), Close ranks 1.87 (1.41), Fresh sails 1.77 (1.00), Last light 1.47 (1.31),
+  Lone watch 1.19 (1.14), Loose anchors 1.02 (0.96), Tail shot 0.95 (1.27).
+- **What fails:** Headwind (0.98 on 951), Loose anchors, Tail shot, nearly Lone watch. Old layouts already stand in the slow air Headwind
+  rewards; hits of 0.6 and 1.4 (1.03), or strong hits only outside the slow air (0.86), were no better on 951 to 953.
+- **Doubts:** both layouts have the same kinds, by the way it is measured. A kit is worth little in gold. In Calm air a bot
+  once lost 8 times in 5 waves. The ship cards are full: seven small lines, about 11 px in the homepage card.
+- Not tried by anyone: all sounds, touch, phones, Safari, Firefox, a real graphics card, a really hidden tab.
 
 ## The game now
 
-One map, endless waves, 20 lives a wave. Four towers (Needler, Bellows, Storm lantern, Mortar) with two paths of three
-levels; plain, swift and plated balloons, and an airship every 10th wave. The wind follows from the wave number unless a
-ship's course replaces it; waves 1 and 2 are calm. Towers move for free: in a fight that is a plan for the next wind. A
-lost wave restarts with your gold plus a loan that grows. Every rise brings a pennant, a brighter lamp (all hits harder)
-and another sky.
+Endless waves, 20 lives each, and a river whose course the wind decides; waves 1 and 2 are calm. Four towers with two paths
+of three levels; plain, swift and plated balloons, and an airship every 10th wave. Wind and leading kind follow from the wave
+number. Towers move for free: in a fight that is a plan for the next wave. A ship sets the winds of 5 waves, gives and takes
+something, and brings a cargo; in a storm no tower sails. A wave holds its gold once: a retry pays only what it has not paid
+yet, and its loans shrink to nothing (`battle.ledger`). Every rise brings a pennant that gives and takes, a brighter lamp (all
+hits harder) and another sky. Hold the mouse on the river (or G) for the gust, Enter calls.
 
 `main.gd` joins rules, view, sound and input. `rules/` has no nodes: `battle.gd` runs in fixed steps and lists events,
-which the view and the sound read. `arms.gd` is what each tower does, `bonds.gd` what towers do together, `outlook.gd`
-what each reaches in this wind and the next, `courses.gd` the ships, `away.gd` the pay for time away, `ascent.gd` the
-rise, `pennants.gd` the standing rules, `view/deeds.gd` all that is shown before it happens. Numbers are in `tuning.gd`,
-or at the top of the subject's own file.
-
-A new tower: an entry in `tuning.gd` (and `TOWER_ORDER`), a function in `arms.gd`, a drawing in `view/atlas.gd`, a
-branch in `view/towers_view.gd`. A new pennant: an entry in `pennants.gd`, and for damage or speed a line in `apply`.
+which the view and the sound read. `arms.gd` is what each tower does, `bonds.gd` what towers do together, `route.gd` the
+river with lull, rapids and a pace per kind, `waves.gd` who comes, `outlook.gd` what a place and a move are worth,
+`gust.gd` the gust (`hand.gd` its input), `courses.gd` the ships, `away.gd` the pay for time away, `ascent.gd` the rise,
+`pennants.gd` the standing rules, `standing.gd` what they, the course and the cargo make of a tower at a place (battle, bot
+and advice all ask there), `plain.gd` the dock's numbers (`ui/tower_panel.gd`), `view/deeds.gd` and `view/advice.gd` what is
+shown before it happens. Numbers are in `tuning.gd` or atop their own file.
+A new tower: `tuning.gd` (and `TOWER_ORDER`), `arms.gd`, `view/atlas.gd`, `view/towers_view.gd`, `OPENS` in `outlook.gd`.
+A new level: `count`, `unit`, `words` in `tuning.gd`, `plain.gd` if its number is no plain stat, `_measured` in the test.
 
 ## Traps
 
-- On localhost only and without touching the save: `--query "wave=14&gold=2000&demo=1&speed=2"` starts a later wave,
-  `show=fence` a small scene for one upgrade (`SCENES` in `demo.gd`), `ships=1`, `away=60`, `rise=1` (wave 18
-  or later) and `pennants=headwind,lone` the rest. Balloons need about 10 s to get there.
-- `play.mjs` can't hold a drag for a picture: import `launch, openGame` from it and use `page.mouse` yourself.
-- To test being away with a real save, shift `Date.now` in the page. The browser stores a save 2 to 3 s late.
-- A reach that drifts downwind moves along with the route and cancels the wind: keep `drift` small.
-- A balloon's way is not pace times time: use `route.ahead(d, pace * seconds)` and `Ascent.hurry`.
-- Ask `battle.wind_of(wave)`, not `Wind.vector(wave)`, and `battle.moves_for()` for the wind a moved tower is meant for.
-- A break can last 25 s or nearly for ever: test `break_time > Tuning.BREAK_TIME`, not `tries > 0`.
-- Whatever changes towers or winds must raise `battle.changes`: `late()` and `fences()` are cached.
-- Damage is flat but layers harden, so "tears a layer" must be multiplied by `hp_max`.
-- `return x if a else [] as Array[Dictionary]` gives an untyped array and fails only while running.
-- `demo.gd` is the bot, and balances the game in the tests. Its luck swings by several losses, so compare several
-  (`Bot.taste`) and check a tuned number on seeds not used to choose it.
+- **The judge** is `test/judge.gd` (usage at its top), and `the_wind_decides` in `run.gd` its short form. One seed says little.
+- **The judge of the gust** is `test/hands.gd -- <seeds>`, a minute a seed. `COSTS=1` prints by how many lives a wave is lost.
+- **The judge of ships, rise and losses** is `test/choices.gd -- ships|rise|losing <seeds>`: 25 s, 20 s a pennant, 60 s a seed.
+- After an early call balloons fly in `BREAK` too: ask `battle.behind` and `b.wave`, not `battle.wave`, for the old wave.
+- A save brings its own winds: set `battle.forecast` after `Save.unpack`, or all 8 winds are secretly the same one.
+- On localhost, without touching the save: `--query "wave=14&gold=2000&demo=1&speed=2"` starts a later wave, `show=fence`
+  a scene for one upgrade (`SCENES` in `demo.gd`), `ships=1` (or `ships=storm`), `away=60`, `rise=1`, `pennants=headwind,lone` the rest.
+- `play.mjs` can't hold: import `launch, openGame`, use `page.mouse`. The gust: `wave=21&gold=1300&demo=1&speed=1`, 35 s.
+- A balloon's way is not pace times time: use `route.ahead(d, pace * seconds, b.ride)` and `Ascent.hurry`.
+- Ask `battle.wind_of(wave)`, not `Wind.vector(wave)`; `battle.moves_for()` tells which wave a move is for.
+- A break can last for ever: test `break_time`, not `tries`. Whatever changes towers or winds raises `battle.changes`.
+- The bot (`demo.gd`) swings by several losses: compare several. Used up: seeds to 105, 601 to 605,
+  811 to 825, 901 to 931, 951 to 960, 1001 to 1005, 1101 to 1110, 1201 to 1205, 1301 to 1312, 1321.
+- A cell's words must fit two lines of about 17 letters: `test/dock_tests.gd` names those that don't (`-- only dock`).
+- Headwind at 0.42 made a judge run for ever, not understood. "Back in half the time" with it passes only just (4.5 of 4.9 min).
+- For a quick look, `godot --headless --path <project> --export-pack Web <file>` takes 4 s: copy it to `web/index.pck`.
 - `kit.py` only shows errors: for the reports run Godot with `test/run.gd` in a terminal (`script -qc`), with
-  `-- thorough` for both winds or `-- sky` for ships and rises alone. A build takes 2 minutes: run it in the background.
+  `-- thorough` for four winds or `-- sky` for ships and rises alone. A build takes 2 minutes: run it in the background.
 
 ## Learned from the web
 
-- Into the Breach shows every consequence on the board before it happens: hence the previews, also for ships.
-  https://gamedeveloper.com/design/-i-into-the-breach-i-dev-on-ui-design-sacrifice-cool-ideas-for-the-sake-of-clarity-every-time-
-- Players leave The Perfect Tower II over "boring and grindy, a repetitive upgrade loop": hence a rise gives a rule.
-  https://vaporlens.app/app/1197260/the_perfect_tower_ii/stats/analysis
-- Reward the best run, not the sum of all: resetting at the same point gives nothing.
-  https://gamedeveloper.com/design/the-math-of-idle-games-part-iii
+- An enemy that one tower alone can beat is a tax, not a decision, and range outweighs damage (Defender's Quest): hence
+  several answers to every kind, and rivers further apart than any reach.
+  https://gamedeveloper.com/design/optimizing-tower-defense-for-focus-and-thinking---defender-s-quest
+- Slay the Spire's boss relics: a big gift, and a price that hurts one deck and not the next. Hence what ships and pennants take.
+  https://steamcommunity.com/app/646570/discussions/0/1742232339939829970

@@ -16,6 +16,8 @@ var flicker := 0.0
 var dark := 0.0
 ## Runs from 1 to 0 while the beam sweeps after a cleared wave.
 var sweep := 0.0
+## The player's gust leans flags and flame over: 1 when it blows, fading.
+var gust := 0.0
 var _time := 0.0
 ## Smooth-edged lines need the normal blending, the baked pictures the premultiplied one.
 var _plain := Node2D.new()
@@ -33,6 +35,7 @@ func update(delta: float) -> void:
 	var goal := 0.0 if dark > 0.0 else 0.15 + 0.85 * battle.lives / float(battle.most_lives())
 	light = move_toward(light, goal, delta * (4.0 if dark > 0.0 else 0.8))
 	flicker = move_toward(flicker, 0.0, delta * 1.6)
+	gust = move_toward(gust, 0.0, delta / 1.6)
 	sweep = move_toward(sweep, 0.0, delta / 1.9)
 	queue_redraw()
 	_plain.queue_redraw()
@@ -62,8 +65,10 @@ func _draw() -> void:
 			[Bake.glow(Color("ffe2a0"), bright), Color(0, 0, 0, 0), Bake.glow(Color("ffe2a0"), bright * 0.4), Color(0, 0, 0, 0)])
 	draw_texture_rect(texture, Rect2(PLACE, SIZE), false)
 
-	atlas.put(self, "glow", LAMP, Bake.glow(Color("ffc873"), 0.25 + 0.95 * glow), Vector2.ONE * (1.6 + 1.3 * glow + 0.05 * sin(_time * 2.2)))
-	atlas.put(self, "glow", LAMP, Bake.glow(Color("fff3d0"), 0.3 + glow), Vector2.ONE * 0.42)
+	var blown := smoothstep(0.0, 0.6, gust)
+	var lamp := LAMP + Vector2(-13, 2) * blown
+	atlas.put(self, "glow", lamp, Bake.glow(Color("ffc873"), 0.25 + 0.95 * glow), Vector2(1.0 + 0.35 * blown, 1.0 - 0.2 * blown) * (1.6 + 1.3 * glow + 0.05 * sin(_time * 2.2)))
+	atlas.put(self, "glow", lamp, Bake.glow(Color("fff3d0"), 0.3 + glow), Vector2(1.0 + 0.8 * blown, 1.0 - 0.3 * blown) * 0.42)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -82,8 +87,9 @@ func _far_island(at: Vector2, size: float) -> void:
 
 ## A pennant that streams with the wind and hangs in calm air.
 func _flag(at: Vector2, color: Color, number: int) -> void:
-	var force := battle.wind.length()
-	var way := (battle.wind + Vector2(0.05, 0.28 * (1.0 - force))).normalized()
+	var wind := battle.wind.lerp(Vector2(-1.2, -0.12), smoothstep(0.0, 0.6, gust))
+	var force := wind.length()
+	var way := (wind + Vector2(0.05, 0.28 * (1.0 - force))).normalized()
 	var side := way.orthogonal()
 	var top := PackedVector2Array()
 	var bottom := PackedVector2Array()
