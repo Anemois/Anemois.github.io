@@ -65,6 +65,32 @@ to three guests send inputs and draw what the host sends.
 - Everything also works alone.
 
 
+## Starting and ending a run
+
+A run that hits the usage limit stops in the middle, and Anemois wants to
+continue that chat by hand instead of losing its work. So each run leaves a
+marker with its start time (Taipei, from `date`) while it works:
+`games/<game>/godot/RUNNING.md` for a worker, `games/anefk/godot/REVIEWING.md`
+for the director.
+
+**Start**: before anything else, a worker looks for its own marker, the director
+for all five.
+
+- *Older than 90 minutes*: that run was cut off. Pause all five schedules with
+  `update_trigger` (`enabled: false`, found with tool search), leave the marker,
+  and do nothing else. Tell Anemois which run was cut off and when it started,
+  also as a push notification if the schedules were still on and there is a tool
+  for it.
+- *Younger*: that run may still be going, so end without doing any work. (For
+  the director, a worker's young marker is normal.)
+- *None*: push your marker, then begin.
+
+**End**: the last push removes your marker, also when the order isn't finished.
+
+**Continued by Anemois after a cut-off**: fetch, go on from where you stopped,
+and end as always, whatever the time is.
+
+
 ## The two files that carry the work from run to run
 
 Every chat starts fresh and reads both, so each line has to earn its place.
