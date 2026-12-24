@@ -12,8 +12,9 @@ var placing := ""
 var spot := Vector2.ZERO
 ## The tower being dragged to `spot`.
 var dragged: Tower = null
-## The path the player points at in the chosen tower's panel, -1 for none: shown on the field before it is paid.
+## The path and the level the player points at in the dock, -1 for none: shown on the field before it is paid.
 var pointed := -1
+var pointed_level := 0
 var deeds := Deeds.new()
 ## The towers that miss the wind of a ship the player looks at, shown instead of the usual ones.
 var asked: Variant = null
@@ -88,10 +89,17 @@ func update(delta: float) -> void:
 	_top.queue_redraw()
 
 
-## The stats of the chosen tower, or those it would have with the path the player points at.
+## The stats of the chosen tower, or those it would have with the level the player points at.
 func _chosen_stats() -> Dictionary:
-	return chosen.stats if pointed < 0 or chosen.price(pointed) < 0 \
-		else Tuning.stats(chosen.kind, pointed, chosen.level + 1)
+	return chosen.stats if pointed < 0 else Tuning.stats(chosen.kind, pointed, pointed_level)
+
+
+## The wind (0 now, 1 next) in which the level pointed at is shown: the next one if only that brings the river to it.
+func _shown_wind() -> int:
+	if pointed < 0 or chosen.sail < 1.0:
+		return 0
+	var stats := _chosen_stats()
+	return 1 if battle.outlook.misses(0, stats, chosen.pos) and not battle.outlook.misses(1, stats, chosen.plan) else 0
 
 
 ## What the view of its deeds should show.
@@ -104,8 +112,9 @@ func _subject() -> Dictionary:
 	var shown := chosen if chosen else hovered
 	if placing != "" or dragged or shown == null or not chosen and shown.sail < 1.0:
 		return {}
-	return {"kind": shown.kind, "stats": _chosen_stats() if chosen else shown.stats, "spot": shown.pos if shown.sail >= 1.0 else shown.plan,
-		"which": 0, "mover": shown, "strength": 1.0 if chosen else 0.6, "moving": false}
+	var which := _shown_wind() if chosen else 0
+	return {"kind": shown.kind, "stats": _chosen_stats() if chosen else shown.stats, "spot": shown.pos if shown.sail >= 1.0 and which == 0 else shown.plan,
+		"which": which, "mover": shown, "strength": 1.0 if chosen else 0.6, "moving": false}
 
 
 func _draw_reaches() -> void:
@@ -137,7 +146,10 @@ func _draw_reaches() -> void:
 		var stats := _chosen_stats()
 		if changing and pointed < 0:
 			_reach(1, chosen.plan, stats, Look.NEXT, 0.6)
-		_reach(0, chosen.pos if chosen.sail >= 1.0 else chosen.plan, stats, Look.ACCENT, 1.0)
+		if _shown_wind() == 1:
+			_reach(1, chosen.plan, stats, Look.NEXT, 1.0)
+		else:
+			_reach(0, chosen.pos if chosen.sail >= 1.0 else chosen.plan, stats, Look.ACCENT, 1.0)
 	elif hovered and hovered.sail >= 1.0:
 		_reach(0, hovered.pos, hovered.stats, Look.ACCENT, 0.6)
 
@@ -180,8 +192,14 @@ func _tower(tower: Tower) -> void:
 	# it pops up with a little overshoot when placed
 	var grow := 1.0 if tower.born >= 1.0 else 1.0 + 0.35 * sin(tower.born * PI) - pow(1.0 - tower.born, 2.0)
 	var size := Vector2.ONE * grow
-	var part := Atlas.tower_part(tower.kind, tower.path, tower.level)
-	var lit := Look.STORM if tower.kind == "lantern" and tower.path != 1 else Color("ffb070")
+	# the chosen one already looks like the level pointed at
+	var grown := tower == chosen and pointed >= 0
+	var path := pointed if grown else tower.path
+	var level := pointed_level if grown else tower.level
+	var part := Atlas.tower_part(tower.kind, path, level)
+	var lit := Look.STORM if tower.kind == "lantern" and path != 1 else Color("ffb070")
+	if grown and level > tower.level:
+		atlas.put(self, "glow", at, Bake.glow(Look.ACCENT, 0.42 + 0.12 * sin(_time * 5.0)), Vector2.ONE * 1.3)
 	atlas.put(self, "glow", at + Vector2(0, 30), Bake.glow(lit, 0.34), Vector2(0.85, 0.42))
 	atlas.put(self, "mooring", at + Vector2(0, 13), Color.WHITE, size, lean)
 	atlas.put(self, "glow", at + Vector2(0, 12), Bake.fade(Look.INK, 0.6), Vector2(0.42, 0.17))
@@ -189,7 +207,7 @@ func _tower(tower: Tower) -> void:
 	match tower.kind:
 		"needler":
 			var back := Vector2.from_angle(tower.shown_aim) * -7.0 * kick * kick
-			var turn := tower.shown_aim if not (tower.path == 1 and tower.level == 3) else tower.turned
+			var turn := tower.shown_aim if not (path == 1 and level == 3) else tower.turned
 			if tower.heat > 0.05:
 				atlas.put(self, "glow", at, Bake.glow(Color("ff7a3c"), 0.75 * tower.heat), Vector2.ONE * (0.75 + 0.1 * sin(_time * 30.0) * tower.heat))
 			atlas.put(self, part, at + back + Vector2(0, -2), Color.WHITE, size, turn)
@@ -204,14 +222,14 @@ func _tower(tower: Tower) -> void:
 			atlas.put(self, part, at + Vector2(0, -2), Color.WHITE, size * breath, turn)
 		"lantern":
 			atlas.put(self, part, at + Vector2(0, 14), Color.WHITE, size, lean)
-			var tall := 3.0 * tower.level if tower.path == 1 else 0.0
+			var tall := 3.0 * level if path == 1 else 0.0
 			var shine := 0.35 + 0.1 * sin(_time * 3.0 + tower.pos.y) + kick * 0.9
-			atlas.put(self, "glow", at + Vector2(0, -14 - tall), Bake.glow(lit if tower.path != 1 else Color("ffd078"), shine), Vector2.ONE * (0.6 + 0.35 * kick))
-	# one spark of light per level on the mooring's rim
-	for i in tower.level:
-		var pip := at + Vector2((i - (tower.level - 1) / 2.0) * 10.0, 26)
+			atlas.put(self, "glow", at + Vector2(0, -14 - tall), Bake.glow(lit if path != 1 else Color("ffd078"), shine), Vector2.ONE * (0.6 + 0.35 * kick))
+	# one spark of light per level on the mooring's rim, pale when it is not paid yet
+	for i in level:
+		var pip := at + Vector2((i - (level - 1) / 2.0) * 10.0, 26)
 		atlas.put(self, "dot", pip, Bake.fade(Look.INK, 1.0), Vector2.ONE * 0.52)
-		atlas.put(self, "dot", pip, Look.ACCENT, Vector2.ONE * 0.36)
+		atlas.put(self, "dot", pip, Look.ACCENT if i < tower.level else Look.NEXT, Vector2.ONE * 0.36)
 
 
 ## The true reach in this wind (which 0) or the next (1): the circle the wind moves downwind,
@@ -285,7 +303,14 @@ func _draw_top() -> void:
 		_say(["wave %d" % (battle.wave + which), "no better against %s" % _them(which) if change in [-1, 0, 1, 2] else "%+d%% against %s" % [change, _them(which)]],
 			[Look.NEXT if which else Look.ACCENT, Look.CREAM if change > 2 else Look.BAD if change < -2 else Look.SOFT], spot)
 	elif chosen and pointed >= 0:
-		_say([_promise(_chosen_stats())], [Look.ACCENT], chosen.pos)
+		var which := _shown_wind()
+		var stats := _chosen_stats()
+		if stats.get("fence", 0.0) <= 0.0 and battle.outlook.misses(which, stats, chosen.plan if which else chosen.pos):
+			_say(["hardly reaches the river here"], [Look.BAD], chosen.pos)
+		elif which == 1:
+			_say(["next wave", _seconds(1, stats, chosen.plan) + " in reach"], [Look.NEXT, Look.CREAM], chosen.plan)
+		else:
+			_say([_promise(stats)], [Look.ACCENT], chosen.pos)
 
 
 ## Who leads this wave (0) or the next (1), in words.
@@ -321,6 +346,8 @@ func _say(words: Array, colors: Array, over: Vector2) -> void:
 		wide += font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + gap
 	var at := over + Vector2(-wide / 2.0, -50.0 if over.y > 175.0 else 66.0)
 	at.x = clampf(at.x, 20.0, Tuning.FIELD.x - wide - 20.0)
+	# above the dock
+	at.y = minf(at.y, 586.0)
 	_top.draw_style_box(Style.box(Look.PANEL, 10), Rect2(at + Vector2(-12, -21), Vector2(wide + 24, 30)))
 	for i in words.size():
 		_top.draw_string(font, at, words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, colors[i])

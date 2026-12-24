@@ -5,11 +5,14 @@ const Bot := preload("res://demo.gd")
 const SkyTests := preload("res://test/sky.gd")
 const Games := preload("res://test/games.gd")
 const HandTests := preload("res://test/hand_tests.gd")
+const DockTests := preload("res://test/dock_tests.gd")
 
 var failed := false
 
 
 func _initialize() -> void:
+	# before the first frame nothing in the tree is ready
+	await process_frame
 	var args := OS.get_cmdline_user_args()
 	if "only" in args:
 		# -- only answers advice: just these
@@ -26,6 +29,7 @@ func _initialize() -> void:
 		quit(1 if failed else 0)
 		return
 	hands()
+	dock()
 	wind_and_route()
 	reach()
 	layers_and_armour()
@@ -67,6 +71,16 @@ func hands() -> void:
 	var tests := HandTests.new()
 	tests.expect = expect
 	tests.arena = arena
+	tests.all()
+
+
+## The dock of the chosen tower, in dock_tests.gd.
+func dock() -> void:
+	var tests := DockTests.new()
+	tests.expect = expect
+	tests.arena = arena
+	tests.run = run
+	tests.root = root
 	tests.all()
 
 

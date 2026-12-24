@@ -34,6 +34,7 @@ var _speed := Style.button("x1", 17)
 var _sound := Style.button("Sound on", 17)
 var _buttons := HBoxContainer.new()
 var _hint := Style.label("", 19)
+var _urgent := false
 var _tip := Style.label("", 17, Look.SOFT)
 var _banner := Style.label("", 46)
 var _under := Style.label("", 21, Look.SOFT)
@@ -184,18 +185,20 @@ func update(delta: float) -> void:
 	bar.position = Vector2((screen.x - bar.size.x) / 2.0, screen.y - 84)
 	for label: Label in [_hint, _tip]:
 		label.reset_size()
-		label.position = Vector2(roundf((screen.x - label.size.x) / 2.0), screen.y - 134)
+		label.position = Vector2(roundf((screen.x - label.size.x) / 2.0), 76.0 if panel.visible else screen.y - 134)
+	panel.settle(screen)
 	_banner_left -= delta
 	var seen := clampf(minf(_banner_left * 1.6, (_banner_time - _banner_left) * 5.0), 0.0, 1.0)
 	_banner.modulate.a = seen
 	_under.modulate.a = seen
 	_banner.size = Vector2(screen.x, 60)
-	_banner.position = Vector2(0, 98 - 10.0 * (1.0 - seen))
+	var lower := 24.0 if panel.visible and (_tip.visible or _hint.visible) else 0.0
+	_banner.position = Vector2(0, 98 + lower - 10.0 * (1.0 - seen))
 	_under.size = Vector2(screen.x, 30)
-	_under.position = Vector2(0, 156)
+	_under.position = Vector2(0, 156 + lower)
 	ships.update(delta, screen)
-	bar.visible = not ships.visible
-	_hint.visible = _hint.text != "" and _tip.text == "" and not ships.visible
+	bar.visible = not ships.visible and not panel.visible
+	_hint.visible = _hint.text != "" and _tip.text == "" and not ships.visible and (_urgent or not panel.visible)
 	_vane.visible = not ships.visible
 	_up.visible = Ascent.ready(battle) and not _menu.visible and not ships.visible
 	_up.position = Vector2(screen.x - _up.size.x - 14, 74)
@@ -287,8 +290,10 @@ func banner(text: String, under: String, seconds := 3.0) -> void:
 	_banner_time = seconds
 
 
-func hint(text: String) -> void:
+## An urgent one is shown at the top while the dock has its place.
+func hint(text: String, urgent := false) -> void:
 	_hint.text = text
+	_urgent = urgent
 
 
 ## What the picked or pointed-at tower card is about. It takes the hint's place.
@@ -308,7 +313,7 @@ func show_settings(paused: bool, speed: int, sound: bool) -> void:
 
 func pointed_card() -> String:
 	for card in cards:
-		if card.is_hovered():
+		if bar.visible and card.is_hovered():
 			return card.kind
 	return ""
 

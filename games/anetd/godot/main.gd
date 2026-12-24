@@ -23,7 +23,7 @@ const HINTS := {
 	"rise": "You have come far enough to rise to a higher sky. There is no hurry.",
 	"start": "Build a whole harbour at once: nothing comes before you press Start.",
 	"ships": "Three ships wait at the pier. Each brings a cargo, and the winds of the next 5 waves.",
-	"upgrade": "Click a tower to upgrade it. Point at one of its two paths to see it on the field first.",
+	"upgrade": "Click a tower to upgrade it. It takes one of its two paths, for good: point at a level to see it first.",
 }
 
 ## Why a wave was lost, when the towers did reach the route: by the kind that got through most.
@@ -128,6 +128,15 @@ func _ready() -> void:
 		if battle.upgrade(hud.panel.tower, path):
 			hud.panel.refresh()
 			_save())
+	hud.panel.looked.connect(func(level: int) -> void:
+		if towers_view.dragged == null:
+			# it grows on the field, a little higher with each level
+			hud.panel.tower.born = 0.5
+			sound.play("click", -21.0, 0.9 + 0.2 * level))
+	hud.panel.too_dear.connect(func() -> void: sound.play("chip", -22.0, 0.6))
+	hud.panel.wants_close.connect(func() -> void:
+		_choose(null)
+		sound.play("click", -14.0))
 	hud.panel.wants_sale.connect(func() -> void:
 		battle.sell(hud.panel.tower)
 		_choose(null)
@@ -349,7 +358,10 @@ func _process(delta: float) -> void:
 		towers_view.hovered = null
 	elif not _touching():
 		towers_view.hovered = _tower_at(world.get_local_mouse_position())
+	if towers_view.dragged:
+		hud.panel.forget()
 	towers_view.pointed = hud.panel.pointed if hud.panel.visible else -1
+	towers_view.pointed_level = hud.panel.pointed_level
 	for tower in battle.towers:
 		if tower.sail > 0.0 and tower.sail < 0.9 and randf() < moving * 14.0:
 			effects.wake(tower)
@@ -366,9 +378,6 @@ func _process(delta: float) -> void:
 	gust_view.update(0.0 if still else delta)
 	effects.update(moving)
 	hud.update(delta)
-	if hud.panel.visible:
-		# the menu of a paused game keeps its place at the right
-		hud.panel.settle(hud.panel.tower.pos + world.position, room - Vector2(218 if paused else 0, 0))
 	# time thickens while the hand aims, and it goes quiet
 	sound.update(delta, 0.0 if paused or hand.aims() else battle.wind.length())
 	_guide(delta)
@@ -497,6 +506,9 @@ func _show_events() -> void:
 					"in the same wind" if battle.tries < 2 else "but wearier", event[2]], 4.0)
 				_reason = _why_lost(event[4], event[5])
 				hud.hint(_reason)
+				# the reason stands where the dock is: unless the player is busy with it, it makes room
+				if hud.panel.visible and _pressed == null and not hud.panel.under(get_viewport().get_mouse_position()):
+					_choose(null)
 			"wave":
 				_save()
 			"ships":
@@ -509,7 +521,7 @@ func _show_events() -> void:
 			"start":
 				if _reason != "":
 					_reason = ""
-					hud.hint(HINTS.get(_hint_now, ""))
+					hud.hint(HINTS.get(_hint_now, ""), _hint_now == "gust")
 				hud.banner("Wave %d" % event[1], Wind.title(battle.wind) + (", an airship is coming" if event[1] % 10 == 0 else ""))
 			"placed":
 				effects.placed(event[1].pos)
@@ -540,13 +552,13 @@ func _why_lost(late: int, worst: String) -> String:
 
 ## One line of help at a time, each shown once.
 func _guide(delta: float) -> void:
-	# after a lost wave its place belongs to the reason
-	_hint_time += delta if _reason == "" else 0.0
+	# after a lost wave its place belongs to the reason, and to the dock while a tower is chosen
+	_hint_time += delta if _reason == "" and (not hud.panel.visible or _hint_now == "gust") else 0.0
 	# the one that can't wait
 	if gust_view.needed and _reason == "" and _hint_now != "gust" and not "gust" in hints_seen:
 		_hint_now = "gust"
 		_hint_time = 0.0
-		hud.hint(HINTS.gust)
+		hud.hint(HINTS.gust, true)
 	if _reason != "":
 		pass
 	elif _hint_now == "":
@@ -686,8 +698,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and towers_view.dragged == null:
 		if get_viewport().get_mouse_position().distance_to(_pressed_at) > 9.0:
-			_choose(null)
 			towers_view.dragged = _pressed
+			if hud.panel.visible:
+				# the dock stays, for the tower in the hand
+				_choose(_pressed)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		var tower := _pressed
 		if towers_view.dragged:
