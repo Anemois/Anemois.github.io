@@ -44,6 +44,10 @@ const RECIPES := {
 	"set": [0.4, [[S, 175, 120, 0.5, 2.0, 0.0], [N, 1100, 300, 0.4, 2.6, 0.0], [S, 392, 392, 0.12, 1.4, 0.06]]],
 	"whimper": [0.5, [[S, 880, 590, 0.20, 1.1, 0.05], [S, 1330, 880, 0.07, 1.4, 0.05], [N, 5200, 2400, 0.35, 1.8, 0.02]]],
 	"stamp": [0.5, [[N, 1200, 90, 1.0, 2.4, 0.0], [S, 92, 30, 1.0, 1.3, 0.0], [N, 7000, 3200, 0.5, 1.6, 0.03]]],
+	# dry wood that cracks, three times, and falls
+	"char": [0.75, [[N, 8200, 2600, 0.8, 9.0, 0.0], [N, 6400, 1500, 0.75, 6.0, 0.13], [N, 4200, 700, 0.8, 4.5, 0.27], [B, 196, 82, 0.20, 1.6, 0.02], [S, 104, 44, 0.55, 1.8, 0.27]]],
+	# a warm chord that climbs
+	"regrow": [1.5, [[S, 262, 262, 0.22, 1.5, 0.02], [S, 330, 330, 0.19, 1.4, 0.14], [S, 392, 392, 0.17, 1.3, 0.28], [S, 523, 527, 0.18, 1.2, 0.42], [S, 1047, 1050, 0.05, 1.4, 0.44], [N, 500, 2600, 0.35, 1.6, 0.3]]],
 	"long": [1.3, [[S, 659, 659, 0.15, 1.4, 0.02], [S, 988, 988, 0.11, 1.3, 0.16], [S, 1319, 1319, 0.05, 1.4, 0.3]]],
 	"gone": [1.8, [[S, 110, 55, 0.6, 0.9, 0.05], [S, 131, 62, 0.4, 0.9, 0.05], [N, 300, 90, 0.8, 1.0, 0.1]]],
 }
@@ -61,7 +65,7 @@ const FOR := {
 	"heart": ["relic", 0], "oil": ["lit", 0], "prowl": ["dash", -3], "bank": ["take", -12],
 	"shroud": ["heavyhit", -6], "gift": ["take", -12], "beckon": ["beckon", -4], "frost": ["frost", 0], "saved": ["saved", 3], "lifted": ["relic", -5], "turn": ["warn", -14], "kindle": ["throw", -9],
 	"cry": ["caw", 1], "dive": ["wings", -2], "steal": ["steal", 2], "fall": ["clang", -4], "set": ["set", -3], "flee": ["wings", -6],
-	"lure": ["hiss", -9], "gutter": ["whimper", -2], "stamp": ["stamp", 1], "flare": ["saved", -3], "yearn": ["long", 0], "glad": ["relic", -3],
+	"lure": ["hiss", -9], "gutter": ["whimper", -2], "stamp": ["stamp", 1], "flare": ["saved", -3], "yearn": ["long", 0], "glad": ["relic", -3], "char": ["char", 2], "fret": ["whimper", 0],
 }
 
 var _made := {}
@@ -122,6 +126,9 @@ func hear(e: Dictionary, from: Vector2) -> void:
 			play("chime", far + 1.0, [1.0, 1.125, 1.335, 1.5, 2.0][clampi(int(e.n), 1, 5) - 1])
 		"ring":
 			play("bell" if e.get("wide", 0.0) > 0.0 else "out", far - 2.0, 1.0)
+		"regrow":
+			# a kill only hums, a friend's catch sings
+			play("regrow" if e.n >= 8.0 else "take", far + (2.0 if e.n >= 8.0 else -15.0), 1.0 if e.n >= 8.0 else 0.7)
 		"wake":
 			if e.kind == "daw":
 				play("caw", far - 9.0, 1.35)

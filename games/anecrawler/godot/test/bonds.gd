@@ -165,9 +165,10 @@ func _longs() -> void:
 	check.call(_names().count("yearn") == 1 and Bond.ripe(world, b), "the flame never longs for other hands")
 	world.flame.fuel = 50.0
 	a.hp = 2
+	b.hp = 3
 	_go(1, Pad.new(), _pad(a.pos, Pad.THROW))
 	_go(45)
-	check.call(a.hp == 3 and b.hp == b.max_hp, "a pass at the right moment warms nobody: %d" % a.hp)
+	check.call(a.hp == 3 and b.hp == 4, "a pass at the right moment does not warm both: %d, %d" % [a.hp, b.hp])
 	check.call(world.flame.in_hand(a) and world.flame.fuel > 50.0 + Bond.GULP - 3.0 and a.hot_t > 0.0 and _names().has("glad"), "a pass at the right moment does not feed it: %.1f" % world.flame.fuel)
 	check.call(husk.hp > 0, "the test felled the husk")
 	# alone it never wants anything

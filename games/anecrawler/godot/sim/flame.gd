@@ -18,7 +18,7 @@ const ROLL_TIME := 0.95
 const FULL := 100.0
 const BURN := 1.25
 # what a new brazier gives
-const GIFT := 45.0
+const GIFT := 55.0
 const SMALL := 125.0
 const LARGE := 330.0
 const REVIVE := 35.0
@@ -40,6 +40,8 @@ var pos := Vector2.ZERO
 # height above the floor, only for show and for flying over things
 var z := 0.0
 var fuel := FULL
+# the most it can burn with now (wick.gd)
+var wick := FULL
 var burning := true
 # 0..1, how much a gust makes it flare up
 var flare := 0.0
@@ -328,7 +330,7 @@ func _find_dry(world: World) -> void:
 
 func feed(world: World, amount: float, at: Vector2) -> void:
 	if burning and not world.mirror:
-		fuel = minf(FULL, fuel + amount)
+		fuel = minf(wick, fuel + amount)
 		world.emit("feed", at, {"n": amount})
 
 
@@ -344,7 +346,7 @@ func hurt(world: World, amount: float) -> void:
 
 func light(world: World, amount: float) -> void:
 	burning = true
-	fuel = maxf(fuel, amount)
+	fuel = maxf(fuel, minf(wick, amount))
 	world.emit("relight", pos)
 
 
@@ -395,6 +397,8 @@ func land(world: World) -> void:
 	pos = world.dungeon.slide(pos, Vector2.ZERO, 6.0)
 	if burning and world.dungeon.soil_at(pos) == Dungeon.WATER and not Tasks.nested(world, world.dungeon.room_at(pos)):
 		_drown(world)
+	elif Daw.has_it(world, pos):
+		poise = 0
 	elif burning:
 		poise = -1
 		# a flame that has just lain about has little left to burst with

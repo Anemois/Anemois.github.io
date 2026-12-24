@@ -13,6 +13,8 @@ func all() -> void:
 	_mix()
 	_groups()
 	_thief()
+	_plucks()
+	_moths()
 	_set_down()
 	_guard()
 	_stamp()
@@ -163,6 +165,42 @@ func _thief() -> void:
 	world.light_room(world.dungeon.rooms[1])
 	_idle(world, 90)
 	check.call(world.foes.is_empty() and world.kills == 0, "a daw stays in a lit room")
+
+
+# A daw near the place where a throw comes down has it before the floor does, and no fire bursts. One further off has not,
+# and a flame that stands upright it leaves alone until it gutters.
+func _plucks() -> void:
+	for gap: float in [150.0, 330.0]:
+		var world := _with_daw()
+		var hero := world.heroes[0]
+		var daw := world.foes[0]
+		var to := hero.pos + Vector2(120, 0)
+		daw.pos = to + Vector2(0, -gap) if not world.dungeon.is_solid(to + Vector2(0, -gap)) else to + Vector2(gap, 0)
+		check.call((Daw.catcher(world, to) == daw) == (gap < Daw.PLUCK), "the sign for a throw %d px from a daw is wrong" % int(gap))
+		world.flame.throw(world, hero, to)
+		_idle(world, 34)
+		check.call((world.flame.thief == daw.id and _names(world).has("pluck") and not _names(world).has("burst")) == (gap < Daw.PLUCK), "a daw %d px from the throw: thief %d" % [int(gap), world.flame.thief])
+	var world := _with_daw()
+	world.flame.set_down(world, world.heroes[0])
+	world.events.clear()
+	_idle(world, int(60 * Loose.ALONE) - 6)
+	check.call(not _names(world).has("cry"), "a daw dares to touch a flame that stands")
+	_idle(world, 180)
+	check.call(_names(world).has("steal"), "a daw leaves a guttering flame alone")
+
+
+# Into a flame that stands upright a moth flies and burns; from a hand it drinks.
+func _moths() -> void:
+	for stands: bool in [true, false]:
+		var world := _with_daw()
+		world.foes.clear()
+		if stands:
+			world.flame.set_down(world, world.heroes[0])
+		var moth := world.spawn("snuffer", world.flame.pos + Vector2(60, 0), 1)
+		moth.awake = true
+		moth.go("chase")
+		_idle(world, 90)
+		check.call((moth.hp <= 0) == stands, "a moth at a flame that %s has %d life" % ["stands" if stands else "is held", moth.hp])
 
 
 func _set_down() -> void:

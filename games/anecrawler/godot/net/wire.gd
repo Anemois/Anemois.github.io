@@ -11,7 +11,7 @@ extends RefCounted
 #                 S{"e": events, "o": orders, "k": reports heard}\n{world}     about 20 times a second
 
 # raise it whenever older and newer pages would not understand each other
-const VERSION := 5
+const VERSION := 6
 const KINDS: Array[String] = ["husk", "shade", "warden", "snuffer", "drinker", "dusk", "glare", "bell", "daw"]
 const STATES: Array[String] = ["idle", "chase", "windup", "strike", "spent", "reel", "stone", "drink", "seek", "aim", "charge", "gather", "rest",
 	"swap", "toll", "snuff", "slam", "open", "cry", "dive", "carry", "brood", "flee", "lure", "lift", "stamp"]
@@ -91,7 +91,7 @@ static func foe_row(foe: Foe) -> Array:
 static func flame_row(flame: Flame) -> Array:
 	return [flame.state, flame.holder, roundi(flame.pos.x * 10.0), roundi(flame.pos.y * 10.0), roundi(flame.z), roundi(flame.fuel * 10.0), int(flame.burning),
 		_ms(flame.t), roundi(flame.from.x), roundi(flame.from.y), roundi(flame.to.x), roundi(flame.to.y), _ms(flame.flight), flame.lock, flame.poise, flame.thief,
-		_ms(flame.loose), _ms(flame.yearn)]
+		_ms(flame.loose), _ms(flame.yearn), roundi(flame.wick * 10.0)]
 
 
 # Everything a guest can't work out alone, at one moment. Foes still asleep stand where the floor put them.

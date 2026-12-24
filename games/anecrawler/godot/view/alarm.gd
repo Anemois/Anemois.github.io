@@ -4,6 +4,8 @@ extends RefCounted
 # stands in the way.
 
 const SHORT := 1.3
+# how long a change of the wick shows round the flame
+const WICK := 1.7
 
 
 # ---- On the floor ----
@@ -25,6 +27,39 @@ static func ring(on: Ground) -> void:
 		var beat := 0.5 + 0.5 * sin(stage.time * (9.0 + 12.0 * Loose.gutter(flame)))
 		Art.disc(on, p, 62.0 + 16.0 * beat, Color(Art.RUST, 0.35 + 0.3 * beat))
 		Bonds.ring(on, p, 32.0 + 3.0 * beat, flame.fuel / Flame.FULL, Art.RUST.lerp(Art.HOT, beat), 4.0)
+
+
+# The pieces of the wick round the flame: while it gutters or frets in the same hands, and for a moment after some came or went.
+static func wick(on: CanvasItem, stage: Stage) -> void:
+	var flame := stage.world.flame
+	var lies := flame.state == Flame.LYING and flame.burning and not flame.nest and flame.thief < 0 and flame.loose > Loose.ALONE
+	var frets := flame.state == Flame.HELD and flame.burning and Bond.party(stage.world) and Bond.frets(flame) > 0.0
+	if not lies and not frets and stage.wick_t <= 0.0:
+		return
+	var p := stage.flame_place() - Vector2(0, flame.z * 0.6)
+	var fade := 1.0 if lies or frets else minf(1.0, stage.wick_t * 2.0)
+	var new := stage.wick_t / WICK
+	var n := roundi(Flame.FULL / Wick.PIECE)
+	var left := flame.wick / Wick.PIECE
+	for i in n:
+		var from := -PI * 0.5 + (i + 0.12) * TAU / n
+		var to := from + 0.76 * TAU / n
+		var r := 45.0
+		var part := clampf(left - i, 0.0, 1.0)
+		on.draw_arc(p, r, from, to, 5, Color(Art.INK, 0.95 * fade), 10.0)
+		on.draw_arc(p, r, from, to, 5, Color(0.23, 0.17, 0.16, fade), 5.5)
+		if part > 0.0:
+			var tint := Art.EMBER
+			if i == ceili(left) - 1 and flame.wick > Wick.LEAST and (frets or lies and Wick.bare(stage.world)):
+				# the next to go
+				tint = Art.RUST.lerp(Color(1.0, 0.95, 0.8), 0.5 + 0.5 * sin(stage.time * 22.0))
+			elif stage.wick_t > 0.0 and stage.wick_n > 0.0 and i >= floori(left - stage.wick_n / Wick.PIECE):
+				tint = Art.GOLD.lerp(Color.WHITE, new)
+				r += 9.0 * new
+			on.draw_arc(p, r, from, lerpf(from, to, part), 5, Color(tint, fade), 6.0)
+		elif stage.wick_t > 0.0 and stage.wick_n < 0.0 and i < roundi(left - stage.wick_n / Wick.PIECE):
+			# falls away, glowing no more
+			on.draw_arc(p, r + 34.0 * (1.0 - new), from, to, 5, Color(Art.HOT.lerp(Art.INK, minf(1.0, 2.0 - 2.0 * new)), new), 7.0 * new)
 
 
 # The shadow of a raised foot closes over the flame.
@@ -59,6 +94,28 @@ static func short(on: CanvasItem, stage: Stage) -> void:
 	Type.write(on, stage.short.why, from + Vector2(0, -52 - 6.0 * minf(1.0, age * 5.0)), 17, Color(Art.BONE, fade))
 
 
+# Where my throw would come down, claws are already open for it: dashes from the thief to there.
+static func claws(on: CanvasItem, stage: Stage) -> void:
+	var daw := stage.world.foe_by(stage.thief) if stage.thief >= 0 else null
+	if daw == null:
+		return
+	var from := stage.place(daw.id, daw.pos) + Vector2(0, -30)
+	var to := stage.thief_at
+	var n := clampi(int(from.distance_to(to) / 22.0), 2, 12)
+	for i in n:
+		var u := fmod((i + fmod(stage.time * 2.5, 1.0)) / n, 1.0)
+		var p := from.lerp(to, u) - Vector2(0, 34.0 * sin(u * PI))
+		on.draw_circle(p, 4.5, Color(Art.INK, 0.9))
+		on.draw_circle(p, 2.8, Color(Birds.EYE, 0.4 + 0.6 * u))
+	var beat := 0.5 + 0.5 * sin(stage.time * 10.0)
+	for i in 3:
+		var way := Vector2.from_angle(-PI * 0.5 + i * TAU / 3.0)
+		var side := way.orthogonal()
+		var hook := PackedVector2Array([to + way * (30.0 + 5.0 * beat) + side * 9.0, to + way * (27.0 + 5.0 * beat), to + way * (17.0 + 5.0 * beat) - side * 3.0, to + way * (9.0 + 5.0 * beat) - side * 2.0])
+		on.draw_polyline(hook, Art.INK, 9.0)
+		on.draw_polyline(hook, Birds.EYE, 4.5)
+
+
 # A ready flame bends to the friend it wants: sparks that drift over to them.
 static func longing(on: CanvasItem, stage: Stage) -> void:
 	var world := stage.world
@@ -67,7 +124,7 @@ static func longing(on: CanvasItem, stage: Stage) -> void:
 		return
 	var from := stage.flame_place() - Vector2(0, flame.z + 14.0)
 	var beat := fmod(stage.time, 0.9) / 0.9
-	on.draw_arc(from, 20.0 + 26.0 * beat, 0.0, TAU, 32, Color(Art.GOLD, 0.9 * (1.0 - beat)), 4.0)
+	on.draw_arc(from, 20.0 + 26.0 * beat, 0.0, TAU, 32, Color(Art.GOLD.lerp(Art.HOT, Bond.frets(flame)), 0.9 * (1.0 - beat)), 4.0)
 	for friend in world.here:
 		if friend.id == flame.holder or friend.down:
 			continue

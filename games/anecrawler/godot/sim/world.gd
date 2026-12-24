@@ -169,7 +169,7 @@ func grow() -> void:
 	flame.lock = -1
 	flame.loose = 0.0
 	flame.state = Flame.HELD
-	flame.fuel = maxf(flame.fuel, 55.0)
+	flame.fuel = maxf(flame.fuel, minf(flame.wick, 55.0))
 	flame.burning = true
 	flame.pos = heroes[flame.holder].pos
 	start.seen = true
@@ -424,6 +424,7 @@ func kill(foe: Foe, dir: Vector2, by := -1) -> void:
 	var ember := foe.ember
 	if by_fire and by >= 0 and heroes[by].relics.has(Relics.FEAST):
 		ember *= 2.0
+	Wick.fed(self)
 	flame.feed(self, ember * Loose.hunger(self), foe.pos)
 	if by >= 0:
 		heroes[by].killed(self)
@@ -470,7 +471,7 @@ func light_room(room: Room) -> void:
 	room.kindle = 1.0
 	flame.nest = false
 	if flame.burning and room.kind != "side":
-		flame.fuel = Flame.FULL if room.kind == "start" else minf(Flame.FULL, flame.fuel + Flame.GIFT)
+		flame.fuel = flame.wick if room.kind == "start" else minf(flame.wick, flame.fuel + Flame.GIFT)
 	for hero in here:
 		if not hero.down:
 			hero.heal(self)
@@ -606,6 +607,7 @@ func _step_stairs() -> void:
 	for hero in here:
 		hero.heal(self)
 		hero.heal(self)
+	Wick.mend(self, Wick.STAIRS, "stairs")
 	_build()
 
 

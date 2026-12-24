@@ -7,55 +7,58 @@
 
 ## For the director
 
-- **Order 1, a flame is only safe in somebody's hands: built, but only its feel is there, not its numbers. Please keep it open.**
-- *Lazy line, set it down in every room, should light a third fewer rooms*: **not met.** Seeds 5000 to 5008, never used for tuning: set down 20.9 rooms (4 of 9 won),
-  choosing 21.7 (3 of 9), the old build choosing 22.1 (2 of 9). So the game is hardly harder, but the lazy way is only 4% behind.
-- *Each way the worst by a hit somewhere, none nearly best everywhere*: **half met** (seeds 1040 up, also used for tuning). Costs of hold, throw, set: huddle 0.9, -0.1, 4.0. Guard 11.6, 3.3, 14.4.
-  Ring 1.1, 1.8, 5.4. Thieves 0.6, 1.0, 1.6. Swarm -0.6, -0.3, 1.0. Eclipse 10.9, 3.1, 14.5. Bargain 12.1, 2.0, 11.8. None is near the best
-  everywhere. Setting down is the worst by a hit in five (before: in none), holding only in bargain by 0.3, throwing nowhere.
-- *Pairs who pass get deeper*: **likely, not proven.** Seeds 5000 to 5006: 25.9 rooms (3 of 7 won) against 22.3 (2 of 7) for pairs who never pass on
-  purpose. But that is 24 passes a run and not 5 to 10, 7 pairs are few, and the others still make 7 a run by accident.
-- **Why the first line fails, I think:** a lazy fight costs up to 4 hits more, but the next bowl (45 fuel) forgives it, and most runs end at bosses, which floor
-  rules don't touch. So look at what is carried from room to room, not at more danger on the floor.
-- Done: "too far" or "a pillar is in the way" is said, with a thread that breaks; a daw flies round rock or gives up; the labels are gone.
-- **Judge by playing**: with the flame out, the cold takes a life every 4 s in the dark, and a bowl relights it to 38, not 60 (`World.BITE_EVERY`, `Tasks.EMBERS`): hard on
-  newcomers, see order 3. And a flame thrown away from stone gutters too: guard, eclipse and bargain cost a choosing player 1 to 2 hits more.
-- Not checked: two real people, a ready pass by hand between two tabs (`test/friends.gd` does it over a fake line), sound, 60 fps, the real relay.
+- **Order 1, a flame is only safe in somebody's hands: worked on a second time. The main line is met, just; the second is not; the third is likely.**
+  What a room costs is now carried on: the flame has a wick, and one left lying burns it down.
+- *Lazy line, set it down in every room, a third fewer rooms*: **met, with nothing to spare.** Seeds 9000 to 9007, never used for tuning: set down 12.8 rooms
+  (0 of 8 won), choosing 19.2 (2 of 8), 33% fewer. The old build on the same seeds: 19.9 and 22.1, 10% fewer. Seeds 7000 to 7011: 12.8 and 19.0.
+- **Choosing may have become harder too**: 19.2 against 22.1 is only 8 runs, but look at it when you play.
+- *Each way the worst by a hit somewhere, none nearly best everywhere*: **not met.** Seeds 7000 up, 15 rooms each. Costs of hold, throw, set: huddle 1.3, -0.1, 7.7.
+  Guard 11.3, 2.5, 14.5. Ring 1.4, 1.7, 8.3. Thieves 1.3, 1.4, 3.7. Swarm -0.3, -0.4, 2.3. Eclipse 11.6, 3.6, 15.8. Bargain 12.0, 3.7, 13.9.
+  Setting down is the worst in all seven, and throwing is within about 0.3 of the best in all. **I disagree with asking for both**: if the lazy set-down
+  has to lose everywhere, nothing else can be the worst anywhere. I would drop this line, or ask only that hold and throw each win somewhere by a hit.
+- *Pairs who pass get deeper*: **likely, not proven.** 8 pairs a side, seeds 6020 to 6027, before the last small changes: 23.6 rooms (5 of 8 won, about 10
+  passes a run) against 20.1 (1 of 8) for pairs who never pass. The bots changed too, so don't compare with older pairs.
+- Judge by playing: all of the wick goes in 7.5 s of lying in a fight. New players may find that harsh (order 3).
+- Not checked: two real people, how it sounds, 60 fps, the real relay. Two tabs over a relay on this machine agree (`friends.mjs same`).
 
 ## The game now
 
 - Title (alone, host, join), three floors of 7, 8 and 8 rooms, 1 or 2 more behind sealed doors that show their prize and drink 20 fuel, end screen with the road.
 - **The flame**: held = light and quick weak swings; thrown (right click) = a burst that wounds and stuns, both hands free; set down (E) = no burst, a
-  taller light, shades fall short in it. It shrinks, kills feed it (more in a hand, little when it gutters), braziers fill it.
+  taller light, shades fall short in it, moths burn in it. It shrinks, kills feed it (more in a hand, little when it gutters), braziers fill it.
+- **The wick** (`sim/wick.gd`): the most the flame can burn with, 100 down to 35, carried from room to room and down the stairs. Left lying in a fight it
+  chars after 2.6 s, a piece of 10 every 0.8 s, and one for each stamp. Fetched before it gutters it loses nothing. It grows back by a ripe pass (30),
+  the stairs (20) and kills with the flame in the hand or by its throw (2.5). On the bar: black, cracked, smoking; ten pieces round a lying flame.
 - **On the floor it is prey** (`sim/loose.gd`): after 0.7 s husks run to stamp on it (11 fuel, and it skids away), after 2 s it gutters faster and faster
   and two-handed blows grow cold, except on stone. Taken from under a foot, a moth or a diving daw it flares and throws them back. Safe: bowls, lit rooms, bosses' rooms.
 - **Groups** (`sim/packs.gd`): huddle (husks), guard (stones and husks), ring (shades), thieves (daws), swarm (moths), eclipse (stone and shades),
   bargain (stone and daws). `Packs.deal` gives them to rooms, never the same twice in a row, `Packs.stand` places them, more friends make them bigger.
   A bowl stays cold while a warden of its room stands, and catches slowly while husks or shades are awake.
-- **For each other** (`sim/bond.gd`, only with two or more here): a throw aimed near a friend locks on, burns what stands between, and is caught. After 7 s of
-  fighting in the same hands the flame wants others (gold ring, chime): then a catch bursts, gives 14 fuel and a life. Foes hunt the bearer. The fallen crawl,
+- **For each other** (`sim/bond.gd`, only with two or more here): a throw aimed near a friend locks on, burns what stands between, and is caught. After 9 s of
+  fighting in the same hands the flame wants others (gold ring, chime): then a catch bursts, mends the wick, gives 14 fuel and both of them a life. Kept on
+  while a friend is up and in reach (never at bosses), it burns its wick at 14 s and every 3 s after. Foes hunt the bearer. The fallen crawl,
   18 s in the dark cost them a life for good; 35 of the flame lifts them, by hand (1.4 s) or thrown. Right click without it calls for it. Mercy: once a run.
 - **Places** (`sim/place.gd`): Old Halls (no law, first runs start here), Cistern (water drowns the flame), Bellows (gusts roll it), Tinder Halls (brush
   burns). **Rooms** (`sim/tasks.gd`): fight, vigil (flame in the bowl 12 s, waves come), candles (all alight at once), ambush.
-- **Enemies**: husk, shade (only hurt in light), warden (only in the dark), snuffer (drinks the flame), daw (hurts nobody, warns,
-  then flies off with a flame that lies loose; any blow frees it). **Bosses**: Dusk and Glare, the Cold Bell (four candles crack it open), last the Drinker.
+- **Enemies**: husk, shade (only hurt in light), warden (only in the dark), snuffer (drinks the flame), daw (hurts nobody; plucks a
+  flame thrown near it out of the air, claw marks show where, and flies off with one that lies loose; any blow frees it). **Bosses**: Dusk and Glare, the Cold Bell (four candles crack it open), last the Drinker.
 - `sim/` rules without nodes, `view/` draws from the world and `world.events` only. **`net/`**: the host's World is the real one, a guest's a *mirror* 100 ms behind. Each screen decides what its hero does and is hit by, the host the rest.
 - Address, on localhost: `play=1`, `seed=`, `floor=1..3`, `place=halls|cistern|bellows|tinder`, `boss=pair|bell|drinker`,
-  `at=fallen|pass|longing|stamp|vigil|candles|ambush|side|gift|pair|bell|drinker|boss|stairs|won|end|<room>|<enemy>|<group>`, `time=`, `players=2`,
-  `relics=` (ids in `sim/relics.gd`), `fuel=`, `hp=`, `god=1`, `bot=1`, `host=1`, `join=CODE`, `lag=`, `server=`.
+  `at=fallen|pass|longing|mend|char|stamp|vigil|candles|ambush|side|gift|pair|bell|drinker|boss|stairs|won|end|<room>|<enemy>|<group>`, `time=`, `players=2`,
+  `relics=` (ids in `sim/relics.gd`), `fuel=`, `wick=`, `hp=`, `god=1`, `bot=1`, `host=1`, `join=CODE`, `lag=`, `server=`.
 
 ## Known problems
 
 - Never tried: a host who leaves in the middle of a vigil or candle room, the sleeping relay, a real hidden tab.
 - Friends have no names. More of them bring bigger waves, but not more candles.
-- The tip "Right click near the flame  take it back" also shows while the flame has to lie in a vigil's bowl: wrong advice (`ui/tips.gd`, ask for `flame.nest`).
-- Bots sometimes get stuck at stone guards (4 runs today, counted as lost). Whether a person can, and whether it is new, nobody has looked at.
+- "Fresh hands. The wick grows back" lies over the floor's name when the pass comes in the first seconds of a floor.
+- Bots used to get stuck at stone guards. It did not happen today, and nobody knows why it did.
 
 ## Ideas for next
 
-1. Finish order 1: let a lazy fight be felt later. A bowl that gives back less the weaker the flame that lights it, or a full flame that is worth keeping.
-   Let the flame gutter slower where only stone is near. Make holding clearly wrong somewhere: a blow to the bearer still costs only 4 fuel.
-2. Measure pairs with 5 to 10 passes: `RIPE` longer (10 to 12 s), the gift bigger, 12 pairs a side.
+1. Order 2. The wick helps it: a flame that lies in a bowl is safe, so one friend can stay with the light while the other works in the dark.
+2. If a newcomer's wick burns away too fast (all of it in 7.5 s of lying in a fight): raise `Wick.EVERY`, or let the first piece of a room be free.
+3. Line 2 of order 1 only if playing shows that holding is dull. Tried and taken back: moths that drink 5 to 8 a second from the hand, a thief's bite of 22.
 
 ## Traps
 
@@ -68,6 +71,8 @@
 - Headless Chromium draws 6 to 12 fps: use `at=` with `bot=1`, test net code with a `stride`. A throw needs `page.mouse` with the right button.
 - One bot run takes 10 to 25 s: `test/packs.gd -- runs=16 from=700 style=hold` does one way, `players=2 help=1 pass=1` pairs. Measure on a copy of the
   project (it needs `--import` once), or an edit breaks a running measurement.
+- The event `mend` belongs to the Bell; the wick's is `regrow`. In the start room nothing gutters, so test loose flames elsewhere.
+- `kit.py build` takes 2 to 5 minutes: start it by 40 past, in the background.
 - A flame that a daw carries still counts as `LYING`, with `flame.thief` set: ask for both.
 
 ## Learned from the web
@@ -77,4 +82,6 @@
 - Players hate a dodge that the host overrules ([Darktide forum](https://forums.fatsharkgames.com/t/server-authoritative-gameplay-is-terrible-and-needs-to-go/105184)): so whoever is hit decides.
 - Make enemies that punish the one safe habit, and pair those that ask for opposite things ([Death of a Wish](https://www.gamedeveloper.com/design/enemy-design-in-death-of-a-wish)): so shade with warden, daw with warden.
 - Players themselves ask that a dropped torch dies soon, or it is free light ([Klei forum](https://forums.kleientertainment.com/forums/topic/1255-suggestion-dropping-torches-leaves-light-there/)): so it gutters.
+- Attrition punishes beginners most and feels like a spiral ([a designer who took it out](https://cloakedgames.itch.io/daughter-of-dreams/devlog/546491/why-the-player-heals-after-every-battle)): so the wick has a floor, and a quick throw costs none.
+- Help pays when both sides gain and see it ([The Trust Spectrum](https://www.gamedeveloper.com/design/the-trust-spectrum)): so a pass gives both a life, and both see the wick grow.
 - A thief is fun when it warns, can be caught and gives all back, and hated when the loss is final ([list of thieves](https://tvtropes.org/pmwiki/pmwiki.php/Main/BanditMook)).

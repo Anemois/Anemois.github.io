@@ -5,8 +5,8 @@ extends RefCounted
 const FOES := {
 	"shade": "In the dark it has no body.  Strike it in the light.",
 	"warden": "Light turns it to stone, and its bowl stays cold.  Break it in the dark.",
-	"snuffer": "It drinks the flame, twice as fast on the floor.  Hold on to it, and swat.",
-	"daw": "A thief of loose flames.  Keep yours in your hand, or strike the thief.",
+	"snuffer": "It drinks out of your hand.  Into a flame that stands on the floor it flies, and burns.",
+	"daw": "It plucks a thrown flame out of the air.  Keep yours in your hand, or strike the thief.",
 	"drinker": "It is thirsty.  Leave the flame lying, then strike its open heart.",
 	"dusk": "Two of them.  Dusk bleeds only in light, Glare only in the dark.",
 	"glare": "Two of them.  Dusk bleeds only in light, Glare only in the dark.",
@@ -20,6 +20,8 @@ const LAWS := {
 	"lure": "They run to stamp it out.  Strike them, or snatch it from under the foot.",
 	"gutter": "A flame on the floor dies, and your blade grows cold.  Pick it up.",
 	"snatch": "The dark took the flame.  Get it back.",
+	"char": "Left alone, the flame burns down its wick.  It can't grow past that.",
+	"hands": "Too long in the same hands, the flame burns down its wick.  Throw it to your friend.",
 }
 
 # what the player has learned, kept in the save
@@ -32,6 +34,8 @@ var _foe_t := 0.0
 var _law := ""
 var _law_t := 0.0
 var _glad_t := 0.0
+# the way back, once the wick has burnt
+var _mend_t := 0.0
 var _weak_t := 0
 var _friend_t := 0
 
@@ -77,11 +81,17 @@ func hear(e: Dictionary, world: World, my_id: int) -> void:
 		"glad":
 			learn("glad")
 			_glad_t = 0.0
-		"hiss", "breath", "ignite", "snatch", "lure", "gutter":
-			if not known.has(e.name):
-				_law = e.name
+		"regrow":
+			if e.why == "pass" or not Bond.party(world):
+				_mend_t = 0.0
+		"hiss", "breath", "ignite", "snatch", "lure", "gutter", "char":
+			var what: String = "hands" if e.get("why", "") == "hands" else e.name
+			if e.name == "char" and not known.has("char") and not known.has("hands"):
+				_mend_t = 7.0
+			if not known.has(what):
+				_law = what
 				_law_t = 6.0
-				learn(e.name)
+				learn(what)
 		"vigil":
 			learn("bowl")
 		"candle":
@@ -104,6 +114,8 @@ func advance(world: World, hero: Hero, dt: float) -> void:
 	_foe_t -= dt
 	_law_t -= dt
 	_glad_t -= dt
+	if _law_t <= 0.0:
+		_mend_t -= dt
 	_next = _choose(world, hero)
 	if _next != text:
 		alpha = move_toward(alpha, 0.0, dt * 5.0)
@@ -131,11 +143,13 @@ func _choose(world: World, hero: Hero) -> String:
 	if world.stairs_open and not known.has("stairs"):
 		return "Carry the flame down the stairs" if world.ways.is_empty() else "Two ways down.  Who carries the flame chooses."
 	if _glad_t > 0.0 and Bond.party(world):
-		return "The flame wants fresh hands.  Throw it to your friend:  it gives them a life" if flame.in_hand(hero) else "The flame wants your hands.  Right click  call for it"
+		return "The flame wants fresh hands.  Throw it to your friend:  it warms you both" if flame.in_hand(hero) else "The flame wants your hands.  Right click  call for it"
 	if _foe_t > 0.0:
 		return FOES[_foe]
 	if _law_t > 0.0:
 		return LAWS[_law]
+	if _mend_t > 0.0 and flame.wick < Flame.FULL:
+		return "Your friend's hands mend the wick.  Throw them the flame when it longs for them." if Bond.party(world) else "What you kill with the flame in your hand mends the wick.  So do the stairs."
 	if flame.fuel < Flame.REVIVE and not known.has("weak2"):
 		_weak_t += 1
 		if _weak_t > 400:
@@ -166,7 +180,7 @@ func _choose(world: World, hero: Hero) -> String:
 	if world.gift_for(hero) != null and not known.has("relic"):
 		return "Choose one relic"
 	var boss_near := world.boss != null and world.boss.awake
-	if flame.state == Flame.LYING and not boss_near and not known.has("take") and known.has("throw"):
+	if flame.state == Flame.LYING and not flame.nest and not boss_near and not known.has("take") and known.has("throw"):
 		return "Right click near the flame  take it back"
 	if fighting and not known.has("set") and known.has("take") and flame.in_hand(hero) and not hero.relics.has(Relics.ORBIT):
 		return "E  set the flame down for two heavy blows.  Then back into your hand"

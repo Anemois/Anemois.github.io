@@ -316,6 +316,7 @@ func _place_flame(a: Dictionary, b: Dictionary, part: float) -> void:
 	var flame := world.flame
 	var row: Array = a.l
 	flame.fuel = lerpf(row[5], b.l[5], part) * 0.1
+	flame.wick = row[18] * 0.1
 	flame.burning = row[6] > 0
 	var state := int(row[0])
 	var holder := int(row[1])

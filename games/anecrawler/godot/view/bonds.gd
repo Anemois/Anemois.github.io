@@ -106,6 +106,8 @@ static func over(on: Actors) -> void:
 	for hero in world.here:
 		if hero.call_t > 0.0:
 			_call(on, stage, stage.place(-1 - hero.id, hero.pos) + Vector2(0, -44 if hero.down else -74), hero)
+	Alarm.wick(on, stage)
+	Alarm.claws(on, stage)
 	Alarm.longing(on, stage)
 	Alarm.short(on, stage)
 	for foe in world.foes:

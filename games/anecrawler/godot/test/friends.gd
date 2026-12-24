@@ -117,8 +117,10 @@ func all() -> void:
 	_dashes()
 	_flame()
 	_thief()
+	_plucked()
 	_relics()
 	_passes()
+	_wick()
 	_saves()
 	_cold()
 	_calls()
@@ -417,6 +419,8 @@ func _thief() -> void:
 	check(a.flame.state == Flame.LYING and a.flame.poise == 1 and guest.world.flame.poise == 1 and guest.hears("set") == 1, "a guest can't set the flame down: %d, %d times" % [a.flame.state, guest.hears("set")])
 	guest.me().pos = home + Vector2(-150, 60)
 	host.me().pos = home + Vector2(-190, 60)
+	# what stands upright a daw doesn't dare to touch
+	a.flame.poise = 0
 	var daw := a.spawn("daw", home + Vector2(160, -60), 0)
 	daw.awake = true
 	daw.go("chase")
@@ -444,6 +448,29 @@ func _thief() -> void:
 	guest.pad.buttons = 0
 	run(0.7)
 	check(a.flame.thief < 0 and guest.world.flame.thief < 0 and a.flame.state == Flame.LYING and guest.world.flame.pos.distance_to(a.flame.pos) < 2.0, "a guest's blow does not free the flame")
+
+
+# A guest throws the flame beside a daw: it is plucked out of the air on both screens, and bursts on neither.
+func _plucked() -> void:
+	table(7, 1)
+	var a := seats[0].world
+	var guest := seats[1]
+	a.god = true
+	guest.world.god = true
+	a.flame.take(a, a.heroes[1])
+	var home := a.dungeon.rooms[0].center()
+	guest.me().pos = home + Vector2(-150, 60)
+	seats[0].me().pos = home + Vector2(-190, 160)
+	run(0.5)
+	var to := guest.me().pos + Vector2(260, 0)
+	var daw := a.spawn("daw", to + Vector2(60, -50), 0)
+	daw.awake = true
+	daw.go("chase")
+	run(0.3)
+	_click(guest, to)
+	run(1.2)
+	check(a.flame.thief == daw.id and guest.world.flame.thief == daw.id and guest.hears("pluck") == 1, "a guest's throw is not plucked: %d, %d" % [a.flame.thief, guest.world.flame.thief])
+	check(guest.hears("burst") == 0 and seats[0].hears("burst") == 0, "a plucked flame bursts all the same")
 
 
 func _pair(gap: float, bearer: int) -> void:
@@ -497,6 +524,25 @@ func _passes() -> void:
 		check(other.hears("take") == 1 and other.hears("burst") == 1 and thrower.hears("burst") == 1, "a catch by %d bursts %d and %d times" % [1 - from, other.hears("burst"), thrower.hears("burst")])
 		check(between.hp < between.max_hp and beside.hp < beside.max_hp, "a pass by %d burns %d and %d" % [from, between.max_hp - between.hp, beside.max_hp - beside.hp])
 		check(world.heroes[1].pos.distance_to(seats[1].me().pos) < 4.0, "the guest stands in two places")
+
+
+# The wick burns down and is mended on the host's world only, and both screens show the same of it.
+func _wick() -> void:
+	for from: int in [0, 1]:
+		_pair(200.0, from)
+		var world := seats[0].world
+		Wick.blacken(world, 40.0)
+		run(0.6)
+		check(is_equal_approx(world.flame.wick, 60.0), "the wick is %.1f" % world.flame.wick)
+		for seat in seats:
+			check(is_equal_approx(seat.world.flame.wick, 60.0) and seat.world.flame.fuel <= 60.0 and seat.hears("char") == 1, "screen %d sees a wick of %.1f, heard %d times" % [seat.world.mine, seat.world.flame.wick, seat.hears("char")])
+		world.flame.yearn = Bond.RIPE
+		run(0.3)
+		_click(seats[from], seats[from].world.heroes[1 - from].pos)
+		run(1.2)
+		for seat in seats:
+			check(seat.world.flame.holder == 1 - from and is_equal_approx(seat.world.flame.wick, world.flame.wick) and seat.world.flame.wick > 60.0 and seat.hears("regrow") == 1,
+				"screen %d sees a wick of %.1f after the pass by %d, heard %d times" % [seat.world.mine, seat.world.flame.wick, from, seat.hears("regrow")])
 
 
 # The flame thrown to a fallen friend, both ways. And by hand, by the guest.

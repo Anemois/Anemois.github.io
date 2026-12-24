@@ -69,6 +69,7 @@ static func step(world: World, dt: float) -> void:
 	if floori((flame.loose - ALONE) / WHIMPER) > floori((was - ALONE) / WHIMPER) and flame.loose >= ALONE:
 		world.emit("gutter", flame.pos, {"n": gutter(flame)})
 	flame.hurt(world, WASTE * gutter(flame) * dt)
+	Wick.smoulder(world, was)
 
 
 # Does this foe go for the flame now, and not for a hero?
@@ -93,6 +94,8 @@ static func stamp(world: World, foe: Foe) -> void:
 	flame.skid = way * SKID
 	world.emit("stamp", flame.pos, {"foe": foe.id, "angle": way.angle()})
 	flame.hurt(world, BITE)
+	if flame.loose > ALONE:
+		Wick.blacken(world, Wick.PIECE)
 
 
 # Is something about to stamp on it, to steal it, or drinking it?
@@ -104,7 +107,7 @@ static func in_danger(world: World) -> bool:
 		if foe.hp <= 0:
 			continue
 		var gap := foe.pos.distance_to(flame.pos)
-		if foe.state == "lift" and gap < FOOT + 14.0 or foe.kind == "snuffer" and foe.state == "drink" and gap < 60.0 or foe.kind == "daw" and foe.state == "dive" and gap < 130.0:
+		if foe.state == "lift" and gap < FOOT + 14.0 or foe.kind == "snuffer" and foe.state == "drink" and gap < 60.0 and not Snuffer.too_hot(flame) or foe.kind == "daw" and foe.state == "dive" and gap < 130.0:
 			return true
 	return false
 

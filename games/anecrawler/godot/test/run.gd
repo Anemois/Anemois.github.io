@@ -18,6 +18,7 @@ func _initialize() -> void:
 		FightsTest.new(check).all()
 		RulesTest.new(check).all()
 		BondsTest.new(check).all()
+		WickTest.new(check).all()
 		quit(1 if failed else 0)
 		return
 	_floors()
@@ -29,6 +30,7 @@ func _initialize() -> void:
 	FightsTest.new(check).all()
 	RulesTest.new(check).all()
 	BondsTest.new(check).all()
+	WickTest.new(check).all()
 	for players in [1, 2]:
 		for i in 4:
 			_run(players, 100 + i)
@@ -254,6 +256,31 @@ func _tips() -> void:
 	late.known = ["friend"]
 	late.advance(world, world.heroes[1], World.DT)
 	check(late.text == "", "a friend who comes later is told: " + late.text)
+	# in a vigil's bowl the flame has to stay where it is
+	for nest: bool in [false, true]:
+		var alone := World.new(7)
+		alone.foes.clear()
+		alone.light_room(alone.dungeon.rooms[0])
+		alone.flame.state = Flame.LYING
+		alone.flame.nest = nest
+		var tips := Tips.new()
+		tips.known = ["throw", "strike", "light", "light2"]
+		tips.advance(alone, alone.heroes[0], World.DT)
+		check(tips.text.contains("take it back") != nest, "with the flame in a bowl (%s) the tip is: %s" % [nest, tips.text])
+	# the wick: what happened first, then the way back that there is
+	for players: int in [1, 2]:
+		var burnt := World.new(7, players)
+		burnt.foes.clear()
+		var tips := Tips.new()
+		Wick.blacken(burnt, 20.0)
+		tips.hear(burnt.events[-1], burnt, 0)
+		var said: Array[String] = []
+		for i in 60 * 15:
+			tips.advance(burnt, burnt.heroes[0], World.DT)
+			if not said.has(tips.text):
+				said.append(tips.text)
+		check(said.any(func(text: String) -> bool: return text.contains("burns down its wick")), "nobody explains the wick: %s" % [said])
+		check(said.any(func(text: String) -> bool: return text.contains("mend" if players == 2 else "mends")) and said.any(func(text: String) -> bool: return text.contains("friend")) == (players == 2), "the way back is not told to %d: %s" % [players, said])
 
 
 func _show() -> void:
@@ -263,7 +290,7 @@ func _show() -> void:
 	root.add_child(stage)
 	root.add_child(hud)
 	for at: String in ["husk", "shade", "warden", "snuffer", "boss", "gift", "stairs", "4", "vigil", "candles", "ambush", "side", "pair", "bell", "fallen", "pass",
-			"daw", "huddle", "guard", "ring", "thieves", "swarm", "eclipse", "bargain", "stamp", "longing"]:
+			"daw", "huddle", "guard", "ring", "thieves", "swarm", "eclipse", "bargain", "stamp", "longing", "char", "mend"]:
 		for level in [1, 3]:
 			var place := Place.ALL[(at.length() + level) % 4]
 			var world := World.new(40 + level, level, level, place, at if at in ["pair", "bell"] else "")

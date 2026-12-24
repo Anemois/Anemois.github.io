@@ -26,8 +26,14 @@ var frame := Vector2.ZERO
 # the friend my throw would go to right now, or -1, and for how long already
 var lock := -1
 var lock_t := 0.0
+# the thief that would pluck my throw out of the air, or -1, and where
+var thief := -1
+var thief_at := Vector2.ZERO
 # foes that just turned to a new bearer: id -> [time left, colour]
 var turned := {}
+# what just happened to the wick: how long it still shows, and how much came or went
+var wick_t := 0.0
+var wick_n := 0.0
 # what was out of my reach just now: {to, why, left}
 var short := {}
 var _before := {}
@@ -65,6 +71,7 @@ func _new_floor() -> void:
 	actors.looks.clear()
 	turned.clear()
 	short = {}
+	wick_t = 0.0
 	lock = -1
 	_before.clear()
 	camera.position = me().pos + frame
@@ -111,6 +118,7 @@ func advance(dt: float, part: float, aim: Vector2) -> void:
 	camera.offset = Vector2(sin(time * 71.0), cos(time * 83.0)) * _shake
 	camera.zoom = Vector2.ONE * ZOOM * (1.0 + _punch)
 	_see_lock(dt)
+	wick_t = maxf(0.0, wick_t - dt)
 	if not short.is_empty():
 		short.left -= dt
 		if short.left <= 0.0:
@@ -140,6 +148,9 @@ func _see_lock(dt: float) -> void:
 	var now := friend.id if friend != null else -1
 	lock_t = lock_t + dt if now == lock else 0.0
 	lock = now
+	thief_at = hero.pos + (aim_at - hero.pos).limit_length(Flame.RANGE)
+	var daw := Daw.catcher(world, thief_at) if aims and friend == null and not hero.down and world.flame.burning and world.flame.in_hand(hero) else null
+	thief = daw.id if daw != null else -1
 
 
 # Streaks in the wind, sparks over burning brush.
@@ -204,6 +215,10 @@ func show_event(e: Dictionary) -> void:
 			shake(9.0)
 			sparks.spray(Sparks.EMBER, p, 30, -PI * 0.5, 1.3, 420.0, 0.8, 5.0, Art.HOT)
 			sparks.spray(Sparks.SMOKE, up, 12, 0.0, PI, 240.0, 0.9, 16.0, Color(0.03, 0.02, 0.03, 0.95))
+		"pluck":
+			_felt = 1.0
+			_punch = 0.03
+			sparks.spray(Sparks.SHARD, up, 18, 0.0, PI, 420.0, 0.5, 4.0, Birds.EYE)
 		"fall":
 			lamp.kick(0.6)
 			shake(4.0)
@@ -332,9 +347,28 @@ func show_event(e: Dictionary) -> void:
 				short = {"to": Vector2(e.tx, e.ty), "why": e.why, "left": Alarm.SHORT}
 		"lure":
 			turned[int(e.foe)] = [TURNED, Art.HOT]
+		"fret":
+			lamp.kick(0.3)
+			sparks.spray(Sparks.FLAKE, up, 9, -PI * 0.5, 1.2, 170.0, 1.2, 4.0, Art.EMBER)
 		"gutter":
 			sparks.spray(Sparks.EMBER, p + Vector2(0, -8), 7 + int(9.0 * e.n), -PI * 0.5, 1.3, 210.0, 0.5, 3.5, Art.HOT)
 			sparks.spray(Sparks.SMOKE, p + Vector2(0, -12), 4, -PI * 0.5, 0.5, 80.0, 1.0, 12.0, Color(0.5, 0.45, 0.42, 0.4))
+		"char":
+			_felt = 1.0
+			wick_t = Alarm.WICK
+			wick_n = -e.n
+			shake(6.0)
+			lamp.kick(0.5)
+			sparks.spray(Sparks.FLAKE, p + Vector2(0, -14), 26, -PI * 0.5, 1.5, 300.0, 1.7, 5.0, Art.EMBER)
+			sparks.spray(Sparks.EMBER, p + Vector2(0, -10), 12, -PI * 0.5, 1.4, 260.0, 0.4, 4.0, Art.HOT)
+			sparks.spray(Sparks.SMOKE, p + Vector2(0, -18), 7, -PI * 0.5, 0.6, 120.0, 1.3, 17.0, Color(0.02, 0.015, 0.02, 0.9))
+		"regrow":
+			if e.n >= 8.0:
+				wick_t = Alarm.WICK
+				wick_n = e.n
+				lamp.kick(1.2)
+				for i in 22:
+					sparks.add(Sparks.MOTE, up, Vector2.from_angle(randf() * TAU) * randf_range(200, 420), 2.0, randf_range(3.5, 6.5), Art.GOLD)
 		"stamp":
 			_felt = 1.0
 			shake(8.0)

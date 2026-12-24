@@ -9,9 +9,10 @@ extends RefCounted
 #                  Both with players=2 (the friend is a bot) or, in two tabs, in the address of both the host and the guest.
 #   ?at=stamp      husks run at a flame that lies loose, you stand by (god=1 keeps you alive; without bot=1 nobody helps it)
 #   ?at=longing    the flame has been in your hands for long and wants your friend's (players=2)
+#   ?at=char       the flame lies and is about to burn down its wick (god=1);  ?at=mend  a friend is about to mend it (players=2, bot=1)
 #   ?at=end        or won: the last screen
 #   ?host=1 opens the game to friends at once   ?join=CODE   ?server=ws://...   ?lag=150 (ms, both ways)
-#   ?relics=return,orbit   ?fuel=30   ?hp=2   ?time=5 (a gust of the Bellows comes at 5.8)   ?god=1   ?bot=1 (plays by itself)
+#   ?relics=return,orbit   ?fuel=30   ?wick=40   ?hp=2   ?time=5 (a gust of the Bellows comes at 5.8)   ?god=1   ?bot=1 (plays by itself)
 
 
 static func params() -> Dictionary:
@@ -73,6 +74,9 @@ static func apply(world: World, p: Dictionary) -> void:
 		_go(world, str(p.at))
 	if p.has("fuel"):
 		world.flame.fuel = float(p.fuel)
+	if p.has("wick"):
+		world.flame.wick = clampf(float(p.wick), Wick.LEAST, Flame.FULL)
+		world.flame.fuel = minf(world.flame.fuel, world.flame.wick)
 	if p.has("time"):
 		world.time = float(p.time)
 	if p.has("hp"):
@@ -85,6 +89,14 @@ static func _go(world: World, at: String) -> void:
 		return
 	if at == "stamp":
 		_stamped(world)
+		return
+	if at == "char":
+		_charred(world)
+		return
+	if at == "mend":
+		_friends(world, "longing")
+		world.flame.wick = 45.0
+		world.flame.fuel = 40.0
 		return
 	var rooms := world.dungeon.rooms
 	var target := rooms[1]
@@ -210,9 +222,20 @@ static func _stamped(world: World) -> void:
 			n += 1
 
 
+# The flame about to burn down its wick, and somebody in the way.
+static func _charred(world: World) -> void:
+	_stamped(world)
+	var hero := world.heroes[0]
+	world.flame.loose = Loose.ALONE - 0.3
+	for foe in world.foes:
+		if foe.awake:
+			foe.pos = world.dungeon.slide(world.flame.pos + world.flame.pos.direction_to(foe.pos) * 260.0, Vector2.ZERO, foe.radius)
+	hero_to(world, world.flame.pos + Vector2(-150, 60))
+
+
 # Puts a friend in place: on the host's screen a bot, on a guest's own screen the guest.
 static func arrive(world: World, hero: Hero, at: String) -> void:
-	if not at in ["fallen", "pass", "longing"] or hero.id == 0:
+	if not at in ["fallen", "pass", "longing", "mend"] or hero.id == 0:
 		return
 	hero.pos = world.dungeon.slide(_spots(world, world.dungeon.rooms[2])[1] + Vector2(0, 34 * (hero.id - 1)), Vector2.ZERO, Hero.RADIUS)
 	hero.told = hero.pos

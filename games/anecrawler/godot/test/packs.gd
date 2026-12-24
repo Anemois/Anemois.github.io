@@ -88,13 +88,17 @@ func _runs(style: String, from: int, count: int, players: int, helps: bool, give
 	var won := 0
 	var ends := {}
 	var passes := 0
+	var wicks := []
 	for i in range(from, from + count):
 		var world := World.new(i, players, 1, "")
 		var bots := _bots(world, style, i, true)
 		for bot in bots:
 			bot.helps = helps
 			bot.passes = gives
+			# a pair that never passes doesn't do it by accident either, except to lift the fallen
+			bot.keeps = players > 1 and not gives
 		var rooms := 0
+		var wick := 0.0
 		var steps := 0
 		var last := 0
 		while world.over == "" and steps - last < 60 * 60 * 5:
@@ -103,18 +107,21 @@ func _runs(style: String, from: int, count: int, players: int, helps: bool, give
 			for e in world.events:
 				if e.name == "lit":
 					rooms += 1
+					wick += world.flame.wick
 					last = steps
 				passes += int(e.name == "take" and e.caught)
 		lit.append(rooms)
+		wicks.append(roundi(wick / maxi(rooms, 1)))
 		won += int(world.over == "won")
 		var end := "won" if world.over == "won" else ("stuck %d %s" % [world.depth, _where(world)] if world.over == "" else "%s %d" % [world.heroes[0].fell_to, world.depth])
 		ends[end] = ends.get(end, 0) + 1
+		print("  %d: %d rooms, %s, wick %d, %d passes so far" % [i, rooms, end, wicks[-1], passes])
 	lit.sort()
 	var sum := 0
 	for n in lit:
 		sum += n
-	print("%s, %d players%s, seeds %d to %d: won %d of %d, rooms lit median %d, mean %.1f %s  passes %d  %s" % [style, players, (", helping" if helps else "") + (", passing" if gives else ""), from, from + count - 1, won, count,
-		lit[count / 2], float(sum) / count, lit, passes, ends])
+	print("%s, %d players%s, seeds %d to %d: won %d of %d, rooms lit median %d, mean %.1f %s  passes %d  %s  wick %s" % [style, players, (", helping" if helps else "") + (", passing" if gives else ""), from, from + count - 1, won, count,
+		lit[count / 2], float(sum) / count, lit, passes, ends, wicks])
 
 
 func _where(world: World) -> String:

@@ -1,14 +1,18 @@
 class_name Daw
 extends Foe
-# A thief. It hurts nobody and keeps out of the light, watching. A flame that lies loose it cries at, dives for and
-# carries off to the far end of the room, to eat it there. Any blow makes it let go.
+# A thief. It hurts nobody and keeps out of the light, watching. A flame thrown near it, it plucks out of the air; one that
+# lies loose it cries at and dives for. Then it carries it off to the far end of the room, to eat it there. Any blow makes it
+# let go. What stands upright it doesn't dare to touch until it gutters, and a throw to a friend is too quick for it.
 
 const FLY := 178.0
 const DIVE := 460.0
 const CRY := 0.62
-# a flame that was set down with care is harder to pull loose
-const CRY_STEADY := 0.95
+# how far from where a throw comes down it can sit and still be there in time, and how fast it is then
+const PLUCK := 230.0
+const SNAP := 760.0
 const EAT := 5.0
+# what the wind of its flight tears off a flame it caught in the air
+const TEAR := 8.0
 # how far above the floor it carries the flame
 const HIGH := 30.0
 
@@ -39,7 +43,11 @@ func mind(world: World, dt: float) -> void:
 	match state:
 		"chase":
 			_watch(world, dt)
-			if shy <= 0.0 and t > 0.4 and _loose(world):
+			if _in_the_air(world) and catcher(world, flame.to) == self:
+				go("dive")
+				_hangs = 0.0
+				world.emit("dive", pos, {"angle": pos.angle_to_point(flame.to)})
+			elif shy <= 0.0 and t > 0.4 and _loose(world) and (flame.poise < 1 or flame.loose > Loose.ALONE):
 				go("cry")
 				world.emit("cry", pos, {"foe": id})
 		"cry":
@@ -48,10 +56,22 @@ func mind(world: World, dt: float) -> void:
 			strike = face
 			if not _loose(world):
 				go("chase")
-			elif t > (CRY_STEADY if flame.poise > 0 else CRY):
+			elif t > CRY:
 				go("dive")
 				_hangs = 0.0
 				world.emit("dive", pos, {"angle": face})
+		"dive" when _in_the_air(world):
+			# to where it comes down, a little earlier than the flame
+			var way := flame.to - pos
+			face = way.angle()
+			strike = face
+			vel = way.normalized() * minf(SNAP, way.length() / maxf(0.03, flame.flight * 0.8 - flame.t))
+			if flame.t > flame.flight * 0.6 and pos.distance_to(flame.pos) < 46.0:
+				flame.state = Flame.LYING
+				flame.t = 0.0
+				_steal(world)
+				world.emit("pluck", pos, {"foe": id})
+				flame.hurt(world, TEAR)
 		"dive":
 			face = (flame.pos - pos).angle()
 			strike = face
@@ -99,6 +119,28 @@ func _watch(world: World, dt: float) -> void:
 		side = -side
 	walk(world, goal, 150.0 if lit or pos.distance_to(prey.pos) < 120.0 else 70.0, dt)
 	face = (hub - pos).angle()
+
+
+# Thrown at the floor of its room, not to a friend.
+func _in_the_air(world: World) -> bool:
+	var flame := world.flame
+	var where := world.dungeon.room_at(flame.to)
+	return flame.state == Flame.FLYING and flame.lock < 0 and flame.burning and where != null and where.id == room and not where.lit
+
+
+# The daw that would pluck a flame thrown to this place out of the air, or null.
+static func catcher(world: World, to: Vector2) -> Daw:
+	var best: Daw = null
+	for foe in world.foes:
+		if foe is Daw and foe.hp > 0 and foe.awake and foe.state == "chase" and (world.mirror or foe.shy <= 0.0) and foe.pos.distance_to(to) < (PLUCK if best == null else best.pos.distance_to(to)) \
+				and world.dungeon.clear_line(foe.pos, to):
+			best = foe
+	return best
+
+
+# In a mirror, where the host has the last word: does it look as if one of them has it?
+static func has_it(world: World, p: Vector2) -> bool:
+	return world.mirror and world.foes.any(func(foe: Foe) -> bool: return foe.kind == "daw" and foe.state in ["dive", "carry"] and foe.pos.distance_to(p) < 110.0)
 
 
 # Can it be taken? Not out of a hand, not out of a bowl, not from another daw.

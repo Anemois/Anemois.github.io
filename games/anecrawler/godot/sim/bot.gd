@@ -7,6 +7,8 @@ var hero: Hero
 var helps := false
 # throws the flame to a friend when it longs for other hands
 var passes := false
+# never throws it to a friend, not even by accident
+var keeps := false
 # "" chooses by the room; hold, throw or set does the same in every fight. gives_in: see bot_way.gd
 var style := ""
 var gives_in := true
@@ -75,6 +77,8 @@ func think(world: World) -> Pad:
 		goal = lost.pos if hero.pos.distance_to(lost.pos) > 52.0 else hero.pos
 	if mine and beat and (helps or passes):
 		_pass_on(world, pad, lost)
+	if keeps and mine and pad.buttons & Pad.THROW and (lost == null or not helps) and Bond.target(world, hero, pad.aim) != null:
+		pad.buttons &= ~Pad.THROW
 	pad.move = _way(world, goal)
 	_flee_fire(world, pad)
 	_get_unstuck(pad)
@@ -117,17 +121,18 @@ func _pass_on(world: World, pad: Pad, lost: Hero) -> void:
 			pad.buttons = Pad.THROW
 		return
 	# a boss is fought with the flame where it needs to lie
-	if not passes or not Bond.ripe(world, hero) or world.boss != null and world.boss.awake and world.boss.hp > 0:
+	if not passes or world.flame.yearn < Bond.RIPE or world.boss != null and world.boss.awake and world.boss.hp > 0:
 		return
 	for friend in world.here:
 		if friend == hero or Bond.target(world, hero, friend.pos) != friend:
 			continue
 		# what neither the flame nor the friend can use now is wasted, so wait for a better moment
-		if world.flame.fuel > Flame.FULL - Bond.GULP and friend.hp >= friend.max_hp:
+		var late := Bond.frets(world.flame) > 0.0 or world.flame.wick <= Flame.FULL - Wick.PASS
+		if not late and world.flame.fuel > Flame.FULL - Bond.GULP and friend.hp >= friend.max_hp:
 			continue
 		var between := world.foes.any(func(foe: Foe) -> bool:
 			return foe.awake and foe.kind != "warden" and Geometry2D.get_closest_point_to_segment(foe.pos, hero.pos, friend.pos).distance_to(foe.pos) < 34.0 + foe.radius)
-		if friend.hp < friend.max_hp or between or _pressed(world, friend) > 0:
+		if late or friend.hp < friend.max_hp or between or _pressed(world, friend) > 0:
 			pad.aim = friend.pos
 			pad.buttons = Pad.THROW
 			return
@@ -145,7 +150,7 @@ func next_room(world: World) -> Room:
 		var room := rooms[door.b]
 		if room.lit or not rooms[door.a].lit:
 			continue
-		if room.kind == "side" and not door.open and world.flame.fuel < 66.0:
+		if room.kind == "side" and not door.open and world.flame.fuel < maxf(38.0, minf(66.0, world.flame.wick - 6.0)):
 			continue
 		if best == null or room.kind == "side":
 			best = room
