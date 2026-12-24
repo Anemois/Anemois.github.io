@@ -13,6 +13,7 @@ const Birthday := preload("../birthday.gd")
 const Reader := preload("../reader.gd")
 const Rounds := preload("../rounds.gd")
 const Lamps := preload("../lamps.gd")
+const Letter := preload("../letter.gd")
 var failed := false
 
 
@@ -645,7 +646,42 @@ func rewrites() -> void:
 	check(copy.deck[0] == "overprint+" and copy.pockets == ["fan"], "Rewrite lost upgrade or pocket")
 
 
+func last_post() -> void:
+	var r := Climb.begin("homura", 1, 7919)
+	r.floor = Letter.FLOOR
+	Climb.route(r)
+	Climb.enter(r, "duel")
+	var f: Dictionary = r.fight
+	f.hand = ["spark", "fan"]
+	f.draw = ["wick", "spark", "fan", "blaze", "wick"]
+	f.energy = 0
+	check(not Letter.stamp(r, 0), "Unpaid postage")
+	f.energy = 3
+	check(Letter.stamp(r, 0) and f.energy == 2 and f.heat == 0, "Stamp played as a card")
+	check(not Duel.play(r, 0) and not Flower.plant(r, 0), "Reused a stamp")
+	r = bytes_to_var(var_to_bytes(r))
+	check(not Letter.stamp(r, 1) and Letter.needed(r.fight) == "Ward", "Second stamp on same turn after reload")
+	var early := r.duplicate(true)
+	early.fight.hp = 0
+	Climb.resolve(early)
+	check(early.screen == "reward" and early.gold == 46 and early.deck == r.deck and not early.has("invitation"), "Normal win changed the deck")
+	Duel.end_turn(r)
+	check(not Letter.stamp(r, 0), "Two Strikes sent the letter")
+	var late := r.duplicate(true)
+	Duel.end_turn(late)
+	Duel.end_turn(late)
+	check(not Letter.accepts(late.fight, "fan"), "Posted too late")
+	check(Letter.stamp(r, 2) and r.fight.hp > 0, "Could not rescue the letter")
+	Climb.resolve(r)
+	Climb.resolve(r)
+	check(r.screen == "reward" and r.gold == 46 and r.options.size() == 3, "Delivery reward")
+	check(r.invitation == "spark+" and r.deck.count("spark+") == 1 and r.deck.size() == 10, "First stamp upgrade")
+	Climb.leave(r)
+	check(r.floor == 14 and r.wardens.is_empty(), "Delivery counted as a warden")
+
+
 func _initialize() -> void:
+	last_post()
 	rewrites()
 	last_street()
 	the_door_home()

@@ -24,6 +24,7 @@ const Rounds := preload("rounds.gd")
 const Ink := preload("ink.gd")
 const Folio := preload("folio.gd")
 const Bindery := preload("bindery.gd")
+const Post := preload("post.gd")
 const CONTACT := .56
 const FOE_MOVES := ["enemy", "intercept", "erase", "save"]
 const GROUND := 448.0
@@ -125,7 +126,8 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	var guarding: bool = calling and Duet.PARTNERS[r.partner].effects.has("block")
 	var assisting := motion == "assist"
 	var suit := Familiar.suit_for(r)
-	var signaling := motion in ["shelter", "relight", "borrow", "tend"]
+	var mailing := motion in ["stamp", "deliver"]
+	var signaling := mailing or motion in ["shelter", "relight", "borrow", "tend"]
 	var defending := guarding or signaling or motion == "ward" or (assisting and suit == "Ward")
 	var active := not motion.is_empty()
 	var hero_color := Color(Book.HEROES[r.hero].color)
@@ -178,7 +180,7 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	if Duel.sheltered(f) or intercept:
 		var opacity := 1.0 - hit if intercept else 1.0
 		p.draw_arc(Vector2(hx, 313), 137, -1.25, 1.17, 46, Color(p.AQUA, opacity), 4, true)
-	if not active or motion == "borrow":
+	if not active or mailing or motion == "borrow":
 		return
 	if motion == "tend":
 		Street.fly(p, r, Vector2(hx + 76, 299), t, CONTACT)
@@ -299,7 +301,9 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int, 
 	var remaining: int = Ink.pressure(f) if pages else maxi(0, f.hp)
 	p.center("%d ink" % remaining if pages else "%d / %d" % [remaining, f.max_hp], 1160, 113, 20, p.RED)
 	p.bar(Rect2(904, 127, 317, 10), float(remaining) / f.max_hp, p.RED)
-	if Lamps.available(r):
+	if f.has("stamps"):
+		Post.shortcut(p, f)
+	elif Lamps.available(r):
 		Village.shortcut(p, r)
 	elif Birthday.available(r):
 		p.button(Rect2(886, 161, 354, 42), "B    The brass bird    /    +%d energy" % Birthday.ENERGY, "bird", p.GOLD, false, 19)
@@ -374,3 +378,5 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int, 
 		p.center("[ E ]", 1180, 684, 18, p.DIM)
 	if motion == "borrow":
 		Aviary.flight(p, t, CONTACT)
+	elif motion in ["stamp", "deliver"]:
+		Post.flight(p, t, motion == "deliver")

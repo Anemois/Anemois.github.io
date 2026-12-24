@@ -1,6 +1,7 @@
 extends RefCounted
 ## The bird's clock is also the turn of the key above the new hand.
 const Page := preload("canvas.gd")
+const Book := preload("book.gd")
 const Birthday := preload("birthday.gd")
 const BRASS := Color("e89b42")
 const COPPER := Color("a54d2d")
@@ -66,7 +67,10 @@ static func meet(p: Page, r: Dictionary, rooms: Dictionary) -> void:
 	p.box(Rect2(461, 95, 778, 580), Color("0a1021ef"), p.GOLD)
 	p.center("THE CLOCKWORK ARCHIVE     /     %d F" % Birthday.FLOOR, 850, 142, 19, p.GOLD)
 	p.center("Eight candles", 850, 203, 43)
-	p.center("The Archivist’s daughter sends a message in a brass bird.", 850, 247, 21, p.DIM)
+	var line := "The Archivist’s daughter sends a message in a brass bird."
+	if r.has("invitation"):
+		line = "The brass bird wears your %s stamp. The girl writes again." % Book.card(r.invitation).name
+	p.center(line, 850, 247, 21, p.DIM)
 	p.center("“Papa, I’m eight today. I saved you an hour.”", 850, 290, 26, p.GOLD)
 	p.rule(565, 320, 570)
 	p.center("B    /    Borrow her hour once in battle for a fresh hand and +%d energy." % Birthday.ENERGY, 850, 364, 20)

@@ -9,6 +9,7 @@ const Book := preload("book.gd")
 const Duel := preload("duel.gd")
 const Village := preload("village.gd")
 const Greenhouse := preload("greenhouse.gd")
+const Post := preload("post.gd")
 const Familiar := preload("familiar.gd")
 
 
@@ -46,6 +47,7 @@ static func show(p: Page, panel: String, r: Dictionary, page: int, id: String, m
 	p.box(Rect2(85, 54, 1110, 612), p.PANEL, p.GOLD)
 	p.button(Rect2(520, 589, 240, 54), "Back", "back", p.AQUA)
 	match panel:
+		"letter": Post.choose(p, r.fight)
 		"sow": Greenhouse.select_card(p, r)
 		"confirm":
 			p.center("Start over?", 640, 216, 45)

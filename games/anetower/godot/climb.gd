@@ -14,6 +14,7 @@ const Forms := preload("forms.gd")
 const Rounds := preload("rounds.gd")
 const Ink := preload("ink.gd")
 const Birthday := preload("birthday.gd")
+const Letter := preload("letter.gd")
 const DOOR := 5
 const REUNION := 10
 const LAST := 30
@@ -107,6 +108,8 @@ static func enter(r: Dictionary, room: String) -> void:
 		if r.floor == Birthday.FLOOR:
 			r.bird = "carried"
 		Duel.start(r, foe, room == "elite")
+		if r.floor == Letter.FLOOR and room == "duel":
+			r.fight.stamps = []
 		r.screen = "battle"
 	else:
 		r.screen = room
@@ -162,7 +165,7 @@ static func resolve(r: Dictionary) -> void:
 			r.options.append(extra)
 		r.screen = "reward"
 		r.fight = {}
-	elif f.hp <= 0 or Pact.complete(f) or Crossing.complete(f):
+	elif f.hp <= 0 or Pact.complete(f) or Crossing.complete(f) or Letter.delivered(f):
 		if f.foe == Reader.FOE:
 			r.last_page = Reader.page(f.elite)
 		if f.foe in Crossing.ROADS:
@@ -184,6 +187,8 @@ static func resolve(r: Dictionary) -> void:
 				chapter(r)
 		else:
 			Clockflower.keep(r)
+			if Letter.delivered(f):
+				Letter.receive(r)
 			var rescue: bool = f.foe == Familiar.CAPTOR
 			offer(r, rescue)
 			if f.elite:

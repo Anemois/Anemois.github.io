@@ -8,15 +8,13 @@ Keep changes maintainable and reviewable on GPTower. The owner merges.
 
 ## For the director
 
-The book writes back at 11F and 21F. Keep the three normal offers
-or rewrite a starter. Flyleaf makes the next paid Strike free this
-turn. Overprint adds 6 damage per free card already played this turn.
-In Chromium on D1 seed 7919, Homura traded Spark for Overprint.
-Two Kindles raised it from 7 to 19. Nova finished the 12F watchman
-on turn one. Gold quill was suddenly an attractive next pick.
+The last post turns 13F into a choice between damage and delivery.
+On D1 seed 7919 Homura normally finished the Runaway Page with Nova.
+Stamping Overprint instead left the Page at 49 HP. Cinder fan sent
+the invitation on turn two. The same draft came with Overprint+.
 
-Next, give an Archive foe a reason to survive its first exchange.
-Let the player decide what to save before the clocks strike again.
+Next, play a fresh climb as Veria. Give her a reason to leave home
+that the player can act on before reaching the Archive.
 
 ## The game now
 
@@ -26,10 +24,8 @@ wardens can join you at breakfast if you make peace with F. The first
 two return light to the village or your blade. In the Vault, L calls
 each light once. Homura remembers the last reply.
 
-On Homura’s first nine floors use L once per fight to trade 3 heat
-for 5 block and light a lamp. Light all three for a spark at 10F.
-Choose a head start on peace or Nova. With Shelter, Nao answers in
-the Vault. Older runs without a street keep the original encounters.
+Light three lamps with L as Homura before 10F for a head start on
+peace or Nova. With Shelter, Nao answers in the Vault.
 
 After a first clear, invite one of two partners for 30 gold or keep
 the solo start. Play her two suits in order in one turn. Tap the
@@ -41,9 +37,11 @@ Akane can trade Twin moons for a style. Index joins on the elite
 road at 2F, 12F or 22F. Shiro can cross the lake at 6F. On 7F defend
 the sisters or shop. The bookbinder offers pockets between wings.
 
-In the Archive, plant a card with F and wait twice for an upgrade.
-On 16F the bird lends an hour for a new hand and two energy. Save
-it to light one of the Archivist’s lanterns instead.
+On 11F and 21F rewrite a starter around free plays or draft normally.
+In the Archive, plant with F and wait twice for an upgrade. On 13F
+use L to stamp a Strike and Ward on separate turns by turn three.
+The first gets a + on delivery. The 16F bird remembers it. Borrow
+her hour for a new hand and two energy or keep it for peace at 20F.
 
 On 26F the Last Reader mirrors your last card each turn. Your route
 decides whether the first Ward or Strike echoes each turn at Kaguya.
@@ -72,9 +70,9 @@ decides whether the first Ward or Strike echoes each turn at Kaguya.
 
 ## Learned from the web
 
+[Subset's interview](https://www.shacknews.com/article/99108/into-the-breach-preview-ftls-creators-pit-mechs-against-aliens-in-post-apocalyptic-warfare)
+inspired a short deadline for an optional goal. A card you need
+to survive the next attack might be the stamp you want to send.
 [Tinkerer's Cube](https://magic.wizards.com/en/news/mtg-arena/tinkerers-cube-draft-mtg-arena)
 inspired cards worth playing alone that change what you want to draft.
 Flyleaf invites heavy attacks. Overprint gives Feather a second job.
-[Nicolas Guérin on care through play](https://blog.playstation.com/?p=334810)
-inspired spending Nova’s heat on the school road. Let players do the
-lamplighter’s job and see who gets home because of it.

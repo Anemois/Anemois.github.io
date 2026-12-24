@@ -5,6 +5,8 @@ const Glass := preload("looking_glass.gd")
 const DuetView := preload("duet_view.gd")
 const Birthday := preload("birthday.gd")
 const Aviary := preload("aviary.gd")
+const Letter := preload("letter.gd")
+const Post := preload("post.gd")
 const Book := preload("book.gd")
 const Revision := preload("revision.gd")
 const Duet := preload("duet.gd")
@@ -101,6 +103,9 @@ static func journey(p: Page, r: Dictionary) -> void:
 			return
 		if r.floor == Birthday.FLOOR:
 			Aviary.meet(p, r, ROOMS)
+			return
+		if r.floor == Letter.FLOOR:
+			Post.fork(p, ROOMS.market)
 			return
 		if r.floor == Ink.FLOOR:
 			Folio.fork(p, ROOMS.market)
@@ -316,11 +321,20 @@ static func draft(p: Page, r: Dictionary) -> void:
 		var sender := Lamps.last_answer(r)
 		p.center(sender.name + " answers", 640, 525, 19, p.AQUA)
 		p.center(sender.reply, 640, 560, 21, p.GOLD)
-	if r.has("harvest"):
+	var garden: bool = r.get("garden", {}).get("floor", 0) == r.floor
+	if r.floor == Letter.FLOOR and r.has("invitation"):
+		title = "A letter slips under his door"
+		var kept: String = Book.card(r.invitation).name
+		if r.has("harvest"):
+			kept += " and " + Book.card(r.harvest).name
+		p.center("Back in your deck    /    " + kept, 640, 529, 20, p.AQUA)
+		if not garden:
+			p.center("From the other side, a chair scrapes back.", 640, 563, 21, p.GOLD)
+	elif r.has("harvest"):
 		title = Book.card(r.harvest).name + " takes root"
 		p.center("Your deck keeps the upgrade.", 640, 529, 20, p.AQUA)
-		if r.get("garden", {}).get("floor", 0) == r.floor:
-			p.center(Clockflower.GARDENS[r.garden.suit].root, 640, 563, 21, p.GOLD)
+	if garden:
+		p.center(Clockflower.GARDENS[r.garden.suit].root, 640, 563, 21, p.GOLD)
 	if Crossing.at_lake(r) and r.has("crossing"):
 		var road: Dictionary = Crossing.ROADS.get(r.crossing, {})
 		title = "The crossing is lost" if road.is_empty() else "A promise kept"

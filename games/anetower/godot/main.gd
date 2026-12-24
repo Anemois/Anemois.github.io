@@ -15,6 +15,7 @@ const Ledger := preload("ledger.gd")
 const Chime := preload("chime.gd")
 const Pact := preload("pact.gd")
 const Clockflower := preload("clockflower.gd")
+const Letter := preload("letter.gd")
 
 var ledger := Ledger.new()
 var chime := Chime.new()
@@ -43,7 +44,8 @@ func _process(delta: float) -> void:
 	clock += delta
 	if motion:
 		var last := progress
-		progress += delta * (2.0 if ledger.record.fast else 1.0) / (.76 if motion in Stage.FOE_MOVES or motion in ["borrow", "partner", "tend"] else .54)
+		var long_move := motion in Stage.FOE_MOVES or motion in ["borrow", "partner", "tend", "deliver"]
+		progress += delta * (2.0 if ledger.record.fast else 1.0) / (.76 if long_move else .54)
 		if last < Stage.CONTACT and progress >= Stage.CONTACT and ledger.record.sound:
 			chime.ring({"enemy": 147, "intercept": 147, "skill": 880, "give": 659, "bell": 659, "plant": 784}.get(motion, 330))
 		if progress >= 1.0:
@@ -100,6 +102,8 @@ func _input(event: InputEvent) -> void:
 				action = "back" if panel == "lamps" else "lamps"
 				if "tend" in zones:
 					action = "tend"
+				elif panel == "letter" or "letter" in zones:
+					action = "back" if panel == "letter" else "letter"
 			KEY_D: action = "back" if panel else "deck"
 			KEY_E: action = "end"
 			KEY_Q: action = "skill"
@@ -114,7 +118,7 @@ func _input(event: InputEvent) -> void:
 				elif panel == "sow":
 					action = "back"
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
-				var choice: String = {"sow": "plant", "lamps": "signal", "pocket": "reserve"}.get(panel, "card")
+				var choice: String = {"sow": "plant", "lamps": "signal", "pocket": "reserve", "letter": "stamp"}.get(panel, "card")
 				action = "%s:%d" % [choice, event.keycode - KEY_1]
 				if panel == "bird" and event.keycode == KEY_1:
 					action = "borrow"
@@ -138,7 +142,7 @@ func dispatch(action: String) -> void:
 			ledger.record.run = run
 		"resume": run = ledger.record.run
 		"home": run = {}
-		"help", "deck", "edit", "sow", "lamps", "bindery", "pocket", "bird":
+		"help", "deck", "edit", "sow", "lamps", "bindery", "pocket", "bird", "letter":
 			marked = -1
 			page = 0
 			panel = action
@@ -175,7 +179,7 @@ func dispatch(action: String) -> void:
 			panel = ""
 			Climb.edit(run, index)
 		"save_page": fight("end", index)
-		"tend", "partner", "borrow", "signal", "plant", "harvest", "card", "reserve", "end", "cover", "skill", "give": fight(command, index)
+		"tend", "partner", "borrow", "signal", "plant", "harvest", "card", "reserve", "end", "cover", "skill", "give", "stamp": fight(command, index)
 	ledger.finish()
 	ledger.save()
 
@@ -184,6 +188,10 @@ func fight(action: String, index: int) -> void:
 	before = run.duplicate(true)
 	progress = 0.0
 	match action:
+		"stamp":
+			if Letter.stamp(run, index):
+				panel = ""
+				motion = "deliver" if Letter.delivered(run.fight) else "stamp"
 		"tend":
 			if Rounds.light(run):
 				motion = "tend"
