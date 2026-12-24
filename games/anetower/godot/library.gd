@@ -6,6 +6,7 @@ const DuetView := preload("duet_view.gd")
 const Birthday := preload("birthday.gd")
 const Aviary := preload("aviary.gd")
 const Book := preload("book.gd")
+const Revision := preload("revision.gd")
 const Duet := preload("duet.gd")
 const Reader := preload("reader.gd")
 const Duel := preload("duel.gd")
@@ -294,6 +295,9 @@ static func rescue(p: Page, r: Dictionary) -> void:
 static func draft(p: Page, r: Dictionary) -> void:
 	var shop: bool = r.screen == "market"
 	var title := "The bookbinder" if shop else "A story joins your deck"
+	var rewrite: bool = r.options.any(Revision.is_rewrite)
+	if rewrite:
+		title = "The book writes back" if r.wing == 1 else "The pen finds your hand again"
 	if r.has("style"):
 		p.box(Rect2(329, 75, 622, 42), p.PANEL, p.GOLD)
 		p.center(Forms.lesson(r.style), 640, 103, 20, p.GOLD)
@@ -324,16 +328,37 @@ static func draft(p: Page, r: Dictionary) -> void:
 		if not road.is_empty():
 			p.center(road.aid, 640, 561, 19, p.AQUA)
 	p.center(title, 640, 170, 43)
-	p.center("One purchase   /   30 gold per card" if shop else "Choose one card or leave your deck as it is.", 640, 214, 22, p.GOLD)
+	draft_cards(p, r, shop, rewrite)
+
+
+static func draft_cards(p: Page, r: Dictionary, shop: bool, rewrite: bool) -> void:
+	var instruction := "One purchase   /   30 gold per card" if shop else "Choose one card or leave your deck as it is."
+	if rewrite:
+		instruction = "Choose one. A rewrite replaces a starter and goes into your next opening hand."
+		p.rule(57, 252, 213, p.AQUA)
+		p.rule(490, 252, 213, p.AQUA)
+		p.center("ADD TO DECK", 380, 259, 20, p.AQUA)
+		p.rule(795, 252, 125)
+		p.rule(1100, 252, 125)
+		p.center("REWRITE", 1010, 259, 20, p.GOLD)
+	p.center(instruction, 640, 214, 22, p.GOLD)
 	var foe: String = Book.WARDENS[r.wing]
-	p.center("Peace with %s    /    %s" % [Book.ENEMIES[foe][0], Pact.requirement(r, foe)], 640, 252, 19, p.AQUA)
+	p.center("Peace with %s    /    %s" % [Book.ENEMIES[foe][0], Pact.requirement(r, foe)], 640, 688 if rewrite else 252, 19, p.AQUA)
 	for i in r.options.size():
 		var action := "pick:%d" % i if not shop or r.gold >= 30 else ""
 		var card := Duel.card_stats(r, r.options[i])
+		var caption: String = r.style if r.has("style") and Forms.fits(r.style, card) else ""
 		var rect := Rect2(512 + 291 * (i - (r.options.size() - 1) * .5), 284, 256, 190)
+		if rewrite:
+			rect = Rect2(45 + i * 230, 284, 210, 190)
+			if Revision.is_rewrite(r.options[i]):
+				var old := Revision.original(r.hero, r.options[i])
+				# Center a lone rewrite when the other starter has been cut.
+				rect.position.x = 905 if r.options.size() == 4 else 790 + 230 * (i - 3)
+				caption = "Replaces " + Book.card(old).name + ("  ·  " + caption if caption else "")
 		p.card(rect, card, action)
-		if r.has("style") and Forms.fits(r.style, card):
-			p.center(r.style, rect.get_center().x, 496, 18, p.GOLD)
+		if caption:
+			p.center(caption, rect.get_center().x, 496, 17, p.GOLD)
 	p.button(Rect2(510, 590, 260, 58), "Leave" if shop else "Skip", "leave")
 	if shop:
 		p.button(Rect2(455, 503, 370, 56), "Cut one card   /   25 gold", "edit" if r.gold >= 25 and r.deck.size() > Book.MIN_DECK else "", p.AQUA)

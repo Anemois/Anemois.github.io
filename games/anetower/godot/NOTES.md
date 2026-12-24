@@ -8,13 +8,15 @@ Keep changes maintainable and reviewable on GPTower. The owner merges.
 
 ## For the director
 
-Homura now lights Nao’s way from school to the bakery. On D1 seed
-7919 in Chromium, four cards and L left 4 heat and 11 block. A
-turn-one Nova would have ended the fight. The street stays optional.
+The book writes back at 11F and 21F. Keep the three normal offers
+or rewrite a starter. Flyleaf makes the next paid Strike free this
+turn. Overprint adds 6 damage per free card already played this turn.
+In Chromium on D1 seed 7919, Homura traded Spark for Overprint.
+Two Kindles raised it from 7 to 19. Nova finished the 12F watchman
+on turn one. Gold quill was suddenly an attractive next pick.
 
-Next, look at deckbuilding over a longer fresh climb. The starting
-deck already powers the heroine’s skill. Make a regular draft worth
-changing that plan for, especially after the first warden.
+Next, give an Archive foe a reason to survive its first exchange.
+Let the player decide what to save before the clocks strike again.
 
 ## The game now
 
@@ -56,9 +58,9 @@ decides whether the first Ward or Strike echoes each turn at Kaguya.
   kit’s Godot 4.7.2. Commit the web pair with the source.
 - The web game streams the original WebP sheets from ../art/ relative to
   its page. Native Godot reads them from the same location on disk.
-- Keep optional v1 fields optional. The one-shot bookmark shared by
-  Index and Akane is consumed before the opening draw. A harvested
-  card plays free, so it can open Swallow but cannot finish Willow.
+- Keep optional v1 fields optional. Index, Akane and rewrites share
+  the one-shot opening bookmark. A harvest counts as a free play
+  for Overprint and Swallow. It spends neither Flyleaf nor energy.
 - Each Wraith page spends its own HP as ink. Zero HP can happen mid-turn.
   Settle the page before checking for a reward. Poison is included once
   in the preview and carried over at one less stack.
@@ -70,9 +72,9 @@ decides whether the first Ward or Strike echoes each turn at Kaguya.
 
 ## Learned from the web
 
+[Tinkerer's Cube](https://magic.wizards.com/en/news/mtg-arena/tinkerers-cube-draft-mtg-arena)
+inspired cards worth playing alone that change what you want to draft.
+Flyleaf invites heavy attacks. Overprint gives Feather a second job.
 [Nicolas Guérin on care through play](https://blog.playstation.com/?p=334810)
 inspired spending Nova’s heat on the school road. Let players do the
 lamplighter’s job and see who gets home because of it.
-[Choice of Games on meaningful choices](https://www.choiceofgames.com/why.html)
-inspired giving each guest a personal reason to leave. The player
-decides what they can risk to give her a night at home.

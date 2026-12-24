@@ -60,6 +60,8 @@ static func deal(r: Dictionary) -> void:
 	f.erase("form_hit")
 	f.erase("last_suit")
 	f.erase("echoed")
+	f.erase("free_strikes")
+	f.erase("free_cards")
 	f.energy = 4 if f.turn == 1 and "Flint" in r.charms else 3
 	f.combo = 0
 	f.block = Book.SHELTER_BLOCK * r.gifts.count("Shelter") if f.turn == 1 else 0
@@ -117,8 +119,13 @@ static func through(f: Dictionary) -> int:
 	return maxi(0, incoming(f) - f.block)
 
 
-static func card_stats(r: Dictionary, id: String) -> Dictionary:
+static func card_stats(r: Dictionary, id: String, harvested := false) -> Dictionary:
 	var c := Book.card(id)
+	var f: Dictionary = r.fight
+	# A naturally free card or a flower leaves Flyleaf for a paid Strike.
+	c.discounted = not harvested and c.suit == "Strike" and c.cost > 0 and f.get("free_strikes", 0) > 0
+	if harvested or c.discounted:
+		c.cost = 0
 	# Copy the printed value before Flame, charms or Index add their bonuses.
 	c.echo = Reader.echoes(r, c.suit)
 	if c.echo:
@@ -128,7 +135,9 @@ static func card_stats(r: Dictionary, id: String) -> Dictionary:
 			c.damage *= 2
 	if c.suit == "Strike":
 		c.damage += 2 if "Blade" in r.charms else 0
-		c.damage += r.fight.get("flame", 0)
+		c.damage += f.get("flame", 0)
+		if c.effect == "overprint":
+			c.damage += c.amount * f.get("free_cards", 0)
 	if c.suit == "Ward" and "Mantle" in r.charms:
 		c.block += 2
 	c.trick = Familiar.trick(r, id, c.suit)
@@ -162,8 +171,7 @@ static func harvest(r: Dictionary) -> bool:
 	if id.is_empty():
 		return false
 	r.fight.flower.picked = id
-	var c := card_stats(r, id)
-	c.cost = 0
+	var c := card_stats(r, id, true)
 	r.fight.discard.append(id)
 	resolve_card(r, c)
 	return true
@@ -175,6 +183,10 @@ static func resolve_card(r: Dictionary, c: Dictionary) -> void:
 	Reader.play(f, c)
 	Forms.apply(r, c)
 	f.energy -= c.cost
+	if c.discounted:
+		f.free_strikes -= 1
+	if c.cost == 0:
+		f.free_cards = f.get("free_cards", 0) + 1
 	if not c.trick.is_empty():
 		c[c.trick.stat] += c.trick.bonus
 		f.assisted = true
@@ -186,8 +198,8 @@ static func resolve_card(r: Dictionary, c: Dictionary) -> void:
 	f.block += c.block
 	if c.effect == "heal":
 		r.hp = mini(r.max_hp, r.hp + c.amount)
-	elif c.effect != "":
-		f[c.effect] += c.amount
+	elif c.effect != "" and c.effect != "overprint":
+		f[c.effect] = f.get(c.effect, 0) + c.amount
 	if not sealed(f) and f.seal[f.matched] == c.suit:
 		f.matched += 1
 		if sealed(f) and "Mirror" in r.charms:

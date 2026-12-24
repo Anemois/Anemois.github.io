@@ -603,7 +603,50 @@ func last_street() -> void:
 		check(Lamps.source(gate, 0).sign.begins_with("Nao"), "Lost the schoolhouse reply")
 
 
+func rewrites() -> void:
+	var r := Climb.begin("homura", 1, 7919)
+	r.floor = 11
+	Climb.route(r)
+	Climb.enter(r, "duel")
+	r.fight.hp = 0
+	Climb.resolve(r)
+	check(r.options.slice(3) == ["flyleaf", "overprint"], "Missing chapter rewrites")
+	var copy := r.duplicate(true)
+	Climb.choose(copy, 0)
+	check(copy.deck.size() == 11 and not copy.has("bookmark"), "Normal draft was replaced")
+	Climb.choose(r, 3)
+	check(r.deck.size() == 10 and r.deck.count("fan") == 2, "Flyleaf did not replace a fan")
+	r = bytes_to_var(var_to_bytes(r))
+	Climb.enter(r, "duel")
+	check(r.fight.hand[0] == "flyleaf" and not r.has("bookmark"), "Lost rewritten opener")
+	r.fight.hand = ["flyleaf", "wick", "blaze", "overprint", "spark"]
+	Duel.play(r, 0)
+	Duel.play(r, 1)
+	r = bytes_to_var(var_to_bytes(r))
+	var f: Dictionary = r.fight
+	f.flower = {"card": "spark", "turn": f.turn - 1}
+	check(Duel.harvest(r) and Duel.card_stats(r, "blaze").cost == 0, "Free card spent Flyleaf")
+	check(Duel.play(r, 2) and f.energy == 2 and Duel.card_stats(r, "spark").cost == 1, "Flyleaf price")
+	var hp: int = f.hp
+	check(Duel.card_stats(r, "overprint").damage == 25, "Free plays did not stack")
+	check(Duel.play(r, 3) and hp - f.hp == 25, "Overprint preview and hit disagree")
+	Duel.end_turn(r)
+	check(Duel.card_stats(r, "overprint").damage == 7, "Free cards leaked to next turn")
+
+	copy.floor = 21
+	copy.deck = ["spark+", "wick", "wick", "blaze", "lance"]
+	copy.pockets = ["fan"]
+	Climb.route(copy)
+	Climb.enter(copy, "duel")
+	copy.fight.hp = 0
+	Climb.resolve(copy)
+	check(copy.options.slice(3) == ["overprint+"], "Offered a pocket or dropped an upgrade")
+	Climb.choose(copy, 3)
+	check(copy.deck[0] == "overprint+" and copy.pockets == ["fan"], "Rewrite lost upgrade or pocket")
+
+
 func _initialize() -> void:
+	rewrites()
 	last_street()
 	the_door_home()
 	invitations()

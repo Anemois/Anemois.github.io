@@ -88,7 +88,7 @@ static func bed(p: Page, r: Dictionary) -> void:
 		p.button(Rect2(550, 384, 296, 53), label, "sow" if Flower.can_plant(r) else "", tone)
 		return
 	var id := Flower.ripe_card(f)
-	var card := Duel.card_stats(r, flower.card if age == 0 else id)
+	var card := Duel.card_stats(r, flower.card if age == 0 else id, true)
 	p.center(card.name + "    /    " + card.suit, 697, 325, 21, tone)
 	var stats: PackedStringArray = []
 	if card.damage:
@@ -96,7 +96,7 @@ static func bed(p: Page, r: Dictionary) -> void:
 	if card.block:
 		stats.append("%d block" % card.block)
 	if card.amount:
-		stats.append("+%d %s" % [card.amount, card.effect])
+		stats.append(p.effect_text(card))
 	if age > 0 and not card.trick.is_empty():
 		stats.append("+%d %s" % [card.trick.bonus, card.trick.stat])
 	p.center("   ".join(stats), 697, 354, 18)

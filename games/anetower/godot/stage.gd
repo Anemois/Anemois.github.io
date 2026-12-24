@@ -330,6 +330,10 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int, 
 		totals = "%d ink after seal   /   %d block" % [Duel.incoming(f), f.block]
 	p.center(totals, 640, 256, 18)
 	p.box(Rect2(0, 476, 1280, 244), Color("080e1cf5"), p.EDGE)
+	var free: int = f.get("free_strikes", 0)
+	if free:
+		var label := "Next paid Strike costs 0" if free == 1 else "Next %d paid Strikes cost 0" % free
+		p.center(label, 640, 494, 16, p.GOLD)
 	p.center("ENERGY   %d" % f.energy, 115, 529, 24, p.GOLD)
 	var meter: String = Duel.METER[r.hero]
 	p.center("%s  %d/%d" % [meter.capitalize(), f[meter], Duel.NEED[r.hero]], 115, 571, 21, tone)

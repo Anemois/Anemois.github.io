@@ -1,6 +1,7 @@
 extends RefCounted
 ## Only the campaign advances floors and grants rewards. Screens submit choices.
 const Book := preload("book.gd")
+const Revision := preload("revision.gd")
 const Duet := preload("duet.gd")
 const Reader := preload("reader.gd")
 const Luck := preload("luck.gd")
@@ -188,6 +189,8 @@ static func resolve(r: Dictionary) -> void:
 			if f.elite:
 				for i in r.options.size():
 					r.options[i] += "+"
+			else:
+				Revision.offer(r)
 			r.screen = "rescue" if rescue else "reward"
 		r.fight = {}
 
@@ -215,7 +218,11 @@ static func choose(r: Dictionary, index: int) -> void:
 				if r.gold < 30:
 					return
 				r.gold -= 30
-			r.deck.append(item)
+			if r.screen == "reward" and Revision.is_rewrite(item):
+				if not Revision.replace(r, item):
+					return
+			else:
+				r.deck.append(item)
 		"chapter":
 			r.erase("stitch_at")
 			r.gifts.append(item)

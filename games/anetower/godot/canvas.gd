@@ -105,6 +105,13 @@ func bar(rect: Rect2, ratio: float, tint: Color) -> void:
 	draw_rect(rect, tint)
 
 
+func effect_text(c: Dictionary) -> String:
+	match c.effect:
+		"free_strikes": return "Next Strike free"
+		"overprint": return "+%d per free card" % c.amount
+	return "+%d %s" % [c.amount, c.effect] if c.amount else ""
+
+
 func deck_row(rect: Rect2, c: Dictionary, action: String, marked := false) -> void:
 	var hot := zone(rect, action)
 	var tint := RED if c.suit == "Strike" else AQUA
@@ -113,8 +120,14 @@ func deck_row(rect: Rect2, c: Dictionary, action: String, marked := false) -> vo
 	var x := rect.get_center().x
 	var y := rect.position.y
 	center("%s   /   %d energy" % [c.name, c.cost], x, y + 27, 20, tint)
-	var effect := "   +%d %s" % [c.amount, c.effect] if c.amount else ""
-	center("%d dmg   %d block%s" % [c.damage, c.block, effect], x, y + 54, 18)
+	var stats: PackedStringArray = []
+	if c.damage:
+		stats.append("%d dmg" % c.damage)
+	if c.block:
+		stats.append("%d block" % c.block)
+	if c.amount:
+		stats.append(effect_text(c))
+	center("   ".join(stats), x, y + 54, 18)
 
 
 func card(rect: Rect2, data: Dictionary, action: String, key := "") -> void:
@@ -127,7 +140,12 @@ func card(rect: Rect2, data: Dictionary, action: String, key := "") -> void:
 	var y := pos.y
 	box(rect, DARK.lerp(tint, .23 if hot else .09), GOLD if hot else tint)
 	draw_rect(rect.grow(-5), Color(tint, .25), false)
-	diamond(pos + Vector2(25, 26), 20, tint)
+	var gilt: bool = data.effect in ["free_strikes", "overprint"]
+	if gilt:
+		rule(pos.x + 14, y, rect.size.x - 28)
+		diamond(Vector2(x, y), 8, GOLD)
+		diamond(Vector2(x, y), 4, DARK)
+	diamond(pos + Vector2(25, 26), 20, GOLD if data.get("discounted", false) else tint)
 	center(str(data.cost), pos.x + 25, y + 33, 20, DARK)
 	center(data.suit.to_upper(), x + 8, y + 31, 15, tint)
 	if key:
@@ -140,11 +158,13 @@ func card(rect: Rect2, data: Dictionary, action: String, key := "") -> void:
 	if data.block:
 		lines.append("%d block" % data.block)
 	if data.amount:
-		lines.append("+%d %s" % [data.amount, data.effect])
+		lines.append(effect_text(data))
 	for i in lines.size():
-		center(lines[i], x, y + 115 + i * 28, 20, tint if i else IVORY)
+		center(lines[i], x, y + 115 + i * 28, 18 if gilt and i else 20, tint if i else IVORY)
 	if not data.get("trick", {}).is_empty():
 		paw(Vector2(x - 55, y + 164))
 		center("+%d %s" % [data.trick.bonus, data.trick.stat], x + 12, y + 171, 18, GOLD)
+	elif gilt:
+		center("this turn", x, y + 168, 17, GOLD)
 	if not action:
 		draw_rect(rect, Color(DARK, .42))

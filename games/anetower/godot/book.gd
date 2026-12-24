@@ -170,6 +170,8 @@ const CARDS := {
 	"sip": ["Spring ink", 1, 0, 6, "heal", 3],
 	"lance": ["Sun lance", 2, 19, 0, "", 0],
 	"feather": ["Feather", 0, 0, 5, "", 0],
+	"flyleaf": ["Flyleaf", 1, 0, 6, "free_strikes", 1],
+	"overprint": ["Overprint", 1, 7, 0, "overprint", 6],
 	"nightfall": ["Nightfall", 1, 14, 0, "", 0],
 	"sunrise": ["First light", 1, 0, 14, "", 0],
 	"everafter": ["Ever after", 1, 10, 10, "", 0]
