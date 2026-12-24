@@ -3,7 +3,7 @@ extends RefCounted
 ## How the game is written into bytes and read back. The relay only takes text, so the bytes travel as base64;
 ## a text that starts with "{" is JSON instead (hello, welcome, no, again).
 
-const VERSION := 6  # raise it whenever anything in here or in the rules changes
+const VERSION := 7  # raise it whenever anything in here or in the rules changes
 
 enum {SPOT, ANGLE, SMALL, BIG, TENTH, FLAG}
 
@@ -240,6 +240,9 @@ static func scene_of(w: World) -> PackedByteArray:
 	for n: int in [w.total, w.spawned, w.killed, w.all_killed, w.led, w.all_led]:
 		to.put_u16(n)
 	to.put_u32(w.luck_ & 0xffffffff)  # the lightnings follow from it
+	to.put_u64(w.way)
+	to.put_u8(w.start)
+	to.put_u8(mini(w.back, 255))
 	_put_spot(to, w.strays.can)
 	for n in Block.BARRELS.size():
 		var at := Block.BARRELS[n]
@@ -300,6 +303,10 @@ static func set_scene(data: PackedByteArray, w: World) -> void:
 	w.led = from.get_u16()
 	w.all_led = from.get_u16()
 	w.luck_ = from.get_u32()
+	w.way = clampi(from.get_u64(), 1, Roads.LONGEST * 2)
+	w.start = clampi(from.get_u8(), 0, Roads.DUSK)
+	w.day_time = Roads.day_time(w.start)
+	w.back = from.get_u8()
 	w.strays.can = _get_spot(from)
 	w.barrels = []
 	w.fuses = {}

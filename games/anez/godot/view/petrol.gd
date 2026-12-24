@@ -34,7 +34,7 @@ func _process(dt: float) -> void:
 
 
 func _draw() -> void:
-	if not world or hud.screen in ["title", "join", "end"]:
+	if not world or hud.screen in ["title", "join", "end", "fork"]:
 		return
 	if world.phase == World.DAY or world.phase == World.NIGHT:
 		_marks()

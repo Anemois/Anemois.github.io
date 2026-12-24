@@ -27,6 +27,7 @@ func _initialize() -> void:
 	load("res://test/kinds.gd").all(expect)
 	load("res://test/friends.gd").all(expect)
 	load("res://test/jobs.gd").all(expect)
+	load("res://test/roads.gd").all(expect)
 	days()
 	quit(1 if failed else 0)
 

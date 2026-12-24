@@ -126,6 +126,12 @@ var mirror := false  # a guest's copy: what bodies suffer is only shown, the hos
 var random := RandomNumberGenerator.new()
 var fate := RandomNumberGenerator.new()  # what lies where, and who comes: the same however the day was used
 var luck_ := 0
+var way := 1  # the roads taken so far, see Roads
+var start := Roads.USUAL  # what this stop gives and takes
+var wish_start := -1  # for tests and pictures, as `wish`
+var day_time := DAY_TIME
+var back := 0  # times somebody went back to a dawn in this run
+var kept := {}  # all it takes to begin again at the last dawn, see Keep
 var kind := Kinds.PLAIN  # of tonight's horde
 var wish := -1  # for tests and pictures: this kind instead of the one the luck says
 var road := 1  # the entrance they all come through on a ROAD night
@@ -179,11 +185,12 @@ func add_player(id: int) -> Fighter:
 	if out_at >= 0.0 and players.size() == 2:
 		out_at = time  # only from now on the darkness counts
 	if phase == DAY:
-		_lay(Block.CANS_NEAR, 1, CAN_NEAR)
-		_lay(Block.CANS_FAR, 1, CAN_FAR)
-	if waiting:
+		var near := mini(Roads.cans(start).x, 1)
+		_lay(Block.CANS_NEAR, near, CAN_NEAR)
+		_lay(Block.CANS_FAR, 2 - near, CAN_FAR)
+	if waiting and start != Roads.CARS:
 		# the day has not begun: it is laid out for two from here on
-		while noises.cars.size() > Noises.BATTERIES_SHARED + int(strays.car >= 0):
+		while noises.cars.size() > Noises.BATTERIES_SHARED + (Kinds.HERD_CARS if kind == Kinds.HERD else 0) + int(strays.car >= 0):
 			noises.cars.pop_at(0 if noises.cars[-1] == strays.car else -1)
 	waiting = false
 	events.append({"what": "joined", "who": id})
@@ -202,7 +209,28 @@ func remove_player(id: int) -> void:
 ## The bodies one player more or less means for the rest of this night.
 func _share_left() -> int:
 	var part := 1.0 if phase == DAY else (clampf(1.0 - time / (SURGE_FROM[-1] + SURGE_TIME[-1]), 0.0, 1.0) if phase == NIGHT else 0.0)
-	return roundi(Kinds.COUNTS[kind][night - 1] * MORE[night - 1] * part)
+	return roundi(_crowd() * MORE[night - 1] * part)
+
+
+## Bodies tonight for one player.
+func _crowd() -> float:
+	return Roads.crowd(stop(), night, kind)
+
+
+func stop() -> int:
+	return Roads.stop(way)
+
+
+## All dice of this stop: at the first one the luck itself.
+func fortune() -> int:
+	return luck_ if way == 1 else hash([luck_, way])
+
+
+## Nights held at this stop.
+func held() -> int:
+	if last_run or phase == WON:
+		return NIGHTS
+	return night if phase == DAWN or (phase == LOST and lost_at >= NIGHT_TIME) else night - 1
 
 
 ## Next to the generator, where the fewest bodies are.
@@ -266,9 +294,9 @@ func step(orders: Dictionary) -> void:
 	_clear_dead()
 	match phase:
 		DAY:
-			if time > DAY_TIME - DUSK and time - STEP <= DAY_TIME - DUSK and not waiting:
+			if time > day_time - DUSK and time - STEP <= day_time - DUSK and not waiting:
 				events.append({"what": "dusk"})
-			if time > DAY_TIME:
+			if time > day_time:
 				_begin_night()
 		NIGHT:
 			_spawn()
@@ -306,22 +334,26 @@ func step(orders: Dictionary) -> void:
 # --- the phases ---
 
 func _begin_day() -> void:
+	kept = Keep.of(self, Keep.DAY, night)
+	var place := Roads.here(luck_, way)
+	start = wish_start if wish_start >= 0 else place.start
 	phase = DAY
 	time = 0.0
-	kind = wish if wish >= 0 else Kinds.pick(luck_, night)
-	road = Kinds.road(luck_, night)
+	day_time = Roads.day_time(start)
+	kind = wish if wish >= 0 else place.kinds[night - 1]
+	road = Kinds.road(fortune(), night)
 	led = 0
 	struck = 0
-	total = roundi(Kinds.COUNTS[kind][night - 1] * (1.0 + MORE[night - 1] * maxi(0, players.size() - 1)))
+	total = roundi(_crowd() * (1.0 + MORE[night - 1] * maxi(0, players.size() - 1)))
 	spawned = 0
 	killed = 0
 	horde = Horde.new()
-	planks += 3 if night > 1 else 0
-	fuel = maxf(fuel, MORNING)
+	planks += 3 if night > 1 and Roads.planks(start) > 0 else 0
+	fuel = maxf(fuel, Roads.morning(self))
 	power = true
 	generator = GENERATOR_HEALTH
 	out_at = -1.0
-	fate.seed = hash([luck_, night, "day"])
+	fate.seed = hash([fortune(), night, "day"])
 	for p in players:
 		p.crackers = 2
 		p.ready = false
@@ -336,17 +368,22 @@ func _begin_day() -> void:
 		var at := fate.randi() % spots.size()
 		crates.append([spots[at], [0, 1, 0, 1, 2, 1, 0][i]])
 		spots.remove_at(at)
+	if Roads.planks(start) == 0:
+		crates = crates.filter(func(c: Array) -> bool: return c[1] == 2)
 	cans = []
 	var extra := maxi(0, players.size() - 1)
-	_lay(Block.CANS_NEAR, 2 + extra, CAN_NEAR)
-	_lay(Block.CANS_FAR, 3 + extra, CAN_FAR)
+	var many := Roads.cans(start)
+	_lay(Block.CANS_NEAR, many.x + (extra if many.x else 0), CAN_NEAR)
+	_lay(Block.CANS_FAR, many.y + (extra if many.x else extra * 2), CAN_FAR)
 	noises = Noises.new()
-	noises.charge(fate, Kinds.HERD_CARS if kind == Kinds.HERD else 0, players.size() > 1)
+	noises.charge(fate, Kinds.HERD_CARS if kind == Kinds.HERD else 0, players.size() > 1, Roads.LIVE if start == Roads.CARS else 0)
 	barrels = Block.BARRELS.duplicate()
 	fuses = {}
 	strays = Strays.new()
-	if night == 1:
+	if night == 1 and way == 1:
 		strays.begin(self, fate)
+	if night == 1 and start == Roads.BOARDED and boards.is_empty():
+		Roads.board_up(self, fate)
 	routes_new = true
 	_plan()
 	events.append({"what": "day"})
@@ -365,7 +402,7 @@ func big(seconds: int) -> bool:
 
 func _lay(where: Array[Vector2], how_many: int, seconds: int) -> void:
 	var spots := where.filter(func(p: Vector2) -> bool: return not cans.any(func(c: Vector3) -> bool: return p.distance_to(Vector2(c.x, c.y)) < 1.0))
-	for i in how_many:
+	for i in mini(how_many, spots.size()):
 		var at := fate.randi() % spots.size()
 		cans.append(Vector3(spots[at].x, spots[at].y, seconds))
 		spots.remove_at(at)
@@ -379,7 +416,7 @@ func _begin_night() -> void:
 	_owed = 0.0
 	broken = 0
 	dark = 0.0
-	fate.seed = hash([luck_, night, "night"])
+	fate.seed = hash([fortune(), night, "night"])
 	# strays that are still here belong to the horde now
 	spawned += horde.count
 	strays.car = -1
@@ -400,9 +437,11 @@ func _begin_dawn() -> void:
 			if not p.alive:
 				_arrive(p)
 			_get_up(p, 60.0)
+	kept = Keep.of(self, Keep.DAY if night < NIGHTS else Keep.BUS, mini(night + 1, NIGHTS))
 
 
 func _begin_bus() -> void:
+	kept = Keep.of(self, Keep.BUS, NIGHTS)
 	phase = BUS
 	time = 0.0
 	last_run = true
@@ -411,8 +450,58 @@ func _begin_bus() -> void:
 		p.carrying = 0
 		if p.standing():
 			p.health = minf(Fighter.HEALTH, p.health + 10.0)
-	fate.seed = hash([luck_, "bus"])
+	fate.seed = hash([fortune(), "bus"])
 	events.append({"what": "bus"})
+
+
+## The bus leaves with these.
+func _get_in(inside: Array[Fighter]) -> void:
+	for p in players:
+		p.out = p in inside
+	phase = WON
+	time = 0.0
+	kept = Keep.of(self, Keep.FORK, NIGHTS)
+	events.append({"what": "won"})
+
+
+## Down one of the two roads, to the next stop.
+func take_road(which: int) -> void:
+	if phase != WON:
+		return
+	way = Roads.on(way, which)
+	arrive()
+
+
+## The first day of a stop: the same crossing, with nothing of the last one left.
+func arrive() -> void:
+	night = 1
+	fuel = 0.0
+	bus_in = 0.0
+	bus_wait = 0.0
+	last_run = false
+	rush = 0.0
+	dark = 0.0
+	broken = 0
+	lures = []
+	clear_boards()
+	start = wish_start if wish_start >= 0 else Roads.here(luck_, way).start
+	planks = Roads.planks(start)
+	for i in players.size():
+		var p := players[i]
+		p.health = clampf((p.health if p.standing() else 0.0) + Roads.REST, Roads.LEAST_HEALTH, Fighter.HEALTH)
+		p.reserve = maxi(p.reserve, Roads.LEAST_SHELLS)
+		p.shells = Fighter.SHELLS
+		p.alive = true
+		p.down = false
+		p.out = false
+		p.carrying = 0
+		p.left_can = Vector2.ZERO
+		p.task = ""
+		p.using = 0.0
+		p.pos = Vector2(28 + i, 28)
+		p.before = p.pos
+		p.velocity = Vector2.ZERO
+	_begin_day()
 
 
 ## Everybody still on their feet has to agree.
@@ -429,11 +518,7 @@ func _board() -> void:
 	bus_wait += STEP
 	var helpless := players.any(func(p: Fighter) -> bool: return p.down)
 	if (inside.size() == up.size() and not helpless) or bus_wait > BUS_WAIT:
-		for p in players:
-			p.out = p in inside
-		phase = WON
-		time = 0.0
-		events.append({"what": "won"})
+		_get_in(inside)
 
 
 ## The bus drives right through them, and throws aside those in front of it.
@@ -509,7 +594,7 @@ func _spawn() -> void:
 	while _owed >= 1.0 and spawned < total and horde.count < MOST:
 		_owed -= 1.0
 		var open := gates()
-		_add_body(open[fate.randi() % open.size()] as int, (night - 1) * 0.5)
+		_add_body(open[fate.randi() % open.size()] as int, (night - 1) * 0.5 + Roads.wild(stop()))
 		spawned += 1
 
 
@@ -527,7 +612,7 @@ func _add_body(gate: int, luck: float) -> void:
 	if kind == Kinds.RUNNERS and phase == NIGHT:
 		what = Horde.RUNNER
 		pace = fate.randf_range(4.0, 4.5)
-	horde.add(at, what, pace)
+	horde.add(at, what, Roads.pace(stop(), pace))
 
 
 ## After the last night everything left in the city runs after them: from the north and the sides, then out of the
@@ -545,7 +630,7 @@ func _chase() -> void:
 func _storm() -> void:
 	if kind != Kinds.STORM or struck >= Kinds.STRIKES.size():
 		return
-	var at := Kinds.strikes(luck_, night)[struck]
+	var at := Kinds.strikes(fortune(), night)[struck]
 	if time >= at - Kinds.OMEN and time - STEP < at - Kinds.OMEN:
 		events.append({"what": "omen"})
 	if time < at:
@@ -561,7 +646,7 @@ func _storm() -> void:
 func omen() -> float:
 	if kind != Kinds.STORM or phase != NIGHT or struck >= Kinds.STRIKES.size():
 		return -1.0
-	var left_ := Kinds.strikes(luck_, night)[struck] - time
+	var left_ := Kinds.strikes(fortune(), night)[struck] - time
 	return left_ if left_ < Kinds.OMEN else -1.0
 
 
@@ -1340,18 +1425,30 @@ func place(at: Vector2, turn: int, p: Fighter) -> bool:
 		events.append({"what": "no", "who": p.id, "at": at})
 		return false
 	planks -= 1
+	var b := stand(at, turn, cells, BOARDS_HEALTH)
+	events.append({"what": "built", "at": b.at})
+	_plan()
+	return true
+
+
+## Puts one there, whoever built it.
+func stand(at: Vector2, turn: int, cells: PackedInt32Array, health: float) -> Boards:
 	var b := Boards.new()
 	_made += 1
 	b.id = _made
 	b.at = Block.centre(Block.cell_of(at))
 	b.turn = turn
 	b.cells = cells
+	b.health = health
 	for c in cells:
 		grid[c] = Block.BOARDS
 	boards.append(b)
-	events.append({"what": "built", "at": b.at})
-	_plan()
-	return true
+	return b
+
+
+func clear_boards() -> void:
+	for b in boards.duplicate():
+		_remove(b)
 
 
 func take_back(at: Vector2) -> bool:

@@ -20,6 +20,7 @@ var guests: Dictionary[String, Guest] = {}
 var out: Array[Array] = []  # key, text
 var kick: Array[String] = []
 var again := false  # a guest wants the next run
+var back := false  # or to go back to the last dawn
 var step := 0
 var bytes := 0  # sent so far
 var _due := 0
@@ -50,6 +51,7 @@ func friends() -> int:
 func restart(world_: World) -> void:
 	world = world_
 	again = false
+	back = false
 	for g: Guest in guests.values():
 		if g.id >= 0:
 			world.add_player(g.id)
@@ -67,8 +69,9 @@ func take(key: String, text: String) -> void:
 		var said := Wire.to_json(text)
 		if said.has("hello") and g.id < 0:
 			_welcome(g, said.hello)
-		elif said.has("again") and world.phase >= World.WON and world.time > 1.0:
-			again = true
+		elif world.phase == World.LOST and world.time > 1.0:
+			again = again or said.has("again")
+			back = back or said.has("back")
 		return
 	var data := Wire.to_bytes(text)
 	if g.id < 0 or data.size() < 4 + Wire.ORDER_SIZE or (data.size() - 4) % Wire.ORDER_SIZE:

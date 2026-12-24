@@ -150,7 +150,7 @@ func _line_box(text: String) -> Rect2:
 
 
 func _draw() -> void:
-	if not world or hud.screen in ["title", "join", "end"] or world.players.size() < 2:
+	if not world or hud.screen in ["title", "join", "end", "fork"] or world.players.size() < 2:
 		return
 	if world.phase == World.DAY:
 		_list()

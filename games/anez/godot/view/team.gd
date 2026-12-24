@@ -39,7 +39,7 @@ func _draw() -> void:
 		return
 	if code or status:
 		_room()
-	if hud.screen == "end":
+	if hud.screen in ["end", "fork"]:
 		return
 	for p in world.players:
 		_friend(p)

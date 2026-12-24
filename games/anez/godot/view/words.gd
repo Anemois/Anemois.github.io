@@ -16,6 +16,8 @@ static func kind(world: World) -> String:
 ## What holds it, in two short lines: eight words at most.
 static func plan(world: World) -> Array[String]:
 	match world.kind:
+		Kinds.ROAD when _no_planks(world): return ["ALL FROM %s. CALL" % from_where(world), "THEM OFF WITH THE CARS."]
+		Kinds.RUNNERS when _no_planks(world): return ["THEY SPRINT IN PACKS.", "KEEP LIGHT, SAVE SHELLS."]
 		Kinds.ROAD: return ["ALL FROM %s. BUILD" % from_where(world), "BOARDS BEHIND BOARDS."]
 		Kinds.RUNNERS: return ["THEY SPRINT IN PACKS.", "BOARD UP THE CROSSING."]
 		Kinds.STORM: return ["LIGHTNING STOPS THE LIGHT.", "STAY BY THE GENERATOR."]
@@ -25,9 +27,15 @@ static func plan(world: World) -> Array[String]:
 	return ["PETROL FIRST,", "THEN BOARDS IN THEIR WAY."]
 
 
+static func _no_planks(world: World) -> bool:
+	return Roads.planks(world.start) == 0
+
+
 ## What would have held it, for whoever has just lost.
 static func would_hold(world: World) -> String:
 	match world.kind:
+		Kinds.ROAD when _no_planks(world): return "ONE ROAD AND NO PLANKS: THE CARS CALL THEM OFF, AND THERE IS PETROL FOR ALL NIGHT."
+		Kinds.RUNNERS when _no_planks(world): return "RUNNERS AND NO PLANKS: KEEP THE LIGHT ON, AND A SHELL FOR EVERY PACK."
 		Kinds.ROAD: return "ONE ROAD: THREE ROWS OF BOARDS ACROSS IT, AND YOU BEHIND THEM."
 		Kinds.RUNNERS: return "RUNNERS: BOARDS ALL AROUND THE CROSSING BUY YOU THE SECONDS."
 		Kinds.STORM: return "A STORM: STAY AT THE GENERATOR AND HOLD E AFTER EVERY FLASH."
@@ -108,3 +116,31 @@ static func lost(world: World) -> Array[String]:
 	if world.boards.is_empty():
 		return [first, "NOTHING STOOD IN THEIR WAY: BUILD WHERE THE CHEVRONS RUN." if world.broken == 0 else "THEY TORE DOWN ALL %d BARRICADES. HOLD E TO HAMMER THEM UP AGAIN." % world.broken]
 	return [first, "THEY TORE DOWN %d BARRICADE%s." % [world.broken, "" if world.broken == 1 else "S"] if world.broken else "THEY FOUND A WAY AROUND YOUR BARRICADES."]
+
+
+# --- how far ---
+
+const NTH: Array[String] = ["FIRST", "SECOND", "THIRD", "FOURTH", "FIFTH", "SIXTH", "SEVENTH", "EIGHTH", "NINTH", "TENTH"]
+
+
+## The furthest place somebody stood, see Book.far: short, for a line.
+static func reached(far: Dictionary) -> String:
+	return "STOP %d, %s" % [far.stop, _which(far.nights as int)]
+
+
+## The same as a headline.
+static func stood(far: Dictionary) -> String:
+	return "THE %s STOP, %s" % [NTH[far.stop - 1], _which(far.nights as int)] if far.stop <= NTH.size() else reached(far)
+
+
+static func _which(nights: int) -> String:
+	return "THE LAST RUN" if nights >= World.NIGHTS else "NIGHT %d" % (nights + 1)
+
+
+static func returned(times: int) -> String:
+	return "WENT BACK %s" % ("ONCE" if times == 1 else ("TWICE" if times == 2 else "%d TIMES" % times))
+
+
+## Where one has arrived.
+static func arrived(world: World) -> String:
+	return "%s. %s" % [Roads.gives(world.start, world.players.size()), Roads.TAKES[world.start]]

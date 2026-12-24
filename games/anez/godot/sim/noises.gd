@@ -58,14 +58,14 @@ static func car_away(car: int, from: Vector2) -> float:
 
 
 ## Two of them have a barrel close by: a trap for whoever sees it.
-func charge(fate: RandomNumberGenerator, more := 0, shared := false) -> void:
+func charge(fate: RandomNumberGenerator, more := 0, shared := false, live := 0) -> void:
 	cars = []
 	var traps: Array[int] = []
 	var others: Array[int] = []
 	for car in Block.CARS.size():
 		var by_barrel := Block.BARRELS.any(func(b: Vector2) -> bool: return car_away(car, b) < 2.6)
 		(traps if by_barrel else others).append(car)
-	for i in (BATTERIES_SHARED if shared else BATTERIES) + more:
+	for i in (live if live else (BATTERIES_SHARED if shared else BATTERIES) + more):
 		var from := traps if i < 2 else others
 		cars.append(from.pop_at(fate.randi() % from.size()))
 

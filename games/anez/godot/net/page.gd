@@ -86,3 +86,44 @@ static func code_in(text: String) -> String:
 		if (c >= "A" and c <= "Z") or (c >= "0" and c <= "9"):
 			out += c
 	return out.left(4)
+
+
+# --- the address ---
+
+## "a=1&b" as a Dictionary.
+static func pieces(text: String) -> Dictionary:
+	var out := {}
+	for piece in text.replace("&", " ").split(" ", false):
+		var two := piece.split("=")
+		out[two[0]] = two[1] if two.size() > 1 else ""
+	return out
+
+
+## A link to this page with the same luck, and how far it went: ?luck=123&beat=stop.nights.back
+static func dare(luck: int, far: Dictionary) -> String:
+	var page: Variant = run("location.origin + location.pathname")
+	return "%s?luck=%d&beat=%d.%d.%d" % [page if page is String else "", luck, far.stop, far.nights, far.back]
+
+
+## What a friend's link says: luck, stop (0 when it names none), nights, back. Empty without a proper luck.
+static func dared(address: Dictionary) -> Dictionary:
+	var luck := _digits(address.get("luck"), 0xffffffff)
+	if luck < 1:
+		return {}
+	var out := {"luck": luck, "stop": 0, "nights": 0, "back": 0}
+	var three := str(address.get("beat", "")).split(".")
+	if three.size() == 3 and _digits(three[0], 99) > 0:
+		out.stop = _digits(three[0], 99)
+		out.nights = maxi(0, _digits(three[1], 3))
+		out.back = maxi(0, _digits(three[2], 99))
+	return out
+
+
+## Digits and nothing else, or -1.
+static func _digits(text: Variant, most: int) -> int:
+	if not (text is String) or (text as String).is_empty() or (text as String).length() > 10:
+		return -1
+	for c: String in text:
+		if c < "0" or c > "9":
+			return -1
+	return mini(int(text as String), most)

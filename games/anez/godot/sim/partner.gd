@@ -51,7 +51,7 @@ func _day(world: World, me: Fighter, o: Order) -> Order:
 	var full := world.fuel >= world.tank() - 4.0 or world.cans.is_empty()
 	if not me.carrying and (role == CALL or (role == SIDE and full)):
 		var car := _to_wire(world, me)
-		var left := World.DAY_TIME - world.time
+		var left := world.day_time - world.time
 		if car >= 0 and left > Noises.car_middle(car).distance_to(me.pos) * 1.3 / Fighter.SPEED + World.WIRE + 5.0:
 			if world.dead_car(me.pos) == car:
 				o.use = true

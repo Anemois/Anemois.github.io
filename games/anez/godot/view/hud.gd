@@ -15,7 +15,7 @@ const READ := 2.2  # seconds the end screen only tells why, before it can be lef
 const STILL := 0.5  # and it wants a moment without clicks first, from whoever was still shooting
 
 var world: World
-var screen := ""  # "title", "join", "pause", "end" or nothing
+var screen := ""  # "title", "join", "pause", "fork", "end" or nothing
 var mine: Fighter  # me, or whoever I am watching
 var me := 0
 var shared := false  # friends are here, so nothing stops for a menu
@@ -24,6 +24,11 @@ var line := ""  # what the join screen says about the connection
 var trouble := false  # and whether that is bad news
 var buttons: Dictionary[String, Rect2] = {}  # what can be clicked on this screen
 var best := {}
+var record := false  # and this run has set it
+var goes_on := ""  # where a kept run can go on
+var dare := {}  # the friend's link that was opened, see Page.dared
+var guest := false  # somebody else is the host, and decides
+var copied := 0.0
 var hints: Array[Array] = []  # text, place on the screen
 var arrows: Array[Vector2] = []  # places on the screen the horde is pouring in from, usually outside it
 var alarms: Array[Vector2] = []  # places on the screen of the cars that can still howl
@@ -61,7 +66,8 @@ func _process(dt: float) -> void:
 	_news_age += dt
 	age += dt
 	quiet += dt
-	may_leave = screen == "end" and (may_leave or (age > READ and quiet > STILL))
+	copied -= dt
+	may_leave = screen in ["end", "fork"] and (may_leave or (age > READ and quiet > STILL))
 	hurt = maxf(0.0, hurt - dt * 1.6)
 	queue_redraw()
 
@@ -89,14 +95,14 @@ func hit(at: Vector2) -> String:
 	return ""
 
 
-func _button(what: String, text: String, box: Rect2, strong := false) -> void:
+func button(what: String, text: String, box: Rect2, strong := false, on: Control = self) -> void:
 	buttons[what] = box
 	var over := box.has_point(get_local_mouse_position())
-	draw_rect(box, AMBER if strong or over else INK)
+	on.draw_rect(box, AMBER if strong or over else INK)
 	if not strong and not over:
-		draw_rect(box, AMBER, false, 3.0)
-	var size_ := int(box.size.y * 0.56)
-	write(text, box.get_center() + Vector2(0, size_ * 0.38), size_, DARK if strong or over else PAPER, 0.5, false)
+		on.draw_rect(box, AMBER, false, 3.0)
+	var size_ := int(minf(box.size.y * 0.56, 30.0 * (box.size.x - 24.0) / width(text, 30)))
+	write(text, box.get_center() + Vector2(0, size_ * 0.38), size_, DARK if strong or over else PAPER, 0.5, false, on)
 
 
 func _draw() -> void:
@@ -104,42 +110,20 @@ func _draw() -> void:
 	if not world:
 		return
 	if screen == "title":
-		_title()
+		Front.title(self)
 	elif screen == "join":
 		_join()
 	elif screen == "end":
-		_end()
-	else:
+		Front.end(self)
+	elif screen != "fork":
 		_play()
 		if screen == "pause":
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.05, 0.6))
 			write("THE HORDE DOES NOT WAIT" if shared else "PAUSED", size * 0.5 + Vector2(0, -60), 60 if shared else 84, PAPER, 0.5)
-			_button("on", "GO ON", Rect2(size.x * 0.5 - 150, size.y * 0.5 - 20, 300, 62), true)
-			_button("title", "LEAVE", Rect2(size.x * 0.5 - 150, size.y * 0.5 + 56, 300, 50))
+			button("on", "GO ON", Rect2(size.x * 0.5 - 150, size.y * 0.5 - 20, 300, 62), true)
+			button("title", "LEAVE", Rect2(size.x * 0.5 - 150, size.y * 0.5 + 56, 300, 50))
 	if overlay:
 		write(overlay, Vector2(size.x * 0.5, size.y - 6), 16, PAPER, 0.5)
-
-
-func _title() -> void:
-	draw_rect(Rect2(0, 0, 520, size.y), Color(0.02, 0.02, 0.05, 0.66))
-	_stripes(Rect2(520, 0, 14, size.y))
-	var x := 56.0
-	write("ANEZ", Vector2(x - 6, 190), 200, AMBER)
-	write("KEEP THE LIGHTS ON FOR THREE NIGHTS.", Vector2(x, 240), 28)
-	write("THEN RUN FOR THE BUS.", Vector2(x, 274), 28)
-	var rows := [["WASD", "WALK"], ["LEFT CLICK", "SHOOT / BUILD BY DAY"], ["RIGHT CLICK", "SHOVE THEM BACK"], ["F  1  2  WHEEL", "SHOTGUN / QUIET NAIL GUN"], ["Q", "THROW A FIRECRACKER"], ["R", "TURN A BARRICADE"], ["E", "HAMMER / GET A FRIEND UP"], ["ESC  M", "PAUSE, MUTE"]]
-	for i in rows.size():
-		var y := 313.0 + i * 28.5
-		write(rows[i][0], Vector2(x + 142, y), 22, AMBER, 1.0)
-		write(rows[i][1], Vector2(x + 158, y), 22)
-	if loading:
-		write("GETTING READY...", Vector2(x, size.y - 96), 40, AMBER)
-	else:
-		_button("alone", "PLAY ALONE", Rect2(x, size.y - 178, 206, 52))
-		_button("join", "JOIN", Rect2(x + 218, size.y - 178, 192, 52))
-		_button("friends", "PLAY WITH FRIENDS", Rect2(x, size.y - 116, 410, 58), true)
-	if best.get("nights", 0) > 0 or best.get("kills", 0) > 0:
-		write("BEST: %s, %d KILLS" % ["GOT OUT" if best.get("won", false) else "%d OF 3 NIGHTS" % best.nights, best.kills], Vector2(x, size.y - 28), 20, Color(PAPER, 0.75))
 
 
 func _join() -> void:
@@ -153,14 +137,21 @@ func _join() -> void:
 		draw_rect(box, AMBER if i == typed.length() else Color(PAPER, 0.4), false, 4.0)
 		write(typed.substr(i, 1), box.get_center() + Vector2(0, 32), 88, PAPER, 0.5)
 	write(line, mid + Vector2(0, 88), 28, RED.lightened(0.25) if trouble else AMBER, 0.5)
-	_button("title", "BACK", Rect2(mid.x - 90, mid.y + 122, 180, 52))
+	button("title", "BACK", Rect2(mid.x - 90, mid.y + 122, 180, 52))
 
 
-func _stripes(r: Rect2) -> void:
-	draw_rect(r, AMBER)
+## The hazard tape at the edge of a notice.
+func stripes(r: Rect2, on: Control = self) -> void:
+	on.draw_rect(r, AMBER)
+	var ink := Color(0.05, 0.05, 0.06)
+	if r.size.x > r.size.y:
+		for i in int(r.size.x / 28.0):
+			var x := r.position.x + i * 28.0
+			on.draw_colored_polygon(PackedVector2Array([Vector2(x + 12, r.position.y), Vector2(x + 26, r.position.y), Vector2(x + 14, r.end.y), Vector2(x, r.end.y)]), ink)
+		return
 	for i in int(r.size.y / 28.0) + 1:
 		var y := i * 28.0
-		draw_colored_polygon(PackedVector2Array([Vector2(r.position.x, y), Vector2(r.end.x, y - 12), Vector2(r.end.x, y + 2), Vector2(r.position.x, y + 14)]), Color(0.05, 0.05, 0.06))
+		on.draw_colored_polygon(PackedVector2Array([Vector2(r.position.x, y), Vector2(r.end.x, y - 12), Vector2(r.end.x, y + 2), Vector2(r.position.x, y + 14)]), ink)
 
 
 ## Everything that stands still on the screen while playing.
@@ -251,10 +242,15 @@ func _play() -> void:
 	draw_rect(Rect2(24, 20, 268, 62), INK)
 	var name_ := "DAY %d" % w.night if w.phase == World.DAY else ("NIGHT %d" % w.night if w.phase == World.NIGHT else ("DAWN" if w.phase == World.DAWN else "GET TO THE BUS"))
 	write(name_, Vector2(36, 53), 34, AMBER)
-	var all := World.DAY_TIME if w.phase == World.DAY else World.NIGHT_TIME
+	var all := w.day_time if w.phase == World.DAY else World.NIGHT_TIME
 	if w.phase == World.DAY or w.phase == World.NIGHT:
 		if name_.length() < 9:
-			write("OF 3", Vector2(152, 52), 22, Color(PAPER, 0.6))
+			var small := name_.length() * 14.0 + 52.0 if w.stop() > 1 else 0.0
+			if small:
+				write("STOP %d" % w.stop(), Vector2(small + 12, 41), 16, AMBER)
+				write("OF 3", Vector2(small + 12, 57), 15, Color(PAPER, 0.6))
+			else:
+				write("OF 3", Vector2(152, 52), 22, Color(PAPER, 0.6))
 		var clock := write("%d" % ceili(maxf(0.0, all - w.time)), Vector2(280, 52), 28, PAPER, 1.0)
 		write("DUSK" if w.phase == World.DAY else "DAWN", Vector2(273 - clock, 51), 17, Color(PAPER, 0.6), 1.0)
 		draw_rect(Rect2(36, 64, 244, 7), Color(1, 1, 1, 0.13))
@@ -358,26 +354,3 @@ func _fallen(me_: Fighter) -> void:
 		write("YOU BLED OUT", at, 40, RED, 0.5)
 		var who := "WATCHING %s.  " % Team.called(mine.id) if mine != me_ else ""
 		write(who + "YOU ARE BACK AT DAWN" if world.phase == World.NIGHT else who, at + Vector2(0, 30), 20, PAPER, 0.5)
-
-
-func _end() -> void:
-	var won := world.phase == World.WON
-	var show_ := clampf(age * 1.5 - 0.3, 0.0, 1.0)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.05, 0.62 * show_))
-	var mid := size * 0.5
-	write(("YOU GOT OUT" if not shared or (world.player(me) and world.player(me).out) else "THE BUS LEFT WITHOUT YOU") if won else "THE BLOCK FELL", mid + Vector2(0, -120 if won else -124), 104, Color(AMBER if won else RED, show_), 0.5)
-	var held := World.NIGHTS if won else world.night - 1
-	if world.phase == World.LOST and world.bus_in > 0.0:
-		held = World.NIGHTS
-	if not won:
-		var why := Words.lost(world)
-		write(why[0], mid + Vector2(0, -66), 34, Color(PAPER, show_), 0.5)
-		write(why[1], mid + Vector2(0, -32), 25, Color(AMBER, show_), 0.5)
-	write("%d OF 3 NIGHTS HELD     %d KILLS" % [held, world.all_killed] + ("     %d LED AWAY" % world.all_led if world.all_led else ""), mid + Vector2(0, -52 if won else 6), 34 if won else 25, Color(PAPER, show_), 0.5)
-	write("BEST: %s, %d KILLS" % ["GOT OUT" if best.get("won", false) else "%d OF 3 NIGHTS" % best.get("nights", 0), best.get("kills", 0)], mid + Vector2(0, -8 if won else 34), 24 if won else 20, Color(PAPER, show_ * 0.7), 0.5)
-	if won and world.players.size() > 1:
-		var names := world.players.filter(func(p: Fighter) -> bool: return p.out).map(func(p: Fighter) -> String: return Team.called(p.id))
-		write("IN THE BUS: " + ", ".join(names), mid + Vector2(0, 26), 26, Color(PAPER, show_), 0.5)
-	if may_leave:
-		_button("again", "AGAIN", Rect2(mid.x - 130, mid.y + 46, 260, 84), true)
-		_button("title", "TITLE", Rect2(mid.x - 90, mid.y + 146, 180, 48))

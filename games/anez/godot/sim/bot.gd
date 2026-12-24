@@ -102,7 +102,7 @@ func _day(world: World, me: Fighter, o: Order) -> Order:
 		o.move = me.pos.direction_to(_ahead(me.pos, Block.GENERATOR))
 		return o
 	# the best haul for the time it takes; what is on its way already keeps a bonus, so that it doesn't dither
-	var left := World.DAY_TIME - world.time
+	var left := world.day_time - world.time
 	var best := 0.0
 	var to := Vector2.ZERO
 	var things: Array[Array] = []

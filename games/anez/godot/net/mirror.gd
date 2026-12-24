@@ -33,6 +33,7 @@ func _init() -> void:
 	world.mirror = true
 	world.events = []
 	world.crates = []
+	world.kept = {}
 	world.horde = Horde.new()  # the strays of its own first day
 	world.strays = Strays.new()
 	_slot.resize(65536)
@@ -426,6 +427,9 @@ func carry_on() -> World:
 		h._made = maxi(h._made, h.uid[i] + 1)
 	w._made = 1000
 	w.wish = -1
+	w.wish_start = -1
+	# the host had the last dawn: from here on what there is now stands for it
+	w.kept = Keep.of(w, Keep.FORK if w.phase == World.WON else (Keep.BUS if w.last_run else Keep.DAY), w.night)
 	if w.phase == World.NIGHT:
 		w.noises.drowned = Kinds.DROWNED if w.kind == Kinds.STORM else 1.0
 		if w.kind == Kinds.HERD:

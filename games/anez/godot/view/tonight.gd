@@ -38,13 +38,14 @@ func _led_box() -> Rect2:
 
 
 func _draw() -> void:
-	if not world or hud.screen in ["title", "join", "end"]:
+	if not world or hud.screen in ["title", "join", "end", "fork"]:
 		return
 	if world.phase == World.DAY:
 		draw_rect(CARD, Hud.INK)
 		draw_rect(Rect2(CARD.position, Vector2(5, CARD.size.y)), Hud.AMBER)
-		_sign(CARD.position + Vector2(38, 34), 1.0)
+		draw_sign(self, world.kind, CARD.position + Vector2(38, 34), _age, 1.0)
 		hud.write("TONIGHT", CARD.position + Vector2(74, 21), 16, Color(Hud.PAPER, 0.7), 0.0, true, self)
+		hud.write(Roads.NAMES[world.start], CARD.position + Vector2(CARD.size.x - 10, 21), 16, Hud.AMBER, 1.0, true, self)
 		hud.write(Words.kind(world), CARD.position + Vector2(74, 53), 34, Hud.AMBER, 0.0, true, self)
 		var lines := Words.plan(world)
 		for i in lines.size():
@@ -57,39 +58,39 @@ func _draw() -> void:
 
 
 ## One sign for each kind, in a square of 48.
-func _sign(at: Vector2, strong: float) -> void:
+static func draw_sign(on: Control, kind: int, at: Vector2, age: float, strong: float) -> void:
 	var c := Color(Hud.AMBER, strong)
-	match world.kind:
+	match kind:
 		Kinds.ROAD:  # everything into one lane
 			for k in 3:
-				var y := 14.0 - k * 14.0 + 3.0 * sin(_age * 4.0 + k)
-				draw_polyline(PackedVector2Array([at + Vector2(-13, y - 9), at + Vector2(0, y + 2), at + Vector2(13, y - 9)]), c, 7.0)
+				var y := 14.0 - k * 14.0 + 3.0 * sin(age * 4.0 + k)
+				on.draw_polyline(PackedVector2Array([at + Vector2(-13, y - 9), at + Vector2(0, y + 2), at + Vector2(13, y - 9)]), c, 7.0)
 			for side: float in [-20.0, 20.0]:
-				draw_line(at + Vector2(side, -22), at + Vector2(side, 22), Color(Hud.PAPER, 0.8), 4.0)
+				on.draw_line(at + Vector2(side, -22), at + Vector2(side, 22), Color(Hud.PAPER, 0.8), 4.0)
 		Kinds.RUNNERS:  # one leaning forwards at full stretch
-			var lean := at + Vector2(3.0 * sin(_age * 9.0), 0)
-			draw_circle(lean + Vector2(9, -15), 6.0, c)
-			draw_line(lean + Vector2(5, -8), lean + Vector2(-3, 5), c, 8.0)
-			draw_polyline(PackedVector2Array([lean + Vector2(-3, 5), lean + Vector2(9, 9), lean + Vector2(7, 21)]), c, 5.0)
-			draw_polyline(PackedVector2Array([lean + Vector2(-3, 5), lean + Vector2(-9, 14), lean + Vector2(-20, 13)]), c, 5.0)
-			draw_line(lean + Vector2(5, -7), lean + Vector2(19, -3), c, 4.0)
+			var lean := at + Vector2(3.0 * sin(age * 9.0), 0)
+			on.draw_circle(lean + Vector2(9, -15), 6.0, c)
+			on.draw_line(lean + Vector2(5, -8), lean + Vector2(-3, 5), c, 8.0)
+			on.draw_polyline(PackedVector2Array([lean + Vector2(-3, 5), lean + Vector2(9, 9), lean + Vector2(7, 21)]), c, 5.0)
+			on.draw_polyline(PackedVector2Array([lean + Vector2(-3, 5), lean + Vector2(-9, 14), lean + Vector2(-20, 13)]), c, 5.0)
+			on.draw_line(lean + Vector2(5, -7), lean + Vector2(19, -3), c, 4.0)
 			for k in 3:
-				draw_line(at + Vector2(-23, -14 + k * 8), at + Vector2(-12 - k * 2, -14 + k * 8), Color(Hud.PAPER, 0.8), 3.0)
+				on.draw_line(at + Vector2(-23, -14 + k * 8), at + Vector2(-12 - k * 2, -14 + k * 8), Color(Hud.PAPER, 0.8), 3.0)
 		Kinds.STORM:
-			var lit := c.lerp(Color.WHITE, float(fmod(_age, 2.3) < 0.12))
-			draw_colored_polygon(PackedVector2Array([at + Vector2(6, -24), at + Vector2(-14, 4), at + Vector2(-1, 4)]), lit)
-			draw_colored_polygon(PackedVector2Array([at + Vector2(-6, 24), at + Vector2(14, -4), at + Vector2(1, -4)]), lit)
+			var lit := c.lerp(Color.WHITE, float(fmod(age, 2.3) < 0.12))
+			on.draw_colored_polygon(PackedVector2Array([at + Vector2(6, -24), at + Vector2(-14, 4), at + Vector2(-1, 4)]), lit)
+			on.draw_colored_polygon(PackedVector2Array([at + Vector2(-6, 24), at + Vector2(14, -4), at + Vector2(1, -4)]), lit)
 		Kinds.HERD:  # heads behind heads
 			for k in 14:
 				var row := k / 5
-				var spot := at + Vector2(-20 + (k % 5) * 10 + (row % 2) * 5, -14 + row * 13 + 1.5 * sin(_age * 3.0 + k))
-				draw_circle(spot, 6.0, Hud.DARK)
-				draw_circle(spot, 4.8, c)
+				var spot := at + Vector2(-20 + (k % 5) * 10 + (row % 2) * 5, -14 + row * 13 + 1.5 * sin(age * 3.0 + k))
+				on.draw_circle(spot, 6.0, Hud.DARK)
+				on.draw_circle(spot, 4.8, c)
 		_:  # a can
-			draw_rect(Rect2(at + Vector2(-13, -10), Vector2(26, 30)), Color(0.95, 0.20, 0.12, strong))
-			draw_rect(Rect2(at + Vector2(-13, -18), Vector2(14, 5)), Color(0.95, 0.20, 0.12, strong))
-			draw_rect(Rect2(at + Vector2(5, -19), Vector2(8, 9)), c)
-			draw_rect(Rect2(at + Vector2(-13, 1), Vector2(26, 6)), c)
+			on.draw_rect(Rect2(at + Vector2(-13, -10), Vector2(26, 30)), Color(0.95, 0.20, 0.12, strong))
+			on.draw_rect(Rect2(at + Vector2(-13, -18), Vector2(14, 5)), Color(0.95, 0.20, 0.12, strong))
+			on.draw_rect(Rect2(at + Vector2(5, -19), Vector2(8, 9)), c)
+			on.draw_rect(Rect2(at + Vector2(-13, 1), Vector2(26, 6)), c)
 
 
 ## Notes in the street, as main.gd's _hints makes them: text, place on the screen. The most urgent goes first.
