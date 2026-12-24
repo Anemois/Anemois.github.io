@@ -1,6 +1,7 @@
 extends RefCounted
 ## Only the campaign advances floors and grants rewards. Screens submit choices.
 const Book := preload("book.gd")
+const Duet := preload("duet.gd")
 const Reader := preload("reader.gd")
 const Luck := preload("luck.gd")
 const Duel := preload("duel.gd")
@@ -14,7 +15,7 @@ const Birthday := preload("birthday.gd")
 const LAST := 30
 
 
-static func begin(hero: String, tier: int, initial_seed: int) -> Dictionary:
+static func begin(hero: String, tier: int, initial_seed: int, returning := false) -> Dictionary:
 	var set_list: Array = Book.STARTERS[hero]
 	var hp: int = Book.HEROES[hero].hp
 	var r := {
@@ -24,7 +25,11 @@ static func begin(hero: String, tier: int, initial_seed: int) -> Dictionary:
 	}
 	for i in [0, 0, 0, 0, 1, 1, 1, 2, 2, 3]:
 		r.deck.append(set_list[i])
-	route(r)
+	if returning:
+		r.screen = "invitations"
+		r.options = Duet.invitations(r)
+	else:
+		route(r)
 	return r
 
 
@@ -153,6 +158,14 @@ static func choose(r: Dictionary, index: int) -> void:
 		return
 	var item: String = r.options[index]
 	match r.screen:
+		"invitations":
+			if item != "solo":
+				if r.gold < Duet.FARE:
+					return
+				r.gold -= Duet.FARE
+				r.partner = item
+			route(r)
+			return
 		"route":
 			enter(r, item)
 			return

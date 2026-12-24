@@ -2,6 +2,7 @@ extends "canvas.gd"
 ## The controller routes input, snapshots a committed action for playback,
 ## and checkpoints the result. Scenes never change campaign state.
 const Pocket := preload("pocket.gd")
+const Duet := preload("duet.gd")
 const Reader := preload("reader.gd")
 const Ink := preload("ink.gd")
 const Lamps := preload("lamps.gd")
@@ -41,7 +42,7 @@ func _process(delta: float) -> void:
 	clock += delta
 	if motion:
 		var last := progress
-		progress += delta * (2.0 if ledger.record.fast else 1.0) / (.76 if motion in Stage.FOE_MOVES or motion == "borrow" else .54)
+		progress += delta * (2.0 if ledger.record.fast else 1.0) / (.76 if motion in Stage.FOE_MOVES or motion in ["borrow", "partner"] else .54)
 		if last < Stage.CONTACT and progress >= Stage.CONTACT and ledger.record.sound:
 			chime.ring({"enemy": 147, "intercept": 147, "skill": 880, "give": 659, "bell": 659, "plant": 784}.get(motion, 330))
 		if progress >= 1.0:
@@ -91,6 +92,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_ESCAPE: action = "back" if panel else "home"
+			KEY_A: action = "partner"
 			KEY_B: action = "back" if panel == "bird" else "bird"
 			KEY_R: action = "back" if panel == "pocket" else "pocket"
 			KEY_L: action = "back" if panel == "lamps" else "lamps"
@@ -128,7 +130,7 @@ func dispatch(action: String) -> void:
 				panel = "confirm"
 				return
 			panel = ""
-			run = Climb.begin(Book.HEROES.keys()[selected], tier, randi())
+			run = Climb.begin(Book.HEROES.keys()[selected], tier, randi(), ledger.clears() > 0)
 			ledger.record.run = run
 		"resume": run = ledger.record.run
 		"home": run = {}
@@ -168,7 +170,7 @@ func dispatch(action: String) -> void:
 			panel = ""
 			Climb.edit(run, index)
 		"save_page": fight("end", index)
-		"borrow", "signal", "plant", "harvest", "card", "reserve", "end", "cover", "skill", "give": fight(command, index)
+		"partner", "borrow", "signal", "plant", "harvest", "card", "reserve", "end", "cover", "skill", "give": fight(command, index)
 	ledger.finish()
 	ledger.save()
 
@@ -177,6 +179,9 @@ func fight(action: String, index: int) -> void:
 	before = run.duplicate(true)
 	progress = 0.0
 	match action:
+		"partner":
+			if Duet.call_partner(run):
+				motion = "partner"
 		"borrow":
 			if Duel.borrow(run):
 				panel = ""

@@ -4,6 +4,7 @@ const Ledger := preload("../ledger.gd")
 const Duel := preload("../duel.gd")
 const Luck := preload("../luck.gd")
 const Book := preload("../book.gd")
+const Duet := preload("../duet.gd")
 const Pact := preload("../pact.gd")
 const Flower := preload("../clockflower.gd")
 const Pocket := preload("../pocket.gd")
@@ -446,7 +447,57 @@ func last_reader() -> void:
 		check(Duel.card_stats(r, card).echo, "Echo missing next turn")
 
 
+func invitations() -> void:
+	var book := Ledger.new()
+	var solo := Climb.begin("akane", 1, 7919, book.clears() > 0)
+	check(solo.screen == "route", "Fresh climb should open at the dojo")
+	book.record.legacy = 1
+	var r := Climb.begin("akane", 1, 7919, book.clears() > 0)
+	check(r.screen == "invitations" and "akane" not in r.options and r.options[0] != r.options[1], "Guest list")
+	var alone: Dictionary = bytes_to_var(var_to_bytes(r))
+	Climb.choose(alone, 2)
+	check(alone == solo, "Declining the letters changed the solo climb")
+	Climb.choose(r, 1)
+	Climb.train(r, 0)
+	check(r.gold == solo.gold - Duet.FARE and r.fight.hand.has("quill"), "Partner blocked Swallow")
+	for id in Duet.PARTNERS:
+		r = Climb.begin("veria" if id != "veria" else "homura", 2, 7919, true)
+		r.options[0] = id
+		Climb.choose(r, 0)
+		check(r.floor == 1 and r.gold == 0 and r.partner == id, "Partner fare")
+		Climb.choose(r, 0)
+		var f: Dictionary = r.fight
+		var pair: Array = Duet.PARTNERS[id].pair
+		var first := "quill" if pair[0] == "Strike" else "feather"
+		var second := "quill" if pair[1] == "Strike" else "feather"
+		f.hand = [first]
+		Duel.play(r, 0)
+		Duel.end_turn(r)
+		check(not f.has("link") and not Duet.call_partner(r), "Partial pair persisted")
+		f.hand = [first]
+		r.pockets = [second]
+		Duel.play(r, 0)
+		Duel.play(r, 0, true)
+		Duel.end_turn(r)
+		r = bytes_to_var(var_to_bytes(r))
+		f = r.fight
+		var hp: int = f.hp
+		r.hp -= 3
+		var life: int = r.hp
+		check(Duet.call_partner(r), "Saved call lost for " + id)
+		match id:
+			"akane": check(f.hp == hp - 12, "Akane damage")
+			"shiro": check(f.block == 12, "Shiro block")
+			"homura": check(f.energy == 4 and f.hp == hp - 4, "Homura energy")
+			"veria": check(f.poison == 4 and r.hp == life + 2, "Veria rose")
+		f.hand = [first, second]
+		Duel.play(r, 0)
+		Duel.play(r, 1)
+		check(not Duet.call_partner(bytes_to_var(var_to_bytes(r))), "Call recharged in same battle")
+
+
 func _initialize() -> void:
+	invitations()
 	last_reader()
 	birthday()
 	hidden_pocket()

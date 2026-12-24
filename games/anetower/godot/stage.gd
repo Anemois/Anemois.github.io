@@ -6,6 +6,7 @@ const Glass := preload("looking_glass.gd")
 const Birthday := preload("birthday.gd")
 const Aviary := preload("aviary.gd")
 const Book := preload("book.gd")
+const Duet := preload("duet.gd")
 const Reader := preload("reader.gd")
 const Duel := preload("duel.gd")
 const Pact := preload("pact.gd")
@@ -100,15 +101,30 @@ static func reflection(p: Page, sheet: String, at: Vector2, enemy: bool, struck:
 	p.draw_set_transform(Vector2.ZERO)
 
 
+static func partner(p: Page, r: Dictionary, active: bool, guard: bool, t: float) -> void:
+	var step := smoothstep(.1, CONTACT, t) - smoothstep(.65, 1.0, t) if active else 0.0
+	var pos := Vector2(107, GROUND - 39).lerp(Vector2(340, GROUND), step)
+	pos.y += 3 * sin(p.clock * 2.3) - 46 * sin(PI * step)
+	var frame := 0
+	if active:
+		frame = 18 + mini(5, int(t * 6)) if guard else mini(17, int(t * 18))
+	var tint := Color.WHITE
+	if not active and not Duet.ready(r):
+		tint = Color("837e93") if r.fight.get("called", false) else Color("cdc5d9")
+	actor(p, "heroines/" + r.partner + "-battle", 6, frame, pos, 214 + 76 * step, .34 * step, tint)
+
+
 static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: int, echo: bool) -> void:
 	var f: Dictionary = r.fight
 	var enemy := motion in FOE_MOVES
 	var intercept := motion == "intercept"
 	var giving := motion == "give"
+	var calling := motion == "partner"
+	var guarding: bool = calling and Duet.PARTNERS[r.partner].effects.has("block")
 	var assisting := motion == "assist"
 	var suit := Familiar.suit_for(r)
 	var signaling := motion in ["shelter", "relight", "borrow"]
-	var defending := signaling or motion == "ward" or (assisting and suit == "Ward")
+	var defending := guarding or signaling or motion == "ward" or (assisting and suit == "Ward")
 	var active := not motion.is_empty()
 	var hero_color := Color(Book.HEROES[r.hero].color)
 	var hit := clampf((t - CONTACT) / (1 - CONTACT), 0, 1)
@@ -117,10 +133,12 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	var recoil := smoothstep(.0, .22, t) - smoothstep(.22, .4, t)
 	var step := thrust * (158 if r.hero == "akane" else 50) - 22 * recoil
 	var hx := 263.0 + (-kick * 29 if enemy else step)
+	if calling:
+		hx = 263.0 - 88 * (smoothstep(0, .4, t) - smoothstep(.71, 1.0, t))
 	if intercept:
 		hx = 263.0
 	var fx := 983.0 + (-103 * thrust + 21 * recoil if enemy else kick * 28)
-	if signaling or (f.foe == Reader.FOE and defending):
+	if signaling or guarding or (f.foe == Reader.FOE and defending):
 		fx = 983.0
 	if giving:
 		hx = 263.0 + 47 * thrust - 12 * recoil
@@ -138,11 +156,15 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 			frame = mini(17, int(18 * t)) if strike else 18 + mini(5, int(6 * t))
 	halo(p, hx, hero_color)
 	halo(p, fx, p.GOLD if giving else p.RED)
+	if r.has("partner") and not calling:
+		partner(p, r, false, false, t)
 	var sheet: String = "heroines/" + r.hero + "-battle"
 	if echo:
 		var glow := sin(PI * t)
 		actor(p, sheet, 6, frame, Vector2(hx - 102 * glow, GROUND - 20 * glow), 320, .35, Color(Glass.SILVER, .85 * glow))
 	actor(p, sheet, 6, frame, Vector2(hx, GROUND + sin(p.clock * 2) * 2), 320, kick * .58 if enemy and not intercept else 0)
+	if calling:
+		partner(p, r, true, guarding, t)
 	if f.foe == Reader.FOE:
 		reflection(p, sheet, Vector2(fx + 26, GROUND), enemy, not enemy and not defending and damage > 0, t, hit)
 	else:
@@ -162,6 +184,9 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	var source := Vector2(fx - 80, 308) if enemy else Vector2(hx + 76, 299)
 	var target := Vector2(hx, 305) if enemy or defending else Vector2(fx, 300)
 	var tone := p.RED if enemy else (p.AQUA if defending else hero_color)
+	if calling:
+		source = Vector2(352, 288)
+		tone = Color(Book.HEROES[r.partner].color)
 	if intercept:
 		target = Vector2(hx + 137, 313)
 		if t >= CONTACT:
@@ -192,6 +217,9 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 		sparks(p, target, hit, tone)
 		if motion in ["save", "erase"]:
 			p.center("SAFE" if motion == "save" else "LOST", target.x, 360 - hit * 48, 32, tone)
+			return
+		if calling:
+			p.center(Duet.description(r.partner), target.x, 292 - hit * 57, 27, p.IVORY)
 			return
 		if motion == "bell":
 			for i in 3:

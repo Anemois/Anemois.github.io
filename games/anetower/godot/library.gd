@@ -1,9 +1,11 @@
 extends RefCounted
 const Page := preload("canvas.gd")
 const Glass := preload("looking_glass.gd")
+const DuetView := preload("duet_view.gd")
 const Birthday := preload("birthday.gd")
 const Aviary := preload("aviary.gd")
 const Book := preload("book.gd")
+const Duet := preload("duet.gd")
 const Reader := preload("reader.gd")
 const Duel := preload("duel.gd")
 const Ledger := preload("ledger.gd")
@@ -37,7 +39,11 @@ static func title(p: Page, ledger: Ledger, chosen: int, tier: int) -> void:
 	p.rule(963, 55, 235)
 	p.center("A N E T O W E R     /     V O L .    I", 640, 35, 17, p.GOLD)
 	p.center("The Borrowed Dawn", 640, 89, 50)
-	p.center("Thirty floors. Three wardens. One stolen sunrise.", 640, 123, 21, p.DIM)
+	var count := ledger.clears()
+	var subtitle := "Thirty floors. Three wardens. One stolen sunrise."
+	if count > 0:
+		subtitle = "Two invitations await your next climb. Travel together or go alone."
+	p.center(subtitle, 640, 123, 21, p.DIM)
 	for i in Book.HEROES.size():
 		var id: String = Book.HEROES.keys()[i]
 		var h: Dictionary = Book.HEROES[id]
@@ -59,7 +65,6 @@ static func title(p: Page, ledger: Ledger, chosen: int, tier: int) -> void:
 	var hero: Dictionary = Book.HEROES.values()[chosen]
 	p.center(hero.wish, 640, 528, 24)
 	p.center("%d HP     /     %s     ·     %s" % [hero.hp, hero.skill, hero.description], 640, 566, 21, Color(hero.color))
-	var count: int = ledger.record.legacy + ledger.record.wins
 	for level in range(1, 4):
 		var available := level <= ledger.unlocked()
 		p.button(Rect2(70 + (level - 1) * 103, 600, 93, 50), "D%d" % level if available else "%d win%s" % [level-1, "s" if level == 3 else ""],
@@ -74,8 +79,13 @@ static func title(p: Page, ledger: Ledger, chosen: int, tier: int) -> void:
 
 
 static func journey(p: Page, r: Dictionary) -> void:
+	if r.screen == "invitations":
+		DuetView.table(p, r)
+		return
 	if r.screen == "route":
 		p.art.get_art("heroines/" + r.hero + "-battle")
+		if r.has("partner"):
+			p.art.get_art("heroines/" + r.partner + "-battle")
 		if r.floor == Reader.FLOOR:
 			Glass.meeting(p, r)
 			return
@@ -199,7 +209,9 @@ static func journey(p: Page, r: Dictionary) -> void:
 					ending = Forms.STYLES[r.style].dawn
 				if r.hero == "homura" and Lamps.available(r) and Lamps.remaining(r) == 0:
 					ending = Lamps.last_answer(r).dawn
-				p.center(ending, 869, 409, 20, p.AQUA)
+				p.center(ending, 869, 390 if r.has("partner") else 409, 20, p.AQUA)
+				if r.has("partner"):
+					p.center(Duet.PARTNERS[r.partner].ending, 869, 422, 18, Color(Book.HEROES[r.partner].color))
 				var endings := ["The village wakes to a fierce white noon.", "The sun rises slowly over the rooftops.", "Every window holds a tiny sun of its own."]
 				p.center(endings[r.gifts.count("Shelter")], 869, 451, 19, p.GOLD)
 				if not friends.is_empty():

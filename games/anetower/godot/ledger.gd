@@ -22,8 +22,12 @@ func restore() -> void:
 			record.legacy = maxi(record.legacy, int(classic))
 
 
+func clears() -> int:
+	return record.legacy + record.wins
+
+
 func unlocked() -> int:
-	return mini(3, 1 + record.legacy + record.wins)
+	return mini(3, 1 + clears())
 
 
 func finish() -> void:

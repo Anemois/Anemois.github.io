@@ -2,6 +2,7 @@ extends RefCounted
 ## A duel owns only the current encounter. All state, including pile order, is
 ## stored on the run. No clocks, input, rendering or save calls in the rules.
 const Book := preload("book.gd")
+const Duet := preload("duet.gd")
 const Reader := preload("reader.gd")
 const Birthday := preload("birthday.gd")
 const Luck := preload("luck.gd")
@@ -48,6 +49,8 @@ static func initial_offerings(r: Dictionary, foe: String) -> int:
 static func deal(r: Dictionary) -> void:
 	var f: Dictionary = r.fight
 	f.turn += 1
+	if not Duet.ready(r):
+		f.erase("link")
 	f.erase("signal")
 	f.erase("form_hit")
 	f.erase("last_suit")
@@ -163,6 +166,7 @@ static func harvest(r: Dictionary) -> bool:
 
 static func resolve_card(r: Dictionary, c: Dictionary) -> void:
 	var f: Dictionary = r.fight
+	Duet.match_card(r, c.suit)
 	Reader.play(f, c)
 	Forms.apply(r, c)
 	f.energy -= c.cost
