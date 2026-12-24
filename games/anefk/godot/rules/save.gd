@@ -4,12 +4,12 @@ class_name Save
 ## 2 added the wonders and the places, 3 the tide and its reef. Older saves simply lack them: light and
 ## creatures decide what is open and how full the moon is. 4: golden light in parts, and the golden catch.
 ## 5: what was laid while nobody was there, and its young. 6: the Pool wakes. 7: the first bud of each arm changes what one
-## buys. A tide that began before that goes on without a current: only "rising" says that there is one.
-const VERSION := 7
+## buys. A tide that began before that goes on without a current: only "rising" says that there is one. 8: visitors, and what they leave.
+const VERSION := 8
 const FILE := "user://anefk.json"
 const NUMBERS: Array[String] = ["light", "tide", "ever", "drop_in", "played", "tide_time", "shine", "buoy", "bud_in", "season_in", "guest_in", "gold", "gold_rest", "stir_in", "quiet", "reeled"]
 const COUNTS: Array[String] = ["drops", "catches", "best_chain", "moondrops", "place", "tides", "pearls", "splits", "seasons", "charges", "goldens", "nudged", "rising"]
-const LISTS: Array[String] = ["levels", "free", "molts", "hand", "wonders", "visited", "shells", "golds", "broods", "woke", "tended", "led"]
+const LISTS: Array[String] = ["levels", "free", "molts", "hand", "wonders", "visited", "shells", "golds", "broods", "woke", "tended", "led", "visits", "greets", "traces", "bounty"]
 
 
 static func encode(pool: Pool, now: float, muted: bool) -> String:
@@ -19,6 +19,7 @@ static func encode(pool: Pool, now: float, muted: bool) -> String:
 		data[key] = pool.get(key)
 	data.clutches = pool.clutches.map(func(one: Clutch) -> Array: return [one.kind, one.seconds, one.light])
 	data.fed = pool.fed
+	data.nears = pool.nears
 	return JSON.stringify(data, "", true, true)
 
 
@@ -59,6 +60,12 @@ static func decode(text: String) -> Dictionary:
 		for n in mini(pool.fed.size(), data.fed.size()):
 			if is_number(data.fed[n]):
 				pool.fed[n] = clampf(data.fed[n], 0.0, 1.0)
+	if data.get("nears") is Array:
+		for n in mini(pool.nears.size(), data.nears.size()):
+			if is_number(data.nears[n]):
+				pool.nears[n] = clampf(data.nears[n], 0.0, 1.0)
+	for n in pool.traces.size():
+		pool.traces[n] = mini(pool.traces[n], 3)
 	pool.stir_in = minf(pool.stir_in, Stirs.AGAIN_MAX)
 	pool.news = Stirs.met(pool)
 	pool.drops = mini(pool.drops, Balance.AWAY_DROPS)

@@ -64,7 +64,7 @@ var guest_in := Balance.GUEST_FIRST
 
 ## what lies in the water of each place since somebody was away, waiting for an answer
 var clutches: Array[Clutch] = [Clutch.new(0), Clutch.new(1), Clutch.new(2)]
-## the young that hatched from them in this tide, for each species: each adds a little to all light
+## the young that hatched from them in this tide, for each species: they swim where they hatched
 var broods: Array[int] = [0, 0, 0, 0, 0, 0]
 
 ## how the Pool wakes (rules/stirs.gd): how often each thing came up and how often a hand answered it, the one that is
@@ -81,6 +81,21 @@ var news := 0
 ## who has ever led the Pool, and how full each anemone is, 0 to 1
 var led: Array[int] = [0, 0]
 var fed: Array[float] = [0.0, 0.0, 0.0]
+## the one that somebody called by the answer to a clutch, or -1
+var stir_called := -1
+
+## who comes by in the Kelp and the Dark (rules/visits.gd), five in each and five strays: how near each one is, how often it came in this tide, how
+## often a hand answered it, and what it wore when it left something behind (0: nothing yet)
+var nears: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var visits: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var greets: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var traces: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+## the young that will come along with the next visit of theirs, for each place
+var bounty: Array[int] = [0, 0, 0]
+## the one that is here now or -1, seconds since the last one left, and until one comes after an absence (-INF: nobody hurries)
+var visit := -1
+var visit_rest := 60.0
+var visit_soon := -INF
 
 ## who leads, worked out anew when a level or molt has changed: a strength for each species, and for each place
 ## what its water gives
@@ -317,11 +332,15 @@ func buy(i: int, amount: int) -> Dictionary:
 	if deal.price > light:
 		return {}
 	light -= deal.price
+	var where := place_of(i)
+	var led := leader(where)
 	if deal.molt:
 		molts[i] += 1
 	else:
 		levels[i] += deal.n
 		free[i] += deal.more
+	if leader(where) != led:
+		Visits.turned(self, where)
 	return deal
 
 
@@ -365,10 +384,10 @@ func leader(where: int) -> int:
 	return -1
 
 
-## What the leads and the young make of the light in a place, creatures and catches alike.
+## What the leads make of the light in a place, creatures and catches alike.
 func water(where: int) -> float:
 	weigh()
-	return waters[where] * (1.0 + liveliness())
+	return waters[where]
 
 
 ## The verb of a species at this depth, 0 to 1: its own place's and those from above.
@@ -650,9 +669,13 @@ func go_out() -> Dictionary:
 	light = 0.0
 	tide = 0.0
 	tide_time = 0.0
-	for list: Array in [levels, free, molts, hand, wonders, broods]:
+	for list: Array in [levels, free, molts, hand, wonders, broods, visits, greets, traces, bounty]:
 		list.fill(0)
 	fed.fill(0.0)
+	nears.fill(0.0)
+	visit = -1
+	visit_soon = -INF
+	stir_called = -1
 	reeled = 0.0
 	rising = 0
 	stir = -1
@@ -806,37 +829,33 @@ func brood(where: int) -> Array[int]:
 	return found
 
 
-## What some young add to all light, as a share of what the pool gives without any.
-static func worth_of(young: Array[int]) -> float:
-	var sum := 0.0
-	for kind in young:
-		sum += Balance.YOUNG_WORTH[kind]
-	return sum
-
-
-## What all young of this tide add.
-func liveliness() -> float:
-	var sum := 0.0
-	for kind in broods.size():
-		sum += Balance.YOUNG_WORTH[kind] * broods[kind]
-	return sum
-
-
 ## Takes the light of a clutch.
 func catch_clutch(where: int) -> float:
+	if clutches[where].is_empty():
+		return 0.0
 	var worth := clutches[where].light
+	var near := Visits.would(self, where, false) if where else 0.0
 	clutches[where] = Clutch.new(where)
 	earn(worth)
+	if where:
+		Visits.answer(self, where, false, 0, near)
+	else:
+		Stirs.answer(self, false)
 	return worth
 
 
-## Lets it hatch. Returns the young. With nothing ripe in it, it stays where it is.
+## Lets it hatch. Returns the young.
 func hatch_clutch(where: int) -> Array[int]:
 	var young := brood(where)
 	if young:
 		for kind in young:
 			broods[kind] += 1
+		var near := Visits.would(self, where, true) if where else 0.0
 		clutches[where] = Clutch.new(where)
+		if where:
+			Visits.answer(self, where, true, young.size(), near)
+		else:
+			Stirs.answer(self, true)
 	return young
 
 
@@ -895,6 +914,7 @@ func pass_time(seconds: float, rng: RandomNumberGenerator) -> Dictionary:
 	if not away:
 		played += seconds
 		Stirs.wait(self, seconds)
+		Visits.wait(self, seconds)
 		drop_in -= seconds
 		if drop_in <= 0.0:
 			drop_in = rng.randf_range(Balance.DROP_MIN, Balance.DROP_MAX)
@@ -904,6 +924,8 @@ func pass_time(seconds: float, rng: RandomNumberGenerator) -> Dictionary:
 	var earned := light - before
 	var share := shoal_share()
 	lay(seconds)
+	Visits.away(self, seconds)
+	Stirs.away(self, seconds)
 	var washed := mini(int(seconds / Balance.AWAY_DROP_EVERY), maxi(0, Balance.AWAY_DROPS - drops))
 	drops += washed
 	var hatched: Array[int] = split

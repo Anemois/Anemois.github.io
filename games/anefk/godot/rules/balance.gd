@@ -186,13 +186,10 @@ const AWAY_HATCHES := 8
 const CLUTCH_LIGHT := 0.02
 const CLUTCH_THICKER := 4200.0
 const CLUTCH_THICK := 28800.0
-## What its young add to all light when they are ripe after an hour, and how that grows with the time.
-const CLUTCH_YOUNG := 0.010
+## How many hatch from it: one, and so many more after an hour. Then more slowly, and never more than the last number.
+const CLUTCH_BROOD := 5.0
 const CLUTCH_BEND := 0.6
-## What one young one adds to all light while this tide lasts.
-const YOUNG_WORTH: Array[float] = [0.0007, 0.001, 0.0014, 0.0014, 0.0014, 0.0035]
-## The seconds until the eggs of each species are half ripe; the last one is for when nobody leads.
-const CLUTCH_RIPE: Array[float] = [3900.0, 1800.0, 3200.0, 2900.0, 2900.0, 4100.0, 2200.0]
+const CLUTCH_YOUNG := 60
 
 
 ## How much molt number n (from 0) multiplies.

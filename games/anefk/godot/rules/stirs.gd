@@ -56,7 +56,29 @@ static func wish(pool: Pool) -> Dictionary:
 		return {}
 	var from := log((light_at(ALL[which - 1].depth) if which else Balance.SPECIES[1].need) + 10.0)
 	var to := log(light_at(ALL[which].depth) + 10.0)
-	return {"depth": ALL[which].depth, "way": clampf((log(pool.tide + 10.0) - from) / (to - from), 0.0, 1.0)}
+	return {"depth": ALL[which].depth, "way": clampf((log(pool.tide + 10.0) - from) / (to - from), 0.0, 1.0), "reached": pool.tide >= light_at(ALL[which].depth)}
+
+
+## Whom an answer to the clutch in the Pool calls: one that nobody has met yet, or the rain, or the Jelly from below.
+static func called_by(pool: Pool, hatch: bool) -> int:
+	var wanted := JELLY if hatch else RAIN
+	return wanted if pool.woke[wanted] or next(pool) < 0 else next(pool)
+
+
+## The clutch in the Pool was answered: a known one comes right away, a new one comes up earlier to meet the light.
+static func answer(pool: Pool, hatch: bool) -> void:
+	var which := called_by(pool, hatch)
+	if pool.woke[which]:
+		pool.stir_called = which
+		pool.stir_in = minf(pool.stir_in, 6.0 if hatch else 45.0)
+	else:
+		pool.quiet += 90.0 if hatch else 60.0
+
+
+## Nobody was here for so long: somebody comes up within the first minute.
+static func away(pool: Pool, seconds: float) -> void:
+	if seconds >= Visits.AWAY and pool.place == 0:
+		pool.stir_in = minf(pool.stir_in, Visits.AFTER_AWAY)
 
 
 ## How many different things have been met so far: when this grows, something was new.
@@ -92,6 +114,8 @@ static func due(pool: Pool) -> int:
 	# a known one doesn't get in the way of a new one that is near
 	if pool.stir_in > 0.0 or which >= 0 and pool.quiet > QUIET[which] - 60.0:
 		return -1
+	if pool.stir_called >= 0:
+		return pool.stir_called
 	# the one that came least often. The anemones are always there.
 	var best := -1
 	for i in range(RAIN, ALL.size()):
@@ -104,6 +128,7 @@ static func begin(pool: Pool, which: int) -> void:
 	if which == ANEMONES and pool.woke[which] == 0:
 		pool.fed.assign(FIRST_FILL)
 	pool.stir = which
+	pool.stir_called = -1
 	pool.last_stir = which
 	pool.woke[which] += 1
 

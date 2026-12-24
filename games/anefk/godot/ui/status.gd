@@ -6,6 +6,8 @@ var pool: Pool
 ## the number on screen runs after the real one
 var shown := -1.0
 var bump := 0.0
+## how far to the right the light's number goes
+var reach := 0.0
 
 
 func _init(with: Pool) -> void:
@@ -45,6 +47,7 @@ func _draw() -> void:
 	var font := Style.bold()
 	var wide := Style.text(self, font, Vector2(60, 53), Format.number(shown), 46, Style.IVORY.lerp(Color.WHITE, bump * 0.6))
 	Style.text(self, Style.plain(), Vector2(70 + wide, 53), "light", 20, Color(Style.IVORY, 0.75))
+	reach = 124.0 + wide
 	if pool.income() > 0.0:
 		Style.text(self, Style.plain(), Vector2(62, 81), "+%s a second%s" % [Format.number(pool.income()), ", shining" if pool.shine > 0.0 else ""], 20,
 			Style.GOLD if pool.shine > 0.0 else Style.IVORY)
@@ -56,8 +59,11 @@ func _draw() -> void:
 	if pool.season >= 0:
 		var kindly := Balance.SPECIES[pool.season]
 		var where: String = "" if Pool.place_of(pool.season) == pool.place else " in " + Balance.PLACES[Pool.place_of(pool.season)].name.replace("The", "the")
-		Style.text(self, Style.bold(), Vector2(24, 149 if next < 0 else 199), "%s season%s: x%d for %d s" % [kindly.name, where, int(Balance.SEASON_GAIN), ceili(pool.season_in)],
+		Style.text(self, Style.bold(), Vector2(24, 149 if next < 0 and pool.place == 0 else 199), "%s season%s: x%d for %d s" % [kindly.name, where, int(Balance.SEASON_GAIN), ceili(pool.season_in)],
 			18, Looks.HUES[pool.season].lerp(Color.WHITE, 0.3))
+	if pool.place > 0:
+		coming()
+		return
 	if next < 0:
 		return
 	draw_rect(Rect2(24, 126, 190, 3), Color(Style.IVORY, 0.16))
@@ -71,5 +77,30 @@ func _draw() -> void:
 		what = "Something stirs"
 		way = wish.way
 	draw_rect(Rect2(24, 126, 190 * way, 3), Color(Style.IVORY, 0.8))
+	if wish and wish.reached:
+		# the light is there already: it only waits for a quiet moment
+		var which := Stirs.next(pool)
+		Emblem.stir(self, which, Vector2(39, 153), 13.0, 0.9, Time.get_ticks_msec() * 0.002)
+		Style.text(self, Style.plain(), Vector2(62, 151), "Something stirs", 17, Style.DIM)
+		Style.text(self, Style.plain(), Vector2(62, 171), "It comes any moment now", 17, Style.FAINT)
+		return
 	Style.text(self, Style.plain(), Vector2(24, 149), "%s at %s" % [what, Format.depth(depth)], 17, Style.DIM)
 	Style.text(self, Style.plain(), Vector2(24, 171), "Your light reaches %s" % Format.depth(pool.depth()), 17, Style.FAINT)
+
+
+## Further down: who is on the way here, and how near.
+func coming() -> void:
+	var where := pool.place
+	var here := pool.visit >= 0
+	var call := pool.visit if here else Visits.next(pool, where)
+	if call < 0:
+		return
+	var i := Visits.at(where, call)
+	var near := 1.0 if here or pool.nears[i] >= 1.0 else pool.nears[i]
+	if pool.visit_soon > 0.0:
+		near = maxf(near, 1.0 - pool.visit_soon / Visits.AFTER_AWAY * 0.5)
+	var dress := Visits.dress(pool, where)
+	Emblem.window(self, where, call, dress, Vector2(46, 153), 22.0, near, 1.0 if here else 0.4 * near, 1.0)
+	var known := pool.visits[i] > 0
+	Style.text(self, Style.plain(), Vector2(78, 149), Visits.info(where, call).name if known or here else "Somebody new", 17, Emblem.hue(Visits.home(where, call), dress).lerp(Color.WHITE, 0.45))
+	Style.text(self, Style.plain(), Vector2(78, 170), "here now" if here else ("any moment now" if near > 0.93 else "on the way"), 16, Style.DIM)

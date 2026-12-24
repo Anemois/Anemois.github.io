@@ -73,6 +73,7 @@ func build_front() -> void:
 	ladder = Ladder.new(pool)
 	hint = Hint.new(pool, world)
 	hint.shelf = shelf
+	hint.status = status
 	clutch = ClutchSign.new(pool, world)
 	moon = Moon.new(pool)
 	reef = ReefView.new(pool, world.shore)
@@ -334,6 +335,7 @@ func _process(delta: float) -> void:
 		returned(report)
 	for kind: int in report.get("split", []):
 		world.split(kind)
+	world.titled = title.age < Title.LONG - 0.8
 	world.advance(minf(delta, 0.1))
 	run_tide(minf(delta, 0.1))
 	wheel_rest -= delta
@@ -396,7 +398,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## A short tap on the open way down dives, unless it caught something. The first time it always does.
 func let_go(at: Vector2) -> void:
-	var tapped := world.hand.holding and world.hand.held_for < 0.3
+	# not while there are bubbles to tap: they burst over the hole too
+	var tapped := world.hand.holding and world.hand.held_for < 0.3 and not world.visits.stir is Bubbles
 	if tapped and not world.gold.active() and world.over_hole(at) and (world.hand.holds() == 0 or pool.visited[world.where + 1] == 0):
 		world.hand.drop()
 		dive_to(world.where + 1)

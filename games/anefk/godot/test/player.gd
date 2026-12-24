@@ -12,7 +12,7 @@ enum Hands {NEVER, NOW_AND_THEN, ALWAYS}
 ## cheapest, any tile there is light for, or the cheapest that is no molt for as long as any creature can be hatched.
 enum Buys {INCOME, PLAN, TIP, ONE, DEAREST, CHEAPEST, ANY, SHY}
 
-## What becomes of a clutch: whatever the water shows (ripe ones hatch), always the same, or nothing.
+## What becomes of a clutch: now this, now that, always the same, or nothing.
 enum Answers {WATER, CATCH, HATCH, IGNORE}
 
 ## the seconds between two looks at the pool
@@ -47,6 +47,9 @@ var busy := 0.0
 var ignores := 0.0
 var whims := RandomNumberGenerator.new()
 var stir_left := 0.0
+var visited: Array[Array] = []
+## the seconds somebody was there since the Kelp opened
+var present := 0.0
 ## how often each kind was met, and what answering them brought
 var by_stirs := 0.0
 ## seconds somebody has been here without light for anything at all, and the longest such wait in the first three hours: [seconds, until when]
@@ -116,6 +119,8 @@ func step() -> void:
 		play_hand(before)
 		if stage() == 0:
 			meet()
+		else:
+			host()
 		wait_for_light()
 		shop()
 	else:
@@ -138,7 +143,7 @@ func answer(how: Answers) -> void:
 	var clutch := pool.clutches[pool.place]
 	if clutch.is_empty() or how == Answers.IGNORE:
 		return
-	if how == Answers.HATCH or how == Answers.WATER and clutch.ripeness() >= 0.5 and clutch.young() > 0:
+	if how == Answers.HATCH or how == Answers.WATER and int(clutch.seconds) % 2 == 0:
 		pool.hatch_clutch(pool.place)
 	else:
 		absent += pool.catch_clutch(pool.place)
@@ -147,7 +152,7 @@ func answer(how: Answers) -> void:
 ## Another one of the same mind in a copy of the pool, with the same luck.
 func twin() -> RefCounted:
 	var other: RefCounted = get_script().new(always, hands)
-	copy(self, other, ["pool", "rng", "whims", "milestones", "shares", "tides"])
+	copy(self, other, ["pool", "rng", "whims", "milestones", "shares", "tides", "visited"])
 	copy(pool, other.pool, [])
 	other.rng.state = rng.state
 	return other
@@ -289,7 +294,7 @@ func play_gold(chain: int) -> void:
 	take(near + roundi(Balance.GOLDEN_MOTES * skill), pool.spend_golden())
 
 
-## What stirs in the Pool. Afterwards this one lives further down, where nothing of it is seen.
+## What stirs in the Pool. Afterwards this one lives further down: see host().
 func meet() -> void:
 	if hands != Hands.NEVER and pool.fed[0] >= 1.0 and pool.woke[Stirs.ANEMONES] and pool.stir != Stirs.ANEMONES:
 		# looks after the anemones between other things
@@ -313,6 +318,29 @@ func meet() -> void:
 		if which >= Stirs.STAR:
 			# done sooner than it would have gone by itself
 			stir_left = 25.0
+
+
+## Who comes by further down. visited: [time, where, call, was it new] for each. For test/visits.gd.
+func host() -> void:
+	present += pace
+	if pool.place != stage():
+		pool.place = stage()
+		Visits.welcome(pool, pool.place)
+	if pool.visit >= 0:
+		stir_left -= pace
+		if stir_left <= 0.0:
+			Visits.end(pool)
+		return
+	var call := Visits.due(pool)
+	if call < 0 or busy > 0.0:
+		return
+	visited.append([present, pool.place, call, pool.visits[Visits.at(pool.place, call)] == 0])
+	Visits.begin(pool, call)
+	stir_left = 25.0
+	if hands != Hands.NEVER and whims.randf() >= ignores:
+		Visits.answered(pool, call)
+		var way: int = Visits.info(pool.place, call).way
+		respond([Stirs.JELLY, Stirs.STAR, Stirs.ANEMONES, Stirs.RAIN, Stirs.MOON][way])
 
 
 ## The seconds in which this hand can't catch as usual.

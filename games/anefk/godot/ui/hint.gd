@@ -8,6 +8,7 @@ const WAITED := 240.0
 var pool: Pool
 var world: World
 var shelf: Shelf
+var status: Status
 ## a wonder that was just bought for the first time, until it has been used (or some seconds have passed)
 var fresh := -1
 var fresh_for := 0.0
@@ -76,6 +77,11 @@ func wanted() -> String:
 			"Hold, and draw through all the stars"][world.where] if pool.golds[world.where] <= 2 else ""
 	if world.where == 0 and world.stirs.words():
 		return world.stirs.words()
+	if world.where and world.visits.words():
+		return world.visits.words()
+	if world.fx.banners.busy() or world.titled:
+		# the large words come first, and nothing is said twice
+		return ""
 	if pool.charges and pool.goldens == 0:
 		return "Your lantern is golden: hold, gather a crowd of motes, let go"
 	if pool.golds[world.where] == 0 and world.drops.all:
@@ -128,10 +134,17 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if words.is_empty() or shown <= 0.0:
 		return
-	var at := Vector2(size.x * 0.5, 58.0)
-	var wide := Style.bold().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	# between the light on the left and the buttons on the right, in smaller letters when it is tight
+	var from := maxf(status.position.x + status.reach, 200.0) + 44.0
+	var to := size.x - 100.0
+	var big := 22
+	var wide := Style.bold().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+	while wide > to - from and big > 15:
+		big -= 1
+		wide = Style.bold().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+	var at := Vector2(clampf(size.x * 0.5, from + wide * 0.5, maxf(to - wide * 0.5, from + wide * 0.5)), 58.0)
 	draw_style_box(Style.box(Color(0.02, 0.06, 0.08, 0.62 * shown), Color(Style.IVORY, 0.20 * shown), 22), Rect2(at.x - wide * 0.5 - 24, at.y - 30, wide + 48, 44))
-	Style.text(self, Style.bold(), at, words, 22, Color(Style.IVORY, shown), HORIZONTAL_ALIGNMENT_CENTER, false)
+	Style.text(self, Style.bold(), at, words, big, Color(Style.IVORY, shown), HORIZONTAL_ALIGNMENT_CENTER, false)
 	if pool.catches == 0 and not world.hand.holding:
 		# a ring that closes, where a hand could be
 		var spot := Vector2(size.x * 0.40, size.y * 0.40)

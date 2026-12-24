@@ -8,7 +8,9 @@ class_name Demo
 ## demo=start&arm=0 to 2 (such a tide has just come in), reef (everything planted, late). molt1 to molt6: species 0 to 5 is ready to molt, with 60% of the price in hand
 ## and the rest coming in within 15 seconds. What wakes in the Pool, some seconds before it does: wake1 (anemones),
 ## wake2 (rain), wake3 (a falling star), wake4 (the moon), wake5 (a stray Jelly). Golden light, three waiting: gold1 (Pool), gold2 (Kelp), gold3 (Dark);
-## golden: the lantern is golden already, three times over.
+## golden: the lantern is golden already, three times over. visit: somebody comes by in the Kelp within ten seconds, demo=visit&lead=2&which=0 to 4 (as in
+## Visits.Call; lead: 2 or 3, -1 nobody, 4 or 5 in the Dark; &place=2 with nobody). visited: the same place after half an hour of them, all
+## answered, &hatch=1 by somebody who lets the clutches hatch.
 
 
 ## The number after a name in the address, or what it is without one.
@@ -134,6 +136,15 @@ static func pool(which: String) -> Pool:
 			made.visited = [1, 1, 1]
 			made.place = 2
 			made.drops = 1
+		"visit", "visited":
+			var lead := clampi(int(number("lead", 2.0)), -1, 5)
+			led(made, lead, maxi(int(number("place", 1.0)), 1))
+			if which == "visit":
+				made.nears[Visits.at(maxi(made.place, 1), clampi(int(number("which", 0.0)), 0, 4))] = 1.0
+				made.visit_rest = Visits.BREATH - 7.0
+				made.bounty[maxi(made.place, 1)] = 6
+			else:
+				host(made, 1800, number("hatch", float(lead % 2)) > 0.0)
 		_:
 			led(made, clampi(int(number("lead", 1.0)), -1, 5), int(number("place", 0.0)))
 			made.drops = 1
@@ -155,6 +166,23 @@ static func pool(which: String) -> Pool:
 		made.golds = [1, 1, 1]
 		made.goldens = 1
 	return made
+
+
+## So many seconds with somebody there who answers every visitor, and twice comes back to a clutch.
+static func host(made: Pool, seconds: int, hatch: bool) -> void:
+	if made.place < 1:
+		return
+	Visits.welcome(made, made.place)
+	for n in seconds:
+		Visits.wait(made, 1.0)
+		if n % 700 == 200:
+			var call := Visits.Call.HATCHED if hatch else Visits.Call.CAUGHT
+			made.nears[Visits.at(made.place, call)] = 1.0
+		var who := Visits.due(made)
+		if who >= 0:
+			Visits.begin(made, who)
+			Visits.answered(made, who)
+			Visits.end(made)
 
 
 ## A second tide that has just come in, with Moonpull and the first bud of one arm.

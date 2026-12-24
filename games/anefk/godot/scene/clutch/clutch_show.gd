@@ -65,6 +65,11 @@ func clear() -> void:
 	visible = false
 
 
+## Its number is still up, in the middle of the picture.
+func speaks() -> bool:
+	return act != Act.NONE or note != null and note.age < note.life
+
+
 ## Shows what lies in this place now.
 func match_to(where: int, room: Rect2, way_down: Vector2) -> void:
 	if act != Act.NONE:

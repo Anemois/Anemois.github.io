@@ -22,6 +22,8 @@ var clutch := ClutchShow.new()
 var creatures := Creatures.new()
 ## what wakes in the Pool as the light reaches deeper
 var stirs := StirsShow.new()
+## who comes by in the Kelp and the Dark
+var visits := VisitsShow.new()
 var motes := Motes.new()
 var water := Water.new()
 ## darkens the place a little while gold plays, so that it is the brightest thing in the picture
@@ -49,6 +51,8 @@ var next_call := 0.0
 ## what the shoal brought since it last said so
 var shoal_sum := 0.0
 var shoal_wait := 6.0
+## a title has the middle of the picture
+var titled := false
 ## what the flood carries in: how far behind the waterline each one rides
 var riding: Array[float] = []
 var rng := RandomNumberGenerator.new()
@@ -57,7 +61,7 @@ var rng := RandomNumberGenerator.new()
 func _init(with: Pool, noise: Sounds) -> void:
 	pool = with
 	sounds = noise
-	for node: Node in [below, stirs.shade, stirs.under, guest, eddy, clutch, creatures, stirs, motes, shoal, water, stirs.over, shore, above, buoy, veil, drops, gold, hand, fx]:
+	for node: Node in [below, stirs.shade, stirs.under, visits.traces, guest, eddy, clutch, creatures, stirs, visits, motes, shoal, water, stirs.over, visits.over, shore, above, buoy, veil, drops, gold, hand, fx]:
 		picture.add_child(node)
 	veil.color = Color(0.0, 0.02, 0.04, 0.0)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -84,6 +88,14 @@ func _init(with: Pool, noise: Sounds) -> void:
 	stirs.sounds = sounds
 	stirs.came.connect(announce)
 	hand.gathered.connect(stirs.caught)
+	hand.gathered.connect(visits.caught)
+	visits.pool = pool
+	visits.traces.pool = pool
+	visits.motes = motes
+	visits.water = water
+	visits.creatures = creatures
+	visits.fx = fx
+	visits.sounds = sounds
 	clutch.pool = pool
 	clutch.fx = fx
 	clutch.sounds = sounds
@@ -114,6 +126,7 @@ func fit(area: Vector2) -> void:
 	water.size = area
 	veil.size = area
 	fx.size = area
+	fx.banners.size = area
 	dive.fit(area)
 	shore.fit(area)
 	guest.fit(area)
@@ -164,6 +177,7 @@ func enter(which: int) -> void:
 	settle()
 	stirs.clear()
 	motes.scatter()
+	visits.go_to(which)
 	clutch.clear()
 	creatures.move_to(which, pool, arriving)
 	for kind in Pool.kinds_in(which):
@@ -189,6 +203,7 @@ func settle() -> void:
 	shoal.area = place.area
 	shoal.wide = size.x
 	stirs.fit(size, motes.area)
+	visits.fit(size, motes.area)
 
 
 func dive_to(which: int) -> bool:
@@ -231,6 +246,7 @@ func advance(delta: float) -> void:
 	if pool.low and not shore.busy():
 		# nothing but sand: the water isn't even drawn
 		fx.advance(delta)
+		fx.banners.clear()
 		return
 	if not shore.dry():
 		if where == 0:
@@ -270,6 +286,7 @@ func advance(delta: float) -> void:
 		for drop in drops.all:
 			drop.at = shore.carry(drop.at, 80.0)
 	fx.advance(delta)
+	fx.banners.advance(delta, where, titled or clutch.speaks() or dive.busy())
 	# now and then something breaks the surface by itself
 	idle_ripple -= delta
 	if idle_ripple <= 0.0:
@@ -285,6 +302,10 @@ func stir_up(delta: float) -> void:
 	for node: CanvasItem in [stirs, stirs.over, stirs.shade]:
 		node.visible = where == 0 and not shore.visible
 	stirs.under.visible = stirs.visible and pool.woke[Stirs.ANEMONES] > 0
+	for node: CanvasItem in [visits, visits.over, visits.traces]:
+		node.visible = where > 0 and not shore.visible
+	if visits.visible:
+		visits.advance(delta, not gold.active() and not dive.busy() and not titled and clutch.act == ClutchShow.Act.NONE, hand)
 	if not stirs.visible:
 		return
 	stirs.advance(delta, not gold.active() and not dive.busy() and not creatures.asleep, hand)
@@ -296,9 +317,8 @@ func announce(which: int, first: bool) -> void:
 	if not first:
 		return
 	var early := pool.tide < Stirs.light_at(Stirs.ALL[which].depth) * 0.98
-	var at := Vector2(size.x * 0.5, size.y * 0.37)
-	var note := fx.note(at, Stirs.ALL[which].name, StirsShow.HUES[which].lerp(Color.WHITE, 0.25), 38, 4.4)
-	note.small = "it came up to meet your light" if early else "your light reaches %s" % Format.depth(Stirs.ALL[which].depth)
+	fx.banners.say("stir", Stirs.ALL[which].name, StirsShow.HUES[which].lerp(Color.WHITE, 0.25), 38, 4.4, where,
+		"it came up to meet your light" if early else "your light reaches %s" % Format.depth(Stirs.ALL[which].depth))
 
 
 func count_open() -> int:
@@ -378,7 +398,7 @@ func returned(report: Dictionary) -> void:
 	next_arrival = maxf(next_arrival, 1.5)
 
 
-## The answer to the clutch. False when nothing in it is ripe yet.
+## The answer to the clutch. False when there is none.
 func answer(hatch: bool) -> bool:
 	if not clutch.here():
 		return false
@@ -426,6 +446,8 @@ func ebb(amount: int) -> void:
 	guest.vanish()
 	clutch.clear()
 	stirs.clear()
+	visits.clear()
+	fx.banners.clear()
 	motes.whirl_reach = 0.0
 	eddy.level = 0
 	shore.ebb(amount)
@@ -442,7 +464,7 @@ func show_pearl(n: int, at: Vector2) -> void:
 func empty() -> void:
 	creatures.all.clear()
 	creatures.young.clear()
-	for node: CanvasItem in [below, stirs.shade, stirs.under, guest, eddy, clutch, creatures, stirs, motes, shoal, water, stirs.over, drops, gold, hand, buoy]:
+	for node: CanvasItem in [below, stirs.shade, stirs.under, visits.traces, guest, eddy, clutch, creatures, stirs, visits, motes, shoal, water, stirs.over, visits.over, drops, gold, hand, buoy]:
 		node.visible = false
 	# nor does the light on its floor; enter() wakes it again
 	(place as TidePool).light.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -470,8 +492,7 @@ func show_buds() -> void:
 			sounds.swell()
 			if Pool.place_of(pool.season) == where:
 				water.ripple(place.area.get_center(), 1.0)
-				fx.note(place.area.get_center() + Vector2(0.0, -120.0), "%s season" % Balance.SPECIES[pool.season].name,
-					Looks.HUES[pool.season].lerp(Color.WHITE, 0.3), 34, 3.0)
+				fx.banners.say("season", "%s season" % Balance.SPECIES[pool.season].name, Looks.HUES[pool.season].lerp(Color.WHITE, 0.3), 34, 3.0, where)
 
 
 func split(kind: int) -> void:
@@ -536,13 +557,13 @@ func hatch_show(kind: int, at: Vector2) -> void:
 func turn(leader: int) -> void:
 	var middle := place.area.get_center()
 	if leader < 0:
-		fx.note(middle + Vector2(0.0, -130.0), "Nobody leads %s now" % Balance.PLACES[where].name.replace("The", "the"), Style.DIM, 24, 2.6)
+		fx.banners.say("lead", "Nobody leads %s now" % Balance.PLACES[where].name.replace("The", "the"), Style.DIM, 24, 2.6, where, brings())
 		sounds.plip(-9.0)
 		return
 	var hue := Looks.HUES[leader]
 	fx.sweep(hue)
-	var note := fx.note(middle + Vector2(0.0, -120.0), "The %s lead %s" % [Beam.names(leader), Balance.PLACES[where].name.replace("The", "the")], hue.lerp(Color.WHITE, 0.4), 38, 4.2)
-	note.small = Lead.SAYS[leader]
+	fx.banners.say("lead", "The %s lead %s" % [Beam.names(leader), Balance.PLACES[where].name.replace("The", "the")], hue.lerp(Color.WHITE, 0.4), 38, 4.2, where,
+		Lead.SAYS[leader] if where == 0 else brings())
 	# the shoal keeps its number to itself for so long
 	shoal_wait = maxf(shoal_wait, 5.0)
 	water.ripple(middle, 1.6)
@@ -552,6 +573,15 @@ func turn(leader: int) -> void:
 		if one.kind == leader:
 			fx.ring(one.at, 120.0, hue, 1.3)
 			fx.burst(one.at, 6, hue, 200.0, 13.0)
+
+
+## Whom a new lead calls, unless that one is here already.
+func brings() -> String:
+	var call := Visits.favour(pool, where) if where > 0 else -1
+	if call < 0 or pool.visit == call:
+		return ""
+	var who: String = Visits.info(where, call).name
+	return "that calls " + who.left(1).to_lower() + who.substr(1)
 
 
 ## The skins grow tight while light gathers for a molt. The moment there is enough of it, they are about to burst.
@@ -576,8 +606,8 @@ func molt(kind: int, gain: float) -> void:
 	sounds.molt(long)
 	fx.sweep(hue)
 	water.ripple(middle, 0.9)
-	var note := fx.note(middle + Vector2(0.0, -110.0), "The %s molt" % Beam.names(kind) if pool.count(kind) != 1 else "The %s molts" % Balance.SPECIES[kind].name, hue.lerp(Color.WHITE, 0.45), 40, long + 3.0)
-	note.small = "each gives x%s from now on" % Format.number(gain)
+	fx.banners.say("molt", "The %s molt" % Beam.names(kind) if pool.count(kind) != 1 else "The %s molts" % Balance.SPECIES[kind].name, hue.lerp(Color.WHITE, 0.45), 40, long + 2.0, where,
+		"each gives x%s from now on" % Format.number(gain))
 	shoal_wait = maxf(shoal_wait, long + 3.0)
 
 

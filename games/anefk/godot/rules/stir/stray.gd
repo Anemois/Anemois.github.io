@@ -20,6 +20,8 @@ var strung := 0
 var found := 0
 var next_mote := 0.0
 var with_it := false
+## how close a lantern has to stay
+var beside := NEAR
 ## where it has been, the newest first
 var trail := PackedVector2Array()
 
@@ -67,7 +69,7 @@ func advance(delta: float, hand: Vector2, holding: bool) -> void:
 		trail.insert(0, at)
 		if trail.size() > 110:
 			trail.resize(110)
-	with_it = holding and at.distance_to(hand) < NEAR and age > RISE * 0.6
+	with_it = holding and at.distance_to(hand) < beside and age > RISE * 0.6
 	next_mote -= delta
 	var most: int = Stirs.MOTES[Stirs.JELLY]
 	var leaving := age > long() - SINK

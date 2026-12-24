@@ -9,6 +9,7 @@ const Away := preload("res://test/away.gd")
 const News := preload("res://test/news.gd")
 const Reefs := preload("res://test/reefs.gd")
 const Waking := preload("res://test/stirs.gd")
+const Hosting := preload("res://test/visits.gd")
 
 ## the longest anybody who is there may stand before a pool where there is light for nothing, in minutes
 const STUCK := 4.5
@@ -19,9 +20,10 @@ var failures := 0
 func _init() -> void:
 	# "-- buyers" only compares the buyers, "-- catches" only plays the catches, "-- away" only comes back, "-- news" only
 	# asks what is new in the first twenty minutes, "-- stirs" only plays what wakes in the Pool, "-- reefs" only plays
-	# the second tide with each arm of the reef, "-- tides" only goes through several tides
+	# the second tide with each arm of the reef, "-- tides" only goes through several tides, "-- visits" only
+	# asks who comes by in the Kelp and the Dark
 	var asked := OS.get_cmdline_user_args()
-	if asked.has("tides") or asked.has("buyers") or asked.has("catches") or asked.has("away") or asked.has("news") or asked.has("stirs") or asked.has("reefs"):
+	if asked.has("tides") or asked.has("buyers") or asked.has("catches") or asked.has("away") or asked.has("news") or asked.has("stirs") or asked.has("reefs") or asked.has("visits"):
 		if asked.has("buyers"):
 			buying()
 		elif asked.has("tides"):
@@ -34,6 +36,8 @@ func _init() -> void:
 			Reefs.run(expect)
 		elif asked.has("stirs"):
 			Waking.run(expect)
+		elif asked.has("visits"):
+			Hosting.run(expect)
 		else:
 			catching()
 		quit(1 if failures else 0)
@@ -56,6 +60,7 @@ func _init() -> void:
 	pacing()
 	News.run(expect)
 	Waking.run(expect)
+	Hosting.run(expect, false)
 	catching()
 	buying()
 	tides()
@@ -608,5 +613,6 @@ func tides() -> void:
 		if not stays:
 			# compared over the first hour, because both are there and away at the same times in it
 			# (the third tide: in the fourth one golden catch in a season decides it)
-			expect(played.lantern[2].hour > played.brood[2].hour + 0.10, "the lantern build lives from the hand (%d%%), the brood less (%d%%)" % [
+			# visitors pay every arm the same by hand, so the two are nearer to each other than they were
+			expect(played.lantern[2].hour > played.brood[2].hour + 0.08, "the lantern build lives from the hand (%d%%), the brood less (%d%%)" % [
 				roundi(played.lantern[2].hour * 100.0), roundi(played.brood[2].hour * 100.0)])
