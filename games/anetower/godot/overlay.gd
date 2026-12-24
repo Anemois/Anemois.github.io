@@ -1,4 +1,5 @@
 extends RefCounted
+const Homeward := preload("homeward.gd")
 const Forms := preload("forms.gd")
 const Aviary := preload("aviary.gd")
 const Bindery := preload("bindery.gd")
@@ -16,6 +17,8 @@ static func toolbar(p: Page, r: Dictionary, record: Dictionary) -> void:
 	p.text("D%d   /   %02d F" % [r.tier, r.floor], 24, 40, 22, p.GOLD)
 	if r.screen == "battle" and r.has("partner"):
 		DuetView.banner(p, r)
+	elif r.screen == "battle" and r.has("errand"):
+		Homeward.trail(p, r)
 	else:
 		p.text("%s    %d HP    ·    %d gold" % [r.hero.capitalize(), maxi(0, r.hp), r.gold], 180, 40, 21)
 	p.button(Rect2(600, 10, 122, 42), "Deck  D", "deck", p.AQUA, false, 18)
@@ -85,9 +88,14 @@ static func show(p: Page, panel: String, r: Dictionary, page: int, id: String, m
 				p.deck_row(rect, c, "modify:%d" % i if enabled else "")
 				if r.get("cat_suit") == c.suit and (study or r.deck[i].ends_with("+")):
 					p.paw(pos + Vector2(18, 20))
+			if r.has("errand"):
+				Homeward.parcel(p, r)
 			for i in range(r.charms.size()):
 				var name: String = r.charms[i]
-				p.center(name + "    /    " + Book.CHARMS[name], 640, 483 + i * 33, 19, p.GOLD)
+				var paired: bool = r.charms.size() > 3
+				var x := 390 + (i % 2) * 500 if paired else 640
+				var y := 498 + int(i / 2) * 39 if paired else 483 + i * 33
+				p.center(name + "    /    " + Book.CHARMS[name], x, y, 19, p.GOLD)
 			if not r.gifts.is_empty():
 				p.center("Dawn    /    +%d starting block    ·    +%d on first Strike" % [Book.SHELTER_BLOCK * r.gifts.count("Shelter"), Book.FLAME_DAMAGE * r.gifts.count("Flame")], 640, 578, 17, p.AQUA)
 			if page > 0:

@@ -157,6 +157,7 @@ func dispatch(action: String) -> void:
 		"undo": Pocket.undo(run)
 		"sound": ledger.record.sound = not ledger.record.sound
 		"fast": ledger.record.fast = not ledger.record.fast
+		"lend": Climb.lend(run)
 		"leave": Climb.leave(run)
 		"hero":
 			selected = index

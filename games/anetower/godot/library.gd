@@ -1,5 +1,6 @@
 extends RefCounted
 const Page := preload("canvas.gd")
+const Homeward := preload("homeward.gd")
 const Glass := preload("looking_glass.gd")
 const DuetView := preload("duet_view.gd")
 const Birthday := preload("birthday.gd")
@@ -79,6 +80,9 @@ static func title(p: Page, ledger: Ledger, chosen: int, tier: int) -> void:
 
 
 static func journey(p: Page, r: Dictionary) -> void:
+	if Climb.can_lend(r) or r.screen == "reunion":
+		Homeward.door(p, r)
+		return
 	if r.screen == "invitations":
 		DuetView.table(p, r)
 		return
@@ -139,7 +143,9 @@ static func journey(p: Page, r: Dictionary) -> void:
 			p.center("Floor  %02d" % r.floor, 869, 263, 39)
 			var trapped := Familiar.waiting(r)
 			var line: String = Book.LINES[r.floor - 1]
-			if trapped:
+			if r.floor == Climb.DOOR and r.has("partner"):
+				line = "%s stops at a little door. You can smell supper on the other side." % r.partner.capitalize()
+			elif trapped:
 				line = "A book with teeth is purring. “That’s me in here,” says a voice."
 			elif r.has("bird") and r.floor == 18:
 				line = Birthday.story(r).nest
@@ -156,7 +162,9 @@ static func journey(p: Page, r: Dictionary) -> void:
 				p.diamond(Vector2(x, 354), 11 if i == (r.floor - 1) % 10 else 6, tone)
 			for i in r.options.size():
 				var room: Array = ROOMS[r.options[i]]
-				if trapped and r.options[i] == "elite":
+				if r.options[i] == "oath" and r.floor == Climb.DOOR and r.has("partner"):
+					room = ["Open the little door", "Keep a memory together or let %s go home." % r.partner.capitalize()]
+				elif trapped and r.options[i] == "elite":
 					room = ["Rescue the cat    /    Face the Book Eater", "Elite duel. Recruit a partner, draft an upgrade and earn 32 gold."]
 				var y: int = 390 + 112 * i
 				p.button(Rect2(550, y, 638, 59), room[0], "pick:%d" % i, p.GOLD if i == 0 else p.AQUA)
@@ -211,7 +219,8 @@ static func journey(p: Page, r: Dictionary) -> void:
 					ending = Lamps.last_answer(r).dawn
 				p.center(ending, 869, 390 if r.has("partner") else 409, 20, p.AQUA)
 				if r.has("partner"):
-					p.center(Duet.PARTNERS[r.partner].ending, 869, 422, 18, Color(Book.HEROES[r.partner].color))
+					var farewell: String = Homeward.VISITS[r.partner].dawn if r.get("visited_home", false) else Duet.PARTNERS[r.partner].ending
+					p.center(farewell, 869, 422, 18, Color(Book.HEROES[r.partner].color))
 				var endings := ["The village wakes to a fierce white noon.", "The sun rises slowly over the rooftops.", "Every window holds a tiny sun of its own."]
 				p.center(endings[r.gifts.count("Shelter")], 869, 451, 19, p.GOLD)
 				if not friends.is_empty():

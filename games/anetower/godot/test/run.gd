@@ -496,7 +496,65 @@ func invitations() -> void:
 		check(not Duet.call_partner(bytes_to_var(var_to_bytes(r))), "Call recharged in same battle")
 
 
+func the_door_home() -> void:
+	var r := Climb.begin("veria", 2, 7919, true)
+	Climb.choose(r, 0)
+	r.floor = Climb.DOOR
+	Climb.route(r)
+	Climb.enter(r, "oath")
+	r.options = ["Crown", "Flint"]
+	var hp: int = r.max_hp
+	var partner: String = r.partner
+	var stay := r.duplicate(true)
+	Climb.choose(stay, 0)
+	check(stay.charms == ["Crown"] and stay.hp == hp + 12 and stay.partner == partner, "Staying together")
+	var solo := r.duplicate(true)
+	solo.erase("partner")
+	Climb.lend(solo)
+	check(solo.screen == "oath", "Solo visitor lost a keepsake")
+	Climb.lend(r)
+	Climb.lend(r)
+	r = bytes_to_var(var_to_bytes(r))
+	check(r.floor == 6 and r.charms.is_empty() and not r.has("partner"), "Early return")
+	Climb.enter(r, "duel")
+	check(r.fight.energy == 3 and r.max_hp == hp, "Lent charms active")
+	for suit in Duet.PARTNERS[partner].pair:
+		Duet.match_card(r, suit)
+	check(not Duet.call_partner(r), "Called absent heroine")
+	r.fight.hp = 0
+	Climb.resolve(r)
+	check(r.screen == "reward" and r.has("errand"), "Ordinary win caused reunion")
+	Climb.leave(r)
+	r.floor = Climb.REUNION
+	Climb.route(r)
+	Climb.enter(r, "warden")
+	var loss := r.duplicate(true)
+	loss.hp = 0
+	Climb.resolve(loss)
+	check(loss.screen == "lost" and loss.charms.is_empty(), "Defeat claimed the parcel")
+	for peace in [false, true]:
+		var gate := r.duplicate(true)
+		if peace:
+			gate.fight.offerings = Pact.goal(gate.fight.foe)
+		else:
+			gate.fight.hp = 0
+		Climb.resolve(gate)
+		gate = bytes_to_var(var_to_bytes(gate))
+		check(gate.screen == "reunion" and gate.charms.is_empty(), "Reunion checkpoint")
+		Climb.choose(gate, 0)
+		check(gate.screen == "chapter" and gate.partner == partner and not gate.has("errand"), "Lost chapter")
+		check(gate.charms == ["Crown", "Flint"] and gate.hp == hp + 12, "Lost keepsake")
+		gate = bytes_to_var(var_to_bytes(gate))
+		Climb.choose(gate, 0)
+		Climb.enter(gate, "duel")
+		check(gate.floor == 11 and gate.gifts == ["Shelter"] and gate.fight.energy == 4, "Chapter gift")
+		for suit in Duet.PARTNERS[partner].pair:
+			Duet.match_card(gate, suit)
+		check(Duet.call_partner(gate) and gate.max_hp == hp + 12, "Companion or Crown after reunion")
+
+
 func _initialize() -> void:
+	the_door_home()
 	invitations()
 	last_reader()
 	birthday()

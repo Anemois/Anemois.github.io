@@ -8,14 +8,16 @@ Keep changes maintainable and reviewable on GPTower. The owner merges.
 
 ## For the director
 
-The return climb now opens over tea. In Chromium, D2 Veria saw
-Shiro and Akane after one Classic clear. She paid 30 gold for Shiro
-and played two Briar veils. After closing and reopening the game
-on turn two, Quiet snow gave 12 block. The fare's value deeper
-in the climb is still an open question.
+The door home trades five floors without help for an extra charm.
+On D2 seed 7919, Veria and Akane bought Gold quill after paying
+the fare. On 5F Akane asked to borrow Mantle and Mirror for supper
+with her sister. On 6F the same two Strikes no longer called her.
+Two camps made it easy to arrive at full health. Three offerings
+won Tamamo over, and Akane brought back both charms and a meal.
 
-Next, take a partner past the first shop. Consider turning one
-repeated keepsake stop into a difficult choice for both heroines.
+Next, play a fresh D1 as Homura. The village answers her in the
+Vault, but that’s a long wait. Let us see a street on her rounds
+early enough to care where the first hour of light goes.
 
 ## The game now
 
@@ -28,6 +30,8 @@ each light once. Homura remembers the last reply.
 After a first clear, invite one of two partners for 30 gold or keep
 the solo start. Play her two suits in order in one turn. Tap the
 banner or press A once per battle. A completed pair stays ready.
+On 5F keep one charm or lend both. Clear Tamamo by peace or damage
+to reunite, bind both and change the partner’s scene at dawn.
 
 Akane can trade Twin moons for a style. Index joins on the elite
 road at 2F, 12F or 22F. Shiro can cross the lake at 6F. On 7F defend
@@ -65,12 +69,12 @@ decides whether the first Ward or Strike echoes each turn at Kaguya.
 
 ## Learned from the web
 
+[Choice of Games on meaningful choices](https://www.choiceofgames.com/why.html)
+inspired giving each guest a personal reason to leave. The player
+decides what they can risk to give her a night at home.
 [Anthony Giovannetti on mastery](https://maintainersanonymous.com/games/)
 inspired drawing two partners from three possible guests each climb.
 Adapt to who shows up or keep your gold for the first shop.
 [Mega Crit on enemy intent](https://arstechnica.com/video/watch/war-stories-slay-the-spire-war-stories/)
 inspired a reply you can change as you play. Show what the final
 card costs both sides before the player commits to ending the turn.
-[Bruno Dias on merging story paths](https://sub-q.com/making-interactive-fiction-the-branch-and-the-merge/)
-inspired Eight candles. Remember the choice when the paths meet at
-the gate, then let the player decide how to face the Archivist.

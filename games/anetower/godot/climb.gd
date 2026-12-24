@@ -12,6 +12,8 @@ const Clockflower := preload("clockflower.gd")
 const Forms := preload("forms.gd")
 const Ink := preload("ink.gd")
 const Birthday := preload("birthday.gd")
+const DOOR := 5
+const REUNION := 10
 const LAST := 30
 
 
@@ -108,6 +110,31 @@ static func enter(r: Dictionary, room: String) -> void:
 			r.options = choices.slice(0, 2)
 
 
+static func can_lend(r: Dictionary) -> bool:
+	return r.floor == DOOR and r.screen == "oath" and r.has("partner") and r.options.size() == 2
+
+
+static func lend(r: Dictionary) -> void:
+	if not can_lend(r):
+		return
+	# Only a present companion can be drawn, build a pair or answer a call.
+	r.errand = {"hero": r.partner, "charms": r.options}
+	r.erase("partner")
+	advance(r)
+
+
+static func bind_charm(r: Dictionary, charm: String) -> void:
+	r.charms.append(charm)
+	if charm == "Crown":
+		r.max_hp += 12
+		r.hp += 12
+
+
+static func chapter(r: Dictionary) -> void:
+	r.screen = "won" if r.floor == LAST else "chapter"
+	r.options = ["Shelter", "Flame"]
+
+
 static func resolve(r: Dictionary) -> void:
 	if r.screen != "battle":
 		return
@@ -140,8 +167,11 @@ static func resolve(r: Dictionary) -> void:
 				r.friends.append(f.foe)
 			r.wardens.append(f.foe)
 			r.hp = r.max_hp
-			r.screen = "won" if r.floor == LAST else "chapter"
-			r.options = ["Shelter", "Flame"]
+			if r.floor == REUNION and r.has("errand"):
+				r.screen = "reunion"
+				r.options = ["unpack"]
+			else:
+				chapter(r)
 		else:
 			Clockflower.keep(r)
 			var rescue: bool = f.foe == Familiar.CAPTOR
@@ -181,10 +211,15 @@ static func choose(r: Dictionary, index: int) -> void:
 			r.erase("stitch_at")
 			r.gifts.append(item)
 		"oath":
-			r.charms.append(item)
-			if item == "Crown":
-				r.max_hp += 12
-				r.hp += 12
+			bind_charm(r, item)
+		"reunion":
+			r.partner = r.errand.hero
+			for charm in r.errand.charms:
+				bind_charm(r, charm)
+			r.erase("errand")
+			r.visited_home = true
+			chapter(r)
+			return
 		_:
 			return
 	advance(r)
