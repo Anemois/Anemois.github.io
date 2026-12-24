@@ -15,6 +15,7 @@ var hud: Hud
 var team: Team
 var petrol: Petrol
 var tonight: Tonight
+var jobs: Jobs
 var omens: Omens
 var sound: Sound
 var camera := Camera3D.new()
@@ -88,6 +89,9 @@ func _ready() -> void:
 	tonight = Tonight.new()
 	tonight.hud = hud
 	layer.add_child(tonight)
+	jobs = Jobs.new()
+	jobs.hud = hud
+	layer.add_child(jobs)
 	omens = Omens.new()
 	add_child(omens)
 	hud.best = best
@@ -101,7 +105,7 @@ func _ready() -> void:
 
 ## ?room=CODE joins a friend. For tests: ?dev=night3, day1, bus or shell (one shell into a packed street, &hold=0.5 stops the world that long after it) jumps there, &kind=road, runners, storm, herd or plain says what comes that night, ?host does it with a room, ?bot lets
 ## the computer play, ?calm keeps everybody alive, ?crowd=300 keeps that many bodies there at night, ?server= is
-## another relay, ?at=30 begins that many seconds into it, ?fuel=12 with so much in the tank at night, ?alarm=3 lets a car howl three seconds later (?car=0 says which), ?gun=1 is the nail gun, ?down=1 knocks that player down six seconds into the night, ?trace writes down where everybody is.
+## another relay, ?bot=call, carry or side plays that job, ?at=30 begins that many seconds into it, ?fuel=12 with so much in the tank at night, ?alarm=3 lets a car howl three seconds later (?car=0 says which), ?gun=1 is the nail gun, ?down=1 knocks that player down six seconds into the night, ?trace writes down where everybody is.
 func _read_address() -> void:
 	var text := " ".join(OS.get_cmdline_user_args())
 	if OS.has_feature("web"):
@@ -171,7 +175,8 @@ func _start(together := false) -> void:
 func _new_bot() -> Bot:
 	if not dev.has("bot"):
 		return null
-	var new := Bot.new()
+	var job := Partner.NAMES.find(dev.bot as String)
+	var new := Partner.new(job) if job >= 0 else Bot.new()
 	new.home += Vector2(4.5, -3) * me  # friends stand apart
 	return new
 
@@ -280,7 +285,7 @@ func _drop_in() -> void:
 	if world.phase >= World.WON:
 		_screen("end")
 	else:
-		hud.news("YOU ARE %s" % Team.called(me), "STAY CLOSE. HOLD E TO GET A FRIEND BACK UP.")
+		hud.news("YOU ARE %s: %s" % [Team.called(me), Jobs.NAMES[world.player(me).job]], Jobs.told(world, me))
 
 
 ## No line any more: a guest who was playing goes on alone in the copy of the world, others hear why.
@@ -475,7 +480,9 @@ func _process(dt: float) -> void:
 	_hints()
 	_shout(dt)
 	tonight.world = world
-	hud.others = team.panels() + tonight.panels()
+	jobs.world = world
+	jobs.me = me
+	hud.others = team.panels() + tonight.panels() + jobs.panels()
 	_loops(dt)
 	hud.overlay = _numbers() if show_numbers or dev.has("numbers") else ""
 	draw_ms = lerpf(draw_ms, (Time.get_ticks_usec() - began - stepped) / 1000.0, 0.05)
@@ -548,6 +555,7 @@ func _show_events() -> void:
 	effects.freeze = 0.0
 	props.take(events)
 	loud.take(events)
+	jobs.take(events)
 	omens.take(events)
 	if hud.screen in ["title", "join"]:
 		return
@@ -590,6 +598,7 @@ func _mine(e: Dictionary) -> void:
 		"shove": tips.shove = true
 		"throw": tips.throw = true
 		"swap": tips.swap = true
+		"wired": tips.wired = true
 
 
 func _news(e: Dictionary) -> void:
@@ -599,7 +608,9 @@ func _news(e: Dictionary) -> void:
 				effects.clear()
 				day = 1.0
 				_enter()
-			if world.night == 1:
+			if _shared():
+				hud.news("YOU: %s" % Jobs.NAMES[world.player(me).job], Jobs.told(world, me))
+			elif world.night == 1:
 				hud.news("KEEP THE LIGHTS ON", "BRING PETROL TO THE GENERATOR BEFORE NIGHT")
 			else:
 				hud.news("DAY %d" % world.night, "%d COME TONIGHT, FROM %s" % [world.total, Words.from_where(world)])
@@ -614,11 +625,14 @@ func _news(e: Dictionary) -> void:
 		"dawn": hud.news("DAWN", Words.dawn(world))
 		"bus": hud.news("THE GENERATOR IS FINISHED", "RUN FOR THE BUS: SOUTH, DOWN THE AVENUE")
 		"low": hud.news("THE LIGHT IS GOING", "%s OF PETROL LEFT" % Words.seconds(world.fuel))
-		"dry": hud.news("LIGHTS OUT", "NOW THEY HEAR YOUR STEPS, AND THEY RUN." if world.cans.is_empty() else "NOW THEY HEAR YOUR STEPS, AND THEY RUN. THERE IS STILL PETROL OUT THERE.")
-		"poured": petrol.glow = 1.0
+		"dry": hud.news("LIGHTS OUT", "PETROL WITHIN %d SECONDS, OR THE BLOCK FALLS" % ceili(World.DARK_SHARED) if _shared() else "NOW THEY HEAR YOUR STEPS, AND THEY RUN." if world.cans.is_empty() else "NOW THEY HEAR YOUR STEPS, AND THEY RUN. THERE IS STILL PETROL OUT THERE.")
+		"poured":
+			petrol.glow = 1.0
+			if world.phase == World.NIGHT:
+				shouts.append([("+%d" if e.who == me else Team.called(e.who as int) + ": +%d") % e.kind, Block.GENERATOR, 0.0])
 		"power":
 			if not e.on:
-				hud.news("LIGHTS OUT", "THEY BROKE THE GENERATOR. NOW THEY HEAR YOUR STEPS, AND THEY RUN.")
+				hud.news("LIGHTS OUT", "THEY BROKE THE GENERATOR: HOLD E THERE" if _shared() else "THEY BROKE THE GENERATOR. NOW THEY HEAR YOUR STEPS, AND THEY RUN.")
 			else:
 				hud.news("LIGHT", "THEY SLOW DOWN AGAIN")
 			tips.power = tips.has("power") or e.on
@@ -628,13 +642,16 @@ func _news(e: Dictionary) -> void:
 				hud.news("%d AT ONCE" % e.kills)
 		"built": tips.build = true
 		"boom": tips.barrel = true
-		"alarm": tips.alarm = true
+		"alarm":
+			tips.alarm = true
+			if _shared() and e.who != me and e.who < 4:
+				sound.play("howl", 0.6)
 		"heard":
 			if e.count > 0 and e.kind in [Noises.ALARM, Noises.CRACKER]:
 				shouts.append(["%d HEARD THAT" % e.count, e.at, 0.0])
 		"joined":
 			if e.who != me:
-				hud.news("%s JOINED" % Team.called(e.who as int))
+				hud.news("%s JOINED" % Team.called(e.who as int), "YOU: %s. %s" % [Jobs.NAMES[world.player(me).job], Jobs.told(world, me)] if world.phase == World.DAY else "")
 		"left": hud.news("%s LEFT" % Team.called(e.who as int))
 		"down":
 			if e.who != me:
@@ -705,20 +722,21 @@ func _hints() -> void:
 	hud.body = Rect2(on - Vector2(26, 34), Vector2(52, 68))
 	var over := func(p: Vector2, high: float) -> Vector2: return camera.unproject_position(Vector3(p.x, high, p.y))
 	hud.hints.append_array(Tonight.notes(world, mine, over))
+	hud.hints.append_array(Jobs.notes(world, mine, tips, over))
 	if world.phase == World.DAY:
 		if mine.carrying:
 			if not tips.has("pour"):
 				hud.hints.append(["POUR IT IN HERE", over.call(Block.GENERATOR, 3.4), mine.using / World.POUR])
-		elif not tips.has("pour") and world.time < 20.0:
+		elif not tips.has("pour") and world.time < 20.0 and Jobs.mine(world, me, Fighter.PETROL):
 			var can := _nearest_can(mine.pos)
 			if can and Rect2(60, 150, hud.size.x - 120, hud.size.y - 280).has_point(over.call(can, 1.0) as Vector2):
 				hud.hints.append(["PETROL: WALK OVER IT", over.call(can, 0.0) + Vector2(0, 52)])
 		elif not tips.has("build"):
 			hud.hints.append(["LEFT CLICK: BUILD IN THEIR WAY   R: TURN   RIGHT CLICK: TAKE BACK", get_viewport().get_mouse_position() + Vector2(0, 74)])
-		elif not mine.ready and (mine.pos.distance_to(Block.BELL) < 2.2 or world.night == 1):
-			hud.hints.append(["HOLD E AT THE BELL OR PRESS ENTER: %s" % ("READY FOR THE NIGHT" if world.players.size() > 1 else "START THE NIGHT"), over.call(Block.BELL, 2.6), mine.using])
+		elif not mine.ready and (mine.pos.distance_to(Block.BELL) < 2.2 or (world.night == 1 and (world.players.size() < 2 or world.time > 25.0))):
+			hud.hints.append(["HOLD E AT THE BELL OR PRESS ENTER: %s" % ("READY FOR THE NIGHT" if world.players.size() > 1 else "START THE NIGHT"), over.call(Block.BELL, 2.6), mine.using if mine.pos.distance_to(Block.BELL) < 2.2 else 0.0])
 		var parked := world.noises.car_at(mine.pos, 4.0)
-		if parked >= 0 and parked != world.strays.car and not tips.has("alarm"):
+		if parked >= 0 and parked != world.strays.car and not tips.has("alarm") and not tips.has("wired"):
 			hud.hints.append(["ITS ALARM STILL WORKS: IT WILL CALL THEM AT NIGHT", over.call(Noises.car_middle(parked), 2.6) + Vector2(0, -36)])
 		if not tips.has("crate") and tips.has("pour"):
 			for c in world.crates:
@@ -744,7 +762,7 @@ func _hints() -> void:
 			hud.hints.append(["ITS HUM HIDES YOUR STEPS WHILE IT RUNS", over.call(Block.GENERATOR, 3.0)])
 		var parked := world.noises.car_at(mine.pos, 8.0)
 		if parked >= 0 and not tips.has("alarm"):
-			hud.hints.append(["SHOOT OR SHOVE IT: THE ALARM CALLS THEM AWAY", over.call(Noises.car_middle(parked), 2.6) + Vector2(0, -36)])
+			hud.hints.append(["RIGHT CLICK IT: ITS ALARM CALLS THEM AWAY" if parked in world.noises.wired else "SHOOT OR SHOVE IT: THE ALARM CALLS THEM AWAY", over.call(Noises.car_middle(parked), 2.6) + Vector2(0, -36)])
 		var worn := world.worn_near(mine)
 		if worn and not tips.has("hammer") and worn.health < World.BOARDS_HEALTH * 0.8:
 			hud.hints.push_front(["HOLD E: HAMMER IT UP AGAIN", over.call(worn.at, 2.2)])

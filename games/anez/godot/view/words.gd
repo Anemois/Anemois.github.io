@@ -20,6 +20,8 @@ static func plan(world: World) -> Array[String]:
 		Kinds.RUNNERS: return ["THEY SPRINT IN PACKS.", "BOARD UP THE CROSSING."]
 		Kinds.STORM: return ["LIGHTNING STOPS THE LIGHT.", "STAY BY THE GENERATOR."]
 		Kinds.HERD: return ["TOO MANY TO SHOOT.", "CAR ALARMS LEAD THEM OFF."]
+	if world.players.size() > 1:
+		return ["ONE CALLS THEM AWAY,", "ONE BRINGS THE PETROL."]
 	return ["PETROL FIRST,", "THEN BOARDS IN THEIR WAY."]
 
 
@@ -59,6 +61,8 @@ static func light(world: World) -> String:
 		return "LIGHT UNTIL DAWN"
 	if world.phase == World.NIGHT:
 		return "THE LIGHT GOES OUT %s TOO EARLY" % seconds(left - world.fuel)
+	if world.fuel >= world.tank() - 1.0:
+		return "TANK FULL: FETCH THE REST AT NIGHT"
 	return "LIGHT FOR %d OF %d SECONDS" % [roundi(world.fuel), roundi(World.NIGHT_TIME)]
 
 
@@ -88,6 +92,8 @@ static func lost(world: World) -> Array[String]:
 	var short := World.NIGHT_TIME - world.lost_at
 	if world.last_run:
 		return ["THE BUS WAS %s AWAY." % ("ONLY A FEW STEPS" if world.lost_at > World.BUS_COMES else seconds(World.BUS_COMES - world.lost_at)), "STAY AHEAD OF THEM, AND KEEP SOME SHELLS FOR THE LAST RUN."]
+	if world.players.size() > 1 and world.players.any(func(p: Fighter) -> bool: return p.standing()):
+		return ["%s WITHOUT LIGHT, AND THE BLOCK FELL." % seconds(World.DARK_SHARED), "ONE CALLS THEM AWAY, THE OTHER BRINGS PETROL."]
 	if world.kind != Kinds.PLAIN and short > 0.0:
 		var how := "THE BLOCK WENT DARK" if world.out_at >= 0.0 else "THEY GOT YOU"
 		return ["%s %s BEFORE DAWN." % [how, seconds(World.NIGHT_TIME - (world.out_at if world.out_at >= 0.0 else world.lost_at))], would_hold(world)]

@@ -220,6 +220,7 @@ func _down_and_up() -> void:
 	host.world.total = 0
 	host.world.spawned = -1
 	host.world.horde = Horde.new()
+	host.world.fuel = World.NIGHT_TIME  # without light the block would fall before anybody has bled out
 	var w := host.world
 	var friend := w.player(1)
 	w.hurt_player(friend, 500.0, Vector2.RIGHT)

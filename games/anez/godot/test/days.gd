@@ -5,6 +5,13 @@ extends RefCounted
 ## godot --headless --path . --script res://test/days_table.gd -- 0 1 10 100
 
 
+## Alone the ordinary bot, with friends one with each job: one carries, one calls.
+static func bot_for(i: int, how_many: int) -> Bot:
+	var bot := Bot.new() if how_many < 2 else Partner.new(Partner.CARRY if i % 2 == 0 else Partner.CALL)
+	bot.home += Vector2(4.5, -3) * i
+	return bot
+
+
 ## Plays day and night `which` once.
 static func play(which: int, luck: int, good: bool, how_many := 1) -> Dictionary:
 	var world := World.new(how_many, luck)
@@ -12,9 +19,8 @@ static func play(which: int, luck: int, good: bool, how_many := 1) -> Dictionary
 	world._begin_day()
 	var bots: Array[Bot] = []
 	for i in how_many:
-		var bot := Bot.new()
+		var bot := bot_for(i, how_many)
 		bot.wastes = not good
-		bot.home += Vector2(4.5, -3) * i
 		bots.append(bot)
 	var out := {"cans": 0}  # poured in by night
 	while world.phase == World.DAY or world.phase == World.NIGHT:
@@ -48,8 +54,7 @@ static func whole(luck: int, how_many := 1, wasted_day := 0) -> World:
 	var world := World.new(how_many, luck)
 	var bots: Array[Bot] = []
 	for i in how_many:
-		bots.append(Bot.new())
-		bots[i].home += Vector2(4.5, -3) * i
+		bots.append(bot_for(i, how_many))
 	var out := {"cans": 0}
 	for i in 30 * 500:
 		for b in bots:

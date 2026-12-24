@@ -38,6 +38,7 @@ var _choice := Vector2.ZERO  # by day: what it is on its way to
 var _fetching := false
 var _now := USUAL
 var _held := Vector2.ZERO  # the barricade it stands behind
+var _shy := 1.0  # how wide it walks around bodies
 
 
 func order(world: World, me: Fighter) -> Order:
@@ -116,7 +117,7 @@ func _day(world: World, me: Fighter, o: Order) -> Order:
 				o.shove = true
 			at = car
 			back += 3.0
-		things.append([at, minf(c.z, World.TANK - world.fuel), back, true])
+		things.append([at, minf(c.z, world.tank() - world.fuel), back, true])
 	if world.planks > 0:
 		for b in build:
 			things.append([b[0], (30.0 if _now in [WALL, FORT] else 9.0) * mini(build.size(), world.planks), -World.REACH / Fighter.SPEED, false])
@@ -139,7 +140,7 @@ func _day(world: World, me: Fighter, o: Order) -> Order:
 	_choice = to
 	if best < 0.3 or left < me.pos.distance_to(home) * 1.3 / Fighter.SPEED + 1.0:
 		to = home
-		o.ready = best < 0.3 and world.fuel > World.TANK - 4.0 and build.is_empty() and not me.ready and not me.last.ready
+		o.ready = best < 0.3 and world.fuel > world.tank() - 4.0 and build.is_empty() and not me.ready and not me.last.ready
 	if me.pos.distance_to(to) > 0.6:
 		o.move = me.pos.direction_to(_ahead(me.pos, to))
 	return o
@@ -192,6 +193,7 @@ func _night(world: World, me: Fighter, o: Order) -> Order:
 	var pull := 0.12
 	var stop := 2.0
 	var can := _can_to_fetch(world, me)
+	var errand := _errand(world, me)
 	var post := _post(world, me, near)
 	var at_machine := 0
 	for z in range(21, 28):
@@ -212,6 +214,10 @@ func _night(world: World, me: Fighter, o: Order) -> Order:
 	elif can:
 		goal = can
 		pull = 1.4
+		stop = 0.3
+	elif errand:
+		goal = errand
+		pull = 1.2
 		stop = 0.3
 	elif _now == LURE and h.count > 100 and _hidden_car(world, me):
 		goal = _toward_car(world, me)
@@ -253,7 +259,7 @@ func _night(world: World, me: Fighter, o: Order) -> Order:
 		for b in there_:
 			var d2 := spot.distance_squared_to(b)
 			if d2 < 36.0:
-				score -= 2.0 / (0.3 + d2)
+				score -= 2.0 * _shy / (0.3 + d2)
 		if score > best:
 			best = score
 			o.move = way
@@ -276,7 +282,15 @@ func _night(world: World, me: Fighter, o: Order) -> Order:
 			o.shove = false
 		if o.gun == Fighter.NAILER and world.noises.car_at(o.aim, 0.6) >= 0:
 			o.fire = false
+	# E is for what it came for, not for a car that happens to stand there
+	if o.use and world.power and not world.worn_near(me) and not world.fallen_near(me):
+		o.use = false
 	return o
+
+
+## What else there is to do for somebody with a job: see Partner.
+func _errand(_world: World, _me: Fighter) -> Vector2:
+	return Vector2.ZERO
 
 
 ## It is quiet, and no car is in sight that could be shot.
@@ -294,7 +308,7 @@ func _seen_car(world: World, me: Fighter) -> Vector2:
 	for car in world.noises.cars:
 		var at := Noises.car_middle(car)
 		var far := me.pos.distance_to(at)
-		if far < World.NAIL_FAR and at.distance_to(Block.GENERATOR) > 8.0 and world._ray(me.pos, me.pos.direction_to(at), far) >= far - 0.5:
+		if not car in world.noises.wired and far < World.NAIL_FAR and at.distance_to(Block.GENERATOR) > 8.0 and world._ray(me.pos, me.pos.direction_to(at), far) >= far - 0.5:
 			var n := 6 + _around(world.horde, at, Noises.REACH[Noises.ALARM] - 4.0)
 			if n > most:
 				most = n

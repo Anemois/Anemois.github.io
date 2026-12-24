@@ -14,6 +14,8 @@ const KEEP := 11.0  # how long they remember a place
 const STAY := 3.5  # how long they mill about there
 const BEATEN := 0.03  # each blow of a body shortens an alarm by this
 const BATTERIES := 4  # cars a day that can howl
+const BATTERIES_SHARED := 0  # with friends every car is dead, and one of them wires
+const WIRED_LASTS := 8.0  # a wired one is silent sooner: somebody has to go on to the next
 
 
 class Heard:
@@ -28,10 +30,17 @@ class Heard:
 	var quiet := 0.0  # seconds since
 	var heard := 0  # bodies that turned
 	var told := false
+	var wear := 1.0  # how fast the loud seconds go: faster while they beat it
+	var before := 0.0
+
+	## The seconds of quiet it will still buy.
+	func left() -> int:
+		return ceili(loud / maxf(wear, 1.0))
 
 
 var list: Array[Heard] = []
-var cars: Array[int] = []  # places in Block.CARS: those with a battery
+var cars: Array[int] = []  # places in Block.CARS: those that can howl
+var wired: Array[int] = []  # of these the ones without a battery: a nail doesn't set them off, only a shove
 var fresh := false  # there is a new place to go to
 var drowned := 1.0  # under thunder noise carries only this part of its reach
 var _made := 0
@@ -49,22 +58,22 @@ static func car_away(car: int, from: Vector2) -> float:
 
 
 ## Two of them have a barrel close by: a trap for whoever sees it.
-func charge(fate: RandomNumberGenerator, more := 0) -> void:
+func charge(fate: RandomNumberGenerator, more := 0, shared := false) -> void:
 	cars = []
 	var traps: Array[int] = []
 	var others: Array[int] = []
 	for car in Block.CARS.size():
 		var by_barrel := Block.BARRELS.any(func(b: Vector2) -> bool: return car_away(car, b) < 2.6)
 		(traps if by_barrel else others).append(car)
-	for i in BATTERIES + more:
+	for i in (BATTERIES_SHARED if shared else BATTERIES) + more:
 		var from := traps if i < 2 else others
 		cars.append(from.pop_at(fate.randi() % from.size()))
 
 
-## The car with a battery there, or -1.
-func car_at(at: Vector2, near: float) -> int:
+## The car there that can howl, or -1. From afar only one with a battery.
+func car_at(at: Vector2, near: float, afar := false) -> int:
 	for car in cars:
-		if car_away(car, at) < near:
+		if car_away(car, at) < near and not (afar and car in wired):
 			return car
 	return -1
 
@@ -84,6 +93,8 @@ func make(kind: int, at: Vector2, who := -1) -> Heard:
 	n.at = at
 	n.reach = REACH[kind] * (drowned if kind != SHOT else 1.0)
 	n.loud = LASTS[kind]
+	n.before = n.loud
+	n.wear = 1.0
 	n.ring = -1.0
 	n.next = 0.0
 	n.quiet = 0.0
@@ -93,10 +104,27 @@ func make(kind: int, at: Vector2, who := -1) -> Heard:
 	return n
 
 
-func howl(car: int, world: World) -> void:
+func howl(car: int, world: World, who := -1) -> void:
+	var n := make(ALARM, car_middle(car), who)
+	if car in wired:
+		n.loud = WIRED_LASTS
+		n.before = WIRED_LASTS
 	cars.erase(car)
-	make(ALARM, car_middle(car))
-	world.events.append({"what": "alarm", "at": car_middle(car)})
+	wired.erase(car)
+	world.events.append({"what": "alarm", "who": who, "at": car_middle(car)})
+
+
+func howling(car: int) -> bool:
+	return list.any(func(n: Heard) -> bool: return n.kind == ALARM and n.loud > 0.0 and n.at == car_middle(car))
+
+
+## The alarm that will hold them longest, or null.
+func calling() -> Heard:
+	var best: Heard = null
+	for n in list:
+		if n.kind == ALARM and n.loud > 0.0 and (not best or n.loud > best.loud):
+			best = n
+	return best
 
 
 func step(world: World) -> void:
@@ -118,6 +146,8 @@ func step(world: World) -> void:
 				world.events.append({"what": "heard", "at": n.at, "kind": n.kind, "count": n.heard})
 		if n.loud > 0.0:
 			n.loud -= World.STEP
+			n.wear = lerpf(n.wear, (n.before - n.loud) / World.STEP, 0.05)
+			n.before = n.loud
 			if n.loud <= 0.0:
 				world.horde.forget(n)
 				if n.kind == ALARM and not world.mirror:

@@ -10,6 +10,7 @@ const NAILS := 8
 const HEALTH := 100.0
 
 enum {SHOTGUN, NAILER}
+enum {PETROL, NOISE}  # with friends: who fetches, and who calls them away
 
 var id := 0
 var pos := Vector2(30, 27)
@@ -40,6 +41,7 @@ var using := 0.0  # seconds E has been held on something
 var task := ""  # what on
 var ready := false  # wants the night to begin
 var out := false  # was in the bus when it left
+var job := PETROL  # what they did last: the first is given, then whatever they do makes it theirs
 var crowding := 0  # bodies touching: slows you down
 var kills := 0
 var last := Order.new()  # the previous order, to notice a fresh press

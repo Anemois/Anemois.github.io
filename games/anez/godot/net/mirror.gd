@@ -204,7 +204,7 @@ func _correct(s: Wire.Snap) -> void:
 
 
 func _know(p: Fighter, one: Dictionary) -> void:
-	for what: String in ["alive", "down", "downs", "bleed", "saving", "using", "ready", "out", "kills", "carrying", "gun"]:
+	for what: String in ["alive", "down", "downs", "bleed", "saving", "using", "ready", "out", "kills", "carrying", "gun", "job"]:
 		p.set(what, one[what])
 	p.health = one.health
 
@@ -343,6 +343,8 @@ func _reach(s: Wire.Snap) -> void:
 			h.remove(i)
 	world.time = s.time
 	world.fuel = s.fuel
+	world.quiet = s.quiet
+	world.caller = s.caller if s.caller < 4 else -1
 	if not s.scene.is_empty():
 		var day := world.phase == World.DAY
 		var night := world.night

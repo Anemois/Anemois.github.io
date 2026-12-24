@@ -5,6 +5,8 @@ extends Control
 
 const WIDE := 620.0
 const HALF := 42.0  # of a pointer at the edge, with its arrow
+const CAR := -1  # instead of what a can is worth
+const DEAD_CAR := -2
 const DEEP_BLUE := Color(0.13, 0.17, 0.42)
 
 var world: World
@@ -62,8 +64,14 @@ func _bar() -> void:
 	var mine := world.player(me)
 	if mine and mine.carrying:
 		# what the can in my arms would add
-		var more := minf(to + mine.carrying * per, bar.end.x)
+		var more := minf(minf(to + mine.carrying * per, from + world.tank() * per), bar.end.x)
 		draw_rect(Rect2(to, bar.position.y, more - to, bar.size.y), Color(Hud.AMBER, 0.30 + 0.25 * sin(_age * 7.0)))
+	var full := from + world.tank() * per
+	if full < bar.end.x - 1.0:
+		# with friends the tank ends here
+		draw_rect(Rect2(full - 2, bar.position.y - 4, 4, bar.size.y + 8), Hud.PAPER)
+		if not night:
+			hud.write("TANK", Vector2(full + 8, bar.end.y - 7), 17, Color(Hud.PAPER, 0.8), 0.0, true, self)
 	if night:
 		draw_rect(Rect2(bar.position.x, bar.position.y, from - bar.position.x, bar.size.y), Color(0.02, 0.02, 0.04, 0.92))
 		draw_rect(Rect2(from - 2, bar.position.y - 5, 4, bar.size.y + 10), Hud.PAPER)
@@ -87,9 +95,11 @@ func _marks() -> void:
 	var room := Rect2(Vector2(44, 132), size - Vector2(88, 226))
 	if mine.carrying:
 		_point(Block.GENERATOR, 2.0, room, 0, true)
-	var enough := world.fuel >= World.NIGHT_TIME - (world.time if world.phase == World.NIGHT else 0.0)
+	var enough := world.fuel >= (World.NIGHT_TIME - world.time if world.phase == World.NIGHT else world.tank() - 1.0) or not Jobs.mine(world, me, Fighter.PETROL)
 	for c in world.cans:
 		_point(Vector2(c.x, c.y), 1.7, room, int(c.z), not mine.carrying and not enough)
+	for m in Jobs.marks(world, me):
+		_point(m[0], 2.2, room, CAR if m[1] else DEAD_CAR, m[2])
 
 
 func _point(at: Vector2, high: float, room: Rect2, worth: int, wanted: bool) -> void:
@@ -97,27 +107,47 @@ func _point(at: Vector2, high: float, room: Rect2, worth: int, wanted: bool) -> 
 	var strong := 1.0 if wanted else 0.45
 	var beat := absf(sin(_age * 4.0)) * 6.0 if wanted else 0.0
 	if room.has_point(spot):
-		spot = spot_for(spot, false, worth > 0)
+		spot = spot_for(spot, false, worth > 0 or worth == DEAD_CAR)
 		var tip := spot - Vector2(0, beat)
 		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-13, -16), tip + Vector2(13, -16)]), Color(Hud.AMBER, strong))
-		if worth:
+		if worth > 0:
 			_can(tip + Vector2(-20, -32), strong)
 			hud.write("+%d" % worth, tip + Vector2(-8, -23), 24, Color(Hud.PAPER, strong), 0.0, true, self)
+		elif worth == DEAD_CAR:
+			_bolt(tip + Vector2(0, -34), strong)
 		return
 	if not wanted:
 		return
 	var middle := room.get_center()
 	var way := (spot - middle).normalized()
 	var reach := minf(room.size.x * 0.5 / maxf(absf(way.x), 0.001), room.size.y * 0.5 / maxf(absf(way.y), 0.001))
-	var edge := spot_for(middle + way * reach, true, worth > 0)
+	var edge := spot_for(middle + way * reach, true, true)
 	draw_circle(edge, 25.0, Hud.INK)
 	var side := way.orthogonal() * 13.0
 	var tip := edge + way * (40.0 + beat * 0.6)
 	draw_colored_polygon(PackedVector2Array([tip, tip - way * 14.0 + side, tip - way * 14.0 - side]), Hud.AMBER)
-	if worth:
+	if worth > 0:
 		_can(edge, 1.0, 1.2 if world.big(worth) else 0.9)
+	elif worth == DEAD_CAR:
+		_bolt(edge, 1.0)
+	elif worth == CAR:
+		_horn(edge)
 	else:
 		hud.write("GEN", edge + Vector2(0, 7), 19, Hud.AMBER, 0.5, true, self)
+
+
+## A car without a battery wants wiring.
+func _bolt(at: Vector2, strong: float) -> void:
+	for half: float in [-1.0, 1.0]:
+		draw_colored_polygon(PackedVector2Array([at + Vector2(5, -17) * half, at + Vector2(-9, 3) * half, at + Vector2(1, 3) * half]), Color(Hud.STEEL, strong))
+
+
+## And one that can howl looks as it does in the street.
+func _horn(at: Vector2) -> void:
+	draw_circle(at, 5.0, Hud.RED)
+	for k in 2:
+		draw_arc(at, 10.0 + k * 5.0, -0.7, 0.7, 6, Hud.RED, 3.0)
+		draw_arc(at, 10.0 + k * 5.0, PI - 0.7, PI + 0.7, 6, Hud.RED, 3.0)
 
 
 ## The nearest place for a mark that nothing else has taken: aside when a panel or a note is there already.

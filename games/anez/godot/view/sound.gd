@@ -95,6 +95,7 @@ func take(events: Array[Dictionary], ear: Vector2, me: int) -> void:
 			"nail": play("nail", 0.75 if mine else 0.4 * near, 1.0, 0.02)
 			"swap": play("pump", 0.4, 1.25)
 			"alarm": play("crack", 0.8 * near, 1.5)
+			"wired": play("bell", 0.5 * near, 1.7)
 			"ring":
 				if e.kind == Noises.ALARM:
 					play("howl", 1.0 * near)

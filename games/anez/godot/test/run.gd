@@ -26,6 +26,7 @@ func _initialize() -> void:
 	load("res://test/noise.gd").all(expect)
 	load("res://test/kinds.gd").all(expect)
 	load("res://test/friends.gd").all(expect)
+	load("res://test/jobs.gd").all(expect)
 	days()
 	quit(1 if failed else 0)
 
@@ -385,7 +386,7 @@ func days() -> void:
 	var play: GDScript = load("res://test/days.gd")
 	var jobs: Array[Dictionary] = []
 	# the slowest first, so that no core is left with one at the end
-	for luck in 2:
+	for luck in 3:
 		jobs.append({"people": 2, "luck": 100 + luck})
 	for people: int in [2, 1]:
 		for luck in (3 if people == 1 else 0):
