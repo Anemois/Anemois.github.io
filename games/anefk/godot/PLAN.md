@@ -1,7 +1,5 @@
 # Plan
 
-Written only by the director, every three hours. Workers take the first open order and answer in `NOTES.md`.
-
 ## The game at its best
 
 A tide pool you leave open on a second screen because it is lovely to watch, and come back to because something has
@@ -9,46 +7,47 @@ always hatched. Few numbers, and every one of them is something you can see swim
 
 ## What holds it back most
 
-Coming back, which is what an AFK game is for. Leads were a big step: the tester hesitated between Glim and Frill, and
-saw a minute later which one it was. But nine hours away gave a dark panel with one number, one grey line and an "ok"
-over a pool that looked the same as before. Nothing had happened, and there was nothing to do.
+22, 22, 21: tuning no longer lifts it, so the direction changes. Coming back is lovely now, but the answer to the clutch
+is worth 4% after an hour, and in the shop the thinker loses: 321 minutes to the moon, 256 for whoever buys the cheapest.
+Then nothing new comes from minute 33 to 68, nor from 106 to 156. What you choose has to change what you *see and do*.
+
+**What goes:** rewards of a few per cent that nobody can see ("+0.8% light, all this tide"), and tuning by price tables.
 
 ## Orders, most important first
 
-All four are open. New list since 12-24 01:00. Your leads are accepted; what was missing is order 3.
+New list since 12-24 19:00. Your old four are closed; the second tide was pushed while we tested and is judged next time.
 
-1. **Coming back is a small event in the water** (open since the first plan). What your leader did while you were gone
-   lies in the pool itself, and asks you one small thing. Done when:
-   - from the same save, 10 minutes, 1 hour and 8 hours away give three pictures that a stranger puts in the right
-     order, and an hour under the Glims looks different from an hour under the Frills (today: none);
-   - no panel lies over the water; what you earned is told in one line, and "The water was calm" is gone;
-   - there is one choice with two answers, and which is better depends on who leads or how long you were away. Lazy
-     line: always taking the same answer is right at most 6 times in 10 returns from whole games;
-   - being away longer never pays less, and ignoring the choice costs nothing.
-2. **Minutes 3 to 20 never sag.** The tester was bored from 3:40: hold, buy, repeat. On three fresh seeds new things
-   came at 2.4, 8.5, 12 and 19 minutes, with only repeats of the same golden drop between. Done when: on five fresh
-   seeds a player who catches now and then meets a new wish, sight or kind of catch every three minutes until the Kelp
-   (molts, repeats and "one more" don't count), which still opens after 15 to 20. Comes along, all lost the tester time:
-   the golden lantern gives nothing below 8 motes and never says so, an empty catch gives no answer, the tip hides water.
-3. **The molt is not a shortcut, and nobody gets lost.** Someone without any plan who only saves for the next molt
-   reaches the first moon in 201 and 218 minutes, faster than both of your plans (246 to 260), while most careless
-   buyers now need 6 to 8 hours. Done when: on four fresh seeds, with a hand that only plays golden light, every buyer
-   in `test/run.gd` takes 3 to 6 hours, and the molt saver is no faster than the plans. Molts stay a big moment
-   (Anemois's wish): change when one is wise, not how good it feels.
-4. **A second tide with another shopping list.** It starts and catches differently, then you buy the same things in the
-   same order. Done when: half an hour into tide 2, players who planted only the lantern, the brood or the current each
-   have another leader or another biggest species and a pool that looks it, and no arm takes 1.5 times the best one.
+1. **What you grow decides what comes by.** The five gestures of the Pool carry its first quarter of an hour. Let them
+   carry the Kelp and the Dark too, no new gestures needed: who leads, and how you answered the clutch, decides which one
+   comes and how it looks. This replaces the +0.8%. Done when:
+   - *By hand:* two saves of the same seed that chose otherwise do different things with the mouse within ten minutes in
+     the Kelp, and a stranger tells their pools apart from one picture each;
+   - before you buy or answer, the screen shows whom it brings nearer, also after only ten minutes away;
+   - from the Kelp to the Dark never more than ten minutes without something new to do (now 35 and 42).
+   First, broken: banners print over each other after a return (hatch, buy, molt), even into the Kelp's title; and the
+   depth line says "something stirs at 3.4 m, your light reaches 5.1 m".
+2. **A tile tells the whole truth, so that reading pays.** The best income buyer loses because a tile shows only its light
+   a second, and neither the molt it leads to nor the lead it moves. One tile even says -2.6 without a reason. Done when:
+   - *By hand:* a newcomer in minute 3 can say of two tiles which is better now, and why, from the tiles alone;
+   - lazy line: always the cheapest and any tile at random are 20% or more behind somebody who follows the tiles, on four
+     fresh seeds, and everybody still takes 3 to 6 hours. Comes along: x10 and max are found once clicks run short.
+3. **You leave with a promise.** Nothing says what will be here tomorrow, and the moon first shows in the Dark. Done when:
+   - *By hand:* somebody ten minutes in can name the big goal, and somebody closing the tab can say what will have
+     happened by the evening and by the morning; the return then shows exactly that. No new panel.
+4. **From the Dark to the moon there is a way to go.** The tester's list was empty for 50 minutes there. Done when: *by
+   hand*, from `demo=dark` on, there is always one thing within ten minutes that you want to see and can hurry with the
+   mouse, the moon grows visibly with each, and what you did in the Pool and the Kelp still counts.
 
 ## How to work
 
-- One order a run, finished. Write its check first and see it fail on today's build, or it proves nothing.
-- Each order has a lazy way to play it. Play that way yourself: if it wins, the order is not finished.
-- Measure on seeds you did not tune with, and with a weak hand too: yours catches far more than the tester's did.
-- In "For the director", give every "Done when" line its number before and after, and say what you could not check.
+- One order a run, finished: what goes is gone too. New: before you commit, a second agent that has not seen the code plays
+  the *By hand* lines in the web build for six minutes; quote it in `NOTES.md`. Short of time? Drop a bot table, not this.
+- Bots answer only the lazy line, on seeds you did not tune with. Their other numbers stay out of the notes.
+- Pictures decide in this game: put two next to each other (before and after, one choice and the other) and look.
 
 ## Not now
 
-New species, places, wonders or buds, achievements, settings screens, extra currencies.
+New species, places, wonders or buds, achievements, settings screens, extra currencies, another round of price tuning.
 
 ## Reviews
 
@@ -56,5 +55,6 @@ From 1 (bad) to 5 (as good as a game people pay for). No new content while the c
 
 | when | core loop | first minutes | reasons to return | own identity | looks and sound | solid | verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 12-24 18:35 | 3 | 4 | 3 | 4 | 4 | 3 | 21 of 30, stricter tester, before the new second tide. The return is an event at last. The shop punishes thought, and the hours after the first are empty |
 | 12-24 00:50 | 4 | 4 | 2 | 4 | 4 | 4 | 22 of 30. The shop asks a real question now. Coming back was played for the first time after a long absence, and is empty: that is the new direction |
 | 12-23 09:45 | 3 | 4 | 3 | 4 | 4 | 4 | 22 of 30, before golden light was reworked. The best looking of the four, with a shop that needs no thought |
