@@ -55,7 +55,7 @@ func words() -> Dictionary:
 			return {"text": "Ends the %s' lead: %s%s a second" % [names(now), "" if ahead.rate < 0.0 else "+", signed(ahead.rate)], "color": WARN}
 		return {"text": "The %s would lead: %s" % [names(ahead.leader), Lead.SAYS[ahead.leader]], "color": Looks.HUES[ahead.leader].lerp(Color.WHITE, 0.3)}
 	if ahead and ahead.rate < 0.0:
-		return {"text": "Weakens the %s' lead: %s a second" % [names(now), signed(ahead.rate)], "color": WARN}
+		return {"text": "Weakens %s lead: %s a second" % ["the " + names(now) + "'" if now >= 0 else "the", signed(ahead.rate)], "color": WARN}
 	if now >= 0:
 		return {"text": "%s lead: %s" % [names(now), Lead.SAYS[now]], "color": Looks.HUES[now].lerp(Color.WHITE, 0.35)}
 	return {"text": "Nobody leads: two thirds of the light would do it", "color": Style.DIM}

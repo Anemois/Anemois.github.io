@@ -38,6 +38,12 @@ var phase := 0.0
 var skill := 0.8
 ## seconds this one is still busy with golden light
 var busy := 0.0
+## the share of what stirs in the Pool that this one lets go by, its whims, and the seconds one of them still lasts
+var ignores := 0.0
+var whims := RandomNumberGenerator.new()
+var stir_left := 0.0
+## how often each kind was met, and what answering them brought
+var by_stirs := 0.0
 ## what came in while one, two and three places were open: by hand and by itself
 var hand_at: Array[float] = [0.0, 0.0, 0.0]
 var alone_at: Array[float] = [0.0, 0.0, 0.0]
@@ -73,6 +79,7 @@ func _init(stays: bool, use := Hands.ALWAYS) -> void:
 	if use == Hands.NOW_AND_THEN:
 		skill = 0.66
 	rng.seed = 7
+	whims.seed = 5
 
 
 ## At the pool for the first 15 minutes, then 7 of every 15 until 1.5 h, then 6 of every 40.
@@ -99,6 +106,8 @@ func step() -> void:
 		gone = 0.0
 		pool.pass_time(pace, rng)
 		play_hand(before)
+		if stage() == 0:
+			meet()
 		shop()
 	else:
 		pool.flow(pace, rng)
@@ -129,7 +138,7 @@ func answer(how: Answers) -> void:
 ## Another one of the same mind in a copy of the pool, with the same luck.
 func twin() -> RefCounted:
 	var other: RefCounted = get_script().new(always, hands)
-	copy(self, other, ["pool", "rng", "milestones", "shares", "tides"])
+	copy(self, other, ["pool", "rng", "whims", "milestones", "shares", "tides"])
 	copy(pool, other.pool, [])
 	other.rng.state = rng.state
 	return other
@@ -252,12 +261,57 @@ func play_gold(chain: int) -> void:
 	if busy > 0.0 or pool.drops <= 0:
 		return
 	busy = 15.0
+	if pool.moondrops == 0:
+		reach_milestone("golden light")
 	gain(pool.take_drop())
 	gain(pool.take_gold(skill))
 	gain(pool.end_gold(0.0))
 	# most of what drifts in the place, the more the further the lantern reaches, and what it lures
 	var near := mini(8 + chain - 5, 24 if pool.has("undertow") or pool.wonders[2] else 18)
 	take(near + roundi(Balance.GOLDEN_MOTES * skill), pool.spend_golden())
+
+
+## What stirs in the Pool. Afterwards this one lives further down, where nothing of it is seen.
+func meet() -> void:
+	if hands != Hands.NEVER and pool.fed[0] >= 1.0 and pool.woke[Stirs.ANEMONES] and pool.stir != Stirs.ANEMONES:
+		# looks after the anemones between other things
+		pool.fed[0] = 0.0
+		if whims.randf() >= ignores:
+			respond(Stirs.ANEMONES)
+	if pool.stir >= 0:
+		stir_left -= pace
+		if stir_left <= 0.0:
+			Stirs.end(pool, whims)
+		return
+	var which := Stirs.due(pool)
+	if which < 0 or busy > 0.0:
+		return
+	if pool.woke[which] == 0:
+		reach_milestone(Stirs.ALL[which].name)
+	Stirs.begin(pool, which)
+	stir_left = Stirs.ALL[which].long
+	if hands != Hands.NEVER and whims.randf() >= ignores:
+		respond(which)
+		if which >= Stirs.STAR:
+			# done sooner than it would have gone by itself
+			stir_left = 25.0
+
+
+## The seconds in which this hand can't catch as usual.
+const TAKES: Array[float] = [4.0, 22.0, 9.0, 11.0, 20.0]
+
+
+## test/stirs.gd plays them in real motes: this is what a hand gets there.
+func respond(which: int) -> void:
+	var sum := by_hand
+	waiting -= TAKES[which] / Balance.MOTE_EVERY
+	var motes: int = Stirs.MOTES[which]
+	if which == Stirs.RAIN:
+		for n in roundi(Stirs.RINGS * skill * 0.6):
+			take(3)
+	else:
+		take(maxi(1, roundi(motes * skill)))
+	by_stirs += by_hand - sum
 
 
 func stage() -> int:

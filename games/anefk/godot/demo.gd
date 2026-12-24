@@ -4,7 +4,9 @@ class_name Demo
 ## and away: 9.4 hours later, or as long as you like, under whom you like: demo=away&gone=60&lead=1 is an hour later
 ## under the Frills, seen from their place (gone: minutes; lead: 0 to 5 as in Balance.SPECIES, -1: nobody leads, in the
 ## place asked for with &place=0 to 2). The tide: moon (full, ready to go out), low (low tide, pearls to plant), second (a second tide some
-## minutes in), reef (everything planted, late). Golden light, three waiting: gold1 (Pool), gold2 (Kelp), gold3 (Dark).
+## minutes in), reef (everything planted, late). What wakes in the Pool, some seconds before it does: wake1 (anemones),
+## wake2 (rain), wake3 (a falling star), wake4 (the moon), wake5 (a stray Jelly). Golden light, three waiting: gold1 (Pool), gold2 (Kelp), gold3 (Dark);
+## golden: the lantern is golden already, three times over.
 
 
 ## The number after a name in the address, or what it is without one.
@@ -63,7 +65,7 @@ static func pool(which: String) -> Pool:
 			fill(made, Balance.SPECIES[4].need * 1.01, 5.0e8, [146, 73, 44, 31, 0, 0], [6, 3, 2, 2, 0, 0], [3, 2, 3], [2, 2, 0])
 			made.visited = [1, 1, 0]
 			made.place = 1
-		"gold1":
+		"gold1", "golden":
 			fill(made, 4.0e4, 900.0, [38, 18, 0, 0, 0, 0], [2, 1, 0, 0, 0, 0], [1, 0, 0], [0, 0, 0])
 		"gold2":
 			fill(made, 1.6e8, 4.0e6, [122, 66, 27, 12, 0, 0], [5, 3, 2, 1, 0, 0], [2, 2, 2], [2, 1, 0])
@@ -73,6 +75,21 @@ static func pool(which: String) -> Pool:
 			fill(made, 3.0e10, 9.0e8, [165, 91, 66, 40, 16, 1], [6, 4, 3, 2, 1, 0], [3, 3, 3], [2, 2, 1])
 			made.visited = [1, 1, 1]
 			made.place = 2
+		"wake1", "wake2", "wake3", "wake4", "wake5":
+			var which_one := int(which.right(1)) - 1
+			var levels: Array = [[24, 5], [36, 14], [56, 30], [66, 40], [78, 48]][which_one]
+			var molts: Array = [[1, 0], [2, 1], [3, 2], [3, 2], [4, 2]][which_one]
+			fill(made, 0.0, 0.0, [levels[0], levels[1], 0, 0, 0, 0], [molts[0], molts[1], 0, 0, 0, 0], [1, int(which_one > 1), int(which_one > 1)], [0, 0, 0])
+			for i in which_one:
+				made.woke[i] = 1
+				made.tended[i] = 1
+			if which_one:
+				made.fed = [1.0, 0.7, 0.4]
+			made.tide = Stirs.light_at(Stirs.ALL[which_one].depth) - made.rate() * 7.0
+			made.ever = made.tide
+			made.light = made.rate() * 20.0
+			made.drop_in = 150.0
+			made.stir_in = 200.0
 		"moon", "low":
 			fill(made, Balance.TIDE_NEED * 1.3, 2.1e10, [181, 107, 78, 47, 29, 5], [7, 4, 3, 2, 2, 0], [3, 4, 3], [2, 2, 2])
 			made.visited = [1, 1, 1]
@@ -112,8 +129,17 @@ static func pool(which: String) -> Pool:
 		_:
 			led(made, clampi(int(number("lead", 1.0)), -1, 5), int(number("place", 0.0)))
 			made.drops = 1
+	if made.is_open(1) or made.tides:
+		# the Pool has long been awake
+		Stirs.remember(made)
+		made.tended.fill(1)
+		made.stir_in = 40.0
 	made.catches = 40
-	if which.begins_with("gold"):
+	if which == "golden":
+		made.charges = 3
+		made.golds = [1, 1, 1]
+		made.moondrops = 3
+	elif which.begins_with("gold"):
 		made.drops = 3
 	else:
 		# knows golden light and what it leaves

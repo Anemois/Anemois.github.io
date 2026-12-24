@@ -17,6 +17,8 @@ var pop_sound: AudioStreamWAV
 var bell_sound: AudioStreamWAV
 var swell_sound: AudioStreamWAV
 var sink_sound: AudioStreamWAV
+var puff_sound: AudioStreamWAV
+var dull_sound: AudioStreamWAV
 var awake := false
 ## deeper places sound lower and wider: everything a few semitones down, with echoes after it
 var where := 0
@@ -38,6 +40,12 @@ func _init() -> void:
 	swell_sound = tone(2.0, func(t: float) -> float:
 		var loud := sin(PI * minf(t / 2.0, 1.0))
 		return (sin(TAU * 110.0 * t) + 0.7 * sin(TAU * 164.8 * t) + 0.5 * sin(TAU * 220.5 * t) + 0.35 * sin(TAU * 329.6 * t) * t * 0.5) * loud * loud * 0.24)
+	puff_sound = tone(0.9, func(t: float) -> float:
+		# a wet mouth that opens: a quick rise, and breath
+		return (sin(TAU * (90.0 * t + 420.0 * t * t)) * exp(-t * 5.0) + 0.35 * sin(TAU * 311.0 * t + 6.0 * sin(TAU * 37.0 * t)) * exp(-t * 7.0) * minf(t * 14.0, 1.0)) * 0.5)
+	dull_sound = tone(0.34, func(t: float) -> float:
+		# a drop that falls into nothing: low, soft, no ring
+		return sin(TAU * (150.0 * t - 120.0 * t * t)) * exp(-t * 15.0) * minf(t * 90.0, 1.0) * 0.55)
 	sink_sound = tone(2.6, func(t: float) -> float:
 		# a long fall, and bubbles that rise past
 		var loud := sin(PI * minf(t / 2.6, 1.0))
@@ -225,6 +233,60 @@ func chirp(n: int, t: float) -> void:
 	var up: float = Hand.PENTATONIC[(n * 3) % 5] + 12.0 * float(n % 2)
 	play(plip_sound, up - 3.0 + 7.0 * t, -10.0)
 	start(pop_sound, up + 12.0, -17.0)
+
+
+## Something wakes in the Pool: a voice for each. Coming back it is only half as loud.
+func stir(which: int, first: bool) -> void:
+	var soft := 0.0 if first else -7.0
+	match which:
+		Stirs.ANEMONES:
+			start(swell_sound, 4.0, soft - 4.0)
+			for i in 3:
+				echoes.append([0.25 + 0.22 * i, puff_sound, 3.0 * i - 4.0, soft - 9.0])
+		Stirs.RAIN:
+			start(swell_sound, -3.0, soft - 6.0)
+			for i in 9:
+				echoes.append([0.1 + 0.12 * i, plip_sound, [7.0, 12.0, 4.0, 9.0, 2.0][i % 5], soft - 14.0])
+		Stirs.STAR:
+			# down the sky
+			for i in 10:
+				echoes.append([0.115 * i, bell_sound, 24.0 - 2.4 * i, soft - 13.0 + 0.5 * i])
+		Stirs.MOON:
+			start(swell_sound, 7.0, soft - 4.0)
+			for i in 4:
+				echoes.append([0.3 * i, bell_sound, [-5.0, 2.0, 7.0, 14.0][i], soft - 8.0])
+		Stirs.JELLY:
+			# from very far down
+			start(sink_sound, -12.0, soft - 1.0)
+			echoes.append([0.7, swell_sound, -9.0, soft - 2.0])
+			echoes.append([1.9, bell_sound, -17.0, soft - 8.0])
+
+
+func puff() -> void:
+	start(puff_sound, 0.0, -4.0)
+	for i in 6:
+		echoes.append([0.10 + 0.05 * i, pop_sound, Hand.PENTATONIC[i % 5] + 5.0, -14.0])
+
+
+## A heavy drop of rain that wakes something, each on another note.
+func drip(n: int) -> void:
+	start(plip_sound, [3.0, 10.0, 0.0, 7.0, 12.0][n % 5], -7.0)
+	start(pop_sound, [7.0, 14.0, 4.0, 11.0, 16.0][n % 5], -15.0)
+
+
+func patter() -> void:
+	start(plip_sound, randf_range(9.0, 19.0), -25.0)
+
+
+## The nth mote on the lantern's tail.
+func wind(n: int) -> void:
+	@warning_ignore("integer_division")
+	start(pop_sound, Hand.PENTATONIC[(n - 1) % 5] + 12.0 * ((n - 1) / 5) - 2.0, -10.0)
+
+
+## An empty catch.
+func dull() -> void:
+	start(dull_sound, randf_range(-1.0, 1.0), -8.0)
 
 
 func bell() -> void:

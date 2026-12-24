@@ -6,18 +6,25 @@ const Buyers := preload("res://test/buyers.gd")
 const Leads := preload("res://test/leads.gd")
 const Catches := preload("res://test/catches.gd")
 const Away := preload("res://test/away.gd")
+const News := preload("res://test/news.gd")
+const Waking := preload("res://test/stirs.gd")
 
 var failures := 0
 
 
 func _init() -> void:
-	# "-- buyers" only compares the buyers, "-- catches" only plays the catches, "-- away" only comes back
+	# "-- buyers" only compares the buyers, "-- catches" only plays the catches, "-- away" only comes back, "-- news" only
+	# asks what is new in the first twenty minutes, "-- stirs" only plays what wakes in the Pool
 	var asked := OS.get_cmdline_user_args()
-	if asked.has("buyers") or asked.has("catches") or asked.has("away"):
+	if asked.has("buyers") or asked.has("catches") or asked.has("away") or asked.has("news") or asked.has("stirs"):
 		if asked.has("buyers"):
 			buying()
 		elif asked.has("away"):
 			Away.run(expect)
+		elif asked.has("news"):
+			News.run(expect)
+		elif asked.has("stirs"):
+			Waking.run(expect)
 		else:
 			catching()
 		quit(1 if failures else 0)
@@ -38,6 +45,8 @@ func _init() -> void:
 	formats()
 	clicking()
 	pacing()
+	News.run(expect)
+	Waking.run(expect)
 	catching()
 	buying()
 	tides()

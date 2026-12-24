@@ -5,12 +5,15 @@ extends Node2D
 ## become: big amber ones, spawn, stars, giants, or motes on strings.
 
 const COLOR := Color(0.83, 0.95, 0.50)
+const WOKEN_HUE := Color(0.80, 0.93, 1.0)
 const CATCH := 50.0
 ## what a mote can be, all of them at once too
 const AMBER := 1
 const STAR := 2
 const GIANT := 4
 const SPAWN := 8
+## light that something in the Pool woke (rules/stirs.gd): a plain mote in any water, and nobody else eats it
+const WOKEN := 16
 ## the space between two motes on a string, and the most strings and giants there are
 const LINK := 25.0
 const STRINGS := 7
@@ -34,6 +37,19 @@ var kinds := PackedInt32Array()
 var threads := PackedInt32Array()
 var ranks := PackedInt32Array()
 var held: Array[bool] = []
+## what a woken mote is tied to, and where that wants it: free, a line that lies in the water, whoever tows it, the
+## lantern. stays: the seconds until it sinks
+enum {FREE, LINE, TOWED, TAIL}
+var ties := PackedInt32Array()
+var homes := PackedVector2Array()
+var stays := PackedFloat32Array()
+## how many there are of them, what one counts for here, and whether the lantern is close to what tows them
+var woken := 0
+var plain := 1.0
+var beside := false
+## the nearest motes glint after an empty catch: where that was, and what is left of it, 1 to 0
+var missed := Vector2.ZERO
+var glint := 0.0
 var strings := {}
 var next_string := 1
 var next := 0.0
@@ -94,6 +110,9 @@ func add(at: Vector2) -> void:
 	threads.append(0)
 	ranks.append(0)
 	held.append(false)
+	ties.append(FREE)
+	homes.append(at)
+	stays.append(INF)
 
 
 ## What a new mote becomes in this water.
@@ -116,12 +135,14 @@ func number(kind: int) -> int:
 
 ## How many plain motes this one counts for. again: with what a star pays the second time.
 func weight(i: int, again := true) -> float:
+	if kinds[i] & WOKEN:
+		return plain
 	return (Balance.AMBER if kinds[i] & AMBER else 1.0) * (Balance.GIANT if kinds[i] & GIANT else 1.0) * (1.0 + Balance.STAR_AGAIN if again and kinds[i] & STAR else 1.0)
 
 
 ## Another place: all of them anew, as if they had always been there.
 func scatter() -> void:
-	for list: Variant in [places, speeds, ages, seeds, kinds, threads, ranks, held]:
+	for list: Variant in [places, speeds, ages, seeds, kinds, threads, ranks, held, ties, homes, stays]:
 		list.clear()
 	strings.clear()
 	whirl_reach = 0.0
@@ -138,9 +159,37 @@ func wake(at: Vector2) -> void:
 	ages[-1] = 0.75
 
 
+## Light that something in the Pool woke. It sinks after some seconds, unless a lantern holds it.
+func rouse(at: Vector2, seconds: float, speed := Vector2.ZERO, tie := FREE, rank := 0) -> void:
+	add(at)
+	kinds[-1] = WOKEN
+	ages[-1] = 0.35
+	speeds[-1] = speed
+	stays[-1] = seconds
+	ties[-1] = tie
+	ranks[-1] = rank
+	woken += 1
+
+
+## How many of these are woken ones.
+func count_woken(some: Array[int]) -> int:
+	return some.filter(func(i: int) -> bool: return kinds[i] & WOKEN != 0).size()
+
+
+## The nearest loose one, for whoever wants to swallow it, or -1.
+func loose_near(to: Vector2, within: float) -> int:
+	var best := -1
+	for i in places.size():
+		var far := places[i].distance_to(to)
+		if far < within and not held[i] and ages[i] > 0.8 and kinds[i] & (GIANT | WOKEN | SPAWN) == 0 and threads[i] == 0:
+			best = i
+			within = far
+	return best
+
+
 func remove(i: int) -> void:
 	var last := places.size() - 1
-	for list: Variant in [places, speeds, ages, seeds, kinds, threads, ranks, held]:
+	for list: Variant in [places, speeds, ages, seeds, kinds, threads, ranks, held, ties, homes, stays]:
 		list[i] = list[last]
 		list.resize(last)
 
@@ -163,7 +212,7 @@ func nearest(to: Vector2, within: float) -> int:
 	var best_far := within * within
 	for i in places.size():
 		var far := places[i].distance_squared_to(to)
-		if far < best_far and not held[i] and ages[i] > 0.8 and not kinds[i] & GIANT:
+		if far < best_far and not held[i] and ages[i] > 0.8 and kinds[i] & (GIANT | WOKEN) == 0:
 			best = i
 			best_far = far
 	return best
@@ -188,7 +237,7 @@ func with_strings(some: Array[int]) -> Array[int]:
 func catch_at(at: Vector2, far: float) -> Dictionary:
 	var found: Array[int] = []
 	for i in places.size():
-		if places[i].distance_to(at) < far and ages[i] > 0.0:
+		if ages[i] > 0.0 and (places[i].distance_to(at) < far and ties[i] != LINE or ties[i] == TAIL or ties[i] == TOWED and beside):
 			found.append(i)
 	found.sort_custom(func(a: int, b: int) -> bool: return places[a].distance_squared_to(at) < places[b].distance_squared_to(at))
 	found = with_strings(found)
@@ -222,6 +271,8 @@ func turn_one() -> void:
 	for i in places.size():
 		if threads[i]:
 			strung += 1
+		elif kinds[i] & WOKEN:
+			continue
 		elif not held[i] and not kinds[i] & GIANT and (not kinds[i] & SPAWN or verbs[Lead.SOW] == 0.0):
 			loose.append(i)
 	if strings.size() > ceili(STRINGS * verbs[Lead.STRING]):
@@ -239,12 +290,12 @@ func turn_one() -> void:
 		nibble(i)
 		kinds[i] |= GIANT
 		ages[i] = -0.6
-	elif number(SPAWN) + 5 <= eggs() and places.size() + 5 <= most():
+	elif number(SPAWN) + 5 <= eggs() and places.size() - woken + 5 <= most():
 		sow()
 	elif loose and number(SPAWN) + 5 <= eggs():
 		# plain ones make room for the next trail
 		remove(loose[rng.randi() % loose.size()])
-	elif places.size() > most() + 2 and loose:
+	elif places.size() - woken > most() + 2 and loose:
 		remove(loose[rng.randi() % loose.size()])
 	elif loose:
 		# an old one becomes what a new one would be
@@ -294,6 +345,20 @@ func sow() -> void:
 		ages[-1] = -0.1 * n
 
 
+## Woken light goes again when its time is over.
+func sink(delta: float) -> void:
+	woken = 0
+	for i in range(places.size() - 1, -1, -1):
+		if kinds[i] & WOKEN == 0:
+			continue
+		if not held[i] and ties[i] == FREE:
+			stays[i] -= delta
+		if stays[i] <= 0.0:
+			remove(i)
+		else:
+			woken += 1
+
+
 func drift_strings(delta: float) -> void:
 	var alive := {}
 	var reeled := {}
@@ -327,9 +392,9 @@ func advance(delta: float, lantern: Vector2, pull: float, haste := 1.0) -> void:
 	next -= delta
 	if next <= 0.0:
 		next += Balance.MOTE_EVERY / crowd()
-		if places.size() < most():
+		if places.size() - woken < most():
 			if number(SPAWN) + 5 <= eggs():
-				if places.size() + 5 <= most():
+				if places.size() - woken + 5 <= most():
 					sow()
 					next += Balance.MOTE_EVERY / crowd() * 5.0
 			else:
@@ -342,6 +407,8 @@ func advance(delta: float, lantern: Vector2, pull: float, haste := 1.0) -> void:
 		drift_strings(delta)
 	else:
 		reeling = {}
+	glint = maxf(0.0, glint - delta * 0.7)
+	sink(delta)
 	var middle := area.get_center()
 	for i in places.size():
 		ages[i] = minf(ages[i] + delta * 0.9, 1.0)
@@ -351,7 +418,17 @@ func advance(delta: float, lantern: Vector2, pull: float, haste := 1.0) -> void:
 		var far := to.length()
 		var giant := kinds[i] & GIANT != 0
 		held[i] = pull > 0.0 and far < CATCH
-		if pull > 0.0 and (far < pull or reeling.has(threads[i])):
+		if ties[i] == TAIL:
+			if pull > 0.0:
+				# a tail that follows wherever the lantern goes, and winds around it when it rests
+				var goal := lantern + Vector2.from_angle(time * 1.9 - ranks[i] * 0.62) * (28.0 + 5.0 * ranks[i])
+				speed = speed.lerp((goal - at) * maxf(8.0 - 0.42 * ranks[i], 2.6), 1.0 - exp(-14.0 * delta))
+				held[i] = true
+			else:
+				ties[i] = FREE
+		elif ties[i] != FREE:
+			speed = (homes[i] - at) * 6.0
+		elif pull > 0.0 and (far < pull or reeling.has(threads[i])):
 			# inwards, and around: a spiral. A giant takes its time
 			var way := to / maxf(far, 1.0)
 			var inwards := clampf((far - 20.0) * 5.0, -60.0, 260.0 * haste * (0.33 if giant else 1.0))
@@ -398,6 +475,8 @@ func turn_with(at: Vector2, wish: Vector2) -> Vector2:
 # --- drawing
 
 func hue_of(i: int) -> Color:
+	if kinds[i] & WOKEN:
+		return WOKEN_HUE
 	if kinds[i] & AMBER:
 		return Color(1.0, 0.56, 0.14)
 	if kinds[i] & GIANT:
@@ -433,6 +512,16 @@ func _draw() -> void:
 		if kind & GIANT:
 			paint_giant(i, shine, wide)
 			continue
+		if kind & WOKEN:
+			# brighter and cooler than the others, and it flickers before it goes
+			shine = maxf(ages[i], 0.0) * minf(stays[i] * 1.2, 1.0) * (0.88 + 0.12 * sin(time * 5.0 + seeds[i]))
+			wide = 34.0 if ties[i] != TAIL else 25.0
+			core = 11.0 if ties[i] != TAIL else 9.0
+		elif glint > 0.0:
+			var near := smoothstep(330.0, 60.0, at.distance_to(missed)) * sin(PI * glint)
+			wide += 26.0 * near
+			core += 7.0 * near
+			shine = maxf(shine, near)
 		var hue := hue_of(i)
 		draw_texture_rect(Textures.glow, Rect2(at.x - wide, at.y - wide, wide * 2.0, wide * 2.0), false, Color(hue, 0.6 * shine))
 		if kind & AMBER:

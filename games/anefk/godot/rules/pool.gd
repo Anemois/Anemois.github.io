@@ -59,6 +59,21 @@ var clutches: Array[Clutch] = [Clutch.new(0), Clutch.new(1), Clutch.new(2)]
 ## the young that hatched from them in this tide, for each species: each adds a little to all light
 var broods: Array[int] = [0, 0, 0, 0, 0, 0]
 
+## how the Pool wakes (rules/stirs.gd): how often each thing came up and how often a hand answered it, the one that is
+## there now or -1, and the one before it
+var woke: Array[int] = [0, 0, 0, 0, 0]
+var tended: Array[int] = [0, 0, 0, 0, 0]
+var stir := -1
+var last_stir := -1
+## seconds until a known one comes again, since the last one left, and since anything was new
+var stir_in := 0.0
+var rested := 60.0
+var quiet := 0.0
+var news := 0
+## who has ever led the Pool, and how full each anemone is, 0 to 1
+var led: Array[int] = [0, 0]
+var fed: Array[float] = [0.0, 0.0, 0.0]
+
 ## who leads, worked out anew when a level or molt has changed: a strength for each species, and for each place
 ## what its water gives
 var leads: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
@@ -510,6 +525,8 @@ func go_out() -> Dictionary:
 	tide_time = 0.0
 	for list: Array in [levels, free, molts, hand, wonders, broods]:
 		list.fill(0)
+	fed.fill(0.0)
+	stir = -1
 	place = 0
 	drops = 0
 	charges = 0
@@ -533,6 +550,8 @@ func come_in() -> void:
 	season_in = Balance.SEASON_FIRST
 	seasons = 0
 	guest_in = Balance.GUEST_FIRST
+	quiet = 0.0
+	stir_in = Stirs.AGAIN_MIN
 	free[0] = Balance.RETURNING
 	if has("openfloor"):
 		levels[2] = 1
@@ -707,6 +726,7 @@ func flow(seconds: float, rng: RandomNumberGenerator, even := false) -> Array[in
 	if low:
 		return split
 	tide_time += seconds
+	Stirs.feed(self, seconds)
 	var left := seconds
 	while left > 0.0:
 		# up to the next moment at which the income changes
@@ -750,6 +770,7 @@ func pass_time(seconds: float, rng: RandomNumberGenerator) -> Dictionary:
 	var split := flow(seconds, rng, away)
 	if not away:
 		played += seconds
+		Stirs.wait(self, seconds)
 		drop_in -= seconds
 		if drop_in <= 0.0:
 			drop_in = rng.randf_range(Balance.DROP_MIN, Balance.DROP_MAX)

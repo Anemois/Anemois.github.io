@@ -3,12 +3,12 @@ class_name Save
 
 ## 2 added the wonders and the places, 3 the tide and its reef. Older saves simply lack them: light and
 ## creatures decide what is open and how full the moon is. 4: golden light in parts, and the golden catch.
-## 5: what was laid while nobody was there, and its young.
-const VERSION := 5
+## 5: what was laid while nobody was there, and its young. 6: the Pool wakes.
+const VERSION := 6
 const FILE := "user://anefk.json"
-const NUMBERS: Array[String] = ["light", "tide", "ever", "drop_in", "played", "tide_time", "shine", "buoy", "bud_in", "season_in", "guest_in", "gold", "gold_rest"]
+const NUMBERS: Array[String] = ["light", "tide", "ever", "drop_in", "played", "tide_time", "shine", "buoy", "bud_in", "season_in", "guest_in", "gold", "gold_rest", "stir_in", "quiet"]
 const COUNTS: Array[String] = ["drops", "catches", "best_chain", "moondrops", "place", "tides", "pearls", "splits", "seasons", "charges", "goldens"]
-const LISTS: Array[String] = ["levels", "free", "molts", "hand", "wonders", "visited", "shells", "golds", "broods"]
+const LISTS: Array[String] = ["levels", "free", "molts", "hand", "wonders", "visited", "shells", "golds", "broods", "woke", "tended", "led"]
 
 
 static func encode(pool: Pool, now: float, muted: bool) -> String:
@@ -17,6 +17,7 @@ static func encode(pool: Pool, now: float, muted: bool) -> String:
 	for key in NUMBERS + COUNTS + LISTS:
 		data[key] = pool.get(key)
 	data.clutches = pool.clutches.map(func(one: Clutch) -> Array: return [one.kind, one.seconds, one.light])
+	data.fed = pool.fed
 	return JSON.stringify(data, "", true, true)
 
 
@@ -51,6 +52,14 @@ static func decode(text: String) -> Dictionary:
 		pool.place = 0
 	tide(pool, data)
 	clutches(pool, data.get("clutches"))
+	if not data.has("woke"):
+		Stirs.remember(pool)
+	elif data.get("fed") is Array:
+		for n in mini(pool.fed.size(), data.fed.size()):
+			if is_number(data.fed[n]):
+				pool.fed[n] = clampf(data.fed[n], 0.0, 1.0)
+	pool.stir_in = minf(pool.stir_in, Stirs.AGAIN_MAX)
+	pool.news = Stirs.met(pool)
 	pool.drops = mini(pool.drops, Balance.AWAY_DROPS)
 	pool.drop_in = minf(pool.drop_in, Balance.DROP_MAX)
 	pool.charges = mini(pool.charges, Balance.GOLDEN_MOST)

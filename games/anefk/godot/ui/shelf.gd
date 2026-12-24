@@ -72,19 +72,16 @@ func fit(area: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	var content := {}
-	var over := Vector2.ZERO
+	var right := false
 	var kind := -1
 	for tile: Tile in tiles():
 		if tile.hover and tile.visible:
 			content = tile.tip()
-			over = tile.position + Vector2(tile.size.x * 0.5, 0.0)
+			right = tile is HandTile
 			if tile is SpeciesTile:
 				kind = tile.kind
-				if beam.visible:
-					# above the balance, which shows what the buy would do
-					over.y -= Beam.SIZE.y + 4.0
 	beam.look_at(kind, species[0].amount)
-	tip.update(content, over, size.x, delta)
+	tip.update(content, right, Rect2(position, size), get_viewport_rect().size, delta)
 
 
 func tiles() -> Array[Tile]:

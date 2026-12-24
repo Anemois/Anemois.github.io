@@ -106,6 +106,8 @@ static func money(expect: Callable) -> void:
 static func strings(expect: Callable) -> void:
 	Textures.make()
 	var motes := Motes.new()
+	# without a seed three long strings now and then took all the motes there are
+	motes.rng.seed = 8
 	motes.verbs[Lead.STRING] = 1.0
 	motes.scatter()
 	expect.call(motes.strings.size() >= 4, "Jellies string motes up")

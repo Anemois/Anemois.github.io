@@ -123,9 +123,9 @@ static func run(expect: Callable) -> void:
 	paying(expect)
 	keeping(expect)
 	looking(expect)
-	# other seeds than the ones it was tuned with (1, 2, 21 to 24): "-- away 31 32 33 34"
+	# not the ones it was tuned with (1, 2, 21 to 24), and four: with two, 14 returns under the Stars once said 86% instead of 60
 	var seeds := Array(asked).filter(func(one: String) -> bool: return one.is_valid_int()).map(func(one: String) -> int: return int(one))
-	lazy(expect, seeds if seeds else [31, 32])
+	lazy(expect, seeds if seeds else [31, 32, 33, 34])
 
 
 ## A pool in which only this species leads. -1: nobody does, in the Pool.

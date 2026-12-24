@@ -38,6 +38,8 @@ func wanted() -> String:
 		return ["Hold to draw the golden beads in, let go to catch them",
 			"Hold, and keep the goldfin inside your light",
 			"Hold, and draw through all the stars"][world.where] if pool.golds[world.where] <= 2 else ""
+	if world.where == 0 and world.stirs.words():
+		return world.stirs.words()
 	if pool.charges and pool.goldens == 0:
 		return "Your lantern is golden: hold, gather a crowd of motes, let go"
 	if pool.golds[world.where] == 0 and world.drops.all:
