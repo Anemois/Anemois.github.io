@@ -124,6 +124,7 @@ func all() -> void:
 	_saves()
 	_cold()
 	_calls()
+	_grips()
 	_leaves_lying()
 	_rift()
 	_gifts()
@@ -649,6 +650,36 @@ func _cold() -> void:
 	check(absf(guest.me().chill - seats[0].world.heroes[1].chill) < 0.05 and guest.me().chill > 0.5, "the guest does not see the ring")
 	run(8.0)
 	check(guest.me().max_hp == 4 and seats[0].world.heroes[1].max_hp == 4 and guest.hears("frost") == 1, "the cold takes %d and %d" % [5 - guest.me().max_hp, 5 - seats[0].world.heroes[1].max_hp])
+
+
+# A guest sees the eyes of a husk that only looks yet, holds its ankle from the floor, and learns from their own wounds.
+func _grips() -> void:
+	table(7, 1)
+	var host := seats[0].world
+	var guest := seats[1]
+	guest.me().pos = host.dungeon.rooms[0].center() + Vector2(120, 60)
+	run(0.4)
+	var husk := host.spawn("husk", guest.me().pos + Vector2(60, 0), 0)
+	husk.peer(host, Vector2.INF)
+	run(0.35)
+	var seen := guest.world.foe_by(husk.id)
+	check(seen != null and seen.state == "peer" and Eyes.open(guest.world, seen, guest.me()) and Eyes.lids(seen, 1.0) > 0.0, "a guest does not see the eyes open")
+	check(guest.hears("wake") == 1, "a guest hears it wake %d times" % guest.hears("wake"))
+	guest.me().safe_t = 0.0
+	guest.me().hurt(guest.world, 9, Vector2.ZERO, "husk")
+	run(0.9)
+	husk.pos = guest.me().pos + Vector2(50, 0)
+	husk.go("chase")
+	run(0.25)
+	guest.pad.aim = husk.pos
+	guest.pad.buttons = Pad.STRIKE
+	run(0.1)
+	guest.pad.buttons = 0
+	run(0.3)
+	check(husk.state == "held" and husk.hp == husk.max_hp - Fallen.WOUND, "a guest on the floor holds nobody: %s, %d" % [husk.state, husk.hp])
+	check(guest.hears("held") == 1 and seats[0].hears("held") == 1 and guest.world.foe_by(husk.id).state == "held", "not everybody sees who is held")
+	check(host.heroes[1].chill > 0.0, "a grip costs nothing")
+	check(guest.me().wounds.size() == 1 and seats[0].me().wounds.is_empty() and Lesson.choose(guest.me()) != "" and Lesson.choose(seats[0].me()) == "", "the guest's lesson is not their own")
 
 
 # Two call at once, and each is heard once by everyone.

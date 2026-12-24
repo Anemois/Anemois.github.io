@@ -1,6 +1,7 @@
 extends SceneTree
 # Not a test: how long runs last and how often they are won, by a bot that plays more like a person. A few minutes:
 # last=2 stops after the second floor, for a quicker look.
+# care=0 never gets out of the way of a blow, care=-1 falls on purpose and fights from the floor.
 # With two or more: help=1 they go back for the fallen, pass=1 they throw the flame to each other when it longs for it.
 #   ~/.cache/anemois-godot/Godot_* --headless --path games/anecrawler/godot --script res://test/pace.gd -- runs=12 players=1
 
@@ -11,6 +12,7 @@ class Person extends Bot:
 	var _rest := 0
 	var _room := -1
 	var _dice := RandomNumberGenerator.new()
+	var care := 1
 
 
 	func think(world: World) -> Pad:
@@ -27,6 +29,11 @@ class Person extends Bot:
 		_rest -= 1
 		if _rest > 0 and _target(world) == null:
 			pad.move = Vector2.ZERO
+		if care < 1:
+			if care < 0 and not hero.down and _target(world) != null and hero.pos.distance_to(_target(world).pos) < 90.0:
+				pad.buttons = 0
+				pad.move = Vector2.ZERO
+			return pad
 		for foe in world.foes:
 			var off := foe.pos.distance_to(hero.pos)
 			if foe.state not in ["windup", "aim", "slam", "lift"] or off > (420.0 if foe.state == "aim" or foe.kind in ["shade", "dusk"] else 170.0):
@@ -53,7 +60,7 @@ func _name(room: Room) -> String:
 
 
 func _init() -> void:
-	var options := {"runs": "12", "players": "1", "god": "0", "help": "0", "pass": "0", "last": "3"}
+	var options := {"runs": "12", "players": "1", "god": "0", "help": "0", "pass": "0", "last": "3", "care": "1"}
 	for arg in OS.get_cmdline_user_args():
 		options[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
 	var times: Array[float] = []
@@ -72,6 +79,7 @@ func _init() -> void:
 		for hero in world.heroes:
 			bots.append(Person.new(hero))
 			bots[-1]._dice.seed = i
+			bots[-1].care = int(options.care)
 			bots[-1].helps = options.help == "1"
 			bots[-1].passes = options["pass"] == "1"
 		var rooms := 0

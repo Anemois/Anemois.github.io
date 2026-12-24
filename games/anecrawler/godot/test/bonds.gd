@@ -286,7 +286,19 @@ func _mercy() -> void:
 	world.flame.fuel = 90.0
 	_fell(a)
 	_go(130)
+	check.call(world.over == "" and a.down, "nothing left to try for two on the floor, or mercy twice")
+	_go(60 * 4)
 	check.call(world.over == "dead", "mercy twice in a run")
+	# but a kill from the floor buys it back
+	_two(300.0)
+	world.mercy = false
+	_fell(b)
+	_fell(a)
+	world.spawn("husk", a.pos + Vector2(50, 0), 0).hp = 4
+	_go(40)
+	_go(3, _pad(a.pos + Vector2(50, 0), Pad.STRIKE))
+	_go(150)
+	check.call(world.over == "" and not a.down, "a kill from the floor buys no mercy")
 
 
 func _hunt() -> void:
@@ -339,6 +351,6 @@ func _alone() -> void:
 	var from := a.pos
 	_fell(a)
 	_go(30, _pad(a.pos, Pad.THROW, Vector2.RIGHT))
-	check.call(a.pos.distance_to(from) < 1.0 and a.call_t == 0.0 and a.rise > 0.3, "alone, a fallen hero crawls or calls")
+	check.call(a.pos.distance_to(from) < 3.0 and a.call_t == 0.0 and a.rise > 0.3, "alone, a fallen hero calls")
 	_go(50)
 	check.call(not a.down and a.max_hp == 5, "alone, the light lifts nobody")

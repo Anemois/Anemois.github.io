@@ -2,6 +2,12 @@ class_name Foe
 extends RefCounted
 # What all enemies share. Each kind has its own file in foes/ with its mind().
 
+# how near one has to come to be noticed from another room
+const NOTICE := 200.0
+# seconds between open eyes and the first step, and how much longer for one that stands right at the door
+const PEER := 1.0
+const PEER_NEAR := 0.5
+
 var id := 0
 var kind := ""
 var pos := Vector2.ZERO
@@ -29,6 +35,8 @@ var way_t := 0.0
 var way_to := Vector2.ZERO
 # who struck it last
 var struck := -1
+# seconds it only looks before it comes
+var peers := 0.0
 
 
 func go(next: String) -> void:
@@ -46,7 +54,14 @@ func step(world: World, dt: float) -> void:
 		_sleep(world)
 		return
 	vel = Vector2.ZERO
-	mind(world, dt)
+	if state == "peer":
+		if t >= 0.0:
+			_rise(world)
+	elif state == "held":
+		if t > Fallen.HOLD:
+			go("chase")
+	else:
+		mind(world, dt)
 	if not flies and world.dungeon.soil_at(pos) == Dungeon.WATER:
 		vel *= Hero.WADE
 	if Rift.swallows(world, self):
@@ -60,6 +75,8 @@ func reflect(world: World, dt: float) -> void:
 	flash = maxf(0.0, flash - dt)
 	if (world.tick + id) % 3 == 0:
 		lit = world.is_lit(pos)
+	if state == "peer":
+		peers = maxf(peers, -t)
 	blow(world)
 
 
@@ -99,15 +116,34 @@ func wake_alone(_world: World) -> void:
 		go("chase")
 
 
+# It wakes for whoever steps into its room, or comes near where it can see them, and wakes everybody there.
 func _sleep(world: World) -> void:
 	for hero in world.here:
 		var here := world.dungeon.room_at(hero.pos)
-		if (here != null and here.id == room) or hero.pos.distance_to(pos) < 200.0:
-			awake = true
-			go("chase")
-			t = -world.rng.randf_range(0.0, 0.5)
-			world.emit("wake", pos, {"kind": kind})
+		if (here != null and here.id == room) or hero.pos.distance_to(pos) < NOTICE and world.dungeon.clear_line(hero.pos, pos):
+			for foe in world.foes:
+				if foe.room == room and not foe.awake and foe.hp > 0:
+					foe.peer(world, hero.pos)
 			return
+
+
+# Its eyes open, and it stands there for a breath before it comes. Whoever is near the door comes last.
+func peer(world: World, from: Vector2) -> void:
+	awake = true
+	world.emit("wake", pos, {"kind": kind, "foe": id})
+	if world.bosses.has(self):
+		go("chase")
+		t = -world.rng.randf_range(0.0, 0.5)
+		return
+	go("peer")
+	peers = PEER + PEER_NEAR * clampf(1.0 - pos.distance_to(from) / 420.0, 0.0, 1.0) + world.rng.randf_range(0.0, 0.25)
+	t = -peers
+
+
+func _rise(world: World) -> void:
+	go("chase")
+	t = -world.rng.randf_range(0.0, 0.3)
+	world.emit("comes", pos, {"kind": kind})
 
 
 # Walks to a point, around walls when it can't see it.
@@ -155,12 +191,16 @@ func wound(world: World, damage: int, dir: Vector2, shove: float, by: int, heavy
 		world.reports.append(["hit", id, damage, dir.angle(), shove, heavy, world.by_fire])
 		return
 	awake = true
+	if state in ["idle", "peer"]:
+		go("chase")
 	struck = by
-	hp -= damage
-	push = dir * shove * weight
+	hp -= roundi(damage * (Fallen.EASY if state == "held" and by >= 0 and not world.heroes[by].down else 1.0))
+	push = dir * shove * weight * (0.2 if state == "held" else 1.0)
 	if hp <= 0:
 		world.kill(self, dir, by)
-	elif heavy:
+	elif by >= 0 and world.heroes[by].down:
+		Fallen.hold(world, self)
+	elif heavy and state != "held":
 		stagger()
 
 

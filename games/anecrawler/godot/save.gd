@@ -7,7 +7,7 @@ const VERSION := 1
 
 
 static func read() -> Dictionary:
-	var empty := {"v": VERSION, "depth": 0, "time": 0.0, "known": [], "muted": false}
+	var empty := {"v": VERSION, "depth": 0, "time": 0.0, "known": [], "muted": false, "lesson": ""}
 	if not FileAccess.file_exists(PATH):
 		return empty
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))

@@ -55,6 +55,8 @@ const RECIPES := {
 	# a long way down
 	"plunge": [1.4, [[N, 2600, 180, 0.7, 1.6, 0.0], [B, 520, 70, 0.22, 1.1, 0.04], [S, 640, 60, 0.26, 1.2, 0.05], [S, 58, 30, 0.8, 0.7, 1.0]]],
 	"rift": [1.8, [[S, 55, 82, 0.8, 0.9, 0.3], [N, 180, 900, 0.8, 0.9, 0.5], [S, 196, 196, 0.13, 1.0, 0.4], [S, 294, 294, 0.11, 1.0, 0.7]]],
+	# two eyes open: a breath drawn in, and a thin note over it
+	"eyes": [0.95, [[N, 700, 2300, 0.45, 0.8, 0.35], [S, 466, 494, 0.10, 1.3, 0.12], [S, 699, 698, 0.06, 1.6, 0.2], [S, 58, 52, 0.55, 1.2, 0.05]]],
 	"gone": [1.8, [[S, 110, 55, 0.6, 0.9, 0.05], [S, 131, 62, 0.4, 0.9, 0.05], [N, 300, 90, 0.8, 1.0, 0.1]]],
 }
 
@@ -72,7 +74,7 @@ const FOR := {
 	"shroud": ["heavyhit", -6], "gift": ["take", -12], "beckon": ["beckon", -4], "frost": ["frost", 0], "saved": ["saved", 3], "lifted": ["relic", -5], "turn": ["warn", -14], "kindle": ["throw", -9],
 	"plunge": ["plunge", 0], "hop": ["hush", -8], "rift": ["rift", 0], "turning": ["turning", 3], "turned": ["turned", 0],
 	"cry": ["caw", 1], "dive": ["wings", -2], "steal": ["steal", 2], "fall": ["clang", -4], "set": ["set", -3], "flee": ["wings", -6],
-	"lure": ["hiss", -9], "gutter": ["whimper", -2], "stamp": ["stamp", 1], "flare": ["saved", -3], "yearn": ["long", 0], "glad": ["relic", -3], "char": ["char", 2], "fret": ["whimper", 0],
+	"comes": ["warn", -15], "held": ["hit", -2], "spark": ["regrow", -1], "called": ["throw", 0], "lure": ["hiss", -9], "gutter": ["whimper", -2], "stamp": ["stamp", 1], "flare": ["saved", -3], "yearn": ["long", 0], "glad": ["relic", -3], "char": ["char", 2], "fret": ["whimper", 0],
 }
 
 var _made := {}
@@ -140,7 +142,7 @@ func hear(e: Dictionary, from: Vector2) -> void:
 			if e.kind == "daw":
 				play("caw", far - 9.0, 1.35)
 			else:
-				play("roar" if e.kind == "drinker" else "hiss", far - (0.0 if e.kind == "drinker" else 10.0))
+				play("roar" if e.kind == "drinker" else "eyes", far - (0.0 if e.kind == "drinker" else 5.0))
 		_:
 			if FOR.has(e.name):
 				play(FOR[e.name][0], FOR[e.name][1] + far)

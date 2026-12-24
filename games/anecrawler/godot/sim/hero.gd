@@ -70,6 +70,11 @@ var down := false
 var down_t := 0.0
 # how far the flame has come in standing this hero up, 0..1
 var rise := 0.0
+# falls so far, and until the next grip from down there (fallen.gd)
+var falls := 0
+var grip_t := 0.0
+# how the last lives were lost (lesson.gd)
+var wounds: Array[Dictionary] = []
 # how much of the ring around a fallen hero the dark has eaten, 0..1
 var chill := 0.0
 
@@ -129,7 +134,7 @@ func step(world: World, pad: Pad, dt: float) -> void:
 	push = push.move_toward(Vector2.ZERO, 1500.0 * dt)
 	if down:
 		down_t += dt
-		Bond.crawl(world, self, pad, dt)
+		Fallen.act(world, self, pad, dt)
 		pos = world.dungeon.slide(pos, (vel + push) * dt, RADIUS)
 		return
 	var flame := world.flame
@@ -336,6 +341,7 @@ func hurt(world: World, damage: int, dir: Vector2, by: String) -> bool:
 		return false
 	hp -= 0 if world.god else damage
 	fell_to = by
+	Lesson.note(world, self, by)
 	safe_t = 0.9
 	hurt_t = 0.3
 	push = dir * 420.0
@@ -354,6 +360,7 @@ func hurt(world: World, damage: int, dir: Vector2, by: String) -> bool:
 	if hp <= 0:
 		hp = 0
 		down = true
+		falls += 1
 		down_t = 0.0
 		rise = 0.0
 		chill = 0.0

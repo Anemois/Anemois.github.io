@@ -22,6 +22,7 @@ func _init() -> void:
 func mind(world: World, dt: float) -> void:
 	var prey := Bond.prey(world, pos)
 	if prey == null:
+		Fallen.loom(world, self, dt)
 		return
 	match state:
 		"chase":

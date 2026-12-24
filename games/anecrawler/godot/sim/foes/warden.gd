@@ -30,6 +30,7 @@ func mind(world: World, dt: float) -> void:
 			world.emit("petrify", pos)
 		return
 	if prey == null:
+		Fallen.loom(world, self, dt)
 		return
 	match state:
 		"stone":

@@ -32,8 +32,12 @@ static func under(on: Ground) -> void:
 
 static func _fallen(on: Ground, stage: Stage, p: Vector2, hero: Hero) -> void:
 	if not Bond.party(stage.world):
-		on.draw_arc(p, 34.0, -PI * 0.5, -PI * 0.5 + TAU * hero.rise, 32, Art.GOLD, 5.0)
-		on.draw_arc(p, 34.0, 0.0, TAU, 32, Color(Art.RUST, 0.5), 2.0)
+		# what is left of the time to try something, and in it how far the flame has come
+		var ends := 0.5 + 0.5 * sin(stage.time * (4.0 + 12.0 * hero.chill))
+		Art.disc(on, p, 92.0 + 12.0 * ends, Color(Art.RUST, 0.22 + 0.2 * ends * hero.chill))
+		ring(on, p, FALLEN_RING, 1.0 - hero.chill, Art.EMBER.lerp(Art.COLD, ends if hero.chill > 0.6 else 0.0), 6.0)
+		if hero.rise > 0.0:
+			on.draw_arc(p, FALLEN_RING - 11.0, -PI * 0.5, -PI * 0.5 + TAU * hero.rise, 36, Art.GOLD, 7.0)
 		return
 	var color := tint(hero)
 	var left := 1.0 - hero.chill

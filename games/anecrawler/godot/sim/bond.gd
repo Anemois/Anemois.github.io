@@ -265,7 +265,7 @@ static func step(world: World) -> bool:
 				world.emit("lifted", hero.pos, {"id": hero.id, "by": flame.holder})
 			continue
 		hero.rise = maxf(0.0, hero.rise - World.DT * 0.22)
-		hope = hope or hero.down_t < 1.5
+		hope = hope or hero.down_t < (1.5 if standing else Fallen.LAST)
 		if hero.max_hp > LEAST and hero.down_t > 1.0 and not world.is_lit(hero.pos):
 			hero.chill += World.DT / RING
 			if hero.chill >= 1.0:

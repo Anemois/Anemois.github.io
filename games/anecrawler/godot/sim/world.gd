@@ -70,6 +70,8 @@ var end_t := 0.0
 var kills := 0
 # "", "dead" or "won"
 var over := ""
+# when a husk last struck, see its turns (foes/husk.gd)
+var clawed := -9.0
 # the flame can still lift the last who fell, when nobody stands: once in a run (bond.gd)
 var mercy := true
 var god := false
@@ -428,6 +430,8 @@ func kill(foe: Foe, dir: Vector2, by := -1) -> void:
 	flame.feed(self, ember * Loose.hunger(self), foe.pos)
 	if by >= 0:
 		heroes[by].killed(self)
+		if heroes[by].down:
+			Fallen.fed(self, foe)
 	if last:
 		_beat_boss()
 	elif bosses.has(foe):
@@ -613,31 +617,14 @@ func _step_stairs() -> void:
 
 # ---- The fallen ----
 
-# A fallen hero stands up again when the flame's light reaches them and it has enough to give.
+# A party lifts its fallen (bond.gd), and whoever is alone has the flame for that (fallen.gd).
 func _step_fallen() -> void:
 	if Bond.party(self):
 		if not Bond.step(self):
 			over = "dead"
 			emit("dead", heroes[0].pos)
 		return
-	var hope := false
-	for hero in here:
-		if not hero.down:
-			hope = true
-			continue
-		var reached := flame.burning and flame.fuel >= Flame.REVIVE and flame.state != Flame.FLYING \
-			and hero.pos.distance_to(flame.pos) < flame.radius() and dungeon.clear_line(flame.pos, hero.pos)
-		if reached:
-			hope = true
-			hero.rise += DT / 1.1
-			if hero.rise >= 1.0:
-				flame.fuel -= Flame.REVIVE
-				hero.stand(self)
-				burst(hero.pos, RISE_REACH, RISE_WOUND, RISE_SHOVE, hero.id)
-		else:
-			hero.rise = 0.0
-			hope = hope or hero.down_t < 1.5
-	if not hope:
+	if not Fallen.step(self):
 		over = "dead"
 		emit("dead", heroes[0].pos)
 

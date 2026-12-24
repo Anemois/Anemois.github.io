@@ -218,7 +218,7 @@ func _warning(foe: Foe, p: Vector2) -> void:
 	match foe.kind:
 		"husk":
 			if foe.state == "windup":
-				_wedge(p, 72.0, foe.strike, 0.95, foe.t / (0.52 if foe.lit and not (foe as Husk).daring(stage.world) else 0.38), tint)
+				_wedge(p, 72.0, foe.strike, 0.95, foe.t / (foe as Husk).windup(stage.world), tint)
 		"shade":
 			if foe.state == "windup":
 				_lane(p, foe.strike, 375.0, 13.0, foe.t / 0.52, tint)

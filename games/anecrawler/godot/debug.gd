@@ -8,10 +8,11 @@ extends RefCounted
 #   ?at=rift       the room that a chasm splits (players=2: with a friend)
 #   ?at=fallen     a friend lies hurt in the dark across a fighting room, you hold the flame;  ?at=pass  foes between you and a friend.
 #                  Both with players=2 (the friend is a bot) or, in two tabs, in the address of both the host and the guest.
+#   ?at=down       alone on the floor among husks, the flame too weak to lift you
 #   ?at=stamp      husks run at a flame that lies loose, you stand by (god=1 keeps you alive; without bot=1 nobody helps it)
 #   ?at=longing    the flame has been in your hands for long and wants your friend's (players=2)
 #   ?at=char       the flame lies and is about to burn down its wick (god=1);  ?at=mend  a friend is about to mend it (players=2, bot=1)
-#   ?at=end        or won: the last screen
+#   ?at=end        or won: the last screen, after three husks at once
 #   ?host=1 opens the game to friends at once   ?join=CODE   ?server=ws://...   ?lag=150 (ms, both ways)
 #   ?relics=return,orbit   ?fuel=30   ?wick=40   ?hp=2   ?time=5 (a gust of the Bellows comes at 5.8)   ?god=1   ?bot=1 (plays by itself)
 
@@ -91,6 +92,9 @@ static func _go(world: World, at: String) -> void:
 	if at == "stamp":
 		_stamped(world)
 		return
+	if at == "down":
+		_felled(world)
+		return
 	if at == "char":
 		_charred(world)
 		return
@@ -155,7 +159,11 @@ static func _go(world: World, at: String) -> void:
 		if at == "won":
 			world.over = "won"
 	elif at == "end":
-		world.heroes[0].fell_to = world.boss.kind
+		var hero := world.heroes[0]
+		hero.fell_to = "husk"
+		for by: String in ["husk", "shade", "husk", "husk", "husk"]:
+			Lesson.note(world, hero, by)
+			hero.wounds[-1].husks = 3
 		world.over = "dead"
 
 
@@ -226,6 +234,21 @@ static func _stamped(world: World) -> void:
 			foe.awake = true
 			foe.go("chase")
 			n += 1
+
+
+# On the floor, with something still to try.
+static func _felled(world: World) -> void:
+	var room: Room = world.dungeon.rooms.filter(func(one: Room) -> bool: return one.kind == "fight" and one.task == Tasks.FIGHT)[1]
+	enter(world, room, Packs.HUDDLE)
+	hero_to(world, room.brazier + Vector2(0, 110))
+	world.flame.pos = world.heroes[0].pos
+	world.flame.fuel = 24.0
+	for foe in world.foes:
+		if foe.room == room.id:
+			foe.awake = true
+			foe.go("chase")
+	world.god = false
+	world.heroes[0].hurt(world, 9, Vector2.LEFT, "husk")
 
 
 # The flame about to burn down its wick, and somebody in the way.

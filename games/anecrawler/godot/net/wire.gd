@@ -11,10 +11,10 @@ extends RefCounted
 #                 S{"e": events, "o": orders, "k": reports heard}\n{world}     about 20 times a second
 
 # raise it whenever older and newer pages would not understand each other
-const VERSION := 7
+const VERSION := 8
 const KINDS: Array[String] = ["husk", "shade", "warden", "snuffer", "drinker", "dusk", "glare", "bell", "daw"]
 const STATES: Array[String] = ["idle", "chase", "windup", "strike", "spent", "reel", "stone", "drink", "seek", "aim", "charge", "gather", "rest",
-	"swap", "toll", "snuff", "slam", "open", "cry", "dive", "carry", "brood", "flee", "lure", "lift", "stamp"]
+	"swap", "toll", "snuff", "slam", "open", "cry", "dive", "carry", "brood", "flee", "lure", "lift", "stamp", "peer", "held"]
 const ENDS: Array[String] = ["", "dead", "won"]
 const RELICS: Array[String] = [Relics.RETURN, Relics.CATCH, Relics.EDGE, Relics.ORBIT, Relics.SPIT, Relics.SHROUD, Relics.BLOOD,
 	Relics.GOLF, Relics.TRAIL, Relics.BANK, Relics.OATH, Relics.PROWL, Relics.FEAST]

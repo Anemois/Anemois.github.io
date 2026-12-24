@@ -77,6 +77,8 @@ func hear(e: Dictionary) -> void:
 
 
 func advance(dt: float) -> void:
+	var half := stage.get_viewport_rect().size * 0.5 / stage.camera.zoom - Vector2(20, 20)
+	tips.view = Rect2(stage.camera.position - half, half * 2.0)
 	tips.advance(stage.world, stage.me(), dt)
 	banner_t = maxf(0.0, banner_t - dt)
 	note_t = maxf(0.0, note_t - dt)
@@ -113,6 +115,7 @@ func _draw() -> void:
 		Glyphs.relic(self, hero.relics[i], p, 13.0, Art.BONE)
 	_friends(world, 190.0 if hero.relics.size() > 0 else 136.0)
 	_boss_bar(world)
+	Eyes.edge(self)
 	_find_flame(world)
 	if party != null and party.host != null and world.here.size() < 4 and not covered:
 		Type.write(self, "Friends join with", Vector2(size.x - 36, 126), 20, Art.DIM, 1.0)

@@ -20,6 +20,7 @@ func _initialize() -> void:
 		BondsTest.new(check).all()
 		WickTest.new(check).all()
 		RiftsTest.new(check).all()
+		FirstsTest.new(check).all()
 		quit(1 if failed else 0)
 		return
 	_floors()
@@ -33,6 +34,7 @@ func _initialize() -> void:
 	BondsTest.new(check).all()
 	WickTest.new(check).all()
 	RiftsTest.new(check).all()
+	FirstsTest.new(check).all()
 	for players in [1, 2]:
 		for i in 4:
 			_run(players, 100 + i)
@@ -175,11 +177,15 @@ func _revive() -> void:
 	for fuel: float in [90.0, 20.0]:
 		var world := _bare()
 		var hero := world.heroes[0]
+		# somebody it still has to be strong against
+		world.spawn("daw", hero.pos + Vector2(200, 0), 0).awake = true
 		world.flame.fuel = fuel
 		hero.hurt(world, 9, Vector2.RIGHT, "test")
 		check(hero.down, "a hero can't fall")
 		_idle(world, 140)
 		check(hero.down == (fuel < 35.0), "revive with fuel %d" % int(fuel))
+		check(world.over == "", "the end comes at once with fuel %d" % int(fuel))
+		_idle(world, 60 * 9)
 		check((world.over == "dead") == (fuel < 35.0), "the end with fuel %d" % int(fuel))
 	var pair := World.new(7, 2)
 	pair.foes.clear()
@@ -288,13 +294,15 @@ func _tips() -> void:
 
 
 func _show() -> void:
+	# nothing is in the tree before the first frame
+	await process_frame
 	Type.prepare()
 	var stage := Stage.new()
 	var hud := Hud.new(stage)
 	root.add_child(stage)
 	root.add_child(hud)
 	for at: String in ["husk", "shade", "warden", "snuffer", "boss", "gift", "stairs", "4", "vigil", "candles", "ambush", "rift", "side", "pair", "bell", "fallen", "pass",
-			"daw", "huddle", "guard", "ring", "thieves", "swarm", "eclipse", "bargain", "stamp", "longing", "char", "mend"]:
+			"daw", "huddle", "guard", "ring", "thieves", "swarm", "eclipse", "bargain", "stamp", "longing", "char", "mend", "down"]:
 		for level in [1, 3]:
 			var place := Place.ALL[(at.length() + level) % 4]
 			var world := World.new(40 + level, level, level, place, at if at in ["pair", "bell"] else "")

@@ -132,9 +132,7 @@ static func rise(world: World, room: Room, kinds: Array[String]) -> void:
 				far = gap
 				best = p
 		var foe := world.spawn(kind, best, room.id)
-		foe.awake = true
-		foe.go("chase")
-		foe.t = -0.7
+		foe.peer(world, Vector2.INF)
 		world.emit("rise", best, {"kind": kind})
 
 

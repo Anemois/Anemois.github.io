@@ -18,6 +18,7 @@ var noise: Texture2D
 var ground: Ground
 var actors: Actors
 var sparks: Sparks
+var eyes: Eyes
 var lamp: Lamp
 var floor_view: FloorView
 var camera := Camera2D.new()
@@ -53,7 +54,8 @@ func _init() -> void:
 	actors = Actors.new(self)
 	lamp = Lamp.new(self)
 	sparks = Sparks.new()
-	for node: Node in [floor_view, ground, actors, lamp, sparks, camera]:
+	eyes = Eyes.new(self)
+	for node: Node in [floor_view, ground, actors, lamp, eyes, sparks, camera]:
 		add_child(node)
 	camera.zoom = Vector2(ZOOM, ZOOM)
 
@@ -133,6 +135,7 @@ func advance(dt: float, part: float, aim: Vector2) -> void:
 	floor_view.advance(world, dt)
 	lamp.advance(dt)
 	actors.advance(dt)
+	eyes.queue_redraw()
 	sparks.advance(dt)
 	for one in world.here:
 		if one.dash_t > 0.0:
@@ -374,6 +377,18 @@ func show_event(e: Dictionary) -> void:
 		"far":
 			if e.id == my_id:
 				short = {"to": Vector2(e.tx, e.ty), "why": e.why, "left": Alarm.SHORT}
+		"wake":
+			sparks.spray(Sparks.SHARD, up + Vector2(0, -20), 4, -PI * 0.5, 1.6, 120.0, 0.4, 2.5, Eyes.TINTS.get(e.kind, Art.COLD))
+		"comes":
+			sparks.spray(Sparks.SMOKE, p, 5, 0.0, PI, 90.0, 0.5, 14.0, Color(0.5, 0.45, 0.4, 0.3))
+		"held":
+			shake(3.0)
+			sparks.spray(Sparks.SMOKE, p, 7, 0.0, PI, 120.0, 0.5, 12.0, Color(0.6, 0.55, 0.5, 0.4))
+		"spark":
+			lamp.kick(1.2)
+			_punch = 0.04
+			for i in 16:
+				sparks.add(Sparks.MOTE, up, Vector2.from_angle(randf() * TAU) * randf_range(140, 330), 2.0, randf_range(3.5, 6.0), Art.GOLD)
 		"lure":
 			turned[int(e.foe)] = [TURNED, Art.HOT]
 		"fret":

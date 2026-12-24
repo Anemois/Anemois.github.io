@@ -34,6 +34,7 @@ func think(world: World) -> Pad:
 	pad.aim = hero.pos + Vector2.RIGHT * 50.0
 	if hero.down:
 		pad.move = _way(world, flame.pos)
+		_grip(world, pad, beat)
 		if helps and _presses % 180 < 3:
 			pad.buttons |= Pad.THROW
 		return pad
@@ -96,6 +97,21 @@ func think(world: World) -> Pad:
 	if _presses % 97 == 0 and not world.stairs_open:
 		pad.buttons |= Pad.DASH
 	return pad
+
+
+# From the floor: at the nearest ankle, unless the flame is strong and near enough to crawl to.
+func _grip(world: World, pad: Pad, beat: bool) -> void:
+	var party := Bond.party(world)
+	if not party and Fallen.strong(world, hero) and Fallen.near_enough(world, hero):
+		return
+	var foe := Fallen.foe_near(world, hero)
+	if foe == null:
+		return
+	pad.aim = foe.pos
+	if not party:
+		pad.move = _way(world, foe.pos) if foe.pos.distance_to(hero.pos) > 40.0 else Vector2.ZERO
+	if beat and foe.pos.distance_to(hero.pos) < Fallen.REACH + foe.radius:
+		pad.buttons |= Pad.STRIKE
 
 
 # Glare can only be struck where the flame is not.

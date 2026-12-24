@@ -254,7 +254,7 @@ static func _shade(on: CanvasItem, p: Vector2, f: Foe, look: Look, time: float, 
 
 
 static func _warden(on: CanvasItem, p: Vector2, f: Foe, look: Look, time: float, rim: Color, body: Color) -> void:
-	var stone := f.state == "stone" or not f.awake and f.lit
+	var stone := f.state == "stone" or (not f.awake or f.state == "peer") and f.lit
 	var step := 0.0 if stone or f.vel == Vector2.ZERO else sin(time * 5.0 + f.id)
 	var raise := 0.0
 	if f.state == "windup":

@@ -118,6 +118,7 @@ func _show_world() -> void:
 	stage.my_id = world.mine
 	stage.show_world(world)
 	hud.visible = true
+	hud.tips.lesson = str(save.get("lesson", ""))
 
 
 # ---- Friends ----
@@ -355,6 +356,7 @@ func _finish() -> void:
 	menu.hero = stage.me()
 	menu.record = Save.record(save, world)
 	save.known = hud.tips.known
+	save.lesson = Lesson.choose(menu.hero) if world.over == "dead" else ""
 	Save.write(save)
 	hud.visible = false
 	menu.open(Menu.END)
