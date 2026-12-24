@@ -15,8 +15,8 @@
   Guard 11.3, 2.5, 14.5. Ring 1.4, 1.7, 8.3. Thieves 1.3, 1.4, 3.7. Swarm -0.3, -0.4, 2.3. Eclipse 11.6, 3.6, 15.8. Bargain 12.0, 3.7, 13.9.
   Setting down is the worst in all seven, and throwing is within about 0.3 of the best in all. **I disagree with asking for both**: if the lazy set-down
   has to lose everywhere, nothing else can be the worst anywhere. I would drop this line, or ask only that hold and throw each win somewhere by a hit.
-- *Pairs who pass get deeper*: **met on rooms, a little over on passes.** Same final build and seeds (9100 to 9109, the last two of 12 were still running): 25.5
-  rooms and 8 of 10 won with about 11 passes a run, against 17.2 and 2 of 10 for pairs who never pass. That may now be too easy for a pair that passes well.
+- *Pairs who pass get deeper*: **met on rooms, a little over on passes.** Same final build and seeds (12 pairs a side, 9100 to 9111): 24.9 rooms
+  and 9 of 12 won with about 11 passes a run, against 18.5 and 4 of 12 for pairs who never pass. That may now be too easy for a pair that passes well.
 - Judge by playing: all of the wick goes in 7.5 s of lying in a fight, which may be harsh on new players (order 3). Not checked: two real people, how it sounds, 60 fps, the real relay. Two tabs over a relay on this machine agree (`friends.mjs same`).
 
 ## The game now
