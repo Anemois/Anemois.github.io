@@ -10,7 +10,10 @@ const Crossing := preload("crossing.gd")
 const Lake := preload("lake.gd")
 const Clockflower := preload("clockflower.gd")
 const Greenhouse := preload("greenhouse.gd")
+const Lamps := preload("lamps.gd")
+const Village := preload("village.gd")
 const CONTACT := .56
+const FOE_MOVES := ["enemy", "intercept"]
 const GROUND := 448.0
 
 
@@ -78,11 +81,13 @@ static func companion(p: Page, r: Dictionary, suit: String, active: bool, t: flo
 
 static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: int) -> void:
 	var f: Dictionary = r.fight
-	var enemy := motion == "enemy"
+	var enemy := motion in FOE_MOVES
+	var intercept := motion == "intercept"
 	var giving := motion == "give"
 	var assisting := motion == "assist"
 	var suit := Familiar.suit_for(r)
-	var defending := motion == "ward" or (assisting and suit == "Ward")
+	var signaling := motion in ["shelter", "relight"]
+	var defending := signaling or motion == "ward" or (assisting and suit == "Ward")
 	var active := not motion.is_empty()
 	var hero_color := Color(Book.HEROES[r.hero].color)
 	var hit := clampf((t - CONTACT) / (1 - CONTACT), 0, 1)
@@ -91,7 +96,11 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	var recoil := smoothstep(.0, .22, t) - smoothstep(.22, .4, t)
 	var step := thrust * (158 if r.hero == "akane" else 50) - 22 * recoil
 	var hx := 263.0 + (-kick * 29 if enemy else step)
+	if intercept:
+		hx = 263.0
 	var fx := 983.0 + (-103 * thrust + 21 * recoil if enemy else kick * 28)
+	if signaling:
+		fx = 983.0
 	if giving:
 		hx = 263.0 + 47 * thrust - 12 * recoil
 		fx = 983.0 - 25 * kick
@@ -107,17 +116,27 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	halo(p, hx, hero_color)
 	halo(p, fx, p.GOLD if giving else p.RED)
 	actor(p, "heroines/" + r.hero + "-battle", 6, frame,
-		Vector2(hx, GROUND + sin(p.clock * 2) * 2), 320, kick * .58 if enemy else 0)
+		Vector2(hx, GROUND + sin(p.clock * 2) * 2), 320, kick * .58 if enemy and not intercept else 0)
 	var folder := "bosses/" if f.boss else "foes/"
 	actor(p, folder + f.foe + "-battle", 4, foe_frame,
-		Vector2(fx - 40, GROUND + 25 + sin(p.clock * 2.8) * 4), 357 if f.boss else 322, kick if not enemy else 0)
+		Vector2(fx - 40, GROUND + 25 + sin(p.clock * 2.8) * 4), 357 if f.boss else 322, kick if not enemy and not signaling else 0)
 	if suit:
 		companion(p, r, suit, assisting, t)
+	if Duel.sheltered(f) or intercept:
+		var opacity := 1.0 - hit if intercept else 1.0
+		p.draw_arc(Vector2(hx, 313), 137, -1.25, 1.17, 46, Color(p.AQUA, opacity), 4, true)
 	if not active:
+		return
+	if signaling:
+		Village.answer(p, Vector2(hx, 302), motion == "shelter", t, CONTACT)
 		return
 	var source := Vector2(fx - 80, 308) if enemy else Vector2(hx + 76, 299)
 	var target := Vector2(hx, 305) if enemy or defending else Vector2(fx, 300)
 	var tone := p.RED if enemy else (p.AQUA if defending else hero_color)
+	if intercept:
+		target = Vector2(hx + 137, 313)
+		if t >= CONTACT:
+			tone = p.AQUA
 	if motion == "plant":
 		target = Greenhouse.DIAL
 		tone = Greenhouse.LILAC
@@ -193,11 +212,13 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 	p.text(Book.ENEMIES[f.foe][0], 904, 114, 22)
 	p.center("%d / %d" % [maxi(0, f.hp), f.max_hp], 1160, 113, 20, p.RED)
 	p.bar(Rect2(904, 127, 317, 10), float(f.hp) / f.max_hp, p.RED)
+	if Lamps.available(r):
+		Village.shortcut(p, r)
 	var move: Array = Book.MOVES[f.move]
 	var broken := Duel.sealed(f)
 	p.box(Rect2(415, 81, 450, 192), Color("0a0f20f0"), p.AQUA if broken else p.GOLD)
 	p.center("TURN %d   /   %s%s" % [f.turn, move[0].to_upper(), "   II" if f.phase_two else ""], 640, 110, 19, p.GOLD)
-	var debuff: String = "" if broken or not move[2] else "   +   " + move[2]
+	var debuff: String = "   +   " + move[2] if Duel.cursed(f) else ""
 	p.center("%d damage%s" % [Duel.incoming(f), debuff], 640, 146, 25, p.RED)
 	var count: int = f.seal.size()
 	for i in count:
@@ -208,7 +229,8 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 		p.center(f.seal[i], x + (8 if done else 0), 189, 20, p.DARK if done else tint)
 		if done:
 			p.draw_polyline(PackedVector2Array([Vector2(x - 46, 182), Vector2(x - 41, 187), Vector2(x - 33, 175)]), p.DARK, 3, true)
-	p.center("Seal broken   /   -6 damage, curse stopped" if broken else "Play in order to cut 6 damage and stop curses", 640, 229, 18, p.AQUA)
+	var hint_line := "Seal broken   /   -6 damage, curse stopped" if broken else "Play in order to cut 6 damage and stop curses"
+	p.center("Shelter stops this attack and curse" if Duel.sheltered(f) else hint_line, 640, 229, 18, p.AQUA)
 	p.center("%d block    /    %d through" % [f.block, maxi(0, Duel.incoming(f) - f.block)], 640, 256, 18)
 	p.box(Rect2(0, 476, 1280, 244), Color("080e1cf5"), p.EDGE)
 	p.center("ENERGY   %d" % f.energy, 115, 529, 24, p.GOLD)

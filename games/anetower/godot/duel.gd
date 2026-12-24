@@ -30,6 +30,7 @@ static func start(r: Dictionary, foe: String, elite: bool) -> void:
 static func deal(r: Dictionary) -> void:
 	var f: Dictionary = r.fight
 	f.turn += 1
+	f.erase("signal")
 	f.energy = 4 if f.turn == 1 and "Flint" in r.charms else 3
 	f.combo = 0
 	f.block = Book.SHELTER_BLOCK * r.gifts.count("Shelter") if f.turn == 1 else 0
@@ -67,7 +68,17 @@ static func sealed(f: Dictionary) -> bool:
 	return f.matched == f.seal.size()
 
 
+static func sheltered(f: Dictionary) -> bool:
+	return f.get("signal", "") == "Shelter"
+
+
+static func cursed(f: Dictionary) -> bool:
+	return not sheltered(f) and not sealed(f) and Book.MOVES[f.move][2] != ""
+
+
 static func incoming(f: Dictionary) -> int:
+	if sheltered(f):
+		return 0
 	return maxi(0, f.attack - (6 if sealed(f) else 0))
 
 
@@ -174,7 +185,7 @@ static func end_turn(r: Dictionary) -> void:
 		return
 	var before_hit: int = r.hp
 	r.hp -= maxi(0, incoming(f) - f.block)
-	if not sealed(f):
+	if cursed(f):
 		if f.move == "hex":
 			f.curse = 5
 		if f.move == "venom":
@@ -187,7 +198,7 @@ static func end_turn(r: Dictionary) -> void:
 	for id in f.hand:
 		if id != "":
 			f.discard.append(id)
-	var stolen: bool = f.move == "theft" and not sealed(f)
+	var stolen: bool = f.move == "theft" and cursed(f)
 	deal(r)
 	if stolen:
 		f.energy -= 1

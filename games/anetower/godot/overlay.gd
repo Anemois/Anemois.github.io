@@ -2,6 +2,7 @@ extends RefCounted
 const Page := preload("canvas.gd")
 const Book := preload("book.gd")
 const Duel := preload("duel.gd")
+const Village := preload("village.gd")
 const Greenhouse := preload("greenhouse.gd")
 const Familiar := preload("familiar.gd")
 
@@ -19,6 +20,9 @@ static func toolbar(p: Page, r: Dictionary, record: Dictionary) -> void:
 
 static func show(p: Page, panel: String, r: Dictionary, page: int, id: String) -> void:
 	p.zones.clear()
+	if panel == "lamps":
+		Village.show(p, r)
+		return
 	p.draw_rect(Rect2(0, 0, 1280, 720), Color("030613c8"))
 	p.box(Rect2(85, 54, 1110, 612), p.PANEL, p.GOLD)
 	p.button(Rect2(520, 589, 240, 54), "Back", "back", p.AQUA)

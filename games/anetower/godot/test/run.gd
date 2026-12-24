@@ -6,6 +6,7 @@ const Luck := preload("../luck.gd")
 const Book := preload("../book.gd")
 const Pact := preload("../pact.gd")
 const Flower := preload("../clockflower.gd")
+const Lamps := preload("../lamps.gd")
 var failed := false
 
 
@@ -183,7 +184,52 @@ func clockflower() -> void:
 	check(not Flower.can_plant(r), "Flower covered the rescue")
 
 
+func road_of_lights() -> void:
+	var r := Climb.begin("homura", 1, 7919)
+	r.gifts = ["Shelter", "Flame"]
+	Climb.enter(r, "duel")
+	check(not Lamps.light(r, 0), "Lantern before the Vault")
+	r.floor = 26
+	Climb.route(r)
+	Climb.enter(r, "duel")
+	r.fight.move = "hex"
+	check(Lamps.light(r, 0) and not Duel.sealed(r.fight), "Shelter should not complete a seal")
+	r = bytes_to_var(var_to_bytes(r))
+	check(not Lamps.light(r, 1) and Duel.incoming(r.fight) == 0, "Reload lost the protected turn")
+	var clean := r.duplicate(true)
+	Duel.deal(clean)
+	Duel.end_turn(r)
+	check(r.hp == r.max_hp and not Duel.sheltered(r.fight), "Shelter damage or duration")
+	check(r.fight.attack == clean.fight.attack, "Shelter leaked the hex into the next attack")
+	check(not Lamps.light(r, 0), "Light returned next turn")
+	r.fight.hp = 0
+	Climb.resolve(r)
+	Climb.leave(r)
+	Climb.enter(r, "duel")
+	check(not Lamps.light(r, 0) and r.fight.block == Book.SHELTER_BLOCK, "Lost gift or repeated signal")
+	r.fight.heat = Duel.NEED.homura
+	check(not Lamps.light(r, 1) and Duel.skill(r), "Wasted a flame on a ready skill")
+	check(Lamps.light(r, 1) and Duel.skill(r) and Lamps.remaining(r) == 0, "Flame failed to rekindle Nova")
+	check(r.gifts == ["Shelter", "Flame"], "Burned the passive gifts")
+	r = bytes_to_var(var_to_bytes(r))
+	check(Lamps.last_answer(r) == Lamps.source(r, 1), "Lost the last reply after reload")
+
+	# Equal gifts still belong to separate chapters. No second offering this turn.
+	for hero in Book.HEROES:
+		r = Climb.begin(hero, 1, 7919)
+		r.gifts = ["Flame", "Flame"]
+		r.floor = 30
+		Climb.route(r)
+		Climb.enter(r, "warden")
+		check(Lamps.light(r, 1) and Pact.give(r), "Could not offer a lit skill")
+		Duel.end_turn(r)
+		check(not Lamps.light(r, 1) and Lamps.light(r, 0), "Duplicate gifts shared a charge")
+		check(Lamps.last_answer(bytes_to_var(var_to_bytes(r))) == Lamps.source(r, 0), "Reversed signals lost their order")
+		check(Pact.give(r) and not Pact.give(r) and r.fight.offerings == 2, "Lamp bypassed the pact")
+
+
 func _initialize() -> void:
+	road_of_lights()
 	clockflower()
 	last_crossing()
 	rescue_index()

@@ -8,14 +8,13 @@ Keep changes maintainable and reviewable on GPTower. The owner merges.
 
 ## For the director
 
-The clockflower gives the Archive a reason to slow down. On 11F at D1
-(seed 7919, Blade and Shelter), Veria can finish in two turns or hold
-a Thorn for a third turn and grow a permanent upgrade. With good seals
-both are safe. Watch how many free upgrades reach the Vault.
+The road of lights ties both chapter gifts to the final wing. Keep an eye
+on how often the lamps sit unused until Kaguya. Spending one earlier can
+save a bad hand or open a riskier path. Homura remembers the last reply.
 
-Next, play the last wing with Homura. Can the hours sent home or kept
-earlier change what the village looks like from the moon and who can
-help her light the way? Give the climb a payoff before the final duel.
+Next, start fresh with Akane. Her sister still exists mostly in the title
+and ending. Give the opening a reason to care about the promised duel,
+with a choice that changes how Akane builds her deck.
 
 ## The game now
 
@@ -28,19 +27,14 @@ F offers one gift per turn. Tamamo takes block, the Archivist takes
 energy after a broken seal and Kaguya takes a ready skill. A full set
 ends the encounter. Friends join the heroine at breakfast.
 
-Until recruited, Index appears on the elite road at 2F, 12F and 22F.
-Break Page Theft to try a trick. The rescue draft guarantees both suits.
-Your first upgraded card of the chosen suit each turn calls Index.
-A Ward calls Pounce for damage. A Strike calls Cloak for block.
+Rescue Index on the elite road at 2F, 12F or 22F. The suit you draft
+teaches the cat one trick for the climb. Shiro’s crossing on 6F can earn
+aid at Tamamo. In the Archive, plant a card with F and wait twice to
+earn an upgrade. The first mature card decides Veria’s garden.
 
-Shiro's 6F choice changes her fight and may earn aid at Tamamo and a
-different ending. The other heroines still have a duel or an elite there.
-Crossing progress lives on the fight. Only its result travels with the run.
-
-In Archive duels and elites, F plants one unupgraded card for one energy.
-Play it free next turn or wait another turn for the +. Win to keep it.
-The first mature card decides Veria’s garden. The rescue and warden
-keep their own rules.
+In the Vault, L opens the lanterns. Press 1 or 2 or tap a light. Shelter
+stops the foe for a turn. Flame readies a skill, even after use. Only one
+light per turn and one use per chapter gift, including the Kaguya fight.
 
 ## Traps
 
@@ -55,18 +49,19 @@ keep their own rules.
   its page. Native Godot reads them from the same location on disk.
 - pact.gd spends resources in the current duel. Only climb.gd records
   the outcome. Older v1 saves omit friends, offerings and offered_turn.
-- A planted card waits outside the piles. Its turn and ID live on the fight.
-  Duel resolves it like any card. Climb grants the upgrade on victory.
+- Keep r.gifts for passive bonuses. Optional r.signals remembers spent
+  chapter slots in call order. Only f.signal expires with the turn.
 - In cloud Chromium, the canvas can stay dark for several seconds after
   the loading bar leaves. Wait for the title before sending input.
 
 ## Learned from the web
 
-[Anthony Giovannetti on risk and reward](https://maintainersanonymous.com/games/)
-inspired making an early elite pay off in later drafts and camp choices.
 [Emily Short on choice and agency](https://emshort.blog/2013/04/25/the-walking-dead-telltale/)
 informed the lake. Both roads rejoin, but the player defines what keeping
 Shiro’s promise means by how they fight.
 [Mark Rosewater on time as a resource](https://magic.wizards.com/en/news/making-magic/27-things-you-might-not-have-known-about-time-spiral-block-2021-03-08)
 explains why a delayed play should be optional. Every seed can instead
 be played as an ordinary card, even on the last turn of the fight.
+[Branch and bottleneck](https://www.ifwiki.org/Standard_Patterns_in_Choice-Based_Games)
+inspired carrying each chapter gift into the same Vault. The skyline,
+combat options and Homura’s final image remember different choices.

@@ -1,6 +1,7 @@
 extends "canvas.gd"
 ## The controller routes input, snapshots a committed action for playback,
 ## and checkpoints the result. Scenes never change campaign state.
+const Lamps := preload("lamps.gd")
 const Stage := preload("stage.gd")
 const Library := preload("library.gd")
 const Overlay := preload("overlay.gd")
@@ -36,9 +37,9 @@ func _process(delta: float) -> void:
 	clock += delta
 	if motion:
 		var last := progress
-		progress += delta * (2.0 if ledger.record.fast else 1.0) / (.76 if motion == "enemy" else .54)
+		progress += delta * (2.0 if ledger.record.fast else 1.0) / (.76 if motion in Stage.FOE_MOVES else .54)
 		if last < Stage.CONTACT and progress >= Stage.CONTACT and ledger.record.sound:
-			chime.ring({"enemy": 147, "skill": 880, "give": 659, "bell": 659, "plant": 784}.get(motion, 330))
+			chime.ring({"enemy": 147, "intercept": 147, "skill": 880, "give": 659, "bell": 659, "plant": 784}.get(motion, 330))
 		if progress >= 1.0:
 			motion = ""
 			before = {}
@@ -85,6 +86,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_ESCAPE: action = "back" if panel else "home"
+			KEY_L: action = "back" if panel == "lamps" else "lamps"
 			KEY_D: action = "back" if panel else "deck"
 			KEY_E: action = "end"
 			KEY_Q: action = "skill"
@@ -97,7 +99,8 @@ func _input(event: InputEvent) -> void:
 				elif panel == "sow":
 					action = "back"
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
-				action = ("plant:%d" if panel == "sow" else "card:%d") % (event.keycode - KEY_1)
+				var choice: String = {"sow": "plant", "lamps": "signal"}.get(panel, "card")
+				action = "%s:%d" % [choice, event.keycode - KEY_1]
 	if action in zones:
 		zones.clear()
 		dispatch(action)
@@ -118,7 +121,7 @@ func dispatch(action: String) -> void:
 			ledger.record.run = run
 		"resume": run = ledger.record.run
 		"home": run = {}
-		"help", "deck", "edit", "sow":
+		"help", "deck", "edit", "sow", "lamps":
 			page = 0
 			panel = action
 			return
@@ -144,7 +147,7 @@ func dispatch(action: String) -> void:
 		"modify":
 			panel = ""
 			Climb.edit(run, index)
-		"plant", "harvest", "card", "end", "skill", "give": fight(command, index)
+		"signal", "plant", "harvest", "card", "end", "skill", "give": fight(command, index)
 	ledger.finish()
 	ledger.save()
 
@@ -153,6 +156,10 @@ func fight(action: String, index: int) -> void:
 	before = run.duplicate(true)
 	progress = 0.0
 	match action:
+		"signal":
+			if Lamps.light(run, index):
+				panel = ""
+				motion = "shelter" if Duel.sheltered(run.fight) else "relight"
 		"give":
 			if Pact.give(run):
 				motion = "give"
@@ -160,7 +167,7 @@ func fight(action: String, index: int) -> void:
 			if Duel.skill(run):
 				motion = "bell" if Duel.rings(before.fight) else "skill"
 		"end":
-			motion = "enemy"
+			motion = "intercept" if Duel.sheltered(run.fight) else "enemy"
 			Duel.end_turn(run)
 		"plant":
 			panel = ""
@@ -174,5 +181,5 @@ func fight(action: String, index: int) -> void:
 				motion = "strike" if Book.card(id).damage else "ward"
 				if run.fight.get("assisted", false) and not before.fight.get("assisted", false):
 					motion = "assist"
-	damage = before.hp - run.hp if motion == "enemy" else before.fight.hp - run.fight.hp
+	damage = before.hp - run.hp if motion in Stage.FOE_MOVES else before.fight.hp - run.fight.hp
 	Climb.resolve(run)

@@ -8,6 +8,8 @@ const Familiar := preload("familiar.gd")
 const Crossing := preload("crossing.gd")
 const Greenhouse := preload("greenhouse.gd")
 const Clockflower := preload("clockflower.gd")
+const Lamps := preload("lamps.gd")
+const Village := preload("village.gd")
 const Lake := preload("lake.gd")
 const ROOMS := {
 	"duel": ["Cross the stacks", "Defeat a story. Draft a card and earn 16 gold."],
@@ -64,6 +66,9 @@ static func title(p: Page, ledger: Ledger, chosen: int, tier: int) -> void:
 static func journey(p: Page, r: Dictionary) -> void:
 	if r.screen == "route":
 		p.art.get_art("heroines/" + r.hero + "-battle")
+		if r.floor == 21 and Lamps.available(r):
+			Village.show(p, r)
+			return
 		if Crossing.at_lake(r):
 			Lake.fork(p)
 			return
@@ -147,6 +152,8 @@ static func journey(p: Page, r: Dictionary) -> void:
 				var ending: String = road.get("ending", Book.HEROES[r.hero].ending)
 				if r.has("garden"):
 					ending = Clockflower.GARDENS[r.garden.suit].dawn
+				if r.hero == "homura" and Lamps.available(r) and Lamps.remaining(r) == 0:
+					ending = Lamps.last_answer(r).dawn
 				p.center(ending, 869, 409, 20, p.AQUA)
 				var endings := ["The village wakes to a fierce white noon.", "The sun rises slowly over the rooftops.", "Every window holds a tiny sun of its own."]
 				p.center(endings[r.gifts.count("Shelter")], 869, 451, 19, p.GOLD)
@@ -157,8 +164,10 @@ static func journey(p: Page, r: Dictionary) -> void:
 					p.center("Under the table, Index steals the first fish.", 869, 536, 17, p.GOLD)
 			elif not lost:
 				p.center("HP restored. Where will you send this hour of light?", 869, 406, 21, p.AQUA)
-				p.button(Rect2(542, 439, 654, 64), "Return it to the village    /    Start fights with %d block" % Book.SHELTER_BLOCK, "pick:0", p.AQUA)
-				p.button(Rect2(542, 525, 654, 64), "Keep the flame    /    First Strike each fight deals +%d" % Book.FLAME_DAMAGE, "pick:1")
+				p.button(Rect2(542, 428, 654, 56), "Return it to the village    /    Start fights with %d block" % Book.SHELTER_BLOCK, "pick:0", p.AQUA)
+				p.center("Vault lantern    /    " + Lamps.effect("Shelter", r.hero), 869, 510, 18, p.AQUA)
+				p.button(Rect2(542, 536, 654, 56), "Keep the flame    /    First Strike each fight deals +%d" % Book.FLAME_DAMAGE, "pick:1")
+				p.center("Vault lantern    /    " + Lamps.effect("Flame", r.hero), 869, 619, 18, p.GOLD)
 				return
 			p.button(Rect2(650, 552, 438, 65), "Return to title", "home", p.GOLD, true)
 
@@ -206,6 +215,10 @@ static func rescue(p: Page, r: Dictionary) -> void:
 static func draft(p: Page, r: Dictionary) -> void:
 	var shop: bool = r.screen == "market"
 	var title := "The bookbinder" if shop else "A story joins your deck"
+	if r.hero == "homura" and r.floor in r.get("signals", {}).values():
+		var sender := Lamps.last_answer(r)
+		p.center(sender.name + " answers", 640, 525, 19, p.AQUA)
+		p.center(sender.reply, 640, 560, 21, p.GOLD)
 	if r.has("harvest"):
 		title = Book.card(r.harvest).name + " takes root"
 		p.center("Your deck keeps the upgrade.", 640, 529, 20, p.AQUA)
