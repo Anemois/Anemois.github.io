@@ -52,6 +52,10 @@ func _mix() -> void:
 						same += int(room.pack == world.dungeon.rooms[room.parent].pack)
 					if room.kind != "fight":
 						continue
+					if room.task == Tasks.RIFT:
+						# brings foes of its own (rifts.gd)
+						before = ""
+						continue
 					var kinds: Array[String] = []
 					for foe in world.foes:
 						if foe.room == room.id:

@@ -12,6 +12,8 @@ var keeps := false
 # "" chooses by the room; hold, throw or set does the same in every fight. gives_in: see bot_way.gd
 var style := ""
 var gives_in := true
+# does a room with a rift as if nobody were there to help
+var lonely := false
 var way := BotWay.HOLD
 var _presses := 0
 var _still := 0
@@ -36,6 +38,10 @@ func think(world: World) -> Pad:
 			pad.buttons |= Pad.THROW
 		return pad
 	var room := next_room(world)
+	var inside := world.dungeon.room_at(hero.pos)
+	if inside != null and inside.kindle > 0.0 and inside.task == Tasks.RIFT and not inside.lit:
+		# not off to a side door in the middle of it
+		room = inside
 	var goal := _goal(world, room)
 	var leads := hero.id == flame.holder or not _up(world.heroes[flame.holder])
 	var lost := _fallen(world) if helps else null
@@ -47,6 +53,11 @@ func think(world: World) -> Pad:
 		if flame.thief < 0 and hero.pos.distance_to(flame.pos) < 90.0 and beat:
 			pad.buttons |= Pad.THROW
 			pad.aim = flame.pos
+	if BotRift.plays(world, hero, room) and not (lost != null and Bond.can_lift(world)):
+		pad.move = _way(world, BotRift.play(world, self, room, pad, beat))
+		_flee_fire(world, pad)
+		_get_unstuck(pad)
+		return pad
 	if world.gift_near(hero) >= 0 and beat:
 		pad.buttons |= Pad.USE
 	if mine and room != null and room.task == Tasks.VIGIL and flame.burning and hero.pos.distance_to(room.brazier) < 66.0 and beat:
@@ -241,7 +252,7 @@ func _target(world: World) -> Foe:
 func _way(world: World, goal: Vector2) -> Vector2:
 	if hero.pos.distance_to(goal) < 12.0:
 		return Vector2.ZERO
-	if world.dungeon.clear_line(hero.pos, goal) and hero.pos.distance_to(goal) < 90.0:
+	if world.dungeon.clear_way(hero.pos, goal) and hero.pos.distance_to(goal) < 90.0:
 		return hero.pos.direction_to(goal)
 	return hero.pos.direction_to(world.dungeon.toward(hero.pos, goal))
 

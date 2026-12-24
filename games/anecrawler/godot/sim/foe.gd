@@ -27,6 +27,8 @@ var ember := 8.0
 var scald := 0.0
 var way_t := 0.0
 var way_to := Vector2.ZERO
+# who struck it last
+var struck := -1
 
 
 func go(next: String) -> void:
@@ -47,6 +49,9 @@ func step(world: World, dt: float) -> void:
 	mind(world, dt)
 	if not flies and world.dungeon.soil_at(pos) == Dungeon.WATER:
 		vel *= Hero.WADE
+	if Rift.swallows(world, self):
+		Rift.plunge(world, self)
+		return
 	pos = world.dungeon.slide(pos, (vel + push) * dt, radius, flies)
 
 
@@ -110,8 +115,8 @@ func walk(world: World, goal: Vector2, speed: float, dt: float) -> void:
 	way_t -= dt
 	if way_t <= 0.0:
 		way_t = 0.25
-		way_to = goal if flies or world.dungeon.clear_line(pos, goal) else world.dungeon.toward(pos, goal)
-	if world.dungeon.clear_line(pos, goal):
+		way_to = goal if flies or world.dungeon.clear_way(pos, goal) else world.dungeon.toward(pos, goal)
+	if world.dungeon.clear_line(pos, goal) and (flies or world.dungeon.clear_way(pos, goal)):
 		way_to = goal
 	var dir := pos.direction_to(way_to)
 	vel = dir * speed
@@ -138,7 +143,7 @@ func bleed(world: World, before: int, amount: float) -> void:
 func hurt(world: World, damage: int, dir: Vector2, shove: float, by: int, heavy := false) -> bool:
 	if hp <= 0:
 		return false
-	wound(world, damage, dir, shove, by, heavy)
+	wound(world, damage, dir, shove * Rift.throws(world, self, heavy), by, heavy)
 	return true
 
 
@@ -150,6 +155,7 @@ func wound(world: World, damage: int, dir: Vector2, shove: float, by: int, heavy
 		world.reports.append(["hit", id, damage, dir.angle(), shove, heavy, world.by_fire])
 		return
 	awake = true
+	struck = by
 	hp -= damage
 	push = dir * shove * weight
 	if hp <= 0:

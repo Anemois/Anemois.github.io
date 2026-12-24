@@ -219,6 +219,12 @@ func _enter_rooms(all: Dictionary) -> void:
 		room.lit = all.r[room.id] > 100
 		room.kindle = minf(1.0, all.r[room.id] * 0.01)
 		room.seen = int(all.s) & (1 << room.id) > 0
+	for row: Array in all.v:
+		var room := world.dungeon.rooms[int(row[0])]
+		room.sun = int(row[1])
+		room.turning = row[2] * 0.001
+		# the fire comes in whole hundredths
+		room.turns = floori(room.kindle * Rift.parts(world) + 0.025)
 	for i in world.dungeon.doors.size():
 		if int(all.d) & (1 << i) and not world.dungeon.doors[i].open:
 			world.dungeon.open_door(i)
@@ -381,7 +387,7 @@ func _play(e: Dictionary) -> void:
 			var foe := world.foe_by(e.foe)
 			if foe != null:
 				foe.flash = 0.12
-		"kill", "crumble":
+		"kill", "crumble", "plunge":
 			var foe := world.foe_by(e.foe)
 			if foe != null:
 				_remove(foe)

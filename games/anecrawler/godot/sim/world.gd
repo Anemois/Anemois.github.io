@@ -201,7 +201,7 @@ func _fill(room: Room) -> void:
 	room.budget = [2.4, 4.3, 6.3][mini(depth, LAST_DEPTH) - 1] + 0.3 * step
 	var share := 1.0
 	match room.task:
-		Tasks.VIGIL, Tasks.AMBUSH:
+		Tasks.VIGIL, Tasks.AMBUSH, Tasks.RIFT:
 			share = 0.0
 		Tasks.CANDLES:
 			share = 0.55
@@ -531,7 +531,7 @@ func _offer(room: Room) -> void:
 
 # Where an offer stands: below the brazier, or above it when there is no room.
 func _shelf(room: Room, off: Vector2) -> Vector2:
-	for flip: float in [1.0, -1.0]:
+	for flip: float in ([-1.0, 1.0] if dungeon.over_rift(room.brazier + Vector2(0, 100)) else [1.0, -1.0]):
 		var p := room.brazier + Vector2(off.x, off.y * flip)
 		if not dungeon.is_solid(p) and not dungeon.is_solid(p + Vector2(20, 0)) and not dungeon.is_solid(p - Vector2(20, 0)):
 			return p
@@ -700,6 +700,9 @@ func wake_alone() -> void:
 	for room in dungeon.rooms:
 		if room.task == Tasks.VIGIL:
 			room.wave = ceili(room.kindle * 3.0)
+		elif room.task == Tasks.RIFT:
+			room.turns = floori(room.kindle * Rift.parts(self) + 0.01)
+			room.wave = ceili(room.kindle * Rift.parts(self) * Rift.WAVES.size())
 		elif room.task == Tasks.AMBUSH:
 			room.sprung = foes.any(func(foe: Foe) -> bool: return foe.room == room.id)
 
@@ -710,7 +713,7 @@ func _step_bolts() -> void:
 	for bolt in bolts:
 		bolt.t += DT
 		bolt.pos += bolt.vel * DT
-		if dungeon.is_solid(bolt.pos):
+		if dungeon.is_wall(bolt.pos):
 			bolt.t = 9.0
 			emit("fizz", bolt.pos)
 			continue

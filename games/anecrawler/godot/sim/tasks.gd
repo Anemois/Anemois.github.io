@@ -6,6 +6,7 @@ const FIGHT := "fight"
 const VIGIL := "vigil"
 const CANDLES := "candles"
 const AMBUSH := "ambush"
+const RIFT := "rift"
 
 # seconds the flame has to lie in the bowl
 const VIGIL_TIME := 12.0
@@ -40,6 +41,8 @@ static func step(world: World) -> void:
 				_vigil(world, room)
 			CANDLES:
 				_candle_room(world, room)
+			RIFT:
+				Rift.step(world, room)
 			_:
 				_kindle(world, room, room == here)
 

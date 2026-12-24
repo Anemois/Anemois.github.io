@@ -125,6 +125,7 @@ func all() -> void:
 	_cold()
 	_calls()
 	_leaves_lying()
+	_rift()
 	_gifts()
 	_next_floor()
 	_slow_stairs()
@@ -243,6 +244,45 @@ func _own_body() -> void:
 	seats[0].pad.move = Vector2.ZERO
 	run(0.6)
 	check(guest.world.heroes[0].pos.distance_to(seats[0].me().pos) < 3.0, "the guest sees the host elsewhere")
+
+
+# Both screens agree on the plates, on a throw into the chasm, and on who fell into it.
+func _rift() -> void:
+	table(11, 1)
+	var a := seats[0].world
+	var b := seats[1].world
+	var room := RiftsTest.room_of(a)
+	var mirror := b.dungeon.rooms[room.id]
+	room.wave = 99
+	check(mirror.task == Tasks.RIFT and mirror.plates == room.plates and mirror.brazier == room.brazier, "the plates lie elsewhere for a guest")
+	a.heroes[0].pos = Rift.sun(room)
+	seats[1].me().pos = Rift.moon(mirror)
+	run(2.0)
+	check(room.kindle > 0.15 and absf(mirror.kindle - room.kindle) < 0.06, "a guest on a plate does not count, or sees another fire: %.2f, %.2f" % [room.kindle, mirror.kindle])
+	check(Rift.warmth(b, mirror) == 1.0 and Rift.watcher(b, mirror) == seats[1].me(), "a guest sees the plates empty")
+	run(Rift.PART - 1.2)
+	check(room.turning > 0.0 and mirror.turning > 0.0 and seats[1].hears("turning") == 1, "a guest does not see the plates turn: %.2f, %.2f" % [room.turning, mirror.turning])
+	run(1.8)
+	check(room.sun == mirror.sun and seats[1].hears("turned") == 1, "a guest sees the other plate as the sun")
+	# over it goes, and the guest throws it down there
+	_click(seats[0], seats[1].me().pos)
+	run(1.0)
+	check(b.flame.in_hand(seats[1].me()) and a.flame.in_hand(a.heroes[1]), "the flame does not come over the rift")
+	a.heroes[0].pos = a.dungeon.rooms[0].center()
+	run(0.5)
+	_click(seats[1], Vector2(room.center().x, seats[1].me().pos.y))
+	run(1.6)
+	check(seats[0].hears("hop") == 1 and seats[1].hears("hop") == 1 and a.flame.burning and a.flame.state == Flame.LYING and a.flame.pos.distance_to(b.flame.pos) < 4.0,
+		"a guest's throw into the chasm is lost: %d %d, %s, %s" % [seats[0].hears("hop"), seats[1].hears("hop"), a.flame.pos, b.flame.pos])
+	var husk := a.spawn("husk", Vector2(room.center().x - 145.0, room.plates[0].y), room.id)
+	husk.awake = true
+	husk.go("reel")
+	husk.t = -9.0
+	run(0.4)
+	check(b.foe_by(husk.id) != null, "a guest does not see the husk")
+	husk.wound(a, 1, Vector2.RIGHT, 520.0, 0, true)
+	run(0.7)
+	check(a.foe_by(husk.id) == null and b.foe_by(husk.id) == null and seats[1].hears("plunge") == 1, "a guest does not see the husk fall")
 
 
 # A husk between the two, which never strikes by itself.

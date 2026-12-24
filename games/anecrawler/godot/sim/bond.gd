@@ -199,6 +199,11 @@ static func prey(world: World, p: Vector2) -> Hero:
 	if near == null or not party(world):
 		return near
 	var hunted := bearer(world)
+	if hunted != null and Rift.between(world, p, hunted.pos) != null:
+		# whoever stands on this side of a rift comes first
+		for hero in world.here:
+			if not hero.down and Rift.between(world, p, hero.pos) == null and hero.pos.distance_to(p) < hunted.pos.distance_to(p):
+				return hero
 	if hunted == null or near.pos.distance_to(p) < hunted.pos.distance_to(p) * CLOSER:
 		return near
 	return hunted

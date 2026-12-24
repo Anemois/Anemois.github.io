@@ -11,6 +11,8 @@ const H := CELL.y * ROWS
 const ROCK := 0
 const FLOOR := 1
 const DOOR := 2
+# nobody can stand there, but light, looks and whatever flies pass over it
+const RIFT := 5
 # what lies on the floor
 const STONE := 0
 const WATER := 1
@@ -37,6 +39,8 @@ var stairs := Vector2.ZERO
 # every way down. Above the last floor there are two.
 var ways := PackedVector2Array()
 var paths := AStarGrid2D.new()
+# what lies round the chasm of this floor
+var rift := Rect2()
 
 
 func generate(rng: RandomNumberGenerator, depth: int, place: String, boss: String) -> void:
@@ -45,16 +49,19 @@ func generate(rng: RandomNumberGenerator, depth: int, place: String, boss: Strin
 	soil.resize(W * H)
 	soil.fill(STONE)
 	var count := 7 if depth == 1 else 8
-	var cells := _walk(rng, count)
-	var tasks := _tasks(rng, count - 2)
+	# the first room with a rift comes after the first relic
+	var split := 3 if depth == 1 else rng.randi_range(2, 3)
+	var cells := _walk(rng, count, split)
+	var tasks := _tasks(rng, count - 2, split)
 	for i in count:
 		var kind := "start" if i == 0 else ("boss" if i == count - 1 else "fight")
 		_add_room(rng, cells[i], kind, i - 1, tasks[i - 1] if kind == "fight" else Tasks.FIGHT)
-	_add_sides(rng, cells, depth)
+	_add_sides(rng, cells, depth, split)
 	rooms[2].gift = true
 	for room in rooms:
 		if room.parent >= 0:
 			_connect(rng, rooms[room.parent], room)
+	_tear(rng, rooms[split])
 	for room in rooms:
 		_furnish(rng, room, boss)
 	var last := rooms[count - 1]
@@ -67,18 +74,24 @@ func generate(rng: RandomNumberGenerator, depth: int, place: String, boss: Strin
 	_bake()
 
 
-# The first room is a plain fight. After it each kind of task comes once, in any order, among fights.
-func _tasks(rng: RandomNumberGenerator, count: int) -> Array[String]:
+# The first room is a plain fight, and split is the one with the rift. The others are each kind of task once, in any order,
+# and fights. On the first floor, which is shorter, one of all those is missing.
+func _tasks(rng: RandomNumberGenerator, count: int, split: int) -> Array[String]:
 	var rest: Array[String] = [Tasks.VIGIL, Tasks.CANDLES, Tasks.AMBUSH]
 	while rest.size() < count - 1:
 		rest.append(Tasks.FIGHT)
 	var out: Array[String] = [Tasks.FIGHT]
 	while not rest.is_empty():
 		out.append(rest.pop_at(rng.randi_range(0, rest.size() - 1)))
+	# deeper there are two fights to spare, and one of them makes room
+	var spare := out.rfind(Tasks.FIGHT)
+	if count > 5 and spare > 0:
+		out[spare] = out[split - 1]
+	out[split - 1] = Tasks.RIFT
 	return out
 
 
-func _walk(rng: RandomNumberGenerator, count: int) -> Array[Vector2i]:
+func _walk(rng: RandomNumberGenerator, count: int, split: int) -> Array[Vector2i]:
 	while true:
 		var cells: Array[Vector2i] = [Vector2i(rng.randi_range(0, COLS - 1), rng.randi_range(0, ROWS - 1))]
 		while cells.size() < count:
@@ -86,9 +99,14 @@ func _walk(rng: RandomNumberGenerator, count: int) -> Array[Vector2i]:
 			if next.x < 0:
 				break
 			cells.append(next)
-		if cells.size() == count and not _side_cells(cells).is_empty():
+		if cells.size() == count and not _side_cells(cells, split).is_empty() and not _straight_down(cells, split):
 			return cells
 	return []
+
+
+# A rift needs a wall above or below it that has no door.
+func _straight_down(cells: Array[Vector2i], split: int) -> bool:
+	return cells[split - 1].x == cells[split].x and cells[split + 1].x == cells[split].x
 
 
 func _free_next(rng: RandomNumberGenerator, cells: Array[Vector2i], from: Vector2i) -> Vector2i:
@@ -100,10 +118,12 @@ func _free_next(rng: RandomNumberGenerator, cells: Array[Vector2i], from: Vector
 	return Vector2i(-1, -1) if options.is_empty() else options[rng.randi_range(0, options.size() - 1)]
 
 
-# Free cells beside the way: [parent, cell]
-func _side_cells(cells: Array[Vector2i]) -> Array[Array]:
+# Free cells beside the way, but not beside the room with the rift: [parent, cell]
+func _side_cells(cells: Array[Vector2i], split: int) -> Array[Array]:
 	var out: Array[Array] = []
 	for i in range(1, cells.size() - 1):
+		if i == split:
+			continue
 		for step: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 			var cell := cells[i] + step
 			if cell.x >= 0 and cell.y >= 0 and cell.x < COLS and cell.y < ROWS and not cells.has(cell):
@@ -112,11 +132,11 @@ func _side_cells(cells: Array[Vector2i]) -> Array[Array]:
 
 
 # Rooms nobody has to enter. The first one of a floor holds a relic, the second something else.
-func _add_sides(rng: RandomNumberGenerator, cells: Array[Vector2i], depth: int) -> void:
+func _add_sides(rng: RandomNumberGenerator, cells: Array[Vector2i], depth: int, split: int) -> void:
 	var prizes: Array[String] = ["relic", "heart" if rng.randf() < 0.55 else "oil"]
 	var used: Array[Vector2i] = []
 	var parents: Array[int] = []
-	var free := _side_cells(cells)
+	var free := _side_cells(cells, split)
 	while not free.is_empty() and used.size() < (1 if depth == 1 else 2):
 		var pick: Array = free.pop_at(rng.randi_range(0, free.size() - 1))
 		if used.has(pick[1]) or parents.has(pick[0]):
@@ -146,6 +166,9 @@ func _add_room(rng: RandomNumberGenerator, cell: Vector2i, kind: String, parent:
 			"ell", "ring", "isles":
 				size = Vector2i(17, 11)
 		if task == Tasks.CANDLES:
+			size = Vector2i(19, 12)
+		elif task == Tasks.RIFT:
+			room.shape = "rift"
 			size = Vector2i(19, 12)
 	room.id = rooms.size()
 	room.kind = kind
@@ -229,6 +252,39 @@ func _connect(rng: RandomNumberGenerator, a: Room, b: Room) -> void:
 			row.position += way
 
 
+# The chasm: from a wall without a door down to four tiles before the other one. There the bowl stands on the way across.
+func _tear(rng: RandomNumberGenerator, room: Room) -> void:
+	var up := true
+	var down := true
+	for door in doors:
+		if door.a == room.id or door.b == room.id:
+			var way: Vector2i = door.dir if door.a == room.id else -door.dir
+			up = up and way != Vector2i.UP
+			down = down and way != Vector2i.DOWN
+	var from_top := up and (not down or rng.randf() < 0.5)
+	var r := room.rect
+	var mid := r.position.x + r.size.x / 2
+	for i in r.size.y - 4:
+		var y := r.position.y + i if from_top else r.end.y - 1 - i
+		_carve(Rect2i(mid - 2, y, 5, 1), RIFT)
+		var side := 1 if rng.randf() < 0.5 else -1
+		if i == r.size.y - 5:
+			# it ends in a tip
+			_carve(Rect2i(mid - 2 if side < 0 else mid + 1, y, 2, 1), FLOOR)
+		elif (i < 1 or i > 3) and rng.randf() < 0.6:
+			# a ragged edge, but not beside the plates
+			var out := rng.randf() < 0.4
+			grid[y * W + mid + side * (3 if out else 2)] = RIFT if out else FLOOR
+	var far := 2.6 if from_top else r.size.y - 2.6
+	for side: float in [-1.0, 1.0]:
+		room.plates.append(room.center() + Vector2(side * Rift.APART * 0.5, (far - r.size.y * 0.5) * TILE))
+	room.brazier = Vector2(room.center().x, (r.position.y + (r.size.y - 2.4 if from_top else 2.4)) * TILE)
+	# the flame is wanted first on the bank where it comes in
+	room.sun = room.bank(room.entry)
+	rift = Rect2(mid - 3, r.position.y, 7, r.size.y)
+	rift = Rect2(rift.position * TILE, rift.size * TILE)
+
+
 func _rocky(rect: Rect2i) -> bool:
 	for y in range(rect.position.y, rect.end.y):
 		for x in range(rect.position.x, rect.end.x):
@@ -275,6 +331,8 @@ func _cover(rng: RandomNumberGenerator, room: Room, place: String) -> void:
 	for candle in candles:
 		if candle.room == room.id:
 			keep.append(candle.pos)
+	keep.append_array(room.plates)
+	gates.append_array(room.plates)
 	var blobs := 3 if room.kind == "start" else (6 if wet else 4)
 	for i in blobs:
 		var mid := Vector2(rng.randf_range(room.rect.position.x + 1.0, room.rect.end.x - 1.0), rng.randf_range(room.rect.position.y + 1.0, room.rect.end.y - 1.0))
@@ -328,7 +386,7 @@ func _bake() -> void:
 		var rock := grid[i] != FLOOR
 		solid[i] = 1 if rock else 0
 		var front := grid[i] == ROCK and i + W < W * H and grid[i + W] != ROCK
-		opaque[i] = 1 if rock and not front else 0
+		opaque[i] = 1 if rock and not front and grid[i] != RIFT else 0
 	paths.region = Rect2i(0, 0, W, H)
 	paths.cell_size = Vector2(TILE, TILE)
 	paths.offset = Vector2(TILE, TILE) * 0.5
@@ -366,6 +424,40 @@ func is_solid(p: Vector2) -> bool:
 	return t.x < 0 or t.y < 0 or t.x >= W or t.y >= H or solid[t.y * W + t.x] == 1
 
 
+# Only rock and doors: what stops a thing in the air.
+func is_wall(p: Vector2) -> bool:
+	return is_solid(p) and not over_rift(p)
+
+
+func over_rift(p: Vector2) -> bool:
+	return rift.has_point(p) and grid[index(p)] == RIFT
+
+
+# The nearest ground beside the chasm, for something that must not be lost in it.
+func ashore(p: Vector2) -> Vector2:
+	if not over_rift(p):
+		return p
+	for ring in range(1, 16):
+		for i in 16:
+			var q := p + Vector2.from_angle(i * TAU / 16.0) * ring * 12.0
+			if not is_solid(q) and not is_solid(q + p.direction_to(q) * 22.0):
+				return slide(q + p.direction_to(q) * 14.0, Vector2.ZERO, 8.0)
+	return p
+
+
+# Can feet go straight from a to b?
+func clear_way(a: Vector2, b: Vector2) -> bool:
+	if not clear_line(a, b):
+		return false
+	if not Rect2(a, Vector2.ZERO).expand(b).grow(1.0).intersects(rift):
+		return true
+	var n := ceili(a.distance_to(b) / 12.0)
+	for i in n:
+		if over_rift(a.lerp(b, float(i) / n)):
+			return false
+	return true
+
+
 func room_at(p: Vector2) -> Room:
 	var t := tile_of(p)
 	for room in rooms:
@@ -377,13 +469,14 @@ func room_at(p: Vector2) -> Room:
 # Moves a round body and slides it along walls, pillars and braziers.
 func slide(pos: Vector2, delta: Vector2, r: float, flies := false) -> Vector2:
 	var p := pos
+	var stops := is_wall if flies else is_solid
 	var x := p.x + delta.x
 	var side := r * signf(delta.x)
-	if delta.x != 0.0 and not is_solid(Vector2(x + side, p.y - r * 0.7)) and not is_solid(Vector2(x + side, p.y + r * 0.7)):
+	if delta.x != 0.0 and not stops.call(Vector2(x + side, p.y - r * 0.7)) and not stops.call(Vector2(x + side, p.y + r * 0.7)):
 		p.x = x
 	var y := p.y + delta.y
 	side = r * signf(delta.y)
-	if delta.y != 0.0 and not is_solid(Vector2(p.x - r * 0.7, y + side)) and not is_solid(Vector2(p.x + r * 0.7, y + side)):
+	if delta.y != 0.0 and not stops.call(Vector2(p.x - r * 0.7, y + side)) and not stops.call(Vector2(p.x + r * 0.7, y + side)):
 		p.y = y
 	if flies:
 		return p

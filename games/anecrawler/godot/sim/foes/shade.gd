@@ -43,7 +43,7 @@ func mind(world: World, dt: float) -> void:
 		"strike":
 			vel = Vector2.from_angle(strike) * (TIRED if lit and world.flame.poise > 0 and world.flame.loose < Loose.ALONE else LUNGE)
 			blow(world)
-			if t > 0.62 or world.dungeon.is_solid(pos + vel.normalized() * 24.0):
+			if t > 0.62 or world.dungeon.is_wall(pos + vel.normalized() * 24.0):
 				go("spent")
 		"spent":
 			# out of breath: the moment to hit it, if there is light
@@ -78,10 +78,10 @@ func _circle(world: World, prey: Hero, dt: float) -> void:
 		ring = flame.radius() + 22.0
 	var angle := (pos - hub).angle() + side * 0.5
 	var goal := hub + Vector2.from_angle(angle) * ring
-	if world.dungeon.is_solid(goal):
+	if world.dungeon.is_wall(goal):
 		# no room there: come in from the other way
 		goal = hub + Vector2.from_angle(angle + side * 1.1) * minf(ring, 210.0)
-		if world.dungeon.is_solid(goal) and int(t * 2.0) % 2 == 0:
+		if world.dungeon.is_wall(goal) and int(t * 2.0) % 2 == 0:
 			goal = world.dungeon.toward(pos, prey.pos)
 	walk(world, goal, 185.0 if not lit else 120.0, dt)
 	face = (prey.pos - pos).angle()

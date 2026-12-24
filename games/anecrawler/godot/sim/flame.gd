@@ -165,7 +165,7 @@ func fall(world: World) -> void:
 	t = 0.0
 	loose = 0.0
 	z = 0.0
-	pos = world.dungeon.slide(pos, Vector2.ZERO, 6.0)
+	pos = world.dungeon.slide(world.dungeon.ashore(pos), Vector2.ZERO, 6.0)
 	_find_dry(world)
 	world.emit("fall", pos)
 
@@ -231,7 +231,7 @@ func _roll(world: World, dt: float) -> void:
 	var step := to * (1.0 - 0.75 * t / ROLL_TIME) * dt
 	for axis: Vector2 in [Vector2(1, 0), Vector2(0, 1)]:
 		var next := pos + step * axis
-		if world.dungeon.is_solid(next + step.sign() * axis * 6.0):
+		if world.dungeon.is_wall(next + step.sign() * axis * 6.0):
 			to *= Vector2.ONE - 2.0 * axis
 			step *= Vector2.ONE - 2.0 * axis
 		else:
@@ -240,7 +240,9 @@ func _roll(world: World, dt: float) -> void:
 	_scorch(world, 30.0, 7, 320.0)
 	if burning:
 		Blaze.light(world, pos, 0.0)
-	if t >= ROLL_TIME:
+	if t >= ROLL_TIME and world.dungeon.over_rift(pos):
+		_hop(world)
+	elif t >= ROLL_TIME:
 		state = LYING
 		t = 0.0
 		z = 0.0
@@ -253,7 +255,7 @@ func _lie(world: World, dt: float) -> void:
 	if world.mirror or not burning:
 		return
 	Loose.step(world, dt)
-	if Wind.blows(world) and poise < 1:
+	if Wind.blows(world) and poise < 1 and not Rift.cradled(world):
 		pos = world.dungeon.slide(pos, Wind.way(world) * Wind.PUSH * dt, 8.0)
 		_scorch(world, 34.0, 5, 200.0, true)
 	if world.tick % 12 == 0:
@@ -311,7 +313,7 @@ func set_down(world: World, hero: Hero) -> void:
 	t = 0.0
 	poise = 1
 	holder = hero.id
-	pos = world.dungeon.slide(hero.pos, Vector2(hand * 0.8, 6), 6.0)
+	pos = Rift.settle(world, world.dungeon.slide(hero.pos, Vector2(hand * 0.8, 6), 6.0))
 	_find_dry(world)
 	world.emit("set", pos, {"id": hero.id})
 
@@ -358,7 +360,7 @@ func _fly(world: World) -> void:
 		to += Wind.way(world) * 170.0 * World.DT
 	var part := minf(t / flight, 1.0)
 	var next := from.lerp(to, part)
-	var hit_wall := world.dungeon.is_solid(next)
+	var hit_wall := world.dungeon.is_wall(next)
 	if not hit_wall:
 		pos = next
 	z = sin(part * PI) * (30.0 + from.distance_to(to) * 0.22) + 24.0 * (1.0 - part)
@@ -378,7 +380,7 @@ func _home_in(world: World) -> void:
 	to = friend.pos
 	var part := minf(t / flight, 1.0)
 	var next := from.lerp(to, part)
-	if world.dungeon.is_solid(next):
+	if world.dungeon.is_wall(next):
 		land(world)
 		return
 	pos = next
@@ -389,12 +391,15 @@ func _home_in(world: World) -> void:
 
 
 func land(world: World) -> void:
-	state = LYING
 	lock = -1
+	if world.dungeon.over_rift(pos):
+		_hop(world)
+		return
+	state = LYING
 	t = 0.0
 	z = 0.0
 	# not inside a pillar or a brazier
-	pos = world.dungeon.slide(pos, Vector2.ZERO, 6.0)
+	pos = Rift.settle(world, world.dungeon.slide(pos, Vector2.ZERO, 6.0))
 	if burning and world.dungeon.soil_at(pos) == Dungeon.WATER and not Tasks.nested(world, world.dungeon.room_at(pos)):
 		_drown(world)
 	elif Daw.has_it(world, pos):
@@ -407,6 +412,18 @@ func land(world: World) -> void:
 		world.emit("land", pos, {"id": holder})
 	else:
 		world.emit("thud", pos, {"id": holder})
+
+
+# The dark below has no use for it: it dips, spits, and leaps out onto the nearer bank.
+func _hop(world: World) -> void:
+	state = FLYING
+	from = pos
+	to = world.dungeon.ashore(pos)
+	flight = Rift.HOP
+	t = 0.0
+	burned.clear()
+	hurt(world, minf(Rift.DIP, fuel * 0.5))
+	world.emit("hop", pos, {"id": holder, "angle": from.angle_to_point(to)})
 
 
 # Thrown right at a friend, it never touches the floor. In a mirror this is only a good guess, so nothing is said.

@@ -86,6 +86,35 @@ void fragment() {
 		tone = 0.08 + 0.75 * iron;
 		bump = vec2(0.0, 0.5);
 		outline = iron * 0.7;
+	} else if (kind == 5.0) {
+		// a chasm: a ragged lip, the wall below it that is seen from the front, narrow flanks, and then only the dark
+		float up = inside.y * 48.0;
+		for (float i = 1.0; i < 5.0; i += 1.0) {
+			if (kind_at(cell - vec2(0.0, i)) != 5.0) break;
+			up += 48.0;
+		}
+		float east = kind_at(cell + vec2(1.0, 0.0)) != 5.0 ? (1.0 - inside.x) * 48.0 : 48.0;
+		float west = kind_at(cell - vec2(1.0, 0.0)) != 5.0 ? inside.x * 48.0 : 48.0;
+		float south = kind_at(cell + vec2(0.0, 1.0)) != 5.0 ? (1.0 - inside.y) * 48.0 : 48.0;
+		float rag = (fine - 0.5) * 13.0 + (n - 0.5) * 12.0 + (hash(floor(at / 11.0)) - 0.5) * 3.0;
+		float flank = min(east, west);
+		float brim = min(min(flank, south), up) + rag - 4.0;
+		if (brim < 0.0) {
+			// what is left of the stones at the edge
+			tone = 0.42 + 0.2 * hash(floor(t * 2.0));
+			outline = 0.75 * smoothstep(-3.5, -0.5, brim);
+		} else {
+			float down = (1.0 - smoothstep(6.0, mix(82.0, 170.0, here.b), up + rag)) * 0.8;
+			float beside = (1.0 - smoothstep(2.0, mix(24.0, 40.0, here.b), flank + rag)) * 0.62;
+			vec2 b = vec2(t.x * 1.4 + step(0.5, fract(up / 38.0)) * 0.5 + n, up / 19.0);
+			vec2 f = fract(b);
+			vec2 px = min(f, 1.0 - f) * vec2(34.0, 19.0);
+			float brick = mix(0.12, 1.0, smoothstep(0.6, 2.6, min(px.x, px.y) + (fine - 0.5) * 6.0)) * (0.7 + 0.5 * hash(floor(b)));
+			float hang = abs(fract((at.y + at.x * 0.35) / 8.0) - 0.5) * 2.0;
+			tone = max(down * brick, beside * smoothstep(0.25, 0.6, hang));
+			bump = down > beside ? vec2(0.0, 0.75) : vec2(east < west ? -0.7 : 0.7, 0.0);
+			outline = (1.0 - smoothstep(0.0, 2.2, brim)) * 0.8 + down * brick * 0.10;
+		}
 	} else {
 		// the top of a wall: ink, with a carved edge along the rooms
 		float edge = 48.0;
@@ -137,6 +166,16 @@ void fragment() {
 		float lick = texture(noise, vec2(at.x / 150.0, at.y / 210.0 + TIME * 0.55)).r;
 		float hot = smoothstep(0.35, 0.62, on.b * 0.9 + (lick - 0.5) * 1.1 * step(0.02, on.b));
 		own = hot * mix(vec3(0.85, 0.22, 0.05), vec3(1.0, 0.80, 0.38), smoothstep(0.5, 0.72, lick + on.b * 0.15)) + on.b * vec3(0.30, 0.09, 0.02);
+	}
+	if (kind == 5.0 && tone < 0.4) {
+		// far down something cold drifts by, in the strokes of the print, and motes rise out of it
+		float bank = texture(noise, vec2(at.x / 330.0 + TIME * 0.011, at.y / 170.0 - TIME * 0.017)).r;
+		float row = abs(fract((at.y + sin(at.x / 31.0 + TIME * 0.5) * 3.0) / 10.0) - 0.5) * 2.0;
+		float mist = smoothstep(0.50, 0.64, bank - row * 0.13) * (1.0 - tone * 2.5);
+		vec2 q = vec2(at.x + sin(TIME * 0.6 + floor(at.y / 34.0)) * 7.0, at.y + TIME * 9.0) / 34.0;
+		vec2 dot_at = vec2(0.3) + 0.4 * vec2(hash(floor(q)), hash(floor(q) + 4.0));
+		float mote = step(0.72, hash(floor(q) + 8.0)) * smoothstep(0.075, 0.03, distance(fract(q), dot_at)) * (0.55 + 0.45 * sin(TIME * 1.7 + 40.0 * hash(floor(q))));
+		own = gloom * (0.05 + 0.20 * mist) + vec3(0.62, 0.82, 0.95) * mote * 0.55;
 	}
 	NORMAL = normalize(vec3(bump, 0.7));
 	float line = abs(fract(stroke) - 0.5) * 2.0;

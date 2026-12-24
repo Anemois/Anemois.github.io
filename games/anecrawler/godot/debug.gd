@@ -5,6 +5,7 @@ extends RefCounted
 #   ?at=boss       or gift, stairs, a room number, or a lone husk, shade, warden, snuffer, daw
 #   ?at=huddle     or guard, ring, thieves, swarm, eclipse, bargain: that group in a plain fight, you just inside its door
 #   ?at=vigil      or candles, ambush, side, pair, bell, drinker     ?place=cistern|bellows|tinder|halls   ?boss=pair|bell|drinker
+#   ?at=rift       the room that a chasm splits (players=2: with a friend)
 #   ?at=fallen     a friend lies hurt in the dark across a fighting room, you hold the flame;  ?at=pass  foes between you and a friend.
 #                  Both with players=2 (the friend is a bot) or, in two tabs, in the address of both the host and the guest.
 #   ?at=stamp      husks run at a flame that lies loose, you stand by (god=1 keeps you alive; without bot=1 nobody helps it)
@@ -106,7 +107,12 @@ static func _go(world: World, at: String) -> void:
 		target = rooms[2]
 	elif at in ["boss", "stairs", "won", "end", "pair", "bell", "drinker"]:
 		target = rooms[world.boss.room]
-	elif at in ["vigil", "candles", "ambush"]:
+	elif at in ["vigil", "candles", "ambush", "rift"]:
+		if not rooms.any(func(room: Room) -> bool: return room.task == at):
+			# the first floor lacks one of them, the next has all
+			world.depth = 2
+			world._build()
+			rooms = world.dungeon.rooms
 		for room in rooms:
 			if room.task == at:
 				target = room

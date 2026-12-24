@@ -36,6 +36,8 @@ var wick_t := 0.0
 var wick_n := 0.0
 # what was out of my reach just now: {to, why, left}
 var short := {}
+# foes on their way down into a chasm (rifts.gd)
+var falling: Array[Dictionary] = []
 var _before := {}
 var _shake := 0.0
 var _felt := 1.0
@@ -70,6 +72,7 @@ func _new_floor() -> void:
 	ground.marks.clear()
 	actors.looks.clear()
 	turned.clear()
+	falling.clear()
 	short = {}
 	wick_t = 0.0
 	lock = -1
@@ -112,7 +115,7 @@ func advance(dt: float, part: float, aim: Vector2) -> void:
 	var hero := me()
 	var p := place(-1 - hero.id, hero.pos)
 	var ahead := (aim - p).limit_length(420.0) * 0.17
-	camera.position = camera.position.lerp(p + ahead + frame + Vector2(0, -14), 1.0 - exp(-7.0 * dt))
+	camera.position = camera.position.lerp(p + ahead + Rifts.lean(world, p) + frame + Vector2(0, -14), 1.0 - exp(-7.0 * dt))
 	_shake = move_toward(_shake, 0.0, dt * 38.0)
 	_punch = move_toward(_punch, 0.0, dt * 0.35)
 	camera.offset = Vector2(sin(time * 71.0), cos(time * 83.0)) * _shake
@@ -138,6 +141,7 @@ func advance(dt: float, part: float, aim: Vector2) -> void:
 		if foe.kind == "drinker" and foe.awake and not foe.lit and randf() < 0.5:
 			sparks.add(Sparks.SMOKE, foe.pos + Vector2(randf_range(-32, 32), randf_range(-90, 0)), Vector2(0, -20), 0.9, 26.0, Color(0.12, 0.15, 0.2, 0.5))
 	_weather(dt)
+	Rifts.advance(self, dt)
 	for bolt in world.bolts:
 		sparks.add(Sparks.EMBER, bolt.pos - Vector2(0, 16), Vector2.ZERO, 0.25, 9.0, Art.GOLD)
 
@@ -195,6 +199,31 @@ func show_event(e: Dictionary) -> void:
 			ground.mark(p, 30.0 + 22.0 * (big - 1), Color(0.015, 0.01, 0.015, 0.92))
 			shake(6.0 * big)
 			_punch = 0.02 * big
+		"plunge":
+			Rifts.fall(self, e)
+			shake(5.0)
+			_punch = 0.02
+			sparks.spray(Sparks.SHARD, up, 12, e.angle, 0.7, 420.0, 0.5, 4.0, Color(0.6, 0.55, 0.5))
+			sparks.spray(Sparks.SMOKE, p, 7, e.angle, 0.9, 160.0, 0.8, 18.0, Color(0.5, 0.45, 0.4, 0.35))
+		"hop":
+			lamp.kick(0.5)
+			sparks.spray(Sparks.SMOKE, p, 14, -PI * 0.5, 1.4, 200.0, 0.9, 20.0, Color(0.5, 0.62, 0.72, 0.4))
+			sparks.spray(Sparks.EMBER, p, 18, e.angle, 0.8, 330.0, 0.7, 4.5, Art.HOT)
+		"rift":
+			_felt = 1.0
+			shake(7.0)
+			_rift_dust(int(world.dungeon.room_at(p).id))
+		"turning":
+			_felt = 1.0
+			shake(6.0)
+			_rift_dust(int(e.room))
+		"turned":
+			_felt = 1.0
+			shake(8.0)
+			lamp.kick(0.3)
+			for i in 2:
+				var room := world.dungeon.rooms[int(e.room)]
+				sparks.spray(Sparks.EMBER if i == room.sun else Sparks.SHARD, room.plates[i], 26, 0.0, PI, 300.0, 0.7, 4.5, Art.HOT if i == room.sun else Art.COLD)
 		"feed":
 			for i in clampi(int(e.n * 0.7), 3, 16):
 				sparks.add(Sparks.MOTE, up, Vector2.from_angle(randf() * TAU) * randf_range(90, 260), 2.0, randf_range(3.0, 5.5), Art.EMBER)
@@ -389,3 +418,10 @@ func show_event(e: Dictionary) -> void:
 				sparks.add(Sparks.MOTE, up, Vector2.from_angle(randf() * TAU) * randf_range(120, 300), 2.0, randf_range(3.5, 6.0), Art.GOLD)
 		"spit", "gift":
 			sparks.spray(Sparks.EMBER, up, 8, 0.0, PI, 160.0, 0.5, 4.0, Art.EMBER)
+
+
+# Stone grinds on stone: dust from both plates and out of the chasm.
+func _rift_dust(id: int) -> void:
+	var room := world.dungeon.rooms[id]
+	for p: Vector2 in [room.plates[0], room.plates[1], Vector2(room.center().x, room.plates[0].y)]:
+		sparks.spray(Sparks.SMOKE, p, 9, 0.0, PI, 150.0, 1.0, 20.0, Color(0.5, 0.45, 0.4, 0.3))

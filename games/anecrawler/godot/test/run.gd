@@ -19,6 +19,7 @@ func _initialize() -> void:
 		RulesTest.new(check).all()
 		BondsTest.new(check).all()
 		WickTest.new(check).all()
+		RiftsTest.new(check).all()
 		quit(1 if failed else 0)
 		return
 	_floors()
@@ -31,6 +32,7 @@ func _initialize() -> void:
 	RulesTest.new(check).all()
 	BondsTest.new(check).all()
 	WickTest.new(check).all()
+	RiftsTest.new(check).all()
 	for players in [1, 2]:
 		for i in 4:
 			_run(players, 100 + i)
@@ -64,8 +66,10 @@ func _floors() -> void:
 		for candle in world.candles:
 			check(not d.is_solid(candle.pos), "seed %d: a candle in a wall" % i)
 			check(not d.paths.get_id_path(Dungeon.tile_of(world.heroes[0].pos), Dungeon.tile_of(candle.pos)).is_empty(), "seed %d: a candle out of reach" % i)
-		for task: String in [Tasks.VIGIL, Tasks.CANDLES, Tasks.AMBUSH]:
-			check(d.rooms.any(func(room: Room) -> bool: return room.task == task), "seed %d: no %s" % [i, task])
+		# the first floor is too short for all of them
+		var missing := [Tasks.VIGIL, Tasks.CANDLES, Tasks.AMBUSH].filter(func(task: String) -> bool:
+			return not d.rooms.any(func(room: Room) -> bool: return room.task == task)).size()
+		check(missing <= (1 if i % 3 == 0 else 0), "seed %d: %d kinds of room are missing" % [i, missing])
 		for foe in world.foes:
 			check(not d.is_solid(foe.pos), "seed %d: %s in a wall" % [i, foe.kind])
 
@@ -289,7 +293,7 @@ func _show() -> void:
 	var hud := Hud.new(stage)
 	root.add_child(stage)
 	root.add_child(hud)
-	for at: String in ["husk", "shade", "warden", "snuffer", "boss", "gift", "stairs", "4", "vigil", "candles", "ambush", "side", "pair", "bell", "fallen", "pass",
+	for at: String in ["husk", "shade", "warden", "snuffer", "boss", "gift", "stairs", "4", "vigil", "candles", "ambush", "rift", "side", "pair", "bell", "fallen", "pass",
 			"daw", "huddle", "guard", "ring", "thieves", "swarm", "eclipse", "bargain", "stamp", "longing", "char", "mend"]:
 		for level in [1, 3]:
 			var place := Place.ALL[(at.length() + level) % 4]

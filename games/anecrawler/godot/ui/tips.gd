@@ -38,6 +38,7 @@ var _glad_t := 0.0
 var _mend_t := 0.0
 var _weak_t := 0
 var _friend_t := 0
+var _turns := 0
 
 
 func learn(what: String) -> void:
@@ -94,6 +95,10 @@ func hear(e: Dictionary, world: World, my_id: int) -> void:
 				learn(what)
 		"vigil":
 			learn("bowl")
+		"turned":
+			_turns += 1
+			if _turns > 1:
+				learn("rift")
 		"candle":
 			if e.n > 1:
 				learn("candles")
@@ -140,6 +145,10 @@ func _choose(world: World, hero: Hero) -> String:
 			return tip
 	if not flame.burning:
 		return "The flame is out, and the cold bites.  Carry it to a burning brazier, quick"
+	if not known.has("rift"):
+		var split := world.dungeon.room_at(hero.pos)
+		if split != null and split.task == Tasks.RIFT and not split.lit:
+			return _rift(world, hero, split)
 	if world.stairs_open and not known.has("stairs"):
 		return "Carry the flame down the stairs" if world.ways.is_empty() else "Two ways down.  Who carries the flame chooses."
 	if _glad_t > 0.0 and Bond.party(world):
@@ -224,3 +233,21 @@ func _lying(world: World, hero: Hero) -> String:
 	if world.is_lit(hero.pos):
 		return "The light keeps the cold away.  Your friend can lift you, or throw you the flame"
 	return "When the ring runs out, the cold takes a life for good.  Crawl to the light" if hero.max_hp > Bond.LEAST else "Crawl to the light.  Your friend can lift you"
+
+
+# In a room with a rift: what I can do right now. The same signs are on the plates.
+func _rift(world: World, hero: Hero, room: Room) -> String:
+	var flame := world.flame
+	var bearer := flame.in_hand(hero)
+	var friend := world.here.any(func(one: Hero) -> bool: return one != hero and not one.down and world.dungeon.room_at(one.pos) == room)
+	if room.turning > 0.0 or room.turns > 0 and Rift.warmth(world, room) == 0.0 and room.bank(flame.pos) != room.sun:
+		if bearer:
+			return "The plates change places.  Throw the flame over the rift"
+		return "The plates change places.  The flame has to come to you" if friend else "The plates change places.  Fetch the flame, and throw it over the rift"
+	if Rift.warmth(world, room) > 0.0:
+		if Rift.watcher(world, room) != null:
+			return "Hold both plates"
+		return "The other plate wants somebody with empty hands" if bearer else "Stand on the cold plate, over the rift"
+	if bearer:
+		return "One plate wants the flame, the other a friend with empty hands" if friend else "Set the flame on the burning sign, then run round to the other plate"
+	return "Stand on the cold plate, over the rift.  Your friend brings the flame to the other" if friend else ""

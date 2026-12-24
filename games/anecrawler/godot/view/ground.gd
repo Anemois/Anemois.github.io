@@ -38,6 +38,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	_stairs(world)
 	_gates(world)
+	Rifts.under(self)
 	_tasks(world)
 	_coals(world)
 	_shadows(world)
@@ -155,7 +156,7 @@ func _tasks(world: World) -> void:
 			for i in 12:
 				var way := Vector2.from_angle(-PI * 0.5 + i * TAU / 12.0)
 				draw_line(room.brazier + way * 50.0, room.brazier + way * 66.0, Art.INK, 3.0)
-		elif room.kindle > 0.0:
+		elif room.kindle > 0.0 and room.task != Tasks.RIFT:
 			draw_arc(room.brazier, 40.0, -PI * 0.5, -PI * 0.5 + TAU * room.kindle, 40, Art.EMBER, 5.0)
 			draw_arc(room.brazier, 40.0, 0.0, TAU, 40, Color(Art.EMBER, 0.2), 2.0)
 		if Tasks.guarded(world, room):

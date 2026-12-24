@@ -29,6 +29,12 @@ var entry := Vector2.ZERO
 var budget := 0.0
 var wave := 0
 var sprung := false
+# a room with a rift (rift.gd): the plates on its left and right bank, which of them is the sun now, how often they have
+# changed places, and seconds until they do so again
+var plates := PackedVector2Array()
+var sun := 0
+var turns := 0
+var turning := 0.0
 
 
 func center() -> Vector2:
@@ -37,3 +43,8 @@ func center() -> Vector2:
 
 func area() -> Rect2:
 	return Rect2(Vector2(rect.position) * Dungeon.TILE, Vector2(rect.size) * Dungeon.TILE)
+
+
+# 0 left of the rift, 1 right of it.
+func bank(p: Vector2) -> int:
+	return int(p.x > center().x)

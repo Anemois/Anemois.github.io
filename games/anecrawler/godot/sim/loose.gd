@@ -66,6 +66,9 @@ static func step(world: World, dt: float) -> void:
 		return
 	var was := flame.loose
 	flame.loose += dt
+	if Rift.cradled(world):
+		flame.loose = minf(flame.loose, maxf(was, ALONE - 0.1))
+		return
 	if floori((flame.loose - ALONE) / WHIMPER) > floori((was - ALONE) / WHIMPER) and flame.loose >= ALONE:
 		world.emit("gutter", flame.pos, {"n": gutter(flame)})
 	flame.hurt(world, WASTE * gutter(flame) * dt)
@@ -76,6 +79,9 @@ static func step(world: World, dt: float) -> void:
 static func tempts(world: World, foe: Foe) -> bool:
 	var flame := world.flame
 	if flame.loose < CALM or not open(world):
+		return false
+	# to them it is out of reach over there
+	if not foe.flies and Rift.between(world, foe.pos, flame.pos) != null:
 		return false
 	var room := world.dungeon.room_at(flame.pos)
 	return room != null and room.id == foe.room or foe.pos.distance_to(flame.pos) < SCENT and world.dungeon.clear_line(foe.pos, flame.pos)

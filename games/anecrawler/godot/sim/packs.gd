@@ -66,7 +66,7 @@ static func foes(pack: String, budget: float, crowd := 1) -> Array[String]:
 static func deal(rng: RandomNumberGenerator, rooms: Array[Room], place: String, depth: int) -> void:
 	var used := {}
 	for room in rooms:
-		if room.task == Tasks.VIGIL:
+		if room.task in [Tasks.VIGIL, Tasks.RIFT]:
 			room.pack = WATCH
 	for room in rooms:
 		if room.kind not in ["fight", "side"] or room.pack != "":
