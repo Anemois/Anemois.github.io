@@ -204,8 +204,11 @@ func update(delta: float) -> void:
 	_flags.queue_redraw()
 	_pier.visible = not battle.ships.is_empty() and not ships.visible
 	_pier.position = Vector2((screen.x - Tuning.FIELD.x) / 2.0 + 1106, screen.y - 160)
-	_start.visible = battle.phase == Battle.Phase.BREAK and battle.break_time > Tuning.BREAK_TIME and not ships.visible
-	if _start.visible:
+	_start.visible = not ships.visible and (battle.can_call() or battle.can_call_next() or battle.phase == Battle.Phase.BREAK and battle.break_time > Tuning.BREAK_TIME)
+	if _start.visible and (battle.can_call() or battle.can_call_next()):
+		_start.text = "Call wave %d\n+%d gold" % ([battle.wave, battle.call_pay()] if battle.can_call() else [battle.wave + 1, battle.next_pay()])
+		_start.position = Vector2(screen.x - _start.size.x - 14, screen.y - 84)
+	elif _start.visible:
 		_start.text = "Start" if battle.resting else "Start now   %d" % ceili(battle.break_left)
 		# beside the cards: over the field it would hide the route's lowest bend
 		_start.position = Vector2(screen.x - _start.size.x - 14, screen.y - 84)

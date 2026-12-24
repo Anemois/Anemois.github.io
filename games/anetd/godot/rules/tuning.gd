@@ -10,6 +10,11 @@ const START_GOLD := 110
 ## The breath before a wave: the wind turns and the towers sail. After a lost one there is time to think.
 const BREAK_TIME := 6.0
 const LOST_TIME := 10.0
+## A called wave comes this much faster. Skipped seconds are paid as if a wave's gold came evenly in so many.
+const CALL_PACE := 3.0
+const WAVE_SECONDS := 60.0
+## Calling the next wave while this one flies pays this part of what is still in the sky.
+const CALL_PART := 0.5
 ## After a ship's course is taken, and in a new sky (as good as for ever).
 const SHIP_TIME := 25.0
 const REST := 1e6
@@ -242,9 +247,9 @@ static func comfort(wave: int, tries: int) -> int:
 	return clear_bonus(wave) * mini(tries + 2, 6) / 2
 
 
-## A wave that has won twice in a row comes back a little weaker each time.
+## A wave that has won twice in a row comes back half as strong: nobody meets the same wall for long.
 static func weary(tries: int) -> float:
-	return pow(0.75, maxi(0, tries - 1))
+	return pow(0.5, maxi(0, tries - 1))
 
 
 ## Later waves drift faster.

@@ -21,6 +21,9 @@ var _ghost_wind := Vector2.ZERO
 var _ghost_shown := 0.0
 var _built := Vector2(9, 9)
 var _time := 0.0
+## The player's gust: 1 when it blows, fading, while the streaks run backwards.
+var gust := 0.0
+var _back := 0.0
 
 
 func _ready() -> void:
@@ -37,6 +40,10 @@ func _ready() -> void:
 
 func update(delta: float) -> void:
 	_time += delta
+	if gust > 0.0:
+		_back += delta * 1100.0 * smoothstep(0.0, 0.5, gust)
+		gust = maxf(0.0, gust - delta / 1.5)
+		_ribbon.material.set_shader_parameter("back", _back)
 	if battle.wind != _built:
 		_built = battle.wind
 		var long := battle.route.length + BEFORE

@@ -4,6 +4,8 @@ extends RefCounted
 var id := 0
 var kind := "plain"
 var layers := 1
+## The wave it came with: after an early call two are in the sky.
+var wave := 1
 ## Health left in the layer on top (or of the whole airship).
 var hp := 1.0
 var hp_max := 1.0
@@ -21,6 +23,10 @@ var weight := 1.0
 var haste := 1.0
 ## Speed it is being blown back with; fades by itself.
 var push := 0.0
+## How far the player's gust still carries it back, see Gust.
+var blown := 0.0
+## It tumbles in the still air that the gust made.
+var tumbling := false
 ## Grows each time it is blown or held and makes that weaker, so nothing can be stalled forever.
 var tired := 0.0
 var chill := 0.0

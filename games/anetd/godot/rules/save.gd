@@ -24,12 +24,14 @@ static func pack(battle: Battle, settings: Dictionary) -> String:
 			entry.to_x = roundf(tower.plan.x)
 			entry.to_y = roundf(tower.plan.y)
 		towers.append(entry)
+	# a wave left behind by an early call is not won yet
+	var at: int = battle.behind.get("wave", battle.wave)
 	var winds := {}
 	for wave: int in battle.forecast:
-		if wave >= battle.wave:
+		if wave >= at:
 			winds[str(wave)] = Courses.pack_winds([battle.forecast[wave]])
 	return JSON.stringify({
-		"version": VERSION, "wave": battle.wave, "best": battle.best, "gold": battle.gold,
+		"version": VERSION, "wave": at, "best": battle.best, "gold": battle.gold,
 		"towers": towers, "settings": settings,
 		# since version 2
 		"seen": battle.seen, "luck": battle.luck, "income": snappedf(battle.income, 0.01), "resting": battle.resting,

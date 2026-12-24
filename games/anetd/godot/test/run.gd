@@ -4,6 +4,7 @@ extends SceneTree
 const Bot := preload("res://demo.gd")
 const SkyTests := preload("res://test/sky.gd")
 const Games := preload("res://test/games.gd")
+const HandTests := preload("res://test/hand_tests.gd")
 
 var failed := false
 
@@ -24,6 +25,7 @@ func _initialize() -> void:
 		choices()
 		quit(1 if failed else 0)
 		return
+	hands()
 	wind_and_route()
 	reach()
 	layers_and_armour()
@@ -57,6 +59,14 @@ func away_and_rising() -> void:
 	tests.expect = expect
 	tests.arena = arena
 	tests.run = run
+	tests.all()
+
+
+## The gust and the early call, in hand_tests.gd.
+func hands() -> void:
+	var tests := HandTests.new()
+	tests.expect = expect
+	tests.arena = arena
 	tests.all()
 
 

@@ -141,7 +141,11 @@ func _one(x: float, head: String, text: String, wind: Vector2, ink: Color, color
 	draw_string(font, Vector2(x + 60, 24), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(Look.SOFT, 0.9))
 	if (x > 0.0) == (_side() == 1):
 		draw_string(font, Vector2(x + 98, 24), _verdict(), HORIZONTAL_ALIGNMENT_LEFT, 150, 15, color)
-	draw_string(font, Vector2(x + 60, 45), text, HORIZONTAL_ALIGNMENT_LEFT, FLOCK - 62, 17, ink)
+	# the longest names ("Northwesterly, strong") are set a little smaller, or they would be cut off
+	var fits := 17
+	while fits > 12 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fits).x > FLOCK - 66:
+		fits -= 1
+	draw_string(font, Vector2(x + 60, 45), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fits, ink)
 	var kinds := _leaders(battle.wave + int(x > 0.0))
 	for i in kinds.size():
 		var said := str(kinds[i][1])

@@ -11,7 +11,7 @@ var on := true
 var awake := false
 
 var _streams := {}
-var _todo: Array[String] = ["pop", "shot", "lance", "puff", "zap", "chip", "break", "place", "upgrade", "coin", "clear", "leak", "lost", "whirl", "click", "burst", "lob", "blast", "sail", "solved", "arc", "fence", "frost", "echo", "fling", "lit", "horn", "rise", "wind"]
+var _todo: Array[String] = ["pop", "shot", "lance", "puff", "zap", "chip", "break", "place", "upgrade", "coin", "clear", "leak", "lost", "whirl", "click", "burst", "lob", "blast", "sail", "solved", "arc", "fence", "frost", "echo", "fling", "lit", "horn", "rise", "wind", "gust", "hush"]
 var _voices: Array[AudioStreamPlayer] = []
 var _bed := AudioStreamPlayer.new()
 var _last := {}
@@ -129,6 +129,15 @@ func _make(sound: String) -> AudioStreamWAV:
 			var gust := _soft(0.12, func(t: float) -> float: return pow(sin(PI * t / 4.2), 2.0) * 1.5)
 			return _build(4.2, func(t: float) -> float: return float(gust.call(t)) + (sin(TAU * 98.0 * t) + sin(TAU * 146.8 * t) * minf(1.0, t)
 				+ sin(TAU * 246.9 * t) * clampf(t - 0.8, 0.0, 1.0) + sin(TAU * 392.0 * t) * clampf(t - 1.6, 0.0, 1.0)) * 0.13 * minf(1.0, (4.2 - t) * 0.8), RATE / 2)
+		"gust":
+			# a deep thump, and out of it air that rises as it runs away
+			var air := _soft(0.34, func(t: float) -> float: return minf(1.0, t * 14.0) * pow(maxf(0.0, 1.0 - t / 1.7), 1.6) * 2.1)
+			return _build(1.7, func(t: float) -> float: return (sin(TAU * (44.0 * t + 6.0 * (1.0 - exp(-t * 14.0)))) * 0.95 * exp(-t * 4.2) + float(air.call(t))
+				+ sin(TAU * (120.0 * t + 130.0 * t * t)) * 0.16 * sin(PI * minf(1.0, t / 1.5)) * exp(-t * 1.2)))
+		"hush":
+			# breathing in
+			var breath := _soft(0.16, func(t: float) -> float: return pow(t / 0.6, 2.0) * smoothstep(0.6, 0.5, t) * 1.8)
+			return _build(0.6, func(t: float) -> float: return float(breath.call(t)))
 		"horn":
 			# a ship's horn, two notes, far away over the clouds
 			return _build(1.7, func(t: float) -> float:

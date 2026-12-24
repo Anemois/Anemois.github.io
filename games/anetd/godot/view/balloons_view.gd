@@ -35,6 +35,11 @@ func _draw() -> void:
 		var hit := maxf(0.0, b.squash)
 		var squash := Vector2(1.0 + 0.22 * hit, 1.0 - 0.18 * hit)
 		var turn := lean + sin(beat * 0.8) * 0.05 - clampf(b.push / 1600.0, 0.0, 0.3)
+		if b.blown > 0.0 or b.tumbling:
+			# head over heels while it is carried back, then rocking on its side
+			var tip := clampf(b.blown / 160.0, 0.0, 1.0)
+			turn -= lerpf(0.9 + 0.5 * sin(_time * 3.0 + b.phase), 1.6 + b.blown * 0.018, tip)
+			at += Vector2(sin(b.phase * 3.0), cos(b.phase * 5.0)) * 9.0
 		match b.kind:
 			"airship":
 				_airship(b, at, squash)
@@ -42,7 +47,7 @@ func _draw() -> void:
 			"swift":
 				var size: float = Tuning.LAYER_SIZE[b.layers] * 0.92
 				# leans into its flight and trembles with speed
-				turn = 0.24 + sin(beat * 1.6) * 0.08 - clampf(b.push / 900.0, 0.0, 0.6)
+				turn = 0.24 + sin(beat * 1.6) * 0.08 - clampf(b.push / 900.0, 0.0, 0.6) + (turn if b.blown > 0.0 or b.tumbling else 0.0)
 				atlas.put(self, "swift", at, Tuning.LAYER_COLOR[b.layers].lightened(0.12), squash * size * Vector2(1.0 + 0.07 * sin(_time * 17.0 + b.phase), 1.0), turn)
 			_:
 				var size: float = Tuning.LAYER_SIZE[mini(b.layers, 5)] * float(Tuning.KINDS[b.kind].size)

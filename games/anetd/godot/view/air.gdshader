@@ -10,6 +10,8 @@ const float ROOM = 42.0;
 // the trip in calm air at even steps along the ribbon: close together where the air is slow
 uniform float clock[65];
 uniform float length = 1500.0;
+// how far the player's gust has blown the streaks back
+uniform float back = 0.0;
 
 float trip(float u) {
 	float p = clamp(u, 0.0, 1.0) * float(STEPS);
@@ -18,7 +20,7 @@ float trip(float u) {
 }
 
 float streak(float air, float across, float seed, float speed) {
-	float place = (air - TIME * speed) / 190.0 + seed;
+	float place = (air + back - TIME * speed) / 190.0 + seed;
 	float cell = fract(place);
 	float id = floor(place);
 	float lane = 0.18 + 0.64 * fract(sin(id * 91.7 + seed * 37.0) * 4375.5);

@@ -9,8 +9,11 @@ const Effects := preload("res://view/effects.gd")
 const Hud := preload("res://ui/hud.gd")
 const Pier := preload("res://view/pier.gd")
 const Demo := preload("res://demo.gd")
+const GustView := preload("res://view/gust_view.gd")
+const Hand := preload("res://hand.gd")
 
 const HINTS := {
+	"gust": "They slip away! Hold the mouse on the river by your towers, then let go: once a wave you turn the wind.",
 	"place": "Pick a tower below and put it beside the air current.",
 	"ghost": "The pale river is where the next wind will take it, and at the top you see who comes with it.",
 	"move": "The bold ring marks the tower that matters most. Drag it to where the next wave is weak.",
@@ -40,8 +43,10 @@ var harbour := Harbour.new()
 var pier := Pier.new()
 var towers_view := TowersView.new()
 var balloons_view := BalloonsView.new()
+var gust_view := GustView.new()
 var effects := Effects.new()
 var hud := Hud.new()
+var hand := Hand.new()
 var sound := Sound.new()
 var sky := ColorRect.new()
 
@@ -72,6 +77,8 @@ var _reason := ""
 var _pressed_at := Vector2.ZERO
 ## The tower under the pressed mouse button: a click or the start of a drag.
 var _pressed: Tower = null
+## How many the gust carried back when it saved the harbour in this wave.
+var _saved_by_gust := 0
 var _cost := 0
 var _frames := 0
 
@@ -90,6 +97,7 @@ func _ready() -> void:
 	add_child(sound)
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	hand.battle = battle
 	hud.atlas = atlas
 	hud.battle = battle
 	layer.add_child(hud)
@@ -137,7 +145,7 @@ func _ready() -> void:
 
 ## Everything on the field, from back to front.
 func _parts() -> Array[Node2D]:
-	return [route_view, harbour, pier, towers_view, balloons_view, effects]
+	return [route_view, harbour, pier, towers_view, balloons_view, gust_view, effects]
 
 
 func _build_sky() -> void:
@@ -196,6 +204,7 @@ func _start_over() -> void:
 	_reason = ""
 	for part in _parts():
 		part.set("battle", battle)
+	hand.battle = battle
 	hud.rebind(battle)
 	Skies.paint(sky.material, 0)
 	_let_go()
@@ -208,6 +217,7 @@ func _let_go() -> void:
 	_pick("")
 	_choose(null)
 	_stop_drag()
+	hand.cancel()
 	towers_view.hovered = null
 
 
@@ -273,7 +283,7 @@ func _rise(delta: float) -> void:
 	var part := clampf(_climb / CLIMB_TIME, 0.0, 1.0)
 	var over := _climb >= half
 	var sunk := -760.0 * pow(1.0 - (part - 0.5) * 2.0, 3.0) if over else 900.0 * pow(part * 2.0, 2.4)
-	for each: Node2D in [route_view, pier, towers_view, balloons_view, effects]:
+	for each: Node2D in [route_view, pier, towers_view, balloons_view, gust_view, effects]:
 		each.position.y = sunk
 	harbour.position.y = -26.0 * sin(PI * part)
 	var thick := sin(PI * part)
@@ -303,8 +313,14 @@ func _process(delta: float) -> void:
 	if clock - _saved >= 20 or clock < _saved:
 		_save()
 	var still := paused or hud.ships.visible and _been_away or hud.rise.visible or _climb >= 0.0
+	if still:
+		hand.cancel()
+	var aimed := hand.aims()
+	hand.update(delta, world.get_local_mouse_position())
+	if hand.aims() and not aimed:
+		sound.play("hush", -12.0)
 	if not still:
-		_left_over += delta * _pace()
+		_left_over += delta * lerpf(Hand.SLOW, _pace(), inverse_lerp(Hand.SLOW, 1.0, hand.slow))
 		var steps := 0
 		while _left_over >= Tuning.STEP and steps < 9:
 			battle.step()
@@ -319,7 +335,7 @@ func _process(delta: float) -> void:
 	_shake = move_toward(_shake, 0.0, delta * 14.0)
 	var room := get_viewport_rect().size
 	world.position = ((room - Tuning.FIELD) / 2.0).round() + Vector2.from_angle(randf() * TAU) * _shake
-	var moving := 0.0 if still else delta
+	var moving := 0.0 if still else delta * hand.slow
 	_drift -= (battle.wind * 0.030 + Vector2(0.0022, 0)) * moving
 	# the y part is kept small: clouds should not fall out of the sky
 	sky.material.set_shader_parameter("drift", Vector2(_drift.x, _drift.y * 0.12))
@@ -328,6 +344,8 @@ func _process(delta: float) -> void:
 
 	if towers_view.placing != "" or towers_view.dragged:
 		towers_view.spot = world.get_local_mouse_position().round()
+		towers_view.hovered = null
+	elif hand.aims():
 		towers_view.hovered = null
 	elif not _touching():
 		towers_view.hovered = _tower_at(world.get_local_mouse_position())
@@ -344,12 +362,15 @@ func _process(delta: float) -> void:
 	harbour.update(delta)
 	towers_view.update(delta if looks else moving)
 	balloons_view.update(moving)
+	gust_view.aim = hand.aim
+	gust_view.update(0.0 if still else delta)
 	effects.update(moving)
 	hud.update(delta)
 	if hud.panel.visible:
 		# the menu of a paused game keeps its place at the right
 		hud.panel.settle(hud.panel.tower.pos + world.position, room - Vector2(218 if paused else 0, 0))
-	sound.update(delta, 0.0 if paused else battle.wind.length())
+	# time thickens while the hand aims, and it goes quiet
+	sound.update(delta, 0.0 if paused or hand.aims() else battle.wind.length())
 	_guide(delta)
 	if trial:
 		_measure(Time.get_ticks_usec() - began)
@@ -441,11 +462,34 @@ func _show_events() -> void:
 				sound.play("leak", -4.0, 1.0, 0.12)
 				harbour.flicker = 1.0
 				_shake = maxf(_shake, 4.5)
+			"gust":
+				effects.gust(event[1])
+				gust_view.blow(event[1])
+				route_view.gust = 1.0
+				harbour.gust = 1.0
+				effects.word(battle.route.at(event[1]) + Vector2(0, -52), "%d carried back" % event[2], GustView.PALE)
+				sound.play("gust", -3.0)
+				_shake = maxf(_shake, 3.0)
+				_saved_by_gust = event[2] if event[3] else 0
+				if not "gust" in hints_seen:
+					hints_seen.append("gust")
+				if _hint_now == "gust":
+					_drop_hint()
+			"next":
+				sound.play("horn", -11.0, 1.25)
+				hud.banner("Wave %d comes now" % event[1], "+%d gold once those still flying are down" % event[2], 2.6)
+			"called":
+				sound.play("horn", -13.0, 1.25)
+				effects.word(Harbour.LAMP + Vector2(0, -46), "+%d" % event[2], Look.ACCENT)
 			"clear":
+				if _saved_by_gust > 0:
+					hud.banner("Your gust saved the harbour", "%d were as good as through when the wind turned." % _saved_by_gust, 3.4)
+				_saved_by_gust = 0
 				harbour.sweep = 1.0
 				effects.word(Harbour.LAMP + Vector2(0, -46), "+%d" % event[2], Look.ACCENT)
 				sound.play("clear", -9.0)
 			"lost":
+				_saved_by_gust = 0
 				sound.play("lost", -7.0)
 				harbour.dark = 2.0
 				effects.fly_off(event[3])
@@ -498,6 +542,11 @@ func _why_lost(late: int, worst: String) -> String:
 func _guide(delta: float) -> void:
 	# after a lost wave its place belongs to the reason
 	_hint_time += delta if _reason == "" else 0.0
+	# the one that can't wait
+	if gust_view.needed and _reason == "" and _hint_now != "gust" and not "gust" in hints_seen:
+		_hint_now = "gust"
+		_hint_time = 0.0
+		hud.hint(HINTS.gust)
 	if _reason != "":
 		pass
 	elif _hint_now == "":
@@ -533,6 +582,8 @@ func _guide(delta: float) -> void:
 			done = true
 		elif _hint_now == "move":
 			done = _hint_time > 16.0 or battle.towers.any(func(tower: Tower) -> bool: return tower.plan != tower.pos)
+		elif _hint_now == "gust":
+			done = battle.phase != Battle.Phase.FIGHT
 		elif _hint_now == "start":
 			done = not battle.resting
 		elif _hint_now == "rise":
@@ -628,6 +679,9 @@ func _place(keep: bool) -> void:
 ## Starts to drag the pressed tower once the mouse has really moved, and drops it when the button is let go.
 ## Not in _unhandled_input: the button may be let go over the bar or a panel.
 func _input(event: InputEvent) -> void:
+	if hand.busy() and (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed
+			or event is InputEventKey and event.keycode == KEY_G and not event.pressed):
+		hand.release()
 	if _pressed == null:
 		return
 	if event is InputEventMouseMotion and towers_view.dragged == null:
@@ -675,7 +729,13 @@ func _stop_drag() -> void:
 
 ## The player is done thinking about a lost wave.
 func _start_wave() -> void:
-	if battle.break_time > Tuning.BREAK_TIME and not hud.ships.visible:
+	if hud.ships.visible or hud.rise.visible:
+		return
+	if battle.can_call_next():
+		battle.call_next()
+	elif battle.can_call():
+		battle.call_early()
+	elif battle.break_time > Tuning.BREAK_TIME:
 		battle.hurry_up()
 		hud.banner("", "", 0.0)
 
@@ -690,6 +750,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		sound.awake = true
 		if event.button_index == MOUSE_BUTTON_RIGHT:
+			hand.cancel()
 			_pick("")
 			_choose(null)
 			_stop_drag()
@@ -701,12 +762,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				_pressed_at = get_viewport().get_mouse_position()
 				if _pressed == null:
 					_choose(null)
+					if not paused:
+						hand.press(world.get_local_mouse_position())
 	elif event is InputEventKey and event.pressed and not event.echo:
 		sound.awake = true
 		match event.keycode:
 			KEY_SPACE:
 				_set_paused(not paused)
+			KEY_G:
+				if not paused and towers_view.placing == "" and towers_view.dragged == null:
+					hand.press(world.get_local_mouse_position(), true)
 			KEY_ESCAPE:
+				hand.cancel()
 				hud.ships.close()
 				_pick("")
 				_choose(null)
