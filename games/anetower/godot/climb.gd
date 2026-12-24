@@ -8,6 +8,7 @@ const Familiar := preload("familiar.gd")
 const Crossing := preload("crossing.gd")
 const Clockflower := preload("clockflower.gd")
 const Forms := preload("forms.gd")
+const Ink := preload("ink.gd")
 const LAST := 30
 
 
@@ -76,6 +77,8 @@ static func enter(r: Dictionary, room: String) -> void:
 		var foe: String = Book.WARDENS[r.wing]
 		if Crossing.at_lake(r):
 			foe = Crossing.FERRY if room == "elite" else Crossing.ICE
+		elif r.floor == Ink.FLOOR and room == "duel":
+			foe = Ink.FOE
 		elif room == "elite" and Familiar.waiting(r):
 			foe = Familiar.CAPTOR
 		elif room != "warden":
@@ -100,6 +103,17 @@ static func resolve(r: Dictionary) -> void:
 	var f: Dictionary = r.fight
 	if r.hp <= 0:
 		r.screen = "lost"
+	elif f.foe == Ink.FOE:
+		if not f.get("finished", false):
+			return
+		r.pages_saved = f.saved
+		r.gold += f.saved.size() * Ink.GOLD
+		offer(r)
+		var extra := Ink.prize(f.saved)
+		if extra:
+			r.options.append(extra)
+		r.screen = "reward"
+		r.fight = {}
 	elif f.hp <= 0 or Pact.complete(f) or Crossing.complete(f):
 		if f.foe in Crossing.ROADS:
 			r.crossing = f.foe if Crossing.complete(f) else "alone"

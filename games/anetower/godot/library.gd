@@ -13,6 +13,8 @@ const Village := preload("village.gd")
 const Lake := preload("lake.gd")
 const Forms := preload("forms.gd")
 const Dojo := preload("dojo.gd")
+const Ink := preload("ink.gd")
+const Folio := preload("folio.gd")
 const ROOMS := {
 	"duel": ["Cross the stacks", "Defeat a story. Draft a card and earn 16 gold."],
 	"elite": ["Hunt a legend", "Harder duel. Upgraded draft and 32 gold."],
@@ -68,6 +70,9 @@ static func title(p: Page, ledger: Ledger, chosen: int, tier: int) -> void:
 static func journey(p: Page, r: Dictionary) -> void:
 	if r.screen == "route":
 		p.art.get_art("heroines/" + r.hero + "-battle")
+		if r.floor == Ink.FLOOR:
+			Folio.fork(p, ROOMS.market)
+			return
 		if Forms.invited(r):
 			Dojo.invitation(p)
 			return
@@ -227,6 +232,8 @@ static func draft(p: Page, r: Dictionary) -> void:
 	if r.has("style"):
 		p.box(Rect2(329, 75, 622, 42), p.PANEL, p.GOLD)
 		p.center(Forms.lesson(r.style), 640, 103, 20, p.GOLD)
+	if r.floor == Ink.FLOOR and r.has("pages_saved"):
+		title = Folio.aftermath(p, r.pages_saved)
 	if r.hero == "homura" and r.floor in r.get("signals", {}).values():
 		var sender := Lamps.last_answer(r)
 		p.center(sender.name + " answers", 640, 525, 19, p.AQUA)
@@ -249,7 +256,7 @@ static func draft(p: Page, r: Dictionary) -> void:
 	for i in r.options.size():
 		var action := "pick:%d" % i if not shop or r.gold >= 30 else ""
 		var card := Duel.card_stats(r, r.options[i])
-		var rect := Rect2(221 + 291 * i, 284, 256, 190)
+		var rect := Rect2(512 + 291 * (i - (r.options.size() - 1) * .5), 284, 256, 190)
 		p.card(rect, card, action)
 		if r.has("style") and Forms.fits(r.style, card):
 			p.center(r.style, rect.get_center().x, 496, 18, p.GOLD)

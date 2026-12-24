@@ -7,6 +7,7 @@ const Familiar := preload("familiar.gd")
 const Crossing := preload("crossing.gd")
 const Clockflower := preload("clockflower.gd")
 const Forms := preload("forms.gd")
+const Ink := preload("ink.gd")
 const NEED := {"veria": 5, "akane": 3, "shiro": 12, "homura": 6}
 const METER := {"veria": "poison", "akane": "combo", "shiro": "block", "homura": "heat"}
 
@@ -22,6 +23,8 @@ static func start(r: Dictionary, foe: String, elite: bool) -> void:
 		"poison": 0, "heat": 0, "curse": 0, "turn": 0, "draw": r.deck.duplicate(),
 		"discard": [], "hand": [], "phase_two": false
 	}
+	if foe == Ink.FOE:
+		Ink.open(r)
 	Luck.shuffle(r, r.fight.draw)
 	Familiar.fetch(r, r.fight.draw)
 	deal(r)
@@ -58,6 +61,10 @@ static func deal(r: Dictionary) -> void:
 		f.seal.append(first)
 	if f.phase_two:
 		f.seal.reverse()
+	if f.foe == Ink.FOE:
+		f.hp = f.max_hp
+		f.attack = 0
+		return
 	var base: int = 7 + 5 * r.wing + (r.floor - 1) % 10 / 3
 	f.attack = base + Book.MOVES[f.move][1] + f.curse
 	f.attack += (3 if f.elite or f.boss else 0) + (4 if f.phase_two else 0)
@@ -81,7 +88,12 @@ static func cursed(f: Dictionary) -> bool:
 static func incoming(f: Dictionary) -> int:
 	if sheltered(f):
 		return 0
-	return maxi(0, f.attack - (6 if sealed(f) else 0))
+	var power: int = Ink.pressure(f) if f.foe == Ink.FOE else f.attack
+	return maxi(0, power - (6 if sealed(f) else 0))
+
+
+static func through(f: Dictionary) -> int:
+	return maxi(0, incoming(f) - f.block)
 
 
 static func card_stats(r: Dictionary, id: String) -> Dictionary:
@@ -129,6 +141,8 @@ static func resolve_card(r: Dictionary, id: String, c: Dictionary) -> void:
 	if not c.trick.is_empty():
 		c[c.trick.stat] += c.trick.bonus
 		f.assisted = true
+	if Ink.feeds(f, c.suit):
+		f.attack += Ink.FEED
 	f.hp -= c.damage
 	if c.suit == "Strike":
 		f.flame = 0
@@ -178,18 +192,34 @@ static func skill(r: Dictionary) -> bool:
 	return true
 
 
-static func end_turn(r: Dictionary) -> void:
+static func heat_cost(f: Dictionary) -> int:
+	return 3 if f.heat >= 10 else 0
+
+
+static func can_cover(r: Dictionary) -> bool:
 	var f: Dictionary = r.fight
-	if f.heat >= 10:
-		r.hp -= 3
-		if r.hp <= 0:
-			return
+	return f.get("foe") == Ink.FOE and not f.get("finished", false) \
+		and through(f) > 0 and through(f) + heat_cost(f) < r.hp
+
+
+static func end_turn(r: Dictionary, cover := false) -> void:
+	var f: Dictionary = r.fight
+	if cover and not can_cover(r):
+		return
+	r.hp -= heat_cost(f)
+	if r.hp <= 0:
+		return
+	if f.foe == Ink.FOE:
+		Ink.settle(r, through(f), cover)
+		if not f.finished:
+			next_hand(r)
+		return
 	f.hp -= f.poison
 	f.poison = maxi(0, f.poison - 1)
 	if f.hp <= 0:
 		return
 	var before_hit: int = r.hp
-	r.hp -= maxi(0, incoming(f) - f.block)
+	r.hp -= through(f)
 	if cursed(f):
 		if f.move == "hex":
 			f.curse = 5
@@ -200,6 +230,11 @@ static func end_turn(r: Dictionary) -> void:
 	Crossing.defend(f, r.hp == before_hit)
 	if Crossing.complete(f):
 		return
+	next_hand(r)
+
+
+static func next_hand(r: Dictionary) -> void:
+	var f: Dictionary = r.fight
 	for id in f.hand:
 		if id != "":
 			f.discard.append(id)

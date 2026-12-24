@@ -1,6 +1,7 @@
 extends "canvas.gd"
 ## The controller routes input, snapshots a committed action for playback,
 ## and checkpoints the result. Scenes never change campaign state.
+const Ink := preload("ink.gd")
 const Lamps := preload("lamps.gd")
 const Stage := preload("stage.gd")
 const Library := preload("library.gd")
@@ -53,7 +54,7 @@ func _draw() -> void:
 	else:
 		if motion or run.screen == "battle":
 			var view := before if motion and progress < Stage.CONTACT else run
-			if run.fight.is_empty():
+			if run.fight.is_empty() or motion in ["erase", "save"]:
 				view = before
 			Stage.draw(self, view, motion, progress, damage)
 		else:
@@ -92,7 +93,9 @@ func _input(event: InputEvent) -> void:
 			KEY_Q: action = "skill"
 			KEY_F:
 				action = "give"
-				if "sow" in zones:
+				if "cover" in zones:
+					action = "cover"
+				elif "sow" in zones:
 					action = "sow"
 				elif "harvest" in zones:
 					action = "harvest"
@@ -148,7 +151,8 @@ func dispatch(action: String) -> void:
 		"modify":
 			panel = ""
 			Climb.edit(run, index)
-		"signal", "plant", "harvest", "card", "end", "skill", "give": fight(command, index)
+		"save_page": fight("end", index)
+		"signal", "plant", "harvest", "card", "end", "cover", "skill", "give": fight(command, index)
 	ledger.finish()
 	ledger.save()
 
@@ -167,9 +171,11 @@ func fight(action: String, index: int) -> void:
 		"skill":
 			if Duel.skill(run):
 				motion = "bell" if Duel.rings(before.fight) else "skill"
-		"end":
+		"end", "cover":
 			motion = "intercept" if Duel.sheltered(run.fight) else "enemy"
-			Duel.end_turn(run)
+			if action == "end" and run.fight.foe == Ink.FOE:
+				motion = "erase" if Duel.through(run.fight) else "save"
+			Duel.end_turn(run, action == "cover")
 		"plant":
 			panel = ""
 			if Clockflower.plant(run, index):

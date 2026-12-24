@@ -8,13 +8,14 @@ Keep changes maintainable and reviewable on GPTower. The owner merges.
 
 ## For the director
 
-Akane's promise now changes her deck before the first draw. On D1 seed
-7919 the same draft tempts Willow with Spring ink and Swallow with
-Quickdraw. Both can finish the hound on turn one.
+On D1 seed 7919, Swallow reached Tamamo after two identical Ink puff
+openings at 6F and 7F. The new 7F asks who to protect. In Chromium,
+Akane saved Nyx, took 3 HP for Lumi and drafted Ever after.
 
-Next, play from the gate to Tamamo. Look for the point where the
-ordinary fights blur together. Give one Fable Stacks enemy a plan that
-changes how you spend a hand, with a clear chance to outwit it.
+Next, give gold a purpose on a story-heavy route. Akane finished the
+first wing with 158 unspent gold in the original playtest. The shops
+compete with duels and now the sisters. Look at what a player could
+buy between chapters that would change the deck they want to build.
 
 ## The game now
 
@@ -27,9 +28,14 @@ each light once. Homura remembers the last reply.
 Akane can keep Twin moons or trade it for a style. Swallow opens free.
 Willow finishes with a paid Ward. The chosen card starts in hand on 1F.
 Index learns a trick on the elite road at 2F, 12F or 22F. Shiro can
-cross the lake at 6F to earn help at Tamamo. In the Archive, plant a
-card with F and wait twice for an upgrade. The first mature harvest
-decides Veria’s garden.
+cross the lake at 6F to earn help at Tamamo. On 7F defend Nyx and
+Lumi or shop. Damage removes ink. Wards feed it on Nyx’s page and
+Strikes feed it on Lumi’s. E settles the page. F takes the remaining
+hit to save it. Each rescue pays 8 gold. Saving either or both adds
+one special card to the usual draft.
+
+In the Archive, plant a card with F and wait twice for an upgrade.
+The first mature harvest decides Veria’s garden.
 
 ## Traps
 
@@ -45,6 +51,9 @@ decides Veria’s garden.
 - Keep optional v1 fields optional. The one-shot bookmark shared by
   Index and Akane is consumed before the opening draw. A harvested
   card plays free, so it can open Swallow but cannot finish Willow.
+- Each Wraith page spends its own HP as ink. Zero HP can happen mid-turn.
+  Settle the page before checking for a reward. Poison is included once
+  in the preview and carried over at one less stack.
 - Only climb.gd resolves the encounter. The ledger consumes a win
   before the ending is drawn.
 - In cloud Chromium, the canvas can stay dark for several seconds after
@@ -55,6 +64,6 @@ decides Veria’s garden.
 [Melissa DeTora on draft signals](https://magic.wizards.com/en/news/feature/drafting-101-understanding-signals-2016-04-12)
 inspired the sisters’ challenge. Give a clear incentive early so the
 same draft offers different prizes to different players.
-[Branch and bottleneck](https://www.ifwiki.org/Standard_Patterns_in_Choice-Based_Games)
-inspired carrying each chapter gift into the same Vault. The skyline,
-combat options and Homura’s final image remember different choices.
+[Subset Games on protecting a second target](https://www.gamedeveloper.com/game-platforms/road-to-the-igf-subset-games-i-into-the-breach-i-)
+inspired the two pages. The threat is visible before the player chooses
+how much of the hit to take for someone else.

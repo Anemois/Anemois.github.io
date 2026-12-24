@@ -14,8 +14,10 @@ const Lamps := preload("lamps.gd")
 const Village := preload("village.gd")
 const Forms := preload("forms.gd")
 const Dojo := preload("dojo.gd")
+const Ink := preload("ink.gd")
+const Folio := preload("folio.gd")
 const CONTACT := .56
-const FOE_MOVES := ["enemy", "intercept"]
+const FOE_MOVES := ["enemy", "intercept", "erase", "save"]
 const GROUND := 448.0
 
 
@@ -141,6 +143,9 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 		target = Vector2(hx + 137, 313)
 		if t >= CONTACT:
 			tone = p.AQUA
+	if motion in ["save", "erase"]:
+		target = Folio.PORTRAIT
+		tone = p.GOLD if motion == "save" else p.RED
 	if motion == "plant":
 		target = Greenhouse.DIAL
 		tone = Greenhouse.LILAC
@@ -162,6 +167,9 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 		p.diamond(tip, 16, p.IVORY)
 	else:
 		sparks(p, target, hit, tone)
+		if motion in ["save", "erase"]:
+			p.center("SAFE" if motion == "save" else "LOST", target.x, 360 - hit * 48, 32, tone)
+			return
 		if motion == "bell":
 			for i in 3:
 				p.draw_arc(target, (90 + 43 * i) * sqrt(hit), 0, TAU, 64, Color(p.GOLD, 1.0 - hit), 3, true)
@@ -200,7 +208,10 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 	var h: Dictionary = Book.HEROES[r.hero]
 	var tone := Color(h.color)
 	p.backdrop(Book.BACKS[r.wing], .14)
-	if f.boss:
+	var pages: bool = f.foe == Ink.FOE
+	if pages:
+		Folio.defend(p, r)
+	elif f.boss:
 		peace(p, r)
 	elif f.foe in Crossing.ROADS:
 		Lake.progress(p, f)
@@ -222,16 +233,20 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 		p.center("Index   /   %s   /   %s" % [trick.name, status], 228, 185, 18, p.DIM if used else p.GOLD)
 	p.box(Rect2(886, 81, 354, 75), p.PANEL, p.RED)
 	p.text(Book.ENEMIES[f.foe][0], 904, 114, 22)
-	p.center("%d / %d" % [maxi(0, f.hp), f.max_hp], 1160, 113, 20, p.RED)
-	p.bar(Rect2(904, 127, 317, 10), float(f.hp) / f.max_hp, p.RED)
+	var remaining: int = Ink.pressure(f) if pages else maxi(0, f.hp)
+	p.center("%d ink" % remaining if pages else "%d / %d" % [remaining, f.max_hp], 1160, 113, 20, p.RED)
+	p.bar(Rect2(904, 127, 317, 10), float(remaining) / f.max_hp, p.RED)
 	if Lamps.available(r):
 		Village.shortcut(p, r)
 	var move: Array = Book.MOVES[f.move]
 	var broken := Duel.sealed(f)
 	p.box(Rect2(415, 81, 450, 192), Color("0a0f20f0"), p.AQUA if broken else p.GOLD)
-	p.center("TURN %d   /   %s%s" % [f.turn, move[0].to_upper(), "   II" if f.phase_two else ""], 640, 110, 19, p.GOLD)
-	var debuff: String = "   +   " + move[2] if Duel.cursed(f) else ""
-	p.center("%d damage%s" % [Duel.incoming(f), debuff], 640, 146, 25, p.RED)
+	if pages:
+		Folio.intent(p, f)
+	else:
+		p.center("TURN %d   /   %s%s" % [f.turn, move[0].to_upper(), "   II" if f.phase_two else ""], 640, 110, 19, p.GOLD)
+		var debuff: String = "   +   " + move[2] if Duel.cursed(f) else ""
+		p.center("%d damage%s" % [Duel.incoming(f), debuff], 640, 146, 25, p.RED)
 	var count: int = f.seal.size()
 	for i in count:
 		var x := 640 - (count - 1) * 65 + i * 130
@@ -242,8 +257,13 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 		if done:
 			p.draw_polyline(PackedVector2Array([Vector2(x - 46, 182), Vector2(x - 41, 187), Vector2(x - 33, 175)]), p.DARK, 3, true)
 	var hint_line := "Seal broken   /   -6 damage, curse stopped" if broken else "Play in order to cut 6 damage and stop curses"
+	if pages:
+		hint_line = "Damage clears ink. Block absorbs the rest."
 	p.center("Shelter stops this attack and curse" if Duel.sheltered(f) else hint_line, 640, 229, 18, p.AQUA)
-	p.center("%d block    /    %d through" % [f.block, maxi(0, Duel.incoming(f) - f.block)], 640, 256, 18)
+	var totals := "%d block    /    %d through" % [f.block, Duel.through(f)]
+	if pages:
+		totals = "%d ink after seal   /   %d block" % [Duel.incoming(f), f.block]
+	p.center(totals, 640, 256, 18)
 	p.box(Rect2(0, 476, 1280, 244), Color("080e1cf5"), p.EDGE)
 	p.center("ENERGY   %d" % f.energy, 115, 529, 24, p.GOLD)
 	var meter: String = Duel.METER[r.hero]
@@ -261,9 +281,17 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 			continue
 		var c := Duel.card_stats(r, f.hand[i])
 		p.card(rect, c, "card:%d" % i if c.cost <= f.energy else "", str(i + 1))
+		var tags: PackedStringArray = []
 		if Forms.lands(r, c):
-			p.center("%s  /  %d combo" % [r.style, Forms.COMBO], rect.get_center().x, 710, 16, p.GOLD)
+			tags.append("%d combo" % Forms.COMBO if pages else "%s  /  %d combo" % [r.style, Forms.COMBO])
+		if Ink.feeds(f, c.suit):
+			tags.append("+%d ink" % Ink.FEED)
+		if not tags.is_empty():
+			p.center("  /  ".join(tags), rect.get_center().x, 710, 16, p.GOLD)
 	p.center("Draw   %d" % f.draw.size(), 1180, 538, 20, p.DIM)
 	p.center("Spent   %d" % f.discard.size(), 1180, 572, 20, p.DIM)
-	p.button(Rect2(1105, 593, 150, 60), "End turn", "end", p.GOLD, f.energy == 0)
+	var end := "End turn"
+	if pages:
+		end = "Lose page" if Duel.through(f) else "Save " + Ink.target(f)
+	p.button(Rect2(1105, 593, 150, 60), end, "end", p.GOLD, f.energy == 0)
 	p.center("[ E ]", 1180, 684, 18, p.DIM)

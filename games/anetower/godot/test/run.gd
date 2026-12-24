@@ -6,6 +6,7 @@ const Luck := preload("../luck.gd")
 const Book := preload("../book.gd")
 const Pact := preload("../pact.gd")
 const Flower := preload("../clockflower.gd")
+const Ink := preload("../ink.gd")
 const Lamps := preload("../lamps.gd")
 var failed := false
 
@@ -266,7 +267,54 @@ func sisters() -> void:
 	check(f.form_hit and f.combo == 4 and r.hp == r.max_hp - 1, "Willow lost Spring ink heal")
 
 
+func rescue_pages() -> void:
+	var r := Climb.begin("akane", 1, 7919)
+	r.floor = Ink.FLOOR
+	Climb.route(r)
+	var shop := r.duplicate(true)
+	Climb.choose(shop, 1)
+	check(shop.screen == "market", "Lost the bookbinder")
+	Climb.choose(r, 0)
+	var f: Dictionary = r.fight
+	check(f.foe == Ink.FOE, "Missing Wraith")
+	f.pages = ["Nyx", "Lumi"]
+	f.hand = ["parry", "slash"]
+	var initial := Duel.through(f)
+	Duel.play(r, 0)
+	check(Duel.through(f) == initial + Ink.FEED - 7, "Ward fed the wrong page")
+	f.poison = 2
+	f.hp = 0
+	Climb.resolve(r)
+	check(r.screen == "battle", "Cleaning the ink skipped a page")
+	Duel.end_turn(r)
+	check(f.saved == ["Nyx"] and f.poison == 1 and Ink.target(f) == "Lumi", "Poison or rescue lost")
+
+	f.hand = ["slash"]
+	var left := Duel.through(f)
+	Duel.play(r, 0)
+	check(Duel.through(f) == left + Ink.FEED - 7, "Strike fed the wrong page")
+	var copy: Dictionary = bytes_to_var(var_to_bytes(r))
+	Duel.end_turn(copy)
+	Climb.resolve(copy)
+	check(copy.pages_saved == ["Nyx"] and copy.options.back() == "nightfall", "Single ending after reload")
+	check(copy.hp == r.hp and copy.gold == r.gold + Ink.GOLD, "Erasure hit the heroine")
+	var cost := Duel.through(f)
+	r.hp = cost
+	Duel.end_turn(r, true)
+	check(not f.finished and r.hp == cost, "Lethal cover allowed")
+	r.hp += 1
+	Duel.end_turn(r, true)
+	Climb.resolve(r)
+	Climb.resolve(r)
+	check(r.hp == 1 and r.gold == 30 + 2 * Ink.GOLD, "Cover charged incorrectly")
+	check(r.options.size() == 4 and r.options.back() == Ink.BOTH and r.wardens.is_empty(), "Twin prize")
+	Climb.choose(r, 3)
+	check(r.deck.back() == Ink.BOTH and r.floor == 8, "Fourth draft pick")
+	check(Ink.prize([]).is_empty() and Ink.prize(["Lumi"]) == "sunrise", "Other endings")
+
+
 func _initialize() -> void:
+	rescue_pages()
 	sisters()
 	road_of_lights()
 	clockflower()

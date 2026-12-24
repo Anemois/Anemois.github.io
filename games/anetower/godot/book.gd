@@ -113,6 +113,7 @@ const FAMILIES := [
 ]
 # Each encounter has a signature rhythm. A curse only lands on an unbroken seal.
 const ENEMIES := {
+	"ink": ["Ink Wraith", "erase"],
 	"puff": ["Ink puff", "jab heavy jab"],
 	"shroom": ["Nightcap", "venom jab heavy"],
 	"hound": ["Lost hound", "flurry jab flurry"],
@@ -133,6 +134,7 @@ const ENEMIES := {
 	"empress": ["Kaguya", "hex flurry heavy venom"]
 }
 const MOVES := {
+	"erase": ["Erasure", 0, ""],
 	"theft": ["Page theft", 0, "Next turn -1 energy"],
 	"jab": ["Ink strike", 0, ""],
 	"heavy": ["Falling sky", 5, ""],
@@ -165,7 +167,10 @@ const CARDS := {
 	"bind": ["Bookbind", 1, 5, 7, "", 0],
 	"sip": ["Spring ink", 1, 0, 6, "heal", 3],
 	"lance": ["Sun lance", 2, 19, 0, "", 0],
-	"feather": ["Feather", 0, 0, 5, "", 0]
+	"feather": ["Feather", 0, 0, 5, "", 0],
+	"nightfall": ["Nightfall", 1, 14, 0, "", 0],
+	"sunrise": ["First light", 1, 0, 14, "", 0],
+	"everafter": ["Ever after", 1, 10, 10, "", 0]
 }
 const STARTERS := {
 	"veria": ["thorn", "rose", "sting", "garden"],
