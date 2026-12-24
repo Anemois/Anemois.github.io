@@ -46,8 +46,10 @@ const PULLED := 1.0
 enum {DRIFTS, HANGS, PLODS}
 const RIDES := {"swift": HANGS, "plated": PLODS}
 ## Every wind makes one lull, where the river runs most against it, and one stretch of rapids, where it runs most with it.
-const STRETCH := 152.0
-const HANG := 0.04
+const STRETCH := 104.0
+const HANG := 0.028
+## All others that go with the air bunch up there.
+const BUNCH := 0.4
 ## Rapids lie early enough that something comes after them. Both lie where towers can reach them.
 const RAPIDS_END := 0.62
 const REACHED := Vector2(80, 880)
@@ -123,8 +125,8 @@ func _ride(ride: int, along: PackedFloat32Array) -> void:
 	for i in count:
 		var d := i * GAP
 		var speed := 1.0 if ride == PLODS else exp(CARRY * along[i])
-		if ride == HANGS and lull.y > 0.0:
-			speed *= lerpf(1.0, HANG, smoothstep(lull.x - 24.0, lull.x + 24.0, d) * smoothstep(lull.y + 24.0, lull.y - 24.0, d))
+		if ride != PLODS and lull.y > 0.0:
+			speed *= lerpf(1.0, HANG if ride == HANGS else BUNCH, smoothstep(lull.x - 24.0, lull.x + 24.0, d) * smoothstep(lull.y + 24.0, lull.y - 24.0, d))
 		speeds[i] = speed * (1.0 + PULLED * smoothstep(length - PULL, length, d))
 		sum += clampf(length - d, 0.0, GAP) / speeds[i]
 	var even := sum / AIR
@@ -156,6 +158,10 @@ func _stretch(along: PackedFloat32Array, sign: float, before: float) -> Vector2:
 			most = sum
 			best = from
 	return Vector2(best, best + wide) * GAP
+
+
+func is_calm() -> bool:
+	return lull.y <= 0.0
 
 
 static func inside(stretch: Vector2, d: float) -> bool:

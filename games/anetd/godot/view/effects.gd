@@ -134,6 +134,20 @@ func chip(at: Vector2) -> void:
 		spark.spin = 6.0
 
 
+## A hit that only grazed one: it glides off to the side.
+func graze(at: Vector2, racing: bool) -> void:
+	for side: float in [-1.0, 1.0]:
+		var wisp := _bit("air", at + Vector2(0, 9.0 * side), Vector2(randf_range(20, 60), 70.0 * side), 0.28, 0.42 if racing else 0.34, Color(Look.SOFT, 0.9))
+		wisp.turn = 0.7 * side
+
+
+## Shoulder to shoulder: the hit on one goes into the next.
+func knock(from: Vector2, to: Vector2) -> void:
+	_bit("ring", (from + to) / 2.0, Vector2.ZERO, 0.22, 0.3, Look.ACCENT).grow = 3.4
+	for i in 2:
+		_bit("spark", (from + to) / 2.0, (to - from).normalized().rotated(randf_range(-0.7, 0.7)) * 190.0, 0.25, 0.6, Look.ACCENT, true).spin = 6.0
+
+
 func plates(at: Vector2) -> void:
 	for i in 7:
 		var piece := _bit("scrap", at, Vector2.from_angle(randf() * TAU) * randf_range(120, 260), 0.8, randf_range(0.8, 1.3), Color("aab0cc"))

@@ -16,8 +16,9 @@ const HINTS := {
 	"gust": "They slip away! Hold the mouse on the river by your towers, then let go: once a wave you turn the wind.",
 	"place": "Pick a tower below and put it beside the air current.",
 	"ghost": "The pale river is where the next wind will take it, and at the top you see who comes with it.",
-	"move": "The bold ring marks the tower that matters most. Drag it to where the next wave is weak.",
-	"swift": "Swift ones come next. They are kites: they hang still in the lull, lit up on the pale river.",
+	"move": "Drag a tower along the pale river. The words tell how it meets the next wave there. Moving is free.",
+	"plain": "A crowd comes next. Strung out they sway aside. In the lull, lit up on the pale river, one hit knocks into others.",
+	"swift": "Swift ones come next. Racing by they are only grazed. They hang still in the lull, lit up on the pale river.",
 	"plated": "Armour comes next. Its plates rattle open in the rapids, lit up on the pale river.",
 	"flow": "Balloons race where the air runs thin, and crawl where it is wide.",
 	"rise": "You have come far enough to rise to a higher sky. There is no hurry.",
@@ -28,8 +29,8 @@ const HINTS := {
 
 ## Why a wave was lost, when the towers did reach the route: by the kind that got through most.
 const REASONS := {
-	"plain": "Too many came at once. Towers do most where the air is wide and slow.",
-	"swift": "The swift ones slipped by. They hang still in the lull: put a strong tower there.",
+	"plain": "Strung out, the crowd swayed aside. In the lull they bunch and hits knock into others: put a strong tower there.",
+	"swift": "The swift ones raced by, only grazed. They hang still in the lull: put a strong tower there.",
 	"plated": "Armour got through. Any hit opens it in the rapids; a Long lance or a Grand finale opens it anywhere.",
 	"airship": "The airship got through. Put your strongest towers where it crawls.",
 }
@@ -437,6 +438,12 @@ func _show_events() -> void:
 			"chip":
 				effects.chip(event[1])
 				sound.play("chip", -16.0, randf_range(0.95, 1.1))
+			"graze":
+				effects.graze(event[1], event[2] == "swift")
+				sound.play("puff", -23.0, randf_range(1.5, 1.8), 0.14)
+			"knock":
+				effects.knock(event[1], event[2])
+				sound.play("place", -20.0, randf_range(1.5, 1.8), 0.09)
 			"break":
 				effects.plates(event[1])
 				sound.play("break", -12.0, randf_range(0.95, 1.1))
@@ -581,7 +588,7 @@ func _guide(delta: float) -> void:
 		elif not "move" in hints_seen and battle.phase == Battle.Phase.FIGHT and not battle.late(1).is_empty() \
 				and battle.wind_of(battle.wave + 1) != Vector2.ZERO:
 			next = "move"
-		elif _news() != "" and battle.phase == Battle.Phase.FIGHT:
+		elif _news() != "" and battle.phase == Battle.Phase.FIGHT and battle.wave >= 2:
 			next = _news()
 		elif not "flow" in hints_seen and battle.phase == Battle.Phase.FIGHT and battle.wave >= 3:
 			next = "flow"
@@ -731,7 +738,7 @@ func _drop(tower: Tower, spot: Vector2) -> void:
 			return
 		spot = tower.pos
 	var which := battle.moves_for()
-	var better := battle.outlook.gain(which, battle.towers, tower, spot) >= Outlook.WORTH
+	var right := towers_view.is_right(tower, spot)
 	if not battle.move(tower, spot):
 		towers_view.say(battle.refusal(spot, tower), spot, Look.BAD)
 		if battle.chained():
@@ -743,7 +750,7 @@ func _drop(tower: Tower, spot: Vector2) -> void:
 	# which wave it is for: just after the wind turned that is still this one
 	towers_view.say("sails now, for wave %d" % battle.wave if which == 0 else "sails when wave %d comes" % (battle.wave + 1),
 		spot, Look.ACCENT if which == 0 else Look.NEXT)
-	if better:
+	if right:
 		effects.solved(spot)
 		sound.play("solved", -13.0)
 	_save()

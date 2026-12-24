@@ -56,7 +56,7 @@ const DEARER := 0.25
 
 ## From this wave on every layer gets tougher by this factor per wave.
 const HARDER_FROM := 4
-const HARDER_BY := 1.13
+const HARDER_BY := 1.145
 ## Balloons drift a little faster every wave from the third on, up to a limit.
 const FASTER := 0.032
 const FASTEST := 1.5
@@ -234,14 +234,14 @@ const LAYER_COLOR: Array[Color] = [
 ]
 
 const KINDS := {
-	"plain": {"speed": 1.0, "size": 1.0, "weight": 1.0, "leak": 0, "them": "the crowd",
-		"about": "A crowd of plain ones. They bunch where the river is wide and slow."},
-	"swift": {"speed": 2.15, "size": 0.8, "weight": 0.8, "leak": 0, "them": "the swift ones",
-		"about": "Swift ones are kites: they hang still in the lull, and race everywhere else."},
-	"plated": {"speed": 0.8, "size": 1.12, "weight": 1.8, "leak": 1, "them": "the armour",
+	"plain": {"speed": 1.0, "size": 1.0, "weight": 1.0, "leak": 0, "them": "crowd",
+		"about": "A crowd of plain ones. Strung out they sway aside; in the lull they bunch, and a hit knocks into others."},
+	"swift": {"speed": 2.15, "size": 0.8, "weight": 0.8, "leak": 0, "them": "kites",
+		"about": "Swift ones are kites: racing by they are only grazed, but in the lull they hang still."},
+	"plated": {"speed": 0.8, "size": 1.12, "weight": 1.8, "leak": 1, "them": "plates",
 		"about": "Plates rattle open in the rapids, at any hit. Elsewhere only a Long lance or a Grand finale opens them."},
-	"airship": {"speed": 0.42, "size": 1.0, "weight": 8.0, "leak": 20, "them": "the airship",
-		"about": "An airship: slow and huge. It bursts into a swarm."},
+	"airship": {"speed": 0.42, "size": 1.0, "weight": 8.0, "leak": 20, "them": "airship",
+		"about": "An airship: slow and huge, and weakest where it sags in the lull. It bursts into a swarm."},
 }
 
 ## Light hits do this much of their damage to armour.

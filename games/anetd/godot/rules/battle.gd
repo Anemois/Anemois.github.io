@@ -74,6 +74,7 @@ var time := 0.0
 var trial := 1.0
 ## True while a whirl shares a wound, so that a shared wound is not shared again.
 var echoing := false
+var _knocking := false
 
 var _late: Array[Array] = [[], []]
 var _late_at := -1
@@ -529,8 +530,8 @@ func _move_balloons(dt: float) -> void:
 		else:
 			b.bound = 0
 		if b.push > 1.0:
-			# the lull takes the force out of a gust too, or Bellows could hold a kite there for ever
-			var give := minf(1.0, rides[b.ride][mini(int(b.d / Route.GAP), last)]) if b.ride == Route.HANGS else 1.0
+			# slow air takes the force out of a gust too, or Bellows could hold a balloon there for ever
+			var give := minf(1.0, rides[b.ride][mini(int(b.d / Route.GAP), last)]) if b.ride == Route.HANGS or route.headwind or Route.inside(route.lull, b.d) else 1.0
 			b.d = maxf(0.0, b.d - b.push * give * dt)
 			b.push *= 1.0 - 5.0 * dt
 			pace *= maxf(0.0, 1.0 - b.push / 120.0)
@@ -542,6 +543,7 @@ func _move_balloons(dt: float) -> void:
 		var spot := b.d / Route.GAP
 		var i := mini(int(spot), last)
 		b.pos = points[i].lerp(points[i + 1], minf(spot - i, 1.0)) + normals[i] * b.lane
+		b.caught = Mood.caught(self, b)
 		if b.d >= goal:
 			_leak(b)
 			if lives <= 0:
@@ -625,7 +627,8 @@ func near(spot: Vector2, radius: float) -> Array[Balloon]:
 func in_reach(tower: Tower) -> Array[Balloon]:
 	var found := near(tower.reach_center(wind), tower.stats.range) if not tower.stats.get("far", false) \
 		else balloons.filter(func(b: Balloon) -> bool: return b.layers > 0 and Tuning.FIELD.x > b.pos.x and b.pos.x > 6.0)
-	found.sort_custom(func(a: Balloon, b: Balloon) -> bool: return a.d > b.d)
+	# whoever is caught comes first, then the one that is furthest
+	found.sort_custom(func(a: Balloon, b: Balloon) -> bool: return a.d > b.d if a.caught == b.caught else a.caught)
 	return found
 
 
@@ -651,6 +654,10 @@ func hurt(b: Balloon, damage: float, breaks: bool, gifts := 0) -> void:
 		damage *= Gust.BARE
 	if b.bound > 0 and not echoing:
 		Arms.wound(self, b, damage, breaks)
+	var full := Mood.caught(self, b)
+	damage *= Mood.grip(self, b)
+	if b.kind == "plain" and not _knocking and _depth == 0 and not echoing and Route.inside(route.lull, b.d):
+		_knock(b, damage)
 	if b.armour > 0.0:
 		# in the rapids the plates rattle open, and while it tumbles in the player's gust
 		var loose := Route.inside(route.rapids, b.d) or b.tumbling
@@ -667,7 +674,11 @@ func hurt(b: Balloon, damage: float, breaks: bool, gifts := 0) -> void:
 					_lose_armour(other)
 		if not breaks:
 			return
+	if b.kind == "plated" and Route.inside(route.rapids, b.d):
+		damage *= Mood.SHAKEN
 	b.hp -= damage
+	if not full and b.hp > 0.0:
+		events.append(["graze", b.pos, b.kind])
 	if b.kind == "airship":
 		if b.hp <= 0.0:
 			_burst_airship(b)
@@ -688,6 +699,18 @@ func hurt(b: Balloon, damage: float, breaks: bool, gifts := 0) -> void:
 		b.hp += b.hp_max
 	if b.layers > 0:
 		b.refresh_pace()
+
+
+## Shoulder to shoulder in the lull: a hit on one knocks into those that touch it.
+func _knock(b: Balloon, damage: float) -> void:
+	_knocking = true
+	var most := Mood.KNOCK_MOST
+	for other in near(b.pos, Mood.KNOCK_FAR):
+		if other != b and other.kind == "plain" and most > 0:
+			most -= 1
+			events.append(["knock", b.pos, other.pos])
+			hurt(other, damage * Mood.KNOCK, false)
+	_knocking = false
 
 
 func _lose_armour(b: Balloon) -> void:

@@ -23,6 +23,8 @@ var mixes: Array[Dictionary] = [{}, {}]
 const STRIDE := 3
 ## Plates that are still shut let this much through.
 const SHUT := 0.2
+## What hits that knock on into others are worth in a crowd.
+const KNOCKS := 0.7
 ## How well a tower opens the plates of all that pass it: quick ones hit everything on the short way through the rapids.
 const OPENS := {"needler": 0.9, "lantern": 0.85, "mortar": 0.7, "bellows": 0.0}
 const BREAKS := 0.7
@@ -87,6 +89,54 @@ func _has_arc(which: int, tower: Tower, towers: Array[Tower]) -> bool:
 		return other != tower and other.kind == "lantern" \
 			and spot.distance_to(_place(which, other)) <= maxf(tower.stats.fence, other.stats.fence) \
 			and not Bonds.cuts(routes[which], spot, _place(which, other)).is_empty())
+
+
+# ---------------------------------------------------------------- what a place meets
+
+## How a tower at this spot meets one kind in that wave: {seconds, good, words}. good: 1 at its weak place, -1 where hits
+## do little, 0 neither. crew: what the other towers do, see _crew, for armour that is off by then.
+func meets(which: int, kind: String, tower: String, stats: Dictionary, spot: Vector2, crew := {}) -> Dictionary:
+	var route := routes[which]
+	var ride: int = Route.RIDES.get(kind, Route.DRIFTS)
+	var speeds := route.rides[ride]
+	var weak := Mood.stretch(route, kind)
+	var center := spot + winds[which] * float(stats.drift)
+	var pace: float = Tuning.LAYER_SPEED[1] * float(Tuning.KINDS[kind].speed) * Ascent.hurry(wave_now + which, summit)
+	var all := 0.0
+	var there := 0.0
+	var whole := 0.0
+	var middle := -1
+	for i in route.points.size():
+		var time := Route.GAP / speeds[i] / pace
+		var in_weak := weak.y > 0.0 and Route.inside(weak, i * Route.GAP)
+		whole += time if in_weak else 0.0
+		if route.points[i].x < 6.0 or not stats.get("far", false) and route.points[i].distance_to(center) > float(stats.range):
+			continue
+		all += time
+		there += time if in_weak else 0.0
+		if middle < 0 or not in_weak:
+			middle = i
+	if all < 0.05:
+		return {"seconds": 0.0, "good": -1, "words": "out of reach"}
+	if route.is_calm() and kind != "plated":
+		return {"seconds": all, "good": 0, "words": "%.1f s in reach" % all}
+	var harms: bool = tower != "bellows"
+	if kind == "plated":
+		if stats.get("breaks", false):
+			return {"seconds": all, "good": 1, "words": "breaks the armour, %.1f s" % all}
+		if not crew.is_empty() and crew.shut[mini(middle / STRIDE, crew.shut.size() - 1)] < Mood.OFF:
+			return {"seconds": all, "good": 1, "words": "armour off by then, %.1f s" % all}
+		if not harms:
+			return {"seconds": all, "good": -1, "words": Mood.WORDS[kind][1] % all}
+	elif stats.get("chill", 0.0) > 0.0 or stats.get("whirl", 0.0) > 0.0:
+		return {"seconds": all, "good": 1, "words": "holds them itself, %.1f s" % all}
+	var part := there / maxf(whole, 0.01)
+	var words: Array = Mood.WORDS[kind]
+	if part >= Mood.GOOD:
+		return {"seconds": there, "good": 1, "words": "%s, %.1f s" % [words[0], there]}
+	if part >= Mood.EDGE:
+		return {"seconds": there, "good": 0, "words": "%s, but only %.1f s" % [words[0], there]}
+	return {"seconds": all, "good": -1, "words": words[1] % all}
 
 
 # ---------------------------------------------------------------- what a move is worth
@@ -223,13 +273,18 @@ func _strength(which: int, crew: Dictionary) -> float:
 	var pains := 0.0
 	for kind: String in mix:
 		var ride := route.rides[Route.RIDES.get(kind, Route.DRIFTS)]
+		var weak := Mood.stretch(route, kind)
 		var plated := kind == "plated"
+		var free: float = 1.0 if plated or route.is_calm() else Mood.GLANCE[kind]
+		var full: float = Mood.SHAKEN if plated else Mood.FULL[kind] * (1.0 + KNOCKS if kind == "plain" else 1.0)
 		var sum := 1.0
 		for k in here.size():
 			if here[k] > 0.0:
 				# shut plates keep out the cold, and most of everything else
 				var open := 1.0 - shut[k] if plated else 1.0
-				sum += here[k] * (1.0 + held[k] * open) * (SHUT + (1.0 - SHUT) * open) / ride[mini(k * STRIDE, ride.size() - 1)]
+				# cold and whirls catch them anywhere, a plain puff doesn't
+				var grip := full if Route.inside(weak, k * STRIDE * Route.GAP) else lerpf(free, maxf(free, Mood.HELD), clampf((held[k] - 0.2) * 3.0, 0.0, 0.9))
+				sum += here[k] * grip * (1.0 + held[k] * open) * (SHUT + (1.0 - SHUT) * open) / ride[mini(k * STRIDE, ride.size() - 1)]
 		pains += mix[kind] * float(Tuning.KINDS[kind].speed) / sum
 	return 1.0 / pains
 

@@ -12,12 +12,16 @@ func _ready() -> void:
 
 func update(delta: float) -> void:
 	_time += delta
+	for b in battle.balloons:
+		b.ease = move_toward(b.ease, 1.0 if b.caught else 0.0, delta * 4.0)
 	queue_redraw()
 
 
 func _draw() -> void:
 	var lean := battle.wind.x * 0.14
 	var sway := battle.wind * 3.0
+	# in calm air nobody has a weak place
+	var windy := not battle.route.is_calm()
 	for whirl in battle.whirls:
 		var at := battle.route.at(whirl.d)
 		var shown := minf(1.0, whirl.left * 3.0)
@@ -40,6 +44,15 @@ func _draw() -> void:
 			var tip := clampf(b.blown / 160.0, 0.0, 1.0)
 			turn -= lerpf(0.9 + 0.5 * sin(_time * 3.0 + b.phase), 1.6 + b.blown * 0.018, tip)
 			at += Vector2(sin(b.phase * 3.0), cos(b.phase * 5.0)) * 9.0
+		if windy and b.kind != "airship":
+			_state(b, at)
+			if b.kind == "plain":
+				# strung out they swing wide on their strings, in a crowd they jostle
+				turn += 0.2 * sin(beat * 1.3) * (1.0 - b.ease)
+				at += Vector2(sin(_time * 9.0 + b.phase), cos(_time * 8.0 + b.phase * 2.0)) * 1.3 * b.ease
+			elif b.armour > 0.0 and b.ease > 0.0:
+				# the plates rattle
+				at += Vector2(sin(_time * 41.0 + b.phase), cos(_time * 37.0 + b.phase)) * 1.8 * b.ease
 		match b.kind:
 			"airship":
 				_airship(b, at, squash)
@@ -97,6 +110,16 @@ func _draw() -> void:
 		atlas.put(self, "glow", dart.pos + trail, Bake.glow(Look.STORM if dart.spark > 0 or heavy else Color("ffd9a0"), 0.55), Vector2(0.75, 0.13 if not heavy else 0.24), dart.angle)
 		atlas.put(self, "lance" if heavy else "dart", dart.pos, Color.WHITE, Vector2.ONE * (0.9 if heavy else 0.8), dart.angle)
 	draw_set_transform(Vector2.ZERO)
+
+
+## What state it is in, as one sees it from afar: a warm rim when hits count in full, else streaks of air for a racer.
+func _state(b: Balloon, at: Vector2) -> void:
+	if b.ease > 0.0:
+		atlas.put(self, "glow", at, Bake.glow(Color("ffd98a"), 0.42 * b.ease), Vector2.ONE * 0.62)
+		atlas.put(self, "ring", at + Vector2(0, -1), Bake.fade(Color("ffe6a3"), 0.55 * b.ease), Vector2.ONE * (0.78 if b.kind == "swift" else 0.86))
+	if b.kind == "swift" and b.ease < 1.0 and b.blown <= 0.0:
+		var back := (battle.route.at(b.d - 9.0) - battle.route.at(b.d + 9.0)).normalized()
+		atlas.put(self, "air", at + back * 30.0, Bake.fade(Color("f3e6ff"), 0.7 * (1.0 - b.ease)), Vector2(1.1, 0.8), back.angle())
 
 
 func _airship(b: Balloon, at: Vector2, squash: Vector2) -> void:

@@ -45,7 +45,7 @@ func away() -> void:
 	battle = arena.call(5)
 	battle.add_tower("needler", Vector2(300, 400))
 	var b := battle._spawn("plain", 3, 400)
-	battle.hurt(b, 10.0, false)
+	battle.hurt(b, 100.0, false)
 	battle._spawns.clear()
 	run.call(battle, 0.1)
 	expect.call(battle.wave == 6 and absf(battle.income - 3 - Tuning.clear_bonus(5)) < 1.5, "a won wave's gold is the income (%.1f)" % battle.income)
@@ -179,12 +179,12 @@ func gifts_and_prices() -> void:
 	expect.call(Courses.earners(battle, 12) == [battle.towers[0]], "turning wind pays for a long trip only")
 
 
-## The short form of test/choices.gd: two harbours are best served by two ships, the best paid one is not always right,
+## The short form of test/choices.gd: three harbours are not all best served by one ship, the best paid one is not always right,
 ## and losing on purpose earns less than playing.
 func choosing() -> void:
 	var best := []
 	var fooled := 0
-	for luck: int in [951, 957]:
+	for luck: int in [951, 954, 957]:
 		var save: String = Choosing.offers(luck, 12)[0].save
 		var battle := Battle.new()
 		Save.unpack(save, battle)
@@ -198,8 +198,8 @@ func choosing() -> void:
 			for way: String in ["sell", "few", "reload", "call"]:
 				var lost := Choosing.lose_on_purpose(save, 10.0, way)
 				expect.call(lost.losses > 9 and lost.gold < 0.6 * good, "losing on purpose (%s) earns %d, five good minutes %d" % [way, lost.gold, good])
-	print("best ships of two harbours: ", best)
-	expect.call(best[0] != best[1] and fooled > 0, "two harbours want two ships, and not always the best paid (%s, %d)" % [best, fooled])
+	print("best ships of three harbours: ", best)
+	expect.call(best.any(func(course: String) -> bool: return course != best[0]) and fooled > 0, "three harbours want more than one ship, and not always the best paid (%s, %d)" % [best, fooled])
 	Games.strong(false)
 	Bot.moves = 2
 
@@ -382,6 +382,9 @@ func placements() -> void:
 			var battle := _flying(pennant, 12) if pennant else arena.call(12) as Battle
 			battle.lives = 100000
 			battle.gold = 0
+			# in calm air: only the pennant counts here, not who stands at the lull
+			battle.wind = Vector2.ZERO
+			battle.route.build(Vector2.ZERO)
 			var middle := battle.route.length * 0.45
 			# a crowd is as tight as the rules allow
 			var step := 18.0 if pennant == "close" else 27.0
@@ -513,6 +516,7 @@ func _play(battle: Battle, wave: int) -> Dictionary:
 			if event[0] == "lost":
 				losses += 1
 			elif event[0] == "start" and not battle.flies("loose"):
-				Bot.plan(battle)
+				# the wave has just begun: a move is still for this one
+				Bot.plan(battle, battle.moves_for())
 		battle.events.clear()
 	return {"minutes": (battle.time - began) / 60.0, "losses": losses}

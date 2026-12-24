@@ -130,14 +130,9 @@ func _draw_bed() -> void:
 		_weak(_ghost, kind, Look.NEXT, 1.0, smoothstep(0.5, 1.0, _ghost_shown))
 
 
-## Where this kind is weak in that river, or (-1, -1).
-static func weak_spot(route: Route, kind: String) -> Vector2:
-	return route.lull if kind == "swift" else route.rapids if kind == "plated" else Vector2(-1, -1)
-
-
 ## Lights up the stretch where a kind is weak: arrows race along the rapids, the lull lies still.
 func _weak(route: Route, kind: String, color: Color, strength: float, shown: float) -> void:
-	var stretch := weak_spot(route, kind)
+	var stretch := Mood.stretch(route, kind)
 	if stretch.y <= 0.0 or shown <= 0.0:
 		return
 	var line := PackedVector2Array()
@@ -178,16 +173,20 @@ func _draw_ghost() -> void:
 		_waiting(kind, smoothstep(0.6, 1.0, _ghost_shown))
 
 
-## The balloons that will be weak there, already in their place: kites that hang, plates that are off.
+## The balloons that will be weak there, already in their place: a crowd that bunches, kites that hang, plates that are off.
 func _waiting(kind: String, shown: float) -> void:
-	var stretch := weak_spot(_ghost, kind)
+	var stretch := Mood.stretch(_ghost, kind)
 	if stretch.y <= 0.0:
 		return
 	var tint := Bake.fade(Color.WHITE, 0.92 * shown)
 	for i in 3:
 		var beat := _time * 1.7 + i * 2.1
 		var at := _ghost.at(lerpf(stretch.x, stretch.y, 0.2 + 0.3 * i)) + Vector2(0, 2.5 * sin(beat))
-		if kind == "swift":
+		if kind == "plain":
+			# shoulder to shoulder
+			at = _ghost.at((stretch.x + stretch.y) / 2.0 + (i - 1) * 27.0, 7.0 if i == 1 else -7.0) + Vector2(1.5 * sin(beat * 2.0), 0)
+			atlas.put(_dots, "plain2", at, tint, Vector2.ONE * 0.8)
+		elif kind == "swift":
 			atlas.put(_dots, "swift", at, Bake.fade(Tuning.LAYER_COLOR[2].lightened(0.12), 0.92 * shown), Vector2.ONE * 0.8, 0.1 + 0.12 * sin(beat))
 		else:
 			# the plates slide off to both sides, again and again

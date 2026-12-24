@@ -293,6 +293,8 @@ func banner(text: String, under: String, seconds := 3.0) -> void:
 ## An urgent one is shown at the top while the dock has its place.
 func hint(text: String, urgent := false) -> void:
 	_hint.text = text
+	# at once: an empty box would flash for a frame
+	_hint.visible = _hint.visible and text != ""
 	_urgent = urgent
 
 

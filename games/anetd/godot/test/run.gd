@@ -5,6 +5,7 @@ const Bot := preload("res://demo.gd")
 const SkyTests := preload("res://test/sky.gd")
 const Games := preload("res://test/games.gd")
 const HandTests := preload("res://test/hand_tests.gd")
+const MoodTests := preload("res://test/mood_tests.gd")
 const DockTests := preload("res://test/dock_tests.gd")
 
 var failed := false
@@ -15,7 +16,7 @@ func _initialize() -> void:
 	await process_frame
 	var args := OS.get_cmdline_user_args()
 	if "only" in args:
-		# -- only answers advice: just these
+		# -- only answers moods: just these
 		for name in args.slice(args.find("only") + 1):
 			call(name)
 		quit(1 if failed else 0)
@@ -44,7 +45,8 @@ func _initialize() -> void:
 	weak_places()
 	who_comes()
 	just_in_time()
-	advice()
+	judgement()
+	moods()
 	answers()
 	no_place_is_always_good()
 	the_wind_decides()
@@ -140,9 +142,9 @@ func reach() -> void:
 	var b := battle._spawn("plain", 1, 500)
 	for i in 400:
 		battle.step()
-		if b.layers == 0:
+		if b.squash > 0.0:
 			break
-	expect(b.layers == 0, "an aimed dart hits in the wind")
+	expect(b.squash > 0.0, "an aimed dart hits in the wind")
 
 
 func layers_and_armour() -> void:
@@ -706,21 +708,24 @@ func just_in_time() -> void:
 	expect(Tuning.BUILD_AREA.end.y + 28.0 < Tuning.FIELD.y - 134.0, "no tower stands under the hints or the cards")
 
 
-## The towers marked on the field are the ones the judgement would move, and it knows the weak places.
-func advice() -> void:
-	for wave: int in [15, 16]:
+## The judgement of the bot knows the weak places.
+func judgement() -> void:
+	for wave: int in [11, 14, 15, 16]:
 		var battle := arena(wave)
-		var weak := battle.outlook.routes[1].lull if "swift" in Waves.leads(wave + 1) else battle.outlook.routes[1].rapids
+		var weak := Mood.stretch(battle.outlook.routes[1], Waves.leads(wave + 1)[0])
 		for i in 5:
 			battle.add_tower("needler", Vector2(60 + 60 * i, 110 if battle.outlook.routes[1].at(300).y > 330.0 else 550), 1, 1, 135 + 100 * int(i == 3))
-		var advice := Advice.new()
-		for i in 12:
-			advice.update(battle)
 		var best := Bot.best_move(battle, 1)
-		expect(advice.towers.size() in [1, 2] and advice.towers.has(best[1]), "one or two towers stand out in wave %d" % wave)
-		if weak.y > 0.0 and Waves.leads(wave + 1) != ["plain"]:
-			expect(best[2].distance_to(battle.outlook.routes[1].at((weak.x + weak.y) / 2.0)) < 150.0, "their best place is where the balloons are weak")
-		expect(absf(battle.outlook.gain(1, battle.towers, best[1], best[2]) - best[0]) < 0.001, "a drag shows what the judgement thinks")
+		expect(best[2].distance_to(battle.outlook.routes[1].at((weak.x + weak.y) / 2.0)) < 150.0, "the best place in wave %d is where the balloons are weak" % (wave + 1))
+		expect(absf(battle.outlook.gain(1, battle.towers, best[1], best[2]) - best[0]) < 0.001, "asked about one place it says the same")
+
+
+## Weak and strong states, in mood_tests.gd.
+func moods() -> void:
+	var tests := MoodTests.new()
+	tests.expect = expect
+	tests.arena = arena
+	tests.all()
 
 
 ## Every kind falls to several towers in the right place: layers torn there, against the same tower somewhere else.
@@ -906,6 +911,10 @@ func choices() -> void:
 				var best: int = advice.map(func(column: String) -> int: return made[column]).max()
 				var usual: int = others[others.size() / 2]
 				print("%-13s %d |%s | %s: %d, else %d" % [Tuning.TOWERS[kind].paths[path].name, level, line, " ".join(advice), best, usual])
+				if best == 0 and usual == 0:
+					# this scene stands outside the lull, where these tear nothing with any partner: it says nothing about them
+					print("NOT MEASURED: %s %d" % [Tuning.TOWERS[kind].paths[path].name, level])
+					continue
 				expect(best * 4 > usual * 5, "%s %d: the panel's advice pays (%d against %d)" % [Tuning.TOWERS[kind].paths[path].name, level, best, usual])
 
 

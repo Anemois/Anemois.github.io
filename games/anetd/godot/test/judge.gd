@@ -8,14 +8,20 @@ extends SceneTree
 ##   ... -- margin 101 still   how much tougher the balloons could be in each wind before the layout loses: the
 ##                           spread between its best and its worst wind is what the wind is worth
 ##   ... -- still 101 lance  Long lances instead of Flurries, which reach across the whole sky (with any of these)
+##   ... -- places           waves 3 to 8 of a new game: a right and a wrong place close together, and what gets through
 ##   ... -- spots            how good the best spots are in their worst wind
 
 const Bot := preload("res://demo.gd")
 const Games := preload("res://test/games.gd")
+const Places := preload("res://test/places.gd")
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
+	if args[0] == "places":
+		places()
+		quit()
+		return
 	Games.strong()
 	if "lance" in args:
 		Bot.paths = Bot.STRONGEST.duplicate()
@@ -33,6 +39,17 @@ func _initialize() -> void:
 			print("%s seed %s: %d losses, at most %d in a row, wave %d at %.1f min, %.2f moves a wave; lost in %s" % [
 				args[0], " ".join(args.slice(1)), game.losses, game.in_a_row, game.wave, game.minutes, game.moves / float(game.wave), game.lost_in])
 	quit()
+
+
+func places() -> void:
+	var saves := Places.newcomer(range(3, 9))
+	for wave: int in saves:
+		var battle := Battle.new()
+		Save.unpack(saves[wave], battle)
+		print("wave %d (%s), %d gold, %s; unmoved it loses %d" % [wave, " ".join(Waves.leads(wave)), battle.gold,
+			" ".join(battle.towers.map(func(tower: Tower) -> String: return "%s%d@%d,%d" % [tower.kind, tower.level, tower.pos.x, tower.pos.y])),
+			Places.fly(saves[wave], wave, -1, Vector2.ZERO)[0]])
+		print("    ", Places.pair(saves[wave], wave))
 
 
 func margin(luck: int, how: String) -> void:

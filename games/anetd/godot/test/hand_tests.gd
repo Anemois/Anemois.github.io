@@ -26,6 +26,7 @@ func gust() -> void:
 	expect.call(far.d > 390.0 and far.d < 480.0, "carried back to %.0f, not 400" % far.d)
 	expect.call(near.d < 390.0, "what is above the place was moved")
 	expect.call(ship.d > 700.0 and ship.d < 1000.0, "the airship is at %.0f" % ship.d)
+	battle.balloons.erase(ship)
 	expect.call(far.tumbling, "it does not tumble where it was set down")
 	expect.call(Gust.blow(battle, 100.0) == 0, "a second gust in the same wave")
 	_run(battle, Gust.STILL)
