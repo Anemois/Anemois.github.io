@@ -157,6 +157,7 @@ static func choose(r: Dictionary, index: int) -> void:
 				r.gold -= 30
 			r.deck.append(item)
 		"chapter":
+			r.erase("stitch_at")
 			r.gifts.append(item)
 		"oath":
 			r.charms.append(item)
@@ -173,7 +174,7 @@ static func edit(r: Dictionary, index: int) -> void:
 		return
 	if r.screen == "camp" and not r.deck[index].ends_with("+"):
 		r.deck[index] += "+"
-	elif r.screen == "market" and r.gold >= 25 and r.deck.size() > 5:
+	elif r.screen == "market" and r.gold >= 25 and r.deck.size() > Book.MIN_DECK:
 		r.deck.remove_at(index)
 		r.gold -= 25
 	else:

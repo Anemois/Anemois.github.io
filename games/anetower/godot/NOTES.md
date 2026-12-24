@@ -8,14 +8,14 @@ Keep changes maintainable and reviewable on GPTower. The owner merges.
 
 ## For the director
 
-On D1 seed 7919, Swallow reached Tamamo after two identical Ink puff
-openings at 6F and 7F. The new 7F asks who to protect. In Chromium,
-Akane saved Nyx, took 3 HP for Lumi and drafted Ever after.
+There is now a reason to save gold on the story routes. In Chromium
+on D1 seed 7919, Akane paid 80 of 158 gold to set Parry aside. On 11F
+she drew five Strikes. Parry from the cover broke the Watchman's seal
+with Quickdraw, at the cost of Swallow's free opening.
 
-Next, give gold a purpose on a story-heavy route. Akane finished the
-first wing with 158 unspent gold in the original playtest. The shops
-compete with duels and now the sisters. Look at what a player could
-buy between chapters that would change the deck they want to build.
+Next, take a different heroine through the Archive. Planting a card is
+a good reason to stay in a fight, but where is the inventor of all
+these clocks? Make an encounter change what the Archivist means to her.
 
 ## The game now
 
@@ -37,6 +37,10 @@ one special card to the usual draft.
 In the Archive, plant a card with F and wait twice for an upgrade.
 The first mature harvest decides Veria’s garden.
 
+Before choosing a chapter gift, the bookbinder can sew one deck card
+into the cover. Undo until departure. Press R or tap Pocket and play
+one stored card per battle at normal cost, even with two pockets.
+
 ## Traps
 
 - The shared web runtime and kit live on main. In a disposable checkout
@@ -54,16 +58,16 @@ The first mature harvest decides Veria’s garden.
 - Each Wraith page spends its own HP as ink. Zero HP can happen mid-turn.
   Settle the page before checking for a reward. Poison is included once
   in the preview and carried over at one less stack.
-- Only climb.gd resolves the encounter. The ledger consumes a win
-  before the ending is drawn.
+- Pocket cards are removed from the deck, never discarded. Only the
+  current fight remembers which one was played. Keep v1 fields optional.
 - In cloud Chromium, the canvas can stay dark for several seconds after
   the loading bar leaves. Wait for the title before sending input.
 
 ## Learned from the web
 
-[Melissa DeTora on draft signals](https://magic.wizards.com/en/news/feature/drafting-101-understanding-signals-2016-04-12)
-inspired the sisters’ challenge. Give a clear incentive early so the
-same draft offers different prizes to different players.
+[Mark Rosewater on decisions](https://magic.wizards.com/en/news/making-magic/decisions-decisions-part-i-2009-07-27)
+inspired the pocket. You can guarantee access to a card if you give
+up drawing it again after the shuffle.
 [Subset Games on protecting a second target](https://www.gamedeveloper.com/game-platforms/road-to-the-igf-subset-games-i-into-the-breach-i-)
 inspired the two pages. The threat is visible before the player chooses
 how much of the hit to take for someone else.

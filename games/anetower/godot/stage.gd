@@ -16,6 +16,7 @@ const Forms := preload("forms.gd")
 const Dojo := preload("dojo.gd")
 const Ink := preload("ink.gd")
 const Folio := preload("folio.gd")
+const Bindery := preload("bindery.gd")
 const CONTACT := .56
 const FOE_MOVES := ["enemy", "intercept", "erase", "save"]
 const GROUND := 448.0
@@ -288,10 +289,16 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int) 
 			tags.append("+%d ink" % Ink.FEED)
 		if not tags.is_empty():
 			p.center("  /  ".join(tags), rect.get_center().x, 710, 16, p.GOLD)
-	p.center("Draw   %d" % f.draw.size(), 1180, 538, 20, p.DIM)
-	p.center("Spent   %d" % f.discard.size(), 1180, 572, 20, p.DIM)
+	if r.has("pockets"):
+		Bindery.shortcut(p, r)
+	else:
+		p.center("Draw   %d" % f.draw.size(), 1180, 538, 20, p.DIM)
+		p.center("Spent   %d" % f.discard.size(), 1180, 572, 20, p.DIM)
 	var end := "End turn"
 	if pages:
 		end = "Lose page" if Duel.through(f) else "Save " + Ink.target(f)
+	if r.has("pockets"):
+		end += "   E"
 	p.button(Rect2(1105, 593, 150, 60), end, "end", p.GOLD, f.energy == 0)
-	p.center("[ E ]", 1180, 684, 18, p.DIM)
+	if not r.has("pockets"):
+		p.center("[ E ]", 1180, 684, 18, p.DIM)

@@ -6,6 +6,7 @@ const Luck := preload("../luck.gd")
 const Book := preload("../book.gd")
 const Pact := preload("../pact.gd")
 const Flower := preload("../clockflower.gd")
+const Pocket := preload("../pocket.gd")
 const Ink := preload("../ink.gd")
 const Lamps := preload("../lamps.gd")
 var failed := false
@@ -313,7 +314,56 @@ func rescue_pages() -> void:
 	check(Ink.prize([]).is_empty() and Ink.prize(["Lumi"]) == "sunrise", "Other endings")
 
 
+func hidden_pocket() -> void:
+	var r := Climb.begin("akane", 1, 7919)
+	r.floor = 10
+	Climb.route(r)
+	Climb.enter(r, "warden")
+	r.fight.hp = 0
+	Climb.resolve(r)
+	r.deck[4] = "parry+"
+	r.gold = Pocket.PRICE - 1
+	check(not Pocket.sew(r, 4), "Pocket bought on credit")
+	r.gold += 1
+	var before := r.duplicate(true)
+	check(Pocket.sew(r, 4) and r.gold == 0 and "parry+" not in r.deck, "First pocket")
+	r = bytes_to_var(var_to_bytes(r))
+	Pocket.undo(r)
+	check(r == before, "Refund lost the card order or gold")
+	Pocket.sew(r, 4)
+	r.gold = Pocket.PRICE
+	check(not Pocket.sew(r, 0), "Two seams at one chapter")
+	Climb.choose(r, 0)
+	Pocket.undo(r)
+	check(r.pockets == ["parry+"] and r.floor == 11 and r.gifts == ["Shelter"], "Gift or seam lost")
+	r.cat_suit = "Ward"
+	Climb.choose(r, 0)
+	var f: Dictionary = r.fight
+	var hand: Array = f.hand.duplicate()
+	f.energy = 0
+	check(not Duel.play(r, 0, true) and Pocket.ready(r), "Unaffordable play spent the pocket")
+	f.energy = 1
+	check(Duel.play(r, 0, true) and f.energy == 0 and f.hand == hand, "Reserve moved or mispriced")
+	check(f.matched == 1 and f.assisted and f.block == Book.SHELTER_BLOCK + 10, "Reserve lost seal, Index or upgrade")
+	check(f.discard.is_empty() and "parry+" not in f.draw, "Reserve entered a pile")
+	Duel.end_turn(r)
+	r = bytes_to_var(var_to_bytes(r))
+	check(not Duel.play(r, 0, true), "Pocket reopened on deal or reload")
+	r.fight = {}
+	r.floor = 20
+	Climb.route(r)
+	Climb.enter(r, "warden")
+	check(Pocket.ready(r), "New fight did not restore the pocket")
+	r.fight.hp = 0
+	Climb.resolve(r)
+	check(Pocket.sew(r, r.deck.find("dash")), "Second pocket")
+	Climb.choose(r, 1)
+	Climb.choose(r, 0)
+	check(Duel.play(r, 1, true) and not Duel.play(r, 0, true), "Pocket uses must be shared")
+
+
 func _initialize() -> void:
+	hidden_pocket()
 	rescue_pages()
 	sisters()
 	road_of_lights()

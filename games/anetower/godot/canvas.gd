@@ -105,6 +105,18 @@ func bar(rect: Rect2, ratio: float, tint: Color) -> void:
 	draw_rect(rect, tint)
 
 
+func deck_row(rect: Rect2, c: Dictionary, action: String, marked := false) -> void:
+	var hot := zone(rect, action)
+	var tint := RED if c.suit == "Strike" else AQUA
+	var fill := DARK.lerp(GOLD, .19) if marked else (EDGE if hot else DARK)
+	box(rect, fill, GOLD if marked else (tint if action else EDGE))
+	var x := rect.get_center().x
+	var y := rect.position.y
+	center("%s   /   %d energy" % [c.name, c.cost], x, y + 27, 20, tint)
+	var effect := "   +%d %s" % [c.amount, c.effect] if c.amount else ""
+	center("%d dmg   %d block%s" % [c.damage, c.block, effect], x, y + 54, 18)
+
+
 func card(rect: Rect2, data: Dictionary, action: String, key := "") -> void:
 	var tint := RED if data.suit == "Strike" else AQUA
 	var hot := zone(rect, action)

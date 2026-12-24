@@ -15,6 +15,7 @@ const Forms := preload("forms.gd")
 const Dojo := preload("dojo.gd")
 const Ink := preload("ink.gd")
 const Folio := preload("folio.gd")
+const Bindery := preload("bindery.gd")
 const ROOMS := {
 	"duel": ["Cross the stacks", "Defeat a story. Draft a card and earn 16 gold."],
 	"elite": ["Hunt a legend", "Harder duel. Upgraded draft and 32 gold."],
@@ -98,7 +99,9 @@ static func journey(p: Page, r: Dictionary) -> void:
 	var portrait: String = "heroines/" + r.hero
 	if r.screen == "chapter" or r.screen == "won" or (r.screen == "route" and r.floor % 10 == 0):
 		portrait = "foes/" + Book.WARDENS[r.wing]
-	if portrait.begins_with("foes"):
+	if r.screen == "chapter":
+		p.picture(portrait, Rect2(43, 74 + 5 * sin(p.clock), 410, 410))
+	elif portrait.begins_with("foes"):
 		p.picture(portrait, Rect2(0, 143 + 5 * sin(p.clock), 500, 500))
 	else:
 		p.picture(portrait, Rect2(8, 103 + 4 * sin(p.clock * 1.4), 493, 617))
@@ -175,6 +178,7 @@ static func journey(p: Page, r: Dictionary) -> void:
 					p.picture("foes/cat", Rect2(38, 104 + sin(p.clock) * 5, 153, 153))
 					p.center("Under the table, Index steals the first fish.", 869, 536, 17, p.GOLD)
 			elif not lost:
+				Bindery.invitation(p, r)
 				p.center("HP restored. Where will you send this hour of light?", 869, 406, 21, p.AQUA)
 				p.button(Rect2(542, 428, 654, 56), "Return it to the village    /    Start fights with %d block" % Book.SHELTER_BLOCK, "pick:0", p.AQUA)
 				p.center("Vault lantern    /    " + Lamps.effect("Shelter", r.hero), 869, 510, 18, p.AQUA)
@@ -262,4 +266,4 @@ static func draft(p: Page, r: Dictionary) -> void:
 			p.center(r.style, rect.get_center().x, 496, 18, p.GOLD)
 	p.button(Rect2(510, 590, 260, 58), "Leave" if shop else "Skip", "leave")
 	if shop:
-		p.button(Rect2(455, 503, 370, 56), "Cut one card   /   25 gold", "edit" if r.gold >= 25 and r.deck.size() > 5 else "", p.AQUA)
+		p.button(Rect2(455, 503, 370, 56), "Cut one card   /   25 gold", "edit" if r.gold >= 25 and r.deck.size() > Book.MIN_DECK else "", p.AQUA)

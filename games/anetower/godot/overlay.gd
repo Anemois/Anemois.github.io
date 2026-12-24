@@ -1,5 +1,6 @@
 extends RefCounted
 const Forms := preload("forms.gd")
+const Bindery := preload("bindery.gd")
 const Page := preload("canvas.gd")
 const Book := preload("book.gd")
 const Duel := preload("duel.gd")
@@ -19,8 +20,14 @@ static func toolbar(p: Page, r: Dictionary, record: Dictionary) -> void:
 	p.button(Rect2(1108, 10, 148, 42), "Save & exit", "home", p.GOLD, false, 18)
 
 
-static func show(p: Page, panel: String, r: Dictionary, page: int, id: String) -> void:
+static func show(p: Page, panel: String, r: Dictionary, page: int, id: String, marked: int) -> void:
 	p.zones.clear()
+	if panel == "bindery":
+		Bindery.shop(p, r, page, marked)
+		return
+	if panel == "pocket":
+		Bindery.choose(p, r)
+		return
 	if panel == "lamps":
 		Village.show(p, r)
 		return
@@ -51,6 +58,8 @@ static func show(p: Page, panel: String, r: Dictionary, page: int, id: String) -
 		"deck", "edit":
 			var study: bool = r.screen == "camp"
 			var title := "Deck   /   %d cards" % r.deck.size()
+			if panel == "deck" and r.has("pockets"):
+				title += "      ·      Pocket   /   " + Bindery.names(r)
 			if panel == "edit":
 				title = "Study   /   +3 damage or block" if study else "Remove one card   /   25 gold"
 			var lessons: PackedStringArray = []
@@ -65,14 +74,9 @@ static func show(p: Page, panel: String, r: Dictionary, page: int, id: String) -
 				var pos := Vector2(124 + i % 3 * 349, 138 + int(i % 12 / 3) * 80)
 				var rect := Rect2(pos, Vector2(333, 70))
 				var enabled: bool = panel == "edit" and (not study or not r.deck[i].ends_with("+"))
-				var hot := enabled and p.zone(rect, "modify:%d" % i)
-				var tint := p.RED if c.suit == "Strike" else p.AQUA
-				p.box(rect, p.EDGE if hot else p.DARK, tint if enabled else p.EDGE)
-				p.center("%s   /   %d energy" % [c.name, c.cost], pos.x + 166, pos.y + 27, 20, tint)
+				p.deck_row(rect, c, "modify:%d" % i if enabled else "")
 				if r.get("cat_suit") == c.suit and (study or r.deck[i].ends_with("+")):
 					p.paw(pos + Vector2(18, 20))
-				var effect := "   +%d %s" % [c.amount, c.effect] if c.amount else ""
-				p.center("%d dmg   %d block%s" % [c.damage, c.block, effect], pos.x + 166, pos.y + 54, 18)
 			for i in range(r.charms.size()):
 				var name: String = r.charms[i]
 				p.center(name + "    /    " + Book.CHARMS[name], 640, 483 + i * 33, 19, p.GOLD)

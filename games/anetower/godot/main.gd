@@ -1,6 +1,7 @@
 extends "canvas.gd"
 ## The controller routes input, snapshots a committed action for playback,
 ## and checkpoints the result. Scenes never change campaign state.
+const Pocket := preload("pocket.gd")
 const Ink := preload("ink.gd")
 const Lamps := preload("lamps.gd")
 const Stage := preload("stage.gd")
@@ -19,6 +20,7 @@ var selected := 0
 var tier := 1
 var panel := ""
 var page := 0
+var marked := -1
 var motion := ""
 var before: Dictionary = {}
 var progress := 0.0
@@ -63,7 +65,7 @@ func _draw() -> void:
 			Overlay.toolbar(self, run, ledger.record)
 	if panel:
 		var hero: String = Book.HEROES.keys()[selected] if run.is_empty() else run.hero
-		Overlay.show(self, panel, run, page, hero)
+		Overlay.show(self, panel, run, page, hero, marked)
 	if not ledger.writable:
 		center("Save unavailable   /   playing in memory", 640, 711, 18, RED)
 	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if hit(pointer) and not motion else Input.CURSOR_ARROW)
@@ -87,6 +89,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_ESCAPE: action = "back" if panel else "home"
+			KEY_R: action = "back" if panel == "pocket" else "pocket"
 			KEY_L: action = "back" if panel == "lamps" else "lamps"
 			KEY_D: action = "back" if panel else "deck"
 			KEY_E: action = "end"
@@ -102,7 +105,7 @@ func _input(event: InputEvent) -> void:
 				elif panel == "sow":
 					action = "back"
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
-				var choice: String = {"sow": "plant", "lamps": "signal"}.get(panel, "card")
+				var choice: String = {"sow": "plant", "lamps": "signal", "pocket": "reserve"}.get(panel, "card")
 				action = "%s:%d" % [choice, event.keycode - KEY_1]
 	if action in zones:
 		zones.clear()
@@ -124,7 +127,8 @@ func dispatch(action: String) -> void:
 			ledger.record.run = run
 		"resume": run = ledger.record.run
 		"home": run = {}
-		"help", "deck", "edit", "sow", "lamps":
+		"help", "deck", "edit", "sow", "lamps", "bindery", "pocket":
+			marked = -1
 			page = 0
 			panel = action
 			return
@@ -137,6 +141,13 @@ func dispatch(action: String) -> void:
 		"prev":
 			page -= 1
 			return
+		"mark":
+			marked = index
+			return
+		"sew":
+			if Pocket.sew(run, marked):
+				panel = ""
+		"undo": Pocket.undo(run)
 		"sound": ledger.record.sound = not ledger.record.sound
 		"fast": ledger.record.fast = not ledger.record.fast
 		"leave": Climb.leave(run)
@@ -152,7 +163,7 @@ func dispatch(action: String) -> void:
 			panel = ""
 			Climb.edit(run, index)
 		"save_page": fight("end", index)
-		"signal", "plant", "harvest", "card", "end", "cover", "skill", "give": fight(command, index)
+		"signal", "plant", "harvest", "card", "reserve", "end", "cover", "skill", "give": fight(command, index)
 	ledger.finish()
 	ledger.save()
 
@@ -180,11 +191,12 @@ func fight(action: String, index: int) -> void:
 			panel = ""
 			if Clockflower.plant(run, index):
 				motion = "plant"
-		"card", "harvest":
-			var picking := action == "harvest"
-			var id: String = Clockflower.ripe_card(before.fight) if picking else before.fight.hand[index]
-			var played := Duel.harvest(run) if picking else Duel.play(run, index)
+		"card", "harvest", "reserve":
+			var reserve := action == "reserve"
+			var played := Duel.harvest(run) if action == "harvest" else Duel.play(run, index, reserve)
 			if played:
+				panel = ""
+				var id: String = run.fight.pocket_used if reserve else run.fight.discard.back()
 				motion = "strike" if Book.card(id).damage else "ward"
 				if run.fight.get("assisted", false) and not before.fight.get("assisted", false):
 					motion = "assist"

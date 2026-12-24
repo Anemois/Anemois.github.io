@@ -1,6 +1,7 @@
 extends RefCounted
 ## Tables use stable IDs so adding content doesn't renumber saved decks.
 
+const MIN_DECK := 5
 const HEROES := {
 	"veria": {
 		"name": "Veria", "role": "The botanist", "hp": 70, "color": "b695ff",

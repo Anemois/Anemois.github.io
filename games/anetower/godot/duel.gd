@@ -7,6 +7,7 @@ const Familiar := preload("familiar.gd")
 const Crossing := preload("crossing.gd")
 const Clockflower := preload("clockflower.gd")
 const Forms := preload("forms.gd")
+const Pocket := preload("pocket.gd")
 const Ink := preload("ink.gd")
 const NEED := {"veria": 5, "akane": 3, "shiro": 12, "homura": 6}
 const METER := {"veria": "poison", "akane": "combo", "shiro": "block", "homura": "heat"}
@@ -107,16 +108,23 @@ static func card_stats(r: Dictionary, id: String) -> Dictionary:
 	return c
 
 
-static func play(r: Dictionary, index: int) -> bool:
-	var f: Dictionary = r.fight
-	if index < 0 or index >= f.hand.size() or f.hand[index] == "":
+static func play(r: Dictionary, index: int, from_pocket := false) -> bool:
+	if from_pocket and not Pocket.ready(r):
 		return false
-	var id: String = f.hand[index]
+	var f: Dictionary = r.fight
+	var source: Array = r.pockets if from_pocket else f.hand
+	if index < 0 or index >= source.size() or source[index] == "":
+		return false
+	var id: String = source[index]
 	var c := card_stats(r, id)
 	if c.cost > f.energy:
 		return false
-	f.hand[index] = ""
-	resolve_card(r, id, c)
+	if from_pocket:
+		f.pocket_used = id
+	else:
+		f.hand[index] = ""
+		f.discard.append(id)
+	resolve_card(r, c)
 	return true
 
 
@@ -129,15 +137,15 @@ static func harvest(r: Dictionary) -> bool:
 	r.fight.flower.picked = id
 	var c := card_stats(r, id)
 	c.cost = 0
-	resolve_card(r, id, c)
+	r.fight.discard.append(id)
+	resolve_card(r, c)
 	return true
 
 
-static func resolve_card(r: Dictionary, id: String, c: Dictionary) -> void:
+static func resolve_card(r: Dictionary, c: Dictionary) -> void:
 	var f: Dictionary = r.fight
 	Forms.apply(r, c)
 	f.energy -= c.cost
-	f.discard.append(id)
 	if not c.trick.is_empty():
 		c[c.trick.stat] += c.trick.bonus
 		f.assisted = true
