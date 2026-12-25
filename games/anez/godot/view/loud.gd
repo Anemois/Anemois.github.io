@@ -7,7 +7,9 @@ const RINGS := 14
 const GLOWS := 44
 const FADE: Array[float] = [0.4, 0.4, 0.5, 0.5]  # how long the ring stands at its full reach, by kind
 
-var beacon := Vector2.ZERO  # what the voice sends me to in the dark: it glows
+var beacon := Vector2.ZERO  # the can worth the walk by day, or what the voice sends me to in the dark: it glows
+var matters := -1  # the car tonight's plan hangs on
+var now := false  # and now is the moment for it
 
 var _rings: MultiMeshInstance3D
 var _glows: MultiMeshInstance3D
@@ -32,8 +34,12 @@ func take(events: Array[Dictionary]) -> void:
 
 
 func draw(dt: float, world: World, effects: Effects, clock: float, day: float) -> void:
-	_draw_rings(dt)
+	_draw_rings(dt, clock)
 	var n := 0
+	if matters >= 0:
+		# big enough to be seen from the other end of the street
+		var beat := absf(sin(clock * (7.0 if now else 3.0)))
+		n = _glow(n, matters, Vector3(0, 2.0, 0), (6.0 if now else 3.0) + 1.5 * beat, Color(1.0, 0.08, 0.04, 0.35 + 0.65 * beat + 0.4 * day))
 	for car in world.noises.cars:
 		if fmod(clock + car * 0.3, 1.2) < 0.5:
 			n = _glow(n, car, Vector3(0.7, 1.5, 0), 1.0 + 0.4 * day, Color(1.0, 0.06, 0.04, 2.2 + 3.0 * day))
@@ -57,14 +63,24 @@ func draw(dt: float, world: World, effects: Effects, clock: float, day: float) -
 			var wide := (3.2 + 5.0 * k) * beat
 			var part := wide * 0.7 / at.distance_to(eye)
 			_glows.multimesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * wide * (1.0 - part)), at.lerp(eye, part)))
-			_glows.multimesh.set_instance_custom_data(n, Color(1.0, 0.55, 0.10, 1.5 - k * 0.8))
+			_glows.multimesh.set_instance_custom_data(n, Color(1.0, 0.55, 0.10, (1.5 - k * 0.8) * (1.0 - 0.45 * day)))
 			n += 1
 	_glows.multimesh.visible_instance_count = n
 
 
-func _draw_rings(dt: float) -> void:
+func _draw_rings(dt: float, clock: float) -> void:
 	var n := 0
+	if matters >= 0:
+		# what it can do: the same ring its alarm sends out, small by day and wide when it is time
+		var part := fmod(clock * (1.1 if now else 0.6), 1.0)
+		var wide := 26.0 if now else 11.0
+		var middle := Noises.car_middle(matters)
+		_rings.multimesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(wide, 1, wide)), Vector3(middle.x, 0.08, middle.y)))
+		_rings.multimesh.set_instance_custom_data(n, Color(part * 0.95, 0.10 if now else 0.14, 0.9 * (1.0 - part), 1.0))
+		n += 1
 	for i in range(_live.size() - 1, -1, -1):
+		if n >= RINGS:
+			break
 		var r := _live[i]
 		r[2] += dt
 		var kind: int = r[1]

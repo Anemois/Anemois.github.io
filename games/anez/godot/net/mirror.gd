@@ -205,7 +205,7 @@ func _correct(s: Wire.Snap) -> void:
 
 
 func _know(p: Fighter, one: Dictionary) -> void:
-	for what: String in ["alive", "down", "downs", "bleed", "saving", "using", "ready", "out", "kills", "carrying", "gun", "job"]:
+	for what: String in ["alive", "down", "downs", "bleed", "saving", "using", "ready", "out", "kills", "carrying", "gun", "job", "shown"]:
 		p.set(what, one[what])
 	p.health = one.health
 

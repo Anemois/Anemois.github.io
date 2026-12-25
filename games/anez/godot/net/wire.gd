@@ -3,7 +3,7 @@ extends RefCounted
 ## How the game is written into bytes and read back. The relay only takes text, so the bytes travel as base64;
 ## a text that starts with "{" is JSON instead (hello, welcome, no, again).
 
-const VERSION := 7  # raise it whenever anything in here or in the rules changes
+const VERSION := 8  # raise it whenever anything in here or in the rules changes
 
 enum {SPOT, ANGLE, SMALL, BIG, TENTH, FLAG}
 
@@ -23,7 +23,7 @@ const EVENTS: Array[Array] = [
 	["can", "who", "at"], ["poured", "who", "at", "kind"], ["low"], ["dry"], ["dusk"], ["hammer", "who", "at"],
 	["swap", "who", "at"], ["nail", "who", "at", "way", "long", "on"], ["ring", "at", "kind"], ["heard", "at", "kind", "count"],
 	["alarm", "who", "at"], ["silent", "at"], ["plough", "at", "kills"],
-	["dropped", "who", "at"], ["omen"], ["flare", "at"], ["strike", "on"], ["wired", "who", "at"],
+	["dropped", "who", "at"], ["omen"], ["flare", "at"], ["strike", "on"], ["wired", "who", "at"], ["braced", "at", "id"],
 ]
 
 const ORDER_SIZE := 7
@@ -173,7 +173,7 @@ static func put_world(to: StreamPeerBuffer, step: int, world: World) -> void:
 		_put_spot(to, p.pos)
 		to.put_u8(_angle(p.aim))
 		to.put_u8(ceili(p.health))
-		to.put_u8(int(p.alive) | int(p.down) << 1 | int(p.ready) << 2 | int(p.out) << 3 | p.gun << 4 | p.job << 5)
+		to.put_u8(int(p.alive) | int(p.down) << 1 | int(p.ready) << 2 | int(p.out) << 3 | p.gun << 4 | p.job << 5 | int(p.shown) << 6)
 		to.put_u8(p.downs)
 		to.put_u8(clampi(roundi(p.bleed * 8.0), 0, 255))
 		to.put_u8(roundi(clampf(p.saving, 0, 1) * 255.0))
@@ -208,7 +208,7 @@ static func get_world(from: StreamPeerBuffer, s: Snap) -> bool:
 	for i in mini(from.get_u8(), 4):
 		var p := {"id": from.get_u8(), "pos": _get_spot(from), "aim": Vector2.from_angle(from.get_u8() * TAU / 256.0), "health": from.get_u8()}
 		var is_ := from.get_u8()
-		p.merge({"alive": is_ & 1 != 0, "down": is_ & 2 != 0, "ready": is_ & 4 != 0, "out": is_ & 8 != 0, "gun": is_ >> 4 & 1, "job": is_ >> 5 & 1})
+		p.merge({"alive": is_ & 1 != 0, "down": is_ & 2 != 0, "ready": is_ & 4 != 0, "out": is_ & 8 != 0, "gun": is_ >> 4 & 1, "job": is_ >> 5 & 1, "shown": is_ & 64 != 0})
 		p.merge({"downs": from.get_u8(), "bleed": from.get_u8() / 8.0, "saving": from.get_u8() / 255.0, "using": from.get_u8() / 50.0, "kills": from.get_u16(), "carrying": from.get_u8()})
 		s.players.append(p)
 	s.quiet = from.get_u8()
@@ -266,6 +266,7 @@ static func scene_of(w: World) -> PackedByteArray:
 	to.put_u8(w.boards.size())
 	for b in w.boards:
 		to.put_u16(b.id)
+		to.put_u16(b.wall)
 		to.put_u8(b.turn)
 		to.put_u8(clampi(ceili(b.health / World.BOARDS_HEALTH * 255.0), 0, 255))
 		to.put_u8(b.cells.size())
@@ -341,6 +342,7 @@ static func set_scene(data: PackedByteArray, w: World) -> void:
 	for i in from.get_u8():
 		var b := World.Boards.new()
 		b.id = from.get_u16()
+		b.wall = from.get_u16()
 		b.turn = from.get_u8() & 1
 		b.health = from.get_u8() / 255.0 * World.BOARDS_HEALTH
 		for k in mini(from.get_u8(), 3):

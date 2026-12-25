@@ -42,6 +42,7 @@ var task := ""  # what on
 var ready := false  # wants the night to begin
 var out := false  # was in the bus when it left
 var job := PETROL  # what they did last: the first is given, then whatever they do makes it theirs
+var shown := false  # has really done something of that job
 var crowding := 0  # bodies touching: slows you down
 var kills := 0
 var last := Order.new()  # the previous order, to notice a fresh press

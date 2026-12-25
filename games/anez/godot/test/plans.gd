@@ -2,7 +2,7 @@ extends RefCounted
 ## Plans against kinds of night: the same luck, played by bots that each believe in one thing. run.gd plays a little
 ## of it through kinds.gd; the whole table: kinds_table.gd.
 
-const NAMES: Array[String] = ["bot", "LAZY", "WALL", "LURE", "WATCH", "usual", "FORT"]
+const NAMES: Array[String] = ["PLAN", "LAZY", "USUAL"]
 
 
 ## Plays day and night `which` once. `kind` -1 leaves it to the luck.

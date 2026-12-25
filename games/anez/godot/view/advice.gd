@@ -113,7 +113,7 @@ static func _day(world: World, i: Fighter, learned: Dictionary, before: Dictiona
 		return _say("pour", "BRING IT TO THE GENERATOR", Block.GENERATOR, "", false, "petrol") if room and not knows(learned, "petrol") else {}
 	var shared := world.players.size() > 1
 	var petrol := Jobs.mine(world, i.id, Fighter.PETROL)
-	var can := _can(world, i, before, left - 1.0) if room and petrol else Vector3.ZERO
+	var can := Plan.can(world, i, before.at as Vector2 if before.get("what", "") == "can" else Vector2.ZERO) if room and petrol else Vector3.ZERO  # it glows in the street
 	if can and not knows(learned, "petrol"):
 		var there := Vector2(can.x, can.y)
 		if there == world.strays.can and world.strays.guarded(world):
@@ -138,23 +138,17 @@ static func _day(world: World, i: Fighter, learned: Dictionary, before: Dictiona
 
 # --- what lies where ---
 
-## The can worth going for. By day the most light for the time it takes, as long as there is time for it; at night the
-## nearest, and rather one with nobody around it. A little stays with the one named before.
+## The can worth going for at night: the nearest, and rather one with nobody around it. A little stays with the one named
+## before. By day: Plan.can.
 static func _can(world: World, i: Fighter, before: Dictionary, left: float) -> Vector3:
 	var best := Vector3.ZERO
 	var most := -INF
-	var night := world.phase == World.NIGHT
 	for c in world.cans:
 		var at := Vector2(c.x, c.y)
 		var there := Steps.between(i.pos, at)
-		var takes := there / Fighter.SPEED + Steps.between(at, Block.GENERATOR) / (Fighter.SPEED * Fighter.LOADED) + World.POUR
-		if takes > left:
+		if there / Fighter.SPEED + Steps.between(at, Block.GENERATOR) / (Fighter.SPEED * Fighter.LOADED) + World.POUR > left or Plan.taken(world, i, at):
 			continue
-		if world.players.any(func(p: Fighter) -> bool: return p != i and p.standing() and not p.carrying and p.job == Fighter.PETROL and p.pos.distance_to(at) < i.pos.distance_to(at)):
-			continue
-		var worth := -there - 0.6 * _around(world, at, 5.0) if night else 10.0 * minf(c.z, world.tank() - world.fuel) / (takes + 1.0)
-		if not night and at == world.strays.can and world.strays.guarded(world):
-			worth *= 0.6
+		var worth := -there - 0.6 * _around(world, at, 5.0)
 		if before.get("what", "") == "can" and at.distance_to(before.at as Vector2) < 0.5:
 			worth += 5.0
 		if worth > most:
@@ -163,29 +157,15 @@ static func _can(world: World, i: Fighter, before: Dictionary, left: float) -> V
 	return best
 
 
-## The nearest place to board up on the ways tonight's horde comes: the middle of a barricade, and which way it lies.
+## The nearest empty outline.
 static func _gap(world: World, from: Vector2) -> Array:
 	var best := []
 	var near := INF
-	var lines: Array[Array] = []
-	for gate: int in world.gates():
-		lines.append_array(Bot.LINES[gate])
-	if world.kind in [Kinds.PLAIN, Kinds.RUNNERS]:
-		# near the light, where the chevrons cross into it
-		lines = Bot.CLOSE.filter(func(line: Array) -> bool: return world.routes.any(func(way: PackedVector2Array) -> bool: return _passes(way, line[0] as Vector2)))
-	for line in lines:
-		var far := from.distance_to(line[0] as Vector2)
-		if far < near and world.grid[Block.cell_of(line[0] as Vector2)] == Block.OPEN:
-			near = far
-			best = line
+	for spot in Plan.missing(world):
+		if from.distance_to(spot[0] as Vector2) < near:
+			near = from.distance_to(spot[0] as Vector2)
+			best = spot
 	return best
-
-
-static func _passes(way: PackedVector2Array, at: Vector2) -> bool:
-	for spot in way:
-		if spot.distance_squared_to(at) < 4.5:
-			return true
-	return false
 
 
 static func _dead_car(world: World, i: Fighter) -> int:

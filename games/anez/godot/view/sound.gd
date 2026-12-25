@@ -113,7 +113,14 @@ func take(events: Array[Dictionary], ear: Vector2, me: int) -> void:
 			"throw": play("shove", 0.4, 1.6)
 			"crack": play("crack", 0.45 * near, 1.0, 0.13)
 			"broken": play("crash", 1.0 * near)
-			"built": play("build", 0.8)
+			"built":
+				play("build", 1.0, 0.75)
+				play("thud", 0.8, 0.8, 0.0)
+			"braced":  # the last gap is shut: a heavy bar falls into place, and it rings
+				play("boom", 0.7, 1.9)
+				play("crash", 0.6, 0.6)
+				play("clang", 1.2, 0.35, 0.0)
+				play("bell", 0.5, 0.55, 0.0)
 			"taken": play("build", 0.6, 1.3)
 			"no": play("empty", 0.5, 0.7)
 			"crate": play("up", 0.35, 2.0)

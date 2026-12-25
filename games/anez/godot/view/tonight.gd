@@ -1,10 +1,10 @@
 class_name Tonight
 extends Control
-## The card that says all day what comes tonight and what holds it, with a drawn sign, and at night how many have
+## The card that shows all day what comes tonight and how much of its plan stands already, all drawn, and at night how many have
 ## been led away. Also the short notes that belong to a kind of night or to the strays of the first day.
 
 const CARD := Rect2(24, 90, 268, 116)
-const LINE := 21  # height of the letters
+const STEP := 21.0  # from one drawn barricade to the next
 
 var world: World
 var hud: Hud
@@ -47,14 +47,40 @@ func _draw() -> void:
 		hud.write("TONIGHT", CARD.position + Vector2(74, 21), 16, Color(Hud.PAPER, 0.7), 0.0, true, self)
 		hud.write(Roads.NAMES[world.start], CARD.position + Vector2(CARD.size.x - 10, 21), 16, Hud.AMBER, 1.0, true, self)
 		hud.write(Words.kind(world), CARD.position + Vector2(74, 53), 34, Hud.AMBER, 0.0, true, self)
-		var lines := Words.plan(world)
-		for i in lines.size():
-			hud.write(lines[i], CARD.position + Vector2(16, 81 + i * 24), LINE, Hud.PAPER, 0.0, true, self)
+		_plan(CARD.position + Vector2(18, 76))
 	elif world.phase == World.NIGHT and world.kind == Kinds.HERD:
 		var box := _led_box()
 		draw_rect(box, Hud.INK)
 		var wide := hud.write("%d" % world.led, box.position + Vector2(12, 34), 32, Hud.AMBER, 0.0, true, self)
 		hud.write("LED AWAY", box.position + Vector2(24 + wide, 32), 22, Color(Hud.PAPER, 0.7), 0.0, true, self)
+
+
+## One small barricade for each outline, full once it stands; a line under those that belong to one wall, bright when it
+## is finished. For a night that hangs on cars, those that can howl.
+func _plan(at: Vector2) -> void:
+	if Plan.by_car(world):
+		for k in mini(world.noises.cars.size() - int(world.strays.car >= 0), 8):
+			_car(at + Vector2(k * 30.0, 6))
+		return
+	for wall in Plan.walls(world):
+		var open := Plan.gaps(world, wall)
+		var wide: float = wall.size() * STEP - 5.0
+		var beat := 0.55 + 0.45 * sin(_age * 3.2)
+		for k in wall.size():
+			var full: bool = not wall[k] in open
+			for row in 3:
+				var bar := Rect2(at + Vector2(k * STEP, row * 7.0), Vector2(STEP - 5.0, 5.0))
+				draw_rect(bar, Hud.AMBER if full else Color(Petrol.PALE, 0.35 + 0.45 * beat), full, -1.0 if full else 1.5)
+		draw_rect(Rect2(at + Vector2(0, 24), Vector2(wide, 4)), Hud.PAPER if open.is_empty() else Color(Hud.PAPER, 0.18))
+		at.x += wide + 13.0
+
+
+func _car(at: Vector2) -> void:
+	draw_rect(Rect2(at + Vector2(0, 2), Vector2(24, 8)), Hud.AMBER)
+	draw_rect(Rect2(at + Vector2(5, -4), Vector2(12, 7)), Hud.AMBER)
+	draw_circle(at + Vector2(11, -7), 3.0 + absf(sin(_age * 3.0)), Hud.RED)
+	for x: float in [5.0, 19.0]:
+		draw_circle(at + Vector2(x, 10), 3.5, Hud.DARK)
 
 
 ## One sign for each kind, in a square of 48.

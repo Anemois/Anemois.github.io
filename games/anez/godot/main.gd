@@ -10,6 +10,7 @@ var crowd: Crowd
 var effects: Effects
 var props: Props
 var loud: Loud
+var outlines: Outlines
 var hud: Hud
 var team: Team
 var petrol: Petrol
@@ -39,6 +40,7 @@ var behind := 0.0  # time not yet simulated
 var freeze := 0.0
 var sky := Weather.new()
 var look := Vector3(30, 0, 25)
+var opening := 0.0  # seconds a new day still shows the whole block, with all that is to do in it
 var back := Eye.NEAR  # how far away the camera is: further with a crowd around
 var clock := 0.0
 var step_ms := 0.0
@@ -70,9 +72,10 @@ func _ready() -> void:
 	effects = Effects.new()
 	props = Props.new()
 	loud = Loud.new()
+	outlines = Outlines.new()
 	sound = Sound.new()
 	hud = Hud.new()
-	for node: Node in [crowd, effects, props, loud, sound]:
+	for node: Node in [crowd, effects, props, loud, outlines, sound]:
 		add_child(node)
 	rain = Shapes.multi(Shapes.upright_quad(Shapes.paint("rain"), 0.012, 0.42), 420)
 	for i in 420:
@@ -172,6 +175,7 @@ func _start(together := false, from := {}) -> void:
 	order = Order.new()
 	taps = {}
 	loud.clear()
+	outlines.clear()
 	gun = int(dev.get("gun", "0") as String) & 1
 	hud.record = false
 	was_best = book.best
@@ -530,14 +534,17 @@ func _process(dt: float) -> void:
 	crowd.draw(world, part)
 	effects.draw(dt if not halted and freeze <= 0.0 else 0.0, world, sky.lamps, 1.0 - sky.day)
 	props.draw(dt, world, part, clock)
+	outlines.draw(dt, world, world.player(me), voice.said, clock, not hud.screen in ["title", "join"])
 	omens.draw(dt if not halted else 0.0, world, clock, sky.day)
+	loud.matters = outlines.car if hud.screen == "" else -1
+	loud.now = outlines.now
 	loud.draw(dt if not halted else 0.0, world, effects, clock, sky.day)
 	var building := world.phase == World.DAY and hud.screen == "" and not bot
 	var i := world.player(me)
 	props.ghost(world, _mouse(0.0), turn, building or clock < 0.5, i.pos if i else Vector2.ZERO)
 	_tell_texts(part)
 	Hints.collect(hud, world, me, tips, clock, camera, voice.said if hud.screen == "" else {})
-	loud.beacon = voice.said.at if voice.urgent() and voice.said.what == "can" and hud.screen == "" else Vector2.ZERO
+	loud.beacon = voice.said.at if voice.urgent() and voice.said.what == "can" and hud.screen == "" else (outlines.can if hud.screen == "" else Vector2.ZERO)
 	_shout(dt)
 	tonight.world = world
 	jobs.world = world
@@ -624,6 +631,7 @@ func _show_events() -> void:
 	freeze = maxf(freeze, effects.freeze)
 	effects.freeze = 0.0
 	props.take(events)
+	outlines.take(events)
 	loud.take(events)
 	jobs.take(events)
 	omens.take(events)
@@ -673,6 +681,7 @@ func _news(e: Dictionary) -> void:
 	match e.what:
 		"day":
 			_note()
+			opening = Eye.OPENING
 			lesson = {}
 			if hud.screen in ["end", "fork"]:  # down the road, or the host has started the next run
 				if mirror and hud.screen == "end":
@@ -731,6 +740,7 @@ func _tell_texts(part: float) -> void:
 	fork.world = world
 	fork.me = me
 	petrol.world = world
+	petrol.outlines = outlines
 	petrol.me = me
 	team.world = world
 	team.me = me
@@ -765,7 +775,12 @@ func _camera(dt: float) -> void:
 		var lead := _mouse(0.0) - mine.pos if not bot else mine.aim * 5.0
 		goal = Eye.goal(Vector2(goal.x, goal.z), lead)
 	var far := Eye.distance(Eye.around(world.horde, Vector2(goal.x, goal.z))) if hud.screen != "title" else Eye.NEAR
-	back = lerpf(back, far, 1.0 - exp(-dt * Eye.PACE))
+	opening = maxf(0.0, opening - dt)
+	if opening > 0.0 and world.phase == World.DAY and hud.screen == "":
+		far = Eye.ALL
+		back = maxf(back, lerpf(back, far, 1.0 - exp(-dt * 9.0)))
+		goal = goal.lerp(Eye.MIDDLE, 0.8)
+	back = lerpf(back, far, 1.0 - exp(-dt * Eye.PACE * (1.0 if world.phase != World.DAY else 2.0)))
 	look = look.lerp(goal, 1.0 - exp(-dt * 6.0))
 	var s := effects.shake * effects.shake
 	var off := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * s * 0.75

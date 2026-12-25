@@ -1,6 +1,6 @@
 extends SceneTree
 ## Every plan against every kind of night: `-- nights kinds plans lucks first detail`, lists with commas, e.g.
-## `-- 2,3 1,2,3,4 0,1,2,3,4 10 9100`. Kinds: Kinds, plans: Bot (0 is the ordinary bot), plan 9 is it after a wasted day.
+## `-- 2,3 1,2,3,4 0,1,2 10 9100`. Kinds: Kinds, plans: Bot (0 is what the street shows), plan 9 is it after a wasted day.
 
 
 func _initialize() -> void:

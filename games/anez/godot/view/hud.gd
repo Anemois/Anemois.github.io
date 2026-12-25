@@ -296,12 +296,12 @@ func _play() -> void:
 	var all := w.day_time if w.phase == World.DAY else World.NIGHT_TIME
 	if w.phase == World.DAY or w.phase == World.NIGHT:
 		if name_.length() < 9:
-			var small := name_.length() * 14.0 + 52.0 if w.stop() > 1 else 0.0
-			if small:
-				write("STOP %d" % w.stop(), Vector2(small + 12, 41), 16, AMBER)
-				write("OF 3", Vector2(small + 12, 57), 15, Color(PAPER, 0.6))
-			else:
+			if w.stop() == 1:
 				write("OF 3", Vector2(152, 52), 22, Color(PAPER, 0.6))
+			else:
+				# one line: the day is of three, the stop is of none
+				write("OF 3", Vector2(name_.length() * 14.0 + 64.0, 41), 15, Color(PAPER, 0.6))
+				write("STOP %d" % w.stop(), Vector2(name_.length() * 14.0 + 64.0, 58), 15, AMBER)
 		var clock := write("%d" % ceili(maxf(0.0, all - w.time)), Vector2(280, 52), 28, PAPER, 1.0)
 		write("DUSK" if w.phase == World.DAY else "DAWN", Vector2(273 - clock, 51), 17, Color(PAPER, 0.6), 1.0)
 		draw_rect(Rect2(36, 64, 244, 7), Color(1, 1, 1, 0.13))

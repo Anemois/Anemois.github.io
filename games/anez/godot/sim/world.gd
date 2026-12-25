@@ -34,6 +34,8 @@ const DARK_SHARED := 15.0  # with friends the block falls after so long without 
 const DUSK := 10.0  # the warning before the night
 
 const BOARDS_HEALTH := 2000.0
+const BRACED := 2.0  # a finished wall holds as one, and each blow does this much less to it
+const WILD := 2.5  # without light at night they tear at boards this much harder
 const HAMMER := 270.0  # health a second
 const REACH := 9.0  # how far away a barricade can be placed
 const GENERATOR_HEALTH := 100.0
@@ -77,6 +79,7 @@ class Boards:
 	var turn := 0
 	var health := BOARDS_HEALTH
 	var cells := PackedInt32Array()
+	var wall := 0  # above 0: braced, one wall with all others of this number
 
 
 class Lure:
@@ -180,6 +183,10 @@ func add_player(id: int) -> Fighter:
 	var p := Fighter.new()
 	p.id = id
 	p.job = id % 2
+	for job: int in [Fighter.PETROL, Fighter.NOISE]:
+		# what nobody does while others are at work on the other thing
+		if players.any(func(other: Fighter) -> bool: return other.shown and other.job != job) and not players.any(func(other: Fighter) -> bool: return other.shown and other.job == job):
+			p.job = job
 	_arrive(p)
 	total += _share_left()
 	players.append(p)
@@ -215,7 +222,7 @@ func _share_left() -> int:
 
 ## Bodies tonight for one player.
 func _crowd() -> float:
-	return Roads.crowd(stop(), night, kind)
+	return Roads.crowd(stop(), night, kind, start)
 
 
 func stop() -> int:
@@ -385,6 +392,7 @@ func _begin_day() -> void:
 		strays.begin(self, fate)
 	if night == 1 and start == Roads.BOARDED and boards.is_empty():
 		Roads.board_up(self, fate)
+	_brace()  # what stands from before may be a whole wall of today
 	routes_new = true
 	_plan()
 	events.append({"what": "day"})
@@ -795,8 +803,9 @@ func _player(p: Fighter, order: Order) -> void:
 	if p.standing():
 		if phase == DAY:
 			if order.fire and not p.last.fire:
-				if order.aim.distance_to(p.pos) <= REACH:
-					place(order.aim, order.turn, p)
+				var spot := Plan.snap(self, order.aim, order.turn)
+				if spot and near_enough(p.pos, order.aim, spot[0] as Vector2):
+					place(spot[0] as Vector2, spot[1] as int, p)
 				else:
 					events.append({"what": "no", "who": p.id, "at": order.aim})
 			if order.shove and not p.last.shove:
@@ -936,7 +945,7 @@ func _left_can(p: Fighter, order: Order) -> void:
 
 func _take_can(p: Fighter, i: int) -> void:
 	p.carrying = int(cans[i].z)
-	p.job = Fighter.PETROL
+	_shows(p, Fighter.PETROL)
 	waiting = false
 	events.append({"what": "can", "who": p.id, "at": Vector2(cans[i].x, cans[i].y)})
 	cans.remove_at(i)
@@ -1028,14 +1037,16 @@ func _use(p: Fighter, order: Order) -> void:
 	if task == "pour":
 		_pour(p)
 	elif task == "hammer":
-		worn.health = minf(BOARDS_HEALTH, worn.health + HAMMER * need)
+		var all := wall_of(worn)
+		for b in all:
+			b.health = minf(BOARDS_HEALTH, b.health + HAMMER * need / all.size())
 		events.append({"what": "hammer", "who": p.id, "at": worn.at})
 	elif friend:
 		_get_up(friend, 40.0, p)
 	elif car >= 0:
 		noises.cars.append(car)
 		noises.wired.append(car)
-		p.job = Fighter.NOISE
+		_shows(p, Fighter.NOISE)
 		waiting = false
 		events.append({"what": "wired", "who": p.id, "at": Noises.car_middle(car)})
 	elif task == "power":
@@ -1067,7 +1078,14 @@ func swarmed() -> bool:
 func restart_time() -> float:
 	if kind != Kinds.STORM or out_at < 0.0:
 		return RESTART
+	if sheltered():
+		return Kinds.CRANK
 	return Kinds.CRANK + clampf((time - out_at - 2.6) * Kinds.WET, 0.0, Kinds.WET_MOST)
+
+
+## Boards all around the generator keep the rain off, too.
+func sheltered() -> bool:
+	return Plan.gaps(self, Plan.SHELTER).is_empty()
 
 
 ## All lamps at once, out of the black: whoever is near is blinded and falls over.
@@ -1093,7 +1111,19 @@ func dead_car(at: Vector2) -> int:
 ## Somebody has made a car howl.
 func _set_off(car: int, p: Fighter) -> void:
 	noises.howl(car, self, p.id)
-	p.job = Fighter.NOISE
+	_shows(p, Fighter.NOISE)
+
+
+## That is their job now, everybody has seen it. If nobody is left for the other one, whoever has done nothing yet gets it.
+func _shows(p: Fighter, job: int) -> void:
+	p.job = job
+	p.shown = true
+	if players.any(func(other: Fighter) -> bool: return other.job != job):
+		return
+	for other in players:
+		if not other.shown:
+			other.job = 1 - job
+			return
 
 
 ## The damaged barricade within reach of a hammer.
@@ -1440,8 +1470,42 @@ func place(at: Vector2, turn: int, p: Fighter) -> bool:
 	planks -= 1
 	var b := stand(at, turn, cells, BOARDS_HEALTH)
 	events.append({"what": "built", "at": b.at})
+	_brace()
 	_plan()
 	return true
+
+
+## The last gap of a wall is shut: from now on all of it is one.
+func _brace() -> void:
+	for wall in Plan.walls(self):
+		if not Plan.gaps(self, wall).is_empty():
+			continue
+		var all: Array[Boards] = []
+		var health := 0.0
+		for spot: Array in wall:
+			for cell in Plan.cells(spot):
+				var b := boards_at(cell)
+				if not b in all:
+					all.append(b)
+					health += b.health
+		if all.all(func(b: Boards) -> bool: return b.wall > 0 and b.wall == all[0].wall):
+			continue
+		for b in all:
+			b.wall = _made
+			b.health = health / all.size()
+		events.append({"what": "braced", "id": _made, "at": all[all.size() / 2].at})
+
+
+## All that hold together with these boards, themselves too.
+func wall_of(b: Boards) -> Array[Boards]:
+	if b.wall == 0:
+		return [b]
+	return boards.filter(func(other: Boards) -> bool: return other.wall == b.wall)
+
+
+## To build: the mouse, or the outline it is on.
+static func near_enough(from: Vector2, mouse: Vector2, spot: Vector2) -> bool:
+	return minf(from.distance_to(mouse), from.distance_to(spot)) <= REACH
 
 
 ## Puts one there, whoever built it.
@@ -1469,6 +1533,8 @@ func take_back(at: Vector2) -> bool:
 	if not b:
 		return false
 	planks += 1
+	for other in wall_of(b):
+		other.wall = 0
 	_remove(b)
 	events.append({"what": "taken", "at": b.at})
 	_plan()
@@ -1492,12 +1558,18 @@ func hurt_boards(cell: int, much: float, way: Vector2) -> void:
 	var b := boards_at(cell)
 	if not b:
 		return
-	b.health -= much * (Kinds.TRAMPLE if kind == Kinds.HERD and phase == NIGHT else 1.0)
+	if phase == NIGHT:
+		much *= (Kinds.TRAMPLE if kind == Kinds.HERD else 1.0) * (1.0 if lit() else WILD)
+	var all := wall_of(b)
+	if b.wall:
+		much /= BRACED * all.size()
 	events.append({"what": "crack", "at": b.at, "id": b.id, "way": way})
-	if b.health <= 0.0:
-		_remove(b)
-		broken += 1
-		events.append({"what": "broken", "at": b.at, "way": way, "turn": b.turn})
+	for one in all:
+		one.health -= much
+		if one.health <= 0.0:
+			_remove(one)
+			broken += 1
+			events.append({"what": "broken", "at": one.at, "way": way, "turn": one.turn})
 
 
 func _clear_dead() -> void:

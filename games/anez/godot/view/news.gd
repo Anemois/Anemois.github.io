@@ -16,7 +16,7 @@ static func of(e: Dictionary, world: World, me: int, shared: bool) -> Array[Stri
 			if world.night == 1:
 				return ["KEEP THE LIGHTS ON", "BRING PETROL TO THE GENERATOR BEFORE NIGHT"]
 			return ["DAY %d" % world.night, "%d COME TONIGHT, FROM %s" % [world.total, Words.from_where(world)]]
-		"dusk": return ["TONIGHT: %s" % Words.kind(world), " ".join(Words.plan(world))]
+		"dusk": return ["TONIGHT: %s" % Words.kind(world), ""]
 		"night": return ["NIGHT %d: %s" % [world.night, Words.kind(world)], Words.night(world)]
 		"strike":
 			if e.on:

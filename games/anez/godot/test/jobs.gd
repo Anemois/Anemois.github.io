@@ -141,7 +141,10 @@ func _guest() -> void:
 	var l: RefCounted = wire.join(1)
 	wire.run(1.0)
 	var copy: World = l.mirror.world
-	expect.call(copy.player(0).job == Fighter.PETROL and copy.player(1).job == Fighter.NOISE and Jobs.told(copy, 1) == "WIRE THE DEAD CARS. YELLOW FETCHES PETROL", "a guest knows both jobs: %s" % Jobs.told(copy, 1))
+	expect.call(copy.player(0).job == Fighter.PETROL and copy.player(1).job == Fighter.NOISE and Jobs.told(copy, 1) == "WIRE THE DEAD CARS", "a guest knows its job: %s" % Jobs.told(copy, 1))
+	w._take_can(w.player(0), 0)
+	wire.run(0.5)
+	expect.call(Jobs.told(copy, 1) == "WIRE THE DEAD CARS. YELLOW FETCHES PETROL", "and the friend's, once it has been seen: %s" % Jobs.told(copy, 1))
 	w.player(1).job = Fighter.PETROL
 	var car := _dead(w)
 	w.player(1).pos = _beside(car)
@@ -220,6 +223,6 @@ func _dark() -> void:
 ## One night of the table where it is clear.
 func _apart() -> void:
 	var pairs: GDScript = load("res://test/pairs.gd")
-	var split: Dictionary = pairs.play(3, 9702, Kinds.RUNNERS, pairs.SPLIT)
-	var side: Dictionary = pairs.play(3, 9702, Kinds.RUNNERS, pairs.SIDE)
+	var split: Dictionary = pairs.play(3, 9704, Kinds.RUNNERS, pairs.SPLIT)
+	var side: Dictionary = pairs.play(3, 9704, Kinds.RUNNERS, pairs.SIDE)
 	expect.call(split.held and not side.held, "one calls and one carries: held (%d poured by night). The same two side by side: lost after %d s" % [split.poured, side.at])

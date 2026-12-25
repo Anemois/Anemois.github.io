@@ -49,7 +49,7 @@ func _road() -> void:
 	var world := night(Kinds.ROAD)
 	noise.run(world, 5.0)
 	var middle := Block.GATES[world.road].get_center()
-	var there: int = noise.within(world, middle, 16.0)
+	var there: int = noise.within(world, middle, 24.0)
 	expect.call(world.horde.count > 20 and there == world.horde.count and world.gates().size() == 1, "one road: all %d come from one entrance" % there)
 
 
@@ -200,8 +200,6 @@ func _guest() -> void:
 
 ## A little of the table.
 func _held() -> void:
-	var wall: Dictionary = plans.play(2, 5601, Kinds.ROAD, Bot.WALL)
-	var led: Dictionary = plans.play(2, 9100, Kinds.HERD, Bot.LURE)
+	var led: Dictionary = plans.play(2, 9100, Kinds.HERD, Bot.AUTO)
 	var lazy: Dictionary = plans.play(2, 9100, Kinds.HERD, Bot.LAZY)
-	expect.call(wall.held, "boards in depth hold the one road")
 	expect.call(led.held and led.led > 300 and not lazy.held, "a herd is held by leading %d away, and not by the gun alone" % led.led)

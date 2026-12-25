@@ -1,6 +1,6 @@
 extends SceneTree
 ## Whole stops, night after night: `-- starts plans lucks first [stop] [kinds]`, e.g. `-- 0,1,2,3,4 0,1 4 11000`. Starts: Roads (0 is
-## the first stop), plans: Bot (0 takes what suits the night, 1 is LAZY). A lost night is taken as over, and the next
+## the first stop), plans: Bot (0 is what the street shows, 1 LAZY, 2 USUAL). A lost night is taken as over, and the next
 ## day begins from what was kept that morning. Kinds are those a luck deals, or `2,3,1` for every luck.
 
 
@@ -22,7 +22,7 @@ func _initialize() -> void:
 			for k: int in [0, 1, 2, 3, 4]:
 				if kinds.has(k):
 					text += "   %s %d of %d (%s)" % [Kinds.NAMES[k], kinds[k][0], kinds[k][1], (kinds[k][2] as String).trim_prefix(" ")]
-			print("%-14s %-6s nights 1, 2, 3 held %d, %d, %d of %s: %d of %d%s" % [Roads.NAMES[int(start)] if int(start) else "stop 1", ["BEST", "LAZY", "WALL", "LURE", "WATCH", "USUAL", "FORT"][int(plan)], held[0], held[1], held[2], a[2], held[0] + held[1] + held[2], 3 * int(a[2]), text])
+			print("%-14s %-6s nights 1, 2, 3 held %d, %d, %d of %s: %d of %d%s" % [Roads.NAMES[int(start)] if int(start) else "stop 1", ["PLAN", "LAZY", "USUAL"][int(plan)], held[0], held[1], held[2], a[2], held[0] + held[1] + held[2], 3 * int(a[2]), text])
 	quit()
 
 

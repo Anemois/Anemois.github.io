@@ -200,7 +200,11 @@ func take(events: Array[Dictionary], world: World) -> void:
 				spray(high, way3 * 4.0, 3.0, Color(0.62, 0.44, 0.24), 0.17, 26, 3.0)
 				shake = maxf(shake, 0.25)
 			"built", "taken":
-				spray(Vector3(at.x, 0.3, at.y), Vector3.ZERO, 1.6, Color(0.6, 0.5, 0.35), 0.06, 8, 0.4)
+				shake = maxf(shake, 0.16)
+				spray(Vector3(at.x, 0.3, at.y), Vector3.ZERO, 2.4, Color(0.6, 0.5, 0.35), 0.08, 14, 0.5)
+			"braced":
+				shake = maxf(shake, 0.45)
+				ball(high, 4.5, Color(1.0, 0.92, 0.7, 1.2), 0.35)
 			"clang":
 				spray(Vector3(at.x, 1.0, at.y), Vector3.ZERO, 3.0, Color(1.0, 0.8, 0.4), 0.05, 3, 0.4)
 			"poured":

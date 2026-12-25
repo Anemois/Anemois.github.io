@@ -7,12 +7,15 @@ const WIDE := 620.0
 const HALF := 42.0  # of a pointer at the edge, with its arrow
 const CAR := -1  # instead of what a can is worth
 const DEAD_CAR := -2
+const BOARDS := -3
+const PALE := Color(0.72, 0.92, 1.0)
 const DEEP_BLUE := Color(0.13, 0.17, 0.42)
 
 var world: World
 var camera: Camera3D
 var hud: Hud
 var me := 0
+var outlines: Outlines  # which car and which can matter
 var glow := 0.0  # 1 when a can has just been poured in
 
 var _shown := 0.0  # the fuel as drawn, running after the real one
@@ -96,12 +99,36 @@ func _marks() -> void:
 	if mine.carrying:
 		_point(Block.GENERATOR, 2.0, room, 0, true)
 	var enough := world.fuel >= (World.NIGHT_TIME - world.time if world.phase == World.NIGHT else world.tank() - 1.0) or not Jobs.mine(world, me, Fighter.PETROL)
+	var alone := world.phase == World.DAY and world.players.size() < 2
 	for c in world.cans:
 		var at := Vector2(c.x, c.y)
+		if alone and not hud.one_thing:
+			# one of them is worth the walk now
+			_point(at, 1.7, room, int(c.z), not mine.carrying and at == outlines.can)
+			continue
 		# while the voice is urgent, there is one thing to do and not five
 		_point(at, 1.7, room, int(c.z), not mine.carrying and not enough and (not hud.one_thing or at.distance_to(hud.one_thing) < 0.5))
+	if not hud.one_thing:
+		_plan_marks(mine, room)
 	for m in Jobs.marks(world, me) if not hud.one_thing else []:
 		_point(m[0], 2.2, room, CAR if m[1] else DEAD_CAR, m[2])
+
+
+## What tonight hangs on, when it is out of the picture: by day walls with gaps, at night those that give way, and the car.
+func _plan_marks(mine: Fighter, room: Rect2) -> void:
+	if world.phase == World.DAY:
+		for wall in Plan.walls(world) if world.planks > 0 else []:
+			var open := Plan.gaps(world, wall)
+			if open:
+				_point(open[open.size() / 2][0] as Vector2, 0.8, room, BOARDS, true)
+	else:
+		var told := {}
+		for b in world.boards:
+			if b.wall and not told.has(b.wall) and b.health < World.BOARDS_HEALTH * 0.5:
+				told[b.wall] = true
+				_point(b.at, 1.6, room, BOARDS, b.health < World.BOARDS_HEALTH * 0.3 or mine.pos.distance_to(b.at) < 25.0)
+	if outlines.car >= 0 and (outlines.now or world.phase == World.DAY):
+		_point(Noises.car_middle(outlines.car), 2.4, room, CAR, true)
 
 
 func _point(at: Vector2, high: float, room: Rect2, worth: int, wanted: bool) -> void:
@@ -109,7 +136,9 @@ func _point(at: Vector2, high: float, room: Rect2, worth: int, wanted: bool) -> 
 	var strong := 1.0 if wanted else 0.45
 	var beat := absf(sin(_age * 4.0)) * 6.0 if wanted else 0.0
 	if room.has_point(spot):
-		spot = spot_for(spot, false, worth > 0 or worth == DEAD_CAR)
+		if worth == BOARDS and world.phase == World.DAY:
+			return  # the outline itself is there to see
+		spot = spot_for(spot, false, worth > 0 or worth == DEAD_CAR or (worth < 0 and world.phase == World.NIGHT))
 		var tip := spot - Vector2(0, beat)
 		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-13, -16), tip + Vector2(13, -16)]), Color(Hud.AMBER, strong))
 		if worth > 0:
@@ -117,6 +146,10 @@ func _point(at: Vector2, high: float, room: Rect2, worth: int, wanted: bool) -> 
 			hud.write("+%d" % worth, tip + Vector2(-8, -23), 24, Color(Hud.PAPER, strong), 0.0, true, self)
 		elif worth == DEAD_CAR:
 			_bolt(tip + Vector2(0, -34), strong)
+		elif worth == BOARDS and world.phase == World.NIGHT:
+			_boards(tip + Vector2(0, -30), Hud.RED)
+		elif worth == CAR and world.phase == World.NIGHT:
+			_horn(tip + Vector2(0, -34))
 		return
 	if not wanted:
 		return
@@ -136,6 +169,8 @@ func _point(at: Vector2, high: float, room: Rect2, worth: int, wanted: bool) -> 
 		_bolt(edge, 1.0)
 	elif worth == CAR:
 		_horn(edge)
+	elif worth == BOARDS:
+		_boards(edge, PALE if world.phase == World.DAY else Hud.RED)
 	else:
 		hud.write("GEN", edge + Vector2(0, 7), 19, Hud.AMBER, 0.5, true, self)
 
@@ -144,6 +179,14 @@ func _point(at: Vector2, high: float, room: Rect2, worth: int, wanted: bool) -> 
 func _bolt(at: Vector2, strong: float) -> void:
 	for half: float in [-1.0, 1.0]:
 		draw_colored_polygon(PackedVector2Array([at + Vector2(5, -17) * half, at + Vector2(-9, 3) * half, at + Vector2(1, 3) * half]), Color(Hud.STEEL, strong))
+
+
+## A small barricade: pale as the outlines, red when it gives way.
+func _boards(at: Vector2, color: Color) -> void:
+	for x: float in [-10.0, 7.0]:
+		draw_rect(Rect2(at + Vector2(x, -13), Vector2(4, 26)), color.darkened(0.35))
+	for k in 3:
+		draw_rect(Rect2(at + Vector2(-16, -11 + k * 8), Vector2(32, 5)), color)
 
 
 ## And one that can howl looks as it does in the street.

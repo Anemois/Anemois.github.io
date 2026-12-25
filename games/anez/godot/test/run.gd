@@ -29,6 +29,7 @@ func _initialize() -> void:
 	load("res://test/jobs.gd").all(expect)
 	load("res://test/roads.gd").all(expect)
 	load("res://test/told.gd").all(expect)
+	load("res://test/plan.gd").all(expect)
 	days()
 	quit(1 if failed else 0)
 
@@ -337,7 +338,7 @@ func planks_buy_time() -> void:
 		world.players[0].pos = Vector2(30, 21)
 		if with:
 			world.planks = 4
-			for b: Array in Bot.LINES[0] + Bot.LINES[3]:
+			for b: Array in Plan.SHUT[0] + Plan.SHUT[3]:
 				world.place(b[0], b[1], world.players[0])
 		while world.time < 80.0:
 			run(world, 0.5)
@@ -391,10 +392,10 @@ func days() -> void:
 	for luck in 3:
 		jobs.append({"people": 2, "luck": 100 + luck})
 	for people: int in [2, 1]:
-		for luck in (3 if people == 1 else 0):
+		for luck in (4 if people == 1 else 0):  # about half of them win
 			jobs.append({"people": people, "luck": 100 + luck})
 		for n: int in [3, 2, 1]:
-			for luck in ([3, 5, 5][n - 1] if people == 1 else [1, 3, 3][n - 1]):
+			for luck in ([5, 5, 5][n - 1] if people == 1 else [1, 3, 3][n - 1]):
 				for good: bool in [true, false]:
 					jobs.append({"people": people, "luck": 100 + luck, "night": n, "good": good})
 	var seen: GDScript = load("res://test/seen.gd")

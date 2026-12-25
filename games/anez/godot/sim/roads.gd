@@ -17,6 +17,7 @@ const LONGEST := 1 << 40  # a way: nobody gets that far
 const FIRST: Array[float] = [600.0, 750.0, 320.0, 280.0, 850.0]  # of each kind on the first night
 const MORE: Array[float] = [1.3, 1.45, 1.3, 0.9, 1.45]  # times as many of each kind at the second stop, and then a little more at each
 const MOST_MORE := 3.5
+const BARE: Array[float] = [1.0, 0.45, 0.8, 0.8, 1.0]  # and so many of them where there is nothing to build with
 # what comes along on the bus: never so little that a stop is lost before it begins
 const LEAST_HEALTH := 60.0
 const REST := 25.0
@@ -78,6 +79,12 @@ static func _nights(start: int, dice: RandomNumberGenerator) -> Array[int]:
 	return out
 
 
+# around the crossing: where somebody else has begun to build
+const AROUND: Array[Array] = [
+	[Vector2(23.5, 21.5), 1], [Vector2(23.5, 24.5), 1], [Vector2(23.5, 27.5), 1], [Vector2(27.5, 17.5), 0], [Vector2(30.5, 17.5), 0], [Vector2(32.5, 17.5), 0],
+	[Vector2(36.5, 21.5), 1], [Vector2(36.5, 24.5), 1], [Vector2(36.5, 26.5), 1], [Vector2(27.5, 30.5), 0], [Vector2(30.5, 30.5), 0], [Vector2(32.5, 30.5), 0],
+]
+
 # which kind doesn't go with a start, because it would be hopeless or free. -1: all of them do
 const NEVER: Array[int] = [-1, -1, -1, Kinds.STORM, -1]
 
@@ -87,11 +94,11 @@ static func _missing(road: Road) -> int:
 
 
 ## Bodies on a night, for one player. From the second stop on the first night has a kind too, and each stop brings more.
-static func crowd(stop_: int, night: int, kind: int) -> float:
+static func crowd(stop_: int, night: int, kind: int, start := USUAL) -> float:
 	if stop_ < 2:
 		return Kinds.COUNTS[kind][night - 1]
 	var usual := FIRST[kind] if night == 1 else float(Kinds.COUNTS[kind][night - 1])
-	return usual * minf(MORE[kind] + 0.15 * (stop_ - 2), MOST_MORE)
+	return usual * (BARE[kind] if planks(start) == 0 else 1.0) * minf(MORE[kind] + 0.15 * (stop_ - 2), MOST_MORE)
 
 
 ## Added to how wild a night is: more of them run, and some are big.
@@ -138,7 +145,7 @@ static func planks(start: int) -> int:
 ## The barricades that stand there already: half of them around the crossing, half at the entrances, so there are
 ## gaps to find.
 static func board_up(world: World, dice: RandomNumberGenerator) -> void:
-	for spots: Array in [Bot.CLOSE.duplicate(), Bot.LINES[0] + Bot.LINES[1] + Bot.LINES[2] + Bot.LINES[3]]:
+	for spots: Array in [AROUND.duplicate(), Plan.SHUT[0] + Plan.SHUT[1] + Plan.SHUT[2] + Plan.SHUT[3]]:
 		var many := 0
 		while many < STANDING / 2 and not spots.is_empty():
 			var b: Array = spots.pop_at(dice.randi() % spots.size())
