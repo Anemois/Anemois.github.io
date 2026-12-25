@@ -43,6 +43,7 @@ in order 2 is yours: with a better idea for the same design goal, build that and
 5. **Something to aim for next time.** Done when: *by hand*, today's dungeon is the same for everybody, the end screen shows
    how far you got in it against your own best, and one press gives a link that puts a friend into that same dungeon.
 
+## How to work
 
 - Top down (Anemois): first the design goal and its few rules, then build them through, then feel and looks, then balance,
   and bug fixes last, unless one keeps people from playing.
