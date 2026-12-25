@@ -42,6 +42,7 @@ in order 2 is yours: with a better idea for the same design goal, build that and
    hand*, from `demo=dark` on, there is always one thing within ten minutes that you want to see and can hurry with the
    mouse, the moon grows visibly with each, and what you did in the Pool and the Kelp still counts.
 
+## How to work
 
 - Top down (Anemois): first the design goal and its few rules, then build them through, then feel and looks, then balance,
   and bug fixes last, unless one keeps people from playing.
