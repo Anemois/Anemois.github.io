@@ -102,8 +102,18 @@ func _read(data: PackedByteArray) -> Wire.Snap:
 		s.events.append(e)
 	if not Wire.get_world(from, s):
 		return null
-	if from.get_available_bytes() > 0:
-		s.scene = from.get_data(from.get_available_bytes())[1]
+	var more := from.get_u8()
+	for what in 2:
+		if not more >> what & 1:
+			continue
+		var size := from.get_u16()
+		if from.get_available_bytes() < size or size < 5:
+			return null
+		var part: PackedByteArray = from.get_data(size)[1]
+		if what == 0:
+			s.scene = part
+		else:
+			s.ground = part
 	for e in s.events:
 		e.step = s.step - ((s.step - int(e.step)) & 0xffff)
 	return s
@@ -208,6 +218,8 @@ func _know(p: Fighter, one: Dictionary) -> void:
 	for what: String in ["alive", "down", "downs", "bleed", "saving", "using", "ready", "out", "kills", "carrying", "gun", "job", "shown"]:
 		p.set(what, one[what])
 	p.health = one.health
+	if one.spills or p.task == "spill":
+		p.task = "spill" if one.spills else ""
 
 
 # --- everybody else ---
@@ -221,6 +233,7 @@ func _advance() -> void:
 	_glide()
 	world._lures()
 	world.noises.step(world)
+	world.ground.step(world)
 	if world.phase == World.DAY:
 		world._routes()
 	if _snaps[0].step <= shown:
@@ -259,6 +272,7 @@ func _head_for(s: Wire.Snap) -> void:
 		_slot[h.uid[i]] = i
 	var seen := PackedByteArray()
 	seen.resize(h.count)
+	world.ground.burning = 0
 	for n in s.uids.size():
 		var u := s.uids[n]
 		var i := _slot[u]
@@ -269,6 +283,8 @@ func _head_for(s: Wire.Snap) -> void:
 			_slot[u] = i
 			seen.append(0)
 		seen[i] = 1
+		h.burn[i] = 0.5 if s.burns and s.burns[n >> 3] >> (n & 7) & 1 else 0.0
+		world.ground.burning += int(h.burn[i] > 0.0)
 		var vx := (s.x[n] - h.x[i]) * per
 		var vz := (s.z[n] - h.z[i]) * per
 		if s.marks[n] & 4:
@@ -353,6 +369,8 @@ func _reach(s: Wire.Snap) -> void:
 		Wire.set_scene(s.scene, world)
 		if world.phase == World.DAY and (not day or night != world.night or world.routes.is_empty()):
 			world._plan()
+	if not s.ground.is_empty():
+		Wire.set_ground(s.ground, world.ground)
 	world.bus_in = 0.0
 	if world.phase == World.BUS:
 		world.bus_in = World.bus_near(world.time)
@@ -438,6 +456,7 @@ func carry_on() -> World:
 		if w.kind == Kinds.HERD:
 			w.leaving.begin(w)
 	w.flow.busy = false
+	w.ground.carry_on()
 	if w.phase == World.DAY:
 		w._plan()
 	return w

@@ -165,7 +165,7 @@ func stripes(r: Rect2, on: Control = self) -> void:
 func panels() -> Array[Rect2]:
 	var y := size.y - 34.0
 	var out: Array[Rect2] = [
-		Rect2(24, 20, 268, 62), Rect2(24, y - 40, 268, 56),
+		Rect2(24, 20, 268, 62), Rect2(24, y - 40, 268, 56), Volume.small(size),
 		Rect2(size.x - 324, y - (40 if world.phase == World.DAY else 78), 300, 56 if world.phase == World.DAY else 94),
 	]
 	if world.phase == World.DAY or world.phase == World.NIGHT:

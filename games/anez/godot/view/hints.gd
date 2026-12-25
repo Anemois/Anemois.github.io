@@ -28,6 +28,8 @@ static func collect(hud: Hud, world: World, me: int, tips: Dictionary, clock: fl
 	hud.body = Rect2(on - Vector2(26, 34), Vector2(52, 68))
 	var over := func(p: Vector2, high: float) -> Vector2: return camera.unproject_position(Vector3(p.x, high, p.y))
 	hud.hints.append_array(Jobs.notes(world, mine, tips, over))
+	if not said.get("urgent", false):
+		hud.hints.append_array(_street(world, mine, tips, over))
 	if said:
 		if said.urgent:
 			hud.hints = hud.hints.filter(func(h: Array) -> bool: return h.size() > 2 and h[2] > 0.0)
@@ -68,3 +70,36 @@ static func collect(hud: Hud, world: World, me: int, tips: Dictionary, clock: fl
 	elif world.phase == World.BUS:
 		var text := ("THE BUS COMES HERE IN %d" % ceili(World.BUS_COMES - world.time) if world.bus_in < 1.0 else "THE BUS: GET IN") if world.bus_wait <= 0.0 else "THE BUS LEAVES IN %d" % ceili(World.BUS_WAIT - world.bus_wait)
 		hud.hints.append([text, over.call(Block.BUS, 2.5)])
+
+
+## What the street itself can do, next to whoever stands beside it, until it was done twice.
+static func _street(world: World, mine: Fighter, tips: Dictionary, over: Callable) -> Array[Array]:
+	var out: Array[Array] = []
+	if world.phase > World.NIGHT or mine.crowding > 1:
+		return out
+	var g := world.ground
+	if mine.carrying:
+		# not where it belongs into the tank
+		if tips.get("spill", 0) < 12 and mine.task != "spill" and mine.pos.distance_to(Block.GENERATOR) > 5.0:
+			out.append(["HOLD E: SPILL IT. PETROL BURNS", over.call(mine.pos + Vector2(0, 2.6), 0.0)])
+		return out
+	for i in Block.LAMPS.size() if tips.get("lamp", 0) < 2 and g.open else 0:
+		var foot := Block.LAMPS[i]
+		if not g.lamps.has(i) and mine.pos.distance_to(foot) < 4.0 and _wet_near(g, foot):
+			out.append(["RIGHT CLICK: INTO THE WATER", over.call(foot, 4.7)])
+			return out
+	for i in Block.HYDRANTS.size() if tips.get("hydrant", 0) < 2 else 0:
+		if not i in g.open and mine.pos.distance_to(Block.HYDRANTS[i]) < 4.5:
+			out.append(["RIGHT CLICK: OPEN IT", over.call(Block.HYDRANTS[i], 1.7)])
+			return out
+	return out
+
+
+## Could a lamp that stands here reach water, and none has yet?
+static func _wet_near(g: Ground, foot: Vector2) -> bool:
+	for k in 8:
+		for far: float in [1.0, 2.5, Ground.LAMP_LONG]:
+			var cell := Block.cell_of(foot + Vector2.from_angle(k * TAU / 8.0) * far)
+			if g.water[cell] and not g.live[cell]:
+				return true
+	return false

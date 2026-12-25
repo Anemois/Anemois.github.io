@@ -25,11 +25,13 @@ func _initialize() -> void:
 	load("res://test/screen.gd").all(expect)
 	load("res://test/noise.gd").all(expect)
 	load("res://test/kinds.gd").all(expect)
+	load("res://test/ground.gd").all(expect)
 	load("res://test/friends.gd").all(expect)
 	load("res://test/jobs.gd").all(expect)
 	load("res://test/roads.gd").all(expect)
 	load("res://test/told.gd").all(expect)
 	load("res://test/plan.gd").all(expect)
+	load("res://test/volume.gd").all(expect)
 	days()
 	quit(1 if failed else 0)
 

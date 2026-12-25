@@ -8,6 +8,8 @@ const MOST_TICKS := 8  # the same for a guest, whose steps cost little
 var world: World
 var crowd: Crowd
 var effects: Effects
+var soaked: Soaked
+var deeds: Deeds
 var props: Props
 var loud: Loud
 var outlines: Outlines
@@ -23,6 +25,7 @@ var lesson := {}  # what would have saved me
 var omens: Omens
 var fork: Fork
 var sound: Sound
+var volume: Volume
 var camera := Camera3D.new()
 var rain: MultiMeshInstance3D
 
@@ -67,7 +70,8 @@ func _ready() -> void:
 	_read_address()
 	book = Book.open()
 	dare = Page.dared(dev)
-	add_child(Street.new())
+	var street := Street.new()
+	add_child(street)
 	crowd = Crowd.new()
 	effects = Effects.new()
 	props = Props.new()
@@ -75,7 +79,10 @@ func _ready() -> void:
 	outlines = Outlines.new()
 	sound = Sound.new()
 	hud = Hud.new()
-	for node: Node in [crowd, effects, props, loud, outlines, sound]:
+	soaked = Soaked.new()
+	soaked.street = street.paint
+	soaked.effects = effects
+	for node: Node in [crowd, effects, soaked, props, loud, outlines, sound]:
 		add_child(node)
 	rain = Shapes.multi(Shapes.upright_quad(Shapes.paint("rain"), 0.012, 0.42), 420)
 	for i in 420:
@@ -107,11 +114,20 @@ func _ready() -> void:
 	radio.camera = camera
 	radio.voice = voice
 	layer.add_child(radio)
+	deeds = Deeds.new()
+	deeds.hud = hud
+	deeds.camera = camera
+	layer.add_child(deeds)
 	fork = Fork.new()
 	fork.hud = hud
 	layer.add_child(fork)
 	omens = Omens.new()
 	add_child(omens)
+	volume = Volume.new()  # last, so that it lies on top
+	volume.hud = hud
+	volume.sound = sound
+	volume.open()
+	layer.add_child(volume)
 	hud.dare = dare
 	stage.fill(book)
 	if dev.has("new"):
@@ -130,7 +146,7 @@ func _ready() -> void:
 
 ## ?room=CODE joins a friend, ?luck=5&beat=2.1.0 is a friend's luck and how far they came (Page.dare). For tests: ?dev=night3, day1, bus, roads (the two signs), lost (the end, &at=60&out=45 in the dark since then), title or shell (one shell into a packed street, &hold=0.5 stops the world that long after it) jumps there, &kind=road, runners, storm, herd or plain says what comes that night, ?host does it with a room, ?bot lets
 ## the computer play, ?calm keeps everybody alive, ?crowd=300 keeps that many bodies there at night, ?server= is
-## another relay, ?bot=call, carry or side plays that job, ?at=30 begins that many seconds into it, ?fuel=12 with so much in the tank at night, ?alarm=3 lets a car howl three seconds later (?car=0 says which), ?gun=1 is the nail gun, ?stop=2&start=boarded, depot, cars or dusk is another stop, ?kept=2.3 is a run on the title that can go on (stop, day), ?road=1 takes the right-hand road by itself, ?save writes the save in spite of ?dev, ?down=1 knocks that player down six seconds into the night, ?new forgets what the voice has taught, ?trace writes down where everybody is.
+## another relay, ?bot=call, carry or side plays that job, ?at=30 begins that many seconds into it, ?fuel=12 with so much in the tank at night, ?alarm=3 lets a car howl three seconds later (?car=0 says which), ?gun=1 is the nail gun, ?stop=2&start=boarded, depot, cars or dusk is another stop, ?kept=2.3 is a run on the title that can go on (stop, day), ?road=1 takes the right-hand road by itself, ?save writes the save in spite of ?dev, ?down=1 knocks that player down six seconds into the night, ?new forgets what the voice has taught, ?trace writes down where everybody is, ?petrol=6 is a trail across every way they come, lit six seconds later, ?water=6 hydrant 0 open and its lamp down six seconds later, ?hotcar=3 a car that burns three seconds later.
 func _read_address() -> void:
 	var text := " ".join(OS.get_cmdline_user_args())
 	if OS.has_feature("web"):
@@ -380,6 +396,10 @@ func _notification(what: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if volume.hear(event):
+		let_go = false
+		hud.quiet = 0.0
+		return
 	if event is InputEventMouseButton and event.pressed:
 		sound.start_loops()
 		if hud.screen != "":
@@ -425,7 +445,7 @@ func _input(event: InputEvent) -> void:
 			KEY_L:
 				if hud.screen == "end":
 					_press("dare")
-			KEY_M: sound.mute(not sound.muted)
+			KEY_M: volume.toggle()
 			KEY_F3: show_numbers = not show_numbers
 			KEY_ESCAPE, KEY_P:
 				if hud.screen in ["", "pause"]:
@@ -533,6 +553,7 @@ func _process(dt: float) -> void:
 	var part := clampf(behind / World.STEP, 0.0, 1.0)
 	crowd.draw(world, part)
 	effects.draw(dt if not halted and freeze <= 0.0 else 0.0, world, sky.lamps, 1.0 - sky.day)
+	soaked.draw(dt if not halted and freeze <= 0.0 else 0.0, world, part, clock, 1.0 - sky.day)
 	props.draw(dt, world, part, clock)
 	outlines.draw(dt, world, world.player(me), voice.said, clock, not hud.screen in ["title", "join"])
 	omens.draw(dt if not halted else 0.0, world, clock, sky.day)
@@ -549,9 +570,12 @@ func _process(dt: float) -> void:
 	tonight.world = world
 	jobs.world = world
 	jobs.me = me
+	deeds.world = world
+	deeds.me = me
+	deeds.mouse = _mouse(0.0)
 	radio.world = world
 	radio.me = me
-	hud.others = team.panels() + tonight.panels() + jobs.panels() + radio.panels()
+	hud.others = team.panels() + tonight.panels() + jobs.panels() + radio.panels() + deeds.panels()
 	hud.tags = team.tags()
 	hud.ask = ask.text if hud.screen == "" else ([] as Array[String])
 	hud.lesson = lesson
@@ -675,6 +699,7 @@ func _mine(e: Dictionary) -> void:
 		"throw": tips.throw = true
 		"swap": tips.swap = true
 		"wired": tips.wired = true
+		"spill": tips.spill = tips.get("spill", 0) + 1
 
 
 func _news(e: Dictionary) -> void:
@@ -699,6 +724,8 @@ func _news(e: Dictionary) -> void:
 			if world.phase == World.NIGHT:
 				shouts.append([("+%d" if e.who == me else Team.called(e.who as int) + ": +%d") % e.kind, Block.GENERATOR, 0.0])
 		"boom": tips.barrel = true
+		"hydrant": tips.hydrant = tips.get("hydrant", 0) + 1
+		"lamp": tips.lamp = tips.get("lamp", 0) + 1
 		"alarm":
 			tips.alarm = true
 			if _shared() and e.who != me and e.who < 4:
@@ -789,7 +816,10 @@ func _camera(dt: float) -> void:
 
 
 func _loops(dt: float) -> void:
-	if hud.screen in ["title", "join"] or not sound.ready_:
+	if not sound.ready_:
+		return
+	if hud.screen in ["title", "join"]:
+		sound.hush()
 		return
 	var h := world.horde
 	var mine := _seen_one()
@@ -798,6 +828,7 @@ func _loops(dt: float) -> void:
 		near += 3.0 / (4.0 + mine.pos.distance_squared_to(Vector2(h.x[i], h.z[i])) * 0.12)
 	var quiet := 0.25 if hud.screen == "pause" else 1.0
 	sound.loop("rain", (0.16 + 0.22 * omens.gloom) * quiet * (1.0 - 0.75 * sky.day))
+	sound.street(dt, world.ground, mine.pos, quiet)
 	sound.loop("horde", clampf(near * 0.020 + omens.rumble, 0.0, 0.75) * quiet)
 	if omens.thunder > 0.0:
 		sound.play("boom", omens.thunder * quiet, 0.45)

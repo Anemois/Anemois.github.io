@@ -14,7 +14,7 @@ static func title(hud: Hud) -> void:
 	hud.write("ANEZ", Vector2(x - 6, 150), 160, Hud.AMBER)
 	hud.write("KEEP THE LIGHTS ON FOR THREE NIGHTS,", Vector2(x, 190), 27)
 	hud.write("RUN FOR THE BUS, AND SEE HOW FAR YOU GET.", Vector2(x, 220), 24)
-	var rows := [["WASD", "WALK"], ["LEFT CLICK", "SHOOT / BUILD BY DAY"], ["RIGHT CLICK", "SHOVE THEM BACK"], ["F  1  2  WHEEL", "SHOTGUN / QUIET NAIL GUN"], ["Q", "THROW A FIRECRACKER"], ["R", "TURN A BARRICADE"], ["E", "HAMMER / GET A FRIEND UP"], ["ESC  M", "PAUSE, MUTE"]]
+	var rows := [["WASD", "WALK"], ["LEFT CLICK", "SHOOT / BUILD BY DAY"], ["RIGHT CLICK", "SHOVE THEM, LAMPS, HYDRANTS"], ["F  1  2  WHEEL", "SHOTGUN / QUIET NAIL GUN"], ["Q", "THROW A FIRECRACKER"], ["R", "TURN A BARRICADE"], ["E", "SPILL PETROL / HAMMER / HELP UP"], ["ESC", "PAUSE"]]
 	for i in rows.size():
 		var y := 258.0 + i * 26.5
 		hud.write(rows[i][0], Vector2(x + 142, y), 21, Hud.AMBER, 1.0)

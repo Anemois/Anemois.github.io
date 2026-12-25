@@ -1,27 +1,56 @@
 class_name Sound
 extends Node
-## Every sound, made in code at the start: one per frame behind the title, so the page doesn't stall.
+## What is heard when, and how loud. The sounds are made in code (synth.gd) at the start: one per frame behind the
+## title, so the page doesn't stall.
+##
+## The web plays samples, and there a limiter does nothing. So the mix is kept in hand here: every sound has its level
+## in MIX, only so many of a kind play at once, a bang pushes the rest down, and nobody gets more than the ROOM left.
 
-const FULL := 22050
-const DULL: Array[String] = ["groan0", "groan1", "groan2", "siren", "dawn", "horde", "hum", "horn", "down", "up", "alarm", "sputter", "howl"]  # half the rate is enough
+## How far each is taken down, in dB, so that a shot and a blast stand out and the rest lies below them.
+const MIX := {"shot": -6.5, "nail": -9.0, "pump": -9.0, "shell": -8.0, "empty": -7.0, "shove": -11.0, "hit": -10.0, "thud": -11.0, "pop": -13.0,
+	"groan0": -13.0, "groan1": -13.0, "groan2": -13.5, "crack": -8.0, "crash": -7.0, "boom": -6.0, "clang": -8.0, "down": -6.0, "up": -5.0,
+	"siren": -7.0, "dawn": -6.0, "hurt": -7.0, "bell": -10.0, "build": -6.0, "horn": -5.0, "alarm": -6.0, "sputter": -8.0, "pour": -9.0, "howl": -15.0,
+	"rain": -9.0, "horde": -10.0, "hum": -8.0,
+	"spill": -12.0, "whoosh": -7.0, "fire": -11.0, "fuse": -10.0, "hydrant": -10.5, "water": -20.0, "lamp": -7.0, "shock": -13.0, "live": -17.0, "steam": -11.0}
+const FRONT: Array[String] = ["shot", "boom"]  # these push the others down for a moment
+const DUCKS := 0.5  # so much
+const DUCK_TIME := 0.3  # and for about so many seconds
+const MOST := {"groan": 3, "thud": 3, "pop": 3, "shot": 3, "clang": 2, "crack": 2, "hit": 2, "boom": 2, "crash": 2, "shock": 2, "spill": 2, "pump": 2}  # of a kind at once, otherwise 1
+const ROOM := 0.9  # the highest all of them together may reach at 100
 
 var muted := false
+var _asked := false  # somebody has clicked, so the loops may begin
 var ready_ := false
 var _made: Dictionary = {}
+var _shape: Dictionary = {}  # how loud each is in every Synth.SLICE of it
 var _players: Array[AudioStreamPlayer] = []
+var _what: Array[String] = []  # which sound each of them plays,
+var _from: Array[float] = []  # since when,
+var _gain: Array[float] = []  # how loud,
+var _first: Array[float] = []  # how loud before a bang came,
+var _until: Array[float] = []  # and until when
 var _loops: Dictionary = {}
-var _at := 0
-var _todo: Array[String] = ["shot", "pump", "shell", "empty", "shove", "hit", "thud", "groan0", "groan1", "groan2", "crack", "crash",
-	"boom", "pop", "clang", "down", "up", "siren", "dawn", "hurt", "bell", "build", "horn", "alarm", "sputter", "pour", "nail", "howl", "rain", "horde", "hum"]
+var _beds := {}  # loop -> how loud it is
+var _todo: Array = Synth.LONG.keys()
 var _last: Dictionary = {}
+var _bang := -9.0  # when the last of the FRONT began
+var _was := PackedFloat32Array()  # the fire in the street a moment ago
+var _look := 0.0
+var _street := {"fire": 0.0, "fuse": 0.0, "water": 0.0, "live": 0.0}  # how loud each should be,
+var _is := {}  # and how loud it is
+var _run := 0.0  # seconds the fire has been running along
 
 
 func _init() -> void:
 	for i in 20:
 		var p := AudioStreamPlayer.new()
 		_players.append(p)
+		_what.append("")
+		_from.append(0.0)
+		_gain.append(0.0)
+		_first.append(0.0)
+		_until.append(0.0)
 		add_child(p)
-	AudioServer.set_bus_volume_db(0, -3.0)
 
 
 ## Makes the next sound. True when all are there.
@@ -29,90 +58,235 @@ func prepare() -> bool:
 	if _todo.is_empty():
 		return true
 	var what: String = _todo.pop_front()
-	_made[what] = _make(what)
+	var made := Synth.make(what)
+	_made[what] = made[0]
+	_shape[what] = made[1]
 	if _todo.is_empty():
 		ready_ = true
-		for l: String in ["rain", "horde", "hum"]:
+		for l in Synth.LOOPS:
 			var p := AudioStreamPlayer.new()
 			p.stream = _made[l]
-			p.volume_db = -60.0
+			p.volume_db = -80.0
 			add_child(p)
 			_loops[l] = p
+		if _asked:
+			start_loops()
 	return ready_
 
 
 func start_loops() -> void:
+	_asked = true
 	for l: String in _loops:
 		if not _loops[l].playing:
 			_loops[l].play()
 
 
+static func _now() -> float:
+	return Time.get_ticks_msec() * 0.001
+
+
+static func _kind(what: String) -> String:
+	return "groan" if what.begins_with("groan") else what
+
+
+## 1 right after a bang, then quickly back to 0.
+func _ducked() -> float:
+	return exp(-(_now() - _bang) / DUCK_TIME)
+
+
 func loop(what: String, loud: float, pitch := 1.0) -> void:
-	if _loops.has(what):
-		_loops[what].volume_db = linear_to_db(maxf(loud, 0.0005))
-		_loops[what].pitch_scale = pitch
+	if not _loops.has(what):
+		return
+	var gain := loud * db_to_linear(MIX[what] as float)
+	_beds[what] = gain * 0.7  # most of the time it is well below its peak
+	gain *= 1.0 - DUCKS * _ducked()
+	_loops[what].volume_db = linear_to_db(maxf(gain, 0.0001))
+	_loops[what].pitch_scale = pitch
+
+
+## On the title nothing goes on in the street.
+func hush() -> void:
+	for l: String in _loops:
+		loop(l, 0.0)
+
+
+## How high the sounds that play now reach together. They hardly ever peak at the same moment.
+func _full(now: float) -> float:
+	var sum := 0.0
+	for l: String in _beds:
+		sum += _beds[l] * (1.0 - DUCKS * _ducked())
+	for i in _players.size():
+		if _until[i] > now:
+			var shape: PackedFloat32Array = _shape[_what[i]]
+			sum += _gain[i] * shape[mini(int((now - _from[i]) / Synth.SLICE), shape.size() - 1)]
+	return sum * 0.7
+
+
+## A player for one more of that kind, or -1 when there are enough of them. A bang takes the place of the oldest.
+func _free(what: String, now: float) -> int:
+	var kind := _kind(what)
+	var same := 0
+	var oldest := -1
+	var free := -1
+	for i in _players.size():
+		if _until[i] <= now:
+			free = i
+		elif _kind(_what[i]) == kind:
+			same += 1
+			if oldest < 0 or _from[i] < _from[oldest]:
+				oldest = i
+	if same < MOST.get(kind, 1):
+		return free
+	return oldest if what in FRONT or now - _from[oldest] > 0.25 and not kind == "groan" else -1
 
 
 ## gap: the least time between two of the same kind, so forty hits don't become noise.
 func play(what: String, loud := 1.0, pitch := 1.0, gap := 0.04) -> void:
 	if muted or not _made.has(what) or loud < 0.02:
 		return
-	var now := Time.get_ticks_msec() * 0.001
+	var now := _now()
 	if now - float(_last.get(what, -9.0)) < gap:
 		return
+	var i := _free(what, now)
+	if i < 0:
+		return
 	_last[what] = now
-	_at = (_at + 1) % _players.size()
-	var p := _players[_at]
+	var gain := loud * db_to_linear(MIX[what] as float)
+	if what in FRONT and gain > 0.2:
+		_bang = now
+		for k in _players.size():
+			if _until[k] > now and k != i and not _what[k] in FRONT:
+				_gain[k] = _first[k] * DUCKS
+				_players[k].volume_db = linear_to_db(_gain[k])
+	else:
+		gain *= 1.0 - DUCKS * _ducked()
+	var room := ROOM - _full(now)
+	if room < gain * 0.2 and not what in FRONT:
+		return  # nobody would hear it
+	gain = clampf(room, gain * 0.5, gain) if what in FRONT else minf(room, gain)
+	var p := _players[i]
 	p.stream = _made[what]
-	p.volume_db = linear_to_db(loud)
+	p.volume_db = linear_to_db(gain)
 	p.pitch_scale = pitch * randf_range(0.93, 1.07)
-	p.play()
+	if p.is_inside_tree():  # not in the tests
+		p.play()
+	_what[i] = what
+	_from[i] = now
+	_gain[i] = gain
+	_first[i] = gain
+	_until[i] = now + (Synth.LONG[what] as float) / p.pitch_scale
 
 
-func mute(on: bool) -> void:
-	muted = on
-	AudioServer.set_bus_mute(0, on)
+## The slider, see Volume. Every sound plays on this one bus, so nothing gets past it.
+func level(value: int) -> void:
+	muted = value <= 0
+	AudioServer.set_bus_mute(0, muted)
+	AudioServer.set_bus_volume_db(0, Volume.db(value))
+
+
+## What lies in the street, as somebody there hears it: how much burns, whether the fire is running along a trail, cars
+## about to go up, water, and the current in it.
+func street(dt: float, ground: Ground, ear: Vector2, quiet: float) -> void:
+	_look -= dt
+	if _look < 0.0:
+		_look = 0.1
+		_listen(ground, ear)
+	var hiss := 0.0  # a car that burns gets higher and louder until it goes up
+	for car: int in ground.hot:
+		hiss = maxf(hiss, (1.0 - 0.8 * ground.hot[car] / Ground.CAR_FUSE) * near(ear, Noises.car_middle(car)))
+	_run = _run + dt if _street.fuse > 0.05 else 0.0
+	for l: String in _street:
+		var goal: float = maxf(_street.fuse, hiss) if l == "fuse" else _street[l]
+		var is_: float = _is.get(l, 0.0)
+		is_ = lerpf(is_, goal, 1.0 - exp(-dt * (14.0 if goal > is_ and l != "fire" else 4.0)))
+		_is[l] = is_
+		loop(l, is_ * quiet, 0.75 + 0.3 * minf(1.0, _run) + 0.45 * hiss if l == "fuse" else 1.0)
+
+
+func _listen(ground: Ground, ear: Vector2) -> void:
+	for l: String in _street:
+		_street[l] = 0.0
+	var fire := ground.fire
+	if fire.count(0.0) < fire.size():
+		var all := 0.0
+		var new := 0.0
+		for cell in fire.size():
+			if fire[cell] > 0.0:
+				var here := near(ear, Block.centre(cell))
+				all += here * here
+				if _was.size() == fire.size() and _was[cell] <= 0.0:
+					new += here
+		_street.fire = 1.0 - exp(-all * 0.10)
+		_street.fuse = minf(1.0, new * 0.7)
+		_was = fire.duplicate()
+	else:
+		_was.resize(fire.size())
+		_was.fill(0.0)
+	for id in ground.open:
+		_street.water = maxf(_street.water, near(ear, Block.HYDRANTS[id]))
+	if ground.live.count(1) > 0:
+		var best := INF
+		for cell in ground.live.size():
+			if ground.live[cell]:
+				best = minf(best, ear.distance_squared_to(Block.centre(cell)))
+		_street.live = clampf(1.15 - sqrt(best) / 24.0, 0.12, 1.0) * (0.55 + 0.45 * minf(1.0, ground.shocked / 25.0))
+
+
+## How much of a sound over there arrives.
+static func near(ear: Vector2, at: Vector2) -> float:
+	return clampf(1.15 - ear.distance_to(at) / 24.0, 0.12, 1.0)
 
 
 func take(events: Array[Dictionary], ear: Vector2, me: int) -> void:
 	for e in events:
 		var at: Vector2 = e.get("at", ear)
-		var near := clampf(1.15 - ear.distance_to(at) / 24.0, 0.12, 1.0)
+		var close := near(ear, at)
 		var mine: bool = e.get("who", me) == me
 		if not mine:
-			near *= 0.7
+			close *= 0.7
 			if e.what in ["empty", "shell", "no", "hurt", "crate"]:
 				continue
 		match e.what:
 			"shot":
-				play("shot", 1.0 if mine else near)
+				play("shot", 1.0 if mine else close)
 				if e.kills >= 5:  # the weight of a whole rank going down
-					play("boom", (0.2 + 0.03 * mini(e.kills as int, 14)) * near, 1.5)
-					play("thud", 0.8 * near, 0.6, 0.0)
+					play("boom", (0.2 + 0.03 * mini(e.kills as int, 14)) * close, 1.5)
+					play("thud", 0.8 * close, 0.6, 0.0)
 				get_tree().create_timer(0.27).timeout.connect(play.bind("pump", 0.6))
 				if e.kills > 0:
 					play("hit", 0.8, 0.8)
-			"nail": play("nail", 0.75 if mine else 0.4 * near, 1.0, 0.02)
+			"nail": play("nail", 0.75 if mine else 0.4 * close, 1.0, 0.02)
 			"swap": play("pump", 0.4, 1.25)
-			"alarm": play("crack", 0.8 * near, 1.5)
-			"wired": play("bell", 0.5 * near, 1.7)
+			"alarm": play("crack", 0.8 * close, 1.5)
+			"wired": play("bell", 0.5 * close, 1.7)
 			"ring":
 				if e.kind == Noises.ALARM:
-					play("howl", 1.0 * near)
+					play("howl", 1.0 * close)
 			"heard":  # a groan goes through the crowd
 				if e.count > 5:
 					for k in 3:
 						play("groan%d" % k, clampf(0.2 + e.count * 0.008, 0.0, 0.75), 1.1)
-			"silent": play("down", 0.3 * near, 1.5)
+			"silent": play("down", 0.3 * close, 1.5)
 			"empty": play("empty", 0.7)
 			"shell": play("pump" if e.full else "shell", 0.45, 1.1)
-			"shove": play("shove", 0.8 if mine else 0.6 * near)
-			"hit": play("hit", 0.35 * near, 1.2)
-			"kill": play("thud", 0.55 * near, 1.0, 0.07)
-			"boom": play("boom", 1.2 * near)
+			"shove": play("shove", 0.8 if mine else 0.6 * close)
+			"hit": play("hit", 0.35 * close, 1.2)
+			"kill": play("thud", 0.55 * close, 1.0, 0.07)
+			"boom":
+				play("boom", 1.2 * close, 0.8 if e.get("big", false) else 1.0)
+				if e.get("big", false):  # a car: the tank, and then the sheet metal comes down
+					play("crash", 1.0 * close, 0.6)
+					get_tree().create_timer(0.45).timeout.connect(play.bind("clang", 0.8 * close, 0.4))
+			"spill": play("spill", 0.8 if mine else 0.6 * close, 1.0, 0.15)
+			"fire": play("whoosh", 1.0 * close)
+			"hot": play("whoosh", 0.8 * close, 1.35)
+			"hydrant": play("hydrant", 1.0 * close)
+			"lamp": play("lamp", 1.0 * close)
+			"shock": play("shock", clampf(0.35 + e.count * 0.03, 0.0, 1.0) * close, 1.0, 0.18)
+			"doused": play("steam", 0.8 * close, 1.0, 0.5)
 			"throw": play("shove", 0.4, 1.6)
-			"crack": play("crack", 0.45 * near, 1.0, 0.13)
-			"broken": play("crash", 1.0 * near)
+			"crack": play("crack", 0.45 * close, 1.0, 0.13)
+			"broken": play("crash", 1.0 * close)
 			"built":
 				play("build", 1.0, 0.75)
 				play("thud", 0.8, 0.8, 0.0)
@@ -124,21 +298,21 @@ func take(events: Array[Dictionary], ear: Vector2, me: int) -> void:
 			"taken": play("build", 0.6, 1.3)
 			"no": play("empty", 0.5, 0.7)
 			"crate": play("up", 0.35, 2.0)
-			"clang": play("clang", 0.35 * near, 1.0, 0.2)
+			"clang": play("clang", 0.35 * close, 1.0, 0.2)
 			"power": play("up" if e.on else "down", 1.0)
-			"can": play("clang", 0.8 if mine else 0.5 * near, 0.45)
+			"can": play("clang", 0.8 if mine else 0.5 * close, 0.45)
 			"poured":
 				play("pour", 0.9)
 				play("up", 0.5, 1.2)
-			"hammer": play("build", 0.7 * near, 0.8)
+			"hammer": play("build", 0.7 * close, 0.8)
 			"dusk": play("alarm", 0.7)
 			"low", "omen": play("sputter", 1.0)
 			"strike":
-				play("boom", 1.3, 0.55, 0.0)
+				play("boom", 1.2, 0.55, 0.0)
 				play("crash", 0.8, 0.5)
 				if e.on:
 					play("down", 1.0)
-			"dropped": play("clang", 0.9 if mine else 0.4 * near, 0.35)
+			"dropped": play("clang", 0.9 if mine else 0.4 * close, 0.35)
 			"dry":
 				play("sputter", 1.0, 0.7)
 				play("down", 1.0)
@@ -161,125 +335,3 @@ func take(events: Array[Dictionary], ear: Vector2, me: int) -> void:
 			"up": play("up", 0.8, 1.3)
 			"joined": play("up", 0.8, 1.6)
 			"ready": play("bell", 0.35, 1.4)
-
-
-# --- synthesis ---
-
-func _make(what: String) -> AudioStreamWAV:
-	var long: float = {"shot": 1.0, "pump": 0.26, "shell": 0.12, "empty": 0.08, "shove": 0.3, "hit": 0.16, "thud": 0.25, "groan0": 1.1,
-		"groan1": 1.3, "groan2": 0.9, "crack": 0.14, "crash": 0.6, "boom": 1.6, "pop": 0.09, "clang": 0.25, "down": 1.3, "up": 0.7, "siren": 3.6,
-		"dawn": 2.8, "hurt": 0.22, "bell": 1.4, "build": 0.22, "horn": 1.0, "alarm": 1.6, "sputter": 1.3, "pour": 0.8, "nail": 0.11, "howl": 0.92, "rain": 1.6, "horde": 2.4, "hum": 0.5}[what]
-	var RATE := FULL / 2 if what in DULL else FULL
-	var n := int(long * RATE)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var low := 0.0  # noise with the highs taken off
-	var lower := 0.0
-	var phase := 0.0
-	var second := 0.0
-	var base: float = {"groan0": 82.0, "groan1": 66.0, "groan2": 104.0}.get(what, 0.0)
-	var notes: Array[float] = [220.0, 277.2, 329.6, 440.0]
-	for i in n:
-		var t := float(i) / RATE
-		var part := t / long
-		var white := randf() * 2.0 - 1.0
-		var v := 0.0
-		match what:
-			"shot":
-				low += (white - low) * lerpf(0.55, 0.06, minf(1.0, t * 5.0))
-				phase += lerpf(150.0, 42.0, minf(1.0, t * 9.0)) / RATE
-				v = white * exp(-t * 55.0) * 0.9 + low * exp(-t * 7.0) * 1.5 + sin(phase * TAU) * exp(-t * 11.0) * 1.1
-			"boom":
-				low += (white - low) * lerpf(0.30, 0.025, minf(1.0, t * 3.0))
-				phase += lerpf(95.0, 28.0, minf(1.0, t * 4.0)) / RATE
-				v = low * exp(-t * 3.2) * 2.6 + sin(phase * TAU) * exp(-t * 4.0) * 1.1
-			"pump":
-				low += (white - low) * 0.5
-				v = low * (exp(-t * 60.0) + 1.2 * exp(-maxf(0.0, t - 0.13) * 50.0) * float(t > 0.13)) + sin(t * 2600.0) * exp(-fmod(t, 0.13) * 90.0) * 0.25
-			"shell", "empty":
-				v = sin(t * (5200.0 if what == "shell" else 3400.0)) * exp(-t * 70.0) * 0.5 + white * exp(-t * 130.0) * 0.6
-			"nail":  # compressed air, and steel
-				low += (white - low) * 0.7
-				v = low * exp(-t * 95.0) * 1.5 + sin(t * 1500.0) * exp(-t * 80.0) * 0.8 + white * exp(-maxf(0.0, t - 0.03) * 60.0) * 0.12 * float(t > 0.03)
-			"howl":  # a car horn, twice a ring
-				var on := float(fmod(t, 0.46) < 0.30)
-				second += (on - second) * 0.02
-				low += ((signf(sin(t * TAU * 415.0)) + signf(sin(t * TAU * 523.0))) - low) * 0.55
-				v = low * second * 0.34
-			"shove":
-				low += (white - low) * (0.06 + 0.16 * sin(part * PI))
-				v = low * sin(part * PI) * 1.7 + sin(t * 420.0 * (1.0 - part * 0.6)) * exp(-t * 16.0) * 0.6
-			"hit":
-				low += (white - low) * 0.22
-				v = low * exp(-t * 26.0) * 2.4 + sin(t * 700.0) * exp(-t * 40.0) * 0.5
-			"thud", "hurt":
-				low += (white - low) * 0.09
-				phase += lerpf(170.0, 60.0, part) / RATE
-				v = low * exp(-t * 14.0) * 2.4 + sin(phase * TAU) * exp(-t * 17.0) * 0.8
-			"groan0", "groan1", "groan2":
-				phase += base * (1.0 + 0.22 * sin(part * 4.0) + 0.03 * sin(t * 31.0)) / RATE
-				low += (fmod(phase, 1.0) * 2.0 - 1.0 + white * 0.35 - low) * (0.13 + 0.17 * sin(part * PI))
-				v = low * sin(part * PI) * 0.95
-			"crack", "build":
-				low += (white - low) * 0.35
-				v = low * exp(-fmod(t, 0.05) * 90.0) * exp(-t * 9.0) * 1.7 + sin(t * 1100.0) * exp(-t * 60.0) * 0.5
-			"crash":
-				low += (white - low) * 0.3
-				v = low * exp(-fmod(t * (1.0 + part), 0.07) * 38.0) * exp(-t * 4.5) * 1.8
-			"pop":
-				v = white * exp(-t * 75.0) * 1.1
-			"clang":
-				v = (sin(t * 2900.0) + sin(t * 4130.0) * 0.7 + sin(t * 6470.0) * 0.4) * exp(-t * 18.0) * 0.35
-			"bell":
-				v = (sin(t * 3300.0) + sin(t * 5420.0) * 0.5 + sin(t * 8100.0) * 0.25) * exp(-t * 3.4) * 0.4
-			"down", "up":
-				var rise := part if what == "up" else pow(1.0 - part, 1.6)
-				phase += (35.0 + 130.0 * rise) / RATE
-				v = (fmod(phase, 1.0) - 0.5) * (1.0 - part) * 0.8 + sin(phase * TAU * 2.0) * (1.0 - part) * 0.3
-			"siren":
-				var wail := 0.5 - 0.5 * cos(t * TAU / 1.8)
-				phase += (250.0 + 270.0 * wail) / RATE
-				second += (250.0 + 270.0 * wail) * 1.01 / RATE
-				low += (fmod(phase, 1.0) + fmod(second, 1.0) - 1.0 - low) * 0.16
-				v = low * minf(1.0, minf(t * 4.0, (long - t) * 1.6)) * 0.7
-			"dawn":
-				for k in 4:
-					var since := t - k * 0.28
-					if since > 0.0:
-						v += (sin(since * notes[k] * TAU) + 0.35 * sin(since * notes[k] * TAU * 2.0)) * exp(-since * 1.7) * minf(1.0, since * 40.0) * 0.24
-			"horn":
-				v = (signf(sin(t * TAU * 233.0)) + signf(sin(t * TAU * 294.0))) * 0.16 * float(fmod(t, 0.5) < 0.36)
-			"alarm":  # an ugly buzzer: back home
-				phase += (392.0 if fmod(t, 0.4) < 0.2 else 311.0) / RATE
-				low += ((0.6 if fmod(phase, 1.0) < 0.3 else -0.4) - low) * 0.6
-				v = low * minf(1.0, (long - t) * 8.0) * 0.55
-			"sputter":  # an engine that coughs
-				phase += lerpf(62.0, 30.0, part) / RATE
-				var cough := maxf(0.0, sin(t * TAU * lerpf(7.0, 3.0, part))) * (1.0 - part * 0.6)
-				low += (white - low) * 0.18
-				v = ((fmod(phase, 1.0) - 0.5) * 1.3 + low * 1.2) * cough
-			"pour":
-				phase += (260.0 + 170.0 * part + 120.0 * sin(t * 53.0) * sin(t * 17.0)) / RATE
-				low += (white - low) * 0.12
-				v = (sin(phase * TAU) * 0.4 + low * 0.7) * minf(1.0, minf(t * 20.0, (long - t) * 9.0)) * (0.6 + 0.4 * sin(t * 71.0))
-			"rain":
-				low += (white - low) * 0.42
-				lower += (low - lower) * 0.10
-				v = (low - lower) * 0.55 + (white * 0.8 if randf() < 0.002 else 0.0)
-			"horde":  # many low voices at once; whole cycles, so that it loops
-				for k in 5:
-					var f := roundf((58.0 + k * 13.7) * long) / long
-					v += (fposmod(t * f + 0.12 * sin(t * TAU * (k + 2) / long), 1.0) - 0.5) * (0.55 + 0.45 * sin(t * TAU * (k + 1) / long + k * 2.0))
-				low += (v + white * 0.25 - low) * 0.17
-				v = low * 0.7
-			"hum":
-				v = sin(t * TAU * 54.0) * 0.5 + (fposmod(t * 108.0, 1.0) - 0.5) * 0.25 + sin(t * TAU * 162.0) * 0.12
-		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 30000.0))
-	var out := AudioStreamWAV.new()
-	out.format = AudioStreamWAV.FORMAT_16_BITS
-	out.mix_rate = RATE
-	out.data = data
-	if what in ["rain", "horde", "hum"]:
-		out.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		out.loop_end = n
-	return out

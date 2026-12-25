@@ -56,6 +56,9 @@ func draw(world: World, part: float) -> void:
 	var blink := h.blink
 	var heard := h.heard
 	var led := h.led
+	var burn := h.burn
+	var health := h.health
+	var live := world.ground.live
 	var down := h.down
 	var kx := h.kx
 	var kz := h.kz
@@ -74,6 +77,10 @@ func draw(world: World, part: float) -> void:
 				look = 1.12
 		elif led[i] and look < 0.2:
 			look = 1.12  # its eyes are on the way out
+		if burn[i] > 0.0:
+			look = 3.0 + clampf(1.1 - health[i] / Horde.HEALTH[kind[i]], 0.0, 1.0)  # blacker the less is left of it
+		elif live[clampi(int(zs[i]), 0, Block.H - 1) * Block.W + clampi(int(xs[i]), 0, Block.W - 1)]:
+			look = 7.0
 		var lies := _lies[u]
 		var fx := _face_x[u]
 		var fz := _face_z[u]

@@ -264,8 +264,11 @@ func _night(world: World, me: Fighter, o: Order) -> Order:
 		var way := Vector2.from_angle(k * TAU / 12.0)
 		var score := -(me.pos + way * 2.0).distance_to(toward) * pull
 		for d: float in [0.7, 1.5, 2.5]:
-			if not world._free(me.pos + way * d):
+			var step_ := me.pos + way * d
+			if not world._free(step_):
 				score -= 6.0
+			elif _hot(world, step_):
+				score -= 5.0
 		var spot := me.pos + way * 1.8
 		for b in there_:
 			var d2 := spot.distance_squared_to(b)
@@ -277,7 +280,7 @@ func _night(world: World, me: Fighter, o: Order) -> Order:
 	var there := me.pos.distance_to(goal)
 	if there < stop and (near > 5.0 or o.use):
 		o.move = Vector2.ZERO
-	elif near > 4.0 and goal != home:
+	elif near > 4.0 and goal != home and not _hot(world, me.pos.move_toward(toward, 0.8)) and not _hot(world, me.pos.move_toward(toward, 1.6)):
 		o.move = me.pos.direction_to(toward)
 	if _now == LURE and world.phase == World.NIGHT and h.count > 60:
 		_call_away(world, me, o)
@@ -294,9 +297,15 @@ func _night(world: World, me: Fighter, o: Order) -> Order:
 		if o.gun == Fighter.NAILER and world.noises.car_at(o.aim, 0.6) >= 0:
 			o.fire = false
 	# E is for what it came for, not for a car that happens to stand there
-	if o.use and world.power and not world.worn_near(me) and not world.fallen_near(me):
+	if o.use and world.power and (me.carrying or not world.worn_near(me)) and not world.fallen_near(me):
 		o.use = false
 	return o
+
+
+## Fire or live water: nobody walks in there with open eyes.
+func _hot(world: World, at: Vector2) -> bool:
+	var cell := Block.cell_of(at)
+	return world.ground.live[cell] > 0 or world.ground.fire[cell] > 0.0
 
 
 ## What else there is to do for somebody with a job: see Partner.
@@ -357,7 +366,8 @@ func _around(h: Horde, at: Vector2, far: float) -> int:
 func _can_to_fetch(world: World, me: Fighter) -> Vector2:
 	var left := World.NIGHT_TIME - world.time
 	# while lightning has stopped the generator it burns nothing
-	var spare := 2.5 * (Kinds.STRIKES.size() - world.struck) if world.kind == Kinds.STORM else 2.0
+	# the last seconds in the dark are not worth a walk through a storm
+	var spare := 2.5 * (Kinds.STRIKES.size() - world.struck) + 5.0 if world.kind == Kinds.STORM else 2.0
 	if world.phase != World.NIGHT or world.fuel >= left - spare:
 		_fetching = false
 		return Vector2.ZERO
@@ -387,7 +397,7 @@ func _post(world: World, me: Fighter, near: float) -> Vector2:
 				press += h.crowd[clampi(Block.cell_of(b.at) + z * Block.W + x, 0, h.crowd.size() - 1)]
 		var worn := 1.0 - b.health / World.BOARDS_HEALTH
 		var worth := minf(press, 14.0) + worn * 6.0 - me.pos.distance_to(b.at) * 0.32 + (4.0 if b.at == _held else 0.0)
-		if press == 0 and (worn < 0.1 or near < 8.0):
+		if (press == 0 and (worn < 0.1 or near < 8.0)) or _hot(world, b.at + _inside(b) * 1.5):
 			continue
 		if worth > best:
 			best = worth
