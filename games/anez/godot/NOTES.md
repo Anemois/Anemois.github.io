@@ -3,6 +3,8 @@
 ## Anemois's wishes
 
 - AneZ is a multiplayer game about fighting zombies. Everything else, style and gameplay, may change.
+- A volume slider that starts low: the sound was far too loud (2026-12-25).
+- More depth. Work from the top down: the design goals first, bug fixes last (2026-12-25).
 
 ## For the director
 
