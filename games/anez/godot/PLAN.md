@@ -43,6 +43,7 @@ in order 2 is yours: with a better idea for the same design goal, build that and
    place looks like the old one with more bodies. Done when: *by hand*, in the first 20 s at each start you do something you
    never did at stop 1, and a stranger tells the two signs apart by what they will have to do, not by how much comes.
 
+## How to work
 
 - Top down (Anemois): first the design goal and its few rules, then build them through, then feel and looks, then balance,
   and bug fixes last, unless one keeps people from playing.
