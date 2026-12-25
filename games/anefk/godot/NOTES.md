@@ -6,6 +6,8 @@
 - Slow, steady pacing. The first version was finished in about an hour, which was too fast.
 - Golden orbs that are juicy to click by hand, and seekers that collect ordinary orbs only.
 - Buy x10, x100 and max. A clean screen without a cluttered top bar.
+- A volume slider that starts low: the sound was far too loud (2026-12-25).
+- More depth. Work from the top down: the design goals first, bug fixes last (2026-12-25).
 
 ## For the director
 **Order 1 (what you grow decides what comes by): built for the Kelp and the Dark, with both broken things.** Not every line holds yet.
