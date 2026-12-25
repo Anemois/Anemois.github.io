@@ -51,6 +51,7 @@ in order 2 is yours: with a better idea for the same design goal, build that and
    every pennant that asks for no other layout. Done when: *by hand*, with each one that stays, the layout you had loses
    within five waves, and the picture of the one that wins is another; before choosing one sees what it will ask.
 
+## How to work
 
 - Top down (Anemois): first the design goal and its few rules, then build them through, then feel and looks, then balance,
   and bug fixes last, unless one keeps people from playing.
