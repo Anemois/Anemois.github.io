@@ -241,7 +241,7 @@ static func step(world: World) -> bool:
 	var flame := world.flame
 	var standing := world.here.any(func(hero: Hero) -> bool: return not hero.down)
 	# a flame on its way to someone may still save all
-	var hope := standing or flame.state in [Flame.FLYING, Flame.RETURNING]
+	var hope := standing or flame.state in [Flame.FLYING, Flame.RETURNING, Flame.LEAPING]
 	var last := _last_hope(world) if not standing else null
 	for hero in world.here:
 		if not hero.down:

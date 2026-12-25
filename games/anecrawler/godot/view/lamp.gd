@@ -26,7 +26,7 @@ func _init(owner_stage: Stage) -> void:
 	for i in 3:
 		var one := light if i == 0 else PointLight2D.new()
 		one.texture = Art.falloff
-		one.color = Color.WHITE
+		one.color = Color.RED if i == 0 else Color.WHITE
 		one.shadow_enabled = true
 		one.shadow_filter = Light2D.SHADOW_FILTER_PCF5
 		one.shadow_filter_smooth = 2.5
@@ -106,8 +106,10 @@ func _small_lights(world: World, flicker: float) -> void:
 	for candle in world.candles:
 		if candle.left > 0.0:
 			list.append([candle.pos, 150.0, minf(0.8, candle.left)])
-	for i in range(0, world.coals.size(), 3):
+	for i in world.coals.size():
 		var coal := world.coals[i]
+		if not coal.get("glows", i % 3 == 0):
+			continue
 		list.append([coal.pos, coal.reach * 1.5, minf(0.8, coal.left)])
 	list = list.filter(func(one: Array) -> bool: return stage.cam_near(one[0]))
 	for i in glows.size():
@@ -128,21 +130,21 @@ func _shed(flame: Flame, p: Vector2, speed: Vector2, dt: float) -> void:
 	while _drip > 1.0:
 		_drip -= 1.0
 		if moving:
-			stage.sparks.add(Sparks.EMBER, at + Vector2(randf_range(-6, 6), randf_range(-6, 6)), speed * 0.12 + Vector2(randf_range(-50, 50), randf_range(-40, 40)), randf_range(0.3, 0.75), randf_range(3.0, 7.0), Art.EMBER)
+			stage.sparks.add(Sparks.EMBER, at + Vector2(randf_range(-6, 6), randf_range(-6, 6)), speed * 0.12 + Vector2(randf_range(-50, 50), randf_range(-40, 40)), randf_range(0.3, 0.75), randf_range(3.0, 7.0), Hues.spark(Art.EMBER))
 		else:
-			stage.sparks.add(Sparks.EMBER, at + Vector2(randf_range(-5, 5), 0), Vector2(randf_range(-22, 22), randf_range(-60, -20)), randf_range(0.5, 1.2), randf_range(1.5, 3.5), Art.EMBER)
+			stage.sparks.add(Sparks.EMBER, at + Vector2(randf_range(-5, 5), 0), Vector2(randf_range(-22, 22), randf_range(-60, -20)), randf_range(0.5, 1.2), randf_range(1.5, 3.5), Hues.spark(Art.EMBER))
 
 
 # Through the air, thrown or in a daw's claws.
 func _races(flame: Flame) -> bool:
-	return flame.state in [Flame.FLYING, Flame.RETURNING] or flame.thief >= 0 and flame.z > 12.0
+	return flame.state in [Flame.FLYING, Flame.RETURNING, Flame.LEAPING] or flame.thief >= 0 and flame.z > 12.0
 
 
 func _draw() -> void:
 	for i in range(1, _trail.size()):
 		var u := float(i) / _trail.size()
-		draw_line(_trail[i - 1], _trail[i], Color(1.0, 0.3, 0.06, u * 0.5), 26.0 * u)
-		draw_line(_trail[i - 1], _trail[i], Color(1.0, 0.72, 0.3, u * 0.9), 11.0 * u)
+		draw_line(_trail[i - 1], _trail[i], Hues.glow(Color(1.0, 0.3, 0.06, u * 0.5)), 26.0 * u)
+		draw_line(_trail[i - 1], _trail[i], Hues.glow(Color(1.0, 0.72, 0.3, u * 0.9), 1.0), 11.0 * u)
 	if stage.world != null and stage.world.flame.state != Flame.LYING:
 		draw_flame(self)
 
@@ -164,18 +166,18 @@ func draw_flame(on: CanvasItem) -> void:
 	var sinks := Loose.gutter(flame)
 	size *= 1.0 - sinks * (0.45 + 0.2 * sin(stage.time * 31.0))
 	if flame.burning:
-		Art.disc(on, p + Vector2(0, -size * 0.5), 44.0 + 40.0 * part + 60.0 * _kick, Color(1.0, 0.47, 0.13, 0.42 + 0.3 * _kick))
+		Art.disc(on, p + Vector2(0, -size * 0.5), 44.0 + 40.0 * part + 60.0 * _kick, Hues.glow(Color(1.0, 0.47, 0.13, 0.42 + 0.3 * _kick)))
 	# the little iron bowl it lives in
 	var bowl := PackedVector2Array([Vector2(-10, -5), Vector2(10, -5), Vector2(6, 5), Vector2(-6, 5)])
 	on.draw_colored_polygon(Transform2D(turn, p + Vector2(0, 3)) * bowl, Art.RUST * 0.8)
 	on.draw_colored_polygon(Transform2D(turn, p + Vector2(0, 4)) * bowl, Art.INK)
 	if flame.burning:
-		if flame.state == Flame.FLYING or flame.state == Flame.RETURNING:
+		if flame.state in [Flame.FLYING, Flame.RETURNING, Flame.LEAPING]:
 			for i in 3:
 				var a := turn + i * TAU / 3.0
-				Art.disc(on, p + Vector2.from_angle(a) * 8.0, 20.0, Color(1.0, 0.62, 0.22, 0.8))
+				Art.disc(on, p + Vector2.from_angle(a) * 8.0, 20.0, Hues.glow(Color(1.0, 0.62, 0.22, 0.8)))
 			Art.disc(on, p, 17.0, Color(1.0, 0.95, 0.8))
-		Art.fire(on, p + Vector2(0, -1), size, stage.time, _lean)
+		Art.fire(on, p + Vector2(0, -1), size * (1.0 + 0.12 * Hues.on), stage.time, _lean, Hues.fire())
 		if flame.state == Flame.HELD and flame.yearn >= Bond.RIPE and Bond.party(stage.world):
 			Bonds.ripe(on, p, size, stage.time, _longs)
 	else:

@@ -6,6 +6,7 @@ extends RefCounted
 #   ?at=huddle     or guard, ring, thieves, swarm, eclipse, bargain: that group in a plain fight, you just inside its door
 #   ?at=vigil      or candles, ambush, side, pair, bell, drinker     ?place=cistern|bellows|tinder|halls   ?boss=pair|bell|drinker
 #   ?at=rift       the room that a chasm splits (players=2: with a friend)
+#   ?at=fork       the two doors behind the lit first room
 #   ?at=fallen     a friend lies hurt in the dark across a fighting room, you hold the flame;  ?at=pass  foes between you and a friend.
 #                  Both with players=2 (the friend is a bot) or, in two tabs, in the address of both the host and the guest.
 #   ?at=down       alone on the floor among husks, the flame too weak to lift you
@@ -13,6 +14,7 @@ extends RefCounted
 #   ?at=longing    the flame has been in your hands for long and wants your friend's (players=2)
 #   ?at=char       the flame lies and is about to burn down its wick (god=1);  ?at=mend  a friend is about to mend it (players=2, bot=1)
 #   ?at=end        or won: the last screen, after three husks at once
+#   ?at=feed       by a lit bowl with a choice of two    ?feeds=rime,thunder  what the flame has eaten
 #   ?host=1 opens the game to friends at once   ?join=CODE   ?server=ws://...   ?lag=150 (ms, both ways)
 #   ?relics=return,orbit   ?fuel=30   ?wick=40   ?hp=2   ?time=5 (a gust of the Bellows comes at 5.8)   ?god=1   ?bot=1 (plays by itself)
 
@@ -72,6 +74,8 @@ static func apply(world: World, p: Dictionary) -> void:
 	if p.has("relics"):
 		for relic: String in str(p.relics).split(","):
 			hero.relics.append(relic)
+	if p.has("feeds"):
+		world.flame.fed.assign(Array(str(p.feeds).split(",", false)).filter(func(one: String) -> bool: return Feeds.ALL.has(one)))
 	if p.has("at"):
 		_go(world, str(p.at))
 	if p.has("fuel"):
@@ -88,6 +92,9 @@ static func apply(world: World, p: Dictionary) -> void:
 static func _go(world: World, at: String) -> void:
 	if at in ["fallen", "pass", "longing"]:
 		_friends(world, at)
+		return
+	if at == "feed":
+		_dishes(world)
 		return
 	if at == "stamp":
 		_stamped(world)
@@ -108,7 +115,7 @@ static func _go(world: World, at: String) -> void:
 	if at.is_valid_int():
 		target = rooms[clampi(int(at), 0, rooms.size() - 1)]
 	elif at == "gift":
-		target = rooms[2]
+		target = rooms.filter(func(room: Room) -> bool: return room.gift)[0]
 	elif at in ["boss", "stairs", "won", "end", "pair", "bell", "drinker"]:
 		target = rooms[world.boss.room]
 	elif at in ["vigil", "candles", "ambush", "rift"]:
@@ -120,6 +127,8 @@ static func _go(world: World, at: String) -> void:
 		for room in rooms:
 			if room.task == at:
 				target = room
+	elif at == "fork":
+		target = rooms[world.dungeon.forks[0].from]
 	elif at == "side":
 		target = rooms.filter(func(room: Room) -> bool: return room.kind == "side")[0]
 		target = rooms[target.parent]
@@ -130,7 +139,8 @@ static func _go(world: World, at: String) -> void:
 	else:
 		world.foes = world.foes.filter(func(foe: Foe) -> bool: return foe.room != 1)
 		world.spawn(at, target.center() + Vector2(120, 30), 1)
-	if at == "side":
+	if at in ["side", "fork"]:
+		world.foes = world.foes.filter(func(foe: Foe) -> bool: return foe.room != target.id)
 		world.light_room(target)
 	var up := target.parent
 	while up >= 0:
@@ -143,9 +153,12 @@ static func _go(world: World, at: String) -> void:
 	world.flame.pos = p
 	world.gifts.clear()
 	if at == "gift":
-		world.foes = world.foes.filter(func(foe: Foe) -> bool: return foe.room != 2)
+		world.foes = world.foes.filter(func(foe: Foe) -> bool: return foe.room != target.id)
 		world.light_room(target)
 		world.heroes[0].pos = target.brazier + Vector2(0, 150)
+	elif at == "fork":
+		world.heroes[0].pos = target.brazier + Vector2(0, 70)
+		world.flame.pos = world.heroes[0].pos
 	elif at == "side":
 		for door in world.dungeon.doors:
 			if door.toll and door.a == target.id:
@@ -211,6 +224,24 @@ static func _friends(world: World, at: String) -> void:
 		world.spawn("shade" if i == 3 else "husk", world.dungeon.slide(p, Vector2.ZERO, 14.0), room.id)
 	for hero in world.heroes.slice(1):
 		arrive(world, hero, at)
+
+
+# Beside a lit bowl that offers two of the three.
+static func _dishes(world: World) -> void:
+	var room := world.dungeon.rooms[1]
+	world.light_room(world.dungeon.rooms[0])
+	world.foes = world.foes.filter(func(foe: Foe) -> bool: return foe.room != room.id)
+	room.gift = false
+	room.feeds.assign([Feeds.ALL[world.seed_id % 3], Feeds.ALL[(world.seed_id + 1) % 3]])
+	world.light_room(room)
+	for hero in world.heroes:
+		hero_to_one(world, hero, room.brazier + Vector2(0, 80 + 34 * hero.id))
+	world.flame.pos = world.heroes[0].pos
+
+
+static func hero_to_one(world: World, hero: Hero, p: Vector2) -> void:
+	hero.pos = world.dungeon.slide(p, Vector2.ZERO, Hero.RADIUS)
+	hero.told = hero.pos
 
 
 # The flame set down in the middle of a room with husks all round it.

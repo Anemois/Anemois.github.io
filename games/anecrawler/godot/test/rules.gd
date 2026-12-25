@@ -388,6 +388,7 @@ func _wake_alone() -> void:
 			if room.kind != "boss":
 				world.light_room(room)
 		world.gifts.clear()
+		world.dishes.clear()
 		world.foes.assign(world.bosses)
 		_idle(world, 200)
 		world.mirror = true

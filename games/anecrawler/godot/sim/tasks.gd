@@ -34,7 +34,7 @@ static func step(world: World) -> void:
 			if room == here and not flame.burning and flame.pos.distance_to(room.brazier) < 76.0:
 				flame.light(world, EMBERS)
 			continue
-		if room.kind == "boss":
+		if room.kind == "boss" or room.shunned:
 			continue
 		match room.task:
 			VIGIL:

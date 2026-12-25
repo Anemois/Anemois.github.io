@@ -48,6 +48,9 @@ func _mix() -> void:
 				var world := World.new(700 + i, crowd, depth, Place.ALL[i % 4])
 				var before := ""
 				for room in world.dungeon.rooms:
+					if room.twin >= 0 and room.twin < room.id:
+						# behind the other door of a fork: test/forks.gd
+						continue
 					if room.kind == "side":
 						same += int(room.pack == world.dungeon.rooms[room.parent].pack)
 					if room.kind != "fight":
@@ -108,7 +111,8 @@ func _groups() -> void:
 
 # A plain room with only a daw in it, and me with the flame beside its bowl.
 func _with_daw() -> World:
-	var world := World.new(21)
+	# a floor where the bowl of this room stands far from its middle
+	var world := World.new(6)
 	Debug.enter(world, world.dungeon.rooms[1], Packs.THIEVES)
 	world.foes.clear()
 	world.god = true

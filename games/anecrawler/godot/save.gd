@@ -7,13 +7,16 @@ const VERSION := 1
 
 
 static func read() -> Dictionary:
-	var empty := {"v": VERSION, "depth": 0, "time": 0.0, "known": [], "muted": false, "lesson": ""}
-	if not FileAccess.file_exists(PATH):
-		return empty
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	return complete(JSON.parse_string(FileAccess.get_file_as_string(PATH)) if FileAccess.file_exists(PATH) else null)
+
+
+# Whatever was saved, by whichever version, with all that is missing in it.
+static func complete(data: Variant) -> Dictionary:
+	var out := {"v": VERSION, "depth": 0, "time": 0.0, "known": [], "lesson": ""}
 	if data is Dictionary:
-		empty.merge(data, true)
-	return empty
+		out.merge(data, true)
+	out.volume = Volume.from_save(out)
+	return out
 
 
 static func write(data: Dictionary) -> void:

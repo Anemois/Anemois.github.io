@@ -71,16 +71,20 @@ static func deal(rng: RandomNumberGenerator, rooms: Array[Room], place: String, 
 	for room in rooms:
 		if room.kind not in ["fight", "side"] or room.pack != "":
 			continue
-		if room.id == 1 and depth == 1:
-			# the first fight of a run is an easy one
-			room.pack = HUDDLE
-			used[HUDDLE] = 1
+		if room.step == 1 and depth == 1 and room.kind == "fight":
+			# the first fight of a run is an easy one, behind either door
+			room.pack = HUDDLE if room.id == 1 else RING
+			used[room.pack] = 1
 			continue
 		var shut: Array[String] = [rooms[room.parent].pack]
 		# a side room lies between the room it hangs from and the next on the way
-		var next := room.parent + 1 if room.kind == "side" else room.id + 1
+		var next := room.parent + 1 if room.kind == "side" else room.step + 1
 		if rooms[next].kind == "fight":
 			shut.append(rooms[next].pack)
+		for near in rooms:
+			# neither what waits behind the other door of a fork, nor what came before by the other way
+			if near.id == room.twin or near.twin >= 0 and near.step == room.step - 1:
+				shut.append(near.pack)
 		room.pack = _pick(rng, room, place, shut, used)
 		used[room.pack] = used.get(room.pack, 0) + 1
 
@@ -128,7 +132,7 @@ static func stand(world: World, room: Room, kinds: Array[String]) -> Array[Vecto
 
 static func _free(world: World, room: Room, p: Vector2, near := false) -> bool:
 	return p != Vector2.INF and room.area().grow(-20.0).has_point(p) and world.dungeon.slide(p, Vector2.ZERO, 14.0).distance_to(p) < 6.0 and not world.dungeon.is_solid(p) \
-		and (near or p.distance_to(room.entry) > 190.0)
+		and (near or room.from_entry(p) > 190.0)
 
 
 # An open place for a crowd, far from the door.
@@ -140,7 +144,7 @@ static func _heart(world: World, room: Room) -> Vector2:
 		var open := 0.0
 		for j in 6:
 			open += float(_free(world, room, p + Vector2.from_angle(j * TAU / 6.0) * 36.0))
-		open += minf(p.distance_to(room.entry), 420.0) / 420.0
+		open += minf(room.from_entry(p), 420.0) / 420.0
 		if open > most:
 			most = open
 			best = p
@@ -151,5 +155,5 @@ static func _heart(world: World, room: Room) -> Vector2:
 static func _corner(world: World, room: Room, i: int) -> Vector2:
 	var area := room.area().grow(-40.0)
 	var corners: Array[Vector2] = [area.position, Vector2(area.end.x, area.position.y), Vector2(area.position.x, area.end.y), area.end]
-	corners.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(room.entry) > b.distance_to(room.entry))
+	corners.sort_custom(func(a: Vector2, b: Vector2) -> bool: return room.from_entry(a) > room.from_entry(b))
 	return corners[i % 4] if not world.dungeon.is_solid(corners[i % 4]) else Vector2.INF

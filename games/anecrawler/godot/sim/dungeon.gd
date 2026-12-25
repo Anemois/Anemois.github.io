@@ -32,8 +32,10 @@ var soil := PackedByteArray()
 var patches: Array[PackedInt32Array] = []
 # where candles stand: {pos, room}
 var candles: Array[Dictionary] = []
-# {rect, hall, a, b, open, dir, toll, warm}: rect is the door itself, hall the whole corridor
+# {rect, hall, a, b, open, dir, toll, warm, shut}: rect is the door itself, hall the whole corridor, shut: never opens again
 var doors: Array[Dictionary] = []
+# {from, to, ways: the two rooms, into and out: their doors, way: the one chosen, state}, see forks.gd
+var forks: Array[Dictionary] = []
 var pillars := PackedVector2Array()
 var stairs := Vector2.ZERO
 # every way down. Above the last floor there are two.
@@ -51,16 +53,24 @@ func generate(rng: RandomNumberGenerator, depth: int, place: String, boss: Strin
 	var count := 7 if depth == 1 else 8
 	# the first room with a rift comes after the first relic
 	var split := 3 if depth == 1 else rng.randi_range(2, 3)
-	var cells := _walk(rng, count, split)
+	var corners: Array[Array] = []
+	var cells := _walk(rng, count, split, depth, corners)
 	var tasks := _tasks(rng, count - 2, split)
 	for i in count:
 		var kind := "start" if i == 0 else ("boss" if i == count - 1 else "fight")
 		_add_room(rng, cells[i], kind, i - 1, tasks[i - 1] if kind == "fight" else Tasks.FIGHT)
-	_add_sides(rng, cells, depth, split)
-	rooms[2].gift = true
+	for corner in corners:
+		_add_room(rng, corner[1], "fight", corner[0] - 1, Tasks.FIGHT)
+		rooms[-1].twin = corner[0]
+		rooms[corner[0]].twin = rooms[-1].id
+	Forks.feed(rng, self, count, split)
+	_add_sides(rng, cells, depth, split, corners)
 	for room in rooms:
 		if room.parent >= 0:
+			room.step = room.parent + 1
 			_connect(rng, rooms[room.parent], room)
+	for corner in corners:
+		_fork(rng, corner[0])
 	_tear(rng, rooms[split])
 	for room in rooms:
 		_furnish(rng, room, boss)
@@ -72,6 +82,20 @@ func generate(rng: RandomNumberGenerator, depth: int, place: String, boss: Strin
 	for room in rooms:
 		_cover(rng, room, place)
 	_bake()
+
+
+# The door from the twin of room m to the room after both.
+func _fork(rng: RandomNumberGenerator, m: int) -> void:
+	var twin := rooms[m].twin
+	var entry := rooms[m + 1].entry
+	_connect(rng, rooms[twin], rooms[m + 1])
+	rooms[m + 1].entry = entry
+	forks.append({"from": m - 1, "to": m + 1, "ways": [m, twin], "way": -1, "state": Forks.OPEN,
+		"into": [_door(m - 1, m), _door(m - 1, twin)], "out": [_door(m, m + 1), _door(twin, m + 1)]})
+
+
+func _door(a: int, b: int) -> int:
+	return doors.find_custom(func(door: Dictionary) -> bool: return door.a == a and door.b == b)
 
 
 # The first room is a plain fight, and split is the one with the rift. The others are each kind of task once, in any order,
@@ -91,15 +115,21 @@ func _tasks(rng: RandomNumberGenerator, count: int, split: int) -> Array[String]
 	return out
 
 
-func _walk(rng: RandomNumberGenerator, count: int, split: int) -> Array[Vector2i]:
+# Also says at which corners the way forks, two of them if that can be had.
+func _walk(rng: RandomNumberGenerator, count: int, split: int, depth: int, corners: Array[Array]) -> Array[Vector2i]:
+	var tries := 0
 	while true:
+		tries += 1
 		var cells: Array[Vector2i] = [Vector2i(rng.randi_range(0, COLS - 1), rng.randi_range(0, ROWS - 1))]
 		while cells.size() < count:
 			var next := _free_next(rng, cells, cells[-1])
 			if next.x < 0:
 				break
 			cells.append(next)
-		if cells.size() == count and not _side_cells(cells, split).is_empty() and not _straight_down(cells, split):
+		if cells.size() < count or _straight_down(cells, split):
+			continue
+		corners.assign(Forks.pick(cells, split, depth, 2 if tries < 3000 else 1))
+		if not corners.is_empty() and not _side_cells(cells, split, corners).is_empty():
 			return cells
 	return []
 
@@ -118,25 +148,25 @@ func _free_next(rng: RandomNumberGenerator, cells: Array[Vector2i], from: Vector
 	return Vector2i(-1, -1) if options.is_empty() else options[rng.randi_range(0, options.size() - 1)]
 
 
-# Free cells beside the way, but not beside the room with the rift: [parent, cell]
-func _side_cells(cells: Array[Vector2i], split: int) -> Array[Array]:
+# Free cells beside the way, but not beside the room with the rift or one that may never be seen: [parent, cell]
+func _side_cells(cells: Array[Vector2i], split: int, corners: Array[Array]) -> Array[Array]:
 	var out: Array[Array] = []
 	for i in range(1, cells.size() - 1):
-		if i == split:
+		if i == split or corners.any(func(corner: Array) -> bool: return corner[0] == i):
 			continue
 		for step: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 			var cell := cells[i] + step
-			if cell.x >= 0 and cell.y >= 0 and cell.x < COLS and cell.y < ROWS and not cells.has(cell):
+			if cell.x >= 0 and cell.y >= 0 and cell.x < COLS and cell.y < ROWS and not cells.has(cell) and not corners.any(func(corner: Array) -> bool: return corner[1] == cell):
 				out.append([i, cell])
 	return out
 
 
 # Rooms nobody has to enter. The first one of a floor holds a relic, the second something else.
-func _add_sides(rng: RandomNumberGenerator, cells: Array[Vector2i], depth: int, split: int) -> void:
+func _add_sides(rng: RandomNumberGenerator, cells: Array[Vector2i], depth: int, split: int, corners: Array[Array]) -> void:
 	var prizes: Array[String] = ["relic", "heart" if rng.randf() < 0.55 else "oil"]
 	var used: Array[Vector2i] = []
 	var parents: Array[int] = []
-	var free := _side_cells(cells, split)
+	var free := _side_cells(cells, split, corners)
 	while not free.is_empty() and used.size() < (1 if depth == 1 else 2):
 		var pick: Array = free.pop_at(rng.randi_range(0, free.size() - 1))
 		if used.has(pick[1]) or parents.has(pick[0]):
@@ -235,9 +265,10 @@ func _connect(rng: RandomNumberGenerator, a: Room, b: Room) -> void:
 			hall = Rect2i(x, rb.end.y, 3, ra.position.y - rb.end.y)
 			strip = Rect2i(x, ra.position.y - 1, 3, 1)
 			b.entry = Vector2(x + 1.5, rb.end.y - 0.5) * TILE
+	b.entries.append(b.entry)
 	_carve(hall, FLOOR)
 	_carve(strip, DOOR)
-	doors.append({"hall": hall, "rect": strip, "a": a.id, "b": b.id, "open": false, "dir": dir, "toll": b.kind == "side", "warm": 0.0})
+	doors.append({"hall": hall, "rect": strip, "a": a.id, "b": b.id, "open": false, "dir": dir, "toll": b.kind == "side", "warm": 0.0, "shut": false})
 	# never a rock right behind a door
 	for inward: Array in [[a, -dir], [b, dir]]:
 		var room: Room = inward[0]
@@ -405,14 +436,22 @@ func _bake() -> void:
 
 
 func open_door(i: int) -> void:
+	_move_door(i, true)
+
+
+func close_door(i: int) -> void:
+	_move_door(i, false)
+
+
+func _move_door(i: int, open: bool) -> void:
 	var door := doors[i]
-	door.open = true
+	door.open = open
 	var rect: Rect2i = door.rect
 	for y in range(rect.position.y, rect.end.y):
 		for x in range(rect.position.x, rect.end.x):
-			solid[y * W + x] = 0
-			opaque[y * W + x] = 0
-			paths.set_point_solid(Vector2i(x, y), false)
+			solid[y * W + x] = 0 if open else 1
+			opaque[y * W + x] = 0 if open else 1
+			paths.set_point_solid(Vector2i(x, y), not open)
 
 
 static func tile_of(p: Vector2) -> Vector2i:

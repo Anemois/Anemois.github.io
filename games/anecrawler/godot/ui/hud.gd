@@ -44,13 +44,15 @@ func arrive() -> void:
 
 func say(text: String) -> void:
 	note = text
-	note_t = 6.0
+	note_t = 4.0
 
 
 func hear(e: Dictionary) -> void:
 	tips.hear(e, stage.world, stage.my_id)
 	if e.name == "relic" and e.id == stage.my_id:
 		announce(Relics.NAMES[e.relic])
+	elif e.name == "fed":
+		announce(e.to, Feeds.NAMES[e.feed] + (" drives out " + Feeds.NAMES[e.out] if e.out != "" else " burns in the flame"), 3.4)
 	elif e.name == "heart":
 		announce("Old Blood", "One more life")
 	elif e.name == "oil":
@@ -108,6 +110,7 @@ func _draw() -> void:
 		draw_texture_rect(Art.glow, Rect2(-size * 0.6, size * 2.2), false, Color(0.7, 0.1, 0.03, _hurt * 0.25))
 	_life(hero)
 	_fuel(world)
+	Larder.sockets(self, hero)
 	Type.write(self, "%s   %s" % [Type.roman(world.depth), Place.NAMES[world.place]], Vector2(size.x - 36, 50), 23, Art.BONE, 1.0)
 	_track(world)
 	for i in hero.relics.size():
@@ -129,6 +132,8 @@ func _draw() -> void:
 		Type.write(self, Relics.NAMES[relic], Vector2(size.x * 0.5, size.y - 108), 32, Art.GOLD)
 		Type.write(self, Relics.TEXT[relic] if not hero.relics.has(relic) else "You have it already:  one more life instead", Vector2(size.x * 0.5, size.y - 72), 22, Art.BONE)
 		Type.write(self, "E  take it, and leave the others" if world.here.size() == 1 else "E  take it.  One for each of you", Vector2(size.x * 0.5, size.y - 38), 20, Art.EMBER)
+	elif not Larder.near(stage).is_empty():
+		Larder.plate(self, Larder.near(stage))
 	elif not covered and tips.text != "" and tips.alpha > 0.0:
 		var wide := Type.bold.get_string_size(tips.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x
 		_plate(Vector2(size.x * 0.5, size.y - 69), Vector2(wide + 130.0, 58), tips.alpha)
@@ -139,7 +144,7 @@ func _draw() -> void:
 		if under != "":
 			Type.write(self, under, Vector2(size.x * 0.5, size.y * 0.27 + 38), 26, Color(Art.EMBER, a))
 	if note_t > 0.0 and not covered:
-		Type.write(self, note, Vector2(size.x * 0.5, size.y * 0.335), 26, Color(Art.EMBER, minf(1.0, note_t * 2.0)))
+		Type.write(self, note, Vector2(size.x * 0.5, size.y * (0.4 if banner_t > 0.0 else 0.335)), 26, Color(Art.EMBER, minf(1.0, note_t * 2.0)))
 	if stage.aims:
 		_cross(hero)
 
@@ -157,7 +162,17 @@ func _track(world: World) -> void:
 		if now:
 			for i in range(world.dungeon.rooms.size() - 1, -1, -1):
 				var room := world.dungeon.rooms[i]
-				if room.kind == "side" or room.kind == "boss":
+				if room.kind == "side" or room.kind == "boss" or room.twin >= 0 and room.twin < room.id:
+					continue
+				if room.twin >= 0:
+					# a fork: both rooms above each other, and the way not taken goes out
+					for one: Room in [room, world.dungeon.rooms[room.twin]]:
+						var at := Vector2(x, y + (-7.0 if one == room else 7.0))
+						if one.lit:
+							draw_circle(at, 4.0, Art.EMBER)
+						else:
+							draw_arc(at, 3.5, 0.0, TAU, 12, Color(Art.DIM, 0.25 if one.shunned else 1.0), 1.5)
+					x -= 14.0
 					continue
 				if room.lit:
 					draw_circle(Vector2(x, y), 4.0, Art.EMBER)
@@ -278,8 +293,8 @@ func _fuel(world: World) -> void:
 		draw_rect(Rect2(p + Vector2(15, -12), Vector2(214, 22)), calm, false, 2.5)
 		Type.write(self, "at rest", p + Vector2(240, 6), 20, calm, 0.0)
 	if flame.burning:
-		Art.disc(self, p + Vector2(6, -4), 28.0, Color(1.0, 0.45, 0.1, 0.5))
-		Art.fire(self, p + Vector2(6, 6), 17.0 + 10.0 * part, stage.time)
+		Art.disc(self, p + Vector2(6, -4), 28.0, Hues.glow(Color(1.0, 0.45, 0.1, 0.5)))
+		Art.fire(self, p + Vector2(6, 6), 17.0 + 10.0 * part, stage.time, 0.0, Hues.fire())
 	else:
 		draw_circle(p + Vector2(6, 0), 5.0, Art.DIM)
 
@@ -347,4 +362,4 @@ func _find_flame(world: World) -> void:
 		return
 	var p := _edge(at)
 	Art.disc(self, p, 34.0, Color(1.0, 0.45, 0.1, 0.6))
-	Art.fire(self, p + Vector2(0, 8), 22.0, stage.time)
+	Art.fire(self, p + Vector2(0, 8), 22.0, stage.time, 0.0, Hues.fire())

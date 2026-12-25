@@ -84,7 +84,7 @@ class Newcomer extends Bot:
 	func next_room(world: World) -> Room:
 		for door in world.dungeon.doors:
 			var room := world.dungeon.rooms[door.b]
-			if not room.lit and world.dungeon.rooms[door.a].lit and room.kind != "side" and world.dungeon.rooms[0].lit:
+			if not room.lit and not room.shunned and not door.shut and world.dungeon.rooms[door.a].lit and room.kind != "side" and world.dungeon.rooms[0].lit:
 				return room
 		return world.dungeon.rooms[0] if not world.dungeon.rooms[0].lit else null
 
@@ -302,7 +302,7 @@ func _init() -> void:
 				rose += int(e.name == "stand")
 			var here := world.dungeon.room_at(world.heroes[0].pos)
 			if here != null and here.kind != "side":
-				most = maxi(most, here.id)
+				most = maxi(most, here.step)
 		reached += int(most >= GOAL or world.depth > 1)
 		rooms.append(most)
 		died.append(world.time)

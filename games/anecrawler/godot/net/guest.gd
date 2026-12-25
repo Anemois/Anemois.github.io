@@ -226,11 +226,16 @@ func _enter_rooms(all: Dictionary) -> void:
 		room.wave = int(row[3])
 		# the fire comes in whole hundredths
 		room.turns = floori(room.kindle * Rift.parts(world) + 0.025)
+	for i in world.dungeon.forks.size():
+		Forks.put(world, i, int(all.k[i][0]), int(all.k[i][1]))
 	for i in world.dungeon.doors.size():
 		if int(all.d) & (1 << i) and not world.dungeon.doors[i].open:
 			world.dungeon.open_door(i)
 	world.gifts.assign(all.g.map(func(row: Array) -> Dictionary:
 		return {"id": int(row[0]), "pos": Vector2(row[1], row[2]), "relic": Wire.RELICS[int(row[3])], "room": int(row[4])}))
+	world.dishes.assign(all.m.map(func(row: Array) -> Dictionary:
+		return {"id": int(row[0]), "pos": Vector2(row[1], row[2]), "feed": Feeds.ALL[int(row[3])], "room": int(row[4])}))
+	world.rope = {} if all.o.is_empty() else {"a": int(all.o[0]), "b": int(all.o[1]), "left": all.o[2] * 0.001}
 	for one: Array in all.y:
 		world.dungeon.rooms[int(one[0])].took.assign(one[1].map(func(id: float) -> int: return int(id)))
 
@@ -325,6 +330,7 @@ func _place_flame(a: Dictionary, b: Dictionary, part: float) -> void:
 	flame.fuel = lerpf(row[5], b.l[5], part) * 0.1
 	flame.wick = row[18] * 0.1
 	flame.burning = row[6] > 0
+	flame.fed.assign(row[19].map(func(i: float) -> String: return Feeds.ALL[int(i)]))
 	var state := int(row[0])
 	var holder := int(row[1])
 	var moves := state in [Flame.FLYING, Flame.RETURNING, Flame.ROLLING]
@@ -338,7 +344,7 @@ func _place_flame(a: Dictionary, b: Dictionary, part: float) -> void:
 	flame.loose = row[16] * 0.001
 	flame.yearn = row[17] * 0.001
 	flame.keeper = holder
-	var mine := holder == world.mine and state != Flame.LYING and state != Flame.FLYING and state != Flame.ROLLING
+	var mine := holder == world.mine and state != Flame.LYING and state != Flame.FLYING and state != Flame.ROLLING and state != Flame.LEAPING
 	flame.led = mine
 	if mine and flame.state == state and flame.holder == holder:
 		return
@@ -420,6 +426,7 @@ func _play(e: Dictionary) -> void:
 				Bond.burst(world, world.heroes[world.mine])
 			elif e.id == world.mine and world.heroes[world.mine].relics.has(Relics.CATCH) and world.flame.burning:
 				world.burst(world.heroes[world.mine].pos, Flame.PALM_REACH, Flame.PALM_WOUND, Flame.PALM_SHOVE, world.mine)
+	Feeds.echo(world, e)
 	e["told"] = true
 	world.events.append(e)
 
@@ -446,7 +453,7 @@ func _take_reports() -> void:
 				_shoves[foe.id].append({"push": Vector2.from_angle(report[3]) * report[4] * foe.weight, "age": 0.0, "back": -1.0,
 					"heavy": report[5], "damage": report[2]})
 			_out.append(["hit", report[1], report[2], snappedf(report[3], 0.01), report[4], report[5], report[6]])
-		elif report[0] == "gift":
+		elif report[0] in ["gift", "eat"]:
 			_out.append(report)
 		else:
 			_flame_at = _reported

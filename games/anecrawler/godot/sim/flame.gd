@@ -9,6 +9,8 @@ const ORBIT := 3
 const RETURNING := 4
 # struck, and rolling over the floor
 const ROLLING := 5
+# from foe to foe, see Feeds.leap
+const LEAPING := 6
 
 # what water takes at once, and each second
 const HISS := 25.0
@@ -55,6 +57,11 @@ var thief := -1
 var loose := 0.0
 # still sliding from a kick
 var skid := Vector2.ZERO
+# what it has eaten, the older first (feeds.gd), how many leaps it has left and to whom, and where pitch last dripped
+var fed: Array[String] = []
+var hops := 0
+var prey := -1
+var dripped := Vector2.INF
 # whose hands it was in last, and how long it has been in them while there was fighting (bond.gd)
 var keeper := 0
 var yearn := 0.0
@@ -124,6 +131,8 @@ func step(world: World, dt: float) -> void:
 				_lie(world, dt)
 		ROLLING:
 			_roll(world, dt)
+		LEAPING:
+			Feeds.leap(world)
 		ORBIT:
 			spin += dt * 4.2
 			pos = world.dungeon.slide(hero.pos, Vector2.from_angle(spin) * 62.0, 4.0)
@@ -389,6 +398,7 @@ func _home_in(world: World) -> void:
 	pos = next
 	z = sin(part * PI) * (16.0 + from.distance_to(to) * 0.1) + 24.0 * (1.0 - part)
 	_scorch(world, 34.0, Bond.CROSS_WOUND if ripe else Bond.CROSS_WEAK, 200.0, false, true)
+	Feeds.crosses(world)
 	if part >= 1.0 or pos.distance_to(to) < 24.0:
 		_caught(world, friend)
 
@@ -411,10 +421,25 @@ func land(world: World) -> void:
 		poise = -1
 		# a flame that has just lain about has little left to burst with
 		var tired := loose > Loose.TIRED
-		world.burst(pos, BURST_REACH, 2 if tired else BURST_WOUND, 200.0 if tired else 380.0, holder, not tired, true)
+		if not Feeds.lands(world, tired):
+			world.burst(pos, BURST_REACH, 2 if tired else BURST_WOUND, 200.0 if tired else 380.0, holder, not tired, true)
 		world.emit("land", pos, {"id": holder})
 	else:
 		world.emit("thud", pos, {"id": holder})
+
+
+# After the last leap.
+func rest(world: World) -> void:
+	state = LYING
+	t = 0.0
+	z = 0.0
+	poise = -1
+	# it lies far off: time to run there before anybody else turns to it
+	loose = -Feeds.HEAD_START
+	pos = world.dungeon.slide(world.dungeon.ashore(pos) if world.dungeon.over_rift(pos) else pos, Vector2.ZERO, 6.0)
+	if burning and world.dungeon.soil_at(pos) == Dungeon.WATER:
+		_drown(world)
+	world.emit("thud", pos, {"id": -1})
 
 
 # The dark below has no use for it: it dips, spits, and leaps out onto the nearer bank.
@@ -437,7 +462,9 @@ func _caught(world: World, hero: Hero) -> void:
 		t = 0.0
 		led = false
 	else:
+		var by := holder
 		Bond.caught(world, hero, ripe)
+		Feeds.caught(world, hero, by, from)
 	lock = -1
 
 

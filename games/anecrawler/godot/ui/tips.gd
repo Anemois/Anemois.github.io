@@ -64,6 +64,7 @@ var _glad_t := 0.0
 var _mend_t := 0.0
 var _weak_t := 0
 var _friend_t := 0
+var _feeds := FeedTips.new()
 var _turns := 0
 
 
@@ -73,6 +74,7 @@ func learn(what: String) -> void:
 
 
 func hear(e: Dictionary, world: World, my_id: int) -> void:
+	_feeds.hear(e, self, my_id)
 	match e.name:
 		"take":
 			if e.get("caught", false):
@@ -126,6 +128,8 @@ func hear(e: Dictionary, world: World, my_id: int) -> void:
 				learn(what)
 		"woken":
 			_woken_t = 3.5
+		"shut":
+			learn("fork")
 		"vigil":
 			learn("bowl")
 		"turned":
@@ -253,6 +257,9 @@ func _choose(world: World, hero: Hero) -> String:
 		return MANY if _blow == MANY else BLOWS[_blow]
 	if _lesson_t > 0.0:
 		return _said
+	var fed := _feeds.choose(world, hero, self)
+	if fed != "":
+		return fed
 	# nobody can heed more than the first button at first
 	if known.has("strike"):
 		_foe = _pressing(world, hero, FOES.keys().filter(func(kind: String) -> bool: return not known.has(kind)))
@@ -304,6 +311,12 @@ func _choose(world: World, hero: Hero) -> String:
 		return "E at the bowl  lay the flame in it, and guard it" if flame.in_hand(hero) else "The flame has to lie in this bowl.  Guard it."
 	if room != null and not room.lit and room.task == Tasks.CANDLES and not known.has("candles"):
 		return "Bring the flame past every candle.  All must burn at once."
+	if room != null and not fighting:
+		for fork in world.dungeon.forks:
+			if fork.state == Forks.WAITS and Forks.other_way(fork) == room.id:
+				return "The flame went the other way.  Come out."
+			if fork.state == Forks.OPEN and fork.from == room.id and room.lit and not known.has("fork"):
+				return "Two doors, one choice:  what will it eat?"
 	for door in world.dungeon.doors:
 		if door.toll and not door.open and not known.has("toll") and world.dungeon.rooms[door.a].lit and flame.in_hand(hero) and hero.pos.distance_to(Dungeon.gate(door)) < 170.0:
 			return "A sealed door.  It drinks a fifth of the flame."

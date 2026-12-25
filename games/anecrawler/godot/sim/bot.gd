@@ -12,6 +12,11 @@ var keeps := false
 # "" chooses by the room; hold, throw or set does the same in every fight. gives_in: see bot_way.gd
 var style := ""
 var gives_in := true
+# what it would rather feed the flame, and whether it takes the second door of every fork
+var likes := ""
+var turns := false
+# what it feeds the flame (bot_feeds.gd)
+var diet := ""
 # does a room with a rift as if nobody were there to help
 var lonely := false
 var way := BotWay.HOLD
@@ -59,6 +64,9 @@ func think(world: World) -> Pad:
 		_flee_fire(world, pad)
 		_get_unstuck(pad)
 		return pad
+	var dish := BotFeeds.dish(world, self)
+	if not dish.is_empty() and beat and hero.pos.distance_to(dish.pos) < Feeds.BITE - 14.0:
+		pad.buttons |= Pad.USE
 	if world.gift_near(hero) >= 0 and beat:
 		pad.buttons |= Pad.USE
 	if mine and room != null and room.task == Tasks.VIGIL and flame.burning and hero.pos.distance_to(room.brazier) < 66.0 and beat:
@@ -175,7 +183,12 @@ func next_room(world: World) -> Room:
 	var best: Room = null
 	for door in world.dungeon.doors:
 		var room := rooms[door.b]
-		if room.lit or not rooms[door.a].lit:
+		if room.lit or not rooms[door.a].lit or room.shunned or door.shut:
+			continue
+		if best != null and best.twin == room.id and best.kind == "fight":
+			# a fork: what it likes, or the first door
+			if turns or room.feeds.has(likes) and not best.feeds.has(likes):
+				best = room
 			continue
 		if room.kind == "side" and not door.open and world.flame.fuel < maxf(38.0, minf(66.0, world.flame.wick - 6.0)):
 			continue
@@ -188,6 +201,9 @@ func _goal(world: World, room: Room) -> Vector2:
 	var gift: Variant = world.gift_for(hero)
 	if gift != null and hero.pos.distance_to(gift.pos) < 700.0:
 		return gift.pos
+	var dish := BotFeeds.dish(world, self)
+	if not dish.is_empty():
+		return dish.pos
 	if not world.flame.burning:
 		var best := world.dungeon.rooms[0]
 		for one in world.dungeon.rooms:
@@ -252,6 +268,7 @@ func _target(world: World) -> Foe:
 	if not world.flame.burning:
 		return null
 	var best: Foe = null
+	var mine := world.flame.in_hand(hero)
 	for foe in world.foes:
 		if foe.hp <= 0 or not foe.awake or hero.pos.distance_to(foe.pos) > 420.0:
 			continue
@@ -260,9 +277,14 @@ func _target(world: World) -> Foe:
 			continue
 		if foe.kind == "shade" and not foe.lit or foe.kind in ["dusk", "glare", "bell"] and not foe.open():
 			continue
-		if world.dungeon.clear_line(hero.pos, foe.pos) and (best == null or hero.pos.distance_to(foe.pos) < hero.pos.distance_to(best.pos)):
+		# with both hands free the frozen come first
+		if world.dungeon.clear_line(hero.pos, foe.pos) and (best == null or _far(foe, mine) < _far(best, mine)):
 			best = foe
 	return best
+
+
+func _far(foe: Foe, mine: bool) -> float:
+	return hero.pos.distance_to(foe.pos) - (220.0 if foe.state == "frozen" and not mine else 0.0)
 
 
 func _way(world: World, goal: Vector2) -> Vector2:

@@ -229,6 +229,9 @@ func _use(world: World, holding: bool) -> void:
 		want_use = 0.0
 		_tell(world, "take")
 		world.flame.take(world, self)
+	elif holding and world.flame.burning and not Feeds.dish_near(world, pos).is_empty():
+		want_use = 0.0
+		Feeds.eat(world, Feeds.dish_near(world, pos), id)
 	elif holding and _bowl_near(world):
 		want_use = 0.0
 		_tell(world, "drop")
@@ -276,7 +279,7 @@ func _swing(world: World, holding: bool, dt: float) -> void:
 	if not swing_done and swing_t >= now[0]:
 		swing_done = true
 		push += Vector2.from_angle(swing_dir) * (90.0 if swing == 1 else 230.0)
-		_strike(world, now)
+		_strike(world, now, holding)
 		if swing == 1 and holding and relics.has(Relics.SPIT) and world.flame.burning:
 			spit(world, swing_dir)
 	if swing_t >= now[1]:
@@ -289,7 +292,7 @@ func spit(world: World, angle: float) -> void:
 	world.emit("spit", pos, {"id": id, "angle": angle})
 
 
-func _strike(world: World, now: Array) -> void:
+func _strike(world: World, now: Array, holding := false) -> void:
 	var damage: int = now[4]
 	var reach: float = now[2]
 	var shove: float = now[5]
@@ -305,6 +308,7 @@ func _strike(world: World, now: Array) -> void:
 	# both hands are strong while the flame burns well. A guttering one leaves the blade cold.
 	var cold := Loose.chill(world, self) if swing > 1 else 0.0
 	var hits := 0
+	var struck: Array[Foe] = []
 	for foe in world.foes:
 		var way := foe.pos - pos
 		if way.length() > reach + foe.radius:
@@ -324,6 +328,9 @@ func _strike(world: World, now: Array) -> void:
 			strong = strong and cold < 0.35
 		if foe.hurt(world, wound, way.normalized(), shove if strong or not heavy else 160.0, id, strong):
 			hits += 1
+			struck.append(foe)
+	if holding and swing == 1:
+		Feeds.quick(world, self, struck)
 	var flame := world.flame
 	# only when it is really aimed at, and never out of a bowl it has to lie in
 	if relics.has(Relics.GOLF) and flame.state == Flame.LYING and flame.thief < 0 and flame.burning and pos.distance_to(flame.pos) < 78.0 \

@@ -10,8 +10,20 @@ func _initialize() -> void:
 		await _show()
 		quit(0)
 		return
+	if OS.get_cmdline_user_args().has("loud"):
+		LoudTest.new(check).all(true)
+		quit(1 if failed else 0)
+		return
+	if OS.get_cmdline_user_args().has("forks"):
+		ForksTest.new(check).all(true)
+		quit(1 if failed else 0)
+		return
 	if OS.get_cmdline_user_args().has("friends"):
 		FriendsTest.new(check).all()
+		quit(1 if failed else 0)
+		return
+	if OS.get_cmdline_user_args().has("feeds"):
+		FeedsTest.new(check).all()
 		quit(1 if failed else 0)
 		return
 	if OS.get_cmdline_user_args().has("rules"):
@@ -21,6 +33,7 @@ func _initialize() -> void:
 		WickTest.new(check).all()
 		RiftsTest.new(check).all()
 		FirstsTest.new(check).all()
+		FeedsTest.new(check).all()
 		quit(1 if failed else 0)
 		return
 	_floors()
@@ -35,6 +48,9 @@ func _initialize() -> void:
 	WickTest.new(check).all()
 	RiftsTest.new(check).all()
 	FirstsTest.new(check).all()
+	LoudTest.new(check).all()
+	ForksTest.new(check).all()
+	FeedsTest.new(check).all()
 	for players in [1, 2]:
 		for i in 4:
 			_run(players, 100 + i)
@@ -263,7 +279,7 @@ func _tips() -> void:
 		check(tips.text.contains("friend") != bearer, "the first tip of hero %d is: %s" % [hero.id, tips.text])
 	world.light_room(world.dungeon.rooms[0])
 	var late := Tips.new()
-	late.known = ["friend"]
+	late.known = ["friend", "fork"]
 	late.advance(world, world.heroes[1], World.DT)
 	check(late.text == "", "a friend who comes later is told: " + late.text)
 	# in a vigil's bowl the flame has to stay where it is
@@ -302,7 +318,7 @@ func _show() -> void:
 	root.add_child(stage)
 	root.add_child(hud)
 	for at: String in ["husk", "shade", "warden", "snuffer", "boss", "gift", "stairs", "4", "vigil", "candles", "ambush", "rift", "side", "pair", "bell", "fallen", "pass",
-			"daw", "huddle", "guard", "ring", "thieves", "swarm", "eclipse", "bargain", "stamp", "longing", "char", "mend", "down"]:
+			"daw", "huddle", "guard", "ring", "thieves", "swarm", "eclipse", "bargain", "stamp", "longing", "char", "mend", "down", "fork", "feed"]:
 		for level in [1, 3]:
 			var place := Place.ALL[(at.length() + level) % 4]
 			var world := World.new(40 + level, level, level, place, at if at in ["pair", "bell"] else "")

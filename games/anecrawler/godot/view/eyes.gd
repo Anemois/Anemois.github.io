@@ -36,6 +36,7 @@ func _draw() -> void:
 	var world := stage.world
 	if world == null:
 		return
+	Signs.draw(self)
 	for foe in world.foes:
 		if not stage.cam_near(foe.pos) or not open(world, foe, stage.me()):
 			continue

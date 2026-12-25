@@ -34,7 +34,7 @@ func _draw() -> void:
 		draw_set_transform(one.pos, one.turn, Vector2.ONE * one.r / 32.0)
 		draw_texture(Art.splat, Vector2(-32, -32), one.color)
 		if one.heat > 0.0:
-			draw_texture(Art.splat, Vector2(-32, -32), Color(1.0, 0.42, 0.1, one.heat * 0.8))
+			draw_texture(Art.splat, Vector2(-32, -32), Hues.glow(Color(1.0, 0.42, 0.1, one.heat * 0.8)))
 	draw_set_transform(Vector2.ZERO)
 	_stairs(world)
 	_gates(world)
@@ -87,6 +87,8 @@ func _landing(world: World) -> void:
 	for i in 6:
 		var a := stage.time * 0.5 + i * TAU / 6.0
 		draw_arc(p, 26.0, a, a + 0.55, 6, Color(Art.COLD if solid else Art.EMBER, 0.55), 2.5)
+	if not solid:
+		Feasts.promise(self, stage, p)
 
 
 # Each way down with the sign of where it leads, big enough to be read from the other end of the room.
@@ -179,6 +181,9 @@ func _tasks(world: World) -> void:
 
 func _coals(world: World) -> void:
 	for coal in world.coals:
+		if coal.has("pitch"):
+			Feasts.pitch(self, coal, stage.time)
+			continue
 		var part: float = coal.left / coal.full
 		Art.disc(self, coal.pos, coal.reach * (0.6 + 0.2 * part), Color(1.0, 0.42, 0.1, 0.5 * minf(1.0, part * 2.0)))
 		if coal.burn:

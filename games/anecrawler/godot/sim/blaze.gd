@@ -52,16 +52,24 @@ static func step(world: World) -> void:
 		foe.scald = maxf(0.0, foe.scald - World.DT)
 		if foe.scald > 0.0 or foe.hp <= 0 or not foe.awake:
 			continue
+		var bite := WOUND
 		var burns: bool = world.hot.get(Dungeon.index(foe.pos), 0.0) > GRACE and foe.kind != "bell"
 		var by := world.flame.holder
 		for coal in world.coals:
-			if coal.burn and coal.pos.distance_to(foe.pos) < 24.0 + foe.radius:
+			if coal.burn and coal.left <= coal.get("wait", INF) and coal.pos.distance_to(foe.pos) < wide(coal) + foe.radius:
+				if not burns:
+					bite = coal.get("bite", WOUND)
 				burns = true
 				by = coal.by
 		if burns and (foe.kind != "warden" and foe.kind != "glare" or not world.is_lit(foe.pos)):
 			foe.scald = EVERY
-			foe.hurt(world, WOUND, Vector2.from_angle(foe.face + PI), 30.0, by)
+			foe.hurt(world, bite, Vector2.from_angle(foe.face + PI), 30.0, by)
 	world.by_fire = false
+
+
+# How far a coal burns. A deep pool of pitch creeps outward.
+static func wide(coal: Dictionary) -> float:
+	return coal.get("wide", 24.0) * (1.0 + 0.8 * (1.0 - coal.left / coal.full) if coal.get("creeps", false) else 1.0)
 
 
 static func _coals(world: World) -> void:

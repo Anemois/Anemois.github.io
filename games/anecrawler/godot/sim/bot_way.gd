@@ -28,6 +28,9 @@ static func now(world: World, hero: Hero, style := "", gives_in := true) -> Stri
 		return SET if n.shade > 0 else AWAY
 	if n.daw > 0:
 		return HOLD
+	# what a fed flame does where it comes down is worth more than its light
+	if others > 1 and not world.flame.fed.is_empty():
+		return THROW
 	if n.shade > 0:
 		return SET
 	return THROW if n.husk > 1 else HOLD

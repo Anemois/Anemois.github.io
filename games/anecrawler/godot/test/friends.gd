@@ -128,6 +128,7 @@ func all() -> void:
 	_leaves_lying()
 	_rift()
 	_gifts()
+	_fork()
 	_next_floor()
 	_slow_stairs()
 	_guest_leaves()
@@ -785,11 +786,12 @@ func _relics() -> void:
 func _gifts() -> void:
 	table(7, 2)
 	var world := seats[0].world
-	world.light_room(world.dungeon.rooms[2])
+	var gives: int = world.dungeon.rooms.filter(func(room: Room) -> bool: return room.gift)[0].id
+	world.light_room(world.dungeon.rooms[gives])
 	check(world.gifts.size() == 5, "%d relics for three" % world.gifts.size())
 	run(0.5)
 	for seat in seats:
-		var room := seat.world.dungeon.rooms[2]
+		var room := seat.world.dungeon.rooms[gives]
 		check(room.lit and seat.world.gifts.size() == 5 - seat.world.mine, "the guest does not see the offer")
 		for again in 2:
 			var gift: Variant = seat.world.gift_for(seat.me())
@@ -801,6 +803,30 @@ func _gifts() -> void:
 			run(0.6)
 		check(seat.me().relics.size() == 1 and world.heroes[seat.world.mine].relics == seat.me().relics, "hero %d has %s" % [seat.world.mine, seat.me().relics])
 	check(world.gifts.is_empty() and seats[2].world.gifts.is_empty(), "the offer stays")
+
+
+# The guest stands in one room of a fork, the host takes the flame into the other.
+func _fork() -> void:
+	table(7, 1)
+	var world := seats[0].world
+	var there := seats[1].world
+	world.god = true
+	world.foes.clear()
+	world.light_room(world.dungeon.rooms[0])
+	run(0.5)
+	var fork := world.dungeon.forks[0]
+	var way := world.dungeon.rooms[fork.ways[0]]
+	var other := world.dungeon.rooms[fork.ways[1]]
+	seats[1].me().pos = other.center() + Vector2(0, 80)
+	seats[0].me().pos = world.dungeon.rooms[0].center() + Vector2(0, 60)
+	run(0.5)
+	seats[0].me().pos = way.brazier + Vector2(0, 50)
+	run(0.6)
+	check(there.dungeon.forks[0].state == Forks.WAITS and there.dungeon.rooms[other.id].shunned and there.dungeon.doors[fork.into[1]].open, "the door does not wait for a guest")
+	seats[1].me().pos = there.dungeon.rooms[0].center() + Vector2(0, 60)
+	run(0.6)
+	check(there.dungeon.forks[0].state == Forks.SHUT and not there.dungeon.doors[fork.into[1]].open and there.dungeon.is_solid(Dungeon.gate(there.dungeon.doors[fork.into[1]])), "the guest's door does not fall")
+	check(there.dungeon.doors[fork.into[0]].open, "the guest's way is shut")
 
 
 func _next_floor() -> void:

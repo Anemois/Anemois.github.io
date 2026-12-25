@@ -48,6 +48,8 @@ func advance(dt: float) -> void:
 			_list.append({"y": candle.pos.y, "p": candle.pos, "candle": i})
 	for gift in world.gifts:
 		_list.append({"y": gift.pos.y, "p": gift.pos, "gift": gift})
+	for dish in world.dishes:
+		_list.append({"y": dish.pos.y, "p": dish.pos, "dish": dish})
 	if world.flame.state == Flame.LYING:
 		_list.append({"y": world.flame.pos.y - (2.0 if world.flame.z < 5.0 else -3.0), "p": world.flame.pos, "flame": true})
 	_list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.y < b.y)
@@ -58,7 +60,7 @@ func advance(dt: float) -> void:
 func _heat(world: World, hero: Hero) -> float:
 	if not Loose.open(world):
 		return 0.0
-	return -Loose.chill(world, hero) if world.flame.loose > Loose.ALONE else 1.0 - 0.5 * world.flame.loose / Loose.ALONE
+	return -Loose.chill(world, hero) if world.flame.loose > Loose.ALONE else minf(1.0, 1.0 - 0.5 * world.flame.loose / Loose.ALONE)
 
 
 func _known(p: Vector2) -> bool:
@@ -81,7 +83,8 @@ func _draw() -> void:
 		if one.has("foe"):
 			var foe: Foe = one.foe
 			if stage.cam_near(p):
-				Figures.foe(self, p, foe, look(foe.id), time)
+				Figures.foe(self, p, foe, look(foe.id), time if foe.state != "frozen" else float(foe.id))
+				Feasts.ice(self, p, foe, stage.time)
 				if foe.state == "drink" and foe.kind == "drinker":
 					_stream(stage.flame_place(), p + Vector2(0, -90))
 		elif one.has("hero"):
@@ -100,6 +103,8 @@ func _draw() -> void:
 			Bosses.candle(self, p, candle.left, Tasks.BELL_CANDLE_LIFE if boss else Tasks.CANDLE_LIFE, look(300000 + one.candle), time)
 		elif one.has("gift"):
 			_gift(p, one.gift)
+		elif one.has("dish"):
+			Feasts.dish(self, p, one.dish.feed, Larder.near(stage).get("id", -1) == one.dish.id, stage.time)
 		else:
 			stage.lamp.draw_flame(self)
 	stage.ground.signs(self)

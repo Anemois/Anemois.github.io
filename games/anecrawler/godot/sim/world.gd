@@ -55,6 +55,9 @@ var out_t := 0.0
 var oiled := false
 # relics on offer: {id, pos, relic, room}. Each hero takes one from each room.
 var gifts: Array[Dictionary] = []
+# what lies beside lit bowls for the flame to eat: {id, pos, feed, room}, and the lightning between two friends: {a, b, left} or {}
+var dishes: Array[Dictionary] = []
+var rope := {}
 # {name, x, y, ...}: what the view turns into sparks, shaking and sound. The view empties it.
 var events: Array[Dictionary] = []
 # steps the world still stands still for the weight of a hit
@@ -142,6 +145,8 @@ func grow() -> void:
 	bolts.clear()
 	rings.clear()
 	gifts.clear()
+	dishes.clear()
+	rope = {}
 	blazes.clear()
 	hot.clear()
 	coals.clear()
@@ -201,7 +206,7 @@ func _fill(room: Room) -> void:
 		boss = bosses[0]
 		_toughen_boss()
 		return
-	var step := 2.0 if room.kind == "side" else float(room.id)
+	var step := 2.0 if room.kind == "side" else float(room.step)
 	room.budget = [2.4, 4.3, 6.3][mini(depth, LAST_DEPTH) - 1] + 0.3 * step
 	var share := 1.0
 	match room.task:
@@ -213,7 +218,7 @@ func _fill(room: Room) -> void:
 		share = 1.25
 	if share > 0.0:
 		# the first fight of a run is an easy one, for a party too
-		people(room, share, 0.4 if room.id == 1 and depth == 1 else share)
+		people(room, share, 0.4 if room.step == 1 and depth == 1 and room.kind == "fight" else share)
 
 
 # Puts the group of a room in its place. share: this much of what the room is worth, and of what a party adds to it.
@@ -252,7 +257,7 @@ func spot(room: Room) -> Vector2:
 		var tile := Vector2i(rng.randi_range(room.rect.position.x + 1, room.rect.end.x - 2),
 			rng.randi_range(room.rect.position.y + 1, room.rect.end.y - 2))
 		var p := (Vector2(tile) + Vector2(0.5, 0.5)) * Dungeon.TILE
-		var free := not dungeon.is_solid(p) and p.distance_to(room.entry) > 250.0 and p.distance_to(room.brazier) > 60.0
+		var free := not dungeon.is_solid(p) and room.from_entry(p) > 250.0 and p.distance_to(room.brazier) > 60.0
 		for pillar in dungeon.pillars:
 			free = free and p.distance_to(pillar) > 50.0
 		for foe in foes:
@@ -338,6 +343,7 @@ func step(pads: Array[Pad]) -> void:
 			else:
 				foe.step(self, DT)
 	Blaze.step(self)
+	Feeds.step(self)
 	_step_bolts()
 	_step_rings()
 	Tasks.tolls(self)
@@ -471,12 +477,15 @@ func _step_rooms() -> void:
 		if room != null and not room.seen:
 			room.seen = true
 			emit("enter", room.center(), {"room": room.id, "kind": room.kind})
+	if not mirror:
+		Forks.step(self)
 	Tasks.step(self)
 	if stairs_open:
 		_step_stairs()
 
 
 func light_room(room: Room) -> void:
+	Forks.choose(self, room)
 	room.lit = true
 	room.kindle = 1.0
 	flame.nest = false
@@ -488,7 +497,7 @@ func light_room(room: Room) -> void:
 	emit("lit", room.brazier, {"room": room.id})
 	for i in dungeon.doors.size():
 		var door := dungeon.doors[i]
-		if not door.open and not door.toll and (door.a == room.id or door.b == room.id):
+		if not door.open and not door.toll and not door.shut and (door.a == room.id or door.b == room.id):
 			open(i)
 	for foe in foes:
 		# a warden caught by a lit room never wakes again
@@ -506,6 +515,7 @@ func light_room(room: Room) -> void:
 			emit("oil", room.brazier)
 	if room.gift:
 		_offer(room)
+	Feeds.serve(self, room)
 
 
 func open(i: int) -> void:

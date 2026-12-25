@@ -9,6 +9,12 @@ uniform vec2 size = vec2(110.0, 48.0);
 // r: water, g: brush, b: fire, a: ash
 uniform sampler2D cover : filter_linear;
 uniform vec3 rock = vec3(0.80, 0.74, 0.66);
+// what the flame ate, see hues.gd: the colours at the edge and in the middle of its light, whether it ate anything, and how far
+// all light takes that colour for a moment
+uniform vec3 feed_out = vec3(1.0, 0.56, 0.25);
+uniform vec3 feed_in = vec3(1.0, 0.56, 0.25);
+uniform float feed_on = 0.0;
+uniform float feed_all = 0.0;
 uniform vec3 gloom = vec3(0.20, 0.27, 0.36);
 
 varying vec2 at;
@@ -195,6 +201,11 @@ void light() {
 	float cut = mix(0.34, 1.0, smoothstep(line - 0.22, line + 0.22, power * 1.75));
 	vec3 tint = mix(vec3(0.72, 0.2, 0.08), vec3(1.0, 0.56, 0.25), smoothstep(0.02, 0.42, f));
 	tint = mix(tint, vec3(1.0, 0.87, 0.62), smoothstep(0.5, 1.0, f));
+	// the light of the living flame comes in red only, so that it can be told from the bowls
+	float mine = 1.0 - clamp(LIGHT_COLOR.g / max(LIGHT_COLOR.r, 0.0001), 0.0, 1.0);
+	vec3 fed = mix(feed_out * 0.55, mix(feed_out, feed_in, smoothstep(0.2, 0.6, f)), smoothstep(0.02, 0.42, f)) * 1.3;
+	fed = mix(fed, mix(feed_in, vec3(1.0), 0.55), smoothstep(0.5, 1.0, f));
+	tint = mix(tint, fed, max(mine * feed_on, feed_all));
 	// water throws the light back in its strokes, further than stone does
 	float mirror = wet * glint * smoothstep(0.03, 0.4, f) * 0.62;
 	cut = mix(cut, 1.0, wet);
