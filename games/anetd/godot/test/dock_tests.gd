@@ -140,10 +140,10 @@ func _measured(kind: String, path: int, level: int) -> float:
 			battle.hurt(row[1], 5.0, false)
 			return (1e6 - row[1].hp) / (1e6 - row[0].hp)
 		"mortar01":
-			Arms._burst(battle, row[0].pos, tower.stats, 0, 0)
+			Arms._burst(battle, row[0].pos, tower.stats, 0, 0, Carry.NOTHING)
 			var hard := 1e6 - row[0].hp
 			row[0].hp = 1e6
-			Arms._burst(battle, row[0].pos, Tuning.stats(kind, -1, 0), 0, 0)
+			Arms._burst(battle, row[0].pos, Tuning.stats(kind, -1, 0), 0, 0, Carry.NOTHING)
 			return hard / (1e6 - row[0].hp)
 		"mortar02", "mortar03":
 			Arms._lob(battle, tower, [row[13]] as Array[Balloon])

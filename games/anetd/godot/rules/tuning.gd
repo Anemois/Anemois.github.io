@@ -56,7 +56,7 @@ const DEARER := 0.25
 
 ## From this wave on every layer gets tougher by this factor per wave.
 const HARDER_FROM := 4
-const HARDER_BY := 1.145
+const HARDER_BY := 1.17
 ## Balloons drift a little faster every wave from the third on, up to a limit.
 const FASTER := 0.032
 const FASTEST := 1.5
@@ -153,7 +153,7 @@ const TOWERS := {
 		"base": {
 			"range": 108.0, "drift": 0.0, "cooldown": 1.35, "damage": 1.0, "jumps": 3, "jump": 72.0,
 			"cold_bonus": 1.0, "fence": 0.0, "fence_damage": 0.0, "fork": 0,
-			"aura": 0.0, "haste": 0.0, "spark": 0, "gathers": false, "beam": 0.0,
+			"aura": 0.0, "haste": 0.0, "gathers": false, "beam": 0.0,
 		},
 		"paths": [
 			{"name": "Chain", "levels": [
@@ -163,18 +163,18 @@ const TOWERS := {
 					"set": {"jumps": 7, "cold_bonus": 2.0, "jump": 84.0}},
 				{"cost": 220, "count": "fence_damage", "unit": "as hard", "words": "on all that pass between lanterns.",
 					"text": "An arc to every other lantern nearby strikes whatever crosses it.",
-					"place": "With another lantern across the route.",
+					"place": "Across from a lantern, amid Needlers and Mortars.",
 					"set": {"fence": 240.0, "fence_damage": 6.0}},
 				{"cost": 500, "count": "fork", "unit": "more hit", "words": "each time an arc strikes.",
 					"text": "Every strike of an arc leaps on into the crowd.",
-					"place": "Arcs through slow air, where they crowd.",
+					"place": "Arcs through slow air, amid Needlers and Mortars.",
 					"set": {"fork": 4, "fence_damage": 8.0, "damage": 2.0}},
 			]},
 			{"name": "Beacon", "levels": [
 				{"cost": 90, "count": "haste", "unit": "faster", "words": "fire for all towers in its light.",
-					"text": "It rarely strikes itself. Towers in its light fire faster, and their darts carry a spark.",
+					"text": "It rarely strikes itself. Towers in its wide light fire faster, and every dart takes lightning along from it.",
 					"place": "Amid many towers, Needlers above all.",
-					"set": {"cooldown": 4.0, "aura": 150.0, "haste": 0.25, "spark": 1}},
+					"set": {"cooldown": 4.0, "aura": 150.0, "haste": 0.25}},
 				{"cost": 210, "count": "haste", "unit": "faster", "words": "Lit towers share cold and fire.",
 					"text": "Towers in its light share their gifts: cold, embers and armour breaking go into every hit.",
 					"place": "By a Cold front, Ember rain and Long lance.",

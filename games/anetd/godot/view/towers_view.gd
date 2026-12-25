@@ -85,7 +85,8 @@ func is_right(tower: Tower, there: Vector2) -> bool:
 		and states(battle.moves_for(), tower.kind, tower.stats, there, tower).all(func(state: Dictionary) -> bool: return state.good > 0)
 
 
-func update(delta: float) -> void:
+## real: the time that also passes in a pause, for a tower that is bought in one.
+func update(delta: float, real: float) -> void:
 	_time += delta
 	var late: Array = battle.late(battle.moves_for() if battle.phase != Battle.Phase.WAIT else 1) if asked == null else asked
 	_said_left -= delta
@@ -95,7 +96,7 @@ func update(delta: float) -> void:
 		var mark := 0.0 if tower not in late else QUIET if asked == null else 1.0
 		tower.mark = move_toward(tower.mark, mark, delta * 3.0)
 		tower.kick = move_toward(tower.kick, 0.0, delta * 3.2)
-		tower.born = move_toward(tower.born, 1.0, delta * 3.5)
+		tower.born = move_toward(tower.born, 1.0, real * 3.5)
 		tower.shown_aim = lerp_angle(tower.shown_aim, tower.aim, 1.0 - exp(-delta * 16.0))
 		tower.turned += delta * (1.0 + 9.0 * tower.heat)
 	deeds.battle = battle
@@ -335,10 +336,12 @@ func _draw_top() -> void:
 			_say([battle.refusal(spot, dragged)], [Look.BAD], spot)
 	elif dragged and dragged.stats.get("aura", 0.0) > 0.0:
 		# a Beacon works through others: what counts is who stands in its light
-		_say(["wave %d" % (battle.wave + battle.moves_for()), "%d in its light" % Bonds.lit(battle, dragged.stats, spot, true, dragged).size()],
-			[Look.NEXT if battle.moves_for() else Look.ACCENT, Look.CREAM], spot)
+		var row := [["wave %d" % (battle.wave + battle.moves_for()), "%d in its light" % Bonds.lit(battle, dragged.stats, spot, true, dragged).size()],
+			[Look.NEXT if battle.moves_for() else Look.ACCENT, Look.CREAM]]
+		_rows([_together(row, battle.moves_for(), dragged.kind, dragged.stats, spot, dragged)], spot)
 	elif dragged:
-		_rows([_row("wave %d" % (battle.wave + battle.moves_for()), battle.moves_for(), dragged.kind, dragged.stats, spot, dragged)], spot)
+		var row := _row("wave %d" % (battle.wave + battle.moves_for()), battle.moves_for(), dragged.kind, dragged.stats, spot, dragged)
+		_rows([_together(row, battle.moves_for(), dragged.kind, dragged.stats, spot, dragged)], spot)
 	elif chosen and pointed >= 0:
 		var which := _shown_wind()
 		var stats := _chosen_stats()
@@ -358,9 +361,9 @@ func _draw_top() -> void:
 
 ## What a tower meets in this wave and in the next, one line each.
 func _tell(kind: String, stats: Dictionary, now: Vector2, next: Vector2, mover: Tower) -> void:
-	var rows := [_row("now", 0, kind, stats, now, mover)]
+	var rows := [_together(_row("now", 0, kind, stats, now, mover), 0, kind, stats, now, mover)]
 	if battle.outlook.winds[0].distance_to(battle.outlook.winds[1]) > 0.02:
-		rows.append(_row("next", 1, kind, stats, next, mover))
+		rows.append(_together(_row("next", 1, kind, stats, next, mover), 1, kind, stats, next, mover))
 	_rows(rows, now)
 
 
@@ -372,6 +375,15 @@ func _row(name_of: String, which: int, kind: String, stats: Dictionary, there: V
 	for i in met.size():
 		row[0].append(("%s " % Tuning.KINDS[leaders[i]].them if met.size() > 1 else "") + met[i].words)
 		row[1].append(Look.GOOD if met[i].good > 0 else Look.BAD if met[i].good < 0 else Look.CREAM)
+	return row
+
+
+## Adds to such a line what this tower and another would make together there. Not found yet it is only a question mark.
+func _together(row: Array, which: int, kind: String, stats: Dictionary, there: Vector2, mover: Tower) -> Array:
+	for each in Carry.ahead(battle, which, kind, stats, there, mover):
+		var known: bool = each.find in battle.found
+		row[0].append(Carry.FINDS[each.find].words if known else "?")
+		row[1].append(Look.ACCENT if known else Color(Look.NEXT, 0.7 + 0.3 * sin(_time * 5.0)))
 	return row
 
 

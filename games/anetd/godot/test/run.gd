@@ -6,7 +6,9 @@ const SkyTests := preload("res://test/sky.gd")
 const Games := preload("res://test/games.gd")
 const HandTests := preload("res://test/hand_tests.gd")
 const MoodTests := preload("res://test/mood_tests.gd")
+const CarryTests := preload("res://test/carry_tests.gd")
 const DockTests := preload("res://test/dock_tests.gd")
+const VolumeTests := preload("res://test/volume_tests.gd")
 
 var failed := false
 
@@ -30,6 +32,7 @@ func _initialize() -> void:
 		quit(1 if failed else 0)
 		return
 	hands()
+	volume()
 	dock()
 	wind_and_route()
 	reach()
@@ -47,6 +50,7 @@ func _initialize() -> void:
 	just_in_time()
 	judgement()
 	moods()
+	carrying()
 	answers()
 	no_place_is_always_good()
 	the_wind_decides()
@@ -73,6 +77,14 @@ func hands() -> void:
 	var tests := HandTests.new()
 	tests.expect = expect
 	tests.arena = arena
+	tests.all()
+
+
+## The volume, in volume_tests.gd.
+func volume() -> void:
+	var tests := VolumeTests.new()
+	tests.expect = expect
+	tests.root = root
 	tests.all()
 
 
@@ -234,7 +246,7 @@ func paths() -> void:
 	battle = arena()
 	var needler := battle.add_tower("needler", middle + Vector2(0, 80))
 	battle.add_tower("lantern", middle + Vector2(60, 120), 1, 1)
-	expect(needler.haste > 0 and needler.spark == 1, "a beacon helps the towers in its light")
+	expect(needler.haste > 0 and not Carry.lit(battle, needler.pos).is_empty(), "a beacon helps the towers in its light")
 
 	new_rules()
 
@@ -728,6 +740,16 @@ func moods() -> void:
 	tests.all()
 
 
+## What flies through what, in carry_tests.gd.
+func carrying() -> void:
+	var tests := CarryTests.new()
+	tests.expect = expect
+	tests.arena = arena
+	tests.run = run
+	tests.root = root
+	tests.all()
+
+
 ## Every kind falls to several towers in the right place: layers torn there, against the same tower somewhere else.
 func answers() -> void:
 	for wave: int in [11, 12]:
@@ -886,7 +908,7 @@ const PARTNERS: Array[String] = ["alone", "quick", "lance", "mortar", "lantern",
 const ADVICE := {
 	"needler02": ["line"], "needler03": ["line"], "needler12": ["wide", "line"], "needler13": ["wide", "line", "behind"],
 	"bellows02": ["quick"], "bellows03": ["wide"], "bellows12": ["lance"], "bellows13": ["mixed"],
-	"lantern02": ["lantern"], "lantern03": ["lantern"], "lantern12": ["mixed"], "lantern13": ["mixed"],
+	"lantern02": ["mixed", "mortar"], "lantern03": ["mixed"], "lantern12": ["mixed"], "lantern13": ["mixed"],
 	"mortar02": ["wide"], "mortar03": ["mixed"], "mortar12": ["early"], "mortar13": ["early"],
 }
 

@@ -37,6 +37,7 @@ static func _static_init() -> void:
 	parts["air"] = [Rect2(288, 514, 60, 24), Vector2(30, 12)]
 	parts["coin"] = [Rect2(350, 514, 24, 24), Vector2(12, 12)]
 	parts["shell"] = [Rect2(402, 514, 28, 28), Vector2(14, 14)]
+	parts["puff"] = [Rect2(434, 516, 72, 72), Vector2(36, 36)]
 	parts["lamp"] = [Rect2(376, 514, 24, 24), Vector2(12, 12)]
 
 
@@ -542,6 +543,12 @@ class Painter extends Node2D:
 		_at("shell")
 		_ball(Vector2.ZERO, Vector2(8, 8), Look.ROSE)
 		draw_arc(Vector2.ZERO, 5, -0.6, 0.9, 12, Look.ACCENT, 2.2)
+		_at("puff")
+		# a ball of smoke: soft at its edge, lighter where the sky shines on it
+		for i in 20:
+			draw_circle(Vector2.ZERO, 35.0 - i * 0.7, Color(0.72, 0.72, 0.72, 0.05 + i * 0.012), true)
+		for i in 16:
+			draw_circle(Vector2(-3, -8), 21.0 - i * 1.1, Color(1, 1, 1, 0.05), true)
 		_at("lamp")
 		# a tiny lighthouse
 		for side: float in [-1.0, 1.0]:

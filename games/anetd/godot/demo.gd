@@ -3,6 +3,7 @@ extends RefCounted
 ## in this wind and the next, and mixes the three kinds. The tests balance the game with it, and
 ## a page on localhost can start in a later wave with it: ?wave=14&gold=2000&demo=1
 ## or with a small scene to look at one thing: ?wave=14&show=fence (see SCENES)
+## skip=12 begins so many seconds later, when the balloons are there
 ## or for the rest: away=60 (minutes), ships=1 (or storm: with that course), rise=1, pennants=headwind,lone
 
 const PLAN: Array[String] = ["needler", "needler", "lantern", "bellows", "mortar", "needler", "lantern", "bellows",
@@ -30,6 +31,10 @@ const SCENES := {
 	"walk": [["mortar", 0, 2, 0.5, 60]],
 	"roll": [["mortar", 0, 3, 0.75, 60]],
 	"ember": [["mortar", 1, 2, 0.2, 60]],
+	"live": [["lantern", -1, 0, 0.36, 64], ["needler", -1, 0, 0.37, 122], ["needler", 1, 1, 0.31, 110]],
+	"ride": [["bellows", -1, 0, 0.55, 62], ["needler", -1, 0, 0.55, 118], ["needler", 1, 1, 0.5, 100]],
+	"thunder": [["mortar", -1, 0, 0.45, 100], ["mortar", -1, 0, 0.38, 95], ["lantern", -1, 0, 0.42, -70]],
+	"storm": [["lantern", 0, 1, 0.52, 26], ["bellows", 0, 1, 0.55, 62], ["needler", 1, 2, 0.55, 118], ["mortar", -1, 0, 0.45, 100], ["mortar", -1, 0, 0.4, -100]],
 	"fire": [["mortar", 1, 3, 0.2, 60], ["needler", 1, 2, 0.45, -70], ["needler", 1, 1, 0.6, 70]],
 }
 
@@ -249,7 +254,7 @@ static func asked() -> Dictionary:
 	var result := {}
 	for pair in str(JavaScriptBridge.eval("location.search", true)).trim_prefix("?").split("&", false):
 		var parts := pair.split("=")
-		if parts[0] in ["wave", "gold", "demo", "speed", "show", "away", "ships", "rise", "pennants"] and parts.size() == 2:
+		if parts[0] in ["wave", "gold", "demo", "speed", "show", "away", "ships", "rise", "pennants", "skip"] and parts.size() == 2:
 			result[parts[0]] = parts[1]
 	return result
 
@@ -288,3 +293,5 @@ static func begin(battle: Battle, wanted: Dictionary) -> void:
 			battle.ships.push_front({"course": wanted.ships, "cargo": "powder", "winds": Courses._winds(wanted.ships, 1, random)})
 			battle.ships.resize(Courses.OFFERS)
 	battle.enter_wave(battle.wave)
+	for i in int(float(wanted.get("skip", "0")) / Tuning.STEP):
+		battle.step()

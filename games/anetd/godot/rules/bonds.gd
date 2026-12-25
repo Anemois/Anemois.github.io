@@ -79,7 +79,6 @@ static func pool(towers: Array[Tower]) -> int:
 static func share_light(battle: Battle) -> void:
 	for tower in battle.towers:
 		tower.haste = 0.0
-		tower.spark = 0
 		tower.gifts = 0
 	for beacon in battle.towers:
 		if beacon.kind != "lantern" or beacon.stats.aura <= 0.0:
@@ -91,4 +90,3 @@ static func share_light(battle: Battle) -> void:
 			tower.gifts |= gifts
 			if beacon.stats.haste > tower.haste:
 				tower.haste = beacon.stats.haste
-				tower.spark = beacon.stats.spark

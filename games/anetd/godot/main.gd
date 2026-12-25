@@ -10,6 +10,7 @@ const Hud := preload("res://ui/hud.gd")
 const Pier := preload("res://view/pier.gd")
 const Demo := preload("res://demo.gd")
 const GustView := preload("res://view/gust_view.gd")
+const CarryView := preload("res://view/carry_view.gd")
 const Hand := preload("res://hand.gd")
 
 const HINTS := {
@@ -36,6 +37,9 @@ const REASONS := {
 }
 
 const CLIMB_TIME := 5.2
+## The first time that towers make something new together the game nearly stands still for so long (seconds), to look at it.
+const WONDER := 0.8
+const WONDER_PACE := 0.16
 
 var battle := Battle.new()
 var world := Node2D.new()
@@ -45,6 +49,7 @@ var pier := Pier.new()
 var towers_view := TowersView.new()
 var balloons_view := BalloonsView.new()
 var gust_view := GustView.new()
+var carry_view := CarryView.new()
 var effects := Effects.new()
 var hud := Hud.new()
 var hand := Hand.new()
@@ -69,6 +74,7 @@ var _been_away := false
 var _climb := -1.0
 var _pennant := ""
 var _rush := 0.0
+var _wonder := 0.0
 var _shake := 0.0
 var _drift := Vector2.ZERO
 var _hint_now := ""
@@ -111,8 +117,12 @@ func _ready() -> void:
 	hud.pause_pressed.connect(func() -> void: _set_paused(not paused))
 	hud.speed_pressed.connect(func() -> void: _set_speed(speed % 3 + 1))
 	hud.sound_pressed.connect(func() -> void:
-		sound.on = not sound.on
+		sound.toggle()
 		_settings_changed())
+	hud.volume_changed.connect(func(value: int, done: bool) -> void:
+		sound.choose(value, done)
+		if done:
+			_save())
 	hud.start_over.connect(_start_over)
 	hud.start_pressed.connect(_start_wave)
 	hud.pier_pressed.connect(func() -> void:
@@ -150,12 +160,12 @@ func _ready() -> void:
 	Skies.paint(sky.material, battle.height)
 	_clock = Away.now()
 	ready_to_play = true
-	hud.show_settings(paused, speed, sound.on)
+	hud.show_settings(paused, speed, sound.volume)
 
 
 ## Everything on the field, from back to front.
 func _parts() -> Array[Node2D]:
-	return [route_view, harbour, pier, towers_view, balloons_view, gust_view, effects]
+	return [route_view, harbour, pier, towers_view, balloons_view, carry_view, gust_view, effects]
 
 
 func _build_sky() -> void:
@@ -193,7 +203,8 @@ func _load() -> void:
 	var settings := Save.unpack(Save.read(), battle)
 	var number: Variant = settings.get("speed")
 	speed = clampi(int(number), 1, 3) if number is float else 1
-	sound.on = settings.get("sound", true) != false
+	sound.volume = Sound.saved_volume(settings)
+	sound.before = Sound.saved_volume({"volume": settings.get("volume_before")})
 	if settings.get("hints") is Array:
 		hints_seen = settings.hints
 	_come_back.call_deferred(Away.gap(battle.seen, Away.now()))
@@ -203,7 +214,7 @@ func _save() -> void:
 	_saved = Away.now()
 	battle.seen = _saved
 	if not trial:
-		Save.write(Save.pack(battle, {"speed": speed, "sound": sound.on, "hints": hints_seen}))
+		Save.write(Save.pack(battle, {"speed": speed, "volume": sound.volume, "volume_before": sound.before, "hints": hints_seen}))
 
 
 func _start_over() -> void:
@@ -293,7 +304,7 @@ func _rise(delta: float) -> void:
 	var part := clampf(_climb / CLIMB_TIME, 0.0, 1.0)
 	var over := _climb >= half
 	var sunk := -760.0 * pow(1.0 - (part - 0.5) * 2.0, 3.0) if over else 900.0 * pow(part * 2.0, 2.4)
-	for each: Node2D in [route_view, pier, towers_view, balloons_view, gust_view, effects]:
+	for each: Node2D in [route_view, pier, towers_view, balloons_view, carry_view, gust_view, effects]:
 		each.position.y = sunk
 	harbour.position.y = -26.0 * sin(PI * part)
 	var thick := sin(PI * part)
@@ -329,8 +340,10 @@ func _process(delta: float) -> void:
 	hand.update(delta, world.get_local_mouse_position())
 	if hand.aims() and not aimed:
 		sound.play("hush", -12.0)
+	_wonder = maxf(0.0, _wonder - delta)
 	if not still:
-		_left_over += delta * lerpf(Hand.SLOW, _pace(), inverse_lerp(Hand.SLOW, 1.0, hand.slow))
+		var pace := lerpf(Hand.SLOW, _pace(), inverse_lerp(Hand.SLOW, 1.0, hand.slow))
+		_left_over += delta * lerpf(pace, WONDER_PACE, smoothstep(0.0, 0.25, _wonder))
 		var steps := 0
 		while _left_over >= Tuning.STEP and steps < 9:
 			battle.step()
@@ -345,7 +358,7 @@ func _process(delta: float) -> void:
 	_shake = move_toward(_shake, 0.0, delta * 14.0)
 	var room := get_viewport_rect().size
 	world.position = ((room - Tuning.FIELD) / 2.0).round() + Vector2.from_angle(randf() * TAU) * _shake
-	var moving := 0.0 if still else delta * hand.slow
+	var moving := 0.0 if still else delta * hand.slow * lerpf(1.0, 0.3, smoothstep(0.0, 0.25, _wonder))
 	_drift -= (battle.wind * 0.030 + Vector2(0.0022, 0)) * moving
 	# the y part is kept small: clouds should not fall out of the sky
 	sky.material.set_shader_parameter("drift", Vector2(_drift.x, _drift.y * 0.12))
@@ -374,8 +387,9 @@ func _process(delta: float) -> void:
 	route_view.update(delta if looks else moving)
 	pier.update(delta)
 	harbour.update(delta)
-	towers_view.update(delta if looks else moving)
+	towers_view.update(delta if looks else moving, delta)
 	balloons_view.update(moving)
+	carry_view.update(moving, delta, towers_view.deeds.subject)
 	gust_view.aim = hand.aim
 	gust_view.update(0.0 if still else delta)
 	effects.update(moving)
@@ -433,8 +447,30 @@ func _show_events() -> void:
 			"bolt":
 				effects.bolt(event[1], 1.0 + 0.15 * event[2].level)
 				sound.play("zap", -13.0, randf_range(0.9, 1.15), 0.08)
-			"spark":
-				effects.bolt(event[1], 0.6)
+			"charged":
+				effects.charged(event[1])
+			"leap":
+				effects.bolt(event[1], 0.75)
+				sound.play("live", -13.0, randf_range(0.92, 1.12), 0.09)
+			"turned":
+				effects.turned(event[1])
+				sound.play("ride", -14.0, randf_range(0.92, 1.1), 0.16)
+			"woken":
+				effects.woken(event[1])
+				sound.play("thunder", -9.0, randf_range(0.9, 1.05), 0.4)
+			"strike":
+				effects.bolt(event[1], 1.1)
+				sound.play("zap", -15.0, randf_range(0.62, 0.72), 0.12)
+			"found":
+				_wonder = WONDER
+				carry_view.celebrate(event[1], event[2])
+				hud.finds.show_new(event[1])
+				sound.play("found", -9.0)
+				# the hint that was there comes again later
+				_hint_now = "found"
+				_hint_time = 0.0
+				hud.hint(Carry.FINDS[event[1]].tells, true)
+				_save()
 			"chip":
 				effects.chip(event[1])
 				sound.play("chip", -16.0, randf_range(0.95, 1.1))
@@ -569,7 +605,7 @@ func _why_lost(late: int, worst: String) -> String:
 ## One line of help at a time, each shown once.
 func _guide(delta: float) -> void:
 	# after a lost wave its place belongs to the reason, and to the dock while a tower is chosen
-	_hint_time += delta if _reason == "" and (not hud.panel.visible or _hint_now == "gust") else 0.0
+	_hint_time += delta if _reason == "" and (not hud.panel.visible or _hint_now in ["gust", "found"]) else 0.0
 	# the one that can't wait
 	if gust_view.needed and _reason == "" and _hint_now != "gust" and not "gust" in hints_seen:
 		_hint_now = "gust"
@@ -606,12 +642,15 @@ func _guide(delta: float) -> void:
 			done = not battle.towers.is_empty()
 		elif _hint_now == "upgrade" and hud.panel.visible:
 			done = true
+		elif _hint_now == "found":
+			done = _hint_time > 8.0
 		elif _hint_now == "ships" and (hud.ships.visible or battle.ships.is_empty()):
 			done = true
 		elif _hint_now == "move":
 			done = _hint_time > 16.0 or battle.towers.any(func(tower: Tower) -> bool: return tower.plan != tower.pos)
 		elif _hint_now == "gust":
-			done = battle.phase != Battle.Phase.FIGHT
+			# a lost wave may be over and begun again before anyone looks here
+			done = battle.phase != Battle.Phase.FIGHT or (_hint_time > 9.0 and not gust_view.needed)
 		elif _hint_now == "start":
 			done = not battle.resting
 		elif _hint_now == "rise":
@@ -620,7 +659,7 @@ func _guide(delta: float) -> void:
 			_drop_hint()
 	var kind := towers_view.placing if towers_view.placing != "" else hud.pointed_card()
 	var other := hud.pointed_kind() if towers_view.dragged == null else ""
-	hud.tip(Tuning.TOWERS[kind].about if kind != "" else other if other != "" else hud.pointed_pennant())
+	hud.tip(Tuning.TOWERS[kind].about if kind != "" else other if other != "" else hud.finds.pointed() if hud.finds.pointed() != "" else hud.pointed_pennant())
 
 
 ## The kind that leads the next wave, when it is one with a rule the player has not met yet.
@@ -632,7 +671,7 @@ func _news() -> String:
 
 
 func _drop_hint() -> void:
-	if _hint_now != "" and not _hint_now in hints_seen:
+	if _hint_now in HINTS and not _hint_now in hints_seen:
 		hints_seen.append(_hint_now)
 	_hint_now = ""
 	hud.hint("")
@@ -822,7 +861,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _set_paused(now: bool) -> void:
 	paused = now
-	hud.show_settings(paused, speed, sound.on)
+	hud.show_settings(paused, speed, sound.volume)
 
 
 func _set_speed(now: int) -> void:
@@ -831,6 +870,6 @@ func _set_speed(now: int) -> void:
 
 
 func _settings_changed() -> void:
-	hud.show_settings(paused, speed, sound.on)
+	hud.show_settings(paused, speed, sound.volume)
 	sound.play("click", -14.0)
 	_save()

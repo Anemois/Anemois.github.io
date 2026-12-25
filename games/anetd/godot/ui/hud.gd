@@ -6,6 +6,7 @@ signal card_up
 signal pause_pressed
 signal speed_pressed
 signal sound_pressed
+signal volume_changed(value: int, done: bool)
 signal start_over
 signal start_pressed
 signal pier_pressed
@@ -16,12 +17,15 @@ const TowerCard := preload("res://ui/tower_card.gd")
 const TowerPanel := preload("res://ui/tower_panel.gd")
 const ShipsPanel := preload("res://ui/ships_panel.gd")
 const RisePanel := preload("res://ui/rise_panel.gd")
+const Volume := preload("res://ui/volume.gd")
+const Finds := preload("res://ui/finds.gd")
 
 var battle: Battle
 var atlas: Atlas
 var panel := TowerPanel.new()
 var ships := ShipsPanel.new()
 var rise := RisePanel.new()
+var finds := Finds.new()
 ## The pennants that fly, small, under the stats.
 var _flags := Control.new()
 var _time := 0.0
@@ -31,7 +35,7 @@ var _stats := Control.new()
 var _vane := Vane.new()
 var _pause := Style.button("Pause", 17)
 var _speed := Style.button("x1", 17)
-var _sound := Style.button("Sound on", 17)
+var _volume := Volume.new()
 var _buttons := HBoxContainer.new()
 var _hint := Style.label("", 19)
 var _urgent := false
@@ -76,14 +80,16 @@ func _ready() -> void:
 	add_child(_vane)
 
 	_buttons.add_theme_constant_override("separation", 8)
-	for button: Button in [_pause, _speed, _sound]:
+	for button: Button in [_pause, _speed]:
 		button.custom_minimum_size = Vector2(58, 44)
 		_buttons.add_child(button)
-	_pause.custom_minimum_size.x = 84
-	_sound.custom_minimum_size.x = 104
+	_pause.custom_minimum_size.x = 80
+	_speed.custom_minimum_size.x = 50
+	_buttons.add_child(_volume)
 	_pause.pressed.connect(func() -> void: pause_pressed.emit())
 	_speed.pressed.connect(func() -> void: speed_pressed.emit())
-	_sound.pressed.connect(func() -> void: sound_pressed.emit())
+	_volume.muted.connect(func() -> void: sound_pressed.emit())
+	_volume.changed.connect(func(value: int, done: bool) -> void: volume_changed.emit(value, done))
 	add_child(_buttons)
 	_start.custom_minimum_size = Vector2(172, 68)
 	_start.pressed.connect(func() -> void: start_pressed.emit())
@@ -126,6 +132,9 @@ func _ready() -> void:
 		label.add_theme_constant_override("outline_size", 0)
 		label.add_theme_color_override("font_color", Look.CREAM)
 		label.hide()
+	finds.battle = battle
+	finds.atlas = atlas
+	add_child(finds)
 	panel.battle = battle
 	add_child(panel)
 	ships.battle = battle
@@ -168,6 +177,7 @@ func rebind(now: Battle) -> void:
 	_vane.battle = now
 	panel.battle = now
 	ships.battle = now
+	finds.battle = now
 	ships.close()
 	rise.battle = now
 	rise.hide()
@@ -197,6 +207,8 @@ func update(delta: float) -> void:
 	_under.size = Vector2(screen.x, 30)
 	_under.position = Vector2(0, 156 + lower)
 	ships.update(delta, screen)
+	finds.update(delta, screen)
+	finds.visible = not ships.visible and not panel.visible
 	bar.visible = not ships.visible and not panel.visible
 	_hint.visible = _hint.text != "" and _tip.text == "" and not ships.visible and (_urgent or not panel.visible)
 	_vane.visible = not ships.visible
@@ -304,10 +316,10 @@ func tip(text: String) -> void:
 	_tip.visible = text != ""
 
 
-func show_settings(paused: bool, speed: int, sound: bool) -> void:
+func show_settings(paused: bool, speed: int, volume: int) -> void:
 	_pause.text = "Go on" if paused else "Pause"
 	_speed.text = "x%d" % speed
-	_sound.text = "Sound on" if sound else "Sound off"
+	_volume.show_value(volume)
 	_menu.visible = paused
 	_sure = false
 	_over.text = "Start over"

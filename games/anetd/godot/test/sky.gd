@@ -193,7 +193,8 @@ func choosing() -> void:
 		best.append(battle.ships[top].course)
 		var pays := battle.ships.map(func(ship: Dictionary) -> float: return Choosing.paid(battle, ship))
 		fooled += int(pays.find(pays.max()) != top)
-		if luck == 951:
+		# (on 951 the harbour wins a wave while it calls the next one: that is not losing)
+		if luck == 954:
 			var good := Choosing.play_well(save, 5.0)
 			for way: String in ["sell", "few", "reload", "call"]:
 				var lost := Choosing.lose_on_purpose(save, 10.0, way)

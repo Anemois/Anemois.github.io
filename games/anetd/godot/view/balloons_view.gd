@@ -107,7 +107,8 @@ func _draw() -> void:
 	for dart in battle.darts:
 		var heavy := dart.breaks
 		var trail := -dart.velocity * 0.035
-		atlas.put(self, "glow", dart.pos + trail, Bake.glow(Look.STORM if dart.spark > 0 or heavy else Color("ffd9a0"), 0.55), Vector2(0.75, 0.13 if not heavy else 0.24), dart.angle)
+		var burns := dart.gifts & Bonds.BURN
+		atlas.put(self, "glow", dart.pos + trail, Bake.glow(Color("ff8a3c") if burns else Look.STORM if heavy else Color("ffd9a0"), 0.8 if burns else 0.55), Vector2(0.75, 0.13 if not heavy else 0.24), dart.angle)
 		atlas.put(self, "lance" if heavy else "dart", dart.pos, Color.WHITE, Vector2.ONE * (0.9 if heavy else 0.8), dart.angle)
 	draw_set_transform(Vector2.ZERO)
 

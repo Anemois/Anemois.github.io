@@ -68,6 +68,13 @@ var shells: Array[Dictionary] = []
 var fuses: Array[Dictionary] = []
 ## Embers hanging over the route, or riding along.
 var embers: Array[Dictionary] = []
+## Breath that hangs in the air, the smoke of fireworks, and how many darts ride the river now: see Carry.
+var breaths: Array[Dictionary] = []
+var clouds: Array[Dictionary] = []
+var riders := 0
+## What the player has seen towers make together, see Carry.FINDS.
+var found: Array[String] = []
+var found_at := -INF
 var events: Array[Array] = []
 var time := 0.0
 ## Only for test/judge.gd: how much tougher everything is, to find out by how much a layout wins.
@@ -80,6 +87,8 @@ var _late: Array[Array] = [[], []]
 var _late_at := -1
 var _fences: Array[Dictionary] = []
 var _fences_at := -1
+var _lights: Array[Dictionary] = []
+var _lights_at := -1
 var _spawns: Array = []
 var _spawn_at := 0
 var _fight_time := 0.0
@@ -186,6 +195,14 @@ func fences() -> Array[Dictionary]:
 	return _fences
 
 
+## The lights of the lanterns, see Carry.
+func lights() -> Array[Dictionary]:
+	if _lights_at != changes:
+		_lights_at = changes
+		_lights = Carry.lights(self)
+	return _lights
+
+
 func wind_of(number: int) -> Vector2:
 	return forecast.get(number, Wind.vector(number))
 
@@ -207,6 +224,8 @@ func enter_wave(number: int) -> void:
 	shells.clear()
 	fuses.clear()
 	embers.clear()
+	breaths.clear()
+	clouds.clear()
 	_cracks.clear()
 	_muster()
 	if towers.is_empty():
@@ -365,6 +384,7 @@ func _fight(dt: float) -> bool:
 				Arms.sweep(self, tower)
 	Arms.cross_fences(self, dt)
 	Arms.fly(self, dt)
+	Carry.drift(self, dt)
 	if _ticks % 30 == 0:
 		_smoulder()
 	_burst_cracks(dt)

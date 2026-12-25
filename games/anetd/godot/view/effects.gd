@@ -38,6 +38,9 @@ var _waves: Array[Dictionary] = []
 var _pops_now := 0
 ## Bursts in the last moment: many at once get fewer sparks each.
 var _busy := 0.0
+## When darts last turned or took lightning: a whole ring of them gets one flash.
+var _turned_at := -1.0
+var _charged_at := -1.0
 var _time := 0.0
 var _bolt_layer := Node2D.new()
 var _word_layer := Node2D.new()
@@ -195,6 +198,33 @@ func frost(at: Vector2, others: PackedVector2Array) -> void:
 		_line(PackedVector2Array([at, at.lerp(other, 0.5) + (other - at).orthogonal() * randf_range(-0.18, 0.18), other]), 1.0, Look.ICE, 0.32)
 		_bit("flake", other, Vector2(0, -26), 0.5, 1.1, Color("e9fbff"), true).spin = 3.0
 		_bit("glow", other, Vector2.ZERO, 0.3, 0.7, Look.ICE, true)
+
+
+## A dart comes out of a lantern's light with lightning on it.
+func charged(at: Vector2) -> void:
+	if _time - _charged_at < 0.05:
+		return
+	_charged_at = _time
+	_bit("glow", at, Vector2.ZERO, 0.2, 0.45, Look.STORM, true).grow = 1.2
+	for i in 2:
+		_bit("spark", at, Vector2.from_angle(randf() * TAU) * randf_range(50, 130), 0.28, 0.6, Color.WHITE, true).spin = 7.0
+
+
+## A dart is caught by a breath and turns up the river.
+func turned(at: Vector2) -> void:
+	if _time - _turned_at > 0.1:
+		_turned_at = _time
+		_bit("ring", at, Vector2.ZERO, 0.3, 0.2, Look.CREAM).grow = 2.0
+		_bit("glow", at, Vector2.ZERO, 0.22, 0.55, Color("ffe9b8"), true)
+
+
+## Lightning in the smoke.
+func woken(at: Vector2) -> void:
+	_bit("glow", at, Vector2.ZERO, 0.45, 1.5, Look.STORM, true).grow = 2.6
+	_bit("glow", at, Vector2.ZERO, 0.2, 1.2, Color.WHITE, true)
+	_waves.append({"at": at, "left": 0.45, "life": 0.45, "size": 92.0})
+	for i in 8:
+		_bit("spark", at, Vector2.from_angle(TAU * i / 8.0 + randf()) * randf_range(140, 260), 0.4, 0.8, Color("dfe8ff"), true).spin = 7.0
 
 
 ## All that a whirl holds feel the same wound.

@@ -103,7 +103,6 @@ static func _shoot(battle: Battle, tower: Tower, targets: Array[Balloon]) -> voi
 		dart.pierce = stats.pierce
 		dart.breaks = stats.breaks
 		dart.drag = stats.drag
-		dart.spark = tower.spark
 		dart.gifts = tower.gifts
 		battle.darts.append(dart)
 	battle.events.append(["fire", tower])
@@ -114,12 +113,18 @@ static func move_darts(battle: Battle, dt: float) -> void:
 		return
 	var gone := false
 	var wide := Tuning.HIT_RADIUS if battle.balloons.is_empty() or battle.balloons[0].kind != "airship" else 44.0
+	battle.riders = 0
 	for dart in battle.darts:
-		dart.pos += dart.velocity * dt
-		dart.left -= dt
+		if dart.riding > 0.0:
+			battle.riders += 1
+			Carry.ride(battle, dart, dt)
+		else:
+			dart.pos += dart.velocity * dt
+			dart.left -= dt
 		if not Tuning.SKY.has_point(dart.pos):
 			dart.left = 0.0
 		elif battle.phase == Battle.Phase.FIGHT:
+			Carry.take(battle, dart)
 			for b in battle.near(dart.pos, wide):
 				if b.id in dart.seen:
 					continue
@@ -146,15 +151,23 @@ static func _pierce(battle: Battle, dart: Dart, b: Balloon) -> void:
 	battle.hurt(b, dart.damage + dart.grow * mini(dart.seen.size(), 8), dart.breaks, dart.gifts)
 	dart.seen.append(b.id)
 	dart.pierce -= 1
-	if dart.spark > 0:
-		# the spark leaps on to others close by, once per dart
-		for other in battle.near(spot, 80.0):
-			if other.id not in dart.seen:
-				var line := PackedVector2Array([spot])
-				_jump(battle, other, line, dart.spark, 80.0, 1.0, 1.0, dart.gifts, b.id)
-				battle.events.append(["spark", line])
-				dart.spark = 0
-				break
+	if not dart.charge.is_empty():
+		_leap(battle, dart, b, spot)
+
+
+## The lightning in a live dart leaps on to others close by.
+static func _leap(battle: Battle, dart: Dart, b: Balloon, spot: Vector2) -> void:
+	for other in battle.near(spot, dart.charge.reach):
+		if other.id not in dart.seen:
+			var line := PackedVector2Array([spot])
+			jump(battle, other, line, dart.charge.jumps, dart.charge.reach, dart.charge.damage, dart.charge.cold, dart.gifts, b.id)
+			battle.events.append(["leap", line])
+			Carry.find(battle, "live", spot)
+			Carry.touch(battle, line, dart.charge)
+			dart.leaps -= 1
+			if dart.leaps <= 0:
+				dart.charge = {}
+			return
 
 
 ## How far a pull against this direction leads back up the route: 1 straight back, below 0 on towards the harbour.
@@ -181,6 +194,12 @@ static func _puff(battle: Battle, tower: Tower, targets: Array[Balloon]) -> void
 				b.frozen = maxf(b.frozen, stats.freeze)
 		battle.touch(b, tower.gifts)
 	battle.events.append(["puff", tower])
+	var breath := Carry.breathe(battle, tower.pos, tower.aim, stats.cone, float(stats.range) + 12.0, Carry.BREATH_TIME, stats.chill > 0.0)
+	if not breath.charge.is_empty():
+		# through a lantern's light the breath itself takes lightning along
+		var line := PackedVector2Array([tower.pos])
+		jump(battle, targets[0], line, breath.charge.jumps, breath.charge.reach, breath.charge.damage, breath.charge.cold, tower.gifts)
+		battle.events.append(["leap", line])
 
 
 static func _throw_whirl(battle: Battle, tower: Tower, targets: Array[Balloon]) -> void:
@@ -194,6 +213,7 @@ static func _throw_whirl(battle: Battle, tower: Tower, targets: Array[Balloon]) 
 		"tear": float(stats.tear), "fling": float(stats.fling), "share": float(stats.share),
 		"felt": 0.0, "breaks": false, "from": 0, "rest": 0.0, "gifts": tower.gifts,
 	})
+	Carry.breathe(battle, middle.pos, 0.0, TAU, 48.0, stats.whirl_time, false)
 	battle.events.append(["whirl", tower, middle.pos, stats.whirl, stats.whirl_time])
 
 
@@ -269,11 +289,12 @@ static func _strike(battle: Battle, tower: Tower, first: Balloon) -> void:
 	var stats := tower.stats
 	tower.aim = (first.pos - tower.pos).angle()
 	var line := PackedVector2Array([tower.pos + Vector2(0, -26)])
-	_jump(battle, first, line, stats.jumps, stats.jump, stats.damage, stats.cold_bonus, tower.gifts)
+	jump(battle, first, line, stats.jumps, stats.jump, stats.damage, stats.cold_bonus, tower.gifts)
 	battle.events.append(["bolt", line, tower])
+	Carry.touch(battle, line, Carry.charge(stats))
 
 
-static func _jump(battle: Battle, first: Balloon, line: PackedVector2Array, jumps: int, reach: float, damage: float, cold: float, gifts := 0, skip := 0) -> void:
+static func jump(battle: Battle, first: Balloon, line: PackedVector2Array, jumps: int, reach: float, damage: float, cold: float, gifts := 0, skip := 0) -> void:
 	var seen: Array[int] = [skip]
 	var b := first
 	for i in jumps:
@@ -316,8 +337,9 @@ static func _shock(battle: Battle, fence: Dictionary, b: Balloon) -> void:
 	for other in battle.near(spot, 90.0):
 		if other != b:
 			var line := PackedVector2Array([spot])
-			_jump(battle, other, line, fence.fork, 90.0, fence.fork_damage, fence.cold, fence.gifts, b.id)
+			jump(battle, other, line, fence.fork, 90.0, fence.fork_damage, fence.cold, fence.gifts, b.id)
 			battle.events.append(["fork", line])
+			Carry.touch(battle, line, {"jumps": 1, "reach": 90.0, "damage": fence.fork_damage, "cold": fence.cold})
 			fence.rest = FORK_REST
 			return
 
@@ -363,7 +385,7 @@ static func _lob(battle: Battle, tower: Tower, targets: Array[Balloon]) -> void:
 		stats.damage *= Pennants.tail(battle, to - tower.pos)
 	battle.shells.append({
 		"from": tower.pos, "to": to, "left": stats.flight, "flight": stats.flight, "stats": stats,
-		"d": d, "pace": pace, "ride": best_target.ride, "gifts": tower.gifts,
+		"d": d, "pace": pace, "ride": best_target.ride, "gifts": tower.gifts, "took": Carry.NOTHING.duplicate(),
 	})
 	battle.events.append(["lob", tower])
 
@@ -387,13 +409,18 @@ static func _move_shells(battle: Battle, dt: float) -> void:
 		var shell := battle.shells[i]
 		shell.left -= dt
 		if shell.left > 0.0:
+			# what it flies through on its way, its smoke will have
+			var over: Vector2 = shell.from.lerp(shell.to, 1.0 - shell.left / shell.flight)
+			if shell.took.charge.is_empty():
+				shell.took.charge = Carry.lit(battle, over)
+			shell.took.back = shell.took.back or not Carry.breath_at(battle, over).is_empty()
 			continue
 		battle.shells.remove_at(i)
-		_burst(battle, shell.to, shell.stats, shell.gifts, 0)
+		_burst(battle, shell.to, shell.stats, shell.gifts, 0, shell.took)
 		var spots := bursts(battle.route, battle.wind, shell.stats, shell.from, shell.d)
 		if spots.size() > 1:
 			battle.fuses.append({"spots": spots, "at": 1, "left": 0.0, "beat": ROLL_BEAT if shell.stats.roll > 0 else WALK_BEAT,
-				"stats": shell.stats, "gifts": shell.gifts})
+				"stats": shell.stats, "gifts": shell.gifts, "took": shell.took})
 		if shell.stats.ember > 0.0:
 			battle.embers.append({
 				"pos": shell.to, "radius": shell.stats.ember, "left": shell.stats.ember_time, "damage": shell.stats.damage, "tick": 0.6,
@@ -404,16 +431,17 @@ static func _move_shells(battle: Battle, dt: float) -> void:
 		fuse.left -= dt
 		if fuse.left <= -fuse.beat:
 			fuse.left += fuse.beat
-			_burst(battle, fuse.spots[fuse.at], fuse.stats, fuse.gifts, fuse.at)
+			_burst(battle, fuse.spots[fuse.at], fuse.stats, fuse.gifts, fuse.at, fuse.took)
 			fuse.at += 1
 			if fuse.at >= fuse.spots.size():
 				battle.fuses.remove_at(i)
 
 
-static func _burst(battle: Battle, spot: Vector2, stats: Dictionary, gifts: int, number: int) -> void:
+static func _burst(battle: Battle, spot: Vector2, stats: Dictionary, gifts: int, number: int, took: Dictionary) -> void:
 	battle.events.append(["blast", spot, stats.blast, number])
 	for b in battle.near(spot, float(stats.blast) + 8.0):
 		battle.hurt(b, stats.damage, stats.breaks, gifts)
+	Carry.smoke(battle, spot, stats, gifts, took)
 
 
 static func _burn_embers(battle: Battle, dt: float) -> void:

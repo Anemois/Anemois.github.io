@@ -16,7 +16,6 @@ var wait := 0.0
 var aim := 0.0
 ## From Beacons nearby.
 var haste := 0.0
-var spark := 0
 var gifts := 0
 ## From the pennants: how much faster it fires and how much harder it hits.
 var zeal := 0.0

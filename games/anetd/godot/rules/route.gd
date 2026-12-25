@@ -189,6 +189,18 @@ func at(d: float, lane := 0.0) -> Vector2:
 	return points[i].lerp(points[i + 1], spot - i) + normals[i] * lane
 
 
+## The distance along the river of its point nearest to a spot.
+func nearest(spot: Vector2) -> float:
+	var best := 0
+	var least := INF
+	for i in points.size():
+		var away := points[i].distance_squared_to(spot)
+		if away < least:
+			least = away
+			best = i
+	return best * GAP
+
+
 ## The trip up to distance d, in pixels of calm air.
 func trip(d: float, ride := DRIFTS) -> float:
 	var spot := clampf(d / GAP, 0.0, points.size() - 1.001)
