@@ -4,6 +4,8 @@ extends Control
 
 ## seconds a molt waits before anybody says a word about it
 const WAITED := 240.0
+const HOLLOW: Array[String] = ["A hollow in the rock, on the left: touch it, and invite somebody to live here",
+	"A hollow among the roots, on the left: somebody from another place can live here"]
 
 var pool: Pool
 var world: World
@@ -21,7 +23,11 @@ var due_for := 0.0
 var elsewhere := 0.0
 ## seconds the word about it is still to be read
 var nudge_for := 0.0
+## the same for the empty hollow of the Pool and that of the Kelp
+var hollow_for: Array[float] = [60.0, 20.0]
 var words := ""
+## what the open volume takes in the corner
+var room := 0.0
 var shown := 0.0
 var time := 0.0
 
@@ -99,6 +105,8 @@ func wanted() -> String:
 		return "The moon pulls at the water, more with all the light you earn: touch it"
 	if world.guest.here() and world.guest_sum == 0.0:
 		return "The Guest is here: hold and sweep the lantern along its back"
+	if world.where < 2 and hollow_for[world.where] > 0.0 and pool.tides == 0 and world.company.hollow.calls():
+		return HOLLOW[world.where]
 	if pool.buoy >= Balance.BUOY_MOST and pool.tides < 5:
 		return "The buoy is full: touch it"
 	if nudge_for > 0.0 and due >= 0:
@@ -119,6 +127,8 @@ func _process(delta: float) -> void:
 	fresh_for -= delta
 	if words.begins_with("The moon pulls"):
 		moon_for -= delta
+	if world.where < 2 and words == HOLLOW[world.where]:
+		hollow_for[world.where] -= delta
 	if fresh_for <= 0.0:
 		fresh = -1
 	var want := wanted()
@@ -136,7 +146,7 @@ func _draw() -> void:
 		return
 	# between the light on the left and the buttons on the right, in smaller letters when it is tight
 	var from := maxf(status.position.x + status.reach, 200.0) + 44.0
-	var to := size.x - 100.0
+	var to := size.x - 100.0 - room
 	var big := 22
 	var wide := Style.bold().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 	while wide > to - from and big > 15:

@@ -10,7 +10,9 @@ class_name Demo
 ## wake2 (rain), wake3 (a falling star), wake4 (the moon), wake5 (a stray Jelly). Golden light, three waiting: gold1 (Pool), gold2 (Kelp), gold3 (Dark);
 ## golden: the lantern is golden already, three times over. visit: somebody comes by in the Kelp within ten seconds, demo=visit&lead=2&which=0 to 4 (as in
 ## Visits.Call; lead: 2 or 3, -1 nobody, 4 or 5 in the Dark; &place=2 with nobody). visited: the same place after half an hour of them, all
-## answered, &hatch=1 by somebody who lets the clutches hatch.
+## answered, &hatch=1 by somebody who lets the clutches hatch. Who lives with whom (rules/company.gd): hollow (the Pool's has just opened),
+## roof (Jellies up in the Pool, Glims under their bells), feast (Stars up, Frills behind them), hunt (Ribbons in the Kelp), afraid (Stars up,
+## and the Glims still there). &settle=25 lets those who moved arrive before your eyes, &down=0, 1 or 4 puts somebody into the Kelp's hollow.
 
 
 ## The number after a name in the address, or what it is without one.
@@ -46,7 +48,8 @@ static func led(made: Pool, lead: int, place: int) -> void:
 
 static func asked() -> String:
 	if not OS.has_feature("web"):
-		return ""
+		# to look for script errors: DEMO=roof godot --headless --path . --quit-after 300
+		return OS.get_environment("DEMO") if OS.is_debug_build() else ""
 	var host: Variant = JavaScriptBridge.eval("location.hostname", true)
 	if host != "localhost" and host != "127.0.0.1":
 		return ""
@@ -136,6 +139,8 @@ static func pool(which: String) -> Pool:
 			made.visited = [1, 1, 1]
 			made.place = 2
 			made.drops = 1
+		"roof", "feast", "hunt", "hollow", "afraid":
+			company(made, which)
 		"visit", "visited":
 			var lead := clampi(int(number("lead", 2.0)), -1, 5)
 			led(made, lead, maxi(int(number("place", 1.0)), 1))
@@ -166,6 +171,31 @@ static func pool(which: String) -> Pool:
 		made.golds = [1, 1, 1]
 		made.goldens = 1
 	return made
+
+
+static func company(made: Pool, which: String) -> void:
+	fill(made, 1.6e8, 4.0e6, [104, 52, 27, 14, 0, 0], [5, 3, 2, 1, 0, 0], [2, 2, 2], [2, 1, 0])
+	made.visited = [1, 1, 0]
+	match which:
+		"hollow":
+			fill(made, 2.4e7, 9.0e5, [96, 40, 6, 1, 0, 0], [4, 3, 0, 0, 0, 0], [1, 1, 2], [2, 0, 0])
+		"roof":
+			made.lodgers = [Company.JELLY, Company.FRILL, -1]
+		"feast":
+			made.lodgers = [Company.STAR, Company.GLIM, -1]
+		"afraid":
+			made.lodgers = [Company.STAR, -1, -1]
+		"hunt":
+			fill(made, 3.0e10, 9.0e8, [165, 91, 66, 40, 16, 1], [6, 4, 3, 2, 1, 0], [3, 3, 3], [2, 2, 1])
+			made.visited = [1, 1, 1]
+			made.lodgers = [-1, Company.RIBBON, -1]
+			made.place = 1
+	var down := int(number("down", -1.0))
+	if down >= 0:
+		made.lodgers[1] = down
+	made.place = clampi(int(number("place", made.place)), 0, 2)
+	if made.lodgers.max() >= 0:
+		made.settling.fill(clampf(number("settle", 0.0), 0.0, Company.SETTLE))
 
 
 ## So many seconds with somebody there who answers every visitor, and twice comes back to a clutch.

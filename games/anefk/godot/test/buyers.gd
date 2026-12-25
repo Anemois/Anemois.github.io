@@ -53,6 +53,8 @@ static func compare(stays: bool, seeds: Array, hands := Player.Hands.ALWAYS, who
 			last.buys = who[name][0]
 			last.far = name.contains("molts") and last.buys < Player.Buys.TIP
 			last.plan.assign(who[name][1])
+			# all of them have the same company: test/company.gd compares who wants which
+			last.wish = [Company.JELLY, Company.FRILL]
 			while last.tide_at < 0.0 and last.time < GIVES_UP:
 				last.step()
 			for i in 3:

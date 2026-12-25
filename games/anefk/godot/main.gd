@@ -23,10 +23,13 @@ var shelf: Shelf
 var status: Status
 var ladder: Ladder
 var title := Title.new()
-var mute: Mute
+var volume: Volume
+## how far the volume has moved out of its corner
+var aside := 0.0
 var hint: Hint
 var away := Away.new()
 var clutch: ClutchSign
+var hollow: HollowSign
 ## seconds until the mouse wheel dives again
 var wheel_rest := 0.0
 ## kept here, or the browser would call into nothing
@@ -48,7 +51,8 @@ func _ready() -> void:
 		var saved := Save.read()
 		pool = saved.pool if saved else Pool.new()
 		if saved:
-			sounds.muted = saved.muted
+			sounds.master = saved.volume
+			sounds.before = saved.before
 			report = pool.pass_time(Save.gap(saved.time, last), rng)
 	world = World.new(pool, sounds)
 	add_child(world)
@@ -69,22 +73,24 @@ func _ready() -> void:
 func build_front() -> void:
 	shelf = Shelf.new(pool)
 	status = Status.new(pool)
-	mute = Mute.new(sounds)
+	volume = Volume.new(sounds)
 	ladder = Ladder.new(pool)
 	hint = Hint.new(pool, world)
 	hint.shelf = shelf
 	hint.status = status
 	clutch = ClutchSign.new(pool, world)
+	hollow = HollowSign.new(pool, world)
 	moon = Moon.new(pool)
 	reef = ReefView.new(pool, world.shore)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for part: Control in [clutch, status, away, shelf, ladder, moon, mute]:
+	for part: Control in [hollow, clutch, status, away, shelf, ladder, moon]:
 		chrome.add_child(part)
-	for part: Control in [hint, chrome, reef, title]:
+	for part: Control in [hint, chrome, reef, title, volume]:
 		front.add_child(part)
 	add_child(front)
 	clutch.chosen.connect(answer)
+	hollow.chosen.connect(invite)
 	moon.chosen.connect(toggle_reef)
 	reef.closed.connect(toggle_reef)
 	reef.pulled.connect(pull)
@@ -112,10 +118,8 @@ func build_front() -> void:
 	world.hand.woke.connect(func(sum: int) -> void:
 		if hint.fresh == 2 and sum >= 5:
 			hint.fresh = -1)
-	mute.tapped.connect(func() -> void:
-		sounds.wake()
-		sounds.muted = not sounds.muted
-		save())
+	volume.turned.connect(save_soon)
+	volume.settled.connect(save)
 
 
 ## After some time away: one line, and everything else is in the water.
@@ -130,6 +134,16 @@ func returned(report: Dictionary) -> void:
 func answer(hatch: bool) -> void:
 	sounds.wake()
 	if not world.answer(hatch):
+		sounds.tick()
+	save_soon()
+
+
+## Somebody moves into the hollow of this place, or home with -1.
+func invite(kind: int) -> void:
+	sounds.wake()
+	if Company.move_in(pool, world.where, kind):
+		sounds.swell()
+	else:
 		sounds.tick()
 	save_soon()
 
@@ -255,6 +269,10 @@ func run_tide(delta: float) -> void:
 	chrome.modulate.a = move_toward(chrome.modulate.a, 0.0 if bare() else 1.0, delta * 3.0)
 	chrome.visible = chrome.modulate.a > 0.0
 	hint.visible = not bare()
+	hint.room = volume.size.x - Volume.HIGH
+	# beside the reef's own way back, which stands in this corner
+	aside = move_toward(aside, 56.0 if reef.open and not pool.low else 0.0, delta * 340.0)
+	volume.corner = Vector2(get_viewport_rect().size.x - 16.0 - aside, 16.0)
 
 
 func go_out() -> void:
@@ -314,7 +332,6 @@ func fit() -> void:
 	world.fit(area)
 	shelf.fit(area)
 	status.position = Vector2(14, 8)
-	mute.position = Vector2(area.x - 60.0, 16.0)
 	ladder.position = Vector2(area.x - 82.0, (area.y - 150.0 - ladder.size.y) * 0.5 + 30.0)
 	moon.position = ladder.position - Vector2(0.0, Ladder.STEP)
 	chrome.size = area
@@ -322,6 +339,7 @@ func fit() -> void:
 	hint.size = area
 	title.size = area
 	clutch.size = area
+	hollow.size = area
 	away.position = Vector2(22.0, 188.0)
 
 
@@ -347,7 +365,7 @@ func _process(delta: float) -> void:
 func save() -> void:
 	next_save = SAVE_EVERY
 	if demo.is_empty():
-		Save.write(Save.encode(pool, now(), sounds.muted))
+		Save.write(Save.encode(pool, now(), sounds.master, sounds.before))
 
 
 ## Browsers stop a hidden tab at once, so save the moment it goes out of sight.

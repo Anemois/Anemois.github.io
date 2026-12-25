@@ -97,6 +97,10 @@ var visit := -1
 var visit_rest := 60.0
 var visit_soon := -INF
 
+## who has moved into the hollow of each place (rules/company.gd) or -1, and the seconds until they have settled
+var lodgers: Array[int] = [-1, -1, -1]
+var settling: Array[float] = [0.0, 0.0, 0.0]
+
 ## who leads, worked out anew when a level or molt has changed: a strength for each species, and for each place
 ## what its water gives
 var leads: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
@@ -197,13 +201,22 @@ func molt_gain(i: int) -> float:
 
 ## What a species gives on an ordinary day.
 func rate_of(i: int) -> float:
+	return alone_of(i) * Company.gain(self)
+
+
+## The same without what living together adds.
+func alone_of(i: int) -> float:
 	return each(i) * count(i) * water(place_of(i))
 
 
 ## What it gives right now, in its season or in the afterglow of a catch. even: seasons spread over all the
 ## time, for being away.
 func now_of(i: int, even := false) -> float:
-	return rate_of(i) * season_gain(i, even) * (Balance.SHINE_GAIN if shine > 0.0 else 1.0)
+	return rate_of(i) * today(i, even)
+
+
+func today(i: int, even: bool) -> float:
+	return season_gain(i, even) * (Balance.SHINE_GAIN if shine > 0.0 else 1.0)
 
 
 ## What the creatures give together. A catch is measured in seconds of this.
@@ -211,8 +224,8 @@ func rate(even := false) -> float:
 	var sum := 0.0
 	for i in levels.size():
 		if count(i):
-			sum += now_of(i, even)
-	return sum
+			sum += alone_of(i) * today(i, even)
+	return sum * Company.gain(self)
 
 
 ## What comes in by itself: the creatures, and the shoal's catch.
@@ -294,7 +307,8 @@ func price(i: int, n: int = 1) -> float:
 
 
 ## What a buy of this amount (1, 10, 100 or MAX) would be: {molt, n, price, gain}, for a molt also times: what it multiplies by,
-## otherwise also more: how many come along for free.
+## otherwise also more: how many come along for free. The gain has the room in it that they fill or make (Company), but not what
+## they do to who leads: see outlook().
 func offer(i: int, amount: int) -> Dictionary:
 	if molt_due(i):
 		return {"molt": true, "n": 1, "price": price(i) * Balance.molt_cost(i, molts[i]),
@@ -304,6 +318,7 @@ func offer(i: int, amount: int) -> Dictionary:
 	if amount == MAX:
 		n = clampi(affordable(i), 1, room)
 	var more := litters(i, n)
+	var together := Company.gain(self)
 	var gain := each(i) * (n + more) * water(place_of(i))
 	if rising and i == 2:
 		# with it the current carries more up into the Pool
@@ -312,6 +327,15 @@ func offer(i: int, amount: int) -> Dictionary:
 			levels[i] += n
 			gain += each(small) * (carried(small) - now) * water(0)
 			levels[i] -= n
+	levels[i] += n
+	free[i] += more
+	var then := Company.gain(self)
+	levels[i] -= n
+	free[i] -= more
+	gain *= then
+	if then != together:
+		for kind in levels.size():
+			gain += alone_of(kind) * (then - together)
 	return {"molt": false, "n": n, "price": price(i, n), "gain": gain, "more": more}
 
 
@@ -392,7 +416,7 @@ func water(where: int) -> float:
 
 ## The verb of a species at this depth, 0 to 1: its own place's and those from above.
 func verb(kind: int, where: int) -> float:
-	return lead(kind) if place_of(kind) <= where else 0.0
+	return lead(kind) if Company.at(self, kind) <= where else 0.0
 
 
 ## How many plain motes one of a typical catch stands for in this water.
@@ -432,7 +456,7 @@ func reach() -> float:
 func mote_worth(chain: float) -> float:
 	var bright: float = 1.0 + Balance.HAND[1].step * hand[1]
 	var seconds := Balance.MOTE_SECONDS * bright
-	return (Balance.MOTE_BASE * bright * pull() + seconds * rate()) * (1.0 + Balance.CHAIN_BONUS * (chain - 1))
+	return Company.catch_gain(self) * (Balance.MOTE_BASE * bright * pull() + seconds * rate()) * (1.0 + Balance.CHAIN_BONUS * (chain - 1))
 
 
 ## What a catch pays. weight: its motes, the precious ones counted as many as they are worth.
@@ -627,7 +651,9 @@ func depth() -> float:
 
 ## The light at which this tide's moon is full.
 func tide_need() -> float:
-	return Balance.TIDE_NEED * pow(Balance.TIDE_GROWTH, pow(tides, Balance.TIDE_BEND)) * (Balance.TIDE_SECOND if tides == 1 else 1.0)
+	if tides == 0:
+		return Balance.TIDE_NEED
+	return Balance.TIDE_NEED * Balance.TIDE_AGAIN * pow(Balance.TIDE_GROWTH, pow(tides, Balance.TIDE_BEND)) * (Balance.TIDE_SECOND if tides == 1 else 1.0)
 
 
 func tide_ready() -> bool:
@@ -676,6 +702,8 @@ func go_out() -> Dictionary:
 	visit = -1
 	visit_soon = -INF
 	stir_called = -1
+	lodgers.fill(-1)
+	settling.fill(0.0)
 	reeled = 0.0
 	rising = 0
 	stir = -1
@@ -879,8 +907,12 @@ func flow(seconds: float, rng: RandomNumberGenerator, even := false) -> Array[in
 			step = minf(step, bud_in)
 		if has("swarm") and not even:
 			step = minf(step, season_in)
+		for one in settling:
+			if one > 0.0:
+				step = minf(step, one)
 		earn(rate(even) * (1.0 + shoal_share()) * step)
 		left -= step
+		Company.pass_by(self, step)
 		shine = maxf(0.0, shine - step)
 		guest_in = maxf(0.0, guest_in - step)
 		if has("buoy"):

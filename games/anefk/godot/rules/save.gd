@@ -5,25 +5,28 @@ class_name Save
 ## creatures decide what is open and how full the moon is. 4: golden light in parts, and the golden catch.
 ## 5: what was laid while nobody was there, and its young. 6: the Pool wakes. 7: the first bud of each arm changes what one
 ## buys. A tide that began before that goes on without a current: only "rising" says that there is one. 8: visitors, and what they leave.
-const VERSION := 8
+## 9: who has moved in with whom.
+const VERSION := 9
 const FILE := "user://anefk.json"
 const NUMBERS: Array[String] = ["light", "tide", "ever", "drop_in", "played", "tide_time", "shine", "buoy", "bud_in", "season_in", "guest_in", "gold", "gold_rest", "stir_in", "quiet", "reeled"]
 const COUNTS: Array[String] = ["drops", "catches", "best_chain", "moondrops", "place", "tides", "pearls", "splits", "seasons", "charges", "goldens", "nudged", "rising"]
 const LISTS: Array[String] = ["levels", "free", "molts", "hand", "wonders", "visited", "shells", "golds", "broods", "woke", "tended", "led", "visits", "greets", "traces", "bounty"]
 
 
-static func encode(pool: Pool, now: float, muted: bool) -> String:
-	var data := {"game": "anefk", "version": VERSION, "time": now, "muted": muted,
+static func encode(pool: Pool, now: float, volume: float, before := Sounds.START) -> String:
+	var data := {"game": "anefk", "version": VERSION, "time": now, "volume": volume, "volume_before": before,
 		"low": pool.low, "planted": pool.planted, "season": pool.season}
 	for key in NUMBERS + COUNTS + LISTS:
 		data[key] = pool.get(key)
 	data.clutches = pool.clutches.map(func(one: Clutch) -> Array: return [one.kind, one.seconds, one.light])
 	data.fed = pool.fed
 	data.nears = pool.nears
+	data.lodgers = pool.lodgers
+	data.settling = pool.settling
 	return JSON.stringify(data, "", true, true)
 
 
-## {pool, time, muted}, or an empty dictionary when the text is no save. Odd values fall back to a new game's.
+## {pool, time, volume, before}, or an empty dictionary when the text is no save. Odd values fall back to a new game's.
 static func decode(text: String) -> Dictionary:
 	var json := JSON.new()
 	if text.is_empty() or json.parse(text) != OK or not json.data is Dictionary:
@@ -64,6 +67,7 @@ static func decode(text: String) -> Dictionary:
 		for n in mini(pool.nears.size(), data.nears.size()):
 			if is_number(data.nears[n]):
 				pool.nears[n] = clampf(data.nears[n], 0.0, 1.0)
+	company(pool, data.get("lodgers"), data.get("settling"))
 	for n in pool.traces.size():
 		pool.traces[n] = mini(pool.traces[n], 3)
 	pool.stir_in = minf(pool.stir_in, Stirs.AGAIN_MAX)
@@ -74,7 +78,21 @@ static func decode(text: String) -> Dictionary:
 	# closed while golden light was playing: its pieces sink
 	pool.gold_rest = minf(pool.gold_rest, pool.gold)
 	pool.end_gold(0.0)
-	return {"pool": pool, "time": data.time if is_number(data.get("time")) else 0.0, "muted": data.get("muted") == true}
+	# older saves only knew sound on or off
+	var volume: float = clampf(data.volume, 0.0, 100.0) if is_number(data.get("volume")) else (0.0 if data.get("muted") == true else Sounds.START)
+	var before: float = clampf(data.volume_before, 1.0, 100.0) if is_number(data.get("volume_before")) else Sounds.START
+	return {"pool": pool, "time": data.time if is_number(data.get("time")) else 0.0, "volume": volume, "before": before}
+
+
+## Only those who could move in at all are there.
+static func company(pool: Pool, who: Variant, times: Variant) -> void:
+	if not who is Array or pool.low:
+		return
+	for where in mini(pool.lodgers.size(), who.size()):
+		if is_number(who[where]) and Company.LODGERS[where].has(int(who[where])) and Company.enough(pool, int(who[where])):
+			pool.lodgers[where] = int(who[where])
+			var left: Variant = times[where] if times is Array and times.size() > where else null
+			pool.settling[where] = clampf(left, 0.0, Company.SETTLE) if is_number(left) else 0.0
 
 
 ## Its eggs follow from its time. One that no species of its place can have laid is nobody's.

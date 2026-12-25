@@ -10,7 +10,13 @@ enum Hands {NEVER, NOW_AND_THEN, ALWAYS}
 ## How it buys: what pays itself back first (by what the tiles say), the same but for the species that would take the
 ## lead from the planned one, what the tip of a molt says, only ever one species in each place, whatever is dearest, whatever is
 ## cheapest, any tile there is light for, or the cheapest that is no molt for as long as any creature can be hatched.
-enum Buys {INCOME, PLAN, TIP, ONE, DEAREST, CHEAPEST, ANY, SHY}
+## SEES looks at the whole income after a buy, with who leads and who finds room, and takes the way up to a molt and the molt for one.
+enum Buys {INCOME, PLAN, TIP, ONE, SEES, DEAREST, CHEAPEST, ANY, SHY}
+## Moves into this pool as soon as somebody can: who shall live in the hollow of the Pool and in that of the Kelp, or -1.
+var wish: Array[int] = []
+## when each of them moved in, and somebody first could: [the Pool, the Kelp]
+var moved: Array[float] = [-1.0, -1.0]
+var hollows: Array[float] = [-1.0, -1.0]
 
 ## What becomes of a clutch: now this, now that, always the same, or nothing.
 enum Answers {WATER, CATCH, HATCH, IGNORE}
@@ -377,7 +383,25 @@ func take(chain: int, ripe := 1.0) -> void:
 	pool.feed(chain * ripe)
 
 
+## Moves the ones in that it wants. Whoever waits for the Ribbons takes the Jellies and Frills until then.
+func arrange() -> void:
+	for where in 2:
+		if hollows[where] < 0.0 and Company.hollow(pool, where):
+			hollows[where] = time - began
+			reach_milestone("a hollow in " + Balance.PLACES[where].name)
+		if wish.is_empty():
+			continue
+		var who := wish[where]
+		if wish[1] == Company.RIBBON and not Company.enough(pool, Company.RIBBON):
+			who = [Company.JELLY, Company.FRILL][where]
+		if pool.lodgers[where] != who and Company.move_in(pool, where, who):
+			moved[where] = time - began
+			if who >= 0:
+				reach_milestone("%s move" % Beam.names(who))
+
+
 func shop() -> void:
+	arrange()
 	if buys >= Buys.DEAREST:
 		grab()
 		return
@@ -397,10 +421,13 @@ func shop() -> void:
 			if pool.known(i) and fits_plan(i):
 				var deal := pool.offer(i, 1)
 				var payback: float = deal.price / maxf(deal.gain, 1e-9)
+				if buys == Buys.SEES:
+					# the time until there is light for it counts as well
+					payback = minf(deal.price / maxf(pool.outlook(i, 1).rate, 1e-9) + deal.price / maxf(pool.rate(), 1e-9), seen_payback(i))
 				if far:
 					payback = minf(payback, molt_payback(i))
-				# the first of its kind is always worth having
-				if pool.levels[i] == 0:
+				# the first of its kind is always worth having, and so are those who shall move
+				if pool.levels[i] == 0 or wish.has(i) and pool.count(i) < Company.ENOUGH:
 					payback *= 0.2
 				if payback < best_time:
 					best = i
@@ -427,6 +454,21 @@ func molt_payback(kind: int) -> float:
 	var price := pool.price(kind, room) + pool.price(kind) * pow(Balance.SPECIES[kind].growth, room) * Balance.molt_cost(kind, pool.molts[kind])
 	var water := pool.water(Pool.place_of(kind))
 	return price / (pool.each(kind) * water * ((pool.count(kind) + room) * pool.molt_gain(kind) - pool.count(kind)))
+
+
+## The same by the whole income, whatever it does to the others.
+func seen_payback(kind: int) -> float:
+	if pool.molt_due(kind):
+		return INF
+	var n := Balance.molt_level(pool.molts[kind]) - pool.grown(kind)
+	var price := pool.price(kind, n) + pool.price(kind) * pow(Balance.SPECIES[kind].growth, n) * Balance.molt_cost(kind, pool.molts[kind])
+	var before := pool.rate()
+	pool.levels[kind] += n
+	pool.molts[kind] += 1
+	var more := pool.rate() - before
+	pool.levels[kind] -= n
+	pool.molts[kind] -= 1
+	return price / maxf(more, 1e-9) + price / maxf(before, 1e-9)
 
 
 func take_one(kind: int) -> bool:

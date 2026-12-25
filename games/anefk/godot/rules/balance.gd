@@ -42,9 +42,11 @@ const SPARK_EVERY := 2.0
 
 ## Light earned since the last tide at which the moon is full and the tide can go out. Every tide asks for more
 ## than the one before, or the late ones would shrink to minutes.
-const TIDE_NEED := 4.5e11
+const TIDE_NEED := 3.0e12
 const TIDE_GROWTH := 70.0
 const TIDE_BEND := 0.70
+## The later ones start from this part of the first: they were long enough before the creatures lived together.
+const TIDE_AGAIN := 0.2
 ## The second one asks for this many times more: the first buds help it more than any later ones help theirs.
 const TIDE_SECOND := 3.7
 ## A tide leaves this many pearls, more when it went on past the full moon: (light / need) ^ power.
