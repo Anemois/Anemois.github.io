@@ -137,6 +137,8 @@ const ENEMIES := {
 	"empress": ["Kaguya", "hex flurry heavy venom"]
 }
 const MOVES := {
+	"ram": ["Ram the gate", 5, ""],
+	"hunt": ["Hunt the fox", -1, ""],
 	"erase": ["Erasure", 0, ""],
 	"theft": ["Page theft", 0, "Next turn -1 energy"],
 	"jab": ["Ink strike", 0, ""],

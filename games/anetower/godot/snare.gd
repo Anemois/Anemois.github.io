@@ -2,7 +2,7 @@ extends RefCounted
 ## The Hound watches the first card of each turn. The broken links and
 ## the identity of the first cutter live in the fight until he escapes.
 const FOE := "hound"
-const GATE := "kitsune"
+const Watch := preload("watch.gd")
 const CALM := 3
 const GUARD := 6
 
@@ -40,4 +40,4 @@ static func rescue(r: Dictionary) -> void:
 
 
 static func guards(r: Dictionary) -> bool:
-	return r.has("hound") and r.fight.get("foe") == GATE and r.fight.turn == 1
+	return r.has("hound") and Watch.warden(r.fight) == Watch.WARDEN and r.fight.turn == 1

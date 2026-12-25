@@ -17,6 +17,7 @@ const Letter := preload("../letter.gd")
 const Orchard := preload("../orchard.gd")
 const Snare := preload("../snare.gd")
 const Postcards := preload("../postcards.gd")
+const Watch := preload("../watch.gd")
 var failed := false
 
 
@@ -858,7 +859,54 @@ func lost_hound() -> void:
 	check(r.fight.block == 0 and not Snare.guards(r), "Bramble guarded twice")
 
 
+func night_watch() -> void:
+	for tier in [1, 2, 3]:
+		var r := Climb.begin("akane", tier, 7919)
+		r.floor = 9
+		Climb.route(r)
+		var camp := r.duplicate(true)
+		Climb.choose(camp, 0)
+		Climb.leave(camp)
+		Climb.choose(camp, 0)
+		check(camp.fight.foe == "kitsune", "Camp lost the usual warden")
+		Climb.take_watch(r)
+		if tier == 1:
+			check(r.floor == 9 and not r.has("watch"), "Watch unlocked on D1")
+			continue
+		Climb.choose(r, 0)
+		check(Watch.active(r.fight) and r.fight.seal.size() == tier, "Wrong gate or seal")
+		for turn in Watch.CARTS:
+			check(not Pact.give(r), "Escorted without opening the road")
+			r.fight.hand = ["slash", "parry"]
+			check(Duel.play(r, turn % 2), "Opening suit")
+			var before := Duel.incoming(r.fight)
+			check(Pact.give(r) and r.fight.energy == 1, "Escort cost")
+			check(Duel.incoming(r.fight) == before + (-8 if turn != 1 else 8), "Wrong escort attack")
+			r = bytes_to_var(var_to_bytes(r))
+			check(not Pact.give(r), "Second cart after reload")
+			Climb.resolve(r)
+			check(r.screen == "battle", "Escaped before the last hit")
+			if turn == 0:
+				var rush := r.duplicate(true)
+				rush.fight.hp = 0
+				Climb.resolve(rush)
+				check(rush.wardens == ["kitsune"] and not rush.has("friends") and rush.carts == 1, "Damage bypassed escort")
+			if turn == 2:
+				var fatal := r.duplicate(true)
+				fatal.hp = 1
+				Duel.end_turn(fatal)
+				Climb.resolve(fatal)
+				check(fatal.screen == "lost" and fatal.wardens.is_empty(), "Dead escort earned a gate")
+			Duel.end_turn(r)
+			Climb.resolve(r)
+		check(r.screen == "chapter" and r.wardens == ["kitsune"] and r.friends == r.wardens, "Lost Tamamo")
+		check(r.gold == 30 + 16 + Watch.CARTS * Watch.GOLD, "Wrong convoy pay")
+		Climb.choose(r, 0)
+		check(r.floor == 11 and r.gifts == ["Shelter"], "Lost chapter light")
+
+
 func _initialize() -> void:
+	night_watch()
 	lost_hound()
 	taste_of_summer()
 	last_post()

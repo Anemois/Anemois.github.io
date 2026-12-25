@@ -20,6 +20,7 @@ const Snare := preload("snare.gd")
 const Chorus := preload("chorus.gd")
 const Lamps := preload("lamps.gd")
 const Postcards := preload("postcards.gd")
+const Watch := preload("watch.gd")
 const DOOR := Orchard.DOOR
 const REUNION := 10
 const LAST := 30
@@ -88,6 +89,12 @@ static func train(r: Dictionary, index: int) -> void:
 	r.bookmark = Forms.STYLES[r.style].card
 	r.deck[r.deck.find(Forms.TWIN)] = r.bookmark
 	enter(r, "duel")
+
+
+static func take_watch(r: Dictionary) -> void:
+	if Watch.offered(r):
+		r.watch = true
+		advance(r)
 
 
 static func follow_moth(r: Dictionary) -> void:
@@ -200,11 +207,15 @@ static func resolve(r: Dictionary) -> void:
 		if "Dew" in r.charms:
 			r.hp = mini(r.max_hp, r.hp + 4)
 		if f.boss:
+			var warden := Watch.warden(f)
+			if Watch.active(f):
+				r.carts = f.get("offerings", 0)
+				r.gold += r.carts * Watch.GOLD
 			if Pact.complete(f):
 				if not r.has("friends"):
 					r.friends = []
-				r.friends.append(f.foe)
-			r.wardens.append(f.foe)
+				r.friends.append(warden)
+			r.wardens.append(warden)
 			r.hp = r.max_hp
 			if r.floor == REUNION and r.has("errand"):
 				r.screen = "reunion"

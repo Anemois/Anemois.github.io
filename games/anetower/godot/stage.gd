@@ -30,6 +30,8 @@ const Snare := preload("snare.gd")
 const SnareView := preload("snare_view.gd")
 const Chorus := preload("chorus.gd")
 const ChorusView := preload("chorus_view.gd")
+const Watch := preload("watch.gd")
+const WatchView := preload("watch_view.gd")
 const CONTACT := .56
 const FOE_MOVES := ["enemy", "intercept", "erase", "save"]
 const GROUND := 448.0
@@ -135,7 +137,7 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	var suit := Familiar.suit_for(r)
 	var mailing := motion in ["stamp", "deliver"]
 	var reunion := motion == "reunite"
-	var signaling := mailing or reunion or motion in ["shelter", "relight", "borrow", "tend"]
+	var signaling := mailing or reunion or motion in ["shelter", "relight", "borrow", "tend", "escort"]
 	var defending := guarding or signaling or motion == "ward" or (assisting and suit == "Ward")
 	var active := not motion.is_empty()
 	var hero_color := Color(Book.HEROES[r.hero].color)
@@ -190,7 +192,7 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	if f.foe == Reader.FOE:
 		reflection(p, sheet, Vector2(fx + 26, GROUND), enemy, not enemy and not defending and damage > 0, t, hit)
 	else:
-		var folder := "bosses/" if f.boss else "foes/"
+		var folder := "bosses/" if f.boss and not Watch.active(f) else "foes/"
 		var flash := kick if not enemy and not signaling and not cutting else 0.0
 		actor(p, folder + f.foe + "-battle", 4, foe_frame,
 			Vector2(fx - 40, GROUND + 25 + sin(p.clock * 2.8) * 4 - leap), 357 if f.boss else 322, flash)
@@ -207,7 +209,7 @@ static func exchange(p: Page, r: Dictionary, motion: String, t: float, damage: i
 	if Duel.sheltered(f) or intercept:
 		var opacity := 1.0 - hit if intercept else 1.0
 		p.draw_arc(Vector2(hx, 313), 137, -1.25, 1.17, 46, Color(p.AQUA, opacity), 4, true)
-	if not active or mailing or motion == "borrow":
+	if not active or mailing or motion in ["borrow", "escort"]:
 		return
 	if motion == "tend":
 		Street.fly(p, r, Vector2(hx + 76, 299), t, CONTACT)
@@ -304,6 +306,13 @@ static func draw(p: Page, r: Dictionary, motion: String, t: float, damage: int, 
 	var pages: bool = f.foe == Ink.FOE
 	if pages:
 		Folio.defend(p, r)
+	elif Watch.active(f):
+		var escort := motion == "escort"
+		WatchView.convoy(p, r, escort, t)
+		if escort or not Pact.given(f):
+			var u := smoothstep(.1, .96, t) if escort else 0.0
+			var fox := Vector2(681 - 247 * u, 390 - 13 * sin(u * PI))
+			actor(p, "bosses/kitsune-battle", 4, mini(15, int(t * 16)) if escort else 0, fox, 98, 0)
 	elif f.boss:
 		peace(p, r)
 	elif f.foe == Reader.FOE:

@@ -18,6 +18,7 @@ const Clockflower := preload("clockflower.gd")
 const Letter := preload("letter.gd")
 const Snare := preload("snare.gd")
 const Chorus := preload("chorus.gd")
+const Watch := preload("watch.gd")
 const Postcards := preload("postcards.gd")
 const Breakfast := preload("breakfast.gd")
 
@@ -48,7 +49,7 @@ func _process(delta: float) -> void:
 	clock += delta
 	if motion:
 		var last := progress
-		var long_move := motion in Stage.FOE_MOVES or motion in ["borrow", "partner", "tend", "deliver", "free_hound"]
+		var long_move := motion in Stage.FOE_MOVES or motion in ["borrow", "partner", "tend", "deliver", "free_hound", "escort"]
 		var duration := .76 if long_move else .54
 		if motion == "reunite":
 			duration = 1.25
@@ -196,6 +197,7 @@ func dispatch(action: String) -> void:
 			return
 		"train": Climb.train(run, index)
 		"moth": Climb.follow_moth(run)
+		"watch": Climb.take_watch(run)
 		"pick": Climb.choose(run, index)
 		"modify":
 			panel = ""
@@ -230,7 +232,7 @@ func fight(action: String, index: int) -> void:
 				motion = "shelter" if Duel.sheltered(run.fight) else "relight"
 		"give":
 			if Pact.give(run):
-				motion = "give"
+				motion = "escort" if Watch.active(run.fight) else "give"
 		"skill":
 			if Duel.skill(run):
 				motion = "bell" if Duel.rings(before.fight) else "skill"

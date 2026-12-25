@@ -2,6 +2,7 @@ extends RefCounted
 ## An optional victory in a live warden duel. Older runs have no offerings.
 const Book := preload("book.gd")
 const Duel := preload("duel.gd")
+const Watch := preload("watch.gd")
 const LIGHT := 6
 const HOUR := 1
 
@@ -24,6 +25,8 @@ static func requirement(r: Dictionary, foe: String) -> String:
 
 
 static func complete(f: Dictionary) -> bool:
+	if Watch.active(f):
+		return Watch.all_sent(f) and (f.hp <= 0 or f.get("arrived", false))
 	return f.boss and f.get("offerings", 0) == goal(f.foe)
 
 
@@ -37,6 +40,8 @@ static func available(r: Dictionary) -> bool:
 	var f: Dictionary = r.fight
 	if not f.boss or f.hp <= 0 or given(f) or complete(f):
 		return false
+	if Watch.active(f):
+		return f.matched > 0 and f.energy >= Watch.COST and not Watch.all_sent(f)
 	match f.foe:
 		"kitsune": return f.block >= LIGHT
 		"archivist": return Duel.sealed(f) and f.energy >= HOUR
@@ -49,6 +54,9 @@ static func give(r: Dictionary) -> bool:
 		return false
 	var f: Dictionary = r.fight
 	match f.foe:
+		Watch.FOE:
+			f.energy -= Watch.COST
+			f.attack += Watch.shift(f)
 		"kitsune": f.block -= LIGHT
 		"archivist": f.energy -= HOUR
 		"empress":

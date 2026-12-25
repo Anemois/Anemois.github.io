@@ -34,6 +34,8 @@ const Orchard := preload("orchard.gd")
 const OrchardView := preload("orchard_view.gd")
 const SnareView := preload("snare_view.gd")
 const Postcards := preload("postcards.gd")
+const Watch := preload("watch.gd")
+const WatchView := preload("watch_view.gd")
 const ROOMS := {
 	"duel": ["Cross the stacks", "Defeat a story. Draft a card and earn 16 gold."],
 	"elite": ["Hunt a legend", "Harder duel. Upgraded draft and 32 gold."],
@@ -106,6 +108,9 @@ static func journey(p: Page, r: Dictionary) -> void:
 		p.art.get_art("heroines/" + r.hero + "-battle")
 		if r.has("partner"):
 			p.art.get_art("heroines/" + r.partner + "-battle")
+		if Watch.offered(r) or Watch.at_gate(r):
+			WatchView.road(p, r)
+			return
 		if Orchard.opening(r):
 			OrchardView.opening(p)
 			return
@@ -243,6 +248,11 @@ static func journey(p: Page, r: Dictionary) -> void:
 			var title := "Dawn returns" if won else "Chapter reclaimed"
 			if warden in friends:
 				title = "A seat at sunrise" if won else "A new companion"
+			if Watch.at_gate(r) and r.screen == "chapter":
+				title = "The bridge holds    /    +%d gold" % (r.carts * Watch.GOLD)
+				answer = "Tamamo stays behind to walk the rest of the children home."
+				if warden in friends:
+					answer = "“They’re all home.” Tamamo falls into step beside you."
 			p.center("Lost in the stacks" if lost else title, 869, 287, 38)
 			p.center("A new path will open on your next climb." if lost else answer, 869, 351, 18)
 			if won:

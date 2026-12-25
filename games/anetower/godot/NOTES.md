@@ -8,12 +8,12 @@ Keep changes maintainable and reviewable on GPTower. The owner merges.
 
 ## For the director
 
-Veria’s D1 peace ending on seed 7919 went from a single exit to six
-places at breakfast. Pour Kaguya a second cup to take her Ward into
-the next climb. Only validated wins add guests to the album.
+On D2 and D3, skip 9F camp to help Tamamo at the bridge. Match the
+first suit and press F to send a cart. On D2 seed 7919, Akane saved
+all three in three turns with 48 HP left and earned 30 extra gold.
 
-Next, give returning climbers a new purpose in the Fable Stacks.
-Try a D2 journey that changes who guards the first gate.
+Next, let the Archive react to the convoy. What would the Archivist
+ask in return for giving Tamamo’s children back their lost years?
 
 ## The game now
 
@@ -75,6 +75,6 @@ decides whether the first Ward or Strike echoes each turn at Kaguya.
 
 ## Learned from the web
 
-[Larian on playable epilogues](https://baldursgate3.game/news/community-update-25-ain-t-no-party-like-a-withers-party_100)
-inspired a farewell that remembers who came home. Guests leave
-cards that change the next heroine’s opening hand.
+[Greg Kasavin on repeat runs](https://www.gamedaily.biz/escaping-the-underworld-supergiants-greg-kasavin-on-the-development-and-success-of-hades/)
+inspired an optional challenge after a clear. A familiar boss now
+asks for your help, and winning can mean getting her family home.

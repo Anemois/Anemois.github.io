@@ -15,6 +15,7 @@ const Rounds := preload("rounds.gd")
 const Orchard := preload("orchard.gd")
 const Snare := preload("snare.gd")
 const Chorus := preload("chorus.gd")
+const Watch := preload("watch.gd")
 const Ink := preload("ink.gd")
 const NEED := {"veria": 5, "akane": 3, "shiro": 12, "homura": 6}
 const METER := {"veria": "poison", "akane": "combo", "shiro": "block", "homura": "heat"}
@@ -31,7 +32,9 @@ static func start(r: Dictionary, foe: String, elite: bool) -> void:
 		"poison": 0, "heat": 0, "curse": 0, "turn": 0, "draw": r.deck.duplicate(),
 		"discard": [], "hand": [], "phase_two": false
 	}
-	if foe == Ink.FOE:
+	if foe == Watch.WARDEN and Watch.at_gate(r):
+		r.fight.foe = Watch.FOE
+	elif foe == Ink.FOE:
 		Ink.open(r)
 	elif foe == Snare.FOE:
 		Snare.open(r.fight)
@@ -81,6 +84,8 @@ static func deal(r: Dictionary) -> void:
 	draw_hand(r)
 
 	var pattern: PackedStringArray = Book.ENEMIES[f.foe][1].split(" ")
+	if Watch.active(f):
+		pattern = PackedStringArray(Watch.PATTERN)
 	f.phase_two = f.boss and f.hp * 2 <= f.max_hp
 	f.move = pattern[(f.turn - 1) % pattern.size()]
 	var first := "Strike" if (f.turn + r.wing) % 2 == 1 else "Ward"
@@ -114,7 +119,7 @@ static func cursed(f: Dictionary) -> bool:
 	return not sheltered(f) and not sealed(f) and Book.MOVES[f.move][2] != ""
 
 
-static func incoming(f: Dictionary) -> int:
+static func incoming(f: Dictionary, adjustment := 0) -> int:
 	if sheltered(f):
 		return 0
 	var power: int = Ink.pressure(f) if f.foe == Ink.FOE else f.attack
@@ -122,7 +127,7 @@ static func incoming(f: Dictionary) -> int:
 		if Reader.after_turn(f) <= 0:
 			return 0
 		power += Reader.swing(f)
-	return maxi(0, power - (6 if sealed(f) else 0))
+	return maxi(0, power + adjustment - (6 if sealed(f) else 0))
 
 
 static func through(f: Dictionary) -> int:
@@ -294,6 +299,10 @@ static func end_turn(r: Dictionary, cover := false) -> void:
 		if f.move == "venom":
 			r.hp -= 3
 	if r.hp <= 0:
+		return
+	# The last cart is still on the bridge until the attack has landed.
+	if Watch.all_sent(f):
+		f.arrived = true
 		return
 	Crossing.defend(f, r.hp == before_hit)
 	if Crossing.complete(f):
