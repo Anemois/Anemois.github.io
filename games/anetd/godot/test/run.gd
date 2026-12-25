@@ -6,6 +6,7 @@ const SkyTests := preload("res://test/sky.gd")
 const Games := preload("res://test/games.gd")
 const HandTests := preload("res://test/hand_tests.gd")
 const MoodTests := preload("res://test/mood_tests.gd")
+const TallyTests := preload("res://test/tally_tests.gd")
 const CarryTests := preload("res://test/carry_tests.gd")
 const DockTests := preload("res://test/dock_tests.gd")
 const VolumeTests := preload("res://test/volume_tests.gd")
@@ -50,6 +51,7 @@ func _initialize() -> void:
 	just_in_time()
 	judgement()
 	moods()
+	tallies()
 	carrying()
 	answers()
 	no_place_is_always_good()
@@ -95,6 +97,15 @@ func dock() -> void:
 	tests.arena = arena
 	tests.run = run
 	tests.root = root
+	tests.all()
+
+
+## What each tower is told after a wave, in tally_tests.gd.
+func tallies() -> void:
+	var tests := TallyTests.new()
+	tests.expect = expect
+	tests.arena = arena
+	tests.run = run
 	tests.all()
 
 
@@ -812,7 +823,7 @@ func moving() -> void:
 	battle.lives = 1
 	battle._spawn("plain", 2, battle.route.length - 7)
 	run(battle, 3.0)
-	expect(battle.tries == 1 and tower.pos == from and tower.waiting(), "after a lost wave the plan still waits")
+	expect(battle.tries == 1 and tower.pos == from and tower.waiting(), "after a lost wave a plan that does not help there still waits")
 	battle.hurry_up()
 	run(battle, 0.2)
 	expect(battle.phase == Battle.Phase.FIGHT, "the player can start the wave again at once")

@@ -115,8 +115,7 @@ func words() -> void:
 
 ## In the first windy waves of a new game two places close together decide: at one the wave gets through, at the other not.
 func first_waves() -> void:
-	var saves := Places.newcomer(range(3, 9))
-	for wave: int in saves:
-		var pair := Places.pair(saves[wave], wave)
+	for wave: int in Places.firsts():
+		var pair: Dictionary = Places.known(wave)
 		print("wave %d, two places: %s" % [wave, pair])
 		expect.call(not pair.is_empty() and pair.leaks[0] == 0 and pair.leaks[1] >= 3, "wave %d has a right and a wrong place close together" % wave)

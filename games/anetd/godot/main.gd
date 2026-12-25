@@ -10,31 +10,9 @@ const Hud := preload("res://ui/hud.gd")
 const Pier := preload("res://view/pier.gd")
 const Demo := preload("res://demo.gd")
 const GustView := preload("res://view/gust_view.gd")
+const TallyView := preload("res://view/tally_view.gd")
 const CarryView := preload("res://view/carry_view.gd")
 const Hand := preload("res://hand.gd")
-
-const HINTS := {
-	"gust": "They slip away! Hold the mouse on the river by your towers, then let go: once a wave you turn the wind.",
-	"place": "Pick a tower below and put it beside the air current.",
-	"ghost": "The pale river is where the next wind will take it, and at the top you see who comes with it.",
-	"move": "Drag a tower along the pale river. The words tell how it meets the next wave there. Moving is free.",
-	"plain": "A crowd comes next. Strung out they sway aside. In the lull, lit up on the pale river, one hit knocks into others.",
-	"swift": "Swift ones come next. Racing by they are only grazed. They hang still in the lull, lit up on the pale river.",
-	"plated": "Armour comes next. Its plates rattle open in the rapids, lit up on the pale river.",
-	"flow": "Balloons race where the air runs thin, and crawl where it is wide.",
-	"rise": "You have come far enough to rise to a higher sky. There is no hurry.",
-	"start": "Build a whole harbour at once: nothing comes before you press Start.",
-	"ships": "Three ships wait at the pier. Each brings a cargo, and the winds of the next 5 waves.",
-	"upgrade": "Click a tower to upgrade it. It takes one of its two paths, for good: point at a level to see it first.",
-}
-
-## Why a wave was lost, when the towers did reach the route: by the kind that got through most.
-const REASONS := {
-	"plain": "Strung out, the crowd swayed aside. In the lull they bunch and hits knock into others: put a strong tower there.",
-	"swift": "The swift ones raced by, only grazed. They hang still in the lull: put a strong tower there.",
-	"plated": "Armour got through. Any hit opens it in the rapids; a Long lance or a Grand finale opens it anywhere.",
-	"airship": "The airship got through. Put your strongest towers where it crawls.",
-}
 
 const CLIMB_TIME := 5.2
 ## The first time that towers make something new together the game nearly stands still for so long (seconds), to look at it.
@@ -51,6 +29,7 @@ var balloons_view := BalloonsView.new()
 var gust_view := GustView.new()
 var carry_view := CarryView.new()
 var effects := Effects.new()
+var tally_view := TallyView.new()
 var hud := Hud.new()
 var hand := Hand.new()
 var sound := Sound.new()
@@ -165,7 +144,7 @@ func _ready() -> void:
 
 ## Everything on the field, from back to front.
 func _parts() -> Array[Node2D]:
-	return [route_view, harbour, pier, towers_view, balloons_view, carry_view, gust_view, effects]
+	return [route_view, harbour, pier, towers_view, balloons_view, carry_view, gust_view, effects, tally_view]
 
 
 func _build_sky() -> void:
@@ -226,6 +205,7 @@ func _start_over() -> void:
 	for part in _parts():
 		part.set("battle", battle)
 	hand.battle = battle
+	tally_view.forget()
 	hud.rebind(battle)
 	Skies.paint(sky.material, 0)
 	_let_go()
@@ -299,12 +279,13 @@ func _rise(delta: float) -> void:
 	_climb += delta
 	if before < half and _climb >= half:
 		Ascent.rise(battle, _pennant)
+		tally_view.forget()
 		_drop_hint()
 		_save()
 	var part := clampf(_climb / CLIMB_TIME, 0.0, 1.0)
 	var over := _climb >= half
 	var sunk := -760.0 * pow(1.0 - (part - 0.5) * 2.0, 3.0) if over else 900.0 * pow(part * 2.0, 2.4)
-	for each: Node2D in [route_view, pier, towers_view, balloons_view, carry_view, gust_view, effects]:
+	for each: Node2D in [route_view, pier, towers_view, balloons_view, carry_view, gust_view, effects, tally_view]:
 		each.position.y = sunk
 	harbour.position.y = -26.0 * sin(PI * part)
 	var thick := sin(PI * part)
@@ -350,6 +331,7 @@ func _process(delta: float) -> void:
 			_left_over -= Tuning.STEP
 			steps += 1
 		_left_over = minf(_left_over, Tuning.STEP)
+	hud.rivers.assign([battle.outlook.routes[0], battle.outlook.routes[1]] if battle.phase == Battle.Phase.FIGHT else [battle.outlook.routes[0]])
 	_show_events()
 
 	if _climb >= 0.0:
@@ -387,6 +369,7 @@ func _process(delta: float) -> void:
 	route_view.update(delta if looks else moving)
 	pier.update(delta)
 	harbour.update(delta)
+	towers_view.room = hud.free_field()
 	towers_view.update(delta if looks else moving, delta)
 	balloons_view.update(moving)
 	carry_view.update(moving, delta, towers_view.deeds.subject)
@@ -394,6 +377,14 @@ func _process(delta: float) -> void:
 	gust_view.update(0.0 if still else delta)
 	effects.update(moving)
 	hud.update(delta)
+	var shown := towers_view.shown()
+	if shown and shown.pos.y < 330.0 or towers_view.dragged and towers_view.spot.y < 330.0:
+		hud.yield_banner()
+	tally_view.quiet = [shown] if shown else []
+	tally_view.busy = towers_view.spot if towers_view.placing != "" or towers_view.dragged else null
+	tally_view.banner = Rect2(hud.banner_box().position - world.position, hud.banner_box().size)
+	tally_view.banner_seen = hud.banner_seen()
+	tally_view.update(0.0 if still else delta)
 	# time thickens while the hand aims, and it goes quiet
 	sound.update(delta, 0.0 if paused or hand.aims() else battle.wind.length())
 	_guide(delta)
@@ -423,7 +414,7 @@ func _show_events() -> void:
 	for event in battle.events:
 		match event[0]:
 			"pop":
-				effects.pop(event[1], Tuning.LAYER_COLOR[mini(event[2], 5)])
+				effects.pop(event[1], Tuning.LAYER_COLOR[mini(event[2], 5)], event[4])
 				sound.pop()
 			"fire":
 				effects.muzzle(event[1])
@@ -471,12 +462,15 @@ func _show_events() -> void:
 				_hint_time = 0.0
 				hud.hint(Carry.FINDS[event[1]].tells, true)
 				_save()
-			"chip":
-				effects.chip(event[1])
-				sound.play("chip", -16.0, randf_range(0.95, 1.1))
 			"graze":
-				effects.graze(event[1], event[2] == "swift")
-				sound.play("puff", -23.0, randf_range(1.5, 1.8), 0.14)
+				effects.graze(event[1], event[3], event[2] == "plated", event[4])
+				if event[2] == "plated":
+					sound.play("chip", -19.0, randf_range(0.7, 0.8), 0.1)
+				else:
+					sound.play("puff", -23.0, randf_range(1.5, 1.8), 0.14)
+			"bite":
+				effects.bite(event[1])
+				sound.play("place", -21.0, randf_range(1.7, 2.0), 0.09)
 			"knock":
 				effects.knock(event[1], event[2])
 				sound.play("place", -20.0, randf_range(1.5, 1.8), 0.09)
@@ -538,6 +532,7 @@ func _show_events() -> void:
 				if _saved_by_gust > 0:
 					hud.banner("Your gust saved the harbour", "%d were as good as through when the wind turned." % _saved_by_gust, 3.4)
 				_saved_by_gust = 0
+				tally_view.tell(false)
 				harbour.sweep = 1.0
 				effects.word(Harbour.LAMP + Vector2(0, -46), "+%d" % event[2], Look.ACCENT)
 				sound.play("clear", -9.0)
@@ -552,9 +547,14 @@ func _show_events() -> void:
 				effects.fly_off(event[3])
 				hud.banner("The harbour goes dark", "Wave %d comes again, %s. %s" % [event[1],
 					"in the same wind" if battle.tries < 2 else "but wearier",
-					"The harbour lends you %d gold; what this wave has paid, it won't pay twice." % event[2] if event[2] > 0
-					else "It holds only the gold it has not paid yet."], 5.0)
-				_reason = _why_lost(event[4], event[5])
+					"The harbour lends you %d gold." % event[2] if event[2] > 0
+					else "It holds only the gold it has not paid yet."], 3.6)
+				if _hint_now == "gust":
+					# nothing slips away any more when it comes again
+					_hint_now = ""
+				_reason = Words.lost(battle, event[5], event[6])
+				towers_view.hush()
+				tally_view.tell(true, event[6])
 				hud.hint(_reason)
 				# the reason stands where the dock is: unless the player is busy with it, it makes room
 				if hud.panel.visible and _pressed == null and not hud.panel.under(get_viewport().get_mouse_position()):
@@ -571,7 +571,7 @@ func _show_events() -> void:
 			"start":
 				if _reason != "":
 					_reason = ""
-					hud.hint(HINTS.get(_hint_now, ""), _hint_now == "gust")
+					hud.hint(Words.HINTS.get(_hint_now, ""), _hint_now == "gust")
 				if battle.chained() and event[1] == int(battle.course.first):
 					sound.play("chain", -7.0, 0.8)
 				hud.banner("Wave %d" % event[1], Wind.title(battle.wind) + (", an airship is coming" if event[1] % 10 == 0 else ""))
@@ -594,14 +594,6 @@ func _show_events() -> void:
 	battle.events.clear()
 
 
-func _why_lost(late: int, worst: String) -> String:
-	var count := battle.towers.size()
-	if late > 0 and late * 4 >= count:
-		return "The wind took the river away: %s hardly touched it. Drag %s back to it." % [
-			"your tower" if count == 1 else "%d of %d towers" % [late, count], "it" if late == 1 else "them"]
-	return REASONS[worst]
-
-
 ## One line of help at a time, each shown once.
 func _guide(delta: float) -> void:
 	# after a lost wave its place belongs to the reason, and to the dock while a tower is chosen
@@ -610,7 +602,7 @@ func _guide(delta: float) -> void:
 	if gust_view.needed and _reason == "" and _hint_now != "gust" and not "gust" in hints_seen:
 		_hint_now = "gust"
 		_hint_time = 0.0
-		hud.hint(HINTS.gust, true)
+		hud.hint(Words.HINTS.gust, true)
 	if _reason != "":
 		pass
 	elif _hint_now == "":
@@ -635,7 +627,7 @@ func _guide(delta: float) -> void:
 		if next != "":
 			_hint_now = next
 			_hint_time = 0.0
-			hud.hint(HINTS[next])
+			hud.hint(Words.HINTS[next])
 	else:
 		var done := _hint_time > 11.0
 		if _hint_now == "place":
@@ -665,13 +657,13 @@ func _guide(delta: float) -> void:
 ## The kind that leads the next wave, when it is one with a rule the player has not met yet.
 func _news() -> String:
 	for kind: String in Waves.leads(battle.wave + 1):
-		if kind in HINTS and not kind in hints_seen:
+		if kind in Words.HINTS and not kind in hints_seen:
 			return kind
 	return ""
 
 
 func _drop_hint() -> void:
-	if _hint_now in HINTS and not _hint_now in hints_seen:
+	if _hint_now in Words.HINTS and not _hint_now in hints_seen:
 		hints_seen.append(_hint_now)
 	_hint_now = ""
 	hud.hint("")
@@ -689,6 +681,14 @@ func _tower_at(at: Vector2) -> Tower:
 		if tower.pos.distance_to(at) < (27.0 if nearest == null else nearest.pos.distance_to(at)):
 			nearest = tower
 	return nearest
+
+
+## The tower whose grey ghost waits here for its wind.
+func _ghost_at(at: Vector2) -> Tower:
+	for tower in battle.towers:
+		if tower.leaving() and tower.plan.distance_to(at) < 27.0:
+			return tower
+	return null
 
 
 func _choose(tower: Tower) -> void:
@@ -832,6 +832,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_place(event.shift_pressed)
 			else:
 				_pressed = _tower_at(world.get_local_mouse_position())
+				if _pressed == null:
+					_pressed = _ghost_at(world.get_local_mouse_position())
 				_pressed_at = get_viewport().get_mouse_position()
 				if _pressed == null:
 					_choose(null)

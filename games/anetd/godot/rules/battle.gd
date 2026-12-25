@@ -5,6 +5,8 @@ extends RefCounted
 
 enum Phase {WAIT, BREAK, FIGHT}
 
+## A plan goes ahead after a loss when all towers together do so much more with it.
+const BETTER := 1.01
 const CELL := 64.0
 const GRID_W := 24
 const GRID_H := 14
@@ -79,6 +81,8 @@ var events: Array[Array] = []
 var time := 0.0
 ## Only for test/judge.gd: how much tougher everything is, to find out by how much a layout wins.
 var trial := 1.0
+## The tower whose hit is being dealt, for its tally. Null: nobody's.
+var striker: Tower = null
 ## True while a whirl shares a wound, so that a shared wound is not shared again.
 var echoing := false
 var _knocking := false
@@ -203,6 +207,12 @@ func lights() -> Array[Dictionary]:
 	return _lights
 
 
+## Whether the weak place of a kind that leads that wave is pointed out: at the first meeting, and once the wave was lost.
+## After that the river itself shows it.
+func shows_weak(number: int, kind: String) -> bool:
+	return number == wave and tries > 0 or height == 0 and Waves.is_lesson(number, kind)
+
+
 func wind_of(number: int) -> Vector2:
 	return forecast.get(number, Wind.vector(number))
 
@@ -227,6 +237,8 @@ func enter_wave(number: int) -> void:
 	breaths.clear()
 	clouds.clear()
 	_cracks.clear()
+	for tower in towers:
+		tower.glanced(-INF)
 	_muster()
 	if towers.is_empty():
 		# nobody is left with nothing: there is always enough for a first tower
@@ -377,6 +389,8 @@ func _fight(dt: float) -> bool:
 			tower.heat = move_toward(tower.heat, minf(1.0, tower.crowd / Tuning.SPIN_CROWD) if busy else 0.0, dt / Tuning.SPIN_UP)
 			quick *= 1.0 + tower.heat * float(tower.stats.spin)
 		tower.wait -= dt * quick
+		if tower.glancing > 0.0:
+			tower.glanced(-Tower.FORGETS * dt)
 		if tower.sail >= 1.0:
 			if tower.wait <= 0.0:
 				Arms.use(self, tower)
@@ -388,6 +402,7 @@ func _fight(dt: float) -> bool:
 	if _ticks % 30 == 0:
 		_smoulder()
 	_burst_cracks(dt)
+	striker = null
 	_sweep()
 	return true
 
@@ -406,6 +421,8 @@ func _win(which: int, earned: float, more := 0) -> void:
 			ledger.erase(wave_paid)
 	for tower in towers:
 		tower.still += 1
+	Tally.report(self, which)
+	Tally.clear(self, which)
 	events.append(["clear", which, bonus])
 
 
@@ -580,7 +597,7 @@ func _leak(b: Balloon) -> void:
 
 
 ## The harbour goes dark: the same wave again, with everything the player has.
-## The event also says why: how many towers hardly touched the route, and which kind did the most harm.
+## The event also says why: how many towers hardly touched the route, which kind did the most harm, and see Tally.blame.
 func _lose() -> void:
 	if not behind.is_empty():
 		wave = behind.wave
@@ -599,9 +616,13 @@ func _lose() -> void:
 	for kind: String in _leaked:
 		if _leaked[kind] > _leaked.get(worst, 0):
 			worst = kind
-	events.append(["lost", wave, lent, last, late(0).size(), worst])
+	Tally.report(self, wave)
+	events.append(["lost", wave, lent, last, late(0).size(), worst, Tally.blame(self, wave, worst)])
+	# also of the next wave, which was called too early
+	Tally.clear(self, wave + 1)
 	darts.clear()
 	enter_wave(wave)
+	_rethink()
 
 
 func _sweep() -> void:
@@ -658,7 +679,7 @@ func in_reach(tower: Tower) -> Array[Balloon]:
 func hurt(b: Balloon, damage: float, breaks: bool, gifts := 0) -> void:
 	if b.layers <= 0:
 		return
-	b.squash = 1.0
+	var tally := striker.tally(b.wave) if striker else null
 	if not echoing:
 		damage *= _lamp
 		if _last_light:
@@ -675,6 +696,7 @@ func hurt(b: Balloon, damage: float, breaks: bool, gifts := 0) -> void:
 	if b.bound > 0 and not echoing:
 		Arms.wound(self, b, damage, breaks)
 	var full := Mood.caught(self, b)
+	var weak := Route.inside(Mood.stretch(route, b.kind), b.d)
 	damage *= Mood.grip(self, b)
 	if b.kind == "plain" and not _knocking and _depth == 0 and not echoing and Route.inside(route.lull, b.d):
 		_knock(b, damage)
@@ -684,8 +706,10 @@ func hurt(b: Balloon, damage: float, breaks: bool, gifts := 0) -> void:
 		breaks = breaks or loose
 		b.armour = 0.0 if breaks else b.armour - damage * Tuning.CHIP
 		if b.armour > 0.0:
-			events.append(["chip", b.pos])
+			_glance(b, tally)
 			return
+		full = true
+		b.squash = 1.0
 		_lose_armour(b)
 		if loose:
 			# the clatter shakes loose the plates around it too
@@ -693,25 +717,39 @@ func hurt(b: Balloon, damage: float, breaks: bool, gifts := 0) -> void:
 				if other.armour > 0.0:
 					_lose_armour(other)
 		if not breaks:
+			if tally:
+				tally.hit(b.kind, weak)
+				striker.glanced(-3.0)
 			return
 	if b.kind == "plated" and Route.inside(route.rapids, b.d):
 		damage *= Mood.SHAKEN
 	b.hp -= damage
 	if not full and b.hp > 0.0:
-		events.append(["graze", b.pos, b.kind])
+		_glance(b, tally)
+	else:
+		b.squash = 1.0
+		if tally:
+			tally.hit(b.kind, weak)
+			striker.glanced(-3.0)
+		if full and weak and b.hp > 0.0:
+			events.append(["bite", b.pos, b.kind])
 	if b.kind == "airship":
 		if b.hp <= 0.0:
+			if tally:
+				tally.pop(b.kind)
 			_burst_airship(b)
 		return
 	while b.hp <= 0.0 and b.layers > 0:
-		events.append(["pop", b.pos, b.layers, b.kind])
+		events.append(["pop", b.pos, b.layers, b.kind, weak])
+		if tally:
+			tally.pop(b.kind)
 		_purse += Tuning.layer_gold(wave) * _pay * (Pennants.LAST_PAY if _last_light and b.d > _last_from else 1.0)
 		_earn(int(_purse), b.wave)
 		_purse -= int(_purse)
 		if b.chill > 0.0 and b.crack_count > 0 and _depth < Tuning.FROST_CHAIN:
 			_cracks.append({
 				"pos": b.pos, "radius": b.crack, "count": b.crack_count, "from": b.id, "depth": _depth + 1,
-				"left": Tuning.FROST_BEAT, "chill": b.chill if b.catching else 0.0, "slow": b.slow,
+				"left": Tuning.FROST_BEAT, "chill": b.chill if b.catching else 0.0, "slow": b.slow, "by": striker,
 			})
 		if not embers.is_empty():
 			Arms.feed(self, b.pos)
@@ -719,6 +757,16 @@ func hurt(b: Balloon, damage: float, breaks: bool, gifts := 0) -> void:
 		b.hp += b.hp_max
 	if b.layers > 0:
 		b.refresh_pace()
+
+
+## A hit that does next to nothing: the balloon does not even flinch.
+func _glance(b: Balloon, tally: Tally) -> void:
+	b.squash = maxf(b.squash, 0.15)
+	if tally:
+		tally.glance(b.kind)
+		striker.glanced(1.0)
+	var way := (b.pos - striker.pos).angle() if striker else 0.0
+	events.append(["graze", b.pos, b.kind, way, striker != null and striker.kind == "needler"])
 
 
 ## Shoulder to shoulder in the lull: a hit on one knocks into those that touch it.
@@ -735,6 +783,8 @@ func _knock(b: Balloon, damage: float) -> void:
 
 func _lose_armour(b: Balloon) -> void:
 	b.armour = 0.0
+	if striker:
+		striker.tally(b.wave).opened += 1
 	_earn(2, b.wave)
 	events.append(["break", b.pos])
 
@@ -751,6 +801,7 @@ func touch(b: Balloon, gifts: int) -> void:
 
 ## Twice a second: what caught fire in a Beacon's light burns on.
 func _smoulder() -> void:
+	striker = null
 	for b in balloons:
 		if b.burn > 0.0:
 			b.burn -= 0.5
@@ -772,6 +823,7 @@ func _burst_cracks(dt: float) -> void:
 		var frozen := PackedVector2Array()
 		var count: int = crack.count
 		_depth = crack.depth
+		striker = crack.by
 		for b in near(crack.pos, crack.radius):
 			if b.id == crack.from:
 				continue
@@ -864,6 +916,26 @@ func _turn_fleet() -> void:
 		_set_sail(fleet[i], minf(0.08 * i, 0.6))
 	if not fleet.is_empty():
 		events.append(["sail", fleet])
+
+
+## After a loss the same wind blows again. A tower with a plan goes at once where that does more in this wave too:
+## the player wanted it there. Any other plan waits for the wave it was made for.
+func _rethink() -> void:
+	if chained():
+		return
+	var fleet: Array[Tower] = []
+	for tower in towers:
+		if tower.waiting() and _helps_now(tower):
+			_set_sail(tower, minf(0.08 * fleet.size(), 0.6))
+			fleet.append(tower)
+	if not fleet.is_empty():
+		events.append(["sail", fleet])
+
+
+func _helps_now(tower: Tower) -> bool:
+	if tower.stats.get("aura", 0.0) > 0.0:
+		return Bonds.lit(self, tower.stats, tower.plan, false, tower).size() > Bonds.lit(self, tower.stats, tower.pos, false, tower).size()
+	return outlook.gain(0, towers, tower, tower.plan) > BETTER
 
 
 func _set_sail(tower: Tower, later: float) -> void:

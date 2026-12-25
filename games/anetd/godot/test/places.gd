@@ -7,6 +7,23 @@ const Bot := preload("res://demo.gd")
 const CLOSE := 190.0
 
 
+static var _firsts := {}
+static var _known := {}
+
+
+## The newcomer's waves 3 to 8, and the pair for each: worked out once for all tests.
+static func firsts() -> Dictionary:
+	if _firsts.is_empty():
+		_firsts = newcomer(range(3, 9))
+	return _firsts
+
+
+static func known(wave: int) -> Dictionary:
+	if not _known.has(wave):
+		_known[wave] = pair(firsts()[wave], wave)
+	return _known[wave]
+
+
 ## A new game of somebody who buys sensibly and never moves a tower: a save at the start of each of these waves.
 static func newcomer(waves: Array) -> Dictionary:
 	var battle := Battle.new()

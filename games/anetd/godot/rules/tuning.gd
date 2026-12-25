@@ -72,7 +72,7 @@ const TOWER_ORDER: Array[String] = ["needler", "bellows", "lantern", "mortar"]
 const TOWERS := {
 	"needler": {
 		"name": "Needler", "cost": 60,
-		"about": "Fires a dart straight through several balloons. Best looking down a straight stretch.",
+		"about": "Fires a dart straight through three balloons. The longer they stay in its circle, the more it hits.",
 		"base": {
 			"range": 140.0, "drift": 25.0, "cooldown": 0.85, "damage": 1.0, "pierce": 3, "speed": 640.0,
 			"darts": 1, "fan": 0.0, "breaks": false, "drag": 0.0, "grow": 0.0, "far": false, "spin": 0.0,
@@ -235,11 +235,11 @@ const LAYER_COLOR: Array[Color] = [
 
 const KINDS := {
 	"plain": {"speed": 1.0, "size": 1.0, "weight": 1.0, "leak": 0, "them": "crowd",
-		"about": "A crowd of plain ones. Strung out they sway aside; in the lull they bunch, and a hit knocks into others."},
+		"about": "A crowd of plain ones. Spread out, they dodge most shots. In the lull, wide and slow, they pack close and a hit bumps the next."},
 	"swift": {"speed": 2.15, "size": 0.8, "weight": 0.8, "leak": 0, "them": "kites",
-		"about": "Swift ones are kites: racing by they are only grazed, but in the lull they hang still."},
+		"about": "Kites. Racing by, they dodge most shots. In the lull, where the river is wide and slow, they hang still."},
 	"plated": {"speed": 0.8, "size": 1.12, "weight": 1.8, "leak": 1, "them": "plates",
-		"about": "Plates rattle open in the rapids, at any hit. Elsewhere only a Long lance or a Grand finale opens them."},
+		"about": "Armour. Any hit opens it in the rapids, where long streaks race down the river. Elsewhere only a Long lance or a Grand finale does."},
 	"airship": {"speed": 0.42, "size": 1.0, "weight": 8.0, "leak": 20, "them": "airship",
 		"about": "An airship: slow and huge, and weakest where it sags in the lull. It bursts into a swarm."},
 }

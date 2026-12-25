@@ -93,6 +93,7 @@ static func _shoot(battle: Battle, tower: Tower, targets: Array[Balloon]) -> voi
 			var parts := float(amount) if stats.fan > 6.0 else amount - 1.0
 			turn = float(stats.fan) * (i / parts - (0.0 if stats.fan > 6.0 else 0.5))
 		var dart := Dart.new()
+		dart.by = tower
 		dart.pos = tower.pos
 		dart.velocity = way.rotated(turn) * float(stats.speed) + tower.drift_speed(battle.wind)
 		dart.angle = dart.velocity.angle()
@@ -148,6 +149,7 @@ static func _pierce(battle: Battle, dart: Dart, b: Balloon) -> void:
 		if pull > 0.1:
 			b.blow(dart.drag * pull)
 			battle.events.append(["drag", spot, dart.angle])
+	battle.striker = dart.by
 	battle.hurt(b, dart.damage + dart.grow * mini(dart.seen.size(), 8), dart.breaks, dart.gifts)
 	dart.seen.append(b.id)
 	dart.pierce -= 1
@@ -181,11 +183,15 @@ static func _puff(battle: Battle, tower: Tower, targets: Array[Balloon]) -> void
 	var stats := tower.stats
 	var center := tower.reach_center(battle.wind)
 	tower.aim = (targets[0].pos - tower.pos).angle()
+	battle.striker = tower
 	var way := Vector2.from_angle(tower.aim)
 	for b in targets:
 		if stats.cone < PI and absf(way.angle_to(b.pos - tower.pos)) > float(stats.cone) \
 				and b.pos.distance_to(tower.pos) > 34.0:
 			continue
+		tower.tally(b.wave).reached[b.id] = true
+		if b.armour > 0.0:
+			tower.tally(b.wave).shut[b.id] = true
 		var near_part := 1.0 - 0.4 * b.pos.distance_to(center) / float(stats.range)
 		b.blow(float(stats.push) * near_part)
 		if stats.chill > 0.0:
@@ -209,7 +215,7 @@ static func _throw_whirl(battle: Battle, tower: Tower, targets: Array[Balloon]) 
 	tower.aim = (middle.pos - tower.pos).angle()
 	battle.next_whirl += 1
 	battle.whirls.append({
-		"id": battle.next_whirl, "d": middle.d, "radius": float(stats.whirl), "left": float(stats.whirl_time),
+		"id": battle.next_whirl, "by": tower, "d": middle.d, "radius": float(stats.whirl), "left": float(stats.whirl_time),
 		"tear": float(stats.tear), "fling": float(stats.fling), "share": float(stats.share),
 		"felt": 0.0, "breaks": false, "from": 0, "rest": 0.0, "gifts": tower.gifts,
 	})
@@ -231,10 +237,13 @@ static func move_whirls(battle: Battle, dt: float) -> void:
 				continue
 			b.d = move_toward(b.d, at, 130.0 * dt)
 			b.held = true
+			if b.bound != whirl.id:
+				whirl.by.tally(b.wave).reached[b.id] = true
 			b.bound = whirl.id
 			b.tired = maxf(0.0, b.tired) + dt * 0.8
 			if over and whirl.tear > 0.0:
 				b.bound = 0
+				battle.striker = whirl.by
 				battle.hurt(b, whirl.tear * b.hp_max, true, whirl.gifts)
 			if over and whirl.fling > 0.0:
 				b.held = false
@@ -268,6 +277,7 @@ static func _echo_wounds(battle: Battle, dt: float) -> void:
 		var ends := PackedVector2Array()
 		var spot: Vector2 = battle.route.at(whirl.d)
 		battle.echoing = true
+		battle.striker = whirl.by
 		for b in battle.balloons:
 			if b.bound == whirl.id and b.id != whirl.from and b.layers > 0:
 				ends.append(b.pos)
@@ -289,6 +299,7 @@ static func _strike(battle: Battle, tower: Tower, first: Balloon) -> void:
 	var stats := tower.stats
 	tower.aim = (first.pos - tower.pos).angle()
 	var line := PackedVector2Array([tower.pos + Vector2(0, -26)])
+	battle.striker = tower
 	jump(battle, first, line, stats.jumps, stats.jump, stats.damage, stats.cold_bonus, tower.gifts)
 	battle.events.append(["bolt", line, tower])
 	Carry.touch(battle, line, Carry.charge(stats))
@@ -331,6 +342,9 @@ static func cross_fences(battle: Battle, dt: float) -> void:
 static func _shock(battle: Battle, fence: Dictionary, b: Balloon) -> void:
 	var spot := b.pos
 	battle.events.append(["fence", spot, fence.a.pos, fence.b.pos])
+	# it is the work of both
+	fence.turn = not fence.turn
+	battle.striker = fence.a if fence.turn else fence.b
 	battle.hurt(b, fence.damage * (fence.cold if b.chill > 0.0 else 1.0), false, fence.gifts)
 	if fence.fork <= 0 or fence.rest > 0.0:
 		return
@@ -384,7 +398,7 @@ static func _lob(battle: Battle, tower: Tower, targets: Array[Balloon]) -> void:
 		stats = stats.duplicate()
 		stats.damage *= Pennants.tail(battle, to - tower.pos)
 	battle.shells.append({
-		"from": tower.pos, "to": to, "left": stats.flight, "flight": stats.flight, "stats": stats,
+		"by": tower, "from": tower.pos, "to": to, "left": stats.flight, "flight": stats.flight, "stats": stats,
 		"d": d, "pace": pace, "ride": best_target.ride, "gifts": tower.gifts, "took": Carry.NOTHING.duplicate(),
 	})
 	battle.events.append(["lob", tower])
@@ -416,14 +430,14 @@ static func _move_shells(battle: Battle, dt: float) -> void:
 			shell.took.back = shell.took.back or not Carry.breath_at(battle, over).is_empty()
 			continue
 		battle.shells.remove_at(i)
-		_burst(battle, shell.to, shell.stats, shell.gifts, 0, shell.took)
+		_burst(battle, shell.to, shell.stats, shell.gifts, 0, shell.took, shell.by)
 		var spots := bursts(battle.route, battle.wind, shell.stats, shell.from, shell.d)
 		if spots.size() > 1:
 			battle.fuses.append({"spots": spots, "at": 1, "left": 0.0, "beat": ROLL_BEAT if shell.stats.roll > 0 else WALK_BEAT,
-				"stats": shell.stats, "gifts": shell.gifts, "took": shell.took})
+				"stats": shell.stats, "gifts": shell.gifts, "took": shell.took, "by": shell.by})
 		if shell.stats.ember > 0.0:
 			battle.embers.append({
-				"pos": shell.to, "radius": shell.stats.ember, "left": shell.stats.ember_time, "damage": shell.stats.damage, "tick": 0.6,
+				"by": shell.by, "pos": shell.to, "radius": shell.stats.ember, "left": shell.stats.ember_time, "damage": shell.stats.damage, "tick": 0.6,
 				"d": shell.d, "pace": shell.pace if shell.stats.rides else 0.0, "ride": shell.ride, "feeds": shell.stats.feeds, "fed": 0, "gifts": shell.gifts,
 			})
 	for i in range(battle.fuses.size() - 1, -1, -1):
@@ -431,17 +445,18 @@ static func _move_shells(battle: Battle, dt: float) -> void:
 		fuse.left -= dt
 		if fuse.left <= -fuse.beat:
 			fuse.left += fuse.beat
-			_burst(battle, fuse.spots[fuse.at], fuse.stats, fuse.gifts, fuse.at, fuse.took)
+			_burst(battle, fuse.spots[fuse.at], fuse.stats, fuse.gifts, fuse.at, fuse.took, fuse.by)
 			fuse.at += 1
 			if fuse.at >= fuse.spots.size():
 				battle.fuses.remove_at(i)
 
 
-static func _burst(battle: Battle, spot: Vector2, stats: Dictionary, gifts: int, number: int, took: Dictionary) -> void:
+static func _burst(battle: Battle, spot: Vector2, stats: Dictionary, gifts: int, number: int, took: Dictionary, by: Tower = null) -> void:
 	battle.events.append(["blast", spot, stats.blast, number])
+	battle.striker = by
 	for b in battle.near(spot, float(stats.blast) + 8.0):
 		battle.hurt(b, stats.damage, stats.breaks, gifts)
-	Carry.smoke(battle, spot, stats, gifts, took)
+	Carry.smoke(battle, spot, stats, gifts, took, by)
 
 
 static func _burn_embers(battle: Battle, dt: float) -> void:
@@ -457,6 +472,7 @@ static func _burn_embers(battle: Battle, dt: float) -> void:
 				ember.left = 0.0
 		if ember.tick <= 0.0:
 			ember.tick = 0.6
+			battle.striker = ember.by
 			for b in battle.near(ember.pos, ember.radius):
 				battle.hurt(b, ember.damage, false, ember.gifts)
 	battle.embers = battle.embers.filter(func(ember: Dictionary) -> bool: return ember.left > 0.0)

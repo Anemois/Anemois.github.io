@@ -28,6 +28,12 @@ var _said := ""
 var _said_at := Vector2.ZERO
 var _said_ink := Color.WHITE
 var _said_left := 0.0
+## Where the label of a tower was put last, on which side, and for what.
+var _beside_of := []
+## Where labels may lie.
+var room := Rect2(14, 80, 1036, 516)
+var _beside_at := Vector2.ZERO
+var _side := Vector2.UP
 ## How places meet the waves, by the question that was asked: worked out once, until something changes.
 var _states := {}
 var _states_at := -1
@@ -45,6 +51,8 @@ func _ready() -> void:
 	deeds.show_behind_parent = true
 	add_child(deeds)
 	_top.draw.connect(_draw_top)
+	# a crowd may not fly over the words
+	_top.z_index = 1
 	add_child(_top)
 
 
@@ -57,6 +65,10 @@ func say(text: String, at: Vector2, ink: Color) -> void:
 	_said_at = at
 	_said_ink = ink
 	_said_left = 2.6
+
+
+func hush() -> void:
+	_said_left = 0.0
 
 
 ## In a storm no tower sails: its chain shakes instead.
@@ -97,6 +109,7 @@ func update(delta: float, real: float) -> void:
 		tower.mark = move_toward(tower.mark, mark, delta * 3.0)
 		tower.kick = move_toward(tower.kick, 0.0, delta * 3.2)
 		tower.born = move_toward(tower.born, 1.0, real * 3.5)
+		tower.dull = move_toward(tower.dull, 1.0 if tower.useless else 0.0, delta * 3.0)
 		tower.shown_aim = lerp_angle(tower.shown_aim, tower.aim, 1.0 - exp(-delta * 16.0))
 		tower.turned += delta * (1.0 + 9.0 * tower.heat)
 	deeds.battle = battle
@@ -325,6 +338,11 @@ func _draw_top() -> void:
 				_top.draw_arc(at + Vector2(0, 4), wide, TAU * (i + 0.12) / 8.0, TAU * (i + 0.7) / 8.0, 8, Color(ink, tower.mark), 1.6 + 2.0 * loud, true)
 			if loud > 0.0:
 				_mark(at + Vector2(25, -25), Color(ink, loud))
+		if tower.dull > 0.0:
+			# in this wave most of its hits glance off
+			var at := tower.pos + Vector2(25, -19)
+			_top.draw_circle(at, 13.0, Color(Look.INK, 0.82 * tower.dull), true, -1.0, true)
+			Marks.crossed_dart(_top, at, 9.0, Color(Color("d8b9c4"), tower.dull))
 	if _said_left > 0.0 and dragged == null:
 		_say([_said], [Color(_said_ink, minf(1.0, _said_left * 2.0))], _said_at)
 	if placing != "" and battle.can_place(spot):
@@ -338,10 +356,10 @@ func _draw_top() -> void:
 		# a Beacon works through others: what counts is who stands in its light
 		var row := [["wave %d" % (battle.wave + battle.moves_for()), "%d in its light" % Bonds.lit(battle, dragged.stats, spot, true, dragged).size()],
 			[Look.NEXT if battle.moves_for() else Look.ACCENT, Look.CREAM]]
-		_rows([_together(row, battle.moves_for(), dragged.kind, dragged.stats, spot, dragged)], spot)
+		_rows([_together(row, battle.moves_for(), dragged.kind, dragged.stats, spot, dragged)], spot, _around(dragged.stats, spot, [battle.moves_for()]))
 	elif dragged:
 		var row := _row("wave %d" % (battle.wave + battle.moves_for()), battle.moves_for(), dragged.kind, dragged.stats, spot, dragged)
-		_rows([_together(row, battle.moves_for(), dragged.kind, dragged.stats, spot, dragged)], spot)
+		_rows([_together(row, battle.moves_for(), dragged.kind, dragged.stats, spot, dragged)], spot, _around(dragged.stats, spot, [battle.moves_for()]))
 	elif chosen and pointed >= 0:
 		var which := _shown_wind()
 		var stats := _chosen_stats()
@@ -354,9 +372,24 @@ func _draw_top() -> void:
 		else:
 			_tell(chosen.kind, stats, chosen.pos, chosen.plan, chosen)
 	else:
-		var shown := chosen if chosen else hovered
-		if shown and shown.sail >= 1.0 and shown.stats.get("aura", 0.0) <= 0.0 and _said_left <= 0.0:
+		var shown := shown()
+		if shown and shown.stats.get("aura", 0.0) > 0.0:
+			if not shown.told.is_empty():
+				_rows([_last(shown)], shown.pos)
+		elif shown:
 			_tell(shown.kind, shown.stats, shown.pos, shown.plan, shown)
+
+
+## The tower that tells about itself now: the chosen one or the one pointed at, unless something else is said.
+func shown() -> Tower:
+	var tower := chosen if chosen else hovered
+	return tower if tower and tower.sail >= 1.0 and _said_left <= 0.0 and placing == "" and dragged == null and pointed < 0 else null
+
+
+## What became of it in the wave before, see Tally.
+func _last(tower: Tower) -> Array:
+	var good: int = tower.told.good
+	return [["last", Tally.line(tower.told)], [Look.SOFT, Look.GOOD if good > 0 else Look.BAD if good < 0 else Look.CREAM]]
 
 
 ## What a tower meets in this wave and in the next, one line each.
@@ -364,7 +397,14 @@ func _tell(kind: String, stats: Dictionary, now: Vector2, next: Vector2, mover: 
 	var rows := [_together(_row("now", 0, kind, stats, now, mover), 0, kind, stats, now, mover)]
 	if battle.outlook.winds[0].distance_to(battle.outlook.winds[1]) > 0.02:
 		rows.append(_together(_row("next", 1, kind, stats, next, mover), 1, kind, stats, next, mover))
-	_rows(rows, now)
+	if mover and not mover.told.is_empty():
+		rows.push_front(_last(mover))
+	_rows(rows, now, _around(stats, now, [0, 1]))
+
+
+## What a label must keep free: the reach of a tower at this spot, and the rivers of these waves (0 this one, 1 the next).
+func _around(stats: Dictionary, there: Vector2, waves: Array) -> Dictionary:
+	return {"center": there + battle.outlook.winds[waves[0]] * float(stats.drift), "range": 60.0 if stats.get("far", false) else float(stats.range), "waves": waves}
 
 
 ## One line of it: [words, colours], for each kind that leads.
@@ -406,8 +446,39 @@ func _say(words: Array, colors: Array, over: Vector2) -> void:
 	_rows([[words, colors]], over)
 
 
+## Where such a label covers the least: outside the reach, off the rivers and the towers. It stays on its side when another
+## is hardly better.
+func _beside(big: Vector2, around: Dictionary) -> Vector2:
+	var asked_for := [big, around, room]
+	if asked_for == _beside_of:
+		return _beside_at
+	_beside_of = asked_for
+	var least := INF
+	var best := _side
+	for side: Vector2 in [Vector2(0, -1), Vector2(0, 1), Vector2(-1, 0), Vector2(1, 0), Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var off: Vector2 = side * (big / 2.0 + Vector2.ONE * (around.range * (1.0 if side.x == 0.0 or side.y == 0.0 else 0.75) + 8.0))
+		var box := Rect2(around.center + off - big / 2.0, big)
+		box.position = box.position.clamp(room.position, room.end - big)
+		var bad := 0.0 if side == _side else 5.0
+		# never over its own reach
+		bad += maxf(0.0, around.range - around.center.distance_to(around.center.clamp(box.position, box.end)))
+		var wide := box.grow(12.0)
+		for which: int in around.waves:
+			for point in battle.outlook.routes[which].points:
+				bad += float(wide.has_point(point))
+		for tower in battle.towers:
+			bad += 12.0 * float(wide.has_point(tower.pos))
+		if bad < least:
+			least = bad
+			best = side
+			_beside_at = box.position
+	_side = best
+	return _beside_at
+
+
 ## The same with several lines: [words, colours] each. Their first words stand under each other.
-func _rows(rows: Array, over: Vector2) -> void:
+## around: what the label must not cover, see _around. Without it, it stands right over the spot.
+func _rows(rows: Array, over: Vector2, around := {}) -> void:
 	var font := ThemeDB.fallback_font
 	var gap := 14.0
 	var first := 0.0
@@ -424,6 +495,8 @@ func _rows(rows: Array, over: Vector2) -> void:
 	at.x = clampf(at.x, 20.0, Tuning.FIELD.x - wide - 20.0)
 	# above the dock
 	at.y = minf(at.y, 586.0 - more)
+	if not around.is_empty():
+		at = _beside(Vector2(wide + 24, 30 + more), around) + Vector2(12, 21)
 	_top.draw_style_box(Style.box(Look.PANEL, 10), Rect2(at + Vector2(-12, -21), Vector2(wide + 24, 30 + more)))
 	for row: Array in rows:
 		var x := at.x

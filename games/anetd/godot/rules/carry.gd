@@ -174,7 +174,7 @@ static func ride(battle: Battle, dart: Dart, dt: float) -> void:
 # ---------------------------------------------------------------- smoke
 
 ## A burst leaves smoke. took: what its shell flew through, see NOTHING.
-static func smoke(battle: Battle, spot: Vector2, stats: Dictionary, gifts: int, took: Dictionary) -> void:
+static func smoke(battle: Battle, spot: Vector2, stats: Dictionary, gifts: int, took: Dictionary, by: Tower = null) -> void:
 	var cloud := {}
 	for other in battle.clouds:
 		if other.pos.distance_squared_to(spot) < 900.0:
@@ -189,7 +189,7 @@ static func smoke(battle: Battle, spot: Vector2, stats: Dictionary, gifts: int, 
 					gone = i
 					break
 			battle.clouds.remove_at(gone)
-		cloud = {"pos": spot, "size": stats.blast * SMOKE_SIZE, "left": SMOKE_TIME, "age": 0.0, "charge": {}, "rest": 0.0, "struck": 0,
+		cloud = {"by": by, "pos": spot, "size": stats.blast * SMOKE_SIZE, "left": SMOKE_TIME, "age": 0.0, "charge": {}, "rest": 0.0, "struck": 0,
 			"force": BURST_PART * stats.damage, "gifts": gifts | (Bonds.BREAK if stats.breaks else 0), "back": 0.0, "d": 0.0, "off": Vector2.ZERO}
 		battle.clouds.append(cloud)
 	if took.back:
@@ -269,6 +269,7 @@ static func _strike(battle: Battle, cloud: Dictionary, dt: float) -> void:
 	cloud.rest = STORM_BEAT
 	cloud.struck += 1
 	var line := PackedVector2Array([cloud.pos + Vector2(0, 12.0 - HIGH)])
+	battle.striker = cloud.by
 	# not always the same one
 	Arms.jump(battle, below[cloud.struck * 7 % below.size()], line, cloud.charge.jumps, cloud.charge.reach, cloud.charge.damage + cloud.force, cloud.charge.cold, cloud.gifts)
 	battle.events.append(["strike", line])

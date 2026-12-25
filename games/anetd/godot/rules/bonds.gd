@@ -56,7 +56,7 @@ static func fences(battle: Battle) -> Array[Dictionary]:
 			var strong := a if a.stats.fence_damage >= b.stats.fence_damage else b
 			made.append({
 				"a": a, "b": b, "cuts": cuts(battle.route, a.pos, b.pos), "damage": strong.stats.fence_damage, "cold": strong.stats.cold_bonus,
-				"fork": strong.stats.fork, "fork_damage": strong.stats.damage, "gifts": a.gifts | b.gifts, "rest": 0.0,
+				"fork": strong.stats.fork, "fork_damage": strong.stats.damage, "gifts": a.gifts | b.gifts, "rest": 0.0, "turn": false,
 			})
 	return made
 

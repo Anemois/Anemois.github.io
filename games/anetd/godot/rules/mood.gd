@@ -24,10 +24,11 @@ const GOOD := 0.4
 const EDGE := 0.12
 ## Armour counts as off when the towers before leave less than this of it shut.
 const OFF := 0.4
-## Words for the right place, and for all others: there the seconds are wasted, and may not sound like a gain.
+## Words for the right place, and for all others: there they say what becomes of the hits instead of counting seconds.
+## Up to the comma it is the state they are in, which is said again after the wave (Tally).
 const WORDS := {
-	"plain": ["crowding", "strung out all %.1f s"], "swift": ["hanging still", "racing by in %.1f s"],
-	"plated": ["opens the armour", "armour shut all %.1f s"],
+	"plain": ["packed close", "spread out, hits glance off"], "swift": ["hanging still", "racing by, hits glance off"],
+	"plated": ["armour opens", "armour shut, hits glance off"],
 }
 
 

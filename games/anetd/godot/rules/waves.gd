@@ -7,6 +7,8 @@ extends RefCounted
 const LEADS: Array[Array] = [["plain"], ["plated"], ["swift"], ["plated"], ["swift"]]
 ## From this wave on every fifth wave has two leaders.
 const MIXED_FROM := 13
+## No wind blows up to this wave.
+const CALM := 2
 ## How many come, by kind: a crowd is a rest between two harder waves, and the others are few enough
 ## for one good tower in the right place, but not for many in the wrong ones.
 const MANY := {"plain": 0.7, "swift": 0.68, "plated": 0.6}
@@ -19,6 +21,11 @@ static func leads(wave: int) -> Array:
 	if wave >= MIXED_FROM and wave % 5 == 3:
 		return ["plated", "swift"]
 	return LEADS[wave % 5]
+
+
+## Whether a kind leads here for the first time in a wave with wind: only then is its weak place pointed out beforehand.
+static func is_lesson(wave: int, kind: String) -> bool:
+	return wave > CALM and kind in leads(wave) and not range(CALM + 1, wave).any(func(before: int) -> bool: return kind in leads(before))
 
 
 ## How many of each kind come: {kind: count}.

@@ -127,7 +127,7 @@ func meets(which: int, kind: String, tower: String, stats: Dictionary, spot: Vec
 		if not crew.is_empty() and crew.shut[mini(middle / STRIDE, crew.shut.size() - 1)] < Mood.OFF:
 			return {"seconds": all, "good": 1, "words": "armour off by then, %.1f s" % all}
 		if not harms:
-			return {"seconds": all, "good": -1, "words": Mood.WORDS[kind][1] % all}
+			return {"seconds": all, "good": -1, "words": "armour shut, it only pushes"}
 	elif stats.get("chill", 0.0) > 0.0 or stats.get("whirl", 0.0) > 0.0:
 		return {"seconds": all, "good": 1, "words": "holds them itself, %.1f s" % all}
 	var part := there / maxf(whole, 0.01)
@@ -136,7 +136,7 @@ func meets(which: int, kind: String, tower: String, stats: Dictionary, spot: Vec
 		return {"seconds": there, "good": 1, "words": "%s, %.1f s" % [words[0], there]}
 	if part >= Mood.EDGE:
 		return {"seconds": there, "good": 0, "words": "%s, but only %.1f s" % [words[0], there]}
-	return {"seconds": all, "good": -1, "words": words[1] % all}
+	return {"seconds": all, "good": -1, "words": words[1] if harms else "it only pushes them back"}
 
 
 # ---------------------------------------------------------------- what a move is worth

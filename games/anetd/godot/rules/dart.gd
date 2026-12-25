@@ -1,6 +1,8 @@
 class_name Dart
 extends RefCounted
 
+## Who shot it.
+var by: Tower = null
 var pos := Vector2.ZERO
 var velocity := Vector2.ZERO
 var angle := 0.0
