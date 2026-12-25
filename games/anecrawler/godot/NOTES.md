@@ -3,6 +3,8 @@
 ## Anemois's wishes
 - Every hour, keep writing and improving it, remade from scratch in Godot, with full creative freedom (2026-12-22). It stays a multiplayer dungeon crawler: up to four together over the
   site's relay, and playable alone.
+- A volume slider that starts low: the sound was far too loud (2026-12-25).
+- More depth. Work from the top down: the design goals first, bug fixes last (2026-12-25).
 
 ## For the director
 - **Order 1, the Rift forgives a first visit: done**, with one doubt (the blue side, below). Played by hand to the lit bowl: alone and in two tabs by the builder (two tabs on an earlier build), in two tabs by me, alone by a stranger.
