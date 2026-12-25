@@ -9,6 +9,8 @@ const QUIET := 28.0  # seconds a trip may take while it is quiet
 const LAST := 66.0  # by then the last wave is there: nobody is sent far any more unless the light dies
 const STRAYED := 13.0  # metres from the generator
 const SPARE := 6.0  # seconds of light one wants to come home with
+const LULL := 14.0  # metres in which hardly anybody may be before it is called quiet
+const WEAK := 0.45  # a wall with less left than this needs a hammer, not praise
 
 
 ## what, text, at (in the street), key ("" is to walk there), urgent, lesson, and for boards the turn, and still when it says not to shoot.
@@ -56,7 +58,7 @@ static func _night(world: World, i: Fighter, learned: Dictionary, before: Dictio
 	var trip := steps / Fighter.SPEED + Steps.between(there, Block.GENERATOR) / (Fighter.SPEED * Fighter.LOADED) + World.POUR if can else 0.0
 	if i.crowding >= 3 and i.shove_wait <= 0.0 and not knows(learned, "shove"):
 		return _say("shove", "RIGHT CLICK: SHOVE THEM OFF", i.pos, "RIGHT", true, "shove")
-	if not world.power and (world.fuel > 0.0 or (not can and not i.carrying)):
+	if not world.power and world.fuel > 0.0:
 		return _say("fix", "HOLD E HERE: START THE LIGHT", Block.GENERATOR, "E", true, "fix")
 	if i.carrying and world.fuel < world.tank() - 1.0:
 		if world.swarmed() or (world.fuel > world.tank() - 6.0 and i.pos.distance_to(Block.GENERATOR) < 4.0):
@@ -64,7 +66,7 @@ static func _night(world: World, i: Fighter, learned: Dictionary, before: Dictio
 		return _still(_say("pour", "POUR IT IN. DON'T SHOOT NOW", Block.GENERATOR, "", dark or world.fuel < World.LOW or not knows(learned, "petrol"), "petrol"))
 	if can and steps <= 3 and (dark or world.fuel < left - 1.0) and before.get("what", "") == "can":
 		return _still(_say("can", "TAKE IT, AND DON'T SHOOT", there, "", before.urgent as bool, "petrol"))
-	if dark and left < (trip if can else 12.0) and world.power:
+	if dark and left < (trip if can else 12.0):
 		return _say("run", "HOLD OUT: DAWN IN %d" % ceili(left), i.pos, "", true, "")
 	if dark and can:
 		return _say("can", "PETROL, %s: RUN" % _paces(steps), there, "", true, "petrol")
@@ -76,21 +78,30 @@ static func _night(world: World, i: Fighter, learned: Dictionary, before: Dictio
 	var omen := world.omen()
 	if omen >= 0.0 and world.power:
 		return _say("omen", "LIGHTNING IN %d: BE AT THE GENERATOR" % ceili(omen), Block.GENERATOR, "", true, "")
+	var worn := world.worn_near(i)
+	if worn and worn.wall and worn.health < World.BOARDS_HEALTH * WEAK and i.crowding == 0 and not i.carrying:
+		return _say("hammer", "THE WALL GIVES WAY. HOLD E: HAMMER", worn.at, "E", true, "hammer")
 	if can and world.fuel < left - 1.0 and trip < left:
 		if world.fuel < (trip + SPARE if not knows(learned, "petrol") else maxf(World.LOW, trip)):
 			return _say("can", "THE LIGHT DIES. PETROL, %s" % _paces(steps), there, "", true, "petrol")
 		if not knows(learned, "petrol") and trip < QUIET and world.time + trip < LAST and _around(world, there, 7.0) <= CROWD and _around(world, i.pos, 5.0) <= CROWD:
-			return _say("can", "QUIET NOW: PETROL, %s" % _paces(steps), there, "", false, "petrol")
+			return _say("can", _why(world, i) + "PETROL, %s" % _paces(steps), there, "", false, "petrol")
 	if i.crowding >= 2 and i.shove_wait <= 0.0 and not knows(learned, "shove"):
 		return _say("shove", "RIGHT CLICK: SHOVE THEM OFF", i.pos, "RIGHT", false, "shove")
 	if not dark and i.pos.distance_to(Block.GENERATOR) > STRAYED and world.kind != Kinds.HERD and not knows(learned, "petrol"):
 		return _say("back", "COME BACK INTO THE LIGHT", Block.GENERATOR + Vector2(0, 3), "", false, "petrol")
-	var worn := world.worn_near(i)
 	if worn and worn.health < World.BOARDS_HEALTH * 0.8 and _around(world, i.pos, 4.0) == 0 and not knows(learned, "hammer"):
 		return _say("hammer", "HOLD E: HAMMER IT UP AGAIN", worn.at, "E", false, "hammer")
 	if not knows(learned, "shoot") and _around(world, i.pos, 10.0) > 0:
 		return _say("shoot", "LEFT CLICK: SHOOT", i.pos + Vector2(0, 3.4), "LEFT", false, "shoot")
 	return {}
+
+
+## Why one can go for petrol now, said only when it is so.
+static func _why(world: World, i: Fighter) -> String:
+	if world.holding() > WEAK:
+		return "THE WALL HOLDS: "
+	return "QUIET NOW: " if _around(world, i.pos, LULL) <= CROWD and _around(world, Block.GENERATOR, LULL) <= CROWD else ""
 
 
 ## For whoever is NOISE while a friend sees to the petrol: a car that is ready, when it is dark or petrol is on its way.
@@ -131,8 +142,9 @@ static func _day(world: World, i: Fighter, learned: Dictionary, before: Dictiona
 			return say
 	if world.flow.busy and before.get("what", "") == "build":
 		return before  # the chevrons are just looking for another way
-	if not can and not i.ready and not knows(learned, "bell") and world.fuel >= World.NIGHT_TIME / 3.0:
-		return _say("bell", "ALL DONE. ENTER: %s" % ("READY FOR THE NIGHT" if shared else "START THE NIGHT"), Block.BELL, "ENTER", false, "bell")
+	if not i.ready and not knows(learned, "bell") and (not room or (world.cans.is_empty() and world.fuel >= World.NIGHT_TIME / 3.0)):
+		# only when nothing is left to fetch: while there is, the day is worth more than an early night
+		return _say("bell", "%s. ENTER: %s" % ["ALL PETROL IS IN" if room else "TANK FULL", "READY FOR THE NIGHT" if shared else "START THE NIGHT"], Block.BELL, "ENTER", false, "bell")
 	return {}
 
 

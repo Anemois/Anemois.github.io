@@ -8,6 +8,7 @@ const SNAP := 2.6  # metres from the mouse to the middle of an outline that take
 const DONE := 1.6  # and this near to one that stands already nothing is built: a click too many costs no board
 const HEARS := 24.0  # around a car: who will surely come to it
 const ENOUGH := 30  # bodies there that make it time to call
+const OUT := 3.0  # metres from the generator to where one holds an open road: further north the voice would lie over it
 
 # across each entrance where it is narrowest, and once more close behind
 const SHUT: Array[Array] = [
@@ -117,6 +118,41 @@ static func snap(world: World, at: Vector2, turn: int) -> Array:
 				if at.distance_to(spot[0] as Vector2) < DONE:
 					return []
 	return out
+
+
+# --- where to stand ---
+
+## Where the plan wants somebody at night, and what they look at: behind the two walls, on the one road that stays open,
+## inside the shelter, beside the car. Empty when there is no such place.
+static func post(world: World) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if world.phase != World.DAY:
+		return out
+	var framed := car(world)
+	if framed >= 0:
+		var at := Noises.car_middle(framed)
+		var side := at + _beside(framed, at.direction_to(Block.GENERATOR))
+		return [side, at]
+	var shut := walls(world)
+	match world.kind:
+		Kinds.STORM:
+			out = [Block.GENERATOR + Vector2(-1.4, 1.2), Block.GENERATOR]
+		Kinds.ROAD:
+			if shut:
+				var middle: Vector2 = SHUT[world.road][1][0]
+				out = [middle.move_toward(Block.GENERATOR, 3.5), middle]
+		Kinds.RUNNERS:
+			var open := world.gates().filter(func(gate: int) -> bool: return not SHUT[gate] in shut)
+			if open.size() == 1:
+				var way := Block.GATES[open[0]].get_center()
+				out = [Block.GENERATOR.move_toward(way, OUT), way]
+	return out
+
+
+## Just off a car's side, whichever looks that way.
+static func _beside(car_: int, way: Vector2) -> Vector2:
+	var across := Vector2.DOWN if int(Block.CARS[car_][2]) > int(Block.CARS[car_][3]) else Vector2.RIGHT
+	return across * (2.0 if across.dot(way) > 0.0 else -2.0)
 
 
 # --- the car ---

@@ -35,7 +35,7 @@ const DUSK := 10.0  # the warning before the night
 
 const BOARDS_HEALTH := 2000.0
 const BRACED := 2.0  # a finished wall holds as one, and each blow does this much less to it
-const WILD := 2.5  # without light at night they tear at boards this much harder
+const WILD := 8.0  # without light at night they tear at boards this much harder: no wall makes up for petrol
 const HAMMER := 270.0  # health a second
 const REACH := 9.0  # how far away a barricade can be placed
 const GENERATOR_HEALTH := 100.0
@@ -1494,6 +1494,15 @@ func _brace() -> void:
 			b.wall = _made
 			b.health = health / all.size()
 		events.append({"what": "braced", "id": _made, "at": all[all.size() / 2].at})
+
+
+## How much of the weakest whole wall is left, 0 to 1. Below 0 when there is none.
+func holding() -> float:
+	var least := -1.0
+	for b in boards:
+		if b.wall and (least < 0.0 or b.health / BOARDS_HEALTH < least):
+			least = b.health / BOARDS_HEALTH
+	return least
 
 
 ## All that hold together with these boards, themselves too.

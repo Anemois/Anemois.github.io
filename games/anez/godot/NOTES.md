@@ -6,27 +6,28 @@
 
 ## For the director
 
-Run 10 (2026-12-24, 23:08) worked on order 1, what the game advises is what wins, and the street shows it. `sim/plan.gd` answers what tonight's plan is and what of it is missing; outlines, card, voice, bots and a guest's copy all read it.
+Run 10 (2026-12-24, 23:05, cut off twice by the usage limit and continued by Anemois) worked on order 1, what the game advises is what wins, and the street shows it. `sim/plan.gd` says what tonight's plan is and what of it is missing; outlines, card, voice, bots and a guest's copy all read it.
 
-- **By day** pale barricades stand where boards are wanted, never more than the boards at hand can finish; a click within 2.6 m fills one, turned the right way, and a click too many beside it costs nothing. Each morning the camera shows the whole block for 3 s. The last gap of a wall makes it one: flash, blow, steel along it; it shares every blow, takes half of each (`BRACED`), and falls as a whole. Without light they tear at boards 2.5 times as hard (`WILD`), so petrol still counts.
+- **By day** pale barricades stand where boards are wanted, never more than the boards at hand can finish; a click within 2.6 m fills one, turned the right way. The last gap of a wall makes it one: flash, steel along it; it shares every blow, takes half of each (`BRACED`), and falls as a whole. Somebody pale stands where you are wanted at night, or shoves the car that matters. Each morning the camera shows the whole block for 3 s.
 - **THE CROWD**: main street at the crossing, then the avenue once a crate is found. **ONE ROAD**: two walls, one behind the other. **RUNNERS**: two of three roads shut (which, the luck says), you hold the third. **STORM**: boards all around the generator, you inside; it stays dry, so it starts again at once. **THE HERD**: one car in a red frame, and the frame beats when it is time.
 - **Gone**: the two lines on the card (now small drawn barricades that fill), twelve pieces around the crossing, three rows, and all bot plans but three.
+- **OUTSIDE TESTER** (never saw the code, half an hour at 2 to 4 fps, before the fixes below): "The street shows me where to build, but the words lie: 'All done' with a third of the light, and 'Quiet now' while 3,098 are still coming." By hand in one day: STORM 8 boards and 2 cans, 19 s to spare, held; RUNNERS 7 and 2, died, nothing had shown that the third road stays open; ONE ROAD 6 and 2, died; THE HERD not understood.
+- **Still not done: THE HERD can't be read.** After the fixes a second stranger saw one picture of each: on RUNNERS "I block those two streets", but the pale figure meant nothing to them in a still; on THE HERD "it doesn't say what I do or where", not the framed car, not the eight small signs on the card. Only the note beside the car says it.
+- **Mended after the tester**: the voice says QUIET NOW only when it is, THE WALL HOLDS when that is why you can go, and names the bell only when the petrol is in; the pale figure; a note at the framed car; no START THE LIGHT with an empty tank. And petrol had stopped mattering: whoever built both walls on ONE ROAD held 6 of 6 without a single can. In the dark they now tear at boards 8 times as hard (`WILD`).
 
-Lazy line, night 2 alone, ten lucks each, tuned on 41000 up and once on 52000 up, these from 63000 up (not looked at before). PLAN clicks up to a metre off, one click a second, stands still after a pick-up, knows only `Plan`.
+Night 2 alone, ten lucks each from 83000 up, never looked at before (tuned on 41000 to 44000, `NO CAN` is PLAN without petrol):
 
-| held of 10 | PLAN | LAZY | USUAL |
-| --- | --- | --- | --- |
-| ONE ROAD | 10 | 2 | 4 |
-| RUNNERS | 9 | 1 | 2 |
-| STORM | 9 | 0 | 5 |
-| THE HERD | 10 | 2 | 1 |
+| held of 10 | PLAN | LAZY | USUAL | NO CAN |
+| --- | --- | --- | --- | --- |
+| ONE ROAD | 10 | 4 | 3 | 4 |
+| RUNNERS | 8 | 3 | 3 | 3 |
+| STORM | 8 | 2 | **7** | 0 |
+| THE HERD | 10 | 3 | 5 | 6 |
 
-- To get there more come on night 2: ONE ROAD 3200 (was 1350), RUNNERS 640 (520), STORM 500 (400). With the old numbers (41000 up) LAZY held 9 of 10 on ONE ROAD and 7 of 10 against RUNNERS. USUAL is now loose boards where the chevrons come into the light. Before, it built whole lines at the entrances, which is what the outlines ask for today.
-- Night 1 (`new 10`): READS held 9 and 9 of 10 (64000, 65000 up), IGNORES 2 and 6; on the same lucks the old rules gave IGNORES 2 and 3. So who builds at random at the crossing now fills outlines by chance: 6 is over your line of 4.
-- **Both broken things are mended**: a job is claimed only once it was seen (`Fighter.shown`), and whoever has done nothing yet gets the one nobody does; day and stop stand apart.
-- **Stop 2** (three lucks from 64000, three nights each): PLAN held 7 of 9 BOARDED UP and NEARLY DARK, 3 of 9 with LIVE CARS (run 9 on the same lucks: 5). FULL OF PETROL has no boards, so there fewer come (`Roads.BARE`), and the plan is petrol, or cars. **Whole runs** alone: 6 of 12 (100 and 200 up). **Pairs** that split held 13 of 16 (nights 2 and 3, two lucks a kind). Night 3 alone: only on tuned lucks, 5 of 6 or better; whoever played side by side was not measured again.
-- **Doubts.** PLAN's hands are a person's by day only; at night it aims as well as LAZY does. Two walls on ONE ROAD hold so well that the night may be too quiet for somebody who built both. Orders 2 to 4 are untouched.
-- OUTSIDE TESTER (never saw the code, about 30 minutes at 2 to 4 fps): "The street shows me where to build, but the words lie: 'All done' with a third of the light, and 'Quiet now' while 3,098 are still coming." By hand in one day: STORM 8 boards and 2 cans, 19 s to spare, held; RUNNERS 7 and 2, died, nothing had shown that the third road stays open; ONE ROAD 6 and 2, died; THE HERD not understood.
+- **Not reached: loose boards in a STORM**, 7 against your 5 (5 on 63000 up). PLAN clicks up to a metre off, once a second, and knows only `Plan`; at night it aims as well as LAZY does. USUAL is now loose boards where the chevrons come into the light: before, it built the lines the outlines ask for today. More come on night 2: ONE ROAD 3200 (was 1350), RUNNERS 640 (520), STORM 500 (400). With the old numbers LAZY held 9 and 7 of 10.
+- **Night 1** (84000 up): READS 9, IGNORES 3 of 10. **Stop 2**, before the dark got harder (six lucks from 71300, in brackets run 9's build on the same): BOARDED UP 11 of 18 (13), FULL OF PETROL 12 (13), LIVE CARS 9 (14). Since then only on tuned lucks: BOARDED UP 9 of 12, NEARLY DARK 10 of 12, LIVE CARS 10 of 18 with fewer bodies (`Roads.UNLIT`): the hardest of the four.
+- **Order 3, by the way**: pairs that split held 18 of 24, side by side 8 of 24 (nights 2 and 3, three lucks a kind from 83000: too few, but it is the first time they differ). In a STORM on night 2 both held 3 of 6: fetching one can in the night decides it.
+- **Both broken things are mended**: a job is claimed only once it was seen (`Fighter.shown`), and whoever has done nothing yet gets the one nobody does; day and stop stand apart. **Doubts.** THE HERD can be held without petrol. Alone, the dark is still long: without a can one lasts a minute or more behind walls (order 2). A barricade of RUNNERS cuts through a parked car.
 - **Never tried for real:** a person playing it, hearing it, 60 fps on a real graphics card, a real line, the Render relay (blocked here).
 
 ## The game now
@@ -45,7 +46,7 @@ With friends: up to four, the host is on the street at once and friends drop in 
 
 ## Traps
 
-- **After any change to `bot.gd` or the numbers in `world.gd`, print the proof again** on new lucks (last number): `<godot> --headless --path . --script res://test/kinds_table.gd -- 2,3 1,2,3,4 0,1,2,9 10 9300` (PLAN, LAZY, USUAL, 9 is PLAN after a wasted day), `days_table.gd` (`0 1 6 900`, `whole 1 8 900`, `bus 1 8 900`) and `seen_table.gd` (`night 3 5 900`, `shell 5 900`, `new 10 25000 all`: also after any change to what the voice says). A bot that plays the night better also rescues wasted days.
+- **After any change to `bot.gd` or the numbers in `world.gd`, print the proof again** on new lucks (last number): `<godot> --headless --path . --script res://test/kinds_table.gd -- 2,3 1,2,3,4 0,1,2,8,9 10 9300` (PLAN, LAZY, USUAL, 8 is PLAN without a can, 9 after a wasted day). Always look at 8 too: a wall that is too good makes petrol pointless, and no other number shows it, `days_table.gd` (`0 1 6 900`, `whole 1 8 900`, `bus 1 8 900`) and `seen_table.gd` (`night 3 5 900`, `shell 5 900`, `new 10 25000 all`: also after any change to what the voice says). A bot that plays the night better also rescues wasted days.
 - For pairs: `pairs_table.gd -- 2,3 1,2,3,4 0,1,2,3 6 9900` (nights, kinds, plans, lucks, first), 2 to 4 s a night. Run long tables from a copy of the project, so that edits don't disturb them. At 440 alive a higher `MORE` presses hardly more: petrol, the dark and who can pour decide a pair's night.
 - Whole stops: `roads_table.gd -- 1,2,3,4 0,1 4 11300` (starts, plans, lucks, first), 5 to 8 s a night when 440 are alive all the time.
 - Pictures without a build: run the project under `xvfb-run` with a script that loads `main.tscn` and saves `root.get_texture().get_image()`; the address goes after `--` with spaces instead of `&`. 13 s each.
@@ -55,10 +56,9 @@ With friends: up to four, the host is on the street at once and friends drop in 
 - Whoever shoots drops the can, also in the half second it takes to read "pour it in": so the line before it already says not to shoot.
 - Every test that starts on night 1 has 8 strays in the horde. `World.wish`, set before `_begin_day()`, forces a kind; `Plan.missing` with `World.place` fills its plan.
 - A can that is worth more from where one stands beats one fixed can: with a fixed one a newcomer brought 26 s less light home. So the glow in the street is each player's own (`Plan.can`), the outlines are everybody's.
-- Walls of a plan go where a street is narrowest. A line nearer to the crossing has alleys around it and needs more boards.
-- Night 1 is easily spoiled: with walls at the far end READS held 7 of 10, because all who had piled up came at once when they fell.
+- Walls of a plan go where a street is narrowest. A line nearer to the crossing has alleys around it and needs more boards. Night 1 is easily spoiled: with walls at the far end READS held 7 of 10, because all who had piled up came at once when they fell.
 - `Bot` ignores its own width and sticks on car corners (`Partner._caught` frees itself, `Bot` doesn't). A bot may only hold E when it means it, or it wires the car beside it.
-- A body that lies (`Horde.down`) is in nobody's way: not in `crowd`, not in the cell lists. `kit.py build` takes three to four minutes: run it in the background.
+- A body that lies (`Horde.down`) is in nobody's way: not in `crowd`, not in the cell lists. `kit.py build` takes about six minutes: run it in the background.
 - `Noise` is a class of Godot's own, so ours is `Noises`. In tests with many bodies set `generator = 1e6`, or they break it and the silence spoils the test.
 - `World.fate` decides what lies where and who comes, seeded per day and night. Never use it for something a player causes (that is `random`), or it is no longer the same night. New draws go last in `_begin_day`, or cans and crates move.
 - The bot loses night 3 when the light goes out, hardly ever while it is on: look at the petrol before the gun. It fetches cans from the first second of the night.

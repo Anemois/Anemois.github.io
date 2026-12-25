@@ -6,12 +6,14 @@ const NAMES: Array[String] = ["PLAN", "LAZY", "USUAL"]
 
 
 ## Plays day and night `which` once. `kind` -1 leaves it to the luck.
-static func play(which: int, luck: int, kind: int, plan: int, wastes := false) -> Dictionary:
+static func play(which: int, luck: int, kind: int, plan: int, wastes := false, dry := false) -> Dictionary:
 	var world := World.new(1, luck)
 	world.night = which
 	if "wish" in world:
 		world.set("wish", kind)
 	world._begin_day()
+	if dry:
+		world.cans.clear()
 	var bot := Bot.new()
 	bot.plan = plan
 	bot.wastes = wastes

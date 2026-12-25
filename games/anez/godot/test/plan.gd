@@ -15,6 +15,9 @@ static func all(expect_: Callable) -> void:
 	t._dry()
 	t._car()
 	t._can()
+	t._post()
+	t._honest()
+	t._dark()
 	t._joined()
 	t._guest()
 	t._wins()
@@ -200,6 +203,68 @@ func _can() -> void:
 			at = Noises.car_middle(world.strays.car)
 		wrong += int(not can or said.at != at)
 	expect.call(wrong == 0, "the can that glows is the one the voice names, on 30 first days")
+
+
+## Somebody pale stands where one is wanted: on a free spot, near the generator but for the car and the far walls.
+func _post() -> void:
+	var wrong := ""
+	for luck in range(1, 40):
+		for kind in [Kinds.ROAD, Kinds.RUNNERS, Kinds.STORM, Kinds.HERD]:
+			var world := day(kind, luck)
+			var post := Plan.post(world)
+			if post.size() != 2 or Block.grid()[Block.cell_of(post[0])] != Block.OPEN:
+				wrong += " %s %d" % [Kinds.NAMES[kind], luck]
+	expect.call(wrong == "", "every plan has a place to stand that is free:" + wrong)
+	var plain := day(Kinds.PLAIN, 7, 1)
+	var night := day(Kinds.STORM)
+	night._begin_night()
+	expect.call(Plan.post(plain).is_empty() and Plan.post(night).is_empty(), "nobody pale stands there on the first day or at night")
+
+
+## What the voice claims is so.
+func _honest() -> void:
+	var world := day(Kinds.ROAD)
+	fill(world, RandomNumberGenerator.new())
+	world._begin_night()
+	world.horde = Horde.new()
+	world.fuel = 50.0
+	world.time = 10.0
+	var p := world.players[0]
+	p.pos = Vector2(world.cans[0].x, world.cans[0].y) + Vector2(4, 0)
+	var said: Array[String] = [Advice.now(world, 0, {}).get("text", "")]
+	for b in world.boards:
+		b.wall = 0
+	said.append(Advice.now(world, 0, {}).get("text", ""))
+	for i in 40:
+		world.horde.add(Block.GENERATOR + Vector2.from_angle(i) * 9.0, Horde.WALKER, 1.0)
+	said.append(Advice.now(world, 0, {}).get("text", ""))
+	expect.call(said[0].begins_with("THE WALL HOLDS") and said[1].begins_with("QUIET NOW") and said[2] != "" and not "QUIET" in said[2], "quiet is only said when it is quiet, and a wall that holds is named (%s)" % [said])
+	world.horde = Horde.new()
+	world.power = false
+	world.fuel = 0.0
+	world.cans = []
+	expect.call(Advice.now(world, 0, {}).get("what", "") != "fix", "nobody is told to start the light with an empty tank")
+	world = day(Kinds.STORM)
+	world.fuel = 32.0
+	world.time = world.day_time - 3.0
+	var early: String = Advice.now(world, 0, {"build": 2}).get("what", "")
+	world.fuel = world.tank()
+	var full: String = Advice.now(world, 0, {"build": 2}).get("text", "")
+	expect.call(early != "bell" and full.begins_with("TANK FULL"), "the bell is only named when the petrol is in (%s, %s)" % [early, full])
+
+
+## A wall is no way around petrol: in the dark it falls in seconds.
+func _dark() -> void:
+	var worn: Array[float] = []
+	for fuel: float in [50.0, 0.0]:
+		var world := day(Kinds.STORM)
+		fill(world, RandomNumberGenerator.new())
+		world._begin_night()
+		world.fuel = fuel
+		world._light()
+		world.hurt_boards(world.boards[0].cells[0], 100.0, Vector2.RIGHT)
+		worn.append(World.BOARDS_HEALTH - world.boards[0].health)
+	expect.call(worn[0] > 0.0 and worn[1] > worn[0] * 5.0, "without light they tear a wall down many times as fast (%.1f, %.1f)" % worn)
 
 
 ## A guest who comes at night gets the job nobody does, and nobody's is claimed before it was seen.

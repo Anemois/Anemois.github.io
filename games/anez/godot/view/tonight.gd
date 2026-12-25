@@ -122,6 +122,10 @@ static func draw_sign(on: Control, kind: int, at: Vector2, age: float, strong: f
 ## Notes in the street, as main.gd's _hints makes them: text, place on the screen. The most urgent goes first.
 static func notes(world: World, mine: Fighter, over: Callable) -> Array[Array]:
 	var out: Array[Array] = []
+	if world.phase == World.DAY:
+		var car := Plan.car(world)
+		if car >= 0 and mine.pos.distance_to(Noises.car_middle(car)) < 5.0:
+			out.append(["TONIGHT: RIGHT CLICK IT, AND THEY LEAVE TOWN", over.call(Noises.car_middle(car), 2.6) + Vector2(0, -36)])
 	if world.phase == World.DAY and world.strays.car >= 0 and world.strays.can and world.horde.count > 0:
 		if mine.pos.distance_to(world.strays.can) < 12.0:
 			out.append(["RIGHT CLICK THE CAR: THEY FOLLOW ITS ALARM", over.call(Noises.car_middle(world.strays.car), 2.6) + Vector2(0, -36)])
