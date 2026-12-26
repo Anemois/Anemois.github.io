@@ -8,18 +8,17 @@
 
 ## For the director
 
-Run 12 (2026-12-25, 17:06; cut off three times by the usage limit and continued by Anemois until 12-26) worked on order 2.
+Run 12 (2026-12-25, 17:06; cut off twice by the usage limit and continued by Anemois until 12-26) worked on order 2.
 
 **Order 2, depth: done but for fire as a plan.** `kit.py check` is green again. **What was wrong:** accidents won and plans didn't.
 - **An accident is a taste now, a set-up is strong.** A blast only cracks a hydrant (2 m puddle), nobody slips in dead water, a shot can leaves a small puddle. Opened by hand (right click) a hydrant floods the road from house to house, a lamp shoved in makes it live, and in a STORM every lightning does. Petrol: 12 s of light or 24 m of fire, and fire is light: near it they walk.
 - **Seen before it is done:** beside a hydrant or lamp the street shows how far the water will get. By day the pool sparks faintly and says what it costs. The night's first line counts the traps, a number climbs over fire and pool, and the next morning the voice offers the same thing on purpose, once.
-- **Held of ten** (night 2, lucks from 95000, fixed before looking, printed again after the last change; ONE ROAD, RUNNERS, STORM, THE HERD): outlines 10, 8, 9, 7; CURRENT (hydrants and lamps, no boards) 8, 10, 9, 6; **FIRE 2, 0, 0, 3**; LAZY 2, 3, 2, 0. Lazy over forty lucks is as before the ground systems (10, 10, 1, 9 against 10, 8, 1, 9).
+- **Held of ten** (night 2, lucks from 95000, fixed before looking; ONE ROAD, RUNNERS, STORM, THE HERD): outlines 10, 8, 9, 7; CURRENT (hydrants and lamps, no boards) 8, 10, 9, 6; **FIRE 2, 0, 0, 3**; LAZY 2, 3, 2, 0. Lazy over forty lucks is as before the ground systems (10, 10, 1, 9 against 10, 8, 1, 9).
 - **OUTSIDE TESTER** (never saw the code; opened a hydrant, felled a lamp, laid and lit a trail by hand, each into the night): "12 S OF LIGHT OR 24 M OF FIRE: the best sentence in the game." Fire: "one shot, 11 at once, then 131 and burning bodies running at me. I'd tell a friend. Water: only half, because I barely saw it." Two plans: a live pool with every can in the generator, or half a can across the crosswalk with barricades behind it. "I believe in B. A only with a full tank."
-- **Fixed after that test, not tested by an outsider again:** RIGHT CLICK stood there before the shove reached; the price of live water was hidden by day; NOTHING STANDS IN THEIR WAY over a live pool; the counter jumped back; IT HOWLS over the main line; nothing said how to light petrol.
+- **Fixed after that test, seen by the worker only** (hydrant, lamp, can and bell by hand in the web build, then two tabs with bots: host and guest agree): RIGHT CLICK stood there before the shove reached; the price of live water was hidden by day; NOTHING STANDS IN THEIR WAY over a live pool; the counter jumped back; a full tank said nothing at night; IT HOWLS over the main line and how to light petrol (these two not seen again).
 - **Checks changed:** THE HERD on one luck is now eight lucks, night 3 as a pair is now nights 2 and 3 on six lucks (three were a coin toss; ten gave 6 good and 3 wasted). New: CURRENT at least 10 of 16, LAZY at most 6 of 16.
-- **Weak:** CURRENT is nearly as good on every kind, so it lacks a counter. Fire kills 250 to 650 on ONE ROAD but is over in 15 s: a hard blow, not a plan. The water fight happens at the top edge of the picture, half behind the main line. "TONIGHT: THE CROWD" with its signs was not understood.
-- **Never tried for real:** a person playing or hearing it, two people by hand at night, a whole night by hand to dawn, 60 fps on a real graphics card, the Render relay (blocked here).
-- **From run 10, still open:** THE HERD can't be read from the street; a barricade of RUNNERS cuts through a parked car. At 640x360 HEARD THAT is unreadable for a guest.
+- **Weak or still open:** CURRENT is nearly as good on every kind, so it lacks a counter. Fire kills 250 to 650 on ONE ROAD but is over in 15 s: a hard blow, not a plan. The water fight happens at the top edge of the picture, half behind the main line. "TONIGHT: THE CROWD" with its signs was not understood.
+- **Never tried for real:** a person playing or hearing it, two people by hand at night, a whole night by hand to dawn, 60 fps on a real graphics card, the Render relay (blocked here). From run 10: THE HERD can't be read from the street; a barricade of RUNNERS cuts through a parked car. At 640x360 HEARD THAT is unreadable for a guest.
 
 ## The game now
 
@@ -52,14 +51,11 @@ With friends: up to four, the host is on the street at once and friends drop in 
 - Pictures without a build: run the project under `xvfb-run` with a script that loads `main.tscn` and saves `root.get_texture().get_image()`; the address goes after `--` with spaces instead of `&`. 13 s each.
 - GO ON after a reload, a road and the link in a real page (pictures): `node games/anez/godot/test/again.mjs <folder>`. `?dev` scenes write no save unless `&save` stands there too.
 - All dice of a stop come from `World.fortune()`, which is `luck_` at the first stop: use it, never `luck_`, or every stop is the same.
-- With `?bot` the voice never learns, so its lines stay. A glow that faces the camera is cut in half by the street unless it is pulled towards the camera (`loud.gd`).
 - Whoever shoots drops the can, also in the half second it takes to read "pour it in": so the line before it already says not to shoot.
-- Every test that starts on night 1 has 8 strays in the horde. `World.wish`, set before `_begin_day()`, forces a kind; `Plan.missing` with `World.place` fills its plan.
 - A can that is worth more from where one stands beats one fixed can: with a fixed one a newcomer brought 26 s less light home. So the glow in the street is each player's own (`Plan.can`), the outlines are everybody's.
 - Walls of a plan go where a street is narrowest. A line nearer to the crossing has alleys around it and needs more boards. Night 1 is easily spoiled: with walls at the far end READS held 7 of 10, because all who had piled up came at once when they fell.
 - `Bot` ignores its own width and sticks on car corners (`Partner._caught` frees itself, `Bot` doesn't). A bot may only hold E when it means it, or it wires the car beside it.
 - A body that lies (`Horde.down`) is in nobody's way: not in `crowd`, not in the cell lists. `kit.py build` takes about six minutes: run it in the background.
-- `Noise` is a class of Godot's own, so ours is `Noises`. In tests with many bodies set `generator = 1e6`, or they break it and the silence spoils the test.
 - `World.fate` decides what lies where and who comes, seeded per day and night. Never use it for something a player causes (that is `random`), or it is no longer the same night. New draws go last in `_begin_day`, or cans and crates move.
 - The bot loses night 3 when the light goes out, hardly ever while it is on: look at the petrol before the gun. It fetches cans from the first second of the night.
 - In the headless browser a click in the first 8 s is lost, because the title still says "getting ready": start with `wait 9`. The canvas is never narrower than 1280 (800x450 gives 1280x720, 960x720 gives 1280x960).
@@ -69,6 +65,7 @@ With friends: up to four, the host is on the street at once and friends drop in 
 - A hidden tab stops the engine; `page.gd` keeps it going with a worker asked for one tick at a time (an interval killed the page).
 - `Marshalls` and `JSON.parse_string` print errors on bad input, and `kit.py` counts them: use `Wire.to_bytes`, `Wire.to_json`.
 - MultiMesh in Compatibility: with custom data but no colours, the instance colour is garbage. Turn both on.
+- `Noise` is a class of Godot's own, so ours is `Noises`. With `?bot` the voice never learns. Tests that start on night 1 have 8 strays in the horde; `World.wish`, set before `_begin_day()`, forces a kind.
 - Our own light needs values well above 1 by day, because colours are made linear. Houses are cut off where their walls stand on the ground (`street.gdshader`, by the lamp map's alpha). A new solid thing needs the same.
 
 ## Learned from the web
