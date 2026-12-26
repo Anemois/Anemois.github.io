@@ -5,7 +5,7 @@ extends Control
 
 signal chosen(hatch: bool)
 
-const BUBBLE := Vector2(212, 72)
+const BUBBLE := Vector2(262, 80)
 const GAP := 10.0
 
 var pool: Pool
@@ -14,7 +14,6 @@ var shown := 0.0
 ## the bubble under the pointer: 0 catch, 1 hatch, -1 none
 var over := -1
 var pressed := -1
-var shake := 0.0
 
 
 func _init(with: Pool, pond: World) -> void:
@@ -33,7 +32,7 @@ func bubble(which: int) -> Rect2:
 	var at := world.clutch.anchor() + Vector2(-wide * 0.5, 8.0)
 	# clear of the numbers on the left, the depths on the right and the shelf
 	at.x = clampf(at.x, 24.0, size.x - 110.0 - wide)
-	at.y = clampf(at.y, 215.0, size.y - 188.0 - BUBBLE.y)
+	at.y = clampf(at.y, 215.0, size.y - (188.0 if world.where == 0 else 236.0) - BUBBLE.y)
 	return Rect2(at + Vector2(which * (BUBBLE.x + GAP), 0.0), BUBBLE)
 
 
@@ -58,8 +57,6 @@ func _gui_input(event: InputEvent) -> void:
 		if event.pressed:
 			pressed = over
 		elif pressed >= 0 and pressed == over:
-			if pressed == 1 and pool.clutches[world.where].young() == 0:
-				shake = 1.0
 			chosen.emit(pressed == 1)
 		if not event.pressed:
 			pressed = -1
@@ -77,21 +74,20 @@ func _process(delta: float) -> void:
 	shown = move_toward(shown, 1.0 if open() else 0.0, delta * 3.0)
 	if not world.clutch.nest or world.clutch.act != ClutchShow.Act.NONE:
 		shown = 0.0
-	shake = maxf(0.0, shake - delta * 2.0)
 	if over >= 0:
 		world.clutch.bright = 1.0
 	if shown > 0.0 or before > 0.0:
 		queue_redraw()
 
 
-## What the light would pay for that is out of reach now: a molt before anything else.
+## The light in it: a molt it would pay for, or how long the pool needs for as much.
 func pays(light: float) -> String:
 	for kind in range(5, -1, -1):
 		if pool.known(kind) and pool.molt_due(kind):
 			var price: float = pool.offer(kind, 1).price
 			if price > pool.light and price <= pool.light + light:
-				return "enough for the %s molt" % Balance.SPECIES[kind].name
-	return "%s of your light, now" % Format.duration(light / maxf(pool.income(), 1e-9))
+				return "light: a %s molt" % Balance.SPECIES[kind].name
+	return "light, %s worth" % Format.duration(light / maxf(pool.income(), 1e-9))
 
 
 func _draw() -> void:
@@ -101,23 +97,42 @@ func _draw() -> void:
 	var clutch := pool.clutches[where]
 	var young := pool.brood(where)
 	var hue := world.clutch.hue().lerp(Color.WHITE, 0.25)
-	paint(0, Style.GOLD, "Catch it", "+%s light" % Format.number(clutch.light), pays(clutch.light))
-	if young.is_empty():
-		paint(1, hue, "Let it ripen", "none would hatch yet", "it grows while you are away", 0.62)
-		return
 	var who: String = Beam.names(clutch.kind) if clutch.kind >= 0 and young.size() > 1 else ("young" if clutch.kind < 0 else Balance.SPECIES[clutch.kind].name)
-	var gain := 100.0 * Pool.worth_of(young)
-	paint(1, hue, "Let it hatch", "+%d %s" % [young.size(), who], "+%s%% light, all this tide" % (("%.1f" % gain) if gain < 10.0 else str(roundi(gain))))
+	paint(0, Style.GOLD, "Catch it", "+" + Format.number(clutch.light), pays(clutch.light))
+	paint(1, hue, "Let it hatch", "+%d %s" % [young.size(), who], "swimming here, this tide")
 
 
-func paint(which: int, tone: Color, title: String, gives: String, means: String, strength := 1.0) -> void:
+## Whom an answer calls, in one line.
+func calls(hatch: bool) -> String:
+	var where := world.where
+	if where == 0:
+		var which := Stirs.called_by(pool, hatch)
+		return Stirs.ALL[which].name if pool.woke[which] else "Something new comes up sooner"
+	return Visits.info(where, Visits.Call.HATCHED if hatch else Visits.Call.CAUGHT).name + (" now" if Visits.would(pool, where, hatch) >= 1.0 else " nearer")
+
+
+## On the left who comes of it, on the right what it brings at once.
+func paint(which: int, tone: Color, title: String, gives: String, means: String) -> void:
 	var box := bubble(which)
 	box.position.y += 10.0 * (1.0 - shown)
-	if which == 1:
-		box.position.x += sin(shake * 22.0) * 5.0 * shake
 	var lit := 1.0 if over == which else 0.0
-	draw_style_box(Style.box(Color(Color(0.020, 0.062, 0.084).lerp(tone, 0.10 + 0.14 * lit), 0.84 * shown), Color(tone, (0.55 + 0.45 * lit) * shown * strength), 24, 2), box.grow(2.0 * lit))
-	var middle := box.get_center().x
-	Style.text(self, Style.plain(), Vector2(middle, box.position.y + 20), title, 16, Color(Style.IVORY, 0.85 * shown * strength), HORIZONTAL_ALIGNMENT_CENTER, false)
-	Style.text(self, Style.bold(), Vector2(middle, box.position.y + 43), gives, 23 if strength == 1.0 else 18, Color(tone, shown * strength), HORIZONTAL_ALIGNMENT_CENTER, false)
-	Style.text(self, Style.plain(), Vector2(middle, box.position.y + 62), means, 14, Color(Style.IVORY, 0.80 * shown * strength), HORIZONTAL_ALIGNMENT_CENTER, false)
+	draw_style_box(Style.box(Color(Color(0.020, 0.062, 0.084).lerp(tone, 0.10 + 0.14 * lit), 0.86 * shown), Color(tone, (0.55 + 0.45 * lit) * shown), 24, 2), box.grow(2.0 * lit))
+	var where := world.where
+	var at := Vector2(box.position.x + 36.0, box.position.y + 30.0)
+	if where == 0:
+		var called := Stirs.called_by(pool, which == 1)
+		draw_circle(at, 23.0, Color(0.02, 0.06, 0.08, 0.7 * shown), true, -1.0, true)
+		Emblem.stir(self, called, at, 14.5, shown, Time.get_ticks_msec() * 0.002)
+		draw_arc(at, 23.0, 0.0, TAU, 36, Color(StirsShow.HUES[called], (0.5 + 0.5 * lit) * shown), 2.0, true)
+	else:
+		var call := Visits.Call.HATCHED if which == 1 else Visits.Call.CAUGHT
+		var from := pool.nears[Visits.at(where, call)]
+		# under the pointer the ring runs to where this answer brings it
+		var near := lerpf(from, Visits.would(pool, where, which == 1), 0.5 + 0.5 * maxf(lit, sin(Time.get_ticks_msec() * 0.003)))
+		Emblem.window(self, where, call, Visits.dress(pool, where), at, 23.0, near, 0.35 + 0.65 * lit, shown)
+	var left := box.position.x + 68.0
+	Style.text(self, Style.plain(), Vector2(left, box.position.y + 20), title, 15, Color(Style.IVORY, 0.85 * shown), HORIZONTAL_ALIGNMENT_LEFT, false)
+	var wide := Style.text(self, Style.bold(), Vector2(left, box.position.y + 43), gives, 22, Color(tone, shown), HORIZONTAL_ALIGNMENT_LEFT, false)
+	if left + wide + 8.0 + Style.plain().get_string_size(means, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x < box.end.x - 8.0:
+		Style.text(self, Style.plain(), Vector2(left + wide + 7.0, box.position.y + 42), means, 13, Color(Style.IVORY, 0.75 * shown), HORIZONTAL_ALIGNMENT_LEFT, false)
+	Style.text(self, Style.plain(), Vector2(box.get_center().x, box.position.y + 69), calls(which == 1), 15, Color(Style.IVORY, 0.92 * shown), HORIZONTAL_ALIGNMENT_CENTER, false)

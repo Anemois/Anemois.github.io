@@ -8,7 +8,13 @@ class_name Demo
 ## demo=start&arm=0 to 2 (such a tide has just come in), reef (everything planted, late). molt1 to molt6: species 0 to 5 is ready to molt, with 60% of the price in hand
 ## and the rest coming in within 15 seconds. What wakes in the Pool, some seconds before it does: wake1 (anemones),
 ## wake2 (rain), wake3 (a falling star), wake4 (the moon), wake5 (a stray Jelly). Golden light, three waiting: gold1 (Pool), gold2 (Kelp), gold3 (Dark);
-## golden: the lantern is golden already, three times over.
+## golden: the lantern is golden already, three times over. visit: somebody comes by in the Kelp within ten seconds, demo=visit&lead=2&which=0 to 4 (as in
+## Visits.Call; lead: 2 or 3, -1 nobody, 4 or 5 in the Dark; &place=2 with nobody). visited: the same place after half an hour of them, all
+## answered, &hatch=1 by somebody who lets the clutches hatch. Who lives with whom (rules/company.gd): hollow (the Pool's has just opened),
+## still (the bells in the Pool, the next opens at once; &place=1: Frills that lay eggs), stillaway (the same after &gone=480 minutes),
+## hands (the bells in the Kelp, some full; &place=0: fat Frills), wild (a hunt every 80 s), hunt (one begins at once; &place=0 to 2),
+## afraid (Stars up, and the Glims still there). &settle=25 lets those who moved arrive before your eyes, &down=0, 1 or 4 puts somebody into
+## the Kelp's hollow.
 
 
 ## The number after a name in the address, or what it is without one.
@@ -44,7 +50,8 @@ static func led(made: Pool, lead: int, place: int) -> void:
 
 static func asked() -> String:
 	if not OS.has_feature("web"):
-		return ""
+		# to look for script errors: DEMO=roof godot --headless --path . --quit-after 300
+		return OS.get_environment("DEMO") if OS.is_debug_build() else ""
 	var host: Variant = JavaScriptBridge.eval("location.hostname", true)
 	if host != "localhost" and host != "127.0.0.1":
 		return ""
@@ -134,6 +141,17 @@ static func pool(which: String) -> Pool:
 			made.visited = [1, 1, 1]
 			made.place = 2
 			made.drops = 1
+		"still", "stillaway", "hands", "wild", "hunt", "hollow", "afraid":
+			company(made, which)
+		"visit", "visited":
+			var lead := clampi(int(number("lead", 2.0)), -1, 5)
+			led(made, lead, maxi(int(number("place", 1.0)), 1))
+			if which == "visit":
+				made.nears[Visits.at(maxi(made.place, 1), clampi(int(number("which", 0.0)), 0, 4))] = 1.0
+				made.visit_rest = Visits.BREATH - 7.0
+				made.bounty[maxi(made.place, 1)] = 6
+			else:
+				host(made, 1800, number("hatch", float(lead % 2)) > 0.0)
 		_:
 			led(made, clampi(int(number("lead", 1.0)), -1, 5), int(number("place", 0.0)))
 			made.drops = 1
@@ -155,6 +173,58 @@ static func pool(which: String) -> Pool:
 		made.golds = [1, 1, 1]
 		made.goldens = 1
 	return made
+
+
+static func company(made: Pool, which: String) -> void:
+	fill(made, 1.6e8, 4.0e6, [104, 52, 27, 14, 0, 0], [5, 3, 2, 1, 0, 0], [2, 2, 2], [2, 1, 0])
+	made.visited = [1, 1, 0]
+	match which:
+		"hollow":
+			fill(made, 2.4e7, 9.0e5, [96, 40, 6, 1, 0, 0], [4, 3, 0, 0, 0, 0], [1, 1, 2], [2, 0, 0])
+		"still", "stillaway":
+			made.lodgers = [Company.JELLY, Company.FRILL, -1]
+			made.bells = [0.96, 0.75, 0.55, 0.88, 0.30, 0.12]
+			for i in 6:
+				made.nectar[i] = made.rate() * 9.0 * made.bells[i]
+			made.egg = 0.9
+			made.eggs = 5
+		"hands":
+			made.lodgers = [Company.STAR, Company.GLIM, -1]
+			made.bells = [1.0, 0.9, 1.3, 1.0, 0.5, 0.97]
+			made.bellies = [1.0, 0.95, 0.6, 1.2, 0.3]
+			made.place = 1
+		"afraid":
+			made.lodgers = [Company.STAR, -1, -1]
+		"wild", "hunt":
+			fill(made, 3.0e10, 9.0e8, [165, 91, 66, 40, 16, 1], [6, 4, 3, 2, 1, 0], [3, 3, 3], [2, 2, 1])
+			made.visited = [1, 1, 1]
+			made.lodgers = [-1, Company.RIBBON, -1]
+			made.place = 1
+			made.hunts = int(which == "hunt")
+			made.hunt_in = 20.0
+	var down := int(number("down", -1.0))
+	if down >= 0:
+		made.lodgers[1] = down
+	made.place = clampi(int(number("place", made.place)), 0, 2)
+	if made.lodgers.max() >= 0:
+		made.settling.fill(clampf(number("settle", 0.0), 0.0, Company.SETTLE))
+
+
+## So many seconds with somebody there who answers every visitor, and twice comes back to a clutch.
+static func host(made: Pool, seconds: int, hatch: bool) -> void:
+	if made.place < 1:
+		return
+	Visits.welcome(made, made.place)
+	for n in seconds:
+		Visits.wait(made, 1.0)
+		if n % 700 == 200:
+			var call := Visits.Call.HATCHED if hatch else Visits.Call.CAUGHT
+			made.nears[Visits.at(made.place, call)] = 1.0
+		var who := Visits.due(made)
+		if who >= 0:
+			Visits.begin(made, who)
+			Visits.answered(made, who)
+			Visits.end(made)
 
 
 ## A second tide that has just come in, with Moonpull and the first bud of one arm.

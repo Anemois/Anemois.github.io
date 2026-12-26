@@ -18,9 +18,13 @@ func fit(where: Vector2, water: Rect2) -> void:
 	moon = where * Vector2(0.665, 0.335)
 
 
+func most() -> int:
+	return Stirs.MOTES[Stirs.MOON] + extra
+
+
 ## How much of its light is still on it, 1 to 0.
 func left() -> float:
-	return 1.0 - float(wound) / Stirs.MOTES[Stirs.MOON]
+	return 1.0 - float(wound) / most()
 
 
 func advance(delta: float, hand: Vector2, holding: bool) -> void:
@@ -32,7 +36,7 @@ func advance(delta: float, hand: Vector2, holding: bool) -> void:
 			# either way round, but back and forth brings nothing
 			turned += clampf(angle_difference(before, angle), -0.6, 0.6)
 		before = angle
-		if absf(turned) >= STEP and wound < Stirs.MOTES[Stirs.MOON]:
+		if absf(turned) >= STEP and wound < most():
 			turned -= STEP * signf(turned)
 			var at := moon + Vector2.from_angle(angle) * 60.0
 			motes.rouse(at, 25.0, (hand - at) * 2.0, Motes.TAIL, wound)

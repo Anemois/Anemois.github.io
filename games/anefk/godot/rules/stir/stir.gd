@@ -20,6 +20,8 @@ var over := false
 var answered := false
 ## all of it is on the lantern: now it only has to let go
 var waiting := false
+## so many motes more than usual
+var extra := 0
 var rng := RandomNumberGenerator.new()
 
 

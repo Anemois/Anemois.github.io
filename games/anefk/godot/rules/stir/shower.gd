@@ -13,24 +13,36 @@ var got := 0
 var last := Vector2.ZERO
 
 
+func rings() -> int:
+	return Stirs.RINGS + extra
+
+
 func advance(delta: float, hand: Vector2, holding: bool) -> void:
 	super(delta, hand, holding)
 	next_drop -= delta
-	if next_drop <= 0.0 and fallen < Stirs.RINGS:
+	if next_drop <= 0.0 and fallen < rings():
 		next_drop = EVERY
 		fallen += 1
 		drop(hand)
-	if fallen >= Stirs.RINGS and next_drop < -1.5:
+	if fallen >= rings() and next_drop < -1.5:
 		over = true
 
 
 ## Far from the last one and from the hand.
-func drop(hand: Vector2) -> void:
+func pick(hand: Vector2) -> Vector2:
 	var at := area.get_center()
 	for tries in 20:
 		at = area.get_center() + Vector2.from_angle(rng.randf() * TAU) * area.size * 0.46 * sqrt(rng.randf())
 		if at.distance_to(last) > 210.0 and at.distance_to(hand) > 170.0:
 			break
+	return at
+
+
+func drop(hand: Vector2) -> void:
+	land(pick(hand))
+
+
+func land(at: Vector2) -> void:
 	last = at
 	for n in 3:
 		motes.rouse(at + Vector2.from_angle(TAU * n / 3.0 + age) * 17.0, LIVES, Vector2.from_angle(TAU * n / 3.0 + age) * 16.0)

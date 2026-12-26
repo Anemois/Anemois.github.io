@@ -73,7 +73,7 @@ func _draw() -> void:
 	var led := pool.leader(Pool.place_of(kind))
 	if led >= 0 and led != kind:
 		# against the lead a buy can cost more than it brings: then that is what the tile says
-		var change: float = pool.outlook(kind, amount).rate
+		var change: float = pool.outlook(kind, amount).steady
 		if change < 0.0:
 			adds = Beam.signed(change)
 			ink = Beam.WARN
@@ -81,6 +81,7 @@ func _draw() -> void:
 	var name: String = ("Molt!" if ready else "Molt") if deal.molt else kindly.name
 	if led == kind:
 		crown(Vector2(right - 6.0, 79))
+	away()
 	Style.text(self, font, Vector2(11, 85), name, 18, Looks.ACCENTS[kind] if deal.molt else hue.lerp(Color.WHITE, 0.35), HORIZONTAL_ALIGNMENT_LEFT, false)
 	var many: int = deal.n + deal.get("more", 0)
 	if many > 1:
@@ -95,6 +96,19 @@ func _draw() -> void:
 	var line := Rect2(11, 114, size.x - 22, 3)
 	draw_rect(line, Color(hue, 0.18))
 	draw_rect(Rect2(line.position, Vector2(line.size.x * pool.molt_progress(kind), 3)), Color(hue, 0.95))
+
+
+## Where they live now, when that isn't here.
+func away() -> void:
+	var at := Company.at(pool, kind)
+	var home := Pool.place_of(kind)
+	portrait.modulate.a = 1.0 if at == home else 0.55
+	if at == home:
+		return
+	var words: String = ("up in %s" if at < home else "down in %s") % Balance.PLACES[at].name.replace("The", "the")
+	var wide := Style.plain().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	draw_style_box(Style.box(Color(0.02, 0.07, 0.09, 0.95), Color(Looks.HUES[kind], 0.7), 9), Rect2(8.0, -9.0, wide + 16.0, 19.0))
+	Style.text(self, Style.plain(), Vector2(16.0, 5.0), words, 14, Looks.HUES[kind].lerp(Color.WHITE, 0.5), HORIZONTAL_ALIGNMENT_LEFT, false)
 
 
 ## The light saved for a molt, when there will be enough, and what the buy under the pointer would take from it.
@@ -145,6 +159,11 @@ func tip() -> Dictionary:
 		lines.append("Can molt at level %d (now %d): all of them x%s." % [Balance.molt_level(pool.molts[kind]), pool.grown(kind), Format.number(pool.molt_gain(kind))])
 	if pool.known(Pool.kinds_in(Pool.place_of(kind))[1]):
 		lines.append(Lead.ABOUT[kind] if pool.molts[kind] else "After the first molt they can lead this water.")
+	lines.append_array(CompanyWords.buys(pool, kind, amount))
+	if Company.hollow(pool, 0) or Company.hollow(pool, 1):
+		for bond in Company.PAIRS.size():
+			if Company.PAIRS[bond].has(kind) and Company.paired(pool, bond as Company.Bond) == 0:
+				lines.append(CompanyWords.WHO[bond] + ("." if Company.FEARS[bond] < 0 else ". %s." % CompanyWords.FEAR[bond]))
 	return {"title": kindly.name, "lines": lines}
 
 

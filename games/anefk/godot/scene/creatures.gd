@@ -22,6 +22,26 @@ class Creature:
 	## seconds until its turn to molt, or -1; and how new its skin is, 1 to 0
 	var turn := -1.0
 	var fresh := 0.0
+	## where living together pulls it (INF: wherever it likes), how much faster it swims, and how afraid it is
+	var goal := Vector2.INF
+	var haste := 1.0
+	var fear := 0.0
+	## 0 to 1, slides after the goal: small and pale because something is missing; or well fed
+	var dim := 0.0
+	var dim_goal := 0.0
+	var plump := 0.0
+	## it sits under a bell, which carries it along (scene/company/roof.gd)
+	var housed := false
+	## a hunt moves it (scene/company/chase.gd)
+	var driven := false
+	## so full that nothing startles it
+	var calm := false
+	## on its way out for good, or still coming in for so many seconds; and how far below it is, 0 here to 1 out of sight
+	var out := false
+	var arrive := 0.0
+	var gate := Vector2.INF
+	var sinks := false
+	var deep := 0.0
 
 
 ## a creature reached its mote: where, and which kind
@@ -50,8 +70,14 @@ var turns: Array[int] = [0, 0, 0, 0, 0, 0]
 var turned: Array[int] = [0, 0, 0, 0, 0, 0]
 var husks := Husks.new()
 var rng := RandomNumberGenerator.new()
-## the depth in view: only its species are here
+## the depth in view, the species that live there now, and who had moved where when that was last looked up
 var where := 0
+var kinds: Array[int] = []
+var lodged: Array[int] = []
+## the way down in the middle of the picture
+var hole := Vector2(640, 330)
+## fear and hurry shake whoever sits under a bell out of it
+signal startled(at: Vector2, strength: float)
 ## how strongly bodies light up the water around them
 var shine := 1.0
 var hungry := 1.0
@@ -86,7 +112,7 @@ func _init() -> void:
 func number(kind: int) -> int:
 	var sum := 0
 	for one in all:
-		if one.kind == kind and not one.guest:
+		if one.kind == kind and not one.guest and not one.out:
 			sum += 1
 	return sum
 
@@ -95,8 +121,8 @@ func number(kind: int) -> int:
 func show_season(kind: int) -> void:
 	season = kind
 	for one in all:
-		one.leaving = one.guest and one.kind != kind
-	if kind >= 0 and Pool.place_of(kind) == where:
+		one.leaving = one.guest and not one.driven and one.kind != kind
+	if kind >= 0 and kinds.has(kind):
 		for i in [7, 5, 4, 3, 3, 2][kind]:
 			hatch(kind).guest = true
 			all[-1].born = -0.25 * i
@@ -123,6 +149,7 @@ func move_to(place: int, pool: Pool, coming: Array[int]) -> void:
 	husks.clear()
 	tight.fill(0.0)
 	season = -1
+	look_up(pool)
 	match_to(pool, Vector2.INF, coming)
 	for one in all:
 		one.born = 1.0
@@ -131,16 +158,108 @@ func move_to(place: int, pool: Pool, coming: Array[int]) -> void:
 		layer.queue_redraw()
 
 
+## A guest of a species that lives elsewhere looks as it does at home.
+func dress(pool: Pool, kind: int) -> void:
+	if not kinds.has(kind):
+		molts[kind] = pool.worn(kind)
+		scales[kind] = Looks.scale(kind, pool.count(kind), molts[kind])
+
+
 ## Makes the place show what the rules say. at: where a new one hatches (a random place without it).
 ## coming: kinds that the rules count already but that still have to arrive.
 func match_to(pool: Pool, at := Vector2.INF, coming: Array[int] = []) -> void:
-	for kind in Pool.kinds_in(where):
+	for kind in kinds:
 		molts[kind] = pool.worn(kind)
 		var swarm := pool.has("budding") and pool.swarming() == kind
 		scales[kind] = Looks.scale(kind, pool.count(kind), molts[kind], swarm)
 		for n in Looks.shown(kind, pool.count(kind) - coming.count(kind), swarm) - number(kind):
 			hatch(kind, at)
 	young.match_to(pool, coming, at)
+
+
+func look_up(pool: Pool) -> void:
+	lodged = pool.lodgers.duplicate()
+	kinds = Company.living(pool, where)
+
+
+## Somebody has moved: they leave, one after the other, or come in. True when anything changed here.
+func follow(pool: Pool) -> bool:
+	if pool.lodgers == lodged:
+		return false
+	var before := kinds
+	look_up(pool)
+	for kind in before:
+		if not kinds.has(kind):
+			var deeper := Company.at(pool, kind) > where
+			for one in all:
+				if one.kind == kind:
+					send(one, deeper)
+	for kind in kinds:
+		if before.has(kind):
+			continue
+		# whoever was still on the way out turns round
+		for one in all:
+			if one.kind == kind and one.out:
+				one.out = false
+				one.arrive = 2.0
+				one.goal = place()
+		var from := all.size()
+		match_to(pool)
+		var below := where == 0 or Pool.place_of(kind) > where
+		for i in range(from, all.size()):
+			come_in(all[i], below, 0.45 * (i - from))
+	return true
+
+
+## The way out: down through the hole, or over the upper edge.
+func door(one: Creature, below: bool) -> Vector2:
+	return hole + Vector2.from_angle(one.wander) * 26.0 if below else Vector2(clampf(one.at.x, area.position.x + 160.0, area.end.x - 160.0), -120.0)
+
+
+func send(one: Creature, below: bool) -> void:
+	one.out = true
+	one.housed = false
+	one.arrive = 9.0
+	one.sinks = below
+	one.gate = door(one, below)
+	one.goal = one.gate
+
+
+func come_in(one: Creature, below: bool, late: float) -> void:
+	one.goal = one.at
+	one.gate = door(one, below)
+	one.at = one.gate
+	one.sinks = below
+	one.deep = 1.0 if below else 0.0
+	one.born = -late
+	one.arrive = 5.0 + late
+	one.heading = (one.goal - one.at).angle()
+	if one.kind == 4:
+		one.chain = Eel.start(one.at, one.heading)
+
+
+## Those who move swim to where they are going. False once one is gone.
+func travel(one: Creature, delta: float) -> bool:
+	if one.born < 0.0:
+		return true
+	one.arrive -= delta
+	one.haste = [2.6, 4.0, 4.6, 13.0, 2.6, 2.6][one.kind]
+	if one.out:
+		var near := one.at.distance_to(one.gate) < 60.0
+		if one.sinks and near:
+			one.deep = minf(1.0, one.deep + delta * 1.1)
+		if one.deep >= 1.0 or not one.sinks and one.at.y < -70.0:
+			return false
+		if one.arrive < 0.0:
+			# it takes too long: it fades
+			one.born -= delta * 2.0
+			return one.born > 0.0
+	else:
+		one.deep = maxf(0.0, one.deep - delta * 0.7)
+		if one.arrive <= 0.0 or one.at.distance_to(one.goal) < 40.0:
+			one.arrive = 0.0
+			one.deep = 0.0
+	return true
 
 
 ## All of a species molt, one after the other: a wave that starts in the middle of the shoal. Call it before the rules'
@@ -221,10 +340,11 @@ func place() -> Vector2:
 
 ## The water moved: what is near gets pushed and startled.
 func startle(at: Vector2, strength: float) -> void:
+	startled.emit(at, strength)
 	for one in all:
 		var away := one.at - at
 		var far := away.length()
-		if far < 150.0 and one.kind != 3:
+		if far < 150.0 and one.kind != 3 and not one.calm and not one.driven:
 			one.speed += away / maxf(far, 1.0) * (150.0 - far) * strength * 0.9
 
 
@@ -249,18 +369,31 @@ func advance(delta: float, motes: Motes) -> void:
 			if all[i].born <= 0.0:
 				all.remove_at(i)
 				chooser = -1
+		elif (all[i].out or all[i].arrive > 0.0) and not travel(all[i], delta):
+			var kind := all[i].kind
+			all.remove_at(i)
+			young.gone(kind, kinds)
+			chooser = -1
 	for i in all.size():
 		var one := all[i]
 		var kind := one.kind
 		one.born = minf(one.born + delta * 0.9, 1.0)
 		one.flash = maxf(0.0, one.flash - delta * 1.6)
 		one.fresh = maxf(0.0, one.fresh - delta * 0.75)
+		one.dim = move_toward(one.dim, one.dim_goal, delta * 0.8)
 		if one.turn >= 0.0:
 			one.turn -= delta
 			if one.turn < 0.0:
 				slip_out(one)
 		one.beat = fposmod(one.beat + delta * TEMPO[kind] * one.tempo, 1.0)
-		if i == chooser and one.target < 0:
+		if one.housed or one.driven:
+			one.target = -1
+			if one.kind == 4:
+				Eel.follow(one.chain, one.at, Eel.GAP * scales[4])
+			continue
+		if one.born < 0.0:
+			continue
+		if i == chooser and one.target < 0 and not one.goal.is_finite():
 			one.target = motes.nearest(one.at, SIGHT)
 			one.patience = 6.0
 		steer(one, delta, motes)
@@ -274,14 +407,21 @@ func advance(delta: float, motes: Motes) -> void:
 		layer.queue_redraw()
 
 
+## A bell with a light in it keeps further away from the others, or they melt into one.
+func room_of(one: Creature) -> float:
+	return Looks.ROOM[one.kind] * scales[one.kind] * (1.0 + (0.7 * one.plump if one.kind == 2 else 0.0))
+
+
 ## Nobody likes to be swum over: close ones drift apart.
 func keep_apart(delta: float) -> void:
 	for i in all.size():
 		var one := all[i]
-		var room := Looks.ROOM[one.kind] * scales[one.kind]
+		var room := room_of(one)
 		for n in range(i + 1, all.size()):
 			var other := all[n]
-			var near := room + Looks.ROOM[other.kind] * scales[other.kind]
+			if one.housed or other.housed or one.driven or other.driven or one.deep > 0.0 or other.deep > 0.0:
+				continue
+			var near := room + room_of(other)
 			var away := one.at - other.at
 			var far := away.length_squared()
 			if far < near * near and far > 0.01:
@@ -293,12 +433,17 @@ func keep_apart(delta: float) -> void:
 
 func steer(one: Creature, delta: float, motes: Motes) -> void:
 	var kind := one.kind
-	var pace := PACE[kind]
+	var pace := PACE[kind] * one.haste
 	# the long ones wander in wider bends
 	var bend := 0.45 if kind >= 4 else 1.0
 	var wish := one.heading + (sin(clock * 0.31 * one.tempo + one.wander) * 0.9 + sin(clock * 0.83 + one.wander * 3.0) * 0.5) * bend
 
-	if one.target >= 0:
+	if one.goal.is_finite():
+		one.target = -1
+		var to := one.goal - one.at
+		wish = to.angle()
+		pace *= clampf(to.length() / (30.0 + 20.0 * float(kind == 4)), 0.08, 1.0)
+	elif one.target >= 0:
 		one.patience -= delta
 		if one.target >= motes.places.size() or motes.held[one.target] or one.patience < 0.0:
 			one.target = -1
@@ -315,10 +460,10 @@ func steer(one: Creature, delta: float, motes: Motes) -> void:
 	# back towards the middle when it gets too close to the rocks
 	var out := (one.at - area.get_center()) / (area.size * 0.5)
 	var edge := out.length()
-	if edge > 0.82:
+	if edge > 0.82 and not one.goal.is_finite():
 		wish = lerp_angle(wish, (-out).angle(), clampf((edge - 0.82) * 4.0, 0.0, 1.0))
 
-	one.heading = rotate_toward(one.heading, wish, TURN[kind] * delta * (2.0 if one.target >= 0 and kind != 4 else 1.0))
+	one.heading = rotate_toward(one.heading, wish, TURN[kind] * delta * (2.0 if one.target >= 0 and kind != 4 else 1.0) * (maxf(1.0, one.haste) if one.goal.is_finite() else 1.0))
 
 	match kind:
 		0:
@@ -337,6 +482,11 @@ func steer(one: Creature, delta: float, motes: Motes) -> void:
 func growth(one: Creature) -> float:
 	var t := maxf(one.born, 0.0)
 	return 1.0 - pow(1.0 - t, 3.0) * cos(t * 9.0)
+
+
+## Larger when it is well off, small when it hides, is ill at ease or far below.
+func body(one: Creature) -> float:
+	return (1.0 + (0.48 if one.kind == 1 else 0.30) * one.plump) * (1.0 - 0.20 * one.dim) * (1.0 - 0.6 * one.deep) * (0.62 if one.housed else 1.0)
 
 
 func paint_glow() -> void:
@@ -358,6 +508,8 @@ func paint_glow() -> void:
 			wide *= 1.0 + 0.30 * near * near + 0.05 * near * throb
 			tone = tone.lerp(Looks.ACCENTS[kind].lerp(Color.WHITE, 0.25), 0.7 * near)
 		var at := one.at if kind != 4 else one.chain[4]
+		strength *= (1.0 - one.deep) * (1.0 - 0.75 * one.dim) * (0.5 if one.housed else 1.0) * (1.0 + (0.7 if kind == 1 else 0.0) * one.plump)
+		wide *= body(one)
 		glow.draw_texture_rect(Textures.glow, Rect2(at.x - wide, at.y - wide, wide * 2.0, wide * 2.0), false,
 			Color(tone, strength * maxf(one.born, 0.0) * shine * (1.0 - (0.6 - 0.45 * near) * rest)))
 
@@ -367,12 +519,16 @@ func paint(layer: Node2D, kind: int) -> void:
 		if one.kind != kind:
 			continue
 		var near := tight_of(one)
-		var info := Looks.info(one.beat, molts[kind] if one.turn < 0.0 else old_molts[kind], one.flash * 0.6 + molt_flash[kind] + after * 0.40 + (0.25 if kind == season else 0.0), clampf(one.born * 3.0, 0.0, 1.0), near)
-		var wide := Looks.RADIUS[kind] * size_of(one) * growth(one)
+		var info := Looks.info(one.beat, molts[kind] if one.turn < 0.0 else old_molts[kind], one.flash * 0.6 + molt_flash[kind] + after * 0.40 + (0.25 if kind == season else 0.0), clampf(one.born * 3.0, 0.0, 1.0) * (1.0 - one.deep) * (1.0 - 0.45 * one.dim), near)
+		if kind == 1:
+			info.b += 0.35 * one.plump
+		var wide := Looks.RADIUS[kind] * size_of(one) * growth(one) * body(one)
 		# at the very end they shiver
 		var at := one.at
 		if near >= 1.0:
 			at += Vector2(sin(clock * 41.0 + one.wander), cos(clock * 37.0 + one.wander * 2.0)) * (0.7 if one.turn < 0.0 else 2.2)
+		if one.fear > 0.0:
+			at += Vector2(sin(clock * 37.0 + one.wander), cos(clock * 43.0 + one.wander)) * 1.6 * one.fear
 		if kind == 4:
 			Eel.paint(layer.get_canvas_item(), one.chain, wide, info)
 			continue

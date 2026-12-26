@@ -15,31 +15,37 @@ Then nothing new comes from minute 33 to 68, nor from 106 to 156. What you choos
 
 ## Orders, most important first
 
-New list since 12-24 19:00. Your old four are closed; the second tide was pushed while we tested and is judged next time.
+Orders 1 and 2 come from Anemois (2026-12-25) and go before everything else. The old first order was built since and is judged next time. The way to the goal
+in order 2 is yours: with a better idea for the same design goal, build that and say why in `NOTES.md`.
 
-1. **What you grow decides what comes by.** The five gestures of the Pool carry its first quarter of an hour. Let them
-   carry the Kelp and the Dark too, no new gestures needed: who leads, and how you answered the clutch, decides which one
-   comes and how it looks. This replaces the +0.8%. Done when:
-   - *By hand:* two saves of the same seed that chose otherwise do different things with the mouse within ten minutes in
-     the Kelp, and a stranger tells their pools apart from one picture each;
-   - before you buy or answer, the screen shows whom it brings nearer, also after only ten minutes away;
-   - from the Kelp to the Dark never more than ten minutes without something new to do (now 35 and 42).
-   First, broken: banners print over each other after a return (hatch, buy, molt), even into the Kelp's title; and the
-   depth line says "something stirs at 3.4 m, your light reaches 5.1 m".
-2. **A tile tells the whole truth, so that reading pays.** The best income buyer loses because a tile shows only its light
+1. **A volume slider, short and first.** Anemois finds the game far too loud. Put a slider from 0 to 100 where one finds it
+   on the title and during play (it may take the place of the mute button), remembered between visits. Whoever has no
+   saved value starts at 25. Done when:
+   - *By hand:* dragging it changes the sound at once, 0 is silent, and a reload keeps it;
+   - every sound goes through it, and at 25 the loudest moment of normal play, measured on the master bus, peaks under
+     about -18 dB, with nothing that jumps out of the rest.
+   This is a quarter of an hour: go on with order 2 in the same run.
+2. **Depth: the creatures need each other.** Design goal: a pool is something you compose, and there are several good ones.
+   What lives together changes what each one does: who feeds whom, who shelters whom, who drives whom away, all of it to
+   be seen in the water. Start with few rules that combine, and carry the first three pairs all the way through. Done when:
+   - *By hand:* a stranger finds one pairing just by watching, and two players describe two different pools they want;
+   - three clearly different pools reach the moon in about the same time, and always buying the cheapest is far behind.
+3. **A tile tells the whole truth, so that reading pays.** The best income buyer loses because a tile shows only its light
    a second, and neither the molt it leads to nor the lead it moves. One tile even says -2.6 without a reason. Done when:
    - *By hand:* a newcomer in minute 3 can say of two tiles which is better now, and why, from the tiles alone;
    - lazy line: always the cheapest and any tile at random are 20% or more behind somebody who follows the tiles, on four
      fresh seeds, and everybody still takes 3 to 6 hours. Comes along: x10 and max are found once clicks run short.
-3. **You leave with a promise.** Nothing says what will be here tomorrow, and the moon first shows in the Dark. Done when:
+4. **You leave with a promise.** Nothing says what will be here tomorrow, and the moon first shows in the Dark. Done when:
    - *By hand:* somebody ten minutes in can name the big goal, and somebody closing the tab can say what will have
      happened by the evening and by the morning; the return then shows exactly that. No new panel.
-4. **From the Dark to the moon there is a way to go.** The tester's list was empty for 50 minutes there. Done when: *by
+5. **From the Dark to the moon there is a way to go.** The tester's list was empty for 50 minutes there. Done when: *by
    hand*, from `demo=dark` on, there is always one thing within ten minutes that you want to see and can hurry with the
    mouse, the moon grows visibly with each, and what you did in the Pool and the Kelp still counts.
 
 ## How to work
 
+- Top down (Anemois): first the design goal and its few rules, then build them through, then feel and looks, then balance,
+  and bug fixes last, unless one keeps people from playing.
 - One order a run, finished: what goes is gone too. New: before you commit, a second agent that has not seen the code plays
   the *By hand* lines in the web build for six minutes; quote it in `NOTES.md`. Short of time? Drop a bot table, not this.
 - Bots answer only the lazy line, on seeds you did not tune with. Their other numbers stay out of the notes.
@@ -47,11 +53,12 @@ New list since 12-24 19:00. Your old four are closed; the second tide was pushed
 
 ## Not now
 
-New species, places, wonders or buds, achievements, settings screens, extra currencies, another round of price tuning.
+More of the same. Since 2026-12-25 something new is welcome when it makes a new decision or combines with what is there; this
+older list only holds for things that just add more: new species, places, wonders or buds, achievements, settings screens, extra currencies, another round of price tuning.
 
 ## Reviews
 
-From 1 (bad) to 5 (as good as a game people pay for). No new content while the core loop is under 4.
+From 1 (bad) to 5 (as good as a game people pay for). Depth comes before more of the same.
 
 | when | core loop | first minutes | reasons to return | own identity | looks and sound | solid | verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |

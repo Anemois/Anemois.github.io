@@ -6,6 +6,10 @@ render_mode unshaded;
 // A jellyfish from above: a clear bell that opens and closes, a clover inside, tentacles around it.
 
 
+// how many have a roof under the bells, 0 to 1: their light fills the bell from inside
+uniform float lit = 0.0;
+
+
 void vertex(){ info = COLOR; }
 
 
@@ -34,7 +38,9 @@ void fragment(){
 	col = mix(col, mix(hue, vec3(1.0), 0.45), rim * 0.8);
 	col = mix(col, molts > 0.5 ? accent : mix(hue, vec3(1.0), 0.6), inner * 0.85);
 	col += vec3(1.0, 0.95, 1.0) * smoothstep(0.16, 0.0, length(p - vec2(0.16, -0.18))) * 0.35;
-	float alpha = skin * clamp(0.42 + 0.5 * rim + 0.5 * inner + 0.2 * ribs, 0.0, 0.95);
+	float lamp = lit * smoothstep(bell, bell * 0.35, r);
+	col = mix(col, vec3(1.0, 0.54, 0.13) * (0.85 + 0.35 * open), lamp * (0.92 - 0.35 * inner));
+	float alpha = skin * clamp(0.42 + 0.5 * rim + 0.5 * inner + 0.2 * ribs + 0.55 * lamp, 0.0, 0.95);
 
 	// the bell tears between its ribs, from the rim inwards
 	float slice = TAU / 8.0;

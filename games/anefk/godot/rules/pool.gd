@@ -64,7 +64,7 @@ var guest_in := Balance.GUEST_FIRST
 
 ## what lies in the water of each place since somebody was away, waiting for an answer
 var clutches: Array[Clutch] = [Clutch.new(0), Clutch.new(1), Clutch.new(2)]
-## the young that hatched from them in this tide, for each species: each adds a little to all light
+## the young that hatched from them in this tide, for each species: they swim where they hatched
 var broods: Array[int] = [0, 0, 0, 0, 0, 0]
 
 ## how the Pool wakes (rules/stirs.gd): how often each thing came up and how often a hand answered it, the one that is
@@ -81,6 +81,41 @@ var news := 0
 ## who has ever led the Pool, and how full each anemone is, 0 to 1
 var led: Array[int] = [0, 0]
 var fed: Array[float] = [0.0, 0.0, 0.0]
+## the one that somebody called by the answer to a clutch, or -1
+var stir_called := -1
+
+## who comes by in the Kelp and the Dark (rules/visits.gd), five in each and five strays: how near each one is, how often it came in this tide, how
+## often a hand answered it, and what it wore when it left something behind (0: nothing yet)
+var nears: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var visits: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var greets: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var traces: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+## the young that will come along with the next visit of theirs, for each place
+var bounty: Array[int] = [0, 0, 0]
+## the one that is here now or -1, seconds since the last one left, and until one comes after an absence (-INF: nobody hurries)
+var visit := -1
+var visit_rest := 60.0
+var visit_soon := -INF
+
+## who has moved into the hollow of each place (rules/company.gd) or -1, and the seconds until they have settled
+var lodgers: Array[int] = [-1, -1, -1]
+var settling: Array[float] = [0.0, 0.0, 0.0]
+## how full each bell is, 1 when it is, the light in it, and the seconds until one may open (rules/company/bells.gd)
+var bells: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var nectar: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var bell_rest := 0.0
+## how fat each Frill is, how near the next egg, and how many were laid in this tide (rules/company/feast.gd)
+var bellies: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
+var egg := 0.0
+var eggs := 0
+## who came out of those that nobody has seen yet
+var laid: Array[int] = []
+## seconds until the next hunt, and how many wait to begin (rules/company/hunt.gd)
+var hunt_in := 30.0
+var hunts := 0
+## the bells and Frills that a catch has touched, and the hunts that were caught
+var rung := 0
+var hunted := 0
 
 ## who leads, worked out anew when a level or molt has changed: a strength for each species, and for each place
 ## what its water gives
@@ -188,7 +223,11 @@ func rate_of(i: int) -> float:
 ## What it gives right now, in its season or in the afterglow of a catch. even: seasons spread over all the
 ## time, for being away.
 func now_of(i: int, even := false) -> float:
-	return rate_of(i) * season_gain(i, even) * (Balance.SHINE_GAIN if shine > 0.0 else 1.0)
+	return rate_of(i) * today(i, even)
+
+
+func today(i: int, even: bool) -> float:
+	return season_gain(i, even) * (Balance.SHINE_GAIN if shine > 0.0 else 1.0)
 
 
 ## What the creatures give together. A catch is measured in seconds of this.
@@ -200,9 +239,18 @@ func rate(even := false) -> float:
 	return sum
 
 
-## What comes in by itself: the creatures, and the shoal's catch.
+## The same with what the bells in the Pool gather.
+func steady() -> float:
+	return rate() * (1.0 + bell_share())
+
+
+func bell_share() -> float:
+	return 0.0 if Bells.wait(self) else Bells.share(self)
+
+
+## What comes in by itself: the creatures, the bells, and the shoal's catch.
 func income() -> float:
-	return rate() + shoal_income()
+	return steady() + shoal_income()
 
 
 func shoal_income() -> float:
@@ -249,7 +297,8 @@ func weigh_molt(i: int) -> Dictionary:
 
 ## The seconds after which the next buy of a species has paid for itself, with all it does to who leads.
 func pays_back(i: int) -> float:
-	var more: float = outlook(i, 1).rate * (1.0 + shoal_share())
+	var seen := outlook(i, 1)
+	var more: float = seen.steady + seen.rate * shoal_share()
 	return offer(i, 1).price / more if more > 0.0 else INF
 
 
@@ -279,16 +328,18 @@ func price(i: int, n: int = 1) -> float:
 
 
 ## What a buy of this amount (1, 10, 100 or MAX) would be: {molt, n, price, gain}, for a molt also times: what it multiplies by,
-## otherwise also more: how many come along for free.
+## otherwise also more: how many come along for free. The gain is what comes in by itself, with what the bells gather, but without
+## what the buy does to who leads: see outlook(). What it does for the hand is in CompanyWords.buys().
 func offer(i: int, amount: int) -> Dictionary:
 	if molt_due(i):
 		return {"molt": true, "n": 1, "price": price(i) * Balance.molt_cost(i, molts[i]),
-			"gain": rate_of(i) * (molt_gain(i) - 1.0), "times": molt_gain(i)}
+			"gain": rate_of(i) * (molt_gain(i) - 1.0) * (1.0 + bell_share()), "times": molt_gain(i)}
 	var room := Balance.molt_level(molts[i]) - grown(i)
 	var n := mini(amount, room)
 	if amount == MAX:
 		n = clampi(affordable(i), 1, room)
 	var more := litters(i, n)
+	var together := bell_share()
 	var gain := each(i) * (n + more) * water(place_of(i))
 	if rising and i == 2:
 		# with it the current carries more up into the Pool
@@ -297,6 +348,15 @@ func offer(i: int, amount: int) -> Dictionary:
 			levels[i] += n
 			gain += each(small) * (carried(small) - now) * water(0)
 			levels[i] -= n
+	levels[i] += n
+	free[i] += more
+	var then := bell_share()
+	levels[i] -= n
+	free[i] -= more
+	gain *= 1.0 + then
+	if then != together:
+		for kind in levels.size():
+			gain += rate_of(kind) * (then - together)
 	return {"molt": false, "n": n, "price": price(i, n), "gain": gain, "more": more}
 
 
@@ -317,11 +377,15 @@ func buy(i: int, amount: int) -> Dictionary:
 	if deal.price > light:
 		return {}
 	light -= deal.price
+	var where := place_of(i)
+	var led := leader(where)
 	if deal.molt:
 		molts[i] += 1
 	else:
 		levels[i] += deal.n
 		free[i] += deal.more
+	if leader(where) != led:
+		Visits.turned(self, where)
 	return deal
 
 
@@ -365,15 +429,15 @@ func leader(where: int) -> int:
 	return -1
 
 
-## What the leads and the young make of the light in a place, creatures and catches alike.
+## What the leads make of the light in a place, creatures and catches alike.
 func water(where: int) -> float:
 	weigh()
-	return waters[where] * (1.0 + liveliness())
+	return waters[where]
 
 
 ## The verb of a species at this depth, 0 to 1: its own place's and those from above.
 func verb(kind: int, where: int) -> float:
-	return lead(kind) if place_of(kind) <= where else 0.0
+	return lead(kind) if Company.at(self, kind) <= where else 0.0
 
 
 ## How many plain motes one of a typical catch stands for in this water.
@@ -384,11 +448,9 @@ func typical(where: int) -> float:
 	return sum
 
 
-## What a buy would do to everything: {rate (the change of it), share (of the first species), leader}.
-func outlook(i: int, amount: int) -> Dictionary:
+## Asks something of the pool as it would be after a buy.
+func with(i: int, amount: int, ask: Callable) -> Variant:
 	var deal := offer(i, amount)
-	var where := place_of(i)
-	var before := rate()
 	var had := levels[i]
 	var had_free := free[i]
 	var worn_before := molts[i]
@@ -397,11 +459,20 @@ func outlook(i: int, amount: int) -> Dictionary:
 	else:
 		levels[i] += deal.n
 		free[i] += deal.more
-	var seen := {"rate": rate() - before, "share": share_of(where * Balance.PER_PLACE), "leader": leader(where)}
+	var found: Variant = ask.call()
 	levels[i] = had
 	free[i] = had_free
 	molts[i] = worn_before
-	return seen
+	return found
+
+
+## What a buy would do to everything: {rate and steady (the change of them), share (of the first species), leader}.
+func outlook(i: int, amount: int) -> Dictionary:
+	var where := place_of(i)
+	var before := rate()
+	var steadily := steady()
+	return with(i, amount, func() -> Dictionary:
+		return {"rate": rate() - before, "steady": steady() - steadily, "share": share_of(where * Balance.PER_PLACE), "leader": leader(where)})
 
 
 # --- the hand
@@ -608,7 +679,9 @@ func depth() -> float:
 
 ## The light at which this tide's moon is full.
 func tide_need() -> float:
-	return Balance.TIDE_NEED * pow(Balance.TIDE_GROWTH, pow(tides, Balance.TIDE_BEND)) * (Balance.TIDE_SECOND if tides == 1 else 1.0)
+	if tides == 0:
+		return Balance.TIDE_NEED
+	return Balance.TIDE_NEED * Balance.TIDE_AGAIN * pow(Balance.TIDE_GROWTH, pow(tides, Balance.TIDE_BEND)) * (Balance.TIDE_SECOND if tides == 1 else 1.0)
 
 
 func tide_ready() -> bool:
@@ -643,6 +716,7 @@ func go_out() -> Dictionary:
 	# what still lies in the water goes out as light, in time to count for the pearls
 	for where in clutches.size():
 		catch_clutch(where)
+	earn(Bells.held(self) + Feast.held(self))
 	var report := {"pearls": pearls_now(), "seconds": tide_time, "light": tide}
 	pearls += report.pearls
 	tides += 1
@@ -650,9 +724,21 @@ func go_out() -> Dictionary:
 	light = 0.0
 	tide = 0.0
 	tide_time = 0.0
-	for list: Array in [levels, free, molts, hand, wonders, broods]:
+	for list: Array in [levels, free, molts, hand, wonders, broods, visits, greets, traces, bounty]:
 		list.fill(0)
 	fed.fill(0.0)
+	nears.fill(0.0)
+	visit = -1
+	visit_soon = -INF
+	stir_called = -1
+	lodgers.fill(-1)
+	settling.fill(0.0)
+	Bells.empty(self)
+	bellies.fill(0.0)
+	laid.clear()
+	egg = 0.0
+	eggs = 0
+	hunts = 0
 	reeled = 0.0
 	rising = 0
 	stir = -1
@@ -806,37 +892,33 @@ func brood(where: int) -> Array[int]:
 	return found
 
 
-## What some young add to all light, as a share of what the pool gives without any.
-static func worth_of(young: Array[int]) -> float:
-	var sum := 0.0
-	for kind in young:
-		sum += Balance.YOUNG_WORTH[kind]
-	return sum
-
-
-## What all young of this tide add.
-func liveliness() -> float:
-	var sum := 0.0
-	for kind in broods.size():
-		sum += Balance.YOUNG_WORTH[kind] * broods[kind]
-	return sum
-
-
 ## Takes the light of a clutch.
 func catch_clutch(where: int) -> float:
+	if clutches[where].is_empty():
+		return 0.0
 	var worth := clutches[where].light
+	var near := Visits.would(self, where, false) if where else 0.0
 	clutches[where] = Clutch.new(where)
 	earn(worth)
+	if where:
+		Visits.answer(self, where, false, 0, near)
+	else:
+		Stirs.answer(self, false)
 	return worth
 
 
-## Lets it hatch. Returns the young. With nothing ripe in it, it stays where it is.
+## Lets it hatch. Returns the young.
 func hatch_clutch(where: int) -> Array[int]:
 	var young := brood(where)
 	if young:
 		for kind in young:
 			broods[kind] += 1
+		var near := Visits.would(self, where, true) if where else 0.0
 		clutches[where] = Clutch.new(where)
+		if where:
+			Visits.answer(self, where, true, young.size(), near)
+		else:
+			Stirs.answer(self, true)
 	return young
 
 
@@ -860,8 +942,11 @@ func flow(seconds: float, rng: RandomNumberGenerator, even := false) -> Array[in
 			step = minf(step, bud_in)
 		if has("swarm") and not even:
 			step = minf(step, season_in)
-		earn(rate(even) * (1.0 + shoal_share()) * step)
+		step = minf(step, Company.next_change(self, even))
+		var now := rate(even)
+		earn(now * (1.0 + shoal_share()) * step)
 		left -= step
+		Company.pass_by(self, step, even, now)
 		shine = maxf(0.0, shine - step)
 		guest_in = maxf(0.0, guest_in - step)
 		if has("buoy"):
@@ -895,6 +980,7 @@ func pass_time(seconds: float, rng: RandomNumberGenerator) -> Dictionary:
 	if not away:
 		played += seconds
 		Stirs.wait(self, seconds)
+		Visits.wait(self, seconds)
 		drop_in -= seconds
 		if drop_in <= 0.0:
 			drop_in = rng.randf_range(Balance.DROP_MIN, Balance.DROP_MAX)
@@ -904,9 +990,13 @@ func pass_time(seconds: float, rng: RandomNumberGenerator) -> Dictionary:
 	var earned := light - before
 	var share := shoal_share()
 	lay(seconds)
+	Visits.away(self, seconds)
+	Stirs.away(self, seconds)
 	var washed := mini(int(seconds / Balance.AWAY_DROP_EVERY), maxi(0, Balance.AWAY_DROPS - drops))
 	drops += washed
 	var hatched: Array[int] = split
+	hatched.append_array(laid)
+	laid.clear()
 	var owned: Array[int] = []
 	for i in levels.size():
 		if levels[i] > 0:

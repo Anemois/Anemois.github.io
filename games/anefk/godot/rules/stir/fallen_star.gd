@@ -32,7 +32,7 @@ func along(t: float) -> Vector2:
 
 
 func most() -> int:
-	return Stirs.MOTES[Stirs.STAR]
+	return Stirs.MOTES[Stirs.STAR] + extra
 
 
 func advance(delta: float, hand: Vector2, holding: bool) -> void:

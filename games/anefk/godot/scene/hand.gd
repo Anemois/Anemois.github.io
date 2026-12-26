@@ -18,6 +18,9 @@ class Pop:
 	var again := false
 	## something in the Pool woke it: it counts for more than one, but it is as light as any
 	var woken := false
+	## what happens at its turn: a bell bursts. And what the number says after its own words from here on
+	var begins := Callable()
+	var tail := ""
 
 
 ## Light on its way from one mote to the next.
@@ -45,6 +48,7 @@ var water: Water
 var creatures: Creatures
 var fx: Fx
 var sounds: Sounds
+var company: CompanyShow
 
 var holding := false
 var at := Vector2.ZERO
@@ -167,7 +171,7 @@ func release() -> int:
 		tow_at = at
 		water.ripple(at, 0.9)
 	# what the lantern holds first, then what the ring will meet, in the order it does
-	var haul := motes.catch_at(at, far)
+	var haul := motes.catch_at(at, far, pool.reach())
 	var found: Array[int] = haul.found
 	leaps.clear()
 	for pair: Array in haul.leaps:
@@ -188,12 +192,18 @@ func release() -> int:
 		weight += pop.weight
 		some.append(pop)
 	var woken := motes.count_woken(found)
+	company.chase.take(found.filter(func(i: int) -> bool: return motes.ties[i] == Motes.CHARGED).size())
 	found.sort()
 	found.reverse()
 	for i in found:
 		motes.remove(i)
 	gathered.emit(woken)
-	if found.is_empty():
+	# bells and fat Frills that the ring touches burst into motes of this catch
+	var opened_now := company.burst(at)
+	some.append_array(opened_now)
+	for pop in opened_now:
+		weight += pop.weight
+	if some.is_empty():
 		miss(gold)
 		return 0
 	empties = 0
@@ -282,6 +292,9 @@ func pop_all(some: Array[Pop], times := 1.0, golden := false) -> int:
 		var pop := some[i] if i < chain else stars[i - chain]
 		if i:
 			wait += (pace if i < 20 else pace * 0.7) * (1.5 if golden else 1.0)
+			if pop.begins.is_valid():
+				# a breath before each bell
+				wait += 0.16
 		if i == chain:
 			wait += 0.32
 		elif i > chain:
@@ -372,6 +385,8 @@ func paint_words() -> void:
 
 func pay(pop: Pop) -> void:
 	pool.earn(pop.worth)
+	if pop.begins.is_valid():
+		pop.begins.call()
 	var chain := pop.step + 1
 	@warning_ignore("integer_division")
 	var octave := mini(pop.step / 5, 3)
@@ -401,7 +416,7 @@ func pay(pop: Pop) -> void:
 	if pop.again:
 		pop.note.small = "and the stars ring again"
 	elif chain > 1:
-		pop.note.small = "%d in one catch" % chain
+		pop.note.small = "%d in one catch%s" % [chain, pop.tail]
 	if not pop.last:
 		return
 	if chain >= 8:
@@ -422,7 +437,7 @@ func pay_golden(pop: Pop) -> void:
 		water.ripple(pop.at, 0.7)
 	var note := pop.note
 	note.text = "+" + Format.number(pop.total)
-	note.small = "and the stars ring again" if pop.again else "%d in one golden catch" % (pop.step + 1)
+	note.small = "and the stars ring again" if pop.again else "%d in one golden catch%s" % [pop.step + 1, pop.tail]
 	note.big = mini(34 + pop.step * 2, 68)
 	note.punch = 1.0
 	note.age = minf(note.age, 0.3)

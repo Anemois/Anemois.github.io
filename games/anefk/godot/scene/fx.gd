@@ -46,6 +46,8 @@ var notes: Array[Note] = []
 var sweeps: Array[Sweep] = []
 var light: Node2D
 var words: Node2D
+## the large words, one at a time
+var banners := Banners.new()
 ## a breath of gold over the whole picture, 0 to 1, fades
 var flash := 0.0
 var size := Vector2(1280, 720)
@@ -60,6 +62,7 @@ func _init() -> void:
 	words = Node2D.new()
 	words.draw.connect(paint_words)
 	add_child(words)
+	add_child(banners)
 
 
 func burst(at: Vector2, amount: int, color: Color, speed: float, wide := 11.0) -> void:
@@ -163,15 +166,19 @@ func paint_light() -> void:
 
 
 func paint_words() -> void:
-	var font := Style.bold()
 	for one in notes:
-		var fade := clampf((one.life - one.age) * 2.2, 0.0, 1.0) * minf(one.age * 12.0, 1.0)
-		var scale_by := 1.0 + one.punch * 0.22
-		words.draw_set_transform(one.at, 0.0, Vector2.ONE * scale_by)
-		# a soft shadow, or the numbers drown in the moon
-		var wide := font.get_string_size(one.text, HORIZONTAL_ALIGNMENT_LEFT, -1, one.big).x * 0.5 + one.big * 1.1
-		var tall := one.big * 1.25 + (14.0 if one.small else 0.0)
-		words.draw_texture_rect(Textures.glow, Rect2(-wide, -one.big * 0.35 - tall + (8.0 if one.small else 0.0), wide * 2.0, tall * 2.0), false, Color(Style.INK, 0.62 * fade))
-		Style.text(words, font, Vector2.ZERO, one.text, one.big, Color(one.color, fade), HORIZONTAL_ALIGNMENT_CENTER)
-		if one.small:
-			Style.text(words, font, Vector2(0.0, 23.0), one.small, 17 if one.big < 44 else 21, Color(one.color, fade * 0.95), HORIZONTAL_ALIGNMENT_CENTER)
+		paint_note(words, one)
+
+
+static func paint_note(on: CanvasItem, one: Note) -> void:
+	var font := Style.bold()
+	var fade := clampf((one.life - one.age) * 2.2, 0.0, 1.0) * minf(one.age * 12.0, 1.0)
+	on.draw_set_transform(one.at, 0.0, Vector2.ONE * (1.0 + one.punch * 0.22))
+	# a soft shadow, or the numbers drown in the moon
+	var wide := font.get_string_size(one.text, HORIZONTAL_ALIGNMENT_LEFT, -1, one.big).x * 0.5 + one.big * 1.1
+	var tall := one.big * 1.25 + (14.0 if one.small else 0.0)
+	on.draw_texture_rect(Textures.glow, Rect2(-wide, -one.big * 0.35 - tall + (8.0 if one.small else 0.0), wide * 2.0, tall * 2.0), false, Color(Style.INK, 0.62 * fade))
+	Style.text(on, font, Vector2.ZERO, one.text, one.big, Color(one.color, fade), HORIZONTAL_ALIGNMENT_CENTER)
+	if one.small:
+		Style.text(on, font, Vector2(0.0, 23.0), one.small, 17 if one.big < 44 else 21, Color(one.color, fade * 0.95), HORIZONTAL_ALIGNMENT_CENTER)
+	on.draw_set_transform(Vector2.ZERO)

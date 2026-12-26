@@ -26,6 +26,8 @@ var fresh: Array[Fresh] = []
 ## the young that hatched from clutches, and those of them that are still on their way (kind * 1000 + n)
 var schools: Array[int] = [0, 0, 0, 0, 0, 0]
 var hatched := {}
+## so many small Glims sit under bells (scene/company/roof.gd)
+var inside := 0
 
 
 func _init(of: Creatures) -> void:
@@ -40,7 +42,10 @@ static func number(kind: int, count: int) -> int:
 ## Shows what the rules count. at: new ones start here, or are simply there without it.
 func match_to(pool: Pool, coming: Array[int], at := Vector2.INF) -> void:
 	for kind in counts.size():
-		var want := number(kind, pool.count(kind) - coming.count(kind)) if Pool.place_of(kind) == creatures.where else 0
+		var want := number(kind, pool.count(kind) - coming.count(kind)) if creatures.kinds.has(kind) else 0
+		if want == 0 and counts[kind] and creatures.all.any(func(one: Creatures.Creature) -> bool: return one.kind == kind and one.out):
+			# they follow their parents out
+			continue
 		if at.is_finite():
 			for n in range(maxi(counts[kind], want - 24), want):
 				var one := Fresh.new()
@@ -50,12 +55,12 @@ func match_to(pool: Pool, coming: Array[int], at := Vector2.INF) -> void:
 				one.age = -0.05 * (n - counts[kind])
 				fresh.append(one)
 		counts[kind] = want
-		schools[kind] = mini(pool.broods[kind], MOST_SCHOOL) if Pool.place_of(kind) == creatures.where else 0
+		schools[kind] = mini(pool.broods[kind], MOST_SCHOOL) if creatures.kinds.has(kind) else 0
 
 
 ## The young of a clutch, each out of its own egg and one after the other. They stay together as a school.
 func pour(pool: Pool, coming: Array[int], from: PackedVector2Array, long: float) -> void:
-	for kind in Pool.kinds_in(creatures.where):
+	for kind in creatures.kinds:
 		var want := mini(pool.broods[kind], MOST_SCHOOL)
 		var n := want - coming.count(kind)
 		for i in from.size():
@@ -69,6 +74,12 @@ func pour(pool: Pool, coming: Array[int], from: PackedVector2Array, long: float)
 			hatched[kind * 1000 + n] = one
 			n += 1
 		schools[kind] = want
+
+
+## One of a kind that has moved away is out of the picture, and with the last one its young.
+func gone(kind: int, kinds: Array[int]) -> void:
+	if not kinds.has(kind) and not creatures.all.any(func(one: Creatures.Creature) -> bool: return one.kind == kind and one.deep < 0.9):
+		counts[kind] = 0
 
 
 func clear() -> void:
@@ -159,7 +170,7 @@ func paint_school(kind: int) -> void:
 
 
 func _draw() -> void:
-	for kind in Pool.kinds_in(creatures.where):
+	for kind in counts.size():
 		paint_school(kind)
 		if counts[kind] == 0:
 			continue
@@ -176,8 +187,9 @@ func _draw() -> void:
 		for one in fresh:
 			if one.kind == kind:
 				late[one.n] = one
-		for n in counts[kind]:
-			var at := home(parents[n % parents.size()], n, small)
+		for n in counts[kind] - (inside if kind == Company.GLIM else 0):
+			var parent := parents[n % parents.size()]
+			var at := home(parent, n, small)
 			var size := wide
 			var strength := 0.62 + 0.18 * sin(creatures.clock * 2.0 + n * 1.3)
 			if late.has(n):
@@ -188,4 +200,4 @@ func _draw() -> void:
 				at = one.from.lerp(at, t) + Vector2(0.0, -46.0 * sin(PI * t))
 				size = wide * lerpf(4.2, 1.0, t)
 				strength = 1.0
-			draw_texture_rect(Textures.glow, Rect2(at.x - size, at.y - size, size * 2.0, size * 2.0), false, Color(hue, strength))
+			draw_texture_rect(Textures.glow, Rect2(at.x - size, at.y - size, size * 2.0, size * 2.0), false, Color(hue, strength * (1.0 - parent.deep) * (1.0 - 0.5 * parent.dim) * clampf(parent.born * 2.0, 0.0, 1.0)))
