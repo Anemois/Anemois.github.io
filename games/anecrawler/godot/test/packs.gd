@@ -2,14 +2,21 @@ extends SceneTree
 # Not a test: every group against every way to use the flame, and whole runs of bots who only know one way.
 #   ~/.cache/anemois-godot/Godot_* --headless --path games/anecrawler/godot --script res://test/packs.gd -- rooms=30 from=100
 #   ... -- runs=16 from=700 style=choose        (or hold, throw, set)   players=2 help=1 pass=1
+#   ... diet=rime,thunder   what they feed the flame (sim/bot_feeds.gd), "any" for whatever comes. pantry=1: every fight holds two.
 const Pace := preload("res://test/pace.gd")
 const LIMIT := 60 * 60
 
 
+var diet := "none"
+var pantry := false
+
+
 func _init() -> void:
-	var options := {"rooms": "30", "runs": "0", "from": "100", "style": "", "only": "", "players": "1", "help": "0", "pass": "0", "depth": "0"}
+	var options := {"rooms": "30", "runs": "0", "from": "100", "style": "", "only": "", "players": "1", "help": "0", "pass": "0", "depth": "0", "diet": "none", "pantry": "0"}
 	for arg in OS.get_cmdline_user_args():
 		options[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
+	diet = options.diet if options.diet != "any" else ""
+	pantry = options.pantry == "1"
 	if int(options.runs) > 0:
 		for style: String in (["hold", "throw", "set", "choose"] if options.style == "" else [options.style]):
 			_runs(style, int(options.from), int(options.runs), int(options.players), options.help == "1", options["pass"] == "1")
@@ -71,10 +78,20 @@ func _bots(world: World, style: String, dice: int, gives_in: bool) -> Array[Pace
 		bots[-1]._dice.seed = dice
 		bots[-1].style = "" if style == "choose" else style
 		bots[-1].gives_in = gives_in
+		bots[-1].diet = diet
 	return bots
 
 
+# Two different things beside each bowl, to measure with before the doors have a say in it.
+func _fill(world: World) -> void:
+	for room in world.dungeon.rooms:
+		if pantry and room.kind == "fight" and room.feeds.is_empty() and not room.lit:
+			var first := (room.id * 7 + world.seed_id + world.depth) % 3
+			room.feeds.assign([Feeds.ALL[first], Feeds.ALL[(first + 1 + room.id % 2) % 3]])
+
+
 func _step(world: World, bots: Array[Pace.Person]) -> void:
+	_fill(world)
 	var pads: Array[Pad] = []
 	for bot in bots:
 		pads.append(bot.think(world))

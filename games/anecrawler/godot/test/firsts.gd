@@ -262,7 +262,7 @@ func _ends() -> void:
 
 
 func _wound(by: String, more := {}) -> Dictionary:
-	var one := {"by": by, "t": 50.0, "depth": 1, "lit": true, "husks": 1, "dash": true, "held": true, "far": false, "weak": false}
+	var one := {"by": by, "t": 50.0, "depth": 1, "lit": true, "husks": 1, "dash": true, "held": true, "far": false, "weak": false, "rift": false}
 	one.merge(more, true)
 	return one
 
@@ -275,6 +275,10 @@ func _lessons() -> void:
 			["dark", [_wound("husk", {"lit": false}), _wound("husk", {"lit": false})]],
 			["leap", [_wound("shade"), _wound("shade", {"weak": true})]],
 			["stone", [_wound("warden")]],
+			# on the moon plate, far from the flame, nobody can keep it beside them
+			["rift", [_wound("husk", {"rift": true, "lit": false, "far": true}), _wound("husk", {"rift": true, "lit": false, "far": true})]],
+			["rift", [_wound("husk", {"rift": true, "husks": 4, "weak": true})]],
+			["embers", [_wound("cold", {"rift": true, "weak": true})]],
 			["cold", [_wound("cold", {"weak": true})]],
 			["drinker", [_wound("ring"), _wound("drinker"), _wound("drinker")]],
 			# another fight, long ago

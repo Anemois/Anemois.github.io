@@ -136,7 +136,7 @@ static func step(world: World) -> bool:
 			world.burst(hero.pos, World.RISE_REACH, World.RISE_WOUND, World.RISE_SHOVE, hero.id)
 		return true
 	hero.rise = 0.0
-	if world.flame.state == Flame.FLYING:
+	if world.flame.state == Flame.FLYING or world.quiet:
 		return true
 	hero.chill += World.DT / ring(hero)
 	return hero.chill < 1.0

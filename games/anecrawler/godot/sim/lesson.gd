@@ -24,6 +24,8 @@ const SAID := {
 	"glare": ["Glare bleeds only in the dark.  Throw the flame away from it, then strike.", "Throw the flame away from Glare, then strike."],
 	"bell": ["Only fire opens the Bell.  Run from candle to candle, and never stand still.", "Candle to candle.  Never stand still under the Bell."],
 	"far": ["The flame lay too far away.  Fall in its light, and it lifts you up.", "Stay in the flame's light.  It lifts you if you fall."],
+	"rift": ["The Rift's fire waits for you.  When they come, step off the plate and fight.", "Step off the plate and fight.  The fire waits."],
+	"embers": ["In the Rift the flame lasts longest on its orange plate.  Kills there feed it.", "Leave the flame on orange.  Kills feed it."],
 	"weak": ["The flame was too weak to lift you.  Kill with it in your hand, and it grows.", "The flame grows weak.  Kill with it in your hand."],
 }
 const COUNTS := ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"]
@@ -36,15 +38,24 @@ static func note(world: World, hero: Hero, by: String) -> void:
 	for foe in world.foes:
 		husks += int(foe.kind == "husk" and foe.hp > 0 and foe.awake and foe.pos.distance_to(hero.pos) < NEAR)
 	hero.wounds.append({"by": by, "t": world.time, "depth": world.depth, "lit": world.is_lit(hero.pos), "husks": husks, "dash": hero.dash_rest <= 0.0, "held": flame.in_hand(hero),
-		"far": not flame.in_hand(hero) and flame.pos.distance_to(hero.pos) > flame.radius(), "weak": not flame.burning or flame.fuel < Flame.REVIVE})
+		"rift": _in_rift(world, hero.pos), "far": not flame.in_hand(hero) and flame.pos.distance_to(hero.pos) > flame.radius(), "weak": not flame.burning or flame.fuel < Flame.REVIVE})
 	if hero.wounds.size() > KEPT:
 		hero.wounds.remove_at(0)
 
 
-# What one lost life teaches.
+static func _in_rift(world: World, p: Vector2) -> bool:
+	var room := world.dungeon.room_at(p)
+	return room != null and room.task == Tasks.RIFT and not room.lit
+
+
+# What one lost life teaches. In the Rift nobody can keep the flame beside them, or back into a doorway.
 static func of(wound: Dictionary) -> String:
 	match wound.by:
+		"cold":
+			return "embers" if wound.rift else "cold"
 		"husk":
+			if wound.rift and (wound.husks >= 3 or not wound.lit):
+				return "rift"
 			if wound.husks >= 3:
 				return "crowd"
 			if not wound.lit:
@@ -68,7 +79,7 @@ static func choose(hero: Hero) -> String:
 		if id != "" and wound.depth == last.depth and last.t - wound.t < FIGHT:
 			votes[id] = votes.get(id, 0.0) + (2.0 if wound == last else 1.0)
 	# down for good only because of the flame, after blows of many kinds
-	if last.weak or last.far:
+	if (last.weak or last.far) and not last.rift:
 		votes["weak" if last.weak else "far"] = 1.5
 	var best := ""
 	for id: String in votes:
@@ -97,6 +108,10 @@ static func looms(id: String, world: World, view: Rect2) -> bool:
 		if foe.awake and foe.hp > 0 and view.has_point(foe.pos):
 			there[foe.kind] = there.get(foe.kind, 0) + 1
 	match id:
+		"rift":
+			return _in_rift(world, view.get_center()) and not there.is_empty()
+		"embers":
+			return _in_rift(world, view.get_center())
 		"crowd":
 			return there.get("husk", 0) >= 3
 		"dark", "dash", "back":

@@ -3,6 +3,8 @@ extends Control
 # The title, the way to a friend, the pause and the end of a run.
 
 signal chosen(what: String)
+# the volume, and whether the slider was let go
+signal turned(to: int, let_go: bool)
 
 const NONE := ""
 const TITLE := "title"
@@ -30,7 +32,8 @@ var trouble := ""
 # when the link was copied
 var copied := -9.0
 var best := {}
-var muted := false
+var volume := Volume.FIRST
+var _dragging := false
 var record := false
 var _spots := {}
 # the choices in the order they are drawn, and the one that the keys are on
@@ -62,6 +65,9 @@ func _process(dt: float) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if _slid(event):
+		accept_event()
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		for what: String in _spots:
 			if _spots[what].has_point(event.position):
@@ -91,6 +97,9 @@ func typed(event: InputEventKey) -> bool:
 	# whoever dies is still pressing the keys to run and dash: at the end only arrows, Enter and the mouse choose
 	if page == END and event.physical_keycode in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SPACE]:
 		return true
+	if slides(event):
+		turned.emit(clampi(volume + (Volume.STEP if event.physical_keycode in [KEY_RIGHT, KEY_D] else -Volume.STEP), 0, 100), true)
+		return true
 	match event.physical_keycode:
 		KEY_UP, KEY_LEFT, KEY_W, KEY_A:
 			_pick = posmod(maxi(_pick, 0) - 1, maxi(1, _order.size()))
@@ -103,6 +112,40 @@ func typed(event: InputEventKey) -> bool:
 				chosen.emit(_order[_pick])
 			return true
 	return false
+
+
+# Is this key one that moves the slider now?
+func slides(event: InputEventKey) -> bool:
+	return page != NONE and _pick >= 0 and _pick < _order.size() and _order[_pick] == "volume" and event.physical_keycode in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D]
+
+
+# The mouse on the slider: click, drag or wheel.
+func _slid(event: InputEvent) -> bool:
+	if not _spots.has("volume"):
+		_dragging = false
+		return false
+	var there := clampi(roundi((event.position.x - _bar().position.x) / _bar().size.x * 100.0), 0, 100) if event is InputEventMouse else 0
+	if event is InputEventMouseMotion and _dragging:
+		turned.emit(there, false)
+		return true
+	if event is not InputEventMouseButton:
+		return false
+	if event.button_index == MOUSE_BUTTON_LEFT:
+		var was := _dragging
+		_dragging = event.pressed and _spots.volume.has_point(event.position)
+		if _dragging or was:
+			turned.emit(there, not _dragging)
+		return _dragging or was
+	if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and _spots.volume.has_point(event.position):
+		turned.emit(clampi(volume + (Volume.STEP if event.button_index == MOUSE_BUTTON_WHEEL_UP else -Volume.STEP), 0, 100), true)
+		return true
+	return false
+
+
+# Where the slider's bar lies, inside its spot.
+func _bar() -> Rect2:
+	var spot: Rect2 = _spots.volume
+	return Rect2(spot.position.x + 110.0, spot.get_center().y, 240.0, 0.0)
 
 
 # The fourth letter goes in at once.
@@ -144,21 +187,22 @@ func _title() -> void:
 	Type.write(self, "One flame.  Three floors down.  Do not let it die.", Vector2(x, y + 52), 25, Color(Art.EMBER, fade))
 	draw_polygon(PackedVector2Array([Vector2(0, size.y * 0.74), Vector2(size.x, size.y * 0.74), size, Vector2(0, size.y)]),
 		PackedColorArray([Color(dark, 0.0), Color(dark, 0.0), dark, dark]))
-	_choice("start", "Go down alone", 0.845, 0.5 - 350.0 / size.x)
-	_choice("host", "Host for friends", 0.845)
-	_choice("join", "Join a friend", 0.845, 0.5 + 350.0 / size.x)
+	_choice("start", "Go down alone", 0.82, 0.5 - 350.0 / size.x)
+	_choice("host", "Host for friends", 0.82)
+	_choice("join", "Join a friend", 0.82, 0.5 + 350.0 / size.x)
+	_volume(0.886)
 	if trouble != "":
-		Type.write(self, trouble, Vector2(x, size.y * 0.77), 24, Art.EMBER)
-	_controls(0.915)
+		Type.write(self, trouble, Vector2(x, size.y * 0.755), 24, Art.EMBER)
+	_controls(0.935)
 	if best.get("depth", 0) > 0:
 		var line := "Best: depth %s" % Type.roman(best.depth)
 		if best.get("time", 0.0) > 0.0:
 			line = "Best: out again in %s" % Type.clock(best.time)
-		Type.write(self, line, Vector2(x, size.y * 0.965), 20, Art.DIM)
+		Type.write(self, line, Vector2(x, size.y * 0.972), 20, Art.DIM)
 
 
 func _controls(y: float) -> void:
-	Type.write(self, "WASD move    Left click strike    Right click throw or take the flame    Space dash    E use    M sound    Esc pause",
+	Type.write(self, "WASD move    Left click strike    Right click throw or take the flame    Space dash    E use    M sound off    Esc pause",
 		size * Vector2(0.5, y), 20, Art.DIM, 0.5, Type.plain)
 
 
@@ -222,11 +266,14 @@ func _pause() -> void:
 		list.append(["open", "Let a friend in"])
 	if party.guest == null:
 		list.append(["restart", "Start over"])
-	list.append(["mute", "Sound: off" if muted else "Sound: on"])
+	list.append(["volume", ""])
 	list.append(["title", "Back to the title"])
 	var from := 0.5 if party.host != null else 0.38
 	for i in list.size():
-		_choice(list[i][0], list[i][1], from + i * 0.08)
+		if list[i][0] == "volume":
+			_volume(from + i * 0.08)
+		else:
+			_choice(list[i][0], list[i][1], from + i * 0.08)
 	_controls(0.93)
 
 
@@ -242,6 +289,26 @@ func _choice(what: String, text: String, y: float, x := 0.5) -> void:
 	if over:
 		draw_line(p + Vector2(-120, 12), p + Vector2(120, 12), Art.EMBER, 2.0)
 	Type.write(self, text, p, 32, Art.GOLD if over else Art.BONE)
+
+
+# How loud it is: a bar to click, drag or turn the wheel on, or to move with left and right.
+func _volume(y: float) -> void:
+	var p := size * Vector2(0.5, y)
+	var spot := Rect2(p.x - 205, p.y - 36, 410, 52)
+	if _dragging or spot.has_point(get_local_mouse_position()):
+		_pick = _order.size()
+	var over := _pick == _order.size()
+	_spots["volume"] = spot
+	_order.append("volume")
+	var ink := Art.GOLD if over else Art.BONE
+	var bar := _bar()
+	var from := bar.position
+	var at := from + Vector2(bar.size.x * volume * 0.01, 0)
+	Type.write(self, "Sound", Vector2(from.x - 22, p.y), 28, ink, 1.0)
+	draw_line(from, from + Vector2(bar.size.x, 0), Color(Art.DIM, 0.6), 5.0)
+	draw_line(from, at, Art.EMBER, 5.0)
+	draw_circle(at, 12.0 if over else 10.0, ink)
+	Type.write(self, str(volume) if volume > 0 else "off", Vector2(bar.end.x + 24, p.y), 28, ink, 0.0)
 
 
 # The way this run took: each floor's sign, its boss under it, and where it ended.
@@ -310,13 +377,18 @@ func _end() -> void:
 			Type.write(self, said[i].strip_edges(), middle + Vector2(0, size.y * (0.475 + 0.055 * i)), 31, Color(Art.GOLD if i == said.size() - 1 else Art.BONE, a))
 	_road(middle + Vector2(0, size.y * (0.505 if won else 0.615)), a, won)
 	var facts := [["TIME", Type.clock(world.time)], ["SLAIN", str(world.kills)]]
+	if not world.flame.fed.is_empty():
+		facts.append(["THE FLAME", Feeds.title(world.flame.fed)])
 	if float(best.get("time", 0.0)) > 0.0:
 		facts.append(["BEST TIME", Type.clock(best.time)])
 	elif int(best.get("depth", 0)) > 0:
 		facts.append(["DEEPEST", Type.roman(best.depth)])
 	for i in facts.size():
 		var p := middle + Vector2((i - (facts.size() - 1) * 0.5) * 190.0, size.y * (0.662 if won else 0.755))
-		Type.write(self, facts[i][1], p, 38 if won else 30, Color(Art.GOLD if won else Art.BONE, a))
+		var tint: Color = Art.GOLD if won else Art.BONE
+		if facts[i][0] == "THE FLAME":
+			tint = Feeds.COLORS[world.flame.fed[-1]].lerp(Art.BONE, 0.3)
+		Type.write(self, facts[i][1], p, 38 if won else 30, Color(tint, a))
 		Type.write(self, facts[i][0], p + Vector2(0, 26 if won else 22), 18 if won else 16, Color(Art.DIM, a))
 	if won:
 		var relics := hero.relics

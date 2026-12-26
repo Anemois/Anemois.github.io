@@ -3,10 +3,13 @@ extends RefCounted
 # A room that a chasm splits in two, with a plate on each bank. The sun plate wants the flame, the moon plate somebody with
 # empty hands. Only while both have what they want does the fire in the rift grow. After each part the plates change places,
 # so the flame has to cross: thrown to a friend over there, or carried round by the causeway.
+# Until the fire has once begun to grow, nothing in here costs or hunts anything: see quiet().
 
 # from plate to plate: dark to each other, and still a throw to a friend
 const APART := 450.0
-const PLATE := 48.0
+# as far as a plate is drawn, rim and all, and how far from its middle somebody still has a foot on it
+const PLATE := 54.0
+const STAND := 64.0
 # seconds of holding both in each part
 const PART := 6.0
 const PART_DEEP := 5.0
@@ -14,11 +17,20 @@ const PART_DEEP := 5.0
 const WARN := 1.5
 # a flame that nobody holds warms its plate less than half as much, so that doing it alone takes twice as long
 const UNHELD := 0.45
-# how much of the whole fire is lost each second. What earlier parts gave stays.
-const SINK := 0.025
-# a throw that lands so near a plate settles on it
-const SETTLE := 66.0
-# when foes come, in parts of a part, and how much of the room's worth each time
+# a flame that comes to lie so near the middle of a plate rolls onto it: also one thrown from plate to plate, which is as
+# far as a throw goes and falls a little short
+const SETTLE := 135.0
+const ROLL := 320.0
+# somebody who stands still so near a plate means to stand on it
+const NEARLY := 100.0
+# seconds until something wrong is said, and how long after a turn nothing is
+const TOLD := 0.3
+const GRACE := 7.0
+# a foe so near comes for them
+const PRESSED := 230.0
+# when foes come, in parts of a part, and how much of the room's worth each time. In the first part everybody sees the fire
+# grow before anything comes.
+const FIRST := [0.3, 0.8]
 const WAVES := [0.06, 0.55]
 const SHARE := 0.36
 # deeper down: for more than one, and for whoever is alone
@@ -46,13 +58,42 @@ static func moon(room: Room) -> Vector2:
 	return room.plates[1 - room.sun]
 
 
+# ---- Before the dark notices ----
+
+# Has nobody made the fire grow in here yet?
+static func asleep(room: Room) -> bool:
+	return room.task == Tasks.RIFT and not room.lit and room.wave == 0
+
+
+# While somebody is in such a room the flame does not burn down, no wound counts and no cold bites, for anybody (World.quiet).
+# A fight in another dark room goes on all the same.
+static func quiet(world: World) -> bool:
+	var lies := world.dungeon.room_at(world.flame.pos)
+	if lies != null and not lies.lit and lies.task != Tasks.RIFT:
+		return false
+	return world.here.any(func(hero: Hero) -> bool:
+		var room := world.dungeon.room_at(hero.pos)
+		return room != null and asleep(room))
+
+
+# Whatever followed them here loses their trail. The host's world only.
+static func hush(world: World) -> void:
+	for foe in world.foes:
+		var room := world.dungeon.room_at(foe.pos)
+		if foe.awake and foe.hp > 0 and (room == null or room.lit or room.task == Tasks.RIFT):
+			foe.hp = 0
+			world.emit("hushed", foe.pos, {"foe": foe.id})
+
+
+# ---- The plates ----
+
 # How well the sun plate is warmed: 0, 1, or something between by a flame that lies on it.
 static func warmth(world: World, room: Room) -> float:
 	var flame := world.flame
 	if not flame.burning or flame.thief >= 0 or room.turning > 0.0:
 		return 0.0
 	if flame.state in [Flame.HELD, Flame.ORBIT]:
-		return float(world.heroes[flame.holder].pos.distance_to(sun(room)) < PLATE)
+		return float(world.heroes[flame.holder].pos.distance_to(sun(room)) < STAND)
 	return UNHELD if flame.state == Flame.LYING and flame.pos.distance_to(sun(room)) < PLATE else 0.0
 
 
@@ -63,7 +104,7 @@ static func watcher(world: World, room: Room) -> Hero:
 	var flame := world.flame
 	for hero in world.here:
 		var bare := flame.state not in [Flame.HELD, Flame.ORBIT] or flame.holder != hero.id
-		if bare and not hero.down and hero.pos.distance_to(moon(room)) < PLATE:
+		if bare and not hero.down and hero.pos.distance_to(moon(room)) < STAND:
 			return hero
 	return null
 
@@ -79,16 +120,17 @@ static func step(world: World, room: Room) -> void:
 		return
 	var warm := warmth(world, room)
 	var guard := watcher(world, room)
-	var kept := float(room.turns) / all
+	# the fire waits for them: whoever has to step off and fight loses nothing
 	if warm == 0.0 or guard == null:
-		room.kindle = maxf(kept, room.kindle - World.DT * SINK)
 		return
 	if room.kindle == 0.0:
 		world.emit("rift", room.brazier)
 	room.kindle += World.DT * warm / (all * (PART if world.depth == 1 else PART_DEEP))
 	var done := room.kindle * all - room.turns
-	var due := room.turns * WAVES.size() + WAVES.filter(func(at: float) -> bool: return done > at).size()
+	var due := room.turns * WAVES.size() + (FIRST if room.turns == 0 else WAVES).filter(func(at: float) -> bool: return done > at).size()
 	if room.wave < due:
+		if room.wave == 0:
+			world.emit("woken", room.center(), {"room": room.id})
 		room.wave = due
 		_wave(world, room, guard)
 	if done < 1.0:
@@ -100,6 +142,74 @@ static func step(world: World, room: Room) -> void:
 	room.kindle = float(room.turns) / all
 	room.turning = WARN
 	world.emit("turning", room.center(), {"room": room.id})
+
+
+# What somebody does wrong with the plates at this moment, and where: ["beside" the plate lies the flame, or on the "cold" one,
+# "bare" hands stand on the burning one, or somebody at the "edge" of one]. Empty: nothing.
+static func amiss(world: World, room: Room) -> Array:
+	var flame := world.flame
+	if room.turning > 0.0 or not flame.burning or flame.thief >= 0:
+		return []
+	# right after a turn everything is on the wrong side, and that is nobody's mistake
+	var settled := room.since > GRACE
+	var held := flame.state in [Flame.HELD, Flame.ORBIT]
+	if flame.state == Flame.LYING and world.dungeon.room_at(flame.pos) == room:
+		if flame.pos.distance_to(moon(room)) < PLATE and flame.t < room.since:
+			return ["cold", moon(room)]
+		if settle(world, flame.pos) == flame.pos and not cradled(world):
+			return ["beside", flame.pos]
+	for hero in world.here:
+		if hero.down or hero.vel.length() > 30.0 or pressed(world, hero):
+			continue
+		var bears := held and flame.holder == hero.id
+		var lacks := warmth(world, room) == 0.0
+		if bears and settled and hero.pos.distance_to(moon(room)) < STAND:
+			return ["cold", moon(room)]
+		# with the flame on the other bank they are right to wait for it here
+		if not bears and lacks and settled and hero.pos.distance_to(sun(room)) < STAND and (room.bank(flame.pos) == room.sun or not Bond.party(world)):
+			return ["bare", sun(room)]
+		if short_of(world, room, hero):
+			return ["edge", hero.pos]
+	return []
+
+
+# Does this hero stand still just beside the plate that wants them?
+static func short_of(world: World, room: Room, hero: Hero) -> bool:
+	if hero.down or hero.vel.length() > 30.0 or room.turning > 0.0 or pressed(world, hero):
+		return false
+	var bears := world.flame.in_hand(hero)
+	var far := hero.pos.distance_to(sun(room) if bears else moon(room))
+	return far >= STAND and far < NEARLY and (warmth(world, room) == 0.0 if bears else watcher(world, room) == null)
+
+
+# Is a foe coming at this hero?
+static func pressed(world: World, hero: Hero) -> bool:
+	return world.foes.any(func(foe: Foe) -> bool: return foe.awake and foe.hp > 0 and foe.pos.distance_to(hero.pos) < PRESSED and between(world, foe.pos, hero.pos) == null)
+
+
+# Every screen sees for itself what happens to the plates, and says it once.
+static func watch(world: World) -> void:
+	for room in world.dungeon.rooms:
+		if room.task != Tasks.RIFT or room.lit:
+			continue
+		room.since = 0.0 if room.turning > 0.0 else room.since + World.DT
+		var warm := warmth(world, room) > 0.0
+		var guard := watcher(world, room) != null
+		if warm and not room.warmed:
+			world.emit("warmed", sun(room))
+		if guard and not room.watched:
+			world.emit("watched", moon(room))
+		room.warmed = warm
+		room.watched = guard
+		var wrong := amiss(world, room)
+		var why: String = "" if wrong.is_empty() else wrong[0]
+		room.wrong_t = room.wrong_t + World.DT if why == room.wrong else 0.0
+		room.wrong = why
+		if why == "":
+			continue
+		room.wrong_at = wrong[1]
+		if room.wrong_t >= TOLD and room.wrong_t - World.DT < TOLD:
+			world.emit("amiss", room.wrong_at, {"why": why})
 
 
 # They come to both banks when there is somebody on both, and to each bank what fits it: into the dark a shade that only the
@@ -154,7 +264,7 @@ static func between(world: World, a: Vector2, b: Vector2) -> Room:
 	return room
 
 
-# A plate that a throw settles on, or the place itself.
+# The plate that a flame lying here rolls onto, or the place itself.
 static func settle(world: World, p: Vector2) -> Vector2:
 	var room := world.dungeon.room_at(p)
 	if room != null and not room.lit:

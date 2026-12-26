@@ -34,7 +34,7 @@ static func step(world: World) -> void:
 			if room == here and not flame.burning and flame.pos.distance_to(room.brazier) < 76.0:
 				flame.light(world, EMBERS)
 			continue
-		if room.kind == "boss":
+		if room.kind == "boss" or room.shunned:
 			continue
 		match room.task:
 			VIGIL:
@@ -183,5 +183,6 @@ static func tolls(world: World) -> void:
 			and flame.pos.distance_to(Dungeon.gate(door)) < 74.0
 		door.warm = minf(1.0, door.warm + World.DT / TOLL_TIME) if near else maxf(0.0, door.warm - World.DT)
 		if door.warm >= 1.0 and not world.mirror:
-			flame.hurt(world, TOLL)
+			# a price, not a wound: it is paid in any case
+			flame.fuel -= TOLL
 			world.open(i)

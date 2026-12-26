@@ -123,6 +123,11 @@ func _carry_out(hero: Hero, report: Array) -> void:
 				if world.gifts[i].id == int(report[1]) and world.may_take(world.gifts[i], hero):
 					world.take_gift(i, hero)
 					break
+		"eat":
+			for dish in world.dishes:
+				if dish.id == int(report[1]) and world.flame.in_hand(hero):
+					Feeds.eat(world, dish, hero.id)
+					break
 		"show":
 			_show(hero, Wire.put_event(report[1]))
 		_:

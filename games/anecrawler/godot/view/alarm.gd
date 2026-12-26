@@ -3,7 +3,7 @@ extends RefCounted
 # What a flame on the floor and a hand too short look like: how long it still stands, who is about to stamp on it, what
 # stands in the way.
 
-const SHORT := 1.3
+const SHORT := 1.7
 # how long a change of the wick shows round the flame
 const WICK := 1.7
 
@@ -14,7 +14,7 @@ const WICK := 1.7
 static func ring(on: Ground) -> void:
 	var stage := on.stage
 	var flame := stage.world.flame
-	if flame.loose < 0.05 or not flame.burning or flame.nest or flame.thief >= 0 or flame.state not in [Flame.LYING, Flame.HELD]:
+	if flame.loose < 0.05 or not flame.burning or flame.nest or Rift.cradled(stage.world) or flame.thief >= 0 or flame.state not in [Flame.LYING, Flame.HELD]:
 		return
 	var p := stage.flame_place()
 	var left := 1.0 - flame.loose / Loose.ALONE
@@ -91,7 +91,7 @@ static func short(on: CanvasItem, stage: Stage) -> void:
 		var bit := way.normalized().rotated(slack * 5.0 * u * (1.0 if i % 2 == 0 else -1.0)) * far / n * 0.36
 		on.draw_line(p - bit, p + bit, Color(Art.INK, fade), 7.0)
 		on.draw_line(p - bit, p + bit, Color(Art.GOLD.lerp(Art.RUST, u), fade), 3.0)
-	Type.write(on, stage.short.why, from + Vector2(0, -52 - 6.0 * minf(1.0, age * 5.0)), 17, Color(Art.BONE, fade))
+	Type.write(on, stage.short.why, from + Vector2(0, -52 - 6.0 * minf(1.0, age * 5.0)), 26, Color(Art.BONE, fade))
 
 
 # Where my throw would come down, claws are already open for it: dashes from the thief to there.

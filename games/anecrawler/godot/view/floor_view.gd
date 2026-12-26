@@ -143,6 +143,19 @@ func open_door(i: int) -> void:
 	_door_shades[i] = null
 
 
+func close_door(i: int) -> void:
+	if _door_shades[i] != null:
+		return
+	var rect: Rect2i = dungeon.doors[i].rect
+	for y in range(rect.position.y, rect.end.y):
+		for x in range(rect.position.x, rect.end.x):
+			var now := _image.get_pixel(x, y)
+			now.r = _kind(x, y) / 8.0
+			_image.set_pixel(x, y, now)
+	_texture.update(_image)
+	_door_shades[i] = _shade_door(dungeon.doors[i])
+
+
 func _dark(x: int, y: int) -> bool:
 	return x < 0 or y < 0 or x >= Dungeon.W or y >= Dungeon.H or dungeon.opaque[y * Dungeon.W + x] == 1
 
@@ -188,20 +201,24 @@ func _shade_walls() -> void:
 
 func _shade_rest() -> void:
 	for door in dungeon.doors:
-		var rect: Rect2i = door.rect
-		var area := Rect2(Vector2(rect.position) * Dungeon.TILE, Vector2(rect.size) * Dungeon.TILE)
-		var dir: Vector2i = door.dir
-		# a thin sheet at the far side, so that the bars show their lit face
-		if dir.x != 0:
-			area = Rect2(area.position.x + (38.0 if dir.x > 0 else 0.0), area.position.y - 48.0, 10.0, area.size.y + 48.0)
-		else:
-			area = Rect2(area.position.x, area.position.y + (38.0 if dir.y > 0 else 0.0), area.size.x, 10.0)
-		_door_shades.append(_shade(area))
+		_door_shades.append(_shade_door(door))
 	for pillar in dungeon.pillars:
 		var points := PackedVector2Array()
 		for i in 10:
 			points.append(pillar + Vector2.from_angle(TAU * i / 10.0) * 12.0)
 		_shade_shape(points)
+
+
+func _shade_door(door: Dictionary) -> LightOccluder2D:
+	var rect: Rect2i = door.rect
+	var area := Rect2(Vector2(rect.position) * Dungeon.TILE, Vector2(rect.size) * Dungeon.TILE)
+	var dir: Vector2i = door.dir
+	# a thin sheet at the far side, so that the bars show their lit face
+	if dir.x != 0:
+		area = Rect2(area.position.x + (38.0 if dir.x > 0 else 0.0), area.position.y - 48.0, 10.0, area.size.y + 48.0)
+	else:
+		area = Rect2(area.position.x, area.position.y + (38.0 if dir.y > 0 else 0.0), area.size.x, 10.0)
+	return _shade(area)
 
 
 func _shade(rect: Rect2) -> LightOccluder2D:

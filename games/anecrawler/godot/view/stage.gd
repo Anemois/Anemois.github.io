@@ -20,6 +20,7 @@ var actors: Actors
 var sparks: Sparks
 var eyes: Eyes
 var lamp: Lamp
+var feasts: Feasts
 var floor_view: FloorView
 var camera := Camera2D.new()
 # extra camera offset, used by the title
@@ -55,7 +56,8 @@ func _init() -> void:
 	lamp = Lamp.new(self)
 	sparks = Sparks.new()
 	eyes = Eyes.new(self)
-	for node: Node in [floor_view, ground, actors, lamp, eyes, sparks, camera]:
+	feasts = Feasts.new(self)
+	for node: Node in [floor_view, ground, actors, lamp, feasts, eyes, sparks, camera]:
 		add_child(node)
 	camera.zoom = Vector2(ZOOM, ZOOM)
 
@@ -79,6 +81,7 @@ func _new_floor() -> void:
 	wick_t = 0.0
 	lock = -1
 	_before.clear()
+	Hues.jump(world.flame)
 	camera.position = me().pos + frame
 
 
@@ -133,6 +136,7 @@ func advance(dt: float, part: float, aim: Vector2) -> void:
 		if turned[id][0] <= 0.0:
 			turned.erase(id)
 	floor_view.advance(world, dt)
+	feasts.advance(dt)
 	lamp.advance(dt)
 	actors.advance(dt)
 	eyes.queue_redraw()
@@ -184,6 +188,7 @@ func show_event(e: Dictionary) -> void:
 	var up := p + Vector2(0, -20)
 	# what my own hero does and suffers shakes the screen, a friend's blows only a little
 	_felt = 1.0 if e.get("id", e.get("by", my_id)) == my_id or world.here.size() == 1 else 0.4
+	feasts.hear(e)
 	match e.name:
 		"hit":
 			var n := 12 if e.heavy else 6
@@ -212,10 +217,27 @@ func show_event(e: Dictionary) -> void:
 			lamp.kick(0.5)
 			sparks.spray(Sparks.SMOKE, p, 14, -PI * 0.5, 1.4, 200.0, 0.9, 20.0, Color(0.5, 0.62, 0.72, 0.4))
 			sparks.spray(Sparks.EMBER, p, 18, e.angle, 0.8, 330.0, 0.7, 4.5, Art.HOT)
+		"warmed":
+			lamp.kick(0.35)
+			sparks.spray(Sparks.EMBER, p, 18, -PI * 0.5, 1.5, 230.0, 0.7, 4.0, Art.HOT)
+		"watched":
+			sparks.spray(Sparks.SHARD, p, 14, -PI * 0.5, 1.5, 210.0, 0.7, 4.0, Art.COLD)
 		"rift":
 			_felt = 1.0
-			shake(7.0)
+			shake(8.0)
+			lamp.kick(1.3)
+			_punch = 0.04
 			_rift_dust(int(world.dungeon.room_at(p).id))
+			var split := world.dungeon.room_at(p)
+			for i in 2:
+				var inward := 0.0 if i == 0 else PI
+				sparks.spray(Sparks.EMBER if i == split.sun else Sparks.SHARD, split.plates[i], 34, inward, 0.35, 620.0, 0.9, 5.0, Art.HOT if i == split.sun else Art.COLD)
+		"woken":
+			_felt = 1.0
+			shake(9.0)
+			sparks.spray(Sparks.SMOKE, Vector2(p.x, world.dungeon.room_at(p).plates[0].y), 26, -PI * 0.5, 1.4, 260.0, 1.5, 26.0, Color(0.03, 0.02, 0.03, 0.9))
+		"hushed":
+			sparks.spray(Sparks.SMOKE, up, 10, 0.0, PI, 120.0, 0.9, 20.0, Color(0.03, 0.02, 0.03, 0.9))
 		"turning":
 			_felt = 1.0
 			shake(6.0)
@@ -229,16 +251,16 @@ func show_event(e: Dictionary) -> void:
 				sparks.spray(Sparks.EMBER if i == room.sun else Sparks.SHARD, room.plates[i], 26, 0.0, PI, 300.0, 0.7, 4.5, Art.HOT if i == room.sun else Art.COLD)
 		"feed":
 			for i in clampi(int(e.n * 0.7), 3, 16):
-				sparks.add(Sparks.MOTE, up, Vector2.from_angle(randf() * TAU) * randf_range(90, 260), 2.0, randf_range(3.0, 5.5), Art.EMBER)
+				sparks.add(Sparks.MOTE, up, Vector2.from_angle(randf() * TAU) * randf_range(90, 260), 2.0, randf_range(3.0, 5.5), Hues.spark(Art.EMBER))
 		"burst":
 			lamp.kick(1.0)
 			shake(7.0)
 			_punch = 0.025
-			sparks.spray(Sparks.EMBER, p, 40, 0.0, PI, e.r * 7.0, 0.7, 4.6, Art.HOT)
+			sparks.spray(Sparks.EMBER, p, 40, 0.0, PI, e.r * 7.0, 0.7, 4.6, Hues.spark())
 			sparks.spray(Sparks.SMOKE, p, 8, 0.0, PI, e.r * 2.6, 0.6, 22.0, Color(0.55, 0.4, 0.3, 0.3))
 			ground.mark(p, e.r * 0.62, Color(0.02, 0.012, 0.01, 0.75), 1.0)
 		"throw":
-			sparks.spray(Sparks.EMBER, up, 10, e.angle, 0.5, 260.0, 0.4, 4.0, Art.GOLD)
+			sparks.spray(Sparks.EMBER, up, 10, e.angle, 0.5, 260.0, 0.4, 4.0, Hues.spark(Art.GOLD))
 		"cry":
 			sparks.spray(Sparks.SHARD, up, 8, -PI * 0.5, 1.6, 200.0, 0.5, 3.0, Birds.EYE)
 			sparks.spray(Sparks.SMOKE, up, 5, 0.0, PI, 110.0, 0.8, 13.0, Color(0.03, 0.02, 0.03, 0.9))
@@ -261,7 +283,7 @@ func show_event(e: Dictionary) -> void:
 			sparks.spray(Sparks.SMOKE, up, 8, -PI * 0.5, PI, 130.0, 0.9, 14.0, Color(0.03, 0.02, 0.03, 0.9))
 		"take":
 			lamp.kick(0.35)
-			sparks.spray(Sparks.EMBER, up, 10, 0.0, PI, 150.0, 0.4, 4.0, Art.GOLD)
+			sparks.spray(Sparks.EMBER, up, 10, 0.0, PI, 150.0, 0.4, 4.0, Hues.spark(Art.GOLD))
 			if e.get("ripe", false):
 				lamp.kick(1.3)
 				_punch = 0.035
@@ -314,6 +336,11 @@ func show_event(e: Dictionary) -> void:
 			floor_view.open_door(e.door)
 			shake(4.0)
 			sparks.spray(Sparks.SMOKE, p, 12, 0.0, PI, 110.0, 0.9, 20.0, Color(0.5, 0.45, 0.4, 0.3))
+		"shut":
+			floor_view.close_door(e.door)
+			shake(9.0)
+			sparks.spray(Sparks.SMOKE, p, 22, 0.0, PI, 190.0, 1.1, 26.0, Color(0.5, 0.45, 0.4, 0.45))
+			sparks.spray(Sparks.SHARD, p, 14, 0.0, PI, 320.0, 0.45, 4.0, Color(0.6, 0.55, 0.5))
 		"slam", "crash":
 			shake(10.0)
 			sparks.spray(Sparks.SHARD, p, 20, 0.0, PI, 420.0, 0.45, 4.0, Color(0.6, 0.55, 0.5))

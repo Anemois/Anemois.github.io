@@ -31,6 +31,10 @@ static func under(on: Ground) -> void:
 			_plate(on, room.plates[i], is_sun, level, turn, room.lit)
 		if not room.lit:
 			_threads(on, room, warm, guard != null)
+			if room.turning <= 0.0 and world.flame.burning:
+				_calls(on, world, room, warm, guard)
+				if room.wrong not in ["", "edge"] and room.wrong_t > Rift.TOLD:
+					_wrong(on, room)
 			if room.kindle > 0.0:
 				_bridge(on, world, room, warm > 0.0 and guard != null)
 	_fallen(on)
@@ -48,8 +52,9 @@ static func _plate(on: Ground, p: Vector2, is_sun: bool, level: float, turn: flo
 	var tint := Art.EMBER if done else _tint(is_sun)
 	# it calls for what it lacks
 	var call := 0.0 if level > 0.0 or turn > 0.0 else 0.5 + 0.5 * sin(time * 4.2)
-	var r := Rift.PLATE
-	on.draw_circle(p, r + 5.0, Art.INK)
+	# all of it lies within Rift.PLATE: what is drawn is what counts
+	var r := Rift.PLATE - 5.0
+	on.draw_circle(p, Rift.PLATE, Art.INK)
 	on.draw_circle(p, r, Color(0.10, 0.075, 0.07) if is_sun or done else Color(0.055, 0.075, 0.10))
 	if level > 0.0:
 		Art.disc(on, p, r * 2.5, Color(tint, 0.34 * level + 0.04 * sin(time * 6.0)))
@@ -62,7 +67,8 @@ static func _plate(on: Ground, p: Vector2, is_sun: bool, level: float, turn: flo
 	on.draw_arc(p, r + 1.5, 0.0, TAU, 48, Color(tint, 0.5 + 0.5 * maxf(level, call)), 3.0)
 	if call > 0.0:
 		var part := fmod(time * 0.67, 1.0)
-		on.draw_arc(p, r + 4.0 + 26.0 * part, 0.0, TAU, 48, Color(tint, 0.55 * (1.0 - part)), 2.5)
+		on.draw_arc(p, r * (1.0 - 0.45 * part), 0.0, TAU, 48, Color(tint, 0.6 * (1.0 - part)), 3.0)
+		Art.disc(on, p, r * 2.0, Color(tint, 0.16 * call))
 	# the sign turns over like a coin
 	var wide := absf(cos(turn * PI)) if turn > 0.0 else 1.0
 	on.draw_set_transform(p, 0.0, Vector2(maxf(0.05, wide), 1.0))
@@ -103,6 +109,100 @@ static func _moon(on: Ground, ink: Color) -> void:
 	on.draw_colored_polygon(PackedVector2Array([Vector2(-11, 15), Vector2(11, 15), Vector2(10, 26), Vector2(4, 31), Vector2(-5, 31), Vector2(-10, 26)]), ink)
 
 
+# Lights that run to the plate that still lacks something: from the flame to the sun plate, or for whoever has empty hands
+# round the chasm to the moon plate.
+static func _calls(on: Ground, world: World, room: Room, warm: float, guard: Hero) -> void:
+	var flame := world.flame
+	if guard == null:
+		_call_hands(on, world, room, warm)
+	if warm == 0.0:
+		if world.dungeon.room_at(flame.pos) != room or flame.state == Flame.FLYING:
+			return
+		if flame.state == Flame.LYING:
+			# first somebody has to fetch it, whoever is nearest
+			var near := world.nearest(flame.pos)
+			if near != null and near.pos.distance_to(flame.pos) > 120.0 and world.dungeon.room_at(near.pos) == room:
+				_trail(on, _way(world, near.pos, flame.pos), Art.EMBER, 20.0)
+				if room.bank(near.pos) != room.bank(flame.pos):
+					return
+		if room.bank(flame.pos) == room.sun:
+			_trail(on, PackedVector2Array([flame.pos, Rift.sun(room)]), Art.EMBER)
+		else:
+			_trail(on, _arch(flame.pos, Rift.sun(room)), Art.EMBER)
+
+
+# From whoever is free, and alone from the bearer, once the flame is where it belongs.
+static func _call_hands(on: Ground, world: World, room: Room, warm: float) -> void:
+	var flame := world.flame
+	var inside := world.here.filter(func(hero: Hero) -> bool: return not hero.down and world.dungeon.room_at(hero.pos) == room)
+	if warm == 0.0 and inside.size() < 2:
+		return
+	if inside.size() > 1:
+		# somebody has the flame, or is the one to fetch it
+		var busy := world.nearest(flame.pos)
+		inside = inside.filter(func(hero: Hero) -> bool: return hero != busy) if warm == 0.0 or flame.state != Flame.LYING else inside
+	if inside.is_empty():
+		return
+	var free: Hero = inside.reduce(func(a: Hero, b: Hero) -> Hero: return b if _way_long(world, room, b) < _way_long(world, room, a) else a)
+	if not Rift.pressed(world, free):
+		_trail(on, _way(world, free.pos, Rift.moon(room)), Art.COLD)
+
+
+static func _way_long(world: World, room: Room, hero: Hero) -> float:
+	return _way(world, hero.pos, Rift.moon(room)).size()
+
+
+# On foot, by the middles of the tiles.
+static func _way(world: World, from: Vector2, to: Vector2) -> PackedVector2Array:
+	var points := PackedVector2Array([from])
+	var tiles := world.dungeon.paths.get_id_path(Dungeon.tile_of(from), Dungeon.tile_of(to))
+	for i in range(1, tiles.size() - 1):
+		points.append((Vector2(tiles[i]) + Vector2(0.5, 0.5)) * Dungeon.TILE)
+	points.append(to)
+	return points
+
+
+# Through the air, over the chasm.
+static func _arch(from: Vector2, to: Vector2) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in 17:
+		var u := i / 16.0
+		points.append(from.lerp(to, u) - Vector2(0, sin(u * PI) * 70.0))
+	return points
+
+
+# Small arrows on their way, brighter in waves that run ahead. short: how long before the end they stop.
+static func _trail(on: Ground, points: PackedVector2Array, tint: Color, short := Rift.PLATE) -> void:
+	var time := on.stage.time
+	var gap := 30.0
+	var next := 40.0 + fmod(time * 42.0, gap)
+	var gone := 0.0
+	var all := 0.0
+	for i in points.size() - 1:
+		all += points[i].distance_to(points[i + 1])
+	for i in points.size() - 1:
+		var long := points[i].distance_to(points[i + 1])
+		var way := points[i].direction_to(points[i + 1])
+		while next < gone + long and next < all - short:
+			var p := points[i] + way * (next - gone)
+			var side := way.orthogonal() * 7.0
+			var bright := 0.5 + 0.5 * pow(0.5 + 0.5 * sin(next * 0.022 - time * 5.0), 3.0)
+			on.draw_polyline(PackedVector2Array([p - way * 6.0 - side, p + way * 3.0, p - way * 6.0 + side]), Color(tint, bright), 4.0)
+			next += gap
+		gone += long
+
+
+# Where something is not right: a ring that shakes its head, struck through.
+static func _wrong(on: Ground, room: Room) -> void:
+	var new := maxf(0.0, 1.0 - (room.wrong_t - Rift.TOLD) * 1.6)
+	var p := room.wrong_at + Vector2(sin(on.stage.time * 34.0) * 7.0 * new, 0)
+	var r := 26.0 + 22.0 * new
+	var tint := Color(Art.RUST.lerp(Color.WHITE, new), 0.95)
+	on.draw_arc(p, r, 0.0, TAU, 36, Color(Art.INK, 0.8), 9.0)
+	on.draw_arc(p, r, 0.0, TAU, 36, tint, 4.5)
+	on.draw_line(p + Vector2(-r, r) * 0.7, p + Vector2(r, -r) * 0.7, tint, 4.5)
+
+
 # From each plate a groove runs to the lip. It fills while the plate is held.
 static func _threads(on: Ground, room: Room, warm: float, watched: bool) -> void:
 	var time := on.stage.time
@@ -111,7 +211,7 @@ static func _threads(on: Ground, room: Room, warm: float, watched: bool) -> void
 		var held := warm > 0.0 if is_sun else watched
 		var tint := _tint(is_sun)
 		var side := 1.0 if i == 0 else -1.0
-		var from := room.plates[i] + Vector2(side * (Rift.PLATE + 6.0), 0)
+		var from := room.plates[i] + Vector2(side * Rift.PLATE, 0)
 		var to := Vector2(room.center().x - side * LIP, from.y)
 		on.draw_line(from, to, Color(Art.INK, 0.9), 8.0)
 		on.draw_line(from, to, Color(tint, 0.75 if held else 0.16), 3.0)

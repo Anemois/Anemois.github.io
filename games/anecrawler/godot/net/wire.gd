@@ -11,20 +11,20 @@ extends RefCounted
 #                 S{"e": events, "o": orders, "k": reports heard}\n{world}     about 20 times a second
 
 # raise it whenever older and newer pages would not understand each other
-const VERSION := 8
+const VERSION := 11
 const KINDS: Array[String] = ["husk", "shade", "warden", "snuffer", "drinker", "dusk", "glare", "bell", "daw"]
 const STATES: Array[String] = ["idle", "chase", "windup", "strike", "spent", "reel", "stone", "drink", "seek", "aim", "charge", "gather", "rest",
-	"swap", "toll", "snuff", "slam", "open", "cry", "dive", "carry", "brood", "flee", "lure", "lift", "stamp", "peer", "held"]
+	"swap", "toll", "snuff", "slam", "open", "cry", "dive", "carry", "brood", "flee", "lure", "lift", "stamp", "peer", "held", "frozen"]
 const ENDS: Array[String] = ["", "dead", "won"]
 const RELICS: Array[String] = [Relics.RETURN, Relics.CATCH, Relics.EDGE, Relics.ORBIT, Relics.SPIT, Relics.SHROUD, Relics.BLOOD,
 	Relics.GOLF, Relics.TRAIL, Relics.BANK, Relics.OATH, Relics.PROWL, Relics.FEAST]
 # what a hero does at once on its own screen, so that screen needs no telling
 const OWN: Array[String] = ["dash", "swing", "clang", "smoke", "shroud", "edge", "hurt", "down", "throw", "take", "recall", "orbit", "spit",
-	"burst", "land", "thud", "stand", "hiss", "putt", "bank", "oath", "prowl", "beckon", "set", "flare", "hop"]
+	"burst", "land", "thud", "stand", "hiss", "putt", "bank", "oath", "prowl", "beckon", "set", "flare", "hop", "arc"]
 # what every screen works out by itself
-const LOCAL: Array[String] = ["floor", "far", "breath", "gust"]
+const LOCAL: Array[String] = ["floor", "far", "breath", "gust", "warmed", "watched", "amiss", "shut"]
 # of those, what a guest passes on for the others to see. The rest follows from its reports.
-const SHOWN: Array[String] = ["dash", "swing", "clang", "smoke", "shroud", "edge", "hurt", "down", "spit", "oath", "prowl", "beckon"]
+const SHOWN: Array[String] = ["dash", "swing", "clang", "smoke", "shroud", "edge", "hurt", "down", "spit", "oath", "prowl", "beckon", "arc"]
 
 
 # Null for anything that is not a message.
@@ -91,7 +91,8 @@ static func foe_row(foe: Foe) -> Array:
 static func flame_row(flame: Flame) -> Array:
 	return [flame.state, flame.holder, roundi(flame.pos.x * 10.0), roundi(flame.pos.y * 10.0), roundi(flame.z), roundi(flame.fuel * 10.0), int(flame.burning),
 		_ms(flame.t), roundi(flame.from.x), roundi(flame.from.y), roundi(flame.to.x), roundi(flame.to.y), _ms(flame.flight), flame.lock, flame.poise, flame.thief,
-		_ms(flame.loose), _ms(flame.yearn), roundi(flame.wick * 10.0)]
+		_ms(flame.loose), _ms(flame.yearn), roundi(flame.wick * 10.0),
+		flame.fed.map(func(feed: String) -> int: return Feeds.ALL.find(feed))]
 
 
 # Everything a guest can't work out alone, at one moment. Foes still asleep stand where the floor put them.
@@ -115,10 +116,13 @@ static func world_row(world: World, stamp: float, whole := false) -> Dictionary:
 		"h": world.here.map(hero_row),
 		"l": flame_row(world.flame),
 		"r": rooms, "s": seen, "d": doors,
+		"k": world.dungeon.forks.map(func(fork: Dictionary) -> Array: return [fork.way, fork.state]),
 		"g": world.gifts.map(func(gift: Dictionary) -> Array: return [gift.id, roundi(gift.pos.x), roundi(gift.pos.y), RELICS.find(gift.relic), gift.room]),
 		"y": took,
+		"m": world.dishes.map(func(dish: Dictionary) -> Array: return [dish.id, roundi(dish.pos.x), roundi(dish.pos.y), Feeds.ALL.find(dish.feed), dish.room]),
+		"o": [] if world.rope.is_empty() else [world.rope.a, world.rope.b, _ms(world.rope.left)],
 		"q": [ENDS.find(world.over), int(world.stairs_open), _ms(world.leave_t), world.kills, world.leave_way, int(world.oiled)],
-		"v": world.dungeon.rooms.filter(func(room: Room) -> bool: return room.task == Tasks.RIFT).map(func(room: Room) -> Array: return [room.id, room.sun, _ms(room.turning)]),
+		"v": world.dungeon.rooms.filter(func(room: Room) -> bool: return room.task == Tasks.RIFT).map(func(room: Room) -> Array: return [room.id, room.sun, _ms(room.turning), room.wave]),
 		"n": world.candles.map(func(candle: Dictionary) -> int: return ceili(candle.left * 10.0)),
 		"b": world.blazes.filter(func(one: Dictionary) -> bool: return whole or not one.done).map(func(one: Dictionary) -> Array: return [one.patch, one.from, _ms(one.at)]),
 	}

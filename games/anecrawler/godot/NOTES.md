@@ -3,58 +3,53 @@
 ## Anemois's wishes
 - Every hour, keep writing and improving it, remade from scratch in Godot, with full creative freedom (2026-12-22). It stays a multiplayer dungeon crawler: up to four together over the
   site's relay, and playable alone.
+- A volume slider that starts low: the sound was far too loud (2026-12-25). Built that day, first value 25.
+- More depth. Work from the top down: the design goals first, bug fixes last (2026-12-25).
 
 ## For the director
-- **Order 3, the first death teaches: done, the newcomer's line with little to spare.** Seeds named were not used for tuning. "Before" is the build of order 2.
-- *Where the enemies are before the first blow*: **met.** Every foe is shown half a second or more before its own first blow (525 of 525; before 84%, counted more loosely), and the first
-  blow falls 7.6 s after stepping in, soonest 2.6 (before 3.2 and 1.5).
-- *The tip is about what is in view*: **met.** 1 of 1163 s spoke of a foe outside the picture, before 20 of 68.
-- *A fallen player always has something to try*: **met by test**, whatever is near. In two tabs a fallen guest crawled over, caught ankles five times and felled a husk.
-- *The end screen says what would have saved you*: **met** for the typical deaths (`test/firsts.gd`) and in the browser. Fifteen lessons in `sim/lesson.gd`.
-- *A newcomer reaches room five in 7 of 10*: **met: 47 of 60** (seeds 9000 up: 13, 18 and 16 of 20; before 0 of 20, so 20 runs alone say little). The bot (`test/newcomer.gd`) was set to die on the old build where your tester did (room 3, about 60 s, so a little weaker) and then
-  frozen, but for one thing: it now crawls to a burning bowl when the tip says so. Room five is the fifth after the start room.
-- **Lazy ways** (8 runs): never dodging wins 0 as before, falling on purpose gets 2 rooms far. **It got kinder for those who know it**: alone, seeds 9700 to 9713, 26 rooms in the median as before, but 8 of 14 won instead of 5. Pairs who pass, seeds 9100 to 9107, are where they were: 27.0 rooms (26.2), 6 of 8 won.
-- **Doubts.** A newcomer falls about 8 times in a run: lively, or too cheap? Only bots have read a tip or a lesson yet. Not checked: how the eyes sound, 60 fps, the real relay.
+- **Order 1, the volume slider: done.** On the title and in the pause, M still silences. All sounds are levelled to one loudness, then turned down by the slider squared on the master bus. At 25 the loudest moment of a bot's whole floor peaks at -25.5 dB, before -18 was
+  asked for (`-- loud`: all sounds summed, not a browser). Clicked and dragged in the running game, a restart keeps it. Nobody has *heard* it: if 25 is now too quiet, change the exponent in `audio/volume.gd` to 1.5 (+6 dB).
+- **Order 2, the flame becomes yours: built through, its balance is not shown.** Three feeds, six flames, two forks on every floor.
+- *Two runs are fought differently by the third room*: **met for Pitch and for Rime + Thunder, not for Thunder alone.** The stranger, a second agent that had not seen the code: Pitch "clearly different, you want to draw lines through foes"; Hail "the clearest
+  idea, I freeze, you smash"; but "Thunder didn't change how I played", "I never clearly saw it leap". I played Hail on seed 8300: four frozen in a line, one blow broke two, the flame lay far off in the dark and I had to go and get it.
+- *Two friends argue what to feed*: **not known.** It chose the first door "by name and colour, because what the food does is only explained after the room". Since then each door also says it in three words; nobody new has read those.
+- *Three flames equally deep, random less deep*: **not measured** but for a few bots alone (fed nothing 1 of 5 won, anything 3 of 5, Rime twice 2 of 3), which says little. An unfed bot already gets nearly everywhere.
+- Best, says the stranger: "the double rescue: friend down, throw, CAUGHT, I fall, the throw comes back". Worst: the dark after the flame has gone out, "unseen hits, no idea where to go". Another run: "yes with a friend, alone maybe".
+- **Mended after it played, seen by me only**: a flame that has leapt away has 2.5 s before foes turn to it (the stranger's went out before it got there, by my guess stamped on), no feeding card over a fight, two messages no longer lie on each other, "both hands" is gone from the words.
+- **Not done:** your "What goes" (setting down, charring, stamping). It belongs to order 3, and Thunder shows how that could feel: the throw itself carries the light away.
 
 ## The game now
-- Title (alone, host, join), three floors of 7, 8 and 8 rooms, 1 or 2 more behind sealed doors that show their prize and drink 20 fuel.
-- **The dark looks back** (`Foe.peer`, `view/eyes.gd`): a room opens its eyes together, 1 to 1.75 s before anybody moves, those by the door last. Each kind has eyes of its own, those off the
-  screen glint at its edge, and nothing wakes through a wall. The same for vigils, ambushes and the rift, not for bosses.
-- **Husks take turns** (`foes/husk.gd`): 1, 2 or 3 swing at once by floor, one more per friend; the rest wait at arm's length. The arm is back for 0.75, 0.5 or 0.38 s.
-- **Tips** (`ui/tips.gd`) speak of a foe only while it is on the screen; learnt after 3 s of reading or a kill. Two blows of one kind bring the line that avoids it.
-- **The last screen** (`sim/lesson.gd`): who took each life, the danger and its answer. The next run says it again when that danger is back. R goes down again (host or alone).
-- **The flame**: held = light and quick weak swings; thrown (right click) = a burst that wounds and stuns, both hands free; set down (E) = no burst, a taller light, shades fall short in it,
-  moths burn in it. It shrinks, kills feed it (more in a hand, little when it gutters), braziers fill it.
-- **The wick** (`sim/wick.gd`): the most the flame can burn with, 100 down to 35, carried from room to room and down the stairs. Left lying in a fight it chars after 2.6 s, a piece of 10
-  every 0.8 s, and one for each stamp.  It grows back by a ripe pass (30), the stairs (20) and kills with the flame in the hand or by its throw (2.5).
-- **On the floor it is prey** (`sim/loose.gd`): after 0.7 s husks run to stamp on it (11 fuel, and it skids away), after 2 s it gutters faster and faster and two-handed blows grow cold,
-  except on stone. Taken from under a foot, a moth or a diving daw it flares and throws them back. Safe: bowls, lit rooms, bosses' rooms.
-- **Groups** (`sim/packs.gd`): huddle (husks), guard (stones and husks), ring (shades), thieves (daws), swarm (moths), eclipse (stone and shades), bargain (stone and daws). Never the same
-  twice in a row, bigger with more friends. A bowl stays cold while a warden of its room stands, and catches slowly while husks or shades are awake.
-- **For each other** (`sim/bond.gd`, only with two or more here): a throw aimed near a friend locks on, burns what stands between, and is caught. After 9 s of fighting in the same hands the
-  flame wants others (gold ring, chime): then a catch bursts, mends the wick, gives 14 fuel and both of them a life. Kept on while a friend is up and in reach (never at bosses), it burns its
-  wick at 14 s and every 3 s after. Foes hunt the bearer. The fallen crawl, 18 s in the dark cost them a life for good; 35 of the flame lifts them, by hand (1.4 s) or thrown. Right click without it calls for it. Mercy: once a run.
-- **The fallen fight on** (`sim/fallen.gd`): left click catches an ankle. That foe stands still for 1.5 s, friends hit it half again as hard, and a kill from the floor feeds or lights the
-  flame. With friends each grip costs 5% of the ring; alone the ring is 9 s, 1 less with every fall (at least 5), to reach the flame or a burning bowl. All down: 5 s left, a kill renews the mercy.
-- **Places** (`sim/place.gd`): Old Halls (no law, first runs start here), Cistern (water drowns the flame), Bellows (gusts roll it), Tinder Halls (brush burns). **Rooms** (`sim/tasks.gd`):
-  fight, vigil (flame in the bowl 12 s, waves come), candles (all alight at once), ambush, rift. Floor 1 has the rift and all but one of the others.
-- **The Rift**: a chasm, a causeway with the bowl, a plate on each bank. The sun plate wants the flame (lying it counts 0.45), the moon plate somebody with empty hands. Only with both does the
-  fire grow; halfway the plates change places. A flame lying on a plate never gutters. Husks shoved over the lip fall, a flame thrown into the gap hops back for 4 fuel.
-- **Enemies**: husk, shade (only hurt in light), warden (only in the dark), snuffer (drinks the flame), daw (hurts nobody; plucks a flame thrown near it out of the air and flies off with one
-  that lies loose; any blow frees it). **Bosses**: Dusk and Glare, the Cold Bell (four candles crack it open), last the Drinker.
+- Title (alone, host, join), three floors of 7, 8 and 8 rooms, two forks on each, 1 or 2 rooms more behind sealed doors that show their prize (a relic, a heart, oil) and drink 20 fuel.
+- **Feeds** (`sim/feeds.gd`): the flame burns in the way of the last two things it ate, a third drives out the older. They lie on dishes by a bowl that was lit (`Room.feeds`); E or a throw feeds them, of two one is taken. *Rime*: its light slows; thrown it
+  wounds nobody and freezes for 2.2 s, a blow with empty hands shatters; a pass freezes round the catcher. *Pitch*: drips a burning trail; a pool for 5 s; a pass draws a fence. *Thunder*: quick blows leap on; a throw leaps to four and lies by the last; a pass
+  ties a rope of lightning. Twice: Deep Winter (ice spreads), The Black Tide (pools creep), The Storm (eight leaps). Pairs have no rules of their own, they meet in `touch`, `lands`, `caught`: Black Ice, Hail, Wildfire. Stone does not freeze, bosses slow down.
+- **Forks** (`sim/forks.gd`, `view/signs.gd`): two doors, two feeds, two groups, their signs seen over the dark; on floor 1 the first is right behind the start. The first of the two rooms the flame burns in is the way, the other door falls for good, but waits for
+  whoever is still in there. The Rift is never beside one.
+- **The dark looks back** (`Foe.peer`, `view/eyes.gd`): a room opens its eyes together, 1 to 1.75 s before anybody moves. Not for bosses.
+- **Husks take turns** (`foes/husk.gd`): 1, 2 or 3 swing at once by floor, one more per friend; the rest wait at arm's length.
+- **Tips** (`ui/tips.gd`) speak of a foe only while it is on the screen; two blows of one kind bring the line that avoids it. **The last screen** (`sim/lesson.gd`): who took each life, the danger and its answer, and the flame's name.
+- **The flame**: held = light and quick weak swings; thrown (right click) = a burst, both hands free; set down (E) = a taller light. It shrinks, kills feed it, braziers fill it. **The wick** (`sim/wick.gd`): the most it can burn with, 100 down to 35. Left lying in a
+  fight it chars after 2.6 s; a ripe pass (30), the stairs (20) and kills (2.5) mend it. **On the floor it is prey** (`sim/loose.gd`): husks run to stamp on it after 0.7 s (after a leap 3.2 s), it gutters after 2 s. Snatched away at the last moment it flares.
+- **Groups** (`sim/packs.gd`): huddle, guard, ring, thieves, swarm, eclipse, bargain, never the same twice in a row. A bowl stays cold while a warden of its room stands, and catches slowly while husks or shades are awake.
+- **For each other** (`sim/bond.gd`): a throw aimed near a friend locks on, burns what stands between, and is caught. After 9 s of fighting in the same hands the flame wants others: then a catch bursts, mends the wick and gives both a life; kept on, it burns its wick.
+  The fallen crawl, 35 of the flame lifts them, by hand or thrown. **They fight on** (`sim/fallen.gd`): left click catches an ankle, a kill from the floor feeds the flame.
+- **Places** (`sim/place.gd`): Old Halls (no law), Cistern (water drowns), Bellows (gusts roll it), Tinder Halls (brush burns). **Rooms** (`sim/tasks.gd`): fight, vigil (12 s in the bowl), candles (all alight at once), ambush, rift.
+- **The Rift** (`sim/rift.gd`): the sun plate wants the flame, the moon plate somebody with empty hands. Only with both does the fire grow, halfway they change places. Until its first foes nothing burns, bites or hunts (`Rift.quiet`).
+- **Enemies**: husk, shade (only hurt in light), warden (only in the dark), snuffer (drinks the flame), daw (steals it; any blow frees it). **Bosses**: Dusk and Glare, the Cold Bell (four candles crack it open), last the Drinker.
 - `sim/` rules without nodes, `view/` draws from the world and `world.events` only. **`net/`**: the host's World is the real one, a guest's a *mirror* 100 ms behind. Each screen decides what its hero does and is hit by, the host the rest.
-- Address, on localhost: `play=1`, `seed=`, `floor=1..3`, `place=halls|cistern|bellows|tinder`, `boss=pair|bell|drinker`,
-  `at=rift|down|fallen|pass|longing|mend|char|stamp|vigil|candles|ambush|side|gift|pair|bell|drinker|boss|stairs|won|end|<room>|<enemy>|<group>`, `time=`, `players=2`, `relics=` (ids in
-  `sim/relics.gd`), `fuel=`, `wick=`, `hp=`, `god=1`, `bot=1`, `host=1`, `join=CODE`, `lag=`, `server=`.
+- Address, on localhost: `play=1`, `seed=`, `floor=1..3`, `place=halls|cistern|bellows|tinder`, `boss=pair|bell|drinker`, `feeds=rime,thunder`, `at=fork|feed|rift|<room>|<enemy>|<group>|...` (all of them at the top of `debug.gd`), `players=2`, `relics=`, `fuel=`,
+  `wick=`, `hp=`, `god=1`, `bot=1`, `host=1`, `join=CODE`, `lag=`, `server=`.
 
 ## Known problems
 - Never tried: a host who leaves in the middle of a vigil, candle or rift room, the sleeping relay. Friends have no names.
 - A dead end: the flame goes out, you win the fight on one life, and the cold takes it before you reach a bowl. A first bite after 8 s instead of 4 made these deaths 3 instead of 7 in 20
   newcomers, but no more of them got to room five, so it was left out.
+- A door's sign fades when one stands close to it. With the flame out the screen is nearly black and nothing points to a burning bowl. A room of candles that was won looks unlit again. E a step too far from a dish sets the flame down.
+- Never seen by hand: The Storm, slowed bosses, feeds in wind and brush, a whole Rift with each feed, the sounds.
 
 ## Ideas for next
-1. Order 4. Every rule here is the same for all players, so today's dungeon can be fair; the lesson on the last screen leaves room for the line about your best.
-2. More foes in the rift for whoever is alone (`Rift.SHARE_ALONE`), fewer for pairs on floors 2 and 3 (`SHARE_DEEP`).
+1. Order 3 with the feeds in mind: `Loose` and `Wick` can go for everything but plates and bowls, the leap already takes the light away.
+2. Thunder alone needs a throw one can see: slower leaps, or a line drawn before it is thrown to all it would strike.
 
 ## Traps
 - `world.boss` is the one still standing, `world.bosses` are all. Loop over `world.here`: `world.heroes` keeps those who left.
@@ -64,17 +59,21 @@
 - A script error in `test/run.gd` does not end it, it hangs: use `timeout`. More than two Godots at once make each other time out.
 - After a new `class_name`, run `kit.py check` (it and `build` take 5 to 6 minutes: background, by 40 past). `test/run.gd` takes `-- rules`, `-- friends` or `-- show` for one part.
 - A throw aimed within 90 px of a friend is a pass, in tests too: move the other hero away first. A flame a daw carries counts as `LYING`, `flame.thief` is set.
-- Headless Chromium draws 6 to 12 fps: use `at=` with `bot=1`, test net code with a `stride`. A throw needs `page.mouse` with the right button.
 - A bot run takes 5 to 25 s, a pair up to 40: `test/packs.gd -- runs=16 from=700 style=hold`, `players=2 help=1 pass=1`. Measure on a copy (`--import` once).
 - Over a chasm `is_solid` is true: things in the air ask `is_wall`, feet ask `clear_way` instead of `clear_line`. `test/rift_pace.gd` measures the rift.
+- **To play by hand, use `test/hand.mjs`**: the game stands still between two moves, with one or two tabs. In `play.mjs` the game runs on, at 6 to 12 fps: use `at=` with `bot=1`, and test net code with a `stride`. A web build without the tests takes 9 s: Godot with `--export-release Web <folder>/index.html`, then copy `index.pck` to `web/`.
+- `world.quiet` is set at the start of a step, and `flame.hurt` does nothing meanwhile. `room.wave = 99` in a test ends the quiet too. The event `mend` is the Bell's, the wick's is `regrow`.
 - Pictures without a build take 5 s: `xvfb-run` and Godot with `--rendering-driver opengl3` and a small script that steps a World and shows it in a `Stage`.
-- The event `mend` belongs to the Bell; the wick's is `regrow`. In the start room nothing gutters.
+- `room.id` is not how deep a room lies: `room.step` is. A room can have two doors in: `room.from_entry(p)`, not the distance to `entry`. Every change of the floor plan moves the seeds of the tests.
+- Ice, pools, leaps and the rope are judged by the host only; a guest hears of them by the state `frozen`, `flame_row`, `rope` and the events in `Feeds.echo`. Fire does not break ice younger than 0.35 s.
+- The flame's `PointLight2D` is pure red, so that the floor shader can tell it from the bowls; `view/hues.gd` gives the colour.
+- A new sound needs no levelling: 0 in `FOR` is the common loudness, above 3 fails the test. Bus effects do nothing in the web build, only volume and mute.
 
 ## Learned from the web
 - Players hate a dodge that the host overrules ([Darktide forum](https://forums.fatsharkgames.com/t/server-authoritative-gameplay-is-terrible-and-needs-to-go/105184)): so whoever is hit decides.
 - Anybody can do any job, but nobody all at once, and people must trade places or it becomes two silos ([four atoms of co-op](https://gamedeveloper.com/design/the-four-atoms-of-cooperative-video-games)): so the plates turn.
-- Throwing over the counter beats walking round it, and a layout that changes midway makes people talk ([on Overcooked](https://amara.org/subtitles/1kyGmzeQjsv6/en/3/download/How%20Overcookeds%20Kitchens%20Force%20You%20to%20Communicate%20%20Game%20Makers%20Toolkit.en.vtt)): so there is a chasm.
-- A recap has to answer "what must I change", or players blame the wrong thing ([Path of Exile 2](https://pcgamer.com/games/rpg/path-of-exile-2s-game-director-thinks-a-death-recap-will-finally-allow-us-players-to-complain-about-the-right-things)): so the last screen names one thing.
 - At most eight words, and only for whoever makes that mistake ([Plants vs. Zombies](https://gamedeveloper.com/design/gdc-2012-10-tutorial-tips-from-i-plants-vs-zombies-i-creator-george-fan)): so a second blow of one kind brings its tip.
-- Whoever is down gets up by felling something, and a restart is one button ([second chances](https://code.tutsplus.com/how-to-incorporate-satisfying-death-mechanics-into-your-game--cms-24147t)): so ankles, and R.
+- The first use has to be safe, danger comes after the first success, and a hint leaves when the right thing is done ([to teach](https://gamedeveloper.com/design/disorder-dev-diary-2-to-teach)): so the Rift sleeps until its fire grows.
+- Each right step gets its own answer, a wrong one a "not quite" ([escape rooms](https://gamedeveloper.com/design/-quot-i-can-t-see-what-i-have-to-do-quot---guiding-player-interactions-in-escape-room-games)): so each plate has its light and sound.
 - Help pays when both sides gain and see it ([The Trust Spectrum](https://www.gamedeveloper.com/design/the-trust-spectrum)): so a pass gives both a life, and both see the wick grow.
+- A door that shows its reward turns a blind choice into one about what you need now, and every option must be right in some state ([Hades' chambers](https://saschb2b.github.io/game-mechanics/games/hades/chamber-and-paths)): so doors wear signs, and a third feed drives one out.

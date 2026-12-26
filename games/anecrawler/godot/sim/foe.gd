@@ -33,6 +33,10 @@ var ember := 8.0
 var scald := 0.0
 var way_t := 0.0
 var way_to := Vector2.ZERO
+# seconds a boss is still slowed by ice, until ice can go over to it again, and until the rope strikes it again (feeds.gd)
+var numb := 0.0
+var thawed := 0.0
+var shock := 0.0
 # who struck it last
 var struck := -1
 # seconds it only looks before it comes
@@ -45,7 +49,11 @@ func go(next: String) -> void:
 
 
 func step(world: World, dt: float) -> void:
-	t += dt
+	var pace := Feeds.pace(world, self)
+	t += dt * pace
+	numb = maxf(0.0, numb - dt)
+	thawed = maxf(0.0, thawed - dt)
+	shock = maxf(0.0, shock - dt)
 	flash = maxf(0.0, flash - dt)
 	push = push.move_toward(Vector2.ZERO, 1700.0 * dt)
 	if (world.tick + id) % 3 == 0:
@@ -60,8 +68,11 @@ func step(world: World, dt: float) -> void:
 	elif state == "held":
 		if t > Fallen.HOLD:
 			go("chase")
+	elif state == "frozen":
+		Feeds.thaw(world, self)
 	else:
-		mind(world, dt)
+		mind(world, dt * pace)
+		vel *= pace
 	if not flies and world.dungeon.soil_at(pos) == Dungeon.WATER:
 		vel *= Hero.WADE
 	if Rift.swallows(world, self):
@@ -73,6 +84,7 @@ func step(world: World, dt: float) -> void:
 # On a guest's screen the host moves it. Only light and blows are judged here, by what the guest sees.
 func reflect(world: World, dt: float) -> void:
 	flash = maxf(0.0, flash - dt)
+	numb = maxf(0.0, numb - dt)
 	if (world.tick + id) % 3 == 0:
 		lit = world.is_lit(pos)
 	if state == "peer":
@@ -194,13 +206,18 @@ func wound(world: World, damage: int, dir: Vector2, shove: float, by: int, heavy
 	if state in ["idle", "peer"]:
 		go("chase")
 	struck = by
+	var bursts := state == "frozen" and (t > Feeds.FRESH if world.by_fire else heavy)
+	if bursts:
+		damage += Feeds.MELT if world.by_fire else Feeds.SHATTER
+		go("reel")
+		Feeds.shatter(world, self, by)
 	hp -= roundi(damage * (Fallen.EASY if state == "held" and by >= 0 and not world.heroes[by].down else 1.0))
 	push = dir * shove * weight * (0.2 if state == "held" else 1.0)
 	if hp <= 0:
 		world.kill(self, dir, by)
 	elif by >= 0 and world.heroes[by].down:
 		Fallen.hold(world, self)
-	elif heavy and state != "held":
+	elif heavy and state not in ["held", "frozen"]:
 		stagger()
 
 

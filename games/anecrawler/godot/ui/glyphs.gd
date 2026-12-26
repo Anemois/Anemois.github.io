@@ -93,6 +93,34 @@ static func place(on: CanvasItem, name: String, p: Vector2, r: float, color: Col
 			on.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r * 0.3, -r * 0.45), p + Vector2(0, -r * 0.1), p + Vector2(-r * 0.3, -r * 0.45)]), color)
 
 
+# What the flame can eat.
+# What the flame can eat, as it is carved on doors and in the sockets under the bar.
+static func feed(on: CanvasItem, name: String, p: Vector2, r: float, color: Color) -> void:
+	var w := maxf(1.5, r * 0.2)
+	match name:
+		Feeds.RIME:
+			# three crossed splinters of ice
+			for i in 3:
+				var way := Vector2.UP.rotated(i * PI / 3.0) * r
+				on.draw_line(p - way, p + way, color, w)
+				for flip: float in [-1.0, 1.0]:
+					var tip := p + way * flip * 0.95
+					var knot := p + way * flip * 0.5
+					on.draw_polyline(PackedVector2Array([tip + (knot - tip).rotated(0.75), knot, tip + (knot - tip).rotated(-0.75)]), color, w * 0.8)
+		Feeds.PITCH:
+			# a heavy drop, a smaller one under it
+			var drop := PackedVector2Array([p + Vector2(0, -r)])
+			for i in 11:
+				var a := -0.25 * PI + i * 1.5 * PI / 10.0
+				drop.append(p + Vector2(cos(a) * r * 0.62, -r * 0.02 + sin(a) * r * 0.55))
+			on.draw_colored_polygon(drop, color)
+			on.draw_circle(p + Vector2(0, r * 0.86), r * 0.17, color)
+			on.draw_arc(p + Vector2(0, -r * 0.02), r * 0.32, 0.3, 1.5, 8, Color(Art.INK, color.a), w * 0.7)
+		Feeds.THUNDER:
+			on.draw_colored_polygon(PackedVector2Array([p + Vector2(r * 0.25, -r), p + Vector2(-r * 0.62, r * 0.16), p + Vector2(-r * 0.06, r * 0.1), p + Vector2(-r * 0.3, r),
+				p + Vector2(r * 0.62, -r * 0.22), p + Vector2(r * 0.06, -r * 0.16)]), color)
+
+
 static func prize(on: CanvasItem, name: String, p: Vector2, r: float, color: Color) -> void:
 	match name:
 		"heart":

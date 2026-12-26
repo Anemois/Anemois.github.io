@@ -64,8 +64,8 @@ static func disc(on: CanvasItem, p: Vector2, r: float, color: Color) -> void:
 
 
 # A tongue of fire standing on p.
-static func fire(on: CanvasItem, p: Vector2, size: float, time: float, lean := 0.0) -> void:
-	var colors := [Color(0.85, 0.25, 0.07), EMBER, Color(1.0, 0.86, 0.5), Color(1.0, 0.98, 0.88)]
+static func fire(on: CanvasItem, p: Vector2, size: float, time: float, lean := 0.0, hues: Array[Color] = []) -> void:
+	var colors := Hues.FIRE if hues.is_empty() else hues
 	for layer in 4:
 		var s := size * (1.0 - layer * 0.235)
 		# too small to be drawn as a shape: far from the origin its corners would be rounded into one another
