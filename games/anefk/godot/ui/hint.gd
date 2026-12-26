@@ -83,6 +83,8 @@ func wanted() -> String:
 			"Hold, and draw through all the stars"][world.where] if pool.golds[world.where] <= 2 else ""
 	if world.where == 0 and world.stirs.words():
 		return world.stirs.words()
+	if world.company.chase.words():
+		return world.company.chase.words()
 	if world.where and world.visits.words():
 		return world.visits.words()
 	if world.fx.banners.busy() or world.titled:
@@ -107,6 +109,8 @@ func wanted() -> String:
 		return "The Guest is here: hold and sweep the lantern along its back"
 	if world.where < 2 and hollow_for[world.where] > 0.0 and pool.tides == 0 and world.company.hollow.calls():
 		return HOLLOW[world.where]
+	if pool.rung < 2 and world.company.waits():
+		return ["A Frill is full: let go near it, and it gives back what it ate", "A bell is full: let go near it, and it rings", ""][world.where]
 	if pool.buoy >= Balance.BUOY_MOST and pool.tides < 5:
 		return "The buoy is full: touch it"
 	if nudge_for > 0.0 and due >= 0:

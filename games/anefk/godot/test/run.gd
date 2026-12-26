@@ -14,6 +14,8 @@ const Living := preload("res://test/company.gd")
 
 ## the longest anybody who is there may stand before a pool where there is light for nothing, in minutes
 const STUCK := 5.0
+## nothing was tuned with these
+const BUYERS: Array[int] = [90210, 31337, 271828, 8086]
 
 var failures := 0
 
@@ -23,9 +25,9 @@ func _init() -> void:
 	# asks what is new in the first twenty minutes, "-- stirs" only plays what wakes in the Pool, "-- reefs" only plays
 	# the second tide with each arm of the reef, "-- tides" only goes through several tides, "-- visits" only
 	# asks who comes by in the Kelp and the Dark, "-- company" only plays who lives with whom, "-- pacing" only the two
-	# whose times are told in full
+	# whose times are told in full, "-- hand" only what the hand adds
 	var asked := OS.get_cmdline_user_args()
-	if asked.has("tides") or asked.has("buyers") or asked.has("catches") or asked.has("away") or asked.has("news") or asked.has("stirs") or asked.has("reefs") or asked.has("visits") or asked.has("company") or asked.has("pacing"):
+	if asked.has("tides") or asked.has("buyers") or asked.has("catches") or asked.has("away") or asked.has("news") or asked.has("stirs") or asked.has("reefs") or asked.has("visits") or asked.has("company") or asked.has("pacing") or asked.has("hand"):
 		if asked.has("buyers"):
 			buying()
 		elif asked.has("tides"):
@@ -44,6 +46,8 @@ func _init() -> void:
 			Living.run(expect)
 		elif asked.has("pacing"):
 			pacing()
+		elif asked.has("hand"):
+			clicking()
 		else:
 			catching()
 		quit(1 if failures else 0)
@@ -487,9 +491,9 @@ func formats() -> void:
 func pacing() -> void:
 	var visitor := Player.new(false)
 	var keeper := Player.new(true)
-	# both let somebody move in, as nearly everybody will
+	# both let somebody move in, as nearly everybody will. In the ringing water more would come by hand than this allows, on purpose
 	visitor.wish.assign(Living.JELLIES)
-	keeper.wish.assign(Living.RIBBONS)
+	keeper.wish.assign(Living.JELLIES)
 	visitor.run(9.5 * 3600.0)
 	keeper.run(6.0 * 3600.0)
 	tell("looks in now and then", visitor)
@@ -546,7 +550,7 @@ func buying() -> void:
 	var seeds: Array = Array(asked).filter(func(one: String) -> bool: return one.is_valid_int()).map(func(one: String) -> int: return int(one))
 	if seeds.is_empty():
 		# in the full run two have to do, or kit.py runs out of its ten minutes
-		seeds = [90210, 31337, 271828, 8086] if asked.has("buyers") else [31337, 8086]
+		seeds = BUYERS if asked.has("buyers") else [31337, 8086]
 	var some := Buyers.compare(false, seeds, Player.Hands.NOW_AND_THEN)
 	var lazy := Buyers.compare(false, seeds, Player.Hands.NOW_AND_THEN, Buyers.LAZY)
 	if asked.has("always"):
@@ -564,7 +568,17 @@ func buying() -> void:
 	for name: String in lazy:
 		if name != "reads the tip":
 			expect(lazy[name][2] >= plans.min(), "%s beats every plan: %d min" % [name, roundi(lazy[name][2])])
-	expect(lazy["reads the tip"][2] <= 1.1 * plans.max(), "who does what the tip says is no worse off than with a plan: %d min" % roundi(lazy["reads the tip"][2]))
+	# one tide of a tip reader is 20% off another, so this line takes the four seeds of "-- buyers" in the full run too
+	var tip: float = lazy["reads the tip"][2]
+	var slowest: float = plans.max()
+	if seeds.size() < BUYERS.size():
+		var who := {"reads the tip": Buyers.LAZY["reads the tip"]}
+		for name in Buyers.PLANS:
+			who[name] = Buyers.WHO[name]
+		var four := Buyers.compare(false, BUYERS, Player.Hands.NOW_AND_THEN, who)
+		tip = four["reads the tip"][2]
+		slowest = Buyers.PLANS.map(func(name: String) -> float: return four[name][2]).max()
+	expect(tip <= 1.1 * slowest, "who does what the tip says is no worse off than with a plan: %d min, not %d" % [roundi(tip), roundi(slowest)])
 	for found: Dictionary in [some, lazy]:
 		for name: String in found:
 			expect(found[name][3] <= STUCK, "%s: nothing to buy for %.1f min" % [name, found[name][3]])

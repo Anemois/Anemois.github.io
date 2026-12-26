@@ -34,6 +34,8 @@ var time := 0.0
 var always := false
 var hands := Hands.ALWAYS
 var careful := false
+## buys the whirl and the plankton too, once they cost little, though it only looks in now and then: they make golden catches larger
+var thorough := false
 var buys := Buys.INCOME
 ## who should lead each place, for Buys.PLAN. The other species may have a little less than a third.
 var plan: Array[int] = []
@@ -53,6 +55,10 @@ var busy := 0.0
 var ignores := 0.0
 var whims := RandomNumberGenerator.new()
 var stir_left := 0.0
+## seconds until this hand goes looking for full bells and fat Frills again, or minds a hunt, and what those brought
+var looks_in := 0.0
+var chased := 0.0
+var by_company := 0.0
 var visited: Array[Array] = []
 ## the seconds somebody was there since the Kelp opened
 var present := 0.0
@@ -269,11 +275,12 @@ func play_hand(rate: float) -> void:
 	if hands != Hands.ALWAYS and pool.levels[0] >= 3:
 		each = 0.0
 	waiting += pace * each
+	play_company()
 	if hands != Hands.NEVER:
 		play_gold(chain)
 	while waiting >= chain:
 		waiting -= chain
-		take(chain)
+		take(chain + ring(whims.randi_range(1, 2)))
 	if hands != Hands.ALWAYS:
 		return
 	if pool.buoy >= 24.0:
@@ -297,7 +304,49 @@ func play_gold(chain: int) -> void:
 	gain(pool.end_gold(0.0))
 	# most of what drifts in the place, the more the further the lantern reaches, and what it lures
 	var near := mini(8 + chain - 5, 24 if pool.has("undertow") or pool.wonders[2] else 18)
-	take(near + roundi(Balance.GOLDEN_MOTES * skill), pool.spend_golden())
+	take(near + roundi(Balance.GOLDEN_MOTES * skill) + ring(whims.randi_range(1, 3)), pool.spend_golden())
+
+
+## Bells or Frills that are full and get into this catch: in one place at a time, the ones that hang close together. Returns their motes.
+func ring(most: int) -> float:
+	if hands == Hands.NEVER:
+		return 0.0
+	var found := 0.0
+	var some: Array[int] = []
+	if Bells.wait(pool):
+		some = Bells.full(pool)
+	var fat := Feast.fat(pool)
+	for n in most:
+		if some.size() >= fat.size() and some:
+			found += Bells.ring(pool, some.pop_back())
+		elif fat:
+			found += Feast.give(pool, fat.pop_back())
+	return found
+
+
+## Whoever only looks in goes for them now and then, with a small catch. Of the hunts this hand leads most, and not all the way.
+func play_company() -> void:
+	looks_in -= pace
+	if looks_in <= 0.0 and hands == Hands.NOW_AND_THEN and busy <= 0.0:
+		looks_in = 30.0
+		var sum := by_hand
+		var motes := ring(2)
+		if motes > 0.0:
+			take(6.0 + motes)
+		by_company += by_hand - sum
+	chased -= pace
+	if pool.hunts == 0 or chased > 0.0 or busy > 0.0 or pool.stir >= 0 or pool.visit >= 0:
+		return
+	Hunt.begin(pool)
+	chased = 14.0
+	if hands == Hands.NEVER or whims.randf() > skill + 0.1:
+		alone += Hunt.missed(pool, Hunt.ALONE)
+		return
+	var sum := by_hand
+	waiting -= 8.0 / Balance.MOTE_EVERY
+	# it drives through all of the water, so it gathers plenty on the way as well
+	take(13.0 + whims.randf_range(0.5, 0.95) * Hunt.LED * Hunt.motes(pool))
+	by_company += by_hand - sum
 
 
 ## What stirs in the Pool. Afterwards this one lives further down: see host().
@@ -375,7 +424,7 @@ func gain(worth: float) -> void:
 	hand_at[stage()] += worth
 
 
-func take(chain: int, ripe := 1.0) -> void:
+func take(chain: float, ripe := 1.0) -> void:
 	var got := ripe * pool.mote_worth(chain) * chain * (1.0 + pool.echo_share())
 	pool.earn(got)
 	gain(got)
@@ -417,13 +466,15 @@ func shop() -> void:
 				break
 			continue
 		var best_time := INF
+		var expects := seen() if buys == Buys.SEES else 0.0
+		var steadily := pool.steady()
 		for i in 6:
 			if pool.known(i) and fits_plan(i):
 				var deal := pool.offer(i, 1)
 				var payback: float = deal.price / maxf(deal.gain, 1e-9)
 				if buys == Buys.SEES:
 					# the time until there is light for it counts as well
-					payback = minf(deal.price / maxf(pool.outlook(i, 1).rate, 1e-9) + deal.price / maxf(pool.rate(), 1e-9), seen_payback(i))
+					payback = minf(deal.price / maxf(pool.with(i, 1, seen) - expects, 1e-9) + deal.price / maxf(steadily, 1e-9), seen_payback(i, expects))
 				if far:
 					payback = minf(payback, molt_payback(i))
 				# the first of its kind is always worth having, and so are those who shall move
@@ -456,16 +507,29 @@ func molt_payback(kind: int) -> float:
 	return price / (pool.each(kind) * water * ((pool.count(kind) + room) * pool.molt_gain(kind) - pool.count(kind)))
 
 
+## The light a second that this one expects of the pool: what comes in by itself, and what the hand gets out of who lives with whom.
+func seen() -> float:
+	var sum := pool.steady()
+	if hands == Hands.NEVER:
+		return sum
+	var often := 1.0 if always or hands == Hands.ALWAYS else 0.35
+	if Bells.wait(pool):
+		sum += often * Bells.many(pool) * Bells.worth(pool) / Bells.LONG
+	sum += often * Feast.many(pool) * Feast.worth(pool) / Feast.LONG
+	if Hunt.on(pool):
+		sum += often * 0.6 * Hunt.worth(pool) / Hunt.EVERY
+	return sum
+
+
 ## The same by the whole income, whatever it does to the others.
-func seen_payback(kind: int) -> float:
+func seen_payback(kind: int, before: float) -> float:
 	if pool.molt_due(kind):
 		return INF
 	var n := Balance.molt_level(pool.molts[kind]) - pool.grown(kind)
 	var price := pool.price(kind, n) + pool.price(kind) * pow(Balance.SPECIES[kind].growth, n) * Balance.molt_cost(kind, pool.molts[kind])
-	var before := pool.rate()
 	pool.levels[kind] += n
 	pool.molts[kind] += 1
-	var more := pool.rate() - before
+	var more := seen() - before
 	pool.levels[kind] -= n
 	pool.molts[kind] -= 1
 	return price / maxf(more, 1e-9) + price / maxf(before, 1e-9)
@@ -485,15 +549,23 @@ func take_one(kind: int) -> bool:
 	return true
 
 
-## What the tip of a molt that is due says: something else first when that pays itself back before there is light for the molt.
+## What the tip of a molt that is due says: something else first when that pays itself back before there is light for the molt, or,
+## once there is, sooner than the molt does.
 func advised() -> int:
+	var best := -1
+	var soonest := INF
+	var found := {}
 	for kind in 6:
 		if pool.known(kind) and pool.molt_due(kind):
+			# with several of them due, the one whose tip promises the quickest return
 			var seen := pool.weigh_molt(kind)
-			if seen.other_back < seen.wait and not pool.molt_due(seen.other):
-				return seen.other
-			return kind
-	return -1
+			if seen.back < soonest:
+				soonest = seen.back
+				best = kind
+				found = seen
+	if best >= 0 and found.other_back < (found.wait if found.wait > 0.0 else found.back) and not pool.molt_due(found.other):
+		return found.other
+	return best
 
 
 ## Would this buy leave the planned species of its place in the lead?
@@ -552,11 +624,13 @@ func treat() -> bool:
 	var cheapest := INF
 	var which := -1
 	for i in 6:
-		# nobody pays for what they don't use: whirl and plankton are for those who catch all the time
-		if i != 4 and (hands == Hands.NEVER or hands == Hands.NOW_AND_THEN and i > 2):
+		# nobody pays for what they don't use
+		if i != 4 and hands == Hands.NEVER:
 			continue
 		var known := pool.hand_known(i) if i < 3 else pool.wonder_known(i - 3)
 		var price := pool.hand_price(i) if i < 3 else pool.wonder_price(i - 3)
+		if hands == Hands.NOW_AND_THEN and i in [3, 5] and not (thorough and price <= pool.income() * LESS_PATIENCE):
+			continue
 		if known and price < cheapest:
 			cheapest = price
 			which = i

@@ -32,14 +32,16 @@ class Creature:
 	var plump := 0.0
 	## it sits under a bell, which carries it along (scene/company/roof.gd)
 	var housed := false
+	## a hunt moves it (scene/company/chase.gd)
+	var driven := false
+	## so full that nothing startles it
+	var calm := false
 	## on its way out for good, or still coming in for so many seconds; and how far below it is, 0 here to 1 out of sight
 	var out := false
 	var arrive := 0.0
 	var gate := Vector2.INF
 	var sinks := false
 	var deep := 0.0
-	## what a habit counts on it
-	var odd := 0.0
 
 
 ## a creature reached its mote: where, and which kind
@@ -119,7 +121,7 @@ func number(kind: int) -> int:
 func show_season(kind: int) -> void:
 	season = kind
 	for one in all:
-		one.leaving = one.guest and one.kind != kind
+		one.leaving = one.guest and not one.driven and one.kind != kind
 	if kind >= 0 and kinds.has(kind):
 		for i in [7, 5, 4, 3, 3, 2][kind]:
 			hatch(kind).guest = true
@@ -154,6 +156,13 @@ func move_to(place: int, pool: Pool, coming: Array[int]) -> void:
 		one.flash = 0.0
 	for layer in layers:
 		layer.queue_redraw()
+
+
+## A guest of a species that lives elsewhere looks as it does at home.
+func dress(pool: Pool, kind: int) -> void:
+	if not kinds.has(kind):
+		molts[kind] = pool.worn(kind)
+		scales[kind] = Looks.scale(kind, pool.count(kind), molts[kind])
 
 
 ## Makes the place show what the rules say. at: where a new one hatches (a random place without it).
@@ -335,7 +344,7 @@ func startle(at: Vector2, strength: float) -> void:
 	for one in all:
 		var away := one.at - at
 		var far := away.length()
-		if far < 150.0 and one.kind != 3:
+		if far < 150.0 and one.kind != 3 and not one.calm and not one.driven:
 			one.speed += away / maxf(far, 1.0) * (150.0 - far) * strength * 0.9
 
 
@@ -377,8 +386,10 @@ func advance(delta: float, motes: Motes) -> void:
 			if one.turn < 0.0:
 				slip_out(one)
 		one.beat = fposmod(one.beat + delta * TEMPO[kind] * one.tempo, 1.0)
-		if one.housed:
+		if one.housed or one.driven:
 			one.target = -1
+			if one.kind == 4:
+				Eel.follow(one.chain, one.at, Eel.GAP * scales[4])
 			continue
 		if one.born < 0.0:
 			continue
@@ -408,7 +419,7 @@ func keep_apart(delta: float) -> void:
 		var room := room_of(one)
 		for n in range(i + 1, all.size()):
 			var other := all[n]
-			if one.housed or other.housed or one.deep > 0.0 or other.deep > 0.0:
+			if one.housed or other.housed or one.driven or other.driven or one.deep > 0.0 or other.deep > 0.0:
 				continue
 			var near := room + room_of(other)
 			var away := one.at - other.at
@@ -475,7 +486,7 @@ func growth(one: Creature) -> float:
 
 ## Larger when it is well off, small when it hides, is ill at ease or far below.
 func body(one: Creature) -> float:
-	return (1.0 + 0.30 * one.plump) * (1.0 - 0.20 * one.dim) * (1.0 - 0.6 * one.deep) * (0.62 if one.housed else 1.0)
+	return (1.0 + (0.48 if one.kind == 1 else 0.30) * one.plump) * (1.0 - 0.20 * one.dim) * (1.0 - 0.6 * one.deep) * (0.62 if one.housed else 1.0)
 
 
 func paint_glow() -> void:

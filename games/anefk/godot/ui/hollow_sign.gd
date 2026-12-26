@@ -1,19 +1,24 @@
 class_name HollowSign
 extends Control
 ## The hollow of the place in view, to be touched: who could live there, each with what would come of it, or who lives there and what holds
-## right now. Everywhere else the water gets the click.
+## right now. Those words step back once they have been read, and come again under the pointer. Everywhere else the water gets the click.
 
 ## the species that shall move in, or -1 to send home whoever is there
 signal chosen(kind: int)
 
-const CARD := Vector2(520, 82)
-## how tall they are when one of them has three lines to say
-const TALL := 90.0
+const WIDE := 540.0
 const GAP := 8.0
+## how tall a line is, what one brings is told below it, and the title with the rims
+const LINE := 21.0
+const SMALL := 19.0
+const FRAME := 44.0
+## the seconds one has to read
+const READ := 9.0
 const BAD := Color("ff9a80")
 
 var pool: Pool
 var world: World
+var tip: Tip
 var portraits: Array[Portrait] = []
 ## the cards around it: 0 folded, 1 open
 var unfolded := false
@@ -28,12 +33,14 @@ const HOLLOW := 99
 ## who could live here now, and what would come of each
 var kinds: Array[int] = []
 var lines: Array[Array] = []
-## and what it would do to all light together
-var nets: Array[float] = []
-var high := CARD.y
+var highs: Array[float] = []
 ## what holds here, looked up a few times a second
 var told: Array[Array] = []
 var look := 0.0
+## what the words were about when they were last new, the seconds left to read them, and how much of them is there
+var about := ""
+var fresh := READ
+var words := 0.0
 
 
 func _init(with: Pool, pond: World) -> void:
@@ -52,10 +59,16 @@ func open() -> bool:
 
 
 func card(n: int) -> Rect2:
-	var tall := kinds.size() * (high + GAP) - GAP
+	var tall := highs.reduce(func(sum: float, one: float) -> float: return sum + one + GAP, -GAP) as float
 	var at := Hollow.spot(size) + Vector2(76.0, -tall * 0.5)
-	at.y = clampf(at.y, 208.0, size.y - (190.0 if world.where == 0 else 238.0) - tall)
-	return Rect2(at + Vector2(0.0, n * (high + GAP)), Vector2(CARD.x, high))
+	at.y = clampf(at.y, 208.0, maxf(208.0, size.y - (190.0 if world.where == 0 else 238.0) - tall))
+	for i in n:
+		at.y += highs[i] + GAP
+	return Rect2(at, Vector2(WIDE, highs[n]))
+
+
+static func tall(some: Array) -> float:
+	return some.reduce(func(sum: float, line: Array) -> float: return sum + LINE + (SMALL if line[2] else 0.0), 0.0)
 
 
 func what_at(at: Vector2) -> int:
@@ -114,13 +127,13 @@ func look_up() -> void:
 	if here >= 0 and not kinds.has(here):
 		kinds.append(here)
 	lines.clear()
-	nets.clear()
-	high = CARD.y
+	highs.clear()
 	for kind in kinds:
-		lines.append(CompanyWords.would(pool, world.where, -1 if kind == here else kind))
-		nets.append(CompanyWords.net(pool, world.where, -1 if kind == here else kind))
-		if lines[-1].size() > 2:
-			high = TALL
+		var some := CompanyWords.would(pool, world.where, -1 if kind == here else kind)
+		if some.is_empty():
+			some.append(["Nothing changes for the others" if kind == here else "Nobody here they care for", true, "", -1])
+		lines.append(some)
+		highs.append(maxf(76.0, FRAME + tall(some)))
 
 
 func _process(delta: float) -> void:
@@ -138,6 +151,15 @@ func _process(delta: float) -> void:
 		look = 0.25
 		told = CompanyWords.here(pool, world.where)
 	var here := pool.lodgers[world.where]
+	var now := "%d %d %s %s" % [world.where, here, pool.settling[world.where] > 0.0, told.map(func(line: Array) -> String: return line[0])]
+	if now != about:
+		about = now
+		fresh = READ
+	# the tip of a tile lies over the same corner, and goes first
+	var covered := tip.shown > 0.0
+	if shown >= 1.0 and quiet == 0.0 and not covered:
+		fresh -= delta
+	words = move_toward(words, 1.0 if fresh > 0.0 and not covered or over == HOLLOW else 0.0, delta * 4.0)
 	for kind in portraits.size():
 		var one := portraits[kind]
 		var n := kinds.find(kind) if fold > 0.0 else -1
@@ -149,7 +171,7 @@ func _process(delta: float) -> void:
 		var middle := Hollow.spot(size)
 		var wide := 84.0
 		if kind != here:
-			middle = card(n).position + Vector2(43.0, high * 0.5) + Vector2(-30.0 * (1.0 - fold), 0.0)
+			middle = card(n).position + Vector2(43.0, highs[n] * 0.5) + Vector2(-30.0 * (1.0 - fold), 0.0)
 			wide = 66.0
 		one.size = Vector2(wide, wide)
 		one.position = middle - one.size * 0.5
@@ -166,8 +188,8 @@ func _draw() -> void:
 	draw_arc(at, 50.0, 0.0, TAU, 64, Color(hue, (0.25 + 0.4 * float(over == HOLLOW)) * shown), 3.0, true)
 	if here >= 0:
 		draw_arc(at, 50.0, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - settles / Company.SETTLE), 64, Color(hue.lerp(Color.WHITE, 0.25), shown), 4.0, true)
-	if fold < 1.0 and quiet < 1.0:
-		tell(at, here, settles, shown * (1.0 - fold) * (1.0 - quiet))
+	if fold < 1.0 and quiet < 1.0 and words > 0.0:
+		tell(at, here, settles, words * shown * (1.0 - fold) * (1.0 - quiet))
 	if fold > 0.0:
 		for n in mini(kinds.size(), lines.size()):
 			paint(n, fold * shown)
@@ -176,11 +198,12 @@ func _draw() -> void:
 ## Next to the hollow: who lives here, and what holds.
 func tell(at: Vector2, here: int, settles: float, strength: float) -> void:
 	var left := at.x + 66.0
-	var y := at.y + 6.0 - 11.0 * told.size()
+	var high := tall(told)
+	var y := at.y + 6.0 - high * 0.5
 	var reach := 200.0
 	for line: Array in told:
-		reach = maxf(reach, 40.0 + Style.plain().get_string_size(line[0] + line[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x)
-	draw_style_box(Style.box(Color(0.010, 0.040, 0.055, 0.55 * strength), Color.TRANSPARENT, 16), Rect2(left - 12.0, y - 21.0, reach + 14.0, (34.0 if here >= 0 else 66.0) + 21.0 * told.size()))
+		reach = maxf(reach, 34.0 + maxf(Style.plain().get_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x, Style.plain().get_string_size(line[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x))
+	draw_style_box(Style.box(Color(0.010, 0.040, 0.055, 0.62 * strength), Color.TRANSPARENT, 16), Rect2(left - 12.0, y - 21.0, reach + 14.0, (34.0 if here >= 0 else 66.0) + high))
 	if here < 0:
 		Style.text(self, Style.bold(), Vector2(left, y + 10.0), "The Jellies hide here" if world.company.hollow.taken() else "An empty hollow", 17, Color(Style.IVORY, strength))
 		Style.text(self, Style.plain(), Vector2(left, y + 30.0), "They fled from the Ribbons" if world.company.hollow.taken() else "Who shall live here?", 15, Color(Style.IVORY, 0.8 * strength))
@@ -191,12 +214,18 @@ func tell(at: Vector2, here: int, settles: float, strength: float) -> void:
 			title = "%s settle in: %d s" % [Beam.names(here), ceili(settles)]
 		Style.text(self, Style.bold(), Vector2(left, y), title, 17, Color(Looks.HUES[here].lerp(Color.WHITE, 0.45), strength))
 		y += 22.0
-	for line: Array in told:
-		mark(Vector2(left + 5.0, y - 5.0), line[1], strength)
-		var wide := Style.text(self, Style.plain(), Vector2(left + 17.0, y), line[0], 16, Color(Style.IVORY if line[1] else BAD, strength))
+	paint_lines(told, Vector2(left, y), strength, true)
+
+
+## What holds, or would: a line for each, and below it what that brings.
+func paint_lines(some: Array, at: Vector2, strength: float, edge: bool) -> void:
+	for line: Array in some:
+		mark(at + Vector2(5.0, -5.0), line[1], strength)
+		Style.text(self, Style.plain(), at + Vector2(17.0, 0.0), line[0], 16, Color(Style.IVORY if line[1] else BAD, strength), HORIZONTAL_ALIGNMENT_LEFT, edge)
+		at.y += LINE
 		if line[2]:
-			Style.text(self, Style.plain(), Vector2(left + 25.0 + wide, y), line[2], 15, Color(Style.GOLD, 0.95 * strength))
-		y += 21.0
+			Style.text(self, Style.plain(), at + Vector2(17.0, -2.0), line[2], 15, Color(Style.GOLD, 0.95 * strength), HORIZONTAL_ALIGNMENT_LEFT, edge)
+			at.y += SMALL
 
 
 ## Gold for what is good, a red cross for what goes wrong. The words say it as well.
@@ -225,21 +254,12 @@ func paint(n: int, strength: float) -> void:
 		draw_line(middle - Vector2(0.0, 13.0 * way), middle + Vector2(0.0, 11.0 * way), Color(Style.IVORY, strength), 4.0, true)
 		draw_polyline(PackedVector2Array([middle + Vector2(-9.0, 3.0 * way), middle + Vector2(0.0, 13.0 * way), middle + Vector2(9.0, 3.0 * way)]), Color(Style.IVORY, strength), 4.0, true)
 	var left := box.position.x + 86.0
-	var some: Array = lines[n]
-	var step := 19.0 if some.size() > 2 else 21.0
-	var y := box.position.y + (21.0 if some.size() > 2 else (24.0 if some.size() > 1 else 33.0))
+	var y := box.position.y + 26.0
 	Style.text(self, Style.bold(), Vector2(left, y), ("Send the %s home" if home else "Invite the %s") % Beam.names(kind), 18, Color(tone.lerp(Color.WHITE, 0.45), strength), HORIZONTAL_ALIGNMENT_LEFT, false)
-	var sum := roundi(100.0 * nets[n])
-	Style.text(self, Style.bold(), Vector2(box.end.x - 20.0, y), "all light %s%d%%" % ["+" if sum > 0 else "-", absi(sum)] if sum else "no more light yet", 16,
-		Color(Style.GOLD if sum > 0 else (BAD if sum < 0 else Style.DIM), strength), HORIZONTAL_ALIGNMENT_RIGHT, false)
-	y += step + 1.0
-	if some.is_empty():
-		Style.text(self, Style.plain(), Vector2(left, y), "Nothing changes for the others" if home else "Nobody here they care for", 15, Color(Style.IVORY, 0.7 * strength), HORIZONTAL_ALIGNMENT_LEFT, false)
-	for i in mini(some.size(), 3):
-		var line: Array = some[i]
-		mark(Vector2(left + 5.0, y - 5.0), line[1], strength)
-		var wide := Style.text(self, Style.plain(), Vector2(left + 16.0, y), line[0], 16, Color(Style.IVORY if line[1] else BAD, strength), HORIZONTAL_ALIGNMENT_LEFT, false)
-		if line[2]:
-			var small := 15 if left + 26.0 + wide + Style.plain().get_string_size(line[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x < box.end.x - 10.0 else 13
-			Style.text(self, Style.plain(), Vector2(left + 25.0 + wide, y), line[2], small, Color(Style.GOLD, strength), HORIZONTAL_ALIGNMENT_LEFT, false)
-		y += step
+	var mood: int = lines[n].map(func(line: Array) -> int: return line[3]).max()
+	if mood >= 0:
+		# whom this is for, in three words
+		var hue := Color(CompanyWords.HUES[mood], strength)
+		var wide := Style.text(self, Style.bold(), Vector2(box.end.x - 20.0, y), CompanyWords.PROMISES[mood], 15, hue, HORIZONTAL_ALIGNMENT_RIGHT, false)
+		draw_circle(Vector2(box.end.x - 32.0 - wide, y - 5.0), 4.0, hue, true, -1.0, true)
+	paint_lines(lines[n], Vector2(left, y + 24.0), strength, false)

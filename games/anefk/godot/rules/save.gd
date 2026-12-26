@@ -5,12 +5,14 @@ class_name Save
 ## creatures decide what is open and how full the moon is. 4: golden light in parts, and the golden catch.
 ## 5: what was laid while nobody was there, and its young. 6: the Pool wakes. 7: the first bud of each arm changes what one
 ## buys. A tide that began before that goes on without a current: only "rising" says that there is one. 8: visitors, and what they leave.
-## 9: who has moved in with whom.
-const VERSION := 9
+## 9: who has moved in with whom. 10: what is in the bells and the Frills, the eggs, and the hunts that wait.
+const VERSION := 10
 const FILE := "user://anefk.json"
-const NUMBERS: Array[String] = ["light", "tide", "ever", "drop_in", "played", "tide_time", "shine", "buoy", "bud_in", "season_in", "guest_in", "gold", "gold_rest", "stir_in", "quiet", "reeled"]
-const COUNTS: Array[String] = ["drops", "catches", "best_chain", "moondrops", "place", "tides", "pearls", "splits", "seasons", "charges", "goldens", "nudged", "rising"]
+const NUMBERS: Array[String] = ["light", "tide", "ever", "drop_in", "played", "tide_time", "shine", "buoy", "bud_in", "season_in", "guest_in", "gold", "gold_rest", "stir_in", "quiet", "reeled", "hunt_in", "egg", "bell_rest"]
+const COUNTS: Array[String] = ["drops", "catches", "best_chain", "moondrops", "place", "tides", "pearls", "splits", "seasons", "charges", "goldens", "nudged", "rising", "eggs", "hunts", "rung", "hunted"]
 const LISTS: Array[String] = ["levels", "free", "molts", "hand", "wonders", "visited", "shells", "golds", "broods", "woke", "tended", "led", "visits", "greets", "traces", "bounty"]
+## lists of parts, each with the most that one of them can be
+const PARTS := {"nears": 1.0, "bells": Company.HEAVY, "bellies": Company.HEAVY, "nectar": 1e300}
 
 
 static func encode(pool: Pool, now: float, volume: float, before := Sounds.START) -> String:
@@ -20,7 +22,8 @@ static func encode(pool: Pool, now: float, volume: float, before := Sounds.START
 		data[key] = pool.get(key)
 	data.clutches = pool.clutches.map(func(one: Clutch) -> Array: return [one.kind, one.seconds, one.light])
 	data.fed = pool.fed
-	data.nears = pool.nears
+	for key: String in PARTS:
+		data[key] = pool.get(key)
 	data.lodgers = pool.lodgers
 	data.settling = pool.settling
 	return JSON.stringify(data, "", true, true)
@@ -63,10 +66,13 @@ static func decode(text: String) -> Dictionary:
 		for n in mini(pool.fed.size(), data.fed.size()):
 			if is_number(data.fed[n]):
 				pool.fed[n] = clampf(data.fed[n], 0.0, 1.0)
-	if data.get("nears") is Array:
-		for n in mini(pool.nears.size(), data.nears.size()):
-			if is_number(data.nears[n]):
-				pool.nears[n] = clampf(data.nears[n], 0.0, 1.0)
+	for key: String in PARTS:
+		var list: Array = pool.get(key)
+		var from: Variant = data.get(key)
+		if from is Array:
+			for n in mini(list.size(), from.size()):
+				if is_number(from[n]):
+					list[n] = clampf(from[n], 0.0, PARTS[key])
 	company(pool, data.get("lodgers"), data.get("settling"))
 	for n in pool.traces.size():
 		pool.traces[n] = mini(pool.traces[n], 3)
@@ -86,6 +92,11 @@ static func decode(text: String) -> Dictionary:
 
 ## Only those who could move in at all are there.
 static func company(pool: Pool, who: Variant, times: Variant) -> void:
+	pool.egg = minf(pool.egg, 1.0)
+	pool.eggs = mini(pool.eggs, 5000)
+	pool.hunts = mini(pool.hunts, Hunt.WAITING)
+	pool.hunt_in = minf(pool.hunt_in, Hunt.EVERY)
+	pool.bell_rest = minf(pool.bell_rest, Bells.ELSEWHERE)
 	if not who is Array or pool.low:
 		return
 	for where in mini(pool.lodgers.size(), who.size()):

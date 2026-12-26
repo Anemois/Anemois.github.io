@@ -54,10 +54,10 @@ func words() -> Dictionary:
 	var now := pool.leader(where)
 	if ahead and ahead.leader != now:
 		if now >= 0 and ahead.leader < 0:
-			return {"text": "Ends the %s' lead: %s%s a second" % [names(now), "" if ahead.rate < 0.0 else "+", signed(ahead.rate)], "color": WARN}
+			return {"text": "Ends the %s' lead: %s%s a second" % [names(now), "" if ahead.steady < 0.0 else "+", signed(ahead.steady)], "color": WARN}
 		return {"text": "%s would lead%s" % [names(ahead.leader), ": " + Lead.SAYS[ahead.leader] if where == 0 else " and call " + called(ahead.leader)], "color": Looks.HUES[ahead.leader].lerp(Color.WHITE, 0.3)}
-	if ahead and ahead.rate < 0.0:
-		return {"text": ("Weakens the %s' lead: %%s a second" % names(now) if now >= 0 else "Nearer to half and half: %s a second") % signed(ahead.rate), "color": WARN}
+	if ahead and ahead.steady < 0.0:
+		return {"text": ("Weakens the %s' lead: %%s a second" % names(now) if now >= 0 else "Nearer to half and half: %s a second") % signed(ahead.steady), "color": WARN}
 	if now >= 0:
 		return {"text": "%s lead: %s" % [names(now), Lead.SAYS[now]], "color": Looks.HUES[now].lerp(Color.WHITE, 0.35)}
 	if where > 0 and not ahead:

@@ -4,12 +4,17 @@ extends Habit
 
 const RED := Color("ff6a55")
 
+## after so many seconds it has been understood, and only a little of it stays
+const LONG := 16.0
+
 var lit := 0.0
+var told := 0.0
 var scarers: Array[Creatures.Creature] = []
 
 
 func clear() -> void:
 	lit = 0.0
+	told = 0.0
 
 
 func advance(delta: float, _holds: bool, _share: float) -> void:
@@ -18,7 +23,8 @@ func advance(delta: float, _holds: bool, _share: float) -> void:
 		var who := Company.afraid(pool, bond)
 		if who >= 0 and Company.at(pool, who) == creatures.where:
 			scare(Company.PAIRS[bond][0], who)
-	lit = move_toward(lit, 0.0 if scarers.is_empty() else 1.0, delta * 0.7)
+	told = 0.0 if scarers.is_empty() else told + delta
+	lit = move_toward(lit, 0.0 if scarers.is_empty() else (1.0 if told < LONG else 0.22), delta * 0.7)
 	visible = lit > 0.0
 	if visible:
 		queue_redraw()

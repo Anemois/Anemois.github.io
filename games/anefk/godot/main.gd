@@ -45,7 +45,7 @@ func _ready() -> void:
 	last = now()
 	if demo:
 		pool = Demo.pool(demo)
-		if demo == "away":
+		if demo.ends_with("away"):
 			report = pool.pass_time(Demo.gone(), rng)
 	else:
 		var saved := Save.read()
@@ -65,7 +65,7 @@ func _ready() -> void:
 		reef.show_up()
 	if report.has("seconds"):
 		returned(report)
-	if demo == "away":
+	if demo.ends_with("away"):
 		hint.moon_seen = true
 	watch_page()
 
@@ -80,6 +80,7 @@ func build_front() -> void:
 	hint.status = status
 	clutch = ClutchSign.new(pool, world)
 	hollow = HollowSign.new(pool, world)
+	hollow.tip = shelf.tip
 	moon = Moon.new(pool)
 	reef = ReefView.new(pool, world.shore)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -127,7 +128,7 @@ func returned(report: Dictionary) -> void:
 	world.gold.stop()
 	world.returned(report)
 	var ready := Pool.kinds_in(pool.place).filter(func(kind: int) -> bool: return pool.ripe(kind) >= 1.0)
-	away.tell(report.seconds, report.light, ready[0] if ready else -1)
+	away.tell(report.seconds, report.light, ready[0] if ready else -1, CompanyWords.waiting(pool))
 	save_soon()
 
 

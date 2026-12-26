@@ -38,8 +38,8 @@ var threads := PackedInt32Array()
 var ranks := PackedInt32Array()
 var held: Array[bool] = []
 ## what a woken mote is tied to, and where that wants it: free, a line that lies in the water, whoever tows it, the
-## lantern. stays: the seconds until it sinks
-enum {FREE, LINE, TOWED, TAIL}
+## lantern, or the trail of a hunt, which one catch takes whole. stays: the seconds until it sinks
+enum {FREE, LINE, TOWED, TAIL, CHARGED}
 var ties := PackedInt32Array()
 var homes := PackedVector2Array()
 var stays := PackedFloat32Array()
@@ -47,6 +47,8 @@ var stays := PackedFloat32Array()
 var woken := 0
 var plain := 1.0
 var beside := false
+## how many plain ones a charged one counts for
+var charge := 1.0
 ## the nearest motes glint after an empty catch: where that was, and what is left of it, 1 to 0
 var missed := Vector2.ZERO
 var glint := 0.0
@@ -136,7 +138,7 @@ func number(kind: int) -> int:
 ## How many plain motes this one counts for. again: with what a star pays the second time.
 func weight(i: int, again := true) -> float:
 	if kinds[i] & WOKEN:
-		return plain
+		return plain * charge if ties[i] == CHARGED else plain
 	return (Balance.AMBER if kinds[i] & AMBER else 1.0) * (Balance.GIANT if kinds[i] & GIANT else 1.0) * (1.0 + Balance.STAR_AGAIN if again and kinds[i] & STAR else 1.0)
 
 
@@ -232,12 +234,21 @@ func with_strings(some: Array[int]) -> Array[int]:
 	return all
 
 
+## Does a ring around this point touch the trail of a hunt?
+func on_trail(at: Vector2, ring: float) -> bool:
+	return range(places.size()).any(func(i: int) -> bool: return ties[i] == CHARGED and places[i].distance_to(at) < ring)
+
+
 ## What letting go here catches, the nearest first: what is within reach, the strings those hang on, and where
-## light leaps from them. Returns {found: [index, ...], leaps: [[from, to], ...]}.
-func catch_at(at: Vector2, far: float) -> Dictionary:
+## light leaps from them. A trail comes along whole once the ring touches it. Returns {found: [index, ...], leaps: [[from, to], ...]}.
+func catch_at(at: Vector2, far: float, ring := 0.0) -> Dictionary:
 	var found: Array[int] = []
+	var trail := on_trail(at, ring)
 	for i in places.size():
-		if ages[i] > 0.0 and (places[i].distance_to(at) < far and ties[i] != LINE or ties[i] == TAIL or ties[i] == TOWED and beside):
+		if ties[i] == CHARGED:
+			if trail:
+				found.append(i)
+		elif ages[i] > 0.0 and (places[i].distance_to(at) < far and ties[i] != LINE or ties[i] == TAIL or ties[i] == TOWED and beside):
 			found.append(i)
 	found.sort_custom(func(a: int, b: int) -> bool: return places[a].distance_squared_to(at) < places[b].distance_squared_to(at))
 	found = with_strings(found)
@@ -250,7 +261,7 @@ func catch_at(at: Vector2, far: float) -> Dictionary:
 		var free := PackedVector2Array()
 		var which: Array[int] = []
 		for i in places.size():
-			if not found.has(i) and ages[i] > 0.0:
+			if not found.has(i) and ages[i] > 0.0 and ties[i] != CHARGED:
 				free.append(places[i])
 				which.append(i)
 		for pair in Lead.leaps(caught, free, most_leaps):
@@ -351,7 +362,7 @@ func sink(delta: float) -> void:
 	for i in range(places.size() - 1, -1, -1):
 		if kinds[i] & WOKEN == 0:
 			continue
-		if not held[i] and ties[i] == FREE:
+		if not held[i] and ties[i] in [FREE, CHARGED]:
 			stays[i] -= delta
 		if stays[i] <= 0.0:
 			remove(i)
@@ -417,7 +428,7 @@ func advance(delta: float, lantern: Vector2, pull: float, haste := 1.0) -> void:
 		var to := lantern - at
 		var far := to.length()
 		var giant := kinds[i] & GIANT != 0
-		held[i] = pull > 0.0 and far < CATCH
+		held[i] = pull > 0.0 and far < CATCH and ties[i] != CHARGED
 		if ties[i] == TAIL:
 			if pull > 0.0:
 				# a tail that follows wherever the lantern goes, and winds around it when it rests
@@ -476,7 +487,7 @@ func turn_with(at: Vector2, wish: Vector2) -> Vector2:
 
 func hue_of(i: int) -> Color:
 	if kinds[i] & WOKEN:
-		return WOKEN_HUE
+		return WOKEN_HUE if ties[i] != CHARGED else Looks.HUES[Lead.ARC]
 	if kinds[i] & AMBER:
 		return Color(1.0, 0.56, 0.14)
 	if kinds[i] & GIANT:

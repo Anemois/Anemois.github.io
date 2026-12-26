@@ -369,3 +369,55 @@ func bond(which: int) -> void:
 	start(swell_sound, [0.0, 4.0, -5.0][which], -12.0)
 	for i in 4:
 		echoes.append([0.16 * i, bell_sound, [[0.0, 7.0, 12.0, 16.0], [4.0, 7.0, 9.0, 14.0], [-5.0, 2.0, -1.0, 7.0]][which][i], -15.0 - i])
+
+
+## A bell is full: two soft notes from inside it.
+func brim(n: int) -> void:
+	start(bell_sound, Hand.PENTATONIC[n % 5] - 5.0, -24.0)
+	echoes.append([0.16, bell_sound, Hand.PENTATONIC[n % 5] + 2.0, -25.0])
+
+
+## It opens by itself, and rains.
+func pour(n: int) -> void:
+	start(bell_sound, Hand.PENTATONIC[n] - 7.0, -12.0)
+	for i in 6:
+		echoes.append([0.18 + 0.09 * i, plip_sound, 12.0 - 2.0 * i + 3.0 * float(i % 2), -25.0])
+
+
+## The nth bell of one catch, each higher than the one before.
+func chime(n: int) -> void:
+	var steps: Array[float] = [-5.0, 0.0, 4.0, 7.0, 12.0, 16.0, 19.0]
+	start(bell_sound, steps[mini(n, 6)], -4.0)
+	start(pop_sound, steps[mini(n, 6)] + 12.0, -15.0)
+
+
+## A Frill bites into a crumb; and one gives back all it ate, the nth of a catch.
+func bite() -> void:
+	start(plip_sound, randf_range(-9.0, -5.0), -27.0)
+
+
+func gulp(n: int) -> void:
+	start(puff_sound, 3.0 + 2.0 * n, -12.0)
+	start(bell_sound, Hand.PENTATONIC[n % 5] - 5.0, -12.0)
+
+
+## An egg is laid, and later something comes out of it.
+func egg() -> void:
+	start(puff_sound, 9.0, -20.0)
+
+
+func crack(kind: int) -> void:
+	start(plip_sound, 14.0 - 2.0 * kind, -14.0)
+	echoes.append([0.10, bell_sound, 9.0 - 3.0 * kind, -16.0])
+
+
+## A hunt is near: something large turns far below, and small knocks come closer.
+func hunt() -> void:
+	start(sink_sound, -8.0, -9.0)
+	start(swell_sound, -7.0, -10.0)
+	for i in 12:
+		echoes.append([3.6 * (1.0 - pow(1.0 - i / 12.0, 1.6)), pop_sound, [-12.0, -5.0][i % 2] + i * 0.5, -22.0 + 0.7 * i])
+
+
+func crackle(n: int) -> void:
+	start(pop_sound, 14.0 + Hand.PENTATONIC[n % 5], -24.0)

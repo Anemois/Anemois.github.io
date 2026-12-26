@@ -11,8 +11,10 @@ class_name Demo
 ## golden: the lantern is golden already, three times over. visit: somebody comes by in the Kelp within ten seconds, demo=visit&lead=2&which=0 to 4 (as in
 ## Visits.Call; lead: 2 or 3, -1 nobody, 4 or 5 in the Dark; &place=2 with nobody). visited: the same place after half an hour of them, all
 ## answered, &hatch=1 by somebody who lets the clutches hatch. Who lives with whom (rules/company.gd): hollow (the Pool's has just opened),
-## roof (Jellies up in the Pool, Glims under their bells), feast (Stars up, Frills behind them), hunt (Ribbons in the Kelp), afraid (Stars up,
-## and the Glims still there). &settle=25 lets those who moved arrive before your eyes, &down=0, 1 or 4 puts somebody into the Kelp's hollow.
+## still (the bells in the Pool, the next opens at once; &place=1: Frills that lay eggs), stillaway (the same after &gone=480 minutes),
+## hands (the bells in the Kelp, some full; &place=0: fat Frills), wild (a hunt every 80 s), hunt (one begins at once; &place=0 to 2),
+## afraid (Stars up, and the Glims still there). &settle=25 lets those who moved arrive before your eyes, &down=0, 1 or 4 puts somebody into
+## the Kelp's hollow.
 
 
 ## The number after a name in the address, or what it is without one.
@@ -139,7 +141,7 @@ static func pool(which: String) -> Pool:
 			made.visited = [1, 1, 1]
 			made.place = 2
 			made.drops = 1
-		"roof", "feast", "hunt", "hollow", "afraid":
+		"still", "stillaway", "hands", "wild", "hunt", "hollow", "afraid":
 			company(made, which)
 		"visit", "visited":
 			var lead := clampi(int(number("lead", 2.0)), -1, 5)
@@ -179,17 +181,27 @@ static func company(made: Pool, which: String) -> void:
 	match which:
 		"hollow":
 			fill(made, 2.4e7, 9.0e5, [96, 40, 6, 1, 0, 0], [4, 3, 0, 0, 0, 0], [1, 1, 2], [2, 0, 0])
-		"roof":
+		"still", "stillaway":
 			made.lodgers = [Company.JELLY, Company.FRILL, -1]
-		"feast":
+			made.bells = [0.96, 0.75, 0.55, 0.88, 0.30, 0.12]
+			for i in 6:
+				made.nectar[i] = made.rate() * 9.0 * made.bells[i]
+			made.egg = 0.9
+			made.eggs = 5
+		"hands":
 			made.lodgers = [Company.STAR, Company.GLIM, -1]
+			made.bells = [1.0, 0.9, 1.3, 1.0, 0.5, 0.97]
+			made.bellies = [1.0, 0.95, 0.6, 1.2, 0.3]
+			made.place = 1
 		"afraid":
 			made.lodgers = [Company.STAR, -1, -1]
-		"hunt":
+		"wild", "hunt":
 			fill(made, 3.0e10, 9.0e8, [165, 91, 66, 40, 16, 1], [6, 4, 3, 2, 1, 0], [3, 3, 3], [2, 2, 1])
 			made.visited = [1, 1, 1]
 			made.lodgers = [-1, Company.RIBBON, -1]
 			made.place = 1
+			made.hunts = int(which == "hunt")
+			made.hunt_in = 20.0
 	var down := int(number("down", -1.0))
 	if down >= 0:
 		made.lodgers[1] = down

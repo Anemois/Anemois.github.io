@@ -73,7 +73,7 @@ func _draw() -> void:
 	var led := pool.leader(Pool.place_of(kind))
 	if led >= 0 and led != kind:
 		# against the lead a buy can cost more than it brings: then that is what the tile says
-		var change: float = pool.outlook(kind, amount).rate
+		var change: float = pool.outlook(kind, amount).steady
 		if change < 0.0:
 			adds = Beam.signed(change)
 			ink = Beam.WARN
@@ -159,10 +159,11 @@ func tip() -> Dictionary:
 		lines.append("Can molt at level %d (now %d): all of them x%s." % [Balance.molt_level(pool.molts[kind]), pool.grown(kind), Format.number(pool.molt_gain(kind))])
 	if pool.known(Pool.kinds_in(Pool.place_of(kind))[1]):
 		lines.append(Lead.ABOUT[kind] if pool.molts[kind] else "After the first molt they can lead this water.")
+	lines.append_array(CompanyWords.buys(pool, kind, amount))
 	if Company.hollow(pool, 0) or Company.hollow(pool, 1):
 		for bond in Company.PAIRS.size():
-			if Company.PAIRS[bond].has(kind):
-				lines.append(CompanyWords.HABIT[bond] + ("." if Company.FEARS[bond] < 0 else ". %s." % CompanyWords.FEAR[bond]))
+			if Company.PAIRS[bond].has(kind) and Company.paired(pool, bond as Company.Bond) == 0:
+				lines.append(CompanyWords.WHO[bond] + ("." if Company.FEARS[bond] < 0 else ". %s." % CompanyWords.FEAR[bond]))
 	return {"title": kindly.name, "lines": lines}
 
 

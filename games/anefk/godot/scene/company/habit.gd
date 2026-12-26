@@ -22,6 +22,20 @@ func clear() -> void:
 	pass
 
 
+## The ones that are full and wait for the hand.
+func waiting() -> Array[CompanyShow.Vessel]:
+	return []
+
+
+## A catch touched this one: where the kth of its motes bursts out, and the moment it opens, the nth in this catch.
+func scatter(who: Creatures.Creature, _k: int, _many: int) -> Vector2:
+	return who.at
+
+
+func open(_who: Creatures.Creature, _n: int, _from: Vector2) -> void:
+	pass
+
+
 func gather(bond: Company.Bond) -> void:
 	seekers.clear()
 	partners.clear()

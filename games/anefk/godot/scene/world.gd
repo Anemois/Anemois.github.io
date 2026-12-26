@@ -74,6 +74,10 @@ func _init(with: Pool, noise: Sounds) -> void:
 	company.water = water
 	company.fx = fx
 	company.sounds = sounds
+	company.motes = motes
+	company.hand = hand
+	company.arriving = arriving
+	hand.company = company
 	company.connect_up()
 	hand.pool = pool
 	hand.motes = motes
@@ -170,6 +174,8 @@ func enter(which: int) -> void:
 	pool.place = which
 	pool.visited[which] = 1
 	where = which
+	if which == 0:
+		Bells.seen(pool)
 	if places[which] == null:
 		places[which] = make(which)
 	for one in places:
@@ -285,7 +291,7 @@ func advance(delta: float) -> void:
 	veil.visible = dark > 0.0
 	creatures.after = move_toward(creatures.after, 1.0 if pool.shine > 0.0 else 0.0, delta * 1.6)
 	tighten(delta)
-	company.advance(delta, shore.visible, dive.busy())
+	company.advance(delta, shore.visible, not dive.busy() and not gold.active() and not titled and clutch.act == ClutchShow.Act.NONE)
 	creatures.advance(delta, motes)
 	buoy.visible = pool.has("buoy") and not shore.visible
 	if buoy.visible:
@@ -317,10 +323,10 @@ func stir_up(delta: float) -> void:
 	for node: CanvasItem in [visits, visits.over, visits.traces]:
 		node.visible = where > 0 and not shore.visible
 	if visits.visible:
-		visits.advance(delta, not gold.active() and not dive.busy() and not titled and clutch.act == ClutchShow.Act.NONE, hand)
+		visits.advance(delta, not gold.active() and not dive.busy() and not titled and clutch.act == ClutchShow.Act.NONE and not company.chase.busy(), hand)
 	if not stirs.visible:
 		return
-	stirs.advance(delta, not gold.active() and not dive.busy() and not creatures.asleep, hand)
+	stirs.advance(delta, not gold.active() and not dive.busy() and not creatures.asleep and not company.chase.busy(), hand)
 	(place as TidePool).loosened = stirs.loose
 
 
@@ -459,6 +465,7 @@ func ebb(amount: int) -> void:
 	clutch.clear()
 	stirs.clear()
 	visits.clear()
+	company.chase.clear()
 	fx.banners.clear()
 	motes.whirl_reach = 0.0
 	eddy.level = 0

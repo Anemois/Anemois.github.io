@@ -67,6 +67,18 @@ func _init() -> void:
 		ear.bell()
 		ear.swell()
 		ear.call_guest()})
+	# who lives with whom
+	hear("a bell is full", {0.0: func() -> void: ear.brim(2)})
+	hear("a bell opens by itself", {0.0: func() -> void: ear.pour(2)})
+	hear("six open after an absence", run(6, Bells.GAP, func(i: int) -> void: ear.pour(i % 5)))
+	hear("8 motes and 3 bells ring", rings(8, 3))
+	hear("16 motes and 6 bells, in the Kelp", rings(16, 6), 1)
+	hear("a fat Frill gives back", {0.0: func() -> void: ear.gulp(1)})
+	hear("Frills bite, 8", run(8, 0.2, func(_i: int) -> void: ear.bite()))
+	hear("an egg is laid and hatches", {0.0: func() -> void: ear.egg(), 3.4: func() -> void: ear.crack(4)})
+	hear("a hunt is near", {0.0: func() -> void: ear.hunt()})
+	hear("a hunt runs through", {0.0: func() -> void: ear.flight(), 0.3: func() -> void: ear.crackle(1), 0.5: func() -> void: ear.crackle(2), 0.7: func() -> void: ear.crackle(3)})
+	hear("two have found each other", {0.0: func() -> void: ear.bond(0)})
 	# more than ever comes together: all sixteen voices busy
 	var crowd := run(14, 0.0825, func(i: int) -> void:
 		ear.gold(i + 1)
@@ -101,6 +113,17 @@ func run(many: int, pace: float, call: Callable) -> Dictionary:
 	var calls := {}
 	for i in many:
 		calls[i * pace] = call.bind(i)
+	return calls
+
+
+## A catch, and then bells that burst into motes of it.
+func rings(many: int, bells: int) -> Dictionary:
+	var calls := run(many, 0.055, plain)
+	for k in bells:
+		var from := many * 0.055 + k * 0.55
+		for n in 7:
+			calls[from + 0.055 * n + 0.001] = plain.bind(many + 7 * k + n)
+		calls[from] = func() -> void: ear.chime(k)
 	return calls
 
 
