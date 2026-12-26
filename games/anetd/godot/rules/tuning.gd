@@ -236,8 +236,8 @@ const LAYER_COLOR: Array[Color] = [
 const KINDS := {
 	"plain": {"speed": 1.0, "size": 1.0, "weight": 1.0, "leak": 0, "them": "crowd",
 		"about": "A crowd of plain ones. Spread out, they dodge most shots. In the lull, wide and slow, they pack close and a hit bumps the next."},
-	"swift": {"speed": 2.15, "size": 0.8, "weight": 0.8, "leak": 0, "them": "kites",
-		"about": "Kites. Racing by, they dodge most shots. In the lull, where the river is wide and slow, they hang still."},
+	"swift": {"speed": 2.15, "size": 0.8, "weight": 0.8, "leak": 0, "them": "swift ones",
+		"about": "Swift ones. Racing by, they dodge most shots. In the lull, where the river is wide and slow, they hang still."},
 	"plated": {"speed": 0.8, "size": 1.12, "weight": 1.8, "leak": 1, "them": "plates",
 		"about": "Armour. Any hit opens it in the rapids, where long streaks race down the river. Elsewhere only a Long lance or a Grand finale does."},
 	"airship": {"speed": 0.42, "size": 1.0, "weight": 8.0, "leak": 20, "them": "airship",

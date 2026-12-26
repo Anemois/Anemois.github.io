@@ -12,6 +12,8 @@ var placing := ""
 var spot := Vector2.ZERO
 ## The tower being dragged to `spot`.
 var dragged: Tower = null
+## The wave that this drag is for, held from its beginning: the words may not change their subject under the hand.
+var dragged_for := 0
 ## The path and the level the player points at in the dock, -1 for none: shown on the field before it is paid.
 var pointed := -1
 var pointed_level := 0
@@ -91,10 +93,21 @@ func states(which: int, kind: String, stats: Dictionary, spot_there: Vector2, mo
 	return _states[asked_for]
 
 
+## Takes a tower in the hand, or (null) lets go of it.
+func grab(tower: Tower) -> void:
+	dragged = tower
+	dragged_for = battle.wave + battle.moves_for()
+
+
+## Which wave a move is for: 0 this one, 1 the next.
+func turn() -> int:
+	return clampi(dragged_for - battle.wave, 0, 1) if dragged else battle.moves_for()
+
+
 ## Whether a tower stands in the right place there: every leader of the wave that a move is for is weak in its reach.
 func is_right(tower: Tower, there: Vector2) -> bool:
 	return tower.stats.get("aura", 0.0) <= 0.0 \
-		and states(battle.moves_for(), tower.kind, tower.stats, there, tower).all(func(state: Dictionary) -> bool: return state.good > 0)
+		and states(turn(), tower.kind, tower.stats, there, tower).all(func(state: Dictionary) -> bool: return state.good > 0)
 
 
 ## real: the time that also passes in a pause, for a tower that is bought in one.
@@ -137,7 +150,7 @@ func _subject() -> Dictionary:
 	if placing != "" and battle.can_place(spot):
 		return {"kind": placing, "stats": Tuning.TOWERS[placing].base, "spot": spot, "which": 0, "mover": null, "strength": 1.0, "moving": true}
 	if dragged and battle.can_place(spot, dragged):
-		return {"kind": dragged.kind, "stats": dragged.stats, "spot": spot, "which": battle.moves_for(),
+		return {"kind": dragged.kind, "stats": dragged.stats, "spot": spot, "which": turn(),
 			"mover": dragged, "strength": 1.0, "moving": true}
 	var shown := chosen if chosen else hovered
 	if placing != "" or dragged or shown == null or not chosen and shown.sail < 1.0:
@@ -165,12 +178,11 @@ func _draw_reaches() -> void:
 		_reach(0, spot, base, Look.ACCENT if ok else Look.BAD, 1.0)
 	elif dragged:
 		var ok := battle.can_place(spot, dragged)
-		var which := battle.moves_for()
 		_way(dragged.pos, spot, 0.9)
-		if which == 0 and changing and ok:
+		if turn() == 0 and changing and ok:
 			_reach(1, spot, dragged.stats, Look.NEXT, 0.45)
 		# it lights up where they are weak
-		_reach(which, spot, dragged.stats, Look.BAD if not ok else Look.NEXT if which else Look.ACCENT, 1.8 if not ok or is_right(dragged, spot) else 0.6)
+		_reach(turn(), spot, dragged.stats, Look.BAD if not ok else Look.NEXT if turn() else Look.ACCENT, 1.8 if not ok or is_right(dragged, spot) else 0.6)
 	elif chosen:
 		var stats := _chosen_stats()
 		if changing and pointed < 0:
@@ -354,12 +366,12 @@ func _draw_top() -> void:
 			_say([battle.refusal(spot, dragged)], [Look.BAD], spot)
 	elif dragged and dragged.stats.get("aura", 0.0) > 0.0:
 		# a Beacon works through others: what counts is who stands in its light
-		var row := [["wave %d" % (battle.wave + battle.moves_for()), "%d in its light" % Bonds.lit(battle, dragged.stats, spot, true, dragged).size()],
-			[Look.NEXT if battle.moves_for() else Look.ACCENT, Look.CREAM]]
-		_rows([_together(row, battle.moves_for(), dragged.kind, dragged.stats, spot, dragged)], spot, _around(dragged.stats, spot, [battle.moves_for()]))
+		var row := [["wave %d" % (battle.wave + turn()), "%d in its light" % Bonds.lit(battle, dragged.stats, spot, true, dragged).size()],
+			[Look.NEXT if turn() else Look.ACCENT, Look.CREAM]]
+		_rows([_together(row, turn(), dragged.kind, dragged.stats, spot, dragged)], spot, _around(dragged.stats, spot, [turn()]))
 	elif dragged:
-		var row := _row("wave %d" % (battle.wave + battle.moves_for()), battle.moves_for(), dragged.kind, dragged.stats, spot, dragged)
-		_rows([_together(row, battle.moves_for(), dragged.kind, dragged.stats, spot, dragged)], spot, _around(dragged.stats, spot, [battle.moves_for()]))
+		var row := _row("wave %d" % (battle.wave + turn()), turn(), dragged.kind, dragged.stats, spot, dragged)
+		_rows([_together(row, turn(), dragged.kind, dragged.stats, spot, dragged)], spot, _around(dragged.stats, spot, [turn()]))
 	elif chosen and pointed >= 0:
 		var which := _shown_wind()
 		var stats := _chosen_stats()

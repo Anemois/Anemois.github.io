@@ -89,16 +89,16 @@ static func verdict(battle: Battle, tower: Tower, which: int) -> Dictionary:
 	var popped := sum(tally.pops)
 	if tally.idle():
 		var missed := _is_now(battle, which) and tower in battle.late(0)
-		return _say(-1 if missed else 0, "out of reach" if missed else "nothing left to hit")
+		return _say(-1 if missed else 0, "out of reach" if missed else "hit nothing")
 	# the place was chosen for those that lead the wave
 	var leads := Waves.leads(which).filter(func(kind: String) -> bool: return tally.hits.has(kind) or tally.glances.has(kind))
 	var glances := _only(tally.glances, leads)
 	var hit := sum(_only(tally.hits, leads))
 	var glanced := sum(glances)
-	if glanced >= LEAST and glanced > hit * MOSTLY:
-		var kind := most(glances)
-		var why := state(kind, false)
-		return _say(0 if _stands_well(battle, tower, which, kind) else -1, "# popped", popped, "# glanced off" + (", " + why if why else ""), glanced)
+	# in a good place many shots glance off too, while nobody is where it counts: the drag didn't promise otherwise
+	if glanced >= LEAST and glanced > hit * MOSTLY and not _stands_well(battle, tower, which, most(glances)):
+		var why := state(most(glances), false)
+		return _say(-1, "# popped", popped, "# glanced off" + (", " + why if why else ""), glanced)
 	var small := "# plates opened" if tally.opened > 0 else ""
 	var main := most(_only(tally.hits, leads))
 	if small == "" and tally.weak.get(main, 0) * 2 > hit:

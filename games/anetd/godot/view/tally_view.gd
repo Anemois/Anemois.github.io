@@ -25,6 +25,8 @@ var battle: Battle
 ## Towers with a label of their own at the moment, and a place on the field where the player is busy, or null.
 var quiet: Array = []
 var busy: Variant = null
+## Weak places that the river points out: words leave them free.
+var avoid: Array[Rect2] = []
 ## Where the banner stands and how clearly it is seen: words under it wait.
 var banner := Rect2()
 var banner_seen := 0.0
@@ -205,7 +207,7 @@ func _box(at: Vector2, side: Vector2, room: Vector2) -> Rect2:
 func _is_free(box: Rect2, taken: Array[Rect2], at: Vector2) -> bool:
 	if box.position.y < 78.0 or box.end.y > 600.0:
 		return false
-	for other in taken:
+	for other in taken + avoid:
 		if box.grow(3.0).intersects(other):
 			return false
 	for tower in battle.towers:

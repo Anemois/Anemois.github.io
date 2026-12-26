@@ -894,14 +894,14 @@ func nearest_free(spot: Vector2) -> Vector2:
 
 
 ## Moving is free. In a fight it is a plan for the next wind, before one (or with Loose anchors) the tower sails at once.
-## Its own place as the spot takes a plan back.
-func move(tower: Tower, spot: Vector2) -> bool:
+## Its own place as the spot takes a plan back. begun: the drag began for this wave, so it still sails for it.
+func move(tower: Tower, spot: Vector2, begun := false) -> bool:
 	var under_way := tower.sail < 1.0
 	if (spot != tower.pos or under_way) and not can_place(spot, tower):
 		return false
 	tower.plan = spot
 	changes += 1
-	if under_way or moves_for() == 0 and phase != Phase.WAIT and tower.waiting():
+	if under_way or (begun or moves_for() == 0) and phase != Phase.WAIT and tower.waiting():
 		_set_sail(tower, 0.0)
 		events.append(["sail", [tower]])
 	else:

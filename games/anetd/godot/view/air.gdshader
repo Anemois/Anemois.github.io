@@ -43,12 +43,13 @@ void fragment() {
 	// 1 in calm air, above it where balloons crawl, below it where they race
 	float slow = (trip(UV.x + step_u) - trip(UV.x - step_u)) / (2.0 * step_u * length);
 	float half_width = clamp(29.0 * pow(max(slow, 0.05), 0.65), 17.0, ROOM);
+	float rush = smoothstep(rapids.x - 0.02, rapids.x + 0.015, UV.x) * smoothstep(rapids.y + 0.02, rapids.y - 0.015, UV.x);
+	half_width *= mix(1.0, 0.72, rush);
 	float across = 0.5 + (UV.y - 0.5) * ROOM / half_width;
 	float side = abs(across - 0.5) * 2.0;
 	float body = smoothstep(1.0, 0.25, side);
 	float rim = smoothstep(0.98, 0.84, side) * smoothstep(0.66, 0.84, side);
 	float lines = streak(air, across, 0.1, 85.0) + streak(air, across, 0.47, 110.0) + streak(air, across, 0.8, 70.0);
-	float rush = smoothstep(rapids.x - 0.02, rapids.x + 0.015, UV.x) * smoothstep(rapids.y + 0.02, rapids.y - 0.015, UV.x);
 	lines += rush * (rushing(UV.x, across, 0.23, 420.0) + rushing(UV.x, across, 0.61, 520.0) + rushing(UV.x, across, 0.87, 470.0));
 	lines *= step(side, 1.0);
 	// it thins out over the pier

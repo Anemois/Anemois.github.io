@@ -725,6 +725,12 @@ func just_in_time() -> void:
 	expect(tower.pos == Vector2(700, 200), "and the tower sails at once")
 	run(battle, Tuning.LATE_START)
 	expect(battle.moves_for() == 1, "later it is for the next")
+	battle.move(tower, Vector2(600, 300))
+	expect(tower.waiting(), "and waits")
+	battle.move(tower, Vector2(500, 300), true)
+	expect(tower.sail < 1.0, "but a drag that began for this wave ends for it")
+	battle.move(tower, Vector2(700, 200))
+	run(battle, Tuning.SAIL_TIME + 0.2)
 	for spot: Vector2 in [Vector2(520, 90), Vector2(1000, 300), Vector2(500, 600), Vector2(10, 300), Vector2(710, 210)]:
 		expect(battle.refusal(spot) != "" and not battle.can_place(spot), "a refused place says why: %s" % spot)
 	expect(battle.refusal(Vector2(400, 300)) == "" and battle.can_place(Vector2(400, 300)), "a good place says nothing")

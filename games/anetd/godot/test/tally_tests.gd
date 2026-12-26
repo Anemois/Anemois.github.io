@@ -14,6 +14,7 @@ func all() -> void:
 	whose()
 	helpers()
 	promise_kept()
+	strays()
 	retry()
 	texts()
 	shortfall()
@@ -123,6 +124,21 @@ func helpers() -> void:
 	expect.call(beacon.told.good == 1 and beacon.told.n == 1 and beacon.told.m == 5, "with one in its light it tells what that one did (%s)" % Tally.line(beacon.told))
 
 
+## A tower in the right place also shoots while nobody is there. That is no reason to scold it.
+func strays() -> void:
+	for good: bool in [true, false]:
+		var battle: Battle = arena.call(7)
+		var d := middle(battle.route.lull if good else battle.route.rapids)
+		var tower := battle.add_tower("needler", battle.nearest_free(battle.route.at(d) - battle.wind * 25.0))
+		for i in 30:
+			tower.tally(7).glance("swift")
+		for i in 5:
+			tower.tally(7).hit("swift", true)
+			tower.tally(7).pop("swift")
+		Tally.report(battle, 7)
+		expect.call(tower.told.good == (1 if good else -1) and ("glanced" in tower.told.small) != good, "strays count only against a wrong place (%s)" % Tally.line(tower.told))
+
+
 ## In the first windy waves the tower says after the wave what the drag has promised before it.
 func promise_kept() -> void:
 	var saves := Places.firsts()
@@ -207,7 +223,7 @@ func texts() -> void:
 
 ## In a big harbour a loss is told by how many towers hit in the weak place, not by a single one.
 func shortfall() -> void:
-	for entry: Array in [[2, "only 2 of your 8"], [0, "none of your 8"], [5, "5 of your 8"]]:
+	for entry: Array in [[2, "only 2 of the 8 towers that shoot"], [0, "none of the 8 towers that shoot"], [5, "5 of the 8 towers that shoot"]]:
 		var battle: Battle = arena.call(6)
 		for i in 8:
 			var tower := battle.add_tower("needler", Vector2(100 + 100 * i, 330))

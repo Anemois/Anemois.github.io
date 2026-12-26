@@ -381,6 +381,7 @@ func _process(delta: float) -> void:
 	if shown and shown.pos.y < 330.0 or towers_view.dragged and towers_view.spot.y < 330.0:
 		hud.yield_banner()
 	tally_view.quiet = [shown] if shown else []
+	tally_view.avoid = route_view.pointed
 	tally_view.busy = towers_view.spot if towers_view.placing != "" or towers_view.dragged else null
 	tally_view.banner = Rect2(hud.banner_box().position - world.position, hud.banner_box().size)
 	tally_view.banner_seen = hud.banner_seen()
@@ -554,6 +555,8 @@ func _show_events() -> void:
 					_hint_now = ""
 				_reason = Words.lost(battle, event[5], event[6])
 				towers_view.hush()
+				# the same wave comes again, so a drag is now for that one
+				towers_view.grab(towers_view.dragged)
 				tally_view.tell(true, event[6])
 				hud.hint(_reason)
 				# the reason stands where the dock is: unless the player is busy with it, it makes room
@@ -753,7 +756,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and towers_view.dragged == null:
 		if get_viewport().get_mouse_position().distance_to(_pressed_at) > 9.0:
-			towers_view.dragged = _pressed
+			towers_view.grab(_pressed)
 			if hud.panel.visible:
 				# the dock stays, for the tower in the hand
 				_choose(_pressed)
@@ -776,9 +779,9 @@ func _drop(tower: Tower, spot: Vector2) -> void:
 		if not tower.waiting():
 			return
 		spot = tower.pos
-	var which := battle.moves_for()
+	var which := towers_view.turn()
 	var right := towers_view.is_right(tower, spot)
-	if not battle.move(tower, spot):
+	if not battle.move(tower, spot, which == 0):
 		towers_view.say(battle.refusal(spot, tower), spot, Look.BAD)
 		if battle.chained():
 			towers_view.rattle(tower)
@@ -797,7 +800,7 @@ func _drop(tower: Tower, spot: Vector2) -> void:
 
 func _stop_drag() -> void:
 	_pressed = null
-	towers_view.dragged = null
+	towers_view.grab(null)
 
 
 ## The player is done thinking about a lost wave.

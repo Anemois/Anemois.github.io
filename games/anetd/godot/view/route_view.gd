@@ -11,6 +11,10 @@ const HALF := 42.0
 ## The ghost: half its width in calm air, at least and at most, and the time between two dots in pixels of calm air.
 const PALE := Vector3(20.0, 12.0, 35.0)
 const BEAT := 24.0
+## The rapids are so much narrower than the rest, here and in air.gdshader.
+const NARROW := 0.6
+## So many streaks rush down them at once.
+const RUSHING := 11
 ## Its edges are smoothed over so many points on both sides.
 const SOFT := 5
 
@@ -18,6 +22,8 @@ var battle: Battle
 var atlas: Atlas
 ## The wind of a ship that the player looks at, shown instead of the next one.
 var asked: Variant = null
+## The weak places that are pointed out at the moment: no words may cover them.
+var pointed: Array[Rect2] = []
 var _ribbon := MeshInstance2D.new()
 var _mesh := ArrayMesh.new()
 var _dots := Node2D.new()
@@ -80,8 +86,23 @@ func update(delta: float) -> void:
 		_ghost.build(next)
 		_trim_ghost()
 	_ghost_shown = move_toward(_ghost_shown, 1.0, delta * (0.8 if asked == null else 1.8))
+	pointed.clear()
+	if _again():
+		for kind: String in Waves.leads(battle.wave):
+			_point(battle.route, kind)
+	elif _ghost_wind.distance_to(battle.wind) >= 0.02:
+		for kind: String in Waves.leads(_ghost_wave):
+			if _points_out(kind):
+				_point(_ghost, kind)
 	_dots.queue_redraw()
 	_bed.queue_redraw()
+
+
+func _point(route: Route, kind: String) -> void:
+	var stretch := Mood.stretch(route, kind)
+	if stretch.y > 0.0:
+		var from := route.at(stretch.x)
+		pointed.append(Rect2(from, Vector2.ZERO).expand(route.at((stretch.x + stretch.y) / 2.0)).expand(route.at(stretch.y)).grow(20.0))
 
 
 ## The ribbon as a strip of our own: a Line2D this wide tears open in a sharp bend.
@@ -133,7 +154,9 @@ func _trim_ghost() -> void:
 		var sum := 0.0
 		for k in range(i - SOFT, i + SOFT + 1):
 			sum += clampf(PALE.x * pow(1.0 / _ghost.flow[clampi(k, 0, last)], 0.65), PALE.y, PALE.z)
-		halves.append(sum / (2 * SOFT + 1))
+		var d := i * Route.GAP
+		var races := smoothstep(_ghost.rapids.x - 40.0, _ghost.rapids.x + 16.0, d) * smoothstep(_ghost.rapids.y + 40.0, _ghost.rapids.y - 16.0, d)
+		halves.append(sum / (2 * SOFT + 1) * lerpf(1.0, NARROW, races if not _ghost.is_calm() else 0.0))
 	for k in 2:
 		var side := -1.0 if k == 0 else 1.0
 		var room := _room(_ghost.normals, side)
@@ -184,20 +207,21 @@ func _rush(strength: float) -> void:
 		_streak(d, 9.0, _lane(i), 0.35 * strength)
 	var from := _ghost.rapids.x - 26.0
 	var long := _ghost.rapids.y + 26.0 - from
-	for i in 6:
-		var part := fposmod(i * 0.618 + _time * (1.5 + 0.12 * (i % 3)), 1.0)
-		_streak(from + long * part, 40.0, _lane(i + int(i * 0.618 + _time * (1.5 + 0.12 * (i % 3))) * 7), 0.85 * strength * sin(part * PI))
+	for i in RUSHING:
+		var run := i * 0.618 + _time * (1.5 + 0.12 * (i % 3))
+		var part := fposmod(run, 1.0)
+		_streak(from + long * part, 44.0, _lane(i + int(run) * 7) * NARROW, strength * minf(1.0, 1.7 * sin(part * PI)), 2.6)
 
 
 static func _lane(i: int) -> float:
 	return (fposmod(sin(i * 91.7) * 437.5, 1.0) - 0.5) * 20.0
 
 
-func _streak(d: float, long: float, lane: float, seen: float) -> void:
+func _streak(d: float, long: float, lane: float, seen: float, thick := 2.0) -> void:
 	var line := PackedVector2Array()
 	for i in 5:
 		line.append(_ghost.at(d - long + long * i / 4.0, lane))
-	_bed.draw_polyline(line, Color(Look.NEXT.lightened(0.4), seen), 2.0, true)
+	_bed.draw_polyline(line, Color(Look.NEXT.lightened(0.4), seen), thick, true)
 
 
 ## A lost wave is thought over: the same river, so there is no ghost of the next one to look at.

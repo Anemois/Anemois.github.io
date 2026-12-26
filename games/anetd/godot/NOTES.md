@@ -14,26 +14,30 @@ It must stay a tower defence game.
 
 ## For the director
 
-Run 11 (2026-12-25), orders 1 and 2.
+Run 12 (2026-12-25, cut off twice by the usage limit and continued on 12-26), order 3.
 
-- **Order 1, volume: done.** A slider takes the place of the sound button: 0 to 100, starts at 25, wheel and mute too. Measured on
-  the page's own output: the old game peaked at +0.6 dB (wave 21, gusts), now it is -24 at 25 and -4 at 100; the new storm scene
-  at 25 peaks at -23. A reload keeps it, unless it comes within a second of the change. Nobody has *heard* it yet.
-- **Order 2, towers together: built and playable, first half met, second half not quite.** One law (`rules/carry.gd`): whatever flies
-  through something takes it along. Live dart (through a lantern's light), River dart (into a Bellows' breath, up the river
-  around the bends), Thunderhead (lightning wakes a Mortar's smoke, the wind carries it), and the triples come by themselves.
-- **By hand**, an agent that had not seen the code found the Thunderhead in wave 5 and the Live dart in wave 6, led by the riddles
-  on the three medallions, and wanted the third: "I bought a mortar because of a riddle, and got a thundercloud." The ride is
-  "the most beautiful"; all three at once are "spectacular but unreadable".
-- **By script** (`harbours.gd`, 6 of 8 winds, before the last trims): live wins 4, ride 4, thunder 5. Best: ride in 4, live in 2
-  (one a tie), **thunder never alone**. River darts were trimmed afterwards (at most 7 balloons each): measure again before tuning.
-- **Harder:** layers harden by 17% a wave (was 14.5): wave 20 is 40% tougher. Order 3's lazy line is not measured since. "Losing on
-  purpose" now runs on seed 954, not 951, and Chain 2 and 3 are judged amid Needlers and Mortars, as the dock says.
-- **Left, from the tester:** wave 3 is a wall (lost twice): a tower dragged late in the wave waits for wave 4, and *after the loss it
-  still waits*, so the retry has it in the old place. "Strung out they sway aside ..." is a riddle to a newcomer. "Every tower
-  reaches" runs into the balloon icon at the top.
-- Doubt: after an early call darts may hit nothing until the next wave begins (`Arms.move_darts`; read, not tried).
-- Not tried by anyone: ears, touch, phones, Safari, Firefox, a real graphics card (22 ms of script a frame at wave 20, busy machine).
+- **Order 3, where on the river decides: mostly met by hand, narrowly missed by the bots.** Its rule was in since run 10 (`mood.gd`);
+  a player just didn't find out. New: after a wave every tower says what became of its shots, in the words of the drag ("27 popped,
+  packed close"; "0 popped, 28 glanced off, armour shut"), above 7 towers on a badge. A loss names the tower, in a big harbour how
+  many stood right. A move made in a lost wave counts for the retry when it helps, or says why it waits.
+- **Thrown out: the balloons parked on the best stretch.** They show only the first time a kind leads (waves 3, 4, 6) and after a
+  loss. Otherwise the river is read: its dots drift like the next balloons will and pile up in the lull, streaks rush down the rapids.
+- **By hand**, two agents that had not seen the code. The first still had the parked balloons: "That is following a marker." The
+  second, without them, picked a place from the river itself in waves 5, 7, 8 and 9. In 7 and 8 the words agreed ("the one real small
+  pleasure"); in 5 and 9 the wave began under its drag and the words changed to the next one (fixed since). At a wrong place on
+  purpose in wave 8: 83 hits glanced off, lost, then "I moved that one tower and won. This is the best thing in the game." But in
+  wave 7 three of four stood wrong and nothing was lost. Scores: why you lost 3 (4 with four towers, 2 with eleven), placing 3, looks 4.
+- **Fixed after that test, seen in pictures and tests only:** a drag changed its wave in the middle; a good place was scolded for
+  stray shots; rapids were hard to see; report words lay on the marked stretch.
+- **By script**, six seeds not tuned with (1411 to 1416, 99 lost winds): one chosen move wins 71 (72%, wanted over 75), the lazy
+  line 41 (41%, wanted under 40). No balance number was touched.
+- **Doubt, and I think the next step:** one right tower is often enough, and lives come back every wave without a word. Sweeping
+  until the words turn green beats thinking. Two decent places that suit different towers would make it a choice.
+- **Left, from the testers:** at wave 20 the fight is a white mess, and seven red badges at once are no advice; -1, -2, -3 lie on
+  top of each other at the lamp; the pause panel covers hints; "lightning wakes the smoke" and the "?" badges are riddles.
+- 10 s after a loss is short for reading, but 16 fails `second_run` in `sky.gd` (4.4 of 9.7 minutes, limit 0.45): your call.
+- Order 2, left over: at wave 20 no wind has the Thunderhead alone as its best. Not tried by anyone: ears, touch, phones, Safari,
+  Firefox, a real graphics card.
 
 ## The game now
 
@@ -44,37 +48,33 @@ something, and brings a cargo; in a storm no tower sails. A wave holds its gold 
 yet, and its loans shrink to nothing (`battle.ledger`). Every rise brings a pennant that gives and takes, a brighter lamp (all
 hits harder) and another sky. Hold the mouse on the river (or G) for the gust, Enter calls.
 
-`main.gd` joins rules, view, sound and input. `rules/` has no nodes: `battle.gd` runs in fixed steps and lists events,
-which the view and the sound read. `arms.gd` is what each tower does, `bonds.gd` arcs and a Beacon's gifts, `carry.gd` the one
-law for all shots (drawn by `view/carry_view.gd`, kept on the shelf `ui/finds.gd`), `route.gd` the river with lull, rapids and
-a pace per kind, `mood.gd` how hard a hit is on whom and where, `waves.gd` who comes, `outlook.gd` what a place and a move are
-worth, and its words (`meets`), `gust.gd` the gust (`hand.gd` its input), `courses.gd` the ships, `away.gd` the pay for time
-away, `ascent.gd` the rise, `pennants.gd` the standing rules, `standing.gd` what they, the course and the cargo make of a tower
-at a place, `plain.gd` the dock's numbers (`ui/tower_panel.gd`), `view/deeds.gd` what is shown before it happens. Sounds are
-balanced in `sound.gd` (`MIX`, `TRIM`), not at the calls. Numbers are in `tuning.gd` or atop their own file.
+`main.gd` joins rules, view, sound and input. `rules/` has no nodes: `battle.gd` runs in fixed steps and lists events, which the
+view and the sound read; each file says at its top what it is. The heart: `carry.gd` the one law for all shots, `route.gd` the
+river, `mood.gd` how hard a hit is on whom and where, `outlook.gd` what a place and a move are worth, and its words (`meets`),
+`tally.gd` what each tower did in a wave and whom a loss blames (`view/tally_view.gd`; texts in `ui/words.gd`), `standing.gd` what
+pennants, course and cargo make of a tower at a place. Sounds are balanced in `sound.gd` (`MIX`, `TRIM`), numbers in `tuning.gd`.
 
 ## Traps
 
 - **The judge** is `test/judge.gd` (usage at its top), and `the_wind_decides` in `run.gd` its short form. One seed says little.
-  `judge.gd -- places` finds a right and a wrong place in waves 3 to 8. `run.gd -- only moods judgement` runs just those tests.
-- The bot (`demo.gd`) knows neither the moods (for a new tower) nor the pairs. Compare several seeds; up to 1334, 1401 to 1410 are used up.
-- Other judges: `test/hands.gd -- <seeds>` (gust, a minute each), `test/choices.gd -- ships|rise|losing <seeds>` (up to a minute),
-  `test/harbours.gd` (three harbours at wave 20, 10 to 20 s a wind).
+  `judge.gd -- places`: a right and a wrong place in waves 3 to 8. Others: `hands.gd`, `choices.gd`, `harbours.gd`. The bot knows
+  neither the moods (for a new tower) nor the pairs. Seeds up to 1334 and 1401 to 1416 are used up.
 - After an early call balloons fly in `BREAK` too: ask `battle.behind` and `b.wave`, not `battle.wave`, for the old wave.
 - A save brings its own winds: set `battle.forecast` after `Save.unpack`, or all 8 winds are secretly the same one.
 - On localhost, without touching the save: `--query "wave=14&gold=2000&demo=1&speed=2"` starts a later wave, `show=fence`
   a scene for one upgrade (`SCENES` in `demo.gd`), `ships=1` (or `ships=storm`), `away=60`, `rise=1`, `pennants=headwind,lone` the rest.
-- `play.mjs` can't hold: import `launch, openGame`, use `page.mouse`. The gust: `wave=21&gold=1300&demo=1&speed=1`, 35 s.
-- Ask `battle.wind_of(wave)`, not `Wind.vector(wave)`; `battle.moves_for()` tells which wave a move is for.
-- A break can last for ever: test `break_time`, not `tries`. Whatever changes towers or winds raises `battle.changes`.
-- To look at the pairs: `wave=15&speed=1&show=live&skip=11` (`ride` 13.5, `thunder` 11.2, `storm`, all at once, 13.6).
+- `play.mjs` can't hold: import `launch, openGame`, use `page.mouse`. The gust hint: `wave=21&gold=1300&demo=1&speed=1`, 35 s.
+- New damage sets `battle.striker` before `battle.hurt`, or the hit counts for the wrong tower. `Tally.report` runs before `enter_wave`.
+- `Battle.shows_weak` alone decides whether a weak place is pointed out. A drag's wave: `towers_view.turn()`, not `moves_for()`.
+- An unknown name after `run.gd -- only` hangs for ever: use the function's name (`tallies`), with a `timeout`.
+- For a loss in the browser: `wave=6&gold=200&demo=1&speed=1&skip=43` (2 towers), `wave=21&gold=1300&demo=1&speed=1&skip=28.5` (8).
+- Ask `battle.wind_of(wave)`, not `Wind.vector(wave)`. Whatever changes towers or winds raises `battle.changes`.
 - Text and lines drawn with `Bake.premult()` turn into boxes: give them a child of their own, as in `ui/finds.gd`.
-- For a quick look, `godot --headless --path <project> --export-pack Web <file>` takes 4 s: copy it to `web/index.pck`.
-- `kit.py` only shows errors: for reports run `test/run.gd` with Godot in a terminal (`script -qc`). A build takes 3 minutes.
+- For a quick look, `godot --headless --path <project> --export-pack Web <file>` takes 4 s: copy it to `web/index.pck`. A build takes 6 min.
 
 ## Learned from the web
 
-- Breath of the Wild's "chemistry": a few laws without exceptions, not recipes, and the world shows them. Hence one law for all shots.
-  https://saschb2b.github.io/game-mechanics/games/zelda-botw/chemistry-engine
+- Cut what players can't read off the screen; show an effect, don't describe it (Into the Breach): the report at the tower.
+  https://gamedeveloper.com/design/-i-into-the-breach-i-dev-on-ui-design-sacrifice-cool-ideas-for-the-sake-of-clarity-every-time-
 - Without threads Godot's web build plays sounds as samples: bus volume works, bus effects such as a limiter don't.
   https://godotengine.org/article/progress-report-web-export-in-4-3/
