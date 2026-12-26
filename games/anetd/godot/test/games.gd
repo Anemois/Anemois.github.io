@@ -3,6 +3,8 @@ extends RefCounted
 
 const Bot := preload("res://demo.gd")
 const UNTIL := 25
+## No wave takes this many seconds.
+const ENDLESS := 900.0
 
 
 ## The judge's bot from now on, or (false) the usual one again.
@@ -65,6 +67,10 @@ static func wins_in(save: String, wave: int, wind: Vector2, prepare := Callable(
 	if prepare.is_valid():
 		prepare.call(battle)
 	while true:
+		if battle.time > ENDLESS:
+			push_error("wave %d never ends: %s" % [wave, " ".join(battle.balloons.map(func(b: Balloon) -> String: return "%s%d hp %.2f armour %.2f at %d of %d tired %.1f push %.0f chill %.1f bound %d" % [
+				b.kind, b.layers, b.hp, b.armour, b.d, battle.route.length, b.tired, b.push, b.chill, b.bound]))])
+			return false
 		battle.events.clear()
 		battle.step()
 		for event in battle.events:

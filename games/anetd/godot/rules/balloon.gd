@@ -27,6 +27,8 @@ var push := 0.0
 var blown := 0.0
 ## It tumbles in the still air that the gust made.
 var tumbling := false
+## In the state in which its kind takes hits in full, see Mood.
+var caught := true
 ## Grows each time it is blown or held and makes that weaker, so nothing can be stalled forever.
 var tired := 0.0
 var chill := 0.0
@@ -45,6 +47,8 @@ var lit := 0.0
 var burn := 0.0
 ## For drawing only: 1 right after a hit, fading.
 var squash := 0.0
+## For drawing only: how far it has settled into being caught.
+var ease := 0.0
 var phase := 0.0
 
 

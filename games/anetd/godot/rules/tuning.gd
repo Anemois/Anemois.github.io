@@ -56,7 +56,7 @@ const DEARER := 0.25
 
 ## From this wave on every layer gets tougher by this factor per wave.
 const HARDER_FROM := 4
-const HARDER_BY := 1.13
+const HARDER_BY := 1.17
 ## Balloons drift a little faster every wave from the third on, up to a limit.
 const FASTER := 0.032
 const FASTEST := 1.5
@@ -72,7 +72,7 @@ const TOWER_ORDER: Array[String] = ["needler", "bellows", "lantern", "mortar"]
 const TOWERS := {
 	"needler": {
 		"name": "Needler", "cost": 60,
-		"about": "Fires a dart straight through several balloons. Best looking down a straight stretch.",
+		"about": "Fires a dart straight through three balloons. The longer they stay in its circle, the more it hits.",
 		"base": {
 			"range": 140.0, "drift": 25.0, "cooldown": 0.85, "damage": 1.0, "pierce": 3, "speed": 640.0,
 			"darts": 1, "fan": 0.0, "breaks": false, "drag": 0.0, "grow": 0.0, "far": false, "spin": 0.0,
@@ -153,7 +153,7 @@ const TOWERS := {
 		"base": {
 			"range": 108.0, "drift": 0.0, "cooldown": 1.35, "damage": 1.0, "jumps": 3, "jump": 72.0,
 			"cold_bonus": 1.0, "fence": 0.0, "fence_damage": 0.0, "fork": 0,
-			"aura": 0.0, "haste": 0.0, "spark": 0, "gathers": false, "beam": 0.0,
+			"aura": 0.0, "haste": 0.0, "gathers": false, "beam": 0.0,
 		},
 		"paths": [
 			{"name": "Chain", "levels": [
@@ -163,18 +163,18 @@ const TOWERS := {
 					"set": {"jumps": 7, "cold_bonus": 2.0, "jump": 84.0}},
 				{"cost": 220, "count": "fence_damage", "unit": "as hard", "words": "on all that pass between lanterns.",
 					"text": "An arc to every other lantern nearby strikes whatever crosses it.",
-					"place": "With another lantern across the route.",
+					"place": "Across from a lantern, amid Needlers and Mortars.",
 					"set": {"fence": 240.0, "fence_damage": 6.0}},
 				{"cost": 500, "count": "fork", "unit": "more hit", "words": "each time an arc strikes.",
 					"text": "Every strike of an arc leaps on into the crowd.",
-					"place": "Arcs through slow air, where they crowd.",
+					"place": "Arcs through slow air, amid Needlers and Mortars.",
 					"set": {"fork": 4, "fence_damage": 8.0, "damage": 2.0}},
 			]},
 			{"name": "Beacon", "levels": [
 				{"cost": 90, "count": "haste", "unit": "faster", "words": "fire for all towers in its light.",
-					"text": "It rarely strikes itself. Towers in its light fire faster, and their darts carry a spark.",
+					"text": "It rarely strikes itself. Towers in its wide light fire faster, and every dart takes lightning along from it.",
 					"place": "Amid many towers, Needlers above all.",
-					"set": {"cooldown": 4.0, "aura": 150.0, "haste": 0.25, "spark": 1}},
+					"set": {"cooldown": 4.0, "aura": 150.0, "haste": 0.25}},
 				{"cost": 210, "count": "haste", "unit": "faster", "words": "Lit towers share cold and fire.",
 					"text": "Towers in its light share their gifts: cold, embers and armour breaking go into every hit.",
 					"place": "By a Cold front, Ember rain and Long lance.",
@@ -234,14 +234,14 @@ const LAYER_COLOR: Array[Color] = [
 ]
 
 const KINDS := {
-	"plain": {"speed": 1.0, "size": 1.0, "weight": 1.0, "leak": 0, "them": "the crowd",
-		"about": "A crowd of plain ones. They bunch where the river is wide and slow."},
-	"swift": {"speed": 2.15, "size": 0.8, "weight": 0.8, "leak": 0, "them": "the swift ones",
-		"about": "Swift ones are kites: they hang still in the lull, and race everywhere else."},
-	"plated": {"speed": 0.8, "size": 1.12, "weight": 1.8, "leak": 1, "them": "the armour",
-		"about": "Plates rattle open in the rapids, at any hit. Elsewhere only a Long lance or a Grand finale opens them."},
-	"airship": {"speed": 0.42, "size": 1.0, "weight": 8.0, "leak": 20, "them": "the airship",
-		"about": "An airship: slow and huge. It bursts into a swarm."},
+	"plain": {"speed": 1.0, "size": 1.0, "weight": 1.0, "leak": 0, "them": "crowd",
+		"about": "A crowd of plain ones. Spread out, they dodge most shots. In the lull, wide and slow, they pack close and a hit bumps the next."},
+	"swift": {"speed": 2.15, "size": 0.8, "weight": 0.8, "leak": 0, "them": "swift ones",
+		"about": "Swift ones. Racing by, they dodge most shots. In the lull, where the river is wide and slow, they hang still."},
+	"plated": {"speed": 0.8, "size": 1.12, "weight": 1.8, "leak": 1, "them": "plates",
+		"about": "Armour. Any hit opens it in the rapids, where long streaks race down the river. Elsewhere only a Long lance or a Grand finale does."},
+	"airship": {"speed": 0.42, "size": 1.0, "weight": 8.0, "leak": 20, "them": "airship",
+		"about": "An airship: slow and huge, and weakest where it sags in the lull. It bursts into a swarm."},
 }
 
 ## Light hits do this much of their damage to armour.

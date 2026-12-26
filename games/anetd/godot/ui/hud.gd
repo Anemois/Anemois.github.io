@@ -6,6 +6,7 @@ signal card_up
 signal pause_pressed
 signal speed_pressed
 signal sound_pressed
+signal volume_changed(value: int, done: bool)
 signal start_over
 signal start_pressed
 signal pier_pressed
@@ -16,12 +17,15 @@ const TowerCard := preload("res://ui/tower_card.gd")
 const TowerPanel := preload("res://ui/tower_panel.gd")
 const ShipsPanel := preload("res://ui/ships_panel.gd")
 const RisePanel := preload("res://ui/rise_panel.gd")
+const Volume := preload("res://ui/volume.gd")
+const Finds := preload("res://ui/finds.gd")
 
 var battle: Battle
 var atlas: Atlas
 var panel := TowerPanel.new()
 var ships := ShipsPanel.new()
 var rise := RisePanel.new()
+var finds := Finds.new()
 ## The pennants that fly, small, under the stats.
 var _flags := Control.new()
 var _time := 0.0
@@ -31,10 +35,13 @@ var _stats := Control.new()
 var _vane := Vane.new()
 var _pause := Style.button("Pause", 17)
 var _speed := Style.button("x1", 17)
-var _sound := Style.button("Sound on", 17)
+var _volume := Volume.new()
 var _buttons := HBoxContainer.new()
 var _hint := Style.label("", 19)
 var _urgent := false
+## The rivers that a hint should not lie on, this wave's and the next, and whether it is at the top for that.
+var rivers: Array[Route] = []
+var _on_top := false
 var _tip := Style.label("", 17, Look.SOFT)
 var _banner := Style.label("", 46)
 var _under := Style.label("", 21, Look.SOFT)
@@ -76,14 +83,16 @@ func _ready() -> void:
 	add_child(_vane)
 
 	_buttons.add_theme_constant_override("separation", 8)
-	for button: Button in [_pause, _speed, _sound]:
+	for button: Button in [_pause, _speed]:
 		button.custom_minimum_size = Vector2(58, 44)
 		_buttons.add_child(button)
-	_pause.custom_minimum_size.x = 84
-	_sound.custom_minimum_size.x = 104
+	_pause.custom_minimum_size.x = 80
+	_speed.custom_minimum_size.x = 50
+	_buttons.add_child(_volume)
 	_pause.pressed.connect(func() -> void: pause_pressed.emit())
 	_speed.pressed.connect(func() -> void: speed_pressed.emit())
-	_sound.pressed.connect(func() -> void: sound_pressed.emit())
+	_volume.muted.connect(func() -> void: sound_pressed.emit())
+	_volume.changed.connect(func(value: int, done: bool) -> void: volume_changed.emit(value, done))
 	add_child(_buttons)
 	_start.custom_minimum_size = Vector2(172, 68)
 	_start.pressed.connect(func() -> void: start_pressed.emit())
@@ -126,6 +135,9 @@ func _ready() -> void:
 		label.add_theme_constant_override("outline_size", 0)
 		label.add_theme_color_override("font_color", Look.CREAM)
 		label.hide()
+	finds.battle = battle
+	finds.atlas = atlas
+	add_child(finds)
 	panel.battle = battle
 	add_child(panel)
 	ships.battle = battle
@@ -168,6 +180,7 @@ func rebind(now: Battle) -> void:
 	_vane.battle = now
 	panel.battle = now
 	ships.battle = now
+	finds.battle = now
 	ships.close()
 	rise.battle = now
 	rise.hide()
@@ -183,9 +196,7 @@ func update(delta: float) -> void:
 	# next to the stats when the window is narrow
 	_buttons.position = Vector2(screen.x - _buttons.size.x - 14, 18)
 	bar.position = Vector2((screen.x - bar.size.x) / 2.0, screen.y - 84)
-	for label: Label in [_hint, _tip]:
-		label.reset_size()
-		label.position = Vector2(roundf((screen.x - label.size.x) / 2.0), 76.0 if panel.visible else screen.y - 134)
+	_place_hints()
 	panel.settle(screen)
 	_banner_left -= delta
 	var seen := clampf(minf(_banner_left * 1.6, (_banner_time - _banner_left) * 5.0), 0.0, 1.0)
@@ -193,10 +204,14 @@ func update(delta: float) -> void:
 	_under.modulate.a = seen
 	_banner.size = Vector2(screen.x, 60)
 	var lower := 24.0 if panel.visible and (_tip.visible or _hint.visible) else 0.0
+	if _on_top and _hint.visible and not panel.visible:
+		lower = _hint.position.y + _hint.size.y - 92.0
 	_banner.position = Vector2(0, 98 + lower - 10.0 * (1.0 - seen))
 	_under.size = Vector2(screen.x, 30)
 	_under.position = Vector2(0, 156 + lower)
 	ships.update(delta, screen)
+	finds.update(delta, screen)
+	finds.visible = not ships.visible and not panel.visible
 	bar.visible = not ships.visible and not panel.visible
 	_hint.visible = _hint.text != "" and _tip.text == "" and not ships.visible and (_urgent or not panel.visible)
 	_vane.visible = not ships.visible
@@ -290,9 +305,75 @@ func banner(text: String, under: String, seconds := 3.0) -> void:
 	_banner_time = seconds
 
 
+## Where the banner stands, and how clearly it is seen (0 to 1).
+func banner_box() -> Rect2:
+	var wide := maxf(_banner.get_minimum_size().x, _under.get_minimum_size().x)
+	return Rect2((size.x - wide) / 2.0, _banner.position.y, wide, 90)
+
+
+## Makes room for the words at a tower under it.
+func yield_banner() -> void:
+	_banner_left = minf(_banner_left, 0.3)
+
+
+func banner_seen() -> float:
+	return _banner.modulate.a if _banner.text != "" else 0.0
+
+
+func _place_hints() -> void:
+	for label: Label in [_hint, _tip]:
+		label.reset_size()
+		label.position = _hint_spot(label, panel.visible or label == _hint and _on_top)
+
+
+## Under the bar at the top, or over the cards: clear of the buttons, the flags and the course that may be there.
+func _hint_spot(label: Label, top: bool) -> Vector2:
+	var x := roundf((size.x - label.size.x) / 2.0)
+	if top:
+		var free := not _up.visible and not _flags.visible and int(battle.course.get("last", 0)) < battle.wave
+		return Vector2(x, 76.0 if free else 114.0)
+	if _pier.visible:
+		x = maxf(14.0, minf(x, _pier.position.x - 10.0 - label.size.x))
+	return Vector2(x, size.y - 92 - label.size.y)
+
+
+## How much of the rivers would lie under the hint there.
+func _covers(top: bool) -> int:
+	var box := Rect2(_hint_spot(_hint, top) - (size - Tuning.FIELD) / 2.0, _hint.size).grow(16.0)
+	var count := 0
+	for river in rivers:
+		for i in river.points.size():
+			if box.has_point(river.points[i]):
+				# the places it speaks of count most
+				var d := i * Route.GAP
+				count += 8 if Route.inside(river.lull, d) or Route.inside(river.rapids, d) else 1
+	return count
+
+
+## The part of the field that no hint lies on.
+func free_field() -> Rect2:
+	var free := Rect2(14, 80, 1036, 516)
+	if _hint.visible:
+		var shift := (size.y - Tuning.FIELD.y) / 2.0
+		if _hint.position.y < size.y / 2.0:
+			free = free.grow_side(SIDE_TOP, free.position.y - (_hint.position.y - shift + _hint.size.y + 8.0))
+		else:
+			free.end.y = _hint.position.y - shift - 8.0
+	return free
+
+
 ## An urgent one is shown at the top while the dock has its place.
 func hint(text: String, urgent := false) -> void:
 	_hint.text = text
+	# at once: an empty box would flash for a frame
+	_hint.visible = _hint.visible and text != ""
+	# two lines are a little smaller, or they would cover the lowest towers
+	_hint.add_theme_font_size_override("font_size", 17 if "\n" in text else 19)
+	_hint.reset_size()
+	# chosen once, so that it does not jump about
+	if text != "":
+		_on_top = _covers(true) < _covers(false)
+	_place_hints()
 	_urgent = urgent
 
 
@@ -302,10 +383,10 @@ func tip(text: String) -> void:
 	_tip.visible = text != ""
 
 
-func show_settings(paused: bool, speed: int, sound: bool) -> void:
+func show_settings(paused: bool, speed: int, volume: int) -> void:
 	_pause.text = "Go on" if paused else "Pause"
 	_speed.text = "x%d" % speed
-	_sound.text = "Sound on" if sound else "Sound off"
+	_volume.show_value(volume)
 	_menu.visible = paused
 	_sure = false
 	_over.text = "Start over"

@@ -96,12 +96,12 @@ func _side() -> int:
 	return 0 if battle.phase == Battle.Phase.BREAK else battle.moves_for()
 
 
-## "3 of 7 miss it"
+## "3 of 7 too far"
 func _verdict() -> String:
 	var count := battle.towers.size()
 	if _late > 0:
-		return "your tower misses" if count == 1 else "%d of %d miss it" % [_late, count]
-	return "every tower reaches it" if _solved > 0.0 and count > 1 else ""
+		return "out of reach" if count == 1 else "%d of %d too far" % [_late, count]
+	return "all reach it" if _solved > 0.0 and count > 1 else ""
 
 
 func _draw() -> void:

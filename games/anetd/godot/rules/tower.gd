@@ -16,7 +16,6 @@ var wait := 0.0
 var aim := 0.0
 ## From Beacons nearby.
 var haste := 0.0
-var spark := 0
 var gifts := 0
 ## From the pennants: how much faster it fires and how much harder it hits.
 var zeal := 0.0
@@ -28,11 +27,18 @@ var still := 0
 var busy := -9.0
 var crowd := 0
 var heat := 0.0
+## What it does in each wave that flies now, by its number, and what became of it in the last one that is over: see Tally.
+var tallies := {}
+var told := {}
+## Grows with each hit that glances off and shrinks with each good one, and by itself: above LATELY it is useless here.
+var glancing := 0.0
+var useless := false
 ## For drawing only: 1 when it fires, fading.
 var kick := 0.0
 var shown_aim := 0.0
 var turned := 0.0
 var born := 0.0
+var dull := 0.0
 ## How visible the mark is that says it hardly reaches the route.
 var mark := 0.0
 
@@ -43,6 +49,23 @@ func refresh() -> void:
 		for hit: String in ["damage", "grow", "fence_damage"]:
 			if stats.has(hit):
 				stats[hit] *= might
+
+
+## So many hits glanced off lately, or it hits well again.
+const LATELY := 6.0
+const WELL := 2.0
+const FORGETS := 0.6
+
+
+func glanced(count: float) -> void:
+	glancing = clampf(glancing + count, 0.0, LATELY + 3.0)
+	useless = glancing > (WELL if useless else LATELY - 0.5)
+
+
+func tally(wave: int) -> Tally:
+	if not tallies.has(wave):
+		tallies[wave] = Tally.new()
+	return tallies[wave]
 
 
 ## Middle of the true reach in this wind.

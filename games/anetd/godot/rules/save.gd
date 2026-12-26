@@ -39,6 +39,7 @@ static func pack(battle: Battle, settings: Dictionary) -> String:
 		"tries": battle.behind.get("tries", battle.tries), "ledger": battle.pack_ledger(),
 		"free_levels": battle.free_levels, "free_towers": battle.free_towers,
 		"pennants": battle.pennants, "height": battle.height, "summit": battle.summit,
+		"found": battle.found,
 	})
 
 
@@ -99,6 +100,9 @@ static func _unpack_sky(data: Dictionary, battle: Battle) -> void:
 	for name: Variant in data.pennants if data.get("pennants") is Array else []:
 		if name is String and Pennants.LIST.has(name) and not battle.flies(name):
 			battle.pennants.append(name)
+	for name: Variant in data.found if data.get("found") is Array else []:
+		if name is String and Carry.FINDS.has(name) and name not in battle.found:
+			battle.found.append(name)
 	battle.ships = Courses.unpack(data.get("ships"))
 	var winds: Dictionary = data.winds if data.get("winds") is Dictionary else {}
 	for wave: String in winds:
