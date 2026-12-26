@@ -10,7 +10,7 @@
 import {createScene} from "./scene.js";
 import {createSounds} from "./sounds.js";
 import {loadProfile, saveProfile, endRun} from "./save.js";
-import {difficultyFor} from "./difficulty.js";
+import {clears, difficultyFor} from "./difficulty.js";
 import {createBattle} from "./battle.js";
 import {openFight} from "./fight.js";
 import * as R from "./run.js";
@@ -20,7 +20,62 @@ import {topBar, tips} from "./ui.js";
 const PILES = {draw: "Draw pile", discard: "Discard pile", exhaust: "Exhausted"};
 
 
+// Both editions keep their own run. Only the validated Classic win count
+// crosses into Godot, and the big engine is loaded on demand.
 export function init(container){
+
+    const host = container.querySelector(".at-edition");
+    const cover = host.querySelector(".at-cover");
+    const classic = container.querySelector(".at-stage");
+    const close = container.querySelector(".at-close-edition");
+    let initialized = false;
+
+    host.querySelector(".at-launch").onclick = () => {
+
+        const frame = document.createElement("iframe");
+
+        frame.title = "AneTower — The Borrowed Dawn";
+        frame.allow = "autoplay; fullscreen";
+        frame.dataset.clears = clears(loadProfile());
+        frame.src = new URL("web/index.html", import.meta.url).href;
+        frame.onload = () => frame.focus();
+        cover.hidden = true;
+        close.hidden = false;
+        host.append(frame);
+
+    };
+
+    host.querySelector(".at-classic").onclick = () => {
+
+        host.hidden = true;
+        classic.hidden = false;
+        close.hidden = false;
+        if(!initialized){
+
+            initClassic(container);
+            initialized = true;
+
+        }
+        container.dispatchEvent(new Event("gameopen"));
+
+    };
+
+    close.onclick = () => {
+
+        if(!classic.hidden)
+            container.dispatchEvent(new Event("gameclose"));
+        host.querySelector("iframe")?.remove();
+        classic.hidden = true;
+        close.hidden = true;
+        host.hidden = false;
+        cover.hidden = false;
+
+    };
+
+}
+
+
+function initClassic(container){
 
     const stage = container.querySelector(".at-stage");
     const $ = selector => stage.querySelector(selector);
@@ -387,6 +442,8 @@ export function init(container){
 
     container.addEventListener("gameopen", () => {
 
+        if(stage.hidden)
+            return;
         open = true;
         startFrames();
 

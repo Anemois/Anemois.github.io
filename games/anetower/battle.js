@@ -1288,12 +1288,14 @@ export function turnOutlook(b, act = null){
 }
 
 
-// The Archivist acts first. Frozen Armor will already be in place when
-// Index checks the heroine's Block. Sealing never consumes that Block.
+// Frozen Armor lands before Index or Hex checks Block. Neither spends it.
+const blockAtEnd = b => b.hero.block + (b.phase === "player" ? b.hero.powers.armor ?? 0 : 0);
+
+
 function indexPlan(b, move){
 
     const slots = Math.min(move.summon.length, MAX_FOES - alive(b).length);
-    const block = b.hero.block + (b.phase === "player" ? b.hero.powers.armor ?? 0 : 0);
+    const block = blockAtEnd(b);
     const sealed = slots > 0 && block >= move.seal;
 
     return {count: slots - (sealed ? 1 : 0), sealed, block, need: move.seal};
@@ -1301,11 +1303,24 @@ function indexPlan(b, move){
 }
 
 
+function wardPlan(b, move){
+
+    const block = blockAtEnd(b);
+
+    return {block, need: move.ward, guarded: block >= move.ward};
+
+}
+
+
+const debuffsOf = (move, ward) => DEBUFFS.filter(id => move[id] && !(id === "vuln" && ward?.guarded));
+
+
 function doMove(b, foe, id){
 
     const move = FOES[foe.id].moves[id];
     const h = b.hero;
     const index = move.seal ? indexPlan(b, move) : null;
+    const ward = move.ward ? wardPlan(b, move) : null;
     const hits = move.dmg !== undefined ? move.times ?? 1 : 0;
     const total = hits && foe.reprise > 0 ? hits + 1 : hits;
 
@@ -1316,7 +1331,7 @@ function doMove(b, foe, id){
     // The cycle and Reprise still advance on the usual turns.
     foe.intent = move.reserve && h.energy > 0 ? move.reserve : null;
     emit(b, "act", {who: foe.key, foeId: foe.id, move: move.name, index, silence: move.silence ? id : null,
-        pressure: move.pressure,
+        pressure: move.pressure, ward,
         gather: move.reserve ? {dimmed: Boolean(foe.intent)} : null,
         attack: hits > 0, hits, total, boss: foe.boss && hits ? foe.id : null});
 
@@ -1360,9 +1375,10 @@ function doMove(b, foe, id){
     if(move.ritual)
         addStatus(b, foe, "ritual", move.ritual);
 
-    for(const status of DEBUFFS)
-        if(move[status])
-            addStatus(b, h, status, move[status]);
+    for(const status of debuffsOf(move, ward))
+        addStatus(b, h, status, move[status]);
+    if(ward?.guarded)
+        emit(b, "ward", {who: h.key});
 
     if(move.add){
 
@@ -1494,9 +1510,8 @@ function attackIntent(b, foe, move){
 }
 
 
-// Both Kaguya and the Colossus telegraph their next strike. Play out this
-// turn on a copy so Weak, Poison, phase changes and Reprise are resolved
-// in exactly the same order as they will be when the player presses End.
+// Resolve Weak, Poison, phase changes and Reprise on a copy. The Witch
+// also rolls her next move here, without advancing the real battle seed.
 function followup(b, foe, move){
 
     const next = structuredClone({...b, events: []});
@@ -1506,12 +1521,14 @@ function followup(b, foe, move){
         return;
 
     const attacker = foeByKey(next, foe.key);
-    const attack = attacker && pendingMove(attacker);
+    const upcoming = attacker && pendingMove(attacker);
 
-    if(attack?.dmg === undefined)
+    if(!upcoming)
         return;
+    if(upcoming.dmg === undefined)
+        return move.ward ? {name: upcoming.name} : undefined;
 
-    const info = attackIntent(next, attacker, attack);
+    const info = attackIntent(next, attacker, upcoming);
 
     if(move.reserve){
 
@@ -1591,10 +1608,13 @@ export function intentOf(b, foe){
 
     }
 
-    if((foe.id === "empress" || move.pressure) && move.dmg === undefined && b.phase === "player")
+    if(move.ward)
+        info.ward = wardPlan(b, move);
+
+    if((foe.id === "empress" || move.pressure || move.ward) && move.dmg === undefined && b.phase === "player")
         info.next = followup(b, foe, move);
 
-    const debuffs = DEBUFFS.filter(id => move[id]).map(id => ({id, turns: move[id]}));
+    const debuffs = debuffsOf(move, info.ward).map(id => ({id, turns: move[id]}));
 
     if(debuffs.length || move.add){
 
