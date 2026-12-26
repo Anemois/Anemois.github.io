@@ -8,6 +8,8 @@ const AMBER := Color(1.0, 0.63, 0.24)
 const RED := Color(1.0, 0.05, 0.10)
 const NEON := Vector2(26.6, 15.5)
 
+var paint := Shapes.paint("street")  # soaked.gd tells it which cars burn and which lamps lie
+
 var _s := Shapes.new()
 
 
@@ -23,11 +25,13 @@ func _init() -> void:
 	for b in Block.BINS:
 		_s.box(Vector3(b.x + 0.5, 0, b.y + 0.5), Vector3(0.75, 0.95, 0.7), Color(0.22, 0.34, 0.30))
 		_s.box(Vector3(b.x + 0.5, 0.95, b.y + 0.52), Vector3(0.82, 0.10, 0.80), Color(0.14, 0.20, 0.19))
-	for l in Block.LAMPS:
-		_lamp(l)
+	for i in Block.LAMPS.size():
+		_lamp(Block.LAMPS[i], 200.0 + i)
+	for h in Block.HYDRANTS:
+		_hydrant(h)
 	_neon()
 	var node := MeshInstance3D.new()
-	node.mesh = _s.mesh(Shapes.paint("street"))
+	node.mesh = _s.mesh(paint)
 	add_child(node)
 
 
@@ -101,16 +105,17 @@ static func car_turn(i: int) -> float:
 
 func _car(c: Array, i: int) -> void:
 	var colours: Array[Color] = [Color(0.45, 0.16, 0.15), Color(0.26, 0.36, 0.46), Color(0.55, 0.54, 0.50), Color(0.20, 0.30, 0.26), Color(0.48, 0.38, 0.20)]
-	var paint := colours[i % 5]
+	var colour := colours[i % 5]
+	var me := 100.0 + i
 	var from := _s.size()
-	_s.box(Vector3(0, 0.28, 0), Vector3(3.7, 0.55, 1.65), paint)
-	_s.box(Vector3(-0.2, 0.83, 0), Vector3(2.0, 0.50, 1.45), Color(0.10, 0.13, 0.17))
-	_s.box(Vector3(-0.2, 1.33, 0), Vector3(1.8, 0.07, 1.40), paint.lightened(0.08))
+	_s.box(Vector3(0, 0.28, 0), Vector3(3.7, 0.55, 1.65), colour, 0.0, me)
+	_s.box(Vector3(-0.2, 0.83, 0), Vector3(2.0, 0.50, 1.45), Color(0.10, 0.13, 0.17), 0.0, me)
+	_s.box(Vector3(-0.2, 1.33, 0), Vector3(1.8, 0.07, 1.40), colour.lightened(0.08), 0.0, me)
 	for x: float in [-1.15, 1.15]:
-		_s.box(Vector3(x, 0.0, 0), Vector3(0.62, 0.55, 1.72), Color(0.07, 0.07, 0.08))
+		_s.box(Vector3(x, 0.0, 0), Vector3(0.62, 0.55, 1.72), Color(0.07, 0.07, 0.08), 0.0, me)
 	for z: float in [-0.55, 0.55]:
-		_s.box(Vector3(1.85, 0.5, z), Vector3(0.06, 0.16, 0.3), Color(0.75, 0.74, 0.62))
-		_s.box(Vector3(-1.85, 0.5, z), Vector3(0.06, 0.16, 0.3), Color(0.55, 0.07, 0.06))
+		_s.box(Vector3(1.85, 0.5, z), Vector3(0.06, 0.16, 0.3), Color(0.75, 0.74, 0.62), 0.0, me)
+		_s.box(Vector3(-1.85, 0.5, z), Vector3(0.06, 0.16, 0.3), Color(0.55, 0.07, 0.06), 0.0, me)
 	_s.turned(from, Transform3D(Basis(Vector3.UP, car_turn(i)), Vector3(c[0] + c[2] * 0.5, 0, c[1] + c[3] * 0.5)))
 
 
@@ -124,12 +129,25 @@ func _fence(f: Array) -> void:
 		_s.box(Vector3(f[0] + f[2] * 0.5, y, f[1] + f[3] * 0.5), Vector3(n if along else 0.05, 0.07, 0.05 if along else float(n)), Color(0.42, 0.45, 0.47))
 
 
-func _lamp(l: Vector2) -> void:
+func _lamp(l: Vector2, me: float) -> void:
 	var post := Color(0.17, 0.19, 0.20)
-	_s.box(Vector3(l.x, 0, l.y), Vector3(0.3, 0.3, 0.3), post)
-	_s.box(Vector3(l.x, 0, l.y), Vector3(0.12, 4.0, 0.12), post)
-	_s.box(Vector3(l.x, 4.0, l.y), Vector3(0.75, 0.12, 0.40), post)
-	_s.box(Vector3(l.x, 3.9, l.y), Vector3(0.62, 0.10, 0.32), Color(1.0, 0.82, 0.5), Shapes.LAMP)
+	_s.box(Vector3(l.x, 0, l.y), Vector3(0.3, 0.3, 0.3), post, 0.0, me)
+	_s.box(Vector3(l.x, 0, l.y), Vector3(0.12, 4.0, 0.12), post, 0.0, me)
+	_s.box(Vector3(l.x, 4.0, l.y), Vector3(0.75, 0.12, 0.40), post, 0.0, me)
+	_s.box(Vector3(l.x, 3.9, l.y), Vector3(0.62, 0.10, 0.32), Color(1.0, 0.82, 0.5), Shapes.LAMP, me)
+
+
+## Blue, like nothing else that stands in the street: here is water.
+func _hydrant(h: Vector2) -> void:
+	var blue := Color(0.04, 0.42, 1.0)
+	var at := Vector3(h.x, 0.04, h.y)
+	_s.drum(at, 0.34, 0.10, blue.darkened(0.4))
+	_s.drum(at, 0.23, 0.78, blue)
+	_s.drum(at + Vector3(0, 0.30, 0), 0.25, 0.12, Color(0.94, 0.97, 1.0))
+	_s.drum(at + Vector3(0, 0.78, 0), 0.30, 0.09, blue.lightened(0.15), Shapes.GLOWING)
+	_s.drum(at + Vector3(0, 0.87, 0), 0.17, 0.14, Color(0.94, 0.97, 1.0))
+	for x: float in [-0.30, 0.30]:
+		_s.box(at + Vector3(x, 0.46, 0), Vector3(0.20, 0.20, 0.20), Color(0.94, 0.97, 1.0))
 
 
 ## HOTEL, in red tubes on a board standing out from the corner house.

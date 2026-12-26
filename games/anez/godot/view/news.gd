@@ -14,9 +14,9 @@ static func of(e: Dictionary, world: World, me: int, shared: bool) -> Array[Stri
 			if shared and i:
 				return ["YOU: %s" % Jobs.NAMES[i.job], Jobs.told(world, me)]
 			if world.night == 1:
-				return ["KEEP THE LIGHTS ON", "BRING PETROL TO THE GENERATOR BEFORE NIGHT"]
+				return ["KEEP THE LIGHTS ON", "PETROL BURNS. WATER CARRIES CURRENT. LEAD THEM IN."]
 			return ["DAY %d" % world.night, "%d COME TONIGHT, FROM %s" % [world.total, Words.from_where(world)]]
-		"dusk": return ["TONIGHT: %s" % Words.kind(world), " ".join(Words.plan(world))]
+		"dusk": return ["TONIGHT: %s" % Words.kind(world), ""]
 		"night": return ["NIGHT %d: %s" % [world.night, Words.kind(world)], Words.night(world)]
 		"strike":
 			if e.on:

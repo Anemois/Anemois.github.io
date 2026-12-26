@@ -114,6 +114,15 @@ func howl(car: int, world: World, who := -1) -> void:
 	world.events.append({"what": "alarm", "who": who, "at": car_middle(car)})
 
 
+## It has gone up: silent for good.
+func wreck(car: int) -> void:
+	cars.erase(car)
+	wired.erase(car)
+	for n in list:
+		if n.kind == ALARM and n.at == car_middle(car):
+			n.loud = minf(n.loud, 0.01)
+
+
 func howling(car: int) -> bool:
 	return list.any(func(n: Heard) -> bool: return n.kind == ALARM and n.loud > 0.0 and n.at == car_middle(car))
 

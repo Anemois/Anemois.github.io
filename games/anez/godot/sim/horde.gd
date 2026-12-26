@@ -29,6 +29,8 @@ var speed := PackedFloat32Array()
 var bite := PackedFloat32Array()  # time to its next hit
 var stun := PackedFloat32Array()
 var down := PackedFloat32Array()  # seconds until it is back on its feet: it lies in the street, in nobody's way
+var burn := PackedFloat32Array()  # seconds it still burns
+var passed := PackedInt32Array()  # how many bodies its fire has come through
 var flash := PackedFloat32Array()  # 1 when just hurt
 var blink := PackedFloat32Array()  # just heard something: stands and looks there this long
 var heard := PackedFloat32Array()  # how long it still cares for the noise
@@ -56,10 +58,11 @@ func add(at: Vector2, what: int, pace: float) -> void:
 	z.append(at.y)
 	ox.append(at.x)
 	oz.append(at.y)
-	for a: PackedFloat32Array in [vx, vz, kx, kz, wx, wz, bite, stun, down, flash, blink, heard]:
+	for a: PackedFloat32Array in [vx, vz, kx, kz, wx, wz, bite, stun, down, burn, flash, blink, heard]:
 		a.append(0.0)
 	ear.append(0)
 	led.append(0)
+	passed.append(0)
 	sees.append(0)
 	health.append(HEALTH[what])
 	speed.append(pace)
@@ -73,10 +76,10 @@ func add(at: Vector2, what: int, pace: float) -> void:
 
 func remove(i: int) -> void:
 	count -= 1
-	for a: PackedFloat32Array in [x, z, ox, oz, vx, vz, kx, kz, wx, wz, health, speed, bite, stun, down, flash, blink, heard]:
+	for a: PackedFloat32Array in [x, z, ox, oz, vx, vz, kx, kz, wx, wz, health, speed, bite, stun, down, burn, flash, blink, heard]:
 		a[i] = a[count]
 		a.resize(count)
-	for b: PackedInt32Array in [kind, uid, _cell, _more, ear, sees, led]:
+	for b: PackedInt32Array in [kind, uid, _cell, _more, ear, sees, led, passed]:
 		b[i] = b[count]
 		b.resize(count)
 
@@ -95,6 +98,15 @@ func knock(i: int, way: Vector2, power: float, seconds: float) -> void:
 	push(i, way, power, seconds)
 	if kind[i] != BIG:
 		down[i] = maxf(down[i], seconds)
+
+
+## The bodies on their feet in a cell, one after the other: -1 after the last.
+func first_in(cell: int) -> int:
+	return _head[cell]
+
+
+func next_in(i: int) -> int:
+	return _more[i]
 
 
 ## The ring of a noise passes over those between two distances from it. Returns how many turned.
@@ -149,7 +161,8 @@ func step(dt: float, world: World) -> void:
 		_head[c] = i
 		crowd[c] += 1
 
-	var rush := 1.0 + 0.95 * world.rush  # in the dark they run
+	var rush := 1.0 + 0.95 * world.rush  # in the dark they run, not in the light of a fire
+	var bright := world.ground.bright
 	var fade := exp(-5.0 * dt)
 	var turn := minf(1.0, 7.0 * dt)
 	for i in count:
@@ -174,7 +187,7 @@ func step(dt: float, world: World) -> void:
 		elif blink[i] > 0.0:
 			blink[i] -= dt
 		else:
-			var pace := minf(speed[i] * rush, FASTEST) / (1.0 + 0.16 * maxi(0, here - 2))
+			var pace := minf(speed[i] * (rush if not bright[c] else 1.0), FASTEST) / (1.0 + 0.16 * maxi(0, here - 2))
 			sx = wx[i] * pace
 			sz = wz[i] * pace
 		if here > 1:

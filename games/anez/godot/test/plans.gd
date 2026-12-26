@@ -2,18 +2,24 @@ extends RefCounted
 ## Plans against kinds of night: the same luck, played by bots that each believe in one thing. run.gd plays a little
 ## of it through kinds.gd; the whole table: kinds_table.gd.
 
-const NAMES: Array[String] = ["bot", "LAZY", "WALL", "LURE", "WATCH", "usual", "FORT"]
+const NAMES: Array[String] = ["PLAN", "LAZY", "USUAL", "WALL", "LURE", "WATCH", "FIRE", "CURRENT"]
+const OWN := 6  # from here on planner.gd
 
 
 ## Plays day and night `which` once. `kind` -1 leaves it to the luck.
-static func play(which: int, luck: int, kind: int, plan: int, wastes := false) -> Dictionary:
+static func play(which: int, luck: int, kind: int, plan: int, wastes := false, dry := false) -> Dictionary:
 	var world := World.new(1, luck)
 	world.night = which
 	if "wish" in world:
 		world.set("wish", kind)
 	world._begin_day()
-	var bot := Bot.new()
-	bot.plan = plan
+	if dry:
+		world.cans.clear()
+	var bot: Bot = Bot.new() if plan < OWN else load("res://test/planner.gd").new()
+	if plan < OWN:
+		bot.plan = plan
+	else:
+		bot.set("what", plan - OWN)
 	bot.wastes = wastes
 	var out := {"most": 0, "strikes": 0, "alarms": 0}
 	while world.phase == World.DAY or world.phase == World.NIGHT:
@@ -37,4 +43,7 @@ static func play(which: int, luck: int, kind: int, plan: int, wastes := false) -
 	out.killed = world.killed
 	out.led = world.get("led") if "led" in world else 0
 	out.total = world.total
+	out.deeds = world.deeds
+	out.open = world.ground.open.size()
+	out.lamps = world.ground.lamps.size()
 	return out

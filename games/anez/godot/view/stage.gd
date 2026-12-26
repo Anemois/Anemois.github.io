@@ -4,7 +4,16 @@ extends RefCounted
 
 const STARTS: Array[String] = ["usual", "boarded", "depot", "cars", "dusk"]
 
+# for ?petrol, by gate: across the street from here to there, and on to here
+const LINES: Array[Array] = [
+	[Vector2(17.5, 20.5), Vector2(17.5, 27.5), Vector2(22.5, 25.5)], [Vector2(26.5, 15.5), Vector2(33.5, 15.5), Vector2(31.5, 19.5)],
+	[Vector2(42.5, 20.5), Vector2(42.5, 27.5), Vector2(38.5, 25.5)], [], [Vector2(26.5, 33.5), Vector2(33.5, 33.5), Vector2(31.5, 30.5)], [],
+]
+
 var dev: Dictionary
+var _laid := false
+var _lit := false
+var _hot := false
 var _shell := -1.0  # seconds since the staged shell was fired
 
 
@@ -109,7 +118,37 @@ func _front(world: World) -> float:
 	return out
 
 
+## ?petrol=6: a trail across every way they come and along to the generator, lit after six seconds. ?water=6: hydrant 0 runs, and
+## its lamp falls into it after six. ?hotcar=3: the car next to them burns after three.
+func _soak(world: World) -> void:
+	var g := world.ground
+	var late := world.time - float(dev.get("at", "0") as String)
+	if dev.has("petrol"):
+		if not _laid:
+			_laid = true
+			for gate: int in world.gates():
+				var line: Array = LINES[gate]
+				if line:
+					g.trail(line[0] as Vector2, line[1] as Vector2)
+					g.trail(line[1] as Vector2, line[2] as Vector2)
+		elif late > float(dev.petrol as String) and not _lit:
+			_lit = true
+			for gate: int in world.gates():
+				if LINES[gate]:
+					g.light(LINES[gate][0] as Vector2, 1.2)
+	if dev.has("water"):
+		if not 0 in g.open:
+			g.open_hydrant(0)
+		if late > float(dev.water as String) and not g.lamps.has(3):
+			g.fell(3, Vector2(0.25, 0.97))
+	if dev.has("hotcar") and late > float(dev.hotcar as String) and not _hot:
+		_hot = true
+		g.set_hot(0)
+
+
 func before_step(world: World, playing: bool) -> void:
+	if playing:
+		_soak(world)
 	if world.phase != World.NIGHT:
 		return
 	if dev.has("crowd") and playing and dev.get("dev", "") != "shell":

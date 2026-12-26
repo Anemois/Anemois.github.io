@@ -11,6 +11,7 @@ static func night(which: int, luck: int, far := 0.0) -> Dictionary:
 	world.wish = Kinds.PLAIN
 	world._begin_day()
 	var bots: Array[Bot] = [Bot.new()]
+	bots[0].plan = Bot.USUAL  # this is about the camera and the gun: whole walls would keep the crowd out of the picture
 	var p := world.players[0]
 	var look := Vector3(30, 0, 27)
 	var back := Eye.NEAR

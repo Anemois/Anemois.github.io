@@ -8,6 +8,7 @@ const CANS := 16
 
 var _paint := Shapes.paint("street")
 var _boards: Dictionary = {}  # id -> node
+var _braced: Dictionary = {}  # id -> drawn as part of a finished wall
 var _shaking: Dictionary = {}  # id -> strength
 var _barrels: Array[MeshInstance3D] = []
 var _crates: Array[MeshInstance3D] = []
@@ -159,6 +160,10 @@ func _draw_boards(dt: float, world: World) -> void:
 		seen[b.id] = true
 		if not _boards.has(b.id):
 			_boards[b.id] = _add(_boards_mesh(b))
+			_braced[b.id] = b.wall > 0
+		elif _braced[b.id] != (b.wall > 0):
+			_braced[b.id] = b.wall > 0
+			_boards[b.id].mesh = _boards_mesh(b)
 		var node: MeshInstance3D = _boards[b.id]
 		var hit: float = _shaking.get(b.id, 0.0)
 		_shaking[b.id] = maxf(0.0, hit - dt * 4.0)
@@ -171,21 +176,35 @@ func _draw_boards(dt: float, world: World) -> void:
 		if not seen.has(id):
 			_boards[id].queue_free()
 			_boards.erase(id)
+			_braced.erase(id)
 
 
 func _boards_mesh(b: World.Boards) -> Mesh:
 	var s := Shapes.new()
 	for c in b.cells:
 		var at := Block.centre(c) - b.at
-		var from := s.size()
-		var wood := Color(0.66, 0.47, 0.27)
-		for k in 3:
-			s.box(Vector3(0, 0.18 + k * 0.33, 0.06 * (k % 2)), Vector3(1.06, 0.24, 0.09), wood.darkened(0.09 * ((c + k) % 3)))
-		s.box(Vector3(-0.32, 0, -0.1), Vector3(0.12, 1.25, 0.12), wood.darkened(0.3))
-		s.box(Vector3(0.32, 0, -0.1), Vector3(0.12, 1.15, 0.12), wood.darkened(0.3))
-		s.box(Vector3(0, 0.45, 0.13), Vector3(1.0, 0.16, 0.05), Color(0.85, 0.62, 0.12))
-		s.turned(from, Transform3D(Basis(Vector3.UP, 0.0 if b.turn == 0 else PI * 0.5), Vector3(at.x, 0, at.y)))
+		boards_on(s, Transform3D(Basis(Vector3.UP, 0.0 if b.turn == 0 else PI * 0.5), Vector3(at.x, 0, at.y)), c, b.wall > 0)
 	return s.mesh(_paint)
+
+
+## One metre of a barricade. A braced one has steel along it and struts to both sides: from above, one bright line.
+static func boards_on(s: Shapes, where: Transform3D, seed_: int, braced := false) -> void:
+	var from := s.size()
+	var wood := Color(0.66, 0.47, 0.27)
+	for k in 3:
+		s.box(Vector3(0, 0.18 + k * 0.33, 0.06 * (k % 2)), Vector3(1.06, 0.24, 0.09), wood.darkened(0.09 * ((seed_ + k) % 3)))
+	s.box(Vector3(-0.32, 0, -0.1), Vector3(0.12, 1.25, 0.12), wood.darkened(0.3))
+	s.box(Vector3(0.32, 0, -0.1), Vector3(0.12, 1.15, 0.12), wood.darkened(0.3))
+	s.box(Vector3(0, 0.45, 0.13), Vector3(1.0, 0.16, 0.05), Color(0.85, 0.62, 0.12))
+	if braced:
+		var steel := Color(0.86, 0.90, 0.94)
+		s.box(Vector3(0, 1.22, 0), Vector3(1.08, 0.16, 0.34), steel)
+		s.box(Vector3(0, 0.72, 0.16), Vector3(1.06, 0.14, 0.06), steel)
+		for side: float in [-1.0, 1.0]:
+			var strut := s.size()
+			s.box(Vector3.ZERO, Vector3(0.12, 1.35, 0.12), steel.darkened(0.35))
+			s.turned(strut, Transform3D(Basis(Vector3.RIGHT, side * -0.55), Vector3(0, 0, side * 0.72)))
+	s.turned(from, where)
 
 
 ## A chevron every metre and a half along each way, over a smoothed line.
@@ -215,12 +234,15 @@ func _draw_marks(world: World) -> void:
 
 
 ## The barricade in your hand, by day.
-func ghost(world: World, at: Vector2, turn: int, on: bool, me: Vector2) -> void:
-	_ghost.visible = on
-	if not on:
+func ghost(world: World, mouse: Vector2, way: int, on: bool, me: Vector2) -> void:
+	var spot := Plan.snap(world, mouse, way) if on else []
+	_ghost.visible = not spot.is_empty()
+	if spot.is_empty():
 		return
+	var at: Vector2 = spot[0]
+	var turn: int = spot[1]
 	var middle := Block.centre(Block.cell_of(at))
-	var fits := world.planks > 0 and at.distance_to(me) <= World.REACH and not world.board_cells(at, turn).is_empty()
+	var fits := world.planks > 0 and World.near_enough(me, mouse, at) and not world.board_cells(at, turn).is_empty()
 	_ghost.position = Vector3(middle.x, 0, middle.y)
 	_ghost.rotation.y = 0.0 if turn == 0 else PI * 0.5
 	_ghost_paint.set_shader_parameter("tint", Vector4(1.0, 0.72, 0.2, 0.45) if fits else Vector4(0.9, 0.08, 0.05, 0.35))

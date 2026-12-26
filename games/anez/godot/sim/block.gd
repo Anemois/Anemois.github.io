@@ -69,6 +69,11 @@ const BARRELS: Array[Vector2] = [
 	Vector2(30.5, 34.5), Vector2(17.5, 38.5),
 ]
 
+# each beside a lamp and a barrel: whoever sees all three has a plan
+const HYDRANTS: Array[Vector2] = [
+	Vector2(21.5, 20.5), Vector2(26.5, 12.5), Vector2(47.5, 27.5), Vector2(15.5, 36.5), Vector2(33.5, 36.5),
+]
+
 const CRATES: Array[Vector2] = [
 	Vector2(16, 8.5), Vector2(23, 9), Vector2(36.5, 15), Vector2(57, 15), Vector2(46.5, 14), Vector2(10.5, 16),
 	Vector2(22, 38), Vector2(14, 38), Vector2(16.5, 31), Vector2(40, 38.5), Vector2(51, 44), Vector2(45.5, 32), Vector2(57, 39),

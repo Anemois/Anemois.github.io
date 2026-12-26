@@ -57,14 +57,17 @@ static func mine(world: World, me: int, job: int) -> bool:
 	return not world.players.any(func(p: Fighter) -> bool: return p.id != me and p.standing() and p.job == job)
 
 
-## What is told when a day begins or a friend comes: my job, and the friend's.
+## What is told when a day begins or a friend comes: my job, and the friend's once it has been seen.
 static func told(world: World, me: int) -> String:
 	var i := world.player(me)
 	var other := friend(world, me)
 	if not i or not other:
 		return ""
-	var others := "%s %s" % [Team.called(other.id), "FETCHES PETROL" if other.job == Fighter.PETROL else "WIRES CARS"]
-	return "%s. %s" % ["FILL THE TANK" if i.job == Fighter.PETROL else "WIRE THE DEAD CARS", others]
+	var night := world.phase == World.NIGHT
+	var text := "FILL THE TANK" if i.job == Fighter.PETROL else ("CALL THEM OFF WITH A CAR" if night else "WIRE THE DEAD CARS")
+	if other.shown:
+		text += ". %s %s" % [Team.called(other.id), "FETCHES PETROL" if other.job == Fighter.PETROL else ("CALLS THEM" if night else "WIRES CARS")]
+	return text
 
 
 ## The one line at night. Empty when there is nothing to say.
@@ -128,6 +131,8 @@ static func notes(world: World, i: Fighter, tips: Dictionary, over: Callable) ->
 		return out
 	if i.carrying and world.swarmed() and i.pos.distance_to(Block.GENERATOR) < 7.0:
 		out.append(["TOO MANY AROUND IT TO POUR", over.call(Block.GENERATOR, 3.0)])
+	elif i.carrying and world.phase == World.NIGHT and world.fuel >= world.tank() - 1.0 and i.pos.distance_to(Block.GENERATOR) < 4.0:
+		out.append(["TANK FULL: WAIT, OR SPILL IT IN THEIR WAY", over.call(Block.GENERATOR, 3.0)])
 	if world.phase == World.DAY and world.fuel >= world.tank() - 1.0:
 		for c in world.cans:
 			if i.pos.distance_to(Vector2(c.x, c.y)) < 2.6:
@@ -185,5 +190,5 @@ func _list() -> void:
 		var coat := Team.coat(p.id)
 		draw_rect(Rect2(at + Vector2(0, -15), Vector2(16, 16)), Color(coat, 1.0 if p.ready else 0.25))
 		draw_rect(Rect2(at + Vector2(0, -15), Vector2(16, 16)), coat, false, 2.0)
-		hud.write("%s: %s" % ["YOU" if p.id == me else Team.called(p.id), NAMES[p.job]], at + Vector2(26, 0), 22, coat if p.id == me else Hud.PAPER, 0.0, true, self)
+		hud.write("YOU: %s" % NAMES[p.job] if p.id == me else Team.called(p.id) + (": %s" % NAMES[p.job] if p.shown else ""), at + Vector2(26, 0), 22, coat if p.id == me else Hud.PAPER, 0.0, true, self)
 		hud.write("READY" if p.ready else "NOT READY", at + Vector2(246, -1), 16, Hud.PAPER if p.ready else Color(Hud.PAPER, 0.45), 1.0, true, self)

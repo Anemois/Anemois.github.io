@@ -13,20 +13,6 @@ static func kind(world: World) -> String:
 	return KINDS[world.kind]
 
 
-## What holds it, in two short lines: eight words at most.
-static func plan(world: World) -> Array[String]:
-	match world.kind:
-		Kinds.ROAD when _no_planks(world): return ["ALL FROM %s. CALL" % from_where(world), "THEM OFF WITH THE CARS."]
-		Kinds.RUNNERS when _no_planks(world): return ["THEY SPRINT IN PACKS.", "KEEP LIGHT, SAVE SHELLS."]
-		Kinds.ROAD: return ["ALL FROM %s. BUILD" % from_where(world), "BOARDS BEHIND BOARDS."]
-		Kinds.RUNNERS: return ["THEY SPRINT IN PACKS.", "BOARD UP THE CROSSING."]
-		Kinds.STORM: return ["LIGHTNING STOPS THE LIGHT.", "STAY BY THE GENERATOR."]
-		Kinds.HERD: return ["TOO MANY TO SHOOT.", "CAR ALARMS LEAD THEM OFF."]
-	if world.players.size() > 1:
-		return ["ONE CALLS THEM AWAY,", "ONE BRINGS THE PETROL."]
-	return ["PETROL FIRST,", "THEN BOARDS IN THEIR WAY."]
-
-
 static func _no_planks(world: World) -> bool:
 	return Roads.planks(world.start) == 0
 
@@ -36,9 +22,9 @@ static func would_hold(world: World) -> String:
 	match world.kind:
 		Kinds.ROAD when _no_planks(world): return "ONE ROAD AND NO PLANKS: THE CARS CALL THEM OFF, AND THERE IS PETROL FOR ALL NIGHT."
 		Kinds.RUNNERS when _no_planks(world): return "RUNNERS AND NO PLANKS: KEEP THE LIGHT ON, AND A SHELL FOR EVERY PACK."
-		Kinds.ROAD: return "ONE ROAD: THREE ROWS OF BOARDS ACROSS IT, AND YOU BEHIND THEM."
-		Kinds.RUNNERS: return "RUNNERS: BOARDS ALL AROUND THE CROSSING BUY YOU THE SECONDS."
-		Kinds.STORM: return "A STORM: STAY AT THE GENERATOR AND HOLD E AFTER EVERY FLASH."
+		Kinds.ROAD: return "ONE ROAD: TWO WHOLE WALLS ACROSS IT, AND YOU BEHIND THEM."
+		Kinds.RUNNERS: return "RUNNERS: SHUT TWO ROADS WITH WHOLE WALLS, AND HOLD THE THIRD."
+		Kinds.STORM: return "A STORM: BOARDS ALL AROUND THE GENERATOR, YOU INSIDE. HOLD E AFTER EVERY FLASH."
 		Kinds.HERD: return "A HERD: SHOOT A CAR WITH A RED LIGHT. WHO COMES TO IT LEAVES TOWN."
 	return ""
 
@@ -75,8 +61,28 @@ static func light(world: World) -> String:
 
 
 static func night(world: World) -> String:
+	return "%d COME FROM %s.  %s" % [world.total, from_where(world), waits(world)]
+
+
+## What the day has left in their way, whatever it is made of.
+static func waits(world: World) -> String:
+	var g := world.ground
+	var out := PackedStringArray()
 	var stands := world.boards.size()
-	return "%d COME FROM %s.  %s" % [world.total, from_where(world), "NOTHING STANDS IN THEIR WAY" if stands == 0 else ("1 BARRICADE STANDS" if stands == 1 else "%d BARRICADES STAND" % stands)]
+	if stands:
+		out.append("1 BARRICADE" if stands == 1 else "%d BARRICADES" % stands)
+	var metres := g.petrol.count(1)
+	if metres > 2:
+		out.append("%d M OF PETROL" % metres)
+	if g.wired.count(1):
+		out.append("LIVE WATER")
+	elif world.kind == Kinds.STORM and g.water.count(1):
+		out.append("WATER FOR THE LIGHTNING")
+	if out.is_empty():
+		return "NOTHING STANDS IN THEIR WAY"
+	var last := out[-1]
+	out.remove_at(out.size() - 1)
+	return "%s IN THEIR WAY" % (last if out.is_empty() else ", ".join(out) + " AND " + last)
 
 
 static func dawn(world: World) -> String:
@@ -114,7 +120,7 @@ static func lost(world: World) -> Array[String]:
 		return ["THE SUN WAS ALREADY UP. THE LAST OF THEM GOT YOU.", "SO CLOSE."]
 	var first := "THE LIGHT WAS ON, BUT THEY GOT YOU %s BEFORE DAWN." % seconds(short)
 	if world.boards.is_empty():
-		return [first, "NOTHING STOOD IN THEIR WAY: BUILD WHERE THE CHEVRONS RUN." if world.broken == 0 else "THEY TORE DOWN ALL %d BARRICADES. HOLD E TO HAMMER THEM UP AGAIN." % world.broken]
+		return [first, "NOTHING STOOD IN THEIR WAY: FILL THE PALE OUTLINES BY DAY." if world.broken == 0 else "THEY TORE DOWN ALL %d BARRICADES. HOLD E TO HAMMER THEM UP AGAIN." % world.broken]
 	return [first, "THEY TORE DOWN %d BARRICADE%s." % [world.broken, "" if world.broken == 1 else "S"] if world.broken else "THEY FOUND A WAY AROUND YOUR BARRICADES."]
 
 

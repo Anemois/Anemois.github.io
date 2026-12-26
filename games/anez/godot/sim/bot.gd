@@ -1,32 +1,19 @@
 class_name Bot
 extends RefCounted
-## A simple player. By day it fetches petrol, planks and shells and shuts the streets tonight's horde comes through; at
-## night it fights where they press, hammers, and runs for a can when the light gets short. For the tests, for
-## pictures (?bot) and behind the title.
+## A simple player. It carries out what the street shows (Plan) and knows nothing else about a night: by day it fills
+## the outlines and fetches petrol, planks and shells; at night it fights where they press, hammers, and runs for a can
+## when the light gets short. By day it has a person's hands. For the tests, for pictures (?bot) and behind the title.
 
-# where each entrance is narrowest: the middle of each barricade, and which way it lies
-const LINES: Array[Array] = [
-	[[Vector2(7.5, 21.5), 1], [Vector2(7.5, 24.5), 1], [Vector2(7.5, 27.5), 1]],
-	[[Vector2(27.5, 5.5), 0], [Vector2(30.5, 5.5), 0], [Vector2(32.5, 5.5), 0]],
-	[[Vector2(51.5, 23.5), 1], [Vector2(51.5, 26.5), 1], [Vector2(56.5, 19.5), 0], [Vector2(58.5, 19.5), 0]],
-	[[Vector2(7.5, 37.5), 1]],
-]
+# what it believes in: AUTO is tonight's plan, LAZY petrol and shooting beside the generator, USUAL loose boards where the
+# chevrons come into the light. What AUTO does at night is one of the others.
+enum {AUTO, LAZY, USUAL, WALL, LURE, WATCH}
 
-# more of them close behind, for whoever builds in depth across one road
-const DEEP: Array[Array] = [
-	[[Vector2(8.5, 21.5), 1], [Vector2(8.5, 24.5), 1], [Vector2(8.5, 27.5), 1], [Vector2(5.5, 21.5), 1], [Vector2(5.5, 24.5), 1], [Vector2(5.5, 27.5), 1]],
-	[[Vector2(27.5, 4.5), 0], [Vector2(30.5, 4.5), 0], [Vector2(32.5, 4.5), 0], [Vector2(27.5, 3.5), 0], [Vector2(30.5, 3.5), 0], [Vector2(32.5, 3.5), 0]],
-	[[Vector2(52.5, 23.5), 1], [Vector2(52.5, 26.5), 1], [Vector2(56.5, 18.5), 0], [Vector2(58.5, 18.5), 0], [Vector2(50.5, 23.5), 1], [Vector2(50.5, 26.5), 1]],
-	[],
-]
-# around the crossing, for a night on which they come from everywhere at once
-const CLOSE: Array[Array] = [
-	[Vector2(23.5, 21.5), 1], [Vector2(23.5, 24.5), 1], [Vector2(23.5, 27.5), 1], [Vector2(27.5, 17.5), 0], [Vector2(30.5, 17.5), 0], [Vector2(32.5, 17.5), 0],
-	[Vector2(36.5, 21.5), 1], [Vector2(36.5, 24.5), 1], [Vector2(36.5, 26.5), 1], [Vector2(27.5, 30.5), 0], [Vector2(30.5, 30.5), 0], [Vector2(32.5, 30.5), 0],
-]
-enum {AUTO, LAZY, WALL, LURE, WATCH, USUAL, FORT}
+const MISSES := 1.0  # metres its clicks are off, at most
+const CLICKS := 0.8  # seconds between two of them
+const STOPS := 0.5  # it stands still after picking something up
+const COMES_IN := 8.5  # metres from the generator: there the chevrons are in the light
 
-var plan := AUTO  # AUTO takes the one that suits the night
+var plan := AUTO
 var home := Vector2(30, 27)
 var idle := false  # never does anything
 var wastes := false  # stands around all day
@@ -39,6 +26,11 @@ var _fetching := false
 var _now := USUAL
 var _held := Vector2.ZERO  # the barricade it stands behind
 var _shy := 1.0  # how wide it walks around bodies
+var _click := 0.0  # seconds until its hand is ready again
+var _still := 0.0
+var _had := 0  # things lying about when it last looked
+var _hand := RandomNumberGenerator.new()
+var _hand_of := 0  # the day its misses are drawn for: the same luck gives the same day
 
 
 func order(world: World, me: Fighter) -> Order:
@@ -51,7 +43,7 @@ func order(world: World, me: Fighter) -> Order:
 
 
 func _suits(world: World) -> int:
-	return [USUAL, WALL, FORT, WATCH, LURE][world.kind]
+	return [USUAL, WALL, WALL, WATCH, LURE][world.kind]
 
 
 # --- finding the way ---
@@ -90,14 +82,26 @@ func _open_near(to: Vector2) -> int:
 # --- the day ---
 
 func _day(world: World, me: Fighter, o: Order) -> Order:
+	if _hand_of != world.night:
+		_hand_of = world.night
+		_hand.seed = hash([world.luck_, world.way, world.night, me.id, "hand"])
+	_click -= World.STEP
+	_still -= World.STEP
+	var things_ := world.cans.size() + world.crates.size()
+	if things_ < _had:
+		_still = STOPS
+	_had = things_
 	var build := _to_build(world)
-	if world.planks > 0:
+	if world.planks > 0 and _click <= 0.0:
 		for b in build:
-			if me.pos.distance_to(b[0]) < World.REACH and not me.last.fire:
-				o.aim = b[0]
-				o.turn = b[1]
+			if me.pos.distance_to(b[0]) < World.REACH - MISSES:
+				o.aim = b[0] + Vector2.from_angle(_hand.randf() * TAU) * _hand.randf() * MISSES
+				o.turn = b[1] if plan == USUAL else 1  # an outline turns them by itself
 				o.fire = true
+				_click = CLICKS * _hand.randf_range(0.8, 1.3)
 				break
+	if _still > 0.0:
+		return o
 	if me.carrying:
 		o.move = me.pos.direction_to(_ahead(me.pos, Block.GENERATOR))
 		return o
@@ -120,9 +124,9 @@ func _day(world: World, me: Fighter, o: Order) -> Order:
 		things.append([at, minf(c.z, world.tank() - world.fuel), back, true])
 	if world.planks > 0:
 		for b in build:
-			things.append([b[0], (30.0 if _now in [WALL, FORT] else 9.0) * mini(build.size(), world.planks), -World.REACH / Fighter.SPEED, false])
+			things.append([b[0], (9.0 if _now == USUAL else 30.0) * mini(build.size(), world.planks), -World.REACH / Fighter.SPEED, false])
 	for c in world.crates:
-		var want: float = [(40.0 if _now in [WALL, FORT] else 12.0) if build.size() > world.planks else 2.0, 8.0, (Fighter.HEALTH - me.health) * 0.3][c[1]]
+		var want: float = [(12.0 if _now == USUAL else 30.0) if build.size() > world.planks else 2.0, 8.0, (Fighter.HEALTH - me.health) * 0.3][c[1]]
 		things.append([c[0], want, 0.0, false])
 	for t in things:
 		var at: Vector2 = t[0]
@@ -146,17 +150,24 @@ func _day(world: World, me: Fighter, o: Order) -> Order:
 	return o
 
 
-## What is still missing across the ways tonight's horde comes: the streets one after the other.
+## What it wants to build: [middle, turn].
 func _to_build(world: World) -> Array[Array]:
+	if plan == LAZY:
+		return []
+	return _on_the_way(world) if plan == USUAL else Plan.missing(world)
+
+
+## Across each row of chevrons, where it comes into the light.
+func _on_the_way(world: World) -> Array[Array]:
 	var out: Array[Array] = []
-	if _now in [LAZY, LURE, WATCH]:
-		return out
-	if _now == FORT:
-		return CLOSE.filter(func(b: Array) -> bool: return world.grid[Block.cell_of(b[0])] == Block.OPEN)
-	for gate: int in world.gates():
-		for b: Array in LINES[gate] + (DEEP[gate] if _now == WALL else []):
-			if world.grid[Block.cell_of(b[0])] == Block.OPEN:
-				out.append(b)
+	for way in world.routes:
+		for i in range(way.size() - 2, 1, -1):
+			if way[i].distance_to(Block.GENERATOR) < COMES_IN:
+				continue
+			var turn := int(absf(way[i + 1].x - way[i - 1].x) > absf(way[i + 1].y - way[i - 1].y))
+			if not world.board_cells(way[i], turn).is_empty() and not out.any(func(b: Array) -> bool: return b[0].distance_to(way[i]) < 1.5):
+				out.append([way[i], turn])
+			break
 	return out
 
 
@@ -227,7 +238,7 @@ func _night(world: World, me: Fighter, o: Order) -> Order:
 		pull = 0.5
 		stop = 1.0
 	elif _now == LAZY or _now == WATCH:
-		goal = Block.GENERATOR + Vector2(0, 2.2)
+		goal = Block.GENERATOR + Vector2(0, 1.5 if world.sheltered() else 2.2)
 		pull = 3.0 if world.omen() >= 0.0 else (0.9 if _now == WATCH else 0.6)
 		stop = 0.8
 	elif post:
@@ -253,8 +264,11 @@ func _night(world: World, me: Fighter, o: Order) -> Order:
 		var way := Vector2.from_angle(k * TAU / 12.0)
 		var score := -(me.pos + way * 2.0).distance_to(toward) * pull
 		for d: float in [0.7, 1.5, 2.5]:
-			if not world._free(me.pos + way * d):
+			var step_ := me.pos + way * d
+			if not world._free(step_):
 				score -= 6.0
+			elif _hot(world, step_):
+				score -= 5.0
 		var spot := me.pos + way * 1.8
 		for b in there_:
 			var d2 := spot.distance_squared_to(b)
@@ -266,7 +280,7 @@ func _night(world: World, me: Fighter, o: Order) -> Order:
 	var there := me.pos.distance_to(goal)
 	if there < stop and (near > 5.0 or o.use):
 		o.move = Vector2.ZERO
-	elif near > 4.0 and goal != home:
+	elif near > 4.0 and goal != home and not _hot(world, me.pos.move_toward(toward, 0.8)) and not _hot(world, me.pos.move_toward(toward, 1.6)):
 		o.move = me.pos.direction_to(toward)
 	if _now == LURE and world.phase == World.NIGHT and h.count > 60:
 		_call_away(world, me, o)
@@ -283,9 +297,15 @@ func _night(world: World, me: Fighter, o: Order) -> Order:
 		if o.gun == Fighter.NAILER and world.noises.car_at(o.aim, 0.6) >= 0:
 			o.fire = false
 	# E is for what it came for, not for a car that happens to stand there
-	if o.use and world.power and not world.worn_near(me) and not world.fallen_near(me):
+	if o.use and world.power and (me.carrying or not world.worn_near(me)) and not world.fallen_near(me):
 		o.use = false
 	return o
+
+
+## Fire or live water: nobody walks in there with open eyes.
+func _hot(world: World, at: Vector2) -> bool:
+	var cell := Block.cell_of(at)
+	return world.ground.live[cell] > 0 or world.ground.fire[cell] > 0.0
 
 
 ## What else there is to do for somebody with a job: see Partner.
@@ -301,31 +321,20 @@ func _hidden_car(world: World, me: Fighter) -> bool:
 	return _seen_car(world, me) == Vector2.ZERO and _toward_car(world, me) != Vector2.ZERO
 
 
+## The car the street shows, when it can be hit from here.
 func _seen_car(world: World, me: Fighter) -> Vector2:
-	# the one most of them can hear, and not next to the machine
-	var most := 5
-	var best := Vector2.ZERO
-	for car in world.noises.cars:
-		var at := Noises.car_middle(car)
-		var far := me.pos.distance_to(at)
-		if not car in world.noises.wired and far < World.NAIL_FAR and at.distance_to(Block.GENERATOR) > 8.0 and world._ray(me.pos, me.pos.direction_to(at), far) >= far - 0.5:
-			var n := 6 + _around(world.horde, at, Noises.REACH[Noises.ALARM] - 4.0)
-			if n > most:
-				most = n
-				best = at
-	return best
+	var car := Plan.car(world)
+	if not Plan.call_now(world, car) or car in world.noises.wired:
+		return Vector2.ZERO
+	var at := Noises.car_middle(car)
+	var far := me.pos.distance_to(at)
+	return at if far < World.NAIL_FAR and world._ray(me.pos, me.pos.direction_to(at), far) >= far - 0.5 else Vector2.ZERO
 
 
-## Nobody can be sent away from here: to where a car that still works can be hit.
-func _toward_car(world: World, me: Fighter) -> Vector2:
-	var best := 40.0
-	var to := Vector2.ZERO
-	for car in world.noises.cars:
-		var at := Noises.car_middle(car)
-		if at.distance_to(Block.GENERATOR) > Kinds.LED_FAR and at.distance_to(me.pos) < best:
-			best = at.distance_to(me.pos)
-			to = at
-	return to
+## It can't be hit from here: nearer.
+func _toward_car(world: World, _me: Fighter) -> Vector2:
+	var car := Plan.car(world)
+	return Noises.car_middle(car) if Plan.call_now(world, car) else Vector2.ZERO
 
 
 ## They are at the generator: a howling car if one is in sight, else a cracker down the street.
@@ -357,7 +366,8 @@ func _around(h: Horde, at: Vector2, far: float) -> int:
 func _can_to_fetch(world: World, me: Fighter) -> Vector2:
 	var left := World.NIGHT_TIME - world.time
 	# while lightning has stopped the generator it burns nothing
-	var spare := 2.5 * (Kinds.STRIKES.size() - world.struck) if world.kind == Kinds.STORM else 2.0
+	# the last seconds in the dark are not worth a walk through a storm
+	var spare := 2.5 * (Kinds.STRIKES.size() - world.struck) + 5.0 if world.kind == Kinds.STORM else 2.0
 	if world.phase != World.NIGHT or world.fuel >= left - spare:
 		_fetching = false
 		return Vector2.ZERO
@@ -387,7 +397,7 @@ func _post(world: World, me: Fighter, near: float) -> Vector2:
 				press += h.crowd[clampi(Block.cell_of(b.at) + z * Block.W + x, 0, h.crowd.size() - 1)]
 		var worn := 1.0 - b.health / World.BOARDS_HEALTH
 		var worth := minf(press, 14.0) + worn * 6.0 - me.pos.distance_to(b.at) * 0.32 + (4.0 if b.at == _held else 0.0)
-		if press == 0 and (worn < 0.1 or near < 8.0):
+		if (press == 0 and (worn < 0.1 or near < 8.0)) or _hot(world, b.at + _inside(b) * 1.5):
 			continue
 		if worth > best:
 			best = worth

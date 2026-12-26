@@ -9,6 +9,9 @@ const FAR := 50.0  # with the whole horde around
 const FEW := 30.0  # up to so many bodies around it stays near
 const MANY := 120.0  # and from so many it is as far as it goes
 const AROUND := 25.0
+const ALL := 60.0  # the whole block, for a moment each morning
+const MIDDLE := Vector3(30, 0, 18.5)
+const OPENING := 3.0
 const PACE := 1.1  # how quickly it draws back
 
 

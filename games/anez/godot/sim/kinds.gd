@@ -9,8 +9,8 @@ enum {PLAIN, ROAD, RUNNERS, STORM, HERD}
 
 const NAMES: Array[String] = ["plain", "road", "runners", "storm", "herd"]
 # bodies on night 1, 2 and 3
-const COUNTS: Array[Array] = [[310, 730, 600], [300, 1350, 1300], [130, 520, 560], [240, 400, 270], [700, 1300, 1400]]
-const HARM: Array[float] = [1.0, 7.0, 4.0, 1.0, 2.0]  # what a blow does to the generator: a river crushes it, runners tear it apart
+const COUNTS: Array[Array] = [[310, 730, 600], [300, 3200, 3200], [130, 640, 680], [240, 500, 420], [700, 1300, 1250]]
+const HARM: Array[float] = [1.0, 12.0, 4.0, 1.0, 2.0]  # what a blow does to the generator: a river crushes it, runners tear it apart
 const ALL_SIDES: Array[int] = [0, 1, 2]
 const EVERY_WAY: Array[int] = [0, 1, 2, 3]
 const ROADS: Array[int] = [0, 1, 2]  # one of these is the one road

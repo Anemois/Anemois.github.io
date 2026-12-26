@@ -3,12 +3,23 @@ render_mode unshaded, cull_disabled;
 #include "light.gdshaderinc"
 
 // Everything solid. UV.x says what a face is made of (Shapes.KIND), UV.y is a number that differs per object.
+// The cars' numbers begin at 100 and the lamps' at 200: what happens to one of them happens here.
+uniform int wrecks = 0;  // one bit per car
+uniform int hot = 0;
+uniform vec4 fell[16];  // per lamp: its foot, the way it falls (an angle) and how far it has tipped over
 varying vec3 at;
 varying vec3 up;
 varying flat float kind;
 varying flat float seed;
 
 void vertex(){
+	if(UV.y > 199.5){
+		vec4 f = fell[int(UV.y - 199.5)];
+		vec2 way = vec2(cos(f.z), sin(f.z));
+		float along = dot(VERTEX.xz - f.xy, way);
+		if(f.w > 0.0)
+			VERTEX = vec3(VERTEX.x, VERTEX.y * cos(f.w) - along * sin(f.w) + 0.16 * sin(f.w), VERTEX.z) + vec3(way.x, 0.0, way.y) * (along * cos(f.w) + VERTEX.y * sin(f.w) - along);
+	}
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	up = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	kind = floor(UV.x + 0.5);
@@ -71,6 +82,18 @@ void fragment(){
 		glow += base * (1.6 + 0.4 * sin(clock * 31.0)) * step(0.06, fract(clock * 0.37)) * (0.25 + 0.75 * night) * lamp_power;
 	if(kind == 7.0)
 		glow += base * 1.5;
+	if(seed > 99.5 && seed < 199.5){  // a car
+		int bit = 1 << int(seed - 99.5);
+		float rough = noise(at.xz * 3.0 + at.y * 4.0);
+		if((wrecks & bit) != 0){
+			base = mix(vec3(0.006), vec3(0.05, 0.022, 0.012), smoothstep(0.5, 0.8, rough));
+			glow += vec3(1.6, 0.30, 0.04) * smoothstep(0.66, 0.9, noise(at.xz * 4.0 + vec2(0.0, clock * 0.4))) * 0.5;
+		}
+		else if((hot & bit) != 0){
+			base *= 0.25 + 0.4 * rough;
+			glow += vec3(3.2, 0.9, 0.12) * smoothstep(0.45, 0.8, noise(vec2(at.x + at.z, at.y * 1.6 - clock * 3.0) * 2.2)) * (0.6 + 0.4 * sin(clock * 24.0));
+		}
+	}
 	vec3 light = light_at(at, n);
 	if(kind == 6.0)  // moonlight on the roofs
 		light += vec3(0.10, 0.13, 0.30) * night;

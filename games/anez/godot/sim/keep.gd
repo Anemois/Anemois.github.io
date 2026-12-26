@@ -9,7 +9,7 @@ enum {DAY, BUS, FORK}
 static func of(w: World, at: int, night: int) -> Dictionary:
 	var boards: Array[Array] = []
 	for b in w.boards:
-		boards.append([b.turn, snappedf(b.health, 0.01), Block.cell_of(b.at), Array(b.cells)])
+		boards.append([b.turn, snappedf(b.health, 0.01), Block.cell_of(b.at), Array(b.cells), b.wall])
 	var people: Array[Dictionary] = []
 	for p in w.players:
 		people.append({"id": p.id, "health": snappedf(p.health if p.standing() else 60.0, 0.001), "reserve": p.reserve, "shells": p.shells, "crackers": p.crackers, "kills": p.kills})
@@ -80,7 +80,9 @@ static func _stand(w: World, b: Variant) -> void:
 		if w.grid[cell] == Block.OPEN:
 			cells.append(cell)
 	if not cells.is_empty():
-		w.stand(Block.centre(int(number(it, "at", 0, Block.W * Block.H - 1))), int(number(it, "turn", 0, 1)), cells, number(it, "health", 1, World.BOARDS_HEALTH))
+		var one := w.stand(Block.centre(int(number(it, "at", 0, Block.W * Block.H - 1))), int(number(it, "turn", 0, 1)), cells, number(it, "health", 1, World.BOARDS_HEALTH))
+		one.wall = int(number({"wall": b[4]}, "wall", 0, 30000)) if (b as Array).size() > 4 else 0  # saves from before walls have none
+		w._made = maxi(w._made, one.wall)
 
 
 ## Where a kept run goes on, for a button.

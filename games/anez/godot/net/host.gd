@@ -13,6 +13,7 @@ class Guest:
 	var events := StreamPeerBuffer.new()  # not sent yet
 	var many := 0
 	var scene := PackedByteArray()  # as last sent
+	var ground: Array = []  # what of the street was sent, see Wire.ground_key
 
 
 var world: World
@@ -56,6 +57,7 @@ func restart(world_: World) -> void:
 		if g.id >= 0:
 			world.add_player(g.id)
 			g.scene = PackedByteArray()
+			g.ground = []
 	world.waiting = friends() == 0
 	world.events.clear()
 	world._begin_day()  # now that it knows how many we are
@@ -160,9 +162,17 @@ func send(line_free := true) -> void:
 		to.put_u16(g.many)
 		to.put_data(g.events.data_array)
 		to.put_data(picture.data_array)
+		var street := Wire.ground_key(world.ground)
+		to.put_u8(int(scene != g.scene) | int(street != g.ground) << 1)
 		if scene != g.scene:
 			g.scene = scene
+			to.put_u16(scene.size())
 			to.put_data(scene)
+		if street != g.ground:
+			var part := Wire.put_ground(world.ground, g.ground[1] as int if g.ground and g.ground[0] == street[0] else -1)
+			g.ground = street
+			to.put_u16(part.size())
+			to.put_data(part)
 		g.events = StreamPeerBuffer.new()
 		g.many = 0
 		var text := Wire.to_text(to.data_array)
