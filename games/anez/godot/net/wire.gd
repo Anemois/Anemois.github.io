@@ -3,7 +3,7 @@ extends RefCounted
 ## How the game is written into bytes and read back. The relay only takes text, so the bytes travel as base64;
 ## a text that starts with "{" is JSON instead (hello, welcome, no, again).
 
-const VERSION := 9  # raise it whenever anything in here or in the rules changes
+const VERSION := 10  # raise it whenever anything in here or in the rules changes
 
 enum {SPOT, ANGLE, SMALL, BIG, TENTH, FLAG}
 
@@ -251,7 +251,7 @@ static func get_world(from: StreamPeerBuffer, s: Snap) -> bool:
 
 ## What of the street's state is not in the diary, for noticing that it changed. Fire, water and current follow by themselves.
 static func ground_key(g: Ground) -> Array:
-	return [g.era, g.diary.size(), g.open.size(), g.lamps.size(), g.hot.size(), g.wrecks.size(), g.bolt > 0.0]
+	return [g.era, g.diary.size(), g.open.size(), g.cracked.size(), g.lamps.size(), g.hot.size(), g.wrecks.size(), g.bolt > 0.0]
 
 
 ## What was spilled and lit since `from` in the street's diary; from -1 on: all there is, for somebody who knows nothing.
@@ -260,7 +260,7 @@ static func put_ground(g: Ground, from: int) -> PackedByteArray:
 	to.put_u8(int(from < 0) | int(g.bolt > 0.0) << 1 | int(g.rain) << 2)
 	to.put_u8(g.open.size())
 	for id in g.open:
-		to.put_u8(id)
+		to.put_u8(id | int(id in g.cracked) << 7)
 		to.put_u8(mini(int(g.ages[id] * 10.0), 255))
 	to.put_u8(g.lamps.size())
 	for id: int in g.lamps:
@@ -298,8 +298,8 @@ static func set_ground(data: PackedByteArray, g: Ground) -> void:
 	for i in mini(from.get_u8(), Block.HYDRANTS.size()):
 		var id := from.get_u8()
 		var age := from.get_u8() / 10.0
-		if g.open_hydrant(id):
-			g.ages[id] = age
+		if g.open_hydrant(id & 127, id < 128):
+			g.ages[id & 127] = age
 	for i in mini(from.get_u8(), Block.LAMPS.size()):
 		g.fell(from.get_u8(), Vector2.from_angle(from.get_u8() * TAU / 256.0))
 	g.hot.clear()

@@ -15,6 +15,9 @@ static func all(expect_: Callable) -> void:
 	t.expect = expect_
 	t._spill()
 	t._fuse()
+	t._light()
+	t._shown()
+	t._told()
 	t._body()
 	t._sparks()
 	t._can()
@@ -85,7 +88,7 @@ func _spill() -> void:
 	world.cans.clear()
 	world.crates.clear()
 	p.pos = Vector2(8.5, 23.5)
-	p.carrying = 12
+	p.carrying = 6
 	var o := aimed(Vector2(30, 23.5))
 	go(world, 0.1, o)
 	o.use = true
@@ -96,13 +99,13 @@ func _spill() -> void:
 	var half := many(world.ground.petrol)
 	o.use = false
 	go(world, 0.5, o)
-	expect.call(half >= 3 and many(world.ground.petrol) == half and p.carrying == 12 - half * 3 / 2, "letting go keeps the rest in the can (%d m, %d left)" % [half, p.carrying])
+	expect.call(half >= 3 and many(world.ground.petrol) == half and p.carrying == 6 - half / 2, "letting go keeps the rest in the can (%d m, %d left)" % [half, p.carrying])
 	o.use = true
 	go(world, 4.0, o)
-	expect.call(p.carrying == 0 and many(world.ground.petrol) == 8, "a small can is a trail of 8 m (%d)" % many(world.ground.petrol))
+	expect.call(p.carrying == 0 and many(world.ground.petrol) == 12, "six seconds of light are a trail of 12 m (%d)" % many(world.ground.petrol))
 	go(world, 1.0, aimed(Vector2(30, 23.5), "use"))
 	world._begin_night()
-	expect.call(many(world.ground.petrol) == 8 and world.deeds.fire == 0, "and it is still there at night")
+	expect.call(many(world.ground.petrol) == 12 and world.deeds.fire == 0, "and it is still there at night")
 	p.pos = Block.GENERATOR + Vector2(0, 2)
 	p.carrying = 12
 	world.fuel = 5.0
@@ -118,8 +121,111 @@ func _fuse() -> void:
 	var part := many(world.ground.fire)
 	go(world, 0.8)
 	expect.call(part > 5 and part < 12 and many(world.ground.fire) == 17 and many(world.ground.petrol) == 0, "fire runs along the trail like a fuse (%d m after 0.7 s, then all 17)" % part)
-	go(world, 10.0)
+	go(world, Ground.BURNS)
 	expect.call(many(world.ground.fire) == 0, "each metre burns %d s" % Ground.BURNS)
+
+
+## In the dark they run and tear at boards like mad, not where something burns.
+func _light() -> void:
+	var gone := {}
+	for lit: bool in [false, true]:
+		var world := night()
+		world.fuel = 0.0
+		world.rush = 1.0
+		world.players[0].pos = Vector2(24, 23.5)
+		if lit:
+			world.ground.trail(Vector2(10.5, 21.5), Vector2(14.5, 21.5))
+			world.ground.light(Vector2(10.5, 21.5))
+			go(world, 0.6)
+		crowd(world, Vector2(10.5, 24.5), 1, Horde.WALKER, 2.0)
+		world.horde.kind[0] = Horde.BIG
+		world.planks = 1
+		world.place(Vector2(16.5, 23.5), 1, world.players[0])
+		go(world, 1.5)
+		gone[lit] = world.horde.x[0] - 10.5
+		world.hurt_boards(world.boards[0].cells[0], 10.0, Vector2.RIGHT)
+		gone[str(lit)] = World.BOARDS_HEALTH - world.boards[0].health
+	expect.call(gone[true] < gone[false] * 0.7, "fire is light: beside it they walk in the dark, too (%.1f m instead of %.1f)" % [gone[true], gone[false]])
+	expect.call(gone["true"] < gone["false"] * 0.5, "and don't tear at the boards like mad (%d instead of %d)" % [gone["true"], gone["false"]])
+
+
+## What a shove would do is the same as what it does.
+func _shown() -> void:
+	var world := World.new(1, 7)
+	world.horde = Horde.new()
+	var p := world.players[0]
+	p.pos = Block.HYDRANTS[0] + Vector2(0, 1.2)
+	var it := Reach.thing(world, p, p.pos)
+	var before := Reach.of(world, p, it)
+	expect.call(it == ["hydrant", 0] and before.word == "IT FLOODS" and not before.live, "beside a hydrant the street shows how far it will flood")
+	go(world, 0.1, aimed(Block.HYDRANTS[0], "shove"))
+	go(world, 8.0)
+	expect.call(many(world.ground.water) == before.cells.size(), "and so far it does (%d m)" % before.cells.size())
+	p.pos = Block.LAMPS[3] + Vector2(-1.2, 0)
+	it = Reach.thing(world, p, p.pos)
+	before = Reach.of(world, p, it)
+	expect.call(it == ["lamp", 3] and before.live and before.cells.size() == many(world.ground.water), "beside a lamp, all the water that will be live with it")
+	expect.call(Words.waits(world) == "NOTHING STANDS IN THEIR WAY", "water without a lamp is not counted as a trap")
+	go(world, 0.1, aimed(Block.LAMPS[3], "shove"))
+	go(world, 0.1)
+	expect.call(many(world.ground.wired) == before.cells.size() and many(world.ground.live) == 0, "by day one sees that it will be live, and it does nothing yet")
+	var over := func(_p: Vector2, _high: float) -> Vector2: return Vector2.ZERO
+	expect.call("COSTS LIGHT" in Hints._street(world, p, {}, over)[0][0], "and what it will cost: %s" % Hints._street(world, p, {}, over)[0][0])
+	world.ground.trail(Vector2(38, 23.5), Vector2(43, 23.5))
+	expect.call(Words.waits(world) == "%d M OF PETROL AND LIVE WATER IN THEIR WAY" % many(world.ground.petrol), "the night's first words count the traps: %s" % Words.waits(world))
+	world._begin_night()
+	go(world, 0.1)
+	expect.call(many(world.ground.live) == before.cells.size(), "and at night it is")
+	world.kind = Kinds.STORM
+	p.pos = Block.HYDRANTS[3] + Vector2(0, 1.2)
+	expect.call(Reach.of(world, p, Reach.thing(world, p, p.pos)).word == "LIVE AT EACH LIGHTNING", "before a storm it says that no lamp is needed")
+	p.pos = Block.LAMPS[9] + Vector2(-1.2, 0)
+	expect.call(Reach.thing(world, p, p.pos).is_empty(), "beside a lamp with no water in reach it says nothing")
+	# the sign that says RIGHT CLICK stands there exactly as long as a right click works
+	var wrong := 0
+	for step in 60:
+		p.pos = Block.HYDRANTS[4] + Vector2(-step * 0.1 - 0.3, 0)
+		var signs := Hints._street(world, p, {}, over)
+		wrong += int(world.ground.at_hand(p.pos, Block.HYDRANTS[4]).is_empty() == (not signs.is_empty() and "RIGHT CLICK" in signs[0][0]))
+	expect.call(wrong == 0, "RIGHT CLICK: OPEN IT is only said where it works (%d wrong)" % wrong)
+
+
+## The morning after, the same thing on purpose: once, near where I am.
+func _told() -> void:
+	var world := World.new(1, 7)
+	world.night = 2
+	world.wish = Kinds.RUNNERS
+	world._begin_day()
+	for i in 60:
+		world.step({})
+	world.deeds = {"gun": 200, "fire": 31, "current": 12, "blast": 0}
+	var p := world.players[0]
+	var knows := {"petrol": 1}
+	expect.call(Advice.now(world, 0, knows).get("what", "") != "water", "nothing about water far from any")
+	p.pos = Block.HYDRANTS[0] + Vector2(3, 2)
+	var say := Advice.now(world, 0, knows)
+	expect.call(say.what == "water" and "12" in say.text and say.at == Block.HYDRANTS[0], "beside a hydrant on their way: %s" % say.text)
+	var voice := Voice.new()
+	voice.learned = knows.duplicate()
+	var said := 0.0
+	for i in 30 * 40:
+		voice.hear(world, 0)
+		said += World.STEP * float(voice.said.get("what", "") == "water")
+	expect.call(said > 5.0 and said < Voice.PATIENT + 1.0, "it is said once a day, for %d s" % roundi(said))
+	world.ground.open_hydrant(0)
+	say = Advice.now(world, 0, knows)
+	expect.call(say.what == "lamp" and Advice.lamp_by(world.ground, 0) == 3, "then the lamp: %s" % say.text)
+	world.ground.fell(3, Vector2.RIGHT)
+	expect.call(Advice.now(world, 0, knows).get("lesson", "") != "water" and Advice.now(world, 0, {"petrol": 1, "water": 1}).get("lesson", "") != "water", "and no more when it lies in the water, or when they know")
+	p.pos = Vector2(16.5, 23.5)
+	p.carrying = 12
+	world.fuel = 20.0
+	var first := Advice.now(world, 0, knows)
+	world.fuel = 60.0
+	say = Advice.now(world, 0, knows)
+	expect.call(first.what == "pour" and say.what == "fire" and "31" in say.text, "with a can and light enough: %s" % say.text)
+	p.task = "spill"
+	expect.call(Advice.now(world, 0, knows).is_empty(), "while it is spilled nobody says to bring it home")
 
 
 func _body() -> void:
@@ -166,7 +272,7 @@ func _can() -> void:
 	p.pos = STREET + Vector2(6, 0)
 	world.cans.append(Vector3(STREET.x, STREET.y, 26))
 	go(world, 0.6, aimed(STREET, "fire"))
-	expect.call(world.cans.is_empty() and many(world.ground.fire) + many(world.ground.petrol) == 17, "a can that is shot bursts into a burning puddle (%d m)" % many(world.ground.fire))
+	expect.call(world.cans.is_empty() and many(world.ground.fire) + many(world.ground.petrol) == 9, "a can that is shot bursts into a burning puddle, and most of it is lost (%d m)" % many(world.ground.fire))
 	world = night()
 	p = world.players[0]
 	p.pos = STREET
@@ -174,7 +280,7 @@ func _can() -> void:
 	var o := aimed(STREET + Vector2(0.3, 0), "fire")
 	o.gun = Fighter.SHOTGUN
 	go(world, 2.0, o)
-	expect.call(world.cans.size() == 1 and many(world.ground.fire) == 0, "but not the one just put down to shoot")
+	expect.call(world.cans.size() == 1 and many(world.ground.fire) == 0, "but not the one at my feet")
 	world = night()
 	world.cans.append(Vector3(STREET.x, STREET.y, 12))
 	world.ground.trail(STREET - Vector2(4, 0), STREET)
@@ -190,7 +296,7 @@ func _boards() -> void:
 	world.place(STREET + Vector2(8, 0), 1, world.players[0])
 	world.ground.trail(STREET + Vector2(-1, -1), STREET + Vector2(-1, 1))
 	world.ground.light(STREET + Vector2(-1, 0))
-	go(world, 11.0)
+	go(world, Ground.BURNS + 1.0)
 	expect.call(world.boards.size() == 2 and world.boards[0].health < 1000.0 and world.boards[0].health > 100.0 and world.boards[1].health == World.BOARDS_HEALTH, "boards beside a fire burn down slowly (%d of %d left)" % [world.boards[0].health, World.BOARDS_HEALTH])
 
 
@@ -208,25 +314,24 @@ func _players() -> void:
 func _water() -> void:
 	var world := night()
 	var g := world.ground
-	g.trail(Vector2(21.5, 23.5), Vector2(15.5, 23.5))
-	g.light(Vector2(15.5, 23.5))
+	g.trail(Vector2(21.5, 23.5), Vector2(11.5, 23.5))
+	g.light(Vector2(11.5, 23.5))
 	go(world, 1.0)
 	g.open_hydrant(0)
 	go(world, 1.0)
 	var soon := many(g.water)
-	go(world, 6.0)
-	expect.call(soon > 1 and soon < 30 and many(g.water) > 35 and g.water[Block.cell_of(Vector2(21.5, 25))] == 1 and g.water[Block.cell_of(Vector2(21.5, 18))] == 0, "an open hydrant floods the street around it, not the houses (%d m after 1 s, then %d)" % [soon, many(g.water)])
-	expect.call(g.fire[Block.cell_of(Vector2(21.5, 23.5))] == 0.0 and g.fire[Block.cell_of(Vector2(15.5, 23.5))] > 0.0, "water puts fire out, only where it is")
+	go(world, Ground.FLOOD_TIME)
+	expect.call(soon > 1 and soon < 30 and many(g.water) > 60 and g.water[Block.cell_of(Vector2(21.5, 27))] == 1 and g.water[Block.cell_of(Vector2(21.5, 18))] == 0, "an open hydrant floods the road from house to house, not the houses (%d m after 1 s, then %d)" % [soon, many(g.water)])
+	expect.call(g.fire[Block.cell_of(Vector2(21.5, 23.5))] == 0.0 and g.fire[Block.cell_of(Vector2(11.5, 23.5))] > 0.0, "water puts fire out, only where it is")
 	g.spill(Vector2(22.5, 22.5))
 	expect.call(many(g.petrol) == 0, "no petrol stays in water")
 	crowd(world, Vector2(22.5, 22.5), 1, Horde.RUNNER)
 	crowd(world, Vector2(21.5, 23.5), 1)
 	world.horde.burn[1] = 3.0
 	go(world, 0.2)
-	expect.call(world.horde.down[0] > 0.0 and world.horde.down[1] <= 0.0, "runners slip in it, walkers don't")
-	expect.call(world.horde.burn[1] <= 0.0, "and it puts out who burns")
+	expect.call(world.horde.burn[1] <= 0.0, "it puts out who burns")
 	go(world, 3.0)
-	expect.call(world.horde.count == 2 and many(g.live) == 0, "without a lamp in it water is only water")
+	expect.call(world.horde.count == 2 and many(g.live) == 0 and world.horde.down[0] <= 0.0 and world.horde.health[0] == Horde.HEALTH[Horde.RUNNER], "without a lamp in it water is only water: nobody slips, nobody is hurt")
 
 
 func _lamp() -> void:
@@ -240,7 +345,7 @@ func _lamp() -> void:
 	go(world, 1.6, aimed(Block.HYDRANTS[0]))
 	go(world, 0.1, aimed(Block.HYDRANTS[0], "shove"))
 	p.pos = Vector2(30, 28)
-	go(world, 7.0)
+	go(world, 8.0)
 	expect.call(world.ground.open == [0] and many(world.ground.live) == many(world.ground.water) and many(world.ground.live) > 30, "and in the water of a hydrant it makes all of it live (%d m)" % many(world.ground.live))
 	crowd(world, Vector2(21.5, 22.5), 20, Horde.WALKER, 2.0)
 	var before := world.fuel
@@ -249,7 +354,7 @@ func _lamp() -> void:
 	expect.call(world.horde.count == 20 and at.distance_to(Vector2(21.5, 22.5)) < 1.2 and seen.get("shock", 0) in [3, 4], "bodies stop dead in it and twitch")
 	go(world, 2.0)
 	expect.call(world.deeds.current == 20 and world.horde.count == 0, "and are dead after two and a half seconds")
-	expect.call(before - world.fuel > 3.6 and before - world.fuel < 4.4, "each of them eats light (%.1f s in 3 s)" % (before - world.fuel))
+	expect.call(before - world.fuel > 3.4 and before - world.fuel < 4.0, "each of them eats light (%.1f s in 3 s)" % (before - world.fuel))
 	world.power = false
 	go(world, 0.1)
 	expect.call(many(world.ground.live) == 0, "without light there is no current")
@@ -285,9 +390,9 @@ func _storm() -> void:
 	go(world, 0.5)
 	expect.call(before == 0 and many(world.ground.live) > 30 and not world.lit(), "lightning makes all water live, without a lamp and without light")
 	expect.call(many(world.ground.fire) == 3 and many(world.ground.petrol) == 3, "it lights petrol near the generator it strikes")
-	go(world, 1.6)
+	go(world, Ground.BOLT)
 	expect.call(many(world.ground.live) == 0, "for a moment")
-	go(world, 3.4)
+	go(world, Ground.BURNS_WET - Ground.BOLT)
 	expect.call(many(world.ground.fire) == 0, "in the rain petrol burns half as long")
 
 
@@ -318,7 +423,13 @@ func _chain() -> void:
 	p.pos = Vector2(40, 23.5)
 	go(world, 0.5, aimed(Vector2(47.5, 23.5), "fire"))
 	go(world, 7.5)
-	expect.call(2 in world.ground.open and world.ground.lamps.has(4) and many(world.ground.live) > 25, "one nail into a barrel opens the hydrant, fells the lamp, and the street is live (%d m)" % many(world.ground.live))
+	var taste := many(world.ground.live)
+	expect.call(2 in world.ground.cracked and world.ground.lamps.has(4) and taste > 6 and taste < 26, "one nail into a barrel cracks the hydrant and fells the lamp: a live puddle, no more (%d m)" % taste)
+	expect.call(world.ground.hot.is_empty() and world.ground.wrecks.is_empty(), "a blast lights no car: only fire does")
+	p.pos = Block.HYDRANTS[2] + Vector2(0, 1.2)
+	go(world, 0.1, aimed(Block.HYDRANTS[2], "shove"))
+	go(world, 8.0)
+	expect.call(not 2 in world.ground.cracked and many(world.ground.live) > 60, "whoever opens it by hand has the whole road (%d m)" % many(world.ground.live))
 
 
 func _clean() -> void:
@@ -401,8 +512,10 @@ func _guest() -> void:
 	for i in l.mirror.world.horde.count:
 		burn += int(l.mirror.world.horde.burn[i] > 0.0)
 	expect.call(burn > 2, "and who burns (%d)" % burn)
+	w.ground.open_hydrant(3, false)
 	w.ground.set_hot(0)
 	link.run(0.4)
+	expect.call(g.cracked == [3] and w.ground.cracked == [3], "a guest sees a hydrant that only leaks")
 	var hot := g.hot.has(0)
 	link.run(4.5)
 	expect.call(hot and g.wrecks == w.ground.wrecks and 0 in g.wrecks and l.mirror.world.deeds == w.deeds and w.deeds.blast + w.deeds.fire > 0, "a guest sees a car burn and what is left, and what did it %s" % l.mirror.world.deeds)
@@ -416,7 +529,7 @@ func _guest() -> void:
 	w.ground.strike()
 	link.run(1.1)
 	var struck := many(g.live)
-	link.run(1.0)
+	link.run(Ground.BOLT)
 	expect.call(off == 0 and struck > 30 and many(g.live) == 0, "and a guest sees the lightning in the water, as long as it lasts")
 
 

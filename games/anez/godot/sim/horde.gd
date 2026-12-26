@@ -31,7 +31,6 @@ var stun := PackedFloat32Array()
 var down := PackedFloat32Array()  # seconds until it is back on its feet: it lies in the street, in nobody's way
 var burn := PackedFloat32Array()  # seconds it still burns
 var passed := PackedInt32Array()  # how many bodies its fire has come through
-var wet := PackedInt32Array()  # 1 while it stands in water
 var flash := PackedFloat32Array()  # 1 when just hurt
 var blink := PackedFloat32Array()  # just heard something: stands and looks there this long
 var heard := PackedFloat32Array()  # how long it still cares for the noise
@@ -64,7 +63,6 @@ func add(at: Vector2, what: int, pace: float) -> void:
 	ear.append(0)
 	led.append(0)
 	passed.append(0)
-	wet.append(0)
 	sees.append(0)
 	health.append(HEALTH[what])
 	speed.append(pace)
@@ -81,7 +79,7 @@ func remove(i: int) -> void:
 	for a: PackedFloat32Array in [x, z, ox, oz, vx, vz, kx, kz, wx, wz, health, speed, bite, stun, down, burn, flash, blink, heard]:
 		a[i] = a[count]
 		a.resize(count)
-	for b: PackedInt32Array in [kind, uid, _cell, _more, ear, sees, led, passed, wet]:
+	for b: PackedInt32Array in [kind, uid, _cell, _more, ear, sees, led, passed]:
 		b[i] = b[count]
 		b.resize(count)
 
@@ -163,7 +161,8 @@ func step(dt: float, world: World) -> void:
 		_head[c] = i
 		crowd[c] += 1
 
-	var rush := 1.0 + 0.95 * world.rush  # in the dark they run
+	var rush := 1.0 + 0.95 * world.rush  # in the dark they run, not in the light of a fire
+	var bright := world.ground.bright
 	var fade := exp(-5.0 * dt)
 	var turn := minf(1.0, 7.0 * dt)
 	for i in count:
@@ -188,7 +187,7 @@ func step(dt: float, world: World) -> void:
 		elif blink[i] > 0.0:
 			blink[i] -= dt
 		else:
-			var pace := minf(speed[i] * rush, FASTEST) / (1.0 + 0.16 * maxi(0, here - 2))
+			var pace := minf(speed[i] * (rush if not bright[c] else 1.0), FASTEST) / (1.0 + 0.16 * maxi(0, here - 2))
 			sx = wx[i] * pace
 			sz = wz[i] * pace
 		if here > 1:

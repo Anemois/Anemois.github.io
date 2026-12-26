@@ -174,7 +174,7 @@ func _draw() -> void:
 		draw_rect(here, Hud.AMBER, false, 3.0)
 	var on := track(here)
 	hud.write("SOUND", Vector2(on.position.x, here.position.y + 22), 18, Color(Hud.PAPER, 0.7), 0.0, true, self)
-	hud.write("M: OFF" if value else "M: ON", Vector2(on.end.x, here.position.y + 22), 18, Color(Hud.PAPER, 0.7), 1.0, true, self)
+	hud.write("M: MUTE" if value else "M: SOUND ON", Vector2(on.end.x, here.position.y + 22), 18, Color(Hud.PAPER, 0.7), 1.0, true, self)
 	draw_rect(on, Color(1, 1, 1, 0.16))
 	var x := on.position.x + on.size.x * value * 0.01
 	draw_rect(Rect2(on.position, Vector2(x - on.position.x, on.size.y)), Hud.AMBER)

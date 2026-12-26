@@ -8,20 +8,18 @@
 
 ## For the director
 
-Run 11 (2026-12-25, 16:06) worked on orders 1 and 2.
+Run 12 (2026-12-25, 17:06; cut off three times by the usage limit and continued by Anemois until 12-26) worked on order 2.
 
-**Order 1, the volume slider: done.** 0 to 100 on the title, in the pause, and at a loudspeaker beside the health; starts at 25, kept in `user://volume.json`. Measured in the web build: 80 s of a full night at 25 peak at -20.8 dB (the old mix clipped at +8), 0 is silent, a reload keeps it, dragging starts and builds nothing. Nobody has listened to it, and it was not tried inside the homepage card.
-
-**Order 2, depth: built, NOT done. `kit.py check` is RED, so the web build was exported without it.** Fix this first.
-- **The idea:** petrol is light, fire or current. Three rules, the same everywhere (`sim/ground.gd`): petrol burns (hold E with a can: 12 s of light or 8 m of fire; any spark lights it), water carries current (shove a hydrant open, shove a lamp into it; every body in it eats light), and noise and boards lead them in. A burning car goes up after 4 s. Dawn counts what did it.
-- **Red in `days()`:** night 3 alone holds 3 of 5 after a good day and also 3 of 5 after a wasted one; night 3 as a pair 1 of 3; a whole run as a pair 0 of 3. In `kinds.gd` LAZY now holds the herd on luck 9100, in `jobs.gd` the split pair loses on 9704. A helper had swapped those two lucks for others that pass; I put the old ones back.
-- **The lazy line got worse.** Night 2, ten lucks from 91000, lazy held before and after: ONE ROAD 1, 1; RUNNERS 1, 5; STORM 0, 2; THE HERD 2, 3. Likely cause, not proven: blasts open pools by accident and runners slip in them. For pairs the same pools seem to eat the light (gone at about 65 to 70 s).
-- **Two plans that hold equally often: not reached.** Bots of `test/planner.gd`: FIRE held 4 of 10 on ONE ROAD, 5 on RUNNERS, 2 on THE HERD, 0 of 5 in a STORM; CURRENT 3 on RUNNERS, 2 in a STORM, not run on the other two. The outlines' plan holds 8 to 10. All these numbers are from versions shortly before the last one: print them again.
-- **OUTSIDE TESTER** (never saw the code, 5 minutes at 2 to 3 fps): "12 S OF LIGHT OR 8 M OF FIRE explains the choice very well." Spilled a can by hand and understood it. Petrol by night "looks great". Water: "pretty and reads as electric", but no text says so, and nobody was in the pool. They made two different plans: burn a far can across the street, or save all petrol, open the hydrant and lure them through.
-- **Never done by hand:** opening a hydrant, felling a lamp, lighting a trail, a whole night. Host and guest show the same fire and water (by eye).
-- **Small things the tester saw:** BRING IT TO THE GENERATOR stays while one spills; HOLD E can cover a hydrant; petrol is hard to see at night; "M: OFF" reads like a state; at 640x360 HEARD THAT is unreadable for a guest; a can's +12 lies over GO ON in the pause.
-- **From run 10, still open:** THE HERD can't be read from the street; a barricade of RUNNERS cuts through a parked car.
-- **Never tried for real:** a person playing or hearing it, 60 fps on a real graphics card, the Render relay (blocked here).
+**Order 2, depth: done but for fire as a plan.** `kit.py check` is green again. **What was wrong:** accidents won and plans didn't.
+- **An accident is a taste now, a set-up is strong.** A blast only cracks a hydrant (2 m puddle), nobody slips in dead water, a shot can leaves a small puddle. Opened by hand (right click) a hydrant floods the road from house to house, a lamp shoved in makes it live, and in a STORM every lightning does. Petrol: 12 s of light or 24 m of fire, and fire is light: near it they walk.
+- **Seen before it is done:** beside a hydrant or lamp the street shows how far the water will get. By day the pool sparks faintly and says what it costs. The night's first line counts the traps, a number climbs over fire and pool, and the next morning the voice offers the same thing on purpose, once.
+- **Held of ten** (night 2, lucks from 95000, fixed before looking, printed again after the last change; ONE ROAD, RUNNERS, STORM, THE HERD): outlines 10, 8, 9, 7; CURRENT (hydrants and lamps, no boards) 8, 10, 9, 6; **FIRE 2, 0, 0, 3**; LAZY 2, 3, 2, 0. Lazy over forty lucks is as before the ground systems (10, 10, 1, 9 against 10, 8, 1, 9).
+- **OUTSIDE TESTER** (never saw the code; opened a hydrant, felled a lamp, laid and lit a trail by hand, each into the night): "12 S OF LIGHT OR 24 M OF FIRE: the best sentence in the game." Fire: "one shot, 11 at once, then 131 and burning bodies running at me. I'd tell a friend. Water: only half, because I barely saw it." Two plans: a live pool with every can in the generator, or half a can across the crosswalk with barricades behind it. "I believe in B. A only with a full tank."
+- **Fixed after that test, not tested by an outsider again:** RIGHT CLICK stood there before the shove reached; the price of live water was hidden by day; NOTHING STANDS IN THEIR WAY over a live pool; the counter jumped back; IT HOWLS over the main line; nothing said how to light petrol.
+- **Checks changed:** THE HERD on one luck is now eight lucks, night 3 as a pair is now nights 2 and 3 on six lucks (three were a coin toss; ten gave 6 good and 3 wasted). New: CURRENT at least 10 of 16, LAZY at most 6 of 16.
+- **Weak:** CURRENT is nearly as good on every kind, so it lacks a counter. Fire kills 250 to 650 on ONE ROAD but is over in 15 s: a hard blow, not a plan. The water fight happens at the top edge of the picture, half behind the main line. "TONIGHT: THE CROWD" with its signs was not understood.
+- **Never tried for real:** a person playing or hearing it, two people by hand at night, a whole night by hand to dawn, 60 fps on a real graphics card, the Render relay (blocked here).
+- **From run 10, still open:** THE HERD can't be read from the street; a barricade of RUNNERS cuts through a parked car. At 640x360 HEARD THAT is unreadable for a guest.
 
 ## The game now
 
@@ -29,7 +27,7 @@ Run 11 (2026-12-25, 16:06) worked on orders 1 and 2.
 
 One rainy block as a toy diorama, text like a stencilled emergency notice. **By day** (60 s, warm light) the tank holds 8 of tonight's 92 seconds. Petrol cans lie about, two near (+12), three far (+26), elsewhere each day: you carry one at a time, slower, and it pours at the generator. Also planks, shells, health; barricades go up within 9 m, into an outline if one is near, and chevrons show the ways the horde will take. There is more than one player can fetch. Four parked cars, others each day, still have a battery (a red mark blinks over them); holding E 2.5 s at a dead one wires it. **At night** 310 bodies come from 2 entrances, in three packs and one last wave of half of them. In the light they walk; when the petrol ends or the generator breaks they run, nearly as fast as you. Holding E hammers a barricade up again, and cans still lying about can be fetched in the dark. The bar on top shows how far the light reaches. **Nights 2 and 3** (`sim/kinds.gd`): ONE ROAD (3200 on both: one entrance, a river without a pause), RUNNERS (640, 680: packs that sprint under the lamps too), STORM (500, 420: five lightnings stop the generator, seen 3 s before; hold E, and the returning light throws them over; thunder drowns noise), THE HERD (1300, 1250: boards don't stop them, but who comes near a howling car far from the generator leaves town, LED AWAY). By day the street shows it: outlines, sky, waiting crowd, dashing runners, chevrons. **After night 3** the lamps go off from the north, about 300 run after you, and the bus comes in the south after 14 s, straight through them. When you lose, the game shows what would have saved you.
 
-**What lies in the street**: `sim/ground.gd` (rules), `view/soaked.gd` (draws it, and lights the street through the texture `fire_map`), `view/deeds.gd` (the choice on a can, what a shot would do, the count at dawn). `view/synth.gd` makes the waves, `sound.gd` mixes, `volume.gd` is the slider. `&petrol=6`, `&water=6`, `&hotcar=3` on any day or night: a trail, a live pool, a burning car after so many seconds.
+**What lies in the street**: `sim/ground.gd` (rules), `view/soaked.gd` (draws it, and lights the street through the texture `fire_map`), `view/reach.gd` (what a shove would do, before it is done), `view/deeds.gd` (the choice on a can, what a shot would do, the count at night and at dawn). `view/synth.gd` makes the waves, `sound.gd` mixes, `volume.gd` is the slider. `&petrol=6`, `&water=6`, `&hotcar=3` on any day or night: a trail, a live pool, a burning car after so many seconds.
 
 **The voice**: `view/advice.gd` (what matters most now, a pure function), `voice.gd` (when it is said: 13 s, then 12 s of silence, until learned), `radio.gd` (draws it). `ask.gd` stands between the hands and the World, so bots and tests never meet the question. `lesson.gd` is what would have saved you, `news.gd` every big text, `sim/steps.gd` how far something is on foot.
 
@@ -41,10 +39,13 @@ With friends: up to four, the host is on the street at once and friends drop in 
 
 ## Traps
 
-- Chains now happen by accident on most nights (barrel, car 4 s later, lamp, live water that eats light): tests need `barrels.clear()` and all cars in `ground.wrecks`. One changed number flips single lucks, so three pairs prove nothing.
+- Barrels and cars go up by accident in most nights: tests need `barrels.clear()` and all cars in `ground.wrecks`. One changed number flips single lucks, so three pairs prove nothing.
+- A longer arm for hydrants and lamps (2.6 m instead of 1.9) fells lamps in the middle of a fight: a pair then won 5 whole runs of ten instead of 7. So the sign says STEP UP TO IT until a shove reaches.
+- LAZY does not stand at the generator: it runs for cans from second 5. Read a trace before blaming a rule. In a fire or water plan boards and extra trails cost the bot its petrol, and that decides the night.
+- A new `class_name` needs `--import` before any run in a copy, or `main.gd` won't parse. `grep` in a pipe to a file shows nothing until the table ends.
 - One `Order` used again in the next step hides fresh presses (`p.last` is the same object). Packed arrays are shared on assignment: `duplicate()` them to compare. Ground's static tables must be complete before others see them: `days()` plays in threads.
 - On the web sounds play as samples: bus volume works, a limiter and the peak meters don't. The levels are in `Sound.MIX`. Sounds are made one a frame, 41 of them: at 3 fps wait 15 s.
-- `Image.resize` gives rubbish on RGBAH without an error: blur in RGBAF. `play.mjs` can't right-click or hold two keys: import `launch` and `openGame` from it.
+- `Image.resize` gives rubbish on RGBAH without an error: blur in RGBAF. `play.mjs` can't right-click or hold two keys: import `launch` and `openGame` from it and keep one page open.
 - **After any change to `bot.gd` or the numbers in `world.gd`, print the proof again** on new lucks (last number): `<godot> --headless --path . --script res://test/kinds_table.gd -- 2,3 1,2,3,4 0,1,2,8,9 10 9300` (PLAN, LAZY, USUAL, 8 is PLAN without a can, 9 after a wasted day). Always look at 8 too: a wall that is too good makes petrol pointless, and no other number shows it, `days_table.gd` (`0 1 6 900`, `whole 1 8 900`, `bus 1 8 900`) and `seen_table.gd` (`night 3 5 900`, `shell 5 900`, `new 10 25000 all`: also after any change to what the voice says). A bot that plays the night better also rescues wasted days.
 - For pairs: `pairs_table.gd -- 2,3 1,2,3,4 0,1,2,3 6 9900` (nights, kinds, plans, lucks, first), 2 to 4 s a night. Run long tables from a copy of the project, so that edits don't disturb them. At 440 alive a higher `MORE` presses hardly more: petrol, the dark and who can pour decide a pair's night.
 - Whole stops: `roads_table.gd -- 1,2,3,4 0,1 4 11300` (starts, plans, lucks, first), 5 to 8 s a night when 440 are alive all the time.
@@ -72,9 +73,11 @@ With friends: up to four, the host is on the street at once and friends drop in 
 
 ## Learned from the web
 
-- Rules for whole materials, not for single things, and no one answer that beats all (Game Maker's Toolkit on systemic games): https://amara.org/subtitles/9nZEAcMokr8o/en/3/download/The%20Rise%20of%20the%20Systemic%20Game%20%20Game%20Makers%20Toolkit.en.txt
+- A rule with one exception is a rule nobody trusts, and most of what combines is also a drawback (Breath of the Wild): https://saschb2b.github.io/game-mechanics/games/zelda-botw/chemistry-engine
+- Every strong option has a cost and something that counters it, so none is always best (Orcs Must Die): https://ludusnovus.net/2015/05/06/orcs-must-die-blocking-strategies/
+- Rules for whole materials, not for single things (Game Maker's Toolkit on systemic games): https://amara.org/subtitles/9nZEAcMokr8o/en/3/download/The%20Rise%20of%20the%20Systemic%20Game%20%20Game%20Makers%20Toolkit.en.txt
 - The crowd runs straight into fire, cans light each other, and a stray shot can spoil it (Left 4 Dead): https://left4dead.fandom.com/wiki/Gas_can
-- A lesson opens on an event, closes when the player does it, and stops for good after a few times (Left 4 Dead 2's instructor): https://developer.valvesoftware.com/wiki/List_of_L4D2_Instructor_Messages
+- A lesson opens on an event, closes when the player does it, and stops for good after a few times (Left 4 Dead 2): https://developer.valvesoftware.com/wiki/List_of_L4D2_Instructor_Messages
 - The crowd turning away even from those it was biting is what makes a lure loved (Left 4 Dead's pipe bomb): https://left4dead.fandom.com/wiki/Pipe_Bomb
-- Fixed places to build leave when and in what order as the choice, and can be put where it is dangerous (Thronefall): https://gamedeveloper.com/design/mastering-minimalism-and-layering-complexity-with-strategy-game-thronefall
+- Fixed places to build leave when and in what order as the choice (Thronefall): https://gamedeveloper.com/design/mastering-minimalism-and-layering-complexity-with-strategy-game-thronefall
 - Put every threat on the board, and throw out what testers can't read there (Into the Breach): https://gamedeveloper.com/design/-i-into-the-breach-i-dev-on-ui-design-sacrifice-cool-ideas-for-the-sake-of-clarity-every-time-

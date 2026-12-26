@@ -1091,8 +1091,8 @@ func _spill(p: Fighter) -> void:
 	if p.using < 0.15 or p.spilt_at.distance_to(p.pos) < 0.9 or ground.spill(p.pos) == 0:
 		return
 	p.spilt_at = p.pos
-	p.carrying = maxi(0, p.carrying - 1 - p.spilt % 2)  # one and a half on average, see Ground.METRE
 	p.spilt += 1
+	p.carrying -= int(p.spilt % 2 == 0)  # see Ground.METRE
 	waiting = false
 	events.append({"what": "spill", "who": p.id, "at": p.pos})
 	if p.carrying == 0:
@@ -1223,7 +1223,7 @@ static func bleed_time(downs: int) -> float:
 func bite_player(p: Fighter, much: float, way: Vector2) -> void:
 	if p.sore <= 0.0:
 		# in a storm it is dark five times: there the dark must leave time to hold E
-		p.sore = SORE_DARK if phase == NIGHT and not lit() and kind != Kinds.STORM else SORE
+		p.sore = SORE_DARK if phase == NIGHT and not lit() and kind != Kinds.STORM and not ground.bright[Block.cell_of(p.pos)] else SORE
 		hurt_player(p, much, way)
 
 
@@ -1323,7 +1323,7 @@ func _shoot(p: Fighter) -> void:
 	if not mirror:
 		for far: float in [1.0, 1.9, 2.7, 3.5]:
 			if _ray(p.pos, p.aim, far) >= far:
-				ground.spark(self, p.pos + p.aim * far, 0.6, p.left_can)
+				ground.light(p.pos + p.aim * far, 0.6)  # a can only bursts when it is aimed at
 		noises.make(Noises.SHOT, p.pos, p.id)
 
 
@@ -1353,7 +1353,7 @@ func _hit_mark(p: Fighter, reach: float) -> bool:
 	if far > reach or _ray(p.pos, p.pos.direction_to(p.mark), far) < far - 0.5:
 		return false
 	if not mirror:
-		ground.spark(self, p.mark, 0.8, p.left_can)
+		ground.spark(self, p.mark, 0.8, p.pos)
 	for b in barrels:
 		if b.distance_to(p.mark) < 0.8:
 			if not fuses.has(b) and not mirror:
@@ -1623,7 +1623,7 @@ func hurt_boards(cell: int, much: float, way: Vector2, wild := true) -> void:
 	if not b:
 		return
 	if phase == NIGHT and wild:
-		much *= (Kinds.TRAMPLE if kind == Kinds.HERD else 1.0) * (1.0 if lit() else WILD)
+		much *= (Kinds.TRAMPLE if kind == Kinds.HERD else 1.0) * (1.0 if lit() or ground.bright[cell] else WILD)
 	var all := wall_of(b)
 	if b.wall:
 		much /= BRACED * all.size()

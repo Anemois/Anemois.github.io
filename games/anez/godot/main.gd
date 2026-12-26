@@ -9,6 +9,7 @@ var world: World
 var crowd: Crowd
 var effects: Effects
 var soaked: Soaked
+var reach: Reach
 var deeds: Deeds
 var props: Props
 var loud: Loud
@@ -80,9 +81,10 @@ func _ready() -> void:
 	sound = Sound.new()
 	hud = Hud.new()
 	soaked = Soaked.new()
+	reach = Reach.new()
 	soaked.street = street.paint
 	soaked.effects = effects
-	for node: Node in [crowd, effects, soaked, props, loud, outlines, sound]:
+	for node: Node in [crowd, effects, soaked, reach, props, loud, outlines, sound]:
 		add_child(node)
 	rain = Shapes.multi(Shapes.upright_quad(Shapes.paint("rain"), 0.012, 0.42), 420)
 	for i in 420:
@@ -556,6 +558,7 @@ func _process(dt: float) -> void:
 	soaked.draw(dt if not halted and freeze <= 0.0 else 0.0, world, part, clock, 1.0 - sky.day)
 	props.draw(dt, world, part, clock)
 	outlines.draw(dt, world, world.player(me), voice.said, clock, not hud.screen in ["title", "join"])
+	reach.draw(dt, world, world.player(me), _mouse(0.0), hud.screen == "")
 	omens.draw(dt if not halted else 0.0, world, clock, sky.day)
 	loud.matters = outlines.car if hud.screen == "" else -1
 	loud.now = outlines.now
@@ -573,6 +576,7 @@ func _process(dt: float) -> void:
 	deeds.world = world
 	deeds.me = me
 	deeds.mouse = _mouse(0.0)
+	deeds.reach = reach
 	radio.world = world
 	radio.me = me
 	hud.others = team.panels() + tonight.panels() + jobs.panels() + radio.panels() + deeds.panels()
@@ -659,6 +663,7 @@ func _show_events() -> void:
 	loud.take(events)
 	jobs.take(events)
 	omens.take(events)
+	deeds.take(events)
 	if hud.screen in ["title", "join"]:
 		return
 	sound.take(events, _seen_one().pos, me)
@@ -684,7 +689,8 @@ func _trace() -> void:
 
 ## Hints I have understood, and what I feel.
 func _mine(e: Dictionary) -> void:
-	if Voice.TEACHES.has(e.what) and (e.what != "ready" or e.on) and not bot and voice.done(Voice.TEACHES[e.what] as String, world):
+	# by night a lamp may have fallen by accident: that teaches nothing
+	if Voice.TEACHES.has(e.what) and (e.what != "ready" or e.on) and (e.what != "lamp" or world.phase == World.DAY) and not bot and voice.done(Voice.TEACHES[e.what] as String, world):
 		book.learned = voice.learned
 		if not dev.has("dev") or dev.has("save"):
 			book.save()
@@ -724,8 +730,10 @@ func _news(e: Dictionary) -> void:
 			if world.phase == World.NIGHT:
 				shouts.append([("+%d" if e.who == me else Team.called(e.who as int) + ": +%d") % e.kind, Block.GENERATOR, 0.0])
 		"boom": tips.barrel = true
-		"hydrant": tips.hydrant = tips.get("hydrant", 0) + 1
-		"lamp": tips.lamp = tips.get("lamp", 0) + 1
+		"fire": tips.lit = true
+		"hydrant", "lamp":
+			if world.phase == World.DAY:  # by hand
+				tips[e.what] = tips.get(e.what, 0) + 1
 		"alarm":
 			tips.alarm = true
 			if _shared() and e.who != me and e.who < 4:

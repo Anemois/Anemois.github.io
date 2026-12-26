@@ -9,8 +9,9 @@ const EVERY := 3  # steps between two looks at the street
 const PATIENT := 13.0  # so long a lesson is repeated to somebody who doesn't follow it
 const HUSH := 12.0  # and then it is quiet about that for a while
 const ONCE: Array[String] = ["shoot", "hammer"]  # once a day is enough
-const LESSONS: Array[String] = ["petrol", "build", "bell", "shoot", "shove", "hammer", "fix", "wire"]
-const TEACHES := {"poured": "petrol", "built": "build", "shove": "shove", "hammer": "hammer", "shot": "shoot", "nail": "shoot", "wired": "wire", "ready": "bell"}  # what happened to me -> the lesson
+const TRICKS: Array[String] = ["fire", "water", "lamp"]  # said once a day at most
+const LESSONS: Array[String] = ["fire", "water", "petrol", "build", "bell", "shoot", "shove", "hammer", "fix", "wire"]
+const TEACHES := {"poured": "petrol", "built": "build", "shove": "shove", "hammer": "hammer", "shot": "shoot", "nail": "shoot", "wired": "wire", "ready": "bell", "spill": "fire", "lamp": "water"}  # what happened to me -> the lesson
 
 var said := {}  # see Advice.now, empty when silent
 var age := 0.0  # seconds this has been said
@@ -37,7 +38,7 @@ func hear(world: World, me: int) -> void:
 		next = {}
 	if next.get("what", "") == said.get("what", ""):
 		if next and not next.urgent and age > PATIENT:
-			_hushed[next.what] = _clock + HUSH
+			_hushed[next.what] = _clock + (HUSH if not next.what in TRICKS else 999.0)
 			next = {}
 		said = next
 	elif age > HOLD or said.is_empty() or (next and next.urgent and not said.urgent):

@@ -1,10 +1,9 @@
 extends RefCounted
 ## The kinds of night: that each really follows its own rule, that a day can hold it, and that guests get it too. Also
-## the strays of the first day and the can that is put down to shoot. Run by run.gd; the table: kinds_table.gd.
+## the strays of the first day and the can that is put down to shoot. Run by run.gd, which also plays a little of the table (kinds_table.gd).
 
 var expect: Callable
 var noise: GDScript = load("res://test/noise.gd")
-var plans: GDScript = load("res://test/plans.gd")
 
 
 static func all(expect_: Callable) -> void:
@@ -18,7 +17,6 @@ static func all(expect_: Callable) -> void:
 	t._can()
 	t._strays()
 	t._guest()
-	t._held()
 
 
 static func night(kind: int, which := 2, luck := 7) -> World:
@@ -196,10 +194,3 @@ func _guest() -> void:
 	w.time = Kinds.strikes(w.luck_, 2)[0] - 2.0
 	wire.run(1.0)
 	expect.call(copy.omen() > 0.0 and absf(copy.omen() - w.omen()) < 0.5, "and sees the lightning coming")
-
-
-## A little of the table.
-func _held() -> void:
-	var led: Dictionary = plans.play(2, 9100, Kinds.HERD, Bot.AUTO)
-	var lazy: Dictionary = plans.play(2, 9100, Kinds.HERD, Bot.LAZY)
-	expect.call(led.held and led.led > 300 and not lazy.held, "a herd is held by leading %d away, and not by the gun alone" % led.led)

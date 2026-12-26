@@ -131,6 +131,8 @@ static func notes(world: World, i: Fighter, tips: Dictionary, over: Callable) ->
 		return out
 	if i.carrying and world.swarmed() and i.pos.distance_to(Block.GENERATOR) < 7.0:
 		out.append(["TOO MANY AROUND IT TO POUR", over.call(Block.GENERATOR, 3.0)])
+	elif i.carrying and world.phase == World.NIGHT and world.fuel >= world.tank() - 1.0 and i.pos.distance_to(Block.GENERATOR) < 4.0:
+		out.append(["TANK FULL: WAIT, OR SPILL IT IN THEIR WAY", over.call(Block.GENERATOR, 3.0)])
 	if world.phase == World.DAY and world.fuel >= world.tank() - 1.0:
 		for c in world.cans:
 			if i.pos.distance_to(Vector2(c.x, c.y)) < 2.6:

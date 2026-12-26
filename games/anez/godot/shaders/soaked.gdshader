@@ -67,6 +67,10 @@ void fragment(){
 		colour = vec3(0.010, 0.009, 0.013) * light + sheen * thin * (light * mix(0.030, 0.15, night) + sky * mix(0.16, 0.35, night) + 0.012 * night) + mirror * (0.07 + 0.22 * sheen);
 		colour += light * vec3(0.16, 0.12, 0.13) * (1.0 - smoothstep(0.24, 0.40, s.r + grain * 0.13)) * night;
 		colour += (light * mix(0.05, 0.10, night) + 0.05 * night + 0.03 + mirror * 1.2) * smoothstep(0.22, 0.38, small.x + wave.y * 0.6);
+		// by night its edge shimmers by itself, and a glint runs through it: petrol must be found in the dark, too
+		float rim = smoothstep(0.17, 0.26, s.r + grain * 0.10) * (1.0 - smoothstep(0.30, 0.52, s.r + grain * 0.10));
+		float glint = smoothstep(0.86, 1.0, sin((p.x + p.y) * 0.9 - clock * 2.6) * 0.5 + 0.5);
+		colour += (vec3(1.0, 0.42, 0.62) * (0.16 + 0.10 * sheen.b) * rim + vec3(1.0, 0.62, 0.55) * 0.10 * glint) * night;
 		cover = oil * 0.90;
 	}
 	if(wet > 0.0){

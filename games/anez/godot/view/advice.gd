@@ -10,6 +10,8 @@ const LAST := 66.0  # by then the last wave is there: nobody is sent far any mor
 const STRAYED := 13.0  # metres from the generator
 const SPARE := 6.0  # seconds of light one wants to come home with
 const LULL := 14.0  # metres in which hardly anybody may be before it is called quiet
+const TRICK := 9.0  # metres: a hydrant or a lamp this near is worth a word
+const LIGHT_FIRST := 30.0  # seconds in the tank before petrol is good for anything else
 const WEAK := 0.45  # a wall with less left than this needs a hammer, not praise
 
 
@@ -120,7 +122,12 @@ static func _calls(world: World, i: Fighter, dark: bool) -> Dictionary:
 static func _day(world: World, i: Fighter, learned: Dictionary, before: Dictionary) -> Dictionary:
 	var left := world.day_time - world.time
 	var room := world.fuel < world.tank() - 1.0
+	var trick := _trick(world, i, learned, left)
+	if trick:
+		return trick
 	if i.carrying:
+		if i.task == "spill":
+			return {}
 		return _say("pour", "BRING IT TO THE GENERATOR", Block.GENERATOR, "", false, "petrol") if room and not knows(learned, "petrol") else {}
 	var shared := world.players.size() > 1
 	var petrol := Jobs.mine(world, i.id, Fighter.PETROL)
@@ -146,6 +153,49 @@ static func _day(world: World, i: Fighter, learned: Dictionary, before: Dictiona
 		# only when nothing is left to fetch: while there is, the day is worth more than an early night
 		return _say("bell", "%s. ENTER: %s" % ["ALL PETROL IS IN" if room else "TANK FULL", "READY FOR THE NIGHT" if shared else "START THE NIGHT"], Block.BELL, "ENTER", false, "bell")
 	return {}
+
+
+## From the second day on, once, where it lies on tonight's way: what the street did last night by accident, now on purpose.
+static func _trick(world: World, i: Fighter, learned: Dictionary, left: float) -> Dictionary:
+	if world.night < 2 or left < 16.0 or world.routes.is_empty():
+		return {}
+	var g := world.ground
+	if i.carrying:
+		if learned.get("fire", 0) > 0 or world.fuel < LIGHT_FIRST or i.task == "spill" or not _on_their_way(world, i.pos, 2.5) or i.pos.distance_to(Block.GENERATOR) < 7.0:
+			return {}
+		return _say("fire", ("FIRE KILLED %d: " % world.deeds.fire if world.deeds.fire > 0 else "") + "HOLD E, SPILL IT ACROSS THEIR WAY", i.pos + Vector2(0, 1.5), "E", false, "fire")
+	if learned.get("water", 0) > 0:
+		return {}
+	var why := "CURRENT KILLED %d: " % world.deeds.current if world.deeds.current > 0 else ""
+	for id in g.open:
+		if not id in g.cracked and not g.wires(g.pool_of(PackedInt32Array([Block.cell_of(Block.HYDRANTS[id])]))):
+			var lamp := lamp_by(g, id)
+			if lamp >= 0 and i.pos.distance_to(Block.LAMPS[lamp]) < TRICK:
+				return _say("lamp", "NOW A LAMP: SHOVE IT INTO THE WATER", Block.LAMPS[lamp], "RIGHT", false, "water")
+	for id in Block.HYDRANTS.size():
+		if not id in g.open and i.pos.distance_to(Block.HYDRANTS[id]) < TRICK and _on_their_way(world, Block.HYDRANTS[id], 4.0):
+			return _say("water", why + ("OPEN THIS HYDRANT: LIGHTNING GOES INTO WATER" if world.kind == Kinds.STORM else "OPEN THIS HYDRANT, ON THEIR WAY"), Block.HYDRANTS[id], "RIGHT", false, "water")
+	return {}
+
+
+## The nearest lamp that would reach the water of that hydrant, or -1.
+static func lamp_by(g: Ground, id: int) -> int:
+	var best := -1
+	var near := Ground.FLOODS + 1.0
+	for lamp in Block.LAMPS.size():
+		var far := Block.LAMPS[lamp].distance_to(Block.HYDRANTS[id])
+		if far < near and not g.lamps.has(lamp):
+			near = far
+			best = lamp
+	return best
+
+
+static func _on_their_way(world: World, at: Vector2, near: float) -> bool:
+	for way in world.routes:
+		for spot in way:
+			if spot.distance_squared_to(at) < near * near:
+				return true
+	return false
 
 
 # --- what lies where ---

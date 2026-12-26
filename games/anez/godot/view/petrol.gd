@@ -4,6 +4,7 @@ extends Control
 ## the way to the generator for whoever has one in their arms.
 
 const WIDE := 620.0
+const THIRSTY := 0.2  # seconds of light a second: from here on the water is worth a word
 const HALF := 42.0  # of a pointer at the edge, with its arrow
 const CAR := -1  # instead of what a can is worth
 const DEAD_CAR := -2
@@ -40,7 +41,8 @@ func _draw() -> void:
 	if not world or hud.screen in ["title", "join", "end", "fork"]:
 		return
 	if world.phase == World.DAY or world.phase == World.NIGHT:
-		_marks()
+		if hud.screen != "pause":
+			_marks()
 		_bar()
 
 
@@ -64,6 +66,11 @@ func _bar() -> void:
 	if low or not on:
 		amber = amber.lerp(Hud.RED, 0.5 + 0.5 * sin(_age * 12.0))
 	draw_rect(Rect2(from, bar.position.y, to - from, bar.size.y), amber if on else Color(amber, 0.45))
+	var drunk := Ground.DRAINS * world.ground.shocked if night and world.lit() else 0.0
+	if drunk > THIRSTY:
+		# what the current takes in the next ten seconds, on top of the time that passes
+		var bite := minf(drunk * 10.0 * per, to - from)
+		draw_rect(Rect2(to - bite, bar.position.y, bite, bar.size.y), Deeds.BLUE.lerp(Color.WHITE, 0.5 + 0.5 * sin(_age * 31.0) * sin(_age * 17.0)))
 	var mine := world.player(me)
 	if mine and mine.carrying:
 		# what the can in my arms would add
@@ -87,7 +94,10 @@ func _bar() -> void:
 		var way := Vector2.from_angle(k * TAU / 8.0)
 		draw_line(sun + way * 12.0, sun + way * 17.0, Hud.AMBER, 3.0)
 	var bad := night and (low or not world.lit())
-	hud.write(Words.light(world), Vector2(size.x * 0.5, 47), 25, Hud.RED.lightened(0.25) if bad else Hud.PAPER, 0.5, true, self)
+	if drunk > THIRSTY and not low:
+		hud.write("THE WATER DRINKS YOUR LIGHT", Vector2(size.x * 0.5, 47), 25, Deeds.BLUE.lightened(0.3), 0.5, true, self)
+	else:
+		hud.write(Words.light(world), Vector2(size.x * 0.5, 47), 25, Hud.RED.lightened(0.25) if bad else Hud.PAPER, 0.5, true, self)
 
 
 ## A can over every can, at the edge for those outside the picture, and the generator for whoever carries.

@@ -12,6 +12,7 @@ const FLAMES := 900
 const HALOS := 90
 const FLOATS := 20  # per instance, as in crowd.gd
 const TIPS := 0.5  # seconds a lamp takes to fall
+const FAINT := 84  # of 255: the current a pool shows by day
 const FLAME := 0.0
 const SMOKE := 1.0
 const SPARK := 2.0
@@ -104,11 +105,11 @@ func draw(dt: float, world: World, part: float, clock: float, night: float) -> v
 # --- the two pictures ---
 
 func _look(g: Ground, horde: Horde) -> void:
-	var now := [g.petrol, g.water, g.live, g.fire]
+	var now := [g.petrol, g.water, g.live, g.fire, g.wired]
 	var bodies := horde.burn.count(0.0) < horde.count
 	if not _busy and not bodies and g.hot.is_empty() and now == _before:
 		return
-	_before = [g.petrol.duplicate(), g.water.duplicate(), g.live.duplicate(), g.fire.duplicate()]
+	_before = [g.petrol.duplicate(), g.water.duplicate(), g.live.duplicate(), g.fire.duplicate(), g.wired.duplicate()]
 	_busy = false
 	_burning.clear()
 	var petrol := g.petrol
@@ -124,7 +125,8 @@ func _look(g: Ground, horde: Horde) -> void:
 		var f := int(minf(fire[c] * 0.5, 1.0) * 255.0) if fire[c] > 0.0 else 0
 		var w := 255 if water[c] else 0
 		var a := 255 if live[c] else 0
-		if not (p | f | w | a) and not (_seen[o] | _seen[o + 1] | _seen[o + 2] | _seen[o + 3]):
+		var ready := FAINT if a == 0 and g.wired[c] else a  # by day it only shows that it will be live
+		if not (p | f | w | ready) and not (_seen[o] | _seen[o + 1] | _seen[o + 2] | _seen[o + 3]):
 			continue
 		if f:
 			_burning.append(c)
@@ -138,11 +140,11 @@ func _look(g: Ground, horde: Horde) -> void:
 		var np := _seen[o] + clampi(p - _seen[o], -26, 52)
 		var nf := _seen[o + 1] + clampi(f - _seen[o + 1], -40, 90)
 		var nw := _seen[o + 2] + clampi(w - _seen[o + 2], -20, 24)
-		_busy = _busy or np != p or nf != f or nw != w or _seen[o + 3] != a
+		_busy = _busy or np != p or nf != f or nw != w or _seen[o + 3] != ready
 		_seen[o] = np
 		_seen[o + 1] = nf
 		_seen[o + 2] = nw
-		_seen[o + 3] = a
+		_seen[o + 3] = ready
 		var x := c % Block.W
 		var z := c / Block.W
 		for k: Vector2i in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:

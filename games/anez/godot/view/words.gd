@@ -61,8 +61,28 @@ static func light(world: World) -> String:
 
 
 static func night(world: World) -> String:
+	return "%d COME FROM %s.  %s" % [world.total, from_where(world), waits(world)]
+
+
+## What the day has left in their way, whatever it is made of.
+static func waits(world: World) -> String:
+	var g := world.ground
+	var out := PackedStringArray()
 	var stands := world.boards.size()
-	return "%d COME FROM %s.  %s" % [world.total, from_where(world), "NOTHING STANDS IN THEIR WAY" if stands == 0 else ("1 BARRICADE STANDS" if stands == 1 else "%d BARRICADES STAND" % stands)]
+	if stands:
+		out.append("1 BARRICADE" if stands == 1 else "%d BARRICADES" % stands)
+	var metres := g.petrol.count(1)
+	if metres > 2:
+		out.append("%d M OF PETROL" % metres)
+	if g.wired.count(1):
+		out.append("LIVE WATER")
+	elif world.kind == Kinds.STORM and g.water.count(1):
+		out.append("WATER FOR THE LIGHTNING")
+	if out.is_empty():
+		return "NOTHING STANDS IN THEIR WAY"
+	var last := out[-1]
+	out.remove_at(out.size() - 1)
+	return "%s IN THEIR WAY" % (last if out.is_empty() else ", ".join(out) + " AND " + last)
 
 
 static func dawn(world: World) -> String:

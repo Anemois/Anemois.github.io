@@ -1,18 +1,23 @@
 class_name Ground
 extends RefCounted
 ## What lies on the street and what it does to whoever stands in it. Three rules, the same everywhere: petrol burns,
-## water carries current and puts out fire, and whatever stands in it suffers. One entry per cell of the grid.
+## water carries current and puts out fire, and whatever stands in it suffers. Fire is light, too. One entry per cell of the grid.
 ## What is done to it (spill, light, open_hydrant, fell, set_hot) needs no World; what comes of it happens in step().
 
-const BURNS := 10.0  # seconds one metre of petrol burns
-const BURNS_WET := 5.0  # in the rain of a STORM
+const BURNS := 14.0  # seconds one metre of petrol burns
+const BURNS_WET := 7.0  # in the rain of a STORM
 const RUNS := 12.0  # metres a second: the fire along the petrol
-const METRE := 1.5  # seconds of light in one metre of a trail
-const FLOODS := 5  # metres around a hydrant that end up under water
-const FLOOD_TIME := 6.0  # seconds until they are
+const METRE := 0.5  # seconds of light in one metre of a trail
+const FLOODS := 7  # metres around a hydrant that end up under water: a road from house to house
+const LEAKS := 2  # and around one that a blast has only cracked: whoever wants the street opens it by hand
+const CAN_WIDE := 0.45  # metres: a shot this near to a can hits it
+const ARM := 3.5  # but only from this far: the one put down to shoot stays whole
+const BURSTS := 0.17  # of a can that is shot: the rest is lost, whoever wants a trail pours it out
+const SHINES := 4.0  # metres around a flame that are in the light
+const FLOOD_TIME := 7.0  # seconds until they are
 const LAMP_LONG := 4.0  # metres: a lamp lying in the street reaches this far
 const CAR_FUSE := 4.0  # seconds from the first flame to the bang
-const BREAKS := 5.6  # metres: a blast this near opens hydrants and fells lamps
+const BREAKS := 4.6  # metres: a blast this near cracks hydrants and fells lamps
 const AT_HAND := 1.9  # metres: near enough to shove a hydrant or a lamp
 
 const FLAMES := 30.0  # what burning does to a body in a second
@@ -20,12 +25,12 @@ const BODY_BURNS := 3.0  # seconds it burns on out of the fire
 const GENERATIONS := 3  # so often a fire goes on from body to body
 const PASS := 0.5  # seconds between two tries to pass it on
 const SHOCK := 24.0  # what live water does to a body in a second
+const BOLT_SHOCK := 80.0  # and with a lightning in it
 const BIG_SUFFERS := 3.0  # the big ones take this much more of both
-const DRAINS := 0.014  # seconds of light a second for each body in live water
-const SLIP := 0.9  # seconds a runner lies who comes into water
+const DRAINS := 0.012  # seconds of light a second for each body in live water
 const HURTS_YOU := 7.0  # fire or current, a second: a mistake, not the end of the night
-const BURNS_BOARDS := 60.0  # a second, for each burning metre beside them
-const BOLT := 1.5  # seconds all water is live after a lightning
+const BURNS_BOARDS := 45.0  # a second, for each burning metre beside them
+const BOLT := 3.0  # seconds all water is live after a lightning
 const BOLT_NEAR := 8.0  # metres around the generator where it lights petrol
 const CAR_WARM := 2.0  # seconds one burning body must stand at a car until it burns, too
 
@@ -36,6 +41,8 @@ var fire := PackedFloat32Array()  # seconds it still burns here
 var water := PackedByteArray()  # 1: under water
 var live := PackedByteArray()  # 1: under water with current in it, right now
 var open: Array[int] = []  # places in Block.HYDRANTS that run
+var cracked: Array[int] = []  # those of them that only leak
+var bright := PackedByteArray()  # 1: in the light of a fire
 var lamps: Dictionary = {}  # place in Block.LAMPS -> the way it fell, a unit vector
 var hot: Dictionary = {}  # place in Block.CARS -> seconds until it goes up
 var wrecks: Array[int] = []  # cars that did
@@ -56,7 +63,8 @@ var _wet := PackedInt32Array()  # the cells under water
 var _reach: Dictionary = {}  # hydrant -> [cell, second it gets wet], in that order
 var _got: Dictionary = {}  # hydrant -> how many of them are
 var _pool := PackedInt32Array()  # which water a cell belongs to
-var _wired := PackedInt32Array()  # cells of the pools with a lamp in them
+var wired := PackedByteArray()  # 1: a lamp lies in this pool, so it is live as long as the lamps are on
+var _wired := PackedInt32Array()  # the same as a list of cells
 var _mixed := false  # water or lamps have changed
 var _state := 0
 var _warm: Dictionary = {}  # car -> how long flames have touched it
@@ -64,6 +72,7 @@ var _half: Array[int] = [0, 0]  # bodies in live water, for each half of them
 var _ablaze: Array[int] = [0, 0]
 var _shocks: Dictionary = {}  # pool -> [bodies, sum of their places]
 var _tick := 0
+var _shone := false
 
 static var _walls: PackedByteArray
 static var _car_by: PackedByteArray  # the car a cell lies beside, plus 1
@@ -84,7 +93,7 @@ func _init() -> void:
 
 ## A clean street: no petrol, no fire, hydrants shut, lamps up, no wrecks.
 func clear() -> void:
-	for a: PackedByteArray in [petrol, water, live]:
+	for a: PackedByteArray in [petrol, water, live, wired, bright]:
 		a.resize(Block.W * Block.H)
 		a.fill(0)
 	fire.resize(Block.W * Block.H)
@@ -92,6 +101,7 @@ func clear() -> void:
 	_pool.resize(Block.W * Block.H)
 	_pool.fill(0)
 	open.clear()
+	cracked.clear()
 	wrecks.clear()
 	for d: Dictionary in [lamps, hot, ages, _fuse, _reach, _got, _warm, _shocks]:
 		d.clear()
@@ -142,13 +152,18 @@ func light(at: Vector2, near := 0.8) -> bool:
 	return any
 
 
-func open_hydrant(id: int) -> bool:
-	if id in open or id < 0 or id >= Block.HYDRANTS.size():
+## All the way, or only cracked: then somebody can still open it.
+func open_hydrant(id: int, wide := true) -> bool:
+	if id < 0 or id >= Block.HYDRANTS.size() or (id in open and not (wide and id in cracked)):
 		return false
-	open.append(id)
+	if not id in open:
+		open.append(id)
+	cracked.erase(id)
+	if not wide:
+		cracked.append(id)
 	ages[id] = 0.0
 	_got[id] = 0
-	_reach[id] = _flood(Block.HYDRANTS[id])
+	_reach[id] = flood(Block.HYDRANTS[id], FLOODS if wide else LEAKS)
 	_news.append({"what": "hydrant", "id": id, "at": Block.HYDRANTS[id]})
 	return true
 
@@ -186,7 +201,7 @@ func at_hand(from: Vector2, mark: Vector2) -> Array:
 	for what: String in ["hydrant", "lamp"]:
 		var all: Array[Vector2] = Block.HYDRANTS if what == "hydrant" else Block.LAMPS
 		for id in all.size():
-			if from.distance_to(all[id]) > AT_HAND or (id in open if what == "hydrant" else lamps.has(id)):
+			if from.distance_to(all[id]) > AT_HAND or ((id in open and not id in cracked) if what == "hydrant" else lamps.has(id)):
 				continue
 			var off := mark.distance_to(all[id])
 			if off > 1.3 and from.direction_to(mark).dot(from.direction_to(all[id])) < 0.6:
@@ -215,6 +230,38 @@ static func lamp_cells(id: int, way: Vector2) -> PackedInt32Array:
 		if not cell in out:
 			out.append(cell)
 		d += 0.5
+	return out
+
+
+## Does a lamp lie on any of these cells?
+func wires(cells: PackedInt32Array) -> bool:
+	for id: int in lamps:
+		for cell in lamp_cells(id, lamps[id] as Vector2):
+			if cell in cells:
+				return true
+	return false
+
+
+## All the water that hangs together with some of these cells, also where it only gets to in a moment. Empty when they stay dry.
+func pool_of(cells: PackedInt32Array) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var grown := true
+	var left: Array[PackedInt32Array] = []
+	for id in open:
+		var one := PackedInt32Array()
+		for f: Vector2 in _reach[id]:
+			one.append(int(f.y))
+		left.append(one)
+	while grown:
+		grown = false
+		for one in left.duplicate():
+			var touch := false
+			for cell in one:
+				touch = touch or cell in cells or cell in out
+			if touch:
+				out.append_array(one)
+				left.erase(one)
+				grown = true
 	return out
 
 
@@ -271,7 +318,7 @@ func _around(at: Vector2, many: int) -> PackedInt32Array:
 
 
 ## Where the water of a hydrant gets to, and when: around walls, but under cars, fences and barricades.
-static func _flood(at: Vector2) -> Array[Vector2]:
+static func flood(at: Vector2, metres := FLOODS) -> Array[Vector2]:
 	var W := Block.W
 	var from := Block.cell_of(at)
 	var far := {from: 0.0}
@@ -284,7 +331,7 @@ static func _flood(at: Vector2) -> Array[Vector2]:
 			if _walls[n] == Block.WALL or (slant and (_walls[(c / W) * W + n % W] == Block.WALL or _walls[(n / W) * W + c % W] == Block.WALL)):
 				continue
 			var d: float = far[c] + (1.4 if slant else 1.0)
-			if d <= FLOODS + 0.5 and d < far.get(n, INF) - 0.01:
+			if d <= metres + 0.5 and d < far.get(n, INF) - 0.01:
 				far[n] = d
 				todo.append(n)
 	var out: Array[Vector2] = []
@@ -396,6 +443,24 @@ func _burn(world: World) -> void:
 				if i < world.cans.size() and fire[Block.cell_of(Vector2(world.cans[i].x, world.cans[i].y))] > 0.0:
 					burst(world, i)
 	_fresh = PackedInt32Array()
+	if _tick % 6 == 0:
+		_shine()
+
+
+## Whoever is near a fire stands in its light.
+func _shine() -> void:
+	if not _shone and _alight.is_empty():
+		return
+	bright.fill(0)
+	_shone = not _alight.is_empty()
+	var far := int(SHINES)
+	for cell in _alight:
+		for dz in range(-far, far + 1):
+			var row := cell + dz * Block.W
+			if row >= 0 and row < bright.size():
+				var wide := int(sqrt(SHINES * SHINES - dz * dz))
+				for c in range(maxi(row - wide, 0), mini(row + wide + 1, bright.size())):
+					bright[c] = 1
 
 
 func _boards(world: World) -> void:
@@ -409,7 +474,7 @@ func _boards(world: World) -> void:
 				break
 
 
-## A can bursts: a burning puddle, as big as what was in it.
+## A can bursts: a burning puddle, a small part of what was in it.
 func burst(world: World, can: int) -> void:
 	var c := world.cans[can]
 	var at := Vector2(c.x, c.y)
@@ -417,16 +482,16 @@ func burst(world: World, can: int) -> void:
 	for p in world.players:
 		if p.left_can and p.left_can.distance_squared_to(at) < 0.1:
 			p.left_can = Vector2.ZERO
-	if spill(at, maxi(3, roundi(c.z / METRE))) and not light(at, 1.5):
+	if spill(at, maxi(3, roundi(c.z / METRE * BURSTS))) and not light(at, 1.5):
 		_news.append({"what": "fire", "at": at})
 
 
-## A shot, a nail or a cracker there: petrol and cans go up, only the one put down to shoot does not.
-func spark(world: World, at: Vector2, near := 0.8, spare := Vector2.ZERO) -> void:
+## A shot, a nail or a cracker there: petrol goes up, and a can that is really hit. Nobody shoots the can at their own feet.
+func spark(world: World, at: Vector2, near := 0.8, by := Vector2.INF) -> void:
 	light(at, near)
 	for i in range(world.cans.size() - 1, -1, -1):
 		var can := Vector2(world.cans[i].x, world.cans[i].y)
-		if can.distance_to(at) < near and not (spare and can.distance_squared_to(spare) < 0.1):
+		if can.distance_to(at) < (CAN_WIDE if by != Vector2.INF else near) and can.distance_to(by) > ARM:
 			burst(world, i)
 			return
 
@@ -434,13 +499,10 @@ func spark(world: World, at: Vector2, near := 0.8, spare := Vector2.ZERO) -> voi
 func blast(world: World, at: Vector2, wide: float) -> void:
 	for id in Block.HYDRANTS.size():
 		if Block.HYDRANTS[id].distance_to(at) < BREAKS:
-			open_hydrant(id)
+			open_hydrant(id, false)
 	for id in Block.LAMPS.size():
 		if Block.LAMPS[id].distance_to(at) < BREAKS:
 			fell(id, at.direction_to(Block.LAMPS[id]))
-	for car in Block.CARS.size():
-		if Noises.car_away(car, at) < wide * 0.6:
-			set_hot(car)
 	light(at, wide)
 	for i in range(world.cans.size() - 1, -1, -1):
 		if i < world.cans.size() and Vector2(world.cans[i].x, world.cans[i].y).distance_to(at) < wide * 0.6:
@@ -473,6 +535,7 @@ func _current(world: World) -> void:
 ## Water that touches is one pool, and one lamp in it is enough.
 func _connect() -> void:
 	_pool.fill(0)
+	wired.fill(0)
 	_wired = PackedInt32Array()
 	var lying := {}
 	for id: int in lamps:
@@ -497,6 +560,8 @@ func _connect() -> void:
 					cells.append(n)
 		if touched:
 			_wired.append_array(cells)
+			for c in cells:
+				wired[c] = 1
 
 
 func _cars(world: World) -> void:
@@ -536,10 +601,6 @@ func _bodies(world: World) -> void:
 		if flooded:
 			if water[c]:
 				h.burn[i] = 0.0
-				if h.wet[i] == 0:
-					h.wet[i] = 1
-					if h.kind[i] == Horde.RUNNER and h.down[i] <= 0.0:
-						h.knock(i, Vector2(h.vx[i], h.vz[i]).normalized(), 4.0, SLIP)
 				if live[c]:
 					here += 1
 					h.stun[i] = maxf(h.stun[i], 0.2)
@@ -550,9 +611,8 @@ func _bodies(world: World) -> void:
 					var sum: Array = _shocks.get_or_add(_pool[c], [0, Vector2.ZERO])
 					sum[0] += 1
 					sum[1] += Vector2(h.x[i], h.z[i])
-					_harm(world, i, SHOCK * dt, "current")
+					_harm(world, i, (BOLT_SHOCK if bolt > 0.0 else SHOCK) * dt, "current")
 				continue
-			h.wet[i] = 0
 		if fire[c] > 0.0:
 			h.burn[i] = BODY_BURNS
 			h.passed[i] = 0

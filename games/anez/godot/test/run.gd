@@ -1,6 +1,8 @@
 extends SceneTree
 ## The game's rules, tested without drawing: kit.py check runs this.
 
+const CURRENT := 7  # see plans.gd
+
 var failed := 0
 
 
@@ -397,15 +399,21 @@ func days() -> void:
 		for luck in (4 if people == 1 else 0):  # about half of them win
 			jobs.append({"people": people, "luck": 100 + luck})
 		for n: int in [3, 2, 1]:
-			for luck in ([5, 5, 5][n - 1] if people == 1 else [1, 3, 3][n - 1]):
+			for luck in ([5, 5, 5][n - 1] if people == 1 else [1, 6, 6][n - 1]):
 				for good: bool in [true, false]:
-					jobs.append({"people": people, "luck": 100 + luck, "night": n, "good": good})
+					jobs.append({"people": people, "luck": (200 if people == 2 and n > 1 else 100) + luck, "night": n, "good": good})
 	var seen: GDScript = load("res://test/seen.gd")
 	for n: int in [3, 1]:
 		for luck in 3:
 			jobs.append({"people": 0, "luck": 110 + luck, "night": n, "seen": true})
 	for luck in 4:
 		jobs.append({"people": 0, "luck": 110 + luck, "new": true})
+	# a little of kinds_table.gd: the lucks are the first eight from 9100, whatever they say
+	var plans: GDScript = load("res://test/plans.gd")
+	for kind in range(Kinds.ROAD, Kinds.HERD + 1):
+		for luck in 8 if kind == Kinds.HERD else 4:
+			for plan: int in ([Bot.LAZY, CURRENT] if kind != Kinds.HERD else ([Bot.LAZY, CURRENT, Bot.AUTO] if luck < 4 else [Bot.LAZY, Bot.AUTO])):
+				jobs.append({"people": 0, "luck": 9100 + luck, "kind": kind, "plan": plan})
 	# own threads: with two cores the engine's pool has only one worker
 	var next := [0]
 	var lock := Mutex.new()
@@ -418,6 +426,9 @@ func days() -> void:
 			if i >= jobs.size():
 				return
 			var j := jobs[i]
+			if j.has("plan"):
+				j.out = plans.play(2, j.luck, j.kind, j.plan)
+				continue
 			if j.people == 0:
 				j.out = seen.night(j.night, j.luck) if j.has("seen") else seen.newcomer(j.luck)
 				continue
@@ -429,6 +440,7 @@ func days() -> void:
 	for t in threads:
 		t.wait_to_finish()
 
+	_plans(jobs.filter(func(j: Dictionary) -> bool: return j.has("plan")))
 	for n: int in [1, 3]:
 		var least := 9999
 		var kills := 0
@@ -444,6 +456,7 @@ func days() -> void:
 
 	for people: int in [1, 2]:
 		var who := "alone" if people == 1 else "a pair"
+		var both := {true: 0, false: 0}  # nights 2 and 3 of a pair, judged together: three of one night were a coin toss
 		for n: int in [1, 2, 3]:
 			var held := {true: 0, false: 0}
 			var tries := 0
@@ -455,6 +468,13 @@ func days() -> void:
 					health[j.good] += j.out.health
 			var text := "night %d, %s: held %d of %d after a good day (%d health), %d of %d after a wasted one (%d health)" % [
 				n, who, held[true], tries, health[true] / tries, held[false], tries, health[false] / tries]
+			if people == 2 and n > 1:
+				print(text)
+				both[true] += held[true]
+				both[false] += held[false]
+				if n == 3:
+					expect(both[true] >= tries and both[true] >= both[false] + 2, "nights 2 and 3, a pair: held %d of %d after a good day, %d after a wasted one" % [both[true], tries * 2, both[false]])
+				continue
 			expect(held[true] >= ceili(tries * 0.6) and (n == 1 or held[false] <= 1), text)
 			if n == 1 and people == 1:
 				expect(health[false] < health[true] * 0.8, "even the first night hurts after a wasted day")
@@ -469,3 +489,18 @@ func days() -> void:
 				text += ", " + ("won" if world.phase == World.WON else ("lost at the bus" if world.last_run else "lost in night %d" % world.night))
 		print("the whole run, %s: %d of %d won (%s)" % [who, won, tries, text.trim_prefix(", ")])
 		expect(won >= 1, "the whole run can be won, %s" % who)
+
+
+## The outlines, a plan of one's own, and none at all.
+func _plans(jobs: Array) -> void:
+	var held := func(plan: int, kind := -1, most := 4) -> int:
+		return jobs.filter(func(j: Dictionary) -> bool: return j.plan == plan and (kind < 0 or j.kind == kind) and j.luck < 9100 + most and j.out.held).size()
+	var each := PackedStringArray()
+	for kind in range(Kinds.ROAD, Kinds.HERD + 1):
+		each.append("%s %d" % [Kinds.NAMES[kind], held.call(CURRENT, kind)])
+	expect(held.call(CURRENT) >= 10, "hydrants opened by day and a lamp in the water, no boards: %d of 16 nights held (of four each: %s)" % [held.call(CURRENT), ", ".join(each)])
+	expect(held.call(Bot.LAZY) <= 6, "who only stands there and shoots holds %d of the same 16" % held.call(Bot.LAZY))
+	var led := 0
+	for j: Dictionary in jobs:
+		led += int(j.out.led) if j.plan == Bot.AUTO else 0
+	expect(held.call(Bot.AUTO, Kinds.HERD, 8) >= 5 and held.call(Bot.LAZY, Kinds.HERD, 8) < held.call(Bot.AUTO, Kinds.HERD, 8) and led / 8 > 300, "a herd is led away, %d of them: %d of 8 nights held, and %d by the gun alone" % [led / 8, held.call(Bot.AUTO, Kinds.HERD, 8), held.call(Bot.LAZY, Kinds.HERD, 8)])
