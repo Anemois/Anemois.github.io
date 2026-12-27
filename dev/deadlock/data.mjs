@@ -245,6 +245,44 @@ try {
         expect((await neu.players.loadPlayer(null, id, {cache})) === P, "player: a second visit calls the API again");
         console.log(`player ${id}: ${P.games.length} games, ${Object.keys(P.lobbies).length} lobbies, ${P.history.length} in history, all parts the same`);
 
+        // the file's first three sheets: every number on today's tab, with every filter, is on the sheet
+        {
+
+            const file = await load("deadlock/next/papers/file/file.js"), pf = await load("deadlock/next/data/playerfile.js");
+            const H = neu.lookups.makeLookups(S).hero;
+            const patches = await neu.client.makeClient({base}).get("/v1/patches").catch(() => []);
+            // the numbers a page shows, read from its text (tags and attributes left out)
+            const numbers = (html) => {
+
+                const text = html.replace(/<(style|script)[^>]*>[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/g, " ");
+                const out = new Map();
+                for(const t of text.match(/[−+-]?\d[\d,.]*%?/g) || [])
+                    out.set(t, (out.get(t) || 0) + 1);
+                return out;
+
+            };
+            const hero = P.games[0]?.hero_id;
+            const cases = [{}, {mode: "ranked"}, {mode: "standard", range: "20"}, {result: "loss"}, {range: "all", result: "win"}, {hero: String(hero)}];
+            let checked = 0;
+            for(const tab of pf.TYPED) {
+
+                for(const f of cases) {
+
+                    const q = {...f, ...(tab === "overview" ? {} : {tab})};
+                    const was = await old.player.playerView(ctx, String(id), q);
+                    const now = file.filePaper(P, pf.fileState(new URLSearchParams(q).toString()), {H, patches});
+                    const a = numbers(typeof was === "string" ? was : ""), b = numbers(now);
+                    const lost = [...a].filter(([t, n]) => (b.get(t) || 0) < n).map(([t, n]) => `${t}×${n - (b.get(t) || 0)}`);
+                    expect(!lost.length, `file ${tab} ${JSON.stringify(f)}: today's numbers missing from the sheet: ${lost.slice(0, 12).join(" ")}`);
+                    checked += a.size;
+
+                }
+
+            }
+            console.log(`player file: ${pf.TYPED.length} sheets × ${cases.length} filters, ${checked} distinct numbers checked against today's tabs`);
+
+        }
+
         // a broken rank and match history are named, and an account with nothing is told apart
         const real = neu.client.makeClient({base});
         const broken = {gql: real.gql, get: (p, q) => (/\/rank$|match-history/.test(p) ? Promise.reject(new Error("HTTP 500")) : real.get(p, q))};

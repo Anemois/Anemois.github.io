@@ -410,11 +410,12 @@ export function createOffice(host, {onPick} = {}) {
                 return carry.moving;
 
             },
-            // the typed sheet's four corners on the screen, as drawerSpots gives them
-            sheetSpots() {
+            // the typed sheet's four corners on the screen, as drawerSpots gives them; "cover" gives
+            // the inside of the open front cover instead
+            sheetSpots(which = "sheet") {
 
                 const r = renderer.domElement.getBoundingClientRect();
-                return carry.sheetCorners().map((v) => {
+                return (which === "cover" ? carry.coverCorners() : carry.sheetCorners()).map((v) => {
 
                     const p = v.clone().project(camera);
                     return {x: (p.x + 1) / 2 * r.width, y: (1 - p.y) / 2 * r.height, behind: p.z > 1};

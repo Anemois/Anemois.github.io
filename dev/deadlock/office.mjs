@@ -19,6 +19,9 @@
 //   - the folder goes to the desk: lifted out, carried, laid open with the player's file readable on
 //     its sheet; Escape puts it back, then shuts the drawer, then the board; #/player/<id> opens at
 //     the desk; a partial file and a missing one each say so (ONLY=desk runs just this),
+//   - the player's file (ONLY=file): Overview, Heroes and Performance turn by click, tap and arrow
+//     keys, each sheet and filter keeps its address, Escape still puts the folder away, and on a
+//     phone the sheet fills the view,
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
@@ -27,6 +30,7 @@
 // Needs Playwright with Chromium, or playwright-core plus @sparticuz/chromium in the folder named
 // by PLAYWRIGHT_DIR. 3D runs in software (SwiftShader), so the first frame can take seconds.
 
+import {spawn} from "node:child_process";
 import {createRequire} from "node:module";
 import fs from "node:fs";
 import http from "node:http";
@@ -714,7 +718,10 @@ async function deskPath(browser, base, size) {
     let s = await deskState(tab);
     if(s.hash !== "#/player/1001" || s.place !== "desk" || !s.out || s.open < 1 || !s.shown)
         fail(`${w}px: after picking a folder the desk shows ${JSON.stringify({...s, text: undefined})}`);
-    if(s.name !== "anemone_main" || s.file !== "ready" || !/20.10/.test(s.text) || !s.text.includes("Played with"))
+    // the fake API has no detailed games: the sheet says so as today's page does, and the cover's card
+    // still sums up the match history
+    const card = await tab.evaluate(() => document.querySelector("#folder-cover").textContent);
+    if(s.name !== "anemone_main" || s.file !== "ready" || !/20 W · 10 L/.test(card) || !s.text.includes("Played with"))
         fail(`${w}px: the sheet reads "${s.name}" (${s.file}): ${s.text.slice(0, 200)}`);
     if(s.box.x < -1 || s.box.y < -1 || s.box.x + s.box.w > w + 1 || s.box.y + s.box.h > h + 1 || s.box.w < Math.min(330, w * 0.8) || s.size < 11.5)
         fail(`${w}px: the sheet is ${JSON.stringify(s.box)} at ${s.size}px, off the screen or too small to read`);
@@ -785,16 +792,120 @@ async function deskPath(browser, base, size) {
 }
 
 
+// The player's file: Overview, Heroes and Performance as sheets in the open folder, from the fake API
+// of dev/deadlock/mock-api.mjs (a player with 100 detailed games). Tabs turn by click, touch and the
+// arrow keys, each sheet and filter keeps its address, and the sheet fills a phone's height.
+async function fileSheets(browser, base, [w, h], mock) {
+
+    const tab = await browser.newPage({viewport: {width: w, height: h}, hasTouch: w < 500});
+    const errors = [];
+    tab.on("pageerror", (e) => errors.push(e.message));
+    await tab.route("**/*", async (route) => {
+
+        const url = new URL(route.request().url());
+        if(url.host !== "fake-api")
+            return offline(route);
+        const q = route.request();
+        const r = await fetch(mock + url.pathname + url.search, {method: q.method(), body: q.postData() || undefined, headers: {"content-type": q.headers()["content-type"] || "application/json"}}).catch(() => null);
+        return r ? route.fulfill({status: r.status, contentType: "application/json", body: await r.text()}) : route.abort();
+
+    });
+    const id = 1049966963;
+    const sheet = () => tab.evaluate(() => {
+
+        const s = document.querySelector("#folder-sheet");
+        const r = s.getBoundingClientRect();
+        return {hash: location.hash, file: document.body.dataset.file, shown: !s.hidden, sheet: s.dataset.sheet, h: r.height, top: r.top,
+            current: s.querySelector('.index-tabs [aria-current="page"]')?.textContent, figures: s.querySelectorAll(".fig").length,
+            tabs: [...s.querySelectorAll(".index-tabs a")].map((a) => a.textContent), focus: document.activeElement?.dataset?.turn,
+            count: s.querySelector(".filters .count")?.textContent, text: s.querySelector(".page")?.textContent.length || 0};
+
+    });
+    await tab.goto(base + `deadlock/next/index.html?api=http://fake-api#/player/${id}?tab=heroes`);
+    await tab.waitForFunction(() => ["ready", "partial"].includes(document.body.dataset.file), null, {timeout: 60000}).catch(() => {});
+    await deskSettled(tab);
+    await tab.waitForTimeout(400);
+    let s = await sheet();
+    if(s.current !== "Heroes" || s.sheet !== "heroes" || !s.shown || !s.text)
+        fail(`${w}px: #/player/${id}?tab=heroes shows ${JSON.stringify(s)}`);
+    if(s.tabs.length !== 7)
+        fail(`${w}px: the file has ${s.tabs.length} tabs, not seven`);
+    if(w < 500 && s.h < h * 0.75)
+        fail(`${w}px: the sheet is ${Math.round(s.h)} px tall on a ${h} px screen`);
+    await tab.screenshot({path: path.join(shots, `file-heroes-${w}.png`)});
+
+    // a click (a tap on a phone) on Performance turns the page, mid-turn picture, the address follows
+    const perf = '#folder-sheet .index-tabs a[data-turn="performance"]';
+    await (w < 500 ? tab.tap(perf) : tab.click(perf));
+    await tab.waitForTimeout(150);
+    await tab.screenshot({path: path.join(shots, `file-turning-${w}.png`)});
+    await tab.waitForTimeout(500);
+    s = await sheet();
+    if(s.hash !== `#/player/${id}?tab=performance` || s.current !== "Performance" || s.figures < 4)
+        fail(`${w}px: Performance tab gave ${JSON.stringify(s)}`);
+    await tab.screenshot({path: path.join(shots, `file-performance-${w}.png`)});
+
+    // the keyboard: Left from Performance turns back to Heroes, then to Overview
+    await tab.focus(perf);
+    await tab.keyboard.press("ArrowLeft");
+    await tab.keyboard.press("ArrowLeft");
+    await tab.waitForTimeout(500);
+    s = await sheet();
+    if(s.hash !== `#/player/${id}` || s.current !== "Overview" || s.focus !== "overview")
+        fail(`${w}px: two Left arrows gave ${JSON.stringify(s)}`);
+    await tab.screenshot({path: path.join(shots, `file-overview-${w}.png`)});
+
+    // a filter changes the sheet and the address, in place
+    const before = s.count;
+    await tab.selectOption('#folder-sheet select[aria-label="Range"]', {label: "Last 20"});
+    await tab.waitForTimeout(500);
+    s = await sheet();
+    if(s.hash !== `#/player/${id}?range=20` || s.count === before)
+        fail(`${w}px: the range filter gave ${JSON.stringify(s)} (before: ${before})`);
+    // a tab not typed yet opens today's page
+    const away = await tab.getAttribute('#folder-sheet .index-tabs a.away', "href");
+    if(!/^\.\.\/index\.html#\/player\/\d+\?tab=laning/.test(away || ""))
+        fail(`${w}px: the Laning tab leads to ${away}`);
+    // Escape still puts the folder away: the tabs replaced the address, they added no steps
+    await tab.keyboard.press("Escape");
+    await deskSettled(tab);
+    s = await sheet();
+    if(s.hash !== "#/players" || s.shown)
+        fail(`${w}px: Escape from a turned file left ${JSON.stringify(s)}`);
+    for(const e of errors)
+        fail(`${w}px file: ${e}`);
+    await tab.close();
+
+}
+
 fs.mkdirSync(shots, {recursive: true});
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}/`;
 const browser = await launch();
 try {
 
-    // ONLY=desk runs just the desk's paths, while working on it
-    for(const size of SIZES)
-        await deskPath(browser, base, size);
-    if(process.env.ONLY !== "desk") {
+    // ONLY=file runs just the player's file (and always runs first), ONLY=desk the desk's paths, ONLY=leads the board
+    const mockPort = 8990 + Math.floor(Math.random() * 100);
+    const mock = spawn(process.execPath, [path.join(here, "mock-api.mjs"), String(mockPort)], {stdio: "ignore"});
+    await new Promise((r) => setTimeout(r, 500));
+    try {
+
+        for(const size of SIZES)
+            await fileSheets(browser, base, size, `http://127.0.0.1:${mockPort}`);
+
+    }
+    finally {
+
+        mock.kill();
+
+    }
+    if(process.env.ONLY === "leads")
+        for(const size of SIZES)
+            await leads(browser, base, size);
+    if(!process.env.ONLY || process.env.ONLY === "desk")
+        for(const size of SIZES)
+            await deskPath(browser, base, size);
+    if(!process.env.ONLY) {
 
         for(const size of SIZES)
             await office(browser, base, size);

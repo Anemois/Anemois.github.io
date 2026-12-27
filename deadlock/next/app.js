@@ -103,7 +103,7 @@ function connect(office, drawer, desk) {
         const place = placeFromHash();
         const text = searchFromHash();
         const player = playerFromHash();
-        desk.show(player, {from: pickedFrom, instant: instant || reduced.matches});
+        desk.show(player, {from: pickedFrom, instant: instant || reduced.matches, query: location.hash.split("?")[1] || ""});
         pickedFrom = null;
         // a lead lifted by the click that left the board lies back down
         if(place !== "board")
@@ -229,7 +229,7 @@ async function start() {
         let wired = null;
         drawer = createDrawer({office, caseFile, card, inside: document.getElementById("drawer-open"),
             reduced: () => reduced.matches, onPick: (id, {u, v}) => wired?.openFile(id, office.drawerPoint(u, v))});
-        const desk = createDesk({office, caseFile, sheet: document.getElementById("folder-sheet"), names: (id) => drawer.nameOf(id)});
+        const desk = createDesk({office, caseFile, sheet: document.getElementById("folder-sheet"), cover: document.getElementById("folder-cover"), names: (id) => drawer.nameOf(id)});
         wired = connect(office, drawer, desk);
         visit = wired.visit;
         card.addEventListener("submit", (e) => {

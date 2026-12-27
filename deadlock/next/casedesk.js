@@ -3,7 +3,10 @@
 // The sheet says when the file came only in part, or not at all. Back puts the folder away.
 
 import { loadPlayer } from "./data/players.js";
-import { overviewPaper, waitingPaper, failedPaper } from "./papers/overview.js";
+import { waitingPaper, failedPaper } from "./papers/overview.js";
+import { filePaper } from "./papers/file/file.js";
+import { coverCard } from "./papers/file/cover.js";
+import { fileState, SHEETS } from "./data/playerfile.js";
 import { lineUp } from "./office/paper.js";
 
 // nothing that names or sums up the player came: no profile, no history and no games
@@ -12,9 +15,15 @@ const nothingCame = (P) => !P || (P.missing.includes("profile") && P.missing.inc
 
 // `sheet`: the element lined up with the folder's sheet; `names(id)`: a name already known for
 // that id (from the drawer's tab), shown while the file loads
-export function createDesk({ office, caseFile, sheet, names = () => "" }) {
+// a phone's screen: the sheet is lifted off the folder to fill the view, and the cover's card stays in the room
+const narrow = () => innerWidth < 640;
+const ease = (t) => t * t * (3 - 2 * t);
 
-    const state = { id: null, asked: 0, status: "idle" };
+
+// `cover`: the element lined up with the inside of the open front cover
+export function createDesk({ office, caseFile, sheet, cover = null, names = () => "" }) {
+
+    const state = { id: null, asked: 0, status: "idle", file: fileState(""), P: null, patches: [] };
     let focusSheet = false;
 
     const say = (status) => {
@@ -30,6 +39,8 @@ export function createDesk({ office, caseFile, sheet, names = () => "" }) {
         state.id = id;
         say("loading");
         sheet.innerHTML = waitingPaper(id, names(id));
+        if(cover)
+            cover.innerHTML = coverCard({id, history: []}, {fallbackName: names(id)});
         sheet.scrollTop = 0;
         await caseFile.ready?.catch(() => {});
         let P = null;
@@ -53,8 +64,14 @@ export function createDesk({ office, caseFile, sheet, names = () => "" }) {
         }
         else {
 
-            const hero = (h) => caseFile.lookups?.hero(h).name || `Hero ${h}`;
-            sheet.innerHTML = overviewPaper(P, { hero, fallbackName: names(id) });
+            state.P = P;
+            if(cover)
+                cover.innerHTML = coverCard(P, {fallbackName: names(id)});
+            // the patch list dates the Performance sheet's "patch by patch"; without it that part is left out
+            state.patches = await (caseFile.cache?.live("patches", () => caseFile.api.get("/v1/patches")) ?? caseFile.api.get("/v1/patches")).catch(() => []);
+            if(asked !== state.asked)
+                return;
+            type();
             say(P.missing.length ? "partial" : "ready");
 
         }
@@ -63,10 +80,67 @@ export function createDesk({ office, caseFile, sheet, names = () => "" }) {
 
     }
 
+    // type the file's current sheet; `turn` = the paper is turned over to it
+    function type(turn = 0) {
+
+        const H = (h) => caseFile.lookups?.hero(h) || { name: `Hero ${h}`, slug: String(h) };
+        const focused = document.activeElement?.closest?.(".folder-sheet") ? document.activeElement.dataset.turn || (document.activeElement.matches("select") ? document.activeElement.getAttribute("aria-label") : null) : null;
+        sheet.innerHTML = filePaper(state.P, state.file, { H, patches: state.patches, fallbackName: names(state.id) });
+        sheet.dataset.sheet = state.file.tab;
+        if(turn) {
+
+            const page = sheet.querySelector(".page");
+            page?.classList.add(turn > 0 ? "turn-next" : "turn-back");
+            sheet.scrollTop = Math.min(sheet.scrollTop, sheet.querySelector(".index-tabs")?.offsetTop || 0);
+
+        }
+        // keep the keyboard where it was: on the tab or filter just used
+        if(focused)
+            sheet.querySelector(`[data-turn="${focused}"], select[aria-label="${focused}"]`)?.focus({ preventScroll: true });
+
+    }
+
+    // a tab or a filter: the address changes in place, so Back still puts the folder away
+    const turnTo = (address) => {
+
+        if(location.hash === address)
+            return;
+        // replaceState keeps the step's own state (so Back still knows it's ours); then the office reads the address
+        history.replaceState(history.state, "", address);
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+
+    };
+
     sheet.addEventListener("click", (e) => {
 
         if(e.target.closest(".retry") && state.id)
             load(state.id);
+        const tab = e.target.closest("a[data-turn]");
+        if(tab && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) {
+
+            e.preventDefault();
+            turnTo(tab.getAttribute("href"));
+
+        }
+
+    });
+    sheet.addEventListener("change", (e) => {
+
+        if(e.target.matches("select[data-filter]"))
+            turnTo(e.target.value);
+
+    });
+    // left and right arrows on a tab turn to the sheet beside it
+    sheet.addEventListener("keydown", (e) => {
+
+        const tab = e.target.closest?.("a[data-turn]");
+        if(!tab || (e.key !== "ArrowRight" && e.key !== "ArrowLeft"))
+            return;
+        const all = [...sheet.querySelectorAll("a[data-turn]")];
+        const next = all[(all.indexOf(tab) + (e.key === "ArrowRight" ? 1 : all.length - 1)) % all.length];
+        e.preventDefault();
+        next.focus();
+        turnTo(next.getAttribute("href"));
 
     });
 
@@ -76,10 +150,29 @@ export function createDesk({ office, caseFile, sheet, names = () => "" }) {
         const open = office.folder.open;
         const show = open > 0.6 && office.info.place === "desk";
         sheet.hidden = !show;
+        if(cover)
+            cover.hidden = !show || narrow();
         if(!show)
             return;
-        lineUp(sheet, office.folder.sheetSpots());
-        sheet.style.opacity = Math.min(1, (open - 0.6) / 0.3).toFixed(2);
+        const fade = Math.min(1, (open - 0.6) / 0.3);
+        let spots = office.folder.sheetSpots();
+        // on a phone the paper on the desk is too small to read: it is picked up and held to fill the view
+        if(narrow() && !spots.some((p) => p.behind)) {
+
+            const t = ease(Math.min(1, (open - 0.6) / 0.4));
+            const top = 64, side = 8, bottom = 8;
+            const want = [{x: side, y: top}, {x: innerWidth - side, y: top}, {x: innerWidth - side, y: innerHeight - bottom}, {x: side, y: innerHeight - bottom}];
+            spots = spots.map((p, i) => ({x: p.x + (want[i].x - p.x) * t, y: p.y + (want[i].y - p.y) * t}));
+
+        }
+        lineUp(sheet, spots);
+        sheet.style.opacity = fade.toFixed(2);
+        if(cover && !cover.hidden) {
+
+            lineUp(cover, office.folder.sheetSpots("cover"));
+            cover.style.opacity = fade.toFixed(2);
+
+        }
         if(focusSheet && open >= 1 && !office.info.moving) {
 
             focusSheet = false;
@@ -92,7 +185,7 @@ export function createDesk({ office, caseFile, sheet, names = () => "" }) {
     return {
         // the address changed: `id` is the player the address names, or null away from the desk.
         // `from` is where the folder stood in the drawer (a world point) when it was picked there.
-        show(id, { from = null, instant = false } = {}) {
+        show(id, { from = null, instant = false, query = "" } = {}) {
 
             if(id == null) {
 
@@ -105,8 +198,15 @@ export function createDesk({ office, caseFile, sheet, names = () => "" }) {
             }
             if(!office.folder.out || office.folder.moving)
                 office.folder.take(from, { instant });
+            const before = state.file;
+            state.file = fileState(query);
+            const order = (k) => SHEETS.findIndex((t) => t.k === k);
             if(id !== state.id || state.status === "failed")
                 load(id);
+            else if(state.P && JSON.stringify(before) !== JSON.stringify(state.file))
+                type(Math.sign(order(state.file.tab) - order(before.tab)) || 1);
+            else if(!state.P)
+                return;
             else
                 focusSheet = true;
 

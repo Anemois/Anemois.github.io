@@ -24,7 +24,8 @@ export function buildFolder() {
 
     const {w, d} = FOLDER;
     const g = new THREE.Group();
-    const card = grey(0.24, {rough: 0.9, emissive: 0.05});
+    // light enough to stand out against the dark wall it is carried past
+    const card = grey(0.42, {rough: 0.85, emissive: 0.1});
     const inside = grey(0.3, {rough: 0.95});
     g.add(part(new THREE.BoxGeometry(w, 0.003, d), card, w / 2, 0.0015, 0, {cast: false}));
     // the tab sticks out of the edge across from the spine, so it is on top in the drawer
@@ -39,6 +40,9 @@ export function buildFolder() {
     const hinge = new THREE.Group();
     hinge.position.y = 0.0065;
     hinge.add(part(new THREE.BoxGeometry(w, 0.003, d), card, w / 2, 0, 0, {cast: false}));
+    // on the outside of the cover: a typed label and a red "case" stamp, so the carried folder reads as a file
+    hinge.add(part(new THREE.BoxGeometry(0.15, 0.0008, 0.06), grey(0.85, {map: paperTexture(31), rough: 0.95, emissive: 0.08}), w / 2, 0.0019, -0.07, {cast: false}));
+    hinge.add(part(new THREE.BoxGeometry(0.07, 0.0008, 0.025), new THREE.MeshStandardMaterial({color: 0x8f1d1a, roughness: 0.9}), w / 2 + 0.03, 0.0019, 0.07, {cast: false}));
     // on the inside of the cover: a blacked-out photo under a paper corner, the suspect's picture
     hinge.add(part(new THREE.BoxGeometry(0.1, 0.0008, 0.12), grey(0.04, {rough: 0.6}), w / 2, -0.002, -0.05, {cast: false}));
     hinge.add(part(new THREE.BoxGeometry(0.15, 0.0008, 0.05), inside, w / 2, -0.002, 0.08, {cast: false}));
@@ -223,6 +227,17 @@ export function folderMotion(folder, {camera, rest, home}) {
             folder.updateMatrixWorld(true);
             return [[m, y, -d / 2 + m], [w - m, y, -d / 2 + m], [w - m, y, d / 2 - m], [m, y, d / 2 - m]]
                 .map(([x, yy, z]) => folder.localToWorld(new THREE.Vector3(x, yy, z)));
+
+        },
+        // the inside of the front cover, open beside the sheet: it lies flipped over the spine, so
+        // its far edge away from the spine is the top left on the screen
+        coverCorners() {
+
+            const {w, d} = FOLDER;
+            const m = 0.012, y = -0.0032, hinge = folder.userData.hinge;
+            folder.updateMatrixWorld(true);
+            return [[w - m, -d / 2 + m], [m, -d / 2 + m], [m, d / 2 - m], [w - m, d / 2 - m]]
+                .map(([x, z]) => hinge.localToWorld(new THREE.Vector3(x, y, z)));
 
         },
     };

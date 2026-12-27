@@ -31,6 +31,12 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 27, goal 7 (player file, first half).** The open folder holds `papers/file/`: index tabs (7; Laning to Builds
+  open today's page), the four filters, and Overview, Heroes, Performance sheets; `data/playerfile.js` reads the address and
+  filters, scoring with today's `playerstats.js` (goal 27 must move it into `next/data/`). Tabs and filters replace the
+  address (Back still puts the folder away); arrows turn sheets. The cover's inside is the suspect's card. On phones the
+  sheet is lifted to fill the view. data.mjs checks every number of today's three tabs under six filters. Lighter carried folder.
+  The full office.mjs run once timed out two board checks (labels back, evidence tag); ONLY=leads alone passes.
 - **Dec 27, goal 6 (folder to the desk).** A folder picked (click or Enter) pushes `#/player/<id>`; the 3D folder
   (`office/stations/folder.js`) lifts from its slot, is carried in step with the camera walk, laid on the blotter and
   opens; `casedesk.js` lines `papers/overview.js` up with its sheet, says what parts didn't come, Ask again if none did.
@@ -52,8 +58,3 @@ missing or blocked, what the next run must know.
   Mouse, touch, Tab and Enter work; the suspect walks to the cabinet, the rest open `../index.html#/...`.
   Board view is closer (board about 55% of 1440 px). At 390 px the pictures are ~55 px and the
   labels carry the meaning; the top fifth of that view is empty. Place aim in office.mjs is now 100 calls.
-- **Dec 27, goal 2 (camera walks).** Board `#/`, cabinet `#/players`, desk `#/desk`:
-  click the cabinet or desk, Back/Escape/"Board" button return, any key or click
-  finishes a walk, reduced motion cuts. `bake()` in parts.js merges still parts
-  (138 to 62 draw calls); goal 3 should keep each lead its own object. lib/three.js
-  now also exports Raycaster, BufferGeometry, BufferAttribute. Cabinet labels sit in shadow.

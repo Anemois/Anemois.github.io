@@ -123,7 +123,7 @@ half (with what is missing).
    it away. Done when: the whole path from board to player page and back
    matches the owner's description. Status: done (this commit)
 7. **The player file, first half.** Overview, heroes and performance as sheets
-   in the folder. Done when: every number of today's tabs is there. Status: open
+   in the folder. Done when: every number of today's tabs is there. Status: done (this commit)
 8. **The player file, second half.** Laning, analysis, economy and builds.
    Done when: as goal 7. Status: open
 
