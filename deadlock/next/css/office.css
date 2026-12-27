@@ -1,0 +1,92 @@
+/* The office page: the 3D room fills the window; the plain page is a dark list of leads. */
+
+html,
+body {
+
+    margin: 0;
+    height: 100%;
+    background: #050505;
+    color: #d8d6d0;
+    font-family: "Courier New", Courier, monospace;
+
+}
+
+
+.office {
+
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+
+}
+
+
+.office canvas {
+
+    display: block;
+    width: 100%;
+    height: 100%;
+
+}
+
+
+.sr-only {
+
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+
+}
+
+
+.plain {
+
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: 3rem 1.5rem;
+    line-height: 1.6;
+
+}
+
+
+.plain h2 {
+
+    font-size: 1.6rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    border-bottom: 2px solid #9e1b1b;
+    padding-bottom: 0.4rem;
+
+}
+
+
+.leads {
+
+    list-style: none;
+    padding: 0;
+
+}
+
+
+.leads a {
+
+    display: block;
+    padding: 0.7rem 0;
+    color: #e8e6e0;
+    border-bottom: 1px solid #333;
+    text-decoration: none;
+
+}
+
+
+.leads a:hover,
+.leads a:focus-visible {
+
+    color: #fff;
+    background: #141414;
+    outline: none;
+
+}

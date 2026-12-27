@@ -98,7 +98,7 @@ half (with what is missing).
    room with board, desk and cabinet as well-shaped objects in real noir light,
    the no-WebGL page, and `office.mjs`. Done when: the first picture at 1440
    and 390 px reads at a glance as a detective's office, and nothing is drawn
-   while nothing moves. Status: open
+   while nothing moves. Status: done (this commit)
 2. **The camera walks between places.** Viewpoints for board, cabinet and desk,
    smooth moves, addresses, Back, Escape, skipping and reduced motion. Done
    when: every pair of viewpoints can be travelled, interrupted halfway and

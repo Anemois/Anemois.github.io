@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Deadlock - Anemois's Website</title>
+
+    <link
+        rel="stylesheet"
+        href="./css/office.css"
+    >
+
+    <link rel="modulepreload" href="../../lib/three.js">
+    <link rel="modulepreload" href="./office/room.js">
+
+</head>
+
+<body>
+
+    <h1 class="sr-only">Deadlock: the detective's office</h1>
+
+    <!-- the 3D office draws in here -->
+    <main
+        id="office"
+        class="office"
+        aria-label="A detective's office: a board of leads on the wall, a desk and a filing cabinet"
+    ></main>
+
+    <!-- shown instead of the office when this browser can't draw 3D -->
+    <main
+        id="plain"
+        class="plain"
+        hidden
+    >
+
+        <h2>The case files</h2>
+        <p>This browser can't draw the office in 3D, so here are the leads as a list.</p>
+        <ul class="leads">
+            <li><a href="../index.html#/players">Players: search for someone by name</a></li>
+            <li><a href="../index.html#/heroes">Heroes: the line-up by win rate</a></li>
+            <li><a href="../index.html#/matches">Matches: recent games</a></li>
+            <li><a href="../index.html#/board">The map: the strategy board</a></li>
+            <li><a href="../index.html#/items">Items: the evidence shelf</a></li>
+            <li><a href="../index.html#/pro">Pro reports: what the best players do</a></li>
+            <li><a href="../index.html#/leaderboard">Leaderboard: the most wanted, by region</a></li>
+            <li><a href="../index.html#/patches">Patch notes</a></li>
+        </ul>
+
+    </main>
+
+    <script
+        type="module"
+        src="./app.js"
+    ></script>
+
+</body>
+
+</html>

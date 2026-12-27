@@ -31,4 +31,9 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 27, goal 1 (empty office).** `deadlock/next/index.html` draws the room:
+  board centred under a picture light, desk with banker's lamp in the middle,
+  cabinet with fedora at right, street light through blinds as the one shadow
+  caster (a mask on a SpotLight; walls cast no shadow). 138 draw calls at 1440.
+  The window sits on the left wall, out of the first view; goal 2's moves show it.
 - **Dec 27, planning.** Wrote PLAN.md; no site code changed. Goal 1 is next.
