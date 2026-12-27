@@ -7,7 +7,9 @@
 //   - the heroes at every rank: the line-up's order and numbers, and every row of the full list in every
 //     sort, cell by cell against today's hero page,
 //   - a hero's file: every number and name in the head, the strip, the winning builds, the pros' build and
-//     the skill orders of today's hero page is on the sheet, for every hero, at every rank,
+//     the skill orders of today's hero page is on the sheet, for every hero, at every rank, and every
+//     number and name of its items, matchups, rank, length, four weeks, changes and pros cards is on the
+//     file's other two sheets,
 //   - a failed search or a failed part of a player's file is told apart from "nothing there".
 //
 //   node dev/deadlock/data.mjs
@@ -119,7 +121,7 @@ try {
     {
 
         const {heroView} = await load("deadlock/heroes.js"), hf = await load("deadlock/next/data/herofile.js"), {heroPaper} = await load("deadlock/next/papers/hero/file.js");
-        const {RANKS} = await load("deadlock/next/data/heroline.js");
+        const {RANKS} = await load("deadlock/next/data/heroline.js"), ha = await load("deadlock/next/data/heroagainst.js");
         const kept = new Map();
         const shared = (api) => ({get: (p, q) => {
 
@@ -149,7 +151,9 @@ try {
             return a < 0 ? "" : html.slice(a, html.indexOf(to, a));
 
         };
-        let numbers = 0, words = 0, files = 0, withBuilds = 0;
+        let numbers = 0, words = 0, files = 0, withBuilds = 0, against = 0;
+        // the parts of today's page the file's second and third sheets hold
+        const LATER = /^<section[^>]*><header><h3>(Items on|Matchups|Win rate by rank|Strongest|Scales into|Last 4 weeks|Recent changes|Pros on this hero)/;
         for(const [from, snap, at] of snaps) {
 
             const look = neu.lookups.makeLookups(snap), own = structuredClone(snap);
@@ -168,18 +172,28 @@ try {
                     const [builds, rows] = await Promise.all([got.builds, got.skills]);
                     withBuilds += builds?.length ? 1 : 0;
                     const now = heroPaper(F, {I: look.item, live: {builds, orders: rows && hf.skillOrders(rows)}});
-                    for(const [what, re] of [["numbers", /[▲▼−+-]?\d[\d,.]*[%kM]?/g], ["words", /[A-Za-z][A-Za-z'’-]{2,}/g]]) {
+                    // the second and third sheets, against today's other cards
+                    const A = ha.heroAgainst(snap, look, F), patches = await api.get("/v1/patches").catch(() => []);
+                    const changes = ha.heroChanges(patches, [F.hero.name, ...F.abilities.map((a) => a.name)]);
+                    const later = page.split(/(?=<section class="dl-card)/).filter((c) => LATER.test(c)).map((c) => c.slice(0, c.indexOf("</section>")));
+                    against += later.length;
+                    const sheets = ["against", "time"].map((tab) => heroPaper(F, {H: look.hero, I: look.item, live: {changes}, A, tab})).join(" ");
+                    expect(sheets.includes(`aria-current="page">Matchups &amp; items`) || !sheets, `hero file ${slug}: the second tab does not open in the file`);
+                    // a hero met is a picture with their name as its title, then their name: on the sheet only the name counts
+                    const metText = names(later.join(" ").replace(/<a class="hico[^"]*"[^>]*>.*?<\/a>/g, ""));
+                    for(const [oldText, newText, which] of [[was, now, "first sheet"], [metText, sheets, "other sheets"]])
+                        for(const [what, re] of [["numbers", /[▲▼−+-]?\d[\d,.]*[%kM]?/g], ["words", /[A-Za-z][A-Za-z'’-]{2,}/g]]) {
 
-                        const a = count(was, re), b = count(now, re);
-                        const lower = new Map([...b].reduce((m, [t, n]) => m.set(t.toLowerCase(), (m.get(t.toLowerCase()) || 0) + n), new Map()));
-                        const lost = [...a].filter(([t, n]) => (what === "words" ? !lower.has(t.toLowerCase()) : (b.get(t) || 0) < n));
-                        expect(!lost.length, `hero file ${from} ${slug} ${rank}: ${what} of today's page missing: ${lost.map(([t, n]) => `${t} (${n}, now ${b.get(t) || 0})`).join(" ").slice(0, 300)}`);
-                        if(what === "words")
-                            words += a.size;
-                        else
-                            numbers += a.size;
+                            const a = count(oldText, re), b = count(newText, re);
+                            const lower = new Map([...b].reduce((m, [t, n]) => m.set(t.toLowerCase(), (m.get(t.toLowerCase()) || 0) + n), new Map()));
+                            const lost = [...a].filter(([t, n]) => (what === "words" ? !lower.has(t.toLowerCase()) : (b.get(t) || 0) < n));
+                            expect(!lost.length, `hero file ${from} ${slug} ${rank} ${which}: ${what} of today's page missing: ${lost.map(([t, n]) => `${t} (${n}, now ${b.get(t) || 0})`).join(" ").slice(0, 300)}`);
+                            if(what === "words")
+                                words += a.size;
+                            else
+                                numbers += a.size;
 
-                    }
+                        }
                     files++;
 
                 }
@@ -194,7 +208,10 @@ try {
         same([await down.builds, await down.skills], [null, null], "hero file: a failed call is not told apart from no builds");
         same(hf.heroFile(S, neu.lookups.makeLookups(S), "nobody"), null, "hero file: an unknown name gives a file");
         same([hf.heroAddress("lash", hf.heroState("rank=high")), hf.heroAddress("lash", hf.heroState("rank=x"))], ["#/hero/lash?rank=high", "#/hero/lash"], "hero file: the address changes on the way through");
-        console.log(`hero file: ${files} files, ${numbers} numbers and ${words} words of today's page are on the sheet`);
+        expect(against > files * 3, "hero file: today's page had almost no matchup, item or rank cards, so they weren't checked");
+        same([hf.heroAddress("lash", hf.heroState("rank=high&tab=against")), hf.heroAddress("lash", hf.heroState("tab=time")), hf.heroAddress("lash", hf.heroState("tab=x"))],
+            ["#/hero/lash?rank=high&tab=against", "#/hero/lash?tab=time", "#/hero/lash"], "hero file: the sheet in the address changes on the way through");
+        console.log(`hero file: ${files} files, ${numbers} numbers and ${words} words of today's page are on the sheets (${against} cards of the other two)`);
 
     }
 

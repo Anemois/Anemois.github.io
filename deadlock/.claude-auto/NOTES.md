@@ -31,6 +31,11 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 27, goal 11 (a hero's file: who and what against).** The file has three tabs now: How to play it, Matchups & items
+  (`?tab=against`: before-the-match brief, hard/easy/partners, the 30 items) and Rank & time (`?tab=time`: by rank, by length,
+  4 weeks, patch lines, pros). Data in `data/heroagainst.js` (rewritten from heroes.js; borrows `itemTags` from caveats.js and
+  `patchLines` from patches.js: goal 27 moves them), papers in `papers/hero/against.js`, css `against.css`. A hero met opens
+  their file on the desk. data.mjs checks every number of today's seven cards on the two sheets; no old tab opens today's page.
 - **Dec 27, goal 10 (a hero's file: how to play it).** The hero picked at the wall steps forward under the lamp and holds up their
   file (`linemotion.js` `pick`, `handing`), it is carried to the desk; Escape hands it back and the line stands where it stood.
   `#/hero/<name>?rank=`: `casedesk.js` is now the desk for any file, with one kind per file (`playerdesk.js`, `herodesk.js`);
@@ -59,8 +64,3 @@ missing or blocked, what the next run must know.
   address (Back still puts the folder away); arrows turn sheets. The cover's inside is the suspect's card. On phones the
   sheet is lifted to fill the view. data.mjs checks every number of today's three tabs under six filters. Lighter carried folder.
   The full office.mjs run once timed out two board checks (labels back, evidence tag); ONLY=leads alone passes.
-- **Dec 27, goal 6 (folder to the desk).** A folder picked (click or Enter) pushes `#/player/<id>`; the 3D folder
-  (`office/stations/folder.js`) lifts from its slot, is carried in step with the camera walk, laid on the blotter and
-  opens; `casedesk.js` lines `papers/overview.js` up with its sheet, says what parts didn't come, Ask again if none did.
-  Escape: back in the drawer, shut, board. Exposure drops near the desk. Sheet = match-history summary until goal 7.
-  room.js ~520 lines: split it. The drawer-to-desk walk starts on a dark wall; drawer.css pads with cqw (measures the page).

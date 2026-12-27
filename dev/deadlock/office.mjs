@@ -32,7 +32,8 @@
 //     goes to the desk and reads how to play them: the strip, real builds with an id to copy, the skill
 //     orders; the rank changes it in place; Escape hands it back and the line stands where it stood, with
 //     the keyboard on that hero; #/hero/<name> and its rank open directly; an unknown name, and builds
-//     that don't come, say so,
+//     that don't come, say so; the second sheet (who and what against) turns by click, tap and arrow key,
+//     the rank changes its items, and a hero met opens their own file,
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
@@ -1290,8 +1291,9 @@ async function heroFile(browser, base, [w, h], mock) {
     // real builds with an id each, the build's own skill order and the two people play, what pros buy
     if(!s.ids.length || !s.ids.every((x) => /^\d+$/.test(x)) || s.grids < s.ids.length + 1 || !/Most common/.test(s.text) || !/build path/.test(s.text) || !/Pick rate/.test(s.text))
         say(`how to play it lacks a part: ids ${s.ids}, ${s.grids} skill grids`);
-    if(!s.tabs[1]?.startsWith("../index.html#/hero/"))
+    if(!/^#\/hero\/[^?]+\?tab=against$/.test(s.tabs[1] || ""))
         say(`the second tab leads to ${s.tabs[1]}`);
+    const opened = s.hash;
     await tab.waitForTimeout(400);
     if((await look(tab)).frames !== s.frames)
         say("frames are still drawn with the file open and still");
@@ -1336,6 +1338,62 @@ async function heroFile(browser, base, [w, h], mock) {
     await atWall(tab);
     await tab.keyboard.press("Escape");
     await tab.waitForFunction(() => window.office.place === "board" && !window.office.moving, null, {timeout: 20000}).catch(async () => say(`two Escapes didn't lead back to the board: ${JSON.stringify(await look(tab).then((s) => ({hash: s.hash, place: s.place, focus: s.focus})))}`));
+    await tab.close();
+
+    // the second sheet, who and what against: by click or tap; the rank changes the items' share; the
+    // arrow key turns to the third; a hero met opens their own file
+    tab = await visit(opened);
+    await atDesk(tab);
+    const sheet = (tab) => tab.evaluate(() => {
+
+        const s = document.querySelector("#folder-sheet"), r = s.getBoundingClientRect(), page = s.querySelector(".page");
+        return {hash: location.hash, on: page?.dataset.sheet, text: s.textContent, name: s.querySelector("h2")?.textContent, box: [r.left, r.top, r.right, r.bottom], wide: s.scrollWidth - s.clientWidth,
+            met: [...s.querySelectorAll(".hf-met a")].map((a) => a.getAttribute("href")), bought: [...s.querySelectorAll(".hf-items tbody tr td:first-of-type")].map((t) => t.textContent).join(),
+            current: s.querySelector('.index-tabs a[aria-current="page"]')?.dataset.turn, frames: window.office.frames};
+
+    });
+    const against = '#folder-sheet .index-tabs a[data-turn="against"]';
+    await (phone ? tab.tap(against) : tab.click(against));
+    await tab.waitForTimeout(150);
+    await tab.screenshot({path: path.join(shots, `hero-turning-${w}.png`)});
+    await tab.waitForFunction(() => document.querySelector('#folder-sheet .page[data-sheet="against"]'), null, {timeout: 10000}).catch(() => {});
+    await tab.waitForTimeout(700);
+    let a = await sheet(tab);
+    await tab.screenshot({path: path.join(shots, `hero-against-${w}.png`)});
+    if(!a.hash.endsWith("?tab=against") || a.on !== "against" || a.current !== "against" || !/Before the match/.test(a.text) || !/Hard against/.test(a.text) || !/Items on/.test(a.text) || a.met.length < 4 || !a.bought)
+        say(`the second tab shows ${JSON.stringify({...a, text: a.text.slice(0, 200)})}`);
+    if(a.box[0] < -1 || a.box[2] > w + 1 || a.wide > 1)
+        say(`the second sheet is off the screen or too wide: ${JSON.stringify({box: a.box, wide: a.wide})}`);
+    await tab.evaluate(() => document.querySelector("#folder-sheet .hf-items")?.scrollIntoView({block: "start"}));
+    await tab.waitForTimeout(300);
+    await tab.screenshot({path: path.join(shots, `hero-items-${w}.png`)});
+    await tab.selectOption('#folder-sheet select[aria-label="Rank"]', {label: "Eternus"});
+    await tab.waitForTimeout(500);
+    const top = await sheet(tab);
+    if(!top.hash.endsWith("?rank=eternus&tab=against") || top.on !== "against" || top.bought === a.bought)
+        say(`Eternus on the second sheet gave ${top.hash} (${top.on}), items bought ${a.bought.slice(0, 40)} then ${top.bought.slice(0, 40)}`);
+    await tab.focus(against);
+    await tab.keyboard.press("ArrowRight");
+    await tab.waitForTimeout(700);
+    const time = await sheet(tab);
+    await tab.screenshot({path: path.join(shots, `hero-time-${w}.png`)});
+    if(!time.hash.endsWith("?rank=eternus&tab=time") || time.on !== "time" || !/Win rate by rank/.test(time.text) || !/Pros on this hero/.test(time.text))
+        say(`the arrow key turned to ${time.hash} (${time.on})`);
+    await tab.waitForTimeout(400);
+    if((await sheet(tab)).frames !== time.frames)
+        say("frames are still drawn with the third sheet open and still");
+    await tab.keyboard.press("ArrowLeft");
+    await tab.waitForTimeout(700);
+    a = await sheet(tab);
+    const other = a.met[0], meet = `#folder-sheet .hf-met a[href="${other}"]`;
+    await (phone ? tab.tap(meet) : tab.click(meet));
+    await tab.waitForFunction((to) => location.hash === to && document.querySelector('#folder-sheet .page[data-sheet="against"]') && window.office.place === "desk", other, {timeout: 20000}).catch(() => {});
+    await tab.waitForTimeout(700);
+    const theirs = await sheet(tab);
+    if(theirs.hash !== other || theirs.on !== "against" || theirs.name === a.name || !theirs.name)
+        say(`the hero met (${other}) opened ${theirs.hash}, the file of ${theirs.name}`);
+    if(errors.length)
+        say(`errors on the page: ${errors.slice(0, 3).join(" | ")}`);
     await tab.close();
 
     // opened by its address, with a rank, while the API is down: the numbers are there, the rest says so;

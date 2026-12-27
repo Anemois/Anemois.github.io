@@ -8,16 +8,30 @@ import { winningBuilds } from "./builds.js";
 const DAY = 86400;
 
 
-// `#/hero/<name>?rank=` -> the rank its numbers are read at
+// the sheets of a hero's file, in order
+export const HERO_SHEETS = [{ k: "play", label: "How to play it" }, { k: "against", label: "Matchups & items" }, { k: "time", label: "Rank & time" }];
+
+
+// `#/hero/<name>?rank=&tab=` -> the rank its numbers are read at and the sheet open
 export function heroState(query = "") {
 
-    const rank = new URLSearchParams(query).get("rank");
-    return { rank: RANKS.some((r) => r.key === rank) ? rank : "all" };
+    const q = new URLSearchParams(query), rank = q.get("rank"), tab = q.get("tab");
+    return { rank: RANKS.some((r) => r.key === rank) ? rank : "all", tab: HERO_SHEETS.some((t) => t.k === tab) ? tab : "play" };
 
 }
 
 
-export const heroAddress = (slug, { rank = "all" } = {}) => `#/hero/${encodeURIComponent(slug)}${rank === "all" ? "" : `?rank=${rank}`}`;
+export function heroAddress(slug, { rank = "all", tab = "play" } = {}) {
+
+    const q = new URLSearchParams();
+    if(rank !== "all")
+        q.set("rank", rank);
+    if(tab !== "play")
+        q.set("tab", tab);
+    const s = q.toString();
+    return `#/hero/${encodeURIComponent(slug)}${s ? `?${s}` : ""}`;
+
+}
 
 
 // The hero `slug` names, with their numbers at `rank`: `me` is their row of the line-up (null when

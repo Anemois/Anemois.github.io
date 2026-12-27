@@ -135,7 +135,7 @@ half (with what is missing).
 10. **A hero's file: how to play it.** Steps forward, file to the desk: win
     rate, real builds with ids, skill order. Status: done (this commit)
 11. **A hero's file: who and what against.** Items, matchups, partners, by
-    rank. Status: open
+    rank. Status: done (this commit)
 
 ### The projector
 

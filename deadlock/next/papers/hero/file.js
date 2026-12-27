@@ -3,24 +3,25 @@
 
 import { esc, num } from "../file/parts.js";
 import { RANKS } from "../../data/heroline.js";
-import { heroAddress } from "../../data/herofile.js";
+import { heroAddress, HERO_SHEETS } from "../../data/herofile.js";
 import { heroCard } from "./card.js";
 import { playSheet } from "./play.js";
+import { againstSheet, timeSheet } from "./against.js";
 
 const head = (no, name, under = "") => `<header class="sheet-head"><p class="case-no">${no}</p><h2 tabindex="-1">${esc(name)}</h2>${under}</header>`;
 
 
-export function heroPaper(F, { I, live }) {
+// `tab`: the sheet open; `A`: heroAgainst's answer; `live.changes`: the patch lines naming the hero
+export function heroPaper(F, { H, I, live, A, tab = "play" }) {
 
     const { hero, rank, me } = F;
     const label = RANKS.find((r) => r.key === rank).label;
-    // who and what against is typed later (goal 11): that tab still opens today's page
-    const today = `../index.html${heroAddress(hero.slug, { rank })}`;
+    const sheet = tab === "against" ? againstSheet(F, A, { H, I }) : tab === "time" ? timeSheet(F, A, live.changes) : playSheet(F, { I, live });
     return head(`Hero file No. ${F.id}`, hero.name, `<p class="rankline">${me ? `<span class="stamp">Tier ${esc(me.tier)}</span>` : ""}<span>${esc(label)}</span></p>`) + heroCard(F) +
-        `<nav class="index-tabs two" aria-label="Sheets in the file"><a href="${heroAddress(hero.slug, { rank })}" data-turn="play" aria-current="page">How to play it</a><a href="${esc(today)}">Who and what against</a></nav>` +
-        `<div class="filters"><label><span>Rank</span><select data-filter aria-label="Rank">${RANKS.map((r) => `<option value="${heroAddress(hero.slug, { rank: r.key })}"${r.key === rank ? " selected" : ""}>${esc(r.label)}</option>`).join("")}</select></label>` +
+        `<nav class="index-tabs three" aria-label="Sheets in the file">${HERO_SHEETS.map((t) => `<a href="${heroAddress(hero.slug, { rank, tab: t.k })}" data-turn="${t.k}"${t.k === tab ? ` aria-current="page"` : ""}>${esc(t.label)}</a>`).join("")}</nav>` +
+        `<div class="filters"><label><span>Rank</span><select data-filter aria-label="Rank">${RANKS.map((r) => `<option value="${heroAddress(hero.slug, { rank: r.key, tab })}"${r.key === rank ? " selected" : ""}>${esc(r.label)}</option>`).join("")}</select></label>` +
         `${me ? `<span class="count"><b>${num(me.matches)}</b> games</span>` : ""}</div>` +
-        `<div class="page" data-sheet="play">${playSheet(F, { I, live })}</div>`;
+        `<div class="page" data-sheet="${tab}">${sheet}</div>`;
 
 }
 
