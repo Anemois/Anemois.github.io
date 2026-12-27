@@ -37,10 +37,14 @@
 //   - the projector (ONLY=projector): the photo leads to it by mouse, touch and keyboard; the reels of
 //     both shelves, the screen following the reel pointed at, the hero filter, a match id called up,
 //     and a wrong id, an unknown one and a feed that doesn't answer each saying so,
+//   - a match's file (ONLY=match): a reel picked by mouse, touch or keyboard leaves the shelf for the
+//     projector, which runs, and the match's file goes to the desk with the result, the scoreboard and
+//     the build orders; Escape returns to the same shelf and reel; #/match/<id> opens directly; a wrong
+//     id and a failed call say so; at most 150 draw calls,
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
-//   ONLY=projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
+//   ONLY=match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
 //   SHOTS=/some/dir node dev/deadlock/office.mjs  where the pictures go (default /tmp/office-shots)
 //
 // Needs Playwright with Chromium, or playwright-core plus @sparticuz/chromium in the folder named
@@ -1626,6 +1630,160 @@ async function projector(browser, base, [w, h], mock) {
 }
 
 
+// A match's file (ONLY=match): a reel picked at the projector by mouse, touch or keyboard is threaded
+// (the can flies to the projector, the film runs), and the match's file opens on the desk: result,
+// scoreboard, build orders. Escape takes it back to the same shelf with the same reel pointed at;
+// #/match/<id> opens directly; a wrong id and a match that can't be fetched say so.
+async function matchFile(browser, base, [w, h], mock) {
+
+    const S = {...structuredClone(await fakeSnapshot(mock)), generated_at: Math.floor(Date.now() / 1000)};
+    const recent = S.pro.recent;
+    const phone = w < 500, errors = [];
+    const say = (msg) => fail(`${w}px match file: ${msg}`);
+    const cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"};
+    const visit = async (hash, {broken = false} = {}) => {
+
+        const tab = await browser.newPage({viewport: {width: w, height: h}, hasTouch: phone});
+        tab.on("pageerror", (e) => errors.push(e.message));
+        await tab.route("**/*", async (route) => {
+
+            const url = new URL(route.request().url());
+            if(url.host !== "fake-api")
+                return offline(route);
+            if(url.pathname === "/snap")
+                return route.fulfill({contentType: "application/json", body: JSON.stringify(S)});
+            if(route.request().method() === "OPTIONS")
+                return route.fulfill({status: 204, headers: cors});
+            // the match, its players' names and the metrics come from the fake API
+            if(/^\/v1\/(matches\/\d+\/metadata|players\/steam|analytics\/player-stats\/metrics)/.test(url.pathname)) {
+
+                if(broken && url.pathname.includes("metadata"))
+                    return route.fulfill({status: 500, headers: cors, body: "down"});
+                const got = await fetch(mock + url.pathname + url.search);
+                return route.fulfill({status: got.status, headers: {...cors, "content-type": "application/json"}, body: await got.text()});
+
+            }
+            return route.fulfill({status: 404, headers: cors, body: "{}"});
+
+        });
+        await tab.goto(base + "deadlock/next/index.html?api=http://fake-api&data=http://fake-api/snap" + hash);
+        await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000});
+        return tab;
+
+    };
+    const rest = (tab, what) => tab.waitForFunction(() => window.office.place === "projector" && !window.office.moving && !document.getElementById("projector").classList.contains("away")
+        && document.querySelector(".pj-reel"), null, {timeout: 60000, polling: 200}).catch(async () => say(`${what}: it never came to rest at the projector (${JSON.stringify(await tab.evaluate(() => [location.hash, window.office.place, window.office.moving, window.officeControl.folder.moving, document.getElementById("projector").className, document.querySelectorAll(".pj-reel").length]))})`));
+    // the file lies open on the desk and says `status`
+    const open = (tab, what, status = "ready") => tab.waitForFunction((st) => window.office.place === "desk" && !window.office.moving && window.officeControl.folder.open >= 1
+        && document.body.dataset.file === st && !document.getElementById("folder-sheet").hidden, status, {timeout: 60000, polling: 200}).catch(async () => say(`${what}: the file never lay open saying ${status} (${JSON.stringify(await tab.evaluate(() => [location.hash, document.body.dataset.file, window.office.place]))})`));
+    const sheet = (tab) => tab.evaluate(() => document.getElementById("folder-sheet").textContent);
+    const shot = (tab, name) => tab.screenshot({path: path.join(shots, `match-${name}-${w}.png`)});
+    const check = async (tab, id, how) => {
+
+        if(!(await tab.evaluate(() => location.hash)).startsWith(`#/match/${id}`))
+            say(`${how}: the address is ${await tab.evaluate(() => location.hash)}, not the match's`);
+        const text = await sheet(tab);
+        for(const want of ["Hidden King", "Archmother", "Scoreboard", "What each player built", "K / D / A", "Hero dmg", "the review"])
+            if(!text.includes(want))
+                say(`${how}: the file has no "${want}"`);
+        if(!/won \d+ to \d+/.test(text))
+            say(`${how}: the file doesn't say who won: ${text.slice(0, 100)}`);
+        const calls = await tab.evaluate(() => window.office.calls);
+        if(calls > 150)
+            say(`${how}: ${calls} draw calls`);
+
+    };
+
+    // by mouse or touch: the third reel is picked, its can flies, the film runs, the file opens
+    {
+
+        const tab = await visit("#/matches");
+        await rest(tab, "#/matches");
+        const id = recent[2].id;
+        const reels = await tab.$$(".pj-reel");
+        if(phone) {
+
+            await reels[2].tap();
+            await reels[2].tap();
+
+        }
+        else {
+
+            await reels[2].hover();
+            await reels[2].click();
+
+        }
+        await tab.waitForFunction(() => document.body.dataset.thread === "flying", null, {timeout: 5000, polling: 30}).catch(() => say("a picked reel doesn't fly to the projector"));
+        await tab.waitForTimeout(250);
+        await shot(tab, "flying");
+        await tab.waitForFunction(() => document.body.dataset.thread === "running" || location.hash.startsWith("#/match/"), null, {timeout: 15000, polling: 30}).catch(() => say("the projector never runs"));
+        if(await tab.evaluate(() => document.body.dataset.thread === "running"))
+            await shot(tab, "running");
+        await tab.waitForFunction(() => window.office.moving && window.office.progress > 0.4, null, {timeout: 20000, polling: 50}).catch(() => {});
+        await shot(tab, "carry");
+        await open(tab, "a picked reel");
+        await check(tab, id, "a picked reel");
+        await shot(tab, "file");
+        // Escape: back to the projector, the same shelf, the same reel on the screen
+        await tab.keyboard.press("Escape");
+        await rest(tab, "Escape from the file");
+        await tab.waitForFunction((i) => document.querySelector(".pj-screen").dataset.match === String(i), id, {timeout: 10000}).catch(async () => say(`after Escape the screen shows ${await tab.evaluate(() => document.querySelector(".pj-screen").dataset.match)}, not the reel ${id}`));
+        if(!(await tab.evaluate(() => location.hash)).startsWith("#/matches"))
+            say(`Escape from the file leads to ${await tab.evaluate(() => location.hash)}`);
+        await tab.close();
+
+    }
+
+    // by keyboard, from the Eternus-free pros' shelf filtered by a hero: Enter threads it, Back returns with the filter
+    {
+
+        const hero = S.assets.heroes[recent[0].teams[0][0].h].slug;
+        const tab = await visit(`#/matches?hero=${hero}`);
+        await rest(tab, "the filtered shelf");
+        const first = await tab.evaluate(() => document.querySelector(".pj-screen").dataset.match);
+        await tab.focus(".pj-reel");
+        await tab.keyboard.press("Enter");
+        await tab.waitForFunction(() => document.body.dataset.thread, null, {timeout: 5000, polling: 30}).catch(() => {});
+        // a key while it threads finishes it at once
+        await tab.keyboard.press("Space");
+        await open(tab, "Enter on a reel");
+        await check(tab, first, "Enter on a reel");
+        await tab.goBack();
+        await rest(tab, "Back from the file");
+        const back = await tab.evaluate(() => [location.hash, document.querySelector(".pj-screen").dataset.match]);
+        if(!back[0].includes(`hero=${hero}`) || back[1] !== first)
+            say(`Back from the file leads to ${back[0]} showing ${back[1]}`);
+        await tab.close();
+
+    }
+
+    // straight to a match's file, and the ones that can't open
+    {
+
+        let tab = await visit(`#/match/${recent[5].id}`);
+        await open(tab, "#/match/<id>");
+        await check(tab, recent[5].id, "#/match/<id>");
+        await tab.close();
+        tab = await visit("#/match/abc");
+        await open(tab, "#/match/abc", "failed");
+        if(!/no match id/.test(await sheet(tab)))
+            say(`a wrong id says ${(await sheet(tab)).slice(0, 120)}`);
+        await tab.close();
+        tab = await visit(`#/match/${recent[6].id}`, {broken: true});
+        await open(tab, "a match that can't be fetched", "failed");
+        if(!/couldn't be fetched/.test(await sheet(tab)))
+            say(`a failed call says ${(await sheet(tab)).slice(0, 120)}`);
+        await shot(tab, "failed");
+        await tab.close();
+
+    }
+    for(const e of errors)
+        say(e);
+    console.log(`${w}px match file: picked by ${phone ? "touch" : "mouse"} and keyboard, threaded, read, put back; direct, wrong and failed`);
+
+}
+
+
 fs.mkdirSync(shots, {recursive: true});
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}/`;
@@ -1653,6 +1811,8 @@ try {
                 await lineup(browser, base, size, `http://127.0.0.1:${mockPort}`);
         if(wanted("hero"))
             await Promise.all(SIZES.map((size) => heroFile(browser, base, size, `http://127.0.0.1:${mockPort}`)));
+        if(wanted("match"))
+            await Promise.all(SIZES.map((size) => matchFile(browser, base, size, `http://127.0.0.1:${mockPort}`)));
         if(wanted("projector"))
             await Promise.all(SIZES.map((size) => projector(browser, base, size, `http://127.0.0.1:${mockPort}`)));
         if(wanted("file"))

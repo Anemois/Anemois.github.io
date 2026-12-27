@@ -747,3 +747,55 @@
     }
 
 }
+
+
+/* ------------------------------------------------------------ threading a reel */
+
+/* the picked can, flying from its shelf to the projector's front reel */
+.pj-fly {
+
+    position: fixed;
+    z-index: 30;
+    pointer-events: none;
+    transition: none;
+
+}
+
+
+.pj-reel.gone .pj-can {
+
+    visibility: hidden;
+
+}
+
+
+.projector.threading .pj-reel:not(.gone) {
+
+    opacity: 0.55;
+    transition: opacity 0.3s;
+
+}
+
+
+/* the film starts: the screen goes white, flickers, and the frame fades out under the light */
+.pj-screen.flare::after {
+
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 45%, #fff, #e9e8e2 70%, #c9c8c2);
+    animation: pj-flare 1.05s steps(8) forwards;
+
+}
+
+
+@keyframes pj-flare {
+
+    0% { opacity: 0; }
+    20% { opacity: 0.9; }
+    35% { opacity: 0.5; }
+    55% { opacity: 1; }
+    70% { opacity: 0.8; }
+    100% { opacity: 1; }
+
+}

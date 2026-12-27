@@ -1,7 +1,7 @@
 // The office page: draws the 3D office, or the plain list of leads when 3D isn't available.
 // Each place in the room has an address (#/, #/players, #/players/<name>, #/desk, #/player/<id>,
 // #/heroes with ?rank= and ?view=table, #/hero/<name> with ?rank=, #/matches with ?feed=, ?hero=
-// and ?match=);
+// and ?match=, #/match/<id> with the shelf it was picked on);
 // Back, Escape and the back button go up one step: the open folder goes back into its drawer or to
 // the hero who held it, the open drawer shuts, then the camera returns to the board. The leads on
 // the board are the menu: one walks to the cabinet, one to the line-up, the others open today's
@@ -14,10 +14,12 @@ import { createDrawer } from "./drawer.js";
 import { createDesk } from "./casedesk.js";
 import { playerKind } from "./playerdesk.js";
 import { heroKind } from "./herodesk.js";
+import { matchKind } from "./matchdesk.js";
 import { createLineup } from "./heroline.js";
 import { createReels } from "./reelroom.js";
 import { lineState, lineAddress } from "./data/heroline.js";
 import { heroState } from "./data/herofile.js";
+import { reelState, reelAddress } from "./data/reels.js";
 
 const officeHost = document.getElementById("office");
 const plain = document.getElementById("plain");
@@ -25,7 +27,7 @@ const backButton = document.getElementById("back");
 const leadNav = document.getElementById("leads");
 
 // address -> place in the room, and back
-const PLACES = {"": "board", "players": "cabinet", "desk": "desk", "player": "desk", "heroes": "lineup", "hero": "desk", "matches": "projector"};
+const PLACES = {"": "board", "players": "cabinet", "desk": "desk", "player": "desk", "heroes": "lineup", "hero": "desk", "matches": "projector", "match": "desk"};
 const ADDRESS = {board: "#/", cabinet: "#/players", desk: "#/desk", lineup: "#/heroes", projector: "#/matches"};
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -88,10 +90,13 @@ function searchFromHash() {
 }
 
 
-// the file that lies open on the desk: a player's by id, or a hero's by name
+// the file that lies open on the desk: a player's by id, a hero's by name, a match's by id (a wrong
+// one is still a match's file, which says so)
 function fileFromHash() {
 
-    const [, kind, key] = location.hash.match(/^#\/(player|hero)\/([^?]+)/) || [];
+    const [, kind, key] = location.hash.match(/^#\/(player|hero|match)\/([^?]+)/) || [];
+    if(kind === "match")
+        return {kind, key, query: queryFromHash()};
     if(kind === "player")
         return /^\d+/.test(key) ? {kind, key: parseInt(key, 10), query: queryFromHash()} : null;
     try {
@@ -127,6 +132,8 @@ function upFrom() {
     const file = fileFromHash();
     if(file?.kind === "hero")
         return lineAddress({rank: heroState(file.query).rank});
+    if(file?.kind === "match")
+        return reelAddress(reelState(file.query));
     if(listFromHash() != null)
         return lineAddress({rank: listFromHash()});
     return file || searchFromHash() != null ? ADDRESS.cabinet : ADDRESS.board;
@@ -296,7 +303,7 @@ async function start() {
         const go = (address, how) => wired.turnTo(address, how);
         let heroes = null;
         desk = createDesk({office, sheet: document.getElementById("folder-sheet"), cover: document.getElementById("folder-cover"), go,
-            kinds: {player: playerKind({caseFile, names: (id) => drawer.nameOf(id)}), hero: (d) => (heroes = heroKind({caseFile})(d))}});
+            kinds: {player: playerKind({caseFile, names: (id) => drawer.nameOf(id)}), hero: (d) => (heroes = heroKind({caseFile})(d)), match: matchKind({caseFile})}});
         // the line-up of heroes on the right wall, and the list on its clipboard
         lineup = createLineup({office, caseFile, root: document.getElementById("lineup"), sheet: document.getElementById("line-sheet"),
             go, reduced: () => reduced.matches, onPick: (id) => heroes.ahead(id)});

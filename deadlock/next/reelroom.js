@@ -2,13 +2,16 @@
 // pros' shelf on top and the Eternus lobbies' below. Pointing at a reel (mouse, focus, a tap) runs
 // it on the screen: both teams, souls, who won, length, rank, the pros. The shelf signs switch feed,
 // the hero filter thins the reels, and a match id typed on the empty reel's label calls up that
-// match. Picking a reel opens today's match page until the match file is built (goal 13).
+// match. Picking a reel threads it: the can leaves the shelf for the projector's front reel, the
+// reels turn, the screen flares, and the match's file goes to the desk (matchdesk.js).
 
 import { reelState, reelAddress, topFeed, callUp, shelf } from "./data/reels.js";
 import { screenPaper, blankScreen, reelLabel, rackControls } from "./papers/matches/screen.js";
+import { matchAddress } from "./data/matchfile.js";
 import { lineUp } from "./office/paper.js";
 
-const matchPage = (id) => `../index.html#/match/${id}`;
+// how long the can flies to the projector, and how long the film runs before the file is carried off
+const FLY = 0.6, RUNS = 0.45;
 
 
 // `root`: the section over the wall; `go(address, {step})`: change the address
@@ -18,7 +21,7 @@ export function createReels({ office, caseFile, root, go, reduced }) {
         `<div class="pj-rack"><div class="pj-controls"></div><div class="pj-row" role="list" aria-label="Reels"></div><div class="pj-idle" aria-hidden="true">${"<span></span>".repeat(9)}</div><p class="pj-note" role="status"></p></div>`;
     const $ = (s) => root.querySelector(s);
     const screen = $(".pj-screen"), row = $(".pj-row"), note = $(".pj-note"), controls = $(".pj-controls");
-    const state = { here: false, address: reelState(""), reels: [], pointed: 0, asked: 0, blank: "", focusNext: false };
+    const state = { here: false, address: reelState(""), reels: [], pointed: 0, asked: 0, blank: "", focusNext: false, last: null, thread: null };
 
 
     // the heroes the filter offers: every active hero, by name
@@ -85,12 +88,15 @@ export function createReels({ office, caseFile, root, go, reduced }) {
         const L = caseFile.lookups;
         const heroId = a.hero && L ? L.heroBySlug(a.hero) : null;
         state.reels = L ? shelf(list, L.hero, heroId ?? null, called) : [];
-        state.pointed = 0;
+        // back from a match's file, the reel it came from is pointed at again
+        state.pointed = Math.max(0, state.reels.findIndex((r) => String(r.id) === String(state.last)));
         row.innerHTML = state.reels.map((r, i) => `<div role="listitem">${reelLabel(r, i)}</div>`).join("");
         if(!state.reels.length && !problem)
             problem = a.hero ? `No ${L?.hero(heroId).name || "such hero"} in these matches. Pick another hero or "Any hero".` : "No matches on this shelf right now.";
         note.textContent = problem;
-        row.querySelectorAll(".pj-reel").forEach((b, i) => (b.tabIndex = i === 0 ? 0 : -1));
+        row.querySelectorAll(".pj-reel").forEach((b, i) => (b.tabIndex = i === state.pointed ? 0 : -1));
+        if(state.pointed)
+            row.querySelectorAll(".pj-reel")[state.pointed]?.scrollIntoView({ block: "nearest", inline: "center" });
         state.blank = problem;
         project();
         document.body.dataset.reels = `${a.feed}:${state.reels.length}`;
@@ -124,6 +130,106 @@ export function createReels({ office, caseFile, root, go, reduced }) {
     }
 
 
+    // ---------------------------------------------------------------- threading
+
+    // the picked reel's can flies from its shelf to the projector's front reel, the film runs and the
+    // screen flares, then the file is asked for; a click or a key finishes it at once
+    function thread(i) {
+
+        const r = state.reels[i];
+        if(!r)
+            return;
+        if(state.thread)
+            return finishThread();
+        state.last = r.id;
+        const to = matchAddress(r.id, state.address);
+        if(reduced())
+            return go(to, { step: true });
+        const btn = row.querySelectorAll(".pj-reel")[i], can = btn.querySelector(".pj-can");
+        const from = can.getBoundingClientRect(), spot = office.projectorSpots().reel;
+        // a phone's view leaves the projector out of frame: the can flies out at the edge toward it
+        const end = { x: Math.min(innerWidth - from.width * 0.3, spot.x), y: Math.max(from.height, Math.min(innerHeight * 0.4, spot.y)) };
+        const fly = can.cloneNode(true);
+        fly.className = "pj-can pj-fly";
+        Object.assign(fly.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
+        document.body.append(fly);
+        btn.classList.add("gone");
+        root.classList.add("threading");
+        screen.classList.add("flare");
+        document.body.dataset.thread = "flying";
+        // up off the shelf in an arc, turning as it goes, down to the projector's reel arm
+        const dx = end.x - (from.left + from.width / 2), dy = end.y - (from.top + from.height / 2);
+        const anim = fly.animate([
+            { transform: "translate(0, 0) rotate(0deg) scale(1)" },
+            { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 90}px) rotate(200deg) scale(0.95)`, offset: 0.5 },
+            { transform: `translate(${dx}px, ${dy}px) rotate(420deg) scale(0.8)`, opacity: 0.2 },
+        ], { duration: FLY * 1000, easing: "cubic-bezier(.4,0,.3,1)", fill: "forwards" });
+        const t = { to, fly, btn, timer: 0 };
+        state.thread = t;
+        anim.onfinish = () => {
+
+            if(state.thread !== t)
+                return;
+            fly.remove();
+            office.projector.run();
+            document.body.dataset.thread = "running";
+            t.timer = setTimeout(finishThread, RUNS * 1000);
+
+        };
+
+    }
+
+
+    function finishThread() {
+
+        const t = state.thread;
+        if(!t)
+            return;
+        clearThread();
+        go(t.to, { step: true });
+
+    }
+
+
+    function clearThread() {
+
+        const t = state.thread;
+        state.thread = null;
+        if(!t)
+            return;
+        clearTimeout(t.timer);
+        t.fly.remove();
+        t.btn.classList.remove("gone");
+        root.classList.remove("threading");
+        screen.classList.remove("flare");
+        delete document.body.dataset.thread;
+
+    }
+
+    // any key or click while a reel is threaded finishes it
+    addEventListener("keydown", (e) => {
+
+        if(state.thread) {
+
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            finishThread();
+
+        }
+
+    }, true);
+    addEventListener("pointerdown", (e) => {
+
+        if(state.thread && !e.target.closest?.(".pj-reel")) {
+
+            e.preventDefault();
+            finishThread();
+
+        }
+
+    }, true);
+
+
     // ---------------------------------------------------------------- controls
 
     const reelOf = (e) => e.target.closest(".pj-reel");
@@ -141,7 +247,7 @@ export function createReels({ office, caseFile, root, go, reduced }) {
         tapped = null;
         if(first)
             return point(i);
-        location.assign(matchPage(state.reels[i].id));
+        thread(i);
 
     });
     row.addEventListener("keydown", (e) => {
@@ -220,8 +326,12 @@ export function createReels({ office, caseFile, root, go, reduced }) {
 
             const before = state.here, was = state.address;
             state.here = here;
-            if(!here)
+            if(!here) {
+
+                clearThread();
                 return;
+
+            }
             state.address = reelState(query);
             if(!before || was.feed !== state.address.feed || was.hero !== state.address.hero || was.match !== state.address.match || !state.reels.length)
                 fill();

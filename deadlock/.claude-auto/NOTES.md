@@ -31,6 +31,12 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, goal 13 (the match file opens).** Picking a reel (click, second tap, Enter) threads it: the can flies to the
+  projector's front reel (`reelroom.js` `thread`), the reels turn and the beam brightens (`projector.userData.run`, 1.1 s),
+  the screen flares, then `#/match/<id>?feed=&hero=&match=` carries the file from the projector to the desk (`matchdesk.js`,
+  `data/matchfile.js`, `papers/match/file.js`, `css/match.css`). Escape/Back returns to the same shelf and reel. Analysis is
+  one link to today's page (goals 14 to 18). Projector relit, tripod legs now meet under a column; the screen's middle shows kills.
+  data.mjs checks every head and scoreboard value of today's page; office.mjs `ONLY=match`. Scoreboard is one card per player.
 - **Dec 28, goal 12 (reels of recent matches).** The crime-scene photo leads to the left wall (`#/matches`, place "projector"):
   `stations/projector.js` (screen, rack with two shelves, two-reel projector, beam, a bounce light), `reelroom.js` joins it to
   `data/reels.js` (feeds, filter, `callUp` by id) and `papers/matches/screen.js`. Pros' reels on the top shelf, Eternus below;
@@ -57,10 +63,3 @@ missing or blocked, what the next run must know.
   Pictures are HTML `<img>` with a CSS grey filter, so they need no CORS; never seen with real ones: check how they sit on the
   coats. `?view=table` or any `sort` opens the list. room.js split into shell.js and lights.js. office.mjs runs by part
   (`ONLY=lineup|file|desk|drawer|leads|walks|room`): two at a time at most here, a frame takes ~0.8 s of software drawing.
-- **Dec 27, goal 8 (player file, second half).** All seven sheets are typed in the folder; no tab opens today's page.
-  `papers/file/` laning, analysis, economy, builds; `data/playerextra.js` fetches what Analysis and Builds need beyond the
-  games (item timing, repeats, build times, winning builds) with today's helpers (matches.js, heroes.js, analysis.js: goal 27
-  moves them); the sheet says "asking…" until it comes. Tabs: 4 + 3 rows on the folder, one row from 760 px. data.mjs checks
-  all seven tabs × six filters; the fake API's random answers are shared between both codes. office.mjs feeds the file a
-  snapshot built from the fake API (`&data=`); the full run now takes ~10 min, so run it in parts (ONLY=file/desk/leads).
-  The two flaky board checks: the walk back after Back can pass 10 s on a busy CPU, and the tag click then only ends the walk.

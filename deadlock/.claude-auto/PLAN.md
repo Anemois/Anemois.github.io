@@ -142,7 +142,7 @@ half (with what is missing).
 12. **Reels of recent matches.** Pro and top matches as reels, hero filter,
     match id. Status: done (this commit)
 13. **The match file opens.** Reel threads, screen lights up, file to the desk:
-    result, scoreboard, builds. Status: open
+    result, scoreboard, builds. Status: done (this commit)
 14. **Match analysis rewritten.** `match/` from `analysis.js`, split by
     question. Done when: identical findings on the 360 study matches.
     Status: open

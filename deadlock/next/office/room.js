@@ -143,6 +143,7 @@ export function createOffice(host, {onPick} = {}) {
     // where a file is kept: in the hands of the hero at the line-up, or standing in the drawer (at
     // world point `from`, or in its middle)
     const kept = (home, from) => home === "line" ? [line.handing, {lift: 0}]
+        : home === "projector" ? [() => standing(projectorCorners(projector).reel.clone().add(new THREE.Vector3(0, -0.25, 0)), projector.quaternion), {lift: 0.1}]
         : [() => standing(from || drawerMiddle().add(new THREE.Vector3(0, -0.12, 0)), cabinet.quaternion), {lift: 0.32}];
     const aspect = () => (host.clientWidth || 1) / (host.clientHeight || 1);
     walker.snap("board", aspect());
@@ -176,6 +177,7 @@ export function createOffice(host, {onPick} = {}) {
         if(!carrying && moving)
             carry.follow();
         const shuffling = line.step(dt);
+        const running = projector.userData.step(dt);
         // whoever stepped forward holds their file until it is taken, and again once it is back
         if(line.offering)
             carry.hold(line.handing);
@@ -183,7 +185,7 @@ export function createOffice(host, {onPick} = {}) {
             carry.drop();
         // the line-up is lit by its own hard lamp alone
         lights.fill.intensity = fillLight * (1 - 0.9 * line.state.light);
-        last = moving || lifting || sliding || carrying || shuffling ? now : 0;
+        last = moving || lifting || sliding || carrying || shuffling || running ? now : 0;
         // leaning over the lamp-lit desk the eye adjusts, so the folder isn't burnt out white
         const near = Math.max(0, Math.min(1, 1 - (camera.position.distanceTo(deskEye) - 0.5) / 1.1));
         renderer.toneMappingExposure = 1.05 - near * 0.78;
@@ -197,7 +199,7 @@ export function createOffice(host, {onPick} = {}) {
         office.onDraw?.();
         for(const f of office.afterDraw)
             f();
-        if((moving && !held) || lifting || sliding || carrying || shuffling)
+        if((moving && !held) || lifting || sliding || carrying || shuffling || running)
             render();
 
     };
@@ -273,8 +275,23 @@ export function createOffice(host, {onPick} = {}) {
         projectorSpots() {
 
             const c = projectorCorners(projector);
-            return {screen: c.screen.map(toScreen), rack: c.rack.map(toScreen), shelves: c.shelves.map(toScreen)};
+            return {screen: c.screen.map(toScreen), rack: c.rack.map(toScreen), shelves: c.shelves.map(toScreen), reel: toScreen(c.reel)};
 
+        },
+        // a film runs: the projector's reels turn and its beam brightens for a moment (stop: at once)
+        projector: {
+            run() {
+
+                projector.userData.run();
+                render();
+
+            },
+            stop() {
+
+                projector.userData.stop();
+                render();
+
+            },
         },
         screen(points) {
 
@@ -402,6 +419,7 @@ export function createOffice(host, {onPick} = {}) {
             slide.finish();
             carry.finish();
             line.finish();
+            projector.userData.stop();
             render();
 
         },

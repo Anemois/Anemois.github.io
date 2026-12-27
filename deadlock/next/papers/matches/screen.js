@@ -30,12 +30,23 @@ function side(r, i) {
 }
 
 
+// between the teams: the kills, when the souls stand under the teams' names (each number once)
+function middle(r) {
+
+    if(!r.hasSouls)
+        return `<p class="pj-vs" aria-hidden="true"></p>`;
+    const kills = r.sides.map((s) => s.reduce((n, p) => n + (p.k || 0), 0));
+    return `<p class="pj-vs" title="Team kills"><b class="${r.won === 0 ? "won" : ""}">${kills[0]}</b><i>kills</i><b class="${r.won === 1 ? "won" : ""}">${kills[1]}</b></p>`;
+
+}
+
+
 // the screen, lit with one reel
 export function screenPaper(r) {
 
     return `<div class="pj-frame"><header class="pj-head"><span class="pj-id">Match ${r.id}</span>` +
         `<span class="pj-rank">${esc(r.avg ? rankName(r.avg) : "")}</span><span class="pj-len"><b>${mmss(r.d)}</b> long</span><span class="pj-ago">${esc(ago(r.t))}</span></header>` +
-        `<div class="pj-teams">${side(r, 0)}<p class="pj-vs" title="${r.hasSouls ? "Team souls" : "Team kills"}"><b class="${r.won === 0 ? "won" : ""}">${short(r.souls[0])}</b><i>${r.hasSouls ? "vs" : "kills"}</i><b class="${r.won === 1 ? "won" : ""}">${short(r.souls[1])}</b></p>${side(r, 1)}</div>` +
+        `<div class="pj-teams">${side(r, 0)}${middle(r)}${side(r, 1)}</div>` +
         (r.pros.length ? `<p class="pj-pros">With ${esc(r.pros.join(", "))}</p>` : "") + `</div>`;
 
 }
