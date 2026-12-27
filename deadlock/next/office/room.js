@@ -11,6 +11,7 @@ import { buildCabinet, drawerMotion, drawerCorners, SEARCH } from "./stations/ca
 import { buildLineup, lineupView } from "./stations/lineup.js";
 import { lineupMotion } from "./stations/linemotion.js";
 import { buildProjectorWall, projectorView, projectorCorners } from "./stations/projector.js";
+import { buildTable, tableMotion, tableView, mapPoint, MAP_W, MAP_H, TOP, BULB } from "./stations/table.js";
 import { bake } from "./parts.js";
 import { fit, createWalker } from "./camera.js";
 import { attachPointer } from "./pointer.js";
@@ -37,7 +38,7 @@ function boardView(aspect) {
 
 // the places: the board, the cabinet's top drawer close up, that drawer pulled out seen from above,
 // the desk top from the chair, and the line-up on the right wall
-function placeViews(cabinet, desk, lineup, projector) {
+function placeViews(cabinet, desk, lineup, projector, table) {
 
     // the cabinet: the top drawer and its label card, seen a little from the room's side
     const cabLook = cabinet.localToWorld(new THREE.Vector3(0, 1.17, 0.34));
@@ -61,6 +62,7 @@ function placeViews(cabinet, desk, lineup, projector) {
             desk: (aspect) => aspect < 0.9 ? fit(sheetLook, deskDir, FOLDER.w + 0.01, FOLDER.d + 0.02, 38, aspect) : fit(deskLook, deskDir, FOLDER.w * 2 + 0.14, FOLDER.d + 0.1, 38, aspect),
             lineup: lineupView(lineup),
             projector: projectorView(projector),
+            table: tableView(table, fit),
         },
         // where a person stands before leaning in: in front of the cabinet, beside the chair
         stands: {
@@ -68,6 +70,7 @@ function placeViews(cabinet, desk, lineup, projector) {
             desk: desk.localToWorld(new THREE.Vector3(-1.15, 1.62, 0.75)),
             lineup: lineup.localToWorld(new THREE.Vector3(0.3, 1.6, 3.6)),
             projector: projector.localToWorld(new THREE.Vector3(0.4, 1.6, 3.4)),
+            table: table.localToWorld(new THREE.Vector3(0.2, 1.6, 1.5)),
         },
     };
 
@@ -118,15 +121,26 @@ export function createOffice(host, {onPick} = {}) {
     const projector = buildProjectorWall();
     projector.position.set(-W / 2, 0, 2.2);
     projector.rotation.y = Math.PI / 2;
-    scene.add(board, desk, cabinet, lineup, projector);
+    // the map table stands in the near left corner, behind you as you face the board, under its own lamp
+    const table = buildTable();
+    bake(table, table.userData.keep);
+    table.position.set(-1.75, 0, 4.45);
+    const pieces = tableMotion(table);
+    scene.add(board, desk, cabinet, lineup, projector, table);
     scene.updateMatrixWorld(true);
     desk.userData.bulb = desk.localToWorld(desk.userData.bulbLocal.clone());
     desk.userData.pool = desk.localToWorld(desk.userData.poolLocal.clone());
     const lights = buildLights(scene, desk, cabinet);
     const fillLight = lights.fill.intensity;
+    // the table's hanging lamp: a wide pool straight down onto the map, without shadows (the pieces
+    // carry their own soft shadow under them)
+    const hanging = new THREE.SpotLight(0xffffff, 8, 3.4, 0.75, 0.55, 1);
+    hanging.position.copy(table.localToWorld(BULB.clone()));
+    hanging.target.position.copy(table.localToWorld(new THREE.Vector3(0, TOP.y, 0)));
+    scene.add(hanging, hanging.target);
 
     const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 40);
-    const {views, stands} = placeViews(cabinet, desk, lineup, projector);
+    const {views, stands} = placeViews(cabinet, desk, lineup, projector, table);
     const walker = createWalker(camera, views, stands, {drawer: "cabinet"});
     const slide = drawerMotion(cabinet);
     const line = lineupMotion(lineup, {camera, render: () => render()});
@@ -178,6 +192,7 @@ export function createOffice(host, {onPick} = {}) {
             carry.follow();
         const shuffling = line.step(dt);
         const running = projector.userData.step(dt);
+        const placing = pieces.step(dt);
         // whoever stepped forward holds their file until it is taken, and again once it is back
         if(line.offering)
             carry.hold(line.handing);
@@ -185,7 +200,7 @@ export function createOffice(host, {onPick} = {}) {
             carry.drop();
         // the line-up is lit by its own hard lamp alone
         lights.fill.intensity = fillLight * (1 - 0.9 * line.state.light);
-        last = moving || lifting || sliding || carrying || shuffling || running ? now : 0;
+        last = moving || lifting || sliding || carrying || shuffling || running || placing ? now : 0;
         // leaning over the lamp-lit desk the eye adjusts, so the folder isn't burnt out white
         const near = Math.max(0, Math.min(1, 1 - (camera.position.distanceTo(deskEye) - 0.5) / 1.1));
         renderer.toneMappingExposure = 1.05 - near * 0.78;
@@ -199,7 +214,7 @@ export function createOffice(host, {onPick} = {}) {
         office.onDraw?.();
         for(const f of office.afterDraw)
             f();
-        if((moving && !held) || lifting || sliding || carrying || shuffling || running)
+        if((moving && !held) || lifting || sliding || carrying || shuffling || running || placing)
             render();
 
     };
@@ -218,7 +233,7 @@ export function createOffice(host, {onPick} = {}) {
     ro.observe(host);
     render();
 
-    attachPointer(renderer.domElement, {camera, walker, render, targets: {cabinet, desk, board, lineup, projector},
+    attachPointer(renderer.domElement, {camera, walker, render, targets: {cabinet, desk, board, lineup, projector, table},
         pick: (name) => onPick?.(name), hover: (id) => office.hover(id),
         // the folder's own motion counts as a move too, and a press finishes everything at once
         busy: () => carry.moving || line.moving, finish: () => office.finish()});
@@ -290,6 +305,62 @@ export function createOffice(host, {onPick} = {}) {
 
                 projector.userData.stop();
                 render();
+
+            },
+        },
+        // the map table: pieces.set(list) places the pieces ({team, label, x, y, dead}), pieces.hold(i)
+        // lifts one, pieces.pick(i) rings one; ink(marks, fallen) redraws the map; at(x, y) is the map
+        // point under a screen point (null off the map); spot(x, y) a map point on the screen
+        table: {
+            pieces: {
+                set(list, how) {
+
+                    pieces.set(list, how);
+                    render();
+
+                },
+                hold(i) {
+
+                    pieces.hold(i);
+
+                },
+                pick(i) {
+
+                    pieces.pick(i);
+                    render();
+
+                },
+            },
+            ink(marks, fallen) {
+
+                table.userData.map.userData.redraw(marks, fallen);
+                render();
+
+            },
+            at(x, y) {
+
+                const r = renderer.domElement.getBoundingClientRect();
+                const ray = new THREE.Vector3((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1, 0.5).unproject(camera).sub(camera.position).normalize();
+                const h = table.localToWorld(new THREE.Vector3(0, TOP.y + 0.008, 0)).y;
+                if(Math.abs(ray.y) < 1e-6)
+                    return null;
+                const k = (h - camera.position.y) / ray.y;
+                if(k <= 0)
+                    return null;
+                const p = table.worldToLocal(camera.position.clone().addScaledVector(ray, k));
+                const mx = p.x / MAP_W + 0.5, my = (p.z + MAP_H / 2) / MAP_W;
+                return {x: mx, y: my, inside: mx >= 0 && mx <= 1 && my >= 0 && my <= MAP_H / MAP_W};
+
+            },
+            spot(x, y, lift = 0) {
+
+                return toScreen(table.localToWorld(mapPoint(x, y, lift)));
+
+            },
+            // the map's four corners on the screen, clockwise from the far left
+            corners() {
+
+                return [[0, 0], [1, 0], [1, MAP_H / MAP_W], [0, MAP_H / MAP_W]].map(([x, y]) => toScreen(table.localToWorld(mapPoint(x, y))));
 
             },
         },
@@ -420,6 +491,7 @@ export function createOffice(host, {onPick} = {}) {
             carry.finish();
             line.finish();
             projector.userData.stop();
+            pieces.finish();
             render();
 
         },

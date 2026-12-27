@@ -153,7 +153,7 @@ half (with what is missing).
 ### The map table
 
 17. **A table with pieces.** The strategy board on the table: move heroes, pen,
-    arrow, pin, erase, undo. Status: open
+    arrow, pin, erase, undo. Status: done (this commit)
 18. **A match plays on the table.** The timeline moves every piece, the dead
     and the fallen structures shown; times in the review lead here. Status: open
 

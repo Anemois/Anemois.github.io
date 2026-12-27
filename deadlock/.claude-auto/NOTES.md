@@ -31,6 +31,11 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, goal 17 (a table with pieces).** The corner of a map leads to the table in the near left corner (`#/board`, place "table"):
+  `stations/table.js` (table, hanging lamp high over the far half so the camera stays under it, the map as a canvas texture, lathe pawns
+  white/black with initials on the crown and a soft shadow under each), `maptable.js` (tools, drag on `.mt-surface`, a button per piece for
+  Tab and the arrow keys), `data/plan.js` (today's `dl-board-v1` form, read and written the same). Goal 18: `officeTable.lend({pieces:
+  [{team, hero, x, y, dead}], fallen: ["team:id"]})` lays a match's pieces (dead ones lie down, fallen structures crossed red), `lend(null)` restores the plan. office.mjs `ONLY=table`.
 - **Dec 28, goal 16 (souls, lanes and deaths).** The match file has all seven sheets: Souls (souls over the game, a minute, the picked
   player's buy times, lanes at 9:00), Time (`?tu=late`) and Deaths (what killed them, the death map, `?dm=lane|mid|late`), in
   `papers/match/economy.js` and `css/economy.css`. After the Scoreboard the result is one line, so the souls lead on What decided it
@@ -52,9 +57,3 @@ missing or blocked, what the next run must know.
   `data/matchfile.js`, `papers/match/file.js`, `css/match.css`). Escape/Back returns to the same shelf and reel. Analysis is
   one link to today's page (goals 14 to 18). Projector relit, tripod legs now meet under a column; the screen's middle shows kills.
   data.mjs checks every head and scoreboard value of today's page; office.mjs `ONLY=match`. Scoreboard is one card per player.
-- **Dec 28, goal 12 (reels of recent matches).** The crime-scene photo leads to the left wall (`#/matches`, place "projector"):
-  `stations/projector.js` (screen, rack with two shelves, two-reel projector, beam, a bounce light), `reelroom.js` joins it to
-  `data/reels.js` (feeds, filter, `callUp` by id) and `papers/matches/screen.js`. Pros' reels on the top shelf, Eternus below;
-  `?feed=top&hero=<slug>&match=<id>`. Picking a reel opens today's match page (goal 13 threads it). A touch points with the first
-  tap, runs with the second. data.mjs checks every value of today's rows on the screen; office.mjs `ONLY=projector`.
-  The vendored three.js has no `Float32BufferAttribute` or `AdditiveBlending` export: use `BufferAttribute` and the number 2.

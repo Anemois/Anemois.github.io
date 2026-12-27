@@ -45,7 +45,7 @@
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
-//   ONLY=match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
+//   ONLY=table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
 //   SHOTS=/some/dir node dev/deadlock/office.mjs  where the pictures go (default /tmp/office-shots)
 //
 // Needs Playwright with Chromium, or playwright-core plus @sparticuz/chromium in the folder named
@@ -369,7 +369,7 @@ async function leads(browser, base, size) {
         fail(`${w}px: leads are ${boxes.map((b) => b.id).join()}`);
     for(const b of boxes) {
 
-        if(b.href !== (["players", "heroes", "matches"].includes(b.id) ? `#/${b.id}` : `../index.html#/${b.id}`))
+        if(b.href !== (["players", "heroes", "matches", "board"].includes(b.id) ? `#/${b.id}` : `../index.html#/${b.id}`))
             fail(`${w}px: the ${b.id} label links to ${b.href}`);
         if(b.size < 10.5)
             fail(`${w}px: the ${b.id} label is ${b.size}px, too small to read`);
@@ -1440,6 +1440,159 @@ async function heroFile(browser, base, [w, h], mock) {
 }
 
 
+// The map table (ONLY=table): the corner of a map on the board leads to it by mouse, touch and keyboard;
+// twelve pieces stand on the map; a piece dragged ends where the pointer let go, arrow keys walk it,
+// its hero can be changed; pen, arrow, pin, erase, undo and clear work; the plan is there after a
+// reload, in today's board's saved form; #/board opens it directly and Escape goes back to the board.
+const TABLE_SNAPSHOT = JSON.stringify({generated_at: Math.floor(Date.now() / 1000) - 60,
+    assets: {heroes: Object.fromEntries(["Abrams", "Bebop", "Dynamo", "Grey Talon", "Haze", "Infernus", "Ivy", "Kelvin", "Lady Geist", "Lash", "McGinnis", "Mo & Krill", "Paradox", "Pocket"]
+        .map((name, i) => [i + 1, {name, icon: ""}])), items: {}},
+    general: {groups: {all: {heroes: Array.from({length: 14}, (_, i) => ({hero_id: i + 1, matches: 1000 - i * 10}))}}}, pro: {players: []}});
+
+
+async function mapTable(browser, base, [w, h]) {
+
+    const say = (msg) => fail(`${w}px table: ${msg}`);
+    const ctx = await browser.newContext({viewport: {width: w, height: h}, hasTouch: w < 600});
+    const tab = await ctx.newPage();
+    const errors = [];
+    tab.on("pageerror", (e) => errors.push(e.message));
+    await tab.route("**/*", (route) => /snapshot\.json/.test(route.request().url())
+        ? route.fulfill({contentType: "application/json", body: TABLE_SNAPSHOT}) : offline(route));
+    const at = (hash) => tab.goto(base + "deadlock/next/index.html" + hash).then(() => tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000}));
+    const rest = (what) => tab.waitForFunction(() => window.office.place === "table" && !window.office.moving && document.body.dataset.data === "ready"
+        && !document.getElementById("table").classList.contains("away"), null, {timeout: 30000, polling: 200}).catch(() => say(`${what}: it never came to rest at the table`));
+    const shot = (name) => tab.screenshot({path: path.join(shots, `table-${name}-${w}.png`)});
+    const pieces = () => tab.evaluate(() => JSON.parse(localStorage.getItem("dl-board-v1") || "null"));
+    await at("#/");
+    await tab.evaluate(() => localStorage.removeItem("dl-board-v1"));
+    await tab.waitForTimeout(300);
+
+    // the corner of a map on the board: a click (a tap on a phone) on its label walks to the table
+    const label = tab.locator('#leads a[href="#/board"]');
+    if(!(await label.count()))
+        say("the board has no label leading to the table");
+    await tab.evaluate(() => (window.officeControl.holdAt = 0.5));
+    await (w < 600 ? label.tap() : label.click());
+    await tab.waitForFunction(() => window.office.moving && window.office.progress >= 0.45, null, {timeout: 15000}).catch(() => say("no walk to the table"));
+    await shot("walk");
+    await tab.evaluate(() => window.officeControl.finish());
+    await rest("from the board");
+    if(!(await tab.evaluate(() => location.hash === "#/board")))
+        say("the table's address isn't #/board");
+    await tab.waitForFunction(() => document.querySelectorAll(".mt-piece").length === 12, null, {timeout: 10000}).catch(() => say("twelve pieces don't stand on the map"));
+    await shot("rest");
+    if(await tab.evaluate(() => window.office.calls) > 150)
+        say(`${await tab.evaluate(() => window.office.calls)} draw calls at the table`);
+
+    // a piece dragged by the pointer ends where it was let go, at every size
+    const spot = (i) => tab.evaluate((i) => {
+
+        const b = document.querySelectorAll(".mt-piece")[i].getBoundingClientRect();
+        return {x: b.x + b.width / 2, y: b.y + b.height / 2 + 6};
+
+    }, i);
+    const from = await spot(2);
+    const before = await tab.evaluate(() => window.officeControl.table.at(innerWidth / 2, innerHeight * 0.4));
+    const to = {x: w * 0.5, y: h * 0.4};
+    await tab.mouse.move(from.x, from.y);
+    await tab.mouse.down();
+    await tab.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, {steps: 4});
+    await tab.waitForTimeout(250);
+    await shot("in-hand");
+    await tab.mouse.move(to.x, to.y, {steps: 4});
+    await tab.mouse.up();
+    await tab.waitForTimeout(400);
+    const moved = (await pieces())?.toks?.[2];
+    if(!moved || Math.hypot(moved.x - before.x, moved.y - before.y) > 0.03)
+        say(`the dragged piece ended at ${JSON.stringify(moved)}, not under the pointer (${before.x.toFixed(3)}, ${before.y.toFixed(3)})`);
+    const after = await spot(2);
+    if(Math.hypot(after.x - to.x, after.y - 6 - to.y) > 40)
+        say(`the dragged piece's crown sits ${Math.round(Math.hypot(after.x - to.x, after.y - 6 - to.y))}px from where it was let go`);
+
+    // the arrow keys walk a piece; its hero can be changed
+    await tab.locator(".mt-piece").nth(7).focus();
+    const k0 = (await pieces()).toks[7];
+    await tab.keyboard.press("ArrowRight");
+    await tab.keyboard.press("Shift+ArrowUp");
+    const k1 = (await pieces()).toks[7];
+    if(!(k1.x > k0.x + 0.005 && k1.y < k0.y - 0.03))
+        say(`the arrow keys moved piece 8 from ${JSON.stringify(k0)} to ${JSON.stringify(k1)}`);
+    await tab.selectOption(".mt-who select", "14");
+    if((await pieces()).toks[7].h !== 14)
+        say("changing the picked piece's hero didn't stick");
+
+    // pen, arrow and pin draw; the eraser rubs one out; undo takes it back; clear clears
+    const tool = (k) => tab.click(`.mt-tool[data-tool="${k}"]`);
+    const stroke = async (a, b) => {
+
+        await tab.mouse.move(a.x, a.y);
+        await tab.mouse.down();
+        await tab.mouse.move(b.x, b.y, {steps: 6});
+        await tab.mouse.up();
+
+    };
+    const map = await tab.evaluate(() => window.officeControl.table.corners());
+    const P = (u, v) => ({x: map[0].x + (map[1].x - map[0].x) * u + (map[3].x - map[0].x) * v, y: map[0].y + (map[1].y - map[0].y) * u + (map[3].y - map[0].y) * v});
+    await tool("pen");
+    await stroke(P(0.2, 0.3), P(0.4, 0.35));
+    await tool("arrow");
+    await tab.click('.mt-ink[data-ink="red"]');
+    await stroke(P(0.6, 0.6), P(0.75, 0.45));
+    await tool("pin");
+    await tab.mouse.click(P(0.3, 0.7).x, P(0.3, 0.7).y);
+    const ink = (await pieces()).ink;
+    if(ink.map((m) => m.k).join() !== "pen,arrow,pin" || ink[1].c !== "red" || ink[0].p.length < 3)
+        say(`pen, arrow and pin left ${JSON.stringify(ink.map((m) => [m.k, m.c, m.p.length]))}`);
+    await shot("ink");
+    await tool("erase");
+    await stroke(P(0.29, 0.69), P(0.31, 0.71));
+    if((await pieces()).ink.length !== 2)
+        say("the eraser didn't rub out the pin");
+    await tab.click('.mt-acts [data-act="undo"]');
+    if((await pieces()).ink.length !== 3)
+        say("Undo didn't bring the pin back");
+
+    // the plan is there after a reload, then #/board opened directly; Escape goes back to the board
+    const saved = await pieces();
+    await tab.reload();
+    await tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000});
+    await rest("#/board opened directly");
+    await tab.waitForTimeout(300);
+    await tab.click('.mt-acts [data-act="undo"]').catch(() => {});
+    const back = await pieces();
+    if(JSON.stringify(back) !== JSON.stringify(saved))
+        say("the plan changed over a reload");
+    await shot("reload");
+    await tab.click('.mt-acts [data-act="clear"]');
+    if((await pieces()).ink.length)
+        say("Clear ink left marks");
+    await tab.keyboard.press("Escape");
+    await tab.waitForFunction(() => window.office.place === "board" && location.hash.replace(/^#\/?$/, "") === "", null, {timeout: 15000}).catch(() => say("Escape didn't go back to the board"));
+
+    // a match can lay its own pieces, with a dead one and a fallen structure, and the plan comes back
+    await at("#/board");
+    await rest("again");
+    await tab.evaluate(() => window.officeTable.lend({pieces: [{team: 0, hero: 1, x: 0.5, y: 0.6, dead: true}, {team: 1, hero: 2, x: 0.55, y: 0.6}], fallen: ["1:1", "1:3"]}));
+    await tab.waitForTimeout(600);
+    await shot("lent");
+    await tab.evaluate(() => window.officeTable.lend(null));
+    if(!(await tab.evaluate(() => document.body.dataset.table)).startsWith("12:"))
+        say("the plan didn't come back after a match lent the table");
+    // the keyboard alone: Escape to the board, Tab to the map's label, Enter walks to the table
+    await tab.keyboard.press("Escape");
+    await tab.waitForFunction(() => window.office.place === "board" && !window.office.moving, null, {timeout: 15000}).catch(() => say("Escape didn't reach the board"));
+    await label.focus();
+    await tab.keyboard.press("Enter");
+    await rest("by the keyboard");
+    if(errors.length)
+        say(`errors: ${errors.join(" | ")}`);
+    await ctx.close();
+    console.log(`${w}px table: board to the table and back, dragging, keys, heroes, ink, undo and the saved plan checked`);
+
+}
+
+
 // The projector (ONLY=projector): the crime-scene photo leads to it by mouse, touch and keyboard;
 // the pros' reels stand on the top shelf, pointing at one runs it on the screen; the Eternus shelf
 // asks live; the hero filter thins the reels; a match id typed on the empty reel calls that match up,
@@ -1949,6 +2102,9 @@ try {
             await Promise.all(SIZES.map((size) => matchFile(browser, base, size, `http://127.0.0.1:${mockPort}`)));
         if(wanted("projector"))
             await Promise.all(SIZES.map((size) => projector(browser, base, size, `http://127.0.0.1:${mockPort}`)));
+        if(wanted("table"))
+            for(const size of SIZES)
+                await mapTable(browser, base, size);
         if(wanted("file"))
             for(const size of SIZES)
                 await fileSheets(browser, base, size, `http://127.0.0.1:${mockPort}`);

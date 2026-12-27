@@ -66,6 +66,10 @@
         rel="stylesheet"
         href="./css/projector.css"
     >
+    <link
+        rel="stylesheet"
+        href="./css/table.css"
+    >
 
     <link rel="modulepreload" href="../../lib/three.js">
     <link rel="modulepreload" href="./office/room.js">
@@ -178,6 +182,14 @@
         inert
     ></section>
 
+    <!-- the map table: its tools, and a button over each piece for the keyboard (maptable.js) -->
+    <section
+        id="table"
+        class="maptable away"
+        aria-label="The map table: plan a fight"
+        inert
+    ></section>
+
     <!-- the places in the room as real links, for the keyboard; shown when one has focus -->
     <nav
         class="places"
@@ -189,6 +201,7 @@
         <a href="#/desk">The desk</a>
         <a href="#/heroes">The line-up</a>
         <a href="#/matches">The projector</a>
+        <a href="#/board">The map table</a>
 
     </nav>
 
