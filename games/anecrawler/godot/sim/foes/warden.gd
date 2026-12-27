@@ -16,6 +16,12 @@ func _init() -> void:
 	ember = 18.0
 
 
+# It guards its room and never leaves it: in a lit one it would be stone for good, and its own bowl cold for ever.
+func step(world: World, dt: float) -> void:
+	super(world, dt)
+	pos = home(world, pos)
+
+
 func mind(world: World, dt: float) -> void:
 	var prey := Bond.prey(world, pos)
 	if lit:
@@ -24,6 +30,7 @@ func mind(world: World, dt: float) -> void:
 			world.emit("petrify", pos)
 		return
 	if prey == null:
+		Fallen.loom(world, self, dt)
 		return
 	match state:
 		"stone":
@@ -31,7 +38,7 @@ func mind(world: World, dt: float) -> void:
 				go("chase")
 				world.emit("unstone", pos)
 		"chase":
-			walk(world, prey.pos, 96.0, dt)
+			walk(world, home(world, prey.pos), 96.0, dt)
 			if pos.distance_to(prey.pos) < 86.0 and t > 0.3:
 				strike = (prey.pos - pos).angle()
 				face = strike

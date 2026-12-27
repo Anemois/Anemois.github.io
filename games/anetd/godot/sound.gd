@@ -5,17 +5,34 @@ extends Node
 
 const RATE := 22050
 const VOICES := 10
+## For whoever has never chosen a volume.
+const FIRST_VOLUME := 25
+## The whole mix, in dB: a busy wave peaks at about -4 with the slider at 100.
+const MIX := 3.0
+## On top of what play() is asked for, so that nothing jumps out. The gust is the loudest, then a burst.
+const TRIM := {
+	"gust": -9.5, "burst": -7.5, "leak": -6.5, "fling": -4.5, "lob": -3.0, "pop": -3.0, "wind": -3.0, "rise": -2.5,
+	"lance": -2.5, "blast": -2.5, "place": -2.0, "sail": -2.0, "lost": -1.5, "chain": -1.0,
+}
 
-var on := true
+## 0 to 100, for every sound: it sits on the master bus.
+var volume := FIRST_VOLUME:
+	set(value):
+		volume = clampi(value, 0, 100)
+		_to_bus()
+## What the speaker brings back after a mute.
+var before := FIRST_VOLUME
 ## Browsers only allow sound after a click; main sets this on the first one.
 var awake := false
 
 var _streams := {}
-var _todo: Array[String] = ["pop", "shot", "lance", "puff", "zap", "chip", "break", "place", "upgrade", "coin", "clear", "leak", "lost", "whirl", "click", "burst", "lob", "blast", "sail", "solved", "arc", "fence", "frost", "echo", "fling", "lit", "horn", "rise", "wind"]
+var _todo: Array[String] = ["pop", "shot", "lance", "puff", "zap", "chip", "break", "place", "upgrade", "coin", "clear", "leak", "lost", "whirl", "click", "burst", "lob", "blast", "sail", "solved", "arc", "fence", "frost", "echo", "fling", "lit", "horn", "rise", "wind", "gust", "hush", "chain", "live", "ride", "thunder", "found"]
 var _voices: Array[AudioStreamPlayer] = []
 var _bed := AudioStreamPlayer.new()
 var _last := {}
 var _streak := 0.0
+## How much has just been played: the more, the softer the next one.
+var _crowd := 0.0
 var _noise := RandomNumberGenerator.new()
 
 
@@ -28,19 +45,49 @@ func _ready() -> void:
 		_voices.append(voice)
 	_bed.volume_db = -60.0
 	add_child(_bed)
+	_to_bus()
+
+
+## Half the number sounds half as loud, which is 10 dB less.
+func _to_bus() -> void:
+	AudioServer.set_bus_volume_db(0, 10.0 * log(maxi(volume, 1) / 100.0) / log(2.0))
+	AudioServer.set_bus_mute(0, volume == 0)
+
+
+## The slider moved, or was let go (done). Now and then a pop tells how loud it is.
+func choose(value: int, done: bool) -> void:
+	awake = true
+	volume = value
+	if done and volume > 0:
+		before = volume
+	play("pop", -7.0, 1.0, 0.2)
+
+
+func toggle() -> void:
+	awake = true
+	volume = 0 if volume > 0 else maxi(before, 1)
+
+
+## Saves from before the slider only know whether the sound was on.
+static func saved_volume(settings: Dictionary) -> int:
+	var saved: Variant = settings.get("volume")
+	if saved is float or saved is int:
+		return roundi(clampf(saved, 0.0, 100.0))
+	return 0 if settings.get("sound") is bool and not settings.sound else FIRST_VOLUME
 
 
 ## force: how strong the wind is, 0 to 1.
 func update(delta: float, force: float) -> void:
 	_streak = maxf(0.0, _streak - delta * 5.0)
+	_crowd *= exp(-delta * 6.0)
 	if not _todo.is_empty():
 		var sound: String = _todo.pop_front()
 		_streams[sound] = _make(sound)
-	if awake and on and _streams.has("wind"):
+	if awake and volume > 0 and _streams.has("wind"):
 		if not _bed.playing:
 			_bed.stream = _streams.wind
 			_bed.play()
-		_bed.volume_db = lerpf(_bed.volume_db, linear_to_db(0.05 + 0.2 * force), minf(1.0, delta * 1.5))
+		_bed.volume_db = lerpf(_bed.volume_db, linear_to_db(0.05 + 0.2 * force) + MIX + float(TRIM.wind), minf(1.0, delta * 1.5))
 	elif _bed.playing:
 		_bed.stop()
 
@@ -52,8 +99,8 @@ func pop() -> void:
 
 
 ## gap: the same sound is not started again within this many seconds.
-func play(sound: String, volume := -8.0, pitch := 1.0, gap := 0.06) -> void:
-	if not on or not awake or not _streams.has(sound):
+func play(sound: String, db := -8.0, pitch := 1.0, gap := 0.06) -> void:
+	if volume == 0 or not awake or not _streams.has(sound):
 		return
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - float(_last.get(sound, -1.0)) < gap:
@@ -62,7 +109,10 @@ func play(sound: String, volume := -8.0, pitch := 1.0, gap := 0.06) -> void:
 	for voice in _voices:
 		if not voice.playing:
 			voice.stream = _streams[sound]
-			voice.volume_db = volume
+			var loud := db_to_linear(db + MIX + float(TRIM.get(sound, 0.0)))
+			loud /= 1.0 + 1.5 * _crowd
+			_crowd += loud
+			voice.volume_db = linear_to_db(loud)
 			voice.pitch_scale = pitch
 			voice.play()
 			return
@@ -129,12 +179,43 @@ func _make(sound: String) -> AudioStreamWAV:
 			var gust := _soft(0.12, func(t: float) -> float: return pow(sin(PI * t / 4.2), 2.0) * 1.5)
 			return _build(4.2, func(t: float) -> float: return float(gust.call(t)) + (sin(TAU * 98.0 * t) + sin(TAU * 146.8 * t) * minf(1.0, t)
 				+ sin(TAU * 246.9 * t) * clampf(t - 0.8, 0.0, 1.0) + sin(TAU * 392.0 * t) * clampf(t - 1.6, 0.0, 1.0)) * 0.13 * minf(1.0, (4.2 - t) * 0.8), RATE / 2)
+		"gust":
+			# a deep thump, and out of it air that rises as it runs away
+			var air := _soft(0.34, func(t: float) -> float: return minf(1.0, t * 14.0) * pow(maxf(0.0, 1.0 - t / 1.7), 1.6) * 2.1)
+			return _build(1.7, func(t: float) -> float: return (sin(TAU * (44.0 * t + 6.0 * (1.0 - exp(-t * 14.0)))) * 0.95 * exp(-t * 4.2) + float(air.call(t))
+				+ sin(TAU * (120.0 * t + 130.0 * t * t)) * 0.16 * sin(PI * minf(1.0, t / 1.5)) * exp(-t * 1.2)))
+		"hush":
+			# breathing in
+			var breath := _soft(0.16, func(t: float) -> float: return pow(t / 0.6, 2.0) * smoothstep(0.6, 0.5, t) * 1.8)
+			return _build(0.6, func(t: float) -> float: return float(breath.call(t)))
 		"horn":
 			# a ship's horn, two notes, far away over the clouds
 			return _build(1.7, func(t: float) -> float:
 				var pitch := 146.8 if t < 0.62 else 196.0
 				var loud := smoothstep(0.0, 0.09, t) * (1.0 - smoothstep(0.5, 0.62, t)) if t < 0.62 else smoothstep(0.62, 0.72, t) * (1.0 - smoothstep(1.1, 1.7, t))
 				return (sin(TAU * pitch * t) + 0.5 * sin(TAU * pitch * 2.0 * t) + 0.3 * sin(TAU * pitch * 3.0 * t) + 0.12 * sin(TAU * pitch * 5.0 * t)) * 0.33 * loud, RATE / 2)
+		"chain":
+			# three links pulled tight, one after another
+			return _build(0.6, func(t: float) -> float:
+				var sum := 0.0
+				for i in 3:
+					var since := t - i * 0.085
+					if since >= 0.0:
+						sum += (sin(TAU * (610.0 + 130.0 * i) * since) + sin(TAU * (1435.0 + 90.0 * i) * since) * 0.5) * 0.3 * exp(-since * 26.0) + _hiss() * 0.22 * exp(-since * 70.0)
+				return sum + sin(TAU * 92.0 * t) * 0.4 * exp(-t * 11.0))
+		"live":
+			# a dry crackle with a bright ping in it
+			return _build(0.2, func(t: float) -> float: return _hiss() * 0.34 * exp(-t * 30.0) * (0.4 + 0.6 * absf(sin(t * 210.0))) + sin(TAU * (2300.0 - 2600.0 * t) * t) * 0.16 * exp(-t * 24.0))
+		"ride":
+			# a whistle that runs away upwards on a breath
+			var rush := _soft(0.35, func(t: float) -> float: return sin(PI * pow(t / 0.55, 0.7)) * 1.2)
+			return _build(0.55, func(t: float) -> float: return float(rush.call(t)) + sin(TAU * (520.0 * t + 620.0 * t * t)) * 0.17 * sin(PI * t / 0.55))
+		"thunder":
+			var roll := _soft(0.07, func(t: float) -> float: return minf(1.0, t * 30.0) * exp(-t * 2.6) * (1.6 + sin(t * 23.0) + 0.6 * sin(t * 41.0)) * 1.7)
+			return _build(1.5, func(t: float) -> float: return float(roll.call(t)) + _hiss() * 0.3 * exp(-t * 38.0) + sin(TAU * (48.0 * t + 3.0 * (1.0 - exp(-t * 16.0)))) * 0.5 * exp(-t * 4.5))
+		"found":
+			# four bells that open upwards, like a lid
+			return _build(1.9, func(t: float) -> float: return _bell(523.3, t) * 0.7 + _bell(784.0, t - 0.08) * 0.7 + _bell(1174.7, t - 0.16) * 0.7 + _bell(1568.0, t - 0.26) * 0.8)
 		"wind":
 			return _wind()
 	return _build(0.04, func(t: float) -> float: return sin(TAU * 700.0 * t) * 0.4 * exp(-t * 110.0))

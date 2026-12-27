@@ -126,10 +126,14 @@ func _draw() -> void:
 	var route := battle.outlook.routes[subject.which]
 	var wind := battle.outlook.winds[subject.which]
 	var ink := Look.NEXT if subject.which == 1 else Look.ACCENT
+	# some would only be in the way while a tower is moved
+	var still: bool = strength >= 1.0 and not subject.moving
 	match subject.kind:
 		"needler":
 			if stats.breaks:
 				_line_of_sight(stats, spot, ink, strength)
+			elif stats.darts > 1 and still:
+				_fan(stats, spot, route, wind, ink)
 		"mortar":
 			var d := _middle(route, spot + wind * float(stats.drift), stats.range)
 			if d > 0.0:
@@ -142,11 +146,21 @@ func _draw() -> void:
 				if stats.rides:
 					var pace := Tuning.LAYER_SPEED[2] * Ascent.hurry(battle.wave, battle.summit)
 					_along(route, d, route.ahead(d, pace * float(stats.ember_time)), Color("ff9a55"), strength)
+				if stats.ember > 0.0 and still:
+					_fire(route.at(d), stats)
 		"bellows":
 			var d := _middle(route, spot + wind * float(stats.drift), stats.range)
 			if stats.fling > 0.0 and d > 0.0:
 				_along(route, d, maxf(0.0, d - float(stats.fling) * 0.67), Color("d9b0ff"), strength)
+			elif stats.whirl > 0.0 and d > 0.0 and still:
+				# from both sides into one clump
+				_along(route, maxf(0.0, d - float(stats.whirl) * 1.3), d - 8.0, Color("d9b0ff"), strength)
+				_along(route, minf(route.length, d + float(stats.whirl) * 1.3), d + 8.0, Color("d9b0ff"), strength)
+			elif d > 0.0 and still:
+				_along(route, d, maxf(0.0, d - float(stats.push) * 1.4), Look.ICE if stats.chill > 0.0 else Look.CREAM, strength)
 		"lantern":
+			if stats.aura <= 0.0 and still:
+				_chain(route, stats, spot)
 			if stats.fence > 0.0:
 				_dashes(spot, stats.fence, Color(Look.STORM, 0.55 * strength))
 			elif subject.moving:
@@ -171,6 +185,10 @@ func _rules(spot: Vector2, strength: float) -> void:
 		_dashes(spot, Pennants.LONE_FAR, Color(color, (0.9 if others.is_empty() else 0.35) * strength))
 		for other in others:
 			draw_dashed_line(spot, _place(other), Color(Look.BAD, 0.45 * strength), 1.5, 6.0, true, true)
+	if battle.flies("loose"):
+		# so far off the current does not tug at it
+		var tugged := battle.outlook.standings[subject.which].near_river(spot)
+		_dashes(spot, Pennants.TUG_FAR, Color(Look.BAD if tugged else Pennants.LIST.loose.color, 0.8 * strength))
 	if battle.flies("tail") and subject.kind in ["needler", "mortar"]:
 		# an arrow where shots fly with the wind, longer when they gain more
 		var wind := battle.outlook.winds[subject.which]
@@ -256,6 +274,50 @@ func _line_of_sight(stats: Dictionary, spot: Vector2, ink: Color, strength: floa
 				var pull := points[maxi(i - 6, 0)] - points[i]
 				if pull.dot(way) < 0.0:
 					_arrow(points[i], pull.normalized(), Color(ink, strength))
+
+
+## The darts of a Flurry, on their way.
+func _fan(stats: Dictionary, spot: Vector2, route: Route, wind: Vector2, ink: Color) -> void:
+	var carried := wind * float(stats.drift)
+	var d := _middle(route, spot + carried, stats.range)
+	# right on the river it looks up the route, at those who come
+	if d > 0.0 and route.at(d).distance_to(spot) < 45.0:
+		d = maxf(0.0, d - 80.0)
+	var aim := (route.at(d) - spot).angle() if d >= 0.0 else 0.0
+	var round_it: bool = stats.fan > 6.0
+	for i in int(stats.darts):
+		var turn: float = stats.fan * (i / float(stats.darts) if round_it else i / (stats.darts - 1.0) - 0.5)
+		var end := Vector2.from_angle(aim + turn) * float(stats.range) + carried
+		draw_line(spot + end * 0.24, spot + end, Color(ink, 0.3), 1.6, true)
+		_arrow(spot + end * lerpf(0.3, 1.0, fposmod(_time * 1.3, 1.0)), end.normalized(), Color(ink, 0.9))
+
+
+## Where embers glow. A fire that is fed grows.
+func _fire(at: Vector2, stats: Dictionary) -> void:
+	var color := Color("ff9a55")
+	draw_circle(at, stats.ember, Color(color, 0.2 + 0.05 * sin(_time * 7.0)), true, -1.0, true)
+	draw_arc(at, stats.ember, 0, TAU, 48, Color(color, 0.85), 1.8, true)
+	if stats.feeds:
+		var most := Arms.FED_SIZE * Arms.FED_MOST
+		draw_arc(at, stats.ember + most * fposmod(_time * 0.6, 1.0), 0, TAU, 56, Color(color, 0.6), 1.8, true)
+		_dashes(at, stats.ember + most, Color(color, 0.7))
+
+
+## Lightning through as many balloons as it can reach, if they come as close together as they often do.
+func _chain(route: Route, stats: Dictionary, spot: Vector2) -> void:
+	var d := _middle(route, spot, stats.range)
+	if d < 0.0:
+		return
+	var line := PackedVector2Array([spot + Vector2(0, -26)])
+	var count := int(stats.jumps)
+	for i in count:
+		var side := 9.0 if i % 2 else -9.0
+		line.append(route.at(clampf(d + (i - (count - 1) / 2.0) * float(stats.jump) * 0.5, 0.0, route.length), side))
+	draw_polyline(line, Color(Look.STORM, 0.25), 6.0, true)
+	draw_polyline(line, Color(1, 1, 1, 0.6), 1.6, true)
+	for i in range(1, line.size()):
+		draw_circle(line[i], 6.0, Color(Look.INK, 0.5), true, -1.0, true)
+		draw_circle(line[i], 4.4, Look.STORM, true, -1.0, true)
 
 
 ## Arrows that run along the route from one distance to another.

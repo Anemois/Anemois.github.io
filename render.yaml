@@ -14,7 +14,7 @@ services:
     autoDeployTrigger: commit         # a push to main updates the server
     envVars:
       - key: ALLOWED_ORIGINS
-        value: https://www.csie.ntu.edu.tw
+        value: https://www.csie.ntu.edu.tw,https://anemois.github.io
       - key: NODE_VERSION
         value: "22"
 

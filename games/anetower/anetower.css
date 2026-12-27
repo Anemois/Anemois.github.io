@@ -1710,6 +1710,30 @@ button.at-card {
     background:linear-gradient(90deg,#f1c277,transparent);
 }
 
+.at-warden-note {
+    position:absolute;
+    top:5.6cqw;
+    right:3cqw;
+    display:grid;
+    gap:.4cqw;
+    max-width:42cqw;
+    padding:1cqw 1.5cqw;
+    border-left:.2cqw solid var(--gold);
+    background:linear-gradient(110deg, #211727f5, #0b0812de);
+    box-shadow:0 .3cqw 1.5cqw #0b050e85;
+    font-size:1.2cqw;
+}
+
+.at-warden-note b {
+    color:#ffda93;
+    font:600 1.62cqw/1.2 var(--serif);
+}
+
+.at-warden-note small {
+    font-size:1.1cqw;
+    color:var(--teal);
+}
+
 .at-point {
     position:absolute;
     width:16cqw;
@@ -2206,6 +2230,29 @@ button.at-card {
     margin:.6em 0 0;
 }
 
+.at-study {
+    justify-content:space-between;
+    margin-bottom:.6cqw;
+}
+
+.at-study b {
+    color:var(--teal);
+}
+
+.at-card[data-opening]::before {
+    content:attr(data-opening);
+    position:absolute;
+    top:2.95cqw;
+    left:.3cqw;
+    z-index:1;
+    padding:.13cqw .5cqw;
+    background:#103630;
+    border-right:.1cqw solid var(--teal);
+    color:var(--teal);
+    font:700 .99cqw/1.3 var(--face);
+    pointer-events:none;
+}
+
 .at-ending {
     position:absolute;
     right:4cqw;
@@ -2243,4 +2290,61 @@ button.at-card {
 
 .at-help b {
     color:var(--gold);
+}
+
+
+/* Edition chooser. Keep the same footprint when opening either version. */
+.at-edition, .at-edition iframe {
+    width:100%;
+    aspect-ratio:16 / 9;
+    display:block;
+    border:0;
+}
+
+.at-cover {
+    height:100%;
+    padding:13cqw 7cqw;
+    background:
+        url("art/heroines/shiro.webp") 96% bottom / auto 94% no-repeat,
+        linear-gradient(90deg, #080d1cef 10%, #12132bbb 53%, #21234a33),
+        url("art/backdrops/atrium.webp") center / cover;
+    font:2cqw/1.35 var(--face);
+    color:#fff4cd;
+}
+
+.at-cover strong {
+    display:block;
+    font:5.4cqw/1.28 Georgia, serif;
+    margin-top:1cqw;
+}
+
+.at-cover small {
+    color:#91e6d5;
+    font-size:1.35cqw;
+}
+
+.at-cover p {
+    max-width:48%;
+    font-size:1.75cqw;
+    margin:1.5cqw 0 3cqw;
+}
+
+.at-cover p:last-child {
+    font-size:1.32cqw;
+    color:#e2dacb;
+}
+
+.at-cover button, .at-close-edition {
+    cursor:pointer;
+    font:inherit;
+    border-radius:6px;
+    border:1px solid #eccc88;
+    background:#101529;
+    color:#ffe8b3;
+    padding:.45em 1.7em;
+}
+
+.at-cover .at-launch, .at-cover button:hover, .at-close-edition:hover {
+    color:#191322;
+    background:#ffda87;
 }

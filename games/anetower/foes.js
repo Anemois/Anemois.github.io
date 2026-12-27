@@ -199,7 +199,7 @@ export const FOES = {
         name: "The Candy-House Witch", hp: [84, 88], size: 1.05, elite: true,
         colour: "#e8e2f0",
         moves: {
-            hex: {name: "Hex", vuln: 2, weak: 2},
+            hex: {name: "Hex", vuln: 2, weak: 2, ward: 5},
             shot: {name: "Oven Fire", dmg: 9, times: 2},
             brew: {name: "Bubbling Cauldron", heal: 14, str: 2, twice: false}
         },

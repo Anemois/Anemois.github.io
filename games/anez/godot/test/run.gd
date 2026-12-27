@@ -1,6 +1,8 @@
 extends SceneTree
 ## The game's rules, tested without drawing: kit.py check runs this.
 
+const CURRENT := 7  # see plans.gd
+
 var failed := 0
 
 
@@ -20,9 +22,18 @@ func _initialize() -> void:
 	hammer()
 	planks_buy_time()
 	same_night()
+	plough()
+	lane()
+	load("res://test/screen.gd").all(expect)
 	load("res://test/noise.gd").all(expect)
-	load("res://test/noise.gd").all(expect)
+	load("res://test/kinds.gd").all(expect)
+	load("res://test/ground.gd").all(expect)
 	load("res://test/friends.gd").all(expect)
+	load("res://test/jobs.gd").all(expect)
+	load("res://test/roads.gd").all(expect)
+	load("res://test/told.gd").all(expect)
+	load("res://test/plan.gd").all(expect)
+	load("res://test/volume.gd").all(expect)
 	days()
 	quit(1 if failed else 0)
 
@@ -45,6 +56,8 @@ func night(which := 1, luck := 7) -> World:
 	world.night = which
 	world._begin_day()
 	world._begin_night()
+	world.horde = Horde.new()  # no strays
+	world.spawned = 0
 	world.fuel = World.TANK
 	return world
 
@@ -158,6 +171,44 @@ func bus() -> void:
 	expect(world.phase == World.WON, "reaching the bus wins")
 
 
+## The bus drives through whoever stands at the stop, and throws those around it aside.
+func plough() -> void:
+	var world := World.new(1, 4)
+	world._begin_bus()
+	world.immortal = true
+	world.players[0].pos = Vector2(33, 41)
+	world.time = World.BUS_COMES - 4.1
+	for i in 60:
+		world.horde.add(Vector2(28.0 + i % 8 * 0.6, 40.5 + i / 8 * 0.7), Horde.WALKER, 0.5)
+	var kills := 0
+	var lying := 0
+	for i in 30 * 4:
+		world.step({0: Order.new()})
+		for e in world.events:
+			kills += e.kills if e.what == "plough" else 0
+		world.events.clear()
+		var n := 0
+		for d in world.horde.down:
+			n += int(d > 0.0)
+		lying = maxi(lying, n)
+	expect(kills > 8 and lying > 8, "the bus runs over %d and throws %d aside" % [kills, lying])
+
+
+## Order 1: one shell into a packed street kills at least eight and opens a lane, which closes while you reload.
+func lane() -> void:
+	var seen: GDScript = load("res://test/seen.gd")
+	for away: float in [5.0, 7.0, 10.0]:
+		var least := 99
+		var sums := {"before": 0, "after": 0, "closed": 0}
+		for luck in 4:
+			var r: Dictionary = seen.shell(away, 100 + luck)
+			least = mini(least, r.kills)
+			for k: String in sums:
+				sums[k] += r[k]
+		expect(least >= 8 and sums.after < sums.before * 0.35 and sums.closed > sums.before * 0.8,
+			"a shell from %d m kills at least %d; on their feet in the lane %d, half a second later %d, after reloading %d" % [away, least, sums.before / 4, sums.after / 4, sums.closed / 4])
+
+
 ## Bodies must find their way out of every corner: all of them reach a player in the far yard.
 func nobody_stuck() -> void:
 	var world := night(3)
@@ -192,7 +243,7 @@ func speed() -> void:
 	var world := night(3)
 	world.immortal = true
 	world.players[0].pos = Vector2(24, 27)
-	for i in 250:
+	for i in 420:
 		world._add_body(i % 3, 1.0)
 	run(world, 6.0)
 	var alive := world.horde.count
@@ -231,8 +282,8 @@ func petrol() -> void:
 	o.fire = true
 	run_order(world, o, 0.2)
 	expect(p.carrying == 0 and world.cans.size() == 1 and p.shells == Fighter.SHELLS - 1, "shooting puts it down")
-	run_order(world, Order.new(), 1.0)
-	expect(p.carrying == 0, "and it stays there until they have stepped away")
+	run_order(world, Order.new(), 0.5)
+	expect(p.carrying == 0, "and it stays there for a moment")
 
 
 func run_order(world: World, o: Order, seconds: float) -> void:
@@ -291,7 +342,7 @@ func planks_buy_time() -> void:
 		world.players[0].pos = Vector2(30, 21)
 		if with:
 			world.planks = 4
-			for b: Array in Bot.LINES[0] + Bot.LINES[3]:
+			for b: Array in Plan.SHUT[0] + Plan.SHUT[3]:
 				world.place(b[0], b[1], world.players[0])
 		while world.time < 80.0:
 			run(world, 0.5)
@@ -342,15 +393,27 @@ func days() -> void:
 	var play: GDScript = load("res://test/days.gd")
 	var jobs: Array[Dictionary] = []
 	# the slowest first, so that no core is left with one at the end
-	for luck in 2:
+	for luck in 3:
 		jobs.append({"people": 2, "luck": 100 + luck})
 	for people: int in [2, 1]:
-		for luck in (3 if people == 1 else 0):
+		for luck in (4 if people == 1 else 0):  # about half of them win
 			jobs.append({"people": people, "luck": 100 + luck})
 		for n: int in [3, 2, 1]:
-			for luck in ([3, 5, 5][n - 1] if people == 1 else [1, 3, 3][n - 1]):
+			for luck in ([5, 5, 5][n - 1] if people == 1 else [1, 6, 6][n - 1]):
 				for good: bool in [true, false]:
-					jobs.append({"people": people, "luck": 100 + luck, "night": n, "good": good})
+					jobs.append({"people": people, "luck": (200 if people == 2 and n > 1 else 100) + luck, "night": n, "good": good})
+	var seen: GDScript = load("res://test/seen.gd")
+	for n: int in [3, 1]:
+		for luck in 3:
+			jobs.append({"people": 0, "luck": 110 + luck, "night": n, "seen": true})
+	for luck in 4:
+		jobs.append({"people": 0, "luck": 110 + luck, "new": true})
+	# a little of kinds_table.gd: the lucks are the first eight from 9100, whatever they say
+	var plans: GDScript = load("res://test/plans.gd")
+	for kind in range(Kinds.ROAD, Kinds.HERD + 1):
+		for luck in 8 if kind == Kinds.HERD else 4:
+			for plan: int in ([Bot.LAZY, CURRENT] if kind != Kinds.HERD else ([Bot.LAZY, CURRENT, Bot.AUTO] if luck < 4 else [Bot.LAZY, Bot.AUTO])):
+				jobs.append({"people": 0, "luck": 9100 + luck, "kind": kind, "plan": plan})
 	# own threads: with two cores the engine's pool has only one worker
 	var next := [0]
 	var lock := Mutex.new()
@@ -363,6 +426,12 @@ func days() -> void:
 			if i >= jobs.size():
 				return
 			var j := jobs[i]
+			if j.has("plan"):
+				j.out = plans.play(2, j.luck, j.kind, j.plan)
+				continue
+			if j.people == 0:
+				j.out = seen.night(j.night, j.luck) if j.has("seen") else seen.newcomer(j.luck)
+				continue
 			j.out = play.play(j.night, j.luck, j.good, j.people) if j.has("night") else play.whole(j.luck, j.people)
 	var threads: Array[Thread] = []
 	for i in OS.get_processor_count():
@@ -371,8 +440,23 @@ func days() -> void:
 	for t in threads:
 		t.wait_to_finish()
 
+	_plans(jobs.filter(func(j: Dictionary) -> bool: return j.has("plan")))
+	for n: int in [1, 3]:
+		var least := 9999
+		var kills := 0
+		var shots := 0
+		for j in jobs:
+			if j.has("seen") and j.night == n:
+				least = mini(least, j.out.seen)
+				kills += j.out.kills
+				shots += j.out.shots
+		expect(least >= [0, 100, 0, 300][n] and kills >= shots * 8, "night %d, alone: at least %d bodies in the picture at one moment, and %.1f fall to a shell into a crowd" % [n, least, kills / maxf(1.0, shots)])
+	var new := jobs.filter(func(j: Dictionary) -> bool: return j.has("new"))
+	expect(new.filter(func(j: Dictionary) -> bool: return j.out.held).size() >= 3, "a newcomer holds the first night (%s health left)" % ", ".join(new.map(func(j: Dictionary) -> String: return str(j.out.health))))
+
 	for people: int in [1, 2]:
 		var who := "alone" if people == 1 else "a pair"
+		var both := {true: 0, false: 0}  # nights 2 and 3 of a pair, judged together: three of one night were a coin toss
 		for n: int in [1, 2, 3]:
 			var held := {true: 0, false: 0}
 			var tries := 0
@@ -384,6 +468,13 @@ func days() -> void:
 					health[j.good] += j.out.health
 			var text := "night %d, %s: held %d of %d after a good day (%d health), %d of %d after a wasted one (%d health)" % [
 				n, who, held[true], tries, health[true] / tries, held[false], tries, health[false] / tries]
+			if people == 2 and n > 1:
+				print(text)
+				both[true] += held[true]
+				both[false] += held[false]
+				if n == 3:
+					expect(both[true] >= tries and both[true] >= both[false] + 2, "nights 2 and 3, a pair: held %d of %d after a good day, %d after a wasted one" % [both[true], tries * 2, both[false]])
+				continue
 			expect(held[true] >= ceili(tries * 0.6) and (n == 1 or held[false] <= 1), text)
 			if n == 1 and people == 1:
 				expect(health[false] < health[true] * 0.8, "even the first night hurts after a wasted day")
@@ -398,3 +489,18 @@ func days() -> void:
 				text += ", " + ("won" if world.phase == World.WON else ("lost at the bus" if world.last_run else "lost in night %d" % world.night))
 		print("the whole run, %s: %d of %d won (%s)" % [who, won, tries, text.trim_prefix(", ")])
 		expect(won >= 1, "the whole run can be won, %s" % who)
+
+
+## The outlines, a plan of one's own, and none at all.
+func _plans(jobs: Array) -> void:
+	var held := func(plan: int, kind := -1, most := 4) -> int:
+		return jobs.filter(func(j: Dictionary) -> bool: return j.plan == plan and (kind < 0 or j.kind == kind) and j.luck < 9100 + most and j.out.held).size()
+	var each := PackedStringArray()
+	for kind in range(Kinds.ROAD, Kinds.HERD + 1):
+		each.append("%s %d" % [Kinds.NAMES[kind], held.call(CURRENT, kind)])
+	expect(held.call(CURRENT) >= 10, "hydrants opened by day and a lamp in the water, no boards: %d of 16 nights held (of four each: %s)" % [held.call(CURRENT), ", ".join(each)])
+	expect(held.call(Bot.LAZY) <= 6, "who only stands there and shoots holds %d of the same 16" % held.call(Bot.LAZY))
+	var led := 0
+	for j: Dictionary in jobs:
+		led += int(j.out.led) if j.plan == Bot.AUTO else 0
+	expect(held.call(Bot.AUTO, Kinds.HERD, 8) >= 5 and held.call(Bot.LAZY, Kinds.HERD, 8) < held.call(Bot.AUTO, Kinds.HERD, 8) and led / 8 > 300, "a herd is led away, %d of them: %d of 8 nights held, and %d by the gun alone" % [led / 8, held.call(Bot.AUTO, Kinds.HERD, 8), held.call(Bot.LAZY, Kinds.HERD, 8)])

@@ -9,6 +9,8 @@ const SMOKE := 2
 const MOTE := 3
 # a thin line of wind
 const STREAK := 4
+# burnt stuff: it leaves glowing, turns black and flutters down
+const FLAKE := 5
 
 var pos := PackedVector2Array()
 var vel := PackedVector2Array()
@@ -69,6 +71,8 @@ func advance(dt: float) -> void:
 				vel[i] = vel[i] * (1.0 - 3.0 * dt) + Vector2(sin(life[i] * 9.0 + i) * 60.0, -70.0) * dt
 			SHARD:
 				vel[i] *= 1.0 - 5.0 * dt
+			FLAKE:
+				vel[i] = vel[i] * (1.0 - 2.6 * dt) + Vector2(sin(life[i] * 7.0 + i) * 190.0, 95.0) * dt
 			SMOKE:
 				vel[i] = vel[i] * (1.0 - 3.5 * dt) + Vector2(0, -26.0) * dt
 			MOTE:
@@ -92,6 +96,10 @@ func _draw() -> void:
 			draw_texture_rect(Art.glow, Rect2(pos[i].x - r, pos[i].y - r, r * 2.0, r * 2.0), false, Color(color[i], color[i].a * part))
 		elif kind[i] == STREAK:
 			draw_line(pos[i], pos[i] - vel[i] * 0.06, Color(color[i], color[i].a * sin(part * PI)), size[i])
+		elif kind[i] == FLAKE:
+			var bit := Vector2.from_angle(life[i] * 6.0 + i) * size[i]
+			var tint := Color(0.03, 0.022, 0.025).lerp(color[i], clampf((part - 0.72) * 4.0, 0.0, 1.0))
+			draw_line(pos[i] - bit, pos[i] + bit, Color(tint, minf(1.0, part * 3.0)), size[i] * 0.9)
 		elif kind[i] == SHARD:
 			draw_line(pos[i], pos[i] - vel[i] * 0.03 - Vector2(0, 1), Color(color[i], minf(1.0, part * 2.0)), size[i] * (0.4 + part * 0.6))
 

@@ -4,7 +4,7 @@ extends Control
 signal risen(pennant: String)
 signal later
 
-const CARD := Vector2(300, 236)
+const CARD := Vector2(300, 258)
 const WIDE := 1000.0
 
 var battle: Battle
@@ -40,7 +40,7 @@ func _ready() -> void:
 		part.add_child(entry[1])
 		both.add_child(part)
 	rows.add_child(both)
-	var choose := Style.label("Choose a pennant. Its rule holds from now on, for ever.", 18, Look.SOFT)
+	var choose := Style.label("Choose a pennant. It gives and takes for ever, so build another way than before.", 18, Look.SOFT)
 	choose.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rows.add_child(choose)
 	var line := HBoxContainer.new()
@@ -77,18 +77,24 @@ func _card(i: int) -> Button:
 	var title := Style.label("", 21)
 	title.position = Vector2(62, 14)
 	var text := Style.label("", 17, Look.CREAM)
-	text.position = Vector2(18, 58)
+	text.position = Vector2(36, 54)
+	var takes := Style.label("", 17, Look.ROSE.lightened(0.25))
+	takes.position = Vector2(36, 128)
 	var wants := Style.label("", 16, Look.NEXT)
-	wants.position = Vector2(18, 172)
-	for label: Label in [text, wants]:
-		label.size = Vector2(CARD.x - 34, 60)
+	wants.position = Vector2(18, 204)
+	for label: Label in [text, takes, wants]:
+		label.size = Vector2(CARD.x - 18 - label.position.x, 60)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.add_theme_constant_override("line_spacing", -1)
-	for label: Label in [title, text, wants]:
+	for label: Label in [title, text, wants, takes]:
 		card.add_child(label)
 	card.draw.connect(func() -> void:
 		if i >= _names.size():
 			return
+		# what it gives, and what it takes
+		card.draw_line(Vector2(17, 67), Vector2(29, 67), Look.NEXT, 2.6, true)
+		card.draw_line(Vector2(23, 61), Vector2(23, 73), Look.NEXT, 2.6, true)
+		card.draw_line(Vector2(17, 141), Vector2(29, 141), Look.ROSE.lightened(0.15), 2.6, true)
 		flag(card, Vector2(22, 14), Pennants.LIST[_names[i]].color, _time + i, 1.5)
 		if _picked == _names[i]:
 			card.draw_style_box(Style.box(Color(0, 0, 0, 0), 16, Look.ACCENT), Rect2(Vector2.ZERO, CARD))
@@ -107,6 +113,7 @@ func open() -> void:
 			_cards[i].get_child(0).text = info.name
 			_cards[i].get_child(1).text = info.text
 			_cards[i].get_child(2).text = info.wants
+			_cards[i].get_child(3).text = info.takes
 	var count := battle.towers.size()
 	_below.text = "%s and %d gold" % ["Your tower" if count == 1 else "All %d towers" % count, battle.gold]
 	_along.text = "%sa lamp that makes every hit %d%% harder" % [

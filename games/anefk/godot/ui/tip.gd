@@ -1,9 +1,15 @@
 class_name Tip
 extends Control
-## The small panel over a tile that says what a buy does.
+## The small panel that says what a buy does. It stands beside the shelf, over the stones in the corner, where it never
+## covers water one can catch in.
+
+const EDGE := 10.0
+const WIDEST := 270.0
+const TEXT := 15
+const LINE := 18.0
 
 var title := ""
-var lines: Array = []
+var lines: Array[String] = []
 var shown := 0.0
 
 
@@ -11,24 +17,37 @@ func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 
-## content: {title, lines}, or empty for none. over: the top middle of the tile it belongs to.
-func update(content: Dictionary, over: Vector2, room: float, delta: float) -> void:
+## content: {title, lines}, or empty for none. right: beside the right end of the shelf. shelf: its place on the screen.
+func update(content: Dictionary, right: bool, shelf: Rect2, screen: Vector2, delta: float) -> void:
 	shown = move_toward(shown, 0.0 if content.is_empty() else 1.0, delta * 7.0)
 	if content:
 		title = content.title
-		lines = content.lines
-		var wide := Style.bold().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
-		for line: String in lines:
-			wide = maxf(wide, Style.plain().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
-		size = Vector2(wide + 36.0, 46.0 + lines.size() * 24.0)
-		position = Vector2(clampf(over.x - size.x * 0.5, 12.0, room - size.x - 12.0), over.y - size.y - 12.0)
+		lines.assign(content.lines)
+		var room := shelf.position.x - EDGE * 2.8
+		var wide := minf(room, WIDEST)
+		var tall := 34.0
+		for line in lines:
+			tall += height(line, wide) + 5.0
+		size = Vector2(wide, tall + 6.0)
+		position = Vector2(shelf.size.x + EDGE if right else -EDGE * 1.8 - wide, screen.y - 14.0 - size.y - shelf.position.y)
 	modulate.a = shown
 	visible = shown > 0.0
 	queue_redraw()
 
 
+static func height(line: String, wide: float) -> float:
+	return roundf(Style.plain().get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, wide - 24.0, TEXT).y / Style.plain().get_height(TEXT)) * LINE
+
+
 func _draw() -> void:
-	draw_style_box(Style.box(Color(0.018, 0.055, 0.075, 0.95), Color(Style.IVORY, 0.28)), Rect2(Vector2.ZERO, size))
-	Style.text(self, Style.bold(), Vector2(18, 30), title, 21, Style.IVORY, HORIZONTAL_ALIGNMENT_LEFT, false)
+	draw_style_box(Style.box(Color(0.018, 0.055, 0.075, 0.93), Color(Style.IVORY, 0.28)), Rect2(Vector2.ZERO, size))
+	Style.text(self, Style.bold(), Vector2(12, 25), title, 19, Style.IVORY, HORIZONTAL_ALIGNMENT_LEFT, false)
+	var y := 34.0
 	for i in lines.size():
-		Style.text(self, Style.plain(), Vector2(18, 55 + i * 24.0), lines[i], 17, Style.DIM if i == 0 else Color("dbe0cf"), HORIZONTAL_ALIGNMENT_LEFT, false)
+		var color := Style.DIM if i == 0 else Color("e4e8d8")
+		var words := TextParagraph.new()
+		words.width = size.x - 24.0
+		words.line_spacing = LINE - Style.plain().get_height(TEXT)
+		words.add_string(lines[i], Style.plain(), TEXT)
+		words.draw(get_canvas_item(), Vector2(12.0, y - 1.0), color)
+		y += height(lines[i], size.x) + 5.0

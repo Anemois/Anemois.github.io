@@ -46,6 +46,18 @@ static func duration(seconds: float) -> String:
 	@warning_ignore_restore("integer_division")
 
 
+## A time to wait, in one short piece: "40 s", "4 min", "2.5 h".
+static func wait(seconds: float) -> String:
+	if seconds < 60.0:
+		return "%d s" % maxi(1, ceili(seconds))
+	if seconds < 5400.0:
+		return "%d min" % maxi(1, roundi(seconds / 60.0))
+	if seconds < 172800.0:
+		var hours := seconds / 3600.0
+		return ("%.1f h" if hours < 9.95 and absf(hours - roundf(hours)) > 0.05 else "%.0f h") % hours
+	return "%.0f days" % (seconds / 86400.0) if seconds < 8.64e7 else "ages"
+
+
 static func depth(metres: float) -> String:
 	if metres < 1.0:
 		return "%d cm" % int(roundf(metres * 100.0))

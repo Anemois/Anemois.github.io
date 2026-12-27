@@ -13,6 +13,7 @@ const RISE_REACH := 150.0
 const RISE_WOUND := 4
 const RISE_SHOVE := 520.0
 const LEAVE_TIME := 1.1
+const BITE_EVERY := 4.0
 
 var rng := RandomNumberGenerator.new()
 var tick := 0
@@ -48,10 +49,15 @@ var coals: Array[Dictionary] = []
 # true while fire, not a blade, does the wounding
 var by_fire := false
 var wind_was := -1
+# how long the flame has been out since the cold last bit
+var out_t := 0.0
 # the flame burns half as fast on this floor
 var oiled := false
 # relics on offer: {id, pos, relic, room}. Each hero takes one from each room.
 var gifts: Array[Dictionary] = []
+# what lies beside lit bowls for the flame to eat: {id, pos, feed, room}, and the lightning between two friends: {a, b, left} or {}
+var dishes: Array[Dictionary] = []
+var rope := {}
 # {name, x, y, ...}: what the view turns into sparks, shaking and sound. The view empties it.
 var events: Array[Dictionary] = []
 # steps the world still stands still for the weight of a hit
@@ -67,9 +73,13 @@ var end_t := 0.0
 var kills := 0
 # "", "dead" or "won"
 var over := ""
+# when a husk last struck, see its turns (foes/husk.gd)
+var clawed := -9.0
 # the flame can still lift the last who fell, when nobody stands: once in a run (bond.gd)
 var mercy := true
 var god := false
+# nobody and nothing can come to harm just now, see Rift.quiet
+var quiet := false
 # the hero of this screen
 var mine := 0
 # friends on other screens are in it
@@ -135,6 +145,8 @@ func grow() -> void:
 	bolts.clear()
 	rings.clear()
 	gifts.clear()
+	dishes.clear()
+	rope = {}
 	blazes.clear()
 	hot.clear()
 	coals.clear()
@@ -161,12 +173,16 @@ func grow() -> void:
 		hero.dash_t = 0.0
 		hero.oath = true
 	flame.nest = false
+	flame.thief = -1
+	flame.poise = 0
 	flame.lock = -1
+	flame.loose = 0.0
 	flame.state = Flame.HELD
-	flame.fuel = maxf(flame.fuel, 55.0)
+	flame.fuel = maxf(flame.fuel, minf(flame.wick, 55.0))
 	flame.burning = true
 	flame.pos = heroes[flame.holder].pos
 	start.seen = true
+	Packs.deal(rng, dungeon.rooms, place, depth)
 	for room in dungeon.rooms:
 		_fill(room)
 	emit("floor", start.center(), {"depth": depth})
@@ -190,25 +206,27 @@ func _fill(room: Room) -> void:
 		boss = bosses[0]
 		_toughen_boss()
 		return
-	var step := 2.0 if room.kind == "side" else float(room.id)
-	room.budget = ([2.1, 2.9, 4.5][mini(depth, LAST_DEPTH) - 1] + 0.26 * step) * (1.0 + 0.5 * (crowd - 1))
+	var step := 2.0 if room.kind == "side" else float(room.step)
+	room.budget = [2.4, 4.3, 6.3][mini(depth, LAST_DEPTH) - 1] + 0.3 * step
 	var share := 1.0
 	match room.task:
-		Tasks.VIGIL, Tasks.AMBUSH:
+		Tasks.VIGIL, Tasks.AMBUSH, Tasks.RIFT:
 			share = 0.0
 		Tasks.CANDLES:
 			share = 0.55
 	if room.kind == "side":
 		share = 1.25
-	var kinds := Place.draw(rng, place, room.budget * share)
-	# the first fight of a run is an easy one, for a party too
-	var first := room.id == 1 and depth == 1
 	if share > 0.0:
-		kinds.append_array(Bond.hunters(self, 0.4 if first else share))
-	if first:
-		kinds.assign(kinds.map(func(_kind: String) -> String: return "husk"))
-	for kind: String in kinds:
-		spawn(kind, _spot(room), room.id)
+		# the first fight of a run is an easy one, for a party too
+		people(room, share, 0.4 if room.step == 1 and depth == 1 and room.kind == "fight" else share)
+
+
+# Puts the group of a room in its place. share: this much of what the room is worth, and of what a party adds to it.
+func people(room: Room, share := 1.0, more := 1.0) -> void:
+	var kinds := Packs.foes(room.pack, Packs.worth(room.budget * share, depth, crowd, more), crowd)
+	var spots := Packs.stand(self, room, kinds)
+	for i in kinds.size():
+		spawn(kinds[i], spots[i], room.id)
 
 
 func _toughen_boss() -> void:
@@ -233,13 +251,13 @@ func some_tile(room: Room) -> Vector2:
 
 
 # A free place in a room, away from its entrance.
-func _spot(room: Room) -> Vector2:
+func spot(room: Room) -> Vector2:
 	var best := room.brazier + Vector2(0, 60)
 	for i in 40:
 		var tile := Vector2i(rng.randi_range(room.rect.position.x + 1, room.rect.end.x - 2),
 			rng.randi_range(room.rect.position.y + 1, room.rect.end.y - 2))
 		var p := (Vector2(tile) + Vector2(0.5, 0.5)) * Dungeon.TILE
-		var free := not dungeon.is_solid(p) and p.distance_to(room.entry) > 250.0 and p.distance_to(room.brazier) > 60.0
+		var free := not dungeon.is_solid(p) and room.from_entry(p) > 250.0 and p.distance_to(room.brazier) > 60.0
 		for pillar in dungeon.pillars:
 			free = free and p.distance_to(pillar) > 50.0
 		for foe in foes:
@@ -271,6 +289,8 @@ static func make(kind: String) -> Foe:
 			foe = Warden.new()
 		"snuffer":
 			foe = Snuffer.new()
+		"daw":
+			foe = Daw.new()
 		"dusk", "glare":
 			foe = Twin.new(kind)
 		"bell":
@@ -308,6 +328,9 @@ func step(pads: Array[Pad]) -> void:
 		return
 	tick += 1
 	time += DT
+	quiet = Rift.quiet(self)
+	if quiet and not mirror:
+		Rift.hush(self)
 	for hero in here:
 		if not hero.remote:
 			hero.step(self, pads[hero.id], DT)
@@ -320,14 +343,28 @@ func step(pads: Array[Pad]) -> void:
 			else:
 				foe.step(self, DT)
 	Blaze.step(self)
+	Feeds.step(self)
 	_step_bolts()
 	_step_rings()
 	Tasks.tolls(self)
+	Rift.watch(self)
+	_bite()
 	if mirror:
 		return
 	_step_rooms()
 	_step_fallen()
 	foes = foes.filter(func(foe: Foe) -> bool: return foe.hp > 0)
+
+
+# While the flame is out, the cold bites everyone who stands in the dark. On each screen it bites the hero who lives there.
+func _bite() -> void:
+	out_t = 0.0 if flame.burning or quiet else out_t + DT
+	if out_t < BITE_EVERY:
+		return
+	out_t = 0.0
+	for hero in here:
+		if not hero.remote and not hero.down and not is_lit(hero.pos) and hero.hurt(self, 1, Vector2.ZERO, "cold"):
+			emit("frost", hero.pos, {"id": hero.id, "bite": true})
 
 
 # The weight of a hit: the world stands still. With friends in it, only for the one who struck, and shorter.
@@ -372,8 +409,8 @@ func claw(foe: Foe, reach: float, half: float, damage: int) -> void:
 			hero.hurt(self, damage, way.normalized(), foe.kind)
 
 
-# Fire bursting outward: wounds and shoves every foe near.
-func burst(p: Vector2, reach: float, damage: int, shove: float, by: int, stuns := false) -> void:
+# Fire bursting outward: wounds and shoves every foe near. through: a shade is only smoke to it.
+func burst(p: Vector2, reach: float, damage: int, shove: float, by: int, stuns := false, through := false) -> void:
 	if heroes[by].relics.has(Relics.FEAST) and flame.fuel > 70.0:
 		reach *= 1.6
 		damage += 3
@@ -384,6 +421,9 @@ func burst(p: Vector2, reach: float, damage: int, shove: float, by: int, stuns :
 	by_fire = true
 	for foe in foes:
 		if foe.pos.distance_to(p) < reach + foe.radius and dungeon.clear_line(p, foe.pos):
+			if through and foe.kind == "shade":
+				emit("smoke", foe.pos, {"angle": p.angle_to_point(foe.pos)})
+				continue
 			foe.hurt(self, damage, p.direction_to(foe.pos), shove, by, stuns)
 	by_fire = false
 
@@ -398,9 +438,12 @@ func kill(foe: Foe, dir: Vector2, by := -1) -> void:
 	var ember := foe.ember
 	if by_fire and by >= 0 and heroes[by].relics.has(Relics.FEAST):
 		ember *= 2.0
-	flame.feed(self, ember, foe.pos)
+	Wick.fed(self)
+	flame.feed(self, ember * Loose.hunger(self), foe.pos)
 	if by >= 0:
 		heroes[by].killed(self)
+		if heroes[by].down:
+			Fallen.fed(self, foe)
 	if last:
 		_beat_boss()
 	elif bosses.has(foe):
@@ -434,24 +477,27 @@ func _step_rooms() -> void:
 		if room != null and not room.seen:
 			room.seen = true
 			emit("enter", room.center(), {"room": room.id, "kind": room.kind})
+	if not mirror:
+		Forks.step(self)
 	Tasks.step(self)
 	if stairs_open:
 		_step_stairs()
 
 
 func light_room(room: Room) -> void:
+	Forks.choose(self, room)
 	room.lit = true
 	room.kindle = 1.0
 	flame.nest = false
 	if flame.burning and room.kind != "side":
-		flame.fuel = Flame.FULL if room.kind == "start" else minf(Flame.FULL, flame.fuel + Flame.GIFT)
+		flame.fuel = flame.wick if room.kind == "start" else minf(flame.wick, flame.fuel + Flame.GIFT)
 	for hero in here:
 		if not hero.down:
 			hero.heal(self)
 	emit("lit", room.brazier, {"room": room.id})
 	for i in dungeon.doors.size():
 		var door := dungeon.doors[i]
-		if not door.open and not door.toll and (door.a == room.id or door.b == room.id):
+		if not door.open and not door.toll and not door.shut and (door.a == room.id or door.b == room.id):
 			open(i)
 	for foe in foes:
 		# a warden caught by a lit room never wakes again
@@ -469,6 +515,7 @@ func light_room(room: Room) -> void:
 			emit("oil", room.brazier)
 	if room.gift:
 		_offer(room)
+	Feeds.serve(self, room)
 
 
 func open(i: int) -> void:
@@ -504,7 +551,7 @@ func _offer(room: Room) -> void:
 
 # Where an offer stands: below the brazier, or above it when there is no room.
 func _shelf(room: Room, off: Vector2) -> Vector2:
-	for flip: float in [1.0, -1.0]:
+	for flip: float in ([-1.0, 1.0] if dungeon.over_rift(room.brazier + Vector2(0, 100)) else [1.0, -1.0]):
 		var p := room.brazier + Vector2(off.x, off.y * flip)
 		if not dungeon.is_solid(p) and not dungeon.is_solid(p + Vector2(20, 0)) and not dungeon.is_solid(p - Vector2(20, 0)):
 			return p
@@ -580,36 +627,20 @@ func _step_stairs() -> void:
 	for hero in here:
 		hero.heal(self)
 		hero.heal(self)
+	Wick.mend(self, Wick.STAIRS, "stairs")
 	_build()
 
 
 # ---- The fallen ----
 
-# A fallen hero stands up again when the flame's light reaches them and it has enough to give.
+# A party lifts its fallen (bond.gd), and whoever is alone has the flame for that (fallen.gd).
 func _step_fallen() -> void:
 	if Bond.party(self):
 		if not Bond.step(self):
 			over = "dead"
 			emit("dead", heroes[0].pos)
 		return
-	var hope := false
-	for hero in here:
-		if not hero.down:
-			hope = true
-			continue
-		var reached := flame.burning and flame.fuel >= Flame.REVIVE and flame.state != Flame.FLYING \
-			and hero.pos.distance_to(flame.pos) < flame.radius() and dungeon.clear_line(flame.pos, hero.pos)
-		if reached:
-			hope = true
-			hero.rise += DT / 1.1
-			if hero.rise >= 1.0:
-				flame.fuel -= Flame.REVIVE
-				hero.stand(self)
-				burst(hero.pos, RISE_REACH, RISE_WOUND, RISE_SHOVE, hero.id)
-		else:
-			hero.rise = 0.0
-			hope = hope or hero.down_t < 1.5
-	if not hope:
+	if not Fallen.step(self):
 		over = "dead"
 		emit("dead", heroes[0].pos)
 
@@ -672,6 +703,8 @@ func wake_alone() -> void:
 	for room in dungeon.rooms:
 		if room.task == Tasks.VIGIL:
 			room.wave = ceili(room.kindle * 3.0)
+		elif room.task == Tasks.RIFT:
+			room.turns = floori(room.kindle * Rift.parts(self) + 0.01)
 		elif room.task == Tasks.AMBUSH:
 			room.sprung = foes.any(func(foe: Foe) -> bool: return foe.room == room.id)
 
@@ -682,7 +715,7 @@ func _step_bolts() -> void:
 	for bolt in bolts:
 		bolt.t += DT
 		bolt.pos += bolt.vel * DT
-		if dungeon.is_solid(bolt.pos):
+		if dungeon.is_wall(bolt.pos):
 			bolt.t = 9.0
 			emit("fizz", bolt.pos)
 			continue

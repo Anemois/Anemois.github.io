@@ -22,6 +22,7 @@ static func all(expect_: Callable) -> void:
 static func empty(at: Vector2, luck := 7) -> World:
 	var world := World.new(1, luck)
 	world._begin_night()
+	world.horde = Horde.new()  # no strays
 	world.immortal = true
 	world.fuel = World.TANK
 	world.total = 0

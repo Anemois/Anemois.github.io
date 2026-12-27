@@ -48,6 +48,7 @@ const GATES: Array[Rect2] = [
 	Rect2(56.8, 21, 2, 6),  # 2 east, main street
 	Rect2(1.2, 37.2, 2, 2.4),  # 3 west, side street
 	Rect2(27, 44.8, 6, 2),  # 4 south, avenue. The bus comes here
+	Rect2(55.5, 39, 3, 5),  # 5 east, the yard behind the last houses: only for the last run
 ]
 
 const GENERATOR := Vector2(30, 24)
@@ -66,6 +67,11 @@ const CANS_FAR: Array[Vector2] = [
 const BARRELS: Array[Vector2] = [
 	Vector2(11.5, 24.5), Vector2(21.5, 26.5), Vector2(30.5, 11.5), Vector2(29.5, 16.5), Vector2(38.5, 22.5), Vector2(47.5, 23.5),
 	Vector2(30.5, 34.5), Vector2(17.5, 38.5),
+]
+
+# each beside a lamp and a barrel: whoever sees all three has a plan
+const HYDRANTS: Array[Vector2] = [
+	Vector2(21.5, 20.5), Vector2(26.5, 12.5), Vector2(47.5, 27.5), Vector2(15.5, 36.5), Vector2(33.5, 36.5),
 ]
 
 const CRATES: Array[Vector2] = [

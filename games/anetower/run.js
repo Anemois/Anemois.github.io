@@ -10,6 +10,7 @@
 import {int, pick, weighted, chance, shuffle, newSeed} from "./rng.js";
 import {HERO} from "./heroines.js";
 import {CARDS, cardPool, canUpgrade} from "./cards.js";
+import {createBattle, intentOf} from "./battle.js";
 import {ACTS} from "./foes.js";
 import {CHARMS, SWEETS, POCKETS} from "./items.js";
 import {EVENTS} from "./events.js";
@@ -513,6 +514,30 @@ export function leave(run){
 
 
 /* ---------------- Reading room, treasure ---------------- */
+
+// Only the last bonfire has a guaranteed encounter. Deal on a copy so
+// opening Study or cancelling it never advances the climb's seed.
+export function wardenOpening(run){
+
+    if(run.room?.kind !== "rest" || run.room.done || run.pos?.row !== ROWS - 1)
+        return null;
+
+    const next = structuredClone(run);
+
+    leave(next);
+    const [boss] = choices(next);
+    go(next, boss.row, boss.col);
+
+    const b = createBattle(battleSetup(next));
+    const foe = b.foes[0];
+
+    return {
+        name: foe.name, floor: next.floor, intent: intentOf(b, foe),
+        hand: b.hand.map(card => card.uid), last: run.act === ACTS.length - 1
+    };
+
+}
+
 
 export const restHeal = run => Math.floor(run.maxHp * 0.3) + (has(run, "teaset") ? 15 : 0);
 

@@ -5,6 +5,8 @@ extends Control
 var kind := 0
 var molts := 0
 var flash := 0.0
+## how near its next molt it is, 0 to 1
+var tight := 0.0
 var alive := true
 var beat := 0.0
 var chain := PackedVector2Array()
@@ -33,7 +35,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var info := Looks.info(beat, molts, flash, 1.0 if alive else 0.8)
+	var info := Looks.info(beat, molts, flash, 1.0 if alive else 0.8, tight)
 	var middle := size * 0.5
 	var wide := size.x * 0.5 * (1.0 + flash * 0.12)
 	if kind == 4:

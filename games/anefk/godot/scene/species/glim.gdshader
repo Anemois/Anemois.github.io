@@ -28,15 +28,21 @@ void fragment(){
 	vec3 col = hue * (0.62 + 0.45 * rim) + mix(hue, vec3(1.0, 0.98, 0.9), 0.8) * core * 1.3;
 	float alpha = skin * clamp(0.34 + 0.4 * rim + 1.1 * core, 0.0, 1.0);
 
+	// it cracks like a seed, from the core outwards
+	float slice = TAU / 5.0;
+	float ca = a + 0.5 * sin(r * 11.0) * r + 0.3;
+	float crack = abs(mod(ca + slice * 0.5, slice) - slice * 0.5) * r;
+	taut(col, alpha, crack, r / 0.62);
+
 	for(float i = 0.0; i < min(molts, 5.0); i++){
 
 		float at = beat + TAU * i / min(molts, 5.0);
-		float moon = dots(p, vec2(cos(at), sin(at)) * 0.76, 0.15);
+		float moon = dots(p, vec2(cos(at), sin(at)) * 0.76, 0.15) * (1.0 - husk);
 		col = mix(col, accent * 1.1, moon);
 		alpha = max(alpha, moon);
 
 	}
 
-	COLOR = vec4(seen(col * (1.0 + info.b * 0.8)), alpha * info.a);
+	COLOR = vec4(seen(col * (1.0 + info.b * (1.0 - husk) * 0.8)), alpha * (1.0 - 0.45 * husk * info.b) * info.a);
 
 }

@@ -3,6 +3,8 @@ extends Control
 # The title, the way to a friend, the pause and the end of a run.
 
 signal chosen(what: String)
+# the volume, and whether the slider was let go
+signal turned(to: int, let_go: bool)
 
 const NONE := ""
 const TITLE := "title"
@@ -13,7 +15,7 @@ const END := "end"
 
 # how a run ended, by who struck last
 const FELLED := {
-	"husk": "A husk felled you", "shade": "A shade felled you", "warden": "A warden crushed you", "ring": "The cold took you",
+	"husk": "A husk felled you", "shade": "A shade felled you", "warden": "A warden crushed you", "ring": "The cold took you", "cold": "The cold took you",
 	"fire": "Your own fire took you", "drinker": "The Drinker felled you", "dusk": "Dusk felled you", "glare": "Glare crushed you", "bell": "The Cold Bell crushed you",
 }
 
@@ -30,7 +32,8 @@ var trouble := ""
 # when the link was copied
 var copied := -9.0
 var best := {}
-var muted := false
+var volume := Volume.FIRST
+var _dragging := false
 var record := false
 var _spots := {}
 # the choices in the order they are drawn, and the one that the keys are on
@@ -48,8 +51,9 @@ func open(next: String) -> void:
 	page = next
 	time = 0.0
 	copied = -9.0
-	# at the end of a shared run no key should send a guest off alone by accident
-	_pick = -1 if page == END and party.guest != null else 0
+	# nothing is chosen yet where a key still pressed would do harm: Enter after the letters of a code would go back
+	# again, and at the end of a shared run a guest would go off alone
+	_pick = -1 if page == WAIT or page == END and party.guest != null else 0
 	mouse_filter = Control.MOUSE_FILTER_IGNORE if page == NONE else Control.MOUSE_FILTER_STOP
 	queue_redraw()
 
@@ -61,6 +65,9 @@ func _process(dt: float) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if _slid(event):
+		accept_event()
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		for what: String in _spots:
 			if _spots[what].has_point(event.position):
@@ -82,9 +89,20 @@ func typed(event: InputEventKey) -> bool:
 		elif event.unicode > 32 and not event.ctrl_pressed and not event.meta_pressed:
 			_type(Address.code_in(char(event.unicode)))
 		return event.physical_keycode != KEY_ESCAPE
+	# a key that no fight needs, so it can't be pressed by accident
+	if page == END and event.physical_keycode == KEY_R and party.guest == null:
+		if time > 0.3:
+			chosen.emit("restart")
+		return true
+	# whoever dies is still pressing the keys to run and dash: at the end only arrows, Enter and the mouse choose
+	if page == END and event.physical_keycode in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SPACE]:
+		return true
+	if slides(event):
+		turned.emit(clampi(volume + (Volume.STEP if event.physical_keycode in [KEY_RIGHT, KEY_D] else -Volume.STEP), 0, 100), true)
+		return true
 	match event.physical_keycode:
 		KEY_UP, KEY_LEFT, KEY_W, KEY_A:
-			_pick = posmod(_pick - 1, maxi(1, _order.size()))
+			_pick = posmod(maxi(_pick, 0) - 1, maxi(1, _order.size()))
 			return true
 		KEY_DOWN, KEY_RIGHT, KEY_S, KEY_D:
 			_pick = posmod(_pick + 1, maxi(1, _order.size()))
@@ -94,6 +112,40 @@ func typed(event: InputEventKey) -> bool:
 				chosen.emit(_order[_pick])
 			return true
 	return false
+
+
+# Is this key one that moves the slider now?
+func slides(event: InputEventKey) -> bool:
+	return page != NONE and _pick >= 0 and _pick < _order.size() and _order[_pick] == "volume" and event.physical_keycode in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D]
+
+
+# The mouse on the slider: click, drag or wheel.
+func _slid(event: InputEvent) -> bool:
+	if not _spots.has("volume"):
+		_dragging = false
+		return false
+	var there := clampi(roundi((event.position.x - _bar().position.x) / _bar().size.x * 100.0), 0, 100) if event is InputEventMouse else 0
+	if event is InputEventMouseMotion and _dragging:
+		turned.emit(there, false)
+		return true
+	if event is not InputEventMouseButton:
+		return false
+	if event.button_index == MOUSE_BUTTON_LEFT:
+		var was := _dragging
+		_dragging = event.pressed and _spots.volume.has_point(event.position)
+		if _dragging or was:
+			turned.emit(there, not _dragging)
+		return _dragging or was
+	if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and _spots.volume.has_point(event.position):
+		turned.emit(clampi(volume + (Volume.STEP if event.button_index == MOUSE_BUTTON_WHEEL_UP else -Volume.STEP), 0, 100), true)
+		return true
+	return false
+
+
+# Where the slider's bar lies, inside its spot.
+func _bar() -> Rect2:
+	var spot: Rect2 = _spots.volume
+	return Rect2(spot.position.x + 110.0, spot.get_center().y, 240.0, 0.0)
 
 
 # The fourth letter goes in at once.
@@ -135,21 +187,22 @@ func _title() -> void:
 	Type.write(self, "One flame.  Three floors down.  Do not let it die.", Vector2(x, y + 52), 25, Color(Art.EMBER, fade))
 	draw_polygon(PackedVector2Array([Vector2(0, size.y * 0.74), Vector2(size.x, size.y * 0.74), size, Vector2(0, size.y)]),
 		PackedColorArray([Color(dark, 0.0), Color(dark, 0.0), dark, dark]))
-	_choice("start", "Go down alone", 0.845, 0.5 - 350.0 / size.x)
-	_choice("host", "Host for friends", 0.845)
-	_choice("join", "Join a friend", 0.845, 0.5 + 350.0 / size.x)
+	_choice("start", "Go down alone", 0.82, 0.5 - 350.0 / size.x)
+	_choice("host", "Host for friends", 0.82)
+	_choice("join", "Join a friend", 0.82, 0.5 + 350.0 / size.x)
+	_volume(0.886)
 	if trouble != "":
-		Type.write(self, trouble, Vector2(x, size.y * 0.77), 24, Art.EMBER)
-	_controls(0.915)
+		Type.write(self, trouble, Vector2(x, size.y * 0.755), 24, Art.EMBER)
+	_controls(0.935)
 	if best.get("depth", 0) > 0:
 		var line := "Best: depth %s" % Type.roman(best.depth)
 		if best.get("time", 0.0) > 0.0:
 			line = "Best: out again in %s" % Type.clock(best.time)
-		Type.write(self, line, Vector2(x, size.y * 0.965), 20, Art.DIM)
+		Type.write(self, line, Vector2(x, size.y * 0.972), 20, Art.DIM)
 
 
 func _controls(y: float) -> void:
-	Type.write(self, "WASD move    Left click strike    Right click throw or take the flame    Space dash    E use    M sound    Esc pause",
+	Type.write(self, "WASD move    Left click strike    Right click throw or take the flame    Space dash    E use    M sound off    Esc pause",
 		size * Vector2(0.5, y), 20, Art.DIM, 0.5, Type.plain)
 
 
@@ -213,11 +266,14 @@ func _pause() -> void:
 		list.append(["open", "Let a friend in"])
 	if party.guest == null:
 		list.append(["restart", "Start over"])
-	list.append(["mute", "Sound: off" if muted else "Sound: on"])
+	list.append(["volume", ""])
 	list.append(["title", "Back to the title"])
 	var from := 0.5 if party.host != null else 0.38
 	for i in list.size():
-		_choice(list[i][0], list[i][1], from + i * 0.08)
+		if list[i][0] == "volume":
+			_volume(from + i * 0.08)
+		else:
+			_choice(list[i][0], list[i][1], from + i * 0.08)
 	_controls(0.93)
 
 
@@ -233,6 +289,26 @@ func _choice(what: String, text: String, y: float, x := 0.5) -> void:
 	if over:
 		draw_line(p + Vector2(-120, 12), p + Vector2(120, 12), Art.EMBER, 2.0)
 	Type.write(self, text, p, 32, Art.GOLD if over else Art.BONE)
+
+
+# How loud it is: a bar to click, drag or turn the wheel on, or to move with left and right.
+func _volume(y: float) -> void:
+	var p := size * Vector2(0.5, y)
+	var spot := Rect2(p.x - 205, p.y - 36, 410, 52)
+	if _dragging or spot.has_point(get_local_mouse_position()):
+		_pick = _order.size()
+	var over := _pick == _order.size()
+	_spots["volume"] = spot
+	_order.append("volume")
+	var ink := Art.GOLD if over else Art.BONE
+	var bar := _bar()
+	var from := bar.position
+	var at := from + Vector2(bar.size.x * volume * 0.01, 0)
+	Type.write(self, "Sound", Vector2(from.x - 22, p.y), 28, ink, 1.0)
+	draw_line(from, from + Vector2(bar.size.x, 0), Color(Art.DIM, 0.6), 5.0)
+	draw_line(from, at, Art.EMBER, 5.0)
+	draw_circle(at, 12.0 if over else 10.0, ink)
+	Type.write(self, str(volume) if volume > 0 else "off", Vector2(bar.end.x + 24, p.y), 28, ink, 0.0)
 
 
 # The way this run took: each floor's sign, its boss under it, and where it ended.
@@ -254,9 +330,27 @@ func _road(p: Vector2, a: float, won: bool) -> void:
 			Glyphs.boss(self, world.bosses_of[i], at + Vector2(30, -20), 9.0, Color(Art.GOLD, a))
 
 
+# The last lives, each with the sign of who took it. The one that ended it glows.
+func _lives(p: Vector2, a: float) -> void:
+	var wounds := hero.wounds.slice(-9)
+	for i in wounds.size():
+		var last := i == wounds.size() - 1
+		# one after the other, as they went
+		var there := clampf(time * 6.0 - 2.0 - i * 0.7, 0.0, 1.0)
+		if there <= 0.0:
+			continue
+		var at := p + Vector2((i - (wounds.size() - 1) * 0.5) * 58.0, 0)
+		var r := (25.0 if last else 20.0) * (1.6 - 0.6 * there)
+		if last:
+			Art.disc(self, at, 58.0, Color(Art.RUST, (0.55 + 0.15 * sin(time * 3.0)) * a))
+		draw_circle(at, r, Color(Art.INK, a * there))
+		draw_arc(at, r, 0.0, TAU, 32, Color(Art.EMBER if last else Art.RUST * 0.85, a * there), 3.0 if last else 2.0)
+		Glyphs.foe(self, wounds[i].by, at, r * 0.58, Color(Art.GOLD if last else Art.BONE, a * there))
+
+
 func _end() -> void:
-	var a := minf(1.0, time * 0.7)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.015, 0.02, 0.86 * a))
+	var a := minf(1.0, time * 1.6)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.015, 0.02, 0.88 * a))
 	var won := world.over == "won"
 	var middle := size * Vector2(0.5, 0.0)
 	if won:
@@ -264,36 +358,60 @@ func _end() -> void:
 		Art.fire(self, size * Vector2(0.5, 0.215), 84.0, time)
 	else:
 		# a spent bowl and its last smoke
-		var p := size * Vector2(0.5, 0.2)
+		var p := size * Vector2(0.5, 0.125)
 		for i in 7:
 			var rise := fmod(time * 0.25 + i / 7.0, 1.0)
 			Art.disc(self, p + Vector2(sin(rise * 7.0 + i) * 12.0, -rise * 90.0), 10.0 + 22.0 * rise, Color(0.6, 0.58, 0.55, 0.28 * (1.0 - rise) * a))
 		draw_colored_polygon(PackedVector2Array([p + Vector2(-34, 0), p + Vector2(34, 0), p + Vector2(21, 24), p + Vector2(-21, 24)]), Color(0.13, 0.1, 0.09, a))
 		draw_line(p + Vector2(-34, 0), p + Vector2(34, 0), Color(Art.BONE, a * 0.7), 3.0)
 		Art.disc(self, p, 13.0, Color(1.0, 0.3, 0.08, (0.4 + 0.3 * sin(time * 2.0)) * a))
-	Type.write(self, "THE FLAME LIVES" if won else "THE DARK KEEPS YOU", middle + Vector2(0, size.y * 0.37), 62, Color(Art.BONE, a), 0.5, Type.wide)
-	Type.write(self, "You carried it through all three floors." if won else "%s %s, %s" % [FELLED.get(hero.fell_to, "You fell"), Place.IN[world.place], "and the flame was too weak to lift you." if world.is_lit(hero.pos) else "out of the light's reach."],
-		middle + Vector2(0, size.y * 0.435), 24, Color(Art.EMBER, a))
-	_road(middle + Vector2(0, size.y * 0.505), a, won)
+	Type.write(self, "THE FLAME LIVES" if won else "THE DARK KEEPS YOU", middle + Vector2(0, size.y * (0.37 if won else 0.255)), 62 if won else 54, Color(Art.BONE, a), 0.5, Type.wide)
+	if won:
+		Type.write(self, "You carried it through all three floors.", middle + Vector2(0, size.y * 0.435), 24, Color(Art.EMBER, a))
+	else:
+		Type.write(self, "%s %s." % [FELLED.get(hero.fell_to, "You fell"), Place.IN[world.place]], middle + Vector2(0, size.y * 0.305), 22, Color(Art.DIM * 1.25, a))
+		_lives(middle + Vector2(0, size.y * 0.373), a)
+		# what would have saved them: the danger, then the answer
+		var said := Lesson.say(hero).split("  ", false, 1)
+		for i in said.size():
+			Type.write(self, said[i].strip_edges(), middle + Vector2(0, size.y * (0.475 + 0.055 * i)), 31, Color(Art.GOLD if i == said.size() - 1 else Art.BONE, a))
+	_road(middle + Vector2(0, size.y * (0.505 if won else 0.615)), a, won)
 	var facts := [["TIME", Type.clock(world.time)], ["SLAIN", str(world.kills)]]
+	if not world.flame.fed.is_empty():
+		facts.append(["THE FLAME", Feeds.title(world.flame.fed)])
 	if float(best.get("time", 0.0)) > 0.0:
 		facts.append(["BEST TIME", Type.clock(best.time)])
 	elif int(best.get("depth", 0)) > 0:
 		facts.append(["DEEPEST", Type.roman(best.depth)])
 	for i in facts.size():
-		var p := middle + Vector2((i - (facts.size() - 1) * 0.5) * 190.0, size.y * 0.662)
-		Type.write(self, facts[i][1], p, 38, Color(Art.GOLD, a))
-		Type.write(self, facts[i][0], p + Vector2(0, 26), 18, Color(Art.DIM, a))
-	var relics := hero.relics
-	for i in relics.size():
-		Glyphs.relic(self, relics[i], middle + Vector2((i - (relics.size() - 1) * 0.5) * 52.0, size.y * 0.74), 15.0, Color(Art.BONE, a))
+		var p := middle + Vector2((i - (facts.size() - 1) * 0.5) * 190.0, size.y * (0.662 if won else 0.755))
+		var tint: Color = Art.GOLD if won else Art.BONE
+		if facts[i][0] == "THE FLAME":
+			tint = Feeds.COLORS[world.flame.fed[-1]].lerp(Art.BONE, 0.3)
+		Type.write(self, facts[i][1], p, 38 if won else 30, Color(tint, a))
+		Type.write(self, facts[i][0], p + Vector2(0, 26 if won else 22), 18 if won else 16, Color(Art.DIM, a))
+	if won:
+		var relics := hero.relics
+		for i in relics.size():
+			Glyphs.relic(self, relics[i], middle + Vector2((i - (relics.size() - 1) * 0.5) * 52.0, size.y * 0.74), 15.0, Color(Art.BONE, a))
 	if record:
-		Type.write(self, "Your best yet", middle + Vector2(0, size.y * 0.79), 22, Color(Art.EMBER, a))
-	if time < 0.6:
+		Type.write(self, "Your best yet", middle + Vector2(0, size.y * (0.79 if won else 0.815)), 22, Color(Art.EMBER, a))
+	if time < 0.3:
 		return
 	if party.guest != null:
-		Type.write(self, "Your friend can take you down again", middle + Vector2(0, size.y * 0.82), 26, Color(Art.EMBER, 0.75 + 0.25 * sin(time * 3.0)))
-		_choice("restart", "Go down again alone", 0.9)
+		Type.write(self, "Your friend can take you down again", middle + Vector2(0, size.y * 0.86), 26, Color(Art.EMBER, 0.75 + 0.25 * sin(time * 3.0)))
+		_choice("restart", "Go down again alone", 0.93)
 	else:
-		_choice("restart", "Go down again" if not party.shared() else "Go down again, together", 0.85)
-		_choice("title", "Back to the title", 0.93)
+		_key("R", size * Vector2(0.5, 0.875) - Vector2(164 if not party.shared() else 224, 11))
+		_choice("restart", "Go down again" if not party.shared() else "Go down again, together", 0.875)
+		_choice("title", "Back to the title", 0.945)
+
+
+# A key as it looks on a keyboard, breathing so that the eye finds it.
+func _key(letter: String, p: Vector2) -> void:
+	var beat := 0.5 + 0.5 * sin(time * 4.0)
+	Art.disc(self, p, 46.0, Color(1.0, 0.5, 0.15, 0.25 + 0.3 * beat))
+	draw_rect(Rect2(p - Vector2(20, 18), Vector2(40, 40)), Art.RUST * 0.6)
+	draw_rect(Rect2(p - Vector2(20, 21), Vector2(40, 37)), Art.INK)
+	draw_rect(Rect2(p - Vector2(20, 21), Vector2(40, 37)), Art.GOLD, false, 2.5)
+	Type.write(self, letter, p + Vector2(0, 7), 26, Art.GOLD)

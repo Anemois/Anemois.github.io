@@ -116,13 +116,19 @@ func all() -> void:
 	_blows()
 	_dashes()
 	_flame()
+	_thief()
+	_plucked()
 	_relics()
 	_passes()
+	_wick()
 	_saves()
 	_cold()
 	_calls()
+	_grips()
 	_leaves_lying()
+	_rift()
 	_gifts()
+	_fork()
 	_next_floor()
 	_slow_stairs()
 	_guest_leaves()
@@ -240,6 +246,53 @@ func _own_body() -> void:
 	seats[0].pad.move = Vector2.ZERO
 	run(0.6)
 	check(guest.world.heroes[0].pos.distance_to(seats[0].me().pos) < 3.0, "the guest sees the host elsewhere")
+
+
+# Both screens agree on the plates, on a throw into the chasm, and on who fell into it.
+func _rift() -> void:
+	table(11, 1)
+	var a := seats[0].world
+	var b := seats[1].world
+	var room := RiftsTest.room_of(a)
+	var mirror := b.dungeon.rooms[room.id]
+	# both know that nothing can happen yet, and both know when that is over
+	a.heroes[0].pos = Rift.sun(room) + Vector2(0, 90)
+	run(0.2)
+	a.flame.fuel = 70.0
+	run(1.0)
+	check(a.quiet and b.quiet and a.flame.fuel == 70.0 and not seats[1].me().hurt(b, 1, Vector2.LEFT, "husk"), "the rift is not quiet for both: %s %s" % [a.quiet, b.quiet])
+	room.wave = 99
+	run(0.5)
+	check(not a.quiet and not b.quiet and mirror.wave == 99 and a.flame.fuel < 70.0, "a guest does not know that the dark is awake")
+	check(mirror.task == Tasks.RIFT and mirror.plates == room.plates and mirror.brazier == room.brazier, "the plates lie elsewhere for a guest")
+	a.heroes[0].pos = Rift.sun(room)
+	seats[1].me().pos = Rift.moon(mirror)
+	run(2.0)
+	check(room.kindle > 0.15 and absf(mirror.kindle - room.kindle) < 0.06, "a guest on a plate does not count, or sees another fire: %.2f, %.2f" % [room.kindle, mirror.kindle])
+	check(Rift.warmth(b, mirror) == 1.0 and Rift.watcher(b, mirror) == seats[1].me(), "a guest sees the plates empty")
+	run(Rift.PART - 1.2)
+	check(room.turning > 0.0 and mirror.turning > 0.0 and seats[1].hears("turning") == 1, "a guest does not see the plates turn: %.2f, %.2f" % [room.turning, mirror.turning])
+	run(1.8)
+	check(room.sun == mirror.sun and seats[1].hears("turned") == 1, "a guest sees the other plate as the sun")
+	# over it goes, and the guest throws it down there
+	_click(seats[0], seats[1].me().pos)
+	run(1.0)
+	check(b.flame.in_hand(seats[1].me()) and a.flame.in_hand(a.heroes[1]), "the flame does not come over the rift")
+	a.heroes[0].pos = a.dungeon.rooms[0].center()
+	run(0.5)
+	_click(seats[1], Vector2(room.center().x, seats[1].me().pos.y))
+	run(1.6)
+	check(seats[0].hears("hop") == 1 and seats[1].hears("hop") == 1 and a.flame.burning and a.flame.state == Flame.LYING and a.flame.pos.distance_to(b.flame.pos) < 4.0,
+		"a guest's throw into the chasm is lost: %d %d, %s, %s" % [seats[0].hears("hop"), seats[1].hears("hop"), a.flame.pos, b.flame.pos])
+	var husk := a.spawn("husk", Vector2(room.center().x - 145.0, room.plates[0].y), room.id)
+	husk.awake = true
+	husk.go("reel")
+	husk.t = -9.0
+	run(0.4)
+	check(b.foe_by(husk.id) != null, "a guest does not see the husk")
+	husk.wound(a, 1, Vector2.RIGHT, 520.0, 0, true)
+	run(0.7)
+	check(a.foe_by(husk.id) == null and b.foe_by(husk.id) == null and seats[1].hears("plunge") == 1, "a guest does not see the husk fall")
 
 
 # A husk between the two, which never strikes by itself.
@@ -397,6 +450,79 @@ func _flame() -> void:
 
 
 # Seats two players this far apart in the first room, the flame with one of them, long enough for it to be ripe.
+# A guest sees the daw fly off with the flame, can strike it free, and can set the flame down.
+func _thief() -> void:
+	table(7, 1)
+	var host := seats[0]
+	var guest := seats[1]
+	var a := host.world
+	a.god = true
+	guest.world.god = true
+	var home := a.dungeon.rooms[0].center()
+	a.flame.take(a, a.heroes[1])
+	run(0.5)
+	guest.pad.buttons = Pad.USE
+	run(0.05)
+	check(guest.world.flame.state == Flame.LYING and guest.world.flame.poise == 1, "a guest's flame is not down at once")
+	guest.pad.buttons = 0
+	run(0.6)
+	check(a.flame.state == Flame.LYING and a.flame.poise == 1 and guest.world.flame.poise == 1 and guest.hears("set") == 1, "a guest can't set the flame down: %d, %d times" % [a.flame.state, guest.hears("set")])
+	guest.me().pos = home + Vector2(-150, 60)
+	host.me().pos = home + Vector2(-190, 60)
+	# what stands upright a daw doesn't dare to touch
+	a.flame.poise = 0
+	var daw := a.spawn("daw", home + Vector2(160, -60), 0)
+	daw.awake = true
+	daw.go("chase")
+	var worst := 0.0
+	var before := guest.world.flame.pos
+	var steps := 0
+	while steps < 60 * 8 and not (guest.world.flame.thief >= 0 and daw.state == "brood"):
+		steps += 1
+		run(1.0 / 60.0)
+		worst = maxf(worst, guest.world.flame.pos.distance_to(before))
+		before = guest.world.flame.pos
+	var seen := guest.world.foe_by(daw.id)
+	check(daw.state == "brood" and seen != null and guest.world.flame.pos.distance_to(seen.pos) < 8.0 and guest.hears("cry") == 1 and guest.hears("steal") == 1, "a guest does not see the theft: %s" % daw.state)
+	check(worst < 14.0, "the carried flame jumps by %.0f px on the guest's screen" % worst)
+	guest.me().pos = seen.pos + Vector2(-50, 0)
+	run(0.3)
+	guest.pad.buttons = Pad.THROW
+	run(0.1)
+	guest.pad.buttons = 0
+	run(0.4)
+	check(a.flame.thief == daw.id and guest.world.flame.thief == daw.id, "a guest takes the flame out of its claws by hand")
+	_face(guest, seen.pos)
+	guest.pad.buttons = Pad.STRIKE
+	run(0.05)
+	guest.pad.buttons = 0
+	run(0.7)
+	check(a.flame.thief < 0 and guest.world.flame.thief < 0 and a.flame.state == Flame.LYING and guest.world.flame.pos.distance_to(a.flame.pos) < 2.0, "a guest's blow does not free the flame")
+
+
+# A guest throws the flame beside a daw: it is plucked out of the air on both screens, and bursts on neither.
+func _plucked() -> void:
+	table(7, 1)
+	var a := seats[0].world
+	var guest := seats[1]
+	a.god = true
+	guest.world.god = true
+	a.flame.take(a, a.heroes[1])
+	var home := a.dungeon.rooms[0].center()
+	guest.me().pos = home + Vector2(-150, 60)
+	seats[0].me().pos = home + Vector2(-190, 160)
+	run(0.5)
+	var to := guest.me().pos + Vector2(260, 0)
+	var daw := a.spawn("daw", to + Vector2(60, -50), 0)
+	daw.awake = true
+	daw.go("chase")
+	run(0.3)
+	_click(guest, to)
+	run(1.2)
+	check(a.flame.thief == daw.id and guest.world.flame.thief == daw.id and guest.hears("pluck") == 1, "a guest's throw is not plucked: %d, %d" % [a.flame.thief, guest.world.flame.thief])
+	check(guest.hears("burst") == 0 and seats[0].hears("burst") == 0, "a plucked flame bursts all the same")
+
+
 func _pair(gap: float, bearer: int) -> void:
 	table(7, 1)
 	var world := seats[0].world
@@ -404,6 +530,7 @@ func _pair(gap: float, bearer: int) -> void:
 	seats[0].me().pos = middle + Vector2(-gap * 0.5, 0)
 	seats[1].me().pos = middle + Vector2(gap * 0.5, 0)
 	world.flame.take(world, world.heroes[bearer])
+	world.flame.yearn = Bond.RIPE
 	run(2.0)
 	for seat in seats:
 		seat.heard.clear()
@@ -447,6 +574,25 @@ func _passes() -> void:
 		check(other.hears("take") == 1 and other.hears("burst") == 1 and thrower.hears("burst") == 1, "a catch by %d bursts %d and %d times" % [1 - from, other.hears("burst"), thrower.hears("burst")])
 		check(between.hp < between.max_hp and beside.hp < beside.max_hp, "a pass by %d burns %d and %d" % [from, between.max_hp - between.hp, beside.max_hp - beside.hp])
 		check(world.heroes[1].pos.distance_to(seats[1].me().pos) < 4.0, "the guest stands in two places")
+
+
+# The wick burns down and is mended on the host's world only, and both screens show the same of it.
+func _wick() -> void:
+	for from: int in [0, 1]:
+		_pair(200.0, from)
+		var world := seats[0].world
+		Wick.blacken(world, 40.0)
+		run(0.6)
+		check(is_equal_approx(world.flame.wick, 60.0), "the wick is %.1f" % world.flame.wick)
+		for seat in seats:
+			check(is_equal_approx(seat.world.flame.wick, 60.0) and seat.world.flame.fuel <= 60.0 and seat.hears("char") == 1, "screen %d sees a wick of %.1f, heard %d times" % [seat.world.mine, seat.world.flame.wick, seat.hears("char")])
+		world.flame.yearn = Bond.RIPE
+		run(0.3)
+		_click(seats[from], seats[from].world.heroes[1 - from].pos)
+		run(1.2)
+		for seat in seats:
+			check(seat.world.flame.holder == 1 - from and is_equal_approx(seat.world.flame.wick, world.flame.wick) and seat.world.flame.wick > 60.0 and seat.hears("regrow") == 1,
+				"screen %d sees a wick of %.1f after the pass by %d, heard %d times" % [seat.world.mine, seat.world.flame.wick, from, seat.hears("regrow")])
 
 
 # The flame thrown to a fallen friend, both ways. And by hand, by the guest.
@@ -513,6 +659,36 @@ func _cold() -> void:
 	check(absf(guest.me().chill - seats[0].world.heroes[1].chill) < 0.05 and guest.me().chill > 0.5, "the guest does not see the ring")
 	run(8.0)
 	check(guest.me().max_hp == 4 and seats[0].world.heroes[1].max_hp == 4 and guest.hears("frost") == 1, "the cold takes %d and %d" % [5 - guest.me().max_hp, 5 - seats[0].world.heroes[1].max_hp])
+
+
+# A guest sees the eyes of a husk that only looks yet, holds its ankle from the floor, and learns from their own wounds.
+func _grips() -> void:
+	table(7, 1)
+	var host := seats[0].world
+	var guest := seats[1]
+	guest.me().pos = host.dungeon.rooms[0].center() + Vector2(120, 60)
+	run(0.4)
+	var husk := host.spawn("husk", guest.me().pos + Vector2(60, 0), 0)
+	husk.peer(host, Vector2.INF)
+	run(0.35)
+	var seen := guest.world.foe_by(husk.id)
+	check(seen != null and seen.state == "peer" and Eyes.open(guest.world, seen, guest.me()) and Eyes.lids(seen, 1.0) > 0.0, "a guest does not see the eyes open")
+	check(guest.hears("wake") == 1, "a guest hears it wake %d times" % guest.hears("wake"))
+	guest.me().safe_t = 0.0
+	guest.me().hurt(guest.world, 9, Vector2.ZERO, "husk")
+	run(0.9)
+	husk.pos = guest.me().pos + Vector2(50, 0)
+	husk.go("chase")
+	run(0.25)
+	guest.pad.aim = husk.pos
+	guest.pad.buttons = Pad.STRIKE
+	run(0.1)
+	guest.pad.buttons = 0
+	run(0.3)
+	check(husk.state == "held" and husk.hp == husk.max_hp - Fallen.WOUND, "a guest on the floor holds nobody: %s, %d" % [husk.state, husk.hp])
+	check(guest.hears("held") == 1 and seats[0].hears("held") == 1 and guest.world.foe_by(husk.id).state == "held", "not everybody sees who is held")
+	check(host.heroes[1].chill > 0.0, "a grip costs nothing")
+	check(guest.me().wounds.size() == 1 and seats[0].me().wounds.is_empty() and Lesson.choose(guest.me()) != "" and Lesson.choose(seats[0].me()) == "", "the guest's lesson is not their own")
 
 
 # Two call at once, and each is heard once by everyone.
@@ -610,11 +786,12 @@ func _relics() -> void:
 func _gifts() -> void:
 	table(7, 2)
 	var world := seats[0].world
-	world.light_room(world.dungeon.rooms[2])
+	var gives: int = world.dungeon.rooms.filter(func(room: Room) -> bool: return room.gift)[0].id
+	world.light_room(world.dungeon.rooms[gives])
 	check(world.gifts.size() == 5, "%d relics for three" % world.gifts.size())
 	run(0.5)
 	for seat in seats:
-		var room := seat.world.dungeon.rooms[2]
+		var room := seat.world.dungeon.rooms[gives]
 		check(room.lit and seat.world.gifts.size() == 5 - seat.world.mine, "the guest does not see the offer")
 		for again in 2:
 			var gift: Variant = seat.world.gift_for(seat.me())
@@ -626,6 +803,30 @@ func _gifts() -> void:
 			run(0.6)
 		check(seat.me().relics.size() == 1 and world.heroes[seat.world.mine].relics == seat.me().relics, "hero %d has %s" % [seat.world.mine, seat.me().relics])
 	check(world.gifts.is_empty() and seats[2].world.gifts.is_empty(), "the offer stays")
+
+
+# The guest stands in one room of a fork, the host takes the flame into the other.
+func _fork() -> void:
+	table(7, 1)
+	var world := seats[0].world
+	var there := seats[1].world
+	world.god = true
+	world.foes.clear()
+	world.light_room(world.dungeon.rooms[0])
+	run(0.5)
+	var fork := world.dungeon.forks[0]
+	var way := world.dungeon.rooms[fork.ways[0]]
+	var other := world.dungeon.rooms[fork.ways[1]]
+	seats[1].me().pos = other.center() + Vector2(0, 80)
+	seats[0].me().pos = world.dungeon.rooms[0].center() + Vector2(0, 60)
+	run(0.5)
+	seats[0].me().pos = way.brazier + Vector2(0, 50)
+	run(0.6)
+	check(there.dungeon.forks[0].state == Forks.WAITS and there.dungeon.rooms[other.id].shunned and there.dungeon.doors[fork.into[1]].open, "the door does not wait for a guest")
+	seats[1].me().pos = there.dungeon.rooms[0].center() + Vector2(0, 60)
+	run(0.6)
+	check(there.dungeon.forks[0].state == Forks.SHUT and not there.dungeon.doors[fork.into[1]].open and there.dungeon.is_solid(Dungeon.gate(there.dungeon.doors[fork.into[1]])), "the guest's door does not fall")
+	check(there.dungeon.doors[fork.into[0]].open, "the guest's way is shut")
 
 
 func _next_floor() -> void:

@@ -12,6 +12,8 @@ class Bit:
 	var life := 1.0
 	var size := 1.0
 	var grow := 0.0
+	## Its height as a part of its length: a streak.
+	var thin := 1.0
 	var turn := 0.0
 	var spin := 0.0
 	var color := Color.WHITE
@@ -36,8 +38,13 @@ var _words: Array[Dictionary] = []
 ## Big thin rings; the small ones are bits.
 var _waves: Array[Dictionary] = []
 var _pops_now := 0
-## Bursts in the last moment: many at once get fewer sparks each.
+## Bursts in the last moment: many at once get fewer sparks each. The same for hits that glance off and that bite.
 var _busy := 0.0
+var _dull := 0.0
+var _rich := 0.0
+## When darts last turned or took lightning: a whole ring of them gets one flash.
+var _turned_at := -1.0
+var _charged_at := -1.0
 var _time := 0.0
 var _bolt_layer := Node2D.new()
 var _word_layer := Node2D.new()
@@ -60,6 +67,8 @@ func update(delta: float) -> void:
 	_time += delta
 	_pops_now = 0
 	_busy = maxf(0.0, _busy - delta * 5.0)
+	_dull = maxf(0.0, _dull - delta * 24.0)
+	_rich = maxf(0.0, _rich - delta * 16.0)
 	var wind := battle.wind * 130.0
 	for bit in _bits:
 		if bit.left <= 0.0:
@@ -103,6 +112,7 @@ func _bit(part: String, at: Vector2, speed: Vector2, life: float, size: float, c
 	bit.color = color
 	bit.light = light
 	bit.grow = 0.0
+	bit.thin = 1.0
 	bit.turn = randf() * TAU
 	bit.spin = 0.0
 	bit.carried = 0.0
@@ -111,8 +121,11 @@ func _bit(part: String, at: Vector2, speed: Vector2, life: float, size: float, c
 	return bit
 
 
-func pop(at: Vector2, color: Color) -> void:
+## rich: in its weak place. The whole layer bursts into gold.
+func pop(at: Vector2, color: Color, rich := false) -> void:
 	_pops_now += 1
+	if rich and _pops_now < 5:
+		bite(at)
 	var ring := _bit("ring", at, Vector2.ZERO, 0.28, 0.45, color.lightened(0.4))
 	ring.grow = 3.2
 	_bit("glow", at, Vector2.ZERO, 0.16, 0.75, color.lightened(0.5), true)
@@ -128,10 +141,45 @@ func pop(at: Vector2, color: Color) -> void:
 		coin.turn = 0.0
 
 
-func chip(at: Vector2) -> void:
-	for i in 3:
-		var spark := _bit("spark", at, Vector2.from_angle(randf() * TAU) * randf_range(60, 150), 0.25, 0.6, Color("e9ecff"), true)
+## A hit that does next to nothing: the dart itself bounces off and tumbles away, dull, or a dull streak skids off
+## sideways. The balloon stays as it is. On shut plates it is cold steel.
+func graze(at: Vector2, way: float, steel: bool, dart: bool) -> void:
+	if _dull > 6.0:
+		return
+	_dull += 1.0
+	var side := 1.0 if randf() < 0.5 else -1.0
+	var off := way + side * randf_range(1.0, 1.7)
+	var edge := at - Vector2.from_angle(way) * 15.0 + Vector2.from_angle(off) * 12.0
+	var color := Color("ccd4ea") if steel else Color("b3a6c2")
+	if dart:
+		var lost := _bit("dart", edge, Vector2.from_angle(off) * randf_range(150, 210), 0.55, 0.62, color)
+		lost.turn = off
+		lost.spin = side * randf_range(9.0, 14.0)
+		lost.fall = 330.0
+	for i in 2 if _dull < 4.0 else 1:
+		var skid := _bit("spark", edge, Vector2.from_angle(off + 0.5 * i * side) * (260.0 - 90.0 * i), 0.3, 1.5, color)
+		skid.turn = off + 0.5 * i * side
+		skid.thin = 0.3
+
+
+## A hit in the weak place that did not pop yet: it bites, warm and golden.
+func bite(at: Vector2) -> void:
+	if _rich > 6.0:
+		return
+	_rich += 1.0
+	_bit("glow", at, Vector2.ZERO, 0.2, 0.7, Look.ACCENT, true).grow = 1.6
+	_bit("ring", at, Vector2.ZERO, 0.3, 0.5, Look.ACCENT).grow = 3.0
+	for i in 5 if _rich < 3.0 else 3:
+		var spark := _bit("spark", at, Vector2.from_angle(randf() * TAU) * randf_range(120, 230), randf_range(0.3, 0.5), 0.75, Color("ffe08a"), true)
 		spark.spin = 6.0
+		spark.fall = 120.0
+
+
+## Shoulder to shoulder: the hit on one goes into the next.
+func knock(from: Vector2, to: Vector2) -> void:
+	_bit("ring", (from + to) / 2.0, Vector2.ZERO, 0.22, 0.3, Look.ACCENT).grow = 3.4
+	for i in 2:
+		_bit("spark", (from + to) / 2.0, (to - from).normalized().rotated(randf_range(-0.7, 0.7)) * 190.0, 0.25, 0.6, Look.ACCENT, true).spin = 6.0
 
 
 func plates(at: Vector2) -> void:
@@ -183,6 +231,33 @@ func frost(at: Vector2, others: PackedVector2Array) -> void:
 		_bit("glow", other, Vector2.ZERO, 0.3, 0.7, Look.ICE, true)
 
 
+## A dart comes out of a lantern's light with lightning on it.
+func charged(at: Vector2) -> void:
+	if _time - _charged_at < 0.05:
+		return
+	_charged_at = _time
+	_bit("glow", at, Vector2.ZERO, 0.2, 0.45, Look.STORM, true).grow = 1.2
+	for i in 2:
+		_bit("spark", at, Vector2.from_angle(randf() * TAU) * randf_range(50, 130), 0.28, 0.6, Color.WHITE, true).spin = 7.0
+
+
+## A dart is caught by a breath and turns up the river.
+func turned(at: Vector2) -> void:
+	if _time - _turned_at > 0.1:
+		_turned_at = _time
+		_bit("ring", at, Vector2.ZERO, 0.3, 0.2, Look.CREAM).grow = 2.0
+		_bit("glow", at, Vector2.ZERO, 0.22, 0.55, Color("ffe9b8"), true)
+
+
+## Lightning in the smoke.
+func woken(at: Vector2) -> void:
+	_bit("glow", at, Vector2.ZERO, 0.45, 1.5, Look.STORM, true).grow = 2.6
+	_bit("glow", at, Vector2.ZERO, 0.2, 1.2, Color.WHITE, true)
+	_waves.append({"at": at, "left": 0.45, "life": 0.45, "size": 92.0})
+	for i in 8:
+		_bit("spark", at, Vector2.from_angle(TAU * i / 8.0 + randf()) * randf_range(140, 260), 0.4, 0.8, Color("dfe8ff"), true).spin = 7.0
+
+
 ## All that a whirl holds feel the same wound.
 func echo(at: Vector2, others: PackedVector2Array) -> void:
 	_bit("glow", at, Vector2.ZERO, 0.25, 1.1, Color("c79bff"), true)
@@ -198,6 +273,17 @@ func fling(d: float, far: float) -> void:
 		var way := battle.route.at(from - 12.0) - battle.route.at(from + 12.0)
 		var air := _bit("air", battle.route.at(from, randf_range(-26, 26)), way.normalized() * randf_range(260, 520), randf_range(0.35, 0.7), randf_range(0.8, 1.3), Color("ecd4ff"))
 		air.turn = way.angle()
+
+
+## The player's gust runs up the river to this place.
+func gust(d: float) -> void:
+	var long := battle.route.length - d
+	for i in 54:
+		var from := d + long * i / 54.0
+		var way := (battle.route.at(from - 12.0) - battle.route.at(from + 12.0)).normalized()
+		var air := _bit("air", battle.route.at(from, randf_range(-44, 44)), way * randf_range(300, 640), randf_range(0.5, 1.15), randf_range(0.8, 1.6), Color("fff4dc"))
+		air.turn = way.angle()
+	_waves.append({"at": battle.route.at(d), "left": 0.7, "life": 0.7, "size": 130.0})
 
 
 ## A harpoon has pulled at a balloon here.
@@ -324,7 +410,7 @@ func _draw() -> void:
 		var part := bit.left / bit.life
 		var seen := minf(1.0, part * 2.2) if not bit.to_gold else 1.0
 		var tint := Bake.glow(bit.color, part) if bit.light else Bake.fade(bit.color, seen)
-		atlas.put(self, bit.part, bit.pos, tint, Vector2.ONE * maxf(0.05, bit.size), bit.turn)
+		atlas.put(self, bit.part, bit.pos, tint, Vector2(1.0, bit.thin) * maxf(0.05, bit.size), bit.turn)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -343,6 +429,6 @@ func _draw_words() -> void:
 	var font := ThemeDB.fallback_font
 	for word in _words:
 		var seen := minf(1.0, word.left * 2.0)
-		var at: Vector2 = word.pos + Vector2(-60, 0)
-		_word_layer.draw_string_outline(font, at, word.text, HORIZONTAL_ALIGNMENT_CENTER, 120, 21, 7, Color(Look.INK, seen))
-		_word_layer.draw_string(font, at, word.text, HORIZONTAL_ALIGNMENT_CENTER, 120, 21, Color(word.color, seen))
+		var at: Vector2 = word.pos + Vector2(-120, 0)
+		_word_layer.draw_string_outline(font, at, word.text, HORIZONTAL_ALIGNMENT_CENTER, 240, 21, 7, Color(Look.INK, seen))
+		_word_layer.draw_string(font, at, word.text, HORIZONTAL_ALIGNMENT_CENTER, 240, 21, Color(word.color, seen))

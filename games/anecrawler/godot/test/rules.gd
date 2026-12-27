@@ -292,9 +292,11 @@ func _bell() -> void:
 		hero.down = false
 		hero.safe_t = 0.0
 		hero.pos = _room(world).center() + Vector2(0, 120)
+		world.out_t = 0.0
+		hero.push = Vector2.ZERO
 		world.ring(hero.pos + Vector2(-100, 0), 0.0 if safe else PI, 0.4)
 		_idle(world, 30)
-		check.call((hero.hp == 5) == safe, "a ring, in its gap: %s, life %d" % [safe, hero.hp])
+		check.call((hero.hp == 5) == safe, "a ring, in its gap: %s, life %d, %s" % [safe, hero.hp, hero.fell_to])
 
 
 func _stairs() -> void:
@@ -386,6 +388,7 @@ func _wake_alone() -> void:
 			if room.kind != "boss":
 				world.light_room(room)
 		world.gifts.clear()
+		world.dishes.clear()
 		world.foes.assign(world.bosses)
 		_idle(world, 200)
 		world.mirror = true

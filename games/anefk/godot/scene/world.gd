@@ -18,7 +18,12 @@ var place: Place
 var where := 0
 var eddy := Eddy.new()
 var shoal := Shoal.new()
+var clutch := ClutchShow.new()
 var creatures := Creatures.new()
+## what wakes in the Pool as the light reaches deeper
+var stirs := StirsShow.new()
+## who comes by in the Kelp and the Dark
+var visits := VisitsShow.new()
 var motes := Motes.new()
 var water := Water.new()
 ## darkens the place a little while gold plays, so that it is the brightest thing in the picture
@@ -31,6 +36,8 @@ var fx := Fx.new()
 var dive := Dive.new()
 var shore := Shore.new()
 var buoy := Buoy.new()
+## who lives together, and what one sees of it
+var company := CompanyShow.new()
 var guest := Guest.new()
 ## what this visit's lamps have paid, and the number that says so
 var guest_sum := 0.0
@@ -39,8 +46,6 @@ var size := Vector2(1280, 720)
 ## arrivals after being away, let in one by one
 var arriving: Array[int] = []
 var next_arrival := 0.0
-## true while the away panel is open: nothing arrives yet
-var quiet := false
 var idle_ripple := 1.5
 ## how many places were open a moment ago, and when the open hole calls again
 var opened := 1
@@ -48,6 +53,8 @@ var next_call := 0.0
 ## what the shoal brought since it last said so
 var shoal_sum := 0.0
 var shoal_wait := 6.0
+## a title has the middle of the picture
+var titled := false
 ## what the flood carries in: how far behind the waterline each one rides
 var riding: Array[float] = []
 var rng := RandomNumberGenerator.new()
@@ -56,12 +63,22 @@ var rng := RandomNumberGenerator.new()
 func _init(with: Pool, noise: Sounds) -> void:
 	pool = with
 	sounds = noise
-	for node: Node in [below, guest, eddy, creatures, motes, shoal, water, shore, above, buoy, veil, drops, gold, hand, fx]:
+	for node: Node in [below, stirs.shade, stirs.under, visits.traces, guest, eddy, clutch, company.under, creatures, company, stirs, visits, motes, shoal, water, stirs.over, visits.over, shore, above, company.hollow, buoy, veil, drops, gold, hand, fx]:
 		picture.add_child(node)
 	veil.color = Color(0.0, 0.02, 0.04, 0.0)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(picture)
 	add_child(dive)
+	company.pool = pool
+	company.creatures = creatures
+	company.water = water
+	company.fx = fx
+	company.sounds = sounds
+	company.motes = motes
+	company.hand = hand
+	company.arriving = arriving
+	hand.company = company
+	company.connect_up()
 	hand.pool = pool
 	hand.motes = motes
 	hand.water = water
@@ -73,7 +90,31 @@ func _init(with: Pool, noise: Sounds) -> void:
 	gold.fx = fx
 	gold.sounds = sounds
 	gold.water = water
+	stirs.pool = pool
+	stirs.anemones.pool = pool
+	stirs.anemones.motes = motes
+	stirs.motes = motes
+	stirs.water = water
+	stirs.creatures = creatures
+	stirs.fx = fx
+	stirs.sounds = sounds
+	stirs.came.connect(announce)
+	hand.gathered.connect(stirs.caught)
+	hand.gathered.connect(visits.caught)
+	visits.pool = pool
+	visits.traces.pool = pool
+	visits.motes = motes
+	visits.water = water
+	visits.creatures = creatures
+	visits.fx = fx
+	visits.sounds = sounds
+	clutch.pool = pool
+	clutch.fx = fx
+	clutch.sounds = sounds
+	clutch.water = water
+	clutch.creatures = creatures
 	gold.ended.connect(func(at: Vector2, _all: bool) -> void: gold_ended(at))
+	creatures.shed.connect(shed)
 	creatures.ate.connect(func(at: Vector2, kind: int) -> void: fx.burst(at, 3, Looks.HUES[kind], 45.0, 8.0))
 	shoal.brought.connect(func(at: Vector2) -> void: fx.burst(at, 5, Color(0.85, 0.96, 1.0), 80.0, 9.0))
 	drops.landed.connect(func(at: Vector2) -> void:
@@ -97,6 +138,7 @@ func fit(area: Vector2) -> void:
 	water.size = area
 	veil.size = area
 	fx.size = area
+	fx.banners.size = area
 	dive.fit(area)
 	shore.fit(area)
 	guest.fit(area)
@@ -132,6 +174,8 @@ func enter(which: int) -> void:
 	pool.place = which
 	pool.visited[which] = 1
 	where = which
+	if which == 0:
+		Bells.seen(pool)
 	if places[which] == null:
 		places[which] = make(which)
 	for one in places:
@@ -142,10 +186,17 @@ func enter(which: int) -> void:
 	water.use(place.surface)
 	motes.tint = place.tint
 	motes.current = place.current
+	mix(0.0)
 	creatures.shine = place.glow
 	settle()
+	stirs.clear()
 	motes.scatter()
+	visits.go_to(which)
+	clutch.clear()
 	creatures.move_to(which, pool, arriving)
+	company.go_to(which)
+	for kind in creatures.kinds:
+		creatures.tight[kind] = pool.ripe(kind)
 	# golden light is wherever you are
 	drops.go_to(which)
 	next_arrival = 0.6
@@ -163,9 +214,13 @@ func enter(which: int) -> void:
 func settle() -> void:
 	motes.area = place.area.grow(-10.0)
 	creatures.area = place.area
+	creatures.hole = place.hole
+	company.fit(size)
 	drops.area = place.area.grow(30.0)
 	shoal.area = place.area
 	shoal.wide = size.x
+	stirs.fit(size, motes.area)
+	visits.fit(size, motes.area)
 
 
 func dive_to(which: int) -> bool:
@@ -184,6 +239,20 @@ func over_hole(at: Vector2) -> bool:
 	return where < 2 and not shore.visible and pool.is_open(where + 1) and at.distance_to(place.hole) < size.y * 0.13
 
 
+## The motes become what the leaders of this place and of those above make of them. A new lead comes on slowly.
+func mix(delta: float) -> void:
+	for kind in 6:
+		var goal := pool.verb(kind, where)
+		motes.verbs[kind] = goal if delta == 0.0 else move_toward(motes.verbs[kind], goal, delta * 0.35)
+	# an ordinary hand gets more out of the Frills' crowded water, so what wakes there counts for more too
+	motes.plain = pool.typical(where) * (1.0 + Stirs.CROWDED * pool.verb(Lead.SOW, where))
+	motes.sowers.clear()
+	if where == 0 and motes.verbs[Lead.SOW] > 0.0:
+		for one in creatures.all:
+			if one.kind == Lead.SOW:
+				motes.sowers.append([one.at, one.heading])
+
+
 # --- every frame
 
 func advance(delta: float) -> void:
@@ -194,6 +263,7 @@ func advance(delta: float) -> void:
 	if pool.low and not shore.busy():
 		# nothing but sand: the water isn't even drawn
 		fx.advance(delta)
+		fx.banners.clear()
 		return
 	if not shore.dry():
 		if where == 0:
@@ -203,19 +273,25 @@ func advance(delta: float) -> void:
 		motes.whirl_reach = eddy.reach() if eddy.level else 0.0
 		show_shoal(delta)
 		show_buds()
+		clutch.match_to(where, place.area, place.hole)
+		clutch.advance(delta)
 		let_in(delta)
 		call_down(delta)
-		if pool.guest_due() and not guest.here() and not quiet and not dive.busy():
+		if pool.guest_due() and not guest.here() and not dive.busy():
 			guest.come()
 	guest.advance(delta, hand.at, hand.holding)
 	hand.advance(delta)
+	mix(delta)
 	motes.advance(delta, hand.at, hand.pull(), 1.9 if hand.charged() else 1.0)
 	gold.advance(delta, hand.at, hand.holding)
-	dark = move_toward(dark, 1.0 if gold.active() else (0.8 if hand.holding and hand.charged() else 0.0), delta * 1.8)
+	stir_up(delta)
+	dark = move_toward(dark, 1.0 if gold.active() else (0.8 if hand.holding and hand.charged() else 0.45 * stirs.rain), delta * 1.8)
 	drops.back = move_toward(drops.back, 1.0 if gold.active() else 0.0, delta * 2.0)
 	veil.color.a = 0.42 * dark
 	veil.visible = dark > 0.0
 	creatures.after = move_toward(creatures.after, 1.0 if pool.shine > 0.0 else 0.0, delta * 1.6)
+	tighten(delta)
+	company.advance(delta, shore.visible, not dive.busy() and not gold.active() and not titled and clutch.act == ClutchShow.Act.NONE)
 	creatures.advance(delta, motes)
 	buoy.visible = pool.has("buoy") and not shore.visible
 	if buoy.visible:
@@ -228,6 +304,7 @@ func advance(delta: float) -> void:
 		for drop in drops.all:
 			drop.at = shore.carry(drop.at, 80.0)
 	fx.advance(delta)
+	fx.banners.advance(delta, where, titled or clutch.speaks() or dive.busy())
 	# now and then something breaks the surface by itself
 	idle_ripple -= delta
 	if idle_ripple <= 0.0:
@@ -236,6 +313,30 @@ func advance(delta: float) -> void:
 			var one := creatures.all[rng.randi() % creatures.all.size()]
 			water.ripple(one.at, 0.12)
 	water.advance(delta)
+
+
+## The Pool's own wonders wait while golden light, a dive or the tide has the water.
+func stir_up(delta: float) -> void:
+	for node: CanvasItem in [stirs, stirs.over, stirs.shade]:
+		node.visible = where == 0 and not shore.visible
+	stirs.under.visible = stirs.visible and pool.woke[Stirs.ANEMONES] > 0
+	for node: CanvasItem in [visits, visits.over, visits.traces]:
+		node.visible = where > 0 and not shore.visible
+	if visits.visible:
+		visits.advance(delta, not gold.active() and not dive.busy() and not titled and clutch.act == ClutchShow.Act.NONE and not company.chase.busy(), hand)
+	if not stirs.visible:
+		return
+	stirs.advance(delta, not gold.active() and not dive.busy() and not creatures.asleep and not company.chase.busy(), hand)
+	(place as TidePool).loosened = stirs.loose
+
+
+## Something new woke: its name, and how deep the light reaches for it.
+func announce(which: int, first: bool) -> void:
+	if not first:
+		return
+	var early := pool.tide < Stirs.light_at(Stirs.ALL[which].depth) * 0.98
+	fx.banners.say("stir", Stirs.ALL[which].name, StirsShow.HUES[which].lerp(Color.WHITE, 0.25), 38, 4.4, where,
+		"it came up to meet your light" if early else "your light reaches %s" % Format.depth(Stirs.ALL[which].depth))
 
 
 func count_open() -> int:
@@ -274,7 +375,7 @@ func show_shoal(delta: float) -> void:
 	shoal.advance(delta, motes)
 	shoal_sum += pool.shoal_income() * delta
 	shoal_wait -= delta
-	if shoal_wait > 0.0 or quiet:
+	if shoal_wait > 0.0:
 		return
 	for n in shoal.clocks.size():
 		if absf(shoal.clocks[n] - Shoal.SWEEP * 0.55) < 0.6:
@@ -288,7 +389,7 @@ func show_shoal(delta: float) -> void:
 ## there.
 func let_in(delta: float) -> void:
 	next_arrival -= delta
-	if next_arrival > 0.0 or quiet:
+	if next_arrival > 0.0:
 		return
 	if drops.all.size() < pool.drops:
 		drops.add()
@@ -296,7 +397,7 @@ func let_in(delta: float) -> void:
 		return
 	for i in arriving.size():
 		var kind := arriving[i]
-		if Pool.place_of(kind) != where:
+		if Company.at(pool, kind) != where:
 			continue
 		arriving.remove_at(i)
 		var at := creatures.place()
@@ -305,6 +406,28 @@ func let_in(delta: float) -> void:
 			creatures.hatch(kind, at)
 		next_arrival = 0.55
 		return
+
+
+## Somebody is back. The creatures lie still around what they laid until the first touch.
+func returned(report: Dictionary) -> void:
+	arriving.append_array(report.hatched.slice(0, 12))
+	creatures.asleep = true
+	creatures.rest = 1.0
+	next_arrival = maxf(next_arrival, 1.5)
+
+
+## The answer to the clutch. False when there is none.
+func answer(hatch: bool) -> bool:
+	if not clutch.here():
+		return false
+	creatures.asleep = false
+	if not hatch:
+		clutch.caught(pool.catch_clutch(where))
+		return true
+	var young := pool.hatch_clutch(where)
+	if young:
+		clutch.hatched(young)
+	return not young.is_empty()
 
 
 # --- the tide
@@ -320,7 +443,7 @@ func carry() -> void:
 			one.speed = Vector2(-260.0, 0.0)
 			one.heading = PI
 			# far enough in: it swims on by itself
-			if one.at.x < place.area.position.x + place.area.size.x * (0.30 + 0.17 * i):
+			if one.at.x < place.area.position.x + place.area.size.x * (0.30 + 0.17 * (i % 5)):
 				riding[i] = -1.0
 		return
 	for one in creatures.all:
@@ -339,6 +462,11 @@ func ebb(amount: int) -> void:
 	gold.stop()
 	arriving.clear()
 	guest.vanish()
+	clutch.clear()
+	stirs.clear()
+	visits.clear()
+	company.chase.clear()
+	fx.banners.clear()
 	motes.whirl_reach = 0.0
 	eddy.level = 0
 	shore.ebb(amount)
@@ -354,14 +482,15 @@ func show_pearl(n: int, at: Vector2) -> void:
 ## Bare sand: the water below it needs no drawing.
 func empty() -> void:
 	creatures.all.clear()
-	for node: CanvasItem in [below, guest, eddy, creatures, motes, shoal, water, drops, gold, hand, buoy]:
+	creatures.young.clear()
+	for node: CanvasItem in [below, stirs.shade, stirs.under, visits.traces, guest, eddy, clutch, creatures, stirs, visits, motes, shoal, water, stirs.over, visits.over, drops, gold, hand, buoy, company, company.under, company.hollow]:
 		node.visible = false
 	# nor does the light on its floor; enter() wakes it again
 	(place as TidePool).light.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 func flood() -> void:
-	for node: CanvasItem in [below, creatures, motes, water, drops, gold, hand]:
+	for node: CanvasItem in [below, clutch, creatures, stirs, motes, water, stirs.over, drops, gold, hand, company, company.under, company.hollow]:
 		node.visible = true
 	enter(0)
 	opened = count_open()
@@ -380,25 +509,24 @@ func show_buds() -> void:
 		creatures.show_season(pool.season)
 		if pool.season >= 0:
 			sounds.swell()
-			if Pool.place_of(pool.season) == where:
+			if Company.at(pool, pool.season) == where:
 				water.ripple(place.area.get_center(), 1.0)
-				fx.note(place.area.get_center() + Vector2(0.0, -120.0), "%s season" % Balance.SPECIES[pool.season].name,
-					Looks.HUES[pool.season].lerp(Color.WHITE, 0.3), 34, 3.0)
+				fx.banners.say("season", "%s season" % Balance.SPECIES[pool.season].name, Looks.HUES[pool.season].lerp(Color.WHITE, 0.3), 34, 3.0, where)
 
 
 func split(kind: int) -> void:
-	if Pool.place_of(kind) != where or shore.visible:
+	if Company.at(pool, kind) != where or shore.visible:
 		return
 	var at := creatures.split(kind)
 	if not at.is_finite():
 		return
 	creatures.match_to(pool, at, arriving)
-	if creatures.all[-1].born < 0.1:
+	if creatures.all[-1].kind == kind and creatures.all[-1].born < 0.1:
 		creatures.all[-1].speed = -Vector2.from_angle(creatures.all[-1].heading) * 90.0
 	water.ripple(at, 0.6)
 	fx.ring(at, 90.0, Looks.HUES[kind], 0.9)
 	fx.burst(at, 18, Looks.HUES[kind], 170.0, 12.0)
-	fx.note(at + Vector2(0.0, -44.0), "+1 " + Balance.SPECIES[kind].name, Looks.HUES[kind].lerp(Color.WHITE, 0.35), 24, 2.0)
+	fx.note(at + Vector2(0.0, -44.0), "+%d %s" % [pool.split_of, Balance.SPECIES[kind].name if pool.split_of == 1 else Beam.names(kind)], Looks.HUES[kind].lerp(Color.WHITE, 0.35), 24, 2.0)
 	sounds.pop(-5)
 	sounds.pop(2)
 
@@ -434,7 +562,7 @@ func pop_buoy() -> void:
 	pool.take_buoy()
 	buoy.pulse = 1.0
 	sounds.plip()
-	hand.pop_all(places, Balance.BUOY_WORTH)
+	hand.pop_plain(places, Balance.BUOY_WORTH)
 
 
 func hatch_show(kind: int, at: Vector2) -> void:
@@ -444,23 +572,98 @@ func hatch_show(kind: int, at: Vector2) -> void:
 	sounds.pop(-12 + kind * 2)
 
 
+## Another species leads the water, or nobody does: light sweeps through it, and one line says what is new.
+func turn(leader: int) -> void:
+	var middle := place.area.get_center()
+	if leader < 0:
+		fx.banners.say("lead", "Nobody leads %s now" % Balance.PLACES[where].name.replace("The", "the"), Style.DIM, 24, 2.6, where, brings())
+		sounds.plip(-9.0)
+		return
+	var hue := Looks.HUES[leader]
+	fx.sweep(hue)
+	fx.banners.say("lead", "The %s lead %s" % [Beam.names(leader), Balance.PLACES[where].name.replace("The", "the")], hue.lerp(Color.WHITE, 0.4), 38, 4.2, where,
+		Lead.SAYS[leader] if where == 0 else brings())
+	# the shoal keeps its number to itself for so long
+	shoal_wait = maxf(shoal_wait, 5.0)
+	water.ripple(middle, 1.6)
+	sounds.lead(leader in [Lead.WARM, Lead.STAR, Lead.GIANT])
+	creatures.molt_flash[leader] = 1.6
+	for one in creatures.all:
+		if one.kind == leader:
+			fx.ring(one.at, 120.0, hue, 1.3)
+			fx.burst(one.at, 6, hue, 200.0, 13.0)
+
+
+## Whom a new lead calls, unless that one is here already.
+func brings() -> String:
+	var call := Visits.favour(pool, where) if where > 0 else -1
+	if call < 0 or pool.visit == call:
+		return ""
+	var who: String = Visits.info(where, call).name
+	return "that calls " + who.left(1).to_lower() + who.substr(1)
+
+
+## The skins grow tight while light gathers for a molt. The moment there is enough of it, they are about to burst.
+func tighten(delta: float) -> void:
+	for kind in creatures.kinds:
+		var goal := pool.ripe(kind)
+		var before := creatures.tight[kind]
+		creatures.tight[kind] = move_toward(before, goal, delta * maxf(0.25, absf(goal - before) * 2.0))
+		if creatures.tight[kind] >= 1.0 and before < 1.0 and before > 0.0:
+			sounds.ripen()
+			for one in creatures.all:
+				if one.kind == kind:
+					fx.ring(one.at, 26.0 + Looks.RADIUS[kind] * 1.1, Looks.ACCENTS[kind], 0.9)
+
+
+## A species molts: light runs through the water, and one after another slips out of its old skin.
+func molt(kind: int, gain: float) -> void:
+	var hue := Looks.ACCENTS[kind]
+	var middle := place.area.get_center()
+	var long := creatures.molt(kind)
+	creatures.match_to(pool, Vector2.INF, arriving)
+	sounds.molt(long)
+	fx.sweep(hue)
+	water.ripple(middle, 0.9)
+	fx.banners.say("molt", "The %s molt" % Beam.names(kind) if pool.count(kind) != 1 else "The %s molts" % Balance.SPECIES[kind].name, hue.lerp(Color.WHITE, 0.45), 40, long + 2.0, where,
+		"each gives x%s from now on" % Format.number(gain))
+	shoal_wait = maxf(shoal_wait, long + 3.0)
+
+
+## The nth of them is out of its skin. The last one sends a wave through all of the water.
+func shed(at: Vector2, kind: int, n: int, of: int) -> void:
+	var hue := Looks.ACCENTS[kind]
+	var wide := Looks.RADIUS[kind] * creatures.scales[kind]
+	sounds.shed(n, of)
+	water.ripple(at, 0.55)
+	fx.ring(at, 60.0 + wide * 1.7, hue, 1.0)
+	@warning_ignore("integer_division")
+	fx.burst(at, clampi(110 / of, 8, 22), hue, 120.0 + wide * 2.4, 9.0 + wide * 0.12)
+	if n < of:
+		return
+	var middle := place.area.get_center()
+	sounds.triumph()
+	water.ripple(middle, 1.8)
+	creatures.molt_flash[kind] = 0.9
+	for i in 3:
+		fx.ring(middle, 260.0 + 210.0 * i, hue, 1.0 + 0.45 * i)
+	for one in creatures.all:
+		if one.kind != kind:
+			one.speed += (one.at - middle).normalized() * 60.0
+
+
 ## A buy: new ones hatch near the middle, a molt runs through the whole species.
 func bought(kind: int, deal: Dictionary) -> void:
+	creatures.asleep = false
 	if deal.molt:
-		creatures.match_to(pool, Vector2.INF, arriving)
-		creatures.molt_flash[kind] = 1.6
-		sounds.swell()
-		var shown := 0
-		for one in creatures.all:
-			if one.kind == kind and shown < 6:
-				shown += 1
-				water.ripple(one.at, 0.7)
-				fx.ring(one.at, 110.0, Looks.ACCENTS[kind], 1.1)
-				fx.burst(one.at, 12, Looks.ACCENTS[kind], 190.0, 14.0)
+		molt(kind, deal.times)
 		return
 	var at := creatures.place()
 	hatch_show(kind, at)
 	creatures.match_to(pool, at, arriving)
+	if not creatures.kinds.has(kind) and creatures.all.size() < 40:
+		# it hatches at home and swims after the others
+		creatures.send(creatures.hatch(kind, at), Company.at(pool, kind) > where)
 
 
 ## A wonder came into this water.
@@ -485,6 +688,7 @@ func wondered() -> void:
 
 
 func press(at: Vector2) -> void:
+	creatures.asleep = false
 	if shore.act != Shore.Act.NONE:
 		if shore.act != Shore.Act.FLOOD:
 			shore.hurry = 4.0

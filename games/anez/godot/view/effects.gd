@@ -3,8 +3,8 @@ extends Node3D
 ## What a fight leaves behind and throws around: flying bodies, corpses, blood, splinters, casings, flashes.
 ## Only for the eye: none of it changes the game.
 
-const CORPSES := 150
-const BITS := 320
+const CORPSES := 360
+const BITS := 420
 const STAINS := 320
 const GLOWS := 48
 const GRAVITY := 19.0
@@ -20,11 +20,13 @@ class Flyer:
 	var size := 1.0
 	var seed_ := 0.0
 	var bled := false
+	var burnt := false
 
 
 var sweep := -9.0  # lamps north of this line are off for good
 var me := 0  # only my own gun shakes the picture hard
 var shake := 0.0
+var kick := Vector2.ZERO  # my gun pushes the picture the way it was fired, and it comes back
 var freeze := 0.0  # the hit-stop the last events asked for
 var flash := Vector4.ZERO
 var boom := Vector4.ZERO
@@ -110,7 +112,7 @@ func ball(at: Vector3, size: float, color: Color, life: float) -> void:
 		_balls.append([at, size, color, 0.0, life])
 
 
-func throw_body(at: Vector2, way: Vector2, power: float, uid: int, big: bool) -> void:
+func throw_body(at: Vector2, way: Vector2, power: float, uid: int, big: bool, burnt := false) -> void:
 	var f := Flyer.new()
 	_corpse_at = (_corpse_at + 1) % CORPSES
 	f.slot = _corpse_at
@@ -124,7 +126,8 @@ func throw_body(at: Vector2, way: Vector2, power: float, uid: int, big: bool) ->
 	f.yaw = atan2(-way.x, -way.y) + randf_range(-0.6, 0.6)
 	f.seed_ = fposmod(uid * 0.6180, 1.0)
 	f.size = (0.90 + 0.22 * f.seed_) * (1.65 if big else 1.0)
-	_corpses.multimesh.set_instance_custom_data(f.slot, Color(f.seed_, -1.0, 0.6, fposmod(uid * 0.371, 1.0)))
+	f.burnt = burnt
+	_corpses.multimesh.set_instance_custom_data(f.slot, Color(f.seed_, -1.0, 5.0 if burnt else 0.6, fposmod(uid * 0.371, 1.0)))
 	_flyers.append(f)
 
 
@@ -138,13 +141,19 @@ func take(events: Array[Dictionary], world: World) -> void:
 		match e.what:
 			"shot":
 				var mouth := high + way3 * 0.75
-				flash = Vector4(mouth.x, 1.5, mouth.z, 5.0)
-				shake = maxf(shake, 0.34 + 0.05 * mini(e.kills as int, 6) if e.who == me else 0.12)
-				if e.kills >= 3 and e.who == me:
-					freeze = maxf(freeze, 0.045 + 0.008 * mini(e.kills as int, 6))
+				var many := mini(e.kills as int, 14)
+				flash = Vector4(mouth.x + way.x, 1.7, mouth.z + way.y, 7.0 + 0.4 * many)
+				shake = maxf(shake, 0.36 + 0.032 * many if e.who == me else 0.12)
+				if e.who == me:
+					kick = way * (0.5 + 0.05 * many)
+					if many >= 3:
+						freeze = maxf(freeze, 0.04 + 0.006 * many)
 				_shots.append([mouth, e.ends, 0.0])
-				ball(mouth, 1.3, Color(1.0, 0.75, 0.35, 1.6), 0.09)
-				spray(mouth, way3 * 9.0, 2.5, Color(1.0, 0.75, 0.3), 0.05, 7, 0.22)
+				ball(mouth, 1.7, Color(1.0, 0.75, 0.35, 1.9), 0.11)
+				ball(mouth + way3 * 1.5, 1.1, Color(1.0, 0.6, 0.22, 1.4), 0.08)
+				spray(mouth, way3 * 10.0, 3.0, Color(1.0, 0.75, 0.3), 0.055, 10, 0.24)
+				if many >= 6:
+					spray(Vector3(at.x, 0.3, at.y) + way3 * 5.0, way3 * 6.0, 3.0, Color(0.34, 0.03, 0.04), 0.10, 14, 0.8)
 				var side := Vector3(-way.y, 0, way.x)
 				bit(high, side * 2.4 + Vector3(0, 3.2, 0), Color(0.75, 0.12, 0.08), 0.11, 9.0)
 				for end: Vector2 in e.ends:
@@ -165,14 +174,33 @@ func take(events: Array[Dictionary], world: World) -> void:
 				if randf() < 0.4:
 					stain(at + way * randf_range(0.4, 1.4), randf_range(0.4, 0.9))
 			"kill":
-				throw_body(at, way, e.power, e.uid, e.kind == Horde.BIG)
-				spray(high, way3 * 5.0, 2.0, Color(0.42, 0.03, 0.04), 0.085, 6)
-				stain(at + way * randf_range(0.3, 1.0), randf_range(0.9, 1.7))
+				var burnt: bool = e.get("how", 0) == 2  # World.DEEDS
+				throw_body(at, way, e.power, e.uid, e.kind == Horde.BIG, burnt)
+				if burnt:
+					spray(high, Vector3(0, 2.5, 0), 1.2, Color(1.0, 0.45, 0.10), 0.05, 4, 0.7)
+				else:
+					spray(high, way3 * 5.0, 2.0, Color(0.42, 0.03, 0.04), 0.085, 6)
+					stain(at + way * randf_range(0.3, 1.0), randf_range(0.9, 1.7))
 			"shove":
 				shake = maxf(shake, 0.16 if e.who == me else 0.0)
 				if e.hits >= 3 and e.who == me:
 					freeze = maxf(freeze, 0.04)
 				spray(Vector3(at.x, 0.2, at.y) + way3, way3 * 5.0, 1.8, Color(0.5, 0.5, 0.5), 0.05, 8, 0.4)
+			"plough":
+				shake = maxf(shake, 0.3 + 0.08 * mini(e.kills as int, 8) if e.kills else 0.0)
+				if e.kills:
+					spray(high, Vector3(0, 3, -5), 4.0, Color(0.42, 0.03, 0.04), 0.1, 12)
+			"boom" when e.get("big", false):  # a car: wider and longer than a barrel
+				boom = Vector4(at.x, 2.6, at.y, 30.0)
+				shake = 1.0
+				freeze = maxf(freeze, 0.12)
+				ball(high, 12.5, Color(1.0, 0.42, 0.10, 2.4), 0.6)
+				ball(high + Vector3(0, 2.0, 0), 6.5, Color(1.0, 0.82, 0.5, 2.4), 0.28)
+				for k in 5:
+					ball(high + Vector3(randf_range(-3, 3), randf_range(0, 2.4), randf_range(-3, 3)), randf_range(3.0, 5.0), Color(1.0, 0.36, 0.08, 1.4), randf_range(0.4, 0.8))
+				spray(high, Vector3(0, 8, 0), 12.0, Color(1.0, 0.5, 0.12), 0.15, 60, 1.2)
+				spray(high, Vector3(0, 6, 0), 8.0, Color(0.08, 0.08, 0.09), 0.30, 30, 2.4)
+				stain(at, 10.0, 2.0, 0.95)
 			"boom":
 				boom = Vector4(at.x, 2.0, at.y, 16.0)
 				shake = 1.0
@@ -182,6 +210,28 @@ func take(events: Array[Dictionary], world: World) -> void:
 				spray(high, Vector3(0, 6, 0), 9.0, Color(1.0, 0.5, 0.12), 0.13, 36, 0.9)
 				spray(high, Vector3(0, 4, 0), 6.0, Color(0.12, 0.11, 0.11), 0.2, 18, 1.4)
 				stain(at, 6.0, 2.0, 0.9)
+			"spill":
+				spray(Vector3(at.x, 0.4, at.y), Vector3(0, 0.6, 0), 0.9, Color(0.20, 0.10, 0.22), 0.05, 4, 0.35)
+			"fire":
+				boom = Vector4(at.x, 1.4, at.y, maxf(boom.w, 6.0))
+				ball(high, 3.4, Color(1.0, 0.45, 0.10, 1.5), 0.35)
+				spray(high, Vector3(0, 3.5, 0), 2.6, Color(1.0, 0.55, 0.14), 0.06, 14, 0.8)
+			"hot":
+				ball(high, 5.0, Color(1.0, 0.40, 0.08, 1.4), 0.4)
+				spray(high, Vector3(0, 4, 0), 3.5, Color(1.0, 0.55, 0.14), 0.07, 18, 0.9)
+			"doused":
+				for k in 3:
+					ball(high + Vector3(randf_range(-1, 1), 0.4 * k, randf_range(-1, 1)), 2.2, Color(0.55, 0.62, 0.70, 0.35), 0.9)
+			"hydrant":
+				shake = maxf(shake, 0.35)
+				spray(high, Vector3(0, 8, 0), 3.0, Color(0.62, 0.82, 1.0), 0.09, 34, 1.0)
+			"lamp":
+				shake = maxf(shake, 0.3)
+				spray(Vector3(at.x, 0.4, at.y), way3 * 3.0, 1.6, Color(0.5, 0.5, 0.5), 0.07, 8, 0.6)
+			"shock":
+				flash = Vector4(at.x, 1.2, at.y, maxf(flash.w, 1.4))
+				ball(high, 3.2, Color(0.35, 0.65, 1.0, 1.0), 0.16)
+				spray(high, Vector3(0, 2.4, 0), 3.4, Color(0.65, 0.85, 1.0), 0.05, 5 + mini(e.get("count", 1) as int, 12), 0.5)
 			"crack":
 				if randf() < 0.35:
 					spray(high, -way3 * 1.5, 1.6, Color(0.62, 0.44, 0.24), 0.08, 2)
@@ -189,7 +239,11 @@ func take(events: Array[Dictionary], world: World) -> void:
 				spray(high, way3 * 4.0, 3.0, Color(0.62, 0.44, 0.24), 0.17, 26, 3.0)
 				shake = maxf(shake, 0.25)
 			"built", "taken":
-				spray(Vector3(at.x, 0.3, at.y), Vector3.ZERO, 1.6, Color(0.6, 0.5, 0.35), 0.06, 8, 0.4)
+				shake = maxf(shake, 0.16)
+				spray(Vector3(at.x, 0.3, at.y), Vector3.ZERO, 2.4, Color(0.6, 0.5, 0.35), 0.08, 14, 0.5)
+			"braced":
+				shake = maxf(shake, 0.45)
+				ball(high, 4.5, Color(1.0, 0.92, 0.7, 1.2), 0.35)
 			"clang":
 				spray(Vector3(at.x, 1.0, at.y), Vector3.ZERO, 3.0, Color(1.0, 0.8, 0.4), 0.05, 3, 0.4)
 			"poured":
@@ -223,6 +277,7 @@ func draw(dt: float, world: World, lamps: float, night: float) -> void:
 	flash.w = maxf(0.0, flash.w - dt * 38.0)
 	boom.w *= exp(-dt * 6.0)
 	shake = maxf(0.0, shake - dt * 1.9)
+	kick *= exp(-dt * 11.0)
 
 	for i in range(_flyers.size() - 1, -1, -1):
 		var f := _flyers[i]
@@ -247,7 +302,7 @@ func draw(dt: float, world: World, lamps: float, night: float) -> void:
 		var body := Basis(Vector3.UP, f.yaw) * Basis(Vector3.RIGHT, -f.angle) * Basis.from_scale(Vector3.ONE * f.size)
 		_corpses.multimesh.set_instance_transform(f.slot, Transform3D(body, f.at))
 		if landed and f.angle >= 1.5 and f.speed.length_squared() < 0.6:
-			_corpses.multimesh.set_instance_custom_data(f.slot, Color(f.seed_, -1.0, 0.0, f.seed_))
+			_corpses.multimesh.set_instance_custom_data(f.slot, Color(f.seed_, -1.0, 5.0 if f.burnt else 0.0, f.seed_))
 			_flyers.remove_at(i)
 
 	for i in BITS:
@@ -272,8 +327,17 @@ func draw(dt: float, world: World, lamps: float, night: float) -> void:
 
 func _draw_glows(dt: float, world: World, lamps: float, night: float) -> void:
 	var n := 0
-	for l in Block.LAMPS:
-		_glow(n, Vector3(l.x, 3.8, l.y), 1.9, Color(1.0, 0.58, 0.2, 0.8 * lamps * night * float(l.y > sweep)))
+	for i in Block.LAMPS.size():
+		var l := Block.LAMPS[i]
+		var strong := 0.8 * lamps * night * float(l.y > sweep)
+		var head := Vector3(l.x, 3.8, l.y)
+		if Soaked.lamp_heads.has(i):  # it lies in the street, and spits while there is light
+			head = Soaked.lamp_heads[i]
+			strong *= randf_range(0.7, 1.25)
+			if strong > 0.05 and dt > 0.0 and randf() < dt * 9.0:
+				spray(head, Vector3(0, 2.6, 0), 2.6, Color(0.75, 0.90, 1.0), 0.05, 5, 0.45)
+				ball(head, 1.3, Color(0.5, 0.75, 1.0, 1.4), 0.09)
+		_glow(n, head, 1.9, Color(1.0, 0.58, 0.2, strong))
 		n += 1
 	for c in world.cans:  # to be found in the dark
 		_glow(n, Vector3(c.x, 0.6, c.y), 1.5, Color(1.0, 0.42, 0.10, 0.75 * night))
@@ -308,7 +372,7 @@ func _draw_glows(dt: float, world: World, lamps: float, night: float) -> void:
 
 
 static func bus_at(world: World) -> Vector3:
-	return Vector3(Block.BUS.x, 0, Block.BUS.y + 3.0 + 16.0 * pow(1.0 - world.bus_in, 2.0))
+	return Vector3(Block.BUS.x, 0, World.bus_front(world.bus_in) + 3.9)
 
 
 func _glow(i: int, at: Vector3, size: float, color: Color) -> void:

@@ -21,6 +21,9 @@ var _clock := 0
 var _owed := 0.0
 var _dark := 1.0
 var _over := false
+# what the M key goes back to, and when the slider was last heard
+var _loud := Volume.FIRST
+var _heard := 0
 
 
 func _ready() -> void:
@@ -49,7 +52,8 @@ func _ready() -> void:
 	menu.best = save
 	menu.party = party
 	hud.party = party
-	_mute(save.muted)
+	menu.turned.connect(_turn_to)
+	_set_volume(int(save.volume))
 	_connect_friends()
 	_begin()
 	if params.has("play"):
@@ -112,11 +116,13 @@ func _show_world() -> void:
 		if not hero.remote and (params.has("bot") or hero.id != world.mine):
 			bots.append(Bot.new(hero))
 			bots[-1].helps = true
+			bots[-1].passes = true
 	_over = false
 	_dark = 1.0
 	stage.my_id = world.mine
 	stage.show_world(world)
 	hud.visible = true
+	hud.tips.lesson = str(save.get("lesson", ""))
 
 
 # ---- Friends ----
@@ -216,23 +222,35 @@ func _choose(what: String) -> void:
 			party.leave()
 			_begin()
 			_open_title()
-		"mute":
-			_mute(not menu.muted)
 
 
-func _mute(off: bool) -> void:
-	menu.muted = off
-	save.muted = off
-	AudioServer.set_bus_mute(0, off)
+func _set_volume(to: int) -> void:
+	menu.volume = to
+	save.volume = to
+	if to > 0:
+		_loud = to
+	Volume.apply(to)
 	menu.queue_redraw()
 
 
+# The slider moves: heard at once, kept when it is let go.
+func _turn_to(to: int, let_go: bool) -> void:
+	_set_volume(to)
+	if let_go or Time.get_ticks_msec() - _heard > 170:
+		_heard = Time.get_ticks_msec()
+		sounds.play("take", -4.0)
+	if let_go:
+		Save.write(save)
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event.is_pressed() or event.is_echo() or menu.typed(event):
+	if not event.is_pressed() or event.is_echo() and not menu.slides(event) or menu.typed(event):
 		return
 	match (event as InputEventKey).physical_keycode:
 		KEY_M:
-			_mute(not menu.muted)
+			_turn_to(0 if menu.volume > 0 else _loud, true)
+			if menu.page == Menu.NONE:
+				hud.say("Sound: %d" % menu.volume if menu.volume > 0 else "Sound: off")
 		KEY_ESCAPE:
 			if menu.page == Menu.NONE:
 				menu.open(Menu.PAUSE)
@@ -354,6 +372,7 @@ func _finish() -> void:
 	menu.hero = stage.me()
 	menu.record = Save.record(save, world)
 	save.known = hud.tips.known
+	save.lesson = Lesson.choose(menu.hero) if world.over == "dead" else ""
 	Save.write(save)
 	hud.visible = false
 	menu.open(Menu.END)

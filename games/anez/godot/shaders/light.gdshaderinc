@@ -3,6 +3,7 @@
 // the whole street is one mesh.)
 
 global uniform sampler2D lamp_map : filter_linear, repeat_disable;
+global uniform sampler2D fire_map : filter_linear, repeat_disable;  // view/soaked.gd: r fire, g live water, three times: near, wider, widest
 global uniform vec4 ambient;
 global uniform vec4 sun;
 global uniform vec4 fog;
@@ -39,11 +40,28 @@ vec3 point_light(vec4 l, vec3 colour, vec3 p, vec3 n, float width){
 	return colour * l.w * facing / (1.0 + d2 * width);
 }
 
+// how much burns (r) and sparks (g) around a spot
+vec2 blaze_at(vec2 p){
+	vec2 uv = clamp(p / SIZE, vec2(0.01), vec2(0.99)) * vec2(1.0, 1.0 / 3.0);
+	vec2 glow = texture(fire_map, uv).rg * 0.5 + texture(fire_map, uv + vec2(0.0, 1.0 / 3.0)).rg * 1.4 + texture(fire_map, uv + vec2(0.0, 2.0 / 3.0)).rg * 3.4;
+	glow = max(glow, vec2(0.0));
+	return glow / (1.0 + glow * 0.5);
+}
+
+// what burns lights up whatever is turned towards it
+vec3 blaze_light(vec3 p, vec3 n){
+	vec2 glow = blaze_at(p.xz + n.xz * 1.4) * exp(-max(p.y - 1.0, 0.0) * 0.34);
+	float flicker = 0.86 + 0.14 * sin(clock * 11.0 + p.x * 0.6) * sin(clock * 7.3 + p.z * 0.8);
+	float jump = 0.45 + 0.9 * hash(vec2(floor(clock * 16.0), 3.0));
+	return vec3(9.5, 3.3, 0.6) * glow.r * flicker + vec3(0.55, 1.4, 3.4) * glow.g * jump;
+}
+
 vec3 light_at(vec3 p, vec3 n){
 	vec4 map = texture(lamp_map, (p.xz + n.xz * 0.7) / SIZE);
 	vec3 l = ambient.rgb * (0.62 + 0.38 * n.y) * mix(1.0, map.a, 0.55);
 	l += sun.rgb * max(dot(n, vec3(-0.45, 0.8, 0.4)), 0.0) * mix(1.0, map.a, 0.4);
 	l += map.rgb * 4.2 * lamp_power * smoothstep(lamp_sweep - 1.5, lamp_sweep + 1.5, p.z) * exp(-max(p.y - 3.0, 0.0) * 0.55) * (0.72 + 0.28 * n.y);
+	l += blaze_light(p, n);
 	l += point_light(flash, vec3(1.6, 1.0, 0.45), p, n, 0.08);
 	l += point_light(boom, vec3(1.0, 0.5, 0.18), p, n, 0.05);
 	// the player's torch: a soft cone

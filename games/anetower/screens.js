@@ -524,22 +524,61 @@ function pick(app){
     const run = app.run;
     const purpose = run.room.pick.purpose;
     const cards = R.pickable(run);
+    const upgrade = purpose === "upgrade";
+    const opening = upgrade && R.wardenOpening(run);
+    const hint = opening
+        ? `<b>Turn 1</b> marks cards in your opening hand against ${esc(opening.name)}.`
+        : "Hover or focus a card to see it upgraded.";
+
+    function choice(card){
+
+        const mark = opening && opening.hand.includes(card.uid) ? ' data-opening="Turn 1"' : "";
+
+        return cardHTML(card, {tag: "button", attrs: `data-uid="${card.uid}"${mark}`});
+
+    }
 
     app.scene.set({kind: "room", act: run.act, side: null});
     app.screen.innerHTML = `
         <div class="at-center"><div class="at-panel at-deck">
-            <span class="at-kicker">${purpose === "upgrade" ? "Practice" : "Let go"}</span>
-            <h3>${purpose === "upgrade" ? "Choose a card to upgrade" : "Choose a card to remove"}</h3>
-            ${purpose === "upgrade" ? "<p style='margin-top:0'>Hover a card to see it upgraded.</p>" : ""}
-            <div class="at-cards">${sortDeck(cards).map(card => cardHTML(card, {tag: "button", attrs: `data-uid="${card.uid}"`})).join("")}</div>
+            <span class="at-kicker">${upgrade ? "Practice" : "Let go"}</span>
+            <h3>${upgrade ? "Choose a card to upgrade" : "Choose a card to remove"}</h3>
+            ${upgrade ? `<div class="at-row at-study"><span>${hint}</span>
+                <button class="at-btn small plain" data-preview>Show upgrades</button></div>` : ""}
+            <div class="at-cards">${sortDeck(cards).map(choice).join("")}</div>
             <p style="text-align:center"><button class="at-btn plain" data-uid="cancel">Cancel</button></p>
         </div></div>`;
 
-    // hovering shows the upgraded card in its place
-    if(purpose === "upgrade"){
+    if(upgrade){
 
-        app.screen.onpointerover = e => swap(e, true);
-        app.screen.onpointerout = e => swap(e, false);
+        const grid = app.screen.querySelector(".at-cards");
+        const toggle = app.screen.querySelector("[data-preview]");
+        let all = false;
+
+        toggle.onclick = () => {
+
+            all = !all;
+            toggle.textContent = all ? "Show originals" : "Show upgrades";
+            for(const el of grid.querySelectorAll("[data-uid]"))
+                swap(el, all);
+
+        };
+
+        function preview(e){
+
+            const el = e.target.closest(".at-card[data-uid]");
+
+            if(all || !el || el.contains(e.relatedTarget))
+                return;
+
+            const entering = e.type === "pointerover" || e.type === "focusin";
+
+            swap(el, entering || el.matches(e.type === "pointerout" ? ":focus" : ":hover"));
+
+        }
+
+        for(const type of ["pointerover", "pointerout", "focusin", "focusout"])
+            grid.addEventListener(type, preview);
 
     }
 
@@ -547,11 +586,9 @@ function pick(app){
     // Only the button's insides change. Replacing the button itself put a
     // new element under the pointer, which counted as a new hover, so the
     // card was rebuilt every frame and clicks never landed on it.
-    function swap(e, up){
+    function swap(el, up){
 
-        const el = e.target.closest(".at-card[data-uid]");
-
-        if(!el || el.contains(e.relatedTarget) || el.classList.contains("upgraded") === up)
+        if(el.classList.contains("upgraded") === up)
             return;
 
         const card = run.deck.find(c => c.uid === Number(el.dataset.uid));
@@ -578,9 +615,8 @@ function pick(app){
         if(uid === "cancel")
             R.cancelPick(run);
         else if(R.pickCard(run, Number(uid)))
-            app.sound[purpose === "upgrade" ? "buff" : "click"]();
+            app.sound[upgrade ? "buff" : "click"]();
 
-        app.screen.onpointerover = app.screen.onpointerout = null;
         app.changed();
         app.show();
 

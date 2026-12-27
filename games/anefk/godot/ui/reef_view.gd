@@ -12,6 +12,8 @@ signal flooded
 const HUES: Array[Color] = [Color("ffcf7d"), Color("ff8f86"), Color("66dcc6")]
 const CENTRE_HUE := Color("f3e6c4")
 const WIDE := 29.0
+## where the species of an arm swims beside its first bud
+const KIN: Array[Vector2] = [Vector2(-30, -62), Vector2(68, 0), Vector2(30, -62)]
 
 var pool: Pool
 var shore: Shore
@@ -25,6 +27,8 @@ var time := 0.0
 ## how far each bud and its branch have grown, 0 to 1
 var grown := {}
 var pulse := {}
+## the species that belong to the arms, beside the first bud of each: {id: Portrait}
+var kin := {}
 
 
 func _init(with: Pool, sand: Shore) -> void:
@@ -35,6 +39,11 @@ func _init(with: Pool, sand: Shore) -> void:
 	for node in Reef.NODES:
 		grown[node.id] = 1.0 if pool.has(node.id) else 0.0
 		pulse[node.id] = 0.0
+		if node.has("kind"):
+			var one := Portrait.new(node.kind)
+			one.size = Vector2(60, 60)
+			add_child(one)
+			kin[node.id] = one
 	mouse_exited.connect(func() -> void: hovered = "")
 
 
@@ -139,6 +148,11 @@ func _process(delta: float) -> void:
 	for id: String in grown:
 		grown[id] = move_toward(grown[id], 1.0 if pool.has(id) else 0.0, delta * (1.1 if pool.has(id) else 2.4))
 		pulse[id] = maxf(0.0, pulse[id] - delta * 1.4)
+	for id: String in kin:
+		# asleep until its bud opens
+		kin[id].modulate.a = lerpf(0.45, 1.0, maxf(grown[id], float(hovered == id)))
+		kin[id].position = spot(Reef.find(id)) + KIN[Reef.find(id).arm] - kin[id].size * 0.5
+		kin[id].flash = maxf(kin[id].flash, pulse[id])
 	queue_redraw()
 
 

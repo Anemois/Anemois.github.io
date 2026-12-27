@@ -13,6 +13,7 @@ class Guest:
 	var events := StreamPeerBuffer.new()  # not sent yet
 	var many := 0
 	var scene := PackedByteArray()  # as last sent
+	var ground: Array = []  # what of the street was sent, see Wire.ground_key
 
 
 var world: World
@@ -20,6 +21,7 @@ var guests: Dictionary[String, Guest] = {}
 var out: Array[Array] = []  # key, text
 var kick: Array[String] = []
 var again := false  # a guest wants the next run
+var back := false  # or to go back to the last dawn
 var step := 0
 var bytes := 0  # sent so far
 var _due := 0
@@ -50,10 +52,12 @@ func friends() -> int:
 func restart(world_: World) -> void:
 	world = world_
 	again = false
+	back = false
 	for g: Guest in guests.values():
 		if g.id >= 0:
 			world.add_player(g.id)
 			g.scene = PackedByteArray()
+			g.ground = []
 	world.waiting = friends() == 0
 	world.events.clear()
 	world._begin_day()  # now that it knows how many we are
@@ -67,8 +71,9 @@ func take(key: String, text: String) -> void:
 		var said := Wire.to_json(text)
 		if said.has("hello") and g.id < 0:
 			_welcome(g, said.hello)
-		elif said.has("again") and world.phase >= World.WON and world.time > 1.0:
-			again = true
+		elif world.phase == World.LOST and world.time > 1.0:
+			again = again or said.has("again")
+			back = back or said.has("back")
 		return
 	var data := Wire.to_bytes(text)
 	if g.id < 0 or data.size() < 4 + Wire.ORDER_SIZE or (data.size() - 4) % Wire.ORDER_SIZE:
@@ -138,7 +143,7 @@ func stepped() -> void:
 func send(line_free := true) -> void:
 	if _due > 0 or not line_free or friends() == 0:
 		return
-	_due = 2 if world.horde.count < 150 else 3
+	_due = 2 if world.horde.count < 150 else (3 if world.horde.count < 300 else 4)
 	var picture := StreamPeerBuffer.new()
 	Wire.put_world(picture, step, world)
 	var scene := Wire.scene_of(world)
@@ -157,9 +162,17 @@ func send(line_free := true) -> void:
 		to.put_u16(g.many)
 		to.put_data(g.events.data_array)
 		to.put_data(picture.data_array)
+		var street := Wire.ground_key(world.ground)
+		to.put_u8(int(scene != g.scene) | int(street != g.ground) << 1)
 		if scene != g.scene:
 			g.scene = scene
+			to.put_u16(scene.size())
 			to.put_data(scene)
+		if street != g.ground:
+			var part := Wire.put_ground(world.ground, g.ground[1] as int if g.ground and g.ground[0] == street[0] else -1)
+			g.ground = street
+			to.put_u16(part.size())
+			to.put_data(part)
 		g.events = StreamPeerBuffer.new()
 		g.many = 0
 		var text := Wire.to_text(to.data_array)

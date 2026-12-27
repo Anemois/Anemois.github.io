@@ -28,6 +28,26 @@ static func make(seconds: float, layers: Array, rate := 22050, loops := false) -
 	return sound
 
 
+# How loud its loudest tenth of a second is to the ear, which hardly hears the lowest notes, and its highest peak, in dB.
+static func loudness(sound: AudioStreamWAV) -> Vector2:
+	var n := sound.data.size() / 2
+	var window := sound.mix_rate / 10
+	var deaf := minf(1.0, 160.0 * TAU / sound.mix_rate)
+	var low := 0.0
+	var sum := 0.0
+	var most := 0.0
+	var peak := 0.0
+	for i in n:
+		var v := sound.data.decode_s16(i * 2) / 32768.0
+		peak = maxf(peak, absf(v))
+		low += (v - low) * deaf
+		sum += (v - low) * (v - low)
+		if i % window == window - 1 or i == n - 1:
+			most = maxf(most, sum / window)
+			sum = 0.0
+	return Vector2(linear_to_db(sqrt(maxf(most, 0.0000001))), linear_to_db(maxf(peak, 0.0001)))
+
+
 static func _add(mix: PackedFloat32Array, layer: Array, rate: int, loops: bool) -> void:
 	var n := mix.size()
 	var wave: int = layer[0]

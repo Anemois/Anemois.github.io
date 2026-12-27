@@ -45,6 +45,11 @@ void fragment(){
 	col = mix(col, accent * 1.1, smoothstep(0.58, 0.90, arm.x) * (molts > 0.5 ? 0.95 : 0.4));
 	col = mix(col, vec3(1.0, 0.95, 0.88), smoothstep(0.11, 0.05, r));
 
-	COLOR = vec4(seen(col * (1.0 + info.b * 0.7)), skin * 0.94 * info.a);
+	// each arm splits along its ridge, from the middle to the tip
+	float skin_alpha = skin;
+	taut(col, skin_alpha, arm.y + 0.02 * sin(arm.x * 24.0), arm.x / 0.95);
+	skin = skin_alpha;
+
+	COLOR = vec4(seen(col * (1.0 + info.b * (1.0 - husk) * 0.7)), skin * 0.94 * info.a);
 
 }
