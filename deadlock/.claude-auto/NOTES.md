@@ -31,6 +31,11 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 27, goal 4 (data underneath).** `next/data/`: client.js (ApiError with status), cache.js, lookups.js
+  (no longer adds slugs to the snapshot), snapshot.js (`loadSnapshot` returns from, problems, fresher),
+  players.js (`findPlayers` gives id/found/none/failed/empty; `loadPlayer` names failed parts in `missing`,
+  `noGames` only when nothing failed). `next/casefile.js` loads it beside the room; `window.officeData`.
+  Live pull still uses `buildSnapshot` from `../core.js`. `dev/deadlock/data.mjs` runs old against new.
 - **Dec 27, goal 3 (board is the menu).** Eight leads (list in `next/leads.js`), each its own
   object swinging off its pin with a glint spot; HTML labels from `office/labels.js` follow them.
   Mouse, touch, Tab and Enter work; the suspect walks to the cabinet, the rest open `../index.html#/...`.

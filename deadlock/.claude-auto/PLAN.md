@@ -109,7 +109,7 @@ half (with what is missing).
    mouse, touch and keyboard. Status: done (this commit)
 4. **Data underneath.** `data/` rewritten: client, snapshot loading, lookups,
    player search. Done when: a Node test shows the same results as the old code
-   on the same input. Status: open
+   on the same input. Status: done (this commit)
 
 ### The cabinet (their example, the model for the rest)
 

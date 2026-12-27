@@ -9,6 +9,8 @@
 //     clear of the others; pointing at one or reaching its label with Tab lifts it; the suspect
 //     walks to the cabinet by mouse, touch and keyboard, the others open today's pages; the labels
 //     hide away from the board,
+//   - the snapshot loads while the room builds: with one at hand the office holds it as soon as it
+//     draws, and with no snapshot and no API the office still opens and says it has none,
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
@@ -85,6 +87,21 @@ function serve() {
 }
 
 
+// A small fresh snapshot, so the office has one without the network.
+const FAKE_SNAPSHOT = JSON.stringify({generated_at: Math.floor(Date.now() / 1000) - 60, assets: {heroes: {1: {name: "Test Hero", icon: ""}}, items: {}}, pro: {players: []}});
+
+
+// The page sees only the local site, and the fake snapshot wherever it asks for one.
+function offline(route) {
+
+    const url = route.request().url();
+    if(/snapshot\.json/.test(url))
+        return route.fulfill({contentType: "application/json", body: FAKE_SNAPSHOT});
+    return /^https?:\/\/127\.0\.0\.1[:/]/.test(url) ? route.continue() : route.abort();
+
+}
+
+
 // open the office at one size: it draws, then stays still
 async function office(browser, base, [w, h]) {
 
@@ -92,7 +109,7 @@ async function office(browser, base, [w, h]) {
     const errors = [];
     tab.on("pageerror", (e) => errors.push(e.message));
     tab.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-    await tab.route("**/*", (route) => /^https?:\/\/127\.0\.0\.1[:/]/.test(route.request().url()) ? route.continue() : route.abort());
+    await tab.route("**/*", offline);
     await tab.goto(base + "deadlock/next/index.html");
     await tab.waitForFunction(() => document.body.dataset.office && (document.body.dataset.office !== "ready" || window.office?.frames > 0), null, {timeout: 60000});
     const mode = await tab.evaluate(() => document.body.dataset.office);
@@ -118,6 +135,54 @@ async function office(browser, base, [w, h]) {
     for(const e of errors)
         fail(`${w}px: ${e}`);
     await tab.close();
+
+}
+
+
+// The snapshot loads beside the room: a small fresh one is in hand when the office first draws, and
+// with every source and the API refused the office opens all the same.
+async function snapshot(browser, base) {
+
+    const fake = JSON.parse(FAKE_SNAPSHOT);
+    for(const works of [true, false]) {
+
+        const tab = await browser.newPage({viewport: {width: 1440, height: 900}});
+        const errors = [];
+        tab.on("pageerror", (e) => errors.push(e.message));
+        await tab.route("**/*", (route) => {
+
+            const url = route.request().url();
+            if(works && /\/deadlock\/data\/snapshot\.json/.test(url))
+                return route.fulfill({contentType: "application/json", body: JSON.stringify(fake)});
+            return /^https?:\/\/127\.0\.0\.1[:/]/.test(url) && !/snapshot\.json/.test(url) ? route.continue() : route.abort();
+
+        });
+        const started = Date.now();
+        await tab.goto(base + "deadlock/next/index.html?api=http://127.0.0.1:1");
+        await tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000}).catch(() => fail(`snapshot ${works ? "at hand" : "missing"}: the office did not draw`));
+        const drawnAfter = Date.now() - started;
+        if(works) {
+
+            await tab.waitForFunction(() => document.body.dataset.data === "ready", null, {timeout: 5000}).catch(() => {});
+            const info = await tab.evaluate(() => ({...window.officeData}));
+            if(info.status !== "ready" || info.from !== "file" || info.generatedAt !== fake.generated_at)
+                fail(`snapshot at hand: the office holds ${JSON.stringify(info)}`);
+            console.log(`snapshot at hand: office drew after ${drawnAfter} ms, holding the snapshot from ${info.from}`);
+
+        }
+        else {
+
+            const info = await tab.evaluate(() => ({...window.officeData}));
+            if(info.status === "ready")
+                fail("snapshot missing: the office says it holds one");
+            console.log(`snapshot missing: office drew after ${drawnAfter} ms, data ${info.status} (${info.problems.length} problem(s) noted)`);
+
+        }
+        for(const e of errors)
+            fail(`snapshot ${works ? "at hand" : "missing"}: ${e}`);
+        await tab.close();
+
+    }
 
 }
 
@@ -150,7 +215,7 @@ async function open(browser, base, [w, h], hash, opts = {}) {
     const errors = [];
     tab.on("pageerror", (e) => errors.push(e.message));
     tab.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-    await tab.route("**/*", (route) => /^https?:\/\/127\.0\.0\.1[:/]/.test(route.request().url()) ? route.continue() : route.abort());
+    await tab.route("**/*", offline);
     await tab.goto(base + "deadlock/next/index.html" + hash);
     await tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000});
     tab.errors = errors;
@@ -378,6 +443,7 @@ try {
     for(const size of SIZES)
         await office(browser, base, size);
     await plain(browser, base);
+    await snapshot(browser, base);
     for(const size of SIZES)
         await leads(browser, base, size);
     for(const size of SIZES)

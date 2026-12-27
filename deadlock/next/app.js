@@ -2,8 +2,10 @@
 // Each place in the room has an address (#/, #/players, #/desk); Back, Escape and the back
 // button return to the board. The leads on the board are the menu: one walks to the cabinet, the
 // others open today's pages until their stations are built. Add ?nogl to see the plain page.
+// The snapshot and the API client come from casefile.js, loaded alongside the room.
 
 import { LEADS } from "./leads.js";
+import { openCaseFile } from "./casefile.js";
 
 const officeHost = document.getElementById("office");
 const plain = document.getElementById("plain");
@@ -120,6 +122,13 @@ function connect(office) {
 
 async function start() {
 
+    // the snapshot loads while the room builds; the page says which it has, for the tests
+    const caseFile = openCaseFile({onChange: (f) => {
+
+        document.body.dataset.data = f.info.status;
+
+    }});
+    window.officeData = caseFile.info;
     if(!hasWebGL())
         return showPlain();
     try {

@@ -1,0 +1,269 @@
+// The office's data code (deadlock/next/data/) against today's code, on the same fake API:
+//   - the snapshot: the same pick from the hourly file, the copy, the saved one and a live pull,
+//     and the new code also says when nothing loaded and why,
+//   - hero, item and ability lookups by id and slug, stand-ins for unknown ids,
+//   - every kind of Steam id or link, and a name search,
+//   - one player's whole file,
+//   - a failed search or a failed part of a player's file is told apart from "nothing there".
+//
+//   node dev/deadlock/data.mjs
+
+import {spawn} from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import {isDeepStrictEqual} from "node:util";
+import {fileURLToPath, pathToFileURL} from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const site = path.resolve(here, "../..");
+const load = (file) => import(pathToFileURL(path.join(site, file)));
+const port = 8890 + Math.floor(Math.random() * 100);
+const base = `http://127.0.0.1:${port}`;
+let failed = 0, passed = 0;
+const expect = (ok, msg) => (ok ? passed++ : (failed++, console.error("FAIL:", msg)));
+const same = (a, b, msg) => expect(isDeepStrictEqual(a, b), msg);
+
+const mock = spawn(process.execPath, [path.join(here, "mock-api.mjs"), String(port)], {stdio: "ignore"});
+await new Promise((r) => setTimeout(r, 500));
+
+try {
+
+    const old = {core: await load("deadlock/core.js"), ui: await load("deadlock/ui.js"), player: await load("deadlock/player.js"), view: await load("deadlock/deadlock.js")};
+    const neu = {client: await load("deadlock/next/data/client.js"), cache: await load("deadlock/next/data/cache.js"), lookups: await load("deadlock/next/data/lookups.js"),
+        players: await load("deadlock/next/data/players.js"), snapshot: await load("deadlock/next/data/snapshot.js")};
+    const dlns = JSON.parse(fs.readFileSync(path.join(site, "deadlock/dlns-players.json"), "utf8"));
+
+    // the live pull both codes fall back to, built once from the fake API
+    const S = await old.core.buildSnapshot({api: old.core.makeClient({base}), db: {matches: {}, cursor: {}}, dlns, proDays: 2, generalDays: 7, wiki: `${base}/api.php`});
+    console.log(`snapshot: ${Object.keys(S.assets.heroes).length} heroes, ${Object.keys(S.assets.items).length} items`);
+
+    // ------------------------------------------------ the client
+    {
+
+        const oldApi = old.core.makeClient({base}), newApi = neu.client.makeClient({base});
+        same(await newApi.get("/v1/players/steam", {account_ids: [1, 2], gone: null}), await oldApi.get("/v1/players/steam", {account_ids: [1, 2], gone: null}), "client: a GET answers differently");
+        same(neu.client.query({ids: [1, 2], order: {each: [3, 4]}, x: ""}), "ids=1%2C2&order=3&order=4", "client: query parameters are written differently");
+        // a busy answer is retried, a 404 is an ApiError with its status
+        let n = 0;
+        const flaky = neu.client.makeClient({base: "http://x", pause: async () => {}, fetchImpl: async () => (++n < 3 ? {ok: false, status: 429, headers: new Map()} : {ok: true, json: async () => ({fine: true})})});
+        same(await flaky.get("/a"), {fine: true}, "client: a 429 is not retried");
+        const gone = neu.client.makeClient({base: "http://x", fetchImpl: async () => ({ok: false, status: 404, text: async () => "no"})});
+        const err = await gone.get("/b").catch((e) => e);
+        expect(err instanceof neu.client.ApiError && err.status === 404, "client: a 404 does not throw an ApiError with status 404");
+
+    }
+
+    // ------------------------------------------------ the snapshot
+    // Today's boot() runs in a stand-in page; the time it shows under "Updated" says which snapshot it
+    // picked. Each case gives the hourly file, the copy and the saved one their own time.
+    {
+
+        const now = Math.floor(Date.now() / 1000);
+        const snap = (age) => ({...S, generated_at: now - age});
+        const CASES = [
+            {name: "hourly newer than copy", hourly: snap(600), copy: snap(1200), saved: null, live: false, want: "file"},
+            {name: "copy newer than hourly", hourly: snap(1800), copy: snap(900), saved: null, live: false, want: "file"},
+            {name: "files old, saved newer", hourly: snap(5 * 3600), copy: null, saved: snap(3 * 3600), live: true, want: "saved"},
+            {name: "files old, saved older", hourly: snap(3 * 3600), copy: null, saved: snap(9 * 3600), live: true, want: "file"},
+            {name: "files fresh, saved newer", hourly: snap(1800), copy: null, saved: snap(60), live: false, want: "file"},
+            {name: "nothing, live works", hourly: null, copy: null, saved: null, live: true, want: "live"},
+            {name: "nothing, live fails", hourly: null, copy: null, saved: null, live: false, fail: true, want: null},
+        ];
+        const liveSnap = snap(5);
+        const files = (c) => async (url) => {
+
+            const s = /raw\.githubusercontent/.test(url) ? c.hourly : /snapshot\.json/.test(url) ? c.copy : null;
+            if(/dlns-players/.test(url))
+                return {ok: true, json: async () => dlns};
+            return s ? {ok: true, json: async () => s} : {ok: false, status: 404};
+
+        };
+        for(const c of CASES) {
+
+            // today's code in a stand-in page
+            const shown = [];
+            const store = new Map(c.saved ? [["dl-live-snapshot", JSON.stringify(c.saved)]] : []);
+            const anything = new Proxy(function() {}, {get: (t, k) => (k === Symbol.toPrimitive ? () => "" : k === Symbol.iterator ? function* () {} : anything), apply: () => anything, set: () => true});
+            const fresh = {set title(v) { shown.push(String(v).split(". New")[0]); }, textContent: ""};
+            Object.assign(globalThis, {
+                document: {getElementById: (id) => (id === "fresh" ? fresh : id === "view" || id === "log" ? anything : null), querySelectorAll: () => [], querySelector: () => null, addEventListener() {}},
+                window: {addEventListener() {}, scrollTo() {}},
+                location: {search: c.fail ? "?api=http://127.0.0.1:1" : `?api=${base}`, hash: "#/missing-page"},
+                localStorage: {getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v)},
+            });
+            const realFetch = globalThis.fetch, realInterval = globalThis.setInterval;
+            globalThis.fetch = (url, init) => (/^http:\/\/127/.test(url) ? realFetch(url, init) : files(c)(url));
+            globalThis.setInterval = () => 0;
+            const swallow = () => {};
+            process.on("unhandledRejection", swallow);
+            await import(pathToFileURL(path.join(site, "deadlock/deadlock.js")).href + "?case=" + CASES.indexOf(c));
+            // the live pull takes a few seconds against the fake API; a failing one gives up after its retries
+            const until = Date.now() + (c.live ? 60000 : 2000);
+            while(Date.now() < until && !(shown.length && (!c.live || shown.length > 1 || c.want !== "saved" && c.want !== "file")))
+                await new Promise((r) => setTimeout(r, 100));
+            const oldTimes = shown.slice();
+
+            // the new code, on the same files
+            const newStore = new Map(c.saved ? [["dl-live-snapshot", JSON.stringify(c.saved)]] : []);
+            const got = await neu.snapshot.loadSnapshot({
+                urls: [neu.snapshot.hourlyUrl(now), "../data/snapshot.json"], fetchImpl: files(c), now,
+                store: {get: (k) => newStore.get(k), set: (k, v) => newStore.set(k, v)},
+                pullLive: c.fail ? async () => { throw new Error("API down"); } : async () => ({...liveSnap}),
+            });
+            globalThis.fetch = realFetch;
+            globalThis.setInterval = realInterval;
+
+            const at = (s) => (s ? new Date(s.generated_at * 1000).toLocaleString() : null);
+            const want = {file: [c.hourly, c.copy].filter(Boolean).sort((a, b) => b.generated_at - a.generated_at)[0], saved: c.saved, live: liveSnap}[c.want];
+            same(got.from, c.want, `snapshot, ${c.name}: the new code took ${got.from}, not ${c.want}`);
+            if(c.want !== "live")
+                same(at(got.snapshot), at(want), `snapshot, ${c.name}: the new code picked a different snapshot`);
+            // today's first pick (a live one is built from the fake API, so only its arrival is compared)
+            if(c.want === "live")
+                expect(oldTimes.length === 1 && got.snapshot?.live, `snapshot, ${c.name}: one of the two codes did not use a live pull`);
+            else if(c.want)
+                same(oldTimes[0], at(got.snapshot), `snapshot, ${c.name}: today's code picked ${oldTimes[0]}, the new code ${at(got.snapshot)}`);
+            else
+                expect(!oldTimes.length && !got.snapshot && got.problems.some((p) => /Live pull failed/.test(p)), `snapshot, ${c.name}: the new code does not say why nothing loaded`);
+            // an old snapshot also starts a live pull, which is saved for next time
+            expect(!!got.fresher === (c.live && c.want !== "live"), `snapshot, ${c.name}: a live pull ${got.fresher ? "started" : "did not start"}`);
+            if(got.fresher) {
+
+                const later = await got.fresher;
+                expect(later.snapshot?.live && JSON.parse(newStore.get("dl-live-snapshot")).generated_at === liveSnap.generated_at, `snapshot, ${c.name}: the live pull was not kept`);
+
+            }
+            process.off("unhandledRejection", swallow);
+            console.log(`snapshot, ${c.name}: ${got.from ?? "nothing"}`);
+
+        }
+        // something that isn't a snapshot is not taken for one
+        const junk = await neu.snapshot.loadSnapshot({urls: ["a"], fetchImpl: async () => ({ok: true, json: async () => ({hello: 1})})});
+        expect(!junk.snapshot && /not a snapshot/.test(junk.problems[0]), "snapshot: a file that isn't one was taken");
+
+    }
+
+    // ------------------------------------------------ lookups
+    {
+
+        const L = old.ui.lookups(structuredClone(S)), N = neu.lookups.makeLookups(S);
+        const pick = (x) => x && {name: x.name, icon: x.icon, slug: x.slug};
+        const heroIds = Object.keys(S.assets.heroes).map(Number), itemIds = Object.keys(S.assets.items).map(Number);
+        for(const id of [...heroIds, 99999])
+            same(pick(N.hero(id)), pick(L.H(id)), `lookups: hero ${id} differs`);
+        for(const id of [...itemIds, 99999])
+            same({...pick(N.item(id)), slot: N.item(id).slot}, {...pick(L.I(id)), slot: L.I(id).slot}, `lookups: item ${id} differs`);
+        for(const id of [...Object.keys(S.assets.abilities || {}).slice(0, 20), 99999])
+            same(N.ability(id), L.AB(id), `lookups: ability ${id} differs`);
+        for(const s of [...heroIds.map((id) => L.H(id).slug), ...heroIds.map(String), "nobody"])
+            same(N.heroBySlug(s), L.heroBySlug(s), `lookups: hero slug ${s} differs`);
+        for(const s of [...itemIds.map((id) => L.I(id).slug), ...itemIds.map(String), "nothing"])
+            same(N.itemBySlug(s), L.itemBySlug(s), `lookups: item slug ${s} differs`);
+        expect(N.heroByName(` ${L.H(heroIds[0]).name.toUpperCase()} `) === heroIds[0], "lookups: a hero's name in capitals is not found");
+        console.log(`lookups: ${heroIds.length} heroes, ${itemIds.length} items, slugs both ways`);
+
+    }
+
+    // ------------------------------------------------ ids and search
+    {
+
+        const IDS = ["76561198000000000", "https://steamcommunity.com/profiles/76561198012345678/", "steamcommunity.com/profiles/76561197960265729", "[U:1:12345]", "U:1:99", "u:1:7",
+            "1234567890", "42", "  42  ", "12345678901", "Lash", "", "https://steamcommunity.com/id/somebody", "7656119800000000", "[U:1:]", "0"];
+        for(const t of IDS)
+            same(neu.players.parseId(t), old.player.parseId(t), `ids: "${t}" reads differently`);
+        console.log(`ids: ${IDS.length} kinds of id and link read the same`);
+
+        // today's search page, with the call it makes caught on its way through the cache
+        const oldSearch = async (api, text) => {
+
+            let caught = null, redirect = null;
+            const cache = new Map();
+            const ctx = {S, L: old.ui.lookups(structuredClone(S)), api, live: (k, fn) => {
+
+                if(!cache.has(k))
+                    cache.set(k, fn().then((v) => (caught = v)));
+                return cache.get(k);
+
+            }};
+            const out = await old.player.playersView(ctx, {q: text});
+            redirect = out?.redirect || null;
+            return {caught, redirect, html: typeof out === "string" ? out : ""};
+
+        };
+        const api = neu.client.makeClient({base});
+        for(const text of ["Test", "Test Pro"]) {
+
+            const was = await oldSearch(old.core.makeClient({base}), text);
+            const now = await neu.players.findPlayers(api, text, {cache: neu.cache.makeCache()});
+            same(now.kind, "found", `search "${text}": the new code found nothing`);
+            same(now.players?.map((p) => [p.id, p.name, p.badge]), (was.caught || []).map((p) => [p.account_id, p.personaname, p.last_team_avg_badge || 0]), `search "${text}": different players`);
+
+        }
+        for(const text of ["76561198000000000", "[U:1:12345]"]) {
+
+            const was = await oldSearch(old.core.makeClient({base}), text);
+            const now = await neu.players.findPlayers(api, text);
+            same(`#/player/${now.id}`, was.redirect, `search "${text}": the id goes elsewhere`);
+
+        }
+        // a search that fails: today's page says "no players found", the new code says it failed
+        const down = neu.client.makeClient({base: "http://127.0.0.1:1", tries: 0});
+        const wasDown = await oldSearch(old.core.makeClient({base: "http://127.0.0.1:1"}), "zzz").catch((e) => ({html: "threw " + e.message}));
+        const nowDown = await neu.players.findPlayers(down, "zzz");
+        expect(/No players found/.test(wasDown.html), "search: today's page no longer hides a failed search (the test needs a look)");
+        expect(nowDown.kind === "failed" && nowDown.error, "search: a failed search is not told apart from no results");
+        const nobody = await neu.players.findPlayers({get: async () => []}, "zzz");
+        same(nobody.kind, "none", "search: an empty answer is not 'none'");
+        same((await neu.players.findPlayers(api, "   ")).kind, "empty", "search: blank text is not 'empty'");
+        console.log("search: names, ids, no results and a failed search");
+
+    }
+
+    // ------------------------------------------------ one player
+    {
+
+        const id = 1049966963; // a pro in the fake API, with games
+        let caught = null;
+        const ctx = {S, L: old.ui.lookups(structuredClone(S)), api: old.core.makeClient({base}), live: (k, fn) => fn().then((v) => (k.startsWith("player-") ? (caught = v) : v))};
+        await old.player.playerView(ctx, String(id), {}).catch((e) => console.log("today's player page:", e.message));
+        const cache = neu.cache.makeCache();
+        const P = await neu.players.loadPlayer(neu.client.makeClient({base}), id, {cache});
+        expect(caught && P, "player: one of the two codes loaded nothing");
+        same(P.profile, caught.profile, "player: profile differs");
+        same(P.rank, caught.rank, "player: rank differs");
+        same(P.range, caught.group, "player: rank range differs");
+        same(P.history, caught.history, "player: match history differs");
+        same(P.games, caught.rows, "player: detailed games differ");
+        same(P.lobbies, caught.lobbies, "player: lobbies differ");
+        same(P.typical, caught.dists, "player: typical players differ");
+        same(P.typicalBrawl, caught.brawl, "player: street brawl typical players differ");
+        same(P.mates, caught.mates, "player: mates differ");
+        same(P.rivals, caught.enemies, "player: rivals differ");
+        same(P.names, caught.names, "player: names differ");
+        same(P.missing, [], "player: a part is missing on a working API");
+        expect(P.games.length > 0 && Object.keys(P.lobbies).length > 0 && !P.noGames, "player: the fake player has no games");
+        expect((await neu.players.loadPlayer(null, id, {cache})) === P, "player: a second visit calls the API again");
+        console.log(`player ${id}: ${P.games.length} games, ${Object.keys(P.lobbies).length} lobbies, ${P.history.length} in history, all parts the same`);
+
+        // a broken rank and match history are named, and an account with nothing is told apart
+        const real = neu.client.makeClient({base});
+        const broken = {gql: real.gql, get: (p, q) => (/\/rank$|match-history/.test(p) ? Promise.reject(new Error("HTTP 500")) : real.get(p, q))};
+        const B = await neu.players.loadPlayer(broken, id);
+        same(B.missing.sort(), ["history", "rank"], "player: failed parts are not named");
+        const emptyApi = {gql: async () => ({match_players: []}), get: async (p) => (/rank$/.test(p) ? {badge: 0} : [])};
+        const E = await neu.players.loadPlayer(emptyApi, 5);
+        expect(E.noGames && !E.missing.length && E.profile === null, "player: an account with no games is not told apart");
+        const downAll = await neu.players.loadPlayer(neu.client.makeClient({base: "http://127.0.0.1:1", tries: 0}), 5);
+        expect(!downAll.noGames && downAll.missing.includes("games") && downAll.missing.includes("profile"), "player: a dead API reads as an account with no games");
+
+    }
+
+}
+finally {
+
+    mock.kill();
+
+}
+
+console.log(failed ? `\n${failed} failed, ${passed} passed` : `\nall ${passed} checks passed`);
+process.exit(failed ? 1 : 0);
