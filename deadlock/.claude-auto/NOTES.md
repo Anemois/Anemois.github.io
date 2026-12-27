@@ -31,6 +31,11 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, goal 15 (the review).** The match file turns from the Scoreboard to What decided it, Mistakes and Fights
+  (`?tab=decided|mistakes|fights&p=<account>`; click, tap, arrow keys). `papers/match/review.js` (ported from matchreport.js and
+  matches.js soulsGraph/objectivesCard, same words), `css/review.css`; `matchFile` now carries `A` (analyseMatch), `graph`, `objs`.
+  The left page holds the verdict line and the players (desktop); the phone picks by the Player select. A sheet without data
+  is left out. Board times still open today's board (goal 18); souls, lanes, time, deaths link to today's page (goal 16).
 - **Dec 28, goal 14 (match analysis rewritten).** Nothing visible changes. `next/match/analyse.js` (`analyseMatch(mi, {itemCost, dists,
   brawl})`, today's answer) joins one file per question; `study.js` holds the retired rules' cases for study.mjs (goal 27 points it there).
   `dev/deadlock/analysis.mjs <study folders>` compares everything with today's: 30 s for 360 matches from local disk.
@@ -53,10 +58,3 @@ missing or blocked, what the next run must know.
   4 weeks, patch lines, pros). Data in `data/heroagainst.js` (rewritten from heroes.js; borrows `itemTags` from caveats.js and
   `patchLines` from patches.js: goal 27 moves them), papers in `papers/hero/against.js`, css `against.css`. A hero met opens
   their file on the desk. data.mjs checks every number of today's seven cards on the two sheets; no old tab opens today's page.
-- **Dec 27, goal 10 (a hero's file: how to play it).** The hero picked at the wall steps forward under the lamp and holds up their
-  file (`linemotion.js` `pick`, `handing`), it is carried to the desk; Escape hands it back and the line stands where it stood.
-  `#/hero/<name>?rank=`: `casedesk.js` is now the desk for any file, with one kind per file (`playerdesk.js`, `herodesk.js`);
-  papers in `papers/hero/`, data in `data/herofile.js` and `data/builds.js` (also used by the player's Builds sheet).
-  Goal 11: add its sheet to `papers/hero/file.js`, whose second tab opens today's page. Seen with real numbers from the API, never
-  with real pictures. A frame takes ~0.8 s here: office.mjs's hero part finishes the moves it has already watched.
-  Once in four runs its 1440 px check "two Escapes lead back to the board" failed on a busy CPU; it now prints where it stood.

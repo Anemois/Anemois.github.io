@@ -93,6 +93,16 @@ export function createDesk({ office, sheet, cover, kinds, go }) {
         go(a.getAttribute("href"), { step: !a.dataset.turn });
 
     });
+    // a player picked on the cover's list changes the address in place too
+    cover.addEventListener("click", (e) => {
+
+        const a = e.target.closest("a[data-pick]");
+        if(!a || !plainClick(e))
+            return;
+        e.preventDefault();
+        go(a.getAttribute("href"), { step: false });
+
+    });
     sheet.addEventListener("change", (e) => {
 
         if(e.target.matches("select[data-filter]"))

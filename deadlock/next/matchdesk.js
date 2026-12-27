@@ -1,14 +1,29 @@
 // A match's file on the desk: carried from the projector once its reel is threaded. The match comes
 // from the API (asked while the folder travels) and is typed in when it arrives.
 
-import { matchFile } from "./data/matchfile.js";
+import { matchFile, matchState, matchAddress, sheetsOf, MATCH_SHEETS } from "./data/matchfile.js";
 import { makeLookups } from "./data/lookups.js";
 import { matchPaper, matchCard, matchWaiting, matchMissing } from "./papers/match/file.js";
 
 
 export const matchKind = ({ caseFile }) => (desk) => {
 
-    const state = { id: null, F: null, asked: 0 };
+    const state = { id: null, F: null, asked: 0, q: matchState("") };
+
+    // type the open file on the sheet asked for; `turn`: turned over to it from the sheet beside
+    function typeFile(turn = 0) {
+
+        const F = state.F, L = caseFile.lookups || makeLookups(null), q = state.q;
+        const sheets = sheetsOf(F);
+        // a sheet this match has no data for falls back to the scoreboard
+        const tab = sheets.some((s) => s.k === q.tab) ? q.tab : "match";
+        const addressOf = (k, p) => matchAddress(F.id, q, { tab: k, p });
+        desk.type(matchPaper(F, { H: L.hero, I: L.item }, { tab, sheets, pick: q.p, addressOf }), { turn, name: tab });
+        // a player picked from the left page opens their mistakes, or keeps the fights open
+        desk.cover.innerHTML = matchCard(F, { pick: q.p, H: L.hero, castOf: (p) => addressOf(tab === "fights" ? "fights" : "mistakes", p) });
+
+    }
+
 
     async function type() {
 
@@ -29,10 +44,8 @@ export const matchKind = ({ caseFile }) => (desk) => {
 
         }
         state.F = got;
-        const L = caseFile.lookups || makeLookups(null);
         state.bare = !caseFile.snapshot;
-        desk.type(matchPaper(got, { H: L.hero, I: L.item }), { name: "match" });
-        desk.cover.innerHTML = matchCard(got);
+        typeFile();
         desk.say("ready");
         desk.focus();
 
@@ -40,10 +53,19 @@ export const matchKind = ({ caseFile }) => (desk) => {
 
     return {
         home: "projector", label: "The match",
-        show(id) {
+        show(id, query) {
 
-            if(id === state.id && state.F)
+            const q = matchState(query), was = state.q;
+            state.q = q;
+            if(id === state.id && state.F) {
+
+                // another sheet or player turns the page in place
+                const order = (k) => MATCH_SHEETS.findIndex((t) => t.k === k);
+                if(q.tab !== was.tab || q.p !== was.p)
+                    return typeFile(Math.sign(order(q.tab) - order(was.tab)) || 1);
                 return desk.focus();
+
+            }
             Object.assign(state, { id, F: null });
             desk.sheet.innerHTML = "";
             type();

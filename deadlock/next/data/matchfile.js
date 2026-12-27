@@ -4,6 +4,7 @@
 // today's match page (matches.js), whose numbers it keeps. No DOM, so it runs in Node.
 
 import { teamOf } from "../match/numbers.js";
+import { analyseMatch } from "../match/analyse.js";
 import { matchBadge, mvpOf } from "../match/record.js";
 import { distsByHero, isBrawl, matchScores } from "../../playerstats.js";
 import { RANK_GROUPS } from "../../core.js";
@@ -111,19 +112,81 @@ export async function matchFile({ S, api, cache }, idText) {
         best[k] = Math.max(...players.map((p) => p[k] || 0));
     best.d = Math.min(...players.map((p) => p.d));
 
+    // the review: today's analysis of the match (null when fewer than two players have samples), the
+    // souls lead over the game and the objectives that fell, as today's match page reads them
+    const A = analyseMatch(mi, { brawl, badge: avg || null, itemCost: (item) => S?.assets?.items?.[item]?.cost ?? null, dists });
+
     return {
         id, start: mi.start_time || null, ranked: mi.match_mode === 4 || mi.match_mode === "Ranked", brawl,
         won, dur, avg, teams, best, scored: players.some((p) => p.score != null),
         against: brawl ? "street brawl players" : group ? `${group.label} players` : "players of all ranks",
+        A, graph: soulsLead(mi, dur), objs: objectivesOf(mi),
     };
 
 }
 
 
+// the team souls difference at every sample, and the objectives and Mid Bosses that fell, each on the
+// row of the team that took it; null with fewer than three samples
+function soulsLead(mi, dur) {
+
+    const ps = mi.players || [];
+    const times = [...new Set(ps.flatMap((p) => (p.stats || []).map((s) => s.time_stamp_s)))].sort((a, b) => a - b);
+    if(times.length < 3)
+        return null;
+    const side = (t, s) => ps.filter((p) => teamOf(p.team) === t).reduce((n, p) => n + (at(p.stats, s)?.net_worth || 0), 0);
+    return {
+        end: dur || times[times.length - 1],
+        lead: times.map((s) => [s, side(0, s) - side(1, s)]),
+        ticks: [
+            ...(mi.objectives || []).filter((o) => o.destroyed_time_s).map((o) => ({ t: o.destroyed_time_s, by: 1 - teamOf(o.team), k: "obj" })),
+            ...(mi.mid_boss || []).filter((o) => o.destroyed_time_s).map((o) => ({ t: o.destroyed_time_s, by: claimer(o), k: "boss" })),
+        ],
+    };
+
+}
+
+
+const claimer = (o) => teamOf(o.team_claimed ?? o.team_killed);
+
+
+// objectives each team lost, the Mid Bosses (who claimed each and when) and the first to fall
+function objectivesOf(mi) {
+
+    const obj = (mi.objectives || []).filter((o) => o.destroyed_time_s);
+    const boss = (mi.mid_boss || []).filter((o) => o.destroyed_time_s).map((o) => ({ by: claimer(o), t: o.destroyed_time_s }));
+    const first = obj.slice().sort((a, b) => a.destroyed_time_s - b.destroyed_time_s)[0];
+    return {
+        lost: [0, 1].map((t) => obj.filter((o) => teamOf(o.team) === t).length), boss,
+        first: first ? { t: first.destroyed_time_s, by: 1 - teamOf(first.team) } : null, any: obj.length + boss.length > 0,
+    };
+
+}
+
+
+// the sheets of a match's file, and the ones this match has the data for
+export const MATCH_SHEETS = [{ k: "match", label: "Scoreboard" }, { k: "decided", label: "What decided it" }, { k: "mistakes", label: "Mistakes" }, { k: "fights", label: "Fights" }];
+export const sheetsOf = (F) => MATCH_SHEETS.filter((s) => s.k === "match" || (F.A && (s.k !== "fights" || F.A.fights?.some((f) => f.list.length >= 2))));
+
+
+// `#/match/<id>?tab=&p=` -> the sheet open and the player picked (an account id), and the shelf it came from
+export function matchState(query = "") {
+
+    const q = new URLSearchParams(query), tab = q.get("tab"), p = Number(q.get("p"));
+    return { tab: MATCH_SHEETS.some((s) => s.k === tab) ? tab : "match", p: p > 0 ? p : null, feed: q.get("feed"), hero: q.get("hero"), match: q.get("match") };
+
+}
+
+
 // the address of a match's file; `from`: the reel shelf it was picked on, so Back returns there
-export function matchAddress(id, from = {}) {
+// `tab`, `p`: the sheet and the player picked
+export function matchAddress(id, from = {}, { tab = "match", p = null } = {}) {
 
     const q = new URLSearchParams();
+    if(tab !== "match")
+        q.set("tab", tab);
+    if(p)
+        q.set("p", p);
     if(from.feed === "top")
         q.set("feed", "top");
     if(from.hero)

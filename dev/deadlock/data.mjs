@@ -14,6 +14,8 @@
 //     shelf and the screen, and a match called up by id,
 //   - a match's file: every value of the head and the scoreboard of today's match page is in it, every
 //     buy is in the build orders, and a wrong, unknown or failed match says so,
+//   - a match's review: every text and title of today's What decided it, Souls lead, Objectives,
+//     Costliest mistakes and Every fight cards is on the three sheets, and a player picked sees only theirs,
 //   - a failed search or a failed part of a player's file is told apart from "nothing there".
 //
 //   node dev/deadlock/data.mjs
@@ -569,6 +571,58 @@ try {
             files++;
 
         }
+        // the review: every text and hover title of today's What decided it, Souls lead, Objectives,
+        // Costliest mistakes and Every fight cards is on the three sheets (goal 15)
+        let reviewed = 0, sheets = 0;
+        for(const m of S.pro.recent.slice(0, 6)) {
+
+            const F = await mf.matchFile({S, api: newApi, cache: neu.cache.makeCache()}, String(m.id));
+            if(!F.teams || !F.A)
+                continue;
+            const addressOf = (k, p) => mf.matchAddress(F.id, {}, {tab: k, p});
+            const paper = (tab, pick = null) => matchPaper(F, {H: N.hero, I: N.item}, {tab, sheets: mf.sheetsOf(F), pick, addressOf});
+            const values = (html) => [...html.replace(/<button class="(?:help|dl-more)"[\s\S]*?<\/button>/g, "").matchAll(/>([^<>]+)</g)].map((t) => unesc(t[1]).trim()).concat(titles(html))
+                .map((v) => v.replace(/^[·,;:.\s]+|[,;:.\s]+$/g, "").trim()).filter((v) => v && !/^[·/(),;:.–⌖\s]+$/.test(v));
+            const sections = (html, cls) => [...html.matchAll(new RegExp(`<section class="dl-card ${cls}[^"]*">[\\s\\S]*?</section>`, "g"))].map((x) => x[0]);
+            const compare = async (tab, newTab, pick) => {
+
+                const html = await matchView({S, L, api: oldApi, live: (k, fn) => fn()}, String(m.id), tab ? {tab} : {});
+                const cards = tab === "mistakes" ? sections(html, "mistakes") : tab === "fights" ? sections(html, "fights")
+                    : [...sections(html, "decided"), ...sections(html, "objcard"), ...[...html.matchAll(/<section class="dl-card ">\s*<header><h3>Souls lead[\s\S]*?<\/section>/g)].map((x) => x[0])];
+                expect(cards.length, `match ${m.id}: today's ${tab || "overview"} tab had no review card to check`);
+                const out = paper(newTab, pick), shown = text(out) + " | " + titles(out).join(" | ");
+                for(const v of cards.flatMap(values)) {
+
+                    expect(shown.includes(v), `match ${m.id}, ${newTab}: today's page shows "${v}", the sheet doesn't`);
+                    reviewed++;
+
+                }
+                sheets++;
+
+            };
+            await compare(null, "decided");
+            await compare("mistakes", "mistakes");
+            if(mf.sheetsOf(F).some((x) => x.k === "fights"))
+                await compare("fights", "fights");
+            // a player picked: only their row of mistakes, only the fights they were in
+            const P = F.A.players.find((x) => x.account_id && x.mistakes.length);
+            if(P) {
+
+                const one = paper("mistakes", Number(P.account_id));
+                same((one.match(/<details class="mist/g) || []).length, 1, `match ${m.id}: a player picked shows other players' mistakes`);
+                const fights = paper("fights", Number(P.account_id));
+                expect(!/class="fl-row(?![^"]*\bme\b)/.test(fights), `match ${m.id}: a player picked shows fights they weren't in`);
+
+            }
+
+        }
+        expect(sheets >= 6, `review: only ${sheets} sheets of today's review were compared`);
+        // a match without the analysis has only the scoreboard
+        same(mf.sheetsOf({A: null}).map((x) => x.k), ["match"], "review: a match without its analysis offers the review's sheets");
+        same(mf.matchState("tab=fights&p=12&feed=top"), {tab: "fights", p: 12, feed: "top", hero: null, match: null}, "review: the address doesn't keep the sheet and player");
+        same(mf.matchAddress(5, {feed: "top"}, {tab: "mistakes", p: 7}), "#/match/5?tab=mistakes&p=7&feed=top", "review: a sheet's address is wrong");
+        console.log(`review: ${reviewed} values of today's review cards in ${sheets} sheets are on the review's sheets`);
+
         same(mf.matchId("12ab"), null, "match file: a wrong id is taken");
         same(await mf.matchFile({S, api: newApi, cache: neu.cache.makeCache()}, "12ab"), {wrong: "12ab"}, "match file: a wrong id is not told apart");
         const broke = await mf.matchFile({S, api: {get: async () => { throw new Error("HTTP 500"); }}, cache: neu.cache.makeCache()}, "77");

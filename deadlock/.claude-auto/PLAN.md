@@ -140,13 +140,13 @@ half (with what is missing).
 ### The projector
 
 12. **Reels of recent matches.** Pro and top matches as reels, hero filter,
-    match id. Status: done (this commit)
+    match id. Status: done
 13. **The match file opens.** Reel threads, screen lights up, file to the desk:
-    result, scoreboard, builds. Status: done (this commit)
+    result, scoreboard, builds. Status: done
 14. **Match analysis rewritten.** `match/` from `analysis.js`, split by
     question. Done when: identical findings on the 360 study matches.
-    Status: done (this commit)
-15. **The review.** What decided it, mistakes, fights. Status: open
+    Status: done
+15. **The review.** What decided it, mistakes, fights. Status: done (this commit)
 16. **Souls, lanes and deaths.** Economy, lanes at 9:00, time use, what killed
     them, the death map. Status: open
 

@@ -40,7 +40,8 @@
 //   - a match's file (ONLY=match): a reel picked by mouse, touch or keyboard leaves the shelf for the
 //     projector, which runs, and the match's file goes to the desk with the result, the scoreboard and
 //     the build orders; Escape returns to the same shelf and reel; #/match/<id> opens directly; a wrong
-//     id and a failed call say so; at most 150 draw calls,
+//     id and a failed call say so; at most 150 draw calls; the review's three sheets turn by mouse,
+//     touch and arrow keys, each opens by its address, and a player picked keeps to their own,
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
@@ -1777,9 +1778,73 @@ async function matchFile(browser, base, [w, h], mock) {
         await tab.close();
 
     }
+    // the review (goal 15): the scoreboard turns to each of its three sheets by mouse or touch and by the
+    // arrow keys, each sheet has its own address and opens directly, and a player picked keeps to them
+    {
+
+        const id = recent[1].id;
+        const tab = await visit(`#/match/${id}`);
+        await open(tab, "#/match/<id> for the review");
+        const on = (k) => tab.waitForFunction((k) => document.querySelector(`#folder-sheet .page[data-sheet="${k}"]`) && location.hash.includes(k === "match" ? "" : `tab=${k}`), k, {timeout: 20000, polling: 100})
+            .then(() => true, async () => (say(`the ${k} sheet never opened (${await tab.evaluate(() => [location.hash, document.querySelector("#folder-sheet .page")?.dataset.sheet])})`), false));
+        const WANT = {decided: ["Turning point", "Souls lead", "Fights won", "Objectives"], mistakes: ["Costliest mistakes", "Player"], fights: ["Every fight", "Fights won", "No clear winner"]};
+        for(const k of ["decided", "mistakes", "fights"]) {
+
+            const a = await tab.$(`#folder-sheet a[data-turn="${k}"]`);
+            if(!a) {
+
+                say(`the file has no ${k} tab`);
+                continue;
+
+            }
+            await (phone ? a.tap() : a.click());
+            if(!(await on(k)))
+                continue;
+            const text = await sheet(tab);
+            for(const want of WANT[k])
+                if(!text.includes(want))
+                    say(`the ${k} sheet has no "${want}"`);
+            await tab.waitForTimeout(500);
+            await shot(tab, k);
+
+        }
+        // the keyboard: left from Fights turns back to Mistakes, and Back still puts the folder away
+        await tab.focus('#folder-sheet a[data-turn="fights"]');
+        await tab.keyboard.press("ArrowLeft");
+        await on("mistakes");
+        // a player picked: their mistakes alone, then their fights alone
+        const pick = await tab.evaluate(() => [...document.querySelectorAll('#folder-sheet select[aria-label="Player"] option')].map((o) => o.value).find((v) => /[?&]p=/.test(v)));
+        if(!pick)
+            say("the mistakes sheet has no player to pick");
+        else {
+
+            await tab.selectOption('#folder-sheet select[aria-label="Player"]', pick);
+            await tab.waitForFunction(() => /[?&]p=/.test(location.hash) && document.querySelectorAll("#folder-sheet details.mist").length === 1, null, {timeout: 20000, polling: 100})
+                .catch(async () => say(`a player picked still shows ${await tab.evaluate(() => document.querySelectorAll("#folder-sheet details.mist").length)} rows of mistakes`));
+            await tab.click('#folder-sheet a[data-turn="fights"]');
+            await on("fights");
+            if(!/[?&]p=/.test(await tab.evaluate(() => location.hash)))
+                say("turning to the fights forgets the player picked");
+            if(await tab.evaluate(() => [...document.querySelectorAll("#folder-sheet .fl-row")].some((r) => !r.classList.contains("me"))))
+                say("a player picked is shown fights they weren't in");
+            await shot(tab, "picked");
+
+        }
+        // Escape puts the folder away, from any sheet
+        await tab.keyboard.press("Escape");
+        await rest(tab, "Escape from the review");
+        await tab.close();
+        // straight to a sheet
+        const direct = await visit(`#/match/${id}?tab=fights`);
+        await open(direct, "#/match/<id>?tab=fights");
+        if(!(await direct.evaluate(() => document.querySelector('#folder-sheet .page[data-sheet="fights"]') && document.querySelector('#folder-sheet a[data-turn="fights"][aria-current="page"]'))))
+            say("#/match/<id>?tab=fights doesn't open on the fights");
+        await direct.close();
+
+    }
     for(const e of errors)
         say(e);
-    console.log(`${w}px match file: picked by ${phone ? "touch" : "mouse"} and keyboard, threaded, read, put back; direct, wrong and failed`);
+    console.log(`${w}px match file: picked by ${phone ? "touch" : "mouse"} and keyboard, threaded, read, put back; direct, wrong and failed; the review's three sheets turned, picked and opened directly`);
 
 }
 

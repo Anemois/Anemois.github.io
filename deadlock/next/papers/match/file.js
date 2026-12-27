@@ -6,12 +6,13 @@ import { esc, rankName } from "../folders.js";
 import { mmss, short } from "../file/parts.js";
 import { print } from "../hero/card.js";
 import { TEAMS } from "../matches/screen.js";
+import { decidedSheet, mistakesSheet, fightsSheet, picker, whyLine, cast } from "./review.js";
 
 const ordinal = (n) => (n == null ? "" : n + (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"));
 const verdictOf = (s) => (s == null ? "–" : s >= 75 ? "Dominant" : s >= 62 ? "Strong" : s >= 54 ? "Solid" : s >= 46 ? "Average" : s >= 38 ? "Below average" : "Struggling");
 const grade = (s) => (s == null ? "" : s >= 55 ? "up" : s <= 45 ? "down" : "");
 export const when = (t) => new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-// the analysis is on today's match page until goals 14 to 18 bring it here
+// souls, lanes, time and deaths are on today's match page until goal 16 brings them here
 export const reviewLink = (id) => `../index.html#/match/${id}`;
 
 const head = (no, name, under = "") => `<header class="sheet-head"><p class="case-no">${no}</p><h2 tabindex="-1">${esc(name)}</h2>${under}</header>`;
@@ -72,25 +73,41 @@ function buys(p, { H, I }) {
 }
 
 
-export function matchPaper(F, look) {
+// `tab`: the sheet open; `sheets`: the ones this match has ({k, label}); `pick`: a player's account id;
+// `addressOf(tab, pick)`: the address of a sheet
+export function matchPaper(F, look, { tab = "match", sheets = [], pick = null, addressOf = null } = {}) {
 
     const kicker = `Match ${F.id}${F.start ? " · " + esc(when(F.start)) : ""}${F.ranked ? " · ranked" : ""}`;
-    const teams = [0, 1].map((t) => `<section class="block mf-team t${t}${F.won === t ? " won" : ""}"><h3>${TEAMS[t]}${F.won === t ? " <em>Victory</em>" : ""}</h3>` +
-        `<ol>${F.teams[t].players.map((p) => player(F, p, look)).join("")}</ol></section>`).join("");
-    const built = [0, 1].map((t) => `<div class="mf-built"><h4>${TEAMS[t]}</h4>${F.teams[t].players.map((p) => buys(p, look)).join("")}</div>`).join("");
-    return head(kicker, verdict(F)) + result(F) +
-        `<div class="page" data-sheet="match"><h3 class="mf-title">Scoreboard</h3>${teams}` +
-        `<section class="block"><h3>What each player built</h3>${built}</section>` +
-        `<p class="mf-review">What decided it, the mistakes, fights, souls, lanes and deaths: <a href="${reviewLink(F.id)}">the review on today's match page</a></p></div>`;
+    const tabs = sheets.length > 1 && addressOf ? `<nav class="index-tabs mf-tabs n${sheets.length}" aria-label="Sheets in the file">${sheets.map((t) => `<a href="${addressOf(t.k, pick)}" data-turn="${t.k}"${t.k === tab ? ` aria-current="page"` : ""}>${esc(t.label)}</a>`).join("")}</nav>` : "";
+    const pickOn = tab === "mistakes" || tab === "fights";
+    const filters = pickOn && addressOf ? `<div class="filters">${picker(F, pick, (a) => addressOf(tab, a), look.H)}</div>` : "";
+    const more = `<p class="mf-review">Souls, lanes, time and deaths: <a href="${reviewLink(F.id)}">the rest of the review on today's match page</a></p>`;
+    let sheet;
+    if(tab === "decided")
+        sheet = decidedSheet(F);
+    else if(tab === "mistakes")
+        sheet = mistakesSheet(F, look, pick);
+    else if(tab === "fights")
+        sheet = fightsSheet(F, look, pick);
+    else {
+
+        const teams = [0, 1].map((t) => `<section class="block mf-team t${t}${F.won === t ? " won" : ""}"><h3>${TEAMS[t]}${F.won === t ? " <em>Victory</em>" : ""}</h3>` +
+            `<ol>${F.teams[t].players.map((p) => player(F, p, look)).join("")}</ol></section>`).join("");
+        const built = [0, 1].map((t) => `<div class="mf-built"><h4>${TEAMS[t]}</h4>${F.teams[t].players.map((p) => buys(p, look)).join("")}</div>`).join("");
+        sheet = `<h3 class="mf-title">Scoreboard</h3>${teams}<section class="block"><h3>What each player built</h3>${built}</section>`;
+
+    }
+    return head(kicker, verdict(F)) + result(F) + tabs + filters + `<div class="page" data-sheet="${tab}">${sheet}${more}</div>`;
 
 }
 
 
 // pinned inside the cover: the reel's label, as an exhibit card
-export function matchCard(F) {
+// `pick`, `castOf(account)`: the player picked, and the address that picks one (none: no list)
+export function matchCard(F, { pick = null, castOf = null, H = null } = {}) {
 
-    return `<div class="mf-card"><p class="case-no">Exhibit</p><p class="mf-reel" aria-hidden="true"></p><b>Match ${F.id}</b>` +
-        `<span>${F.won == null ? "" : esc(TEAMS[F.won]) + " won"}</span><span>${mmss(F.dur)}${F.avg ? " · " + esc(rankName(F.avg)) : ""}</span>${F.start ? `<small>${esc(when(F.start))}</small>` : ""}</div>`;
+    return whyLine(F) + `<div class="mf-card"><p class="case-no">Exhibit</p><p class="mf-reel" aria-hidden="true"></p><b>Match ${F.id}</b>` +
+        `<span>${F.won == null ? "" : esc(TEAMS[F.won]) + " won"}</span><span>${mmss(F.dur)}${F.avg ? " · " + esc(rankName(F.avg)) : ""}</span>${F.start ? `<small>${esc(when(F.start))}</small>` : ""}</div>` + (castOf ? cast(F, pick, castOf, H) : "");
 
 }
 
