@@ -31,6 +31,12 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, goal 12 (reels of recent matches).** The crime-scene photo leads to the left wall (`#/matches`, place "projector"):
+  `stations/projector.js` (screen, rack with two shelves, two-reel projector, beam, a bounce light), `reelroom.js` joins it to
+  `data/reels.js` (feeds, filter, `callUp` by id) and `papers/matches/screen.js`. Pros' reels on the top shelf, Eternus below;
+  `?feed=top&hero=<slug>&match=<id>`. Picking a reel opens today's match page (goal 13 threads it). A touch points with the first
+  tap, runs with the second. data.mjs checks every value of today's rows on the screen; office.mjs `ONLY=projector`.
+  The vendored three.js has no `Float32BufferAttribute` or `AdditiveBlending` export: use `BufferAttribute` and the number 2.
 - **Dec 27, goal 11 (a hero's file: who and what against).** The file has three tabs now: How to play it, Matchups & items
   (`?tab=against`: before-the-match brief, hard/easy/partners, the 30 items) and Rank & time (`?tab=time`: by rank, by length,
   4 weeks, patch lines, pros). Data in `data/heroagainst.js` (rewritten from heroes.js; borrows `itemTags` from caveats.js and
@@ -58,9 +64,3 @@ missing or blocked, what the next run must know.
   all seven tabs × six filters; the fake API's random answers are shared between both codes. office.mjs feeds the file a
   snapshot built from the fake API (`&data=`); the full run now takes ~10 min, so run it in parts (ONLY=file/desk/leads).
   The two flaky board checks: the walk back after Back can pass 10 s on a busy CPU, and the tag click then only ends the walk.
-- **Dec 27, goal 7 (player file, first half).** The open folder holds `papers/file/`: index tabs (7; Laning to Builds
-  open today's page), the four filters, and Overview, Heroes, Performance sheets; `data/playerfile.js` reads the address and
-  filters, scoring with today's `playerstats.js` (goal 27 must move it into `next/data/`). Tabs and filters replace the
-  address (Back still puts the folder away); arrows turn sheets. The cover's inside is the suspect's card. On phones the
-  sheet is lifted to fill the view. data.mjs checks every number of today's three tabs under six filters. Lighter carried folder.
-  The full office.mjs run once timed out two board checks (labels back, evidence tag); ONLY=leads alone passes.

@@ -140,7 +140,7 @@ half (with what is missing).
 ### The projector
 
 12. **Reels of recent matches.** Pro and top matches as reels, hero filter,
-    match id. Status: open
+    match id. Status: done (this commit)
 13. **The match file opens.** Reel threads, screen lights up, file to the desk:
     result, scoreboard, builds. Status: open
 14. **Match analysis rewritten.** `match/` from `analysis.js`, split by

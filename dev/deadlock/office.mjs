@@ -34,10 +34,13 @@
 //     the keyboard on that hero; #/hero/<name> and its rank open directly; an unknown name, and builds
 //     that don't come, say so; the second sheet (who and what against) turns by click, tap and arrow key,
 //     the rank changes its items, and a hero met opens their own file,
+//   - the projector (ONLY=projector): the photo leads to it by mouse, touch and keyboard; the reels of
+//     both shelves, the screen following the reel pointed at, the hero filter, a match id called up,
+//     and a wrong id, an unknown one and a feed that doesn't answer each saying so,
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
-//   ONLY=hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
+//   ONLY=projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
 //   SHOTS=/some/dir node dev/deadlock/office.mjs  where the pictures go (default /tmp/office-shots)
 //
 // Needs Playwright with Chromium, or playwright-core plus @sparticuz/chromium in the folder named
@@ -361,7 +364,7 @@ async function leads(browser, base, size) {
         fail(`${w}px: leads are ${boxes.map((b) => b.id).join()}`);
     for(const b of boxes) {
 
-        if(b.href !== (["players", "heroes"].includes(b.id) ? `#/${b.id}` : `../index.html#/${b.id}`))
+        if(b.href !== (["players", "heroes", "matches"].includes(b.id) ? `#/${b.id}` : `../index.html#/${b.id}`))
             fail(`${w}px: the ${b.id} label links to ${b.href}`);
         if(b.size < 10.5)
             fail(`${w}px: the ${b.id} label is ${b.size}px, too small to read`);
@@ -1432,6 +1435,197 @@ async function heroFile(browser, base, [w, h], mock) {
 }
 
 
+// The projector (ONLY=projector): the crime-scene photo leads to it by mouse, touch and keyboard;
+// the pros' reels stand on the top shelf, pointing at one runs it on the screen; the Eternus shelf
+// asks live; the hero filter thins the reels; a match id typed on the empty reel calls that match up,
+// and a wrong id, an unknown one, an empty filter and a feed that doesn't answer each say so;
+// #/matches and its filters open directly; Escape returns to the board.
+async function projector(browser, base, [w, h], mock) {
+
+    const S = {...structuredClone(await fakeSnapshot(mock)), generated_at: Math.floor(Date.now() / 1000)};
+    const recent = S.pro.recent;
+    // the live answers, in the API's shape, from the snapshot's matches
+    const apiMatch = (m) => ({match_id: m.id, start_time: m.t, duration_s: m.d, average_badge: m.avg, winning_team: m.win,
+        players: m.teams.flatMap((t, i) => t.map((p) => ({account_id: p.a, team: `Team${i}`, hero_id: p.h, kills: p.k, deaths: p.de, assists: p.as, net_worth: p.nw})))});
+    const phone = w < 500, errors = [];
+    const say = (msg) => fail(`${w}px projector: ${msg}`);
+    const visit = async (hash, {down = false} = {}) => {
+
+        const tab = await browser.newPage({viewport: {width: w, height: h}, hasTouch: phone});
+        tab.on("pageerror", (e) => errors.push(e.message));
+        await tab.route("**/*", async (route) => {
+
+            const url = new URL(route.request().url());
+            if(url.host !== "fake-api")
+                return offline(route);
+            if(url.pathname === "/snap")
+                return route.fulfill({contentType: "application/json", body: JSON.stringify(S)});
+            if(url.pathname === "/v1/graphql") {
+
+                // the page asks across origins, so the answers carry CORS headers
+                const cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"};
+                if(route.request().method() === "OPTIONS")
+                    return route.fulfill({status: 204, headers: cors});
+                if(down)
+                    return route.fulfill({status: 404, headers: cors, body: "{}"});
+                const q = JSON.parse(route.request().postData() || "{}").query || "";
+                if(q.includes("match_players("))
+                    return route.fulfill({contentType: "application/json", headers: cors, body: JSON.stringify({data: {match_players: recent.slice(5, 17).map((m) => ({match_id: m.id}))}})});
+                const ids = (q.match(/in:\s*\[([\d,]*)\]/)?.[1] || "").split(",").map(Number);
+                return route.fulfill({contentType: "application/json", headers: cors, body: JSON.stringify({data: {matches: recent.filter((m) => ids.includes(m.id)).map(apiMatch)}})});
+
+            }
+            return route.fulfill({status: 404, body: ""});
+
+        });
+        await tab.goto(base + "deadlock/next/index.html?api=http://fake-api&data=http://fake-api/snap" + hash);
+        await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000});
+        return tab;
+
+    };
+    // at rest at the projector with its reels in (or its note up)
+    const rest = (tab, what) => tab.waitForFunction(() => window.office.place === "projector" && !window.office.moving && !document.getElementById("projector").classList.contains("away")
+        && document.body.dataset.reels && (document.querySelector(".pj-reel") || document.querySelector(".pj-note").textContent), null, {timeout: 30000, polling: 200}).catch(() => say(`${what}: it never came to rest at the projector`));
+    const look = (tab) => tab.evaluate(() => ({
+        hash: location.hash, reels: document.querySelectorAll(".pj-reel").length, shown: document.querySelector(".pj-screen").dataset.match,
+        screen: document.querySelector(".pj-screen").textContent, note: document.querySelector(".pj-note").textContent, calls: window.office.calls,
+        box: (() => {
+
+            const r = document.querySelector(".pj-screen").getBoundingClientRect();
+            return {w: r.width, h: r.height};
+
+        })(),
+        reel: (() => {
+
+            const r = document.querySelector(".pj-reel")?.getBoundingClientRect();
+            return r && {w: r.width, h: r.height};
+
+        })(),
+    }));
+    const shot = (tab, name) => tab.screenshot({path: path.join(shots, `projector-${name}-${w}.png`)});
+
+    // from the board: the crime-scene photo, by click or tap, and by keyboard through its label
+    for(const how of ["pointer", "keyboard"]) {
+
+        const tab = await visit("#/");
+        if(how === "pointer") {
+
+            const spot = await tab.evaluate(() => window.officeControl.leadSpots().find((l) => l.id === "matches"));
+            if(phone)
+                await tab.touchscreen.tap(spot.x, spot.y - 20);
+            else
+                await tab.mouse.click(spot.x, spot.y - 20);
+
+        }
+        else {
+
+            await tab.waitForTimeout(500);
+            await tab.focus('#leads [data-lead="matches"]');
+            await tab.keyboard.press("Enter");
+
+        }
+        await tab.waitForFunction(() => location.hash.startsWith("#/matches"), null, {timeout: 10000}).catch(() => say(`the photo, by ${how}, does not lead to #/matches`));
+        if(how === "pointer") {
+
+            await tab.waitForFunction(() => window.office.moving && window.office.progress > 0.4, null, {timeout: 20000, polling: 50}).catch(() => {});
+            await shot(tab, "walk");
+
+        }
+        await rest(tab, how);
+        const at = await look(tab);
+        if(at.reels !== recent.length)
+            say(`by ${how}: ${at.reels} reels on the pros' shelf, the snapshot has ${recent.length}`);
+        if(at.calls > 150)
+            say(`${at.calls} draw calls`);
+        if(how === "pointer")
+            await shot(tab, "pro");
+        await tab.close();
+
+    }
+
+    // the shelf: pointing at reels changes the screen, the arrow keys go along it, a filter thins it
+    {
+
+        const tab = await visit("#/matches");
+        await rest(tab, "#/matches");
+        let at = await look(tab);
+        if(String(recent[0].id) !== at.shown)
+            say(`the screen shows ${at.shown}, not the first reel ${recent[0].id}`);
+        if(at.box.w < (phone ? 250 : 500) || at.box.h < 100)
+            say(`the screen's text is ${Math.round(at.box.w)}x${Math.round(at.box.h)} px`);
+        if(!at.reel || at.reel.w < (phone ? 34 : 60))
+            say(`a reel is ${Math.round(at.reel?.w)} px wide`);
+        const reels = await tab.$$(".pj-reel");
+        if(phone)
+            await reels[2].tap();
+        else
+            await reels[2].hover();
+        at = await look(tab);
+        if(at.shown !== String(recent[2].id))
+            say(`pointing at the third reel shows ${at.shown}`);
+        await reels[2].focus();
+        await tab.keyboard.press("ArrowRight");
+        at = await look(tab);
+        if(at.shown !== String(recent[3].id))
+            say(`the right arrow key shows ${at.shown}, not the next reel`);
+        if(!/Hidden King/.test(at.screen) || !/Archmother/.test(at.screen) || !/won/.test(at.screen))
+            say(`the screen does not show both teams and who won: ${at.screen.slice(0, 120)}`);
+        await shot(tab, "pointed");
+        // the hero filter
+        const hero = recent[0].teams[0][0].h;
+        const want = recent.filter((m) => m.teams.flat().some((p) => p.h === hero)).length;
+        const value = await tab.evaluate((name) => [...document.querySelectorAll(".pj-filter option")].find((o) => o.textContent === name)?.value, S.assets.heroes[hero].name);
+        await tab.selectOption(".pj-filter select", value);
+        await tab.waitForFunction((v) => location.hash.includes("hero=" + v), value, {timeout: 5000}).catch(() => say("the hero filter does not change the address"));
+        await tab.waitForFunction((n) => document.querySelectorAll(".pj-reel").length === n, want, {timeout: 5000}).catch(async () => say(`the filter leaves ${(await look(tab)).reels} reels, not ${want}`));
+        // the Eternus shelf asks live
+        await tab.click('.pj-shelves [data-feed="top"]');
+        await tab.waitForFunction(() => location.hash.includes("feed=top") && document.body.dataset.reels?.startsWith("top:"), null, {timeout: 10000}).catch(() => say("the Eternus shelf does not fill"));
+        await tab.selectOption(".pj-filter select", "");
+        await tab.waitForFunction(() => document.querySelectorAll(".pj-reel").length === 12, null, {timeout: 5000}).catch(async () => say(`the Eternus shelf has ${(await look(tab)).reels} reels, not 12`));
+        await shot(tab, "top");
+        // a match id on the empty reel, a wrong one and one nobody has
+        for(const [text, ok, words] of [[String(recent[40].id), true, null], ["abc", false, /no match id/], ["999", false, /No match has the id 999/]]) {
+
+            await tab.fill(".pj-call input", text);
+            await tab.press(".pj-call input", "Enter");
+            await tab.waitForFunction((t) => decodeURIComponent(location.hash).includes("match=" + t), text, {timeout: 5000}).catch(() => say(`the id ${text} does not reach the address`));
+            await tab.waitForTimeout(400);
+            at = await look(tab);
+            if(ok && at.shown !== text)
+                say(`the id ${text} is not on the screen (it shows ${at.shown})`);
+            if(!ok && !words.test(at.note))
+                say(`the id "${text}" says "${at.note}"`);
+
+        }
+        await shot(tab, "wrong");
+        // Escape returns to the board
+        await tab.focus(".pj-call input");
+        await tab.keyboard.press("Escape");
+        await tab.waitForFunction(() => window.office.place === "board" && !window.office.moving, null, {timeout: 45000}).catch(async () => say(`Escape does not return to the board (${JSON.stringify(await tab.evaluate(() => [location.hash, window.office]))})`));
+        await tab.close();
+
+    }
+
+    // a list that doesn't answer
+    {
+
+        const tab = await visit("#/matches?feed=top", {down: true});
+        await rest(tab, "a feed that doesn't answer");
+        const at = await look(tab);
+        if(at.reels || !/didn't answer/.test(at.note))
+            say(`a feed that doesn't answer shows ${at.reels} reels and "${at.note}"`);
+        await shot(tab, "down");
+        await tab.close();
+
+    }
+    for(const e of errors)
+        say(e);
+    console.log(`${w}px projector: board to the reels, pointing, filter, both shelves, ids and the failures checked`);
+
+}
+
+
 fs.mkdirSync(shots, {recursive: true});
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}/`;
@@ -1459,6 +1653,8 @@ try {
                 await lineup(browser, base, size, `http://127.0.0.1:${mockPort}`);
         if(wanted("hero"))
             await Promise.all(SIZES.map((size) => heroFile(browser, base, size, `http://127.0.0.1:${mockPort}`)));
+        if(wanted("projector"))
+            await Promise.all(SIZES.map((size) => projector(browser, base, size, `http://127.0.0.1:${mockPort}`)));
         if(wanted("file"))
             for(const size of SIZES)
                 await fileSheets(browser, base, size, `http://127.0.0.1:${mockPort}`);

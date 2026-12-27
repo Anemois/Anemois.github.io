@@ -10,6 +10,7 @@ import { buildFolder, folderMotion, standing, FOLDER } from "./stations/folder.j
 import { buildCabinet, drawerMotion, drawerCorners, SEARCH } from "./stations/cabinet.js";
 import { buildLineup, lineupView } from "./stations/lineup.js";
 import { lineupMotion } from "./stations/linemotion.js";
+import { buildProjectorWall, projectorView, projectorCorners } from "./stations/projector.js";
 import { bake } from "./parts.js";
 import { fit, createWalker } from "./camera.js";
 import { attachPointer } from "./pointer.js";
@@ -36,7 +37,7 @@ function boardView(aspect) {
 
 // the places: the board, the cabinet's top drawer close up, that drawer pulled out seen from above,
 // the desk top from the chair, and the line-up on the right wall
-function placeViews(cabinet, desk, lineup) {
+function placeViews(cabinet, desk, lineup, projector) {
 
     // the cabinet: the top drawer and its label card, seen a little from the room's side
     const cabLook = cabinet.localToWorld(new THREE.Vector3(0, 1.17, 0.34));
@@ -59,12 +60,14 @@ function placeViews(cabinet, desk, lineup) {
             drawer: (aspect) => aspect < 1 ? fit(drawLook, drawDirTall, 0.5, 0.6, 38, aspect) : fit(drawLook, drawDir, 0.58, 0.6, 38, aspect),
             desk: (aspect) => aspect < 0.9 ? fit(sheetLook, deskDir, FOLDER.w + 0.01, FOLDER.d + 0.02, 38, aspect) : fit(deskLook, deskDir, FOLDER.w * 2 + 0.14, FOLDER.d + 0.1, 38, aspect),
             lineup: lineupView(lineup),
+            projector: projectorView(projector),
         },
         // where a person stands before leaning in: in front of the cabinet, beside the chair
         stands: {
             cabinet: cabinet.localToWorld(new THREE.Vector3(-0.35, 1.62, 1.7)),
             desk: desk.localToWorld(new THREE.Vector3(-1.15, 1.62, 0.75)),
             lineup: lineup.localToWorld(new THREE.Vector3(0.3, 1.6, 3.6)),
+            projector: projector.localToWorld(new THREE.Vector3(0.4, 1.6, 3.4)),
         },
     };
 
@@ -111,7 +114,11 @@ export function createOffice(host, {onPick} = {}) {
     const lineup = buildLineup();
     lineup.position.set(W / 2, 0, 3.55);
     lineup.rotation.y = -Math.PI / 2;
-    scene.add(board, desk, cabinet, lineup);
+    // the projector's screen hangs on the left wall, past the window, its rack under it
+    const projector = buildProjectorWall();
+    projector.position.set(-W / 2, 0, 2.2);
+    projector.rotation.y = Math.PI / 2;
+    scene.add(board, desk, cabinet, lineup, projector);
     scene.updateMatrixWorld(true);
     desk.userData.bulb = desk.localToWorld(desk.userData.bulbLocal.clone());
     desk.userData.pool = desk.localToWorld(desk.userData.poolLocal.clone());
@@ -119,7 +126,7 @@ export function createOffice(host, {onPick} = {}) {
     const fillLight = lights.fill.intensity;
 
     const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 40);
-    const {views, stands} = placeViews(cabinet, desk, lineup);
+    const {views, stands} = placeViews(cabinet, desk, lineup, projector);
     const walker = createWalker(camera, views, stands, {drawer: "cabinet"});
     const slide = drawerMotion(cabinet);
     const line = lineupMotion(lineup, {camera, render: () => render()});
@@ -209,7 +216,7 @@ export function createOffice(host, {onPick} = {}) {
     ro.observe(host);
     render();
 
-    attachPointer(renderer.domElement, {camera, walker, render, targets: {cabinet, desk, board, lineup},
+    attachPointer(renderer.domElement, {camera, walker, render, targets: {cabinet, desk, board, lineup, projector},
         pick: (name) => onPick?.(name), hover: (id) => office.hover(id),
         // the folder's own motion counts as a move too, and a press finishes everything at once
         busy: () => carry.moving || line.moving, finish: () => office.finish()});
@@ -262,6 +269,13 @@ export function createOffice(host, {onPick} = {}) {
         // the line-up: who stands where, the light, the clipboard (stations/lineup.js), and points
         // of it on the screen
         line,
+        // the projector's screen, its rack's front and the two shelves, on the screen
+        projectorSpots() {
+
+            const c = projectorCorners(projector);
+            return {screen: c.screen.map(toScreen), rack: c.rack.map(toScreen), shelves: c.shelves.map(toScreen)};
+
+        },
         screen(points) {
 
             return points.map(toScreen);

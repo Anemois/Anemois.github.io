@@ -1,6 +1,7 @@
 // The office page: draws the 3D office, or the plain list of leads when 3D isn't available.
 // Each place in the room has an address (#/, #/players, #/players/<name>, #/desk, #/player/<id>,
-// #/heroes with ?rank= and ?view=table, #/hero/<name> with ?rank=);
+// #/heroes with ?rank= and ?view=table, #/hero/<name> with ?rank=, #/matches with ?feed=, ?hero=
+// and ?match=);
 // Back, Escape and the back button go up one step: the open folder goes back into its drawer or to
 // the hero who held it, the open drawer shuts, then the camera returns to the board. The leads on
 // the board are the menu: one walks to the cabinet, one to the line-up, the others open today's
@@ -14,6 +15,7 @@ import { createDesk } from "./casedesk.js";
 import { playerKind } from "./playerdesk.js";
 import { heroKind } from "./herodesk.js";
 import { createLineup } from "./heroline.js";
+import { createReels } from "./reelroom.js";
 import { lineState, lineAddress } from "./data/heroline.js";
 import { heroState } from "./data/herofile.js";
 
@@ -23,8 +25,8 @@ const backButton = document.getElementById("back");
 const leadNav = document.getElementById("leads");
 
 // address -> place in the room, and back
-const PLACES = {"": "board", "players": "cabinet", "desk": "desk", "player": "desk", "heroes": "lineup", "hero": "desk"};
-const ADDRESS = {board: "#/", cabinet: "#/players", desk: "#/desk", lineup: "#/heroes"};
+const PLACES = {"": "board", "players": "cabinet", "desk": "desk", "player": "desk", "heroes": "lineup", "hero": "desk", "matches": "projector"};
+const ADDRESS = {board: "#/", cabinet: "#/players", desk: "#/desk", lineup: "#/heroes", projector: "#/matches"};
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 
@@ -133,7 +135,7 @@ function upFrom() {
 
 
 // wire the office to the address bar, the keyboard and the back button
-function connect(office, drawer, desk, lineup) {
+function connect(office, drawer, desk, lineup, reels) {
 
     // where the picked folder stood in the drawer, for the next move to the desk
     let pickedFrom = null;
@@ -154,6 +156,7 @@ function connect(office, drawer, desk, lineup) {
             office.go(place, {instant: instant || reduced.matches});
         drawer.show(place, text, {instant});
         lineup.show(place === "lineup", queryFromHash(), {instant});
+        reels.show(place === "projector", queryFromHash());
         backButton.hidden = place === "board";
         backButton.innerHTML = listFromHash() != null ? "&larr; Hang the list up" : file ? "&larr; Put the file away" : text != null ? "&larr; Shut drawer" : "&larr; Board";
         document.body.dataset.place = place;
@@ -245,12 +248,13 @@ function connect(office, drawer, desk, lineup) {
 async function start() {
 
     // the snapshot loads while the room builds; the page says which it has, for the tests
-    let lineup = null, desk = null;
+    let lineup = null, desk = null, reels = null;
     const caseFile = openCaseFile({onChange: (f) => {
 
         document.body.dataset.data = f.info.status;
         lineup?.refresh();
         desk?.refresh();
+        reels?.refresh();
 
     }});
     window.officeData = caseFile.info;
@@ -275,7 +279,7 @@ async function start() {
 
             if(name.startsWith("lead:"))
                 return follow(LEADS.find((l) => l.id === name.slice(5)));
-            if(name === "lineup" && office.place === "lineup")
+            if(name === office.place && (name === "lineup" || name === "projector"))
                 return;
             // a click on the cabinet when you're already at it puts the cursor on the card
             if(name === "cabinet" && office.place !== "board" && office.place !== "desk")
@@ -296,7 +300,9 @@ async function start() {
         // the line-up of heroes on the right wall, and the list on its clipboard
         lineup = createLineup({office, caseFile, root: document.getElementById("lineup"), sheet: document.getElementById("line-sheet"),
             go, reduced: () => reduced.matches, onPick: (id) => heroes.ahead(id)});
-        wired = connect(office, drawer, desk, lineup);
+        // the projector on the left wall, its reels on the rack under the screen
+        reels = createReels({office, caseFile, root: document.getElementById("projector"), go, reduced: () => reduced.matches});
+        wired = connect(office, drawer, desk, lineup, reels);
         visit = wired.visit;
         card.addEventListener("submit", (e) => {
 

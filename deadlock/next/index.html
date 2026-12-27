@@ -49,6 +49,10 @@
         rel="stylesheet"
         href="./css/list.css"
     >
+    <link
+        rel="stylesheet"
+        href="./css/projector.css"
+    >
 
     <link rel="modulepreload" href="../../lib/three.js">
     <link rel="modulepreload" href="./office/room.js">
@@ -153,6 +157,14 @@
         hidden
     ></article>
 
+    <!-- the projector: what the screen shows, the reels on the rack and its controls (reelroom.js) -->
+    <section
+        id="projector"
+        class="projector away"
+        aria-label="The projector: recent matches"
+        inert
+    ></section>
+
     <!-- the places in the room as real links, for the keyboard; shown when one has focus -->
     <nav
         class="places"
@@ -163,6 +175,7 @@
         <a href="#/players">The filing cabinet</a>
         <a href="#/desk">The desk</a>
         <a href="#/heroes">The line-up</a>
+        <a href="#/matches">The projector</a>
 
     </nav>
 

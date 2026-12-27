@@ -10,6 +10,8 @@
 //     the skill orders of today's hero page is on the sheet, for every hero, at every rank, and every
 //     number and name of its items, matchups, rank, length, four weeks, changes and pros cards is on the
 //     file's other two sheets,
+//   - the projector's reels: today's match lists, both feeds and every hero filter, row by row on the
+//     shelf and the screen, and a match called up by id,
 //   - a failed search or a failed part of a player's file is told apart from "nothing there".
 //
 //   node dev/deadlock/data.mjs
@@ -470,6 +472,59 @@ try {
         expect(E.noGames && !E.missing.length && E.profile === null, "player: an account with no games is not told apart");
         const downAll = await neu.players.loadPlayer(neu.client.makeClient({base: "http://127.0.0.1:1", tries: 0}), 5);
         expect(!downAll.noGames && downAll.missing.includes("games") && downAll.missing.includes("profile"), "player: a dead API reads as an account with no games");
+
+    }
+
+    // ------------------------------------------------ the projector's reels
+    // every row of today's #/matches (both feeds, every hero filter) against the reels on the shelf and
+    // the screen each one runs: the same matches in the same order, and every value of the row (rank,
+    // each hero with its player and K/D/A, both teams' souls or kills, length, when, the pros) on the screen
+    {
+
+        const {matchesView} = await load("deadlock/matches.js"), rl = await load("deadlock/next/data/reels.js"), {screenPaper} = await load("deadlock/next/papers/matches/screen.js");
+        const L = old.ui.lookups(structuredClone(S)), H = neu.lookups.makeLookups(S).hero;
+        const unesc = (s) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+        const text = (html) => unesc(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+        // the Eternus feed from one fake answer, for both codes: the newest twelve of the pros' matches
+        const live = S.pro.recent.slice(3, 15);
+        const api = {gql: async (q) => (q.includes("match_players(") ? {match_players: live.flatMap((m) => [{match_id: m.id}, {match_id: m.id}])}
+            : {matches: live.map((m) => ({match_id: m.id, start_time: m.t, duration_s: m.d, average_badge: m.avg, winning_team: m.win,
+                players: m.teams.flatMap((t, i) => t.map((p) => ({account_id: p.a, team: `Team${i}`, hero_id: p.h, kills: p.k, deaths: p.de, assists: p.as, net_worth: p.nw})))}))})};
+        const newTop = await rl.topFeed(api);
+        let rows = 0, values = 0;
+        for(const feed of ["pro", "top"])
+            for(const hero of [null, ...Object.keys(S.assets.heroes).map(Number)]) {
+
+                const slug = hero == null ? undefined : L.H(hero).slug;
+                const html = await matchesView({S, L, api, live: (k, fn) => fn()}, {feed: feed === "top" ? "top" : undefined, hero: slug});
+                const was = [...html.matchAll(/<a class="mrow" href="[^"]*match\/(\d+)">([\s\S]*?)<\/a>/g)];
+                const reels = rl.shelf(feed === "pro" ? S.pro.recent : newTop, H, hero);
+                const where = `reels ${feed} ${slug || "any hero"}`;
+                same(reels.map((r) => String(r.id)), was.map((m) => m[1]), `${where}: other matches, or in another order, than today's list`);
+                for(const [i, m] of was.entries()) {
+
+                    const r = reels[i];
+                    if(!r)
+                        break;
+                    const screen = screenPaper(r), shown = text(screen) + " " + [...screen.matchAll(/title="([^"]*)"/g)].map((t) => unesc(t[1])).join(" | ");
+                    const row = m[2];
+                    const want = [...row.matchAll(/title="([^"]*)"/g)].map((t) => unesc(t[1])).filter((t) => !/^Team (souls|kills)$/.test(t))
+                        .concat([...row.matchAll(/<(?:b|small)[^>]*>([^<]*)<\/(?:b|small)>/g)].map((t) => unesc(t[1]).trim()).filter(Boolean));
+                    for(const v of want.flatMap((v) => (v.includes(", ") && /class="pros"/.test(row) && row.includes(v) ? v.split(", ") : [v])))
+                        expect(shown.includes(v), `${where}, match ${m[1]}: today's row shows "${v}", the screen doesn't`);
+                    values += want.length;
+                    rows++;
+
+                }
+
+            }
+        // the address keeps what it was given; an id is called up, a wrong or unknown one says so
+        same(rl.reelAddress(rl.reelState("feed=top&hero=lash&match=123")), "#/matches?feed=top&hero=lash&match=123", "reels: the address changes on the way through");
+        same(rl.reelAddress(rl.reelState("feed=nope")), "#/matches", "reels: an unknown feed is not the pros'");
+        same((await rl.callUp(api, String(live[0].id))).match?.id, live[0].id, "reels: a match id is not called up");
+        same(await rl.callUp(api, "12ab"), {wrong: "12ab"}, "reels: a wrong id is not told apart");
+        same(await rl.callUp({gql: async () => ({matches: []})}, "77"), {none: "77"}, "reels: an unknown id is not told apart");
+        console.log(`reels: ${rows} rows and ${values} values of today's match lists are on the shelf and the screen`);
 
     }
 
