@@ -106,7 +106,7 @@ half (with what is missing).
 3. **The board is the menu.** All eight leads pinned as objects with string,
    hover light and labels. A lead whose station isn't built yet opens the
    current page. Done when: a newcomer can tell what each lead opens, with
-   mouse, touch and keyboard. Status: open
+   mouse, touch and keyboard. Status: done (this commit)
 4. **Data underneath.** `data/` rewritten: client, snapshot loading, lookups,
    player search. Done when: a Node test shows the same results as the old code
    on the same input. Status: open

@@ -31,6 +31,11 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 27, goal 3 (board is the menu).** Eight leads (list in `next/leads.js`), each its own
+  object swinging off its pin with a glint spot; HTML labels from `office/labels.js` follow them.
+  Mouse, touch, Tab and Enter work; the suspect walks to the cabinet, the rest open `../index.html#/...`.
+  Board view is closer (board about 55% of 1440 px). At 390 px the pictures are ~55 px and the
+  labels carry the meaning; the top fifth of that view is empty. Place aim in office.mjs is now 100 calls.
 - **Dec 27, goal 2 (camera walks).** Board `#/`, cabinet `#/players`, desk `#/desk`:
   click the cabinet or desk, Back/Escape/"Board" button return, any key or click
   finishes a walk, reduced motion cuts. `bake()` in parts.js merges still parts

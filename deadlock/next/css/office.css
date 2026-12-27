@@ -158,3 +158,81 @@ body[data-office="plain"] .back {
     display: none;
 
 }
+
+
+/* the labels under the leads: typed slips of card, lined up with their papers by labels.js */
+.board-leads {
+
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    transition: opacity 0.18s;
+
+}
+
+
+.board-leads.away {
+
+    visibility: hidden;
+    opacity: 0;
+
+}
+
+
+.lead-label {
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: var(--label-width, 180px);
+    padding: 0.18em 0.55em 0.22em;
+    background: #e6e3da;
+    color: #141414;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6);
+    font-size: var(--label-size, 14px);
+    line-height: 1.15;
+    text-align: center;
+    text-decoration: none;
+    transform-origin: 50% 0;
+    pointer-events: auto;
+    transition: background 0.15s, box-shadow 0.15s;
+
+}
+
+
+.lead-label b {
+
+    display: block;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+
+}
+
+
+.lead-label span {
+
+    display: block;
+    font-size: 0.72em;
+    letter-spacing: 0.03em;
+    color: #3a3a3a;
+
+}
+
+
+.board-leads.small .lead-label span {
+
+    display: none;
+
+}
+
+
+/* the lead that is lifted: the slip lights up and gets a red underline, the one colour in the room */
+.lead-label.lit,
+.lead-label:focus-visible {
+
+    background: #fbfaf5;
+    box-shadow: 0 0 0 2px #9e1b1b, 0 4px 14px rgba(0, 0, 0, 0.75);
+    outline: none;
+
+}

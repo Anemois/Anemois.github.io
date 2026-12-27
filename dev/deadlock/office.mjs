@@ -4,8 +4,12 @@
 //   - ?nogl shows the plain list of leads instead,
 //   - the camera walks between board, cabinet and desk: every pair both ways, a key halfway finishes
 //     the walk, Back undoes it, Escape returns to the board, an address opens its place directly,
-//     reduced motion cuts, and every place stays under 70 draw calls,
-//   - saves a picture of each width.
+//     reduced motion cuts, and every place stays under 100 draw calls,
+//   - the board is the menu: eight leads, each with a readable label lined up under its picture and
+//     clear of the others; pointing at one or reaching its label with Tab lifts it; the suspect
+//     walks to the cabinet by mouse, touch and keyboard, the others open today's pages; the labels
+//     hide away from the board,
+//   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
 //   SHOTS=/some/dir node dev/deadlock/office.mjs  where the pictures go (default /tmp/office-shots)
@@ -170,8 +174,8 @@ async function walks(browser, base, size) {
         let info = await tab.evaluate(() => ({...window.office}));
         if(info.place !== a || info.moving)
             fail(`${w}px: ${ROUTES[a]} opened at "${info.place}" (moving ${info.moving}) instead of ${a}`);
-        if(info.calls >= 70)
-            fail(`${w}px: ${info.calls} draw calls at the ${a} (aim: under 70)`);
+        if(info.calls >= 100)
+            fail(`${w}px: ${info.calls} draw calls at the ${a} (aim: under 100)`);
         await tab.screenshot({path: path.join(shots, `place-${a}-${w}.png`)});
         console.log(`${w}px ${a}: ${info.calls} draw calls`);
         for(const b of names) {
@@ -231,6 +235,140 @@ async function reducedMotion(browser, base) {
 }
 
 
+const LEAD_IDS = ["heroes", "players", "matches", "board", "items", "pro", "leaderboard", "patches"];
+
+
+// the labels' boxes on the screen, and whether the nav holding them shows
+const labelBoxes = (tab) => tab.evaluate(() => ({
+    shown: getComputedStyle(document.getElementById("leads")).visibility === "visible",
+    boxes: [...document.querySelectorAll("#leads .lead-label")].map((a) => {
+
+        const r = a.getBoundingClientRect();
+        return {id: a.dataset.lead, href: a.getAttribute("href"), text: a.textContent, x: r.x, y: r.y, w: r.width, h: r.height, size: parseFloat(getComputedStyle(a.querySelector("b")).fontSize)};
+
+    }),
+}));
+
+
+// the screen point of a lead's picture: a little above its label's top edge
+const pictureOf = (box) => ({x: box.x + box.w / 2, y: box.y - 22});
+
+
+// the board as the menu, at one size
+async function leads(browser, base, size) {
+
+    const [w, h] = size;
+    let tab = await open(browser, base, size, "#/");
+    await tab.waitForTimeout(400);
+    let {shown, boxes} = await labelBoxes(tab);
+    if(!shown)
+        fail(`${w}px: the lead labels don't show at the board`);
+    if(boxes.map((b) => b.id).join() !== LEAD_IDS.join())
+        fail(`${w}px: leads are ${boxes.map((b) => b.id).join()}`);
+    for(const b of boxes) {
+
+        if(b.href !== (b.id === "players" ? "#/players" : `../index.html#/${b.id}`))
+            fail(`${w}px: the ${b.id} label links to ${b.href}`);
+        if(b.size < 10.5)
+            fail(`${w}px: the ${b.id} label is ${b.size}px, too small to read`);
+        if(b.x < 0 || b.y < 0 || b.x + b.w > w || b.y + b.h > h)
+            fail(`${w}px: the ${b.id} label sits off the screen`);
+        for(const o of boxes)
+            if(o !== b && b.x < o.x + o.w - 1 && o.x < b.x + b.w - 1 && b.y < o.y + o.h - 1 && o.y < b.y + b.h - 1)
+                fail(`${w}px: the ${b.id} and ${o.id} labels overlap`);
+
+    }
+    await tab.screenshot({path: path.join(shots, `leads-${w}.png`)});
+
+    // the mouse over a lead's picture lifts that lead and lights its label
+    const players = boxes.find((b) => b.id === "players");
+    if(w > 600) {
+
+        const at = pictureOf(boxes.find((b) => b.id === "matches"));
+        await tab.mouse.move(at.x, at.y);
+        await tab.waitForTimeout(500);
+        const lit = await tab.evaluate(() => [window.office.lead, document.querySelector(".lead-label.lit")?.dataset.lead]);
+        if(lit[0] !== "matches" || lit[1] !== "matches")
+            fail(`${w}px: the mouse over the crime-scene photo lifted "${lit[0]}" and lit "${lit[1]}"`);
+        await tab.screenshot({path: path.join(shots, `leads-lifted-${w}.png`)});
+        await tab.mouse.move(5, h - 5);
+        await tab.waitForTimeout(400);
+        if(await tab.evaluate(() => window.office.lead))
+            fail(`${w}px: moving off the lead left it lifted`);
+        // nothing draws once the lift has settled
+        const f = await tab.evaluate(() => window.office.frames);
+        await tab.waitForTimeout(600);
+        if(await tab.evaluate(() => window.office.frames) !== f)
+            fail(`${w}px: frames still drawn after a lead settled`);
+        // a click on the suspect walks to the cabinet, and the labels hide
+        const p = pictureOf(players);
+        await tab.mouse.click(p.x, p.y);
+        await tab.waitForFunction(() => window.office.place === "cabinet", null, {timeout: 10000}).catch(() => {});
+        await still(tab);
+        if(await tab.evaluate(() => window.office.place !== "cabinet" || location.hash !== "#/players"))
+            fail(`${w}px: a click on the blacked-out person didn't walk to the cabinet`);
+        if((await labelBoxes(tab)).shown)
+            fail(`${w}px: the lead labels still show at the cabinet`);
+        await tab.goBack();
+        await tab.waitForFunction(() => window.office.place === "board" && !window.office.moving, null, {timeout: 10000}).catch(() => {});
+        if(!(await labelBoxes(tab)).shown)
+            fail(`${w}px: the lead labels didn't come back with the board`);
+        // a click on another lead loads today's page for it (whose own errors aren't this test's)
+        for(const e of tab.errors)
+            fail(`${w}px: ${e}`);
+        tab.errors = [];
+        const tag = pictureOf(boxes.find((b) => b.id === "items"));
+        await Promise.all([tab.waitForRequest((r) => r.isNavigationRequest() && /\/deadlock\/index\.html$/.test(r.url()), {timeout: 10000}).catch(() => fail(`${w}px: a click on the evidence tag didn't open #/items`)), tab.mouse.click(tag.x, tag.y)]);
+
+    }
+    for(const e of tab.errors)
+        fail(`${w}px: ${e}`);
+    await tab.close();
+
+    // the keyboard: Tab reaches every label in board order, each lifts its lead, Enter follows it
+    tab = await open(browser, base, size, "#/");
+    await tab.waitForTimeout(300);
+    const seen = [];
+    for(let i = 0; i < 12 && seen.length < 8; i++) {
+
+        await tab.keyboard.press("Tab");
+        const now = await tab.evaluate(() => [document.activeElement?.dataset.lead, window.office.lead]);
+        if(now[0]) {
+
+            seen.push(now[0]);
+            if(now[1] !== now[0])
+                fail(`${w}px: Tab onto the ${now[0]} label lifted "${now[1]}"`);
+            if(now[0] === "players") {
+
+                await tab.waitForTimeout(500);
+                await tab.screenshot({path: path.join(shots, `leads-focus-${w}.png`)});
+
+            }
+
+        }
+
+    }
+    if(seen.join() !== LEAD_IDS.join())
+        fail(`${w}px: Tab reached ${seen.join()}`);
+    await tab.focus('#leads [data-lead="players"]');
+    await tab.keyboard.press("Enter");
+    await tab.waitForFunction(() => window.office.place === "cabinet", null, {timeout: 10000}).catch(() => fail(`${w}px: Enter on the Players label didn't walk to the cabinet`));
+    await tab.close();
+
+    // touch: a tap on the suspect's picture walks to the cabinet
+    tab = await open(browser, base, size, "#/", {hasTouch: true, isMobile: w < 600});
+    await tab.waitForTimeout(300);
+    ({boxes} = await labelBoxes(tab));
+    const p = pictureOf(boxes.find((b) => b.id === "players"));
+    await tab.touchscreen.tap(p.x, p.y);
+    await tab.waitForFunction(() => window.office.place === "cabinet", null, {timeout: 10000}).catch(() => fail(`${w}px: a tap on the blacked-out person didn't walk to the cabinet`));
+    for(const e of tab.errors)
+        fail(`${w}px: ${e}`);
+    await tab.close();
+
+}
+
+
 fs.mkdirSync(shots, {recursive: true});
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}/`;
@@ -240,6 +378,8 @@ try {
     for(const size of SIZES)
         await office(browser, base, size);
     await plain(browser, base);
+    for(const size of SIZES)
+        await leads(browser, base, size);
     for(const size of SIZES)
         await walks(browser, base, size);
     await reducedMotion(browser, base);

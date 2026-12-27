@@ -1,11 +1,12 @@
 // Grey textures drawn in code: wood, cork, plaster, paper, and the window blind's light mask.
+// The pictures on the board's leads are in leadart.js and leadpapers.js.
 // Every texture is a canvas, so nothing is downloaded.
 
 import * as THREE from "../../../lib/three.js";
 
 
 // a seeded random, so the room looks the same on every load
-function rng(seed) {
+export function rng(seed) {
 
     let s = seed >>> 0;
     return () => {
@@ -18,7 +19,7 @@ function rng(seed) {
 }
 
 
-function canvas(w, h, draw) {
+export function canvas(w, h, draw) {
 
     const c = document.createElement("canvas");
     c.width = w;
@@ -184,66 +185,6 @@ export function paperTexture(seed = 1, {lines = 14, photo = false, title = true}
             g.fillRect(24, y, (w - 48) * (0.55 + r() * 0.45), 4);
 
         }
-
-    });
-
-}
-
-
-// a photograph: a figure in silhouette against a grey wall, with a white border
-export function silhouetteTexture() {
-
-    return canvas(256, 320, (g, w, h) => {
-
-        g.fillStyle = "rgb(225,224,220)";
-        g.fillRect(0, 0, w, h);
-        const grad = g.createLinearGradient(0, 16, 0, h - 50);
-        grad.addColorStop(0, "rgb(150,150,150)");
-        grad.addColorStop(1, "rgb(90,90,90)");
-        g.fillStyle = grad;
-        g.fillRect(16, 16, w - 32, h - 66);
-        // head, hat and shoulders
-        g.fillStyle = "rgb(10,10,10)";
-        g.beginPath();
-        g.ellipse(w / 2, 120, 34, 40, 0, 0, Math.PI * 2);
-        g.fill();
-        g.fillRect(w / 2 - 62, 82, 124, 10);
-        g.beginPath();
-        g.moveTo(w / 2 - 36, 84);
-        g.lineTo(w / 2 - 30, 52);
-        g.lineTo(w / 2 + 30, 52);
-        g.lineTo(w / 2 + 36, 84);
-        g.fill();
-        g.beginPath();
-        g.moveTo(w / 2 - 96, h - 50);
-        g.quadraticCurveTo(w / 2 - 90, 170, w / 2, 165);
-        g.quadraticCurveTo(w / 2 + 90, 170, w / 2 + 96, h - 50);
-        g.fill();
-
-    });
-
-}
-
-
-// a corner of a street map: blocks and a river
-export function mapTexture() {
-
-    const r = rng(21);
-    return canvas(300, 240, (g, w, h) => {
-
-        g.fillStyle = "rgb(200,198,192)";
-        g.fillRect(0, 0, w, h);
-        g.fillStyle = "rgb(150,150,148)";
-        for(let x = 10; x < w; x += 34)
-            for(let y = 10; y < h; y += 30)
-                if(r() > 0.15)
-                    g.fillRect(x, y, 26 + r() * 4, 22);
-        g.strokeStyle = "rgb(90,90,90)";
-        g.lineWidth = 12;
-        g.beginPath();
-        g.moveTo(0, h * 0.7);
-        g.bezierCurveTo(w * 0.3, h * 0.5, w * 0.6, h * 0.95, w, h * 0.6);
-        g.stroke();
 
     });
 

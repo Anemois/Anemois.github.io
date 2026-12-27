@@ -3,11 +3,12 @@
 
 import * as THREE from "../../../lib/three.js";
 import { floorTexture, plasterTexture, woodTexture, blindsMask } from "./textures.js";
-import { buildBoard } from "./stations/board.js";
+import { buildBoard, leadMotion, labelAnchor } from "./stations/board.js";
 import { buildDesk } from "./stations/desk.js";
 import { buildCabinet } from "./stations/cabinet.js";
 import { grey, part, bake } from "./parts.js";
 import { fit, createWalker } from "./camera.js";
+import { attachPointer } from "./pointer.js";
 
 // the room's size in metres: x across, y up, z toward the viewer (the back wall is at z = BACK)
 const W = 8, H = 3.2, BACK = -3, FRONT = 6;
@@ -157,7 +158,7 @@ function boardView(aspect) {
 
     const pos = new THREE.Vector3(0.3, 1.62, 4.8);
     const dist = pos.z - BACK;
-    const span = Math.max(3.0, Math.min(7.2, 4.5 * aspect));
+    const span = Math.max(2.8, Math.min(5.2, 3.3 * aspect));
     const halfH = span / 2 / aspect;
     const fov = Math.min(68, THREE.MathUtils.radToDeg(2 * Math.atan(halfH / dist)));
     // on a tall screen, aim a little lower so the desk comes up under the board
@@ -212,7 +213,10 @@ export function createOffice(host, {onPick} = {}) {
     const shell = buildShell();
     bake(shell, shell.userData.keep);
     scene.add(shell);
-    const board = bake(buildBoard());
+    // the leads stay their own objects, so each can lift off the cork
+    const board = buildBoard();
+    bake(board, board.userData.leads);
+    const motion = leadMotion(board);
     board.position.set(0, 1.78, BACK + 0.02);
     const desk = bake(buildDesk());
     // the desk stands in the middle of the room, its drawers toward the board, so you face it as a
@@ -237,7 +241,7 @@ export function createOffice(host, {onPick} = {}) {
     const aspect = () => (host.clientWidth || 1) / (host.clientHeight || 1);
     walker.snap("board", aspect());
 
-    const info = {frames: 0, calls: 0, triangles: 0, place: "board", moving: false, progress: 1};
+    const info = {frames: 0, calls: 0, triangles: 0, place: "board", moving: false, progress: 1, lead: null};
     let queued = false, last = 0;
     const draw = (now) => {
 
@@ -256,8 +260,10 @@ export function createOffice(host, {onPick} = {}) {
         // a move advances by the real time since the last frame, at most a tenth of a second
         // (the browser test can hold a move at a point along it, to take its picture)
         const held = walker.state.move && office.holdAt !== null && walker.state.move.time / walker.state.move.duration >= office.holdAt;
-        const moving = held || walker.step(Math.min(0.1, last ? (now - last) / 1000 : 0));
-        last = moving ? now : 0;
+        const dt = Math.min(0.1, last ? (now - last) / 1000 : 0);
+        const moving = held || walker.step(dt);
+        const lifting = motion.step(dt);
+        last = moving || lifting ? now : 0;
         renderer.render(scene, camera);
         info.frames++;
         info.calls = renderer.info.render.calls;
@@ -265,7 +271,8 @@ export function createOffice(host, {onPick} = {}) {
         info.place = walker.state.place;
         info.moving = moving;
         info.progress = walker.state.move ? walker.state.move.time / walker.state.move.duration : 1;
-        if(moving && !held)
+        office.onDraw?.();
+        if((moving && !held) || lifting)
             render();
 
     };
@@ -284,62 +291,39 @@ export function createOffice(host, {onPick} = {}) {
     ro.observe(host);
     render();
 
-    // what a click on the room points at: the cabinet, the desk (with its chair) or the board
-    const ray = new THREE.Raycaster();
-    const targets = {cabinet, desk, board};
-    function pick(x, y) {
-
-        const r = renderer.domElement.getBoundingClientRect();
-        ray.setFromCamera(new THREE.Vector2((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1), camera);
-        const hit = ray.intersectObjects(Object.values(targets), true)[0];
-        if(!hit)
-            return null;
-        for(let o = hit.object; o; o = o.parent)
-            for(const [name, t] of Object.entries(targets))
-                if(o === t)
-                    return name;
-        return null;
-
-    }
-    const canvas = renderer.domElement;
-    // a press during a move finishes it and does nothing else
-    canvas.addEventListener("pointerdown", (e) => {
-
-        if(walker.state.move) {
-
-            walker.finish();
-            render();
-            e.preventDefault();
-            canvas.dataset.swallow = "1";
-
-        }
-
-    });
-    canvas.addEventListener("click", (e) => {
-
-        if(canvas.dataset.swallow) {
-
-            delete canvas.dataset.swallow;
-            return;
-
-        }
-        const name = pick(e.clientX, e.clientY);
-        if(name)
-            onPick?.(name);
-
-    });
-    canvas.addEventListener("pointermove", (e) => {
-
-        if(e.pointerType !== "mouse" || walker.state.move)
-            return;
-        const name = pick(e.clientX, e.clientY);
-        canvas.style.cursor = name && name !== walker.state.place && name !== "board" ? "pointer" : "";
-
-    });
+    attachPointer(renderer.domElement, {camera, walker, render, targets: {cabinet, desk, board},
+        pick: (name) => onPick?.(name), hover: (id) => office.hover(id)});
 
     const office = {
 
         render, info, scene, camera, holdAt: null,
+        // called after every frame, and with the lead id whenever the lifted lead changes
+        onDraw: null, onHover: null,
+        // lift one lead (by id), or drop them all with null
+        hover(id) {
+
+            if(id === motion.current)
+                return;
+            motion.set(id);
+            info.lead = id;
+            office.onHover?.(id);
+            render();
+
+        },
+        // where each lead's label goes on the screen, in CSS pixels, and how big the board is there
+        leadSpots() {
+
+            const r = renderer.domElement.getBoundingClientRect();
+            const toScreen = (v) => {
+
+                const p = board.localToWorld(v.clone()).project(camera);
+                return {x: (p.x + 1) / 2 * r.width, y: (1 - p.y) / 2 * r.height};
+
+            };
+            const metre = toScreen(new THREE.Vector3(1, 0, 0.05)).x - toScreen(new THREE.Vector3(0, 0, 0.05)).x;
+            return board.userData.leads.map((p) => ({id: p.userData.lead, ...toScreen(labelAnchor(p)), tilt: p.userData.tilt, metre}));
+
+        },
         get place() {
 
             return walker.state.place;
@@ -376,7 +360,7 @@ export function createOffice(host, {onPick} = {}) {
 
             ro.disconnect();
             renderer.dispose();
-            canvas.remove();
+            renderer.domElement.remove();
 
         },
 

@@ -1,10 +1,14 @@
 // The office page: draws the 3D office, or the plain list of leads when 3D isn't available.
 // Each place in the room has an address (#/, #/players, #/desk); Back, Escape and the back
-// button return to the board. Add ?nogl to the address to see the plain page on purpose.
+// button return to the board. The leads on the board are the menu: one walks to the cabinet, the
+// others open today's pages until their stations are built. Add ?nogl to see the plain page.
+
+import { LEADS } from "./leads.js";
 
 const officeHost = document.getElementById("office");
 const plain = document.getElementById("plain");
 const backButton = document.getElementById("back");
+const leadNav = document.getElementById("leads");
 
 // address -> place in the room, and back
 const PLACES = {"": "board", "players": "cabinet", "desk": "desk"};
@@ -58,6 +62,9 @@ function connect(office) {
     const show = (instant) => {
 
         const place = placeFromHash();
+        // a lead lifted by the click that left the board lies back down
+        if(place !== "board")
+            office.hover(null);
         office.go(place, {instant: instant || reduced.matches});
         backButton.hidden = place === "board";
         document.body.dataset.place = place;
@@ -117,10 +124,27 @@ async function start() {
         return showPlain();
     try {
 
-        const { createOffice } = await import("./office/room.js");
-        // a click on the cabinet or the desk goes there, the same as following its address
+        const [{ createOffice }, { createLabels }] = await Promise.all([import("./office/room.js"), import("./office/labels.js")]);
+        // a click on the cabinet or the desk goes there, the same as following its address; a
+        // click on a lead follows it
         let visit = null;
-        const office = createOffice(officeHost, {onPick: (name) => visit?.(name)});
+        const follow = (lead) => {
+
+            if(lead.place)
+                return visit?.(lead.place);
+            // the lead lifts for a moment, so a tap shows what it hit, then today's page opens
+            office.hover(lead.id);
+            setTimeout(() => location.assign(lead.href), 160);
+
+        };
+        const office = createOffice(officeHost, {onPick: (name) => {
+
+            if(name.startsWith("lead:"))
+                return follow(LEADS.find((l) => l.id === name.slice(5)));
+            visit?.(name);
+
+        }});
+        createLabels(leadNav, office, LEADS, follow);
         visit = connect(office);
         // for the browser test: frame and draw-call counts, the place and whether a move runs
         window.office = office.info;
