@@ -260,10 +260,18 @@ function crownTexture(team, text) {
     g.beginPath();
     g.arc(64, 64, 56, 0, Math.PI * 2);
     g.stroke();
-    g.fillStyle = team === 0 ? "#111" : "#f2f2f2";
-    g.font = "700 62px Georgia, serif";
+    // the white crowns' letters are inked heavy and traced over, so they read under the lamp
+    g.fillStyle = team === 0 ? "#000" : "#f2f2f2";
+    g.font = "900 66px Georgia, serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
+    if(team === 0) {
+
+        g.strokeStyle = "#000";
+        g.lineWidth = 4;
+        g.strokeText(text, 64, 68);
+
+    }
     g.fillText(text, 64, 68);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -278,7 +286,7 @@ function buildPiece(team) {
     const g = new THREE.Group();
     const body = new THREE.Mesh(pawnGeo, pawnLook(team));
     body.castShadow = true;
-    const crown = new THREE.Mesh(new THREE.PlaneGeometry(0.036, 0.036), new THREE.MeshStandardMaterial({roughness: 0.5, transparent: true}));
+    const crown = new THREE.Mesh(new THREE.PlaneGeometry(0.036, 0.036), new THREE.MeshStandardMaterial({roughness: 0.9, transparent: true}));
     crown.rotation.x = -Math.PI / 2;
     crown.position.y = PIECE_H + 0.0006;
     // the crown is a square texture over a round crown: cut it round

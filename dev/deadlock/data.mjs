@@ -619,7 +619,11 @@ try {
         expect(sheets >= 6, `review: only ${sheets} sheets of today's review were compared`);
         // a match without the analysis has only the scoreboard
         same(mf.sheetsOf({A: null}).map((x) => x.k), ["match"], "review: a match without its analysis offers the review's sheets");
-        same(mf.matchState("tab=fights&p=12&feed=top"), {tab: "fights", p: 12, feed: "top", hero: null, match: null, tu: null, dm: null}, "review: the address doesn't keep the sheet and player");
+        same(mf.matchState("tab=fights&p=12&feed=top"), {tab: "fights", p: 12, feed: "top", hero: null, match: null, tu: null, dm: null, t: 0, m: [], c: null, f: null}, "review: the address doesn't keep the sheet and player");
+        // the Board (goal 18): the second, the heroes marked, the finding and the sheet to go back to
+        same(mf.matchState("tab=board&t=905&m=3.9&c=fights&f=deaths"), {tab: "board", p: null, feed: null, hero: null, match: null, tu: null, dm: null, t: 905, m: [3, 9], c: "fights", f: "deaths"}, "board: the address doesn't keep the second, the heroes, the finding or the sheet");
+        same(mf.matchAddress(5, {feed: "top"}, {tab: "board", p: 7, t: 905, m: [3, 9, 3], c: "fights", f: "deaths"}), "#/match/5?tab=board&p=7&t=905&m=3.9&c=fights&f=deaths&feed=top", "board: its address is wrong");
+        same(mf.backSheet(mf.matchState("tab=board&c=died")), "deaths", "board: a death's time doesn't lead back to the deaths");
         same(mf.matchAddress(5, {feed: "top"}, {tab: "mistakes", p: 7}), "#/match/5?tab=mistakes&p=7&feed=top", "review: a sheet's address is wrong");
         console.log(`review: ${reviewed} values of today's review cards in ${sheets} sheets are on the review's sheets`);
 
@@ -687,9 +691,15 @@ try {
                 await compare("deaths", ["deathmap"], "deaths", {dm: "mid"});
 
             }
-            // nothing but the times that open today's board link to today's match page any more
-            for(const k of has)
-                expect(!/\.\.\/index\.html#\/match\/\d+(?!\d)(?!\?tab=board)/.test(matchPaper(F, {H: N.hero, I: N.item}, {tab: k, sheets: mf.sheetsOf(F), addressOf})), `match ${m.id}: the ${k} sheet links to today's match page other than its board`);
+            // nothing in the file links to today's page any more: its times lead to the Board on the table
+            for(const k of has) {
+
+                const html = matchPaper(F, {H: N.hero, I: N.item}, {tab: k, sheets: mf.sheetsOf(F), addressOf});
+                expect(!/\.\.\/index\.html/.test(html), `match ${m.id}: the ${k} sheet links to today's page`);
+                if(k !== "board" && F.A?.paths && F.board)
+                    expect(!/class="to-board"/.test(html) || /class="to-board" href="#\/match\/\d+\?tab=board&amp;t=\d+|class="to-board" href="#\/match\/\d+\?tab=board&t=\d+/.test(html), `match ${m.id}: the ${k} sheet's times don't lead to the Board`);
+
+            }
 
         }
         expect(laterSheets >= 6, `souls, time, deaths: only ${laterSheets} of today's cards were compared`);

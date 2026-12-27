@@ -18,6 +18,9 @@ import { matchKind } from "./matchdesk.js";
 import { createLineup } from "./heroline.js";
 import { createReels } from "./reelroom.js";
 import { createMapTable } from "./maptable.js";
+import { createMatchTable } from "./matchtable.js";
+import { matchState, matchAddress, backSheet } from "./data/matchfile.js";
+import { CASES } from "./match/board.js";
 import { lineState, lineAddress } from "./data/heroline.js";
 import { heroState } from "./data/herofile.js";
 import { reelState, reelAddress } from "./data/reels.js";
@@ -67,6 +70,9 @@ function showPlain() {
 // the place the address names (anything unknown is the board), and the name searched for in it
 function placeFromHash() {
 
+    // a match's Board lies on the map table
+    if(boardFromHash())
+        return "table";
     return PLACES[location.hash.replace(/^#\/?/, "").split(/[/?]/)[0]] ?? "board";
 
 }
@@ -117,6 +123,10 @@ function fileFromHash() {
 const queryFromHash = () => location.hash.split("?")[1] || "";
 
 
+// a match's file open on its Board (#/match/<id>?tab=board)
+const boardFromHash = () => /^#\/match\/[^?]+\?(.*&)?tab=board(&|$)/.test(location.hash);
+
+
 // the full list of heroes held up at the line-up: the rank it is at, or null
 function listFromHash() {
 
@@ -133,6 +143,12 @@ function upFrom() {
     const file = fileFromHash();
     if(file?.kind === "hero")
         return lineAddress({rank: heroState(file.query).rank});
+    if(file?.kind === "match" && boardFromHash()) {
+
+        const q = matchState(file.query);
+        return matchAddress(file.key, q, {tab: backSheet(q), p: q.p, tu: q.tu, dm: q.dm});
+
+    }
     if(file?.kind === "match")
         return reelAddress(reelState(file.query));
     if(listFromHash() != null)
@@ -143,7 +159,7 @@ function upFrom() {
 
 
 // wire the office to the address bar, the keyboard and the back button
-function connect(office, drawer, desk, lineup, reels, table) {
+function connect(office, drawer, desk, lineup, reels, table, matchBoard) {
 
     // where the picked folder stood in the drawer, for the next move to the desk
     let pickedFrom = null;
@@ -166,8 +182,9 @@ function connect(office, drawer, desk, lineup, reels, table) {
         lineup.show(place === "lineup", queryFromHash(), {instant});
         reels.show(place === "projector", queryFromHash());
         table.show(place === "table");
+        matchBoard.show(boardFromHash());
         backButton.hidden = place === "board";
-        backButton.innerHTML = listFromHash() != null ? "&larr; Hang the list up" : file ? "&larr; Put the file away" : text != null ? "&larr; Shut drawer" : "&larr; Board";
+        backButton.innerHTML = boardFromHash() ? `&larr; Back to ${CASES[matchState(queryFromHash()).c]?.[0].toLowerCase() || "the file"}` : listFromHash() != null ? "&larr; Hang the list up" : file ? "&larr; Put the file away" : text != null ? "&larr; Shut drawer" : "&larr; Board";
         document.body.dataset.place = place;
 
     };
@@ -249,7 +266,7 @@ function connect(office, drawer, desk, lineup, reels, table) {
     });
     backButton.addEventListener("click", leave);
     show(true);
-    return {visit, searchFor, openFile, turnTo};
+    return {visit, searchFor, openFile, turnTo, leave};
 
 }
 
@@ -305,17 +322,20 @@ async function start() {
             reduced: () => reduced.matches, onPick: (id, {u, v}) => wired?.openFile(id, office.drawerPoint(u, v))});
         const go = (address, how) => wired.turnTo(address, how);
         let heroes = null;
+        // the map table in the near corner, its tools over it (maptable.js); a match's Board lies on it (matchtable.js)
+        table = createMapTable({office, caseFile, root: document.getElementById("table")});
+        window.officeTable = table;
+        const matchBoard = createMatchTable({office, table, host: document.getElementById("table"), go,
+            back: () => wired.leave(), plan: () => wired.turnTo(ADDRESS.table, {step: true})});
         desk = createDesk({office, sheet: document.getElementById("folder-sheet"), cover: document.getElementById("folder-cover"), go,
-            kinds: {player: playerKind({caseFile, names: (id) => drawer.nameOf(id)}), hero: (d) => (heroes = heroKind({caseFile})(d)), match: matchKind({caseFile})}});
+            kinds: {player: playerKind({caseFile, names: (id) => drawer.nameOf(id)}), hero: (d) => (heroes = heroKind({caseFile})(d)), match: matchKind({caseFile, board: matchBoard})}});
         // the line-up of heroes on the right wall, and the list on its clipboard
         lineup = createLineup({office, caseFile, root: document.getElementById("lineup"), sheet: document.getElementById("line-sheet"),
             go, reduced: () => reduced.matches, onPick: (id) => heroes.ahead(id)});
         // the projector on the left wall, its reels on the rack under the screen
         reels = createReels({office, caseFile, root: document.getElementById("projector"), go, reduced: () => reduced.matches});
-        // the map table in the near corner, its tools over it (maptable.js)
-        table = createMapTable({office, caseFile, root: document.getElementById("table")});
-        window.officeTable = table;
-        wired = connect(office, drawer, desk, lineup, reels, table);
+        wired = connect(office, drawer, desk, lineup, reels, table, matchBoard);
+        window.officeMatch = matchBoard;
         visit = wired.visit;
         card.addEventListener("submit", (e) => {
 

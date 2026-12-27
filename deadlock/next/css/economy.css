@@ -61,7 +61,8 @@
 /* seven tabs in two rows on a folder-sized sheet: a long name takes two short lines, never cut */
 .mf-tabs.n5 a,
 .mf-tabs.n6 a,
-.mf-tabs.n7 a {
+.mf-tabs.n7 a,
+.mf-tabs.n8 a {
 
     display: flex;
     align-items: center;
@@ -77,7 +78,8 @@
 
 .mf-tabs.n5,
 .mf-tabs.n6,
-.mf-tabs.n7 {
+.mf-tabs.n7,
+.mf-tabs.n8 {
 
     grid-template-columns: repeat(4, minmax(0, 1fr));
 

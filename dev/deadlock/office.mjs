@@ -45,7 +45,7 @@
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
-//   ONLY=table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
+//   ONLY=board|table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
 //   SHOTS=/some/dir node dev/deadlock/office.mjs  where the pictures go (default /tmp/office-shots)
 //
 // Needs Playwright with Chromium, or playwright-core plus @sparticuz/chromium in the folder named
@@ -2071,6 +2071,201 @@ async function matchFile(browser, base, [w, h], mock) {
 }
 
 
+// A match on the table (ONLY=board): real matches from a study set (STUDY, a folder of <id>.json.gz;
+// skipped without one). The Board tab and a review's time lead from the file to the table; the counts
+// read as on today's board at several seconds; Space, the buttons, PageDown and the track play, pause,
+// jump and drag (a tap on a phone); paused, the room stops drawing; the address holds the second; ink
+// stays with the match and the plan stays as it was; Escape returns to the sheet; "To strategy board"
+// makes the moment the plan.
+async function matchBoard(browser, base, [w, h], mock) {
+
+    const dir = process.env.STUDY || "/mnt/project-files/deadlock-auto/study-2026-12-22/samples";
+    const ids = ["158492279", "158499974"].filter((id) => fs.existsSync(path.join(dir, id + ".json.gz")));
+    if(!ids.length)
+        return console.log(`${w}px match board: no study matches in ${dir}, skipped`);
+    const zlib = await import("node:zlib");
+    const meta = Object.fromEntries(ids.map((id) => [id, zlib.gunzipSync(fs.readFileSync(path.join(dir, id + ".json.gz"))).toString()]));
+    const S = {...structuredClone(await fakeSnapshot(mock)), generated_at: Math.floor(Date.now() / 1000)};
+    const phone = w < 500, errors = [];
+    const say = (msg) => fail(`${w}px match board: ${msg}`);
+    const cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"};
+    const ctx = await browser.newContext({viewport: {width: w, height: h}, hasTouch: phone});
+    const route = async (r) => {
+
+        const url = new URL(r.request().url());
+        if(/snapshot\.json/.test(url.href))
+            return r.fulfill({contentType: "application/json", body: JSON.stringify(S)});
+        if(url.host !== "fake-api")
+            return offline(r);
+        if(url.pathname === "/snap")
+            return r.fulfill({contentType: "application/json", body: JSON.stringify(S)});
+        if(r.request().method() === "OPTIONS")
+            return r.fulfill({status: 204, headers: cors});
+        const md = url.pathname.match(/^\/v1\/matches\/(\d+)\/metadata/);
+        if(md && meta[md[1]])
+            return r.fulfill({headers: {...cors, "content-type": "application/json"}, body: meta[md[1]]});
+        return r.fulfill({headers: {...cors, "content-type": "application/json"}, body: "[]"});
+
+    };
+    await ctx.route("**/*", route);
+    const tab = await ctx.newPage();
+    tab.on("pageerror", (e) => errors.push(e.message));
+    const shot = (name) => tab.screenshot({path: path.join(shots, `board-${name}-${w}.png`)});
+    const at = () => tab.evaluate(() => Number(document.body.dataset.matchAt));
+    const counts = (page, sel) => page.evaluate((sel) => Object.fromEntries([...document.querySelectorAll(`${sel} [data-r]`)].map((e) => [e.dataset.r, e.textContent.trim()])), sel);
+    const onTable = (what) => tab.waitForFunction(() => window.office.place === "table" && !window.office.moving && !document.querySelector(".mb").hidden
+        && document.body.dataset.matchAt != null, null, {timeout: 60000, polling: 200}).catch(async () => say(`${what}: the match never lay on the table (${await tab.evaluate(() => [location.hash, window.office.place])})`));
+    const id = ids[0];
+    await tab.goto(base + `deadlock/next/index.html?api=http://fake-api&data=http://fake-api/snap#/match/${id}?tab=fights`);
+    await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.file === "ready" && window.office.place === "desk" && !window.office.moving, null, {timeout: 90000, polling: 200})
+        .catch(() => say("the file never lay open on the fights"));
+    await tab.evaluate(() => localStorage.setItem("dl-board-v1", JSON.stringify({toks: [], ink: [{k: "pen", c: "red", p: [[0.1, 0.1], [0.2, 0.2]]}]})));
+    const plan = await tab.evaluate(() => localStorage.getItem("dl-board-v1"));
+
+    // the Board tab, by mouse or a tap: a step to the table, the sheet named in the address
+    const boardTab = tab.locator("#folder-sheet a[data-board]");
+    if(!(await boardTab.count()))
+        say("the file has no Board tab");
+    phone ? await boardTab.tap() : await boardTab.click();
+    await onTable("the Board tab");
+    if(!/tab=board/.test(await tab.evaluate(() => location.hash)) || !/f=fights/.test(await tab.evaluate(() => location.hash)))
+        say(`the Board's address doesn't name it or the sheet: ${await tab.evaluate(() => location.hash)}`);
+
+    // the counts against today's board at several seconds, both matches (on the wide screen)
+    if(!phone) {
+
+        const today = await ctx.newPage();
+        let compared = 0;
+        for(const m of ids)
+            for(const t of [0, 300, 905, 1500, 2000]) {
+
+                await tab.evaluate(([m, t]) => (location.hash = `#/match/${m}?tab=board&t=${t}`), [m, t]);
+                await tab.waitForFunction(([m, t]) => Number(document.body.dataset.matchAt) === t && document.querySelector(".mb h2")?.textContent.includes(m), [m, t], {timeout: 60000, polling: 100})
+                    .catch(() => say(`match ${m} at ${t}: the table never got there`));
+                // a fresh load each time: a change of address alone can be read before today's page has typed it
+                await today.goto("about:blank");
+                await today.goto(base + `deadlock/index.html?api=http://fake-api#/match/${m}?tab=board&t=${t}`);
+                await today.waitForSelector(".sb-match [data-r]", {timeout: 60000}).catch(() => say(`today's board for ${m} never came`));
+                const want = await counts(today, ".sb-match"), got = await counts(tab, ".mb");
+                for(const k of ["k0", "k1", "a0", "a1", "boss", "lost"])
+                    if(want[k] !== got[k])
+                        say(`match ${m} at ${t}: ${k} reads "${got[k]}", today's board "${want[k]}"`);
+                compared++;
+
+            }
+        await today.close();
+        console.log(`${w}px match board: ${compared} moments of two real matches read as on today's board`);
+
+    }
+
+    // a crowded moment: a fight with heroes dead, ringed through a review's address
+    await tab.evaluate((id) => (location.hash = `#/match/${id}?tab=board&t=1500&c=fights&m=1.2.3.7&f=fights`), id);
+    await tab.waitForFunction(() => Number(document.body.dataset.matchAt) === 1500 && document.querySelectorAll(".mt-piece.marked").length > 0, null, {timeout: 60000, polling: 100})
+        .catch(() => say("a review's address doesn't ring its heroes"));
+    if(!/a fight in the list/i.test(await tab.locator(".mb-case").textContent()))
+        say("the case line doesn't name the finding");
+    const dead = await tab.evaluate(() => [...document.querySelectorAll(".mt-piece")].filter((b) => /s$/.test(b.textContent)).length);
+    if(!dead)
+        say("no dead piece shows its countdown at 25:00");
+    await tab.waitForTimeout(800);
+    await shot("crowded");
+
+    // Space plays and pauses; paused, nothing is drawn
+    await tab.locator(".mb-track input").focus();
+    const t0 = await at();
+    await tab.keyboard.press(" ");
+    await tab.waitForTimeout(1500);
+    if(!phone)
+        await shot("playing");
+    await tab.keyboard.press(" ");
+    const t1 = await at();
+    if(!(t1 > t0 + 3))
+        say(`Space didn't play: ${t0} -> ${t1}`);
+    // the pieces settle on the whole second, then nothing more is drawn
+    await tab.waitForTimeout(2000);
+    const f0 = await tab.evaluate(() => window.office.frames);
+    await tab.waitForTimeout(1200);
+    const f1 = await tab.evaluate(() => window.office.frames);
+    if(f1 - f0 > 2)
+        say(`paused, the room still drew ${f1 - f0} frames`);
+    if(!new RegExp(`t=${await at()}(&|$)`).test(await tab.evaluate(() => location.hash)))
+        say(`the address doesn't hold the second: ${await tab.evaluate(() => location.hash)} at ${await at()}`);
+
+    // the next kill or structure by button (mouse or tap) and by PageDown, the last by PageUp
+    const next = tab.locator('.mb-play[data-jump="1"]');
+    const before = await at();
+    phone ? await next.tap() : await next.click();
+    const jumped = await at();
+    if(!(jumped > before))
+        say(`the next kill button didn't move on: ${before} -> ${jumped}`);
+    await tab.locator(".mb-track input").focus();
+    await tab.keyboard.press("PageUp");
+    if(!(await at() < jumped))
+        say("PageUp didn't go back to the last kill or structure");
+    // the track: a click (a tap) near its start goes there
+    const track = await tab.locator(".mb-track input").boundingBox();
+    phone ? await tab.touchscreen.tap(track.x + track.width * 0.1, track.y + track.height / 2) : await tab.mouse.click(track.x + track.width * 0.1, track.y + track.height / 2);
+    if(!(await at() < 500))
+        say(`a click on the track's start went to ${await at()}`);
+    const box = await tab.locator(".mb-time").boundingBox(), bar = await tab.locator(".mt-bar").boundingBox();
+    if(box.x < 0 || box.x + box.width > w + 1 || box.y + box.height > bar.y + 2)
+        say(`the timeline is off the screen or under the tools: ${JSON.stringify(box)} / ${JSON.stringify(bar)}`);
+
+    // ink over the match stays with the match; the plan stays as it was
+    if(!phone) {
+
+        await tab.click('.mt-tool[data-tool="pen"]');
+        const c = await tab.evaluate(() => window.officeControl.table.spot(0.5, 0.5));
+        await tab.mouse.move(c.x, c.y);
+        await tab.mouse.down();
+        await tab.mouse.move(c.x + 40, c.y + 30, {steps: 4});
+        await tab.mouse.up();
+        const ink = await tab.evaluate((id) => JSON.parse(localStorage.getItem(`dl-office-match-ink-${id}`) || "[]").length, id);
+        if(ink !== 1)
+            say(`ink over the match wasn't kept with it (${ink})`);
+        if(await tab.evaluate(() => localStorage.getItem("dl-board-v1")) !== plan)
+            say("ink over the match changed the plan");
+
+    }
+
+    // Escape: back to the fights, the folder open on the desk; the plan comes back untouched
+    await tab.keyboard.press("Escape");
+    await tab.waitForFunction(() => window.office.place === "desk" && !window.office.moving && /tab=fights/.test(location.hash) && !/tab=board/.test(location.hash), null, {timeout: 60000, polling: 200})
+        .catch(async () => say(`Escape didn't return to the fights: ${await tab.evaluate(() => location.hash)}`));
+    if(!(await tab.evaluate(() => document.querySelector('#folder-sheet a[data-turn="fights"][aria-current="page"]'))))
+        say("back from the Board, the file isn't on the fights");
+    if(await tab.evaluate(() => window.officeTable.lent))
+        say("the match is still on the table after leaving it");
+    // nothing in the file leads to today's page
+    if(await tab.evaluate(() => [...document.querySelectorAll("#folder-sheet a")].some((a) => /\.\.\/index\.html/.test(a.getAttribute("href")))))
+        say("the match file still links to today's page");
+
+    // a time in the review leads to the table, marked; "To strategy board" makes it the plan
+    const link = tab.locator("#folder-sheet a.to-board").first();
+    if(await link.count()) {
+
+        phone ? await link.tap() : await link.click();
+        await onTable("a review's time");
+        if(!(await tab.evaluate(() => document.querySelectorAll(".mt-piece.marked").length)))
+            say("a review's time marks no hero");
+        const moment = await tab.evaluate(() => window.officeTable && document.body.dataset.matchAt);
+        await tab.click(".mb-take");
+        await tab.waitForFunction(() => location.hash === "#/board" && window.office.place === "table", null, {timeout: 30000, polling: 200})
+            .catch(async () => say(`"To strategy board" didn't lead to the board: ${await tab.evaluate(() => location.hash)}`));
+        const saved = await tab.evaluate(() => JSON.parse(localStorage.getItem("dl-board-v1") || "{}"));
+        if(saved?.toks?.length !== 12 || saved.toks.every((t, i) => i && t.x === saved.toks[0].x))
+            say(`"To strategy board" at ${moment} didn't keep the moment as the plan: ${JSON.stringify(saved).slice(0, 200)}`);
+
+    }
+    else
+        say("the fights sheet has no time leading to the table");
+    for(const e of errors)
+        say(e);
+    await ctx.close();
+    console.log(`${w}px match board: Board tab and a review's time lead to the table, played, paused, jumped, dragged; ink kept with the match, back to the sheet, the moment made the plan`);
+
+}
+
 fs.mkdirSync(shots, {recursive: true});
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}/`;
@@ -2105,6 +2300,9 @@ try {
         if(wanted("table"))
             for(const size of SIZES)
                 await mapTable(browser, base, size);
+        if(wanted("board"))
+            for(const size of SIZES)
+                await matchBoard(browser, base, size, `http://127.0.0.1:${mockPort}`);
         if(wanted("file"))
             for(const size of SIZES)
                 await fileSheets(browser, base, size, `http://127.0.0.1:${mockPort}`);

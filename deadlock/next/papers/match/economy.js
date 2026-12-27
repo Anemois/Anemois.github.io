@@ -286,7 +286,7 @@ function killedBlock(A, H, who, pick, toBoard) {
         const K = P.killed, C = P.held;
         const bar = K ? KILL_KINDS.filter((k) => K.shares[k] > 0).map((k) => `<i class="kb-${k}" style="width:${(K.shares[k] * 100).toFixed(1)}%" title="${esc(KILL_PARTS[k])}: ${pct(K.shares[k])}"></i>`).join("") : "";
         const top = K?.top ? H(K.top.hero_id) : null;
-        // the hero who did the most opens today's board just before the first death they finished, both marked
+        // the hero who did the most leads to the map table just before the first death they finished, both marked
         const inner = top ? `<i class="rv-face">${print(top.icon)}<b aria-hidden="true">${esc(top.name.slice(0, 2))}</b></i><b>${pct(K.top.share)}</b>` : "";
         const by = top ? A.players.find((x) => x.team !== P.team && x.hero_id === K.top.hero_id)?.slot : null;
         const first = toBoard && by != null ? A.map?.deaths?.find((x) => x.slot === P.slot && x.killer === by) : null;
@@ -336,7 +336,7 @@ function mapBlock(A, H, nameOf, pick, phase, linkOf, toBoard) {
         const how = d.alone ? "alone" : `in a fight, ${TEAMS[0]} lost ${d.fight[0]} and ${TEAMS[1]} ${d.fight[1]}`;
         const c = `<circle class="dd d${d.team}${d.alone ? " alone" : ""}${mine(d) ? " me" : ""}" cx="${X(d.x)}" cy="${Y(d.y)}" r="${mine(d) ? 15 : 10}">` +
             `<title>${esc(heroOf(d.slot))}${name ? ` (${esc(name)})` : ""} died at ${mmss(d.t)}${d.killer != null && by.has(d.killer) ? ` to ${esc(heroOf(d.killer))}` : ""}, ${how}</title></circle>`;
-        // each death opens today's board a few seconds before it, the dead hero and the killer marked
+        // each death leads to the map table a few seconds before it, the dead hero and the killer marked
         return toBoard ? `<a href="${esc(boardOf(d))}">${c}</a>` : c;
 
     };

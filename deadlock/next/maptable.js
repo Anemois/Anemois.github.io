@@ -44,6 +44,9 @@ export function createMapTable({ office, caseFile, root }) {
         office.table.pieces.pick(state.here ? state.picked : -1);
         if(save && !state.lent && state.loaded)
             writePlan(globalThis.localStorage, state);
+        // ink drawn over a match is kept with that match, not in the plan
+        else if(save && state.lent)
+            state.onInk?.(state.ink);
         buttons();
         roster();
         document.body.dataset.table = `${state.pieces.length}:${state.ink.length}`;
@@ -76,7 +79,8 @@ export function createMapTable({ office, caseFile, root }) {
 
 
     // one button over each crown, for the keyboard and screen readers (the pointer works on the map)
-    function buttons() {
+    // `move`: put them over the pieces now (in play they follow after the frame is drawn, with the pieces)
+    function buttons({move = true} = {}) {
 
         if(keys.children.length !== state.pieces.length)
             keys.innerHTML = state.pieces.map((_, i) => `<button type="button" class="mt-piece" data-i="${i}"></button>`).join("");
@@ -84,12 +88,19 @@ export function createMapTable({ office, caseFile, root }) {
 
             const b = keys.children[i];
             const name = hero(p.hero)?.name || "Hero";
-            b.setAttribute("aria-label", `${name}, ${TEAMS[p.team]}${p.dead ? ", dead" : ""}. Arrow keys move it.`);
+            b.setAttribute("aria-label", `${name}, ${TEAMS[p.team]}${p.dead ? `, dead, back in ${p.respawn || 0} seconds` : ""}${p.x < 0 ? ", no position" : ""}${state.lent ? "" : ". Arrow keys move it."}`);
             b.classList.toggle("t1", p.team === 1);
             b.classList.toggle("on", i === state.picked);
+            // a match's pieces: the heroes a finding is about ringed red, the dead with their countdown
+            b.classList.toggle("marked", !!p.marked);
+            b.classList.toggle("gone", p.x < 0);
+            const cd = p.dead && p.respawn ? `${p.respawn}s` : "";
+            if(b.textContent !== cd)
+                b.textContent = cd;
 
         });
-        place();
+        if(move)
+            place();
 
     }
 
@@ -326,7 +337,9 @@ export function createMapTable({ office, caseFile, root }) {
             const last = state.undo.pop();
             if(!last)
                 return void (note.textContent = "Nothing to undo.");
-            Object.assign(state, JSON.parse(last));
+            const was = JSON.parse(last);
+            // over a match only the ink is undone: the pieces are the match's
+            Object.assign(state, state.lent ? {ink: was.ink} : was);
             note.textContent = "Undone.";
 
         }
@@ -341,6 +354,8 @@ export function createMapTable({ office, caseFile, root }) {
         }
         else if(act === "reset") {
 
+            if(state.lent)
+                return;
             remember();
             state.pieces = freshPieces(state.pool);
             note.textContent = "Pieces back in their rows.";
@@ -387,24 +402,69 @@ export function createMapTable({ office, caseFile, root }) {
             buttons();
 
         },
-        // a match lays its own pieces ({team, hero, x, y, dead}) and fallen structures ("team:id");
-        // the plan comes back with lend(null)
-        lend(match) {
+        // a match lays its own pieces ({team, hero, x, y, dead, respawn, marked}) and fallen structures
+        // ("team:id"), with its own ink (onInk keeps it); the plan, its ink and its undo come back with
+        // lend(null). Laying the same match again (`id`) only moves the pieces: `instant` in play.
+        lend(match, {instant = false} = {}) {
 
+            if(match && state.lent && state.lentId === match.id) {
+
+                const fallen = (match.fallen || []).join();
+                state.pieces = match.pieces;
+                office.table.pieces.set(labelled(), {instant});
+                if(fallen !== [...state.fallen].join()) {
+
+                    state.fallen = new Set(match.fallen || []);
+                    office.table.ink(state.ink, state.fallen);
+
+                }
+                buttons({move: false});
+                return;
+
+            }
             if(match) {
 
-                state.lent = true;
-                state.saved ??= {pieces: state.pieces, ink: state.ink};
-                state.pieces = match.pieces;
-                state.fallen = new Set(match.fallen || []);
+                state.saved ??= {pieces: state.pieces, ink: state.ink, undo: state.undo};
+                Object.assign(state, {lent: true, lentId: match.id, onInk: match.onInk, pieces: match.pieces, ink: match.ink || [], undo: [],
+                    fallen: new Set(match.fallen || [])});
 
             }
             else if(state.saved) {
 
-                Object.assign(state, state.saved, {lent: false, saved: null, fallen: new Set()});
+                Object.assign(state, state.saved, {lent: false, lentId: null, onInk: null, saved: null, fallen: new Set()});
 
             }
-            lay({save: false});
+            root.classList.toggle("lent", state.lent);
+            state.picked = Math.min(state.picked, state.pieces.length - 1);
+            lay({save: false, instant: !match});
+
+        },
+        // the moment on the table, with its ink, becomes the plan (Undo takes it back): six a side
+        adopt() {
+
+            if(!state.lent || !state.saved)
+                return;
+            const keep = state.pieces.filter((p) => p.x >= 0);
+            const rows = freshPieces(state.pool);
+            const pieces = [0, 1].flatMap((team) => {
+
+                // a hero with no position stands in its team's row
+                const mine = keep.filter((p) => p.team === team), lost = state.pieces.filter((p) => p.team === team && p.x < 0);
+                return rows.filter((r) => r.team === team).map((r, i) => (mine[i] ? {team, hero: mine[i].hero, x: mine[i].x, y: mine[i].y, dead: false}
+                    : {...r, hero: lost[i - mine.length]?.hero ?? r.hero}));
+
+            });
+            const ink = state.ink;
+            Object.assign(state, state.saved, {lent: false, lentId: null, onInk: null, saved: null, fallen: new Set()});
+            remember();
+            Object.assign(state, {pieces, ink: JSON.parse(JSON.stringify(ink))});
+            root.classList.remove("lent");
+            lay();
+
+        },
+        get lent() {
+
+            return state.lent;
 
         },
     };

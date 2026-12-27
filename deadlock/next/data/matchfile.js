@@ -5,6 +5,7 @@
 
 import { teamOf } from "../match/numbers.js";
 import { analyseMatch } from "../match/analyse.js";
+import { boardOf, CASES } from "../match/board.js";
 import { econOf, timing } from "../match/souls.js";
 import { lanesOf, LANE_BIG } from "../match/lanes.js";
 import { matchBadge, mvpOf } from "../match/record.js";
@@ -129,6 +130,8 @@ export async function matchFile({ S, api, cache }, idText) {
         won, dur, avg, teams, best, scored: players.some((p) => p.score != null),
         against: brawl ? "street brawl players" : group ? `${group.label} players` : "players of all ranks",
         A, graph: soulsLead(mi, dur), objs: objectivesOf(mi), E, lanes, group: brawl ? null : group || null,
+        // the match laid out on the map table, second by second (null without paths)
+        board: boardOf(mi, dur),
     };
 
 }
@@ -174,7 +177,7 @@ function objectivesOf(mi) {
 
 // the sheets of a match's file, and the ones this match has the data for
 export const MATCH_SHEETS = [{ k: "match", label: "Scoreboard" }, { k: "decided", label: "What decided it" }, { k: "mistakes", label: "Mistakes" }, { k: "fights", label: "Fights" },
-    { k: "souls", label: "Souls" }, { k: "time", label: "Time" }, { k: "deaths", label: "Deaths" }];
+    { k: "souls", label: "Souls" }, { k: "time", label: "Time" }, { k: "deaths", label: "Deaths" }, { k: "board", label: "Board" }];
 const HAS = {
     match: () => true,
     decided: (F) => !!F.A,
@@ -183,6 +186,7 @@ const HAS = {
     souls: (F) => !!F.E,
     time: (F) => !!F.A?.time,
     deaths: (F) => !!(F.A && (F.A.killed || F.A.held || F.A.map)),
+    board: (F) => !!F.board,
 };
 export const sheetsOf = (F) => MATCH_SHEETS.filter((s) => HAS[s.k](F));
 
@@ -225,20 +229,27 @@ export async function buyTimes({ S, api, cache }, F, pick = null) {
 }
 
 
+// the sheet the Board goes back to: the one it was opened from, or where its finding is
+export const backSheet = (q) => q.f || (q.c ? CASES[q.c][1] : null) || "match";
+
+
 // `#/match/<id>?tab=&p=` -> the sheet open and the player picked (an account id), and the shelf it came from
 export function matchState(query = "") {
 
     const q = new URLSearchParams(query), tab = q.get("tab"), p = Number(q.get("p"));
     // tu: the Time sheet's stretch ("late", or from 10:00); dm: the stretch of the death map
     return { tab: MATCH_SHEETS.some((s) => s.k === tab) ? tab : "match", p: p > 0 ? p : null, feed: q.get("feed"), hero: q.get("hero"), match: q.get("match"),
-        tu: q.get("tu") === "late" ? "late" : null, dm: ["lane", "mid", "late"].includes(q.get("dm")) ? q.get("dm") : null };
+        tu: q.get("tu") === "late" ? "late" : null, dm: ["lane", "mid", "late"].includes(q.get("dm")) ? q.get("dm") : null,
+        // on the Board: the second, the heroes marked (slots), the finding it came from and the sheet to go back to
+        t: Math.max(0, Math.round(Number(q.get("t")) || 0)), m: (q.get("m") || "").split(".").map(Number).filter((n) => Number.isInteger(n) && n > 0),
+        c: CASES[q.get("c")] ? q.get("c") : null, f: MATCH_SHEETS.some((s) => s.k === q.get("f") && s.k !== "board") ? q.get("f") : null };
 
 }
 
 
 // the address of a match's file; `from`: the reel shelf it was picked on, so Back returns there
 // `tab`, `p`: the sheet and the player picked
-export function matchAddress(id, from = {}, { tab = "match", p = null, tu = null, dm = null } = {}) {
+export function matchAddress(id, from = {}, { tab = "match", p = null, tu = null, dm = null, t = null, m = [], c = null, f = null } = {}) {
 
     const q = new URLSearchParams();
     if(tab !== "match")
@@ -249,6 +260,18 @@ export function matchAddress(id, from = {}, { tab = "match", p = null, tu = null
         q.set("tu", "late");
     if(tab === "deaths" && dm && dm !== "all")
         q.set("dm", dm);
+    if(tab === "board") {
+
+        if(t)
+            q.set("t", Math.round(t));
+        if(m?.length)
+            q.set("m", [...new Set(m)].join("."));
+        if(c)
+            q.set("c", c);
+        if(f && f !== "match")
+            q.set("f", f);
+
+    }
     if(from.feed === "top")
         q.set("feed", "top");
     if(from.hero)

@@ -1,23 +1,33 @@
 // A match's file on the desk: carried from the projector once its reel is threaded. The match comes
 // from the API (asked while the folder travels) and is typed in when it arrives.
 
-import { matchFile, matchState, matchAddress, sheetsOf, buyTimes, MATCH_SHEETS } from "./data/matchfile.js";
+import { matchFile, matchState, matchAddress, sheetsOf, buyTimes, backSheet, MATCH_SHEETS } from "./data/matchfile.js";
 import { makeLookups } from "./data/lookups.js";
 import { matchPaper, matchCard, matchWaiting, matchMissing } from "./papers/match/file.js";
 
 
-export const matchKind = ({ caseFile }) => (desk) => {
+// `board`: the match on the map table (matchtable.js), opened when the address names the Board
+export const matchKind = ({ caseFile, board }) => (desk) => {
 
-    const state = { id: null, F: null, asked: 0, q: matchState("") };
+    const state = { id: null, F: null, asked: 0, q: matchState(""), typed: null };
 
     // type the open file on the sheet asked for; `turn`: turned over to it from the sheet beside
-    function typeFile(turn = 0) {
+    // `keep`: the sheet already typed stays as it is (going to and from the Board)
+    function typeFile(turn = 0, { keep = false } = {}) {
 
         const F = state.F, L = caseFile.lookups || makeLookups(null), q = state.q;
         const sheets = sheetsOf(F);
-        // a sheet this match has no data for falls back to the scoreboard
-        const tab = sheets.some((s) => s.k === q.tab) ? q.tab : "match";
         const addressOf = (k, p, keep = {}) => matchAddress(F.id, q, { tab: k, p, ...keep });
+        // on the Board the file stays open on the sheet it goes back to, and the match lies on the table
+        const want = q.tab === "board" ? backSheet(q) : q.tab;
+        // a sheet this match has no data for falls back to the scoreboard
+        const tab = sheets.some((s) => s.k === want && s.k !== "board") ? want : "match";
+        F.boardAddress = (t, c, m) => addressOf("board", q.p, { t, c, m, f: tab });
+        if(q.tab === "board")
+            board?.open(F, q, { back: addressOf(tab, q.p, { tu: q.tu, dm: q.dm }), lookups: L, addressOf: (keep) => addressOf("board", q.p, { f: q.f, ...keep }) });
+        if(keep && state.typed === tab + ":" + q.p + ":" + q.tu + ":" + q.dm)
+            return q.tab === "board" ? undefined : desk.focus();
+        state.typed = tab + ":" + q.p + ":" + q.tu + ":" + q.dm;
         desk.type(matchPaper(F, { H: L.hero, I: L.item }, { tab, sheets, pick: q.p, tu: q.tu, dm: q.dm, addressOf }), { turn, name: tab });
         // a player picked from the left page keeps the sheet open on them; from the scoreboard and what
         // decided it, it opens their mistakes
@@ -75,12 +85,19 @@ export const matchKind = ({ caseFile }) => (desk) => {
 
                 // another sheet or player turns the page in place
                 const order = (k) => MATCH_SHEETS.findIndex((t) => t.k === k);
+                // to and from the Board, and along its timeline, the sheet stays as it is unless it changed
+                if(q.tab === "board" || was.tab === "board") {
+
+                    const sheet = (x) => (x.tab === "board" ? backSheet(x) : x.tab) + ":" + x.p + ":" + x.tu + ":" + x.dm;
+                    return typeFile(sheet(q) === state.typed ? 0 : 1, { keep: true });
+
+                }
                 if(q.tab !== was.tab || q.p !== was.p || q.tu !== was.tu || q.dm !== was.dm)
                     return typeFile(Math.sign(order(q.tab) - order(was.tab)) || 1);
                 return desk.focus();
 
             }
-            Object.assign(state, { id, F: null });
+            Object.assign(state, { id, F: null, typed: null });
             desk.sheet.innerHTML = "";
             type();
             desk.focus();
@@ -89,7 +106,7 @@ export const matchKind = ({ caseFile }) => (desk) => {
         leave() {
 
             state.asked++;
-            Object.assign(state, { id: null, F: null });
+            Object.assign(state, { id: null, F: null, typed: null });
 
         },
         retry() {

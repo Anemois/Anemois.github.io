@@ -31,6 +31,11 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, goal 18 (a match plays on the table).** The match file's Board tab (and every time in the review) leads to the table
+  (`#/match/<id>?tab=board&t=&m=&c=&f=`): `match/board.js` (`boardOf` in the file as `F.board`, `boardAt`, `jumpFrom`, `CASES`), `matchtable.js`
+  (timeline, counts, case line, "To strategy board" = `officeTable.adopt()`), `css/matchtable.css`. Space plays, arrows step, PageUp/Down jump;
+  match ink is kept under `dl-office-match-ink-<id>`. White crowns' initials inked heavier. office.mjs `ONLY=board` (needs STUDY=<folder of
+  .json.gz>, default the Dec 22 samples) compares the counts with today's board at 10 moments of two real matches.
 - **Dec 28, goal 17 (a table with pieces).** The corner of a map leads to the table in the near left corner (`#/board`, place "table"):
   `stations/table.js` (table, hanging lamp high over the far half so the camera stays under it, the map as a canvas texture, lathe pawns
   white/black with initials on the crown and a soft shadow under each), `maptable.js` (tools, drag on `.mt-surface`, a button per piece for
@@ -51,9 +56,3 @@ missing or blocked, what the next run must know.
   `dev/deadlock/analysis.mjs <study folders>` compares everything with today's: 30 s for 360 matches from local disk.
   Odd but kept: usual buy times no longer change any finding, so `analyseMatch` doesn't take them; a teammate who died in the same
   second still counts as the living ally nearby. office.mjs `projector` and `hero` time out on a busy CPU: run them alone (both then pass).
-- **Dec 28, goal 13 (the match file opens).** Picking a reel (click, second tap, Enter) threads it: the can flies to the
-  projector's front reel (`reelroom.js` `thread`), the reels turn and the beam brightens (`projector.userData.run`, 1.1 s),
-  the screen flares, then `#/match/<id>?feed=&hero=&match=` carries the file from the projector to the desk (`matchdesk.js`,
-  `data/matchfile.js`, `papers/match/file.js`, `css/match.css`). Escape/Back returns to the same shelf and reel. Analysis is
-  one link to today's page (goals 14 to 18). Projector relit, tripod legs now meet under a column; the screen's middle shows kills.
-  data.mjs checks every head and scoreboard value of today's page; office.mjs `ONLY=match`. Scoreboard is one card per player.

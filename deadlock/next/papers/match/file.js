@@ -84,7 +84,10 @@ function buys(p, { H, I }) {
 export function matchPaper(F, look, { tab = "match", sheets = [], pick = null, tu = null, dm = null, addressOf = null } = {}) {
 
     const kicker = `Match ${F.id}${F.start ? " · " + esc(when(F.start)) : ""}${F.ranked ? " · ranked" : ""}`;
-    const tabs = sheets.length > 1 && addressOf ? `<nav class="index-tabs mf-tabs n${sheets.length}" aria-label="Sheets in the file">${sheets.map((t) => `<a href="${addressOf(t.k, pick)}" data-turn="${t.k}"${t.k === tab ? ` aria-current="page"` : ""}>${esc(t.label)}</a>`).join("")}</nav>` : "";
+    const tabs = sheets.length > 1 && addressOf ? `<nav class="index-tabs mf-tabs n${sheets.length}" aria-label="Sheets in the file">${sheets.map((t) => t.k === "board"
+        // the Board is a step to the map table, so Back returns to this sheet
+        ? `<a href="${addressOf("board", pick, { f: tab })}" class="mf-board" data-board><i aria-hidden="true">⌖</i>${esc(t.label)}</a>`
+        : `<a href="${addressOf(t.k, pick)}" data-turn="${t.k}"${t.k === tab ? ` aria-current="page"` : ""}>${esc(t.label)}</a>`).join("")}</nav>` : "";
     const pickOn = ["mistakes", "fights", "souls", "time", "deaths"].includes(tab);
     const keep = { tu, dm };
     const filters = pickOn && addressOf ? `<div class="filters">${picker(F, pick, (a) => addressOf(tab, a, keep), look.H)}</div>` : "";

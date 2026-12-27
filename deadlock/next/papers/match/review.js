@@ -23,18 +23,22 @@ const fig = (value, label, sub = "") => `<div class="rv-fig"><span>${label}</spa
 const face = (H) => `<i class="rv-face">${print(H?.icon)}<b aria-hidden="true">${esc((H?.name || "?").slice(0, 2))}</b></i>`;
 const block = (title, body, cls = "") => `<section class="block rv ${cls}"><h3>${title}</h3>${body}</section>`;
 
-// a time that opens today's board a few seconds before it, with the heroes in it marked (goal 18 brings
-// the board into the room); `F.A.paths` false: plain text
+// a time that leads to that second on the map table, a few seconds before it, with the heroes in it marked
+// and a line back to the finding; `F.A.paths` false: plain text. The desk gives `F.boardAddress`, which keeps
+// the player picked and the shelf the reel came from.
 export function boardLink(F) {
 
-    if(!F.A?.paths)
+    if(!F.A?.paths || !F.board)
         return null;
     return (t, c, slots = []) => {
 
-        const q = new URLSearchParams({ tab: "board", t: Math.max(0, Math.round(t)), c });
-        if(slots.length)
-            q.set("m", [...new Set(slots)].join("."));
-        return `../index.html#/match/${F.id}?${q}`;
+        const at = Math.max(0, Math.round(t)), m = [...new Set(slots)];
+        if(F.boardAddress)
+            return F.boardAddress(at, c, m);
+        const q = new URLSearchParams({ tab: "board", t: at, c });
+        if(m.length)
+            q.set("m", m.join("."));
+        return `#/match/${F.id}?${q}`;
 
     };
 
