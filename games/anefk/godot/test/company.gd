@@ -29,6 +29,7 @@ static func rules(expect: Callable) -> void:
 	bonds(expect)
 	rooms(expect)
 	settles(expect)
+	wishes(expect)
 	still(expect)
 	ringing(expect)
 	wild(expect)
@@ -71,7 +72,7 @@ static func bonds(expect: Callable) -> void:
 			if down == Company.RIBBON:
 				wanted.append(Company.Bond.HUNT)
 			expect.call(held == wanted, "%d up and %d down hold %s, not %s" % [up, down, held, wanted])
-			var brings := Bells.brings(pool) + Bells.motes(pool) * Bells.many(pool) * float(Bells.wait(pool)) + float(Feast.lays(pool)) + Feast.many(pool) + float(Hunt.on(pool))
+			var brings := Bells.brings(pool) + Bells.motes(pool, 0) * Bells.many(pool) * float(Bells.wait(pool)) + float(Feast.lays(pool)) + Feast.many(pool) + float(Hunt.on(pool))
 			expect.call((brings > 0.0) == not held.is_empty(), "%d up and %d down: a habit does something" % [up, down])
 			expect.call(Company.whole(pool) == {"2 1": 0, "3 0": 1, "-1 4": 2, "2 4": 2}.get("%d %d" % [up, down], -1), "%d up and %d down make the water %d" % [up, down, Company.whole(pool)])
 			if held.size() > 1:
@@ -113,7 +114,7 @@ static func rooms(expect: Callable) -> void:
 
 ## What the habits are worth, each in its own unit.
 static func of_use(pool: Pool) -> Array[float]:
-	return [Bells.share(pool), Bells.motes(pool), Feast.motes(pool), Hunt.motes(pool)]
+	return [Bells.share(pool), Bells.motes(pool, 0), Feast.motes(pool, 0), Hunt.motes(pool)]
 
 
 ## Moving takes its time, and a long gap pays both halves of it.
@@ -152,6 +153,56 @@ static func settles(expect: Callable) -> void:
 	pool.planted = ["moonpull", "openfloor"]
 	pool.come_in()
 	expect.call(pool.rising == 0 or Company.move_in(pool, 0, Company.JELLY), "with the open floor there are Jellies enough at once")
+
+
+## One wish moves both halves, and whoever can't move yet follows by themselves, also in the middle of a long gap.
+static func wishes(expect: Callable) -> void:
+	var rng := RandomNumberGenerator.new()
+	for from in range(-1, 3):
+		for to in range(-1, 3):
+			var pool := full([40, 40, 20, 20, 10, 10])
+			Company.choose(pool, from)
+			expect.call(from < 0 or pool.lodgers.slice(0, 2) == Company.PLANS[from], "water %d puts everybody in their place: %s" % [from, pool.lodgers])
+			expect.call(Company.choose(pool, to) == (to != from or to < 0) and (to < 0 or pool.lodgers.slice(0, 2) == Company.PLANS[to]) and (to >= 0 or pool.lodgers.max() < 0), "and from %d to %d takes one touch: %s" % [from, to, pool.lodgers])
+			pool.flow(Company.SETTLE + 1.0, rng)
+			expect.call(Company.whole(pool) == to, "that makes the water %d, not %d" % [to, Company.whole(pool)])
+	var pool := full([40, 40, 3, 2, 0, 0])
+	pool.tide = 1e8
+	pool.molts = [4, 4, 0, 0, 0, 0]
+	expect.call(Company.begins(pool, 0) and not Company.begins(pool, 1) and not Company.begins(pool, 2), "three Jellies can begin the still water, two Stars nothing")
+	expect.call(not Company.choose(pool, 1) and pool.wanted == -1 and Company.choose(pool, 0), "one can only choose what can begin")
+	pool.flow(100.0, rng)
+	expect.call(pool.lodgers == ([Company.JELLY, -1, -1] as Array[int]) and Bells.brings(pool) > 0.0, "the first half works by itself")
+	pool.molts[Company.JELLY] = 1
+	pool.flow(0.1, rng)
+	expect.call(pool.lodgers[1] == Company.FRILL, "the Frills follow with the first molt in the Kelp")
+	# with the budding reef the Stars split: there are three of them in the middle of a night
+	var nights: Array[Pool] = []
+	for steps: int in [1, 5000]:
+		var night := full([0, 0, 1, 2, 0, 0])
+		night.planted = ["budding"]
+		night.pearls = 9
+		night.wanted = 1
+		for n in steps:
+			night.flow(20000.0 / steps, rng)
+		nights.append(night)
+	expect.call(nights[0].lodgers[0] == Company.STAR and nights[1].lodgers[0] == Company.STAR, "whoever hatches while nobody is there moves as well: %s, %s" % [nights[0].lodgers, nights[1].lodgers])
+	expect.call(nights[0].free == nights[1].free and absf(nights[0].bellies[0] - nights[1].bellies[0]) < 0.01, "at the same moment in one piece and in small steps")
+	for wish in range(-1, 3):
+		pool = full([40, 40, 20, 20, 10, 10])
+		Company.choose(pool, wish)
+		expect.call(Save.decode(Save.encode(pool, 1.0, false)).pool.wanted == wish, "the save keeps the wish %d" % wish)
+		var data: Dictionary = JSON.parse_string(Save.encode(pool, 1.0, false))
+		data.erase("wanted")
+		expect.call(Save.decode(JSON.stringify(data)).pool.wanted == wish, "an older one tells it by who lives where")
+		for odd: Variant in [7, "x", null, 0.5]:
+			data.wanted = odd
+			expect.call(Save.decode(JSON.stringify(data)).pool.wanted == wish, "an odd wish is none")
+	pool = full([40, 40, 20, 20, 10, 10])
+	Company.choose(pool, 1)
+	pool.tide = pool.tide_need()
+	pool.go_out()
+	expect.call(pool.wanted == -1, "after the tide one chooses anew")
 
 
 ## The still water works alone: bells open one after the other, eggs hatch, later and later, and an absence is worth the same however one counts it.
@@ -195,7 +246,11 @@ static func still(expect: Callable) -> void:
 			var light := whole.light
 			for n in 200:
 				whole.flow(0.1, rng)
-			expect.call(Bells.full(whole).is_empty() and whole.light > light + 0.99 * (all - light), "and open for whoever comes back, within twenty seconds")
+			expect.call(whole.light < light * 1.01, "they wait for the first touch")
+			Bells.seen(whole)
+			for n in 200:
+				whole.flow(0.1, rng)
+			expect.call(Bells.full(whole).is_empty() and whole.light > light + 0.99 * (all - light), "and then open one after the other, all within twenty seconds")
 	pool = with([40, 40, 20, 20, 10, 10], Company.JELLY, Company.FRILL)
 	pool.flow(60.0, rng)
 	var kept := pool.light + Bells.held(pool)
@@ -211,11 +266,22 @@ static func ringing(expect: Callable) -> void:
 	var alone := pool.rate()
 	pool.flow(200.0, rng)
 	expect.call(is_equal_approx(pool.light, alone * 200.0) and Bells.full(pool).size() == 6 and Feast.fat(pool).size() == 5, "they are full, and wait")
-	var fresh := Bells.motes(pool, 1.0)
+	var fresh := Bells.motes(pool, 2)
 	pool.flow(36000.0, rng)
 	expect.call(pool.bells.max() == Company.HEAVY and pool.bellies.max() == Company.HEAVY and pool.eggs == 0, "after hours they hold %.0f times as much and no more" % Company.HEAVY)
 	expect.call(is_equal_approx(Bells.ring(pool, 2), fresh * Company.HEAVY) and pool.bells[2] == 0.0 and Bells.full(pool).size() == 5 and pool.rung == 1, "a bell rings once")
 	expect.call(Company.catch_of(pool, 2.0 * fresh) > 2.0 * Company.catch_of(pool, fresh), "two in one catch are worth more than one and one")
+	# whoever rings all of them has a next one soon, and again and again
+	pool.bells.fill(0.0)
+	var waited := 0.0
+	for n in 1200:
+		pool.flow(0.1, rng)
+		waited += 0.1
+		if Bells.full(pool):
+			expect.call(waited <= 16.0, "never more than a quarter of a minute without a full bell: %.1f s" % waited)
+			waited = 0.0
+			for i in Bells.full(pool):
+				Bells.ring(pool, i)
 	var steps := with([40, 40, 20, 20, 10, 10], Company.STAR, Company.GLIM)
 	var whole := with([40, 40, 20, 20, 10, 10], Company.STAR, Company.GLIM)
 	whole.flow(700.0, rng)

@@ -20,6 +20,9 @@ const PAIRS: Array[Array] = [[GLIM, JELLY], [FRILL, STAR], [RIBBON, JELLY]]
 const FEARS: Array[int] = [STAR, JELLY, -1]
 ## so many of them have to live at home before they move
 const ENOUGH := 3
+## who lives in the hollow of the Pool and in that of the Kelp in each water, and with which of the two it begins
+const PLANS: Array[Array] = [[JELLY, FRILL], [STAR, GLIM], [-1, RIBBON]]
+const FIRST: Array[int] = [JELLY, STAR, RIBBON]
 ## the seconds until those who moved in and those who live there have found each other
 const SETTLE := 25.0
 ## for how many of the seekers one partner has room: Glims under a bell, Frills behind a Star, Ribbons after a Jelly
@@ -87,6 +90,42 @@ static func move_in(pool: Pool, where: int, kind: int) -> bool:
 		pool.bellies.fill(0.0)
 	return true
 
+
+# --- the water one wants: both halves with one wish
+
+## Could this water begin now, or has it?
+static func begins(pool: Pool, mood: int) -> bool:
+	var where: int = PLANS[mood].find(FIRST[mood])
+	return pool.lodgers[where] == FIRST[mood] or choices(pool, where).has(FIRST[mood])
+
+
+## This water from now on, or with -1 everybody goes home. Whoever can't move yet follows as soon as they can: arrange().
+static func choose(pool: Pool, mood: int) -> bool:
+	if mood == pool.wanted and mood >= 0 or mood >= 0 and not begins(pool, mood):
+		return false
+	pool.wanted = mood
+	arrange(pool)
+	return true
+
+
+## Moves whoever of the wanted water can move now, and sends home whoever doesn't belong to it.
+static func arrange(pool: Pool) -> void:
+	for where in 2:
+		var who: int = PLANS[pool.wanted][where] if pool.wanted >= 0 else -1
+		if pool.lodgers[where] != who:
+			move_in(pool, where, who if choices(pool, where).has(who) else -1)
+
+
+## Which water somebody wants who lives like this, or -1: for saves from before one could say so.
+static func wish_of(lodgers: Array[int]) -> int:
+	for mood in PLANS.size():
+		var plan := PLANS[mood]
+		if lodgers.max() >= 0 and range(2).all(func(where: int) -> bool: return lodgers[where] in [plan[where], -1]):
+			return mood
+	return -1
+
+
+# --- what holds
 
 ## Where the two of a bond live together, with nobody around whom the seekers fear, or -1. It says nothing about settling yet.
 static func meets(pool: Pool, bond: Bond) -> int:

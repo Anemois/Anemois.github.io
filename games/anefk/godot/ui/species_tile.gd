@@ -156,6 +156,9 @@ func tip() -> Dictionary:
 		lines.append(advice())
 	else:
 		lines.append("%s: +%s a second for %s light." % ["Hatch one" if deal.n + deal.more == 1 else "Hatch %d" % (deal.n + deal.more), Format.number(deal.gain), Format.number(deal.price)])
+		var against := takes_lead(deal.gain)
+		if against:
+			lines.append(against)
 		lines.append("Can molt at level %d (now %d): all of them x%s." % [Balance.molt_level(pool.molts[kind]), pool.grown(kind), Format.number(pool.molt_gain(kind))])
 	if pool.known(Pool.kinds_in(Pool.place_of(kind))[1]):
 		lines.append(Lead.ABOUT[kind] if pool.molts[kind] else "After the first molt they can lead this water.")
@@ -165,6 +168,17 @@ func tip() -> Dictionary:
 			if Company.PAIRS[bond].has(kind) and Company.paired(pool, bond as Company.Bond) == 0:
 				lines.append(CompanyWords.WHO[bond] + ("." if Company.FEARS[bond] < 0 else ". %s." % CompanyWords.FEAR[bond]))
 	return {"title": kindly.name, "lines": lines}
+
+
+## Why the tile shows less than its creatures give: the buy takes from whoever leads here. "" when it doesn't.
+func takes_lead(gain: float) -> String:
+	var led := pool.leader(Pool.place_of(kind))
+	if led < 0 or led == kind:
+		return ""
+	var seen := pool.outlook(kind, amount)
+	if seen.steady >= 0.98 * gain:
+		return ""
+	return "But the %s %s: %s%s a second in all." % [Beam.names(led), "lead it less firmly" if seen.leader == led else "stop leading this water", "" if seen.steady < 0.0 else "+", Beam.signed(seen.steady)]
 
 
 ## What the first buds of the reef do to this species, or "".

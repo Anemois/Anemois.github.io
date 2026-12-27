@@ -100,6 +100,8 @@ var visit_soon := -INF
 ## who has moved into the hollow of each place (rules/company.gd) or -1, and the seconds until they have settled
 var lodgers: Array[int] = [-1, -1, -1]
 var settling: Array[float] = [0.0, 0.0, 0.0]
+## the water somebody wants (Company.Mood) or -1. Whoever belongs to it and can't move yet follows by themselves
+var wanted := -1
 ## how full each bell is, 1 when it is, the light in it, and the seconds until one may open (rules/company/bells.gd)
 var bells: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var nectar: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
@@ -732,6 +734,7 @@ func go_out() -> Dictionary:
 	visit_soon = -INF
 	stir_called = -1
 	lodgers.fill(-1)
+	wanted = -1
 	settling.fill(0.0)
 	Bells.empty(self)
 	bellies.fill(0.0)
@@ -934,6 +937,8 @@ func flow(seconds: float, rng: RandomNumberGenerator, even := false) -> Array[in
 	Stirs.feed(self, seconds)
 	var left := seconds
 	while left > 0.0:
+		if wanted >= 0:
+			Company.arrange(self)
 		# up to the next moment at which the income changes
 		var step := left
 		if shine > 0.0:

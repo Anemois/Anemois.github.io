@@ -19,7 +19,7 @@ var look := 0.0
 
 ## Empty, and somebody could come.
 func calls() -> bool:
-	return there and pool.lodgers[where] < 0 and not taken()
+	return there and pool.wanted < 0 and pool.lodgers[where] < 0 and not taken()
 
 
 ## Nobody was invited, and still it is not empty: the Jellies hide here from the Ribbons.

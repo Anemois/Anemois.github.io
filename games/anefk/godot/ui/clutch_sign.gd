@@ -24,7 +24,8 @@ func _init(with: Pool, pond: World) -> void:
 
 ## Is it here to be answered right now?
 func open() -> bool:
-	return world.clutch.here() and not world.hand.holding and not world.gold.active() and not world.dive.busy() and world.shore.act == Shore.Act.NONE
+	# after the sum has been read
+	return world.clutch.here() and world.back > 3.0 and not world.hand.holding and not world.gold.active() and not world.dive.busy() and world.shore.act == Shore.Act.NONE
 
 
 func bubble(which: int) -> Rect2:
@@ -32,7 +33,7 @@ func bubble(which: int) -> Rect2:
 	var at := world.clutch.anchor() + Vector2(-wide * 0.5, 8.0)
 	# clear of the numbers on the left, the depths on the right and the shelf
 	at.x = clampf(at.x, 24.0, size.x - 110.0 - wide)
-	at.y = clampf(at.y, 215.0, size.y - (188.0 if world.where == 0 else 236.0) - BUBBLE.y)
+	at.y = clampf(at.y, 250.0, size.y - (188.0 if world.where == 0 else 236.0) - BUBBLE.y)
 	return Rect2(at + Vector2(which * (BUBBLE.x + GAP), 0.0), BUBBLE)
 
 
@@ -98,8 +99,17 @@ func _draw() -> void:
 	var young := pool.brood(where)
 	var hue := world.clutch.hue().lerp(Color.WHITE, 0.25)
 	var who: String = Beam.names(clutch.kind) if clutch.kind >= 0 and young.size() > 1 else ("young" if clutch.kind < 0 else Balance.SPECIES[clutch.kind].name)
-	paint(0, Style.GOLD, "Catch it", "+" + Format.number(clutch.light), pays(clutch.light))
-	paint(1, hue, "Let it hatch", "+%d %s" % [young.size(), who], "swimming here, this tide")
+	ask("%s laid eggs while you were away" % ("The " + Beam.names(clutch.kind) if clutch.kind >= 0 else "Those who live here"))
+	paint(0, Style.GOLD, "Catch the light in them", "+" + Format.number(clutch.light), pays(clutch.light))
+	paint(1, hue, "Let them hatch", "+%d %s" % [young.size(), who], "swimming here, this tide")
+
+
+## What the two answers are about.
+func ask(words: String) -> void:
+	var from := bubble(0)
+	var wide := Style.bold().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+	draw_style_box(Style.box(Color(0.010, 0.040, 0.055, 0.72 * shown), Color.TRANSPARENT, 13), Rect2(from.position.x, from.position.y - 36.0, wide + 28.0, 29.0))
+	Style.text(self, Style.bold(), Vector2(from.position.x + 14.0, from.position.y - 15.0), words, 17, Color(Style.IVORY, shown), HORIZONTAL_ALIGNMENT_LEFT, false)
 
 
 ## Whom an answer calls, in one line.
@@ -135,4 +145,4 @@ func paint(which: int, tone: Color, title: String, gives: String, means: String)
 	var wide := Style.text(self, Style.bold(), Vector2(left, box.position.y + 43), gives, 22, Color(tone, shown), HORIZONTAL_ALIGNMENT_LEFT, false)
 	if left + wide + 8.0 + Style.plain().get_string_size(means, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x < box.end.x - 8.0:
 		Style.text(self, Style.plain(), Vector2(left + wide + 7.0, box.position.y + 42), means, 13, Color(Style.IVORY, 0.75 * shown), HORIZONTAL_ALIGNMENT_LEFT, false)
-	Style.text(self, Style.plain(), Vector2(box.get_center().x, box.position.y + 69), calls(which == 1), 15, Color(Style.IVORY, 0.92 * shown), HORIZONTAL_ALIGNMENT_CENTER, false)
+	Style.text(self, Style.plain(), Vector2(box.get_center().x, box.position.y + 69), "then: " + calls(which == 1), 15, Color(Style.IVORY, 0.92 * shown), HORIZONTAL_ALIGNMENT_CENTER, false)

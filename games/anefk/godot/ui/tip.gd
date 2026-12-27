@@ -9,6 +9,8 @@ const TEXT := 15
 const LINE := 18.0
 
 var title := ""
+## how much a title of more than one line pushes the rest down
+var lower := 0.0
 var lines: Array[String] = []
 var shown := 0.0
 
@@ -25,7 +27,8 @@ func update(content: Dictionary, right: bool, shelf: Rect2, screen: Vector2, del
 		lines.assign(content.lines)
 		var room := shelf.position.x - EDGE * 2.8
 		var wide := minf(room, WIDEST)
-		var tall := 34.0
+		lower = maxf(0.0, title_height(wide) - 26.0)
+		var tall := 34.0 + lower
 		for line in lines:
 			tall += height(line, wide) + 5.0
 		size = Vector2(wide, tall + 6.0)
@@ -35,14 +38,18 @@ func update(content: Dictionary, right: bool, shelf: Rect2, screen: Vector2, del
 	queue_redraw()
 
 
+func title_height(wide: float) -> float:
+	return Style.bold().get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, wide - 22.0, 19).y
+
+
 static func height(line: String, wide: float) -> float:
 	return roundf(Style.plain().get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, wide - 24.0, TEXT).y / Style.plain().get_height(TEXT)) * LINE
 
 
 func _draw() -> void:
 	draw_style_box(Style.box(Color(0.018, 0.055, 0.075, 0.93), Color(Style.IVORY, 0.28)), Rect2(Vector2.ZERO, size))
-	Style.text(self, Style.bold(), Vector2(12, 25), title, 19, Style.IVORY, HORIZONTAL_ALIGNMENT_LEFT, false)
-	var y := 34.0
+	draw_multiline_string(Style.bold(), Vector2(12, 25), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - 22.0, 19, -1, Style.IVORY)
+	var y := 34.0 + lower
 	for i in lines.size():
 		var color := Style.DIM if i == 0 else Color("e4e8d8")
 		var words := TextParagraph.new()

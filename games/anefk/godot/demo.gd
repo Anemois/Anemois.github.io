@@ -205,6 +205,7 @@ static func company(made: Pool, which: String) -> void:
 	var down := int(number("down", -1.0))
 	if down >= 0:
 		made.lodgers[1] = down
+	made.wanted = Company.wish_of(made.lodgers) if down < 0 and which != "afraid" else -1
 	made.place = clampi(int(number("place", made.place)), 0, 2)
 	if made.lodgers.max() >= 0:
 		made.settling.fill(clampf(number("settle", 0.0), 0.0, Company.SETTLE))

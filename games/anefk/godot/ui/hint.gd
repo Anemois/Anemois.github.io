@@ -4,8 +4,8 @@ extends Control
 
 ## seconds a molt waits before anybody says a word about it
 const WAITED := 240.0
-const HOLLOW: Array[String] = ["A hollow in the rock, on the left: touch it, and invite somebody to live here",
-	"A hollow among the roots, on the left: somebody from another place can live here"]
+const HOLLOW: Array[String] = ["A hollow in the rock, on the left: touch it, and choose the water you want",
+	"A hollow among the roots, on the left: touch it, and choose the water you want"]
 
 var pool: Pool
 var world: World
@@ -71,6 +71,9 @@ func watch_molts(delta: float) -> void:
 
 
 func wanted() -> String:
+	if world.greets() or world.clutch.here() and world.back < 40.0:
+		# somebody has just come back: first what came in, and one question
+		return ""
 	if pool.catches == 0:
 		return "Hold on the water to gather light, let go to catch it"
 	if pool.levels[0] == 0 and pool.tides == 0:

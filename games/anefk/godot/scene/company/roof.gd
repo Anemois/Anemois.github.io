@@ -88,7 +88,9 @@ func advance(delta: float, holds: bool, share: float) -> void:
 	at_home = at_home and seats.is_empty() and share > 0.0
 	var many := number()
 	for i in partners.size():
-		var goal := 0.35 + 1.25 * minf(shown[i], 1.0) + 0.6 * maxf(0.0, shown[i] - 1.0) if i < many else 0.3
+		# in the Kelp the small ones are soon full, and the large ones hold more
+		var large := lerpf(0.45, 1.25, Bells.large(i)) if i < many and Bells.wait(pool) else 1.0
+		var goal := 0.35 + 1.25 * large * minf(shown[i], 1.0) + 0.5 * maxf(0.0, shown[i] - 1.0) if i < many else 0.3
 		partners[i].plump = move_toward(partners[i].plump, 0.0 if want == 0 else goal, delta * 1.2)
 		partners[i].calm = i < many and shown[i] >= 1.0
 	fill(many, delta)

@@ -1,10 +1,14 @@
 class_name Away
 extends Control
-## What came in while nobody was here, in one line under the light, for a few seconds. The rest lies in the water.
+## What came in while nobody was here: large, in the middle, until the first touch. The rest lies in the water.
 
-const LIFE := 11.0
+const LIFE := 14.0
+const GOES := 1.4
 
-var words := ""
+var world: World
+var sum := ""
+var above := ""
+var below := ""
 var age := LIFE
 
 
@@ -14,24 +18,26 @@ func _init() -> void:
 
 ## ready: a species that can molt now, or -1. waits: what hangs full in the water.
 func tell(seconds: float, light: float, ready := -1, waits := "") -> void:
-	words = "%s away: +%s light" % [Format.duration(seconds), Format.number(light)]
-	if ready >= 0:
-		words += ", enough for the %s to molt" % Beam.names(ready)
-	elif waits:
-		words += ", and " + waits
+	above = "%s away" % Format.duration(seconds)
+	sum = "+%s light" % Format.number(light)
+	below = waits if waits else ("enough for the %s to molt" % Beam.names(ready) if ready >= 0 else "")
 	age = 0.0
 
 
 func _process(delta: float) -> void:
 	if age < LIFE:
 		age += delta
+		if age > 1.5 and not world.greets():
+			age = maxf(age, LIFE - GOES)
 		queue_redraw()
 
 
 func _draw() -> void:
-	var seen := clampf(minf(age * 2.0, (LIFE - age) * 0.8), 0.0, 1.0)
+	var seen := clampf(minf(age * 1.6, (LIFE - age) / GOES), 0.0, 1.0)
 	if seen <= 0.0:
 		return
-	var wide := Style.bold().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
-	draw_style_box(Style.box(Color(0.02, 0.06, 0.08, 0.62 * seen), Color(Style.GOLD, 0.24 * seen), 17), Rect2(0, 0, wide + 34.0, 35.0))
-	Style.text(self, Style.bold(), Vector2(17, 25), words, 21, Color(Style.GOLD, seen), HORIZONTAL_ALIGNMENT_LEFT, false)
+	var at := Vector2(size.x * 0.5, size.y * 0.27)
+	draw_texture_rect(Textures.glow, Rect2(at.x - 460.0, at.y - 160.0, 920.0, 300.0), false, Color(Style.INK, 0.80 * seen))
+	Style.text(self, Style.plain(), at + Vector2(0.0, -56.0), above, 24, Color(Style.IVORY, 0.9 * seen), HORIZONTAL_ALIGNMENT_CENTER)
+	Style.text(self, Style.bold(), at + Vector2(0.0, 6.0 + 8.0 * (1.0 - seen)), sum, 64, Color(Style.GOLD, seen), HORIZONTAL_ALIGNMENT_CENTER)
+	Style.text(self, Style.plain(), at + Vector2(0.0, 44.0), below, 22, Color(Style.IVORY, seen * smoothstep(1.0, 1.8, age)), HORIZONTAL_ALIGNMENT_CENTER)

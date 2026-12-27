@@ -55,6 +55,8 @@ var shoal_sum := 0.0
 var shoal_wait := 6.0
 ## a title has the middle of the picture
 var titled := false
+## seconds since somebody came back
+var back := 60.0
 ## what the flood carries in: how far behind the waterline each one rides
 var riding: Array[float] = []
 var rng := RandomNumberGenerator.new()
@@ -174,8 +176,9 @@ func enter(which: int) -> void:
 	pool.place = which
 	pool.visited[which] = 1
 	where = which
-	if which == 0:
-		Bells.seen(pool)
+	if which == 0 and dive.busy():
+		# whoever comes swimming up to them
+		Bells.seen(pool, 2.5)
 	if places[which] == null:
 		places[which] = make(which)
 	for one in places:
@@ -256,6 +259,7 @@ func mix(delta: float) -> void:
 # --- every frame
 
 func advance(delta: float) -> void:
+	back += delta
 	dive.advance(delta)
 	picture.transform = dive.view()
 	place.advance(delta, pool)
@@ -388,6 +392,8 @@ func show_shoal(delta: float) -> void:
 ## Golden light and hatchlings that the rules know of and the screen doesn't yet. Those of another depth wait
 ## there.
 func let_in(delta: float) -> void:
+	if greets():
+		return
 	next_arrival -= delta
 	if next_arrival > 0.0:
 		return
@@ -413,14 +419,28 @@ func returned(report: Dictionary) -> void:
 	arriving.append_array(report.hatched.slice(0, 12))
 	creatures.asleep = true
 	creatures.rest = 1.0
-	next_arrival = maxf(next_arrival, 1.5)
+	back = 0.0
+
+
+## Nobody has touched anything since then: what came in stands in the middle, and everything else waits.
+func greets() -> bool:
+	return creatures.asleep
+
+
+## The first touch: the bells that hang full open, and only then comes who hatched, and the golden light.
+func rise(after: float) -> void:
+	if not greets():
+		return
+	creatures.asleep = false
+	next_arrival = after + 1.0 + (Bells.GAP * Bells.full(pool).size() if not Bells.wait(pool) and where == 0 else 0.0)
+	Bells.seen(pool, after)
 
 
 ## The answer to the clutch. False when there is none.
 func answer(hatch: bool) -> bool:
 	if not clutch.here():
 		return false
-	creatures.asleep = false
+	rise(4.5)
 	if not hatch:
 		clutch.caught(pool.catch_clutch(where))
 		return true
@@ -654,7 +674,7 @@ func shed(at: Vector2, kind: int, n: int, of: int) -> void:
 
 ## A buy: new ones hatch near the middle, a molt runs through the whole species.
 func bought(kind: int, deal: Dictionary) -> void:
-	creatures.asleep = false
+	rise(Bells.SOON)
 	if deal.molt:
 		molt(kind, deal.times)
 		return
@@ -688,7 +708,12 @@ func wondered() -> void:
 
 
 func press(at: Vector2) -> void:
-	creatures.asleep = false
+	if greets():
+		# the first touch only wakes the water
+		rise(Bells.SOON)
+		water.ripple(at, 1.1)
+		sounds.plip()
+		return
 	if shore.act != Shore.Act.NONE:
 		if shore.act != Shore.Act.FLOOD:
 			shore.hurry = 4.0

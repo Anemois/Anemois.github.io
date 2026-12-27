@@ -7,7 +7,10 @@ enum Act {REST, CALL, RUN, GLOW}
 
 const CALLS := 4.0
 const RUNS := 7.0
-const GLOWS := 6.0
+const GLOWS := 7.0
+## so many seconds before the Jelly is gone it is time to let go, and before the trail is gone it flickers
+const SOON := 1.3
+const LAST := 3.0
 ## how fast it swims by itself and to a lantern
 const ALONE := 250.0
 const LED := 560.0
@@ -71,7 +74,10 @@ func clear() -> void:
 
 
 func advance(delta: float, _holds: bool, _share: float) -> void:
-	time += delta
+	# a light on the trail keeps it alive, so nobody loses it by holding on
+	show.motes.kept = act == Act.GLOW and show.hand.holding and show.motes.on_trail(show.hand.at, pool.reach())
+	if not show.motes.kept or prey:
+		time += delta
 	match act:
 		Act.REST:
 			wait -= delta
@@ -85,7 +91,7 @@ func advance(delta: float, _holds: bool, _share: float) -> void:
 			run(delta)
 		Act.GLOW:
 			leave(delta)
-			if time > GLOWS or charged() == 0:
+			if charged() == 0 and prey == null:
 				end()
 	rise(delta)
 	visible = act != Act.REST or not bubbles.is_empty()
@@ -225,6 +231,7 @@ func leave(delta: float) -> void:
 	step(delta)
 	if prey.at.x < -160.0 or prey.at.x > size.x + 160.0 or time > 4.0:
 		creatures.all.erase(prey)
+		prey = null
 		for one in hunters:
 			one.driven = false
 			one.leaving = true
@@ -286,9 +293,11 @@ func words() -> String:
 		return ""
 	if act == Act.CALL:
 		return "A hunt is coming: hold your light on the water"
-	if charged() >= 6 and show.hand.holding:
-		return "Now let go on its trail: all of it is yours"
-	return "Hold: the Jelly flees to your light. Then let go on its trail" if act == Act.RUN else "Its trail is charged: catch it"
+	if act == Act.RUN and time < RUNS - SOON and dropped < Hunt.LED:
+		return "Lead it far through the water: the longer the trail, the better" if show.hand.holding else "Hold: the Jelly flees to your light"
+	if show.hand.holding:
+		return "Now let go on its trail: all of it is yours" if show.motes.on_trail(show.hand.at, pool.reach()) else "Its trail is fading: move onto it, and let go"
+	return "Its trail is fading: hold on it, and let go"
 
 
 func _draw() -> void:
@@ -320,12 +329,18 @@ func paint_trail() -> void:
 	var motes := show.motes
 	var line := {}
 	var left := 1.0
+	var rest := INF
 	for i in motes.places.size():
 		if motes.ties[i] == Motes.CHARGED:
 			line[motes.ranks[i]] = motes.places[i]
-			left = clampf(motes.stays[i] * 0.6, 0.0, 1.0)
+			rest = minf(rest, motes.stays[i])
 	var ranks := line.keys()
 	ranks.sort()
+	if act == Act.GLOW:
+		# it burns down for all to see, and at the end it flickers
+		left = clampf(0.25 + 0.75 * rest / GLOWS, 0.0, 1.0)
+		if rest < LAST:
+			left *= 0.55 + 0.45 * signf(sin(creatures.clock * (9.0 + 5.0 * (LAST - rest))))
 	var tick := int(creatures.clock * 10.0)
 	var ring := show.hand.holding and ranks and motes.on_trail(show.hand.at, pool.reach())
 	for i in ranks.size():

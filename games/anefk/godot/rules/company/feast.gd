@@ -6,12 +6,12 @@ class_name Feast
 const EGG := 300.0
 const SLOWER := 1.035
 const MOST := 5
-## the seconds until one is fat, and how much quicker each of them is
+## the seconds until each is fat: small and soon, or large and late, as with the bells in the Kelp
 const LONG := 80.0
-const TEMPO: Array[float] = [1.0, 0.74, 1.2, 0.86, 1.1]
-## the motes in a fat one, and how many more for each step of Company.strength
-const MOTES := 2.0
-const MOTES_MORE := 0.48
+const WAITS: Array[float] = [12.0, 24.0, 37.0, 52.0, 70.0]
+## the motes in one that ate for LONG seconds, and how many more for each step of Company.strength
+const MOTES := 2.8
+const MOTES_MORE := 0.68
 
 
 static func lays(pool: Pool) -> bool:
@@ -38,13 +38,17 @@ static func many(pool: Pool) -> int:
 	return mini(MOST, Company.paired(pool, Company.Bond.FEED)) if Company.meets(pool, Company.Bond.FEED) == 0 else 0
 
 
-static func motes(pool: Pool, fill := 1.0) -> float:
-	return fill * (MOTES + MOTES_MORE * Company.strength(pool, Company.Bond.FEED))
+static func large(i: int) -> float:
+	return WAITS[i] / LONG
+
+
+static func motes(pool: Pool, i: int, fill := 1.0) -> float:
+	return fill * large(i) * (MOTES + MOTES_MORE * Company.strength(pool, Company.Bond.FEED))
 
 
 ## What a fat one adds to an ordinary catch.
-static func worth(pool: Pool) -> float:
-	return Company.catch_of(pool, motes(pool))
+static func worth(pool: Pool, i: int) -> float:
+	return Company.catch_of(pool, motes(pool, i))
 
 
 static func fat(pool: Pool) -> Array[int]:
@@ -57,19 +61,19 @@ static func fat(pool: Pool) -> Array[int]:
 
 ## A catch has touched this one. Returns its motes.
 static func give(pool: Pool, i: int) -> float:
-	var found := motes(pool, pool.bellies[i])
+	var found := motes(pool, i, pool.bellies[i])
 	pool.bellies[i] = 0.0
 	pool.rung += 1
 	return found
 
 
 static func held(pool: Pool) -> float:
-	return fat(pool).reduce(func(sum: float, i: int) -> float: return sum + Company.catch_of(pool, motes(pool, pool.bellies[i])), 0.0)
+	return fat(pool).reduce(func(sum: float, i: int) -> float: return sum + Company.catch_of(pool, motes(pool, i, pool.bellies[i])), 0.0)
 
 
 static func pass_by(pool: Pool, seconds: float) -> void:
 	for i in many(pool):
-		pool.bellies[i] = Company.fuller(pool.bellies[i], seconds, LONG / TEMPO[i])
+		pool.bellies[i] = Company.fuller(pool.bellies[i], seconds, WAITS[i])
 	if not lays(pool):
 		return
 	pool.egg += seconds / every(pool)

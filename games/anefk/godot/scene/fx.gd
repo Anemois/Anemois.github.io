@@ -167,7 +167,14 @@ func paint_light() -> void:
 
 func paint_words() -> void:
 	for one in notes:
+		# clear of the hint above, and below the large words while they stand
+		var at := one.at
+		one.at.y = maxf(at.y, 116.0)
+		var large := banners.room()
+		if large.has_area() and large.grow_individual(90.0, 20.0, 90.0, 34.0).has_point(one.at):
+			one.at.y = large.end.y + 46.0
 		paint_note(words, one)
+		one.at = at
 
 
 static func paint_note(on: CanvasItem, one: Note) -> void:

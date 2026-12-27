@@ -6,7 +6,8 @@ class_name Save
 ## 5: what was laid while nobody was there, and its young. 6: the Pool wakes. 7: the first bud of each arm changes what one
 ## buys. A tide that began before that goes on without a current: only "rising" says that there is one. 8: visitors, and what they leave.
 ## 9: who has moved in with whom. 10: what is in the bells and the Frills, the eggs, and the hunts that wait.
-const VERSION := 10
+## 11: the water somebody wants.
+const VERSION := 11
 const FILE := "user://anefk.json"
 const NUMBERS: Array[String] = ["light", "tide", "ever", "drop_in", "played", "tide_time", "shine", "buoy", "bud_in", "season_in", "guest_in", "gold", "gold_rest", "stir_in", "quiet", "reeled", "hunt_in", "egg", "bell_rest"]
 const COUNTS: Array[String] = ["drops", "catches", "best_chain", "moondrops", "place", "tides", "pearls", "splits", "seasons", "charges", "goldens", "nudged", "rising", "eggs", "hunts", "rung", "hunted"]
@@ -17,7 +18,7 @@ const PARTS := {"nears": 1.0, "bells": Company.HEAVY, "bellies": Company.HEAVY, 
 
 static func encode(pool: Pool, now: float, volume: float, before := Sounds.START) -> String:
 	var data := {"game": "anefk", "version": VERSION, "time": now, "volume": volume, "volume_before": before,
-		"low": pool.low, "planted": pool.planted, "season": pool.season}
+		"low": pool.low, "planted": pool.planted, "season": pool.season, "wanted": pool.wanted}
 	for key in NUMBERS + COUNTS + LISTS:
 		data[key] = pool.get(key)
 	data.clutches = pool.clutches.map(func(one: Clutch) -> Array: return [one.kind, one.seconds, one.light])
@@ -74,6 +75,8 @@ static func decode(text: String) -> Dictionary:
 				if is_number(from[n]):
 					list[n] = clampf(from[n], 0.0, PARTS[key])
 	company(pool, data.get("lodgers"), data.get("settling"))
+	if not pool.low:
+		pool.wanted = int(data.wanted) if is_number(data.get("wanted")) and data.wanted in [-1.0, 0.0, 1.0, 2.0] else Company.wish_of(pool.lodgers)
 	for n in pool.traces.size():
 		pool.traces[n] = mini(pool.traces[n], 3)
 	pool.stir_in = minf(pool.stir_in, Stirs.AGAIN_MAX)

@@ -8,13 +8,18 @@ const LONG := 100.0
 const TEMPO: Array[float] = [1.0, 0.78, 1.16, 0.88, 1.08, 0.70]
 ## what all bells in the Pool gather together, as a share of the light of all creatures, for each step of Company.strength
 const GATHERS := 0.036
-## the seconds between two that open, before the first one after an absence, and the same while another place is in view
+## the seconds until each is full in the Kelp. The small ones are soon full and hold little, the large ones late and hold much, so that
+## after a chain somebody always has a next one to aim for
+const WAITS: Array[float] = [13.0, 25.0, 38.0, 52.0, 68.0, 88.0]
+## the seconds between two that open; how long they wait after an absence for the first touch, and for somebody who is in another place;
+## and how soon they open after it
 const GAP := 1.6
-const RETURN := 5.0
-const ELSEWHERE := 40.0
-## the motes in a full one in the Kelp, and how many more for each step
-const MOTES := 3.0
-const MOTES_MORE := 0.58
+const RETURN := 22.0
+const ELSEWHERE := 45.0
+const SOON := 0.8
+## the motes in one in the Kelp that filled for LONG seconds, and how many more for each step
+const MOTES := 4.2
+const MOTES_MORE := 0.82
 
 
 ## How many bells there are to fill.
@@ -36,13 +41,18 @@ static func share(pool: Pool) -> float:
 	return GATHERS * Company.strength(pool, Company.Bond.SHELTER)
 
 
+## How much this one holds of what one would that took LONG to fill.
+static func large(i: int) -> float:
+	return WAITS[i] / LONG
+
+
 ## The motes in a bell, and what a full one adds to an ordinary catch.
-static func motes(pool: Pool, fill := 1.0) -> float:
-	return fill * (MOTES + MOTES_MORE * Company.strength(pool, Company.Bond.SHELTER))
+static func motes(pool: Pool, i: int, fill := 1.0) -> float:
+	return fill * large(i) * (MOTES + MOTES_MORE * Company.strength(pool, Company.Bond.SHELTER))
 
 
-static func worth(pool: Pool) -> float:
-	return Company.catch_of(pool, motes(pool))
+static func worth(pool: Pool, i: int) -> float:
+	return Company.catch_of(pool, motes(pool, i))
 
 
 static func full(pool: Pool) -> Array[int]:
@@ -55,7 +65,7 @@ static func full(pool: Pool) -> Array[int]:
 
 ## A catch has touched this one. Returns its motes.
 static func ring(pool: Pool, i: int) -> float:
-	var found := motes(pool, pool.bells[i])
+	var found := motes(pool, i, pool.bells[i])
 	pool.bells[i] = 0.0
 	pool.rung += 1
 	return found
@@ -68,7 +78,7 @@ static func held(pool: Pool) -> float:
 		sum += one
 	if wait(pool):
 		for i in full(pool):
-			sum += Company.catch_of(pool, motes(pool, pool.bells[i]))
+			sum += Company.catch_of(pool, motes(pool, i, pool.bells[i]))
 	return sum
 
 
@@ -77,9 +87,9 @@ static func empty(pool: Pool) -> void:
 	pool.nectar.fill(0.0)
 
 
-## Somebody looks at the Pool: what hangs full there needs to wait no longer.
-static func seen(pool: Pool) -> void:
-	pool.bell_rest = minf(pool.bell_rest, RETURN * 0.5)
+## Somebody has touched the water, or dived up to them: what hangs full needs to wait no longer than this.
+static func seen(pool: Pool, after := SOON) -> void:
+	pool.bell_rest = minf(pool.bell_rest, after)
 
 
 static func next(pool: Pool) -> float:
@@ -99,7 +109,7 @@ static func pass_by(pool: Pool, seconds: float, closed: bool, rate: float) -> vo
 		return
 	if wait(pool):
 		for i in number:
-			pool.bells[i] = Company.fuller(pool.bells[i], seconds, LONG / TEMPO[i])
+			pool.bells[i] = Company.fuller(pool.bells[i], seconds, WAITS[i])
 		return
 	var each := rate * share(pool) * seconds / number
 	pool.bell_rest = maxf(0.0, pool.bell_rest - seconds)

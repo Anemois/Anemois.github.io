@@ -63,6 +63,14 @@ func advance(delta: float, place: int, held: bool) -> void:
 	queue_redraw()
 
 
+## Where the large words stand right now, or nowhere.
+func room() -> Rect2:
+	if now == null:
+		return Rect2()
+	var wide := Style.bold().get_string_size(now.note.text, HORIZONTAL_ALIGNMENT_LEFT, -1, now.note.big).x
+	return Rect2(size.x * 0.5 - wide * 0.5, size.y * now.down - now.note.big - 8.0, wide, now.note.big + 38.0)
+
+
 func clear() -> void:
 	queue.clear()
 	now = null

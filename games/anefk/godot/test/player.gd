@@ -514,8 +514,10 @@ func seen() -> float:
 		return sum
 	var often := 1.0 if always or hands == Hands.ALWAYS else 0.35
 	if Bells.wait(pool):
-		sum += often * Bells.many(pool) * Bells.worth(pool) / Bells.LONG
-	sum += often * Feast.many(pool) * Feast.worth(pool) / Feast.LONG
+		for i in Bells.many(pool):
+			sum += often * Bells.worth(pool, i) / Bells.WAITS[i]
+	for i in Feast.many(pool):
+		sum += often * Feast.worth(pool, i) / Feast.WAITS[i]
 	if Hunt.on(pool):
 		sum += often * 0.6 * Hunt.worth(pool) / Hunt.EVERY
 	return sum

@@ -89,10 +89,12 @@ func advance(delta: float, holds: bool, share: float) -> void:
 	for i in seekers.size():
 		var one := seekers[i]
 		if holds and i < full and not partners.is_empty():
+			if i < Feast.many(pool) and pool.bellies[i] >= 1.0:
+				rest(one, i, delta)
+				continue
 			@warning_ignore("integer_division")
 			follow(one, partners[i % files], i / files, delta)
 			one.plump = move_toward(one.plump, minf(one.plump, fat_of(i)), delta * 0.8)
-			one.calm = Feast.lays(pool) == false and i < Feast.many(pool) and pool.bellies[i] >= 1.0
 		else:
 			one.dim_goal = 0.6 if holds and share > 0.0 else one.dim_goal
 			one.plump = maxf(0.0, one.plump - delta * 0.1)
@@ -102,10 +104,21 @@ func advance(delta: float, holds: bool, share: float) -> void:
 		queue_redraw()
 
 
+## It has had enough: it leaves the others to it and digests, each in a corner of its own, where one sees it and can get at it.
+func rest(one: Creatures.Creature, i: int, delta: float) -> void:
+	if not one.calm and one.flash < 0.5:
+		one.flash = 1.0
+	one.calm = true
+	one.plump = move_toward(one.plump, fat_of(i), delta * 0.8)
+	var way := Vector2.from_angle(TAU * i / Feast.MOST - 2.0) * (0.60 + 0.05 * sin(creatures.clock * 0.3 + i))
+	one.goal = creatures.area.get_center() + way * creatures.area.size * 0.5
+	one.haste = 2.6 if one.at.distance_to(one.goal) > 90.0 else 0.6
+
+
 ## How fat the rules say this one is. In the Kelp all of them grow until the next egg, the one that lays it most.
 func fat_of(i: int) -> float:
 	if i < Feast.many(pool):
-		return 0.15 + 1.35 * minf(pool.bellies[i], 1.0) + 0.7 * maxf(0.0, pool.bellies[i] - 1.0)
+		return 0.15 + (0.55 + 0.95 * Feast.large(i)) * minf(pool.bellies[i], 1.0) + 0.5 * maxf(0.0, pool.bellies[i] - 1.0)
 	if Feast.lays(pool):
 		return (0.2 + 1.6 * pool.egg) if i == layer() else 0.2 + 0.5 * fposmod(pool.egg + 0.37 * i, 1.0)
 	return 0.35
@@ -253,7 +266,7 @@ func _draw() -> void:
 		var one := seekers[i]
 		if one.plump > 0.05:
 			var wide := Looks.RADIUS[1] * creatures.size_of(one) * creatures.body(one)
-			spot(one.at, wide * 1.9, Color(1.0, 0.70, 0.26, 0.34 * minf(one.plump, 1.6)))
+			spot(one.at, wide * 1.7, Color(1.0, 0.70, 0.26, 0.30 if one.calm else 0.10 * minf(one.plump, 1.6)))
 			if one.calm:
 				var throb := 0.5 + 0.5 * sin(creatures.clock * 3.4 + i)
 				draw_arc(one.at, wide * 1.12, 0.0, TAU, 44, Color(1.0, 0.90, 0.58, 0.7 + 0.3 * throb), 3.0, true)

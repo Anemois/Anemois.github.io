@@ -81,6 +81,7 @@ func build_front() -> void:
 	clutch = ClutchSign.new(pool, world)
 	hollow = HollowSign.new(pool, world)
 	hollow.tip = shelf.tip
+	away.world = world
 	moon = Moon.new(pool)
 	reef = ReefView.new(pool, world.shore)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -139,10 +140,10 @@ func answer(hatch: bool) -> void:
 	save_soon()
 
 
-## Somebody moves into the hollow of this place, or home with -1.
-func invite(kind: int) -> void:
+## The water that shall be from now on, or -1: everybody goes home.
+func invite(mood: int) -> void:
 	sounds.wake()
-	if Company.move_in(pool, world.where, kind):
+	if Company.choose(pool, mood):
 		sounds.swell()
 	else:
 		sounds.tick()
@@ -341,7 +342,7 @@ func fit() -> void:
 	title.size = area
 	clutch.size = area
 	hollow.size = area
-	away.position = Vector2(22.0, 188.0)
+	away.size = area
 
 
 func _process(delta: float) -> void:

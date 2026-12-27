@@ -1,7 +1,7 @@
 class_name CompanyShow
 extends Node2D
 ## What living together looks like. Every frame it tells the creatures in view what the rules (rules/company.gd) want of them: under a
-## bell, after the crumbs, on the hunt, or pressed to the rim. And it knows which bells and fat Frills a catch would touch.
+## bell, after the crumbs, on the hunt, or at a distance. And it knows which bells and fat Frills a catch would touch.
 
 ## how far a chime carries from one full bell to the next, and how far off the full ones drift to a lantern
 const CARRIES := 235.0
@@ -24,7 +24,7 @@ var motes: Motes
 var hand: Hand
 ## who hatched while nobody was here and still has to come in: the World's list
 var arriving: Array[int] = []
-## below the bodies: crumbs and fear
+## below the bodies: the crumbs
 var under := Node2D.new()
 var roof := Roof.new()
 var trail := Crumbs.new()
@@ -88,7 +88,6 @@ func advance(delta: float, dry: bool, free: bool) -> void:
 			one.goal = Vector2.INF
 			one.haste = 1.0
 			one.dim_goal = 0.0
-			one.fear = 0.0
 			one.calm = false
 	chase.free = free
 	for bond in habits.size():

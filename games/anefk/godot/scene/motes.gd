@@ -47,8 +47,9 @@ var stays := PackedFloat32Array()
 var woken := 0
 var plain := 1.0
 var beside := false
-## how many plain ones a charged one counts for
+## how many plain ones a charged one counts for, and whether a lantern keeps the trail alight: then it doesn't fade
 var charge := 1.0
+var kept := false
 ## the nearest motes glint after an empty catch: where that was, and what is left of it, 1 to 0
 var missed := Vector2.ZERO
 var glint := 0.0
@@ -362,7 +363,7 @@ func sink(delta: float) -> void:
 	for i in range(places.size() - 1, -1, -1):
 		if kinds[i] & WOKEN == 0:
 			continue
-		if not held[i] and ties[i] in [FREE, CHARGED]:
+		if not held[i] and ties[i] == FREE or ties[i] == CHARGED and not kept:
 			stays[i] -= delta
 		if stays[i] <= 0.0:
 			remove(i)

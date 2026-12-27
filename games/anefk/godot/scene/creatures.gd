@@ -22,10 +22,9 @@ class Creature:
 	## seconds until its turn to molt, or -1; and how new its skin is, 1 to 0
 	var turn := -1.0
 	var fresh := 0.0
-	## where living together pulls it (INF: wherever it likes), how much faster it swims, and how afraid it is
+	## where living together pulls it (INF: wherever it likes), and how much faster it swims
 	var goal := Vector2.INF
 	var haste := 1.0
-	var fear := 0.0
 	## 0 to 1, slides after the goal: small and pale because something is missing; or well fed
 	var dim := 0.0
 	var dim_goal := 0.0
@@ -409,7 +408,7 @@ func advance(delta: float, motes: Motes) -> void:
 
 ## A bell with a light in it keeps further away from the others, or they melt into one.
 func room_of(one: Creature) -> float:
-	return Looks.ROOM[one.kind] * scales[one.kind] * (1.0 + (0.7 * one.plump if one.kind == 2 else 0.0))
+	return Looks.ROOM[one.kind] * scales[one.kind] * (1.0 + (0.7 * one.plump if one.kind == 2 else (0.8 * one.plump if one.kind == 1 else 0.0)))
 
 
 ## Nobody likes to be swum over: close ones drift apart.
@@ -508,7 +507,7 @@ func paint_glow() -> void:
 			wide *= 1.0 + 0.30 * near * near + 0.05 * near * throb
 			tone = tone.lerp(Looks.ACCENTS[kind].lerp(Color.WHITE, 0.25), 0.7 * near)
 		var at := one.at if kind != 4 else one.chain[4]
-		strength *= (1.0 - one.deep) * (1.0 - 0.75 * one.dim) * (0.5 if one.housed else 1.0) * (1.0 + (0.7 if kind == 1 else 0.0) * one.plump)
+		strength *= (1.0 - one.deep) * (1.0 - 0.75 * one.dim) * (0.5 if one.housed else 1.0) * (1.0 + (0.15 if kind == 1 else 0.0) * one.plump)
 		wide *= body(one)
 		glow.draw_texture_rect(Textures.glow, Rect2(at.x - wide, at.y - wide, wide * 2.0, wide * 2.0), false,
 			Color(tone, strength * maxf(one.born, 0.0) * shine * (1.0 - (0.6 - 0.45 * near) * rest)))
@@ -527,8 +526,6 @@ func paint(layer: Node2D, kind: int) -> void:
 		var at := one.at
 		if near >= 1.0:
 			at += Vector2(sin(clock * 41.0 + one.wander), cos(clock * 37.0 + one.wander * 2.0)) * (0.7 if one.turn < 0.0 else 2.2)
-		if one.fear > 0.0:
-			at += Vector2(sin(clock * 37.0 + one.wander), cos(clock * 43.0 + one.wander)) * 1.6 * one.fear
 		if kind == 4:
 			Eel.paint(layer.get_canvas_item(), one.chain, wide, info)
 			continue
