@@ -37,6 +37,7 @@ missing or blocked, what the next run must know.
   papers in `papers/hero/`, data in `data/herofile.js` and `data/builds.js` (also used by the player's Builds sheet).
   Goal 11: add its sheet to `papers/hero/file.js`, whose second tab opens today's page. Seen with real numbers from the API, never
   with real pictures. A frame takes ~0.8 s here: office.mjs's hero part finishes the moves it has already watched.
+  Once in four runs its 1440 px check "two Escapes lead back to the board" failed on a busy CPU; it now prints where it stood.
 - **Dec 27, goal 9 (heroes stand in line).** The mugshots lead to the right wall (`#/heroes`, camera place "lineup"):
   `stations/lineup.js` (wall, lamp, clipboard) and `suspects.js` (black figures); `heroline.js` and `herolist.js` join them to
   `data/heroline.js` and `papers/heroes/`.

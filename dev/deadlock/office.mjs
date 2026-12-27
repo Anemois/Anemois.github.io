@@ -1335,7 +1335,7 @@ async function heroFile(browser, base, [w, h], mock) {
     await tab.keyboard.press("Escape");
     await atWall(tab);
     await tab.keyboard.press("Escape");
-    await tab.waitForFunction(() => window.office.place === "board" && !window.office.moving, null, {timeout: 20000}).catch(() => say("two Escapes didn't lead back to the board"));
+    await tab.waitForFunction(() => window.office.place === "board" && !window.office.moving, null, {timeout: 20000}).catch(async () => say(`two Escapes didn't lead back to the board: ${JSON.stringify(await look(tab).then((s) => ({hash: s.hash, place: s.place, focus: s.focus})))}`));
     await tab.close();
 
     // opened by its address, with a rank, while the API is down: the numbers are there, the rest says so;
