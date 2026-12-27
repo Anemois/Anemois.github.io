@@ -72,7 +72,7 @@ deadlock/next/
   match/                 match analysis, split by question (no DOM)
   papers/                one file per document: data in, HTML out (no 3D)
   office/room.js         renderer, room, light, draw-when-needed
-  office/camera.js       viewpoints and moves
+  office/camera.js       viewpoints and moves (room.js holds where each place is)
   office/stations/       one file per object: build, enter, leave, its animation
   office/paper.js        lines an HTML sheet up with a paper in the room
   css/                   one file per part
@@ -102,7 +102,7 @@ half (with what is missing).
 2. **The camera walks between places.** Viewpoints for board, cabinet and desk,
    smooth moves, addresses, Back, Escape, skipping and reduced motion. Done
    when: every pair of viewpoints can be travelled, interrupted halfway and
-   undone with Back. Status: open
+   undone with Back. Status: done (this commit)
 3. **The board is the menu.** All eight leads pinned as objects with string,
    hover light and labels. A lead whose station isn't built yet opens the
    current page. Done when: a newcomer can tell what each lead opens, with

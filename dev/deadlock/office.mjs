@@ -2,6 +2,9 @@
 //   - it draws, logs no error, and stays under 150 draw calls,
 //   - nothing is drawn while nothing moves,
 //   - ?nogl shows the plain list of leads instead,
+//   - the camera walks between board, cabinet and desk: every pair both ways, a key halfway finishes
+//     the walk, Back undoes it, Escape returns to the board, an address opens its place directly,
+//     reduced motion cuts, and every place stays under 70 draw calls,
 //   - saves a picture of each width.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
@@ -132,6 +135,102 @@ async function plain(browser, base) {
 }
 
 
+// the places and their addresses
+const ROUTES = {board: "#/", cabinet: "#/players", desk: "#/desk"};
+
+
+// open the office at an address and wait for its first frame
+async function open(browser, base, [w, h], hash, opts = {}) {
+
+    const tab = await browser.newPage({viewport: {width: w, height: h}, ...opts});
+    const errors = [];
+    tab.on("pageerror", (e) => errors.push(e.message));
+    tab.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    await tab.route("**/*", (route) => /^https?:\/\/127\.0\.0\.1[:/]/.test(route.request().url()) ? route.continue() : route.abort());
+    await tab.goto(base + "deadlock/next/index.html" + hash);
+    await tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000});
+    tab.errors = errors;
+    return tab;
+
+}
+
+
+const still = (tab) => tab.waitForFunction(() => !window.office.moving, null, {timeout: 15000}).catch(() => {});
+
+
+// every pair of places both ways: walk, picture halfway, finish with a key, then Back undoes it
+async function walks(browser, base, size) {
+
+    const [w] = size;
+    const names = Object.keys(ROUTES);
+    for(const a of names) {
+
+        const tab = await open(browser, base, size, ROUTES[a]);
+        await tab.waitForTimeout(300);
+        let info = await tab.evaluate(() => ({...window.office}));
+        if(info.place !== a || info.moving)
+            fail(`${w}px: ${ROUTES[a]} opened at "${info.place}" (moving ${info.moving}) instead of ${a}`);
+        if(info.calls >= 70)
+            fail(`${w}px: ${info.calls} draw calls at the ${a} (aim: under 70)`);
+        await tab.screenshot({path: path.join(shots, `place-${a}-${w}.png`)});
+        console.log(`${w}px ${a}: ${info.calls} draw calls`);
+        for(const b of names) {
+
+            if(b === a)
+                continue;
+            // a click on the room would also work; the address is the same step
+            await tab.evaluate((h) => {
+
+                window.officeControl.holdAt = 0.5;
+                history.pushState({office: true}, "", h);
+                dispatchEvent(new HashChangeEvent("hashchange"));
+
+            }, ROUTES[b]);
+            await tab.waitForFunction(() => window.office.progress >= 0.5 || !window.officeControl.moving, null, {timeout: 30000});
+            info = await tab.evaluate(() => ({...window.office}));
+            if(!info.moving)
+                fail(`${w}px: ${a} -> ${b} did not move`);
+            await tab.screenshot({path: path.join(shots, `walk-${a}-${b}-${w}.png`)});
+            await tab.keyboard.press("Shift");
+            await still(tab);
+            info = await tab.evaluate(() => ({...window.office}));
+            if(info.moving || info.place !== b)
+                fail(`${w}px: a key halfway ${a} -> ${b} left it moving=${info.moving} at "${info.place}"`);
+            await tab.goBack();
+            await tab.waitForFunction((p) => window.office.place === p, a, {timeout: 10000}).catch(() => {});
+            await still(tab);
+            info = await tab.evaluate(() => ({...window.office}));
+            if(info.place !== a)
+                fail(`${w}px: Back after ${a} -> ${b} ended at "${info.place}"`);
+
+        }
+        // Escape returns to the board even when the place was opened directly
+        await tab.keyboard.press("Escape");
+        await still(tab);
+        if(await tab.evaluate(() => window.office.place) !== "board")
+            fail(`${w}px: Escape at the ${a} did not return to the board`);
+        for(const e of tab.errors)
+            fail(`${w}px: ${e}`);
+        await tab.close();
+
+    }
+
+}
+
+
+// reduced motion: a place change is a cut, with no frames in between
+async function reducedMotion(browser, base) {
+
+    const tab = await open(browser, base, [1440, 900], "#/", {reducedMotion: "reduce"});
+    await tab.evaluate(() => location.hash = "#/players");
+    await tab.waitForFunction(() => window.office.place === "cabinet", null, {timeout: 10000});
+    if(await tab.evaluate(() => window.office.moving))
+        fail("reduced motion: the camera walked instead of cutting");
+    await tab.close();
+
+}
+
+
 fs.mkdirSync(shots, {recursive: true});
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}/`;
@@ -141,6 +240,9 @@ try {
     for(const size of SIZES)
         await office(browser, base, size);
     await plain(browser, base);
+    for(const size of SIZES)
+        await walks(browser, base, size);
+    await reducedMotion(browser, base);
 
 }
 finally {

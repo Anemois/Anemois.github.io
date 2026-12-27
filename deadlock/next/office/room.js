@@ -6,7 +6,8 @@ import { floorTexture, plasterTexture, woodTexture, blindsMask } from "./texture
 import { buildBoard } from "./stations/board.js";
 import { buildDesk } from "./stations/desk.js";
 import { buildCabinet } from "./stations/cabinet.js";
-import { grey, part } from "./parts.js";
+import { grey, part, bake } from "./parts.js";
+import { fit, createWalker } from "./camera.js";
 
 // the room's size in metres: x across, y up, z toward the viewer (the back wall is at z = BACK)
 const W = 8, H = 3.2, BACK = -3, FRONT = 6;
@@ -48,6 +49,7 @@ function buildShell() {
     left.rotation.y = Math.PI / 2;
     left.scale.x = -1;
     g.add(left);
+    g.userData.keep = [left];
 
     // dark wood panelling along the lower walls, with a rail and skirting
     const panelH = 0.95;
@@ -129,7 +131,7 @@ function buildLights(scene, desk) {
     const bulb = desk.userData.bulb;
     const lamp = new THREE.SpotLight(0xffffff, 14, 0.95, 0.95, 0.6, 1);
     lamp.position.copy(bulb);
-    lamp.target.position.set(bulb.x + 0.15, 0, bulb.z + 0.25);
+    lamp.target.position.copy(desk.userData.pool);
     scene.add(lamp, lamp.target);
     const glow = new THREE.PointLight(0xffffff, 0.9, 2.2, 2);
     glow.position.copy(bulb).add(new THREE.Vector3(0, -0.05, 0.1));
@@ -150,22 +152,49 @@ function buildLights(scene, desk) {
 }
 
 
-// how wide a strip of the back wall the camera shows: the whole room when wide, the board when narrow
-function frame(camera, aspect) {
+// how wide a strip of the back wall the board view shows: the whole room when wide, the board when narrow
+function boardView(aspect) {
 
-    const dist = camera.position.z - BACK;
+    const pos = new THREE.Vector3(0.3, 1.62, 4.8);
+    const dist = pos.z - BACK;
     const span = Math.max(3.0, Math.min(7.2, 4.5 * aspect));
     const halfH = span / 2 / aspect;
-    camera.fov = Math.min(68, THREE.MathUtils.radToDeg(2 * Math.atan(halfH / dist)));
-    camera.aspect = aspect;
-    camera.updateProjectionMatrix();
+    const fov = Math.min(68, THREE.MathUtils.radToDeg(2 * Math.atan(halfH / dist)));
+    // on a tall screen, aim a little lower so the desk comes up under the board
+    const look = new THREE.Vector3(0, 1.48 - Math.max(0, 1 - aspect) * 0.45, BACK);
+    return {pos, look, fov};
 
 }
 
 
-// Builds the office into `host` and returns {render, info, dispose}. Draws once, then only when
-// render() is asked for (a resize does); nothing runs while nothing changes.
-export function createOffice(host) {
+// the three places: the board, the cabinet's top drawers close up, and the desk top from the chair
+function placeViews(cabinet, desk) {
+
+    // the cabinet: its upper drawers and their label plates, seen a little from the room's side
+    const cabLook = cabinet.localToWorld(new THREE.Vector3(0, 1.14, 0.34));
+    const cabDir = new THREE.Vector3(0.22, -0.2, -1).applyQuaternion(cabinet.quaternion).normalize();
+    // the desk: straight down onto the blotter from over the detective's chair
+    const deskLook = desk.localToWorld(new THREE.Vector3(0.1, 0.775, 0.18));
+    const deskDir = new THREE.Vector3(0, -2.6, -1).applyQuaternion(desk.quaternion).normalize();
+    return {
+        views: {
+            board: boardView,
+            cabinet: (aspect) => fit(cabLook, cabDir, 0.86, 1.0, 38, aspect),
+            desk: (aspect) => fit(deskLook, deskDir, 0.38, 0.5, 38, aspect),
+        },
+        // where a person stands before leaning in: in front of the cabinet, beside the chair
+        stands: {
+            cabinet: cabinet.localToWorld(new THREE.Vector3(-0.35, 1.62, 1.7)),
+            desk: desk.localToWorld(new THREE.Vector3(-1.15, 1.62, 0.75)),
+        },
+    };
+
+}
+
+
+// Builds the office into `host` and returns its controls. Draws once, then only when something
+// changes: a resize, or a camera move while it runs.
+export function createOffice(host, {onPick} = {}) {
 
     const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: "high-performance"});
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -180,42 +209,64 @@ export function createOffice(host) {
     scene.background = new THREE.Color(0x050505);
     scene.fog = new THREE.Fog(0x050505, 7, 16);
 
-    scene.add(buildShell());
-    const board = buildBoard();
+    const shell = buildShell();
+    bake(shell, shell.userData.keep);
+    scene.add(shell);
+    const board = bake(buildBoard());
     board.position.set(0, 1.78, BACK + 0.02);
-    const desk = buildDesk();
+    const desk = bake(buildDesk());
     // the desk stands in the middle of the room, its drawers toward the board, so you face it as a
     // visitor would; it sits low enough in the view to leave the board clear
     desk.position.set(0.2, 0, 1.05);
     desk.rotation.y = Math.PI + 0.06;
     const cabinet = buildCabinet();
+    // the top drawer slides out later (goal 5), so it stays its own object
+    bake(cabinet, [cabinet.userData.drawers[0]]);
+    bake(cabinet.userData.drawers[0]);
     cabinet.position.set(2.45, 0, BACK + 0.36);
     cabinet.rotation.y = -0.08;
     scene.add(board, desk, cabinet);
     scene.updateMatrixWorld(true);
     desk.userData.bulb = desk.localToWorld(desk.userData.bulbLocal.clone());
+    desk.userData.pool = desk.localToWorld(desk.userData.poolLocal.clone());
     buildLights(scene, desk);
 
-    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 40);
-    camera.position.set(0.3, 1.62, 4.8);
-    const look = new THREE.Vector3(0, 1.48, BACK);
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 40);
+    const {views, stands} = placeViews(cabinet, desk);
+    const walker = createWalker(camera, views, stands);
+    const aspect = () => (host.clientWidth || 1) / (host.clientHeight || 1);
+    walker.snap("board", aspect());
 
-    const info = {frames: 0, calls: 0, triangles: 0};
-    let queued = false;
-    const draw = () => {
+    const info = {frames: 0, calls: 0, triangles: 0, place: "board", moving: false, progress: 1};
+    let queued = false, last = 0;
+    const draw = (now) => {
 
         queued = false;
         const w = host.clientWidth || 1, h = host.clientHeight || 1;
         const size = renderer.getSize(new THREE.Vector2());
-        if(size.x !== w || size.y !== h)
+        if(size.x !== w || size.y !== h) {
+
             renderer.setSize(w, h, false);
-        frame(camera, w / h);
-        // on a tall screen, aim a little lower so the desk comes up under the board
-        camera.lookAt(look.x, look.y - Math.max(0, 1 - w / h) * 0.45, look.z);
+            if(!walker.state.move)
+                walker.snap(walker.state.place, w / h);
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+
+        }
+        // a move advances by the real time since the last frame, at most a tenth of a second
+        // (the browser test can hold a move at a point along it, to take its picture)
+        const held = walker.state.move && office.holdAt !== null && walker.state.move.time / walker.state.move.duration >= office.holdAt;
+        const moving = held || walker.step(Math.min(0.1, last ? (now - last) / 1000 : 0));
+        last = moving ? now : 0;
         renderer.render(scene, camera);
         info.frames++;
         info.calls = renderer.info.render.calls;
         info.triangles = renderer.info.render.triangles;
+        info.place = walker.state.place;
+        info.moving = moving;
+        info.progress = walker.state.move ? walker.state.move.time / walker.state.move.duration : 1;
+        if(moving && !held)
+            render();
 
     };
     // one frame on the next paint, however many asks come in before it
@@ -233,17 +284,103 @@ export function createOffice(host) {
     ro.observe(host);
     render();
 
-    return {
+    // what a click on the room points at: the cabinet, the desk (with its chair) or the board
+    const ray = new THREE.Raycaster();
+    const targets = {cabinet, desk, board};
+    function pick(x, y) {
 
-        render, info, scene, camera,
+        const r = renderer.domElement.getBoundingClientRect();
+        ray.setFromCamera(new THREE.Vector2((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1), camera);
+        const hit = ray.intersectObjects(Object.values(targets), true)[0];
+        if(!hit)
+            return null;
+        for(let o = hit.object; o; o = o.parent)
+            for(const [name, t] of Object.entries(targets))
+                if(o === t)
+                    return name;
+        return null;
+
+    }
+    const canvas = renderer.domElement;
+    // a press during a move finishes it and does nothing else
+    canvas.addEventListener("pointerdown", (e) => {
+
+        if(walker.state.move) {
+
+            walker.finish();
+            render();
+            e.preventDefault();
+            canvas.dataset.swallow = "1";
+
+        }
+
+    });
+    canvas.addEventListener("click", (e) => {
+
+        if(canvas.dataset.swallow) {
+
+            delete canvas.dataset.swallow;
+            return;
+
+        }
+        const name = pick(e.clientX, e.clientY);
+        if(name)
+            onPick?.(name);
+
+    });
+    canvas.addEventListener("pointermove", (e) => {
+
+        if(e.pointerType !== "mouse" || walker.state.move)
+            return;
+        const name = pick(e.clientX, e.clientY);
+        canvas.style.cursor = name && name !== walker.state.place && name !== "board" ? "pointer" : "";
+
+    });
+
+    const office = {
+
+        render, info, scene, camera, holdAt: null,
+        get place() {
+
+            return walker.state.place;
+
+        },
+        get moving() {
+
+            return !!walker.state.move;
+
+        },
+        // go to a place: a walk, or a cut when `instant` (reduced motion, opening an address)
+        go(name, {instant = false} = {}) {
+
+            if(!views[name] || (name === walker.state.place && !walker.state.move))
+                return;
+            if(instant)
+                walker.snap(name, aspect());
+            else
+                walker.walk(name, aspect());
+            info.place = name;
+            info.moving = !instant;
+            info.progress = instant ? 1 : 0;
+            render();
+
+        },
+        finish() {
+
+            office.holdAt = null;
+            walker.finish();
+            render();
+
+        },
         dispose() {
 
             ro.disconnect();
             renderer.dispose();
-            renderer.domElement.remove();
+            canvas.remove();
 
         },
 
     };
+    return office;
 
 }

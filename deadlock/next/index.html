@@ -32,6 +32,26 @@
         aria-label="A detective's office: a board of leads on the wall, a desk and a filing cabinet"
     ></main>
 
+    <!-- the places in the room as real links, for the keyboard; shown when one has focus -->
+    <nav
+        class="places"
+        aria-label="Places in the office"
+    >
+
+        <a href="#/">The board</a>
+        <a href="#/players">The filing cabinet</a>
+        <a href="#/desk">The desk</a>
+
+    </nav>
+
+    <!-- away from the board, a way back for touch screens that have no Escape key -->
+    <button
+        id="back"
+        class="back"
+        type="button"
+        hidden
+    >&larr; Board</button>
+
     <!-- shown instead of the office when this browser can't draw 3D -->
     <main
         id="plain"

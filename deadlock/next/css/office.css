@@ -90,3 +90,71 @@ body {
     outline: none;
 
 }
+
+
+/* the places nav stays out of sight until the keyboard reaches it */
+.places {
+
+    position: fixed;
+    top: 0.8rem;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 0.4rem;
+    opacity: 0;
+    pointer-events: none;
+
+}
+
+
+.places:focus-within {
+
+    opacity: 1;
+    pointer-events: auto;
+
+}
+
+
+.places a,
+.back {
+
+    padding: 0.45rem 0.8rem;
+    background: rgba(8, 8, 8, 0.82);
+    color: #e8e6e0;
+    border: 1px solid #555;
+    font: inherit;
+    font-size: 0.85rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+
+}
+
+
+.places a:focus-visible,
+.back:focus-visible,
+.back:hover {
+
+    outline: none;
+    border-color: #9e1b1b;
+    color: #fff;
+
+}
+
+
+.back {
+
+    position: fixed;
+    top: 0.8rem;
+    left: 0.8rem;
+
+}
+
+
+body[data-office="plain"] .places,
+body[data-office="plain"] .back {
+
+    display: none;
+
+}

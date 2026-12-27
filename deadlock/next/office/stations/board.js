@@ -7,13 +7,16 @@ import { corkTexture, woodTexture, paperTexture, silhouetteTexture, mapTexture }
 
 const BW = 2.7, BH = 1.6;
 const RED = 0x9e1b1b;
+// shared so bake() merges every pin head and every string into one mesh each
+const PIN_RED = new THREE.MeshStandardMaterial({color: RED, roughness: 0.4});
+const STRING = new THREE.MeshStandardMaterial({color: RED, roughness: 0.6, emissive: 0x2a0303});
 
 
 // a pin's round head; red heads mark where string is tied
 function pin(red) {
 
     const g = new THREE.Group();
-    const head = part(new THREE.SphereGeometry(0.016, 12, 8), red ? new THREE.MeshStandardMaterial({color: RED, roughness: 0.4}) : grey(0.15, {rough: 0.3, metal: 0.4}), 0, 0, 0.022);
+    const head = part(new THREE.SphereGeometry(0.016, 12, 8), red ? PIN_RED : grey(0.15, {rough: 0.3, metal: 0.4}), 0, 0, 0.022);
     head.castShadow = false;
     g.add(head);
     return g;
@@ -35,7 +38,8 @@ function paper(tex, w, h, x, y, tilt, red = false) {
 
     }
     geo.computeVertexNormals();
-    const sheet = part(geo, new THREE.MeshStandardMaterial({map: tex, roughness: 0.9}), 0, 0, 0.012);
+    // the sheets lie close on the cork, so they cast no shadow of their own (8 fewer draw calls)
+    const sheet = part(geo, new THREE.MeshStandardMaterial({map: tex, roughness: 0.9}), 0, 0, 0.012, {cast: false});
     g.add(sheet);
     const p = pin(red);
     p.position.set(0, h / 2 - 0.035, 0.012);
@@ -55,7 +59,7 @@ function string(a, b) {
     mid.y -= a.distanceTo(b) * 0.06;
     mid.z += 0.01;
     const curve = new THREE.CatmullRomCurve3([a, mid, b]);
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.0035, 5), new THREE.MeshStandardMaterial({color: RED, roughness: 0.6, emissive: 0x2a0303}));
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.0035, 5), STRING);
     tube.castShadow = true;
     return tube;
 

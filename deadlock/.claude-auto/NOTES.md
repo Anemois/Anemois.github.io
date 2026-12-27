@@ -31,6 +31,11 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 27, goal 2 (camera walks).** Board `#/`, cabinet `#/players`, desk `#/desk`:
+  click the cabinet or desk, Back/Escape/"Board" button return, any key or click
+  finishes a walk, reduced motion cuts. `bake()` in parts.js merges still parts
+  (138 to 62 draw calls); goal 3 should keep each lead its own object. lib/three.js
+  now also exports Raycaster, BufferGeometry, BufferAttribute. Cabinet labels sit in shadow.
 - **Dec 27, goal 1 (empty office).** `deadlock/next/index.html` draws the room:
   board centred under a picture light, desk with banker's lamp in the middle,
   cabinet with fedora at right, street light through blinds as the one shadow

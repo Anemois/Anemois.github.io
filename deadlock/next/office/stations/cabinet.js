@@ -5,6 +5,7 @@ import * as THREE from "../../../../lib/three.js";
 import { grey, part } from "../parts.js";
 
 const CW = 0.5, CD = 0.66, CH = 1.34, DRAWERS = 4;
+const CARD = new THREE.MeshStandardMaterial({color: 0xd6d4ce, roughness: 0.9});
 
 
 // one drawer front: a raised panel, a pull and a card holder; kept as a group so goal 5 can slide it
@@ -47,7 +48,7 @@ export function buildCabinet() {
 
     const g = new THREE.Group();
     const steel = grey(0.42, {metal: 0.55, rough: 0.45});
-    const card = new THREE.MeshStandardMaterial({color: 0xd6d4ce, roughness: 0.9});
+    const card = CARD;
     // the body, its top lip and a recessed plinth
     g.add(part(new THREE.BoxGeometry(CW, CH, CD), steel, 0, CH / 2 + 0.04, 0));
     g.add(part(new THREE.BoxGeometry(CW + 0.012, 0.015, CD + 0.012), steel, 0, CH + 0.047, 0));

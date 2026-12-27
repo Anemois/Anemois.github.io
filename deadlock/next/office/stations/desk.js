@@ -34,17 +34,14 @@ function pedestal(x, wood, dark) {
     const g = new THREE.Group();
     const w = 0.44, h = TOP - 0.05;
     g.add(part(new THREE.BoxGeometry(w, h, DD - 0.06), wood, 0, h / 2, 0));
-    const pulls = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.018, 0.02), grey(0.55, {metal: 0.9, rough: 0.35}), 3);
-    const m = new THREE.Matrix4();
+    const brass = grey(0.55, {metal: 0.9, rough: 0.35});
     for(let i = 0; i < 3; i++) {
 
         const y = h - 0.13 - i * 0.23;
         g.add(part(new THREE.BoxGeometry(w - 0.05, 0.2, 0.012), dark, 0, y, (DD - 0.06) / 2 + 0.006, {cast: false}));
-        m.makeTranslation(0, y + 0.03, (DD - 0.06) / 2 + 0.02);
-        pulls.setMatrixAt(i, m);
+        g.add(part(new THREE.BoxGeometry(0.1, 0.018, 0.02), brass, 0, y + 0.03, (DD - 0.06) / 2 + 0.02, {cast: false}));
 
     }
-    g.add(pulls);
     g.position.x = x;
     return g;
 
@@ -67,7 +64,7 @@ function lamp() {
     const shadeGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.34, 24, 1, true, 0, Math.PI).rotateZ(Math.PI / 2);
     const shade = part(shadeGeo, grey(0.08, {rough: 0.25, metal: 0.2}), 0, 0.37, 0.1);
     g.add(shade);
-    const inner = part(shadeGeo.clone(), new THREE.MeshBasicMaterial({color: 0xe8e8e8, side: THREE.BackSide}), 0, 0.37, 0.1, {cast: false});
+    const inner = part(new THREE.CylinderGeometry(0.071, 0.071, 0.33, 24, 1, true, 0, Math.PI).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({color: 0xe8e8e8, side: THREE.BackSide}), 0, 0.37, 0.1, {cast: false});
     g.add(inner);
     for(const s of [-1, 1])
         g.add(part(new THREE.CylinderGeometry(0.077, 0.077, 0.008, 24, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), metal, s * 0.17, 0.37, 0.1));
@@ -95,24 +92,44 @@ function cup() {
 }
 
 
-// the chair behind the desk: a swivel chair with a tall rounded back
+// the chair behind the desk: a wooden banker's swivel chair, with a curved back rail on spindles,
+// arms, a saddle seat and four splayed legs on casters
 function chair() {
 
     const g = new THREE.Group();
-    const leather = grey(0.12, {rough: 0.55});
+    const wood = grey(0.2, {map: woodTexture(60, 23), rough: 0.45});
     const metal = grey(0.35, {metal: 0.8, rough: 0.35});
-    g.add(slab(0.5, 0.48, 0.07, 0.08, leather).translateY(0.46));
-    const back = slab(0.5, 0.06, 0.62, 0.025, leather);
-    back.rotation.x = -0.12;
-    back.position.set(0, 0.52, -0.24);
-    g.add(back);
-    g.add(part(new THREE.CylinderGeometry(0.025, 0.025, 0.36, 10), metal, 0, 0.27, 0));
-    for(let i = 0; i < 5; i++) {
+    const SEAT = 0.47;
+    // the seat, dished a little: a rounded slab with a thinner rim
+    g.add(slab(0.48, 0.46, 0.05, 0.12, wood).translateY(SEAT));
+    // the back: a curved rail on seven spindles, wrapping round the sitter
+    const R = 0.27, ARC = 2.3;
+    // the rail: a bent board, a flattened ring segment that merges with the rest of the wood
+    const rail = new THREE.TorusGeometry(R, 0.022, 6, 20, ARC).rotateZ(Math.PI / 2 - ARC / 2).rotateX(-Math.PI / 2).scale(1, 2.2, 1);
+    g.add(part(rail, wood, 0, SEAT + 0.42, 0.02));
+    for(let i = 0; i < 7; i++) {
 
-        const leg = part(new THREE.BoxGeometry(0.03, 0.025, 0.3), metal, 0, 0.06, 0);
-        leg.rotation.y = i * Math.PI * 2 / 5;
-        leg.translateZ(0.15);
+        const a = Math.PI - ARC / 2 + 0.15 + i * (ARC - 0.3) / 6;
+        g.add(part(new THREE.CylinderGeometry(0.011, 0.013, 0.34, 6), wood, Math.sin(a) * (R - 0.01), SEAT + 0.2, 0.02 + Math.cos(a) * (R - 0.01)));
+
+    }
+    // the arms: the rail's ends come forward as flat arm rests on a post each
+    for(const s of [-1, 1]) {
+
+        g.add(part(new THREE.BoxGeometry(0.05, 0.025, 0.3), wood, s * 0.245, SEAT + 0.23, 0.12));
+        g.add(part(new THREE.CylinderGeometry(0.014, 0.016, 0.22, 6), wood, s * 0.245, SEAT + 0.11, 0.22));
+
+    }
+    // the swivel: a column, a spider of four legs splayed out, and a caster under each
+    g.add(part(new THREE.CylinderGeometry(0.03, 0.04, 0.3, 10), metal, 0, SEAT - 0.17, 0));
+    g.add(part(new THREE.CylinderGeometry(0.11, 0.11, 0.025, 16), metal, 0, SEAT - 0.02, 0));
+    for(let i = 0; i < 4; i++) {
+
+        const a = Math.PI / 4 + i * Math.PI / 2;
+        const leg = part(new THREE.BoxGeometry(0.04, 0.035, 0.34), wood, Math.sin(a) * 0.15, 0.11, Math.cos(a) * 0.15);
+        leg.rotation.set(-0.35, a, 0, "YXZ");
         g.add(leg);
+        g.add(part(new THREE.SphereGeometry(0.03, 8, 6), metal, Math.sin(a) * 0.3, 0.03, Math.cos(a) * 0.3));
 
     }
     return g;
@@ -134,18 +151,31 @@ export function buildDesk() {
     g.add(part(new THREE.BoxGeometry(DW - 0.9, TOP - 0.25, 0.03), dark, 0, TOP - 0.18 - (TOP - 0.25) / 2 + 0.1, -0.1));
 
     const l = lamp();
-    l.position.set(0.38, TOP + 0.012, -0.22);
+    // in the far corner, so it stays out of the view down onto the blotter
+    l.position.set(0.58, TOP + 0.012, -0.26);
+    l.rotation.y = 0.25;
     g.add(l);
-    g.userData.bulbLocal = new THREE.Vector3(0.38, TOP + 0.35, -0.12);
+    l.updateMatrix();
+    g.userData.bulbLocal = new THREE.Vector3(0, 0.35, 0.1).applyMatrix4(l.matrix);
+    // where the lamp's pool of light falls: the middle of the blotter
+    g.userData.poolLocal = new THREE.Vector3(0.12, TOP, 0.1);
 
     // a closed case folder on the blotter, a stack of papers, the cup and an ashtray
-    const folder = part(new THREE.BoxGeometry(0.34, 0.012, 0.25), grey(0.6, {rough: 0.9}), 0.1, TOP + 0.02, 0.1, {cast: false});
+    // the closed folder, with its tab sticking out of the far edge
+    const folder = new THREE.Group();
+    const manila = grey(0.6, {rough: 0.9});
+    folder.add(part(new THREE.BoxGeometry(0.34, 0.012, 0.25), manila, 0, 0, 0, {cast: false}));
+    folder.add(part(new THREE.BoxGeometry(0.1, 0.004, 0.03), manila, -0.08, -0.004, -0.14, {cast: false}));
+    folder.position.set(0.1, TOP + 0.02, 0.1);
     folder.rotation.y = 0.18;
     g.add(folder);
-    const tab = part(new THREE.BoxGeometry(0.1, 0.012, 0.03), grey(0.6, {rough: 0.9}), 0.0, TOP + 0.02, -0.04, {cast: false});
-    tab.rotation.y = 0.18;
-    g.add(tab);
-    const sheets = part(new THREE.BoxGeometry(0.22, 0.03, 0.29), [grey(0.78), grey(0.78), new THREE.MeshStandardMaterial({map: paperTexture(31), roughness: 0.9}), grey(0.78), grey(0.78), grey(0.78)], -0.2, TOP + 0.03, 0.18, {cast: false});
+    // a stack of papers: a pale block with the top sheet's typing on a plane over it
+    const sheets = new THREE.Group();
+    sheets.add(part(new THREE.BoxGeometry(0.22, 0.03, 0.29), grey(0.78), 0, 0, 0, {cast: false}));
+    const top = part(new THREE.PlaneGeometry(0.22, 0.29), grey(0.9, {map: paperTexture(31), rough: 0.9}), 0, 0.0155, 0, {cast: false});
+    top.rotation.x = -Math.PI / 2;
+    sheets.add(top);
+    sheets.position.set(-0.2, TOP + 0.03, 0.18);
     sheets.rotation.y = -0.25;
     g.add(sheets);
     const c = cup();
