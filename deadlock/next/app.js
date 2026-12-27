@@ -1,11 +1,12 @@
 // The office page: draws the 3D office, or the plain list of leads when 3D isn't available.
-// Each place in the room has an address (#/, #/players, #/desk); Back, Escape and the back
-// button return to the board. The leads on the board are the menu: one walks to the cabinet, the
+// Each place in the room has an address (#/, #/players, #/players/<name>, #/desk); Back, Escape
+// and the back button go up one step: the open drawer shuts, then the camera returns to the board. The leads on the board are the menu: one walks to the cabinet, the
 // others open today's pages until their stations are built. Add ?nogl to see the plain page.
 // The snapshot and the API client come from casefile.js, loaded alongside the room.
 
 import { LEADS } from "./leads.js";
 import { openCaseFile } from "./casefile.js";
+import { createDrawer } from "./drawer.js";
 
 const officeHost = document.getElementById("office");
 const plain = document.getElementById("plain");
@@ -49,26 +50,53 @@ function showPlain() {
 }
 
 
-// the place the address names; anything unknown is the board
+// the place the address names (anything unknown is the board), and the name searched for in it
 function placeFromHash() {
 
-    const key = location.hash.replace(/^#\/?/, "").split("/")[0];
-    return PLACES[key] ?? "board";
+    return PLACES[location.hash.replace(/^#\/?/, "").split("/")[0]] ?? "board";
 
 }
 
 
+function searchFromHash() {
+
+    const m = location.hash.match(/^#\/players\/(.+)$/);
+    if(!m)
+        return null;
+    try {
+
+        return decodeURIComponent(m[1]).trim() || null;
+
+    }
+    catch {
+
+        return m[1];
+
+    }
+
+}
+
+
+// where one step up from here leads: the open drawer shuts first, then back to the board
+const upFrom = () => searchFromHash() != null ? ADDRESS.cabinet : ADDRESS.board;
+
+
 // wire the office to the address bar, the keyboard and the back button
-function connect(office) {
+function connect(office, drawer) {
 
     const show = (instant) => {
 
         const place = placeFromHash();
+        const text = searchFromHash();
         // a lead lifted by the click that left the board lies back down
         if(place !== "board")
             office.hover(null);
-        office.go(place, {instant: instant || reduced.matches});
+        // an open drawer stays open while the address still names its search
+        if(!(text != null && office.place === "drawer"))
+            office.go(place, {instant: instant || reduced.matches});
+        drawer.show(place, text, {instant});
         backButton.hidden = place === "board";
+        backButton.innerHTML = text != null ? "&larr; Shut drawer" : "&larr; Board";
         document.body.dataset.place = place;
 
     };
@@ -81,7 +109,7 @@ function connect(office) {
         show(false);
 
     };
-    // back to the board: undo our own step if there is one, otherwise replace the address
+    // one step up: undo our own step if there is one, otherwise replace the address
     const leave = () => {
 
         if(placeFromHash() === "board")
@@ -90,10 +118,23 @@ function connect(office) {
             history.back();
         else {
 
-            history.replaceState(null, "", ADDRESS.board);
+            history.replaceState(null, "", upFrom());
             show(false);
 
         }
+
+    };
+    // a name typed on the drawer's card: a new step, or in place of the search already open
+    const searchFor = (text) => {
+
+        const to = "#/players/" + encodeURIComponent(text);
+        if(location.hash === to)
+            return drawer.retry();
+        if(searchFromHash() != null)
+            history.replaceState(history.state, "", to);
+        else
+            history.pushState({office: true}, "", to);
+        show(false);
 
     };
 
@@ -115,7 +156,7 @@ function connect(office) {
     });
     backButton.addEventListener("click", leave);
     show(true);
-    return visit;
+    return {visit, searchFor};
 
 }
 
@@ -136,7 +177,7 @@ async function start() {
         const [{ createOffice }, { createLabels }] = await Promise.all([import("./office/room.js"), import("./office/labels.js")]);
         // a click on the cabinet or the desk goes there, the same as following its address; a
         // click on a lead follows it
-        let visit = null;
+        let visit = null, drawer = null;
         const follow = (lead) => {
 
             if(lead.place)
@@ -150,11 +191,28 @@ async function start() {
 
             if(name.startsWith("lead:"))
                 return follow(LEADS.find((l) => l.id === name.slice(5)));
+            // a click on the cabinet when you're already at it puts the cursor on the card
+            if(name === "cabinet" && office.place !== "board" && office.place !== "desk")
+                return drawer?.focus();
             visit?.(name);
 
         }});
         createLabels(leadNav, office, LEADS, follow);
-        visit = connect(office);
+        // the drawer: picking a folder opens that player's file on today's page, until goal 6
+        const card = document.getElementById("drawer-card");
+        drawer = createDrawer({office, caseFile, card, inside: document.getElementById("drawer-open"),
+            reduced: () => reduced.matches, onPick: (id) => location.assign(`../index.html#/player/${id}`)});
+        const wired = connect(office, drawer);
+        visit = wired.visit;
+        card.addEventListener("submit", (e) => {
+
+            e.preventDefault();
+            const text = card.querySelector("input").value.trim();
+            if(text)
+                wired.searchFor(text);
+
+        });
+        card.querySelector(".retry").addEventListener("click", () => drawer.retry());
         // for the browser test: frame and draw-call counts, the place and whether a move runs
         window.office = office.info;
         window.officeControl = office;

@@ -11,6 +11,11 @@
 //     hide away from the board,
 //   - the snapshot loads while the room builds: with one at hand the office holds it as soon as it
 //     draws, and with no snapshot and no API the office still opens and says it has none,
+//   - the cabinet's drawer answers a name, with the keyboard alone: from the board to the card, a
+//     name typed and the drawer sliding out with a folder per player (name and rank on each, the
+//     arrow keys between them, Enter opens the player); nobody found opens an empty drawer, a
+//     failed search leaves it jammed shut with a way to try again, a Steam id gives one folder by
+//     number; Escape shuts the drawer, then returns to the board; #/players/<name> opens it directly,
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
@@ -434,6 +439,182 @@ async function leads(browser, base, size) {
 }
 
 
+// A fake deadlock-api for the drawer: "down" fails, "nobody" finds no one, anything else six players.
+const SEARCH_HITS = [["Anemois", 96], ["anemone_main", 114], ["AnemoiSHSR", 0], ["Anem", 72], ["Ane the Great", 55], ["anemos", 103]];
+const STEAM_ID = "76561198000000123", ACCOUNT = 39734395;
+
+
+function withApi(route) {
+
+    const url = new URL(route.request().url());
+    if(url.host !== "fake-api")
+        return offline(route);
+    const q = url.searchParams.get("search_query") || "";
+    if(q === "down")
+        return route.fulfill({status: 500, body: "{}"});
+    const list = q === "nobody" ? [] : SEARCH_HITS.map(([name, badge], i) => ({account_id: 1000 + i, personaname: name, last_team_avg_badge: badge}));
+    return route.fulfill({contentType: "application/json", body: JSON.stringify(list)});
+
+}
+
+
+// the camera and the drawer both at rest
+const settled = (tab) => tab.waitForFunction(() => !window.office.moving && !window.officeControl.drawer.moving, null, {timeout: 20000}).catch(() => {});
+
+
+// what the drawer shows: its status, the place, how far out it is, and the folders on the screen
+const drawerState = (tab) => tab.evaluate(() => ({
+    status: document.body.dataset.drawer,
+    place: window.office.place,
+    hash: location.hash,
+    amount: window.officeControl.drawer.amount,
+    calls: window.office.calls,
+    focus: document.activeElement?.id || document.activeElement?.dataset?.id || document.activeElement?.className,
+    empty: !!document.querySelector("#drawer-open:not([hidden]) .empty-drawer"),
+    retry: !document.querySelector("#drawer-card .retry").hidden,
+    folders: [...document.querySelectorAll("#drawer-open:not([hidden]) .folder")].map((f) => {
+
+        const r = f.getBoundingClientRect();
+        return {id: f.dataset.id, name: f.querySelector(".tab").textContent, rank: f.querySelector(".rank").textContent, x: r.x, y: r.y, w: r.width, h: r.height, size: parseFloat(getComputedStyle(f).fontSize)};
+
+    }),
+}));
+
+
+// type a name on the card (which has focus) and wait for the drawer's answer to settle
+async function ask(tab, text, w) {
+
+    await tab.fill("#drawer-name", text);
+    await tab.keyboard.press("Enter");
+    await tab.waitForFunction(() => !["searching", "idle"].includes(document.body.dataset.drawer), null, {timeout: 15000}).catch(() => fail(`${w}px: "${text}" got no answer`));
+    await settled(tab);
+    await tab.waitForTimeout(200);
+    return drawerState(tab);
+
+}
+
+
+// Escape, and wait until everything is still again
+async function escape(tab) {
+
+    await tab.keyboard.press("Escape");
+    await tab.waitForTimeout(100);
+    await settled(tab);
+
+}
+
+
+// the drawer answers a name, from the board, with the keyboard alone
+async function drawer(browser, base, size) {
+
+    const [w, h] = size;
+    let tab = await browser.newPage({viewport: {width: w, height: h}});
+    const errors = [];
+    tab.on("pageerror", (e) => errors.push(e.message));
+    await tab.route("**/*", withApi);
+    await tab.goto(base + "deadlock/next/index.html?api=http://fake-api#/");
+    await tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000});
+    await tab.waitForTimeout(300);
+    // Tab to the suspect's label, Enter: the walk ends with the cursor on the drawer's card
+    for(let i = 0; i < 6 && await tab.evaluate(() => document.activeElement?.dataset.lead) !== "players"; i++)
+        await tab.keyboard.press("Tab");
+    if(await tab.evaluate(() => document.activeElement?.dataset.lead) !== "players")
+        fail(`${w}px: Tab never reached the Players label`);
+    await tab.keyboard.press("Enter");
+    await tab.waitForFunction(() => window.office.place === "cabinet", null, {timeout: 10000}).catch(() => {});
+    await settled(tab);
+    await tab.waitForTimeout(200);
+    let s = await drawerState(tab);
+    if(s.place !== "cabinet" || s.focus !== "drawer-name")
+        fail(`${w}px: at the cabinet the focus is on "${s.focus}" (place ${s.place})`);
+    const card = await tab.locator("#drawer-card").boundingBox();
+    if(!card || card.width < 150 || card.x < 0 || card.x + card.width > w)
+        fail(`${w}px: the drawer's card is ${JSON.stringify(card)}, too small or off the screen`);
+    await tab.screenshot({path: path.join(shots, `drawer-card-${w}.png`)});
+
+    // a name: the drawer slides out (picture halfway), with six folders, name and rank on each
+    await tab.keyboard.type("anem");
+    await tab.keyboard.press("Enter");
+    await tab.waitForFunction(() => window.officeControl.drawer.amount > 0.3, null, {timeout: 15000}).catch(() => {});
+    await tab.screenshot({path: path.join(shots, `drawer-sliding-${w}.png`)});
+    await settled(tab);
+    await tab.waitForTimeout(300);
+    s = await drawerState(tab);
+    if(s.status !== "found" || s.place !== "drawer" || s.hash !== "#/players/anem" || s.amount < 0.99)
+        fail(`${w}px: after a search the drawer is ${JSON.stringify({...s, folders: s.folders.length})}`);
+    if(s.folders.length !== 6)
+        fail(`${w}px: ${s.folders.length} folders in the drawer instead of 6`);
+    if(s.calls >= 100)
+        fail(`${w}px: ${s.calls} draw calls at the open drawer`);
+    if(s.folders[1] && (s.folders[1].name !== "anemone_main" || s.folders[1].rank !== "Eternus 4 lobbies"))
+        fail(`${w}px: the second folder reads "${s.folders[1].name}", "${s.folders[1].rank}"`);
+    for(const f of s.folders)
+        if(f.size < 12 || f.x < 0 || f.x + f.w > w + 1 || f.y < 0 || f.y + f.h > h)
+            fail(`${w}px: the folder of ${f.name} is off the screen or too small (${JSON.stringify(f)})`);
+    if(s.focus !== "1000")
+        fail(`${w}px: after the drawer opened the focus is on "${s.focus}", not the first folder`);
+    await tab.keyboard.press("ArrowDown");
+    if(await tab.evaluate(() => document.activeElement?.dataset.id) !== "1001")
+        fail(`${w}px: the down arrow didn't move to the second folder`);
+    await tab.waitForTimeout(250);
+    await tab.screenshot({path: path.join(shots, `drawer-found-${w}.png`)});
+    // nothing draws once the drawer is out
+    const f0 = await tab.evaluate(() => window.office.frames);
+    await tab.waitForTimeout(600);
+    if(await tab.evaluate(() => window.office.frames) !== f0)
+        fail(`${w}px: frames still drawn with the drawer open and still`);
+
+    // Escape shuts the drawer and puts the cursor back on the card
+    await escape(tab);
+    s = await drawerState(tab);
+    if(s.place !== "cabinet" || s.hash !== "#/players" || s.amount > 0.01 || s.focus !== "drawer-name")
+        fail(`${w}px: Escape at the open drawer left ${JSON.stringify({...s, folders: s.folders.length})}`);
+
+    // nobody, a failed search and a Steam id each look different
+    s = await ask(tab, "nobody", w);
+    if(s.status !== "none" || !s.empty || s.folders.length || s.place !== "drawer")
+        fail(`${w}px: a search for nobody shows ${JSON.stringify(s)}`);
+    await tab.screenshot({path: path.join(shots, `drawer-none-${w}.png`)});
+    await escape(tab);
+    s = await ask(tab, "down", w);
+    if(s.status !== "failed" || !s.retry || s.place !== "cabinet" || s.amount > 0.01)
+        fail(`${w}px: a failed search shows ${JSON.stringify(s)}`);
+    await tab.screenshot({path: path.join(shots, `drawer-failed-${w}.png`)});
+    await escape(tab);
+    s = await ask(tab, STEAM_ID, w);
+    if(s.status !== "id" || s.folders.length !== 1 || s.folders[0].id !== String(ACCOUNT))
+        fail(`${w}px: a Steam id shows ${JSON.stringify(s)}`);
+    await tab.screenshot({path: path.join(shots, `drawer-id-${w}.png`)});
+    // Escape twice: the drawer shuts, then the board
+    await escape(tab);
+    await escape(tab);
+    s = await drawerState(tab);
+    if(s.place !== "board")
+        fail(`${w}px: two Escapes from the open drawer ended at "${s.place}" (${s.hash})`);
+    for(const e of errors)
+        fail(`${w}px drawer: ${e}`);
+    await tab.close();
+
+    // the address opens the drawer directly, and Enter on a folder opens that player
+    tab = await browser.newPage({viewport: {width: w, height: h}});
+    await tab.route("**/*", withApi);
+    await tab.goto(base + "deadlock/next/index.html?api=http://fake-api#/players/anem");
+    await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.drawer === "found", null, {timeout: 60000}).catch(() => {});
+    await settled(tab);
+    await tab.waitForTimeout(300);
+    s = await drawerState(tab);
+    if(s.place !== "drawer" || s.folders.length !== 6)
+        fail(`${w}px: #/players/anem opened at "${s.place}" with ${s.folders.length} folders`);
+    await tab.focus('#drawer-open .folder[data-id="1003"]');
+    await Promise.all([
+        tab.waitForRequest((r) => r.isNavigationRequest() && /\/deadlock\/index\.html#\/player\/1003$/.test(r.url()) || (r.isNavigationRequest() && /\/deadlock\/index\.html$/.test(r.url())), {timeout: 10000}).catch(() => fail(`${w}px: Enter on a folder didn't open that player`)),
+        tab.keyboard.press("Enter"),
+    ]);
+    await tab.close();
+
+}
+
+
 fs.mkdirSync(shots, {recursive: true});
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}/`;
@@ -442,6 +623,8 @@ try {
 
     for(const size of SIZES)
         await office(browser, base, size);
+    for(const size of SIZES)
+        await drawer(browser, base, size);
     await plain(browser, base);
     await snapshot(browser, base);
     for(const size of SIZES)

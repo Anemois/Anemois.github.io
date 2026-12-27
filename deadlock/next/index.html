@@ -16,6 +16,11 @@
         href="./css/office.css"
     >
 
+    <link
+        rel="stylesheet"
+        href="./css/drawer.css"
+    >
+
     <link rel="modulepreload" href="../../lib/three.js">
     <link rel="modulepreload" href="./office/room.js">
 
@@ -38,6 +43,53 @@
         class="board-leads away"
         aria-label="Leads on the board"
     ></nav>
+
+    <!-- the top drawer's label card: type a name here; lined up with the card in the room -->
+    <form
+        id="drawer-card"
+        class="drawer-card"
+        role="search"
+        aria-label="Search the filing cabinet for a player"
+        hidden
+    >
+
+        <label
+            for="drawer-name"
+            class="sr-only"
+        >Player name, Steam id or Steam profile link</label>
+        <input
+            id="drawer-name"
+            name="q"
+            type="search"
+            autocomplete="off"
+            spellcheck="false"
+            enterkeyhint="search"
+            placeholder="Type a name"
+        >
+        <span
+            class="stamp jammed"
+            aria-hidden="true"
+        >Jammed</span>
+        <p
+            class="card-note"
+            role="status"
+            aria-live="polite"
+        ></p>
+        <button
+            class="retry"
+            type="button"
+            hidden
+        >Try again</button>
+
+    </form>
+
+    <!-- inside the drawer once it slides out: the folders found, lined up with its open top -->
+    <section
+        id="drawer-open"
+        class="drawer-open"
+        aria-label="The open drawer"
+        hidden
+    ></section>
 
     <!-- the places in the room as real links, for the keyboard; shown when one has focus -->
     <nav

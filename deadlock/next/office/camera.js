@@ -21,8 +21,10 @@ export function fit(look, dir, w, h, fov, aspect) {
 
 
 // `views`: name -> (aspect) => {pos, look, fov}; `stands`: name -> where you stand to use it.
+// `near`: name -> the place it is a close-up of (the open drawer of the cabinet); a move between a
+// place and its close-up is a lean, with no steps back to where you stand.
 // Returns the controller the room drives every frame while a move runs.
-export function createWalker(camera, views, stands) {
+export function createWalker(camera, views, stands, near = {}) {
 
     // `look`: the point the eyes are on right now, which a move carries from place to place
     const state = {place: null, move: null, look: new THREE.Vector3()};
@@ -50,10 +52,11 @@ export function createWalker(camera, views, stands) {
         const from = camera.position.clone();
         const points = [from];
         // leaving a place at rest: step back to where you stood first
-        const leaving = !state.move && state.place && stands[state.place];
+        const lean = (near[name] || name) === (near[state.place] || state.place);
+        const leaving = !lean && !state.move && state.place && stands[near[state.place] || state.place];
         if(leaving && leaving.distanceTo(from) > 0.3)
             points.push(leaving.clone());
-        if(stands[name] && stands[name].distanceTo(v.pos) > 0.3 && stands[name].distanceTo(from) > 0.3)
+        if(!lean && stands[name] && stands[name].distanceTo(v.pos) > 0.3 && stands[name].distanceTo(from) > 0.3)
             points.push(stands[name].clone());
         points.push(v.pos.clone());
         const path = points.length > 2 ? new THREE.CatmullRomCurve3(points, false, "centripetal") : null;

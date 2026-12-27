@@ -117,7 +117,7 @@ half (with what is missing).
    you type on the drawer's label and it slides out with a folder per match,
    name and rank on each tab. Covers no results, a failed call, a Steam id.
    Done when: board to a real result list works with the keyboard alone.
-   Status: open
+   Status: done (this commit)
 6. **The folder goes to the desk.** The picked folder lifts out, travels and
    opens on the desk with the player's overview as a readable paper; Back puts
    it away. Done when: the whole path from board to player page and back

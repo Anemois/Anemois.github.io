@@ -5,7 +5,7 @@ import * as THREE from "../../../lib/three.js";
 import { floorTexture, plasterTexture, woodTexture, blindsMask } from "./textures.js";
 import { buildBoard, leadMotion, labelAnchor } from "./stations/board.js";
 import { buildDesk } from "./stations/desk.js";
-import { buildCabinet } from "./stations/cabinet.js";
+import { buildCabinet, drawerMotion, drawerCorners, SEARCH } from "./stations/cabinet.js";
 import { grey, part, bake } from "./parts.js";
 import { fit, createWalker } from "./camera.js";
 import { attachPointer } from "./pointer.js";
@@ -115,7 +115,7 @@ function buildWindow(trim) {
 
 // the lights: the street light through the blinds (the one shadow caster), the desk lamp, and a
 // faint fill so the shadows are deep but not empty
-function buildLights(scene, desk) {
+function buildLights(scene, desk, cabinet) {
 
     const street = new THREE.SpotLight(0xffffff, 170, 0, 0.17, 0.3, 1.5);
     street.position.set(-8.2, 3.9, 0.9);
@@ -144,6 +144,13 @@ function buildLights(scene, desk) {
     pic.target.position.set(0, 1.55, BACK);
     scene.add(pic, pic.target);
 
+    // a narrow lamp from the ceiling onto the cabinet's top drawers, so their label cards read and
+    // an open drawer shows inside; it casts no shadow (the street light is the only one that does)
+    const cab = new THREE.SpotLight(0xffffff, 7, 4.5, 0.32, 0.65, 1.3);
+    cab.position.copy(cabinet.localToWorld(new THREE.Vector3(-0.45, 2.75, 1.5)));
+    cab.target.position.copy(cabinet.localToWorld(new THREE.Vector3(0, 1.12, 0.45)));
+    scene.add(cab, cab.target);
+
     scene.add(new THREE.HemisphereLight(0x9a9a9a, 0x101010, 0.35));
     // a low fill from behind the viewer, so the near floor and desk front read
     const fill = new THREE.PointLight(0xffffff, 9, 12, 2);
@@ -168,19 +175,27 @@ function boardView(aspect) {
 }
 
 
-// the three places: the board, the cabinet's top drawers close up, and the desk top from the chair
+// the places: the board, the cabinet's top drawer close up, that drawer pulled out seen from above,
+// and the desk top from the chair
 function placeViews(cabinet, desk) {
 
-    // the cabinet: its upper drawers and their label plates, seen a little from the room's side
-    const cabLook = cabinet.localToWorld(new THREE.Vector3(0, 1.14, 0.34));
-    const cabDir = new THREE.Vector3(0.22, -0.2, -1).applyQuaternion(cabinet.quaternion).normalize();
+    // the cabinet: the top drawer and its label card, seen a little from the room's side
+    const cabLook = cabinet.localToWorld(new THREE.Vector3(0, 1.17, 0.34));
+    const cabDir = new THREE.Vector3(0.18, -0.22, -1).applyQuaternion(cabinet.quaternion).normalize();
+    // the open drawer: leaning over it, looking down into the part pulled out
+    const top = cabinet.userData.drawers[0];
+    const drawLook = cabinet.localToWorld(new THREE.Vector3(0, top.position.y + 0.02, top.userData.rest + SEARCH.out - 0.24));
+    const drawDir = new THREE.Vector3(0.05, -1.7, -1).applyQuaternion(cabinet.quaternion).normalize();
+    const drawDirTall = new THREE.Vector3(0.03, -3.2, -1).applyQuaternion(cabinet.quaternion).normalize();
     // the desk: straight down onto the blotter from over the detective's chair
     const deskLook = desk.localToWorld(new THREE.Vector3(0.1, 0.775, 0.18));
     const deskDir = new THREE.Vector3(0, -2.6, -1).applyQuaternion(desk.quaternion).normalize();
     return {
         views: {
             board: boardView,
-            cabinet: (aspect) => fit(cabLook, cabDir, 0.86, 1.0, 38, aspect),
+            cabinet: (aspect) => fit(cabLook, cabDir, 0.6, 0.62, 38, aspect),
+            // on a tall screen, look more straight down so the drawer's depth fills the height
+            drawer: (aspect) => aspect < 1 ? fit(drawLook, drawDirTall, 0.5, 0.6, 38, aspect) : fit(drawLook, drawDir, 0.58, 0.6, 38, aspect),
             desk: (aspect) => fit(deskLook, deskDir, 0.38, 0.5, 38, aspect),
         },
         // where a person stands before leaning in: in front of the cabinet, beside the chair
@@ -233,11 +248,12 @@ export function createOffice(host, {onPick} = {}) {
     scene.updateMatrixWorld(true);
     desk.userData.bulb = desk.localToWorld(desk.userData.bulbLocal.clone());
     desk.userData.pool = desk.localToWorld(desk.userData.poolLocal.clone());
-    buildLights(scene, desk);
+    buildLights(scene, desk, cabinet);
 
     const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 40);
     const {views, stands} = placeViews(cabinet, desk);
-    const walker = createWalker(camera, views, stands);
+    const walker = createWalker(camera, views, stands, {drawer: "cabinet"});
+    const slide = drawerMotion(cabinet);
     const aspect = () => (host.clientWidth || 1) / (host.clientHeight || 1);
     walker.snap("board", aspect());
 
@@ -263,7 +279,8 @@ export function createOffice(host, {onPick} = {}) {
         const dt = Math.min(0.1, last ? (now - last) / 1000 : 0);
         const moving = held || walker.step(dt);
         const lifting = motion.step(dt);
-        last = moving || lifting ? now : 0;
+        const sliding = slide.step(dt);
+        last = moving || lifting || sliding ? now : 0;
         renderer.render(scene, camera);
         info.frames++;
         info.calls = renderer.info.render.calls;
@@ -272,7 +289,9 @@ export function createOffice(host, {onPick} = {}) {
         info.moving = moving;
         info.progress = walker.state.move ? walker.state.move.time / walker.state.move.duration : 1;
         office.onDraw?.();
-        if((moving && !held) || lifting)
+        for(const f of office.afterDraw)
+            f();
+        if((moving && !held) || lifting || sliding)
             render();
 
     };
@@ -297,6 +316,54 @@ export function createOffice(host, {onPick} = {}) {
     const office = {
 
         render, info, scene, camera, holdAt: null,
+        // more things to line up after every frame (the drawer's label field and folders)
+        afterDraw: [],
+        // the search drawer: open(true/false), rattle(), and how far out it is (0 to 1)
+        drawer: {
+            open(on) {
+
+                slide.open(on);
+                render();
+
+            },
+            rattle() {
+
+                slide.rattle();
+                render();
+
+            },
+            finish() {
+
+                slide.finish();
+                render();
+
+            },
+            get amount() {
+
+                return slide.amount;
+
+            },
+            get moving() {
+
+                return slide.moving;
+
+            },
+        },
+        // the search drawer's label card and open top, as four screen points each (CSS pixels,
+        // clockwise from top left), and whether the drawer's front faces the camera at all
+        drawerSpots() {
+
+            const r = renderer.domElement.getBoundingClientRect();
+            const toScreen = (v) => {
+
+                const p = v.clone().project(camera);
+                return {x: (p.x + 1) / 2 * r.width, y: (1 - p.y) / 2 * r.height, behind: p.z > 1};
+
+            };
+            const c = drawerCorners(cabinet);
+            return {card: c.card.map(toScreen), inside: c.inside.map(toScreen)};
+
+        },
         // called after every frame, and with the lead id whenever the lifted lead changes
         onDraw: null, onHover: null,
         // lift one lead (by id), or drop them all with null
@@ -353,6 +420,7 @@ export function createOffice(host, {onPick} = {}) {
 
             office.holdAt = null;
             walker.finish();
+            slide.finish();
             render();
 
         },

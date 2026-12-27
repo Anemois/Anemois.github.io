@@ -31,6 +31,12 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 27, goal 5 (drawer answers a name).** Top drawer has a box behind its front and a big label card;
+  `drawer.js` joins `findPlayers`, `papers/folders.js` (folder HTML) and `office/paper.js` (`lineUp`: one
+  matrix3d bends HTML onto four screen corners). `#/players/<name>` is the open drawer (camera place
+  "drawer", a lean from "cabinet"); nobody = empty drawer + stamp, failed = jammed shut + Try again, id =
+  one folder. A folder opens `../index.html#/player/<id>` until goal 6. A no-shadow lamp lights the cabinet.
+  Phones see the open drawer from straight above (5 folders, the rest scroll). room.js is 438 lines: split it soon.
 - **Dec 27, goal 4 (data underneath).** `next/data/`: client.js (ApiError with status), cache.js, lookups.js
   (no longer adds slugs to the snapshot), snapshot.js (`loadSnapshot` returns from, problems, fresher),
   players.js (`findPlayers` gives id/found/none/failed/empty; `loadPlayer` names failed parts in `missing`,
@@ -51,4 +57,3 @@ missing or blocked, what the next run must know.
   cabinet with fedora at right, street light through blinds as the one shadow
   caster (a mask on a SpotLight; walls cast no shadow). 138 draw calls at 1440.
   The window sits on the left wall, out of the first view; goal 2's moves show it.
-- **Dec 27, planning.** Wrote PLAN.md; no site code changed. Goal 1 is next.
