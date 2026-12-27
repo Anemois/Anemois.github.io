@@ -4,22 +4,11 @@
 // their ids. As today's Builds tab. `extra` (data/playerextra.js) carries all of it.
 
 import { rankName } from "../folders.js";
-import { esc, pct, num, mmss, heroLink, block } from "./parts.js";
+import { esc, pct, num, mmss, heroLink, itemLink, catName, block } from "./parts.js";
+import { BUILD_MIN } from "../../data/builds.js";
 import { BUILD_EVEN_S } from "../../../playerstats.js";
 
-const BUILD_MIN = {eternus: 20, pro: 3}; // games a winning build needs in each group (today's heroes.js)
 const SPIKES = [["weapon", "Weapon"], ["vitality", "Vitality"], ["spirit", "Spirit"]];
-const itemLink = (I, id) => `../index.html#/item/${encodeURIComponent(I(id).slug || id)}`;
-// "#Citadel_HeroBuilds_EarlyGame" -> "Early game"
-const catName = (n) => {
-
-    const m = /^#Citadel_HeroBuilds_(\w+)$/.exec(n || "");
-    if(!m)
-        return n || "";
-    const words = m[1].replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
-    return words.charAt(0).toUpperCase() + words.slice(1);
-
-};
 
 
 export function buildsSheet({ H, I = (id) => ({name: `Item ${id}`, slug: String(id)}), extra = null }) {

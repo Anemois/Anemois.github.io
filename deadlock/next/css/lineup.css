@@ -754,3 +754,63 @@
     }
 
 }
+
+
+/* a hero stands forward with their file: the lamp is on them, the rest of the wall goes dark, and the
+   file takes the placard's place */
+.lu-line img,
+.placard,
+.lu-scale,
+.lu-signs,
+.lu-outline,
+.lu-list,
+.lu-step,
+.lu-head {
+
+    transition: opacity 0.3s;
+
+}
+
+
+.picking .lu-line li:not(.picked) img.in {
+
+    opacity: 0.1;
+
+}
+
+
+.picking .placard,
+.picking .lu-scale,
+.picking .lu-signs {
+
+    opacity: 0;
+
+}
+
+
+.picking .lu-outline,
+.picking .lu-list,
+.picking .lu-step,
+.picking .lu-head {
+
+    opacity: 0.25;
+
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    .lu-line img,
+    .placard,
+    .lu-scale,
+    .lu-signs,
+    .lu-outline,
+    .lu-list,
+    .lu-step,
+    .lu-head {
+
+        transition: none;
+
+    }
+
+}

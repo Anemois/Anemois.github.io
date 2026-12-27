@@ -31,6 +31,12 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 27, goal 10 (a hero's file: how to play it).** The hero picked at the wall steps forward under the lamp and holds up their
+  file (`linemotion.js` `pick`, `handing`), it is carried to the desk; Escape hands it back and the line stands where it stood.
+  `#/hero/<name>?rank=`: `casedesk.js` is now the desk for any file, with one kind per file (`playerdesk.js`, `herodesk.js`);
+  papers in `papers/hero/`, data in `data/herofile.js` and `data/builds.js` (also used by the player's Builds sheet).
+  Goal 11: add its sheet to `papers/hero/file.js`, whose second tab opens today's page. Seen with real numbers from the API, never
+  with real pictures. A frame takes ~0.8 s here: office.mjs's hero part finishes the moves it has already watched.
 - **Dec 27, goal 9 (heroes stand in line).** The mugshots lead to the right wall (`#/heroes`, camera place "lineup"):
   `stations/lineup.js` (wall, lamp, clipboard) and `suspects.js` (black figures); `heroline.js` and `herolist.js` join them to
   `data/heroline.js` and `papers/heroes/`.
@@ -57,9 +63,3 @@ missing or blocked, what the next run must know.
   opens; `casedesk.js` lines `papers/overview.js` up with its sheet, says what parts didn't come, Ask again if none did.
   Escape: back in the drawer, shut, board. Exposure drops near the desk. Sheet = match-history summary until goal 7.
   room.js ~520 lines: split it. The drawer-to-desk walk starts on a dark wall; drawer.css pads with cqw (measures the page).
-- **Dec 27, goal 5 (drawer answers a name).** Top drawer has a box behind its front and a big label card;
-  `drawer.js` joins `findPlayers`, `papers/folders.js` (folder HTML) and `office/paper.js` (`lineUp`: one
-  matrix3d bends HTML onto four screen corners). `#/players/<name>` is the open drawer (camera place
-  "drawer", a lean from "cabinet"); nobody = empty drawer + stamp, failed = jammed shut + Try again, id =
-  one folder. A folder opens `../index.html#/player/<id>` until goal 6. A no-shadow lamp lights the cabinet.
-  Phones see the open drawer from straight above (5 folders, the rest scroll). room.js is 438 lines: split it soon.

@@ -1,40 +1,30 @@
 // The line-up, joined up: the heroes at the picked rank stand along the wall in the room, with
 // their pictures, placards and the controls as real HTML over it. The line is a real scroller, so
 // a wheel, a swipe, the arrow keys and Tab all move it, and the room follows. Typing a name brings
-// that hero out of the line; picking one opens their page. The clipboard holds the full list.
+// that hero out of the line; the one picked steps forward holding their file, which goes to the desk,
+// and steps back once it is returned. The clipboard holds the full list.
 
-import { heroLine, lineState, lineAddress, findInLine } from "./data/heroline.js";
-import { suspect, rankTabs, countLine, tiersOf, tierSign, outline, foundLine } from "./papers/heroes/line.js";
+import { heroLine, lineState, lineAddress } from "./data/heroline.js";
+import { wallMarkup, suspect, rankTabs, countLine, tiersOf, tierSign, outline } from "./papers/heroes/line.js";
 import { createList } from "./herolist.js";
+import { wireHands } from "./linehands.js";
 import { lineUp } from "./office/paper.js";
 import { LINEUP, standing, wallWidth } from "./office/stations/lineup.js";
 
-const { slot: SLOT, gap: GAP, half: HALF } = LINEUP;
-// room before the first hero, for the win-rate scale (metres)
-const LEAD = 0.3;
+const { slot: SLOT, gap: GAP, half: HALF, lead: LEAD } = LINEUP;
 const SCALE = [0.56, 0.54, 0.52, 0.5, 0.48, 0.46, 0.44];
 const narrow = () => innerWidth < 640;
 
 
 // `root`: the section over the wall; `sheet`: the element lined up with the clipboard's paper;
-// `go(address, {step})`: change the address, as a new step or in place
-export function createLineup({ office, caseFile, root, sheet, go, reduced }) {
+// `go(address, {step})`: change the address, as a new step or in place; `onPick(id)`: a hero was picked
+export function createLineup({ office, caseFile, root, sheet, go, reduced, onPick = () => {} }) {
 
-    root.innerHTML =
-        `<header class="lu-head"><div class="lu-title"><h2 tabindex="-1">The line-up</h2><p class="lu-count"></p></div>` +
-        `<nav class="lu-ranks" aria-label="Rank"></nav>` +
-        `<form class="lu-find" role="search"><label><span>Name</span><input type="search" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Call a hero"></label><p role="status" aria-live="polite"></p></form></header>` +
-        `<div class="lu-scale" aria-hidden="true">${SCALE.map((p) => `<span${p === 0.5 ? ` class="even"` : ""}>${Math.round(p * 100)}%</span>`).join("")}</div>` +
-        `<div class="lu-signs" aria-hidden="true"></div>` +
-        `<div class="lu-scroll" tabindex="-1"><ol class="lu-line" aria-label="Heroes, best win rate first"></ol></div>` +
-        `<p class="lu-none" role="status" hidden></p>` +
-        `<button class="lu-step back" type="button" aria-label="Move along the line to stronger heroes">‹</button><button class="lu-step on" type="button" aria-label="Move along the line to weaker heroes">›</button>` +
-        `<nav class="lu-outline" aria-label="Jump to a tier"></nav>` +
-        `<button class="lu-list" type="button"><b>Full list</b><small>all the numbers</small></button>`;
+    root.innerHTML = wallMarkup(SCALE);
     const $ = (s) => root.querySelector(s);
-    const scroller = $(".lu-scroll"), ol = $(".lu-line"), input = $("input"), note = $(".lu-find p"), signs = $(".lu-signs");
+    const scroller = $(".lu-scroll"), ol = $(".lu-line"), input = $("input"), signs = $(".lu-signs");
 
-    const state = { here: false, address: lineState(""), line: null, from: null, spots: new Map(), length: 0, tiers: [], found: null, leaving: false };
+    const state = { here: false, address: lineState(""), line: null, from: null, spots: new Map(), length: 0, tiers: [], found: null, leaving: null, centre: null, want: null };
     // the size of the wall on the screen, measured when the camera has come to rest
     let box = null;
     let focusNext = false;
@@ -144,19 +134,45 @@ export function createLineup({ office, caseFile, root, sheet, go, reduced }) {
         for(const el of root.querySelectorAll(".lu-step"))
             el.style.top = `${box.y(1.0)}px`;
         root.style.setProperty("--foot", `${innerHeight - box.y(0.6)}px`);
+        // whoever's file was opened by its address stands in the middle when you first come here
+        if(state.spots.has(state.centre))
+            bring(state.spots.get(state.centre).x - box.width / 2 / m, false);
+        state.centre = null;
         follow();
 
     }
 
-    // every hero's element over their figure
+    // the room's line, moved so `id` stands as near the middle as the line's ends allow
+    function centreOn(id) {
+
+        const s = state.spots.get(id), half = Math.min(HALF, wallWidth(innerWidth / innerHeight) / 2);
+        if(!s)
+            return;
+        state.centre = id;
+        box = null;
+        office.line.scroll(Math.max(half, Math.min(state.length - half, s.x)));
+
+    }
+
+    // every hero's element over their figure; whoever stands forward is nearer, so larger
     function dress() {
 
         const top = box.y(2.36);
         for(const li of ol.children) {
 
             const f = office.line.figures.get(Number(li.dataset.id));
-            if(f)
-                li.style.transform = `translate(${((f.x - SLOT / 2) * box.m).toFixed(1)}px, ${(box.y(f.h) - top).toFixed(1)}px) scale(${office.line.sizeOf(f).toFixed(3)})`;
+            if(!f)
+                continue;
+            let x = f.x * box.m, y = box.y(f.h), size = office.line.sizeOf(f);
+            if(f.id === office.line.picked) {
+
+                const [head, below] = office.screen(office.line.headOf(f));
+                x = head.x - box.left + scroller.scrollLeft;
+                y = head.y;
+                size *= (below.y - head.y) / box.m;
+
+            }
+            li.style.transform = `translate(${(x - SLOT / 2 * box.m).toFixed(1)}px, ${(y - top).toFixed(1)}px) scale(${size.toFixed(3)})`;
 
         }
 
@@ -190,132 +206,34 @@ export function createLineup({ office, caseFile, root, sheet, go, reduced }) {
 
     const bring = (x, smooth = true) => scroller.scrollTo({ left: x * box.m, behavior: smooth && !reduced() ? "smooth" : "instant" });
 
-    // ---------------------------------------------------------------- calling a name
-
-    function find() {
-
-        if(!state.line)
-            return;
-        const text = input.value.trim();
-        const found = findInLine(state.line.rows, text);
-        state.found = text ? found : null;
-        root.classList.toggle("calling", !!text && found.length > 0);
-        note.textContent = foundLine(found, text);
-        note.classList.toggle("nobody", !!text && !found.length);
-        const ids = found.map((r) => r.hero_id);
-        for(const li of ol.children)
-            li.classList.toggle("called", ids.includes(Number(li.dataset.id)));
-        for(const i of root.querySelectorAll(".lu-outline i"))
-            i.classList.toggle("called", ids.includes(Number(i.dataset.id)));
-        office.line.out(ids.length <= 3 ? ids : ids.slice(0, 1));
-        if(ids.length && box)
-            bring(state.spots.get(ids[0]).x - box.width / 2 / box.m);
-
-    }
-
-    // the picked hero steps out of the line, then their page opens
+    // the picked hero steps forward and holds up their file; then it goes to the desk (afterDraw)
     function open(a) {
 
         if(state.leaving)
             return;
-        state.leaving = true;
-        const id = Number(a.dataset.hero);
-        office.line.out([id]);
-        a.closest("li").classList.add("picked");
-        setTimeout(() => {
-
-            state.leaving = false;
-            location.assign(a.href);
-
-        }, reduced() ? 0 : 260);
+        const id = Number(a.dataset.hero), at = state.spots.get(id).x * box.m - scroller.scrollLeft;
+        if(at < 0 || at > box.width)
+            bring(state.spots.get(id).x - box.width / 2 / box.m, false);
+        state.leaving = a.getAttribute("href");
+        onPick(id);
+        office.line.out([]);
+        forward(id);
+        office.line.pick(id, { instant: reduced() });
 
     }
 
-    ol.addEventListener("click", (e) => {
+    // marks who stands forward: the light is on them, and everyone else's picture goes dark
+    function forward(id) {
 
-        const a = e.target.closest("a");
-        if(!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button)
-            return;
-        e.preventDefault();
-        open(a);
+        root.classList.toggle("picking", id != null);
+        for(const li of ol.children)
+            li.classList.toggle("picked", Number(li.dataset.id) === id);
 
-    });
-    // whoever the mouse or the keyboard points at leans out of the line
-    const lean = (e) => office.line.out([Number(e.target.closest("li")?.dataset.id)]);
-    const rest = () => !state.leaving && office.line.out((state.found || []).slice(0, 3).map((r) => r.hero_id));
-    ol.addEventListener("focusin", lean);
-    ol.addEventListener("focusout", rest);
-    ol.addEventListener("pointerover", (e) => e.pointerType === "mouse" && e.target.closest("li") && lean(e));
-    ol.addEventListener("pointerleave", rest);
-    ol.addEventListener("keydown", (e) => {
+    }
 
-        const li = e.target.closest("li");
-        const to = { ArrowRight: li?.nextElementSibling, ArrowLeft: li?.previousElementSibling, Home: ol.firstElementChild, End: ol.lastElementChild }[e.key];
-        if(!to)
-            return;
-        e.preventDefault();
-        to.firstChild.focus({ preventScroll: true });
-        bring(state.spots.get(Number(to.dataset.id)).x - box.width / 2 / box.m);
-
-    });
-    // Tab onto someone out of view brings them to the middle
-    ol.addEventListener("focusin", (e) => {
-
-        const s = state.spots.get(Number(e.target.closest("li")?.dataset.id));
-        const x = box && s ? s.x * box.m - scroller.scrollLeft : null;
-        if(x != null && (x < SLOT * box.m || x > box.width - SLOT * box.m))
-            bring(s.x - box.width / 2 / box.m);
-
-    });
+    // the name field, the arrows, the wheel and whoever the mouse or the keyboard points at (linehands.js)
+    const { find } = wireHands({ root, office, state, scroller, ol, box: () => box, bring, open });
     scroller.addEventListener("scroll", follow, { passive: true });
-    // a plain mouse wheel moves the line sideways
-    root.addEventListener("wheel", (e) => {
-
-        if(Math.abs(e.deltaY) <= Math.abs(e.deltaX) || e.ctrlKey)
-            return;
-        e.preventDefault();
-        scroller.scrollLeft += e.deltaY * (e.deltaMode ? 30 : 1);
-
-    }, { passive: false });
-    for(const [cls, dir] of [["back", -1], ["on", 1]])
-        $(`.lu-step.${cls}`).addEventListener("click", () => bring(scroller.scrollLeft / box.m + dir * Math.max(SLOT, box.width / box.m - SLOT * 1.5)));
-    $(".lu-outline").addEventListener("click", (e) => {
-
-        const t = state.tiers.find((t) => t.tier === e.target.closest("button")?.dataset.tier);
-        if(t)
-            bring(t === state.tiers[0] ? 0 : t.start - LEAD);
-
-    });
-
-    input.addEventListener("input", find);
-    input.addEventListener("keydown", (e) => {
-
-        // Escape first clears the name, and only then leaves the wall
-        if(e.key === "Escape" && input.value) {
-
-            e.stopPropagation();
-            e.preventDefault();
-            input.value = "";
-            find();
-
-        }
-        const first = state.found?.[0]?.hero_id;
-        if(e.key === "ArrowDown") {
-
-            e.preventDefault();
-            (first ? ol.querySelector(`[data-hero="${first}"]`) : ol.querySelector("a"))?.focus({ preventScroll: true });
-
-        }
-
-    });
-    $(".lu-find").addEventListener("submit", (e) => {
-
-        e.preventDefault();
-        const first = state.found?.[0]?.hero_id;
-        if(first)
-            open(ol.querySelector(`[data-hero="${first}"]`));
-
-    });
 
     // ---------------------------------------------------------------- ranks and the clipboard
 
@@ -323,9 +241,13 @@ export function createLineup({ office, caseFile, root, sheet, go, reduced }) {
     const inPlace = (e) => {
 
         const a = e.target.closest("a[data-rank], a[data-turn]");
-        if(!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button)
+        const hero = e.target.closest("a[href^='#/hero/']");
+        if(!(a || hero) || e.ctrlKey || e.metaKey || e.shiftKey || e.button)
             return;
         e.preventDefault();
+        // a hero on the clipboard's list: their file is a new step
+        if(hero)
+            return go(hero.getAttribute("href"), { step: true });
         const keep = a.dataset.rank ? [root, `[data-rank="${a.dataset.rank}"]`] : [sheet, `[data-turn="${a.dataset.turn}"]`];
         go(a.getAttribute("href"), { step: false });
         keep[0].querySelector(keep[1])?.focus({ preventScroll: true });
@@ -341,8 +263,13 @@ export function createLineup({ office, caseFile, root, sheet, go, reduced }) {
         const at = state.here && office.info.place === "lineup" && !office.info.moving;
         const up = office.line.state.up, asked = state.address.list;
         const showLine = at && !asked && up < 0.3;
-        if(at)
+        // the lamp comes on when you arrive and goes out as you leave; on a hero who stands forward it
+        // stays while the camera can still see them
+        const { moving, progress } = office.info, held = office.line.holding != null;
+        if(at || (held && state.here && progress > 0.45))
             office.line.light(true);
+        else if(held && !state.here && (!moving || progress > 0.45))
+            office.line.light(false);
         if(root.classList.contains("away") === showLine) {
 
             root.classList.toggle("away", !showLine);
@@ -353,6 +280,20 @@ export function createLineup({ office, caseFile, root, sheet, go, reduced }) {
         }
         if(at && (!box || box.w !== innerWidth || box.h !== innerHeight))
             measure();
+        // the file is up: off to the desk. And once it is back, whoever holds it steps back in line
+        if(at && state.leaving && !office.line.stepping) {
+
+            const to = state.leaving;
+            state.leaving = null;
+            go(to, { step: true });
+
+        }
+        else if(at && !state.leaving && office.line.holding != null && !office.folder.out && office.line.state.light === 1) {
+
+            office.line.pick(null, { instant: reduced() });
+            forward(null);
+
+        }
         if(at && box) {
 
             dress();
@@ -369,7 +310,10 @@ export function createLineup({ office, caseFile, root, sheet, go, reduced }) {
 
             focusNext = false;
             const a = document.activeElement;
-            if(!a || a === document.body || a.closest("#leads, #line-sheet") || a === root)
+            const back = ol.querySelector(`[data-hero="${state.back}"]`);
+            if(back)
+                back.focus({ preventScroll: true });
+            else if(!a || a === document.body || a.closest("#leads, #line-sheet") || a === root)
                 (matchMedia("(hover: hover)").matches && !narrow() ? input : $("h2")).focus({ preventScroll: true });
 
         }
@@ -382,9 +326,12 @@ export function createLineup({ office, caseFile, root, sheet, go, reduced }) {
 
             const was = state.address, before = state.here;
             state.here = here;
+            state.want = null;
             if(!here) {
 
-                office.line.light(false);
+                state.leaving = null;
+                if(office.line.holding == null || instant)
+                    office.line.light(false);
                 office.line.clipboard(false, { instant });
                 return;
 
@@ -393,6 +340,15 @@ export function createLineup({ office, caseFile, root, sheet, go, reduced }) {
             const rankChanged = was.rank !== state.address.rank;
             if(!state.line || rankChanged || state.from !== caseFile.snapshot)
                 stand(before && rankChanged && !state.address.list && !instant && !reduced());
+            // coming back from a hero's file, the keyboard goes to that hero
+            if(!before) {
+
+                state.back = office.line.holding;
+                forward(state.back);
+                if(rankChanged && state.back != null)
+                    centreOn(state.back);
+
+            }
             if(state.address.list) {
 
                 list.write(state.line, state.address);
@@ -412,9 +368,29 @@ export function createLineup({ office, caseFile, root, sheet, go, reduced }) {
             office.render();
 
         },
+        // a hero's file lies on the desk: they are the one standing forward here, so the file has
+        // somewhere to go back to. Someone not picked at the wall is moved to its middle.
+        hold(slug, query) {
+
+            state.want = { slug, query };
+            const id = caseFile.lookups?.heroBySlug(slug);
+            if(id == null || !caseFile.snapshot || office.line.holding === id)
+                return;
+            if(!state.line) {
+
+                state.address = lineState(query);
+                stand(false);
+
+            }
+            centreOn(id);
+            office.line.pick(id, { instant: true });
+
+        },
         // the snapshot came, or a newer one did
         refresh() {
 
+            if(state.want)
+                this.hold(state.want.slug, state.want.query);
             if(!state.here && !state.line)
                 return;
             stand(false);

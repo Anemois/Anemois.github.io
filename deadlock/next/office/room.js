@@ -6,9 +6,10 @@ import { buildShell, BACK, W } from "./shell.js";
 import { buildLights } from "./lights.js";
 import { buildBoard, leadMotion, labelAnchor } from "./stations/board.js";
 import { buildDesk } from "./stations/desk.js";
-import { buildFolder, folderMotion, FOLDER } from "./stations/folder.js";
+import { buildFolder, folderMotion, standing, FOLDER } from "./stations/folder.js";
 import { buildCabinet, drawerMotion, drawerCorners, SEARCH } from "./stations/cabinet.js";
-import { buildLineup, lineupView, lineupMotion } from "./stations/lineup.js";
+import { buildLineup, lineupView } from "./stations/lineup.js";
+import { lineupMotion } from "./stations/linemotion.js";
 import { bake } from "./parts.js";
 import { fit, createWalker } from "./camera.js";
 import { attachPointer } from "./pointer.js";
@@ -122,7 +123,7 @@ export function createOffice(host, {onPick} = {}) {
     const walker = createWalker(camera, views, stands, {drawer: "cabinet"});
     const slide = drawerMotion(cabinet);
     const line = lineupMotion(lineup, {camera, render: () => render()});
-    // the case folder, carried from the drawer to the desk
+    // the case folder, carried from the drawer or the line-up to the desk
     const folder = buildFolder();
     scene.add(folder);
     const drawerMiddle = () => {
@@ -131,11 +132,11 @@ export function createOffice(host, {onPick} = {}) {
         return c[0].clone().add(c[1]).add(c[2]).add(c[3]).multiplyScalar(0.25);
 
     };
-    const carry = folderMotion(folder, {
-        camera,
-        rest: () => ({pos: desk.localToWorld(DESK_SPINE.clone()), quat: desk.quaternion.clone()}),
-        home: () => ({pos: drawerMiddle().add(new THREE.Vector3(0, -0.12, 0)), quat: cabinet.quaternion.clone().multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0))))}),
-    });
+    const carry = folderMotion(folder, {camera, rest: () => ({pos: desk.localToWorld(DESK_SPINE.clone()), quat: desk.quaternion.clone()})});
+    // where a file is kept: in the hands of the hero at the line-up, or standing in the drawer (at
+    // world point `from`, or in its middle)
+    const kept = (home, from) => home === "line" ? [line.handing, {lift: 0}]
+        : [() => standing(from || drawerMiddle().add(new THREE.Vector3(0, -0.12, 0)), cabinet.quaternion), {lift: 0.32}];
     const aspect = () => (host.clientWidth || 1) / (host.clientHeight || 1);
     walker.snap("board", aspect());
 
@@ -168,6 +169,11 @@ export function createOffice(host, {onPick} = {}) {
         if(!carrying && moving)
             carry.follow();
         const shuffling = line.step(dt);
+        // whoever stepped forward holds their file until it is taken, and again once it is back
+        if(line.offering)
+            carry.hold(line.handing);
+        else
+            carry.drop();
         // the line-up is lit by its own hard lamp alone
         lights.fill.intensity = fillLight * (1 - 0.9 * line.state.light);
         last = moving || lifting || sliding || carrying || shuffling ? now : 0;
@@ -261,12 +267,21 @@ export function createOffice(host, {onPick} = {}) {
             return points.map(toScreen);
 
         },
-        // the case folder: take(from) carries it from the drawer to the desk and opens it,
-        // put() shuts it and carries it back; open is 0 to 1
+        // the case folder: take(from) carries it from its home (the "cabinet" or the "line") to the
+        // desk and opens it, swap() opens another in its place, put() shuts it and carries it back;
+        // open is 0 to 1
         folder: {
-            take(from, {instant = false} = {}) {
+            take(from, {instant = false, home = "cabinet"} = {}) {
 
-                carry.take(from, cabinet.quaternion, {instant});
+                const [start, how] = kept(home, from);
+                carry.take(start, {instant, ...how});
+                render();
+
+            },
+            swap({instant = false, home = "cabinet"} = {}) {
+
+                const [start, how] = kept(home);
+                carry.swap(start, {instant, ...how});
                 render();
 
             },

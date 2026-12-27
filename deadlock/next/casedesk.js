@@ -1,173 +1,102 @@
-// The desk, joined up: a folder picked in the drawer is carried here and laid open, and the
-// player's file is typed on its sheet, which is real HTML lined up with the paper in the room.
-// The sheet says when the file came only in part, or not at all. Back puts the folder away.
+// The desk, joined up: a file carried here in the folder is laid open, its sheet and the inside of
+// its cover are real HTML lined up with the paper in the room, and Back puts the folder away. What
+// is typed on them comes from the file's own kind: playerdesk.js or herodesk.js.
 
-import { loadPlayer } from "./data/players.js";
-import { waitingPaper, failedPaper } from "./papers/overview.js";
-import { filePaper } from "./papers/file/file.js";
-import { coverCard } from "./papers/file/cover.js";
-import { fileState, fileGames, SHEETS } from "./data/playerfile.js";
-import { sheetExtra, NEEDS_MORE } from "./data/playerextra.js";
 import { lineUp } from "./office/paper.js";
 
-// nothing that names or sums up the player came: no profile, no history and no games
-const nothingCame = (P) => !P || (P.missing.includes("profile") && P.missing.includes("history") && !P.games.length);
-
-
-// `sheet`: the element lined up with the folder's sheet; `names(id)`: a name already known for
-// that id (from the drawer's tab), shown while the file loads
 // a phone's screen: the sheet is lifted off the folder to fill the view, and the cover's card stays in the room
 const narrow = () => innerWidth < 640;
 const ease = (t) => t * t * (3 - 2 * t);
+const plainClick = (e) => !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.button;
 
 
-// `cover`: the element lined up with the inside of the open front cover
-export function createDesk({ office, caseFile, sheet, cover = null, names = () => "" }) {
+// `sheet`, `cover`: the elements lined up with the folder's sheet and the inside of its front cover;
+// `kinds`: name -> (desk) => a file: {home, label, show(key, query), leave(), retry()}, where `home`
+// is where its folder is kept ("cabinet" or "line"); `go(address, {step})` changes the address
+export function createDesk({ office, sheet, cover, kinds, go }) {
 
-    const state = { id: null, asked: 0, status: "idle", file: fileState(""), P: null, patches: [] };
-    // the Analysis and Builds sheets' extra records, by player and address, so turning back is instant
-    const extras = new Map();
+    const state = { kind: null, status: "idle" };
     let focusSheet = false;
 
-    const say = (status) => {
+    // what a file's kind gets to work with
+    const desk = {
+        sheet, cover,
+        say(status) {
 
-        state.status = status;
-        document.body.dataset.file = status;
+            state.status = status;
+            document.body.dataset.file = status;
 
+        },
+        // the heading takes the keyboard once the folder lies open
+        focus() {
+
+            focusSheet = true;
+            office.render();
+
+        },
+        // Types `html` on the sheet. `turn`: the paper is turned over to it (1 on, -1 back);
+        // otherwise it stays where it was scrolled. The keyboard stays on the tab or filter in use,
+        // and what was unfolded by hand stays so.
+        type(html, { turn = 0, name = "" } = {}) {
+
+            const a = document.activeElement?.closest?.(".folder-sheet") ? document.activeElement : null;
+            const keep = a && (a.dataset.turn ? `[data-turn="${a.dataset.turn}"]` : a.dataset.copy ? `[data-copy="${a.dataset.copy}"]` : a.matches("select") ? `select[aria-label="${a.getAttribute("aria-label")}"]` : a.matches("h2") ? "h2" : null);
+            const top = sheet.scrollTop, folds = new Map([...sheet.querySelectorAll("details[data-build]")].map((d) => [d.dataset.build, d.open]));
+            sheet.innerHTML = html;
+            sheet.dataset.sheet = name;
+            for(const d of sheet.querySelectorAll("details[data-build]"))
+                d.open = folds.get(d.dataset.build) ?? d.open;
+            sheet.scrollTop = turn ? Math.min(top, sheet.querySelector(".index-tabs")?.offsetTop || 0) : top;
+            if(turn)
+                sheet.querySelector(".page")?.classList.add(turn > 0 ? "turn-next" : "turn-back");
+            if(keep)
+                sheet.querySelector(keep)?.focus({ preventScroll: true });
+
+        },
     };
+    const files = Object.fromEntries(Object.entries(kinds).map(([k, make]) => [k, make(desk)]));
 
-    async function load(id) {
+    // a build id, copied for the game's own build browser; the button says so for a moment
+    async function copy(b) {
 
-        const asked = ++state.asked;
-        state.id = id;
-        say("loading");
-        sheet.innerHTML = waitingPaper(id, names(id));
-        if(cover)
-            cover.innerHTML = coverCard({id, history: []}, {fallbackName: names(id)});
-        sheet.scrollTop = 0;
-        await caseFile.ready?.catch(() => {});
-        let P = null;
+        const text = b.dataset.copy;
         try {
 
-            P = await loadPlayer(caseFile.api, id, { cache: caseFile.cache });
+            await navigator.clipboard.writeText(text);
+            b.textContent = "Copied";
 
         }
         catch {
 
-            P = null;
+            // no clipboard here: the id is selected instead, ready to copy by hand
+            const id = b.parentElement.querySelector("b");
+            getSelection().selectAllChildren(id);
+            b.textContent = "Selected";
 
         }
-        if(asked !== state.asked)
-            return;
-        if(nothingCame(P)) {
-
-            sheet.innerHTML = failedPaper(id, names(id));
-            say("failed");
-
-        }
-        else {
-
-            state.P = P;
-            if(cover)
-                cover.innerHTML = coverCard(P, {fallbackName: names(id)});
-            // the patch list dates the Performance sheet's "patch by patch"; without it that part is left out
-            state.patches = await (caseFile.cache?.live("patches", () => caseFile.api.get("/v1/patches")) ?? caseFile.api.get("/v1/patches")).catch(() => []);
-            if(asked !== state.asked)
-                return;
-            type();
-            say(P.missing.length ? "partial" : "ready");
-
-        }
-        focusSheet = true;
-        office.render();
+        setTimeout(() => (b.textContent = "Copy"), 1600);
 
     }
-
-    // type the file's current sheet; `turn` = the paper is turned over to it
-    function type(turn = 0) {
-
-        const H = (h) => caseFile.lookups?.hero(h) || { name: `Hero ${h}`, slug: String(h) };
-        const I = (i) => caseFile.lookups?.item(i) || { name: `Item ${i}`, slug: String(i) };
-        const key = `${state.id}${location.hash.replace(/^[^?]*/, "")}|${state.file.tab}`;
-        const extra = extras.get(key);
-        if(NEEDS_MORE.includes(state.file.tab) && extra === undefined)
-            more(key);
-        const focused = document.activeElement?.closest?.(".folder-sheet") ? document.activeElement.dataset.turn || (document.activeElement.matches("select") ? document.activeElement.getAttribute("aria-label") : null) : null;
-        sheet.innerHTML = filePaper(state.P, state.file, { H, I, extra: extra || null, patches: state.patches, fallbackName: names(state.id) });
-        sheet.dataset.sheet = state.file.tab;
-        if(turn) {
-
-            const page = sheet.querySelector(".page");
-            page?.classList.add(turn > 0 ? "turn-next" : "turn-back");
-            sheet.scrollTop = Math.min(sheet.scrollTop, sheet.querySelector(".index-tabs")?.offsetTop || 0);
-
-        }
-        // keep the keyboard where it was: on the tab or filter just used
-        if(focused)
-            sheet.querySelector(`[data-turn="${focused}"], select[aria-label="${focused}"]`)?.focus({ preventScroll: true });
-
-    }
-
-    // the records a sheet needs beyond the player's games; typed again when they come, if still wanted
-    async function more(key) {
-
-        extras.set(key, null);
-        const P = state.P;
-        let got = null;
-        try {
-
-            await caseFile.ready?.catch(() => {});
-            got = await sheetExtra(state.file.tab, { S: caseFile.snapshot, api: caseFile.api, cache: caseFile.cache, P, rows: fileGames(P, state.file).rows, hero: state.file.hero });
-
-        }
-        catch {
-
-            got = null;
-
-        }
-        // nothing came (no snapshot, a failed call): the sheet says the parts didn't come rather than wait
-        extras.set(key, got || { failed: true, heroes: [], sets: [], wins: null, timing: null, repeats: { games: 0, list: [] } });
-        if(state.P === P && `${state.id}${location.hash.replace(/^[^?]*/, "")}|${state.file.tab}` === key) {
-
-            const top = sheet.scrollTop;
-            type();
-            sheet.scrollTop = top;
-
-        }
-        // a failed answer is shown once; the next visit to the sheet asks again
-        if(!got)
-            extras.delete(key);
-
-    }
-
-    // a tab or a filter: the address changes in place, so Back still puts the folder away
-    const turnTo = (address) => {
-
-        if(location.hash === address)
-            return;
-        // replaceState keeps the step's own state (so Back still knows it's ours); then the office reads the address
-        history.replaceState(history.state, "", address);
-        window.dispatchEvent(new HashChangeEvent("hashchange"));
-
-    };
 
     sheet.addEventListener("click", (e) => {
 
-        if(e.target.closest(".retry") && state.id)
-            load(state.id);
-        const tab = e.target.closest("a[data-turn]");
-        if(tab && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) {
-
-            e.preventDefault();
-            turnTo(tab.getAttribute("href"));
-
-        }
+        if(e.target.closest(".retry"))
+            return files[state.kind]?.retry();
+        const b = e.target.closest("button[data-copy]");
+        if(b)
+            return copy(b);
+        const a = e.target.closest("a[href^='#/']");
+        if(!a || !plainClick(e))
+            return;
+        // a tab changes the address in place, so Back still puts the folder away; another file is a step
+        e.preventDefault();
+        go(a.getAttribute("href"), { step: !a.dataset.turn });
 
     });
     sheet.addEventListener("change", (e) => {
 
         if(e.target.matches("select[data-filter]"))
-            turnTo(e.target.value);
+            go(e.target.value, { step: false });
 
     });
     // left and right arrows on a tab turn to the sheet beside it
@@ -180,7 +109,7 @@ export function createDesk({ office, caseFile, sheet, cover = null, names = () =
         const next = all[(all.indexOf(tab) + (e.key === "ArrowRight" ? 1 : all.length - 1)) % all.length];
         e.preventDefault();
         next.focus();
-        turnTo(next.getAttribute("href"));
+        go(next.getAttribute("href"), { step: false });
 
     });
 
@@ -190,8 +119,7 @@ export function createDesk({ office, caseFile, sheet, cover = null, names = () =
         const open = office.folder.open;
         const show = open > 0.6 && office.info.place === "desk";
         sheet.hidden = !show;
-        if(cover)
-            cover.hidden = !show || narrow();
+        cover.hidden = !show || narrow();
         if(!show)
             return;
         const fade = Math.min(1, (open - 0.6) / 0.3);
@@ -207,7 +135,7 @@ export function createDesk({ office, caseFile, sheet, cover = null, names = () =
         }
         lineUp(sheet, spots);
         sheet.style.opacity = fade.toFixed(2);
-        if(cover && !cover.hidden) {
+        if(!cover.hidden) {
 
             lineUp(cover, office.folder.sheetSpots("cover"));
             cover.style.opacity = fade.toFixed(2);
@@ -223,32 +151,36 @@ export function createDesk({ office, caseFile, sheet, cover = null, names = () =
     });
 
     return {
-        // the address changed: `id` is the player the address names, or null away from the desk.
-        // `from` is where the folder stood in the drawer (a world point) when it was picked there.
-        show(id, { from = null, instant = false, query = "" } = {}) {
+        // the address changed: `file` is {kind, key, query} for the file it names, or null away from
+        // the desk. `from`: where the folder stood in the drawer (a world point) when it was picked there
+        show(file, { from = null, instant = false } = {}) {
 
-            if(id == null) {
+            const before = state.kind;
+            state.kind = file?.kind || null;
+            if(before && before !== state.kind)
+                files[before].leave();
+            if(!file) {
 
                 office.folder.put({ instant });
-                state.asked++;
-                say("idle");
-                state.id = null;
+                desk.say("idle");
                 return;
 
             }
+            const f = files[file.kind];
             if(!office.folder.out || office.folder.moving)
-                office.folder.take(from, { instant });
-            const before = state.file;
-            state.file = fileState(query);
-            const order = (k) => SHEETS.findIndex((t) => t.k === k);
-            if(id !== state.id || state.status === "failed")
-                load(id);
-            else if(state.P && JSON.stringify(before) !== JSON.stringify(state.file))
-                type(Math.sign(order(state.file.tab) - order(before.tab)) || 1);
-            else if(!state.P)
-                return;
-            else
-                focusSheet = true;
+                office.folder.take(from, { instant, home: f.home });
+            // one file laid in place of another, the folder still on the desk
+            else if(before && before !== file.kind)
+                office.folder.swap({ instant, home: f.home });
+            sheet.setAttribute("aria-label", `${f.label}'s file`);
+            cover.setAttribute("aria-label", `${f.label}'s card`);
+            f.show(file.key, file.query);
+
+        },
+        // the snapshot came, or a newer one did
+        refresh() {
+
+            files[state.kind]?.refresh?.();
 
         },
         get status() {

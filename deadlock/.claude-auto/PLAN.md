@@ -133,7 +133,7 @@ half (with what is missing).
    win-rate order, rank filter, hero picked by name or click. Status: done
    (this commit)
 10. **A hero's file: how to play it.** Steps forward, file to the desk: win
-    rate, real builds with ids, skill order. Status: open
+    rate, real builds with ids, skill order. Status: done (this commit)
 11. **A hero's file: who and what against.** Items, matchups, partners, by
     rank. Status: open
 

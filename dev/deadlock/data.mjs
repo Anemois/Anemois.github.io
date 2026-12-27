@@ -6,6 +6,8 @@
 //   - one player's whole file,
 //   - the heroes at every rank: the line-up's order and numbers, and every row of the full list in every
 //     sort, cell by cell against today's hero page,
+//   - a hero's file: every number and name in the head, the strip, the winning builds, the pros' build and
+//     the skill orders of today's hero page is on the sheet, for every hero, at every rank,
 //   - a failed search or a failed part of a player's file is told apart from "nothing there".
 //
 //   node dev/deadlock/data.mjs
@@ -108,6 +110,91 @@ try {
         same(hl.lineAddress(hl.lineState("rank=high&view=table&sort=ban&dir=asc")), "#/heroes?rank=high&view=table&sort=ban&dir=asc", "line-up: the address changes on the way through");
         same(hl.lineAddress(hl.lineState("rank=nobody&view=grid")), "#/heroes", "line-up: an unknown rank is not all ranks");
         console.log(`line-up: ${cells} cells of the full list and every place in the line match today's page`);
+
+    }
+
+    // ------------------------------------------------ a hero's file
+    // today's page and the new file as text, on the same answers from the API: every number and every
+    // word in the parts this file has must be there, as often
+    {
+
+        const {heroView} = await load("deadlock/heroes.js"), hf = await load("deadlock/next/data/herofile.js"), {heroPaper} = await load("deadlock/next/papers/hero/file.js");
+        const {RANKS} = await load("deadlock/next/data/heroline.js");
+        const kept = new Map();
+        const shared = (api) => ({get: (p, q) => {
+
+            const key = p + JSON.stringify({...q, min_unix_timestamp: null});
+            return (kept.has(key) ? kept : kept.set(key, api.get(p, q))).get(key);
+
+        }});
+        const snaps = [["fake API", S, base]];
+        // SNAPSHOT=<file> LIVE=<api> checks real heroes, too
+        if(process.env.SNAPSHOT && process.env.LIVE)
+            snaps.push(["real data", JSON.parse(fs.readFileSync(process.env.SNAPSHOT, "utf8")), process.env.LIVE]);
+        const count = (html, re) => {
+
+            const text = html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&[a-z]+;/g, " ");
+            const out = new Map();
+            for(const t of text.match(re) || [])
+                out.set(t, (out.get(t) || 0) + 1);
+            return out;
+
+        };
+        // today's parts: the head, the strip, and the three cards; a build's items are pictures there, so
+        // their titles count, and a build's upgrades I to III are the new grid's 1 to 3
+        const names = (html) => html.replace("The items table below shows what everyone buys.", "").replace(/<a [^>]*title="([^"]*)"[^>]*>(<img[^>]*>)?<\/a>/g, " $1 ").replace(/<b>(I{1,3})<\/b>/g, (m, t) => ` ${t.length} `);
+        const part = (html, from, to) => {
+
+            const a = html.indexOf(from);
+            return a < 0 ? "" : html.slice(a, html.indexOf(to, a));
+
+        };
+        let numbers = 0, words = 0, files = 0, withBuilds = 0;
+        for(const [from, snap, at] of snaps) {
+
+            const look = neu.lookups.makeLookups(snap), own = structuredClone(snap);
+            const api = shared(neu.client.makeClient({base: at})), cache = neu.cache.makeCache(), L = old.ui.lookups(own);
+            const live = new Map();
+            const ctx = {S: own, L, api, live: (k, fn) => (live.has(k) ? live : live.set(k, fn())).get(k)};
+            const ids = look.heroIds().filter((id) => snap.general.groups.all.heroes.some((h) => h.hero_id === id));
+            for(const id of from === "fake API" ? ids : ids.slice(0, 6))
+                for(const {key: rank} of id === ids[0] || id === ids[3] ? RANKS : [RANKS[0]]) {
+
+                    const slug = look.hero(id).slug;
+                    const page = await heroView(ctx, slug, rank === "all" ? {} : {rank});
+                    const cards = page.split(/(?=<section class="dl-card)/).filter((c) => /^<section[^>]*><header><h3>(Winning builds on|Skill order|[^<]* build path)/.test(c)).map((c) => c.slice(0, c.indexOf("</section>")));
+                    const was = names(part(page, `<header class="dl-herohead">`, "</header>") + part(page, `<div class="dl-strip">`, `<div class="dl-cols">`) + cards.join(" "));
+                    const F = hf.heroFile(snap, look, slug, rank), got = hf.heroRecords({S: snap, api, cache}, id);
+                    const [builds, rows] = await Promise.all([got.builds, got.skills]);
+                    withBuilds += builds?.length ? 1 : 0;
+                    const now = heroPaper(F, {I: look.item, live: {builds, orders: rows && hf.skillOrders(rows)}});
+                    for(const [what, re] of [["numbers", /[▲▼−+-]?\d[\d,.]*[%kM]?/g], ["words", /[A-Za-z][A-Za-z'’-]{2,}/g]]) {
+
+                        const a = count(was, re), b = count(now, re);
+                        const lower = new Map([...b].reduce((m, [t, n]) => m.set(t.toLowerCase(), (m.get(t.toLowerCase()) || 0) + n), new Map()));
+                        const lost = [...a].filter(([t, n]) => (what === "words" ? !lower.has(t.toLowerCase()) : (b.get(t) || 0) < n));
+                        expect(!lost.length, `hero file ${from} ${slug} ${rank}: ${what} of today's page missing: ${lost.map(([t, n]) => `${t} (${n}, now ${b.get(t) || 0})`).join(" ").slice(0, 300)}`);
+                        if(what === "words")
+                            words += a.size;
+                        else
+                            numbers += a.size;
+
+                    }
+                    files++;
+
+                }
+
+        }
+        expect(withBuilds > 5, "hero file: the fake API gave almost no builds, so they weren't checked");
+        // the builds are real ones that won more than they lost, each with an id to copy
+        const [id] = Object.keys(S.assets.heroes).map(Number);
+        const list = await hf.heroRecords({S, api: neu.client.makeClient({base}), cache: neu.cache.makeCache()}, id).builds;
+        expect(list.length && list.every((b) => b.wins > b.matches - b.wins && Number(b.id) > 0), "hero file: a build with more losses than wins, or with no id, is shown");
+        const down = await hf.heroRecords({S, api: neu.client.makeClient({base: "http://127.0.0.1:1", tries: 0}), cache: neu.cache.makeCache()}, id);
+        same([await down.builds, await down.skills], [null, null], "hero file: a failed call is not told apart from no builds");
+        same(hf.heroFile(S, neu.lookups.makeLookups(S), "nobody"), null, "hero file: an unknown name gives a file");
+        same([hf.heroAddress("lash", hf.heroState("rank=high")), hf.heroAddress("lash", hf.heroState("rank=x"))], ["#/hero/lash?rank=high", "#/hero/lash"], "hero file: the address changes on the way through");
+        console.log(`hero file: ${files} files, ${numbers} numbers and ${words} words of today's page are on the sheet`);
 
     }
 

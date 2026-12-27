@@ -25,13 +25,18 @@
 //     fills the view,
 //   - the line-up (ONLY=lineup): the mugshots lead to the wall by mouse, touch and keyboard; every hero
 //     stands in the line, tallest first, each placard on its figure; a rank reorders the line and keeps
-//     its address; a typed name brings that hero out and Enter opens their page; the clipboard's list
+//     its address; a typed name brings that hero out and Enter pulls their file; the clipboard's list
 //     sorts; Escape hangs it up, then returns to the board; #/heroes and its filters open directly;
 //     pictures show in greys, and heroes without one stay blacked out,
+//   - a hero's file (ONLY=hero): the hero picked by mouse, touch or keyboard steps forward holding it, it
+//     goes to the desk and reads how to play them: the strip, real builds with an id to copy, the skill
+//     orders; the rank changes it in place; Escape hands it back and the line stands where it stood, with
+//     the keyboard on that hero; #/hero/<name> and its rank open directly; an unknown name, and builds
+//     that don't come, say so,
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
-//   ONLY=lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
+//   ONLY=hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
 //   SHOTS=/some/dir node dev/deadlock/office.mjs  where the pictures go (default /tmp/office-shots)
 //
 // Needs Playwright with Chromium, or playwright-core plus @sparticuz/chromium in the folder named
@@ -1168,7 +1173,8 @@ async function lineup(browser, base, [w, h], mock) {
     const on = await tab.evaluate(() => document.activeElement?.querySelector("b")?.textContent);
     if(on !== s.heroes[15].name)
         fail(`${w}px line-up: Down and Right from the name field reached "${on}", not ${s.heroes[15].name}`);
-    await Promise.all([tab.waitForRequest((r) => r.isNavigationRequest() && /\/deadlock\/index\.html$/.test(r.url()), {timeout: 10000}).catch(() => fail(`${w}px line-up: Enter on a hero didn't open their page`)), tab.keyboard.press("Enter")]);
+    await tab.keyboard.press("Enter");
+    await tab.waitForFunction(() => location.hash.startsWith("#/hero/"), null, {timeout: 20000}).catch(() => fail(`${w}px line-up: Enter on a hero didn't pull their file`));
     await tab.close();
 
     // the addresses open directly: today's sorted table as the list, a rank as the line; Back from there is the board
@@ -1189,6 +1195,181 @@ async function lineup(browser, base, [w, h], mock) {
     await tab.close();
     for(const e of errors)
         fail(`${w}px line-up: ${e}`);
+
+}
+
+
+// A hero's file: from the wall to the desk and back, and opened by its address. The builds, their authors
+// and the skill orders come from the fake API.
+async function heroFile(browser, base, [w, h], mock) {
+
+    const S = JSON.stringify({...(await fakeSnapshot(mock)), generated_at: Math.floor(Date.now() / 1000)});
+    const phone = w < 500, errors = [];
+    const say = (msg) => fail(`${w}px hero file: ${msg}`);
+    const visit = async (hash, {down = false} = {}) => {
+
+        const tab = await browser.newPage({viewport: {width: w, height: h}, hasTouch: phone});
+        tab.on("pageerror", (e) => errors.push(e.message));
+        tab.down = down;
+        await tab.route("**/*", async (route) => {
+
+            const url = new URL(route.request().url());
+            if(url.host !== "fake-api")
+                return offline(route);
+            if(url.pathname === "/snap")
+                return route.fulfill({contentType: "application/json", body: S});
+            if(tab.down)
+                return route.fulfill({status: 404, body: "{}"});
+            const r = await fetch(mock + url.pathname + url.search).catch(() => null);
+            return r ? route.fulfill({status: r.status, contentType: "application/json", body: await r.text()}) : route.abort();
+
+        });
+        await tab.goto(base + "deadlock/next/index.html?api=http://fake-api&data=http://fake-api/snap" + hash);
+        await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000});
+        return tab;
+
+    };
+    // at rest at the wall (nobody forward, the line showing), or at the desk with the file typed; once the
+    // moves have been watched (`quick`), each is finished as a key press would, to save the test's time
+    let quick = false;
+    const hurry = (tab) => quick && tab.evaluate(() => { const o = window.officeControl; window.hurry ||= setInterval(() => (o.moving || o.folder.moving || o.line.moving) && o.finish(), 400); });
+    const atWall = async (tab) => (await hurry(tab), tab).waitForFunction(() => window.office.place === "lineup" && !window.office.moving && !window.officeControl.line.moving && window.officeControl.line.picked == null
+        && window.officeControl.line.state.light === 1 && !document.getElementById("lineup").classList.contains("away"), null, {timeout: 40000}).then(() => tab.waitForTimeout(200)).catch(() => say("the wall never came to rest"));
+    const atDesk = async (tab, want = ["ready"]) => (await hurry(tab), tab).waitForFunction((want) => window.office.place === "desk" && !window.office.moving && window.officeControl.folder.open >= 1 && want.includes(document.body.dataset.file), want, {timeout: 40000})
+        .then(() => tab.waitForTimeout(250)).catch(() => say(`the file never opened on the desk (wanted ${want})`));
+    const look = (tab) => tab.evaluate(() => {
+
+        const s = document.querySelector("#folder-sheet"), r = s.getBoundingClientRect(), c = document.querySelector("#folder-cover");
+        return {hash: location.hash, place: window.office.place, calls: window.office.calls, frames: window.office.frames, shown: !s.hidden, box: [r.left, r.top, r.right, r.bottom], size: parseFloat(getComputedStyle(s).fontSize),
+            wide: s.scrollWidth - s.clientWidth, name: s.querySelector("h2")?.textContent, focus: document.activeElement?.dataset?.hero || document.activeElement?.tagName,
+            ids: [...s.querySelectorAll(".hf-id b")].map((b) => b.textContent), text: s.textContent, win: s.querySelector(".hf-win dd")?.textContent, grids: s.querySelectorAll(".hf-skills").length,
+            card: phone_card(s) || (c.hidden ? "" : c.textContent), tabs: [...s.querySelectorAll(".index-tabs a")].map((a) => a.getAttribute("href")),
+            scroll: document.querySelector(".lu-scroll").scrollLeft, out: window.officeControl.folder.out, back: document.getElementById("back").textContent};
+
+        // on a phone the hero's card is typed on the sheet itself
+        function phone_card(s) {
+
+            const card = s.querySelector(".hf-card");
+            return card && getComputedStyle(card).display !== "none" ? card.textContent : "";
+
+        }
+
+    });
+
+    // the wall, moved along; a hero in the middle of it is picked by click or tap
+    let tab = await visit("#/heroes");
+    await atWall(tab);
+    await tab.evaluate(() => { document.querySelector(".lu-scroll").scrollLeft = 400; });
+    await tab.waitForTimeout(400);
+    const before = await look(tab);
+    const id = await tab.evaluate(() => [...document.querySelectorAll(".lu-line li")].find((li) => li.getBoundingClientRect().left > innerWidth * 0.35).dataset.id);
+    const sel = `.lu-line li[data-id="${id}"] a`;
+    await tab.evaluate(() => { window.officeControl.holdAt = 0.5; });
+    await (phone ? tab.tap(sel) : tab.click(sel));
+    await tab.waitForFunction(() => window.officeControl.line.offering, null, {timeout: 10000}).catch(() => {});
+    await tab.screenshot({path: path.join(shots, `hero-pick-${w}.png`)});
+    await tab.waitForFunction(() => window.office.place === "desk" && window.office.progress >= 0.49, null, {timeout: 20000}).catch(() => say("the picked hero's file didn't leave for the desk"));
+    const forward = await tab.evaluate(() => {
+
+        const line = window.officeControl.line, z = (f) => f.g.position.z;
+        const him = line.figures.get(line.picked), others = [...line.figures.values()].filter((f) => f !== him);
+        return {by: him ? z(him) - z(others[0]) : 0, id: line.picked, out: window.officeControl.folder.out};
+
+    });
+    if(!(forward.by > 0.2) || String(forward.id) !== id || !forward.out)
+        say(`hero ${id} didn't step forward with the file: ${JSON.stringify(forward)}`);
+    await tab.screenshot({path: path.join(shots, `hero-carry-${w}.png`)});
+    await tab.evaluate(() => { window.officeControl.finish(); });
+    await atDesk(tab);
+    let s = await look(tab);
+    await tab.screenshot({path: path.join(shots, `hero-open-${w}.png`)});
+    if(!s.hash.startsWith("#/hero/") || !s.shown || s.focus !== "H2" || !/Put the file away/.test(s.back) || !s.card.includes("Ability"))
+        say(`picked at the wall it shows ${JSON.stringify({...s, text: s.text.length})}`);
+    if(s.box[0] < -1 || s.box[1] < -1 || s.box[2] > w + 1 || s.box[3] > h + 1 || s.size < 11.5 || s.wide > 1 || s.calls >= 100)
+        say(`the sheet is off the screen, too small or too wide: ${JSON.stringify({box: s.box, size: s.size, wide: s.wide, calls: s.calls})}`);
+    // real builds with an id each, the build's own skill order and the two people play, what pros buy
+    if(!s.ids.length || !s.ids.every((x) => /^\d+$/.test(x)) || s.grids < s.ids.length + 1 || !/Most common/.test(s.text) || !/build path/.test(s.text) || !/Pick rate/.test(s.text))
+        say(`how to play it lacks a part: ids ${s.ids}, ${s.grids} skill grids`);
+    if(!s.tabs[1]?.startsWith("../index.html#/hero/"))
+        say(`the second tab leads to ${s.tabs[1]}`);
+    await tab.waitForTimeout(400);
+    if((await look(tab)).frames !== s.frames)
+        say("frames are still drawn with the file open and still");
+    // the id is copied by its button
+    await tab.evaluate(() => { navigator.clipboard ? (navigator.clipboard.writeText = async (t) => { window.copied = t; }) : Object.defineProperty(navigator, "clipboard", {value: {writeText: async (t) => { window.copied = t; }}}); });
+    await (phone ? tab.tap(".hf-id button") : tab.click(".hf-id button"));
+    if(await tab.evaluate(() => window.copied) !== s.ids[0])
+        say(`the copy button copied ${await tab.evaluate(() => window.copied)}, not ${s.ids[0]}`);
+    // another rank: other numbers, in place
+    await tab.selectOption('#folder-sheet select[aria-label="Rank"]', {label: "Ascendant"});
+    await tab.waitForTimeout(500);
+    const high = await look(tab);
+    if(!high.hash.endsWith("?rank=high") || high.win === s.win || high.ids.join() !== s.ids.join())
+        say(`Ascendant gave ${high.hash}, win rate ${s.win} then ${high.win}`);
+    // Escape: handed back, and the line stands where it stood, the keyboard on that hero
+    await tab.keyboard.press("Escape");
+    await atWall(tab);
+    s = await look(tab);
+    await tab.screenshot({path: path.join(shots, `hero-back-${w}.png`)});
+    if(s.hash !== "#/heroes" || s.shown || s.out || Math.abs(s.scroll - before.scroll) > 2 || s.focus !== id)
+        say(`Escape left ${JSON.stringify({hash: s.hash, out: s.out, scroll: [before.scroll, s.scroll], focus: [id, s.focus]})}`);
+    await tab.close();
+
+    quick = true;
+
+    // the keyboard alone, from the board: Enter on the label, a name, Enter; then two Escapes home
+    tab = await visit("#/");
+    await tab.focus('#leads [data-lead="heroes"]');
+    await tab.keyboard.press("Enter");
+    await tab.waitForFunction(() => window.office.place === "lineup", null, {timeout: 10000}).catch(() => {});
+    await atWall(tab);
+    if(phone)
+        await tab.focus(".lu-find input");
+    const name = await tab.evaluate(() => [...document.querySelectorAll(".lu-line li b")].at(-1).textContent);
+    await tab.keyboard.type(name);
+    await tab.keyboard.press("Enter");
+    await atDesk(tab);
+    s = await look(tab);
+    if(s.name !== name || !s.ids.length)
+        say(`"${name}" and Enter opened the file of ${s.name}`);
+    await tab.keyboard.press("Escape");
+    await atWall(tab);
+    await tab.keyboard.press("Escape");
+    await tab.waitForFunction(() => window.office.place === "board" && !window.office.moving, null, {timeout: 20000}).catch(() => say("two Escapes didn't lead back to the board"));
+    await tab.close();
+
+    // opened by its address, with a rank, while the API is down: the numbers are there, the rest says so;
+    // asked again it comes; Escape leads to the line at that rank with the hero in view
+    const slug = await (async () => { const a = JSON.parse(S).assets.heroes[id]; return a.slug; })();
+    tab = await visit(`#/hero/${slug}?rank=high`, {down: true});
+    await atDesk(tab, ["partial"]);
+    s = await look(tab);
+    if(s.win !== high.win || s.ids.length || !/Builds could not be loaded/.test(s.text))
+        say(`opened by its address with the API down it shows a win rate of ${s.win} (${high.win} before) and ${s.ids.length} builds`);
+    await tab.screenshot({path: path.join(shots, `hero-partial-${w}.png`)});
+    // the button stands in the sentence it belongs to
+    const gap = await tab.evaluate(() => { const b = document.querySelector("#folder-sheet .retry"); return b.offsetTop - b.parentElement.offsetTop; });
+    if(Math.abs(gap) > 30)
+        say(`Ask again stands ${gap}px away from what it is about`);
+    tab.down = false;
+    await tab.click("#folder-sheet .retry");
+    await atDesk(tab);
+    if(!(await look(tab)).ids.length)
+        say("Ask again brought no builds");
+    await tab.keyboard.press("Escape");
+    await atWall(tab);
+    s = await look(tab);
+    const at = await tab.evaluate((sel) => document.querySelector(sel).getBoundingClientRect().x, sel);
+    if(s.hash !== "#/heroes?rank=high" || s.focus !== id || at < 0 || at > w)
+        say(`Escape from the address left ${s.hash}, the keyboard on ${s.focus}, the hero at x=${Math.round(at)}`);
+    // a name nobody has
+    await tab.evaluate(() => { location.hash = "#/hero/nobody"; });
+    await atDesk(tab, ["failed"]);
+    if(!/Nobody in the line/.test((await look(tab)).text))
+        say("an unknown name doesn't say so");
+    await tab.close();
+    for(const e of errors)
+        say(e);
 
 }
 
@@ -1218,6 +1399,8 @@ try {
         if(wanted("lineup"))
             for(const size of SIZES)
                 await lineup(browser, base, size, `http://127.0.0.1:${mockPort}`);
+        if(wanted("hero"))
+            await Promise.all(SIZES.map((size) => heroFile(browser, base, size, `http://127.0.0.1:${mockPort}`)));
         if(wanted("file"))
             for(const size of SIZES)
                 await fileSheets(browser, base, size, `http://127.0.0.1:${mockPort}`);

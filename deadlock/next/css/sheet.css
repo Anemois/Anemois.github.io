@@ -142,8 +142,11 @@
 }
 
 
+/* in the line of the text it belongs to, not under the label card as on the drawer */
 .folder-sheet .retry {
 
+    position: static;
+    transform: none;
     padding: 0.3em 0.9em;
     border: 1px solid #1c1b18;
     background: transparent;

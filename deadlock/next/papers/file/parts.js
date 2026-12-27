@@ -32,9 +32,20 @@ export const short = (x) => {
 export const grade = (p) => (p == null ? "" : p >= 55 ? "up" : p <= 45 ? "down" : "");
 export const tone = (x) => (x == null ? "" : x >= 0.515 ? "up" : x <= 0.485 ? "down" : "");
 export { verdict, avg };
+// a build category's name; the game's own default names come as tokens: "#Citadel_HeroBuilds_EarlyGame" -> "Early game"
+export const catName = (n) => {
 
-// today's pages for what the office hasn't built yet
-export const heroLink = (H, h) => `../index.html#/hero/${encodeURIComponent(H(h).slug || h)}`;
+    const m = /^#Citadel_HeroBuilds_(\w+)$/.exec(n || "");
+    if(!m)
+        return n || "";
+    const words = m[1].replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+
+};
+
+// a hero's file is in the office; matches and items still open today's pages
+export const heroLink = (H, h) => `#/hero/${encodeURIComponent(H(h).slug || h)}`;
+export const itemLink = (I, id) => `../index.html#/item/${encodeURIComponent(I(id).slug || id)}`;
 export const matchLink = (r) => `../index.html#/match/${r.match_id}?p=${r.account_id}`;
 
 const fmt = (M, v) => (M.fmt === "pct" ? pct(v, 1) : M.fmt === "dec" ? dec(v) : num(v));

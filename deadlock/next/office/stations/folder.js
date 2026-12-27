@@ -1,7 +1,8 @@
 // The case folder that carries a player's file from the cabinet to the desk. It opens like a book:
 // the spine on the left, the front cover swinging over to lie flat beside the back cover, where a
-// typed sheet is clipped in. Its motion: lifted out of the drawer, carried in front of you while
-// you cross the room, laid on the blotter and opened; and the same backwards to put it away.
+// typed sheet is clipped in. Its motion: lifted out of the drawer, or taken from the hands of a hero
+// in the line-up, carried in front of you while you cross the room, laid on the blotter and opened;
+// and the same backwards to put it away.
 
 import * as THREE from "../../../../lib/three.js";
 import { grey, part } from "../parts.js";
@@ -54,27 +55,29 @@ export function buildFolder() {
 }
 
 
+// standing in the drawer at `p`: spine down, the cover toward the drawer's front
+export function standing(p, cabinetQuat) {
+
+    const up = new THREE.Vector3(0, 1, 0);
+    const front = new THREE.Vector3(0, 0, 1).applyQuaternion(cabinetQuat);
+    const side = new THREE.Vector3().crossVectors(up, front);
+    const m = new THREE.Matrix4().makeBasis(up, front, side);
+    const quat = new THREE.Quaternion().setFromRotationMatrix(m);
+    // the point is the folder's middle; its origin is the spine, a page width below
+    return {pos: p.clone().addScaledVector(up, -FOLDER.w / 2 + 0.06), quat};
+
+}
+
+
 // The folder's motion. `camera` is the one the room draws with; `rest()` gives the pose on the
-// desk ({pos, quat}), `home()` where it goes back to in the drawer when nothing better is known.
-export function folderMotion(folder, {camera, rest, home}) {
+// desk ({pos, quat}).
+export function folderMotion(folder, {camera, rest}) {
 
-    // where: away (in the cabinet, hidden), out (travelling or on the desk)
-    // travel: 0 in the drawer, 1 on the desk; open: 0 shut, 1 flat open; dir: where each is heading
-    const s = {where: "away", travel: 0, open: 0, goTravel: 0, goOpen: 0, start: null};
+    // where: away (put back, hidden), held (in a suspect's hands at the line-up), out (travelling or on the desk)
+    // travel: 0 where it is kept, 1 on the desk; open: 0 shut, 1 flat open; go...: where each is heading
+    // start(): the pose where it is kept; lift: how far it is pulled up out of there first
+    const s = {where: "away", travel: 0, open: 0, goTravel: 0, goOpen: 0, start: rest, lift: 0};
     folder.visible = false;
-
-    // standing in the drawer at `p`: spine down, the cover toward the drawer's front
-    const standing = (p, cabinetQuat) => {
-
-        const up = new THREE.Vector3(0, 1, 0);
-        const front = new THREE.Vector3(0, 0, 1).applyQuaternion(cabinetQuat);
-        const side = new THREE.Vector3().crossVectors(up, front);
-        const m = new THREE.Matrix4().makeBasis(up, front, side);
-        const quat = new THREE.Quaternion().setFromRotationMatrix(m);
-        // the point is the folder's middle; its origin is the spine, a page width below
-        return {pos: p.clone().addScaledVector(up, -FOLDER.w / 2 + 0.06), quat};
-
-    };
 
     // held in front of you, a little low, tilted toward you as you'd carry it
     const hand = () => {
@@ -92,28 +95,26 @@ export function folderMotion(folder, {camera, rest, home}) {
 
     function place() {
 
-        const start = s.start || home();
-        const lifted = {pos: start.pos.clone().add(new THREE.Vector3(0, 0.32, 0)), quat: start.quat};
+        const start = s.start();
+        const lifted = {pos: start.pos.clone().add(new THREE.Vector3(0, s.lift, 0)), quat: start.quat};
         const k = s.travel;
-        // out of the drawer, into your hands, carried, then down onto the blotter
+        // out of where it is kept, into your hands, carried, then down onto the blotter
         let pose = blend(start, lifted, smooth(k / 0.1));
         pose = blend(pose, hand(), smooth((k - 0.05) / 0.25));
         pose = blend(pose, rest(), smooth((k - 0.66) / 0.34));
         folder.position.copy(pose.pos);
         folder.quaternion.copy(pose.quat);
         folder.userData.hinge.rotation.z = Math.PI * smooth(s.open) * 0.995;
-        folder.visible = s.where === "out";
+        folder.visible = s.where !== "away";
 
     }
 
     const api = {
 
-        // lift the folder out of the drawer at world point `from` (its middle), or out of the
-        // drawer's middle when unknown, and lay it open on the desk
-        take(from, cabinetQuat, {instant = false} = {}) {
+        // take the folder from where it is kept (`start()`, asked every frame) and lay it open on the desk
+        take(start, {instant = false, lift = 0} = {}) {
 
-            s.start = from ? standing(from, cabinetQuat) : null;
-            s.where = "out";
+            Object.assign(s, {start, lift, where: "out"});
             s.goTravel = 1;
             s.goOpen = 1;
             if(instant || s.travel >= 1)
@@ -123,10 +124,34 @@ export function folderMotion(folder, {camera, rest, home}) {
             place();
 
         },
-        // close it and carry it back to the drawer
+        // another file in its place on the desk: shut, then opened again; it is kept somewhere else
+        swap(start, {instant = false, lift = 0} = {}) {
+
+            Object.assign(s, {start, lift, open: instant ? 1 : 0});
+            place();
+
+        },
+        // held out by the suspect, not yet taken (or handed back); `start()` as in take
+        hold(start) {
+
+            if(s.where === "out")
+                return;
+            Object.assign(s, {start, where: "held", travel: 0, open: 0, goTravel: 0, goOpen: 0});
+            place();
+
+        },
+        drop() {
+
+            if(s.where !== "held")
+                return;
+            s.where = "away";
+            place();
+
+        },
+        // close it and carry it back to where it is kept
         put({instant = false} = {}) {
 
-            if(s.where === "away")
+            if(s.where !== "out")
                 return;
             s.goTravel = 0;
             s.goOpen = 0;
@@ -144,7 +169,7 @@ export function folderMotion(folder, {camera, rest, home}) {
         // own move has come (0 to 1), when one runs: the folder is carried in step with it
         step(dt, walked = null) {
 
-            if(s.where === "away")
+            if(s.where !== "out")
                 return false;
             let moving = false;
             if(walked != null)
@@ -193,7 +218,7 @@ export function folderMotion(folder, {camera, rest, home}) {
         },
         finish() {
 
-            if(s.where === "away")
+            if(s.where !== "out")
                 return;
             s.travel = s.goTravel;
             s.open = s.goOpen;
