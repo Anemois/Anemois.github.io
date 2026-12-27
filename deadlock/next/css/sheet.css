@@ -1,0 +1,386 @@
+/* The typed sheet in the folder on the desk: the player's file, lined up with the paper in the room
+   (office/paper.js sizes it and bends it onto the paper). Off-white, typewriter text, ruled faintly;
+   red only for stamps and for what points at something (a loss, a missing part). */
+
+.folder-sheet {
+
+    position: fixed;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    container-type: size;
+    /* em, not cq: a container's own padding can't measure itself */
+    padding: 1.7em 1.6em 1.4em;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #9a978f transparent;
+    color: #1c1b18;
+    font-size: clamp(12px, 3.4vw, 16px);
+    line-height: 1.4;
+    /* paper: a faint grain, ruled lines, and the lamp's warmth falling off toward the edges */
+    background:
+        radial-gradient(ellipse at 40% 30%, rgba(255, 255, 255, 0.25), rgba(0, 0, 0, 0.1) 85%),
+        repeating-linear-gradient(transparent 0 1.38em, rgba(40, 40, 40, 0.07) 1.38em 1.4em),
+        repeating-radial-gradient(circle at 17% 23%, rgba(0, 0, 0, 0.018) 0 1px, transparent 1px 3px),
+        #e4e2dc;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+    z-index: 1;
+
+}
+
+
+.folder-sheet h2,
+.folder-sheet h3,
+.folder-sheet p {
+
+    margin: 0;
+
+}
+
+
+.folder-sheet h2:focus {
+
+    outline: none;
+
+}
+
+
+.folder-sheet a {
+
+    color: inherit;
+    text-decoration-color: #b3231f;
+    text-underline-offset: 0.2em;
+
+}
+
+
+.folder-sheet a:focus-visible,
+.folder-sheet button:focus-visible {
+
+    outline: 2px solid #b3231f;
+    outline-offset: 2px;
+
+}
+
+
+/* the head: case number typed small, the name big, the rank stamped */
+.sheet-head {
+
+    padding-bottom: 0.7em;
+    margin-bottom: 0.8em;
+    border-bottom: 2px solid #1c1b18;
+
+}
+
+
+.case-no {
+
+    font-size: 0.72em;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #55534c;
+
+}
+
+
+.sheet-head h2 {
+
+    font-size: 2em;
+    line-height: 1.1;
+    letter-spacing: 0.02em;
+    overflow-wrap: anywhere;
+
+}
+
+
+.rankline {
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4em 1.2em;
+    margin-top: 0.5em !important;
+    font-size: 0.85em;
+    color: #44423c;
+
+}
+
+
+.rankline .stamp {
+
+    font-size: 0.95em;
+    transform: rotate(-3deg);
+
+}
+
+
+/* a part of the file that didn't come */
+.gap {
+
+    margin-bottom: 0.9em !important;
+    padding: 0.45em 0.6em;
+    border-left: 3px solid #b3231f;
+    background: rgba(179, 35, 31, 0.06);
+    font-size: 0.82em;
+
+}
+
+
+.nothing {
+
+    margin: 1.2em 0 !important;
+
+}
+
+
+.stamp.big {
+
+    font-size: 1.6em;
+    margin: 0.6em 0 0.3em;
+
+}
+
+
+.folder-sheet .retry {
+
+    padding: 0.3em 0.9em;
+    border: 1px solid #1c1b18;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+}
+
+
+/* the record: four figures in a row, two by two on a narrow sheet */
+.record {
+
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.6em;
+    margin: 0 0 0.8em;
+
+}
+
+
+.record div {
+
+    display: grid;
+    align-content: start;
+
+}
+
+
+.record dt {
+
+    font-size: 0.7em;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #55534c;
+
+}
+
+
+.record dd {
+
+    margin: 0;
+    font-size: 1.45em;
+    font-weight: 700;
+
+}
+
+
+.record small {
+
+    font-size: 0.7em;
+    color: #55534c;
+
+}
+
+
+.climb {
+
+    margin-bottom: 0.9em !important;
+    font-size: 0.85em;
+
+}
+
+
+.folder-sheet h3,
+.heroes caption {
+
+    margin: 1em 0 0.35em !important;
+    font-size: 0.75em;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    text-align: left;
+    color: #44423c;
+
+}
+
+
+.folder-sheet h3 small {
+
+    letter-spacing: 0;
+    text-transform: none;
+
+}
+
+
+.heroes {
+
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88em;
+
+}
+
+
+.heroes th,
+.heroes td {
+
+    padding: 0.2em 0.3em;
+    border-bottom: 1px dotted rgba(0, 0, 0, 0.3);
+    text-align: right;
+    font-weight: 400;
+
+}
+
+
+.heroes th[scope="row"],
+.heroes thead th:first-child {
+
+    text-align: left;
+
+}
+
+
+.heroes thead th {
+
+    font-size: 0.8em;
+    color: #55534c;
+
+}
+
+
+/* the last ten games: one line each, a loss marked in red */
+.recent {
+
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 0.85em;
+
+}
+
+
+.recent li {
+
+    display: grid;
+    grid-template-columns: 1.6em 1fr auto auto;
+    gap: 0 0.8em;
+    padding: 0.12em 0;
+    border-bottom: 1px dotted rgba(0, 0, 0, 0.25);
+
+}
+
+
+.recent li.l b {
+
+    color: #b3231f;
+
+}
+
+
+.recent small {
+
+    color: #55534c;
+
+}
+
+
+.company {
+
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 1.2em;
+
+}
+
+
+.people {
+
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 0.85em;
+
+}
+
+
+.people li {
+
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 0.12em 0;
+
+}
+
+
+.people small {
+
+    grid-column: 1 / -1;
+    color: #55534c;
+    font-size: 0.85em;
+
+}
+
+
+.none {
+
+    font-size: 0.85em;
+    color: #55534c;
+
+}
+
+
+.more {
+
+    margin-top: 1.3em !important;
+    padding-top: 0.6em;
+    border-top: 1px solid rgba(0, 0, 0, 0.3);
+    font-size: 0.85em;
+
+}
+
+
+/* a narrow sheet: the record two by two, the people one under the other */
+@container (max-width: 420px) {
+
+    .record {
+
+        grid-template-columns: 1fr 1fr;
+
+    }
+
+    .company {
+
+        grid-template-columns: 1fr;
+
+    }
+
+    .recent li {
+
+        grid-template-columns: 1.6em 1fr auto;
+
+    }
+
+    .recent small {
+
+        display: none;
+
+    }
+
+}

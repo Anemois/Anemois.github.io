@@ -206,14 +206,17 @@
 
     list-style: none;
     margin: 0;
-    padding: 0;
+    /* room above the first folder for its tab */
+    padding: 1.3em 0 0;
     display: grid;
-    gap: 1.2cqh;
+    gap: 1.55em;
+    font-size: clamp(12px, 5cqw, 18px);
 
 }
 
 
-/* one folder seen from above: its manila back edge with the tab sticking up, name typed on it */
+/* one folder standing in the drawer, seen from above it: the grey back of the folder with its tab
+   sticking up (left, middle or right, as filing folders stagger), the folder behind it in shadow */
 .folder {
 
     position: relative;
@@ -222,17 +225,16 @@
     align-items: baseline;
     gap: 0 0.8em;
     width: 100%;
-    padding: 0.55em 0.8em 0.5em;
+    padding: 0.45em 0.8em 0.4em;
     border: 0;
-    border-top: 2px solid #f3e7c6;
-    background: linear-gradient(#d8c79b, #c4b183);
-    color: #1b1a16;
+    border-top: 1px solid #c9c9c4;
+    border-radius: 0 0 2px 2px;
+    background: linear-gradient(#a9a9a4, #8b8b86 70%, #6e6e6a);
+    color: #141413;
     font: inherit;
-    font-size: clamp(12px, 5cqw, 18px);
     text-align: left;
-    box-shadow: 0 3px 0 #6d6248, 0 6px 8px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 2px 0 #4a4a47, 0 0.9em 0.9em -0.2em rgba(0, 0, 0, 0.75);
     cursor: pointer;
-    transform: translateX(calc(var(--i) % 3 * 2%));
     transition: transform 0.15s, background 0.15s;
     animation: rise 0.28s ease-out both;
     animation-delay: calc(var(--i) * 35ms);
@@ -252,8 +254,18 @@
 }
 
 
+/* the tab: the player's name typed on a label on the folder's raised tab */
 .folder .tab {
 
+    position: absolute;
+    bottom: calc(100% - 1px);
+    left: calc(mod(var(--i), 3) * 27% + 2%);
+    max-width: 52%;
+    box-sizing: border-box;
+    padding: 0.2em 0.7em 0.15em;
+    border-top: 1px solid #d2d2cd;
+    border-radius: 4px 4px 0 0;
+    background: linear-gradient(#b8b8b3, #a9a9a4);
     overflow: hidden;
     font-weight: 700;
     letter-spacing: 0.03em;
@@ -266,7 +278,7 @@
 .folder .rank {
 
     font-size: 0.78em;
-    color: #3d3828;
+    color: #262624;
     white-space: nowrap;
 
 }
@@ -274,9 +286,8 @@
 
 .folder .no {
 
-    grid-column: 1 / -1;
     font-size: 0.66em;
-    color: #5c5540;
+    color: #333331;
     letter-spacing: 0.08em;
 
 }
@@ -284,10 +295,8 @@
 
 .folder .stamp {
 
-    position: absolute;
-    right: 0.8em;
-    bottom: 0.3em;
     font-size: 0.8em;
+    justify-self: end;
 
 }
 
@@ -296,10 +305,18 @@
 .folder:hover,
 .folder:focus-visible {
 
-    background: linear-gradient(#efe0b6, #d9c697);
-    outline: 2px solid #9e1b1b;
+    background: linear-gradient(#c4c4bf, #a2a29d 70%, #848480);
+    outline: 2px solid #b3231f;
     outline-offset: 1px;
-    transform: translate(calc(var(--i) % 3 * 2%), -0.35em);
+    transform: translateY(-0.35em);
+
+}
+
+
+.folder:hover .tab,
+.folder:focus-visible .tab {
+
+    background: #cfcfca;
 
 }
 
@@ -358,8 +375,7 @@
 
     .folder .stamp {
 
-        top: 0.3em;
-        bottom: auto;
+        justify-self: start;
 
     }
 

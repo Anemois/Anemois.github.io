@@ -160,15 +160,7 @@ export function buildDesk() {
     // where the lamp's pool of light falls: the middle of the blotter
     g.userData.poolLocal = new THREE.Vector3(0.12, TOP, 0.1);
 
-    // a closed case folder on the blotter, a stack of papers, the cup and an ashtray
-    // the closed folder, with its tab sticking out of the far edge
-    const folder = new THREE.Group();
-    const manila = grey(0.6, {rough: 0.9});
-    folder.add(part(new THREE.BoxGeometry(0.34, 0.012, 0.25), manila, 0, 0, 0, {cast: false}));
-    folder.add(part(new THREE.BoxGeometry(0.1, 0.004, 0.03), manila, -0.08, -0.004, -0.14, {cast: false}));
-    folder.position.set(0.1, TOP + 0.02, 0.1);
-    folder.rotation.y = 0.18;
-    g.add(folder);
+    // a stack of papers, the cup and an ashtray; the case folder itself is carried in from the cabinet
     // a stack of papers: a pale block with the top sheet's typing on a plane over it
     const sheets = new THREE.Group();
     sheets.add(part(new THREE.BoxGeometry(0.22, 0.03, 0.29), grey(0.78), 0, 0, 0, {cast: false}));

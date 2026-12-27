@@ -2,7 +2,7 @@
 // the search runs on the data in casefile.js, and the answer goes into the drawer, which slides out
 // with a folder per player found. A search that finds nobody opens an empty drawer with a slip; one
 // that fails leaves the drawer stuck shut and stamps the card; a Steam id opens to one folder filed
-// by number. Picking a folder opens that player's file (today's page, until the desk takes it).
+// by number. Picking a folder hands it to the desk (casedesk.js), which lays that player's file open.
 
 import { findPlayers } from "./data/players.js";
 import { drawerPaper, CARD } from "./papers/folders.js";
@@ -37,8 +37,13 @@ export function createDrawer({ office, caseFile, card, inside, onPick, reduced }
     inside.addEventListener("click", (e) => {
 
         const f = e.target.closest(".folder");
-        if(f)
-            onPick(Number(f.dataset.id));
+        if(!f)
+            return;
+        // where the folder stands in the drawer, as shares of the open top, so the room can lift
+        // that very folder out (the section's own layout, before it is bent onto the drawer)
+        const u = (f.offsetLeft + f.offsetWidth / 2) / inside.offsetWidth;
+        const v = (f.offsetTop - inside.scrollTop + f.offsetHeight / 2) / inside.offsetHeight;
+        onPick(Number(f.dataset.id), { u: Math.max(0, Math.min(1, u)), v: Math.max(0, Math.min(1, v)) });
 
     });
     inside.addEventListener("keydown", (e) => {
@@ -93,7 +98,8 @@ export function createDrawer({ office, caseFile, card, inside, onPick, reduced }
     office.afterDraw.push(() => {
 
         const place = office.info.place;
-        const here = place === "cabinet" || place === "drawer";
+        // the papers step aside while a folder is carried in front of them (HTML would show through)
+        const here = (place === "cabinet" || place === "drawer") && !office.folder.moving;
         card.hidden = !here;
         const spots = here ? office.drawerSpots() : null;
         if(here)
@@ -158,6 +164,12 @@ export function createDrawer({ office, caseFile, card, inside, onPick, reduced }
 
         },
         retry: () => state.text && search(state.text),
+        // the name on a folder's tab, for the desk to show while that file loads
+        nameOf(id) {
+
+            return state.answer?.players?.find((p) => p.id === id)?.name || "";
+
+        },
         focus: () => input.focus({ preventScroll: true }),
         get status() {
 

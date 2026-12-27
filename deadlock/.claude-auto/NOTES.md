@@ -31,6 +31,11 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 27, goal 6 (folder to the desk).** A folder picked (click or Enter) pushes `#/player/<id>`; the 3D folder
+  (`office/stations/folder.js`) lifts from its slot, is carried in step with the camera walk, laid on the blotter and
+  opens; `casedesk.js` lines `papers/overview.js` up with its sheet, says what parts didn't come, Ask again if none did.
+  Escape: back in the drawer, shut, board. Exposure drops near the desk. Sheet = match-history summary until goal 7.
+  room.js ~520 lines: split it. The drawer-to-desk walk starts on a dark wall; drawer.css pads with cqw (measures the page).
 - **Dec 27, goal 5 (drawer answers a name).** Top drawer has a box behind its front and a big label card;
   `drawer.js` joins `findPlayers`, `papers/folders.js` (folder HTML) and `office/paper.js` (`lineUp`: one
   matrix3d bends HTML onto four screen corners). `#/players/<name>` is the open drawer (camera place
@@ -52,8 +57,3 @@ missing or blocked, what the next run must know.
   finishes a walk, reduced motion cuts. `bake()` in parts.js merges still parts
   (138 to 62 draw calls); goal 3 should keep each lead its own object. lib/three.js
   now also exports Raycaster, BufferGeometry, BufferAttribute. Cabinet labels sit in shadow.
-- **Dec 27, goal 1 (empty office).** `deadlock/next/index.html` draws the room:
-  board centred under a picture light, desk with banker's lamp in the middle,
-  cabinet with fedora at right, street light through blinds as the one shadow
-  caster (a mask on a SpotLight; walls cast no shadow). 138 draw calls at 1440.
-  The window sits on the left wall, out of the first view; goal 2's moves show it.

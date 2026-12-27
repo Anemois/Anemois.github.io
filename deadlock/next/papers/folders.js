@@ -12,9 +12,9 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&am
 // one folder standing in the drawer: its tab with the name, and the rank on the folder's edge
 function folder(p, i) {
 
-    const rank = p.badge ? `${rankName(p.badge)} lobbies` : "rank unknown";
+    const rank = p.badge ? `Lobbies: ${rankName(p.badge)}` : "Rank unknown";
     return `<li><button type="button" class="folder" data-id="${p.id}" style="--i:${i}">` +
-        `<b class="tab">${esc(p.name)}</b><span class="rank">${esc(rank)}</span><span class="no">No. ${p.id}</span></button></li>`;
+        `<b class="tab">${esc(p.name)}</b><span class="no">No. ${p.id}</span><span class="rank">${esc(rank)}</span></button></li>`;
 
 }
 

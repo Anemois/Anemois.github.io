@@ -1,12 +1,14 @@
 // The office page: draws the 3D office, or the plain list of leads when 3D isn't available.
-// Each place in the room has an address (#/, #/players, #/players/<name>, #/desk); Back, Escape
-// and the back button go up one step: the open drawer shuts, then the camera returns to the board. The leads on the board are the menu: one walks to the cabinet, the
+// Each place in the room has an address (#/, #/players, #/players/<name>, #/desk, #/player/<id>);
+// Back, Escape and the back button go up one step: the open folder goes back into its drawer, the
+// open drawer shuts, then the camera returns to the board. The leads on the board are the menu: one walks to the cabinet, the
 // others open today's pages until their stations are built. Add ?nogl to see the plain page.
 // The snapshot and the API client come from casefile.js, loaded alongside the room.
 
 import { LEADS } from "./leads.js";
 import { openCaseFile } from "./casefile.js";
 import { createDrawer } from "./drawer.js";
+import { createDesk } from "./casedesk.js";
 
 const officeHost = document.getElementById("office");
 const plain = document.getElementById("plain");
@@ -14,7 +16,7 @@ const backButton = document.getElementById("back");
 const leadNav = document.getElementById("leads");
 
 // address -> place in the room, and back
-const PLACES = {"": "board", "players": "cabinet", "desk": "desk"};
+const PLACES = {"": "board", "players": "cabinet", "desk": "desk", "player": "desk"};
 const ADDRESS = {board: "#/", cabinet: "#/players", desk: "#/desk"};
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -77,17 +79,32 @@ function searchFromHash() {
 }
 
 
-// where one step up from here leads: the open drawer shuts first, then back to the board
-const upFrom = () => searchFromHash() != null ? ADDRESS.cabinet : ADDRESS.board;
+// the player whose file lies open on the desk
+function playerFromHash() {
+
+    const m = location.hash.match(/^#\/player\/(\d+)/);
+    return m ? Number(m[1]) : null;
+
+}
+
+
+// where one step up from here leads: the folder goes back to the cabinet, the open drawer shuts,
+// then back to the board
+const upFrom = () => playerFromHash() != null || searchFromHash() != null ? ADDRESS.cabinet : ADDRESS.board;
 
 
 // wire the office to the address bar, the keyboard and the back button
-function connect(office, drawer) {
+function connect(office, drawer, desk) {
 
+    // where the picked folder stood in the drawer, for the next move to the desk
+    let pickedFrom = null;
     const show = (instant) => {
 
         const place = placeFromHash();
         const text = searchFromHash();
+        const player = playerFromHash();
+        desk.show(player, {from: pickedFrom, instant: instant || reduced.matches});
+        pickedFrom = null;
         // a lead lifted by the click that left the board lies back down
         if(place !== "board")
             office.hover(null);
@@ -96,7 +113,7 @@ function connect(office, drawer) {
             office.go(place, {instant: instant || reduced.matches});
         drawer.show(place, text, {instant});
         backButton.hidden = place === "board";
-        backButton.innerHTML = text != null ? "&larr; Shut drawer" : "&larr; Board";
+        backButton.innerHTML = player != null ? "&larr; Put the file away" : text != null ? "&larr; Shut drawer" : "&larr; Board";
         document.body.dataset.place = place;
 
     };
@@ -138,11 +155,20 @@ function connect(office, drawer) {
 
     };
 
+    // a folder picked in the drawer: a new step to that player's file on the desk
+    const openFile = (id, from) => {
+
+        pickedFrom = from;
+        history.pushState({office: true}, "", `#/player/${id}`);
+        show(false);
+
+    };
+
     window.addEventListener("hashchange", () => show(false));
     window.addEventListener("keydown", (e) => {
 
         // any key during a move finishes it first; Escape only does that, too
-        if(office.moving) {
+        if(office.moving || office.folder.moving) {
 
             office.finish();
             if(e.key === "Escape")
@@ -156,7 +182,7 @@ function connect(office, drawer) {
     });
     backButton.addEventListener("click", leave);
     show(true);
-    return {visit, searchFor};
+    return {visit, searchFor, openFile};
 
 }
 
@@ -198,11 +224,13 @@ async function start() {
 
         }});
         createLabels(leadNav, office, LEADS, follow);
-        // the drawer: picking a folder opens that player's file on today's page, until goal 6
+        // the drawer: a folder picked there is carried to the desk and laid open
         const card = document.getElementById("drawer-card");
+        let wired = null;
         drawer = createDrawer({office, caseFile, card, inside: document.getElementById("drawer-open"),
-            reduced: () => reduced.matches, onPick: (id) => location.assign(`../index.html#/player/${id}`)});
-        const wired = connect(office, drawer);
+            reduced: () => reduced.matches, onPick: (id, {u, v}) => wired?.openFile(id, office.drawerPoint(u, v))});
+        const desk = createDesk({office, caseFile, sheet: document.getElementById("folder-sheet"), names: (id) => drawer.nameOf(id)});
+        wired = connect(office, drawer, desk);
         visit = wired.visit;
         card.addEventListener("submit", (e) => {
 
@@ -216,6 +244,7 @@ async function start() {
         // for the browser test: frame and draw-call counts, the place and whether a move runs
         window.office = office.info;
         window.officeControl = office;
+        window.officeDesk = desk;
         document.body.dataset.office = "ready";
 
     }

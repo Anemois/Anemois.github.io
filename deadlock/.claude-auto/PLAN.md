@@ -121,7 +121,7 @@ half (with what is missing).
 6. **The folder goes to the desk.** The picked folder lifts out, travels and
    opens on the desk with the player's overview as a readable paper; Back puts
    it away. Done when: the whole path from board to player page and back
-   matches the owner's description. Status: open
+   matches the owner's description. Status: done (this commit)
 7. **The player file, first half.** Overview, heroes and performance as sheets
    in the folder. Done when: every number of today's tabs is there. Status: open
 8. **The player file, second half.** Laning, analysis, economy and builds.

@@ -13,9 +13,12 @@
 //     draws, and with no snapshot and no API the office still opens and says it has none,
 //   - the cabinet's drawer answers a name, with the keyboard alone: from the board to the card, a
 //     name typed and the drawer sliding out with a folder per player (name and rank on each, the
-//     arrow keys between them, Enter opens the player); nobody found opens an empty drawer, a
+//     arrow keys between them, Enter takes that folder to the desk); nobody found opens an empty drawer, a
 //     failed search leaves it jammed shut with a way to try again, a Steam id gives one folder by
 //     number; Escape shuts the drawer, then returns to the board; #/players/<name> opens it directly,
+//   - the folder goes to the desk: lifted out, carried, laid open with the player's file readable on
+//     its sheet; Escape puts it back, then shuts the drawer, then the board; #/player/<id> opens at
+//     the desk; a partial file and a missing one each say so (ONLY=desk runs just this),
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
@@ -444,11 +447,47 @@ const SEARCH_HITS = [["Anemois", 96], ["anemone_main", 114], ["AnemoiSHSR", 0], 
 const STEAM_ID = "76561198000000123", ACCOUNT = 39734395;
 
 
+// A player's file from the fake API: 1000 to 1003 come whole, 1004 without its match history's
+// people (a partial file), 1005 not at all.
+function playerFile(route, url) {
+
+    const json = (body) => route.fulfill({contentType: "application/json", body: JSON.stringify(body)});
+    const gone = () => route.fulfill({status: 404, body: "{}"});
+    const ids = (url.searchParams.get("account_ids") || "").split(",").map(Number);
+    const m = url.pathname.match(/^\/v1\/players\/(\d+)\/([a-z-]+)$/);
+    const id = m ? Number(m[1]) : ids[0];
+    if(id === 1005)
+        return gone();
+    if(url.pathname === "/v1/players/steam")
+        return json(ids.map((a) => ({account_id: a, personaname: SEARCH_HITS[a - 1000]?.[0] || `Mate ${a}`})));
+    if(url.pathname === "/v1/graphql")
+        return json({data: {match_players: []}});
+    if(!m)
+        return json([]);
+    if(m[2] === "rank")
+        return json({badge: 114});
+    if(m[2] === "match-history")
+        return json(Array.from({length: 30}, (_, i) => ({account_id: id, match_id: 500 - i, hero_id: 1 + (i % 4), start_time: 1766800000 - i * 3600,
+            match_mode: 4, game_mode: 1, player_team: 0, match_result: i % 3 ? 0 : 1, player_match_outcome: i % 3 ? 1 : 2,
+            player_kills: 5 + (i % 4), player_deaths: 3, player_assists: 8, match_duration_s: 1900, ranked_display_badge: 110 + Math.floor(i / 10)})));
+    if(id === 1004)
+        return gone();
+    if(m[2] === "mate-stats")
+        return json([{mate_id: 1002, wins: 3, matches_played: 5}]);
+    if(m[2] === "enemy-stats")
+        return json([{enemy_id: 1003, wins: 1, matches_played: 4}]);
+    return json([]);
+
+}
+
+
 function withApi(route) {
 
     const url = new URL(route.request().url());
     if(url.host !== "fake-api")
         return offline(route);
+    if(!url.pathname.endsWith("/steam-search"))
+        return playerFile(route, url);
     const q = url.searchParams.get("search_query") || "";
     if(q === "down")
         return route.fulfill({status: 500, body: "{}"});
@@ -546,7 +585,7 @@ async function drawer(browser, base, size) {
         fail(`${w}px: ${s.folders.length} folders in the drawer instead of 6`);
     if(s.calls >= 100)
         fail(`${w}px: ${s.calls} draw calls at the open drawer`);
-    if(s.folders[1] && (s.folders[1].name !== "anemone_main" || s.folders[1].rank !== "Eternus 4 lobbies"))
+    if(s.folders[1] && (s.folders[1].name !== "anemone_main" || s.folders[1].rank !== "Lobbies: Eternus 4"))
         fail(`${w}px: the second folder reads "${s.folders[1].name}", "${s.folders[1].rank}"`);
     for(const f of s.folders)
         if(f.size < 12 || f.x < 0 || f.x + f.w > w + 1 || f.y < 0 || f.y + f.h > h)
@@ -606,11 +645,142 @@ async function drawer(browser, base, size) {
     if(s.place !== "drawer" || s.folders.length !== 6)
         fail(`${w}px: #/players/anem opened at "${s.place}" with ${s.folders.length} folders`);
     await tab.focus('#drawer-open .folder[data-id="1003"]');
-    await Promise.all([
-        tab.waitForRequest((r) => r.isNavigationRequest() && /\/deadlock\/index\.html#\/player\/1003$/.test(r.url()) || (r.isNavigationRequest() && /\/deadlock\/index\.html$/.test(r.url())), {timeout: 10000}).catch(() => fail(`${w}px: Enter on a folder didn't open that player`)),
-        tab.keyboard.press("Enter"),
-    ]);
+    await tab.keyboard.press("Enter");
+    await tab.waitForFunction(() => location.hash === "#/player/1003" && window.office.place === "desk", null, {timeout: 10000}).catch(() => fail(`${w}px: Enter on a folder didn't take that player's file to the desk`));
     await tab.close();
+
+}
+
+
+// what the desk shows: the place, the folder, the file's state and the sheet on the screen
+const deskState = (tab) => tab.evaluate(() => {
+
+    const sheet = document.getElementById("folder-sheet");
+    const r = sheet.getBoundingClientRect();
+    return {
+        hash: location.hash, place: window.office.place, file: document.body.dataset.file,
+        out: window.officeControl.folder.out, open: window.officeControl.folder.open,
+        shown: !sheet.hidden, name: sheet.querySelector("h2")?.textContent, text: sheet.textContent,
+        focus: document.activeElement === sheet.querySelector("h2"),
+        box: {x: r.x, y: r.y, w: r.width, h: r.height}, size: parseFloat(getComputedStyle(sheet).fontSize),
+        gap: !!sheet.querySelector(".gap"), retry: !!sheet.querySelector(".retry"), calls: window.office.calls,
+    };
+
+});
+const deskSettled = (tab) => tab.waitForFunction(() => !window.office.moving && !window.officeControl.drawer.moving && !window.officeControl.folder.moving, null, {timeout: 20000}).catch(() => {});
+
+
+// the folder goes to the desk: picked in the drawer by keyboard, carried over, laid open with the
+// player's file on its sheet; Escape puts it back in the drawer, then shuts the drawer, then the
+// board. #/player/<id> opens at the desk with the folder open; a partial or missing file says so.
+async function deskPath(browser, base, size) {
+
+    const [w, h] = size;
+    let tab = await browser.newPage({viewport: {width: w, height: h}});
+    const errors = [];
+    tab.on("pageerror", (e) => errors.push(e.message));
+    await tab.route("**/*", withApi);
+    await tab.goto(base + "deadlock/next/index.html?api=http://fake-api#/");
+    await tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000});
+    // the board, the cabinet, a name, the second folder, Enter
+    await tab.evaluate(() => { location.hash = "#/players"; });
+    await deskSettled(tab);
+    await tab.waitForTimeout(200);
+    await tab.keyboard.type("anem");
+    await tab.keyboard.press("Enter");
+    await tab.waitForFunction(() => document.body.dataset.drawer === "found", null, {timeout: 15000}).catch(() => {});
+    await deskSettled(tab);
+    await tab.waitForTimeout(300);
+    await tab.keyboard.press("ArrowDown");
+    await tab.waitForTimeout(200);
+    await tab.screenshot({path: path.join(shots, `desk-pick-${w}.png`)});
+    // pictures along the way, the walk held at each point: lifted out, carried, laid down
+    await tab.evaluate(() => { window.officeControl.holdAt = 0.15; });
+    await tab.keyboard.press("Enter");
+    for(const [at, name] of [[0.15, "lift"], [0.5, "carry"], [0.85, "laying"]]) {
+
+        await tab.evaluate((at) => { window.officeControl.holdAt = at; window.officeControl.render(); }, at);
+        await tab.waitForFunction((at) => window.office.progress >= at - 0.01, at, {timeout: 10000}).catch(() => {});
+        await tab.waitForTimeout(150);
+        await tab.screenshot({path: path.join(shots, `desk-${name}-${w}.png`)});
+
+    }
+    await tab.evaluate(() => { window.officeControl.holdAt = null; window.officeControl.render(); });
+    await tab.waitForFunction(() => window.officeControl.folder.open > 0.4 && window.officeControl.folder.open < 0.9, null, {timeout: 5000}).catch(() => {});
+    await tab.screenshot({path: path.join(shots, `desk-opening-${w}.png`)});
+    await tab.waitForFunction(() => ["ready", "partial", "failed"].includes(document.body.dataset.file), null, {timeout: 15000}).catch(() => {});
+    await deskSettled(tab);
+    await tab.waitForTimeout(400);
+    let s = await deskState(tab);
+    if(s.hash !== "#/player/1001" || s.place !== "desk" || !s.out || s.open < 1 || !s.shown)
+        fail(`${w}px: after picking a folder the desk shows ${JSON.stringify({...s, text: undefined})}`);
+    if(s.name !== "anemone_main" || s.file !== "ready" || !/20.10/.test(s.text) || !s.text.includes("Played with"))
+        fail(`${w}px: the sheet reads "${s.name}" (${s.file}): ${s.text.slice(0, 200)}`);
+    if(s.box.x < -1 || s.box.y < -1 || s.box.x + s.box.w > w + 1 || s.box.y + s.box.h > h + 1 || s.box.w < Math.min(330, w * 0.8) || s.size < 11.5)
+        fail(`${w}px: the sheet is ${JSON.stringify(s.box)} at ${s.size}px, off the screen or too small to read`);
+    if(!s.focus)
+        fail(`${w}px: the keyboard isn't on the sheet once it opens`);
+    if(s.calls >= 100)
+        fail(`${w}px: ${s.calls} draw calls at the desk`);
+    await tab.screenshot({path: path.join(shots, `desk-open-${w}.png`)});
+    const f0 = await tab.evaluate(() => window.office.frames);
+    await tab.waitForTimeout(600);
+    if(await tab.evaluate(() => window.office.frames) !== f0)
+        fail(`${w}px: frames still drawn with the file open and still`);
+
+    // Escape: the folder shuts and goes back into the open drawer (picture on the way)
+    await tab.keyboard.press("Escape");
+    await tab.waitForTimeout(500);
+    await tab.screenshot({path: path.join(shots, `desk-putback-${w}.png`)});
+    await deskSettled(tab);
+    await tab.waitForTimeout(200);
+    s = await deskState(tab);
+    if(s.hash !== "#/players/anem" || s.place !== "drawer" || s.out || s.shown)
+        fail(`${w}px: Escape at the desk left ${JSON.stringify({...s, text: undefined})}`);
+    // a click on a folder goes the same way, and a click during the walk finishes it
+    await tab.click('#drawer-open .folder[data-id="1000"]');
+    await tab.waitForTimeout(300);
+    await tab.mouse.click(5, h / 2);
+    await tab.waitForTimeout(100);
+    s = await deskState(tab);
+    const still = await tab.evaluate(() => !window.office.moving);
+    if(s.hash !== "#/player/1000" || s.place !== "desk" || !still)
+        fail(`${w}px: a click on a folder, then a click, left ${JSON.stringify({...s, text: undefined})}`);
+    await tab.keyboard.press("Escape");
+    await deskSettled(tab);
+    await tab.keyboard.press("Escape");
+    await deskSettled(tab);
+    await tab.keyboard.press("Escape");
+    await deskSettled(tab);
+    s = await deskState(tab);
+    if(s.place !== "board")
+        fail(`${w}px: three Escapes from the desk ended at "${s.place}" (${s.hash})`);
+    for(const e of errors)
+        fail(`${w}px desk: ${e}`);
+    await tab.close();
+
+    // the address opens at the desk with the folder open; a partial file and a missing one say so
+    for(const [id, want] of [[1004, "partial"], [1005, "failed"]]) {
+
+        tab = await browser.newPage({viewport: {width: w, height: h}});
+        await tab.route("**/*", withApi);
+        await tab.goto(base + `deadlock/next/index.html?api=http://fake-api#/player/${id}`);
+        await tab.waitForFunction((want) => document.body.dataset.file === want, want, {timeout: 60000}).catch(() => {});
+        await deskSettled(tab);
+        await tab.waitForTimeout(300);
+        s = await deskState(tab);
+        if(s.place !== "desk" || s.open < 1 || !s.shown || s.file !== want || (want === "partial" ? !s.gap : !s.retry))
+            fail(`${w}px: #/player/${id} shows ${JSON.stringify({...s, text: s.text?.slice(0, 120)})}`);
+        await tab.screenshot({path: path.join(shots, `desk-${want}-${w}.png`)});
+        // Escape from an address opened directly: the folder goes to the cabinet
+        await tab.keyboard.press("Escape");
+        await deskSettled(tab);
+        s = await deskState(tab);
+        if(s.place !== "cabinet" || s.hash !== "#/players" || s.out)
+            fail(`${w}px: Escape from #/player/${id} left ${JSON.stringify({...s, text: undefined})}`);
+        await tab.close();
+
+    }
 
 }
 
@@ -621,17 +791,24 @@ const base = `http://127.0.0.1:${server.address().port}/`;
 const browser = await launch();
 try {
 
+    // ONLY=desk runs just the desk's paths, while working on it
     for(const size of SIZES)
-        await office(browser, base, size);
-    for(const size of SIZES)
-        await drawer(browser, base, size);
-    await plain(browser, base);
-    await snapshot(browser, base);
-    for(const size of SIZES)
-        await leads(browser, base, size);
-    for(const size of SIZES)
-        await walks(browser, base, size);
-    await reducedMotion(browser, base);
+        await deskPath(browser, base, size);
+    if(process.env.ONLY !== "desk") {
+
+        for(const size of SIZES)
+            await office(browser, base, size);
+        for(const size of SIZES)
+            await drawer(browser, base, size);
+        await plain(browser, base);
+        await snapshot(browser, base);
+        for(const size of SIZES)
+            await leads(browser, base, size);
+        for(const size of SIZES)
+            await walks(browser, base, size);
+        await reducedMotion(browser, base);
+
+    }
 
 }
 finally {

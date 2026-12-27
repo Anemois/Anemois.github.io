@@ -6,7 +6,7 @@ import * as THREE from "../../../lib/three.js";
 
 // `targets`: name -> object (cabinet, desk, board); `pick(name)`: a click chose it, where a lead on
 // the board comes as "lead:<id>"; `hover(id)`: the lead under the mouse changed (null for none)
-export function attachPointer(canvas, {camera, walker, render, targets, pick, hover}) {
+export function attachPointer(canvas, {camera, walker, render, targets, pick, hover, busy, finish}) {
 
     const ray = new THREE.Raycaster();
 
@@ -34,9 +34,12 @@ export function attachPointer(canvas, {camera, walker, render, targets, pick, ho
     let swallow = false;
     canvas.addEventListener("pointerdown", (e) => {
 
-        if(walker.state.move) {
+        if(walker.state.move || busy?.()) {
 
-            walker.finish();
+            if(finish)
+                finish();
+            else
+                walker.finish();
             render();
             e.preventDefault();
             swallow = true;
