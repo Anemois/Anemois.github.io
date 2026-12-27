@@ -255,3 +255,18 @@ The tabs are moved only with transforms, because browser.mjs's one-row check com
 player page's seven tabs wrapped onto a second line there before this change, and overflowed by 70 px once the
 folder row stopped wrapping; from 861 to 1000 px the tabs use 12 px type. Also measured: packing the snapshot's
 counters as arrays saves only 3 KB gzipped (keys compress well), so `general` stays as it is.
+
+
+## The 3D office (Dec 27, 09:35 Taipei)
+
+Anemois: "ok, i want you to use the existing made structure as a basis, and rewrite the entire code, what i was
+thinking of the noir look is we are in a black and white 3d space in an detectve office, and from the main board we
+can access every big part of the website by moving to the mataerial asccotiated in the office. One example is for
+player search, there is a blacked out  person on the board, i click and and the camera pans in 3d space to a folder
+cabinet, where when you enter the name on the cabinet, it pulls out and there are folders of the  names yyou query,
+then if you click one it takes it out and lays it on the table, which is the player info part...  so restart the
+schedule and first create a plan for what should be made and how, then every hours run from you will provide one
+singular clear goal from the plan to exectue(like the animation and process above) to not bloats its running. make
+sure prompts for runs are clear and consise from what you learnt, gl"
+
+This replaces the 2D case wall as the tab's main idea. The plan is `PLAN.md`.

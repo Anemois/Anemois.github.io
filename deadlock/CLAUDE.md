@@ -1,5 +1,9 @@
 # Deadlock stats pages
 
+**Being rewritten** as a 3D detective's office in `deadlock/next/`: see
+`.claude-auto/PLAN.md`. The files below are the current site, which stays as it
+is and serves as the reference until the swap.
+
 One page with views picked by the address after `#`. Read `lessons.md` in
 this folder before changing anything here, and check the work against it.
 
@@ -60,6 +64,6 @@ node dev/deadlock/study.mjs <folder>    before keeping an analysis rule: winners
 - `lessons.md`: what the owner needs, and the rules learned so far.
 - `.claude-auto/knowledge/`: where each analysis rule comes from, and the
   match data's field list (`match-data.md`).
-- `.claude-auto/NOTES.md`: Claude's running log and the plan. Read the top.
+- `.claude-auto/NOTES.md`: the run environment and Claude's running log.
 - `.claude-auto/history.md`: the owner's requests word for word, and every
   past mistake in full. Search it when a rule here needs its reason.
