@@ -31,6 +31,13 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 27, goal 8 (player file, second half).** All seven sheets are typed in the folder; no tab opens today's page.
+  `papers/file/` laning, analysis, economy, builds; `data/playerextra.js` fetches what Analysis and Builds need beyond the
+  games (item timing, repeats, build times, winning builds) with today's helpers (matches.js, heroes.js, analysis.js: goal 27
+  moves them); the sheet says "asking…" until it comes. Tabs: 4 + 3 rows on the folder, one row from 760 px. data.mjs checks
+  all seven tabs × six filters; the fake API's random answers are shared between both codes. office.mjs feeds the file a
+  snapshot built from the fake API (`&data=`); the full run now takes ~10 min, so run it in parts (ONLY=file/desk/leads).
+  The two flaky board checks: the walk back after Back can pass 10 s on a busy CPU, and the tag click then only ends the walk.
 - **Dec 27, goal 7 (player file, first half).** The open folder holds `papers/file/`: index tabs (7; Laning to Builds
   open today's page), the four filters, and Overview, Heroes, Performance sheets; `data/playerfile.js` reads the address and
   filters, scoring with today's `playerstats.js` (goal 27 must move it into `next/data/`). Tabs and filters replace the
@@ -53,8 +60,3 @@ missing or blocked, what the next run must know.
   players.js (`findPlayers` gives id/found/none/failed/empty; `loadPlayer` names failed parts in `missing`,
   `noGames` only when nothing failed). `next/casefile.js` loads it beside the room; `window.officeData`.
   Live pull still uses `buildSnapshot` from `../core.js`. `dev/deadlock/data.mjs` runs old against new.
-- **Dec 27, goal 3 (board is the menu).** Eight leads (list in `next/leads.js`), each its own
-  object swinging off its pin with a glint spot; HTML labels from `office/labels.js` follow them.
-  Mouse, touch, Tab and Enter work; the suspect walks to the cabinet, the rest open `../index.html#/...`.
-  Board view is closer (board about 55% of 1440 px). At 390 px the pictures are ~55 px and the
-  labels carry the meaning; the top fifth of that view is empty. Place aim in office.mjs is now 100 calls.

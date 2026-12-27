@@ -48,10 +48,10 @@ export const block = (title, body) => (body ? `<section class="block"><h3>${titl
 
 
 // the score on a half gauge drawn in ink, the typical player's 50 pinned on it
-export function scoreBlock(score, change) {
+export function scoreBlock(score, change, label = "Score", foot = "") {
 
     if(score == null)
-        return `<div class="score"><span class="lbl">Score</span><b class="big">–</b></div>`;
+        return `<div class="score"><span class="lbl">${esc(label)}</span><b class="big">–</b></div>`;
     const at = (x, r) => {
 
         const a = Math.PI * (1 - Math.max(0, Math.min(100, x)) / 100);
@@ -60,10 +60,21 @@ export function scoreBlock(score, change) {
     };
     const ticks = Array.from({length: 11}, (_, i) => i * 10).map((x) => `<line x1="${at(x, 46).join('" y1="')}" x2="${at(x, x % 50 ? 50 : 54).join('" y2="')}"/>`).join("");
     const [nx, ny] = at(score, 42), [tx, ty] = at(50, 56);
-    const foot = change != null ? `<small>Last 10 games <b class="${change >= 0 ? "up" : "down"}">${sgnNum(change)}</b> against the games before</small>` : "";
+    const last = change != null ? `<small>Last 10 games <b class="${change >= 0 ? "up" : "down"}">${sgnNum(change)}</b> against the games before</small>` : "";
     return `<div class="score"><svg viewBox="0 0 120 64" aria-hidden="true"><path class="face" d="M${at(0, 50).join(" ")}A50 50 0 0 1 ${at(100, 50).join(" ")}"/>` +
         `<g class="ticks">${ticks}</g><circle class="pin" cx="${tx}" cy="${ty}" r="2.4"/><line class="needle" x1="60" y1="58" x2="${nx}" y2="${ny}"/><circle cx="60" cy="58" r="3.5"/><text x="6" y="64">0</text><text x="114" y="64">100</text></svg>` +
-        `<span class="lbl">Score</span><b class="big ${grade(score)}">${r0(score)}<small>/ 100</small></b><span class="verdict ${grade(score)}">${esc(verdict(score))}</span>${foot}</div>`;
+        `<span class="lbl">${esc(label)}</span><b class="big ${grade(score)}">${r0(score)}<small>/ 100</small></b><span class="verdict ${grade(score)}">${esc(verdict(score))}</span>${last}${foot ? `<small>${foot}</small>` : ""}</div>`;
+
+}
+
+
+// findings as a list: each a tag, a sentence and a bar to 100 with the typical 50 marked;
+// `bad` ones are marked red. Empty entries are left out.
+export function callList(list) {
+
+    const bar = (p) => `<span class="meter"><i style="width:${Math.max(0, Math.min(100, p)).toFixed(1)}%"></i></span>`;
+    const items = list.filter(Boolean).map((c) => `<li class="${c.bad ? "bad" : ""}"><b>${esc(c.tag)}</b><p>${c.text}</p>${c.p != null ? bar(c.p) : ""}</li>`).join("");
+    return items ? `<ul class="findings">${items}</ul>` : "";
 
 }
 

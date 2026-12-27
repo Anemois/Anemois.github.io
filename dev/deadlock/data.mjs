@@ -245,11 +245,22 @@ try {
         expect((await neu.players.loadPlayer(null, id, {cache})) === P, "player: a second visit calls the API again");
         console.log(`player ${id}: ${P.games.length} games, ${Object.keys(P.lobbies).length} lobbies, ${P.history.length} in history, all parts the same`);
 
-        // the file's first three sheets: every number on today's tab, with every filter, is on the sheet
+        // the file's seven sheets: every number on today's tab, with every filter, is on the sheet
         {
 
-            const file = await load("deadlock/next/papers/file/file.js"), pf = await load("deadlock/next/data/playerfile.js");
-            const H = neu.lookups.makeLookups(S).hero;
+            const file = await load("deadlock/next/papers/file/file.js"), pf = await load("deadlock/next/data/playerfile.js"), px = await load("deadlock/next/data/playerextra.js");
+            const look = neu.lookups.makeLookups(S), H = look.hero, I = look.item;
+            // the fake API draws some answers from a running random sequence, so both codes share one
+            // set of answers: whichever asks first fetches, the other gets the same reply
+            // (the "since" of a buy-order query is the clock's second, so it is left out of the key)
+            const kept = new Map();
+            const gkey = (p, q) => `g${p}${JSON.stringify({...q, min_unix_timestamp: null})}`;
+            const shared = (api) => ({
+                get: (p, q) => (kept.has(gkey(p, q)) ? kept : kept.set(gkey(p, q), api.get(p, q))).get(gkey(p, q)),
+                gql: (t, v) => (kept.has(`q${t}${JSON.stringify(v)}`) ? kept : kept.set(`q${t}${JSON.stringify(v)}`, api.gql(t, v))).get(`q${t}${JSON.stringify(v)}`),
+            });
+            const newApi = shared(neu.client.makeClient({base})), newCache = neu.cache.makeCache();
+            const oldCtx = {...ctx, api: shared(old.core.makeClient({base})), live: (k, fn) => fn()};
             const patches = await neu.client.makeClient({base}).get("/v1/patches").catch(() => []);
             // the numbers a page shows, read from its text (tags and attributes left out)
             const numbers = (html) => {
@@ -269,8 +280,12 @@ try {
                 for(const f of cases) {
 
                     const q = {...f, ...(tab === "overview" ? {} : {tab})};
-                    const was = await old.player.playerView(ctx, String(id), q);
-                    const now = file.filePaper(P, pf.fileState(new URLSearchParams(q).toString()), {H, patches});
+                    const was = await old.player.playerView(oldCtx, String(id), q);
+                    const state = pf.fileState(new URLSearchParams(q).toString());
+                    // the Analysis and Builds sheets wait for more records, asked as the desk asks them
+                    const extra = await px.sheetExtra(tab, {S, api: newApi, cache: newCache, P, rows: pf.fileGames(P, state).rows, hero: state.hero});
+                    expect(!px.NEEDS_MORE.includes(tab) || extra, `file ${tab}: no extra records came from the fake API`);
+                    const now = file.filePaper(P, state, {H, I, patches, extra});
                     const a = numbers(typeof was === "string" ? was : ""), b = numbers(now);
                     const lost = [...a].filter(([t, n]) => (b.get(t) || 0) < n).map(([t, n]) => `${t}×${n - (b.get(t) || 0)}`);
                     expect(!lost.length, `file ${tab} ${JSON.stringify(f)}: today's numbers missing from the sheet: ${lost.slice(0, 12).join(" ")}`);

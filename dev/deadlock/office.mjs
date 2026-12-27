@@ -19,9 +19,10 @@
 //   - the folder goes to the desk: lifted out, carried, laid open with the player's file readable on
 //     its sheet; Escape puts it back, then shuts the drawer, then the board; #/player/<id> opens at
 //     the desk; a partial file and a missing one each say so (ONLY=desk runs just this),
-//   - the player's file (ONLY=file): Overview, Heroes and Performance turn by click, tap and arrow
-//     keys, each sheet and filter keeps its address, Escape still puts the folder away, and on a
-//     phone the sheet fills the view,
+//   - the player's file (ONLY=file): all seven sheets turn by click, tap and arrow keys, all seven
+//     tabs lie on the paper, Analysis and Builds fetch their extra records and show them, each sheet
+//     and filter keeps its address, Escape still puts the folder away, and on a phone the sheet
+//     fills the view,
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
@@ -36,7 +37,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import {fileURLToPath} from "node:url";
+import {fileURLToPath, pathToFileURL} from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
@@ -387,7 +388,10 @@ async function leads(browser, base, size) {
         if((await labelBoxes(tab)).shown)
             fail(`${w}px: the lead labels still show at the cabinet`);
         await tab.goBack();
-        await tab.waitForFunction(() => window.office.place === "board" && !window.office.moving, null, {timeout: 10000}).catch(() => {});
+        // the walk back can take over 10 s of software drawing on a busy machine; a click during the walk
+        // only finishes it, so the evidence tag below waits for the room to be still too
+        await tab.waitForFunction(() => window.office.place === "board" && !window.office.moving, null, {timeout: 30000}).catch(() => {});
+        await still(tab);
         if(!(await labelBoxes(tab)).shown)
             fail(`${w}px: the lead labels didn't come back with the board`);
         // a click on another lead loads today's page for it (whose own errors aren't this test's)
@@ -792,7 +796,23 @@ async function deskPath(browser, base, size) {
 }
 
 
-// The player's file: Overview, Heroes and Performance as sheets in the open folder, from the fake API
+// the snapshot the hourly job's code builds from the fake API, built once
+let fakeSnap = null;
+async function fakeSnapshot(mock) {
+
+    if(!fakeSnap) {
+
+        const core = await import(pathToFileURL(path.join(site, "deadlock/core.js")).href);
+        const dlns = JSON.parse(fs.readFileSync(path.join(site, "deadlock/dlns-players.json"), "utf8"));
+        fakeSnap = await core.buildSnapshot({api: core.makeClient({base: mock}), db: {matches: {}, cursor: {}}, dlns, proDays: 2, generalDays: 7, wiki: `${mock}/api.php`});
+
+    }
+    return fakeSnap;
+
+}
+
+
+// The player's file: its seven sheets in the open folder, from the fake API
 // of dev/deadlock/mock-api.mjs (a player with 100 detailed games). Tabs turn by click, touch and the
 // arrow keys, each sheet and filter keeps its address, and the sheet fills a phone's height.
 async function fileSheets(browser, base, [w, h], mock) {
@@ -800,11 +820,17 @@ async function fileSheets(browser, base, [w, h], mock) {
     const tab = await browser.newPage({viewport: {width: w, height: h}, hasTouch: w < 500});
     const errors = [];
     tab.on("pageerror", (e) => errors.push(e.message));
+    if(process.env.DEBUG)
+        tab.on("console", (m) => console.log("console:", m.text().slice(0, 300)));
+    // the snapshot built from the same fake API, so heroes, items and builds match the player's games
+    const S = JSON.stringify({...(await fakeSnapshot(mock)), generated_at: Math.floor(Date.now() / 1000)});
     await tab.route("**/*", async (route) => {
 
         const url = new URL(route.request().url());
         if(url.host !== "fake-api")
             return offline(route);
+        if(url.pathname === "/snap")
+            return route.fulfill({contentType: "application/json", body: S});
         const q = route.request();
         const r = await fetch(mock + url.pathname + url.search, {method: q.method(), body: q.postData() || undefined, headers: {"content-type": q.headers()["content-type"] || "application/json"}}).catch(() => null);
         return r ? route.fulfill({status: r.status, contentType: "application/json", body: await r.text()}) : route.abort();
@@ -821,10 +847,16 @@ async function fileSheets(browser, base, [w, h], mock) {
             count: s.querySelector(".filters .count")?.textContent, text: s.querySelector(".page")?.textContent.length || 0};
 
     });
-    await tab.goto(base + `deadlock/next/index.html?api=http://fake-api#/player/${id}?tab=heroes`);
+    await tab.goto(base + `deadlock/next/index.html?api=http://fake-api&data=http://fake-api/snap#/player/${id}?tab=heroes`);
     await tab.waitForFunction(() => ["ready", "partial"].includes(document.body.dataset.file), null, {timeout: 60000}).catch(() => {});
     await deskSettled(tab);
     await tab.waitForTimeout(400);
+    if(!(await tab.$("#folder-sheet"))) {
+
+        fail(`${w}px: the file page didn't open: ${errors.join(" | ")} ${JSON.stringify(await tab.evaluate(() => ({...document.body.dataset, data: window.officeData})))}`);
+        return tab.close();
+
+    }
     let s = await sheet();
     if(s.current !== "Heroes" || s.sheet !== "heroes" || !s.shown || !s.text)
         fail(`${w}px: #/player/${id}?tab=heroes shows ${JSON.stringify(s)}`);
@@ -862,10 +894,70 @@ async function fileSheets(browser, base, [w, h], mock) {
     s = await sheet();
     if(s.hash !== `#/player/${id}?range=20` || s.count === before)
         fail(`${w}px: the range filter gave ${JSON.stringify(s)} (before: ${before})`);
-    // a tab not typed yet opens today's page
-    const away = await tab.getAttribute('#folder-sheet .index-tabs a.away', "href");
-    if(!/^\.\.\/index\.html#\/player\/\d+\?tab=laning/.test(away || ""))
-        fail(`${w}px: the Laning tab leads to ${away}`);
+    // goal 8: all seven tabs lie on the paper; Laning to Builds turn by click, tap and the Right arrow,
+    // Analysis and Builds wait for their extra records and then show them, and no tab leaves the office
+    const fit = await tab.evaluate(() => {
+
+        const s = document.querySelector("#folder-sheet"), box = s.getBoundingClientRect();
+        const tabs = [...s.querySelectorAll(".index-tabs a")];
+        const cut = tabs.filter((a) => {
+
+            const r = a.getBoundingClientRect();
+            return r.left < box.left - 1 || r.right > box.right + 1 || a.scrollWidth > a.clientWidth + 1;
+
+        }).map((a) => a.textContent);
+        return {cut, away: tabs.filter((a) => !a.dataset.turn || /index\.html/.test(a.getAttribute("href"))).map((a) => a.textContent)};
+
+    });
+    if(fit.cut.length || fit.away.length)
+        fail(`${w}px: tabs cut off the paper ${JSON.stringify(fit.cut)}, tabs that leave the office ${JSON.stringify(fit.away)}`);
+    // back to the last 50 games, so the hero has enough games for a build and its timing
+    await tab.selectOption('#folder-sheet select[aria-label="Range"]', {label: "Last 50"});
+    await tab.waitForTimeout(500);
+    const turnTo = async (k, how) => {
+
+        const sel = `#folder-sheet .index-tabs a[data-turn="${k}"]`;
+        if(how === "key") {
+
+            await tab.keyboard.press("ArrowRight");
+
+        }
+        else
+            await (w < 500 ? tab.tap(sel) : tab.click(sel));
+        await tab.waitForFunction((k) => document.querySelector("#folder-sheet")?.dataset.sheet === k, k, {timeout: 5000}).catch(() => {});
+        // the extra records come from the fake API: wait until no part of the sheet says it is still asking
+        await tab.waitForFunction(() => !document.querySelector("#folder-sheet .pending"), null, {timeout: 60000}).catch(() => {});
+        await tab.waitForTimeout(500);
+        return sheet();
+
+    };
+    const want = {laning: [/Lane score/, /Your three lanes/], analysis: [/Your biggest lever|Score/, /When you die/, /Item timing/, /Mistakes that repeat/],
+        economy: [/Souls score/, /Where your souls come from/, /Souls by hero/], builds: [/Most pros buy|Same build/, /Winning builds on/]};
+    for(const [k, how] of [["laning", "click"], ["analysis", "key"], ["economy", "key"], ["builds", "click"]]) {
+
+        if(how === "key")
+            await tab.focus('#folder-sheet .index-tabs a[aria-current="page"]');
+        s = await turnTo(k, how);
+        const text = await tab.evaluate(() => document.querySelector("#folder-sheet .page")?.textContent || "");
+        const label = k[0].toUpperCase() + k.slice(1);
+        if(s.sheet !== k || s.current !== label || s.hash !== `#/player/${id}?tab=${k}`)
+            fail(`${w}px: turning to ${label} (${how}) gave ${JSON.stringify(s)}`);
+        const lost = want[k].filter((re) => !re.test(text));
+        if(lost.length || /didn't come|could not be loaded/.test(text))
+            fail(`${w}px: the ${label} sheet lacks ${lost.join(", ")}: ${text.slice(0, 300)}`);
+        await tab.screenshot({path: path.join(shots, `file-${k}-${w}.png`)});
+
+    }
+    // the Heroes sheet's K / D / A line stays on one line beside its numbers
+    await turnTo("heroes", "click");
+    const kda = await tab.evaluate(() => {
+
+        const b = document.querySelector("#folder-sheet .hcard summary .n b");
+        return b ? b.getClientRects().length : 0;
+
+    });
+    if(kda !== 1)
+        fail(`${w}px: the K / D / A line wraps onto ${kda} lines`);
     // Escape still puts the folder away: the tabs replaced the address, they added no steps
     await tab.keyboard.press("Escape");
     await deskSettled(tab);

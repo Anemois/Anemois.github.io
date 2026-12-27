@@ -8,8 +8,8 @@ export const SHEETS = [
     {k: "overview", label: "Overview"}, {k: "heroes", label: "Heroes"}, {k: "performance", label: "Performance"},
     {k: "laning", label: "Laning"}, {k: "analysis", label: "Analysis"}, {k: "economy", label: "Economy"}, {k: "builds", label: "Builds"},
 ];
-// the sheets typed in the folder so far; the others open today's page
-export const TYPED = ["overview", "heroes", "performance"];
+// every sheet is typed in the folder now (today's page is no longer opened from a tab)
+export const TYPED = SHEETS.map((t) => t.k);
 export const MODES = [{k: "all", label: "All modes"}, {k: "ranked", label: "Ranked"}, {k: "standard", label: "Standard"}, {k: "streetbrawl", label: "Street Brawl"}];
 export const RANGES = [{k: "20", label: "Last 20"}, {k: "50", label: "Last 50"}, {k: "all", label: "Last 100"}];
 export const RESULTS = [{k: "all", label: "All"}, {k: "win", label: "Wins"}, {k: "loss", label: "Losses"}];

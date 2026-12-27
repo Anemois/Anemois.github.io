@@ -6,7 +6,8 @@ import { loadPlayer } from "./data/players.js";
 import { waitingPaper, failedPaper } from "./papers/overview.js";
 import { filePaper } from "./papers/file/file.js";
 import { coverCard } from "./papers/file/cover.js";
-import { fileState, SHEETS } from "./data/playerfile.js";
+import { fileState, fileGames, SHEETS } from "./data/playerfile.js";
+import { sheetExtra, NEEDS_MORE } from "./data/playerextra.js";
 import { lineUp } from "./office/paper.js";
 
 // nothing that names or sums up the player came: no profile, no history and no games
@@ -24,6 +25,8 @@ const ease = (t) => t * t * (3 - 2 * t);
 export function createDesk({ office, caseFile, sheet, cover = null, names = () => "" }) {
 
     const state = { id: null, asked: 0, status: "idle", file: fileState(""), P: null, patches: [] };
+    // the Analysis and Builds sheets' extra records, by player and address, so turning back is instant
+    const extras = new Map();
     let focusSheet = false;
 
     const say = (status) => {
@@ -84,8 +87,13 @@ export function createDesk({ office, caseFile, sheet, cover = null, names = () =
     function type(turn = 0) {
 
         const H = (h) => caseFile.lookups?.hero(h) || { name: `Hero ${h}`, slug: String(h) };
+        const I = (i) => caseFile.lookups?.item(i) || { name: `Item ${i}`, slug: String(i) };
+        const key = `${state.id}${location.hash.replace(/^[^?]*/, "")}|${state.file.tab}`;
+        const extra = extras.get(key);
+        if(NEEDS_MORE.includes(state.file.tab) && extra === undefined)
+            more(key);
         const focused = document.activeElement?.closest?.(".folder-sheet") ? document.activeElement.dataset.turn || (document.activeElement.matches("select") ? document.activeElement.getAttribute("aria-label") : null) : null;
-        sheet.innerHTML = filePaper(state.P, state.file, { H, patches: state.patches, fallbackName: names(state.id) });
+        sheet.innerHTML = filePaper(state.P, state.file, { H, I, extra: extra || null, patches: state.patches, fallbackName: names(state.id) });
         sheet.dataset.sheet = state.file.tab;
         if(turn) {
 
@@ -97,6 +105,38 @@ export function createDesk({ office, caseFile, sheet, cover = null, names = () =
         // keep the keyboard where it was: on the tab or filter just used
         if(focused)
             sheet.querySelector(`[data-turn="${focused}"], select[aria-label="${focused}"]`)?.focus({ preventScroll: true });
+
+    }
+
+    // the records a sheet needs beyond the player's games; typed again when they come, if still wanted
+    async function more(key) {
+
+        extras.set(key, null);
+        const P = state.P;
+        let got = null;
+        try {
+
+            await caseFile.ready?.catch(() => {});
+            got = await sheetExtra(state.file.tab, { S: caseFile.snapshot, api: caseFile.api, cache: caseFile.cache, P, rows: fileGames(P, state.file).rows, hero: state.file.hero });
+
+        }
+        catch {
+
+            got = null;
+
+        }
+        // nothing came (no snapshot, a failed call): the sheet says the parts didn't come rather than wait
+        extras.set(key, got || { failed: true, heroes: [], sets: [], wins: null, timing: null, repeats: { games: 0, list: [] } });
+        if(state.P === P && `${state.id}${location.hash.replace(/^[^?]*/, "")}|${state.file.tab}` === key) {
+
+            const top = sheet.scrollTop;
+            type();
+            sheet.scrollTop = top;
+
+        }
+        // a failed answer is shown once; the next visit to the sheet asks again
+        if(!got)
+            extras.delete(key);
 
     }
 

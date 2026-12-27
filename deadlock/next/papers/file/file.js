@@ -1,17 +1,20 @@
 // The whole typed file in the folder: the head (case number, name, rank), the index tabs, the
-// filters and the sheet the address names. Tabs not typed yet open today's player page.
+// filters and the sheet the address names.
 
 import { esc, rankName } from "../folders.js";
-import { SHEETS, TYPED, MODES, RANGES, RESULTS, fileAddress, fileGames } from "../../data/playerfile.js";
+import { SHEETS, MODES, RANGES, RESULTS, fileAddress, fileGames } from "../../data/playerfile.js";
 import { overviewSheet } from "./overview.js";
 import { heroesSheet } from "./heroes.js";
 import { performanceSheet } from "./performance.js";
+import { laningSheet } from "./laning.js";
+import { analysisSheet } from "./analysis.js";
+import { economySheet } from "./economy.js";
+import { buildsSheet } from "./builds.js";
 
-const DRAW = {overview: overviewSheet, heroes: heroesSheet, performance: performanceSheet};
+const DRAW = {overview: overviewSheet, heroes: heroesSheet, performance: performanceSheet, laning: laningSheet, analysis: analysisSheet, economy: economySheet, builds: buildsSheet};
 const PARTS = {profile: "the profile", rank: "the rank", history: "the match history", games: "the recent games", lobbies: "the lobbies",
     typical: "the typical players", typicalBrawl: "the street brawl players", mates: "the people played with", rivals: "the people played against", names: "some names"};
 const day = (t) => (t ? new Date(t * 1000).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : "");
-export const todaysPage = (id, state) => `../index.html${fileAddress(id, state)}`;
 
 
 // the people played with and against, under the Overview sheet as on today's page
@@ -30,13 +33,8 @@ function company(P) {
 // the index tabs: real links to each sheet's address, the current one marked
 function tabs(P, state) {
 
-    return `<nav class="index-tabs" aria-label="Sheets in the file">${SHEETS.map((t) => {
-
-        const typed = TYPED.includes(t.k);
-        const to = typed ? fileAddress(P.id, {...state, tab: t.k}) : todaysPage(P.id, {...state, tab: t.k});
-        return `<a href="${to}"${typed ? ` data-turn="${t.k}"` : ` class="away" title="Opens today's player page"`}${t.k === state.tab ? ` aria-current="page"` : ""}>${t.label}</a>`;
-
-    }).join("")}</nav>`;
+    return `<nav class="index-tabs" aria-label="Sheets in the file">${SHEETS.map((t) => `<a href="${fileAddress(P.id, {...state, tab: t.k})}" data-turn="${t.k}"` +
+        `${t.k === state.tab ? ` aria-current="page"` : ""}>${t.label}</a>`).join("")}</nav>`;
 
 }
 
@@ -52,8 +50,9 @@ function filters(P, state, F, H) {
 }
 
 
-// `P`: loadPlayer's answer; `state`: fileState of the address; `H(id)`: {name, slug} of a hero
-export function filePaper(P, state, { H, patches = [], fallbackName = "" }) {
+// `P`: loadPlayer's answer; `state`: fileState of the address; `H(id)`: {name, slug} of a hero,
+// `I(id)` of an item; `extra`: sheetExtra's answer for this sheet (null while it is on its way)
+export function filePaper(P, state, { H, I, patches = [], fallbackName = "", extra = null }) {
 
     const name = P.profile?.personaname || fallbackName || `Account ${P.id}`;
     const last = P.history[0];
@@ -65,7 +64,7 @@ export function filePaper(P, state, { H, patches = [], fallbackName = "" }) {
         return head + tabs(P, state) + gap + `<p class="nothing">No matches on file. A private match history or a new account looks like this.</p>`;
     const F = fileGames(P, state);
     const draw = DRAW[state.tab] || overviewSheet;
-    const body = F.rows.length ? draw({P, H, patches, ...F}) : `<p class="nothing">No games match these filters.</p>`;
+    const body = F.rows.length ? draw({P, H, I, patches, extra, ...F}) : `<p class="nothing">No games match these filters.</p>`;
     return head + tabs(P, state) + gap + filters(P, state, F, H) +
         `<div class="page" data-sheet="${state.tab}">${body}${state.tab === "overview" ? company(P) : ""}</div>`;
 

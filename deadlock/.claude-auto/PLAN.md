@@ -125,7 +125,7 @@ half (with what is missing).
 7. **The player file, first half.** Overview, heroes and performance as sheets
    in the folder. Done when: every number of today's tabs is there. Status: done (this commit)
 8. **The player file, second half.** Laning, analysis, economy and builds.
-   Done when: as goal 7. Status: open
+   Done when: as goal 7. Status: done (this commit)
 
 ### The line-up
 
