@@ -69,7 +69,7 @@ branch can be merged at any time.
 deadlock/next/
   index.html, app.js     the page, loading, addresses
   data/                  API client, snapshot, search, stats (no DOM; runs in Node)
-  match/                 match analysis, split by question (no DOM)
+  match/                 match analysis, split by question (no DOM); analyse.js joins the answers
   papers/                one file per document: data in, HTML out (no 3D)
   office/room.js         renderer, places, draw-when-needed (shell.js the room, lights.js its light)
   office/camera.js       viewpoints and moves (room.js holds where each place is)
@@ -145,7 +145,7 @@ half (with what is missing).
     result, scoreboard, builds. Status: done (this commit)
 14. **Match analysis rewritten.** `match/` from `analysis.js`, split by
     question. Done when: identical findings on the 360 study matches.
-    Status: open
+    Status: done (this commit)
 15. **The review.** What decided it, mistakes, fights. Status: open
 16. **Souls, lanes and deaths.** Economy, lanes at 9:00, time use, what killed
     them, the death map. Status: open

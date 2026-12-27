@@ -1,12 +1,14 @@
 // The parts of a player's file that need more than the player's own games: item timing against
 // players who bought in the same order, the mistakes that repeat (the match analysis over the
 // lobbies), the player's builds against the pros, and the real builds that win on their main hero.
-// Async, no DOM. The calculations are today's (playerstats.js, analysis.js, matches.js),
-// so the Analysis and Builds sheets give the same numbers as today's tabs; goal 27 moves them here.
+// Async, no DOM. The match analysis is match/; the other calculations are still today's (playerstats.js,
+// matches.js), so the Analysis and Builds sheets give today's numbers; goal 27 moves them here.
 
 import { heroBuild, buildOrder, isBrawl, avg } from "../../playerstats.js";
-import { recurring, timing, LANE_BIG } from "../../analysis.js";
-import { RANK_GROUPS, ORDER_ITEMS, itemTimeAt } from "../../core.js";
+import { recurring } from "../match/recurring.js";
+import { timing } from "../match/souls.js";
+import { LANE_BIG } from "../match/lanes.js";
+import { RANK_GROUPS, ORDER_ITEMS } from "../../core.js";
 import { sameOrder } from "../../matches.js";
 import { winningBuilds } from "./builds.js";
 
@@ -73,7 +75,6 @@ function repeats(S, P, rows) {
 
     return recurring(rows, P.lobbies || {}, Number(P.id), {
         itemCost: (item) => S.assets.items[item]?.cost ?? null,
-        itemTime: (hero, item, badge) => itemTimeAt(S.general, hero, item, badge),
         brawlOf: isBrawl,
         distsOf: (brawl) => (brawl ? P.typicalBrawl : P.typical),
     });

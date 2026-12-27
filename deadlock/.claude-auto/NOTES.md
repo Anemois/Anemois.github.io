@@ -31,6 +31,11 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, goal 14 (match analysis rewritten).** Nothing visible changes. `next/match/analyse.js` (`analyseMatch(mi, {itemCost, dists,
+  brawl})`, today's answer) joins one file per question; `study.js` holds the retired rules' cases for study.mjs (goal 27 points it there).
+  `dev/deadlock/analysis.mjs <study folders>` compares everything with today's: 30 s for 360 matches from local disk.
+  Odd but kept: usual buy times no longer change any finding, so `analyseMatch` doesn't take them; a teammate who died in the same
+  second still counts as the living ally nearby. office.mjs `projector` and `hero` time out on a busy CPU: run them alone (both then pass).
 - **Dec 28, goal 13 (the match file opens).** Picking a reel (click, second tap, Enter) threads it: the can flies to the
   projector's front reel (`reelroom.js` `thread`), the reels turn and the beam brightens (`projector.userData.run`, 1.1 s),
   the screen flares, then `#/match/<id>?feed=&hero=&match=` carries the file from the projector to the desk (`matchdesk.js`,
@@ -55,11 +60,3 @@ missing or blocked, what the next run must know.
   Goal 11: add its sheet to `papers/hero/file.js`, whose second tab opens today's page. Seen with real numbers from the API, never
   with real pictures. A frame takes ~0.8 s here: office.mjs's hero part finishes the moves it has already watched.
   Once in four runs its 1440 px check "two Escapes lead back to the board" failed on a busy CPU; it now prints where it stood.
-- **Dec 27, goal 9 (heroes stand in line).** The mugshots lead to the right wall (`#/heroes`, camera place "lineup"):
-  `stations/lineup.js` (wall, lamp, clipboard) and `suspects.js` (black figures); `heroline.js` and `herolist.js` join them to
-  `data/heroline.js` and `papers/heroes/`.
-  Height = win rate on the painted lines; the line is a real HTML scroller and the figures follow it. Order is tier, then win
-  rate, as today's Tiers view (tiers lean on games played, so strict win-rate order would mix them at Ascendant and Eternus).
-  Pictures are HTML `<img>` with a CSS grey filter, so they need no CORS; never seen with real ones: check how they sit on the
-  coats. `?view=table` or any `sort` opens the list. room.js split into shell.js and lights.js. office.mjs runs by part
-  (`ONLY=lineup|file|desk|drawer|leads|walks|room`): two at a time at most here, a frame takes ~0.8 s of software drawing.

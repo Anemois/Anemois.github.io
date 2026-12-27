@@ -3,11 +3,9 @@
 // match list shows on its row. No DOM, so it runs in Node.
 
 import { literal } from "./players.js";
+import { teamOf } from "../match/numbers.js";
 
 export const FEEDS = [{ key: "pro", label: "Pro matches" }, { key: "top", label: "Eternus lobbies, live" }];
-
-// 0 or 1 for any way the API writes a team
-export const teamOf = (t) => (t === 1 || t === "Team1" || t === "k_ECitadelLobbyTeam_Team1" ? 1 : 0);
 
 
 // what the address asks for: the feed, a hero to filter by (slug), a match called up by id

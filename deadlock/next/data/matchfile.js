@@ -3,8 +3,8 @@
 // last hits and the items held at the end) and what each player bought in order. Rewritten from
 // today's match page (matches.js), whose numbers it keeps. No DOM, so it runs in Node.
 
-import { teamOf } from "./reels.js";
-import { matchBadge, mvpOf } from "../../analysis.js";
+import { teamOf } from "../match/numbers.js";
+import { matchBadge, mvpOf } from "../match/record.js";
 import { distsByHero, isBrawl, matchScores } from "../../playerstats.js";
 import { RANK_GROUPS } from "../../core.js";
 
