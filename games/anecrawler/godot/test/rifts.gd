@@ -97,11 +97,11 @@ func _quiet() -> void:
 		if players > 1:
 			world.heroes[1].pos = Rift.moon(room) + Vector2(0, 90)
 		if i % 3 > 0:
-			world.flame.set_down(world, hero)
+			world.flame.lay(world, hero)
 			world.flame.pos = Rift.sun(room) if i % 3 == 1 else world.some_tile(room)
 		_idle(world, 90.0)
 		var flame := world.flame
-		check.call(world.quiet and flame.burning and flame.fuel == 60.0 and flame.wick == Flame.FULL, "seed %d: waiting in the rift costs %.1f of the flame, %.0f of the wick" % [700 + i, 60.0 - flame.fuel, Flame.FULL - flame.wick])
+		check.call(world.quiet and flame.burning and flame.fuel == 60.0, "seed %d: waiting in the rift costs %.1f of the flame" % [700 + i, 60.0 - flame.fuel])
 		check.call(world.here.all(func(one: Hero) -> bool: return one.hp == one.max_hp and one.chill == 0.0) and not hero.hurt(world, 1, Vector2.LEFT, "husk"), "seed %d: waiting in the rift costs a life" % (700 + i))
 		check.call(not world.foes.any(func(foe: Foe) -> bool: return foe.awake) and room.wave == 0, "seed %d: foes come to a quiet rift" % (700 + i))
 	# but a friend in there does not make another fight harmless
@@ -122,7 +122,7 @@ func _wakes() -> void:
 		world.heroes[0].pos = Rift.sun(room)
 		_idle(world, 0.1)
 		if alone:
-			world.flame.set_down(world, world.heroes[0])
+			world.flame.lay(world, world.heroes[0])
 		world.heroes[-1].pos = Rift.moon(room)
 		_idle(world, 1.4)
 		check.call(room.kindle > 0.0 and world.quiet and world.foes.filter(func(foe: Foe) -> bool: return foe.awake).is_empty(), "foes come before the fire has grown")
@@ -153,9 +153,9 @@ func _rims() -> void:
 		if world.dungeon.is_solid(p):
 			continue
 		world.heroes[0].pos = p
-		world.flame.set_down(world, world.heroes[0])
+		world.flame.lay(world, world.heroes[0])
 		_idle(world, 0.6)
-		check.call(world.flame.pos == Rift.sun(room), "a flame set down close by does not settle on its plate, at %d" % i)
+		check.call(world.flame.pos == Rift.sun(room), "a flame laid down close by does not settle on its plate, at %d" % i)
 	# thrown from one plate at the other
 	var world := World.new(3, 1, 1, Place.HALLS)
 	var room := enter(world, true)
@@ -179,7 +179,7 @@ func _wrongs() -> void:
 		match case:
 			["beside", 1]:
 				hero.pos = Rift.sun(room) + Vector2(0, 150.0 * signf(room.brazier.y - Rift.sun(room).y))
-				world.flame.set_down(world, hero)
+				world.flame.lay(world, hero)
 			["cold", _]:
 				hero.pos = Rift.moon(room)
 				last.pos = Rift.sun(room) if case[1] == 2 else hero.pos
@@ -187,7 +187,7 @@ func _wrongs() -> void:
 				hero.pos = Rift.sun(room) + Vector2(0, 150.0 * signf(room.brazier.y - Rift.sun(room).y))
 				last.pos = Rift.sun(room)
 			["bare", 1]:
-				world.flame.set_down(world, hero)
+				world.flame.lay(world, hero)
 				world.flame.pos = Rift.moon(room) + Vector2(0, 40)
 				room.since = 8.0
 				world.flame.t = 9.0
@@ -210,7 +210,7 @@ func _mine_first() -> void:
 	var room := enter(world)
 	var down := signf(room.brazier.y - Rift.sun(room).y)
 	world.heroes[0].pos = Rift.sun(room) + Vector2(0, 150.0 * down)
-	world.flame.set_down(world, world.heroes[0])
+	world.flame.lay(world, world.heroes[0])
 	world.heroes[1].pos = Rift.moon(room) + Vector2(0, Rift.STAND + 8.0)
 	_idle(world, 0.5)
 	for case: Array in [[0, "take it up"], [1, "One step more"]]:
@@ -220,7 +220,7 @@ func _mine_first() -> void:
 	world = World.new(3, 1, 1, Place.HALLS)
 	room = enter(world, true)
 	world.heroes[0].pos = Rift.sun(room)
-	world.flame.set_down(world, world.heroes[0])
+	world.flame.lay(world, world.heroes[0])
 	world.heroes[0].pos = Rift.moon(room)
 	room.kindle = 0.499
 	_idle(world, Rift.WARN + 1.0)
@@ -267,7 +267,7 @@ func _plates() -> void:
 	_idle(world, 1.0)
 	var held := room.kindle
 	check.call(held > 0.05 and not world.is_lit(world.heroes[1].pos), "two plates held do nothing, or the moon lies in the light: %.2f" % held)
-	world.flame.set_down(world, world.heroes[0])
+	world.flame.lay(world, world.heroes[0])
 	_idle(world, 1.0)
 	check.call(absf(room.kindle - held * 1.5) < 0.02, "a flame on the floor warms its plate by %.3f, a held one by %.3f" % [room.kindle - held, held])
 	world.flame.take(world, world.heroes[0])
@@ -357,7 +357,7 @@ static func play(world_seed: int, players: int, lonely: bool, depth := 1, god :=
 	if lonely and players > 1:
 		# the friend waits far away
 		world.heroes[1].pos = world.dungeon.rooms[0].brazier + Vector2(0, 50)
-	var out := {"lit": false, "time": 0.0, "hits": 0, "passes": 0, "plunges": 0, "both": 0.0, "idle": 0.0, "falls": 0, "fuel": 0.0, "wick": 0.0}
+	var out := {"lit": false, "time": 0.0, "hits": 0, "passes": 0, "plunges": 0, "both": 0.0, "idle": 0.0, "falls": 0, "fuel": 0.0}
 	var steps := 0
 	var busy := 0
 	while not room.lit and steps < 60 * 180 and world.over == "":
@@ -389,5 +389,4 @@ static func play(world_seed: int, players: int, lonely: bool, depth := 1, god :=
 	out.both = snappedf(float(busy) / steps, 0.01)
 	out.idle = snappedf(out.idle / steps, 0.01)
 	out.fuel = snappedf(75.0 - world.flame.fuel, 1.0)
-	out.wick = world.flame.wick
 	return out

@@ -2,7 +2,7 @@ class_name Feasts
 extends Node2D
 # What the feeds look like: the dishes by the bowls, ice, burning pitch, lightning, and the moment of feeding.
 
-const BOLT := 0.28
+const BOLT := 0.45
 
 var stage: Stage
 # lightning that has just struck: {from, to, t}
@@ -98,8 +98,9 @@ func hear(e: Dictionary) -> void:
 			var to := Vector2(e.tx, e.ty) - Vector2(0, 20)
 			bolts.append({"from": up, "to": to, "t": 0.0, "thin": e.name == "arc"})
 			if e.name == "leap":
-				stage.lamp.kick(0.8)
-				stage.shake(4.0)
+				stage.lamp.kick(1.0)
+				stage.shake(5.0)
+				stage.embers.waves.append({"pos": to, "r": 62.0, "t": 0.0, "opens": false})
 			sparks.spray(Sparks.SHARD, to, 9 if e.name == "leap" else 4, 0.0, PI, 420.0, 0.35, 4.0, Feeds.COLORS[Feeds.THUNDER].lerp(Color.WHITE, 0.4))
 		"jolt":
 			sparks.spray(Sparks.SHARD, up, 9, 0.0, PI, 420.0, 0.35, 4.0, Feeds.COLORS[Feeds.THUNDER].lerp(Color.WHITE, 0.4))
@@ -111,13 +112,15 @@ func _draw() -> void:
 		return
 	for bolt in bolts:
 		var left: float = 1.0 - bolt.t / BOLT
-		_bolt(bolt.from, bolt.to, left, 2.0 if bolt.thin else 5.0, int(bolt.t * 30.0))
+		_bolt(self, bolt.from, bolt.to, left, 2.0 if bolt.thin else 6.0, int(bolt.t * 30.0))
+	_foretell(world)
+	_lies_there(world)
 	if not world.rope.is_empty():
 		var a := stage.place(-1 - int(world.rope.a), world.heroes[world.rope.a].pos) + Vector2(0, -20)
 		var b := stage.place(-1 - int(world.rope.b), world.heroes[world.rope.b].pos) + Vector2(0, -20)
 		var strong := clampf(world.rope.left * 3.0, 0.25, 1.0)
 		for i in 2:
-			_bolt(a, b, strong, 5.0 - i * 2.5, int(stage.time * 24.0) + i * 7)
+			_bolt(self, a, b, strong, 5.0 - i * 2.5, int(stage.time * 24.0) + i * 7)
 	if not meal.is_empty():
 		var tint: Color = Feeds.COLORS[meal.feed]
 		var u: float = meal.t / 1.6
@@ -135,8 +138,36 @@ func _draw() -> void:
 			draw_polyline(points, Color(tint.lerp(Color.WHITE, 0.6), 1.0 - u * 2.0), 6.0)
 
 
+# Before the throw: a thin flickering line through all whom it would leap to, and where it would come to lie.
+func _foretell(world: World) -> void:
+	if stage.landing.is_empty():
+		return
+	var foes := Feeds.chain_from(world, stage.landing.pos, stage.landing.power)
+	if foes.is_empty():
+		return
+	var tint: Color = Feeds.COLORS[Feeds.THUNDER]
+	var from: Vector2 = stage.landing.pos
+	var up := Vector2(0, -20)
+	for i in foes.size():
+		var to := stage.place(foes[i].id, foes[i].pos)
+		_bolt(self, from + (up if i > 0 else Vector2.ZERO), to + up, 0.62 + 0.25 * sin(stage.time * 23.0 + i * 2.0), 2.0, int(stage.time * 14.0) + i * 5)
+		draw_circle(to + up, 7.0, Color(Art.INK, 0.8))
+		draw_circle(to + up, 4.5, tint.lerp(Color.WHITE, 0.5))
+		from = to
+	rest(self, from, stage.time)
+
+
+# While it still leaps, the last of them is marked: that is where to run.
+func _lies_there(world: World) -> void:
+	if world.flame.state != Flame.LEAPING or world.flame.chain.is_empty():
+		return
+	var last := world.foe_by(world.flame.chain[-1])
+	if last != null:
+		rest(self, stage.place(last.id, last.pos), stage.time)
+
+
 # A jagged line that is new again in every frame it is asked for with another seed.
-func _bolt(from: Vector2, to: Vector2, alpha: float, wide: float, roll: int) -> void:
+static func _bolt(on: CanvasItem, from: Vector2, to: Vector2, alpha: float, wide: float, roll: int) -> void:
 	var n := maxi(3, int(from.distance_to(to) / 26.0))
 	var side := from.direction_to(to).orthogonal()
 	var points := PackedVector2Array([from])
@@ -145,25 +176,37 @@ func _bolt(from: Vector2, to: Vector2, alpha: float, wide: float, roll: int) -> 
 		points.append(from.lerp(to, float(i) / n) + side * off * minf(34.0, from.distance_to(to) * 0.3))
 	points.append(to)
 	var tint: Color = Feeds.COLORS[Feeds.THUNDER]
-	draw_polyline(points, Color(tint, 0.28 * alpha), wide * 4.5)
-	draw_polyline(points, Color(tint, 0.9 * alpha), wide * 1.5)
-	draw_polyline(points, Color(1.0, 0.97, 1.0, alpha), maxf(1.2, wide * 0.55))
+	on.draw_polyline(points, Color(tint, 0.28 * alpha), wide * 4.5)
+	on.draw_polyline(points, Color(tint, 0.9 * alpha), wide * 1.5)
+	on.draw_polyline(points, Color(1.0, 0.97, 1.0, alpha), maxf(1.2, wide * 0.55))
 
 
 # ---- For other layers ----
 
-# What a fed flame would do where I aim: how far its ice or its pool reaches, or whom it would leap to.
-static func promise(on: CanvasItem, stage: Stage, p: Vector2) -> void:
-	var world := stage.world
-	var foe := Feeds.first(world, p)
-	if foe != null:
-		var tint: Color = Feeds.COLORS[Feeds.THUNDER]
-		on.draw_dashed_line(p, foe.pos, Color(tint, 0.7), 2.5, 9.0)
-		on.draw_arc(foe.pos, foe.radius + 9.0, 0.0, TAU, 28, Color(tint, 0.8), 2.5)
+# What a fed flame would do where I aim: how far its ice or its pool reaches. False: it only bursts. Lightning is drawn over
+# the figures, see _foretell.
+static func promise(on: Ground, world: World, p: Vector2, power: float) -> bool:
+	if not Feeds.chain_from(world, p, power).is_empty():
+		on.draw_arc(p, 11.0, 0.0, TAU, 20, Color(Feeds.COLORS[Feeds.THUNDER], 0.9), 2.5)
 	elif Feeds.depth(world, Feeds.RIME) > 0:
-		on.draw_arc(p, Feeds.FREEZE_REACH, 0.0, TAU, 56, Color(Feeds.COLORS[Feeds.RIME], 0.3), 2.0)
+		on.promise(p, Cast.reach(power), power, Feeds.COLORS[Feeds.RIME])
 	elif Feeds.depth(world, Feeds.PITCH) > 0:
-		on.draw_arc(p, Feeds.POOL, 0.0, TAU, 48, Color(Feeds.COLORS[Feeds.PITCH], 0.4), 2.0)
+		on.promise(p, lerpf(Feeds.POOL[0], Feeds.POOL[1], power), power, Feeds.COLORS[Feeds.PITCH].lerp(Art.EMBER, 0.3))
+	else:
+		return false
+	return true
+
+
+# Here the flame will lie, and somebody will have to come for it: four hooks that close on the place.
+static func rest(on: CanvasItem, p: Vector2, time: float) -> void:
+	var r := 33.0 + 5.0 * sin(time * 6.0)
+	Art.disc(on, p, 58.0, Color(Art.EMBER, 0.35))
+	for i in 4:
+		var way := Vector2.from_angle(PI * 0.25 + i * PI * 0.5)
+		var side := way.orthogonal() * 9.0
+		var hook := PackedVector2Array([p + way * r + side, p + way * (r - 9.0), p + way * r - side])
+		on.draw_polyline(hook, Art.INK, 7.0)
+		on.draw_polyline(hook, Art.GOLD, 3.5)
 
 
 # A strange thing on a small stone dish. near: the flame could eat it now.

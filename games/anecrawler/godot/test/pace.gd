@@ -36,7 +36,7 @@ class Person extends Bot:
 			return pad
 		for foe in world.foes:
 			var off := foe.pos.distance_to(hero.pos)
-			if foe.state not in ["windup", "aim", "slam", "lift"] or off > (420.0 if foe.state == "aim" or foe.kind in ["shade", "dusk"] else 170.0):
+			if foe.state not in ["windup", "aim", "slam"] or off > (420.0 if foe.state == "aim" or foe.kind in ["shade", "dusk"] else 170.0):
 				_seen.erase(foe.id)
 				continue
 			if not _seen.has(foe.id):

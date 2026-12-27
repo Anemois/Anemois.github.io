@@ -7,20 +7,11 @@ var party: Party
 var tips := Tips.new()
 # a menu lies over it
 var covered := false
-var banner := ""
-var banner_t := 0.0
-# a second line under it: the law of a floor, or what a relic does
-var under := ""
-# something about friends or the line, in a quieter voice than a banner
-var note := ""
-var note_t := 0.0
+# what is called out at the top edge
+var herald := Herald.new()
 var _hp := 0.0
 var _boss := 0.0
 var _hurt := 0.0
-# the wick as it was before it last changed, and how long ago
-var _wick := Flame.FULL
-var _wick_was := Flame.FULL
-var _wick_t := 9.0
 # 0 to 1: the flame does not burn down now
 var _rest := 0.0
 
@@ -31,32 +22,25 @@ func _init(shown: Stage) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func announce(text: String, more := "", seconds := 2.8) -> void:
-	banner = text
-	under = more
-	banner_t = seconds
-
-
 # The name of the floor and its law.
 func arrive() -> void:
-	announce(Place.NAMES[stage.world.place], Place.LAWS[stage.world.place], 4.2)
+	herald.call_out(Place.NAMES[stage.world.place], Place.LAWS[stage.world.place], 3.2, true)
 
 
 func say(text: String) -> void:
-	note = text
-	note_t = 4.0
+	herald.call_out(text)
 
 
 func hear(e: Dictionary) -> void:
 	tips.hear(e, stage.world, stage.my_id)
 	if e.name == "relic" and e.id == stage.my_id:
-		announce(Relics.NAMES[e.relic])
+		herald.call_out(Relics.NAMES[e.relic], "Now it is yours")
 	elif e.name == "fed":
-		announce(e.to, Feeds.NAMES[e.feed] + (" drives out " + Feeds.NAMES[e.out] if e.out != "" else " burns in the flame"), 3.4)
+		herald.call_out(e.to, Feeds.NAMES[e.feed] + (" drives out " + Feeds.NAMES[e.out] if e.out != "" else " burns in the flame"), 3.4)
 	elif e.name == "heart":
-		announce("Old Blood", "One more life")
+		herald.call_out("Old Blood", "One more life")
 	elif e.name == "oil":
-		announce("Deep Oil", "The flame burns half as fast on this floor")
+		herald.call_out("Deep Oil", "The flame burns half as fast on this floor")
 	elif e.name == "joined" and e.id != stage.my_id:
 		say("A friend has come down to you")
 	elif e.name == "left" and party.shared():
@@ -65,13 +49,13 @@ func hear(e: Dictionary) -> void:
 		say("Your friend is gone")
 	elif e.name == "saved":
 		if e.id == stage.my_id:
-			announce("On your feet", "Your friend threw you the flame", 3.2)
+			herald.call_out("On your feet", "Your friend threw you the flame", 3.2)
 		elif e.by == stage.my_id:
-			announce("Caught", "They stand again.  Now you are in the dark", 3.2)
+			herald.call_out("Caught", "They stand again.  Now you are in the dark", 3.2)
 		else:
-			announce("Caught", "Thrown to the fallen, and they stand", 3.2)
-	elif e.name == "regrow" and e.why == "pass":
-		say("Fresh hands.  The wick grows back")
+			herald.call_out("Caught", "Thrown to the fallen, and they stand", 3.2)
+	elif e.name == "glad":
+		say("Fresh hands.  It warms you both")
 	elif e.name == "lifted":
 		say("Your friend lifted you up" if e.id == stage.my_id else "They stand again")
 	elif e.name == "frost" and not e.has("bite"):
@@ -84,17 +68,10 @@ func advance(dt: float) -> void:
 	var half := stage.get_viewport_rect().size * 0.5 / stage.camera.zoom - Vector2(20, 20)
 	tips.view = Rect2(stage.camera.position - half, half * 2.0)
 	tips.advance(stage.world, stage.me(), dt)
-	banner_t = maxf(0.0, banner_t - dt)
-	note_t = maxf(0.0, note_t - dt)
+	herald.advance(dt, Larder.fighting(stage.world, stage.me()))
 	if party != null and party.trouble() != "":
-		note = party.trouble()
-		note_t = 0.5
+		herald.hold(party.trouble())
 	_hurt = maxf(0.0, _hurt - dt * 2.0)
-	_wick_t += dt
-	if stage.world.flame.wick != _wick:
-		_wick_was = _wick if _wick_t > 0.8 or signf(stage.world.flame.wick - _wick) != signf(_wick - _wick_was) else _wick_was
-		_wick = stage.world.flame.wick
-		_wick_t = 0.0
 	_hp = lerpf(_hp, stage.me().hp, minf(1.0, dt * 8.0))
 	if stage.world.boss != null:
 		_boss = lerpf(_boss, float(stage.world.boss.hp) / stage.world.boss.max_hp, minf(1.0, dt * 6.0))
@@ -138,13 +115,8 @@ func _draw() -> void:
 		var wide := Type.bold.get_string_size(tips.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x
 		_plate(Vector2(size.x * 0.5, size.y - 69), Vector2(wide + 130.0, 58), tips.alpha)
 		Type.write(self, tips.text, Vector2(size.x * 0.5, size.y - 60), 25, Color(Art.BONE, tips.alpha))
-	if banner_t > 0.0 and not covered:
-		var a := minf(1.0, banner_t)
-		Type.write(self, banner.to_upper(), Vector2(size.x * 0.5, size.y * 0.27), 50, Color(Art.BONE, a), 0.5, Type.wide)
-		if under != "":
-			Type.write(self, under, Vector2(size.x * 0.5, size.y * 0.27 + 38), 26, Color(Art.EMBER, a))
-	if note_t > 0.0 and not covered:
-		Type.write(self, note, Vector2(size.x * 0.5, size.y * (0.4 if banner_t > 0.0 else 0.335)), 26, Color(Art.EMBER, minf(1.0, note_t * 2.0)))
+	if not covered:
+		herald.draw(self, world.boss != null and world.boss.awake and world.boss.hp > 0)
 	if stage.aims:
 		_cross(hero)
 
@@ -240,7 +212,7 @@ func _friends(world: World, y: float) -> void:
 				draw_rect(spot, tint if i < hero.hp else Color(0.16, 0.14, 0.14))
 		if world.flame.holder == hero.id and world.flame.state in [Flame.HELD, Flame.ORBIT]:
 			Art.fire(self, p + Vector2(36 + (hero.max_hp * 15 if not hero.down else 90), 9), 15.0, stage.time)
-		var at := stage.get_viewport_transform() * stage.place(-1 - hero.id, hero.pos)
+		var at := stage.get_canvas_transform() * stage.place(-1 - hero.id, hero.pos)
 		if not Rect2(Vector2.ZERO, size).grow(-10.0).has_point(at):
 			# beside the sign of the flame, when they carry it
 			_point_to(at, _edge(at) + Vector2(0, 46.0 if world.flame.holder == hero.id else 0.0), tint, hero)
@@ -285,7 +257,6 @@ func _fuel(world: World) -> void:
 	# below this notch the flame can't lift anyone up again
 	draw_rect(Rect2(p + Vector2(22 + 2.0 * Flame.REVIVE, -11), Vector2(2, 20)), Art.BONE)
 	draw_rect(Rect2(p + Vector2(20, -7), Vector2(204, 12)), Color(Art.BONE, 0.5), false, 1.5)
-	_charred(p + Vector2(22, -5), flame)
 	_rest = move_toward(_rest, 1.0 if world.quiet and flame.burning else 0.0, stage.get_process_delta_time() * 3.0)
 	if _rest > 0.0:
 		# nothing burns away now: the bar lies still in a frame of its own
@@ -297,42 +268,6 @@ func _fuel(world: World) -> void:
 		Art.fire(self, p + Vector2(6, 6), 17.0 + 10.0 * part, stage.time, 0.0, Hues.fire())
 	else:
 		draw_circle(p + Vector2(6, 0), 5.0, Art.DIM)
-
-
-# The part of the bar that has burnt away: black and cracked, smoking where it ends. What has just gone crumbles, what
-# has just grown back glows.
-func _charred(p: Vector2, flame: Flame) -> void:
-	var end := 2.0 * flame.wick
-	var new := maxf(0.0, 1.0 - _wick_t / 1.3)
-	if flame.wick < Flame.FULL:
-		var edge := PackedVector2Array([p + Vector2(end, -3)])
-		for i in 5:
-			edge.append(p + Vector2(end + (3.5 if i % 2 == 0 else -2.0), -3 + (i + 0.5) * 2.8))
-		edge.append_array([p + Vector2(end, 11), p + Vector2(203, 11), p + Vector2(203, -3)])
-		draw_colored_polygon(edge, Color(0.13, 0.10, 0.10))
-		var x := ceilf((end + 5.0) / 20.0) * 20.0
-		while x < 199.0:
-			draw_polyline(PackedVector2Array([p + Vector2(x, -3), p + Vector2(x + 4, 1), p + Vector2(x - 2, 5), p + Vector2(x + 2, 11)]), Color(0.42, 0.33, 0.30), 1.5)
-			x += 20.0
-		var pulse := 0.6 + 0.4 * sin(stage.time * 4.0)
-		draw_polyline(edge.slice(0, 7), Art.RUST.lerp(Art.EMBER, pulse), 2.5)
-		for i in 4:
-			var u := fmod(stage.time * 0.45 + i * 0.25, 1.0)
-			Art.disc(self, p + Vector2(end + 3.0 + sin(stage.time * 2.0 + i * 2.0) * 4.0 * u, -4.0 - 26.0 * u), 5.0 + 7.0 * u, Color(0.6, 0.55, 0.52, 0.55 * (1.0 - u)))
-	if new <= 0.0 or absf(_wick_was - flame.wick) < 5.0:
-		return
-	var low := minf(_wick_was, flame.wick) * 2.0
-	var wide := absf(_wick_was - flame.wick) * 2.0
-	if _wick_was < flame.wick:
-		Art.disc(self, p + Vector2(low + wide * 0.5, 4), wide * 0.6 + 30.0, Color(Art.GOLD, 0.8 * new))
-		draw_rect(Rect2(p + Vector2(low, -4.0 * new), Vector2(wide * minf(1.0, _wick_t * 4.0), 8.0 + 8.0 * new)), Art.GOLD.lerp(Color.WHITE, new))
-		return
-	# four bits that glow, turn black and fall
-	for i in 4:
-		var fall := 90.0 * _wick_t * _wick_t * (0.7 + 0.25 * i)
-		var at := p + Vector2(low + wide * (i + 0.5) / 4.0 + (i - 1.5) * 9.0 * _wick_t, 4.0 + fall)
-		var tint := Art.GOLD.lerp(Color(0.05, 0.03, 0.03), minf(1.0, _wick_t * 1.6))
-		draw_colored_polygon(Transform2D((i - 1.5) * 1.7 * _wick_t, at) * PackedVector2Array([Vector2(-wide * 0.12, -5), Vector2(wide * 0.11, -4), Vector2(wide * 0.13, 5), Vector2(-wide * 0.1, 4)]), Color(tint, minf(1.0, new * 2.0)))
 
 
 func _boss_bar(world: World) -> void:
@@ -356,7 +291,7 @@ func _boss_bar(world: World) -> void:
 
 # A small flame at the edge of the screen when the real one is out of sight.
 func _find_flame(world: World) -> void:
-	var at := stage.get_viewport_transform() * stage.flame_place()
+	var at := stage.get_canvas_transform() * stage.flame_place()
 	var frame := Rect2(Vector2.ZERO, size)
 	if frame.has_point(at):
 		return

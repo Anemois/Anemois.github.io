@@ -127,7 +127,7 @@ func _tips() -> void:
 	var world := _husk(120.0)
 	world.god = true
 	var tips := Tips.new()
-	tips.known = ["light", "light2", "throw", "strike", "set", "take", "dash"]
+	tips.known = ["light", "light2", "throw", "strike", "take", "dash"]
 	world.foes[0].hp = 500
 	tips.hear({"name": "wake", "kind": "husk"}, world, 0)
 	check.call(not tips.known.has("husk"), "a line counts as read before it is there")
@@ -207,8 +207,8 @@ func _alone() -> void:
 	var pad := Pad.new()
 	pad.move = Vector2.RIGHT
 	check.call(hero.down and hero.chill > 0.1, "lifted out of the light")
-	_go(world, 180, pad)
-	check.call(not hero.down, "crawling to the flame does not help, %.0f away of %.0f" % [hero.pos.distance_to(world.flame.pos), world.flame.radius()])
+	_go(world, 240, pad)
+	check.call(not hero.down, "crawling to the flame does not help, %.0f away of %.0f, rise %.2f, chill %.2f" % [hero.pos.distance_to(world.flame.pos), Fallen.reach(world.flame), hero.rise, hero.chill])
 	var times: Array[float] = []
 	for falls: int in [0, 2, 9]:
 		world = World.new(7)

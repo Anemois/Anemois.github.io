@@ -21,6 +21,7 @@ var sparks: Sparks
 var eyes: Eyes
 var lamp: Lamp
 var feasts: Feasts
+var embers: Embers
 var floor_view: FloorView
 var camera := Camera2D.new()
 # extra camera offset, used by the title
@@ -31,13 +32,14 @@ var lock_t := 0.0
 # the thief that would pluck my throw out of the air, or -1, and where
 var thief := -1
 var thief_at := Vector2.ZERO
+# where my throw would come down right now and how hard (cast.gd), or {}
+var landing := {}
 # foes that just turned to a new bearer: id -> [time left, colour]
 var turned := {}
-# what just happened to the wick: how long it still shows, and how much came or went
-var wick_t := 0.0
-var wick_n := 0.0
 # what was out of my reach just now: {to, why, left}
 var short := {}
+# the hand of the dark round a brazier: {pos, t}, and gone once it has the flame
+var grip := {}
 # foes on their way down into a chasm (rifts.gd)
 var falling: Array[Dictionary] = []
 var _before := {}
@@ -57,7 +59,8 @@ func _init() -> void:
 	sparks = Sparks.new()
 	eyes = Eyes.new(self)
 	feasts = Feasts.new(self)
-	for node: Node in [floor_view, ground, actors, lamp, feasts, eyes, sparks, camera]:
+	embers = Embers.new(self)
+	for node: Node in [floor_view, ground, actors, lamp, embers, feasts, eyes, sparks, camera]:
 		add_child(node)
 	camera.zoom = Vector2(ZOOM, ZOOM)
 
@@ -78,7 +81,9 @@ func _new_floor() -> void:
 	turned.clear()
 	falling.clear()
 	short = {}
-	wick_t = 0.0
+	grip = {}
+	embers.waves.clear()
+	embers.breaks.clear()
 	lock = -1
 	_before.clear()
 	Hues.jump(world.flame)
@@ -126,17 +131,21 @@ func advance(dt: float, part: float, aim: Vector2) -> void:
 	camera.offset = Vector2(sin(time * 71.0), cos(time * 83.0)) * _shake
 	camera.zoom = Vector2.ONE * ZOOM * (1.0 + _punch)
 	_see_lock(dt)
-	wick_t = maxf(0.0, wick_t - dt)
 	if not short.is_empty():
 		short.left -= dt
 		if short.left <= 0.0:
 			short = {}
+	if not grip.is_empty():
+		grip.t += dt
+		if grip.t > 1.2:
+			grip = {}
 	for id: int in turned.keys():
 		turned[id][0] -= dt
 		if turned[id][0] <= 0.0:
 			turned.erase(id)
 	floor_view.advance(world, dt)
 	feasts.advance(dt)
+	embers.advance(dt)
 	lamp.advance(dt)
 	actors.advance(dt)
 	eyes.queue_redraw()
@@ -159,8 +168,13 @@ func _see_lock(dt: float) -> void:
 	var now := friend.id if friend != null else -1
 	lock_t = lock_t + dt if now == lock else 0.0
 	lock = now
+	landing = {}
+	if aims and friend == null and not hero.down and world.flame.in_hand(hero) and world.flame.burning:
+		var p := Cast.falls(world, hero.pos, aim_at)
+		if hero.pos.distance_to(p) > 40.0:
+			landing = {"pos": p, "power": Cast.force(hero.pos.distance_to(p))}
 	thief_at = hero.pos + (aim_at - hero.pos).limit_length(Flame.RANGE)
-	var daw := Daw.catcher(world, thief_at) if aims and friend == null and not hero.down and world.flame.burning and world.flame.in_hand(hero) else null
+	var daw := Daw.catcher(world, thief_at, hero.pos) if aims and friend == null and not hero.down and world.flame.burning and world.flame.in_hand(hero) else null
 	thief = daw.id if daw != null else -1
 
 
@@ -189,6 +203,7 @@ func show_event(e: Dictionary) -> void:
 	# what my own hero does and suffers shakes the screen, a friend's blows only a little
 	_felt = 1.0 if e.get("id", e.get("by", my_id)) == my_id or world.here.size() == 1 else 0.4
 	feasts.hear(e)
+	embers.hear(e)
 	match e.name:
 		"hit":
 			var n := 12 if e.heavy else 6
@@ -200,6 +215,21 @@ func show_event(e: Dictionary) -> void:
 			shake(2.0)
 		"smoke":
 			sparks.spray(Sparks.SMOKE, up, 6, e.angle, 1.0, 130.0, 0.6, 18.0, Color(0.3, 0.36, 0.45, 0.5))
+		"stir":
+			grip = {"pos": p, "t": 0.0}
+			shake(3.0)
+			sparks.spray(Sparks.SMOKE, p, 14, -PI * 0.5, PI, 150.0, 0.9, 20.0, Color(0.02, 0.02, 0.035, 0.9))
+		"kill" when e.kind == "warden":
+			# stone that breaks: the light in its cracks gets out, and it falls to pieces
+			_felt = 1.0
+			shake(12.0)
+			_punch = 0.05
+			embers.breaks.append({"pos": p, "t": 0.0})
+			sparks.spray(Sparks.SHARD, up, 34, e.angle, PI, 430.0, 1.0, 11.0, Color(0.62, 0.56, 0.5))
+			sparks.spray(Sparks.SHARD, up, 22, -PI * 0.5, PI, 620.0, 0.7, 5.0, Art.COLD.lerp(Color.WHITE, 0.4))
+			sparks.spray(Sparks.SMOKE, p, 14, 0.0, PI, 170.0, 1.2, 28.0, Color(0.5, 0.47, 0.44, 0.45))
+			ground.mark(p, 50.0, Color(0.3, 0.27, 0.24, 0.9))
+			ground.mark(p + Vector2(18, 9), 30.0, Color(0.02, 0.015, 0.02, 0.85))
 		"kill":
 			var big := 3 if e.kind == "drinker" else 1
 			sparks.spray(Sparks.SHARD, up, 16 * big, e.angle, 1.3, 560.0 + 160 * big, 0.55, 5.0, Art.BONE)
@@ -253,10 +283,13 @@ func show_event(e: Dictionary) -> void:
 			for i in clampi(int(e.n * 0.7), 3, 16):
 				sparks.add(Sparks.MOTE, up, Vector2.from_angle(randf() * TAU) * randf_range(90, 260), 2.0, randf_range(3.0, 5.5), Hues.spark(Art.EMBER))
 		"burst":
-			lamp.kick(1.0)
-			shake(7.0)
-			_punch = 0.025
-			sparks.spray(Sparks.EMBER, p, 40, 0.0, PI, e.r * 7.0, 0.7, 4.6, Hues.spark())
+			# a puff at my feet, or a blow that lights up all it has reached
+			var power := clampf((e.r - 50.0) / 80.0, 0.15, 1.3)
+			lamp.flash(e.r * 2.3)
+			lamp.kick(1.1 * power)
+			shake(3.0 + 6.0 * power)
+			_punch = 0.035 * power
+			sparks.spray(Sparks.EMBER, p, 14 + int(34 * power), 0.0, PI, e.r * 7.0, 0.7, 4.6, Hues.spark())
 			sparks.spray(Sparks.SMOKE, p, 8, 0.0, PI, e.r * 2.6, 0.6, 22.0, Color(0.55, 0.4, 0.3, 0.3))
 			ground.mark(p, e.r * 0.62, Color(0.02, 0.012, 0.01, 0.75), 1.0)
 		"throw":
@@ -277,7 +310,7 @@ func show_event(e: Dictionary) -> void:
 			lamp.kick(0.6)
 			shake(4.0)
 			sparks.spray(Sparks.EMBER, p, 22, -PI * 0.5, 1.5, 280.0, 0.7, 4.5, Art.GOLD)
-		"set":
+		"lay":
 			sparks.spray(Sparks.EMBER, p, 9, -PI * 0.5, 0.5, 130.0, 0.6, 3.5, Art.GOLD)
 		"flee":
 			sparks.spray(Sparks.SMOKE, up, 8, -PI * 0.5, PI, 130.0, 0.9, 14.0, Color(0.03, 0.02, 0.03, 0.9))
@@ -378,6 +411,7 @@ func show_event(e: Dictionary) -> void:
 		"gust":
 			shake(6.0)
 		"snatch":
+			grip = {"pos": p, "t": 0.0, "gone": true}
 			shake(12.0)
 			sparks.spray(Sparks.SMOKE, p, 26, 0.0, PI, 420.0, 0.9, 34.0, Color(0.05, 0.07, 0.1, 0.9))
 			sparks.spray(Sparks.SHARD, up, 26, 0.0, PI, 560.0, 0.5, 4.0, Art.COLD)
@@ -416,40 +450,22 @@ func show_event(e: Dictionary) -> void:
 			_punch = 0.04
 			for i in 16:
 				sparks.add(Sparks.MOTE, up, Vector2.from_angle(randf() * TAU) * randf_range(140, 330), 2.0, randf_range(3.5, 6.0), Art.GOLD)
-		"lure":
-			turned[int(e.foe)] = [TURNED, Art.HOT]
-		"fret":
-			lamp.kick(0.3)
-			sparks.spray(Sparks.FLAKE, up, 9, -PI * 0.5, 1.2, 170.0, 1.2, 4.0, Art.EMBER)
-		"gutter":
-			sparks.spray(Sparks.EMBER, p + Vector2(0, -8), 7 + int(9.0 * e.n), -PI * 0.5, 1.3, 210.0, 0.5, 3.5, Art.HOT)
-			sparks.spray(Sparks.SMOKE, p + Vector2(0, -12), 4, -PI * 0.5, 0.5, 80.0, 1.0, 12.0, Color(0.5, 0.45, 0.42, 0.4))
-		"char":
-			_felt = 1.0
-			wick_t = Alarm.WICK
-			wick_n = -e.n
-			shake(6.0)
-			lamp.kick(0.5)
-			sparks.spray(Sparks.FLAKE, p + Vector2(0, -14), 26, -PI * 0.5, 1.5, 300.0, 1.7, 5.0, Art.EMBER)
-			sparks.spray(Sparks.EMBER, p + Vector2(0, -10), 12, -PI * 0.5, 1.4, 260.0, 0.4, 4.0, Art.HOT)
-			sparks.spray(Sparks.SMOKE, p + Vector2(0, -18), 7, -PI * 0.5, 0.6, 120.0, 1.3, 17.0, Color(0.02, 0.015, 0.02, 0.9))
-		"regrow":
-			if e.n >= 8.0:
-				wick_t = Alarm.WICK
-				wick_n = e.n
-				lamp.kick(1.2)
-				for i in 22:
-					sparks.add(Sparks.MOTE, up, Vector2.from_angle(randf() * TAU) * randf_range(200, 420), 2.0, randf_range(3.5, 6.5), Art.GOLD)
-		"stamp":
-			_felt = 1.0
-			shake(8.0)
-			sparks.spray(Sparks.EMBER, p, 26, e.angle, 0.9, 430.0, 0.6, 5.0, Art.HOT)
-			sparks.spray(Sparks.SMOKE, p, 9, 0.0, PI, 150.0, 0.7, 20.0, Color(0.5, 0.45, 0.4, 0.4))
-			ground.mark(p, 34.0, Color(0.02, 0.012, 0.01, 0.8), 0.7)
-		"flare":
-			lamp.kick(1.7)
-			_punch = 0.045
-			sparks.spray(Sparks.EMBER, up, 34, -PI * 0.5, 1.1, 560.0, 0.9, 6.5, Art.GOLD)
+		"opens":
+			# the light is back, and wider than it will stay
+			var power := clampf(e.r / 150.0, 0.5, 1.3)
+			lamp.kick(1.5 * power)
+			shake(9.0 * power)
+			_punch = 0.055 * power
+			sparks.spray(Sparks.EMBER, up, int(44 * power), 0.0, PI, e.r * 5.5, 0.6, 5.5, Hues.spark(Art.GOLD))
+			sparks.spray(Sparks.SMOKE, p, 7, 0.0, PI, e.r * 2.2, 0.6, 18.0, Color(0.55, 0.4, 0.3, 0.25))
+		"cooled":
+			var tip := Figures.edge(p, world.heroes[e.id], world.time)[1]
+			sparks.spray(Sparks.SMOKE, tip, 5, -PI * 0.5, 0.7, 70.0, 0.9, 11.0, Color(0.6, 0.62, 0.66, 0.45))
+			sparks.spray(Sparks.SHARD, tip, 4, -PI * 0.5, 1.4, 120.0, 0.35, 2.0, Art.COLD)
+		"heated":
+			var hilt := Figures.edge(p, world.heroes[e.id], world.time)
+			for i in 6:
+				sparks.add(Sparks.EMBER, hilt[0].lerp(hilt[1], i / 5.0), Vector2(randf_range(-20, 20), randf_range(-70, -20)), 0.4, 3.0, Hues.spark(Art.GOLD))
 		"yearn":
 			lamp.kick(0.4)
 			sparks.spray(Sparks.EMBER, up, 16, -PI * 0.5, 1.0, 200.0, 0.9, 4.0, Art.GOLD)

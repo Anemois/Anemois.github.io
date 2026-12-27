@@ -34,10 +34,11 @@ static func _fallen(on: Ground, stage: Stage, p: Vector2, hero: Hero) -> void:
 	if not Bond.party(stage.world):
 		# what is left of the time to try something, and in it how far the flame has come
 		var ends := 0.5 + 0.5 * sin(stage.time * (4.0 + 12.0 * hero.chill))
-		Art.disc(on, p, 92.0 + 12.0 * ends, Color(Art.RUST, 0.22 + 0.2 * ends * hero.chill))
-		ring(on, p, FALLEN_RING, 1.0 - hero.chill, Art.EMBER.lerp(Art.COLD, ends if hero.chill > 0.6 else 0.0), 6.0)
+		Art.disc(on, p, 70.0 + 10.0 * ends, Color(Art.RUST, 0.12 + 0.12 * ends * hero.chill))
+		# thin, or it would hide who stands over them
+		ring(on, p, FALLEN_RING, 1.0 - hero.chill, Color(Art.EMBER.lerp(Art.COLD, ends if hero.chill > 0.6 else 0.0), 0.75), 2.5)
 		if hero.rise > 0.0:
-			on.draw_arc(p, FALLEN_RING - 11.0, -PI * 0.5, -PI * 0.5 + TAU * hero.rise, 36, Art.GOLD, 7.0)
+			on.draw_arc(p, FALLEN_RING - 6.0, -PI * 0.5, -PI * 0.5 + TAU * hero.rise, 36, Art.GOLD, 4.0)
 		return
 	var color := tint(hero)
 	var left := 1.0 - hero.chill
@@ -110,7 +111,10 @@ static func over(on: Actors) -> void:
 	for hero in world.here:
 		if hero.call_t > 0.0:
 			_call(on, stage, stage.place(-1 - hero.id, hero.pos) + Vector2(0, -44 if hero.down else -74), hero)
-	Alarm.wick(on, stage)
+	for hero in world.here:
+		if hero.reach_t > 0.0 and not hero.down:
+			Alarm.hand(on, stage, hero)
+	Alarm.grip(on, stage)
 	Alarm.claws(on, stage)
 	Alarm.longing(on, stage)
 	Alarm.short(on, stage)

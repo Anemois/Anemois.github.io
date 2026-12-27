@@ -1,8 +1,8 @@
 class_name Daw
 extends Foe
 # A thief. It hurts nobody and keeps out of the light, watching. A flame thrown near it, it plucks out of the air; one that
-# lies loose it cries at and dives for. Then it carries it off to the far end of the room, to eat it there. Any blow makes it
-# let go. What stands upright it doesn't dare to touch until it gutters, and a throw to a friend is too quick for it.
+# lies there it cries at and dives for. Then it carries it off to the far end of the room, to eat it there. Any blow makes it
+# let go. A throw to a friend is too quick for it.
 
 const FLY := 178.0
 const DIVE := 460.0
@@ -43,11 +43,11 @@ func mind(world: World, dt: float) -> void:
 	match state:
 		"chase":
 			_watch(world, dt)
-			if _in_the_air(world) and catcher(world, flame.to) == self:
+			if _in_the_air(world) and catcher(world, flame.to, flame.from) == self:
 				go("dive")
 				_hangs = 0.0
 				world.emit("dive", pos, {"angle": pos.angle_to_point(flame.to)})
-			elif shy <= 0.0 and t > 0.4 and _loose(world) and (flame.poise < 1 or flame.loose > Loose.ALONE):
+			elif shy <= 0.0 and t > 0.4 and _loose(world):
 				go("cry")
 				world.emit("cry", pos, {"foe": id})
 		"cry":
@@ -128,11 +128,12 @@ func _in_the_air(world: World) -> bool:
 	return flame.state == Flame.FLYING and flame.lock < 0 and flame.burning and where != null and where.id == room and not where.lit
 
 
-# The daw that would pluck a flame thrown to this place out of the air, or null.
-static func catcher(world: World, to: Vector2) -> Daw:
+# The daw that would pluck a flame thrown from here to there out of the air, or null. A short throw is too quick for it.
+static func catcher(world: World, to: Vector2, from: Vector2) -> Daw:
 	var best: Daw = null
+	var most := minf(PLUCK, SNAP * 0.8 * Flame.takes(from.distance_to(to)))
 	for foe in world.foes:
-		if foe is Daw and foe.hp > 0 and foe.awake and foe.state == "chase" and (world.mirror or foe.shy <= 0.0) and foe.pos.distance_to(to) < (PLUCK if best == null else best.pos.distance_to(to)) \
+		if foe is Daw and foe.hp > 0 and foe.awake and foe.state == "chase" and (world.mirror or foe.shy <= 0.0) and foe.pos.distance_to(to) < (most if best == null else best.pos.distance_to(to)) \
 				and world.dungeon.clear_line(foe.pos, to):
 			best = foe
 	return best
@@ -147,13 +148,12 @@ static func has_it(world: World, p: Vector2) -> bool:
 func _loose(world: World) -> bool:
 	var flame := world.flame
 	var where := world.dungeon.room_at(flame.pos)
-	return flame.state == Flame.LYING and flame.burning and not flame.nest and flame.thief < 0 and where != null and where.id == room
+	return flame.lies_open() and flame.burning and where != null and where.id == room
 
 
 func _steal(world: World) -> void:
 	var flame := world.flame
 	flame.thief = id
-	flame.poise = 0
 	nest = _far_end(world)
 	go("carry")
 	world.emit("steal", pos, {"foe": id})

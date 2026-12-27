@@ -10,22 +10,22 @@ const NEAR := 150.0
 
 # id -> [on the last screen, when it shows itself again]
 const SAID := {
-	"crowd": ["%s husks at once.  Back into the doorway, and they come one by one.", "Many husks.  Back into the doorway, one by one."],
-	"dark": ["Husks run in the dark and shuffle in the light.  Keep the flame beside you.", "Husks run in the dark.  Keep the flame beside you."],
+	"crowd": ["%s husks at once.  Step back into a lit room to breathe: they follow nobody in there.", "Many husks.  They follow nobody into a lit room."],
+	"dark": ["Husks run in the dark and shuffle in the light.  After a throw, go and get the flame at once.", "Husks run in the dark.  Get the flame back at once."],
 	"dash": ["A husk leans back before it strikes.  Press Space then, and you dash through the blow.", "It leans back, then strikes.  Space  dash through the blow."],
 	"back": ["A husk leans back before it strikes.  One step away, then hit it.", "It leans back, then strikes.  One step away, then hit it."],
 	"leap": ["A shade's eyes flare before it leaps.  Step aside, then strike while it lies there.", "Its eyes flare, then it leaps.  Step aside, then strike."],
 	"stone": ["The circle on the floor shows where the stone arm falls.  Walk out of it.", "Walk out of the circle before the stone arm falls."],
 	"ring": ["The ring of cold runs outward.  Dash through it when it reaches you.", "Space  dash through the ring of cold."],
-	"cold": ["The flame was out, and the cold bites in the dark.  Any burning bowl lights it again.", "The flame is weak.  Kills feed it, before it goes out."],
+	"cold": ["The flame was out, and the cold bites in the dark.  Any burning brazier lights it again.", "The flame is weak.  Kills feed it, before it goes out."],
 	"fire": ["Fire burns you too.  Let the brush burn down before you walk there.", "Brush burns you too.  Keep the flame out of it."],
 	"drinker": ["It strikes less while it drinks.  Leave the flame lying, and hit the open heart.", "Leave the flame lying, then strike its open heart."],
 	"dusk": ["Dusk bleeds only in the light.  Fight it beside the flame, and step out of its lane.", "Fight Dusk beside the flame.  Step out of its lane."],
 	"glare": ["Glare bleeds only in the dark.  Throw the flame away from it, then strike.", "Throw the flame away from Glare, then strike."],
 	"bell": ["Only fire opens the Bell.  Run from candle to candle, and never stand still.", "Candle to candle.  Never stand still under the Bell."],
-	"far": ["The flame lay too far away.  Fall in its light, and it lifts you up.", "Stay in the flame's light.  It lifts you if you fall."],
+	"far": ["The flame lay too far away.  Throw it only as far as you can run.", "Throw the flame only as far as you can run."],
 	"rift": ["The Rift's fire waits for you.  When they come, step off the plate and fight.", "Step off the plate and fight.  The fire waits."],
-	"embers": ["In the Rift the flame lasts longest on its orange plate.  Kills there feed it.", "Leave the flame on orange.  Kills feed it."],
+	"embers": ["In the Rift only kills feed the flame.  Shove them into the chasm: that counts too.", "Only kills feed the flame here.  The chasm counts."],
 	"weak": ["The flame was too weak to lift you.  Kill with it in your hand, and it grows.", "The flame grows weak.  Kill with it in your hand."],
 }
 const COUNTS := ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"]
@@ -38,7 +38,7 @@ static func note(world: World, hero: Hero, by: String) -> void:
 	for foe in world.foes:
 		husks += int(foe.kind == "husk" and foe.hp > 0 and foe.awake and foe.pos.distance_to(hero.pos) < NEAR)
 	hero.wounds.append({"by": by, "t": world.time, "depth": world.depth, "lit": world.is_lit(hero.pos), "husks": husks, "dash": hero.dash_rest <= 0.0, "held": flame.in_hand(hero),
-		"rift": _in_rift(world, hero.pos), "far": not flame.in_hand(hero) and flame.pos.distance_to(hero.pos) > flame.radius(), "weak": not flame.burning or flame.fuel < Flame.REVIVE})
+		"rift": _in_rift(world, hero.pos), "far": not flame.in_hand(hero) and flame.pos.distance_to(hero.pos) > Fallen.reach(flame), "weak": not flame.burning or flame.fuel < Flame.REVIVE})
 	if hero.wounds.size() > KEPT:
 		hero.wounds.remove_at(0)
 
@@ -48,7 +48,7 @@ static func _in_rift(world: World, p: Vector2) -> bool:
 	return room != null and room.task == Tasks.RIFT and not room.lit
 
 
-# What one lost life teaches. In the Rift nobody can keep the flame beside them, or back into a doorway.
+# What one lost life teaches. In the Rift nobody can keep the flame beside them, or step back into the light.
 static func of(wound: Dictionary) -> String:
 	match wound.by:
 		"cold":

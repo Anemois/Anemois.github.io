@@ -24,6 +24,7 @@ var _over := false
 # what the M key goes back to, and when the slider was last heard
 var _loud := Volume.FIRST
 var _heard := 0
+var _latch := Latch.new()
 
 
 func _ready() -> void:
@@ -243,6 +244,16 @@ func _turn_to(to: int, let_go: bool) -> void:
 		Save.write(save)
 
 
+# A press counts even when it is over before the next frame.
+func _input(event: InputEvent) -> void:
+	if menu.page != Menu.NONE or not event.is_pressed() or event.is_echo():
+		return
+	if event is InputEventMouseButton:
+		_latch.press({MOUSE_BUTTON_LEFT: Pad.STRIKE, MOUSE_BUTTON_RIGHT: Pad.THROW}.get(event.button_index, 0))
+	elif event is InputEventKey:
+		_latch.press({KEY_SPACE: Pad.DASH, KEY_E: Pad.USE}.get(event.physical_keycode, 0))
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.is_pressed() or event.is_echo() and not menu.slides(event) or menu.typed(event):
 		return
@@ -278,6 +289,7 @@ func _mine() -> Pad:
 	var pad := Pad.new()
 	pad.aim = stage.get_global_mouse_position()
 	if menu.page != Menu.NONE:
+		_latch.clear()
 		pad.aim = stage.me().pos + Vector2(60, 24)
 		return pad
 	pad.move = Vector2(
@@ -291,6 +303,7 @@ func _mine() -> Pad:
 		pad.buttons |= Pad.DASH
 	if _key(KEY_E):
 		pad.buttons |= Pad.USE
+	pad.buttons = _latch.carry(pad.buttons)
 	return pad
 
 

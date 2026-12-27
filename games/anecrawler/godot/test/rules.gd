@@ -74,7 +74,7 @@ func _water() -> void:
 	_idle(world, 40)
 	var names := world.events.map(func(e: Dictionary) -> String: return e.name)
 	check.call(names.has("hiss") and not names.has("burst"), "a flame bursts in water")
-	_idle(world, 60 * 9)
+	_idle(world, 60 * 15)
 	check.call(not world.flame.burning, "a flame lies in water and burns on")
 	world.flame.take(world, hero)
 	world.light_room(world.dungeon.rooms[0])

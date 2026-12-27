@@ -35,15 +35,15 @@ const NAMES := {
 }
 
 const TEXT := {
-	RETURN: "Right click calls the flame back from anywhere. It burns all it crosses.",
-	CATCH: "Taking the flame back bursts it around you. A friend's throw bursts wider still.",
-	EDGE: "Dash through the lying flame: your blade burns for a while.",
+	RETURN: "Once it has lain a moment, right click calls the flame back. It burns all it crosses.",
+	CATCH: "The light that opens when you fetch the flame burns them. Every caught throw bursts.",
+	EDGE: "Dash through the lying flame: your blade burns for a while, and gives light.",
 	ORBIT: "E sets the held flame circling you. Both hands free, but it burns fast.",
 	SPIT: "With the flame in hand, every swing spits a coal.",
-	SHROUD: "Strike from the dark at something lit: twice the wound.",
+	SHROUD: "Your blade never goes cold. From the dark, it wounds twice what stands in light.",
 	GOLF: "Strike the lying flame: it flies off like a ball, bounces, and burns all it hits.",
 	TRAIL: "Dash with the flame in hand and leave a trail of fire.",
-	BANK: "Every throw leaves a coal that lights the place where you stood.",
+	BANK: "Every throw leaves a coal where you stood. In its light your blade stays warm.",
 	OATH: "Once a floor, the flame takes a deadly blow for you and bursts.",
 	PROWL: "Kill in the dark: your dash is back at once, and you run.",
 	FEAST: "A full flame bursts much wider. What fire kills feeds it double.",

@@ -174,11 +174,10 @@ func grow() -> void:
 		hero.oath = true
 	flame.nest = false
 	flame.thief = -1
-	flame.poise = 0
 	flame.lock = -1
-	flame.loose = 0.0
+	flame.far = 0.0
 	flame.state = Flame.HELD
-	flame.fuel = maxf(flame.fuel, minf(flame.wick, 55.0))
+	flame.fuel = maxf(flame.fuel, 55.0)
 	flame.burning = true
 	flame.pos = heroes[flame.holder].pos
 	start.seen = true
@@ -207,7 +206,7 @@ func _fill(room: Room) -> void:
 		_toughen_boss()
 		return
 	var step := 2.0 if room.kind == "side" else float(room.step)
-	room.budget = [2.4, 4.3, 6.3][mini(depth, LAST_DEPTH) - 1] + 0.3 * step
+	room.budget = [2.4, 5.0, 7.8][mini(depth, LAST_DEPTH) - 1] + 0.3 * step
 	var share := 1.0
 	match room.task:
 		Tasks.VIGIL, Tasks.AMBUSH, Tasks.RIFT:
@@ -388,6 +387,10 @@ func is_lit(p: Vector2) -> bool:
 	for hero in here:
 		if hero.edge_t > 0.0 and hero.pos.distance_to(p) < 120.0:
 			return true
+	for foe in bosses:
+		var shine := foe.shines()
+		if shine > 0.0 and foe.pos.distance_to(p) < shine:
+			return true
 	return Blaze.lights(self, p)
 
 
@@ -409,22 +412,31 @@ func claw(foe: Foe, reach: float, half: float, damage: int) -> void:
 			hero.hurt(self, damage, way.normalized(), foe.kind)
 
 
-# Fire bursting outward: wounds and shoves every foe near. through: a shade is only smoke to it.
-func burst(p: Vector2, reach: float, damage: int, shove: float, by: int, stuns := false, through := false) -> void:
-	if heroes[by].relics.has(Relics.FEAST) and flame.fuel > 70.0:
-		reach *= 1.6
-		damage += 3
-	emit("burst", p, {"r": reach, "id": by})
-	Blaze.light(self, p, reach * 0.6)
+# Fire bursting outward: wounds and shoves every foe near. through: that of a thrown flame, to which a shade is only smoke
+# and which the others share among them (Cast.share).
+# how: "burst", or "opens" for the light that comes back to a hand, which only shoves and burns no brush.
+func burst(p: Vector2, reach: float, damage: int, shove: float, by: int, stuns := false, through := false, how := "burst") -> void:
+	if how == "burst":
+		if heroes[by].relics.has(Relics.FEAST) and flame.fuel > 70.0:
+			reach *= 1.6
+			damage += 3
+		Blaze.light(self, p, reach * 0.6)
+	emit(how, p, {"r": reach, "id": by})
 	if heroes[by].remote:
 		return
 	by_fire = true
-	for foe in foes:
-		if foe.pos.distance_to(p) < reach + foe.radius and dungeon.clear_line(p, foe.pos):
-			if through and foe.kind == "shade":
-				emit("smoke", foe.pos, {"angle": p.angle_to_point(foe.pos)})
-				continue
-			foe.hurt(self, damage, p.direction_to(foe.pos), shove, by, stuns)
+	var near := foes.filter(func(foe: Foe) -> bool: return foe.pos.distance_to(p) < reach + foe.radius and dungeon.clear_line(p, foe.pos))
+	near.sort_custom(func(a: Foe, b: Foe) -> bool: return a.pos.distance_squared_to(p) < b.pos.distance_squared_to(p))
+	var nth := 0
+	for foe: Foe in near:
+		if through and foe.kind == "shade":
+			emit("smoke", foe.pos, {"angle": p.angle_to_point(foe.pos)})
+			continue
+		var way := p.direction_to(foe.pos)
+		if through:
+			way = (way + flame.from.direction_to(p) * Cast.ONWARD).normalized()
+		if foe.hurt(self, Cast.share(damage, nth) if through else damage, way, shove, by, stuns):
+			nth += 1
 	by_fire = false
 
 
@@ -438,8 +450,7 @@ func kill(foe: Foe, dir: Vector2, by := -1) -> void:
 	var ember := foe.ember
 	if by_fire and by >= 0 and heroes[by].relics.has(Relics.FEAST):
 		ember *= 2.0
-	Wick.fed(self)
-	flame.feed(self, ember * Loose.hunger(self), foe.pos)
+	flame.feed(self, ember, foe.pos)
 	if by >= 0:
 		heroes[by].killed(self)
 		if heroes[by].down:
@@ -490,7 +501,7 @@ func light_room(room: Room) -> void:
 	room.kindle = 1.0
 	flame.nest = false
 	if flame.burning and room.kind != "side":
-		flame.fuel = flame.wick if room.kind == "start" else minf(flame.wick, flame.fuel + Flame.GIFT)
+		flame.fuel = Flame.FULL if room.kind == "start" else minf(Flame.FULL, flame.fuel + Flame.GIFT)
 	for hero in here:
 		if not hero.down:
 			hero.heal(self)
@@ -627,7 +638,6 @@ func _step_stairs() -> void:
 	for hero in here:
 		hero.heal(self)
 		hero.heal(self)
-	Wick.mend(self, Wick.STAIRS, "stairs")
 	_build()
 
 

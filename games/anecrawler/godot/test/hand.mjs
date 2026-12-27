@@ -7,7 +7,7 @@
 //
 // Each "do" ends with a picture of every tab: /tmp/ane-hand/<number>-tab<n>.png. Steps:
 //     wait <seconds>       hold <key> <ms>     several keys: hold w+d 400
-//     tap <key>            down <key>, up <key>                 (Space for a dash, e to set down or use)
+//     tap <key>            down <key>, up <key>                 (Space for a dash, e to use)
 //     aim <x> <y>          left, right         click at the place aimed at: strike, throw or take
 //     tab <n>              the steps after it are for that player      shot   one more picture, in between
 // With two tabs both games run while either moves. x and y are in the picture. The clock of the game is the browser's, so

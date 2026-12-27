@@ -21,6 +21,9 @@ static func hero(on: CanvasItem, p: Vector2, h: Hero, look: Look, time: float) -
 	if h.id > 0:
 		rim = rim.lerp(scarf, 0.55)
 	var body := look.body()
+	if not h.lit and h.warm > 0.0:
+		# what the blade still gives
+		rim = rim.lerp(Embers.iron(h.warm / Hero.WARM), 0.75)
 	if h.hurt_t > 0.0:
 		rim = Color.WHITE
 	elif h.safe_t > 0.0 and h.dash_t <= 0.0 and fmod(time, 0.14) < 0.07:
@@ -69,6 +72,14 @@ static func hero(on: CanvasItem, p: Vector2, h: Hero, look: Look, time: float) -
 		_blade(on, p + Vector2(0, -17 + up), h, look)
 
 
+# From the hilt to the point, for the glow on it (embers.gd).
+static func edge(p: Vector2, h: Hero, time: float) -> PackedVector2Array:
+	var bob := absf(sin(time * 10.0)) * 3.0 * minf(h.vel.length() / Hero.SPEED, 1.0)
+	var hand := p + Vector2(0, -17 - bob)
+	var way := Vector2.from_angle(h.aim - 1.9 if h.swing == 0 else swing_angle(h))
+	return PackedVector2Array([hand + way * 12.0, hand + way * (9.0 + (58.0 if h.swing > 1 else 40.0))])
+
+
 static func _blade(on: CanvasItem, hand: Vector2, h: Hero, look: Look) -> void:
 	var heavy := h.swing > 1
 	var angle := h.aim - 1.9 if h.swing == 0 else swing_angle(h)
@@ -80,11 +91,12 @@ static func _blade(on: CanvasItem, hand: Vector2, h: Hero, look: Look) -> void:
 	var shape := PackedVector2Array([from - side * 2.6, from + way * size * 0.8 - side * 3.4, tip, from + way * size * 0.8 + side * 2.2, from + side * 2.6])
 	var steel := (Art.BONE * 0.55).lerp(Art.BONE, look.level)
 	steel.a = 1.0
-	if look.heat > 0.0:
-		steel = steel.lerp(Art.GOLD, look.heat)
-		Art.disc(on, from + way * size * 0.6, 24.0, Color(1.0, 0.45, 0.12, 0.6 * look.heat))
-	elif look.heat < 0.0:
-		steel = steel.lerp(Color(0.30, 0.38, 0.46), -look.heat)
+	if h.warm <= 0.0:
+		steel = Color(0.27, 0.32, 0.38)
+	elif not h.lit:
+		steel = Embers.iron(h.warm / Hero.WARM).lerp(Color.WHITE, 0.25 * h.warm / Hero.WARM)
+	else:
+		steel = steel.lerp(Art.GOLD, 0.4)
 	if h.edge_t > 0.0 or h.hot_t > 0.0:
 		steel = Art.GOLD if h.hot_t <= 0.0 else Color(1.0, 0.95, 0.8)
 		var glow := 13.0 if h.hot_t <= 0.0 else 20.0 + 3.0 * sin(look.side.x + h.hot_t * 30.0)
@@ -108,7 +120,7 @@ static func swing_angle(h: Hero) -> float:
 	return h.swing_dir + side * lerpf(-half - 0.3, half * (1.0 if h.swing < 3 else 1.05), part)
 
 
-static func swoosh(on: CanvasItem, p: Vector2, h: Hero, heat := 0.0) -> void:
+static func swoosh(on: CanvasItem, p: Vector2, h: Hero) -> void:
 	var now := h.shape()
 	var since: float = h.swing_t - now[0] + 0.045
 	if h.swing == 0 or since < 0.0 or since > 0.24:
@@ -118,7 +130,11 @@ static func swoosh(on: CanvasItem, p: Vector2, h: Hero, heat := 0.0) -> void:
 	var to := swing_angle(h)
 	var fade := 1.0 - clampf((since - 0.1) / 0.14, 0.0, 1.0)
 	var tint := Color(1.0, 0.6, 0.25) if h.swing == 1 or h.edge_t > 0.0 or h.hot_t > 0.0 else Art.BONE
-	tint = tint.lerp(Color(1.0, 0.6, 0.25), heat) if heat > 0.0 else tint.lerp(Color(0.32, 0.42, 0.52), -heat)
+	if h.warm <= 0.0:
+		tint = Color(0.32, 0.42, 0.52)
+		fade *= 0.55
+	elif not h.lit:
+		tint = Embers.iron(h.warm / Hero.WARM)
 	var out := PackedVector2Array()
 	var inner := PackedVector2Array()
 	var colors := PackedColorArray()
@@ -139,8 +155,9 @@ static func swoosh(on: CanvasItem, p: Vector2, h: Hero, heat := 0.0) -> void:
 
 
 static func foe(on: CanvasItem, p: Vector2, f: Foe, look: Look, time: float) -> void:
-	var rim := Color.WHITE if f.flash > 0.0 else look.rim()
-	var body := Color(1.0, 0.95, 0.85) if f.flash > 0.05 else look.body()
+	var hit := struck(f, look)
+	var rim := look.rim().lerp(Color(1.0, 0.92, 0.78), minf(1.0, hit * 2.2))
+	var body := look.body().lerp(Color(1.0, 0.9, 0.76), hit)
 	match f.kind:
 		"husk":
 			_husk(on, p, f, look, time, rim, body)
@@ -162,6 +179,11 @@ static func foe(on: CanvasItem, p: Vector2, f: Foe, look: Look, time: float) -> 
 			_drinker(on, p, f as Drinker, look, time, rim, body)
 
 
+# How pale a blow makes it, 0 to 1: short, and in the dark little more than its rim, or a crowd is one white patch.
+static func struck(f: Foe, look: Look) -> float:
+	return clampf((f.flash - 0.03) / 0.09, 0.0, 1.0) * lerpf(0.16, 0.5, look.level)
+
+
 static func _eyes(on: CanvasItem, p: Vector2, gap: float, size: float, color: Color) -> void:
 	Art.disc(on, p, gap + size * 4.0, Color(color, 0.35))
 	on.draw_rect(Rect2(p.x - gap - size, p.y - size * 0.5, size * 1.6, size), color)
@@ -178,26 +200,11 @@ static func _husk(on: CanvasItem, p: Vector2, f: Foe, look: Look, time: float, r
 		lean = -4.0
 	elif f.state == "strike" and f.t < 0.2:
 		lean = 15.0
-	# after the flame on the floor: arms out, then one knee up high, then down
-	var lured := f.state in ["lure", "lift", "stamp"]
-	var knee := minf(1.0, f.t * 5.0) if f.state == "lift" else 0.0
-	if f.state == "lift":
-		lean = -7.0
-	elif f.state == "stamp" and f.t < 0.2:
-		lean = 14.0
-	elif lured:
-		lean = 11.0
 	var shape := PackedVector2Array([
 		Vector2(-9 - step * 4, 1), Vector2(-4 - step * 4, 1), Vector2(-1, -12), Vector2(3 + step * 4, 1), Vector2(9 + step * 4, 1),
 		Vector2(8, -16), Vector2(11 + lean * 0.7, -30), Vector2(5 + lean, -38), Vector2(-7 + lean * 0.7, -38), Vector2(-13 + lean * 0.3, -28), Vector2(-9, -14)])
 	Art.cut(on, _moved(shape, p, left), body, rim, look.side)
 	var flip := -1.0 if left else 1.0
-	if knee > 0.0:
-		var hip := p + Vector2(2.0 * flip, -14)
-		var bend := hip + Vector2(17.0 * flip, -9.0 * knee)
-		var sole := bend + Vector2(5.0 * flip, 15.0 - 6.0 * knee)
-		for line: Array in [[11.0, Art.INK], [7.0, body], [2.5, rim]]:
-			on.draw_polyline(PackedVector2Array([hip, bend, sole, sole + Vector2(11.0 * flip, 0)]), line[1], line[0])
 	# arms: over the eyes in the light, stretched out in the dark, back before a blow
 	var shoulder := p + Vector2(lean * 0.6 * flip, -31)
 	var way := Vector2.from_angle(f.strike if windup or f.state == "strike" else f.face)
@@ -210,19 +217,17 @@ static func _husk(on: CanvasItem, p: Vector2, f: Foe, look: Look, time: float, r
 		claws = [shoulder - way * 16.0 + Vector2(0, -20), shoulder - way * 6.0 + Vector2(0, -28)]
 	elif f.state == "strike" and f.t < 0.22:
 		claws = [shoulder + way * 34.0 + Vector2(0, 8), shoulder + way * 28.0 + Vector2(0, 16)]
-	elif f.state == "lift":
-		claws = [shoulder - way * 14.0 + Vector2(0, -22), shoulder + way * 12.0 + Vector2(0, -26)]
-	elif f.lit and not lured:
+	elif f.lit:
 		claws = [head + Vector2(6 * flip, -3), shoulder + Vector2(4 * flip, 22)]
 	else:
 		claws = [shoulder + way * 21.0 + Vector2(0, 3 + step * 4), shoulder + way * 17.0 + Vector2(0, 12 - step * 4)]
 	on.draw_line(shoulder, claws[1], rim * 0.8, 5.0)
-	Art.cut(on, _moved(skull, head, left), bone if f.flash <= 0.05 else Color.WHITE, rim, look.side * 0.6)
-	if f.lit and not lured:
+	Art.cut(on, _moved(skull, head, left), bone.lerp(Color.WHITE, struck(f, look)), rim, look.side * 0.6)
+	if f.lit:
 		on.draw_rect(Rect2(head.x + 2.0 * flip - 1.5, head.y - 3, 3, 4), Art.INK)
 		on.draw_rect(Rect2(head.x + 6.0 * flip - 1.5, head.y - 3, 3, 4), Art.INK)
 	else:
-		_eyes(on, head + Vector2(3.5 * flip, -2), 3.0, 3.0, Art.RUST.lerp(Color(1, 0.75, 0.5), 0.9 if windup or lured else 0.25))
+		_eyes(on, head + Vector2(3.5 * flip, -2), 3.0, 3.0, Art.RUST.lerp(Color(1, 0.75, 0.5), 0.9 if windup else 0.25))
 	on.draw_line(shoulder, claws[0], body, 6.0)
 	on.draw_line(shoulder + look.side * 0.7, claws[0] + look.side * 0.7, rim, 2.0)
 	for claw in claws:
@@ -313,7 +318,7 @@ static func _snuffer(on: CanvasItem, p: Vector2, f: Foe, look: Look, time: float
 	pale.a = 1.0
 	for flip: float in [-1.0, 1.0]:
 		var wing := PackedVector2Array([at, at + Vector2(flip * 9, -13 * beat - 3), at + Vector2(flip * 22, -17 * beat + 3), at + Vector2(flip * 17, 4 + 5 * (1 - beat)), at + Vector2(flip * 7, 9)])
-		on.draw_colored_polygon(wing, Color.WHITE if f.flash > 0.0 else pale)
+		on.draw_colored_polygon(wing, pale.lerp(Color.WHITE, struck(f, look)))
 		on.draw_circle(at + Vector2(flip * 13, -7 * beat + 1), 3.0, Art.INK)
 	on.draw_line(at + Vector2(0, -7), at + Vector2(0, 10), Art.INK, 6.0)
 	on.draw_line(at + Vector2(0, -7) + look.side * 0.5, at + Vector2(0, 8), rim * 0.8, 1.5)

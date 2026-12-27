@@ -11,7 +11,18 @@ const DASH_TIME := 0.19
 const DASH_SPEED := 640.0
 const DASH_REST := 0.62
 const BUFFER := 0.2
-const GRAB := 120.0
+# how near the flame has to be to jump into the hand, and up to where nothing can stand between
+const GRAB := 80.0
+const TOUCH := 58.0
+# from so far off a hand that asks for it stays held out, and for so long
+const REACHES := 420.0
+const HOLDS := 1.5
+# whoever still presses for it just as it comes does not mean to throw it away again
+const CLOSED := 0.16
+# seconds a blade keeps its warmth in the dark. Cold, it still shoves, but hardly wounds and staggers nobody.
+const WARM := 2.0
+const COLD_WOUND := 2
+const COLD_SHOVE := 210.0
 # what a coal takes from the flame
 const SPIT_COST := 1.5
 # and a blow to who holds it
@@ -19,7 +30,7 @@ const HIT_COST := 4.0
 
 # time to the hit, whole time, reach, half arc, damage, push
 const LIGHT := [0.07, 0.27, 66.0, 1.0, 3, 190.0]
-# one heavy blow fells a shade, two fell a husk: that is what putting the flame down buys
+# one heavy blow fells a shade, two fell a husk: that is what empty hands buy, as long as the blade is warm
 const HEAVY := [0.17, 0.46, 92.0, 1.5, 9, 430.0]
 const SPIN := [0.22, 0.62, 100.0, 3.2, 12, 560.0]
 
@@ -54,6 +65,9 @@ var swing_done := false
 var combo := 0
 var combo_t := 0.0
 
+# stands in some light, and how long the blade is still warm
+var lit := true
+var warm := WARM
 var edge_t := 0.0
 # quick from a kill in the dark
 var fleet_t := 0.0
@@ -83,6 +97,9 @@ var want_strike := 0.0
 var want_dash := 0.0
 var want_throw := 0.0
 var want_use := 0.0
+# seconds the hand stays held out for the flame, and since it closed round it
+var reach_t := 0.0
+var closed_t := 9.0
 
 
 # Remembers presses for a moment, also while the world stands still for a hit.
@@ -103,6 +120,8 @@ func glide(world: World, dt: float) -> void:
 	hot_t = maxf(0.0, hot_t - dt)
 	call_t = maxf(0.0, call_t - dt)
 	dash_t = maxf(0.0, dash_t - dt)
+	reach_t = maxf(0.0, reach_t - dt)
+	_temper(world, dt)
 	if down:
 		down_t += dt
 	if swing > 0:
@@ -115,6 +134,18 @@ func glide(world: World, dt: float) -> void:
 	if told_t < 0.2 and not down:
 		told = world.dungeon.slide(told, vel * dt, RADIUS)
 	pos = pos.lerp(told, 0.4) if pos.distance_to(told) < 180.0 else told
+
+
+# Light makes blades bite, and in the dark they keep that for a moment. Each screen works it out for every hero.
+func _temper(world: World, dt: float) -> void:
+	lit = world.is_lit(pos)
+	var was := warm
+	var keeps := lit or hot_t > 0.0 or edge_t > 0.0 or relics.has(Relics.SHROUD) or world.quiet or Rift.moonlit(world, pos)
+	warm = WARM if keeps else maxf(0.0, warm - dt)
+	if was > 0.0 and warm <= 0.0 and not down:
+		world.emit("cooled", pos, {"id": id})
+	elif was <= 0.0 and warm > 0.0 and not down:
+		world.emit("heated", pos, {"id": id})
 
 
 func shape() -> Array:
@@ -132,7 +163,9 @@ func step(world: World, pad: Pad, dt: float) -> void:
 	combo_t = maxf(0.0, combo_t - dt)
 	fleet_t = maxf(0.0, fleet_t - dt)
 	push = push.move_toward(Vector2.ZERO, 1500.0 * dt)
+	_temper(world, dt)
 	if down:
+		reach_t = 0.0
 		down_t += dt
 		Fallen.act(world, self, pad, dt)
 		pos = world.dungeon.slide(pos, (vel + push) * dt, RADIUS)
@@ -144,10 +177,16 @@ func step(world: World, pad: Pad, dt: float) -> void:
 
 	if want_dash > 0.0 and dash_rest <= 0.0 and dash_t <= 0.0 and not (swing > 1 and swing_t < 0.1):
 		_dash(world, pad)
-	if want_throw > 0.0 and dash_t <= 0.0:
+	closed_t += dt
+	if closed_t < CLOSED or flame.state == Flame.JUMPING and flame.holder == id:
+		want_throw = 0.0
+		want_use = 0.0
+	# it can be snatched up in the middle of a dash, but not thrown
+	if want_throw > 0.0 and (dash_t <= 0.0 or flame.state == Flame.LYING):
 		_throw_or_take(world, pad, holding)
 	if want_use > 0.0:
 		_use(world, holding)
+	_reach(world, dt)
 	if (want_strike > 0.0 or held & Pad.STRIKE) and swing == 0 and dash_t <= 0.0:
 		_start_swing(world, holding)
 
@@ -198,19 +237,57 @@ func _throw_or_take(world: World, pad: Pad, holding: bool) -> void:
 		_tell(world, "throw", pad.aim, lock, ripe)
 		flame.throw(world, self, pad.aim, lock, ripe)
 	elif flame.state == Flame.LYING:
-		if flame.thief < 0 and pos.distance_to(flame.pos) < GRAB:
-			want_throw = 0.0
-			_tell(world, "take")
-			flame.take(world, self)
-		elif relics.has(Relics.RETURN):
-			want_throw = 0.0
-			_tell(world, "recall")
-			flame.recall(world, self)
-		elif want_throw >= BUFFER:
-			Reach.hand(world, self)
+		want_throw = 0.0
+		_hold_out(world, relics.has(Relics.RETURN))
+	elif flame.state in Flame.AWAY and flame.lock < 0:
+		# already asked for while it is in the air
+		want_throw = 0.0
+		reach_t = HOLDS
 	elif flame.state in [Flame.HELD, Flame.ORBIT]:
 		want_throw = 0.0
 		Bond.beckon(world, self)
+
+
+# One press is enough: the hand stays out while I run there. From too far off I only hear why not.
+# calls: the Homing Wick, which hears a hand from anywhere.
+func _hold_out(world: World, calls := false) -> void:
+	var flame := world.flame
+	if calls:
+		reach_t = maxf(HOLDS, Flame.RECALL - flame.t + 0.1)
+	elif flame.thief < 0 and pos.distance_to(flame.pos) < REACHES:
+		reach_t = HOLDS
+	else:
+		Reach.hand(world, self)
+
+
+# While the hand is out. It keeps nobody from striking or dashing meanwhile.
+func _reach(world: World, dt: float) -> void:
+	var flame := world.flame
+	if reach_t <= 0.0 or flame.state in Flame.AWAY and flame.lock < 0:
+		return
+	if flame.state != Flame.LYING:
+		reach_t = 0.0
+		return
+	# whoever is on the way there does not run out of time
+	if vel.dot(pos.direction_to(flame.pos)) < 60.0:
+		reach_t = maxf(0.0, reach_t - dt)
+	var gap := pos.distance_to(flame.pos)
+	if flame.thief < 0 and gap < GRAB and (flame.t > Flame.HOT or not flame.cast) and (gap < TOUCH or world.dungeon.clear_line(pos, flame.pos)):
+		reach_t = 0.0
+		if world.mirror:
+			flame.lead()
+		flame.jump(world, self)
+	elif relics.has(Relics.RETURN) and (flame.thief >= 0 or flame.t > Flame.RECALL or world.dungeon.room_at(pos) != null and world.dungeon.room_at(pos).lit):
+		reach_t = 0.0
+		_tell(world, "recall")
+		flame.recall(world, self)
+
+
+# It has arrived.
+func closes(world: World) -> void:
+	closed_t = 0.0
+	_tell(world, "take")
+	world.flame.take(world, self)
 
 
 # Whatever this hero does to the flame, the host has to hear of it.
@@ -225,37 +302,37 @@ func _use(world: World, holding: bool) -> void:
 	if gift >= 0:
 		want_use = 0.0
 		world.take_gift(gift, self)
-	elif world.flame.state == Flame.LYING and world.flame.thief < 0 and pos.distance_to(world.flame.pos) < GRAB:
-		want_use = 0.0
-		_tell(world, "take")
-		world.flame.take(world, self)
 	elif holding and world.flame.burning and not Feeds.dish_near(world, pos).is_empty():
 		want_use = 0.0
 		Feeds.eat(world, Feeds.dish_near(world, pos), id)
-	elif holding and _bowl_near(world):
+	elif holding and _place_near(world):
 		want_use = 0.0
-		_tell(world, "drop")
-		world.flame.drop(world)
+		_tell(world, "lay")
+		world.flame.lay(world, self)
 	elif holding and relics.has(Relics.ORBIT):
 		want_use = 0.0
 		_tell(world, "circle")
 		world.flame.circle(world, self)
-	elif holding:
-		want_use = 0.0
-		_tell(world, "set")
-		world.flame.set_down(world, self)
 	elif world.flame.state == Flame.ORBIT and world.flame.holder == id:
 		want_use = 0.0
 		_tell(world, "take")
 		world.flame.take(world, self)
-	elif world.flame.state == Flame.LYING and want_use >= BUFFER:
-		Reach.hand(world, self)
+	elif world.flame.state == Flame.LYING:
+		want_use = 0.0
+		_hold_out(world)
 
 
-# A bowl that waits for the flame to be laid in it.
-func _bowl_near(world: World) -> bool:
+# A bowl that waits for the flame to be laid in it, or a plate of the rift. Anywhere else it is held or thrown.
+func _place_near(world: World) -> bool:
 	var room := world.dungeon.room_at(pos)
-	return room != null and room.task == Tasks.VIGIL and not room.lit and pos.distance_to(room.brazier) < Tasks.NEST - 12.0
+	if room == null or room.lit:
+		return false
+	if room.task == Tasks.VIGIL:
+		return pos.distance_to(room.brazier) < Tasks.NEST - 12.0
+	for plate in room.plates:
+		if pos.distance_to(plate) < Rift.SETTLE and world.dungeon.clear_way(pos, plate):
+			return true
+	return false
 
 
 func _start_swing(world: World, holding: bool) -> void:
@@ -305,8 +382,7 @@ func _strike(world: World, now: Array, holding := false) -> void:
 	if edge_t > 0.0:
 		damage += 3
 	var hidden := relics.has(Relics.SHROUD) and not world.is_lit(pos)
-	# both hands are strong while the flame burns well. A guttering one leaves the blade cold.
-	var cold := Loose.chill(world, self) if swing > 1 else 0.0
+	var cold := warm <= 0.0
 	var hits := 0
 	var struck: Array[Foe] = []
 	for foe in world.foes:
@@ -322,11 +398,12 @@ func _strike(world: World, now: Array, holding := false) -> void:
 		if hidden and foe.lit:
 			wound *= 2
 			world.emit("shroud", foe.pos)
-		# stone does not mind
-		if cold > 0.0 and foe.kind != "warden":
-			wound = roundi(lerpf(wound, wound * Loose.COLD, cold))
-			strong = strong and cold < 0.35
-		if foe.hurt(world, wound, way.normalized(), shove if strong or not heavy else 160.0, id, strong):
+		var push_by := shove
+		if cold and foe.minds_cold():
+			wound = COLD_WOUND
+			strong = false
+			push_by = minf(shove, COLD_SHOVE)
+		if foe.hurt(world, wound, way.normalized(), push_by, id, strong):
 			hits += 1
 			struck.append(foe)
 	if holding and swing == 1:

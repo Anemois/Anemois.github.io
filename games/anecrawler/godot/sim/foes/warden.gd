@@ -75,6 +75,10 @@ func set_extra(row: Array) -> void:
 	spot = Vector2(row[0], row[1])
 
 
+func minds_cold() -> bool:
+	return false
+
+
 func can_stagger() -> bool:
 	return false
 

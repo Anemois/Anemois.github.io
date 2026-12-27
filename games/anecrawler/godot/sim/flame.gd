@@ -11,10 +11,14 @@ const RETURNING := 4
 const ROLLING := 5
 # from foe to foe, see Feeds.leap
 const LEAPING := 6
+# from the floor into a hand that was held out for it
+const JUMPING := 7
+# not yet down again
+const AWAY := [FLYING, ROLLING, LEAPING]
 
 # what water takes at once, and each second
-const HISS := 25.0
-const DROWN := 12.0
+const HISS := 18.0
+const DROWN := 6.0
 const ROLL_SPEED := 760.0
 const ROLL_TIME := 0.95
 const FULL := 100.0
@@ -24,17 +28,13 @@ const GIFT := 55.0
 const SMALL := 125.0
 const LARGE := 330.0
 const REVIVE := 35.0
+# seconds after it has come down until it can be taken: too hot, or one could throw it at one's feet again and again
+const HOT := 0.35
+# seconds it has to lie before the Homing Wick can call it: about as long as the blade stays warm
+const RECALL := 1.6
 const RANGE := 350.0
-# where a throw lands. With a heavy blow after it, that fells a husk.
-const BURST_REACH := 96.0
-const BURST_WOUND := 5
-# the light of a flame that was thrown, and of one that was set down
-const LOW := 0.6
-const TALL := 1.15
-# the Open Palm's burst
-const PALM_REACH := 120.0
-const PALM_WOUND := 5
-const PALM_SHOVE := 420.0
+# what the Open Palm adds to the light that opens in a hand
+const PALM_WOUND := 7
 
 var state := HELD
 var holder := 0
@@ -42,26 +42,23 @@ var pos := Vector2.ZERO
 # height above the floor, only for show and for flying over things
 var z := 0.0
 var fuel := FULL
-# the most it can burn with now (wick.gd)
-var wick := FULL
 var burning := true
 # 0..1, how much a gust makes it flare up
 var flare := 0.0
-# it lies in a bowl, out of the wind and the water
+# it lies in a bowl or on a plate of the rift, out of the wind and the water, and burns there as in a hand
 var nest := false
-# how it lies: 1 set down with care, upright, out of the wind's way;  -1 thrown, on its side and with a smaller light
-var poise := 0
+# how far off it was thrown, 0 to 1 (cast.gd), and whether a hand threw it or only the dark
+var far := 0.0
+var cast := false
 # the daw that carries it off, or -1. It counts as lying all the while.
 var thief := -1
-# how long it has lain on the open floor. A hand mends that again (loose.gd).
-var loose := 0.0
-# still sliding from a kick
-var skid := Vector2.ZERO
-# what it has eaten, the older first (feeds.gd), how many leaps it has left and to whom, and where pitch last dripped
+# what it has eaten, the older first (feeds.gd), and where pitch last dripped
 var fed: Array[String] = []
-var hops := 0
-var prey := -1
 var dripped := Vector2.INF
+# the foes it still leaps to, the next one first, what it does to each, and how long it still rests on the one it has reached
+var chain: Array[int] = []
+var jolt := 0
+var beat := 0.0
 # whose hands it was in last, and how long it has been in them while there was fighting (bond.gd)
 var keeper := 0
 var yearn := 0.0
@@ -84,8 +81,21 @@ var ahead := false
 var led := true
 
 
+# In a hand or a bowl it lights the room. On the floor it is an ember that lights almost nothing.
 func radius() -> float:
-	return lerpf(SMALL, LARGE, sqrt(fuel / FULL)) * (1.0 + 0.4 * flare) * (1.0 - 0.34 * Loose.gutter(self)) * (LOW if poise < 0 else (TALL if poise > 0 else 1.0)) if burning else 0.0
+	if not burning:
+		return 0.0
+	var reach := lerpf(SMALL, LARGE, sqrt(fuel / FULL))
+	if state in [LYING, JUMPING] and not nest:
+		reach = Cast.EMBER
+	elif state in [FLYING, ROLLING, LEAPING]:
+		reach = minf(reach, Cast.ALOFT)
+	return reach * (1.0 + 0.4 * flare)
+
+
+# It lies on the floor for whoever comes first.
+func lies_open() -> bool:
+	return state == LYING and not nest and thief < 0
 
 
 func in_hand(hero: Hero) -> bool:
@@ -110,9 +120,6 @@ func step(world: World, dt: float) -> void:
 			burning = false
 			world.emit("out", pos)
 	t += dt
-	if state != LYING:
-		loose = maxf(0.0, loose - Loose.MEND * dt)
-		skid = Vector2.ZERO
 	if state in [HELD, ORBIT]:
 		Bond.long_for(world, dt)
 	match state:
@@ -122,11 +129,9 @@ func step(world: World, dt: float) -> void:
 		FLYING:
 			_fly(world)
 		LYING:
-			z = 22.0 if nest else 0.0
+			z = 0.0
 			if thief >= 0:
 				_carried(world)
-			elif nest:
-				loose = 0.0
 			else:
 				_lie(world, dt)
 		ROLLING:
@@ -142,6 +147,8 @@ func step(world: World, dt: float) -> void:
 			if t > 0.7:
 				t = 0.0
 				burned.clear()
+		JUMPING:
+			_jump(world, hero)
 		RETURNING:
 			var way := hero.pos - pos
 			var speed := (260.0 + 900.0 * t) * dt
@@ -170,9 +177,8 @@ func _carried(world: World) -> void:
 func fall(world: World) -> void:
 	thief = -1
 	state = LYING
-	poise = 0
+	cast = false
 	t = 0.0
-	loose = 0.0
 	z = 0.0
 	pos = world.dungeon.slide(world.dungeon.ashore(pos), Vector2.ZERO, 6.0)
 	_find_dry(world)
@@ -196,7 +202,7 @@ func throw(world: World, hero: Hero, aim: Vector2, at := -1, burst := false) -> 
 		world.emit("bank", hero.pos, {"id": hero.id})
 	state = FLYING
 	nest = false
-	poise = 0
+	cast = true
 	from = hero.pos
 	lock = at
 	ripe = burst
@@ -206,10 +212,35 @@ func throw(world: World, hero: Hero, aim: Vector2, at := -1, burst := false) -> 
 	if lock >= 0:
 		way = world.heroes[lock].pos - hero.pos
 	to = hero.pos + way
-	flight = 0.26 + way.length() / 1000.0 if lock < 0 else 0.2 + way.length() / 1150.0
+	flight = takes(way.length()) if lock < 0 else 0.2 + way.length() / 1150.0
 	t = 0.0
 	pos = from
 	world.emit("throw", pos, {"angle": way.angle(), "id": hero.id, "lock": lock})
+
+
+# How long a throw at the floor is in the air.
+static func takes(distance: float) -> float:
+	return 0.1 + distance / 900.0
+
+
+# It sees the hand and comes the last bit by itself. Only where it arrives is it taken.
+func jump(world: World, hero: Hero) -> void:
+	state = JUMPING
+	holder = hero.id
+	from = pos
+	flight = 0.08 + pos.distance_to(hero.pos) / 2000.0
+	t = 0.0
+	world.emit("jump", pos, {"id": hero.id})
+
+
+func _jump(world: World, hero: Hero) -> void:
+	var part := minf(t / flight, 1.0)
+	pos = from.lerp(hero.pos, part)
+	z = 24.0 * part + 26.0 * sin(part * PI)
+	if hero.down:
+		drop(world)
+	elif part >= 1.0:
+		hero.closes(world)
 
 
 # The Homing Wick: the flame comes from anywhere, straight through whatever stands between.
@@ -217,7 +248,6 @@ func recall(world: World, hero: Hero) -> void:
 	holder = hero.id
 	state = RETURNING
 	thief = -1
-	poise = 0
 	t = 0.0
 	burned.clear()
 	world.emit("recall", pos, {"id": hero.id})
@@ -228,7 +258,7 @@ func putt(world: World, hero: Hero, angle: float) -> void:
 	holder = hero.id
 	state = ROLLING
 	nest = false
-	poise = 0
+	from = pos
 	t = 0.0
 	to = Vector2.from_angle(angle) * ROLL_SPEED
 	burned.clear()
@@ -253,19 +283,26 @@ func _roll(world: World, dt: float) -> void:
 		_hop(world)
 	elif t >= ROLL_TIME:
 		state = LYING
+		far = Cast.force(from.distance_to(pos))
 		t = 0.0
 		z = 0.0
 		if world.dungeon.soil_at(pos) == Dungeon.WATER:
 			_drown(world)
 
 
-# On the open floor the wind takes it, and brush catches.
+# On the open floor the wind takes it, and brush catches. A bowl and a plate keep it.
 func _lie(world: World, dt: float) -> void:
-	if world.mirror or not burning:
+	if world.mirror:
 		return
-	Loose.step(world, dt)
+	var plate := Rift.cradled(world)
+	nest = nest or plate
+	z = 22.0 if nest and not plate else 0.0
+	if not burning:
+		return
 	pos = pos.move_toward(Rift.settle(world, pos), Rift.ROLL * dt)
-	if Wind.blows(world) and poise < 1 and not Rift.cradled(world):
+	if nest:
+		return
+	if Wind.blows(world):
 		pos = world.dungeon.slide(pos, Wind.way(world) * Wind.PUSH * dt, 8.0)
 		_scorch(world, 34.0, 5, 200.0, true)
 	if world.tick % 12 == 0:
@@ -288,46 +325,42 @@ func circle(world: World, hero: Hero) -> void:
 
 
 func take(world: World, hero: Hero, caught := false, bursts := false) -> void:
-	var snatched := not caught and Loose.in_danger(world)
+	var opens := not caught and burning and not nest and state in [LYING, RETURNING, JUMPING]
 	state = HELD
 	nest = false
-	poise = 0
 	thief = -1
 	holder = hero.id
 	if keeper != holder:
 		keeper = holder
 		yearn = 0.0
 	t = 0.0
-	world.emit("take", hero.pos, {"id": hero.id, "caught": caught, "ripe": bursts})
+	world.emit("take", hero.pos, {"id": hero.id, "caught": caught, "ripe": bursts, "far": far if opens else 0.0})
 	if bursts:
 		# for someone on another screen this is only the sight of it: what it wounds is decided there
 		Bond.burst(world, hero)
-	elif hero.relics.has(Relics.CATCH) and burning:
-		world.burst(hero.pos, PALM_REACH, PALM_WOUND, PALM_SHOVE, hero.id)
-	if snatched:
-		Loose.flare(world, hero)
+	elif opens:
+		Cast.opens(world, hero, far)
+	far = 0.0
+	cast = false
 
 
 func drop(world: World) -> void:
-	if state == RETURNING:
+	if state in [RETURNING, JUMPING]:
 		state = LYING
 		t = 0.0
 	elif state == HELD or state == ORBIT:
 		state = LYING
 		t = 0.0
+		far = 0.0
 		pos = world.dungeon.slide(world.heroes[holder].pos, Vector2(14, 6), 6.0)
 		_find_dry(world)
 
 
-# Down at the feet, without a burst: upright, so that its light reaches further.
-func set_down(world: World, hero: Hero) -> void:
-	state = LYING
-	t = 0.0
-	poise = 1
-	holder = hero.id
-	pos = world.dungeon.slide(hero.pos, Vector2(hand * 0.8, 6), 6.0)
-	_find_dry(world)
-	world.emit("set", pos, {"id": hero.id})
+# Out of the hand into a bowl or onto a plate, which are the only places for it besides a hand.
+func lay(world: World, hero: Hero) -> void:
+	drop(world)
+	nest = true
+	world.emit("lay", pos, {"id": hero.id})
 
 
 # A flame that slips from a falling hand does not have to drown.
@@ -344,7 +377,7 @@ func _find_dry(world: World) -> void:
 
 func feed(world: World, amount: float, at: Vector2) -> void:
 	if burning and not world.mirror:
-		fuel = minf(wick, fuel + amount)
+		fuel = minf(FULL, fuel + amount)
 		world.emit("feed", at, {"n": amount})
 
 
@@ -360,7 +393,7 @@ func hurt(world: World, amount: float) -> void:
 
 func light(world: World, amount: float) -> void:
 	burning = true
-	fuel = maxf(fuel, minf(wick, amount))
+	fuel = maxf(fuel, minf(FULL, amount))
 	world.emit("relight", pos)
 
 
@@ -368,16 +401,33 @@ func _fly(world: World) -> void:
 	if lock >= 0:
 		_home_in(world)
 		return
-	if Wind.blows(world):
-		to += Wind.way(world) * 170.0 * World.DT
 	var part := minf(t / flight, 1.0)
 	var next := from.lerp(to, part)
 	var hit_wall := world.dungeon.is_wall(next)
 	if not hit_wall:
 		pos = next
 	z = sin(part * PI) * (30.0 + from.distance_to(to) * 0.22) + 24.0 * (1.0 - part)
-	if part >= 1.0 or hit_wall:
+	var body := _struck(world) if not hit_wall else null
+	if body != null:
+		# right on it, and as hard as it was meant: the marker does not lie
+		pos = body.pos
+		from = pos - from.direction_to(to) * from.distance_to(to)
+	if part >= 1.0 or hit_wall or body != null:
 		land(world)
+
+
+# On the last part of its way it is low enough to catch on whoever ran into it.
+func _struck(world: World) -> Foe:
+	if not cast or not burning:
+		return null
+	var gone := from.distance_to(pos)
+	var whole := from.distance_to(to)
+	if gone < minf(whole * Cast.LOW, whole - Cast.LAST):
+		return null
+	for foe in world.foes:
+		if foe.hp > 0 and foe.kind in Cast.BODIES and foe.pos.distance_to(pos) < foe.radius + 9.0:
+			return foe
+	return null
 
 
 # To a friend, wherever they run, through whatever stands between.
@@ -413,16 +463,14 @@ func land(world: World) -> void:
 	z = 0.0
 	# not inside a pillar or a brazier
 	pos = world.dungeon.slide(pos, Vector2.ZERO, 6.0)
+	far = Cast.force(from.distance_to(pos))
 	if burning and world.dungeon.soil_at(pos) == Dungeon.WATER and not Tasks.nested(world, world.dungeon.room_at(pos)):
 		_drown(world)
 	elif Daw.has_it(world, pos):
-		poise = 0
-	elif burning:
-		poise = -1
-		# a flame that has just lain about has little left to burst with
-		var tired := loose > Loose.TIRED
-		if not Feeds.lands(world, tired):
-			world.burst(pos, BURST_REACH, 2 if tired else BURST_WOUND, 200.0 if tired else 380.0, holder, not tired, true)
+		pass
+	elif burning and cast:
+		if not Feeds.lands(world, far):
+			Cast.burst(world, pos, far, holder)
 		world.emit("land", pos, {"id": holder})
 	else:
 		world.emit("thud", pos, {"id": holder})
@@ -433,9 +481,7 @@ func rest(world: World) -> void:
 	state = LYING
 	t = 0.0
 	z = 0.0
-	poise = -1
-	# it lies far off: time to run there before anybody else turns to it
-	loose = -Feeds.HEAD_START
+	chain.clear()
 	pos = world.dungeon.slide(world.dungeon.ashore(pos) if world.dungeon.over_rift(pos) else pos, Vector2.ZERO, 6.0)
 	if burning and world.dungeon.soil_at(pos) == Dungeon.WATER:
 		_drown(world)

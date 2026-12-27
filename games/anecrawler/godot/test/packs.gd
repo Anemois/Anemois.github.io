@@ -1,7 +1,7 @@
 extends SceneTree
 # Not a test: every group against every way to use the flame, and whole runs of bots who only know one way.
 #   ~/.cache/anemois-godot/Godot_* --headless --path games/anecrawler/godot --script res://test/packs.gd -- rooms=30 from=100
-#   ... -- runs=16 from=700 style=choose        (or hold, throw, set)   players=2 help=1 pass=1
+#   ... -- runs=16 from=700 style=choose        (or hold, throw)   players=2 help=1 pass=1
 #   ... diet=rime,thunder   what they feed the flame (sim/bot_feeds.gd), "any" for whatever comes. pantry=1: every fight holds two.
 const Pace := preload("res://test/pace.gd")
 const LIMIT := 60 * 60
@@ -18,14 +18,14 @@ func _init() -> void:
 	diet = options.diet if options.diet != "any" else ""
 	pantry = options.pantry == "1"
 	if int(options.runs) > 0:
-		for style: String in (["hold", "throw", "set", "choose"] if options.style == "" else [options.style]):
+		for style: String in (["hold", "throw", "choose"] if options.style == "" else [options.style]):
 			_runs(style, int(options.from), int(options.runs), int(options.players), options.help == "1", options["pass"] == "1")
 	else:
 		for pack: String in Packs.ALL:
 			if pack == Packs.WATCH or options.only != "" and not pack in options.only.split(","):
 				continue
 			print("%s, for %s" % [pack, options.players])
-			for style: String in ["hold", "throw", "set", "choose"]:
+			for style: String in ["hold", "throw", "choose"]:
 				_rooms(pack, style, int(options.from), int(options.rooms), int(options.players), int(options.depth))
 	quit(0)
 
@@ -105,7 +105,6 @@ func _runs(style: String, from: int, count: int, players: int, helps: bool, give
 	var won := 0
 	var ends := {}
 	var passes := 0
-	var wicks := []
 	for i in range(from, from + count):
 		var world := World.new(i, players, 1, "")
 		var bots := _bots(world, style, i, true)
@@ -115,7 +114,6 @@ func _runs(style: String, from: int, count: int, players: int, helps: bool, give
 			# a pair that never passes doesn't do it by accident either, except to lift the fallen
 			bot.keeps = players > 1 and not gives
 		var rooms := 0
-		var wick := 0.0
 		var steps := 0
 		var last := 0
 		while world.over == "" and steps - last < 60 * 60 * 5:
@@ -124,21 +122,19 @@ func _runs(style: String, from: int, count: int, players: int, helps: bool, give
 			for e in world.events:
 				if e.name == "lit":
 					rooms += 1
-					wick += world.flame.wick
 					last = steps
 				passes += int(e.name == "take" and e.caught)
 		lit.append(rooms)
-		wicks.append(roundi(wick / maxi(rooms, 1)))
 		won += int(world.over == "won")
 		var end := "won" if world.over == "won" else ("stuck %d %s" % [world.depth, _where(world)] if world.over == "" else "%s %d" % [world.heroes[0].fell_to, world.depth])
 		ends[end] = ends.get(end, 0) + 1
-		print("  %d: %d rooms, %s, wick %d, %d passes so far" % [i, rooms, end, wicks[-1], passes])
+		print("  %d: %d rooms, %s, %d passes so far" % [i, rooms, end, passes])
 	lit.sort()
 	var sum := 0
 	for n in lit:
 		sum += n
-	print("%s, %d players%s, seeds %d to %d: won %d of %d, rooms lit median %d, mean %.1f %s  passes %d  %s  wick %s" % [style, players, (", helping" if helps else "") + (", passing" if gives else ""), from, from + count - 1, won, count,
-		lit[count / 2], float(sum) / count, lit, passes, ends, wicks])
+	print("%s, %d players%s, seeds %d to %d: won %d of %d, rooms lit median %d, mean %.1f %s  passes %d  %s" % [style, players, (", helping" if helps else "") + (", passing" if gives else ""), from, from + count - 1, won, count,
+		lit[count / 2], float(sum) / count, lit, passes, ends])
 
 
 func _where(world: World) -> String:

@@ -28,7 +28,7 @@ var strike := 0.0
 var flies := false
 # how strongly it can be shoved
 var weight := 1.0
-var ember := 8.0
+var ember := 6.5
 # until fire on the floor burns it again
 var scald := 0.0
 var way_t := 0.0
@@ -100,6 +100,16 @@ func scale_to(_depth: int) -> void:
 # Its weak moment, for the bar at the top.
 func open() -> bool:
 	return false
+
+
+# How far around it something of its own gives light.
+func shines() -> float:
+	return 0.0
+
+
+# Does a blade that has gone cold do little to it? Not to what can only be struck in the dark.
+func minds_cold() -> bool:
+	return true
 
 
 func mind(_world: World, _dt: float) -> void:
@@ -219,6 +229,8 @@ func wound(world: World, damage: int, dir: Vector2, shove: float, by: int, heavy
 		Fallen.hold(world, self)
 	elif heavy and state not in ["held", "frozen"]:
 		stagger()
+		if state == "reel" and world.by_fire and shove > Cast.DAZES and not world.bosses.has(self):
+			t = -Cast.DAZE
 
 
 func can_stagger() -> bool:

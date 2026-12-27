@@ -1,6 +1,6 @@
 class_name FightsTest
 extends RefCounted
-# The groups of enemies, the thief, the flame set down, and what a floor makes of them.
+# The groups of enemies, the thief, and what a floor makes of them.
 
 var check: Callable
 
@@ -15,12 +15,8 @@ func all() -> void:
 	_thief()
 	_plucks()
 	_moths()
-	_set_down()
 	_guard()
-	_stamp()
 	_safe_places()
-	_gutters()
-	_snatched()
 	_out_of_reach()
 	_round_rock()
 	_cold()
@@ -149,12 +145,13 @@ func _thief() -> void:
 	pad.buttons = Pad.THROW | Pad.USE
 	_idle(world, 2, pad)
 	check.call(world.flame.thief == daw.id, "the flame is taken out of a daw's claws by hand")
+	_idle(world, 14)
 	daw.hurt(world, 3, Vector2.RIGHT, 100.0, 0)
 	check.call(world.flame.thief < 0 and world.flame.state == Flame.LYING and world.flame.burning and world.flame.z == 0.0, "a blow does not free the flame")
 	_idle(world, 1)
 	hero.pos = world.flame.pos
 	_idle(world, 1, Pad.new())
-	_idle(world, 1, pad)
+	_idle(world, 9, pad)
 	check.call(world.flame.in_hand(hero), "a flame that a daw dropped can't be taken")
 	# a bowl is out of its reach, the Homing Wick is stronger, and a lit room is not its place
 	world = _with_daw()
@@ -175,62 +172,37 @@ func _thief() -> void:
 	check.call(world.foes.is_empty() and world.kills == 0, "a daw stays in a lit room")
 
 
-# A daw near the place where a throw comes down has it before the floor does, and no fire bursts. One further off has not,
-# and a flame that stands upright it leaves alone until it gutters.
+# A daw near the place where a throw comes down has it before the floor does, and no fire bursts. One further off has not.
 func _plucks() -> void:
 	for gap: float in [150.0, 330.0]:
 		var world := _with_daw()
 		var hero := world.heroes[0]
 		var daw := world.foes[0]
-		var to := hero.pos + Vector2(120, 0)
+		var to := hero.pos + Vector2(200, 0)
 		daw.pos = to + Vector2(0, -gap) if not world.dungeon.is_solid(to + Vector2(0, -gap)) else to + Vector2(gap, 0)
-		check.call((Daw.catcher(world, to) == daw) == (gap < Daw.PLUCK), "the sign for a throw %d px from a daw is wrong" % int(gap))
+		check.call((Daw.catcher(world, to, hero.pos) == daw) == (gap < Daw.PLUCK), "the sign for a throw %d px from a daw is wrong" % int(gap))
 		world.flame.throw(world, hero, to)
 		_idle(world, 34)
 		check.call((world.flame.thief == daw.id and _names(world).has("pluck") and not _names(world).has("burst")) == (gap < Daw.PLUCK), "a daw %d px from the throw: thief %d" % [int(gap), world.flame.thief])
-	var world := _with_daw()
-	world.flame.set_down(world, world.heroes[0])
-	world.events.clear()
-	_idle(world, int(60 * Loose.ALONE) - 6)
-	check.call(not _names(world).has("cry"), "a daw dares to touch a flame that stands")
-	_idle(world, 180)
-	check.call(_names(world).has("steal"), "a daw leaves a guttering flame alone")
 
 
-# Into a flame that stands upright a moth flies and burns; from a hand it drinks.
+# A moth drinks from a hand, and more from a flame that lies there. A burst burns it.
 func _moths() -> void:
-	for stands: bool in [true, false]:
+	var drunk: Array[float] = []
+	for lies: bool in [false, true]:
 		var world := _with_daw()
 		world.foes.clear()
-		if stands:
-			world.flame.set_down(world, world.heroes[0])
+		if lies:
+			world.flame.drop(world)
 		var moth := world.spawn("snuffer", world.flame.pos + Vector2(60, 0), 1)
 		moth.awake = true
 		moth.go("chase")
-		_idle(world, 90)
-		check.call((moth.hp <= 0) == stands, "a moth at a flame that %s has %d life" % ["stands" if stands else "is held", moth.hp])
-
-
-func _set_down() -> void:
-	var world := World.new(9, 1, 1, Place.BELLOWS)
-	world.foes.clear()
-	var hero := world.heroes[0]
-	var held := world.flame.radius()
-	var pad := Pad.new()
-	pad.buttons = Pad.USE
-	_idle(world, 1, pad)
-	check.call(world.flame.state == Flame.LYING and world.flame.poise == 1 and world.flame.pos.distance_to(hero.pos) < 40.0 and not _names(world).has("burst"), "E does not set the flame down")
-	check.call(world.flame.radius() > held * 1.05, "a flame set down stands no taller")
-	var at := world.flame.pos
-	_idle(world, 60 * 10)
-	check.call(world.flame.pos.distance_to(at) < 1.0, "the wind moves a flame that was set down")
-	_idle(world, 1, pad)
-	check.call(world.flame.in_hand(hero) and world.flame.poise == 0, "E does not take it up again")
-	pad.buttons = Pad.THROW
-	pad.aim = hero.pos + Vector2(120, 0)
-	_idle(world, 1, pad)
-	_idle(world, 60)
-	check.call(world.flame.poise == -1 and world.flame.radius() < held * 0.8, "a thrown flame does not burn low")
+		var fuel := world.flame.fuel
+		_idle(world, 120)
+		drunk.append(fuel - world.flame.fuel)
+		world.burst(moth.pos, Cast.reach(0.5), Cast.wound(0.5), 0.0, 0)
+		check.call(moth.hp <= 0, "a burst leaves a moth alive")
+	check.call(drunk[0] > 5.0 and drunk[1] > drunk[0] + 4.0, "a moth drinks %s" % [drunk])
 
 
 func _guard() -> void:
@@ -246,11 +218,11 @@ func _guard() -> void:
 	check.call(room.lit, "a bowl stays cold after its warden is broken")
 
 
-# A plain room with me beside a flame that was just set down, and one husk this far from it.
+# A plain room with me beside a flame that lies there, and one husk this far from it.
 func _with_husk(gap := 170.0) -> World:
 	var world := _with_daw()
 	world.foes.clear()
-	world.flame.set_down(world, world.heroes[0])
+	world.flame.drop(world)
 	var husk := world.spawn("husk", world.flame.pos + Vector2(gap, 0), 1)
 	husk.awake = true
 	husk.go("chase")
@@ -258,117 +230,27 @@ func _with_husk(gap := 170.0) -> World:
 	return world
 
 
-# A husk leaves me alone for a flame on the floor, warns, and stamps on it. A blow stops it.
-func _stamp() -> void:
-	var world := _with_husk()
-	var hero := world.heroes[0]
-	var from := world.flame.pos
-	var warned := -1
-	var fell := -1
-	hero.pos += Vector2(-60, 0)
-	var fuel := world.flame.fuel
-	for i in 240:
-		_idle(world, 1)
-		if warned < 0 and _names(world).has("telegraph"):
-			warned = i
-		if _names(world).has("stamp"):
-			fell = i
-			break
-	check.call(fell > 0 and warned >= 42 and fell - warned >= 24, "no husk stamps on a loose flame, or without a warning: %d, %d" % [warned, fell])
-	check.call(fuel - world.flame.fuel > Loose.BITE and hero.hp == hero.max_hp and not _names(world).has("hurt"), "a stamp takes %.1f" % (fuel - world.flame.fuel))
-	_idle(world, 30)
-	check.call(world.flame.pos.distance_to(from) > 60.0 and world.flame.pos.distance_to(hero.pos) > 60.0, "a stamped flame stays where it is")
-	# whoever stands beside it is hurt too
-	world = _with_husk()
-	_idle(world, 200)
-	check.call(_names(world).has("stamp") and _names(world).has("hurt"), "a stamp hurts nobody who stands by the flame")
-	world = _with_husk(30.0)
-	for i in 120:
-		_idle(world, 1)
-		if world.foes[0].state == "lift":
-			break
-	check.call(world.foes[0].state == "lift", "no foot is raised")
-	world.foes[0].hurt(world, 3, Vector2.RIGHT, 100.0, 0)
-	_idle(world, 50)
-	check.call(not _names(world).has("stamp") and world.foes[0].state != "lift", "a blow does not stop a stamp")
-
-
-# Not out of a hand, not in a bowl.
+# Husks have no eye for the flame, wherever it lies. In a bowl it burns as in a hand, and no thief dares to touch it.
 func _safe_places() -> void:
-	var world := _with_husk()
-	world.flame.take(world, world.heroes[0])
-	_idle(world, 300)
-	check.call(not _names(world).has("lure") and not _names(world).has("stamp") and not _names(world).has("gutter"), "a held flame is stamped on or gutters")
+	var world := _with_husk(60.0)
+	var from := world.flame.pos
+	world.heroes[0].pos += Vector2(-100, 0)
+	_idle(world, 200)
+	check.call(world.flame.pos == from, "a husk moves the flame")
 	world = World.new(21)
 	var room: Room = world.dungeon.rooms.filter(func(one: Room) -> bool: return one.task == Tasks.VIGIL)[0]
 	world.foes.clear()
 	world.god = true
 	world.heroes[0].pos = room.brazier + Vector2(-50, 0)
 	_idle(world, 1)
-	world.flame.drop(world)
+	world.flame.lay(world, world.heroes[0])
 	_idle(world, 2)
-	var husk := world.spawn("husk", room.brazier + Vector2(120, 0), room.id)
-	husk.awake = true
-	husk.go("chase")
+	var daw := world.spawn("daw", room.brazier + Vector2(120, 0), room.id)
+	daw.awake = true
+	daw.go("chase")
 	room.wave = 9
 	_idle(world, 300)
-	check.call(world.flame.nest and world.flame.loose == 0.0 and not _names(world).has("stamp") and not _names(world).has("gutter"), "a flame in a bowl is not safe")
-
-
-# Alone on the floor it burns down faster and faster. A hand gives it its strength back, though not at once.
-func _gutters() -> void:
-	var spent: Array[float] = []
-	for lies: bool in [false, true]:
-		var world := _with_husk()
-		world.foes.clear()
-		if not lies:
-			world.flame.take(world, world.heroes[0])
-		var reach := world.flame.radius()
-		for seconds: float in [1.9, 4.1]:
-			var fuel := world.flame.fuel
-			_idle(world, int(seconds * 60.0))
-			spent.append(fuel - world.flame.fuel)
-		if not lies:
-			continue
-		check.call(_names(world).count("gutter") >= 2 and world.flame.radius() < reach * 0.75, "nothing shows that the flame gutters")
-		world.flame.take(world, world.heroes[0])
-		var tired := world.flame.loose
-		_idle(world, 30)
-		check.call(world.flame.loose < tired and world.flame.loose > 0.0, "a hand mends the flame at once, or never")
-		_idle(world, 300)
-		check.call(world.flame.loose == 0.0, "a flame stays tired")
-	# and the blade in two hands grows cold with it
-	var wounds: Array[int] = []
-	for seconds: float in [0.5, 6.0]:
-		var world := _with_husk()
-		world.foes.clear()
-		_idle(world, int(seconds * 60.0))
-		var husk := world.spawn("husk", world.heroes[0].pos + Vector2(40, 0), 1)
-		world.heroes[0].swing = 2
-		world.heroes[0]._strike(world, Hero.HEAVY)
-		wounds.append(husk.max_hp - husk.hp)
-	check.call(wounds[0] == Hero.HEAVY[4] and wounds[1] <= Hero.HEAVY[4] / 2, "a guttering flame leaves the blade warm: %s" % [wounds])
-	check.call(absf(spent[2] - spent[0]) < 0.3 and spent[3] > spent[1] + 12.0, "a loose flame does not gutter: %s" % [spent])
-
-
-# Taken from under a raised foot it flares and throws them back. Taken a moment earlier it does not.
-func _snatched() -> void:
-	var pad := Pad.new()
-	pad.buttons = Pad.THROW
-	for late: bool in [false, true]:
-		var world := _with_husk(60.0)
-		var husk := world.foes[0]
-		for i in 200:
-			_idle(world, 1)
-			if husk.state == ("lift" if late else "lure"):
-				break
-		var from := husk.pos
-		_idle(world, 1, pad)
-		_idle(world, 12)
-		check.call(world.flame.in_hand(world.heroes[0]), "the flame can't be snatched")
-		check.call(_names(world).has("flare") == late, "a flame taken %s flares: %s" % ["in time" if late else "early", _names(world).has("flare")])
-		if late:
-			check.call(husk.state == "reel" and husk.pos.distance_to(from) > 30.0 and husk.max_hp - husk.hp <= 3, "the flare throws nobody back: %s, %d" % [husk.state, husk.max_hp - husk.hp])
+	check.call(world.flame.nest and world.flame.thief < 0 and world.flame.radius() > 200.0, "a flame in a bowl is not safe, or dark")
 
 
 # A hand too short says so, once for each press.
@@ -377,7 +259,7 @@ func _out_of_reach() -> void:
 	world.foes.clear()
 	var hero := world.heroes[0]
 	hero.pos = world.flame.pos + Vector2(0, 0)
-	world.flame.pos += Vector2(200, 0)
+	world.flame.pos += Vector2(Hero.REACHES + 20.0, 0)
 	for button: int in [Pad.THROW, Pad.USE]:
 		world.events.clear()
 		var pad := Pad.new()

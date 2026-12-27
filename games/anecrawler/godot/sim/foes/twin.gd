@@ -32,6 +32,10 @@ func open() -> bool:
 	return lit == (kind == "dusk")
 
 
+func minds_cold() -> bool:
+	return kind == "dusk"
+
+
 func _other(world: World) -> Twin:
 	for foe in world.bosses:
 		if foe != self and foe.hp > 0:

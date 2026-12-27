@@ -10,13 +10,12 @@ extends RefCounted
 #   ?at=fallen     a friend lies hurt in the dark across a fighting room, you hold the flame;  ?at=pass  foes between you and a friend.
 #                  Both with players=2 (the friend is a bot) or, in two tabs, in the address of both the host and the guest.
 #   ?at=down       alone on the floor among husks, the flame too weak to lift you
-#   ?at=stamp      husks run at a flame that lies loose, you stand by (god=1 keeps you alive; without bot=1 nobody helps it)
+#   ?at=dark       the flame lies far off beyond husks, and your blade begins to cool
 #   ?at=longing    the flame has been in your hands for long and wants your friend's (players=2)
-#   ?at=char       the flame lies and is about to burn down its wick (god=1);  ?at=mend  a friend is about to mend it (players=2, bot=1)
 #   ?at=end        or won: the last screen, after three husks at once
 #   ?at=feed       by a lit bowl with a choice of two    ?feeds=rime,thunder  what the flame has eaten
 #   ?host=1 opens the game to friends at once   ?join=CODE   ?server=ws://...   ?lag=150 (ms, both ways)
-#   ?relics=return,orbit   ?fuel=30   ?wick=40   ?hp=2   ?time=5 (a gust of the Bellows comes at 5.8)   ?god=1   ?bot=1 (plays by itself)
+#   ?relics=return,orbit   ?fuel=30   ?hp=2   ?time=5 (a gust of the Bellows comes at 5.8)   ?god=1   ?bot=1 (plays by itself)
 
 
 static func params() -> Dictionary:
@@ -80,9 +79,6 @@ static func apply(world: World, p: Dictionary) -> void:
 		_go(world, str(p.at))
 	if p.has("fuel"):
 		world.flame.fuel = float(p.fuel)
-	if p.has("wick"):
-		world.flame.wick = clampf(float(p.wick), Wick.LEAST, Flame.FULL)
-		world.flame.fuel = minf(world.flame.fuel, world.flame.wick)
 	if p.has("time"):
 		world.time = float(p.time)
 	if p.has("hp"):
@@ -96,19 +92,11 @@ static func _go(world: World, at: String) -> void:
 	if at == "feed":
 		_dishes(world)
 		return
-	if at == "stamp":
-		_stamped(world)
+	if at == "dark":
+		_dark(world)
 		return
 	if at == "down":
 		_felled(world)
-		return
-	if at == "char":
-		_charred(world)
-		return
-	if at == "mend":
-		_friends(world, "longing")
-		world.flame.wick = 45.0
-		world.flame.fuel = 40.0
 		return
 	var rooms := world.dungeon.rooms
 	var target := rooms[1]
@@ -244,27 +232,28 @@ static func hero_to_one(world: World, hero: Hero, p: Vector2) -> void:
 	hero.told = hero.pos
 
 
-# The flame set down in the middle of a room with husks all round it.
-static func _stamped(world: World) -> void:
+# The flame thrown as far as it goes from the door, at husks that are awake.
+static func _dark(world: World) -> void:
 	var room: Room = world.dungeon.rooms.filter(func(one: Room) -> bool: return one.kind == "fight" and one.task == Tasks.FIGHT)[1]
 	enter(world, room, Packs.HUDDLE)
-	var middle := room.center()
-	for i in 40:
-		var p := world.spot(room)
-		if p.distance_to(room.brazier) > 130.0 and p.distance_to(room.center()) < 260.0:
-			middle = p
-			break
-	hero_to(world, middle)
-	world.flame.pos = world.heroes[0].pos
-	world.flame.set_down(world, world.heroes[0])
-	hero_to(world, middle + Vector2(-95, 40))
+	var hero := world.heroes[0]
 	var n := 0
+	var to := hero.pos
+	for i in 24:
+		# not by the bowl, which it would light
+		var way := hero.pos.direction_to(room.center()).rotated(i * 0.13 * (1.0 if i % 2 == 0 else -1.0))
+		var p := Cast.falls(world, hero.pos, hero.pos + way * Flame.RANGE)
+		if p.distance_to(room.brazier) > World.KINDLE_REACH + 40.0 and p.distance_to(hero.pos) > to.distance_to(hero.pos) + 20.0:
+			to = p
 	for foe in world.foes:
 		if foe.room == room.id:
-			foe.pos = world.dungeon.slide(middle + Vector2.from_angle(n * 1.3 - 0.8) * (130.0 + 40.0 * n), Vector2.ZERO, foe.radius)
+			foe.pos = world.dungeon.slide(to + Vector2.from_angle(n * 1.3) * (60.0 + 34.0 * n), Vector2.ZERO, foe.radius)
 			foe.awake = true
 			foe.go("chase")
 			n += 1
+	world.flame.pos = to
+	world.flame.state = Flame.LYING
+	world.flame.far = 1.0
 
 
 # On the floor, with something still to try.
@@ -282,20 +271,9 @@ static func _felled(world: World) -> void:
 	world.heroes[0].hurt(world, 9, Vector2.LEFT, "husk")
 
 
-# The flame about to burn down its wick, and somebody in the way.
-static func _charred(world: World) -> void:
-	_stamped(world)
-	var hero := world.heroes[0]
-	world.flame.loose = Loose.ALONE - 0.3
-	for foe in world.foes:
-		if foe.awake:
-			foe.pos = world.dungeon.slide(world.flame.pos + world.flame.pos.direction_to(foe.pos) * 260.0, Vector2.ZERO, foe.radius)
-	hero_to(world, world.flame.pos + Vector2(-150, 60))
-
-
 # Puts a friend in place: on the host's screen a bot, on a guest's own screen the guest.
 static func arrive(world: World, hero: Hero, at: String) -> void:
-	if not at in ["fallen", "pass", "longing", "mend"] or hero.id == 0:
+	if not at in ["fallen", "pass", "longing"] or hero.id == 0:
 		return
 	hero.pos = world.dungeon.slide(_spots(world, world.dungeon.rooms[2])[1] + Vector2(0, 34 * (hero.id - 1)), Vector2.ZERO, Hero.RADIUS)
 	hero.told = hero.pos

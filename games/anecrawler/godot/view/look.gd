@@ -7,8 +7,6 @@ var level := 0.0
 var side := Vector2(0, -1.5)
 # of the light on it
 var tone := Hues.RIM
-# of a hero's blade, see actors.gd
-var heat := 0.0
 
 
 func follow(stage: Stage, p: Vector2, lit: bool, dt: float) -> void:

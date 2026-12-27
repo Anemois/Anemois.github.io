@@ -328,20 +328,21 @@ func _place_flame(a: Dictionary, b: Dictionary, part: float) -> void:
 	var flame := world.flame
 	var row: Array = a.l
 	flame.fuel = lerpf(row[5], b.l[5], part) * 0.1
-	flame.wick = row[18] * 0.1
 	flame.burning = row[6] > 0
-	flame.fed.assign(row[19].map(func(i: float) -> String: return Feeds.ALL[int(i)]))
+	flame.fed.assign(row[18].map(func(i: float) -> String: return Feeds.ALL[int(i)]))
 	var state := int(row[0])
 	var holder := int(row[1])
 	var moves := state in [Flame.FLYING, Flame.RETURNING, Flame.ROLLING]
 	if flame.ahead:
+		if flame.state == Flame.JUMPING:
+			# on its way into my hand, and the host hears of it when it is there
+			return
 		# not heard there yet, or my throw is still in the air there
 		if a.heard < _flame_at or moves and holder == world.mine:
 			if flame.state == Flame.HELD and flame.holder != world.mine:
 				flame.pos = world.heroes[flame.holder].pos + Vector2(20, 2)
 			return
 		flame.ahead = false
-	flame.loose = row[16] * 0.001
 	flame.yearn = row[17] * 0.001
 	flame.keeper = holder
 	var mine := holder == world.mine and state != Flame.LYING and state != Flame.FLYING and state != Flame.ROLLING and state != Flame.LEAPING
@@ -355,8 +356,9 @@ func _place_flame(a: Dictionary, b: Dictionary, part: float) -> void:
 	flame.to = Vector2(row[10], row[11])
 	flame.flight = row[12] * 0.001
 	flame.lock = int(row[13])
-	flame.poise = int(row[14])
+	flame.nest = row[14] > 0
 	flame.thief = int(row[15])
+	flame.far = row[16] * 0.01
 	flame.pos = (Vector2(row[2], row[3]) * 0.1).lerp(Vector2(b.l[2], b.l[3]) * 0.1, part)
 	flame.z = lerpf(row[4], b.l[4], part)
 	if state == Flame.FLYING and flame.lock == world.mine:
@@ -424,8 +426,8 @@ func _play(e: Dictionary) -> void:
 		"take":
 			if e.id == world.mine and e.get("ripe", false):
 				Bond.burst(world, world.heroes[world.mine])
-			elif e.id == world.mine and world.heroes[world.mine].relics.has(Relics.CATCH) and world.flame.burning:
-				world.burst(world.heroes[world.mine].pos, Flame.PALM_REACH, Flame.PALM_WOUND, Flame.PALM_SHOVE, world.mine)
+			elif e.id == world.mine and e.get("far", 0.0) > 0.0:
+				Cast.opens(world, world.heroes[world.mine], e.far)
 	Feeds.echo(world, e)
 	e["told"] = true
 	world.events.append(e)

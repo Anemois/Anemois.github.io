@@ -170,8 +170,8 @@ func _pitch() -> void:
 	var foe := _husk(a.pos + Vector2(200, 0), 60)
 	_throw(foe.pos, 40)
 	check.call(_pools().size() == 1, "thrown pitch leaves %d pools" % _pools().size())
-	a.pos = world.flame.pos + Vector2(-60, 0)
-	_go(2, _pad(a.pos, Pad.THROW))
+	a.pos = world.flame.pos + Vector2(-50, 0)
+	_go(9, _pad(a.pos, Pad.THROW))
 	check.call(world.flame.in_hand(a), "the flame can't be fetched from its pool")
 	var before := foe.hp
 	foe.pos = _pools()[0].pos
@@ -190,9 +190,24 @@ func _thunder() -> void:
 	check.call(one.hp < 14 and two.hp < 14, "a quick blow does not leap on: %d, %d" % [one.hp, two.hp])
 	_room([Feeds.THUNDER])
 	var foes: Array[Foe] = []
-	for i in 4:
-		foes.append(_husk(a.pos + Vector2(110 + i * 95, 20 * (i % 2)), 40))
-	_throw(foes[0].pos, 90)
+	for off: Vector2 in [Vector2(300, 0), Vector2(235, -85), Vector2(150, -120), Vector2(60, -140)]:
+		foes.append(_husk(a.pos + off, 40))
+		# rooted to the spot
+		foes[-1].go("reel")
+		foes[-1].t = -99.0
+	# a short throw leaps once, a far one all the way, and what is drawn before it is what it does
+	check.call(Feeds.chain_from(world, foes[0].pos, 0.0).size() == 1 and Feeds.chain_from(world, foes[0].pos, 1.0).size() == 4, "the leaps do not grow with the throw")
+	var said := Feeds.chain_from(world, foes[0].pos, Cast.force(a.pos.distance_to(foes[0].pos))).map(func(foe: Foe) -> int: return foe.id)
+	_throw(foes[0].pos, 20)
+	var went: Array[int] = []
+	var beats := 0
+	for i in 160:
+		_go(1)
+		beats += int(world.flame.beat > 0.0)
+		for id in world.flame.burned:
+			if not went.has(id):
+				went.append(id)
+	check.call(went == Array(said, TYPE_INT, "", null) and beats >= 20, "it leapt to %s, and %s was drawn; %d steps on them" % [went, said, beats])
 	check.call(foes.all(func(foe: Foe) -> bool: return foe.hp < 40), "the leaps reached %s" % [foes.map(func(foe: Foe) -> int: return foe.hp)])
 	check.call(world.flame.state == Flame.LYING and world.flame.pos.distance_to(foes[3].pos) < 60.0, "it lies %.0f from the last" % world.flame.pos.distance_to(foes[3].pos))
 	_room([Feeds.THUNDER], 300.0, 2)
@@ -210,14 +225,14 @@ func _pairs() -> void:
 	_room([Feeds.RIME, Feeds.THUNDER])
 	var foes: Array[Foe] = []
 	for i in 3:
-		foes.append(_husk(a.pos + Vector2(120 + i * 120, 0)))
-	_throw(foes[0].pos, 70)
+		foes.append(_husk(a.pos + Vector2(310 - i * 110, 0)))
+	_throw(foes[0].pos, 130)
 	check.call(foes.all(func(foe: Foe) -> bool: return foe.state == "frozen"), "hail freezes %s" % [foes.map(func(foe: Foe) -> String: return foe.state)])
 	# pitch and thunder: a pool under each leap
 	_room([Feeds.THUNDER, Feeds.PITCH])
 	for i in 3:
-		_husk(a.pos + Vector2(120 + i * 120, 0), 60)
-	_throw(a.pos + Vector2(120, 0), 70)
+		_husk(a.pos + Vector2(310 - i * 110, 0), 60)
+	_throw(a.pos + Vector2(310, 0), 130)
 	check.call(world.coals.size() >= 3, "wildfire leaves %d pools" % world.coals.size())
 	# rime and pitch: first the ice, then the fire bursts it
 	_room([Feeds.RIME, Feeds.PITCH])
@@ -245,7 +260,7 @@ func _twice() -> void:
 	_room([Feeds.THUNDER, Feeds.THUNDER])
 	for i in 6:
 		_husk(a.pos + Vector2(100 + 70 * (i % 4), -60 + 75 * (i / 4)), 40)
-	_throw(a.pos + Vector2(100, -60), 120)
+	_throw(a.pos + Vector2(310, -60), 260)
 	check.call(_heard("leap") > Feeds.LEAPS, "the storm leaps only %d times" % _heard("leap"))
 
 

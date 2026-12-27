@@ -27,7 +27,7 @@ func choose(world: World, hero: Hero, tips: Tips) -> String:
 	_leapt -= World.DT
 	var flame := world.flame
 	if not tips.known.has("shatter") and world.foes.any(func(foe: Foe) -> bool: return foe.state == "frozen" and foe.pos.distance_to(hero.pos) < 420.0):
-		return "Frozen!  Strike before it thaws." if not flame.in_hand(hero) else "Frozen!  Throw the flame, then strike."
+		return "Frozen!  Strike before it thaws." if not flame.in_hand(hero) else "Frozen!  A blow with both hands breaks them."
 	if _leapt > 0.0 and flame.state == Flame.LYING and not tips.known.has("leap"):
 		return "The flame leapt away.  Go and get it."
 	if flame.in_hand(hero) and Feeds.depth(world, Feeds.PITCH) > 0 and not tips.known.has("drip") \

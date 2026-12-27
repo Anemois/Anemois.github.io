@@ -33,7 +33,7 @@ static func plate(hud: Hud, dish: Dictionary) -> void:
 	var middle := hud.size.x * 0.5
 	var y := hud.size.y
 	var tint: Color = Feeds.COLORS[dish.feed]
-	if _fighting(world, hud.stage.me()):
+	if fighting(world, hud.stage.me()):
 		# no card over a fight
 		Type.write(hud, "E  feed it " + Feeds.NAMES[dish.feed], Vector2(middle, y - 38), 20, tint.lerp(Color.WHITE, 0.25))
 		return
@@ -54,5 +54,5 @@ static func plate(hud: Hud, dish: Dictionary) -> void:
 	Type.write(hud, line, Vector2(middle, y - 38), 20, Art.EMBER)
 
 
-static func _fighting(world: World, hero: Hero) -> bool:
+static func fighting(world: World, hero: Hero) -> bool:
 	return world.foes.any(func(foe: Foe) -> bool: return foe.awake and foe.hp > 0 and foe.kind != "daw" and foe.pos.distance_to(hero.pos) < 420.0)

@@ -6,7 +6,7 @@ const FOES := {
 	"husk": "It leans back before it strikes.  Step away then.",
 	"shade": "No body in the dark.  Strike it in the light.",
 	"warden": "Light turns it to stone.  Break it in the dark.",
-	"snuffer": "Moths drink the flame.  Set it down, and they burn.",
+	"snuffer": "Moths drink the flame.  Strike them first.",
 	"daw": "It steals a thrown flame.  Strike the thief.",
 	"drinker": "Leave the flame lying, then strike its open heart.",
 	"dusk": "Dusk bleeds only in light, Glare only in the dark.",
@@ -15,21 +15,18 @@ const FOES := {
 }
 # what avoids exactly the blow that somebody keeps taking
 const BLOWS := {
-	"husk": "Arm back means a blow.  Step away from it.",
+	"husk": FOES.husk,
 	"shade": "Its eyes flare, then it leaps.  Step aside.",
 	"warden": "Walk out of the circle before the arm falls.",
 }
-const MANY := "Too many at once.  Back into the doorway."
+const MANY := "Too many at once.  They won't follow into a lit room."
 # floors whose law is worth a word when it first bites
 const LAWS := {
-	"hiss": "Water drowns a lying flame.  Set it on stone.",
+	"hiss": "Water drowns a lying flame.  Throw it on stone.",
 	"breath": "Wind is coming.  A lying flame will roll with it.",
 	"ignite": "Brush burns whoever stands in it.",
-	"lure": "They run to stamp it out.  Snatch it away.",
-	"gutter": "A flame on the floor dies.  Pick it up.",
-	"snatch": "The dark took the flame.  Get it back.",
-	"char": "Left alone, the flame burns down its wick.",
-	"hands": "In tired hands the wick burns.  Throw your friend the flame.",
+	"snatch": "The dark tore the flame away.  Fetch it back.",
+	"cooled": "Your blade is cold.  Light warms it again.",
 }
 # a line about a foe counts as read after so many seconds, and leaves again
 const READ := 3.0
@@ -60,8 +57,6 @@ var _said := ""
 var _law := ""
 var _law_t := 0.0
 var _glad_t := 0.0
-# the way back, once the wick has burnt
-var _mend_t := 0.0
 var _weak_t := 0
 var _friend_t := 0
 var _feeds := FeedTips.new()
@@ -94,9 +89,6 @@ func hear(e: Dictionary, world: World, my_id: int) -> void:
 		"throw":
 			if e.id == my_id:
 				learn("throw")
-		"set":
-			if e.id == my_id:
-				learn("set")
 		"dash":
 			if e.id == my_id and known.has("strike"):
 				learn("dash")
@@ -115,17 +107,15 @@ func hear(e: Dictionary, world: World, my_id: int) -> void:
 		"glad":
 			learn("glad")
 			_glad_t = 0.0
-		"regrow":
-			if e.why == "pass" or not Bond.party(world):
-				_mend_t = 0.0
-		"hiss", "breath", "ignite", "snatch", "lure", "gutter", "char":
-			var what: String = "hands" if e.get("why", "") == "hands" else e.name
-			if e.name == "char" and not known.has("char") and not known.has("hands"):
-				_mend_t = 7.0
-			if not known.has(what):
-				_law = what
-				_law_t = 6.0
-				learn(what)
+		"cooled":
+			if e.id == my_id and world.flame.burning and _fights(world, world.heroes[my_id]):
+				_teach(e.name)
+		"hiss":
+			# to whoever threw it there
+			if e.id == my_id:
+				_teach(e.name)
+		"breath", "ignite", "snatch":
+			_teach(e.name)
 		"woken":
 			_woken_t = 3.5
 		"shut":
@@ -152,14 +142,23 @@ func hear(e: Dictionary, world: World, my_id: int) -> void:
 				learn("stairs")
 
 
+func _teach(law: String) -> void:
+	if not known.has(law):
+		_law = law
+		_law_t = 6.0
+		learn(law)
+
+
+func _fights(world: World, hero: Hero) -> bool:
+	return world.foes.any(func(foe: Foe) -> bool: return foe.awake and foe.hp > 0 and foe.pos.distance_to(hero.pos) < 480.0)
+
+
 func advance(world: World, hero: Hero, dt: float) -> void:
 	_blow_t -= dt
 	_lesson_t -= dt
 	_woken_t -= dt
 	_law_t -= dt
 	_glad_t -= dt
-	if _law_t <= 0.0:
-		_mend_t -= dt
 	_next = _choose(world, hero)
 	if text != "" and _next != text and _of_foes(text) != "" and not _sees(world, hero, _of_foes(text)):
 		# gone, and so is what there was to say about it
@@ -240,7 +239,7 @@ func _choose(world: World, hero: Hero) -> String:
 		if tip != "":
 			return tip
 	if not flame.burning:
-		return "The flame is out.  Carry it to a burning bowl, quick."
+		return "The flame is out.  Carry it to a burning brazier, quick."
 	var split := world.dungeon.room_at(hero.pos)
 	if split != null and split.task == Tasks.RIFT and not split.lit:
 		var line := _in_rift(world, hero, split)
@@ -260,16 +259,17 @@ func _choose(world: World, hero: Hero) -> String:
 	var fed := _feeds.choose(world, hero, self)
 	if fed != "":
 		return fed
+	if _law_t > 0.0 and (_law == "cooled" and hero.warm <= 0.0 or _law in ["hiss", "snatch"] and flame.lies_open()):
+		# said while it is so, or it means nothing
+		return LAWS[_law]
 	# nobody can heed more than the first button at first
 	if known.has("strike"):
 		_foe = _pressing(world, hero, FOES.keys().filter(func(kind: String) -> bool: return not known.has(kind)))
 		if _foe != "":
 			return FOES[_foe]
 	_foe = ""
-	if _law_t > 0.0:
+	if _law_t > 0.0 and _law != "cooled":
 		return LAWS[_law]
-	if _mend_t > 0.0 and flame.wick < Flame.FULL:
-		return "Your friend's hands mend the wick.  Throw them the flame." if Bond.party(world) else "A kill with the flame in hand mends the wick."
 	if flame.fuel < Flame.REVIVE and not known.has("weak2"):
 		_weak_t += 1
 		if _weak_t > 400:
@@ -284,31 +284,27 @@ func _choose(world: World, hero: Hero) -> String:
 	# who joins later finds the first brazier burning
 	if not known.has("light") and not with_friend and not world.dungeon.rooms[0].lit:
 		return "W A S D  move.   Bring the flame to the cold brazier."
-	var fighting := false
-	for foe in world.foes:
-		fighting = fighting or (foe.awake and foe.pos.distance_to(hero.pos) < 480.0)
+	var fighting := _fights(world, hero)
 	if fighting and not known.has("strike"):
 		return "Left click  strike"
 	if fighting and not known.has("throw") and flame.in_hand(hero):
-		return "Right click  throw the flame, then strike with both hands"
+		return "Right click  throw the flame.  The further, the harder."
 	if Bond.party(world) and known.has("strike"):
 		var near := world.here.any(func(one: Hero) -> bool: return one != hero and not one.down and one.pos.distance_to(hero.pos) < Bond.REACH)
 		if fighting and near and flame.in_hand(hero) and not known.has("pass"):
 			return "Right click on your friend  throw them the flame"
 		if fighting and with_friend and not known.has("beckon"):
-			return "Both hands free:  hit hard.   Right click  call the flame"
+			return "In your friend's light you hit hard.   Right click  call the flame"
 	if world.gift_for(hero) != null and not known.has("relic"):
 		return "Choose one relic"
 	var boss_near := world.boss != null and world.boss.awake
 	if flame.state == Flame.LYING and not flame.nest and not boss_near and not known.has("take") and known.has("throw"):
-		return "Right click near the flame  take it back"
-	if fighting and not known.has("set") and known.has("take") and flame.in_hand(hero) and not hero.relics.has(Relics.ORBIT):
-		return "E  set the flame down, strike twice, take it up"
+		return "Go to the flame.  Right click  take it back"
 	if fighting and not known.has("dash"):
 		return "Space  dash through a blow"
 	var room := split
 	if room != null and not room.lit and room.task == Tasks.VIGIL and not known.has("bowl"):
-		return "E at the bowl  lay the flame in it, and guard it" if flame.in_hand(hero) else "The flame has to lie in this bowl.  Guard it."
+		return "E at the brazier  lay the flame in it, and guard it" if flame.in_hand(hero) else "The flame has to lie in this brazier.  Guard it."
 	if room != null and not room.lit and room.task == Tasks.CANDLES and not known.has("candles"):
 		return "Bring the flame past every candle.  All must burn at once."
 	if room != null and not fighting:
@@ -355,7 +351,7 @@ func _lying(world: World, hero: Hero) -> String:
 	if near and (not known.has("grip") or not Bond.can_lift(world)):
 		return "Left click  hold its ankle, and your friend hits harder" if not known.has("grip") else "Too weak to lift you.  Left click  hold their ankles"
 	if not Bond.can_lift(world):
-		return "Too weak to lift you.  Kills and new bowls feed it."
+		return "Too weak to lift you.  Kills and new braziers feed it."
 	if not known.has("beckon2"):
 		return "W A S D  crawl to the light    Right click  call your friend"
 	if world.is_lit(hero.pos):
@@ -372,9 +368,11 @@ func _lying_alone(world: World, hero: Hero) -> String:
 		return "W A S D  crawl to the flame.  Its light lifts you."
 	if foe != null and foe.kind in ["shade", "warden"] and foe.lit != (foe.kind == "shade") and world.flame.burning:
 		return "W A S D  crawl to the light, then strike" if foe.kind == "shade" else "Crawl out of the light, then strike its ankle"
+	if foe != null and Fallen.ankle(world, hero, hero.pos) == null:
+		return "W A S D  crawl to the nearest of them"
 	if foe != null:
 		return "Left click  at its ankles.  A kill " + ("lights the flame." if not world.flame.burning else ("calls the flame." if Fallen.strong(world, hero) else "feeds the flame."))
-	return "W A S D  crawl to a burning bowl"
+	return "W A S D  crawl to a burning brazier"
 
 
 # In a room with a rift. First what cannot wait, also for those who know it: a foe that comes at me, and what I do wrong.
@@ -403,7 +401,7 @@ func _amiss(world: World, hero: Hero, room: Room) -> String:
 	var mine := world.flame.in_hand(hero)
 	match room.wrong:
 		"beside":
-			var near := not mine and hero.pos.distance_to(world.flame.pos) < Hero.GRAB
+			var near := not mine and hero.pos.distance_to(world.flame.pos) < Hero.REACHES
 			return "Not there.  Right click  take it up again" if near else "Not there.  The flame must lie on orange."
 		"cold":
 			return "Blue wants empty hands.  Take the flame to orange." if mine or world.flame.state == Flame.LYING else "Blue wants empty hands:  yours."
@@ -438,7 +436,7 @@ func _rift(world: World, hero: Hero, room: Room) -> String:
 	if flame.state == Flame.LYING:
 		if room.bank(flame.pos) != room.bank(hero.pos):
 			return "Stay.  The flame has to come over to you." if friend else "Run round and fetch the flame"
-		return "Right click  take the flame" if hero.pos.distance_to(flame.pos) < Hero.GRAB + 40.0 else "Fetch the flame"
+		return "Right click  take the flame" if hero.pos.distance_to(flame.pos) < Hero.REACHES else "Fetch the flame"
 	if not friend or flame.state == Flame.FLYING:
 		return ""
 	return "Blue wants you, orange wants the flame" if over else ("The flame has to come over to you.  Right click  call it" if room.bank(flame.pos) != room.sun else "Run round to the blue plate")

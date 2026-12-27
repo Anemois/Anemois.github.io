@@ -9,11 +9,8 @@ const NEAR_FALLEN := 120.0
 const PASSING := 34.0
 const REACH := 520.0
 # the flame has to be in the same hands for so many seconds of fighting until it longs for others. Then a catch bursts and
-# feeds it, mends its wick, and gives both a life back; before that it is only a catch.
+# feeds it, and gives both a life back; before that it is only a catch.
 const RIPE := 9.0
-# how much longer it bears the same hands before it burns down its wick in them, and seconds for each piece
-const PATIENCE := 5.0
-const FRET := 3.0
 const GULP := 14.0
 const CATCH_REACH := 135.0
 const CATCH_WOUND := 5
@@ -71,28 +68,6 @@ static func long_for(world: World, dt: float) -> void:
 	flame.yearn += dt
 	if was < RIPE and flame.yearn >= RIPE:
 		world.emit("yearn", flame.pos, {"id": flame.holder})
-	elif flame.yearn > RIPE and not _wanted(world):
-		# nobody there to take it: it waits
-		flame.yearn = was
-	elif flame.yearn >= RIPE + PATIENCE:
-		flame.yearn -= FRET
-		Wick.blacken(world, Wick.PIECE, "hands")
-	if was < RIPE + PATIENCE - FRET and flame.yearn >= RIPE + PATIENCE - FRET:
-		world.emit("fret", flame.pos, {"id": flame.holder})
-
-
-# Is there somebody up who could take it now? A boss it fears more than any hands.
-static func _wanted(world: World) -> bool:
-	var flame := world.flame
-	var room := world.dungeon.room_at(flame.pos)
-	if room == null or room.lit or room.kind == "boss":
-		return false
-	return world.here.any(func(hero: Hero) -> bool: return hero.id != flame.holder and not hero.down and hero.pos.distance_to(flame.pos) < REACH and world.dungeon.clear_line(hero.pos, flame.pos))
-
-
-# 0 until its patience begins to run out, 1 when the next piece of the wick goes.
-static func frets(flame: Flame) -> float:
-	return clampf((flame.yearn - RIPE - PATIENCE + FRET) / FRET, 0.0, 1.0)
 
 
 # ---- The pass ----
@@ -149,7 +124,6 @@ static func caught(world: World, hero: Hero, was_ripe: bool) -> void:
 	flame.take(world, hero, true, was_ripe)
 	if flame.gift:
 		flame.gift = false
-		Wick.mend(world, Wick.PASS, "pass")
 		flame.feed(world, GULP, hero.pos)
 		# and it warms them both, whoever threw it and whoever caught it: a life back for each
 		hero.heal(world)
@@ -174,7 +148,7 @@ static func _saved(world: World, hero: Hero, by: int) -> void:
 	flame.state = Flame.HELD
 	flame.nest = false
 	flame.thief = -1
-	flame.poise = 0
+	flame.far = 0.0
 	flame.holder = hero.id
 	flame.keeper = hero.id
 	flame.yearn = 0.0
@@ -291,7 +265,7 @@ static func _last_hope(world: World) -> Hero:
 		return null
 	for hero in world.here:
 		var gap := hero.pos.distance_to(flame.pos)
-		if gap < flame.radius() and world.dungeon.clear_line(flame.pos, hero.pos) and (best == null or gap < best.pos.distance_to(flame.pos)):
+		if gap < Fallen.reach(flame) and world.dungeon.clear_line(flame.pos, hero.pos) and (best == null or gap < best.pos.distance_to(flame.pos)):
 			best = hero
 	return best
 
@@ -306,13 +280,12 @@ static func not_alone_in_the_dark(world: World) -> void:
 	flame.lock = -1
 	flame.nest = false
 	flame.thief = -1
-	flame.poise = 0
+	flame.far = 0.0
 	flame.holder = hero.id
 	flame.t = 0.0
 	flame.z = 0.0
 	flame.pos = world.dungeon.slide(hero.pos, Vector2(14, 6), 6.0)
 	flame.burning = true
-	flame.wick = maxf(flame.wick, Flame.REVIVE + 15.0)
 	flame.fuel = maxf(flame.fuel, Flame.REVIVE + 15.0)
 
 

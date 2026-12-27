@@ -274,11 +274,17 @@ static func settle(world: World, p: Vector2) -> Vector2:
 	return p
 
 
-# The stone keeps a flame that lies on the sun plate from guttering, and out of the wind. Not from feet.
+# A flame that lies on a plate burns there as in a bowl, and out of the wind.
 static func cradled(world: World) -> bool:
 	var room := world.dungeon.room_at(world.flame.pos)
 	return room != null and not room.lit and not room.plates.is_empty() \
 		and (world.flame.pos.distance_to(room.plates[0]) < PLATE or world.flame.pos.distance_to(room.plates[1]) < PLATE)
+
+
+# The moon plate gives no light, but whoever stands guard on it keeps a blade that bites.
+static func moonlit(world: World, p: Vector2) -> bool:
+	var room := world.dungeon.room_at(p)
+	return room != null and not room.lit and not room.plates.is_empty() and p.distance_to(moon(room)) < STAND
 
 
 static func throws(world: World, foe: Foe, heavy: bool) -> float:
@@ -297,7 +303,6 @@ static func plunge(world: World, foe: Foe) -> void:
 	world.kills += 1
 	world.stop(5, foe.struck)
 	world.emit("plunge", foe.pos, {"kind": foe.kind, "foe": foe.id, "by": foe.struck, "angle": foe.push.angle(), "speed": foe.push.length()})
-	Wick.fed(world)
-	world.flame.feed(world, foe.ember * Loose.hunger(world), foe.pos)
+	world.flame.feed(world, foe.ember, foe.pos)
 	if foe.struck >= 0:
 		world.heroes[foe.struck].killed(world)

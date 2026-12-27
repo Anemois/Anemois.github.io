@@ -42,12 +42,12 @@ const RECIPES := {
 	"wings": [0.6, [[N, 500, 1500, 0.9, 1.0, 0.12], [N, 2600, 700, 0.35, 2.0, 0.02], [S, 92, 60, 0.3, 1.4, 0.05]]],
 	"steal": [0.85, [[N, 4200, 380, 0.9, 1.9, 0.0], [S, 1318, 1980, 0.16, 2.2, 0.0], [B, 880, 330, 0.30, 1.2, 0.04], [S, 100, 42, 0.7, 1.4, 0.0]]],
 	"set": [0.4, [[S, 175, 120, 0.5, 2.0, 0.0], [N, 1100, 300, 0.4, 2.6, 0.0], [S, 392, 392, 0.12, 1.4, 0.06]]],
-	"whimper": [0.5, [[S, 880, 590, 0.20, 1.1, 0.05], [S, 1330, 880, 0.07, 1.4, 0.05], [N, 5200, 2400, 0.35, 1.8, 0.02]]],
-	"stamp": [0.5, [[N, 1200, 90, 1.0, 2.4, 0.0], [S, 92, 30, 1.0, 1.3, 0.0], [N, 7000, 3200, 0.5, 1.6, 0.03]]],
-	# dry wood that cracks, three times, and falls
-	"char": [0.75, [[N, 8200, 2600, 0.8, 9.0, 0.0], [N, 6400, 1500, 0.75, 6.0, 0.13], [N, 4200, 700, 0.8, 4.5, 0.27], [B, 196, 82, 0.20, 1.6, 0.02], [S, 104, 44, 0.55, 1.8, 0.27]]],
+	# the light comes back: air that is drawn in and thrown out, and a warm fifth over it
+	"opens": [0.95, [[N, 220, 3400, 1.0, 1.7, 0.08], [S, 58, 104, 0.95, 1.5, 0.03], [S, 294, 440, 0.18, 1.5, 0.05], [S, 587, 880, 0.10, 1.7, 0.08]]],
+	# hot iron goes grey: a hiss that ends in a tick
+	"tick": [0.42, [[N, 8200, 3600, 0.45, 1.5, 0.02], [S, 2350, 1900, 0.20, 6.0, 0.0], [S, 1480, 1400, 0.12, 5.0, 0.16]]],
 	# a warm chord that climbs
-	"regrow": [1.5, [[S, 262, 262, 0.22, 1.5, 0.02], [S, 330, 330, 0.19, 1.4, 0.14], [S, 392, 392, 0.17, 1.3, 0.28], [S, 523, 527, 0.18, 1.2, 0.42], [S, 1047, 1050, 0.05, 1.4, 0.44], [N, 500, 2600, 0.35, 1.6, 0.3]]],
+	"spark": [1.5, [[S, 262, 262, 0.22, 1.5, 0.02], [S, 330, 330, 0.19, 1.4, 0.14], [S, 392, 392, 0.17, 1.3, 0.28], [S, 523, 527, 0.18, 1.2, 0.42], [S, 1047, 1050, 0.05, 1.4, 0.44], [N, 500, 2600, 0.35, 1.6, 0.3]]],
 	"long": [1.3, [[S, 659, 659, 0.15, 1.4, 0.02], [S, 988, 988, 0.11, 1.3, 0.16], [S, 1319, 1319, 0.05, 1.4, 0.3]]],
 	# stone turning over in stone, with a note that asks for haste
 	"turning": [1.5, [[N, 240, 520, 1.0, 0.5, 0.15], [B, 46, 70, 0.42, 0.6, 0.15], [S, 392, 392, 0.17, 2.6, 0.02], [S, 494, 494, 0.16, 1.7, 0.5], [S, 587, 587, 0.17, 1.0, 1.0]]],
@@ -75,7 +75,7 @@ const RECIPES := {
 # event -> [sound, loudness in dB]. All recipes are made equally loud first (_level), so these can be compared: small things
 # that happen often lie under -10, a thing to react to round -5, the burst highest.
 const FOR := {
-	"dash": ["dash", -12], "throw": ["throw", -7], "burst": ["land", 2], "thud": ["hit", -14],
+	"dash": ["dash", -12], "throw": ["throw", -7], "thud": ["hit", -14],
 	"lit": ["lit", -3], "relight": ["lit", -6], "door": ["door", -6], "relic": ["relic", -5], "edge": ["lit", -10], "orbit": ["take", -12], "recall": ["throw", -10],
 	"clang": ["clang", -10], "smoke": ["dash", -16], "slam": ["slam", 0], "crash": ["slam", 0], "claw": ["swing", -9], "lunge": ["heavy", -7],
 	"sweep": ["heavy", -4], "charge": ["roar", -5], "ring": ["out", -3], "call": ["roar", -5], "break": ["kill", -3], "drink": ["roar", -5],
@@ -85,12 +85,12 @@ const FOR := {
 	"vigil": ["lit", -6], "snuffed": ["out", -10], "chill": ["gust", -8], "mend": ["door", -4], "swap": ["throw", -7], "putt": ["heavyhit", -4], "oath": ["lit", -3],
 	"heart": ["relic", -4], "oil": ["lit", -5], "prowl": ["dash", -10], "bank": ["take", -15],
 	"shroud": ["heavyhit", -8], "gift": ["take", -14], "beckon": ["beckon", -6], "frost": ["frost", -1], "saved": ["saved", -2], "lifted": ["relic", -6], "turn": ["warn", -12], "kindle": ["throw", -12],
-	"ice": ["ice", -4], "frozen": ["ice", -13], "thaw": ["shatter", -17], "shatter": ["shatter", 0], "leap": ["leap", -4], "arc": ["leap", -11], "jolt": ["leap", -10], "rope": ["leap", -5],
+	"ice": ["ice", -4], "frozen": ["ice", -13], "thaw": ["shatter", -17], "shatter": ["shatter", 0], "arc": ["leap", -11], "jolt": ["leap", -10], "rope": ["leap", -5],
 	"fed": ["feeding", 0], "dish": ["set", -9], "dust": ["out", -13], "pool": ["whoosh", -6], "fence": ["whoosh", -6],
 	"plunge": ["plunge", -3], "hop": ["hush", -9], "rift": ["rift", -2], "warmed": ["warmed", -6], "watched": ["watched", -6], "amiss": ["amiss", -5], "woken": ["roar", -5], "hushed": ["dash", -14], "turning": ["turning", -3], "turned": ["turned", -3],
 	"shut": ["gate", 1],
-	"cry": ["caw", -5], "dive": ["wings", -6], "steal": ["steal", -2], "fall": ["clang", -8], "set": ["set", -8], "flee": ["wings", -9],
-	"comes": ["warn", -13], "held": ["hit", -6], "spark": ["regrow", -4], "called": ["throw", -7], "lure": ["hiss", -10], "gutter": ["whimper", -6], "stamp": ["stamp", -4], "flare": ["saved", -4], "yearn": ["long", -6], "glad": ["relic", -6], "char": ["char", -3], "fret": ["whimper", -5],
+	"cry": ["caw", -5], "dive": ["wings", -6], "steal": ["steal", -2], "fall": ["clang", -8], "lay": ["set", -8], "flee": ["wings", -9],
+	"comes": ["warn", -13], "held": ["hit", -6], "spark": ["spark", -4], "opens": ["opens", 1], "cooled": ["tick", -8], "stir": ["grind", -3], "jump": ["dash", -10], "called": ["throw", -7], "yearn": ["long", -6], "glad": ["relic", -6],
 }
 
 # how loud a recipe is at 0 dB, and the highest it may reach
@@ -187,9 +187,18 @@ func hear(e: Dictionary, from: Vector2) -> void:
 			play("chime", far - 5.0, [1.0, 1.125, 1.335, 1.5, 2.0][clampi(int(e.n), 1, 5) - 1])
 		"ring":
 			play("bell" if e.get("wide", 0.0) > 0.0 else "out", far - 3.0, 1.0)
-		"regrow":
-			# a kill only hums, a friend's catch sings
-			play("regrow" if e.n >= 8.0 else "take", far - (4.0 if e.n >= 8.0 else 16.0), 1.0 if e.n >= 8.0 else 0.7)
+		"burst":
+			# a puff, or a blow
+			var power := clampf((e.r - 44.0) / 94.0, 0.0, 1.0)
+			play("land", far + 2.0 - 8.0 * (1.0 - power), 1.35 - 0.4 * power)
+		"kill" when e.kind == "warden":
+			# stone comes down, and something in it rings
+			play("slam", far + 2.0, 0.7)
+			play("shatter", far - 4.0, 0.6)
+			play("grind", far - 4.0, 0.8)
+		"leap":
+			# each one higher than the last
+			play("leap", far - 3.0, 0.85 + 0.12 * minf(float(e.n), 8.0))
 		"wake":
 			if e.kind == "daw":
 				play("caw", far - 12.0, 1.35)

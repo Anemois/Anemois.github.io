@@ -30,7 +30,7 @@ func _initialize() -> void:
 		FightsTest.new(check).all()
 		RulesTest.new(check).all()
 		BondsTest.new(check).all()
-		WickTest.new(check).all()
+		CastsTest.new(check).all()
 		RiftsTest.new(check).all()
 		FirstsTest.new(check).all()
 		FeedsTest.new(check).all()
@@ -45,7 +45,7 @@ func _initialize() -> void:
 	FightsTest.new(check).all()
 	RulesTest.new(check).all()
 	BondsTest.new(check).all()
-	WickTest.new(check).all()
+	CastsTest.new(check).all()
 	RiftsTest.new(check).all()
 	FirstsTest.new(check).all()
 	LoudTest.new(check).all()
@@ -118,14 +118,14 @@ func _flame() -> void:
 	_idle(world, 60)
 	check(world.flame.state == Flame.LYING, "the flame does not land")
 	check(world.flame.pos.distance_to(hero.pos + Vector2(120, 0)) < 8.0, "the flame lands elsewhere")
-	hero.pos = world.flame.pos + Vector2(60, 0)
-	_idle(world, 2, pad)
+	hero.pos = world.flame.pos + Vector2(50, 0)
+	_idle(world, 9, pad)
 	check(world.flame.in_hand(hero), "the flame can't be taken back")
 	hero.relics.append(Relics.RETURN)
 	pad.aim = hero.pos + Vector2(-200, 0)
-	_idle(world, 1)
+	_idle(world, 14)
 	_idle(world, 1, pad)
-	_idle(world, 60)
+	_idle(world, 60 + int(Flame.RECALL * 60.0))
 	check(world.flame.state == Flame.LYING and world.flame.pos.distance_to(hero.pos) > 120.0, "the second throw")
 	_idle(world, 1, pad)
 	_idle(world, 80)
@@ -262,9 +262,10 @@ func _relics() -> void:
 	hero = world.heroes[0]
 	hero.relics.append(Relics.CATCH)
 	world.flame.drop(world)
+	world.flame.far = 1.0
 	var near := world.spawn("husk", hero.pos + Vector2(60, 0), 0)
 	world.flame.take(world, hero)
-	check(near.hp < near.max_hp, "catching the flame does not burst")
+	check(near.max_hp - near.hp > Cast.OPEN_WOUND, "catching the flame does not burst")
 
 
 # Draws every situation for a while: a broken shape prints an error, which the check looks for.
@@ -293,20 +294,21 @@ func _tips() -> void:
 		tips.known = ["throw", "strike", "light", "light2"]
 		tips.advance(alone, alone.heroes[0], World.DT)
 		check(tips.text.contains("take it back") != nest, "with the flame in a bowl (%s) the tip is: %s" % [nest, tips.text])
-	# the wick: what happened first, then the way back that there is
-	for players: int in [1, 2]:
-		var burnt := World.new(7, players)
-		burnt.foes.clear()
-		var tips := Tips.new()
-		Wick.blacken(burnt, 20.0)
-		tips.hear(burnt.events[-1], burnt, 0)
-		var said: Array[String] = []
-		for i in 60 * 15:
-			tips.advance(burnt, burnt.heroes[0], World.DT)
-			if not said.has(tips.text):
-				said.append(tips.text)
-		check(said.any(func(text: String) -> bool: return text.contains("burns down its wick")), "nobody explains the wick: %s" % [said])
-		check(said.any(func(text: String) -> bool: return text.contains("mend" if players == 2 else "mends")) and said.any(func(text: String) -> bool: return text.contains("friend")) == (players == 2), "the way back is not told to %d: %s" % [players, said])
+	# the first time the blade goes cold in a fight, once, and only while it is
+	var dark := World.new(7)
+	dark.foes.clear()
+	dark.heroes[0].warm = 0.0
+	var told := Tips.new()
+	told.known = ["strike", "throw", "dash", "husk"]
+	for i in 2:
+		told.hear({"name": "cooled", "id": 0, "x": 0.0, "y": 0.0}, dark, 0)
+		told.advance(dark, dark.heroes[0], World.DT)
+		check(told.text.contains("blade is cold") == (i == 1), "a cold blade is told of (husk there: %s): %s" % [i == 1, told.text])
+		dark.spawn("husk", dark.heroes[0].pos + Vector2(100, 0), 0).awake = true
+	dark.heroes[0].warm = 1.0
+	for i in 30:
+		told.advance(dark, dark.heroes[0], World.DT)
+	check(not told.text.contains("blade is cold"), "a warm blade is called cold")
 
 
 func _show() -> void:
@@ -318,7 +320,7 @@ func _show() -> void:
 	root.add_child(stage)
 	root.add_child(hud)
 	for at: String in ["husk", "shade", "warden", "snuffer", "boss", "gift", "stairs", "4", "vigil", "candles", "ambush", "rift", "side", "pair", "bell", "fallen", "pass",
-			"daw", "huddle", "guard", "ring", "thieves", "swarm", "eclipse", "bargain", "stamp", "longing", "char", "mend", "down", "fork", "feed"]:
+			"daw", "huddle", "guard", "ring", "thieves", "swarm", "eclipse", "bargain", "dark", "longing", "down", "fork", "feed"]:
 		for level in [1, 3]:
 			var place := Place.ALL[(at.length() + level) % 4]
 			var world := World.new(40 + level, level, level, place, at if at in ["pair", "bell"] else "")

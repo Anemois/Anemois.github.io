@@ -4,10 +4,12 @@ extends RefCounted
 
 const HOLD := "hold"
 const THROW := "throw"
-const SET := "set"
 # far from everything made of stone, and let go
 const AWAY := "away"
-const NEAR := 300.0
+# a throw has to be worth the way through the dark: so far at least, so many at once, and nobody this near to me
+const WORTH := 165.0
+const CLUMP := 2
+const PRESSED := 125.0
 
 
 # style: always this one, whoever is there. gives_in: even then a stone guard is met in the dark, or the way would end.
@@ -20,39 +22,23 @@ static func now(world: World, hero: Hero, style := "", gives_in := true) -> Stri
 		if foe.hp > 0 and foe.room == room.id and n.has(foe.kind) and foe.state != "flee":
 			n[foe.kind] += 1
 	var others: int = n.husk + n.shade + n.snuffer
+	if n.warden > 0 and others == 0 and room.task != Tasks.CANDLES and (style == "" or gives_in or style == THROW):
+		return AWAY
 	if style != "":
-		return AWAY if (gives_in or style == THROW) and n.warden > 0 and others == 0 and room.task != Tasks.CANDLES else style
-	if room.task == Tasks.CANDLES or n.snuffer > 1:
+		return style
+	# a shade can only be struck in the light, and a thief waits for a throw
+	if n.shade > 0 or n.daw > 0:
 		return HOLD
-	if n.warden > 0:
-		return SET if n.shade > 0 else AWAY
-	if n.daw > 0:
-		return HOLD
-	# what a fed flame does where it comes down is worth more than its light
-	if others > 1 and not world.flame.fed.is_empty():
-		return THROW
-	if n.shade > 0:
-		return SET
-	return THROW if n.husk > 1 else HOLD
+	return THROW if n.husk + n.snuffer >= CLUMP else HOLD
 
 
-# Presses what the way asks for while the flame is in the hand.
-# lazy: puts it down again at once, however tired it is.
+# Presses what the way asks for while the flame is in the hand. lazy: throws at whoever is there, whatever it costs.
 static func act(world: World, hero: Hero, way: String, pad: Pad, beat: bool, lazy := false) -> void:
-	var flame := world.flame
-	if not flame.burning or not beat or flame.loose > 0.5 and not lazy:
+	if not world.flame.burning or not beat:
 		return
 	match way:
-		SET:
-			if _near(world, hero.pos, NEAR) > 0:
-				if hero.relics.has(Relics.ORBIT):
-					# there E does something else: throw it at the own feet
-					pad.aim = hero.pos + Vector2(6, 0)
-					pad.buttons |= Pad.THROW
-				else:
-					pad.buttons |= Pad.USE
 		THROW:
-			var at := _crowd(world, hero)
+			var at := _crowd(world, hero, lazy)
 			if at != Vector2.INF:
 				pad.aim = at
 				pad.buttons |= Pad.THROW
@@ -63,45 +49,39 @@ static func act(world: World, hero: Hero, way: String, pad: Pad, beat: bool, laz
 				pad.buttons |= Pad.THROW
 
 
-# Is the lying flame where the way wants it? lazy: for as long as anybody fights. Otherwise only until it begins to
-# gutter or a foot hangs over it.
-static func leaves(world: World, hero: Hero, way: String, lazy := false) -> bool:
-	var flame := world.flame
-	if flame.fuel < 14.0:
-		return false
-	if way == AWAY:
-		return world.foes.any(func(foe: Foe) -> bool: return foe.kind == "warden" and foe.hp > 0 and not foe.lit and foe.pos.distance_to(hero.pos) < 520.0)
-	if not lazy and (flame.loose > Loose.ALONE or Loose.in_danger(world)):
-		return false
-	return way != HOLD and _near(world, flame.pos, NEAR + 60.0) > 0
+# May the flame lie where it is? Only while there is stone to be broken in the dark. Else it is fetched at once.
+static func leaves(world: World, hero: Hero, way: String) -> bool:
+	return way == AWAY and world.flame.fuel >= 14.0 \
+		and world.foes.any(func(foe: Foe) -> bool: return foe.kind == "warden" and foe.hp > 0 and not foe.lit and foe.pos.distance_to(hero.pos) < 520.0)
 
 
-static func _near(world: World, p: Vector2, reach: float) -> int:
-	var n := 0
-	for foe in world.foes:
-		n += int(foe.hp > 0 and foe.awake and foe.kind != "warden" and foe.pos.distance_to(p) < reach and world.dungeon.room_at(foe.pos) == world.dungeon.room_at(p))
-	return n
-
-
-# Where a throw burns the most of them.
-static func _crowd(world: World, hero: Hero) -> Vector2:
+# Where a throw burns the most of them, and burns them best.
+static func _crowd(world: World, hero: Hero, lazy: bool) -> Vector2:
 	var best := Vector2.INF
-	var most := 0
+	var most := 0.0
 	for foe in world.foes:
-		if foe.hp <= 0 or not foe.awake or foe.kind in ["warden", "daw"] or foe.pos.distance_to(hero.pos) > 230.0 or not world.dungeon.clear_line(hero.pos, foe.pos):
+		if foe.hp <= 0 or not foe.awake:
 			continue
+		var gap := foe.pos.distance_to(hero.pos)
+		if not lazy and gap < PRESSED:
+			return Vector2.INF
+		if foe.kind in ["warden", "daw"] or gap > Flame.RANGE - 10.0 or not world.dungeon.clear_line(hero.pos, foe.pos):
+			continue
+		if not lazy and (gap < WORTH or not world.dungeon.clear_way(hero.pos, foe.pos) or world.dungeon.soil_at(foe.pos) == Dungeon.WATER):
+			continue
+		var power := Cast.force(gap)
 		var n := 0
 		for other in world.foes:
-			n += int(other.hp > 0 and other.pos.distance_to(foe.pos) < 80.0)
-		if n > most:
-			most = n
+			n += int(other.hp > 0 and other.pos.distance_to(foe.pos) < Cast.reach(power))
+		if (lazy or n >= CLUMP) and n * (0.3 + power) > most:
+			most = n * (0.3 + power)
 			best = foe.pos
 	return best
 
 
 # The nearest place for the flame from where no stone is lit. Vector2.INF: none from here.
 static func dark_side(world: World, hero: Hero) -> Vector2:
-	var reach := lerpf(Flame.SMALL, Flame.LARGE, sqrt(world.flame.fuel / Flame.FULL)) * Flame.LOW
+	var reach := Cast.EMBER
 	var best := Vector2.INF
 	var least := INF
 	for i in 16:

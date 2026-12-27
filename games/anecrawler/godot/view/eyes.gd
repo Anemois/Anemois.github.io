@@ -65,7 +65,7 @@ func _wake(p: Vector2, foe: Foe) -> void:
 # husk: two slanted coals.  shade: two tall slits.  warden: one long crack.  moth: many small dots.  daw: one round eye.
 static func pair(on: CanvasItem, p: Vector2, foe: Foe, lid: float, a: float, size: float) -> void:
 	var tint: Color = TINTS[foe.kind]
-	var angry := foe.state in ["windup", "strike", "lift", "dive", "cry"]
+	var angry := foe.state in ["windup", "strike", "dive", "cry"]
 	if angry:
 		tint = tint.lerp(Color.WHITE, 0.6)
 	if lid < 0.05:
@@ -97,7 +97,7 @@ static func edge(on: Hud) -> void:
 	var stage := on.stage
 	var world := stage.world
 	var frame := Rect2(Vector2.ZERO, on.size)
-	var view := stage.get_viewport_transform()
+	var view := stage.get_canvas_transform()
 	var used: Array[Vector2] = []
 	for foe in world.foes:
 		if not open(world, foe, stage.me()) or foe.state == "stone":

@@ -16,7 +16,7 @@ const COLORS := {RIME: Color("8fd8ff"), PITCH: Color("ff2f1c"), THUNDER: Color("
 const TEXT := {
 	RIME: "Thrown, it freezes.  Strike before they thaw.",
 	PITCH: "It drips fire, and leaves a burning pool.",
-	THUNDER: "Thrown, it leaps from foe to foe.",
+	THUNDER: "Thrown, it leaps on and on.  Far throws leap most.",
 }
 # on a door, where there is only room for two or three words
 const HINTS := {RIME: "freezes them", PITCH: "burns the floor", THUNDER: "leaps on"}
@@ -36,7 +36,6 @@ const THAWED := 2.5
 const FRESH := 0.35
 # a boss is only slowed
 const NUMB := 2.5
-const FREEZE_REACH := 112.0
 const CATCH_REACH := 125.0
 # what a blow does more to someone frozen, and what the splinters do around
 const SHATTER := 12
@@ -45,21 +44,24 @@ const SPLINTER := 4
 const MELT := 3
 const SPLINTER_MELT := 2
 const SPLINTER_REACH := 96.0
-# burning pitch: what it does each time (blaze.gd), how wide a pool is and how long it stays
+# burning pitch: what it does each time (blaze.gd), how wide a pool is after the nearest and the furthest throw, and how
+# long it stays. It gives light, so a blade stays warm in it.
 const SCORCH := 2
-const POOL := 80.0
+const POOL := [48.0, 92.0]
 const POOL_TIME := 5.0
 const SPOT := 46.0
 const DRIP_TIME := 2.6
 # the ice holds for so long before the pool under it burns through
 const FUSE := 0.9
-# lightning: from where it lands to the first, from one to the next, how many, and its wound
+# lightning: from where it lands to the first, from one to the next, how many after the furthest throw, and the least it does
 const FIRST := 135.0
 const LEAP := 215.0
 const LEAPS := 4
 const JOLT := 4
-# seconds until the foes notice a flame that has leapt away
-const HEAD_START := 2.5
+# a plain burst is shared out, lightning is not: from as far off each of them gets this part of all of it
+const SPREAD := 0.8
+# it stops on each foe for a beat, so that the eye can follow it
+const BEAT := 0.13
 const ARC := 155.0
 const ARC_WOUND := 3
 const ROPE_TIME := 3.0
@@ -215,15 +217,13 @@ static func quick(world: World, hero: Hero, struck: Array[Foe]) -> void:
 	var n := depth(world, THUNDER)
 	if n == 0 or struck.is_empty():
 		return
-	var done: Array[int] = []
-	for foe in struck:
-		done.append(foe.id)
+	var done := struck.duplicate()
 	var from := struck[0].pos
 	for i in n:
 		var foe := _next(world, from, ARC, done)
 		if foe == null:
 			return
-		done.append(foe.id)
+		done.append(foe)
 		world.emit("arc", from, {"tx": foe.pos.x, "ty": foe.pos.y, "id": hero.id})
 		foe.hurt(world, ARC_WOUND, from.direction_to(foe.pos), 90.0, hero.id)
 		from = foe.pos
@@ -295,26 +295,42 @@ static func shatter(world: World, foe: Foe, by: int) -> void:
 
 # ---- Where the flame comes down ----
 
-# Lands a thrown flame that has eaten something. False: it bursts as any flame does.
-static func lands(world: World, tired: bool) -> bool:
+# Lands a thrown flame that has eaten something. power: see cast.gd. False: it bursts as any flame does.
+static func lands(world: World, power: float) -> bool:
 	var flame := world.flame
 	var by := flame.holder
 	if depth(world, THUNDER) > 0:
-		var foe := _next(world, flame.pos, FIRST, [])
-		if foe != null:
+		var foes := chain_from(world, flame.pos, power)
+		if not foes.is_empty():
 			if not world.mirror:
-				_go_on(world, foe, LEAPS * depth(world, THUNDER))
+				_go_on(world, foes, maxi(JOLT, roundi(Cast.wound(power) * SPREAD)))
 			return true
 	var ice := depth(world, RIME) > 0
 	var tar := depth(world, PITCH) > 0
 	if ice and not world.mirror:
-		freeze_round(world, flame.pos, FREEZE_REACH * (0.65 if tired else 1.0), by)
+		freeze_round(world, flame.pos, Cast.reach(power), by)
 	if tar:
+		var wide := lerpf(POOL[0], POOL[1], power)
 		if not world.mirror:
-			pool(world, flame.pos, POOL * (0.7 if tired else 1.0), POOL_TIME, by)
+			pool(world, flame.pos, wide, POOL_TIME, by)
 		if not ice:
-			world.burst(flame.pos, POOL, 2, 130.0, by, false, true)
+			world.burst(flame.pos, wide, ceili(Cast.wound(power) * 0.5), 130.0, by, false, true)
 	return ice or tar
+
+
+# Whom a flame of thunder that comes down here leaps to, one after the other. What is drawn before the throw is this too.
+static func chain_from(world: World, p: Vector2, power: float) -> Array[Foe]:
+	var out: Array[Foe] = []
+	var most := (1 + roundi((LEAPS - 1) * power)) * depth(world, THUNDER)
+	var reach := FIRST
+	while out.size() < most:
+		var foe := _next(world, p, reach, out)
+		if foe == null:
+			break
+		out.append(foe)
+		p = foe.pos
+		reach = LEAP
+	return out
 
 
 # Nobody has to run after it from a bowl it must lie in, or from the plates of a rift: there only the lightning leaps.
@@ -323,69 +339,72 @@ static func _stays(world: World) -> bool:
 	return room != null and not room.lit and (room.task == Tasks.RIFT or Tasks.nested(world, room))
 
 
-static func _go_on(world: World, foe: Foe, hops: int) -> void:
+static func _go_on(world: World, foes: Array[Foe], wound: int) -> void:
 	var flame := world.flame
+	flame.jolt = wound
 	if _stays(world):
 		var from := flame.pos
-		var done: Array[int] = []
-		while foe != null and hops > 0:
-			done.append(foe.id)
-			hops -= 1
-			world.emit("leap", from, {"tx": foe.pos.x, "ty": foe.pos.y, "n": done.size()})
-			var next := foe.pos
-			touch(world, foe, from, JOLT, flame.holder)
-			from = next
-			foe = _next(world, from, LEAP, done)
+		for i in foes.size():
+			var to := foes[i].pos
+			world.emit("leap", from, {"tx": to.x, "ty": to.y, "n": i + 1})
+			touch(world, foes[i], from, wound, flame.holder)
+			from = to
 		return
 	flame.burned.clear()
-	flame.hops = hops
-	_aim(flame, foe)
+	flame.chain.assign(foes.map(func(foe: Foe) -> int: return foe.id))
+	_aim(world)
 
 
-static func _aim(flame: Flame, foe: Foe) -> void:
-	flame.state = Flame.LEAPING
-	flame.prey = foe.id
-	flame.from = flame.pos
-	flame.to = foe.pos
-	flame.flight = 0.1 + flame.pos.distance_to(foe.pos) / 1500.0
-	flame.t = 0.0
+# On to the next one of the chain that still lives. False: there is none.
+static func _aim(world: World) -> bool:
+	var flame := world.flame
+	while not flame.chain.is_empty():
+		var foe := world.foe_by(flame.chain[0])
+		if foe != null and foe.hp > 0:
+			flame.state = Flame.LEAPING
+			flame.from = flame.pos
+			flame.to = foe.pos
+			flame.flight = 0.14 + flame.pos.distance_to(foe.pos) / 1150.0
+			flame.t = 0.0
+			flame.beat = 0.0
+			return true
+		flame.chain.pop_front()
+	return false
 
 
-# From foe to foe. By the last one it comes to lie.
+# From foe to foe, with a beat on each. By the last one it comes to lie.
 static func leap(world: World) -> void:
 	var flame := world.flame
-	var foe := world.foe_by(flame.prey)
+	if flame.beat > 0.0:
+		flame.beat -= World.DT
+		if flame.beat <= 0.0 and not _aim(world):
+			flame.rest(world)
+		return
+	if flame.chain.is_empty():
+		# a guest whose host has just gone knows nothing of the rest
+		flame.rest(world)
+		return
+	var foe := world.foe_by(flame.chain[0])
 	if foe != null and foe.hp > 0:
 		flame.to = foe.pos
 	var part := minf(flame.t / flame.flight, 1.0)
 	flame.pos = flame.from.lerp(flame.to, part)
-	flame.z = 12.0 + 26.0 * sin(part * PI)
+	flame.z = 22.0 + 30.0 * sin(part * PI)
 	if part < 1.0:
 		return
-	flame.hops -= 1
-	if foe != null:
-		flame.burned.append(foe.id)
-		world.emit("leap", flame.from, {"tx": flame.pos.x, "ty": flame.pos.y, "n": flame.burned.size()})
-		if foe.hp > 0:
-			touch(world, foe, flame.from, JOLT, flame.holder)
-	var next := _next(world, flame.pos, LEAP, flame.burned) if flame.hops > 0 else null
-	if next != null and not _stays(world):
-		_aim(flame, next)
-	else:
-		flame.rest(world)
-
-
-# Whom a flame thrown to this place would leap to first, or null.
-static func first(world: World, p: Vector2) -> Foe:
-	return _next(world, p, FIRST, []) if depth(world, THUNDER) > 0 else null
+	flame.burned.append(flame.chain.pop_front())
+	flame.beat = BEAT
+	world.emit("leap", flame.from, {"tx": flame.pos.x, "ty": flame.pos.y, "n": flame.burned.size()})
+	if foe != null and foe.hp > 0:
+		touch(world, foe, flame.from, flame.jolt, flame.holder)
 
 
 # The nearest one that lightning can go to from here.
-static func _next(world: World, p: Vector2, reach: float, done: Array[int]) -> Foe:
+static func _next(world: World, p: Vector2, reach: float, done: Array[Foe]) -> Foe:
 	var best: Foe = null
 	var here := world.dungeon.room_at(p)
 	for foe in world.foes:
-		if foe.hp <= 0 or done.has(foe.id) or foe.kind in ["warden", "glare", "bell"]:
+		if foe.hp <= 0 or done.has(foe) or foe.kind in ["warden", "glare", "bell"]:
 			continue
 		var gap := foe.pos.distance_to(p)
 		if gap < reach + foe.radius and (foe.awake or here != null and here.id == foe.room) and world.dungeon.clear_line(p, foe.pos):

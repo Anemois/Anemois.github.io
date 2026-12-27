@@ -17,15 +17,26 @@ static func draw(on: Eyes) -> void:
 		var p := Dungeon.gate(door)
 		if not stage.cam_near(p) and dungeon.room_at(here) != from:
 			continue
-		var near := clampf((here.distance_to(p) - 40.0) / 90.0, 0.12, 1.0)
 		var fork := Forks.at(world, room)
 		if fork.is_empty() or from.id != fork.from:
 			if not from.shunned:
-				_small(on, p - Vector2(door.dir) * 40.0, room.feeds, near * (1.0 if from.lit else 0.5))
+				var at := p - Vector2(door.dir) * 40.0
+				_small(on, at, room.feeds, _clear(world, at) * (1.0 if from.lit else 0.5))
 		elif fork.state == Forks.OPEN:
-			_large(on, door, room, near * (1.0 if from.lit else 0.6), stage.time + i)
+			_large(on, door, room, 1.0 if from.lit else 0.6, stage.time + i)
 		elif fork.way != room.id:
 			_lost(on, p - Vector2(door.dir) * 14.0, room.feeds[0], fork.state == Forks.WAITS, stage.time)
+
+
+# It fades for whoever stands under it or its words, wherever on the screen it is drawn. Foes count too.
+static func _clear(world: World, p: Vector2) -> float:
+	var least := INF
+	for hero in world.here:
+		least = minf(least, Geometry2D.get_closest_point_to_segment(hero.pos + Vector2(0, -18), p + Vector2(0, -36), p + Vector2(0, 76)).distance_to(hero.pos + Vector2(0, -18)))
+	for foe in world.foes:
+		if foe.awake and foe.hp > 0:
+			least = minf(least, 30.0 + Geometry2D.get_closest_point_to_segment(foe.pos, p + Vector2(0, -36), p + Vector2(0, 76)).distance_to(foe.pos))
+	return clampf((least - 62.0) / 75.0, 0.06, 1.0)
 
 
 static func _plate(on: CanvasItem, p: Vector2, r: float, tint: Color, a: float) -> void:
@@ -44,7 +55,7 @@ static func _small(on: CanvasItem, p: Vector2, feeds: Array[String], a: float) -
 
 # Pulled in from the edge of the screen, so that both signs of a fork are seen from the middle of the room.
 static func _inside(on: Eyes, p: Vector2) -> Vector2:
-	var view := on.get_viewport_transform()
+	var view := on.get_canvas_transform()
 	var size := on.get_viewport_rect().size
 	var at := view * p
 	if not Rect2(Vector2.ZERO, size).grow(700.0).has_point(at):
@@ -59,6 +70,7 @@ static func _large(on: Eyes, door: Dictionary, room: Room, a: float, time: float
 	var flat: bool = door.dir.y != 0
 	var at_door := Dungeon.gate(door) - Vector2(door.dir) * 30.0
 	var middle := _inside(on, at_door)
+	a *= _clear(on.stage.world, middle)
 	if middle.distance_to(at_door) > 24.0:
 		# a tooth that points to the door
 		var way := middle.direction_to(at_door)

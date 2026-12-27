@@ -50,6 +50,11 @@ func kick(amount: float) -> void:
 	_kick = maxf(_kick, amount)
 
 
+# For a moment the light is as wide as this, whatever the flame is by now.
+func flash(reach: float) -> void:
+	_size = maxf(_size, reach)
+
+
 func advance(dt: float) -> void:
 	var world := stage.world
 	var flame := world.flame
@@ -58,14 +63,15 @@ func advance(dt: float) -> void:
 	_last = p
 	_lean = lerpf(_lean, clampf(-speed.x * 0.0016, -0.9, 0.9), minf(1.0, dt * 10.0))
 	_kick = move_toward(_kick, 0.0, dt * 3.2)
-	_size = lerpf(_size, flame.radius(), minf(1.0, dt * 9.0))
+	# the dark comes quickly but not at once, and what a landing has shown fades slower
+	var now := flame.radius()
+	_size = lerpf(_size, now, minf(1.0, dt * (15.0 if now > _size else (4.5 if flame.state == Flame.LYING else 9.0))))
 	light.enabled = _size > 4.0
 	light.position = p + Vector2(0, -2)
 	var t := stage.time
 	var flicker := sin(t * 11.0) * 0.5 + sin(t * 17.3 + 1.0) * 0.3 + sin(t * 29.1) * 0.2
 	light.texture_scale = maxf(0.05, _size * (1.0 + 0.012 * flicker + 0.12 * _kick) / 128.0)
-	# a guttering flame shivers
-	light.energy = 1.0 + (0.05 + 0.42 * Loose.gutter(flame)) * flicker + 0.9 * _kick
+	light.energy = 1.0 + 0.05 * flicker + 0.9 * _kick
 	_near_braziers(world, flicker)
 	_small_lights(world, flicker)
 	_longs = _longs + dt if flame.yearn >= Bond.RIPE else 0.0
@@ -137,7 +143,7 @@ func _shed(flame: Flame, p: Vector2, speed: Vector2, dt: float) -> void:
 
 # Through the air, thrown or in a daw's claws.
 func _races(flame: Flame) -> bool:
-	return flame.state in [Flame.FLYING, Flame.RETURNING, Flame.LEAPING] or flame.thief >= 0 and flame.z > 12.0
+	return flame.state in [Flame.FLYING, Flame.RETURNING, Flame.LEAPING, Flame.JUMPING] or flame.thief >= 0 and flame.z > 12.0
 
 
 func _draw() -> void:
@@ -158,13 +164,11 @@ func draw_flame(on: CanvasItem) -> void:
 		Art.disc(on, stage.flame_place(), 16.0, Color(0, 0, 0, 0.6))
 	elif flame.thief >= 0:
 		turn = _lean * 0.5
-	elif flame.poise < 0:
-		# thrown, it lies on its side
+	elif flame.lies_open():
+		# on its side
 		turn = 0.6
 	var part := flame.fuel / Flame.FULL
-	var size := (15.0 + 15.0 * part) * (1.0 + 0.22 * flame.poise) + 14.0 * _kick
-	var sinks := Loose.gutter(flame)
-	size *= 1.0 - sinks * (0.45 + 0.2 * sin(stage.time * 31.0))
+	var size := (15.0 + 15.0 * part) * (0.62 if flame.lies_open() else 1.0) + 14.0 * _kick
 	if flame.burning:
 		Art.disc(on, p + Vector2(0, -size * 0.5), 44.0 + 40.0 * part + 60.0 * _kick, Hues.glow(Color(1.0, 0.47, 0.13, 0.42 + 0.3 * _kick)))
 	# the little iron bowl it lives in
@@ -172,7 +176,7 @@ func draw_flame(on: CanvasItem) -> void:
 	on.draw_colored_polygon(Transform2D(turn, p + Vector2(0, 3)) * bowl, Art.RUST * 0.8)
 	on.draw_colored_polygon(Transform2D(turn, p + Vector2(0, 4)) * bowl, Art.INK)
 	if flame.burning:
-		if flame.state in [Flame.FLYING, Flame.RETURNING, Flame.LEAPING]:
+		if flame.state in [Flame.FLYING, Flame.RETURNING, Flame.LEAPING, Flame.JUMPING]:
 			for i in 3:
 				var a := turn + i * TAU / 3.0
 				Art.disc(on, p + Vector2.from_angle(a) * 8.0, 20.0, Hues.glow(Color(1.0, 0.62, 0.22, 0.8)))

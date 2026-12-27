@@ -35,6 +35,11 @@ func open() -> bool:
 	return state == "drink" or state == "reel"
 
 
+# The fire in its heart, while the ribs stand open.
+func shines() -> float:
+	return 150.0 if open() and hp > 0 else 0.0
+
+
 func mind(world: World, dt: float) -> void:
 	_act(world, dt)
 	_step_off(world.flame)

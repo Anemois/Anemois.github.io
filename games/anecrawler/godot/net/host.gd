@@ -185,9 +185,9 @@ func _flame(hero: Hero, what: String, from: Vector2, at: Vector2, lock: int, rip
 		"drop":
 			if has:
 				flame.drop(world)
-		"set":
+		"lay":
 			if has:
-				flame.set_down(world, hero)
+				flame.lay(world, hero)
 
 
 # ---- What friends are told ----

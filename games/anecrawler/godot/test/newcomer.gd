@@ -56,14 +56,12 @@ class Newcomer extends Bot:
 	func _understand(text: String) -> void:
 		if text.contains("step") or text.contains("walk out"):
 			_advice["step"] = true
-		if text.contains("doorway"):
+		if text.contains("lit room"):
 			_advice["door"] = true
 		if text.contains("in the dark"):
 			_advice["dark"] = true
 		if text.contains("right click") and text.contains("throw"):
 			_advice["throw"] = 1
-		if text.contains("set the flame down"):
-			_advice["set"] = 1
 
 
 	# Only what it has noticed.
@@ -124,9 +122,9 @@ class Newcomer extends Bot:
 		elif not mine:
 			# picks the flame up again after a while, or when told
 			_alone += 1
-			if _alone > (60 if tips.text.contains("take it back") or tips.text.to_lower().contains("pick it up") else 170):
+			if _alone > (60 if tips.text.contains("take it back") or tips.text.contains("Light warms it") else 170):
 				pad.move = _way(world, world.flame.pos)
-				if hero.pos.distance_to(world.flame.pos) < 90.0 and _presses % 30 < 3:
+				if hero.pos.distance_to(world.flame.pos) < Hero.GRAB - 6.0 and _presses % 30 < 3:
 					pad.buttons |= Pad.THROW
 					pad.aim = world.flame.pos
 		if mine:
@@ -136,9 +134,6 @@ class Newcomer extends Bot:
 					_advice["throw"] = 2
 					pad.aim = foe.pos + Vector2(dice.randf_range(-50, 50), dice.randf_range(-50, 50))
 					pad.buttons = Pad.THROW
-				elif _advice.get("set", 0) == 1:
-					_advice["set"] = 2
-					pad.buttons = Pad.USE
 		pad.buttons &= ~Pad.DASH
 		return pad
 

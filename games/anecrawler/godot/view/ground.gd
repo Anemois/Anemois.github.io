@@ -42,11 +42,9 @@ func _draw() -> void:
 	_tasks(world)
 	_coals(world)
 	_shadows(world)
-	Alarm.ring(self)
+	var soonest := _soonest(world)
 	for foe in world.foes:
-		if foe.state == "lift":
-			Alarm.foot(self, foe)
-		_warning(foe, stage.place(foe.id, foe.pos))
+		_warning(foe, stage.place(foe.id, foe.pos), foe == soonest)
 	for ring in world.rings:
 		var r: float = ring.r
 		# from one side of the gap round to the other
@@ -74,21 +72,47 @@ func _breath(world: World) -> void:
 		draw_polyline(PackedVector2Array([p - way * 13.0 - side, p, p - way * 13.0 + side]), tint, 4.0)
 
 
-# Where a throw would land, drawn as a few thin strokes.
+# Where a throw would come down, and how hard: the ring is as wide as the burst, and the further off the wider and the hotter.
 func _landing(world: World) -> void:
-	var hero := stage.me()
-	if not world.flame.in_hand(hero) or hero.down or not stage.aims or stage.lock >= 0:
+	if stage.landing.is_empty():
 		return
-	var way := (stage.aim_at - hero.pos).limit_length(Flame.RANGE)
-	if way.length() < 70.0:
+	var p: Vector2 = stage.landing.pos
+	var power: float = stage.landing.power
+	var room := world.dungeon.room_at(p)
+	if world.dungeon.soil_at(p) == Dungeon.WATER and not (room != null and room.task == Tasks.VIGIL and room.brazier.distance_to(p) < Tasks.NEST):
+		_drowns(p)
 		return
-	var p := hero.pos + way
-	var solid := world.dungeon.is_solid(p) or world.dungeon.soil_at(p) == Dungeon.WATER
-	for i in 6:
-		var a := stage.time * 0.5 + i * TAU / 6.0
-		draw_arc(p, 26.0, a, a + 0.55, 6, Color(Art.COLD if solid else Art.EMBER, 0.55), 2.5)
-	if not solid:
-		Feasts.promise(self, stage, p)
+	var tint := Color(0.62, 0.22, 0.1).lerp(Art.EMBER, minf(1.0, power * 1.7)).lerp(Color(1.0, 0.86, 0.5), maxf(0.0, power - 0.6) * 2.0)
+	if Feasts.promise(self, world, p, power):
+		return
+	var reach := Cast.reach(power) * (1.6 if stage.me().relics.has(Relics.FEAST) and world.flame.fuel > 70.0 else 1.0)
+	promise(p, reach, power, tint)
+
+
+# No flame there: a blue ring, crossed out, and drops that fall into it.
+func _drowns(p: Vector2) -> void:
+	var tint := Color(0.36, 0.68, 1.0)
+	draw_circle(p, 34.0, Color(0.02, 0.05, 0.09, 0.75))
+	draw_arc(p, 34.0, 0.0, TAU, 40, tint, 4.0)
+	for flip: float in [-1.0, 1.0]:
+		draw_line(p + Vector2(-24.0 * flip, -24), p + Vector2(24.0 * flip, 24), tint, 4.0)
+	for i in 3:
+		var u := fmod(stage.time * 1.3 + i / 3.0, 1.0)
+		var q := p + Vector2((i - 1) * 19.0, lerpf(-58.0, -30.0, u))
+		var some := Color(tint, sin(u * PI))
+		draw_circle(q, 4.5, some)
+		draw_colored_polygon(PackedVector2Array([q + Vector2(-4, -2), q + Vector2(0, -12), q + Vector2(4, -2)]), some)
+
+
+# What a burst would reach. The small ring in it is where the flame will lie.
+func promise(p: Vector2, reach: float, power: float, tint: Color) -> void:
+	draw_circle(p, reach, Color(tint, 0.035 + 0.075 * power))
+	draw_arc(p, reach, 0.0, TAU, 60, Color(tint, 0.25 + 0.4 * power), 1.5 + 2.0 * power)
+	var n := 6
+	for i in n:
+		var a := stage.time * (0.4 + 0.8 * power) + i * TAU / n
+		draw_arc(p, reach, a, a + 0.42, 8, Color(tint, 0.55 + 0.4 * power), 2.5 + 3.0 * power)
+	draw_arc(p, 11.0, 0.0, TAU, 20, Color(tint, 0.9), 2.5)
 
 
 # Each way down with the sign of where it leads, big enough to be read from the other end of the room.
@@ -218,12 +242,25 @@ func _shadow(p: Vector2, wide: float, flame: Vector2, reach: float, long: bool) 
 		PackedColorArray([dark, dark, Color(dark, 0.0), Color(dark, 0.0)]))
 
 
-func _warning(foe: Foe, p: Vector2) -> void:
+# Of all husks with an arm back, the one whose blow comes first.
+func _soonest(world: World) -> Foe:
+	var best: Foe = null
+	var least := INF
+	for foe in world.foes:
+		if foe.kind == "husk" and foe.state == "windup" and (foe as Husk).windup(world) - foe.t < least:
+			least = (foe as Husk).windup(world) - foe.t
+			best = foe
+	return best
+
+
+# first: of several husks only the wedge of the next to strike burns, and brighter as the blow comes near.
+func _warning(foe: Foe, p: Vector2, first: bool) -> void:
 	var tint := Art.RUST.lerp(Color(1.0, 0.45, 0.25), 0.5 + 0.5 * sin(stage.time * 26.0))
 	match foe.kind:
 		"husk":
 			if foe.state == "windup":
-				_wedge(p, 72.0, foe.strike, 0.95, foe.t / (foe as Husk).windup(stage.world), tint)
+				var part := clampf(foe.t / (foe as Husk).windup(stage.world), 0.0, 1.0)
+				_wedge(p, 72.0, foe.strike, 0.95, part, tint, 0.45 + 0.75 * part * part if first else 0.14)
 		"shade":
 			if foe.state == "windup":
 				_lane(p, foe.strike, 375.0, 13.0, foe.t / 0.52, tint)
@@ -272,13 +309,13 @@ func _bell(bell: Bell, p: Vector2, tint: Color) -> void:
 			_circle(bell.spot, 34.0, bell.t / Bell.SNUFF_TIME, Art.COLD)
 
 
-func _wedge(p: Vector2, r: float, angle: float, half: float, part: float, tint: Color) -> void:
+func _wedge(p: Vector2, r: float, angle: float, half: float, part: float, tint: Color, bright := 1.0) -> void:
 	for step: Array in [[1.0, 0.16], [clampf(part, 0.05, 1.0), 0.3]]:
 		var points := PackedVector2Array([p])
 		for i in 13:
 			points.append(p + Vector2.from_angle(angle + lerpf(-half, half, i / 12.0)) * r * step[0])
-		draw_colored_polygon(points, Color(tint, step[1]))
-	draw_arc(p, r, angle - half, angle + half, 20, Color(tint, 0.95), 3.0)
+		draw_colored_polygon(points, Color(tint, step[1] * bright))
+	draw_arc(p, r, angle - half, angle + half, 20, Color(tint, minf(1.0, 0.95 * bright)), 3.0)
 
 
 func _lane(p: Vector2, angle: float, length: float, wide: float, part: float, tint: Color) -> void:

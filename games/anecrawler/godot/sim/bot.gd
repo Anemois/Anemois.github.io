@@ -9,7 +9,7 @@ var helps := false
 var passes := false
 # never throws it to a friend, not even by accident
 var keeps := false
-# "" chooses by the room; hold, throw or set does the same in every fight. gives_in: see bot_way.gd
+# "" chooses by the room; hold or throw does the same in every fight. gives_in: see bot_way.gd
 var style := ""
 var gives_in := true
 # what it would rather feed the flame, and whether it takes the second door of every fork
@@ -50,13 +50,16 @@ func think(world: World) -> Pad:
 		room = inside
 	var goal := _goal(world, room)
 	var leads := hero.id == flame.holder or not _up(world.heroes[flame.holder])
+	if flame.state == Flame.LYING:
+		# whoever is nearest fetches it
+		leads = world.nearest(flame.pos) == hero
 	var lost := _fallen(world) if helps else null
 	if lost != null and mine and Bond.can_lift(world):
 		goal = lost.pos
 	way = BotWay.now(world, hero, style, gives_in)
 	if leads and not mine and flame.state == Flame.LYING and not _leave_it(world):
 		goal = flame.pos
-		if flame.thief < 0 and hero.pos.distance_to(flame.pos) < 90.0 and beat:
+		if flame.thief < 0 and hero.pos.distance_to(flame.pos) < 150.0 and beat:
 			pad.buttons |= Pad.THROW
 			pad.aim = flame.pos
 	if BotRift.plays(world, hero, room) and not (lost != null and Bond.can_lift(world)):
@@ -71,25 +74,29 @@ func think(world: World) -> Pad:
 		pad.buttons |= Pad.USE
 	if mine and room != null and room.task == Tasks.VIGIL and flame.burning and hero.pos.distance_to(room.brazier) < 66.0 and beat:
 		pad.buttons |= Pad.USE
-	elif leads and not mine and flame.state == Flame.LYING and way == BotWay.SET:
-		# where the light stands is the place to be
-		goal = flame.pos
+	var fetches := leads and not mine and flame.lies_open() and flame.burning and not _leave_it(world)
 	var foe := _target(world)
 	if mine and foe == null and way == BotWay.AWAY and room != null and BotWay.dark_side(world, hero) == Vector2.INF:
 		goal = BotWay.far_corner(world, room)
 	if foe != null:
 		var gap := hero.pos.distance_to(foe.pos)
 		pad.aim = foe.pos
-		if gap < (150.0 if foe.state == "dive" else 82.0) + foe.radius:
+		if fetches:
+			# through the dark, and only what stands in the way is struck
+			if gap < 78.0 + foe.radius and beat and absf(angle_difference(hero.pos.angle_to_point(goal), hero.pos.angle_to_point(foe.pos))) < 1.0:
+				pad.buttons |= Pad.STRIKE
+			elif pad.buttons & Pad.THROW:
+				pad.aim = flame.pos
+		elif gap < (150.0 if foe.state == "dive" else 82.0) + foe.radius:
 			goal = foe.pos + foe.pos.direction_to(hero.pos) * (44.0 + foe.radius)
 			if beat:
 				pad.buttons |= Pad.STRIKE
-		elif foe.kind == "warden" and not mine or gap < 260.0 and (way != BotWay.SET or flame.state != Flame.LYING or flame.thief >= 0 or foe.state in ["spent", "reel"]) or world.bosses.has(foe):
+		elif foe.kind == "warden" and not mine or gap < 260.0 or world.bosses.has(foe):
 			goal = foe.pos
 		if mine and foe.kind == "drinker" and gap < 240.0 and beat and flame.burning:
 			pad.buttons |= Pad.THROW
 	if mine:
-		BotWay.act(world, hero, way, pad, beat, style == BotWay.SET)
+		BotWay.act(world, hero, way, pad, beat, style == BotWay.THROW)
 	if mine and flame.burning:
 		_part_from_glare(world, pad, beat)
 	if lost != null and mine and Bond.can_lift(world):
@@ -162,12 +169,11 @@ func _pass_on(world: World, pad: Pad, lost: Hero) -> void:
 		if friend == hero or Bond.target(world, hero, friend.pos) != friend:
 			continue
 		# what neither the flame nor the friend can use now is wasted, so wait for a better moment
-		var late := Bond.frets(world.flame) > 0.0 or world.flame.wick <= Flame.FULL - Wick.PASS
-		if not late and world.flame.fuel > Flame.FULL - Bond.GULP and friend.hp >= friend.max_hp:
+		if world.flame.fuel > Flame.FULL - Bond.GULP and friend.hp >= friend.max_hp:
 			continue
 		var between := world.foes.any(func(foe: Foe) -> bool:
 			return foe.awake and foe.kind != "warden" and Geometry2D.get_closest_point_to_segment(foe.pos, hero.pos, friend.pos).distance_to(foe.pos) < 34.0 + foe.radius)
-		if late or friend.hp < friend.max_hp or between or _pressed(world, friend) > 0:
+		if friend.hp < friend.max_hp or between or _pressed(world, friend) > 0:
 			pad.aim = friend.pos
 			pad.buttons = Pad.THROW
 			return
@@ -190,7 +196,7 @@ func next_room(world: World) -> Room:
 			if turns or room.feeds.has(likes) and not best.feeds.has(likes):
 				best = room
 			continue
-		if room.kind == "side" and not door.open and world.flame.fuel < maxf(38.0, minf(66.0, world.flame.wick - 6.0)):
+		if room.kind == "side" and not door.open and world.flame.fuel < 66.0:
 			continue
 		if best == null or room.kind == "side":
 			best = room
@@ -252,7 +258,7 @@ func _leave_it(world: World) -> bool:
 		return false
 	if Tasks.nested(world, world.dungeon.room_at(flame.pos)):
 		return true
-	if (flame.thief < 0 or way == BotWay.AWAY) and BotWay.leaves(world, hero, way, style == BotWay.SET):
+	if (flame.thief < 0 or way == BotWay.AWAY) and BotWay.leaves(world, hero, way):
 		return true
 	if world.boss == null or world.boss.hp <= 0 or not world.boss.awake or world.dungeon.soil_at(flame.pos) == Dungeon.WATER:
 		return false

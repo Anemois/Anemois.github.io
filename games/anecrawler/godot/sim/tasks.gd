@@ -64,7 +64,11 @@ static func _kindle(world: World, room: Room, here: bool) -> void:
 		return
 	if room.kindle == 0.0:
 		world.emit("kindle", room.brazier)
+	var was := room.kindle
 	room.kindle += World.DT / (0.5 if room.kind == "start" else (4.5 if contested(world, room) else 1.6))
+	if room.task == AMBUSH and not room.sprung and was < 0.12 and room.kindle >= 0.12:
+		# fingers round the brazier, before they close
+		world.emit("stir", room.brazier, {"room": room.id})
 	if room.task == AMBUSH and not room.sprung and room.kindle > 0.6:
 		_snatch(world, room)
 	elif room.kindle >= 1.0:
@@ -82,7 +86,7 @@ static func _snatch(world: World, room: Room) -> void:
 			best = p
 	var flame := world.flame
 	flame.state = Flame.FLYING
-	flame.poise = 0
+	flame.cast = false
 	flame.lock = -1
 	flame.from = flame.pos
 	flame.to = best
@@ -94,7 +98,8 @@ static func _snatch(world: World, room: Room) -> void:
 
 static func _vigil(world: World, room: Room) -> void:
 	var flame := world.flame
-	flame.nest = false
+	if world.dungeon.room_at(flame.pos) == room:
+		flame.nest = false
 	if not nested(world, room):
 		room.kindle = maxf(0.0, room.kindle - World.DT * 0.03)
 		return

@@ -25,6 +25,8 @@ const EMBERS := 10.0
 const BOWL := 120.0
 # when nobody of a party stands any more, so long after the last fell
 const LAST := 5.0
+# even an ember lifts whoever lies this near it
+const WARMTH := 105.0
 
 
 # One step of lying on the floor, on the fallen hero's own screen.
@@ -92,7 +94,7 @@ static func fed(world: World, foe: Foe) -> void:
 		flame.light(world, SPARK + foe.ember)
 	if not world.here.any(func(one: Hero) -> bool: return not one.down):
 		world.mercy = true
-		if flame.state == Flame.LYING and not (hero.pos.distance_to(flame.pos) < flame.radius() and world.dungeon.clear_line(flame.pos, hero.pos)):
+		if flame.state == Flame.LYING and not (hero.pos.distance_to(flame.pos) < reach(flame) and world.dungeon.clear_line(flame.pos, hero.pos)):
 			call_flame(world, hero)
 	world.emit("spark", foe.pos, {"id": foe.struck})
 
@@ -100,7 +102,7 @@ static func fed(world: World, foe: Foe) -> void:
 static func call_flame(world: World, hero: Hero) -> void:
 	var flame := world.flame
 	flame.state = Flame.FLYING
-	flame.poise = 0
+	flame.cast = true
 	flame.lock = -1
 	flame.nest = false
 	flame.thief = -1
@@ -150,7 +152,12 @@ static func ring(hero: Hero) -> float:
 static func lifts(world: World, hero: Hero) -> bool:
 	var flame := world.flame
 	return by_bowl(world, hero) or strong(world, hero) and flame.state != Flame.FLYING \
-		and hero.pos.distance_to(flame.pos) < flame.radius() and world.dungeon.clear_line(flame.pos, hero.pos)
+		and hero.pos.distance_to(flame.pos) < reach(flame) and world.dungeon.clear_line(flame.pos, hero.pos)
+
+
+# How far from the flame it can still lift somebody.
+static func reach(flame: Flame) -> float:
+	return maxf(WARMTH, flame.radius())
 
 
 # Has the flame enough in it to lift them, wherever it is?
@@ -161,7 +168,7 @@ static func strong(world: World, hero: Hero) -> bool:
 # Can they crawl into its light before the ring runs out?
 static func near_enough(world: World, hero: Hero) -> bool:
 	var flame := world.flame
-	var far := hero.pos.distance_to(flame.pos) - flame.radius() * 0.85
+	var far := hero.pos.distance_to(flame.pos) - reach(flame) * 0.85
 	return Rift.between(world, hero.pos, flame.pos) == null and far < CRAWL * ring(hero) * (1.0 - hero.chill)
 
 
