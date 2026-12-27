@@ -5,9 +5,12 @@
 
 import { teamOf } from "../match/numbers.js";
 import { analyseMatch } from "../match/analyse.js";
+import { econOf, timing } from "../match/souls.js";
+import { lanesOf, LANE_BIG } from "../match/lanes.js";
 import { matchBadge, mvpOf } from "../match/record.js";
 import { distsByHero, isBrawl, matchScores } from "../../playerstats.js";
-import { RANK_GROUPS } from "../../core.js";
+import { RANK_GROUPS, orderTimesKept, rivalsOf, ORDER_DAYS } from "../../core.js";
+import { BALANCE_PATCH } from "../../guides.js";
 
 export const LANES = { 1: "Yellow", 4: "Blue", 6: "Green" };
 
@@ -116,11 +119,16 @@ export async function matchFile({ S, api, cache }, idText) {
     // souls lead over the game and the objectives that fell, as today's match page reads them
     const A = analyseMatch(mi, { brawl, badge: avg || null, itemCost: (item) => S?.assets?.items?.[item]?.cost ?? null, dists });
 
+    // souls over the game and a minute (each leaver's line ends when they left), and the lanes at 9:00
+    // (street brawl has none), as today's Souls tab and lanes card read them
+    const itemCost = (item) => S?.assets?.items?.[item]?.cost ?? null;
+    const E = econOf(mi, { itemCost, gone: Object.fromEntries((A?.left || []).map((x) => [x.slot, x.t])) });
+    const lanes = brawl ? [] : lanesOf(mi, { itemCost });
     return {
         id, start: mi.start_time || null, ranked: mi.match_mode === 4 || mi.match_mode === "Ranked", brawl,
         won, dur, avg, teams, best, scored: players.some((p) => p.score != null),
         against: brawl ? "street brawl players" : group ? `${group.label} players` : "players of all ranks",
-        A, graph: soulsLead(mi, dur), objs: objectivesOf(mi),
+        A, graph: soulsLead(mi, dur), objs: objectivesOf(mi), E, lanes, group: brawl ? null : group || null,
     };
 
 }
@@ -165,28 +173,82 @@ function objectivesOf(mi) {
 
 
 // the sheets of a match's file, and the ones this match has the data for
-export const MATCH_SHEETS = [{ k: "match", label: "Scoreboard" }, { k: "decided", label: "What decided it" }, { k: "mistakes", label: "Mistakes" }, { k: "fights", label: "Fights" }];
-export const sheetsOf = (F) => MATCH_SHEETS.filter((s) => s.k === "match" || (F.A && (s.k !== "fights" || F.A.fights?.some((f) => f.list.length >= 2))));
+export const MATCH_SHEETS = [{ k: "match", label: "Scoreboard" }, { k: "decided", label: "What decided it" }, { k: "mistakes", label: "Mistakes" }, { k: "fights", label: "Fights" },
+    { k: "souls", label: "Souls" }, { k: "time", label: "Time" }, { k: "deaths", label: "Deaths" }];
+const HAS = {
+    match: () => true,
+    decided: (F) => !!F.A,
+    mistakes: (F) => !!F.A,
+    fights: (F) => !!F.A?.fights?.some((f) => f.list.length >= 2),
+    souls: (F) => !!F.E,
+    time: (F) => !!F.A?.time,
+    deaths: (F) => !!(F.A && (F.A.killed || F.A.held || F.A.map)),
+};
+export const sheetsOf = (F) => MATCH_SHEETS.filter((s) => HAS[s.k](F));
+
+
+// The usual buy times the Souls sheet holds buys against: only players of the match's rank who bought
+// in the same order (today's sameOrder in matches.js), never the API's mixed average. Fills the lanes'
+// first tier 3 items, and with `pick` the picked player's items at 3,200 and up with the share who bought
+// later. A lookup that fails or finds too few games leaves the times out.
+export async function buyTimes({ S, api, cache }, F, pick = null) {
+
+    if(!F.group || !api)
+        return;
+    const since = Math.max(Math.floor(Date.now() / 1000) - ORDER_DAYS * 86400, Math.floor(Date.parse(BALANCE_PATCH) / 1000) || 0);
+    const order = (hero, buys, shares) => {
+
+        if(!hero || !buys.length)
+            return Promise.resolve([]);
+        const key = `order-${F.group.key}-${hero}-${buys.map((x) => x.id + (shares ? "@" + Math.round(x.t) : "")).join(".")}`;
+        return cache.live(key, () => orderTimesKept(api, { hero, buys, rivals: rivalsOf(S?.general, hero, F.group), group: F.group, since, limit: 3, shares })).catch(() => []);
+
+    };
+    const jobs = (F.lanes || []).flatMap((x) => x.heroes).filter((H) => H.big && !H.big.asked).map(async (H) => {
+
+        H.big.asked = true;
+        const [o] = await order(H.hero_id, [H.big]);
+        Object.assign(H.big, timing(H.big.t, o?.usual));
+
+    });
+    const P = pick ? F.E?.players.find((x) => Number(x.account_id) === pick) : null;
+    if(P && !P.asked) {
+
+        P.asked = true;
+        const big = P.items.filter((x) => (x.cost || 0) >= LANE_BIG);
+        jobs.push(order(P.hero_id, big, true).then((o) => big.forEach((x, i) => Object.assign(x, timing(x.t, o[i]?.usual, o[i]?.share)))));
+
+    }
+    await Promise.all(jobs);
+    return jobs.length > 0;
+
+}
 
 
 // `#/match/<id>?tab=&p=` -> the sheet open and the player picked (an account id), and the shelf it came from
 export function matchState(query = "") {
 
     const q = new URLSearchParams(query), tab = q.get("tab"), p = Number(q.get("p"));
-    return { tab: MATCH_SHEETS.some((s) => s.k === tab) ? tab : "match", p: p > 0 ? p : null, feed: q.get("feed"), hero: q.get("hero"), match: q.get("match") };
+    // tu: the Time sheet's stretch ("late", or from 10:00); dm: the stretch of the death map
+    return { tab: MATCH_SHEETS.some((s) => s.k === tab) ? tab : "match", p: p > 0 ? p : null, feed: q.get("feed"), hero: q.get("hero"), match: q.get("match"),
+        tu: q.get("tu") === "late" ? "late" : null, dm: ["lane", "mid", "late"].includes(q.get("dm")) ? q.get("dm") : null };
 
 }
 
 
 // the address of a match's file; `from`: the reel shelf it was picked on, so Back returns there
 // `tab`, `p`: the sheet and the player picked
-export function matchAddress(id, from = {}, { tab = "match", p = null } = {}) {
+export function matchAddress(id, from = {}, { tab = "match", p = null, tu = null, dm = null } = {}) {
 
     const q = new URLSearchParams();
     if(tab !== "match")
         q.set("tab", tab);
     if(p)
         q.set("p", p);
+    if(tab === "time" && tu === "late")
+        q.set("tu", "late");
+    if(tab === "deaths" && dm && dm !== "all")
+        q.set("dm", dm);
     if(from.feed === "top")
         q.set("feed", "top");
     if(from.hero)

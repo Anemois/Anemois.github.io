@@ -1684,7 +1684,7 @@ async function matchFile(browser, base, [w, h], mock) {
         if(!(await tab.evaluate(() => location.hash)).startsWith(`#/match/${id}`))
             say(`${how}: the address is ${await tab.evaluate(() => location.hash)}, not the match's`);
         const text = await sheet(tab);
-        for(const want of ["Hidden King", "Archmother", "Scoreboard", "What each player built", "K / D / A", "Hero dmg", "the review"])
+        for(const want of ["Hidden King", "Archmother", "Scoreboard", "What each player built", "K / D / A", "Hero dmg", "Deaths"])
             if(!text.includes(want))
                 say(`${how}: the file has no "${want}"`);
         if(!/won \d+ to \d+/.test(text))
@@ -1830,6 +1830,75 @@ async function matchFile(browser, base, [w, h], mock) {
             await shot(tab, "picked");
 
         }
+        // the last sheets (goal 16): Souls, Time and Deaths turn by mouse or touch, keep the player picked,
+        // and say what they show; the death map marks the picked player's deaths and a stretch filters it
+        const WANT2 = {souls: ["Souls over the game", "Souls a minute", "Buy times", "Lanes at 9:00"], time: ["Time from 10:00", "Fighting heroes", "Lobby median farming"], deaths: ["What killed them", "Where heroes died", "Died alone"]};
+        for(const k of ["souls", "time", "deaths"]) {
+
+            const a = await tab.$(`#folder-sheet a[data-turn="${k}"]`);
+            if(!a) {
+
+                say(`the file has no ${k} tab`);
+                continue;
+
+            }
+            await (phone ? a.tap() : a.click());
+            if(!(await on(k)))
+                continue;
+            if(pick && !/[?&]p=/.test(await tab.evaluate(() => location.hash)))
+                say(`turning to ${k} forgets the player picked`);
+            const text = await sheet(tab);
+            for(const want of WANT2[k])
+                if(!text.includes(want))
+                    say(`the ${k} sheet has no "${want}"`);
+            if(/today's match page/.test(text))
+                say(`the ${k} sheet still points to today's match page`);
+            // one line of result on every sheet after the scoreboard
+            if(!(await tab.evaluate(() => document.querySelector("#folder-sheet .mf-result.brief"))))
+                say(`the ${k} sheet keeps the whole result box`);
+            await tab.waitForTimeout(400);
+            await shot(tab, k);
+
+        }
+        if(await tab.$('#folder-sheet a[data-turn="deaths"][aria-current="page"]')) {
+
+            const dots = () => tab.evaluate(() => [document.querySelectorAll("#folder-sheet svg.dmap circle.dd").length, document.querySelectorAll("#folder-sheet svg.dmap circle.dd.me").length]);
+            const [all, mine] = await dots();
+            if(!all)
+                say("the death map has no deaths on it");
+            if(pick && !mine && !/no deaths/.test(await sheet(tab)))
+                say("the death map doesn't mark the picked player's deaths");
+            await tab.click('#folder-sheet .ec-stretch a[data-turn="late"]');
+            await tab.waitForFunction(() => /[?&]dm=late/.test(location.hash) && document.querySelector('#folder-sheet .ec-stretch a[data-turn="late"][aria-current="page"]'), null, {timeout: 20000, polling: 100})
+                .catch(() => say("the death map's 20:00 on doesn't open"));
+            if((await dots())[0] > all)
+                say("the death map shows more deaths from 20:00 on than in all");
+            // the keyboard: left from Deaths turns back to Time
+            await tab.focus('#folder-sheet a[data-turn="deaths"]');
+            await tab.keyboard.press("ArrowLeft");
+            await on("time");
+
+        }
+        // every tab's name fits its tab, on a phone too
+        const cut = await tab.evaluate(() => [...document.querySelectorAll("#folder-sheet .mf-tabs a")].filter((a) => a.scrollWidth > a.clientWidth + 1).map((a) => a.textContent));
+        if(cut.length)
+            say(`the tabs ${cut.join(", ")} are cut off`);
+        // the souls lead on What decided it is in view without scrolling, on a desktop
+        if(!phone) {
+
+            await tab.click('#folder-sheet a[data-turn="decided"]');
+            await on("decided");
+            await tab.evaluate(() => { document.getElementById("folder-sheet").scrollTop = 0; });
+            const low = await tab.evaluate(() => {
+
+                const g = document.querySelector("#folder-sheet .sg-graph")?.getBoundingClientRect(), s = document.getElementById("folder-sheet").getBoundingClientRect();
+                return g ? Math.round(g.bottom - Math.min(s.bottom, innerHeight)) : null;
+
+            });
+            if(low == null || low > 0)
+                say(`the souls lead on What decided it is ${low == null ? "missing" : low + " px below the fold"}`);
+
+        }
         // Escape puts the folder away, from any sheet
         await tab.keyboard.press("Escape");
         await rest(tab, "Escape from the review");
@@ -1844,7 +1913,7 @@ async function matchFile(browser, base, [w, h], mock) {
     }
     for(const e of errors)
         say(e);
-    console.log(`${w}px match file: picked by ${phone ? "touch" : "mouse"} and keyboard, threaded, read, put back; direct, wrong and failed; the review's three sheets turned, picked and opened directly`);
+    console.log(`${w}px match file: picked by ${phone ? "touch" : "mouse"} and keyboard, threaded, read, put back; direct, wrong and failed; the review's sheets turned, picked and opened directly; souls, time and deaths turned, the death map filtered`);
 
 }
 

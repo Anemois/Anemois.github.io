@@ -25,7 +25,7 @@ const block = (title, body, cls = "") => `<section class="block rv ${cls}"><h3>$
 
 // a time that opens today's board a few seconds before it, with the heroes in it marked (goal 18 brings
 // the board into the room); `F.A.paths` false: plain text
-function boardLink(F) {
+export function boardLink(F) {
 
     if(!F.A?.paths)
         return null;

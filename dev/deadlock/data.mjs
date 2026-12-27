@@ -619,9 +619,82 @@ try {
         expect(sheets >= 6, `review: only ${sheets} sheets of today's review were compared`);
         // a match without the analysis has only the scoreboard
         same(mf.sheetsOf({A: null}).map((x) => x.k), ["match"], "review: a match without its analysis offers the review's sheets");
-        same(mf.matchState("tab=fights&p=12&feed=top"), {tab: "fights", p: 12, feed: "top", hero: null, match: null}, "review: the address doesn't keep the sheet and player");
+        same(mf.matchState("tab=fights&p=12&feed=top"), {tab: "fights", p: 12, feed: "top", hero: null, match: null, tu: null, dm: null}, "review: the address doesn't keep the sheet and player");
         same(mf.matchAddress(5, {feed: "top"}, {tab: "mistakes", p: 7}), "#/match/5?tab=mistakes&p=7&feed=top", "review: a sheet's address is wrong");
         console.log(`review: ${reviewed} values of today's review cards in ${sheets} sheets are on the review's sheets`);
+
+        // the last sheets (goal 16): every text and hover title of today's Souls, Lanes at 9:00, Time,
+        // What killed them and Where heroes died cards is on Souls, Time and Deaths, with and without a
+        // player picked, the stretches of Time and of the death map included
+        let later = 0, laterSheets = 0;
+        // the fake API's usual buy times are random: today's page and the sheet are given the same answers
+        const asked = new Map();
+        const same1 = (api) => ({get: (p, q) => {
+
+            const key = p + JSON.stringify({...q, min_unix_timestamp: null});
+            return (asked.has(key) ? asked : asked.set(key, api.get(p, q))).get(key);
+
+        }});
+        const oldOnce = same1(oldApi), newOnce = same1(newApi);
+        for(const m of S.pro.recent.slice(0, 6)) {
+
+            const F = await mf.matchFile({S, api: newApi, cache: neu.cache.makeCache()}, String(m.id));
+            if(!F.teams || !F.E)
+                continue;
+            const addressOf = (k, p, keep = {}) => mf.matchAddress(F.id, {}, {tab: k, p, ...keep});
+            const has = mf.sheetsOf(F).map((x) => x.k);
+            const values = (html) => [...html.replace(/<button class="(?:help|dl-more)"[\s\S]*?<\/button>/g, "").replace(/<nav class="ec-pick"[\s\S]*?<\/nav>/g, "").matchAll(/>([^<>]+)</g)].map((t) => unesc(t[1]).trim()).concat(titles(html.replace(/<nav class="ec-pick"[\s\S]*?<\/nav>/g, "")))
+                .map((v) => v.replace(/&nbsp;/g, " ").replace(/^[·,;:.\s]+|[,;:.\s]+$/g, "").trim()).filter((v) => v && !/^[·/(),;:.–⌖\s]+$/.test(v));
+            const sections = (html, cls) => [...html.matchAll(new RegExp(`<section class="dl-card ${cls}[^"]*">[\\s\\S]*?</section>`, "g"))].map((x) => x[0]);
+            const pickP = F.E.players.find((x) => x.account_id)?.account_id;
+            const compare = async (oldTab, cls, newTab, q = {}) => {
+
+                const html = await matchView({S, L, api: oldOnce, live: (k, fn) => fn()}, String(m.id), {tab: oldTab, ...Object.fromEntries(Object.entries(q).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)]))});
+                const cards = cls.flatMap((c) => sections(html, c));
+                if(!cards.length)
+                    return;
+                const pick = q.p ? Number(q.p) : null;
+                if(newTab === "souls")
+                    await mf.buyTimes({S, api: newOnce, cache: neu.cache.makeCache()}, F, pick);
+                const out = matchPaper(F, {H: N.hero, I: N.item}, {tab: newTab, sheets: mf.sheetsOf(F), pick, tu: q.tu || null, dm: q.dm || null, addressOf});
+                const shown = text(out) + " | " + titles(out).join(" | ");
+                for(const v of cards.flatMap(values)) {
+
+                    expect(shown.includes(v), `match ${m.id}, ${newTab}${q.p ? " picked" : ""}${q.tu || q.dm ? " " + (q.tu || q.dm) : ""}: today's page shows "${v}", the sheet doesn't`);
+                    later++;
+
+                }
+                laterSheets++;
+
+            };
+            await compare("souls", ["econ ", "econrate", "ecitems"], "souls");
+            await compare(null, ["lanes"], "souls");
+            if(pickP) {
+
+                await compare("souls", ["econ ", "econrate", "ecitems"], "souls", {p: pickP});
+                await compare("deaths", ["killedby", "deathmap"], "deaths", {p: pickP});
+
+            }
+            if(has.includes("time")) {
+
+                await compare("time", ["timeuse"], "time");
+                await compare("time", ["timeuse"], "time", {tu: "late"});
+
+            }
+            if(has.includes("deaths")) {
+
+                await compare("deaths", ["killedby", "deathmap"], "deaths");
+                await compare("deaths", ["deathmap"], "deaths", {dm: "mid"});
+
+            }
+            // nothing but the times that open today's board link to today's match page any more
+            for(const k of has)
+                expect(!/\.\.\/index\.html#\/match\/\d+(?!\d)(?!\?tab=board)/.test(matchPaper(F, {H: N.hero, I: N.item}, {tab: k, sheets: mf.sheetsOf(F), addressOf})), `match ${m.id}: the ${k} sheet links to today's match page other than its board`);
+
+        }
+        expect(laterSheets >= 6, `souls, time, deaths: only ${laterSheets} of today's cards were compared`);
+        same(mf.matchAddress(5, {}, {tab: "deaths", p: 7, dm: "late"}), "#/match/5?tab=deaths&p=7&dm=late", "deaths: the death map's stretch isn't in the address");
+        console.log(`souls, time, deaths: ${later} values of today's cards in ${laterSheets} sheets are on the last three sheets`);
 
         same(mf.matchId("12ab"), null, "match file: a wrong id is taken");
         same(await mf.matchFile({S, api: newApi, cache: neu.cache.makeCache()}, "12ab"), {wrong: "12ab"}, "match file: a wrong id is not told apart");

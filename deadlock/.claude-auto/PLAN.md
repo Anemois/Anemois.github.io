@@ -146,9 +146,9 @@ half (with what is missing).
 14. **Match analysis rewritten.** `match/` from `analysis.js`, split by
     question. Done when: identical findings on the 360 study matches.
     Status: done
-15. **The review.** What decided it, mistakes, fights. Status: done (this commit)
+15. **The review.** What decided it, mistakes, fights. Status: done
 16. **Souls, lanes and deaths.** Economy, lanes at 9:00, time use, what killed
-    them, the death map. Status: open
+    them, the death map. Status: done (this commit)
 
 ### The map table
 

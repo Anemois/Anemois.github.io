@@ -1,7 +1,7 @@
 // A match's file on the desk: carried from the projector once its reel is threaded. The match comes
 // from the API (asked while the folder travels) and is typed in when it arrives.
 
-import { matchFile, matchState, matchAddress, sheetsOf, MATCH_SHEETS } from "./data/matchfile.js";
+import { matchFile, matchState, matchAddress, sheetsOf, buyTimes, MATCH_SHEETS } from "./data/matchfile.js";
 import { makeLookups } from "./data/lookups.js";
 import { matchPaper, matchCard, matchWaiting, matchMissing } from "./papers/match/file.js";
 
@@ -17,10 +17,24 @@ export const matchKind = ({ caseFile }) => (desk) => {
         const sheets = sheetsOf(F);
         // a sheet this match has no data for falls back to the scoreboard
         const tab = sheets.some((s) => s.k === q.tab) ? q.tab : "match";
-        const addressOf = (k, p) => matchAddress(F.id, q, { tab: k, p });
-        desk.type(matchPaper(F, { H: L.hero, I: L.item }, { tab, sheets, pick: q.p, addressOf }), { turn, name: tab });
-        // a player picked from the left page opens their mistakes, or keeps the fights open
-        desk.cover.innerHTML = matchCard(F, { pick: q.p, H: L.hero, castOf: (p) => addressOf(tab === "fights" ? "fights" : "mistakes", p) });
+        const addressOf = (k, p, keep = {}) => matchAddress(F.id, q, { tab: k, p, ...keep });
+        desk.type(matchPaper(F, { H: L.hero, I: L.item }, { tab, sheets, pick: q.p, tu: q.tu, dm: q.dm, addressOf }), { turn, name: tab });
+        // a player picked from the left page keeps the sheet open on them; from the scoreboard and what
+        // decided it, it opens their mistakes
+        const stay = ["mistakes", "fights", "souls", "time", "deaths"].includes(tab);
+        desk.cover.innerHTML = matchCard(F, { pick: q.p, H: L.hero, castOf: (p) => addressOf(stay ? tab : "mistakes", p, { tu: q.tu, dm: q.dm }) });
+        // the Souls sheet holds buys against players who bought in the same order: asked once, then typed again
+        if(tab === "souls") {
+
+            const id = state.asked;
+            buyTimes({ S: caseFile.snapshot, api: caseFile.api, cache: caseFile.cache }, F, q.p).then((got) => {
+
+                if(got && id === state.asked && state.F === F && state.q.tab === "souls" && state.q.p === q.p)
+                    desk.type(matchPaper(F, { H: L.hero, I: L.item }, { tab, sheets, pick: q.p, addressOf }), { name: tab });
+
+            }).catch(() => {});
+
+        }
 
     }
 
@@ -61,7 +75,7 @@ export const matchKind = ({ caseFile }) => (desk) => {
 
                 // another sheet or player turns the page in place
                 const order = (k) => MATCH_SHEETS.findIndex((t) => t.k === k);
-                if(q.tab !== was.tab || q.p !== was.p)
+                if(q.tab !== was.tab || q.p !== was.p || q.tu !== was.tu || q.dm !== was.dm)
                     return typeFile(Math.sign(order(q.tab) - order(was.tab)) || 1);
                 return desk.focus();
 

@@ -7,13 +7,12 @@ import { mmss, short } from "../file/parts.js";
 import { print } from "../hero/card.js";
 import { TEAMS } from "../matches/screen.js";
 import { decidedSheet, mistakesSheet, fightsSheet, picker, whyLine, cast } from "./review.js";
+import { soulsSheet, timeSheet, deathsSheet } from "./economy.js";
 
 const ordinal = (n) => (n == null ? "" : n + (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"));
 const verdictOf = (s) => (s == null ? "–" : s >= 75 ? "Dominant" : s >= 62 ? "Strong" : s >= 54 ? "Solid" : s >= 46 ? "Average" : s >= 38 ? "Below average" : "Struggling");
 const grade = (s) => (s == null ? "" : s >= 55 ? "up" : s <= 45 ? "down" : "");
 export const when = (t) => new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-// souls, lanes, time and deaths are on today's match page until goal 16 brings them here
-export const reviewLink = (id) => `../index.html#/match/${id}`;
 
 const head = (no, name, under = "") => `<header class="sheet-head"><p class="case-no">${no}</p><h2 tabindex="-1">${esc(name)}</h2>${under}</header>`;
 
@@ -28,9 +27,15 @@ export function verdict(F) {
 
 
 // the strip under the head: each team's kills and souls, the length and the lobby's rank, and the
-// share of the souls as one bar
-function result(F) {
+// share of the souls as one bar; `brief`: one line, for the sheets after the scoreboard
+function result(F, brief = false) {
 
+    if(brief) {
+
+        const side = (t) => `<span class="t${t}${F.won === t ? " won" : ""}">${TEAMS[t]} <b>${F.teams[t].kills}</b> <small>${short(F.teams[t].souls)}</small></span>`;
+        return `<p class="mf-result brief">${side(0)}<span class="mf-mid"><b>${mmss(F.dur)}</b></span>${side(1)}</p>`;
+
+    }
     const side = (t) => `<div class="mf-side t${t}${F.won === t ? " won" : ""}"><span>${TEAMS[t]}</span><b>${F.teams[t].kills}</b><small>${short(F.teams[t].souls)} souls</small>${F.won === t ? "<em class=\"stamp\">Victory</em>" : ""}</div>`;
     const all = F.teams[0].souls + F.teams[1].souls;
     const pa = all ? (100 * F.teams[0].souls) / all : 50;
@@ -74,16 +79,23 @@ function buys(p, { H, I }) {
 
 
 // `tab`: the sheet open; `sheets`: the ones this match has ({k, label}); `pick`: a player's account id;
-// `addressOf(tab, pick)`: the address of a sheet
-export function matchPaper(F, look, { tab = "match", sheets = [], pick = null, addressOf = null } = {}) {
+// `tu`, `dm`: the stretch of the Time sheet and of the death map; `addressOf(tab, pick, {tu, dm})`: the
+// address of a sheet
+export function matchPaper(F, look, { tab = "match", sheets = [], pick = null, tu = null, dm = null, addressOf = null } = {}) {
 
     const kicker = `Match ${F.id}${F.start ? " · " + esc(when(F.start)) : ""}${F.ranked ? " · ranked" : ""}`;
     const tabs = sheets.length > 1 && addressOf ? `<nav class="index-tabs mf-tabs n${sheets.length}" aria-label="Sheets in the file">${sheets.map((t) => `<a href="${addressOf(t.k, pick)}" data-turn="${t.k}"${t.k === tab ? ` aria-current="page"` : ""}>${esc(t.label)}</a>`).join("")}</nav>` : "";
-    const pickOn = tab === "mistakes" || tab === "fights";
-    const filters = pickOn && addressOf ? `<div class="filters">${picker(F, pick, (a) => addressOf(tab, a), look.H)}</div>` : "";
-    const more = `<p class="mf-review">Souls, lanes, time and deaths: <a href="${reviewLink(F.id)}">the rest of the review on today's match page</a></p>`;
+    const pickOn = ["mistakes", "fights", "souls", "time", "deaths"].includes(tab);
+    const keep = { tu, dm };
+    const filters = pickOn && addressOf ? `<div class="filters">${picker(F, pick, (a) => addressOf(tab, a, keep), look.H)}</div>` : "";
     let sheet;
-    if(tab === "decided")
+    if(tab === "souls")
+        sheet = soulsSheet(F, look, pick, (a) => addressOf(tab, a));
+    else if(tab === "time")
+        sheet = timeSheet(F, look, pick, tu, (k) => addressOf(tab, pick, { tu: k }));
+    else if(tab === "deaths")
+        sheet = deathsSheet(F, look, pick, dm, (k) => addressOf(tab, pick, { dm: k }));
+    else if(tab === "decided")
         sheet = decidedSheet(F);
     else if(tab === "mistakes")
         sheet = mistakesSheet(F, look, pick);
@@ -97,7 +109,7 @@ export function matchPaper(F, look, { tab = "match", sheets = [], pick = null, a
         sheet = `<h3 class="mf-title">Scoreboard</h3>${teams}<section class="block"><h3>What each player built</h3>${built}</section>`;
 
     }
-    return head(kicker, verdict(F)) + result(F) + tabs + filters + `<div class="page" data-sheet="${tab}">${sheet}${more}</div>`;
+    return head(kicker, verdict(F)) + result(F, tab !== "match") + tabs + filters + `<div class="page" data-sheet="${tab}">${sheet}</div>`;
 
 }
 

@@ -115,7 +115,8 @@ export function createDesk({ office, sheet, cover, kinds, go }) {
         const tab = e.target.closest?.("a[data-turn]");
         if(!tab || (e.key !== "ArrowRight" && e.key !== "ArrowLeft"))
             return;
-        const all = [...sheet.querySelectorAll("a[data-turn]")];
+        // only among the tabs of the same row: a sheet's own stretch tabs turn among themselves
+        const all = [...(tab.closest("nav") || sheet).querySelectorAll("a[data-turn]")];
         const next = all[(all.indexOf(tab) + (e.key === "ArrowRight" ? 1 : all.length - 1)) % all.length];
         e.preventDefault();
         next.focus();

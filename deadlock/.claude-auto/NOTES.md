@@ -31,6 +31,11 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, goal 16 (souls, lanes and deaths).** The match file has all seven sheets: Souls (souls over the game, a minute, the picked
+  player's buy times, lanes at 9:00), Time (`?tu=late`) and Deaths (what killed them, the death map, `?dm=lane|mid|late`), in
+  `papers/match/economy.js` and `css/economy.css`. After the Scoreboard the result is one line, so the souls lead on What decided it
+  is in view at 1440x900. Buy times ask the same-order lookup (`buyTimes` in matchfile.js) and type the sheet again when it answers.
+  Deaths and first kills open today's board like the review's times (goal 18). data.mjs gives today's page and the sheet the same fake answers.
 - **Dec 28, goal 15 (the review).** The match file turns from the Scoreboard to What decided it, Mistakes and Fights
   (`?tab=decided|mistakes|fights&p=<account>`; click, tap, arrow keys). `papers/match/review.js` (ported from matchreport.js and
   matches.js soulsGraph/objectivesCard, same words), `css/review.css`; `matchFile` now carries `A` (analyseMatch), `graph`, `objs`.
@@ -53,8 +58,3 @@ missing or blocked, what the next run must know.
   `?feed=top&hero=<slug>&match=<id>`. Picking a reel opens today's match page (goal 13 threads it). A touch points with the first
   tap, runs with the second. data.mjs checks every value of today's rows on the screen; office.mjs `ONLY=projector`.
   The vendored three.js has no `Float32BufferAttribute` or `AdditiveBlending` export: use `BufferAttribute` and the number 2.
-- **Dec 27, goal 11 (a hero's file: who and what against).** The file has three tabs now: How to play it, Matchups & items
-  (`?tab=against`: before-the-match brief, hard/easy/partners, the 30 items) and Rank & time (`?tab=time`: by rank, by length,
-  4 weeks, patch lines, pros). Data in `data/heroagainst.js` (rewritten from heroes.js; borrows `itemTags` from caveats.js and
-  `patchLines` from patches.js: goal 27 moves them), papers in `papers/hero/against.js`, css `against.css`. A hero met opens
-  their file on the desk. data.mjs checks every number of today's seven cards on the two sheets; no old tab opens today's page.
