@@ -33,6 +33,14 @@
         rel="stylesheet"
         href="./css/sheets.css"
     >
+    <link
+        rel="stylesheet"
+        href="./css/lineup.css"
+    >
+    <link
+        rel="stylesheet"
+        href="./css/list.css"
+    >
 
     <link rel="modulepreload" href="../../lib/three.js">
     <link rel="modulepreload" href="./office/room.js">
@@ -47,7 +55,7 @@
     <main
         id="office"
         class="office"
-        aria-label="A detective's office: a board of eight leads on the wall, a desk and a filing cabinet"
+        aria-label="A detective's office: a board of eight leads on the wall, a desk, a filing cabinet and a police line-up"
     ></main>
 
     <!-- the labels under the leads on the board, lined up with them while the camera rests there -->
@@ -120,6 +128,23 @@
         hidden
     ></article>
 
+    <!-- the line-up wall: ranks, names, placards and pictures over the heroes standing there
+         (heroline.js fills it in) -->
+    <section
+        id="lineup"
+        class="lineup away"
+        aria-label="The line-up: every hero by win rate"
+        inert
+    ></section>
+
+    <!-- the full list on the line-up's clipboard, lined up with its paper once it is held up -->
+    <article
+        id="line-sheet"
+        class="line-sheet"
+        aria-label="The full list of heroes"
+        hidden
+    ></article>
+
     <!-- the places in the room as real links, for the keyboard; shown when one has focus -->
     <nav
         class="places"
@@ -129,6 +154,7 @@
         <a href="#/">The board</a>
         <a href="#/players">The filing cabinet</a>
         <a href="#/desk">The desk</a>
+        <a href="#/heroes">The line-up</a>
 
     </nav>
 

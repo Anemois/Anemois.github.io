@@ -2,163 +2,16 @@
 // Stations (board, desk, cabinet) build their own objects; this file places them and lights them.
 
 import * as THREE from "../../../lib/three.js";
-import { floorTexture, plasterTexture, woodTexture, blindsMask } from "./textures.js";
+import { buildShell, BACK, W } from "./shell.js";
+import { buildLights } from "./lights.js";
 import { buildBoard, leadMotion, labelAnchor } from "./stations/board.js";
 import { buildDesk } from "./stations/desk.js";
 import { buildFolder, folderMotion, FOLDER } from "./stations/folder.js";
 import { buildCabinet, drawerMotion, drawerCorners, SEARCH } from "./stations/cabinet.js";
-import { grey, part, bake } from "./parts.js";
+import { buildLineup, lineupView, lineupMotion } from "./stations/lineup.js";
+import { bake } from "./parts.js";
 import { fit, createWalker } from "./camera.js";
 import { attachPointer } from "./pointer.js";
-
-// the room's size in metres: x across, y up, z toward the viewer (the back wall is at z = BACK)
-const W = 8, H = 3.2, BACK = -3, FRONT = 6;
-
-
-// floor, walls, ceiling, skirting and the window with its blinds
-function buildShell() {
-
-    const g = new THREE.Group();
-    const plaster = grey(0.55, {map: plasterTexture()});
-    const lower = grey(0.2, {map: woodTexture(60, 9), rough: 0.7});
-    const trim = grey(0.12, {rough: 0.6});
-
-    const floor = part(new THREE.PlaneGeometry(W, FRONT - BACK), grey(0.5, {map: floorTexture(), rough: 0.55}), 0, 0, (FRONT + BACK) / 2, {cast: false});
-    floor.rotation.x = -Math.PI / 2;
-    g.add(floor);
-    const ceil = part(new THREE.PlaneGeometry(W, FRONT - BACK), grey(0.25), 0, H, (FRONT + BACK) / 2, {cast: false});
-    ceil.rotation.x = Math.PI / 2;
-    g.add(ceil);
-
-    // back wall, then the two side walls; the left one has the window cut out of it
-    const back = part(new THREE.PlaneGeometry(W, H), plaster, 0, H / 2, BACK, {cast: false});
-    g.add(back);
-    const right = part(new THREE.PlaneGeometry(FRONT - BACK, H), plaster, W / 2, H / 2, (FRONT + BACK) / 2, {cast: false});
-    right.rotation.y = -Math.PI / 2;
-    g.add(right);
-    const wall = new THREE.Shape();
-    wall.moveTo(BACK, 0);
-    wall.lineTo(FRONT, 0);
-    wall.lineTo(FRONT, H);
-    wall.lineTo(BACK, H);
-    const hole = new THREE.Shape();
-    hole.moveTo(WIN.z0, WIN.y0);
-    hole.lineTo(WIN.z1, WIN.y0);
-    hole.lineTo(WIN.z1, WIN.y1);
-    hole.lineTo(WIN.z0, WIN.y1);
-    wall.holes.push(hole);
-    const left = part(new THREE.ExtrudeGeometry(wall, {depth: 0.01, bevelEnabled: false}), plaster, -W / 2, 0, 0, {cast: false});
-    left.rotation.y = Math.PI / 2;
-    left.scale.x = -1;
-    g.add(left);
-    g.userData.keep = [left];
-
-    // dark wood panelling along the lower walls, with a rail and skirting
-    const panelH = 0.95;
-    g.add(part(new THREE.BoxGeometry(W, panelH, 0.03), lower, 0, panelH / 2, BACK + 0.015, {cast: false}));
-    g.add(part(new THREE.BoxGeometry(W, 0.05, 0.06), trim, 0, panelH, BACK + 0.03, {cast: false}));
-    g.add(part(new THREE.BoxGeometry(W, 0.12, 0.04), trim, 0, 0.06, BACK + 0.02, {cast: false}));
-    const sideP = part(new THREE.BoxGeometry(FRONT - BACK, panelH, 0.03), lower, W / 2 - 0.015, panelH / 2, (FRONT + BACK) / 2, {cast: false});
-    sideP.rotation.y = Math.PI / 2;
-    g.add(sideP);
-    const sideL = part(new THREE.BoxGeometry(FRONT - BACK, panelH, 0.03), lower, -W / 2 + 0.015, panelH / 2, (FRONT + BACK) / 2, {cast: false});
-    sideL.rotation.y = Math.PI / 2;
-    g.add(sideL);
-    // crown moulding where walls meet the ceiling
-    g.add(part(new THREE.BoxGeometry(W, 0.1, 0.08), trim, 0, H - 0.05, BACK + 0.04, {cast: false}));
-
-    g.add(buildWindow(trim));
-    return g;
-
-}
-
-
-// where the window sits in the left wall (z along the wall, y up)
-const WIN = {z0: -2.75, z1: -1.05, y0: 1.0, y1: 2.6};
-
-
-// the window: frame, a pale glow behind the glass, and blinds half tilted
-function buildWindow(trim) {
-
-    const g = new THREE.Group();
-    const x = -W / 2;
-    const zc = (WIN.z0 + WIN.z1) / 2, yc = (WIN.y0 + WIN.y1) / 2;
-    const wz = WIN.z1 - WIN.z0, wy = WIN.y1 - WIN.y0;
-    // the night outside: a bright grey sheet a little beyond the wall
-    const sky = part(new THREE.PlaneGeometry(wz + 0.4, wy + 0.4), new THREE.MeshBasicMaterial({color: 0xb8b8b8}), x - 0.6, yc, zc, {cast: false, take: false});
-    sky.rotation.y = Math.PI / 2;
-    g.add(sky);
-    // frame: sill, head, jambs and one upright bar
-    g.add(part(new THREE.BoxGeometry(0.22, 0.05, wz + 0.2), trim, x + 0.06, WIN.y0 - 0.02, zc, {cast: false}));
-    g.add(part(new THREE.BoxGeometry(0.12, 0.08, wz + 0.16), trim, x + 0.02, WIN.y1 + 0.04, zc, {cast: false}));
-    for(const z of [WIN.z0 - 0.04, WIN.z1 + 0.04])
-        g.add(part(new THREE.BoxGeometry(0.12, wy + 0.16, 0.08), trim, x + 0.02, yc, z, {cast: false}));
-    g.add(part(new THREE.BoxGeometry(0.05, wy, 0.04), trim, x, yc, zc, {cast: false}));
-    // blinds: thin slats tilted so light falls through the gaps
-    const n = 22;
-    const slats = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.006, wz - 0.04), grey(0.75, {rough: 0.5}), n);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.55));
-    for(let i = 0; i < n; i++) {
-
-        m.compose(new THREE.Vector3(x + 0.1, WIN.y1 - 0.05 - i * (wy - 0.1) / (n - 1), zc), q, new THREE.Vector3(1, 1, 1));
-        slats.setMatrixAt(i, m);
-
-    }
-    slats.castShadow = false;
-    g.add(slats);
-    // the blind's head rail and its cord
-    g.add(part(new THREE.BoxGeometry(0.08, 0.05, wz), trim, x + 0.1, WIN.y1 - 0.01, zc, {cast: false}));
-    g.add(part(new THREE.CylinderGeometry(0.004, 0.004, wy * 0.8), grey(0.7), x + 0.15, yc + 0.1, WIN.z1 - 0.1, {cast: false}));
-    return g;
-
-}
-
-
-// the lights: the street light through the blinds (the one shadow caster), the desk lamp, and a
-// faint fill so the shadows are deep but not empty
-function buildLights(scene, desk, cabinet) {
-
-    const street = new THREE.SpotLight(0xffffff, 170, 0, 0.17, 0.3, 1.5);
-    street.position.set(-8.2, 3.9, 0.9);
-    street.target.position.set(0, 1.55, BACK);
-    street.map = blindsMask();
-    street.castShadow = true;
-    street.shadow.mapSize.set(2048, 2048);
-    street.shadow.bias = -0.0004;
-    street.shadow.camera.near = 2;
-    street.shadow.camera.far = 14;
-    scene.add(street, street.target);
-
-    // the lamp's bulb sits under its shade; its pool is a downward spot without shadows
-    const bulb = desk.userData.bulb;
-    const lamp = new THREE.SpotLight(0xffffff, 14, 0.95, 0.95, 0.6, 1);
-    lamp.position.copy(bulb);
-    lamp.target.position.copy(desk.userData.pool);
-    scene.add(lamp, lamp.target);
-    const glow = new THREE.PointLight(0xffffff, 0.9, 2.2, 2);
-    glow.position.copy(bulb).add(new THREE.Vector3(0, -0.05, 0.1));
-    scene.add(glow);
-
-    // the picture light over the board, so the board is what you look at first
-    const pic = new THREE.SpotLight(0xffffff, 9, 3, 0.95, 0.7, 1.2);
-    pic.position.set(0, 2.92, BACK + 0.5);
-    pic.target.position.set(0, 1.55, BACK);
-    scene.add(pic, pic.target);
-
-    // a narrow lamp from the ceiling onto the cabinet's top drawers, so their label cards read and
-    // an open drawer shows inside; it casts no shadow (the street light is the only one that does)
-    const cab = new THREE.SpotLight(0xffffff, 7, 4.5, 0.32, 0.65, 1.3);
-    cab.position.copy(cabinet.localToWorld(new THREE.Vector3(-0.45, 2.75, 1.5)));
-    cab.target.position.copy(cabinet.localToWorld(new THREE.Vector3(0, 1.12, 0.45)));
-    scene.add(cab, cab.target);
-
-    scene.add(new THREE.HemisphereLight(0x9a9a9a, 0x101010, 0.35));
-    // a low fill from behind the viewer, so the near floor and desk front read
-    const fill = new THREE.PointLight(0xffffff, 9, 12, 2);
-    fill.position.set(1.5, 2.6, 4.5);
-    scene.add(fill);
-
-}
 
 
 // where the open folder's spine lies on the blotter, in the desk's own space
@@ -181,8 +34,8 @@ function boardView(aspect) {
 
 
 // the places: the board, the cabinet's top drawer close up, that drawer pulled out seen from above,
-// and the desk top from the chair
-function placeViews(cabinet, desk) {
+// the desk top from the chair, and the line-up on the right wall
+function placeViews(cabinet, desk, lineup) {
 
     // the cabinet: the top drawer and its label card, seen a little from the room's side
     const cabLook = cabinet.localToWorld(new THREE.Vector3(0, 1.17, 0.34));
@@ -204,11 +57,13 @@ function placeViews(cabinet, desk) {
             // on a tall screen, look more straight down so the drawer's depth fills the height
             drawer: (aspect) => aspect < 1 ? fit(drawLook, drawDirTall, 0.5, 0.6, 38, aspect) : fit(drawLook, drawDir, 0.58, 0.6, 38, aspect),
             desk: (aspect) => aspect < 0.9 ? fit(sheetLook, deskDir, FOLDER.w + 0.01, FOLDER.d + 0.02, 38, aspect) : fit(deskLook, deskDir, FOLDER.w * 2 + 0.14, FOLDER.d + 0.1, 38, aspect),
+            lineup: lineupView(lineup),
         },
         // where a person stands before leaning in: in front of the cabinet, beside the chair
         stands: {
             cabinet: cabinet.localToWorld(new THREE.Vector3(-0.35, 1.62, 1.7)),
             desk: desk.localToWorld(new THREE.Vector3(-1.15, 1.62, 0.75)),
+            lineup: lineup.localToWorld(new THREE.Vector3(0.3, 1.6, 3.6)),
         },
     };
 
@@ -251,16 +106,22 @@ export function createOffice(host, {onPick} = {}) {
     bake(cabinet.userData.drawers[0]);
     cabinet.position.set(2.45, 0, BACK + 0.36);
     cabinet.rotation.y = -0.08;
-    scene.add(board, desk, cabinet);
+    // the line-up stands along the right wall, clear of the desk, facing into the room
+    const lineup = buildLineup();
+    lineup.position.set(W / 2, 0, 3.55);
+    lineup.rotation.y = -Math.PI / 2;
+    scene.add(board, desk, cabinet, lineup);
     scene.updateMatrixWorld(true);
     desk.userData.bulb = desk.localToWorld(desk.userData.bulbLocal.clone());
     desk.userData.pool = desk.localToWorld(desk.userData.poolLocal.clone());
-    buildLights(scene, desk, cabinet);
+    const lights = buildLights(scene, desk, cabinet);
+    const fillLight = lights.fill.intensity;
 
     const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 40);
-    const {views, stands} = placeViews(cabinet, desk);
+    const {views, stands} = placeViews(cabinet, desk, lineup);
     const walker = createWalker(camera, views, stands, {drawer: "cabinet"});
     const slide = drawerMotion(cabinet);
+    const line = lineupMotion(lineup, {camera, render: () => render()});
     // the case folder, carried from the drawer to the desk
     const folder = buildFolder();
     scene.add(folder);
@@ -306,7 +167,10 @@ export function createOffice(host, {onPick} = {}) {
         const carrying = carry.step(held ? 0 : dt, walker.state.move ? walker.state.move.time / walker.state.move.duration : null);
         if(!carrying && moving)
             carry.follow();
-        last = moving || lifting || sliding || carrying ? now : 0;
+        const shuffling = line.step(dt);
+        // the line-up is lit by its own hard lamp alone
+        lights.fill.intensity = fillLight * (1 - 0.9 * line.state.light);
+        last = moving || lifting || sliding || carrying || shuffling ? now : 0;
         // leaning over the lamp-lit desk the eye adjusts, so the folder isn't burnt out white
         const near = Math.max(0, Math.min(1, 1 - (camera.position.distanceTo(deskEye) - 0.5) / 1.1));
         renderer.toneMappingExposure = 1.05 - near * 0.78;
@@ -320,7 +184,7 @@ export function createOffice(host, {onPick} = {}) {
         office.onDraw?.();
         for(const f of office.afterDraw)
             f();
-        if((moving && !held) || lifting || sliding || carrying)
+        if((moving && !held) || lifting || sliding || carrying || shuffling)
             render();
 
     };
@@ -339,10 +203,19 @@ export function createOffice(host, {onPick} = {}) {
     ro.observe(host);
     render();
 
-    attachPointer(renderer.domElement, {camera, walker, render, targets: {cabinet, desk, board},
+    attachPointer(renderer.domElement, {camera, walker, render, targets: {cabinet, desk, board, lineup},
         pick: (name) => onPick?.(name), hover: (id) => office.hover(id),
         // the folder's own motion counts as a move too, and a press finishes everything at once
-        busy: () => carry.moving, finish: () => office.finish()});
+        busy: () => carry.moving || line.moving, finish: () => office.finish()});
+
+    // a point in the room on the screen, in CSS pixels
+    const toScreen = (v) => {
+
+        const r = renderer.domElement.getBoundingClientRect();
+        const p = v.clone().project(camera);
+        return {x: (p.x + 1) / 2 * r.width, y: (1 - p.y) / 2 * r.height, behind: p.z > 1};
+
+    };
 
     const office = {
 
@@ -380,6 +253,14 @@ export function createOffice(host, {onPick} = {}) {
 
             },
         },
+        // the line-up: who stands where, the light, the clipboard (stations/lineup.js), and points
+        // of it on the screen
+        line,
+        screen(points) {
+
+            return points.map(toScreen);
+
+        },
         // the case folder: take(from) carries it from the drawer to the desk and opens it,
         // put() shuts it and carries it back; open is 0 to 1
         folder: {
@@ -414,13 +295,7 @@ export function createOffice(host, {onPick} = {}) {
             // the inside of the open front cover instead
             sheetSpots(which = "sheet") {
 
-                const r = renderer.domElement.getBoundingClientRect();
-                return (which === "cover" ? carry.coverCorners() : carry.sheetCorners()).map((v) => {
-
-                    const p = v.clone().project(camera);
-                    return {x: (p.x + 1) / 2 * r.width, y: (1 - p.y) / 2 * r.height, behind: p.z > 1};
-
-                });
+                return (which === "cover" ? carry.coverCorners() : carry.sheetCorners()).map(toScreen);
 
             },
         },
@@ -436,13 +311,6 @@ export function createOffice(host, {onPick} = {}) {
         // clockwise from top left), and whether the drawer's front faces the camera at all
         drawerSpots() {
 
-            const r = renderer.domElement.getBoundingClientRect();
-            const toScreen = (v) => {
-
-                const p = v.clone().project(camera);
-                return {x: (p.x + 1) / 2 * r.width, y: (1 - p.y) / 2 * r.height, behind: p.z > 1};
-
-            };
             const c = drawerCorners(cabinet);
             return {card: c.card.map(toScreen), inside: c.inside.map(toScreen)};
 
@@ -463,15 +331,14 @@ export function createOffice(host, {onPick} = {}) {
         // where each lead's label goes on the screen, in CSS pixels, and how big the board is there
         leadSpots() {
 
-            const r = renderer.domElement.getBoundingClientRect();
-            const toScreen = (v) => {
+            const spot = (v) => {
 
-                const p = board.localToWorld(v.clone()).project(camera);
-                return {x: (p.x + 1) / 2 * r.width, y: (1 - p.y) / 2 * r.height};
+                const {x, y} = toScreen(board.localToWorld(v.clone()));
+                return {x, y};
 
             };
-            const metre = toScreen(new THREE.Vector3(1, 0, 0.05)).x - toScreen(new THREE.Vector3(0, 0, 0.05)).x;
-            return board.userData.leads.map((p) => ({id: p.userData.lead, ...toScreen(labelAnchor(p)), tilt: p.userData.tilt, metre}));
+            const metre = spot(new THREE.Vector3(1, 0, 0.05)).x - spot(new THREE.Vector3(0, 0, 0.05)).x;
+            return board.userData.leads.map((p) => ({id: p.userData.lead, ...spot(labelAnchor(p)), tilt: p.userData.tilt, metre}));
 
         },
         get place() {
@@ -505,6 +372,7 @@ export function createOffice(host, {onPick} = {}) {
             walker.finish();
             slide.finish();
             carry.finish();
+            line.finish();
             render();
 
         },

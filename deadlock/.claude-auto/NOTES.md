@@ -31,6 +31,14 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 27, goal 9 (heroes stand in line).** The mugshots lead to the right wall (`#/heroes`, camera place "lineup"):
+  `stations/lineup.js` (wall, lamp, clipboard) and `suspects.js` (black figures); `heroline.js` and `herolist.js` join them to
+  `data/heroline.js` and `papers/heroes/`.
+  Height = win rate on the painted lines; the line is a real HTML scroller and the figures follow it. Order is tier, then win
+  rate, as today's Tiers view (tiers lean on games played, so strict win-rate order would mix them at Ascendant and Eternus).
+  Pictures are HTML `<img>` with a CSS grey filter, so they need no CORS; never seen with real ones: check how they sit on the
+  coats. `?view=table` or any `sort` opens the list. room.js split into shell.js and lights.js. office.mjs runs by part
+  (`ONLY=lineup|file|desk|drawer|leads|walks|room`): two at a time at most here, a frame takes ~0.8 s of software drawing.
 - **Dec 27, goal 8 (player file, second half).** All seven sheets are typed in the folder; no tab opens today's page.
   `papers/file/` laning, analysis, economy, builds; `data/playerextra.js` fetches what Analysis and Builds need beyond the
   games (item timing, repeats, build times, winning builds) with today's helpers (matches.js, heroes.js, analysis.js: goal 27
@@ -55,8 +63,3 @@ missing or blocked, what the next run must know.
   "drawer", a lean from "cabinet"); nobody = empty drawer + stamp, failed = jammed shut + Try again, id =
   one folder. A folder opens `../index.html#/player/<id>` until goal 6. A no-shadow lamp lights the cabinet.
   Phones see the open drawer from straight above (5 folders, the rest scroll). room.js is 438 lines: split it soon.
-- **Dec 27, goal 4 (data underneath).** `next/data/`: client.js (ApiError with status), cache.js, lookups.js
-  (no longer adds slugs to the snapshot), snapshot.js (`loadSnapshot` returns from, problems, fresher),
-  players.js (`findPlayers` gives id/found/none/failed/empty; `loadPlayer` names failed parts in `missing`,
-  `noGames` only when nothing failed). `next/casefile.js` loads it beside the room; `window.officeData`.
-  Live pull still uses `buildSnapshot` from `../core.js`. `dev/deadlock/data.mjs` runs old against new.

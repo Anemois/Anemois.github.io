@@ -4,6 +4,8 @@
 //   - hero, item and ability lookups by id and slug, stand-ins for unknown ids,
 //   - every kind of Steam id or link, and a name search,
 //   - one player's whole file,
+//   - the heroes at every rank: the line-up's order and numbers, and every row of the full list in every
+//     sort, cell by cell against today's hero page,
 //   - a failed search or a failed part of a player's file is told apart from "nothing there".
 //
 //   node dev/deadlock/data.mjs
@@ -50,6 +52,62 @@ try {
         const gone = neu.client.makeClient({base: "http://x", fetchImpl: async () => ({ok: false, status: 404, text: async () => "no"})});
         const err = await gone.get("/b").catch((e) => e);
         expect(err instanceof neu.client.ApiError && err.status === 404, "client: a 404 does not throw an ApiError with status 404");
+
+    }
+
+    // ------------------------------------------------ the line-up
+    // each row of today's table and of the new list as its cells' text (today's bars and arrows are the
+    // same text); each hero of today's tier rows and of the new line as "name rate tier"
+    {
+
+        const {heroesView} = await load("deadlock/heroes.js"), hl = await load("deadlock/next/data/heroline.js");
+        const {listPaper} = await load("deadlock/next/papers/heroes/list.js"), {suspect, countLine} = await load("deadlock/next/papers/heroes/line.js");
+        // SNAPSHOT=<file> checks a real snapshot, too
+        const snaps = [["fake API", S]];
+        if(process.env.SNAPSHOT)
+            snaps.push(["SNAPSHOT", JSON.parse(fs.readFileSync(process.env.SNAPSHOT, "utf8"))]);
+        const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+        const rowsOf = (html) => [...html.matchAll(/<tbody>([\s\S]*?)<\/tbody>/g)].flatMap((b) => [...b[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((r) => [...r[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map((c) => text(c[1]))));
+        same(hl.RANKS.map((r) => [r.key, r.label]), old.core.RANK_GROUPS.map((g) => [g.key, g.key === "all" ? "All ranks" : g.label]), "line-up: the ranks differ from the hourly job's");
+        let cells = 0;
+        for(const [from, snap] of snaps) {
+
+            const H = neu.lookups.makeLookups(snap).hero;
+            const own = structuredClone(snap);
+            const ctx = {S: own, L: old.ui.lookups(own)};
+            for(const {key: rank} of hl.RANKS) {
+
+                const line = hl.heroLine(snap, H, rank);
+                for(const sort of [undefined, "name", "tier", "wr", "pick", "ban", "kda", "nw", "dmg", "games", "nonsense"])
+                    for(const dir of [undefined, "asc", "desc"]) {
+
+                        const q = {...(rank === "all" ? {} : {rank}), ...(sort ? {sort} : {view: "table"}), ...(dir ? {dir} : {})};
+                        const state = hl.lineState(new URLSearchParams(q).toString());
+                        expect(state.list && state.rank === rank, `line-up ${from}: ${JSON.stringify(q)} does not open the list at that rank`);
+                        const a = rowsOf(heroesView(ctx, q)), b = rowsOf(listPaper(line, state));
+                        cells += a.flat().length;
+                        const at = a.findIndex((r, i) => !isDeepStrictEqual(r, b[i]));
+                        expect(a.length > 20 && a.length === b.length && at < 0, `line-up ${from} ${JSON.stringify(q)}: row ${at} is ${JSON.stringify(b[at])}, today ${JSON.stringify(a[at])}`);
+
+                    }
+                const grid = heroesView(ctx, {rank, view: "grid"});
+                const was = [...grid.matchAll(/<span class="nm">(.*?)<\/span><span class="wr[^>]*>(.*?)<\/span>/g)].map((m) => text(m[1] + " " + m[2]));
+                same(line.rows.map((r) => text(suspect(r, rank))), was, `line-up ${from} ${rank}: the line stands in another order, or shows other rates, than today's tiers`);
+                const head = text(grid.match(/<p class="kicker">(.*?)<\/p>/)[1]).replace("Deadlock · ", "");
+                same(countLine(line), head, `line-up ${from} ${rank}: the count reads differently`);
+
+            }
+
+        }
+        // a hero is found by any part of the name, the start of a word first
+        const names = ["Lady Geist", "Mo & Krill", "Grey Talon", "The Doorman", "Lash"].map((name) => ({name}));
+        const find = (t) => hl.findInLine(names, t).map((r) => r.name).join();
+        same([find("la"), find("mo&"), find("TALON"), find("door"), find("zz"), find(" ")], ["Lady Geist,Lash", "Mo & Krill", "Grey Talon", "The Doorman", "", ""], "line-up: a typed name finds the wrong hero");
+        expect(hl.heroLine({assets: {heroes: {}}}, () => null) === null, "line-up: a snapshot with no hero numbers is not told apart");
+        // the address keeps what it was given
+        same(hl.lineAddress(hl.lineState("rank=high&view=table&sort=ban&dir=asc")), "#/heroes?rank=high&view=table&sort=ban&dir=asc", "line-up: the address changes on the way through");
+        same(hl.lineAddress(hl.lineState("rank=nobody&view=grid")), "#/heroes", "line-up: an unknown rank is not all ranks");
+        console.log(`line-up: ${cells} cells of the full list and every place in the line match today's page`);
 
     }
 

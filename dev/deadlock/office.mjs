@@ -23,9 +23,15 @@
 //     tabs lie on the paper, Analysis and Builds fetch their extra records and show them, each sheet
 //     and filter keeps its address, Escape still puts the folder away, and on a phone the sheet
 //     fills the view,
+//   - the line-up (ONLY=lineup): the mugshots lead to the wall by mouse, touch and keyboard; every hero
+//     stands in the line, tallest first, each placard on its figure; a rank reorders the line and keeps
+//     its address; a typed name brings that hero out and Enter opens their page; the clipboard's list
+//     sorts; Escape hangs it up, then returns to the board; #/heroes and its filters open directly;
+//     pictures show in greys, and heroes without one stay blacked out,
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
+//   ONLY=lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
 //   SHOTS=/some/dir node dev/deadlock/office.mjs  where the pictures go (default /tmp/office-shots)
 //
 // Needs Playwright with Chromium, or playwright-core plus @sparticuz/chromium in the folder named
@@ -218,7 +224,7 @@ async function plain(browser, base) {
 
 
 // the places and their addresses
-const ROUTES = {board: "#/", cabinet: "#/players", desk: "#/desk"};
+const ROUTES = {board: "#/", cabinet: "#/players", desk: "#/desk", lineup: "#/heroes"};
 
 
 // open the office at an address and wait for its first frame
@@ -237,7 +243,7 @@ async function open(browser, base, [w, h], hash, opts = {}) {
 }
 
 
-const still = (tab) => tab.waitForFunction(() => !window.office.moving, null, {timeout: 15000}).catch(() => {});
+const still = (tab) => tab.waitForFunction(() => !window.office.moving, null, {timeout: 60000}).catch(() => {});
 
 
 // every pair of places both ways: walk, picture halfway, finish with a key, then Back undoes it
@@ -256,6 +262,8 @@ async function walks(browser, base, size) {
             fail(`${w}px: ${info.calls} draw calls at the ${a} (aim: under 100)`);
         await tab.screenshot({path: path.join(shots, `place-${a}-${w}.png`)});
         console.log(`${w}px ${a}: ${info.calls} draw calls`);
+        // the walks themselves run in a window half the size: the same camera and framing, drawn four times faster
+        await tab.setViewportSize({width: Math.round(w / 2), height: Math.round(size[1] / 2)});
         for(const b of names) {
 
             if(b === a)
@@ -280,6 +288,8 @@ async function walks(browser, base, size) {
                 fail(`${w}px: a key halfway ${a} -> ${b} left it moving=${info.moving} at "${info.place}"`);
             await tab.goBack();
             await tab.waitForFunction((p) => window.office.place === p, a, {timeout: 10000}).catch(() => {});
+            // the way back is a walk like any other: a key finishes it
+            await tab.keyboard.press("Shift");
             await still(tab);
             info = await tab.evaluate(() => ({...window.office}));
             if(info.place !== a)
@@ -345,7 +355,7 @@ async function leads(browser, base, size) {
         fail(`${w}px: leads are ${boxes.map((b) => b.id).join()}`);
     for(const b of boxes) {
 
-        if(b.href !== (b.id === "players" ? "#/players" : `../index.html#/${b.id}`))
+        if(b.href !== (["players", "heroes"].includes(b.id) ? `#/${b.id}` : `../index.html#/${b.id}`))
             fail(`${w}px: the ${b.id} label links to ${b.href}`);
         if(b.size < 10.5)
             fail(`${w}px: the ${b.id} label is ${b.size}px, too small to read`);
@@ -506,7 +516,7 @@ function withApi(route) {
 
 
 // the camera and the drawer both at rest
-const settled = (tab) => tab.waitForFunction(() => !window.office.moving && !window.officeControl.drawer.moving, null, {timeout: 20000}).catch(() => {});
+const settled = (tab) => tab.waitForFunction(() => !window.office.moving && !window.officeControl.drawer.moving, null, {timeout: 60000}).catch(() => {});
 
 
 // what the drawer shows: its status, the place, how far out it is, and the folders on the screen
@@ -545,7 +555,8 @@ async function ask(tab, text, w) {
 async function escape(tab) {
 
     await tab.keyboard.press("Escape");
-    await tab.waitForTimeout(100);
+    // Back changes the address a moment later, so nothing moves yet right after the key
+    await tab.waitForTimeout(400);
     await settled(tab);
 
 }
@@ -675,7 +686,7 @@ const deskState = (tab) => tab.evaluate(() => {
     };
 
 });
-const deskSettled = (tab) => tab.waitForFunction(() => !window.office.moving && !window.officeControl.drawer.moving && !window.officeControl.folder.moving, null, {timeout: 20000}).catch(() => {});
+const deskSettled = (tab) => tab.waitForFunction(() => !window.office.moving && !window.officeControl.drawer.moving && !window.officeControl.folder.moving, null, {timeout: 60000}).catch(() => {});
 
 
 // the folder goes to the desk: picked in the drawer by keyboard, carried over, laid open with the
@@ -754,14 +765,18 @@ async function deskPath(browser, base, size) {
     await tab.mouse.click(5, h / 2);
     await tab.waitForTimeout(100);
     s = await deskState(tab);
-    const still = await tab.evaluate(() => !window.office.moving);
+    // the camera itself, since window.office only follows with the next frame drawn
+    const still = await tab.evaluate(() => !window.officeControl.moving);
     if(s.hash !== "#/player/1000" || s.place !== "desk" || !still)
         fail(`${w}px: a click on a folder, then a click, left ${JSON.stringify({...s, text: undefined})}`);
     await tab.keyboard.press("Escape");
+    await tab.waitForTimeout(400);
     await deskSettled(tab);
     await tab.keyboard.press("Escape");
+    await tab.waitForTimeout(400);
     await deskSettled(tab);
     await tab.keyboard.press("Escape");
+    await tab.waitForTimeout(400);
     await deskSettled(tab);
     s = await deskState(tab);
     if(s.place !== "board")
@@ -960,6 +975,7 @@ async function fileSheets(browser, base, [w, h], mock) {
         fail(`${w}px: the K / D / A line wraps onto ${kda} lines`);
     // Escape still puts the folder away: the tabs replaced the address, they added no steps
     await tab.keyboard.press("Escape");
+    await tab.waitForTimeout(400);
     await deskSettled(tab);
     s = await sheet();
     if(s.hash !== "#/players" || s.shown)
@@ -970,20 +986,241 @@ async function fileSheets(browser, base, [w, h], mock) {
 
 }
 
+
+// a stand-in for a hero's card picture: a coloured head and shoulders on nothing, in the same shape
+const HERO_CARD = `<svg xmlns="http://www.w3.org/2000/svg" width="280" height="380"><path d="M10 380Q10 230 90 205L190 205Q270 230 270 380Z" fill="#2a6"/><ellipse cx="140" cy="110" rx="62" ry="84" fill="#e96"/><path d="M70 90Q140-20 212 90Q190 45 140 45Q95 45 70 90Z" fill="#416"/></svg>`;
+
+
+// the line-up wall. The snapshot is the fake API's, with a picture for every hero but each third
+// one, whose picture fails to load.
+async function lineup(browser, base, [w, h], mock) {
+
+    const S = structuredClone(await fakeSnapshot(mock));
+    S.generated_at = Math.floor(Date.now() / 1000);
+    for(const [id, a] of Object.entries(S.assets.heroes))
+        a.card = `http://fake-api/card/${id % 3 ? "ok" : "gone"}-${id}.svg`;
+    const phone = w < 500;
+    const errors = [];
+    const visit = async (hash, opts = {}) => {
+
+        const tab = await browser.newPage({viewport: {width: w, height: h}, hasTouch: phone, ...opts});
+        tab.on("pageerror", (e) => errors.push(e.message));
+        await tab.route("**/*", (route) => {
+
+            const url = new URL(route.request().url());
+            if(url.host !== "fake-api")
+                return offline(route);
+            if(url.pathname === "/snap")
+                return route.fulfill({contentType: "application/json", body: JSON.stringify(S)});
+            return /ok-/.test(url.pathname) ? route.fulfill({contentType: "image/svg+xml", body: HERO_CARD}) : route.fulfill({status: 404, body: ""});
+
+        });
+        await tab.goto(base + "deadlock/next/index.html?api=http://fake-api&data=http://fake-api/snap" + hash);
+        await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000});
+        return tab;
+
+    };
+    // everything at rest: the camera, the walk to a new order, the clipboard, the lamp and the scroller
+    // with what the address names on show (Back takes a moment to change the address, so it is asked twice)
+    const rest = async (tab) => {
+
+        await tab.evaluate(() => (window.lastX = null));
+        await tab.waitForFunction(() => {
+
+            const [, at, list] = location.hash.match(/^(#\/heroes)?(?:.*(view=table|sort=))?/);
+            const asked = document.getElementById("lineup").classList.contains("away") === !(at && !list) && document.getElementById("line-sheet").hidden === !(at && list);
+
+            const l = window.officeControl.line, x = document.querySelector(".lu-scroll")?.scrollLeft;
+            const same = x === window.lastX;
+            window.lastX = x;
+            return !window.office.moving && !l.moving && l.state.light === l.state.wanted && asked && same;
+
+        }, null, {timeout: 30000, polling: 250}).catch(() => fail(`${w}px line-up: it never came to rest`));
+
+    };
+    const look = (tab) => tab.evaluate(() => ({
+        hash: location.hash, place: window.office.place, calls: window.office.calls,
+        shown: !document.getElementById("lineup").classList.contains("away"), list: !document.getElementById("line-sheet").hidden,
+        rank: document.querySelector('.lu-ranks [aria-current]')?.dataset.rank, note: document.querySelector(".lu-find p").textContent,
+        called: [...document.querySelectorAll(".lu-line .called b")].map((b) => b.textContent),
+        heroes: [...document.querySelectorAll(".lu-line li")].map((li) => {
+
+            const r = li.getBoundingClientRect(), p = li.querySelector(".placard").getBoundingClientRect(), b = li.querySelector("b");
+            const f = window.officeControl.line.figures.get(Number(li.dataset.id));
+            const [head] = window.officeControl.screen([f.g.getWorldPosition(f.g.position.clone())]);
+            return {name: b.textContent, rate: parseFloat(li.querySelector(".rate").textContent), x: r.x + r.width / 2, y: r.y, headX: head.x, headY: head.y, seen: f.g.visible,
+                cut: b.scrollWidth > b.clientWidth + 1, left: p.x, right: p.right, size: parseFloat(getComputedStyle(b).fontSize),
+                picture: li.querySelector("img.in") ? getComputedStyle(li.querySelector("img")).filter : null, black: f.head.visible};
+
+        }),
+        sorted: document.querySelector("#line-sheet [aria-sort] a")?.textContent, rows: document.querySelectorAll("#line-sheet tbody tr").length,
+        first: document.querySelector("#line-sheet tbody th a")?.textContent,
+    }));
+    const press = (tab, sel) => (phone ? tab.tap(sel) : tab.click(sel));
+
+    // from the board: a click (a tap on a phone) on the mugshots, with a picture halfway there
+    let tab = await visit("#/");
+    await tab.waitForTimeout(300);
+    await tab.evaluate(() => (window.officeControl.holdAt = 0.6));
+    const {boxes} = await labelBoxes(tab);
+    const label = boxes.find((b) => b.id === "heroes");
+    const at = [label.x + label.w / 2, label.y - Math.max(20, label.h)];
+    await (phone ? tab.touchscreen.tap(...at) : tab.mouse.click(...at));
+    await tab.waitForFunction(() => window.office.progress >= 0.6 && window.office.place === "lineup", null, {timeout: 20000}).catch(() => fail(`${w}px line-up: the mugshots didn't lead to the wall`));
+    await tab.screenshot({path: path.join(shots, `lineup-walk-${w}.png`)});
+    await tab.keyboard.press("Shift");
+    await rest(tab);
+    let s = await look(tab);
+    await tab.screenshot({path: path.join(shots, `lineup-${w}.png`)});
+    console.log(`${w}px line-up: ${s.heroes.length} heroes, ${s.heroes.filter((x) => x.seen).length} in view, ${s.calls} draw calls`);
+    if(s.hash !== "#/heroes" || !s.shown || s.heroes.length !== S.general.groups.all.heroes.length || s.calls > 150)
+        fail(`${w}px line-up: arrived at ${JSON.stringify({...s, heroes: s.heroes.length})}`);
+    // best first, taller is better, and everyone's HTML on their own figure, readable and clear of the next
+    s.heroes.forEach((x, i) => {
+
+        const next = s.heroes[i + 1];
+        if(next && next.x > x.x && next.rate < x.rate && next.headY < x.headY - 0.5)
+            fail(`${w}px line-up: ${next.name} (${next.rate}%) stands taller than ${x.name} (${x.rate}%)`);
+        if(x.seen && (Math.abs(x.x - x.headX) > 2 || Math.abs(x.y - x.headY) > 2))
+            fail(`${w}px line-up: ${x.name}'s placard is ${Math.round(x.x - x.headX)}, ${Math.round(x.y - x.headY)} px off the figure`);
+        if(x.cut || x.size < 9 || (next && x.right > next.left + 1))
+            fail(`${w}px line-up: ${x.name}'s placard is cut off, too small (${x.size}px) or over the next one`);
+        if(x.picture ? !/grayscale\(1\)/.test(x.picture) || (x.seen && x.black) : x.seen && !x.black)
+            fail(`${w}px line-up: ${x.name} ${x.picture ? "shows in colour, or has a black head behind the picture" : "has no picture and no black head"}`);
+
+    });
+    if(!s.heroes.some((x) => x.picture) || !s.heroes.some((x) => !x.picture))
+        fail(`${w}px line-up: the test needs heroes with and without a picture`);
+
+    // another rank: everyone walks (a picture on the way), the address follows, and Back still means the board
+    const before = s.heroes.map((x) => x.name).join();
+    await press(tab, '.lu-ranks [data-rank="high"]');
+    await tab.waitForFunction(() => window.officeControl.line.state.t > 0.3, null, {timeout: 10000}).catch(() => {});
+    await tab.screenshot({path: path.join(shots, `lineup-reorder-${w}.png`)});
+    await rest(tab);
+    s = await look(tab);
+    if(s.hash !== "#/heroes?rank=high" || s.rank !== "high" || s.heroes.map((x) => x.name).join() === before)
+        fail(`${w}px line-up: Ascendant gave ${s.hash}, rank ${s.rank}, ${s.heroes.map((x) => x.name).join() === before ? "the same line" : "a new line"}`);
+
+    // the clipboard: every hero on paper, sorted by a column, then hung back up with Escape
+    await press(tab, ".lu-list");
+    await rest(tab);
+    s = await look(tab);
+    if(!s.list || s.shown || s.rows !== s.heroes.length || s.hash !== "#/heroes?rank=high&view=table")
+        fail(`${w}px line-up: the full list gave ${JSON.stringify({...s, heroes: s.heroes.length})}`);
+    await tab.screenshot({path: path.join(shots, `lineup-list-${w}.png`)});
+    await tab.click('#line-sheet [data-turn="sort-pick"]');
+    s = await look(tab);
+    const most = S.general.groups.high.heroes.slice().sort((a, b) => b.pick_rate - a.pick_rate)[0];
+    if(s.sorted !== "Pick rate" || s.first !== S.assets.heroes[most.hero_id].name)
+        fail(`${w}px line-up: sorted by ${s.sorted}, ${s.first} on top`);
+    await tab.keyboard.press("Escape");
+    await rest(tab);
+    s = await look(tab);
+    if(s.list || !s.shown || s.hash !== "#/heroes?rank=high")
+        fail(`${w}px line-up: Escape from the list left ${JSON.stringify({...s, heroes: s.heroes.length})}`);
+
+    // the last hero in the line, called by name: into view, alone; Enter opens their page at this rank
+    const last = s.heroes.at(-1).name;
+    await tab.fill(".lu-find input", last.toUpperCase());
+    // the scroller glides there, slowly under software drawing
+    await tab.waitForFunction(() => {
+
+        const r = document.querySelector(".lu-line .called")?.getBoundingClientRect();
+        return r && r.x >= 0 && r.right <= innerWidth;
+
+    }, null, {timeout: 20000}).catch(() => {});
+    await rest(tab);
+    s = await look(tab);
+    const him = s.heroes.find((x) => x.name === last);
+    if(!s.called.includes(last) || him.x < 0 || him.x > w || !s.note.startsWith(last))
+        fail(`${w}px line-up: calling ${last} brought out ${s.called.join()} at x=${Math.round(him.x)}, saying "${s.note}"`);
+    await tab.screenshot({path: path.join(shots, `lineup-called-${w}.png`)});
+    await tab.fill(".lu-find input", "zzz");
+    s = await look(tab);
+    if(!/^Nobody/.test(s.note) || s.called.length)
+        fail(`${w}px line-up: a name nobody has says "${s.note}"`);
+    // Escape clears the name first, and only then goes back to the board
+    await tab.focus(".lu-find input");
+    await tab.keyboard.press("Escape");
+    if(await tab.inputValue(".lu-find input") || (await look(tab)).place !== "lineup")
+        fail(`${w}px line-up: Escape in the name field didn't just clear it`);
+    await tab.keyboard.press("Escape");
+    await rest(tab);
+    s = await look(tab);
+    if(s.place !== "board" || s.shown)
+        fail(`${w}px line-up: Escape left ${s.place}`);
+    await tab.close();
+
+    // the keyboard alone, from the board: Enter on the label, a name, Down to the hero, Right to the next, Enter
+    tab = await visit("#/");
+    await tab.focus('#leads [data-lead="heroes"]');
+    await tab.keyboard.press("Enter");
+    await tab.waitForFunction(() => window.office.place === "lineup", null, {timeout: 10000}).catch(() => {});
+    await rest(tab);
+    s = await look(tab);
+    if(phone)
+        await tab.focus(".lu-find input");
+    await tab.keyboard.type(s.heroes[14].name);
+    await rest(tab);
+    await tab.keyboard.press("ArrowDown");
+    await tab.keyboard.press("ArrowRight");
+    const on = await tab.evaluate(() => document.activeElement?.querySelector("b")?.textContent);
+    if(on !== s.heroes[15].name)
+        fail(`${w}px line-up: Down and Right from the name field reached "${on}", not ${s.heroes[15].name}`);
+    await Promise.all([tab.waitForRequest((r) => r.isNavigationRequest() && /\/deadlock\/index\.html$/.test(r.url()), {timeout: 10000}).catch(() => fail(`${w}px line-up: Enter on a hero didn't open their page`)), tab.keyboard.press("Enter")]);
+    await tab.close();
+
+    // the addresses open directly: today's sorted table as the list, a rank as the line; Back from there is the board
+    tab = await visit("#/heroes?rank=eternus&sort=ban&dir=asc", {reducedMotion: "reduce"});
+    await rest(tab);
+    s = await look(tab);
+    if(!s.list || s.sorted !== "Ban rate" || s.rank !== "eternus")
+        fail(`${w}px line-up: today's address for a sorted table opened ${JSON.stringify({...s, heroes: s.heroes.length})}`);
+    await press(tab, "#back");
+    await rest(tab);
+    s = await look(tab);
+    if(s.list || !s.shown || s.hash !== "#/heroes?rank=eternus")
+        fail(`${w}px line-up: hanging the list up left ${s.hash}`);
+    await press(tab, "#back");
+    await rest(tab);
+    if((await look(tab)).place !== "board")
+        fail(`${w}px line-up: the way back didn't lead to the board`);
+    await tab.close();
+    for(const e of errors)
+        fail(`${w}px line-up: ${e}`);
+
+}
+
+
 fs.mkdirSync(shots, {recursive: true});
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}/`;
 const browser = await launch();
+// a frame takes most of a second in software, so a picture can wait long for its turn on a busy machine
+const newPage = browser.newPage.bind(browser);
+browser.newPage = async (opts) => {
+
+    const tab = await newPage(opts);
+    tab.setDefaultTimeout(120000);
+    return tab;
+
+};
 try {
 
-    // ONLY=file runs just the player's file (and always runs first), ONLY=desk the desk's paths, ONLY=leads the board
+    // ONLY=<part> runs one part; the whole test runs them all
+    const wanted = (part) => !process.env.ONLY || process.env.ONLY === part;
     const mockPort = 8990 + Math.floor(Math.random() * 100);
     const mock = spawn(process.execPath, [path.join(here, "mock-api.mjs"), String(mockPort)], {stdio: "ignore"});
     await new Promise((r) => setTimeout(r, 500));
     try {
 
-        for(const size of SIZES)
-            await fileSheets(browser, base, size, `http://127.0.0.1:${mockPort}`);
+        if(wanted("lineup"))
+            for(const size of SIZES)
+                await lineup(browser, base, size, `http://127.0.0.1:${mockPort}`);
+        if(wanted("file"))
+            for(const size of SIZES)
+                await fileSheets(browser, base, size, `http://127.0.0.1:${mockPort}`);
 
     }
     finally {
@@ -991,27 +1228,27 @@ try {
         mock.kill();
 
     }
-    if(process.env.ONLY === "leads")
-        for(const size of SIZES)
-            await leads(browser, base, size);
-    if(!process.env.ONLY || process.env.ONLY === "desk")
+    if(wanted("desk"))
         for(const size of SIZES)
             await deskPath(browser, base, size);
-    if(!process.env.ONLY) {
+    if(wanted("drawer"))
+        for(const size of SIZES)
+            await drawer(browser, base, size);
+    if(wanted("room")) {
 
         for(const size of SIZES)
             await office(browser, base, size);
-        for(const size of SIZES)
-            await drawer(browser, base, size);
         await plain(browser, base);
         await snapshot(browser, base);
-        for(const size of SIZES)
-            await leads(browser, base, size);
-        for(const size of SIZES)
-            await walks(browser, base, size);
         await reducedMotion(browser, base);
 
     }
+    if(wanted("leads"))
+        for(const size of SIZES)
+            await leads(browser, base, size);
+    if(wanted("walks"))
+        for(const size of SIZES)
+            await walks(browser, base, size);
 
 }
 finally {

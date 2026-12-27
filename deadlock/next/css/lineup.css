@@ -1,0 +1,756 @@
+/* The line-up wall: real HTML over the figures in the room (heroline.js places it). Placards are
+   the same typed card as the labels on the board; pictures are printed black and white. Sizes hang
+   on --m, the pixels per metre at the figures, and --slot, the width one hero has. */
+
+.lineup {
+
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+
+}
+
+
+/* arriving, the faces come up with the lamp's stutter; leaving, they go at once */
+.lineup:not(.away) {
+
+    animation: lamp-on 0.4s steps(1);
+
+}
+
+
+.lineup.away {
+
+    visibility: hidden;
+
+}
+
+
+@keyframes lamp-on {
+
+    0% { opacity: 0.2; }
+    30% { opacity: 1; }
+    45% { opacity: 0.35; }
+    65% { opacity: 1; }
+
+}
+
+
+.lineup a,
+.lineup button,
+.lineup input,
+.lu-scroll {
+
+    pointer-events: auto;
+
+}
+
+
+.lineup h2,
+.lineup p {
+
+    margin: 0;
+
+}
+
+
+.lineup h2:focus {
+
+    outline: none;
+
+}
+
+
+/* ---------------------------------------------------------------- the head: title, ranks, name */
+
+.lu-head {
+
+    position: absolute;
+    z-index: 2;
+    inset: 0 0 auto;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: start;
+    gap: 0.5rem 1.1rem;
+    padding: 0.75rem 0.9rem 1.4rem 8.6rem;
+    background: linear-gradient(rgba(5, 5, 5, 0.92) 55%, rgba(5, 5, 5, 0));
+
+}
+
+
+.lu-title h2 {
+
+    font-size: 1.35rem;
+    line-height: 1.1;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+
+}
+
+
+.lu-count {
+
+    margin-top: 0.25rem !important;
+    font-size: 0.75rem;
+    color: #b9b6ad;
+
+}
+
+
+.lu-ranks {
+
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.35rem;
+
+}
+
+
+.lu-ranks a {
+
+    padding: 0.4rem 0.6rem;
+    border: 1px solid #6a675f;
+    color: #e8e6e0;
+    background: rgba(8, 8, 8, 0.82);
+    font-size: 0.78rem;
+    text-decoration: none;
+
+}
+
+
+.lu-ranks a:hover {
+
+    border-color: #e6e3da;
+
+}
+
+
+.lu-ranks a[aria-current] {
+
+    background: #e6e3da;
+    border-color: #e6e3da;
+    color: #141414;
+    font-weight: 700;
+    box-shadow: 0 3px 0 #9e1b1b;
+
+}
+
+
+.lu-find {
+
+    width: 14rem;
+
+}
+
+
+.lu-find label {
+
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.3rem 0.6rem;
+    background: #e6e3da;
+    color: #141414;
+
+}
+
+
+.lu-find label span {
+
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #44423c;
+
+}
+
+
+.lu-find input {
+
+    flex: 1;
+    min-width: 0;
+    padding: 0.1rem 0;
+    border: none;
+    border-bottom: 1px dotted #44423c;
+    border-radius: 0;
+    outline: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 700;
+
+}
+
+
+.lu-find input::placeholder {
+
+    color: #5d5a52;
+    font-weight: 400;
+
+}
+
+
+.lu-find label:focus-within,
+.lu-ranks a:focus-visible,
+.lu-step:focus-visible,
+.lu-outline button:focus-visible,
+.lu-list:focus-visible {
+
+    outline: 2px solid #c22b26;
+    outline-offset: 2px;
+
+}
+
+
+/* the browser's own clear button is blue */
+.lu-find input::-webkit-search-cancel-button {
+
+    filter: grayscale(1) brightness(0.3);
+
+}
+
+
+/* the light falls off toward the ends of the wall, on the pictures too */
+.lineup::after {
+
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: radial-gradient(ellipse 62% 70% at 50% 48%, transparent 62%, rgba(0, 0, 0, 0.72) 100%);
+
+}
+
+
+.lu-find p {
+
+    margin-top: 0.3rem;
+    min-height: 1.2em;
+    font-size: 0.75rem;
+    line-height: 1.25;
+    color: #d8d6d0;
+
+}
+
+
+/* ---------------------------------------------------------------- on the wall */
+
+.lu-scale span {
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 0 0.3em;
+    background: rgba(196, 196, 196, 0.85);
+    color: #1a1a1a;
+    font-size: calc(var(--m, 340px) * 0.04);
+    font-weight: 700;
+    line-height: 1.15;
+    /* over the first heroes when the line has moved */
+    z-index: 2;
+
+}
+
+
+.lu-scale .even {
+
+    background: #0a0a0a;
+    color: #f0efea;
+
+}
+
+
+.lu-signs {
+
+    position: absolute;
+    left: 0;
+    height: 0;
+
+}
+
+
+.lu-signs div {
+
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 0.4em;
+    padding: 0 0.4em 0 0.35em;
+    white-space: nowrap;
+    color: #101010;
+    font-size: calc(var(--m, 340px) * 0.04);
+
+}
+
+
+.lu-signs b {
+
+    font-family: Impact, "Arial Narrow Bold", "Arial Black", sans-serif;
+    font-size: 3.6em;
+    line-height: 0.95;
+    font-weight: 400;
+
+}
+
+
+.lu-signs small {
+
+    font-size: max(11px, 0.95em);
+    font-weight: 700;
+
+}
+
+
+.lu-signs .off {
+
+    visibility: hidden;
+
+}
+
+
+.lu-scroll {
+
+    position: absolute;
+    overflow: auto hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    outline: none;
+
+}
+
+
+.lu-scroll::-webkit-scrollbar {
+
+    display: none;
+
+}
+
+
+.lu-line {
+
+    position: relative;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+}
+
+
+.lu-line li {
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--slot);
+    transform-origin: 50% 0;
+
+}
+
+
+.lu-line li:hover,
+.lu-line li:focus-within,
+.lu-line li.called,
+.lu-line li.picked {
+
+    z-index: 1;
+
+}
+
+
+.lu-line a {
+
+    display: block;
+    height: calc(var(--m) * 0.68);
+    color: #141414;
+    text-decoration: none;
+    outline: none;
+
+}
+
+
+/* the picture: head and shoulders, printed in greys, sinking into the black coat below */
+.lu-line img {
+
+    position: absolute;
+    /* the cards leave a little air over the head */
+    top: calc(var(--m) * -0.025);
+    left: 50%;
+    width: calc(var(--m) * 0.4);
+    height: calc(var(--m) * 0.53);
+    margin-left: calc(var(--m) * -0.2);
+    object-fit: cover;
+    object-position: top;
+    filter: grayscale(1) contrast(1.2) brightness(0.95);
+    -webkit-mask-image: linear-gradient(#000 78%, transparent);
+    mask-image: linear-gradient(#000 78%, transparent);
+    opacity: 0;
+
+}
+
+
+.lu-line img.in {
+
+    opacity: 1;
+
+}
+
+
+.placard {
+
+    position: absolute;
+    top: calc(var(--m) * 0.485);
+    left: 3%;
+    right: 3%;
+    box-sizing: border-box;
+    padding: calc(var(--m) * 0.012) 0.2em;
+    background: #e6e3da;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+    text-align: center;
+    line-height: 1.1;
+
+}
+
+
+.placard b {
+
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: min(13px, calc(var(--slot) * 0.84 / (var(--n) * 0.61)));
+
+}
+
+
+.placard .rate {
+
+    font-size: calc(var(--slot) * 0.2);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+
+}
+
+
+.lu-line li:hover .placard,
+.lu-line a:focus-visible .placard,
+.lu-line .called .placard,
+.lu-line .picked .placard {
+
+    background: #fbfaf5;
+    box-shadow: 0 0 0 2px #9e1b1b, 0 4px 14px rgba(0, 0, 0, 0.8);
+
+}
+
+
+/* while a name is called, everyone else stands back */
+.calling .lu-line li:not(.called) img {
+
+    filter: grayscale(1) contrast(1.1) brightness(0.4);
+
+}
+
+
+.calling .lu-line li:not(.called) .placard {
+
+    filter: brightness(0.5);
+
+}
+
+
+.lu-none {
+
+    position: absolute;
+    top: 45%;
+    left: 50%;
+    width: min(26rem, 80vw);
+    transform: translate(-50%, -50%);
+    padding: 1rem 1.2rem;
+    background: #e6e3da;
+    color: #141414;
+    text-align: center;
+
+}
+
+
+.lu-step {
+
+    position: absolute;
+    left: 0.5rem;
+    width: 2.6rem;
+    height: 3.4rem;
+    border: 1px solid #6a675f;
+    background: rgba(8, 8, 8, 0.85);
+    color: #f0efea;
+    font: 700 1.7rem/1 "Courier New", monospace;
+    cursor: pointer;
+    z-index: 2;
+
+}
+
+
+.lu-step.on {
+
+    left: auto;
+    right: 0.5rem;
+
+}
+
+
+.lu-step:disabled {
+
+    visibility: hidden;
+
+}
+
+
+/* ---------------------------------------------------------------- along the partition */
+
+/* the whole line in outline: tall ones left, short ones right, the part in view lit */
+.lu-outline {
+
+    position: absolute;
+    left: 50%;
+    bottom: calc(var(--foot, 160px) * 0.16);
+    width: min(38rem, 48vw);
+    height: calc(var(--foot, 160px) * 0.62);
+    transform: translateX(-50%);
+    display: flex;
+    gap: 6px;
+
+}
+
+
+.lu-outline button {
+
+    flex: 1 1 0;
+    min-width: 0;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    padding: 0 0 2px;
+    border: none;
+    border-bottom: 2px solid #55534c;
+    background: none;
+    color: #d8d6d0;
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+
+}
+
+
+.lu-outline button:hover {
+
+    border-color: #e6e3da;
+    color: #fff;
+
+}
+
+
+.bars {
+
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    min-height: 0;
+    height: 100%;
+
+}
+
+
+.bars i {
+
+    flex: 1;
+    border-radius: 40% 40% 0 0;
+    background: #56544e;
+
+}
+
+
+.bars i.seen {
+
+    background: #d8d6d0;
+
+}
+
+
+.bars i.called {
+
+    background: #c22b26;
+
+}
+
+
+/* written on the clipboard's paper where it hangs */
+.lu-list {
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 0.2em;
+    padding: 0;
+    border: none;
+    background: repeating-linear-gradient(transparent 0 0.9em, rgba(40, 40, 40, 0.12) 0.9em 1em), #dddad2;
+    color: #141414;
+    font: inherit;
+    font-size: clamp(10px, calc(var(--m, 340px) * 0.045), 17px);
+    line-height: 1.1;
+    text-align: center;
+    cursor: pointer;
+
+}
+
+
+.lu-list b {
+
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 2px solid #b3231f;
+
+}
+
+
+.lu-list:hover {
+
+    background-color: #f4f2ea;
+
+}
+
+
+@media (max-width: 1320px) {
+
+    .lu-head {
+
+        grid-template-columns: 1fr auto;
+
+    }
+
+
+    .lu-ranks {
+
+        grid-row: 2;
+        grid-column: 1 / -1;
+        justify-content: flex-start;
+
+    }
+
+}
+
+
+/* beside the clipboard when there is no room in the middle */
+@media (max-width: 1100px) {
+
+    .lu-outline {
+
+        left: 1rem;
+        width: calc(100vw - var(--m, 340px) * 0.55 - 2.5rem);
+        max-width: 38rem;
+        transform: none;
+
+    }
+
+}
+
+
+@media (max-width: 639px) {
+
+    .lu-head {
+
+        grid-template-columns: 1fr;
+        gap: 0.4rem;
+        padding: 0.7rem 0.6rem 0.8rem;
+
+    }
+
+
+    .lu-title {
+
+        padding-left: 7rem;
+
+    }
+
+
+    .lu-title h2 {
+
+        font-size: 1.05rem;
+
+    }
+
+
+    .lu-count {
+
+        font-size: 0.68rem;
+
+    }
+
+
+    .lu-ranks {
+
+        grid-row: auto;
+        gap: 0.3rem;
+
+    }
+
+
+    .lu-ranks a {
+
+        padding: 0.45rem 0.5rem;
+        font-size: 0.74rem;
+
+    }
+
+
+    .lu-find {
+
+        width: auto;
+
+    }
+
+
+    /* 16px keeps a phone from zooming in on the field */
+    .lu-find input {
+
+        font-size: 16px;
+
+    }
+
+
+    .lu-find p {
+
+        min-height: 0;
+
+    }
+
+
+    .lu-outline {
+
+        left: 0.7rem;
+        width: calc(100vw - 8.5rem);
+        transform: none;
+
+    }
+
+
+    .lu-step {
+
+        width: 2.2rem;
+        height: 2.8rem;
+        left: 0.2rem;
+
+    }
+
+
+    .lu-step.on {
+
+        right: 0.2rem;
+
+    }
+
+}

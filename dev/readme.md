@@ -42,8 +42,8 @@ Opening the site with `?dev` in the address puts the running AneCrawler at
 | command | what it does |
 | --- | --- |
 | `node dev/deadlock/smoke.mjs` | compile twice against a fake API, draw every view |
-| `node dev/deadlock/office.mjs` | the new 3D office (`deadlock/next/`) at 1440 and 390 px: draws, stays under 150 draw calls, draws nothing while still, plain page with `?nogl`, opens with and without a snapshot; pictures in `/tmp/office-shots` |
-| `node dev/deadlock/data.mjs` | the office's data code (`deadlock/next/data/`) against today's, on the fake API: snapshot pick, lookups, ids, search, one player's file, and failures told apart from "nothing found" |
+| `node dev/deadlock/office.mjs` | the new 3D office (`deadlock/next/`) at 1440 and 390 px: draws, stays under 150 draw calls, draws nothing while still, plain page with `?nogl`, opens with and without a snapshot, walks every path; `ONLY=<part>` runs one part; pictures in `/tmp/office-shots` |
+| `node dev/deadlock/data.mjs` | the office's data code (`deadlock/next/data/`) against today's, on the fake API: snapshot pick, lookups, ids, search, the hero line-up and list, one player's file, and failures told apart from "nothing found" |
 | `node dev/deadlock/browser.mjs [pages]` | every view at 390 to 1440 px: sideways scroll, broken table rows, faint text; pictures in `/tmp/deadlock-shots` |
 | `node dev/deadlock/real.mjs [folder]` | the match analysis on the real sample matches (run `git fetch origin deadlock-data` first): field checks, then what it finds |
 | `node dev/deadlock/fetch-study.mjs <folder>` | download a folder of fresh real ranked matches for the studies below |

@@ -71,7 +71,7 @@ deadlock/next/
   data/                  API client, snapshot, search, stats (no DOM; runs in Node)
   match/                 match analysis, split by question (no DOM)
   papers/                one file per document: data in, HTML out (no 3D)
-  office/room.js         renderer, room, light, draw-when-needed
+  office/room.js         renderer, places, draw-when-needed (shell.js the room, lights.js its light)
   office/camera.js       viewpoints and moves (room.js holds where each place is)
   office/stations/       one file per object: build, enter, leave, its animation
   office/paper.js        lines an HTML sheet up with a paper in the room
@@ -130,7 +130,8 @@ half (with what is missing).
 ### The line-up
 
 9. **Heroes stand in line.** The wall with height lines, all heroes in
-   win-rate order, rank filter, hero picked by name or click. Status: open
+   win-rate order, rank filter, hero picked by name or click. Status: done
+   (this commit)
 10. **A hero's file: how to play it.** Steps forward, file to the desk: win
     rate, real builds with ids, skill order. Status: open
 11. **A hero's file: who and what against.** Items, matchups, partners, by

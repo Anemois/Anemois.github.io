@@ -3,7 +3,7 @@
 // No DOM and no 3D here, so the board, the labels and the plain page all read the same list.
 
 export const LEADS = [
-    {id: "heroes", label: "Heroes", hint: "the line-up", href: "../index.html#/heroes"},
+    {id: "heroes", label: "Heroes", hint: "the line-up", href: "#/heroes", place: "lineup"},
     {id: "players", label: "Players", hint: "find a name", href: "#/players", place: "cabinet"},
     {id: "matches", label: "Matches", hint: "recent games", href: "../index.html#/matches"},
     {id: "board", label: "Strategy map", hint: "plan a fight", href: "../index.html#/board"},
