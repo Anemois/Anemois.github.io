@@ -260,7 +260,7 @@
 
     position: relative;
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: baseline;
     gap: 0 0.8em;
     width: 100%;
@@ -314,11 +314,12 @@
 }
 
 
+/* the rank line breaks when the folder is too narrow for it, so it never pushes past the edge */
 .folder .rank {
 
     font-size: 0.78em;
     color: #262624;
-    white-space: nowrap;
+    text-align: right;
 
 }
 
@@ -328,6 +329,14 @@
     font-size: 0.66em;
     color: #333331;
     letter-spacing: 0.08em;
+    white-space: nowrap;
+
+}
+
+
+.folder.by-number .rank {
+
+    text-align: left;
 
 }
 
@@ -408,7 +417,13 @@
 
     .folder {
 
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
+
+    }
+
+    .folder .rank {
+
+        text-align: left;
 
     }
 
