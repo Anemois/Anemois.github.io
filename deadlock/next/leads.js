@@ -9,6 +9,6 @@ export const LEADS = [
     {id: "board", label: "Strategy map", hint: "the map table", href: "#/board", place: "table"},
     {id: "items", label: "Items", hint: "the evidence shelf", href: "#/items", place: "shelf"},
     {id: "pro", label: "Pro builds", hint: "the wire", href: "#/pro", place: "wire"},
-    {id: "leaderboard", label: "Leaderboard", hint: "most wanted", href: "../index.html#/leaderboard"},
+    {id: "leaderboard", label: "Leaderboard", hint: "most wanted", href: "#/leaderboard", place: "wanted"},
     {id: "patches", label: "Patch notes", hint: "what changed", href: "../index.html#/patches"},
 ];

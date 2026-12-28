@@ -1,0 +1,83 @@
+// The wanted wall: the game's own ranked ladder for one region, or one hero's ladder there, through
+// deadlock-api.com, as today's Leaderboard page reads it. The first nine hang on posters, the rest is
+// the list beside them, a hundred ranks to a page. No DOM.
+
+export const REGIONS = [{ k: "Europe", label: "Europe" }, { k: "NAmerica", label: "North America" }, { k: "Asia", label: "Asia" }, { k: "SAmerica", label: "South America" }, { k: "Oceania", label: "Oceania" }];
+export const PAGE = 100;
+// how many of the ladder hang on posters: the first one big, then two, then six
+export const POSTERS = 9;
+
+
+// the address's own words: #/leaderboard?region=Asia&hero=haze&page=1
+export function wantedState(query) {
+
+    const q = new URLSearchParams(query || "");
+    const region = REGIONS.some((r) => r.k === q.get("region")) ? q.get("region") : "Europe";
+    return { region, hero: q.get("hero") || null, page: Math.max(0, Math.floor(Number(q.get("page")) || 0)) };
+
+}
+
+
+export function wantedAddress({ region = "Europe", hero = null, page = 0 } = {}) {
+
+    const q = new URLSearchParams();
+    if(region !== "Europe")
+        q.set("region", region);
+    if(hero)
+        q.set("hero", hero);
+    if(page)
+        q.set("page", String(page));
+    const s = q.toString();
+    return "#/leaderboard" + (s ? "?" + s : "");
+
+}
+
+
+// The ladder for `state`: {entries} or {error}. `ctx`: {api, live(key, fn)}; `L`: the lookups.
+// A hero that isn't known asks for the whole region, as today's page does.
+export async function ladder(ctx, L, state) {
+
+    const hero = state.hero ? L.heroBySlug(state.hero) ?? null : null;
+    try {
+
+        const r = await ctx.live(`lb-${state.region}-${hero}`, () => ctx.api.get(`/v1/leaderboard/${state.region}${hero != null ? "/" + hero : ""}`));
+        return { hero, entries: r?.entries || [] };
+
+    }
+    catch(e) {
+
+        return { hero, entries: [], error: e.message || String(e) };
+
+    }
+
+}
+
+
+// One entry as the wall shows it. Names are not unique: `id` is set only when the API found exactly
+// one account, `shared` counts the accounts when it found more. `pros`: account id -> pro player.
+export function wantedRow(e, pros = {}) {
+
+    const ids = e.possible_account_ids || [];
+    const pro = ids.map((x) => pros[x]).find(Boolean);
+    return {
+        rank: e.rank, name: e.account_name || "Hidden", id: ids.length === 1 ? ids[0] : null,
+        shared: ids.length > 1 ? ids.length : 0, dlns: !!pro?.dlns, heroes: (e.top_hero_ids || []).slice(0, 3),
+    };
+
+}
+
+
+// The wall for `state` from the ladder `got` ({entries, error, hero}): the posters, the page of the list,
+// how many pages there are, and what to say when there is nothing. `S`: the snapshot (for the pros).
+export function wantedWall(S, got, state) {
+
+    const pros = Object.fromEntries((S?.pro?.players || []).map((p) => [p.account_id, p]));
+    const all = (got?.entries || []).map((e) => wantedRow(e, pros));
+    const pages = Math.ceil(all.length / PAGE);
+    const page = Math.min(state.page, Math.max(0, pages - 1));
+    return {
+        region: state.region, hero: got?.hero ?? null, error: got?.error || "", total: all.length,
+        posters: all.slice(0, POSTERS), page, pages, rows: all.slice(page * PAGE, (page + 1) * PAGE),
+    };
+
+}

@@ -298,6 +298,55 @@ try {
 
     }
 
+    // ------------------------------------------------ the wanted wall
+    // today's Leaderboard page and the wall on the same answers from the API, for every region, a hero's
+    // ladder and both pages: the same ranks, names, links (only a name with one account), shared names,
+    // DLNS tags and top heroes, in the same order; the posters are the first nine
+    {
+
+        const {leaderboardView} = await load("deadlock/leaderboard.js"), wd = await load("deadlock/next/data/wanted.js"), wp = await load("deadlock/next/papers/wanted.js");
+        const look = neu.lookups.makeLookups(S), own = structuredClone(S);
+        const api = neu.client.makeClient({base}), live = new Map();
+        const ctx = {S: own, L: old.ui.lookups(own), api, live: (k, fn) => (live.has(k) ? live : live.set(k, fn())).get(k)};
+        const heroSlug = look.hero(look.heroIds()[2]).slug;
+        const cases = [...wd.REGIONS.map((r) => ({region: r.k})), {region: "Asia", hero: heroSlug}, {region: "Europe", page: "1"}];
+        // a row of either page as {rank, name, id, shared, dlns, heroes}
+        const fromOld = (html) => [...html.matchAll(/<tr><td class="n pos">([\d,]+)<\/td><td>(.*?)<\/td><td><span class="hs">(.*?)<\/span><\/td><\/tr>/g)].map(([, rank, who, hs]) => ({
+            rank: Number(rank.replace(/,/g, "")), name: who.replace(/<span class="tag">DLNS<\/span>|<small.*$/g, "").replace(/<[^>]+>/g, ""), id: who.match(/href="#\/player\/(\d+)"/)?.[1] || null,
+            shared: Number(who.match(/(\d+) accounts share/)?.[1] || 0), dlns: who.includes("DLNS"), heroes: [...hs.matchAll(/title="([^"]*)"/g)].map((m) => m[1])}));
+        const fromNew = (html) => [...html.matchAll(/<tr(?: class="hung")?><td class="n">([\d,]+)<\/td><th scope="row">(.*?)<\/th><td class="hs">(.*?)<span class="sr-only">/g)].map(([, rank, who, hs]) => ({
+            rank: Number(rank.replace(/,/g, "")), name: who.replace(/ <span class="tag">DLNS<\/span>|<small.*$/g, "").replace(/<[^>]+>/g, ""), id: who.match(/href="#\/player\/(\d+)"/)?.[1] || null,
+            shared: Number(who.match(/(\d+) accounts share/)?.[1] || 0), dlns: who.includes("DLNS"), heroes: [...hs.matchAll(/title="([^"]*)"/g)].map((m) => m[1])}));
+        let rows = 0;
+        for(const q of cases) {
+
+            const page = await leaderboardView(ctx, q);
+            const state = wd.wantedState(new URLSearchParams(q).toString());
+            const got = await wd.ladder({api, live: ctx.live}, look, state);
+            const W = wd.wantedWall(S, got, state);
+            const where = wp.wantedWhere(state, W, look.hero);
+            const a = fromOld(page), b = fromNew(wp.wantedList(W, state, {H: look.hero, where}));
+            rows += a.length;
+            expect(a.length > 0, `wanted ${JSON.stringify(q)}: today's page shows no rows`);
+            // today's page shows only the heroes the snapshot knows; so does the wall's check
+            same(b.map((r) => ({...r, heroes: r.heroes.filter((n) => !/^Hero \d+$/.test(n))})), a, `wanted ${JSON.stringify(q)}: the list differs from today's page`);
+            // the posters: the first nine, the first on top, each name linked only with one account
+            const posters = W.posters.map((r, i) => wp.posterHtml(r, i, {H: look.hero, where}));
+            same(W.posters.map((r) => r.rank), a.slice(0, 9).map((r) => r.rank).filter(() => q.page !== "1").concat(q.page === "1" ? W.posters.map((r) => r.rank) : []), `wanted ${JSON.stringify(q)}: the posters aren't the first nine`);
+            expect(posters.every((h, i) => (W.posters[i].id ? h.startsWith(`<a class="wt-poster`) && h.includes(`href="#/player/${W.posters[i].id}"`) : h.startsWith("<div"))), `wanted ${JSON.stringify(q)}: a poster links where it shouldn't`);
+
+        }
+        // a failed call and an empty ladder say so
+        const failed = wd.wantedWall(S, {entries: [], error: "HTTP 500"}, wd.wantedState(""));
+        expect(/couldn't be read \(HTTP 500\)/.test(wp.wantedList(failed, wd.wantedState(""), {H: look.hero, where: "Europe"})), "wanted: a failed call doesn't say so");
+        const none = wd.wantedWall(S, {entries: []}, wd.wantedState("region=Asia"));
+        expect(/Nobody is on the Asia ladder/.test(wp.wantedList(none, wd.wantedState("region=Asia"), {H: look.hero, where: "Asia"})) && !none.posters.length, "wanted: an empty ladder doesn't say so");
+        same(wd.wantedAddress(wd.wantedState("region=Asia&hero=haze&page=2")), "#/leaderboard?region=Asia&hero=haze&page=2", "wanted: the address changes on the way through");
+        same(wd.wantedAddress(wd.wantedState("region=Mars&page=-3")), "#/leaderboard", "wanted: unknown words are not the defaults");
+        console.log(`wanted: ${cases.length} ladders match today's Leaderboard page (${rows} rows: ranks, names, links, shared names, tags, heroes)`);
+
+    }
+
     // ------------------------------------------------ a hero's file
     // today's page and the new file as text, on the same answers from the API: every number and every
     // word in the parts this file has must be there, as often

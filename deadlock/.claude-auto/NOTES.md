@@ -31,6 +31,11 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, goal 22 (wanted).** The wanted poster leads to the back wall left of the board (`#/leaderboard?region=&hero=&page=`, place "wanted"):
+  `stations/wanted.js` (9 posters as one instanced mesh that flap on their pins when the ladder changes, the list sheet, red pins, a picture lamp),
+  `wantedroom.js` (HTML over every paper; a poster or a name takes the folder down from that paper to the desk), `data/wanted.js`, `papers/wanted.js`,
+  `css/wanted.css`. A tall screen frames the first poster over the list; the switches sit at the foot of the screen. The leads test now clicks the memo
+  for today's page. data.mjs `wanted:` (7 ladders, every row vs today's page); office.mjs `ONLY=wanted`. Real hero pictures on the posters unseen (sandbox).
 - **Dec 28, goal 21 (the wire).** The newspaper clipping leads to a side table on the left wall between the window and the projector
   (`#/pro?c=&range=&sort=&dir=&hero=`, place "wire"): `stations/wire.js` (table, teleprinter, desk phone, sconce, the paper strip up to a clip),
   `wireroom.js` (the strip lined up from the slot to just under the screen's top, re-fed on arrival and per group/range/hero; keys over the machine),
@@ -52,8 +57,3 @@ missing or blocked, what the next run must know.
   (timeline, counts, case line, "To strategy board" = `officeTable.adopt()`), `css/matchtable.css`. Space plays, arrows step, PageUp/Down jump;
   match ink is kept under `dl-office-match-ink-<id>`. White crowns' initials inked heavier. office.mjs `ONLY=board` (needs STUDY=<folder of
   .json.gz>, default the Dec 22 samples) compares the counts with today's board at 10 moments of two real matches.
-- **Dec 28, goal 17 (a table with pieces).** The corner of a map leads to the table in the near left corner (`#/board`, place "table"):
-  `stations/table.js` (table, hanging lamp high over the far half so the camera stays under it, the map as a canvas texture, lathe pawns
-  white/black with initials on the crown and a soft shadow under each), `maptable.js` (tools, drag on `.mt-surface`, a button per piece for
-  Tab and the arrow keys), `data/plan.js` (today's `dl-board-v1` form, read and written the same). Goal 18: `officeTable.lend({pieces:
-  [{team, hero, x, y, dead}], fallen: ["team:id"]})` lays a match's pieces (dead ones lie down, fallen structures crossed red), `lend(null)` restores the plan. office.mjs `ONLY=table`.

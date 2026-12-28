@@ -87,6 +87,10 @@
         rel="stylesheet"
         href="./css/wire.css"
     >
+    <link
+        rel="stylesheet"
+        href="./css/wanted.css"
+    >
     <link rel="modulepreload" href="../../lib/three.js">
     <link rel="modulepreload" href="./office/room.js">
 
@@ -100,7 +104,7 @@
     <main
         id="office"
         class="office"
-        aria-label="A detective's office: a board of eight leads on the wall, a desk, a filing cabinet, a police line-up, a projector, a map table, an evidence shelf and a wire machine"
+        aria-label="A detective's office: a board of eight leads on the wall, a desk, a filing cabinet, a police line-up, a projector, a map table, an evidence shelf, a wire machine and a wall of wanted posters"
     ></main>
 
     <!-- the labels under the leads on the board, lined up with them while the camera rests there -->
@@ -222,6 +226,13 @@
         inert
     ></section>
 
+    <!-- the wanted wall: the posters, the list of the ladder and its switches (wantedroom.js) -->
+    <section
+        id="wanted"
+        class="wanted away"
+        aria-label="The wanted wall: the ranked ladder"
+        inert
+    ></section>
     <!-- the places in the room as real links, for the keyboard; shown when one has focus -->
     <nav
         class="places"
@@ -236,6 +247,7 @@
         <a href="#/board">The map table</a>
         <a href="#/items">The evidence shelf</a>
         <a href="#/pro">The wire</a>
+        <a href="#/leaderboard">The wanted wall</a>
 
     </nav>
 

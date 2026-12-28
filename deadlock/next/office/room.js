@@ -15,6 +15,7 @@ import { buildTable, tableMotion, tableView, mapPoint, MAP_W, MAP_H, TOP, BULB }
 import { buildShelf, shelfMotion, shelfView, CLIP } from "./stations/shelf.js";
 import { buildBag, printBag } from "./stations/bag.js";
 import { buildWire, wireView, wireCorners, STRIP } from "./stations/wire.js";
+import { buildWanted, wantedView, wantedCorners, PAPERS } from "./stations/wanted.js";
 import { TYPES, TIERS } from "../data/items.js";
 import { bake } from "./parts.js";
 import { fit, createWalker } from "./camera.js";
@@ -42,7 +43,7 @@ function boardView(aspect) {
 
 // the places: the board, the cabinet's top drawer close up, that drawer pulled out seen from above,
 // the desk top from the chair, and the line-up on the right wall
-function placeViews(cabinet, desk, lineup, projector, table, shelf, shelfFocus, wire) {
+function placeViews(cabinet, desk, lineup, projector, table, shelf, shelfFocus, wire, wanted) {
 
     // the cabinet: the top drawer and its label card, seen a little from the room's side
     const cabLook = cabinet.localToWorld(new THREE.Vector3(0, 1.17, 0.34));
@@ -69,6 +70,7 @@ function placeViews(cabinet, desk, lineup, projector, table, shelf, shelfFocus, 
             table: tableView(table, fit),
             shelf: shelfView(shelf, shelfFocus),
             wire: wireView(wire),
+            wanted: wantedView(wanted),
         },
         // where a person stands before leaning in: in front of the cabinet, beside the chair
         stands: {
@@ -79,6 +81,7 @@ function placeViews(cabinet, desk, lineup, projector, table, shelf, shelfFocus, 
             table: table.localToWorld(new THREE.Vector3(0.2, 1.6, 1.5)),
             shelf: shelf.localToWorld(new THREE.Vector3(0, 1.6, 3.4)),
             wire: wire.localToWorld(new THREE.Vector3(0.1, 1.6, 2.2)),
+            wanted: wanted.localToWorld(new THREE.Vector3(0.3, 1.6, 4.3)),
         },
     };
 
@@ -146,7 +149,10 @@ export function createOffice(host, {onPick} = {}) {
     const wire = buildWire();
     wire.position.set(-W / 2 + 0.01, 0, -0.3);
     wire.rotation.y = Math.PI / 2;
-    scene.add(board, desk, cabinet, lineup, projector, table, shelf, wire);
+    // the wanted posters paper the back wall left of the board
+    const wanted = buildWanted();
+    wanted.position.set(-2.62, 0, BACK + 0.01);
+    scene.add(board, desk, cabinet, lineup, projector, table, shelf, wire, wanted);
     scene.updateMatrixWorld(true);
     desk.userData.bulb = desk.localToWorld(desk.userData.bulbLocal.clone());
     desk.userData.pool = desk.localToWorld(desk.userData.poolLocal.clone());
@@ -163,9 +169,14 @@ export function createOffice(host, {onPick} = {}) {
     store.position.copy(shelf.localToWorld(new THREE.Vector3(0, 3.0, 1.7)));
     store.target.position.copy(shelf.localToWorld(new THREE.Vector3(0, 1.0, 0.2)));
     scene.add(store, store.target);
+    // the picture lamp over the wanted wall, without shadows
+    const poster = new THREE.SpotLight(0xffffff, 4, 3.6, 1.0, 0.75, 1);
+    poster.position.copy(wanted.localToWorld(wanted.userData.lamp.from.clone()));
+    poster.target.position.copy(wanted.localToWorld(wanted.userData.lamp.to.clone()));
+    scene.add(poster, poster.target);
 
     const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 40);
-    const {views, stands} = placeViews(cabinet, desk, lineup, projector, table, shelf, () => shelfBay, wire);
+    const {views, stands} = placeViews(cabinet, desk, lineup, projector, table, shelf, () => shelfBay, wire, wanted);
     const walker = createWalker(camera, views, stands, {drawer: "cabinet"});
     const slide = drawerMotion(cabinet);
     const line = lineupMotion(lineup, {camera, render: () => render()});
@@ -245,6 +256,7 @@ export function createOffice(host, {onPick} = {}) {
         const placing = pieces.step(dt);
         const bagging = evidence.step(dt);
         const feeding = wire.userData.step(dt);
+        const flapping = wanted.userData.step(dt);
         // whoever stepped forward holds their file until it is taken, and again once it is back
         if(line.offering)
             carry.hold(line.handing);
@@ -252,7 +264,7 @@ export function createOffice(host, {onPick} = {}) {
             carry.drop();
         // the line-up is lit by its own hard lamp alone
         lights.fill.intensity = fillLight * (1 - 0.9 * line.state.light);
-        last = moving || lifting || sliding || carrying || shuffling || running || placing || bagging || feeding ? now : 0;
+        last = moving || lifting || sliding || carrying || shuffling || running || placing || bagging || feeding || flapping ? now : 0;
         // leaning over the lamp-lit desk the eye adjusts, so the folder isn't burnt out white
         const near = Math.max(0, Math.min(1, 1 - (camera.position.distanceTo(deskEye) - 0.5) / 1.1));
         renderer.toneMappingExposure = 1.05 - near * 0.78;
@@ -266,7 +278,7 @@ export function createOffice(host, {onPick} = {}) {
         office.onDraw?.();
         for(const f of office.afterDraw)
             f();
-        if((moving && !held) || lifting || sliding || (carrying && !held) || shuffling || running || placing || bagging || feeding)
+        if((moving && !held) || lifting || sliding || (carrying && !held) || shuffling || running || placing || bagging || feeding || flapping)
             render();
 
     };
@@ -285,7 +297,7 @@ export function createOffice(host, {onPick} = {}) {
     ro.observe(host);
     render();
 
-    attachPointer(renderer.domElement, {camera, walker, render, targets: {cabinet, desk, board, lineup, projector, table, shelf, wire},
+    attachPointer(renderer.domElement, {camera, walker, render, targets: {cabinet, desk, board, lineup, projector, table, shelf, wire, wanted},
         pick: (name) => onPick?.(name), hover: (id) => office.hover(id),
         // the folder's own motion counts as a move too, and a press finishes everything at once
         busy: () => carry.moving || line.moving, finish: () => office.finish()});
@@ -454,6 +466,33 @@ export function createOffice(host, {onPick} = {}) {
 
                 const c = wireCorners(wire, STRIP.y0 + share * (STRIP.y1 - STRIP.y0));
                 return {strip: c.strip.map(toScreen), keys: c.keys.map(toScreen), phone: toScreen(c.phone)};
+
+            },
+        },
+        // the wanted wall: flap() swings the posters on their pins (the ladder changed); spots() puts
+        // each paper's corners on the screen, the nine posters then the list
+        wanted: {
+            flap() {
+
+                wanted.userData.flap();
+                render();
+
+            },
+            get flapping() {
+
+                return wanted.userData.flapping;
+
+            },
+            spots() {
+
+                return PAPERS.map((_, i) => wantedCorners(wanted, i).map(toScreen));
+
+            },
+            // the middle of paper i, a little off the wall (a world point), for the folder taken from it
+            point(i) {
+
+                const p = PAPERS[i];
+                return wanted.localToWorld(new THREE.Vector3(p.x, p.y, 0.12));
 
             },
         },
@@ -658,6 +697,7 @@ export function createOffice(host, {onPick} = {}) {
             line.finish();
             projector.userData.stop();
             wire.userData.stop();
+            wanted.userData.stop();
             pieces.finish();
             evidence.finish();
             render();

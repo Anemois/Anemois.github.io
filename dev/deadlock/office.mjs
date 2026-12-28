@@ -47,13 +47,15 @@
 //     the build orders; Escape returns to the same shelf and reel; #/match/<id> opens directly; a wrong
 //     id and a failed call say so; at most 150 draw calls; the review's three sheets turn by mouse,
 //     touch and arrow keys, each opens by its address, and a player picked keeps to their own,
+//   - the wanted wall (ONLY=wanted): the poster leads to the wall by mouse, touch and keyboard; nine
+//     posters, the first biggest; every region, a hero, both pages; a poster's file and Back; a failed call,
 //   - the wire (ONLY=wire): the clipping leads to the telephone and the wire machine by mouse, touch and
 //     keyboard; the report is fed in as paper on arrival and for another group; groups, ranges, the heroes'
 //     order and a picked hero keep their addresses; build ids; a hero's file and Back; an empty group says so,
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
-//   ONLY=wire|item|shelf|board|table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
+//   ONLY=wanted|wire|item|shelf|board|table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
 //   SHOTS=/some/dir node dev/deadlock/office.mjs  where the pictures go (default /tmp/office-shots)
 //
 // Needs Playwright with Chromium, or playwright-core plus @sparticuz/chromium in the folder named
@@ -377,7 +379,7 @@ async function leads(browser, base, size) {
         fail(`${w}px: leads are ${boxes.map((b) => b.id).join()}`);
     for(const b of boxes) {
 
-        if(b.href !== (["players", "heroes", "matches", "board", "items", "pro"].includes(b.id) ? `#/${b.id}` : `../index.html#/${b.id}`))
+        if(b.href !== (["players", "heroes", "matches", "board", "items", "pro", "leaderboard"].includes(b.id) ? `#/${b.id}` : `../index.html#/${b.id}`))
             fail(`${w}px: the ${b.id} label links to ${b.href}`);
         if(b.size < 10.5)
             fail(`${w}px: the ${b.id} label is ${b.size}px, too small to read`);
@@ -430,8 +432,8 @@ async function leads(browser, base, size) {
         for(const e of tab.errors)
             fail(`${w}px: ${e}`);
         tab.errors = [];
-        const clip = pictureOf(boxes.find((b) => b.id === "leaderboard"));
-        await Promise.all([tab.waitForRequest((r) => r.isNavigationRequest() && /\/deadlock\/index\.html$/.test(r.url()), {timeout: 10000}).catch(() => fail(`${w}px: a click on the wanted poster didn't open #/leaderboard`)), tab.mouse.click(clip.x, clip.y)]);
+        const clip = pictureOf(boxes.find((b) => b.id === "patches"));
+        await Promise.all([tab.waitForRequest((r) => r.isNavigationRequest() && /\/deadlock\/index\.html$/.test(r.url()), {timeout: 10000}).catch(() => fail(`${w}px: a click on the memo didn't open #/patches`)), tab.mouse.click(clip.x, clip.y)]);
 
     }
     for(const e of tab.errors)
@@ -2021,6 +2023,170 @@ async function wire(browser, base, [w, h], mock) {
 }
 
 
+// The wanted wall (ONLY=wanted): the wanted poster on the board leads to the posters on the back wall
+// by mouse, touch and keyboard; the first nine on the mock ladder hang on posters (the first the biggest),
+// the list holds the page's hundred ranks and its pager reaches the rest; every region and a hero's
+// ladder change the posters (they flap); a poster opens the player's file and Back returns to the same
+// ladder; a shared name says how many share it; a failed call and an empty ladder say so.
+async function wantedWall(browser, base, [w, h], mock) {
+
+    const S = {...structuredClone(await fakeSnapshot(mock)), generated_at: Math.floor(Date.now() / 1000)};
+    const phone = w < 500, errors = [];
+    const say = (msg) => fail(`${w}px wanted: ${msg}`);
+    const open = async (hash, api = mock, empty = false) => {
+
+        const tab = await browser.newPage({viewport: {width: w, height: h}, hasTouch: phone});
+        tab.on("pageerror", (e) => errors.push(e.message));
+        await tab.route("**/*", (route) => new URL(route.request().url()).host === "fake-snap"
+            ? route.fulfill({contentType: "application/json", body: JSON.stringify(S)}) : offline(route));
+        // "empty": the ladder has nobody on it; "fail": the API refuses
+        if(empty)
+            await tab.route(/\/v1\/leaderboard\//, (route) => route.fulfill(empty === "fail" ? {status: 404, headers: {"access-control-allow-origin": "*"}, body: "not here"}
+                : {contentType: "application/json", headers: {"access-control-allow-origin": "*"}, body: '{"entries":[]}'}));
+        await tab.goto(base + `deadlock/next/index.html?api=${api}&data=http://fake-snap/snap` + hash);
+        await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000});
+        return tab;
+
+    };
+    const rest = (tab, what) => tab.waitForFunction(() => window.office.place === "wanted" && !window.office.moving && !document.getElementById("wanted").classList.contains("away"), null, {timeout: 30000, polling: 200})
+        .catch(() => say(`${what}: it never came to rest at the wall`));
+    const read = (tab) => tab.waitForFunction(() => document.querySelector(".wt-table, .wt-list .nothing:not(:empty)") && !/Reading/.test(document.querySelector(".wt-sheet").innerText), null, {timeout: 20000}).catch(() => say("the ladder never came"));
+    const shot = (tab, name) => tab.screenshot({path: path.join(shots, `wanted-${name}-${w}.png`)});
+    const posters = (tab) => tab.evaluate(() => [...document.querySelectorAll(".wt-spot")].map((el) => ({text: el.innerText.replace(/\s+/g, " "), box: el.getBoundingClientRect().toJSON(), link: el.querySelector("a")?.getAttribute("href") || null})));
+
+    // the wanted poster's label walks to the wall; the posters flap as the ladder comes
+    let tab = await open("#/");
+    const label = tab.locator('#leads a[href="#/leaderboard"]');
+    if(!(await label.count()))
+        say("the board has no label leading to the wall");
+    await tab.evaluate(() => (window.officeControl.holdAt = 0.5));
+    await (phone ? label.tap() : label.click());
+    await tab.waitForFunction(() => window.office.moving && window.office.progress >= 0.45, null, {timeout: 15000}).catch(() => say("no walk to the wall"));
+    await shot(tab, "walk");
+    await tab.evaluate(() => window.officeControl.finish());
+    await rest(tab, "from the board");
+    if(await tab.evaluate(() => location.hash) !== "#/leaderboard")
+        say(`the wall's address is ${await tab.evaluate(() => location.hash)}`);
+    await read(tab);
+    if(await tab.evaluate(() => window.office.calls) > 150)
+        say(`${await tab.evaluate(() => window.office.calls)} draw calls at the wall`);
+    // the first poster is the biggest and reads number 1; nine posters in all
+    let p = await posters(tab);
+    if(!/No\. 1\b/.test(p[0].text) || !/Leader 1\b/i.test(p[0].text))
+        say(`the first poster reads ${JSON.stringify(p[0].text)}`);
+    if(p.filter((x) => /No\. \d/.test(x.text)).length !== 9)
+        say(`${p.filter((x) => /No\. \d/.test(x.text)).length} posters carry a rank`);
+    if(p.slice(1).some((x) => x.box.width * x.box.height >= p[0].box.width * p[0].box.height))
+        say("another poster is as big as the first");
+    // in view: the first poster whole, and the switches
+    if(p[0].box.left < 0 || p[0].box.right > w || p[0].box.top < 0 || p[0].box.bottom > h || p[0].box.width < (phone ? 150 : 180))
+        say(`the first poster stands at ${JSON.stringify(p[0].box)}`);
+    const keys = await tab.evaluate(() => document.querySelector(".wt-keys").getBoundingClientRect().toJSON());
+    if(keys.left < 0 || keys.right > w || keys.bottom > h || keys.top < 0)
+        say(`the switches stand at ${JSON.stringify(keys)}`);
+    const list = await tab.evaluate(() => document.querySelector(".wt-list").getBoundingClientRect().toJSON());
+    if(list.width < (phone ? 260 : 280))
+        say(`the list is ${Math.round(list.width)} px wide`);
+    // the list: a hundred ranks, a shared name says so, a pager to the rest
+    const rows = await tab.evaluate(() => [...document.querySelectorAll(".wt-table tbody tr")].map((r) => r.innerText.replace(/\s+/g, " ")));
+    if(rows.length !== 100 || !/^1 Leader 1\b/.test(rows[0]))
+        say(`the list holds ${rows.length} rows from ${JSON.stringify(rows[0])}`);
+    if(!rows.some((r) => /2 accounts share this name/.test(r)))
+        say("a shared name doesn't say so");
+    await shot(tab, "rest");
+    // in the middle of the flap after a switch
+    const switchTo = async (href) => {
+
+        const a = tab.locator(`.wt-keys a[href="${href}"]`);
+        await (phone ? a.tap() : a.click());
+        await tab.waitForFunction((x) => location.hash === x, href, {timeout: 5000}).catch(() => say(`${href}: the switch doesn't change the address`));
+
+    };
+    for(const r of ["NAmerica", "Asia", "SAmerica", "Oceania", "Europe"]) {
+
+        await switchTo(r === "Europe" ? "#/leaderboard" : `#/leaderboard?region=${r}`);
+        if(r === "Asia")
+            await shot(tab, "flap");
+        await tab.evaluate(() => window.officeControl.finish());
+        await read(tab);
+        const title = await tab.evaluate(() => document.querySelector(".wt-title h3")?.innerText || "");
+        if(!title.toLowerCase().includes({NAmerica: "north america", Asia: "asia", SAmerica: "south america", Oceania: "oceania", Europe: "europe"}[r]))
+            say(`after ${r} the list is headed ${JSON.stringify(title)}`);
+
+    }
+    // the page of ranks 101 to 150
+    await tab.locator(".wt-pages a").filter({hasText: "101"}).first().click();
+    await tab.waitForFunction(() => location.hash === "#/leaderboard?page=1", null, {timeout: 5000}).catch(() => say("the pager doesn't turn the page"));
+    await read(tab);
+    const last = await tab.evaluate(() => [...document.querySelectorAll(".wt-table tbody tr")].map((r) => r.innerText.replace(/\s+/g, " ")));
+    if(last.length !== 50 || !/^150 Leader 150\b/.test(last.at(-1)))
+        say(`the second page holds ${last.length} rows to ${JSON.stringify(last.at(-1))}`);
+    // a hero's ladder
+    const heroSlug = await tab.evaluate(() => document.querySelector(".wt-hero select").options[1].value);
+    await tab.selectOption(".wt-hero select", heroSlug);
+    await tab.waitForFunction(() => location.hash.includes("hero="), null, {timeout: 5000}).catch(() => say("the hero picker doesn't change the address"));
+    await tab.evaluate(() => window.officeControl.finish());
+    await read(tab);
+    if(!/·/.test(await tab.evaluate(() => document.querySelector(".wt-title h3").innerText)))
+        say("a hero's ladder doesn't name the hero");
+    // the first poster opens the player's file; Back comes back to the same ladder
+    const here = await tab.evaluate(() => location.hash);
+    p = await posters(tab);
+    if(!/^#\/player\/\d+$/.test(p[0].link || ""))
+        say(`the first poster links to ${p[0].link}`);
+    await (phone ? tab.locator(".wt-spot a").first().tap() : tab.locator(".wt-spot a").first().click());
+    await tab.waitForFunction(() => location.hash.startsWith("#/player/") && window.office.place === "desk", null, {timeout: 20000}).catch(() => say("a poster doesn't open the player's file"));
+    await tab.evaluate(() => window.officeControl.holdAt = 0.5);
+    await shot(tab, "carry");
+    await tab.evaluate(() => window.officeControl.finish());
+    await tab.locator("#back").click();
+    await tab.evaluate(() => window.officeControl.finish());
+    await rest(tab, "back from a player's file");
+    if(await tab.evaluate(() => location.hash) !== here)
+        say(`Back from a player's file leaves ${await tab.evaluate(() => location.hash)}, not ${here}`);
+    await tab.close();
+
+    // by keyboard alone: the label takes Enter, Tab reaches a poster, Enter opens it, Escape returns
+    tab = await open("#/");
+    await tab.locator('#leads a[href="#/leaderboard"]').focus();
+    await tab.keyboard.press("Enter");
+    await tab.waitForTimeout(300);
+    await tab.evaluate(() => window.officeControl.finish());
+    await rest(tab, "by keyboard");
+    await read(tab);
+    await tab.locator(".wt-spot a").first().focus();
+    await tab.keyboard.press("Enter");
+    await tab.waitForFunction(() => location.hash.startsWith("#/player/"), null, {timeout: 10000}).catch(() => say("Enter on a poster doesn't open the file"));
+    await tab.evaluate(() => window.officeControl.finish());
+    await tab.keyboard.press("Escape");
+    await tab.evaluate(() => window.officeControl.finish());
+    await rest(tab, "Escape from the file");
+    await tab.keyboard.press("Escape");
+    await tab.waitForFunction(() => window.office.place === "board", null, {timeout: 10000}).catch(() => say("Escape doesn't return to the board"));
+    await tab.close();
+
+    // a failed call says so, and so does an empty ladder (opened directly)
+    tab = await open("#/leaderboard?region=Asia", mock, "fail");
+    await rest(tab, "opened directly");
+    await read(tab);
+    if(!/couldn't be read/.test(await tab.evaluate(() => document.querySelector(".wt-sheet").innerText)))
+        say("a failed call doesn't say so");
+    await tab.close();
+    tab = await open("#/leaderboard?region=Oceania", mock, "empty");
+    await rest(tab, "an empty ladder");
+    await read(tab);
+    if(!/Nobody is on the Oceania ladder/.test(await tab.evaluate(() => document.querySelector(".wt-sheet").innerText)))
+        say("an empty ladder doesn't say so");
+    if((await posters(tab)).some((x) => x.text))
+        say("an empty ladder still hangs posters");
+    await tab.close();
+    for(const e of errors)
+        say(e);
+    console.log(`${w}px wanted: poster to the wall and back by mouse, touch and keys; nine posters, the first biggest; five regions, a hero, both pages, a poster's file and Back; a failed call`);
+
+}
+
+
 // The projector (ONLY=projector): the crime-scene photo leads to it by mouse, touch and keyboard;
 // the pros' reels stand on the top shelf, pointing at one runs it on the screen; the Eternus shelf
 // asks live; the hero filter thins the reels; a match id typed on the empty reel calls that match up,
@@ -2727,6 +2893,8 @@ try {
             await Promise.all(SIZES.map((size) => projector(browser, base, size, `http://127.0.0.1:${mockPort}`)));
         if(wanted("wire"))
             await Promise.all(SIZES.map((size) => wire(browser, base, size, `http://127.0.0.1:${mockPort}`)));
+        if(wanted("wanted"))
+            await Promise.all(SIZES.map((size) => wantedWall(browser, base, size, `http://127.0.0.1:${mockPort}`)));
         if(wanted("table"))
             for(const size of SIZES)
                 await mapTable(browser, base, size);

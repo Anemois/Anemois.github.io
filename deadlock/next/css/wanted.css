@@ -1,0 +1,545 @@
+/* The wanted wall: the posters and the list of the ladder, real HTML lined up with the papers on the
+   back wall (wantedroom.js), and the switches for the region and the hero at the foot of the screen.
+   Old poster paper printed in black; stamp red marks the rank and a shared name. */
+
+.wanted {
+
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    font-family: "Courier New", Courier, monospace;
+
+}
+
+
+.wanted.away {
+
+    visibility: hidden;
+
+}
+
+
+.wt-spot,
+.wt-list {
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: auto;
+    container-type: size;
+    box-sizing: border-box;
+
+}
+
+
+/* while the posters flap on their pins, their print waits for them to hang still */
+.wanted.flapping .wt-spot {
+
+    visibility: hidden;
+
+}
+
+
+.wt-spot.bare {
+
+    pointer-events: none;
+
+}
+
+
+/* ------------------------------------------------------------ a poster */
+
+.wt-poster {
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2.2cqh;
+    height: 100%;
+    padding: 5cqw 6cqw 4cqw;
+    box-sizing: border-box;
+    color: #1d1a14;
+    text-align: center;
+    text-decoration: none;
+    background:
+        radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(60, 50, 30, 0.38)),
+        #d7d1c0;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 3px 10px rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+
+}
+
+
+a.wt-poster:hover,
+a.wt-poster:focus-visible {
+
+    outline: 3px solid #b3231f;
+    outline-offset: -3px;
+
+}
+
+
+.wt-head {
+
+    width: 100%;
+    font: 700 clamp(8px, 15cqw, 64px)/1 Georgia, "Times New Roman", serif;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border-bottom: 0.9cqw double #1d1a14;
+    padding-bottom: 1.5cqh;
+
+}
+
+
+.wt-photo {
+
+    position: relative;
+    flex: 1;
+    width: 78%;
+    min-height: 0;
+    background: #2a2926;
+    box-shadow: inset 0 0 0 0.8cqw #1d1a14;
+
+}
+
+
+.wt-photo > .wt-face {
+
+    position: absolute;
+    inset: 0;
+    border-radius: 0;
+    font-size: clamp(10px, 22cqw, 90px);
+
+}
+
+
+.wt-face {
+
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    overflow: hidden;
+    color: #d7d1c0;
+    background: #3a3935;
+
+}
+
+
+.wt-face img {
+
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: grayscale(1) contrast(1.15);
+
+}
+
+
+.wt-face b {
+
+    font: 700 1em/1 Georgia, "Times New Roman", serif;
+    letter-spacing: 0.04em;
+
+}
+
+
+.wt-no {
+
+    position: absolute;
+    right: -3cqw;
+    bottom: 3cqh;
+    padding: 0.4cqh 2.4cqw;
+    color: #b3231f;
+    font: 700 clamp(7px, 9cqw, 36px)/1.1 "Courier New", Courier, monospace;
+    border: 0.7cqw solid #b3231f;
+    background: rgba(215, 209, 192, 0.9);
+    transform: rotate(-7deg);
+
+}
+
+
+.wt-name {
+
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: clamp(7px, 8.5cqw, 34px);
+    text-transform: uppercase;
+
+}
+
+
+.wt-seen {
+
+    max-width: 100%;
+    font-size: clamp(6px, 5cqw, 20px);
+    line-height: 1.25;
+
+}
+
+
+.wt-shared {
+
+    display: block;
+    color: #b3231f;
+    font-size: clamp(6px, 4.4cqw, 16px);
+
+}
+
+
+.wt-faces {
+
+    display: flex;
+    gap: 2cqw;
+
+}
+
+
+.wt-faces .wt-face {
+
+    width: 11cqw;
+    height: 11cqw;
+    border-radius: 50%;
+    font-size: 4.5cqw;
+
+}
+
+
+/* the six small posters keep the rank, the face and the name */
+.wt-poster:not(.first, .second) .wt-faces,
+.wt-poster:not(.first, .second) .wt-seen {
+
+    display: none;
+
+}
+
+
+.wt-poster .tag,
+.wt-table .tag {
+
+    color: #b3231f;
+    font-size: 0.7em;
+    border: 1px solid currentColor;
+    padding: 0 0.25em;
+
+}
+
+
+/* ------------------------------------------------------------ the list */
+
+.wt-list {
+
+    overflow: hidden;
+    color: #1c1b18;
+    background:
+        linear-gradient(90deg, rgba(0, 0, 0, 0.07), transparent 5%, transparent 95%, rgba(0, 0, 0, 0.07)),
+        #e3e0d6;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3), 0 4px 14px rgba(0, 0, 0, 0.5);
+
+}
+
+
+.wt-sheet {
+
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.8em 0.9em 4.5em;
+    box-sizing: border-box;
+    font-size: clamp(10px, 3.6cqw, 14px);
+
+}
+
+
+.wt-sheet:focus-visible {
+
+    outline: 2px solid #b3231f;
+    outline-offset: -2px;
+
+}
+
+
+.wt-title {
+
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 2px solid #1c1b18;
+    margin-bottom: 0.4em;
+
+}
+
+
+.wt-title h3 {
+
+    margin: 0;
+    font: 700 1.25em/1.2 Georgia, "Times New Roman", serif;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+
+}
+
+
+.wt-table {
+
+    width: 100%;
+    border-collapse: collapse;
+
+}
+
+
+.wt-table th,
+.wt-table td {
+
+    padding: 0.22em 0.3em;
+    text-align: left;
+    font-weight: normal;
+    border-bottom: 1px dashed rgba(0, 0, 0, 0.18);
+    vertical-align: middle;
+
+}
+
+
+.wt-table thead th {
+
+    font-size: 0.78em;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #4a4740;
+
+}
+
+
+.wt-table .n {
+
+    width: 2.6em;
+    text-align: right;
+    color: #b3231f;
+
+}
+
+
+.wt-table tbody th {
+
+    word-break: break-word;
+
+}
+
+
+.wt-table a,
+.wt-pages a {
+
+    color: inherit;
+    font-weight: 700;
+
+}
+
+
+.wt-table a:hover,
+.wt-table a:focus-visible,
+.wt-pages a:focus-visible {
+
+    color: #b3231f;
+    outline: none;
+
+}
+
+
+/* the ranks that hang on posters are still listed, a little fainter */
+.wt-table tr.hung {
+
+    color: #5b5850;
+
+}
+
+
+.wt-table .wt-shared {
+
+    font-size: 0.8em;
+
+}
+
+
+.wt-table .hs {
+
+    white-space: nowrap;
+
+}
+
+
+.wt-table .hs .wt-face {
+
+    width: 1.7em;
+    height: 1.7em;
+    margin-right: 0.15em;
+    border-radius: 50%;
+    font-size: 0.7em;
+
+}
+
+
+.wt-pages {
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2em 0.6em;
+    margin: 0.4em 0;
+    font-size: 0.85em;
+
+}
+
+
+.wt-pages a {
+
+    font-weight: normal;
+
+}
+
+
+.wt-pages a[aria-current] {
+
+    color: #b3231f;
+    font-weight: 700;
+    text-decoration: none;
+
+}
+
+
+.wt-list .nothing {
+
+    margin: 1em 0;
+
+}
+
+
+.wt-list .retry {
+
+    font: inherit;
+    margin-top: 0.5em;
+
+}
+
+
+/* ------------------------------------------------------------ the switches */
+
+.wt-keys {
+
+    position: absolute;
+    left: 50%;
+    bottom: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.35rem 0.6rem;
+    max-width: calc(100vw - 16px);
+    padding: 0.4rem 0.5rem;
+    background: rgba(10, 10, 10, 0.86);
+    border: 1px solid #4a4a4a;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+    box-sizing: border-box;
+    color: #e6e4dc;
+    font-size: 0.8rem;
+    transform: translateX(-50%);
+    pointer-events: auto;
+    z-index: 2;
+
+}
+
+
+.wt-keys:empty {
+
+    display: none;
+
+}
+
+
+.wt-regions {
+
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.3rem;
+
+}
+
+
+.wt-regions a {
+
+    padding: 0.2rem 0.55rem;
+    color: inherit;
+    border: 1px solid #8a8a8a;
+    border-radius: 1em;
+    text-decoration: none;
+    white-space: nowrap;
+
+}
+
+
+.wt-regions a:hover,
+.wt-regions a:focus-visible {
+
+    outline: none;
+    border-color: #b3231f;
+
+}
+
+
+.wt-regions a[aria-current] {
+
+    color: #111;
+    background: #e6e4dc;
+    border-color: #e6e4dc;
+    box-shadow: inset 0 -2px 0 #b3231f;
+
+}
+
+
+.wt-hero select {
+
+    font: inherit;
+    color: #e6e4dc;
+    background: #1a1a1a;
+    border: 1px solid #8a8a8a;
+    padding: 0.2rem 0.4rem;
+
+}
+
+
+.wt-hero select:focus-visible {
+
+    outline: none;
+    border-color: #b3231f;
+
+}
+
+
+@media (max-width: 639px), (max-aspect-ratio: 1/1) {
+
+    .wt-keys {
+
+        width: calc(100vw - 16px);
+        gap: 0.3rem;
+        font-size: 0.72rem;
+
+    }
+
+
+    .wt-regions a {
+
+        padding: 0.18rem 0.4rem;
+
+    }
+
+
+    /* the switches cover the foot of the list on a phone, so it scrolls on past them */
+    .wt-sheet {
+
+        padding-bottom: 9em;
+
+    }
+
+}
