@@ -1,0 +1,448 @@
+/* The filing cabinet's search drawer: the label card you type on, and the folders standing in the
+   drawer once it slides out. Both are lined up with the room by office/paper.js, so their size and
+   place come from there; the text inside scales with that size through container units. */
+
+.drawer-card {
+
+    position: fixed;
+    top: 0;
+    left: 0;
+    margin: 0;
+    container-type: size;
+    background: #ebe8df;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+    z-index: 2;
+
+}
+
+
+.drawer-card input {
+
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    padding: 0 6cqw;
+    border: 0;
+    background: transparent;
+    color: #111;
+    font: 700 max(13px, 36cqh) / 1 "Courier New", Courier, monospace;
+    letter-spacing: 0.04em;
+    text-align: center;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+
+}
+
+
+.drawer-card input::placeholder {
+
+    color: #6b6861;
+    font-weight: 400;
+    font-size: max(12px, 30cqh);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+
+}
+
+
+.drawer-card input::-webkit-search-cancel-button {
+
+    display: none;
+
+}
+
+
+/* the card has the keyboard: a stamp-red rule along its bottom edge */
+.drawer-card:focus-within {
+
+    box-shadow: inset 0 -0.35em 0 -0.2em #9e1b1b, 0 0 0 1px rgba(255, 255, 255, 0.5), 0 0 18px rgba(255, 255, 255, 0.18);
+
+}
+
+
+/* the line under the card: searching, or why the drawer stuck */
+.card-note {
+
+    position: absolute;
+    top: calc(100% + 0.5em);
+    left: 50%;
+    width: max-content;
+    max-width: 150%;
+    margin: 0;
+    transform: translateX(-50%);
+    color: #e8e6e0;
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    text-align: center;
+    text-shadow: 0 1px 3px #000;
+
+}
+
+
+.card-note:empty {
+
+    display: none;
+
+}
+
+
+.drawer-card[data-status="searching"] input {
+
+    color: #555;
+
+}
+
+
+.drawer-card[data-status="failed"] .card-note {
+
+    top: calc(100% + 0.6em);
+    padding: 0.35em 0.7em;
+    background: rgba(10, 10, 10, 0.88);
+    border-left: 3px solid #9e1b1b;
+
+}
+
+
+.retry {
+
+    position: absolute;
+    top: calc(100% + 3.2em);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0.4em 1em;
+    background: #0c0c0c;
+    color: #f0eee8;
+    border: 1px solid #9e1b1b;
+    font: inherit;
+    font-size: 13px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+
+}
+
+
+.retry:hover,
+.retry:focus-visible {
+
+    background: #9e1b1b;
+    outline: none;
+
+}
+
+
+/* the rubber stamp: red ink, a little crooked, the one colour in the room */
+.stamp {
+
+    display: inline-block;
+    padding: 0.1em 0.45em;
+    border: 0.14em solid #b3231f;
+    color: #b3231f;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    transform: rotate(-7deg);
+    mix-blend-mode: multiply;
+    opacity: 0.9;
+
+}
+
+
+.drawer-card .jammed {
+
+    position: absolute;
+    right: -3cqw;
+    top: -22cqh;
+    font-size: max(10px, 26cqh);
+    background: rgba(235, 232, 223, 0.6);
+    pointer-events: none;
+    display: none;
+
+}
+
+
+.drawer-card[data-status="failed"] .jammed {
+
+    display: inline-block;
+
+}
+
+
+/* the open drawer: dark steel, the folders standing in it in a row from back to front */
+.drawer-open {
+
+    position: fixed;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    container-type: size;
+    padding: 2cqh 3cqw 0;
+    overflow-y: auto;
+    scroll-padding: 2.5em 0 3em;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #777 transparent;
+    z-index: 1;
+
+}
+
+
+.drawer-open .slip {
+
+    display: inline-block;
+    margin: 0 0 1.5cqh;
+    padding: 0.2em 0.6em;
+    background: #f1efe8;
+    color: #222;
+    font-size: clamp(10px, 4cqw, 15px);
+    letter-spacing: 0.05em;
+    transform: rotate(-1deg);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+
+}
+
+
+.folders {
+
+    list-style: none;
+    margin: 0;
+    /* room above the first folder for its tab */
+    padding: 1.3em 0 0.8em;
+    display: grid;
+    gap: 1.55em;
+    font-size: clamp(12px, 5cqw, 18px);
+
+}
+
+
+/* the folders out of sight: a slip across the foot of the open drawer, over a shade, for as long as
+   there are any */
+.below {
+
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: block;
+    width: calc(100% + 6cqw);
+    margin: 0 -3cqw;
+    padding: 1.1em 0 0.45em;
+    border: 0;
+    background: linear-gradient(transparent, rgba(5, 5, 5, 0.92) 45%);
+    color: #f1efe8;
+    font: inherit;
+    font-size: clamp(12px, 4cqw, 15px);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+
+}
+
+
+.below[hidden] {
+
+    display: none;
+
+}
+
+
+.below:hover {
+
+    text-decoration: underline;
+    text-decoration-color: #b3231f;
+
+}
+
+
+/* one folder standing in the drawer, seen from above it: the grey back of the folder with its tab
+   sticking up (left, middle or right, as filing folders stagger), the folder behind it in shadow */
+.folder {
+
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0 0.8em;
+    width: 100%;
+    padding: 0.45em 0.8em 0.4em;
+    border: 0;
+    border-top: 1px solid #c9c9c4;
+    border-radius: 0 0 2px 2px;
+    background: linear-gradient(#a9a9a4, #8b8b86 70%, #6e6e6a);
+    color: #141413;
+    font: inherit;
+    text-align: left;
+    box-shadow: 0 2px 0 #4a4a47, 0 0.9em 0.9em -0.2em rgba(0, 0, 0, 0.75);
+    cursor: pointer;
+    transition: transform 0.15s, background 0.15s;
+    animation: rise 0.28s ease-out both;
+    animation-delay: calc(var(--i) * 35ms);
+
+}
+
+
+@keyframes rise {
+
+    from {
+
+        opacity: 0;
+        translate: 0 0.6em;
+
+    }
+
+}
+
+
+/* the tab: the player's name typed on a label on the folder's raised tab */
+.folder .tab {
+
+    position: absolute;
+    bottom: calc(100% - 1px);
+    left: calc(mod(var(--i), 3) * 27% + 2%);
+    max-width: 52%;
+    box-sizing: border-box;
+    padding: 0.2em 0.7em 0.15em;
+    border-top: 1px solid #d2d2cd;
+    border-radius: 4px 4px 0 0;
+    background: linear-gradient(#b8b8b3, #a9a9a4);
+    overflow: hidden;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+
+}
+
+
+/* the rank line breaks when the folder is too narrow for it, so it never pushes past the edge */
+.folder .rank {
+
+    font-size: 0.78em;
+    color: #262624;
+    text-align: right;
+
+}
+
+
+.folder .no {
+
+    font-size: 0.66em;
+    color: #333331;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+
+}
+
+
+.folder.by-number .rank {
+
+    text-align: left;
+
+}
+
+
+.folder .stamp {
+
+    font-size: 0.8em;
+    justify-self: end;
+
+}
+
+
+/* the folder you point at or reach by keyboard lifts a little out of the row */
+.folder:hover,
+.folder:focus-visible {
+
+    background: linear-gradient(#c4c4bf, #a2a29d 70%, #848480);
+    outline: 2px solid #b3231f;
+    outline-offset: 1px;
+    transform: translateY(-0.35em);
+
+}
+
+
+.folder:hover .tab,
+.folder:focus-visible .tab {
+
+    background: #cfcfca;
+
+}
+
+
+/* nobody by that name: the drawer is empty but for a stamped slip */
+.empty-drawer {
+
+    display: grid;
+    place-content: center;
+    gap: 0.4em;
+    min-height: 90cqh;
+    margin: 0 auto;
+    padding: 0 4cqw;
+    text-align: center;
+    color: #e8e6e0;
+    font-size: clamp(12px, 4.6cqw, 17px);
+    outline: none;
+
+}
+
+
+.empty-drawer p {
+
+    margin: 0;
+
+}
+
+
+.empty-drawer .stamp {
+
+    justify-self: center;
+    font-size: 1.5em;
+    mix-blend-mode: normal;
+    color: #d2302a;
+    border-color: #d2302a;
+
+}
+
+
+.empty-drawer .hint {
+
+    color: #a9a69e;
+    font-size: 0.82em;
+
+}
+
+
+/* a narrow drawer: the rank goes under the name */
+@container (max-width: 330px) {
+
+    .folder {
+
+        grid-template-columns: minmax(0, 1fr);
+
+    }
+
+    .folder .rank {
+
+        text-align: left;
+
+    }
+
+    .folder .stamp {
+
+        justify-self: start;
+
+    }
+
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    .folder {
+
+        animation: none;
+        transition: none;
+
+    }
+
+}

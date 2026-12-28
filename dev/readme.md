@@ -42,12 +42,15 @@ Opening the site with `?dev` in the address puts the running AneCrawler at
 | command | what it does |
 | --- | --- |
 | `node dev/deadlock/smoke.mjs` | compile twice against a fake API, draw every view |
-| `node dev/deadlock/browser.mjs [pages]` | every view at 390 to 1440 px: sideways scroll, broken table rows, faint text; pictures in `/tmp/deadlock-shots` |
+| `node dev/deadlock/office.mjs` | the Deadlock page, the 3D office, at 1440 and 390 px: draws, stays under 150 draw calls, draws nothing while still, plain page with `?nogl`, opens with and without a snapshot, walks every path, opens every old address (`ONLY=addresses`), reopens a visitor's last files from the desk (`ONLY=cases`); `ONLY=<part>` runs one part, one at a time; pictures in `/tmp/office-shots` |
+| `node dev/deadlock/data.mjs` | the office's data code (`deadlock/next/data/`) against today's, on the fake API: snapshot pick, lookups, ids, search, the hero line-up and list, one player's file, and failures told apart from "nothing found" |
+| `node dev/deadlock/analysis.mjs <folders>` | the office's match analysis (`deadlock/next/match/`) against today's on whole study sets: every field of every finding the same; copy the sets to a local disk first, one process per folder |
+| `node dev/deadlock/browser.mjs [pages]` | every view of the old site (`deadlock/old.html`) at 390 to 1440 px: sideways scroll, broken table rows, faint text; pictures in `/tmp/deadlock-shots` |
 | `node dev/deadlock/real.mjs [folder]` | the match analysis on the real sample matches (run `git fetch origin deadlock-data` first): field checks, then what it finds |
 | `node dev/deadlock/fetch-study.mjs <folder>` | download a folder of fresh real ranked matches for the studies below |
 | `node dev/deadlock/study.mjs <folder>` | how often each mistake rule marks winners and losers; a rule that marks both alike says little |
 | `node dev/deadlock/order-study.mjs <folder>` | whether buy times against the same build order tell losers from winners |
-| `node dev/deadlock/mapbuild.mjs <folders>` | rebuild `deadlock/mapdata.js`, the strategy board's map, after a map change |
+| `node dev/deadlock/mapbuild.mjs <folders>` | rebuild `deadlock/next/data/mapdata.js`, the map table's map (and the old site's copy), after a map change |
 | `node dev/deadlock/dispatch.mjs` | start the data workflow on GitHub (the outside timer calls this) |
 
 When Playwright's own browser can't install, put `playwright-core` and

@@ -1,0 +1,765 @@
+/* The file's last four sheets: Laning, Analysis, Economy and Builds. Ink bars on paper; red only for
+   what points at something (a lost lane, a death, a buy later than most). */
+
+.findings p .pending,
+.pending {
+
+    color: #55534c;
+    font-style: italic;
+
+}
+
+
+.pending::after {
+
+    content: "";
+    display: inline-block;
+    width: 1.2em;
+    text-align: left;
+    animation: typing 1.2s steps(4) infinite;
+
+}
+
+
+@keyframes typing {
+
+    0% { content: ""; }
+    25% { content: "."; }
+    50% { content: ".."; }
+    75% { content: "..."; }
+
+}
+
+
+/* won, even and lost as one ruled strip */
+.tri {
+
+    display: flex;
+    height: 0.35em;
+    margin-top: 0.25em;
+    background: rgba(0, 0, 0, 0.08);
+
+}
+
+
+.tri i.w { background: #1c1b18; }
+.tri i.e { background: rgba(0, 0, 0, 0.3); }
+.tri i.l { background: #b3231f; }
+
+
+/* the three lanes: name and record, the lane score, the strip under both */
+.lanes {
+
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+}
+
+
+.lanes li {
+
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 1em;
+    padding: 0.4em 0;
+    border-bottom: 1px dotted rgba(0, 0, 0, 0.3);
+
+}
+
+
+.lanes .who,
+.lanes .sc {
+
+    display: grid;
+
+}
+
+
+.lanes .sc {
+
+    justify-items: end;
+
+}
+
+
+.lanes .sc b {
+
+    font-size: 1.4em;
+    line-height: 1;
+
+}
+
+
+.lanes small {
+
+    color: #55534c;
+    font-size: 0.8em;
+
+}
+
+
+.lanes .tri {
+
+    grid-column: 1 / -1;
+
+}
+
+
+.people li > span {
+
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+
+}
+
+
+/* the lever: wins against losses on one stat */
+.score.lever .big {
+
+    font-size: 1.35em;
+    line-height: 1.15;
+
+}
+
+
+.score.lever > small {
+
+    color: #55534c;
+    font-size: 0.8em;
+
+}
+
+
+.score.lever .wl {
+
+    width: 100%;
+    grid-template-columns: auto 1fr auto;
+
+}
+
+
+.bar {
+
+    position: relative;
+    display: block;
+    height: 0.45em;
+    background: rgba(0, 0, 0, 0.1);
+
+}
+
+
+.bar i {
+
+    display: block;
+    height: 100%;
+    background: #1c1b18;
+
+}
+
+
+.bar.bad i {
+
+    background: #b3231f;
+
+}
+
+
+/* rows of a bar with its label and count: when you die, who kills you, where souls come from */
+.hbars,
+.ledger ol,
+.repeat {
+
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+}
+
+
+.hbars li,
+.ledger li {
+
+    display: grid;
+    grid-template-columns: minmax(5em, 9em) 1fr 3.2em 2.6em;
+    gap: 0 0.6em;
+    align-items: center;
+    padding: 0.15em 0;
+    font-size: 0.88em;
+    font-variant-numeric: tabular-nums;
+
+}
+
+
+.hbars b,
+.ledger li b {
+
+    text-align: right;
+
+}
+
+
+.hbars small,
+.ledger small {
+
+    color: #55534c;
+    text-align: right;
+
+}
+
+
+.hbars li > span.l,
+.ledger .nm {
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+}
+
+
+.ledger .sum {
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.5em;
+    margin: 0.6em 0 0;
+    padding-top: 0.4em;
+    border-top: 2px solid #1c1b18;
+
+}
+
+
+.ledger .sum b {
+
+    font-size: 1.4em;
+
+}
+
+
+.ledger .sum .down {
+
+    margin-left: auto;
+
+}
+
+
+/* the mistakes that repeat: what, how often, what it costs, the worst game, then a bar and the fix */
+.repeat li {
+
+    padding: 0.45em 0;
+    border-bottom: 1px dotted rgba(0, 0, 0, 0.3);
+
+}
+
+
+.repeat .rt {
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.1em 0.9em;
+    margin: 0 0 0.25em;
+
+}
+
+
+.repeat .rt b {
+
+    flex: 1 1 12em;
+
+}
+
+
+.repeat .rt a {
+
+    color: #b3231f;
+    font-size: 0.85em;
+
+}
+
+
+.repeat .tip {
+
+    margin: 0.25em 0 0;
+    color: #44423c;
+    font-size: 0.85em;
+    font-style: italic;
+
+}
+
+
+/* tables of figures: souls by hero, a build's items */
+.scroll {
+
+    overflow-x: auto;
+
+}
+
+
+.ledger-table,
+.buys {
+
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85em;
+    font-variant-numeric: tabular-nums;
+
+}
+
+
+.ledger-table th,
+.ledger-table td,
+.buys th,
+.buys td {
+
+    padding: 0.3em 0.4em;
+    border-bottom: 1px dotted rgba(0, 0, 0, 0.3);
+    text-align: right;
+    vertical-align: top;
+
+}
+
+
+.ledger-table th[scope="row"],
+.buys th[scope="row"],
+.ledger-table thead th:first-child,
+.buys thead th:nth-child(2) {
+
+    text-align: left;
+    white-space: nowrap;
+
+}
+
+
+.ledger-table thead th,
+.buys thead th {
+
+    border-bottom: 1px solid #1c1b18;
+    font-size: 0.78em;
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #55534c;
+
+}
+
+
+.ledger-table small,
+.buys small {
+
+    color: #55534c;
+
+}
+
+
+.buys td small {
+
+    font-size: 0.82em;
+
+}
+
+
+.buys td small.sub,
+.buys td small.vs {
+
+    display: block;
+
+}
+
+
+.buys td small.vs.down {
+
+    color: #b3231f;
+
+}
+
+
+.buys td.no {
+
+    color: #55534c;
+
+}
+
+
+.buys tr.core th[scope="row"] {
+
+    font-weight: 700;
+
+}
+
+
+.buys tr.late th[scope="row"]::after {
+
+    content: " ▼";
+    color: #b3231f;
+    font-size: 0.7em;
+
+}
+
+
+.vh {
+
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+
+}
+
+
+/* under each item's name, its buys on one time line: you (a filled diamond), the same order at your
+   rank (a ring), pros (a bar) */
+.buys .it,
+.buys th[scope="row"] {
+
+    width: 52%;
+
+}
+
+
+.buys .tl {
+
+    margin-top: 0.2em;
+
+}
+
+
+.buys .scale,
+.buys .tl {
+
+    position: relative;
+    display: block;
+    height: 1.1em;
+
+}
+
+
+.buys .scale span {
+
+    position: absolute;
+    transform: translateX(-50%);
+    font-size: 0.85em;
+    letter-spacing: 0;
+
+}
+
+
+.buys .tl::before {
+
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    border-top: 1px dotted rgba(0, 0, 0, 0.35);
+
+}
+
+
+.buys .tl i,
+.tl-key i {
+
+    position: absolute;
+    top: 50%;
+    width: 0.55em;
+    height: 0.55em;
+    transform: translate(-50%, -50%);
+
+}
+
+
+.buys .tl i.you,
+.tl-key i.you {
+
+    background: #1c1b18;
+    transform: translate(-50%, -50%) rotate(45deg);
+
+}
+
+
+.buys tr.late .tl i.you {
+
+    background: #b3231f;
+
+}
+
+
+.buys .tl i.usual,
+.tl-key i.usual {
+
+    border: 1.5px solid #1c1b18;
+    border-radius: 50%;
+    box-sizing: border-box;
+
+}
+
+
+.buys .tl i.pro,
+.tl-key i.pro {
+
+    width: 2px;
+    height: 0.9em;
+    background: #55534c;
+
+}
+
+
+.buys .tl i.span {
+
+    height: 2px;
+    transform: translateY(-50%);
+    background: rgba(0, 0, 0, 0.35);
+
+}
+
+
+.tl-key {
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2em 1.2em;
+    margin: 0.3em 0;
+    color: #55534c;
+    font-size: 0.78em;
+
+}
+
+
+.tl-key span {
+
+    position: relative;
+    padding-left: 1.1em;
+
+}
+
+
+.tl-key i {
+
+    left: 0.35em;
+
+}
+
+
+.pbuild h4 {
+
+    margin: 0.8em 0 0.3em;
+    font-size: 0.8em;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+
+}
+
+
+.chips {
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4em;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+}
+
+
+.chips li {
+
+    display: grid;
+    padding: 0.2em 0.5em;
+    border: 1px dashed rgba(0, 0, 0, 0.45);
+    font-size: 0.85em;
+
+}
+
+
+.chips small {
+
+    color: #55534c;
+    font-size: 0.85em;
+
+}
+
+
+/* the builds that win: an index card each, with its id typed large enough to copy */
+.winning {
+
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16em, 1fr));
+    gap: 0.7em;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+}
+
+
+.wb {
+
+    padding: 0.5em 0.7em;
+    border: 1px solid rgba(0, 0, 0, 0.4);
+    background: rgba(255, 255, 255, 0.35);
+    box-shadow: 0.15em 0.2em 0 rgba(0, 0, 0, 0.12);
+
+}
+
+
+.wb-head {
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.1em 0.6em;
+    margin: 0;
+
+}
+
+
+.wb-head b {
+
+    flex: 1 1 100%;
+
+}
+
+
+.wb-id {
+
+    font-family: "Courier New", monospace;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    user-select: all;
+
+}
+
+
+.wb-group {
+
+    padding: 0 0.35em;
+    border: 1px solid #b3231f;
+    color: #b3231f;
+    font-size: 0.72em;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+
+}
+
+
+.wb-by {
+
+    font-size: 0.82em;
+
+}
+
+
+.wb-rate {
+
+    display: flex;
+    align-items: baseline;
+    gap: 0.5em;
+    margin: 0.2em 0;
+
+}
+
+
+.wb-rate b {
+
+    font-size: 1.3em;
+
+}
+
+
+.wb-rate small {
+
+    color: #55534c;
+    font-size: 0.8em;
+
+}
+
+
+.wb-cats {
+
+    margin: 0.3em 0 0;
+    font-size: 0.8em;
+
+}
+
+
+.wb-cats div {
+
+    margin-top: 0.2em;
+
+}
+
+
+.wb-cats dt {
+
+    color: #55534c;
+    font-size: 0.85em;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+
+}
+
+
+.wb-cats dd {
+
+    margin: 0;
+
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    .pending::after {
+
+        animation: none;
+        content: "...";
+
+    }
+
+}
+
+
+@container (max-width: 520px) {
+
+    .hbars li,
+    .ledger li {
+
+        grid-template-columns: minmax(4em, 7em) 1fr 2.8em 2.4em;
+
+    }
+
+    .buys {
+
+        font-size: 0.8em;
+
+    }
+
+}
+
+
+/* a buy or spike against its baseline: plain when on time, red when it points at something */
+.vs {
+
+    display: block;
+    color: #55534c;
+    font-size: 0.8em;
+
+}
+
+
+.vs.up {
+
+    color: #1c1b18;
+    text-decoration: underline;
+
+}
+
+
+.vs.down {
+
+    color: #b3231f;
+
+}

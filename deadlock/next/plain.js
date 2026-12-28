@@ -1,0 +1,306 @@
+// The page without the room, for a browser that can't draw 3D: the same documents, typed on the same
+// papers, on a plain dark page. Every address opens the document it opens in the office, and every
+// link stays on this page. The files on the desk come from the same kinds the office's desk uses.
+
+import { LEADS } from "./leads.js";
+import { playerKind } from "./playerdesk.js";
+import { heroKind } from "./herodesk.js";
+import { matchKind } from "./matchdesk.js";
+import { itemKind } from "./itemdesk.js";
+import { findPlayers } from "./data/players.js";
+import { heroLine, lineState } from "./data/heroline.js";
+import { itemRows, shelfState } from "./data/items.js";
+import { proState, proReport } from "./data/pro.js";
+import { proWinningBuilds } from "./data/builds.js";
+import { wantedState, ladder, wantedWall } from "./data/wanted.js";
+import { patchState, patchPile, patchNames } from "./data/patches.js";
+import { reelState, reelAddress, topFeed, callUp, shelf } from "./data/reels.js";
+import { heroPool, readPlan } from "./data/plan.js";
+import { boardAt, jumpFrom, CASES } from "./match/board.js";
+import { drawerPaper, CARD, esc } from "./papers/folders.js";
+import { listPaper as heroList } from "./papers/heroes/list.js";
+import { listPaper as itemList } from "./papers/items.js";
+import { wirePaper, wireKeys } from "./papers/pro.js";
+import { wantedList, wantedKeys, wantedWhere } from "./papers/wanted.js";
+import { sheetPaper, pilePaper } from "./papers/patches.js";
+import { rackControls, screenPaper } from "./papers/matches/screen.js";
+import { matchAddress } from "./data/matchfile.js";
+import { mapPaper } from "./papers/map.js";
+import { openCases } from "./data/cases.js";
+import { casesList } from "./papers/cases.js";
+import { nameTab } from "./title.js";
+import { mmss } from "./papers/file/parts.js";
+
+const nothing = (text) => `<p class="nothing" role="status">${esc(text)}</p>`;
+const GONE = "No data came in. Reload the page to ask again.";
+
+
+// `root`: the page's <main>. show() types the document the address names; refresh() after new data.
+export function openPlain({ root, caseFile }) {
+
+    root.innerHTML = `<nav class="pl-nav" aria-label="Pages"><a href="../index.html">Home</a><a href="#/" data-lead="">The case files</a>` +
+        LEADS.map((l) => `<a href="${l.href}" data-lead="${l.id}">${esc(l.label)}</a>`).join("") + `</nav>` +
+        `<div class="pl-doc"></div><div class="pl-file" hidden><aside class="folder-cover" aria-label="The card in the file"></aside>` +
+        `<article class="folder-sheet" aria-label="The file"></article></div>`;
+    const $ = (s) => root.querySelector(s);
+    const doc = $(".pl-doc"), file = $(".pl-file"), sheet = $(".folder-sheet"), cover = $(".folder-cover");
+    const ctx = { api: caseFile.api, live: (key, ask) => caseFile.cache.live(key, ask) };
+    // which document is wanted: an answer to an older question is dropped
+    let asked = 0, open = null, board = null;
+
+
+    // ------------------------------------------------------------ the files the desk holds
+
+    const desk = {
+        sheet, cover,
+        say(status) {
+
+            document.body.dataset.file = status;
+            nameTab(sheet);
+
+        },
+        focus() {},
+        type(html, { name = "" } = {}) {
+
+            sheet.innerHTML = html;
+            sheet.dataset.sheet = name;
+
+        },
+    };
+    // a match's Board: the map with everyone on it at the address's second, steps to the next event
+    const table = { open: (F, q, how) => (board = { F, q, ...how }) };
+    const files = {
+        player: playerKind({ caseFile })(desk), hero: heroKind({ caseFile })(desk),
+        match: matchKind({ caseFile, board: table })(desk), item: itemKind({ caseFile, bagOf: () => null })(desk),
+    };
+
+
+    function boardPaper() {
+
+        const { F, q, back, lookups, addressOf } = board, B = F.board;
+        const link = (t, label) => `<a href="${addressOf({ t, m: q.m, c: q.c })}">${label}</a>`;
+        const head = `<p class="pl-back"><a href="${back}">&larr; Back to the file</a></p><h2>Match ${esc(F.id)} on the map</h2>`;
+        if(!B)
+            return head + nothing("This match's data has no positions to lay out.");
+        const s = boardAt(B, q.t);
+        const boss = s.boss.length ? ` · Mid Boss: ${s.boss.map((b) => `${["Hidden King", "Archmother"][b.by]} ${mmss(b.t)}`).join(", ")}` : "";
+        return head + `<p>${CASES[q.c] ? `<b>${esc(CASES[q.c][0])}</b> · ` : ""}<b>${mmss(s.t)}</b> of ${mmss(B.end)} · kills ${s.kills[0]} to ${s.kills[1]} · alive ${s.alive[0]} and ${s.alive[1]}${boss}</p>` +
+            `<nav class="pl-steps" aria-label="Match time">${link(jumpFrom(B, s.t, -1), "&larr; Last event")}${link(Math.max(0, s.t - 10), "&minus;10 s")}${link(Math.min(B.end, s.t + 10), "+10 s")}${link(jumpFrom(B, s.t, 1), "Next event &rarr;")}</nav>` +
+            mapPaper({ pieces: s.pieces.map((p) => ({ ...p, marked: q.m.includes(p.slot) })), fallen: s.fallen, H: lookups.hero });
+
+    }
+
+
+    // ------------------------------------------------------------ the other documents
+
+    // each: (query, rest of the address) -> HTML, now or later; `put` types an earlier version of it
+    const docs = {
+        "": () => `<h2>The case files</h2><p>This browser can't draw the office in 3D, so here are its files as plain pages.</p>` +
+            `<ul class="leads">${LEADS.map((l) => `<li><a href="${l.href}">${esc(l.label)}</a></li>`).join("")}</ul>` + casesList(openCases()),
+
+        heroes(query) {
+
+            const S = caseFile.snapshot, line = S && heroLine(S, caseFile.lookups.hero, lineState(query).rank);
+            return `<article class="line-sheet">${line ? heroList(line, lineState(query)) : nothing(waiting("Calling the line-up…"))}</article>`;
+
+        },
+
+        items(query) {
+
+            const S = caseFile.snapshot, rows = S ? itemRows(S, caseFile.lookups.item) : [];
+            return `<article class="line-sheet ev-list">${rows.length ? itemList(rows, { ...shelfState(query), list: true }, S.general?.window?.days ?? 7) : nothing(waiting("Bringing the bags up…"))}</article>`;
+
+        },
+
+        async players(query, text, put) {
+
+            const form = (note) => `<h2>Players</h2><form class="pl-search" role="search"><label for="pl-name">Player name, Steam id or Steam profile link</label>` +
+                `<input id="pl-name" name="q" type="search" autocomplete="off" spellcheck="false" value="${esc(text)}"><button>Search</button></form>${note}`;
+            if(!text)
+                return form("");
+            put(form(nothing(CARD.searching)));
+            const answer = await findPlayers(caseFile.api, text, { cache: caseFile.cache });
+            return form(answer.kind === "failed" ? nothing(CARD.failed) : answer.kind === "empty" ? "" : `<section class="drawer-open">${drawerPaper(answer, text)}</section>`);
+
+        },
+
+        async matches(query, text, put) {
+
+            const a = reelState(query), S = caseFile.snapshot, L = caseFile.lookups;
+            if(!S)
+                return nothing(waiting("Bringing the reels in…"));
+            const heroes = L.heroIds().map((id) => ({ id, ...L.hero(id) })).filter((h) => h.active !== false).sort((x, y) => x.name.localeCompare(y.name));
+            const head = `<h2>Recent matches</h2><div class="pl-rack">${rackControls(a, heroes)}</div>`;
+            put(head + nothing("Bringing the reels in…"));
+            let note = "";
+            const list = a.feed === "pro" ? S.pro?.recent || [] : await ctx.live("top-feed", () => topFeed(caseFile.api)).catch((e) => {
+
+                note = `The live Eternus list didn't answer (${e.message}).`;
+                return [];
+
+            });
+            const got = a.match ? await callUp(caseFile.api, a.match).catch((e) => ({ failed: e.message })) : {};
+            if(a.match && !got.match)
+                note = got.wrong != null ? `"${got.wrong}" is no match id.` : got.none ? `No match has the id ${got.none}.` : `The match couldn't be fetched (${got.failed}).`;
+            const reels = shelf(list, L.hero, a.hero ? L.heroBySlug(a.hero) ?? null : null, got.match || null);
+            return head + (note || !reels.length ? nothing(note || "No matches here right now.") : "") +
+                `<ol class="pl-reels">${reels.map((r) => `<li><a href="${matchAddress(r.id, a)}" class="pl-open">Open match ${r.id}</a>${screenPaper(r)}</li>`).join("")}</ol>`;
+
+        },
+
+        async pro(query, text, put) {
+
+            const S = caseFile.snapshot, L = caseFile.lookups, state = proState(query);
+            const R = S && proReport(S, L, state);
+            if(!R)
+                return nothing(waiting("Waiting for the wire…"));
+            const page = (builds) => `<div class="wr-keys">${wireKeys(R, state)}</div><article class="wr-strip"><div class="wr-feed">${wirePaper(R, state, { builds, H: L.hero, I: L.item, A: L.ability })}</div></article>`;
+            if(!R.matches)
+                return page(undefined);
+            put(page(undefined));
+            return page(await proWinningBuilds({ ...ctx, S }, R.key, R.accounts, R.pick).catch(() => null));
+
+        },
+
+        async leaderboard(query, text, put) {
+
+            const S = caseFile.snapshot, L = caseFile.lookups, state = wantedState(query);
+            if(!S)
+                return nothing(waiting("Reading the ladder…"));
+            const page = (html) => `<div class="wt-keys">${wantedKeys(state, { L, hero: state.hero ? L.heroBySlug(state.hero) ?? null : null })}</div><article class="wt-list"><div class="wt-sheet">${html}</div></article>`;
+            put(page(nothing("Reading the ladder…")));
+            const W = wantedWall(S, await ladder(ctx, L, state), state);
+            return page(wantedList(W, state, { H: L.hero, where: wantedWhere(state, W, L.hero) }));
+
+        },
+
+        async patches(query, text, put) {
+
+            put(nothing("Rolling in the paper…"));
+            const list = await ctx.live("patches", () => caseFile.api.get("/v1/patches")).then(patchPile).catch(() => null);
+            if(!list?.length)
+                return nothing(list ? "No patch notes came in." : "Could not load the patch notes.");
+            const at = Math.min(patchState(query).p, list.length - 1);
+            return `<article class="tw-sheet"><div class="tw-page">${sheetPaper(list[at], caseFile.lookups ? patchNames(caseFile.lookups) : null)}</div></article><nav class="tw-pile" aria-label="Older patches">${pilePaper(list, at)}</nav>`;
+
+        },
+
+        board() {
+
+            const L = caseFile.lookups;
+            const { pieces } = readPlan(globalThis.localStorage, heroPool(caseFile.snapshot, L));
+            return `<h2>The map</h2><p>The board as it was last left. Moving the pieces needs the 3D table.</p>` + mapPaper({ pieces, H: L?.hero });
+
+        },
+    };
+    const waiting = (text) => (caseFile.info.status === "none" ? GONE : text);
+
+
+    async function show({ fresh = true } = {}) {
+
+        const n = ++asked;
+        const [path, query = ""] = location.hash.replace(/^#\/?/, "").split("?");
+        const [page, ...more] = path.split("/");
+        let key = more.join("/");
+        try {
+
+            key = decodeURIComponent(key);
+
+        }
+        catch {}
+        const kind = files[page] && key ? page : null;
+        if(open && open !== kind)
+            files[open].leave();
+        open = kind;
+        document.body.dataset.place = kind || page || "board";
+        const lead = { player: "players", hero: "heroes", match: "matches", item: "items" }[page] || page;
+        for(const a of root.querySelectorAll(".pl-nav a[data-lead]"))
+            a.dataset.lead === lead ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+        // on a phone the pages slide in one row: keep the open one in view
+        const nav = $(".pl-nav"), on = nav.querySelector("[aria-current]");
+        if(on)
+            nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 60;
+        file.hidden = !kind;
+        doc.hidden = !!kind;
+        if(fresh)
+            scrollTo(0, 0);
+        if(kind) {
+
+            board = null;
+            files[kind].show(kind === "player" ? Number(key) : kind === "match" ? key : key.toLowerCase(), query);
+            return layBoard();
+
+        }
+        nameTab(sheet);
+        const put = (html) => n === asked && (doc.innerHTML = html);
+        const type = docs[page] || docs[""];
+        put(await type(query, key, put));
+
+    }
+
+
+    // the match's Board stands in place of its sheet once the match has come
+    function layBoard() {
+
+        const here = open === "match" && !!board;
+        file.hidden = !open || here;
+        doc.hidden = !!open && !here;
+        if(here)
+            doc.innerHTML = boardPaper();
+
+    }
+    new MutationObserver(() => open && layBoard()).observe(sheet, { childList: true });
+
+
+    // ------------------------------------------------------------ hands
+
+    const go = (address) => (location.hash = address);
+    root.addEventListener("submit", (e) => {
+
+        e.preventDefault();
+        const text = e.target.querySelector("input").value.trim();
+        if(e.target.matches(".pl-search") && text)
+            go("#/players/" + encodeURIComponent(text));
+        else if(e.target.matches(".pj-call"))
+            go(reelAddress({ ...reelState(location.hash.split("?")[1]), match: text || null }));
+
+    });
+    root.addEventListener("change", (e) => {
+
+        if(e.target.matches(".pj-filter select"))
+            go(reelAddress({ ...reelState(location.hash.split("?")[1]), hero: e.target.value || null }));
+        else if(e.target.matches("select") && e.target.value.startsWith("#/"))
+            go(e.target.value);
+
+    });
+    root.addEventListener("click", (e) => {
+
+        const b = e.target.closest("button");
+        if(!b)
+            return;
+        if(b.matches(".folder"))
+            go("#/player/" + b.dataset.id);
+        else if(b.matches(".pj-shelf"))
+            go(reelAddress({ ...reelState(location.hash.split("?")[1]), feed: b.dataset.feed }));
+        else if(b.dataset.copy)
+            navigator.clipboard?.writeText(b.dataset.copy).then(() => (b.textContent = "Copied"), () => {});
+        else if(b.matches(".retry"))
+            open ? files[open].retry() : show();
+
+    });
+
+    show();
+    return {
+        show,
+        // the snapshot came, or a newer one did
+        refresh() {
+
+            if(open)
+                files[open].refresh?.();
+            else
+                show({ fresh: false });
+
+        },
+    };
+
+}

@@ -1,0 +1,546 @@
+/* A match on the map table (matchtable.js): the way back to the file and the finding along the top,
+   the counts and the timeline on dark card over the tools. White team in paper white, black team in
+   grey; stamp red only for the marks that point at something. */
+
+.mb {
+
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    font: 0.8rem/1.25 "Courier New", monospace;
+    color: #e8e6e0;
+
+}
+
+
+.mb[hidden] {
+
+    display: none;
+
+}
+
+
+.mb-head,
+.mb-time,
+.mb-read,
+.mb-none {
+
+    position: absolute;
+    left: 50%;
+    translate: -50% 0;
+    background: rgba(10, 10, 10, 0.88);
+    border: 1px solid #444;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+    pointer-events: auto;
+    transition: opacity 0.25s 0.55s;
+
+}
+
+
+.maptable.away .mb > * {
+
+    opacity: 0;
+    transition: none;
+
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    .mb-head,
+    .mb-time,
+    .mb-read {
+
+        transition: none;
+
+    }
+
+}
+
+
+/* the top: back to the file, the finding with its time and heroes, and the plan */
+.mb-head {
+
+    top: 0.8rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem 0.9rem;
+    max-width: calc(100vw - 30rem);
+    padding: 0.35rem 0.5rem;
+
+}
+
+
+.mb-back,
+.mb-take {
+
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.1rem;
+    padding: 0.2rem 0.6rem;
+    border: 1px solid #555;
+    background: #161616;
+    color: #e8e6e0;
+    font: inherit;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+
+}
+
+
+.mb-back:hover,
+.mb-back:focus-visible,
+.mb-take:hover,
+.mb-take:focus-visible {
+
+    outline: none;
+    border-color: #b3261e;
+    color: #fff;
+
+}
+
+
+.mb-case {
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.6rem;
+    min-width: 0;
+    margin: 0;
+
+}
+
+
+.mb-case:empty {
+
+    display: none;
+
+}
+
+
+.mb-case .what {
+
+    color: #fff;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+
+}
+
+
+.mb-case .at {
+
+    color: #e0574f;
+    font-weight: 700;
+
+}
+
+
+.mb-case .who {
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.5rem;
+
+}
+
+
+.mb-case .who b {
+
+    padding: 0 0.3rem;
+    border: 1px solid #b3261e;
+    font-weight: 600;
+
+}
+
+
+.mb-case .who .t0 {
+
+    background: #e8e6e0;
+    color: #111;
+
+}
+
+
+.mb-case .who .t1 {
+
+    background: #111;
+    color: #e8e6e0;
+
+}
+
+
+/* the counts, in the dark beside the map: kills each side, who is alive, the Mid Bosses so far and
+   who has no position */
+.mb-read {
+
+    top: 6rem;
+    right: 1rem;
+    left: auto;
+    translate: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    width: 15rem;
+    padding: 0.5rem 0.7rem;
+
+}
+
+
+.mb-read b {
+
+    font-size: 1.05rem;
+
+}
+
+
+.mb-read .r0 b {
+
+    color: #fff;
+
+}
+
+
+.mb-read .r1 b {
+
+    color: #9a9a9a;
+
+}
+
+
+.mb-boss,
+.mb-lost {
+
+    color: #bdbab2;
+
+}
+
+
+.mb-boss:empty,
+.mb-lost:empty {
+
+    display: none;
+
+}
+
+
+/* the timeline: play and jump, the track with every kill and structure under it, the clock */
+.mb-time {
+
+    bottom: 4.6rem;
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    width: min(46rem, calc(100vw - 1rem));
+    padding: 0.35rem 0.6rem 0.2rem;
+    box-sizing: border-box;
+
+}
+
+
+.mb-steps {
+
+    display: flex;
+    gap: 0.25rem;
+
+}
+
+
+.mb-play {
+
+    width: 2.3rem;
+    height: 2.3rem;
+    padding: 0;
+    border: 1px solid #555;
+    background: #161616;
+    color: #e8e6e0;
+    font-size: 0.95rem;
+    cursor: pointer;
+
+}
+
+
+.mb-play.on,
+.mb-play:hover,
+.mb-play:focus-visible {
+
+    outline: none;
+    border-color: #b3261e;
+    color: #fff;
+
+}
+
+
+.mb-track {
+
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 0 1rem;
+
+}
+
+
+.mb-track input {
+
+    display: block;
+    width: 100%;
+    height: 1.6rem;
+    margin: 0;
+    accent-color: #b3261e;
+    cursor: pointer;
+
+}
+
+
+.mb-track input:focus-visible {
+
+    outline: 1px solid #b3261e;
+    outline-offset: 2px;
+
+}
+
+
+.mb-ticks {
+
+    position: relative;
+    height: 12px;
+    margin: 0 8px;
+    border-top: 1px solid #555;
+
+}
+
+
+.mb-ticks i {
+
+    position: absolute;
+    top: 0;
+    width: 2px;
+    margin-left: -1px;
+
+}
+
+
+.mb-ticks .k {
+
+    height: 5px;
+
+}
+
+
+.mb-ticks .k0,
+.mb-ticks .o0 {
+
+    background: #e8e6e0;
+
+}
+
+
+.mb-ticks .k1,
+.mb-ticks .o1 {
+
+    background: #7a7a7a;
+
+}
+
+
+.mb-ticks .k1 {
+
+    top: 6px;
+
+}
+
+
+.mb-ticks .o {
+
+    width: 3px;
+    height: 12px;
+
+}
+
+
+.mb-ticks .m {
+
+    width: 4px;
+    height: 12px;
+    background: #b3261e;
+
+}
+
+
+.mb-mins {
+
+    position: absolute;
+    right: 8px;
+    bottom: 0;
+    left: 8px;
+    height: 0.9rem;
+    color: #8d8a83;
+    font-size: 0.68rem;
+
+}
+
+
+.mb-mins span {
+
+    position: absolute;
+    translate: -50% 0;
+
+}
+
+
+.mb-clock {
+
+    min-width: 3.4rem;
+    color: #fff;
+    font-size: 1.15rem;
+    font-weight: 700;
+    text-align: right;
+
+}
+
+
+.mb-none {
+
+    top: 40%;
+    padding: 0.8rem 1rem;
+
+}
+
+
+/* the file's Board tab: a step out to the table, marked with the stamp */
+.mf-tabs a.mf-board i {
+
+    margin-right: 0.3em;
+    color: #b3261e;
+    font-style: normal;
+
+}
+
+
+/* the pieces of a match: the heroes a finding is about ringed red, the dead with their countdown */
+.maptable.lent .mt-piece.marked::before {
+
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border: 2px solid #d0302a;
+    border-radius: 50%;
+    box-shadow: 0 0 6px rgba(208, 48, 42, 0.8);
+
+}
+
+
+.maptable.lent .mt-piece {
+
+    color: #fff;
+    font: 700 0.72rem/1 "Courier New", monospace;
+    text-shadow: 0 0 3px #000, 0 0 3px #000;
+    padding-top: 30px;
+
+}
+
+
+.maptable.lent .mt-piece.gone {
+
+    visibility: hidden;
+
+}
+
+
+/* over a match the pieces are the match's: no hero to change, no rows to reset, no moving */
+.maptable.lent .mt-who,
+.maptable.lent [data-act="reset"],
+.maptable.lent [data-tool="move"] {
+
+    display: none;
+
+}
+
+
+/* a phone: the top is one row of short words, the timeline over the tools */
+@media (max-width: 700px) {
+
+    .mb-head {
+
+        top: 3.4rem;
+        left: 0.4rem;
+        right: 0.4rem;
+        translate: none;
+        max-width: none;
+        padding: 0.25rem 0.3rem;
+        font-size: 0.7rem;
+
+    }
+
+    .mb-take {
+
+        min-height: 2.2rem;
+        margin-left: auto;
+        padding: 0.15rem 0.4rem;
+        font-size: 0.66rem;
+
+    }
+
+    .mb-case .who b {
+
+        padding: 0 0.2rem;
+
+    }
+
+    .mb-time {
+
+        bottom: 6.6rem;
+        gap: 0.4rem;
+        padding: 0.25rem 0.35rem 0.1rem;
+
+    }
+
+    .mb-play {
+
+        width: 2.4rem;
+        height: 2.4rem;
+
+    }
+
+    .mb-clock {
+
+        min-width: 2.8rem;
+        font-size: 0.95rem;
+
+    }
+
+    .mb-mins span.odd {
+
+        display: none;
+
+    }
+
+    .mb-read {
+
+        top: auto;
+        bottom: 10.7rem;
+        left: 0.4rem;
+        right: 0.4rem;
+        width: auto;
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.05rem 0.7rem;
+        padding: 0.2rem 0.4rem;
+        font-size: 0.68rem;
+
+    }
+
+    .mb-read b {
+
+        font-size: 0.9rem;
+
+    }
+
+}

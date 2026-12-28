@@ -343,6 +343,26 @@ try {
     const mistakesHtml = (await page(`#/match/${matchId}?tab=mistakes`)).html;
     expect(!/class="to-board"/.test(mistakesHtml) || /class="to-board" href="#\/match\/\d+\?tab=board&t=\d+&c=(death|unspent)&m=\d+"/.test(mistakesHtml),
         "mistakes: a timed fact links to the board without its case or player");
+    // the Fights tab: every fight of two or more deaths in order, each time opening the board with its heroes marked
+    expect(/href="#\/match\/\d+\?tab=fights">Fights <small>\d+<\/small>/.test(overview), "match: no Fights tab with its count");
+    const fightsHtml = (await page(`#/match/${matchId}?tab=fights`)).html;
+    const fightRows = count(fightsHtml, /<li class="fl-row/g);
+    expect(/Every fight/.test(fightsHtml) && fightRows >= 1, "match: the Fights tab lists no fights");
+    expect(count(fightsHtml, /<a class="to-board" href="#\/match\/\d+\?tab=board&amp;t=\d+&amp;c=fights&amp;m=\d+(?:\.\d+)*"/g) === fightRows, "match: a fight in the list does not open the board with its heroes marked");
+    expect(!/won \d+ for \d+[^<]*<small>undefined/.test(fightsHtml) && !/NaN|undefined/.test(fightsHtml.replace(/<script[\s\S]*?<\/script>/g, "")), "match: the Fights tab prints NaN or undefined");
+    expect(fightRows <= 12 || !/fl-row even/.test(fightsHtml) || (/clipeven/.test(fightsHtml) && /data-more="Show the \d+ close fights? too"/.test(fightsHtml)), "match: a long fight list has no button for the close fights");
+    expect(/<li class="fl-phase">In lane, to 9:00<\/li>/.test(fightsHtml) || !/>[0-8]:\d\d<\/a>/.test(fightsHtml), "match: the fight list does not open the lane stretch with its line");
+    // opened for a player, the Fights tab counts their fights against their teammates' and marks them
+    const fightsFor = (await page(`#/match/${matchId}?tab=souls`)).html.match(/tab=souls&(?:amp;)?p=(\d+)/)?.[1];
+    if(fightsFor) {
+
+        const mineHtml = (await page(`#/match/${matchId}?tab=fights&p=${fightsFor}`)).html;
+        const [, inN, ofN] = mineHtml.match(/<b>(\d+) \/ (\d+)<\/b><span class="sub">\d+ won, \d+ lost; teammates' median [\d.–]+/) || [];
+        expect(inN != null && Number(ofN) === fightRows && count(mineHtml, /<li class="fl-row[^"]* me"/g) === Number(inN), "match: the Fights tab does not count and mark the chosen player's fights");
+
+    }
+    // the souls graph's fight dots open the board too
+    expect(/<a class="sg-fight[^"]*"[^>]*href="#\/match\/\d+\?tab=board&amp;t=\d+&amp;c=fights/.test(overview), "match: the souls graph's fight dots do not open the board");
     const boardTab = (await page(`#/match/${matchId}?tab=board&t=600`)).html;
     expect(count(boardTab, /class="sb-tok t[01]"/g) === 12 && /type="range" min="0" max="\d+"[^>]*value="600"/.test(boardTab) && /class="k k[01]"/.test(boardTab) && /class="o o[01]"/.test(boardTab) && !/Scoreboard/.test(boardTab),
         "match: the Board tab lacks tokens, the timeline at ?t=, or its kill and structure marks");
@@ -430,7 +450,7 @@ try {
     expect(!/Stunned or rooted \d+ s|resist only at|No (bullet|spirit) resist against/.test(match), "match: a retired resist or crowd control mistake is on the page");
     expect(/not available/.test((await page("#/match/1")).html), "match: a missing match shows no message");
     expect(/<ol class="objlog">/.test(match) && /class="nv/.test(match), "match: no objectives in order with heroes up");
-    for(const [re, what] of [[/What decided it/, "turning point card"], [/Costliest mistakes/, "mistakes card"], [/class="mist/, "player mistakes"], [/class="turn"/, "turning point band on the souls graph"], [/<i class="sg-fight sg-t[01][^"]*" style="left:[\d.]+%;top:[\d.]+%;width:[\d.]+px;height:[\d.]+px" title="Fight at \d+:\d\d: /, "won fights on the souls graph"], [/Fights won/, "fights won"]])
+    for(const [re, what] of [[/What decided it/, "turning point card"], [/Costliest mistakes/, "mistakes card"], [/class="mist/, "player mistakes"], [/class="turn"/, "turning point band on the souls graph"], [/<(?:i|a) class="sg-fight sg-t[01][^"]*" style="left:[\d.]+%;top:[\d.]+%;width:[\d.]+px;height:[\d.]+px" title="Fight at \d+:\d\d: /, "won fights on the souls graph"], [/Fights won/, "fights won"]])
         expect(re.test(match), `match: no ${what}`);
 
     // the player's own link opens their mistakes, or marks them among the players with none
@@ -1247,10 +1267,10 @@ try {
 
     for(const k of pops)
         expect(HELP[k], `no explanation for the "${k}" popup`);
-    const index = fs.readFileSync(path.join(site, "deadlock/index.html"), "utf8");
-    expect(/id="view"/.test(index) && /id="pop"/.test(index) && !/id="caveats"/.test(index), "index.html: missing view or popup, or the old caveats list is back");
+    const index = fs.readFileSync(path.join(site, "deadlock/old.html"), "utf8");
+    expect(/id="view"/.test(index) && /id="pop"/.test(index) && !/id="caveats"/.test(index), "old.html: missing view or popup, or the old caveats list is back");
     // the first load: every module deadlock.js reaches is preloaded (no waterfall, no stale entry), and the
-    // snapshot fetched early from index.html is the same address deadlock.js would fetch first
+    // snapshot fetched early from old.html is the same address deadlock.js would fetch first
     const reach = new Set();
     const walk = (f) => {
 
@@ -1264,9 +1284,9 @@ try {
     walk("deadlock.js");
     reach.delete("deadlock.js");
     const preloaded = [...index.matchAll(/rel="modulepreload" href="\.\/([^"]+)"/g)].map((m) => m[1]);
-    expect(preloaded.length === reach.size && preloaded.every((f) => reach.has(f)), `index.html: modulepreload list is out of date (missing ${[...reach].filter((f) => !preloaded.includes(f)).join(", ") || "none"}; extra ${preloaded.filter((f) => !reach.has(f)).join(", ") || "none"})`);
+    expect(preloaded.length === reach.size && preloaded.every((f) => reach.has(f)), `old.html: modulepreload list is out of date (missing ${[...reach].filter((f) => !preloaded.includes(f)).join(", ") || "none"}; extra ${preloaded.filter((f) => !reach.has(f)).join(", ") || "none"})`);
     const early = index.match(/window\.dlEarly[\s\S]*?fetch\("([^"]+)"/)?.[1];
-    expect(early && fs.readFileSync(path.join(site, "deadlock/deadlock.js"), "utf8").includes(`"${early}"`), "index.html: the early snapshot fetch is missing or no longer matches SOURCES[0] in deadlock.js");
+    expect(early && fs.readFileSync(path.join(site, "deadlock/deadlock.js"), "utf8").includes(`"${early}"`), "old.html: the early snapshot fetch is missing or no longer matches SOURCES[0] in deadlock.js");
 
     if(!process.exitCode)
         console.log("deadlock smoke: ok");

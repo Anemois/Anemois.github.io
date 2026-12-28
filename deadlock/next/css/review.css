@@ -1,0 +1,1170 @@
+/* A match's review (papers/match/review.js): what decided it, the mistakes and the fights, typed on the
+   match file's paper. Hidden King in full ink, Archmother in grey; red only for what points at
+   something: the turning point, a mistake's cost, the player picked. */
+
+.mf-tabs.n4 {
+
+    grid-template-columns: 1fr 1.45fr 1fr 1fr;
+
+}
+
+
+@container (min-width: 760px) {
+
+    .mf-tabs.n4 {
+
+        grid-template-columns: repeat(4, minmax(0, 11em));
+
+    }
+
+}
+
+
+.mf-tabs a {
+
+    overflow: hidden;
+    padding-right: 0.3em;
+    padding-left: 0.3em;
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+
+}
+
+
+.folder-sheet .t0 {
+
+    color: #1c1b18;
+    font-weight: 700;
+
+}
+
+
+.folder-sheet .t1 {
+
+    color: #66635b;
+    font-weight: 700;
+
+}
+
+
+.rv .dim,
+.rv-turn .dim {
+
+    color: #55534c;
+
+}
+
+
+.rv-pick select {
+
+    max-width: 22em;
+
+}
+
+
+/* the verdict on the left page */
+.rv-why {
+
+    margin: 0.8em 1em 0 !important;
+    padding: 0.6em 0.7em;
+    border-left: 3px solid #b3231f;
+    background: rgba(255, 255, 255, 0.4);
+    font-size: 0.86em;
+    line-height: 1.35;
+
+}
+
+
+.rv-why .case-no {
+
+    display: block;
+    margin-bottom: 0.2em;
+
+}
+
+
+/* the turning point: one line to read why the match was won */
+.rv-turn {
+
+    margin: 0.2em 0 0.8em;
+    padding: 0.7em 0.8em 0.6em;
+    border: 1px solid #8f8b80;
+    border-left: 4px solid #b3231f;
+    background: rgba(255, 255, 255, 0.4);
+
+}
+
+
+.rv-turn .ptag {
+
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    margin: 0 !important;
+    font-size: 0.72em;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #55534c;
+
+}
+
+
+.rv-turn h3 {
+
+    margin: 0.2em 0 0.25em;
+    font-size: 1.25em;
+    line-height: 1.25;
+    text-transform: none;
+    letter-spacing: 0;
+
+}
+
+
+.rv-turn p.dim {
+
+    margin: 0 !important;
+    font-size: 0.85em;
+
+}
+
+
+.sure {
+
+    display: inline-block;
+    padding: 0 0.4em;
+    border: 1px solid currentColor;
+    border-radius: 0.2em;
+    font-size: 0.68em;
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    vertical-align: 0.15em;
+    color: #55534c;
+
+}
+
+
+.sure.s-sure {
+
+    color: #1c1b18;
+    border-width: 2px;
+
+}
+
+
+.sure.s-maybe {
+
+    border-style: dashed;
+
+}
+
+
+.to-board {
+
+    color: inherit;
+    text-decoration: underline dotted;
+    text-underline-offset: 0.15em;
+
+}
+
+
+.to-board i {
+
+    margin-right: 0.15em;
+    font-style: normal;
+    color: #b3231f;
+
+}
+
+
+/* figures in a row, each a small typed box */
+.rv-figs {
+
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr));
+    gap: 0.4em;
+    margin: 0.6em 0 0.9em;
+
+}
+
+
+.rv-fig {
+
+    display: grid;
+    align-content: start;
+    gap: 0.1em;
+    padding: 0.4em 0.5em;
+    border: 1px solid rgba(28, 27, 24, 0.35);
+    background: rgba(255, 255, 255, 0.3);
+
+}
+
+
+.rv-fig > span {
+
+    font-size: 0.68em;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #55534c;
+
+}
+
+
+.rv-fig b {
+
+    font-size: 1.25em;
+
+}
+
+
+.rv-fig small {
+
+    font-size: 0.75em;
+    color: #55534c;
+
+}
+
+
+/* the souls lead over the match */
+.sg-graph {
+
+    position: relative;
+    height: 11em;
+    margin: 0.6em 0 0.4em;
+    padding: 0 0 1.2em;
+
+}
+
+
+.sg-graph svg {
+
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+
+}
+
+
+.sg-graph .grid {
+
+    stroke: rgba(28, 27, 24, 0.15);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+
+}
+
+
+.sg-graph .zero {
+
+    stroke: #1c1b18;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+
+}
+
+
+.sg-graph .ln {
+
+    fill: none;
+    stroke: #1c1b18;
+    stroke-width: 1.6;
+    vector-effect: non-scaling-stroke;
+
+}
+
+
+.sg-graph .a0 {
+
+    fill: rgba(28, 27, 24, 0.32);
+
+}
+
+
+.sg-graph .a1 {
+
+    fill: rgba(28, 27, 24, 0.1);
+
+}
+
+
+.sg-graph .turn {
+
+    fill: rgba(179, 35, 31, 0.12);
+
+}
+
+
+.sg-graph .rejuv {
+
+    fill: rgba(28, 27, 24, 0.12);
+
+}
+
+
+.sg-graph .tick {
+
+    stroke: #1c1b18;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+
+}
+
+
+.sg-graph .tick.b1 {
+
+    stroke: #77746b;
+
+}
+
+
+.sg-graph .tick.boss {
+
+    stroke-width: 4;
+
+}
+
+
+.sg-x,
+.sg-y,
+.sg-side,
+.sg-peakl {
+
+    position: absolute;
+    font-size: 0.68em;
+    color: #55534c;
+    white-space: nowrap;
+    pointer-events: none;
+
+}
+
+
+.sg-x {
+
+    bottom: 0;
+    transform: translateX(-50%);
+
+}
+
+
+.sg-y {
+
+    left: 0.2em;
+    transform: translateY(-50%);
+
+}
+
+
+.sg-side {
+
+    right: 0.2em;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+
+}
+
+
+.sg-side.sg-t0 {
+
+    top: 0.9em;
+
+}
+
+
+.sg-side.sg-t1 {
+
+    bottom: 2.1em;
+
+}
+
+
+.sg-fight {
+
+    position: absolute;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: #1c1b18;
+    border: 1px solid #efede7;
+
+}
+
+
+.sg-fight.sg-t1 {
+
+    background: #8d8a80;
+
+}
+
+
+.sg-fight.took {
+
+    box-shadow: 0 0 0 2px #efede7, 0 0 0 3px #b3231f;
+
+}
+
+
+a.sg-fight:hover,
+a.sg-fight:focus-visible {
+
+    outline: 2px solid #b3231f;
+    outline-offset: 2px;
+
+}
+
+
+.sg-peak {
+
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #b3231f;
+    transform: translate(-50%, -50%);
+
+}
+
+
+.sg-peakl {
+
+    transform: translate(calc(-100% - 0.6em), -50%);
+    color: #1c1b18;
+    font-weight: 700;
+
+}
+
+
+.sg-peakl.right {
+
+    transform: translate(0.6em, -50%);
+
+}
+
+
+.sg-key {
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3em 1em;
+    margin: 0 0 0.4em !important;
+    font-size: 0.72em;
+    color: #55534c;
+
+}
+
+
+.sg-key i {
+
+    display: inline-block;
+    width: 0.9em;
+    height: 0.9em;
+    margin-right: 0.3em;
+    vertical-align: -0.12em;
+
+}
+
+
+.sg-key .k-turn {
+
+    background: rgba(179, 35, 31, 0.2);
+
+}
+
+
+.sg-key .k-fight {
+
+    border-radius: 50%;
+    background: #1c1b18;
+
+}
+
+
+.sg-key .k-tick {
+
+    width: 3px;
+    background: #1c1b18;
+
+}
+
+
+/* the notes under the facts */
+.rv-notes {
+
+    margin: 0.3em 0 0;
+    padding: 0;
+    list-style: none;
+
+}
+
+
+.rv-notes li {
+
+    margin: 0 0 0.6em;
+    padding-left: 0.8em;
+    border-left: 2px solid rgba(28, 27, 24, 0.3);
+    font-size: 0.88em;
+    line-height: 1.4;
+
+}
+
+
+/* the objectives in order */
+.objlog {
+
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10.5em, 1fr));
+    gap: 0.15em 0.8em;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.84em;
+
+}
+
+
+.objlog li {
+
+    display: flex;
+    gap: 0.5em;
+    align-items: baseline;
+    border-bottom: 1px dotted rgba(28, 27, 24, 0.3);
+
+}
+
+
+.objlog .tm {
+
+    min-width: 3em;
+    font-variant-numeric: tabular-nums;
+    color: #55534c;
+
+}
+
+
+.objlog li.boss span:nth-child(2) {
+
+    text-decoration: underline;
+
+}
+
+
+.objlog .nv {
+
+    margin-left: auto;
+    font-size: 0.85em;
+    color: #55534c;
+
+}
+
+
+.objlog .nv.up {
+
+    color: #1c1b18;
+    font-weight: 700;
+
+}
+
+
+.objlog .nv.down {
+
+    color: #b3231f;
+
+}
+
+
+/* the mistakes, team by team */
+.mists {
+
+    display: grid;
+    gap: 1em;
+    margin-top: 0.8em;
+
+}
+
+
+@container (min-width: 760px) {
+
+    .mists {
+
+        grid-template-columns: 1fr 1fr;
+
+    }
+
+}
+
+
+.mists .team h4 {
+
+    display: flex;
+    justify-content: space-between;
+    margin: 0 0 0.3em;
+    padding-bottom: 0.2em;
+    border-bottom: 2px solid #1c1b18;
+    font-size: 0.8em;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+
+}
+
+
+.mists .team.t1 h4 {
+
+    border-bottom-color: #8d8a80;
+
+}
+
+
+.mists .team h4 em {
+
+    font-style: normal;
+    color: #b3231f;
+
+}
+
+
+.mi-team.more {
+
+    color: #b3231f;
+
+}
+
+
+.mist {
+
+    border-bottom: 1px solid rgba(28, 27, 24, 0.22);
+
+}
+
+
+.mist summary {
+
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "who cost" "top cost";
+    gap: 0 0.6em;
+    padding: 0.4em 0.1em;
+    cursor: pointer;
+    list-style: none;
+
+}
+
+
+.mist summary::-webkit-details-marker {
+
+    display: none;
+
+}
+
+
+.mist summary:focus-visible {
+
+    outline: 2px solid #b3231f;
+
+}
+
+
+.mist .who {
+
+    grid-area: who;
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
+    min-width: 0;
+
+}
+
+
+.mist .nm {
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 700;
+
+}
+
+
+.mist .nm small {
+
+    margin-left: 0.4em;
+    font-weight: 400;
+    color: #55534c;
+
+}
+
+
+.mist .top {
+
+    grid-area: top;
+    padding-left: 2.25em;
+    font-size: 0.82em;
+    color: #44423c;
+
+}
+
+
+.mist .cost {
+
+    grid-area: cost;
+    display: grid;
+    justify-items: end;
+    align-content: center;
+    color: #b3231f;
+
+}
+
+
+.mist .cost.none {
+
+    color: #8d8a80;
+
+}
+
+
+.mist .cost small {
+
+    font-size: 0.68em;
+    font-weight: 400;
+    color: #55534c;
+
+}
+
+
+.mi-gauge {
+
+    display: block;
+    width: 5em;
+    height: 3px;
+    margin-top: 0.2em;
+    background: rgba(28, 27, 24, 0.15);
+
+}
+
+
+.mi-gauge i {
+
+    display: block;
+    height: 100%;
+    background: #b3231f;
+
+}
+
+
+.mist.me > summary {
+
+    background: rgba(179, 35, 31, 0.07);
+
+}
+
+
+.mist ul {
+
+    margin: 0 0 0.6em;
+    padding: 0 0 0 2.25em;
+    list-style: none;
+
+}
+
+
+.mist li {
+
+    margin-bottom: 0.6em;
+    font-size: 0.86em;
+
+}
+
+
+.mist .mt {
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5em;
+    align-items: baseline;
+
+}
+
+
+.mist .mt .cost {
+
+    display: inline;
+    font-weight: 700;
+
+}
+
+
+.mist .facts,
+.mist .better {
+
+    margin: 0.2em 0 0 !important;
+    line-height: 1.4;
+
+}
+
+
+.mist .better {
+
+    padding-left: 0.6em;
+    border-left: 2px solid #1c1b18;
+    font-style: italic;
+
+}
+
+
+.rv-face {
+
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 1.8em;
+    height: 1.8em;
+    overflow: hidden;
+    border-radius: 50%;
+    background: #3a3935;
+    color: #e4e2dc;
+    font-size: 0.95em;
+    font-style: normal;
+    filter: grayscale(1);
+
+}
+
+
+.rv-face img {
+
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+
+}
+
+
+.rv-face b {
+
+    font-size: 0.6em;
+    color: #f2f0ea;
+
+}
+
+
+.mcl {
+
+    display: grid;
+    gap: 0.3em;
+    margin-top: 0.4em;
+    font-size: 0.82em;
+
+}
+
+
+.mcl-k {
+
+    color: #55534c;
+
+}
+
+
+.mcl-k b {
+
+    margin-left: 0.4em;
+
+}
+
+
+.mcl-list {
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3em 0.7em;
+
+}
+
+
+.mcl-chip {
+
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+
+}
+
+
+/* every fight */
+.fl-key {
+
+    margin: 0 0 0.3em !important;
+    font-size: 0.72em;
+    text-align: right;
+    color: #55534c;
+
+}
+
+
+.fl-list {
+
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+}
+
+
+.fl-phase {
+
+    margin: 0.8em 0 0.2em;
+    font-size: 0.72em;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #55534c;
+    border-bottom: 1px solid rgba(28, 27, 24, 0.4);
+
+}
+
+
+.fl-row {
+
+    display: grid;
+    grid-template-columns: 3.6em minmax(0, 1fr) auto;
+    gap: 0.6em;
+    align-items: center;
+    padding: 0.35em 0.2em;
+    border-bottom: 1px dotted rgba(28, 27, 24, 0.3);
+    font-size: 0.88em;
+
+}
+
+
+.fl-row.even {
+
+    color: #55534c;
+
+}
+
+
+.fl-row.took {
+
+    border-left: 3px solid #1c1b18;
+
+}
+
+
+.fl-row.me {
+
+    background: rgba(179, 35, 31, 0.06);
+
+}
+
+
+.fl-t {
+
+    font-variant-numeric: tabular-nums;
+
+}
+
+
+.fl-what {
+
+    display: grid;
+
+}
+
+
+.fl-what small {
+
+    font-size: 0.82em;
+    color: #55534c;
+
+}
+
+
+.fl-fallen {
+
+    display: flex;
+    gap: 0.5em;
+
+}
+
+
+.fl-side {
+
+    display: flex;
+    gap: 0.1em;
+    min-width: 2em;
+
+}
+
+
+.fl-side.t1 {
+
+    padding-left: 0.5em;
+    border-left: 1px solid rgba(28, 27, 24, 0.3);
+
+}
+
+
+.fl-side i {
+
+    color: #8d8a80;
+
+}
+
+
+.fl-dead .rv-face {
+
+    width: 1.5em;
+    height: 1.5em;
+
+}
+
+
+.fl-side.t1 .rv-face {
+
+    background: #7b786f;
+
+}
+
+
+.fl-dead.me .rv-face {
+
+    box-shadow: 0 0 0 2px #b3231f;
+
+}
+
+
+@container (max-width: 520px) {
+
+    .fl-row {
+
+        grid-template-columns: 3.2em minmax(0, 1fr);
+
+    }
+
+
+    .fl-fallen {
+
+        grid-column: 2;
+
+    }
+
+
+    .mist .top {
+
+        padding-left: 0;
+
+    }
+
+
+    .mist ul {
+
+        padding-left: 0.3em;
+
+    }
+
+}
+
+
+/* the players on the left page, to pick one; the exhibit card shrinks to make room */
+.rv-cast {
+
+    margin: 0.6em 1em 0 !important;
+    padding: 0.5em 0.6em;
+    background: rgba(236, 234, 228, 0.85);
+    font-size: 0.78em;
+
+}
+
+
+.mf-card:has(+ .rv-cast) {
+
+    gap: 0.15em;
+    padding: 0.7em 1em 0.3em;
+
+}
+
+
+.mf-card:has(+ .rv-cast) .mf-reel {
+
+    width: 3.6em;
+
+}
+
+
+.rv-cast .case-no {
+
+    display: block;
+    margin-bottom: 0.3em;
+
+}
+
+
+.rv-cast div {
+
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 0.8em;
+
+}
+
+
+.rv-cast ul {
+
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+}
+
+
+.rv-cast li {
+
+    border-bottom: 1px dotted rgba(28, 27, 24, 0.35);
+
+}
+
+
+.rv-cast a {
+
+    display: flex;
+    justify-content: space-between;
+    gap: 0.4em;
+    padding: 0.15em 0.1em;
+    color: #1c1b18;
+    text-decoration: none;
+
+}
+
+
+.rv-cast a span {
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+}
+
+
+.rv-cast a small {
+
+    flex: none;
+    color: #55534c;
+
+}
+
+
+.rv-cast a:hover,
+.rv-cast a:focus-visible,
+.rv-cast a[aria-current="true"] {
+
+    background: rgba(179, 35, 31, 0.1);
+
+}
+
+
+.rv-cast h4 {
+
+    margin: 0 0 0.15em;
+    font-size: 0.85em;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+
+}

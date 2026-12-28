@@ -1,139 +1,12 @@
 # Claude's notes for the Deadlock tab (branch claude-auto)
 
-Read the big picture first, then pick the work. Rules learned live in
-`deadlock/lessons.md`; the owner's words and past mistakes in `history.md`;
-analysis evidence in `knowledge/`. The full run-by-run log up to Dec 22
-23:30 Taipei is in git history (`git show 7b12779:deadlock/.claude-auto/NOTES.md`).
+The work is the rewrite as a 3D detective's office. `PLAN.md` beside this file
+is the plan, with one goal per run. This file holds the environment and the
+log. Rules learned live in `deadlock/lessons.md`, the owner's words in
+`history.md`, analysis evidence in `knowledge/`.
 
-## Big picture
-
-**What the tab is for.** A Deadlock stats site with its own noir look that
-helps a player get better: everything deadlocklabs.gg offers, cleaner, plus a
-match review that finds the turning point and each player's costliest macro
-mistakes, with a concrete better option and a confidence. Premium and
-correct: every claim follows from the data.
-
-**Current major update (Anemois, Dec 22 17:55 Taipei).** Their words: "change
-the websites style and color scheme and feel entirely new as the next major
-update, kinda like Noir theme, cool detectivey feel. Also i want a strategy
-board tab, where you can move charactes around a map, also incorperate into
-match data's so there will be a timeline when clicked will show each players
-position and map state, and you can also do the strategy board things there
-on the spot. Also i dont want AI summeries of the build, rather i want you to
-grab the build id and builds from pro or eternus players that have high win
-rate."
-
-| part | state |
-| --- | --- |
-| Real builds | Done: hero, player and Pro pages show in-game build ids from Eternus and pros with more wins than losses, authors and rank, skill order. Checked live on Infernus and Renon. |
-| Noir theme | Done on every page (rules at the end of `deadlock.css`). A few Art Deco pieces remain (below). |
-| Strategy board | Done: `#/board` and the match Board tab with timeline, dead and fallen state, ink kept per match. Smooth map ground (`ground.js`). Checked on a real match at 390 px. |
-
-**How the owner wants each run to work (Dec 22 23:31 Taipei).** "have a
-bigger picture scope on the project, dont just keep running on the nitty
-gritty details, make big picture edits and small fixes after." So: spend most
-of the hour on the top open item of the roadmap, then small fixes.
-
-## Roadmap (largest value first; re-rank when something lands)
-
-0. **The case wall: the whole tab as one 2D detective board** (Anemois, Dec 23
-   00:37 Taipei: "make the main screen like a jooted down detective board with
-   lines leading and pinned the different tabs, so the whole thing is you moving
-   around in a 2d space to see info"). First version done Dec 22 16:50 UTC: the
-   home (`#/`) is `casewall.js`, every tab a pinned sheet with live evidence,
-   string, pan, zoom, pinch, keyboard; a column under 760 px. Leaving through
-   a sheet dives into it, and coming back lands on the view it was left at
-   (sessionStorage). Dec 22 17:46 UTC: (a) done, every other page hangs
-   on the same board as one big sheet (`pageSheet`, wrapped in `route`),
-   grows out of the sheet it was opened through and pulls back into it on
-   the way back; (b) done in part, the desktop side menu is the wall's
-   index (a tack per tab on one red string, the open tab a red pin, "Case
-   wall" in place of "Home"). Dec 22 18:47 UTC: (c) and (d) done. The
-   Leaderboard note fills in live with the top five of the visitor's region
-   (from their time zone, `homeRegion`, through `late()`); "Open cases"
-   lists the last matches and players opened in this browser (localStorage,
-   `noteCase` reads each page's `data-case`); "The line-up" is every hero as
-   a mugshot in win-rate order across the bottom (wall now 1760 x 1680);
-   pencilled scraps on the strings say what joins two sheets, slid along the
-   string to open board by `placeLabels` (hidden where there is none).
-   Dec 22 19:47 UTC: the line-up opens a hero's file in place: a mugshot
-   pins a 360 px sheet above it with string down to the mug (win rate vs
-   50%, picks vs the median hero, bans, week trend, busiest pros, two hard
-   and two easy matchups and the best partner, all vs expected), zooms to
-   at least 0.85 to read it, focus moves in; ×, Escape or the same mug take
-   it down; phones still go to the hero page. Dec 22 21:46 UTC: the same
-   for pros: a name on the Pro meta sheet pins that pro's file beside the
-   sheet (`proFile`; week's win rate vs the busiest pros, games vs the
-   median of the 60 busiest, heroes played most, last pro match seen), and
-   the opening view keeps the top sheets whole. Dec 23 00:46 UTC: (e) in
-   its light form: on desktop every page's side column (hero, pro, player)
-   is a column of notes pinned beside the sheet, a tack each, one red string
-   behind, a slight tilt, hanging past the sheet's edge from 1300 px.
-   Dec 23 01:46 UTC: (f) done. On desktop the match and player tab rows are
-   a file folder's tabs (closed ones tucked behind, the open one joined to
-   the folder holding its cards; `folder()` in ui.js, CSS after the side
-   notes). Dec 23 02:47 UTC: the hero page's rank tabs are a folder too,
-   holding the strip and both columns. The case wall's main pieces are all
-   in; next ideas only if they read better on a real look.
-1. **Make the match review the headline.** Most mistake rules were retired as
-   "just measures the losing team" (lessons.md). What's left is thin. Build
-   the next generation from position data: rotations and objective presence
-   from paths (`tracksOf`), judged with `study.mjs` on held-out sets. Next
-   step done Dec 22 15:58 UTC: lane and unspent narrowed to what held on all
-   three sets. Dec 22 19:47 UTC: objective presence checked and dropped:
-   standing away from a falling own objective is more common among winners
-   (knowledge/match-data.md). Dec 22 20:46 UTC: the trade rule built in
-   analysis.js (`fallsOf`, study only) and judged on all three sets: every
-   "took nothing back" signal is just being behind, so nothing ships (last
-   section of match-data.md). Dec 23 00:46 UTC: late to a fight the own team
-   opened (`lateOf`, study only) marks winners more on all three sets (odds
-   0.58 to 0.62; winners open more fights); dropped. Dec 23 02:47 UTC: the
-   same as a rate per chance (late or absent in a share of the team's opened
-   fights) still marks winners as much or more on all three sets; dropped.
-   Four presence rules have failed: stop trying them. Item timings were
-   already judged (Dec 22, match-data.md "Same-order buy times"): a slow
-   first big item is only a weak sign, kept as a display. Re-think before
-   the next try: the next rule needs a new kind of evidence (what the hero
-   did instead and whether it paid off), or the review leans on what it
-   already says well (turning point, fights, the board).
-2. **Join the review to the board.** Done (Dec 23 00:46 UTC: a fight lost
-   short marks the short side's heroes that were there, `f.who`). Earlier (Dec 22 15:50 UTC): every
-   time in "What decided it" and in the mistakes' facts links to the Board tab
-   a few seconds before it (`?t=&c=&m=`), with a case line naming the finding
-   and linking back, and the heroes it is about circled in stamp red
-   (`CASES` in matches.js). Dec 22 19:07 UTC: each death on the death map and
-   the focused player's death times open the board 8 s before, the dead hero
-   and the killer marked (case "died"). "What
-   killed them" links too: each hero's top killer opens the board at the
-   first kill that hero finished (case "killer", Dec 22 19:47 UTC; 88% of
-   rows link on the Dec 22 samples, real.mjs prints the share).
-3. **Pro knowledge.** No transcripts yet: YouTube is refused from the run
-   sandbox. Ask the owner to drop transcripts into
-   `/mnt/project-files/deadlock-auto/transcripts/`; until then, written guides
-   (`knowledge/sources.md`). Leads waiting: Deathy pwr2WGHEKMA, YwWdz1h97xc,
-   YHc-NMmPjHg, 5O2xp1Rc9cU, tsq0e24Cfi0; Paz 2nnVJR_gCqM; Skill Capped
-   ZX2YFNL06s0; Lomein saOEq3zRRMk.
-4. **Whole-site pass.** Mostly done (Dec 22 22:47 and 23:46 UTC runs).
-   390 px: scoreboard as player cards, name columns pinned; the home column
-   on phones 4,200 to 3,360 px (line-up best and worst four with an "All N
-   heroes" button, meta tiles one line each). 1440: the hero page's items
-   table shows 12 rows with a button. First load: snapshot fetched early from
-   index.html, modules preloaded, numbers to 5 decimals, e6 / DLNS build paths
-   dropped (real snapshot 265 to 175 KB gzipped; slow 3G 3.2 to 2.5 s). The
-   hero page's columns now end near each other (skill order moved beside the
-   builds, Dec 23; its grid shrinks to fit instead of scrolling). The
-   snapshot's `general` part was checked Dec 23: every field is read by a
-   page, and packing counters as arrays saves only 3 KB gzipped, so it is
-   not worth a change. Look at a real
-   phone home once the new snapshot is live (fake data has 30 long names).
-5. **Noir leftovers: done** (Dec 22 17:05 UTC check). The `rotate(45deg)`
-   left in `deadlock.css` are data markers (mistake gauge, timeline and build
-   gems, builds gauge), kept on purpose; the Deco heading and turning-point
-   diamonds are already turned off in the noir block.
-
-Small open items: rebuild `mapdata.js` after a map patch; rerun `study.mjs`
-with typical-player metrics when that endpoint stops giving 504; Away
-"Likely" predicted less than "Possible" (unexplained).
+The notes and roadmap of the flat noir site (up to Dec 23) are in git:
+`git show a70520f:deadlock/.claude-auto/NOTES.md`.
 
 ## Run environment
 
@@ -142,67 +15,70 @@ with typical-player metrics when that endpoint stops giving 504; Away
 - statlocker.gg answers; deadlocklabs.gg gives 403; YouTube is refused.
 - Playwright's own Chromium download fails: install `playwright-core` and
   `@sparticuz/chromium` in `/tmp/pw` and set `PLAYWRIGHT_DIR=/tmp/pw`.
+- 3D works in that browser (checked Dec 27, WebGL 2 in software) when it starts
+  with `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader
+  --ignore-gpu-blocklist` and without `--disable-gpu` or `--disable-webgl`.
+- three.js 0.188 ships no minified file: bundle only the classes used with
+  esbuild into one file (141 KB gzipped for a typical set).
 - `real.mjs` needs a folder until deadlock-data exists locally (e.g. a study
   set), and exits 1 on known data warnings (paths not timed from 0:00,
   lethal damage without group names); look for errors instead.
+- Run the 3D parts of `office.mjs` one at a time: side by side the headless browser gives a page no frames and
+  its moves stall at 99%. `DEBUG_ERRORS=1` prints page errors.
 - Study sets live under `/mnt/project-files/deadlock-auto/study-*`; keep new
   ones there so they outlive the run.
 
 ## Log (newest first, one entry per run, five entries at most)
 
-Each entry: what the big piece was, what small fixes, what blocked, next.
-Move anything worth keeping to lessons.md or knowledge/ and drop the oldest.
+Each entry, at most five lines: the goal, what a visitor can do now, what is
+missing or blocked, what the next run must know.
 
-- **Dec 23 02:47 UTC.** Big piece: roadmap 1's rate per chance (`lateOf`
-  counts chances, P.lateRate, four share rules in study.mjs), judged on all
-  three sets: winners are late or absent as often or more, dropped
-  (match-data.md, last section; lessons.md). Then roadmap 0: the hero page's
-  rank tabs are a file folder holding the strip and both columns. Small:
-  `.ptabs` rows wrapped at 560 px (hero, and the player page's tabs before
-  this run); below 861 px they now scroll sideways and start at the open tab
-  (`showOpenTabs`). smoke checks each. Next: roadmap 1 needs a re-think, not
-  another presence rule; or roadmap 3 if transcripts arrive.
-
-- **Dec 23 01:46 UTC.** Big piece: roadmap 0 (f). The match and player
-  pages' tab rows are file-folder tabs on desktop, the open one joined to a
-  folder holding its cards (tabs move only by transform, so browser.mjs's
-  one-row check still holds). Small: roadmap 4's `general` measured (not
-  worth packing); the player page's seven tabs overflowed at 870 px (older
-  bug, they wrapped before), smaller type from 861 to 1000 px;
-  browser.mjs takes `WIDTHS=`. smoke checks each. Next: roadmap 1 with a
-  different kind of evidence (item timings against the hero's pros,
-  `orderTimes`), since the case wall's main pieces are in.
-
-- **Dec 23 00:46 UTC.** Big piece: roadmap 0 (e). Every page's side column
-  on desktop hangs as pinned notes beside the sheet (CSS only, in the
-  `.cw-page .dl-cols > aside` block); the hero page's skill order moved to
-  the top of that column and its grid shrinks to fit (it used to scroll on
-  phones too). Small: roadmap 2 closed, a fight lost short marks its heroes
-  on the board; roadmap 1's "late to a fight the team opened" built and
-  judged on three sets, winners do it more, dropped (match-data.md). smoke
-  checks each. Next: roadmap 0 (f) on the match page, or roadmap 4's
-  snapshot `general`.
-
-- **Dec 22 23:46 UTC.** Big piece: roadmap 4's second half. Phone home
-  column (line-up best and worst four plus a button, meta tiles as lines),
-  hero page items table to 12 rows with a shared `button[data-more]` /
-  `.clip12`, and the first load measured on a throttled line (temporary
-  script, not kept): the snapshot now starts from an inline fetch in
-  index.html, every module is modulepreloaded, both sources fetch in
-  parallel (the live site's ./data/ 404 cost a round trip), compile writes
-  5 decimals and only the pro cohort keeps build paths. smoke and
-  browser.mjs check each. Next: roadmap 0 (e), or a real-data look at the
-  phone home; roadmap 1 only with a moment the player chose.
-
-- **Dec 22 22:47 UTC.** Big piece: roadmap 4 at 390 px. A sweep of every
-  `.dl-scroll` at 390 (temporary print in browser.mjs) found tables wider
-  than the card on heroes, items, pro, player and match pages. Scoreboard:
-  a card per player under 560 px, each stat labelled by `data-l` (thead
-  hidden; the label is `::after` with `order:-1`, since `::before` is the
-  best-in-match star). Other tables: first column sticky, hero roles hidden
-  on phones; the player build table is left out (its first column is a row
-  number, and it is only 20 px too wide). smoke checks every stat cell has
-  a label; browser.mjs checks no scoreboard cell is past a phone's edge and
-  wide tables keep their first column, and its table-row check now skips
-  tables turned into cards. Next: roadmap 4's 1440 half and the phone home
-  column, or roadmap 0 (e).
+- **Dec 28, the last small findings (7 to 13 of goal 26).** A phone narrower than 0.66 of its height gets a standing board, two leads
+  to a row with their second line (`SHAPES` in `stations/board.js`; the same lead objects, re-hung on a resize), and a closer rack of cases.
+  The blinds are softer where the board hangs (`blindsMask`). The shelf stands 0.3 m further from the line-up, whose end post hid its last
+  bags; its names are sized by their measured length (`fitNames` in shelfroom.js), the longest printed at 82% width; with a narrow bag a long
+  name goes without its picture. The 404 was `deadlock/data/snapshot.json`: only a page on localhost asks for it now.
+  Passed on this code, one at a time: leads, room, phone, cases, drawer, walks, wire, item, shelf, wanted, desk; check, smoke, data. Then air, typewriter,
+  projector, board, hero, lineup, match, file, table passed too. addresses found a real fault of this change: the longer rank line ran a
+  player search off a phone's edge on the plain page (fixed in drawer.css: the line breaks; addresses, drawer, phone, desk pass on it). cases had failed once at 1440 ("frames
+  still drawn ... at rest"): the test's fault. Back at the board the keyboard's folder rises in 4 frames, and at a second or more each here the
+  0.7 s wait was too short; untouched, the room draws nothing. It now counts paints (`comesToRest`), 3 of 3 at 1440. `WIDTH=1440 ONLY=cases` for one size.
+  Seen, not fixed: the data job runs only on GitHub's own schedule, every 4 to 9 hours, so most visits
+  wait for a live pull; the outside timer isn't calling it.
+- **Dec 28, open cases.** A rack of case folders on the desk (`office/stations/cases.js`, `next/cases.js`, `data/cases.js`): the matches and
+  players opened lately, newest on top, four at 1440 px and three on a phone, each label opening its file from the board; nothing for a new
+  visitor. It reads and writes the flat site's own list (`dl-recent-cases`). The drawer's foot says "3 more below" until the last file shows;
+  the page's title names what is open (`next/title.js`), on the plain page too. New part `ONLY=cases`; data.mjs now and then fails
+  "wire ... lacks [38]" when a minute ticks over between the old page and the new one: run it again. All 21 parts pass on
+  this code, one at a time (74 minutes; addresses 14, desk and drawer over 5 each), with check, smoke, data and analysis (120 matches).
+  leads failed once on "net::ERR_FAILED" (goal 25 saw it too): the test cuts off the live API itself and counted the patch notes' call as
+  an error when it came in time; it no longer does.
+- **Dec 28, goal 27a (the office is the tab).** `deadlock/` opens the office; the old site is whole at `deadlock/old.html`, linked from
+  nowhere. 41 kinds of old link (`ADDRESSES` in office.mjs) land on the same content at both sizes, in the room and on the plain page (`?nogl`).
+  Only the flat site's own forms are rewritten (`next/data/oldlinks.js`): `players?q=`, a name or SteamID64 in `player/`, `?id=`, a trailing slash.
+  `next/` imports only `core.js` from outside (data.mjs checks). mapdata.js and ground.js are copied, not moved: mapbuild.mjs writes both, data.mjs compares.
+  Passed: check, smoke, data, analysis (120 matches), addresses, leads, file, match, board, room, desk, drawer, phone, shelf. Not run on this
+  code: hero, projector, walks, lineup, wire, wanted, typewriter, table, air. The match part stalled once at the projector beside
+  another part and passed alone. A late search answer pulled the camera back to the drawer after leaving it: fixed (drawer.js).
+  Seen, not fixed: the old wall's "Open cases" sheet (recent matches and players) has no place in the office; the page's title no longer names what is open.
+- **Dec 28, goal 26 (cold look).** All eight leads at 1440 and 390 px on real data. Findings, worst first:
+  1 wanted, phone: the region row was centred, so wider than its strip it hung past the left edge: Europe (the default) out of
+  reach (fixed: starts at the left, the current region kept in view). 2 wire, phone: strip 239 px, table past the right edge with no
+  sign it scrolls, at 1440 too (fixed: framed at 305 px, shades at a cut edge). 3 line-up: the sound switch covered the name field
+  (1440) and the count (390) (fixed). 4 projector, phone: a team whose heroes have no picture read "W…" (fixed: names keep column 2).
+  5 wanted: "N accounts share this name" in stamp red under nearly every name reads as a warning (fixed: grey). Not fixed: 6 drawer
+  says 12 files, shows 9, no sign it scrolls; 7 "Lobbies: Emissary 2" doesn't say what it is; 8 the blinds' stripes cross the leads'
+  small lines at 1440; 9 phone board fills the middle third (already full width); 10 shelf names unreadable at 1440 until pointed at;
+  11 wanted pager takes three rows on a phone; 12 DLNS unexplained; 13 a 404 on every load (address not caught).
+  office.mjs: new checks in lineup (head clear of the switch) and projector (no name cut short). Every part passes on this code (b160a8c and the
+  test change after it; two at most at once, the failures rerun alone): table's pictures now wait 120 s; hero failed twice beside another
+  part, passed alone; phone now wants the wire machine in view, since the wider strip leaves the telephone off a phone screen. leads: no failed load.
+- **Dec 28, goal 25 (air).** `office/air.js`: 150 dust motes (lamp cone and street shaft) and 18 smoke puffs off the ashtray's
+  cigarette as two instanced meshes (+2 draw calls), a car's light sliding the blinds' shadow every 9 to 21 s, grain and vignette as a
+  CSS layer in #office (under every paper). Its frames count in `office.airFrames`, not `frames`; 30 a second at most, board only, 20 s
+  after input; under 10 a second it stops (SwiftShader draws 2 to 7, so the tests barely see it; `air.force` for the check).
+  `office/sounds.js`: the switch top right, `dl-office-sound` in localStorage, no AudioContext before a press. Sky dimmed, shelf lamp narrower.
+  Passed alone: air, shelf, desk, room, walks; check, smoke, data. Failing the same on goal 24's commit (233fda1), so from before:
+  wanted at 390 px (Europe tapped after Oceania is "outside of the viewport"), wire at 390 px (the strip 239 px wide, under 280).
+  leads: one "Failed to load resource: net::ERR_FAILED" at 1440 px, cause not found. Not run: typewriter, phone, drawer, file, item,
+  table, lineup, hero, match, projector, board.

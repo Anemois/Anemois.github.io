@@ -1,0 +1,343 @@
+/* The office page: the 3D room fills the window; the plain page is a dark list of leads. */
+
+html,
+body {
+
+    margin: 0;
+    height: 100%;
+    background: #050505;
+    color: #d8d6d0;
+    font-family: "Courier New", Courier, monospace;
+
+}
+
+
+.office {
+
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+
+}
+
+
+.office canvas {
+
+    display: block;
+    width: 100%;
+    height: 100%;
+
+}
+
+
+.sr-only {
+
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+
+}
+
+
+.plain {
+
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: 3rem 1.5rem;
+    line-height: 1.6;
+
+}
+
+
+.plain h2 {
+
+    font-size: 1.6rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    border-bottom: 2px solid #9e1b1b;
+    padding-bottom: 0.4rem;
+
+}
+
+
+.leads {
+
+    list-style: none;
+    padding: 0;
+
+}
+
+
+.leads a {
+
+    display: block;
+    padding: 0.7rem 0;
+    color: #e8e6e0;
+    border-bottom: 1px solid #333;
+    text-decoration: none;
+
+}
+
+
+.leads a:hover,
+.leads a:focus-visible {
+
+    color: #fff;
+    background: #141414;
+    outline: none;
+
+}
+
+
+/* the places nav stays out of sight until the keyboard reaches it */
+.places {
+
+    position: fixed;
+    top: 0.8rem;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 0.4rem;
+    opacity: 0;
+    pointer-events: none;
+
+}
+
+
+.places:focus-within {
+
+    opacity: 1;
+    pointer-events: auto;
+
+}
+
+
+.places a,
+.back {
+
+    padding: 0.45rem 0.8rem;
+    background: rgba(8, 8, 8, 0.82);
+    color: #e8e6e0;
+    border: 1px solid #555;
+    font: inherit;
+    font-size: 0.85rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+
+}
+
+
+.places a:focus-visible,
+.back:focus-visible,
+.back:hover {
+
+    outline: none;
+    border-color: #9e1b1b;
+    color: #fff;
+
+}
+
+
+.back {
+
+    position: fixed;
+    top: 0.8rem;
+    left: 0.8rem;
+
+}
+
+
+/* a link beside the buttons: the same box, its words in the middle */
+.site-home {
+
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+
+}
+
+
+.site-home[hidden] {
+
+    display: none;
+
+}
+
+
+body[data-office="plain"] .places,
+body[data-office="plain"] .back,
+body[data-office="plain"] .air-sound {
+
+    display: none;
+
+}
+
+
+/* the labels under the leads: typed slips of card, lined up with their papers by labels.js */
+.board-leads {
+
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    transition: opacity 0.18s;
+
+}
+
+
+.board-leads.away {
+
+    visibility: hidden;
+    opacity: 0;
+
+}
+
+
+.lead-label {
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: var(--label-width, 180px);
+    padding: 0.18em 0.55em 0.22em;
+    background: #e6e3da;
+    color: #141414;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6);
+    font-size: var(--label-size, 14px);
+    line-height: 1.15;
+    text-align: center;
+    text-decoration: none;
+    transform-origin: 50% 0;
+    pointer-events: auto;
+    transition: background 0.15s, box-shadow 0.15s;
+
+}
+
+
+.lead-label b {
+
+    display: block;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+
+}
+
+
+.lead-label span {
+
+    display: block;
+    font-size: 0.8em;
+    letter-spacing: 0.02em;
+    color: #2c2c2c;
+
+}
+
+
+.board-leads.small .lead-label span {
+
+    display: none;
+
+}
+
+
+/* the lead that is lifted: the slip lights up and gets a red underline, the one colour in the room */
+.lead-label.lit,
+.lead-label:focus-visible {
+
+    background: #fbfaf5;
+    box-shadow: 0 0 0 2px #9e1b1b, 0 4px 14px rgba(0, 0, 0, 0.75);
+    outline: none;
+
+}
+
+
+/* the room's air (office/air.js): film grain and a vignette over the canvas only. The papers are
+   drawn after the room, so they stay clean. The grain shifts a few times a second while the air moves. */
+.air-grain {
+
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-size: 160px 160px;
+    opacity: 0.07;
+
+}
+
+
+.air-grain::after {
+
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+
+}
+
+
+.air-grain.moving {
+
+    animation: air-grain 0.5s steps(1) infinite;
+
+}
+
+
+@keyframes air-grain {
+
+    0% { background-position: 0 0; }
+    20% { background-position: -47px 31px; }
+    40% { background-position: 63px -18px; }
+    60% { background-position: -22px -71px; }
+    80% { background-position: 38px 54px; }
+
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    .air-grain.moving {
+
+        animation: none;
+
+    }
+
+}
+
+
+/* the sound switch: a small labelled button in the corner, off until pressed */
+.air-sound {
+
+    position: fixed;
+    top: 0.8rem;
+    right: 0.8rem;
+    z-index: 40;
+    padding: 6px 10px;
+    font: 12px "Courier New", Courier, monospace;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #bdbab2;
+    background: rgba(10, 10, 10, 0.72);
+    border: 1px solid #3a3936;
+    cursor: pointer;
+
+}
+
+
+.air-sound:hover,
+.air-sound:focus-visible {
+
+    color: #f0ede6;
+    border-color: #9e1b1b;
+
+}
+
+
+.air-sound[aria-pressed="true"] {
+
+    color: #f0ede6;
+
+}

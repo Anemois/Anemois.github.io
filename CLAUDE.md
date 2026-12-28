@@ -79,7 +79,7 @@ Shared code in `lib/`:
 
 - `games/brainstorm/`: the Godot web export. Re-export it with
   `node dev/brainstorm/godot.mjs export`.
-- `deadlock/mapdata.js`: built by `dev/deadlock/mapbuild.mjs`.
+- `deadlock/next/data/mapdata.js` (and `deadlock/mapdata.js`): built by `dev/deadlock/mapbuild.mjs`.
 
 ## Testing
 
