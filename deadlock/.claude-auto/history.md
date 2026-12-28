@@ -68,6 +68,9 @@ rule in lessons.md.
    each and between related ones; drag, wheel or pinch to move and zoom, + / − / whole-wall buttons, arrows and
    + / - / 0 on the keyboard, tabbing to a link brings its sheet into view. Under 760 px the same sheets stack in
    one column on a red thread, so a phone scrolls as usual.
+16. (Dec 27) the detective's office in 3D; their words are in `PLAN.md`.
+17. (Dec 28, 23:20 Taipei) "ok, i want you to redesign it in godot and go for efficiency as a TOP PRIORITY
+   escpecially database design, i want data pulling to be very efficient its really slow now."
 
 ## The deadlocklabs player page, from the Dec 20 screenshots
 

@@ -1,203 +1,323 @@
-# Plan: the detective's office
+# Plan: the detective's office in Godot, fast first
 
-The Deadlock tab, rewritten as one black and white 3D detective's office.
-Written Dec 27, 2026. The coordinator picks one goal for each hourly run and
-changes this plan; a run only updates the Status line of its own goal.
+Written Dec 28, 2026. It replaces the three.js office's plan (`git show 01086d9:deadlock/.claude-auto/PLAN.md`).
+The coordinator picks one goal for each hourly run and changes this plan; a run only updates the Status of
+its own goal.
 
-## What the owner asked for (Dec 27, their words)
+## What the owner asked for (their words)
 
-"use the existing made structure as a basis, and rewrite the entire code [...]
-we are in a black and white 3d space in an detectve office, and from the main
-board we can access every big part of the website by moving to the mataerial
-asccotiated in the office. One example is for player search, there is a blacked
-out person on the board, i click and and the camera pans in 3d space to a folder
-cabinet, where when you enter the name on the cabinet, it pulls out and there
-are folders of the names yyou query, then if you click one it takes it out and
-lays it on the table, which is the player info part"
+Dec 28: "redesign it in godot and go for efficiency as a TOP PRIORITY escpecially database design, i want data
+pulling to be very efficient its really slow now."
 
-## The idea
+Dec 27, still standing: "we are in a black and white 3d space in an detectve office, and from the main board we
+can access every big part of the website by moving to the mataerial asccotiated in the office. One example is for
+player search, there is a blacked out person on the board, i click and and the camera pans in 3d space to a
+folder cabinet, where when you enter the name on the cabinet, it pulls out and there are folders of the names
+yyou query, then if you click one it takes it out and lays it on the table, which is the player info part"
 
-You stand in one room. The board on the wall is the menu. Each thing pinned on
-it is a lead, and following a lead moves the camera to the object in the room
-that holds that part of the site. You use the object the way a detective would,
-and what you find ends up as a document in front of you, which you read.
+When speed and looks pull apart, speed wins.
 
-| lead on the board | object in the room | what happens there | today's page |
-| --- | --- | --- | --- |
-| Blacked-out person | Filing cabinet | Type a name on the drawer's label, the drawer slides out with a folder per match, the folder you pick is laid open on the desk | players, player |
-| Row of mugshots | Line-up wall with height lines | Heroes stand in win-rate order; the one you pick steps forward and their file goes to the desk | heroes, hero |
-| Crime-scene photo | Film projector and screen | Recent matches are film reels; the reel you pick is threaded, and the match file goes to the desk | matches, match |
-| Corner of a map | Map table under a hanging lamp | The strategy board, with pieces you move; a match plays on it along its timeline | board, a match's Board tab |
-| Evidence tag | Evidence shelf | Items as tagged evidence bags, on shelves by type; the one you pick comes down with its record | items, item |
-| Newspaper clipping | Telephone and wire machine | The pros' reports come in on the wire | pro |
-| Wanted poster | Wall of wanted posters | The ladder by region, the top players on the biggest posters | leaderboard |
-| Typed memo | Typewriter | Patch notes typed on the sheet in the machine | patches |
+## Why it is slow today (measured Dec 28)
+
+`node dev/deadlock/speed.mjs`: real answers, recorded in a US data centre and played back with the time each took.
+"In a row" is how many had to wait for an earlier one. The 3D room is left out. From Taiwan each request in a row
+adds the distance once more, so real visits are probably slower than this.
+
+| screen, first visit | requests | in a row | KB | useful after | last answer | useful on a phone line |
+| --- | --- | --- | --- | --- | --- | --- |
+| board | 1 | 1 | 166 | 0.7 s | 1.2 s | 1.5 s |
+| line-up | 1 | 1 | 166 | 0.9 s | 0.9 s | 2.1 s |
+| hero | 12 | 4 | 649 | 0.8 s | 4.0 s | 2.3 s (last 6.2 s) |
+| player | 13 | 5 | 929 | 3.5 s | 3.5 s | 4.8 s |
+| player, Analysis sheet | 47 | 12 | 982 | 3.5 s | 7.0 s | |
+| match | 4 | 3 | 425 | 3.3 s | 3.3 s | 4.9 s |
+| the pros | 10 | 4 | 190 | 0.8 s | 2.9 s | 2.0 s |
+| the ladder | 2 | 2 | 408 | 1.2 s | 1.3 s | 2.7 s |
+| **player, hourly file over 2 h old** | **45** | **36** | **4277** | **15.5 s** | 15.5 s | **20.5 s** |
+| any other screen, file over 2 h old | 35 to 45 | 32 to 34 | 3519 to 3996 | about as above | 13 s | |
+
+Second visits still ask again: a player 3 requests and 392 KB (2.4 s), a hero 632 KB, the Analysis sheet 37 requests.
+
+The causes, biggest first:
+
+1. **The hourly file is old two visits out of three.** GitHub started the job every 5.9 h on average in the last
+   36 runs (2.9 to 9.9 h), and the page calls the file old after 2 h. It was older than that 66% of the time.
+2. **Then the page rebuilds it itself**: 33 requests one after another, 3.3 MB, 13 s here.
+3. **And a player's file waits for that rebuild.** `caseFile.ready` ends only with the live pull, and
+   `playerdesk.js` awaits it before its first request. That alone is 12 of the 15.5 seconds.
+4. **Large answers for small facts.** 466 KB of skill orders to show two; 243 KB of ladder to show 100 names;
+   214 KB of mates and rivals to show 16; 191 KB of match history, of which most sheets read 50 games; 56 KB (and 2 s)
+   of typical players of which 9 of 29 measures are read.
+5. **Nothing stays.** Addresses hold the time to the second (`min_unix_timestamp`), so neither the browser nor the
+   API's own cache ever knows them again; the 166 KB file is fetched again every hour whatever changed.
+6. **128 script and style files** before a page (151 with the room), 431 KB.
+
+Not a cause: computing (under 50 ms of script a screen, 1.7 s with the room drawn in software) and the job itself
+(26 s from start to end: 8 s of API calls and sums, 2 s to publish, the rest is GitHub's machine starting).
+
+## The database
+
+One idea: **the hourly job answers every question that isn't about one player or one match, and the page fetches
+only the answer it is about to show.** Three designs, sized with today's real data (gzipped):
+
+| design | first visit to a hero | to the line-up | after an hour | why (not) |
+| --- | --- | --- | --- | --- |
+| Today: one snapshot plus live calls | 649 KB, 12 requests | 166 KB | everything again | what we leave |
+| A. SQLite file read in pieces | 358 KB of reader, then an estimated 5 to 10 pieces of 4 KB in a row | the same | the pieces that changed | one file, any question; but each piece waits for the last, and the reader outweighs all the data |
+| **B. One small file per screen, in columns, named by its content** | **about 11 KB, 3 requests, 2 in a row** | 15 KB | 2 KB if nothing changed | chosen |
+| C. As B, but today's row shapes | 14 KB | 32 KB | as B | the same work for up to twice the bytes |
+
+B wins because the questions are known: there are eight screens. It needs no server and no reader, a file never
+changes under its name (so it can be kept for good), and the fewest requests wait for each other.
+
+### Files on the `deadlock-data` branch, in `v2/`
+
+```
+index.json            the only file asked for again: {v, t, files: {boot: "<hash>", hero: {"13": "<hash>"}, ...}}   about 2 KB
+boot.<h>.json         heroes and items: id, name, slug, slot, tier, cost, picture name             4 KB
+lineup.<h>.json       wins and games per hero and rank group, bans, 28 days                        9 KB
+hero/<id>.<h>.json    averages, counters, partners, items, buy times, lengths, the pros' path,
+                      the two skill orders, the five winning builds whole                          3 to 5 KB
+items/<slot>.<h>.json every item of a shelf: record, description, resist, who buys it              12 KB
+pro/<group>.<h>.json  7, 30 and 90 days, players, weeks, the winning builds                        10 KB
+reels.<h>.json        the 60 newest pro matches, in columns                                        8 KB
+ladder/<region>.<h>.json  1001 names with account and heroes, in columns                           13 KB (243 today)
+typical/<rank>.<h>.json   the 9 measures the scores read, 9 percentiles, per hero; five ranks      6 KB (56 today)
+patches.<h>.json      the 20 newest notes                                                          6 KB
+pro/<monday>.json.gz, samples/, snapshot.json      as today, until the swap
+```
+
+- **Columns**: `{id: [..], games: [..], wins: [..]}`, never one object a row. Items are places in `boot`'s list, not
+  10-digit ids. Wins and games are whole numbers; the page divides. Every other number has at most 4 digits.
+- **`<h>`** is the first 8 letters of the content's SHA-256. A file whose content is the same keeps its name, so
+  nobody downloads it again. Keep `t` out of every file but the index.
+- **An index can be 5 minutes old** (raw.githubusercontent.com caches that long), so the job keeps the files of its
+  last three indexes.
+- One reader and one writer, `deadlock/next/data/v2.js`, no DOM, tested by packing and unpacking every file.
+
+### What the job asks for extra, and what it costs
+
+The ladders (5 calls), typical players (5), winning builds (one call covers all heroes: 6 KB, 1.4 s), new builds'
+contents (many in one GraphQL call), authors' names and ranks (2), and skill orders for a sixth of the heroes each
+hour (7 calls of 3 s). About 25 calls more, so the job's work should go from 8 to about 30 s. Every part that fails keeps last
+hour's file.
+
+### Keeping the job hourly without the owner's token or machine
+
+GitHub's schedule may be delayed or dropped, and says so. But a workflow may start itself with its own built-in
+token (`workflow_dispatch` is the documented exception), and an *environment* can hold a job back for a set time
+without a machine running or minutes counted, free for public repositories. So: job `compile` does the work; job
+`next` (`environment: hourly`, wait timer 55 minutes, `permissions: actions: write`) starts the workflow again.
+The schedule stays, to restart a broken chain.
+
+- `next` first reads the environment's rules through the API and stops if there is no wait timer: a missing
+  environment is created without one, and the chain would run in circles.
+- `concurrency` goes on each job, not on the workflow (a waiting `next` must not block `compile`): `next` with
+  `cancel-in-progress: true`, so there is only ever one chain. `compile` ends at once when the data is under 40
+  minutes old, and `next` is then skipped, because a chain is already waiting.
+- **The owner does one thing once**: on GitHub, Settings, Environments, New environment, name `hourly`, tick Wait
+  timer, 55, Save. No token. Cost: nothing (about 24 machine minutes a day, free for a public repository).
+- Left out: a job that sleeps an hour on GitHub's machine (works without the environment, but holds a machine all
+  day for nothing).
+- Sources: docs.github.com, "Triggering a workflow", "Deployments and environments", "Events that trigger workflows".
+
+### In the browser
+
+`deadlock/next/data/db.js`, IndexedDB `deadlock`, memory only where the browser refuses it:
+
+| store | key | kept |
+| --- | --- | --- |
+| files | name | content and hash, for good; replaced when the index names another hash |
+| matches | match id | the trimmed answer: matches never change. The 60 opened last |
+| players | account id | history, games and lobbies already seen, and when. The 30 opened last |
+
+- **Stored first.** What is stored is shown at once with its age ("as of 14:20"), then the index is asked (at most every
+  5 minutes), then only the files whose hash changed and that the open screen reads.
+- **Never a live pull of everything**, whatever the age. The line-up's numbers cover 7 days: 6 hours more change little.
+- **A player** is two waves, not five. First, side by side: the newest 200 games in short (6 KB, 0.4 s; was
+  191 KB), the 100 detailed ones (36 KB, 0.9 s), the rank, the name. The short list shows the file at once. One combined call
+  was tried (games and lobbies: 248 KB, 1.1 s): it shows nothing until its slowest part is done, so it is only for
+  parts that are needed together. Typical players come from the job's file. Then, only for the
+  sheet that reads them: the lobbies (190 KB), mates and rivals (10 games together or more, 52 KB, was 117; asked again
+  from 2 when fewer than eight come back), and the whole history in four fields for the Heroes sheet. A player seen
+  before asks only for matches newer than the last one stored.
+- **A match** is one call, then the names. Its typical players come from the job's file (that call took 2.0 of the 3.3 s).
+- **Same-order buy times** (12 to 34 calls on Souls, Analysis and Builds) stay live, asked only when the sheet opens.
+  Times are cut to the day, so browser and API can both answer from their caches.
+- The first requests start in the page's `<head>`, before any script has loaded.
+
+## Godot
+
+### What Godot draws, and what stays a page
+
+Godot draws the room, everything in it and every move. **What you read stays real HTML paper over the canvas**, as
+today, for three reasons: it shows before the engine has arrived, names in any script need no font download (the web
+engine has none for Chinese), and text can be selected, searched, zoomed and read out. The rewritten data, analysis and
+papers of the three.js office are kept: half of its code, and none of it 3D.
+
+The page and the room talk through one small file on each side (`bridge.js`, `bridge.gd`, JSON lines):
+
+- to the room: `go {place, cut}`, `show {what, data}`, `skip`, `rest`
+- from the room: `ready`, `arrived {place}`, `picked {kind, id}`, `paper {x, y, w, h}` (where a sheet lies, so the HTML
+  lands on it)
+
+The page owns addresses, data and text. The room knows no statistics.
+
+### The first seconds
+
+1. The page: a still picture of the board, taken by the room's own camera (under 60 KB), with the eight leads as real
+   links over it. It works from here on, papers included.
+2. The data of the address, asked at the same moment.
+3. The engine, at low priority, after the first paper is typed. When the room is drawn the still fades into it. If
+   someone already went elsewhere, the room starts there.
+4. Kept by the browser: the second visit loads no engine.
+
+### The engine
+
+| build | file | gzipped | at 50 Mbit/s | on a phone line (12 Mbit/s) |
+| --- | --- | --- | --- | --- |
+| three.js office (all scripts, for comparison) | 1.6 MB | 0.5 MB | 0.1 s | 0.3 s |
+| stock 4.7.2 (`lib/godot/`, shared with the games) | 39.5 MB | 10.1 MB | 1.6 s | 6.8 s |
+| **our own, only what the office needs** | **21.7 MB** | **5.1 MB** | **0.8 s** | **3.4 s** |
+
+Both were built and started in a browser here with the same small test scene: same picture, messages both ways, first
+frame 0.9 to 1.1 s after the page (stock) and 0.7 to 0.9 s (ours), drawn in software. Ours has no physics, navigation,
+XR, network or large interface nodes. The office never needs them.
+
+- **It is sent as `index.wasm.gz`** and unpacked by the page (`DecompressionStream`), because we can't be sure that the
+  NTU web space compresses `.wasm`; without it the download is 39.5 MB. Tried: works, and starts no slower.
+- Recipe: `dev/deadlock/engine/build.sh`, 20 minutes; its result waits in `/mnt/project-files/deadlock-auto/engine/`. `kit.py` says every game must use the stock engine, so
+  this one stays apart in `deadlock/engine/`, and the games keep theirs.
+
+### Layout
+
+```
+deadlock/index.html        the page: still, leads, first requests
+deadlock/next/             data/ match/ papers/ css/ stay; app.js, casefile.js, bridge.js change; office/ goes at the swap
+deadlock/godot/            the project
+  main.tscn, bridge.gd     starts, listens, reports
+  room/                    walls, light, camera and its places
+  stations/<name>/         one folder an object: scene, script, its animation
+  look/                    materials and shaders: greys, stamp red, paper, blinds
+  test/run.gd              as in dev/godot/readme.md
+deadlock/web/              the export: index.pck (under 1.5 MB)
+deadlock/engine/           the small engine
+dev/deadlock/speed.mjs     the numbers in this plan
+dev/deadlock/godot.mjs     the browser test of the room
+```
+
+## Budget
+
+Checked with `speed.mjs` on the same recording. A goal that breaks its line isn't done.
+
+| screen | first visit: requests, KB, useful, all in | again: requests, useful |
+| --- | --- | --- |
+| board | 2, 7 KB, 0.4 s, 0.6 s | 1, 0.3 s |
+| line-up, ladder, pros, shelf, patches | 3, 20 KB, 0.8 s, 0.8 s | 1, 0.3 s |
+| hero | 3, 12 KB, 0.8 s, 0.8 s | 1, 0.3 s |
+| player | 8, 60 KB, 1.0 s, 1.5 s | 2, 0.3 s (newest games by 1.0 s) |
+| match | 5, 215 KB, 1.3 s, 1.5 s | 1, 0.3 s |
+| any, with data 5 hours old | exactly the same as fresh | the same |
+
+- On a slow phone line (`SLOW=1`): useful within 2.5 s everywhere.
+- Page files before something useful: at most 6 and 130 KB. The engine is not among them.
+- Room: 60 frames a second on a mid-range PC (the owner's GTX 1650 has room to spare), 30 on a phone, at most 100 draw
+  calls, one light with shadows, still shadows baked or drawn once. **Nothing is drawn while nothing moves.**
+- Room ready after the page: 2 s on a PC the first time, 1 s after that; 6 s on a phone.
+
+## What gets worse with Godot, and what we do about it
+
+| worse | how much | the plan |
+| --- | --- | --- |
+| First download | 5.1 MB (10.1 stock) against 0.5 MB for the whole three.js page | page and papers never wait for it; small build; kept after that; not loaded on Save-Data or by a browser without WebGL 2 |
+| Text in the room | can't be selected or read out, no Chinese | all reading is HTML; names on folder tabs are HTML labels placed by the room |
+| Screen readers, keyboard | a canvas is one blank to them | every object that opens something has a real link or button in the page, in the same order |
+| Phones | memory (to be measured in goal 8), heat, small screens | leads and papers first; the room starts by a tap on phones with 4 GB or less; half resolution while moving |
+| iPhones | Godot is weakest in Safari, and we can't test it here | the page works without the room; if the room isn't ready in 15 s it is dropped for that visit. Ask the owner or a friend to try one |
+| Building | the engine and the .pck are made, not written; diffs can't be read | recipes in the repo; `.pck` rebuilt at most once a goal |
 
 ## Rules for every goal
 
-- **The room is black and white.** Greys, hard light, deep shadow: blind slats
-  across the wall, one desk lamp, a hanging lamp. The only colour is the stamp
-  red of string, stamps and the marks that point at something in the data.
-- **The room moves you, paper informs you.** Everything to read is real HTML
-  on a sheet of paper, sharp, selectable and scrollable, never text baked into
-  a 3D texture. A paper in the room and its HTML sheet line up when the camera
-  arrives.
-- **Moves are quick.** A camera move takes 0.7 to 1.2 seconds and an object's
-  own animation at most 0.8. A click, a key or Escape finishes it at once, and
-  a load runs during the move, not after it.
-- **Every place has an address.** The current `#/...` addresses keep working.
-  Opening one directly starts there with the document already out. Back returns
-  the way you came: the folder closes, goes into its drawer, then the board.
-- **It works without the room.** No WebGL: the same documents on a plain dark
-  page with a list of the leads. Reduced motion: cuts instead of camera moves.
-  Everything clickable is a real button or link with a label, reached by Tab.
-- **It stays fast.** Draw only when something changes. The one exception is the air (goal 25):
-  at most 30 frames a second, only while the tab is visible and nothing is open but the board, settling
-  to nothing drawn after 20 s without input; its frames are counted apart (`airFrames`), so a check that
-  the room is at rest still means nothing else moves. A machine drawing it under 10 a second stops it. Three.js is one pinned,
-  tree-shaken file in `lib/` (about 140 KB gzipped, MIT licence kept). Objects
-  and textures are made in code, with no downloaded models. At most 150 draw
-  calls from any viewpoint, one shadow-casting light, pixel ratio capped at 2.
-- **The facts don't change.** Every number, baseline and rule in `lessons.md`
-  stays. A rewritten calculation gives the same result as the old one on the
-  same input, checked by a test, unless the old one was wrong.
-
-## How the code is laid out
-
-The office is the Deadlock tab since goal 27a: its page is `deadlock/index.html`,
-its code `deadlock/next/`. The old site stays whole at `deadlock/old.html`, linked
-from nowhere, until 27b deletes it.
-
-```
-deadlock/index.html      the page
-deadlock/next/
-  app.js                 loading, addresses
-  plain.js               the same documents without 3D
-  data/                  API client, snapshot, search, stats (no DOM; runs in Node)
-  match/                 match analysis, split by question (no DOM); analyse.js joins the answers
-  papers/                one file per document: data in, HTML out (no 3D)
-  office/room.js         renderer, places, draw-when-needed (shell.js the room, lights.js its light)
-  office/camera.js       viewpoints and moves (room.js holds where each place is)
-  office/stations/       one file per object: build, enter, leave, its animation
-  office/paper.js        lines an HTML sheet up with a paper in the room
-  css/                   one file per part
-lib/three.js             the vendored build
-dev/deadlock/office.mjs  the browser test: walks each path, takes pictures
-```
-
-A station knows nothing about statistics and a paper knows nothing about 3D;
-`app.js` joins them. Rewrite each part from what the old file does, don't
-copy it over. Files stay under about 400 lines. The hourly data job
-(`compile.mjs`, `core.js`, `store.js`, `samples.js`) keeps its paths and output
-until goal 27.
+- The room is black and white: greys, hard light, deep shadow. The only colour is the stamp red.
+- A camera move takes 0.7 to 1.2 s, an object's own animation at most 0.8. A click, a key or Escape finishes it. Data
+  is asked when the move starts, not when it ends.
+- Every address works directly (`ADDRESSES` in `office.mjs`), Back goes back the way you came, reduced motion cuts.
+- The facts don't change: every number and rule in `lessons.md` stays, and a rewritten calculation gives the same result
+  on the same input, checked by a test.
+- Until goal 20 the three.js office is the live tab. Goals 1 to 7 improve it where it stands. Godot is built beside it,
+  at `deadlock/godot.html`, linked from nowhere.
+- Easy on deadlock-api.com: tests play recordings, and no answer is asked for twice.
+- One goal, one commit. `node dev/check.mjs`, `smoke.mjs`, `data.mjs` and the goal's own check pass.
 
 ## Goals
 
-One goal an hour, in this order. A goal is done only when everything after
-"Done when" is true in the browser. `Status` is open, done (with the commit) or
-half (with what is missing).
+### The data: today's page gets faster with every one
 
-### The room
+1. **Nobody waits for old data.** Remove the live pull from the page and the wait in `playerdesk.js` and `playerextra.js`
+   (they need the snapshot, not `ready`); say how old the numbers are; cut the times in API addresses to the hour or day.
+   Workflow: `compile` and `next` as above. Done when: with a 5 hour old file every screen has the numbers of a fresh one
+   (player useful in 3.5 s, was 15.5), a hero's second visit asks for no skill orders, and the workflow stops cleanly
+   without the environment. After the merge the coordinator checks five runs in a row, 55 to 75 minutes apart. Status: open
+2. **One small file per screen.** `data/v2.js` (write and read) and the job writing `v2/` from what it already has: boot,
+   lineup, hero, items, pro, reels, index. `snapshot.json` stays. Done when: every file unpacks to the same numbers as
+   the snapshot (test), the sizes in this plan hold within 20%, an unchanged file keeps its name on the next run, and the
+   files of the last three indexes are there. Status: open
+3. **The job answers in advance.** Skill orders, winning builds, typical players, ladders and patches into their files.
+   Done when: a second run against the recorded API asks for no build it already has, each file equals what the page works
+   out today from the live answers (test), one failed call keeps the old file, and the job takes under 60 s. Status: open
+4. **The page reads the small files.** `data/db.js` (index, files, IndexedDB, stored first, age shown) behind the lookups
+   the papers use now; board, line-up, hero, shelf, wire, ladder and patches on it; first requests from `<head>`; falls
+   back to `snapshot.json` while the branch has no `v2/`. Done when: these screens meet the budget, cold and warm, and
+   nothing of `snapshot.json` is fetched. Status: open
+5. **A player in two waves.** As above, with players kept. Done when: the budget's player line holds; every sheet shows the
+   same numbers as before on the recorded player; opening them again shows the file in 0.3 s and asks only for newer
+   matches; Analysis asks at most 20 requests the first time and none the second time that day. Status: open
+6. **A match in one wave.** Kept for good, typical players from the job's file, names typed in when they come. Done when:
+   the budget's match line holds, the second visit makes no API request, and all findings are the same (`analysis.mjs`).
+   Status: open
+7. **Few files.** `dev/deadlock/pack.mjs` bundles the page's scripts and styles (esbuild in the run's own machine, output
+   committed like `lib/three.js`), one bundle to start and one per kind of paper. Done when: at most 6 files and 130 KB
+   before something useful, and `check.mjs` fails if the bundle is older than its sources. Status: open
 
-1. **An empty office you can look at.** The page, the vendored three.js, the
-   room with board, desk and cabinet as well-shaped objects in real noir light,
-   the no-WebGL page, and `office.mjs`. Done when: the first picture at 1440
-   and 390 px reads at a glance as a detective's office, and nothing is drawn
-   while nothing moves. Status: done (this commit)
-2. **The camera walks between places.** Viewpoints for board, cabinet and desk,
-   smooth moves, addresses, Back, Escape, skipping and reduced motion. Done
-   when: every pair of viewpoints can be travelled, interrupted halfway and
-   undone with Back. Status: done (this commit)
-3. **The board is the menu.** All eight leads pinned as objects with string,
-   hover light and labels. A lead whose station isn't built yet opens the
-   current page. Done when: a newcomer can tell what each lead opens, with
-   mouse, touch and keyboard. Status: done (this commit)
-4. **Data underneath.** `data/` rewritten: client, snapshot loading, lookups,
-   player search. Done when: a Node test shows the same results as the old code
-   on the same input. Status: done (this commit)
+### The room in Godot
 
-### The cabinet (their example, the model for the rest)
-
-5. **The drawer answers a name.** The blacked-out person leads to the cabinet;
-   you type on the drawer's label and it slides out with a folder per match,
-   name and rank on each tab. Covers no results, a failed call, a Steam id.
-   Done when: board to a real result list works with the keyboard alone.
-   Status: done (this commit)
-6. **The folder goes to the desk.** The picked folder lifts out, travels and
-   opens on the desk with the player's overview as a readable paper; Back puts
-   it away. Done when: the whole path from board to player page and back
-   matches the owner's description. Status: done (this commit)
-7. **The player file, first half.** Overview, heroes and performance as sheets
-   in the folder. Done when: every number of today's tabs is there. Status: done (this commit)
-8. **The player file, second half.** Laning, analysis, economy and builds.
-   Done when: as goal 7. Status: done (this commit)
-
-### The line-up
-
-9. **Heroes stand in line.** The wall with height lines, all heroes in
-   win-rate order, rank filter, hero picked by name or click. Status: done
-   (this commit)
-10. **A hero's file: how to play it.** Steps forward, file to the desk: win
-    rate, real builds with ids, skill order. Status: done (this commit)
-11. **A hero's file: who and what against.** Items, matchups, partners, by
-    rank. Status: done (this commit)
-
-### The projector
-
-12. **Reels of recent matches.** Pro and top matches as reels, hero filter,
-    match id. Status: done
-13. **The match file opens.** Reel threads, screen lights up, file to the desk:
-    result, scoreboard, builds. Status: done
-14. **Match analysis rewritten.** `match/` from `analysis.js`, split by
-    question. Done when: identical findings on the 360 study matches.
-    Status: done
-15. **The review.** What decided it, mistakes, fights. Status: done
-16. **Souls, lanes and deaths.** Economy, lanes at 9:00, time use, what killed
-    them, the death map. Status: done (this commit)
-
-### The map table
-
-17. **A table with pieces.** The strategy board on the table: move heroes, pen,
-    arrow, pin, erase, undo. Status: done
-18. **A match plays on the table.** The timeline moves every piece, the dead
-    and the fallen structures shown; times in the review lead here. Status: done (this commit)
-
-### The rest of the room
-
-19. **Evidence shelf.** Items as tagged bags by type and tier. Status: done (e086b20)
-20. **An item's record.** The item's page. Status: done (this commit)
-21. **The wire.** The pro page: groups, players, builds. Status: done (e2cf720, e95846c)
-22. **Wanted.** The leaderboard by region. Status: done (this commit)
-23. **The typewriter.** Patch notes. Status: done (Dec 28): the memo walks to a typing stand on the
-    front wall; the newest patch is typed onto the sheet, the other 14 lean on a copy holder and feed in
+8. **The small engine and an empty room.** The engine from `dev/deadlock/engine/`, `kit.py` able to build a project outside
+   `games/`, `godot.html` with loader and bridge. Done when: a grey box appears behind working papers, the engine is under
+   5.5 MB gzipped, a message goes both ways, the page works with the engine blocked, and nothing is drawn at rest (counted; in
+   the test Godot's loop kept running 60 times a second even with low processor mode, so it has to be stopped). Status: open
+9. **The room.** Walls, window with blinds, desk, lamp, cabinet, hanging lamp; noir light; camera places and moves with
+   skip, cut and reduced motion. Done when: the pictures at 1440 and 390 px read as a detective's office beside the
+   three.js one, under 60 draw calls, and every pair of places can be travelled and interrupted. Status: open
+10. **The board is the menu.** Eight leads pinned with red string, light under the pointer, a real link for each; the still
+    that fades into the room. Done when: the board can be used before the engine is there, the still and the first frame
+    differ by no visible jump, and mouse, touch and keyboard open every lead. Status: open
+11. **The cabinet.** The owner's own example: the name typed on the drawer's label, the drawer slides out, a folder per
+    hit with name and rank. Done when: board to result works by keyboard alone, the search is asked while the camera moves,
+    and nobody found, a failed search and a Steam id each say so. Status: open
+12. **The folder on the desk.** The folder lifts out, travels and opens; the HTML paper lands exactly on the sheet; Back
+    puts it away. The same desk takes hero, match and item files. Done when: the whole path matches the owner's words, and
+    the paper is readable no later than the folder is open. Status: open
+13. **The line-up.** Heroes in win-rate order against the height lines, rank filter, the picked one steps forward. Hero
+    pictures load only for who is in view. Done when: a change of rank asks for nothing and re-sorts in 0.6 s. Status: open
+14. **The projector.** Reels of pro and Eternus matches, one threads, the file goes to the desk. Done when: the
+    pro shelf shows without a request beyond the budget, a match id typed in opens its file, and the match is asked for while
+    the reel threads. Status: open
+15. **The map table.** Pieces, pen, arrow, pin, erase, undo; the plan stored as today. Done when: a plan drawn in the
+    three.js office opens here. Status: open
+16. **A match plays on the table.** Twelve pieces along the timeline, the dead and the fallen structures, links from the
+    review. Done when: 60 frames a second while playing, and any second is reached in under 50 ms. Status: open
+17. **The shelf and the wanted wall.** Items as tagged bags by type and tier; the ladder by region on posters. Done when:
+    every bag's name reads at 1440 and 390 px, the picked one's record lands on the desk, and a new region is one request of
+    under 15 KB. Status: open
+18. **The wire and the typewriter.** The pros' report comes in as paper; the newest patch is typed on the sheet, older ones
+    feed in. Done when: another group or patch is one request at most and shows within 0.8 s, and a click ends the typing.
+    Status: open
 
 ### Finish
 
-24. **Phones.** The whole room at 390 px by touch: framing, reading, typing,
-    speed. Status: done (Dec 28): controls 40 px on touch (css/phone.css), the projector
-    and the telephone in view, the ladder's foot clear of its switches, typing under a keyboard; `ONLY=phone`
-25. **Air.** Film grain, dust in the lamp light, smoke, moving blind shadows,
-    quiet sounds that start switched off. Status: done (Dec 28): `office/air.js` (dust, smoke, a passing car's
-    light, grain and vignette over the canvas only), `office/sounds.js` (rain, drawer, reel, keys, wire, paper;
-    the switch top right, remembered); the window's sky dimmed, the shelf's lamp narrower, the wanted posters
-    above the rail; `ONLY=air`
-26. **A cold look.** Someone who hasn't seen the code uses every path; the
-    worst three findings get fixed. Status: done (Dec 28): findings in NOTES.md; fixed the line-up's head
-    under the sound switch, projector names cut to a letter, red "accounts share this name" notes; also
-    the two 390 px failures (wanted regions out of reach, wire strip too narrow)
-27. **The swap.** Split in two:
-    - **27a. The office is the tab.** `deadlock/` opens the office, every old
-      address lands on the same content, the office needs none of the old
-      site's code (only `core.js`, shared with the data job), and a browser
-      without 3D gets the same documents on a plain page. Status: done (Dec 28)
-    - **27a+. Open cases.** The files a visitor opened lately stand in a rack on the desk, seen and opened
-      from the board; the drawer says how many files stand below; the page's title names what is open.
-      Status: done (Dec 28), `ONLY=cases`
-    - **27a++. The last small findings.** Findings 7 to 13 of the cold look: a phone gets a standing board
-      that fills it, every lead and every bag's name reads without pointing, the rank line, DLNS and E6 say
-      what they mean, the ladder's pager is one row, no 404 on a load. Status: done (Dec 28)
-    - **27b. The old site goes.** Delete `old.html`, `next/index.html`, the old
-      browser files, `deadlock/mapdata.js` and `ground.js`, and the tests that
-      compare with them; move the data job (`core.js`, `store.js`, `samples.js`)
-      to the new modules with the same files written; tidy the folder names.
-      Status: open
+19. **Phones, air and sound.** Framing and touch at 390 px, the tap to start on small phones, dust and a passing car's
+    light, the sounds behind their switch. Done when: every lead works at 390 px, 30 frames a second with the CPU slowed 4
+    times, and the air stops after 20 s. Status: open
+20. **The swap.** `deadlock/index.html` becomes the Godot page after every address in `ADDRESSES` lands on the same content.
+    Done when: the budget holds on the live address's own files. Deleting the three.js office, `old.html` and its scripts,
+    and `snapshot.json` waits for the owner's word, with the list. Status: open

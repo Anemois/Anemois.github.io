@@ -12,6 +12,7 @@ history.md and one short rule here.
 - Everything deadlocklabs.gg can do, presented cleaner. It's inspiration, not
   something to copy: the tab has its own look, and Claude has full creative
   freedom on it.
+- Speed first (Dec 28): pulling data must be very efficient. When speed and looks pull apart, speed wins.
 - The look is noir: black, smoke greys and silver, one stamp red, typewriter
   titles, blind-slat light, film grain.
 - Premium, correct and helpful. Every claim must follow from the match data.
@@ -74,6 +75,9 @@ history.md and one short rule here.
 
 - The snapshot is the first download: put in it only what a page reads, and
   keep numbers to 5 decimals (compile.mjs). Measure its size before adding to it.
+- A page never waits for data it doesn't need: one `await` on the snapshot's live refresh kept every player's file
+  back 12 s. Check with `speed.mjs`, also with an old hourly file.
+- Cut the times in API addresses to the hour or the day. Cut to the second, no cache ever knows the address again.
 - A new module reached from deadlock.js goes in index.html's modulepreload
   list (smoke checks it).
 

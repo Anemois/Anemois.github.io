@@ -1,7 +1,10 @@
 # Deadlock stats pages
 
+The office is being remade in Godot, data first: read `.claude-auto/PLAN.md`. Until its
+last goal, this is what is live.
+
 The Deadlock tab is a 3D detective's office: `index.html` is the page, its code
-is in `next/` (plan: `.claude-auto/PLAN.md`). The board on the wall is the menu,
+is in `next/`. The board on the wall is the menu,
 each lead moves the camera to an object, and what you read is real HTML on
 paper. Read `lessons.md` in this folder before changing anything here.
 
@@ -65,6 +68,7 @@ ONLY=<part> node dev/deadlock/office.mjs   the room in a browser, one part at a 
 node dev/deadlock/analysis.mjs          after any change in next/match
 node dev/deadlock/real.mjs [folder]     after any analysis change: real sample matches
 node dev/deadlock/study.mjs <folder>    before keeping an analysis rule: winners against losers
+node dev/deadlock/speed.mjs             after any change in what is fetched: requests, bytes and seconds a screen
 ```
 
 `dev/readme.md` has the setup and the other tools.
