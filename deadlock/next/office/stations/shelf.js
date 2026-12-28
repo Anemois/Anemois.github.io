@@ -395,11 +395,12 @@ export function shelfMotion(group, { types, tiers }) {
             return pointed;
 
         },
-        // bag i's front face, as four points in the station's space (lifted where it is lifted)
+        // bag i's front, as four points in the station's space (the lifted bag and the gap under it)
         corners(i) {
 
             const b = list[i], k = lift[i] || 0;
-            const y0 = RACK.shelves[b.row] + k * 0.07, y1 = y0 + BAG.h * (1 + k * 0.4), hw = BAG.w * (1 + k * 0.4) / 2, z = b.z + k * 0.14 + BAG.d / 2;
+            // from the shelf up to the lifted bag's top, so a still pointer stays on a bag as it lifts
+            const y0 = RACK.shelves[b.row], y1 = y0 + k * 0.07 + BAG.h * (1 + k * 0.4), hw = BAG.w * (1 + k * 0.4) / 2, z = b.z + k * 0.14 + BAG.d / 2;
             return [[b.x - hw, y1, z], [b.x + hw, y1, z], [b.x + hw, y0, z], [b.x - hw, y0, z]];
 
         },

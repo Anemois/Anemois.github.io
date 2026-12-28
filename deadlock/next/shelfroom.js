@@ -132,7 +132,13 @@ export function createShelf({ office, caseFile, root, go }) {
             point(Number(el.dataset.i));
 
     });
-    bagsEl.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && point(null));
+    // a mouse that leaves the bags for anything else puts the bag back
+    bagsEl.addEventListener("pointerout", (e) => {
+
+        if(e.pointerType === "mouse" && !e.relatedTarget?.closest?.(".ev-bag"))
+            point(null);
+
+    });
     bagsEl.addEventListener("focusin", (e) => {
 
         const el = e.target.closest(".ev-bag");
