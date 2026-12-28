@@ -31,6 +31,11 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, goal 21 (the wire).** The newspaper clipping leads to a side table on the left wall between the window and the projector
+  (`#/pro?c=&range=&sort=&dir=&hero=`, place "wire"): `stations/wire.js` (table, teleprinter, desk phone, sconce, the paper strip up to a clip),
+  `wireroom.js` (the strip lined up from the slot to just under the screen's top, re-fed on arrival and per group/range/hero; keys over the machine),
+  `data/pro.js`, `papers/pro.js`, `css/wire.css`; `proWinningBuilds` in `data/builds.js` (shares `readBuilds` with the hero's builds). data.mjs
+  `wire:` (12 reports vs today's page, build ids, order); office.mjs `ONLY=wire`. Shelf: switches drawn over the bag names (z-index), goal 20's fix.
 - **Dec 28, goal 20 (an item's record).** A bag picked at the shelf (click, second tap, Enter) is carried to the desk beside the
   folder and lies on its open cover; the record (`#/item/<name>?sort=&dir=`) holds the kind line, what it does, marks, the numbers
   and the 20 heroes who buy it most (sortable; a hero opens their file): `data/items.js` (`itemRecord`), `papers/item.js`, `itemdesk.js`,
@@ -52,8 +57,3 @@ missing or blocked, what the next run must know.
   white/black with initials on the crown and a soft shadow under each), `maptable.js` (tools, drag on `.mt-surface`, a button per piece for
   Tab and the arrow keys), `data/plan.js` (today's `dl-board-v1` form, read and written the same). Goal 18: `officeTable.lend({pieces:
   [{team, hero, x, y, dead}], fallen: ["team:id"]})` lays a match's pieces (dead ones lie down, fallen structures crossed red), `lend(null)` restores the plan. office.mjs `ONLY=table`.
-- **Dec 28, goal 16 (souls, lanes and deaths).** The match file has all seven sheets: Souls (souls over the game, a minute, the picked
-  player's buy times, lanes at 9:00), Time (`?tu=late`) and Deaths (what killed them, the death map, `?dm=lane|mid|late`), in
-  `papers/match/economy.js` and `css/economy.css`. After the Scoreboard the result is one line, so the souls lead on What decided it
-  is in view at 1440x900. Buy times ask the same-order lookup (`buyTimes` in matchfile.js) and type the sheet again when it answers.
-  Deaths and first kills open today's board like the review's times (goal 18). data.mjs gives today's page and the sheet the same fake answers.

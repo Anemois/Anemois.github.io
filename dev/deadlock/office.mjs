@@ -47,10 +47,13 @@
 //     the build orders; Escape returns to the same shelf and reel; #/match/<id> opens directly; a wrong
 //     id and a failed call say so; at most 150 draw calls; the review's three sheets turn by mouse,
 //     touch and arrow keys, each opens by its address, and a player picked keeps to their own,
+//   - the wire (ONLY=wire): the clipping leads to the telephone and the wire machine by mouse, touch and
+//     keyboard; the report is fed in as paper on arrival and for another group; groups, ranges, the heroes'
+//     order and a picked hero keep their addresses; build ids; a hero's file and Back; an empty group says so,
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
-//   ONLY=item|shelf|board|table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
+//   ONLY=wire|item|shelf|board|table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
 //   SHOTS=/some/dir node dev/deadlock/office.mjs  where the pictures go (default /tmp/office-shots)
 //
 // Needs Playwright with Chromium, or playwright-core plus @sparticuz/chromium in the folder named
@@ -374,7 +377,7 @@ async function leads(browser, base, size) {
         fail(`${w}px: leads are ${boxes.map((b) => b.id).join()}`);
     for(const b of boxes) {
 
-        if(b.href !== (["players", "heroes", "matches", "board", "items"].includes(b.id) ? `#/${b.id}` : `../index.html#/${b.id}`))
+        if(b.href !== (["players", "heroes", "matches", "board", "items", "pro"].includes(b.id) ? `#/${b.id}` : `../index.html#/${b.id}`))
             fail(`${w}px: the ${b.id} label links to ${b.href}`);
         if(b.size < 10.5)
             fail(`${w}px: the ${b.id} label is ${b.size}px, too small to read`);
@@ -427,8 +430,8 @@ async function leads(browser, base, size) {
         for(const e of tab.errors)
             fail(`${w}px: ${e}`);
         tab.errors = [];
-        const clip = pictureOf(boxes.find((b) => b.id === "pro"));
-        await Promise.all([tab.waitForRequest((r) => r.isNavigationRequest() && /\/deadlock\/index\.html$/.test(r.url()), {timeout: 10000}).catch(() => fail(`${w}px: a click on the newspaper clipping didn't open #/pro`)), tab.mouse.click(clip.x, clip.y)]);
+        const clip = pictureOf(boxes.find((b) => b.id === "leaderboard"));
+        await Promise.all([tab.waitForRequest((r) => r.isNavigationRequest() && /\/deadlock\/index\.html$/.test(r.url()), {timeout: 10000}).catch(() => fail(`${w}px: a click on the wanted poster didn't open #/leaderboard`)), tab.mouse.click(clip.x, clip.y)]);
 
     }
     for(const e of tab.errors)
@@ -1894,6 +1897,130 @@ async function mapTable(browser, base, [w, h]) {
 }
 
 
+// The wire (ONLY=wire): the newspaper clipping leads to the side table with the telephone and the wire
+// machine by mouse, touch and keyboard; the report comes out of the machine as paper, fed in on arrival
+// and again for another group; the groups, the ranges, the heroes' order and a picked hero keep their
+// addresses; builds come in with their ids; a hero on the strip opens their file and Back returns to the
+// wire; a group with no matches says so; #/pro opens directly; Escape returns to the board.
+async function wire(browser, base, [w, h], mock) {
+
+    const S = {...structuredClone(await fakeSnapshot(mock)), generated_at: Math.floor(Date.now() / 1000)};
+    const empty = structuredClone(S);
+    empty.pro.cohorts.dlns = {...empty.pro.cohorts.dlns, matches: 0, heroes: [], items: [], duos: [], players: 0, player_games: 0};
+    const phone = w < 500, errors = [];
+    const say = (msg) => fail(`${w}px wire: ${msg}`);
+    const open = async (hash, snap = S) => {
+
+        const tab = await browser.newPage({viewport: {width: w, height: h}, hasTouch: phone});
+        tab.on("pageerror", (e) => errors.push(e.message));
+        await tab.route("**/*", (route) => new URL(route.request().url()).host === "fake-snap"
+            ? route.fulfill({contentType: "application/json", body: JSON.stringify(snap)}) : offline(route));
+        await tab.goto(base + `deadlock/next/index.html?api=${mock}&data=http://fake-snap/snap` + hash);
+        await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000});
+        return tab;
+
+    };
+    const rest = (tab, what) => tab.waitForFunction(() => window.office.place === "wire" && !window.office.moving && !document.getElementById("wire").classList.contains("away"), null, {timeout: 30000, polling: 200})
+        .catch(() => say(`${what}: it never came to rest at the wire`));
+    const shot = (tab, name) => tab.screenshot({path: path.join(shots, `wire-${name}-${w}.png`)});
+    const strip = (tab) => tab.evaluate(() => document.querySelector(".wr-feed").innerText);
+    const fed = (tab) => tab.evaluate(() => document.querySelector(".wr-strip").classList.contains("feeding"));
+
+    // the clipping's label walks to the wire; the paper comes in as you arrive
+    let tab = await open("#/");
+    const label = tab.locator('#leads a[href="#/pro"]');
+    if(!(await label.count()))
+        say("the board has no label leading to the wire");
+    await tab.evaluate(() => (window.officeControl.holdAt = 0.5));
+    await (phone ? label.tap() : label.click());
+    await tab.waitForFunction(() => window.office.moving && window.office.progress >= 0.45, null, {timeout: 15000}).catch(() => say("no walk to the wire"));
+    await shot(tab, "walk");
+    await tab.evaluate(() => window.officeControl.finish());
+    await rest(tab, "from the board");
+    if(await tab.evaluate(() => location.hash) !== "#/pro")
+        say(`the wire's address is ${await tab.evaluate(() => location.hash)}`);
+    if(!(await fed(tab)))
+        say("no paper came in on arrival");
+    // the paper halfway out of the machine
+    await tab.evaluate(() => document.getAnimations().forEach((a) => (a.pause(), (a.currentTime = 400))));
+    await shot(tab, "feeding");
+    await tab.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
+    const c = S.pro.cohorts.pro, text = await strip(tab);
+    for(const want of ["PRO WIRE", c.matches.toLocaleString("en-US"), c.player_games.toLocaleString("en-US"), "HEROES", "WHAT PROS BUY", "LATEST PRO MATCHES", "MOST ACTIVE PROS", "HERO PAIRS"])
+        if(!text.toUpperCase().includes(want.toUpperCase()))
+            say(`the strip lacks ${JSON.stringify(want)}`);
+    if(await tab.evaluate(() => window.office.calls) > 150)
+        say(`${await tab.evaluate(() => window.office.calls)} draw calls at the wire`);
+    // the strip lies over the paper in the room, wide enough to read, and the keys over the machine
+    const box = await tab.evaluate(() => document.querySelector(".wr-strip").getBoundingClientRect().toJSON());
+    if(box.width < (phone ? 280 : 420) || box.top < 40 || box.bottom > h)
+        say(`the strip stands at ${JSON.stringify(box)}`);
+    // the builds come in, each with its id
+    await tab.waitForFunction(() => !document.querySelector(".wr-feed .pending"), null, {timeout: 20000}).catch(() => say("the builds never came"));
+    if(!/Build id \d+|No build has won/.test(await strip(tab)))
+        say("the builds show neither an id nor that there are none");
+    await shot(tab, "rest");
+
+    // a key switches the group: a new address in place, and new paper
+    const keyTo = (href) => tab.locator(`.wr-keys a[href="${href}"]`);
+    await (phone ? keyTo("#/pro?c=e6").tap() : keyTo("#/pro?c=e6").click());
+    await tab.waitForFunction(() => location.hash === "#/pro?c=e6", null, {timeout: 5000}).catch(() => say("the Eternus 6 key doesn't change the address"));
+    if(!(await fed(tab)) || !/Eternus 6/i.test((await strip(tab)).slice(0, 200)))
+        say("the Eternus 6 report didn't come in");
+    await tab.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
+    if(await keyTo("#/pro?c=e6&range=30").count()) {
+
+        await keyTo("#/pro?c=e6&range=30").click();
+        await tab.waitForFunction(() => location.hash === "#/pro?c=e6&range=30", null, {timeout: 5000}).catch(() => say("the 30 days key doesn't change the address"));
+        await tab.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
+
+    }
+    // the heroes' order and a picked hero
+    await tab.locator('.wr-heroes thead a[href*="sort=wr"]').click();
+    await tab.waitForFunction(() => location.hash.includes("sort=wr"), null, {timeout: 10000}).catch(async () => say(`the win rate heading doesn't sort (${await tab.evaluate(() => location.hash)})`));
+    const rates = await tab.evaluate(() => [...document.querySelectorAll(".wr-heroes tbody tr")].map((r) => parseFloat(r.children[2].textContent)));
+    if(rates.some((r, i) => i && r > rates[i - 1]))
+        say(`sorted by win rate the heroes read ${rates.slice(0, 6)}`);
+    await tab.locator(".wr-ask").first().click();
+    await tab.waitForFunction(() => location.hash.includes("hero="), null, {timeout: 5000}).catch(() => say("a hero's builds link doesn't pick the hero"));
+    await tab.waitForFunction(() => !document.querySelector(".wr-feed .pending"), null, {timeout: 20000}).catch(() => {});
+    if(!/builds that win on/i.test(await strip(tab)))
+        say("a picked hero's builds don't head the strip");
+    // a hero on the strip opens their file; Back comes back to the wire
+    await tab.locator(".wr-heroes tbody th a").first().click();
+    await tab.waitForFunction(() => location.hash.startsWith("#/hero/") && window.office.place === "desk", null, {timeout: 20000}).catch(() => say("a hero on the strip doesn't open their file"));
+    await tab.evaluate(() => window.officeControl.finish());
+    await tab.keyboard.press("Escape");
+    await tab.evaluate(() => window.officeControl.finish());
+    await rest(tab, "back from a hero's file");
+    if(!(await tab.evaluate(() => location.hash.startsWith("#/pro?c=e6"))))
+        say(`Back from a hero's file leaves ${await tab.evaluate(() => location.hash)}`);
+    await tab.close();
+
+    // by keyboard alone: the label takes Enter, Escape returns to the board
+    tab = await open("#/");
+    await tab.locator('#leads a[href="#/pro"]').focus();
+    await tab.keyboard.press("Enter");
+    await tab.waitForTimeout(300);
+    await tab.evaluate(() => window.officeControl.finish());
+    await rest(tab, "by keyboard");
+    await tab.keyboard.press("Escape");
+    await tab.waitForFunction(() => window.office.place === "board", null, {timeout: 10000}).catch(() => say("Escape doesn't return to the board"));
+    await tab.close();
+
+    // opened directly, and a group with no matches
+    tab = await open("#/pro?c=dlns", empty);
+    await rest(tab, "opened directly");
+    if(!/No Night Shift matches/.test(await strip(tab)))
+        say(`a group with no matches reads ${JSON.stringify((await strip(tab)).slice(0, 160))}`);
+    await tab.close();
+    for(const e of errors)
+        say(e);
+    console.log(`${w}px wire: clipping to the machine and back by mouse, touch and keys; paper fed in on arrival and per group; groups, ranges, order, a hero's builds, a hero's file and an empty group`);
+
+}
+
+
 // The projector (ONLY=projector): the crime-scene photo leads to it by mouse, touch and keyboard;
 // the pros' reels stand on the top shelf, pointing at one runs it on the screen; the Eternus shelf
 // asks live; the hero filter thins the reels; a match id typed on the empty reel calls that match up,
@@ -2598,6 +2725,8 @@ try {
             await Promise.all(SIZES.map((size) => matchFile(browser, base, size, `http://127.0.0.1:${mockPort}`)));
         if(wanted("projector"))
             await Promise.all(SIZES.map((size) => projector(browser, base, size, `http://127.0.0.1:${mockPort}`)));
+        if(wanted("wire"))
+            await Promise.all(SIZES.map((size) => wire(browser, base, size, `http://127.0.0.1:${mockPort}`)));
         if(wanted("table"))
             for(const size of SIZES)
                 await mapTable(browser, base, size);

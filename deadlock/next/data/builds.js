@@ -24,7 +24,7 @@ function lowEnd(wins, games, z = 1.96) {
 // the `n` best of these records that won more than they lost
 function winners(rows, hero, n, skip = new Set()) {
 
-    return (rows || []).filter((r) => r.hero_id === hero && r.matches && r.wins > r.matches - r.wins && !skip.has(r.hero_build_id))
+    return (rows || []).filter((r) => (hero == null || r.hero_id === hero) && r.matches && r.wins > r.matches - r.wins && !skip.has(r.hero_build_id))
         .map((r) => ({ ...r, low: lowEnd(r.wins, r.matches) })).sort((a, b) => b.low - a.low).slice(0, n);
 
 }
@@ -67,10 +67,38 @@ export async function winningBuilds(ctx, hero) {
     const a = winners(top, hero, BUILD_SHOW.eternus);
     const b = winners(pro, hero, BUILD_SHOW.pro, new Set(a.map((r) => r.hero_build_id)));
 
+    return readBuilds(ctx, [...a.map((r) => ({ ...r, group: "eternus" })), ...b.map((r) => ({ ...r, group: "pro" }))]);
+
+}
+
+
+// The pros' builds that win: up to six over every hero, or four on `hero`, from the games of the
+// accounts in `accounts` (one group of pros), the same picks as today's Pro page. `key` names the
+// group, so each group's answer is kept on its own. Null when the records didn't come.
+export const PRO_SHOW = { all: 6, hero: 4 };
+
+
+export async function proWinningBuilds(ctx, key, accounts, hero = null) {
+
+    if(!accounts.length)
+        return [];
+    const rows = await ctx.live(`builds-group-${key}-${hero ?? "all"}`, () => ctx.api.get("/v1/analytics/hero-build-stats",
+        { game_mode: "normal", account_ids: accounts.join(","), min_matches: BUILD_MIN.pro, ...(hero != null ? { hero_ids: hero } : {}) })).catch(() => null);
+    if(!rows)
+        return null;
+    return readBuilds(ctx, winners(rows, hero, hero != null ? PRO_SHOW.hero : PRO_SHOW.all).map((r) => ({ ...r, group: "pro" })));
+
+}
+
+
+// each record with its build's latest version (a build that can't be read is left out), its
+// author's name and rank, its items by category and its skill order
+async function readBuilds(ctx, rows) {
+
+    const { S, api, live } = ctx;
     const latest = (r) => live(`build-${r.hero_build_id}`, () => api.get("/v1/builds", { build_id: r.hero_build_id, only_latest: true }))
         .then((x) => (Array.isArray(x) ? x[0]?.hero_build : null) || null).catch(() => null);
-    const read = (await Promise.all([...a.map((r) => ({ ...r, group: "eternus" })), ...b.map((r) => ({ ...r, group: "pro" }))]
-        .map(async (r) => ({ ...r, build: await latest(r) })))).filter((r) => r.build);
+    const read = (await Promise.all(rows.map(async (r) => ({ ...r, build: await latest(r) })))).filter((r) => r.build);
 
     // the authors' Steam names and ranks, one ask each for the whole list; pros keep the name this site knows
     const ids = [...new Set(read.map((r) => r.build.author_account_id).filter(Boolean))].sort((x, y) => x - y);
@@ -88,10 +116,10 @@ export async function winningBuilds(ctx, hero) {
 
         const { build, group, wins, matches, players } = r, by = build.author_account_id;
         return {
-            id: build.hero_build_id, name: build.name || "Untitled build", group, wins, matches, players,
+            id: build.hero_build_id, hero: r.hero_id, name: build.name || "Untitled build", group, wins, matches, players,
             author: by ? { id: by, name: proName.get(by) || steamName.get(by) || "Account " + by, badge: badge.get(by) || 0 } : null,
             cats: (build.details?.mod_categories || []).map((c) => ({ name: c.name || "", items: (c.mods || []).map((m) => m.ability_id).filter((i) => S.assets.items[i]) })).filter((c) => c.items.length),
-            skills: buildSkills(S.assets.heroes?.[hero]?.abilities, build),
+            skills: buildSkills(S.assets.heroes?.[r.hero_id]?.abilities, build),
         };
 
     });

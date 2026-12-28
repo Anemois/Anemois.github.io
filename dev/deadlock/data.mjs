@@ -230,6 +230,74 @@ try {
 
     }
 
+    // ------------------------------------------------ the wire
+    // today's Pro page and the wire's strip as text, on the same answers from the API, for every group,
+    // range and order and a picked hero: every number and name on today's page is on the strip, and
+    // every build id; a group with no matches says so
+    {
+
+        const {proView} = await load("deadlock/pro.js"), pr = await load("deadlock/next/data/pro.js"), {wirePaper} = await load("deadlock/next/papers/pro.js");
+        const {proWinningBuilds} = await load("deadlock/next/data/builds.js");
+        const snaps = [["fake API", S]];
+        if(process.env.SNAPSHOT)
+            snaps.push(["SNAPSHOT", JSON.parse(fs.readFileSync(process.env.SNAPSHOT, "utf8"))]);
+        // a skill's upgrades I to III on today's page are the grid's 1 to 3
+        const text = (html) => html.replace(/<b>(I{1,3})<\/b>/g, (m, t) => ` ${t.length} `).replace(/<a [^>]*title="([^"]*)"[^>]*>(<img[^>]*>)?<\/a>/g, " $1 ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&[a-z]+;/g, " ").replace(/\s+/g, " ");
+        // a number in a match line's "x min ago" counts from now, so it is left out of both
+        // (a day of the month may be written 01 or 1)
+        const tokens = (t) => new Set((t.replace(/\d+ (min|h|days) ago|just now/g, " ").match(/\d[\d,.]*%?|[A-Za-z][A-Za-z'-]{2,}/g) || []).map((x) => x.replace(/^0(\d)$/, "$1")));
+        // words of today's page that are its own furniture, not data
+        const FURNITURE = new Set(["Pro", "meta", "Eternus", "Night", "Shift", "DLNS", "All", "pros", "This", "week", "days", "Matches", "Accounts", "Hero", "picks", "Win", "rate",
+            "Heroes", "Pick", "share", "KDA", "Souls", "Games", "Picks", "weeks", "What", "buy", "won", "Bought", "pairs", "play", "together", "Most", "active", "Latest", "matches", "games",
+            "builds", "that", "win", "Builds", "could", "not", "loaded", "mean", "Untitled", "build", "Skill", "order", "Pros", "player", "players", "upgrade", "unlock", "Rank", "Author",
+            "rank", "Unranked", "Early", "game", "Mid", "Late", "kills", "Team", "souls", "vs", "and", "the", "from", "has", "more", "than", "lost", "month", "these", "No", "yet", "Not", "enough", "item", "data", "Account", "Dec", "Nov", "Jan"]);
+        let pages = 0, values = 0, ids = 0;
+        for(const [from, snap] of snaps) {
+
+            const look = neu.lookups.makeLookups(snap), own = structuredClone(snap);
+            const api = neu.client.makeClient({base}), live = new Map();
+            const ctx = {S: own, L: old.ui.lookups(own), api, live: (k, fn) => (live.has(k) ? live : live.set(k, fn())).get(k)};
+            const nctx = {S: snap, api, live: ctx.live};
+            const pickSlug = look.hero(snap.pro.cohorts.pro.heroes[0]?.hero_id).slug;
+            const cases = [];
+            for(const g of pr.GROUPS)
+                for(const r of pr.RANGES)
+                    cases.push({c: g.k, range: r.k});
+            cases.push({c: "pro", range: "7", sort: "wr", dir: "asc"}, {c: "e6", range: "7", hero: pickSlug}, {c: "pro", range: "7", sort: "name"});
+            for(const q of cases) {
+
+                const page = await proView(ctx, q);
+                const state = pr.proState(new URLSearchParams(Object.entries(q).filter(([, v]) => v != null)).toString());
+                const R = pr.proReport(snap, look, state);
+                const builds = R.matches ? await proWinningBuilds(nctx, R.key, R.accounts, R.pick) : [];
+                const now = wirePaper(R, state, {builds, H: look.hero, I: look.item, A: look.ability});
+                const a = tokens(text(page)), b = tokens(text(now));
+                const missing = [...a].filter((t) => !b.has(t) && !FURNITURE.has(t));
+                pages++;
+                values += a.size;
+                expect(!missing.length, `wire ${from} ${JSON.stringify(q)}: lacks ${JSON.stringify(missing.slice(0, 12))}${missing.length > 12 ? ` and ${missing.length - 12} more` : ""}`);
+                // every build id of today's page
+                const was = [...page.matchAll(/class="wb-id">(\d+)</g)].map((m) => m[1]);
+                ids += was.length;
+                expect(was.every((id) => now.includes(`Build id <b>${id}</b>`)), `wire ${from} ${JSON.stringify(q)}: build ids ${was} not all on the strip`);
+                // the heroes in the same order as today's table
+                const order = (html, re) => [...html.matchAll(re)].map((m) => m[1]);
+                same(order(now, /<tr[^>]*><th scope="row"><a href="#\/hero\/([^"]+)"/g), order(page, /data-href="#\/hero\/([^"]+)"/g), `wire ${from} ${JSON.stringify(q)}: the heroes stand in another order`);
+
+            }
+
+        }
+        // a group with no matches says so
+        const none = structuredClone(S);
+        none.pro.cohorts.dlns = {...none.pro.cohorts.dlns, matches: 0, heroes: [], items: [], duos: [], players: 0, player_games: 0};
+        const empty = wirePaper(pr.proReport(none, neu.lookups.makeLookups(none), pr.proState("c=dlns")), pr.proState("c=dlns"), {builds: [], H: () => ({}), I: () => ({})});
+        expect(/No Night Shift matches/.test(empty), "wire: a group with no matches doesn't say so");
+        same(pr.proAddress(pr.proState("c=e6&range=30&sort=wr&dir=asc&hero=haze")), "#/pro?c=e6&range=30&sort=wr&dir=asc&hero=haze", "wire: the address changes on the way through");
+        same(pr.proAddress(pr.proState("c=nope&range=5")), "#/pro", "wire: unknown words are not the defaults");
+        console.log(`wire: ${pages} reports hold every number and name of today's Pro page (${values} values, ${ids} build ids)`);
+
+    }
+
     // ------------------------------------------------ a hero's file
     // today's page and the new file as text, on the same answers from the API: every number and every
     // word in the parts this file has must be there, as often

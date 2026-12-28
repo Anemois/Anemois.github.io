@@ -57,6 +57,8 @@
     border: 1px solid #4a4a4a;
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
     font-size: 0.82rem;
+    /* the switches stay over the bags' names, which are drawn after them */
+    z-index: 2;
 
 }
 
@@ -249,6 +251,7 @@
 .ev-card {
 
     position: absolute;
+    z-index: 3;
     top: 0;
     left: 0;
     width: 17rem;
@@ -385,6 +388,7 @@
     height: calc(100vh - 6rem);
     transform: translateX(-50%) rotate(-0.4deg);
     box-shadow: 0 16px 48px rgba(0, 0, 0, 0.8);
+    z-index: 3;
 
 }
 
@@ -468,6 +472,8 @@
         gap: 0.35rem 0.5rem;
         padding: 0.4rem 0.45rem;
         font-size: 0.76rem;
+        /* nearly opaque: the top shelf's names stand right behind it */
+        background: rgba(10, 10, 10, 0.95);
 
     }
 

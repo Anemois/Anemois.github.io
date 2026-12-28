@@ -83,6 +83,10 @@
         rel="stylesheet"
         href="./css/item.css"
     >
+    <link
+        rel="stylesheet"
+        href="./css/wire.css"
+    >
     <link rel="modulepreload" href="../../lib/three.js">
     <link rel="modulepreload" href="./office/room.js">
 
@@ -96,7 +100,7 @@
     <main
         id="office"
         class="office"
-        aria-label="A detective's office: a board of eight leads on the wall, a desk, a filing cabinet, a police line-up, a projector, a map table and an evidence shelf"
+        aria-label="A detective's office: a board of eight leads on the wall, a desk, a filing cabinet, a police line-up, a projector, a map table, an evidence shelf and a wire machine"
     ></main>
 
     <!-- the labels under the leads on the board, lined up with them while the camera rests there -->
@@ -210,6 +214,14 @@
         inert
     ></section>
 
+    <!-- the wire: the report strip rising out of the machine and the machine's keys (wireroom.js) -->
+    <section
+        id="wire"
+        class="wire away"
+        aria-label="The wire: the pros' report"
+        inert
+    ></section>
+
     <!-- the places in the room as real links, for the keyboard; shown when one has focus -->
     <nav
         class="places"
@@ -223,6 +235,7 @@
         <a href="#/matches">The projector</a>
         <a href="#/board">The map table</a>
         <a href="#/items">The evidence shelf</a>
+        <a href="#/pro">The wire</a>
 
     </nav>
 

@@ -1,0 +1,739 @@
+/* The wire: the report strip, real HTML lined up with the paper rising out of the wire machine
+   (wireroom.js), and the machine's keys over its front. The strip is cheap wire paper typed in
+   black; stamp red marks what stands out against the group. */
+
+.wire {
+
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    font-family: "Courier New", Courier, monospace;
+
+}
+
+
+.wire.away {
+
+    visibility: hidden;
+
+}
+
+
+.wr-strip,
+.wr-keys {
+
+    pointer-events: auto;
+
+}
+
+
+/* ------------------------------------------------------------ the strip */
+
+.wr-strip {
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: hidden;
+    color: #1c1b18;
+    background:
+        linear-gradient(90deg, rgba(0, 0, 0, 0.07), transparent 4%, transparent 96%, rgba(0, 0, 0, 0.07)),
+        #e6e4dc;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+
+}
+
+
+.wr-feed {
+
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.9em 1.1em 2.5em;
+    box-sizing: border-box;
+    font-size: 13px;
+    line-height: 1.45;
+    outline: none;
+    /* the paper's faint ruling rides with the print, so the paper is seen to move */
+    background: repeating-linear-gradient(180deg, transparent 0 1.9em, rgba(0, 0, 0, 0.03) 1.9em 2em);
+    background-attachment: local;
+
+}
+
+
+/* the paper comes up out of the slot: the whole report rises in, a line at a time */
+.wr-strip.feeding .wr-feed {
+
+    animation: wr-in 0.8s steps(20, end);
+
+}
+
+
+@keyframes wr-in {
+
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+
+}
+
+
+.wr-strip a {
+
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: rgba(0, 0, 0, 0.3);
+    text-underline-offset: 2px;
+
+}
+
+
+.wr-strip a:hover,
+.wr-strip a:focus-visible {
+
+    outline: none;
+    color: #b3231f;
+    text-decoration-color: #b3231f;
+
+}
+
+
+.wr-strip .up {
+
+    font-weight: bold;
+    text-decoration: underline;
+
+}
+
+
+.wr-strip .down {
+
+    color: #b3231f;
+    font-weight: bold;
+
+}
+
+
+.wr-head {
+
+    text-align: center;
+    border-bottom: 2px solid #1c1b18;
+    padding-bottom: 0.4em;
+
+}
+
+
+.wr-dateline {
+
+    margin: 0;
+    font-size: 0.78em;
+    letter-spacing: 0.12em;
+
+}
+
+
+.wr-head h2 {
+
+    margin: 0.15em 0 0;
+    font-size: 1.7em;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+
+}
+
+
+.wr-sub {
+
+    margin: 0;
+    font-size: 0.8em;
+    color: #55534d;
+
+}
+
+
+.wr-totals {
+
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.3em;
+    margin: 0.7em 0 0;
+    text-align: center;
+
+}
+
+
+.wr-totals dt {
+
+    font-size: 0.7em;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #55534d;
+
+}
+
+
+.wr-totals dd {
+
+    margin: 0;
+    font-size: 1.3em;
+    font-weight: bold;
+
+}
+
+
+/* a heading typed across the strip between two rules */
+.wr-rule {
+
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 0.6em;
+    margin: 1.3em 0 0.5em;
+    padding: 0.2em 0;
+    border-top: 1px dashed #1c1b18;
+    border-bottom: 1px dashed #1c1b18;
+    font-size: 0.95em;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+
+}
+
+
+.wr-rule small {
+
+    margin-left: auto;
+    font-size: 0.75em;
+    letter-spacing: 0.04em;
+    text-transform: none;
+    color: #55534d;
+
+}
+
+
+.wr-strip ol,
+.wr-strip ul {
+
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+}
+
+
+.wr-strip .none,
+.wr-strip .pending,
+.wr-strip .nothing {
+
+    margin: 0.6em 0;
+    color: #55534d;
+
+}
+
+
+.wr-strip .pending::after {
+
+    content: " …";
+
+}
+
+
+.wr-end {
+
+    margin: 1.6em 0 0;
+    text-align: center;
+    letter-spacing: 0.14em;
+    font-size: 0.8em;
+
+}
+
+
+/* the heroes table */
+.wr-scroll {
+
+    overflow-x: auto;
+
+}
+
+
+.wr-heroes {
+
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92em;
+    white-space: nowrap;
+
+}
+
+
+.wr-heroes th,
+.wr-heroes td {
+
+    padding: 0.18em 0.45em;
+    text-align: right;
+    border-bottom: 1px dotted rgba(0, 0, 0, 0.25);
+
+}
+
+
+.wr-heroes thead th {
+
+    font-weight: normal;
+    font-size: 0.8em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+
+}
+
+
+.wr-heroes thead a {
+
+    text-decoration: none;
+
+}
+
+
+.wr-heroes th[aria-sort] a::after {
+
+    content: " ▼";
+    color: #b3231f;
+
+}
+
+
+.wr-heroes th[aria-sort="ascending"] a::after {
+
+    content: " ▲";
+
+}
+
+
+.wr-heroes th:first-child {
+
+    text-align: left;
+
+}
+
+
+.wr-heroes tbody th {
+
+    font-weight: bold;
+
+}
+
+
+.wr-heroes tr.on {
+
+    background: rgba(179, 35, 31, 0.1);
+
+}
+
+
+.wr-ask {
+
+    margin-left: 0.5em;
+    font-weight: normal;
+    font-size: 0.75em;
+    color: #55534d !important;
+
+}
+
+
+.wr-bar {
+
+    display: inline-block;
+    width: 3.2em;
+    height: 0.5em;
+    margin-right: 0.4em;
+    border: 1px solid #1c1b18;
+    vertical-align: middle;
+
+}
+
+
+.wr-bar i {
+
+    display: block;
+    height: 100%;
+    background: #1c1b18;
+
+}
+
+
+.wr-trend {
+
+    width: 70px;
+    height: 16px;
+    vertical-align: middle;
+    fill: none;
+    stroke: #1c1b18;
+    stroke-width: 1.2;
+
+}
+
+
+/* the builds pros win with */
+.wr-build {
+
+    padding: 0.5em 0;
+    border-bottom: 1px dotted rgba(0, 0, 0, 0.3);
+
+}
+
+
+.wr-build p {
+
+    margin: 0.1em 0;
+
+}
+
+
+.wr-bhero {
+
+    font-weight: bold;
+    text-transform: uppercase;
+
+}
+
+
+.wr-bid b {
+
+    font-size: 1.15em;
+    letter-spacing: 0.06em;
+
+}
+
+
+.wr-bid button,
+.wr-strip .retry {
+
+    margin-left: 0.6em;
+    padding: 0 0.4em;
+    background: transparent;
+    color: inherit;
+    border: 1px solid #1c1b18;
+    font: inherit;
+    font-size: 0.8em;
+    cursor: pointer;
+
+}
+
+
+.wr-build summary {
+
+    cursor: pointer;
+    font-size: 0.85em;
+
+}
+
+
+.wr-cats {
+
+    margin: 0.3em 0;
+
+}
+
+
+.wr-cats dt {
+
+    font-size: 0.75em;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #55534d;
+
+}
+
+
+.wr-cats dd {
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2em 0.6em;
+    margin: 0 0 0.3em;
+
+}
+
+
+.wr-cats a,
+.wr-items a {
+
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+
+}
+
+
+.wr-strip .pic img {
+
+    width: 1.5em;
+    height: 1.5em;
+    object-fit: contain;
+    filter: grayscale(1) contrast(1.2);
+    vertical-align: middle;
+
+}
+
+
+.wr-build .hf-skills {
+
+    font-size: 0.85em;
+
+}
+
+
+/* what pros buy, pairs, people and matches */
+.wr-items {
+
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12em, 1fr));
+    gap: 0.25em 0.9em;
+
+}
+
+
+.wr-items small {
+
+    display: block;
+    font-size: 0.78em;
+    color: #55534d;
+
+}
+
+
+.wr-items a {
+
+    text-decoration: none;
+
+}
+
+
+.wr-items .nm {
+
+    text-decoration: underline;
+    text-decoration-color: rgba(0, 0, 0, 0.3);
+
+}
+
+
+.wr-duos li,
+.wr-people li {
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.6em;
+    padding: 0.15em 0;
+    border-bottom: 1px dotted rgba(0, 0, 0, 0.2);
+
+}
+
+
+.wr-duos small,
+.wr-people small {
+
+    margin-left: auto;
+    color: #55534d;
+
+}
+
+
+.wr-people .nm {
+
+    font-weight: bold;
+
+}
+
+
+.wr-people .tag {
+
+    padding: 0 0.3em;
+    border: 1px solid #1c1b18;
+    font-size: 0.7em;
+
+}
+
+
+.wr-people .hs {
+
+    width: 100%;
+    font-size: 0.8em;
+    color: #55534d;
+
+}
+
+
+.wr-matches a {
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.6em;
+    padding: 0.25em 0;
+    border-bottom: 1px dotted rgba(0, 0, 0, 0.25);
+    text-decoration: none;
+
+}
+
+
+.wr-mrank {
+
+    min-width: 7em;
+    font-size: 0.8em;
+
+}
+
+
+.wr-mscore .won {
+
+    text-decoration: underline;
+
+}
+
+
+.wr-side {
+
+    flex: 1 1 12em;
+    font-size: 0.85em;
+
+}
+
+
+.wr-side.won {
+
+    font-weight: bold;
+
+}
+
+
+.wr-side .pro {
+
+    color: #b3231f;
+
+}
+
+
+.wr-v {
+
+    color: #55534d;
+
+}
+
+
+.wr-mwhen {
+
+    width: 100%;
+    font-size: 0.78em;
+    color: #55534d;
+
+}
+
+
+/* ------------------------------------------------------------ the keys */
+
+.wr-keys {
+
+    position: absolute;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.35rem 0.6rem;
+    padding: 0.4rem 0.5rem;
+    background: rgba(10, 10, 10, 0.84);
+    border: 1px solid #4a4a4a;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+    box-sizing: border-box;
+    color: #e6e4dc;
+    font-size: 0.8rem;
+    z-index: 2;
+
+}
+
+
+.wr-keys:empty {
+
+    display: none;
+
+}
+
+
+.wr-keys nav {
+
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.3rem;
+
+}
+
+
+/* each switch is a round typewriter key */
+.wr-keys a {
+
+    padding: 0.2rem 0.55rem;
+    color: inherit;
+    border: 1px solid #8a8a8a;
+    border-radius: 1em;
+    text-decoration: none;
+
+}
+
+
+.wr-keys a:hover,
+.wr-keys a:focus-visible {
+
+    outline: none;
+    border-color: #b3231f;
+
+}
+
+
+.wr-keys a[aria-current] {
+
+    color: #111;
+    background: #e6e4dc;
+    border-color: #e6e4dc;
+    box-shadow: inset 0 -2px 0 #b3231f;
+
+}
+
+
+.wr-ranges a {
+
+    font-size: 0.9em;
+
+}
+
+
+@media (max-width: 639px), (max-aspect-ratio: 1/1) {
+
+    .wr-feed {
+
+        padding: 0.7em 0.7em 2.5em;
+        font-size: 12px;
+
+    }
+
+
+    .wr-totals dd {
+
+        font-size: 1.1em;
+
+    }
+
+
+    .wr-keys {
+
+        font-size: 0.74rem;
+
+    }
+
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    .wr-strip.feeding .wr-feed {
+
+        animation: none;
+
+    }
+
+}
