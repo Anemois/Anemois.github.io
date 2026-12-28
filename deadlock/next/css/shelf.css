@@ -1,0 +1,528 @@
+/* The evidence shelf: a steel panel of switches at the top, an invisible button over each bag in
+   the room (shelfroom.js keeps them on their bags), the tag card of the bag pointed at, typed like an
+   evidence label, and the register off the hook on the same paper as the line-up's list. Only the
+   stamp red marks what is picked; types carry their mark (▲ weapon, ✚ vitality, ● spirit). */
+
+.shelf {
+
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    font-family: "Courier New", Courier, monospace;
+    color: #e8e6e0;
+
+}
+
+
+.shelf.away {
+
+    visibility: hidden;
+
+}
+
+
+.shelf h2:focus {
+
+    outline: none;
+
+}
+
+
+.ev-panel,
+.ev-bag,
+.ev-clip,
+.ev-list {
+
+    pointer-events: auto;
+
+}
+
+
+/* ------------------------------------------------------------ the switches */
+
+.ev-panel {
+
+    position: absolute;
+    bottom: 0.8rem;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem 0.9rem;
+    max-width: min(60rem, calc(100vw - 14rem));
+    padding: 0.5rem 0.8rem;
+    background: rgba(10, 10, 10, 0.84);
+    border: 1px solid #4a4a4a;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+    font-size: 0.82rem;
+
+}
+
+
+.ev-filters {
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.8rem;
+
+}
+
+
+.ev-types,
+.ev-tiers {
+
+    display: flex;
+    gap: 0.25rem;
+
+}
+
+
+.ev-types a,
+.ev-tiers a {
+
+    padding: 0.22rem 0.5rem;
+    border: 1px solid #5a5a5a;
+    color: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+
+}
+
+
+.ev-types a:hover,
+.ev-tiers a:hover,
+.ev-types a:focus-visible,
+.ev-tiers a:focus-visible {
+
+    outline: none;
+    border-color: #b3231f;
+
+}
+
+
+.ev-types a[aria-current],
+.ev-tiers a[aria-current] {
+
+    background: #e8e6e0;
+    color: #111;
+    border-color: #e8e6e0;
+    box-shadow: inset 0 -3px 0 #b3231f;
+
+}
+
+
+.ev-find label {
+
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+
+}
+
+
+.ev-find label span {
+
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    color: #b8b6b0;
+
+}
+
+
+.ev-find input {
+
+    width: 11rem;
+    padding: 0.25rem 0.45rem;
+    background: #e4e2dc;
+    color: #111;
+    border: 1px solid #888;
+    border-radius: 0;
+    font: inherit;
+
+}
+
+
+.ev-find input:focus {
+
+    outline: 2px solid #b3231f;
+    outline-offset: 1px;
+
+}
+
+
+.ev-find.missing input {
+
+    text-decoration: line-through;
+    text-decoration-color: #b3231f;
+
+}
+
+
+.ev-hook {
+
+    padding: 0.25rem 0.6rem;
+    background: transparent;
+    color: inherit;
+    border: 1px dashed #8a8a8a;
+    font: inherit;
+    cursor: pointer;
+
+}
+
+
+.ev-hook:hover,
+.ev-hook:focus-visible {
+
+    outline: none;
+    border-color: #b3231f;
+    border-style: solid;
+
+}
+
+
+.ev-count {
+
+    margin: 0;
+    width: 100%;
+    text-align: center;
+    font-size: 0.72rem;
+    color: #9a9890;
+    letter-spacing: 0.08em;
+
+}
+
+
+/* ------------------------------------------------------------ the bags */
+
+.ev-bags {
+
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+
+}
+
+
+.ev-bag,
+.ev-clip {
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+
+}
+
+
+.ev-bag:focus-visible {
+
+    outline: 2px solid #b3231f;
+    outline-offset: 2px;
+
+}
+
+
+.ev-bag.out {
+
+    cursor: default;
+
+}
+
+
+.listed .ev-bags,
+.listed .ev-card,
+.listed .ev-clip {
+
+    visibility: hidden;
+
+}
+
+
+/* ------------------------------------------------------------ the tag card */
+
+.ev-card {
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 17rem;
+    padding: 0.7rem 0.85rem 0.6rem;
+    color: #1c1b18;
+    background:
+        repeating-radial-gradient(circle at 17% 23%, rgba(0, 0, 0, 0.02) 0 1px, transparent 1px 3px),
+        #ebe9e2;
+    border: 2px solid #1c1b18;
+    outline: 1px solid #ebe9e2;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7);
+    font-size: 0.8rem;
+    line-height: 1.3;
+    pointer-events: none;
+
+}
+
+
+.ev-card[hidden] {
+
+    display: none;
+
+}
+
+
+.ev-card h3 {
+
+    margin: 0.15rem 0 0.4rem;
+    font-size: 1.2rem;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+
+}
+
+
+.ev-no {
+
+    margin: 0;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    color: #4a4842;
+    text-transform: uppercase;
+
+}
+
+
+.ev-nums {
+
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.3rem 0.5rem;
+    margin: 0;
+    padding-top: 0.4rem;
+    border-top: 1px solid #1c1b18;
+
+}
+
+
+.ev-nums dt {
+
+    font-size: 0.62rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #55534c;
+
+}
+
+
+.ev-nums dd {
+
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+
+}
+
+
+.ev-card .up,
+.ev-list .up {
+
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+
+}
+
+
+.ev-card .down,
+.ev-list .down {
+
+    color: #a01d19;
+
+}
+
+
+.ev-marks {
+
+    margin: 0.45rem 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+
+}
+
+
+.ev-mark {
+
+    display: inline-block;
+    margin-left: 0.35em;
+    padding: 0 0.35em;
+    border: 1px solid #a01d19;
+    color: #a01d19;
+    font-size: 0.72em;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transform: rotate(-2deg);
+
+}
+
+
+.ev-marks .ev-mark {
+
+    margin-left: 0;
+
+}
+
+
+/* ------------------------------------------------------------ the register off the hook */
+
+.ev-list {
+
+    top: 4.5rem;
+    left: 50%;
+    width: min(74rem, calc(100vw - 2rem));
+    height: calc(100vh - 6rem);
+    transform: translateX(-50%) rotate(-0.4deg);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.8);
+
+}
+
+
+.ev-list .ev-filters {
+
+    margin: 0.6em 0 0.7em;
+
+}
+
+
+.ev-list .ev-types a,
+.ev-list .ev-tiers a {
+
+    border-color: rgba(28, 27, 24, 0.5);
+    font-size: 0.85em;
+
+}
+
+
+.ev-list .ev-types a[aria-current],
+.ev-list .ev-tiers a[aria-current] {
+
+    background: #1c1b18;
+    color: #f0eee7;
+
+}
+
+
+.ev-type::before {
+
+    content: attr(data-mark);
+    display: inline-block;
+    width: 1.3em;
+    color: #55534c;
+    text-decoration: none;
+
+}
+
+
+.ev-bar {
+
+    display: inline-block;
+    width: 3.5em;
+    height: 0.45em;
+    margin-right: 0.5em;
+    background: rgba(28, 27, 24, 0.12);
+    vertical-align: middle;
+
+}
+
+
+.ev-bar i {
+
+    display: block;
+    height: 100%;
+    background: #1c1b18;
+
+}
+
+
+.ev-list .nothing {
+
+    margin-top: 1em;
+
+}
+
+
+/* ------------------------------------------------------------ narrow screens */
+
+@media (max-width: 639px), (max-aspect-ratio: 1/1) {
+
+    .ev-panel {
+
+        top: 3.2rem;
+        bottom: auto;
+        left: 0.4rem;
+        right: 0.4rem;
+        max-width: none;
+        transform: none;
+        gap: 0.35rem 0.5rem;
+        padding: 0.4rem 0.45rem;
+        font-size: 0.76rem;
+
+    }
+
+
+    .ev-types a,
+    .ev-tiers a {
+
+        padding: 0.2rem 0.35rem;
+
+    }
+
+
+    .ev-find input {
+
+        width: 8.5rem;
+
+    }
+
+
+    .ev-card {
+
+        transform: none !important;
+        top: auto;
+        bottom: 0.5rem;
+        left: 0.5rem;
+        right: 0.5rem;
+        width: auto;
+
+    }
+
+
+    .ev-list tbody th {
+
+        min-width: 9em;
+        max-width: 11em;
+        white-space: normal;
+
+    }
+
+
+    .ev-list .ev-mark {
+
+        margin-left: 0.2em;
+        font-size: 0.62em;
+
+    }
+
+
+    .ev-list {
+
+        top: 3.2rem;
+        width: calc(100vw - 0.6rem);
+        height: calc(100vh - 3.6rem);
+        transform: translateX(-50%);
+
+    }
+
+}

@@ -7,7 +7,7 @@ export const LEADS = [
     {id: "players", label: "Players", hint: "find a name", href: "#/players", place: "cabinet"},
     {id: "matches", label: "Matches", hint: "the projector", href: "#/matches", place: "projector"},
     {id: "board", label: "Strategy map", hint: "the map table", href: "#/board", place: "table"},
-    {id: "items", label: "Items", hint: "the evidence", href: "../index.html#/items"},
+    {id: "items", label: "Items", hint: "the evidence shelf", href: "#/items", place: "shelf"},
     {id: "pro", label: "Pro builds", hint: "what pros run", href: "../index.html#/pro"},
     {id: "leaderboard", label: "Leaderboard", hint: "most wanted", href: "../index.html#/leaderboard"},
     {id: "patches", label: "Patch notes", hint: "what changed", href: "../index.html#/patches"},

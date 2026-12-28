@@ -34,6 +34,8 @@
 //     the keyboard on that hero; #/hero/<name> and its rank open directly; an unknown name, and builds
 //     that don't come, say so; the second sheet (who and what against) turns by click, tap and arrow key,
 //     the rank changes its items, and a hero met opens their own file,
+//   - the evidence shelf (ONLY=shelf): a bag for every item by type and tier, pointed at by mouse, tap and
+//     keys, found by name, filtered, its list opened directly and hung back up,
 //   - the projector (ONLY=projector): the photo leads to it by mouse, touch and keyboard; the reels of
 //     both shelves, the screen following the reel pointed at, the hero filter, a match id called up,
 //     and a wrong id, an unknown one and a feed that doesn't answer each saying so,
@@ -45,7 +47,7 @@
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
-//   ONLY=board|table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
+//   ONLY=shelf|board|table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
 //   SHOTS=/some/dir node dev/deadlock/office.mjs  where the pictures go (default /tmp/office-shots)
 //
 // Needs Playwright with Chromium, or playwright-core plus @sparticuz/chromium in the folder named
@@ -369,7 +371,7 @@ async function leads(browser, base, size) {
         fail(`${w}px: leads are ${boxes.map((b) => b.id).join()}`);
     for(const b of boxes) {
 
-        if(b.href !== (["players", "heroes", "matches", "board"].includes(b.id) ? `#/${b.id}` : `../index.html#/${b.id}`))
+        if(b.href !== (["players", "heroes", "matches", "board", "items"].includes(b.id) ? `#/${b.id}` : `../index.html#/${b.id}`))
             fail(`${w}px: the ${b.id} label links to ${b.href}`);
         if(b.size < 10.5)
             fail(`${w}px: the ${b.id} label is ${b.size}px, too small to read`);
@@ -413,7 +415,7 @@ async function leads(browser, base, size) {
             fail(`${w}px: the lead labels still show at the cabinet`);
         await tab.goBack();
         // the walk back can take over 10 s of software drawing on a busy machine; a click during the walk
-        // only finishes it, so the evidence tag below waits for the room to be still too
+        // only finishes it, so the newspaper clipping below waits for the room to be still too
         await tab.waitForFunction(() => window.office.place === "board" && !window.office.moving, null, {timeout: 30000}).catch(() => {});
         await still(tab);
         if(!(await labelBoxes(tab)).shown)
@@ -422,8 +424,8 @@ async function leads(browser, base, size) {
         for(const e of tab.errors)
             fail(`${w}px: ${e}`);
         tab.errors = [];
-        const tag = pictureOf(boxes.find((b) => b.id === "items"));
-        await Promise.all([tab.waitForRequest((r) => r.isNavigationRequest() && /\/deadlock\/index\.html$/.test(r.url()), {timeout: 10000}).catch(() => fail(`${w}px: a click on the evidence tag didn't open #/items`)), tab.mouse.click(tag.x, tag.y)]);
+        const clip = pictureOf(boxes.find((b) => b.id === "pro"));
+        await Promise.all([tab.waitForRequest((r) => r.isNavigationRequest() && /\/deadlock\/index\.html$/.test(r.url()), {timeout: 10000}).catch(() => fail(`${w}px: a click on the newspaper clipping didn't open #/pro`)), tab.mouse.click(clip.x, clip.y)]);
 
     }
     for(const e of tab.errors)
@@ -1440,6 +1442,137 @@ async function heroFile(browser, base, [w, h], mock) {
 }
 
 
+// The evidence shelf (ONLY=shelf): the evidence tag on the board leads to it by mouse, touch and
+// keyboard; a bag for every item stands on its type's bay and tier's shelf; pointing at one (mouse,
+// tap, focus) lifts it and its card shows its numbers; the arrow keys walk the shelves; a typed name
+// brings its bag forward; the type and tier switches dim the rest; the list comes off the hook
+// with its filters and order in the address, opens directly, and Escape hangs it back up.
+const SHELF_NAMES = {
+    weapon: [["Close Quarters", "Headshot Booster", "Monster Rounds"], ["Fleetfoot", "Kinetic Dash", "Slowing Bullets"], ["Burst Fire", "Toxic Bullets"], ["Crippling Headshot", "Silencer", "Lucky Shot"]],
+    vitality: [["Extra Health", "Extra Regen"], ["Battle Vest", "Healing Rite", "Enduring Speed"], ["Metal Skin", "Return Fire"], ["Colossus", "Diviner's Kevlar"]],
+    spirit: [["Extra Spirit", "Mystic Burst"], ["Improved Cooldown", "Mystic Vulnerability"], ["Ethereal Shift", "Knockdown"], ["Boundless Spirit", "Magic Carpet"]],
+};
+const SHELF_ITEMS = Object.entries(SHELF_NAMES).flatMap(([slot, tiers]) => tiers.flatMap((names, t) => names.map((name) => ({slot, tier: t + 1, name}))))
+    .map((it, i) => ({...it, id: 100 + i, cost: 800 * 2 ** (it.tier - 1)}));
+const SHELF_SNAPSHOT = JSON.stringify({generated_at: Math.floor(Date.now() / 1000) - 60,
+    assets: {heroes: {1: {name: "Test Hero", icon: ""}}, items: Object.fromEntries(SHELF_ITEMS.map((it) => [it.id, {name: it.name, slot: it.slot, tier: it.tier, cost: it.cost, icon: ""}]))},
+    general: {window: {days: 7}, groups: {all: {player_rows: 10000, heroes: []}},
+        items: SHELF_ITEMS.map((it, i) => ({item_id: it.id, matches: 400 + i * 97, wins: 0, win_rate: 0.44 + i * 0.004, avg_buy_s: 300 + i * 50, wr_early: i % 3 ? 0.5 + i * 0.002 : null, wr_late: 0.49}))},
+    pro: {players: [], cohorts: {pro: {items: [{item_id: 100, buy_rate: 0.4, win_rate: 0.55}]}}}});
+
+
+async function shelf(browser, base, [w, h]) {
+
+    const say = (msg) => fail(`${w}px shelf: ${msg}`);
+    const phone = w < 600;
+    const ctx = await browser.newContext({viewport: {width: w, height: h}, hasTouch: phone});
+    const tab = await ctx.newPage();
+    tab.setDefaultTimeout(120000);
+    const errors = [];
+    tab.on("pageerror", (e) => errors.push(e.message));
+    await tab.route("**/*", (route) => /snapshot\.json/.test(route.request().url())
+        ? route.fulfill({contentType: "application/json", body: SHELF_SNAPSHOT}) : offline(route));
+    const at = (hash) => tab.goto(base + "deadlock/next/index.html" + hash).then(() => tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000}));
+    const rest = (what) => tab.waitForFunction(() => window.office.place === "shelf" && !window.office.moving && document.body.dataset.data === "ready"
+        && !document.getElementById("shelf").classList.contains("away"), null, {timeout: 30000, polling: 200}).catch(() => say(`${what}: it never came to rest at the shelf`));
+    const shot = (name) => tab.screenshot({path: path.join(shots, `shelf-${name}-${w}.png`)});
+    const pointed = () => tab.evaluate(() => window.officeControl.shelf.pointed);
+    const nameOf = (i) => tab.evaluate((i) => window.officeShelf.rows[i]?.name, i);
+    await at("#/");
+
+    // the evidence tag on the board: a click (a tap on a phone) on its label walks to the shelf
+    const label = tab.locator('#leads a[href="#/items"]');
+    if(!(await label.count()))
+        say("the board has no label leading to the shelf");
+    await tab.evaluate(() => (window.officeControl.holdAt = 0.5));
+    await (phone ? label.tap() : label.click());
+    await tab.waitForFunction(() => window.office.moving && window.office.progress >= 0.45, null, {timeout: 15000}).catch(() => say("no walk to the shelf"));
+    await shot("walk");
+    await tab.evaluate(() => window.officeControl.finish());
+    await rest("from the board");
+    if(!(await tab.evaluate(() => location.hash === "#/items")))
+        say("the shelf's address isn't #/items");
+    await tab.waitForFunction((n) => document.querySelectorAll(".ev-bag").length === n, SHELF_ITEMS.length, {timeout: 10000}).catch(() => say(`not every item stands in a bag (${SHELF_ITEMS.length})`));
+    // bags stand by type, then tier: the first is the cheapest weapon, the last the dearest spirit item
+    if(await nameOf(0) !== "Close Quarters" || await nameOf(SHELF_ITEMS.length - 1) !== "Magic Carpet")
+        say(`the bags stand in another order (${await nameOf(0)} first, ${await nameOf(SHELF_ITEMS.length - 1)} last)`);
+    if(await tab.evaluate(() => window.office.calls) > 150)
+        say(`${await tab.evaluate(() => window.office.calls)} draw calls at the shelf`);
+    await shot("rest");
+
+    // pointing at a bag lifts it and shows its card with its numbers
+    const bag = (i) => tab.locator(`.ev-bag[data-i="${i}"]`);
+    if(phone)
+        await bag(4).tap();
+    else
+        await bag(4).hover();
+    await tab.waitForTimeout(600);
+    const card = await tab.evaluate(() => !document.querySelector(".ev-card").hidden && document.querySelector(".ev-card").textContent);
+    if(await pointed() !== 4 || !card || !card.includes(await nameOf(4)) || !/Win rate\s*\d+\.\d%/i.test(card))
+        say(`pointing at bag 4 shows ${JSON.stringify(card)} (pointed ${await pointed()})`);
+    await shot("point");
+
+    // the arrow keys walk along the shelf and down a tier
+    await bag(0).focus();
+    await tab.keyboard.press("ArrowRight");
+    if(await pointed() !== 1)
+        say(`ArrowRight from the first bag points at ${await pointed()}`);
+    await tab.keyboard.press("ArrowDown");
+    const down = await tab.evaluate(() => window.officeShelf.rows[window.officeControl.shelf.pointed]);
+    if(down?.tier !== 2 || down?.slot !== "weapon")
+        say(`ArrowDown from tier I lands on ${JSON.stringify(down?.name)}`);
+
+    // a typed name brings its bag forward and keeps it in the address
+    await tab.fill(".ev-find input", "metal");
+    await tab.waitForTimeout(400);
+    if(await nameOf(await pointed()) !== "Metal Skin" || !(await tab.evaluate(() => location.hash.includes("find=metal"))))
+        say(`typing "metal" brings ${await nameOf(await pointed())} forward, address ${await tab.evaluate(() => location.hash)}`);
+    await tab.fill(".ev-find input", "");
+
+    // the type switch dims the other bays (and frames the spirit bay)
+    await tab.click('.ev-panel a[data-turn="slot-spirit"]');
+    await tab.waitForFunction(() => location.hash.includes("slot=spirit"), null, {timeout: 5000}).catch(() => say("the spirit switch doesn't change the address"));
+    const out = await tab.evaluate(() => [...document.querySelectorAll(".ev-bag")].filter((b) => b.classList.contains("out")).length);
+    if(out !== SHELF_ITEMS.filter((it) => it.slot !== "spirit").length)
+        say(`${out} bags are dimmed by the spirit switch`);
+    if(await tab.evaluate(() => window.officeControl.shelf.bay) !== 2)
+        say("the camera doesn't turn to the spirit bay");
+
+    // the list, opened directly with its filters and order; Escape hangs it up, then leaves
+    await at("#/items?slot=vitality&tier=2&view=list&sort=wr&dir=asc");
+    await rest("opened directly");
+    await tab.waitForFunction(() => !document.querySelector(".ev-list").hidden && document.querySelector(".ev-list tbody"), null, {timeout: 10000}).catch(() => say("the list isn't out"));
+    const rows = await tab.evaluate(() => [...document.querySelectorAll(".ev-list tbody tr")].map((r) => [r.querySelector("th").textContent, r.children[3].textContent]));
+    const want = SHELF_ITEMS.filter((it) => it.slot === "vitality" && it.tier === 2).map((it) => it.name);
+    if(rows.length !== want.length || rows.some(([n]) => !want.some((x) => n.startsWith(x))) || rows.some((r, i) => i && parseFloat(r[1]) < parseFloat(rows[i - 1][1])))
+        say(`the list holds ${JSON.stringify(rows)}`);
+    if(!(await tab.evaluate(() => document.getElementById("back").textContent.includes("Hang"))))
+        say("Back doesn't say it hangs the list up");
+    await shot("list");
+    await tab.keyboard.press("Escape");
+    await tab.waitForTimeout(300);
+    if(!(await tab.evaluate(() => location.hash === "#/items?slot=vitality&tier=2&sort=wr&dir=asc" && document.querySelector(".ev-list").hidden)))
+        say(`Escape leaves ${await tab.evaluate(() => location.hash)}`);
+    await tab.keyboard.press("Escape");
+    await tab.waitForFunction(() => window.office.place === "board", null, {timeout: 10000}).catch(() => say("a second Escape doesn't return to the board"));
+
+    // by keyboard alone: the label takes Enter, and Enter on a bag opens today's item page
+    await tab.evaluate(() => window.officeControl.finish());
+    await tab.waitForFunction(() => !window.office.moving && !document.getElementById("leads").classList.contains("away"), null, {timeout: 10000}).catch(() => say("the board's labels don't come back"));
+    await tab.locator('#leads a[href="#/items"]').focus();
+    await tab.keyboard.press("Enter");
+    await tab.waitForTimeout(300);
+    await tab.evaluate(() => window.officeControl.finish());
+    await rest("by keyboard");
+    await bag(2).focus();
+    await Promise.all([tab.waitForURL(/deadlock\/index\.html#\/item\//, {timeout: 20000, waitUntil: "commit"}).catch(() => say("Enter on a bag doesn't open the item page")), tab.keyboard.press("Enter")]);
+    for(const e of errors)
+        say(e);
+    await ctx.close();
+
+}
+
+
 // The map table (ONLY=table): the corner of a map on the board leads to it by mouse, touch and keyboard;
 // twelve pieces stand on the map; a piece dragged ends where the pointer let go, arrow keys walk it,
 // its hero can be changed; pen, arrow, pin, erase, undo and clear work; the plan is there after a
@@ -2300,6 +2433,9 @@ try {
         if(wanted("table"))
             for(const size of SIZES)
                 await mapTable(browser, base, size);
+        if(wanted("shelf"))
+            for(const size of SIZES)
+                await shelf(browser, base, size);
         if(wanted("board"))
             for(const size of SIZES)
                 await matchBoard(browser, base, size, `http://127.0.0.1:${mockPort}`);

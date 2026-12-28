@@ -12,6 +12,8 @@ import { buildLineup, lineupView } from "./stations/lineup.js";
 import { lineupMotion } from "./stations/linemotion.js";
 import { buildProjectorWall, projectorView, projectorCorners } from "./stations/projector.js";
 import { buildTable, tableMotion, tableView, mapPoint, MAP_W, MAP_H, TOP, BULB } from "./stations/table.js";
+import { buildShelf, shelfMotion, shelfView, CLIP } from "./stations/shelf.js";
+import { TYPES, TIERS } from "../data/items.js";
 import { bake } from "./parts.js";
 import { fit, createWalker } from "./camera.js";
 import { attachPointer } from "./pointer.js";
@@ -38,7 +40,7 @@ function boardView(aspect) {
 
 // the places: the board, the cabinet's top drawer close up, that drawer pulled out seen from above,
 // the desk top from the chair, and the line-up on the right wall
-function placeViews(cabinet, desk, lineup, projector, table) {
+function placeViews(cabinet, desk, lineup, projector, table, shelf, shelfFocus) {
 
     // the cabinet: the top drawer and its label card, seen a little from the room's side
     const cabLook = cabinet.localToWorld(new THREE.Vector3(0, 1.17, 0.34));
@@ -63,6 +65,7 @@ function placeViews(cabinet, desk, lineup, projector, table) {
             lineup: lineupView(lineup),
             projector: projectorView(projector),
             table: tableView(table, fit),
+            shelf: shelfView(shelf, shelfFocus),
         },
         // where a person stands before leaning in: in front of the cabinet, beside the chair
         stands: {
@@ -71,6 +74,7 @@ function placeViews(cabinet, desk, lineup, projector, table) {
             lineup: lineup.localToWorld(new THREE.Vector3(0.3, 1.6, 3.6)),
             projector: projector.localToWorld(new THREE.Vector3(0.4, 1.6, 3.4)),
             table: table.localToWorld(new THREE.Vector3(0.2, 1.6, 1.5)),
+            shelf: shelf.localToWorld(new THREE.Vector3(0, 1.6, 3.4)),
         },
     };
 
@@ -126,7 +130,15 @@ export function createOffice(host, {onPick} = {}) {
     bake(table, table.userData.keep);
     table.position.set(-1.75, 0, 4.45);
     const pieces = tableMotion(table);
-    scene.add(board, desk, cabinet, lineup, projector, table);
+    // the evidence shelf stands against the right wall between the cabinet and the line-up
+    const shelf = buildShelf();
+    bake(shelf, shelf.userData.keep);
+    shelf.position.set(W / 2 - 0.02, 0, -0.42);
+    shelf.rotation.y = -Math.PI / 2;
+    const evidence = shelfMotion(shelf, {types: TYPES, tiers: TIERS.map((t) => ({...t, label: t.label + " souls"}))});
+    // which bay the camera frames at the shelf: null for the whole rack (a phone always frames one)
+    let shelfBay = null;
+    scene.add(board, desk, cabinet, lineup, projector, table, shelf);
     scene.updateMatrixWorld(true);
     desk.userData.bulb = desk.localToWorld(desk.userData.bulbLocal.clone());
     desk.userData.pool = desk.localToWorld(desk.userData.poolLocal.clone());
@@ -138,9 +150,14 @@ export function createOffice(host, {onPick} = {}) {
     hanging.position.copy(table.localToWorld(BULB.clone()));
     hanging.target.position.copy(table.localToWorld(new THREE.Vector3(0, TOP.y, 0)));
     scene.add(hanging, hanging.target);
+    // the evidence store's own hard lamp over the rack, without shadows
+    const store = new THREE.SpotLight(0xffffff, 14, 5.5, 0.8, 0.55, 1);
+    store.position.copy(shelf.localToWorld(new THREE.Vector3(0, 3.0, 1.7)));
+    store.target.position.copy(shelf.localToWorld(new THREE.Vector3(0, 1.0, 0.2)));
+    scene.add(store, store.target);
 
     const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 40);
-    const {views, stands} = placeViews(cabinet, desk, lineup, projector, table);
+    const {views, stands} = placeViews(cabinet, desk, lineup, projector, table, shelf, () => shelfBay);
     const walker = createWalker(camera, views, stands, {drawer: "cabinet"});
     const slide = drawerMotion(cabinet);
     const line = lineupMotion(lineup, {camera, render: () => render()});
@@ -193,6 +210,7 @@ export function createOffice(host, {onPick} = {}) {
         const shuffling = line.step(dt);
         const running = projector.userData.step(dt);
         const placing = pieces.step(dt);
+        const bagging = evidence.step(dt);
         // whoever stepped forward holds their file until it is taken, and again once it is back
         if(line.offering)
             carry.hold(line.handing);
@@ -200,7 +218,7 @@ export function createOffice(host, {onPick} = {}) {
             carry.drop();
         // the line-up is lit by its own hard lamp alone
         lights.fill.intensity = fillLight * (1 - 0.9 * line.state.light);
-        last = moving || lifting || sliding || carrying || shuffling || running || placing ? now : 0;
+        last = moving || lifting || sliding || carrying || shuffling || running || placing || bagging ? now : 0;
         // leaning over the lamp-lit desk the eye adjusts, so the folder isn't burnt out white
         const near = Math.max(0, Math.min(1, 1 - (camera.position.distanceTo(deskEye) - 0.5) / 1.1));
         renderer.toneMappingExposure = 1.05 - near * 0.78;
@@ -214,7 +232,7 @@ export function createOffice(host, {onPick} = {}) {
         office.onDraw?.();
         for(const f of office.afterDraw)
             f();
-        if((moving && !held) || lifting || sliding || carrying || shuffling || running || placing)
+        if((moving && !held) || lifting || sliding || carrying || shuffling || running || placing || bagging)
             render();
 
     };
@@ -233,7 +251,7 @@ export function createOffice(host, {onPick} = {}) {
     ro.observe(host);
     render();
 
-    attachPointer(renderer.domElement, {camera, walker, render, targets: {cabinet, desk, board, lineup, projector, table},
+    attachPointer(renderer.domElement, {camera, walker, render, targets: {cabinet, desk, board, lineup, projector, table, shelf},
         pick: (name) => onPick?.(name), hover: (id) => office.hover(id),
         // the folder's own motion counts as a move too, and a press finishes everything at once
         busy: () => carry.moving || line.moving, finish: () => office.finish()});
@@ -292,6 +310,72 @@ export function createOffice(host, {onPick} = {}) {
             const c = projectorCorners(projector);
             return {screen: c.screen.map(toScreen), rack: c.rack.map(toScreen), shelves: c.shelves.map(toScreen), reel: toScreen(c.reel)};
 
+        },
+        // the evidence shelf: set(bags) stands them, point(i) lifts one, light(fn) dims the ones left
+        // out, frame(bay) turns the camera to one bay (null: the whole rack), spots() puts each bag's
+        // front and the rack's signs on the screen
+        shelf: {
+            set(list) {
+
+                evidence.set(list);
+                render();
+
+            },
+            point(i, instant) {
+
+                evidence.point(i, instant);
+                render();
+
+            },
+            light(on) {
+
+                evidence.light(on);
+                render();
+
+            },
+            frame(bay, {instant = false} = {}) {
+
+                if(bay === shelfBay)
+                    return;
+                shelfBay = bay;
+                if(walker.state.place !== "shelf")
+                    return;
+                if(instant)
+                    walker.snap("shelf", aspect());
+                else {
+
+                    walker.walk("shelf", aspect());
+                    info.moving = true;
+
+                }
+                render();
+
+            },
+            get bay() {
+
+                return shelfBay;
+
+            },
+            get pointed() {
+
+                return evidence.pointed;
+
+            },
+            get moving() {
+
+                return evidence.moving;
+
+            },
+            spots() {
+
+                const at = (v) => toScreen(shelf.localToWorld(new THREE.Vector3(...v)));
+                return {
+                    bags: Array.from({length: evidence.count}, (_, i) => evidence.corners(i).map(at)),
+                    rack: [[-1.6, 2.3, 0.42], [1.6, 2.3, 0.42], [1.6, 0, 0.42], [-1.6, 0, 0.42]].map(at),
+                    clip: [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => at([CLIP.x + sx * CLIP.w / 2, CLIP.y + sy * CLIP.h / 2, 0.03])),
+                };
+
+            },
         },
         // a film runs: the projector's reels turn and its beam brightens for a moment (stop: at once)
         projector: {
@@ -492,6 +576,7 @@ export function createOffice(host, {onPick} = {}) {
             line.finish();
             projector.userData.stop();
             pieces.finish();
+            evidence.finish();
             render();
 
         },

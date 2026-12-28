@@ -121,6 +121,56 @@ try {
 
     }
 
+    // ------------------------------------------------ the evidence shelf
+    // every row of today's #/items (each type, tier and sort) against the register off the hook, cell by
+    // cell (an item's marks are part of its name cell in both), and every value of a row on its bag's card
+    {
+
+        const {itemsView} = await load("deadlock/items.js"), it = await load("deadlock/next/data/items.js"), ip = await load("deadlock/next/papers/items.js");
+        const snaps = [["fake API", S]];
+        if(process.env.SNAPSHOT)
+            snaps.push(["SNAPSHOT", JSON.parse(fs.readFileSync(process.env.SNAPSHOT, "utf8"))]);
+        const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+        const rowsOf = (html) => [...html.matchAll(/<tbody>([\s\S]*?)<\/tbody>/g)].flatMap((b) => [...b[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((r) => [...r[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map((c) => text(c[1]))));
+        let cells = 0;
+        for(const [from, snap] of snaps) {
+
+            const I = neu.lookups.makeLookups(snap).item;
+            const own = structuredClone(snap);
+            const ctx = {S: own, L: old.ui.lookups(own)};
+            const rows = it.itemRows(snap, I);
+            for(const slot of ["all", "weapon", "vitality", "spirit"])
+                for(const tier of ["all", "1", "2", "3", "4"])
+                    for(const sort of [undefined, ...it.SORTS])
+                        for(const dir of [undefined, "asc"]) {
+
+                            const q = {...(slot === "all" ? {} : {slot}), ...(tier === "all" ? {} : {tier}), ...(sort ? {sort} : {}), ...(dir ? {dir} : {})};
+                            const state = it.shelfState(new URLSearchParams({...q, view: "list"}).toString());
+                            const a = rowsOf(itemsView(ctx, q)), b = rowsOf(ip.listPaper(rows, state, snap.general.window?.days ?? 7));
+                            cells += a.flat().length;
+                            const at = a.findIndex((r, i) => !isDeepStrictEqual(r, b[i]));
+                            expect(a.length === b.length && at < 0, `shelf ${from} ${JSON.stringify(q)}: row ${at} is ${JSON.stringify(b[at])}, today ${JSON.stringify(a[at])}`);
+
+                        }
+            // each bag's card carries every value of its row in today's table
+            for(const [r] of [rowsOf(itemsView(ctx, {}))].flat().map((row) => [row])) {
+
+                const item = rows.find((x) => r[0] === [x.name, ...x.tags.map((t) => t.t)].join(" "));
+                const card = item && text(ip.tagCard(item));
+                expect(card && r.slice(1).every((v) => card.includes(v.replace(/^.*?(\d)/, "$1"))) && item.tags.every((t) => card.includes(t.t)), `shelf ${from}: the card of ${r[0]} lacks a value of ${JSON.stringify(r)}`);
+
+            }
+            expect(rows.length === Object.keys(snap.assets.items).filter((id) => snap.general.items.some((x) => String(x.item_id) === id)).length, `shelf ${from}: not every item with numbers has a bag`);
+
+        }
+        same(it.shelfAddress(it.shelfState("slot=spirit&tier=3&view=list&sort=wr&dir=asc&find=kev")), "#/items?slot=spirit&tier=3&view=list&sort=wr&dir=asc&find=kev", "shelf: the address changes on the way through");
+        same(it.shelfAddress(it.shelfState("slot=nope&tier=9&sort=x")), "#/items", "shelf: unknown filters are not the defaults");
+        const named = [{name: "Bullet Lifesteal"}, {name: "Slowing Bullets"}, {name: "Metal Skin"}, {name: "Diviner's Kevlar"}];
+        same(["bullet", "bul", "kev", "skin", "zz", ""].map((t) => it.findItem(named, t)?.name ?? null), ["Bullet Lifesteal", "Bullet Lifesteal", "Diviner's Kevlar", "Metal Skin", null, null], "shelf: a typed name finds the wrong item");
+        console.log(`shelf: ${cells} cells of today's items table match the register, every row on its card`);
+
+    }
+
     // ------------------------------------------------ a hero's file
     // today's page and the new file as text, on the same answers from the API: every number and every
     // word in the parts this file has must be there, as often

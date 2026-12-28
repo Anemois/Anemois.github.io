@@ -75,6 +75,10 @@
         href="./css/matchtable.css"
     >
 
+    <link
+        rel="stylesheet"
+        href="./css/shelf.css"
+    >
     <link rel="modulepreload" href="../../lib/three.js">
     <link rel="modulepreload" href="./office/room.js">
 
@@ -88,7 +92,7 @@
     <main
         id="office"
         class="office"
-        aria-label="A detective's office: a board of eight leads on the wall, a desk, a filing cabinet and a police line-up"
+        aria-label="A detective's office: a board of eight leads on the wall, a desk, a filing cabinet, a police line-up, a projector, a map table and an evidence shelf"
     ></main>
 
     <!-- the labels under the leads on the board, lined up with them while the camera rests there -->
@@ -194,6 +198,14 @@
         inert
     ></section>
 
+    <!-- the evidence shelf: the switches, a button over each bag, the tag card and the register (shelfroom.js) -->
+    <section
+        id="shelf"
+        class="shelf away"
+        aria-label="The evidence shelf: every item"
+        inert
+    ></section>
+
     <!-- the places in the room as real links, for the keyboard; shown when one has focus -->
     <nav
         class="places"
@@ -206,6 +218,7 @@
         <a href="#/heroes">The line-up</a>
         <a href="#/matches">The projector</a>
         <a href="#/board">The map table</a>
+        <a href="#/items">The evidence shelf</a>
 
     </nav>
 

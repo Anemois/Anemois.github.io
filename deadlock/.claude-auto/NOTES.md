@@ -31,6 +31,11 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, goal 19 (evidence shelf).** The evidence tag leads to a steel rack on the right wall (`#/items`, place "shelf"): `stations/shelf.js`
+  (3 bays x 4 tier shelves, bags/insides/tags as 3 instanced meshes; the tag reads its cell of one canvas sheet through the instance colour
+  (r, g = cell, b = how lit), the store's own lamp), `shelfroom.js` (a link over each bag; mouse/focus/tap points, arrows walk, typed name, filters,
+  `?view=list` register; a narrow screen frames one bay), `data/items.js`, `papers/items.js`, `css/shelf.css`. Picking a bag opens today's item
+  page until goal 20. data.mjs (SNAPSHOT=) compares every cell of today's table; office.mjs `ONLY=shelf`. Lit store lamp may want softening (goal 25).
 - **Dec 28, goal 18 (a match plays on the table).** The match file's Board tab (and every time in the review) leads to the table
   (`#/match/<id>?tab=board&t=&m=&c=&f=`): `match/board.js` (`boardOf` in the file as `F.board`, `boardAt`, `jumpFrom`, `CASES`), `matchtable.js`
   (timeline, counts, case line, "To strategy board" = `officeTable.adopt()`), `css/matchtable.css`. Space plays, arrows step, PageUp/Down jump;
@@ -51,8 +56,3 @@ missing or blocked, what the next run must know.
   matches.js soulsGraph/objectivesCard, same words), `css/review.css`; `matchFile` now carries `A` (analyseMatch), `graph`, `objs`.
   The left page holds the verdict line and the players (desktop); the phone picks by the Player select. A sheet without data
   is left out. Board times still open today's board (goal 18); souls, lanes, time, deaths link to today's page (goal 16).
-- **Dec 28, goal 14 (match analysis rewritten).** Nothing visible changes. `next/match/analyse.js` (`analyseMatch(mi, {itemCost, dists,
-  brawl})`, today's answer) joins one file per question; `study.js` holds the retired rules' cases for study.mjs (goal 27 points it there).
-  `dev/deadlock/analysis.mjs <study folders>` compares everything with today's: 30 s for 360 matches from local disk.
-  Odd but kept: usual buy times no longer change any finding, so `analyseMatch` doesn't take them; a teammate who died in the same
-  second still counts as the living ally nearby. office.mjs `projector` and `hero` time out on a busy CPU: run them alone (both then pass).
