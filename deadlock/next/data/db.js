@@ -22,14 +22,32 @@ const ANSWER_MS = 20000;
 
 // ---------------------------------------------------------------- what stays in the browser
 
-// IndexedDB "deadlock", store "files": one record a file name, {name, v, hash, boot, t, content}. Where
-// the browser refuses it (private windows, a full disk) every call simply finds or keeps nothing.
-export function browserStore(open = () => globalThis.indexedDB.open("deadlock", 1)) {
+// The stores of IndexedDB "deadlock": what a record is found by, and how many stay (the ones opened last).
+//   files     {name, v, hash, boot, t, content}
+//   players   what dossier.js holds of one player, with the time they were last opened
+const STORES = { files: { key: "name" }, players: { key: "id", most: 30 } };
+// one more with every change to STORES. Whatever a browser already has stays
+const BASE = 2;
+
+// -> {files, players}, each {get(keys), put(records), drop(keys)}. Where the browser refuses the database
+// (private windows, a full disk) every call simply finds or keeps nothing.
+export function browserStores(open = () => globalThis.indexedDB.open("deadlock", BASE)) {
 
     const base = new Promise((done, lost) => {
 
         const ask = open();
-        ask.onupgradeneeded = () => ask.result.createObjectStore("files", { keyPath: "name" });
+        ask.onupgradeneeded = () => {
+
+            for(const [name, { key, most }] of Object.entries(STORES))
+                if(!ask.result.objectStoreNames.contains(name)) {
+
+                    const s = ask.result.createObjectStore(name, { keyPath: key });
+                    if(most)
+                        s.createIndex("opened", "opened");
+
+                }
+
+        };
         ask.onsuccess = () => {
 
             // a newer page in another tab wants another version: let it
@@ -43,24 +61,33 @@ export function browserStore(open = () => globalThis.indexedDB.open("deadlock", 
     base.catch(() => {});
 
     // one transaction: `work` gets the store and may give back a function that reads the outcome
-    const run = (mode, work) => base.then((db) => new Promise((done, lost) => {
+    const run = (name, mode, work) => base.then((db) => new Promise((done, lost) => {
 
-        const t = db.transaction("files", mode), read = work(t.objectStore("files"));
+        const t = db.transaction(name, mode), read = work(t.objectStore(name));
         t.oncomplete = () => done(read?.());
         t.onerror = t.onabort = () => lost(t.error);
 
     }));
 
-    return {
-        get: (names) => run("readonly", (s) => {
+    return Object.fromEntries(Object.entries(STORES).map(([name, { most }]) => [name, {
+        get: (keys) => run(name, "readonly", (s) => {
 
-            const asks = names.map((n) => s.get(n));
+            const asks = keys.map((k) => s.get(k));
             return () => asks.map((a) => a.result).filter(Boolean);
 
         }).catch(() => []),
-        put: (records) => run("readwrite", (s) => void records.forEach((r) => s.put(r))).catch(() => {}),
-        drop: (names) => run("readwrite", (s) => void names.forEach((n) => s.delete(n))).catch(() => {}),
-    };
+        put: (records) => run(name, "readwrite", (s) => {
+
+            records.forEach((r) => s.put(r));
+            if(!most)
+                return;
+            // the keys, longest ago first
+            const all = s.index("opened").getAllKeys();
+            all.onsuccess = () => all.result.slice(0, -most).forEach((k) => s.delete(k));
+
+        }).catch(() => {}),
+        drop: (keys) => run(name, "readwrite", (s) => void keys.forEach((k) => s.delete(k))).catch(() => {}),
+    }]));
 
 }
 
@@ -72,7 +99,7 @@ const NOTHING = { get: async () => [], put: async () => {}, drop: async () => {}
 
 // `roots`: the v2/ folders to read, the one with the newest index wins (a page on this machine also has
 // what compile.mjs wrote beside it); `first`: the first root's index, already asked for by the page's
-// <head>; `store`: browserStore()
+// <head>; `store`: browserStores().files
 export function openFiles({ roots, first = null, store = NOTHING, fetchImpl = (...x) => globalThis.fetch(...x), clock = Date.now }) {
 
     // the newest record of every file read in this page, the answers on their way, and the files the last

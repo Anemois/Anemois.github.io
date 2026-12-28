@@ -280,7 +280,12 @@ Checked with `speed.mjs` on the same recording. A goal that breaks its line isn'
    needs 3); players and matches take names, items and heroes from the small files too, their own calls are as before
 5. **A player in two waves.** As above, with players kept. Done when: the budget's player line holds; every sheet shows the
    same numbers as before on the recorded player; opening them again shows the file in 0.3 s and asks only for newer
-   matches; Analysis asks at most 20 requests the first time and none the second time that day. Status: open
+   matches; Analysis asks at most 20 requests the first time and none the second time that day. Status: done Dec 29, on
+   claude-auto. Changes to the text above: the everyone-in-the-game rows come in two halves (places 20 KB for the
+   Overview, lanes and samples only for Laning and Analysis); mates and rivals are asked for when their block comes into
+   view; a player with street brawl games needs 9 requests, not 8 (its own typical players). The Analysis sheet's item
+   timing alone took 35 slow lookups, and no other question gives the same number, so it now waits for a press
+   (`&timing=1`) and then stays for the day
 6. **A match in one wave.** Kept for good, typical players from the job's file, names typed in when they come. Done when:
    the budget's match line holds, the second visit makes no API request, and all findings are the same (`analysis.mjs`).
    Status: open

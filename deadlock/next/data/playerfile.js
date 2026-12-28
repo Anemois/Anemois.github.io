@@ -3,6 +3,9 @@
 // The numbers come from playerform.js.
 
 import { analyse } from "./playerform.js";
+import { isBrawl, modeOf, wonHist } from "./modes.js";
+
+export { modeOf, wonHist };
 
 export const SHEETS = [
     {k: "overview", label: "Overview"}, {k: "heroes", label: "Heroes"}, {k: "performance", label: "Performance"},
@@ -13,8 +16,6 @@ export const TYPED = SHEETS.map((t) => t.k);
 export const MODES = [{k: "all", label: "All modes"}, {k: "ranked", label: "Ranked"}, {k: "standard", label: "Standard"}, {k: "streetbrawl", label: "Street Brawl"}];
 export const RANGES = [{k: "20", label: "Last 20"}, {k: "50", label: "Last 50"}, {k: "all", label: "Last 100"}];
 export const RESULTS = [{k: "all", label: "All"}, {k: "win", label: "Wins"}, {k: "loss", label: "Losses"}];
-
-const isBrawl = (m) => m.game_mode === "StreetBrawl" || m.game_mode === 4;
 
 
 // the address's query (`?tab=...&mode=...`) -> the state, with today's defaults and old names
@@ -28,6 +29,8 @@ export function fileState(query = "") {
         range: ["20", "all"].includes(q.range) ? q.range : "50",
         result: ["win", "loss"].includes(q.result) ? q.result : "all",
         hero: q.hero && Number(q.hero) ? Number(q.hero) : null,
+        // the Analysis sheet's item timing: two or three slow lookups for each core item, so only when asked for
+        timing: q.timing === "1",
     };
 
 }
@@ -47,34 +50,25 @@ export function fileAddress(id, state) {
         q.set("result", state.result);
     if(state.hero)
         q.set("hero", state.hero);
+    if(state.timing && state.tab === "analysis")
+        q.set("timing", "1");
     const s = q.toString();
     return `#/player/${id}${s ? "?" + s : ""}`;
 
 }
 
 
-// which of the four modes a game is; detailed rows name the modes, the match history numbers them
-export function modeOf(m) {
-
-    if(![1, 4, "Ranked", "Unranked"].includes(m.match_mode))
-        return null;
-    if(isBrawl(m))
-        return "streetbrawl";
-    return m.match_mode === 4 || m.match_mode === "Ranked" ? "ranked" : "standard";
-
-}
+// whether a game is in the mode and passes every filter of `state`; `won`: how it went
+const inMode = (state) => (m) => modeOf(m) && (state.mode === "all" || modeOf(m) === state.mode);
+const picked = (state) => (m, won) => (state.hero == null || m.hero_id === state.hero) && (state.result === "all" || won === (state.result === "win"));
 
 
-// penalised players lose even when their team won (outcome 2 to 4); 0 means unknown
-export const wonHist = (m) => (m.player_match_outcome === 1 ? true : m.player_match_outcome >= 2 && m.player_match_outcome <= 4 ? false : m.match_result === m.player_team);
-
-
-// `P`: loadPlayer's answer. Gives the detailed games in the mode (`all`), those after every filter
-// (`rows`, scored in `A`), the match history after the filters (`hist`) and the heroes to pick from.
+// `P`: a dossier's P (dossier.js) with the typical players. Gives the detailed games in the mode (`all`),
+// those after every filter (`rows`, scored in `A`), the match history after the filters (`hist`) and the
+// heroes to pick from.
 export function fileGames(P, state) {
 
-    const modeOk = (m) => modeOf(m) && (state.mode === "all" || modeOf(m) === state.mode);
-    const pick = (m, won) => (state.hero == null || m.hero_id === state.hero) && (state.result === "all" || won === (state.result === "win"));
+    const modeOk = inMode(state), pick = picked(state);
     const all = P.games.filter(modeOk);
     let rows = all.filter((r) => pick(r, r.won));
     rows = state.range === "all" ? rows : rows.slice(0, Number(state.range));
@@ -84,3 +78,46 @@ export function fileGames(P, state) {
     return {all, rows, A, hist, heroIds};
 
 }
+
+
+// the newest ranked games after the filters, for the Overview's climb
+const CLIMB = 30;
+export function climbOf(P, state) {
+
+    const modeOk = inMode(state), pick = picked(state);
+    return P.climb.filter((m) => modeOk(m) && pick(m, wonHist(m))).slice(0, CLIMB);
+
+}
+
+
+// ---------------------------------------------------------------- in two waves
+
+const READS = { overview: ["lobbies"], heroes: ["older"], performance: ["lobbies"], laning: ["lobbies", "lanes"], analysis: ["lobbies", "lanes", "more"], economy: [], builds: ["more"] };
+
+
+// The parts of the dossier a sheet reads beside the first wave
+export function partsOf(P, state) {
+
+    const parts = READS[state.tab];
+    if(state.tab !== "overview" || P.waits.has("history") || P.waits.has("games"))
+        return parts;
+    // the short list holds the climb of nearly everyone; filters can leave it short
+    const climb = climbOf(P, state);
+    return climb.some((m) => m.unsure) || (climb.length < CLIMB && !P.wholeClimb) ? [...parts, "climb"] : parts;
+
+}
+
+
+// Whether a sheet has nothing to say yet. The Overview starts from the short list alone
+export const notYet = (P, state) => (state.tab === "overview" ? !P.history.length && !P.games.length : state.tab === "heroes" ? P.waits.has("history") || P.waits.has("older") || early(P)
+    : early(P) || (state.tab !== "performance" && READS[state.tab].some((part) => P.waits.has(part))));
+
+// no game can be scored yet: the detailed ones or the typical players are on their way
+export const early = (P) => P.waits.has("games") || P.waits.has("typical");
+
+
+// the short list's games as detailed rows, as far as it goes: no damage, so no scores
+export const earlyGames = (P) => P.history.filter(modeOf).slice(0, 100).map((m) => ({
+    match_id: m.match_id, account_id: P.id, hero_id: m.hero_id, start_time: m.start_time, duration_s: m.match_duration_s, game_mode: m.game_mode, match_mode: m.match_mode,
+    won: wonHist(m), kills: m.player_kills, deaths: m.player_deaths, assists: m.player_assists, net_worth: m.net_worth, last_hits: m.last_hits,
+}));

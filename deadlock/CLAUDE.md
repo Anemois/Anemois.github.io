@@ -28,12 +28,14 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `player.html`, `next/index.html` | Only forward old links. |
 
 In `next/data/`: `oldlinks.js` turns addresses only the flat site knew into
-today's; `scores.js`, `playerform.js` and `playerbuild.js` hold a player's
+today's; `dossier.js` asks for one player and keeps them (`playerask.js` words the
+questions, `playerfile.js` says which sheet reads what); `scores.js`, `playerform.js` and `playerbuild.js` hold a player's
 numbers; `orders.js` the same-order buy times and `BALANCE_PATCH` (move it with
 each balance patch); `itemtags.js` the marks on items; `mapdata.js` is generated
 by `dev/deadlock/mapbuild.mjs`; `v2.js` cuts the snapshot, and the answers
 `answers.js` asked in advance, into one small file per screen and reads them back; `names.js` says which screen
-reads which; `db.js` fetches and stores them (IndexedDB `deadlock`).
+reads which; `db.js` fetches and stores them, and has the stores of IndexedDB `deadlock`
+(a new store or index needs a higher `BASE`).
 The picks and shapes stay in `next/data/`, one function for page and job: change them there.
 
 **The old flat site** still opens at `old.html`, linked from nowhere, with every
@@ -50,7 +52,9 @@ then don't change it and don't import from it in `next/`.
 ## Where the data comes from
 
 - **Live in the browser**, from api.deadlock-api.com (any site may call it):
-  matches, players, leaderboard, patches, skill order and winning builds.
+  matches and players. A player comes in two waves and stays in the browser: a sheet that reads
+  something new names it in `READS` (`playerfile.js`) and `ASK` (`playerask.js`), with only the
+  fields it reads.
 - **Everything else** comes from the small files (`v2/`) on the `deadlock-data`
   branch, read through raw.githubusercontent.com. The page uses them whatever their
   age, says how old they are (`next/asof.js`), and never compiles anything itself.
@@ -77,6 +81,7 @@ node dev/deadlock/data.mjs              after any change in next/data or next/pa
 ONLY=<part> node dev/deadlock/office.mjs   the room in a browser, one part at a time (addresses, match, ...)
 node dev/deadlock/files.mjs [snapshot]  after any change to the snapshot, v2.js or a paper that reads a new number
 node dev/deadlock/db.mjs                after any change to next/data/db.js or names.js
+node dev/deadlock/dossier.mjs           after any change to dossier.js or playerask.js
 FILES=<folder> node dev/deadlock/pages.mjs   after any change in how a screen gets its numbers: every screen from the small files and from snapshot.json (record.mjs fills the folder)
 node dev/deadlock/answers.mjs           after any change to answers.js, or to what a page asks the API that the job asks too
 node dev/deadlock/hourly.mjs            after any change to the data job's timing or its workflow file

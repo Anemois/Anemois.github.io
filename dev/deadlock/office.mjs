@@ -621,31 +621,30 @@ const SEARCH_HITS = [["Anemois", 96], ["anemone_main", 114], ["AnemoiSHSR", 0], 
 const STEAM_ID = "76561198000000123", ACCOUNT = 39734395;
 
 
-// A player's file from the fake API: 1000 to 1003 come whole, 1004 without its match history's
-// people (a partial file), 1005 not at all.
+// A player's file from the fake API: 1000 to 1003 come whole, 1004 without its detailed games (a partial
+// file), 1005 not at all.
 function playerFile(route, url) {
 
     const json = (body) => route.fulfill({contentType: "application/json", body: JSON.stringify(body)});
     const gone = () => route.fulfill({status: 404, body: "{}"});
     const ids = (url.searchParams.get("account_ids") || "").split(",").map(Number);
     const m = url.pathname.match(/^\/v1\/players\/(\d+)\/([a-z-]+)$/);
-    const id = m ? Number(m[1]) : ids[0];
+    const asks = url.pathname === "/v1/graphql" ? JSON.parse(route.request().postData()).query : "";
+    const id = m ? Number(m[1]) : asks ? Number(asks.match(/account_id: \{eq: (\d+)/)?.[1]) : ids[0];
     if(id === 1005)
         return gone();
+    if(asks.includes("history: "))
+        return json({data: {history: Array.from({length: 30}, (_, i) => ({match_id: 500 - i, hero_id: 1 + (i % 4), start_time: 1766800000 - i * 3600,
+            match_mode: "Ranked", game_mode: "Normal", player_team: "Team0", match_result: i % 3 ? 0 : 1, player_match_outcome: i % 3 ? "Win" : "Loss",
+            player_kills: 5 + (i % 4), player_deaths: 3, player_assists: 8, net_worth: 30000, last_hits: 90, match_duration_s: 1900, ranked_display_badge: 104 + Math.floor(i / 10), ranked_delta: 100}))}});
+    if(asks)
+        return id === 1004 && asks.includes("games: ") ? gone() : json({data: {}});
     if(url.pathname === "/v1/players/steam")
         return json(ids.map((a) => ({account_id: a, personaname: SEARCH_HITS[a - 1000]?.[0] || `Mate ${a}`})));
-    if(url.pathname === "/v1/graphql")
-        return json({data: {match_players: []}});
     if(!m)
         return json([]);
     if(m[2] === "rank")
         return json({badge: 114});
-    if(m[2] === "match-history")
-        return json(Array.from({length: 30}, (_, i) => ({account_id: id, match_id: 500 - i, hero_id: 1 + (i % 4), start_time: 1766800000 - i * 3600,
-            match_mode: 4, game_mode: 1, player_team: 0, match_result: i % 3 ? 0 : 1, player_match_outcome: i % 3 ? 1 : 2,
-            player_kills: 5 + (i % 4), player_deaths: 3, player_assists: 8, match_duration_s: 1900, ranked_display_badge: 110 + Math.floor(i / 10)})));
-    if(id === 1004)
-        return gone();
     if(m[2] === "mate-stats")
         return json([{mate_id: 1002, wins: 3, matches_played: 5}]);
     if(m[2] === "enemy-stats")
@@ -1034,6 +1033,8 @@ async function fileSheets(browser, base, [w, h], mock) {
         return r ? route.fulfill({status: r.status, contentType: "application/json", body: await r.text()}) : route.abort();
 
     });
+    const asked = [];
+    tab.on("request", (r) => asked.push(r.url() + (r.postData() || "")));
     const id = 1049966963;
     const sheet = () => tab.evaluate(() => {
 
@@ -1084,6 +1085,13 @@ async function fileSheets(browser, base, [w, h], mock) {
     if(s.hash !== `#/player/${id}` || s.current !== "Overview" || s.focus !== "overview")
         fail(`${w}px: two Left arrows gave ${JSON.stringify(s)}`);
     await tab.screenshot({path: path.join(shots, `file-overview-${w}.png`)});
+    // the people played with are asked for only when their block at the end comes near
+    if(asked.some((u) => /mate-stats/.test(u)))
+        fail(`${w}px: the people played with are asked for before anyone reads that far`);
+    await tab.evaluate(() => document.querySelector("#folder-sheet .company").scrollIntoView());
+    if(!(await tab.waitForFunction(() => /Mate |Player 10000001|10000001/.test(document.querySelector("#folder-sheet .company .people")?.textContent || ""), null, {timeout: 10000}).catch(() => null)))
+        fail(`${w}px: the people played with don't come: ${await tab.evaluate(() => document.querySelector("#folder-sheet .company")?.textContent)}`);
+    await tab.evaluate(() => (document.querySelector("#folder-sheet").scrollTop = 0));
 
     // a filter changes the sheet and the address, in place
     const before = s.count;
@@ -1144,6 +1152,17 @@ async function fileSheets(browser, base, [w, h], mock) {
         if(lost.length || /didn't come|could not be loaded/.test(text))
             fail(`${w}px: the ${label} sheet lacks ${lost.join(", ")}: ${text.slice(0, 300)}`);
         await tab.screenshot({path: path.join(shots, `file-${k}-${w}.png`)});
+        // the item timing takes many slow lookups, so it waits for a press, on the same sheet
+        if(k === "analysis") {
+
+            const lookups = () => asked.filter((u) => /item-stats/.test(u)).length, was = lookups();
+            const press = '#folder-sheet .findings a[data-turn="timing"]';
+            await (w < 500 ? tab.tap(press) : tab.click(press));
+            const said = await tab.waitForFunction(() => document.querySelector("#folder-sheet .findings")?.textContent.match(/Core items sooner than \d+%/)?.[0], null, {timeout: 30000}).then((x) => x.jsonValue()).catch(() => null);
+            if(was || !said || !lookups() || (await sheet()).hash !== `#/player/${id}?tab=analysis&timing=1`)
+                fail(`${w}px: the item timing: ${was} lookups before the press, ${lookups()} after it, "${said}"`);
+
+        }
 
     }
     // the Heroes sheet's K / D / A line stays on one line beside its numbers

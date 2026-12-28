@@ -35,6 +35,12 @@ const base = `http://127.0.0.1:${port}`;
 let failed = 0, passed = 0;
 const expect = (ok, msg) => (ok ? passed++ : (failed++, console.error("FAIL:", msg)));
 const same = (a, b, msg) => expect(isDeepStrictEqual(a, b), msg);
+const until = async (done) => {
+
+    for(let n = 0; !done() && n < 2000; n++)
+        await new Promise((r) => setTimeout(r, 5));
+
+};
 // a hero's records asked live, as the page does with the whole snapshot in hand: {orders, builds, changes}, promises
 const records = (neu, S, api, cache, id) => neu.herofile.heroRecords({api, cache, withPros: async () => ({S})}, {S, L: neu.lookups.makeLookups(S), names: []}, id).live;
 
@@ -45,7 +51,7 @@ try {
 
     const old = {core: await load("deadlock/core.js"), ui: await load("deadlock/ui.js"), player: await load("deadlock/player.js"), view: await load("deadlock/deadlock.js")};
     const neu = {client: await load("deadlock/next/data/client.js"), cache: await load("deadlock/next/data/cache.js"), lookups: await load("deadlock/next/data/lookups.js"),
-        players: await load("deadlock/next/data/players.js"), snapshot: await load("deadlock/next/data/snapshot.js"),
+        players: await load("deadlock/next/data/players.js"), dossier: await load("deadlock/next/data/dossier.js"), snapshot: await load("deadlock/next/data/snapshot.js"),
         herofile: await load("deadlock/next/data/herofile.js"), orders: await load("deadlock/next/data/orders.js"), reels: await load("deadlock/next/data/reels.js")};
     // links from before the office: only the forms the flat site alone knew change
     {
@@ -690,23 +696,46 @@ try {
         let caught = null;
         const ctx = {S, L: old.ui.lookups(structuredClone(S)), api: old.core.makeClient({base}), live: (k, fn) => fn().then((v) => (k.startsWith("player-") ? (caught = v) : v))};
         await old.player.playerView(ctx, String(id), {}).catch((e) => console.log("today's player page:", e.message));
-        const cache = neu.cache.makeCache();
-        const P = await neu.players.loadPlayer(neu.client.makeClient({base}), id, {cache});
+        // everything a dossier can hold of a player, once nothing more is on its way
+        const whole = async (api, who) => {
+
+            const d = neu.dossier.openDossiers({api}).open(who);
+            d.want(["lobbies", "lanes", "more", "older", "climb", "people"]);
+            await until(() => !d.busy);
+            return d.P;
+
+        };
+        const P = await whole(neu.client.makeClient({base}), id);
         expect(caught && P, "player: one of the two codes loaded nothing");
+        // only what the sheets read is asked for, so a row is held against the same fields of the old one
+        const fields = (got, was) => was && Object.fromEntries(Object.keys(got).map((k) => [k, was[k] ?? null]));
+        const rows = (got, was, what) => {
+
+            same(got.length, was.length, `player: ${what}: how many`);
+            same(got, got.map((r, i) => fields(r, was[i])), `player: ${what} differ`);
+
+        };
         same(P.profile, caught.profile, "player: profile differs");
         same(P.rank, caught.rank, "player: rank differs");
         same(P.range, caught.group, "player: rank range differs");
-        same(P.history, caught.history, "player: match history differs");
-        same(P.games, caught.rows, "player: detailed games differ");
-        same(P.lobbies, caught.lobbies, "player: lobbies differ");
-        same(P.typical, caught.dists, "player: typical players differ");
-        same(P.typicalBrawl, caught.brawl, "player: street brawl typical players differ");
-        same(P.mates, caught.mates, "player: mates differ");
-        same(P.rivals, caught.enemies, "player: rivals differ");
-        same(P.names, caught.names, "player: names differ");
+        expect(P.history.length > 200 && P.whole, "player: the history stops at the short list");
+        const unranked = (list) => list.map(({ranked_display_badge, ...r}) => r);
+        rows(unranked(P.history), unranked(caught.history), "the match history");
+        const climbed = caught.history.filter((m) => m.match_mode === 4 && m.ranked_display_badge);
+        same(P.climb.map((m) => [m.match_id, m.ranked_display_badge]), climbed.map((m) => [m.match_id, m.ranked_display_badge]), "player: the ranks after the ranked games differ");
+        expect(climbed.length > 200 && new Set(climbed.map((m) => m.ranked_display_badge)).size > 2, "player: the fake climb is too short or flat to test");
+        rows(P.games, caught.rows, "the detailed games");
+        same(Object.keys(P.lobbies), Object.keys(caught.lobbies), "player: other lobbies");
+        const bySlot = (list) => list.slice().sort((a, b) => a.player_slot - b.player_slot);
+        for(const [m, list] of Object.entries(P.lobbies))
+            rows(bySlot(list), bySlot(caught.lobbies[m]), `the lobby of ${m}`);
+        rows(P.mates, caught.mates, "the mates");
+        rows(P.rivals, caught.enemies, "the rivals");
+        same(Object.entries(P.names).map(([k, x]) => [k, x.personaname]), Object.entries(caught.names).map(([k, x]) => [k, x.personaname]), "player: names differ");
         same(P.missing, [], "player: a part is missing on a working API");
         expect(P.games.length > 0 && Object.keys(P.lobbies).length > 0 && !P.noGames, "player: the fake player has no games");
-        expect((await neu.players.loadPlayer(null, id, {cache})) === P, "player: a second visit calls the API again");
+        // the typical players come from the hourly job's files (answers.mjs holds those against the API)
+        Object.assign(P, {typical: caught.dists, typicalBrawl: caught.brawl});
         console.log(`player ${id}: ${P.games.length} games, ${Object.keys(P.lobbies).length} lobbies, ${P.history.length} in history, all parts the same`);
 
         // the file's seven sheets: every number on today's tab, with every filter, is on the sheet
@@ -749,6 +778,7 @@ try {
                     // the Analysis and Builds sheets wait for more records, asked as the desk asks them
                     const extra = await px.sheetExtra(tab, {S, api: newApi, cache: newCache, P, rows: pf.fileGames(P, state).rows, hero: state.hero});
                     expect(!px.NEEDS_MORE.includes(tab) || extra, `file ${tab}: no extra records came from the fake API`);
+                    expect(!pf.notYet(P, state), `file ${tab}: still waits for something`);
                     const now = file.filePaper(P, state, {H, I, patches, extra});
                     const a = numbers(typeof was === "string" ? was : ""), b = numbers(now);
                     const lost = [...a].filter(([t, n]) => (b.get(t) || 0) < n).map(([t, n]) => `${t}×${n - (b.get(t) || 0)}`);
@@ -764,13 +794,13 @@ try {
 
         // a broken rank and match history are named, and an account with nothing is told apart
         const real = neu.client.makeClient({base});
-        const broken = {gql: real.gql, get: (p, q) => (/\/rank$|match-history/.test(p) ? Promise.reject(new Error("HTTP 500")) : real.get(p, q))};
-        const B = await neu.players.loadPlayer(broken, id);
+        const broken = {gql: (q) => (/history: match_history/.test(q) ? Promise.reject(new Error("HTTP 500")) : real.gql(q)), get: (p, q) => (/\/rank$/.test(p) ? Promise.reject(new Error("HTTP 500")) : real.get(p, q))};
+        const B = await whole(broken, id);
         same(B.missing.sort(), ["history", "rank"], "player: failed parts are not named");
-        const emptyApi = {gql: async () => ({match_players: []}), get: async (p) => (/rank$/.test(p) ? {badge: 0} : [])};
-        const E = await neu.players.loadPlayer(emptyApi, 5);
+        const emptyApi = {gql: async () => ({}), get: async (p) => (/rank$/.test(p) ? {badge: 0} : [])};
+        const E = await whole(emptyApi, 5);
         expect(E.noGames && !E.missing.length && E.profile === null, "player: an account with no games is not told apart");
-        const downAll = await neu.players.loadPlayer(neu.client.makeClient({base: "http://127.0.0.1:1", tries: 0}), 5);
+        const downAll = await whole(neu.client.makeClient({base: "http://127.0.0.1:1", tries: 0}), 5);
         expect(!downAll.noGames && downAll.missing.includes("games") && downAll.missing.includes("profile"), "player: a dead API reads as an account with no games");
 
     }

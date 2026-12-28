@@ -38,6 +38,8 @@ export const NEEDS = {
     people: ["pro/dlns"],
     // several heroes at once: a player's most played, a match's lanes
     heroes: (ids) => ids.map((id) => `hero/${id}`),
+    // whose typical players a game is scored against: a rank range (dossier.js), "all" or "brawl"
+    typical: (keys) => keys.map((k) => `typical/${k}`),
 };
 
 

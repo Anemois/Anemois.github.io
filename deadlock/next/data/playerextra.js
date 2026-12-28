@@ -16,8 +16,8 @@ import { winningBuilds } from "./builds.js";
 export const NEEDS_MORE = ["analysis", "builds"];
 
 
-// the context today's helpers ask for: the snapshot, the API and the live-call cache
-const context = (S, api, cache) => ({S, api, live: cache ? cache.live : (key, fn) => fn()});
+// the context the helpers ask for: the snapshot, the API and the live-call cache
+const context = (S, api, cache, onLost) => ({S, api, onLost, live: cache ? cache.live : (key, fn) => fn()});
 
 
 function byHero(rows) {
@@ -58,19 +58,29 @@ async function buildTimes(ctx, hero, games) {
 
 
 // across the three most played heroes (3+ games): on average, the share of same-order players who
-// bought each core item later than the player's usual time; null with under 3 items known
-async function itemTiming(ctx, rows) {
+// bought each core item later than the player's usual time; null with under 3 items known. Throws when
+// that is because calls failed. `S`: a view with those heroes' files
+export async function itemTiming({ S, api, cache, rows, onLost = () => {} }) {
 
+    let lost = false;
+    const ctx = context(S, api, cache, () => {
+
+        lost = true;
+        onLost();
+
+    });
     const by = byHero(rows), heroes = heroesOf("analysis", rows);
     const sets = await Promise.all(heroes.map((h) => buildTimes(ctx, h, by[h])));
     const later = sets.flatMap((x) => [...x.times.values()].filter((t) => t?.share != null).map((t) => 1 - t.share));
+    if(later.length < 3 && lost)
+        throw new Error("the buy times didn't come");
     return later.length >= 3 ? {later: avg(later), n: later.length} : null;
 
 }
 
 
-// the match analysis over the newest games with lobby data: which mistakes come back, how often
-function repeats(S, P, rows) {
+// the match analysis over the newest games with lobby data: which mistakes come back, how often. No call
+export function repeats(S, P, rows) {
 
     return recurring(rows, P.lobbies || {}, Number(P.id), {
         itemCost: (item) => S.assets.items[item]?.cost ?? null,
@@ -92,7 +102,7 @@ export function heroesOf(tab, rows, hero = null) {
 }
 
 
-// `tab`: the sheet; `S`: the snapshot, or a view of heroesOf's heroes; `P`: loadPlayer's answer; `rows`: fileGames' rows; `hero`: the
+// `tab`: the sheet; `S`: the snapshot, or a view of heroesOf's heroes; `P`: the player (playerfile.js); `rows`: fileGames' rows; `hero`: the
 // hero filter. -> what that sheet needs beyond the games, or null for a sheet that needs nothing.
 export async function sheetExtra(tab, { S, api, cache, P, rows, hero = null }) {
 
@@ -100,7 +110,7 @@ export async function sheetExtra(tab, { S, api, cache, P, rows, hero = null }) {
         return null;
     const ctx = context(S, api, cache);
     if(tab === "analysis")
-        return {timing: await itemTiming(ctx, rows), repeats: repeats(S, P, rows)};
+        return {timing: await itemTiming({ S, api, cache, rows }), repeats: repeats(S, P, rows)};
 
     // builds: the picked hero, else the three most played (3+ games)
     const by = byHero(rows), heroes = heroesOf(tab, rows, hero);

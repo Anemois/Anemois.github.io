@@ -6,11 +6,10 @@
 // While the branch has no small files, or one can't be had, the view holds the whole snapshot.json
 // instead: `S.heroes`, `S.ladders`, `S.patches` and `S.pro.wins` are then undefined, as they are in a
 // small file whose answer never came, and the screens ask the API themselves.
-// `?data=<url>` reads another snapshot.json and the v2/ beside it (first.js), `?api=<url>` talks to
-// another API (the tests' fake one).
+// `?data=<url>` reads another snapshot.json and the v2/ beside it, `?api=<url>` talks to another API
+// (first.js).
 
-import { files, SNAPSHOTS } from "./first.js";
-import { makeClient } from "./data/client.js";
+import { files, players, api, SNAPSHOTS } from "./first.js";
 import { makeCache } from "./data/cache.js";
 import { makeLookups } from "./data/lookups.js";
 import { loadSnapshot } from "./data/snapshot.js";
@@ -22,11 +21,10 @@ const MINUTE = 60 * 1000, HOUR = 60 * MINUTE, RETRY = 30 * 1000;
 
 export function openCaseFile({ onChange = () => {} } = {}) {
 
-    const api = makeClient({ base: new URLSearchParams(location.search).get("api") || undefined });
     const cache = makeCache(), views = new Map(), problems = [];
     // the lookups of the newest view: names and pictures, for whoever has no view of their own yet
     let names = null;
-    const file = { api, cache, see, load, withPros };
+    const file = { api, cache, players, see, load, withPros };
     Object.defineProperty(file, "lookups", { get: () => names?.L ?? null });
 
 

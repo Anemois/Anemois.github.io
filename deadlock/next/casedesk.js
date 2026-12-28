@@ -22,6 +22,8 @@ export function createDesk({ office, sheet, cover, kinds, go, named = () => {} }
     // what a file's kind gets to work with
     const desk = {
         sheet, cover,
+        // what scrolls when a file is read: the sheet here, the window on the plain page
+        scroller: sheet,
         say(status) {
 
             state.status = status;

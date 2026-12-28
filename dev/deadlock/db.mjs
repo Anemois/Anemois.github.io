@@ -11,7 +11,7 @@ import {isDeepStrictEqual} from "node:util";
 import {fileURLToPath, pathToFileURL} from "node:url";
 
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const {openFiles, browserStore, FRESH_MS} = await import(pathToFileURL(path.join(site, "deadlock/next/data/db.js")));
+const {openFiles, browserStores, FRESH_MS} = await import(pathToFileURL(path.join(site, "deadlock/next/data/db.js")));
 const {needsOf, pathOf} = await import(pathToFileURL(path.join(site, "deadlock/next/data/names.js")));
 let failed = 0, passed = 0;
 const expect = (ok, msg) => (ok ? passed++ : (failed++, failed < 25 && console.error("FAIL:", msg)));
@@ -214,7 +214,7 @@ const versions = (v) => v && Object.fromEntries(Object.entries(v.files).map(([k,
 
     };
     const never = {get: () => new Promise(() => {}), put: () => new Promise(() => {}), drop: () => new Promise(() => {})};
-    for(const [what, bad] of [["refused at once", browserStore(refuse)], ["never opens", browserStore(() => ({}))], ["hangs", never], ["is full", {...shelf(), put: async () => {}}]]) {
+    for(const [what, bad] of [["refused at once", browserStores(refuse).files], ["never opens", browserStores(() => ({})).files], ["hangs", never], ["is full", {...shelf(), put: async () => {}}]]) {
 
         const from = Date.now(), page = visit(B, bad);
         same([versions((await read(page, ["lineup"])).got), versions((await read(page, ["hero/1", "lineup"])).got)], [{boot: 5, lineup: 5}, {boot: 5, "hero/1": 1, lineup: 5}], `a store that ${what}`);

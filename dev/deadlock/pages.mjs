@@ -2,10 +2,14 @@
 // same words and numbers must stand on it, on the same recorded answers of the API.
 //   - three states of the data branch: no small files, all of them, and some parts never asked by the job,
 //   - on a later visit the stored files show first; with a new hour the page changes to it,
-//   - a file that is gone, a refused or full IndexedDB, two tabs at once, the line cut after the first visit.
+//   - a file that is gone, a refused or full IndexedDB, two tabs at once, the line cut after the first visit,
+//   - a player: what the first visit asks for and when, the next visits from the store, the store beside an older page.
 //
 //   FILES=<folder> node dev/deadlock/pages.mjs        a folder filled by record.mjs
-//   ONLY=same|parts|faults                            one part
+//   ONLY=same|parts|faults|player                     one part (HALF=1 or 2: every other page of "same")
+//   BEFORE=<folder> AT="<address> <address>"          only this: the same words as an older version of the site says at those
+//                                                    addresses (git worktree add <folder> <commit>); a busy player's next game
+//                                                    comes between the answers of the two, so start with an empty TAPE
 //
 // Needs Playwright (PLAYWRIGHT_DIR, dev/readme.md) and, for the first time, the network (tape.mjs keeps
 // every answer; behind a proxy: NODE_USE_ENV_PROXY=1). The page runs without 3D (?nogl).
@@ -73,7 +77,7 @@ const server = http.createServer(async (req, res) => {
 
         if(cut)
             return res.destroy();
-        calls.push(req.url.slice(4));
+        calls.push(req.url.slice(4) + (body ? " " + JSON.parse(body).query : ""));
         const got = await recording(API + req.url.slice(4), req.method, body).catch(() => ({status: 502, data: Buffer.from("")}));
         return res.writeHead(got.status, {"content-type": "application/json"}).end(got.data);
 
@@ -88,15 +92,16 @@ const server = http.createServer(async (req, res) => {
         return res.writeHead(got ? 200 : 404, {"content-type": "application/json", "cache-control": "no-store"}).end(got ? JSON.stringify(got) : "");
 
     }
-    const file = path.join(site, decodeURIComponent(url.pathname));
-    if(!file.startsWith(site) || !fs.existsSync(file) || fs.statSync(file).isDirectory())
+    const old = process.env.BEFORE && url.pathname.startsWith("/before/"), root = old ? path.resolve(process.env.BEFORE) : site;
+    const file = path.join(root, decodeURIComponent(url.pathname).slice(old ? 7 : 0));
+    if(!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory())
         return res.writeHead(404).end();
     res.writeHead(200, {"content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "max-age=600"}).end(fs.readFileSync(file));
 
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
-const at = (state, hash) => `${base}/deadlock/index.html?nogl&api=${base}/api&data=${base}/raw-${state}/snapshot.json${hash}`;
+const at = (state, hash, version = "") => `${base}${version}/deadlock/index.html?nogl&api=${base}/api&data=${base}/raw-${state}/snapshot.json${hash}`;
 
 
 async function launch() {
@@ -133,6 +138,8 @@ async function words(tab) {
     for(let n = 0; n < 400 && still < 6; n++) {
 
         await tab.waitForTimeout(80);
+        // a player's people are asked for once the reader comes near them
+        await tab.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
         const [text, waits] = await tab.evaluate(() => [document.getElementById("plain").innerText, !!document.querySelector("#plain .pending") || document.body.dataset.file === "loading" || document.body.dataset.data === "loading"]);
         still = text === was && text && !waits && !tab.open ? still + 1 : 0;
         was = text;
@@ -160,13 +167,13 @@ async function newTab(context) {
 }
 
 
-async function page(browser, state, hash) {
+async function page(browser, state, hash, version) {
 
     const context = await browser.newContext({viewport: {width: 1440, height: 900}});
     try {
 
         const tab = await newTab(context), was = calls.length;
-        await tab.goto(at(state, hash));
+        await tab.goto(at(state, hash, version));
         const text = await words(tab);
         for(const e of tab.errors)
             fail(`${state} ${hash}: ${e}`);
@@ -210,12 +217,12 @@ const SCREENS = ["#/", ...["all", "low", "mid", "high", "eternus"].map((r) => `#
     ...["pro", "e6", "dlns"].flatMap((c) => ["7", "30", "90"].map((r) => `#/pro?c=${c}&range=${r}`)), "#/pro?hero=haze", "#/pro?c=e6&hero=infernus",
     ...["Europe", "NAmerica", "Asia", "SAmerica", "Oceania"].map((r) => `#/leaderboard?region=${r}`), "#/leaderboard?page=3", "#/leaderboard?hero=haze", "#/leaderboard?hero=nobody",
     "#/patches", "#/patches?p=4", "#/patches?p=14", "#/matches", "#/matches?hero=haze", "#/board",
-    `#/player/${PLAYER}`, `#/player/${PLAYER}?tab=heroes`, `#/player/${PLAYER}?tab=builds`, `#/match/${MATCH}`, `#/match/${MATCH}?tab=souls`, `#/match/${MATCH}?tab=mistakes`];
+    `#/player/${PLAYER}`, ...["heroes", "performance", "laning", "analysis&timing=1", "economy", "builds"].map((k) => `#/player/${PLAYER}?tab=${k}`), `#/match/${MATCH}`, `#/match/${MATCH}?tab=souls`, `#/match/${MATCH}?tab=mistakes`];
 
 
 async function sameWords(browser) {
 
-    const list = process.env.AT ? [process.env.AT] : SCREENS, sums = {none: 0, whole: 0, partial: 0};
+    const list = process.env.AT ? [process.env.AT] : SCREENS.filter((_, i) => !process.env.HALF || i % 2 === process.env.HALF % 2), sums = {none: 0, whole: 0, partial: 0};
     const work = list.slice();
     // three at a time: the first run records answers
     await Promise.all([0, 1, 2].map(async () => {
@@ -238,6 +245,19 @@ async function sameWords(browser) {
 
     }));
     console.log(`the same words on ${sums.none} pages, from snapshot.json, from all small files and with parts missing`);
+
+}
+
+
+async function asBefore(browser) {
+
+    const work = process.env.AT.split(" ");
+    await Promise.all([0, 1, 2].map(async () => {
+
+        for(let hash; (hash = work.shift());)
+            compare((await page(browser, "whole", hash)).text, (await page(browser, "whole", hash, "/before")).text, `not as before: ${hash}`);
+
+    }));
 
 }
 
@@ -436,15 +456,141 @@ async function faults(browser) {
 }
 
 
+// ------------------------------------------------------------ a player, first and again
+
+async function player(browser) {
+
+    const context = await browser.newContext({viewport: {width: 1440, height: 900}}), tab = await newTab(context);
+    const hash = `#/player/${PLAYER}`, asks = (list) => list.map((u) => u.match(/(\w+): match_/)?.[1] || u.replace(/\?.*/, "").split("/").at(-1).replace(/\.\w+\.json$/, ""));
+    const come = async (to) => {
+
+        const was = calls.length;
+        await tab.goto("about:blank");
+        await tab.goto(at("whole", to));
+        await tab.waitForFunction(() => document.body.dataset.file === "ready", null, {timeout: 60000}).catch(() => fail(`${to}: never ready`));
+        return calls.slice(was);
+
+    };
+
+    // an older page is open in another tab, with its own base and one file in it: the newer page takes the base
+    // over with what is in it, and the older one lets go
+    const older = await newTab(context);
+    await older.goto(`${base}/nothing`);
+    await older.evaluate(() => new Promise((done) => {
+
+        const ask = indexedDB.open("deadlock", 1);
+        ask.onupgradeneeded = () => ask.result.createObjectStore("files", {keyPath: "name"});
+        ask.onsuccess = () => {
+
+            ask.result.onversionchange = () => ask.result.close();
+            const t = ask.result.transaction("files", "readwrite");
+            t.objectStore("files").put({name: "patches", v: 1, hash: "x", boot: "y", t: 1, content: {}});
+            t.oncomplete = done;
+
+        };
+
+    }));
+
+    // the first visit: the short list alone types the sheet, and nothing is asked that isn't read
+    let go;
+    const hold = new Promise((r) => (go = r));
+    await tab.route(/\/api\/v1\/graphql/, async (route) => {
+
+        if(route.request().postData().includes("games: "))
+            await hold;
+        route.continue();
+
+    });
+    const was = calls.length;
+    await tab.goto(at("whole", hash));
+    const early = await tab.waitForSelector(".page[data-sheet] table.games", {timeout: 20000}).then(() => tab.evaluate(() => [document.querySelectorAll("table.games tbody tr").length, document.body.dataset.file, !!document.querySelector(".score .pending")])).catch(() => null);
+    expect(JSON.stringify(early) === '[20,"loading",true]', `the short list alone shows ${JSON.stringify(early)}`);
+    go();
+    await tab.waitForFunction(() => document.body.dataset.file === "ready", null, {timeout: 20000}).catch(() => fail("the first visit is never ready"));
+    const first = asks(calls.slice(was));
+    expect(first.length <= 9 && first.length === new Set(first).size && !first.some((n) => /stats|metrics|snapshot|lanes|more|older/.test(n)), `the first visit asks for ${first}`);
+    const kept = await tab.evaluate(async () => {
+
+        const {browserStores} = await import(new URL("./next/data/db.js", location.href)), s = browserStores();
+        await new Promise((r) => setTimeout(r, 600));
+        return (await s.files.get(["patches", "boot"])).map((x) => x.name);
+
+    });
+    expect(kept.join() === "patches,boot", `the older base keeps ${kept}`);
+    const whole = await words(tab);
+    expect(asks(calls.slice(was)).filter((n) => /mate|enemy/.test(n)).length === 2, "the people played with aren't asked for at the end of the sheet");
+
+    // again: nothing, and after a while one question
+    let list = (await come(hash)).filter((u) => !/index/.test(u));
+    expect(!list.length, `a second visit asks for ${list}`);
+    compare(await words(tab), whole, "a second visit");
+    await tab.addInitScript(() => {
+
+        const now = Date.now;
+        Date.now = () => now() + Number(sessionStorage.later || 0);
+
+    });
+    await tab.evaluate(() => (sessionStorage.later = 20 * 60000));
+    list = (await come(hash)).filter((u) => !/index/.test(u));
+    await words(tab);
+    expect(list.length <= 1 && list.every((u) => /history: .*match_id: \{gt: \d+\}.* games: .*match_id: \{gt: \d+\}/.test(u)), `20 minutes later: asks for ${list}`);
+
+    // the Analysis sheet: at most 20 questions the first time, none again; its item timing only when wanted
+    const analysis = (await come(hash + "?tab=analysis")).length;
+    await tab.waitForTimeout(300);
+    expect(analysis <= 20 && !(await come(hash + "?tab=analysis")).some((u) => !/index/.test(u)), `the Analysis sheet asks ${analysis} questions, then again`);
+    const other = await browser.newContext(), alone = await newTab(other), before = calls.length;
+    await alone.goto(at("whole", hash + "?tab=analysis"));
+    await words(alone);
+    expect(calls.length - before <= 20, `the Analysis sheet opened directly: ${asks(calls.slice(before))}`);
+    await other.close();
+    await come(hash + "?tab=analysis&timing=1");
+    const timing = () => tab.evaluate(() => document.querySelector(".findings").innerText.match(/Core items sooner than \d+%/)?.[0]);
+    await words(tab);
+    const said = await timing();
+    await tab.waitForTimeout(600);
+    list = (await come(hash + "?tab=analysis")).filter((u) => !/index/.test(u));
+    expect(said && await timing() === said && !list.length, `the item timing: "${said}", the same day again "${await timing()}" with ${list}`);
+
+    // the line cut: the whole file from the store
+    cut = true;
+    await tab.evaluate(() => (sessionStorage.later = 20 * 60000));
+    await tab.goto("about:blank");
+    await tab.goto(at("whole", hash));
+    await tab.waitForFunction(() => document.body.dataset.file === "ready", null, {timeout: 5000}).catch(() => fail("a cut line: the player doesn't show"));
+    expect(await tab.evaluate(() => document.querySelectorAll("table.games tbody tr").length) === 20, "a cut line: no games");
+    cut = false;
+
+    // thirty players stay, the ones opened last
+    const left = await tab.evaluate(async () => {
+
+        const {browserStores} = await import(new URL("./next/data/db.js", location.href)), s = browserStores().players;
+        for(let id = 1; id <= 35; id++)
+            await s.put([{id, v: 0, opened: Date.now() + id}]);
+        return (await s.get(Array.from({length: 35}, (_, i) => i + 1))).map((x) => x.id);
+
+    });
+    // (the player of this tab may be stored once more in between, and is one of the thirty then)
+    expect([29, 30].includes(left.length) && left[0] === 36 - left.length && left.at(-1) === 35, `of 35 players ${left.length} stay, from ${left[0]}`);
+    expect(!tab.errors.length && !older.errors.length, `a player: ${tab.errors} ${older.errors}`);
+    await context.close();
+
+}
+
+
 const browser = await launch();
 try {
 
-    if(!only || only === "same")
+    if(process.env.BEFORE)
+        await asBefore(browser);
+    else if(!only || only === "same")
         await sameWords(browser);
-    if(!only || only === "parts")
+    if(!process.env.BEFORE && (!only || only === "parts"))
         await parts(browser);
-    if(!only || only === "faults")
+    if(!process.env.BEFORE && (!only || only === "faults"))
         await faults(browser);
+    if(!process.env.BEFORE && (!only || only === "player"))
+        await player(browser);
 
 }
 finally {

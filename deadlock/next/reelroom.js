@@ -57,14 +57,16 @@ export function createReels({ office, caseFile, root, go, reduced }) {
     }
 
 
-    // put the reels for the address on their shelf; a newer ask wins over a slower older one
-    async function fill() {
+    // put the reels for the address on their shelf; a newer ask wins over a slower older one. Newer data for
+    // the same address leaves the old note up until its own answer is in, so the note never blinks away
+    async function fill(same = false) {
 
         const ask = ++state.asked;
         const a = state.address;
         controls.innerHTML = rackControls(a, heroes());
         root.dataset.feed = a.feed;
-        note.textContent = "";
+        if(!same)
+            note.textContent = "";
         let list = [], called = null, problem = "";
         try {
 
@@ -352,7 +354,7 @@ export function createReels({ office, caseFile, root, go, reduced }) {
             if(!news || news !== state.from) {
 
                 state.from = news;
-                fill();
+                fill(true);
 
             }
 

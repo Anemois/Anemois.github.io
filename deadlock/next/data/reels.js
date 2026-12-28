@@ -2,7 +2,7 @@
 // lobbies asked live), one match called up by its id, and each match as a reel with what today's
 // match list shows on its row. No DOM, so it runs in Node.
 
-import { literal } from "./players.js";
+import { literal } from "./client.js";
 import { teamOf } from "../match/numbers.js";
 
 export const FEEDS = [{ key: "pro", label: "Pro matches" }, { key: "top", label: "Eternus lobbies, live" }];

@@ -4,11 +4,11 @@
 import { esc, pct, r0, dec, day, grade, sgnNum, avg, fmt, fig, figs, block, scoreBlock, findings, trend, heroForm, places, lengths } from "./parts.js";
 
 
-// `patches`: the official patch list (may be empty)
-export function performanceSheet({ A, H, patches = [] }) {
+// `patches`: the official patch list (may be empty), [{t, title}] or as the API gives it
+export function performanceSheet({ A, H, P, patches = [] }) {
 
     const top = `<div class="lead">${scoreBlock(A.score, A.change)}` + figs([
-        fig("Avg. place", A.place != null ? `${dec(A.place)}<small>/ 12</small>` : "–"),
+        fig("Avg. place", A.place != null ? `${dec(A.place)}<small>/ 12</small>` : P.waits.has("lobbies") ? "…" : "–"),
         fig("Lobby MVP", `${A.mvp}×`),
         fig("Score in wins", `<span class="${grade(A.scoreWin)}">${r0(A.scoreWin)}</span>`),
         fig("Score in losses", `<span class="${grade(A.scoreLoss)}">${r0(A.scoreLoss)}</span>`),
@@ -22,7 +22,7 @@ export function performanceSheet({ A, H, patches = [] }) {
 // the score under each balance patch, the newest last
 function patchBlock(A, patches) {
 
-    const list = (Array.isArray(patches) ? patches : []).map((p) => ({t: Date.parse(p.pub_date) / 1000, title: p.title || ""})).filter((p) => isFinite(p.t)).sort((a, b) => a.t - b.t);
+    const list = (Array.isArray(patches) ? patches : []).map((p) => ({t: p.t ?? Date.parse(p.pub_date) / 1000, title: p.title || ""})).filter((p) => isFinite(p.t)).sort((a, b) => a.t - b.t);
     if(!list.length || A.scored.length < 5)
         return "";
     const groups = list.map((p, i) => ({...p, games: A.scored.filter((g) => g.r.start_time >= p.t && (i === list.length - 1 || g.r.start_time < list[i + 1].t))})).filter((p) => p.games.length);

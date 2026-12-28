@@ -159,6 +159,40 @@ function buildOf(bid) {
 }
 
 
+// The player's questions of the office (next/data/playerask.js), each under a name of its own: only the
+// fields asked for come back, null for one this file doesn't make, the history's modes by name as GraphQL has them.
+const NAMES = { game_mode: { 1: "Normal", 4: "StreetBrawl" }, match_mode: { 1: "Unranked", 4: "Ranked" }, player_team: ["Team0", "Team1"], player_match_outcome: { 1: "Win", 2: "Loss" } };
+function playerQuestions(query, full) {
+
+    const out = {}, ok = (f, v) => Object.entries(f).every(([op, x]) => (op === "eq" ? v === x : op === "in" ? x.includes(v) : op === "gt" ? v > x : op === "lt" ? v < x : false));
+    for(const [, name, what, where, limit, fields] of query.matchAll(/(\w+): (match_history|match_players)\(where: (\{.*?\}), (?:order_by: START_TIME, order_direction: DESC, )?limit: (\d+)\) \{ ((?:[^{}]|\{[^{}]*\})*) \}/gs)) {
+
+        const w = JSON.parse(where.replace(/([{,]\s*)(\w+)\s*:/g, '$1"$2":'));
+        const rows = what === "match_history" ? MATCHES.flatMap((m) => m.players.map((p) => historyOf(m, p.account_id))).map((r) => ({ ...r, ranked_display_badge: 114, ...Object.fromEntries(Object.entries(NAMES).map(([k, to]) => [k, to[r[k]]])) }))
+            : MATCHES.flatMap((m) => m.players.map((p, j) => full(m, p, j)));
+        const keys = fields.replace(/\{[^{}]*\}/g, "").trim().split(/\s+/);
+        out[name] = rows.filter((r) => Object.entries(w).every(([k, f]) => ok(f, r[k]))).sort((x, y) => y.start_time - x.start_time).slice(0, Number(limit)).map((r) => Object.fromEntries(keys.map((k) => [k, r[k] ?? null])));
+
+    }
+    return { data: out };
+
+}
+
+
+// one line of a player's match history, as /v1/players/<id>/match-history gives it
+function historyOf(m, id) {
+
+    const p = m.players.find((x) => x.account_id === id);
+    return { account_id: id, match_id: m.match_id, hero_id: p.hero_id, start_time: m.start_time, game_mode: NUM[modesOf(m.match_id).game_mode], match_mode: NUM[modesOf(m.match_id).match_mode], player_team: p.team === "Team0" ? 0 : 1,
+        player_kills: p.kills, player_deaths: p.deaths, player_assists: p.assists, denies: 10, net_worth: p.net_worth, last_hits: 200, match_duration_s: m.duration_s,
+        match_result: m.winning_team === "Team0" ? 0 : 1, player_match_outcome: p.won ? 1 : 2,
+        // the rank after a ranked game (114); in Eternus the one they came with, which GraphQL doesn't know to say
+        ...(modesOf(m.match_id).match_mode === "Ranked" ? { ranked_display_badge: p.player_rank_initial_display_rank >= 111 ? p.player_rank_initial_display_rank : 114, ranked_delta: p.won ? 120 : -110 }
+            : { ranked_display_badge: null, ranked_delta: null }) };
+
+}
+
+
 function graphql({ query }) {
     // many builds in one call, each under a name of its own
     if(query.includes("hero_builds("))
@@ -172,6 +206,8 @@ function graphql({ query }) {
         death_details: Array.from({ length: p.deaths }, (_, k) => ({ game_time_s: 200 + k * 250, killer_player_slot: ((j + 6 + k) % 12) + 1 })),
         slot_hero_ids: [0, ...m.players.map((x) => x.hero_id)],
         stats: [180, 360, 540, 720, 1200, 1800].map((t) => ({ time_stamp_s: t, net_worth: t * (8 + (p.match_id + p.hero_id) % 5) * (p.won ? 1.2 : 1), kills: 1, deaths: 1, assists: 1, creep_kills: t / 12 })) });
+    if(/\w: match_(history|players)\(/.test(query))
+        return playerQuestions(query, full);
     // the lobby query asks for stats (and death_details too), the player's own rows only for death_details
     if(query.includes("stats {")) {
         const ids = new Set(variables.ids);
@@ -334,12 +370,7 @@ createServer(async (req, res) => {
     if(pm) {
         const id = Number(pm[1]);
         if(pm[2] === "rank") return send({ badge: 114, rank: 11, subrank: 4 });
-        if(pm[2] === "match-history") return send(MATCHES.filter((m) => m.players.some((p) => p.account_id === id)).reverse().map((m) => {
-            const p = m.players.find((x) => x.account_id === id);
-            return { account_id: id, match_id: m.match_id, hero_id: p.hero_id, start_time: m.start_time, game_mode: NUM[modesOf(m.match_id).game_mode], match_mode: NUM[modesOf(m.match_id).match_mode], player_team: p.team === "Team0" ? 0 : 1,
-                player_kills: p.kills, player_deaths: p.deaths, player_assists: p.assists, denies: 10, net_worth: p.net_worth, last_hits: 200, match_duration_s: m.duration_s,
-                match_result: m.winning_team === "Team0" ? 0 : 1, player_match_outcome: p.won ? 1 : 2, ranked_display_badge: 114, ranked_delta: p.won ? 120 : -110 };
-        }));
+        if(pm[2] === "match-history") return send(MATCHES.filter((m) => m.players.some((p) => p.account_id === id)).reverse().map((m) => historyOf(m, id)));
         if(pm[2] === "mate-stats") return send([{ mate_id: 10000001, wins: 3, matches_played: 5, matches: [] }]);
         return send([{ enemy_id: 10000002, wins: 1, matches_played: 4, matches: [] }]);
     }

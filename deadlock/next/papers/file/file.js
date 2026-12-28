@@ -2,7 +2,8 @@
 // filters and the sheet the address names.
 
 import { esc, rankName } from "../folders.js";
-import { SHEETS, MODES, RANGES, RESULTS, fileAddress, fileGames } from "../../data/playerfile.js";
+import { SHEETS, MODES, RANGES, RESULTS, fileAddress, fileGames, early, earlyGames, notYet } from "../../data/playerfile.js";
+import { asOf } from "../../asof.js";
 import { overviewSheet } from "./overview.js";
 import { heroesSheet } from "./heroes.js";
 import { performanceSheet } from "./performance.js";
@@ -17,14 +18,18 @@ const PARTS = {profile: "the profile", rank: "the rank", history: "the match his
 const day = (t) => (t ? new Date(t * 1000).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : "");
 
 
-// the people played with and against, under the Overview sheet as on today's page
+// The people played with and against, under the Overview sheet as on today's page. They are asked for when
+// this block comes near the reader's eye (playerdesk.js finds it by its data-part)
 function company(P) {
 
+    const asked = P.missing.includes("mates") && P.missing.includes("rivals");
+    if(!P.mates)
+        return asked ? "" : `<div class="company" data-part="people"><section class="block"><h3>Played with and against</h3><p class="pending">Going through who was in their games</p></section></div>`;
     const pct = (x) => `${(x * 100).toFixed(0)}%`;
     const list = (rows, key) => (rows.length
         ? `<ol class="people">${rows.map((r) => `<li><a href="#/player/${r[key]}">${esc(P.names[r[key]]?.personaname || "Account " + r[key])}</a><span>${pct(r.wins / r.matches_played)}</span><small>${r.matches_played.toLocaleString("en-US")} games</small></li>`).join("")}</ol>`
         : `<p class="none">No one twice or more.</p>`);
-    return `<div class="company"><section class="block"><h3>Played with</h3>${list(P.mates, "mate_id")}</section>` +
+    return `<div class="company" data-part="people"><section class="block"><h3>Played with</h3>${list(P.mates, "mate_id")}</section>` +
         `<section class="block"><h3>Played against <small>your win rate</small></h3>${list(P.rivals, "enemy_id")}</section></div>`;
 
 }
@@ -45,12 +50,12 @@ function filters(P, state, F, H) {
     const sel = (label, opts, key) => `<label><span>${label}</span><select data-filter aria-label="${label}">${opts.map((o) => `<option value="${fileAddress(P.id, {...state, [key]: o.k})}"${o.k === state[key] ? " selected" : ""}>${o.label}</option>`).join("")}</select></label>`;
     const heroes = [{k: null, label: "All heroes"}, ...F.heroIds.map((h) => ({k: h, label: H(h).name})).sort((a, b) => a.label.localeCompare(b.label))];
     return `<div class="filters">${sel("Mode", MODES, "mode")}${sel("Range", RANGES, "range")}${sel("Result", RESULTS, "result")}${sel("Hero", heroes, "hero")}` +
-        `<span class="count"><b>${F.A.scored.length}</b> of ${F.all.length} games scored</span></div>`;
+        `<span class="count">${early(P) ? `<b>${F.all.length}</b> games` : `<b>${F.A.scored.length}</b> of ${F.all.length} games scored`}</span></div>`;
 
 }
 
 
-// `P`: loadPlayer's answer; `state`: fileState of the address; `H(id)`: {name, slug} of a hero,
+// `P`: the player, as far as it is in (playerfile.js); `state`: fileState of the address; `H(id)`: {name, slug} of a hero,
 // `I(id)` of an item; `extra`: sheetExtra's answer for this sheet (null while it is on its way)
 export function filePaper(P, state, { H, I, patches = [], fallbackName = "", extra = null }) {
 
@@ -59,12 +64,17 @@ export function filePaper(P, state, { H, I, patches = [], fallbackName = "", ext
     const missing = P.missing.filter((m) => PARTS[m]);
     const head = `<header class="sheet-head"><p class="case-no">Case file No. ${P.id}</p><h2 tabindex="-1">${esc(name)}</h2>` +
         `<p class="rankline"><span class="stamp">${esc(rankName(P.rank?.badge || 0))}</span>${last ? `<span>last seen ${esc(day(last.start_time))}</span>` : ""}</p></header>`;
-    const gap = missing.length ? `<p class="gap" role="status">Part of this file didn't come: ${esc(missing.map((m) => PARTS[m]).join(", "))}. What's here is what came.</p>` : "";
-    if(P.noGames || (!P.history.length && !P.games.length))
+    const gap = missing.length ? `<p class="gap" role="status">Part of this file didn't come: ${esc(missing.map((m) => PARTS[m]).join(", "))}. What's here is what came.</p>`
+        : P.asOf ? `<p class="gap" role="status">The newest games couldn't be asked for: this is the file ${esc(asOf(P.asOf / 1000))}.</p>` : "";
+    if(P.noGames)
         return head + tabs(P, state) + gap + `<p class="nothing">No matches on file. A private match history or a new account looks like this.</p>`;
-    const F = fileGames(P, state);
+    if(notYet(P, state))
+        return head + tabs(P, state) + gap + `<p class="nothing pending" role="status">Pulling these games</p>`;
+    if(!P.history.length && !P.games.length)
+        return head + tabs(P, state) + gap;
+    const F = fileGames(early(P) && !P.games.length ? { ...P, games: earlyGames(P) } : P, state);
     const draw = DRAW[state.tab] || overviewSheet;
-    const body = F.rows.length ? draw({P, H, I, patches, extra, ...F}) : `<p class="nothing">No games match these filters.</p>`;
+    const body = F.rows.length ? draw({P, H, I, state, patches, extra, ...F}) : `<p class="nothing">No games match these filters.</p>`;
     return head + tabs(P, state) + gap + filters(P, state, F, H) +
         `<div class="page" data-sheet="${state.tab}">${body}${state.tab === "overview" ? company(P) : ""}</div>`;
 

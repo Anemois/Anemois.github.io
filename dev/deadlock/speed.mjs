@@ -8,6 +8,8 @@
 //   SLOW=1 node dev/deadlock/speed.mjs               a phone's line: 150 ms and 12 Mbit/s more, CPU 4x slower
 //   PAGE=deadlock/index.html?nogl  FILES=<folder>    another page, or data files from a folder instead of the branch
 //                                                    (record.mjs fills one); HIDE=/v2/ answers 404 for those names
+//   LATER=20                                         a third visit, the page's clock 20 minutes on: what an hour's or a player's
+//                                                    newer answers cost
 //   JSON=out.json                                    every number, for comparing two versions
 //
 // Answers from deadlock-api.com and the data branch are recorded the first time (TAPE=<folder>,
@@ -205,9 +207,16 @@ function inARow(list) {
 }
 
 
-async function visit(context, base, hash, tests) {
+async function visit(context, base, hash, tests, minutes = 0) {
 
     const page = await context.newPage();
+    if(minutes)
+        await page.addInitScript((ms) => {
+
+            const now = Date.now;
+            Date.now = () => now() + ms;
+
+        }, minutes * 60000);
     const cdp = await context.newCDPSession(page);
     await cdp.send("Network.enable");
     await cdp.send("Performance.enable");
@@ -252,6 +261,7 @@ async function visit(context, base, hash, tests) {
     const {metrics} = await cdp.send("Performance.getMetrics");
     const metric = (n) => metrics.find((m) => m.name === n)?.value || 0;
     await page.close();
+    const begun = Math.min(...[...all.values()].map((r) => r.start));
     // a preflight is a round trip of its own, and counts
     const asks = [...all.values()].filter((r) => !r.kept && r.end !== null);
     const data = asks.filter((r) => /^\/(api|raw)\b/.test(r.url));
@@ -259,7 +269,7 @@ async function visit(context, base, hash, tests) {
     return {
         site: asks.length - data.length, siteKB: sum(asks.filter((r) => !data.includes(r))), data: data.length, dataKB: sum(data), row: inARow(data),
         useful: seen.useful && Math.round(seen.useful), whole: seen.whole && Math.round(seen.whole), quiet: last - from, work: Math.round(metric("ScriptDuration") * 1000), pictures,
-        urls: data.map((r) => `${(r.end - r.start).toFixed(2)} s, ${Math.round(r.bytes / 1024)} KB  ${r.url.slice(0, 110)}`),
+        urls: data.map((r) => `at ${(r.start - begun).toFixed(2)} s for ${(r.end - r.start).toFixed(2)} s, ${Math.round(r.bytes / 1024)} KB  ${r.url.slice(0, 110)}`),
     };
 
 }
@@ -282,9 +292,13 @@ const SCREENS = {
     board: ["#/", `document.querySelector(".pl-doc a, #leads a")`, `document.querySelector(".pl-doc a, #leads a")`],
     heroes: ["#/heroes", `document.querySelector(".line-sheet table, .line-sheet ol")`, `document.querySelector(".line-sheet table, .line-sheet ol")`],
     hero: ["#/hero/haze", `document.querySelector(".pl-file .folder-cover")?.children.length`, READY],
-    player: [`#/player/${PLAYER}`, READY, READY],
+    // the sheet is typed from the short list of games first (before Dec 29: only once everything was in)
+    player: [`#/player/${PLAYER}`, `document.querySelector(".page[data-sheet]")`, READY],
+    playerheroes: [`#/player/${PLAYER}?tab=heroes`, `document.querySelector(".page[data-sheet]")`, READY],
     // the sheets that ask for more once their file is open: read "quiet" for when the last answer came
-    analysis: [`#/player/${PLAYER}?tab=analysis`, READY, READY],
+    analysis: [`#/player/${PLAYER}?tab=analysis`, `document.querySelector(".page[data-sheet]")`, READY],
+    timing: [`#/player/${PLAYER}?tab=analysis&timing=1`, `document.querySelector(".page[data-sheet]")`, READY],
+    builds: [`#/player/${PLAYER}?tab=builds`, `document.querySelector(".page[data-sheet]")`, READY],
     match: [`#/match/${MATCH}`, READY, READY],
     souls: [`#/match/${MATCH}?tab=souls`, READY, READY],
     pro: ["#/pro", `document.querySelector(".wr-strip")`, `document.querySelector(".wr-strip")`],
@@ -305,9 +319,9 @@ for(const name of only)
         // the first visit fills the recording; its times would hold the live network's
         const before = count.recorded;
         let first = null;
-        for(const turn of ["cold", "warm"]) {
+        for(const turn of ["cold", "warm", ...(process.env.LATER ? ["later"] : [])]) {
 
-            let r = await visit(context, base, SCREENS[name][0], SCREENS[name].slice(1));
+            let r = turn === "later" ? await visit(first || context, base, SCREENS[name][0], SCREENS[name].slice(1), Number(process.env.LATER)) : await visit(context, base, SCREENS[name][0], SCREENS[name].slice(1));
             if(turn === "cold" && count.recorded > before) {
 
                 await context.clearCookies();

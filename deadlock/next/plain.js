@@ -53,7 +53,7 @@ export function openPlain({ root, caseFile }) {
     // ------------------------------------------------------------ the files the desk holds
 
     const desk = {
-        sheet, cover,
+        sheet, cover, scroller: null,
         say(status) {
 
             document.body.dataset.file = status;

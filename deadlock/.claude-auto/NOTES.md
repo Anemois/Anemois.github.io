@@ -34,6 +34,11 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 5: a player in two waves.** `data/dossier.js` asks (`playerask.js`) and keeps the last 30 players; `papers/file/`
+  shows what is in. Same recording, first visit: 51 KB, readable after 0.9 s, all in after 2.1 s (776 KB, 12.8 s); the last answer is
+  in at 1.2 s, the rest is the first painting, slow here without a graphics card. Again 0.2 s, newest games by 0.8 s. Analysis 9 questions
+  (50), then none. New test: `dossier.mjs` (random visits). Not run: room, lineup, hero, wire, wanted, typewriter, table, shelf, item, phone.
+  Idea: buy times per hero in the job's files would spare the item timing its 35 slow lookups. Fixed: the projector's note blinked away.
 - **Dec 29, goal 4: the page reads the small files.** `next/first.js` asks for them before the other scripts are in,
   `data/db.js` keeps them (IndexedDB), `casefile.js` gives each screen its view (`see`, `load`). Same recording, first visit:
   hero 3 requests, 10 KB, all in after 0.3 s (12, 673 KB, 2.6 s); on a phone's line 1.3 s (5.6 s). Ladder 20 KB (408), the others 6 to 15 (166 to
@@ -58,5 +63,3 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   orders (166 KB, was 632), Analysis again 3 requests, was 37. The data job starts its own next run (`deadlock/hourly.mjs`),
   once the owner made the environment `hourly`. Seen: `speed.mjs` gives the hourly file a new ETag every second, so a
   second visit counts its 166 KB in full; a real one gets "nothing new" when the file is the same. Next: goal 2.
-- **Dec 28, measured and planned.** `dev/deadlock/speed.mjs`, the plan, and a trial build of a small Godot engine (5.1 MB
-  gzipped, starts, talks to the page). 

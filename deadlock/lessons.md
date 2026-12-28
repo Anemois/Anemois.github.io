@@ -88,6 +88,13 @@ history.md and one short rule here.
 - Files that name things by their place in another file belong to one index. A stored one remembers which other
   file it was read with, or two visits (or two tabs) mix into numbers of the wrong item.
 - What a browser may refuse (IndexedDB, a cache) gets a time limit and a way without it, tested by breaking it.
+- One question for one screen: name only the fields it reads, and ask for the rest when a sheet needs it. A
+  game's lobbies weigh ten times its own row.
+- Post GraphQL as plain text (`client.js`): JSON makes the browser ask the other site for permission first.
+- GraphQL's match history isn't the REST one: a rank stands on games that moved none (their `ranked_delta` is
+  null), and within Eternus it is off (`badgeAfter`). A game's details come minutes to days after its line.
+- A fake API agrees with whatever the code expects. Hold a rewritten question against the old page on two or
+  three real players, line by line (`BEFORE=` in `pages.mjs`): that found the wrong ranks.
 - "Not asked yet" and "there is none" are two answers. A file that mixes them makes a page say something false.
 - Round an average once, to the digits the papers print. Rounded to one digit more and then printed, some turn out
   different.

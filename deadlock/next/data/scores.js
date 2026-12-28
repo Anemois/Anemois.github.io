@@ -1,6 +1,8 @@
 // One game scored against typical players of the same hero: each stat's percentile, their weighted
 // score, and the twelve players of a match placed by it. Plain functions of loaded data, no DOM.
 
+import { isBrawl } from "./modes.js";
+
 // Each stat the score is built from: how to read it from a detail row, the matching metric of
 // /v1/analytics/player-stats/metrics, and whether lower is better.
 export const METRICS = [
@@ -110,8 +112,7 @@ export function matchScores(players, dists, dur) {
 }
 
 
-// GraphQL names the mode ("StreetBrawl"); match-history numbers it (4).
-export const isBrawl = (m) => m.game_mode === "StreetBrawl" || m.game_mode === 4;
+export { isBrawl };
 
 
 // The API answers bucket=hero with a list of {bucket: hero_id, <metric>: {...}}.
