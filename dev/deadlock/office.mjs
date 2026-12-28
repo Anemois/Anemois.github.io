@@ -53,7 +53,7 @@
 //     posters, the first biggest; every region, a hero, both pages; a poster's file and Back; a failed call,
 //   - the typewriter (ONLY=typewriter): the memo leads to it; the newest patch typed in, skipped by a click or
 //     a key; fifteen patches fed in from the holder; links, a hero's file, a failed call and an empty list,
-//   - the open cases (ONLY=cases): nothing for a new visitor; a match and a player opened stand on the desk after
+//   - the open cases (ONLY=cases; WIDTH=1440 for one size): nothing for a new visitor; a match and a player opened stand on the desk after
 //     the tab is closed, newest on top, and open by mouse or tap and by keyboard; the flat site's list is read; the plain page,
 //   - the air (ONLY=air): dust, smoke, grain and a passing car's light at most 30 frames a second, apart from the room's
 //     frames; settled after 20 s idle and at a paper; still with reduced motion; no sound before the switch, remembered,
@@ -307,6 +307,29 @@ async function open(browser, base, [w, h], hash, opts = {}) {
     return tab;
 
 }
+
+
+// Whether the room comes to rest: six paints in a row without a frame of its own, within a minute. Counted in
+// paints, not in time, because software 3D can take a second for each: a short move is then still under
+// way after a fixed wait, while a room that never rests draws on every paint. `frames`: drawn until then.
+const comesToRest = (tab) => tab.evaluate(() => new Promise((done) => {
+
+    const start = performance.now(), first = window.office.frames;
+    let seen = first, quiet = 0;
+    const paint = () => {
+
+        const now = window.office.frames;
+        quiet = now === seen ? quiet + 1 : 0;
+        seen = now;
+        const ms = Math.round(performance.now() - start);
+        if(quiet >= 6 || ms > 60000)
+            return done({still: quiet >= 6, frames: now - first, ms});
+        requestAnimationFrame(paint);
+
+    };
+    requestAnimationFrame(paint);
+
+}));
 
 
 const still = (tab) => tab.waitForFunction(() => !window.office.moving, null, {timeout: 60000}).catch(() => {});
@@ -3451,11 +3474,10 @@ async function casesPart(browser, base, [w, h], mock) {
     await tab.keyboard.press("Enter");
     await atFile(tab, PLAYER, playerName);
     await home(tab);
-    // at rest again: nothing draws
-    const f = await tab.evaluate(() => window.office.frames);
-    await tab.waitForTimeout(700);
-    if(await tab.evaluate(() => window.office.frames) !== f)
-        say("frames still drawn at the board with the cases at rest");
+    // at rest again: nothing draws, once the folder the keyboard came back to has risen
+    const rest = await comesToRest(tab);
+    if(!rest.still)
+        say(`frames still drawn at the board with the cases at rest: ${JSON.stringify(rest)}`);
 
     // the list the flat site kept, junk among it: all that fit, readable, clear of each other and the leads
     await tab.evaluate(() => localStorage.setItem("dl-recent-cases", JSON.stringify([
@@ -3847,7 +3869,7 @@ try {
             for(const size of process.env.WIDTH ? SIZES.filter(([w]) => w === Number(process.env.WIDTH)) : SIZES)
                 await addresses(browser, base, size, `http://127.0.0.1:${mockPort}`);
         if(wanted("cases"))
-            for(const size of SIZES)
+            for(const size of process.env.WIDTH ? SIZES.filter(([w]) => w === Number(process.env.WIDTH)) : SIZES)
                 await casesPart(browser, base, size, `http://127.0.0.1:${mockPort}`);
         if(wanted("air"))
             await airPart(browser, base, `http://127.0.0.1:${mockPort}`);
