@@ -266,7 +266,9 @@ async function open(browser, base, [w, h], hash, opts = {}) {
     const tab = await browser.newPage({viewport: {width: w, height: h}, ...opts});
     const errors = [];
     tab.on("pageerror", (e) => errors.push(e.message));
-    tab.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    // a request to the live API is cut off here on purpose (offline), and the browser logs that: no error of the page's
+    const cut = (m) => /^https?:/.test(m.location().url) && !m.location().url.startsWith(base);
+    tab.on("console", (m) => m.type() === "error" && !cut(m) && errors.push(`${m.text()} ${m.location().url}`));
     await tab.route("**/*", offline);
     await tab.goto(base + "deadlock/index.html" + hash);
     await tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000});

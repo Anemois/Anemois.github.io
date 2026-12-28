@@ -35,8 +35,10 @@ missing or blocked, what the next run must know.
   players opened lately, newest on top, four at 1440 px and three on a phone, each label opening its file from the board; nothing for a new
   visitor. It reads and writes the flat site's own list (`dl-recent-cases`). The drawer's foot says "3 more below" until the last file shows;
   the page's title names what is open (`next/title.js`), on the plain page too. New part `ONLY=cases`; data.mjs now and then fails
-  "wire ... lacks [38]" when a minute ticks over between the old page and the new one: run it again. The full browser
-  round was still running at this push; its result follows here.
+  "wire ... lacks [38]" when a minute ticks over between the old page and the new one: run it again. Passed on this code, one
+  at a time: cases, drawer, hero, projector, lineup, wire, typewriter, table, air. leads failed once on "net::ERR_FAILED" (goal 25 saw it too):
+  the test cuts off the live API itself and counted the patch notes' call as an error when it came in time; it no longer does. The other
+  parts were still running at this push.
 - **Dec 28, goal 27a (the office is the tab).** `deadlock/` opens the office; the old site is whole at `deadlock/old.html`, linked from
   nowhere. 41 kinds of old link (`ADDRESSES` in office.mjs) land on the same content at both sizes, in the room and on the plain page (`?nogl`).
   Only the flat site's own forms are rewritten (`next/data/oldlinks.js`): `players?q=`, a name or SteamID64 in `player/`, `?id=`, a trailing slash.
