@@ -36,8 +36,10 @@ missing or blocked, what the next run must know.
   CSS layer in #office (under every paper). Its frames count in `office.airFrames`, not `frames`; 30 a second at most, board only, 20 s
   after input; under 10 a second it stops (SwiftShader draws 2 to 7, so the tests barely see it; `air.force` for the check).
   `office/sounds.js`: the switch top right, `dl-office-sound` in localStorage, no AudioContext before a press. Sky dimmed, shelf lamp narrower.
-  Passed alone: air, shelf, desk; check, smoke, data. Wanted fails at 390 px tapping Europe after Oceania ("outside of the viewport"),
-  on goal 24's commit too, so it predates this run. Wire failed beside another part (stall type); rerun alone. Not run: the rest.
+  Passed alone: air, shelf, desk, room, walks; check, smoke, data. Failing the same on goal 24's commit (233fda1), so from before:
+  wanted at 390 px (Europe tapped after Oceania is "outside of the viewport"), wire at 390 px (the strip 239 px wide, under 280).
+  leads: one "Failed to load resource: net::ERR_FAILED" at 1440 px, cause not found. Not run: typewriter, phone, drawer, file, item,
+  table, lineup, hero, match, projector, board.
 - **Dec 28, goal 24 follow-up (moves that stall).** No site bug: the stalls happen only when several office.mjs parts run side by
   side. At the stall the page is visible, WebGL is not lost, no error is thrown, and the browser gives it no frames at all (0 animation
   frames in 2 s), so a move waits at 99% and Escape's new move never starts. Alone, projector, match and hero pass at both sizes. Line-up
