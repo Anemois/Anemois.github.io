@@ -16,6 +16,7 @@ import { buildShelf, shelfMotion, shelfView, CLIP } from "./stations/shelf.js";
 import { buildBag, printBag } from "./stations/bag.js";
 import { buildWire, wireView, wireCorners, STRIP } from "./stations/wire.js";
 import { buildWanted, wantedView, wantedCorners, PAPERS } from "./stations/wanted.js";
+import { buildCases } from "./stations/cases.js";
 import { buildTypewriter, typewriterView, typewriterCorners } from "./stations/typewriter.js";
 import { TYPES, TIERS } from "../data/items.js";
 import { bake } from "./parts.js";
@@ -122,6 +123,11 @@ export function createOffice(host, {onPick} = {}) {
     // visitor would; it sits low enough in the view to leave the board clear
     desk.position.set(0.2, 0, 1.05);
     desk.rotation.y = Math.PI + 0.06;
+    // the rack of open cases on the desk, its front to the room
+    const cases = buildCases();
+    cases.root.position.y = 0.772;
+    cases.root.rotation.y = Math.PI;
+    desk.add(cases.root);
     const cabinet = buildCabinet();
     // the top drawer slides out later (goal 5), so it stays its own object
     bake(cabinet, [cabinet.userData.drawers[0]]);
@@ -199,6 +205,8 @@ export function createOffice(host, {onPick} = {}) {
     carried.position.set(-FOLDER.w / 2, 0.006, 0);
     folder.add(carried);
     let bagged = -1;
+    // the open case whose folder is out of the rack, or -1
+    let caseOut = -1;
     const drawerMiddle = () => {
 
         const c = drawerCorners(cabinet).inside;
@@ -210,6 +218,7 @@ export function createOffice(host, {onPick} = {}) {
     // world point `from`, or in its middle)
     const kept = (home, from) => home === "line" ? [line.handing, {lift: 0}]
         : home === "shelf" ? [() => standing(from || shelf.localToWorld(new THREE.Vector3(0, 1.4, 0.4)), shelf.quaternion), {lift: 0.05}]
+        : home === "cases" ? [() => standing(cases.middle(Math.max(0, caseOut)), cases.root.getWorldQuaternion(new THREE.Quaternion())), {lift: 0.16}]
         : home === "projector" ? [() => standing(projectorCorners(projector).reel.clone().add(new THREE.Vector3(0, -0.25, 0)), projector.quaternion), {lift: 0.1}]
         : [() => standing(from || drawerMiddle().add(new THREE.Vector3(0, -0.12, 0)), cabinet.quaternion), {lift: 0.32}];
     const aspect = () => (host.clientWidth || 1) / (host.clientHeight || 1);
@@ -232,6 +241,7 @@ export function createOffice(host, {onPick} = {}) {
         if(size.x !== w || size.y !== h) {
 
             renderer.setSize(w, h, false);
+            cases.tall(w / h < 0.9);
             if(!walker.state.move)
                 walker.snap(walker.state.place, w / h);
             camera.aspect = w / h;
@@ -266,6 +276,14 @@ export function createOffice(host, {onPick} = {}) {
                 c.visible = c !== carried;
 
         }
+        // the case's folder stands in the rack again once it is carried back
+        if(caseOut >= 0 && !carry.out) {
+
+            caseOut = -1;
+            cases.hide(-1);
+
+        }
+        const casing = cases.step(dt);
         const shuffling = line.step(dt);
         const running = projector.userData.step(dt);
         const placing = pieces.step(dt);
@@ -281,7 +299,7 @@ export function createOffice(host, {onPick} = {}) {
             carry.drop();
         // the line-up is lit by its own hard lamp alone
         lights.fill.intensity = fillLight * (1 - 0.9 * line.state.light);
-        last = moving || lifting || sliding || carrying || shuffling || running || placing || bagging || feeding || flapping || typing ? now : 0;
+        last = moving || lifting || sliding || carrying || shuffling || running || placing || bagging || feeding || flapping || typing || casing ? now : 0;
         // leaning over the lamp-lit desk the eye adjusts, so the folder isn't burnt out white
         const near = Math.max(0, Math.min(1, 1 - (camera.position.distanceTo(deskEye) - 0.5) / 1.1));
         renderer.toneMappingExposure = 1.05 - near * 0.78;
@@ -306,7 +324,7 @@ export function createOffice(host, {onPick} = {}) {
         office.onDraw?.();
         for(const f of office.afterDraw)
             f();
-        if((moving && !held) || lifting || sliding || (carrying && !held) || shuffling || running || placing || bagging || feeding || flapping || typing)
+        if((moving && !held) || lifting || sliding || (carrying && !held) || shuffling || running || placing || bagging || feeding || flapping || typing || casing)
             render();
         else if(airing && !airTimer)
             airTimer = setTimeout(breathe, Math.max(0, air.frame - (performance.now() - now)));
@@ -370,6 +388,14 @@ export function createOffice(host, {onPick} = {}) {
             bagged = bag.i;
 
         }
+
+    }
+
+    // a folder carried from the rack leaves its place there empty; one from elsewhere doesn't
+    function fromRack(home, i) {
+
+        caseOut = home === "cases" ? i ?? caseOut : -1;
+        cases.hide(caseOut);
 
     }
 
@@ -503,6 +529,35 @@ export function createOffice(host, {onPick} = {}) {
                     rack: [[-1.6, 2.3, 0.42], [1.6, 2.3, 0.42], [1.6, 0, 0.42], [-1.6, 0, 0.42]].map(at),
                     clip: [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => at([CLIP.x + sx * CLIP.w / 2, CLIP.y + sy * CLIP.h / 2, 0.03])),
                 };
+
+            },
+        },
+        // the open cases on the desk: set(n, out) stands n folders (`out`: the one being read), point(i)
+        // lifts one, spots() puts each folder's strip and the rack's front on the screen
+        cases: {
+            set(n, out = -1) {
+
+                if(caseOut >= 0)
+                    caseOut = out;
+                cases.set(n);
+                cases.hide(caseOut);
+                render();
+
+            },
+            point(i) {
+
+                cases.point(i);
+                render();
+
+            },
+            get slots() {
+
+                return cases.slots;
+
+            },
+            spots() {
+
+                return {folders: Array.from({length: cases.count}, (_, i) => cases.corners(i).map(toScreen)), lip: cases.lip().map(toScreen)};
 
             },
         },
@@ -656,9 +711,11 @@ export function createOffice(host, {onPick} = {}) {
         // desk and opens it, swap() opens another in its place, put() shuts it and carries it back;
         // open is 0 to 1
         folder: {
-            take(from, {instant = false, home = "cabinet", bag = null} = {}) {
+            // `place`: which open case it is, when its home is the rack ("cases")
+            take(from, {instant = false, home = "cabinet", bag = null, place} = {}) {
 
                 carryBag(home, bag);
+                fromRack(home, place);
                 const [start, how] = kept(home, from);
                 carry.take(start, {instant, ...how});
                 render();
@@ -667,6 +724,7 @@ export function createOffice(host, {onPick} = {}) {
             swap({instant = false, home = "cabinet", bag = null} = {}) {
 
                 carryBag(home, bag);
+                fromRack(home);
                 const [start, how] = kept(home, bag?.from);
                 carry.swap(start, {instant, ...how});
                 render();

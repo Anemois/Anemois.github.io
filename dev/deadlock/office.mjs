@@ -53,6 +53,8 @@
 //     posters, the first biggest; every region, a hero, both pages; a poster's file and Back; a failed call,
 //   - the typewriter (ONLY=typewriter): the memo leads to it; the newest patch typed in, skipped by a click or
 //     a key; fifteen patches fed in from the holder; links, a hero's file, a failed call and an empty list,
+//   - the open cases (ONLY=cases): nothing for a new visitor; a match and a player opened stand on the desk after
+//     the tab is closed, newest on top, and open by mouse or tap and by keyboard; the flat site's list is read; the plain page,
 //   - the air (ONLY=air): dust, smoke, grain and a passing car's light at most 30 frames a second, apart from the room's
 //     frames; settled after 20 s idle and at a paper; still with reduced motion; no sound before the switch, remembered,
 //   - the phone (ONLY=phone): every lead tapped at 390x844, its place framed, controls 40 px, Back, typing under a keyboard
@@ -62,7 +64,7 @@
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
-//   ONLY=addresses|air|phone|typewriter|wanted|wire|item|shelf|board|table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
+//   ONLY=addresses|cases|air|phone|typewriter|wanted|wire|item|shelf|board|table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
 //   SHOTS=/some/dir node dev/deadlock/office.mjs  where the pictures go (default /tmp/office-shots)
 //
 // Needs Playwright with Chromium, or playwright-core plus @sparticuz/chromium in the folder named
@@ -539,6 +541,9 @@ function withApi(route) {
     const q = url.searchParams.get("search_query") || "";
     if(q === "down")
         return route.fulfill({status: 500, body: "{}"});
+    // more than the drawer shows at once
+    if(q === "many")
+        return route.fulfill({contentType: "application/json", body: JSON.stringify(Array.from({length: 12}, (_, i) => ({account_id: 2000 + i, personaname: `Suspect ${i + 1}`, last_team_avg_badge: 96})))});
     const list = q === "nobody" ? [] : SEARCH_HITS.map(([name, badge], i) => ({account_id: 1000 + i, personaname: name, last_team_avg_badge: badge}));
     return route.fulfill({contentType: "application/json", body: JSON.stringify(list)});
 
@@ -673,6 +678,30 @@ async function drawer(browser, base, size) {
     if(s.status !== "id" || s.folders.length !== 1 || s.folders[0].id !== String(ACCOUNT))
         fail(`${w}px: a Steam id shows ${JSON.stringify(s)}`);
     await tab.screenshot({path: path.join(shots, `drawer-id-${w}.png`)});
+    // twelve files: the drawer says how many stand below, brings them up, and then stops saying so
+    await escape(tab);
+    s = await ask(tab, "many", w);
+    const below = () => tab.evaluate(() => {
+
+        const b = document.querySelector("#drawer-open .below"), r = b.getBoundingClientRect(), box = document.querySelector("#drawer-open").getBoundingClientRect();
+        const seen = [...document.querySelectorAll("#drawer-open .folder")].filter((f) => f.getBoundingClientRect().bottom < r.top + r.height * 0.6).length;
+        return {hidden: b.hidden, text: b.textContent.trim(), seen, inside: r.bottom <= box.bottom + 2 && r.top >= box.top};
+
+    });
+    let foot = await below();
+    if(s.folders.length !== 12 || foot.hidden || !foot.inside || Math.abs(12 - foot.seen - parseInt(foot.text, 10)) > 1 || !/^\d+ more below/.test(foot.text))
+        fail(`${w}px: 12 files in the drawer, and its foot says ${JSON.stringify(foot)}`);
+    await tab.screenshot({path: path.join(shots, `drawer-many-${w}.png`)});
+    await tab.click("#drawer-open .below");
+    await tab.waitForFunction(() => document.querySelector("#drawer-open").scrollTop > 50, null, {timeout: 10000}).catch(() => fail(`${w}px: the drawer's foot doesn't bring the files below up`));
+    await tab.focus("#drawer-open .folder");
+    await tab.keyboard.press("End");
+    await tab.waitForTimeout(600);
+    foot = await below();
+    if(!foot.hidden)
+        fail(`${w}px: at the last file the drawer still says "${foot.text}"`);
+    if(await tab.title() !== "“many” in Players - Deadlock - Anemois's Website")
+        fail(`${w}px: at the open drawer the page is called "${await tab.title()}"`);
     // Escape twice: the drawer shuts, then the board
     await escape(tab);
     await escape(tab);
@@ -3233,6 +3262,171 @@ async function phone(browser, base, mock) {
 
 
 fs.mkdirSync(shots, {recursive: true});
+// The open cases (ONLY=cases): the matches and players a visitor opened lately, as folders in a rack on
+// the desk, each with a label that opens its file from the board; the page's title along the way.
+async function casesPart(browser, base, [w, h], mock) {
+
+    const S = {...structuredClone(await fakeSnapshot(mock)), generated_at: Math.floor(Date.now() / 1000)};
+    const say = (msg) => fail(`${w}px cases: ${msg}`);
+    const touch = w < 600, SITE = "Deadlock - Anemois's Website";
+    const MATCH = "#/match/110000002", PLAYER = "#/player/1049966963";
+    // one browser profile: what it keeps outlives each tab
+    const profile = await browser.newContext({viewport: {width: w, height: h}, hasTouch: touch, isMobile: touch});
+    await profile.route("**/*", async (route) => {
+
+        const url = new URL(route.request().url());
+        if(url.host === "fake-snap")
+            return route.fulfill({contentType: "application/json", body: JSON.stringify(S)});
+        if(url.host !== "fake-api")
+            return offline(route);
+        const q = route.request();
+        const r = await fetch(mock + url.pathname + url.search, {method: q.method(), body: q.postData() || undefined, headers: {"content-type": q.headers()["content-type"] || "application/json"}}).catch(() => null);
+        return r ? route.fulfill({status: r.status, contentType: "application/json", body: await r.text()}) : route.abort();
+
+    });
+    const errors = [];
+    const visit = async (hash, more = "") => {
+
+        const tab = await profile.newPage();
+        tab.setDefaultTimeout(120000);
+        tab.on("pageerror", (e) => errors.push(e.message));
+        await tab.goto(base + `deadlock/index.html?api=http://fake-api&data=http://fake-snap/snap${more}` + hash);
+        await tab.waitForFunction(() => document.body.dataset.office === "plain" || (window.office?.frames > 0 && !window.office.moving && !window.officeControl.folder.moving), null, {timeout: 90000});
+        await tab.waitForTimeout(500);
+        return tab;
+
+    };
+    const look = (tab) => tab.evaluate(() => {
+
+        const box = (e) => {
+
+            const r = e.getBoundingClientRect();
+            return {x: r.x, y: r.y, w: r.width, h: r.height};
+
+        };
+        const root = document.getElementById("cases");
+        return {shown: getComputedStyle(root).visibility === "visible", head: root.querySelector("h2")?.textContent || "", calls: window.office.calls,
+            cases: [...root.querySelectorAll("a")].map((a) => ({href: a.getAttribute("href"), name: a.querySelector("b").textContent, cut: a.querySelector("b").scrollWidth > a.querySelector("b").clientWidth + 1, size: parseFloat(getComputedStyle(a.querySelector("b")).fontSize), ...box(a)})),
+            leads: [...document.querySelectorAll("#leads a")].map(box)};
+
+    });
+    const atFile = async (tab, hash, title) => {
+
+        await tab.waitForFunction((x) => location.hash === x && document.body.dataset.file === "ready" && !window.office.moving && !window.officeControl.folder.moving && !document.getElementById("folder-sheet").hidden, hash, {timeout: 60000, polling: 200})
+            .catch(async () => say(`${hash} didn't open: ${JSON.stringify(await tab.evaluate(() => [location.hash, document.body.dataset.file, window.office.place]))}`));
+        const now = await tab.title();
+        if(!title.test(now) || !now.endsWith(SITE))
+            say(`at ${hash} the page is called "${now}"`);
+
+    };
+    const matchName = /^Match 110000002: (Hidden King|Archmother) won \d+ to \d+ - /, playerName = /^Test Pro|^\S.* - Deadlock/;
+    const home = async (tab) => {
+
+        await tab.keyboard.press("Escape");
+        await tab.waitForFunction(() => window.office.place === "board" && !window.office.moving && !window.officeControl.folder.moving, null, {timeout: 60000, polling: 200}).catch(() => say("Escape didn't lead back to the board"));
+        await tab.waitForTimeout(500);
+
+    };
+
+    // a new visitor: no rack, no label, no empty heading
+    let tab = await visit("#/");
+    let s = await look(tab);
+    if(s.cases.length || s.head || await tab.evaluate(() => document.getElementById("cases").childElementCount))
+        say(`a new visitor sees ${JSON.stringify(s)}`);
+    if(await tab.title() !== SITE)
+        say(`the board is called "${await tab.title()}"`);
+    await tab.screenshot({path: path.join(shots, `cases-none-${w}.png`)});
+    await tab.close();
+
+    // a match and then a player opened, each in a tab that is closed again
+    for(const [hash, title] of [[MATCH, matchName], [PLAYER, playerName]]) {
+
+        tab = await visit(hash);
+        await atFile(tab, hash, title);
+        await tab.close();
+
+    }
+    tab = await visit("#/");
+    s = await look(tab);
+    if(!s.shown || s.head !== "Open cases" || s.cases.map((c) => c.href).join() !== [PLAYER, MATCH].join())
+        say(`after a match and a player the rack holds ${JSON.stringify(s)}`);
+    if(s.cases[1] && !/^(Hidden King|Archmother) won \d+ to \d+, \d+:\d\d$/.test(s.cases[1].name))
+        say(`the match is filed as "${s.cases[1].name}"`);
+    if(s.calls >= 100)
+        say(`${s.calls} draw calls at the board`);
+    await tab.screenshot({path: path.join(shots, `cases-two-${w}.png`)});
+    // the match by mouse or tap, the folder carried from the rack; back, and it stands on top
+    const at = tab.locator(`#cases a[href="${MATCH}"]`);
+    if(!touch) {
+
+        await at.hover();
+        await tab.waitForTimeout(300);
+
+    }
+    await (touch ? at.tap() : at.click());
+    await tab.waitForTimeout(300);
+    if((await look(tab)).shown)
+        say("the labels still show while the folder is carried");
+    await atFile(tab, MATCH, matchName);
+    await home(tab);
+    if(await tab.title() !== SITE)
+        say(`back at the board the page is called "${await tab.title()}"`);
+    s = await look(tab);
+    if(!s.shown || s.cases.map((c) => c.href).join() !== [MATCH, PLAYER].join())
+        say(`back from the match the rack holds ${JSON.stringify(s.cases)}`);
+    // the player by keyboard: Tab goes on from the eighth lead to the rack
+    await tab.focus('#leads [data-lead="patches"]');
+    await tab.keyboard.press("Tab");
+    await tab.keyboard.press("Tab");
+    if(await tab.evaluate(() => document.activeElement?.getAttribute("href")) !== PLAYER)
+        say("Tab from the last lead doesn't reach the second case");
+    await tab.keyboard.press("Enter");
+    await atFile(tab, PLAYER, playerName);
+    await home(tab);
+    // at rest again: nothing draws
+    const f = await tab.evaluate(() => window.office.frames);
+    await tab.waitForTimeout(700);
+    if(await tab.evaluate(() => window.office.frames) !== f)
+        say("frames still drawn at the board with the cases at rest");
+
+    // the list the flat site kept, junk among it: all that fit, readable, clear of each other and the leads
+    await tab.evaluate(() => localStorage.setItem("dl-recent-cases", JSON.stringify([
+        {path: "match/110000003", title: "Hidden King won 34 to 29, 31:12", t: Date.now() - 720000}, {path: "player/1049966963", title: "Test Pro, Eternus 4", t: Date.now() - 1e7},
+        {path: "javascript:alert(1)", title: "junk"}, null, {path: "match/110000001", title: "Archmother won 51 to 48, 42:07", t: Date.now() - 9e7}, {path: "player/244109796", title: "<b>Someone</b> with a long name, Ascendant 6", t: Date.now() - 2e8}])));
+    await tab.close();
+    tab = await visit("#/");
+    s = await look(tab);
+    if(s.cases.length !== (touch ? 3 : 4))
+        say(`the flat site's list of four shows ${s.cases.length}`);
+    for(const [i, c] of s.cases.entries()) {
+
+        if(c.x < 0 || c.x + c.w > w || c.y + c.h > h || c.size < 11 || (touch && c.h < 39.5) || (i < 3 && c.cut))
+            say(`the folder "${c.name}" is cut, small or off the screen: ${JSON.stringify(c)}`);
+        for(const o of [...s.leads, ...s.cases.slice(i + 1)])
+            if(c.x < o.x + o.w - 1 && o.x < c.x + c.w - 1 && c.y < o.y + o.h - 4 && o.y < c.y + c.h - 4)
+                say(`"${c.name}" lies over another label: ${JSON.stringify([c, o])}`);
+
+    }
+    await tab.screenshot({path: path.join(shots, `cases-rack-${w}.png`)});
+    await tab.close();
+
+    // the plain page lists them too, and names what is open
+    tab = await visit("#/", "&nogl");
+    const flat = await tab.evaluate(() => [...document.querySelectorAll(".pl-cases a")].map((a) => a.getAttribute("href")));
+    if(flat.length !== 4)
+        say(`the plain page lists ${flat}`);
+    await tab.click(`.pl-cases a[href="${PLAYER}"]`);
+    await tab.waitForFunction(() => document.body.dataset.file === "ready", null, {timeout: 30000}).catch(() => {});
+    if(!/Test Pro|1049966963/.test(await tab.title()))
+        say(`the plain page is called "${await tab.title()}" at a player`);
+    for(const e of errors)
+        say(e);
+    await profile.close();
+    console.log(`${w}px cases: a match and a player reopened from the desk by ${touch ? "tap" : "mouse"} and keyboard; the flat site's list; the plain page`);
+
+}
+
+
 // The room's air (ONLY=air): dust, smoke, grain and the passing car's light move while the board is in
 // view, at most 30 frames a second and counted apart from the room's own frames, so "at rest" still
 // holds; they settle after 20 s without input and while a paper is open; reduced motion stands still;
@@ -3584,6 +3778,9 @@ try {
         if(wanted("addresses"))
             for(const size of process.env.WIDTH ? SIZES.filter(([w]) => w === Number(process.env.WIDTH)) : SIZES)
                 await addresses(browser, base, size, `http://127.0.0.1:${mockPort}`);
+        if(wanted("cases"))
+            for(const size of SIZES)
+                await casesPart(browser, base, size, `http://127.0.0.1:${mockPort}`);
         if(wanted("air"))
             await airPart(browser, base, `http://127.0.0.1:${mockPort}`);
         if(wanted("phone"))

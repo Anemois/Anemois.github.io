@@ -167,11 +167,12 @@ export function buildDesk() {
     const top = part(new THREE.PlaneGeometry(0.22, 0.29), grey(0.9, {map: paperTexture(31), rough: 0.9}), 0, 0.0155, 0, {cast: false});
     top.rotation.x = -Math.PI / 2;
     sheets.add(top);
-    sheets.position.set(-0.2, TOP + 0.03, 0.18);
+    // clear of the rack of open cases (cases.js), which stands behind them seen from the board
+    sheets.position.set(-0.4, TOP + 0.03, 0.14);
     sheets.rotation.y = -0.25;
     g.add(sheets);
     const c = cup();
-    c.position.set(-0.62, TOP + 0.012, 0.2);
+    c.position.set(-0.67, TOP + 0.012, 0.2);
     g.add(c);
     const tray = part(new THREE.CylinderGeometry(0.06, 0.055, 0.02, 20), grey(0.25, {metal: 0.6, rough: 0.3}), -0.6, TOP + 0.02, -0.18, {cast: false});
     g.add(tray);

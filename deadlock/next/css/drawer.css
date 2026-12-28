@@ -177,8 +177,9 @@
     left: 0;
     box-sizing: border-box;
     container-type: size;
-    padding: 2cqh 3cqw;
+    padding: 2cqh 3cqw 0;
     overflow-y: auto;
+    scroll-padding: 2.5em 0 3em;
     overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: #777 transparent;
@@ -207,10 +208,48 @@
     list-style: none;
     margin: 0;
     /* room above the first folder for its tab */
-    padding: 1.3em 0 0;
+    padding: 1.3em 0 0.8em;
     display: grid;
     gap: 1.55em;
     font-size: clamp(12px, 5cqw, 18px);
+
+}
+
+
+/* the folders out of sight: a slip across the foot of the open drawer, over a shade, for as long as
+   there are any */
+.below {
+
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: block;
+    width: calc(100% + 6cqw);
+    margin: 0 -3cqw;
+    padding: 1.1em 0 0.45em;
+    border: 0;
+    background: linear-gradient(transparent, rgba(5, 5, 5, 0.92) 45%);
+    color: #f1efe8;
+    font: inherit;
+    font-size: clamp(12px, 4cqw, 15px);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+
+}
+
+
+.below[hidden] {
+
+    display: none;
+
+}
+
+
+.below:hover {
+
+    text-decoration: underline;
+    text-decoration-color: #b3231f;
 
 }
 

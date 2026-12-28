@@ -190,6 +190,9 @@ half (with what is missing).
       address lands on the same content, the office needs none of the old
       site's code (only `core.js`, shared with the data job), and a browser
       without 3D gets the same documents on a plain page. Status: done (Dec 28)
+    - **27a+. Open cases.** The files a visitor opened lately stand in a rack on the desk, seen and opened
+      from the board; the drawer says how many files stand below; the page's title names what is open.
+      Status: done (Dec 28), `ONLY=cases`
     - **27b. The old site goes.** Delete `old.html`, `next/index.html`, the old
       browser files, `deadlock/mapdata.js` and `ground.js`, and the tests that
       compare with them; move the data job (`core.js`, `store.js`, `samples.js`)

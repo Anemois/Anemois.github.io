@@ -13,7 +13,8 @@ const plainClick = (e) => !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.button;
 // `sheet`, `cover`: the elements lined up with the folder's sheet and the inside of its front cover;
 // `kinds`: name -> (desk) => a file: {home, label, show(key, query), leave(), retry()}, where `home`
 // is where its folder is kept ("cabinet" or "line"); `go(address, {step})` changes the address
-export function createDesk({ office, sheet, cover, kinds, go }) {
+// `named()`: what the sheet is headed may have changed
+export function createDesk({ office, sheet, cover, kinds, go, named = () => {} }) {
 
     const state = { kind: null, key: null, status: "idle" };
     let focusSheet = false;
@@ -25,6 +26,7 @@ export function createDesk({ office, sheet, cover, kinds, go }) {
 
             state.status = status;
             document.body.dataset.file = status;
+            named();
 
         },
         // the heading takes the keyboard once the folder lies open
@@ -163,8 +165,9 @@ export function createDesk({ office, sheet, cover, kinds, go }) {
 
     return {
         // the address changed: `file` is {kind, key, query} for the file it names, or null away from
-        // the desk. `from`: where the folder stood in the drawer (a world point) when it was picked there
-        show(file, { from = null, instant = false } = {}) {
+        // the desk. `from`: where the folder stood in the drawer (a world point) when it was picked there;
+        // `place`: its place in the rack when it was picked from the open cases
+        show(file, { from = null, place = null, instant = false } = {}) {
 
             const before = state.kind, was = state.key;
             state.kind = file?.kind || null;
@@ -182,7 +185,7 @@ export function createDesk({ office, sheet, cover, kinds, go }) {
             // an item's bag comes with its file: {i, name, mark, from}, where it stood on the shelf
             const bag = f.bag?.(file.key) || null;
             if(!office.folder.out || office.folder.moving)
-                office.folder.take(from || bag?.from, { instant, home: f.home, bag });
+                office.folder.take(from || bag?.from, { instant, home: place != null ? "cases" : f.home, place, bag });
             // one file laid in place of another, the folder still on the desk
             else if((before && before !== file.kind) || (bag && file.key !== was))
                 office.folder.swap({ instant, home: f.home, bag });

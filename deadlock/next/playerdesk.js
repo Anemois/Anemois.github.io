@@ -6,6 +6,7 @@ import { waitingPaper, failedPaper } from "./papers/overview.js";
 import { filePaper } from "./papers/file/file.js";
 import { coverCard } from "./papers/file/cover.js";
 import { fileState, fileGames, SHEETS } from "./data/playerfile.js";
+import { noteCase, playerTitle } from "./data/cases.js";
 import { sheetExtra, NEEDS_MORE } from "./data/playerextra.js";
 
 // nothing that names or sums up the player came: no profile, no history and no games
@@ -48,6 +49,7 @@ export const playerKind = ({ caseFile, names = () => "" }) => (desk) => {
                 return;
             Object.assign(state, { P, patches });
             type();
+            noteCase(`player/${id}`, playerTitle(P, names(id)));
             desk.say(P.missing.length ? "partial" : "ready");
 
         }

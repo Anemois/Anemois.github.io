@@ -31,6 +31,12 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, open cases.** A rack of case folders on the desk (`office/stations/cases.js`, `next/cases.js`, `data/cases.js`): the matches and
+  players opened lately, newest on top, four at 1440 px and three on a phone, each label opening its file from the board; nothing for a new
+  visitor. It reads and writes the flat site's own list (`dl-recent-cases`). The drawer's foot says "3 more below" until the last file shows;
+  the page's title names what is open (`next/title.js`), on the plain page too. New part `ONLY=cases`; data.mjs now and then fails
+  "wire ... lacks [38]" when a minute ticks over between the old page and the new one: run it again. The full browser
+  round was still running at this push; its result follows here.
 - **Dec 28, goal 27a (the office is the tab).** `deadlock/` opens the office; the old site is whole at `deadlock/old.html`, linked from
   nowhere. 41 kinds of old link (`ADDRESSES` in office.mjs) land on the same content at both sizes, in the room and on the plain page (`?nogl`).
   Only the flat site's own forms are rewritten (`next/data/oldlinks.js`): `players?q=`, a name or SteamID64 in `player/`, `?id=`, a trailing slash.
@@ -65,11 +71,3 @@ missing or blocked, what the next run must know.
   frames in 2 s), so a move waits at 99% and Escape's new move never starts. Alone, projector, match and hero pass at both sizes. Line-up
   at 390 px failed alone for its own reason: since phone.css the 40 px label put the test's tap on the picture's edge; it taps 20 px above.
   Run the 3D parts one at a time (two at most). `DEBUG_ERRORS=1` prints page errors, and frames, rAF ticks and lost context at a projector stall.
-- **Dec 28, goal 24 (phones).** On a touch screen every control is 40 px at least (`css/phone.css`, loaded last, !important over
-  each part's mouse sizes; papers' table links 46 px since a lined-up paper draws smaller). Projector: a phone frames the screen,
-  rack and the projector's front reel; its signs, hero filter and match id sit along the foot. Wire: a phone frames the strip and the
-  telephone; the keys stay above the screen's foot. Wanted: switches in one row (regions slide sideways); the list scrolls its last
-  rows above them. office.mjs `ONLY=phone` (8 leads by touch, sizes, framing, Back, typing under a 480 px keyboard, the desk).
-  Failing: hero ("the wall never came to rest"), lineup (Enter on a hero), match (the projector never runs), projector (a move
-  stops at 99%, Escape stays "moving"); projector fails that way on goal 23's commit too. `board`: today's page waited on "load"
-  (now domcontentloaded) and pictures on 30 s (now 120 s); both sizes pass.

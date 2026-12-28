@@ -1023,6 +1023,23 @@ try {
         same(mf.matchAddress(5, {}, {tab: "deaths", p: 7, dm: "late"}), "#/match/5?tab=deaths&p=7&dm=late", "deaths: the death map's stretch isn't in the address");
         console.log(`souls, time, deaths: ${later} values of today's cards in ${laterSheets} sheets are on the last three sheets`);
 
+        // the open cases: the flat site and the office read and write one list
+        const [oldWall, cases] = await Promise.all([load("deadlock/casewall.js"), load("deadlock/next/data/cases.js")]);
+        const kept = new Map();
+        globalThis.localStorage = {getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v)};
+        oldWall.noteCase("match/12", "Hidden King won 34 to 29, 31:12");
+        oldWall.noteCase("player/7", "Someone");
+        same(cases.openCases().map((c) => c.path), ["player/7", "match/12"], "open cases: the flat site's list isn't read");
+        cases.noteCase("match/12", "Hidden King won 34 to 29, 31:12");
+        cases.noteCase("heroes", "no case");
+        for(const c of ["match/1", "match/2", "match/3"])
+            cases.noteCase(c, c);
+        same(cases.openCases().map((c) => c.path), ["match/3", "match/2", "match/1", "match/12"], "open cases: not the last four, newest first");
+        same(oldWall.recentCases(), cases.openCases(), "open cases: the flat site no longer reads the list");
+        kept.set(cases.CASES_KEY, "{broken");
+        same(cases.openCases(), [], "open cases: a broken list isn't an empty one");
+        delete globalThis.localStorage;
+
         same(mf.matchId("12ab"), null, "match file: a wrong id is taken");
         same(await mf.matchFile({S, api: newApi, cache: neu.cache.makeCache()}, "12ab"), {wrong: "12ab"}, "match file: a wrong id is not told apart");
         const broke = await mf.matchFile({S, api: {get: async () => { throw new Error("HTTP 500"); }}, cache: neu.cache.makeCache()}, "77");

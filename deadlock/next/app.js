@@ -32,6 +32,8 @@ import { lineState, lineAddress } from "./data/heroline.js";
 import { heroState } from "./data/herofile.js";
 import { reelState, reelAddress } from "./data/reels.js";
 import { forward } from "./data/oldlinks.js";
+import { createCases } from "./cases.js";
+import { nameTab } from "./title.js";
 import { openPlain } from "./plain.js";
 
 const officeHost = document.getElementById("office");
@@ -39,6 +41,7 @@ const plain = document.getElementById("plain");
 const backButton = document.getElementById("back");
 const homeLink = document.getElementById("site-home");
 const leadNav = document.getElementById("leads");
+const sheetEl = document.getElementById("folder-sheet");
 
 // address -> place in the room, and back
 const PLACES = {"": "board", "players": "cabinet", "desk": "desk", "player": "desk", "heroes": "lineup", "hero": "desk", "matches": "projector", "match": "desk", "board": "table", "items": "shelf", "item": "desk", "pro": "wire", "leaderboard": "wanted", "patches": "typewriter"};
@@ -197,10 +200,10 @@ function upFrom() {
 
 
 // wire the office to the address bar, the keyboard and the back button
-function connect(caseFile, office, drawer, desk, lineup, reels, table, matchBoard, shelf, wire, wanted, typewriter) {
+function connect(caseFile, office, drawer, desk, lineup, reels, table, matchBoard, shelf, wire, wanted, typewriter, cases) {
 
     // where the picked folder stood in the drawer, for the next move to the desk
-    let pickedFrom = null;
+    let pickedFrom = null, pickedCase = null;
     const show = (instant) => {
 
         const place = placeFromHash();
@@ -208,8 +211,8 @@ function connect(caseFile, office, drawer, desk, lineup, reels, table, matchBoar
         const file = fileFromHash();
         if(file?.kind === "hero")
             lineup.hold(file.key, file.query);
-        desk.show(file, {from: pickedFrom, instant: instant || reduced.matches});
-        pickedFrom = null;
+        desk.show(file, {from: pickedFrom, place: pickedCase, instant: instant || reduced.matches});
+        pickedFrom = pickedCase = null;
         // a lead lifted by the click that left the board lies back down
         if(place !== "board")
             office.hover(null);
@@ -225,6 +228,8 @@ function connect(caseFile, office, drawer, desk, lineup, reels, table, matchBoar
         wanted.show(place === "wanted", queryFromHash());
         typewriter.show(place === "typewriter", queryFromHash());
         matchBoard.show(boardFromHash());
+        cases.show(place);
+        nameTab(sheetEl);
         backButton.hidden = place === "board";
         homeLink.hidden = place !== "board";
         backButton.innerHTML = boardFromHash() ? `&larr; Back to ${CASES[matchState(queryFromHash()).c]?.[0].toLowerCase() || "the file"}` : listFromHash() != null || (place === "shelf" && shelfState(queryFromHash()).list) ? "&larr; Hang the list up" : file?.kind === "item" ? "&larr; Put the bag back" : file ? "&larr; Put the file away" : text != null ? "&larr; Shut drawer" : "&larr; Board";
@@ -324,7 +329,16 @@ function connect(caseFile, office, drawer, desk, lineup, reels, table, matchBoar
 
     };
 
-    return {visit, searchFor, openFile, openItem, turnTo, leave};
+    // an open case picked on the desk: a new step to its file, the folder carried from place i of the rack
+    const openCase = (address, i) => {
+
+        pickedCase = i;
+        history.pushState({office: true}, "", address);
+        show(false);
+
+    };
+
+    return {visit, searchFor, openFile, openItem, openCase, turnTo, leave};
 
 }
 
@@ -402,7 +416,7 @@ async function start() {
         window.officeTable = table;
         const matchBoard = createMatchTable({office, table, host: document.getElementById("table"), go,
             back: () => wired.leave(), plan: () => wired.turnTo(ADDRESS.table, {step: true})});
-        desk = createDesk({office, sheet: document.getElementById("folder-sheet"), cover: document.getElementById("folder-cover"), go,
+        desk = createDesk({office, sheet: sheetEl, cover: document.getElementById("folder-cover"), go, named: () => nameTab(sheetEl),
             kinds: {player: playerKind({caseFile, names: (id) => drawer.nameOf(id)}), hero: (d) => (heroes = heroKind({caseFile})(d)), match: matchKind({caseFile, board: matchBoard}),
                 item: itemKind({caseFile, bagOf: (slug) => shelf?.bagOf(slug)})}});
         // the line-up of heroes on the right wall, and the list on its clipboard
@@ -420,7 +434,9 @@ async function start() {
             open: (id, from) => wired.openFile(id, from)});
         // the typewriter on its stand against the front wall: the patch notes on the sheet (typeroom.js)
         typewriter = createTypewriter({office, caseFile, root: document.getElementById("typewriter"), go, reduced: () => reduced.matches});
-        wired = connect(caseFile, office, drawer, desk, lineup, reels, table, matchBoard, shelf, wire, wanted, typewriter);
+        // the files opened lately, in the rack on the desk (cases.js)
+        const cases = createCases({office, root: document.getElementById("cases"), open: (address, i) => wired.openCase(address, i)});
+        wired = connect(caseFile, office, drawer, desk, lineup, reels, table, matchBoard, shelf, wire, wanted, typewriter, cases);
         window.officeMatch = matchBoard;
         visit = wired.visit;
         card.addEventListener("submit", (e) => {

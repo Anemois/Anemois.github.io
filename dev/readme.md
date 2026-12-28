@@ -42,7 +42,7 @@ Opening the site with `?dev` in the address puts the running AneCrawler at
 | command | what it does |
 | --- | --- |
 | `node dev/deadlock/smoke.mjs` | compile twice against a fake API, draw every view |
-| `node dev/deadlock/office.mjs` | the Deadlock page, the 3D office, at 1440 and 390 px: draws, stays under 150 draw calls, draws nothing while still, plain page with `?nogl`, opens with and without a snapshot, walks every path, opens every old address (`ONLY=addresses`); `ONLY=<part>` runs one part, one at a time; pictures in `/tmp/office-shots` |
+| `node dev/deadlock/office.mjs` | the Deadlock page, the 3D office, at 1440 and 390 px: draws, stays under 150 draw calls, draws nothing while still, plain page with `?nogl`, opens with and without a snapshot, walks every path, opens every old address (`ONLY=addresses`), reopens a visitor's last files from the desk (`ONLY=cases`); `ONLY=<part>` runs one part, one at a time; pictures in `/tmp/office-shots` |
 | `node dev/deadlock/data.mjs` | the office's data code (`deadlock/next/data/`) against today's, on the fake API: snapshot pick, lookups, ids, search, the hero line-up and list, one player's file, and failures told apart from "nothing found" |
 | `node dev/deadlock/analysis.mjs <folders>` | the office's match analysis (`deadlock/next/match/`) against today's on whole study sets: every field of every finding the same; copy the sets to a local disk first, one process per folder |
 | `node dev/deadlock/browser.mjs [pages]` | every view of the old site (`deadlock/old.html`) at 390 to 1440 px: sideways scroll, broken table rows, faint text; pictures in `/tmp/deadlock-shots` |

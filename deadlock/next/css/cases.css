@@ -1,0 +1,140 @@
+/* The open cases on the desk: a typed label on the strip each folder shows, lined up with the rack in
+   the room by office/paper.js. The whole strip is the link; sizes follow the strip. */
+
+.cases.away {
+
+    visibility: hidden;
+
+}
+
+
+.cs-title,
+.cs-case {
+
+    position: fixed;
+    top: 0;
+    left: 0;
+    margin: 0;
+    box-sizing: border-box;
+    container-type: size;
+
+}
+
+
+.cs-title {
+
+    display: grid;
+    place-items: center;
+    color: #e6e3da;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    pointer-events: none;
+
+}
+
+
+.cs-case {
+
+    color: #141414;
+    text-decoration: none;
+    outline: none;
+
+}
+
+
+.cs-slip {
+
+    position: absolute;
+    inset: 16cqh 2.5cqw 14cqh;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.7em;
+    padding: 0 0.6em;
+    background: #e6e3da;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    font-size: clamp(11px, 38cqh, 13.5px);
+    white-space: nowrap;
+
+}
+
+
+.cs-slip small,
+.cs-slip i {
+
+    color: #4a4844;
+    font-size: 0.82em;
+    font-style: normal;
+
+}
+
+
+.cs-slip small {
+
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+
+}
+
+
+.cs-slip b {
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+}
+
+
+/* the folder pointed at, by mouse or keyboard: as the leads on the board */
+.cs-case:hover .cs-slip,
+.cs-case:focus-visible .cs-slip {
+
+    background: #fbfaf5;
+    box-shadow: 0 0 0 2px #9e1b1b, 0 4px 14px rgba(0, 0, 0, 0.75);
+
+}
+
+
+/* a narrow strip (a phone): what it is and when over the name */
+@container (max-width: 300px) {
+
+    .cs-slip {
+
+        inset: 6cqh 2cqw;
+        grid-template-columns: 1fr auto;
+        gap: 0 0.7em;
+        align-content: center;
+        font-size: 12px;
+        line-height: 1.25;
+
+    }
+
+
+    .cs-slip b {
+
+        grid-row: 2;
+        grid-column: 1 / -1;
+
+    }
+
+}
+
+
+/* the plain page's list */
+.pl-cases h3 {
+
+    margin: 2rem 0 0;
+    font-size: 1rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+
+}
+
+
+.pl-cases small {
+
+    color: #a9a69e;
+
+}

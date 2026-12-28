@@ -25,7 +25,8 @@ export function drawerPaper(answer, text) {
     const q = esc(text);
     if(answer.kind === "found")
         return `<p class="slip">${answer.players.length} file${answer.players.length === 1 ? "" : "s"} under &ldquo;${q}&rdquo;</p>` +
-            `<ol class="folders" aria-label="Players found">${answer.players.map(folder).join("")}</ol>`;
+            `<ol class="folders" aria-label="Players found">${answer.players.map(folder).join("")}</ol>` +
+            `<button type="button" class="below" tabindex="-1" hidden></button>`;
     if(answer.kind === "id")
         return `<p class="slip">Filed by number</p>` +
             `<ol class="folders" aria-label="Player by number"><li><button type="button" class="folder by-number" data-id="${answer.id}" style="--i:0">` +

@@ -26,6 +26,9 @@ import { sheetPaper, pilePaper } from "./papers/patches.js";
 import { rackControls, screenPaper } from "./papers/matches/screen.js";
 import { matchAddress } from "./data/matchfile.js";
 import { mapPaper } from "./papers/map.js";
+import { openCases } from "./data/cases.js";
+import { casesList } from "./papers/cases.js";
+import { nameTab } from "./title.js";
 import { mmss } from "./papers/file/parts.js";
 
 const nothing = (text) => `<p class="nothing" role="status">${esc(text)}</p>`;
@@ -50,7 +53,12 @@ export function openPlain({ root, caseFile }) {
 
     const desk = {
         sheet, cover,
-        say: (status) => (document.body.dataset.file = status),
+        say(status) {
+
+            document.body.dataset.file = status;
+            nameTab(sheet);
+
+        },
         focus() {},
         type(html, { name = "" } = {}) {
 
@@ -88,7 +96,7 @@ export function openPlain({ root, caseFile }) {
     // each: (query, rest of the address) -> HTML, now or later; `put` types an earlier version of it
     const docs = {
         "": () => `<h2>The case files</h2><p>This browser can't draw the office in 3D, so here are its files as plain pages.</p>` +
-            `<ul class="leads">${LEADS.map((l) => `<li><a href="${l.href}">${esc(l.label)}</a></li>`).join("")}</ul>`,
+            `<ul class="leads">${LEADS.map((l) => `<li><a href="${l.href}">${esc(l.label)}</a></li>`).join("")}</ul>` + casesList(openCases()),
 
         heroes(query) {
 
@@ -223,6 +231,7 @@ export function openPlain({ root, caseFile }) {
             return layBoard();
 
         }
+        nameTab(sheet);
         const put = (html) => n === asked && (doc.innerHTML = html);
         const type = docs[page] || docs[""];
         put(await type(query, key, put));

@@ -2,6 +2,7 @@
 // from the API (asked while the folder travels) and is typed in when it arrives.
 
 import { matchFile, matchState, matchAddress, sheetsOf, buyTimes, backSheet, MATCH_SHEETS } from "./data/matchfile.js";
+import { noteCase, matchTitle } from "./data/cases.js";
 import { makeLookups } from "./data/lookups.js";
 import { matchPaper, matchCard, matchWaiting, matchMissing } from "./papers/match/file.js";
 
@@ -70,6 +71,7 @@ export const matchKind = ({ caseFile, board }) => (desk) => {
         state.F = got;
         state.bare = !caseFile.snapshot;
         typeFile();
+        noteCase(`match/${got.id}`, matchTitle(got));
         desk.say("ready");
         desk.focus();
 

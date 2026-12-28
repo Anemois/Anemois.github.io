@@ -34,8 +34,23 @@ export function createDrawer({ office, caseFile, card, inside, onPick, reduced }
 
     // the folders, and the arrow keys between them
     const folders = () => [...inside.querySelectorAll(".folder")];
+    // how many folders stand below the part of the drawer that shows, on a button at its foot that brings them up
+    function countBelow() {
+
+        const b = inside.querySelector(".below");
+        if(!b)
+            return;
+        const foot = inside.scrollTop + inside.clientHeight;
+        const n = folders().filter((f) => f.offsetTop + f.offsetHeight * 0.6 > foot - (b.hidden ? 0 : b.offsetHeight)).length;
+        b.hidden = !n || foot >= inside.scrollHeight - 2;
+        b.innerHTML = `${n} more below <span aria-hidden="true">&darr;</span>`;
+
+    }
+    inside.addEventListener("scroll", countBelow, { passive: true });
     inside.addEventListener("click", (e) => {
 
+        if(e.target.closest(".below"))
+            return inside.scrollBy({ top: inside.clientHeight * 0.75, behavior: reduced() ? "auto" : "smooth" });
         const f = e.target.closest(".folder");
         if(!f)
             return;
@@ -110,6 +125,7 @@ export function createDrawer({ office, caseFile, card, inside, onPick, reduced }
         if(showInside) {
 
             lineUp(inside, spots.inside);
+            countBelow();
             inside.style.opacity = Math.min(1, (open - 0.55) / 0.35).toFixed(2);
             if(focusInside) {
 

@@ -13,6 +13,8 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `next/plain.js` | The same documents without 3D (`?nogl`, or no WebGL). |
 | `next/casefile.js` | The API client, the live-call cache and the snapshot, for every room. |
 | `next/*room.js`, `next/*desk.js`, `drawer`, `heroline`, `maptable`, `matchtable` | One file per object: joins its data, its paper and its place in the room. |
+| `next/cases.js`, `next/data/cases.js` | The files a visitor opened lately, in the rack on the desk (`dl-recent-cases` in localStorage, the flat site's own list). |
+| `next/title.js` | The page's title. |
 | `next/data/` | Everything worked out from the API and the snapshot. No DOM, runs in Node. |
 | `next/match/` | The match analysis, split by question; `analyse.js` joins it. No DOM. |
 | `next/papers/` | Data in, HTML out. No 3D. |
