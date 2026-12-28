@@ -104,18 +104,3 @@ export function jumpFrom(B, t, dir) {
     return to ?? (dir > 0 ? B.end : 0);
 
 }
-
-
-// where a time in the review came from: its label and the sheet it leads back to (today's CASES)
-export const CASES = {
-    turn: ["Turning point", "decided"],
-    fight: ["Fight lost a hero short", "decided"],
-    boss: ["Mid Boss", "decided"],
-    rejuv: ["Rejuvenator", "decided"],
-    idle: ["Lead not used", "decided"],
-    death: ["Death near a fallen objective", "mistakes"],
-    unspent: ["Souls unspent", "mistakes"],
-    died: ["A death on the map", "deaths"],
-    killer: ["First kill by the hero who did the most", "deaths"],
-    fights: ["A fight in the list", "fights"],
-};

@@ -70,7 +70,6 @@ export const heroKind = ({ caseFile }) => (desk) => {
     }
 
     return {
-        home: "line", label: "The hero",
         show(slug, query) {
 
             const { rank, tab } = heroState(query), same = slug === state.slug;

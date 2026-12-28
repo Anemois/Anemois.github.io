@@ -8,8 +8,7 @@ import { itemPaper, itemWaiting, itemMissing, bagCard } from "./papers/item.js";
 const spoken = (slug) => slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 
-// `bagOf(slug)`: the item's bag on the shelf, {i, name, mark, from}, or null
-export const itemKind = ({ caseFile, bagOf }) => (desk) => {
+export const itemKind = ({ caseFile }) => (desk) => {
 
     const state = { slug: null, sort: null, S: null, R: null };
     const view = () => caseFile.see(NEEDS.item(state.slug));
@@ -44,8 +43,6 @@ export const itemKind = ({ caseFile, bagOf }) => (desk) => {
     }
 
     return {
-        home: "shelf", label: "The item",
-        bag: (slug) => bagOf(slug) || { name: spoken(slug) },
         show(slug, query) {
 
             const sort = recordState(query), same = slug === state.slug;

@@ -5,7 +5,8 @@
 // opens here with the heroes it is about ringed red and a line back to the sheet it came from. Ink drawn
 // over a match is kept with that match. "To strategy board" makes the moment the plan.
 
-import { boardAt, jumpFrom, CASES } from "./match/board.js";
+import { boardAt, jumpFrom } from "./match/board.js";
+import { CASES } from "./data/matchaddress.js";
 import { readMatchInk, keepMatchInk } from "./data/plan.js";
 
 const SPEED = 12; // match seconds a real second

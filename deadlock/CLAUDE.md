@@ -12,8 +12,11 @@ paper. Read `lessons.md` in this folder before changing anything here.
 
 | file | what |
 | --- | --- |
-| `index.html`, `next/app.js` | The page: addresses (`#/hero/lash?rank=high`), the room, Back and Escape. |
+| `index.html`, `next/app.js` | The page and its start: numbers, then the room or the plain page. |
+| `next/inroom.js`, `next/address.js` | The room: addresses (`#/hero/lash?rank=high`), Back and Escape, every object joined up. |
 | `next/plain.js` | The same documents without 3D (`?nogl`, or no WebGL). |
+| `next/kinds.js`, `next/parts.js` | The four kinds of file (player, hero, match, item), each a script that comes when it is needed. |
+| `pack/` | What the page really loads: `next/` in nine files, made by `dev/deadlock/pack.mjs`. |
 | `next/first.js`, `next/casefile.js` | The numbers, for every room: `first.js` asks for the address's files before the other scripts are in, `casefile.js` gives each screen a view of its own files and holds the API client. |
 | `next/*room.js`, `next/*desk.js`, `drawer`, `heroline`, `maptable`, `matchtable` | One file per object: joins its data, its paper and its place in the room. |
 | `next/cases.js`, `next/data/cases.js` | The files a visitor opened lately, in the rack on the desk (`dl-recent-cases` in localStorage, the flat site's own list). |
@@ -48,6 +51,23 @@ then don't change it and don't import from it in `next/`.
 - `modeOf` in `next/data/playerfile.js` sorts games into Ranked, Standard and Street
   Brawl. Street Brawl is scored against brawl players of all ranks, because
   those games have no badge.
+
+## The packed files
+
+A visitor gets `pack/`, not `next/`: four to six files before the first paper.
+**After any change in `next/` run `node dev/deadlock/pack.mjs`**; `dev/check.mjs`
+fails until then, and after a merge that touched `next/` on both sides. `?src`
+opens the sources unpacked.
+
+- Every file is named by its content and `index.html` names them, so a stored
+  page never runs scripts of two versions. When a script it names is gone,
+  `renew` in `index.html` opens the page again, once (`dev/deadlock/update.mjs`).
+- The start holds what several parts share. Before you import something large
+  into `plain.js`, `casefile.js` or `kinds.js`, look at the sizes `pack.mjs`
+  prints (`MODULES=1` says what is in each file): one import can pull the
+  match analysis into the start. That is why `data/matchaddress.js` stands
+  apart from `matchfile.js`.
+- A new page part needs a line in `PARTS` of `pack.mjs`.
 
 ## Where the data comes from
 
@@ -91,7 +111,8 @@ node dev/deadlock/hourly.mjs            after any change to the data job's timin
 node dev/deadlock/analysis.mjs          after any change in next/match, matches.js or matchfile.js
 node dev/deadlock/real.mjs [folder]     after any analysis change: real sample matches
 node dev/deadlock/study.mjs <folder>    before keeping an analysis rule: winners against losers
-node dev/deadlock/speed.mjs             after any change in what is fetched: requests, bytes and seconds a screen
+node dev/deadlock/speed.mjs             after any change in what is fetched: requests, bytes, files and seconds a screen
+node dev/deadlock/update.mjs            after any change to index.html, parts.js, kinds.js or pack.mjs: a stored page meets a new version
 ```
 
 `dev/readme.md` has the setup and the other tools.

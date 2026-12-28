@@ -6,10 +6,12 @@ import { matchFile, matchId, nameThem, against, matchState, matchAddress, sheets
 import { noteCase, matchTitle } from "./data/cases.js";
 import { NEEDS } from "./data/names.js";
 import { makeLookups } from "./data/lookups.js";
+import { onMapPaper } from "./papers/match/onmap.js";
 import { matchPaper, matchCard, matchWaiting, matchMissing } from "./papers/match/file.js";
 
 
-// `board`: the match on the map table (matchtable.js), opened when the address names the Board
+// `board`: the match on the map table (matchtable.js) or, without one, as `paper` (plain.js), opened when the
+// address names the Board
 export const matchKind = ({ caseFile, board }) => (desk) => {
 
     // `m`: the match's answers; `F`: its file, read from `parts`; `sheet`: the sheet lying open; `typed`, `card`:
@@ -122,7 +124,7 @@ export const matchKind = ({ caseFile, board }) => (desk) => {
         // on the Board the match is laid on the table, once for each address: what comes later only adds names
         // and mustn't stop it playing
         if(q.tab === "board" && !state.laid)
-            board?.open(F, q, { back: addressOf(tab, q.p, { tu: q.tu, dm: q.dm }), lookups: L, addressOf: (keep) => addressOf("board", q.p, { f: q.f, ...keep }) });
+            board?.open(F, q, { back: addressOf(tab, q.p, { tu: q.tu, dm: q.dm }), lookups: L, paper: onMapPaper, addressOf: (keep) => addressOf("board", q.p, { f: q.f, ...keep }) });
         else if(q.tab === "board")
             board?.named(L);
         state.laid = q.tab === "board";
@@ -152,7 +154,6 @@ export const matchKind = ({ caseFile, board }) => (desk) => {
     }
 
     return {
-        home: "projector", label: "The match",
         show(id, query) {
 
             const was = state.q, q = state.q = matchState(query);

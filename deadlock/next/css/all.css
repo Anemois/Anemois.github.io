@@ -1,0 +1,24 @@
+/* every style of the page, in this order: phone.css and plain.css last. dev/deadlock/pack.mjs makes one file of them */
+@import "./office.css";
+@import "./drawer.css";
+@import "./sheet.css";
+@import "./file.css";
+@import "./sheets.css";
+@import "./hero.css";
+@import "./match.css";
+@import "./review.css";
+@import "./economy.css";
+@import "./against.css";
+@import "./lineup.css";
+@import "./list.css";
+@import "./projector.css";
+@import "./table.css";
+@import "./matchtable.css";
+@import "./shelf.css";
+@import "./item.css";
+@import "./wire.css";
+@import "./wanted.css";
+@import "./typewriter.css";
+@import "./cases.css";
+@import "./phone.css";
+@import "./plain.css";

@@ -17,6 +17,8 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   `--single-process`. It draws 2 to 7 frames a second of the full room: frame times say nothing about a real machine.
 - Run the 3D parts of `office.mjs` one at a time (`ONLY=<part>`; all of them take 74 minutes). `DEBUG_ERRORS=1` prints
   page errors.
+- `pack.mjs` needs `npm i --prefix /tmp/pw rollup@5 esbuild@0.28`; it looks in `PLAYWRIGHT_DIR` too.
+- `pages.mjs` waits half a second for the browser's store, so on a crowded machine a stored file may be asked for again: two at a time at most.
 - `python3 dev/godot/kit.py setup` gets Godot in seconds. The small web engine, ready built, is in
   `/mnt/project-files/deadlock-auto/engine/` (`index.js`, `index.wasm.gz`); its recipe is `dev/deadlock/engine/`.
 - `speed.mjs` keeps its recorded answers in `/tmp/deadlock-speed` (`TAPE=`), a new recording per sandbox: compare two
@@ -34,6 +36,11 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 7: few files.** `dev/deadlock/pack.mjs` packs `next/` into `deadlock/pack/`: css, start, room or plain, one script a
+  kind of file. Same recording, first visit: 4 to 6 files, 74 to 105 KB before something useful (137, 468 KB); on a phone's line lists and
+  heroes 0.7 s (1.2), a match 0.8 (1.3), a player still 1.4, as the API's list of games is the wait. The other kinds' scripts come once the
+  page is calm. New test `update.mjs`: a stored page meets a new version. Haze and Infernus in `pages.mjs`: a build's win rate and items, which
+  the job and the page had read at different minutes; start it right after `record.mjs`. Snapshot.json also prints 8.0 for 7.949998 (cut twice).
 - **Dec 29, goal 6: a match in one wave.** `data/matches.js` asks for the match and, beside it, for its players' names by the match's id
   (GraphQL); it keeps the last 60, cut to what is read (500 KB, was 1.1 MB). Same recording, first visit: 5 requests, 205 KB, readable
   after 0.7 s, all in after 1.1 s (6, 267 KB, 3.0 s); on a phone's line 1.6 and 2.1 s; again nothing but the index. The first drawing of a long
@@ -56,10 +63,3 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   job took 95 s there, now 57 (first run) and 52 (usual; 40 calls, were 24), as calls go four at a time. The answers get 25 s in
   all; the rest waits an hour. Zipped KB: hero 4.2 at most, pros 6.7, ladder 14.0, typical 5.6, patches 3.9. For goal 4: what
   `unpack` gives is listed at its head; `undefined` means "not asked yet", so ask live. A hero's own ladder stays live.
-- **Dec 29, goal 2: one small file per screen.** `next/data/v2.js` packs and unpacks, `files.js` writes `v2/`,
-  `dev/deadlock/files.mjs` types every paper from both. Zipped KB: index 0.7, boot 4.7, line-up 4.2, hero 2.5, shelf 2.9,
-  a shelf's records 10, pros 5.1, reels 5.9. Goal 4 finds what still has to change in the page at the head of `unpack`.
-  Seen: most numbers change every run (7 moving days); only boot and unplayed heroes keep their names for long. Goal 3
-  could put the big items' `times` in `typical/<rank>`: a match reads them for 12 heroes, now in 12 files. GitHub's
-  snapshot has a wiki picture for none of the 156 items, so the wiki seems to refuse GitHub's machines.
-  Goal 1's 14 open `office.mjs` parts pass on b0aede0; match and wire only alone (they stalled beside other tests).

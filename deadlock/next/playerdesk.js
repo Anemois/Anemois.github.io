@@ -222,7 +222,6 @@ export const playerKind = ({ caseFile, names = () => "" }) => (desk) => {
 
 
     return {
-        home: "cabinet", label: "The player",
         show(id, query) {
 
             const before = state.file;

@@ -1,6 +1,7 @@
 // Checks every script on the site in a few seconds:
 //   - it parses as an ES module
 //   - every relative import points at a file that exists
+//   - the Deadlock page's packed files are up to date with their sources
 //
 //   node dev/check.mjs            (whole site)
 //   node dev/check.mjs games/anecrawler
@@ -12,6 +13,7 @@ import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {packProblems} from "./deadlock/packed.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const only = process.argv[2] ? path.resolve(root, process.argv[2]) : root;
@@ -74,6 +76,15 @@ for(const file of files){
     }
 
 }
+
+if(path.join(root, "deadlock").startsWith(only) || only.startsWith(path.join(root, "deadlock")))
+    for(const problem of packProblems(root)){
+
+        bad++;
+
+        console.log(`BAD  ${problem}`);
+
+    }
 
 console.log(bad ? `${bad} problem(s) in ${files.length} files` : `ok: ${files.length} files`);
 

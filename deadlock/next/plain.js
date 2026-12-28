@@ -3,10 +3,7 @@
 // link stays on this page. The files on the desk come from the same kinds the office's desk uses.
 
 import { LEADS } from "./leads.js";
-import { playerKind } from "./playerdesk.js";
-import { heroKind } from "./herodesk.js";
-import { matchKind } from "./matchdesk.js";
-import { itemKind } from "./itemdesk.js";
+import { fileKind } from "./kinds.js";
 import { findPlayers } from "./data/players.js";
 import { heroLine, lineState } from "./data/heroline.js";
 import { itemRows, shelfState } from "./data/items.js";
@@ -17,7 +14,6 @@ import { wantedState, openLadder, wantedWall } from "./data/wanted.js";
 import { patchState, openPatches, patchNames } from "./data/patches.js";
 import { reelState, reelAddress, topFeed, callUp, shelf } from "./data/reels.js";
 import { heroPool, readPlan } from "./data/plan.js";
-import { boardAt, jumpFrom, CASES } from "./match/board.js";
 import { drawerPaper, CARD, esc } from "./papers/folders.js";
 import { listPaper as heroList } from "./papers/heroes/list.js";
 import { listPaper as itemList } from "./papers/items.js";
@@ -25,12 +21,11 @@ import { wirePaper, wireKeys } from "./papers/pro.js";
 import { wantedList, wantedKeys, wantedWhere } from "./papers/wanted.js";
 import { sheetPaper, pilePaper } from "./papers/patches.js";
 import { rackControls, screenPaper } from "./papers/matches/screen.js";
-import { matchAddress } from "./data/matchfile.js";
+import { matchAddress } from "./data/matchaddress.js";
 import { mapPaper } from "./papers/map.js";
 import { openCases } from "./data/cases.js";
 import { casesList } from "./papers/cases.js";
 import { nameTab } from "./title.js";
-import { mmss } from "./papers/file/parts.js";
 
 const nothing = (text) => `<p class="nothing" role="status">${esc(text)}</p>`;
 const GONE = "No data came in. Reload the page to ask again.";
@@ -82,25 +77,9 @@ export function openPlain({ root, caseFile }) {
         },
     };
     const files = {
-        player: playerKind({ caseFile })(desk), hero: heroKind({ caseFile })(desk),
-        match: matchKind({ caseFile, board: table })(desk), item: itemKind({ caseFile, bagOf: () => null })(desk),
+        player: fileKind("player", { caseFile })(desk), hero: fileKind("hero", { caseFile })(desk),
+        match: fileKind("match", { caseFile, board: table })(desk), item: fileKind("item", { caseFile, bagOf: () => null })(desk),
     };
-
-
-    function boardPaper() {
-
-        const { F, q, back, lookups, addressOf } = board, B = F.board;
-        const link = (t, label) => `<a href="${addressOf({ t, m: q.m, c: q.c })}">${label}</a>`;
-        const head = `<p class="pl-back"><a href="${back}">&larr; Back to the file</a></p><h2>Match ${esc(F.id)} on the map</h2>`;
-        if(!B)
-            return head + nothing("This match's data has no positions to lay out.");
-        const s = boardAt(B, q.t);
-        const boss = s.boss.length ? ` · Mid Boss: ${s.boss.map((b) => `${["Hidden King", "Archmother"][b.by]} ${mmss(b.t)}`).join(", ")}` : "";
-        return head + `<p>${CASES[q.c] ? `<b>${esc(CASES[q.c][0])}</b> · ` : ""}<b>${mmss(s.t)}</b> of ${mmss(B.end)} · kills ${s.kills[0]} to ${s.kills[1]} · alive ${s.alive[0]} and ${s.alive[1]}${boss}</p>` +
-            `<nav class="pl-steps" aria-label="Match time">${link(jumpFrom(B, s.t, -1), "&larr; Last event")}${link(Math.max(0, s.t - 10), "&minus;10 s")}${link(Math.min(B.end, s.t + 10), "+10 s")}${link(jumpFrom(B, s.t, 1), "Next event &rarr;")}</nav>` +
-            mapPaper({ pieces: s.pieces.map((p) => ({ ...p, marked: q.m.includes(p.slot) })), fallen: s.fallen, H: lookups.hero });
-
-    }
 
 
     // ------------------------------------------------------------ the other documents
@@ -266,7 +245,7 @@ export function openPlain({ root, caseFile }) {
         file.hidden = !open || here;
         doc.hidden = !!open && !here;
         if(here)
-            doc.innerHTML = boardPaper();
+            doc.innerHTML = board.paper(board);
 
     }
     new MutationObserver(() => open && layBoard()).observe(sheet, { childList: true });

@@ -31,3 +31,26 @@ export function uncut(S) {
     return S;
 
 }
+
+
+// The cut also moves a number that lay just under half a digit onto it, and the page then prints 8.0 for
+// 7.949998 where the small file, cut once, rightly says 7.9. `U`: the same numbers from the small files;
+// such numbers are put back on the side they came from.
+export function offHalves(S, U) {
+
+    for(const [key, g] of Object.entries(S.general.groups))
+        for(const h of g.heroes) {
+
+            const u = U.general.groups[key]?.heroes.find((x) => x.hero_id === h.hero_id);
+            for(const [mine, theirs, k, digits] of [[h.avg, u?.avg, "k", 1], [h.avg, u?.avg, "d", 1], [h.avg, u?.avg, "a", 1], [h, u, "kda", 2]]) {
+
+                const half = mine?.[k] * 10 ** digits * 2;
+                if(theirs?.[k] != null && Math.abs(half - Math.round(half)) < 1e-7 && Math.round(half) % 2 === 1)
+                    mine[k] += Math.sign(theirs[k] - mine[k]) * 4e-6;
+
+            }
+
+        }
+    return S;
+
+}

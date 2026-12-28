@@ -5,7 +5,7 @@
 import { esc, rankName } from "../folders.js";
 import { mmss, short } from "../file/parts.js";
 import { print } from "../hero/card.js";
-import { TEAMS } from "../matches/screen.js";
+import { TEAMS, verdict } from "../matches/screen.js";
 import { decidedSheet, mistakesSheet, fightsSheet, picker, whyLine, cast } from "./review.js";
 import { soulsSheet, timeSheet, deathsSheet } from "./economy.js";
 
@@ -15,15 +15,6 @@ const grade = (s) => (s == null ? "" : s >= 55 ? "up" : s <= 45 ? "down" : "");
 export const when = (t) => new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 const head = (no, name, under = "") => `<header class="sheet-head"><p class="case-no">${no}</p><h2 tabindex="-1">${esc(name)}</h2>${under}</header>`;
-
-
-// the result: "Hidden King won 34 to 29"
-export function verdict(F) {
-
-    const { won, teams } = F;
-    return won == null ? `Match ${F.id}` : `${TEAMS[won]} won ${teams[won].kills} to ${teams[1 - won].kills}`;
-
-}
 
 
 // the strip under the head: each team's kills and souls, the length and the lobby's rank, and the

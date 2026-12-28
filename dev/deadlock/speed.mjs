@@ -229,7 +229,8 @@ async function visit(context, base, hash, tests, minutes = 0) {
 
     }
     const all = new Map();
-    let last = Date.now();
+    // `last`: when anything was asked or came; `lastData`: the same for the numbers alone
+    let last = Date.now(), lastData = last;
     cdp.on("Network.requestWillBeSent", (e) => {
 
         last = Date.now();
@@ -248,6 +249,8 @@ async function visit(context, base, hash, tests, minutes = 0) {
         const r = all.get(e.requestId);
         if(r)
             Object.assign(r, {end: e.timestamp, bytes: e.encodedDataLength || 0});
+        if(r && /^\/(api|raw)\b/.test(r.url) && !r.kept)
+            lastData = last;
 
     };
     cdp.on("Network.loadingFinished", done);
@@ -267,10 +270,12 @@ async function visit(context, base, hash, tests, minutes = 0) {
     // a preflight is a round trip of its own, and counts
     const asks = [...all.values()].filter((r) => !r.kept && r.end !== null);
     const data = asks.filter((r) => /^\/(api|raw)\b/.test(r.url));
+    // the page's own files, and the ones asked for before there was something useful
+    const own = asks.filter((r) => !data.includes(r)), first = own.filter((r) => seen.useful === null || (r.start - begun) * 1000 < seen.useful);
     const sum = (list) => Math.round(list.reduce((n, r) => n + r.bytes, 0) / 1024);
     return {
-        site: asks.length - data.length, siteKB: sum(asks.filter((r) => !data.includes(r))), data: data.length, dataKB: sum(data), row: inARow(data),
-        useful: seen.useful && Math.round(seen.useful), whole: seen.whole && Math.round(seen.whole), quiet: last - from, work: Math.round(metric("ScriptDuration") * 1000), pictures,
+        site: own.length, siteKB: sum(own), first: first.length, firstKB: sum(first), data: data.length, dataKB: sum(data), row: inARow(data),
+        useful: seen.useful && Math.round(seen.useful), whole: seen.whole && Math.round(seen.whole), quiet: Math.max(0, lastData - from), work: Math.round(metric("ScriptDuration") * 1000), pictures,
         urls: data.map((r) => `at ${(r.start - begun).toFixed(2)} s for ${(r.end - r.start).toFixed(2)} s, ${Math.round(r.bytes / 1024)} KB  ${r.url.slice(0, 110)}`),
     };
 
@@ -314,7 +319,7 @@ const only = process.env.ONLY?.split(",") || Object.keys(SCREENS);
 const browser = await launch(own.pin);
 const out = [];
 const s = (ms) => (ms === null ? "never" : (ms / 1000).toFixed(1));
-console.log(`| screen | hourly file | visit | data requests | in a row | data KB | useful s | all in s | quiet s | script ms | site files (KB) |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |`);
+console.log(`| screen | hourly file | visit | data requests | in a row | data KB | useful s | all in s | quiet s | script ms | site files before useful (KB) | all site files (KB) |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |`);
 for(const name of only)
     for(age of ages) {
 
@@ -336,7 +341,7 @@ for(const name of only)
             else if(turn === "warm" && first)
                 r = await visit(first, base, SCREENS[name][0], SCREENS[name].slice(1));
             out.push({screen: name, age, turn, ...r});
-            console.log(`| ${name} | ${age} | ${turn} | ${r.data} | ${r.row} | ${r.dataKB} | ${s(r.useful)} | ${s(r.whole)} | ${s(r.quiet)} | ${r.work} | ${r.site} (${r.siteKB}) |`);
+            console.log(`| ${name} | ${age} | ${turn} | ${r.data} | ${r.row} | ${r.dataKB} | ${s(r.useful)} | ${s(r.whole)} | ${s(r.quiet)} | ${r.work} | ${r.first} (${r.firstKB}) | ${r.site} (${r.siteKB}) |`);
             if(process.env.LIST)
                 console.log(r.urls.map((u) => "      " + u).join("\n"));
 

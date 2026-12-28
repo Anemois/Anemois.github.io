@@ -6,7 +6,9 @@
 //   - a player: what the first visit asks for and when, the next visits from the store, the store beside an older page,
 //   - a match: readable before its names and scores, the next visits from the store alone.
 //
-//   FILES=<folder> node dev/deadlock/pages.mjs        a folder filled by record.mjs
+//   FILES=<folder> node dev/deadlock/pages.mjs        a folder filled by record.mjs. Start right after it: what is asked live here and what the
+//                                                    job asked must come from the same hour, or a build that was played or edited in
+//                                                    between has another win rate or other items on one side
 //   ONLY=same|parts|faults|player|match                     one part (HALF=1 or 2: every other page of "same")
 //   BEFORE=<folder> AT="<address> <address>"          only this: the same words as an older version of the site says at those
 //                                                    addresses (git worktree add <folder> <commit>); a busy player's next game
@@ -21,12 +23,14 @@ import {createRequire} from "node:module";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {API, count, recording} from "./tape.mjs";
-import {uncut} from "./uncut.mjs";
+import {offHalves, uncut} from "./uncut.mjs";
+import {unpack} from "../../deadlock/next/data/v2.js";
 
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const from = path.resolve(process.env.FILES || "deadlock-files");
 const read = (name) => JSON.parse(fs.readFileSync(path.join(from, name), "utf8"));
-const S = uncut(read("snapshot.json")), index = read("v2/index.json");
+const index = read("v2/index.json"), small = Object.fromEntries(["boot", "lineup"].map((n) => [n, read(`v2/${n}.${index.files[n]}.json`)]));
+const S = offHalves(uncut(read("snapshot.json")), unpack(small, index.t));
 const only = process.env.ONLY;
 let failed = 0, passed = 0;
 const fail = (msg) => failed++ < 25 && console.error("FAIL:", msg);
@@ -209,16 +213,19 @@ function compare(got, want, msg) {
 const HEROES = (process.env.HEROES || "haze,infernus,graves").split(",");
 const slug = (n) => n.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const ITEMS = Object.values(S.assets.items).filter((_, i) => i % 26 === 0).map((i) => slug(i.name));
-const PLAYER = S.pro.players.find((p) => p.e6).account_id, MATCH = S.pro.recent[0].id;
+const PLAYER = S.pro.players.find((p) => p.e6).account_id;
+// a match long enough for full builds whose players all go by their Steam names; one with a known pro, whose
+// name comes with the typical players and so is missing where those are
+const long = S.pro.recent.filter((m) => m.d >= 1200), known = (m) => m.teams.flat().some((p) => p.name);
+const MATCH = (long.find((m) => !known(m)) || long[0]).id, WITH_PRO = long.find(known)?.id;
 const SCREENS = ["#/", ...["all", "low", "mid", "high", "eternus"].map((r) => `#/heroes?rank=${r}`), "#/heroes?view=table&sort=ban&dir=desc",
     ...HEROES.flatMap((h) => [`#/hero/${h}`, `#/hero/${h}?rank=high`, `#/hero/${h}?tab=against`, `#/hero/${h}?tab=time&rank=eternus`]), "#/hero/nobody", "#/hero/hero-testhero",
-    // (on some heroes two builds have the same record, and the API's order between them changes from call to call)
     "#/hero/mo-and-krill?tab=against",
     "#/items", "#/items?sort=split&view=list", "#/items?slot=spirit&tier=4", ...ITEMS.map((i) => `#/item/${i}`), "#/item/nothing",
     ...["pro", "e6", "dlns"].flatMap((c) => ["7", "30", "90"].map((r) => `#/pro?c=${c}&range=${r}`)), "#/pro?hero=haze", "#/pro?c=e6&hero=infernus",
     ...["Europe", "NAmerica", "Asia", "SAmerica", "Oceania"].map((r) => `#/leaderboard?region=${r}`), "#/leaderboard?page=3", "#/leaderboard?hero=haze", "#/leaderboard?hero=nobody",
     "#/patches", "#/patches?p=4", "#/patches?p=14", "#/matches", "#/matches?hero=haze", "#/board",
-    `#/player/${PLAYER}`, ...["heroes", "performance", "laning", "analysis&timing=1", "economy", "builds"].map((k) => `#/player/${PLAYER}?tab=${k}`), `#/match/${MATCH}`, `#/match/${MATCH}?tab=souls`, `#/match/${MATCH}?tab=mistakes`, `#/match/${MATCH}?tab=board&t=690&c=turn`];
+    `#/player/${PLAYER}`, ...["heroes", "performance", "laning", "analysis&timing=1", "economy", "builds"].map((k) => `#/player/${PLAYER}?tab=${k}`), `#/match/${MATCH}`, `#/match/${MATCH}?tab=souls`, `#/match/${MATCH}?tab=mistakes`, `#/match/${MATCH}?tab=board&t=690&c=turn`, ...(WITH_PRO ? [`#/match/${WITH_PRO}`] : [])];
 
 
 async function sameWords(browser) {
@@ -231,7 +238,7 @@ async function sameWords(browser) {
         for(let hash; (hash = work.shift()) != null;) {
 
             const want = await page(browser, "none", hash);
-            for(const state of ["whole", "partial"]) {
+            for(const state of hash === `#/match/${WITH_PRO}` ? ["whole"] : ["whole", "partial"]) {
 
                 const got = await page(browser, state, hash);
                 compare(got.text, want.text, `${state} ${hash}`);

@@ -294,7 +294,10 @@ Checked with `speed.mjs` on the same recording. A goal that breaks its line isn'
    sheet's usual buy times (one lookup a hero, still slow) stay with the match for the day
 7. **Few files.** `dev/deadlock/pack.mjs` bundles the page's scripts and styles (esbuild in the run's own machine, output
    committed like `lib/three.js`), one bundle to start and one per kind of paper. Done when: at most 6 files and 130 KB
-   before something useful, and `check.mjs` fails if the bundle is older than its sources. Status: open
+   before something useful, and `check.mjs` fails if the bundle is older than its sources. Status: done Dec 29, on
+   claude-auto: 4 to 6 files, 74 to 105 KB. Changes to the text above: rollup joins the files, as esbuild can't say which
+   script a shared module goes into, and esbuild makes them small; the output is `deadlock/pack/`, named by content. The
+   room (three.js, 188 KB) is one more file beside these where the browser draws 3D; goal 20 packs the Godot page the same way
 
 ### The room in Godot
 

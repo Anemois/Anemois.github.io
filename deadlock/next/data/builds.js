@@ -24,11 +24,12 @@ function lowEnd(wins, games, z = 1.96) {
 }
 
 
-// the `n` best of these records that won more than they lost
+// the `n` best of these records that won more than they lost. The API gives equal ones in any order, so the
+// older build stands first
 export function winners(rows, hero, n, skip = new Set()) {
 
     return (rows || []).filter((r) => (hero == null || r.hero_id === hero) && r.matches && r.wins > r.matches - r.wins && !skip.has(r.hero_build_id))
-        .map((r) => ({ ...r, low: lowEnd(r.wins, r.matches) })).sort((a, b) => b.low - a.low).slice(0, n);
+        .map((r) => ({ ...r, low: lowEnd(r.wins, r.matches) })).sort((a, b) => b.low - a.low || a.hero_build_id - b.hero_build_id).slice(0, n);
 
 }
 
