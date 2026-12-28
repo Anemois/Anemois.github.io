@@ -1104,6 +1104,22 @@ async function lineup(browser, base, [w, h], mock) {
     console.log(`${w}px line-up: ${s.heroes.length} heroes, ${s.heroes.filter((x) => x.seen).length} in view, ${s.calls} draw calls`);
     if(s.hash !== "#/heroes" || !s.shown || s.heroes.length !== S.general.groups.all.heroes.length || s.calls > 150)
         fail(`${w}px line-up: arrived at ${JSON.stringify({...s, heroes: s.heroes.length})}`);
+    // the head's title, ranks and name field stay clear of the sound switch in the corner
+    const underSound = await tab.evaluate(() => {
+
+        const s = document.querySelector(".air-sound")?.getBoundingClientRect();
+        if(!s)
+            return [];
+        return [...document.querySelectorAll(".lu-head h2, .lu-head p, .lu-head a, .lu-head input")].filter((el) => {
+
+            const r = el.getBoundingClientRect();
+            return r.width && r.left < s.right && r.right > s.left && r.top < s.bottom && r.bottom > s.top;
+
+        }).map((el) => el.textContent.trim() || el.placeholder);
+
+    });
+    if(underSound.length)
+        fail(`${w}px line-up: under the sound switch: ${JSON.stringify(underSound)}`);
     // best first, taller is better, and everyone's HTML on their own figure, readable and clear of the next
     s.heroes.forEach((x, i) => {
 
@@ -1773,7 +1789,7 @@ async function mapTable(browser, base, [w, h]) {
     const at = (hash) => tab.goto(base + "deadlock/next/index.html" + hash).then(() => tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000}));
     const rest = (what) => tab.waitForFunction(() => window.office.place === "table" && !window.office.moving && document.body.dataset.data === "ready"
         && !document.getElementById("table").classList.contains("away"), null, {timeout: 30000, polling: 200}).catch(() => say(`${what}: it never came to rest at the table`));
-    const shot = (name) => tab.screenshot({path: path.join(shots, `table-${name}-${w}.png`)});
+    const shot = (name) => tab.screenshot({path: path.join(shots, `table-${name}-${w}.png`), timeout: 120000});
     const pieces = () => tab.evaluate(() => JSON.parse(localStorage.getItem("dl-board-v1") || "null"));
     await at("#/");
     await tab.evaluate(() => localStorage.removeItem("dl-board-v1"));
@@ -2466,6 +2482,10 @@ async function projector(browser, base, [w, h], mock) {
             say(`${at.calls} draw calls`);
         if(how === "pointer")
             await shot(tab, "pro");
+        // every name on the screen reads, a hero without a picture too (not cut to a letter)
+        const cut = await tab.evaluate(() => [...document.querySelectorAll(".pj-team li b")].filter((b) => b.textContent.length > 3 && b.clientWidth < 30).map((b) => b.textContent));
+        if(cut.length)
+            say(`by ${how}: names cut short on the screen: ${JSON.stringify(cut)}`);
         await tab.close();
 
     }

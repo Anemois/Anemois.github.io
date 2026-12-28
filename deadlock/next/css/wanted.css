@@ -181,10 +181,11 @@ a.wt-poster:focus-visible {
 }
 
 
+/* a name many accounts use is a plain note, not a red flag: red stays for what stands out */
 .wt-shared {
 
     display: block;
-    color: #b3231f;
+    color: #6b6860;
     font-size: clamp(6px, 4.4cqw, 16px);
 
 }
@@ -542,6 +543,8 @@ a.wt-poster:focus-visible {
         flex: 1 1 auto;
         min-width: 0;
         flex-wrap: nowrap;
+        /* from the start: centred, a row wider than its strip would hang past the left edge out of reach */
+        justify-content: flex-start;
         overflow-x: auto;
         gap: 0.3rem;
         scrollbar-width: none;

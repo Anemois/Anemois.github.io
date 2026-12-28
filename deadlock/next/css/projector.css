@@ -234,6 +234,15 @@
 }
 
 
+/* the name keeps its own column, so a hero with no picture still reads by name */
+.pj-team li > b,
+.pj-team li > small {
+
+    grid-column: 2;
+
+}
+
+
 .pj-team.t1 li > b,
 .pj-team.t1 li > small {
 

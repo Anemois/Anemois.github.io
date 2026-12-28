@@ -180,7 +180,9 @@ half (with what is missing).
     the switch top right, remembered); the window's sky dimmed, the shelf's lamp narrower, the wanted posters
     above the rail; `ONLY=air`
 26. **A cold look.** Someone who hasn't seen the code uses every path; the
-    worst three findings get fixed. Status: open
+    worst three findings get fixed. Status: done (Dec 28): findings in NOTES.md; fixed the line-up's head
+    under the sound switch, projector names cut to a letter, red "accounts share this name" notes; also
+    the two 390 px failures (wanted regions out of reach, wire strip too narrow)
 27. **The swap.** The office becomes the Deadlock tab, old addresses forward,
     the old code and its tests go, the data job uses the new modules and
     writes the same files. Status: open

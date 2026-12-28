@@ -246,10 +246,15 @@
 }
 
 
-/* the heroes table */
+/* the heroes table: a narrow strip scrolls it sideways, and a shade at a cut edge says there is more */
 .wr-scroll {
 
     overflow-x: auto;
+    background:
+        linear-gradient(90deg, #e6e4dc 40%, rgba(230, 228, 220, 0)) left / 2em 100% no-repeat local,
+        linear-gradient(270deg, #e6e4dc 40%, rgba(230, 228, 220, 0)) right / 2em 100% no-repeat local,
+        linear-gradient(90deg, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0)) left / 0.9em 100% no-repeat scroll,
+        linear-gradient(270deg, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0)) right / 0.9em 100% no-repeat scroll;
 
 }
 

@@ -31,6 +31,17 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, goal 26 (cold look).** All eight leads at 1440 and 390 px on real data. Findings, worst first:
+  1 wanted, phone: the region row was centred, so wider than its strip it hung past the left edge: Europe (the default) out of
+  reach (fixed: starts at the left, the current region kept in view). 2 wire, phone: strip 239 px, table past the right edge with no
+  sign it scrolls, at 1440 too (fixed: framed at 305 px, shades at a cut edge). 3 line-up: the sound switch covered the name field
+  (1440) and the count (390) (fixed). 4 projector, phone: a team whose heroes have no picture read "W…" (fixed: names keep column 2).
+  5 wanted: "N accounts share this name" in stamp red under nearly every name reads as a warning (fixed: grey). Not fixed: 6 drawer
+  says 12 files, shows 9, no sign it scrolls; 7 "Lobbies: Emissary 2" doesn't say what it is; 8 the blinds' stripes cross the leads'
+  small lines at 1440; 9 phone board fills the middle third (already full width); 10 shelf names unreadable at 1440 until pointed at;
+  11 wanted pager takes three rows on a phone; 12 DLNS unexplained; 13 a 404 on every load (address not caught).
+  office.mjs: new checks in lineup (head clear of the switch) and projector (no name cut short). Test round (two parts at most at once): pass typewriter, drawer, item, shelf, lineup, wanted, wire; table's
+  pictures timed out at 30 s while a second part ran (now 120 s); the rest in the next commit.
 - **Dec 28, goal 25 (air).** `office/air.js`: 150 dust motes (lamp cone and street shaft) and 18 smoke puffs off the ashtray's
   cigarette as two instanced meshes (+2 draw calls), a car's light sliding the blinds' shadow every 9 to 21 s, grain and vignette as a
   CSS layer in #office (under every paper). Its frames count in `office.airFrames`, not `frames`; 30 a second at most, board only, 20 s
@@ -53,14 +64,3 @@ missing or blocked, what the next run must know.
   Failing: hero ("the wall never came to rest"), lineup (Enter on a hero), match (the projector never runs), projector (a move
   stops at 99%, Escape stays "moving"); projector fails that way on goal 23's commit too. `board`: today's page waited on "load"
   (now domcontentloaded) and pictures on 30 s (now 120 s); both sizes pass.
-- **Dec 28, goal 23 (typewriter).** The typed memo leads to a typing stand against the front wall (new: the room's front wall, planes
-  facing in) (`#/patches?p=`, place "typewriter"): `stations/typewriter.js` (open type bars, a carriage that slams back and steps left
-  while a bar strikes, a sheet rolled in, a copy holder with the slips, a gooseneck lamp), `typeroom.js` (sheet and slips lined up; typing
-  skipped by a click or a key; a phone opens the slips from "Older patches"), `data/patches.js` (patchLines moved here; heroagainst uses
-  it), `papers/patches.js`, `css/typewriter.css`. data.mjs `typewriter:` (15 patches vs today's page); office.mjs `ONLY=typewriter`.
-  Passed this run: typewriter, shelf, item, desk, file, drawer, walks, leads, room. `ONLY=board` times out loading today's page (old site).
-- **Dec 28, goal 22 (wanted).** The wanted poster leads to the back wall left of the board (`#/leaderboard?region=&hero=&page=`, place "wanted"):
-  `stations/wanted.js` (9 posters as one instanced mesh that flap on their pins when the ladder changes, the list sheet, red pins, a picture lamp),
-  `wantedroom.js` (HTML over every paper; a poster or a name takes the folder down from that paper to the desk), `data/wanted.js`, `papers/wanted.js`,
-  `css/wanted.css`. A tall screen frames the first poster over the list; the switches sit at the foot of the screen. The leads test now clicks the memo
-  for today's page. data.mjs `wanted:` (7 ladders, every row vs today's page); office.mjs `ONLY=wanted`. Real hero pictures on the posters unseen (sandbox).

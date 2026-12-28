@@ -20,6 +20,21 @@ export function createWanted({ office, caseFile, root, go, open, reduced }) {
         `<div class="wt-keys"></div>`;
     const $ = (s) => root.querySelector(s);
     const spots = [...root.querySelectorAll(".wt-spot")], list = $(".wt-list"), sheet = $(".wt-sheet"), keys = $(".wt-keys");
+
+
+    // on a phone the regions slide sideways in one row: keep the current one in view, and the strip at
+    // its start when that one fits there, so the first regions are never left hidden past the edge
+    function showRegion() {
+
+        const nav = keys.querySelector(".wt-regions"), on = nav?.querySelector("[aria-current]");
+        if(!nav || nav.scrollWidth <= nav.clientWidth)
+            return;
+        const right = on ? on.getBoundingClientRect().right - nav.getBoundingClientRect().left + nav.scrollLeft : 0;
+        nav.scrollLeft = right > nav.clientWidth ? right - nav.clientWidth + 8 : 0;
+
+    }
+
+
     const state = { here: false, address: wantedState(""), got: null, key: "", asked: 0, focusNext: false, printed: "" };
     const keyOf = (a) => `${a.region}|${a.hero || ""}`;
 
@@ -36,6 +51,7 @@ export function createWanted({ office, caseFile, root, go, open, reduced }) {
         }
         const a = state.address;
         keys.innerHTML = wantedKeys(a, { L, hero: a.hero ? L.heroBySlug(a.hero) ?? null : null });
+        showRegion();
         const W = state.got ? wantedWall(S, state.got, a) : null;
         const where = wantedWhere(a, W, L.hero);
         spots.forEach((el, i) => {
