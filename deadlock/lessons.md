@@ -80,6 +80,10 @@ history.md and one short rule here.
 - Cut the times in API addresses to the hour or the day. Cut to the second, no cache ever knows the address again.
 - A workflow that starts itself needs two brakes that don't trust each other: it checks that the wait exists, and
   measures it afterwards (`hourly.mjs`).
+- A file named by its content must hold no clock: "30 days ago" as a time renames it every hour. The reader works
+  such a time out from the index.
+- Round an average once, to the digits the papers print. Rounded to one digit more and then printed, some turn out
+  different.
 - A new module reached from deadlock.js goes in index.html's modulepreload
   list (smoke checks it).
 

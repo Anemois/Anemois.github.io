@@ -262,7 +262,9 @@ Checked with `speed.mjs` on the same recording. A goal that breaks its line isn'
 2. **One small file per screen.** `data/v2.js` (write and read) and the job writing `v2/` from what it already has: boot,
    lineup, hero, items, pro, reels, index. `snapshot.json` stays. Done when: every file unpacks to the same numbers as
    the snapshot (test), the sizes in this plan hold within 20%, an unchanged file keeps its name on the next run, and the
-   files of the last three indexes are there. Status: open
+   files of the last three indexes are there. Status: done Dec 29, on claude-auto; the branch gets its `v2/` with the
+   first run after the merge. Two changes to the list above: `lineup` holds this week and the one before added up, not 28
+   days (those are in each hero's file), and `items/all` holds the whole shelf's numbers, so the shelf needs one file, not three
 3. **The job answers in advance.** Skill orders, winning builds, typical players, ladders and patches into their files.
    Done when: a second run against the recorded API asks for no build it already has, each file equals what the page works
    out today from the live answers (test), one failed call keeps the old file, and the job takes under 60 s. Status: open

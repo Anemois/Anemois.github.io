@@ -2,7 +2,7 @@
 // Hourly compiler: pulls fresh matches from deadlock-api.com, updates the pro match database and
 // writes the snapshot the page reads.
 //
-//   node deadlock/compile.mjs            # writes deadlock/data/snapshot.json, pro/ and samples/
+//   node deadlock/compile.mjs            # writes deadlock/data/snapshot.json, pro/, samples/ and v2/
 //   node deadlock/compile.mjs --out DIR  # writes them somewhere else
 //
 // GitHub Actions runs this every hour (.github/workflows/deadlock-data.yml) and keeps both on
@@ -12,6 +12,7 @@
 // (older days added per run until it gets there, default 14), GENERAL_DAYS (default 7),
 // DEADLOCK_API_KEY (optional), DEADLOCK_API / DEADLOCK_WIKI (other base URLs, for the offline
 // test; DEADLOCK_WIKI=off skips the wiki's item pictures).
+// v2/ holds the same numbers as one small file per screen (files.js, next/data/v2.js).
 // The pro database is one compact file per week (store.js): 90 days of matches is about 40 MB as
 // plain JSON and under 5 MB this way, and a run rewrites only the weeks that changed.
 import { readFile, writeFile, mkdir, rename } from "node:fs/promises";
@@ -30,6 +31,28 @@ async function writeJsonAtomic(path, data, replacer) {
     const tmp = path + ".tmp";
     await writeFile(tmp, JSON.stringify(data, replacer));
     await rename(tmp, path); // the page never sees a half-written file
+}
+
+// The small files come last and may fail: the live page reads snapshot.json, which must be published
+// whatever happens here. Then v2/ stays as the last run left it.
+async function smallFiles() {
+
+    try {
+
+        const { saveFiles } = await import("./files.js");
+        const v2 = await saveFiles(outDir, snap);
+        log(`Small files: ${v2.files} files, ${v2.changed} new, ${v2.removed} old ones dropped, ${Math.round(v2.bytes / 1024)} KB zipped`);
+
+    }
+    catch(e) {
+
+        log("Small files not written: " + (e.stack || e));
+        // shows on the run's page on GitHub
+        if(process.env.GITHUB_ACTIONS)
+            console.log("::warning::The small files (v2/) were not written: " + String(e.message || e).split("\n")[0]);
+
+    }
+
 }
 
 await mkdir(outDir, { recursive: true });
@@ -56,6 +79,7 @@ const trim = (k, v) => (typeof v === "number" && !Number.isInteger(v) ? Math.rou
 await writeJsonAtomic(join(outDir, "snapshot.json"), snap, trim);
 // a few whole matches for checking the match analysis offline (dev/deadlock/real.mjs)
 const samples = await updateSamples(api, db, outDir, { log });
+await smallFiles();
 log(`Samples: ${samples.kept} kept${samples.added ? `, added ${samples.added}` : ""}`);
 log(`Pro store: ${saved.weeks} weeks, ${saved.written} rewritten, ${saved.removed} dropped, ${Math.round(saved.bytes / 1024)} KB`);
 log(`Done: ${snap.db.added} new pro matches, ${snap.db.total} in the database, ${snap.api_calls} API calls, ${snap.took_s}s`);

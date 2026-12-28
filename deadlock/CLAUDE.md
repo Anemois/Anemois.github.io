@@ -23,7 +23,7 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `next/papers/` | Data in, HTML out. No 3D. |
 | `next/office/` | The room: camera, light, objects (`stations/`), dust, sounds. |
 | `next/css/` | One file per part; `phone.css` and `plain.css` last. |
-| `core.js`, `compile.mjs`, `store.js`, `samples.js`, `hourly.mjs` | The hourly data job. `core.js` is also what the office shares with it. |
+| `core.js`, `compile.mjs`, `store.js`, `samples.js`, `files.js`, `hourly.mjs` | The hourly data job. `core.js` is also what the office shares with it. |
 | `dlns-players.json` | The Deadlock Night Shift Steam accounts. |
 | `player.html`, `next/index.html` | Only forward old links. |
 
@@ -31,7 +31,8 @@ In `next/data/`: `oldlinks.js` turns addresses only the flat site knew into
 today's; `scores.js`, `playerform.js` and `playerbuild.js` hold a player's
 numbers; `orders.js` the same-order buy times and `BALANCE_PATCH` (move it with
 each balance patch); `itemtags.js` the marks on items; `mapdata.js` is generated
-by `dev/deadlock/mapbuild.mjs`.
+by `dev/deadlock/mapbuild.mjs`; `v2.js` cuts the snapshot into one small file per
+screen and reads them back (no page uses them yet: goal 4 of the plan).
 
 **The old flat site** still opens at `old.html`, linked from nowhere, with every
 other `.js` file in this folder and `deadlock.css`. Goal 27b deletes it; until
@@ -52,8 +53,9 @@ then don't change it and don't import from it in `next/`.
   read through raw.githubusercontent.com. The page uses it whatever its age, says
   how old it is (`next/asof.js`), and never compiles one itself.
 - `.github/workflows/deadlock-data.yml` runs `compile.mjs` and force-pushes
-  `snapshot.json`, `pro/` (90 days, one file per week) and `samples/` (a few
-  whole real matches) to that branch.
+  `snapshot.json`, `pro/` (90 days, one file per week), `samples/` (a few
+  whole real matches) and `v2/` (the small files; `v2/index.json` names them) to
+  that branch. A new folder has to be in both its restore and its publish step.
 - GitHub's own schedule skips hours, so each run starts the next one after the
   wait timer of the repository's environment `hourly` (55 minutes). The rules
   that keep it from running in circles are in `hourly.mjs`: don't loosen one
@@ -66,6 +68,7 @@ then don't change it and don't import from it in `next/`.
 node dev/deadlock/smoke.mjs             after every change: the data job, and the old site's views
 node dev/deadlock/data.mjs              after any change in next/data or next/papers
 ONLY=<part> node dev/deadlock/office.mjs   the room in a browser, one part at a time (addresses, match, ...)
+node dev/deadlock/files.mjs [snapshot]  after any change to the snapshot, v2.js or a paper that reads a new number
 node dev/deadlock/hourly.mjs            after any change to the data job's timing or its workflow file
 node dev/deadlock/analysis.mjs          after any change in next/match
 node dev/deadlock/real.mjs [folder]     after any analysis change: real sample matches

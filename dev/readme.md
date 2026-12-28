@@ -52,6 +52,7 @@ Opening the site with `?dev` in the address puts the running AneCrawler at
 | `node dev/deadlock/order-study.mjs <folder>` | whether buy times against the same build order tell losers from winners |
 | `node dev/deadlock/mapbuild.mjs <folders>` | rebuild `deadlock/next/data/mapdata.js`, the map table's map (and the old site's copy), after a map change |
 | `node dev/deadlock/hourly.mjs` | the hourly data job's timing: its rules, the script against a fake GitHub, weeks of pretend runs, the workflow file (2 seconds) |
+| `node dev/deadlock/files.mjs [snapshot.json]` | the small files of `v2/`: every paper typed from them is the one typed from the snapshot, names kept, old files dropped, a failure never stops the snapshot, the workflow's restore and publish steps; with a real snapshot also each file's size beside the plan's (10 seconds) |
 | `node dev/deadlock/speed.mjs` | how fast the Deadlock page gets its data, screen by screen, cold and warm, with a fresh and an old hourly file; records the real answers once and plays them back (`ONLY=`, `AGES=`, `SLOW=1`, `LIST=1`: see the file) |
 | `dev/deadlock/engine/build.sh <folder>` | build the Deadlock office's own small Godot web engine (20 minutes) |
 | `node dev/deadlock/dispatch.mjs` | start the data workflow on GitHub by hand; needs a token (each run starts the next by itself, see `deadlock/hourly.mjs`) |

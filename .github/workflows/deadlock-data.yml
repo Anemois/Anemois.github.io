@@ -3,7 +3,8 @@
 # branch, which keeps a single commit, so main's history never grows from it.
 # The page reads snapshot.json from that branch through raw.githubusercontent.com; pro/
 # holds the pro match database, one file per week (deadlock/store.js); samples/ a few whole
-# matches for checking the match analysis offline (deadlock/samples.js, dev/deadlock/real.mjs).
+# matches for checking the match analysis offline (deadlock/samples.js, dev/deadlock/real.mjs); v2/ the
+# snapshot's numbers as one small file per screen (deadlock/files.js).
 #
 # Three jobs: `decide` looks whether it is time, `compile` does the work, `next` waits about an hour
 # without holding a machine and starts this workflow again. The rules, and what stops a chain from
@@ -63,13 +64,15 @@ jobs:
               git show FETCH_HEAD:pro-db.json > deadlock/data/pro-db.json || true
             # the sample matches (samples/), absent before the first run that made them
             git archive FETCH_HEAD samples 2>/dev/null | tar -x -C deadlock/data || true
+            # the small files (v2/), so the last indexes' files stay; absent before the first run that made them
+            git archive FETCH_HEAD v2 2>/dev/null | tar -x -C deadlock/data || true
           fi
       - name: Compile
         run: node deadlock/compile.mjs
       - name: Publish to the deadlock-data branch
         # One commit with no parent, so the branch never grows. It is built in this checkout,
         # which already holds the last run's files, so the push only uploads the files that
-        # changed (the snapshot and this week's pro file), not the whole database again.
+        # changed (the snapshot, this week's pro file, the small files with new numbers), not the whole database again.
         env:
           GIT_AUTHOR_NAME: deadlock-data bot
           GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
@@ -78,7 +81,7 @@ jobs:
         run: |
           export GIT_INDEX_FILE="$RUNNER_TEMP/deadlock-data.index"
           rm -f "$GIT_INDEX_FILE"
-          git --work-tree=deadlock/data add snapshot.json pro $(test -d deadlock/data/samples && echo samples)
+          git --work-tree=deadlock/data add snapshot.json pro $(cd deadlock/data && ls -d samples v2 2>/dev/null)
           commit=$(git commit-tree "$(git write-tree)" -m "Deadlock data $(date -u +%FT%TZ)")
           git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$commit:refs/heads/deadlock-data"
   next:

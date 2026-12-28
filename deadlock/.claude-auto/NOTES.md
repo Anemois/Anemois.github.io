@@ -32,6 +32,12 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 2: one small file per screen.** `next/data/v2.js` packs and unpacks, `files.js` writes `v2/`,
+  `dev/deadlock/files.mjs` types every paper from both. Zipped KB: index 0.7, boot 4.7, line-up 4.2, hero 2.5, shelf 2.9,
+  a shelf's records 10, pros 5.1, reels 5.9. Goal 4 finds what still has to change in the page at the head of `unpack`.
+  Seen: most numbers change every run (7 moving days); only boot and unplayed heroes keep their names for long. Goal 3
+  could put the big items' `times` in `typical/<rank>`: a match reads them for 12 heroes, now in 12 files. GitHub's
+  snapshot has a wiki picture for none of the 156 items, so the wiki seems to refuse GitHub's machines.
 - **Dec 29, goal 1: nobody waits for old data.** The page takes the hourly file whatever its age and says "as of" in the
   bottom left corner. A player with a 5 hour old file: 2.2 s, was 12.1. Same recording: a hero again asks for no skill
   orders (166 KB, was 632), Analysis again 3 requests, was 37. The data job starts its own next run (`deadlock/hourly.mjs`),
