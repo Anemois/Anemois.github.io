@@ -205,7 +205,8 @@ try {
         same(it.shelfAddress(it.shelfState("slot=nope&tier=9&sort=x")), "#/items", "shelf: unknown filters are not the defaults");
         // an old address that sorts the items table opens the list; hanging it up leaves the shelf, not the list again
         const sorted = it.shelfState("slot=spirit&sort=wr&dir=asc");
-        same([sorted.list, sorted.sort, sorted.dir, it.shelfAddress({...sorted, list: false})], [true, "wr", "asc", "#/items?slot=spirit"], "shelf: an old sorted address does not open the list");
+        same([sorted.list, sorted.sort, sorted.dir, it.shelfAddress({...sorted, list: false})], [true, "wr", "asc", "#/items?slot=spirit&view=shelf&sort=wr&dir=asc"], "shelf: an old sorted address does not open the list");
+        same(it.shelfState("slot=spirit&view=shelf&sort=wr").list, false, "shelf: the hung up list opens again");
         const named = [{name: "Bullet Lifesteal"}, {name: "Slowing Bullets"}, {name: "Metal Skin"}, {name: "Diviner's Kevlar"}];
         same(["bullet", "bul", "kev", "skin", "zz", ""].map((t) => it.findItem(named, t)?.name ?? null), ["Bullet Lifesteal", "Bullet Lifesteal", "Diviner's Kevlar", "Metal Skin", null, null], "shelf: a typed name finds the wrong item");
         console.log(`shelf: ${cells} cells of today's items table match the register, every row on its card`);

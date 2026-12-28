@@ -35,7 +35,8 @@ missing or blocked, what the next run must know.
   nowhere. 41 kinds of old link (`ADDRESSES` in office.mjs) land on the same content at both sizes, in the room and on the plain page (`?nogl`).
   Only the flat site's own forms are rewritten (`next/data/oldlinks.js`): `players?q=`, a name or SteamID64 in `player/`, `?id=`, a trailing slash.
   `next/` imports only `core.js` from outside (data.mjs checks). mapdata.js and ground.js are copied, not moved: mapbuild.mjs writes both, data.mjs compares.
-  Passed: check, smoke, data, analysis (120 matches), addresses, leads, file, match, board. The match part stalled once at the projector beside
+  Passed: check, smoke, data, analysis (120 matches), addresses, leads, file, match, board, room, desk, drawer, phone, shelf. Not run on this
+  code: hero, projector, walks, lineup, wire, wanted, typewriter, table, air. The match part stalled once at the projector beside
   another part and passed alone. A late search answer pulled the camera back to the drawer after leaving it: fixed (drawer.js).
   Seen, not fixed: the old wall's "Open cases" sheet (recent matches and players) has no place in the office; the page's title no longer names what is open.
 - **Dec 28, goal 26 (cold look).** All eight leads at 1440 and 390 px on real data. Findings, worst first:

@@ -69,9 +69,11 @@ export function shelfAddress({ slot = "all", tier = "all", sort = "buy", dir = "
         q.set("tier", tier);
     if(list)
         q.set("view", "list");
-    // the order is the list's: the bags on the shelf always hang by type and tier
-    if(list && (sort !== "buy" || dir !== "desc")) {
+    if(sort !== "buy" || dir !== "desc") {
 
+        // hung up, the list keeps its order for next time; without a view a sorted address opens it
+        if(!list)
+            q.set("view", "shelf");
         q.set("sort", sort);
         if(dir !== "desc")
             q.set("dir", dir);

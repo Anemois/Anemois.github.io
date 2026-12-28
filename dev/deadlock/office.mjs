@@ -1582,7 +1582,7 @@ async function shelf(browser, base, [w, h]) {
     await shot("list");
     await tab.keyboard.press("Escape");
     await tab.waitForTimeout(300);
-    if(!(await tab.evaluate(() => location.hash === "#/items?slot=vitality&tier=2&sort=wr&dir=asc" && document.querySelector(".ev-list").hidden)))
+    if(!(await tab.evaluate(() => location.hash === "#/items?slot=vitality&tier=2&view=shelf&sort=wr&dir=asc" && document.querySelector(".ev-list").hidden)))
         say(`Escape leaves ${await tab.evaluate(() => location.hash)}`);
     await tab.keyboard.press("Escape");
     await tab.waitForFunction(() => window.office.place === "board", null, {timeout: 10000}).catch(() => say("a second Escape doesn't return to the board"));
