@@ -31,6 +31,11 @@ const storage = {
 };
 
 
+// the copy compile.mjs writes beside the page. It is never published, so only a page on this machine
+// asks for it; a visitor's would get a 404 on every load
+const localCopy = () => (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? [new URL("../data/snapshot.json", import.meta.url).href] : []);
+
+
 export function openCaseFile({ onChange = () => {} } = {}) {
 
     const params = new URLSearchParams(location.search);
@@ -63,7 +68,7 @@ export function openCaseFile({ onChange = () => {} } = {}) {
 
     async function load() {
 
-        const urls = params.get("data") ? [params.get("data")] : [hourlyUrl(), new URL("../data/snapshot.json", import.meta.url).href];
+        const urls = params.get("data") ? [params.get("data")] : [hourlyUrl(), ...localCopy()];
         const got = await loadSnapshot({ urls, store: storage, pullLive });
         info.problems = got.problems;
         use(got.snapshot, got.from);

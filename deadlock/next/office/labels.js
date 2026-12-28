@@ -3,6 +3,8 @@
 // room, and a lead lifted in the room lights its label. They show only while the camera rests at
 // the board.
 
+import { boardShape } from "./stations/board.js";
+
 
 // `nav`: the element to fill; `leads`: LEADS from leads.js; `follow(lead)`: what following a lead
 // does when it walks to a place in the room
@@ -57,9 +59,11 @@ export function createLabels(nav, office, leads, follow) {
         const spots = office.leadSpots();
         const metre = spots[0]?.metre || 300;
         // labels scale with the board; on a small board the hint under the name is left out
-        nav.style.setProperty("--label-size", `${Math.max(10.5, Math.min(17, metre * 0.05)).toFixed(1)}px`);
-        nav.style.setProperty("--label-width", `${Math.round(metre * 0.62)}px`);
-        nav.classList.toggle("small", metre < 210);
+        // (a phone's standing board has the room for both, over two columns)
+        const tall = boardShape(innerWidth / innerHeight) === "tall";
+        nav.style.setProperty("--label-size", `${(tall ? Math.max(13.8, Math.min(18, metre * 0.066)) : Math.max(10.5, Math.min(17, metre * 0.05))).toFixed(1)}px`);
+        nav.style.setProperty("--label-width", `${Math.round(metre * (tall ? 0.74 : 0.62))}px`);
+        nav.classList.toggle("small", !tall && metre < 210);
         for(const s of spots) {
 
             const a = links.get(s.id);

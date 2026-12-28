@@ -158,7 +158,7 @@ export function createWanted({ office, caseFile, root, go, open, reduced }) {
     });
     root.addEventListener("change", (e) => {
 
-        if(e.target.matches(".wt-hero select"))
+        if(e.target.matches(".wt-hero select, .wt-pages select"))
             go(e.target.value, { step: false });
 
     });

@@ -17,7 +17,8 @@ export function coverCard(P, { fallbackName = "" } = {}) {
     const steam = p?.profileurl && /^https:\/\//.test(p.profileurl) ? `<a href="${esc(p.profileurl)}" rel="noopener">Steam profile</a>` : "";
     const facts = [
         ["No.", P?.id ?? "–"],
-        ["Lobbies", esc(P?.range || "–")],
+        // the players their numbers are held against (RANK_RANGES)
+        ["Compared with", esc(P?.range || "–")],
         ["Last seen", esc(day(P?.history?.[0]?.start_time))],
         ["Last " + (games.length || 50), games.length ? `${wins} W · ${games.length - wins} L` : "–"],
     ];

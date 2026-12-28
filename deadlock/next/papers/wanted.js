@@ -50,9 +50,14 @@ export function wantedList(W, state, { H, where }) {
     const rows = W.rows.map((r) => `<tr${r.rank <= 9 ? ' class="hung"' : ""}><td class="n">${num(r.rank)}</td>` +
         `<th scope="row">${who(r)}${r.dlns ? ' <span class="tag">DLNS</span>' : ""}${shared(r)}</th>` +
         `<td class="hs">${r.heroes.map((id) => face(H, id)).join("")}<span class="sr-only">${r.heroes.map((id) => esc(H(id).name)).join(", ")}</span></td></tr>`).join("");
-    const pager = W.pages > 1 ? `<nav class="wt-pages" aria-label="Pages of the ladder">${Array.from({ length: W.pages }, (_, i) =>
-        `<a href="${at({ page: i })}"${i === W.page ? ' aria-current="page"' : ""}>${i * PAGE + 1}–${Math.min(W.total, (i + 1) * PAGE)}</a>`).join("")}</nav>` : "";
-    return `<header class="wt-title"><h3>Most wanted · ${esc(where)}</h3><small>top ${num(W.total)}</small></header>${pager}` +
+    // one row: the page before, every page in a list, the page after
+    const span = (i) => `${i * PAGE + 1}–${Math.min(W.total, (i + 1) * PAGE)}`;
+    const step = (i, text) => (i >= 0 && i < W.pages ? `<a href="${at({ page: i })}">${text(span(i))}</a>` : "<span></span>");
+    const pager = W.pages > 1 ? `<nav class="wt-pages" aria-label="Pages of the ladder">${step(W.page - 1, (s) => `‹ ${s}`)}` +
+        `<select aria-label="Ranks shown">${Array.from({ length: W.pages }, (_, i) => `<option value="${at({ page: i })}"${i === W.page ? " selected" : ""}>${span(i)}</option>`).join("")}</select>` +
+        `${step(W.page + 1, (s) => `${s} ›`)}</nav>` : "";
+    const key = W.rows.some((r) => r.dlns) ? `<p class="wt-key"><span class="tag">DLNS</span> has played in the Night Shift tournament</p>` : "";
+    return `<header class="wt-title"><h3>Most wanted · ${esc(where)}</h3><small>top ${num(W.total)}</small></header>${key}${pager}` +
         `<table class="wt-table"><thead><tr><th class="n" scope="col">#</th><th scope="col">Player</th><th scope="col">Top heroes</th></tr></thead><tbody>${rows}</tbody></table>${W.pages > 1 ? pager.replace('aria-label="Pages of the ladder"', 'aria-label="Pages of the ladder, again"') : ""}`;
 
 }

@@ -193,6 +193,9 @@ half (with what is missing).
     - **27a+. Open cases.** The files a visitor opened lately stand in a rack on the desk, seen and opened
       from the board; the drawer says how many files stand below; the page's title names what is open.
       Status: done (Dec 28), `ONLY=cases`
+    - **27a++. The last small findings.** Findings 7 to 13 of the cold look: a phone gets a standing board
+      that fills it, every lead and every bag's name reads without pointing, the rank line, DLNS and E6 say
+      what they mean, the ladder's pager is one row, no 404 on a load. Status: done (Dec 28)
     - **27b. The old site goes.** Delete `old.html`, `next/index.html`, the old
       browser files, `deadlock/mapdata.js` and `ground.js`, and the tests that
       compare with them; move the data job (`core.js`, `store.js`, `samples.js`)

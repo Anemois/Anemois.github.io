@@ -3,19 +3,18 @@
 // cork and catch the light when pointed at or reached with Tab.
 
 import * as THREE from "../../../../lib/three.js";
-import { grey, part } from "../parts.js";
+import { grey, part, bake } from "../parts.js";
 import { corkTexture, woodTexture } from "../textures.js";
 import { suspectArt, mugshotsArt, crimeSceneArt } from "../leadart.js";
 import { mapArt, tagArt, clippingArt, wantedArt, memoArt } from "../leadpapers.js";
 
-const BW = 2.7, BH = 1.6;
 const RED = 0x9e1b1b;
 // shared so bake() merges every pin head and every string into one mesh each
 const PIN_RED = new THREE.MeshStandardMaterial({color: RED, roughness: 0.4});
 const STRING = new THREE.MeshStandardMaterial({color: RED, roughness: 0.6, emissive: 0x2a0303});
 
-// where each lead hangs: its pin (x, top of the paper), its size and its tilt, in metres on the
-// cork. Two rows of four, the suspect a little bigger, as LEADS in leads.js lists them.
+// each lead's picture, its size in metres, and where it hangs on the wide board: its pin (x, top of the
+// paper) and its tilt. Two rows of four, the suspect a little bigger, as LEADS in leads.js lists them.
 const LAYOUT = {
     heroes: {art: mugshotsArt, x: -0.98, top: 0.62, w: 0.56, h: 0.3, tilt: -0.03},
     players: {art: suspectArt, x: -0.32, top: 0.7, w: 0.4, h: 0.48, tilt: 0.02},
@@ -26,6 +25,27 @@ const LAYOUT = {
     leaderboard: {art: wantedArt, x: 0.34, top: -0.04, w: 0.3, h: 0.4, tilt: 0.03},
     patches: {art: memoArt, x: 0.98, top: -0.06, w: 0.34, h: 0.4, tilt: -0.06},
 };
+// the same leads on a phone's standing board, four rows of two in the same order; `size` scales the paper
+const STANDING = {
+    heroes: {x: -0.38, top: 1.09, size: 1.08, tilt: -0.03},
+    players: {x: 0.38, top: 1.13, size: 0.76, tilt: 0.02},
+    matches: {x: -0.38, top: 0.54, size: 0.93, tilt: 0.03},
+    board: {x: 0.38, top: 0.55, size: 0.86, tilt: -0.04},
+    items: {x: -0.38, top: -0.05, size: 0.9, tilt: 0.06},
+    pro: {x: 0.38, top: -0.05, size: 0.94, tilt: -0.04},
+    leaderboard: {x: -0.38, top: -0.64, size: 0.86, tilt: 0.03},
+    patches: {x: 0.38, top: -0.64, size: 0.86, tilt: -0.05},
+};
+// the board's two shapes: its width and height, how high its middle hangs, its leads, how far under a
+// paper its label hangs, and the rows of string
+const SHAPES = {
+    wide: {w: 2.7, h: 1.6, y: 1.78, spots: LAYOUT, gap: 0.035, ties: [["heroes", "players"], ["players", "matches"], ["matches", "board"],
+        ["items", "pro"], ["pro", "leaderboard"], ["leaderboard", "patches"]]},
+    tall: {w: 1.62, h: 2.42, y: 1.58, spots: STANDING, gap: 0.014, ties: [["heroes", "players"], ["matches", "board"], ["items", "pro"], ["leaderboard", "patches"]]},
+};
+// a screen narrower than this for its height gets the standing board
+export const STANDING_BELOW = 0.66;
+export const boardShape = (aspect) => (aspect < STANDING_BELOW ? "tall" : "wide");
 
 
 // a pin's round head; red heads mark where string is tied
@@ -39,11 +59,9 @@ function pin(x, y, red = true) {
 
 
 // one lead: a paper hanging from a pivot at its pin, so it can swing out from the cork
-function lead(id, {art, x, top, w, h, tilt, cutout}) {
+function lead(id, {art, w, h, cutout}) {
 
     const pivot = new THREE.Group();
-    pivot.position.set(x, top - 0.03, 0.035);
-    pivot.rotation.z = tilt;
     // a slightly bent sheet, curling off the cork toward the bottom
     const geo = new THREE.PlaneGeometry(w, h, 1, 6);
     const pos = geo.attributes.position;
@@ -60,7 +78,7 @@ function lead(id, {art, x, top, w, h, tilt, cutout}) {
         mat.alphaTest = 0.5;
     const sheet = part(geo, mat, 0, -h / 2 + 0.03, 0);
     pivot.add(sheet);
-    pivot.userData = {lead: id, mat, tilt, lift: 0, target: 0, w, h};
+    pivot.userData = {lead: id, mat, tilt: 0, size: 1, gap: 0, lift: 0, target: 0, w, h};
     return pivot;
 
 }
@@ -80,8 +98,8 @@ function string(a, b) {
 }
 
 
-// the board with its leads; userData.leads lists the lead objects, to keep out of bake()
-export function buildBoard() {
+// one shape's cork, frame, picture light, pins and strings, merged; the leads hang on it apart
+function backing({w: BW, h: BH, spots, ties}) {
 
     const g = new THREE.Group();
     // cork, set into a deep frame
@@ -102,29 +120,63 @@ export function buildBoard() {
     for(const s of [-0.3, 0.3])
         g.add(part(new THREE.CylinderGeometry(0.008, 0.008, 0.5, 8).rotateX(Math.PI / 2 - 0.5), brass, s, BH / 2 + 0.18, 0.21, {cast: false}));
 
-    // the leads, each on its pin; the pins and strings stay in the cork when a lead swings out
-    const leads = Object.entries(LAYOUT).map(([id, spec]) => lead(id, spec));
+    // the pins and strings stay in the cork when a lead swings out
     const pins = {};
-    for(const p of leads) {
+    for(const [id, {x, top, size = 1}] of Object.entries(spots)) {
 
-        g.add(p);
-        pins[p.userData.lead] = new THREE.Vector3(p.position.x, p.position.y, 0.05);
-        g.add(pin(p.position.x, p.position.y));
+        pins[id] = new THREE.Vector3(x, top - 0.03 * size, 0.05);
+        g.add(pin(x, pins[id].y));
 
     }
     // string along each row from pin to pin, so none of it crosses a picture
-    const ties = [["heroes", "players"], ["players", "matches"], ["matches", "board"],
-        ["items", "pro"], ["pro", "leaderboard"], ["leaderboard", "patches"]];
     for(const [a, b] of ties)
         g.add(string(pins[a], pins[b]));
+    return bake(g);
+
+}
+
+
+// The board with its leads: userData.leads lists the lead objects (never baked), userData.shape(name)
+// hangs them on the wide or the tall board. The leads are the same objects on both, and a shape's
+// backing is built the first time it is asked for.
+export function buildBoard(first = "wide") {
+
+    const g = new THREE.Group();
+    const leads = Object.entries(LAYOUT).map(([id, spec]) => lead(id, spec));
+    g.add(...leads);
 
     // the light a lead catches when it lifts: a narrow spot from the picture light, off until then
     const glint = new THREE.SpotLight(0xffffff, 0, 3.2, 0.2, 0.7, 1);
-    glint.position.set(0, BH / 2 + 0.25, 0.9);
     glint.target.position.set(0, 0, 0);
     g.add(glint, glint.target);
     g.userData.leads = leads;
     g.userData.glint = glint;
+    const backings = {};
+    let shown = null;
+    g.userData.shape = (name) => {
+
+        if(name === shown)
+            return false;
+        if(shown)
+            g.remove(backings[shown]);
+        shown = name;
+        const spec = SHAPES[name];
+        g.add(backings[name] ||= backing(spec));
+        g.position.y = spec.y;
+        glint.position.set(0, spec.h / 2 + 0.25, 0.9);
+        for(const p of leads) {
+
+            const {x, top, tilt, size = 1} = spec.spots[p.userData.lead];
+            p.position.set(x, top - 0.03 * size, 0.035);
+            p.rotation.z = tilt;
+            p.scale.setScalar(size);
+            Object.assign(p.userData, {tilt, size, gap: spec.gap});
+
+        }
+        return true;
+
+    };
+    g.userData.shape(first);
     return g;
 
 }
@@ -146,7 +198,7 @@ export function leadMotion(board) {
             p.userData.target = p.userData.lead === id ? 1 : 0;
         const on = leads.find((p) => p.userData.lead === id);
         if(on)
-            glint.target.position.set(on.position.x, on.position.y - on.userData.h / 2, 0.05);
+            glint.target.position.set(on.position.x, on.position.y - on.userData.h * on.userData.size / 2, 0.05);
 
     }
 
@@ -169,7 +221,7 @@ export function leadMotion(board) {
             p.rotation.x = -0.5 * k;
             p.rotation.z = u.tilt * (1 - k);
             p.position.z = 0.035 + 0.04 * k;
-            p.scale.setScalar(1 + 0.12 * k);
+            p.scale.setScalar(u.size * (1 + 0.12 * k));
             u.mat.emissive.setScalar(0.3 * k);
             if(p.userData.lead === current)
                 most = Math.max(most, k);
@@ -192,6 +244,7 @@ export function leadMotion(board) {
 // the point under each lead where its label hangs, in board coordinates
 export function labelAnchor(p) {
 
-    return new THREE.Vector3(p.position.x, p.position.y - p.userData.h - 0.005, 0.05);
+    const {h, size, gap} = p.userData;
+    return new THREE.Vector3(p.position.x, p.position.y - (h - 0.03) * size - gap, 0.05);
 
 }

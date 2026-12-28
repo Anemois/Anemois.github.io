@@ -23,6 +23,8 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 - `real.mjs` needs a folder until deadlock-data exists locally (e.g. a study
   set), and exits 1 on known data warnings (paths not timed from 0:00,
   lethal damage without group names); look for errors instead.
+- Run the 3D parts of `office.mjs` one at a time: side by side the headless browser gives a page no frames and
+  its moves stall at 99%. `DEBUG_ERRORS=1` prints page errors.
 - Study sets live under `/mnt/project-files/deadlock-auto/study-*`; keep new
   ones there so they outlive the run.
 
@@ -31,6 +33,15 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, the last small findings (7 to 13 of goal 26).** A phone narrower than 0.66 of its height gets a standing board, two leads
+  to a row with their second line (`SHAPES` in `stations/board.js`; the same lead objects, re-hung on a resize), and a closer rack of cases.
+  The blinds are softer where the board hangs (`blindsMask`). The shelf stands 0.3 m further from the line-up, whose end post hid its last
+  bags; its names are sized by their measured length (`fitNames` in shelfroom.js), the longest printed at 82% width; with a narrow bag a long
+  name goes without its picture. The 404 was `deadlock/data/snapshot.json`: only a page on localhost asks for it now.
+  Passed on this code, one at a time: leads, room, phone, cases, drawer, walks, wire, item, shelf, wanted, desk; check, smoke, data. cases failed
+  once at 1440 ("frames still drawn ... at rest") and passed alone the second time. Not run: addresses, air, board, file, hero, lineup, match,
+  projector, table, typewriter. Seen, not fixed: the data job runs only on GitHub's own schedule, every 4 to 9 hours, so most visits
+  wait for a live pull; the outside timer isn't calling it.
 - **Dec 28, open cases.** A rack of case folders on the desk (`office/stations/cases.js`, `next/cases.js`, `data/cases.js`): the matches and
   players opened lately, newest on top, four at 1440 px and three on a phone, each label opening its file from the board; nothing for a new
   visitor. It reads and writes the flat site's own list (`dl-recent-cases`). The drawer's foot says "3 more below" until the last file shows;
@@ -68,8 +79,3 @@ missing or blocked, what the next run must know.
   wanted at 390 px (Europe tapped after Oceania is "outside of the viewport"), wire at 390 px (the strip 239 px wide, under 280).
   leads: one "Failed to load resource: net::ERR_FAILED" at 1440 px, cause not found. Not run: typewriter, phone, drawer, file, item,
   table, lineup, hero, match, projector, board.
-- **Dec 28, goal 24 follow-up (moves that stall).** No site bug: the stalls happen only when several office.mjs parts run side by
-  side. At the stall the page is visible, WebGL is not lost, no error is thrown, and the browser gives it no frames at all (0 animation
-  frames in 2 s), so a move waits at 99% and Escape's new move never starts. Alone, projector, match and hero pass at both sizes. Line-up
-  at 390 px failed alone for its own reason: since phone.css the 40 px label put the test's tap on the picture's edge; it taps 20 px above.
-  Run the 3D parts one at a time (two at most). `DEBUG_ERRORS=1` prints page errors, and frames, rAF ticks and lost context at a projector stall.

@@ -4,7 +4,7 @@
 import * as THREE from "../../../lib/three.js";
 import { buildShell, BACK, W, FRONT } from "./shell.js";
 import { buildLights } from "./lights.js";
-import { buildBoard, leadMotion, labelAnchor } from "./stations/board.js";
+import { buildBoard, boardShape, leadMotion, labelAnchor } from "./stations/board.js";
 import { buildDesk } from "./stations/desk.js";
 import { buildFolder, folderMotion, standing, FOLDER } from "./stations/folder.js";
 import { buildCabinet, drawerMotion, drawerCorners, SEARCH } from "./stations/cabinet.js";
@@ -32,6 +32,14 @@ const DESK_SPINE = new THREE.Vector3(0.12, 0.776, 0.03);
 // how wide a strip of the back wall the board view shows: the whole room when wide, the board when narrow
 function boardView(aspect) {
 
+    // a phone: the standing board fills the width, seen from a little higher, so the rack of open cases on
+    // the desk stands under it (4 m of wall from top to bottom holds both)
+    if(boardShape(aspect) === "tall") {
+
+        const eye = new THREE.Vector3(0.12, 1.95, 4.8), tall = Math.max(4, 1.86 / aspect);
+        return {pos: eye, look: new THREE.Vector3(0, 1.2, BACK), fov: THREE.MathUtils.radToDeg(2 * Math.atan(tall / 2 / (eye.z - BACK)))};
+
+    }
     const pos = new THREE.Vector3(0.3, 1.62, 4.8);
     const dist = pos.z - BACK;
     const span = Math.max(2.8, Math.min(5.2, 3.3 * aspect));
@@ -114,10 +122,9 @@ export function createOffice(host, {onPick} = {}) {
     bake(shell, shell.userData.keep);
     scene.add(shell);
     // the leads stay their own objects, so each can lift off the cork
-    const board = buildBoard();
-    bake(board, board.userData.leads);
+    const board = buildBoard(boardShape((host.clientWidth || 1) / (host.clientHeight || 1)));
     const motion = leadMotion(board);
-    board.position.set(0, 1.78, BACK + 0.02);
+    board.position.z = BACK + 0.02;
     const desk = bake(buildDesk());
     // the desk stands in the middle of the room, its drawers toward the board, so you face it as a
     // visitor would; it sits low enough in the view to leave the board clear
@@ -150,7 +157,8 @@ export function createOffice(host, {onPick} = {}) {
     // the evidence shelf stands against the right wall between the cabinet and the line-up
     const shelf = buildShelf();
     bake(shelf, shelf.userData.keep);
-    shelf.position.set(W / 2 - 0.02, 0, -0.42);
+    // (far enough from the line-up's end post, which would hide the last bags)
+    shelf.position.set(W / 2 - 0.02, 0, -0.72);
     shelf.rotation.y = -Math.PI / 2;
     const evidence = shelfMotion(shelf, {types: TYPES, tiers: TIERS.map((t) => ({...t, label: t.label + " souls"}))});
     // which bay the camera frames at the shelf: null for the whole rack (a phone always frames one)
@@ -241,7 +249,8 @@ export function createOffice(host, {onPick} = {}) {
         if(size.x !== w || size.y !== h) {
 
             renderer.setSize(w, h, false);
-            cases.tall(w / h < 0.9);
+            cases.size(boardShape(w / h) === "tall" ? "phone" : w / h < 0.9 ? "tall" : "wide");
+            board.userData.shape(boardShape(w / h));
             if(!walker.state.move)
                 walker.snap(walker.state.place, w / h);
             camera.aspect = w / h;

@@ -23,7 +23,7 @@ export function createShelf({ office, caseFile, root, go, open }) {
 
     root.innerHTML = `<h2 class="sr-only" tabindex="-1">The evidence shelf: every item in a tagged bag</h2>` +
         `<div class="ev-panel"><div class="ev-filters"></div>` +
-        `<form class="ev-find" role="search"><label><span>Find an item</span><input type="search" name="find" autocomplete="off" spellcheck="false" placeholder="type a name"></label></form>` +
+        `<form class="ev-find" role="search"><label><span>Find an item</span><input type="search" name="find" autocomplete="off" spellcheck="false" placeholder="find by name"></label></form>` +
         `<button type="button" class="ev-hook">Take the list off the hook</button><p class="ev-count" role="status"></p></div>` +
         `<div class="ev-bags" role="list" aria-label="Evidence bags, by type and tier"></div>` +
         `<div class="ev-card" aria-live="polite" hidden></div>` +
@@ -49,9 +49,33 @@ export function createShelf({ office, caseFile, root, go, open }) {
         })));
         bagsEl.innerHTML = state.order.map((r, i) => `<a role="listitem" class="ev-bag" href="${esc(itemHref(r))}" data-i="${i}" tabindex="${i ? -1 : 0}" ` +
             `aria-label="${esc(r.name)}, ${esc(TYPES.find((t) => t.k === r.slot).label)}, tier ${TIERS.find((t) => t.k === String(r.tier)).roman}, ${(r.cost || 0).toLocaleString("en-US")} souls">` +
-            `<span class="ev-in" aria-hidden="true">${picture(caseFile.lookups.item(r.item_id))}<span class="ev-name" style="--n:${Math.max(6, r.name.length)}">${esc(r.name)}</span></span></a>`).join("");
+            `<span class="ev-in" aria-hidden="true">${picture(caseFile.lookups.item(r.item_id))}<span class="ev-name">${esc(r.name)}</span></span></a>`).join("");
+        fitNames();
         state.pointed = -1;
         apply();
+
+    }
+
+
+    // how long each name runs, in ems of the font this browser has (`--em`): shelf.css sizes the name by
+    // it, so none is cut off. A long one keeps the whole of a narrow bag, without the picture, and the
+    // longest are printed narrower, so their letters stay big enough to read
+    function fitNames() {
+
+        const names = [...bagsEl.querySelectorAll(".ev-name")];
+        const ruler = document.createElement("div");
+        ruler.className = "ev-ruler";
+        ruler.innerHTML = names.map((el) => `<span class="ev-name">${el.innerHTML}</span>`).join("");
+        root.append(ruler);
+        const ems = [...ruler.children].map((el) => el.getBoundingClientRect().width / 100);
+        ruler.remove();
+        names.forEach((el, i) => {
+
+            el.style.setProperty("--em", Math.max(3, ems[i]).toFixed(2));
+            el.parentElement.classList.toggle("long", ems[i] > 8.5);
+            el.classList.toggle("narrow", ems[i] > 9.5);
+
+        });
 
     }
 

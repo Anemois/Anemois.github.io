@@ -98,7 +98,7 @@
 
 
 /* a narrow strip (a phone): what it is and when over the name */
-@container (max-width: 300px) {
+@container (max-width: 380px) {
 
     .cs-slip {
 

@@ -239,6 +239,37 @@ async function snapshot(browser, base) {
 }
 
 
+// The page as a visitor gets it, from an address that isn't this machine: nothing it asks for is missing
+async function noMissing(browser) {
+
+    const tab = await browser.newPage({viewport: {width: 1440, height: 900}});
+    const missing = [];
+    await tab.route("**/*", (route) => {
+
+        const url = new URL(route.request().url());
+        if(url.host === "raw.githubusercontent.com")
+            return route.fulfill({contentType: "application/json", headers: {"access-control-allow-origin": "*"}, body: FAKE_SNAPSHOT});
+        if(url.host !== "office.test")
+            return route.abort();
+        const file = path.join(site, decodeURIComponent(url.pathname));
+        if(fs.existsSync(file))
+            return route.fulfill({path: file});
+        missing.push(url.pathname);
+        return route.fulfill({status: 404, body: ""});
+
+    });
+    await tab.goto("http://office.test/deadlock/index.html");
+    await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000}).catch(() => fail("a visitor's page: the office did not draw with its data"));
+    // Chromium without a window asks for no icon, so the page must name one itself
+    if(!await tab.locator('link[rel="icon"][href^="data:"]').count())
+        missing.push("/favicon.ico");
+    if(missing.length)
+        fail(`a visitor's page asks for what isn't there: ${missing.join(", ")}`);
+    await tab.close();
+
+}
+
+
 // ?nogl: the plain page lists every lead as a link
 async function plain(browser, base) {
 
@@ -367,7 +398,8 @@ const labelBoxes = (tab) => tab.evaluate(() => ({
     boxes: [...document.querySelectorAll("#leads .lead-label")].map((a) => {
 
         const r = a.getBoundingClientRect();
-        return {id: a.dataset.lead, href: a.getAttribute("href"), text: a.textContent, x: r.x, y: r.y, w: r.width, h: r.height, size: parseFloat(getComputedStyle(a.querySelector("b")).fontSize)};
+        return {id: a.dataset.lead, href: a.getAttribute("href"), text: a.textContent, x: r.x, y: r.y, w: r.width, h: r.height, size: parseFloat(getComputedStyle(a.querySelector("b")).fontSize),
+            hint: a.querySelector("span").offsetWidth ? parseFloat(getComputedStyle(a.querySelector("span")).fontSize) : 0};
 
     }),
 }));
@@ -395,6 +427,9 @@ async function leads(browser, base, size) {
             fail(`${w}px: the ${b.id} label links to ${b.href}`);
         if(b.size < 10.5)
             fail(`${w}px: the ${b.id} label is ${b.size}px, too small to read`);
+        // the line under it says where the lead goes, at both sizes
+        if(b.hint < 11)
+            fail(`${w}px: the ${b.id} label's second line is ${b.hint}px`);
         if(b.x < 0 || b.y < 0 || b.x + b.w > w || b.y + b.h > h)
             fail(`${w}px: the ${b.id} label sits off the screen`);
         for(const o of boxes)
@@ -402,6 +437,10 @@ async function leads(browser, base, size) {
                 fail(`${w}px: the ${b.id} and ${o.id} labels overlap`);
 
     }
+    // a phone's standing board: the labels alone span 45% of the screen's height or more
+    const span = Math.max(...boxes.map((b) => b.y + b.h)) - Math.min(...boxes.map((b) => b.y));
+    if(w < 600 && (span < h * 0.45 || new Set(boxes.map((b) => Math.round(b.x / (w / 2)))).size > 2))
+        fail(`${w}px: the leads fill only ${Math.round(span)}px of the ${h}px screen`);
     await tab.screenshot({path: path.join(shots, `leads-${w}.png`)});
 
     // the mouse over a lead's picture lifts that lead and lights its label
@@ -641,7 +680,7 @@ async function drawer(browser, base, size) {
         fail(`${w}px: ${s.folders.length} folders in the drawer instead of 6`);
     if(s.calls >= 100)
         fail(`${w}px: ${s.calls} draw calls at the open drawer`);
-    if(s.folders[1] && (s.folders[1].name !== "anemone_main" || s.folders[1].rank !== "Lobbies: Eternus 4"))
+    if(s.folders[1] && (s.folders[1].name !== "anemone_main" || s.folders[1].rank !== "Last team's average rank: Eternus 4"))
         fail(`${w}px: the second folder reads "${s.folders[1].name}", "${s.folders[1].rank}"`);
     for(const f of s.folders)
         if(f.size < 12 || f.x < 0 || f.x + f.w > w + 1 || f.y < 0 || f.y + f.h > h)
@@ -1510,7 +1549,7 @@ async function heroFile(browser, base, [w, h], mock) {
 // brings its bag forward; the type and tier switches dim the rest; the list comes off the hook
 // with its filters and order in the address, opens directly, and Escape hangs it back up.
 const SHELF_NAMES = {
-    weapon: [["Close Quarters", "Headshot Booster", "Monster Rounds"], ["Fleetfoot", "Kinetic Dash", "Slowing Bullets"], ["Burst Fire", "Toxic Bullets"], ["Crippling Headshot", "Silencer", "Lucky Shot"]],
+    weapon: [["Close Quarters", "Headshot Booster", "Monster Rounds"], ["Fleetfoot", "Kinetic Dash", "Slowing Bullets"], ["Alchemical Fire", "Ballistic Enchantment", "Berserker", "Blood Tribute", "Burst Fire", "Cultist Sacrifice", "Escalating Resilience", "Express Shot", "Headhunter", "Heroic Aura", "Hollow Point", "Hunter's Aura", "Point Blank", "Shadow Weave", "Sharpshooter", "Spirit Rend", "Tesla Bullets", "Toxic Bullets", "Weighted Shots"], ["Crippling Headshot", "Silencer", "Lucky Shot"]],
     vitality: [["Extra Health", "Extra Regen"], ["Battle Vest", "Healing Rite", "Enduring Speed"], ["Metal Skin", "Return Fire"], ["Colossus", "Diviner's Kevlar"]],
     spirit: [["Extra Spirit", "Mystic Burst"], ["Improved Cooldown", "Mystic Vulnerability"], ["Ethereal Shift", "Knockdown"], ["Boundless Spirit", "Magic Carpet"]],
 };
@@ -1560,6 +1599,26 @@ async function shelf(browser, base, [w, h]) {
         say(`the bags stand in another order (${await nameOf(0)} first, ${await nameOf(SHELF_ITEMS.length - 1)} last)`);
     if(await tab.evaluate(() => window.office.calls) > 150)
         say(`${await tab.evaluate(() => window.office.calls)} draw calls at the shelf`);
+    // every name on a bag in view reads without pointing at it: whole, 10 px or more, on its own bag, clear
+    // of the switches and not behind the line-up's end post
+    const names = await tab.evaluate(() => {
+
+        const panel = document.querySelector(".ev-panel").getBoundingClientRect(), bad = [];
+        for(const el of document.querySelectorAll(".ev-bag .ev-name")) {
+
+            const r = el.getBoundingClientRect(), bag = el.closest(".ev-bag").getBoundingClientRect(), size = parseFloat(getComputedStyle(el).fontSize);
+            if(bag.right > innerWidth)
+                continue;
+            const under = r.top < panel.bottom && r.bottom > panel.top && r.left < panel.right && r.right > panel.left;
+            if(size < 10 || el.scrollHeight > el.clientHeight + 1 || r.bottom > bag.bottom + 1 || r.top < 0 || r.bottom > innerHeight || under)
+                bad.push(`${el.textContent} ${size.toFixed(1)}px${under ? " under the switches" : ""}`);
+
+        }
+        return bad;
+
+    });
+    if(names.length)
+        say(`${names.length} name(s) can't be read on their bags: ${names.slice(0, 5).join("; ")}`);
     await shot("rest");
 
     // pointing at a bag lifts it and shows its card with its numbers
@@ -2317,6 +2376,13 @@ async function wantedWall(browser, base, [w, h], mock) {
         say(`the list holds ${rows.length} rows from ${JSON.stringify(rows[0])}`);
     if(!rows.some((r) => /2 accounts share this name/.test(r)))
         say("a shared name doesn't say so");
+    // the mark by a name says what it means, and the pager is one row
+    const said = await tab.evaluate(() => ({marks: document.querySelectorAll(".wt-table .tag").length, key: document.querySelector(".wt-key")?.innerText || "",
+        pager: [...document.querySelectorAll(".wt-pages:first-of-type > *")].map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => [r.top, r.bottom, r.left, r.right])}));
+    if(said.marks && !/DLNS.*Night Shift tournament/.test(said.key))
+        say(`${said.marks} names carry DLNS and the list says ${JSON.stringify(said.key)}`);
+    if(said.pager.length < 2 || Math.max(...said.pager.map((r) => r[0])) > Math.min(...said.pager.map((r) => r[1])) || said.pager.some((r) => r[2] < list.left || r[3] > list.right))
+        say(`the pager isn't one row on the list: ${JSON.stringify(said.pager)}`);
     await shot(tab, "rest");
     // in the middle of the flap after a switch
     const switchTo = async (href) => {
@@ -3836,6 +3902,7 @@ try {
             await office(browser, base, size);
         await plain(browser, base);
         await snapshot(browser, base);
+        await noMissing(browser);
         await reducedMotion(browser, base);
 
     }

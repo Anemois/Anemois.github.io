@@ -4,12 +4,14 @@
 import * as THREE from "../../../../lib/three.js";
 import { grey, part, bake } from "../parts.js";
 
-// the rack's two sizes and where it stands on the desk (x to the viewer's left, z away from the
+// the rack's three sizes and where it stands on the desk (x to the viewer's left, z away from the
 // viewer): on a tall screen the folders are bigger and fewer, so a finger can hit each, and stand at
 // the desk's near edge, clear of the board
 const SIZES = {
     wide: {slots: 4, w: 0.82, step: 0.066, lip: 0.05, x: 0, z: 0.31},
     tall: {slots: 3, w: 0.9, step: 0.141, lip: 0.07, x: -0.06, z: -0.3},
+    // a phone sees the desk closer, under its standing board
+    phone: {slots: 3, w: 0.74, step: 0.1, lip: 0.055, x: 0.14, z: -0.3},
 };
 const GAP = 0.024;
 const LIFT = 0.018;
@@ -53,7 +55,7 @@ function rack({slots, w, step, lip}) {
 }
 
 
-// the desk's rack: set(n) stands n folders in it, tall(on) picks the size, point(i) lifts one,
+// the desk's rack: set(n) stands n folders in it, size(name) picks the size, point(i) lifts one,
 // hide(i) leaves one's place empty. Folders count from the newest (at the back, on top) to the oldest.
 export function buildCases() {
 
@@ -101,9 +103,8 @@ export function buildCases() {
 
         },
         // true when the size changed, so the labels are written again
-        tall(on) {
+        size(to) {
 
-            const to = on ? "tall" : "wide";
             if(to === state.size)
                 return false;
             state.size = to;

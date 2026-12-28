@@ -548,6 +548,17 @@
 }
 
 
+.wr-key {
+
+    margin: 0.3em 0;
+    color: #3d3b36;
+    font-size: 0.85em;
+    line-height: 1.5;
+
+}
+
+
+.wr-key .tag,
 .wr-people .tag {
 
     padding: 0 0.3em;

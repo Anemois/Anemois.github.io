@@ -219,6 +219,7 @@ a.wt-poster:focus-visible {
 
 
 .wt-poster .tag,
+.wt-key .tag,
 .wt-table .tag {
 
     color: #b3231f;
@@ -384,27 +385,58 @@ a.wt-poster:focus-visible {
 
 .wt-pages {
 
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.2em 0.6em;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 0.5em;
     margin: 0.4em 0;
     font-size: 0.85em;
+    white-space: nowrap;
 
 }
 
 
 .wt-pages a {
 
+    justify-self: start;
     font-weight: normal;
 
 }
 
 
-.wt-pages a[aria-current] {
+.wt-pages a:last-child {
 
+    justify-self: end;
+
+}
+
+
+.wt-pages select {
+
+    padding: 0.1em 0.2em;
     color: #b3231f;
+    background: transparent;
+    border: 1px solid rgba(0, 0, 0, 0.45);
+    border-radius: 0;
+    font: inherit;
     font-weight: 700;
-    text-decoration: none;
+
+}
+
+
+.wt-pages select:focus-visible {
+
+    outline: 2px solid #b3231f;
+
+}
+
+
+/* what the mark by a name says */
+.wt-key {
+
+    margin: 0.3em 0;
+    color: #3d3a34;
+    font-size: 0.85em;
 
 }
 

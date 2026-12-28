@@ -244,6 +244,15 @@ export function blindsMask() {
         // the window bars: one upright through the middle
         g.fillStyle = "black";
         g.fillRect(w / 2 - 4, 0, 8, h);
+        // softer where the board hangs, so no hard stripe cuts through the small lines on its papers
+        const soft = g.createRadialGradient(0, 0, 0.55, 0, 0, 1);
+        soft.addColorStop(0, "rgba(0,0,0,0.68)");
+        soft.addColorStop(1, "rgba(0,0,0,0)");
+        g.filter = "none";
+        g.translate(w / 2, h * 0.44);
+        g.scale(w * 0.32, h * 0.36);
+        g.fillStyle = soft;
+        g.fillRect(-1, -1, 2, 2);
 
     });
 

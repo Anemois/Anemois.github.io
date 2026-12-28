@@ -455,9 +455,9 @@ export function shelfView(group, focus) {
 
         const b = focus();
         if(b == null && aspect >= 1)
-            return fit(group.localToWorld(new THREE.Vector3(-0.2, 1.22, RACK.depth)), dir, 2 * HALF + 0.75, 2.55, 40, aspect);
-        const at = group.localToWorld(new THREE.Vector3(bayX(b ?? 0), aspect < 1 ? 1.12 : 1.22, RACK.depth));
-        return fit(at, dir, RACK.bay + 0.08, aspect < 1 ? 1.9 : 2.55, 40, aspect);
+            return fit(group.localToWorld(new THREE.Vector3(-0.13, 1.17, RACK.depth)), dir, 2 * HALF + 0.6, 2.34, 40, aspect);
+        const at = group.localToWorld(new THREE.Vector3(bayX(b ?? 0), aspect < 1 ? 1.38 : 1.17, RACK.depth));
+        return fit(at, dir, RACK.bay + 0.08, aspect < 1 ? 1.9 : 2.34, 40, aspect);
 
     };
 

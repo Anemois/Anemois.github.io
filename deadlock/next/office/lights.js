@@ -32,7 +32,7 @@ export function buildLights(scene, desk, cabinet) {
     scene.add(glow);
 
     // the picture light over the board, so the board is what you look at first
-    const pic = new THREE.SpotLight(0xffffff, 9, 3, 0.95, 0.7, 1.2);
+    const pic = new THREE.SpotLight(0xffffff, 12, 3, 0.95, 0.7, 1.2);
     pic.position.set(0, 2.92, BACK + 0.5);
     pic.target.position.set(0, 1.55, BACK);
     scene.add(pic, pic.target);

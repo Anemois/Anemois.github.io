@@ -126,8 +126,10 @@ export function wirePaper(R, state, { builds: got, H, I, A }) {
     const duos = rule("Hero pairs pros play together") + (R.duos.length
         ? `<ol class="wr-duos">${R.duos.map((d) => `<li><span class="nm"><a href="${heroLink(H, d.heroes[0])}">${esc(H(d.heroes[0]).name)}</a> + <a href="${heroLink(H, d.heroes[1])}">${esc(H(d.heroes[1]).name)}</a></span><b class="${tone(d.win_rate, R.base)}">${pct(d.win_rate, 0)}</b><small>${num(d.games)} games</small></li>`).join("")}</ol>`
         : `<p class="none">Not enough games yet.</p>`);
+    const marks = [["dlns", "DLNS", "has played in the Night Shift tournament"], ["e6", "E6", "has reached Eternus 6, the top rank"]]
+        .filter(([k]) => R.active.some((p) => p[k])).map(([, t, what]) => `<span class="tag">${t}</span> ${what}`).join("<br>");
     const active = rule("Most active pros") + (R.active.length
-        ? `<ol class="wr-people">${R.active.map((p) => `<li><a class="nm" href="#/player/${p.account_id}">${esc(p.name || "Account " + p.account_id)}</a>${p.dlns ? `<span class="tag">DLNS</span>` : ""}${p.e6 ? `<span class="tag">E6</span>` : ""}` +
+        ? `<p class="wr-key">${marks}</p><ol class="wr-people">${R.active.map((p) => `<li><a class="nm" href="#/player/${p.account_id}">${esc(p.name || "Account " + p.account_id)}</a>${p.dlns ? `<span class="tag">DLNS</span>` : ""}${p.e6 ? `<span class="tag">E6</span>` : ""}` +
             `<span class="hs">${p.heroes.map(([h]) => `<a href="${heroLink(H, h)}">${esc(H(h).name)}</a>`).join(", ")}</span><small>${num(p.games)} games · ${pct(p.wins / p.games, 0)}</small></li>`).join("")}</ol>`
         : `<p class="none">No players yet.</p>`);
     const recent = rule("Latest pro matches", `<a href="#/matches">All matches</a>`) + `<ol class="wr-matches">${R.recent.map((m) => match(m, H)).join("")}</ol>`;
