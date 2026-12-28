@@ -221,9 +221,10 @@ export function projectorCorners(group) {
 // where the camera stands: square to the wall, the screen and the rack filling the view
 export function projectorView(group) {
 
-    const wide = group.localToWorld(new THREE.Vector3(0.42, 1.25, 0.2)), tall = group.localToWorld(new THREE.Vector3(0, 1.2, 0.2));
+    const wide = group.localToWorld(new THREE.Vector3(0.42, 1.25, 0.2)), tall = group.localToWorld(new THREE.Vector3(0.42, 1.2, 0.2));
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(group.quaternion);
-    // a wide screen sees the projector beside the screen; a phone sees the screen and the rack
-    return (aspect) => aspect < 1 ? fit(tall, dir, 2.05, 2.5, 40, aspect) : fit(wide, dir, 3.2, 2.5, 40, aspect);
+    // a wide screen sees the projector beside the screen; a phone sees the screen, the rack and,
+    // at its right edge, the projector's front reel, where a picked reel is threaded
+    return (aspect) => aspect < 1 ? fit(tall, dir, 2.5, 2.5, 40, aspect) : fit(wide, dir, 3.2, 2.5, 40, aspect);
 
 }

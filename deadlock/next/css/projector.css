@@ -702,22 +702,55 @@
 }
 
 
-/* on a phone the controls stack along the foot */
+/* on a phone the controls stack along the foot of the screen, under the rack, clear of the reels */
 @media (max-width: 640px) {
 
     .pj-shelves button,
     .pj-filter,
     .pj-call {
 
-        font-size: 10px;
+        font-size: 11px;
+
+    }
+
+    .pj-shelves {
+
+        position: fixed;
+        left: 8px;
+        right: 8px;
+        bottom: 116px;
+        display: flex;
+        gap: 6px;
+        z-index: 2;
+
+    }
+
+    .pj-shelves button {
+
+        position: static;
+        transform: none;
+
+    }
+
+    .pj-filter,
+    .pj-call {
+
+        position: fixed;
+        top: auto;
+        left: 8px;
+        right: auto;
+
+    }
+
+    .pj-filter {
+
+        bottom: 64px;
 
     }
 
     .pj-call {
 
-        top: calc(var(--s1) + 72px);
-        left: 4%;
-        right: auto;
+        bottom: 12px;
 
     }
 

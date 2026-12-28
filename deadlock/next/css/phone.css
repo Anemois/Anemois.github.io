@@ -1,0 +1,45 @@
+/* Touch screens: every control a finger can hit (40 px at least), loaded after the rest. The sizes
+   are !important because each part sizes its own controls by class, for the mouse. */
+
+@media (pointer: coarse) {
+
+    .back,
+    button,
+    select,
+    input:not([type="checkbox"], [type="radio"], [type="range"]) {
+
+        min-height: 40px !important;
+
+    }
+
+
+    button {
+
+        min-width: 40px !important;
+
+    }
+
+
+    /* links that act as switches, sorts and rows: a full-height box, the text in its middle */
+    /* (44 px: a paper lined up in the room is drawn a little smaller than its own size) */
+    nav a,
+    [role="toolbar"] a,
+    table a {
+
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px !important;
+        min-height: 44px !important;
+        box-sizing: border-box;
+
+    }
+
+
+    table a {
+
+        min-height: 46px !important;
+
+    }
+
+}

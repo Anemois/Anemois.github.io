@@ -528,17 +528,47 @@ a.wt-poster:focus-visible {
     }
 
 
-    .wt-regions a {
+    /* one row of switches: the regions slide sideways in their own strip, the hero beside them */
+    .wt-keys {
 
-        padding: 0.18rem 0.4rem;
+        flex-wrap: nowrap;
 
     }
 
 
-    /* the switches cover the foot of the list on a phone, so it scrolls on past them */
+    .wt-regions {
+
+        display: flex;
+        flex: 1 1 auto;
+        min-width: 0;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 0.3rem;
+        scrollbar-width: none;
+
+    }
+
+
+    .wt-regions a {
+
+        flex: none;
+        padding: 0.18rem 0.5rem;
+
+    }
+
+
+    .wt-hero select {
+
+        max-width: 7.5rem;
+
+    }
+
+
+    /* the switches cover the foot of the list on a phone, so it scrolls on past them (wantedroom.js
+       sets the exact room once both are placed) */
     .wt-sheet {
 
-        padding-bottom: 9em;
+        padding-bottom: 6em;
 
     }
 

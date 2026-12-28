@@ -169,7 +169,8 @@ half (with what is missing).
 ### Finish
 
 24. **Phones.** The whole room at 390 px by touch: framing, reading, typing,
-    speed. Status: open
+    speed. Status: done (Dec 28): controls 40 px on touch (css/phone.css), the projector
+    and the telephone in view, the ladder's foot clear of its switches, typing under a keyboard; `ONLY=phone`
 25. **Air.** Film grain, dust in the lamp light, smoke, moving blind shadows,
     quiet sounds that start switched off. Status: open
 26. **A cold look.** Someone who hasn't seen the code uses every path; the

@@ -31,6 +31,13 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, goal 24 (phones).** On a touch screen every control is 40 px at least (`css/phone.css`, loaded last, !important over
+  each part's mouse sizes; papers' table links 46 px since a lined-up paper draws smaller). Projector: a phone frames the screen,
+  rack and the projector's front reel; its signs, hero filter and match id sit along the foot. Wire: a phone frames the strip and the
+  telephone; the keys stay above the screen's foot. Wanted: switches in one row (regions slide sideways); the list scrolls its last
+  rows above them. office.mjs `ONLY=phone` (8 leads by touch, sizes, framing, Back, typing under a 480 px keyboard, the desk).
+  Failing: hero ("the wall never came to rest"), lineup (Enter on a hero), match (the projector never runs), projector (a move
+  stops at 99%, Escape stays "moving"); projector fails that way on goal 23's commit too. `board` not run this hour.
 - **Dec 28, goal 23 (typewriter).** The typed memo leads to a typing stand against the front wall (new: the room's front wall, planes
   facing in) (`#/patches?p=`, place "typewriter"): `stations/typewriter.js` (open type bars, a carriage that slams back and steps left
   while a bar strikes, a sheet rolled in, a copy holder with the slips, a gooseneck lamp), `typeroom.js` (sheet and slips lined up; typing
@@ -53,8 +60,3 @@ missing or blocked, what the next run must know.
   `stations/bag.js`, `css/item.css`; `office.shelf.from(i)`/`.out`. Bags are clear, fill their shelf, and carry their name and picture
   as HTML over them (real data at 1440: 46 of 53 weapon names 10 px or more, the longest about 8 px). Every item link in the office
   opens the record. data.mjs `record:`; office.mjs `ONLY=item` (SNAPSHOT=<a real snapshot.json> for real names, stand-in pictures).
-- **Dec 28, goal 19 (evidence shelf).** The evidence tag leads to a steel rack on the right wall (`#/items`, place "shelf"): `stations/shelf.js`
-  (3 bays x 4 tier shelves, bags/insides/tags as 3 instanced meshes; the tag reads its cell of one canvas sheet through the instance colour
-  (r, g = cell, b = how lit), the store's own lamp), `shelfroom.js` (a link over each bag; mouse/focus/tap points, arrows walk, typed name, filters,
-  `?view=list` register; a narrow screen frames one bay), `data/items.js`, `papers/items.js`, `css/shelf.css`. Picking a bag opens today's item
-  page until goal 20. data.mjs (SNAPSHOT=) compares every cell of today's table; office.mjs `ONLY=shelf`. Lit store lamp may want softening (goal 25).

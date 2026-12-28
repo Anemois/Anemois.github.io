@@ -51,13 +51,14 @@
 //     posters, the first biggest; every region, a hero, both pages; a poster's file and Back; a failed call,
 //   - the typewriter (ONLY=typewriter): the memo leads to it; the newest patch typed in, skipped by a click or
 //     a key; fifteen patches fed in from the holder; links, a hero's file, a failed call and an empty list,
+//   - the phone (ONLY=phone): every lead tapped at 390x844, its place framed, controls 40 px, Back, typing under a keyboard
 //   - the wire (ONLY=wire): the clipping leads to the telephone and the wire machine by mouse, touch and
 //     keyboard; the report is fed in as paper on arrival and for another group; groups, ranges, the heroes'
 //     order and a picked hero keep their addresses; build ids; a hero's file and Back; an empty group says so,
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
-//   ONLY=typewriter|wanted|wire|item|shelf|board|table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
+//   ONLY=phone|typewriter|wanted|wire|item|shelf|board|table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
 //   SHOTS=/some/dir node dev/deadlock/office.mjs  where the pictures go (default /tmp/office-shots)
 //
 // Needs Playwright with Chromium, or playwright-core plus @sparticuz/chromium in the folder named
@@ -3031,6 +3032,175 @@ async function matchBoard(browser, base, [w, h], mock) {
 
 }
 
+// The phone (ONLY=phone): at 390x844 by touch alone, each lead on the board is tapped, its place
+// comes to rest with its object in view, nothing scrolls sideways, every control a finger can hit
+// is 40 px at least, the switches leave the foot of what you read in view, and Back returns to
+// the board. A name typed at the cabinet under an on-screen keyboard keeps the field and its
+// answer in view.
+async function phone(browser, base, mock) {
+
+    const [w, h] = [390, 844];
+    const S = {...structuredClone(await fakeSnapshot(mock)), generated_at: Math.floor(Date.now() / 1000)};
+    const errors = [];
+    const say = (msg) => fail(`phone: ${msg}`);
+    const tab = await browser.newPage({viewport: {width: w, height: h}, hasTouch: true, isMobile: true});
+    tab.on("pageerror", (e) => errors.push(e.message));
+    await tab.route("**/*", (route) => new URL(route.request().url()).host === "fake-snap"
+        ? route.fulfill({contentType: "application/json", body: JSON.stringify(S)}) : offline(route));
+    await tab.goto(base + `deadlock/next/index.html?api=${mock}&data=http://fake-snap/snap#/`);
+    await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 90000});
+    const settle = (place) => tab.waitForFunction((p) => window.office.place === p && !window.office.moving, place, {timeout: 40000, polling: 200})
+        .then(() => tab.waitForTimeout(1500)).then(() => true, () => false);
+    // what a finger can't hit, and what pokes out sideways, among the controls in view
+    const measure = () => tab.evaluate(() => {
+
+        const shown = (e) => {
+
+            const r = e.getBoundingClientRect(), st = getComputedStyle(e);
+            return r.width > 1 && r.height > 1 && st.visibility !== "hidden" && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth
+                && !e.closest(".away, [hidden], [inert], .sr-only, [aria-hidden='true']");
+
+        };
+        // a link inside a sentence is read, not aimed at
+        const prose = (e) => e.tagName === "A" && getComputedStyle(e).display === "inline" && e.closest("p, li, dd, blockquote");
+        const small = [...document.querySelectorAll("a[href], button, select, input")].filter((e) => shown(e) && !prose(e) && e.tabIndex >= 0)
+            .map((e) => ({e, r: e.getBoundingClientRect()})).filter(({r}) => r.width < 39.5 || r.height < 39.5)
+            .map(({e, r}) => `${(e.getAttribute("aria-label") || e.textContent).trim().slice(0, 24)} ${Math.round(r.width)}x${Math.round(r.height)}`);
+        return {small, wide: document.documentElement.scrollWidth, sideways: scrollX};
+
+    });
+    const board = await settle("board");
+    if(!board)
+        say("the board never came to rest");
+    const PLACES = {heroes: "lineup", players: "cabinet", matches: "projector", board: "table", items: "shelf", pro: "wire", leaderboard: "wanted", patches: "typewriter"};
+    for(const [id, place] of Object.entries(PLACES)) {
+
+        const label = tab.locator(`#leads a[href="#/${id}"]`);
+        if(!(await label.count())) {
+
+            say(`no label for ${id} on the board`);
+            continue;
+
+        }
+        await label.tap();
+        if(!(await settle(place))) {
+
+            say(`tapping ${id} never came to rest at the ${place}`);
+            continue;
+
+        }
+        const m = await measure();
+        if(m.wide > w || m.sideways)
+            say(`at the ${place} the page is ${m.wide}px wide`);
+        if(m.small.length)
+            say(`at the ${place}, ${m.small.length} control(s) under 40px: ${m.small.slice(0, 4).join("; ")}`);
+        // the object itself in view
+        if(place === "projector") {
+
+            const reel = await tab.evaluate(() => window.officeControl.projectorSpots().reel);
+            if(!(reel.x > 0 && reel.x < w && reel.y > 0 && reel.y < h))
+                say(`the projector's front reel is out of view at ${Math.round(reel.x)},${Math.round(reel.y)}`);
+
+        }
+        if(place === "wire") {
+
+            const p = await tab.evaluate(() => window.officeControl.wire.spots().phone);
+            if(!(p.x > 0 && p.x < w && p.y > 0 && p.y < h))
+                say(`the telephone is out of view at ${Math.round(p.x)},${Math.round(p.y)}`);
+
+        }
+        if(place === "wanted") {
+
+            // scrolled to its end, the list's last row stands above the switches
+            const foot = await tab.evaluate(async () => {
+
+                const sheet = document.querySelector(".wt-sheet");
+                sheet.scrollTop = sheet.scrollHeight;
+                await new Promise((r) => setTimeout(r, 300));
+                const rows = sheet.querySelectorAll("tbody tr"), last = rows[rows.length - 1]?.getBoundingClientRect();
+                return {last: last?.bottom, keys: document.querySelector(".wt-keys").getBoundingClientRect().top};
+
+            });
+            if(!(foot.last <= foot.keys))
+                say(`the switches cover the foot of the ladder (last row ends at ${Math.round(foot.last)}, switches start at ${Math.round(foot.keys)})`);
+
+        }
+        if(place === "projector") {
+
+            const cover = await tab.evaluate(() => {
+
+                const reels = [...document.querySelectorAll(".pj-reel")].map((e) => e.getBoundingClientRect());
+                const keys = [".pj-shelves", ".pj-filter", ".pj-call"].map((q) => document.querySelector(q)?.getBoundingClientRect()).filter(Boolean);
+                return reels.some((r) => keys.some((k) => r.left < k.right && k.left < r.right && r.top < k.bottom && k.top < r.bottom));
+
+            });
+            if(cover)
+                say("the projector's controls cover its reels");
+
+        }
+        await tab.screenshot({path: path.join(shots, `phone-${place}.png`)});
+        const back = tab.locator(".back:visible").first();
+        if(!(await back.count())) {
+
+            say(`no Back at the ${place}`);
+            continue;
+
+        }
+        await back.tap();
+        if(!(await settle("board")))
+            say(`Back from the ${place} didn't return to the board`);
+
+    }
+
+    // a name typed under an on-screen keyboard: the window shrinks while the field has focus
+    await tab.locator('#leads a[href="#/players"]').tap();
+    if(await settle("cabinet")) {
+
+        await tab.tap(".drawer-card input");
+        await tab.setViewportSize({width: w, height: 480});
+        await tab.waitForTimeout(1500);
+        const field = await tab.evaluate(() => document.querySelector(".drawer-card input").getBoundingClientRect().toJSON());
+        if(!(field.top >= 0 && field.bottom <= 480))
+            say(`under the keyboard the name field sits at ${Math.round(field.top)} to ${Math.round(field.bottom)}`);
+        await tab.keyboard.type("test");
+        await tab.keyboard.press("Enter");
+        const found = await tab.waitForFunction(() => window.office.place === "drawer" && !window.office.moving && document.querySelector(".folder"), null, {timeout: 40000, polling: 200}).then(() => true, () => false);
+        await tab.waitForTimeout(1000);
+        const folder = found && await tab.evaluate(() => document.querySelector(".folder").getBoundingClientRect().toJSON());
+        if(!folder || folder.top < 0 || folder.bottom > 480)
+            say(`under the keyboard the answer is out of view: ${JSON.stringify(folder)}`);
+        await tab.screenshot({path: path.join(shots, "phone-typed.png")});
+        // the keyboard goes; a folder tapped lies open on the desk, its tabs and filters in reach
+        await tab.setViewportSize({width: w, height: h});
+        if(found) {
+
+            await tab.locator(".folder").first().tap();
+            if(await settle("desk")) {
+
+                const m = await measure();
+                if(m.wide > w || m.sideways)
+                    say(`at the desk the page is ${m.wide}px wide`);
+                if(m.small.length)
+                    say(`at the desk, ${m.small.length} control(s) under 40px: ${m.small.slice(0, 4).join("; ")}`);
+                await tab.screenshot({path: path.join(shots, "phone-desk.png")});
+
+            }
+            else
+                say("a folder tapped never lay open on the desk");
+
+        }
+
+    }
+    else
+        say("the cabinet never came to rest");
+    for(const e of errors)
+        say(e);
+    await tab.close();
+    console.log("390px phone: eight leads by touch, framing, tap sizes, the ladder's foot, typing under a keyboard");
+
+}
+
+
 fs.mkdirSync(shots, {recursive: true});
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}/`;
@@ -3053,6 +3223,8 @@ try {
     await new Promise((r) => setTimeout(r, 500));
     try {
 
+        if(wanted("phone"))
+            await phone(browser, base, `http://127.0.0.1:${mockPort}`);
         if(wanted("lineup"))
             for(const size of SIZES)
                 await lineup(browser, base, size, `http://127.0.0.1:${mockPort}`);

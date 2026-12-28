@@ -100,6 +100,11 @@ export function createWanted({ office, caseFile, root, go, open, reduced }) {
         const s = office.wanted.spots();
         spots.forEach((el, i) => lineUp(el, s[i]));
         lineUp(list, s[s.length - 1]);
+        // where the switches cover the foot of the list, the list scrolls its last rows up above them
+        const box = list.getBoundingClientRect(), cover = box.bottom - keys.getBoundingClientRect().top;
+        const pad = cover > 0 ? `${Math.ceil((cover + 12) * list.offsetHeight / Math.max(1, box.height))}px` : "";
+        if(sheet.style.paddingBottom !== pad)
+            sheet.style.paddingBottom = pad;
         if(state.focusNext) {
 
             state.focusNext = false;

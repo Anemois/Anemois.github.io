@@ -253,8 +253,9 @@ export function wireCorners(group, top = STRIP.y1) {
 // telephone and the strip rising beside it, a phone the strip over the machine
 export function wireView(group) {
 
-    const wide = group.localToWorld(new THREE.Vector3(0.08, 1.2, 0.2)), tall = group.localToWorld(new THREE.Vector3(STRIP.x + 0.08, 1.36, 0.2));
+    const wide = group.localToWorld(new THREE.Vector3(0.08, 1.2, 0.2)), tall = group.localToWorld(new THREE.Vector3(STRIP.x + 0.2, 1.36, 0.2));
     const dir = new THREE.Vector3(0, -0.12, -1).applyQuaternion(group.quaternion).normalize();
-    return (aspect) => aspect < 1 ? fit(tall, dir, 0.92, 1.6, 40, aspect) : fit(wide, dir, 2.0, 1.3, 40, aspect);
+    // a phone sees the strip and, at its right edge, the telephone
+    return (aspect) => aspect < 1 ? fit(tall, dir, 1.16, 1.6, 40, aspect) : fit(wide, dir, 2.0, 1.3, 40, aspect);
 
 }

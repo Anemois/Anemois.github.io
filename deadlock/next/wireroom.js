@@ -124,7 +124,7 @@ export function createWire({ office, caseFile, root, go, reduced }) {
         lineUp(strip, s.strip);
         const k = s.keys, left = Math.min(k[0].x, k[3].x), right = Math.max(k[1].x, k[2].x);
         const mid = (left + right) / 2, width = Math.min(innerWidth - 16, Math.max(300, right - left + 80));
-        Object.assign(keys.style, { left: `${Math.max(8, Math.min(innerWidth - width - 8, mid - width / 2))}px`, width: `${width}px`, top: `${Math.min(innerHeight - 90, (k[0].y + k[2].y) / 2)}px` });
+        Object.assign(keys.style, { left: `${Math.max(8, Math.min(innerWidth - width - 8, mid - width / 2))}px`, width: `${width}px`, top: `${Math.min(innerHeight - keys.offsetHeight - 8, (k[0].y + k[2].y) / 2)}px` });
         if(state.focusNext) {
 
             state.focusNext = false;
