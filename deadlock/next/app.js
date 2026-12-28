@@ -317,7 +317,7 @@ async function start() {
         return showPlain();
     try {
 
-        const [{ createOffice }, { createLabels }] = await Promise.all([import("./office/room.js"), import("./office/labels.js")]);
+        const [{ createOffice }, { createLabels }, { createSounds }] = await Promise.all([import("./office/room.js"), import("./office/labels.js"), import("./office/sounds.js")]);
         // a click on the cabinet or the desk goes there, the same as following its address; a
         // click on a lead follows it
         let visit = null, drawer = null;
@@ -343,6 +343,13 @@ async function start() {
 
         }});
         createLabels(leadNav, office, LEADS, follow);
+        // the room's sounds: a switch in the corner, off until pressed
+        const soundButton = document.getElementById("air-sound");
+        soundButton.hidden = false;
+        const sounds = createSounds(soundButton);
+        office.onGo = (place) => sounds.arrive(place);
+        office.onTick = (running) => sounds.tick(running);
+        window.officeSounds = sounds.state;
         // the drawer: a folder picked there is carried to the desk and laid open
         const card = document.getElementById("drawer-card");
         let wired = null;

@@ -31,6 +31,13 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, goal 25 (air).** `office/air.js`: 150 dust motes (lamp cone and street shaft) and 18 smoke puffs off the ashtray's
+  cigarette as two instanced meshes (+2 draw calls), a car's light sliding the blinds' shadow every 9 to 21 s, grain and vignette as a
+  CSS layer in #office (under every paper). Its frames count in `office.airFrames`, not `frames`; 30 a second at most, board only, 20 s
+  after input; under 10 a second it stops (SwiftShader draws 2 to 7, so the tests barely see it; `air.force` for the check).
+  `office/sounds.js`: the switch top right, `dl-office-sound` in localStorage, no AudioContext before a press. Sky dimmed, shelf lamp narrower.
+  Passed alone: air, shelf, desk; check, smoke, data. Wanted fails at 390 px tapping Europe after Oceania ("outside of the viewport"),
+  on goal 24's commit too, so it predates this run. Wire failed beside another part (stall type); rerun alone. Not run: the rest.
 - **Dec 28, goal 24 follow-up (moves that stall).** No site bug: the stalls happen only when several office.mjs parts run side by
   side. At the stall the page is visible, WebGL is not lost, no error is thrown, and the browser gives it no frames at all (0 animation
   frames in 2 s), so a move waits at 99% and Escape's new move never starts. Alone, projector, match and hero pass at both sizes. Line-up
@@ -55,8 +62,3 @@ missing or blocked, what the next run must know.
   `wantedroom.js` (HTML over every paper; a poster or a name takes the folder down from that paper to the desk), `data/wanted.js`, `papers/wanted.js`,
   `css/wanted.css`. A tall screen frames the first poster over the list; the switches sit at the foot of the screen. The leads test now clicks the memo
   for today's page. data.mjs `wanted:` (7 ladders, every row vs today's page); office.mjs `ONLY=wanted`. Real hero pictures on the posters unseen (sandbox).
-- **Dec 28, goal 21 (the wire).** The newspaper clipping leads to a side table on the left wall between the window and the projector
-  (`#/pro?c=&range=&sort=&dir=&hero=`, place "wire"): `stations/wire.js` (table, teleprinter, desk phone, sconce, the paper strip up to a clip),
-  `wireroom.js` (the strip lined up from the slot to just under the screen's top, re-fed on arrival and per group/range/hero; keys over the machine),
-  `data/pro.js`, `papers/pro.js`, `css/wire.css`; `proWinningBuilds` in `data/builds.js` (shares `readBuilds` with the hero's builds). data.mjs
-  `wire:` (12 reports vs today's page, build ids, order); office.mjs `ONLY=wire`. Shelf: switches drawn over the bag names (z-index), goal 20's fix.

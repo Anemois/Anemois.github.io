@@ -22,11 +22,12 @@ export function buildLights(scene, desk, cabinet) {
 
     // the lamp's bulb sits under its shade; its pool is a downward spot without shadows
     const bulb = desk.userData.bulb;
-    const lamp = new THREE.SpotLight(0xffffff, 14, 0.95, 0.95, 0.6, 1);
+    // (softer than before: the blotter's far side burnt out white)
+    const lamp = new THREE.SpotLight(0xffffff, 11, 0.95, 0.95, 0.7, 1);
     lamp.position.copy(bulb);
     lamp.target.position.copy(desk.userData.pool);
     scene.add(lamp, lamp.target);
-    const glow = new THREE.PointLight(0xffffff, 0.9, 2.2, 2);
+    const glow = new THREE.PointLight(0xffffff, 0.6, 2.2, 2);
     glow.position.copy(bulb).add(new THREE.Vector3(0, -0.05, 0.1));
     scene.add(glow);
 
@@ -48,6 +49,6 @@ export function buildLights(scene, desk, cabinet) {
     const fill = new THREE.PointLight(0xffffff, 9, 12, 2);
     fill.position.set(1.5, 2.6, 4.5);
     scene.add(fill);
-    return {fill};
+    return {fill, street};
 
 }

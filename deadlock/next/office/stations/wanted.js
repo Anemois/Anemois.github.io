@@ -14,12 +14,13 @@ import { fit } from "../camera.js";
 const Z = 0.048;
 // each paper's middle and size: the nine posters by place on the ladder, then the list
 export const PAPERS = [
-    { x: 0, y: 2.47, w: 0.6, h: 0.78 },
-    { x: -0.78, y: 2.4, w: 0.42, h: 0.56 },
-    { x: 0.78, y: 2.4, w: 0.42, h: 0.56 },
-    ...[1.66, 1.16, 0.66].map((y) => ({ x: -0.78, y, w: 0.34, h: 0.44 })),
-    ...[1.66, 1.16, 0.66].map((y) => ({ x: 0.78, y, w: 0.34, h: 0.44 })),
-    { x: 0, y: 1.2, w: 0.86, h: 1.5 },
+    { x: 0, y: 2.56, w: 0.6, h: 0.78 },
+    { x: -0.78, y: 2.5, w: 0.42, h: 0.56 },
+    { x: 0.78, y: 2.5, w: 0.42, h: 0.56 },
+    // the side posters stop above the panelling's rail (0.95 m), not across it
+    ...[1.95, 1.55, 1.15].map((y) => ({ x: -0.78, y, w: 0.29, h: 0.36 })),
+    ...[1.95, 1.55, 1.15].map((y) => ({ x: 0.78, y, w: 0.29, h: 0.36 })),
+    { x: 0, y: 1.42, w: 0.86, h: 1.36 },
 ];
 export const LIST = PAPERS.length - 1;
 // how long the posters flap when the ladder changes
@@ -179,7 +180,7 @@ export function wantedCorners(group, i) {
 export function wantedView(group) {
 
     const dir = new THREE.Vector3(0, -0.04, -1).applyQuaternion(group.quaternion).normalize();
-    const wide = group.localToWorld(new THREE.Vector3(0, 1.62, 0.05)), tall = group.localToWorld(new THREE.Vector3(0, 1.72, 0.05));
+    const wide = group.localToWorld(new THREE.Vector3(0, 1.8, 0.05)), tall = group.localToWorld(new THREE.Vector3(0, 1.86, 0.05));
     return (aspect) => aspect < 1 ? fit(tall, dir, 1.0, 2.62, 40, aspect) : fit(wide, dir, 2.3, 2.62, 40, aspect);
 
 }

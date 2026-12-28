@@ -193,6 +193,38 @@ export function paperTexture(seed = 1, {lines = 14, photo = false, title = true}
 
 // the mask a window blind casts: bright slats with dark gaps, soft at the edges.
 // Used as the window light's projected map.
+// the night outside the window: a dim sky with the street lamp's glow high up and rain streaking down
+// (it was a flat bright grey, which glared beside the blinds)
+export function nightTexture() {
+
+    return canvas(256, 256, (g, w, h) => {
+
+        g.fillStyle = "#2a2a2a";
+        g.fillRect(0, 0, w, h);
+        const glow = g.createRadialGradient(w * 0.62, h * 0.12, 4, w * 0.62, h * 0.12, w * 0.85);
+        glow.addColorStop(0, "#b4b4b4");
+        glow.addColorStop(0.35, "#6a6a6a");
+        glow.addColorStop(1, "rgba(42,42,42,0)");
+        g.fillStyle = glow;
+        g.fillRect(0, 0, w, h);
+        const r = rng(11);
+        g.strokeStyle = "rgba(220,220,220,0.13)";
+        g.lineWidth = 1;
+        for(let i = 0; i < 160; i++) {
+
+            const x = r() * w, y = r() * h, l = 6 + r() * 16;
+            g.beginPath();
+            g.moveTo(x, y);
+            g.lineTo(x - l * 0.18, y + l);
+            g.stroke();
+
+        }
+
+    });
+
+}
+
+
 export function blindsMask() {
 
     return canvas(256, 256, (g, w, h) => {

@@ -51,6 +51,8 @@
 //     posters, the first biggest; every region, a hero, both pages; a poster's file and Back; a failed call,
 //   - the typewriter (ONLY=typewriter): the memo leads to it; the newest patch typed in, skipped by a click or
 //     a key; fifteen patches fed in from the holder; links, a hero's file, a failed call and an empty list,
+//   - the air (ONLY=air): dust, smoke, grain and a passing car's light at most 30 frames a second, apart from the room's
+//     frames; settled after 20 s idle and at a paper; still with reduced motion; no sound before the switch, remembered,
 //   - the phone (ONLY=phone): every lead tapped at 390x844, its place framed, controls 40 px, Back, typing under a keyboard
 //   - the wire (ONLY=wire): the clipping leads to the telephone and the wire machine by mouse, touch and
 //     keyboard; the report is fed in as paper on arrival and for another group; groups, ranges, the heroes'
@@ -58,7 +60,7 @@
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
-//   ONLY=phone|typewriter|wanted|wire|item|shelf|board|table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
+//   ONLY=air|phone|typewriter|wanted|wire|item|shelf|board|table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
 //   SHOTS=/some/dir node dev/deadlock/office.mjs  where the pictures go (default /tmp/office-shots)
 //
 // Needs Playwright with Chromium, or playwright-core plus @sparticuz/chromium in the folder named
@@ -3207,6 +3209,171 @@ async function phone(browser, base, mock) {
 
 
 fs.mkdirSync(shots, {recursive: true});
+// The room's air (ONLY=air): dust, smoke, grain and the passing car's light move while the board is in
+// view, at most 30 frames a second and counted apart from the room's own frames, so "at rest" still
+// holds; they settle after 20 s without input and while a paper is open; reduced motion stands still;
+// no sound and no audio context before the switch is pressed, and the choice is remembered; the plain
+// page has neither. Pictures of the board and the desk at both sizes, the wire and the wanted wall.
+async function airPart(browser, base, mock) {
+
+    const S = {...structuredClone(await fakeSnapshot(mock)), generated_at: Math.floor(Date.now() / 1000)};
+    const say = (msg) => fail(`air: ${msg}`);
+    const open = async ([w, h], hash, opts = {}) => {
+
+        const tab = await browser.newPage({viewport: {width: w, height: h}, hasTouch: w < 500, ...opts});
+        tab.errors = [];
+        tab.on("pageerror", (e) => tab.errors.push(e.message));
+        await tab.route("**/*", async (route) => {
+
+            const url = new URL(route.request().url());
+            if(url.host === "fake-snap")
+                return route.fulfill({contentType: "application/json", body: JSON.stringify(S)});
+            if(url.host !== "fake-api")
+                return offline(route);
+            const q = route.request();
+            const r = await fetch(mock + url.pathname + url.search, {method: q.method(), body: q.postData() || undefined, headers: {"content-type": q.headers()["content-type"] || "application/json"}}).catch(() => null);
+            return r ? route.fulfill({status: r.status, contentType: "application/json", body: await r.text()}) : route.abort();
+
+        });
+        await tab.goto(base + `deadlock/next/index.html?api=http://fake-api&data=http://fake-snap/snap` + hash);
+        await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000});
+        return tab;
+
+    };
+    const read = (tab) => tab.evaluate(() => ({frames: window.office.frames, air: window.office.airFrames, active: window.officeControl.air.active,
+        clock: window.officeControl.air.clock, cost: window.officeControl.air.cost, slow: window.officeControl.air.slow, step: window.officeControl.air.stepMs || 0, calls: window.office.calls,
+        grain: document.querySelector(".air-grain")?.classList.contains("moving"), sound: {...window.officeSounds}}));
+    const shot = (tab, name) => tab.screenshot({path: path.join(shots, `air-${name}.png`)});
+
+    for(const [w, h] of SIZES) {
+
+        let tab = await open([w, h], "#/");
+        await tab.waitForTimeout(1500);
+        // the air moves on its own (forced, since a software renderer counts as too slow for it)
+        await tab.evaluate(() => { window.officeControl.air.force = true; window.officeControl.wakeAir(); });
+        await tab.waitForTimeout(400);
+        const a = await read(tab);
+        await tab.waitForTimeout(2000);
+        const b = await read(tab);
+        if(b.air <= a.air || b.clock <= a.clock)
+            say(`${w}px: the air didn't move at the board (${b.air - a.air} frames)`);
+        if((b.air - a.air) / 2 > 32)
+            say(`${w}px: ${(b.air - a.air) / 2} air frames a second, over 30`);
+        if(b.frames !== a.frames)
+            say(`${w}px: the air counted ${b.frames - a.frames} of its frames as the room's own`);
+        if(!b.grain)
+            say(`${w}px: the grain doesn't move with the air`);
+        console.log(`${w}px air: ${((b.air - a.air) / 2).toFixed(1)} frames a second here (software 3D), ${b.step.toFixed(1)} ms of script a frame, ${b.calls} draw calls`);
+        if(b.calls > 150)
+            say(`${w}px: ${b.calls} draw calls with the air (the limit is 150)`);
+        await shot(tab, `board-${w}`);
+        // 20 s without input: it settles, the grain stops, nothing more is drawn
+        await tab.evaluate(() => { window.officeControl.air.force = false; window.officeControl.air.lastInput = performance.now() - 21000; });
+        // (a frame already asked for, and the one that settles it, may still come at this speed)
+        await tab.waitForTimeout(1600);
+        const c = await read(tab);
+        await tab.waitForTimeout(1200);
+        const d = await read(tab);
+        if(d.air !== c.air || d.active || d.grain)
+            say(`${w}px: the air didn't settle after 20 s without input (${d.air - c.air} frames)`);
+        // the papers stay clean: the grain lies in the room's own layer, under every paper, and takes no clicks
+        const layer = await tab.evaluate(() => { const g = document.querySelector(".air-grain"); return g && g.parentElement.id === "office" && getComputedStyle(g).pointerEvents === "none"; });
+        if(!layer)
+            say(`${w}px: the grain isn't a click-through layer of the room alone`);
+        // no sound before the switch, however much is clicked
+        await tab.mouse.click(w / 2, h / 2);
+        await tab.keyboard.press("Escape");
+        await still(tab);
+        let e = await read(tab);
+        if(e.sound.started || e.sound.on)
+            say(`${w}px: sound started before the switch was pressed`);
+        const button = tab.locator("#air-sound");
+        if(!await button.isVisible() || !/sound/i.test(await button.innerText()))
+            say(`${w}px: no labelled sound switch`);
+        const box = await button.boundingBox();
+        if(w < 500 && box && (box.width < 40 || box.height < 40))
+            say(`${w}px: the sound switch is ${box.width}x${box.height}, under 40 px`);
+        for(const err of tab.errors)
+            say(`${w}px: ${err}`);
+        // the desk: a player's file open, so the air rests even with input
+        const board = tab;
+        tab = await open([w, h], "#/player/1049966963");
+        await tab.waitForFunction(() => ["ready", "partial"].includes(document.body.dataset.file) && !window.office.moving, null, {timeout: 60000})
+            .catch(() => say(`${w}px: the player's file never lay open on the desk`));
+        await tab.waitForTimeout(1500);
+        await tab.mouse.move(w / 3, h / 3);
+        await tab.waitForTimeout(800);
+        const f = await read(tab);
+        await tab.waitForTimeout(1000);
+        const g = await read(tab);
+        if(g.air !== f.air)
+            say(`${w}px: the air kept drawing at the desk (${g.air - f.air} frames)`);
+        await shot(tab, `desk-${w}`);
+        for(const err of tab.errors)
+            say(`${w}px desk: ${err}`);
+        await tab.close();
+        tab = board;
+        if(w > 500) {
+
+            // pressed, it plays and remembers; a new visit has no sound until a press anywhere
+            await button.click();
+            e = await read(tab);
+            if(!e.sound.on || !e.sound.started || await button.getAttribute("aria-pressed") !== "true")
+                say("the switch didn't turn the sound on");
+            await tab.reload();
+            await tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000});
+            e = await read(tab);
+            if(e.sound.started)
+                say("a remembered choice started sound before any press");
+            await tab.mouse.click(10, h - 10);
+            e = await read(tab);
+            if(!e.sound.on || !e.sound.started)
+                say("a remembered choice didn't come back with the first press");
+            await tab.locator("#air-sound").click();
+            e = await read(tab);
+            if(e.sound.on)
+                say("the switch didn't turn the sound off");
+
+        }
+        for(const err of tab.errors.slice(1e9))
+            say(`${w}px: ${err}`);
+        await tab.close();
+
+    }
+    // reduced motion: everything stands still, even with input at the board
+    let tab = await open([1440, 900], "#/", {reducedMotion: "reduce"});
+    await tab.waitForTimeout(1200);
+    await tab.mouse.move(400, 300);
+    await tab.waitForTimeout(300);
+    const r1 = await read(tab);
+    await tab.mouse.move(500, 320);
+    await tab.waitForTimeout(1200);
+    const r2 = await read(tab);
+    if(r2.air !== r1.air || r2.active)
+        say(`reduced motion: the air moved (${r2.air - r1.air} frames)`);
+    await tab.close();
+    // the wire and the wanted wall at 1440 px, for the light there
+    for(const [hash, place, name] of [["#/pro", "wire", "wire"], ["#/leaderboard", "wanted", "wanted"]]) {
+
+        tab = await open([1440, 900], hash);
+        await tab.waitForFunction((p) => window.office.place === p && !window.office.moving && !document.getElementById(p).classList.contains("away"), place, {timeout: 30000, polling: 200})
+            .catch(() => say(`${name} never came to rest`));
+        await tab.waitForTimeout(1500);
+        await shot(tab, `${name}-1440`);
+        await tab.close();
+
+    }
+    // no WebGL: no grain, no switch
+    tab = await browser.newPage({viewport: {width: 390, height: 844}});
+    await tab.goto(base + "deadlock/next/index.html?nogl");
+    await tab.waitForFunction(() => document.body.dataset.office === "plain", null, {timeout: 20000});
+    if(await tab.locator(".air-grain").count() || await tab.locator("#air-sound").isVisible())
+        say("the plain page has grain or a sound switch");
+    await tab.close();
+
+}
+
+
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}/`;
 const browser = await launch();
@@ -3230,6 +3397,8 @@ try {
     await new Promise((r) => setTimeout(r, 500));
     try {
 
+        if(wanted("air"))
+            await airPart(browser, base, `http://127.0.0.1:${mockPort}`);
         if(wanted("phone"))
             await phone(browser, base, `http://127.0.0.1:${mockPort}`);
         if(wanted("lineup"))

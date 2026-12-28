@@ -1,7 +1,7 @@
 // The room's shell: floor, walls, ceiling, panelling, and the window with its blinds.
 
 import * as THREE from "../../../lib/three.js";
-import { floorTexture, plasterTexture, woodTexture } from "./textures.js";
+import { floorTexture, plasterTexture, woodTexture, nightTexture } from "./textures.js";
 import { grey, part } from "./parts.js";
 
 // the room's size in metres: x across, y up, z toward the viewer (the back wall is at z = BACK)
@@ -86,8 +86,8 @@ function buildWindow(trim) {
     const x = -W / 2;
     const zc = (WIN.z0 + WIN.z1) / 2, yc = (WIN.y0 + WIN.y1) / 2;
     const wz = WIN.z1 - WIN.z0, wy = WIN.y1 - WIN.y0;
-    // the night outside: a bright grey sheet a little beyond the wall
-    const sky = part(new THREE.PlaneGeometry(wz + 0.4, wy + 0.4), new THREE.MeshBasicMaterial({color: 0xb8b8b8}), x - 0.6, yc, zc, {cast: false, take: false});
+    // the night outside: a dim sky with the street lamp's glow and rain, a little beyond the wall
+    const sky = part(new THREE.PlaneGeometry(wz + 0.4, wy + 0.4), new THREE.MeshBasicMaterial({map: nightTexture(), fog: false}), x - 0.6, yc, zc, {cast: false, take: false});
     sky.rotation.y = Math.PI / 2;
     g.add(sky);
     // frame: sill, head, jambs and one upright bar
@@ -98,7 +98,7 @@ function buildWindow(trim) {
     g.add(part(new THREE.BoxGeometry(0.05, wy, 0.04), trim, x, yc, zc, {cast: false}));
     // blinds: thin slats tilted so light falls through the gaps
     const n = 22;
-    const slats = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.006, wz - 0.04), grey(0.75, {rough: 0.5}), n);
+    const slats = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.006, wz - 0.04), grey(0.6, {rough: 0.6}), n);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.55));
     for(let i = 0; i < n; i++) {
 

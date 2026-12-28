@@ -21,6 +21,7 @@ import { TYPES, TIERS } from "../data/items.js";
 import { bake } from "./parts.js";
 import { fit, createWalker } from "./camera.js";
 import { attachPointer } from "./pointer.js";
+import { createAir } from "./air.js";
 
 
 // where the open folder's spine lies on the blotter, in the desk's own space
@@ -172,7 +173,8 @@ export function createOffice(host, {onPick} = {}) {
     hanging.target.position.copy(table.localToWorld(new THREE.Vector3(0, TOP.y, 0)));
     scene.add(hanging, hanging.target);
     // the evidence store's own hard lamp over the rack, without shadows
-    const store = new THREE.SpotLight(0xffffff, 14, 5.5, 0.8, 0.55, 1);
+    // a narrower, harder pool than before, so the rack's edges fall into shadow
+    const store = new THREE.SpotLight(0xffffff, 12, 5.5, 0.66, 0.7, 1.1);
     store.position.copy(shelf.localToWorld(new THREE.Vector3(0, 3.0, 1.7)));
     store.target.position.copy(shelf.localToWorld(new THREE.Vector3(0, 1.0, 0.2)));
     scene.add(store, store.target);
@@ -214,11 +216,17 @@ export function createOffice(host, {onPick} = {}) {
     walker.snap("board", aspect());
 
     const deskEye = desk.localToWorld(DESK_SPINE.clone());
-    const info = {frames: 0, calls: 0, triangles: 0, place: "board", moving: false, progress: 1, lead: null};
-    let queued = false, last = 0;
+    const info = {frames: 0, airFrames: 0, calls: 0, triangles: 0, place: "board", moving: false, progress: 1, lead: null};
+    const stillAir = matchMedia("(prefers-reduced-motion: reduce)");
+    // the air moves on its own clock; its frames are counted apart, so "at rest" still means nothing else moves
+    const air = createAir({scene, camera, desk, street: lights.street, host, reduced: () => stillAir.matches,
+        place: () => walker.state.place});
+    let queued = false, asked = false, airTimer = 0, last = 0;
     const draw = (now) => {
 
         queued = false;
+        const real = asked;
+        asked = false;
         const w = host.clientWidth || 1, h = host.clientHeight || 1;
         const size = renderer.getSize(new THREE.Vector2());
         if(size.x !== w || size.y !== h) {
@@ -265,6 +273,7 @@ export function createOffice(host, {onPick} = {}) {
         const feeding = wire.userData.step(dt);
         const flapping = wanted.userData.step(dt);
         const typing = typewriter.userData.step(dt);
+        office.onTick?.({typing, running, feeding});
         // whoever stepped forward holds their file until it is taken, and again once it is back
         if(line.offering)
             carry.hold(line.handing);
@@ -276,8 +285,19 @@ export function createOffice(host, {onPick} = {}) {
         // leaning over the lamp-lit desk the eye adjusts, so the folder isn't burnt out white
         const near = Math.max(0, Math.min(1, 1 - (camera.position.distanceTo(deskEye) - 0.5) / 1.1));
         renderer.toneMappingExposure = 1.05 - near * 0.78;
+        const airing = air.step(now);
+        const busy = !!last;
+        const t0 = performance.now();
         renderer.render(scene, camera);
-        info.frames++;
+        if(real || busy)
+            info.frames++;
+        else {
+
+            info.airFrames++;
+            air.measure(performance.now() - t0);
+
+        }
+        info.air = airing;
         info.calls = renderer.info.render.calls;
         info.triangles = renderer.info.render.triangles;
         info.place = walker.state.place;
@@ -288,11 +308,14 @@ export function createOffice(host, {onPick} = {}) {
             f();
         if((moving && !held) || lifting || sliding || (carrying && !held) || shuffling || running || placing || bagging || feeding || flapping || typing)
             render();
+        else if(airing && !airTimer)
+            airTimer = setTimeout(breathe, Math.max(0, air.frame - (performance.now() - now)));
 
     };
     // one frame on the next paint, however many asks come in before it
     const render = () => {
 
+        asked = true;
         if(!queued) {
 
             queued = true;
@@ -301,6 +324,28 @@ export function createOffice(host, {onPick} = {}) {
         }
 
     };
+    // the air's own frame, at most 30 a second
+    const breathe = () => {
+
+        airTimer = 0;
+        if(!queued) {
+
+            queued = true;
+            requestAnimationFrame(draw);
+
+        }
+
+    };
+    // input or the tab coming back wakes the air for another 20 s
+    const wake = () => {
+
+        if(air.wake() && !airTimer && !queued)
+            breathe();
+
+    };
+    for(const type of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"])
+        window.addEventListener(type, wake, {passive: true});
+    document.addEventListener("visibilitychange", wake);
     const ro = new ResizeObserver(render);
     ro.observe(host);
     render();
@@ -720,6 +765,7 @@ export function createOffice(host, {onPick} = {}) {
             info.place = name;
             info.moving = !instant;
             info.progress = instant ? 1 : 0;
+            office.onGo?.(name);
             render();
 
         },
@@ -739,9 +785,13 @@ export function createOffice(host, {onPick} = {}) {
             render();
 
         },
+        // the room's air (air.js): the test can force it on and read its state
+        air: air.state,
+        wakeAir: wake,
         dispose() {
 
             ro.disconnect();
+            clearTimeout(airTimer);
             renderer.dispose();
             renderer.domElement.remove();
 

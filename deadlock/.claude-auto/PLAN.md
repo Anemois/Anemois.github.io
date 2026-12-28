@@ -51,7 +51,10 @@ and what you find ends up as a document in front of you, which you read.
 - **It works without the room.** No WebGL: the same documents on a plain dark
   page with a list of the leads. Reduced motion: cuts instead of camera moves.
   Everything clickable is a real button or link with a label, reached by Tab.
-- **It stays fast.** Draw only when something changes. Three.js is one pinned,
+- **It stays fast.** Draw only when something changes. The one exception is the air (goal 25):
+  at most 30 frames a second, only while the tab is visible and nothing is open but the board, settling
+  to nothing drawn after 20 s without input; its frames are counted apart (`airFrames`), so a check that
+  the room is at rest still means nothing else moves. A machine drawing it under 10 a second stops it. Three.js is one pinned,
   tree-shaken file in `lib/` (about 140 KB gzipped, MIT licence kept). Objects
   and textures are made in code, with no downloaded models. At most 150 draw
   calls from any viewpoint, one shadow-casting light, pixel ratio capped at 2.
@@ -172,7 +175,10 @@ half (with what is missing).
     speed. Status: done (Dec 28): controls 40 px on touch (css/phone.css), the projector
     and the telephone in view, the ladder's foot clear of its switches, typing under a keyboard; `ONLY=phone`
 25. **Air.** Film grain, dust in the lamp light, smoke, moving blind shadows,
-    quiet sounds that start switched off. Status: open
+    quiet sounds that start switched off. Status: done (Dec 28): `office/air.js` (dust, smoke, a passing car's
+    light, grain and vignette over the canvas only), `office/sounds.js` (rain, drawer, reel, keys, wire, paper;
+    the switch top right, remembered); the window's sky dimmed, the shelf's lamp narrower, the wanted posters
+    above the rail; `ONLY=air`
 26. **A cold look.** Someone who hasn't seen the code uses every path; the
     worst three findings get fixed. Status: open
 27. **The swap.** The office becomes the Deadlock tab, old addresses forward,
