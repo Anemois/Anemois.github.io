@@ -38,9 +38,12 @@ missing or blocked, what the next run must know.
   The blinds are softer where the board hangs (`blindsMask`). The shelf stands 0.3 m further from the line-up, whose end post hid its last
   bags; its names are sized by their measured length (`fitNames` in shelfroom.js), the longest printed at 82% width; with a narrow bag a long
   name goes without its picture. The 404 was `deadlock/data/snapshot.json`: only a page on localhost asks for it now.
-  Passed on this code, one at a time: leads, room, phone, cases, drawer, walks, wire, item, shelf, wanted, desk; check, smoke, data. cases failed
-  once at 1440 ("frames still drawn ... at rest") and passed alone the second time. Not run: addresses, air, board, file, hero, lineup, match,
-  projector, table, typewriter. Seen, not fixed: the data job runs only on GitHub's own schedule, every 4 to 9 hours, so most visits
+  Passed on this code, one at a time: leads, room, phone, cases, drawer, walks, wire, item, shelf, wanted, desk; check, smoke, data. Then air, typewriter,
+  projector, board, hero, lineup, match, file, table passed too. addresses found a real fault of this change: the longer rank line ran a
+  player search off a phone's edge on the plain page (fixed in drawer.css: the line breaks; addresses, drawer, phone, desk pass on it). cases had failed once at 1440 ("frames
+  still drawn ... at rest"): the test's fault. Back at the board the keyboard's folder rises in 4 frames, and at a second or more each here the
+  0.7 s wait was too short; untouched, the room draws nothing. It now counts paints (`comesToRest`), 3 of 3 at 1440. `WIDTH=1440 ONLY=cases` for one size.
+  Seen, not fixed: the data job runs only on GitHub's own schedule, every 4 to 9 hours, so most visits
   wait for a live pull; the outside timer isn't calling it.
 - **Dec 28, open cases.** A rack of case folders on the desk (`office/stations/cases.js`, `next/cases.js`, `data/cases.js`): the matches and
   players opened lately, newest on top, four at 1440 px and three on a phone, each label opening its file from the board; nothing for a new
