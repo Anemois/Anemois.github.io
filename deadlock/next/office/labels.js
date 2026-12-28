@@ -5,7 +5,7 @@
 
 
 // `nav`: the element to fill; `leads`: LEADS from leads.js; `follow(lead)`: what following a lead
-// does when it walks to a place in the room (the rest are plain links to today's pages)
+// does when it walks to a place in the room
 export function createLabels(nav, office, leads, follow) {
 
     const links = new Map();

@@ -3,7 +3,7 @@
 // Data in, HTML out. Red marks what points at something; the rest is ink.
 
 import { esc } from "../folders.js";
-import { verdict, avg } from "../../../playerstats.js";
+import { verdict, avg } from "../../data/scores.js";
 
 export { esc };
 export const pct = (x, d = 1) => (x == null || !isFinite(x) ? "–" : (x * 100).toFixed(d) + "%");
@@ -43,10 +43,10 @@ export const catName = (n) => {
 
 };
 
-// a hero's file is in the office; matches and items still open today's pages
+// the files a name or a game leads to
 export const heroLink = (H, h) => `#/hero/${encodeURIComponent(H(h).slug || h)}`;
 export const itemLink = (I, id) => `#/item/${encodeURIComponent(I(id).slug || id)}`;
-export const matchLink = (r) => `../index.html#/match/${r.match_id}?p=${r.account_id}`;
+export const matchLink = (r) => `#/match/${r.match_id}?p=${r.account_id}`;
 
 const fmt = (M, v) => (M.fmt === "pct" ? pct(v, 1) : M.fmt === "dec" ? dec(v) : num(v));
 export { fmt };

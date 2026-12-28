@@ -1,4 +1,4 @@
-// Builds deadlock/mapdata.js, the map behind the strategy board, from real matches' paths: the
+// Builds deadlock/next/data/mapdata.js, the map behind the strategy board, from real matches' paths: the
 // ground living heroes walked (binned into a grid), each team's spawn, and where each structure and
 // the Mid Boss stand, estimated from where the heroes hitting it stood when it fell. No map picture
 // or hand-placed coordinates: everything comes from the data.
@@ -209,7 +209,9 @@ export function toBoard(q) {
 
 }
 `;
-fs.writeFileSync(path.join(site, "deadlock/mapdata.js"), out);
+// the office's copy, and the old site's until it goes (goal 27b)
+for(const file of ["deadlock/next/data/mapdata.js", "deadlock/mapdata.js"])
+    fs.writeFileSync(path.join(site, file), out);
 console.log(`${matches} matches, ${ground.length} ground points, ${COLS}x${rows} cells, aspect ${round(aspect)}, up ${JSON.stringify(up)}`);
 console.log("spawns", base.map(place), "boss", boss.length);
 for(const o of objs)

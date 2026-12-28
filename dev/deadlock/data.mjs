@@ -44,6 +44,43 @@ try {
     const old = {core: await load("deadlock/core.js"), ui: await load("deadlock/ui.js"), player: await load("deadlock/player.js"), view: await load("deadlock/deadlock.js")};
     const neu = {client: await load("deadlock/next/data/client.js"), cache: await load("deadlock/next/data/cache.js"), lookups: await load("deadlock/next/data/lookups.js"),
         players: await load("deadlock/next/data/players.js"), snapshot: await load("deadlock/next/data/snapshot.js")};
+    // links from before the office: only the forms the flat site alone knew change
+    {
+
+        const {forward} = await load("deadlock/next/data/oldlinks.js");
+        const to = (hash, search = "") => forward(hash, search).to;
+        same(["", "#/", "#/heroes?rank=high", "#/players/ane%2Fmo", "#/player/12?tab=laning"].map((h) => to(h)), [null, null, null, null, null], "old links: a good address is changed");
+        same([to("", "?id=12"), to("#/heroes", "?id=12"), to("#heroes"), to("#/hero/lash/?rank=low"), to("#/players?q=76561197960265740"), to("#/players?q=An%20e"), to("#/players?q="), to("#/player/76561197960265740?tab=laning"), to("#/player/bob?tab=laning")],
+            ["#/player/12", null, "#/heroes", "#/hero/lash?rank=low", "#/player/12", "#/players/An%20e", null, "#/player/12?tab=laning", "#/players/bob"], "old links: one leads elsewhere");
+        same([forward("#/players?q=Lash").name, forward("#/players?q=12").name], ["Lash", null], "old links: a searched hero's name is lost");
+
+    }
+    // ink drawn on a match on the old board is carried over once, and the original is left alone
+    {
+
+        const {readMatchInk, keepMatchInk} = await load("deadlock/next/data/plan.js");
+        const line = [{t: "pen", c: "red", p: [[0.1, 0.2], [0.3, 0.4]]}], old = JSON.stringify({7: {ink: line, at: 1}});
+        const kept = new Map([["dl-board-matches-v1", old]]);
+        const storage = {getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k)};
+        same(readMatchInk(storage, 7), line, "ink: a match's old ink is not there");
+        keepMatchInk(storage, 7, []);
+        same([readMatchInk(storage, 7), readMatchInk(storage, 8), kept.get("dl-board-matches-v1")], [[], [], old], "ink: wiped ink comes back, or the original changed");
+        keepMatchInk(storage, 8, line);
+        keepMatchInk(storage, 8, []);
+        same(kept.has("dl-office-match-ink-8"), false, "ink: an empty match is kept");
+
+    }
+    // the office needs nothing of the old site: only core.js, which it shares with the data job; and its map is the same
+    {
+
+        const next = path.join(site, "deadlock/next");
+        const strays = fs.readdirSync(next, {recursive: true}).filter((f) => f.endsWith(".js")).flatMap((f) => [...fs.readFileSync(path.join(next, f), "utf8").matchAll(/(?:from|import\()\s*"(\.[^"]+)"/g)]
+            .map((m) => path.relative(next, path.resolve(next, path.dirname(f), m[1]))).filter((to) => to.startsWith("..") && !/^\.\.[\\/](core\.js|\.\.[\\/]lib[\\/])/.test(to)).map((to) => `${f} -> ${to}`));
+        same(strays, [], "the office imports a file of the old site");
+        for(const f of ["mapdata.js", "ground.js"])
+            same(fs.readFileSync(path.join(next, "data", f), "utf8") === fs.readFileSync(path.join(site, "deadlock", f), "utf8"), true, `the old site's ${f} is not the office's`);
+
+    }
     const dlns = JSON.parse(fs.readFileSync(path.join(site, "deadlock/dlns-players.json"), "utf8"));
 
     // the live pull both codes fall back to, built once from the fake API
@@ -166,6 +203,9 @@ try {
         }
         same(it.shelfAddress(it.shelfState("slot=spirit&tier=3&view=list&sort=wr&dir=asc&find=kev")), "#/items?slot=spirit&tier=3&view=list&sort=wr&dir=asc&find=kev", "shelf: the address changes on the way through");
         same(it.shelfAddress(it.shelfState("slot=nope&tier=9&sort=x")), "#/items", "shelf: unknown filters are not the defaults");
+        // an old address that sorts the items table opens the list; hanging it up leaves the shelf, not the list again
+        const sorted = it.shelfState("slot=spirit&sort=wr&dir=asc");
+        same([sorted.list, sorted.sort, sorted.dir, it.shelfAddress({...sorted, list: false})], [true, "wr", "asc", "#/items?slot=spirit"], "shelf: an old sorted address does not open the list");
         const named = [{name: "Bullet Lifesteal"}, {name: "Slowing Bullets"}, {name: "Metal Skin"}, {name: "Diviner's Kevlar"}];
         same(["bullet", "bul", "kev", "skin", "zz", ""].map((t) => it.findItem(named, t)?.name ?? null), ["Bullet Lifesteal", "Bullet Lifesteal", "Diviner's Kevlar", "Metal Skin", null, null], "shelf: a typed name finds the wrong item");
         console.log(`shelf: ${cells} cells of today's items table match the register, every row on its card`);

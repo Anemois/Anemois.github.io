@@ -138,6 +138,14 @@ export function createDrawer({ office, caseFile, card, inside, onPick, reduced }
 
             if(place !== "cabinet") {
 
+                // left while it still searched: the late answer must not pull the camera back here
+                if(state.status === "searching") {
+
+                    state.asked++;
+                    state.text = null;
+                    say("idle");
+
+                }
                 office.drawer.open(false);
                 return;
 

@@ -152,6 +152,23 @@ body {
 }
 
 
+/* a link beside the buttons: the same box, its words in the middle */
+.site-home {
+
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+
+}
+
+
+.site-home[hidden] {
+
+    display: none;
+
+}
+
+
 body[data-office="plain"] .places,
 body[data-office="plain"] .back,
 body[data-office="plain"] .air-sound {

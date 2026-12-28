@@ -64,13 +64,15 @@ and what you find ends up as a document in front of you, which you read.
 
 ## How the code is laid out
 
-The rewrite grows in `deadlock/next/`, with its own page, next to the current
-tab. The current tab stays live and untouched until goal 27 swaps them, so the
-branch can be merged at any time.
+The office is the Deadlock tab since goal 27a: its page is `deadlock/index.html`,
+its code `deadlock/next/`. The old site stays whole at `deadlock/old.html`, linked
+from nowhere, until 27b deletes it.
 
 ```
+deadlock/index.html      the page
 deadlock/next/
-  index.html, app.js     the page, loading, addresses
+  app.js                 loading, addresses
+  plain.js               the same documents without 3D
   data/                  API client, snapshot, search, stats (no DOM; runs in Node)
   match/                 match analysis, split by question (no DOM); analyse.js joins the answers
   papers/                one file per document: data in, HTML out (no 3D)
@@ -183,6 +185,13 @@ half (with what is missing).
     worst three findings get fixed. Status: done (Dec 28): findings in NOTES.md; fixed the line-up's head
     under the sound switch, projector names cut to a letter, red "accounts share this name" notes; also
     the two 390 px failures (wanted regions out of reach, wire strip too narrow)
-27. **The swap.** The office becomes the Deadlock tab, old addresses forward,
-    the old code and its tests go, the data job uses the new modules and
-    writes the same files. Status: open
+27. **The swap.** Split in two:
+    - **27a. The office is the tab.** `deadlock/` opens the office, every old
+      address lands on the same content, the office needs none of the old
+      site's code (only `core.js`, shared with the data job), and a browser
+      without 3D gets the same documents on a plain page. Status: done (Dec 28)
+    - **27b. The old site goes.** Delete `old.html`, `next/index.html`, the old
+      browser files, `deadlock/mapdata.js` and `ground.js`, and the tests that
+      compare with them; move the data job (`core.js`, `store.js`, `samples.js`)
+      to the new modules with the same files written; tidy the folder names.
+      Status: open

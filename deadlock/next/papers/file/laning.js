@@ -1,7 +1,7 @@
 // The Laning sheet: the lane score, lanes won, the lead and last hits at 9:00, what a won lane is
 // worth, each of the three lanes, and the hardest and easiest lane opponents. As today's Laning tab.
 
-import { lanes } from "../../../playerstats.js";
+import { lanes } from "../../data/playerform.js";
 import { esc, pct, num, r0, dec, grade, tone, fig, figs, block, scoreBlock, callList } from "./parts.js";
 
 const signed = (x) => (x == null ? "–" : (x >= 0 ? "+" : "−") + num(Math.abs(x)));

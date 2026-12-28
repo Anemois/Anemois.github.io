@@ -3,7 +3,7 @@
 // As today's Analysis tab. `extra` (data/playerextra.js) carries the item timing and the repeats; while
 // it is on its way those two parts say so.
 
-import { deathsAndSwings } from "../../../playerstats.js";
+import { deathsAndSwings } from "../../data/playerform.js";
 import { esc, pct, num, short, dec, day, fmt, fig, figs, block, scoreBlock, callList } from "./parts.js";
 
 const ITEM_LEAN = 0.6; // item timing reads as a strength (or weak spot) past 60% (or under 40%) of the same build
@@ -65,7 +65,7 @@ function repeats(extra, H, P) {
     const rows = list.slice(0, 5).map((k) => `<li><p class="rt"><b>${esc(REPEAT[k.key][0])}</b>` +
         `<span class="v">${k.games}<small> of ${R.games} games</small></span>` +
         (k.costPerGame >= 50 ? `<span class="c">≈${short(Math.round(k.costPerGame / 50) * 50)}<small> souls a game</small></span>` : "") +
-        (k.worst ? `<a href="../index.html#/match/${k.worst.match_id}?tab=mistakes&amp;p=${P.id}" title="The worst one, on today's match page">${esc(H(k.worst.hero_id).name)} · ${esc(day(k.worst.start_time))}</a>` : "") + `</p>` +
+        (k.worst ? `<a href="#/match/${k.worst.match_id}?tab=mistakes&amp;p=${P.id}" title="The worst one, in its match file">${esc(H(k.worst.hero_id).name)} · ${esc(day(k.worst.start_time))}</a>` : "") + `</p>` +
         `${meter(k.share * 100)}<p class="tip">${esc(REPEAT[k.key][1])}</p></li>`).join("");
     return block(`Mistakes that repeat <small>last ${R.games} games</small>`, `<ol class="repeat">${rows}</ol>`);
 

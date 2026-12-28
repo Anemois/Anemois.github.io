@@ -1,6 +1,6 @@
 // Cases the site doesn't show: rules that were tried and retired, or never shipped (lessons.md), still
 // found here so the study script (dev/deadlock/study.mjs) can judge them again on new matches.
-import { MAP } from "../../mapdata.js";
+import { MAP } from "../data/mapdata.js";
 import { LANE_END, behindAt, downAt, lastOf, median, metres, stillIn, teamOf } from "./numbers.js";
 import { objectiveName } from "./structures.js";
 import { ALONE_M, FIGHT_NEAR, freeFor, nearest } from "./fights.js";

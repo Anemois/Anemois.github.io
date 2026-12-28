@@ -12,7 +12,7 @@ import { ITEM_OFF } from "../../match/souls.js";
 import { LANE_BIG } from "../../match/lanes.js";
 import { KILL_KINDS, HELD } from "../../match/killers.js";
 import { TIME_FROM, LATE_FROM } from "../../match/timeuse.js";
-import { groundPaths } from "../../../ground.js";
+import { groundPaths } from "../../data/ground.js";
 import { boardLink } from "./review.js";
 
 const pct = (x) => `${Math.round(x * 100)}%`;

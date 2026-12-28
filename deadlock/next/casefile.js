@@ -39,12 +39,12 @@ export function openCaseFile({ onChange = () => {} } = {}) {
     const info = { status: "loading", from: null, generatedAt: null, problems: [] };
     const file = { api, cache, info, snapshot: null, lookups: null };
 
-    // the hourly job's own code builds the smaller live snapshot, as today's tab does
+    // the hourly job's own code builds the smaller live snapshot
     const pullLive = async () => {
 
         const [{ buildSnapshot }, dlns] = await Promise.all([
             import("../core.js"),
-            fetch("../dlns-players.json").then((r) => r.json()),
+            fetch(new URL("../dlns-players.json", import.meta.url)).then((r) => r.json()),
         ]);
         return buildSnapshot({ api, db: { matches: {}, cursor: {} }, dlns, proDays: 2, generalDays: 7 });
 
@@ -63,7 +63,7 @@ export function openCaseFile({ onChange = () => {} } = {}) {
 
     async function load() {
 
-        const urls = params.get("data") ? [params.get("data")] : [hourlyUrl(), "../data/snapshot.json"];
+        const urls = params.get("data") ? [params.get("data")] : [hourlyUrl(), new URL("../data/snapshot.json", import.meta.url).href];
         const got = await loadSnapshot({ urls, store: storage, pullLive });
         info.problems = got.problems;
         use(got.snapshot, got.from);

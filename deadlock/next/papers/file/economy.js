@@ -1,7 +1,7 @@
 // The Economy sheet: the souls score, souls per game and minute, farm, what deaths cost, where the
 // souls come from and souls by hero against typical players. As today's Economy tab.
 
-import { economy } from "../../../playerstats.js";
+import { economy } from "../../data/playerform.js";
 import { esc, pct, num, r0, avg, heroLink, fig, figs, block, scoreBlock, callList } from "./parts.js";
 
 

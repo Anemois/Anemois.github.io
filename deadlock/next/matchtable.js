@@ -6,45 +6,12 @@
 // over a match is kept with that match. "To strategy board" makes the moment the plan.
 
 import { boardAt, jumpFrom, CASES } from "./match/board.js";
+import { readMatchInk, keepMatchInk } from "./data/plan.js";
 
 const SPEED = 12; // match seconds a real second
 const TEAMS = ["Hidden King", "Archmother"];
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-const inkKey = (id) => `dl-office-match-ink-${id}`;
-
-
-// the ink kept with a match, and keeping it (a browser that keeps nothing keeps nothing)
-function readInk(id) {
-
-    try {
-
-        const got = JSON.parse(globalThis.localStorage?.getItem(inkKey(id)) || "[]");
-        return Array.isArray(got) ? got : [];
-
-    }
-    catch {
-
-        return [];
-
-    }
-
-}
-
-
-function keepInk(id, ink) {
-
-    try {
-
-        if(ink.length)
-            globalThis.localStorage?.setItem(inkKey(id), JSON.stringify(ink));
-        else
-            globalThis.localStorage?.removeItem(inkKey(id));
-
-    }
-    catch {}
-
-}
 
 
 export function createMatchTable({ office, table, host, go, back, plan }) {
@@ -105,7 +72,7 @@ export function createMatchTable({ office, table, host, go, back, plan }) {
         state.t = t;
         const s = boardAt(B, t);
         if(state.here)
-            table.lend({id: state.F.id, ink: table.lent ? null : readInk(state.F.id), onInk: (ink) => keepInk(state.F.id, ink), fallen: s.fallen,
+            table.lend({id: state.F.id, ink: table.lent ? null : readMatchInk(globalThis.localStorage, state.F.id), onInk: (ink) => keepMatchInk(globalThis.localStorage, state.F.id, ink), fallen: s.fallen,
                 pieces: s.pieces.map((p) => ({team: p.team, hero: p.hero, x: p.x ?? -1, y: p.y ?? -1, dead: p.dead, respawn: p.respawn, marked: state.marks.has(p.slot)}))}, {instant});
         const range = $(".mb-track input");
         range.value = s.t;

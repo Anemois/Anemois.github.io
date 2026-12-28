@@ -101,6 +101,6 @@ export function playSheet(F, { I, live }) {
     const name = esc(F.hero.name);
     return strip(F) + block(`Winning builds on ${name}`, builds(name, live.builds, I, F.abilities)) +
         block(`Skill order <small>last 14 days</small>`, skills(live.orders, F.abilities)) +
-        path(name, F.path, I, `../index.html#/pro?hero=${encodeURIComponent(F.hero.slug)}`);
+        path(name, F.path, I, `#/pro?hero=${encodeURIComponent(F.hero.slug)}`);
 
 }

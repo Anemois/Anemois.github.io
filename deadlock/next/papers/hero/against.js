@@ -102,11 +102,11 @@ export function timeSheet(F, A, changes) {
         line(T.points) + `<p class="hf-axis"><span>${day(T.points[0][0])}</span><span>50%</span><span>${day(T.points[T.points.length - 1][0])}</span></p>`) : "";
     const news = changes === undefined ? block("Recent changes", `<p class="pending">Pulling the patch notes</p>`)
         : changes?.length ? block("Recent changes", changes.map((c) => `<h4>${esc(day(c.t))} <small>${esc(c.title)}</small></h4><ul class="hf-notes">${c.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`).join("") +
-            `<p class="hf-small"><a href="../index.html#/patches">All patch notes ›</a></p>`) : "";
+            `<p class="hf-small"><a href="#/patches">All patch notes ›</a></p>`) : "";
     const P = A.pros;
     const pros = P ? block("Pros on this hero",
         (P.players.length ? `<ol class="hf-pros">${P.players.map((p) => `<li><a href="#/player/${p.id}">${esc(p.name)}</a><small>${p.games} game${p.games === 1 ? "" : "s"}</small></li>`).join("")}</ol>` : "") +
-        (P.recent.length ? `<h4>Their latest matches</h4><ol class="hf-pros">${P.recent.map((m) => `<li><a href="../index.html#/match/${m.id}"><b class="${m.won ? "up" : "down"}">${m.won ? "Win" : "Loss"}</b> ${m.k}/${m.d}/${m.a}${m.name ? ` · ${esc(m.name)}` : ""}</a><small>${esc(day(m.t))}</small></li>`).join("")}</ol>` : "")) : "";
+        (P.recent.length ? `<h4>Their latest matches</h4><ol class="hf-pros">${P.recent.map((m) => `<li><a href="#/match/${m.id}"><b class="${m.won ? "up" : "down"}">${m.won ? "Win" : "Loss"}</b> ${m.k}/${m.d}/${m.a}${m.name ? ` · ${esc(m.name)}` : ""}</a><small>${esc(day(m.t))}</small></li>`).join("")}</ol>` : "")) : "";
     return ranks + lengths + weeks + news + pros || `<p class="nothing">No numbers by rank or time for ${name} yet.</p>`;
 
 }

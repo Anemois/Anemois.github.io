@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<!-- The Deadlock tab before the 3D office (index.html). Linked from nowhere; goal 27b removes it. -->
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Deadlock - Anemois's Website</title>
+
+    <link
+        rel="stylesheet"
+        href="../index.css"
+    >
+
+    <link
+        rel="stylesheet"
+        href="./deadlock.css"
+    >
+
+    <!-- every module deadlock.js reaches, fetched at once instead of one import level at a time
+         (smoke.mjs checks this list against the imports) -->
+    <link rel="modulepreload" href="./core.js">
+    <link rel="modulepreload" href="./caveats.js">
+    <link rel="modulepreload" href="./ui.js">
+    <link rel="modulepreload" href="./home.js">
+    <link rel="modulepreload" href="./heroes.js">
+    <link rel="modulepreload" href="./patches.js">
+    <link rel="modulepreload" href="./pro.js">
+    <link rel="modulepreload" href="./matches.js">
+    <link rel="modulepreload" href="./guides.js">
+    <link rel="modulepreload" href="./analysis.js">
+    <link rel="modulepreload" href="./playerstats.js">
+    <link rel="modulepreload" href="./mapdata.js">
+    <link rel="modulepreload" href="./board.js">
+    <link rel="modulepreload" href="./ground.js">
+    <link rel="modulepreload" href="./matchreport.js">
+    <link rel="modulepreload" href="./casewall.js">
+    <link rel="modulepreload" href="./items.js">
+    <link rel="modulepreload" href="./player.js">
+    <link rel="modulepreload" href="./playerviews.js">
+    <link rel="modulepreload" href="./leaderboard.js">
+
+    <!-- the hourly snapshot starts downloading now, while the modules load; deadlock.js picks it up
+         (the address must match SOURCES[0] there: smoke.mjs checks it) -->
+    <script>
+
+        window.dlEarly = !new URLSearchParams(location.search).get("data") &&
+            fetch("https://raw.githubusercontent.com/Anemois/Anemois.github.io/deadlock-data/snapshot.json?h=" + Math.floor(Date.now() / 3.6e6), { cache: "no-cache" }).catch(() => null);
+
+    </script>
+
+</head>
+
+
+<body class="dl-body">
+
+    <div class="topbar">
+
+        <div class="nav">
+
+            <a href="../index.html">
+                Home
+            </a>
+
+            <a href="../about.html">
+                About
+            </a>
+
+            <a href="../projects.html">
+                Projects
+            </a>
+
+            <a href="./old.html" class="current">
+                Deadlock
+            </a>
+
+        </div>
+
+    </div>
+
+
+    <div class="dl-app">
+
+        <!-- Every page of the Deadlock tab is a view in #view, picked by the address after # -->
+        <aside class="dl-side">
+
+            <a class="brand" href="#/">
+                <b>Deadlock</b>
+                <span>stats</span>
+            </a>
+
+            <nav>
+                <a href="#/" data-nav=""><i>◆</i>Case wall</a>
+                <a href="#/heroes" data-nav="heroes"><i>▲</i>Heroes</a>
+                <a href="#/items" data-nav="items"><i>■</i>Items</a>
+                <a href="#/pro" data-nav="pro"><i>★</i>Pro meta</a>
+                <a href="#/matches" data-nav="matches"><i>✕</i>Matches</a>
+                <a href="#/board" data-nav="board"><i>⌖</i>Board</a>
+                <a href="#/players" data-nav="players"><i>●</i>Players</a>
+                <a href="#/leaderboard" data-nav="leaderboard"><i>♛</i>Leaderboard</a>
+                <a href="#/patches" data-nav="patches"><i>≡</i>Patch notes</a>
+            </nav>
+
+            <p class="fresh" id="fresh">Loading…</p>
+
+        </aside>
+
+
+        <main id="view" class="dl-view loading">
+
+            <p class="dl-dim">Loading match data…</p>
+
+        </main>
+
+    </div>
+
+
+    <footer class="dl-foot">
+
+        <details>
+
+            <summary>Data sources</summary>
+
+            <p>
+                Everything comes from the open
+                <a href="https://deadlock-api.com/">deadlock-api.com</a>
+                project. Every hour a GitHub Action pulls new matches, keeps a database of the
+                last week of pro matches and computes the pro stats from it. Eternus 6 means the
+                player entered that match at Eternus 6. Night Shift (DLNS) players are the Steam
+                accounts listed for Deadlock Night Shift NA and EU on Deadfrag. Player, match,
+                leaderboard and patch pages are fetched live. Not affiliated with Valve.
+            </p>
+
+            <pre id="log"></pre>
+
+        </details>
+
+    </footer>
+
+
+    <!-- the "?" explanations -->
+    <div id="pop" hidden></div>
+
+
+    <script
+        type="module"
+        src="./deadlock.js"
+    ></script>
+
+
+</body>
+
+</html>

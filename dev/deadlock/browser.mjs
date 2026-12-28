@@ -416,7 +416,7 @@ try {
     const matchId = snap.pro?.recent?.[0]?.id ?? snap.pro?.recent?.[0]?.match_id;
 
     server = await serveSite(data);
-    const base = `http://127.0.0.1:${server.address().port}/deadlock/index.html?api=${encodeURIComponent(`http://127.0.0.1:${mockPort}`)}&data=/__data/snapshot.json`;
+    const base = `http://127.0.0.1:${server.address().port}/deadlock/old.html?api=${encodeURIComponent(`http://127.0.0.1:${mockPort}`)}&data=/__data/snapshot.json`;
     const pages = {
         home: "#/", heroes: "#/heroes", "heroes-tiers": "#/heroes?view=grid", "hero": "#/hero/test-hero-3", items: "#/items", item: "#/item/test-item-2", pro: "#/pro",
         // the pros' winning builds alone (hero portrait, items, skill order), and the hero page's

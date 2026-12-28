@@ -2,7 +2,7 @@
 // heroes they beat, lose to and win beside, and how they do by rank, by game length, over four
 // weeks, with the patch lines that name them and the pros who play them. No DOM.
 
-import { itemTags } from "../../caveats.js";
+import { itemTags } from "./itemtags.js";
 import { patchLines } from "./patches.js";
 
 const GROUPS = [["low", "Initiate to Ritualist"], ["mid", "Emissary to Phantom"], ["high", "Ascendant"], ["eternus", "Eternus"]];

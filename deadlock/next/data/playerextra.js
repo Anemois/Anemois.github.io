@@ -1,15 +1,15 @@
 // The parts of a player's file that need more than the player's own games: item timing against
 // players who bought in the same order, the mistakes that repeat (the match analysis over the
 // lobbies), the player's builds against the pros, and the real builds that win on their main hero.
-// Async, no DOM. The match analysis is match/; the other calculations are still today's (playerstats.js,
-// matches.js), so the Analysis and Builds sheets give today's numbers; goal 27 moves them here.
+// Async, no DOM. The match analysis is match/, the builds playerbuild.js, the buy times orders.js.
 
-import { heroBuild, buildOrder, isBrawl, avg } from "../../playerstats.js";
+import { heroBuild, buildOrder } from "./playerbuild.js";
+import { isBrawl, avg } from "./scores.js";
+import { sameOrder } from "./orders.js";
 import { recurring } from "../match/recurring.js";
 import { timing } from "../match/souls.js";
 import { LANE_BIG } from "../match/lanes.js";
 import { RANK_GROUPS, ORDER_ITEMS } from "../../core.js";
-import { sameOrder } from "../../matches.js";
 import { winningBuilds } from "./builds.js";
 
 // the sheets that wait for this; the others are typed from the player's games alone
@@ -50,7 +50,7 @@ async function buildTimes(ctx, hero, games) {
         proPath: pro?.path || [],
     });
     const O = brawl ? {buys: [], group: null} : buildOrder(B, list, {assets: S.assets, groups: RANK_GROUPS, bigCost: LANE_BIG, max: ORDER_ITEMS});
-    const got = O.group && O.buys.length ? await sameOrder(ctx, hero, O.buys, O.group, G, true) : [];
+    const got = O.group && O.buys.length ? await sameOrder(ctx, { hero, buys: O.buys, group: O.group, general: G, shares: true }) : [];
     const times = new Map(O.buys.map((b, i) => [b.id, got[i] ? timing(b.t, got[i].usual, got[i].share) : null]));
     return {hero, B, pro: pro || null, times};
 

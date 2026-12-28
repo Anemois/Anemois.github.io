@@ -2,7 +2,7 @@
 // structures and Mid Bosses that fell and the kills so far. Today's matchBoard and timeline in board.js,
 // without the page: `boardOf` reads the match once, `boardAt` answers for any second (no DOM; runs in Node).
 
-import { toBoard } from "../../mapdata.js";
+import { toBoard } from "../data/mapdata.js";
 import { pathsOf } from "./paths.js";
 import { respawnAt } from "./scene.js";
 import { teamOf } from "./numbers.js";

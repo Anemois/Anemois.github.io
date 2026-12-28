@@ -1,8 +1,8 @@
 // A player's file as the sheets read it: which sheet and filters the address asks for, and the
 // games every sheet works from after those filters, scored against typical players. No DOM.
-// The scoring is today's (playerstats.js), so every number matches today's player page.
+// The numbers come from playerform.js.
 
-import { analyse } from "../../playerstats.js";
+import { analyse } from "./playerform.js";
 
 export const SHEETS = [
     {k: "overview", label: "Overview"}, {k: "heroes", label: "Heroes"}, {k: "performance", label: "Performance"},

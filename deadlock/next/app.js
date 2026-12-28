@@ -1,12 +1,12 @@
-// The office page: draws the 3D office, or the plain list of leads when 3D isn't available.
+// The Deadlock page: draws the 3D office, or the same documents on a plain page when 3D isn't available (plain.js).
 // Each place in the room has an address (#/, #/players, #/players/<name>, #/desk, #/player/<id>,
 // #/heroes with ?rank= and ?view=table, #/board (the map table), #/items (the evidence shelf) with ?slot=, ?tier=, ?view=list, #/item/<name> (its record) with ?sort=, ?dir=,
 // ?sort=, ?dir= and ?find=, #/pro (the wire) with ?c=, ?range=, ?sort=, ?dir=, ?hero=, #/leaderboard (the wanted wall) with ?region=, ?hero=, ?page=, #/patches (the typewriter) with ?p=, #/hero/<name> with ?rank=, #/matches with ?feed=, ?hero=
 // and ?match=, #/match/<id> with the shelf it was picked on);
 // Back, Escape and the back button go up one step: the open folder goes back into its drawer or to
 // the hero who held it, the open drawer shuts, then the camera returns to the board. The leads on
-// the board are the menu: one walks to the cabinet, one to the line-up, the others open today's
-// pages until their stations are built. Add ?nogl to see the plain page.
+// the board are the menu. Links from the flat site before the office open the same content
+// (data/oldlinks.js). Add ?nogl to see the plain page.
 // The snapshot and the API client come from casefile.js, loaded alongside the room.
 
 import { LEADS } from "./leads.js";
@@ -31,10 +31,13 @@ import { CASES } from "./match/board.js";
 import { lineState, lineAddress } from "./data/heroline.js";
 import { heroState } from "./data/herofile.js";
 import { reelState, reelAddress } from "./data/reels.js";
+import { forward } from "./data/oldlinks.js";
+import { openPlain } from "./plain.js";
 
 const officeHost = document.getElementById("office");
 const plain = document.getElementById("plain");
 const backButton = document.getElementById("back");
+const homeLink = document.getElementById("site-home");
 const leadNav = document.getElementById("leads");
 
 // address -> place in the room, and back
@@ -65,11 +68,35 @@ function hasWebGL() {
 }
 
 
-function showPlain() {
+function showPlain(caseFile) {
 
     officeHost.hidden = true;
     plain.hidden = false;
     document.body.dataset.office = "plain";
+    return openPlain({root: plain, caseFile});
+
+}
+
+
+// An old link's address is changed in place for today's; `show` runs once more if the name it
+// searched for turns out to be a hero's.
+function settleAddress(caseFile, show = () => {}) {
+
+    const {to, name} = forward(location.hash, location.search);
+    if(to)
+        history.replaceState(history.state, "", to);
+    if(!name)
+        return;
+    const at = location.hash;
+    caseFile.ready.then(() => {
+
+        const id = caseFile.lookups?.heroByName(name);
+        if(id == null || location.hash !== at)
+            return;
+        history.replaceState(history.state, "", `#/hero/${encodeURIComponent(caseFile.lookups.hero(id).slug)}`);
+        show();
+
+    });
 
 }
 
@@ -170,7 +197,7 @@ function upFrom() {
 
 
 // wire the office to the address bar, the keyboard and the back button
-function connect(office, drawer, desk, lineup, reels, table, matchBoard, shelf, wire, wanted, typewriter) {
+function connect(caseFile, office, drawer, desk, lineup, reels, table, matchBoard, shelf, wire, wanted, typewriter) {
 
     // where the picked folder stood in the drawer, for the next move to the desk
     let pickedFrom = null;
@@ -199,6 +226,7 @@ function connect(office, drawer, desk, lineup, reels, table, matchBoard, shelf, 
         typewriter.show(place === "typewriter", queryFromHash());
         matchBoard.show(boardFromHash());
         backButton.hidden = place === "board";
+        homeLink.hidden = place !== "board";
         backButton.innerHTML = boardFromHash() ? `&larr; Back to ${CASES[matchState(queryFromHash()).c]?.[0].toLowerCase() || "the file"}` : listFromHash() != null || (place === "shelf" && shelfState(queryFromHash()).list) ? "&larr; Hang the list up" : file?.kind === "item" ? "&larr; Put the bag back" : file ? "&larr; Put the file away" : text != null ? "&larr; Shut drawer" : "&larr; Board";
         document.body.dataset.place = place;
 
@@ -263,7 +291,12 @@ function connect(office, drawer, desk, lineup, reels, table, matchBoard, shelf, 
 
     };
 
-    window.addEventListener("hashchange", () => show(false));
+    window.addEventListener("hashchange", () => {
+
+        settleAddress(caseFile, () => show(false));
+        show(false);
+
+    });
     window.addEventListener("keydown", (e) => {
 
         // any key during a move finishes it first; Escape only does that, too
@@ -280,6 +313,7 @@ function connect(office, drawer, desk, lineup, reels, table, matchBoard, shelf, 
 
     });
     backButton.addEventListener("click", leave);
+    settleAddress(caseFile, () => show(true));
     show(true);
     // a bag picked at the shelf: a new step to its record, the bag carried from `from` (a world point)
     const openItem = (address, from) => {
@@ -298,7 +332,7 @@ function connect(office, drawer, desk, lineup, reels, table, matchBoard, shelf, 
 async function start() {
 
     // the snapshot loads while the room builds; the page says which it has, for the tests
-    let lineup = null, desk = null, reels = null, table = null, shelf = null, wire = null, wanted = null, typewriter = null;
+    let page = null, lineup = null, desk = null, reels = null, table = null, shelf = null, wire = null, wanted = null, typewriter = null;
     const caseFile = openCaseFile({onChange: (f) => {
 
         document.body.dataset.data = f.info.status;
@@ -310,26 +344,32 @@ async function start() {
         wire?.refresh();
         wanted?.refresh();
         typewriter?.refresh();
+        page?.refresh();
 
     }});
     window.officeData = caseFile.info;
+    // no 3D here: the same documents on a plain page
+    const flat = () => {
+
+        settleAddress(caseFile, () => page?.show());
+        page = showPlain(caseFile);
+        window.addEventListener("hashchange", () => {
+
+            settleAddress(caseFile, () => page.show());
+            page.show();
+
+        });
+
+    };
     if(!hasWebGL())
-        return showPlain();
+        return flat();
     try {
 
         const [{ createOffice }, { createLabels }, { createSounds }] = await Promise.all([import("./office/room.js"), import("./office/labels.js"), import("./office/sounds.js")]);
         // a click on the cabinet or the desk goes there, the same as following its address; a
         // click on a lead follows it
         let visit = null, drawer = null;
-        const follow = (lead) => {
-
-            if(lead.place)
-                return visit?.(lead.place);
-            // the lead lifts for a moment, so a tap shows what it hit, then today's page opens
-            office.hover(lead.id);
-            setTimeout(() => location.assign(lead.href), 160);
-
-        };
+        const follow = (lead) => visit?.(lead.place);
         const office = createOffice(officeHost, {onPick: (name) => {
 
             if(name.startsWith("lead:"))
@@ -380,7 +420,7 @@ async function start() {
             open: (id, from) => wired.openFile(id, from)});
         // the typewriter on its stand against the front wall: the patch notes on the sheet (typeroom.js)
         typewriter = createTypewriter({office, caseFile, root: document.getElementById("typewriter"), go, reduced: () => reduced.matches});
-        wired = connect(office, drawer, desk, lineup, reels, table, matchBoard, shelf, wire, wanted, typewriter);
+        wired = connect(caseFile, office, drawer, desk, lineup, reels, table, matchBoard, shelf, wire, wanted, typewriter);
         window.officeMatch = matchBoard;
         visit = wired.visit;
         card.addEventListener("submit", (e) => {
@@ -402,7 +442,7 @@ async function start() {
     catch(err) {
 
         console.error(err);
-        showPlain();
+        flat();
 
     }
 

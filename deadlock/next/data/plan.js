@@ -3,7 +3,7 @@
 // made there is still here: {toks: [{h, x, y}] x12, ink: [{k: "pen"|"arrow"|"pin", c, p: [[x, y]...]}]}.
 // Positions are shares of the map's width, across (x) and down (y, up to MAP.aspect). No DOM here.
 
-import { MAP } from "../../mapdata.js";
+import { MAP } from "./mapdata.js";
 
 export const SAVE = "dl-board-v1";
 export const INKS = ["silver", "red", "t0", "t1"];
@@ -76,6 +76,61 @@ export function writePlan(storage, {pieces, ink}) {
     try {
 
         storage?.setItem(SAVE, JSON.stringify({toks: pieces.map((t) => ({h: t.hero, x: +t.x.toFixed(4), y: +t.y.toFixed(4)})), ink}));
+
+    }
+    catch {}
+
+}
+
+
+// Ink drawn over a match is kept with that match. The flat site kept every match's under one key,
+// {id: {ink, at}}: it is read from there until the match has ink of its own here, and never changed there.
+const inkKey = (id) => `dl-office-match-ink-${id}`;
+const OLD_MATCH_INK = "dl-board-matches-v1";
+
+
+function oldMatchInk(storage, id) {
+
+    try {
+
+        return cleanInk(JSON.parse(storage?.getItem(OLD_MATCH_INK) || "{}")?.[id]?.ink);
+
+    }
+    catch {
+
+        return [];
+
+    }
+
+}
+
+
+export function readMatchInk(storage, id) {
+
+    try {
+
+        const own = storage?.getItem(inkKey(id));
+        return own != null ? cleanInk(JSON.parse(own)) : oldMatchInk(storage, id);
+
+    }
+    catch {
+
+        return [];
+
+    }
+
+}
+
+
+export function keepMatchInk(storage, id, ink) {
+
+    try {
+
+        // a match wiped clean stays clean: with old ink underneath, the empty board is written down
+        if(ink.length || oldMatchInk(storage, id).length)
+            storage?.setItem(inkKey(id), JSON.stringify(ink));
+        else
+            storage?.removeItem(inkKey(id));
 
     }
     catch {}

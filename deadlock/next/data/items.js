@@ -2,7 +2,7 @@
 // number misleads, the shelf's address (#/items with ?slot=, ?tier=, ?sort=, ?dir=, ?view=list,
 // ?find=), and finding an item by a typed name. No DOM.
 
-import { itemTags } from "../../caveats.js";
+import { itemTags } from "./itemtags.js";
 
 export const TYPES = [
     { k: "weapon", label: "Weapon", mark: "▲" },
@@ -53,7 +53,9 @@ export function shelfState(query) {
     const q = new URLSearchParams(query);
     const slot = TYPES.some((t) => t.k === q.get("slot")) ? q.get("slot") : "all";
     const tier = TIERS.some((t) => t.k === q.get("tier")) ? q.get("tier") : "all";
-    return { slot, tier, sort: SORTS.includes(q.get("sort")) ? q.get("sort") : "buy", dir: q.get("dir") === "asc" ? "asc" : "desc", list: q.get("view") === "list", find: q.get("find") || "" };
+    // the flat site's items page always showed its table, so an old address that sorts it opens the list
+    const list = q.get("view") === "list" || (SORTS.includes(q.get("sort")) && !q.has("view"));
+    return { slot, tier, sort: SORTS.includes(q.get("sort")) ? q.get("sort") : "buy", dir: q.get("dir") === "asc" ? "asc" : "desc", list, find: q.get("find") || "" };
 
 }
 
@@ -67,7 +69,8 @@ export function shelfAddress({ slot = "all", tier = "all", sort = "buy", dir = "
         q.set("tier", tier);
     if(list)
         q.set("view", "list");
-    if(sort !== "buy" || dir !== "desc") {
+    // the order is the list's: the bags on the shelf always hang by type and tier
+    if(list && (sort !== "buy" || dir !== "desc")) {
 
         q.set("sort", sort);
         if(dir !== "desc")

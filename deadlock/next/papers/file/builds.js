@@ -6,7 +6,7 @@
 import { rankName } from "../folders.js";
 import { esc, pct, num, mmss, heroLink, itemLink, catName, block } from "./parts.js";
 import { BUILD_MIN } from "../../data/builds.js";
-import { BUILD_EVEN_S } from "../../../playerstats.js";
+import { BUILD_EVEN_S } from "../../data/playerbuild.js";
 
 const SPIKES = [["weapon", "Weapon"], ["vitality", "Vitality"], ["spirit", "Spirit"]];
 

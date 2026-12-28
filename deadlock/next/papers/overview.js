@@ -18,7 +18,6 @@ const mmss = (s) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).pad
 const PARTS = {profile: "the profile", rank: "the rank", history: "the match history", games: "the recent games", lobbies: "the lobbies",
     typical: "the typical players", typicalBrawl: "the street brawl players", mates: "the people played with", rivals: "the people played against", names: "some names"};
 
-export const fullFile = (id) => `../index.html#/player/${id}`;
 
 
 // a row of people played with or against
@@ -49,9 +48,9 @@ export function overviewPaper(P, {hero = (id) => `Hero ${id}`, fallbackName = ""
     const missing = P.missing.filter((m) => PARTS[m]);
     const gap = missing.length ? `<p class="gap" role="status">Part of this file didn't come: ${esc(missing.map((m) => PARTS[m]).join(", "))}. What's here is what came.</p>` : "";
     if(P.noGames)
-        return head + `<p class="nothing">No matches on file. A private match history or a new account looks like this.</p>` + more(P.id);
+        return head + `<p class="nothing">No matches on file. A private match history or a new account looks like this.</p>`;
     if(!games.length)
-        return head + gap + `<p class="nothing">The match history didn't come, so there is nothing to sum up yet.</p>` + more(P.id);
+        return head + gap + `<p class="nothing">The match history didn't come, so there is nothing to sum up yet.</p>`;
 
     // the record over the recent games
     const wins = games.filter(won).length;
@@ -98,13 +97,9 @@ export function overviewPaper(P, {hero = (id) => `Hero ${id}`, fallbackName = ""
     const company = `<div class="company"><section><h3>Played with</h3>${people(P.mates, "mate_id", P.names)}</section>` +
         `<section><h3>Played against <small>their win rate</small></h3>${people(P.rivals, "enemy_id", P.names)}</section></div>`;
 
-    return head + gap + record + climb + heroTable + `<h3>Last ten games</h3>` + recent + company + more(P.id);
+    return head + gap + record + climb + heroTable + `<h3>Last ten games</h3>` + recent + company;
 
 }
-
-
-// the rest of the file is still on today's page
-const more = (id) => `<p class="more"><a href="${fullFile(id)}">The full file (scores, heroes, laning, builds) is on today's player page &rarr;</a></p>`;
 
 
 // while the file is being pulled, and when it didn't come at all
@@ -120,6 +115,6 @@ export function failedPaper(id, name) {
 
     return `<header class="sheet-head"><p class="case-no">Case file No. ${id}</p><h2 tabindex="-1">${esc(name || `Account ${id}`)}</h2></header>` +
         `<p class="stamp big">File missing</p><p class="nothing" role="status">The records office didn't answer, so this file is empty for now.</p>` +
-        `<p><button type="button" class="retry">Ask again</button></p>` + more(id);
+        `<p><button type="button" class="retry">Ask again</button></p>`;
 
 }

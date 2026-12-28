@@ -8,8 +8,8 @@
 import * as THREE from "../../../../lib/three.js";
 import { grey, part } from "../parts.js";
 import { woodTexture } from "../textures.js";
-import { MAP } from "../../../mapdata.js";
-import { groundPaths } from "../../../ground.js";
+import { MAP } from "../../data/mapdata.js";
+import { groundPaths } from "../../data/ground.js";
 
 // the map's size on the table in metres, and the table top's
 export const MAP_W = 1.0, MAP_H = MAP_W * MAP.aspect;

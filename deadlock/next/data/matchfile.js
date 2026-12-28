@@ -9,9 +9,9 @@ import { boardOf, CASES } from "../match/board.js";
 import { econOf, timing } from "../match/souls.js";
 import { lanesOf, LANE_BIG } from "../match/lanes.js";
 import { matchBadge, mvpOf } from "../match/record.js";
-import { distsByHero, isBrawl, matchScores } from "../../playerstats.js";
-import { RANK_GROUPS, orderTimesKept, rivalsOf, ORDER_DAYS } from "../../core.js";
-import { BALANCE_PATCH } from "../../guides.js";
+import { distsByHero, isBrawl, matchScores } from "./scores.js";
+import { RANK_GROUPS } from "../../core.js";
+import { sameOrder } from "./orders.js";
 
 export const LANES = { 1: "Yellow", 4: "Blue", 6: "Green" };
 
@@ -192,22 +192,15 @@ export const sheetsOf = (F) => MATCH_SHEETS.filter((s) => HAS[s.k](F));
 
 
 // The usual buy times the Souls sheet holds buys against: only players of the match's rank who bought
-// in the same order (today's sameOrder in matches.js), never the API's mixed average. Fills the lanes'
+// in the same order (orders.js), never the API's mixed average. Fills the lanes'
 // first tier 3 items, and with `pick` the picked player's items at 3,200 and up with the share who bought
 // later. A lookup that fails or finds too few games leaves the times out.
 export async function buyTimes({ S, api, cache }, F, pick = null) {
 
     if(!F.group || !api)
         return;
-    const since = Math.max(Math.floor(Date.now() / 1000) - ORDER_DAYS * 86400, Math.floor(Date.parse(BALANCE_PATCH) / 1000) || 0);
-    const order = (hero, buys, shares) => {
-
-        if(!hero || !buys.length)
-            return Promise.resolve([]);
-        const key = `order-${F.group.key}-${hero}-${buys.map((x) => x.id + (shares ? "@" + Math.round(x.t) : "")).join(".")}`;
-        return cache.live(key, () => orderTimesKept(api, { hero, buys, rivals: rivalsOf(S?.general, hero, F.group), group: F.group, since, limit: 3, shares })).catch(() => []);
-
-    };
+    const ctx = { api, live: (key, ask) => cache.live(key, ask) };
+    const order = (hero, buys, shares) => sameOrder(ctx, { hero, buys, group: F.group, general: S?.general, shares });
     const jobs = (F.lanes || []).flatMap((x) => x.heroes).filter((H) => H.big && !H.big.asked).map(async (H) => {
 
         H.big.asked = true;
