@@ -37,7 +37,8 @@ missing or blocked, what the next run must know.
   telephone; the keys stay above the screen's foot. Wanted: switches in one row (regions slide sideways); the list scrolls its last
   rows above them. office.mjs `ONLY=phone` (8 leads by touch, sizes, framing, Back, typing under a 480 px keyboard, the desk).
   Failing: hero ("the wall never came to rest"), lineup (Enter on a hero), match (the projector never runs), projector (a move
-  stops at 99%, Escape stays "moving"); projector fails that way on goal 23's commit too. `board` not run this hour.
+  stops at 99%, Escape stays "moving"); projector fails that way on goal 23's commit too. `board`: today's page waited on "load"
+  (now domcontentloaded) and pictures on 30 s (now 120 s); 1440 passes, 390 not re-run after the second fix.
 - **Dec 28, goal 23 (typewriter).** The typed memo leads to a typing stand against the front wall (new: the room's front wall, planes
   facing in) (`#/patches?p=`, place "typewriter"): `stations/typewriter.js` (open type bars, a carriage that slams back and steps left
   while a bar strikes, a sheet rolled in, a copy holder with the slips, a gooseneck lamp), `typeroom.js` (sheet and slips lined up; typing

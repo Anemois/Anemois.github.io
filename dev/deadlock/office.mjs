@@ -2875,6 +2875,8 @@ async function matchBoard(browser, base, [w, h], mock) {
     };
     await ctx.route("**/*", route);
     const tab = await ctx.newPage();
+    // a picture or a step can wait long for its turn on a busy machine, as on the other pages
+    tab.setDefaultTimeout(120000);
     tab.on("pageerror", (e) => errors.push(e.message));
     const shot = (name) => tab.screenshot({path: path.join(shots, `board-${name}-${w}.png`)});
     const at = () => tab.evaluate(() => Number(document.body.dataset.matchAt));
@@ -2901,6 +2903,7 @@ async function matchBoard(browser, base, [w, h], mock) {
     if(!phone) {
 
         const today = await ctx.newPage();
+        today.setDefaultTimeout(120000);
         let compared = 0;
         for(const m of ids)
             for(const t of [0, 300, 905, 1500, 2000]) {
@@ -2910,7 +2913,8 @@ async function matchBoard(browser, base, [w, h], mock) {
                     .catch(() => say(`match ${m} at ${t}: the table never got there`));
                 // a fresh load each time: a change of address alone can be read before today's page has typed it
                 await today.goto("about:blank");
-                await today.goto(base + `deadlock/index.html?api=http://fake-api#/match/${m}?tab=board&t=${t}`);
+                // the board's own content is waited for below, so the page's "load" (which can lag a minute on a busy machine) isn't
+                await today.goto(base + `deadlock/index.html?api=http://fake-api#/match/${m}?tab=board&t=${t}`, {waitUntil: "domcontentloaded", timeout: 90000});
                 await today.waitForSelector(".sb-match [data-r]", {timeout: 60000}).catch(() => say(`today's board for ${m} never came`));
                 const want = await counts(today, ".sb-match"), got = await counts(tab, ".mb");
                 for(const k of ["k0", "k1", "a0", "a1", "boss", "lost"])
