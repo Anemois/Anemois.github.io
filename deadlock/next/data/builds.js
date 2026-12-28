@@ -8,6 +8,8 @@ import { RANK_GROUPS } from "../../core.js";
 // games a build needs in each group, and how many builds of each are shown
 export const BUILD_MIN = { eternus: 20, pro: 3 };
 const BUILD_SHOW = { eternus: 3, pro: 2 };
+// the pros' report: this many over every hero, or on one hero
+export const PRO_SHOW = { all: 6, hero: 4 };
 
 
 // the low end of the 95% range (Wilson) of a win rate
@@ -22,12 +24,26 @@ function lowEnd(wins, games, z = 1.96) {
 
 
 // the `n` best of these records that won more than they lost
-function winners(rows, hero, n, skip = new Set()) {
+export function winners(rows, hero, n, skip = new Set()) {
 
     return (rows || []).filter((r) => (hero == null || r.hero_id === hero) && r.matches && r.wins > r.matches - r.wins && !skip.has(r.hero_build_id))
         .map((r) => ({ ...r, low: lowEnd(r.wins, r.matches) })).sort((a, b) => b.low - a.low).slice(0, n);
 
 }
+
+
+// The records a hero's file shows: the best from Eternus games, then the pros' best that aren't among them
+export function heroPicks(top, pro, hero) {
+
+    const a = winners(top, hero, BUILD_SHOW.eternus);
+    const b = winners(pro, hero, BUILD_SHOW.pro, new Set(a.map((r) => r.hero_build_id)));
+    return [...a.map((r) => ({ ...r, group: "eternus" })), ...b.map((r) => ({ ...r, group: "pro" }))];
+
+}
+
+
+// The records the pros' report shows, over every hero or on one
+export const groupPicks = (rows, hero = null) => winners(rows, hero, hero != null ? PRO_SHOW.hero : PRO_SHOW.all).map((r) => ({ ...r, group: "pro" }));
 
 
 // The order a build levels its abilities in: `up` 0 is the unlock (currency 2), 1 to 3 the upgrades
@@ -64,10 +80,7 @@ export async function winningBuilds(ctx, hero) {
     ]);
     if(failures && !top.length && !pro.length)
         return null;
-    const a = winners(top, hero, BUILD_SHOW.eternus);
-    const b = winners(pro, hero, BUILD_SHOW.pro, new Set(a.map((r) => r.hero_build_id)));
-
-    return readBuilds(ctx, [...a.map((r) => ({ ...r, group: "eternus" })), ...b.map((r) => ({ ...r, group: "pro" }))]);
+    return readBuilds(ctx, heroPicks(top, pro, hero));
 
 }
 
@@ -75,9 +88,6 @@ export async function winningBuilds(ctx, hero) {
 // The pros' builds that win: up to six over every hero, or four on `hero`, from the games of the
 // accounts in `accounts` (one group of pros), the same picks as today's Pro page. `key` names the
 // group, so each group's answer is kept on its own. Null when the records didn't come.
-export const PRO_SHOW = { all: 6, hero: 4 };
-
-
 export async function proWinningBuilds(ctx, key, accounts, hero = null) {
 
     if(!accounts.length)
@@ -86,7 +96,7 @@ export async function proWinningBuilds(ctx, key, accounts, hero = null) {
         { game_mode: "normal", account_ids: accounts.join(","), min_matches: BUILD_MIN.pro, ...(hero != null ? { hero_ids: hero } : {}) })).catch(() => null);
     if(!rows)
         return null;
-    return readBuilds(ctx, winners(rows, hero, hero != null ? PRO_SHOW.hero : PRO_SHOW.all).map((r) => ({ ...r, group: "pro" })));
+    return readBuilds(ctx, groupPicks(rows, hero));
 
 }
 
@@ -107,21 +117,35 @@ async function readBuilds(ctx, rows) {
         live(`authors-${key}`, () => api.get("/v1/players/steam", { account_ids: key })).catch(() => []),
         live(`author-ranks-${key}`, () => api.get("/v1/players/rank", { account_ids: key })).catch(() => []),
     ]) : [[], []];
-    const list = (x) => (Array.isArray(x) ? x : []);
-    const proName = new Map((S.pro?.players || []).map((p) => [p.account_id, p.name]));
-    const steamName = new Map(list(steam).map((p) => [p.account_id, (p.personaname || "").trim()]));
-    const badge = new Map(list(ranks).map((p) => [p.account_id, p.badge || 0]));
+    const who = authorsOf(steam, ranks);
+    return read.map((r) => describeBuild(S, r, r.build, who));
 
-    return read.map((r) => {
+}
 
-        const { build, group, wins, matches, players } = r, by = build.author_account_id;
-        return {
-            id: build.hero_build_id, hero: r.hero_id, name: build.name || "Untitled build", group, wins, matches, players,
-            author: by ? { id: by, name: proName.get(by) || steamName.get(by) || "Account " + by, badge: badge.get(by) || 0 } : null,
-            cats: (build.details?.mod_categories || []).map((c) => ({ name: c.name || "", items: (c.mods || []).map((m) => m.ability_id).filter((i) => S.assets.items[i]) })).filter((c) => c.items.length),
-            skills: buildSkills(S.assets.heroes?.[r.hero_id]?.abilities, build),
-        };
 
-    });
+// the API's two answers about accounts -> {account id: {name, badge}}
+export function authorsOf(steam, ranks) {
+
+    const list = (x) => (Array.isArray(x) ? x : []), out = {};
+    for(const p of list(steam))
+        (out[p.account_id] ||= {}).name = (p.personaname || "").trim();
+    for(const p of list(ranks))
+        (out[p.account_id] ||= {}).badge = p.badge || 0;
+    return out;
+
+}
+
+
+// One record `r` and its build as the papers read it. `who`: authorsOf's answer
+export function describeBuild(S, r, build, who) {
+
+    const { group, wins, matches, players } = r, by = build.author_account_id;
+    const pro = by && S.pro?.players?.find((p) => p.account_id === by);
+    return {
+        id: build.hero_build_id, hero: r.hero_id, name: build.name || "Untitled build", group, wins, matches, players,
+        author: by ? { id: by, name: pro?.name || who[by]?.name || "Account " + by, badge: who[by]?.badge || 0 } : null,
+        cats: (build.details?.mod_categories || []).map((c) => ({ name: c.name || "", items: (c.mods || []).map((m) => m.ability_id).filter((i) => S.assets.items[i]) })).filter((c) => c.items.length),
+        skills: buildSkills(S.assets.heroes?.[r.hero_id]?.abilities, build),
+    };
 
 }

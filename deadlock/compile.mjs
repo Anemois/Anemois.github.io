@@ -12,7 +12,8 @@
 // (older days added per run until it gets there, default 14), GENERAL_DAYS (default 7),
 // DEADLOCK_API_KEY (optional), DEADLOCK_API / DEADLOCK_WIKI (other base URLs, for the offline
 // test; DEADLOCK_WIKI=off skips the wiki's item pictures).
-// v2/ holds the same numbers as one small file per screen (files.js, next/data/v2.js).
+// v2/ holds the same numbers as one small file per screen (files.js, next/data/v2.js), with the answers
+// the pages would otherwise ask the API for (answers.js).
 // The pro database is one compact file per week (store.js): 90 days of matches is about 40 MB as
 // plain JSON and under 5 MB this way, and a run rewrites only the weeks that changed.
 import { readFile, writeFile, mkdir, rename } from "node:fs/promises";
@@ -33,23 +34,34 @@ async function writeJsonAtomic(path, data, replacer) {
     await rename(tmp, path); // the page never sees a half-written file
 }
 
+// shows on the run's page on GitHub
+const warn = (s) => process.env.GITHUB_ACTIONS && console.log("::warning::" + s.split("\n")[0]);
+
+
 // The small files come last and may fail: the live page reads snapshot.json, which must be published
 // whatever happens here. Then v2/ stays as the last run left it.
 async function smallFiles() {
 
     try {
 
-        const { saveFiles } = await import("./files.js");
-        const v2 = await saveFiles(outDir, snap);
+        const [{ saveFiles }, { loadAnswers, askAnswers, saveAnswers, answersOf }] = await Promise.all([import("./files.js"), import("./answers.js")]);
+        const kept = await loadAnswers(outDir);
+        const done = await askAnswers(kept, { S: snap, patches: await patches?.catch(() => null), base: process.env.DEADLOCK_API || undefined, apiKey: process.env.DEADLOCK_API_KEY, log });
+        log(`Answers: ${done.calls} API calls; ${Object.entries(done.took).map(([name, s]) => `${name} ${s.toFixed(1)}s`).join(", ")}`);
+        for(const s of done.stale)
+            log(`  kept the last run's ${s}`);
+        if(done.old.length)
+            warn("The API hasn't answered for over a day: " + done.old.join(", "));
+
+        const v2 = await saveFiles(outDir, snap, answersOf(kept, snap));
+        await saveAnswers(outDir, kept);
         log(`Small files: ${v2.files} files, ${v2.changed} new, ${v2.removed} old ones dropped, ${Math.round(v2.bytes / 1024)} KB zipped`);
 
     }
     catch(e) {
 
         log("Small files not written: " + (e.stack || e));
-        // shows on the run's page on GitHub
-        if(process.env.GITHUB_ACTIONS)
-            console.log("::warning::The small files (v2/) were not written: " + String(e.message || e).split("\n")[0]);
+        warn("The small files (v2/) were not written: " + (e.message || e));
 
     }
 
@@ -60,7 +72,10 @@ const dlns = JSON.parse(await readFile(join(root, "dlns-players.json"), "utf8"))
 const store = await loadStore(outDir, { log });
 const db = store.db;
 
-const api = makeClient({ base: process.env.DEADLOCK_API || undefined, apiKey: process.env.DEADLOCK_API_KEY, log });
+const client = makeClient({ base: process.env.DEADLOCK_API || undefined, apiKey: process.env.DEADLOCK_API_KEY, log });
+// the snapshot reads the patch notes for one line: the whole answer is kept for the small files
+let patches = null;
+const api = { ...client, get: (path, params) => (path === "/v1/patches" ? (patches = client.get(path, params)) : client.get(path, params)) };
 const snap = await buildSnapshot({
     api,
     db,

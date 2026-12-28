@@ -23,7 +23,7 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `next/papers/` | Data in, HTML out. No 3D. |
 | `next/office/` | The room: camera, light, objects (`stations/`), dust, sounds. |
 | `next/css/` | One file per part; `phone.css` and `plain.css` last. |
-| `core.js`, `compile.mjs`, `store.js`, `samples.js`, `files.js`, `hourly.mjs` | The hourly data job. `core.js` is also what the office shares with it. |
+| `core.js`, `compile.mjs`, `store.js`, `samples.js`, `files.js`, `answers.js`, `hourly.mjs` | The hourly data job. `core.js` is also what the office shares with it. |
 | `dlns-players.json` | The Deadlock Night Shift Steam accounts. |
 | `player.html`, `next/index.html` | Only forward old links. |
 
@@ -31,8 +31,9 @@ In `next/data/`: `oldlinks.js` turns addresses only the flat site knew into
 today's; `scores.js`, `playerform.js` and `playerbuild.js` hold a player's
 numbers; `orders.js` the same-order buy times and `BALANCE_PATCH` (move it with
 each balance patch); `itemtags.js` the marks on items; `mapdata.js` is generated
-by `dev/deadlock/mapbuild.mjs`; `v2.js` cuts the snapshot into one small file per
-screen and reads them back (no page uses them yet: goal 4 of the plan).
+by `dev/deadlock/mapbuild.mjs`; `v2.js` cuts the snapshot, and the answers
+`answers.js` asked in advance, into one small file per screen and reads them back (no page uses them yet: goal 4 of the plan).
+The picks and shapes stay in `next/data/`, one function for page and job: change them there.
 
 **The old flat site** still opens at `old.html`, linked from nowhere, with every
 other `.js` file in this folder and `deadlock.css`. Goal 27b deletes it; until
@@ -69,6 +70,7 @@ node dev/deadlock/smoke.mjs             after every change: the data job, and th
 node dev/deadlock/data.mjs              after any change in next/data or next/papers
 ONLY=<part> node dev/deadlock/office.mjs   the room in a browser, one part at a time (addresses, match, ...)
 node dev/deadlock/files.mjs [snapshot]  after any change to the snapshot, v2.js or a paper that reads a new number
+node dev/deadlock/answers.mjs           after any change to answers.js, or to what a page asks the API that the job asks too
 node dev/deadlock/hourly.mjs            after any change to the data job's timing or its workflow file
 node dev/deadlock/analysis.mjs          after any change in next/match
 node dev/deadlock/real.mjs [folder]     after any analysis change: real sample matches

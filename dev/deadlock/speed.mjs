@@ -26,10 +26,9 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import zlib from "node:zlib";
+import {API, count, recording, tape} from "./tape.mjs";
 
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const tape = process.env.TAPE || path.join(os.tmpdir(), "deadlock-speed");
-const API = "https://api.deadlock-api.com";
 const RAW = "https://raw.githubusercontent.com/Anemois/Anemois.github.io/deadlock-data";
 const PAGE = process.env.PAGE || "deadlock/index.html?nogl";
 const AGE = {fresh: 600, stale: 5 * 3600};
@@ -37,7 +36,6 @@ const ages = (process.env.AGES || "fresh,stale").split(",");
 const LIMIT_MS = 120000;
 // the page is quiet when nothing was asked or answered for this long
 const QUIET_MS = 1500;
-fs.mkdirSync(tape, {recursive: true});
 
 
 // ------------------------------------------------------------ the recorded servers
@@ -45,36 +43,7 @@ fs.mkdirSync(tape, {recursive: true});
 const TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm"};
 const br = (body) => zlib.brotliCompressSync(body, {params: {[zlib.constants.BROTLI_PARAM_QUALITY]: 5}});
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-let asked = 0, recorded = 0;
-
-
-// times in an address move with the clock; the recording is found without them
-const steady = (text) => text.replace(/(timestamp=|start_time:\{[^}]*?)(\d{9,10})/g, "$1T").replace(/([?&]h=)\d+/, "$1H");
-
-
-async function recording(url, method, body) {
-
-    const key = crypto.createHash("sha1").update(method + steady(url) + steady(body)).digest("hex").slice(0, 16);
-    const file = path.join(tape, key);
-    if(!fs.existsSync(file + ".json")) {
-
-        const from = performance.now();
-        const res = await fetch(url, {method, body: method === "POST" ? body : undefined,
-            headers: {accept: "application/json", "user-agent": "Mozilla/5.0", ...(method === "POST" ? {"content-type": "application/json"} : {})}});
-        const ms = performance.now() - from;
-        const data = Buffer.from(await res.arrayBuffer());
-        // a busy answer isn't kept
-        if(res.status === 429 || res.status >= 500)
-            return {status: res.status, ms, data, cache: ""};
-        fs.writeFileSync(file + ".body", zlib.gzipSync(data));
-        fs.writeFileSync(file + ".json", JSON.stringify({url, status: res.status, ms: Math.round(ms), cache: res.headers.get("cache-control") || "", bytes: data.length}));
-        recorded++;
-
-    }
-    const about = JSON.parse(fs.readFileSync(file + ".json", "utf8"));
-    return {...about, data: zlib.gunzipSync(fs.readFileSync(file + ".body"))};
-
-}
+let asked = 0;
 
 
 // a certificate for this run only, for localhost only: browsers speak HTTP/2 only over TLS, and
@@ -329,12 +298,12 @@ for(const name of only)
 
         const context = await browser.newContext({viewport: {width: 1440, height: 900}});
         // the first visit fills the recording; its times would hold the live network's
-        const before = recorded;
+        const before = count.recorded;
         let first = null;
         for(const turn of ["cold", "warm"]) {
 
             let r = await visit(context, base, SCREENS[name][0], SCREENS[name].slice(1));
-            if(turn === "cold" && recorded > before) {
+            if(turn === "cold" && count.recorded > before) {
 
                 await context.clearCookies();
                 const again = await browser.newContext({viewport: {width: 1440, height: 900}});
@@ -358,5 +327,5 @@ if(process.env.JSON)
     fs.writeFileSync(process.env.JSON, JSON.stringify(out, null, 1));
 await browser.close();
 servers.forEach((x) => x.close());
-console.error(`${asked} requests answered from ${tape}, ${recorded} newly recorded`);
+console.error(`${asked} requests answered from ${tape}, ${count.recorded} newly recorded`);
 process.exit(0);

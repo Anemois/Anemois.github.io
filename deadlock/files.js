@@ -2,6 +2,7 @@
 //   v2/index.json                the newest index: the only file a page asks for again
 //   v2/<name>.<hash>.json        a file is named by its content, so the same content keeps its name
 //   v2/kept.json                 the files of the last KEEP indexes, for this job only
+//   v2/answers.json.gz           the answers asked in advance (answers.js), for this job only
 //
 // An index can be five minutes old in GitHub's cache, and a page can stay open longer, so the files of
 // the last three indexes stay; older ones are deleted. The files are written first, then the index,
@@ -13,7 +14,7 @@ import { gzipSync } from "node:zlib";
 import { makeIndex, pack, pathOf } from "./next/data/v2.js";
 
 export const KEEP = 3;
-const OURS = /^(boot|lineup|reels|(hero|items|pro)[\\/]\w+)\.[0-9a-f]{8}\.json(\.tmp)?$/;
+const OURS = /^(boot|lineup|reels|patches|(hero|items|pro|ladder|typical)[\\/]\w+)\.[0-9a-f]{8}\.json(\.tmp)?$/;
 
 
 export const hashOf = (text) => createHash("sha256").update(text).digest("hex").slice(0, 8);
@@ -38,8 +39,8 @@ export function filesOf(index) {
 }
 
 
-// Writes the small files of a snapshot into `dir`/v2. -> { files, changed, removed, bytes (zipped) }
-export async function saveFiles(dir, snapshot) {
+// Writes the small files of a snapshot, and of the answers asked in advance, into `dir`/v2. -> { files, changed, removed, bytes (zipped) }
+export async function saveFiles(dir, snapshot, answers = {}) {
 
     const root = join(dir, "v2");
     const before = await readJson(join(root, "index.json")), lists = await readJson(join(root, "kept.json"));
@@ -47,7 +48,7 @@ export async function saveFiles(dir, snapshot) {
 
     const hashes = {};
     let changed = 0, bytes = 0;
-    for(const [name, content] of Object.entries(pack(snapshot))) {
+    for(const [name, content] of Object.entries(pack(snapshot, answers))) {
 
         const text = JSON.stringify(content), path = join(root, pathOf(name, (hashes[name] = hashOf(text))));
         bytes += gzipSync(text).length;

@@ -4,7 +4,7 @@
 # The page reads snapshot.json from that branch through raw.githubusercontent.com; pro/
 # holds the pro match database, one file per week (deadlock/store.js); samples/ a few whole
 # matches for checking the match analysis offline (deadlock/samples.js, dev/deadlock/real.mjs); v2/ the
-# snapshot's numbers as one small file per screen (deadlock/files.js).
+# snapshot's numbers and the answers asked in advance (deadlock/answers.js) as one small file per screen (deadlock/files.js).
 #
 # Three jobs: `decide` looks whether it is time, `compile` does the work, `next` waits about an hour
 # without holding a machine and starts this workflow again. The rules, and what stops a chain from

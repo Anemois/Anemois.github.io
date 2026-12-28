@@ -244,7 +244,7 @@ function sizes(F, index) {
 
 // ------------------------------------------------------------ on disk
 
-const list = (dir) => fs.readdirSync(dir, {recursive: true}).map((f) => f.replace(/\\/g, "/")).filter((f) => f.endsWith(".json")).sort();
+const list = (dir) => fs.readdirSync(dir, {recursive: true}).map((f) => f.replace(/\\/g, "/")).filter((f) => /\.json(\.gz)?$/.test(f)).sort();
 
 async function onDisk(S) {
 
@@ -259,7 +259,7 @@ async function onDisk(S) {
         const here = new Set(list(root));
         for(const [n, index] of indexes.slice(0, keep).entries())
             same(disk.filesOf(index).filter((f) => !here.has(f)), [], `disk: files of the index ${n} runs ago are gone`);
-        same([...here].filter((f) => !/^(index|kept)\.json$/.test(f) && !indexes.slice(0, disk.KEEP).some((i) => disk.filesOf(i).includes(f))), [], "disk: a file no kept index names");
+        same([...here].filter((f) => !/^((index|kept)\.json|answers\.json\.gz)$/.test(f) && !indexes.slice(0, disk.KEEP).some((i) => disk.filesOf(i).includes(f))), [], "disk: a file no kept index names");
         return done;
 
     };
@@ -327,11 +327,15 @@ try {
         job.on("close", (status) => done({status, ...said}));
 
     });
-    const one = await compile(), index = () => read(path.join(out, "v2/index.json")), before = index();
+    // skill orders and typical players come in over three runs (answers.js)
+    const one = await compile(), index = () => read(path.join(out, "v2/index.json"));
+    await compile();
+    await compile();
+    const before = index();
     expect(one.status === 0 && /Small files: \d+ files, \d+ new/.test(one.stdout), `the job: ${one.stderr || one.stdout.slice(-400)}`);
     await compile();
     const moved = disk.filesOf(index()).filter((f) => !disk.filesOf(before).includes(f));
-    same(moved, [], `the job: a second run with nothing new renamed ${moved}`);
+    same(moved, [], `the job: a run with nothing new renamed ${moved}`);
 
     const S = uncut(read(path.join(out, "snapshot.json")));
     papers(S, v2.pack(S));

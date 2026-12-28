@@ -118,13 +118,15 @@ export function skillOrders(rows) {
 }
 
 
+// The question behind skillOrders' rows, for the page and the hourly job (deadlock/answers.js)
+export const skillQuery = (id) => ({ hero_id: id, min_unix_timestamp: daysAgo(14), game_mode: "normal", min_ability_upgrades: 12, min_matches: 20 });
+
+
 // What the file asks the API for: {skills, builds}, each a promise of its records, or of null when
 // they didn't come. Kept in the cache, so picking a hero in the line-up can ask ahead.
 export function heroRecords({ S, api, cache }, id) {
 
-    const skills = cache.live(`abilities-${id}`, () => api.get("/v1/analytics/ability-order-stats", {
-        hero_id: id, min_unix_timestamp: daysAgo(14), game_mode: "normal", min_ability_upgrades: 12, min_matches: 20,
-    })).catch(() => null);
+    const skills = cache.live(`abilities-${id}`, () => api.get("/v1/analytics/ability-order-stats", skillQuery(id))).catch(() => null);
     return { skills, builds: winningBuilds({ S, api, live: cache.live }, id).catch(() => null) };
 
 }

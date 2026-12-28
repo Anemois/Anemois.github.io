@@ -15,7 +15,8 @@ export const METRICS = [
     { k: "hs", group: "Aim", label: "Headshots", sub: "of hero hits", metric: "crit_shot_rate", w: 0.5, aim: true, get: (r) => r.max_hero_bullets_hit_crit / Math.max(1, r.max_hero_bullets_hit), fmt: "pct" },
 ];
 
-const LEVELS = [1, 5, 10, 25, 50, 75, 90, 95, 99];
+// the percentiles the API gives of each metric
+export const LEVELS = [1, 5, 10, 25, 50, 75, 90, 95, 99];
 
 
 // Where a value sits among single games of typical players (0 to 100), read off the nine

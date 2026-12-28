@@ -266,8 +266,12 @@ Checked with `speed.mjs` on the same recording. A goal that breaks its line isn'
    first run after the merge. Two changes to the list above: `lineup` holds this week and the one before added up, not 28
    days (those are in each hero's file), and `items/all` holds the whole shelf's numbers, so the shelf needs one file, not three
 3. **The job answers in advance.** Skill orders, winning builds, typical players, ladders and patches into their files.
-   Done when: a second run against the recorded API asks for no build it already has, each file equals what the page works
-   out today from the live answers (test), one failed call keeps the old file, and the job takes under 60 s. Status: open
+   Done when: a second run against the recorded API asks for no build it already has, each file equals what the page
+   works out today from the live answers (test), one failed call keeps the old file, and the job takes under 60 s.
+   Status: done Dec 29, on claude-auto (GitHub's own machine not timed yet). Changes to the text above: skill orders,
+   typical players and the builds' records take turns, a sixth of each an hour (they cover two weeks and a month), so
+   the first fill takes about three hours; `typical` is six files, as players without a rank read "all"; a hero's file
+   also has the patch lines that name them, so its page needs no `patches`
 4. **The page reads the small files.** `data/db.js` (index, files, IndexedDB, stored first, age shown) behind the lookups
    the papers use now; board, line-up, hero, shelf, wire, ladder and patches on it; first requests from `<head>`; falls
    back to `snapshot.json` while the branch has no `v2/`. Done when: these screens meet the budget, cold and warm, and

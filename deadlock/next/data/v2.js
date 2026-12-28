@@ -11,6 +11,13 @@
 //   items/<slot>     one shelf's records: the numbers, what the items do, who buys them
 //   pro/<group>      one group of pros over 7, 30 and 90 days
 //   reels            the newest pro matches
+//   ladder/<region>  the ranked ladder's names, accounts and heroes
+//   typical/<rank>   typical players of every hero: what the scores are read against (also all, brawl)
+//   patches          the newest patch notes
+//
+// The last three, and in the others the skill orders, the builds that win and the patch lines of a hero,
+// are answers the job asks for in advance (deadlock/answers.js). One that never came is left out of its
+// file, so a page can tell "not known" (undefined) from "there is none" (null or an empty list).
 //
 // The rules of the format:
 //   - columns, never one object a row: {id: [..], games: [..], wins: [..]}.
@@ -24,8 +31,9 @@
 import { slug, makeLookups } from "./lookups.js";
 import { RANKS } from "./heroline.js";
 import { heroFile } from "./herofile.js";
-import { heroPros } from "./heroagainst.js";
+import { heroPros, changesIn } from "./heroagainst.js";
 import { TYPES, itemRecord } from "./items.js";
+import { METRICS, LEVELS } from "./scores.js";
 
 export const VERSION = 1;
 export const GROUPS = ["pro", "e6", "dlns"];
@@ -106,13 +114,20 @@ function fill(list, key, rows) {
 
 // ---------------------------------------------------------------- pack
 
-// A snapshot -> {name: content} for every file. `S` is left as it is.
-export function pack(S) {
+// A snapshot -> {name: content} for every file. `S` is left as it is. `A`: the answers asked in advance
+// (deadlock/answers.js), as the page's own functions give them:
+//   ladders[region]   wantedRow's rows
+//   typical[rank]     the API's rows, one a hero
+//   patches           patchPile's list
+//   orders[hero]      skillOrders' answer
+//   builds[hero]      {file: winningBuilds' answer, pro, e6, dlns: proWinningBuilds' on that hero}
+//   wins[group]       proWinningBuilds' answer over every hero
+export function pack(S, A = {}) {
 
     const G = S.general, look = makeLookups(S);
     const heroes = look.heroIds(), items = look.itemIds();
     const place = new Map(items.map((id, i) => [id, i]));
-    const env = { S, G, look, heroes, items, place, known: (id) => place.has(id) };
+    const env = { S, G, A, look, heroes, items, place, known: (id) => place.has(id) };
 
     const out = { boot: packBoot(env), lineup: packLineup(env), "items/all": packShelf(env, items) };
     for(const id of heroes)
@@ -123,6 +138,12 @@ export function pack(S) {
         if(S.pro?.cohorts?.[g])
             out[`pro/${g}`] = packPro(env, g);
     out.reels = packMatches(S.pro?.recent || []);
+    for(const [region, rows] of Object.entries(A.ladders || {}))
+        out[`ladder/${region}`] = packLadder(rows);
+    for(const [rank, rows] of Object.entries(A.typical || {}))
+        out[`typical/${rank}`] = packTypical(rows);
+    if(A.patches)
+        out.patches = { t: steps(A.patches.map((p) => p.t)), ...columns(A.patches, { title: (p) => p.title, link: (p) => p.link || "", lines: (p) => p.lines }) };
     return out;
 
 }
@@ -179,15 +200,19 @@ function packLineup({ G, heroes }) {
 }
 
 
-function packHero({ S, G, look, heroes, place, known }, id) {
+function packHero({ S, G, A, look, heroes, place, known }, id) {
 
     const hero = S.assets.heroes[id], ranks = RANKS.map((r) => r.key).filter((k) => G.groups[k]);
+    const orders = A.orders?.[id], wins = A.builds?.[id];
     const own = (k) => G.groups[k].heroes.find((h) => h.hero_id === id);
     const card = {
         ...(hero.role ? { role: hero.role } : {}), ...(hero.tags?.length ? { tags: hero.tags } : {}), ...(hero.complexity ? { complexity: hero.complexity } : {}),
         abilities: columns((hero.abilities || []).map((a) => ({ id: a, ...S.assets.abilities[a] })), { id: (a) => a.id, name: (a) => a.name, icon: (a) => cutUrl(a.icon) }),
+        ...(orders !== undefined ? { orders: orders && packOrders(orders) } : {}),
+        ...(wins ? { builds: packBuilds(S, place, wins) } : {}),
+        ...(A.patches ? { changes: changesIn(A.patches, [hero.name, ...(hero.abilities || []).map((a) => S.assets.abilities[a]?.name)]) } : {}),
     };
-    // a hero nobody plays yet has only the card
+    // a hero nobody plays yet has no numbers
     if(!ranks.some(own))
         return card;
 
@@ -219,6 +244,53 @@ function packHero({ S, G, look, heroes, place, known }, id) {
         ...(pros ? { pros: { players: columns(pros.players, { id: (p) => p.id, name: (p) => p.name, games: (p) => p.games }),
             matches: columns(pros.recent, { id: (m) => m.id, t: (m) => m.t, won: (m) => (m.won ? 1 : 0), k: (m) => m.k, d: (m) => m.d, a: (m) => m.a, name: (m) => m.name }) } } : {}),
     };
+
+}
+
+
+// The two skill orders: the abilities once, then each order as one digit a point, its ability's place
+function packOrders({ top, best }) {
+
+    const ability = [...new Set([top, best].filter(Boolean).flatMap((o) => o.steps.map((s) => s.id)))];
+    const one = (o) => o && { games: o.matches, wins: o.wins, steps: o.steps.map((s) => ability.indexOf(s.id)).join("") };
+    return { ability, top: one(top), best: one(best) };
+
+}
+
+
+// Lists of real builds, {list name: [build]}: what is in a build stands once, however many lists show it.
+// A build's skill order is one digit a point: its ability's place among the hero's, plus 4 for an upgrade.
+// `hero` only where the builds are for several.
+function packBuilds(S, place, lists) {
+
+    const all = new Map(Object.values(lists).flat().map((b) => [b.id, b])), builds = [...all.values()], at = [...all.keys()];
+    const by = [...new Map(builds.filter((b) => b.author).map((b) => [b.author.id, b.author])).values()];
+    const cats = builds.flatMap((b) => b.cats), own = (b) => S.assets.heroes[b.hero].abilities;
+    return {
+        ...columns(builds, { ...(lists.all ? { hero: (b) => b.hero } : {}), id: (b) => b.id, name: (b) => b.name, by: (b) => by.findIndex((a) => a.id === b.author?.id) + 1, cats: (b) => b.cats.length,
+            skills: (b) => b.skills.map((s) => own(b).indexOf(s.id) + (s.up ? 4 : 0)).join("") }),
+        cat: columns(cats, { name: (c) => c.name, items: (c) => c.items.map((i) => place.get(i)) }),
+        author: columns(by, { id: (a) => a.id, name: (a) => a.name, badge: (a) => a.badge }),
+        lists: Object.fromEntries(Object.entries(lists).map(([name, list]) => [name, columns(list, { build: (b) => at.indexOf(b.id), wins: (b) => b.wins, games: (b) => b.matches, players: (b) => b.players,
+            ...(name === "file" ? { eternus: (b) => (b.group === "eternus" ? 1 : 0) } : {}) })])),
+    };
+
+}
+
+
+// A region's ladder. `id`: the account, 0 when the name fits none or several (`shared`: how many)
+function packLadder(rows) {
+
+    return { rank: steps(rows.map((r) => r.rank)), ...columns(rows, { name: (r) => r.name, id: (r) => r.id || 0, shared: (r) => r.shared, dlns: (r) => (r.dlns ? 1 : 0), heroes: (r) => r.heroes }) };
+
+}
+
+
+// Typical players: for each measure the scores read, nine percentiles a hero, one hero after the other
+function packTypical(rows) {
+
+    const four = (x) => (x == null ? null : Number(x.toPrecision(4)));
+    return { hero: rows.map((r) => r.bucket), ...Object.fromEntries(METRICS.map(({ metric }) => [metric, rows.flatMap((r) => LEVELS.map((l) => four(r[metric]?.["percentile" + l])))])) };
 
 }
 
@@ -273,7 +345,7 @@ function packRecords(env, items) {
 }
 
 
-function packPro({ S, place }, group) {
+function packPro({ S, A, place }, group) {
 
     const P = S.pro;
     const table = (c, from, end) => ({
@@ -291,8 +363,12 @@ function packPro({ S, place }, group) {
         ranges[days] = table(r.cohorts[group], r.from - clock > 60 ? r.from : 0, P.window.to);
 
     }
+    const wins = A.wins?.[group], shown = [...new Set((wins || []).map((b) => b.hero))];
     return {
         ranges,
+        // the builds that win over every hero, and the abilities of the heroes they are for
+        ...(wins ? { builds: packBuilds(S, place, { all: wins }),
+            abilities: columns(shown.flatMap((h) => S.assets.heroes[h].abilities.map((a) => ({ h, a, ...S.assets.abilities[a] }))), { hero: (x) => x.h, id: (x) => x.a, name: (x) => x.name, icon: (x) => cutUrl(x.icon) }) } : {}),
         people: columns(P.players, { id: (p) => p.account_id, name: (p) => p.name, dlns: (p) => (p.dlns ? 1 : 0), e6: (p) => (p.e6 ? 1 : 0), games: (p) => p.games, wins: (p) => p.wins, heroes: (p) => p.heroes.map(([h]) => h) }),
         // picks a week, all pros together and each hero's
         weeks: { picks: P.weeks.picks, hero: Object.keys(P.weeks.heroes).map(Number), games: Object.values(P.weeks.heroes).map((w) => w.map(([g]) => g)) },
@@ -328,6 +404,13 @@ function packMatches(list) {
 //   S.general.weeks[hero]  {now: [wins, games], before: [..]}: this week and the one before (lineup)
 //   S.heroes[id]           {ranks: {all: {place, of, average}}, pros}: heroFile's place, of and average,
 //                          and heroPros' answer (hero/<id>)
+// And these take the place of calls to the API:
+//   S.heroes[id]           also {orders, builds, wire: {pro, e6, dlns}, changes}: skillOrders', winningBuilds',
+//                          proWinningBuilds' (on that hero) and heroChanges' answers (hero/<id>)
+//   S.pro.wins[group]      proWinningBuilds' answer over every hero (pro/<group>)
+//   S.ladders[region]      wantedWall's `rows` (ladder/<region>)
+//   S.typical[rank]        {hero: row}, the `dists` of scores.js (typical/<rank>)
+//   S.patches              patchPile's list, but of all 20: a page shows SHOWN (patches)
 export function unpack(files, t = 0) {
 
     const S = { generated_at: t, assets: { heroes: {}, items: {}, abilities: {} }, general: { groups: {} }, pro: {}, heroes: {} };
@@ -342,6 +425,20 @@ export function unpack(files, t = 0) {
     each("pro", openPro);
     if(files.reels)
         S.pro.recent = openMatches(files.reels);
+    each("ladder", (_, { rank, name, id, shared, dlns, heroes }, k) => {
+
+        const ranks = walked(rank);
+        (S.ladders ||= {})[k] = rowsOf(ranks, (i) => ({ rank: ranks[i], name: name[i], id: id[i] || null, shared: shared[i], dlns: !!dlns[i], heroes: heroes[i] }));
+
+    });
+    each("typical", (_, F, k) => ((S.typical ||= {})[k] = Object.fromEntries(F.hero.map((h, i) => [h, { bucket: h,
+        ...Object.fromEntries(METRICS.map(({ metric }) => [metric, Object.fromEntries(LEVELS.map((l, n) => ["percentile" + l, F[metric][i * LEVELS.length + n]]))])) }]))));
+    if(files.patches) {
+
+        const P = files.patches, t = walked(P.t);
+        S.patches = rowsOf(t, (i) => ({ title: P.title[i], t: t[i], lines: P.lines[i], link: P.link[i] || null }));
+
+    }
     return S;
 
 }
@@ -401,8 +498,21 @@ function openHero({ S, G, id: item }, F, name) {
     const id = Number(name), A = F.abilities;
     Object.assign(S.assets.heroes[id], { complexity: F.complexity ?? null, tags: F.tags || [], role: F.role || "", abilities: A.id });
     A.id.forEach((a, i) => (S.assets.abilities[a] = { name: A.name[i], icon: fullUrl(A.icon[i]) }));
-    if(!F.ranks)
+    const { file, ...wire } = F.builds ? openBuilds(S, F.builds, item, () => id) : {};
+    // undefined: never asked, or it never came. null: there is none
+    const asked = {
+        ...(F.orders !== undefined ? { orders: F.orders && openOrders(F.orders) } : {}),
+        ...(F.builds ? { builds: file, wire } : {}),
+        ...(F.changes ? { changes: F.changes } : {}),
+    };
+    if(!F.ranks) {
+
+        // only when there is something: a hero without a row here has nothing ready
+        if(Object.keys(asked).length)
+            S.heroes[id] = asked;
         return;
+
+    }
 
     const R = F.ranks, V = F.average;
     // the heroes met at high ranks first: their wins and games only
@@ -411,6 +521,7 @@ function openHero({ S, G, id: item }, F, name) {
             fill(group(G, key).heroes, "hero_id", F.strong.hero.map((hero_id, i) => ({ hero_id, matches: F.strong[key].games[i], wins: F.strong[key].wins[i] })).filter((h) => h.matches));
     R.rank.forEach((key, i) => R.games[i] && fill(group(G, key, R.rows[i]).heroes, "hero_id", [heroRow(id, R, i, R.rows[i])]));
     S.heroes[id] = {
+        ...asked,
         ranks: Object.fromEntries(R.rank.map((key, i) => [key, { place: R.place[i], of: V.heroes[i], average: { pick: V.pick[i], ban: V.ban[i], kda: V.kda[i], nw: V.nw[i], dmg: V.dmg[i] } }])),
         pros: F.pros ? {
             players: rowsOf(F.pros.players.id, (i) => ({ id: F.pros.players.id[i], name: F.pros.players.name[i], games: F.pros.players.games[i] })),
@@ -438,6 +549,41 @@ function openHero({ S, G, id: item }, F, name) {
     }
     if(F.path)
         (((S.pro.cohorts ||= {}).pro ||= {}).builds ||= {})[id] = openBuild(F.path, item);
+
+}
+
+
+function openOrders({ ability, top, best }) {
+
+    const one = (o) => {
+
+        const seen = {};
+        return o && { wins: o.wins, matches: o.games, steps: [...o.steps].map((n) => ({ id: ability[n], up: (seen[n] = (seen[n] ?? -1) + 1) })) };
+
+    };
+    return { top: one(top), best: one(best) };
+
+}
+
+
+// {list name: [build]}, as winningBuilds gives them. `heroOf(i)`: the hero of build i
+function openBuilds(S, B, item, heroOf) {
+
+    let at = 0;
+    const contents = B.id.map((id, i) => {
+
+        const hero = heroOf(i), own = S.assets.heroes[hero].abilities, tier = {}, a = B.by[i] - 1;
+        const cats = Array.from({ length: B.cats[i] }, () => ({ name: B.cat.name[at], items: B.cat.items[at++].map(item) }));
+        return { id, hero, name: B.name[i], author: a < 0 ? null : { id: B.author.id[a], name: B.author.name[a], badge: B.author.badge[a] }, cats,
+            skills: [...B.skills[i]].map((n) => ({ id: own[n % 4], up: n < 4 ? 0 : (tier[n] = (tier[n] || 0) + 1) })) };
+
+    });
+    return Object.fromEntries(Object.entries(B.lists).map(([name, L]) => [name, rowsOf(L.build, (i) => {
+
+        const { id, hero, name, ...rest } = contents[L.build[i]];
+        return { id, hero, name, group: L.eternus?.[i] ? "eternus" : "pro", wins: L.wins[i], matches: L.games[i], players: L.players[i], ...rest };
+
+    })]));
 
 }
 
@@ -503,6 +649,15 @@ function openPro({ S, id: item }, F, key) {
         }
         else
             ((P.ranges ||= {})[days] ||= { from: c.from || S.generated_at - days * DAY, cohorts: {} }).cohorts[key] = cohort(c);
+
+    }
+    if(F.builds) {
+
+        const A = F.abilities;
+        for(const h of new Set(A.hero))
+            S.assets.heroes[h].abilities = A.id.filter((_, i) => A.hero[i] === h);
+        A.id.forEach((a, i) => (S.assets.abilities[a] = { name: A.name[i], icon: fullUrl(A.icon[i]) }));
+        (P.wins ||= {})[key] = openBuilds(S, F.builds, item, (i) => F.builds.hero[i]).all;
 
     }
     const W = F.weeks, who = F.people;

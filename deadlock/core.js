@@ -65,6 +65,36 @@ export function makeClient({ base = API, fetchImpl = globalThis.fetch, log = () 
     return { get, gql, calls: () => calls };
 }
 
+// At most `n` jobs at a time: gate(work) runs it when there is room. Those marked `last` wait until
+// nothing else does.
+export function makeGate(n) {
+
+    let free = n;
+    const first = [], later = [];
+    return async (work, last = false) => {
+
+        if(free)
+            free--;
+        else
+            await new Promise((r) => (last ? later : first).push(r));
+        try {
+
+            return await work();
+
+        }
+        finally {
+
+            // whoever waits takes this place
+            const next = first.shift() || later.shift();
+            next ? next() : free++;
+
+        }
+
+    };
+
+}
+
+
 // ---------------------------------------------------------------- Assets
 // Item descriptions come as HTML with game markup: keep the words, cut to one short paragraph.
 function plainText(html) {
@@ -673,35 +703,31 @@ export async function fetchGeneral(api, { days = 7, now = Math.floor(Date.now() 
     const since = now - days * DAY;
     const common = { min_unix_timestamp: since, game_mode: "normal", match_mode: "ranked" };
 
-    log("  hero stats by rank");
-    const heroRows = await api.get("/v1/analytics/hero-stats", { ...common, bucket: "avg_badge" });
-    log("  hero bans");
-    const bans = await api.get("/v1/analytics/hero-ban-stats", common).catch((e) => (log("  bans skipped: " + e.message), []));
-    log("  items");
-    const items = await api.get("/v1/analytics/item-stats", common);
-    log("  items by buy minute");
-    const byMinute = await api.get("/v1/analytics/item-stats", { ...common, bucket: "game_time_min" }).catch((e) => (log("  buy minutes skipped: " + e.message), []));
-    const timing = itemTiming(byMinute);
-    log("  counters and synergies (Ascendant+ lobbies)");
+    // a few at a time: one after the other they took 90 s when the API was slow. An optional one that fails
+    // leaves its part empty
+    const gate = makeGate(4);
+    const ask = (path, params) => gate(() => api.get(path, params));
+    const maybe = (what, path, params) => ask(path, params).catch((e) => (log(`  ${what} skipped: ` + e.message), []));
     const hiCommon = { ...common, min_average_badge: 101 };
-    const counters = await api.get("/v1/analytics/hero-counter-stats", { ...hiCommon, min_matches: 50 });
-    const synergies = await api.get("/v1/analytics/hero-synergy-stats", { ...hiCommon, min_matches: 50 });
-    log("  items per hero");
-    const heroItems = await api.get("/v1/analytics/item-stats", { ...common, bucket: "hero" }).catch((e) => (log("  items per hero skipped: " + e.message), []));
     // the match analysis judges big item timings against players of the match's own rank: an
     // Eternus player buys them minutes before the all-rank average
-    log("  big item timings per hero, by rank");
-    const rankItems = {};
-    for(const g of RANK_GROUPS.filter((x) => x.key !== "all"))
-        rankItems[g.key] = await api.get("/v1/analytics/item-stats", { ...common, bucket: "hero", min_average_badge: g.min, max_average_badge: g.max }).catch((e) => (log(`  ${g.key} item timings skipped: ` + e.message), []));
-    log("  win rate by match length");
-    const lengths = [];
-    for(const [lo, hi] of LENGTHS)
-        lengths.push(await api.get("/v1/analytics/hero-stats", { ...common, min_duration_s: lo || undefined, max_duration_s: hi ?? undefined }).catch((e) => (log("  length skipped: " + e.message), [])));
-    log("  daily win rates, 4 weeks");
-    const daily = await api.get("/v1/analytics/hero-stats", { ...common, min_unix_timestamp: now - 28 * DAY, bucket: "start_time_day" }).catch((e) => (log("  daily skipped: " + e.message), []));
-    log("  patch notes");
-    const patches = await api.get("/v1/patches").catch((e) => (log("  patches skipped: " + e.message), []));
+    const ranked = RANK_GROUPS.filter((x) => x.key !== "all");
+    log("  heroes, items, matchups, lengths, days and patch notes");
+    const [heroRows, bans, items, byMinute, counters, synergies, heroItems, byRank, lengths, daily, patches] = await Promise.all([
+        ask("/v1/analytics/hero-stats", { ...common, bucket: "avg_badge" }),
+        maybe("bans", "/v1/analytics/hero-ban-stats", common),
+        ask("/v1/analytics/item-stats", common),
+        maybe("buy minutes", "/v1/analytics/item-stats", { ...common, bucket: "game_time_min" }),
+        // counters and synergies: Ascendant+ lobbies
+        ask("/v1/analytics/hero-counter-stats", { ...hiCommon, min_matches: 50 }),
+        ask("/v1/analytics/hero-synergy-stats", { ...hiCommon, min_matches: 50 }),
+        maybe("items per hero", "/v1/analytics/item-stats", { ...common, bucket: "hero" }),
+        Promise.all(ranked.map((g) => maybe(`${g.key} item timings`, "/v1/analytics/item-stats", { ...common, bucket: "hero", min_average_badge: g.min, max_average_badge: g.max }))),
+        Promise.all(LENGTHS.map(([lo, hi]) => maybe("length", "/v1/analytics/hero-stats", { ...common, min_duration_s: lo || undefined, max_duration_s: hi ?? undefined }))),
+        maybe("daily", "/v1/analytics/hero-stats", { ...common, min_unix_timestamp: now - 28 * DAY, bucket: "start_time_day" }),
+        maybe("patches", "/v1/patches"),
+    ]);
+    const timing = itemTiming(byMinute), rankItems = Object.fromEntries(ranked.map((g, i) => [g.key, byRank[i]]));
 
     // Fold avg-badge buckets into the rank groups.
     const groups = {};

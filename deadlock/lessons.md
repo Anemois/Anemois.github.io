@@ -82,6 +82,10 @@ history.md and one short rule here.
   measures it afterwards (`hourly.mjs`).
 - A file named by its content must hold no clock: "30 days ago" as a time renames it every hour. The reader works
   such a time out from the index.
+- An answer that is empty, or under half of the last one, is a fault more often than news: keep the last one for a
+  day. A part that fails never stops the others, and all of them share one time limit (`answers.js`).
+- The API's heavy questions take 1 s or 20, by the hour of the day. Slow ones take turns, and none may hold up the rest.
+- "Not asked yet" and "there is none" are two answers. A file that mixes them makes a page say something false.
 - Round an average once, to the digits the papers print. Rounded to one digit more and then printed, some turn out
   different.
 - A new module reached from deadlock.js goes in index.html's modulepreload

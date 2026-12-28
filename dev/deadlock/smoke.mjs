@@ -294,7 +294,7 @@ try {
     {
         const pro = (await page("#/pro")).html;
         const ids = [...pro.matchAll(/class="wb-id">(\d+)</g)].map((m) => Number(m[1]));
-        expect(ids.length === 6 && ids[0] === 5011 && ids.every((b) => b % 1000 !== 14 && b % 1000 !== 13) && /Pro builds that win/.test(pro) && /class="wb-hero"/.test(pro) && /class="wb-skills"/.test(pro),
+        expect(ids.length === 6 && ids[0] === 30011 && ids.every((b) => b % 1000 !== 14 && b % 1000 !== 13) && /Pro builds that win/.test(pro) && /class="wb-hero"/.test(pro) && /class="wb-skills"/.test(pro),
             `pro: winning builds missing, out of order or a losing build listed (${ids.join(", ")})`);
         const one = (await page("#/pro?hero=test-hero-2")).html;
         const ids2 = [...one.matchAll(/class="wb-id">(\d+)</g)].map((m) => Number(m[1]));

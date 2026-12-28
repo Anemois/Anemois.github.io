@@ -67,12 +67,12 @@ export function wantedRow(e, pros = {}) {
 }
 
 
-// The wall for `state` from the ladder `got` ({entries, error, hero}): the posters, the page of the list,
+// The wall for `state` from the ladder `got` ({entries, error, hero}, or {rows} already read): the posters, the page of the list,
 // how many pages there are, and what to say when there is nothing. `S`: the snapshot (for the pros).
 export function wantedWall(S, got, state) {
 
     const pros = Object.fromEntries((S?.pro?.players || []).map((p) => [p.account_id, p]));
-    const all = (got?.entries || []).map((e) => wantedRow(e, pros));
+    const all = got?.rows || (got?.entries || []).map((e) => wantedRow(e, pros));
     const pages = Math.ceil(all.length / PAGE);
     const page = Math.min(state.page, Math.max(0, pages - 1));
     return {

@@ -39,13 +39,13 @@ export function patchAddress({ p = 0 } = {}) {
 }
 
 
-// The API's list as the typewriter's pile: newest first, at most SHOWN. Each: its title, when
+// The API's list as the typewriter's pile: newest first, at most `most`. Each: its title, when
 // (seconds), its lines (a "- " in front marks a change, none a heading) and the forum link or null.
-export function patchPile(list) {
+export function patchPile(list, most = SHOWN) {
 
     return [...(Array.isArray(list) ? list : [])]
         .sort((a, b) => Date.parse(b.pub_date) - Date.parse(a.pub_date))
-        .slice(0, SHOWN)
+        .slice(0, most)
         .map((p) => ({ title: String(p.title || ""), t: Date.parse(p.pub_date) / 1000, lines: patchLines(p.content_encoded), link: safeLink(p.link) }));
 
 }

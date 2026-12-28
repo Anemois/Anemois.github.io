@@ -32,6 +32,11 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 3: the job answers in advance.** `deadlock/answers.js` asks, `v2.js` packs, `dev/deadlock/answers.mjs` holds
+  every answer against the page's own calls (fake API, or `REAL=1` on a recording). The API was slow that evening: the old
+  job took 95 s there, now 57 (first run) and 52 (usual; 40 calls, were 24), as calls go four at a time. The answers get 25 s in
+  all; the rest waits an hour. Zipped KB: hero 4.2 at most, pros 6.7, ladder 14.0, typical 5.6, patches 3.9. For goal 4: what
+  `unpack` gives is listed at its head; `undefined` means "not asked yet", so ask live. A hero's own ladder stays live.
 - **Dec 29, goal 2: one small file per screen.** `next/data/v2.js` packs and unpacks, `files.js` writes `v2/`,
   `dev/deadlock/files.mjs` types every paper from both. Zipped KB: index 0.7, boot 4.7, line-up 4.2, hero 2.5, shelf 2.9,
   a shelf's records 10, pros 5.1, reels 5.9. Goal 4 finds what still has to change in the page at the head of `unpack`.
