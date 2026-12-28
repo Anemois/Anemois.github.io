@@ -7,7 +7,7 @@
 //     reduced motion cuts, and every place stays under 100 draw calls,
 //   - the board is the menu: eight leads, each with a readable label lined up under its picture and
 //     clear of the others; pointing at one or reaching its label with Tab lifts it; the suspect
-//     walks to the cabinet by mouse, touch and keyboard, the others open today's pages; the labels
+//     walks to the cabinet by mouse, touch and keyboard, the others to their places; the labels
 //     hide away from the board,
 //   - the snapshot loads while the room builds: with one at hand the office holds it as soon as it
 //     draws, and with no snapshot and no API the office still opens and says it has none,
@@ -49,13 +49,15 @@
 //     touch and arrow keys, each opens by its address, and a player picked keeps to their own,
 //   - the wanted wall (ONLY=wanted): the poster leads to the wall by mouse, touch and keyboard; nine
 //     posters, the first biggest; every region, a hero, both pages; a poster's file and Back; a failed call,
+//   - the typewriter (ONLY=typewriter): the memo leads to it; the newest patch typed in, skipped by a click or
+//     a key; fifteen patches fed in from the holder; links, a hero's file, a failed call and an empty list,
 //   - the wire (ONLY=wire): the clipping leads to the telephone and the wire machine by mouse, touch and
 //     keyboard; the report is fed in as paper on arrival and for another group; groups, ranges, the heroes'
 //     order and a picked hero keep their addresses; build ids; a hero's file and Back; an empty group says so,
 //   - saves a picture of each width, at rest and with a lead lifted.
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
-//   ONLY=wanted|wire|item|shelf|board|table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
+//   ONLY=typewriter|wanted|wire|item|shelf|board|table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
 //   SHOTS=/some/dir node dev/deadlock/office.mjs  where the pictures go (default /tmp/office-shots)
 //
 // Needs Playwright with Chromium, or playwright-core plus @sparticuz/chromium in the folder named
@@ -379,7 +381,8 @@ async function leads(browser, base, size) {
         fail(`${w}px: leads are ${boxes.map((b) => b.id).join()}`);
     for(const b of boxes) {
 
-        if(b.href !== (["players", "heroes", "matches", "board", "items", "pro", "leaderboard"].includes(b.id) ? `#/${b.id}` : `../index.html#/${b.id}`))
+        // every lead walks to its place in the room now (the memo to the typewriter last)
+        if(b.href !== `#/${b.id}`)
             fail(`${w}px: the ${b.id} label links to ${b.href}`);
         if(b.size < 10.5)
             fail(`${w}px: the ${b.id} label is ${b.size}px, too small to read`);
@@ -428,12 +431,10 @@ async function leads(browser, base, size) {
         await still(tab);
         if(!(await labelBoxes(tab)).shown)
             fail(`${w}px: the lead labels didn't come back with the board`);
-        // a click on another lead loads today's page for it (whose own errors aren't this test's)
-        for(const e of tab.errors)
-            fail(`${w}px: ${e}`);
-        tab.errors = [];
+        // a click on the memo walks to the typewriter
         const clip = pictureOf(boxes.find((b) => b.id === "patches"));
-        await Promise.all([tab.waitForRequest((r) => r.isNavigationRequest() && /\/deadlock\/index\.html$/.test(r.url()), {timeout: 10000}).catch(() => fail(`${w}px: a click on the memo didn't open #/patches`)), tab.mouse.click(clip.x, clip.y)]);
+        await tab.mouse.click(clip.x, clip.y);
+        await tab.waitForFunction(() => location.hash === "#/patches", null, {timeout: 10000}).catch(() => fail(`${w}px: a click on the memo didn't walk to #/patches`));
 
     }
     for(const e of tab.errors)
@@ -2023,6 +2024,176 @@ async function wire(browser, base, [w, h], mock) {
 }
 
 
+// The typewriter (ONLY=typewriter): the typed memo on the board leads to the typewriter by mouse, touch
+// and keyboard; the newest patch is typed onto the sheet as you arrive, and a click skips the typing; the
+// sheet holds its title, date, lines, name links and forum link; the holder holds fifteen of the sixteen
+// patches, and picking one feeds it in (in place, so Back returns to the board); a link elsewhere is not
+// shown; a hero's name opens their file and Back returns; a failed call and an empty list say so.
+async function typewriterPart(browser, base, [w, h], mock) {
+
+    const S = {...structuredClone(await fakeSnapshot(mock)), generated_at: Math.floor(Date.now() / 1000)};
+    const phone = w < 500, errors = [];
+    const say = (msg) => fail(`${w}px typewriter: ${msg}`);
+    const open = async (hash, patches = null) => {
+
+        const tab = await browser.newPage({viewport: {width: w, height: h}, hasTouch: phone});
+        tab.on("pageerror", (e) => errors.push(e.message));
+        await tab.route("**/*", (route) => new URL(route.request().url()).host === "fake-snap"
+            ? route.fulfill({contentType: "application/json", body: JSON.stringify(S)}) : offline(route));
+        if(patches)
+            await tab.route("**/v1/patches*", (route) => route.fulfill(patches));
+        await tab.goto(base + `deadlock/next/index.html?api=${mock}&data=http://fake-snap/snap` + hash);
+        await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000});
+        return tab;
+
+    };
+    const rest = (tab, what) => tab.waitForFunction(() => window.office.place === "typewriter" && !window.office.moving && !document.getElementById("typewriter").classList.contains("away"), null, {timeout: 30000, polling: 200})
+        .catch(() => say(`${what}: it never came to rest at the typewriter`));
+    const shot = (tab, name) => tab.screenshot({path: path.join(shots, `typewriter-${name}-${w}.png`)});
+    const sheet = (tab) => tab.evaluate(() => document.querySelector(".tw-page").innerText);
+    const typed = (tab) => tab.waitForFunction(() => document.querySelector(".tw-page h3, .tw-page .nothing:not(:empty)") && !/Rolling in/.test(document.querySelector(".tw-page").innerText), null, {timeout: 20000}).catch(() => say("nothing was typed on the sheet"));
+    const press = (tab, loc) => (phone ? loc.tap() : loc.click());
+    // the pile on a phone opens from its button first
+    const slip = async (tab, i) => {
+
+        if(phone && !(await tab.evaluate(() => document.getElementById("typewriter").classList.contains("open"))))
+            await tab.locator(".tw-more").tap();
+        return tab.locator(".tw-slips a").nth(i);
+
+    };
+
+    // the memo's label walks to the typewriter; the newest patch is typed in as you arrive
+    let tab = await open("#/");
+    const label = tab.locator('#leads a[href="#/patches"]');
+    if(!(await label.count()))
+        say("the board has no label leading to the typewriter");
+    await tab.evaluate(() => (window.officeControl.holdAt = 0.5));
+    await press(tab, label);
+    await tab.waitForFunction(() => window.office.moving && window.office.progress >= 0.45, null, {timeout: 15000}).catch(() => say("no walk to the typewriter"));
+    await shot(tab, "walk");
+    await tab.evaluate(() => window.officeControl.finish());
+    await rest(tab, "from the board");
+    if(await tab.evaluate(() => location.hash) !== "#/patches")
+        say(`the typewriter's address is ${await tab.evaluate(() => location.hash)}`);
+    await typed(tab);
+    const typing = await tab.evaluate(() => document.querySelector(".tw-page").classList.contains("typing"));
+    if(!typing)
+        say("the patch wasn't typed in on arrival");
+    // halfway through the typing: the lines come in one after another
+    await tab.evaluate(() => document.getAnimations().forEach((a) => (a.pause(), (a.currentTime = 450))));
+    await shot(tab, "typing");
+    await tab.evaluate(() => document.getAnimations().forEach((a) => a.play()));
+    // a click on the sheet skips the typing
+    await press(tab, tab.locator(".tw-page"));
+    if(await tab.evaluate(() => document.querySelector(".tw-page").classList.contains("typing")))
+        say("a click on the sheet doesn't skip the typing");
+    const text = await sheet(tab);
+    for(const want of ["Gameplay Update - 12-01-2026", "[ Heroes ]", "Test Hero 3: Ability 3.2 cooldown reduced from 20s to 18s", "Test Item 2: cost reduced", "5 lines", "Read it on the forum"])
+        if(!text.includes(want))
+            say(`the sheet lacks ${JSON.stringify(want)}`);
+    if(await tab.locator('.tw-page a[href="https://forums.playdeadlock.com/threads/1/"]').count() !== 1)
+        say("the forum link isn't on the sheet");
+    if(await tab.evaluate(() => window.office.calls) > 150)
+        say(`${await tab.evaluate(() => window.office.calls)} draw calls at the typewriter`);
+    const box = await tab.evaluate(() => document.querySelector(".tw-sheet").getBoundingClientRect().toJSON());
+    if(box.width < (phone ? 280 : 320) || box.top < 40 || box.bottom > h)
+        say(`the sheet stands at ${JSON.stringify(box)}`);
+    await shot(tab, "rest");
+    // the holder: fifteen slips, newest first; the fourth feeds its patch in, in place
+    if(await tab.locator(".tw-slips a").count() !== 15)
+        say(`the holder holds ${await tab.locator(".tw-slips a").count()} patches, not 15`);
+    if(phone) {
+
+        await tab.locator(".tw-more").tap();
+        await shot(tab, "pile");
+
+    }
+    else {
+
+        const pile = await tab.evaluate(() => document.querySelector(".tw-pile").getBoundingClientRect().toJSON());
+        if(pile.width < 120 || pile.left < box.right - 4)
+            say(`the holder's slips stand at ${JSON.stringify(pile)}, beside a sheet at ${JSON.stringify(box)}`);
+
+    }
+    await press(tab, await slip(tab, 3));
+    await tab.waitForFunction(() => location.hash === "#/patches?p=3", null, {timeout: 5000}).catch(async () => say(`the fourth slip leads to ${await tab.evaluate(() => location.hash)}`));
+    await tab.waitForFunction(() => /old 2/.test(document.querySelector(".tw-page h3")?.textContent || ""), null, {timeout: 5000}).catch(() => say("the fourth patch wasn't fed in"));
+    await tab.evaluate(() => document.getAnimations().forEach((a) => (a.pause(), (a.currentTime = 300))));
+    await shot(tab, "feed");
+    await tab.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
+    // the third has a link that isn't the game's own: no link on its sheet
+    await press(tab, await slip(tab, 2));
+    await tab.waitForFunction(() => /old 1$/.test(document.querySelector(".tw-page h3")?.textContent || ""), null, {timeout: 5000}).catch(() => say("the third patch wasn't fed in"));
+    if(/Read it on the forum/.test(await sheet(tab)))
+        say("a link outside the game's own pages is on the sheet");
+    // a hero's name opens their file; Back returns to the typewriter at the same patch
+    await press(tab, await slip(tab, 0));
+    await tab.waitForFunction(() => /12-01-2026/.test(document.querySelector(".tw-page h3")?.textContent || ""), null, {timeout: 5000}).catch(() => say("the newest patch wasn't fed back in"));
+    await tab.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
+    await press(tab, tab.locator('.tw-page a[href^="#/hero/"]').first());
+    await tab.waitForFunction(() => location.hash.startsWith("#/hero/") && window.office.place === "desk", null, {timeout: 20000}).catch(() => say("a hero's name on the sheet doesn't open their file"));
+    await tab.evaluate(() => window.officeControl.finish());
+    await tab.keyboard.press("Escape");
+    await tab.evaluate(() => window.officeControl.finish());
+    await rest(tab, "back from a hero's file");
+    if(!/^#\/patches(\?p=0)?$/.test(await tab.evaluate(() => location.hash)))
+        say(`Back from a hero's file leaves ${await tab.evaluate(() => location.hash)}`);
+    // Back from the typewriter goes to the board, whatever patch was picked
+    await tab.keyboard.press("Escape");
+    await tab.evaluate(() => window.officeControl.finish());
+    await tab.waitForFunction(() => window.office.place === "board" && location.hash === "#/", null, {timeout: 10000}).catch(async () => say(`Back from the typewriter leaves ${await tab.evaluate(() => location.hash)}`));
+    await tab.close();
+
+    // by keyboard alone: the label takes Enter, a slip takes Enter, Escape returns to the board
+    if(!phone) {
+
+        tab = await open("#/");
+        await tab.locator('#leads a[href="#/patches"]').focus();
+        await tab.keyboard.press("Enter");
+        await tab.waitForTimeout(300);
+        await tab.evaluate(() => window.officeControl.finish());
+        await rest(tab, "by keyboard");
+        await typed(tab);
+        await tab.keyboard.press("ArrowDown");
+        if(await tab.evaluate(() => document.querySelector(".tw-page").classList.contains("typing")))
+            say("a key doesn't skip the typing");
+        await tab.locator(".tw-slips a").nth(1).focus();
+        await tab.keyboard.press("Enter");
+        await tab.waitForFunction(() => location.hash === "#/patches?p=1", null, {timeout: 5000}).catch(() => say("Enter on a slip doesn't feed it in"));
+        await tab.keyboard.press("Escape");
+        await tab.evaluate(() => window.officeControl.finish());
+        await tab.waitForFunction(() => window.office.place === "board", null, {timeout: 10000}).catch(() => say("Escape doesn't return to the board"));
+        await tab.close();
+
+    }
+
+    // opened directly at a patch; a failed call; an empty list
+    tab = await open("#/patches?p=5");
+    await rest(tab, "opened directly");
+    await typed(tab);
+    if(!/old 4/.test(await sheet(tab)))
+        say(`#/patches?p=5 opens on ${JSON.stringify((await sheet(tab)).slice(0, 80))}`);
+    await tab.close();
+    tab = await open("#/patches", {status: 404, contentType: "application/json", body: "{}"});
+    await rest(tab, "with a failed call");
+    await typed(tab);
+    if(!/Could not load the patch notes/.test(await sheet(tab)) || !(await tab.locator(".tw-page .retry").count()))
+        say(`a failed call reads ${JSON.stringify((await sheet(tab)).slice(0, 120))}`);
+    await shot(tab, "failed");
+    await tab.close();
+    tab = await open("#/patches", {status: 200, contentType: "application/json", body: "[]"});
+    await rest(tab, "with no patches");
+    await typed(tab);
+    if(!/No patch notes came in/.test(await sheet(tab)))
+        say(`an empty list reads ${JSON.stringify((await sheet(tab)).slice(0, 120))}`);
+    await tab.close();
+    for(const e of errors)
+        say(e);
+    console.log(`${w}px typewriter: memo to the machine and back by mouse, touch and keys; typed in on arrival and skipped; 15 patches fed in from the holder; links, a hero's file, a failed call and an empty list`);
+
+}
+
+
 // The wanted wall (ONLY=wanted): the wanted poster on the board leads to the posters on the back wall
 // by mouse, touch and keyboard; the first nine on the mock ladder hang on posters (the first the biggest),
 // the list holds the page's hundred ranks and its pager reaches the rest; every region and a hero's
@@ -2895,6 +3066,8 @@ try {
             await Promise.all(SIZES.map((size) => wire(browser, base, size, `http://127.0.0.1:${mockPort}`)));
         if(wanted("wanted"))
             await Promise.all(SIZES.map((size) => wantedWall(browser, base, size, `http://127.0.0.1:${mockPort}`)));
+        if(wanted("typewriter"))
+            await Promise.all(SIZES.map((size) => typewriterPart(browser, base, size, `http://127.0.0.1:${mockPort}`)));
         if(wanted("table"))
             for(const size of SIZES)
                 await mapTable(browser, base, size);

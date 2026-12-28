@@ -1,5 +1,5 @@
 // The eight leads on the board, in board order (top row left to right, then the bottom row).
-// `place` is the station in the room a lead walks to; a lead without one opens today's page.
+// `place` is the station in the room a lead walks to.
 // No DOM and no 3D here, so the board, the labels and the plain page all read the same list.
 
 export const LEADS = [
@@ -10,5 +10,5 @@ export const LEADS = [
     {id: "items", label: "Items", hint: "the evidence shelf", href: "#/items", place: "shelf"},
     {id: "pro", label: "Pro builds", hint: "the wire", href: "#/pro", place: "wire"},
     {id: "leaderboard", label: "Leaderboard", hint: "most wanted", href: "#/leaderboard", place: "wanted"},
-    {id: "patches", label: "Patch notes", hint: "what changed", href: "../index.html#/patches"},
+    {id: "patches", label: "Patch notes", hint: "the typewriter", href: "#/patches", place: "typewriter"},
 ];

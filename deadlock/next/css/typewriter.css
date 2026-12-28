@@ -1,0 +1,388 @@
+/* The typewriter: the patch on the sheet in the machine and the older patches on the copy holder,
+   real HTML lined up with their papers (typeroom.js). Typed in black on good white bond; stamp red
+   marks only what is pointed at. */
+
+.typewriter {
+
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    font-family: "Courier New", Courier, monospace;
+
+}
+
+
+.typewriter.away {
+
+    visibility: hidden;
+
+}
+
+
+.tw-sheet,
+.tw-pile,
+.tw-more {
+
+    pointer-events: auto;
+
+}
+
+
+/* ------------------------------------------------------------ the sheet */
+
+.tw-sheet {
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: hidden;
+    color: #171612;
+    background:
+        linear-gradient(180deg, transparent 88%, rgba(0, 0, 0, 0.16)),
+        #ecebe6;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2);
+
+}
+
+
+.tw-page {
+
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1.1em 1.3em 3em;
+    box-sizing: border-box;
+    font-size: 13px;
+    line-height: 1.5;
+    outline: none;
+
+}
+
+
+.tw-top {
+
+    margin-bottom: 0.8em;
+    padding-bottom: 0.5em;
+    border-bottom: 1px dashed rgba(0, 0, 0, 0.4);
+
+}
+
+
+.tw-kind {
+
+    margin: 0;
+    font-size: 0.78em;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+
+}
+
+
+.tw-top h3 {
+
+    margin: 0.2em 0 0.1em;
+    font-size: 1.2em;
+    letter-spacing: 0.02em;
+
+}
+
+
+.tw-date {
+
+    margin: 0;
+    color: #4d4b45;
+
+}
+
+
+.tw-lines {
+
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+}
+
+
+.tw-lines li {
+
+    margin: 0.15em 0;
+
+}
+
+
+.tw-change {
+
+    padding-left: 1.3em;
+    text-indent: -1.3em;
+
+}
+
+
+.tw-change::before {
+
+    content: "- ";
+    white-space: pre;
+
+}
+
+
+.tw-head {
+
+    margin-top: 0.9em !important;
+
+}
+
+
+/* a short heading ("[ Heroes ]") stands out; a paragraph of prose stays plain */
+.tw-head[data-title] {
+
+    font-weight: bold;
+    letter-spacing: 0.06em;
+
+}
+
+
+.tw-sheet a,
+.tw-pile a {
+
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: rgba(0, 0, 0, 0.3);
+    text-underline-offset: 2px;
+
+}
+
+
+.tw-sheet a:hover,
+.tw-sheet a:focus-visible,
+.tw-pile a:hover,
+.tw-pile a:focus-visible {
+
+    outline: none;
+    color: #b3231f;
+    text-decoration-color: #b3231f;
+
+}
+
+
+.tw-src {
+
+    margin-top: 1.4em;
+
+}
+
+
+.tw-sheet .nothing {
+
+    margin: 0.6em 0;
+    color: #4d4b45;
+
+}
+
+
+.tw-sheet .retry {
+
+    padding: 0 0.4em;
+    background: transparent;
+    color: inherit;
+    border: 1px solid #171612;
+    font: inherit;
+    font-size: 0.85em;
+    cursor: pointer;
+
+}
+
+
+/* typing: each line strikes in after the one before it; a click or a key shows them all at once */
+.tw-page.typing .tw-top,
+.tw-page.typing li {
+
+    animation: tw-strike 0.06s steps(1, end) both;
+    animation-delay: calc(0.22s + var(--i, 0) * 0.025s);
+
+}
+
+
+.tw-page.typing .tw-top {
+
+    animation-delay: 0.2s;
+
+}
+
+
+@keyframes tw-strike {
+
+    from { opacity: 0; }
+    to { opacity: 1; }
+
+}
+
+
+/* ------------------------------------------------------------ the copy holder */
+
+.tw-pile {
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+    padding: 0.5em 0.6em;
+    color: #171612;
+    font-size: 10px;
+    line-height: 1.3;
+
+}
+
+
+.tw-pile-title {
+
+    margin: 0 0 0.4em;
+    font-size: 0.9em;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+
+}
+
+
+.tw-slips {
+
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+}
+
+
+.tw-slips a {
+
+    display: flex;
+    gap: 0.6em;
+    justify-content: space-between;
+    padding: 0.18em 0;
+    text-decoration: none;
+    border-bottom: 1px dotted rgba(0, 0, 0, 0.3);
+
+}
+
+
+.tw-slips b {
+
+    overflow: hidden;
+    font-weight: normal;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+
+}
+
+
+.tw-slips span {
+
+    flex: none;
+    color: #4d4b45;
+
+}
+
+
+.tw-slips a[aria-current] {
+
+    color: #b3231f;
+    font-weight: bold;
+
+}
+
+
+.tw-slips a[aria-current] b::before {
+
+    content: "▸ ";
+
+}
+
+
+.tw-more {
+
+    display: none;
+
+}
+
+
+/* a narrow screen: the sheet fills it; the older patches open as a sheaf from the foot */
+.typewriter.narrow .tw-more {
+
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    display: block;
+    padding: 0.5em 1em;
+    transform: translateX(-50%);
+    color: #e8e6df;
+    background: rgba(10, 10, 10, 0.86);
+    border: 1px solid rgba(232, 230, 223, 0.5);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+
+}
+
+
+.typewriter.narrow .tw-more[hidden] {
+
+    display: none;
+
+}
+
+
+.typewriter.narrow .tw-pile {
+
+    top: auto;
+    right: 8px;
+    bottom: 60px;
+    left: 8px;
+    max-height: 55vh;
+    padding: 0.8em 1em;
+    background: #e6e4dc;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7);
+    font-size: 14px;
+    visibility: hidden;
+
+}
+
+
+.typewriter.narrow.open .tw-pile {
+
+    visibility: visible;
+
+}
+
+
+.typewriter.narrow .tw-slips a {
+
+    padding: 0.5em 0;
+
+}
+
+
+@media (max-width: 639px), (max-aspect-ratio: 1/1) {
+
+    .tw-page {
+
+        padding: 0.9em 0.9em 4.5em;
+        font-size: 12.5px;
+
+    }
+
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    .tw-page.typing .tw-top,
+    .tw-page.typing li {
+
+        animation: none;
+
+    }
+
+}

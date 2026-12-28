@@ -31,6 +31,12 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, goal 23 (typewriter).** The typed memo leads to a typing stand against the front wall (new: the room's front wall, planes
+  facing in) (`#/patches?p=`, place "typewriter"): `stations/typewriter.js` (open type bars, a carriage that slams back and steps left
+  while a bar strikes, a sheet rolled in, a copy holder with the slips, a gooseneck lamp), `typeroom.js` (sheet and slips lined up; typing
+  skipped by a click or a key; a phone opens the slips from "Older patches"), `data/patches.js` (patchLines moved here; heroagainst uses
+  it), `papers/patches.js`, `css/typewriter.css`. data.mjs `typewriter:` (15 patches vs today's page); office.mjs `ONLY=typewriter`.
+  Passed this run: typewriter, shelf, item, desk, file, drawer, walks, leads, room. `ONLY=board` times out loading today's page (old site).
 - **Dec 28, goal 22 (wanted).** The wanted poster leads to the back wall left of the board (`#/leaderboard?region=&hero=&page=`, place "wanted"):
   `stations/wanted.js` (9 posters as one instanced mesh that flap on their pins when the ladder changes, the list sheet, red pins, a picture lamp),
   `wantedroom.js` (HTML over every paper; a poster or a name takes the folder down from that paper to the desk), `data/wanted.js`, `papers/wanted.js`,
@@ -52,8 +58,3 @@ missing or blocked, what the next run must know.
   (r, g = cell, b = how lit), the store's own lamp), `shelfroom.js` (a link over each bag; mouse/focus/tap points, arrows walk, typed name, filters,
   `?view=list` register; a narrow screen frames one bay), `data/items.js`, `papers/items.js`, `css/shelf.css`. Picking a bag opens today's item
   page until goal 20. data.mjs (SNAPSHOT=) compares every cell of today's table; office.mjs `ONLY=shelf`. Lit store lamp may want softening (goal 25).
-- **Dec 28, goal 18 (a match plays on the table).** The match file's Board tab (and every time in the review) leads to the table
-  (`#/match/<id>?tab=board&t=&m=&c=&f=`): `match/board.js` (`boardOf` in the file as `F.board`, `boardAt`, `jumpFrom`, `CASES`), `matchtable.js`
-  (timeline, counts, case line, "To strategy board" = `officeTable.adopt()`), `css/matchtable.css`. Space plays, arrows step, PageUp/Down jump;
-  match ink is kept under `dl-office-match-ink-<id>`. White crowns' initials inked heavier. office.mjs `ONLY=board` (needs STUDY=<folder of
-  .json.gz>, default the Dec 22 samples) compares the counts with today's board at 10 moments of two real matches.

@@ -91,6 +91,10 @@
         rel="stylesheet"
         href="./css/wanted.css"
     >
+    <link
+        rel="stylesheet"
+        href="./css/typewriter.css"
+    >
     <link rel="modulepreload" href="../../lib/three.js">
     <link rel="modulepreload" href="./office/room.js">
 
@@ -104,7 +108,7 @@
     <main
         id="office"
         class="office"
-        aria-label="A detective's office: a board of eight leads on the wall, a desk, a filing cabinet, a police line-up, a projector, a map table, an evidence shelf, a wire machine and a wall of wanted posters"
+        aria-label="A detective's office: a board of eight leads on the wall, a desk, a filing cabinet, a police line-up, a projector, a map table, an evidence shelf, a wire machine, a wall of wanted posters and a typewriter"
     ></main>
 
     <!-- the labels under the leads on the board, lined up with them while the camera rests there -->
@@ -233,6 +237,14 @@
         aria-label="The wanted wall: the ranked ladder"
         inert
     ></section>
+
+    <!-- the typewriter: the patch on the sheet in the machine and the older ones on the holder (typeroom.js) -->
+    <section
+        id="typewriter"
+        class="typewriter away"
+        aria-label="The typewriter: the patch notes"
+        inert
+    ></section>
     <!-- the places in the room as real links, for the keyboard; shown when one has focus -->
     <nav
         class="places"
@@ -248,6 +260,7 @@
         <a href="#/items">The evidence shelf</a>
         <a href="#/pro">The wire</a>
         <a href="#/leaderboard">The wanted wall</a>
+        <a href="#/patches">The typewriter</a>
 
     </nav>
 

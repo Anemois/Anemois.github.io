@@ -3,7 +3,7 @@
 // weeks, with the patch lines that name them and the pros who play them. No DOM.
 
 import { itemTags } from "../../caveats.js";
-import { patchLines } from "../../patches.js";
+import { patchLines } from "./patches.js";
 
 const GROUPS = [["low", "Initiate to Ritualist"], ["mid", "Emissary to Phantom"], ["high", "Ascendant"], ["eternus", "Eternus"]];
 const LENGTHS = ["Under 25 min", "25–35 min", "35–45 min", "45+ min"];

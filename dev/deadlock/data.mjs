@@ -16,6 +16,7 @@
 //     buy is in the build orders, and a wrong, unknown or failed match says so,
 //   - a match's review: every text and title of today's What decided it, Souls lead, Objectives,
 //     Costliest mistakes and Every fight cards is on the three sheets, and a player picked sees only theirs,
+//   - the typewriter: today's fifteen patch notes, title, date, line and link alike,
 //   - a failed search or a failed part of a player's file is told apart from "nothing there".
 //
 //   node dev/deadlock/data.mjs
@@ -344,6 +345,55 @@ try {
         same(wd.wantedAddress(wd.wantedState("region=Asia&hero=haze&page=2")), "#/leaderboard?region=Asia&hero=haze&page=2", "wanted: the address changes on the way through");
         same(wd.wantedAddress(wd.wantedState("region=Mars&page=-3")), "#/leaderboard", "wanted: unknown words are not the defaults");
         console.log(`wanted: ${cases.length} ladders match today's Leaderboard page (${rows} rows: ranks, names, links, shared names, tags, heroes)`);
+
+    }
+
+    // ------------------------------------------------ the typewriter
+    // today's Patch notes page and the typewriter on the same answers from the API: the same fifteen
+    // patches in the same order, each with the same title, date, line count, lines, headings, hero and
+    // item links and forum link (only the game's own); the address keeps the patch picked
+    {
+
+        const {patchesView, patchLines: oldLines} = await load("deadlock/patches.js"), pd = await load("deadlock/next/data/patches.js"), pp = await load("deadlock/next/papers/patches.js");
+        const look = neu.lookups.makeLookups(S), own = structuredClone(S);
+        const api = neu.client.makeClient({base});
+        const raw = await api.get("/v1/patches");
+        // one more patch whose lines start with real names, a heading with markup and an escaped word
+        const hero = look.hero(look.heroIds()[4]).name, item = look.item(look.itemIds()[7]).name;
+        raw.push({title: "Names & marks", pub_date: new Date(Date.now() - 3600e3).toISOString(), link: "https://store.steampowered.com/news/x",
+            content_encoded: `<h3>[ <b>Heroes</b> ]</h3><ul><li>${hero}: <i>Shot</i> damage &amp; range up</li><li> - ${item}: cost &lt;down&gt;</li><li>Nobody: nothing</li></ul><div>Plain &quot;line&quot;</div>`});
+        const ctx = {S: own, L: old.ui.lookups(own), api, live: (k, fn) => Promise.resolve(raw)};
+        const today = await patchesView(ctx, {});
+        const text = (h) => h.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+        const links = (h) => [...h.matchAll(/<a href="[^"]*?(hero|item)\/([^"?]+)"[^>]*>([^<]*)<\/a>/g)].map((m) => [m[1], decodeURIComponent(m[2]), text(m[3])]);
+        const oldCards = today.split('<details class="dl-card patch"').slice(1).map((c) => ({
+            title: text(c.match(/<summary><b>(.*?)<\/b>/)[1]), date: text(c.match(/<span class="dl-dim">(.*?)<\/span>/)[1]),
+            lines: [...c.matchAll(/<li( class="head")?>(.*?)<\/li>/g)].map((m) => [!!m[1], text(m[2]), links(m[2])]),
+            forum: (c.match(/<p class="src"><a href="([^"]*)"/) || [])[1] || null,
+        }));
+        const pile = pd.patchPile(raw), names = pd.patchNames(look);
+        same(pile.length, Math.min(15, raw.length), "typewriter: the pile doesn't hold today's fifteen");
+        same(oldCards.length, pile.length, "typewriter: a different number of patches than today's page");
+        let lines = 0;
+        pile.forEach((p, i) => {
+
+            const html = pp.sheetPaper(p, names), o = oldCards[i];
+            const mine = {
+                title: text(html.match(/<h3>(.*?)<\/h3>/)[1]), date: text(html.match(/<p class="tw-date">(.*?)<\/p>/)[1]),
+                lines: [...html.matchAll(/<li class="tw-(change|head)"[^>]*>(.*?)<\/li>/g)].map((m) => [m[1] === "head", text(m[2]), links(m[2])]),
+                forum: ((html.match(/<p class="tw-src"><a href="([^"]*)"/) || [])[1] || null)?.replace(/&amp;/g, "&") ?? null,
+            };
+            same(mine, o, `typewriter: patch ${i} (${o?.title}) reads differently from today's page`);
+            lines += mine.lines.length;
+
+        });
+        expect(oldCards.some((c) => c.lines.some((l) => l[2].length)), "typewriter: no line of the test data names a hero or an item");
+        expect(pile.some((p) => !p.link), "typewriter: no patch of the test data has a link that isn't the game's own");
+        same(pd.patchLines(raw[0].content_encoded), oldLines(raw[0].content_encoded), "typewriter: patchLines reads differently from today's");
+        same(pd.patchAddress(pd.patchState("p=4")), "#/patches?p=4", "typewriter: the patch picked is lost from the address");
+        same(pd.patchAddress(pd.patchState("p=99")), "#/patches", "typewriter: a patch past the fifteenth is taken");
+        same(pd.patchPile(null), [], "typewriter: no list is not an empty pile");
+        console.log(`typewriter: ${pile.length} patches match today's Patch notes page (${lines} lines: titles, dates, headings, name links, forum links)`);
 
     }
 

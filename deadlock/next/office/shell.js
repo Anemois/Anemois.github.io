@@ -45,6 +45,15 @@ export function buildShell() {
     left.scale.x = -1;
     g.add(left);
     g.userData.keep = [left];
+    // the front wall behind the typewriter, and its panelling: planes facing into the room, so a
+    // camera standing past them (the map table's, on a wide screen) still sees through
+    const front = part(new THREE.PlaneGeometry(W, H), plaster, 0, H / 2, FRONT, {cast: false});
+    front.rotation.y = Math.PI;
+    const frontP = part(new THREE.PlaneGeometry(W, 0.95), lower, 0, 0.95 / 2, FRONT - 0.016, {cast: false});
+    frontP.rotation.y = Math.PI;
+    const frontT = part(new THREE.PlaneGeometry(W, 0.12), trim, 0, 0.06, FRONT - 0.03, {cast: false});
+    frontT.rotation.y = Math.PI;
+    g.add(front, frontP, frontT);
 
     // dark wood panelling along the lower walls, with a rail and skirting
     const panelH = 0.95;

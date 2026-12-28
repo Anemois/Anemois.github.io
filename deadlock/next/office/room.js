@@ -2,7 +2,7 @@
 // Stations (board, desk, cabinet) build their own objects; this file places them and lights them.
 
 import * as THREE from "../../../lib/three.js";
-import { buildShell, BACK, W } from "./shell.js";
+import { buildShell, BACK, W, FRONT } from "./shell.js";
 import { buildLights } from "./lights.js";
 import { buildBoard, leadMotion, labelAnchor } from "./stations/board.js";
 import { buildDesk } from "./stations/desk.js";
@@ -16,6 +16,7 @@ import { buildShelf, shelfMotion, shelfView, CLIP } from "./stations/shelf.js";
 import { buildBag, printBag } from "./stations/bag.js";
 import { buildWire, wireView, wireCorners, STRIP } from "./stations/wire.js";
 import { buildWanted, wantedView, wantedCorners, PAPERS } from "./stations/wanted.js";
+import { buildTypewriter, typewriterView, typewriterCorners } from "./stations/typewriter.js";
 import { TYPES, TIERS } from "../data/items.js";
 import { bake } from "./parts.js";
 import { fit, createWalker } from "./camera.js";
@@ -43,7 +44,7 @@ function boardView(aspect) {
 
 // the places: the board, the cabinet's top drawer close up, that drawer pulled out seen from above,
 // the desk top from the chair, and the line-up on the right wall
-function placeViews(cabinet, desk, lineup, projector, table, shelf, shelfFocus, wire, wanted) {
+function placeViews(cabinet, desk, lineup, projector, table, shelf, shelfFocus, wire, wanted, typewriter) {
 
     // the cabinet: the top drawer and its label card, seen a little from the room's side
     const cabLook = cabinet.localToWorld(new THREE.Vector3(0, 1.17, 0.34));
@@ -71,6 +72,7 @@ function placeViews(cabinet, desk, lineup, projector, table, shelf, shelfFocus, 
             shelf: shelfView(shelf, shelfFocus),
             wire: wireView(wire),
             wanted: wantedView(wanted),
+            typewriter: typewriterView(typewriter),
         },
         // where a person stands before leaning in: in front of the cabinet, beside the chair
         stands: {
@@ -82,6 +84,7 @@ function placeViews(cabinet, desk, lineup, projector, table, shelf, shelfFocus, 
             shelf: shelf.localToWorld(new THREE.Vector3(0, 1.6, 3.4)),
             wire: wire.localToWorld(new THREE.Vector3(0.1, 1.6, 2.2)),
             wanted: wanted.localToWorld(new THREE.Vector3(0.3, 1.6, 4.3)),
+            typewriter: typewriter.localToWorld(new THREE.Vector3(0, 1.6, 1.6)),
         },
     };
 
@@ -152,7 +155,11 @@ export function createOffice(host, {onPick} = {}) {
     // the wanted posters paper the back wall left of the board
     const wanted = buildWanted();
     wanted.position.set(-2.62, 0, BACK + 0.01);
-    scene.add(board, desk, cabinet, lineup, projector, table, shelf, wire, wanted);
+    // the typing stand against the front wall, right of the door side, facing the board
+    const typewriter = buildTypewriter();
+    typewriter.position.set(1.95, 0, FRONT - 0.02);
+    typewriter.rotation.y = Math.PI;
+    scene.add(board, desk, cabinet, lineup, projector, table, shelf, wire, wanted, typewriter);
     scene.updateMatrixWorld(true);
     desk.userData.bulb = desk.localToWorld(desk.userData.bulbLocal.clone());
     desk.userData.pool = desk.localToWorld(desk.userData.poolLocal.clone());
@@ -176,7 +183,7 @@ export function createOffice(host, {onPick} = {}) {
     scene.add(poster, poster.target);
 
     const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 40);
-    const {views, stands} = placeViews(cabinet, desk, lineup, projector, table, shelf, () => shelfBay, wire, wanted);
+    const {views, stands} = placeViews(cabinet, desk, lineup, projector, table, shelf, () => shelfBay, wire, wanted, typewriter);
     const walker = createWalker(camera, views, stands, {drawer: "cabinet"});
     const slide = drawerMotion(cabinet);
     const line = lineupMotion(lineup, {camera, render: () => render()});
@@ -257,6 +264,7 @@ export function createOffice(host, {onPick} = {}) {
         const bagging = evidence.step(dt);
         const feeding = wire.userData.step(dt);
         const flapping = wanted.userData.step(dt);
+        const typing = typewriter.userData.step(dt);
         // whoever stepped forward holds their file until it is taken, and again once it is back
         if(line.offering)
             carry.hold(line.handing);
@@ -264,7 +272,7 @@ export function createOffice(host, {onPick} = {}) {
             carry.drop();
         // the line-up is lit by its own hard lamp alone
         lights.fill.intensity = fillLight * (1 - 0.9 * line.state.light);
-        last = moving || lifting || sliding || carrying || shuffling || running || placing || bagging || feeding || flapping ? now : 0;
+        last = moving || lifting || sliding || carrying || shuffling || running || placing || bagging || feeding || flapping || typing ? now : 0;
         // leaning over the lamp-lit desk the eye adjusts, so the folder isn't burnt out white
         const near = Math.max(0, Math.min(1, 1 - (camera.position.distanceTo(deskEye) - 0.5) / 1.1));
         renderer.toneMappingExposure = 1.05 - near * 0.78;
@@ -278,7 +286,7 @@ export function createOffice(host, {onPick} = {}) {
         office.onDraw?.();
         for(const f of office.afterDraw)
             f();
-        if((moving && !held) || lifting || sliding || (carrying && !held) || shuffling || running || placing || bagging || feeding || flapping)
+        if((moving && !held) || lifting || sliding || (carrying && !held) || shuffling || running || placing || bagging || feeding || flapping || typing)
             render();
 
     };
@@ -297,7 +305,7 @@ export function createOffice(host, {onPick} = {}) {
     ro.observe(host);
     render();
 
-    attachPointer(renderer.domElement, {camera, walker, render, targets: {cabinet, desk, board, lineup, projector, table, shelf, wire, wanted},
+    attachPointer(renderer.domElement, {camera, walker, render, targets: {cabinet, desk, board, lineup, projector, table, shelf, wire, wanted, typewriter},
         pick: (name) => onPick?.(name), hover: (id) => office.hover(id),
         // the folder's own motion counts as a move too, and a press finishes everything at once
         busy: () => carry.moving || line.moving, finish: () => office.finish()});
@@ -466,6 +474,33 @@ export function createOffice(host, {onPick} = {}) {
 
                 const c = wireCorners(wire, STRIP.y0 + share * (STRIP.y1 - STRIP.y0));
                 return {strip: c.strip.map(toScreen), keys: c.keys.map(toScreen), phone: toScreen(c.phone)};
+
+            },
+        },
+        // the typewriter: feed() returns the carriage, rolls the sheet in and types along; spots(share)
+        // puts the sheet (its lower `share`) and the copy holder's top slip on the screen
+        typewriter: {
+            feed() {
+
+                typewriter.userData.feed();
+                render();
+
+            },
+            stop() {
+
+                typewriter.userData.stop();
+                render();
+
+            },
+            get feeding() {
+
+                return typewriter.userData.feeding();
+
+            },
+            spots(share = 1) {
+
+                const c = typewriterCorners(typewriter, share);
+                return {sheet: c.sheet.map(toScreen), pile: c.pile.map(toScreen)};
 
             },
         },
@@ -698,6 +733,7 @@ export function createOffice(host, {onPick} = {}) {
             projector.userData.stop();
             wire.userData.stop();
             wanted.userData.stop();
+            typewriter.userData.stop();
             pieces.finish();
             evidence.finish();
             render();

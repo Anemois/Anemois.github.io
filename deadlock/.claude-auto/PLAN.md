@@ -163,7 +163,8 @@ half (with what is missing).
 20. **An item's record.** The item's page. Status: done (this commit)
 21. **The wire.** The pro page: groups, players, builds. Status: done (e2cf720, e95846c)
 22. **Wanted.** The leaderboard by region. Status: done (this commit)
-23. **The typewriter.** Patch notes. Status: open
+23. **The typewriter.** Patch notes. Status: done (Dec 28): the memo walks to a typing stand on the
+    front wall; the newest patch is typed onto the sheet, the other 14 lean on a copy holder and feed in
 
 ### Finish
 

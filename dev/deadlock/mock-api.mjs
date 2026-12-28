@@ -231,7 +231,10 @@ createServer(async (req, res) => {
         }
         case "/v1/patches": return send([{ title: "Gameplay Update - 12-01-2026", pub_date: new Date((NOW - 43200) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/1/",
             content_encoded: "<p>[ Heroes ]</p><ul><li>Test Hero 3: Ability 3.2 cooldown reduced from 20s to 18s</li><li>Test Hero 4: base health +20</li></ul><p>[ Items ]</p><ul><li>Test Item 2: cost reduced</li></ul>" },
-            { title: "Gameplay Update - 11-20-2026", pub_date: new Date((NOW - 20 * 86400) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/0/", content_encoded: "<p>[ Items ]</p><ul><li>Test Item 5: cost raised</li></ul>" }]);
+            { title: "Gameplay Update - 11-20-2026", pub_date: new Date((NOW - 20 * 86400) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/0/", content_encoded: "<p>[ Items ]</p><ul><li>Test Item 5: cost raised</li></ul>" },
+            // fourteen older ones, so the typewriter's pile shows its fifteen and leaves the last out
+            ...Array.from({ length: 14 }, (_, i) => ({ title: `Gameplay Update - old ${i + 1}`, pub_date: new Date((NOW - (30 + i * 7) * 86400) * 1000).toISOString(),
+                link: i === 0 ? "https://evil.example.com/x" : `https://forums.playdeadlock.com/threads/old-${i}/`, content_encoded: `<p>[ General ]</p><ul><li>Map: change number ${i + 1}</li><li>Souls: tweak &amp; more</li></ul>` }))]);
         case "/v1/analytics/hero-ban-stats": return send(HEROES.map((h) => ({ hero_id: h.id, bucket: 0, bans: Math.floor(rnd() * 900), matches: 4000 })));
         case "/v1/analytics/item-stats": return send(url.searchParams.get("bucket") === "hero"
             // Eternus lobbies buy each item 3 minutes sooner, so the match analysis can be seen to use them
