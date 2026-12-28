@@ -45,7 +45,7 @@ export const catName = (n) => {
 
 // a hero's file is in the office; matches and items still open today's pages
 export const heroLink = (H, h) => `#/hero/${encodeURIComponent(H(h).slug || h)}`;
-export const itemLink = (I, id) => `../index.html#/item/${encodeURIComponent(I(id).slug || id)}`;
+export const itemLink = (I, id) => `#/item/${encodeURIComponent(I(id).slug || id)}`;
 export const matchLink = (r) => `../index.html#/match/${r.match_id}?p=${r.account_id}`;
 
 const fmt = (M, v) => (M.fmt === "pct" ? pct(v, 1) : M.fmt === "dec" ? dec(v) : num(v));

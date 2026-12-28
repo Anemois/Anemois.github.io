@@ -1,6 +1,6 @@
 // The office page: draws the 3D office, or the plain list of leads when 3D isn't available.
 // Each place in the room has an address (#/, #/players, #/players/<name>, #/desk, #/player/<id>,
-// #/heroes with ?rank= and ?view=table, #/board (the map table), #/items (the evidence shelf) with ?slot=, ?tier=, ?view=list,
+// #/heroes with ?rank= and ?view=table, #/board (the map table), #/items (the evidence shelf) with ?slot=, ?tier=, ?view=list, #/item/<name> (its record) with ?sort=, ?dir=,
 // ?sort=, ?dir= and ?find=, #/hero/<name> with ?rank=, #/matches with ?feed=, ?hero=
 // and ?match=, #/match/<id> with the shelf it was picked on);
 // Back, Escape and the back button go up one step: the open folder goes back into its drawer or to
@@ -16,6 +16,7 @@ import { createDesk } from "./casedesk.js";
 import { playerKind } from "./playerdesk.js";
 import { heroKind } from "./herodesk.js";
 import { matchKind } from "./matchdesk.js";
+import { itemKind } from "./itemdesk.js";
 import { createLineup } from "./heroline.js";
 import { createReels } from "./reelroom.js";
 import { createMapTable } from "./maptable.js";
@@ -34,7 +35,7 @@ const backButton = document.getElementById("back");
 const leadNav = document.getElementById("leads");
 
 // address -> place in the room, and back
-const PLACES = {"": "board", "players": "cabinet", "desk": "desk", "player": "desk", "heroes": "lineup", "hero": "desk", "matches": "projector", "match": "desk", "board": "table", "items": "shelf"};
+const PLACES = {"": "board", "players": "cabinet", "desk": "desk", "player": "desk", "heroes": "lineup", "hero": "desk", "matches": "projector", "match": "desk", "board": "table", "items": "shelf", "item": "desk"};
 const ADDRESS = {board: "#/", cabinet: "#/players", desk: "#/desk", lineup: "#/heroes", projector: "#/matches", table: "#/board", shelf: "#/items"};
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -104,7 +105,7 @@ function searchFromHash() {
 // one is still a match's file, which says so)
 function fileFromHash() {
 
-    const [, kind, key] = location.hash.match(/^#\/(player|hero|match)\/([^?]+)/) || [];
+    const [, kind, key] = location.hash.match(/^#\/(player|hero|match|item)\/([^?]+)/) || [];
     if(kind === "match")
         return {kind, key, query: queryFromHash()};
     if(kind === "player")
@@ -154,6 +155,8 @@ function upFrom() {
     }
     if(file?.kind === "match")
         return reelAddress(reelState(file.query));
+    if(file?.kind === "item")
+        return ADDRESS.shelf;
     if(listFromHash() != null)
         return lineAddress({rank: listFromHash()});
     if(placeFromHash() === "shelf" && shelfState(queryFromHash()).list)
@@ -190,7 +193,7 @@ function connect(office, drawer, desk, lineup, reels, table, matchBoard, shelf) 
         shelf.show(place === "shelf", queryFromHash());
         matchBoard.show(boardFromHash());
         backButton.hidden = place === "board";
-        backButton.innerHTML = boardFromHash() ? `&larr; Back to ${CASES[matchState(queryFromHash()).c]?.[0].toLowerCase() || "the file"}` : listFromHash() != null || (place === "shelf" && shelfState(queryFromHash()).list) ? "&larr; Hang the list up" : file ? "&larr; Put the file away" : text != null ? "&larr; Shut drawer" : "&larr; Board";
+        backButton.innerHTML = boardFromHash() ? `&larr; Back to ${CASES[matchState(queryFromHash()).c]?.[0].toLowerCase() || "the file"}` : listFromHash() != null || (place === "shelf" && shelfState(queryFromHash()).list) ? "&larr; Hang the list up" : file?.kind === "item" ? "&larr; Put the bag back" : file ? "&larr; Put the file away" : text != null ? "&larr; Shut drawer" : "&larr; Board";
         document.body.dataset.place = place;
 
     };
@@ -272,7 +275,16 @@ function connect(office, drawer, desk, lineup, reels, table, matchBoard, shelf) 
     });
     backButton.addEventListener("click", leave);
     show(true);
-    return {visit, searchFor, openFile, turnTo, leave};
+    // a bag picked at the shelf: a new step to its record, the bag carried from `from` (a world point)
+    const openItem = (address, from) => {
+
+        pickedFrom = from;
+        history.pushState({office: true}, "", address);
+        show(false);
+
+    };
+
+    return {visit, searchFor, openFile, openItem, turnTo, leave};
 
 }
 
@@ -335,14 +347,15 @@ async function start() {
         const matchBoard = createMatchTable({office, table, host: document.getElementById("table"), go,
             back: () => wired.leave(), plan: () => wired.turnTo(ADDRESS.table, {step: true})});
         desk = createDesk({office, sheet: document.getElementById("folder-sheet"), cover: document.getElementById("folder-cover"), go,
-            kinds: {player: playerKind({caseFile, names: (id) => drawer.nameOf(id)}), hero: (d) => (heroes = heroKind({caseFile})(d)), match: matchKind({caseFile, board: matchBoard})}});
+            kinds: {player: playerKind({caseFile, names: (id) => drawer.nameOf(id)}), hero: (d) => (heroes = heroKind({caseFile})(d)), match: matchKind({caseFile, board: matchBoard}),
+                item: itemKind({caseFile, bagOf: (slug) => shelf?.bagOf(slug)})}});
         // the line-up of heroes on the right wall, and the list on its clipboard
         lineup = createLineup({office, caseFile, root: document.getElementById("lineup"), sheet: document.getElementById("line-sheet"),
             go, reduced: () => reduced.matches, onPick: (id) => heroes.ahead(id)});
         // the projector on the left wall, its reels on the rack under the screen
         reels = createReels({office, caseFile, root: document.getElementById("projector"), go, reduced: () => reduced.matches});
         // the evidence shelf on the right wall, a bag for every item (shelfroom.js)
-        shelf = createShelf({office, caseFile, root: document.getElementById("shelf"), go});
+        shelf = createShelf({office, caseFile, root: document.getElementById("shelf"), go, open: (address, from) => wired.openItem(address, from)});
         window.officeShelf = shelf;
         wired = connect(office, drawer, desk, lineup, reels, table, matchBoard, shelf);
         window.officeMatch = matchBoard;

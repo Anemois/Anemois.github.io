@@ -3,7 +3,8 @@
 // a tap, Tab and the arrow keys all point at bags; the one pointed at lifts and its tag card shows
 // its numbers. The type and tier switches dim the bags left out (and on a narrow screen, or when a
 // type is picked, the camera turns to that type's bay), a typed name brings that bag forward, and
-// the clipboard on the hook holds the full sortable list. Picking a bag opens today's item page.
+// the clipboard on the hook holds the full sortable list. Over each bag lie its name and the item's
+// picture as HTML, so both read sharp. Picking a bag carries it to the desk with its record.
 
 import { itemRows, shelfOrder, shelfState, shelfAddress, matches, findItem, TYPES, TIERS } from "./data/items.js";
 import { tagCard, listPaper, filterLinks, itemHref } from "./papers/items.js";
@@ -11,11 +12,14 @@ import { esc } from "./papers/file/parts.js";
 import { lineUp } from "./office/paper.js";
 
 const narrow = () => innerWidth < innerHeight;
+// the item's picture in the bag, printed in greys; it goes if it fails, and the name stays
+const picture = (it) => (/^https:\/\//.test(it.icon || "") ? `<img src="${esc(it.icon)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : "");
 const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
 
 
-// `root`: the section over the rack; `go(address, {step})`: change the address
-export function createShelf({ office, caseFile, root, go }) {
+// `root`: the section over the rack; `go(address, {step})`: change the address; `open(address,
+// from)`: a bag picked, carried from `from` (a world point) to its record on the desk
+export function createShelf({ office, caseFile, root, go, open }) {
 
     root.innerHTML = `<h2 class="sr-only" tabindex="-1">The evidence shelf: every item in a tagged bag</h2>` +
         `<div class="ev-panel"><div class="ev-filters"></div>` +
@@ -44,7 +48,8 @@ export function createShelf({ office, caseFile, root, go }) {
             price: (r.cost || 0).toLocaleString("en-US"), bay: TYPES.findIndex((t) => t.k === r.slot), row: Number(r.tier) - 1,
         })));
         bagsEl.innerHTML = state.order.map((r, i) => `<a role="listitem" class="ev-bag" href="${esc(itemHref(r))}" data-i="${i}" tabindex="${i ? -1 : 0}" ` +
-            `aria-label="${esc(r.name)}, ${esc(TYPES.find((t) => t.k === r.slot).label)}, tier ${TIERS.find((t) => t.k === String(r.tier)).roman}, ${(r.cost || 0).toLocaleString("en-US")} souls"></a>`).join("");
+            `aria-label="${esc(r.name)}, ${esc(TYPES.find((t) => t.k === r.slot).label)}, tier ${TIERS.find((t) => t.k === String(r.tier)).roman}, ${(r.cost || 0).toLocaleString("en-US")} souls">` +
+            `<span class="ev-in" aria-hidden="true">${picture(caseFile.lookups.item(r.item_id))}<span class="ev-name" style="--n:${Math.max(6, r.name.length)}">${esc(r.name)}</span></span></a>`).join("");
         state.pointed = -1;
         apply();
 
@@ -146,20 +151,24 @@ export function createShelf({ office, caseFile, root, go }) {
             point(Number(el.dataset.i));
 
     });
-    // a tap points at a bag first; a second tap on the same bag opens it
+    // a tap points at a bag first; a second tap on the same bag opens it; a click or Enter opens it
     bagsEl.addEventListener("click", (e) => {
 
         const el = e.target.closest(".ev-bag");
-        if(!el)
+        if(!el || e.ctrlKey || e.metaKey || e.shiftKey || e.button)
             return;
+        e.preventDefault();
         const i = Number(el.dataset.i);
         if(e.pointerType === "touch" && state.tapped !== i) {
 
-            e.preventDefault();
             state.tapped = i;
             point(i);
+            return;
 
         }
+        state.tapped = -1;
+        point(null);
+        open(itemHref(state.order[i]), office.shelf.from(i));
 
     });
     // the arrow keys walk along a shelf (left, right) and between tiers or bays (up, down)
@@ -301,6 +310,17 @@ export function createShelf({ office, caseFile, root, go }) {
         get rows() {
 
             return state.order;
+
+        },
+        // the item's bag on the shelf for its record: {i, name, mark, from}, or null
+        bagOf(slug) {
+
+            stock();
+            const i = state.order.findIndex((r) => r.slug === slug);
+            if(i < 0)
+                return null;
+            const r = state.order[i];
+            return { i, name: r.name, mark: TYPES.find((t) => t.k === r.slot).mark, from: office.shelf.from(i) };
 
         },
     };

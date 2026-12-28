@@ -171,6 +171,65 @@ try {
 
     }
 
+    // ------------------------------------------------ an item's record
+    // every item: today's item page and the record as text: the kind line, every number of the strip,
+    // the marks, what it does, and every cell of the heroes who buy it, in the same order; each order
+    // of the heroes holds the same rows; an unknown name has no record; links to items lead to it
+    {
+
+        const {itemView} = await load("deadlock/items.js"), it = await load("deadlock/next/data/items.js"), ir = await load("deadlock/next/papers/item.js");
+        const parts = await load("deadlock/next/papers/file/parts.js");
+        const snaps = [["fake API", S]];
+        if(process.env.SNAPSHOT)
+            snaps.push(["SNAPSHOT", JSON.parse(fs.readFileSync(process.env.SNAPSHOT, "utf8"))]);
+        const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&ldquo;|&rdquo;/g, '"').replace(/\s+/g, " ").trim();
+        const rowsOf = (html) => [...html.matchAll(/<tbody>([\s\S]*?)<\/tbody>/g)].flatMap((b) => [...b[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((r) => [...r[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map((c) => text(c[1]))));
+        let items = 0, cells = 0;
+        for(const [from, snap] of snaps) {
+
+            const L = neu.lookups.makeLookups(snap);
+            const own = structuredClone(snap);
+            const ctx = {S: own, L: old.ui.lookups(own)};
+            for(const id of Object.keys(snap.assets.items)) {
+
+                const slug = L.item(id).slug;
+                const was = itemView(ctx, slug), R = it.itemRecord(snap, L, slug);
+                if(!R) {
+
+                    expect(/No item called/.test(was), `record ${from}: ${slug} has no record but has today's page`);
+                    continue;
+
+                }
+                const now = text(ir.itemPaper(R, it.recordState("")));
+                items++;
+                // the strip's numbers and the head's facts
+                const strip = [...was.matchAll(/<div class="stat[^"]*"><span class="lbl">[^<]*<\/span><b>([\s\S]*?)<\/b>/g)].map((m) => text(m[1]));
+                const values = strip.concat([R.item.name, Number(R.item.cost).toLocaleString("en-US")], R.tags.map((t) => t.t), R.item.desc ? [text(R.item.desc)] : []);
+                const missing = values.filter((v) => !now.includes(v));
+                expect(!missing.length, `record ${from} ${slug}: lacks ${JSON.stringify(missing)} (today ${JSON.stringify(strip)})`);
+                const a = rowsOf(was), b = rowsOf(ir.itemPaper(R, it.recordState("")));
+                cells += a.flat().length;
+                same(b, a, `record ${from} ${slug}: the heroes read differently from today's page`);
+                for(const sort of it.RECORD_SORTS)
+                    for(const dir of ["asc", "desc"]) {
+
+                        const c = rowsOf(ir.itemPaper(R, {sort, dir}));
+                        same([...c].map(String).sort(), [...b].map(String).sort(), `record ${from} ${slug} ${sort} ${dir}: other rows`);
+
+                    }
+
+            }
+
+        }
+        expect(it.itemRecord(S, neu.lookups.makeLookups(S), "no-such-item") === null, "record: an unknown name has a record");
+        same(it.recordAddress("metal-skin", it.recordState("sort=wr&dir=asc")), "#/item/metal-skin?sort=wr&dir=asc", "record: the address changes on the way through");
+        same(it.recordAddress("metal-skin", it.recordState("sort=nope")), "#/item/metal-skin", "record: an unknown order is not the default");
+        same(parts.itemLink(() => ({slug: "metal-skin"}), 7), "#/item/metal-skin", "record: an item named in a file doesn't lead to its record");
+        expect(items > 0, "record: no item had a record");
+        console.log(`record: ${items} items read as today's item page, ${cells} cells of their heroes`);
+
+    }
+
     // ------------------------------------------------ a hero's file
     // today's page and the new file as text, on the same answers from the API: every number and every
     // word in the parts this file has must be there, as often

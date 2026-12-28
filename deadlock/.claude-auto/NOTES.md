@@ -31,6 +31,12 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, goal 20 (an item's record).** A bag picked at the shelf (click, second tap, Enter) is carried to the desk beside the
+  folder and lies on its open cover; the record (`#/item/<name>?sort=&dir=`) holds the kind line, what it does, marks, the numbers
+  and the 20 heroes who buy it most (sortable; a hero opens their file): `data/items.js` (`itemRecord`), `papers/item.js`, `itemdesk.js`,
+  `stations/bag.js`, `css/item.css`; `office.shelf.from(i)`/`.out`. Bags are clear, fill their shelf, and carry their name and picture
+  as HTML over them (real data at 1440: 46 of 53 weapon names 10 px or more, the longest about 8 px). Every item link in the office
+  opens the record. data.mjs `record:`; office.mjs `ONLY=item` (SNAPSHOT=<a real snapshot.json> for real names, stand-in pictures).
 - **Dec 28, goal 19 (evidence shelf).** The evidence tag leads to a steel rack on the right wall (`#/items`, place "shelf"): `stations/shelf.js`
   (3 bays x 4 tier shelves, bags/insides/tags as 3 instanced meshes; the tag reads its cell of one canvas sheet through the instance colour
   (r, g = cell, b = how lit), the store's own lamp), `shelfroom.js` (a link over each bag; mouse/focus/tap points, arrows walk, typed name, filters,
@@ -51,8 +57,3 @@ missing or blocked, what the next run must know.
   `papers/match/economy.js` and `css/economy.css`. After the Scoreboard the result is one line, so the souls lead on What decided it
   is in view at 1440x900. Buy times ask the same-order lookup (`buyTimes` in matchfile.js) and type the sheet again when it answers.
   Deaths and first kills open today's board like the review's times (goal 18). data.mjs gives today's page and the sheet the same fake answers.
-- **Dec 28, goal 15 (the review).** The match file turns from the Scoreboard to What decided it, Mistakes and Fights
-  (`?tab=decided|mistakes|fights&p=<account>`; click, tap, arrow keys). `papers/match/review.js` (ported from matchreport.js and
-  matches.js soulsGraph/objectivesCard, same words), `css/review.css`; `matchFile` now carries `A` (analyseMatch), `graph`, `objs`.
-  The left page holds the verdict line and the players (desktop); the phone picks by the Player select. A sheet without data
-  is left out. Board times still open today's board (goal 18); souls, lanes, time, deaths link to today's page (goal 16).

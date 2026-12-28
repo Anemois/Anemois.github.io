@@ -1,6 +1,6 @@
 // The desk, joined up: a file carried here in the folder is laid open, its sheet and the inside of
 // its cover are real HTML lined up with the paper in the room, and Back puts the folder away. What
-// is typed on them comes from the file's own kind: playerdesk.js or herodesk.js.
+// is typed on them comes from the file's own kind: playerdesk.js, herodesk.js, matchdesk.js or itemdesk.js.
 
 import { lineUp } from "./office/paper.js";
 
@@ -15,7 +15,7 @@ const plainClick = (e) => !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.button;
 // is where its folder is kept ("cabinet" or "line"); `go(address, {step})` changes the address
 export function createDesk({ office, sheet, cover, kinds, go }) {
 
-    const state = { kind: null, status: "idle" };
+    const state = { kind: null, key: null, status: "idle" };
     let focusSheet = false;
 
     // what a file's kind gets to work with
@@ -166,8 +166,9 @@ export function createDesk({ office, sheet, cover, kinds, go }) {
         // the desk. `from`: where the folder stood in the drawer (a world point) when it was picked there
         show(file, { from = null, instant = false } = {}) {
 
-            const before = state.kind;
+            const before = state.kind, was = state.key;
             state.kind = file?.kind || null;
+            state.key = file?.key ?? null;
             if(before && before !== state.kind)
                 files[before].leave();
             if(!file) {
@@ -178,11 +179,13 @@ export function createDesk({ office, sheet, cover, kinds, go }) {
 
             }
             const f = files[file.kind];
+            // an item's bag comes with its file: {i, name, mark, from}, where it stood on the shelf
+            const bag = f.bag?.(file.key) || null;
             if(!office.folder.out || office.folder.moving)
-                office.folder.take(from, { instant, home: f.home });
+                office.folder.take(from || bag?.from, { instant, home: f.home, bag });
             // one file laid in place of another, the folder still on the desk
-            else if(before && before !== file.kind)
-                office.folder.swap({ instant, home: f.home });
+            else if((before && before !== file.kind) || (bag && file.key !== was))
+                office.folder.swap({ instant, home: f.home, bag });
             sheet.setAttribute("aria-label", `${f.label}'s file`);
             cover.setAttribute("aria-label", `${f.label}'s card`);
             f.show(file.key, file.query);

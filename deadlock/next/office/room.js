@@ -13,6 +13,7 @@ import { lineupMotion } from "./stations/linemotion.js";
 import { buildProjectorWall, projectorView, projectorCorners } from "./stations/projector.js";
 import { buildTable, tableMotion, tableView, mapPoint, MAP_W, MAP_H, TOP, BULB } from "./stations/table.js";
 import { buildShelf, shelfMotion, shelfView, CLIP } from "./stations/shelf.js";
+import { buildBag, printBag } from "./stations/bag.js";
 import { TYPES, TIERS } from "../data/items.js";
 import { bake } from "./parts.js";
 import { fit, createWalker } from "./camera.js";
@@ -164,6 +165,13 @@ export function createOffice(host, {onPick} = {}) {
     // the case folder, carried from the drawer or the line-up to the desk
     const folder = buildFolder();
     scene.add(folder);
+    // an item's evidence bag rides beside the folder (on its open cover on the desk), long side up
+    // while it leaves the shelf; `bagged`: the shelf's bag that is out, or -1
+    const carried = buildBag();
+    carried.rotation.y = -Math.PI / 2;
+    carried.position.set(-FOLDER.w / 2, 0.006, 0);
+    folder.add(carried);
+    let bagged = -1;
     const drawerMiddle = () => {
 
         const c = drawerCorners(cabinet).inside;
@@ -174,6 +182,7 @@ export function createOffice(host, {onPick} = {}) {
     // where a file is kept: in the hands of the hero at the line-up, or standing in the drawer (at
     // world point `from`, or in its middle)
     const kept = (home, from) => home === "line" ? [line.handing, {lift: 0}]
+        : home === "shelf" ? [() => standing(from || shelf.localToWorld(new THREE.Vector3(0, 1.4, 0.4)), shelf.quaternion), {lift: 0.05}]
         : home === "projector" ? [() => standing(projectorCorners(projector).reel.clone().add(new THREE.Vector3(0, -0.25, 0)), projector.quaternion), {lift: 0.1}]
         : [() => standing(from || drawerMiddle().add(new THREE.Vector3(0, -0.12, 0)), cabinet.quaternion), {lift: 0.32}];
     const aspect = () => (host.clientWidth || 1) / (host.clientHeight || 1);
@@ -207,6 +216,23 @@ export function createOffice(host, {onPick} = {}) {
         const carrying = carry.step(held ? 0 : dt, walker.state.move ? walker.state.move.time / walker.state.move.duration : null);
         if(!carrying && moving)
             carry.follow();
+        // the bag rises off the cover while it swings open, and the folder shows only once it is in hand
+        if(carried.visible) {
+
+            carried.position.y = 0.006 + 0.09 * Math.sin(Math.PI * Math.min(1, carry.openness));
+            for(const c of folder.children)
+                if(c !== carried)
+                    c.visible = carry.travel > 0.22;
+
+        }
+        if(bagged >= 0 && !carry.out) {
+
+            evidence.hide(-1);
+            bagged = -1;
+            for(const c of folder.children)
+                c.visible = c !== carried;
+
+        }
         const shuffling = line.step(dt);
         const running = projector.userData.step(dt);
         const placing = pieces.step(dt);
@@ -232,7 +258,7 @@ export function createOffice(host, {onPick} = {}) {
         office.onDraw?.();
         for(const f of office.afterDraw)
             f();
-        if((moving && !held) || lifting || sliding || carrying || shuffling || running || placing || bagging)
+        if((moving && !held) || lifting || sliding || (carrying && !held) || shuffling || running || placing || bagging)
             render();
 
     };
@@ -255,6 +281,24 @@ export function createOffice(host, {onPick} = {}) {
         pick: (name) => onPick?.(name), hover: (id) => office.hover(id),
         // the folder's own motion counts as a move too, and a press finishes everything at once
         busy: () => carry.moving || line.moving, finish: () => office.finish()});
+
+    // an item's bag goes with the folder (its place on the shelf left empty); any other file has none
+    function carryBag(home, bag) {
+
+        for(const c of folder.children)
+            c.visible = c !== carried;
+        carried.visible = home === "shelf";
+        if(!carried.visible)
+            return;
+        printBag(carried, bag || {name: ""});
+        if(bag?.i != null && bag.i !== bagged) {
+
+            evidence.hide(bag.i);
+            bagged = bag.i;
+
+        }
+
+    }
 
     // a point in the room on the screen, in CSS pixels
     const toScreen = (v) => {
@@ -354,6 +398,18 @@ export function createOffice(host, {onPick} = {}) {
             get bay() {
 
                 return shelfBay;
+
+            },
+            // bag i's place for the folder that carries it away (a world point), or null
+            from(i) {
+
+                const m = evidence.middle(i);
+                return m ? shelf.localToWorld(new THREE.Vector3(m[0], m[1] + 0.12, m[2])) : null;
+
+            },
+            get out() {
+
+                return bagged;
 
             },
             get pointed() {
@@ -457,16 +513,18 @@ export function createOffice(host, {onPick} = {}) {
         // desk and opens it, swap() opens another in its place, put() shuts it and carries it back;
         // open is 0 to 1
         folder: {
-            take(from, {instant = false, home = "cabinet"} = {}) {
+            take(from, {instant = false, home = "cabinet", bag = null} = {}) {
 
+                carryBag(home, bag);
                 const [start, how] = kept(home, from);
                 carry.take(start, {instant, ...how});
                 render();
 
             },
-            swap({instant = false, home = "cabinet"} = {}) {
+            swap({instant = false, home = "cabinet", bag = null} = {}) {
 
-                const [start, how] = kept(home);
+                carryBag(home, bag);
+                const [start, how] = kept(home, bag?.from);
                 carry.swap(start, {instant, ...how});
                 render();
 

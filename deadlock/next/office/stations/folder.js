@@ -229,6 +229,17 @@ export function folderMotion(folder, {camera, rest}) {
         },
         // keeps the carried folder in front of the camera when only the camera moved
         follow: () => s.where === "out" && place(),
+        // how far it has come from where it is kept (0 to 1), and how far open, wherever it is
+        get travel() {
+
+            return s.travel;
+
+        },
+        get openness() {
+
+            return s.open;
+
+        },
         get out() {
 
             return s.where === "out";

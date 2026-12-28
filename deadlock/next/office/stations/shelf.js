@@ -13,7 +13,8 @@ import { fit } from "../camera.js";
 
 // a bay's width, the uprights, the rack's depth, the shelves' heights (tier I first) and the bag
 export const RACK = { bay: 0.98, post: 0.035, depth: 0.4, top: 2.08, shelves: [1.52, 1.1, 0.68, 0.26] };
-export const BAG = { w: 0.046, h: 0.17, d: 0.02, tag: 0.068 };
+// the bag as built; each is widened to fill its share of the shelf (`sx`)
+export const BAG = { w: 0.06, h: 0.39, d: 0.022, tag: 0.07 };
 export const HALF = (3 * RACK.bay + 4 * RACK.post) / 2;
 // the clipboard on its hook at the rack's left end: its middle and size
 export const CLIP = { x: -HALF - 0.2, y: 1.36, w: 0.24, h: 0.33 };
@@ -202,7 +203,8 @@ export function buildShelf() {
     g.add(signs);
 
     // the bags: the plastic, what lies inside, and the printed tag, one instanced mesh each
-    const plastic = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.78, 0.78, 0.76), roughness: 0.3, metalness: 0.05 });
+    // clear plastic: the shelf and what lies inside show through, the light catches its face
+    const plastic = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.86, 0.86, 0.84), roughness: 0.22, metalness: 0.05, transparent: true, opacity: 0.42, depthWrite: false });
     const inside = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.16, 0.16, 0.16), roughness: 0.6 });
     const tagMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
     // each tag reads its own cell of the sheet: the instance colour carries the cell (r, g) and how
@@ -217,8 +219,8 @@ export function buildShelf() {
     const bodyGeo = new THREE.BoxGeometry(BAG.w, BAG.h, BAG.d);
     bodyGeo.translate(0, BAG.h / 2, 0);
     // what shows through the plastic: the item's dark shape under the tag, and the crimped seal on top
-    const shape = new THREE.PlaneGeometry(BAG.w * 0.66, BAG.h * 0.4);
-    shape.translate(0, BAG.h * 0.27, BAG.d / 2 + 0.0008);
+    const shape = new THREE.BoxGeometry(BAG.w * 0.7, BAG.h * 0.5, BAG.d * 0.5);
+    shape.translate(0, BAG.h * 0.3, 0);
     const seal = new THREE.BoxGeometry(BAG.w * 1.04, 0.011, BAG.d * 1.1);
     seal.translate(0, BAG.h - 0.0055, 0);
     const insideGeo = joined([shape, seal]);
@@ -254,7 +256,7 @@ export function shelfMotion(group, { types, tiers }) {
     drawSigns(g2, types, tiers);
     tex.needsUpdate = true;
     let list = [], lift = new Float32Array(0), lit = new Float32Array(0), want = new Float32Array(0);
-    let pointed = -1, moving = false;
+    let pointed = -1, moving = false, hidden = -1;
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), c = new THREE.Color();
 
     // where bag i stands, lifted by k (0 to 1): up off the shelf and out over the lip, tipped toward you
@@ -264,7 +266,11 @@ export function shelfMotion(group, { types, tiers }) {
         p.set(b.x, RACK.shelves[b.row] + k * 0.07, b.z + k * 0.14);
         e.set(-0.08 * (1 - k) - k * 0.12, b.turn * (1 - k), b.lean * (1 - k));
         q.setFromEuler(e);
-        s.setScalar(1 + k * 0.4);
+        // the bag carried off to the desk is gone from its place until it comes back
+        if(i === hidden)
+            s.setScalar(1e-4);
+        else
+            s.set(b.sx * (1 + k * 0.4), 1 + k * 0.4, 1 + k * 0.4);
         m4.compose(p, q, s);
         for(const m of Object.values(bags))
             m.setMatrixAt(i, m4);
@@ -303,7 +309,7 @@ export function shelfMotion(group, { types, tiers }) {
                 // a little turn and lean each, the same every time, so the row looks handled
                 const r = Math.sin((i + 1) * 12.9898) * 43758.5453;
                 const f = r - Math.floor(r);
-                return { ...b, turn: (f - 0.5) * 0.3, lean: (((f * 7) % 1) - 0.5) * 0.06, z: RACK.depth * 0.55 + (f - 0.5) * 0.03 };
+                return { ...b, turn: (f - 0.5) * 0.14, lean: (((f * 7) % 1) - 0.5) * 0.04, z: RACK.depth * 0.55 + (f - 0.5) * 0.03 };
 
             });
             // in each bay and shelf the bags stand evenly spaced in shelf order
@@ -311,8 +317,14 @@ export function shelfMotion(group, { types, tiers }) {
             list.forEach((b) => groups.set(`${b.bay}:${b.row}`, [...(groups.get(`${b.bay}:${b.row}`) || []), b]));
             for(const row of groups.values()) {
 
-                const room = RACK.bay - 0.05, step = Math.min(0.062, room / row.length);
-                row.forEach((b, k) => (b.x = bayX(b.bay) - room / 2 + step * (k + 0.5) + (room - step * row.length) / 2));
+                // each bag as wide as its share of the shelf allows, so a shelf of few bags isn't half empty
+                const room = RACK.bay - 0.04, step = Math.min(0.14, room / row.length);
+                row.forEach((b, k) => {
+
+                    b.x = bayX(b.bay) - room / 2 + step * (k + 0.5) + (room - step * row.length) / 2;
+                    b.sx = step * 0.94 / BAG.w;
+
+                });
 
             }
             g2.fillStyle = "rgb(30,30,30)";
@@ -331,6 +343,7 @@ export function shelfMotion(group, { types, tiers }) {
 
             });
             pointed = -1;
+            hidden = -1;
             flush();
 
         },
@@ -344,6 +357,26 @@ export function shelfMotion(group, { types, tiers }) {
             if(instant)
                 lift.set(want);
             moving = true;
+
+        },
+        // bag i is off the shelf (on its way to the desk, or on it); -1 puts it back
+        hide(i) {
+
+            if(i === hidden)
+                return;
+            const was = hidden;
+            hidden = i;
+            for(const k of [was, i])
+                if(k >= 0 && k < list.length)
+                    place(k, lift[k] || 0);
+            flush();
+
+        },
+        // bag i's middle at the front, lifted, in the station's space
+        middle(i) {
+
+            const b = list[i];
+            return b ? [b.x, RACK.shelves[b.row] + BAG.h * 0.6, b.z + 0.1] : null;
 
         },
         light(on) {
@@ -400,7 +433,7 @@ export function shelfMotion(group, { types, tiers }) {
 
             const b = list[i], k = lift[i] || 0;
             // from the shelf up to the lifted bag's top, so a still pointer stays on a bag as it lifts
-            const y0 = RACK.shelves[b.row], y1 = y0 + k * 0.07 + BAG.h * (1 + k * 0.4), hw = BAG.w * (1 + k * 0.4) / 2, z = b.z + k * 0.14 + BAG.d / 2;
+            const y0 = RACK.shelves[b.row], y1 = y0 + k * 0.07 + BAG.h * (1 + k * 0.4), hw = BAG.w * b.sx * (1 + k * 0.4) / 2, z = b.z + k * 0.14 + BAG.d / 2;
             return [[b.x - hw, y1, z], [b.x + hw, y1, z], [b.x + hw, y0, z], [b.x - hw, y0, z]];
 
         },

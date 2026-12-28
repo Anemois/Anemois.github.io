@@ -113,3 +113,58 @@ export function findItem(rows, text) {
     return by((r) => r.name.toLowerCase().startsWith(t)) || by((r) => r.name.toLowerCase().split(/[\s-]+/).some((w) => w.startsWith(t))) || by((r) => r.name.toLowerCase().includes(t)) || null;
 
 }
+
+
+// ---------------------------------------------------------------- one item's record (#/item/<name>)
+
+export const RECORD_SORTS = ["hero", "buy", "wr", "vs", "t"];
+
+
+// what the record's address asks for: the heroes' order (?sort=, ?dir=)
+export function recordState(query) {
+
+    const q = new URLSearchParams(query);
+    return { sort: RECORD_SORTS.includes(q.get("sort")) ? q.get("sort") : "buy", dir: q.get("dir") === "asc" ? "asc" : "desc" };
+
+}
+
+
+export function recordAddress(slug, { sort = "buy", dir = "desc" } = {}) {
+
+    const q = sort === "buy" && dir === "desc" ? "" : `?sort=${sort}${dir === "asc" ? "&dir=asc" : ""}`;
+    return `#/item/${encodeURIComponent(slug)}${q}`;
+
+}
+
+
+// The item's record: its row of numbers (as on the shelf) and the heroes who buy it, each with how
+// often (share of the hero's games), their win rate with it, that against the hero's own, and when.
+// Same numbers as today's item page. Null for a name no item has.
+export function itemRecord(S, L, slug) {
+
+    const id = L.itemBySlug(slug);
+    if(id == null || !S?.assets?.items?.[id])
+        return null;
+    const it = L.item(id);
+    const row = itemRows(S, L.item).find((r) => r.item_id === id) || null;
+    const games = new Map((S.general?.groups?.all?.heroes || []).map((h) => [String(h.hero_id), h]));
+    const heroes = Object.entries(S.general?.hero_items || {}).flatMap(([hid, list]) => {
+
+        const x = list.find(([iid]) => iid === id);
+        const g = games.get(hid);
+        return x && g && S.assets.heroes?.[hid] ? [{ hero: Number(hid), name: L.hero(hid).name, slug: L.hero(hid).slug, buy: x[1] / g.matches, wr: x[2] / x[1], base: g.win_rate, vs: x[2] / x[1] - g.win_rate, t: x[3] }] : [];
+
+    });
+    // the twenty heroes who buy it most, as today's page lists them
+    heroes.sort((a, b) => b.buy - a.buy);
+    return { id, item: it, row, tags: row ? row.tags : itemTags(it.name, {}), heroes: heroes.slice(0, 20) };
+
+}
+
+
+export function sortHeroes(list, { sort, dir }) {
+
+    const d = dir === "asc" ? 1 : -1;
+    return [...list].sort((a, b) => sort === "hero" ? d * a.name.localeCompare(b.name) : d * ((a[sort] ?? -Infinity) - (b[sort] ?? -Infinity)));
+
+}

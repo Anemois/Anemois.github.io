@@ -159,8 +159,8 @@ half (with what is missing).
 
 ### The rest of the room
 
-19. **Evidence shelf.** Items as tagged bags by type and tier. Status: done (this commit)
-20. **An item's record.** The item's page. Status: open
+19. **Evidence shelf.** Items as tagged bags by type and tier. Status: done (e086b20)
+20. **An item's record.** The item's page. Status: done (this commit)
 21. **The wire.** The pro page: groups, players, builds. Status: open
 22. **Wanted.** The leaderboard by region. Status: open
 23. **The typewriter.** Patch notes. Status: open

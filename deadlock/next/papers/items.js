@@ -7,8 +7,8 @@ import { TYPES, TIERS, shelfAddress, sortRows, matches } from "../data/items.js"
 const tone = (x) => (x == null ? "" : x >= 0.515 ? "up" : x <= 0.485 ? "down" : "");
 const typeOf = (k) => TYPES.find((t) => t.k === k) || { label: k || "Item", mark: "" };
 const tierOf = (k) => TIERS.find((t) => t.k === String(k)) || { roman: String(k ?? "?"), label: "" };
-// today's item page, until the item's own record is built (goal 20)
-export const itemHref = (r) => `../index.html#/item/${encodeURIComponent(r.slug)}`;
+// the item's record on the desk
+export const itemHref = (r) => `#/item/${encodeURIComponent(r.slug)}`;
 const marks = (r) => r.tags.map((t) => `<span class="ev-mark" title="${esc(t.why)}">${esc(t.t)}</span>`).join("");
 const split = (r) => (r.wr_early != null ? `${pct(r.wr_early, 0)} → ${pct(r.wr_late, 0)}` : "–");
 
