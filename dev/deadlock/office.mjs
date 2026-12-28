@@ -2483,7 +2483,7 @@ async function projector(browser, base, [w, h], mock) {
         if(how === "pointer")
             await shot(tab, "pro");
         // every name on the screen reads, a hero without a picture too (not cut to a letter)
-        const cut = await tab.evaluate(() => [...document.querySelectorAll(".pj-team li b")].filter((b) => b.textContent.length > 3 && b.clientWidth < 30).map((b) => b.textContent));
+        const cut = await tab.evaluate(() => [...document.querySelectorAll(".pj-team li b")].filter((b) => b.clientWidth < b.closest(".pj-team").clientWidth / 2).map((b) => b.textContent));
         if(cut.length)
             say(`by ${how}: names cut short on the screen: ${JSON.stringify(cut)}`);
         await tab.close();
