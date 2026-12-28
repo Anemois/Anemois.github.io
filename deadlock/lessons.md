@@ -78,6 +78,8 @@ history.md and one short rule here.
 - A page never waits for data it doesn't need: one `await` on the snapshot's live refresh kept every player's file
   back 12 s. Check with `speed.mjs`, also with an old hourly file.
 - Cut the times in API addresses to the hour or the day. Cut to the second, no cache ever knows the address again.
+- A workflow that starts itself needs two brakes that don't trust each other: it checks that the wait exists, and
+  measures it afterwards (`hourly.mjs`).
 - A new module reached from deadlock.js goes in index.html's modulepreload
   list (smoke checks it).
 

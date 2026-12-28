@@ -4,8 +4,7 @@
 
 import { heroLine, RANKS } from "./heroline.js";
 import { winningBuilds } from "./builds.js";
-
-const DAY = 86400;
+import { daysAgo } from "./client.js";
 
 
 // the sheets of a hero's file, in order
@@ -124,7 +123,7 @@ export function skillOrders(rows) {
 export function heroRecords({ S, api, cache }, id) {
 
     const skills = cache.live(`abilities-${id}`, () => api.get("/v1/analytics/ability-order-stats", {
-        hero_id: id, min_unix_timestamp: Math.floor(Date.now() / 1000) - 14 * DAY, game_mode: "normal", min_ability_upgrades: 12, min_matches: 20,
+        hero_id: id, min_unix_timestamp: daysAgo(14), game_mode: "normal", min_ability_upgrades: 12, min_matches: 20,
     })).catch(() => null);
     return { skills, builds: winningBuilds({ S, api, live: cache.live }, id).catch(() => null) };
 

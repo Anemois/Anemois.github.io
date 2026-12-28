@@ -106,20 +106,20 @@ hour's file.
 
 GitHub's schedule may be delayed or dropped, and says so. But a workflow may start itself with its own built-in
 token (`workflow_dispatch` is the documented exception), and an *environment* can hold a job back for a set time
-without a machine running or minutes counted, free for public repositories. So: job `compile` does the work; job
-`next` (`environment: hourly`, wait timer 55 minutes, `permissions: actions: write`) starts the workflow again.
-The schedule stays, to restart a broken chain.
+without a machine running or minutes counted, free for public repositories. Built in goal 1: job `decide` looks,
+`compile` does the work, `next` (`environment: hourly`, wait timer 55 minutes, `actions: write`) starts the workflow
+again. The schedule stays, to restart a broken chain. The rules are in `deadlock/hourly.mjs`:
 
-- `next` first reads the environment's rules through the API and stops if there is no wait timer: a missing
-  environment is created without one, and the chain would run in circles.
-- `concurrency` goes on each job, not on the workflow (a waiting `next` must not block `compile`): `next` with
-  `cancel-in-progress: true`, so there is only ever one chain. `compile` ends at once when the data is under 40
-  minutes old, and `next` is then skipped, because a chain is already waiting.
+- `decide` reads the environment's rules through the API. No wait timer of 45 minutes or more: no `next` at all.
+- `next` also measures its own wait and starts nothing after a shorter one, or when a newer run is still going, so two
+  chains become one even if `concurrency` doesn't cancel a waiting job (the documentation doesn't say).
+- Data under 40 minutes old isn't compiled again. A failed compile is tried again the next hour.
 - **The owner does one thing once**: on GitHub, Settings, Environments, New environment, name `hourly`, tick Wait
   timer, 55, Save. No token. Cost: nothing (about 24 machine minutes a day, free for a public repository).
 - Left out: a job that sleeps an hour on GitHub's machine (works without the environment, but holds a machine all
   day for nothing).
-- Sources: docs.github.com, "Triggering a workflow", "Deployments and environments", "Events that trigger workflows".
+- Sources: docs.github.com, "Triggering a workflow", "Deployments and environments", "Deploying with GitHub Actions" (wait
+  timers also hold with `deployment: false`), "Managing environments", "Events that trigger workflows", "Actions limits".
 
 ### In the browser
 
@@ -257,7 +257,8 @@ Checked with `speed.mjs` on the same recording. A goal that breaks its line isn'
    (they need the snapshot, not `ready`); say how old the numbers are; cut the times in API addresses to the hour or day.
    Workflow: `compile` and `next` as above. Done when: with a 5 hour old file every screen has the numbers of a fresh one
    (player useful in 3.5 s, was 15.5), a hero's second visit asks for no skill orders, and the workflow stops cleanly
-   without the environment. After the merge the coordinator checks five runs in a row, 55 to 75 minutes apart. Status: open
+   without the environment. After the merge the coordinator checks five runs in a row, 55 to 75 minutes apart. Status: done Dec 29, on
+   claude-auto; the five runs in a row can only be checked after the merge
 2. **One small file per screen.** `data/v2.js` (write and read) and the job writing `v2/` from what it already has: boot,
    lineup, hero, items, pro, reels, index. `snapshot.json` stays. Done when: every file unpacks to the same numbers as
    the snapshot (test), the sizes in this plan hold within 20%, an unchanged file keeps its name on the next run, and the

@@ -27,11 +27,15 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Known and not fixed (three.js office)
 
-- `data.mjs` now and then fails "wire ... lacks [38]" when a minute ticks over between two pages: run it again.
 - At 390 px the wire's telephone is off the screen, and bag names show faintly behind the shelf's list button.
 - Motion at full speed, sounds and the real hero and item pictures were never seen from here; only the owner can judge.
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 1: nobody waits for old data.** The page takes the hourly file whatever its age and says "as of" in the
+  bottom left corner. A player with a 5 hour old file: 2.2 s, was 12.1. Same recording: a hero again asks for no skill
+  orders (166 KB, was 632), Analysis again 3 requests, was 37. The data job starts its own next run (`deadlock/hourly.mjs`),
+  once the owner made the environment `hourly`. Seen: `speed.mjs` gives the hourly file a new ETag every second, so a
+  second visit counts its 166 KB in full; a real one gets "nothing new" when the file is the same. Next: goal 2.
 - **Dec 28, measured and planned.** `dev/deadlock/speed.mjs`, the plan, and a trial build of a small Godot engine (5.1 MB
-  gzipped, starts, talks to the page). The live page and the data job are unchanged. Next: goal 1.
+  gzipped, starts, talks to the page). 

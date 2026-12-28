@@ -1,6 +1,6 @@
 // The office's data code (deadlock/next/data/) against today's code, on the same fake API:
-//   - the snapshot: the same pick from the hourly file, the copy, the saved one and a live pull,
-//     and the new code also says when nothing loaded and why,
+//   - the snapshot: the newest file whatever its age, why nothing loaded, and how old it says it is,
+//   - the times in API addresses: the same address a minute later,
 //   - hero, item and ability lookups by id and slug, stand-ins for unknown ids,
 //   - every kind of Steam id or link, and a name search,
 //   - one player's whole file,
@@ -43,7 +43,8 @@ try {
 
     const old = {core: await load("deadlock/core.js"), ui: await load("deadlock/ui.js"), player: await load("deadlock/player.js"), view: await load("deadlock/deadlock.js")};
     const neu = {client: await load("deadlock/next/data/client.js"), cache: await load("deadlock/next/data/cache.js"), lookups: await load("deadlock/next/data/lookups.js"),
-        players: await load("deadlock/next/data/players.js"), snapshot: await load("deadlock/next/data/snapshot.js")};
+        players: await load("deadlock/next/data/players.js"), snapshot: await load("deadlock/next/data/snapshot.js"),
+        herofile: await load("deadlock/next/data/herofile.js"), orders: await load("deadlock/next/data/orders.js"), reels: await load("deadlock/next/data/reels.js")};
     // links from before the office: only the forms the flat site alone knew change
     {
 
@@ -83,7 +84,7 @@ try {
     }
     const dlns = JSON.parse(fs.readFileSync(path.join(site, "deadlock/dlns-players.json"), "utf8"));
 
-    // the live pull both codes fall back to, built once from the fake API
+    // a snapshot both codes read, built once from the fake API
     const S = await old.core.buildSnapshot({api: old.core.makeClient({base}), db: {matches: {}, cursor: {}}, dlns, proDays: 2, generalDays: 7, wiki: `${base}/api.php`});
     console.log(`snapshot: ${Object.keys(S.assets.heroes).length} heroes, ${Object.keys(S.assets.items).length} items`);
 
@@ -285,9 +286,10 @@ try {
             snaps.push(["SNAPSHOT", JSON.parse(fs.readFileSync(process.env.SNAPSHOT, "utf8"))]);
         // a skill's upgrades I to III on today's page are the grid's 1 to 3
         const text = (html) => html.replace(/<b>(I{1,3})<\/b>/g, (m, t) => ` ${t.length} `).replace(/<a [^>]*title="([^"]*)"[^>]*>(<img[^>]*>)?<\/a>/g, " $1 ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&[a-z]+;/g, " ").replace(/\s+/g, " ");
-        // a number in a match line's "x min ago" counts from now, so it is left out of both
+        // a number in a match line's "x min ago" counts from now, and the strip gives its span in days, not
+        // to the minute as today's page, so both are left out
         // (a day of the month may be written 01 or 1)
-        const tokens = (t) => new Set((t.replace(/\d+ (min|h|days) ago|just now/g, " ").match(/\d[\d,.]*%?|[A-Za-z][A-Za-z'-]{2,}/g) || []).map((x) => x.replace(/^0(\d)$/, "$1")));
+        const tokens = (t) => new Set((t.replace(/\d+ (min|h|days) ago|just now|, \d\d:\d\d [AP]M/g, " ").match(/\d[\d,.]*%?|[A-Za-z][A-Za-z'-]{2,}/g) || []).map((x) => x.replace(/^0(\d)$/, "$1")));
         // words of today's page that are its own furniture, not data
         const FURNITURE = new Set(["Pro", "meta", "Eternus", "Night", "Shift", "DLNS", "All", "pros", "This", "week", "days", "Matches", "Accounts", "Hero", "picks", "Win", "rate",
             "Heroes", "Pick", "share", "KDA", "Souls", "Games", "Picks", "weeks", "What", "buy", "won", "Bought", "pairs", "play", "together", "Most", "active", "Latest", "matches", "games",
@@ -539,92 +541,68 @@ try {
     }
 
     // ------------------------------------------------ the snapshot
-    // Today's boot() runs in a stand-in page; the time it shows under "Updated" says which snapshot it
-    // picked. Each case gives the hourly file, the copy and the saved one their own time.
+    // The newest file wins, whatever its age, and nothing else is ever asked for.
     {
 
         const now = Math.floor(Date.now() / 1000);
         const snap = (age) => ({...S, generated_at: now - age});
         const CASES = [
-            {name: "hourly newer than copy", hourly: snap(600), copy: snap(1200), saved: null, live: false, want: "file"},
-            {name: "copy newer than hourly", hourly: snap(1800), copy: snap(900), saved: null, live: false, want: "file"},
-            {name: "files old, saved newer", hourly: snap(5 * 3600), copy: null, saved: snap(3 * 3600), live: true, want: "saved"},
-            {name: "files old, saved older", hourly: snap(3 * 3600), copy: null, saved: snap(9 * 3600), live: true, want: "file"},
-            {name: "files fresh, saved newer", hourly: snap(1800), copy: null, saved: snap(60), live: false, want: "file"},
-            {name: "nothing, live works", hourly: null, copy: null, saved: null, live: true, want: "live"},
-            {name: "nothing, live fails", hourly: null, copy: null, saved: null, live: false, fail: true, want: null},
+            {name: "hourly newer than copy", hourly: snap(600), copy: snap(1200), want: 600},
+            {name: "copy newer than hourly", hourly: snap(1800), copy: snap(900), want: 900},
+            {name: "hourly five hours old", hourly: snap(5 * 3600), copy: null, want: 5 * 3600},
+            {name: "hourly three days old", hourly: snap(3 * 86400), copy: null, want: 3 * 86400},
+            {name: "nothing", hourly: null, copy: null, want: null},
         ];
-        const liveSnap = snap(5);
-        const files = (c) => async (url) => {
-
-            const s = /raw\.githubusercontent/.test(url) ? c.hourly : /snapshot\.json/.test(url) ? c.copy : null;
-            if(/dlns-players/.test(url))
-                return {ok: true, json: async () => dlns};
-            return s ? {ok: true, json: async () => s} : {ok: false, status: 404};
-
-        };
         for(const c of CASES) {
 
-            // today's code in a stand-in page
-            const shown = [];
-            const store = new Map(c.saved ? [["dl-live-snapshot", JSON.stringify(c.saved)]] : []);
-            const anything = new Proxy(function() {}, {get: (t, k) => (k === Symbol.toPrimitive ? () => "" : k === Symbol.iterator ? function* () {} : anything), apply: () => anything, set: () => true});
-            const fresh = {set title(v) { shown.push(String(v).split(". New")[0]); }, textContent: ""};
-            Object.assign(globalThis, {
-                document: {getElementById: (id) => (id === "fresh" ? fresh : id === "view" || id === "log" ? anything : null), querySelectorAll: () => [], querySelector: () => null, addEventListener() {}},
-                window: {addEventListener() {}, scrollTo() {}},
-                location: {search: c.fail ? "?api=http://127.0.0.1:1" : `?api=${base}`, hash: "#/missing-page"},
-                localStorage: {getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v)},
-            });
-            const realFetch = globalThis.fetch, realInterval = globalThis.setInterval;
-            globalThis.fetch = (url, init) => (/^http:\/\/127/.test(url) ? realFetch(url, init) : files(c)(url));
-            globalThis.setInterval = () => 0;
-            const swallow = () => {};
-            process.on("unhandledRejection", swallow);
-            await import(pathToFileURL(path.join(site, "deadlock/deadlock.js")).href + "?case=" + CASES.indexOf(c));
-            // the live pull takes a few seconds against the fake API; a failing one gives up after its retries
-            const until = Date.now() + (c.live ? 60000 : 2000);
-            while(Date.now() < until && !(shown.length && (!c.live || shown.length > 1 || c.want !== "saved" && c.want !== "file")))
-                await new Promise((r) => setTimeout(r, 100));
-            const oldTimes = shown.slice();
+            const asked = [];
+            const got = await neu.snapshot.loadSnapshot({urls: [neu.snapshot.HOURLY, "../data/snapshot.json"], fetchImpl: async (url) => {
 
-            // the new code, on the same files
-            const newStore = new Map(c.saved ? [["dl-live-snapshot", JSON.stringify(c.saved)]] : []);
-            const got = await neu.snapshot.loadSnapshot({
-                urls: [neu.snapshot.hourlyUrl(now), "../data/snapshot.json"], fetchImpl: files(c), now,
-                store: {get: (k) => newStore.get(k), set: (k, v) => newStore.set(k, v)},
-                pullLive: c.fail ? async () => { throw new Error("API down"); } : async () => ({...liveSnap}),
-            });
-            globalThis.fetch = realFetch;
-            globalThis.setInterval = realInterval;
+                asked.push(url);
+                const s = url === neu.snapshot.HOURLY ? c.hourly : c.copy;
+                return s ? {ok: true, json: async () => s} : {ok: false, status: 404};
 
-            const at = (s) => (s ? new Date(s.generated_at * 1000).toLocaleString() : null);
-            const want = {file: [c.hourly, c.copy].filter(Boolean).sort((a, b) => b.generated_at - a.generated_at)[0], saved: c.saved, live: liveSnap}[c.want];
-            same(got.from, c.want, `snapshot, ${c.name}: the new code took ${got.from}, not ${c.want}`);
-            if(c.want !== "live")
-                same(at(got.snapshot), at(want), `snapshot, ${c.name}: the new code picked a different snapshot`);
-            // today's first pick (a live one is built from the fake API, so only its arrival is compared)
-            if(c.want === "live")
-                expect(oldTimes.length === 1 && got.snapshot?.live, `snapshot, ${c.name}: one of the two codes did not use a live pull`);
-            else if(c.want)
-                same(oldTimes[0], at(got.snapshot), `snapshot, ${c.name}: today's code picked ${oldTimes[0]}, the new code ${at(got.snapshot)}`);
-            else
-                expect(!oldTimes.length && !got.snapshot && got.problems.some((p) => /Live pull failed/.test(p)), `snapshot, ${c.name}: the new code does not say why nothing loaded`);
-            // an old snapshot also starts a live pull, which is saved for next time
-            expect(!!got.fresher === (c.live && c.want !== "live"), `snapshot, ${c.name}: a live pull ${got.fresher ? "started" : "did not start"}`);
-            if(got.fresher) {
-
-                const later = await got.fresher;
-                expect(later.snapshot?.live && JSON.parse(newStore.get("dl-live-snapshot")).generated_at === liveSnap.generated_at, `snapshot, ${c.name}: the live pull was not kept`);
-
-            }
-            process.off("unhandledRejection", swallow);
-            console.log(`snapshot, ${c.name}: ${got.from ?? "nothing"}`);
+            }});
+            same(got.snapshot && now - got.snapshot.generated_at, c.want, `snapshot, ${c.name}: the wrong file was picked`);
+            same(asked.length, 2, `snapshot, ${c.name}: more than the files was asked for`);
+            if(c.want === null)
+                expect(got.problems.length === 2 && /HTTP 404/.test(got.problems[0]), `snapshot, ${c.name}: it doesn't say why nothing loaded`);
 
         }
         // something that isn't a snapshot is not taken for one
         const junk = await neu.snapshot.loadSnapshot({urls: ["a"], fetchImpl: async () => ({ok: true, json: async () => ({hello: 1})})});
         expect(!junk.snapshot && /not a snapshot/.test(junk.problems[0]), "snapshot: a file that isn't one was taken");
+
+        // how old the numbers are, in the visitor's own time
+        const {asOf} = await load("deadlock/next/asof.js");
+        const noon = new Date(2026, 11, 28, 14, 20).getTime() / 1000;
+        same([asOf(noon, noon + 600), asOf(noon, noon + 5.5 * 3600), asOf(noon, noon + 12 * 3600), asOf(noon, noon + 3 * 86400)],
+            ["as of 14:20", "as of 14:20, 5 h ago", "as of Dec 28 14:20, 12 h ago", "as of Dec 28 14:20, 3 days ago"], "snapshot: its age is said differently");
+
+    }
+
+    // ------------------------------------------------ the times in addresses
+    // Asked again a minute later, every address is the same, so the browser's cache can answer.
+    {
+
+        const clock = Date.now, morning = Date.UTC(2026, 11, 28, 9, 30);
+        const addresses = async (at) => {
+
+            Date.now = () => at;
+            const seen = [];
+            const api = {get: async (p, q) => (seen.push(p + "?" + neu.client.query(q)), []), gql: async (text) => (seen.push(text), {})};
+            const live = (key, ask) => ask();
+            const {skills, builds} = neu.herofile.heroRecords({S, api, cache: {live}}, 1);
+            await Promise.all([skills, builds]);
+            await neu.orders.sameOrder({api, live}, {hero: 1, buys: [{id: 1002, t: 600}, {id: 1003, t: 900}], group: {key: "high", min: 101, max: 106}, general: S.general, shares: true});
+            await neu.reels.topFeed(api);
+            return seen;
+
+        };
+        const first = await addresses(morning), later = await addresses(morning + 65000);
+        Date.now = clock;
+        expect(first.some((a) => /ability-order-stats.*min_unix_timestamp=1797206400/.test(a)) && first.some((a) => /item-stats.*min_unix_timestamp=/.test(a)), `addresses: the calls to check weren't made: ${first}`);
+        same(later, first, "addresses: a minute later they are different ones");
 
     }
 

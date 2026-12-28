@@ -5,6 +5,14 @@
 
 export const API = "https://api.deadlock-api.com";
 
+const DAY = 86400;
+
+
+// The start of the day `days` ago, for the times in addresses: cut to the second, no cache would ever
+// see the same address twice.
+export const daysAgo = (days, now = Date.now() / 1000) => (Math.floor(now / DAY) - days) * DAY;
+
+
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 

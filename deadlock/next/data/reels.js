@@ -36,7 +36,7 @@ export function reelAddress({ feed = "pro", hero = null, match = null }) {
 // the newest ranked matches with an Eternus player: newest player rows first, then the matches
 export async function topFeed(api) {
 
-    const since = Math.floor(Date.now() / 1000) - 6 * 3600;
+    const since = (Math.floor(Date.now() / 3600000) - 6) * 3600;
     const where = { start_time: { gte: since }, match_mode: { eq: "Ranked" }, game_mode: { eq: "Normal" }, player_rank_initial_display_rank: { gte: 111 } };
     const d = await api.gql(`{ match_players(where: ${literal(where)}, order_by: MATCH_ID, order_direction: DESC, limit: 400) { match_id } }`);
     const ids = [...new Set((d.match_players || []).map((r) => r.match_id))].slice(0, 30);

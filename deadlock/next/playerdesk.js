@@ -29,8 +29,8 @@ export const playerKind = ({ caseFile, names = () => "" }) => (desk) => {
         sheet.innerHTML = waitingPaper(id, names(id));
         cover.innerHTML = coverCard({id, history: []}, {fallbackName: names(id)});
         sheet.scrollTop = 0;
-        await caseFile.ready?.catch(() => {});
-        const P = await loadPlayer(caseFile.api, id, { cache: caseFile.cache }).catch(() => null);
+        // side by side: the player's own answers wait for nothing, the snapshot names the heroes and items
+        const [P] = await Promise.all([loadPlayer(caseFile.api, id, { cache: caseFile.cache }).catch(() => null), caseFile.ready]);
         if(asked !== state.asked)
             return;
         if(nothingCame(P)) {

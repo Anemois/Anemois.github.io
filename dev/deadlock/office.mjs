@@ -219,6 +219,14 @@ async function snapshot(browser, base) {
             const info = await tab.evaluate(() => ({...window.officeData}));
             if(info.status !== "ready" || info.from !== "file" || info.generatedAt !== fake.generated_at)
                 fail(`snapshot at hand: the office holds ${JSON.stringify(info)}`);
+            // the corner says how old the numbers are, and nothing where every number is asked live
+            const age = () => tab.evaluate(() => (document.getElementById("as-of").hidden ? null : document.getElementById("as-of").textContent));
+            const board = await age();
+            await tab.evaluate(() => (location.hash = "#/players"));
+            await tab.waitForTimeout(300);
+            const cabinet = await age();
+            if(!/^as of .*\d\d:\d\d/.test(board || "") || cabinet !== null)
+                fail(`snapshot at hand: its age reads "${board}" at the board and "${cabinet}" at the cabinet`);
             console.log(`snapshot at hand: office drew after ${drawnAfter} ms, holding the snapshot from ${info.from}`);
 
         }

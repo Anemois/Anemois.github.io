@@ -23,7 +23,7 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `next/papers/` | Data in, HTML out. No 3D. |
 | `next/office/` | The room: camera, light, objects (`stations/`), dust, sounds. |
 | `next/css/` | One file per part; `phone.css` and `plain.css` last. |
-| `core.js`, `compile.mjs`, `store.js`, `samples.js` | The hourly data job. `core.js` is also what the office shares with it. |
+| `core.js`, `compile.mjs`, `store.js`, `samples.js`, `hourly.mjs` | The hourly data job. `core.js` is also what the office shares with it. |
 | `dlns-players.json` | The Deadlock Night Shift Steam accounts. |
 | `player.html`, `next/index.html` | Only forward old links. |
 
@@ -49,15 +49,16 @@ then don't change it and don't import from it in `next/`.
 - **Live in the browser**, from api.deadlock-api.com (any site may call it):
   matches, players, leaderboard, patches, skill order and winning builds.
 - **Everything else** comes from the snapshot on the `deadlock-data` branch,
-  read through raw.githubusercontent.com. If it is missing or old, the page
-  builds a smaller one itself.
+  read through raw.githubusercontent.com. The page uses it whatever its age, says
+  how old it is (`next/asof.js`), and never compiles one itself.
 - `.github/workflows/deadlock-data.yml` runs `compile.mjs` and force-pushes
   `snapshot.json`, `pro/` (90 days, one file per week) and `samples/` (a few
   whole real matches) to that branch.
-- GitHub's own schedule skips hours, so an outside timer starts the workflow
-  through `dev/deadlock/dispatch.mjs` or a web cron. Its token comes from
-  `GH_DISPATCH_TOKEN` or `~/.deadlock-dispatch-token`: never put it in the
-  repo.
+- GitHub's own schedule skips hours, so each run starts the next one after the
+  wait timer of the repository's environment `hourly` (55 minutes). The rules
+  that keep it from running in circles are in `hourly.mjs`: don't loosen one
+  without `node dev/deadlock/hourly.mjs`. Without the timer only the schedule
+  is left. `dev/deadlock/dispatch.mjs` still starts a run by hand.
 
 ## Testing
 
@@ -65,6 +66,7 @@ then don't change it and don't import from it in `next/`.
 node dev/deadlock/smoke.mjs             after every change: the data job, and the old site's views
 node dev/deadlock/data.mjs              after any change in next/data or next/papers
 ONLY=<part> node dev/deadlock/office.mjs   the room in a browser, one part at a time (addresses, match, ...)
+node dev/deadlock/hourly.mjs            after any change to the data job's timing or its workflow file
 node dev/deadlock/analysis.mjs          after any change in next/match
 node dev/deadlock/real.mjs [folder]     after any analysis change: real sample matches
 node dev/deadlock/study.mjs <folder>    before keeping an analysis rule: winners against losers

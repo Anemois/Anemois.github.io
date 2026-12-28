@@ -35,6 +35,7 @@ import { forward } from "./data/oldlinks.js";
 import { createCases } from "./cases.js";
 import { nameTab } from "./title.js";
 import { openPlain } from "./plain.js";
+import { showAge } from "./asof.js";
 
 const officeHost = document.getElementById("office");
 const plain = document.getElementById("plain");
@@ -200,7 +201,7 @@ function upFrom() {
 
 
 // wire the office to the address bar, the keyboard and the back button
-function connect(caseFile, office, drawer, desk, lineup, reels, table, matchBoard, shelf, wire, wanted, typewriter, cases) {
+function connect(caseFile, age, office, drawer, desk, lineup, reels, table, matchBoard, shelf, wire, wanted, typewriter, cases) {
 
     // where the picked folder stood in the drawer, for the next move to the desk
     let pickedFrom = null, pickedCase = null;
@@ -231,6 +232,7 @@ function connect(caseFile, office, drawer, desk, lineup, reels, table, matchBoar
         cases.show(place);
         nameTab(sheetEl);
         backButton.hidden = place === "board";
+        age();
         homeLink.hidden = place !== "board";
         backButton.innerHTML = boardFromHash() ? `&larr; Back to ${CASES[matchState(queryFromHash()).c]?.[0].toLowerCase() || "the file"}` : listFromHash() != null || (place === "shelf" && shelfState(queryFromHash()).list) ? "&larr; Hang the list up" : file?.kind === "item" ? "&larr; Put the bag back" : file ? "&larr; Put the file away" : text != null ? "&larr; Shut drawer" : "&larr; Board";
         document.body.dataset.place = place;
@@ -346,7 +348,7 @@ function connect(caseFile, office, drawer, desk, lineup, reels, table, matchBoar
 async function start() {
 
     // the snapshot loads while the room builds; the page says which it has, for the tests
-    let page = null, lineup = null, desk = null, reels = null, table = null, shelf = null, wire = null, wanted = null, typewriter = null;
+    let page = null, lineup = null, desk = null, reels = null, table = null, shelf = null, wire = null, wanted = null, typewriter = null, age = null;
     const caseFile = openCaseFile({onChange: (f) => {
 
         document.body.dataset.data = f.info.status;
@@ -359,8 +361,10 @@ async function start() {
         wanted?.refresh();
         typewriter?.refresh();
         page?.refresh();
+        age?.();
 
     }});
+    age = showAge(document.getElementById("as-of"), caseFile);
     window.officeData = caseFile.info;
     // no 3D here: the same documents on a plain page
     const flat = () => {
@@ -436,7 +440,7 @@ async function start() {
         typewriter = createTypewriter({office, caseFile, root: document.getElementById("typewriter"), go, reduced: () => reduced.matches});
         // the files opened lately, in the rack on the desk (cases.js)
         const cases = createCases({office, root: document.getElementById("cases"), open: (address, i) => wired.openCase(address, i)});
-        wired = connect(caseFile, office, drawer, desk, lineup, reels, table, matchBoard, shelf, wire, wanted, typewriter, cases);
+        wired = connect(caseFile, age, office, drawer, desk, lineup, reels, table, matchBoard, shelf, wire, wanted, typewriter, cases);
         window.officeMatch = matchBoard;
         visit = wired.visit;
         card.addEventListener("submit", (e) => {

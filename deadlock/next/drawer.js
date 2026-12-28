@@ -80,7 +80,6 @@ export function createDrawer({ office, caseFile, card, inside, onPick, reduced }
         state.text = text;
         input.value = text;
         say("searching");
-        await caseFile.ready?.catch(() => {});
         const answer = await findPlayers(caseFile.api, text, { cache: caseFile.cache });
         if(asked !== state.asked)
             return;

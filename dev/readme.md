@@ -43,7 +43,7 @@ Opening the site with `?dev` in the address puts the running AneCrawler at
 | --- | --- |
 | `node dev/deadlock/smoke.mjs` | compile twice against a fake API, draw every view |
 | `node dev/deadlock/office.mjs` | the Deadlock page, the 3D office, at 1440 and 390 px: draws, stays under 150 draw calls, draws nothing while still, plain page with `?nogl`, opens with and without a snapshot, walks every path, opens every old address (`ONLY=addresses`), reopens a visitor's last files from the desk (`ONLY=cases`); `ONLY=<part>` runs one part, one at a time; pictures in `/tmp/office-shots` |
-| `node dev/deadlock/data.mjs` | the office's data code (`deadlock/next/data/`) against today's, on the fake API: snapshot pick, lookups, ids, search, the hero line-up and list, one player's file, and failures told apart from "nothing found" |
+| `node dev/deadlock/data.mjs` | the office's data code (`deadlock/next/data/`) against today's, on the fake API: snapshot pick and age, steady API addresses, lookups, ids, search, the hero line-up and list, one player's file, and failures told apart from "nothing found" |
 | `node dev/deadlock/analysis.mjs <folders>` | the office's match analysis (`deadlock/next/match/`) against today's on whole study sets: every field of every finding the same; copy the sets to a local disk first, one process per folder |
 | `node dev/deadlock/browser.mjs [pages]` | every view of the old site (`deadlock/old.html`) at 390 to 1440 px: sideways scroll, broken table rows, faint text; pictures in `/tmp/deadlock-shots` |
 | `node dev/deadlock/real.mjs [folder]` | the match analysis on the real sample matches (run `git fetch origin deadlock-data` first): field checks, then what it finds |
@@ -51,9 +51,10 @@ Opening the site with `?dev` in the address puts the running AneCrawler at
 | `node dev/deadlock/study.mjs <folder>` | how often each mistake rule marks winners and losers; a rule that marks both alike says little |
 | `node dev/deadlock/order-study.mjs <folder>` | whether buy times against the same build order tell losers from winners |
 | `node dev/deadlock/mapbuild.mjs <folders>` | rebuild `deadlock/next/data/mapdata.js`, the map table's map (and the old site's copy), after a map change |
+| `node dev/deadlock/hourly.mjs` | the hourly data job's timing: its rules, the script against a fake GitHub, weeks of pretend runs, the workflow file (2 seconds) |
 | `node dev/deadlock/speed.mjs` | how fast the Deadlock page gets its data, screen by screen, cold and warm, with a fresh and an old hourly file; records the real answers once and plays them back (`ONLY=`, `AGES=`, `SLOW=1`, `LIST=1`: see the file) |
 | `dev/deadlock/engine/build.sh <folder>` | build the Deadlock office's own small Godot web engine (20 minutes) |
-| `node dev/deadlock/dispatch.mjs` | start the data workflow on GitHub (the outside timer calls this) |
+| `node dev/deadlock/dispatch.mjs` | start the data workflow on GitHub by hand; needs a token (each run starts the next by itself, see `deadlock/hourly.mjs`) |
 
 When Playwright's own browser can't install, put `playwright-core` and
 `@sparticuz/chromium` in a folder and name it in `PLAYWRIGHT_DIR`.

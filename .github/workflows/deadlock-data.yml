@@ -4,22 +4,50 @@
 # The page reads snapshot.json from that branch through raw.githubusercontent.com; pro/
 # holds the pro match database, one file per week (deadlock/store.js); samples/ a few whole
 # matches for checking the match analysis offline (deadlock/samples.js, dev/deadlock/real.mjs).
+#
+# Three jobs: `decide` looks whether it is time, `compile` does the work, `next` waits about an hour
+# without holding a machine and starts this workflow again. The rules, and what stops a chain from
+# running in circles, are in deadlock/hourly.mjs. `next` needs an environment named "hourly" with a wait
+# timer of 55 minutes (repository Settings, Environments); without it the schedule is all there is.
 name: deadlock-data
 on:
   schedule:
-    # A backup only: GitHub's scheduler can go hours without starting this. The dependable
-    # hourly start is an outside timer calling the dispatch API (dev/deadlock/dispatch.mjs).
+    # Starts the first run, and the chain again if it ever broke. GitHub's scheduler can go
+    # hours without starting this, so it is not enough by itself.
     - cron: "23 * * * *"
-  workflow_dispatch: {}   # "Run workflow" button, and the outside timer
-permissions:
-  contents: write
-concurrency:
-  group: deadlock-data
-  cancel-in-progress: false
+  workflow_dispatch: {}   # the last run's `next`, and the "Run workflow" button
+permissions: {}   # each job names its own
 jobs:
+  decide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read   # the environment's wait timer and the list of runs
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+      chain: ${{ steps.decide.outputs.chain }}
+      at: ${{ steps.decide.outputs.at }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: deadlock/hourly.mjs
+          sparse-checkout-cone-mode: false
+      - id: decide
+        run: node deadlock/hourly.mjs decide
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
   compile:
+    needs: decide
+    if: needs.decide.outputs.run == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: write   # pushes the deadlock-data branch
+    # on the job, not the workflow: a run that waits in `next` must not hold up the work
+    concurrency:
+      group: deadlock-data
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -53,3 +81,28 @@ jobs:
           git --work-tree=deadlock/data add snapshot.json pro $(test -d deadlock/data/samples && echo samples)
           commit=$(git commit-tree "$(git write-tree)" -m "Deadlock data $(date -u +%FT%TZ)")
           git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$commit:refs/heads/deadlock-data"
+  next:
+    needs: [decide, compile]
+    # also after a failed compile: the next hour tries again
+    if: ${{ !cancelled() && needs.decide.outputs.chain == 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: hourly
+      deployment: false   # only its wait timer is wanted, not an entry under Deployments every hour
+    permissions:
+      contents: read
+      actions: write   # starts the workflow
+    # a newer run's wait takes the place of an older one's: one chain at a time
+    concurrency:
+      group: deadlock-next
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: deadlock/hourly.mjs
+          sparse-checkout-cone-mode: false
+      - run: node deadlock/hourly.mjs next
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DECIDED_AT: ${{ needs.decide.outputs.at }}
