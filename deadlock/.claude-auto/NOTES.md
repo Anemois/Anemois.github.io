@@ -31,6 +31,11 @@ The notes and roadmap of the flat noir site (up to Dec 23) are in git:
 Each entry, at most five lines: the goal, what a visitor can do now, what is
 missing or blocked, what the next run must know.
 
+- **Dec 28, goal 24 follow-up (moves that stall).** No site bug: the stalls happen only when several office.mjs parts run side by
+  side. At the stall the page is visible, WebGL is not lost, no error is thrown, and the browser gives it no frames at all (0 animation
+  frames in 2 s), so a move waits at 99% and Escape's new move never starts. Alone, projector, match and hero pass at both sizes. Line-up
+  at 390 px failed alone for its own reason: since phone.css the 40 px label put the test's tap on the picture's edge; it taps 20 px above.
+  Run the 3D parts one at a time (two at most). `DEBUG_ERRORS=1` prints page errors, and frames, rAF ticks and lost context at a projector stall.
 - **Dec 28, goal 24 (phones).** On a touch screen every control is 40 px at least (`css/phone.css`, loaded last, !important over
   each part's mouse sizes; papers' table links 46 px since a lined-up paper draws smaller). Projector: a phone frames the screen,
   rack and the projector's front reel; its signs, hero filter and match id sit along the foot. Wire: a phone frames the strip and the
@@ -55,9 +60,3 @@ missing or blocked, what the next run must know.
   `wireroom.js` (the strip lined up from the slot to just under the screen's top, re-fed on arrival and per group/range/hero; keys over the machine),
   `data/pro.js`, `papers/pro.js`, `css/wire.css`; `proWinningBuilds` in `data/builds.js` (shares `readBuilds` with the hero's builds). data.mjs
   `wire:` (12 reports vs today's page, build ids, order); office.mjs `ONLY=wire`. Shelf: switches drawn over the bag names (z-index), goal 20's fix.
-- **Dec 28, goal 20 (an item's record).** A bag picked at the shelf (click, second tap, Enter) is carried to the desk beside the
-  folder and lies on its open cover; the record (`#/item/<name>?sort=&dir=`) holds the kind line, what it does, marks, the numbers
-  and the 20 heroes who buy it most (sortable; a hero opens their file): `data/items.js` (`itemRecord`), `papers/item.js`, `itemdesk.js`,
-  `stations/bag.js`, `css/item.css`; `office.shelf.from(i)`/`.out`. Bags are clear, fill their shelf, and carry their name and picture
-  as HTML over them (real data at 1440: 46 of 53 weapon names 10 px or more, the longest about 8 px). Every item link in the office
-  opens the record. data.mjs `record:`; office.mjs `ONLY=item` (SNAPSHOT=<a real snapshot.json> for real names, stand-in pictures).

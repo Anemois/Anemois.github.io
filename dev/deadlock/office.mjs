@@ -1090,7 +1090,8 @@ async function lineup(browser, base, [w, h], mock) {
     await tab.evaluate(() => (window.officeControl.holdAt = 0.6));
     const {boxes} = await labelBoxes(tab);
     const label = boxes.find((b) => b.id === "heroes");
-    const at = [label.x + label.w / 2, label.y - Math.max(20, label.h)];
+    // 20 px above the label is on the picture; a phone's taller (40 px) label would put twice its height above at the picture's very edge
+    const at = [label.x + label.w / 2, label.y - (phone ? 20 : Math.max(20, label.h))];
     await (phone ? tab.touchscreen.tap(...at) : tab.mouse.click(...at));
     await tab.waitForFunction(() => window.office.progress >= 0.6 && window.office.place === "lineup", null, {timeout: 20000}).catch(() => fail(`${w}px line-up: the mugshots didn't lead to the wall`));
     await tab.screenshot({path: path.join(shots, `lineup-walk-${w}.png`)});
@@ -2592,7 +2593,7 @@ async function matchFile(browser, base, [w, h], mock) {
 
     };
     const rest = (tab, what) => tab.waitForFunction(() => window.office.place === "projector" && !window.office.moving && !document.getElementById("projector").classList.contains("away")
-        && document.querySelector(".pj-reel"), null, {timeout: 60000, polling: 200}).catch(async () => say(`${what}: it never came to rest at the projector (${JSON.stringify(await tab.evaluate(() => [location.hash, window.office.place, window.office.moving, window.officeControl.folder.moving, document.getElementById("projector").className, document.querySelectorAll(".pj-reel").length]))})`));
+        && document.querySelector(".pj-reel"), null, {timeout: 60000, polling: 200}).catch(async () => say(`${what}: it never came to rest at the projector (${JSON.stringify(await tab.evaluate(() => [location.hash, window.office.place, window.office.moving, window.officeControl.folder.moving, document.getElementById("projector").className, document.querySelectorAll(".pj-reel").length]))}) ${process.env.DEBUG_ERRORS ? JSON.stringify(await tab.evaluate(async () => { const c = window.officeControl; const f0 = c.info.frames; let ticks = 0; await new Promise((r) => { const t0 = performance.now(); const go = () => { ticks++; performance.now() - t0 < 2000 ? requestAnimationFrame(go) : r(); }; requestAnimationFrame(go); setTimeout(r, 2500); }); const gl = document.querySelector("canvas")?.getContext("webgl2"); return {frames: c.info.frames - f0, ticks, lost: gl?.isContextLost(), hidden: document.hidden, vis: document.visibilityState, progress: c.info.progress}; })) : ""}`));
     // the file lies open on the desk and says `status`
     const open = (tab, what, status = "ready") => tab.waitForFunction((st) => window.office.place === "desk" && !window.office.moving && window.officeControl.folder.open >= 1
         && document.body.dataset.file === st && !document.getElementById("folder-sheet").hidden, status, {timeout: 60000, polling: 200}).catch(async () => say(`${what}: the file never lay open saying ${status} (${JSON.stringify(await tab.evaluate(() => [location.hash, document.body.dataset.file, window.office.place]))})`));
@@ -3215,6 +3216,8 @@ browser.newPage = async (opts) => {
 
     const tab = await newPage(opts);
     tab.setDefaultTimeout(120000);
+    if(process.env.DEBUG_ERRORS)
+        tab.on("pageerror", (e) => console.log("PAGEERROR", opts?.viewport?.width, e.message, (e.stack || "").split("\n").slice(1, 4).join(" | ")));
     return tab;
 
 };
