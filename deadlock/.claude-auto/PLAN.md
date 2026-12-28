@@ -82,13 +82,13 @@ items/<slot>.<h>.json every item of a shelf: record, description, resist, who bu
 pro/<group>.<h>.json  7, 30 and 90 days, players, weeks, the winning builds                        10 KB
 reels.<h>.json        the 60 newest pro matches, in columns                                        8 KB
 ladder/<region>.<h>.json  1001 names with account and heroes, in columns                           13 KB (243 today)
-typical/<rank>.<h>.json   the 9 measures the scores read, 9 percentiles, per hero; five ranks      6 KB (56 today)
+typical/<rank>.<h>.json   the 9 measures the scores read, 9 percentiles, per hero; the Night Shift's names   8 KB (56 today)
 patches.<h>.json      the 20 newest notes                                                          6 KB
 pro/<monday>.json.gz, samples/, snapshot.json      as today, until the swap
 ```
 
 - **Columns**: `{id: [..], games: [..], wins: [..]}`, never one object a row. Items are places in `boot`'s list, not
-  10-digit ids. Wins and games are whole numbers; the page divides. Every other number has at most 4 digits.
+  10-digit ids. Wins and games are whole numbers; the page divides. Every other number has at most 5 digits.
 - **`<h>`** is the first 8 letters of the content's SHA-256. A file whose content is the same keeps its name, so
   nobody downloads it again. Keep `t` out of every file but the index.
 - **An index can be 5 minutes old** (raw.githubusercontent.com caches that long), so the job keeps the files of its
@@ -141,7 +141,8 @@ again. The schedule stays, to restart a broken chain. The rules are in `deadlock
   sheet that reads them: the lobbies (190 KB), mates and rivals (10 games together or more, 52 KB, was 117; asked again
   from 2 when fewer than eight come back), and the whole history in four fields for the Heroes sheet. A player seen
   before asks only for matches newer than the last one stored.
-- **A match** is one call, then the names. Its typical players come from the job's file (that call took 2.0 of the 3.3 s).
+- **A match** is one call, with the names asked beside it by the match's id. Its typical players come from the job's
+  file (that call took 2.0 of the 3.3 s).
 - **Same-order buy times** (12 to 34 calls on Souls, Analysis and Builds) stay live, asked only when the sheet opens.
   Times are cut to the day, so browser and API can both answer from their caches.
 - The first requests start in the page's `<head>`, before any script has loaded.
@@ -288,7 +289,9 @@ Checked with `speed.mjs` on the same recording. A goal that breaks its line isn'
    (`&timing=1`) and then stays for the day
 6. **A match in one wave.** Kept for good, typical players from the job's file, names typed in when they come. Done when:
    the budget's match line holds, the second visit makes no API request, and all findings are the same (`analysis.mjs`).
-   Status: open
+   Status: done Dec 29, on claude-auto. Changes to the text above: the names don't wait for the match, as GraphQL gives
+   them by its id; `typical` also holds the names the Night Shift goes by, so a match needs no `reels`; the Souls
+   sheet's usual buy times (one lookup a hero, still slow) stay with the match for the day
 7. **Few files.** `dev/deadlock/pack.mjs` bundles the page's scripts and styles (esbuild in the run's own machine, output
    committed like `lib/three.js`), one bundle to start and one per kind of paper. Done when: at most 6 files and 130 KB
    before something useful, and `check.mjs` fails if the bundle is older than its sources. Status: open

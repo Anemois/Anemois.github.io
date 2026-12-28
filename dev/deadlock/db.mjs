@@ -294,7 +294,7 @@ const versions = (v) => v && Object.fromEntries(Object.entries(v.files).map(([k,
 
 for(const [hash, want] of Object.entries({"": [], "#/": [], "#/players/haze": [], "#/player/12?tab=builds": [], "#/heroes?rank=high": ["lineup"], "#/hero/Mo%20x?tab=time": ["hero/mo x"], "#/items?slot=weapon": ["items/all"],
     "#/item/toxic-bullets": ["item/toxic-bullets"], "#/pro": ["pro/pro"], "#/pro?c=e6&range=30": ["pro/e6"], "#/pro?c=nonsense": ["pro/pro"], "#/leaderboard?region=Asia": ["ladder/Asia"], "#/leaderboard?hero=haze": ["pro/dlns"],
-    "#/patches?p=2": ["patches"], "#/matches": ["reels"], "#/match/5": ["reels"], "#/board": ["lineup"], "#/hero/%E0%A4%A": ["hero/%E0%A4%A"], "#/hero/": []}))
+    "#/patches?p=2": ["patches"], "#/matches": ["reels"], "#/match/5": [], "#/board": ["lineup"], "#/hero/%E0%A4%A": ["hero/%E0%A4%A"], "#/hero/": []}))
     same(needsOf(hash), want, `the files of ${hash || "no address"}`);
 
 console[failed ? "error" : "log"](failed ? `${failed} failed` : `db: ${passed} checks, all good`);

@@ -1,6 +1,7 @@
 // One game scored against typical players of the same hero: each stat's percentile, their weighted
 // score, and the twelve players of a match placed by it. Plain functions of loaded data, no DOM.
 
+import { RANK_GROUPS } from "../../core.js";
 import { isBrawl } from "./modes.js";
 
 // Each stat the score is built from: how to read it from a detail row, the matching metric of
@@ -123,6 +124,17 @@ export function distsByHero(rows) {
         if(r.bucket != null)
             out[r.bucket] = r;
     return out;
+
+}
+
+
+// The typical players of every hero, {hero: percentiles}, asked of the API: a rank group's, every
+// rank's ("all") or street brawl's ("brawl"). The page asks only where the hourly job has no answer yet
+export function askTypical(api, key) {
+
+    const range = key === "all" ? null : RANK_GROUPS.find((g) => g.key === key);
+    return api.get("/v1/analytics/player-stats/metrics", { bucket: "hero",
+        game_mode: key === "brawl" ? "street_brawl" : "normal", match_mode: "ranked,unranked", min_average_badge: range?.min, max_average_badge: range?.max }).then(distsByHero);
 
 }
 

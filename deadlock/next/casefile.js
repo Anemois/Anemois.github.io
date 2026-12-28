@@ -9,12 +9,13 @@
 // `?data=<url>` reads another snapshot.json and the v2/ beside it, `?api=<url>` talks to another API
 // (first.js).
 
-import { files, players, api, SNAPSHOTS } from "./first.js";
+import { files, players, matches, api, SNAPSHOTS } from "./first.js";
 import { makeCache } from "./data/cache.js";
 import { makeLookups } from "./data/lookups.js";
 import { loadSnapshot } from "./data/snapshot.js";
 import { NEEDS, needsOf } from "./data/names.js";
 import { unpack } from "./data/v2.js";
+import { askTypical } from "./data/scores.js";
 
 const MINUTE = 60 * 1000, HOUR = 60 * MINUTE, RETRY = 30 * 1000;
 
@@ -24,7 +25,7 @@ export function openCaseFile({ onChange = () => {} } = {}) {
     const cache = makeCache(), views = new Map(), problems = [];
     // the lookups of the newest view: names and pictures, for whoever has no view of their own yet
     let names = null;
-    const file = { api, cache, players, see, load, withPros };
+    const file = { api, cache, players, matches, see, load, withPros, soon, typical };
     Object.defineProperty(file, "lookups", { get: () => names?.L ?? null });
 
 
@@ -206,6 +207,38 @@ export function openCaseFile({ onChange = () => {} } = {}) {
 
         const v = await load(list);
         return v.S?.heroes?.[id]?.builds === undefined ? load([...list, ...NEEDS.pros()]) : v;
+
+    }
+
+
+    // ------------------------------------------------------------ answers the small files don't have
+
+    // An answer of the API as far as it is here: undefined while it is on its way (`onChange` says when it came),
+    // null when it failed, and then it is asked for again after a while
+    const answers = new Map();
+    function soon(key, ask) {
+
+        const had = answers.get(key);
+        if(had && (had.got !== null || Date.now() - had.at < RETRY))
+            return had.got;
+        const x = { got: undefined, at: 0 };
+        answers.set(key, x);
+        cache.live(key, ask).catch(() => null).then((got) => {
+
+            Object.assign(x, { got, at: Date.now() });
+            tell();
+
+        });
+
+    }
+
+
+    // The typical players a game is scored against, {hero: percentiles}: a rank group's, "all" or
+    // "brawl". From the hourly job, or the API where it has none; undefined and null as above
+    function typical(key) {
+
+        const { S, status } = see(NEEDS.typical([key]));
+        return S?.typical?.[key] ?? (S || status === "none" ? soon(`typical-${key}`, () => askTypical(api, key)) : undefined);
 
     }
 

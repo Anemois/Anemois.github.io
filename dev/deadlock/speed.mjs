@@ -10,6 +10,8 @@
 //                                                    (record.mjs fills one); HIDE=/v2/ answers 404 for those names
 //   LATER=20                                         a third visit, the page's clock 20 minutes on: what an hour's or a player's
 //                                                    newer answers cost
+//   NOGL=1                                           without the software that stands in for a graphics card: its first drawing
+//                                                    of a long sheet takes up to 0.9 s, and answers in that time count late
 //   JSON=out.json                                    every number, for comparing two versions
 //
 // Answers from deadlock-api.com and the data branch are recorded the first time (TAPE=<folder>,
@@ -143,7 +145,7 @@ async function fromElsewhere(url, method, body) {
 async function launch(pin) {
 
     // everything else is out of reach on purpose (blocking it by Playwright's routes would switch the HTTP cache off)
-    const args = ["--ignore-certificate-errors-spki-list=" + pin, "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost"];
+    const args = ["--ignore-certificate-errors-spki-list=" + pin, "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost", ...(process.env.NOGL ? ["--disable-gpu"] : [])];
     for(const dir of [process.env.PLAYWRIGHT_DIR, site, process.cwd()].filter(Boolean)) {
 
         const need = createRequire(path.join(dir, "noop.js"));
@@ -299,8 +301,9 @@ const SCREENS = {
     analysis: [`#/player/${PLAYER}?tab=analysis`, `document.querySelector(".page[data-sheet]")`, READY],
     timing: [`#/player/${PLAYER}?tab=analysis&timing=1`, `document.querySelector(".page[data-sheet]")`, READY],
     builds: [`#/player/${PLAYER}?tab=builds`, `document.querySelector(".page[data-sheet]")`, READY],
-    match: [`#/match/${MATCH}`, READY, READY],
-    souls: [`#/match/${MATCH}?tab=souls`, READY, READY],
+    // read once the scoreboard stands; names and scores may still be on their way
+    match: [`#/match/${MATCH}`, `document.querySelector(".mf-player")`, READY],
+    souls: [`#/match/${MATCH}?tab=souls`, `document.querySelector(".page[data-sheet]")`, READY],
     pro: ["#/pro", `document.querySelector(".wr-strip")`, `document.querySelector(".wr-strip")`],
     ladder: ["#/leaderboard", `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr")`, `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr")`],
     shelf: ["#/items", `document.querySelector(".ev-list table, .ev-list ol")`, `document.querySelector(".ev-list table, .ev-list ol")`],

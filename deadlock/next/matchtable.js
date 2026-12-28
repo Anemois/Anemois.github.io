@@ -275,6 +275,14 @@ export function createMatchTable({ office, table, host, go, back, plan }) {
             }
 
         },
+        // the players' names came after the match was laid out
+        named(lookups) {
+
+            state.H = lookups.hero;
+            if(state.B)
+                caseLine();
+
+        },
         // at the table with a match on it, or not: the plan comes back when the match leaves
         show(here) {
 

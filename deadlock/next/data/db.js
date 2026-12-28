@@ -25,11 +25,12 @@ const ANSWER_MS = 20000;
 // The stores of IndexedDB "deadlock": what a record is found by, and how many stay (the ones opened last).
 //   files     {name, v, hash, boot, t, content}
 //   players   what dossier.js holds of one player, with the time they were last opened
-const STORES = { files: { key: "name" }, players: { key: "id", most: 30 } };
+//   matches   the same of a match (matches.js)
+const STORES = { files: { key: "name" }, players: { key: "id", most: 30 }, matches: { key: "id", most: 60 } };
 // one more with every change to STORES. Whatever a browser already has stays
-const BASE = 2;
+const BASE = 3;
 
-// -> {files, players}, each {get(keys), put(records), drop(keys)}. Where the browser refuses the database
+// -> {files, players, matches}, each {get(keys), put(records), drop(keys)}. Where the browser refuses the database
 // (private windows, a full disk) every call simply finds or keeps nothing.
 export function browserStores(open = () => globalThis.indexedDB.open("deadlock", BASE)) {
 

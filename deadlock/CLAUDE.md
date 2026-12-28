@@ -29,7 +29,7 @@ paper. Read `lessons.md` in this folder before changing anything here.
 
 In `next/data/`: `oldlinks.js` turns addresses only the flat site knew into
 today's; `dossier.js` asks for one player and keeps them (`playerask.js` words the
-questions, `playerfile.js` says which sheet reads what); `scores.js`, `playerform.js` and `playerbuild.js` hold a player's
+questions, `playerfile.js` says which sheet reads what); `matches.js` the same for one match, kept for good; `scores.js`, `playerform.js` and `playerbuild.js` hold a player's
 numbers; `orders.js` the same-order buy times and `BALANCE_PATCH` (move it with
 each balance patch); `itemtags.js` the marks on items; `mapdata.js` is generated
 by `dev/deadlock/mapbuild.mjs`; `v2.js` cuts the snapshot, and the answers
@@ -54,14 +54,16 @@ then don't change it and don't import from it in `next/`.
 - **Live in the browser**, from api.deadlock-api.com (any site may call it):
   matches and players. A player comes in two waves and stays in the browser: a sheet that reads
   something new names it in `READS` (`playerfile.js`) and `ASK` (`playerask.js`), with only the
-  fields it reads.
+  fields it reads. A match is kept for good, cut to what is read: a new field needs its name in
+  `matches.js` and a higher `VERSION` there.
 - **Everything else** comes from the small files (`v2/`) on the `deadlock-data`
   branch, read through raw.githubusercontent.com. The page uses them whatever their
   age, says how old they are (`next/asof.js`), and never compiles anything itself.
 - A room asks `caseFile.see(NEEDS.<screen>)` for `{S, L, t, status}`, or `load` to
   wait for it. `S` has the snapshot's shape but holds only that screen's files: a
   number another screen needs must be added to its `NEEDS`. `undefined` for an answer
-  of the hourly job means "not asked yet": ask the API. Without `v2/` the view holds
+  of the hourly job means "not asked yet": ask the API (`caseFile.soon`; typical players:
+  `caseFile.typical`). Without `v2/` the view holds
   the whole `snapshot.json`, so both must work.
 - `.github/workflows/deadlock-data.yml` runs `compile.mjs` and force-pushes
   `snapshot.json`, `pro/` (90 days, one file per week), `samples/` (a few
@@ -82,10 +84,11 @@ ONLY=<part> node dev/deadlock/office.mjs   the room in a browser, one part at a 
 node dev/deadlock/files.mjs [snapshot]  after any change to the snapshot, v2.js or a paper that reads a new number
 node dev/deadlock/db.mjs                after any change to next/data/db.js or names.js
 node dev/deadlock/dossier.mjs           after any change to dossier.js or playerask.js
+node dev/deadlock/matches.mjs           after any change to matches.js
 FILES=<folder> node dev/deadlock/pages.mjs   after any change in how a screen gets its numbers: every screen from the small files and from snapshot.json (record.mjs fills the folder)
 node dev/deadlock/answers.mjs           after any change to answers.js, or to what a page asks the API that the job asks too
 node dev/deadlock/hourly.mjs            after any change to the data job's timing or its workflow file
-node dev/deadlock/analysis.mjs          after any change in next/match
+node dev/deadlock/analysis.mjs          after any change in next/match, matches.js or matchfile.js
 node dev/deadlock/real.mjs [folder]     after any analysis change: real sample matches
 node dev/deadlock/study.mjs <folder>    before keeping an analysis rule: winners against losers
 node dev/deadlock/speed.mjs             after any change in what is fetched: requests, bytes and seconds a screen

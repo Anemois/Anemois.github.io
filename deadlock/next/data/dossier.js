@@ -11,6 +11,7 @@
 
 import { ASK, askAll, askPeople, historyRow, badgeAfter, needsEntry, byMatch, moreByMatch, RECENT_LIMIT, DETAIL_LIMIT, LOBBY_LIMIT } from "./playerask.js";
 import { modeOf } from "./modes.js";
+import { forTheDay } from "./cache.js";
 
 // of the record in the store: another number and the stored ones are left alone
 const VERSION = 1;
@@ -72,7 +73,7 @@ function openDossier(id, { api, store, clock, rest }) {
     // the parts on their way (how many questions), those that failed, and the matches already asked about
     const going = new Map(), failed = new Set(), tried = { lobbies: new Set(), lanes: new Set(), more: new Set() };
     let wanted = new Set(), begun = false, view = null, saving = null;
-    const self = { id, onNews: null, look, want, retry, live, known,
+    const self = { id, onNews: null, look, want, retry, ...forTheDay({ book: () => D.orders, save, clock }),
         // the player as far as they are in: read()
         get P() {
 
@@ -271,36 +272,6 @@ function openDossier(id, { api, store, clock, rest }) {
     }
 
 
-    // today's answer under `key`, or undefined
-    function known(key) {
-
-        return D.orders.day === Math.floor(clock() / DAY) ? D.orders.kept[key] : undefined;
-
-    }
-
-
-    // An answer that holds for the day, like the same-order buy times. `worth()`: whether it may be kept
-    // (not when a call failed on the way)
-    async function live(key, question, worth = () => true) {
-
-        const day = Math.floor(clock() / DAY);
-        if(D.orders.day !== day)
-            D.orders = { day, kept: {} };
-        const { kept } = D.orders;
-        if(key in kept)
-            return kept[key];
-        const got = await question();
-        if(worth()) {
-
-            kept[key] = got;
-            save();
-
-        }
-        return got;
-
-    }
-
-
     // ------------------------------------------------------------ the store
 
     // written once nothing more is on its way, and only a file whose first wave came whole
@@ -347,7 +318,7 @@ function openDossier(id, { api, store, clock, rest }) {
         const waits = new Set([...FIRST, ...wanted].filter((part) => !some(part) && coming(part)));
         const missing = [...new Set([...failed].flatMap((p) => (p === "people" ? D.people?.missing || ["mates", "rivals"] : p === "newer" ? [] : p === "older" || p === "climb" ? "history" : p === "lanes" ? "lobbies" : p)))];
         return {
-            id, profile: D.profile, rank: D.rank, range: range?.label || "all ranks", rangeKey: range?.key || "all", badges: range,
+            id, profile: D.profile, rank: D.rank, range: range?.label || "all ranks", rangeKey: range?.key || "all",
             history: D.older.length ? D.history.concat(D.older) : D.history, whole: D.whole,
             games: D.games.map((g) => ({ ...g, account_id: id, ...D.more[g.match_id] })), lobbies,
             climb: climb(), wholeClimb: D.whole || !!D.climb,

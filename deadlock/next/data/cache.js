@@ -24,3 +24,40 @@ export function makeCache() {
     return { live, forget: (key) => kept.delete(key), has: (key) => kept.has(key) };
 
 }
+
+
+const DAY = 86400000;
+
+// Answers that hold for a day, like the usual buy times, kept inside a record that a store keeps:
+// `book()` gives its {day, kept}, `save` writes the record
+export function forTheDay({ book, save, clock = Date.now }) {
+
+    const today = () => Math.floor(clock() / DAY);
+    // today's answer under `key`, or undefined
+    const known = (key) => (book().day === today() ? book().kept[key] : undefined);
+
+
+    // `worth()`: whether the answer may be kept (not when a call failed on the way)
+    async function live(key, question, worth = () => true) {
+
+        const b = book();
+        if(b.day !== today())
+            Object.assign(b, { day: today(), kept: {} });
+        const { kept } = b;
+        if(key in kept)
+            return kept[key];
+        const got = await question();
+        if(worth()) {
+
+            kept[key] = got;
+            save();
+
+        }
+        return got;
+
+    }
+
+
+    return { known, live };
+
+}

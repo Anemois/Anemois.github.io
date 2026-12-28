@@ -53,7 +53,7 @@ async function smallFiles() {
         if(done.old.length)
             warn("The API hasn't answered for over a day: " + done.old.join(", "));
 
-        const v2 = await saveFiles(outDir, snap, answersOf(kept, snap));
+        const v2 = await saveFiles(outDir, snap, answersOf(kept, snap, dlns.players));
         await saveAnswers(outDir, kept);
         log(`Small files: ${v2.files} files, ${v2.changed} new, ${v2.removed} old ones dropped, ${Math.round(v2.bytes / 1024)} KB zipped`);
 

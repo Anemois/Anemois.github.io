@@ -871,13 +871,23 @@ try {
         const titles = (html) => [...html.matchAll(/title="([^"]*)"/g)].map((t) => unesc(t[1]));
         const oldApi = old.core.makeClient({base}), newApi = neu.client.makeClient({base});
         const L = old.ui.lookups(structuredClone(S)), N = neu.lookups.makeLookups(S);
+        // a match opened as the page opens it, and its file once everything is in: {F, status, why}
+        const {openMatches} = await load("deadlock/next/data/matches.js"), {askTypical} = await load("deadlock/next/data/scores.js");
+        const fileOf = async (id, api = newApi) => {
+
+            const m = openMatches({api}).open(id);
+            while(m.busy)
+                await new Promise((r) => setTimeout(r, 5));
+            return {status: m.status, why: m.why, F: m.mi && mf.nameThem(mf.matchFile(id, m.mi, {S, dists: await askTypical(api, mf.against(m.mi).key)}), S, m.names)};
+
+        };
         let values = 0, files = 0;
         for(const m of S.pro.recent.slice(0, 6)) {
 
             const html = await matchView({S, L, api: oldApi, live: (k, fn) => fn()}, String(m.id));
-            const F = await mf.matchFile({S, api: newApi, cache: neu.cache.makeCache()}, String(m.id));
-            expect(F.teams, `match ${m.id}: no file (${JSON.stringify(F)})`);
-            if(!F.teams)
+            const {F, ...got} = await fileOf(m.id);
+            expect(F, `match ${m.id}: no file (${JSON.stringify(got)})`);
+            if(!F)
                 continue;
             const paper = matchPaper(F, {H: N.hero, I: N.item});
             const shown = text(paper) + " | " + titles(paper).join(" | ");
@@ -902,8 +912,8 @@ try {
         let reviewed = 0, sheets = 0;
         for(const m of S.pro.recent.slice(0, 6)) {
 
-            const F = await mf.matchFile({S, api: newApi, cache: neu.cache.makeCache()}, String(m.id));
-            if(!F.teams || !F.A)
+            const {F} = await fileOf(m.id);
+            if(!F?.A)
                 continue;
             const addressOf = (k, p) => mf.matchAddress(F.id, {}, {tab: k, p});
             const paper = (tab, pick = null) => matchPaper(F, {H: N.hero, I: N.item}, {tab, sheets: mf.sheetsOf(F), pick, addressOf});
@@ -968,8 +978,8 @@ try {
         const oldOnce = same1(oldApi), newOnce = same1(newApi);
         for(const m of S.pro.recent.slice(0, 6)) {
 
-            const F = await mf.matchFile({S, api: newApi, cache: neu.cache.makeCache()}, String(m.id));
-            if(!F.teams || !F.E)
+            const {F} = await fileOf(m.id);
+            if(!F?.E)
                 continue;
             const addressOf = (k, p, keep = {}) => mf.matchAddress(F.id, {}, {tab: k, p, ...keep});
             const has = mf.sheetsOf(F).map((x) => x.k);
@@ -1050,12 +1060,11 @@ try {
         delete globalThis.localStorage;
 
         same(mf.matchId("12ab"), null, "match file: a wrong id is taken");
-        same(await mf.matchFile({S, api: newApi, cache: neu.cache.makeCache()}, "12ab"), {wrong: "12ab"}, "match file: a wrong id is not told apart");
-        const broke = await mf.matchFile({S, api: {get: async () => { throw new Error("HTTP 500"); }}, cache: neu.cache.makeCache()}, "77");
-        same(broke, {failed: "HTTP 500"}, "match file: a failed call is not told apart");
-        const none = await mf.matchFile({S, api: {get: async () => { const e = new Error("HTTP 404"); e.status = 404; throw e; }}, cache: neu.cache.makeCache()}, "77");
-        same(none, {none: 77}, "match file: an unknown match is not told apart");
-        expect(/Try again/.test(matchMissing(broke)) && /does not have this match/.test(matchMissing(none)) && /is no match id/.test(matchMissing({wrong: "x"})), "match file: a missing file doesn't say why");
+        const down = (status) => ({get: async () => { throw Object.assign(new Error(`HTTP ${status}`), {status}); }, gql: async () => ({names: []})});
+        const broke = await fileOf(77, down(500)), none = await fileOf(77, down(404));
+        same([broke.status, broke.why], ["failed", "HTTP 500"], "match file: a failed call is not told apart");
+        same(none.status, "none", "match file: an unknown match is not told apart");
+        expect(/Try again/.test(matchMissing({failed: broke.why})) && /does not have this match/.test(matchMissing({none: 77})) && /is no match id/.test(matchMissing({wrong: "x"})), "match file: a missing file doesn't say why");
         same(mf.matchAddress(5, {feed: "top", hero: "lash"}), "#/match/5?feed=top&hero=lash", "match file: the address forgets the shelf");
         console.log(`match file: ${values} values of today's head and scoreboard in ${files} matches are in the file`);
 

@@ -60,6 +60,6 @@ export function needsOf(hash) {
         return NEEDS.pros(proState(query).c);
     if(page === "leaderboard")
         return wantedState(query).hero ? NEEDS.people : NEEDS.ladder(wantedState(query).region);
-    return { heroes: NEEDS.lineup, board: NEEDS.lineup, items: NEEDS.shelf, matches: NEEDS.reels, match: NEEDS.reels, patches: NEEDS.patches }[page] || NEEDS.boot;
+    return { heroes: NEEDS.lineup, board: NEEDS.lineup, items: NEEDS.shelf, matches: NEEDS.reels, patches: NEEDS.patches }[page] || NEEDS.boot;
 
 }

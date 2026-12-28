@@ -13,7 +13,8 @@
 //   pro/<group>      one group of pros over 7, 30 and 90 days
 //   reels            the newest pro matches
 //   ladder/<region>  the ranked ladder's names, accounts and heroes
-//   typical/<rank>   typical players of every hero: what the scores are read against (also all, brawl)
+//   typical/<rank>   typical players of every hero: what the scores are read against (also all, brawl), and
+//                    the names the Night Shift goes by, as the matches scored with it list players
 //   patches          the newest patch notes
 //
 // The last three, and in the others the skill orders, the builds that win and the patch lines of a hero,
@@ -115,6 +116,7 @@ function fill(list, key, rows) {
 //   orders[hero]      skillOrders' answer
 //   builds[hero]      {file: winningBuilds' answer, pro, e6, dlns: proWinningBuilds' on that hero}
 //   wins[group]       proWinningBuilds' answer over every hero
+//   people            the Night Shift, dlns-players.json: [{account_id, name}]
 export function pack(S, A = {}) {
 
     const G = S.general, look = makeLookups(S);
@@ -134,7 +136,7 @@ export function pack(S, A = {}) {
     for(const [region, rows] of Object.entries(A.ladders || {}))
         out[`ladder/${region}`] = packLadder(rows);
     for(const [rank, rows] of Object.entries(A.typical || {}))
-        out[`typical/${rank}`] = packTypical(rows);
+        out[`typical/${rank}`] = packTypical(rows, A.people);
     if(A.patches)
         out.patches = { t: steps(A.patches.map((p) => p.t)), ...columns(A.patches, { title: (p) => p.title, link: (p) => p.link || "", lines: (p) => p.lines }) };
     return out;
@@ -280,10 +282,10 @@ function packLadder(rows) {
 
 
 // Typical players: for each measure the scores read, nine percentiles a hero, one hero after the other
-function packTypical(rows) {
+function packTypical(rows, people = []) {
 
-    const four = (x) => (x == null ? null : Number(x.toPrecision(4)));
-    return { hero: rows.map((r) => r.bucket), ...Object.fromEntries(METRICS.map(({ metric }) => [metric, rows.flatMap((r) => LEVELS.map((l) => four(r[metric]?.["percentile" + l])))])) };
+    const five = (x) => (x == null ? null : Number(x.toPrecision(5)));
+    return { hero: rows.map((r) => r.bucket), people: columns(people, { id: (p) => p.account_id, name: (p) => p.name }), ...Object.fromEntries(METRICS.map(({ metric }) => [metric, rows.flatMap((r) => LEVELS.map((l) => five(r[metric]?.["percentile" + l])))])) };
 
 }
 
@@ -403,6 +405,7 @@ function packMatches(list) {
 //   S.pro.wins[group]      proWinningBuilds' answer over every hero (pro/<group>)
 //   S.ladders[region]      wantedWall's `rows` (ladder/<region>)
 //   S.typical[rank]        {hero: row}, the `dists` of scores.js (typical/<rank>)
+//   S.pro.names            {account: the name a pro goes by} (typical/<rank>)
 //   S.patches              patchPile's list, but of all 20: a page shows SHOWN (patches)
 export function unpack(files, t = 0) {
 
@@ -424,8 +427,13 @@ export function unpack(files, t = 0) {
         (S.ladders ||= {})[k] = rowsOf(ranks, (i) => ({ rank: ranks[i], name: name[i], id: id[i] || null, shared: shared[i], dlns: !!dlns[i], heroes: heroes[i] }));
 
     });
-    each("typical", (_, F, k) => ((S.typical ||= {})[k] = Object.fromEntries(F.hero.map((h, i) => [h, { bucket: h,
-        ...Object.fromEntries(METRICS.map(({ metric }) => [metric, Object.fromEntries(LEVELS.map((l, n) => ["percentile" + l, F[metric][i * LEVELS.length + n]]))])) }]))));
+    each("typical", (_, F, k) => {
+
+        (S.typical ||= {})[k] = Object.fromEntries(F.hero.map((h, i) => [h, { bucket: h,
+            ...Object.fromEntries(METRICS.map(({ metric }) => [metric, Object.fromEntries(LEVELS.map((l, n) => ["percentile" + l, F[metric][i * LEVELS.length + n]]))])) }]));
+        S.pro.names = Object.fromEntries(F.people.id.map((id, i) => [id, F.people.name[i]]));
+
+    });
     if(files.patches) {
 
         const P = files.patches, t = walked(P.t);

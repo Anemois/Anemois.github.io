@@ -31,6 +31,8 @@ const {recording, API, count} = REAL ? await import("./tape.mjs") : {};
 let failed = 0, passed = 0;
 const expect = (ok, msg) => (ok ? passed++ : (failed++, console.error("FAIL:", msg)));
 const same = (a, b, msg) => expect(isDeepStrictEqual(a, b), isDeepStrictEqual(a, b) || `${msg}: ${JSON.stringify(a)?.slice(0, 300)}, not ${JSON.stringify(b)?.slice(0, 300)}`);
+// who the job knows by name
+const people = JSON.parse(fs.readFileSync(new URL("../../deadlock/dlns-players.json", import.meta.url), "utf8")).players;
 const read = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
 
@@ -123,6 +125,7 @@ async function likeThePage(S) {
         const want = D.scores.distsByHero(await api.get("/v1/analytics/player-stats/metrics", {bucket: "hero", game_mode: key === "brawl" ? "street_brawl" : "normal", match_mode: "ranked,unranked", min_average_badge: g?.min, max_average_badge: g?.max}));
         const got = open(out, `typical/${key}`).typical[key];
         same(Object.keys(got), Object.keys(want), `typical ${key}: the heroes`);
+        same(open(out, `typical/${key}`).pro.names, Object.fromEntries(people.map((p) => [p.account_id, p.name])), `typical ${key}: the names of the Night Shift`);
         for(const [id, d] of Object.entries(want))
             for(const {metric} of D.scores.METRICS)
                 for(const at of [2, 30, 50, 80, 97]) {
@@ -186,7 +189,7 @@ async function hour(S, wrong, {hours = 1, change = () => {}, limit} = {}) {
     calls.length = 0;
     const from = Date.now(), done = await job.askAnswers(state, {S, base, limit, now: Math.floor(Date.now() / 1000) + hours * 3600});
     fault = () => null;
-    await disk.saveFiles(dir, S, job.answersOf(state, S));
+    await disk.saveFiles(dir, S, job.answersOf(state, S, people));
     const after = index(dir).files, moved = [];
     for(const [k, x] of Object.entries(before))
         for(const [n, h] of typeof x === "string" ? [["", x]] : Object.entries(x))
@@ -256,7 +259,7 @@ async function faults(S) {
 // ------------------------------------------------------------ sizes, for the plan
 
 // KB in the plan (deadlock/.claude-auto/PLAN.md); the largest file of each kind may be a fifth larger
-const PLAN = {index: 2, boot: 4, lineup: 9, hero: 5, items: 12, pro: 10, reels: 8, ladder: 13, typical: 6, patches: 6};
+const PLAN = {index: 2, boot: 4, lineup: 9, hero: 5, items: 12, pro: 10, reels: 8, ladder: 13, typical: 8, patches: 6};
 function sizes() {
 
     const table = {}, root = path.join(out, "v2"), kb = (n) => (n / 1024).toFixed(1).padStart(6);

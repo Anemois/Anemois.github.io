@@ -147,6 +147,8 @@ export function createReels({ office, caseFile, root, go, reduced }) {
         if(state.thread)
             return finishThread();
         state.last = r.id;
+        // the match is asked for now: it is usually here before the folder is open
+        caseFile.matches.open(Number(r.id));
         const to = matchAddress(r.id, state.address);
         if(reduced())
             return go(to, { step: true });

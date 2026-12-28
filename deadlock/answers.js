@@ -268,14 +268,14 @@ function named(kept, S) {
 
 // ---------------------------------------------------------------- for the files
 
-// What `kept` holds, as pack() in next/data/v2.js takes it
-export function answersOf(kept, S) {
+// What `kept` holds, as pack() in next/data/v2.js takes it, with the Night Shift's `people` (dlns-players.json)
+export function answersOf(kept, S, people = []) {
 
     const from = (folder) => Object.fromEntries(Object.entries(kept.parts).filter(([name]) => name.startsWith(folder + "/")).map(([name, p]) => [name.slice(folder.length + 1), p.got]));
     // a list is left out while a build on it was never read, or it would say that there is none
     const read = (rows) => (rows.some((r) => !kept.contents[r.hero_build_id]) ? null : rows.filter((r) => kept.contents[r.hero_build_id].build).map((r) => describeBuild(S, r, kept.contents[r.hero_build_id].build, kept.people)));
     const { builds, wins } = lists(kept, S), open = (of) => Object.fromEntries(Object.entries(of).map(([k, rows]) => [k, read(rows)]).filter(([, list]) => list));
-    return { ladders: from("ladder"), typical: from("typical"), patches: kept.parts.patches?.got, orders: from("skills"), wins: open(wins),
+    return { ladders: from("ladder"), typical: from("typical"), patches: kept.parts.patches?.got, people, orders: from("skills"), wins: open(wins),
         builds: Object.fromEntries(Object.entries(builds).map(([id, of]) => [id, open(of)]).filter(([, of]) => Object.keys(of).length)) };
 
 }

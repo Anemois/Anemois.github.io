@@ -34,6 +34,11 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 6: a match in one wave.** `data/matches.js` asks for the match and, beside it, for its players' names by the match's id
+  (GraphQL); it keeps the last 60, cut to what is read (500 KB, was 1.1 MB). Same recording, first visit: 5 requests, 205 KB, readable
+  after 0.7 s, all in after 1.1 s (6, 267 KB, 3.0 s); on a phone's line 1.6 and 2.1 s; again nothing but the index. The first drawing of a long
+  sheet holds this sandbox up to 0.9 s more: `NOGL=1` measures without. Every part of `office.mjs` passes but leads, walks, drawer and air,
+  not run. Seen: `pages.mjs` has two numbers of #/hero/haze and infernus differ between small file and API, before this goal too.
 - **Dec 29, goal 5: a player in two waves.** `data/dossier.js` asks (`playerask.js`) and keeps the last 30 players; `papers/file/`
   shows what is in. Same recording, first visit: 51 KB, readable after 0.9 s, all in after 2.1 s (776 KB, 12.8 s); the last answer is
   in at 1.2 s, the rest is the first painting, slow here without a graphics card. Again 0.2 s, newest games by 0.8 s. Analysis 9 questions
@@ -58,8 +63,3 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   could put the big items' `times` in `typical/<rank>`: a match reads them for 12 heroes, now in 12 files. GitHub's
   snapshot has a wiki picture for none of the 156 items, so the wiki seems to refuse GitHub's machines.
   Goal 1's 14 open `office.mjs` parts pass on b0aede0; match and wire only alone (they stalled beside other tests).
-- **Dec 29, goal 1: nobody waits for old data.** The page takes the hourly file whatever its age and says "as of" in the
-  bottom left corner. A player with a 5 hour old file: 2.2 s, was 12.1. Same recording: a hero again asks for no skill
-  orders (166 KB, was 632), Analysis again 3 requests, was 37. The data job starts its own next run (`deadlock/hourly.mjs`),
-  once the owner made the environment `hourly`. Seen: `speed.mjs` gives the hourly file a new ETag every second, so a
-  second visit counts its 166 KB in full; a real one gets "nothing new" when the file is the same. Next: goal 2.

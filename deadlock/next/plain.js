@@ -68,8 +68,19 @@ export function openPlain({ root, caseFile }) {
 
         },
     };
-    // a match's Board: the map with everyone on it at the address's second, steps to the next event
-    const table = { open: (F, q, how) => (board = { F, q, ...how }) };
+    // a match's Board: the map with everyone on it at the address's second, steps to the next event. `named`:
+    // the heroes' names came after it was laid
+    const table = {
+        open: (F, q, how) => (board = { F, q, ...how }),
+        named(lookups) {
+
+            if(!board)
+                return;
+            board.lookups = lookups;
+            layBoard();
+
+        },
+    };
     const files = {
         player: playerKind({ caseFile })(desk), hero: heroKind({ caseFile })(desk),
         match: matchKind({ caseFile, board: table })(desk), item: itemKind({ caseFile, bagOf: () => null })(desk),

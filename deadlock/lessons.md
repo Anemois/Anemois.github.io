@@ -95,6 +95,8 @@ history.md and one short rule here.
   null), and within Eternus it is off (`badgeAfter`). A game's details come minutes to days after its line.
 - A fake API agrees with whatever the code expects. Hold a rewritten question against the old page on two or
   three real players, line by line (`BEFORE=` in `pages.mjs`): that found the wrong ranks.
+- What a late answer types is read again at that moment. Names or items read when the question went out may be from
+  before the items came ("Hero 79", buy times against the wrong builds).
 - "Not asked yet" and "there is none" are two answers. A file that mixes them makes a page say something false.
 - Round an average once, to the digits the papers print. Rounded to one digit more and then printed, some turn out
   different.

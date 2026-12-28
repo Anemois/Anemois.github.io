@@ -8,7 +8,7 @@ import { noteCase, playerTitle } from "./data/cases.js";
 import { NEEDS } from "./data/names.js";
 import { fileState, fileGames, partsOf, notYet, SHEETS } from "./data/playerfile.js";
 import { sheetExtra, itemTiming, repeats, heroesOf } from "./data/playerextra.js";
-import { distsByHero, isBrawl } from "./data/scores.js";
+import { isBrawl } from "./data/modes.js";
 
 // the people played with are asked for this far before their block scrolls into view
 const AHEAD = "0px 0px 400px 0px";
@@ -20,15 +20,13 @@ const nothingCame = (P) => P.missing.includes("profile") && P.missing.includes("
 export const playerKind = ({ caseFile, names = () => "" }) => (desk) => {
 
     const { sheet, cover } = desk;
-    // `d`: the player's dossier; `live`: answers the small files don't have yet; `extras`: the Analysis and
-    // Builds sheets' further records by address, so turning back is instant; `people`: their block was seen
-    const state = { id: null, d: null, file: fileState(""), failed: false, typed: "", card: "", focused: false, people: false, live: {}, extras: new Map(), counted: null };
+    // `d`: the player's dossier; `extras`: the Analysis and Builds sheets' further records by address, so
+    // turning back is instant; `people`: their block was seen
+    const state = { id: null, d: null, file: fileState(""), failed: false, typed: "", card: "", focused: false, people: false, extras: new Map(), counted: null };
     let watcher = null;
 
     function load(id) {
 
-        // what failed for the last file is asked for again with this one
-        state.live = Object.fromEntries(Object.entries(state.live).filter(([, x]) => x !== null));
         Object.assign(state, { id, d: caseFile.players.open(id, () => state.id === id && type()), failed: false, typed: "", card: "", focused: false, people: false, extras: new Map(), counted: null });
         desk.say("loading");
         sheet.scrollTop = 0;
@@ -38,26 +36,6 @@ export const playerKind = ({ caseFile, names = () => "" }) => (desk) => {
 
 
     // ------------------------------------------------------------ what comes from the hourly job
-
-    // an answer the small files don't have: asked of the API, once; undefined until it is here, null when it failed
-    function live(key, ask) {
-
-        if(!(key in state.live)) {
-
-            state.live[key] = undefined;
-            caseFile.cache.live(key, ask).catch(() => null).then((x) => {
-
-                state.live[key] = x;
-                if(state.d)
-                    type();
-
-            });
-
-        }
-        return state.live[key];
-
-    }
-
 
     // The player with the typical players of their rank range and, when they play it, of street brawl
     function withTypical(P) {
@@ -73,10 +51,9 @@ export const playerKind = ({ caseFile, names = () => "" }) => (desk) => {
             return out;
 
         }
-        const { S, status } = caseFile.see(NEEDS.typical(Object.values(keys)));
         for(const [part, key] of Object.entries(keys)) {
 
-            const rows = S?.typical?.[key] ?? (S || status === "none" ? live(`typical-${key}`, () => askTypical(P, key)) : undefined);
+            const rows = caseFile.typical(key);
             if(rows)
                 out[part] = rows;
             else
@@ -88,10 +65,6 @@ export const playerKind = ({ caseFile, names = () => "" }) => (desk) => {
     }
 
 
-    const askTypical = ({ badges }, key) => caseFile.api.get("/v1/analytics/player-stats/metrics", { bucket: "hero", game_mode: key === "brawl" ? "street_brawl" : "normal",
-        match_mode: "ranked,unranked", ...(key === "brawl" ? {} : { min_average_badge: badges?.min, max_average_badge: badges?.max }) }).then(distsByHero);
-
-
     // The patch list dates the Performance sheet's "patch by patch"; until it is here that part is left out.
     // The small file holds the newest 20: games from before those need the whole list
     function patchesFor(P) {
@@ -99,7 +72,7 @@ export const playerKind = ({ caseFile, names = () => "" }) => (desk) => {
         const { S, status } = caseFile.see(NEEDS.patches), list = S?.patches, first = P.games.at(-1)?.start_time;
         if(list?.length && !(first < list.at(-1).t))
             return list;
-        return (S || status === "none") && live("patches", () => caseFile.api.get("/v1/patches")) || list || [];
+        return (S || status === "none") && caseFile.soon("patches", () => caseFile.api.get("/v1/patches")) || list || [];
 
     }
 

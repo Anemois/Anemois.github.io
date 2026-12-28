@@ -3,10 +3,11 @@
 //   - three states of the data branch: no small files, all of them, and some parts never asked by the job,
 //   - on a later visit the stored files show first; with a new hour the page changes to it,
 //   - a file that is gone, a refused or full IndexedDB, two tabs at once, the line cut after the first visit,
-//   - a player: what the first visit asks for and when, the next visits from the store, the store beside an older page.
+//   - a player: what the first visit asks for and when, the next visits from the store, the store beside an older page,
+//   - a match: readable before its names and scores, the next visits from the store alone.
 //
 //   FILES=<folder> node dev/deadlock/pages.mjs        a folder filled by record.mjs
-//   ONLY=same|parts|faults|player                     one part (HALF=1 or 2: every other page of "same")
+//   ONLY=same|parts|faults|player|match                     one part (HALF=1 or 2: every other page of "same")
 //   BEFORE=<folder> AT="<address> <address>"          only this: the same words as an older version of the site says at those
 //                                                    addresses (git worktree add <folder> <commit>); a busy player's next game
 //                                                    comes between the answers of the two, so start with an empty TAPE
@@ -217,7 +218,7 @@ const SCREENS = ["#/", ...["all", "low", "mid", "high", "eternus"].map((r) => `#
     ...["pro", "e6", "dlns"].flatMap((c) => ["7", "30", "90"].map((r) => `#/pro?c=${c}&range=${r}`)), "#/pro?hero=haze", "#/pro?c=e6&hero=infernus",
     ...["Europe", "NAmerica", "Asia", "SAmerica", "Oceania"].map((r) => `#/leaderboard?region=${r}`), "#/leaderboard?page=3", "#/leaderboard?hero=haze", "#/leaderboard?hero=nobody",
     "#/patches", "#/patches?p=4", "#/patches?p=14", "#/matches", "#/matches?hero=haze", "#/board",
-    `#/player/${PLAYER}`, ...["heroes", "performance", "laning", "analysis&timing=1", "economy", "builds"].map((k) => `#/player/${PLAYER}?tab=${k}`), `#/match/${MATCH}`, `#/match/${MATCH}?tab=souls`, `#/match/${MATCH}?tab=mistakes`];
+    `#/player/${PLAYER}`, ...["heroes", "performance", "laning", "analysis&timing=1", "economy", "builds"].map((k) => `#/player/${PLAYER}?tab=${k}`), `#/match/${MATCH}`, `#/match/${MATCH}?tab=souls`, `#/match/${MATCH}?tab=mistakes`, `#/match/${MATCH}?tab=board&t=690&c=turn`];
 
 
 async function sameWords(browser) {
@@ -578,6 +579,104 @@ async function player(browser) {
 }
 
 
+// ------------------------------------------------------------ a match, first and again
+
+async function match(browser) {
+
+    const context = await browser.newContext({viewport: {width: 1440, height: 900}}), tab = await newTab(context), hash = `#/match/${MATCH}`;
+    const data = (list) => list.filter((u) => !/index/.test(u));
+    const come = async (to, state = "whole") => {
+
+        const was = calls.length;
+        await tab.goto("about:blank");
+        await tab.goto(at(state, to));
+        await tab.waitForFunction(() => document.body.dataset.file === "ready", null, {timeout: 60000}).catch(() => fail(`${to}: never ready`));
+        return calls.slice(was);
+
+    };
+    const kept = () => tab.waitForTimeout(700);
+
+    // the first visit: read without names and scores, which come later on the same sheet
+    let go;
+    const hold = new Promise((r) => (go = r)), late = async (route) => (await hold, route.continue());
+    await tab.route(/\/api\/v1\/graphql|\/typical\//, late);
+    let was = calls.length;
+    await tab.goto(at("whole", hash));
+    const board = () => tab.evaluate(() => [document.querySelectorAll(".mf-player").length, document.querySelectorAll(".mf-items .it").length > 60, document.querySelector(".mf-score")?.innerText.trim(), document.body.dataset.file, /^Account \d+/.test(document.querySelector(".mf-player .nm")?.innerText)]);
+    const early = await tab.waitForSelector(".mf-player .it", {timeout: 20000}).then(board).catch(() => null);
+    expect(JSON.stringify(early) === '[12,true,"…","loading",true]', `the match alone shows ${JSON.stringify(early)}`);
+    await tab.evaluate(() => document.querySelector('a[data-turn="mistakes"]').click());
+    await tab.waitForSelector('.page[data-sheet="mistakes"]', {timeout: 5000}).catch(() => fail("the mistakes don't open while the scores are on their way"));
+    expect(await tab.evaluate(() => !!document.querySelector(".pending") && !document.querySelector(".mist")), "mistakes are shown before the typical players are here");
+    go();
+    await tab.waitForSelector(".mist", {timeout: 5000}).catch(() => fail("the mistakes never come"));
+    await tab.evaluate(() => document.querySelector('a[data-turn="match"]').click());
+    await tab.waitForFunction(() => document.body.dataset.file === "ready" && document.querySelector(".mf-player"), null, {timeout: 5000}).catch(() => fail("the first visit is never ready"));
+    const full = await board(), first = calls.slice(was);
+    expect(Number(full[2].split("\n")[0]) > 0 && !full[4], `the whole match shows ${JSON.stringify(full)}`);
+    expect(first.length === 5 && new Set(first).size === 5 && !first.some((u) => /steam\?|metrics|snapshot|reels/.test(u)), `the first visit asks for ${first}`);
+    await tab.unroute(/\/api\/v1\/graphql|\/typical\//, late);
+    const text = await words(tab);
+    await kept();
+
+    // again: nothing but the index
+    const list = data(await come(hash));
+    expect(!list.length, `a second visit asks for ${list}`);
+    compare(await words(tab), text, "a second visit");
+
+    // the Souls sheet: its usual buy times once a day
+    was = calls.length;
+    await come(hash + "?tab=souls");
+    const souls = await words(tab);
+    expect(calls.slice(was).some((u) => /item-stats/.test(u)) && /^[+−]\d+:\d\d$/m.test(souls), "the Souls sheet has no buy times");
+    await kept();
+    was = calls.length;
+    await come(hash + "?tab=souls");
+    compare(await words(tab), souls, "the Souls sheet again");
+    expect(!data(calls.slice(was)).length, `the Souls sheet again asks for ${data(calls.slice(was))}`);
+
+    // a month later with the line cut: the whole file from the store
+    await tab.addInitScript(() => {
+
+        const now = Date.now;
+        Date.now = () => now() + Number(sessionStorage.later || 0);
+
+    });
+    cut = true;
+    await tab.evaluate(() => (sessionStorage.later = 30 * 86400000));
+    await tab.goto("about:blank");
+    await tab.goto(at("whole", hash));
+    await tab.waitForFunction(() => document.body.dataset.file === "ready", null, {timeout: 5000}).catch(() => fail("a cut line: the match doesn't show"));
+    compare(await words(tab), text, "a cut line, a month later");
+    cut = false;
+
+    // no typical players in the small files: the API's, once. No such match: said, and not kept
+    const alone = await page(browser, "partial", hash);
+    compare(alone.text, text, "without the job's typical players");
+    expect(alone.calls.filter((u) => /metrics/.test(u)).length === 1 && !alone.calls.includes("snapshot.json"), `without the job's typical players: asks for ${alone.calls}`);
+    // the Board knows the heroes, though the match is here before them
+    const map = await page(browser, "whole", hash + "?tab=board&t=690&c=turn");
+    expect(/ON THE MAP/i.test(map.text) && !/^H\d+$/m.test(map.text), "the Board doesn't know its heroes");
+    const none = await page(browser, "whole", "#/match/9999999999");
+    expect(/does not have this match/.test(none.text), `an unknown match says "${none.text.slice(0, 200)}"`);
+    expect(/no match id/.test((await page(browser, "whole", "#/match/12ab")).text), "a wrong id isn't told");
+
+    // sixty matches stay, the ones opened last
+    const left = await tab.evaluate(async () => {
+
+        const {browserStores} = await import(new URL("./next/data/db.js", location.href)), s = browserStores().matches;
+        for(let id = 1; id <= 65; id++)
+            await s.put([{id, v: 0, opened: Date.now() + id}]);
+        return (await s.get(Array.from({length: 65}, (_, i) => i + 1))).map((x) => x.id);
+
+    });
+    expect([59, 60].includes(left.length) && left.at(-1) === 65, `of 65 matches ${left.length} stay, from ${left[0]}`);
+    expect(!tab.errors.length, `a match: ${tab.errors}`);
+    await context.close();
+
+}
+
+
 const browser = await launch();
 try {
 
@@ -591,6 +690,8 @@ try {
         await faults(browser);
     if(!process.env.BEFORE && (!only || only === "player"))
         await player(browser);
+    if(!process.env.BEFORE && (!only || only === "match"))
+        await match(browser);
 
 }
 finally {
