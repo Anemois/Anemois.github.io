@@ -4,6 +4,7 @@
 // The same picks as today's hero page (heroes.js); data.mjs checks that they agree.
 
 import { RANK_GROUPS } from "../../core.js";
+import { NEEDS } from "./names.js";
 
 // games a build needs in each group, and how many builds of each are shown
 export const BUILD_MIN = { eternus: 20, pro: 3 };
@@ -68,7 +69,10 @@ export function buildSkills(abilities, build) {
 // Null when the records themselves didn't come from either group.
 export async function winningBuilds(ctx, hero) {
 
-    const { S, api, live } = ctx;
+    const { S, api, live } = ctx, ready = S.heroes?.[hero]?.builds;
+    // in the hero's small file, once the hourly job has asked
+    if(ready !== undefined)
+        return ready;
     const eternus = RANK_GROUPS.find((g) => g.key === "eternus");
     const pros = (S.pro?.players || []).map((p) => p.account_id);
     let failures = 0;
@@ -101,11 +105,34 @@ export async function proWinningBuilds(ctx, key, accounts, hero = null) {
 }
 
 
+// The builds of the wire's report `R` (proReport): {list, look}, the list as proWinningBuilds gives it and
+// the lookups that know their heroes' abilities. From the small files once the hourly job has asked, else
+// live. `file`: the case file.
+export async function wireBuilds(file, R) {
+
+    const group = NEEDS.pros(R.key), at = await file.load(R.pick != null ? [...group, ...NEEDS.heroes([R.pick])] : group);
+    const ready = R.pick != null ? at.S?.heroes?.[R.pick]?.wire?.[R.key] : at.S?.pro?.wins?.[R.key];
+    if(ready !== undefined)
+        return { list: ready, look: at.L };
+    let look = at.L;
+    // a hero's abilities stand in their own file
+    const withHeroes = async (ids) => {
+
+        const v = await file.load([...group, ...NEEDS.heroes(ids)]);
+        look = v.L;
+        return v.S;
+
+    };
+    return { list: await proWinningBuilds({ S: at.S, api: file.api, live: file.cache.live, withHeroes }, R.key, R.accounts, R.pick), look };
+
+}
+
+
 // each record with its build's latest version (a build that can't be read is left out), its
 // author's name and rank, its items by category and its skill order
 async function readBuilds(ctx, rows) {
 
-    const { S, api, live } = ctx;
+    const { api, live } = ctx, S = await ctx.withHeroes?.([...new Set(rows.map((r) => r.hero_id))]) ?? ctx.S;
     const latest = (r) => live(`build-${r.hero_build_id}`, () => api.get("/v1/builds", { build_id: r.hero_build_id, only_latest: true }))
         .then((x) => (Array.isArray(x) ? x[0]?.hero_build : null) || null).catch(() => null);
     const read = (await Promise.all(rows.map(async (r) => ({ ...r, build: await latest(r) })))).filter((r) => r.build);

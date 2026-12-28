@@ -6,6 +6,7 @@
 // reels turn, the screen flares, and the match's file goes to the desk (matchdesk.js).
 
 import { reelState, reelAddress, topFeed, callUp, shelf } from "./data/reels.js";
+import { NEEDS } from "./data/names.js";
 import { screenPaper, blankScreen, reelLabel, rackControls } from "./papers/matches/screen.js";
 import { matchAddress } from "./data/matchfile.js";
 import { lineUp } from "./office/paper.js";
@@ -21,7 +22,7 @@ export function createReels({ office, caseFile, root, go, reduced }) {
         `<div class="pj-rack"><div class="pj-controls"></div><div class="pj-row" role="list" aria-label="Reels"></div><div class="pj-idle" aria-hidden="true">${"<span></span>".repeat(9)}</div><p class="pj-note" role="status"></p></div>`;
     const $ = (s) => root.querySelector(s);
     const screen = $(".pj-screen"), row = $(".pj-row"), note = $(".pj-note"), controls = $(".pj-controls");
-    const state = { here: false, address: reelState(""), reels: [], pointed: 0, asked: 0, blank: "", focusNext: false, last: null, thread: null };
+    const state = { here: false, address: reelState(""), reels: [], pointed: 0, asked: 0, blank: "", focusNext: false, last: null, thread: null, from: null };
 
 
     // the heroes the filter offers: every active hero, by name
@@ -35,14 +36,16 @@ export function createReels({ office, caseFile, root, go, reduced }) {
     }
 
 
-    // the feed's matches: the pros' from the snapshot, the Eternus lobbies asked live (kept a while)
+    // the feed's matches: the pros' from their small file, the Eternus lobbies asked live (kept a while)
     async function feed(key) {
 
         if(key === "pro") {
 
-            if(!caseFile.snapshot)
-                throw new Error(caseFile.info.status === "none" ? "No match list came in. Reload the page to ask again." : "wait");
-            return caseFile.snapshot.pro?.recent || [];
+            const { S, status } = caseFile.see(NEEDS.reels);
+            if(!S)
+                throw new Error(status === "none" ? "No match list came in. Reload the page to ask again." : "wait");
+            state.from = S;
+            return S.pro?.recent || [];
 
         }
         return caseFile.cache.live("top-feed", () => topFeed(caseFile.api)).catch((e) => {
@@ -340,11 +343,18 @@ export function createReels({ office, caseFile, root, go, reduced }) {
             office.render();
 
         },
-        // the snapshot came, or a newer one did
+        // numbers came, or newer ones did
         refresh() {
 
-            if(state.here)
+            if(!state.here)
+                return;
+            const news = state.address.feed === "pro" ? caseFile.see(NEEDS.reels).S : caseFile.lookups;
+            if(!news || news !== state.from) {
+
+                state.from = news;
                 fill();
+
+            }
 
         },
     };

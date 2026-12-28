@@ -2,6 +2,8 @@
 // deadlock-api.com, as today's Leaderboard page reads it. The first nine hang on posters, the rest is
 // the list beside them, a hundred ranks to a page. No DOM.
 
+import { NEEDS } from "./names.js";
+
 export const REGIONS = [{ k: "Europe", label: "Europe" }, { k: "NAmerica", label: "North America" }, { k: "Asia", label: "Asia" }, { k: "SAmerica", label: "South America" }, { k: "Oceania", label: "Oceania" }];
 export const PAGE = 100;
 // how many of the ladder hang on posters: the first one big, then two, then six
@@ -49,6 +51,25 @@ export async function ladder(ctx, L, state) {
         return { hero, entries: [], error: e.message || String(e) };
 
     }
+
+}
+
+
+// The ladder for `state` and who the pros are: {got, S}, as wantedWall reads them. A region's ladder comes
+// from its small file; a hero's own, and one the hourly job never got, is asked live. `file`: the case file
+export async function openLadder(file, state) {
+
+    const { L } = state.hero ? await file.load(NEEDS.boot) : {}, hero = L?.heroBySlug(state.hero) ?? null;
+    if(hero == null) {
+
+        const { S } = await file.load(NEEDS.ladder(state.region)), rows = S?.ladders?.[state.region];
+        if(rows)
+            return { got: { hero, rows }, S };
+
+    }
+    const people = file.load(NEEDS.people), look = L || (await file.load(NEEDS.boot)).L;
+    const got = look && await ladder({ api: file.api, live: file.cache.live }, look, state);
+    return { got, S: (await people).S };
 
 }
 

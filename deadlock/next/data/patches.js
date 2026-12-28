@@ -2,6 +2,8 @@
 // newest first, fifteen at most, each as its title, date, plain lines and a safe forum link. The
 // same lines, titles and rule for links as today's patch notes page. No DOM.
 
+import { NEEDS } from "./names.js";
+
 // how many patches the page shows
 export const SHOWN = 15;
 
@@ -47,6 +49,16 @@ export function patchPile(list, most = SHOWN) {
         .sort((a, b) => Date.parse(b.pub_date) - Date.parse(a.pub_date))
         .slice(0, most)
         .map((p) => ({ title: String(p.title || ""), t: Date.parse(p.pub_date) / 1000, lines: patchLines(p.content_encoded), link: safeLink(p.link) }));
+
+}
+
+
+// The pile, from its small file; asked live while the hourly job has none (a failed call throws).
+// `file`: the case file
+export async function openPatches(file) {
+
+    const { S } = await file.load(NEEDS.patches);
+    return S?.patches?.slice(0, SHOWN) || patchPile(await file.cache.live("patches", () => file.api.get("/v1/patches")));
 
 }
 

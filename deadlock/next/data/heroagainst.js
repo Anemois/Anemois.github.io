@@ -115,6 +115,9 @@ export function heroTrend(S, id) {
 // matches on it, with the result for the pro's side
 export function heroPros(S, id) {
 
+    // a hero's small file has only the answer
+    if(S.heroes?.[id])
+        return S.heroes[id].pros ?? null;
     const pro = S.pro || {};
     const players = (pro.players || []).filter((p) => p.heroes.some(([h]) => h === id))
         .map((p) => ({ id: p.account_id, name: p.name || `Account ${p.account_id}`, games: p.heroes.find(([h]) => h === id)[1] }))

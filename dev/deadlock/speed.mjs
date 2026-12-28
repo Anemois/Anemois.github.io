@@ -7,6 +7,7 @@
 //   ONLY=player,match AGES=stale node dev/deadlock/speed.mjs
 //   SLOW=1 node dev/deadlock/speed.mjs               a phone's line: 150 ms and 12 Mbit/s more, CPU 4x slower
 //   PAGE=deadlock/index.html?nogl  FILES=<folder>    another page, or data files from a folder instead of the branch
+//                                                    (record.mjs fills one); HIDE=/v2/ answers 404 for those names
 //   JSON=out.json                                    every number, for comparing two versions
 //
 // Answers from deadlock-api.com and the data branch are recorded the first time (TAPE=<folder>,
@@ -91,7 +92,8 @@ function serve(own, handle) {
 
 
 let age = "fresh";
-const aged = (data) => Buffer.from(String(data).replace(/"generated_at":\s*\d+/, `"generated_at":${Math.floor(Date.now() / 1000) - AGE[age]}`));
+// the time in snapshot.json, or in the small files' index (v2/), moved to the age wanted
+const aged = (data) => Buffer.from(String(data).replace(/("generated_at":\s*|^\{"v":\d+,"t":)\d+/, `$1${Math.floor(Date.now() / 1000 / 60) * 60 - AGE[age]}`));
 const etagOf = (data) => `"${crypto.createHash("sha1").update(data).digest("hex").slice(0, 12)}"`;
 
 
@@ -116,7 +118,7 @@ async function fromElsewhere(url, method, body) {
         if(local) {
 
             await wait(110);
-            if(!fs.existsSync(local))
+            if(!fs.existsSync(local) || (process.env.HIDE && new RegExp(process.env.HIDE).test(name)))
                 return {status: 404, data: Buffer.from("")};
             const data = aged(fs.readFileSync(local));
             return {status: 200, data, etag: etagOf(data), cache: "max-age=300"};
@@ -272,7 +274,7 @@ const base = {};
 base.page = `${base.site}/site/${PAGE}${PAGE.includes("?") ? "&" : "?"}api=${base.data}/api&data=${base.data}/raw/snapshot.json`;
 
 // a player and a match everyone can check: the busiest Eternus player and the newest pro match of the recorded file
-const S = JSON.parse((await recording(RAW + "/snapshot.json", "GET", "")).data);
+const S = JSON.parse(process.env.FILES ? fs.readFileSync(path.join(process.env.FILES, "snapshot.json")) : (await recording(RAW + "/snapshot.json", "GET", "")).data);
 const file = (k) => `document.body.dataset.file ${k}`;
 const READY = `["ready", "partial"].includes(${file("")})`;
 const PLAYER = process.env.PLAYER || S.pro.players.find((p) => p.e6).account_id, MATCH = process.env.MATCH || S.pro.recent[0].id;
@@ -287,6 +289,9 @@ const SCREENS = {
     souls: [`#/match/${MATCH}?tab=souls`, READY, READY],
     pro: ["#/pro", `document.querySelector(".wr-strip")`, `document.querySelector(".wr-strip")`],
     ladder: ["#/leaderboard", `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr")`, `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr")`],
+    shelf: ["#/items", `document.querySelector(".ev-list table, .ev-list ol")`, `document.querySelector(".ev-list table, .ev-list ol")`],
+    item: ["#/item/toxic-bullets", READY, READY],
+    patches: ["#/patches", `document.querySelector(".tw-lines li")`, `document.querySelector(".tw-lines a") || document.querySelector(".tw-lines li")`],
 };
 const only = process.env.ONLY?.split(",") || Object.keys(SCREENS);
 const browser = await launch(own.pin);

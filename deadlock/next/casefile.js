@@ -1,65 +1,244 @@
-// The office's data in the browser: the API client, the live-call cache and the snapshot, loaded
-// while the room builds so neither waits for the other. `?data=<url>` reads one snapshot file
-// instead of the usual ones, `?api=<url>` talks to another API (the tests' fake one).
-// `info` is a plain summary for the page and the browser test.
+// The office's data in the browser. A screen names the small files it reads (data/names.js) and gets them
+// as one view, {S, L, t, status}, numbers in the snapshot's shape with its lookups. `see` gives what is
+// there now and `onChange` says when there is more; `load` waits. The files come from the last visit
+// first and then from this hour (data/db.js).
+//
+// While the branch has no small files, or one can't be had, the view holds the whole snapshot.json
+// instead: `S.heroes`, `S.ladders`, `S.patches` and `S.pro.wins` are then undefined, as they are in a
+// small file whose answer never came, and the screens ask the API themselves.
+// `?data=<url>` reads another snapshot.json and the v2/ beside it (first.js), `?api=<url>` talks to
+// another API (the tests' fake one).
 
+import { files, SNAPSHOTS } from "./first.js";
 import { makeClient } from "./data/client.js";
 import { makeCache } from "./data/cache.js";
 import { makeLookups } from "./data/lookups.js";
-import { loadSnapshot, HOURLY } from "./data/snapshot.js";
+import { loadSnapshot } from "./data/snapshot.js";
+import { NEEDS, needsOf } from "./data/names.js";
+import { unpack } from "./data/v2.js";
 
-const HOUR = 3600 * 1000, RETRY = 30 * 1000;
-
-
-// the copy compile.mjs writes beside the page. It is never published, so only a page on this machine
-// asks for it; a visitor's would get a 404 on every load
-const localCopy = () => (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? [new URL("../data/snapshot.json", import.meta.url).href] : []);
+const MINUTE = 60 * 1000, HOUR = 60 * MINUTE, RETRY = 30 * 1000;
 
 
 export function openCaseFile({ onChange = () => {} } = {}) {
 
-    const params = new URLSearchParams(location.search);
-    const api = makeClient({ base: params.get("api") || undefined });
-    const cache = makeCache();
-    const info = { status: "loading", from: null, generatedAt: null, problems: [] };
-    const file = { api, cache, info, snapshot: null, lookups: null };
+    const api = makeClient({ base: new URLSearchParams(location.search).get("api") || undefined });
+    const cache = makeCache(), views = new Map(), problems = [];
+    // the lookups of the newest view: names and pictures, for whoever has no view of their own yet
+    let names = null;
+    const file = { api, cache, see, load, withPros };
+    Object.defineProperty(file, "lookups", { get: () => names?.L ?? null });
 
-    // a newer snapshot replaces the one in hand; an older or missing one changes nothing
-    const use = (snapshot) => {
 
-        if(!snapshot || (file.snapshot && snapshot.generated_at <= file.snapshot.generated_at))
-            return;
-        Object.assign(file, { snapshot, lookups: makeLookups(snapshot) });
-        Object.assign(info, { status: "ready", from: "file", generatedAt: snapshot.generated_at });
-        onChange(file);
+    // a screen that fails to type itself is that screen's error, not a file that can't be read
+    function tell() {
 
-    };
+        try {
 
-    async function load() {
+            onChange(file);
 
-        const urls = params.get("data") ? [params.get("data")] : [HOURLY, ...localCopy()];
-        const got = await loadSnapshot({ urls });
-        info.problems = got.problems;
-        use(got.snapshot);
-        if(file.snapshot)
-            return;
-        info.status = "none";
-        onChange(file);
-        // not one number to show: ask again soon rather than in an hour
-        setTimeout(() => load().catch(() => {}), RETRY);
+        }
+        catch(e) {
+
+            globalThis.reportError ? reportError(e) : console.error(e);
+
+        }
 
     }
 
-    // done as soon as the first answer is in, or there is none
-    file.ready = load().catch((err) => {
 
-        info.status = file.snapshot ? info.status : "none";
-        info.problems.push(String(err.message || err));
-        onChange(file);
+    // ------------------------------------------------------------ a view and its files
 
-    });
-    // the hourly job writes a new snapshot every hour; look again while the page stays open
-    setInterval(() => load().catch(() => {}), HOUR);
+    // `x`: {t, key, S}. The same content under a new time only changes the age
+    function put(v, x) {
+
+        if(v.S && x.t < v.t)
+            return;
+        const same = v.key === x.key, S = same ? v.S : x.S();
+        Object.assign(v, { t: x.t, key: x.key, status: "ready" });
+        if(same) {
+
+            S.generated_at = x.t;
+            return tell();
+
+        }
+        const look = makeLookups(S);
+        Object.assign(v, { S, look });
+        if(!names || names.t <= v.t)
+            names = { t: v.t, L: look };
+        v.arrived();
+        tell();
+
+    }
+
+
+    const small = (x) => ({ ...x, S: () => unpack(x.files, x.t) });
+
+    async function pull(v) {
+
+        try {
+
+            const got = await files.read(v.names, (x) => {
+
+                try {
+
+                    put(v, small(x));
+
+                }
+                catch(e) {
+
+                    problems.push(`A stored file can't be read (${e.message}).`);
+                    files.forget(Object.keys(x.files));
+
+                }
+
+            });
+            if(got)
+                return put(v, small(got));
+
+        }
+        catch(e) {
+
+            problems.push(String(e.message || e));
+            // what an earlier visit left is better than 166 KB over a line that just failed
+            if(v.S)
+                return again(v);
+
+        }
+        const S = await whole();
+        if(S)
+            return put(v, { t: S.generated_at, key: `snapshot ${S.generated_at}`, S: () => S });
+        if(!v.S) {
+
+            v.status = "none";
+            v.arrived();
+            tell();
+
+        }
+        // not one number to show: ask again soon rather than in an hour
+        again(v);
+
+    }
+
+    function again(v) {
+
+        clearTimeout(v.retry);
+        v.retry = setTimeout(() => refresh(v), RETRY);
+
+    }
+
+
+    // snapshot.json, asked once however many views want it, and again after five minutes
+    let asked = null, askedAt = 0;
+    function whole() {
+
+        if(!asked || Date.now() - askedAt > 5 * MINUTE) {
+
+            askedAt = Date.now();
+            asked = loadSnapshot({ urls: SNAPSHOTS }).then((got) => {
+
+                problems.push(...got.problems);
+                if(!got.snapshot)
+                    asked = null;
+                return got.snapshot;
+
+            });
+
+        }
+        return asked;
+
+    }
+
+
+    // one pull at a time for each view
+    function refresh(v) {
+
+        v.at = Date.now();
+        v.waits = false;
+        return (v.pulling ||= pull(v).catch((e) => problems.push(String(e.message || e))).finally(() => (v.pulling = null)));
+
+    }
+
+
+    // ------------------------------------------------------------ for the screens
+
+    // The view of these files as it is now: {S, L, t, status}. S is null while they are on their way
+    // (status "loading") or when nothing came ("none"). `later`: not before the address's own files
+    function see(list, { later = false } = {}) {
+
+        const key = list.join(" ");
+        let v = views.get(key);
+        if(!v) {
+
+            v = { names: list, S: null, look: null, t: 0, key: "", status: "loading", at: Date.now(), pulling: null, get L() {
+
+                return this.look || file.lookups;
+
+            } };
+            v.first = new Promise((r) => (v.arrived = r));
+            views.set(key, v);
+            const here = later && views.get(needsOf(location.hash).join(" "));
+            v.waits = !!here;
+            here ? here.first.then(() => v.waits && refresh(v)) : refresh(v);
+
+        }
+        // someone came for it before its turn
+        else if(v.waits && !later)
+            refresh(v);
+        // an hour's page, or one come back to: the index is asked again, and usually nothing else
+        else if(Date.now() - v.at > 5 * MINUTE)
+            refresh(v);
+        return v;
+
+    }
+
+
+    // the same view once it holds something, or it is known that nothing comes
+    async function load(list) {
+
+        const v = see(list);
+        await v.first;
+        return v;
+
+    }
+
+
+    // the same with hero `id`'s winning builds in it, or the pros' accounts to ask the API for them
+    async function withPros(list, id) {
+
+        const v = await load(list);
+        return v.S?.heroes?.[id]?.builds === undefined ? load([...list, ...NEEDS.pros()]) : v;
+
+    }
+
+
+    // done when heroes and items have their names, or never will
+    file.ready = load(NEEDS.boot);
+    // the view of the page's address, for its age and the tests
+    const here = () => see(needsOf(location.hash));
+    file.here = here;
+    here();
+    file.info = {
+        problems,
+        get status() {
+
+            return here().status;
+
+        },
+        get generatedAt() {
+
+            return here().t || null;
+
+        },
+        // "v2": small files, "file": the whole snapshot
+        get from() {
+
+            return here().S && (here().key.startsWith("snapshot") ? "file" : "v2");
+
+        },
+    };
+    // the job writes new files every hour; look again while the page stays open
+    setInterval(() => refresh(here()), HOUR);
     return file;
 
 }

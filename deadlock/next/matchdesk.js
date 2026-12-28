@@ -3,6 +3,7 @@
 
 import { matchFile, matchState, matchAddress, sheetsOf, buyTimes, backSheet, MATCH_SHEETS } from "./data/matchfile.js";
 import { noteCase, matchTitle } from "./data/cases.js";
+import { NEEDS } from "./data/names.js";
 import { makeLookups } from "./data/lookups.js";
 import { matchPaper, matchCard, matchWaiting, matchMissing } from "./papers/match/file.js";
 
@@ -11,6 +12,8 @@ import { matchPaper, matchCard, matchWaiting, matchMissing } from "./papers/matc
 export const matchKind = ({ caseFile, board }) => (desk) => {
 
     const state = { id: null, F: null, asked: 0, q: matchState(""), typed: null };
+    // the items, and the pros of the newest matches by name
+    const view = () => caseFile.see(NEEDS.reels);
 
     // type the open file on the sheet asked for; `turn`: turned over to it from the sheet beside
     // `keep`: the sheet already typed stays as it is (going to and from the Board)
@@ -38,7 +41,9 @@ export const matchKind = ({ caseFile, board }) => (desk) => {
         if(tab === "souls") {
 
             const id = state.asked;
-            buyTimes({ S: caseFile.snapshot, api: caseFile.api, cache: caseFile.cache }, F, q.p).then((got) => {
+            const pick = F.E?.players.find((x) => Number(x.account_id) === q.p)?.hero_id;
+            const heroes = [...new Set([...(F.lanes || []).flatMap((x) => x.heroes).filter((H) => H.big).map((H) => H.hero_id), pick].filter(Boolean))];
+            caseFile.load(NEEDS.heroes(heroes)).then(({ S }) => buyTimes({ S, api: caseFile.api, cache: caseFile.cache }, F, q.p)).then((got) => {
 
                 if(got && id === state.asked && state.F === F && state.q.tab === "souls" && state.q.p === q.p)
                     desk.type(matchPaper(F, { H: L.hero, I: L.item }, { tab, sheets, pick: q.p, addressOf }), { name: tab });
@@ -56,7 +61,11 @@ export const matchKind = ({ caseFile, board }) => (desk) => {
         desk.type(matchWaiting(id));
         desk.cover.innerHTML = "";
         desk.say("loading");
-        const got = await matchFile({ S: caseFile.snapshot, api: caseFile.api, cache: caseFile.cache }, id).catch((e) => ({ failed: e.message }));
+        const read = (S) => matchFile({ S, api: caseFile.api, cache: caseFile.cache }, id).catch((e) => ({ failed: e.message }));
+        let { S } = view(), got = await read(S);
+        // the items came while the match was on its way: read it again with them, from the same answers
+        if(!S && got.teams && (S = view().S))
+            got = await read(S);
         if(asked !== state.asked)
             return;
         if(!got.teams) {
@@ -69,7 +78,7 @@ export const matchKind = ({ caseFile, board }) => (desk) => {
 
         }
         state.F = got;
-        state.bare = !caseFile.snapshot;
+        state.bare = !S;
         typeFile();
         noteCase(`match/${got.id}`, matchTitle(got));
         desk.say("ready");
@@ -117,10 +126,10 @@ export const matchKind = ({ caseFile, board }) => (desk) => {
             type();
 
         },
-        // the snapshot came: a file typed without it is typed again, now knowing the items and pros
+        // the items came: a file typed without them is typed again, now knowing the items and pros
         refresh() {
 
-            if(state.id && state.F && state.bare)
+            if(state.id && state.F && state.bare && view().S)
                 type();
 
         },

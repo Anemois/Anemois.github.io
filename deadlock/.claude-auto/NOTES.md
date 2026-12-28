@@ -21,6 +21,8 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   `/mnt/project-files/deadlock-auto/engine/` (`index.js`, `index.wasm.gz`); its recipe is `dev/deadlock/engine/`.
 - `speed.mjs` keeps its recorded answers in `/tmp/deadlock-speed` (`TAPE=`), a new recording per sandbox: compare two
   versions on the same recording. Playwright's `route` switches the HTTP cache off, so the script doesn't use it.
+- A folder of real small files for `FILES=`: `git archive origin/deadlock-data | tar -x -C <folder>`, then
+  `node dev/deadlock/record.mjs <folder>` (half a minute, records about 200 answers once).
 - `real.mjs` needs a folder until deadlock-data exists locally, and exits 1 on known data warnings (paths not timed
   from 0:00, lethal damage without group names); look for errors instead.
 - Study sets live under `/mnt/project-files/deadlock-auto/study-*`.
@@ -32,6 +34,13 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 4: the page reads the small files.** `next/first.js` asks for them before the other scripts are in,
+  `data/db.js` keeps them (IndexedDB), `casefile.js` gives each screen its view (`see`, `load`). Same recording, first visit:
+  hero 3 requests, 10 KB, all in after 0.3 s (12, 673 KB, 2.6 s); on a phone's line 1.3 s (5.6 s). Ladder 20 KB (408), the others 6 to 15 (166 to
+  184). New tests: `db.mjs`, `pages.mjs` (63 pages say the same without, with and with half a `v2/`); `office.mjs` now runs
+  on small files (`SMALL=0` without). On a phone's line the 133 script and style files are what is left: goal 7. Fixed on the way: a match
+  opened by its address didn't know item prices, so its lanes had no first big items. Seen: two builds with the same record swap
+  places from call to call. For goals 5 and 6: `caseFile.load(NEEDS.heroes(ids))`; `typical/<rank>` has no reader yet.
 - **Dec 29, goal 3: the job answers in advance.** `deadlock/answers.js` asks, `v2.js` packs, `dev/deadlock/answers.mjs` holds
   every answer against the page's own calls (fake API, or `REAL=1` on a recording). The API was slow that evening: the old
   job took 95 s there, now 57 (first run) and 52 (usual; 40 calls, were 24), as calls go four at a time. The answers get 25 s in

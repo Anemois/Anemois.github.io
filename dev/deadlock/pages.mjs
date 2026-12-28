@@ -1,0 +1,459 @@
+// Every screen of the Deadlock page in a browser, read from the small files and from snapshot.json: the
+// same words and numbers must stand on it, on the same recorded answers of the API.
+//   - three states of the data branch: no small files, all of them, and some parts never asked by the job,
+//   - on a later visit the stored files show first; with a new hour the page changes to it,
+//   - a file that is gone, a refused or full IndexedDB, two tabs at once, the line cut after the first visit.
+//
+//   FILES=<folder> node dev/deadlock/pages.mjs        a folder filled by record.mjs
+//   ONLY=same|parts|faults                            one part
+//
+// Needs Playwright (PLAYWRIGHT_DIR, dev/readme.md) and, for the first time, the network (tape.mjs keeps
+// every answer; behind a proxy: NODE_USE_ENV_PROXY=1). The page runs without 3D (?nogl).
+
+import fs from "node:fs";
+import http from "node:http";
+import {createRequire} from "node:module";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {API, count, recording} from "./tape.mjs";
+import {uncut} from "./uncut.mjs";
+
+const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const from = path.resolve(process.env.FILES || "deadlock-files");
+const read = (name) => JSON.parse(fs.readFileSync(path.join(from, name), "utf8"));
+const S = uncut(read("snapshot.json")), index = read("v2/index.json");
+const only = process.env.ONLY;
+let failed = 0, passed = 0;
+const fail = (msg) => failed++ < 25 && console.error("FAIL:", msg);
+const expect = (ok, msg) => (ok ? passed++ : fail(msg));
+
+
+// ------------------------------------------------------------ the branch in its states, the API and the site
+
+// some answers the hourly job never got: the page must ask for them itself
+const LACKS = (name, x) => (/^hero\//.test(name) ? {...x, orders: undefined, builds: undefined, changes: undefined} : /^pro\//.test(name) ? {...x, builds: undefined, abilities: undefined} : x);
+const partial = {...index, files: {...index.files, ladder: {Asia: index.files.ladder.Asia}, patches: undefined, typical: undefined}};
+const later = {...index, t: index.t + 3600, files: {...index.files, lineup: "0000beef"}};
+
+function branch(state, name) {
+
+    if(name === "snapshot.json")
+        return S;
+    if(state === "none" || !name.startsWith("v2/"))
+        return null;
+    if(name === "v2/index.json")
+        return state === "partial" ? partial : state === "later" ? later : state === "gone" ? {...index, files: {...index.files, lineup: "0000dead"}} : index;
+    const key = name.slice(3).replace(/\.\w+\.json$/, "");
+    if(state === "later" && key === "lineup") {
+
+        // the new hour's line-up: every hero played twice as much
+        const x = read(`v2/lineup.${index.files.lineup}.json`);
+        for(const r of Object.values(x.ranks))
+            r.games = r.games.map((n) => n * 2), r.wins = r.wins.map((n) => n * 2), r.rows *= 2;
+        return x;
+
+    }
+    if(!fs.existsSync(path.join(from, name)))
+        return null;
+    return state === "partial" ? LACKS(key, read(name)) : read(name);
+
+}
+
+
+const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"};
+const calls = [];
+let cut = false;
+const server = http.createServer(async (req, res) => {
+
+    const url = new URL(req.url, "http://x");
+    let body = "";
+    for await(const part of req)
+        body += part;
+    if(url.pathname.startsWith("/api/")) {
+
+        if(cut)
+            return res.destroy();
+        calls.push(req.url.slice(4));
+        const got = await recording(API + req.url.slice(4), req.method, body).catch(() => ({status: 502, data: Buffer.from("")}));
+        return res.writeHead(got.status, {"content-type": "application/json"}).end(got.data);
+
+    }
+    const [, raw, state] = url.pathname.match(/^\/(raw)-(\w+)\//) || [];
+    if(raw) {
+
+        if(cut)
+            return res.destroy();
+        const name = url.pathname.replace(/^\/[^/]+\//, ""), got = branch(state, name);
+        calls.push(`${name}`);
+        return res.writeHead(got ? 200 : 404, {"content-type": "application/json", "cache-control": "no-store"}).end(got ? JSON.stringify(got) : "");
+
+    }
+    const file = path.join(site, decodeURIComponent(url.pathname));
+    if(!file.startsWith(site) || !fs.existsSync(file) || fs.statSync(file).isDirectory())
+        return res.writeHead(404).end();
+    res.writeHead(200, {"content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "max-age=600"}).end(fs.readFileSync(file));
+
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const base = `http://127.0.0.1:${server.address().port}`;
+const at = (state, hash) => `${base}/deadlock/index.html?nogl&api=${base}/api&data=${base}/raw-${state}/snapshot.json${hash}`;
+
+
+async function launch() {
+
+    for(const dir of [process.env.PLAYWRIGHT_DIR, site].filter(Boolean)) {
+
+        const need = createRequire(path.join(dir, "noop.js"));
+        try {
+
+            return await need("playwright").chromium.launch();
+
+        }
+        catch { /* next */ }
+        try {
+
+            const packed = need("@sparticuz/chromium"), chromium = packed.default ?? packed;
+            return await need("playwright-core").chromium.launch({executablePath: await chromium.executablePath(), headless: true, args: chromium.args.filter((a) => !/^--single-process/.test(a))});
+
+        }
+        catch { /* next */ }
+
+    }
+    throw new Error("no Playwright here: see PLAYWRIGHT_DIR in dev/readme.md");
+
+}
+
+
+// ------------------------------------------------------------ what stands on a page
+
+// the words on the page once nothing is on its way: no answer for a while and no sheet waiting for one
+async function words(tab) {
+
+    let was = null, still = 0;
+    for(let n = 0; n < 400 && still < 6; n++) {
+
+        await tab.waitForTimeout(80);
+        const [text, waits] = await tab.evaluate(() => [document.getElementById("plain").innerText, !!document.querySelector("#plain .pending") || document.body.dataset.file === "loading" || document.body.dataset.data === "loading"]);
+        still = text === was && text && !waits && !tab.open ? still + 1 : 0;
+        was = text;
+
+    }
+    return was.replace(/\d+ (min|h|days?) ago|just now/g, "AGO").split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
+
+}
+
+
+async function newTab(context) {
+
+    const tab = await context.newPage();
+    tab.open = 0;
+    tab.errors = [];
+    tab.on("request", (r) => /\/(api|raw-\w+)\//.test(r.url()) && tab.open++);
+    for(const e of ["requestfinished", "requestfailed"])
+        tab.on(e, (r) => /\/(api|raw-\w+)\//.test(r.url()) && tab.open--);
+    // no picture can load here, and what stands in for one comes whenever its request fails
+    await tab.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.head.insertAdjacentHTML("beforeend", "<style>.pic { display: none !important }</style>")));
+    await tab.route(/^https:/, (route) => route.abort());
+    tab.on("pageerror", (e) => tab.errors.push(e.message));
+    return tab;
+
+}
+
+
+async function page(browser, state, hash) {
+
+    const context = await browser.newContext({viewport: {width: 1440, height: 900}});
+    try {
+
+        const tab = await newTab(context), was = calls.length;
+        await tab.goto(at(state, hash));
+        const text = await words(tab);
+        for(const e of tab.errors)
+            fail(`${state} ${hash}: ${e}`);
+        return {text, calls: calls.slice(was)};
+
+    }
+    finally {
+
+        await context.close();
+
+    }
+
+}
+
+
+// Two pages line by line. Rows whose sorted number prints the same may stand either way round, so lines
+// that only changed places count as equal; the number of lines and every one of them must be there.
+function compare(got, want, msg) {
+
+    if(got === want)
+        return passed++;
+    const [a, b] = [got, want].map((x) => x.split("\n"));
+    const sorted = (x) => x.slice().sort().join("\n");
+    if(sorted(a) === sorted(b))
+        return passed++;
+    const i = a.findIndex((l, n) => l !== b[n]);
+    fail(`${msg}: line ${i}: "${a[i]}", not "${b[i]}" (${a.length} and ${b.length} lines)`);
+
+}
+
+
+const HEROES = (process.env.HEROES || "haze,infernus,graves").split(",");
+const slug = (n) => n.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const ITEMS = Object.values(S.assets.items).filter((_, i) => i % 26 === 0).map((i) => slug(i.name));
+const PLAYER = S.pro.players.find((p) => p.e6).account_id, MATCH = S.pro.recent[0].id;
+const SCREENS = ["#/", ...["all", "low", "mid", "high", "eternus"].map((r) => `#/heroes?rank=${r}`), "#/heroes?view=table&sort=ban&dir=desc",
+    ...HEROES.flatMap((h) => [`#/hero/${h}`, `#/hero/${h}?rank=high`, `#/hero/${h}?tab=against`, `#/hero/${h}?tab=time&rank=eternus`]), "#/hero/nobody", "#/hero/hero-testhero",
+    // (on some heroes two builds have the same record, and the API's order between them changes from call to call)
+    "#/hero/mo-and-krill?tab=against",
+    "#/items", "#/items?sort=split&view=list", "#/items?slot=spirit&tier=4", ...ITEMS.map((i) => `#/item/${i}`), "#/item/nothing",
+    ...["pro", "e6", "dlns"].flatMap((c) => ["7", "30", "90"].map((r) => `#/pro?c=${c}&range=${r}`)), "#/pro?hero=haze", "#/pro?c=e6&hero=infernus",
+    ...["Europe", "NAmerica", "Asia", "SAmerica", "Oceania"].map((r) => `#/leaderboard?region=${r}`), "#/leaderboard?page=3", "#/leaderboard?hero=haze", "#/leaderboard?hero=nobody",
+    "#/patches", "#/patches?p=4", "#/patches?p=14", "#/matches", "#/matches?hero=haze", "#/board",
+    `#/player/${PLAYER}`, `#/player/${PLAYER}?tab=heroes`, `#/player/${PLAYER}?tab=builds`, `#/match/${MATCH}`, `#/match/${MATCH}?tab=souls`, `#/match/${MATCH}?tab=mistakes`];
+
+
+async function sameWords(browser) {
+
+    const list = process.env.AT ? [process.env.AT] : SCREENS, sums = {none: 0, whole: 0, partial: 0};
+    const work = list.slice();
+    // three at a time: the first run records answers
+    await Promise.all([0, 1, 2].map(async () => {
+
+        for(let hash; (hash = work.shift()) != null;) {
+
+            const want = await page(browser, "none", hash);
+            for(const state of ["whole", "partial"]) {
+
+                const got = await page(browser, state, hash);
+                compare(got.text, want.text, `${state} ${hash}`);
+                // AT=<address> SAVE=<folder>: both texts, to look at the difference
+                if(process.env.SAVE)
+                    [["none", want], [state, got]].forEach(([k, x]) => fs.writeFileSync(path.join(process.env.SAVE, `${k}.txt`), x.text));
+
+            }
+            sums.none++;
+
+        }
+
+    }));
+    console.log(`the same words on ${sums.none} pages, from snapshot.json, from all small files and with parts missing`);
+
+}
+
+
+// ------------------------------------------------------------ what is asked, state by state
+
+async function parts(browser) {
+
+    const live = (list) => list.filter((u) => !/^(v2\/|snapshot)/.test(u));
+    // whole: these screens ask the branch for at most 3 files and the API for nothing
+    for(const hash of ["#/", "#/heroes", "#/hero/haze", "#/hero/haze?tab=time", "#/items", "#/item/toxic-bullets", "#/pro", "#/pro?c=e6", "#/leaderboard", "#/patches", "#/matches"]) {
+
+        const got = await page(browser, "whole", hash);
+        expect(got.calls.length <= 3 && !live(got.calls).length && !got.calls.includes("snapshot.json"), `whole ${hash} asks for ${got.calls}`);
+
+    }
+    // a match opened directly knows its items' prices, so its Souls sheet asks for the lanes' usual buy times
+    for(const state of ["none", "whole"]) {
+
+        const got = await page(browser, state, `#/match/${MATCH}?tab=souls`);
+        expect(got.calls.some((u) => u.startsWith("/v1/analytics/item-stats")), `${state}: a match's Souls sheet asks for ${got.calls}`);
+        expect(state === "none" || !got.calls.includes("snapshot.json"), "whole: a match asks for snapshot.json");
+
+    }
+    // parts missing: only those are asked live, still without snapshot.json
+    for(const [hash, wants] of Object.entries({"#/heroes": 0, "#/hero/haze": 1, "#/pro": 1, "#/leaderboard?region=Asia": 0, "#/leaderboard": 1, "#/patches": 1, [`#/player/${PLAYER}?tab=builds`]: 1})) {
+
+        const got = await page(browser, "partial", hash);
+        expect(!got.calls.includes("snapshot.json") && !!live(got.calls).length === !!wants, `partial ${hash} asks for ${got.calls}`);
+
+    }
+    // none: snapshot.json, once
+    for(const hash of ["#/heroes", "#/hero/haze", "#/leaderboard"]) {
+
+        const got = await page(browser, "none", hash);
+        expect(got.calls.filter((u) => u === "snapshot.json").length === 1 && got.calls.filter((u) => u === "v2/index.json").length === 1, `none ${hash} asks for ${got.calls}`);
+
+    }
+
+}
+
+
+// ------------------------------------------------------------ later visits and faults
+
+async function faults(browser) {
+
+    const want = (await page(browser, "none", "#/heroes")).text, first = (await page(browser, "none", "#/")).text;
+    const games = (text) => Number(text.match(/([\d,]+) RANKED MATCHES/)?.[1].replace(/,/g, ""));
+
+    // the first visit, then a cut line: the same page from what is stored, with its age
+    {
+
+        const context = await browser.newContext(), tab = await newTab(context);
+        await tab.goto(at("whole", "#/heroes"));
+        await words(tab);
+        cut = true;
+        await tab.goto("about:blank");
+        await tab.goto(at("whole", "#/heroes"));
+        await tab.waitForFunction(() => document.body.dataset.data === "ready", null, {timeout: 5000}).catch(() => fail("a cut line: nothing shows"));
+        compare(await words(tab), want, "a cut line");
+        expect(await tab.evaluate(() => /^as of/.test(document.getElementById("as-of").textContent) && !document.getElementById("as-of").hidden), "a cut line: the age isn't told");
+        cut = false;
+        await context.close();
+
+    }
+
+    // the next hour: what is stored first, then the new numbers on the same page
+    {
+
+        const context = await browser.newContext(), tab = await newTab(context);
+        // one address for both hours, as the real one
+        let state = "whole", hold = null;
+        await tab.route(/\/raw-now\//, async (route) => {
+
+            if(/index\.json/.test(route.request().url()))
+                await hold;
+            route.continue({url: route.request().url().replace("raw-now", "raw-" + state)});
+
+        });
+        await tab.goto(at("now", "#/heroes"));
+        const before = await words(tab);
+        state = "later";
+        let go;
+        hold = new Promise((r) => (go = r));
+        await tab.goto("about:blank");
+        await tab.goto(at("now", "#/heroes"));
+        await tab.waitForFunction(() => document.body.dataset.data === "ready", null, {timeout: 5000}).catch(() => fail("a later visit: what is stored doesn't show while the index is on its way"));
+        const [shown, age] = await tab.evaluate(() => [document.getElementById("plain").innerText, window.officeData.generatedAt]);
+        expect(games(shown) === games(before) && age === index.t, `a later visit shows ${games(shown)} games of ${age} first, not ${games(before)} of ${index.t}`);
+        go();
+        const after = await words(tab);
+        expect(games(after) === 2 * games(before) && await tab.evaluate(() => window.officeData.generatedAt) === later.t, `the next hour: ${games(after)} games after ${games(before)}`);
+        await context.close();
+
+    }
+
+    // an index that names a file which is gone, twice: the whole snapshot takes over, for that page alone
+    {
+
+        const got = await page(browser, "gone", "#/heroes"), other = await page(browser, "gone", "#/hero/haze");
+        compare(got.text, want, "a file that is gone");
+        expect(got.calls.includes("snapshot.json") && got.calls.filter((u) => u === "v2/index.json").length === 2, `a file that is gone: asks for ${got.calls}`);
+        expect(!other.calls.includes("snapshot.json"), `another page's file is gone: asks for ${other.calls}`);
+
+    }
+
+    // an IndexedDB that is refused, throws, is full or never answers
+    const BROKEN = {
+        refused: () => (IDBFactory.prototype.open = () => {
+
+            throw new DOMException("denied", "SecurityError");
+
+        }),
+        missing: () => Object.defineProperty(window, "indexedDB", {value: undefined}),
+        full: () => (IDBObjectStore.prototype.put = () => {
+
+            throw new DOMException("full", "QuotaExceededError");
+
+        }),
+        silent: () => (IDBFactory.prototype.open = () => new EventTarget()),
+    };
+    for(const [what, breaks] of Object.entries(BROKEN)) {
+
+        const context = await browser.newContext(), tab = await newTab(context);
+        await context.addInitScript(breaks);
+        for(const visit of ["first", "second"]) {
+
+            await tab.goto("about:blank");
+            await tab.goto(at("whole", "#/heroes"));
+            compare(await words(tab), want, `IndexedDB ${what}, ${visit} visit`);
+
+        }
+        await tab.evaluate(() => (location.hash = "#/"));
+        compare(await words(tab), first, `IndexedDB ${what}, the board`);
+        expect(!tab.errors.length, `IndexedDB ${what}: ${tab.errors}`);
+        await context.close();
+
+    }
+
+    // a stored file that can't be read is fetched again
+    {
+
+        const context = await browser.newContext(), tab = await newTab(context);
+        await tab.goto(at("whole", "#/heroes"));
+        await words(tab);
+        await tab.evaluate(() => new Promise((done) => {
+
+            const ask = indexedDB.open("deadlock");
+            ask.onsuccess = () => {
+
+                const t = ask.result.transaction("files", "readwrite"), s = t.objectStore("files"), get = s.get("lineup");
+                get.onsuccess = () => s.put({...get.result, content: {days: 7}});
+                t.oncomplete = done;
+
+            };
+
+        }));
+        await tab.goto("about:blank");
+        await tab.goto(at("whole", "#/heroes"));
+        compare(await words(tab), want, "a spoiled stored file");
+        expect(!tab.errors.length, `a spoiled stored file: ${tab.errors}`);
+        await context.close();
+
+    }
+
+    // two tabs of one visitor, side by side through the same screens, one an hour ahead
+    {
+
+        const context = await browser.newContext(), tabs = [await newTab(context), await newTab(context)];
+        const walk = ["#/heroes", "#/hero/haze", "#/items", "#/heroes", "#/hero/infernus"], wants = {};
+        for(const h of walk)
+            wants[h] ||= (await page(browser, "whole", h)).text;
+        await Promise.all(tabs.map(async (tab, i) => {
+
+            for(const h of walk) {
+
+                await tab.goto("about:blank");
+                await tab.goto(at(i ? "later" : "whole", h));
+                const got = await words(tab);
+                if(h !== "#/heroes")
+                    compare(got, wants[h], `two tabs: ${i ? "the later" : "the first"} at ${h}`);
+                // the first may find the later one's numbers stored, and newer ones win: either hour, but whole
+                else if(games(got) === 2 * games(wants[h]))
+                    passed++;
+                else
+                    i ? fail(`two tabs: the later one shows ${games(got)} games`) : compare(got, wants[h], `two tabs: the first at ${h}`);
+
+            }
+            expect(!tab.errors.length, `two tabs: ${tab.errors}`);
+
+        }));
+        await context.close();
+
+    }
+
+}
+
+
+const browser = await launch();
+try {
+
+    if(!only || only === "same")
+        await sameWords(browser);
+    if(!only || only === "parts")
+        await parts(browser);
+    if(!only || only === "faults")
+        await faults(browser);
+
+}
+finally {
+
+    await browser.close();
+    server.close();
+
+}
+console[failed ? "error" : "log"](failed ? `${failed} failed` : `pages: ${passed} checks, all good`);
+if(count.recorded)
+    console.log(`${count.recorded} answers newly recorded`);
+process.exit(failed ? 1 : 0);

@@ -1,7 +1,8 @@
 // An item's record on the desk: the bag picked at the shelf is laid beside the open file, the file
-// typed from the snapshot at once. The heroes' order changes the address in place.
+// typed from its shelf's small file. The heroes' order changes the address in place.
 
 import { itemRecord, recordState } from "./data/items.js";
+import { NEEDS } from "./data/names.js";
 import { itemPaper, itemWaiting, itemMissing, bagCard } from "./papers/item.js";
 
 const spoken = (slug) => slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -10,20 +11,21 @@ const spoken = (slug) => slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperC
 // `bagOf(slug)`: the item's bag on the shelf, {i, name, mark, from}, or null
 export const itemKind = ({ caseFile, bagOf }) => (desk) => {
 
-    const state = { slug: null, sort: null, R: null };
+    const state = { slug: null, sort: null, S: null, R: null };
+    const view = () => caseFile.see(NEEDS.item(state.slug));
 
     function type(turn = 0) {
 
-        const S = caseFile.snapshot;
+        const { S, L, status } = view();
         if(!S) {
 
-            const gone = caseFile.info.status === "none";
+            const gone = status === "none";
             desk.type(gone ? itemMissing(spoken(state.slug), true) : itemWaiting(spoken(state.slug)));
             desk.cover.innerHTML = "";
             return desk.say(gone ? "failed" : "loading");
 
         }
-        const R = itemRecord(S, caseFile.lookups, state.slug);
+        const R = itemRecord(S, L, state.slug);
         if(!R) {
 
             desk.type(itemMissing(state.slug));
@@ -32,9 +34,10 @@ export const itemKind = ({ caseFile, bagOf }) => (desk) => {
 
         }
         const fresh = !state.R;
-        state.R = R;
+        const news = S !== state.S;
+        Object.assign(state, { R, S });
         desk.type(itemPaper(R, state.sort), { turn, name: "record" });
-        if(fresh)
+        if(fresh || news)
             desk.cover.innerHTML = bagCard(R);
         desk.say("ready");
 
@@ -73,7 +76,7 @@ export const itemKind = ({ caseFile, bagOf }) => (desk) => {
         },
         refresh() {
 
-            if(state.slug && !state.R)
+            if(state.slug && (!state.R || view().S !== state.S))
                 type();
 
         },

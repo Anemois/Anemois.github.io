@@ -19,6 +19,7 @@ import path from "node:path";
 import {isDeepStrictEqual} from "node:util";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import {gzipSync} from "node:zlib";
+import {uncut} from "./uncut.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
@@ -49,40 +50,6 @@ const anyOrder = (html) => html.split("<tr").sort().join("<tr");
 const read = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
 
-// snapshot.json has its rates cut to 5 decimals; the job packs them uncut. Put them back where the
-// counts say what they were, so both sides divide the same numbers.
-function uncut(S) {
-
-    const walk = (x) => {
-
-        if(!x || typeof x !== "object")
-            return;
-        const games = x.matches ?? x.games;
-        if(typeof x.win_rate === "number" && games)
-            x.win_rate = (x.wins ?? Math.round(x.win_rate * games)) / games;
-        Object.values(x).forEach(walk);
-
-    };
-    walk(S);
-    for(const g of Object.values(S.general.groups))
-        for(const h of g.heroes)
-            h.pick_rate = (h.matches * 12) / g.player_rows;
-    for(const b of S.general.bans)
-        b.ban_rate = b.bans / b.matches;
-    for(const r of [{cohorts: S.pro.cohorts}, ...Object.values(S.pro.ranges)])
-        for(const c of Object.values(r.cohorts)) {
-
-            c.heroes.forEach((h) => (h.pick_share = h.games / c.player_games));
-            c.items.forEach((i) => (i.buy_rate = i.games / c.player_games));
-
-        }
-    for(const b of Object.values(S.pro.cohorts.pro.builds))
-        [...b.items, ...b.path, ...b.situational].forEach((i) => (i.buy_rate = i.games / b.games));
-    return S;
-
-}
-
-
 // ------------------------------------------------------------ the same papers from both
 
 function papers(S, F) {
@@ -110,12 +77,9 @@ function papers(S, F) {
     {
 
         const U = open("lineup"), H = D.look.makeLookups(U).hero;
-        const change = ({now: [w, m], before: [bw, bm]}) => (m >= 200 && bm >= 200 ? w / m - bw / bm : null);
         for(const rank of ranks) {
 
             const got = D.line.heroLine(U, H, rank), want = D.line.heroLine(S, look.hero, rank);
-            if(rank === "all" && U.general.weeks)
-                got.rows.forEach((r) => (r.trend = change(U.general.weeks[r.hero_id])));
             for(const sort of ["tier", "pick", "ban", "games"])
                 paper(P.line.listPaper(got, {rank, list: true, sort, dir: "desc"}), P.line.listPaper(want, {rank, list: true, sort, dir: "desc"}), `line-up, ${rank} by ${sort}`);
             for(const sort of ["kda", "nw", "dmg"])
@@ -128,14 +92,12 @@ function papers(S, F) {
     // every hero's file, all sheets at every rank, and what other sheets read from it
     for(const id of look.heroIds()) {
 
-        const U = open(`hero/${id}`), mine = D.look.makeLookups(U), name = look.hero(id).name, ready = U.heroes[id];
+        const U = open(`hero/${id}`), mine = D.look.makeLookups(U), name = look.hero(id).name;
         same(U.assets.heroes[id], {...S.assets.heroes[id]}, `${name}: the card`);
         for(const rank of ranks) {
 
-            const f = D.hero.heroFile(U, mine, String(id), rank), want = D.hero.heroFile(S, look, String(id), rank);
-            const at = ready?.ranks[rank];
-            const got = {...f, of: at?.of ?? want.of, average: at?.average ?? want.average, me: f.me && {...f.me, place: at.place}};
-            const A = {...D.against.heroAgainst(U, mine, got), pros: ready?.pros ?? null}, B = D.against.heroAgainst(S, look, want);
+            const got = D.hero.heroFile(U, mine, String(id), rank), want = D.hero.heroFile(S, look, String(id), rank);
+            const A = D.against.heroAgainst(U, mine, got), B = D.against.heroAgainst(S, look, want);
             for(const tab of ["play", "against", "time"])
                 paper(P.hero.heroPaper(got, {H: mine.hero, I: mine.item, live: {}, A, tab}), P.hero.heroPaper(want, {H: look.hero, I: look.item, live: {}, A: B, tab}), `${name}, ${rank}, ${tab}`);
 
@@ -283,6 +245,7 @@ async function onDisk(S) {
     for(const f of disk.filesOf(indexes[0]))
         expect(f.split(".")[1] === disk.hashOf(fs.readFileSync(path.join(root, f), "utf8")), `disk: ${f} isn't named by its content`);
     same([v2.hashIn(a, "boot"), v2.hashIn(a, `hero/${ban.hero_id}`), v2.hashIn(a, "hero/0")], [a.files.boot, a.files.hero[ban.hero_id], undefined], "index: a hash is not found");
+    expect(Object.entries(a.slugs).every(([name, id]) => a.files.hero[id] && D.look.makeLookups(S).heroBySlug(name) === id) && Object.keys(a.slugs).length > 5, "index: a hero's address names another hero");
     // with the list of kept files spoiled, the last index still counts
     fs.writeFileSync(path.join(root, "kept.json"), `{"not": "a list"}`);
     expect((await step(bump, 2)).files === first.files, "disk: a spoiled kept.json stops the job");
@@ -392,7 +355,7 @@ try {
 
         const real = uncut(read(process.argv[2])), F = v2.pack(real);
         papers(real, F);
-        sizes(F, v2.makeIndex(Object.fromEntries(Object.entries(F).map(([n, x]) => [n, disk.hashOf(JSON.stringify(x))])), real.generated_at));
+        sizes(F, v2.makeIndex(Object.fromEntries(Object.entries(F).map(([n, x]) => [n, disk.hashOf(JSON.stringify(x))])), real.generated_at, F.boot));
 
     }
 

@@ -14,7 +14,7 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | --- | --- |
 | `index.html`, `next/app.js` | The page: addresses (`#/hero/lash?rank=high`), the room, Back and Escape. |
 | `next/plain.js` | The same documents without 3D (`?nogl`, or no WebGL). |
-| `next/casefile.js` | The API client, the live-call cache and the snapshot, for every room. |
+| `next/first.js`, `next/casefile.js` | The numbers, for every room: `first.js` asks for the address's files before the other scripts are in, `casefile.js` gives each screen a view of its own files and holds the API client. |
 | `next/*room.js`, `next/*desk.js`, `drawer`, `heroline`, `maptable`, `matchtable` | One file per object: joins its data, its paper and its place in the room. |
 | `next/cases.js`, `next/data/cases.js` | The files a visitor opened lately, in the rack on the desk (`dl-recent-cases` in localStorage, the flat site's own list). |
 | `next/title.js` | The page's title. |
@@ -32,7 +32,8 @@ today's; `scores.js`, `playerform.js` and `playerbuild.js` hold a player's
 numbers; `orders.js` the same-order buy times and `BALANCE_PATCH` (move it with
 each balance patch); `itemtags.js` the marks on items; `mapdata.js` is generated
 by `dev/deadlock/mapbuild.mjs`; `v2.js` cuts the snapshot, and the answers
-`answers.js` asked in advance, into one small file per screen and reads them back (no page uses them yet: goal 4 of the plan).
+`answers.js` asked in advance, into one small file per screen and reads them back; `names.js` says which screen
+reads which; `db.js` fetches and stores them (IndexedDB `deadlock`).
 The picks and shapes stay in `next/data/`, one function for page and job: change them there.
 
 **The old flat site** still opens at `old.html`, linked from nowhere, with every
@@ -50,9 +51,14 @@ then don't change it and don't import from it in `next/`.
 
 - **Live in the browser**, from api.deadlock-api.com (any site may call it):
   matches, players, leaderboard, patches, skill order and winning builds.
-- **Everything else** comes from the snapshot on the `deadlock-data` branch,
-  read through raw.githubusercontent.com. The page uses it whatever its age, says
-  how old it is (`next/asof.js`), and never compiles one itself.
+- **Everything else** comes from the small files (`v2/`) on the `deadlock-data`
+  branch, read through raw.githubusercontent.com. The page uses them whatever their
+  age, says how old they are (`next/asof.js`), and never compiles anything itself.
+- A room asks `caseFile.see(NEEDS.<screen>)` for `{S, L, t, status}`, or `load` to
+  wait for it. `S` has the snapshot's shape but holds only that screen's files: a
+  number another screen needs must be added to its `NEEDS`. `undefined` for an answer
+  of the hourly job means "not asked yet": ask the API. Without `v2/` the view holds
+  the whole `snapshot.json`, so both must work.
 - `.github/workflows/deadlock-data.yml` runs `compile.mjs` and force-pushes
   `snapshot.json`, `pro/` (90 days, one file per week), `samples/` (a few
   whole real matches) and `v2/` (the small files; `v2/index.json` names them) to
@@ -70,6 +76,8 @@ node dev/deadlock/smoke.mjs             after every change: the data job, and th
 node dev/deadlock/data.mjs              after any change in next/data or next/papers
 ONLY=<part> node dev/deadlock/office.mjs   the room in a browser, one part at a time (addresses, match, ...)
 node dev/deadlock/files.mjs [snapshot]  after any change to the snapshot, v2.js or a paper that reads a new number
+node dev/deadlock/db.mjs                after any change to next/data/db.js or names.js
+FILES=<folder> node dev/deadlock/pages.mjs   after any change in how a screen gets its numbers: every screen from the small files and from snapshot.json (record.mjs fills the folder)
 node dev/deadlock/answers.mjs           after any change to answers.js, or to what a page asks the API that the job asks too
 node dev/deadlock/hourly.mjs            after any change to the data job's timing or its workflow file
 node dev/deadlock/analysis.mjs          after any change in next/match

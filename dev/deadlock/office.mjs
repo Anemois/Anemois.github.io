@@ -65,18 +65,21 @@
 //
 //   node dev/deadlock/office.mjs                 at 1440x900 and 390x844
 //   ONLY=addresses|cases|air|phone|typewriter|wanted|wire|item|shelf|board|table|match|projector|hero|lineup|file|desk|leads|drawer|walks|room   one part, so the parts can run side by side
+//   SMALL=0 node dev/deadlock/office.mjs          with snapshot.json alone, without the small files (v2/) of the data branch
 //   SHOTS=/some/dir node dev/deadlock/office.mjs  where the pictures go (default /tmp/office-shots)
 //
 // Needs Playwright with Chromium, or playwright-core plus @sparticuz/chromium in the folder named
 // by PLAYWRIGHT_DIR. 3D runs in software (SwiftShader), so the first frame can take seconds.
 
 import {spawn} from "node:child_process";
+import {createHash} from "node:crypto";
 import {createRequire} from "node:module";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import {fileURLToPath, pathToFileURL} from "node:url";
+import * as v2 from "../../deadlock/next/data/v2.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
@@ -150,6 +153,55 @@ function offline(route) {
     if(/snapshot\.json/.test(url))
         return route.fulfill({contentType: "application/json", body: FAKE_SNAPSHOT});
     return /^https?:\/\/127\.0\.0\.1[:/]/.test(url) ? route.continue() : route.abort();
+
+}
+
+
+// The small files (v2/) beside whatever snapshot a part hands out through its route, cut from it as the
+// hourly job does, without the answers that job asks in advance: those the page asks the fake API for. A
+// snapshot too small to be cut has none, and the page falls back to it. SMALL=0: never any.
+function smallFiles(Page) {
+
+    const route = Page.route, cut = new Map();
+    const filesOf = (body) => {
+
+        if(!cut.has(body)) {
+
+            let files = {"index.json": {v: 0}};
+            try {
+
+                const S = JSON.parse(body), packed = v2.pack(S), hashes = {};
+                files = {};
+                for(const [name, x] of Object.entries(packed))
+                    files[v2.pathOf(name, hashes[name] = createHash("sha256").update(JSON.stringify(x)).digest("hex").slice(0, 8))] = x;
+                files["index.json"] = v2.makeIndex(hashes, S.generated_at, packed.boot);
+
+            }
+            catch { /* a snapshot of one hero and no numbers */ }
+            cut.set(body, files);
+
+        }
+        return cut.get(body);
+
+    };
+    Page.route = function(pattern, handler, ...more) {
+
+        return route.call(this, pattern, async (r, ...rest) => {
+
+            const [, folder, name] = r.request().url().match(/^(.*\/)v2\/([^?]+)/) || [];
+            if(!folder)
+                return handler(r, ...rest);
+            // what this part answers when the page asks for the snapshot itself
+            let body = "";
+            const request = {url: () => folder + (/fake/.test(folder) ? "snap" : "snapshot.json"), method: () => "GET", postData: () => null, headers: () => ({})};
+            const other = () => {};
+            await handler({request: () => request, fulfill: (x) => (body = String(x.body ?? "")), continue: other, abort: other, fallback: other}, request);
+            const got = filesOf(body)[name];
+            return r.fulfill({status: got ? 200 : 404, contentType: "application/json", headers: {"access-control-allow-origin": "*"}, body: got ? JSON.stringify(got) : ""});
+
+        }, ...more);
+
+    };
 
 }
 
@@ -1469,7 +1521,8 @@ async function heroFile(browser, base, [w, h], mock) {
     await atWall(tab);
     if(phone)
         await tab.focus(".lu-find input");
-    const name = await tab.evaluate(() => [...document.querySelectorAll(".lu-line li b")].at(-1).textContent);
+    // the last in line whose name isn't the start of another's ("Test Hero 3" also finds "Test Hero 30")
+    const name = await tab.evaluate(() => [...document.querySelectorAll(".lu-line li b")].map((b) => b.textContent).findLast((n, _, all) => !all.some((x) => x !== n && x.startsWith(n))));
     await tab.keyboard.type(name);
     await tab.keyboard.press("Enter");
     await atDesk(tab);
@@ -1736,7 +1789,7 @@ const ITEM_SNAPSHOT = (() => {
     const S = JSON.parse(SHELF_SNAPSHOT);
     S.assets.heroes = {1: {name: "Haze", icon: ""}, 2: {name: "Lady Geist", icon: ""}, 3: {name: "Mo & Krill", icon: ""}};
     S.assets.items[104].desc = "Bullets slow the enemy you hit.";
-    S.general.groups.all.heroes = [{hero_id: 1, matches: 1000, win_rate: 0.5}, {hero_id: 2, matches: 800, win_rate: 0.47}, {hero_id: 3, matches: 600, win_rate: 0.53}];
+    S.general.groups.all.heroes = [{hero_id: 1, matches: 1000, wins: 500, win_rate: 0.5}, {hero_id: 2, matches: 800, wins: 376, win_rate: 0.47}, {hero_id: 3, matches: 600, wins: 318, win_rate: 0.53}];
     // [item, games with it, wins with it, usual buy] for each hero
     S.general.hero_items = {1: [[104, 400, 220, 610]], 2: [[104, 120, 50, 700], [100, 300, 150, 200]], 3: [[104, 300, 150, 520]]};
     return JSON.stringify(S);
@@ -2111,6 +2164,8 @@ async function wire(browser, base, [w, h], mock) {
     const keyTo = (href) => tab.locator(`.wr-keys a[href="${href}"]`);
     await (phone ? keyTo("#/pro?c=e6").tap() : keyTo("#/pro?c=e6").click());
     await tab.waitForFunction(() => location.hash === "#/pro?c=e6", null, {timeout: 5000}).catch(() => say("the Eternus 6 key doesn't change the address"));
+    // its numbers are a file of their own
+    await tab.waitForFunction(() => /Eternus 6/i.test(document.querySelector(".wr-feed").innerText.slice(0, 200)), null, {timeout: 5000}).catch(() => {});
     if(!(await fed(tab)) || !/Eternus 6/i.test((await strip(tab)).slice(0, 200)))
         say("the Eternus 6 report didn't come in");
     await tab.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
@@ -3853,6 +3908,10 @@ async function addresses(browser, base, [w, h], mock) {
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}/`;
 const browser = await launch();
+const probe = await browser.newPage();
+await probe.close();
+if(process.env.SMALL !== "0")
+    smallFiles(Object.getPrototypeOf(probe));
 // a frame takes most of a second in software, so a picture can wait long for its turn on a busy machine
 const newPage = browser.newPage.bind(browser);
 browser.newPage = async (opts) => {

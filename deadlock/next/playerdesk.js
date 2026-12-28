@@ -7,7 +7,8 @@ import { filePaper } from "./papers/file/file.js";
 import { coverCard } from "./papers/file/cover.js";
 import { fileState, fileGames, SHEETS } from "./data/playerfile.js";
 import { noteCase, playerTitle } from "./data/cases.js";
-import { sheetExtra, NEEDS_MORE } from "./data/playerextra.js";
+import { sheetExtra, heroesOf, NEEDS_MORE } from "./data/playerextra.js";
+import { NEEDS } from "./data/names.js";
 
 // nothing that names or sums up the player came: no profile, no history and no games
 const nothingCame = (P) => !P || (P.missing.includes("profile") && P.missing.includes("history") && !P.games.length);
@@ -29,7 +30,7 @@ export const playerKind = ({ caseFile, names = () => "" }) => (desk) => {
         sheet.innerHTML = waitingPaper(id, names(id));
         cover.innerHTML = coverCard({id, history: []}, {fallbackName: names(id)});
         sheet.scrollTop = 0;
-        // side by side: the player's own answers wait for nothing, the snapshot names the heroes and items
+        // side by side: the player's own answers wait for nothing, boot names the heroes and items
         const [P] = await Promise.all([loadPlayer(caseFile.api, id, { cache: caseFile.cache }).catch(() => null), caseFile.ready]);
         if(asked !== state.asked)
             return;
@@ -79,8 +80,10 @@ export const playerKind = ({ caseFile, names = () => "" }) => (desk) => {
         let got = null;
         try {
 
-            await caseFile.ready?.catch(() => {});
-            got = await sheetExtra(state.file.tab, { S: caseFile.snapshot, api: caseFile.api, cache: caseFile.cache, P, rows: fileGames(P, state.file).rows, hero: state.file.hero });
+            const { tab, hero } = state.file, { rows } = fileGames(P, state.file), heroes = heroesOf(tab, rows, hero), names = NEEDS.heroes(heroes);
+            // Builds also shows the first hero's winning builds
+            const { S } = await (tab === "builds" && heroes.length ? caseFile.withPros(names, heroes[0]) : caseFile.load(names));
+            got = await sheetExtra(tab, { S, api: caseFile.api, cache: caseFile.cache, P, rows, hero });
 
         }
         catch {

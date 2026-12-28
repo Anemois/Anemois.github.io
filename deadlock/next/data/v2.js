@@ -3,7 +3,8 @@
 // deadlock-data branch) and `unpack` gives a page the same numbers in the snapshot's own shape, so the
 // functions that read a snapshot read these too. No DOM, no Node.
 //
-//   index            {v, t, files}: each file's hash by name. The only one that says when it was made
+//   index            {v, t, files, slugs}: each file's hash by name, and the heroes' ids by the name in
+//                    their address. The only one that says when it was made
 //   boot             every hero and item: id, name, type, cost, picture
 //   lineup           each rank's heroes, the bans, this week and the one before
 //   hero/<id>        everything about one hero at every rank
@@ -34,8 +35,9 @@ import { heroFile } from "./herofile.js";
 import { heroPros, changesIn } from "./heroagainst.js";
 import { TYPES, itemRecord } from "./items.js";
 import { METRICS, LEVELS } from "./scores.js";
+import { VERSION, pathOf, hashIn } from "./names.js";
 
-export const VERSION = 1;
+export { VERSION, pathOf, hashIn };
 export const GROUPS = ["pro", "e6", "dlns"];
 const DAY = 86400;
 const PICTURES = "https://assets-bucket.deadlock-api.com/assets-api-res/images/";
@@ -46,21 +48,10 @@ const PRO_ITEMS = 16, PRO_DUOS = 10, PRO_MATCHES = 8;
 
 // ---------------------------------------------------------------- names
 
-// "hero/13" and its hash -> the file's path in v2/
-export const pathOf = (name, hash) => `${name}.${hash}.json`;
-
-
-// a file's hash in an index, or undefined
-export function hashIn(index, name) {
-
-    const [folder, key] = name.split("/");
-    return key == null ? index.files[folder] : index.files[folder]?.[key];
-
-}
-
-
-// {"boot": hash, "hero/13": hash, ...} -> the index: folders hold their own files
-export function makeIndex(hashes, t) {
+// {"boot": hash, "hero/13": hash, ...} -> the index: folders hold their own files. `boot`: that file's
+// content. Its heroes' names in addresses are in the index too, so a page that only knows "haze" can
+// ask for hero/13 and boot side by side
+export function makeIndex(hashes, t, boot) {
 
     const files = {};
     for(const [name, hash] of Object.entries(hashes)) {
@@ -69,7 +60,9 @@ export function makeIndex(hashes, t) {
         key == null ? (files[folder] = hash) : ((files[folder] ||= {})[key] = hash);
 
     }
-    return { v: VERSION, t, files };
+    const slugs = {};
+    boot?.heroes.id.forEach((id, i) => (slugs[slug(boot.heroes.name[i])] ??= id));
+    return { v: VERSION, t, files, slugs };
 
 }
 

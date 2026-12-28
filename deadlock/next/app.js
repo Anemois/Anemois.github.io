@@ -7,7 +7,7 @@
 // the hero who held it, the open drawer shuts, then the camera returns to the board. The leads on
 // the board are the menu. Links from the flat site before the office open the same content
 // (data/oldlinks.js). Add ?nogl to see the plain page.
-// The snapshot and the API client come from casefile.js, loaded alongside the room.
+// The numbers and the API client come from casefile.js, loaded alongside the room.
 
 import { LEADS } from "./leads.js";
 import { openCaseFile } from "./casefile.js";
@@ -210,8 +210,7 @@ function connect(caseFile, age, office, drawer, desk, lineup, reels, table, matc
         const place = placeFromHash();
         const text = searchFromHash();
         const file = fileFromHash();
-        if(file?.kind === "hero")
-            lineup.hold(file.key, file.query);
+        lineup.hold(file?.kind === "hero" ? file.key : null, file?.query);
         desk.show(file, {from: pickedFrom, place: pickedCase, instant: instant || reduced.matches});
         pickedFrom = pickedCase = null;
         // a lead lifted by the click that left the board lies back down
@@ -233,6 +232,7 @@ function connect(caseFile, age, office, drawer, desk, lineup, reels, table, matc
         nameTab(sheetEl);
         backButton.hidden = place === "board";
         age();
+        document.body.dataset.data = caseFile.info.status;
         homeLink.hidden = place !== "board";
         backButton.innerHTML = boardFromHash() ? `&larr; Back to ${CASES[matchState(queryFromHash()).c]?.[0].toLowerCase() || "the file"}` : listFromHash() != null || (place === "shelf" && shelfState(queryFromHash()).list) ? "&larr; Hang the list up" : file?.kind === "item" ? "&larr; Put the bag back" : file ? "&larr; Put the file away" : text != null ? "&larr; Shut drawer" : "&larr; Board";
         document.body.dataset.place = place;
@@ -347,11 +347,12 @@ function connect(caseFile, age, office, drawer, desk, lineup, reels, table, matc
 
 async function start() {
 
-    // the snapshot loads while the room builds; the page says which it has, for the tests
+    // the address's files load while the room builds; the page says what it has, for the tests
     let page = null, lineup = null, desk = null, reels = null, table = null, shelf = null, wire = null, wanted = null, typewriter = null, age = null;
+    const say = (f) => (document.body.dataset.data = f.info.status);
     const caseFile = openCaseFile({onChange: (f) => {
 
-        document.body.dataset.data = f.info.status;
+        say(f);
         lineup?.refresh();
         desk?.refresh();
         reels?.refresh();
@@ -366,6 +367,7 @@ async function start() {
     }});
     age = showAge(document.getElementById("as-of"), caseFile);
     window.officeData = caseFile.info;
+    window.addEventListener("hashchange", () => say(caseFile));
     // no 3D here: the same documents on a plain page
     const flat = () => {
 

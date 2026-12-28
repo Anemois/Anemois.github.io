@@ -73,7 +73,7 @@ changes under its name (so it can be kept for good), and the fewest requests wai
 ### Files on the `deadlock-data` branch, in `v2/`
 
 ```
-index.json            the only file asked for again: {v, t, files: {boot: "<hash>", hero: {"13": "<hash>"}, ...}}   about 2 KB
+index.json            the only file asked for again: {v, t, files: {boot: "<hash>", hero: {"13": "<hash>"}, ...}, slugs}   about 2 KB
 boot.<h>.json         heroes and items: id, name, slug, slot, tier, cost, picture name             4 KB
 lineup.<h>.json       wins and games per hero and rank group, bans, 28 days                        9 KB
 hero/<id>.<h>.json    averages, counters, partners, items, buy times, lengths, the pros' path,
@@ -275,7 +275,9 @@ Checked with `speed.mjs` on the same recording. A goal that breaks its line isn'
 4. **The page reads the small files.** `data/db.js` (index, files, IndexedDB, stored first, age shown) behind the lookups
    the papers use now; board, line-up, hero, shelf, wire, ladder and patches on it; first requests from `<head>`; falls
    back to `snapshot.json` while the branch has no `v2/`. Done when: these screens meet the budget, cold and warm, and
-   nothing of `snapshot.json` is fetched. Status: open
+   nothing of `snapshot.json` is fetched. Status: done Dec 29, on claude-auto. Changes to the text above: the index
+   also holds the heroes' ids by address name, so a hero's page needs 2 requests in a row, not 3 (an item's record still
+   needs 3); players and matches take names, items and heroes from the small files too, their own calls are as before
 5. **A player in two waves.** As above, with players kept. Done when: the budget's player line holds; every sheet shows the
    same numbers as before on the recorded player; opening them again shows the file in 0.3 s and asks only for newer
    matches; Analysis asks at most 20 requests the first time and none the second time that day. Status: open

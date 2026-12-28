@@ -11,9 +11,10 @@ import { findPlayers } from "./data/players.js";
 import { heroLine, lineState } from "./data/heroline.js";
 import { itemRows, shelfState } from "./data/items.js";
 import { proState, proReport } from "./data/pro.js";
-import { proWinningBuilds } from "./data/builds.js";
-import { wantedState, ladder, wantedWall } from "./data/wanted.js";
-import { patchState, patchPile, patchNames } from "./data/patches.js";
+import { wireBuilds } from "./data/builds.js";
+import { NEEDS } from "./data/names.js";
+import { wantedState, openLadder, wantedWall } from "./data/wanted.js";
+import { patchState, openPatches, patchNames } from "./data/patches.js";
 import { reelState, reelAddress, topFeed, callUp, shelf } from "./data/reels.js";
 import { heroPool, readPlan } from "./data/plan.js";
 import { boardAt, jumpFrom, CASES } from "./match/board.js";
@@ -46,7 +47,7 @@ export function openPlain({ root, caseFile }) {
     const doc = $(".pl-doc"), file = $(".pl-file"), sheet = $(".folder-sheet"), cover = $(".folder-cover");
     const ctx = { api: caseFile.api, live: (key, ask) => caseFile.cache.live(key, ask) };
     // which document is wanted: an answer to an older question is dropped
-    let asked = 0, open = null, board = null;
+    let asked = 0, open = null, board = null, shown = null;
 
 
     // ------------------------------------------------------------ the files the desk holds
@@ -98,17 +99,21 @@ export function openPlain({ root, caseFile }) {
         "": () => `<h2>The case files</h2><p>This browser can't draw the office in 3D, so here are its files as plain pages.</p>` +
             `<ul class="leads">${LEADS.map((l) => `<li><a href="${l.href}">${esc(l.label)}</a></li>`).join("")}</ul>` + casesList(openCases()),
 
-        heroes(query) {
+        async heroes(query, text, put) {
 
-            const S = caseFile.snapshot, line = S && heroLine(S, caseFile.lookups.hero, lineState(query).rank);
-            return `<article class="line-sheet">${line ? heroList(line, lineState(query)) : nothing(waiting("Calling the line-up…"))}</article>`;
+            const page = (html) => `<article class="line-sheet">${html}</article>`;
+            put(page(nothing("Calling the line-up…")));
+            const { S, L } = await caseFile.load(NEEDS.lineup), line = S && heroLine(S, L.hero, lineState(query).rank);
+            return page(line ? heroList(line, lineState(query)) : nothing(GONE));
 
         },
 
-        items(query) {
+        async items(query, text, put) {
 
-            const S = caseFile.snapshot, rows = S ? itemRows(S, caseFile.lookups.item) : [];
-            return `<article class="line-sheet ev-list">${rows.length ? itemList(rows, { ...shelfState(query), list: true }, S.general?.window?.days ?? 7) : nothing(waiting("Bringing the bags up…"))}</article>`;
+            const page = (html) => `<article class="line-sheet ev-list">${html}</article>`;
+            put(page(nothing("Bringing the bags up…")));
+            const { S, L } = await caseFile.load(NEEDS.shelf), rows = S ? itemRows(S, L.item) : [];
+            return page(rows.length ? itemList(rows, { ...shelfState(query), list: true }, S.general?.window?.days ?? 7) : nothing(GONE));
 
         },
 
@@ -126,9 +131,10 @@ export function openPlain({ root, caseFile }) {
 
         async matches(query, text, put) {
 
-            const a = reelState(query), S = caseFile.snapshot, L = caseFile.lookups;
+            put(nothing("Bringing the reels in…"));
+            const a = reelState(query), { S, L } = await caseFile.load(NEEDS.reels);
             if(!S)
-                return nothing(waiting("Bringing the reels in…"));
+                return nothing(GONE);
             const heroes = L.heroIds().map((id) => ({ id, ...L.hero(id) })).filter((h) => h.active !== false).sort((x, y) => x.name.localeCompare(y.name));
             const head = `<h2>Recent matches</h2><div class="pl-rack">${rackControls(a, heroes)}</div>`;
             put(head + nothing("Bringing the reels in…"));
@@ -150,26 +156,29 @@ export function openPlain({ root, caseFile }) {
 
         async pro(query, text, put) {
 
-            const S = caseFile.snapshot, L = caseFile.lookups, state = proState(query);
+            put(nothing("Waiting for the wire…"));
+            const state = proState(query), { S, L } = await caseFile.load(NEEDS.pros(state.c));
             const R = S && proReport(S, L, state);
             if(!R)
-                return nothing(waiting("Waiting for the wire…"));
-            const page = (builds) => `<div class="wr-keys">${wireKeys(R, state)}</div><article class="wr-strip"><div class="wr-feed">${wirePaper(R, state, { builds, H: L.hero, I: L.item, A: L.ability })}</div></article>`;
+                return nothing(GONE);
+            const page = (builds, look = L) => `<div class="wr-keys">${wireKeys(R, state)}</div><article class="wr-strip"><div class="wr-feed">${wirePaper(R, state, { builds, H: look.hero, I: L.item, A: look.ability })}</div></article>`;
             if(!R.matches)
                 return page(undefined);
             put(page(undefined));
-            return page(await proWinningBuilds({ ...ctx, S }, R.key, R.accounts, R.pick).catch(() => null));
+            const { list, look } = await wireBuilds(caseFile, R).catch(() => ({ list: null }));
+            return page(list, look);
 
         },
 
         async leaderboard(query, text, put) {
 
-            const S = caseFile.snapshot, L = caseFile.lookups, state = wantedState(query);
-            if(!S)
-                return nothing(waiting("Reading the ladder…"));
+            put(nothing("Reading the ladder…"));
+            const state = wantedState(query), { L } = await caseFile.load(NEEDS.boot);
+            if(!L)
+                return nothing(GONE);
             const page = (html) => `<div class="wt-keys">${wantedKeys(state, { L, hero: state.hero ? L.heroBySlug(state.hero) ?? null : null })}</div><article class="wt-list"><div class="wt-sheet">${html}</div></article>`;
             put(page(nothing("Reading the ladder…")));
-            const W = wantedWall(S, await ladder(ctx, L, state), state);
+            const { got, S } = await openLadder(caseFile, state), W = wantedWall(S, got, state);
             return page(wantedList(W, state, { H: L.hero, where: wantedWhere(state, W, L.hero) }));
 
         },
@@ -177,7 +186,7 @@ export function openPlain({ root, caseFile }) {
         async patches(query, text, put) {
 
             put(nothing("Rolling in the paper…"));
-            const list = await ctx.live("patches", () => caseFile.api.get("/v1/patches")).then(patchPile).catch(() => null);
+            const list = await openPatches(caseFile).catch(() => null);
             if(!list?.length)
                 return nothing(list ? "No patch notes came in." : "Could not load the patch notes.");
             const at = Math.min(patchState(query).p, list.length - 1);
@@ -185,15 +194,14 @@ export function openPlain({ root, caseFile }) {
 
         },
 
-        board() {
+        async board() {
 
-            const L = caseFile.lookups;
-            const { pieces } = readPlan(globalThis.localStorage, heroPool(caseFile.snapshot, L));
+            const { S, L } = await caseFile.load(NEEDS.lineup);
+            const { pieces } = readPlan(globalThis.localStorage, heroPool(S, L));
             return `<h2>The map</h2><p>The board as it was last left. Moving the pieces needs the 3D table.</p>` + mapPaper({ pieces, H: L?.hero });
 
         },
     };
-    const waiting = (text) => (caseFile.info.status === "none" ? GONE : text);
 
 
     async function show({ fresh = true } = {}) {
@@ -231,6 +239,7 @@ export function openPlain({ root, caseFile }) {
             return layBoard();
 
         }
+        shown = caseFile.here().S;
         nameTab(sheet);
         const put = (html) => n === asked && (doc.innerHTML = html);
         const type = docs[page] || docs[""];
@@ -292,12 +301,13 @@ export function openPlain({ root, caseFile }) {
     show();
     return {
         show,
-        // the snapshot came, or a newer one did
+        // numbers came: the page is typed again only for newer ones of its own
         refresh() {
 
+            const { S } = caseFile.here();
             if(open)
                 files[open].refresh?.();
-            else
+            else if(S !== shown)
                 show({ fresh: false });
 
         },

@@ -85,6 +85,9 @@ history.md and one short rule here.
 - An answer that is empty, or under half of the last one, is a fault more often than news: keep the last one for a
   day. A part that fails never stops the others, and all of them share one time limit (`answers.js`).
 - The API's heavy questions take 1 s or 20, by the hour of the day. Slow ones take turns, and none may hold up the rest.
+- Files that name things by their place in another file belong to one index. A stored one remembers which other
+  file it was read with, or two visits (or two tabs) mix into numbers of the wrong item.
+- What a browser may refuse (IndexedDB, a cache) gets a time limit and a way without it, tested by breaking it.
 - "Not asked yet" and "there is none" are two answers. A file that mixes them makes a page say something false.
 - Round an average once, to the digits the papers print. Rounded to one digit more and then printed, some turn out
   different.

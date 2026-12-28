@@ -194,7 +194,7 @@ export function createDesk({ office, sheet, cover, kinds, go, named = () => {} }
             f.show(file.key, file.query);
 
         },
-        // the snapshot came, or a newer one did
+        // numbers came, or newer ones did
         refresh() {
 
             files[state.kind]?.refresh?.();

@@ -11,6 +11,25 @@
 
     <title>Deadlock - Anemois's Website</title>
 
+    <!-- the numbers are asked for before any script or style is here: the index of the small files, then
+         (first.js) the files this address reads -->
+    <script>
+        window.firstIndex = fetch(new URL("v2/index.json", new URL(new URLSearchParams(location.search).get("data") ||
+            "https://raw.githubusercontent.com/Anemois/Anemois.github.io/deadlock-data/snapshot.json", location.href)));
+        window.firstIndex.catch(() => {});
+    </script>
+    <script
+        type="module"
+        async
+        src="./next/first.js"
+    ></script>
+    <link rel="modulepreload" href="./next/data/db.js">
+    <link rel="modulepreload" href="./next/data/names.js">
+    <link rel="modulepreload" href="./next/data/snapshot.js">
+    <link rel="modulepreload" href="./next/data/lookups.js">
+    <link rel="modulepreload" href="./next/data/pro.js">
+    <link rel="modulepreload" href="./next/data/wanted.js">
+
     <!-- the blacked-out suspect, drawn here so no icon is asked for (a missing one is a 404 on every load) -->
     <link
         rel="icon"

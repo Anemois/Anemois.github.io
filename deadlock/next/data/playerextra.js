@@ -61,8 +61,7 @@ async function buildTimes(ctx, hero, games) {
 // bought each core item later than the player's usual time; null with under 3 items known
 async function itemTiming(ctx, rows) {
 
-    const by = byHero(rows);
-    const heroes = Object.keys(by).map(Number).filter((h) => by[h].length >= 3).sort((a, b) => by[b].length - by[a].length).slice(0, 3);
+    const by = byHero(rows), heroes = heroesOf("analysis", rows);
     const sets = await Promise.all(heroes.map((h) => buildTimes(ctx, h, by[h])));
     const later = sets.flatMap((x) => [...x.times.values()].filter((t) => t?.share != null).map((t) => 1 - t.share));
     return later.length >= 3 ? {later: avg(later), n: later.length} : null;
@@ -82,7 +81,18 @@ function repeats(S, P, rows) {
 }
 
 
-// `tab`: the sheet; `S`: the snapshot; `P`: loadPlayer's answer; `rows`: fileGames' rows; `hero`: the
+// the heroes a sheet looks into: the one picked, else the three most played (3+ games)
+export function heroesOf(tab, rows, hero = null) {
+
+    const by = byHero(rows);
+    if(tab === "builds" && hero != null)
+        return [hero].filter((h) => by[h]);
+    return Object.keys(by).map(Number).filter((h) => by[h].length >= 3).sort((a, b) => by[b].length - by[a].length).slice(0, 3);
+
+}
+
+
+// `tab`: the sheet; `S`: the snapshot, or a view of heroesOf's heroes; `P`: loadPlayer's answer; `rows`: fileGames' rows; `hero`: the
 // hero filter. -> what that sheet needs beyond the games, or null for a sheet that needs nothing.
 export async function sheetExtra(tab, { S, api, cache, P, rows, hero = null }) {
 
@@ -93,10 +103,7 @@ export async function sheetExtra(tab, { S, api, cache, P, rows, hero = null }) {
         return {timing: await itemTiming(ctx, rows), repeats: repeats(S, P, rows)};
 
     // builds: the picked hero, else the three most played (3+ games)
-    const by = byHero(rows);
-    const heroes = hero != null
-        ? [hero].filter((h) => by[h])
-        : Object.keys(by).map(Number).filter((h) => by[h].length >= 3).sort((a, b) => by[b].length - by[a].length).slice(0, 3);
+    const by = byHero(rows), heroes = heroesOf(tab, rows, hero);
     if(!heroes.length)
         return {heroes, sets: [], wins: null};
     const [sets, wins] = await Promise.all([

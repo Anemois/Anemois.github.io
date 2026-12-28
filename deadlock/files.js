@@ -46,9 +46,9 @@ export async function saveFiles(dir, snapshot, answers = {}) {
     const before = await readJson(join(root, "index.json")), lists = await readJson(join(root, "kept.json"));
     const kept = Array.isArray(lists) ? lists : before?.files ? [filesOf(before)] : [];
 
-    const hashes = {};
+    const hashes = {}, packed = pack(snapshot, answers);
     let changed = 0, bytes = 0;
-    for(const [name, content] of Object.entries(pack(snapshot, answers))) {
+    for(const [name, content] of Object.entries(packed)) {
 
         const text = JSON.stringify(content), path = join(root, pathOf(name, (hashes[name] = hashOf(text))));
         bytes += gzipSync(text).length;
@@ -59,7 +59,7 @@ export async function saveFiles(dir, snapshot, answers = {}) {
 
     }
 
-    const index = makeIndex(hashes, snapshot.generated_at), last = [filesOf(index), ...kept].slice(0, KEEP);
+    const index = makeIndex(hashes, snapshot.generated_at, packed.boot), last = [filesOf(index), ...kept].slice(0, KEEP);
     await writeAtomic(join(root, "index.json"), JSON.stringify(index));
     await writeAtomic(join(root, "kept.json"), JSON.stringify(last));
 

@@ -35,6 +35,8 @@ const base = `http://127.0.0.1:${port}`;
 let failed = 0, passed = 0;
 const expect = (ok, msg) => (ok ? passed++ : (failed++, console.error("FAIL:", msg)));
 const same = (a, b, msg) => expect(isDeepStrictEqual(a, b), msg);
+// a hero's records asked live, as the page does with the whole snapshot in hand: {orders, builds, changes}, promises
+const records = (neu, S, api, cache, id) => neu.herofile.heroRecords({api, cache, withPros: async () => ({S})}, {S, L: neu.lookups.makeLookups(S), names: []}, id).live;
 
 const mock = spawn(process.execPath, [path.join(here, "mock-api.mjs"), String(port)], {stdio: "ignore"});
 await new Promise((r) => setTimeout(r, 500));
@@ -493,10 +495,10 @@ try {
                     const page = await heroView(ctx, slug, rank === "all" ? {} : {rank});
                     const cards = page.split(/(?=<section class="dl-card)/).filter((c) => /^<section[^>]*><header><h3>(Winning builds on|Skill order|[^<]* build path)/.test(c)).map((c) => c.slice(0, c.indexOf("</section>")));
                     const was = names(part(page, `<header class="dl-herohead">`, "</header>") + part(page, `<div class="dl-strip">`, `<div class="dl-cols">`) + cards.join(" "));
-                    const F = hf.heroFile(snap, look, slug, rank), got = hf.heroRecords({S: snap, api, cache}, id);
-                    const [builds, rows] = await Promise.all([got.builds, got.skills]);
+                    const F = hf.heroFile(snap, look, slug, rank), got = records(neu, snap, api, cache, id);
+                    const [builds, orders] = await Promise.all([got.builds, got.orders]);
                     withBuilds += builds?.length ? 1 : 0;
-                    const now = heroPaper(F, {I: look.item, live: {builds, orders: rows && hf.skillOrders(rows)}});
+                    const now = heroPaper(F, {I: look.item, live: {builds, orders}});
                     // the second and third sheets, against today's other cards
                     const A = ha.heroAgainst(snap, look, F), patches = await api.get("/v1/patches").catch(() => []);
                     const changes = ha.heroChanges(patches, [F.hero.name, ...F.abilities.map((a) => a.name)]);
@@ -527,10 +529,10 @@ try {
         expect(withBuilds > 5, "hero file: the fake API gave almost no builds, so they weren't checked");
         // the builds are real ones that won more than they lost, each with an id to copy
         const [id] = Object.keys(S.assets.heroes).map(Number);
-        const list = await hf.heroRecords({S, api: neu.client.makeClient({base}), cache: neu.cache.makeCache()}, id).builds;
+        const list = await records(neu, S, neu.client.makeClient({base}), neu.cache.makeCache(), id).builds;
         expect(list.length && list.every((b) => b.wins > b.matches - b.wins && Number(b.id) > 0), "hero file: a build with more losses than wins, or with no id, is shown");
-        const down = await hf.heroRecords({S, api: neu.client.makeClient({base: "http://127.0.0.1:1", tries: 0}), cache: neu.cache.makeCache()}, id);
-        same([await down.builds, await down.skills], [null, null], "hero file: a failed call is not told apart from no builds");
+        const down = records(neu, S, neu.client.makeClient({base: "http://127.0.0.1:1", tries: 0}), neu.cache.makeCache(), id);
+        same([await down.builds, await down.orders], [null, null], "hero file: a failed call is not told apart from no builds");
         same(hf.heroFile(S, neu.lookups.makeLookups(S), "nobody"), null, "hero file: an unknown name gives a file");
         same([hf.heroAddress("lash", hf.heroState("rank=high")), hf.heroAddress("lash", hf.heroState("rank=x"))], ["#/hero/lash?rank=high", "#/hero/lash"], "hero file: the address changes on the way through");
         expect(against > files * 3, "hero file: today's page had almost no matchup, item or rank cards, so they weren't checked");
@@ -592,8 +594,7 @@ try {
             const seen = [];
             const api = {get: async (p, q) => (seen.push(p + "?" + neu.client.query(q)), []), gql: async (text) => (seen.push(text), {})};
             const live = (key, ask) => ask();
-            const {skills, builds} = neu.herofile.heroRecords({S, api, cache: {live}}, 1);
-            await Promise.all([skills, builds]);
+            await Promise.all(Object.values(records(neu, S, api, {live}, 1)));
             await neu.orders.sameOrder({api, live}, {hero: 1, buys: [{id: 1002, t: 600}, {id: 1003, t: 900}], group: {key: "high", min: 101, max: 106}, general: S.general, shares: true});
             await neu.reels.topFeed(api);
             return seen;

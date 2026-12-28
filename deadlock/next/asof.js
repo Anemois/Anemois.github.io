@@ -1,7 +1,8 @@
-// How old the hourly numbers are, in the corner of every place that shows them. Players, matches, the
-// ladder and the patches are asked live, so nothing is said there.
+// How old the hourly numbers are, in the corner of every place that shows them. Players and matches are
+// asked live, so nothing is said there; nor for a ladder or the patches while the small files have none.
 
 const HOURLY_PLACES = ["", "heroes", "hero", "matches", "items", "item", "pro"];
+const SOMETIMES = { leaderboard: (S) => S?.ladders, patches: (S) => S?.patches };
 const OLD_S = 2 * 3600;
 
 
@@ -17,13 +18,13 @@ export function asOf(t, now = Date.now() / 1000) {
 }
 
 
-// keeps `el` true for the address and the snapshot in hand; call the answer after either changed
+// keeps `el` true for the address and the numbers in hand; call the answer after either changed
 export function showAge(el, caseFile) {
 
     const say = () => {
 
-        const t = caseFile.info.generatedAt;
-        const here = HOURLY_PLACES.includes(location.hash.replace(/^#\/?/, "").split(/[/?]/)[0]);
+        const { t, S } = caseFile.here(), place = location.hash.replace(/^#\/?/, "").split(/[/?]/)[0];
+        const here = HOURLY_PLACES.includes(place) || SOMETIMES[place]?.(S);
         el.hidden = !t || !here;
         el.textContent = t ? asOf(t) : "";
 
