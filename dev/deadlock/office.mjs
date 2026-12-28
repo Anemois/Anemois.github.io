@@ -3131,9 +3131,11 @@ async function phone(browser, base, mock) {
         }
         if(place === "wire") {
 
-            const p = await tab.evaluate(() => window.officeControl.wire.spots().phone);
-            if(!(p.x > 0 && p.x < w && p.y > 0 && p.y < h))
-                say(`the telephone is out of view at ${Math.round(p.x)},${Math.round(p.y)}`);
+            // the wire machine's front, under the strip; a phone gives the strip the width and leaves the telephone out
+            const k = await tab.evaluate(() => window.officeControl.wire.spots().keys);
+            const mid = {x: k.reduce((a, c) => a + c.x, 0) / 4, y: k.reduce((a, c) => a + c.y, 0) / 4};
+            if(!(mid.x > 0 && mid.x < w && mid.y > 0 && mid.y < h))
+                say(`the wire machine is out of view at ${Math.round(mid.x)},${Math.round(mid.y)}`);
 
         }
         if(place === "wanted") {

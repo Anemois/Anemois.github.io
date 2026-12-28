@@ -40,8 +40,9 @@ missing or blocked, what the next run must know.
   says 12 files, shows 9, no sign it scrolls; 7 "Lobbies: Emissary 2" doesn't say what it is; 8 the blinds' stripes cross the leads'
   small lines at 1440; 9 phone board fills the middle third (already full width); 10 shelf names unreadable at 1440 until pointed at;
   11 wanted pager takes three rows on a phone; 12 DLNS unexplained; 13 a 404 on every load (address not caught).
-  office.mjs: new checks in lineup (head clear of the switch) and projector (no name cut short). Test round (two parts at most at once): pass typewriter, drawer, item, shelf, lineup, wanted, wire; table's
-  pictures timed out at 30 s while a second part ran (now 120 s); the rest in the next commit.
+  office.mjs: new checks in lineup (head clear of the switch) and projector (no name cut short). Every part passes on this code (b160a8c and the
+  test change after it; two at most at once, the failures rerun alone): table's pictures now wait 120 s; hero failed twice beside another
+  part, passed alone; phone now wants the wire machine in view, since the wider strip leaves the telephone off a phone screen. leads: no failed load.
 - **Dec 28, goal 25 (air).** `office/air.js`: 150 dust motes (lamp cone and street shaft) and 18 smoke puffs off the ashtray's
   cigarette as two instanced meshes (+2 draw calls), a car's light sliding the blinds' shadow every 9 to 21 s, grain and vignette as a
   CSS layer in #office (under every paper). Its frames count in `office.airFrames`, not `frames`; 30 a second at most, board only, 20 s
