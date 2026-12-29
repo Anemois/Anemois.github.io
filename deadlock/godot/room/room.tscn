@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://room/board.gd" id="6"]
 [ext_resource type="Script" path="res://stations/cabinet/cabinet.gd" id="7"]
 [ext_resource type="Script" path="res://stations/desk/desk.gd" id="8"]
+[ext_resource type="Script" path="res://stations/lineup/lineup.gd" id="9"]
 
 [sub_resource type="Environment" id="air"]
 background_mode = 1
@@ -33,6 +34,10 @@ script = ExtResource("6")
 [node name="Cabinet" type="Node3D" parent="."]
 transform = Transform3D(0.996802, 0, -0.0799147, 0, 1, 0, 0.0799147, 0, 0.996802, 2.05, 0, -2.64)
 script = ExtResource("7")
+
+[node name="Lineup" type="Node3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 0, 3.55)
+script = ExtResource("9")
 
 [node name="Desk" type="Node3D" parent="."]
 transform = Transform3D(-0.998201, 0, -0.059964, 0, 1, 0, 0.059964, 0, -0.998201, 0.2, 0, 1.05)

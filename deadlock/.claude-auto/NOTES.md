@@ -37,6 +37,11 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 13: the line-up.** Heroes stand best first, each as high against the lines as they win; ranks, a name field, wheel, pull and keys move the line, and the picked one steps forward with the file that lands on the desk.
+  Another rank asks for no data and walks 0.6 s; on screen it stands 0.9 s after the click at 390 px and 2.0 at 1440 (drawn in software), with 3 to 5 more pictures, only of who is in view. A picked hero's file: readable after 2.0 s. The board's first visit is 130 KB of 130: the next styles or scripts must not come with it.
+  Room, goal 12's code and this one in turns: PC about 2.9 s both (2.6 to 3.2, noisy), a phone's line about 0.3 s later (8.7 to 9.4 against 8.2 to 9.1), about half of it the 0.15 MB more in index.pck; the figures are made on the first visit. For goal 19. The light was made again (12 minutes); the cartons moved to the front wall.
+  For goals 14 and 17: in our engine a MultiMesh whose places or count change after its first picture is garbled; keep the count and pass places as a uniform array (`lineup.gd`). New in `godot.mjs`: `lineup` (`SOME=`), `wall`. Every part passes, run one at a time. `pages.mjs` failed once on "20 minutes later" as in goal 12 (the player had just finished a game) and passes since.
+  Not run: the 3D parts of `office.mjs` (today's page only got new file names). Never seen: the heroes' real pictures (their host is refused here), only drawn stand-ins.
 - **Dec 29, goal 12: the folder on the desk.** The folder picked is taken out of the drawer with its name on the tab, opened on the way and laid on the blotter; Back puts it into its place. Drawn in software
   a file can be read 0.7 to 1.0 s after the click in small windows, its folder lies open after 1.4 to 2.0 (at 1440 px both after 1.8 to 2.8, as it draws only a few pictures a second there); the walk itself is 1.2 s, the text there about halfway. Data times as before (player 0.6 s, hero 0.3, match 0.6, item 0.4), 6 page files,
   the board's first visit 129 KB of 130; room 3.0 s and a phone's line 8.8, the same as goal 11 on this machine (3.0, 8.7). The light was made again (11 minutes): hat, telephone, newspaper and ashtray moved off the folder's place. New: `ONLY=desk` (`SOME=`) and `carry`
@@ -62,10 +67,3 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   light picture there, and the start by a tap. For goal 10: the board hangs where the three.js one did (2.7 x 1.6 m, middle at 1.78), 36% of the
   home view's width, and a phone still sees it lying, not standing. For goal 11: take the top drawer out of `cabinet` in `things.py`. For goal 12: `desk`
   shows more of the desk than the three.js view (`hold`). Not run: `office.mjs`, as today's page only got new file names.
-- **Dec 29, goal 8: the small engine and an empty room.** `godot.html` (linked from nowhere): the plain page's papers, a grey box in a dark
-  room behind them. Same recording: papers as fast as on `index.html` (board, line-up, hero, player, match); the engine is fetched after the first paper and started once
-  the file is all in. Room after 1.7 to 2.3 s (50 Mbit/s), again 0.8; a phone's line 6.5 and 2.4 s; engine 5.16 MB gzipped, about 160 MB of
-  memory more. At rest no draw and no loop. New: `room.py` (check, build), `godot.mjs`; `check.mjs` knows an old `.pck`. For goal 9:
-  `room/camera.gd` walks to any Marker3D under `Places`; an address without one is the board. Goal 7's eleven 3D parts pass (wanted
-  on the second try: one Escape at 390 px, probably pressed too early), and addresses on the plain page; not run: addresses in the room, match, item, hero, desk, drawer, leads, walks, air. Fixed: `pages.mjs` took a match
-  without a costly mistake for one whose mistakes never came.

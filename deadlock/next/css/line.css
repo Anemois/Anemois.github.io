@@ -1,0 +1,443 @@
+/* The line-up in godot.html (lineup.js). The head, the ranks, the name and the outline along the partition are the three.js
+   office's (lineup.css); here is what lies on the room: faces, placards, the scale and the tiers' letters. As in the
+   cabinet every piece has a size of its own, 1000 px a metre here, and is laid on the room as a whole (lay.js). */
+
+.lineup.ls,
+.lineup.ls:not(.away) {
+
+    animation: none;
+
+}
+
+
+.lineup.ls[hidden] {
+
+    display: none;
+
+}
+
+
+.lineup.ls.away {
+
+    visibility: visible;
+    opacity: 0;
+    transition: opacity 0.18s;
+
+}
+
+
+/* (the room has its own dark corners) */
+.lineup.ls::after {
+
+    display: none;
+
+}
+
+
+/* (the sound's switch isn't here yet: goal 19) */
+.lineup.ls .lu-head {
+
+    padding: 0.75rem 1rem 1.4rem 9.4rem;
+
+}
+
+
+/* over the pale wall */
+.ls .lu-find p:not(:empty) {
+
+    padding: 0.3rem 0.5rem;
+    background: rgb(5 5 5 / 0.85);
+
+}
+
+
+.ls-wall {
+
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    pointer-events: auto;
+    touch-action: none;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+
+}
+
+
+.ls-wall.pulled {
+
+    cursor: grabbing;
+
+}
+
+
+.lineup.ls.away .ls-wall {
+
+    pointer-events: none;
+
+}
+
+
+.ls-line {
+
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+}
+
+
+.ls-line a {
+
+    color: #141414;
+    text-decoration: none;
+    outline: none;
+
+}
+
+
+.ls-wall .ls-tag,
+.ls-wall img,
+.ls-signs div,
+.ls-scale {
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    transform-origin: 0 0;
+    opacity: 0;
+    pointer-events: none;
+
+}
+
+
+.ls-line .laid {
+
+    pointer-events: auto;
+
+}
+
+
+.ls-wall :is(.ls-tag, .ls-signs div, .ls-scale).laid,
+.ls-wall .ls-signs .laid,
+.ls-wall .ls-scale.laid,
+.ls-wall img.in.laid {
+
+    opacity: 1;
+    transition: opacity 0.15s;
+
+}
+
+
+/* head and shoulders, printed in greys, sinking into the coat */
+.ls-wall img {
+
+    width: 400px;
+    height: 530px;
+    object-fit: cover;
+    object-position: top;
+    filter: grayscale(1) contrast(1.2) brightness(0.95);
+    -webkit-mask-image: linear-gradient(#000 76%, transparent);
+    mask-image: linear-gradient(#000 76%, transparent);
+
+}
+
+
+/* the ink on a placard, whose card the room draws */
+.ls-tag {
+
+    z-index: 1;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    width: 335px;
+    height: 150px;
+    line-height: 1;
+    white-space: nowrap;
+
+}
+
+
+/* a finger may also press the coat under it */
+.ls-tag::after {
+
+    content: "";
+    position: absolute;
+    inset: 0 0 -260px;
+
+}
+
+
+.ls-tag b {
+
+    font-weight: 700;
+
+}
+
+
+.ls-tag i {
+
+    font-size: 78px;
+    font-style: normal;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+
+}
+
+
+.ls-line a:is(:hover, :focus-visible) .ls-tag,
+.ls-line .called .ls-tag {
+
+    box-shadow: inset 0 0 0 7px #9e1b1b;
+
+}
+
+
+/* while a name is called, everyone else stands back */
+.calling .ls-line li:not(.called) img {
+
+    filter: grayscale(1) contrast(1.1) brightness(0.45);
+
+}
+
+
+.calling .ls-line li:not(.called) .ls-tag.laid {
+
+    opacity: 0.45;
+
+}
+
+
+/* ------------------------------------------------------------ on the wall behind them */
+
+.ls-signs div {
+
+    display: flex;
+    align-items: baseline;
+    gap: 22px;
+    width: 900px;
+    height: 260px;
+    color: #101010;
+    white-space: nowrap;
+
+}
+
+
+.ls-signs b {
+
+    font: 400 210px / 1.1 Impact, "Arial Narrow Bold", "Arial Black", sans-serif;
+
+}
+
+
+.ls-signs small {
+
+    font-size: 46px;
+    font-weight: 700;
+
+}
+
+
+/* (no space for more beside the letter) */
+.ls-signs .one small {
+
+    display: none;
+
+}
+
+
+/* the win rates beside their lines, 2 points from one to the next */
+.ls-scale {
+
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    width: 160px;
+    height: 710px;
+
+}
+
+
+.ls-scale span {
+
+    display: grid;
+    align-content: center;
+    width: 118px;
+    height: 54px;
+    margin: -27px 0;
+    background: #cbc9c3;
+    color: #141414;
+    font-size: 45px;
+    font-weight: 700;
+    line-height: 1;
+    text-align: center;
+
+}
+
+
+.ls-scale .even {
+
+    background: #0a0a0a;
+    color: #f0efea;
+
+}
+
+
+/* ------------------------------------------------------------ along the partition */
+
+.ls-list {
+
+    position: absolute;
+    right: 1.2rem;
+    bottom: calc(var(--foot, 160px) * 0.2);
+    display: grid;
+    justify-items: center;
+    padding: 0.7rem 0.9rem;
+    background: #d9d6cc;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.7);
+    color: #141414;
+    font-size: 0.75rem;
+    text-decoration: none;
+    transform: rotate(1.2deg);
+
+}
+
+
+.ls-list b {
+
+    border-bottom: 2px solid #b3231f;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+
+}
+
+
+.ls-list:is(:hover, :focus-visible) {
+
+    background: #fbfaf5;
+    outline: 2px solid #9e1b1b;
+
+}
+
+
+.lineup.ls .lu-step {
+
+    bottom: calc(var(--foot, 160px) + 1rem);
+
+}
+
+
+/* ------------------------------------------------------------ someone steps forward: the light is on them, the rest goes dark */
+
+.lineup.ls.away.picking {
+
+    opacity: 1;
+
+}
+
+
+.lineup.picking .ls-wall :is(.ls-tag, .ls-scale, .ls-signs div).laid,
+.lineup.picking :is(.lu-head, .lu-outline, .lu-step, .ls-list) {
+
+    opacity: 0;
+    transition: opacity 0.15s;
+
+}
+
+
+.picking .ls-line li:not(.picked) img {
+
+    filter: grayscale(1) contrast(1.2) brightness(0.2);
+    transition: filter 0.15s;
+
+}
+
+
+/* the ranks beside the way back, so that they don't lie over the tiers' letters */
+@media (min-width: 640px) and (max-width: 1320px) {
+
+    .lineup.ls .lu-ranks {
+
+        grid-row: 1;
+        grid-column: 1;
+
+    }
+
+
+    .lineup.ls .lu-title {
+
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+
+    }
+
+}
+
+
+@media (max-width: 1100px) {
+
+    .lineup.ls .lu-outline {
+
+        width: calc(100vw - 12rem);
+
+    }
+
+}
+
+
+@media (max-width: 639px) {
+
+    .lineup.ls .lu-outline {
+
+        width: calc(100vw - 9rem);
+
+    }
+
+
+    .lineup.ls .lu-head {
+
+        padding: 0.7rem 0.6rem 0.8rem;
+
+    }
+
+
+    .lineup.ls .lu-title {
+
+        min-height: 2.6rem;
+        padding: 0 0 0 8.6rem;
+
+    }
+
+
+    .ls-list {
+
+        right: 0.6rem;
+        padding: 0.5rem 0.55rem;
+
+    }
+
+
+    .ls-list b {
+
+        font-size: 0.8rem;
+
+    }
+
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    .lineup.ls * {
+
+        transition: none !important;
+
+    }
+
+}

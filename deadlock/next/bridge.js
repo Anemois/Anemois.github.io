@@ -8,6 +8,7 @@
 import { fetchEngine, startEngine } from "./engine.js";
 import { placeFromHash, fileFromHash } from "./address.js";
 import { openCabinet } from "./cabinet.js";
+import { openLineup, WAIT } from "./lineup.js";
 
 // the style of what shows papers of its own beside the desk (css/room.css)
 const styles = () => new Promise((come, fail) => document.head.append(Object.assign(document.createElement("link"),
@@ -25,7 +26,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
     const canvas = Object.assign(document.createElement("canvas"), { id: "room" });
     const clues = document.getElementById("clues");
     // `over`: the lead under the pointer or finger, `out`: the one the room holds out
-    let engine = null, ear = null, place = null, gone = false, over = "", out = "", cabinet = null;
+    let engine = null, ear = null, place = null, gone = false, over = "", out = "", cabinet = null, lineup = null;
     // the file whose folder lies on the desk, or is on its way there
     let lying = "";
     const { desk } = pages;
@@ -40,18 +41,32 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
 
         const at = placeFromHash(), to = at === "cabinet" ? cabinet.place() : at;
         const file = at === "desk" ? fileFromHash() : null, key = file ? `${file.kind}/${file.key}` : "";
+        // whose file goes from the line-up to the desk, or back into their hands
+        const hero = /^hero\//.test(key || lying) && (place === "lineup" || to === "lineup") ? lineup.idOf((key || lying).slice(5)) : -1;
+        let wait = 0;
         if(key !== lying) {
 
             if(key) {
 
+                if(hero >= 0 && !cut) {
+
+                    lineup.pick(hero);
+                    wait = WAIT;
+
+                }
                 // (measured before anything of it is hidden)
-                tell("open", { ...desk.spots(), cut, from: file.kind === "player" ? cabinet.folderOf(file.key) : -1 });
+                tell("open", { ...desk.spots(), cut, from: file.kind === "player" ? cabinet.folderOf(file.key) : -1, line: hero });
                 if(!cut)
-                    desk.carry();
+                    desk.carry(wait);
 
             }
-            else
-                tell("shut", { cut, back: to === "drawer" });
+            else {
+
+                if(hero >= 0)
+                    lineup.back(hero);
+                tell("shut", { cut, back: to === "drawer", line: hero });
+
+            }
             lying = key;
 
         }
@@ -60,7 +75,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
         delete document.body.dataset.at;
         document.body.toggleAttribute("data-walk", !cut);
         out = "";
-        tell("go", { place: place = to, cut });
+        tell("go", { place: place = to, cut, wait });
 
     };
     // the lead under the pointer, or else the keyboard's, comes out of the board
@@ -87,6 +102,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
         engine.run();
         // (what lies at the same share of the window is not told again)
         cabinet.lay();
+        lineup.lay();
         if(lying)
             tell("spots", desk.spots());
 
@@ -101,7 +117,9 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
             on.removeEventListener(what, hand);
         canvas.remove();
         pages.lend("players", null);
+        pages.lend("heroes", null);
         cabinet.close();
+        lineup.close();
         desk.close();
         delete document.body.dataset.at;
         document.body.dataset.room = "gone";
@@ -111,6 +129,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
     try {
 
         cabinet = openCabinet({ caseFile, tell, go: walk });
+        lineup = openLineup({ caseFile, tell, turn: pages.turn });
         await new Promise((there, fail) => {
 
             const hears = {
@@ -125,6 +144,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
 
                 },
                 papers: (m) => cabinet.lay(m),
+                line: (m) => lineup.lay(m),
                 case: (m) => desk.lay(m),
                 still: () => engine?.stop(),
             };
@@ -164,6 +184,11 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
         on.addEventListener(what, hand);
     document.body.dataset.room = "ready";
     pages.lend("players", cabinet);
+    // (not out from under someone who has read on in the list: they get the wall when they come next)
+    if(scrollY < 60 || placeFromHash() !== "lineup")
+        pages.lend("heroes", lineup);
+    else
+        window.addEventListener("hashchange", () => gone || pages.lend("heroes", lineup), { once: true });
     point();
 
 }

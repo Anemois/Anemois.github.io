@@ -68,7 +68,9 @@ export function openPlain({ root, caseFile, room = false }) {
     // the addresses on the way here, as far as the browser's Back would go
     const trail = [];
     const back = () => (trail.length > 1 ? history.back() : go(upFrom()));
-    const laid = room ? openDesk({ file, sheet, cover, back, said, go: (address) => (trail.pop(), location.replace(address)), typed: () => sheet.querySelector(".page[data-sheet]") && first.typed() }) : null;
+    // another address in the place of this one
+    const turn = (address) => (trail.pop(), location.replace(address));
+    const laid = room ? openDesk({ file, sheet, cover, back, said, go: turn, typed: () => sheet.querySelector(".page[data-sheet]") && first.typed() }) : null;
     const desk = laid || {
         sheet, cover, scroller: null,
         say: said,
@@ -220,7 +222,8 @@ export function openPlain({ root, caseFile, room = false }) {
     };
 
 
-    // objects of the Godot room that show a page's document themselves (bridge.js): page -> {show, leave}
+    // objects of the Godot room that show a page's document themselves (bridge.js): page -> {show, leave}, and `takes` where
+    // an address of theirs may still be a paper
     const stations = {};
 
 
@@ -270,7 +273,7 @@ export function openPlain({ root, caseFile, room = false }) {
         else if(trail.at(-1) !== location.hash)
             trail.push(location.hash);
         laid?.show(!!kind && placeFromHash() === "desk", { title: stations.players?.nameOf(Number(key)) || spoken(key), label: labelOf(trail.at(-2)) });
-        const station = kind ? null : stations[page];
+        const lent = kind ? null : stations[page], station = lent?.takes?.() === false ? null : lent;
         document.documentElement.classList.toggle("at-station", !!station);
         for(const other of Object.values(stations))
             if(other !== station)
@@ -376,7 +379,7 @@ export function openPlain({ root, caseFile, room = false }) {
 
     show();
     return {
-        show, typed, whole, desk: laid,
+        show, turn, typed, whole, desk: laid,
         // an object of the room shows `page` from now on; without one the paper does again
         lend(page, station) {
 

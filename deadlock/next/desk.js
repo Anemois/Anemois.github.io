@@ -127,15 +127,15 @@ export function openDesk({ file, sheet, cover, go, back, said, typed }) {
             return { sheet: box(sheet), cover: box(cover) };
 
         },
-        // the room begins to carry the folder here: until it is open there is nothing to read
-        carry() {
+        // the room begins to carry the folder here, after `wait` seconds: until it is open there is nothing to read
+        carry(wait) {
 
             clearTimeout(patience);
             state.carried = true;
             for(const el of [sheet, cover, name])
                 el.classList.remove("laid");
             file.classList.add("carried");
-            patience = setTimeout(settle, PATIENCE);
+            patience = setTimeout(settle, PATIENCE + wait * 1000);
 
         },
         // where the room has them by now (`case`, bridge.gd)

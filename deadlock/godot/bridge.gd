@@ -3,13 +3,22 @@ extends Node
 ## One message is one line of JSON: {"is": "go", "place": "desk"}.
 ##   to the room:    go {place, cut}, skip, lead {id} (the one pointed at on the board, "" for none)
 ##                   file {n, none} (what stands in the drawer: n folders, or the card that says nobody), touch {i}, jam
+##                   line {who, tiers, walk}: who stands in the line-up, each as [number, place along the line, height], and where each
+##                   tier begins and ends; walk: from where they stand now. slide {to, s}: the line moves until `to` is before the
+##                   middle, in s seconds. lean {ids}: these lean out, faced {ids}: these have their picture on the page, faces {up}: whether
+##                   the page shows the pictures now
 ##                   open {sheet, cover, from, cut}: a file comes to the desk (just before the `go` there, or alone for another
 ##                   one in its place); sheet and cover: where the page has its papers (x, y, width, height as shares of the
-##                   window, no cover: null), from: its folder in the drawer, -1 for none. spots {sheet, cover}: they lie elsewhere now.
-##                   shut {back, cut}: it is put away, `back`: into the drawer (file's `picked` says into which place)
+##                   window, no cover: null), from: its folder in the drawer, -1 for none; line: or who of
+##                   the line-up brings it, -1 for nobody. spots {sheet, cover}: they lie elsewhere now.
+##                   shut {back, line, cut}: it is put away, `back`: into the drawer (file's `picked` says into which place), `line`:
+##                   into the hands of that one in the line-up. (go's `wait`: the camera stands still for so long first)
 ##   from the room:  ready, arrived {place}, still
 ##                   case {sheet, cover, tab, rest, way}: the same as papers for the folder that is open; rest: it lies where the page has
 ##                   it; way: how far it has come, 0 to 1
+##                   line {who, signs, ruler, foot, at, half, rest}: the line-up's: who: [number, face, placard] of all in view, a sign's
+##                   place for every tier, the scale, the partition's height on the screen; where the line stands, half the wall and
+##                   half the window there (metres), and whether it rests. Without anything once the camera is elsewhere
 ##                   papers {card, pull, files, slip}: where these lie on the screen, each as four corners (x, y from 0 to 1,
 ##                   clockwise from the top left), [] for what isn't seen; with every picture in which they moved
 ## After "still" the page stops the engine's loop; any message starts it again.

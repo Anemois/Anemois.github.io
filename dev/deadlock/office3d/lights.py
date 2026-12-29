@@ -47,7 +47,8 @@ def light():
     spot("leads", (0.1, 3.05, 0.2), (0, 1.55, BACK), 60, 64, 0.9, 0.10)
     # one for every place that has something to show later
     spot("cabinet", (1.75, 3.0, -1.0), (2.05, 1.05, -2.35), 26, 34, 0.7)
-    spot("lineup", (0.9, 3.1, 3.55), (RIGHT, 1.65, 3.55), 120, 92, 0.6)
+    # (stations/lineup/suspect.gdshader has this one too, for those who stand in it)
+    spot("lineup", (1.55, 2.95, 3.55), (RIGHT, 1.55, 3.55), 150, 94, 0.35)
     spot("projector", (-1.5, 3.1, 2.5), (LEFT, 1.7, 2.3), 52, 58, 0.6)
     spot("table", (-1.75, 2.28, 4.0), (-1.75, 0, 4.1), 90, 76, 0.4, 0.03)
     spot("shelf", (2.15, 3.1, -0.72), (RIGHT, 1.2, -0.72), 70, 66, 0.5)

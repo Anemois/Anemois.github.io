@@ -38,6 +38,8 @@ var _know: Tween
 var _from := Transform3D()
 var _drawn := false
 var _slot: Node3D
+## the hands of whoever brings it from the line-up, or takes it back
+var _hands: Node3D
 ## the size of a page (across, along the spine) and the middle of the spine on the desk; the sheet and the card on it
 var _page := Vector2(HIGH, WIDE)
 var _spine := Vector2.ZERO
@@ -51,6 +53,7 @@ var _paint: ShaderMaterial = load("res://stations/desk/case.tres")
 @onready var _place: Place = $"../Places/desk"
 @onready var _camera: Camera3D = $"../Camera"
 @onready var _cabinet: Node3D = $"../Cabinet"
+@onready var _lineup: Node3D = $"../Lineup"
 var _part := {}
 var _shadow := MeshInstance3D.new()
 
@@ -86,6 +89,7 @@ func open(message: Dictionary) -> void:
 	_shutting = false
 	_last = ""
 	if cut:
+		_hands = null
 		_here = true
 		_way = 1.0
 		_open = 1.0
@@ -108,6 +112,7 @@ func open(message: Dictionary) -> void:
 		if _drawn:
 			_from = kept.global_transform
 			_side(int(message.from))
+		_hands = _lineup.lend(int(message.get("line", -1)))
 	elif _slot:
 		_from = _slot.global_transform
 	_slot = null
@@ -118,7 +123,7 @@ func open(message: Dictionary) -> void:
 
 
 ## It is put away: message `shut`.
-func shut(back: bool, cut: bool) -> void:
+func shut(back: bool, cut: bool, line := -1) -> void:
 	if not _here:
 		return
 	_stop()
@@ -127,6 +132,8 @@ func shut(back: bool, cut: bool) -> void:
 		_bound = 0.0
 	_drawn = _drawn and _way < 0.5
 	_slot = null
+	if line >= 0 or _way == 1.0:
+		_hands = _lineup.lend(line, true) if line >= 0 else null
 	if cut:
 		return _gone()
 	_go.call_deferred(0.0)
@@ -197,8 +204,11 @@ func _go(goal: float) -> void:
 	if not _here:
 		return
 	var seconds: float = _camera.seconds()
+	var wait: float = _camera.waits()
 	_move = create_tween().set_parallel()
-	_move.tween_method(_went, _way, goal, seconds if seconds > 0.0 else CARRY)
+	if wait > 0.0:
+		_move.tween_method(func(_k: float) -> void: _pose(), 0.0, 1.0, wait)
+	_move.tween_method(_went, _way, goal, seconds if seconds > 0.0 else CARRY).set_delay(wait)
 	if goal == 0.0:
 		_move.tween_method(_turned, _open, 0.0, 0.26).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 	_move.chain().tween_callback(_arrive.bind(goal))
@@ -231,6 +241,8 @@ func _gone() -> void:
 	_open = 0.0
 	_cabinet.lend(-1)
 	_cabinet.covered = false
+	_hands = null
+	_lineup.lend(-1)
 	_show(false)
 
 
@@ -251,6 +263,7 @@ func _pose() -> void:
 		return
 	var t := _way
 	_cabinet.covered = t > 0.02
+	_lineup.covered = t > (0.02 if _bound == 1.0 else 0.08)
 	var eye := _camera.global_transform
 	# in the drawer (or under the arm), in hand, on the desk: from each to the next, one curve
 	# (bent over the desk the eye is near to it, and the folder has to stay above)
@@ -267,6 +280,8 @@ func _pose() -> void:
 		kept = arm.interpolate_with(_slot.global_transform, smoothstep(0.0, 1.0, _known))
 	elif _drawn:
 		kept = _from
+	elif _hands:
+		kept = _hands.global_transform
 	if _drawn:
 		# up out of the row first
 		kept.origin += kept.basis.y.normalized() * 0.30 * smoothstep(0.0, 0.16, t) * (_known if _slot else 1.0)
@@ -285,7 +300,7 @@ func _pose() -> void:
 	_case.global_transform = pose.interpolate_with(lies, put)
 	_shape(size)
 	_hinge.basis = Basis(Vector3.RIGHT, PI * _open * lerpf(0.93, 0.998, put))
-	_paint.set_shader_parameter("desk", smoothstep(0.05, 0.5, t))
+	_paint.set_shader_parameter("desk", 1.0 if _hands else smoothstep(0.05, 0.5, t))
 	_paint.set_shader_parameter("nearer", 0.3 if t > 0.16 and t < 0.97 else 1.0)
 	var fall := smoothstep(0.62, 1.0, t)
 	var wide := _page.x * (1.0 + clampf(-cos(PI * _open), 0.0, 1.0))

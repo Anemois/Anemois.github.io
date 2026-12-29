@@ -13,6 +13,8 @@ const LONGEST := 1.2
 
 var _move: Tween
 var _seconds := 0.0
+## how long it still stood before the walk under way
+var _wait := 0.0
 var _place := HOME
 
 @onready var _places: Node3D = $"../Places"
@@ -23,8 +25,9 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_on_size_changed)
 
 
-## Walks to a place, or stands there at once with `cut`. A place not built yet is the board.
-func go(place: String, cut := false) -> void:
+## Walks to a place, or stands there at once with `cut`; `wait`: stays this long first, to see something begin. A place not
+## built yet is the board.
+func go(place: String, cut := false, wait := 0.0) -> void:
 	var from := _place
 	var resting := _move == null
 	if _move:
@@ -51,7 +54,10 @@ func go(place: String, cut := false) -> void:
 
 	var before := {"turn": rotation, "lens": fov}
 	_seconds = minf(LONGEST, STEP + path.get_baked_length() * METRE)
+	_wait = wait
 	_move = create_tween()
+	if wait > 0.0:
+		_move.tween_interval(wait)
 	_move.tween_method(_walk.bind(path, before, there), 0.0, 1.0, _seconds)
 	_move.tween_callback(_arrive)
 
@@ -71,6 +77,10 @@ func stand(place: String) -> Transform3D:
 ## How long the walk under way takes, 0 without one.
 func seconds() -> float:
 	return _seconds if _move else 0.0
+
+
+func waits() -> float:
+	return _wait if _move else 0.0
 
 
 ## Ends the walk where it was going.

@@ -344,8 +344,9 @@ Checked with `speed.mjs` on the same recording. A goal that breaks its line isn'
     folder is opened under it, not the other way round, so the text is flat, sharp and there before the room; the eye looks straight down at the desk. A hero's,
     a match's and an item's folder comes from under the arm until their own places are built (13, 14, 17). Not built: a rack for the files opened lately (they
     stay slips at the board's lower edge), and `#/desk` alone is still a plain list
-13. **The line-up.** Heroes in win-rate order against the height lines, rank filter, the picked one steps forward. Hero
-    pictures load only for who is in view. Done when: a change of rank asks for nothing and re-sorts in 0.6 s. Status: open
+13. **The line-up.** Heroes in win-rate order against the height lines, rank filter, the picked one steps forward with their
+    file. The line moves along the wall; the full list is a paper beside it. Hero pictures load only for who is in view, once
+    the line rests. Done when: a change of rank asks for nothing and re-sorts in 0.6 s. Status: done (Dec 29)
 14. **The projector.** Reels of pro and Eternus matches, one threads, the file goes to the desk. Done when: the
     pro shelf shows without a request beyond the budget, a match id typed in opens its file, and the match is asked for while
     the reel threads. Status: open

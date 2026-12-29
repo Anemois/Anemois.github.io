@@ -21,6 +21,7 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `next/*room.js`, `next/*desk.js`, `drawer`, `heroline`, `maptable`, `matchtable` | One file per object: joins its data, its paper and its place in the room. |
 | `next/cases.js`, `next/data/cases.js` | The files a visitor opened lately, in the rack on the desk (`dl-recent-cases` in localStorage, the flat site's own list). |
 | `next/cabinet.js`, `next/desk.js`, `next/lay.js` | The Godot room's filing cabinet (the player search) and its desk (every open file), and how paper is laid on the room. |
+| `next/lineup.js` | The Godot room's line-up: who stands where, names, rates and pictures, what is pressed. (`heroline.js` and `linehands.js` are the three.js room's.) |
 | `next/title.js` | The page's title. |
 | `next/data/` | Everything worked out from the API and the snapshot. No DOM, runs in Node. |
 | `next/match/` | The match analysis, split by question; `analyse.js` joins it. No DOM. |
@@ -103,8 +104,15 @@ opens the sources unpacked.
   sharp, is there before the room is, and doesn't move when the room comes. Only on the way is it bent onto the folder (`carried`), from
   the moment the cover is off it; if the room stalls it is there after 1.7 s. The eye looks straight down there: keep it so.
   In hand it is drawn over everything (`nearer` in `case.gdshader`), so it never cuts through a bottle or the drawer.
-  One folder node does it all: taken from its place in the drawer (`cabinet.gd` `lend`) or from under the arm, and put back (`shut`, then
-  `picked` of `file`). A later station that keeps files gives it a place to come from in `open`. A tab or filter replaces the address, so Back puts the file away.
+  One folder node does it all: taken from its place in the drawer (`cabinet.gd` `lend`), out of the hands of someone in the line-up
+  (`lineup.gd` `lend`) or from under the arm, and put back (`shut`, then `picked` of `file`, or `line`). A later station that keeps files
+  gives it a node to come from in the same way. `wait` in `go` holds the camera back until the station has shown what begins. A tab or filter replaces the address, so Back puts the file away.
+- **The line-up** (`next/lineup.js`, `godot/stations/lineup/`): the page works out each hero's place and height from the win rate
+  (`standing`, the same in `things.py`, where it paints the lines); the room walks them there in 0.6 s. Whoever is in view is drawn with
+  one body and five heads, eight draws with shadows and tier lines. **Where each of a crowd stands goes to the shader as a list of uniforms** (`Crowd`): our web
+  engine garbles a MultiMesh whose places or visible count change after its first picture. A picture is asked for only once the line rests with its
+  hero in view, and then the figure loses its own head. The line is moved by the room, not by a scroller of the page, so names never slide off
+  their placards. `station.takes` says which addresses stay a paper (the full list).
 - **What moves** is a node of its own under `room.tscn` with an ordinary material, on layer 2: the lamps under `Lamps` shine only there, as
   strong as the painted light. Take its still twin out of `things.py` (a drawer that opens) and make the light again.
 - A place is a `Place` marker under `Places`: where the thing stands, in the same axes as its station in `next/office/`, and what has to
@@ -114,6 +122,7 @@ opens the sources unpacked.
 - This renderer takes a shader's colours as a screen has them, not linear.
 - After any change in `godot/`: `python3 dev/deadlock/room.py check`. Once a goal: `room.py build`, then `pack.mjs`;
   `dev/check.mjs` fails until then. Then the stills (above) and `node dev/deadlock/godot.mjs`.
+- Look at anything that moves in the browser too: what `check` runs is another engine, and it draws nothing.
 - The engine has no physics, navigation or large interface nodes: a script that names one passes `check` and
   fails in the browser.
 - **The loop stands still unless something moves.** Godot draws only what changed; ten loops without a picture or a

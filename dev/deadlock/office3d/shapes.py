@@ -44,6 +44,8 @@ class Room:
         self.at = Matrix()
         self.piece = "shell"
         self.fine = 1.0
+        # nothing that follows is baked: it moves
+        self.loose = False
 
     def begin(self, piece, at=(0, 0, 0), turn=0.0, fine=1.0):
         """The parts that follow belong to `piece`, whose own origin stands at `at`, turned about y."""
@@ -74,7 +76,7 @@ class Room:
         mesh.set_sharp_from_angle(angle=math.radians(angle))
         skin = mesh.color_attributes.new("skin", "FLOAT_COLOR", "CORNER")
         skin.data.foreach_set("color", [look.tone, look.gloss, look.code() / 255, look.glow] * len(mesh.loops))
-        self.parts.append((self.piece, mesh, self.fine, bake))
+        self.parts.append((self.piece, mesh, self.fine, bake and not self.loose))
         return self
 
     # ------------------------------------------------------------ shapes
@@ -127,7 +129,7 @@ class Room:
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
         return self.add(bm, look, slip=(0, 0))
 
-    def cutout(self, edge, thick, look, at=(0, 0, 0)):
+    def cutout(self, edge, thick, look, at=(0, 0, 0), turn=(0, 0, 0)):
         """A sheet of card cut along `edge` ((x, y)..., against the clock), `thick` toward the viewer. Not baked."""
         bm = bmesh.new()
         front = [bm.verts.new((x, y, thick)) for x, y in edge]
@@ -137,7 +139,7 @@ class Room:
         for i, v in enumerate(front):
             j = i - 1
             bm.faces.new((front[j], back[j], back[i], v))
-        return self.add(bm, look, at, bake=False)
+        return self.add(bm, look, at, turn, bake=False)
 
     def disc(self, radius, look, at, rect, sides=36):
         """A round card facing +z."""
