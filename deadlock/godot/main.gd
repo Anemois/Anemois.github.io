@@ -7,6 +7,7 @@ extends Node
 @onready var _cabinet := $Room/Cabinet
 @onready var _lineup := $Room/Lineup
 @onready var _projector := $Room/Projector
+@onready var _table := $Room/Table
 @onready var _desk := $Room/Desk
 
 
@@ -15,10 +16,12 @@ func _ready() -> void:
 	_camera.arrived.connect(func(place: String) -> void:
 		_lineup.arrived(place)
 		_projector.arrived(place)
+		_table.arrived(place)
 		_bridge.say("arrived", {"place": place}))
 	_board.laid.connect(func(corners: Array) -> void: _bridge.say("board", {"at": corners}))
 	_lineup.laid.connect(func(papers: Dictionary) -> void: _bridge.say("line", papers))
 	_projector.laid.connect(func(papers: Dictionary) -> void: _bridge.say("film", papers))
+	_table.laid.connect(func(papers: Dictionary) -> void: _bridge.say("map", papers))
 	_cabinet.laid.connect(func(papers: Dictionary) -> void: _bridge.say("papers", papers))
 	_desk.laid.connect(func(papers: Dictionary) -> void: _bridge.say("case", papers))
 
@@ -32,6 +35,7 @@ func _on_told(message: Dictionary) -> void:
 			_lineup.visit(place)
 			_camera.go(place, cut, float(message.get("wait", 0.0)))
 			_projector.visit(place, cut)
+			_table.visit(place, cut)
 		"open":
 			_desk.open(message)
 		"shut":
@@ -53,6 +57,8 @@ func _on_told(message: Dictionary) -> void:
 			(_projector if message.get("what") == "projector" else _lineup).dress()
 		"screen":
 			_projector.screen(message)
+		"map":
+			_table.spread(message)
 		"thread":
 			_projector.thread(message)
 		"jam":
@@ -63,3 +69,4 @@ func _on_told(message: Dictionary) -> void:
 			_cabinet.skip()
 			_lineup.skip()
 			_projector.skip()
+			_table.skip()

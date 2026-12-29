@@ -26,6 +26,7 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `next/clues.js` | The leads on the Godot room's board: what is true this hour, and where the board is on a walk. |
 | `next/lineup.js` | The Godot room's line-up: who stands where, names, rates and pictures, what is pressed. (`heroline.js` and `linehands.js` are the three.js room's.) |
 | `next/reels.js`, `next/papers/matches/film.js`, `next/css/reels.css` | The match projector of `godot.html`, a script of its own ("reels" in `pack/`). (`reelroom.js` and `papers/matches/screen.js` are the three.js room's.) |
+| `next/table.js`, `next/mapsheet.js`, `next/papers/plan.js`, `next/papers/mapsheet.js`, `next/css/plan.css` | The map table of `godot.html`, a script of its own ("table" in `pack/`). `mapsheet.js` is the map with heroes, lines and structures and knows nothing of plans: a match that plays there uses it too. (`maptable.js`, `matchtable.js` and `css/table.css` are the three.js room's.) |
 | `next/title.js` | The page's title. |
 | `next/data/` | Everything worked out from the API and the snapshot. No DOM, runs in Node. |
 | `next/match/` | The match analysis, split by question; `analyse.js` joins it. No DOM. |
@@ -148,6 +149,12 @@ opens the sources unpacked.
   (`picture`, `shown` in `still.gdshader`: the wall itself is lit, no screen hangs there). At rest the film is flat and slides like any list; only on a walk it is bent (`.bent`). A match picked is told
   as `thread`: the light closes in on its row in 0.28 s, the reels turn, and the folder comes up before it (`reel` in `open` and `shut`).
   The machine stands at the window's right edge, only where a window has space beside the film (`BESIDE` in `reels.js`, the same words in `reels.css`); its light is painted on (`office3d/projector.py`, `room.py projector`).
+- **The map table** (`next/table.js`, `godot/stations/table/`) is a page first as well (`early` in `plain.js` makes both): map, heroes and lines are HTML and SVG, so a hero is under the hand with
+  the very next picture and no engine wakes. The page says where the map lies (`map`), the room narrows its lamp to it (`narrowed` in `still.gdshader`) and tells on a walk where it is. The eye looks straight down; `watched` on its
+  place keeps the eyes on the map on the way there. What moves is moved by `transform` alone: no transition, no shadow or style worked out anew while it is in the hand.
+- **The map itself** is `web/map.svg`, traced from the game's own small map with its lanes (`python3 dev/deadlock/boardart.py map`), in the measures of `data/mapdata.js`, so anything placed by that data lies right on it at any size.
+- A plan is kept as ever (`data/plan.js`, `dl-board-v1`). New is only `off: 1` for a hero beside the map; the older boards don't know it and show them in their row.
+- For a finger: `phone.css` makes every button 40 px high with `!important` (a piece on the map has to undo that, or it isn't where it stands), and the browser drops a click that comes right after a pull, so a tool is taken on `pointerdown`.
 - **Many heroes at once** come from `web/heroes/<slug>.webp` (4 KB each, the game's own are 54). After a new hero: `python3 dev/deadlock/boardart.py heroes`; until then the page takes the game's picture.
 - `css/room.css` is asked for through `objectStyles` (`styles.js`): once, by the room or by a station that is a page before it.
 - **Part of a scan in a surface of ours**: `Room.piece_of` takes some of a model's shape and puts every point where it is told, so its middle can be drawn out (`fitting` in `things.py`: one

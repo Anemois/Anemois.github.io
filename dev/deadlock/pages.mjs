@@ -69,7 +69,7 @@ function branch(state, name) {
 }
 
 
-const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"};
+const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"};
 const calls = [];
 let cut = false;
 const server = http.createServer(async (req, res) => {

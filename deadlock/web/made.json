@@ -1,6 +1,6 @@
 {
  "from": {
-  "bridge.gd": "65434a11bad1",
+  "bridge.gd": "efcd58c12ab2",
   "bridge.gd.uid": "a796b955e5f0",
   "export_presets.cfg": "4268cb257551",
   "look/haze.gdshader": "c2cff5d38ec7",
@@ -9,24 +9,24 @@
   "look/look.gd.uid": "b3038fd0e726",
   "look/seen.gd": "0a1683cb7efc",
   "look/seen.gd.uid": "3387584f60e2",
-  "look/still.gdshader": "da684220914f",
+  "look/still.gdshader": "c2a2d3d0b9aa",
   "look/still.gdshader.uid": "7210d89b8b59",
   "look/still.tres": "da3e21a006b0",
-  "main.gd": "2ac94a329fe0",
+  "main.gd": "57fa8562280a",
   "main.gd.uid": "ce621998fe8a",
   "main.tscn": "f3835967b995",
   "project.godot": "d74df9cfc6d5",
   "room/board.gd": "0992f0b15bc1",
   "room/board.gd.uid": "78434abac5b3",
-  "room/camera.gd": "6a7fdf88679e",
+  "room/camera.gd": "4eb869669f9e",
   "room/camera.gd.uid": "7af32d5bb06a",
   "room/haze.gd": "0b1d2fbe3775",
   "room/haze.gd.uid": "d221f278562a",
-  "room/place.gd": "7657194f1f1e",
+  "room/place.gd": "c20cb5fa7994",
   "room/place.gd.uid": "de7cb4f0677e",
   "room/room.gd": "3a2822218c8d",
   "room/room.gd.uid": "f78466c0a789",
-  "room/room.tscn": "ee2ce69c4767",
+  "room/room.tscn": "b5870307ae41",
   "room/still.scn": "e5c33ce1a178",
   "stations/cabinet/cabinet.gd": "5de82d8e9875",
   "stations/cabinet/cabinet.gd.uid": "236cd8ffabed",
@@ -57,6 +57,8 @@
   "stations/projector/projector.gd": "b17a43d512cc",
   "stations/projector/projector.gd.uid": "c170cbc7d3fb",
   "stations/projector/projector.glb": "eb97c093f64d",
-  "stations/projector/projector.glb.import": "e01ab74073a6"
+  "stations/projector/projector.glb.import": "e01ab74073a6",
+  "stations/table/table.gd": "7d799f40b98e",
+  "stations/table/table.gd.uid": "60828eb0357d"
  }
 }

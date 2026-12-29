@@ -438,7 +438,11 @@ Everything that goes into the room follows "Look". The moves, addresses, data an
     its own accord, there before the room. The id field stands at the top right, as light as the board's search, and takes a whole address too. The board's match now has its winners first as well. Every
     hero's picture is in `web/heroes/` now (44, 4 KB each), for goals 17d and 22 too
 19. **The map table.** The pieces are the heroes' own small pictures. Pieces, pen, arrow, pin, erase, undo; the plan stored as today. Done when: a plan drawn in the
-    three.js office opens here. Status: open
+    three.js office opens here, and someone new places a hero, draws an arrow and undoes it by mouse and by touch at 1440 and 390 px. Status: done Dec 29, on claude-auto. The map is the game's own, streets,
+    houses and the three lanes in their colours, as shapes (24 KB, 6 zipped), as high as the window; tools with their names at its left edge, both teams at its right, or over and under it on a phone. A hero is pulled
+    from beside the map onto it, and back; pressed there, all 44 are to choose from. Hidden King stands on round light plates, Archmother on square dark ones. Changes to the text above: a first visit has an
+    empty map, no longer twelve heroes in their bases (`off` in the kept plan); someone chosen who stands elsewhere changes places; the first ink is red; Ctrl+Z, Delete and Escape work. Goal 20 lays its match with `openSheet` (`next/mapsheet.js`: `set`,
+    `move`, `ink`, `fallen`, and `dead`, `marked`, `label` of a piece); the match's Board tab still shows the old drawing in `godot.html`
 20. **A match plays on the table.** Twelve pieces along the timeline, the dead and the fallen structures, links from the
     review. Done when: 60 frames a second while playing, and any second is reached in under 50 ms. Status: open
 21. **The shelf.** Items by type and tier, their own pictures in colour, how much they win by as a height or a length, as in the line-up. Done when:

@@ -20,6 +20,10 @@ uniform vec4 beam = vec4(0.0);
 uniform vec4 picture = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float shown = 0.0;
 const float SCREEN = -3.99;
+// the map on the table (stations/table/): its middle and half size (x, z), and how far the lamp has narrowed to it
+uniform vec4 sheet = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float narrowed = 0.0;
+const float TABLE = 0.80;
 
 // what is mirrored in varnish and brass: middle and half size of the door's pane, the lamps over the board (as one row), the desk's, the street's
 const vec3 PANE = vec3(3.06, 1.48, -3.03);
@@ -55,6 +59,11 @@ void fragment() {
 	}
 
 	lit *= 1.0 - 0.93 * shown;
+	// the wood, and the floor round the table, step back from the map: a glow round it, then nearly dark
+	if (narrowed > 0.0 && at.y < TABLE) {
+		vec2 off = max(abs(at.xz - sheet.xy) - sheet.zw, vec2(0.0));
+		lit *= mix(1.0, 0.05 + 0.13 * exp(-length(off) * 9.0), narrowed * (1.0 - smoothstep(1.9, 3.0, length(at.xz - sheet.xy))));
+	}
 
 	float pattern = texture(skins, vec3(UV, skin)).r;
 	// a surface: seen from near, more of itself in small; and in large, so that nobody sees it repeat

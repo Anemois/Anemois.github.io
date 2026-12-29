@@ -4,12 +4,14 @@ of CELLS (css/board.css shows them), and the blacked-out person of the player se
 deadlock/next/papers/clues.js. The heroes who win and the players of the newest match are no part of it: the page has those live.
 And deadlock/web/ranks.webp, the badges of the eleven ranks in a row, lowest first (css/cabinet.css), and deadlock/web/items/,
 every item as the shop draws it, 2.5 KB each (20 KB on the game's host), named as its address on the site (papers/case.js). And
+deadlock/web/map.svg, the streets and lanes of the map table from the game's own small map, as shapes, sharp at any size (10 KB). And
 deadlock/web/heroes/, every hero 136 px wide, 4 KB each (54 KB there), for a screen that shows dozens of them (papers/matches/film.js).
 
     pip install pillow numpy opencv-python-headless
     python3 dev/deadlock/boardart.py          fetches ten pictures once (kept in /tmp/deadlock-boardart), then a second
     python3 dev/deadlock/boardart.py items    only the items: after a patch with new ones (a minute the first time)
     python3 dev/deadlock/boardart.py heroes   only the heroes: after a new one (until then the page asks the game's host for them)
+    python3 dev/deadlock/boardart.py map      only the map: after the game has a new one (and dev/deadlock/mapbuild.mjs for the structures)
 """
 
 import json
@@ -162,6 +164,41 @@ def shop(size=160):
     print(f"web/items/ has {len(kept)} pictures, {sum(f.stat().st_size for f in folder.iterdir()) / 1e3:.0f} KB")
 
 
+def streets():
+    """web/map.svg, in the measures of next/data/mapdata.js: a thousand across, so what is drawn on it by the same data lies right."""
+    file = KEPT / "map.json"
+    if not file.exists():
+        KEPT.mkdir(parents=True, exist_ok=True)
+        with urllib.request.urlopen(urllib.request.Request("https://api.deadlock-api.com/v1/assets/map", headers={"user-agent": "Mozilla/5.0 (deadlock tests)"}), timeout=60) as r:
+            file.write_bytes(r.read())
+    about = json.loads(file.read_text())
+    data = (ROOT / "deadlock/next/data/mapdata.js").read_text()
+    aspect, frame = float(re.search(r'"aspect": ([\d.]+)', data)[1]), {k: float(re.search(rf'"{k}": (-?[\d.]+)', data)[1]) for k in ("ox", "oy", "size", "sizeY")}
+    high = round(aspect * 1000)
+
+    def on(x, y):
+        """A point of the game's world (its own y goes up)."""
+        return round((x - frame["ox"]) / frame["size"] * 1000), round((-y - frame["oy"]) / frame["sizeY"] * aspect * 1000)
+
+    solid, k, far = np.asarray(got(about["images"]["plain"].split("/images/")[1]).getchannel("A")), 4, about["radius"]
+    size = solid.shape[0]
+    solid = (cv2.resize(solid, (size * k, size * k), interpolation=cv2.INTER_CUBIC) > 90).astype("uint8")
+    lines, tree = cv2.findContours(solid, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+    town, houses = "", ""
+    for line, (_, _, _, inside) in zip(lines, tree[0]):
+        if cv2.contourArea(line) < 60 * k:
+            continue
+        corners = [on((x + 0.5) / k / size * 2 * far - far, far - (y + 0.5) / k / size * 2 * far) for x, y in cv2.approxPolyDP(line, 0.9 * k, True)[:, 0]]
+        path = "M" + "L".join(f"{x} {y}" for x, y in corners) + "z"
+        town, houses = (town + path, houses) if inside < 0 else (town, houses + path)
+    lanes = "".join(f'<path stroke="{z["color"]}" d="M{"L".join("%d %d" % on(z["origin"][0] + p[0], z["origin"][1] + p[1]) for p in z["P0_points"])}"/>' for z in about["zipline_paths"])
+    # the houses throw a short shadow, so that streets and houses can't be taken for each other
+    file = ROOT / "deadlock/web/map.svg"
+    file.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 {high}" width="1000" height="{high}"><path fill="#262627" d="M0 0H1000V{high}H0z"/><path fill="#8f8d88" stroke="#101011" stroke-width="3" d="{town}"/>'
+                    f'<path fill-opacity=".35" d="{houses}" transform="translate(3 5)"/><path fill="#4d4c4a" d="{houses}"/><g fill="none" stroke-width="7" stroke-linejoin="round">{lanes}</g></svg>\n')
+    print(f"web/map.svg is {file.stat().st_size / 1e3:.0f} KB")
+
+
 def suspect():
     """The outline of a hero's picture (Infernus laughing: a hat, a toothpick, the collar up), 280 x 380."""
     solid = np.asarray(got("heroes/inferno_card_gloat.webp").getchannel("A"))
@@ -180,10 +217,10 @@ def suspect():
 
 
 if __name__ == "__main__":
-    if "heroes" not in sys.argv:
-        shop()
-    if "items" not in sys.argv:
-        people()
+    only = sys.argv[1:]
+    for name, make in {"items": shop, "heroes": people, "map": streets}.items():
+        if not only or name in only:
+            make()
     if len(sys.argv) > 1:
         sys.exit()
     sheet = Image.new("RGBA", (W * len(CELLS), H))

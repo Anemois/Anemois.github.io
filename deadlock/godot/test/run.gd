@@ -34,6 +34,7 @@ func _initialize() -> void:
 	await _desk()
 	await _lineup()
 	await _projector()
+	await _table()
 	_cost()
 	print("the room: %d failed" % _failed)
 	quit(1 if _failed else 0)
@@ -445,6 +446,36 @@ func _projector() -> void:
 		expect(await _until("still", 150) and it._lit.is_equal_approx(all) and it._on == 1.0 and not desk._case.visible, "%s: turned round on the way, the picture isn't back" % shape)
 		go("board", true)
 		expect(await _until("still", 90) and it._on == 0.0 and not it._beam.visible, "%s: the light is on at the board" % shape)
+	process_frame.disconnect(it._lay)
+	root.size = Vector2i(1440, 900)
+
+
+## The map table: straight down, the map where the page has it and on the table's wood, told on the whole way there, and forgotten once one has left.
+func _table() -> void:
+	var it: Node3D = _room.get_node("Table")
+	process_frame.connect(it._lay)
+	expect(it.transform.is_equal_approx((_room.get_node("Places/table") as Node3D).transform), "the map table isn't at its place")
+	var wood: AABB = (_room.get_node("Still/Table") as MeshInstance3D).get_aabb()
+	expect(absf(wood.end.y - it.TOP) < 0.004, "the table is %.3f high, the map lies at %.3f" % [wood.end.y, it.TOP])
+	var maps: Array[Dictionary] = []
+	it.laid.connect(func(m: Dictionary) -> void: maps.append(m))
+	for shape: Vector2i in [Vector2i(1440, 900), Vector2i(390, 844), Vector2i(844, 390)]:
+		root.size = shape
+		var at := [0.0, 0.17, 1.0, 0.514] if shape.y > shape.x else [0.22, 0.018, 0.54, 0.964]
+		maps.clear()
+		go("table")
+		_say(JSON.stringify({"is": "map", "at": at}))
+		await _until("arrived", 100)
+		expect(await _until("still", 90), "%s: no rest at the table" % shape)
+		var there := [at[0], at[1], at[0] + at[2], at[1], at[0] + at[2], at[1] + at[3], at[0], at[1] + at[3]]
+		var m: Dictionary = maps.back()
+		expect(m.rest and m.at.size() == 8 and range(8).all(func(i: int) -> bool: return absf(m.at[i] - there[i]) < 0.002), "%s: the map lies at %s, the page has it at %s" % [shape, m.at, there])
+		expect(maps.filter(func(x: Dictionary) -> bool: return x.has("at") and x.at.size() == 8 and not x.rest).size() > 15, "%s: the map isn't seen on the way" % shape)
+		var middle: Vector3 = it._top * Vector3(it._sheet.position.x, it._sheet.end.y, 0)
+		expect(middle.x > wood.position.x and middle.z > wood.position.z and it._on == 1.0, "%s: the map hangs over the table's edge, or the lamp is wide" % shape)
+		go("board")
+		await _until("arrived", 100)
+		expect(await _until("still", 90) and not maps.back().has("at") and it._on == 0.0, "%s: the map is still told at the board" % shape)
 	process_frame.disconnect(it._lay)
 	root.size = Vector2i(1440, 900)
 

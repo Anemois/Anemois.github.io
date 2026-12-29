@@ -23,6 +23,8 @@ const LOW := 1.9
 ## the eye stays this far away and the lens changes instead (0: the eye steps back until it fits)
 @export var stay := 0.0
 @export var tall_stay := 0.0
+## on the way there the eyes stay on it: for something one bends over, which would else come into view only at the end
+@export var watched := false
 ## where a person stands before leaning in; none at (0, 0, 0)
 @export var stand := Vector3.ZERO
 

@@ -1,0 +1,1214 @@
+/* The map table in godot.html (table.js): the map is the large light thing, the tools stand at its left edge, both teams beside it. The page says
+   where the map lies; the room has the table under it. A window higher than wide has the teams over and under the map, as their bases lie. */
+
+.tb {
+
+    --w: min((100dvh - 2rem) / 1.1127, 100vw - 29rem);
+    --s: clamp(2.1rem, var(--w) * 0.066, 3.6rem);
+    --face: min(5.25rem, (100dvh - 11.5rem) / 5.9);
+    position: fixed;
+    inset: 0;
+    display: grid;
+    grid-template: "head map archmother" auto "bar map archmother" 1fr "bar map king" auto / minmax(9rem, 1fr) var(--w) minmax(18rem, 1.1fr);
+    gap: 0 1.5rem;
+    box-sizing: border-box;
+    padding: 1rem 1.25rem;
+    overflow: clip;
+    background: radial-gradient(ellipse at 50% 50%, #2a2a2a, #0d0d0e 75%);
+    color: var(--chalk);
+    font: 600 var(--t-m) / 1.2 var(--display);
+    transition: opacity 0.18s;
+    user-select: none;
+    -webkit-user-select: none;
+    /* (no wait for a second tap) */
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+
+}
+
+
+body[data-room="ready"] .tb {
+
+    background: none;
+
+}
+
+
+.tb.away {
+
+    opacity: 0;
+    pointer-events: none;
+
+}
+
+
+.tb.gone {
+
+    display: none;
+
+}
+
+
+.tb :is(h2, h3, p) {
+
+    margin: 0;
+    font-weight: 600;
+
+}
+
+
+.tb button {
+
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+}
+
+
+.tb :is(a, button):focus-visible {
+
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+
+}
+
+
+/* (seen only when no heroes came) */
+.tb > p:not(.sr-only) {
+
+    position: absolute;
+    right: 1.25rem;
+    bottom: 50%;
+    max-width: 18rem;
+
+}
+
+
+/* what is written is away while the map moves */
+.tb > :not(.tb-map) {
+
+    transition: opacity 0.15s;
+
+}
+
+
+.tb.bent > :not(.tb-map) {
+
+    opacity: 0;
+
+}
+
+
+/* ------------------------------------------------------------ the map */
+
+.tb-map {
+
+    grid-area: map;
+    align-self: center;
+    position: relative;
+    width: var(--w);
+    aspect-ratio: 1000 / 1113;
+    background: #262627;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 0.4rem 2rem rgb(0 0 0 / 0.7);
+    transform-origin: 0 0;
+    container-type: inline-size;
+    touch-action: none;
+    cursor: crosshair;
+
+}
+
+
+.pulling .tb-map {
+
+    z-index: 2;
+
+}
+
+
+.tb[data-tool="move"] .tb-map {
+
+    cursor: default;
+
+}
+
+
+.tb[data-tool="erase"] .tb-map {
+
+    cursor: cell;
+
+}
+
+
+.tb.bent .tb-map {
+
+    will-change: transform;
+
+}
+
+
+.tb.bent .tb-map:not(.laid) {
+
+    visibility: hidden;
+
+}
+
+
+.ms-map,
+.ms-ink,
+.ms-posts,
+.ms-pieces {
+
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+
+}
+
+
+/* the lamp over it */
+.ms-posts {
+
+    background: radial-gradient(ellipse at 50% 42%, rgb(255 250 238 / 0.2), rgb(255 250 238 / 0.05) 45%, rgb(0 0 0 / 0.16) 85%);
+
+}
+
+
+/* a structure: light or dark as its team, the larger the more it takes to fall */
+.ms-post {
+
+    --d: 0.9rem;
+    position: absolute;
+    width: 0;
+    height: 0;
+
+}
+
+
+.ms-post i {
+
+    position: absolute;
+    width: var(--d);
+    height: var(--d);
+    margin: calc(var(--d) / -2);
+    box-sizing: border-box;
+    transform: rotate(45deg);
+
+}
+
+
+.tb .t0 i,
+.tb i.t0 {
+
+    background: #f3f0e9;
+    box-shadow: 0 0 0 2px #161615;
+
+}
+
+
+.tb .t1 i,
+.tb i.t1 {
+
+    background: #161615;
+    box-shadow: 0 0 0 2px #f3f0e9;
+
+}
+
+
+.ms-post.walker { --d: 1.15rem; }
+.ms-post.patron { --d: 1.6rem; }
+.ms-post.small { --d: 0.55rem; }
+
+
+.tb .ms-post.boss i {
+
+    --d: 1.4rem;
+    border: 3px solid #f3f0e9;
+    border-radius: 50%;
+    background: #161615;
+    box-shadow: 0 0 0 2px #161615;
+
+}
+
+
+.ms-post b {
+
+    position: absolute;
+    top: calc(var(--d) * 0.7);
+    left: 0;
+    transform: translateX(-50%);
+    color: #fff;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 5px #000;
+    white-space: nowrap;
+
+}
+
+
+.ms-post.down i {
+
+    opacity: 0.35;
+
+}
+
+
+.ms-post.down::after {
+
+    content: "×";
+    position: absolute;
+    transform: translate(-50%, -50%);
+    color: var(--signal);
+    font-size: calc(var(--d) * 2.4);
+    line-height: 0;
+
+}
+
+
+/* the lines, each with an edge that keeps it apart from street and house */
+.ms-ink {
+
+    overflow: visible;
+
+}
+
+
+.ms-ink path {
+
+    fill: none;
+    stroke-width: var(--line);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+
+}
+
+
+.ms-ink path:first-child {
+
+    stroke: rgb(0 0 0 / 0.55);
+    stroke-width: calc(var(--line) * 1.8);
+
+}
+
+
+.ms-ink path:last-child {
+
+    fill: var(--c);
+    stroke: rgb(0 0 0 / 0.55);
+    stroke-width: calc(var(--line) * 0.35);
+    paint-order: stroke;
+
+}
+
+
+.ms-ink path:nth-child(2) {
+
+    stroke: var(--c);
+
+}
+
+
+.ms-ink .c-t1 path:first-child,
+.ms-ink .c-t1 path:last-child {
+
+    stroke: rgb(255 255 255 / 0.6);
+
+}
+
+
+.tb .c-red { --c: #e5432f; }
+.tb .c-t0 { --c: #f8f5ee; }
+.tb .c-silver { --c: #c4c4c4; }
+.tb .c-t1 { --c: #141414; }
+
+
+/* a hero on the map: their picture rises out of a plate, round and light for one team, square and dark for the other */
+.tb .ms-piece {
+
+    position: absolute;
+    /* (phone.css makes every button of a page 40 px high for a finger) */
+    min-width: 0 !important;
+    min-height: 0 !important;
+    top: calc(var(--s) / -2);
+    left: calc(var(--s) / -2);
+    width: var(--s);
+    height: var(--s);
+    border-radius: 50%;
+    pointer-events: none;
+    will-change: transform;
+
+}
+
+
+.tb .ms-piece.t1 {
+
+    border-radius: 24%;
+
+}
+
+
+.tb[data-tool="move"]:not(.away) .ms-piece {
+
+    pointer-events: auto;
+    cursor: grab;
+    touch-action: none;
+
+}
+
+
+/* (a finger is wider than a hero on a phone) */
+.ms-piece::before {
+
+    content: "";
+    position: absolute;
+    inset: -45% -10% -10%;
+
+}
+
+
+.ms-piece.off {
+
+    display: none;
+
+}
+
+
+.ms-piece i {
+
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+
+}
+
+
+.tb .ms-piece.t0 i {
+
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55), 0 3px 8px rgb(0 0 0 / 0.65);
+
+}
+
+
+.tb .ms-piece.t1 i {
+
+    box-shadow: 0 0 0 1.5px rgb(243 240 233 / 0.8), 0 3px 8px rgb(0 0 0 / 0.65);
+
+}
+
+
+.ms-piece img {
+
+    position: absolute;
+    bottom: 0;
+    left: -6%;
+    width: 112%;
+    height: auto;
+    clip-path: inset(0 5.4% round 0 0 45% 45% / 0 0 33% 33%);
+
+}
+
+
+.ms-piece.t1 img {
+
+    clip-path: inset(0 5.4% round 0 0 1rem 1rem);
+
+}
+
+
+.ms-piece :is(i, img) {
+
+    transform-origin: 50% 100%;
+    transition: scale 0.12s;
+
+}
+
+
+.tb .ms-piece.picked i {
+
+    box-shadow: 0 0 0 3px var(--signal), 0 3px 8px rgb(0 0 0 / 0.65);
+
+}
+
+
+.tb .ms-piece.held {
+
+    z-index: 999 !important;
+    cursor: grabbing;
+
+}
+
+
+.pulling,
+.pulling * {
+
+    cursor: grabbing !important;
+
+}
+
+
+.ms-piece.held :is(i, img) {
+
+    scale: 1.12;
+
+}
+
+
+.ms-piece.dead img {
+
+    filter: grayscale(1) brightness(0.6);
+
+}
+
+
+.tb .ms-piece.marked i {
+
+    box-shadow: 0 0 0 3px var(--signal);
+
+}
+
+
+.ms-piece b {
+
+    position: absolute;
+    top: calc(100% + 3px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0 0.3rem;
+    border-radius: 2px;
+    background: rgb(var(--night) / 0.85);
+    color: var(--chalk);
+    font-size: 0.875rem;
+    line-height: 1.3;
+    white-space: nowrap;
+
+}
+
+
+.ms-piece b:empty {
+
+    display: none;
+
+}
+
+
+/* names only where there is space for them */
+@container (max-width: 520px) {
+
+    .ms-post b {
+
+        display: none;
+
+    }
+
+    .ms-post { --d: 0.6rem; }
+    .ms-post.walker { --d: 0.75rem; }
+    .ms-post.patron { --d: 1rem; }
+    .ms-post.small { --d: 0.36rem; }
+    .ms-post.boss i { --d: 0.95rem; border-width: 2px; }
+
+}
+
+
+/* ------------------------------------------------------------ the tools */
+
+.tb-head {
+
+    grid-area: head;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    height: 2.75rem;
+
+}
+
+
+.tb h2 {
+
+    font-size: var(--t-xl);
+    line-height: 1.1;
+    white-space: nowrap;
+    outline: none;
+
+}
+
+
+.tb .ls-back {
+
+    display: grid;
+    flex: none;
+    color: var(--chalk);
+    background: rgb(255 255 255 / 0.08);
+    text-decoration: none;
+
+}
+
+
+.tb-bar {
+
+    grid-area: bar;
+    align-self: center;
+    justify-self: end;
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+
+}
+
+
+.tb-tools {
+
+    display: grid;
+    gap: 0.25rem;
+
+}
+
+
+.tb-tools button {
+
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 0.1rem;
+    width: 4.75rem;
+    height: 3.6rem;
+    background: rgb(var(--night) / 0.55);
+    color: var(--chalk);
+    font-size: var(--t-s);
+    line-height: 1.1;
+    transition: background 0.12s;
+
+}
+
+
+.tb-tools svg {
+
+    width: 1.5rem;
+    height: 1.5rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+
+}
+
+
+.tb-bar button:not(:disabled, [aria-pressed="true"]):hover {
+
+    background-color: rgb(255 255 255 / 0.16);
+
+}
+
+
+.tb-tools [aria-pressed="true"] {
+
+    background: var(--chalk);
+    color: var(--ink);
+
+}
+
+
+.tb-tools [data-act] {
+
+    margin-top: 0.75rem;
+
+}
+
+
+.tb-bar button:disabled {
+
+    color: var(--chalk-3);
+    cursor: default;
+
+}
+
+
+.tb-inks {
+
+    display: grid;
+    grid-template-columns: repeat(2, 2.75rem);
+
+}
+
+
+.tb-inks button {
+
+    display: grid;
+    place-items: center;
+    height: 2.75rem;
+
+}
+
+
+.tb-inks button::before {
+
+    content: "";
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    background: var(--c);
+    box-shadow: 0 0 0 1.5px rgb(243 240 233 / 0.6);
+
+}
+
+
+.tb-inks [aria-pressed="true"]::before {
+
+    box-shadow: 0 0 0 3px rgb(var(--night)), 0 0 0 5px var(--chalk);
+
+}
+
+
+.tb-clear {
+
+    display: grid;
+
+}
+
+
+.tb-clear button {
+
+    height: 2.75rem;
+    padding: 0 0.6rem;
+    color: var(--chalk-2);
+    font-size: var(--t-s);
+    white-space: nowrap;
+
+}
+
+
+/* ------------------------------------------------------------ the teams beside the map */
+
+.tb-team {
+
+    justify-self: start;
+
+}
+
+
+.tb-team.t1 { grid-area: archmother; }
+.tb-team.t0 { grid-area: king; align-self: end; }
+
+
+.tb-team h3 {
+
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.5rem;
+    font-size: var(--t-m);
+
+}
+
+
+/* the plate a team's heroes stand on */
+.tb-team h3 i,
+.tb-pick span i {
+
+    width: 0.8rem;
+    height: 0.8rem;
+    margin: 0 2px;
+    border-radius: 50%;
+
+}
+
+
+.tb-team.t1 h3 i,
+.tb-pick span i.t1 {
+
+    border-radius: 24%;
+
+}
+
+
+.tb-team > div {
+
+    display: grid;
+    grid-template-columns: repeat(3, calc(var(--face) + 0.75rem));
+    gap: 0.5rem 0.25rem;
+
+}
+
+
+.tb .tb-hero {
+
+    display: grid;
+    justify-items: center;
+    min-width: 0;
+    touch-action: none;
+    cursor: grab;
+
+}
+
+
+.tb-hero img {
+
+    width: var(--face);
+    height: auto;
+    aspect-ratio: 136 / 185;
+    transition: opacity 0.12s, filter 0.12s;
+
+}
+
+
+.tb-hero span {
+
+    box-sizing: border-box;
+    max-width: 100%;
+    height: 1.35em;
+    overflow: hidden;
+    border-bottom: 3px solid transparent;
+    font-size: var(--t-s);
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+}
+
+
+.tb-hero:hover span {
+
+    border-color: var(--chalk-3);
+
+}
+
+
+.tb-hero.picked span {
+
+    border-color: var(--signal);
+
+}
+
+
+/* on the map already */
+.tb-hero.out img {
+
+    opacity: 0.3;
+    filter: grayscale(1);
+
+}
+
+
+.tb-hero.out span {
+
+    color: var(--chalk-2);
+
+}
+
+
+/* ------------------------------------------------------------ every hero, to choose from */
+
+.tb-pick {
+
+    box-sizing: border-box;
+    inset: 0 0 0 auto;
+    width: min(29rem, 100vw);
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 1rem 1.25rem 0;
+    border: 0;
+    background: rgb(var(--night));
+    color: var(--chalk);
+
+}
+
+
+.tb-pick[open] {
+
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.75rem;
+
+}
+
+
+.tb-pick::backdrop {
+
+    background: rgb(0 0 0 / 0.45);
+
+}
+
+
+.tb-pick header {
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+
+}
+
+
+.tb-pick h3 {
+
+    font-size: var(--t-l);
+    line-height: 1.15;
+
+}
+
+
+.tb-pick > div {
+
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr));
+    align-content: start;
+    gap: 0.1rem 0;
+    margin: 0 -0.5rem;
+    padding: 0.25rem 0.5rem 1rem;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+
+}
+
+
+.tb-pick [data-hero] {
+
+    display: grid;
+    justify-items: center;
+    min-width: 0;
+    padding: 0.25rem 0;
+
+}
+
+
+.tb-pick [data-hero]:hover {
+
+    background: rgb(255 255 255 / 0.12);
+
+}
+
+
+.tb-pick [aria-current] {
+
+    box-shadow: inset 0 -3px var(--signal);
+
+}
+
+
+.tb-pick img {
+
+    width: 3.2rem;
+    height: auto;
+    aspect-ratio: 136 / 185;
+
+}
+
+
+.tb-pick span {
+
+    max-width: 100%;
+    overflow: hidden;
+    padding: 2px;
+    font-size: var(--t-s);
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+}
+
+
+.tb-pick span i {
+
+    display: inline-block;
+    width: 0.55rem;
+    height: 0.55rem;
+    margin-right: 0.35rem;
+
+}
+
+
+/* ------------------------------------------------------------ other windows */
+
+@media (min-aspect-ratio: 11/10) and (min-width: 1700px) and (min-height: 960px) {
+
+    .tb {
+
+        --face: 6.5rem;
+
+    }
+
+}
+
+
+/* narrow: smaller faces, so that the map stays large */
+@media (min-aspect-ratio: 11/10) and (max-width: 1200px) {
+
+    .tb {
+
+        --w: min((100dvh - 2rem) / 1.1127, 100vw - 30rem);
+        --face: min(4rem, (100dvh - 11.5rem) / 5.9);
+        grid-template-columns: minmax(9.75rem, 1fr) var(--w) minmax(14.75rem, 1.1fr);
+        gap: 0 1rem;
+
+    }
+
+}
+
+
+/* low: the tools two and two */
+@media (min-aspect-ratio: 11/10) and (max-height: 760px) {
+
+    .tb-tools {
+
+        grid-template-columns: repeat(2, auto);
+
+    }
+
+
+    .tb-tools button {
+
+        height: 3.25rem;
+
+    }
+
+
+    .tb-tools [data-act] {
+
+        margin-top: 0;
+
+    }
+
+
+    .tb-bar {
+
+        gap: 0.5rem;
+
+    }
+
+
+    .tb h2 {
+
+        font-size: var(--t-l);
+
+    }
+
+}
+
+
+@media (min-aspect-ratio: 11/10) and (max-height: 520px) {
+
+    .tb {
+
+        --w: min((100dvh - 1rem) / 1.1127, 100vw - 25rem);
+        --face: min(2.6rem, (100dvh - 8rem) / 5.9);
+        grid-template-columns: minmax(10rem, 1fr) var(--w) minmax(12rem, 1fr);
+        gap: 0 1rem;
+        padding: 0.5rem 0.75rem;
+
+    }
+
+
+    .tb-tools button {
+
+        width: 3.6rem;
+        height: 2.75rem;
+        font-size: 0.8125rem;
+
+    }
+
+
+    .tb-tools svg {
+
+        width: 1.15rem;
+        height: 1.15rem;
+
+    }
+
+
+    .tb-inks {
+
+        grid-template-columns: repeat(4, 2.5rem);
+
+    }
+
+
+    .tb-clear {
+
+        display: flex;
+
+    }
+
+
+    .tb-team h3 {
+
+        margin-bottom: 0.15rem;
+        font-size: var(--t-s);
+
+    }
+
+
+    .tb-team > div {
+
+        gap: 0.1rem 0.25rem;
+        grid-template-columns: repeat(3, 4rem);
+
+    }
+
+
+    .tb-hero span {
+
+        font-size: 0.8125rem;
+
+    }
+
+}
+
+
+/* higher than wide: each team at its own end of the map, the tools under the thumb */
+@media (max-aspect-ratio: 11/10) {
+
+    .tb {
+
+        --w: min(100vw, (100dvh - 22.75rem) / 1.1127);
+        --face: min(2.9rem, 11vw);
+        grid-template: "head" auto "archmother" auto "map" auto "king" auto "bar" 1fr / 1fr;
+        justify-items: center;
+        gap: 0.4rem;
+        padding: 0.5rem 0 0.4rem;
+
+    }
+
+
+    .tb-head {
+
+        justify-self: start;
+        padding: 0 0.75rem;
+
+    }
+
+
+    .tb h2 {
+
+        font-size: var(--t-l);
+
+    }
+
+
+    .tb-team {
+
+        justify-self: stretch;
+        max-width: 34rem;
+        width: 100%;
+        margin: 0 auto;
+
+    }
+
+
+    .tb-team h3 {
+
+        margin: 0 0.75rem 0.1rem;
+        font-size: var(--t-s);
+
+    }
+
+
+    .tb-team.t1 h3 {
+
+        position: absolute;
+        top: 1.35rem;
+        right: 0;
+
+    }
+
+
+    .tb-team > div {
+
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 0;
+
+    }
+
+
+    .tb-hero span {
+
+        font-size: 0.875rem;
+
+    }
+
+
+    .tb-bar {
+
+        align-self: end;
+        justify-self: stretch;
+        grid-template: "tools tools" auto "inks clear" auto / auto 1fr;
+        align-items: center;
+        gap: 0 0.5rem;
+        max-width: 34rem;
+        width: 100%;
+        margin: 0 auto;
+        padding: 0 0.4rem;
+        box-sizing: border-box;
+
+    }
+
+
+    .tb-tools {
+
+        grid-area: tools;
+        grid-template-columns: repeat(6, 1fr);
+        width: 100%;
+
+    }
+
+
+    .tb-tools button {
+
+        width: auto;
+        height: 3.4rem;
+
+    }
+
+
+    .tb-tools [data-act] {
+
+        margin: 0;
+
+    }
+
+
+    .tb-inks {
+
+        grid-template-columns: repeat(4, 2.75rem);
+
+    }
+
+
+    .tb-clear {
+
+        display: flex;
+        justify-self: end;
+
+    }
+
+
+    .tb-pick {
+
+        inset: auto 0 0;
+        width: 100vw;
+        height: min(34rem, 80dvh);
+        padding: 0.75rem 0.75rem 0;
+
+    }
+
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    .ms-piece :is(i, img) {
+
+        transition: none;
+
+    }
+
+}

@@ -35,7 +35,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
     let fromBoard = false;
     // the file whose folder lies on the desk, or is on its way there
     let lying = "";
-    const { desk, film } = pages;
+    const { desk, film, table } = pages;
     // the engine is here, and the room in it hears
     let stands = null, heard = false;
     const there = new Promise((come) => (stands = come));
@@ -113,7 +113,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
         tell("dress", { what });
 
     };
-    // whoever points at the heroes or the matches is about to go there
+    // whoever points at the heroes, the matches or the map is about to go there
     const point = (e) => {
 
         const what = { heroes: "lineup", matches: "projector" }[e.target.closest?.("[data-clue]")?.dataset.clue];
@@ -121,6 +121,8 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
             dress(what);
         if(what === "projector")
             film.come();
+        if(e.target.closest?.("[data-clue=board]"))
+            table.come();
 
     };
     // a walk is ended by any click or key
@@ -151,6 +153,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
         cabinet.close();
         lineup.close();
         film.room(null);
+        table.room(null);
         desk.close();
         pages.clues.rest();
         delete document.body.dataset.at;
@@ -172,6 +175,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
                     if(engine)
                         stands();
                     film.room(tell);
+                    table.room(tell);
                     go(true);
 
                 },
@@ -188,6 +192,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
                 papers: (m) => cabinet.lay(m),
                 line: (m) => lineup.lay(m),
                 film: (m) => film.lay(m),
+                map: (m) => table.lay(m),
                 case: (m) => desk.lay(m),
                 still: () => engine?.stop(),
             };

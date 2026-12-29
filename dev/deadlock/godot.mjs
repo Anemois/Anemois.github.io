@@ -14,10 +14,12 @@
 //                                           back,list; FILES=<folder of record.mjs> for real numbers; the pictures are the real ones, heroart.mjs)
 //   ONLY=reel node dev/deadlock/godot.mjs      no test: the match projector on the way there, at rest, pointed at, a match being picked, its file, and back
 //                                           (STEPS=walk,rest,point,thread,carry,file,back,top; SIZES=; FILES= as above with REAL=1 for real matches, tape.mjs)
+//   ONLY=plan node dev/deadlock/godot.mjs      no test: the map table on the way there, empty, with a plan, a hero in the hand, the choice of heroes
+//                                           (STEPS=walk,empty,full,held,choose; SIZES=; FILES= for the real heroes)
 //   ONLY=still node dev/deadlock/godot.mjs      no test: takes the board's still pictures (deadlock/web/still-*.webp) with the room as it is;
 //                                           after every `room.py build`, with pack.mjs before and after
 //   node dev/deadlock/godot.mjs             about a minute; pictures in /tmp/office-shots (SHOTS=)
-//   ONLY=room|cabinet|lineup|film|desk|rest|faults|line node ...  one part; found: from the last letter of a name to its folders; line: seconds to the first picture, and the memory it takes
+//   ONLY=room|cabinet|lineup|film|table|desk|rest|faults|line node ...  one part; found: from the last letter of a name to its folders; line: seconds to the first picture, and the memory it takes
 //
 // The numbers on the papers are made up (mock-api.mjs through the hourly job). Needs Playwright
 // (PLAYWRIGHT_DIR, dev/readme.md). The room's own test, without a browser: python3 dev/deadlock/room.py check.
@@ -39,7 +41,7 @@ import {stillOf} from "./packed.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url)), site = path.resolve(here, "../..");
 const shots = process.env.SHOTS || path.join(os.tmpdir(), "office-shots");
 const GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
-const TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json"};
+const TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json"};
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0, passed = 0;
 const expect = (ok, msg) => (ok ? passed++ : (failed++, console.error("FAIL:", msg)));
@@ -316,6 +318,11 @@ async function look(tab) {
 const PLACES = {board: "#/", cabinet: "#/players", desk: "#/desk", lineup: "#/heroes", projector: "#/matches", table: "#/board", shelf: "#/items", wire: "#/pro", wanted: "#/leaderboard", typewriter: "#/patches"};
 const BARE = "body.bare > :not(.office) { visibility: hidden !important } .office canvas { transition: none !important }";
 
+// a plan as the three.js office's table keeps it (dl-board-v1): two teams, their ways and a mark, by hero id
+const PLAN = {toks: [[1, 0.12, 0.67], [13, 0.21, 0.72], [25, 0.5, 0.65], [31, 0.455, 0.7], [11, 0.845, 0.67], [6, 0.78, 0.72], [2, 0.14, 0.45], [3, 0.24, 0.42], [15, 0.52, 0.47], [63, 0.58, 0.42], [8, 0.905, 0.46], [7, 0.62, 0.53]].map(([h, x, y]) => ({h, x, y})),
+    ink: [{k: "arrow", c: "red", p: [[0.24, 0.7], [0.44, 0.585]]}, {k: "arrow", c: "red", p: [[0.77, 0.69], [0.63, 0.585]]}, {k: "pen", c: "t0", p: [[0.13, 0.64], [0.13, 0.6], [0.145, 0.565], [0.165, 0.53], [0.17, 0.5]]}, {k: "pin", c: "silver", p: [[0.5055, 0.56]]}, {k: "arrow", c: "t1", p: [[0.6, 0.39], [0.72, 0.3]]}]};
+
+
 const parts = {
 
     // What boardplan.js calls `still`: more than any usual window shows. No window shows both its whole width and its whole
@@ -542,7 +549,7 @@ const parts = {
                         await tab.keyboard.press("Enter");
 
                     }
-                    expect(await tab.waitForFunction((h) => location.hash === h && !document.documentElement.classList.contains("at-board") && (document.querySelector(".pl-doc").textContent.trim() || document.querySelector(":is(.cabinet, .ls):not([hidden]), .rl:not(.away) .rl-match")), href, {timeout: 8000}).then(() => true, () => false), `${name}: ${id} doesn't open`);
+                    expect(await tab.waitForFunction((h) => location.hash === h && !document.documentElement.classList.contains("at-board") && (document.querySelector(".pl-doc").textContent.trim() || document.querySelector(":is(.cabinet, .ls):not([hidden]), .rl:not(.away) .rl-match, .tb:not(.away) .tb-hero img")), href, {timeout: 8000}).then(() => true, () => false), `${name}: ${id} doesn't open`);
                     if(!blocked) {
 
                         expect(await place(tab, place_), `${name}: ${id} doesn't lead to the ${place_}`);
@@ -1080,6 +1087,57 @@ const parts = {
         })));
 
     },
+    async plan() {
+
+        now.pictures = !process.env.FILES;
+        for(const s of (process.env.SIZES || "1440x900,390x844").split(","))
+            for(const step of (process.env.STEPS || "walk,empty,full,held,choose").split(",")) {
+
+                const size = s.split("x").map(Number), {tab, own, errors} = await visit(step === "walk" ? "#/" : "#/board", {size, pictures: true, more: process.env.MORE || ""});
+                if(step !== "empty") {
+
+                    await tab.evaluate((p) => localStorage.setItem("dl-board-v1", JSON.stringify(p)), PLAN);
+                    await tab.reload();
+
+                }
+                await room(tab);
+                await tab.waitForTimeout(700);
+                await rest(tab, 0);
+                if(step === "walk") {
+
+                    // (whoever goes there has pointed at the lead)
+                    await tab.dispatchEvent('[data-clue="board"]', "pointerover");
+                    await tab.waitForTimeout(400);
+                    await tab.evaluate((from) => {
+
+                        const hear = window.room.hear;
+                        window.told = 0;
+                        window.room.hear = (l) => (hear(l), JSON.parse(l).is === "map" && JSON.parse(l).at?.length && window.told++);
+                        seen.until = () => document.querySelector(".tb-map.laid") && window.told > from;
+                        location.hash = "#/board";
+
+                    }, Number(process.env.FROM || 0));
+                    await tab.waitForTimeout(2500);
+
+                }
+                if(step === "held") {
+
+                    const b = await tab.locator(".tb-hero").nth(1).boundingBox(), m = await tab.locator(".tb-map").boundingBox();
+                    await tab.mouse.move(b.x + b.width / 2, b.y + 30);
+                    await tab.mouse.down();
+                    await tab.mouse.move(m.x + m.width * 0.9, m.y + m.height * 0.45, {steps: 6});
+
+                }
+                if(step === "choose")
+                    await tab.locator(".tb-hero").nth(8).click();
+                await tab.waitForTimeout(500);
+                await tab.screenshot({path: path.join(shots, `plan-${step}-${s}.png`)});
+                expect(!errors.length, `${s} ${step}: ${errors}`);
+                await own.close();
+
+            }
+
+    },
     async carry() {
 
         const {HASH: hash = ""} = process.env;
@@ -1564,6 +1622,246 @@ const parts = {
 
         // SOME=wide,phone,tall,large,pick,hands,alone takes fewer
         const all = {wide: () => screen([1440, 900]), phone: () => screen([390, 844]), tall: () => screen([768, 1024]), large: () => screen([1920, 1080]), pick, hands, alone};
+        for(const [name, f] of Object.entries(all))
+            if(!process.env.SOME || process.env.SOME.split(",").includes(name))
+                await f();
+
+    },
+    // the map table: a plan of the three.js office opens as it was, a hero follows the hand and an arrow is drawn and undone by mouse and by finger, the
+    // plan is kept, the map lies on the room's table, and it all works without the room
+    async table() {
+
+        const until = (tab, f, arg) => tab.waitForFunction(f, arg, {timeout: 15000}).then(() => true, () => false);
+        const there = (tab) => until(tab, () => (document.body.dataset.at === "table" || document.body.dataset.room !== "ready") && !!document.querySelector(".tb:not(.bent, .away) .tb-hero img"));
+        const kept = (tab) => tab.evaluate(() => JSON.parse(localStorage.getItem("dl-board-v1")));
+        const laid = (tab) => tab.evaluate(() => {
+
+            const m = document.querySelector(".tb-map").getBoundingClientRect();
+            return {on: [...document.querySelectorAll(".ms-piece")].map((b) => {
+
+                const r = b.querySelector("i").getBoundingClientRect();
+                return b.checkVisibility() ? [(r.x + r.width / 2 - m.x) / m.width, (r.y + r.height / 2 - m.y) / m.width].map((v) => +v.toFixed(3)) : null;
+
+            }), names: [...document.querySelectorAll(".tb-hero")].sort((a, b) => a.dataset.i - b.dataset.i).map((b) => b.textContent), ink: document.querySelectorAll(".ms-ink g").length};
+
+        });
+        const open = async (options = {}, plan = null, hash = "#/board") => {
+
+            const own = await browser.newContext({viewport: {width: options.size?.[0] || 1440, height: options.size?.[1] || 900}, hasTouch: !!options.touch});
+            if(plan)
+                await own.addInitScript((p) => localStorage.getItem("dl-board-v1") ?? localStorage.setItem("dl-board-v1", p), JSON.stringify(plan));
+            const v = await visit(hash, {...options, context: own});
+            expect(hash !== "#/board" || await until(v.tab, () => document.querySelector(".tb-hero img")), "no heroes at the map table");
+            return v;
+
+        };
+        // a hand of its own kind: mouse or finger, along points of the window
+        const hand = async (tab, touch) => {
+
+            if(!touch)
+                return {down: (x, y) => tab.mouse.move(x, y).then(() => tab.mouse.down()), to: (x, y) => tab.mouse.move(x, y), up: () => tab.mouse.up()};
+            const line = await tab.context().newCDPSession(tab), send = (type, ...p) => line.send("Input.dispatchTouchEvent", {type, touchPoints: p.length ? [{x: p[0], y: p[1]}] : []});
+            return {down: (x, y) => send("touchStart", x, y), to: (x, y) => send("touchMove", x, y), up: () => send("touchEnd")};
+
+        };
+
+        const draws = async (size, touch) => {
+
+            const name = `${size.join("x")}${touch ? " by finger" : ""}`, {tab, own, errors, asked} = await open({size, touch});
+            expect(await room(tab) && await there(tab), `${name}: no map on the room's table`);
+            await rest(tab, 0);
+            const map = await tab.locator(".tb-map").boundingBox(), h = await hand(tab, touch), at = (x, y) => [map.x + x * map.width, map.y + y * map.width];
+            const over = await tab.evaluate(() => [...document.querySelectorAll(".tb > :not(dialog, .sr-only), .tb-bar button, .tb-hero")].filter((el) => {
+
+                const b = el.getBoundingClientRect();
+                return b.x < -1 || b.right > innerWidth + 1 || b.y < -1 || b.bottom > innerHeight + 1;
+
+            }).map((el) => el.className || el.textContent).concat([...document.querySelectorAll(".tb-bar button, .tb-hero, .tb-head a")].filter((el) => el.offsetHeight < 43 || el.offsetWidth < 39).map((el) => `small: ${el.textContent || el.dataset.ink} ${el.offsetWidth} x ${el.offsetHeight}`)));
+            expect(!over.length, `${name}: ${over}`);
+            expect((await laid(tab)).on.every((x) => !x), `${name}: someone new finds heroes on the map already`);
+
+            // pulled from beside the map to a guardian: right under the hand with every picture
+            await tab.evaluate(() => {
+
+                window.hand = {off: [], took: [], last: null};
+                addEventListener("pointermove", (e) => (hand.last = [e.clientX, e.clientY], hand.start = performance.now()), true);
+                addEventListener("pointermove", () => hand.took.push(performance.now() - hand.start));
+                const look = () => {
+
+                    const held = document.querySelector(".ms-piece.held"), b = held?.getBoundingClientRect();
+                    if(held && hand.last)
+                        hand.off.push(Math.hypot(b.x + b.width / 2 - hand.last[0], b.y + b.height / 2 - hand.last[1]));
+                    if(!hand.end)
+                        requestAnimationFrame(look);
+
+                };
+                look();
+
+            });
+            const slot = await tab.locator(".tb-hero[data-i='0']").boundingBox(), from = [slot.x + slot.width / 2, slot.y + slot.height / 2], goal = at(0.3, 0.7);
+            await h.down(...from);
+            for(let i = 1; i <= 40; i++)
+                await h.to(from[0] + (goal[0] - from[0]) * i / 40, from[1] + (goal[1] - from[1]) * i / 40);
+            await tab.waitForTimeout(60);
+            await h.up();
+            await tab.waitForTimeout(60);
+            const seen_ = await tab.evaluate(() => (hand.end = true, hand)), one = await laid(tab), worst = Math.max(...seen_.off), slow = Math.max(...seen_.took);
+            console.log(`${name}: a hero in the hand is at most ${worst.toFixed(1)} px from it in ${seen_.off.length} pictures, ${(seen_.took.reduce((a, b) => a + b, 0) / seen_.took.length).toFixed(2)} ms a move (worst ${slow.toFixed(1)})`);
+            expect(seen_.off.length > 5 && worst < 1.5, `${name}: the hero isn't in the hand: ${worst.toFixed(1)} px off`);
+            expect(one.on[0] && Math.hypot(one.on[0][0] - 0.3, one.on[0][1] - 0.7) < 0.01 && one.on.filter(Boolean).length === 1 && !await tab.evaluate(() => document.querySelector("dialog").open), `${name}: the hero isn't where they were let go: ${one.on[0]}`);
+            // moved on the map; the hand keeps hold of where it took them
+            await h.down(...at(0.31, 0.69));
+            await h.to(...at(0.4, 0.6));
+            await h.to(...at(0.51, 0.59));
+            await h.up();
+            await tab.waitForTimeout(60);
+            expect(Math.hypot(...(await laid(tab)).on[0].map((v, i) => v - [0.5, 0.6][i])) < 0.012, `${name}: moved on the map a hero lands at ${(await laid(tab)).on[0]}`);
+
+            // an arrow, a line, a pin, and back with Undo
+            const press = (css) => (touch ? tab.tap(css) : tab.click(css));
+            const pull = async (...points) => {
+
+                await h.down(...at(...points[0]));
+                for(const p of points.slice(1))
+                    await h.to(...at(...p));
+                await h.up();
+                await tab.waitForTimeout(50);
+
+            };
+            await press("[data-tool=arrow]");
+            await pull([0.5, 0.6], [0.55, 0.55], [0.62, 0.5]);
+            const arrow = (await kept(tab)).ink;
+            expect(arrow.length === 1 && arrow[0].k === "arrow" && arrow[0].c === "red" && arrow[0].p.length === 2 && Math.hypot(arrow[0].p[1][0] - 0.62, arrow[0].p[1][1] - 0.5) < 0.005 && (await laid(tab)).on.filter(Boolean).length === 1, `${name}: the arrow isn't kept as drawn, or a hero went with it: ${JSON.stringify(arrow)}`);
+            await press("[data-act=undo]");
+            expect(!(await laid(tab)).ink && !(await kept(tab)).ink.length && (await laid(tab)).on[0], `${name}: Undo doesn't take the arrow back, or takes more`);
+            await press("[data-tool=pen]");
+            await press("[data-ink=t0]");
+            await pull(...Array.from({length: 12}, (_, i) => [0.2 + i * 0.02, 0.4 + Math.sin(i) * 0.02]));
+            await press("[data-tool=pin]");
+            await pull([0.7, 0.3]);
+            const two = (await kept(tab)).ink;
+            expect(two.length === 2 && two[0].k === "pen" && two[0].c === "t0" && two[0].p.length > 8 && two[1].k === "pin", `${name}: line and pin aren't kept: ${JSON.stringify(two).slice(0, 200)}`);
+            await press("[data-tool=erase]");
+            await pull([0.9, 0.9], [0.7, 0.3]);
+            expect((await laid(tab)).ink === 1 && (await kept(tab)).ink[0].k === "pen", `${name}: the rubber leaves the pin, or takes the line`);
+
+            // let go beside the map they are back; undone, they are on it again
+            await press("[data-tool=move]");
+            await pull([0.5, 0.6], [0.5, 0.9], [0.5, touch ? -0.1 : 1.2], touch ? [0.5, -0.1] : [1.2, 0.5]);
+            expect(!(await laid(tab)).on[0] && (await kept(tab)).toks[0].off === 1, `${name}: a hero let go beside the map isn't back`);
+            await press("[data-act=undo]");
+            const after = await laid(tab);
+            expect(after.on[0] && after.ink === 1, `${name}: undone, the hero isn't on the map again`);
+
+            // another hero in a place: who stands elsewhere already changes places
+            await tab.waitForTimeout(500);
+            await press(".tb-hero[data-i='1']");
+            expect(await until(tab, () => document.querySelector("dialog").open && document.querySelectorAll("dialog [data-hero]").length > 11), `${name}: no heroes to choose from`);
+            const [mine, other] = [after.names[1], after.names[7]];
+            await tab.evaluate((n) => [...document.querySelectorAll("dialog [data-hero]")].find((b) => b.textContent === n).click(), other);
+            const swapped = (await laid(tab)).names;
+            expect(swapped[1] === other && swapped[7] === mine && new Set(swapped).size === 12, `${name}: ${other} for ${mine} gives ${swapped}`);
+
+            // it is all there the next time, and nothing of it woke the room
+            const was = await laid(tab), quiet = await rest(tab, 300);
+            expect(!quiet.draws && !quiet.turns, `${name}: the table keeps the room awake`);
+            await tab.reload();
+            await there(tab);
+            await room(tab);
+            expect(JSON.stringify(await laid(tab)) === JSON.stringify(was), `${name}: the plan isn't the same after a reload`);
+            expect(!asked().some((n) => /^\/api\//.test(n)), `${name}: the table asks the API: ${asked().filter((n) => /^\/api\//.test(n))}`);
+            expect(!errors.length, `${name}: ${errors}`);
+            await own.close();
+
+        };
+
+        // a plan drawn in the three.js office: every hero and line where it was, and not a letter of it changed by looking at it
+        const old = async () => {
+
+            const {tab, own, errors} = await open({size: [1200, 750]}), known = await tab.evaluate(() => [...document.querySelectorAll(".tb-hero")].map((b) => Number(b.dataset.hero)));
+            await own.close();
+            const plan = {toks: PLAN.toks.map((t, i) => ({...t, h: known[(i + 3) % 12]})), ink: PLAN.ink}, v = await open({size: [1200, 750]}, plan);
+            await room(v.tab);
+            await there(v.tab);
+            const got = await laid(v.tab), heroes_ = await v.tab.evaluate(() => [...document.querySelectorAll(".tb-hero")].sort((a, b) => a.dataset.i - b.dataset.i).map((b) => Number(b.dataset.hero)));
+            expect(got.ink === 5 && plan.toks.every((t, i) => got.on[i] && Math.hypot(got.on[i][0] - t.x, got.on[i][1] - t.y) < 0.003 && heroes_[i] === t.h), `an old plan opens changed: ${JSON.stringify(got)}`);
+            expect(JSON.stringify(await kept(v.tab)) === JSON.stringify(plan), "looking at an old plan changes what is kept");
+            // everyone off the map, and back
+            await v.tab.click("[data-act=heroes]");
+            expect((await laid(v.tab)).on.every((x) => !x) && (await kept(v.tab)).toks.every((t, i) => t.off && t.h === plan.toks[i].h), "Clear heroes leaves some");
+            await v.tab.keyboard.press("Control+z");
+            expect(JSON.stringify(await kept(v.tab)) === JSON.stringify(plan), "Ctrl+Z doesn't bring the old plan back whole");
+            // the room has its own word on where the map lies: the window's size changes, and it follows
+            await v.tab.setViewportSize({width: 800, height: 1000});
+            await rest(v.tab, 0);
+            const small = await laid(v.tab);
+            expect(small.on.every((p, i) => Math.hypot(p[0] - got.on[i][0], p[1] - got.on[i][1]) < 0.004), "in another window the heroes stand elsewhere");
+            expect(!errors.length && !v.errors.length, `old: ${[...errors, ...v.errors]}`);
+            await v.own.close();
+
+        };
+
+        // from the board by its lead, everything by the keyboard, and Escape back
+        const keys = async () => {
+
+            const {tab, own, errors} = await open({size: [1200, 750]}, null, "#/"), on = () => tab.evaluate(() => (document.activeElement.className || document.activeElement.tagName).toString());
+            await room(tab);
+            await tab.click('[data-clue="board"]');
+            expect(await there(tab) && await place(tab, "table"), "the board's lead doesn't end at the map");
+            await rest(tab, 0);
+            expect(await on() === "H2", `the keyboard is on ${await on()}, not on the title`);
+            await tab.locator(".tb-hero[data-i='2']").focus();
+            await tab.keyboard.press("ArrowUp");
+            await tab.keyboard.press("Shift+ArrowUp");
+            await tab.keyboard.press("ArrowRight");
+            const one = await laid(tab);
+            expect(one.on[2] && /ms-piece/.test(await on()), `the arrow keys don't bring a hero onto the map: ${await on()}`);
+            await tab.keyboard.press("Delete");
+            expect(!(await laid(tab)).on[2] && /tb-hero/.test(await on()), "Delete doesn't take a hero off the map");
+            await tab.keyboard.press("Enter");
+            expect(await until(tab, () => document.querySelector("dialog").open && document.activeElement.matches("[data-hero][aria-current]")), "Enter doesn't open the choice at who is there");
+            await tab.keyboard.press("Escape");
+            await tab.waitForTimeout(100);
+            expect(await tab.evaluate(() => !document.querySelector("dialog").open && location.hash === "#/board") && /tb-hero/.test(await on()), "Escape in the choice leaves the table too, or loses the keyboard");
+            // Escape with a hero in the hand puts them back
+            const s = await tab.locator(".tb-hero[data-i='3']").boundingBox(), m = await tab.locator(".tb-map").boundingBox();
+            await tab.mouse.move(s.x + 20, s.y + 20);
+            await tab.mouse.down();
+            await tab.mouse.move(m.x + 200, m.y + 200, {steps: 3});
+            await tab.keyboard.press("Escape");
+            await tab.mouse.up();
+            expect(!(await laid(tab)).on[3] && await tab.evaluate(() => location.hash === "#/board" && !document.querySelector(".pulling")), "Escape doesn't let go of a hero");
+            await tab.keyboard.press("Escape");
+            expect(await place(tab, "board") && await until(tab, () => !document.querySelector(".tb").checkVisibility()), "Escape doesn't lead to the board, or the map stays there");
+            expect(!errors.length, `keys: ${errors}`);
+            await own.close();
+
+        };
+
+        // without 3D, and when the room goes
+        const alone = async () => {
+
+            const flat = await open({more: "&nogl"}, PLAN);
+            expect(!flat.asked().some((n) => /\/engine\/|index\.pck/.test(n)) && (await laid(flat.tab)).ink === 5, "without 3D there is no map table, or the engine is fetched");
+            await flat.own.close();
+            // no numbers at all: the map and the lines are there, and it says why nobody else is
+            now.missing = /^\/raw\//;
+            const bare = await visit("#/board", {more: "&nogl"});
+            expect(await until(bare.tab, () => /No heroes came in/.test(document.querySelector(".tb > p")?.textContent) && document.querySelector(".ms-map").naturalWidth > 0), "without numbers the map table doesn't say why nobody is there");
+            now.missing = null;
+            await bare.own.close();
+            const lost = await open({size: [1000, 625]}, PLAN);
+            await room(lost.tab);
+            await there(lost.tab);
+            await lost.tab.evaluate(() => document.querySelector("#office canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
+            expect(await room(lost.tab, "gone") && await lost.tab.evaluate(() => document.querySelector(".tb-map").checkVisibility({visibilityProperty: true, opacityProperty: true}) && /gradient/.test(getComputedStyle(document.querySelector(".tb")).backgroundImage)), "when the room is lost the map goes with it");
+            expect(!flat.errors.length && !lost.errors.length, `alone: ${[...flat.errors, ...lost.errors]}`);
+            await lost.own.close();
+
+        };
+
+        // SOME=wide,phone,tall,low,small,old,keys,alone takes fewer
+        const all = {wide: () => draws([1440, 900], false), phone: () => draws([390, 844], true), tall: () => draws([768, 1024], true), low: () => draws([844, 390], true), small: () => draws([1000, 625], false), old, keys, alone};
         for(const [name, f] of Object.entries(all))
             if(!process.env.SOME || process.env.SOME.split(",").includes(name))
                 await f();
@@ -2159,7 +2457,7 @@ try {
     fs.mkdirSync(shots, {recursive: true});
     await files();
     for(const [name, part] of Object.entries(parts))
-        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall", "reel"].includes(name) : process.env.ONLY.split(",").includes(name)) {
+        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall", "reel", "plan"].includes(name) : process.env.ONLY.split(",").includes(name)) {
 
             const from = Date.now();
             await part();

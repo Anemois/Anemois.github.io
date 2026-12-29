@@ -38,7 +38,7 @@ const versions = [1, 2].map((v) => {
 });
 // what the server has: the page of one version, the scripts and styles of some
 const now = {page: 1, files: [1], cut: false, scripts: "max-age=86400", fetched: null, pages: 0};
-const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"};
+const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"};
 const server = http.createServer((req, res) => {
 
     if(now.cut)

@@ -64,6 +64,28 @@ try {
         same([forward("#/players?q=Lash").name, forward("#/players?q=12").name], ["Lash", null], "old links: a searched hero's name is lost");
 
     }
+    // the plan on the map table: an old one comes back to the letter, a new one has everyone beside the map, and a board that doesn't know `off` may move them
+    {
+
+        const {freshPieces, readPlan, writePlan} = await load("deadlock/next/data/plan.js");
+        const pool = Array.from({length: 20}, (_, i) => i + 1), kept = new Map(), storage = {getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v)}, now = () => JSON.parse(kept.get("dl-board-v1"));
+        same(readPlan(storage, pool).pieces.map((p) => p.off), Array(12).fill(true), "plan: a first visit finds heroes on the map");
+        const old = {toks: freshPieces(pool).map((p, i) => ({h: 20 - i, x: +(i / 12).toFixed(4), y: 0.5})), ink: [{k: "pen", c: "t1", p: [[0.1, 0.2], [0.3, 0.4]]}, {k: "pin", c: "silver", p: [[0.5, 0.5]]}]};
+        kept.set("dl-board-v1", JSON.stringify(old));
+        const plan = readPlan(storage, pool);
+        same(plan.pieces.some((p) => p.off), false, "plan: heroes of an old plan stand beside the map");
+        writePlan(storage, plan);
+        same(now(), old, "plan: an old plan changes on the way through");
+        const rows = freshPieces(pool);
+        Object.assign(plan.pieces[3], {x: rows[3].x, y: rows[3].y, off: true});
+        writePlan(storage, plan);
+        same([now().toks[3].off, readPlan(storage, pool).pieces.map((p) => !!p.off).indexOf(true)], [1, 3], "plan: a hero beside the map doesn't stay there");
+        const moved = now();
+        moved.toks[3].x = 0.77;
+        kept.set("dl-board-v1", JSON.stringify(moved));
+        same(readPlan(storage, pool).pieces[3].off, undefined, "plan: a hero another board has moved stands beside the map");
+
+    }
     // ink drawn on a match on the old board is carried over once, and the original is left alone
     {
 

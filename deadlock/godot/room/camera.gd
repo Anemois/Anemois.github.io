@@ -99,6 +99,11 @@ func _walk(t: float, path: Curve3D, before: Dictionary, there: Dictionary) -> vo
 	# (by angles, not from point to point: the point between two walls may lie right before the eye)
 	var turned := ease(minf(1.0, t * 1.35), -1.8)
 	var last: Vector3 = there.turn
+	if there.watched:
+		var to: Vector3 = there.look - global_position
+		# (only as far as it lies ahead: whoever comes over it from behind looks straight down)
+		var ahead := maxf(0.0, -to.x * sin(last.y) - to.z * cos(last.y))
+		last.x = maxf(last.x, atan2(to.y, ahead))
 	# from one thing one bends over to another: the head comes up on the way
 	var rise := maxf(0.0, -0.45 - (before.turn.x + last.x) / 2) * sin(PI * turned)
 	rotation = Vector3(lerpf(before.turn.x, last.x, turned) + rise, lerp_angle(before.turn.y, last.y, turned), 0)
@@ -131,6 +136,7 @@ func _view(place: String) -> Dictionary:
 	var view := _at(place).view(screen.x / maxf(1.0, screen.y))
 	# up and down, and round: the horizon stays level
 	var way: Vector3 = (view.look - view.eye).normalized()
+	view.watched = _at(place).watched
 	view.turn = Vector3(asin(way.y), atan2(-way.x, -way.z), 0)
 	return view
 

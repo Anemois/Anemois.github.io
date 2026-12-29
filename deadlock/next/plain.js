@@ -91,7 +91,7 @@ export function openPlain({ root, caseFile, room = false }) {
     };
     // a match's Board: the map with everyone on it at the address's second, steps to the next event. `named`:
     // the heroes' names came after it was laid
-    const table = {
+    const boards = {
         open: (F, q, how) => (board = { F, q, ...how }),
         named(lookups) {
 
@@ -106,7 +106,7 @@ export function openPlain({ root, caseFile, room = false }) {
     const art = !!window.godot;
     const files = {
         player: fileKind("player", { caseFile, art, names: (id) => stations.players?.nameOf(id) || "" })(desk), hero: fileKind("hero", { caseFile, art })(desk),
-        match: fileKind("match", { caseFile, art, board: table })(desk), item: fileKind("item", { caseFile, art, bagOf: () => null })(desk),
+        match: fileKind("match", { caseFile, art, board: boards })(desk), item: fileKind("item", { caseFile, art, bagOf: () => null })(desk),
     };
 
 
@@ -233,53 +233,59 @@ export function openPlain({ root, caseFile, room = false }) {
     // objects of the Godot room that show a page's document themselves (bridge.js): page -> {show, leave}, and `takes` where
     // an address of theirs may still be a paper
     const stations = {};
-    // The match projector is one from the start, with a room or without (reels.js): a script and a style of its own, which come when someone goes
-    // there, or is about to
-    const film = {
-        its: null, coming: null, wanted: false, tell: null,
-        come: () => (film.coming ||= Promise.all([part(() => import("./reels.js")), objectStyles()]).then(([m]) => {
+    // The match projector (reels.js) and the map table (table.js) are that from the start, with a room or without: a script and a style of their
+    // own, which come when someone goes there, or is about to. `open`: -> what the script gives
+    const early = (open) => {
 
-            film.its = m.openReels({ caseFile, turn });
-            film.its.room(film.tell);
-            return film.its;
+        const one = {
+            its: null, coming: null, wanted: false, tell: null,
+            come: () => (one.coming ||= Promise.all([part(open), objectStyles()]).then(([its]) => {
 
-        }).catch((e) => {
+                one.its = its;
+                its.room(one.tell);
+                return its;
 
-            film.coming = null;
-            throw e;
+            }).catch((e) => {
 
-        })),
-        async show() {
+                one.coming = null;
+                throw e;
 
-            film.wanted = true;
-            if(!film.its)
-                try {
+            })),
+            async show() {
 
-                    await film.come();
+                one.wanted = true;
+                if(!one.its)
+                    try {
 
-                }
-                catch {
+                        await one.come();
 
-                    return window.lost?.();
+                    }
+                    catch {
 
-                }
-            return film.wanted ? film.its.show() : undefined;
+                        return window.lost?.();
 
-        },
-        leave() {
+                    }
+                return one.wanted ? one.its.show() : undefined;
 
-            film.wanted = false;
-            film.its?.leave();
+            },
+            leave() {
 
-        },
-        // for bridge.js: a word to the room, and what the room says; which match goes to the desk and which comes back
-        room: (tell) => (film.tell = tell, film.its?.room(tell)),
-        lay: (m) => film.its?.lay(m),
-        pick: (id) => film.its?.pick(id) ?? null,
-        back: (id) => film.its?.back(id),
+                one.wanted = false;
+                one.its?.leave();
+
+            },
+            // for bridge.js: a word to the room, and what the room says
+            room: (tell) => (one.tell = tell, one.its?.room(tell)),
+            lay: (m) => one.its?.lay(m),
+        };
+        return one;
+
     };
+    // (of the film also: which match goes to the desk and which comes back)
+    const film = Object.assign(early(() => import("./reels.js").then((m) => m.openReels({ caseFile, turn }))), { pick: (id) => film.its?.pick(id) ?? null, back: (id) => film.its?.back(id) });
+    const table = early(() => import("./table.js").then((m) => m.openTable({ caseFile })));
     if(art)
-        stations.matches = film;
+        Object.assign(stations, { matches: film, board: table });
 
 
     // back at the board, and once the camera is there too, the keyboard is on the lead it followed
@@ -460,7 +466,7 @@ export function openPlain({ root, caseFile, room = false }) {
 
     show();
     return {
-        show, turn, typed, whole, desk: laid, clues: pinned, film,
+        show, turn, typed, whole, desk: laid, clues: pinned, film, table,
         // an object of the room shows `page` from now on; without one the paper does again
         lend(page, station) {
 

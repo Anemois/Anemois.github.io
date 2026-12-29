@@ -46,7 +46,7 @@ const QUIET_MS = 1500;
 
 // ------------------------------------------------------------ the recorded servers
 
-const TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm"};
+const TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".wasm": "application/wasm"};
 const br = (body) => zlib.brotliCompressSync(body, {params: {[zlib.constants.BROTLI_PARAM_QUALITY]: 5}});
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let asked = 0;
@@ -317,6 +317,8 @@ const SCREENS = {
     match: [`#/match/${MATCH}`, `document.querySelector(".mf-player")`, READY],
     souls: [`#/match/${MATCH}?tab=souls`, `document.querySelector(".page[data-sheet]")`, READY],
     matches: ["#/matches", `document.querySelector(".rl-match, .pl-reels li")`, `document.querySelector(".rl-match, .pl-reels li")`],
+    // the map, then the heroes beside it (before goal 19: one drawing of both)
+    table: ["#/board", `document.querySelector(".pl-map") || document.querySelector(".ms-map")?.complete`, `document.querySelector(".pl-map, .tb-hero img")`],
     pro: ["#/pro", `document.querySelector(".wr-strip")`, `document.querySelector(".wr-strip")`],
     ladder: ["#/leaderboard", `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr")`, `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr")`],
     shelf: ["#/items", `document.querySelector(".ev-list table, .ev-list ol")`, `document.querySelector(".ev-list table, .ev-list ol")`],
