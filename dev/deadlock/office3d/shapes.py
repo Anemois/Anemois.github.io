@@ -5,6 +5,7 @@ picture lies on it, skins.py), its tone (0 black to 1 white), its gloss and its 
 of a piece end up in one mesh.
 """
 
+import functools
 import math
 import random
 
@@ -12,6 +13,8 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector
 
+import assets
+import scans
 import skins
 
 PI = math.pi
@@ -141,15 +144,41 @@ class Room:
             bm.faces.new((front[j], back[j], back[i], v))
         return self.add(bm, look, at, turn, bake=False)
 
-    def disc(self, radius, look, at, rect, sides=36):
-        """A round card facing +z."""
-        bm = bmesh.new()
-        uv = bm.loops.layers.uv.new("detail")
-        f = bm.faces.new([bm.verts.new((math.cos(2 * PI * i / sides) * radius, math.sin(2 * PI * i / sides) * radius, 0)) for i in range(sides)])
-        for l in f.loops:
-            x, y = 0.5 + l.vert.co.x / radius / 2, 0.5 - l.vert.co.y / radius / 2
-            l[uv].uv = (rect[0] + (rect[2] - rect[0]) * x, rect[1] + (rect[3] - rect[1]) * y)
-        return self.add(bm, look, at, uv="own")
+    def model(self, name, tris, at=(0, 0, 0), turn=0.0, size=1.0, only=None, glass=None, other=None):
+        """A scanned model (scans.py), cut down to about `tris` triangles, its foot where it has it. `turn`: about y,
+        or all three; `size`: one number or three;
+        `only`: the names of its objects to take; `glass`: the look of what has no picture; `other`: (middle, normal) of a face, in the
+        model's own metres -> a Look laid on it instead of the model's picture, or None."""
+        turn = turn if isinstance(turn, tuple) else (0, turn, 0)
+        size = Vector(size if isinstance(size, tuple) else (size,) * 3)
+        _, places, light, gloss = scans.MODELS[name]
+        mesh = _model(name, tris, only and tuple(only))
+        groups = {}
+        for f in mesh.polygons:
+            material = mesh.materials[f.material_index].name.split(".")[0]
+            # (textured with nothing: glass)
+            key = scans.part(name, material) if material in scans._materials(name) else None
+            look = other and other(f.center, f.normal)
+            groups.setdefault((material if key is not None else None, key, look), set()).add(f.index)
+        for (material, key, look), faces in groups.items():
+            bm = bmesh.new()
+            bm.from_mesh(mesh)
+            bm.faces.ensure_lookup_table()
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index not in faces], context="FACES")
+            for v in bm.verts:
+                v.co = Vector(c * s for c, s in zip(v.co, size))
+            if look or key is None:
+                self.add(bm, look or glass, at, turn, angle=40)
+                continue
+            uv, (x0, y0, x1, y1) = bm.loops.layers.uv["detail"], (c / 128 for c in places[key])
+            edge = 0.6 / scans.N
+            for f in bm.faces:
+                for l in f.loops:
+                    u, v = l[uv].uv
+                    l[uv].uv = (min(x1 - edge, max(x0 + edge, x0 + (x1 - x0) * u)), min(y1 - edge, max(y0 + edge, y0 + (y1 - y0) * (1 - v))))
+            tone = scans.painted(name, material)[1] * light
+            self.add(bm, Look(scans.MODELS[name][0], tone, gloss), at, turn, uv="own", angle=40)
+        return self
 
     def turned(self, outline, look, at=(0, 0, 0), turn=(0, 0, 0), sides=20, squash=1.0, bend=None, angle=35, grain="y"):
         """Turned on a lathe about y. `outline`: [(radius, y)...] from the bottom up."""
@@ -209,15 +238,43 @@ class Room:
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         return self.add(bm, look, angle=60)
 
-    def sheet(self, rows, look, at=(0, 0, 0), turn=(0, 0, 0), closed=True, angle=70):
-        """A skin over rows of points (cloth, a hat): every row has as many points."""
-        bm = bmesh.new()
-        verts = [[bm.verts.new(p) for p in row] for row in rows]
-        n = len(rows[0])
-        for a, b in zip(verts, verts[1:]):
-            for k in range(n if closed else n - 1):
-                bm.faces.new((a[k], b[k], b[(k + 1) % n], a[(k + 1) % n]))
-        return self.add(bm, look, at, turn, angle=angle, grain="y")
+
+@functools.cache
+def _model(name, tris, only):
+    """The model as one mesh in Godot's axes."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=assets.model(name))
+    new = [o for o in bpy.data.objects if o not in before]
+    parts = [o for o in new if o.type == "MESH" and (not only or o.name.split(".")[0] in only)]
+    for o in parts:
+        o.data = o.data.copy()
+        o.data.transform(Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1))) @ o.matrix_world)
+        o.parent, o.matrix_world = None, Matrix()
+        for layer in list(o.data.color_attributes):
+            o.data.color_attributes.remove(layer)
+        for layer in list(o.data.uv_layers)[1:]:
+            o.data.uv_layers.remove(layer)
+        o.data.uv_layers[0].name = "detail"
+    with bpy.context.temp_override(active_object=parts[0], selected_editable_objects=parts, selected_objects=parts):
+        bpy.ops.object.join()
+    o = parts[0]
+    count = sum(len(f.vertices) - 2 for f in o.data.polygons)
+    if count > tris:
+        fewer = o.modifiers.new("fewer", "DECIMATE")
+        fewer.ratio = tris / count
+        with bpy.context.temp_override(object=o, active_object=o):
+            bpy.ops.object.modifier_apply(modifier="fewer")
+    mesh = o.data
+    print(f"{name}: {len(mesh.polygons)} faces, x {_span(mesh, 0)} y {_span(mesh, 1)} z {_span(mesh, 2)}", flush=True)
+    mesh.use_fake_user = True
+    for o in [o for o in bpy.data.objects if o not in before]:
+        bpy.data.objects.remove(o)
+    return mesh
+
+
+def _span(mesh, axis):
+    all_ = [v.co[axis] for v in mesh.vertices]
+    return f"{min(all_):.3f}..{max(all_):.3f}"
 
 
 def _between(p, t):

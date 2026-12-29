@@ -4,7 +4,7 @@ extends SceneTree
 
 const PLACES: Array[String] = ["board", "cabinet", "drawer", "desk", "lineup", "projector", "table", "shelf", "wanted", "wire", "typewriter"]
 ## a walk may lean over these, never go through them
-const SOLID: Array[String] = ["Desk", "Lamp", "Things", "Chair", "Client", "Cabinet", "Stand", "Books", "Boxes", "Hanging", "Fan"]
+const SOLID: Array[String] = ["Desk", "Lamp", "Things", "Chair", "Cabinet", "Shelf", "Table"]
 
 var _said: Array[Dictionary] = []
 var _failed := 0

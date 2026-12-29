@@ -11,7 +11,7 @@ uniform float nearer = 1.0;
 // toward the lamp over the cabinet, as strong as there
 const vec3 LAMP = vec3(-0.158, 0.841, 0.517);
 // the desk's own lamp and the light over it (lights.py)
-const vec3 BULB = vec3(-0.35, 1.13, 1.24);
+const vec3 BULB = vec3(-0.45, 1.07, 1.26);
 const vec3 OVER = vec3(-0.43, 2.3, 0.99);
 
 varying vec3 at;

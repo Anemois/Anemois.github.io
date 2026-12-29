@@ -77,11 +77,15 @@ opens the sources unpacked.
 `godot.html` is the board on the wall as the menu, and the plain page's papers, with the room of `godot/` behind them. `next/engine.js` fetches and starts our own small engine
 (`engine/`, made by `dev/deadlock/engine/build.sh`), `next/bridge.js` and `godot/bridge.gd` are the two ends of the line between page and room.
 
-- **What stands still has its light painted on.** `dev/deadlock/office3d/` models it (`things.py`), lights it (`lights.py`), draws its
-  surfaces (`skins.py`) and works the light out once (`bake.py`, Blender as a Python package): `python3 dev/deadlock/room.py light draft`
-  takes a minute and is grainy, `room.py light` is the real one (12 minutes on 4 cores: look at a draft first). It writes `godot/room/still.scn`, `web/light.webp` and
+- **What stands still has its light painted on.** `dev/deadlock/office3d/` puts it together (`things.py`), lights it (`lights.py`)
+  and works the light out once (`bake.py`, Blender as a Python package): `python3 dev/deadlock/room.py light draft`
+  takes a minute and is grainy, `room.py light` is the real one (13 minutes on 4 cores: look at a draft first). It writes `godot/room/still.scn`, `web/light.webp` and
   `web/skins.webp`; never edit those. All of it shares `look/still.gdshader`; a new thing is a function in `things.py`, about one
   draw call a piece. The page unpacks the two pictures (`engine.js`), as our engine can't read .webp.
+- **Its surfaces and furniture are scans** (`scans.py`, fetched by `assets.py`, listed in `ASSETS.md`), never drawn. A surface repeats and holds only how
+  much lighter or darker than its middle a point is; a model has its own picture in a layer and is cut down by `Room.model` (a thousand triangles
+  are about 24 KB of index.pck). Bumps and creases are painted into both. What is looked at from near (a desk's top) gets a surface instead of the model's coarse picture (`other=`).
+  A lamp's light starts under its glass, which would hold it back. The order of the layers (`skins.NAMES`) is also in `still.gdshader` (`MODELS`, `CARDS`, `LEADS`).
 - **The board is a page first.** `next/boardplan.js` says how it is looked at and where its eight leads hang; the page's links
   (`papers/clues.js`, `css/board.css`), the model (`things.py`) and the room's place `board` (held to it by `test/run.gd`) all go by it.
   `web/still-wide.webp` and `still-tall.webp` are the room's own picture of it, shown until the room is there, or for good without 3D.

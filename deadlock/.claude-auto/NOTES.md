@@ -6,7 +6,7 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Run environment
 
-- deadlock-api and its picture host answer since Dec 29 (use a browser user agent), and so do Godot's asset library, Poly Haven and ambientCG;
+- deadlock-api and its picture host answer since Dec 29 (use a browser user agent), and so do Godot's asset library and Poly Haven (ambientCG's list too, but its downloads come from a host that is refused);
   deadlock.wiki and kenney.nl refuse automated visits. Tests show the heroes' real pictures (`heroart.mjs`), never a drawn one. Refused from the sandbox:
   the site's own addresses (csie.ntu.edu.tw, anemois.github.io): how the live server
   compresses and caches can't be checked from here.
@@ -28,7 +28,7 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   `node dev/deadlock/record.mjs <folder>` (half a minute, records about 200 answers once).
 - `real.mjs` needs a folder until deadlock-data exists locally, and exits 1 on known data warnings (paths not timed
   from 0:00, lethal damage without group names); look for errors instead.
-- `room.py set` makes the line-up's wall (2 minutes alone). `room.py light` puts Blender (`pip install bpy`, 5.3.1, seconds) in `/tmp/office3d/blender`; it uses all cores, so measure nothing meanwhile.
+- `room.py set` makes the line-up's wall (2 minutes alone). `room.py light` puts Blender (`pip install bpy`, 5.3.1, seconds) in `/tmp/office3d/blender`; it uses all cores, so measure nothing meanwhile. Stopping it leaves `bake.py` running: stop that too.
 - Study sets live under `/mnt/project-files/deadlock-auto/study-*`.
 
 ## Known and not fixed (three.js office)
@@ -38,6 +38,12 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 14: the room in real surfaces.** Scanned walls, floor, steel, wood, leather and linen (`scans.py`) and nine scanned models in place of the drawn and boxed
+  ones; whatever couldn't be made to look real is gone. Eight drafts, then the light (13 minutes). In turns with goal 13b's code on this slower machine, the line-up opened directly: PC 3.9 and 3.8 s (13b: 3.9 and 4.1),
+  a phone's line 9.6 and 9.6 (10.3 and 9.9), the next visit about the same (2.2 and 5.9; 2.1 and 5.8). Pictures and index.pck 1.34 MB as before; the board's first visit 118 KB (129), as its stills got lighter. For goal 15:
+  the board's linen, frame and three lamps stand; only the leads and their labels are the old look. For goal 16: `cardboard_box_01` on the cabinet is blurred on a phone, where the camera is nearest. For goal 17:
+  the folder's cover is plain now, with room for the hero's art. For goals 18, 22, 23: bare walls in lamplight wait there, tuned with drafts only. Passes: `check`, `smoke`, `data`, `update` and every part of `godot.mjs`,
+  one at a time. Not run: `office.mjs`, `browser.mjs`, `pages.mjs`, as today's page shares nothing that changed
 - **Dec 29, goal 13b: the new look, on the line-up.** The heroes' own pictures in colour, each on a stone plinth as high as they win, before a scanned wall under
   scanned lamps; the figures in coats are gone. Tried first: pale and dark wall, wood and stone, pictures in grey and in colour. Grey lost: heads sink into the wall.
   On a PC's line the room after 2.6 s (goal 13: 2.7), the line-up opened directly 2.8 (2.9), its first hero 2.8 (3.2); a phone's line 6.4 and 6.9 (6.4, 6.8; budget 6). The board's first
@@ -62,11 +68,3 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   The light was made again (13 minutes); the home view differs from goal 10's by grain only (1.1 of 255 on average, its brightness the same). New: `ONLY=cabinet` (`SOME=`), `search`, `found` in `godot.mjs`.
   For goal 12: `_files` in `cabinet.gd` are single nodes to lift out, `pick` in `cabinet.js` knows which. Weakest: on a phone the names are small (13 to 15 px, long ones about 10). Not run: the 3D parts of
   `office.mjs`, as today's page only got new file names and unused styles; its plain addresses pass. Seen: `godot.mjs` parts run side by side can fail on "at rest"; alone they pass.
-- **Dec 29, goal 10: the board as the menu.** Links in the page over a still picture the room took of itself; the room fades in over it. Usable after 0.1 s
-  (0.5 on a phone's line), 5 files, 127 KB, 2 requests; the room after 2.7 s (goal 9 on the same machine 2.3), again 1.2 (1.1), a phone's line 8.1 and 4.0 s (8.0, 4.0;
-  budget 6). 18 things more in the scene, half of them drawn; the light 13 minutes.
-  Both boards are lit in one picture (`bake.py`: the wide one with the room, then the tall one alone). New in `godot.mjs`: `board` (seven window sizes, still
-  against room), `leads` (eight leads by mouse, finger, keyboard, with and without the room), `still`, `visitor`. For goal 11: the camera's walk is
-  seen for 0.4 s before the paper is laid over it (`data-walk` in `css/board.css`); replace that where the object itself brings the paper. For goal 12:
-  the open cases need their rack, and `#/desk` alone still shows a plain list of links. Not run:
-  the 3D parts of `office.mjs` but `room` (addresses pass on the plain page), as today's page only got new file names and 3 KB of unused styles.

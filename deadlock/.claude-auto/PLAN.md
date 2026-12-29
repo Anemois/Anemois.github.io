@@ -383,10 +383,15 @@ pictures in grey the heads sink into the wall and nobody is known at a glance, i
 Everything that goes into the room follows "Look". The moves, addresses, data and papers of goals 9 to 13 stay. One goal, one hour.
 
 13b. **The look, proven on the line-up.** Heroes as they are painted, in colour, each on a stone plinth as high as they win. Status: done
-    Dec 29, on claude-auto; **the owner judges it before the next goal starts**
+    Dec 29, on claude-auto. **The owner approved this look on Dec 29 ("yes, redo everything")**: it holds for every goal below
 14. **The room in real surfaces.** Scanned plaster, wood, floor, steel and leather in place of the drawn ones (`skins.py`, same 512 px sheets, so no
     more bytes), and the darkest thing first: fewer, larger pools of light. Then real models for what is seen most from the home view: lamp,
-    chair, hat, telephone (or nothing in their place). Done when: no box or drawn noise is seen from any place, and the room is there no later than before
+    chair, hat, telephone (or nothing in their place). Done when: no box or drawn noise is seen from any place, and the room is there no later than before.
+    Status: done Dec 29, on claude-auto. Walls, floor, steel, wood, leather and the board's linen are scans, and the desk, its lamp, the chair, the camera, the cartons and the
+    factory lamps are scanned models, in the same bytes as before. Gone: panelling, hat, telephone, coat, radiator, fan, clock, carpet, bookcase, and whatever was drawn on the
+    drawers and folders. Light: the board under three lamps, then the desk, then the street through the blinds beside the board, no longer across it. Changes to
+    the text above: the places without their thing yet have a bare wall in lamplight, but the shelf (`steel_frame_shelves_03`) and the map table (`painted_wooden_table`) stand there. The
+    filing cabinet and the door are still our own shapes, in scanned steel and wood; the leads' drawings are goal 15's
 15. **The board.** The eight leads as the menu: real art on them (a hero, an item, the map), names in the new type, larger; one of them, the
     player search, stands out. Done when: a stranger says what each lead opens after three seconds, at 1440 and 390 px, and the board's first visit stays under 130 KB
 16. **The cabinet.** A scanned or modelled steel cabinet; the name typed large; a folder's tab with name, rank and rank picture that read at 390 px

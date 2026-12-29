@@ -196,7 +196,7 @@ spot_angle = 17
 spot_angle_attenuation = 0.6
 
 [node name="lamp" type="SpotLight3D" parent="Lamps"]
-transform = Transform3D(0.58817, 0.53083, -0.61014, -0, 0.75444, 0.65637, 0.80874, -0.38606, 0.44374, -0.35, 1.115, 1.24)
+transform = Transform3D(0.58817, 0.53083, -0.61014, -0, 0.75444, 0.65637, 0.80874, -0.38606, 0.44374, -0.45, 1.07, 1.26)
 light_energy = 1.11
 light_cull_mask = 2
 spot_range = 2.08

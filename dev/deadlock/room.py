@@ -3,7 +3,7 @@
 
     python3 dev/deadlock/room.py check     script errors, 10 s of the room, then test/run.gd
     python3 dev/deadlock/room.py build     check, then deadlock/web/index.pck
-    python3 dev/deadlock/room.py light     models the still things and works out their light (office3d/, 12 minutes);
+    python3 dev/deadlock/room.py light     models the still things and works out their light (office3d/, 13 minutes);
                                            `light draft` in one minute, coarse and grainy; `light same` keeps the last light of
                                            this machine: for another tone or skin
     python3 dev/deadlock/room.py set       photographs the line-up's own wall, lamps and plinth (office3d/lineup.py, 2 minutes)
@@ -28,7 +28,7 @@ import kit  # noqa: E402
 PROJECT = ROOT / "deadlock/godot"
 WEB = ROOT / "deadlock/web"
 LIMIT = 1.5e6
-PICTURES = {"light": 84, "skins": 64}
+PICTURES = {"light": 78, "skins": 57}
 # what a station brings along when it is first visited; not in the limit above
 LATER = {"lineup": 82}
 WORK = Path("/tmp/office3d")
