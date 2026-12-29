@@ -31,12 +31,13 @@ export function godotFiles(root) {
 export const stillOf = (root) => hashOf(["index.pck", "light.webp", "skins.webp"].map((name) => createHash("sha256").update(fs.readFileSync(path.join(root, "deadlock/web", name))).digest("hex")).join() + JSON.stringify(BOARD));
 
 
-// godot.html with the engine's and the room's files, and the board's leads, as they are now
+// godot.html with the engine's and the room's files, the board's leads and the desk's style, as they are now
 const PLAN = /(<style id="board-plan">)[^]*?(<\/style>)/, LINKS = /(<nav\s+id="clues"[^>]*>)[^]*?(<\/nav>)/;
-export function withRoom(root, html) {
+const DESK = /(<style id="desk-style">)[^]*?(<\/style>)/;
+export function withRoom(root, html, {desk}) {
 
     const files = godotFiles(root);
-    return html.replace(GODOT, () => `window.godot = ${JSON.stringify(files)};`).replace(PLAN, (_, a, b) => a + cluesStyle(BOARD, files.still) + b).replace(LINKS, (_, a, b) => a + cluesLinks(LEADS) + b);
+    return html.replace(DESK, (_, a, b) => a + desk + b).replace(GODOT, () => `window.godot = ${JSON.stringify(files)};`).replace(PLAN, (_, a, b) => a + cluesStyle(BOARD, files.still) + b).replace(LINKS, (_, a, b) => a + cluesLinks(LEADS) + b);
 
 }
 
@@ -87,7 +88,7 @@ export function packProblems(root) {
         if(fs.readFileSync(at(page), "utf8").match(LINE)?.[1] !== JSON.stringify(made.page))
             said.push(`deadlock/${page} doesn't name the packed files: ${REPACK}`);
     const html = fs.readFileSync(at("godot.html"), "utf8");
-    if(![GODOT, PLAN, LINKS].every((x) => x.test(html)) || withRoom(root, html) !== html)
+    if(![GODOT, PLAN, LINKS, DESK].every((x) => x.test(html)) || withRoom(root, html, made) !== html)
         said.push(`deadlock/godot.html doesn't have the engine, the room or the board's leads as they are: ${REPACK}`);
     if(JSON.parse(fs.readFileSync(at("web/still.json"), "utf8")).of !== stillOf(root))
         said.push(`deadlock/web/still-*.webp show another room than the one there now: run ONLY=still node dev/deadlock/godot.mjs, then ${REPACK.slice(4)}`);

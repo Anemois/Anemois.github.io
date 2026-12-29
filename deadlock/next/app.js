@@ -22,6 +22,10 @@ import { allKinds } from "./kinds.js";
 const LATER = 1500;
 
 
+// whether the Godot room can come at all: otherwise the plain page keeps its own layout
+const canRoom = () => !!(window.WebGL2RenderingContext && window.DecompressionStream && !navigator.connection?.saveData);
+
+
 // whether this browser can draw WebGL at all, without keeping the test context
 function hasWebGL() {
 
@@ -83,7 +87,7 @@ async function start() {
         root.hidden = false;
         document.body.dataset.office = "plain";
         const { openPlain } = await part(() => import("./plain.js"));
-        shown = openPlain({root, caseFile});
+        shown = openPlain({root, caseFile, room: !!godot && canRoom()});
         window.addEventListener("hashchange", () => {
 
             settleAddress(caseFile, () => shown.show());
@@ -95,8 +99,13 @@ async function start() {
     if(!with3D) {
 
         await flat();
-        if(godot)
-            shown.typed.then(() => part(() => import("./bridge.js"))).then((m) => m.openRoom({host, files: godot, whole: shown.whole, pages: shown, caseFile})).catch((e) => console.warn("no room:", e.message));
+        if(godot && canRoom())
+            shown.typed.then(() => part(() => import("./bridge.js"))).then((m) => m.openRoom({host, files: godot, whole: shown.whole, pages: shown, caseFile})).catch((e) => {
+
+                console.warn("no room:", e.message);
+                shown.desk?.close();
+
+            });
 
     }
     else

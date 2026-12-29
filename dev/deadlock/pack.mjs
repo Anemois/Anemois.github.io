@@ -97,10 +97,11 @@ const {output} = await bundle.generate({
 
     }}],
 });
-const css = await esbuild.build({entryPoints: [path.join(next, "css/all.css")], bundle: true, minify: true, write: false, metafile: true, charset: "utf8", absWorkingDir: site});
-const style = css.outputFiles[0].text;
+const styleOf = (name) => esbuild.build({entryPoints: [path.join(next, "css", name)], bundle: true, minify: true, write: false, metafile: true, charset: "utf8", absWorkingDir: site});
+// the page's style, the one of the Godot room's objects, and what godot.html itself holds for an open file
+const css = [await styleOf("all.css"), await styleOf("room.css"), await styleOf("desk.css")], [style, objects, desk] = css.map((x) => x.outputFiles[0].text);
 
-const files = {[`page.${hashOf(style).slice(0, 8)}.css`]: style};
+const files = {[`page.${hashOf(style).slice(0, 8)}.css`]: style, [`objects.${hashOf(objects).slice(0, 8)}.css`]: objects};
 for(const x of output)
     files[x.fileName] = x.code;
 const names = Object.fromEntries(output.map((x) => [x.name, x]));
@@ -110,10 +111,10 @@ if(strange.length)
     throw new Error(`more scripts than expected: ${strange.map((x) => x.fileName)}`);
 // what index.html has to know: the style, the start, and every script each part needs beside the start
 const url = (name) => `./pack/${name}`;
-const pack = {css: url(Object.keys(files)[0]), start: url(names.start.fileName),
+const pack = {css: url(Object.keys(files)[0]), objects: url(Object.keys(files)[1]), start: url(names.start.fileName),
     ...Object.fromEntries(parts.map((k) => [k, [names[k], ...names[k].imports.map((f) => output.find((x) => x.fileName === f))].filter((x) => x !== names.start).map((x) => url(x.fileName))]))};
-const sources = [...new Set([...bundle.watchFiles, ...Object.keys(css.metafile.inputs).map((f) => path.join(site, f)), fileURLToPath(import.meta.url)])].map(nameOf).sort();
-const made = {page: pack, files: Object.fromEntries(Object.entries(files).map(([name, text]) => [name, hashOf(text)])), from: Object.fromEntries(sources.map((name) => [name, hashOf(fs.readFileSync(path.join(site, name), "utf8"))]))};
+const sources = [...new Set([...bundle.watchFiles, ...css.flatMap((x) => Object.keys(x.metafile.inputs)).map((f) => path.join(site, f)), fileURLToPath(import.meta.url)])].map(nameOf).sort();
+const made = {page: pack, files: Object.fromEntries(Object.entries(files).map(([name, text]) => [name, hashOf(text)])), desk: desk.trim(), from: Object.fromEntries(sources.map((name) => [name, hashOf(fs.readFileSync(path.join(site, name), "utf8"))]))};
 await bundle.close();
 
 const pages = PAGES.map((name) => {
@@ -122,7 +123,7 @@ const pages = PAGES.map((name) => {
     if(!LINE.test(html))
         throw new Error(`deadlock/${name} has no line window.pack = {...};`);
     const now = html.replace(LINE, () => `window.pack = ${JSON.stringify(pack)};`);
-    return {file, html, now: name === "godot.html" ? withRoom(site, now) : now};
+    return {file, html, now: name === "godot.html" ? withRoom(site, now, made) : now};
 
 });
 // the folder holds nothing but what this script writes

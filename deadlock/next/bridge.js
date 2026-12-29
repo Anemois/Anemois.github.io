@@ -6,9 +6,12 @@
 // size starts it again.
 
 import { fetchEngine, startEngine } from "./engine.js";
-import { placeFromHash } from "./address.js";
+import { placeFromHash, fileFromHash } from "./address.js";
 import { openCabinet } from "./cabinet.js";
 
+// the style of what shows papers of its own beside the desk (css/room.css)
+const styles = () => new Promise((come, fail) => document.head.append(Object.assign(document.createElement("link"),
+    { rel: "stylesheet", href: window.roomStyle, onload: come, onerror: () => fail(new Error("the room's style didn't come")) })));
 // a room that has all its files and still doesn't draw is given up for this visit
 const PATIENCE = 15000;
 
@@ -17,14 +20,15 @@ const PATIENCE = 15000;
 // openPlain gave, for the objects that show a page's document themselves. Done when the room is there, fails when it never will be
 export async function openRoom({ host, files, whole, pages, caseFile }) {
 
-    if(!window.WebGL2RenderingContext || !window.DecompressionStream || navigator.connection?.saveData)
-        return;
-    const [got] = await Promise.all([fetchEngine(files), whole]);
+    const [got] = await Promise.all([fetchEngine(files), whole, styles()]);
     // Godot looks its canvas up by this id
     const canvas = Object.assign(document.createElement("canvas"), { id: "room" });
     const clues = document.getElementById("clues");
     // `over`: the lead under the pointer or finger, `out`: the one the room holds out
     let engine = null, ear = null, place = null, gone = false, over = "", out = "", cabinet = null;
+    // the file whose folder lies on the desk, or is on its way there
+    let lying = "";
+    const { desk } = pages;
 
     const tell = (is, more) => {
 
@@ -35,6 +39,22 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
     const go = (cut) => {
 
         const at = placeFromHash(), to = at === "cabinet" ? cabinet.place() : at;
+        const file = at === "desk" ? fileFromHash() : null, key = file ? `${file.kind}/${file.key}` : "";
+        if(key !== lying) {
+
+            if(key) {
+
+                // (measured before anything of it is hidden)
+                tell("open", { ...desk.spots(), cut, from: file.kind === "player" ? cabinet.folderOf(file.key) : -1 });
+                if(!cut)
+                    desk.carry();
+
+            }
+            else
+                tell("shut", { cut, back: to === "drawer" });
+            lying = key;
+
+        }
         if(to === place)
             return;
         delete document.body.dataset.at;
@@ -67,6 +87,8 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
         engine.run();
         // (what lies at the same share of the window is not told again)
         cabinet.lay();
+        if(lying)
+            tell("spots", desk.spots());
 
     };
     const close = () => {
@@ -80,6 +102,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
         canvas.remove();
         pages.lend("players", null);
         cabinet.close();
+        desk.close();
         delete document.body.dataset.at;
         document.body.dataset.room = "gone";
 
@@ -102,6 +125,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
 
                 },
                 papers: (m) => cabinet.lay(m),
+                case: (m) => desk.lay(m),
                 still: () => engine?.stop(),
             };
             window.room = { listen: (callback) => (ear = callback), hear: (line) => {

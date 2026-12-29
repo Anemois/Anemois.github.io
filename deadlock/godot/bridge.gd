@@ -3,7 +3,13 @@ extends Node
 ## One message is one line of JSON: {"is": "go", "place": "desk"}.
 ##   to the room:    go {place, cut}, skip, lead {id} (the one pointed at on the board, "" for none)
 ##                   file {n, none} (what stands in the drawer: n folders, or the card that says nobody), touch {i}, jam
+##                   open {sheet, cover, from, cut}: a file comes to the desk (just before the `go` there, or alone for another
+##                   one in its place); sheet and cover: where the page has its papers (x, y, width, height as shares of the
+##                   window, no cover: null), from: its folder in the drawer, -1 for none. spots {sheet, cover}: they lie elsewhere now.
+##                   shut {back, cut}: it is put away, `back`: into the drawer (file's `picked` says into which place)
 ##   from the room:  ready, arrived {place}, still
+##                   case {sheet, cover, tab, rest, way}: the same as papers for the folder that is open; rest: it lies where the page has
+##                   it; way: how far it has come, 0 to 1
 ##                   papers {card, pull, files, slip}: where these lie on the screen, each as four corners (x, y from 0 to 1,
 ##                   clockwise from the top left), [] for what isn't seen; with every picture in which they moved
 ## After "still" the page stops the engine's loop; any message starts it again.

@@ -1,4 +1,5 @@
-/* every style of the page, in this order: phone.css and plain.css near the end, then what godot.html adds. dev/deadlock/pack.mjs makes one file of them */
+/* every style of the page, in this order: phone.css and plain.css near the end, then the board of godot.html. dev/deadlock/pack.mjs makes one file of them.
+   What only an object of the Godot room needs is in room.css, a file of its own */
 @import "./office.css";
 @import "./drawer.css";
 @import "./sheet.css";
@@ -23,4 +24,3 @@
 @import "./phone.css";
 @import "./plain.css";
 @import "./board.css";
-@import "./cabinet.css";

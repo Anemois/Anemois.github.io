@@ -37,6 +37,11 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 12: the folder on the desk.** The folder picked is taken out of the drawer with its name on the tab, opened on the way and laid on the blotter; Back puts it into its place. Drawn in software
+  a file can be read 0.7 to 1.0 s after the click in small windows, its folder lies open after 1.4 to 2.0 (at 1440 px both after 1.8 to 2.8, as it draws only a few pictures a second there); the walk itself is 1.2 s, the text there about halfway. Data times as before (player 0.6 s, hero 0.3, match 0.6, item 0.4), 6 page files,
+  the board's first visit 129 KB of 130; room 3.0 s and a phone's line 8.8, the same as goal 11 on this machine (3.0, 8.7). The light was made again (11 minutes): hat, telephone, newspaper and ashtray moved off the folder's place. New: `ONLY=desk` (`SOME=`) and `carry`
+  in `godot.mjs`, whose server now has the fake API's players and matches. For goals 13, 14, 17: `open` in `desk.gd` takes a start (`from`), else it is the arm. For goal 19: the first folder of a visit loses about 0.15 s while its shader is compiled. Fails before and after, by its data:
+  `pages.mjs` "20 minutes later" (the recorded player had a newer game) and one build's win rate. Not run: the 3D parts of `office.mjs`, as today's page only got new file names.
 - **Dec 29, goal 11: the cabinet.** The name is typed on the drawer's card, the drawer slides out, a folder a player with name and rank on its tab; board to player's file and
   back by keyboard alone. From the last letter to twelve readable names 1.5 to 2.1 s (answers of 0.1 to 0.4 s; drawn in software, about half of it the drawer's and
   camera's 0.8 s; the real search took 0.35 and 0.62 s from here). Room after 2.9 s (goal 10: 2.7), a phone's line 8.3 (8.1); the board's first visit 128 KB (127, budget 130: the next styles have to go into a file of their own).
@@ -64,9 +69,3 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   `room/camera.gd` walks to any Marker3D under `Places`; an address without one is the board. Goal 7's eleven 3D parts pass (wanted
   on the second try: one Escape at 390 px, probably pressed too early), and addresses on the plain page; not run: addresses in the room, match, item, hero, desk, drawer, leads, walks, air. Fixed: `pages.mjs` took a match
   without a costly mistake for one whose mistakes never came.
-- **Dec 29, goal 7: few files.** `dev/deadlock/pack.mjs` packs `next/` into `deadlock/pack/`: css, start, room or plain, one script a
-  kind of file. Same recording, first visit: 4 to 6 files, 74 to 105 KB before something useful (137, 468 KB); on a phone's line lists and
-  heroes 0.7 s (1.2), a match 0.8 (1.3), a player still 1.4, as the API's list of games is the wait. The other kinds' scripts come once the
-  page is calm. New test `update.mjs`: a stored page meets a new version. Haze and Infernus in `pages.mjs`: a build's win rate and items, which
-  the job and the page had read at different minutes; start it right after `record.mjs`. Not run in 3D: file, cases,
-  lineup, projector, shelf, wire, wanted, typewriter, table, board, phone.

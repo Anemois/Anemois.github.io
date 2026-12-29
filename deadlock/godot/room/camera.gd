@@ -12,6 +12,7 @@ const METRE := 0.09
 const LONGEST := 1.2
 
 var _move: Tween
+var _seconds := 0.0
 var _place := HOME
 
 @onready var _places: Node3D = $"../Places"
@@ -49,10 +50,27 @@ func go(place: String, cut := false) -> void:
 		path.add_point(stops[i], -bend, bend)
 
 	var before := {"turn": rotation, "lens": fov}
-	var seconds := minf(LONGEST, STEP + path.get_baked_length() * METRE)
+	_seconds = minf(LONGEST, STEP + path.get_baked_length() * METRE)
 	_move = create_tween()
-	_move.tween_method(_walk.bind(path, before, there), 0.0, 1.0, seconds)
+	_move.tween_method(_walk.bind(path, before, there), 0.0, 1.0, _seconds)
 	_move.tween_callback(_arrive)
+
+
+## The place it stands at is looked at another way now.
+func settle() -> void:
+	if not _move:
+		_stand_at(_view(_place))
+
+
+## The eye as it will stand at a place.
+func stand(place: String) -> Transform3D:
+	var view := _view(place)
+	return Transform3D(Basis.from_euler(view.turn), view.eye)
+
+
+## How long the walk under way takes, 0 without one.
+func seconds() -> float:
+	return _seconds if _move else 0.0
 
 
 ## Ends the walk where it was going.
@@ -71,7 +89,9 @@ func _walk(t: float, path: Curve3D, before: Dictionary, there: Dictionary) -> vo
 	# (by angles, not from point to point: the point between two walls may lie right before the eye)
 	var turned := ease(minf(1.0, t * 1.35), -1.8)
 	var last: Vector3 = there.turn
-	rotation = Vector3(lerpf(before.turn.x, last.x, turned), lerp_angle(before.turn.y, last.y, turned), 0)
+	# from one thing one bends over to another: the head comes up on the way
+	var rise := maxf(0.0, -0.45 - (before.turn.x + last.x) / 2) * sin(PI * turned)
+	rotation = Vector3(lerpf(before.turn.x, last.x, turned) + rise, lerp_angle(before.turn.y, last.y, turned), 0)
 
 
 # adds the spot where one stands before `eye`, unless it is nearly there
@@ -115,4 +135,4 @@ func _arrive() -> void:
 func _on_size_changed() -> void:
 	if _move:
 		return skip()
-	_stand_at(_view(_place))
+	settle()

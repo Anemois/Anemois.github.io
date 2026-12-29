@@ -20,13 +20,13 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `next/first.js`, `next/casefile.js` | The numbers, for every room: `first.js` asks for the address's files before the other scripts are in, `casefile.js` gives each screen a view of its own files and holds the API client. |
 | `next/*room.js`, `next/*desk.js`, `drawer`, `heroline`, `maptable`, `matchtable` | One file per object: joins its data, its paper and its place in the room. |
 | `next/cases.js`, `next/data/cases.js` | The files a visitor opened lately, in the rack on the desk (`dl-recent-cases` in localStorage, the flat site's own list). |
-| `next/cabinet.js`, `next/lay.js` | The Godot room's filing cabinet (the player search), and how paper is laid on the room. |
+| `next/cabinet.js`, `next/desk.js`, `next/lay.js` | The Godot room's filing cabinet (the player search) and its desk (every open file), and how paper is laid on the room. |
 | `next/title.js` | The page's title. |
 | `next/data/` | Everything worked out from the API and the snapshot. No DOM, runs in Node. |
 | `next/match/` | The match analysis, split by question; `analyse.js` joins it. No DOM. |
 | `next/papers/` | Data in, HTML out. No 3D. |
 | `next/office/` | The room: camera, light, objects (`stations/`), dust, sounds. |
-| `next/css/` | One file per part; `phone.css` and `plain.css` last. |
+| `next/css/` | One file per part; `phone.css` and `plain.css` last. `room.css`: what only the Godot room's objects need, a file of its own (`pack/objects.*.css`) that comes with the room; `desk.css` is written into `godot.html`. |
 | `godot.html`, `godot/`, `web/`, `engine/` | The office in Godot, being built, linked from nowhere: see below. |
 | `core.js`, `compile.mjs`, `store.js`, `samples.js`, `files.js`, `answers.js`, `hourly.mjs` | The hourly data job. `core.js` is also what the office shares with it. |
 | `dlns-players.json` | The Deadlock Night Shift Steam accounts. |
@@ -98,6 +98,13 @@ opens the sources unpacked.
   `bake.py`), each lit as it is seen. The folders have no painted light (`stations/cabinet/folder.gdshader`). New parts
   go last in `things.py`: `shapes.chance` gives every part its place on its skin in turn, and one more in the middle changes all after it.
   `beam` in `still.gdshader` is a lamp that is on only for whoever stands there, so the home view stays as it is.
+- **An open file lies on the desk** (`next/desk.js`, `godot/stations/desk/`), and there the page leads: `css/desk.css` says where the
+  sheet and the card lie, the page tells the room (`open`, `spots`), and the room opens its folder right under them. So the paper is flat and
+  sharp, is there before the room is, and doesn't move when the room comes. Only on the way is it bent onto the folder (`carried`), from
+  the moment the cover is off it; if the room stalls it is there after 1.7 s. The eye looks straight down there: keep it so.
+  In hand it is drawn over everything (`nearer` in `case.gdshader`), so it never cuts through a bottle or the drawer.
+  One folder node does it all: taken from its place in the drawer (`cabinet.gd` `lend`) or from under the arm, and put back (`shut`, then
+  `picked` of `file`). A later station that keeps files gives it a place to come from in `open`. A tab or filter replaces the address, so Back puts the file away.
 - **What moves** is a node of its own under `room.tscn` with an ordinary material, on layer 2: the lamps under `Lamps` shine only there, as
   strong as the painted light. Take its still twin out of `things.py` (a drawer that opens) and make the light again.
 - A place is a `Place` marker under `Places`: where the thing stands, in the same axes as its station in `next/office/`, and what has to

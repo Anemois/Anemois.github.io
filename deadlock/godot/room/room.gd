@@ -4,4 +4,4 @@ extends Node3D
 
 
 func _enter_tree() -> void:
-	Look.dress(load("res://look/still.tres"), [load("res://stations/cabinet/folder.tres")])
+	Look.dress(load("res://look/still.tres"), [load("res://stations/cabinet/folder.tres"), load("res://stations/desk/case.tres")])

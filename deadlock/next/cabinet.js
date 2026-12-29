@@ -104,7 +104,8 @@ export function openCabinet({ caseFile, tell, go }) {
         say(a.kind, "");
         // (read out when the keyboard comes to the first folder)
         list.setAttribute("aria-label", `${found.length} file${found.length === 1 ? "" : "s"} under ${text}`);
-        tell("file", found.length ? { n: found.length } : { none: true });
+        // (`picked`: the folder that lay open on the desk goes back into its place)
+        tell("file", found.length ? { n: found.length, picked: found.findIndex((p) => p.id === now.picked) } : { none: true });
 
     }
 
@@ -230,10 +231,15 @@ export function openCabinet({ caseFile, tell, go }) {
         },
         leave() {
 
+            // (nothing stays where the room had it last)
+            lay({ card: [], pull: [], files: [], slip: [] });
             root.hidden = true;
             shut();
 
         },
+        // which folder is this player's, -1 for none, and the name on it
+        folderOf: (id) => tabs.findIndex((el) => Number(el.dataset.id) === id),
+        nameOf: (id) => tabs.find((el) => Number(el.dataset.id) === id)?.querySelector("b").textContent || "",
         // where the camera stands for the address there is now
         place: () => (now.out && searchFromHash() != null ? "drawer" : "cabinet"),
         close: () => root.remove(),

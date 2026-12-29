@@ -34,6 +34,9 @@ var _pulled := false
 var _files: Array[MeshInstance3D] = []
 var _none := false
 var _touched := -1
+var covered := false
+## the folder whose place stands empty, as it is out on the desk
+var _lent := -1
 var _slide: Tween
 var _stand: Tween
 var _hold: Tween
@@ -101,6 +104,19 @@ func file(n: int, none := false) -> void:
 		_put(n, none, rise)
 
 
+## Folder `i` where it stands now, taken out of the row; null if there is none. -1: all of them stand there again.
+func lend(i: int) -> Node3D:
+	if i >= _files.size() or (i >= 0 and (_none or not _files[i].visible and _out > 0.0)):
+		return null
+	if _lent >= 0 and _lent < _files.size():
+		_files[_lent].visible = _out > 0.0
+	_lent = i
+	if i < 0:
+		return null
+	_files[i].visible = false
+	return _files[i]
+
+
 ## Holds one folder a little out of the row; none at -1.
 func touch(i: int) -> void:
 	if i == _touched or i >= _files.size():
@@ -159,8 +175,8 @@ func _slid(out: float) -> void:
 	_out = out
 	_drawer.position.z = out * OUT
 	_box.visible = out > 0.0
-	for one in _files:
-		one.visible = out > 0.0
+	for i in _files.size():
+		_files[i].visible = out > 0.0 and i != _lent
 	if out == 0.0 and not _pulled and _slide:
 		_empty()
 
@@ -170,6 +186,7 @@ func _empty() -> void:
 		one.queue_free()
 	_files.clear()
 	_touched = -1
+	_lent = -1
 
 
 func _put(n: int, none: bool, rise: bool) -> void:
@@ -222,10 +239,16 @@ func _let_go() -> void:
 func _lay() -> void:
 	if not _here:
 		return
+	# a folder is carried past before it, and what the page lays down would lie over that
+	if covered:
+		if _last != "covered":
+			_last = "covered"
+			laid.emit({"card": [], "pull": [], "files": [], "slip": []})
+		return
 	var camera := get_viewport().get_camera_3d()
 	var files := []
 	for i in _files.size():
-		files.append([] if _none or not _seen(camera, i) else _corners(camera, _files[i], _side(i) * (WIDE / 4 + 0.001), HIGH + TAB / 2, WIDE / 2 - 0.004, TAB, 0.002))
+		files.append([] if _none or i == _lent or not _seen(camera, i) else _corners(camera, _files[i], _side(i) * (WIDE / 4 + 0.001), HIGH + TAB / 2, WIDE / 2 - 0.004, TAB, 0.002))
 	var papers := {
 		"card": _corners(camera, _drawer, 0, MIDDLE + 0.05, 0.30, 0.08, FACE + 0.0285),
 		"pull": _corners(camera, _drawer, 0, MIDDLE - 0.085, 0.19, 0.055, FACE + 0.05),

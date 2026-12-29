@@ -339,7 +339,11 @@ Checked with `speed.mjs` on the same recording. A goal that breaks its line isn'
     A folder that is picked still opens the plain player's file: `pick` in `next/cabinet.js` is where goal 12 begins
 12. **The folder on the desk.** The folder lifts out, travels and opens; the HTML paper lands exactly on the sheet; Back
     puts it away. The same desk takes hero, match and item files. Done when: the whole path matches the owner's words, and
-    the paper is readable no later than the folder is open. Status: open
+    the paper is readable no later than the folder is open. Status: done Dec 29, on claude-auto. The cover is off
+    the paper before the walk is half done, and from then on it can be read. Changes to the text above: the page says where the paper lies and the
+    folder is opened under it, not the other way round, so the text is flat, sharp and there before the room; the eye looks straight down at the desk. A hero's,
+    a match's and an item's folder comes from under the arm until their own places are built (13, 14, 17). Not built: a rack for the files opened lately (they
+    stay slips at the board's lower edge), and `#/desk` alone is still a plain list
 13. **The line-up.** Heroes in win-rate order against the height lines, rank filter, the picked one steps forward. Hero
     pictures load only for who is in view. Done when: a change of rank asks for nothing and re-sorts in 0.6 s. Status: open
 14. **The projector.** Reels of pro and Eternus matches, one threads, the file goes to the desk. Done when: the

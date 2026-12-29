@@ -1,59 +1,63 @@
 {
  "page": {
-  "css": "./pack/page.b8378537.css",
-  "start": "./pack/start.bdfbd640.js",
+  "css": "./pack/page.5751e2ab.css",
+  "objects": "./pack/objects.a076d1bd.css",
+  "start": "./pack/start.7d3a19b8.js",
   "room": [
-   "./pack/room.5cddd66b.js",
-   "./pack/study.afd5449d.js"
+   "./pack/room.3c2b067b.js",
+   "./pack/study.d3464723.js"
   ],
   "plain": [
-   "./pack/plain.0256fe80.js"
+   "./pack/plain.195ee017.js"
   ],
   "godot": [
-   "./pack/godot.2b69bbf9.js"
+   "./pack/godot.9bfbf6aa.js"
   ],
   "player": [
-   "./pack/player.87633c09.js",
-   "./pack/study.afd5449d.js"
+   "./pack/player.1e3f05ed.js",
+   "./pack/study.d3464723.js"
   ],
   "hero": [
-   "./pack/hero.6ae37d28.js"
+   "./pack/hero.7e1cd38f.js"
   ],
   "match": [
-   "./pack/match.12f18f9a.js",
-   "./pack/study.afd5449d.js"
+   "./pack/match.642543b1.js",
+   "./pack/study.d3464723.js"
   ],
   "item": [
-   "./pack/item.c6bdbcda.js"
+   "./pack/item.0978f06a.js"
   ]
  },
  "files": {
-  "page.b8378537.css": "b83785376fa3",
-  "start.bdfbd640.js": "5ebf492db02d",
-  "player.87633c09.js": "b09b8fbf24a3",
-  "study.afd5449d.js": "95d6170c0b20",
-  "hero.6ae37d28.js": "4d03751c26fd",
-  "match.12f18f9a.js": "77c2628fa0f6",
-  "item.c6bdbcda.js": "658e48b56593",
-  "room.5cddd66b.js": "5528c8683213",
-  "plain.0256fe80.js": "9675e486fe93",
-  "godot.2b69bbf9.js": "89081c55c60d"
+  "page.5751e2ab.css": "5751e2ab87ba",
+  "objects.a076d1bd.css": "a076d1bd325b",
+  "start.7d3a19b8.js": "dd679e8d6110",
+  "player.1e3f05ed.js": "734dac4393ea",
+  "study.d3464723.js": "9bff600cf9f2",
+  "hero.7e1cd38f.js": "54bd26e006e1",
+  "match.642543b1.js": "c9f9a995ce62",
+  "item.0978f06a.js": "eda4294d87e9",
+  "room.3c2b067b.js": "cfcc75713fec",
+  "plain.195ee017.js": "981efb736a9c",
+  "godot.9bfbf6aa.js": "1bfd1abb54f7"
  },
+ "desk": ".at-desk .pl-nav,.at-desk .as-of{display:none}.at-desk .plain{position:static;max-width:none;padding:0}.at-desk body[data-walk] .plain{animation:none}.at-desk .pl-file{display:block}.at-desk .plain .folder-sheet{position:fixed;inset:3.4rem auto .9rem calc(50vw + 1.1rem);width:min(46vw,50rem);margin:0;overflow:hidden auto;container-type:size;transform-origin:0 0}.at-desk .plain .folder-sheet select{padding:.2em 1.4em .2em .2em;border:0;border-bottom:1px solid #1c1b18;background:transparent;color:inherit}.at-desk .plain .folder-cover{--wide: min(31vw, 27rem);position:fixed;inset:3.4rem auto .9rem calc(50vw - 1.1rem - min(23vw,25rem) - var(--wide) / 2);display:grid;align-content:center;width:var(--wide);margin:0;padding:1.6rem 0;overflow:hidden;background:none;transform-origin:0 0}.desk-back{position:fixed;top:.6rem;left:.8rem;z-index:2;padding:.5rem .8rem;border:1px solid #555;background:#050505cc;color:#e8e6e0;font:inherit;font-size:.85rem;cursor:pointer}.desk-back:is(:hover,:focus-visible){border-color:#9e1b1b;color:#fff;outline:none}.desk-name{position:fixed;top:0;left:0;box-sizing:border-box;width:314px;height:106px;margin:0;padding:0 18px 0 24px;overflow:hidden;color:#141414;font-size:30px;font-weight:700;line-height:106px;text-overflow:ellipsis;white-space:nowrap;transform-origin:0 0;visibility:hidden;pointer-events:none}.at-desk .desk-name.laid{visibility:visible}html:not(.at-desk) :is(.desk-back,.desk-name){display:none}.at-desk .carried :is(.folder-sheet,.folder-cover){will-change:transform}.at-desk .carried :is(.folder-sheet,.folder-cover):not(.laid){visibility:hidden}@media(max-width:899px),(aspect-ratio<1/1){.at-desk .plain .folder-sheet{left:max(.5rem,50vw - 25rem);bottom:.5rem;width:min(100vw - 1rem,50rem)}.at-desk .plain .folder-cover{display:none}}",
  "from": {
   "deadlock/core.js": "209a1c8f4129",
   "deadlock/next/address.js": "684626bdc58b",
-  "deadlock/next/app.js": "05e491272761",
+  "deadlock/next/app.js": "b6e8678fccf7",
   "deadlock/next/asof.js": "e66270cfbd2e",
-  "deadlock/next/bridge.js": "f05b3683d881",
-  "deadlock/next/cabinet.js": "91df73fccba8",
+  "deadlock/next/bridge.js": "ffa4dae9925c",
+  "deadlock/next/cabinet.js": "3e5ece2dc798",
   "deadlock/next/casedesk.js": "b891faa6f802",
   "deadlock/next/casefile.js": "13f17afe5350",
   "deadlock/next/cases.js": "ea75fe94f15c",
   "deadlock/next/css/against.css": "85c2fcb07814",
-  "deadlock/next/css/all.css": "f38c31ef3a43",
+  "deadlock/next/css/all.css": "519a66ad5b4b",
   "deadlock/next/css/board.css": "87109a7c5141",
   "deadlock/next/css/cabinet.css": "29010f090a1a",
   "deadlock/next/css/cases.css": "331085a06e95",
+  "deadlock/next/css/desk.css": "2cde66bd1b0d",
   "deadlock/next/css/drawer.css": "d50a87c1dca3",
   "deadlock/next/css/economy.css": "0b3e0092a568",
   "deadlock/next/css/file.css": "6fed84ebfec2",
@@ -68,6 +72,7 @@
   "deadlock/next/css/plain.css": "5879df7902b8",
   "deadlock/next/css/projector.css": "c0899357e45d",
   "deadlock/next/css/review.css": "8099a6b35b59",
+  "deadlock/next/css/room.css": "13c13d79d320",
   "deadlock/next/css/sheet.css": "2893a94ec4c2",
   "deadlock/next/css/sheets.css": "9aeeaac1cffb",
   "deadlock/next/css/shelf.css": "1ef620e58193",
@@ -110,6 +115,7 @@
   "deadlock/next/data/snapshot.js": "af3d792c7791",
   "deadlock/next/data/v2.js": "d9a0c1ff3966",
   "deadlock/next/data/wanted.js": "99d7f6cea9d2",
+  "deadlock/next/desk.js": "247868882604",
   "deadlock/next/drawer.js": "1acb651cf58d",
   "deadlock/next/engine.js": "89b31d723639",
   "deadlock/next/first.js": "3dcbc29833cf",
@@ -119,7 +125,7 @@
   "deadlock/next/inroom.js": "59f728093c46",
   "deadlock/next/itemdesk.js": "6bdf1ea510f0",
   "deadlock/next/kinds.js": "66494e4689af",
-  "deadlock/next/lay.js": "3f4e709cf44d",
+  "deadlock/next/lay.js": "d9bc55d02e07",
   "deadlock/next/leads.js": "458258291cfb",
   "deadlock/next/linehands.js": "43883be0f59c",
   "deadlock/next/maptable.js": "3a42884ca3e8",
@@ -202,7 +208,7 @@
   "deadlock/next/papers/pro.js": "a59b5b341191",
   "deadlock/next/papers/wanted.js": "feab65e97e4a",
   "deadlock/next/parts.js": "6a9929fda51d",
-  "deadlock/next/plain.js": "87f4550f6827",
+  "deadlock/next/plain.js": "f1e42ba39ebc",
   "deadlock/next/playerdesk.js": "894db1dc1008",
   "deadlock/next/reelroom.js": "93caa10d2a71",
   "deadlock/next/settle.js": "b1ca0512b00c",
@@ -211,7 +217,7 @@
   "deadlock/next/typeroom.js": "023dc6f686ba",
   "deadlock/next/wantedroom.js": "6969ddbfdd86",
   "deadlock/next/wireroom.js": "d027bf807726",
-  "dev/deadlock/pack.mjs": "923fee9702ec",
+  "dev/deadlock/pack.mjs": "3e0766183edb",
   "lib/sound.js": "63386a72ffc3",
   "lib/three.js": "7d16a8c20c3a"
  }

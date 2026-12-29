@@ -344,6 +344,7 @@ def search_drawer(r):
     r.box((0.37, up, 0.006), STEEL.but(tone=0.27, gloss=0.45), (0, low + 0.006 + up / 2 * math.cos(lean), foot - 0.008 - up / 2 * math.sin(lean)), (-lean, 0, 0), round=0.0025, grain="x")
     r.rod((0, low + 0.012, z - DEEP + 0.01), (0, low + 0.012, z - 0.012), 0.005, BRASS, 8)
     folders(r)
+    case(r)
 
 
 def folders(r):
@@ -369,6 +370,25 @@ def folders(r):
     r.cutout([(-0.17, 0), (0.17, 0), (0.17, 0.238), (0.158, 0.25), (-0.158, 0.25), (-0.17, 0.238)], 0.0016, label, (0, 0, 0))
 
 
+def case(r):
+    """The folder that is taken out of the drawer and opened on the desk, in the parts that move (stations/desk/): put
+    together and shut it is the folder of the drawer. Its foot is the spine, the tab is the edge across from it."""
+    w, h, tab, c = FOLDER["wide"], FOLDER["high"], FOLDER["tab"], 0.010
+    board, label = Look("leather", 0.155, size=0.5), Look("plaster", 0.66, size=0.9)
+    r.begin("case/back").cutout([(-w / 2, 0), (w / 2, 0), (w / 2, h - 0.004), (w / 2 - 0.004, h), (-w / 2 + 0.004, h), (-w / 2, h - 0.004)], 0.0016, board, (0, 0, -0.0016))
+    # the tab about its own middle, its foot at the back's edge
+    half = w / 4 - 0.002
+    r.begin("case/tab").cutout([(-half, -0.006), (half, -0.006), (half, tab - c), (half - c, tab), (-half + c, tab), (-half, tab - c)], 0.0016, board, (0, 0, -0.0016))
+    r.box((2 * half - 0.014, tab - 0.010, 0.0006), label, (0, tab / 2 - 0.0005, 0.0004), bake=False)
+    # one sheet of 1 x 1 m: it is made as large as the page's own paper
+    r.begin("case/paper").plane(1, 1, PAPER.but(tone=0.72), (0, 0, 0), bake=False)
+    r.begin("case/front")
+    r.cutout([(-w / 2, 0), (w / 2, 0), (w / 2, h - 0.016), (w / 2 - 0.006, h - 0.010), (-w / 2 + 0.006, h - 0.010), (-w / 2, h - 0.016)], 0.0016, board.but(tone=0.13), (0, 0, 0))
+    r.plane(0.082, 0.102, printed(0.46), (-0.118, 0.090, 0.0021), (0, 0, 0.05), rect=card("face"), bake=False)
+    r.box((0.007, 0.028, 0.002), BRASS, (-0.127, 0.142, 0.0027), (0, 0, 0.05), bake=False)
+    r.plane(0.150, 0.105, printed(0.40), (0.070, 0.086, 0.0021), (0, 0, -0.015), rect=card("typed")[:3] + (0.24,), bake=False)
+
+
 # ------------------------------------------------------------ the desk
 
 def desk(r):
@@ -378,7 +398,7 @@ def desk(r):
     r.fine = 1.2
     r.box((w - 0.06, 0.03, d - 0.06), DARK, (0, TOP - 0.061, 0), round=0.008)
     r.fine = 2.6
-    r.box((0.74, 0.004, 0.48), Look("leather", 0.035, gloss=0.05, size=0.2), (0.12, TOP + 0.001, 0.05), round=0.0015)
+    r.box((0.86, 0.004, 0.58), Look("leather", 0.035, gloss=0.05, size=0.2), (0.12, TOP + 0.001, 0.05), round=0.0015)
     r.fine = 1.2
     for s in (-1, 1):
         x = s * (w / 2 - 0.25)
@@ -426,17 +446,17 @@ def _put(at, turn):
 
 
 def on_desk(r):
-    """What lies on the desk, round the place where a file will lie open."""
+    """What lies on the desk, round the place where a file lies open: 0.8 x 0.52 m about (0.12, 0.04) stay free."""
     r.begin("things", **DESK, fine=2.0)
     t = TOP + 0.001
     # a stack of papers, the top one typed; the front page beside it
     rng = random.Random(9)
     y = t
     for i in range(4):
-        r.box((0.215, 0.009, 0.28), PAPER.but(tone=0.6 - 0.05 * (i % 2)), (-0.42, y + 0.0045, 0.10), (0, -0.22 + rng.uniform(-0.07, 0.07), 0))
+        r.box((0.215, 0.009, 0.28), PAPER.but(tone=0.6 - 0.05 * (i % 2)), (-0.46, y + 0.0045, 0.12), (0, -0.22 + rng.uniform(-0.07, 0.07), 0))
         y += 0.009
-    r.plane(0.215, 0.28, printed(0.45), (-0.42, y + 0.001, 0.10), (-PI / 2, -0.20, 0), rect=card("typed"))
-    r.plane(0.27, 0.36, printed(0.36), (0.66, t + 0.006, 0.18), (-PI / 2, 0.42, 0), rect=card("paper"), cuts=6, sag=lambda x, y: 0.004 + 0.004 * math.sin(4 * x) + 0.010 * max(0, x) ** 3)
+    r.plane(0.215, 0.28, printed(0.45), (-0.46, y + 0.001, 0.12), (-PI / 2, -0.20, 0), rect=card("typed"))
+    r.plane(0.27, 0.36, printed(0.36), (0.71, t + 0.006, 0.19), (-PI / 2, 0.42, 0), rect=card("paper"), cuts=6, sag=lambda x, y: 0.004 + 0.004 * math.sin(4 * x) + 0.010 * max(0, x) ** 3)
     # coffee
     x, z = -0.70, 0.24
     r.turned([(0, 0), (0.045, 0), (0.072, 0.010), (0.074, 0.012), (0.045, 0.006), (0, 0.005)], CHINA, (x, t, z), sides=28)
@@ -444,25 +464,25 @@ def on_desk(r):
     r.turned([(0.0395, 0.066), (0, 0.066)], GLASS.but(tone=0.02), (x, t, z), sides=20)
     r.bent([(x + 0.040, t + 0.066, z), (x + 0.060, t + 0.068, z), (x + 0.068, t + 0.050, z), (x + 0.058, t + 0.034, z), (x + 0.038, t + 0.030, z)], 0.0045, CHINA, 6)
     # an ashtray, and a cigarette left on its rim
-    x, z = -0.40, -0.20
+    x, z = -0.72, 0.03
     r.turned([(0, 0), (0.056, 0), (0.064, 0.024), (0.058, 0.026), (0.050, 0.010), (0, 0.008)], GLASS.but(tone=0.16), (x, t, z), sides=24)
     r.rod((x - 0.015, t + 0.018, z + 0.01), (x + 0.058, t + 0.032, z - 0.022), 0.0042, PAPER.but(tone=0.8), 8)
     for a, b in ((0.3, 0.02), (2.2, 0.026)):
         r.rod((x + b * math.cos(a), t + 0.012, z + b * math.sin(a)), (x + b * math.cos(a) + 0.018, t + 0.014, z + b * math.sin(a) + 0.01), 0.004, PAPER, 6)
     # a bottle and a glass
-    x, z = -0.72, -0.24
+    x, z = -0.77, -0.32
     r.turned([(0, 0), (0.038, 0), (0.041, 0.006), (0.041, 0.150), (0.034, 0.178), (0.016, 0.205), (0.0135, 0.255), (0.017, 0.258), (0.017, 0.285), (0, 0.286)], GLASS.but(tone=0.035), (x, t, z), sides=24)
     r.turned([(0.0418, 0.045), (0.0418, 0.125)], printed(0.30).but(skin="plain", tone=0.5), (x, t, z), sides=24)
-    x, z = -0.60, -0.15
+    x, z = -0.73, -0.12
     r.turned([(0, 0), (0.032, 0), (0.036, 0.085), (0.034, 0.085), (0.031, 0.030), (0, 0.030)], GLASS.but(tone=0.14), (x, t, z), sides=20)
-    # a magnifying glass on the blotter's edge, a pen
-    x, y, z = -0.16, t + 0.009, 0.30
+    # a magnifying glass on the papers, a pen before the blotter
+    x, y, z = -0.42, t + 0.047, 0.12
     r.bent([(x + 0.047 * math.cos(a), y, z + 0.047 * math.sin(a)) for a in [2 * PI * i / 24 for i in range(24)]], 0.005, BRASS, 6, closed=True)
     r.turned([(0.044, 0), (0, 0.002)], GLASS.but(tone=0.10), (x, y - 0.001, z), sides=24)
-    r.rod((x + 0.045, y, z + 0.022), (x + 0.140, y, z + 0.068), 0.0085, DARK, 8, r2=0.0105)
-    r.rod((0.40, t + 0.011, 0.245), (0.27, t + 0.011, 0.272), 0.0052, GLASS, 8, r2=0.0035)
-    telephone(r, (0.42, t, -0.22), 0.5)
-    fedora(r, (0.0, t, -0.27), 2.5)
+    r.rod((x - 0.045, y, z + 0.022), (x - 0.140, y, z + 0.068), 0.0085, DARK, 8, r2=0.0105)
+    r.rod((0.36, t + 0.006, 0.362), (0.23, t + 0.006, 0.384), 0.0052, GLASS, 8, r2=0.0035)
+    telephone(r, (0.72, t + 0.013, -0.05), 0.5)
+    fedora(r, (-0.47, t, -0.23), 2.5)
 
 
 def fedora(r, at, turn):

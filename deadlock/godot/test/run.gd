@@ -31,6 +31,7 @@ func _initialize() -> void:
 	await _windows()
 	await _board()
 	await _cabinet()
+	await _desk()
 	_cost()
 	print("the room: %d failed" % _failed)
 	quit(1 if _failed else 0)
@@ -199,6 +200,87 @@ func _cabinet() -> void:
 		go("board")
 		expect(await _until("still", 150) and front.global_position.is_equal_approx(shut) and _room.get_node("Cabinet").find_children("*", "MeshInstance3D", true, false).size() == 2, "%s: left halfway, the drawer stays open" % shape)
 	process_frame.disconnect(cabinet._lay)
+	root.size = Vector2i(1440, 900)
+
+
+## The folder: out of the drawer, open on the desk right under the page's papers, and back into its place; turned round on
+## the way, another one laid in its place, and one that never was in the drawer.
+func _desk() -> void:
+	var desk: Node3D = _room.get_node("Desk")
+	var cabinet: Node3D = _room.get_node("Cabinet")
+	process_frame.connect(desk._lay)
+	var told := func() -> Dictionary: return _said.filter(func(m: Dictionary) -> bool: return m.is == "case").back()
+	for shape: Vector2i in [Vector2i(1440, 900), Vector2i(390, 844), Vector2i(844, 390)]:
+		root.size = shape
+		var sheet := [0.512, 0.06, 0.46, 0.92] if shape.x == 1440 else [0.02, 0.065, 0.96, 0.925]
+		var cover: Variant = [0.1, 0.06, 0.3, 0.92] if shape.x == 1440 else null
+		var spots := JSON.stringify({"sheet": sheet, "cover": cover}).trim_prefix("{").trim_suffix("}")
+		go("drawer", true)
+		_say('{"is":"file","n":6}')
+		await _until("still", 60)
+		var kept: Transform3D = cabinet._files[2].global_transform
+		# taken: the first picture has it where it stood
+		_said.clear()
+		_say('{"is":"open","from":2,%s}' % spots)
+		go("desk")
+		await _frames(3)
+		expect(desk._case.visible and desk._case.global_position.distance_to(kept.origin) < 0.05 and not (cabinet._files.size() > 2 and cabinet._files[2].visible), "%s: the folder doesn't come out of the drawer" % shape)
+		var read := 0
+		var frames := 3
+		while frames < 120 and not (_said.any(func(m: Dictionary) -> bool: return m.is == "case" and m.rest)):
+			await process_frame
+			frames += 1
+			if not read and _said.any(func(m: Dictionary) -> bool: return m.is == "case" and m.sheet.size() == 8):
+				read = frames
+		expect(read > 3 and read < frames and frames <= 78, "%s: to be read after %d frames, open after %d" % [shape, read, frames])
+		var last: Dictionary = told.call()
+		var want := func(r: Array) -> Array: return [r[0], r[1], r[0] + r[2], r[1], r[0] + r[2], r[1] + r[3], r[0], r[1] + r[3]]
+		var off := func(a: Array, b: Array) -> float: return range(8).map(func(i: int) -> float: return absf(a[i] - b[i]) * (shape.x if i % 2 == 0 else shape.y)).max() if a.size() == 8 else INF
+		expect(off.call(last.sheet, want.call(sheet)) < 2.5, "%s: the sheet lies %.1f px beside the page's" % [shape, off.call(last.sheet, want.call(sheet))])
+		if cover:
+			expect(off.call(last.cover, want.call(cover)) < 4.0, "%s: the card lies %.1f px beside the page's" % [shape, off.call(last.cover, want.call(cover))])
+		expect(await _until("still", 60), "%s: no rest with a file open" % shape)
+		# another file in its place
+		_say('{"is":"open","from":-1,%s}' % spots)
+		await _frames(8)
+		expect(told.call().sheet.is_empty(), "%s: the old file can be read while it is shut" % shape)
+		await _until("still", 90)
+		expect(told.call().rest, "%s: another file doesn't open" % shape)
+		# put away, and the drawer has its folders a little later
+		_say('{"is":"shut","back":true}')
+		go("drawer")
+		await _frames(6)
+		_say('{"is":"file","n":6,"picked":2}')
+		await _frames(12)
+		expect(desk._case.visible and not cabinet._files[2].visible, "%s: the folder is in the drawer before it was carried there" % shape)
+		await _until("still", 120)
+		expect(not desk._case.visible and cabinet._files[2].visible and cabinet._files[2].global_transform.is_equal_approx(kept), "%s: the folder isn't back in its place" % shape)
+		# turned round on the way, twice, and to a place that has no drawer; then at once
+		_say('{"is":"open","from":2,%s}' % spots)
+		go("desk")
+		await _frames(20)
+		_say('{"is":"shut","back":true}')
+		go("drawer")
+		await _frames(10)
+		_say('{"is":"open","from":-1,%s}' % spots)
+		go("desk")
+		await _frames(15)
+		_say('{"is":"skip"}')
+		await _until("still", 60)
+		expect(told.call().rest and desk._case.visible, "%s: skipped, and not open" % shape)
+		_say('{"is":"shut"}')
+		go("board")
+		await _until("still", 120)
+		expect(not desk._case.visible, "%s: a folder left on the desk" % shape)
+		_say('{"is":"open","from":-1,"cut":true,%s}' % spots)
+		go("desk", true)
+		await _until("still", 60)
+		expect(told.call().rest and off.call(told.call().sheet, want.call(sheet)) < 2.5, "%s: a cut doesn't open it, or elsewhere" % shape)
+		_say('{"is":"shut","cut":true}')
+		go("board", true)
+		await _until("still", 60)
+		expect(not desk._case.visible, "%s: a cut leaves it there" % shape)
+	process_frame.disconnect(desk._lay)
 	root.size = Vector2i(1440, 900)
 
 

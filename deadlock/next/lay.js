@@ -1,5 +1,5 @@
 // Lays a piece of the page on something flat in the Godot room, whose four corners on the screen the room tells
-// (`papers`, bridge.js). The piece keeps its own size and is bent onto the corners as a whole, so all in it grows
+// (`papers` and `case`, bridge.js). The piece keeps its own size and is bent onto the corners as a whole, so all in it grows
 // and shrinks with the room, at any window size.
 
 // `corners`: x and y of the top left, top right, bottom right and bottom left as shares of the window; none hides it
@@ -9,7 +9,9 @@ export function layOn(el, corners) {
     el.classList.toggle("laid", seen);
     if(!seen)
         return;
-    const [x0, y0, x1, y1, x2, y2, x3, y3] = corners.map((v, i) => v * (i % 2 ? innerHeight : innerWidth));
+    // from where its own style puts it
+    const own = [el.offsetLeft, el.offsetTop];
+    const [x0, y0, x1, y1, x2, y2, x3, y3] = corners.map((v, i) => v * (i % 2 ? innerHeight : innerWidth) - own[i % 2]);
     // the map from a unit square onto four points
     const ax = x1 - x2, bx = x3 - x2, sx = x0 - x1 + x2 - x3, ay = y1 - y2, by = y3 - y2, sy = y0 - y1 + y2 - y3;
     const all = ax * by - bx * ay;

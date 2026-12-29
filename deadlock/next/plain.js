@@ -26,15 +26,20 @@ import { matchAddress } from "./data/matchaddress.js";
 import { mapPaper } from "./papers/map.js";
 import { openCases } from "./data/cases.js";
 import { casesList } from "./papers/cases.js";
-import { placeFromHash, upFrom } from "./address.js";
+import { placeFromHash, upFrom, searchFromHash } from "./address.js";
+import { openDesk } from "./desk.js";
 import { nameTab } from "./title.js";
 
 const nothing = (text) => `<p class="nothing" role="status">${esc(text)}</p>`;
+const spoken = (slug) => (/^\d+$/.test(slug) ? `No. ${slug}` : slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()));
+// what Back does with the open file, by the address it goes to
+const labelOf = (to) => (/^#\/(player|hero|match|item)\//.test(to || "") ? "The file before" : "Put the file away");
 const GONE = "No data came in. Reload the page to ask again.";
 
 
-// `root`: the page's <main>. show() types the document the address names; refresh() after new data.
-export function openPlain({ root, caseFile }) {
+// `root`: the page's <main>; `room`: the Godot room is expected behind it, so files lie on its desk (desk.js).
+// show() types the document the address names; refresh() after new data.
+export function openPlain({ root, caseFile, room = false }) {
 
     root.innerHTML = `<nav class="pl-nav" aria-label="Pages"><a href="../index.html">Home</a><a href="#/" data-lead="">The case files</a>` +
         LEADS.map((l) => `<a href="${l.href}" data-lead="${l.id}">${esc(l.label)}</a>`).join("") + `</nav>` +
@@ -52,16 +57,21 @@ export function openPlain({ root, caseFile }) {
 
     // ------------------------------------------------------------ the files the desk holds
 
-    const desk = {
+    const said = (status) => {
+
+        document.body.dataset.file = status;
+        nameTab(sheet);
+        if(status !== "loading")
+            done();
+
+    };
+    // the addresses on the way here, as far as the browser's Back would go
+    const trail = [];
+    const back = () => (trail.length > 1 ? history.back() : go(upFrom()));
+    const laid = room ? openDesk({ file, sheet, cover, back, said, go: (address) => (trail.pop(), location.replace(address)), typed: () => sheet.querySelector(".page[data-sheet]") && first.typed() }) : null;
+    const desk = laid || {
         sheet, cover, scroller: null,
-        say(status) {
-
-            document.body.dataset.file = status;
-            nameTab(sheet);
-            if(status !== "loading")
-                done();
-
-        },
+        say: said,
         focus() {},
         type(html, { name = "" } = {}) {
 
@@ -87,7 +97,7 @@ export function openPlain({ root, caseFile }) {
         },
     };
     const files = {
-        player: fileKind("player", { caseFile })(desk), hero: fileKind("hero", { caseFile })(desk),
+        player: fileKind("player", { caseFile, names: (id) => stations.players?.nameOf(id) || "" })(desk), hero: fileKind("hero", { caseFile })(desk),
         match: fileKind("match", { caseFile, board: table })(desk), item: fileKind("item", { caseFile, bagOf: () => null })(desk),
     };
 
@@ -255,6 +265,11 @@ export function openPlain({ root, caseFile }) {
                 led ||= document.activeElement?.closest?.(".clue:focus-visible") || null;
 
         }
+        if(trail.at(-2) === location.hash)
+            trail.pop();
+        else if(trail.at(-1) !== location.hash)
+            trail.push(location.hash);
+        laid?.show(!!kind && placeFromHash() === "desk", { title: stations.players?.nameOf(Number(key)) || spoken(key), label: labelOf(trail.at(-2)) });
         const station = kind ? null : stations[page];
         document.documentElement.classList.toggle("at-station", !!station);
         for(const other of Object.values(stations))
@@ -353,7 +368,7 @@ export function openPlain({ root, caseFile }) {
         window.addEventListener("keydown", (e) => {
 
             if(e.key === "Escape" && !e.defaultPrevented && !e.target.matches?.("select") && !e.target.value && !document.body.hasAttribute("data-walk") && placeFromHash() !== "board")
-                go(upFrom());
+                open && placeFromHash() === "desk" ? back() : go(upFrom());
 
         });
 
@@ -361,7 +376,7 @@ export function openPlain({ root, caseFile }) {
 
     show();
     return {
-        show, typed, whole,
+        show, typed, whole, desk: laid,
         // an object of the room shows `page` from now on; without one the paper does again
         lend(page, station) {
 
