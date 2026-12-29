@@ -99,6 +99,7 @@ history.md and one short rule here.
   answer is told as a failed one: the client's own retries go on for half a minute.
 - What a late answer types is read again at that moment. Names or items read when the question went out may be from
   before the items came ("Hero 79", buy times against the wrong builds).
+- A page typed anew when numbers come keeps what someone is typing in its field, and the keyboard in it (`put` in `plain.js`).
 - "Not asked yet" and "there is none" are two answers. A file that mixes them makes a page say something false.
 - Round an average once, to the digits the papers print. Rounded to one digit more and then printed, some turn out
   different.

@@ -18,10 +18,18 @@
     --chalk-2: rgb(243 240 233 / 0.74);
     --chalk-3: rgb(243 240 233 / 0.5);
     --signal: #e5432f;
+    /* on paper: the ink at three strengths, a rule, and the same red, dark enough to be read */
+    --paper: #eeeae1;
+    --ink: #161615;
+    --ink-2: #4a4843;
+    --ink-3: #67645c;
+    --rule: rgb(22 22 21 / 0.2);
+    --signal-ink: #c42a15;
     --display: "Office", "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
     --t-s: 0.9375rem;
     --t-m: 1.125rem;
     --t-l: 1.5rem;
     --t-xl: 2rem;
+    --t-2xl: 3rem;
 
 }

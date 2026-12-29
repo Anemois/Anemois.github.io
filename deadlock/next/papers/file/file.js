@@ -2,7 +2,7 @@
 // filters and the sheet the address names.
 
 import { esc, rankName } from "../folders.js";
-import { SHEETS, MODES, RANGES, RESULTS, fileAddress, fileGames, early, earlyGames, notYet } from "../../data/playerfile.js";
+import { SHEETS, MODES, RANGES, RESULTS, fileAddress, fileGames, early, inHand, notYet } from "../../data/playerfile.js";
 import { asOf } from "../../asof.js";
 import { overviewSheet } from "./overview.js";
 import { heroesSheet } from "./heroes.js";
@@ -12,7 +12,7 @@ import { analysisSheet } from "./analysis.js";
 import { economySheet } from "./economy.js";
 import { buildsSheet } from "./builds.js";
 
-const DRAW = {overview: overviewSheet, heroes: heroesSheet, performance: performanceSheet, laning: laningSheet, analysis: analysisSheet, economy: economySheet, builds: buildsSheet};
+const DRAW = {heroes: heroesSheet, performance: performanceSheet, laning: laningSheet, analysis: analysisSheet, economy: economySheet, builds: buildsSheet};
 const PARTS = {profile: "the profile", rank: "the rank", history: "the match history", games: "the recent games", lobbies: "the lobbies",
     typical: "the typical players", typicalBrawl: "the street brawl players", mates: "the people played with", rivals: "the people played against", names: "some names"};
 const day = (t) => (t ? new Date(t * 1000).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : "");
@@ -31,6 +31,16 @@ function company(P) {
         : `<p class="none">No one twice or more.</p>`);
     return `<div class="company" data-part="people"><section class="block"><h3>Played with</h3>${list(P.mates, "mate_id")}</section>` +
         `<section class="block"><h3>Played against <small>your win rate</small></h3>${list(P.rivals, "enemy_id")}</section></div>`;
+
+}
+
+
+// what every file starts with: the case number, the name, the rank stamped
+function head(P, name) {
+
+    const last = P.history[0];
+    return `<header class="sheet-head"><p class="case-no">Case file No. ${P.id}</p><h2 tabindex="-1">${esc(name)}</h2>` +
+        `<p class="rankline"><span class="stamp">${esc(rankName(P.rank?.badge || 0))}</span>${last ? `<span>last seen ${esc(day(last.start_time))}</span>` : ""}</p></header>`;
 
 }
 
@@ -55,27 +65,29 @@ function filters(P, state, F, H) {
 }
 
 
+const TYPED = {head, tabs, filters, overview: overviewSheet, whole: (html) => html};
+
+
 // `P`: the player, as far as it is in (playerfile.js); `state`: fileState of the address; `H(id)`: {name, slug} of a hero,
-// `I(id)` of an item; `extra`: sheetExtra's answer for this sheet (null while it is on its way)
-export function filePaper(P, state, { H, I, patches = [], fallbackName = "", extra = null }) {
+// `I(id)` of an item; `extra`: sheetExtra's answer for this sheet (null while it is on its way); `look`: how the head, the
+// tabs, the filters and the Overview are drawn, when not as today's page has them (case.js)
+export function filePaper(P, state, { H, I, patches = [], fallbackName = "", extra = null, look = TYPED }) {
 
     const name = P.profile?.personaname || fallbackName || `Account ${P.id}`;
-    const last = P.history[0];
     const missing = P.missing.filter((m) => PARTS[m]);
-    const head = `<header class="sheet-head"><p class="case-no">Case file No. ${P.id}</p><h2 tabindex="-1">${esc(name)}</h2>` +
-        `<p class="rankline"><span class="stamp">${esc(rankName(P.rank?.badge || 0))}</span>${last ? `<span>last seen ${esc(day(last.start_time))}</span>` : ""}</p></header>`;
     const gap = missing.length ? `<p class="gap" role="status">Part of this file didn't come: ${esc(missing.map((m) => PARTS[m]).join(", "))}. What's here is what came.</p>`
         : P.asOf ? `<p class="gap" role="status">The newest games couldn't be asked for: this is the file ${esc(asOf(P.asOf / 1000))}.</p>` : "";
+    const top = look.head(P, name) + look.tabs(P, state);
     if(P.noGames)
-        return head + tabs(P, state) + gap + `<p class="nothing">No matches on file. A private match history or a new account looks like this.</p>`;
+        return look.whole(top + gap + `<p class="nothing">No matches on file. A private match history or a new account looks like this.</p>`);
     if(notYet(P, state))
-        return head + tabs(P, state) + gap + `<p class="nothing pending" role="status">Pulling these games</p>`;
+        return look.whole(top + gap + `<p class="nothing pending" role="status">Pulling these games</p>`);
     if(!P.history.length && !P.games.length)
-        return head + tabs(P, state) + gap;
-    const F = fileGames(early(P) && !P.games.length ? { ...P, games: earlyGames(P) } : P, state);
-    const draw = DRAW[state.tab] || overviewSheet;
+        return look.whole(top + gap);
+    const F = fileGames(inHand(P), state);
+    const draw = state.tab === "overview" ? look.overview : DRAW[state.tab];
     const body = F.rows.length ? draw({P, H, I, state, patches, extra, ...F}) : `<p class="nothing">No games match these filters.</p>`;
-    return head + tabs(P, state) + gap + filters(P, state, F, H) +
-        `<div class="page" data-sheet="${state.tab}">${body}${state.tab === "overview" ? company(P) : ""}</div>`;
+    return look.whole(top + gap + look.filters(P, state, F, H) +
+        `<div class="page" data-sheet="${state.tab}">${body}${state.tab === "overview" ? company(P) : ""}</div>`);
 
 }

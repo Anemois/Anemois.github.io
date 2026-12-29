@@ -404,7 +404,14 @@ Everything that goes into the room follows "Look". The moves, addresses, data an
     field over it, where another name can be typed; a second small line says how many games they played in 30 days, as most namesakes have no rank. No filing cabinet
     is among the free scans, so the body is still our own shape in scanned steel, but its brass (card holder and pull) is a scan's. The carton on top is gone
 17. **The desk and the folder.** Real wood, leather and paper; the hero's own art on the cover; the papers' type and spacing brought to "Look"
-    (figures and headings in the new type, the typewriter only for running text). Done when: the first screen of a player's, a hero's and a match's file answers one question each in three seconds
+    (figures and headings in the new type, the typewriter only for running text). Done when: the first screen of a player's, a hero's and a match's file answers one question each in three seconds.
+    Two hours, so two goals:
+17a. **The desk, the folder and the player's file.** The first screen answers "how good is this player, and with what?". Status: done Dec 29, on claude-auto. One large score with a word
+    for it, under it the five heroes they play most on one scale with the typical player's 50 in red, then four figures; everything else further down or behind a tab. The most
+    played hero stands whole on the cover's lower edge (on a phone beside the score). The other six sheets have the new type, spaces and colours by style alone. The folder's tab draws back
+    behind the board as it opens, as the name stands on the page. Paper is a plain light ground: no free scan of paper was found
+17b. **The hero's, the match's and the item's file**, with the rules of 17a (`papers/case.js`, first part of `css/case.css`): one question each on the first screen ("does this hero win now, and
+    how is it built?", "who won, and what decided it?"). Then the old styles in `desk.css` for files in the old look go. Done when: a stranger answers each in three seconds at 1440 and 390 px. Status: open
 
 ### The stations that are left
 

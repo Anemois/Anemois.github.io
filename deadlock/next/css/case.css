@@ -1,0 +1,1353 @@
+/* An open file in the new look (papers/case.js; PLAN.md, "Look"). The first part is every file's: paper, head, tabs, filters, the
+   one large number, the scale, figures, games. The second gives the sheets that today's page shares (papers/file/) the same type
+   and spaces. Spaces: 4, 8, 12, 16, 24, 36 px. Ink says how much, red only where the typical player is and what is chosen. */
+
+.plain .folder-sheet:has(> .case) {
+
+    padding: 1.75rem 2.25rem 2.25rem;
+    background: var(--paper);
+    box-shadow: none;
+    color: var(--ink);
+    scrollbar-color: var(--ink-3) transparent;
+
+}
+
+
+.case {
+
+    font: 600 var(--t-m) / 1.2 var(--display);
+    font-feature-settings: "tnum";
+
+}
+
+
+.plain .case a {
+
+    text-decoration: none;
+
+}
+
+
+.plain .case a:hover {
+
+    text-decoration: underline;
+    text-decoration-color: currentcolor;
+    text-decoration-thickness: 1px;
+
+}
+
+
+.plain .case :is(a, button, select, summary):focus-visible {
+
+    outline: 2px solid var(--signal-ink);
+    outline-offset: 2px;
+
+}
+
+
+.case :is(small, .by) {
+
+    color: var(--ink-2);
+    font-size: var(--t-s);
+
+}
+
+
+.case-head {
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 4.5rem;
+
+}
+
+
+.plain .case-head h2 {
+
+    font-size: var(--t-2xl);
+    line-height: 1.05;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+
+}
+
+
+.case-head div p {
+
+    margin-top: 0.25rem;
+    color: var(--ink-2);
+    font-size: var(--t-s);
+
+}
+
+
+.case-head a {
+
+    text-decoration: underline;
+
+}
+
+
+.case-rank {
+
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: var(--t-l);
+
+}
+
+
+.case-rank i {
+
+    width: 5.5rem;
+    aspect-ratio: 112 / 92;
+    background: calc(var(--tier) * 10%) 0 / 1100% 100% no-repeat;
+
+}
+
+
+/* (after what is read) */
+body:not([data-file="loading"]) .case-rank i {
+
+    background-image: url("../../web/ranks.webp");
+
+}
+
+
+/* ------------------------------------------------------------ tabs and filters */
+
+.case .index-tabs {
+
+    top: -1.75rem;
+    display: flex;
+    justify-content: space-between;
+    gap: 0;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    border-bottom: 1px solid var(--rule);
+    background: var(--paper);
+    overflow: auto hidden;
+    scrollbar-width: none;
+
+}
+
+
+.plain .case .index-tabs a {
+
+    position: relative;
+    flex: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--ink-2);
+    font-size: var(--t-m);
+    line-height: 2.75rem;
+    letter-spacing: 0;
+    text-decoration: none;
+
+}
+
+
+.plain .case .index-tabs a:is(:hover, [aria-current]) {
+
+    color: var(--ink);
+
+}
+
+
+.case .index-tabs a[aria-current]::after {
+
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: var(--signal-ink);
+
+}
+
+
+.plain .case .index-tabs a:focus-visible {
+
+    outline-offset: -2px;
+
+}
+
+
+.case .filters {
+
+    display: flex;
+    gap: 0 1.25rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+}
+
+
+.plain .case .filters select {
+
+    height: 2.75rem;
+    max-width: 9rem;
+    padding: 0 0.95rem 0 0;
+    border: 0;
+    border-radius: 0;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%234a4843' stroke-width='1.6'/%3E%3C/svg%3E") 100% 55% / 0.6rem no-repeat;
+    color: var(--ink-2);
+    font-size: var(--t-s);
+    text-overflow: ellipsis;
+    appearance: none;
+    field-sizing: content;
+
+}
+
+
+.plain .case .filters select:hover {
+
+    color: var(--ink);
+
+}
+
+
+/* ------------------------------------------------------------ the one large number */
+
+.case-lead {
+
+    display: flex;
+    align-items: flex-end;
+    gap: 1rem;
+    margin-top: 0.75rem;
+
+}
+
+
+.case-big {
+
+    font-size: 7.75rem;
+    line-height: 0.74;
+    letter-spacing: -0.02em;
+
+}
+
+
+.case-lead p {
+
+    display: grid;
+    gap: 0.25rem;
+    margin-bottom: -0.2rem !important;
+
+}
+
+
+.case-lead strong {
+
+    font-size: var(--t-xl);
+    line-height: 1;
+
+}
+
+
+.case-lead span {
+
+    color: var(--ink-2);
+
+}
+
+
+/* (with the cover beside it the hero is there) */
+.case-art {
+
+    display: none;
+
+}
+
+
+/* ------------------------------------------------------------ one scale for all that is compared */
+
+.case-scale {
+
+    --who: 12.5rem;
+    --number: 2.75rem;
+
+    margin-top: 1rem;
+
+}
+
+
+.case-mark {
+
+    margin: 0 var(--number) 0 var(--who) !important;
+    color: var(--signal-ink);
+    font-size: var(--t-s);
+    text-align: center;
+
+}
+
+
+.case ol {
+
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+}
+
+
+.case-scale li {
+
+    display: grid;
+    grid-template-columns: var(--who) minmax(0, 1fr) var(--number);
+    align-items: center;
+    height: 3rem;
+
+}
+
+
+.case-scale .who {
+
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    height: 100%;
+    padding-right: 0.75rem;
+    line-height: 1.1;
+
+}
+
+
+.case-scale img {
+
+    width: 2.75rem;
+    height: 2.75rem;
+    object-fit: contain;
+
+}
+
+
+.case-scale :is(b, small) {
+
+    display: block;
+
+}
+
+
+.case-scale b {
+
+    font-size: 1.25rem;
+    white-space: nowrap;
+
+}
+
+
+.case-scale strong {
+
+    font-size: var(--t-l);
+    text-align: right;
+
+}
+
+
+.track[style] {
+
+    position: relative;
+    height: 100%;
+    background:
+        linear-gradient(var(--ink), var(--ink)) 0 50% / var(--v) 0.875rem no-repeat,
+        linear-gradient(rgb(22 22 21 / 0.1), rgb(22 22 21 / 0.1)) 0 50% / 100% 0.875rem no-repeat;
+
+}
+
+
+.track[style]::after {
+
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 calc(50% - 1px);
+    width: 2px;
+    background: var(--signal-ink);
+
+}
+
+
+/* ------------------------------------------------------------ the second level */
+
+.case-figs,
+.case .figs {
+
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 1rem 0 0;
+
+}
+
+
+.case .figs.three {
+
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+}
+
+
+.case .figs.two {
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+}
+
+
+.case-figs div,
+.case .fig {
+
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    border: 0;
+
+}
+
+
+.case-figs dd,
+.case .fig dd {
+
+    order: -1;
+    margin: 0;
+    font-size: var(--t-xl);
+    font-weight: 600;
+    line-height: 1.1;
+
+}
+
+
+.case-figs dd.by {
+
+    order: 1;
+    color: var(--ink-2);
+    font-size: var(--t-s);
+    line-height: 1.2;
+
+}
+
+
+.case .fig dt {
+
+    color: inherit;
+    font-size: var(--t-m);
+    letter-spacing: 0;
+    text-transform: none;
+
+}
+
+
+.case .fig dd small {
+
+    font-size: var(--t-s);
+
+}
+
+
+.case .fig > small {
+
+    font-size: var(--t-s);
+
+}
+
+
+.case .block {
+
+    margin: 2.25rem 0 0;
+
+}
+
+
+.plain .case h3 {
+
+    margin: 0 0 0.75rem !important;
+    color: inherit;
+    font-size: var(--t-l);
+    line-height: 1.1;
+    letter-spacing: 0;
+    text-transform: none;
+
+}
+
+
+.case .case-scale:is(h3 + *) {
+
+    margin-top: -0.5rem;
+
+}
+
+
+.plain .case h3 small {
+
+    margin-left: 0.25rem;
+
+}
+
+
+/* ------------------------------------------------------------ games */
+
+.case-bars {
+
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    position: relative;
+    height: 7rem;
+
+}
+
+
+.case-bars::after {
+
+    content: "";
+    position: absolute;
+    inset: calc(50% - 1px) 0 auto;
+    height: 2px;
+    background: var(--signal-ink);
+
+}
+
+
+.case-bars i {
+
+    flex: 1;
+    height: var(--v);
+    background: var(--ink);
+
+}
+
+
+.case-bars .l {
+
+    background: #a5a198;
+
+}
+
+
+.case-days {
+
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.25rem !important;
+    color: var(--ink-2);
+    font-size: var(--t-s);
+
+}
+
+
+.case-games a {
+
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1.5fr) minmax(0, 1fr) 2.5rem minmax(0, 1.2fr);
+    align-items: center;
+    gap: 0 0.75rem;
+    min-height: 3rem;
+    line-height: 1.1;
+
+}
+
+
+.plain .case-games a:hover {
+
+    background: rgb(22 22 21 / 0.06);
+    text-decoration: none;
+
+}
+
+
+.case-games :is(b, small) {
+
+    display: block;
+    white-space: nowrap;
+
+}
+
+
+.case-games img {
+
+    width: 2.25rem;
+    height: 2.25rem;
+    object-fit: contain;
+
+}
+
+
+.case-games .n {
+
+    text-align: right;
+
+}
+
+
+.case-games .l b {
+
+    color: var(--ink-3);
+
+}
+
+
+/* ------------------------------------------------------------ the cover: the hero, whole */
+
+.plain .folder-cover:has(> .case-cover) {
+
+    align-content: stretch;
+    padding: 0;
+    background: none;
+
+}
+
+
+.case-cover {
+
+    display: grid;
+    grid-template-rows: minmax(auto, 1fr) auto;
+    justify-items: center;
+    height: 100%;
+    color: var(--chalk);
+    font: 600 var(--t-l) / 1.2 var(--display);
+    text-align: center;
+
+}
+
+
+.case-cover p {
+
+    align-self: end;
+    margin: 0;
+    padding: 1rem 0;
+
+}
+
+
+.case-cover :is(b, span) {
+
+    display: block;
+
+}
+
+
+.case-cover b {
+
+    font-size: var(--t-2xl);
+    line-height: 1.05;
+
+}
+
+
+.case-cover img {
+
+    display: block;
+    width: auto;
+    height: min(100cqh - 8rem, 100cqw * 380 / 280, 38rem);
+    filter: drop-shadow(14px 10px 18px rgb(0 0 0 / 0.55));
+
+}
+
+
+/* ------------------------------------------------------------ the sheets shared with today's page (papers/file/) */
+
+.case :is(.gap, .nothing, .none, .pending, .findings p, .tip) {
+
+    font-family: "Courier New", "Nimbus Mono PS", monospace;
+    font-size: 0.875rem;
+    font-style: normal;
+    font-weight: 400;
+    line-height: 1.4;
+
+}
+
+
+.case .gap {
+
+    margin: 0.75rem 0 0 !important;
+    padding: 0;
+    border: 0;
+    background: none;
+
+}
+
+
+.case .stamp {
+
+    padding: 0;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    letter-spacing: 0;
+    text-transform: none;
+    transform: none;
+
+}
+
+
+.case :is(.up, .down, tr.l td b, em) {
+
+    color: inherit;
+    font-style: normal;
+    text-decoration: none;
+
+}
+
+
+/* below typical, or lost: the weaker ink */
+.case :is(.down, .wl .down, .vs.down) {
+
+    color: var(--ink-3);
+
+}
+
+
+.case .lead {
+
+    display: block;
+    margin: 0;
+
+}
+
+
+.case .score {
+
+    grid-template-columns: auto 1fr;
+    justify-items: start;
+    align-items: baseline;
+    gap: 0 1rem;
+    margin-top: 0.75rem;
+    text-align: left;
+
+}
+
+
+.case .score > svg {
+
+    display: none;
+
+}
+
+
+.case .score > * {
+
+    grid-column: 2;
+
+}
+
+
+.case .score .big {
+
+    grid-area: 1 / 1 / span 4;
+    align-self: end;
+    color: inherit;
+    font-size: 7.75rem;
+    line-height: 0.9;
+    letter-spacing: -0.02em;
+
+}
+
+
+.case .score .big small {
+
+    display: none;
+
+}
+
+
+.case .score .lbl {
+
+    align-self: end;
+    color: var(--ink-2);
+    font-size: var(--t-m);
+    letter-spacing: 0;
+    text-transform: none;
+
+}
+
+
+.case .score .verdict {
+
+    color: inherit;
+    font-size: var(--t-xl);
+    font-style: normal;
+    line-height: 1.1;
+
+}
+
+
+.case .score > small {
+
+    font-size: var(--t-s);
+
+}
+
+
+.case .score.lever {
+
+    display: block;
+
+}
+
+
+.case .score.lever > small {
+
+    margin-left: 0.5rem;
+
+}
+
+
+.case .score.lever .big {
+
+    display: block;
+    font-size: var(--t-2xl);
+    letter-spacing: 0;
+
+}
+
+
+.case .findings {
+
+    gap: 1rem 1.5rem;
+    margin: 1.5rem 0 0;
+    font-size: inherit;
+
+}
+
+
+.case .findings li {
+
+    padding: 0;
+    border: 0;
+    background: none;
+
+}
+
+
+.case .findings li > b {
+
+    color: inherit;
+    font-size: var(--t-m);
+    letter-spacing: 0;
+    text-transform: none;
+
+}
+
+
+.case :is(.meter, .bar, .prow .track) {
+
+    height: 0.625rem;
+    background: rgb(22 22 21 / 0.1);
+
+}
+
+
+.case :is(.meter, .bar, .prow .track) i {
+
+    background: var(--ink) !important;
+
+}
+
+
+/* the typical player, as on the scale */
+.case .meter::after,
+.case .prow .track b {
+
+    top: -0.25rem;
+    bottom: -0.25rem;
+    left: calc(50% - 1px);
+    width: 2px;
+    background: var(--signal-ink);
+
+}
+
+
+.case :is(.block, .hcard, .pbuild) h4 {
+
+    margin: 1.25rem 0 0.5rem;
+    color: inherit;
+    font-size: var(--t-m);
+    letter-spacing: 0;
+    text-transform: none;
+
+}
+
+
+.case :is(.trend, .climb, .buys, .score svg) {
+
+    overflow: visible;
+
+}
+
+
+.case .trend :is(rect.w, text),
+.case .climb circle.w {
+
+    fill: var(--ink);
+
+}
+
+
+.case .trend rect.l,
+.case .climb circle.l {
+
+    fill: #a5a198;
+    opacity: 1;
+
+}
+
+
+.case .trend .mid {
+
+    stroke: var(--signal-ink);
+    stroke-width: 3;
+    stroke-dasharray: none;
+    opacity: 1;
+
+}
+
+
+.case :is(.spark, .last a) .l,
+.case .last a.l i,
+.case .places .bot i,
+.case .tri i.l {
+
+    background: #a5a198;
+
+}
+
+
+.case .places .top i {
+
+    background: var(--ink);
+
+}
+
+
+.case .places div {
+
+    font-size: var(--t-s);
+
+}
+
+
+.case :is(.form, .prow, .wl, .poolkey, .hbars li, .ledger li, .lanes, .people, .patches, .ledger-table, .buys, .chips li, .wb-cats, .tl-key) {
+
+    font-size: inherit;
+
+}
+
+
+.case :is(.form, .prow, .hcard, .lanes, .people, .hbars, .ledger, .patches, .ledger-table, .buys, .wb, .repeat, .last, .tl-key, .chips) :is(small, em, dt, .scale span, .vs),
+.case .tl-key,
+.case .last a span,
+.case .repeat .rt a,
+.case .rankhead small {
+
+    color: var(--ink-2);
+    font-size: var(--t-s);
+    letter-spacing: 0;
+    text-transform: none;
+
+}
+
+
+.case :is(.form li, .hcard, .lanes li, .repeat li, .people li, .patches :is(th, td), .ledger-table :is(th, td), .buys :is(th, td)) {
+
+    border-color: var(--rule);
+    border-style: solid;
+    border-width: 0 0 1px;
+
+}
+
+
+.case :is(.form li, .lanes li, .repeat li, .hcard summary, .people li, .prow) {
+
+    padding: 0.5rem 0;
+
+}
+
+
+.case :is(.patches, .ledger-table, .buys) thead th {
+
+    color: var(--ink-2);
+    font-size: var(--t-s);
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+
+}
+
+
+.case :is(.patches, .ledger-table, .buys) :is(th, td) {
+
+    padding: 0.5rem 0.5rem 0.5rem 0;
+    font-weight: 600;
+
+}
+
+
+.case .buys tr.late .tl i.you {
+
+    background: var(--ink);
+
+}
+
+
+/* (the figure beside it says so) */
+.case .buys tr.late th[scope="row"]::after {
+
+    content: none;
+
+}
+
+
+.case .buys td small.vs.down {
+
+    color: var(--ink-3);
+
+}
+
+
+.case .buys :is(th, td):last-child {
+
+    padding-right: 0;
+
+}
+
+
+.case .tl-key {
+
+    margin: 1rem 0 0.25rem;
+
+}
+
+
+.case .hcard summary {
+
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.6fr) minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 0.7fr);
+
+}
+
+
+.case .company .hbars li {
+
+    grid-template-columns: 5.5rem minmax(0, 1fr) 1.75rem auto;
+
+}
+
+
+.case .prow {
+
+    grid-template-columns: 11rem minmax(0, 1fr) 9.5rem;
+
+}
+
+
+.case .hcard summary .n b,
+.case .form .sc b {
+
+    font-size: var(--t-l);
+
+}
+
+
+.case .company {
+
+    gap: 0 2.25rem;
+
+}
+
+
+.case :is(.chips li, .wb) {
+
+    padding: 0.75rem;
+    border: 0;
+    background: rgb(22 22 21 / 0.06);
+    box-shadow: none;
+
+}
+
+
+.case .wb-group {
+
+    padding: 0;
+    border: 0;
+    color: inherit;
+    font-size: var(--t-s);
+    letter-spacing: 0;
+    text-transform: none;
+
+}
+
+
+.case .wb-id {
+
+    font: inherit;
+    font-size: var(--t-l);
+    letter-spacing: 0;
+
+}
+
+
+.plain .case .retry {
+
+    height: 2.75rem;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: 4px;
+    background: var(--ink);
+    color: var(--chalk);
+    font: inherit;
+
+}
+
+
+/* ------------------------------------------------------------ a phone's sheet, or a narrow window's */
+
+@container (max-width: 520px) {
+
+    .plain .case-head h2 {
+
+        font-size: var(--t-xl);
+
+    }
+
+
+    .case-head {
+
+        min-height: 3.75rem;
+
+    }
+
+
+    .case-rank {
+
+        flex-direction: column-reverse;
+        gap: 0.125rem;
+        font-size: var(--t-m);
+        line-height: 1;
+
+    }
+
+
+    .case-rank i {
+
+        width: 3.5rem;
+
+    }
+
+
+    .case .index-tabs {
+
+        justify-content: flex-start;
+        gap: 1.125rem;
+
+    }
+
+
+    .case .filters {
+
+        gap: 0 0.75rem;
+
+    }
+
+
+    .case-lead {
+
+        gap: 0.75rem;
+
+    }
+
+
+    .case-big {
+
+        margin-bottom: 0.75rem;
+        font-size: 6.25rem;
+
+    }
+
+
+    .case-lead p {
+
+        flex: 1;
+        margin-bottom: 0.55rem !important;
+
+    }
+
+
+    .case-lead strong {
+
+        font-size: var(--t-l);
+
+    }
+
+
+    .case-lead span {
+
+        font-size: var(--t-s);
+
+    }
+
+
+    .case-scale {
+
+        --who: 9.75rem;
+        --number: 2.25rem;
+
+    }
+
+
+    .case-scale .who {
+
+        gap: 0.5rem;
+
+    }
+
+
+    .case-scale img {
+
+        width: 2.25rem;
+        height: 2.25rem;
+
+    }
+
+
+    .case-scale b {
+
+        font-size: var(--t-m);
+
+    }
+
+
+    .case-figs,
+    .case .figs.four {
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    }
+
+
+    .case-games a {
+
+        gap: 0 0.5rem;
+
+    }
+
+
+    .case .score .big {
+
+        font-size: 6.25rem;
+
+    }
+
+
+    .case .score.lever .big {
+
+        font-size: var(--t-xl);
+
+    }
+
+
+    .case .findings {
+
+        grid-template-columns: minmax(0, 1fr);
+
+    }
+
+
+    .case .trend text {
+
+        font-size: 44px;
+
+    }
+
+
+    .case .buys :is(th, td) {
+
+        padding-right: 0.375rem;
+        font-size: 1rem;
+
+    }
+
+
+    .case .buys .it {
+
+        width: 40%;
+
+    }
+
+
+    .case .buys tbody th {
+
+        white-space: normal;
+
+    }
+
+
+    .case .hcard summary {
+
+        grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr) minmax(0, 0.9fr) minmax(0, 0.8fr);
+
+    }
+
+
+    .case .hcard summary .n b {
+
+        font-size: var(--t-m);
+
+    }
+
+
+    .case .prow {
+
+        grid-template-columns: minmax(0, 1fr) 9rem;
+
+    }
+
+}
+
+
+/* where the cover has no place the hero stands beside the number (the same widths as in desk.css) */
+@media (max-width: 899px), (aspect-ratio < 1/1) {
+
+    .plain .folder-sheet:has(> .case) {
+
+        padding: 1rem 1rem 2rem;
+
+    }
+
+
+    .case .index-tabs {
+
+        top: -1rem;
+
+    }
+
+
+    .case-art {
+
+        display: block;
+        width: auto;
+        height: 9.25rem;
+        margin-left: auto;
+
+    }
+
+
+    .pl-file:has(.case) {
+
+        grid-template-columns: minmax(0, 1fr);
+
+    }
+
+
+    .pl-file:has(.case) .folder-cover {
+
+        display: none;
+
+    }
+
+}

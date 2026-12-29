@@ -3,6 +3,7 @@
 
 import { coverCard } from "./papers/file/cover.js";
 import { filePaper } from "./papers/file/file.js";
+import * as fresh from "./papers/file/case.js";
 import { waitingPaper, failedPaper } from "./papers/overview.js";
 import { noteCase, playerTitle } from "./data/cases.js";
 import { NEEDS } from "./data/names.js";
@@ -16,8 +17,9 @@ const AHEAD = "0px 0px 400px 0px";
 const nothingCame = (P) => P.missing.includes("profile") && P.missing.includes("history") && !P.games.length;
 
 
-// `names(id)`: a name already known for that id (from the drawer's tab), shown while the file loads
-export const playerKind = ({ caseFile, names = () => "" }) => (desk) => {
+// `names(id)`: a name already known for that id (from the drawer's tab), shown while the file loads; `art`: in the new look
+// (godot.html)
+export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk) => {
 
     const { sheet, cover } = desk;
     // `d`: the player's dossier; `extras`: the Analysis and Builds sheets' further records by address, so
@@ -91,8 +93,8 @@ export const playerKind = ({ caseFile, names = () => "" }) => (desk) => {
         const H = (h) => caseFile.lookups?.hero(h) || { name: `Hero ${h}`, slug: String(h) };
         const I = (i) => caseFile.lookups?.item(i) || { name: `Item ${i}`, slug: String(i) };
         const name = names(id);
-        const html = state.failed ? failedPaper(id, name) : blank ? waitingPaper(id, P.profile?.personaname || name)
-            : filePaper(P, file, { H, I, extra: extraFor(P), patches: file.tab === "performance" ? patchesFor(P) : [], fallbackName: name });
+        const html = state.failed ? (art ? fresh.failed : failedPaper)(id, name) : blank ? (art ? fresh.waiting : waitingPaper)(id, P.profile?.personaname || name)
+            : filePaper(P, file, { H, I, extra: extraFor(P), patches: file.tab === "performance" ? patchesFor(P) : [], fallbackName: name, ...(art ? { look: fresh.look } : {}) });
         if(turn || html !== state.typed) {
 
             desk.type(html, { turn, name: file.tab });
@@ -100,7 +102,7 @@ export const playerKind = ({ caseFile, names = () => "" }) => (desk) => {
 
         }
         const waits = [...P.waits].some((part) => part !== "people");
-        const card = coverCard(blank ? { id, profile: P.profile, history: [] } : P, { fallbackName: name });
+        const card = art ? (blank || state.failed ? "" : fresh.cover(P, file, { H })) : coverCard(blank ? { id, profile: P.profile, history: [] } : P, { fallbackName: name });
         if(card !== state.card)
             cover.innerHTML = state.card = card;
         if(state.failed)

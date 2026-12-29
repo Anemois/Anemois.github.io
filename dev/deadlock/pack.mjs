@@ -99,7 +99,7 @@ const {output} = await bundle.generate({
 });
 const styleOf = (name, more = {}) => esbuild.build({entryPoints: [path.join(next, "css", name)], bundle: true, minify: true, write: false, metafile: true, charset: "utf8", absWorkingDir: site, loader: {".woff2": "dataurl"}, ...more});
 // the page's style, the one of the Godot room's objects, and what godot.html itself holds for an open file
-const css = [await styleOf("all.css"), await styleOf("room.css"), await styleOf("godot.css", {external: ["*.woff2"]})], [style, objects, desk] = css.map((x) => x.outputFiles[0].text);
+const css = [await styleOf("all.css"), await styleOf("room.css"), await styleOf("godot.css", {external: ["*.woff2", "*.webp"]})], [style, objects, desk] = css.map((x) => x.outputFiles[0].text);
 
 const files = {[`page.${hashOf(style).slice(0, 8)}.css`]: style, [`objects.${hashOf(objects).slice(0, 8)}.css`]: objects};
 for(const x of output)
@@ -114,7 +114,7 @@ const url = (name) => `./pack/${name}`;
 const pack = {css: url(Object.keys(files)[0]), objects: url(Object.keys(files)[1]), start: url(names.start.fileName),
     ...Object.fromEntries(parts.map((k) => [k, [names[k], ...names[k].imports.map((f) => output.find((x) => x.fileName === f))].filter((x) => x !== names.start).map((x) => url(x.fileName))]))};
 const sources = [...new Set([...bundle.watchFiles, ...css.flatMap((x) => Object.keys(x.metafile.inputs)).map((f) => path.join(site, f)), fileURLToPath(import.meta.url)])].map(nameOf).sort();
-const made = {page: pack, files: Object.fromEntries(Object.entries(files).map(([name, text]) => [name, hashOf(text)])), desk: desk.trim().replace(/\.\/fonts\/[\w-]+\.woff2/, () => godotFiles(site).font), from: Object.fromEntries(sources.map((name) => [name, hashOf(fs.readFileSync(path.join(site, name), "utf8"))]))};
+const made = {page: pack, files: Object.fromEntries(Object.entries(files).map(([name, text]) => [name, hashOf(text)])), desk: desk.trim().replace(/\.\/fonts\/[\w-]+\.woff2/, () => godotFiles(site).font).replace(/(?:\.\.\/)+web\/ranks\.webp/g, () => godotFiles(site).ranks), from: Object.fromEntries(sources.map((name) => [name, hashOf(fs.readFileSync(path.join(site, name), "utf8"))]))};
 await bundle.close();
 
 const pages = PAGES.map((name) => {

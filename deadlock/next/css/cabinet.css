@@ -319,15 +319,15 @@
 }
 
 
-.up label,
-.up:not(.changed) .cab-enter {
+:where(.cab-card).up label,
+:where(.cab-card).up:not(.changed) .cab-enter {
 
     display: none;
 
 }
 
 
-.up::before {
+:where(.cab-card).up::before {
 
     content: "";
     flex: none;
@@ -356,7 +356,7 @@
 }
 
 
-.up input {
+:where(.cab-card).up input {
 
     flex: 1;
     min-width: 0;
@@ -366,14 +366,14 @@
 }
 
 
-.up input::placeholder {
+:where(.cab-card).up input::placeholder {
 
     font-size: var(--t-m);
 
 }
 
 
-.up .cab-note {
+:where(.cab-card).up .cab-note {
 
     position: static;
     flex: none;
@@ -387,14 +387,14 @@
 }
 
 
-.up.changed .cab-note {
+:where(.cab-card).up.changed .cab-note {
 
     display: none;
 
 }
 
 
-.up .cab-enter {
+:where(.cab-card).up .cab-enter {
 
     position: relative;
     bottom: auto;
@@ -405,7 +405,7 @@
 }
 
 
-.up .cab-enter::before {
+:where(.cab-card).up .cab-enter::before {
 
     inset: 0.8rem 0.9rem;
 

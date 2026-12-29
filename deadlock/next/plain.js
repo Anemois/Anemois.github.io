@@ -27,7 +27,7 @@ import { mapPaper } from "./papers/map.js";
 import { openCases } from "./data/cases.js";
 import { casesList } from "./papers/cases.js";
 import { placeFromHash, upFrom, searchFromHash } from "./address.js";
-import { openDesk } from "./desk.js";
+import { openDesk, openTab } from "./desk.js";
 import { nameTab } from "./title.js";
 import { openClues } from "./clues.js";
 
@@ -50,7 +50,7 @@ export function openPlain({ root, caseFile, room = false }) {
     const doc = $(".pl-doc"), file = $(".pl-file"), sheet = $(".folder-sheet"), cover = $(".folder-cover");
     const ctx = { api: caseFile.api, live: (key, ask) => caseFile.cache.live(key, ask) };
     // which document is wanted: an answer to an older question is dropped
-    let asked = 0, open = null, board = null, shown = null;
+    let asked = 0, open = null, board = null, shown = null, typedAt = null;
     // `typed`: once the first paper can be read; `whole`: once all of it is in, or it is known that it never will be
     const first = {}, typed = new Promise((r) => (first.typed = r)), whole = new Promise((r) => (first.whole = r));
     const done = () => (first.typed(), first.whole());
@@ -80,6 +80,7 @@ export function openPlain({ root, caseFile, room = false }) {
 
             sheet.innerHTML = html;
             sheet.dataset.sheet = name;
+            openTab(sheet);
             // before that it only says what it waits for
             if(sheet.querySelector(".page[data-sheet]"))
                 first.typed();
@@ -100,7 +101,7 @@ export function openPlain({ root, caseFile, room = false }) {
         },
     };
     const files = {
-        player: fileKind("player", { caseFile, names: (id) => stations.players?.nameOf(id) || "" })(desk), hero: fileKind("hero", { caseFile })(desk),
+        player: fileKind("player", { caseFile, art: !!window.godot, names: (id) => stations.players?.nameOf(id) || "" })(desk), hero: fileKind("hero", { caseFile })(desk),
         match: fileKind("match", { caseFile, board: table })(desk), item: fileKind("item", { caseFile, bagOf: () => null })(desk),
     };
 
@@ -313,7 +314,27 @@ export function openPlain({ root, caseFile, room = false }) {
             return done();
 
         }
-        const put = (html) => n === asked && (doc.innerHTML = html);
+        const same = typedAt === location.hash;
+        typedAt = location.hash;
+        const put = (html) => {
+
+            if(n !== asked)
+                return;
+            // typed again (numbers came): the name someone is typing stays, and so does the keyboard
+            const old = same && doc.querySelector("#pl-name"), value = old?.value, on = old && document.activeElement === old && [old.selectionStart, old.selectionEnd];
+            doc.innerHTML = html;
+            const field = old && doc.querySelector("#pl-name");
+            if(!field)
+                return;
+            field.value = value;
+            if(on) {
+
+                field.focus({ preventScroll: true });
+                field.setSelectionRange(...on);
+
+            }
+
+        };
         const type = docs[page] || docs[""];
         put(await type(query, key, put));
         done();

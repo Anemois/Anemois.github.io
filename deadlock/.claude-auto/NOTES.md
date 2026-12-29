@@ -39,6 +39,16 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 17a: the desk, the folder, the player's file.** See PLAN.md and `CLAUDE.md` ("An open file in the new look"). Three first screens tried with a real player: the heroes on plinths (the 50 line ran through their
+  names, and the main hero stood there twice), the score on the cover beside the hero (reads as the hero's score, and a phone has no cover), one scale under one large number: that one.
+  In turns with goal 16's code (two runs each): a player's file can be read after 0.9 and 1.0 s (0.9, 1.0), all in after 1.5 and 1.8 (2.1, 2.2; noisy), 129 KB of page files before that (132); the board's first visit 121 KB (118). From the drawer on a phone's
+  size it can be read about as soon as before (drawn in software, 0.8 to 2.0 s in both). On the way the paper shows as soon as the cover is off it, and what lies on the cover shrinks with the board.
+  **The lost name of goal 16 is found**: `#/players` is typed anew when the hour's numbers come in, and that emptied the field; it only looked like the room's fault. Fixed in `put` (`plain.js`), tested in `answers`.
+  Also fixed: the cabinet's bare `.up` drew a magnifying glass and an indent on every good number of a file. For 17b: `H(id).card` and `.icon` give the art; the cover's place goes by `data-place` in `desk.css`, add the kinds there.
+  Seen, not done: the bars under "Your nightmare" and "Lost to deaths" (Analysis, Economy) carry the typical mark though they are no percentiles; "Pulling the build records" ends in two sets of dots.
+  Weakest: the other six sheets are the old layouts in new type, dense beside the first screen, and Heroes has no faces; the hero on the cover is the game's 280 px picture drawn 1.6 times larger. Passes: `check`, `smoke`, `data`, `files`, `db`,
+  `answers`, `matches`, `dossier`, `hourly`, `update` and every part of `godot.mjs`, one at a time (new: `SOME=first` of `desk`; its "open before the paper can be read" fails now and then on a busy machine, on the old code too).
+  `pages.mjs`: `parts`, `match`, `faults` pass; `same` and `player` fail the same seven checks as goal 16's code on the same recording (builds read at different minutes, a game just finished). Today's page is the same to the pixel on two of its sheets. Not run: `office.mjs`, `browser.mjs`
 - **Dec 29, goal 16: the cabinet.** Three layouts tried with the same twelve names: two columns in the new type (reads in a zigzag, names cut), one column leaning far back (second lines covered), one column with wide tabs, badge, name, rank: that one.
   In turns with goal 15's code (two runs each of `found`, four searches a run): all twelve names 1.48 s after the last letter on average (1.84), the first one 1.00 (0.79), as a name now waits until no folder covers it. The room: PC 4.2 and 4.1 s (3.8, 4.3),
   a phone's line 10.1 and 10.1 (11.8, 10.4). New download, only at the cabinet: `ranks.webp`, 28 KB. The light was made again (13 minutes); the drawer now opens in step with the eye, or its front fills the window.
@@ -66,8 +76,3 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   a station's own picture on the way there, as `fetchWall` in `bridge.js` does. Weakest: some pictures are cut off at the side by whoever made them (Seven, Rat King), and
   between two plinths of different height one sees it; on a phone two heroes are whole at a time. Every part of `godot.mjs`
   passes, one at a time, but `line` (measured by hand instead). Not run: `office.mjs`, `browser.mjs`, `pages.mjs`, as today's page only got new file names.
-- **Dec 29, goal 13: the line-up.** Heroes stand best first, each as high against the lines as they win; ranks, a name field, wheel, pull and keys move the line, and the picked one steps forward with the file that lands on the desk.
-  Another rank asks for no data and walks 0.6 s; on screen it stands 0.9 s after the click at 390 px and 2.0 at 1440 (drawn in software), with 3 to 5 more pictures, only of who is in view. A picked hero's file: readable after 2.0 s. The board's first visit is 130 KB of 130: the next styles or scripts must not come with it.
-  Room, goal 12's code and this one in turns: PC about 2.9 s both (2.6 to 3.2, noisy), a phone's line about 0.3 s later (8.7 to 9.4 against 8.2 to 9.1), about half of it the 0.15 MB more in index.pck; the figures are made on the first visit. For goal 19. The light was made again (12 minutes); the cartons moved to the front wall.
-  For goals 14 and 17: in our engine a MultiMesh whose places or count change after its first picture is garbled; keep the count and pass places as a uniform array (`lineup.gd`). New in `godot.mjs`: `lineup` (`SOME=`), `wall`. Every part passes, run one at a time. `pages.mjs` failed once on "20 minutes later" as in goal 12 (the player had just finished a game) and passes since.
-  Not run: the 3D parts of `office.mjs` (today's page only got new file names). Never seen: the heroes' real pictures (their host is refused here), only drawn stand-ins.

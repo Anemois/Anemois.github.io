@@ -12,6 +12,16 @@ const plainClick = (e) => !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.button;
 const markOf = (el) => (el.dataset.turn ? `[data-turn="${el.dataset.turn}"]` : el.dataset.copy ? `[data-copy="${el.dataset.copy}"]` : el.matches("select") ? `select[aria-label="${el.getAttribute("aria-label")}"]` : el.matches("h2") ? "h2" : null);
 
 
+// the tabs are one row that slides on a narrow sheet: the open one is in view
+export function openTab(sheet) {
+
+    const nav = sheet.querySelector(".index-tabs"), on = nav?.querySelector("[aria-current]");
+    if(on && nav.scrollWidth > nav.clientWidth)
+        nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+
+}
+
+
 // `file`: the box of `sheet` and `cover`; `go(address)`: opens it in place of the one there is; `back()`: one step back;
 // `said(status)` and `typed()`: told of every change of the file. Until the room comes it is a sheet on a dark page
 export function openDesk({ file, sheet, cover, go, back, said, typed }) {
@@ -98,6 +108,7 @@ export function openDesk({ file, sheet, cover, go, back, said, typed }) {
             const top = sheet.scrollTop, folds = new Map([...sheet.querySelectorAll("details[data-build]")].map((d) => [d.dataset.build, d.open]));
             sheet.innerHTML = html;
             sheet.dataset.sheet = which;
+            openTab(sheet);
             for(const d of sheet.querySelectorAll("details[data-build]"))
                 d.open = folds.get(d.dataset.build) ?? d.open;
             sheet.scrollTop = turn ? Math.min(top, sheet.querySelector(".index-tabs")?.offsetTop || 0) : top;

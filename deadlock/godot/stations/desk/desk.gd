@@ -310,10 +310,11 @@ func _shape(size: Vector2) -> void:
 	var grown := Vector3(size.y / WIDE, size.x / HIGH, 1)
 	_part.back.scale = grown
 	_part.front.scale = grown
-	# (as wide as the folder in the drawer; on the desk it is no more than a tab at the page's edge)
-	var small := smoothstep(0.5, 1.0, _way)
-	_part.tab.position = Vector3(-size.y / 4 * small, size.x, 0)
-	_part.tab.scale = Vector3(size.y / WIDE * lerpf(1.0, 0.5, small), lerpf(1.0, 0.8, small), 1)
+	# (as wide as the folder in the drawer, with the name on it; while the folder opens it draws back behind the board, as
+	# the name stands on the page from there on)
+	var small := smoothstep(0.3, 0.6, _open)
+	_part.tab.position = Vector3(0, size.x - TAB * small, -0.001 * small)
+	_part.tab.scale = Vector3(size.y / WIDE, 1, 1)
 	# (the sheet lies on its face: its own up is the page's top, the spine on its left)
 	var edge := Vector2(EDGE, EDGE) * smoothstep(0.3, 0.9, _way) + Vector2(0.006, 0.010) * (1.0 - smoothstep(0.3, 0.9, _way))
 	_part.paper.transform = Transform3D(Basis(Vector3.UP * (size.x - 2 * edge.x), Vector3.LEFT * (size.y - 2 * edge.y), Vector3.BACK), Vector3(0, size.x / 2, 0.0016))
@@ -327,27 +328,25 @@ func _lay() -> void:
 	var camera := get_viewport().get_camera_3d()
 	var rest := _way == 1.0 and _open == 1.0 and not _back
 	# a page can be read from the side it is seen on
-	var seen := func(what: Node3D, out: Vector3) -> bool: return (what.global_basis * out).normalized().dot((camera.global_position - what.global_position).normalized()) > 0.12
+	var seen := func(what: Node3D, out: Vector3, least := 0.12) -> bool: return (what.global_basis * out).normalized().dot((camera.global_position - what.global_position).normalized()) > least
 	var papers := {"sheet": [], "cover": [], "tab": [], "rest": rest, "way": snappedf(_way, 0.01)}
 	var paper: Node3D = _part.paper
-	# whoever sees the inside of the cover has it out of the way
-	var clear: bool = _open > 0.4 and not _back and not _shutting and seen.call(_hinge, Vector3.FORWARD)
+	# whoever sees the inside of the cover, or its edge, has it out of the way
+	var clear: bool = _open > 0.4 and not _back and not _shutting and seen.call(_hinge, Vector3.FORWARD, 0.0)
 	if clear and seen.call(paper, Vector3.BACK):
 		papers.sheet = _corners(camera, paper, Rect2(-0.5, -0.5, 1, 1), 0.0, false)
-	if clear and _cover.size.x > 0.0:
+	if clear and _cover.size.x > 0.0 and seen.call(_hinge, Vector3.FORWARD):
 		# seen from behind: the far edge from the spine is on the left
 		var left := _spine.x - _cover.position.x
 		var top := _cover.position.y - _spine.y
-		papers.cover = _corners(camera, _hinge, Rect2(top, left - _cover.size.x, _cover.size.y, _cover.size.x), _part.front.position.z - 0.0005, true)
-	if _open < 0.45 or rest:
+		# (on the way the board is still smaller, and what lies on it with it)
+		var k := Vector2(_part.front.scale.x * WIDE / _page.y, _part.front.scale.y * HIGH / _page.x)
+		papers.cover = _corners(camera, _hinge, Rect2(Vector2(top, left - _cover.size.x) * k, Vector2(_cover.size.y, _cover.size.x) * k), _part.front.position.z - 0.0005, true)
+	if _open < 0.3:
 		var tab: MeshInstance3D = _part.tab
 		if seen.call(_case, Vector3.BACK):
 			var box := Rect2(-WIDE / 2 + 0.006, 0, WIDE - 0.012, TAB)
 			papers.tab = _upright(camera, tab, box, 0.0008)
-			for i in papers.tab.size():
-				if rest and (papers.tab[i] < 0.0 or papers.tab[i] > 1.0):
-					papers.tab = []
-					break
 	var now := str(papers)
 	if now != _last:
 		_last = now

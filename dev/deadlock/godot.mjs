@@ -47,7 +47,7 @@ const expect = (ok, msg) => (ok ? passed++ : (failed++, console.error("FAIL:", m
 
 const data = process.env.FILES ? path.resolve(process.env.FILES) : fs.mkdtempSync(path.join(os.tmpdir(), "godot-"));
 // `missing`: names that aren't there; `instead`: {part of a name: other content}; `unpacks`: .gz marked as a compressed answer;
-// `slow`: the API answers only once this is false; `held`: the same for the engine; `search`: how long a search for a player
+// `slow`: the API answers only once this is false; `held`: the same for the engine, `late` for the hourly files; `search`: how long a search for a player
 // takes (ms); the name "down" fails
 const now = {pictures: false, missing: null, instead: {}, unpacks: false, slow: false, held: false, search: 150};
 // who a search finds, by what was typed; every name typed that was asked for, and when. All made up
@@ -60,7 +60,7 @@ const small = (file, body) => zipped.get(file) || zipped.set(file, brotliCompres
 const server = http.createServer(async (req, res) => {
 
     const name = decodeURIComponent(new URL(req.url, "http://x").pathname);
-    while((now.slow && name.startsWith("/api/")) || (now.held && name.includes("/engine/")))
+    while((now.slow && name.startsWith("/api/")) || (now.late && name.startsWith("/raw/")) || (now.held && name.includes("/engine/")))
         await wait(50);
     if(name === "/api/v1/players/steam-search") {
 
@@ -748,8 +748,14 @@ const parts = {
         // each other answer says so
         const answers = async () => {
 
+            // the numbers of the hour come in while someone types on the paper: it is typed anew around the name
+            now.late = true;
             const {tab, own, errors} = await visit("#/players", {size: [1000, 625]}), text = (css) => tab.locator(css).innerText();
             await tab.fill("#pl-name", "half typ");
+            await tab.evaluate(() => (seen.field = document.querySelector("#pl-name")));
+            now.late = false;
+            await tab.waitForFunction(() => !seen.field.isConnected, null, {timeout: 10000}).catch(() => {});
+            expect(await tab.evaluate(() => (document.querySelector("#pl-name") || document.querySelector("#cab-name")).value) === "half typ", "a name typed before the hour's numbers came is lost");
             expect(await room(tab) && await until(tab, () => document.querySelector(".cab-card.laid") && !document.querySelector("#pl-name")), "the cabinet doesn't take over from the paper");
             expect(await tab.inputValue("#cab-name") === "half typ", "what was typed on the paper is lost");
             const search = async (name) => {
@@ -1005,14 +1011,15 @@ const parts = {
     },
 
     // no test: pictures of the folder on its way, each from a walk of its own that stops there. SIZES=, AT= (per cent of the way to the
-    // desk, "-" before it: on the way back), HASH=: another file, which comes from under the arm
+    // desk, "-" before it: on the way back), HASH=: another file, which comes from under the arm. FILES= gives the heroes their real names
     async carry() {
 
         const {HASH: hash = ""} = process.env;
+        now.pictures = !process.env.FILES;
         for(const s of (process.env.SIZES || "1440x900").split(","))
             for(const at of (process.env.AT || "10,25,40,55,70,85,-85,-60,-30,-10").split(",").map(Number)) {
 
-                const size = s.split("x").map(Number), {tab, own} = await visit(hash ? "#/heroes" : "#/players/anem", {size});
+                const size = s.split("x").map(Number), {tab, own} = await visit(hash ? "#/heroes" : "#/players/anem", {size, pictures: true});
                 await patient(tab);
                 await room(tab);
                 await tab.waitForTimeout(900);
@@ -1041,6 +1048,7 @@ const parts = {
                 await own.close();
 
             }
+        now.pictures = false;
 
     },
 
@@ -1388,6 +1396,45 @@ const parts = {
 
         };
 
+        // the player's first screen: how good they are, and with whom, without scrolling; nothing cut off on any sheet
+        const first = async (size) => {
+
+            now.pictures = true;
+            const name = size.join("x"), {tab, own, errors} = await visit("#/player/1002", {size, more: "&nogl", pictures: true});
+            expect(await until(tab, () => document.body.dataset.file === "ready" && document.querySelector(".case-big")), `${name}: no first screen`);
+            await tab.addStyleTag({content: `.pl-nav, .as-of { display: none } .plain { padding: 54px 8px !important }`});
+            const got = await tab.evaluate(async () => {
+
+                await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
+                const box = (el) => el.getBoundingClientRect(), scale = document.querySelector(".case-scale"), size = (el) => parseFloat(getComputedStyle(el).fontSize);
+                const art = [...document.querySelectorAll(".case-cover img, .case-art")].filter((i) => i.offsetWidth), big = size(document.querySelector(".case-big"));
+                const written = [...document.querySelectorAll(".case *")].filter((el) => el.offsetWidth && [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()));
+                return {rows: scale.querySelectorAll("li").length, low: box(scale).bottom, scores: [...scale.querySelectorAll("strong")].every((x) => /^\d+$/.test(x.textContent)),
+                    art: art.map((i) => [i.naturalWidth, Math.abs(i.offsetWidth / i.offsetHeight - 280 / 380) < 0.02]), big, others: Math.max(...written.filter((el) => !el.matches(".case-big")).map(size)), least: Math.min(...written.map(size))};
+
+            });
+            expect(got.rows === 5 && got.scores && got.low <= size[1], `${name}: the score and five heroes aren't on the first screen: ${JSON.stringify(got)}`);
+            expect(got.art.length === 1 && got.art[0][0] === 280 && got.art[0][1], `${name}: the hero isn't there once and whole: ${JSON.stringify(got.art)}`);
+            expect(got.big >= 1.9 * got.others && got.least >= 12, `${name}: letters from ${got.least} px, the largest ${got.big} against ${got.others}`);
+            for(const sheet of ["", "?tab=heroes", "?tab=performance", "?tab=laning", "?tab=analysis", "?tab=economy", "?tab=builds"]) {
+
+                await tab.evaluate((q) => (location.hash = "#/player/1002" + q), sheet);
+                await until(tab, (q) => document.querySelector(".index-tabs [aria-current]")?.hash === "#/player/1002" + q && !document.querySelector(".case > .pending, .page > .pending"), sheet);
+                const wrong = await tab.evaluate(() => {
+
+                    const paper = document.querySelector(".folder-sheet"), nav = document.querySelector(".index-tabs").getBoundingClientRect(), on = document.querySelector(".index-tabs [aria-current]").getBoundingClientRect();
+                    return {wide: Math.max(document.documentElement.scrollWidth - innerWidth, paper.scrollWidth - paper.clientWidth), tab: on.left < nav.left - 1 || on.right > nav.right + 1};
+
+                });
+                expect(wrong.wide <= 1 && !wrong.tab, `${name} ${sheet || "overview"}: too wide, or its tab out of sight: ${JSON.stringify(wrong)}`);
+
+            }
+            expect(!errors.length, `${name}: ${errors}`);
+            await own.close();
+            now.pictures = false;
+
+        };
+
         // on the way the paper lies on the folder too
         const underway = async () => {
 
@@ -1472,8 +1519,8 @@ const parts = {
 
         };
 
-        // SOME=drawer,phone,underway,others takes fewer
-        const all = {drawer: () => drawer([1440, 900]), phone: () => drawer([390, 844]), low: () => drawer([844, 390]), underway, others};
+        // SOME=first,drawer,phone,underway,others takes fewer
+        const all = {first: async () => (await first([1440, 900]), await first([390, 844]), await first([1024, 768])), drawer: () => drawer([1440, 900]), phone: () => drawer([390, 844]), low: () => drawer([844, 390]), underway, others};
         for(const [name, f] of Object.entries(all))
             if(!process.env.SOME || process.env.SOME.split(",").includes(name))
                 await f();

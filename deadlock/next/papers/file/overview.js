@@ -40,7 +40,7 @@ function matchList(rows, A, H, scoring, placing) {
 
 
 // the rank now, and the rank after each ranked game in range as a stepped line
-function rankBlock(P, ranked) {
+export function rankBlock(P, ranked) {
 
     if(P.waits.has("climb") || (early(P) && ranked.some((m) => m.unsure)))
         return block("Ranked", `<p class="rankhead"><span class="stamp">${esc(rankName(P.rank?.badge || 0))}</span></p><p class="pending">Going back through the ranked games</p>`);

@@ -63,15 +63,20 @@ const inMode = (state) => (m) => modeOf(m) && (state.mode === "all" || modeOf(m)
 const picked = (state) => (m, won) => (state.hero == null || m.hero_id === state.hero) && (state.result === "all" || won === (state.result === "win"));
 
 
-// `P`: a dossier's P (dossier.js) with the typical players. Gives the detailed games in the mode (`all`),
-// those after every filter (`rows`, scored in `A`), the match history after the filters (`hist`) and the
-// heroes to pick from.
+// the detailed games in the mode (`all`) and those after every filter (`rows`)
+export function gamesOf(P, state) {
+
+    const pick = picked(state), all = P.games.filter(inMode(state)), rows = all.filter((r) => pick(r, r.won));
+    return {all, rows: state.range === "all" ? rows : rows.slice(0, Number(state.range))};
+
+}
+
+
+// `P`: a dossier's P (dossier.js) with the typical players. Gives gamesOf's games, scored in `A`, the match
+// history after the filters (`hist`) and the heroes to pick from.
 export function fileGames(P, state) {
 
-    const modeOk = inMode(state), pick = picked(state);
-    const all = P.games.filter(modeOk);
-    let rows = all.filter((r) => pick(r, r.won));
-    rows = state.range === "all" ? rows : rows.slice(0, Number(state.range));
+    const modeOk = inMode(state), pick = picked(state), {all, rows} = gamesOf(P, state);
     const A = analyse(rows, {dists: P.typical, brawl: P.typicalBrawl, lobbies: P.lobbies, accountId: P.id});
     const hist = P.history.filter((m) => modeOk(m) && pick(m, wonHist(m)));
     const heroIds = [...new Set(all.map((r) => r.hero_id))];
@@ -115,6 +120,9 @@ export const notYet = (P, state) => (state.tab === "overview" ? !P.history.lengt
 // no game can be scored yet: the detailed ones or the typical players are on their way
 export const early = (P) => P.waits.has("games") || P.waits.has("typical");
 
+
+// what there is to sum up by now: the detailed games, or the short list in their place
+export const inHand = (P) => (early(P) && !P.games.length ? {...P, games: earlyGames(P)} : P);
 
 // the short list's games as detailed rows, as far as it goes: no damage, so no scores
 export const earlyGames = (P) => P.history.filter(modeOf).slice(0, 100).map((m) => ({
