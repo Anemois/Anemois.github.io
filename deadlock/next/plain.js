@@ -26,7 +26,7 @@ import { matchAddress } from "./data/matchaddress.js";
 import { mapPaper } from "./papers/map.js";
 import { openCases } from "./data/cases.js";
 import { casesList } from "./papers/cases.js";
-import { placeFromHash, upFrom, searchFromHash } from "./address.js";
+import { placeFromHash, boardFromHash, upFrom, searchFromHash } from "./address.js";
 import { openDesk, openTab } from "./desk.js";
 import { nameTab } from "./title.js";
 import { openClues } from "./clues.js";
@@ -64,6 +64,9 @@ export function openPlain({ root, caseFile, room = false }) {
 
         document.body.dataset.file = status;
         nameTab(sheet);
+        // a match that didn't come says so on its sheet
+        if(status === "failed" && played)
+            noBoard();
         if(status !== "loading")
             done();
 
@@ -89,9 +92,24 @@ export function openPlain({ root, caseFile, room = false }) {
 
         },
     };
-    // a match's Board: the map with everyone on it at the address's second, steps to the next event. `named`:
-    // the heroes' names came after it was laid
-    const boards = {
+    // godot.html has the new look
+    const art = !!window.godot;
+    // the match that plays on the map table, while the address says so: {match: what its file gave, there: the table is ready for it}
+    let played = null;
+    // a match's Board: it plays on the map table (matchplay.js), or is the map with everyone on it at the address's second and steps
+    // to the next event. `named`: the heroes' names came after it was laid
+    const boards = art ? {
+        open(...match) {
+
+            if(!played)
+                return;
+            played.match = match;
+            if(played.there)
+                play.its.open(...match);
+
+        },
+        named: (lookups) => played?.there && play.its.named(lookups),
+    } : {
         open: (F, q, how) => (board = { F, q, ...how }),
         named(lookups) {
 
@@ -102,8 +120,6 @@ export function openPlain({ root, caseFile, room = false }) {
 
         },
     };
-    // godot.html has the new look
-    const art = !!window.godot;
     const files = {
         player: fileKind("player", { caseFile, art, names: (id) => stations.players?.nameOf(id) || "" })(desk), hero: fileKind("hero", { caseFile, art })(desk),
         match: fileKind("match", { caseFile, art, board: boards })(desk), item: fileKind("item", { caseFile, art, bagOf: () => null })(desk),
@@ -251,7 +267,7 @@ export function openPlain({ root, caseFile, room = false }) {
                 throw e;
 
             })),
-            async show() {
+            async show(...how) {
 
                 one.wanted = true;
                 if(!one.its)
@@ -265,7 +281,7 @@ export function openPlain({ root, caseFile, room = false }) {
                         return window.lost?.();
 
                     }
-                return one.wanted ? one.its.show() : undefined;
+                return one.wanted ? one.its.show(...how) : undefined;
 
             },
             leave() {
@@ -284,8 +300,34 @@ export function openPlain({ root, caseFile, room = false }) {
     // (of the film also: which match goes to the desk and which comes back)
     const film = Object.assign(early(() => import("./reels.js").then((m) => m.openReels({ caseFile, turn }))), { pick: (id) => film.its?.pick(id) ?? null, back: (id) => film.its?.back(id) });
     const table = early(() => import("./table.js").then((m) => m.openTable({ caseFile })));
-    if(art)
+    // back to the file by the browser's own way, where that is where it leads
+    const up = (address) => (trail.at(-2) === address ? history.back() : go(address));
+    const play = early(() => import("./matchplay.js").then((m) => m.openMatchPlay({ up, plan: async (moment) => {
+
+        await table.come();
+        await table.its.take(moment);
+        go("#/board");
+
+    } })));
+    if(art) {
+
         Object.assign(stations, { matches: film, board: table });
+        // whoever points at a match's Board is about to go there
+        for(const what of ["pointerover", "focusin"])
+            root.addEventListener(what, (e) => e.target.closest?.("a[href*='tab=board']") && play.come().catch(() => {}));
+
+    }
+
+
+    // a match's Board that never comes: the sheet says why
+    function noBoard() {
+
+        played = null;
+        play.leave();
+        document.documentElement.classList.remove("at-station");
+        layBoard();
+
+    }
 
 
     // back at the board, and once the camera is there too, the keyboard is on the lead it followed
@@ -339,9 +381,10 @@ export function openPlain({ root, caseFile, room = false }) {
         else if(trail.at(-1) !== location.hash)
             trail.push(location.hash);
         laid?.show(!!kind && placeFromHash() === "desk", { title: stations.players?.nameOf(Number(key)) || spoken(key), label: labelOf(trail.at(-2)) });
-        const lent = kind ? null : stations[page], station = lent?.takes?.() === false ? null : lent;
+        played = art && kind === "match" && boardFromHash() ? {} : null;
+        const lent = played ? play : kind ? null : stations[page], station = lent?.takes?.() === false ? null : lent;
         document.documentElement.classList.toggle("at-station", !!station);
-        for(const other of Object.values(stations))
+        for(const other of [...Object.values(stations), play])
             if(other !== station)
                 other.leave();
         const lead = { player: "players", hero: "heroes", match: "matches", item: "items" }[page] || page;
@@ -351,13 +394,27 @@ export function openPlain({ root, caseFile, room = false }) {
         const nav = $(".pl-nav"), on = nav.querySelector("[aria-current]");
         if(on)
             nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 60;
-        file.hidden = !kind;
+        file.hidden = !kind || !!played;
         doc.hidden = !!kind || !!station;
         if(fresh)
             scrollTo(0, 0);
         if(kind) {
 
             board = null;
+            if(played) {
+
+                const mine = played;
+                play.show(key).then(() => {
+
+                    if(played !== mine || !play.its)
+                        return;
+                    mine.there = true;
+                    if(mine.match)
+                        play.its.open(...mine.match);
+
+                });
+
+            }
             files[kind].show(kind === "player" ? Number(key) : kind === "match" ? key : key.toLowerCase(), query);
             return layBoard();
 
@@ -404,7 +461,7 @@ export function openPlain({ root, caseFile, room = false }) {
     function layBoard() {
 
         const here = open === "match" && !!board;
-        file.hidden = !open || here;
+        file.hidden = !open || here || !!played;
         doc.hidden = !!open && !here;
         if(here)
             doc.innerHTML = board.paper(board);
@@ -458,7 +515,7 @@ export function openPlain({ root, caseFile, room = false }) {
         window.addEventListener("keydown", (e) => {
 
             if(e.key === "Escape" && !e.defaultPrevented && !e.target.matches?.("select") && !e.target.value && !document.body.hasAttribute("data-walk") && placeFromHash() !== "board")
-                open && placeFromHash() === "desk" ? back() : go(upFrom());
+                open ? (placeFromHash() === "desk" ? back() : up(upFrom())) : go(upFrom());
 
         });
 
@@ -466,7 +523,7 @@ export function openPlain({ root, caseFile, room = false }) {
 
     show();
     return {
-        show, turn, typed, whole, desk: laid, clues: pinned, film, table,
+        show, turn, typed, whole, desk: laid, clues: pinned, film, table, play,
         // an object of the room shows `page` from now on; without one the paper does again
         lend(page, station) {
 

@@ -126,7 +126,7 @@ export const matchKind = ({ caseFile, board, art = false }) => (desk) => {
         // on the Board the match is laid on the table, once for each address: what comes later only adds names
         // and mustn't stop it playing
         if(q.tab === "board" && !state.laid)
-            board?.open(F, q, { back: addressOf(tab, q.p, { tu: q.tu, dm: q.dm }), lookups: L, paper: onMapPaper, addressOf: (keep) => addressOf("board", q.p, { f: q.f, ...keep }) });
+            board?.open(F, q, { back: addressOf(tab, q.p, { tu: q.tu, dm: q.dm }), lookups: L, paper: onMapPaper, story: art && F.A?.won != null ? look.turned(F.A) : null, addressOf: (keep) => addressOf("board", q.p, { f: q.f, ...keep }) });
         else if(q.tab === "board")
             board?.named(L);
         state.laid = q.tab === "board";

@@ -444,7 +444,11 @@ Everything that goes into the room follows "Look". The moves, addresses, data an
     empty map, no longer twelve heroes in their bases (`off` in the kept plan); someone chosen who stands elsewhere changes places; the first ink is red; Ctrl+Z, Delete and Escape work. Goal 20 lays its match with `openSheet` (`next/mapsheet.js`: `set`,
     `move`, `ink`, `fallen`, and `dead`, `marked`, `label` of a piece); the match's Board tab still shows the old drawing in `godot.html`
 20. **A match plays on the table.** Twelve pieces along the timeline, the dead and the fallen structures, links from the
-    review. Done when: 60 frames a second while playing, and any second is reached in under 50 ms. Status: open
+    review. Done when: 60 frames a second while playing, and any second is reached in under 50 ms. Status: done Dec 29, on claude-auto. "What happened, and when did it turn?" is answered by one timeline under the map: the
+    lead in souls with the winner over the line, every fight standing on it (as wide as it lasted, as high as the kills on each side), what fell in a row over and under it, and the stretch that decided it in red. Beside the map both teams,
+    the dead in grey with their seconds; over the timeline the moment in words ("Fight: Hidden King 3, Archmother 0"). One press goes to any second, play goes at 4, 12 or 30 times. In a crowd each team draws back to its own base's side and all
+    make room, with a line to where they stand. Changes to the text above: nobody is drawn where the samples say nothing for 10 s; drawing over a match is done on the plan ("Plan from here" takes the moment there, Undo brings the old plan
+    back), lines drawn over a match before are still shown; the respawn seconds stand beside the map, no longer on the pieces
 21. **The shelf.** Items by type and tier, their own pictures in colour, how much they win by as a height or a length, as in the line-up. Done when:
     every item's name reads at 1440 and 390 px and the picked one's record lands on the desk. Status: open
 22. **The wanted wall.** The ladder by region: the first three large, the rest a list that reads. Done when: a new region is one request of

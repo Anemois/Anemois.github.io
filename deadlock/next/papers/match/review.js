@@ -10,7 +10,7 @@ import { TEAMS } from "../matches/screen.js";
 import { SURE } from "../../match/mistakes.js";
 import { LEAD_HELD, LEAD_SHARE } from "../../match/numbers.js";
 import { OBJ_SOULS } from "../../match/structures.js";
-import { REJUV_FOR } from "../../match/decided.js";
+import { REJUV_FOR, bestFight } from "../../match/decided.js";
 import { ALONE_M } from "../../match/fights.js";
 
 const sureTag = (k) => `<span class="sure s-${k}">${SURE[k]}</span>`;
@@ -54,10 +54,6 @@ export function objNames(objs) {
     return list(Object.entries(n).map(([k, c]) => (c > 1 ? `${c} ${k}${k.endsWith("s") ? "es" : "s"}` : `the ${k}`)));
 
 }
-
-
-// the winner's best fight in the turning point, or null
-export const bestFight = (A) => A.turn?.fights.filter((f) => f.winner === A.won).sort((a, b) => b.list.length - a.list.length)[0] || null;
 
 
 // what the winner did in the turning point, as words: "won a 4-for-1 fight at 21:30, then took the Mid Boss"

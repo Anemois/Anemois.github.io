@@ -315,6 +315,8 @@ const SCREENS = {
     builds: [`#/player/${PLAYER}?tab=builds`, SHEET, READY],
     // read once the scoreboard stands; names and scores may still be on their way
     match: [`#/match/${MATCH}`, `document.querySelector(".mf-player")`, READY],
+    // a match on the map table: everyone on it, with their names and faces (before goal 20: one drawing)
+    play: [`#/match/${MATCH}?tab=board&t=600`, `document.querySelector(".pl-map, .mp:not(.none) .ms-piece:not(.off)")`, `document.querySelector(".pl-map, .mp:not(.none) .mp-hero img")`],
     souls: [`#/match/${MATCH}?tab=souls`, `document.querySelector(".page[data-sheet]")`, READY],
     matches: ["#/matches", `document.querySelector(".rl-match, .pl-reels li")`, `document.querySelector(".rl-match, .pl-reels li")`],
     // the map, then the heroes beside it (before goal 19: one drawing of both)

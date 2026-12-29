@@ -9,7 +9,7 @@ import { NEEDS } from "./data/names.js";
 import { toolbar, bench, benchHero, heroes } from "./papers/plan.js";
 import { HIGH, TEAMS } from "./papers/mapsheet.js";
 import { openSheet } from "./mapsheet.js";
-import { layOn } from "./lay.js";
+import { onTable } from "./ontable.js";
 import { ADDRESS } from "./address.js";
 
 // pixels a finger or the mouse may tremble before a press is a pull
@@ -32,7 +32,8 @@ export function openTable({ caseFile }) {
     const map = $(".tb-map"), sheet = openSheet(map), note = $("[role=status]"), choice = $("dialog");
     const slots = [...root.querySelectorAll(".tb-hero")].sort((a, b) => a.dataset.i - b.dataset.i);
     // `lined`: the heroes are known, and only then a plan is kept; `drag`: what the hand on the map or on a hero does now
-    const now = { here: false, lined: false, pool: [], pieces: [], ink: [], undo: [], picked: -1, tool: "move", colour: "red", drag: null, room: null };
+    const now = { lined: false, pool: [], pieces: [], ink: [], undo: [], picked: -1, tool: "move", colour: "red", drag: null };
+    const table = onTable(root, map);
 
     const hero = (id) => (id != null && now.L ? { id, ...now.L.hero(id) } : null);
     const nameOf = (i) => hero(now.pieces[i].hero)?.name || "Hero";
@@ -251,7 +252,7 @@ export function openTable({ caseFile }) {
 
     map.addEventListener("pointerdown", (e) => {
 
-        if(!now.here || now.drag || e.button || root.classList.contains("bent"))
+        if(!table.here || now.drag || e.button || root.classList.contains("bent"))
             return;
         e.preventDefault();
         const ground = sheet.ground(), [x, y] = ground(e);
@@ -287,7 +288,7 @@ export function openTable({ caseFile }) {
 
         b.addEventListener("pointerdown", (e) => {
 
-            if(now.here && !now.drag && !e.button)
+            if(table.here && !now.drag && !e.button)
                 now.drag = { is: "wait", i, el: b, id: e.pointerId, from: [e.clientX, e.clientY] };
 
         });
@@ -345,7 +346,7 @@ export function openTable({ caseFile }) {
     });
     window.addEventListener("keydown", (e) => {
 
-        if(!now.here || choice.open)
+        if(!table.here || choice.open)
             return;
         if(e.key === "Escape" && now.drag) {
 
@@ -498,79 +499,54 @@ export function openTable({ caseFile }) {
     }, true);
 
 
-    // ------------------------------------------------------------ on the room
-
-    const tellPlace = () => map.offsetWidth && now.room?.("map", { at: [map.offsetLeft / innerWidth, map.offsetTop / innerHeight, map.offsetWidth / innerWidth, map.offsetHeight / innerHeight].map((v) => +v.toFixed(5)) });
-    addEventListener("resize", () => now.here && tellPlace());
-
-    function lay(m) {
-
-        // the camera has left
-        if(!m.at)
-            return now.here || root.classList.add("gone");
-        const flat = m.rest && m.at.length > 0;
-        root.classList.toggle("bent", !flat);
-        if(flat) {
-
-            map.classList.remove("laid");
-            map.style.transform = "";
-
-        }
-        else
-            layOn(map, m.at);
-
-    }
-
-
     take("move");
     dip("red");
 
     return {
-        lay,
-        // the room is there (`tell`: a word to it), or is gone again (null)
-        room(tell) {
-
-            now.room = tell;
-            if(!tell)
-                lay({ at: [0], rest: true });
-            else if(now.here)
-                tellPlace();
-
-        },
+        lay: table.lay,
+        room: table.room,
         // the address is #/board, or newer numbers came
         show() {
 
-            const was = now.here;
-            now.here = true;
-            root.inert = false;
-            root.classList.remove("away", "gone");
+            const was = table.enter();
             line();
             // (nobody calls again when nothing came)
             if(!now.lined)
                 caseFile.load(NEEDS.lineup).then(line, line);
-            if(!was) {
-
-                // on a walk it is seen once the room says where
-                root.classList.toggle("bent", !!now.room && document.body.dataset.at !== "table");
+            if(!was)
                 $("h2").focus({ preventScroll: true });
+            table.tell();
 
-            }
-            tellPlace();
+        },
+        // a moment of a match becomes the plan; Undo brings the old one back. `pieces`: {team, hero, x, y} each, x null for whoever stands beside the map
+        async take({ pieces, ink }) {
+
+            // (their old plan names its heroes by the numbers)
+            if(!now.lined)
+                await caseFile.load(NEEDS.lineup).catch(() => {});
+            line();
+            remember();
+            const free = benched(now.pool);
+            now.pieces = free.map((p, i) => {
+
+                const mine = pieces.filter((q) => q.team === p.team)[i % 6];
+                return !mine ? p : mine.x == null ? { ...p, hero: mine.hero } : { team: p.team, hero: mine.hero, x: mine.x, y: mine.y };
+
+            });
+            now.ink = structuredClone(ink);
+            now.picked = -1;
+            // (also where no numbers came)
+            writePlan(globalThis.localStorage, now);
+            show({ keep: false });
 
         },
         leave() {
 
-            if(!now.here)
+            if(!table.here)
                 return;
             drop(null, true);
-            now.here = false;
             choice.close();
-            if(root.contains(document.activeElement))
-                document.activeElement.blur();
-            root.inert = true;
-            root.classList.add("away");
-            // without a room there is no walk to be seen on
-            root.classList.toggle("gone", !now.room);
+            table.leave();
 
         },
     };

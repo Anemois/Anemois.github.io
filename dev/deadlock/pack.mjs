@@ -24,7 +24,7 @@ const nameOf = (file) => path.relative(site, file).split(path.sep).join("/");
 
 // what the page loads on its own, by the module that starts it; start is there first, always
 const START = "app.js";
-const PARTS = {"inroom.js": "room", "plain.js": "plain", "bridge.js": "godot", "reels.js": "reels", "table.js": "table", "playerdesk.js": "player", "papers/sheets/all.js": "sheets", "herodesk.js": "hero", "matchdesk.js": "match", "itemdesk.js": "item"};
+const PARTS = {"inroom.js": "room", "plain.js": "plain", "bridge.js": "godot", "reels.js": "reels", "table.js": "table", "matchplay.js": "play", "playerdesk.js": "player", "papers/sheets/all.js": "sheets", "herodesk.js": "hero", "matchdesk.js": "match", "itemdesk.js": "item"};
 const THREE = "/*! three.js, MIT License, copyright three.js authors: ../../lib/three.js */\n";
 
 
@@ -64,13 +64,16 @@ function sort(getInfo) {
     for(const [file, part] of Object.entries(PARTS))
         walk(path.join(next, file), part);
     // shared by some of the match, the player and the room alone
-    const large = (of) => of.size > 1 && [...of].every((part) => ["match", "player", "room"].includes(part));
+    const large = (of) => of.size > 1 && [...of].every((part) => ["match", "player", "room", "play"].includes(part));
     return (id) => {
 
         const of = users.get(id) || new Set();
         // (the player's sheets come only after the player)
         if(of.has("player"))
             of.delete("sheets");
+        // (what a match on the map table shares with a plan there is the plan's)
+        if(of.has("table"))
+            of.delete("play");
         return of.has("start") ? "start" : of.size === 1 ? [...of][0] : large(of) ? "study" : "start";
 
     };

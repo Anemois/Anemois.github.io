@@ -14,12 +14,13 @@
 //                                           back,list; FILES=<folder of record.mjs> for real numbers; the pictures are the real ones, heroart.mjs)
 //   ONLY=reel node dev/deadlock/godot.mjs      no test: the match projector on the way there, at rest, pointed at, a match being picked, its file, and back
 //                                           (STEPS=walk,rest,point,thread,carry,file,back,top; SIZES=; FILES= as above with REAL=1 for real matches, tape.mjs)
+//   ONLY=moment TIMES=0,455 node dev/deadlock/godot.mjs   no test: a match on the map table at these seconds (REAL=1 MATCH=<id> FILES=<folder>: a real one)
 //   ONLY=plan node dev/deadlock/godot.mjs      no test: the map table on the way there, empty, with a plan, a hero in the hand, the choice of heroes
 //                                           (STEPS=walk,empty,full,held,choose; SIZES=; FILES= for the real heroes)
 //   ONLY=still node dev/deadlock/godot.mjs      no test: takes the board's still pictures (deadlock/web/still-*.webp) with the room as it is;
 //                                           after every `room.py build`, with pack.mjs before and after
 //   node dev/deadlock/godot.mjs             about a minute; pictures in /tmp/office-shots (SHOTS=)
-//   ONLY=room|cabinet|lineup|film|table|desk|rest|faults|line node ...  one part; found: from the last letter of a name to its folders; line: seconds to the first picture, and the memory it takes
+//   ONLY=room|cabinet|lineup|film|table|match|desk|rest|faults|line node ...  one part; found: from the last letter of a name to its folders; line: seconds to the first picture, and the memory it takes
 //
 // The numbers on the papers are made up (mock-api.mjs through the hourly job). Needs Playwright
 // (PLAYWRIGHT_DIR, dev/readme.md). The room's own test, without a browser: python3 dev/deadlock/room.py check.
@@ -1138,6 +1139,25 @@ const parts = {
             }
 
     },
+    // MATCH=<id> with REAL=1: a match from the API; else one of the fake API's
+    async moment() {
+
+        now.pictures = !process.env.FILES;
+        for(const s of (process.env.SIZES || "1440x900,390x844").split(","))
+            for(const t of (process.env.TIMES || "0,455,1798").split(",")) {
+
+                const {tab, own, errors} = await visit(`#/match/${process.env.MATCH || 70000001}?tab=board&t=${t}${process.env.HASH || ""}`, {size: s.split("x").map(Number), pictures: true, more: process.env.MORE || ""});
+                await tab.waitForFunction(() => document.querySelector(".mp:not(.none) .mp-hero img"), null, {timeout: 20000}).catch(() => {});
+                if(!process.env.MORE)
+                    await room(tab);
+                await tab.waitForTimeout(900);
+                await tab.screenshot({path: path.join(shots, `moment-${t}-${s}.png`)});
+                expect(!errors.length, `${s} at ${t}: ${errors}`);
+                await own.close();
+
+            }
+
+    },
     async carry() {
 
         const {HASH: hash = ""} = process.env;
@@ -1344,7 +1364,7 @@ const parts = {
             expect(t.way < 0.3 && t.asked.length === 1 && t.asked[0] < 300, `the file doesn't start in their hands, or is asked for late: ${JSON.stringify(t)}`);
             expect(api(asked).length && asked().slice(before).filter((n) => /lineup/.test(n)).length === 0, "the line's numbers are asked for again");
             let still = await rest(tab, 500);
-            expect(!still.draws && !still.turns, "an open hero's file keeps the room awake");
+            expect(!still.draws && !still.turns, `an open hero's file keeps the room awake: ${JSON.stringify(still)}`);
             await tab.click(".desk-back");
             expect(await there(tab) && await until(tab, (id) => document.activeElement.dataset.hero === String(id), third.id), "back at the line-up the keyboard isn't on the one whose file it was");
             await tab.waitForTimeout(600);
@@ -1862,6 +1882,234 @@ const parts = {
 
         // SOME=wide,phone,tall,low,small,old,keys,alone takes fewer
         const all = {wide: () => draws([1440, 900], false), phone: () => draws([390, 844], true), tall: () => draws([768, 1024], true), low: () => draws([844, 390], true), small: () => draws([1000, 625], false), old, keys, alone};
+        for(const [name, f] of Object.entries(all))
+            if(!process.env.SOME || process.env.SOME.split(",").includes(name))
+                await f();
+
+    },
+    // a match on the map table: links of its file land on their second with the heroes marked and Back returns to the sheet; one press on the timeline goes to
+    // any second; it plays, holds and jumps by mouse, finger and keyboard; a crowd comes apart; the room sleeps meanwhile; a moment becomes the plan
+    async match() {
+
+        const FILE = "#/match/110000005", until = (tab, f, arg) => tab.waitForFunction(f, arg, {timeout: 15000}).then(() => true, () => false);
+        const there = (tab) => until(tab, () => (document.body.dataset.at === "table" || document.body.dataset.room !== "ready") && !!document.querySelector(".mp:not(.bent, .away, .none) .mp-hero img"));
+        const at = (tab) => tab.evaluate(() => {
+
+            const m = document.querySelector(".mp .tb-map").getBoundingClientRect(), [a, b] = document.querySelector(".mp-now b").textContent.split(":").map(Number);
+            const pieces = [...document.querySelectorAll(".mp .ms-piece:not(.off)")].map((p) => {
+
+                const r = p.querySelector("i").getBoundingClientRect();
+                return {x: r.x + r.width / 2, y: r.y + r.height / 2, s: r.width, team: +p.classList.contains("t1"), dead: p.classList.contains("dead"), in: r.x > m.x - 2 && r.right < m.right + 2 && r.y > m.y - 2 && r.bottom < m.bottom + 2};
+
+            });
+            // how near the two nearest are, as a share of what they need
+            const close = Math.min(9, ...pieces.flatMap((p, i) => pieces.slice(0, i).map((q) => Math.hypot((p.x - q.x) / 0.94, (p.y - q.y) / 1.16) / ((p.s + q.s) / 2))));
+            return {t: a * 60 + b, on: Number(new URLSearchParams(location.hash.split("?")[1]).get("t") || 0), pieces: pieces.length, close, out: pieces.filter((p) => !p.in).length, marked: document.querySelectorAll(".mp-hero[aria-pressed=true]").length,
+                words: document.querySelector(".mp-now span").textContent, dead: document.querySelectorAll(".mp-hero.dead").length, alive: [0, 1].map((k) => +document.querySelector(`[data-r=a${k}]`).textContent)};
+
+        });
+        const open = async (size, touch, hash, more = "") => {
+
+            const own = await browser.newContext({viewport: {width: size[0], height: size[1]}, hasTouch: touch});
+            return visit(hash, {size, context: own, more});
+
+        };
+
+        const plays = async (size, touch) => {
+
+            const name = `${size.join("x")}${touch ? " by finger" : ""}`, {tab, own, errors} = await open(size, touch, FILE + "?tab=fights"), press = (css) => (touch ? tab.tap(css) : tab.click(css));
+            expect(await room(tab) && await place(tab, "desk") && await paper(tab, ".to-board"), `${name}: no fights in the match's file`);
+            await rest(tab, 0);
+            const link = await tab.evaluate(() => (document.querySelector(".folder-sheet .to-board").scrollIntoView({block: "center"}), document.querySelector(".folder-sheet .to-board").getAttribute("href"))), q = new URLSearchParams(link.split("?")[1]);
+            await press(".folder-sheet .to-board");
+            expect(await there(tab), `${name}: a fight's time doesn't lead to the map`);
+            await rest(tab, 0);
+            const one = await at(tab);
+            expect(one.t === Number(q.get("t")) && one.marked === q.get("m").split(".").length, `${name}: the link to ${q} lands at ${one.t} with ${one.marked} marked`);
+            const over = await tab.evaluate(() => [...document.querySelectorAll(".mp > :not(.sr-only), .mp button:not(.ms-piece)")].filter((el) => {
+
+                const b = el.getBoundingClientRect();
+                return el.checkVisibility() && (b.x < -1 || b.right > innerWidth + 1 || b.y < -1 || b.bottom > innerHeight + 1);
+
+            }).map((el) => el.className || el.textContent).concat([...document.querySelectorAll(".mp-keys button, .mp-hero, .mp-plan, .mp .ls-back")].filter((el) => el.offsetHeight < 39 || el.offsetWidth < 39).map((el) => `small: ${el.className} ${el.textContent} ${el.offsetWidth} x ${el.offsetHeight}`)));
+            expect(!over.length, `${name}: ${over}`);
+
+            // one press goes anywhere: from the hand to all of it laid out, script, style and layout, without what the canvas costs drawn in software
+            const box = await tab.locator(".mp-graph").boundingBox(), end = await tab.evaluate(() => +document.querySelector(".mp-graph").getAttribute("aria-valuemax"));
+            const spot = (k) => [box.x + box.width * k, box.y + box.height * 0.4];
+            await (touch ? tab.touchscreen.tap(...spot(0.6)) : tab.mouse.click(...spot(0.6)));
+            await tab.waitForTimeout(400);
+            const two = await at(tab);
+            expect(Math.abs(two.t - end * 0.6) <= end / box.width + 1 && two.on === two.t, `${name}: a press at 60% of ${end} s lands at ${two.t}, the address says ${two.on}`);
+            const took = await tab.evaluate(async () => {
+
+                const el = document.querySelector(".mp-graph"), b = el.getBoundingClientRect(), all = [], bad = [];
+                const send = (type, x) => el.dispatchEvent(new PointerEvent(type, {pointerId: 1, clientX: x, clientY: b.y + 20, bubbles: true}));
+                el.setPointerCapture = () => {};
+                for(let i = 0; i < 150; i++) {
+
+                    const x = b.x + b.width * ((i * 0.618) % 1), from = performance.now();
+                    send("pointerdown", x);
+                    send("pointerup", x);
+                    document.body.offsetHeight;
+                    all.push(performance.now() - from);
+                    if(i % 15 === 0)
+                        await new Promise((r) => requestAnimationFrame(r));
+
+                }
+                delete el.setPointerCapture;
+                all.sort((x, y) => x - y);
+                return {half: all[75], worst: all.at(-1), bad};
+
+            });
+            console.log(`${name}: any second is there after ${took.half.toFixed(1)} ms (worst of 150: ${took.worst.toFixed(1)})`);
+            expect(took.worst < 50, `${name}: a second takes ${took.worst.toFixed(1)} ms`);
+
+            // all through the match everyone who is seen is on the map, and nobody covers another
+            const all = [];
+            for(let i = 0; i <= 24; i++) {
+
+                await tab.evaluate(([k]) => {
+
+                    const el = document.querySelector(".mp-graph"), b = el.getBoundingClientRect();
+                    el.setPointerCapture = () => {};
+                    for(const type of ["pointerdown", "pointerup"])
+                        el.dispatchEvent(new PointerEvent(type, {pointerId: 1, clientX: b.x + b.width * k, clientY: b.y + 20, bubbles: true}));
+                    delete el.setPointerCapture;
+
+                }, [i / 24]);
+                all.push(await at(tab));
+
+            }
+            const near = Math.min(...all.map((x) => x.close));
+            expect(all.every((x) => !x.out && x.alive[0] + x.alive[1] + x.dead === 12) && near > 0.75, `${name}: in a crowd two stand at ${near.toFixed(2)} of the room they need, or someone is off the map: ${JSON.stringify(all.find((x) => x.out || x.alive[0] + x.alive[1] + x.dead !== 12))}`);
+
+            // it plays, with a picture for each of the screen's, holds, and the room sleeps
+            await press(".mp-keys [data-jump='-1']");
+            await tab.waitForTimeout(300);
+            await press("[data-speed='30']");
+            await (touch ? tab.touchscreen.tap(...spot(0.3)) : tab.mouse.click(...spot(0.3)));
+            await rest(tab, 0);
+            const from = await at(tab), was = await drawn(tab);
+            await tab.evaluate(() => {
+
+                window.pace = [];
+                let last = 0;
+                const real = window.requestAnimationFrame;
+                window.requestAnimationFrame = (f) => real((t) => {
+
+                    const a = performance.now();
+                    f(t);
+                    pace.push([t - last, performance.now() - a]);
+                    last = t;
+
+                });
+
+            });
+            await press("[data-act=play]");
+            await tab.waitForTimeout(3000);
+            await press("[data-act=play]");
+            await tab.waitForTimeout(350);
+            const to = await at(tab), now_ = await drawn(tab), pace = (await tab.evaluate(() => pace)).slice(2, -1), work = pace.map((x) => x[1]).sort((a, b) => a - b), gaps = pace.map((x) => x[0]).sort((a, b) => a - b);
+            console.log(`${name}: ${pace.length} pictures in 3 s, one every ${gaps[gaps.length >> 1].toFixed(1)} ms (one in twenty after ${gaps[Math.floor(gaps.length * 0.95)].toFixed(1)}); its script takes ${work[work.length >> 1].toFixed(2)} ms of each (one in a hundred ${work[Math.floor(work.length * 0.99)].toFixed(1)})`);
+            expect(to.t - from.t > 45 && to.t - from.t < 110 && to.on === to.t, `${name}: 3 s at 30 times bring it from ${from.t} to ${to.t}, the address says ${to.on}`);
+            expect(now_.draws === was.draws, `${name}: the room draws while the match plays`);
+            expect(work[Math.floor(work.length * 0.95)] < 6, `${name}: the script of a picture takes ${work[Math.floor(work.length * 0.95)].toFixed(1)} ms`);
+            await tab.waitForTimeout(300);
+            expect((await at(tab)).t === to.t, `${name}: it goes on after Pause`);
+
+            // who is pressed is marked, on the map as well
+            const count = to.marked;
+            await press(".mp-hero");
+            expect(Math.abs((await at(tab)).marked - count) === 1 && await tab.evaluate(() => document.querySelectorAll(".mp .ms-piece.marked").length === document.querySelectorAll(".mp-hero[aria-pressed=true]").length), `${name}: a hero pressed isn't marked`);
+
+            // back to the sheet it came from, by the arrow; and by the browser after going forward again
+            await tab.waitForTimeout(350);
+            const long = await tab.evaluate(() => history.length);
+            await press(".mp .ls-back");
+            expect(await until(tab, (h) => location.hash === h && document.querySelector(".at-desk .folder-sheet .to-board")?.checkVisibility(), FILE + "?tab=fights"), `${name}: the arrow doesn't lead back to the fights: ${await tab.evaluate(() => location.hash)}`);
+            expect(await tab.evaluate(() => history.length) === long && await until(tab, () => !document.querySelector(".mp").checkVisibility()), `${name}: Back makes the history longer, or leaves the map there`);
+            await tab.goForward();
+            expect(await there(tab) && (await at(tab)).t === to.t, `${name}: forward doesn't lead to the second it was left at`);
+            await tab.goBack();
+            expect(await until(tab, (h) => location.hash === h, FILE + "?tab=fights"), `${name}: the browser's Back doesn't return to the file`);
+            expect(!errors.length, `${name}: ${errors}`);
+            await own.close();
+
+        };
+
+        // opened by its address, everything by the keyboard
+        const keys = async () => {
+
+            const {tab, own, errors} = await open([1200, 750], false, FILE + "?tab=board&t=300&c=fights&m=1.7&f=fights"), t = async () => (await at(tab)).t;
+            expect(await room(tab) && await there(tab), "an address of a match's Board doesn't open the map");
+            await rest(tab, 0);
+            expect(await t() === 300 && (await at(tab)).marked === 2 && /^The fight you opened, 5:00$/.test(await tab.textContent(".mp-story")), "the address's second, heroes or finding is lost");
+            await tab.keyboard.press("ArrowRight");
+            await tab.keyboard.press("Shift+ArrowRight");
+            expect(await t() === 311, `the arrow keys go to ${await t()}, not 311`);
+            await tab.keyboard.press("PageDown");
+            const next = await t();
+            await tab.keyboard.press("PageUp");
+            expect(next > 311 && await t() < next, `Page down and up: ${next}, ${await t()}`);
+            await tab.keyboard.press("End");
+            expect(/wins the match|souls|Fight|falls|takes/.test((await at(tab)).words), `at the end it says "${(await at(tab)).words}"`);
+            await tab.keyboard.press("Home");
+            expect(await t() === 0, "Home doesn't go to the start");
+            await tab.keyboard.press(" ");
+            await tab.waitForTimeout(700);
+            expect(await tab.evaluate(() => document.querySelector("[data-act=play]").getAttribute("aria-label")) === "Pause", "Space doesn't play");
+            await tab.keyboard.press(" ");
+            const held = await t();
+            await tab.waitForTimeout(400);
+            expect(held > 0 && await t() === held && await tab.evaluate(() => document.querySelector(".mp-graph").getAttribute("aria-valuetext").startsWith(document.querySelector(".mp-now b").textContent)), "Space doesn't hold, or the slider says another time");
+            await tab.keyboard.press("Escape");
+            expect(await until(tab, (h) => location.hash === h && document.querySelector(".at-desk .folder-sheet .page"), FILE + "?tab=fights"), "Escape doesn't lead to the file");
+            expect(!errors.length, `keys: ${errors}`);
+            await own.close();
+
+        };
+
+        // a moment becomes the plan, and Undo brings the old plan back
+        const planned = async () => {
+
+            const own = await browser.newContext({viewport: {width: 1200, height: 750}});
+            await own.addInitScript((p) => localStorage.getItem("dl-board-v1") ?? localStorage.setItem("dl-board-v1", p), JSON.stringify(PLAN));
+            const {tab, errors} = await visit(FILE + "?tab=board&t=200", {context: own, more: "&nogl"}), kept = () => tab.evaluate(() => JSON.parse(localStorage.getItem("dl-board-v1")));
+            expect(await there(tab), "no match without 3D");
+            const old = await kept();
+            await tab.click(".mp-plan");
+            expect(await until(tab, () => location.hash === "#/board" && document.querySelectorAll(".tb:not(.mp) .ms-piece:not(.off)").length && !document.querySelector(".mp").checkVisibility()), "Plan from here doesn't open the plan");
+            const plan = await kept();
+            expect(plan.toks.length === 12 && !plan.ink.length && plan.toks.filter((x) => !x.off).length > 6, `the moment isn't the plan: ${JSON.stringify(plan).slice(0, 200)}`);
+            await tab.click("[data-act=undo]");
+            const again = await kept();
+            expect(JSON.stringify(again.ink) === JSON.stringify(old.ink) && again.toks.every((x, i) => Math.abs(x.x - old.toks[i].x) < 0.001 && !x.off), "Undo doesn't bring the old plan back");
+            await tab.goBack();
+            expect(await until(tab, () => document.querySelector(".mp:not(.away)") && !document.querySelector(".tb:not(.mp)").checkVisibility()), "Back from the plan doesn't lead to the match");
+            expect(!errors.length, `plan: ${errors}`);
+            await own.close();
+
+        };
+
+        // a match nobody knows says so on its sheet; and when the room is lost the match stays
+        const alone = async () => {
+
+            const none = await open([1000, 700], false, "#/match/99999999?tab=board&t=5", "&nogl");
+            expect(await until(none.tab, () => /does not have this match|couldn't be fetched/.test(document.querySelector(".folder-sheet").textContent) && document.querySelector(".folder-sheet").checkVisibility() && !document.querySelector(".mp:not(.gone)")), "a match nobody knows isn't told on its Board");
+            await none.own.close();
+            const lost = await open([1000, 625], false, FILE + "?tab=board&t=600");
+            await room(lost.tab);
+            await there(lost.tab);
+            await lost.tab.evaluate(() => document.querySelector("#office canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
+            expect(await room(lost.tab, "gone") && await there(lost.tab) && (await at(lost.tab)).pieces > 6, "when the room is lost the match goes with it");
+            expect(!none.errors.length && !lost.errors.length, `alone: ${[...none.errors, ...lost.errors]}`);
+            await lost.own.close();
+
+        };
+
+        // SOME=wide,phone,tall,low,keys,planned,alone takes fewer
+        const all = {wide: () => plays([1440, 900], false), phone: () => plays([390, 844], true), tall: () => plays([768, 1024], true), low: () => plays([844, 390], true), keys, planned, alone};
         for(const [name, f] of Object.entries(all))
             if(!process.env.SOME || process.env.SOME.split(",").includes(name))
                 await f();
@@ -2457,7 +2705,7 @@ try {
     fs.mkdirSync(shots, {recursive: true});
     await files();
     for(const [name, part] of Object.entries(parts))
-        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall", "reel", "plan"].includes(name) : process.env.ONLY.split(",").includes(name)) {
+        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall", "reel", "plan", "moment"].includes(name) : process.env.ONLY.split(",").includes(name)) {
 
             const from = Date.now();
             await part();

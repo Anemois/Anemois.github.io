@@ -6,7 +6,8 @@ import { esc, rankName } from "../folders.js";
 import { mmss, num, short, itemLink } from "../file/parts.js";
 import * as sheet from "../case.js";
 import { TEAMS } from "../matches/screen.js";
-import { decidedSheet, mistakesSheet, fightsSheet, picker, bestFight, objNames } from "./review.js";
+import { decidedSheet, mistakesSheet, fightsSheet, picker, objNames } from "./review.js";
+import { bestFight } from "../../match/decided.js";
 import { soulsSheet, timeSheet, deathsSheet } from "./economy.js";
 import { LANES } from "../../data/matchfile.js";
 import { when } from "./file.js";
@@ -19,7 +20,7 @@ const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 
 // what the winner did where the match turned: [the act, what came of it]
-function turned(A) {
+export function turned(A) {
 
     const T = A.turn, won = A.won, fight = bestFight(A);
     if(!T)

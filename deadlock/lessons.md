@@ -115,7 +115,7 @@ history.md and one short rule here.
 - The Mid Boss has `team_killed` and `team_claimed`. A steal is not "let go".
 - Round times to the second before splitting them (`mmss`).
 - Never write the same popup key twice in `caveats.js`: the second silently
-  replaces the first.
+  replaces the first. The same goes for the parts of `godot.mjs`: a second `board()` switches the first test off.
 - Stats samples are 3 to 5 minutes apart: no souls swing can be pinned on one fight. Describe a
   fight by its deaths, heroes there and the objectives around it.
 - Compare buy times only with players who bought in the same order

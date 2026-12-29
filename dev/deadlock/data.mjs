@@ -86,6 +86,47 @@ try {
         same(readPlan(storage, pool).pieces[3].off, undefined, "plan: a hero another board has moved stands beside the map");
 
     }
+    // a match on the map table (match/play.js): between two samples everyone is on their way in a straight line, over a gap nobody can explain nobody is, and whoever
+    // wasn't seen for long stands nowhere; its timeline and its words agree with the board (match/board.js)
+    {
+
+        const {motionOf, timelineOf, leadAt, nowAt, STALE} = await load("deadlock/next/match/play.js"), {boardAt} = await load("deadlock/next/match/board.js"), {spread} = await load("deadlock/next/crowd.js");
+        const {graph, moment, turnLabel} = await load("deadlock/next/papers/matchplay.js");
+        const end = 100, line = (f) => Float32Array.from({length: (end + 1) * 2}, (_, i) => f(i >> 1)?.[i % 2] ?? NaN);
+        const B = {end, people: [{slot: 1, team: 0, hero: 1}, {slot: 7, team: 1, hero: 2}], dead: [[[40, 50]], []], fell: [{k: "1:1", t: 60, by: 0}], boss: [{t: 80, by: 1}], kills: [{t: 40, by: 1}], events: [39, 60, 80],
+            pos: [line((s) => (s >= 40 && s < 52 ? null : [0.2 + s * 0.001, 0.5])), line((s) => ((s > 20 && s < 23) || (s > 30 && s < 60) ? null : s < 70 ? [0.5, 0.4 + s * 0.002] : [0.9, 0.9]))]};
+        const at = motionOf(B), near = (p, x, y) => Math.hypot(p.x - x, p.y - y) < 1e-4;
+        for(let t = 0; t <= end; t++) {
+
+            const a = at(t), b = boardAt(B, t).pieces;
+            expect(a.every((p, i) => p.dead === b[i].dead && p.respawn === b[i].respawn && (p.x == null || p.age || (t > 20 && t < 23) || near(p, b[i].x, b[i].y))), `play: at ${t} s someone stands elsewhere than on the board: ${JSON.stringify([a, b])}`);
+
+        }
+        expect(near(at(10.5)[0], 0.2105, 0.5) && near(at(21.5)[1], 0.5, 0.443), "play: between two samples nobody is halfway");
+        same([at(32)[1].age, at(30 + STALE)[1].x != null, at(31 + STALE)[1].x, at(69.9)[1].y < 0.6], [2, true, null, true], "play: someone not seen for long still has a place, or runs across the map in a second");
+        same([at(45)[0].dead, near(at(45)[0], 0.239, 0.5), at(50)[0].x, at(52)[0].dead], [true, true, null, false], "play: the dead don't lie where they fell, or are back before anyone saw them");
+        const fight = {start: 38, end: 41, list: [{t: 38, team: 1, slot: 7, killer: 1}, {t: 41, team: 0, slot: 1, killer: 7}], lost: [1, 1], winner: 1}, alone = {start: 70, end: 70, list: [{t: 70, team: 1, slot: 7, killer: 1}], lost: [0, 1], winner: null};
+        const F = {won: 1, board: B, graph: {end, lead: [[20, 1000], [60, -3000], [100, -9000]]}, A: {won: 1, fights: [fight, alone], objectives: [{t: 60, by: 0, name: "Guardian"}, {t: 80, by: 1, name: "Mid Boss", boss: true, stolen: true}], turn: {from: 20, to: 60, gain: 4000, sure: "sure", fights: [fight]}}};
+        const T = timelineOf(F), says = (t) => moment(nowAt(T, t), leadAt(T, t), (s) => ({1: "Haze", 7: "Lash"})[s] || "");
+        same([T.up, T.lead.at(-1), leadAt(T, 40), T.best.t], [1, [100, 9000], -1000, 38], "play: the winner isn't above the line, or the lead between two samples is wrong");
+        same([says(10), says(34), says(39), says(42), says(61), says(71), says(82), says(95)], ["Hidden King about 500 souls ahead", "A fight begins", "Fight: Hidden King 1, Archmother 0", "Fight: Hidden King 1, Archmother 1", "Hidden King takes a Guardian", "Lash falls to Haze", "Archmother steals the Mid Boss", "Archmother about 8.3k souls ahead"], "play: a moment is told wrong");
+        expect(/Decided 0:20 to 1:00, \+4\.0k souls/.test(turnLabel(T)) && (graph(T).match(/class="f /g) || []).length === 3 && (graph(T).match(/class="o /g) || []).length === 2, "play: the timeline lacks a fight, what fell or the stretch that decided it");
+        // without the analysis the kills and what fell are still there
+        const bare = timelineOf({won: null, board: B, graph: null, A: null});
+        same([bare.fights.length, bare.fell.map((o) => o.name), moment(nowAt(bare, 61), leadAt(bare, 61), () => ""), moment(null, null, () => "")], [1, ["Guardian", "Mid Boss"], "Hidden King takes a Guardian", ""], "play: without its analysis a match has no timeline");
+        // twelve on one spot, in the middle and in a corner: all apart, on the map, each team on its own side, the same every time
+        for(const [x, y] of [[300, 300], [2, 2]]) {
+
+            const crowd = () => Array.from({length: 12}, (_, i) => ({x: x + i % 3, y: y + i % 4, team: i < 6 ? 0 : 1, k: 1, dx: 0, dy: 0})), one = crowd(), two = crowd(), how = {size: 40, wide: 600, high: 667};
+            spread(one, how);
+            spread(two, how);
+            const least = Math.min(...one.flatMap((p, i) => one.slice(0, i).map((q) => Math.hypot((p.x + p.dx - q.x - q.dx) / 0.94, (p.y + p.dy - q.y - q.dy) / 1.16) / ((p.size + q.size) * 20)))), mean = (team) => one.filter((p) => p.team === team).reduce((n, p) => n + p.dy, 0);
+            expect(least > 0.75 && one.every((p) => p.x + p.dx > 10 && p.y + p.dy > 10) && mean(0) > mean(1), `play: in a crowd at ${x}, ${y} two stand at ${least.toFixed(2)} of the room they need`);
+            same(one, two, "play: the same crowd comes apart another way");
+
+        }
+
+    }
     // ink drawn on a match on the old board is carried over once, and the original is left alone
     {
 
