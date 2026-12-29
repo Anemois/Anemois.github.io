@@ -23,18 +23,18 @@ chance = random.Random(7)
 
 
 class Look:
-    """What a surface is like. `size`: metres one tile of the skin covers; `red`: the room's one colour."""
+    """What a surface is like. `size`: metres one tile of the skin covers."""
 
-    def __init__(self, skin, tone, gloss=0.0, glow=0.0, size=None, red=False):
-        self.skin, self.tone, self.gloss, self.glow, self.red = skin, tone, gloss, glow, red
+    def __init__(self, skin, tone, gloss=0.0, glow=0.0, size=None):
+        self.skin, self.tone, self.gloss, self.glow = skin, tone, gloss, glow
         self.size = size or skins.SIZE.get(skin, 1.0)
 
     def but(self, **more):
-        return Look(**{**dict(skin=self.skin, tone=self.tone, gloss=self.gloss, glow=self.glow, size=self.size, red=self.red), **more})
+        return Look(**{**dict(skin=self.skin, tone=self.tone, gloss=self.gloss, glow=self.glow, size=self.size), **more})
 
     def code(self):
         """The skin's number as look/still.gdshader reads it."""
-        return skins.LAYER[self.skin] + (skins.RED if self.red else 0)
+        return skins.LAYER[self.skin]
 
 
 class Room:
@@ -42,8 +42,6 @@ class Room:
 
     def __init__(self):
         self.parts = []
-        # pieces that turn about a point of their own in Godot: name -> that point, and how far they hang tilted
-        self.pivots = {}
         self.at = Matrix()
         self.piece = "shell"
         self.fine = 1.0
@@ -54,13 +52,6 @@ class Room:
         """The parts that follow belong to `piece`, whose own origin stands at `at`, turned about y."""
         self.piece, self.fine = piece, fine
         self.at = Matrix.Translation(at) @ Matrix.Rotation(turn, 4, "Y")
-        return self
-
-    def hang(self, piece, at, tilt, fine=1.0):
-        """As begin, for a piece that hangs from a pin at `at` and can swing there."""
-        self.begin(piece, at, fine=fine)
-        self.at = self.at @ Matrix.Rotation(tilt, 4, "Z")
-        self.pivots[piece] = {"at": list(at), "tilt": tilt}
         return self
 
     # ------------------------------------------------------------ putting a part in

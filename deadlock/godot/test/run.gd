@@ -122,41 +122,41 @@ func _windows() -> void:
 			expect(absf(view.eye.x) < 3.95 and view.eye.z > -2.95 and view.eye.z < 5.95 and view.eye.y < 3.15, "%s at %.2f is seen from outside: %s" % [place, aspect, view.eye])
 
 
-## The board: looked at as the page believes (next/boardplan.js), eight leads on either shape, one of them out at a time.
+## The board: looked at as the page believes (next/boardplan.js), and as large as it says, on either shape of window; the page is
+## told where it lies, and that it is out of sight.
 func _board() -> void:
 	var text := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../next/boardplan.js"))
 	var plan: Dictionary = JSON.parse_string(text.get_slice("export const BOARD = ", 1).strip_edges().trim_suffix(";"))
 	var place: Place = _room.get_node("Places/board")
+	# (nothing is drawn here, so nothing asks it to)
+	var lay: Callable = _room.get_node("Board")._lay
+	process_frame.connect(lay)
 	for shape: String in ["wide", "tall"]:
 		var view: Dictionary = plan[shape].view
 		var ours: Array = [place.middle, place.hold, place.stay] if shape == "wide" else [place.tall_middle, place.tall_hold, place.tall_stay]
 		expect(ours[0].is_equal_approx(Vector3(view.middle[0], view.middle[1], 0)) and ours[1].is_equal_approx(Vector2(view.hold[0], view.hold[1])) and is_equal_approx(ours[2], view.stay), "%s: the page and the room look at the board differently" % shape)
 		root.size = Vector2i(1440, 900) if shape == "wide" else Vector2i(390, 844)
+		go("desk", true)
+		await _until("still", 60)
 		go("board", true)
 		await _until("still", 60)
 		var hung: Node3D = _room.get_node("Still/" + shape.capitalize())
 		expect(hung.visible and not _room.get_node("Still/" + ("Tall" if shape == "wide" else "Wide")).visible, "%s: the wrong board hangs" % shape)
-		var rest := {}
-		for lead: String in plan[shape].leads:
-			expect(hung.has_node(lead), "%s: no lead %s" % [shape, lead])
-			rest[lead] = (hung.get_node(lead) as Node3D).transform
-			var spot: Array = plan[shape].leads[lead]
-			var at: Vector3 = (hung.get_node(lead) as MeshInstance3D).get_aabb().get_center() + rest[lead].origin
-			var there: Vector2 = Vector2(plan[shape].board[0] + spot[0], plan[shape].board[1] + spot[1] - spot[3] / 2)
-			expect(Vector2(at.x, at.y).distance_to(there) < 0.03, "%s: %s hangs elsewhere, the light is older than the plan" % [shape, lead])
-		var out := func() -> Array: return rest.keys().filter(func(l: String) -> bool: return not (hung.get_node(l) as Node3D).transform.is_equal_approx(rest[l]))
-		for lead: String in ["players", "items"]:
-			_bridge.hear(JSON.stringify({"is": "lead", "id": lead}))
-			expect(await _until("still", 90) and out.call() == [lead], "%s: %s asked for, out are %s" % [shape, lead, out.call()])
-		_bridge.hear('{"is":"lead","id":"nobody"}')
-		_bridge.hear('{"is":"lead","id":""}')
-		expect(await _until("still", 90) and out.call().is_empty(), "%s: let go, and still out are %s" % [shape, out.call()])
-		# another shape of window in the middle of it
-		_bridge.hear('{"is":"lead","id":"pro"}')
-		await _frames(6)
-		root.size = Vector2i(390, 844) if shape == "wide" else Vector2i(1440, 900)
+		var size: Array = plan[shape].board
+		var box: AABB = (hung.get_node("wall") as MeshInstance3D).get_aabb()
+		expect(Vector2(box.size.x, box.size.y).distance_to(Vector2(size[2], size[3])) < 0.03 and Vector2(box.get_center().x, box.get_center().y).distance_to(Vector2(size[0], size[1])) < 0.02,
+			"%s: another board than the plan's hangs there, the light is older than the plan" % shape)
+		# where the page would put it by itself
+		var screen := Vector2(root.size)
+		var metre := minf(screen.y / view.hold[1], screen.x / view.hold[0])
+		var left: float = 0.5 + (size[0] - size[2] / 2 - view.middle[0]) * metre / screen.x
+		var top: float = 0.5 - (size[1] + size[3] / 2 - view.middle[1]) * metre / screen.y
+		var told: Array = _said.filter(func(m: Dictionary) -> bool: return m.is == "board").back().at
+		expect(told.size() == 8 and absf(told[0] - left) < 0.02 and absf(told[1] - top) < 0.02 and is_equal_approx(told[1], told[3]), "%s: the board lies at %s, not at %.3f, %.3f" % [shape, told, left, top])
+		go("desk", true)
 		await _until("still", 90)
-		expect(out.call().is_empty(), "%s: a lead stays out when the other board is hung" % shape)
+		expect(_said.filter(func(m: Dictionary) -> bool: return m.is == "board").back().at != told, "%s: the page isn't told that the board has moved" % shape)
+	process_frame.disconnect(lay)
 
 
 ## The drawer: out and in with its folders, turned round halfway, names told only while they can be read, and the same

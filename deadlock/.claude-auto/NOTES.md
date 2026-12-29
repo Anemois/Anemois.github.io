@@ -28,6 +28,7 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   `node dev/deadlock/record.mjs <folder>` (half a minute, records about 200 answers once).
 - `real.mjs` needs a folder until deadlock-data exists locally, and exits 1 on known data warnings (paths not timed
   from 0:00, lethal damage without group names); look for errors instead.
+- `python3 dev/deadlock/boardart.py` makes the board's small pictures (seconds; `pip install pillow numpy opencv-python-headless`).
 - `room.py set` makes the line-up's wall (2 minutes alone). `room.py light` puts Blender (`pip install bpy`, 5.3.1, seconds) in `/tmp/office3d/blender`; it uses all cores, so measure nothing meanwhile. Stopping it leaves `bake.py` running: stop that too.
 - Study sets live under `/mnt/project-files/deadlock-auto/study-*`.
 
@@ -38,6 +39,13 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 15: the board.** The leads are the page's own now, real art in colour on the room's empty linen board; see PLAN.md and `CLAUDE.md`. Three layouts tried with the real art: the search on the left, tall and light, won
+  over the search in the middle (it cuts the rest in two) and over a band on top (no room for the heroes). In turns with goal 14's code: the board can be used after 0.1 s on both and has 119 KB (117) before that, a phone's line 0.4 s (0.5).
+  The room (two runs each): PC 3.5 and 3.4 s (3.8, 3.5), a phone's line 10.1 and 8.9 (9.4, 10.0; budget 6).
+  After what can be read come 30 KB of small pictures, and from the game's host three heroes (about 140 KB, the first the line-up shows too) and twelve faces (30 KB). The room is 0.18 MB lighter, 18 draw calls a picture. The light was made again (13 minutes).
+  For goals 16 to 23: what the page lays on the room has to be told on `frame_pre_draw`, else it is one picture behind; `css/godot.css` holds look and board for all. For goal 18: the board's match is the newest of `reels`. Weakest: some of the game's pictures end in a straight edge
+  (Baba, Seven); on a phone the twelve faces are 17 px. Until the job has run once from this code the board's lines come from `snapshot.json`, without the ladder's first and the patch. Passes: `check`, `smoke`, `data`, `files`, `db`, `answers`, `matches`, `dossier`, `hourly`,
+  `update` and every part of `godot.mjs`, one at a time. Not run: `office.mjs`, `browser.mjs`, `pages.mjs`, as today's page only got new file names and lost the board's unused styles
 - **Dec 29, goal 14: the room in real surfaces.** Scanned walls, floor, steel, wood, leather and linen (`scans.py`) and nine scanned models in place of the drawn and boxed
   ones; whatever couldn't be made to look real is gone. Eight drafts, then the light (13 minutes). In turns with goal 13b's code on this slower machine, the line-up opened directly: PC 3.9 and 3.8 s (13b: 3.9 and 4.1),
   a phone's line 9.6 and 9.6 (10.3 and 9.9), the next visit about the same (2.2 and 5.9; 2.1 and 5.8). Pictures and index.pck 1.34 MB as before; the board's first visit 118 KB (129), as its stills got lighter. For goal 15:
@@ -62,9 +70,3 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   the board's first visit 129 KB of 130; room 3.0 s and a phone's line 8.8, the same as goal 11 on this machine (3.0, 8.7). The light was made again (11 minutes): hat, telephone, newspaper and ashtray moved off the folder's place. New: `ONLY=desk` (`SOME=`) and `carry`
   in `godot.mjs`, whose server now has the fake API's players and matches. For goals 13, 14, 17: `open` in `desk.gd` takes a start (`from`), else it is the arm. For goal 19: the first folder of a visit loses about 0.15 s while its shader is compiled. Fails before and after, by its data:
   `pages.mjs` "20 minutes later" (the recorded player had a newer game) and one build's win rate. Not run: the 3D parts of `office.mjs`, as today's page only got new file names.
-- **Dec 29, goal 11: the cabinet.** The name is typed on the drawer's card, the drawer slides out, a folder a player with name and rank on its tab; board to player's file and
-  back by keyboard alone. From the last letter to twelve readable names 1.5 to 2.1 s (answers of 0.1 to 0.4 s; drawn in software, about half of it the drawer's and
-  camera's 0.8 s; the real search took 0.35 and 0.62 s from here). Room after 2.9 s (goal 10: 2.7), a phone's line 8.3 (8.1); the board's first visit 128 KB (127, budget 130: the next styles have to go into a file of their own).
-  The light was made again (13 minutes); the home view differs from goal 10's by grain only (1.1 of 255 on average, its brightness the same). New: `ONLY=cabinet` (`SOME=`), `search`, `found` in `godot.mjs`.
-  For goal 12: `_files` in `cabinet.gd` are single nodes to lift out, `pick` in `cabinet.js` knows which. Weakest: on a phone the names are small (13 to 15 px, long ones about 10). Not run: the 3D parts of
-  `office.mjs`, as today's page only got new file names and unused styles; its plain addresses pass. Seen: `godot.mjs` parts run side by side can fail on "at rest"; alone they pass.

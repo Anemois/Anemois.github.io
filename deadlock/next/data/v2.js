@@ -4,7 +4,7 @@
 // functions that read a snapshot read these too. No DOM, no Node.
 //
 //   index            {v, t, files, slugs}: each file's hash by name, and the heroes' ids by the name in
-//                    their address. The only one that says when it was made
+//                    their address, and the board's few numbers. The only one that says when it was made
 //   boot             every hero and item: id, name, type, cost, picture
 //   lineup           each rank's heroes, the bans, this week and the one before
 //   hero/<id>        everything about one hero at every rank
@@ -51,8 +51,8 @@ const PRO_ITEMS = 16, PRO_DUOS = 10, PRO_MATCHES = 8;
 
 // {"boot": hash, "hero/13": hash, ...} -> the index: folders hold their own files. `boot`: that file's
 // content. Its heroes' names in addresses are in the index too, so a page that only knows "haze" can
-// ask for hero/13 and boot side by side
-export function makeIndex(hashes, t, boot) {
+// ask for hero/13 and boot side by side. `news`: what the board says of this hour (boardnews.js)
+export function makeIndex(hashes, t, boot, news) {
 
     const files = {};
     for(const [name, hash] of Object.entries(hashes)) {
@@ -63,7 +63,7 @@ export function makeIndex(hashes, t, boot) {
     }
     const slugs = {};
     boot?.heroes.id.forEach((id, i) => (slugs[slug(boot.heroes.name[i])] ??= id));
-    return { v: VERSION, t, files, slugs };
+    return { v: VERSION, t, files, slugs, ...(news && { news }) };
 
 }
 
@@ -407,9 +407,9 @@ function packMatches(list) {
 //   S.typical[rank]        {hero: row}, the `dists` of scores.js (typical/<rank>)
 //   S.pro.names            {account: the name a pro goes by} (typical/<rank>)
 //   S.patches              patchPile's list, but of all 20: a page shows SHOWN (patches)
-export function unpack(files, t = 0) {
+export function unpack(files, t = 0, news = undefined) {
 
-    const S = { generated_at: t, assets: { heroes: {}, items: {}, abilities: {} }, general: { groups: {} }, pro: {}, heroes: {} };
+    const S = { generated_at: t, news, assets: { heroes: {}, items: {}, abilities: {} }, general: { groups: {} }, pro: {}, heroes: {} };
     const items = openBoot(S, files.boot);
     const env = { S, G: S.general, id: (place) => items[place] };
     const each = (folder, open) => Object.keys(files).filter((n) => n.startsWith(folder + "/")).forEach((n) => open(env, files[n], n.slice(folder.length + 1)));

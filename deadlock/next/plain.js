@@ -29,6 +29,7 @@ import { casesList } from "./papers/cases.js";
 import { placeFromHash, upFrom, searchFromHash } from "./address.js";
 import { openDesk } from "./desk.js";
 import { nameTab } from "./title.js";
+import { openClues } from "./clues.js";
 
 const nothing = (text) => `<p class="nothing" role="status">${esc(text)}</p>`;
 const spoken = (slug) => (/^\d+$/.test(slug) ? `No. ${slug}` : slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()));
@@ -109,6 +110,8 @@ export function openPlain({ root, caseFile, room = false }) {
     // the leads pinned on the board, where the page has it; `led`: the one followed last by the keyboard
     const clues = document.getElementById("clues");
     let led = null;
+    // (nothing is fetched for a board nobody looks at)
+    const pinned = clues && openClues(clues), news = () => placeFromHash() === "board" && pinned?.fill(caseFile.here().S, caseFile.here().L);
 
     // each: (query, rest of the address) -> HTML, now or later; `put` types an earlier version of it
     const docs = {
@@ -262,8 +265,12 @@ export function openPlain({ root, caseFile, room = false }) {
 
             const home = placeFromHash() === "board";
             document.documentElement.classList.toggle("at-board", home);
-            if(home)
+            if(home) {
+
                 follow();
+                pinned.dress();
+
+            }
             else
                 led ||= document.activeElement?.closest?.(".clue:focus-visible") || null;
 
@@ -297,6 +304,7 @@ export function openPlain({ root, caseFile, room = false }) {
 
         }
         shown = caseFile.here().S;
+        news();
         nameTab(sheet);
         if(station) {
 
@@ -379,7 +387,7 @@ export function openPlain({ root, caseFile, room = false }) {
 
     show();
     return {
-        show, turn, typed, whole, desk: laid,
+        show, turn, typed, whole, desk: laid, clues: pinned,
         // an object of the room shows `page` from now on; without one the paper does again
         lend(page, station) {
 
@@ -399,6 +407,7 @@ export function openPlain({ root, caseFile, room = false }) {
         refresh() {
 
             const { S } = caseFile.here();
+            news();
             if(open)
                 files[open].refresh?.();
             else if(S !== shown)

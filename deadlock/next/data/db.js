@@ -292,14 +292,14 @@ export function openFiles({ roots, first = null, store = NOTHING, fetchImpl = (.
             saved.set(r.name, `${r.hash} ${r.t}`);
         if(news.length)
             store.put(news);
-        return viewOf(now, from.t);
+        return { ...viewOf(now, from.t), news: from.news };
 
     }
 
 
     return {
         // The files `names` stand for, boot always among them: {t: when their numbers were made, key: the
-        // same for the same content, files: {name: content}}. `show` gets what an earlier visit left, if
+        // same for the same content, files: {name: content}, news: the board's numbers in the index}. `show` gets what an earlier visit left, if
         // anything, while this hour's are looked up; the answer is this hour's. Null when the branch has no small files.
         // Throws when they can't be had.
         async read(names, show = () => {}) {

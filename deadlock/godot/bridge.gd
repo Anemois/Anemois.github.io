@@ -1,7 +1,7 @@
 extends Node
 ## The room's end of the line to the page (deadlock/next/bridge.js is the other end).
 ## One message is one line of JSON: {"is": "go", "place": "desk"}.
-##   to the room:    go {place, cut}, skip, lead {id} (the one pointed at on the board, "" for none)
+##   to the room:    go {place, cut}, skip
 ##                   file {n, none} (what stands in the drawer: n folders, or the card that says nobody), touch {i}, jam
 ##                   line {who, tiers, walk}: who stands in the line-up, each as [number, place along the line, height], and where each
 ##                   tier begins and ends; walk: from where they stand now. slide {to, s}: the line moves until `to` is before the
@@ -14,6 +14,8 @@ extends Node
 ##                   shut {back, line, cut}: it is put away, `back`: into the drawer (file's `picked` says into which place), `line`:
 ##                   into the hands of that one in the line-up. (go's `wait`: the camera stands still for so long first)
 ##   from the room:  ready, arrived {place}, still
+##                   board {at}: where the board lies on the screen, four corners as in papers, [] when it isn't seen; with every
+##                   picture in which it moved
 ##                   case {sheet, cover, tab, rest, way}: the same as papers for the folder that is open; rest: it lies where the page has
 ##                   it; way: how far it has come, 0 to 1
 ##                   line {who, ruler, at, half, wide, rest, sorts}: the line-up's: who: [number, picture, label, shadow, how far before the

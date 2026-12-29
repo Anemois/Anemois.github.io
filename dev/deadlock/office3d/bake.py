@@ -91,7 +91,7 @@ def model():
         with bpy.context.temp_override(object=o, active_object=o):
             bpy.ops.object.modifier_apply(modifier="smooth")
     made["rest"].visible_shadow = made["rest"].visible_diffuse = False
-    return made, names, room.pivots
+    return made, names
 
 
 def hang(made, shape, pulled=False):
@@ -166,7 +166,7 @@ def bake(folder, size=2048, samples=256):
     folder, size, samples = Path(folder), int(size), int(samples)
     folder.mkdir(parents=True, exist_ok=True)
     scene, began = fresh(), time.time()
-    made, names, pivots = model()
+    made, names = model()
     lit = [o for name, o in made.items() if name != "rest"]
     print(f"model: {sum(len(o.data.polygons) for o in lit)} faces, {time.time() - began:.0f} s", flush=True)
     unwrap(lit, size)
@@ -183,7 +183,7 @@ def bake(folder, size=2048, samples=256):
             print(f"baked: {time.time() - began:.0f} s", flush=True)
     print(f"brightest {light.max():.1f}, middle {np.median(light[there]):.4f}, used {there.mean():.2f}", flush=True)
     store(folder, clean(spread(light, there)))
-    write_mesh(folder, made.values(), names, pivots)
+    write_mesh(folder, made.values(), names)
 
 
 def bake_one(o, size, samples):
@@ -281,14 +281,14 @@ def fresh_view(size):
 
 def mesh(folder, size=2048):
     fresh()
-    made, names, pivots = model()
+    made, names = model()
     lit = [o for name, o in made.items() if name != "rest"]
     unwrap(lit, int(size))
     before, now = np.load(Path(folder) / "where.npy"), places_of_light(lit)
     if before.shape != now.shape or np.abs(before - now).max() > 0.2 / int(size):
         sys.exit("the light would lie elsewhere now: bake it again")
     skins.draw_all().save(Path(folder) / "skins.png")
-    write_mesh(Path(folder), made.values(), names, pivots)
+    write_mesh(Path(folder), made.values(), names)
 
 
 def places_of_light(objects):
@@ -306,8 +306,8 @@ def store(folder, light):
     skins.draw_all().save(folder / "skins.png")
 
 
-def write_mesh(folder, objects, names, pivots):
-    """mesh.bin: per piece the plain arrays Godot's surfaces are made of; mesh.json says where each lies, and what it turns about."""
+def write_mesh(folder, objects, names):
+    """mesh.bin: per piece the plain arrays Godot's surfaces are made of; mesh.json says where each lies."""
     data, where = bytearray(), []
     for o in objects:
         mesh = o.data
@@ -330,7 +330,7 @@ def write_mesh(folder, objects, names, pivots):
             # no finer than anyone can see: corners that then agree become one
             all_ = np.concatenate([np.round(position, 4), np.round(normal, 2), np.round(detail, 3), np.round(light * 8192) / 8192, np.round(skin, 5)], 1)[tri.ravel()]
             rows, index = np.unique(all_, axis=0, return_inverse=True)
-            where.append({"piece": names[i], "at": len(data), "vertices": len(rows), "corners": len(index), **({"pivot": pivots[names[i]]} if names[i] in pivots else {})})
+            where.append({"piece": names[i], "at": len(data), "vertices": len(rows), "corners": len(index)})
             data += rows.astype("<f4").tobytes() + index.astype("<i4").tobytes()
     (folder / "mesh.bin").write_bytes(data)
     (folder / "mesh.json").write_text(json.dumps(where))

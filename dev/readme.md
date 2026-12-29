@@ -66,6 +66,7 @@ Opening the site with `?dev` in the address puts the running AneCrawler at
 | `python3 dev/deadlock/room.py light draft` (or `light`) | models that office and paints its light on: Blender as a Python package, gets it by itself (1 minute, or 12) |
 | `node dev/deadlock/godot.mjs` | `deadlock/godot.html` in a browser: the board as the menu on its still picture and in the room, papers first, the room behind them, words both ways, nothing drawn at rest, the papers without the room; with the seconds to the first picture and the memory (`ONLY=board`, `leads`, `cabinet`, `lineup`, `room`, `rest`, `faults`, `line`: up to two minutes each; `found`: from the last letter of a name to its folders) |
 | `python3 dev/deadlock/room.py set` | photographs the line-up's wall, lamps and plinth from scanned surfaces and models (2 minutes; gets Blender and the assets by itself) |
+| `python3 dev/deadlock/boardart.py` | the small pictures of the board's leads, `deadlock/web/leads.webp`, from the game's own art (seconds; needs pillow, numpy, opencv-python-headless) |
 | `ONLY=still node dev/deadlock/godot.mjs` | takes the board's still pictures (`deadlock/web/still-*.webp`) in the room as it is: after every `room.py build`, with `pack.mjs` before and after (half a minute) |
 | `dev/deadlock/engine/build.sh <folder>` | build the Deadlock office's own small Godot web engine (20 minutes) |
 | `node dev/deadlock/dispatch.mjs` | start the data workflow on GitHub by hand; needs a token (each run starts the next by itself, see `deadlock/hourly.mjs`) |

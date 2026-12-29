@@ -26,3 +26,5 @@ Fetched by `assets.py`, cut down and photographed by `lineup.py` (the line-up) a
 
 CC0 asks for no credit and allows any use. Before adding something: only CC0 (or a licence that allows this use), only models,
 surfaces and light, never a script or a plugin, and a line in this table.
+
+The pictures on the board (`deadlock/web/leads.webp`, made small by `dev/deadlock/boardart.py`) are Deadlock's own art, Valve's, from the same host the site shows heroes and items from.

@@ -77,7 +77,7 @@ changes under its name (so it can be kept for good), and the fewest requests wai
 ### Files on the `deadlock-data` branch, in `v2/`
 
 ```
-index.json            the only file asked for again: {v, t, files: {boot: "<hash>", hero: {"13": "<hash>"}, ...}, slugs}   about 2 KB
+index.json            the only file asked for again: {v, t, files: {boot: "<hash>", hero: {"13": "<hash>"}, ...}, slugs, news}   about 2 KB
 boot.<h>.json         heroes and items: id, name, slug, slot, tier, cost, picture name             4 KB
 lineup.<h>.json       wins and games per hero and rank group, bans, 28 days                        9 KB
 hero/<id>.<h>.json    averages, counters, partners, items, buy times, lengths, the pros' path,
@@ -393,7 +393,11 @@ Everything that goes into the room follows "Look". The moves, addresses, data an
     the text above: the places without their thing yet have a bare wall in lamplight, but the shelf (`steel_frame_shelves_03`) and the map table (`painted_wooden_table`) stand there. The
     filing cabinet and the door are still our own shapes, in scanned steel and wood; the leads' drawings are goal 15's
 15. **The board.** The eight leads as the menu: real art on them (a hero, an item, the map), names in the new type, larger; one of them, the
-    player search, stands out. Done when: a stranger says what each lead opens after three seconds, at 1440 and 390 px, and the board's first visit stays under 130 KB
+    player search, stands out. Done when: a stranger says what each lead opens after three seconds, at 1440 and 390 px, and the board's first visit stays under 130 KB.
+    Status: done Dec 29, on claude-auto. Three levels: the search, the one light thing on a dark board, with the blacked-out person (one of the game's heroes as an
+    outline); heroes and matches; the other five. Changes to the text above: the leads are the page's own, no longer modelled, so they are sharp, in colour and there before the
+    room; on a walk they stay pinned to the room's board. The hint under a name is a fact where one is known: who wins most, the newest pro match with its score and all
+    twelve faces, the ladder's first, the newest patch's date. They travel in the index (0.1 KB). String, pins and tilt are gone
 16. **The cabinet.** A scanned or modelled steel cabinet; the name typed large; a folder's tab with name, rank and rank picture that read at 390 px
     (they are 13 to 15 px now). Done when: twelve names read at both sizes, as fast as today
 17. **The desk and the folder.** Real wood, leather and paper; the hero's own art on the cover; the papers' type and spacing brought to "Look"

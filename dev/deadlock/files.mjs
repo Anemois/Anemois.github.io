@@ -24,7 +24,7 @@ import {uncut} from "./uncut.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
 const load = (file) => import(pathToFileURL(path.join(site, "deadlock", file)));
-const v2 = await load("next/data/v2.js"), disk = await load("files.js");
+const v2 = await load("next/data/v2.js"), disk = await load("files.js"), {boardNews} = await load("next/data/boardnews.js");
 const D = {look: await load("next/data/lookups.js"), line: await load("next/data/heroline.js"), hero: await load("next/data/herofile.js"), against: await load("next/data/heroagainst.js"),
     items: await load("next/data/items.js"), pro: await load("next/data/pro.js"), reels: await load("next/data/reels.js"), core: await load("core.js")};
 const P = {line: await load("next/papers/heroes/list.js"), hero: await load("next/papers/hero/file.js"), items: await load("next/papers/items.js"), item: await load("next/papers/item.js"),
@@ -236,6 +236,12 @@ async function onDisk(S) {
     const quiet = await step();
     same([quiet.changed, quiet.removed, indexes[0].files], [0, 0, indexes[1].files], "disk: an hour without news changed a file");
     expect(indexes[0].t === indexes[1].t + 3600, "disk: the index keeps an old time");
+    // what the board says of this hour travels in the index; a page that only has the snapshot finds the same
+    const news = indexes[0].news, asked = boardNews(S, {ladders: {Europe: [{name: "アネモネ"}]}, patches: [{t: 5}, {t: 3}]}), rates = S.general.groups.all.heroes.map((h) => h.win_rate);
+    same(news, boardNews(S), "news: the index says something else than the snapshot");
+    expect(news.heroes.length === 3 && Math.abs(news.heroes[0][1] - Math.max(...rates)) < 0.001 && news.heroes[1][1] >= news.heroes[2][1], `news: these don't win most: ${JSON.stringify(news.heroes)}`);
+    expect(news.match.t === S.pro.recent[0].t && news.match.kills[0] === S.pro.recent[0].teams[0].reduce((n, p) => n + p.k, 0), "news: another match than the newest");
+    same([asked.first, asked.patch, news.first, boardNews({})], ["アネモネ", 5, undefined, {}], "news: the ladder's first, the newest patch, or nothing at all");
     await step(bump);
     const [a, b] = indexes, names = (i) => disk.filesOf(i), changed = names(a).filter((f) => !names(b).includes(f)).map((f) => f.split(".")[0]);
     // the bans stand in the line-up and that hero's file; the average ban rate may move the others' last digit

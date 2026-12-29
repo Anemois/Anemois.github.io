@@ -12,6 +12,7 @@ import { access, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs
 import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { makeIndex, pack, pathOf } from "./next/data/v2.js";
+import { boardNews } from "./next/data/boardnews.js";
 
 export const KEEP = 3;
 const OURS = /^(boot|lineup|reels|patches|(hero|items|pro|ladder|typical)[\\/]\w+)\.[0-9a-f]{8}\.json(\.tmp)?$/;
@@ -59,7 +60,7 @@ export async function saveFiles(dir, snapshot, answers = {}) {
 
     }
 
-    const index = makeIndex(hashes, snapshot.generated_at, packed.boot), last = [filesOf(index), ...kept].slice(0, KEEP);
+    const index = makeIndex(hashes, snapshot.generated_at, packed.boot, boardNews(snapshot, answers)), last = [filesOf(index), ...kept].slice(0, KEEP);
     await writeAtomic(join(root, "index.json"), JSON.stringify(index));
     await writeAtomic(join(root, "kept.json"), JSON.stringify(last));
 

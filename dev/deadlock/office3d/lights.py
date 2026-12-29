@@ -35,7 +35,7 @@ def bulb_on_desk():
 
 def light():
     # (every lamp's light starts right under its glass, which would hold it back)
-    # what one looks at first: the board, under its two lamps, and a wide even light from behind the eye that keeps every lead readable
+    # what one looks at first: the board, under its lamps, and a wide even light from behind the eye
     for x, z in OVER_BOARD:
         spot("board", (x, BULBS - 0.13, z), (x * 0.9, 1.2, BACK), 9, 150, 0.9, 0.05)
     spot("leads", (0.0, 3.1, 0.9), (0, 1.62, BACK), 330, 58, 0.8, 0.12)

@@ -30,8 +30,9 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
     // Godot looks its canvas up by this id
     const canvas = Object.assign(document.createElement("canvas"), { id: "room" });
     const clues = document.getElementById("clues");
-    // `over`: the lead under the pointer or finger, `out`: the one the room holds out
-    let engine = null, ear = null, place = null, gone = false, over = "", out = "", cabinet = null, lineup = null;
+    let engine = null, ear = null, place = null, gone = false, cabinet = null, lineup = null;
+    // the walk under way begins or ends at the board
+    let fromBoard = false;
     // the file whose folder lies on the desk, or is on its way there
     let lying = "";
     const { desk } = pages;
@@ -84,7 +85,9 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
             return;
         delete document.body.dataset.at;
         document.body.toggleAttribute("data-walk", !cut);
-        out = "";
+        // the leads stay in sight as long as the board does, but a folder in hand has to be before them
+        fromBoard = !cut && [place, to].includes("board");
+        clues.classList.toggle("stay", fromBoard && ![place, to].includes("desk"));
         tell("go", { place: place = to, cut, wait });
 
     };
@@ -101,26 +104,11 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
         tell("dress");
 
     };
-    // the lead under the pointer, or else the keyboard's, comes out of the board
-    const point = () => {
-
-        const now = document.body.dataset.at === "board" ? over || clues.querySelector(":focus-visible")?.dataset.clue || "" : "";
-        if(now !== out)
-            tell("lead", { id: out = now });
-        if(now === "heroes")
-            dress();
-
-    };
-    const pointed = (e) => {
-
-        over = e.type === "pointerover" ? e.target.closest(".clue")?.dataset.clue || "" : "";
-        point();
-
-    };
+    // whoever points at the heroes is about to go there
+    const point = (e) => e.target.closest?.('[data-clue="heroes"]') && dress();
     // a walk is ended by any click or key
     const hurry = () => document.body.hasAttribute("data-walk") && tell("skip");
-    const hands = [[clues, "pointerover", pointed], [clues, "pointerout", pointed], [clues, "focusin", point], [clues, "focusout", () => setTimeout(point)],
-        [window, "pointerdown", hurry], [window, "keydown", hurry]];
+    const hands = [[clues, "pointerover", point], [clues, "focusin", point], [window, "pointerdown", hurry], [window, "keydown", hurry]];
     const walk = () => go(matchMedia("(prefers-reduced-motion: reduce)").matches);
     const wake = () => {
 
@@ -146,6 +134,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
         cabinet.close();
         lineup.close();
         desk.close();
+        pages.clues.rest();
         delete document.body.dataset.at;
         document.body.dataset.room = "gone";
 
@@ -171,10 +160,12 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
 
                     document.body.dataset.at = m.place;
                     document.body.removeAttribute("data-walk");
+                    if(m.place === "board")
+                        pages.clues.rest();
                     arrived();
-                    point();
 
                 },
+                board: (m) => fromBoard && document.body.hasAttribute("data-walk") && pages.clues.lay(m.at),
                 papers: (m) => cabinet.lay(m),
                 line: (m) => lineup.lay(m),
                 case: (m) => desk.lay(m),
@@ -223,6 +214,5 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
         pages.lend("heroes", lineup);
     else
         window.addEventListener("hashchange", () => gone || pages.lend("heroes", lineup), { once: true });
-    point();
 
 }

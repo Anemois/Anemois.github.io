@@ -32,7 +32,7 @@ export async function realArt(tab, asked) {
     const all = JSON.parse(await kept("heroes.json", "https://api.deadlock-api.com/v1/assets/heroes?only_active=true")).map((h) => h.images.icon_hero_card_webp).filter(Boolean);
     await tab.route(/deadlock-api\.com\/.*\.(webp|png|svg)/, async (route) => {
 
-        const url = route.request().url(), fake = /\/h(\d+)_card/.exec(url), real = fake ? all[fake[1] % all.length] : url;
+        const url = route.request().url(), fake = /\/h(\d+)(_card|_sm|_mm)/.exec(url), real = fake ? all[fake[1] % all.length].replace("_card", fake[2]) : url;
         asked.push(url);
         // (as its own server says, so that the page may read it)
         await kept(path.basename(new URL(real).pathname), real).then((body) => route.fulfill({contentType: "image/webp", headers: {"access-control-allow-origin": "*"}, body}), () => route.abort());

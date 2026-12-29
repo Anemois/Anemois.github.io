@@ -1,18 +1,14 @@
 """The grey pictures that lie on things, 512 px each: the scanned surfaces, which repeat at their edges, and the scanned models'
-own (scans.py); then the cards (`door`, `night`) and the leads. Middle grey leaves a surface's tone as it is."""
+own (scans.py); then the cards (`door`, `night`). Middle grey leaves a surface's tone as it is."""
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-import leadart
 import scans
 
 N = 512
-# the leads' sheets come last, then as many sheets with the red on them (leadart.py)
-NAMES = ["plain", *scans.SURFACES, *scans.LAYERS, "door", "night", "leads0", "leads1", "leads2"]
+NAMES = ["plain", *scans.SURFACES, *scans.LAYERS, "door", "night"]
 LAYER = {name: i for i, name in enumerate(NAMES)}
-# added to a skin's number: painted in stamp red
-RED = 32
 # metres one picture covers
 SIZE = {"plain": 1.0, **{name: metres for name, (_, metres, *_) in scans.SURFACES.items()}}
 
@@ -52,14 +48,8 @@ def door():
     return p * (1 - 0.95 * letters)
 
 
-def lead(name):
-    """A lead's picture: its skin and its place there."""
-    sheet, at = leadart.CARDS[name]
-    return f"leads{sheet}", tuple(c / 128 for c in at)
-
-
 def draw_all():
     """Every picture under the next, as one tall one."""
-    made = [plain()] + [scans.surface(n) for n in scans.SURFACES] + [scans.layer(n) for n in scans.LAYERS] + [door(), scans.night()] + leadart.draw_leads()
-    assert len(made) == len(NAMES) + leadart.SHEETS
+    made = [plain()] + [scans.surface(n) for n in scans.SURFACES] + [scans.layer(n) for n in scans.LAYERS] + [door(), scans.night()]
+    assert len(made) == len(NAMES)
     return Image.fromarray((np.clip(np.concatenate(made), 0, 1) * 255).round().astype("uint8"))

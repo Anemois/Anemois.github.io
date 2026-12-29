@@ -21,13 +21,14 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `next/*room.js`, `next/*desk.js`, `drawer`, `heroline`, `maptable`, `matchtable` | One file per object: joins its data, its paper and its place in the room. |
 | `next/cases.js`, `next/data/cases.js` | The files a visitor opened lately, in the rack on the desk (`dl-recent-cases` in localStorage, the flat site's own list). |
 | `next/cabinet.js`, `next/desk.js`, `next/lay.js` | The Godot room's filing cabinet (the player search) and its desk (every open file), and how paper is laid on the room. |
+| `next/clues.js` | The leads on the Godot room's board: what is true this hour, and where the board is on a walk. |
 | `next/lineup.js` | The Godot room's line-up: who stands where, names, rates and pictures, what is pressed. (`heroline.js` and `linehands.js` are the three.js room's.) |
 | `next/title.js` | The page's title. |
 | `next/data/` | Everything worked out from the API and the snapshot. No DOM, runs in Node. |
 | `next/match/` | The match analysis, split by question; `analyse.js` joins it. No DOM. |
 | `next/papers/` | Data in, HTML out. No 3D. |
 | `next/office/` | The room: camera, light, objects (`stations/`), dust, sounds. |
-| `next/css/` | One file per part; `phone.css` and `plain.css` last. `room.css`: what only the Godot room's objects need, a file of its own (`pack/objects.*.css`) that comes with the room; `desk.css` is written into `godot.html`. |
+| `next/css/` | One file per part; `phone.css` and `plain.css` last. `room.css`: what only the Godot room's objects need, a file of its own (`pack/objects.*.css`) that comes with the room; `godot.css`: what `godot.html` holds itself. |
 | `godot.html`, `godot/`, `web/`, `engine/` | The office in Godot, being built, linked from nowhere: see below. |
 | `core.js`, `compile.mjs`, `store.js`, `samples.js`, `files.js`, `answers.js`, `hourly.mjs` | The hourly data job. `core.js` is also what the office shares with it. |
 | `dlns-players.json` | The Deadlock Night Shift Steam accounts. |
@@ -85,13 +86,18 @@ opens the sources unpacked.
 - **Its surfaces and furniture are scans** (`scans.py`, fetched by `assets.py`, listed in `ASSETS.md`), never drawn. A surface repeats and holds only how
   much lighter or darker than its middle a point is; a model has its own picture in a layer and is cut down by `Room.model` (a thousand triangles
   are about 24 KB of index.pck). Bumps and creases are painted into both. What is looked at from near (a desk's top) gets a surface instead of the model's coarse picture (`other=`).
-  A lamp's light starts under its glass, which would hold it back. The order of the layers (`skins.NAMES`) is also in `still.gdshader` (`MODELS`, `CARDS`, `LEADS`).
-- **The board is a page first.** `next/boardplan.js` says how it is looked at and where its eight leads hang; the page's links
-  (`papers/clues.js`, `css/board.css`), the model (`things.py`) and the room's place `board` (held to it by `test/run.gd`) all go by it.
-  `web/still-wide.webp` and `still-tall.webp` are the room's own picture of it, shown until the room is there, or for good without 3D.
-  It works because the eye looks straight on from one spot: another window size is only another scale. Keep it so.
-- Two boards hang there in turn, `Still/Wide` and `Still/Tall` (a window higher than wide). `room/board.gd` holds out the lead that is
-  pointed at. The leads' pictures are drawn in `office3d/leadart.py`, their red on sheets of its own; `Look(red=True)` paints a thing red.
+  A lamp's light starts under its glass, which would hold it back. The order of the layers (`skins.NAMES`) is also in `still.gdshader` (`MODELS`, `CARDS`).
+- **The board is a page first.** The room only has the empty linen board; its eight leads are the page's own (`papers/clues.js`,
+  `css/board.css`), written into the page before any script. `next/boardplan.js` says how large the board is and how it is looked at: the
+  page, the model (`things.py`) and the room's place `board` (held to it by `test/run.gd`) all go by it. `--u` in `board.css` is a hundredth of a metre there. `web/still-wide.webp` and
+  `still-tall.webp` are the room's own picture of it, shown until the room is there, or for good without 3D. It works because the
+  eye looks straight on from one spot: another window size is only another scale. Keep it so.
+- Two boards hang there in turn, `Still/Wide` and `Still/Tall` (a window higher than wide). On a walk `room/board.gd` tells where the board is with every picture, and
+  `next/clues.js` lays the whole of it there, so the leads stay pinned; at rest it is flat again. Pointing at a lead is the page's alone and wakes no engine.
+- **What the leads say is true this hour**: `data/boardnews.js` (who wins, the newest pro match, the ladder's first, the newest patch) travels in
+  `v2/index.json`, 0.1 KB, so the board asks for nothing extra. Heroes and faces come from the game's art, the small leads from one sheet, `web/leads.webp`
+  (`dev/deadlock/boardart.py`), all after what can be read, each into a place that was free from the start.
+- `css/godot.css` (look, board, desk) is written into `godot.html` itself; only the typeface is a file.
 - After a change to the board, in this order: `room.py light` (only if something still moved), `room.py build`, `pack.mjs`,
   `ONLY=still node dev/deadlock/godot.mjs`, `pack.mjs`. `check.mjs` says what was forgotten.
 - **An object that shows a page itself** (`next/cabinet.js` with `godot/stations/cabinet/`, the first one): `plain.js` lends it

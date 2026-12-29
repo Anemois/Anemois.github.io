@@ -7,7 +7,7 @@
 //     fetched again on the next visit.
 //
 //   ONLY=pictures node dev/deadlock/godot.mjs   no test: the bare room from every place and halfway between some, to look at
-//   ONLY=visitor node dev/deadlock/godot.mjs    no test: the board with a lead pointed at (POINT=players), and the walk from it
+//   ONLY=visitor node dev/deadlock/godot.mjs    no test: the board with a lead pointed at (POINT=players), and the walk from it (MOVED=0.12,0.4: once the board has moved by so much of the window)
 //   ONLY=search node dev/deadlock/godot.mjs     no test: the filing cabinet at every step of a search (STEPS=type,twelve)
 //   ONLY=carry node dev/deadlock/godot.mjs     no test: the folder on its way from the drawer to the desk and back (AT=20,50,-50: per cent of the way)
 //   ONLY=wall node dev/deadlock/godot.mjs      no test: the line-up at rest, sorting, with a name called, and someone picked (STEPS=rest,sort,call,step,
@@ -31,6 +31,7 @@ import {brotliCompressSync, constants, gzipSync} from "node:zlib";
 import {BOARD} from "../../deadlock/next/boardplan.js";
 import {realArt} from "./heroart.mjs";
 import {LEADS} from "../../deadlock/next/leads.js";
+import {CLUES} from "../../deadlock/next/papers/clues.js";
 import {stillOf} from "./packed.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), site = path.resolve(here, "../..");
@@ -403,9 +404,11 @@ const parts = {
 
         const seenBox = (tab) => tab.evaluate(() => [...document.querySelectorAll(".clue")].map((a) => {
 
-            const paper = a.getBoundingClientRect(), slip = a.querySelector(".clue-slip").getBoundingClientRect(), b = a.querySelector("b");
-            return {id: a.dataset.clue, shown: getComputedStyle(a).visibility === "visible", paper: paper.toJSON(), slip: slip.toJSON(), type: parseFloat(getComputedStyle(b).fontSize),
-                hit: document.elementFromPoint(slip.x + slip.width / 2, slip.y + slip.height / 2)?.closest(".clue") === a};
+            const all = a.getBoundingClientRect(), b = a.querySelector("b"), name = b.getBoundingClientRect(), line = a.querySelector("i").getBoundingClientRect();
+            return {id: a.dataset.clue, shown: getComputedStyle(a).visibility === "visible", all: all.toJSON(), name: name.toJSON(), type: parseFloat(getComputedStyle(b).fontSize), line: (line.height && parseFloat(getComputedStyle(a.querySelector("i")).fontSize)) || null,
+                // (name and line whole, in their own column)
+                whole: a.querySelector("i").scrollWidth <= a.querySelector("i").clientWidth + 1 && b.scrollWidth <= all.width + 1 && name.x >= all.x - 1 && name.right <= all.right + 1,
+                hit: document.elementFromPoint(all.x + all.width / 2, all.y + all.height / 2)?.closest(".clue") === a};
 
         }));
         // a window's picture with and without the room: the mean difference, and the largest of a 24 px square
@@ -449,10 +452,14 @@ const parts = {
             await tab.waitForTimeout(400);
             const clues = await seenBox(tab);
             expect(clues.length === 8 && clues.every((c) => c.shown && c.hit), `${name}: leads that can't be pressed: ${clues.filter((c) => !c.shown || !c.hit).map((c) => c.id)}`);
-            expect(clues.every((c) => c.slip.x >= 0 && c.slip.right <= w && c.paper.y >= 0 && c.slip.bottom <= h), `${name}: leads outside the window: ${clues.filter((c) => c.slip.x < 0 || c.slip.right > w || c.paper.y < 0 || c.slip.bottom > h).map((c) => c.id)}`);
-            const over = clues.flatMap((a) => clues.filter((b) => a !== b && a.slip.x < b.slip.right && b.slip.x < a.slip.right && a.slip.y < b.slip.bottom && b.slip.y < a.slip.bottom || (a !== b && a.slip.x < b.paper.right && b.paper.x < a.slip.right && a.slip.y < b.paper.bottom - 1 && b.paper.y + 1 < a.slip.bottom)).map((b) => `${a.id} over ${b.id}`));
-            expect(!over.length, `${name}: names lie over each other: ${over}`);
-            expect(Math.min(...clues.map((c) => c.type)) >= (w >= 1440 ? 15 : h < 500 ? 10 : 12), `${name}: names of ${Math.min(...clues.map((c) => c.type)).toFixed(1)} px`);
+            expect(clues.every((c) => c.all.x >= 0 && c.all.right <= w && c.all.y >= 0 && c.all.bottom <= h), `${name}: leads outside the window: ${clues.filter((c) => c.all.x < 0 || c.all.right > w || c.all.y < 0 || c.all.bottom > h).map((c) => c.id)}`);
+            const over = clues.flatMap((a) => clues.filter((b) => a.id < b.id && a.all.x < b.all.right - 1 && b.all.x < a.all.right - 1 && a.all.y < b.all.bottom - 1 && b.all.y < a.all.bottom - 1).map((b) => `${a.id} over ${b.id}`));
+            expect(!over.length, `${name}: leads lie over each other: ${over}`);
+            expect(clues.every((c) => c.whole), `${name}: names cut off: ${clues.filter((c) => !c.whole).map((c) => c.id)}`);
+            const least = Math.min(...clues.map((c) => c.type)), lines = Math.min(...clues.map((c) => c.line ?? 12));
+            expect(least >= (w >= 1440 ? 22 : h < 500 ? 12 : 14) && lines >= 12, `${name}: names of ${least.toFixed(1)} px, lines of ${lines.toFixed(1)}`);
+            // the search is the largest name and stands alone in its light
+            expect(clues[0].id === "players" && clues.slice(1).every((c) => c.type < clues[0].type), `${name}: the search doesn't stand out`);
             const fits = await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight);
             expect(fits, `${name}: the board scrolls`);
             return {name, tab, own, errors, clues, still: await shot(tab, `board-still-${name}.png`)};
@@ -466,13 +473,26 @@ const parts = {
             await tab.waitForTimeout(700);
             await rest(tab, 0);
             const first = await shot(tab, `board-first-${name}.png`), off = await apart(tab, still, first);
-            console.log(`${name}: still and room differ by ${off.mean.toFixed(1)} of 255, at most ${off.worst.toFixed(1)}; names ${clues[0].type.toFixed(1)} px`);
+            console.log(`${name}: still and room differ by ${off.mean.toFixed(1)} of 255, at most ${off.worst.toFixed(1)}; names ${clues.at(-1).type.toFixed(1)} to ${clues[0].type.toFixed(1)} px`);
             // (a window wider or higher than the still has dark edges at first)
             expect(off.mean < 1.5 && off.worst < 9, `${name}: the room jumps in: ${JSON.stringify(off)}`);
             expect(!errors.length, `${name}: ${errors}`);
             await own.close();
 
         }
+
+        // what the leads say of this hour, and their pictures; a page opened elsewhere asks for none of them
+        now.pictures = true;
+        const {tab, own, faces} = await visit("#/patches", {more: "&nogl", pictures: true});
+        await paper(tab, ".pl-doc > *");
+        await tab.waitForTimeout(600);
+        const early = [...faces];
+        await tab.evaluate(() => (location.hash = "#/"));
+        const said = await tab.waitForFunction(() => [...document.querySelectorAll(".clue img")].every((x) => x.matches(".in")) && document.querySelector(".clues.art") && Object.fromEntries([...document.querySelectorAll(".clue")].map((a) => [a.dataset.clue, a.querySelector("i").textContent])), null, {timeout: 8000}).then((x) => x.jsonValue(), () => null);
+        expect(!early.length, `the patches' page asks for the board's pictures: ${early}`);
+        expect(said && faces.length === 15 && / wins most, \d+\.\d%$/.test(said.heroes) && /^Pro game, .+ ago$/.test(said.matches), `the leads' own words and pictures: ${JSON.stringify(said)}, ${faces.length} pictures`);
+        await own.close();
+        now.pictures = false;
 
     },
 
@@ -490,7 +510,7 @@ const parts = {
                     expect(await room(tab), `${name}: no room`);
                 else
                     expect(await tab.waitForFunction(() => document.querySelector(".still").getClientRects().length && performance.getEntriesByType("resource").some((r) => /still-/.test(r.name) && r.responseEnd)).then(() => true, () => false), `${name}: no still picture`);
-                for(const [i, [id, place_]] of LEADS.map((l) => [l.id, l.place]).entries()) {
+                for(const [i, [id, place_, href]] of CLUES.map(({id}) => LEADS.find((l) => l.id === id)).map((l) => [l.id, l.place, l.href]).entries()) {
 
                     await tab.waitForFunction(() => getComputedStyle(document.getElementById("clues")).visibility === "visible", null, {timeout: 8000}).catch(() => expect(false, `${name}: no leads before ${id}`));
                     const box = await tab.locator(`[data-clue="${id}"]`).boundingBox();
@@ -504,13 +524,13 @@ const parts = {
                         // coming back, the keyboard is still on the lead before
                         await tab.waitForTimeout(150);
                         const on = await tab.evaluate(() => document.activeElement?.dataset?.clue || "");
-                        expect(i === 0 || on === LEADS[i - 1].id, `${name}: back at the board the keyboard is on "${on}", not on ${LEADS[i - 1]?.id}`);
+                        expect(i === 0 || on === CLUES[i - 1].id, `${name}: back at the board the keyboard is on "${on}", not on ${CLUES[i - 1]?.id}`);
                         for(let n = 0; n < 9 && await tab.evaluate(() => document.activeElement?.dataset?.clue) !== id; n++)
                             await tab.keyboard.press("Tab");
                         await tab.keyboard.press("Enter");
 
                     }
-                    expect(await tab.waitForFunction((h) => location.hash === h && !document.documentElement.classList.contains("at-board") && (document.querySelector(".pl-doc").textContent.trim() || document.querySelector(":is(.cabinet, .ls):not([hidden])")), LEADS[i].href, {timeout: 8000}).then(() => true, () => false), `${name}: ${id} doesn't open`);
+                    expect(await tab.waitForFunction((h) => location.hash === h && !document.documentElement.classList.contains("at-board") && (document.querySelector(".pl-doc").textContent.trim() || document.querySelector(":is(.cabinet, .ls):not([hidden])")), href, {timeout: 8000}).then(() => true, () => false), `${name}: ${id} doesn't open`);
                     if(!blocked) {
 
                         expect(await place(tab, place_), `${name}: ${id} doesn't lead to the ${place_}`);
@@ -525,31 +545,46 @@ const parts = {
 
             }));
 
-        // the lead pointed at comes out into the light, the others step back, and all is as it was afterwards
+        // the lead pointed at stands in the light and the others step back, which wakes no engine
         const {tab, own} = await visit("#/");
         await room(tab);
         await rest(tab, 0);
-        const lit = async (id) => tab.evaluate(async ([data, box]) => {
-
-            const picture = await createImageBitmap(await (await fetch("data:image/png;base64," + data)).blob());
-            const c = new OffscreenCanvas(1, 1).getContext("2d");
-            c.drawImage(picture, box.x, box.y, box.width, box.height, 0, 0, 1, 1);
-            return c.getImageData(0, 0, 1, 1).data[0];
-
-        }, [(await tab.screenshot()).toString("base64"), await tab.locator(`[data-clue="${id}"]`).boundingBox()]);
-        const before = [await lit("patches"), await lit("heroes")], box = await tab.locator('[data-clue="patches"]').boundingBox();
-        await tab.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        const seenNow = () => tab.evaluate(() => Object.fromEntries([...document.querySelectorAll(".clue")].map((a) => [a.dataset.clue, +getComputedStyle(a).opacity]))), before = await drawn(tab);
+        await tab.hover('[data-clue="patches"]');
         await tab.waitForTimeout(500);
-        let still = await rest(tab, 500);
-        const out = [await lit("patches"), await lit("heroes")];
+        const out = await seenNow(), after = await drawn(tab);
         await tab.screenshot({path: path.join(shots, "board-pointed-1440.png")});
-        expect(out[0] > before[0] + 15 && out[1] < before[1] - 8, `the lead under the pointer: ${before} -> ${out}`);
-        expect(!still.draws && !still.turns, "a lead held out keeps the room awake");
-        await tab.mouse.move(720, 850);
-        await tab.waitForTimeout(500);
-        still = await rest(tab, 500);
-        const back = [await lit("patches"), await lit("heroes")];
-        expect(Math.abs(back[0] - before[0]) < 2 && Math.abs(back[1] - before[1]) < 2 && !still.draws && !still.turns, `a lead let go doesn't go back: ${before} -> ${back}`);
+        expect(out.patches === 1 && CLUES.every(({id}) => id === "patches" || out[id] === 0.5), `the lead under the pointer: ${JSON.stringify(out)}`);
+        expect(before.draws === after.draws && before.turns === after.turns, "pointing at a lead wakes the engine");
+        await tab.mouse.move(5, 890);
+        await tab.waitForTimeout(400);
+        expect(Object.values(await seenNow()).every((x) => x === 1), "a lead let go doesn't step back");
+
+        // on a walk the leads stay on the board: they set out from where they lie, and come back to it without a jump
+        const lies = () => tab.evaluate(() => { const r = document.querySelector(".clues-board").getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), home = await lies();
+        await tab.evaluate(() => {
+
+            const board = document.querySelector(".clues-board");
+            window.way = [];
+            new MutationObserver(() => {
+
+                const r = board.getBoundingClientRect();
+                board.classList.contains("laid") && way.push([r.x, r.y, r.width, r.height]);
+
+            }).observe(board, {attributes: true, attributeFilter: ["style"]});
+
+        });
+        const far = (a, b) => Math.max(...a.map((x, i) => Math.abs(x - b[i])));
+        for(const [hash, name] of [["#/players", "cabinet"], ["#/", "board"]]) {
+
+            await tab.evaluate((h) => (window.way = [], location.hash = h), hash);
+            expect(await place(tab, name), `no walk to the ${name}`);
+            const way = await tab.evaluate(() => window.way), near = way.at(name === "board" ? -1 : 0);
+            // (one picture of the walk is far apart from the next here, drawn in software: the ease at both ends is all there is to go by)
+            expect(way.length > 1 && far(way[0], way.at(-1)) > 100 && far(near, home) < 60, `the walk to the ${name}: the leads were at ${JSON.stringify(near?.map(Math.round))}, at rest they are at ${JSON.stringify(home.map(Math.round))}`);
+
+        }
+        expect(far(await lies(), home) < 0.1 && await tab.evaluate(() => !document.querySelector(".clues-board").style.transform), "back at the board the leads aren't where they were");
         await own.close();
 
     },
@@ -560,7 +595,7 @@ const parts = {
         const cases = [["match/123", "Hidden King won 34 to 29, 31:12", 12], ["player/1", "anemone_main, Eternus 4", 180], ["player/2", "Anem, Mystic 2", 1500]].map(([path, title, m]) => ({path, title, t: Date.now() - m * 60000}));
         await Promise.all([[1440, 900], [390, 844]].flatMap((size) => ["&nogl", ""].map(async (more) => {
 
-            const {tab, own} = await visit("#/heroes", {size, more}), name = `${size[0]}-${more ? "still" : "room"}`;
+            const {tab, own} = await visit("#/heroes", {size, more, pictures: true}), name = `${size[0]}-${more ? "still" : "room"}`;
             await tab.evaluate((list) => localStorage.setItem("dl-recent-cases", JSON.stringify(list)), cases);
             await tab.evaluate(() => (location.hash = "#/"));
             await tab.mouse.move(700, 20);
@@ -573,15 +608,25 @@ const parts = {
             await tab.waitForTimeout(900);
             await rest(tab, 0);
             await tab.screenshot({path: path.join(shots, `visitor-pointed-${name}.png`)});
-            if(!more) {
+            await own.close();
+            // the walk stands still once the board has moved by so much of the window
+            for(const far of more ? [] : (process.env.MOVED || "0.12,0.4").split(",").map(Number)) {
 
-                await tab.mouse.down();
-                await tab.mouse.up();
-                await tab.waitForTimeout(500);
-                await tab.screenshot({path: path.join(shots, `visitor-walk-${name}.png`)});
+                const {tab, own} = await visit("#/", {size, pictures: true});
+                await room(tab).then(() => place(tab, "board"));
+                await rest(tab, 0);
+                await tab.evaluate((far) => (seen.until = () => {
+
+                    const board = document.querySelector(".clues-board"), r = board.getBoundingClientRect();
+                    return board.matches(".unseen") || (board.matches(".laid") && Math.abs(r.x + r.width / 2 - innerWidth / 2) + Math.abs(r.y + r.height / 2 - innerHeight / 2) > innerWidth * far);
+
+                }), far);
+                await tab.click(`[data-clue="${process.env.POINT || "players"}"]`);
+                await tab.waitForTimeout(2000);
+                await tab.screenshot({path: path.join(shots, `visitor-walk-${far}-${name}.png`)});
+                await own.close();
 
             }
-            await own.close();
 
         })));
 

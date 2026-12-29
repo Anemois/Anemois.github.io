@@ -52,11 +52,11 @@ script = ExtResource("5")
 [node name="board" type="Marker3D" parent="Places"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3)
 script = ExtResource("3")
-middle = Vector3(0.24, 1.52, 0)
-hold = Vector2(5, 3.08)
+middle = Vector3(0.2, 1.61, 0)
+hold = Vector2(4.6, 2.86)
 stay = 8.8
-tall_hold = Vector2(1.72, 2.86)
-tall_middle = Vector3(0, 1.53, 0)
+tall_hold = Vector2(1.72, 3.16)
+tall_middle = Vector3(0, 1.46, 0)
 tall_stay = 3.3
 
 [node name="cabinet" type="Marker3D" parent="Places"]

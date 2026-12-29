@@ -15,6 +15,7 @@ import { makeLookups } from "./data/lookups.js";
 import { loadSnapshot } from "./data/snapshot.js";
 import { NEEDS, needsOf } from "./data/names.js";
 import { unpack } from "./data/v2.js";
+import { boardNews } from "./data/boardnews.js";
 import { askTypical } from "./data/scores.js";
 
 const MINUTE = 60 * 1000, HOUR = 60 * MINUTE, RETRY = 30 * 1000;
@@ -57,7 +58,7 @@ export function openCaseFile({ onChange = () => {} } = {}) {
         Object.assign(v, { t: x.t, key: x.key, status: "ready" });
         if(same) {
 
-            S.generated_at = x.t;
+            Object.assign(S, { generated_at: x.t, news: x.news || S.news });
             return tell();
 
         }
@@ -71,7 +72,7 @@ export function openCaseFile({ onChange = () => {} } = {}) {
     }
 
 
-    const small = (x) => ({ ...x, S: () => unpack(x.files, x.t) });
+    const small = (x) => ({ ...x, S: () => unpack(x.files, x.t, x.news) });
 
     async function pull(v) {
 
@@ -106,7 +107,7 @@ export function openCaseFile({ onChange = () => {} } = {}) {
         }
         const S = await whole();
         if(S)
-            return put(v, { t: S.generated_at, key: `snapshot ${S.generated_at}`, S: () => S });
+            return put(v, { t: S.generated_at, key: `snapshot ${S.generated_at}`, S: () => Object.assign(S, { news: boardNews(S) }) });
         if(!v.S) {
 
             v.status = "none";

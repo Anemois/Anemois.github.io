@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""The small pictures of the board's leads, from the game's own art: deadlock/web/leads.webp, one cell a lead in the order
+of CELLS (css/board.css shows them), and the blacked-out person of the player search as one SVG path, printed for SUSPECT in
+deadlock/next/papers/clues.js. The heroes who win and the players of the newest match are no part of it: the page has those live.
+
+    pip install pillow numpy opencv-python-headless
+    python3 dev/deadlock/boardart.py          fetches ten pictures once (kept in /tmp/deadlock-boardart), then a second
+"""
+
+import urllib.request
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).resolve().parents[2]
+KEPT = Path("/tmp/deadlock-boardart")
+FROM = "https://assets-bucket.deadlock-api.com/assets-api-res/images/"
+# one cell; it is shown up to about 150 px wide
+W, H = 216, 168
+CELLS = ["items", "pro", "board", "leaderboard", "patches"]
+ITEMS = ["weapon/toxic_bullets", "vitality/colossus", "spirit/boundless_spirit", "vitality/siphon_bullets"]
+BUILD = ["weapon/glass_cannon", "spirit/refresher", "vitality/phantom_strike"]
+
+
+def got(name):
+    file = KEPT / name.replace("/", "_")
+    if not file.exists():
+        KEPT.mkdir(parents=True, exist_ok=True)
+        with urllib.request.urlopen(urllib.request.Request(FROM + name, headers={"user-agent": "Mozilla/5.0 (deadlock tests)"}), timeout=30) as r:
+            file.write_bytes(r.read())
+    return Image.open(file).convert("RGBA")
+
+
+def cell():
+    return Image.new("RGBA", (W, H))
+
+
+def card(on, name, x, y, size):
+    """An item as the shop shows it, its corners a little round."""
+    k = 4
+    mask = Image.new("L", (size * k, size * k))
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, size * k - 1, size * k - 1), 7 * k, fill=255)
+    picture = got(f"items/{name}.webp").resize((size, size), Image.LANCZOS)
+    picture.putalpha(mask.resize((size, size), Image.LANCZOS))
+    on.alpha_composite(picture, (x, y))
+
+
+def bust(on, name, middle, high, foot=H):
+    """A hero, cut off at the cell's lower edge."""
+    picture = got(f"heroes/{name}.webp")
+    picture = picture.crop(picture.getbbox())
+    picture = picture.resize((round(picture.width * high / picture.height), high), Image.LANCZOS)
+    x, y = round(middle - picture.width / 2), foot - high
+    layer = cell()
+    layer.paste(picture, (x, y))
+    on.alpha_composite(layer)
+
+
+def items():
+    c, s = cell(), 80
+    for i, name in enumerate(ITEMS):
+        card(c, name, (W - 2 * s - 8) // 2 + i % 2 * (s + 8), i // 2 * (s + 8), s)
+    return c
+
+
+def pro():
+    """A hero, and what they are given one after the other."""
+    c, s = cell(), 50
+    bust(c, "bull_card", 76, H)
+    for i, name in enumerate(BUILD):
+        card(c, name, W - s - 4, i * (s + 9), s)
+    return c
+
+
+def board():
+    """The map with its lanes, as the game draws it."""
+    c, picture = cell(), got("maps/minimap.webp")
+    # (its grey is for a screen full of colour: lighter here, on dark linen)
+    pixels = np.asarray(picture).astype(float)
+    pixels[..., :3] = 255 * (pixels[..., :3] / 255) ** 0.72
+    picture = Image.fromarray(pixels.round().astype("uint8")).resize((H, H), Image.LANCZOS)
+    c.alpha_composite(picture, ((W - H) // 2, 0))
+    return c
+
+
+def leaderboard():
+    c, picture = cell(), got("ranks/rank11_lg.webp")
+    picture = picture.crop(picture.getbbox())
+    k = min(W / picture.width, H / picture.height)
+    picture = picture.resize((round(picture.width * k), round(picture.height * k)), Image.LANCZOS)
+    c.alpha_composite(picture, ((W - picture.width) // 2, (H - picture.height) // 2))
+    return c
+
+
+def patches():
+    """One goes up, one goes down."""
+    c = cell()
+    bust(c, "hornet_card", 58, 128)
+    bust(c, "bebop_card", 160, 128)
+    k, arrows = 4, Image.new("L", (W * 4, H * 4))
+    draw = ImageDraw.Draw(arrows)
+    for x, up in ((58, True), (160, False)):
+        tip, foot = (4, 26) if up else (26, 4)
+        draw.polygon([(k * p, k * q) for p, q in ((x, tip), (x + 17, foot), (x - 17, foot))], fill=255)
+    chalk = Image.new("RGBA", (W, H), (243, 240, 233, 255))
+    chalk.putalpha(arrows.resize((W, H), Image.LANCZOS))
+    c.alpha_composite(chalk)
+    return c
+
+
+def suspect():
+    """The outline of a hero's picture (Infernus laughing: a hat, a toothpick, the collar up), 280 x 380."""
+    solid = np.asarray(got("heroes/inferno_card_gloat.webp").getchannel("A"))
+    solid = (cv2.GaussianBlur((solid > 200).astype("uint8") * 255, (0, 0), 1.2) > 127).astype("uint8")
+    lines, _ = cv2.findContours(solid, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    line = cv2.approxPolyDP(max(lines, key=cv2.contourArea), 0.8, True)[:, 0]
+    # round through the middle of every side, but for the picture's own edges
+    edge = lambda p, q: (p[1] == q[1] == 379) or (p[0] == q[0] and p[0] in (0, 279))
+    path, half = "", lambda p, q: f"{(p[0] + q[0]) / 2:g} {(p[1] + q[1]) / 2:g}"
+    for i, p in enumerate(line):
+        before, after = line[i - 1], line[(i + 1) % len(line)]
+        if not path:
+            path = "M" + half(before, p)
+        path += f"L{p[0]} {p[1]}L{half(p, after)}" if edge(before, p) or edge(p, after) else f"Q{p[0]} {p[1]} {half(p, after)}"
+    return path + "z"
+
+
+if __name__ == "__main__":
+    sheet = Image.new("RGBA", (W * len(CELLS), H))
+    for i, name in enumerate(CELLS):
+        sheet.paste(globals()[name](), (i * W, 0))
+    file = ROOT / "deadlock/web/leads.webp"
+    sheet.save(file, quality=66, alpha_quality=70, method=6)
+    print(f"web/leads.webp is {file.stat().st_size / 1e3:.0f} KB\n{suspect()}")

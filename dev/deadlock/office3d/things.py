@@ -10,7 +10,6 @@ from pathlib import Path
 from mathutils import Vector
 
 from shapes import PI, Look, Room
-from skins import lead
 
 # the room: x across, z toward the viewer
 LEFT, RIGHT, BACK, FRONT, HIGH = -4.0, 4.0, -3.0, 6.0, 3.2
@@ -137,75 +136,22 @@ def lamps(r):
 
 # ------------------------------------------------------------ the board
 
-RED = Look("plain", 0.36, gloss=0.55, red=True)
-
-
-def torn(seed, by, sides="lrtb"):
-    """A cut for Room.plane: the named sides torn, up to `by` of the half size."""
-    rng = random.Random(seed)
-    bite = [[rng.uniform(0, by) * (1 if rng.random() < 0.75 else 1.8) for _ in range(64)] for _ in range(4)]
-    def cut(x, y):
-        i, j = round((y + 1) * 20), round((x + 1) * 20)
-        if x > 0.999 and "r" in sides: x -= bite[0][i]
-        if x < -0.999 and "l" in sides: x += bite[1][i]
-        if y > 0.999 and "t" in sides: y -= bite[2][j]
-        if y < -0.999 and "b" in sides: y += bite[3][j]
-        return x, y
-    return cut
-
-
-def clipped(x, y):
-    """The tag's two upper corners."""
-    return x * min(1, 0.62 + 0.38 * (1 - y) / 0.28), y
-
-
-CUTS = {"items": clipped, "pro": torn(4, 0.030), "board": torn(9, 0.032, "rb")}
-
-
-def pin(r, x, y, look):
-    r.turned([(0.005, 0.0), (0.005, 0.016), (0.0125, 0.020), (0.017, 0.027), (0.0165, 0.036), (0.010, 0.043), (0, 0.045)], look, (x, y, 0.022), (PI / 2, 0, 0), sides=12, angle=60)
-
-
 def boards(r):
-    """The cork board that is the menu, in its two shapes (PLAN): each a piece with the cork, the frame, string and pins, and
-    a piece for every lead, which hangs from its pin."""
+    """The linen board that is the menu, in its two shapes (PLAN). Its leads are the page's own (deadlock/next/css/board.css)."""
     for shape, plan in PLAN.items():
         x, y, w, h = plan["board"]
         if shape == "tall":
-            r.begin("tall/wall", (0, 0, BACK + 0.002)).wall(ROUND[:2], ROUND[2:], [], PLASTER)
+            r.begin("tall/behind", (0, 0, BACK + 0.002)).wall(ROUND[:2], ROUND[2:], [], PLASTER)
         # how far off the wall: the tall one hangs before the panelling
-        off = plan["off"]
-        backing(r, shape, (x, y, BACK + off), w, h, off, plan)
-        for name, (px, top, pw, ph, tilt) in plan["leads"].items():
-            skin, rect = lead(name)
-            down = under(name, ph)
-            r.hang(f"{shape}/{name}", (x + px, y + top - down, BACK + off + 0.030), tilt, fine=2.4)
-            curl = random.Random(name).uniform(-0.5, 0.5)
-            r.plane(pw, ph, Look(skin, 0.43), (0, down - ph / 2, 0), rect=rect, cuts=13 if name in ("pro", "board") else 8, cut=CUTS.get(name),
-                    sag=lambda a, b: 0.024 * ((1 - b) / 2) ** 2.4 * (1 + curl * a) + 0.007 * abs(a) ** 3 * (1 - b) / 2)
-
-
-def under(name, high):
-    """How far under a paper's top edge its pin goes through; the tag has a hole for it."""
-    return 0.075 * high if name == "items" else 0.013
-
-
-def backing(r, shape, at, w, h, off, plan):
-    r.begin(f"{shape}/wall", at, fine=2.2)
-    f = 0.075
-    r.plane(w - f, h - f, Look("linen", 0.036), (0, 0, 0.022))
-    r.fine = 1.1
-    for s in (-1, 1):
-        r.box((f, h, 0.05 + off), DARK, (s * (w - f) / 2, 0, 0.025 - off / 2), round=0.012, grain="y")
-        r.box((w, f, 0.052 + off), DARK, (0, s * (h - f) / 2, 0.026 - off / 2), round=0.012)
-    # red string from pin to pin, hanging a little
-    pins = {name: (px, top - under(name, ph)) for name, (px, top, _, ph, _) in plan["leads"].items()}
-    r.fine = 1.4
-    for px, py in pins.values():
-        pin(r, px, py, RED)
-    for a, b in plan["ties"]:
-        (ax, ay), (bx, by) = pins[a], pins[b]
-        r.bent([(ax + (bx - ax) * t, ay + (by - ay) * t - 0.13 * abs(bx - ax) * t * (1 - t), 0.053 - 0.012 * math.sin(PI * t)) for t in [i / 14 for i in range(15)]], 0.0042, RED.but(gloss=0.0), 5)
+        off, f = plan["off"], 0.075
+        # (duller than the desk: a shining edge under the leads would draw the eye)
+        wood = DARK.but(gloss=0.12)
+        r.begin(f"{shape}/wall", (x, y, BACK + off), fine=2.2)
+        r.plane(w - f, h - f, Look("linen", 0.036), (0, 0, 0.022))
+        r.fine = 1.1
+        for s in (-1, 1):
+            r.box((f, h, 0.05 + off), wood, (s * (w - f) / 2, 0, 0.025 - off / 2), round=0.012, grain="y")
+            r.box((w, f, 0.052 + off), wood, (0, s * (h - f) / 2, 0.026 - off / 2), round=0.012)
 
 
 # ------------------------------------------------------------ the cabinet

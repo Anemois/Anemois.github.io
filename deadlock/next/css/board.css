@@ -1,14 +1,6 @@
-/* The board in godot.html, seen from the home view: its still picture until the room is there, and the leads as
-   links over their papers (papers/clues.js has the numbers). --m is a metre on the back wall in pixels, as the
-   room's camera has it (godot/room/place.gd), so all of it lies where the room draws it, at any window size. */
-
-.still,
-.clue {
-
-    --m: min(100cqh / var(--up), 100cqw / var(--across));
-
-}
-
+/* The board in godot.html, seen from the home view: its still picture until the room is there, and the leads, which are
+   the page's own (papers/clues.js). --m is a metre on the back wall in pixels, as the room's camera has it
+   (godot/room/place.gd), so all of it lies where the room draws it, at any window size. */
 
 .office:has(> .still),
 .clues {
@@ -20,6 +12,7 @@
 
 .still {
 
+    --m: min(100cqh / var(--up), 100cqw / var(--across));
     display: none;
     position: absolute;
     inset: 0;
@@ -39,22 +32,25 @@
 
 /* ------------------------------------------------------------ the leads */
 
+/* the window; and in it the board's own face, frame included, which the room's walks carry along (clues.js) */
 .clues {
 
     position: fixed;
     inset: 0;
     overflow: hidden;
+    color: var(--chalk);
+    font: 600 1rem / 1.1 var(--display);
     pointer-events: none;
     visibility: hidden;
     opacity: 0;
-    transition: opacity 0.12s, visibility 0s 0.12s;
+    transition: opacity 0.3s, visibility 0s 0.3s;
 
 }
 
 
-/* with the room behind them they come back once the camera stands before the board */
 .at-board body:not([data-room="ready"]) .clues,
-.at-board body[data-at="board"] .clues {
+.at-board body[data-at="board"] .clues,
+.at-board body[data-walk] .clues {
 
     visibility: visible;
     opacity: 1;
@@ -63,147 +59,491 @@
 }
 
 
-.clue {
+/* walking home from the desk: they come up as one gets near */
+.at-board body[data-walk] .clues {
 
+    transition: opacity 0.45s 0.4s;
+
+}
+
+
+/* or they were never away: the board they are on is only seen from elsewhere */
+body[data-walk] .clues.stay {
+
+    visibility: visible;
+    opacity: 1;
+    transition: none;
+
+}
+
+
+/* --u: a hundredth of a metre on the wall. Three sizes of name for three levels, and one of line */
+.clues-board {
+
+    --m: min(100cqh / var(--up), 100cqw / var(--across));
+    --u: calc(var(--m) / 100);
+    --name-1: calc(14.4 * var(--u));
+    --name-2: calc(11 * var(--u));
+    --name-3: max(14px, 7.6 * var(--u));
+    --line: max(12px, 5.6 * var(--u));
     position: absolute;
-    left: calc(50% + (var(--x) - var(--w) / 2) * var(--m));
+    left: calc(50% + var(--x) * var(--m));
     top: calc(50% + var(--y) * var(--m));
     width: calc(var(--w) * var(--m));
     height: calc(var(--h) * var(--m));
-    font-size: clamp(10px, calc(var(--m) * 0.04 + 5px), 26px);
-    color: #141414;
+    box-sizing: border-box;
+    display: grid;
+    grid-template: minmax(0, 89fr) minmax(0, 54fr) / minmax(0, 84fr) repeat(10, minmax(0, 20fr));
+    grid-template-areas: "players heroes heroes heroes heroes heroes heroes matches matches matches matches"
+        "players items items pro pro board board leaderboard leaderboard patches patches";
+    gap: calc(7 * var(--u)) 0;
+    padding: calc(14 * var(--u)) calc(14 * var(--u)) calc(13 * var(--u));
+    transform-origin: 0 0;
+
+}
+
+
+.clues-board.unseen {
+
+    visibility: hidden;
+
+}
+
+
+body[data-walk] .clues-board {
+
+    will-change: transform;
+
+}
+
+
+.clue {
+
+    position: relative;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    justify-items: center;
+    min-width: 0;
+    min-height: 0;
+    padding: 0 calc(2 * var(--u));
+    color: inherit;
+    text-align: center;
     text-decoration: none;
     outline: none;
     pointer-events: auto;
+    transition: opacity 0.18s;
     -webkit-tap-highlight-color: transparent;
 
 }
 
 
-/* the lead lights up on the still; in the room the lead itself comes out (godot/room/board.gd) */
-.clue::before {
+body[data-walk] .clue {
 
-    content: "";
-    position: absolute;
-    inset: 0;
-    transform: rotate(var(--turn));
-    transform-origin: 50% 0;
-    backdrop-filter: brightness(1.9);
-    opacity: 0;
-    transition: opacity 0.15s;
+    pointer-events: none;
 
 }
 
 
-body:not([data-room="ready"]) .clue:is(:hover, :focus-visible)::before {
+.clue b {
+
+    margin-top: calc(3 * var(--u));
+    font-size: var(--name-3);
+    font-weight: 600;
+    white-space: nowrap;
+
+}
+
+
+.clue i {
+
+    overflow: hidden;
+    max-width: 100%;
+    margin-top: calc(1 * var(--u));
+    color: var(--chalk-2);
+    font-size: var(--line);
+    font-style: normal;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+}
+
+
+/* who is pointed at has a red line under their name, stands in the light, and the others step back */
+.clue b::after {
+
+    content: "";
+    display: block;
+    height: calc(1 * var(--u));
+    min-height: 2px;
+    margin-top: calc(0.3 * var(--u));
+    background: var(--signal);
+    transform: scaleX(0);
+    transition: transform 0.15s;
+
+}
+
+
+.clue:is(:hover, :focus-visible) b::after {
+
+    transform: none;
+
+}
+
+
+.clues-board:has(> .clue:is(:hover, :focus-visible)) > .clue:not(:hover, :focus-visible) {
+
+    opacity: 0.5;
+
+}
+
+
+.clue::before {
+
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -18% -24%;
+    background: radial-gradient(closest-side, rgb(255 252 244 / 0.2), transparent);
+    opacity: 0;
+    transition: opacity 0.18s;
+
+}
+
+
+.clue:is(:hover, :focus-visible)::before {
 
     opacity: 1;
 
 }
 
 
-/* and the rest steps back into the dark */
-.still,
-.clue-slip {
+.clue-art {
 
-    transition: filter 0.2s, background 0.15s, box-shadow 0.15s;
-
-}
-
-
-.office:has(~ .clues > .clue:is(:hover, :focus-visible)) > .still,
-.clues:has(> .clue:is(:hover, :focus-visible)) > .clue:not(:hover, :focus-visible) > .clue-slip {
-
-    filter: brightness(0.66);
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-origin: 50% 100%;
+    transition: transform 0.18s, opacity 0.25s;
 
 }
 
 
-.clue-slip {
+.clue:is(:hover, :focus-visible) .clue-art {
+
+    transform: scale(1.05);
+
+}
+
+
+/* ---- the search: the one light thing on the dark board */
+
+[data-clue="players"] {
+
+    grid-area: players;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    padding: calc(5.5 * var(--u));
+    margin-right: calc(7 * var(--u));
+    overflow: hidden;
+    background: linear-gradient(168deg, #f6f3ec, #d3cfc6 62%, #aaa69d);
+    box-shadow: 0 calc(1 * var(--u)) calc(6 * var(--u)) rgb(0 0 0 / 0.65);
+    color: #131314;
+
+}
+
+
+[data-clue="players"] b {
+
+    margin: 0;
+    font-size: var(--name-1);
+
+}
+
+
+[data-clue="players"] svg {
 
     position: absolute;
-    top: calc(100% + var(--m) * 0.018);
-    left: 50%;
-    padding: 0.2em 0.6em 0.26em;
-    background: linear-gradient(97deg, #dedbd1, #cbc8be);
-    box-shadow: 0 1px 1px rgb(0 0 0 / 0.5), 0.15em 0.3em 0.5em rgb(0 0 0 / 0.6);
-    line-height: 1.14;
-    text-align: center;
-    white-space: nowrap;
-    transform: translateX(-50%) rotate(calc(var(--turn) * 0.55));
-    transform-origin: 50% 0;
+    left: -12%;
+    bottom: 0;
+    width: 124%;
+    fill: #0d0d0e;
 
 }
 
 
-.clue-slip b {
+[data-clue="players"] i {
 
-    display: block;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-
-}
-
-
-.clue-slip i {
-
-    display: block;
-    font-size: 0.78em;
-    font-style: normal;
-    color: #2e2d2a;
+    position: relative;
+    display: flex;
+    align-items: center;
+    grid-row: 3;
+    box-sizing: border-box;
+    width: 100%;
+    height: max(40px, 15 * var(--u));
+    padding: 0 calc(4 * var(--u)) 0 calc(14 * var(--u));
+    border-radius: 4px;
+    background: #fff;
+    color: #55534e;
+    font-size: max(15px, 6.6 * var(--u));
 
 }
 
 
-.clue:is(:hover, :focus-visible) .clue-slip {
+/* a glass, drawn */
+[data-clue="players"] i::before {
 
-    background: #fbfaf5;
-    box-shadow: 0 0 0 2px #9e1b1b, 0 0.4em 1.1em rgb(0 0 0 / 0.8);
+    content: "";
+    position: absolute;
+    left: calc(4 * var(--u));
+    width: calc(6.6 * var(--u));
+    aspect-ratio: 1;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23131314' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='5.6'/%3E%3Cpath d='M12.5 12.5L18 18'/%3E%3C/svg%3E") center / contain no-repeat;
 
 }
 
 
-/* a standing board has the room for larger slips */
+/* ---- the heroes who win: the first stands tallest */
+
+[data-clue="heroes"] { grid-area: heroes; }
+[data-clue="matches"] { grid-area: matches; padding-left: calc(6 * var(--u)); }
+
+:is([data-clue="heroes"], [data-clue="matches"]) b {
+
+    font-size: var(--name-2);
+
+}
+
+
+:is([data-clue="heroes"], [data-clue="matches"]) i {
+
+    font-size: max(13px, 6.4 * var(--u));
+
+}
+
+
+.clue img {
+
+    opacity: 0;
+
+}
+
+
+.clue img.in {
+
+    opacity: 1;
+    transition: opacity 0.25s;
+
+}
+
+
+[data-clue="heroes"] .clue-art {
+
+    display: flex;
+    justify-content: center;
+    align-items: end;
+    gap: calc(1.4 * var(--u));
+
+}
+
+
+[data-clue="heroes"] img {
+
+    flex: none;
+    height: 100%;
+    aspect-ratio: 280 / 380;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 1.5%, #000 98.5%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 1.5%, #000 98.5%, transparent);
+    filter: drop-shadow(0 calc(0.6 * var(--u)) calc(2 * var(--u)) rgb(0 0 0 / 0.6));
+
+}
+
+
+[data-clue="heroes"] img:nth-child(2) { height: 86%; }
+[data-clue="heroes"] img:nth-child(3) { height: 74%; }
+
+
+/* ---- a match: both teams, and the kills between them */
+
+[data-clue="matches"] .clue-art {
+
+    display: grid;
+    grid-template-rows: 1fr auto 1fr;
+    align-items: center;
+
+}
+
+
+[data-clue="matches"] .clue-art span {
+
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+
+}
+
+
+[data-clue="matches"] img {
+
+    width: 100%;
+    aspect-ratio: 1;
+
+}
+
+
+[data-clue="matches"] strong {
+
+    min-height: 1em;
+    font-size: calc(18 * var(--u));
+    font-feature-settings: "tnum";
+    line-height: 1;
+
+}
+
+
+/* ---- the small ones share one sheet of pictures (dev/deadlock/boardart.py) */
+
+:is([data-clue="items"], [data-clue="pro"], [data-clue="board"], [data-clue="leaderboard"], [data-clue="patches"]) .clue-art {
+
+    align-self: end;
+    width: calc(100% - 1.5 * var(--u));
+    height: auto;
+    aspect-ratio: 216 / 168;
+    background: calc(var(--cell) * 25%) 0 / 500% 100% no-repeat;
+    filter: drop-shadow(0 calc(0.4 * var(--u)) calc(1.4 * var(--u)) rgb(0 0 0 / 0.6));
+
+}
+
+
+.clues:not(.art) .clue-art:empty {
+
+    opacity: 0;
+
+}
+
+
+[data-clue="items"] { grid-area: items; --cell: 0; }
+[data-clue="pro"] { grid-area: pro; --cell: 1; }
+[data-clue="board"] { grid-area: board; --cell: 2; }
+[data-clue="leaderboard"] { grid-area: leaderboard; --cell: 3; }
+[data-clue="patches"] { grid-area: patches; --cell: 4; }
+
+
+/* ---- the standing board: the search on top, the heroes under it, then three and three */
 @media (aspect-ratio < 1/1) {
+
+    .clues-board {
+
+        --name-1: calc(13.5 * var(--u));
+        --name-2: calc(11 * var(--u));
+        --name-3: max(16px, 7.6 * var(--u));
+        --line: max(13px, 5.6 * var(--u));
+        grid-template: minmax(0, 54fr) minmax(0, 76fr) minmax(0, 48fr) minmax(0, 48fr) / repeat(3, minmax(0, 1fr));
+        grid-template-areas: "players players players" "heroes heroes heroes" "matches items pro" "board leaderboard patches";
+        gap: calc(10.5 * var(--u)) calc(4 * var(--u));
+        padding: calc(12 * var(--u)) calc(11 * var(--u));
+
+    }
+
+
+    .clue,
+    [data-clue="matches"] {
+
+        padding: 0;
+
+    }
+
+
+    .clue-art:empty {
+
+        width: 88% !important;
+
+    }
+
+
+    [data-clue="players"] {
+
+        justify-items: start;
+        margin: 0;
+        padding: calc(6 * var(--u));
+
+    }
+
+
+    [data-clue="players"] svg {
+
+        left: auto;
+        right: 0;
+        width: auto;
+        height: 104%;
+
+    }
+
+
+    [data-clue="players"] i {
+
+        width: 58%;
+
+    }
+
+
+    [data-clue="matches"] b {
+
+        font-size: var(--name-3);
+
+    }
+
+
+    [data-clue="matches"] i {
+
+        font-size: var(--line);
+
+    }
+
+
+    [data-clue="matches"] strong {
+
+        font-size: calc(12 * var(--u));
+
+    }
+
+}
+
+
+/* a window so low that the second line would be too small to read: names alone, and the search's field without its words */
+@media (aspect-ratio >= 1/1) and (max-height: 560px) {
+
+    .clues-board {
+
+        --name-3: max(12px, 7.6 * var(--u));
+        grid-template-columns: minmax(0, 62fr) repeat(10, minmax(0, 20fr));
+
+    }
+
 
     .clue {
 
-        font-size: clamp(12px, calc(var(--m) * 0.04 + 5.3px), 26px);
-
-    }
-
-}
-
-
-/* a window so low that the second line would be too small to read */
-@media (aspect-ratio >= 1/1) and (max-height: 560px) {
-
-    .clue-slip b {
-
-        letter-spacing: 0;
+        padding: 0;
 
     }
 
 
-    .clue-slip i {
+    .clue:not([data-clue="players"]) i {
 
         display: none;
 
     }
 
-}
+
+    [data-clue="players"] b {
+
+        white-space: normal;
+
+    }
 
 
-@media (pointer: coarse) {
+    [data-clue="players"] i {
 
-    .clue-slip {
-
-        display: grid;
-        align-content: center;
-        box-sizing: border-box;
-        min-width: 44px;
-        min-height: min(40px, calc(var(--m) * 0.176));
+        height: calc(18 * var(--u));
+        font-size: 0;
 
     }
 
@@ -224,8 +564,8 @@ body:not([data-room="ready"]) .clue:is(:hover, :focus-visible)::before {
 .at-board .pl-nav {
 
     position: fixed;
-    top: 0.8rem;
-    left: 0.8rem;
+    top: 0.75rem;
+    left: 1.25rem;
     margin: 0;
 
 }
@@ -239,15 +579,58 @@ body:not([data-room="ready"]) .clue:is(:hover, :focus-visible)::before {
 }
 
 
+.at-board .pl-nav a {
+
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    height: 2.75rem;
+    padding: 0 1rem 0 0.8rem;
+    border: 0;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.08);
+    color: var(--chalk);
+    font: 600 var(--t-m) / 1 var(--display);
+    transition: background 0.15s;
+
+}
+
+
+.at-board .pl-nav a::before {
+
+    content: "←";
+
+}
+
+
+.at-board .pl-nav a:hover {
+
+    background: rgb(255 255 255 / 0.2);
+
+}
+
+
+.at-board :is(.pl-nav, .pl-cases) a:focus-visible {
+
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+
+}
+
+
+/* one line of words on the dark lower edge */
 .at-board .pl-cases {
 
     position: fixed;
-    inset: auto 0 0.7rem;
+    inset: auto 0 0;
     display: flex;
-    justify-content: center;
     align-items: center;
-    gap: 0.8rem;
-    padding: 0 1rem;
+    gap: 1.5rem;
+    padding: 2.25rem 1.25rem 0.5rem;
+    background: linear-gradient(transparent, rgb(var(--night) / 0.8) 55%);
+    color: var(--chalk);
+    font: 600 var(--t-m) / 1.2 var(--display);
     pointer-events: none;
 
 }
@@ -255,10 +638,12 @@ body:not([data-room="ready"]) .clue:is(:hover, :focus-visible)::before {
 
 .at-board .pl-cases h3 {
 
+    flex: none;
     margin: 0;
-    font-size: 0.8rem;
-    color: #e8e6e0;
-    text-shadow: 0 0 6px #000, 0 0 2px #000;
+    color: var(--chalk-2);
+    font: inherit;
+    letter-spacing: 0;
+    text-transform: none;
 
 }
 
@@ -266,11 +651,12 @@ body:not([data-room="ready"]) .clue:is(:hover, :focus-visible)::before {
 .at-board .pl-cases ul {
 
     display: flex;
-    gap: 0.7rem;
+    gap: 1.5rem;
     min-width: 0;
     margin: 0;
     padding: 0;
     background: none;
+    list-style: none;
 
 }
 
@@ -286,12 +672,12 @@ body:not([data-room="ready"]) .clue:is(:hover, :focus-visible)::before {
 
     display: block;
     overflow: hidden;
-    padding: 0.35rem 0.7rem;
+    padding: 0.7rem 0;
     border: 0;
-    background: #cfccc2;
-    color: #141414;
-    box-shadow: 0 1px 1px rgb(0 0 0 / 0.5), 0 3px 8px rgb(0 0 0 / 0.7);
-    font-size: 0.82rem;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
     text-overflow: ellipsis;
     white-space: nowrap;
     pointer-events: auto;
@@ -301,83 +687,63 @@ body:not([data-room="ready"]) .clue:is(:hover, :focus-visible)::before {
 
 .at-board .pl-cases a:is(:hover, :focus-visible) {
 
-    background: #fbfaf5;
-    box-shadow: 0 0 0 2px #9e1b1b, 0 4px 14px rgb(0 0 0 / 0.75);
+    text-decoration: underline var(--signal) 2px;
+    text-underline-offset: 0.3em;
 
 }
 
 
 .at-board .pl-cases small {
 
-    color: #4a4844;
+    color: var(--chalk-2);
+    font-size: var(--t-s);
 
 }
 
 
-/* under a standing board: one slip under the other, as many as fit */
+/* what kind of file it is one sees by its name */
+.at-board .pl-cases small:first-child {
+
+    display: none;
+
+}
+
+
 @media (aspect-ratio < 1/1) {
+
+    .at-board .pl-nav {
+
+        left: 0.75rem;
+
+    }
+
 
     .at-board .pl-cases {
 
-        inset: auto 0 0.7rem;
+        padding: 2.25rem 1rem 0.25rem;
 
     }
 
 
-    .at-board .pl-cases h3 {
-
-        display: none;
-
-    }
-
-
+    /* the two newest, one under the other, with what they are and no word on when */
     .at-board .pl-cases ul {
 
         flex-direction: column;
-        gap: 0.4rem;
-        width: min(100%, 24rem);
+        gap: 0;
+        width: 100%;
 
     }
 
 
-    .at-board .pl-cases a {
+    .at-board .pl-cases a small:first-child {
 
-        padding: 0.6rem 0.7rem;
-
-    }
-
-
-    /* no room for when: they lie newest first */
-    .at-board .pl-cases a small:last-child {
-
-        display: none;
+        display: inline-block;
+        min-width: 3rem;
 
     }
 
 
-    .at-board .pl-cases li:nth-child(n + 4) {
-
-        display: none;
-
-    }
-
-}
-
-
-@media (aspect-ratio < 1/1) and (max-height: 820px) {
-
-    .at-board .pl-cases li:nth-child(n + 3) {
-
-        display: none;
-
-    }
-
-}
-
-
-@media (aspect-ratio < 1/1) and (max-height: 720px) {
-
-    .at-board .pl-cases li:nth-child(n + 2) {
+    .at-board .pl-cases :is(h3, li:nth-child(n + 3), a small:last-child) {
 
         display: none;
 
@@ -387,7 +753,7 @@ body:not([data-room="ready"]) .clue:is(:hover, :focus-visible)::before {
 
 
 /* a low window has the board and nothing else */
-@media (aspect-ratio >= 1/1) and (max-height: 560px) {
+@media (max-height: 560px), (aspect-ratio < 1/1) and (max-height: 700px) {
 
     .at-board .pl-cases {
 
@@ -435,9 +801,9 @@ body[data-walk] .plain {
 @media (prefers-reduced-motion: reduce) {
 
     .clues,
+    .clue,
+    .clue *,
     .clue::before,
-    .clue-slip,
-    .still,
     .office:has(> .still) canvas {
 
         transition: none !important;
