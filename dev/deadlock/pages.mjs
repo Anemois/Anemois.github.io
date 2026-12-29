@@ -614,9 +614,9 @@ async function match(browser) {
     expect(JSON.stringify(early) === '[12,true,"…","loading",true]', `the match alone shows ${JSON.stringify(early)}`);
     await tab.evaluate(() => document.querySelector('a[data-turn="mistakes"]').click());
     await tab.waitForSelector('.page[data-sheet="mistakes"]', {timeout: 5000}).catch(() => fail("the mistakes don't open while the scores are on their way"));
-    expect(await tab.evaluate(() => !!document.querySelector(".pending") && !document.querySelector(".mist")), "mistakes are shown before the typical players are here");
+    expect(await tab.evaluate(() => !!document.querySelector(".pending") && !document.querySelector(".mist, .mcl-chip")), "mistakes are shown before the typical players are here");
     go();
-    await tab.waitForSelector(".mist", {timeout: 5000}).catch(() => fail("the mistakes never come"));
+    await tab.waitForSelector(".mist, .mcl-chip", {timeout: 5000}).catch(() => fail("the mistakes never come"));
     await tab.evaluate(() => document.querySelector('a[data-turn="match"]').click());
     await tab.waitForFunction(() => document.body.dataset.file === "ready" && document.querySelector(".mf-player"), null, {timeout: 5000}).catch(() => fail("the first visit is never ready"));
     const full = await board(), first = calls.slice(was);

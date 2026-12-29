@@ -40,7 +40,9 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   room behind them. Same recording: papers as fast as on `index.html` (board, line-up, hero, player, match); the engine is fetched after the first paper and started once
   the file is all in. Room after 1.7 to 2.3 s (50 Mbit/s), again 0.8; a phone's line 6.5 and 2.4 s; engine 5.16 MB gzipped, about 160 MB of
   memory more. At rest no draw and no loop. New: `room.py` (check, build), `godot.mjs`; `check.mjs` knows an old `.pck`. For goal 9:
-  `room/camera.gd` walks to any Marker3D under `Places`; an address without one is the board.
+  `room/camera.gd` walks to any Marker3D under `Places`; an address without one is the board. Goal 7's eleven 3D parts pass (wanted
+  on the second try: one Escape at 390 px, probably pressed too early), and addresses on the plain page; not run: addresses in the room, match, item, hero, desk, drawer, leads, walks, air. Fixed: `pages.mjs` took a match
+  without a costly mistake for one whose mistakes never came.
 - **Dec 29, goal 7: few files.** `dev/deadlock/pack.mjs` packs `next/` into `deadlock/pack/`: css, start, room or plain, one script a
   kind of file. Same recording, first visit: 4 to 6 files, 74 to 105 KB before something useful (137, 468 KB); on a phone's line lists and
   heroes 0.7 s (1.2), a match 0.8 (1.3), a player still 1.4, as the API's list of games is the wait. The other kinds' scripts come once the
