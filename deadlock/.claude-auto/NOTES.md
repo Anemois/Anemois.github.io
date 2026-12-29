@@ -40,7 +40,8 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   kind of file. Same recording, first visit: 4 to 6 files, 74 to 105 KB before something useful (137, 468 KB); on a phone's line lists and
   heroes 0.7 s (1.2), a match 0.8 (1.3), a player still 1.4, as the API's list of games is the wait. The other kinds' scripts come once the
   page is calm. New test `update.mjs`: a stored page meets a new version. Haze and Infernus in `pages.mjs`: a build's win rate and items, which
-  the job and the page had read at different minutes; start it right after `record.mjs`. Snapshot.json also prints 8.0 for 7.949998 (cut twice).
+  the job and the page had read at different minutes; start it right after `record.mjs`. Not run in 3D: file, cases,
+  lineup, projector, shelf, wire, wanted, typewriter, table, board, phone.
 - **Dec 29, goal 6: a match in one wave.** `data/matches.js` asks for the match and, beside it, for its players' names by the match's id
   (GraphQL); it keeps the last 60, cut to what is read (500 KB, was 1.1 MB). Same recording, first visit: 5 requests, 205 KB, readable
   after 0.7 s, all in after 1.1 s (6, 267 KB, 3.0 s); on a phone's line 1.6 and 2.1 s; again nothing but the index. The first drawing of a long
