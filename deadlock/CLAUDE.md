@@ -25,6 +25,7 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `next/papers/sheets/`, `next/css/casesheets.css` | The player's six other sheets in the new look, a script of their own (`all.js`, "sheets" in `pack/`). |
 | `next/clues.js` | The leads on the Godot room's board: what is true this hour, and where the board is on a walk. |
 | `next/lineup.js` | The Godot room's line-up: who stands where, names, rates and pictures, what is pressed. (`heroline.js` and `linehands.js` are the three.js room's.) |
+| `next/reels.js`, `next/papers/matches/film.js`, `next/css/reels.css` | The match projector of `godot.html`, a script of its own ("reels" in `pack/`). (`reelroom.js` and `papers/matches/screen.js` are the three.js room's.) |
 | `next/title.js` | The page's title. |
 | `next/data/` | Everything worked out from the API and the snapshot. No DOM, runs in Node. |
 | `next/match/` | The match analysis, split by question; `analyse.js` joins it. No DOM. |
@@ -142,6 +143,13 @@ opens the sources unpacked.
   the plinths before them from any distance (`_measure`). **Where each of a crowd stands goes to the shader as a list of uniforms** (`Crowd`): our web
   engine garbles a MultiMesh whose places or visible count change after its first picture. A picture is asked for only once the line rests with its
   hero in view. `station.takes` says which addresses stay a paper (the full list).
+- **The match projector** (`next/reels.js`, `godot/stations/projector/`) is a page first: `plain.js` lends it `#/matches` from the start (`film`), with a room or without, and its light is
+  then a gradient. The page leads: `css/reels.css` says where the picture is, `screen` tells the room, and the room throws its light right under it, while its own lamps go down
+  (`picture`, `shown` in `still.gdshader`: the wall itself is lit, no screen hangs there). At rest the film is flat and slides like any list; only on a walk it is bent (`.bent`). A match picked is told
+  as `thread`: the light closes in on its row in 0.28 s, the reels turn, and the folder comes up before it (`reel` in `open` and `shut`).
+  The machine stands at the window's right edge, only where a window has space beside the film (`BESIDE` in `reels.js`, the same words in `reels.css`); its light is painted on (`office3d/projector.py`, `room.py projector`).
+- **Many heroes at once** come from `web/heroes/<slug>.webp` (4 KB each, the game's own are 54). After a new hero: `python3 dev/deadlock/boardart.py heroes`; until then the page takes the game's picture.
+- `css/room.css` is asked for through `objectStyles` (`styles.js`): once, by the room or by a station that is a page before it.
 - **Part of a scan in a surface of ours**: `Room.piece_of` takes some of a model's shape and puts every point where it is told, so its middle can be drawn out (`fitting` in `things.py`: one
   brass pull for a wide card and for small ones). It is sharp from near, where a model's own small picture isn't.
 - **What moves** is a node of its own under `room.tscn` with an ordinary material, on layer 2: the lamps under `Lamps` shine only there, as

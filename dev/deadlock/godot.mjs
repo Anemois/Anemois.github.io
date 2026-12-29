@@ -12,10 +12,12 @@
 //   ONLY=carry node dev/deadlock/godot.mjs     no test: the folder on its way from the drawer to the desk and back (AT=20,50,-50: per cent of the way)
 //   ONLY=wall node dev/deadlock/godot.mjs      no test: the line-up at rest, sorting, with a name called, and someone picked (STEPS=rest,sort,call,step,
 //                                           back,list; FILES=<folder of record.mjs> for real numbers; the pictures are the real ones, heroart.mjs)
+//   ONLY=reel node dev/deadlock/godot.mjs      no test: the match projector on the way there, at rest, pointed at, a match being picked, its file, and back
+//                                           (STEPS=walk,rest,point,thread,carry,file,back,top; SIZES=; FILES= as above with REAL=1 for real matches, tape.mjs)
 //   ONLY=still node dev/deadlock/godot.mjs      no test: takes the board's still pictures (deadlock/web/still-*.webp) with the room as it is;
 //                                           after every `room.py build`, with pack.mjs before and after
 //   node dev/deadlock/godot.mjs             about a minute; pictures in /tmp/office-shots (SHOTS=)
-//   ONLY=room|cabinet|lineup|desk|rest|faults|line node ...  one part; found: from the last letter of a name to its folders; line: seconds to the first picture, and the memory it takes
+//   ONLY=room|cabinet|lineup|film|desk|rest|faults|line node ...  one part; found: from the last letter of a name to its folders; line: seconds to the first picture, and the memory it takes
 //
 // The numbers on the papers are made up (mock-api.mjs through the hourly job). Needs Playwright
 // (PLAYWRIGHT_DIR, dev/readme.md). The room's own test, without a browser: python3 dev/deadlock/room.py check.
@@ -68,6 +70,16 @@ const server = http.createServer(async (req, res) => {
         searched.push({q, t: Date.now()});
         await wait(now.search);
         return q === "down" && !PEOPLE.down ? res.writeHead(500).end() : res.writeHead(200, {"content-type": "application/json"}).end(JSON.stringify((PEOPLE[q] || []).map((personaname, i) => ({account_id: 1000 + i, personaname, last_team_avg_badge: [114, 96, 0, 72, 55, 101, 34, 86, 0, 63, 115, 42][i], matches_played_last_30d: [212, 164, 131, 96, 88, 74, 61, 40, 22, 9, 1, 0][i]}))));
+
+    }
+    // the real ones, asked once and kept (tape.mjs)
+    if(name.startsWith("/api/") && process.env.REAL) {
+
+        let body = "";
+        for await(const part of req)
+            body += part;
+        const got = await (await import("./tape.mjs")).recording("https://api.deadlock-api.com" + req.url.slice(4), req.method, body).catch(() => null);
+        return got ? res.writeHead(got.status, {"content-type": "application/json"}).end(got.data) : res.writeHead(502).end();
 
     }
     // players and matches: the fake API's own. Whoever a search found (1000 and up) has the games of its one busy player
@@ -530,7 +542,7 @@ const parts = {
                         await tab.keyboard.press("Enter");
 
                     }
-                    expect(await tab.waitForFunction((h) => location.hash === h && !document.documentElement.classList.contains("at-board") && (document.querySelector(".pl-doc").textContent.trim() || document.querySelector(":is(.cabinet, .ls):not([hidden])")), href, {timeout: 8000}).then(() => true, () => false), `${name}: ${id} doesn't open`);
+                    expect(await tab.waitForFunction((h) => location.hash === h && !document.documentElement.classList.contains("at-board") && (document.querySelector(".pl-doc").textContent.trim() || document.querySelector(":is(.cabinet, .ls):not([hidden]), .rl:not(.away) .rl-match")), href, {timeout: 8000}).then(() => true, () => false), `${name}: ${id} doesn't open`);
                     if(!blocked) {
 
                         expect(await place(tab, place_), `${name}: ${id} doesn't lead to the ${place_}`);
@@ -1012,6 +1024,62 @@ const parts = {
 
     // no test: pictures of the folder on its way, each from a walk of its own that stops there. SIZES=, AT= (per cent of the way to the
     // desk, "-" before it: on the way back), HASH=: another file, which comes from under the arm. FILES= gives the heroes their real names
+    async reel() {
+
+        now.pictures = !process.env.FILES;
+        await inTurns(2, (process.env.SIZES || "1440x900,390x844").split(",").flatMap((s) => (process.env.STEPS || "walk,rest,point,thread,carry,file,back,top").split(",").map((step) => async () => {
+
+            const size = s.split("x").map(Number), {tab, own, errors} = await visit(step === "walk" ? "#/" : "#/matches" + (step === "top" ? "?feed=top" : ""), {size, pictures: true});
+            await patient(tab);
+            expect(await room(tab) && (step === "walk" || await tab.waitForSelector(".rl-match", {timeout: 15000}).then(() => true, () => false)), `${s} ${step}: no film`);
+            await tab.waitForTimeout(700);
+            await rest(tab, 0);
+            const halt = (f) => tab.evaluate((f) => (seen.asked = performance.now(), seen.until = new Function(`return ${f}`)), f);
+            const pick = () => tab.evaluate(() => document.querySelectorAll(".rl-match")[1].click());
+            if(step === "walk") {
+
+                await halt(`document.querySelector(".rl-film.laid") && window.told > ${process.env.FROM || 0}`);
+                await tab.evaluate(() => {
+
+                    const hear = window.room.hear;
+                    window.told = 0;
+                    window.room.hear = (l) => (hear(l), JSON.parse(l).is === "film" && JSON.parse(l).at?.length && window.told++);
+                    location.hash = "#/matches";
+
+                });
+
+            }
+            if(step === "point")
+                await tab.hover(".rl-film li:nth-child(2) a");
+            if(step === "thread" || step === "carry") {
+
+                await halt(step === "thread" ? "performance.now() - seen.asked > 280" : 'document.querySelector(".folder-sheet.laid")');
+                await pick();
+
+            }
+            if(step === "file" || step === "back") {
+
+                await pick();
+                await tab.waitForTimeout(2500);
+                await rest(tab, 0);
+
+            }
+            if(step === "back") {
+
+                await tab.click(".desk-back");
+                await tab.waitForTimeout(1500);
+
+            }
+            await tab.waitForTimeout(1800);
+            if(!["walk", "thread", "carry"].includes(step))
+                await rest(tab, 0);
+            await tab.screenshot({path: path.join(shots, `reel-${step}-${size[0]}.png`)});
+            expect(!errors.length, `${s} ${step}: ${errors}`);
+            await own.close();
+
+        })));
+
+    },
     async carry() {
 
         const {HASH: hash = ""} = process.env;
@@ -1316,6 +1384,191 @@ const parts = {
 
     // a file on the desk: the folder comes out of the drawer, opens right under the page's paper, can be read before it lies there,
     // and Back puts it into its place again
+    // The match projector: a page before the room is there, then the room's light right under it; a match picked, typed in, and put back
+    async film() {
+
+        const until = (tab, f, arg) => tab.waitForFunction(f, arg, {timeout: 15000}).then(() => true, () => false);
+        const there = (tab) => until(tab, () => (document.body.dataset.at === "projector" || document.body.dataset.room !== "ready") && !!document.querySelector(".rl:not(.bent, .away) .rl-match"));
+        const film = (tab) => tab.evaluate(() => [...document.querySelectorAll(".rl-film li")].map((li) => {
+
+            const b = li.getBoundingClientRect(), f = document.querySelector(".rl-film").getBoundingClientRect();
+            return {id: li.dataset.id, says: li.firstChild.getAttribute("aria-label"), y: b.y, h: b.height, seen: b.bottom > f.top + 2 && b.top < f.bottom - 2, pictures: li.querySelectorAll("img.in").length, asked: li.querySelectorAll("img[src]").length};
+
+        }));
+        const api = (asked) => asked().filter((n) => /^\/api\//.test(n));
+        const open = async (hash, options = {}) => {
+
+            const v = await visit(hash, options);
+            expect(await until(v.tab, () => document.querySelector(".rl-match")), `${hash}: no matches`);
+            return v;
+
+        };
+
+        const screen = async (size) => {
+
+            const name = size.join("x"), w = size[0], {tab, own, errors, asked} = await open("#/matches", {size, hasTouch: w < 600});
+            // before the room is there: the pros' games from their one file
+            const first = asked().filter((n) => /^\/(raw|api)\//.test(n));
+            expect(!api(asked).length && first.length === 3 && first.some((n) => /reels/.test(n)), `${name}: the pro games ask for ${first}`);
+            expect(await room(tab) && await there(tab), `${name}: no film in the room`);
+            await rest(tab, 0);
+            const all = await film(tab), seen = all.filter((r) => r.seen), newest = await tab.evaluate(async () => (await (await fetch(new URLSearchParams(location.search).get("data"))).json()).pro.recent.slice(0, 3).map((m) => [String(m.id), m.win === "Team1" ? "Archmother" : "Hidden King"]));
+            expect(seen.length >= 3 && seen.length < 9 && newest.every(([id, won], i) => all[i].id === id && all[i].says.startsWith(`${won} won`)), `${name}: ${seen.length} matches in view, or not the newest first: ${all.slice(0, 3).map((r) => r.says)}`);
+            // (the fake heroes aren't among our pictures: each asks for the game's own instead)
+            expect(seen.every((r) => r.asked === 12) && all.at(-1).asked === (all.at(-1).seen || all.length < 9 ? 12 : 0), `${name}: pictures asked for of matches nobody sees, or not of those in view`);
+            const over = await tab.evaluate(() => [...document.querySelectorAll(".rl-head > *, .rl-film")].map((el) => [el.className, el.getBoundingClientRect()]).filter(([, b]) => b.x < -1 || b.right > innerWidth + 1 || b.y < -1 || b.bottom > innerHeight + 1).map(([n]) => n)
+                .concat([...document.querySelectorAll(".rl-what, .rl-feeds a")].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => "cut: " + el.textContent), [...document.querySelectorAll(".rl-head button, .rl-head a, .rl-head input, .rl-head select")].filter((el) => el.offsetHeight < 42).map((el) => `low: ${el.className}`), document.querySelector(".rl-film").scrollWidth > document.querySelector(".rl-film").clientWidth ? ["the film slides sideways"] : []));
+            expect(!over.length && await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: ${over}`);
+
+            // the light lies right under the film: bright inside its edges, dark outside
+            const style = await tab.addStyleTag({content: ".rl { opacity: 0 !important } .office::before, .office::after { display: none }"});
+            await tab.waitForTimeout(250);
+            const png = (await tab.screenshot()).toString("base64");
+            await style.evaluate((el) => el.remove());
+            const lit = await tab.evaluate(async (data) => {
+
+                const picture = await createImageBitmap(await (await fetch("data:image/png;base64," + data)).blob());
+                const c = new OffscreenCanvas(picture.width, picture.height).getContext("2d");
+                c.drawImage(picture, 0, 0);
+                const light = (x, y) => c.getImageData(Math.round(x), Math.round(y), 1, 1).data[1], b = document.querySelector(".rl-film").getBoundingClientRect(), out = [];
+                for(const k of [0.2, 0.5, 0.8])
+                    for(const [n, inside, outside] of [["left", [b.x + 3, b.y + k * b.height], [b.x - 4, b.y + k * b.height]], ["top", [b.x + k * b.width, b.y + 3], [b.x + k * b.width, b.y - 4]], ["foot", [b.x + k * b.width * 0.9, b.bottom - 3], [b.x + k * b.width * 0.9, b.bottom + 4]]])
+                        if(light(...inside) < 170 || light(...outside) > 120)
+                            out.push(`${n}: ${light(...inside)} in it, ${light(...outside)} beside it`);
+                return out;
+
+            }, png);
+            expect(!lit.length, `${name}: the light isn't where the film is: ${lit.slice(0, 3)}`);
+            const still = await rest(tab, 500);
+            expect(!still.draws && !still.turns, `${name}: the projector keeps the room awake: ${JSON.stringify(still)}`);
+            await tab.screenshot({path: path.join(shots, `film-${w}.png`)});
+            expect(!errors.length, `${name}: ${errors}`);
+            await own.close();
+
+        };
+
+        // picked on the way from the board: asked for as the light closes in, read, and put back where it was
+        const pick = async () => {
+
+            const {tab, own, errors, asked} = await visit("#/", {size: [1000, 625]});
+            await room(tab);
+            await tab.click('[data-clue="matches"]');
+            expect(await there(tab), "the board's lead doesn't end at the film");
+            await rest(tab, 0);
+            const third = (await film(tab))[2];
+            await tab.locator(".rl-film li").nth(2).scrollIntoViewIfNeeded();
+            const before = (await film(tab))[2];
+            await tab.evaluate(() => {
+
+                seen.file = {};
+                addEventListener("pointerdown", () => (seen.click = performance.now()), {once: true, capture: true});
+
+            });
+            await tab.click(".rl-film li:nth-child(3) .rl-what");
+            expect(await until(tab, (id) => location.hash === `#/match/${id}` && seen.file.open, third.id), "the match picked doesn't bring its file");
+            expect((await tab.textContent(".folder-sheet h2")).startsWith(third.says.split(" won")[0]), `another match's file: ${await tab.textContent(".folder-sheet h2")}`);
+            const t = await tab.evaluate((id) => ({read: seen.file.read - seen.click, open: seen.file.open - seen.click, asked: performance.getEntriesByType("resource").filter((r) => r.name.includes(`/matches/${id}`)).map((r) => r.startTime - seen.click)}), third.id);
+            console.log(`picked: asked for after ${t.asked.map((x) => (x / 1000).toFixed(2))} s, can be read after ${(t.read / 1000).toFixed(2)} s, lies open after ${(t.open / 1000).toFixed(2)} s`);
+            expect(t.asked.length === 1 && t.asked[0] < 150, `the match is asked for late, or more than once: ${t.asked}`);
+            const calls = api(asked).length;
+            await tab.click(".desk-back");
+            expect(await there(tab) && await until(tab, (id) => document.activeElement.closest("li")?.dataset.id === id, third.id), "back at the film the keyboard isn't on the match whose file it was");
+            await rest(tab, 0);
+            const again = (await film(tab))[2];
+            expect(Math.abs(again.y - before.y) < 3 && api(asked).length === calls && await tab.evaluate(() => !document.querySelector(".rl.picking, .rl.away, .rl.bent") && location.hash === "#/matches"), `the film isn't where it was, or is asked for again: ${JSON.stringify([before.y, again.y])}`);
+            await tab.keyboard.press("Escape");
+            expect(await place(tab, "board") && await until(tab, () => document.querySelector(".rl").matches(".gone")), "Escape doesn't lead to the board, or the film stays there");
+            expect(!errors.length, `pick: ${errors}`);
+            await own.close();
+
+        };
+
+        // an id typed in, the keyboard, a hero, the live games
+        const hands = async () => {
+
+            const {tab, own, errors, asked} = await open("#/matches", {size: [1200, 750]}), at = () => tab.evaluate(() => document.activeElement.closest("li")?.dataset.id || document.activeElement.type || document.activeElement.tagName);
+            await room(tab);
+            await there(tab);
+            await rest(tab, 0);
+            const all = await film(tab), press = async (key) => (await tab.keyboard.press(key), tab.waitForTimeout(60));
+            expect(await at() === "H2", `the keyboard is on ${await at()}, not on the title`);
+            await press("ArrowDown");
+            await press("ArrowDown");
+            expect(await at() === all[1].id, "the arrow down doesn't go through the matches");
+            await press("End");
+            await tab.waitForTimeout(700);
+            expect(await at() === all.at(-1).id && (await film(tab)).at(-1).seen, "End doesn't bring the last match into view");
+            await press("Home");
+            await press("ArrowUp");
+            expect(await at() === "search", "the arrow up doesn't lead to the match id");
+            await tab.keyboard.type("haze");
+            await press("Enter");
+            expect(/"haze" is no match id/.test(await tab.textContent(".rl-find p")) && await tab.evaluate(() => location.hash) === "#/matches", "a wrong id isn't told");
+            await press("Escape");
+            expect(await tab.evaluate(() => location.hash === "#/matches" && !document.querySelector(".rl-find input").value), "Escape doesn't clear the id first");
+            // a whole address pasted in
+            await tab.keyboard.type(`https://example.org/match/${all[3].id}?x=1`);
+            await press("Enter");
+            expect(await until(tab, (id) => location.hash === `#/match/${id}` && document.querySelector(".folder-sheet h2")?.textContent.includes("won") && document.body.dataset.at === "desk", all[3].id), "an id typed in doesn't open its file");
+            await tab.goBack();
+            expect(await there(tab) && await until(tab, (id) => document.activeElement.closest("li")?.dataset.id === id, all[3].id), "Back doesn't lead to the film");
+            // one that isn't in the film, and that nobody knows
+            await tab.fill(".rl-find input", "99999999");
+            await press("Enter");
+            expect(await until(tab, () => location.hash === "#/match/99999999" && /does not have this match|couldn't be fetched/.test(document.querySelector(".folder-sheet").textContent)), "an id nobody knows isn't told");
+            await tab.goBack();
+            await there(tab);
+            // only the games of one hero, in the address, and Back goes to the board from here
+            const slug = await tab.evaluate(() => document.querySelector(".rl-hero").options[3].value);
+            await tab.selectOption(".rl-hero", slug);
+            expect(await until(tab, (s) => location.hash === `#/matches?hero=${s}`, slug) && await until(tab, (n) => document.querySelectorAll(".rl-match").length !== n || document.querySelector(".rl-none").textContent, all.length), "a hero chosen changes nothing");
+            const few = await film(tab), called = await tab.evaluate(() => document.querySelector(".rl-hero").selectedOptions[0].textContent);
+            expect(few.length < all.length && few.every((r) => r.says.includes(called)), `with a hero chosen: ${few.length} of ${all.length}, not all with ${called}`);
+            const calls = api(asked).length;
+            await tab.click('[data-feed="top"]');
+            expect(await until(tab, () => /feed=top/.test(location.hash) && /^top/.test(document.body.dataset.reels || "") || document.querySelector(".rl-none").textContent.startsWith("None")), "no live games");
+            expect(api(asked).length - calls <= 2 && await tab.evaluate(() => document.querySelector("[data-feed][aria-current]").dataset.feed) === "top", `the live games ask ${api(asked).length - calls} times`);
+            await press("Escape");
+            expect(await place(tab, "board"), "Escape doesn't lead to the board");
+            expect(!errors.length, `hands: ${errors}`);
+            await own.close();
+
+        };
+
+        // no room at all; one that goes; an API that is down; an old address with a match called up
+        const alone = async () => {
+
+            const flat = await open("#/matches", {more: "&nogl"});
+            await flat.tab.waitForTimeout(400);
+            expect(!flat.asked().some((n) => /\/engine\/|index\.pck|projector\.webp/.test(n)) && await flat.tab.evaluate(() => /gradient/.test(getComputedStyle(document.querySelector(".rl-film")).backgroundImage)), "without 3D the film has no light, or the engine is fetched");
+            const [id] = (await film(flat.tab)).map((r) => r.id);
+            await flat.tab.click(".rl-match");
+            expect(await until(flat.tab, () => /won/.test(document.querySelector(".folder-sheet h2")?.textContent)) && await flat.tab.evaluate(() => !document.querySelector(".rl").checkVisibility()), "without 3D a match doesn't open");
+            await flat.tab.goBack();
+            expect(await until(flat.tab, (i) => document.activeElement.closest("li")?.dataset.id === i || document.querySelector(".rl-film").checkVisibility(), id), "without 3D there is no way back");
+            await flat.tab.evaluate((i) => (location.hash = `#/matches?match=${i}`), id);
+            expect(await until(flat.tab, (i) => document.querySelector(".rl-film li")?.dataset.id === i, id), "a match called up by the address isn't the first");
+            await flat.tab.evaluate(() => (location.hash = "#/matches?match=99999999"));
+            expect(await until(flat.tab, () => /No match has the id 99999999/.test(document.querySelector(".rl-find p").textContent) && document.querySelector(".rl-match")), "a match nobody has isn't told");
+            expect(!flat.errors.length, `alone: ${flat.errors}`);
+            await flat.own.close();
+
+            const lost = await open("#/matches", {size: [1000, 625]});
+            await room(lost.tab);
+            await there(lost.tab);
+            await lost.tab.evaluate(() => document.querySelector("#office canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
+            expect(await room(lost.tab, "gone") && await lost.tab.evaluate(() => document.querySelector(".rl-match").checkVisibility({visibilityProperty: true, opacityProperty: true}) && /gradient/.test(getComputedStyle(document.querySelector(".rl-film")).backgroundImage)), "when the room is lost the film goes with it");
+            await lost.own.close();
+
+        };
+
+        // SOME=wide,phone,tall,large,pick,hands,alone takes fewer
+        const all = {wide: () => screen([1440, 900]), phone: () => screen([390, 844]), tall: () => screen([768, 1024]), large: () => screen([1920, 1080]), pick, hands, alone};
+        for(const [name, f] of Object.entries(all))
+            if(!process.env.SOME || process.env.SOME.split(",").includes(name))
+                await f();
+
+    },
     async desk() {
 
         const until = (tab, f, arg) => tab.waitForFunction(f, arg, {timeout: 15000}).then(() => true, () => false);
@@ -1906,7 +2159,7 @@ try {
     fs.mkdirSync(shots, {recursive: true});
     await files();
     for(const [name, part] of Object.entries(parts))
-        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall"].includes(name) : process.env.ONLY.split(",").includes(name)) {
+        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall", "reel"].includes(name) : process.env.ONLY.split(",").includes(name)) {
 
             const from = Date.now();
             await part();

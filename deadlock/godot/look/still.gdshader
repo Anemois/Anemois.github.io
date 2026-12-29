@@ -15,6 +15,11 @@ const float RANGE = 4.0;
 
 // a lamp turned on for whoever stands there (stations/cabinet/): where it shines, and how far it is on
 uniform vec4 beam = vec4(0.0);
+// what the match projector throws on the left wall (stations/projector/): its middle and half size there (z, y), and how far it is on. The room's
+// lamps go down with it
+uniform vec4 picture = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float shown = 0.0;
+const float SCREEN = -3.99;
 
 // what is mirrored in varnish and brass: middle and half size of the door's pane, the lamps over the board (as one row), the desk's, the street's
 const vec3 PANE = vec3(3.06, 1.48, -3.03);
@@ -48,6 +53,8 @@ void fragment() {
 		vec3 off = at - beam.xyz;
 		lit *= 1.0 + 1.35 * beam.w * exp(-dot(off, off) * 7.0);
 	}
+
+	lit *= 1.0 - 0.93 * shown;
 
 	float pattern = texture(skins, vec3(UV, skin)).r;
 	// a surface: seen from near, more of itself in small; and in large, so that nobody sees it repeat
@@ -83,4 +90,17 @@ void fragment() {
 	// this renderer takes colours as a screen has them
 	vec3 whole = vec3(paint * lit + shine + glow * pattern);
 	ALBEDO = max(1.055 * pow(whole, vec3(1.0 / 2.4)) - 0.055, vec3(0.0));
+	if (shown > 0.0) {
+		// the wall in that light is nearly white and hardly rough, as it is read from; round it a glow on wall, floor and what stands near
+		vec2 off = abs(at.zy - picture.xy) - picture.zw;
+		float edge = min(max(off.x, off.y), 0.0) + length(max(off, vec2(0.0)));
+		float near = exp(-max(edge, 0.0) * 3.2 - abs(at.x - SCREEN) * 1.4);
+		ALBEDO += shown * 0.10 * near * (0.6 + 0.8 * pattern);
+		if (at.x < SCREEN) {
+			float fine = max(fwidth(edge), 0.003);
+			vec2 on = (at.zy - picture.xy) / picture.zw;
+			vec3 thrown = vec3(1.0, 0.975, 0.915) * (0.86 - 0.06 * dot(on, on) + 0.10 * (pattern - 0.5) + 0.05 * close);
+			ALBEDO = mix(ALBEDO, thrown, shown * (1.0 - smoothstep(-fine, fine, edge)));
+		}
+	}
 }

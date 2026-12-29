@@ -840,7 +840,7 @@ try {
     // each hero with its player and K/D/A, both teams' souls or kills, length, when, the pros) on the screen
     {
 
-        const {matchesView} = await load("deadlock/matches.js"), rl = await load("deadlock/next/data/reels.js"), {screenPaper} = await load("deadlock/next/papers/matches/screen.js");
+        const {matchesView} = await load("deadlock/matches.js"), rl = await load("deadlock/next/data/reels.js"), {screenPaper} = await load("deadlock/next/papers/matches/screen.js"), {frame} = await load("deadlock/next/papers/matches/film.js");
         const L = old.ui.lookups(structuredClone(S)), H = neu.lookups.makeLookups(S).hero;
         const unesc = (s) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
         const text = (html) => unesc(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
@@ -865,6 +865,9 @@ try {
                     const r = reels[i];
                     if(!r)
                         break;
+                    // godot.html's projector: the winners first, and both teams' heroes and kills
+                    const f = unesc(frame(r, {feed}).match(/aria-label="([^"]*)"/)[1]), w = r.won, k = r.sides.map((t) => t.reduce((n, p) => n + p.k, 0));
+                    expect(f.startsWith(`${["Hidden King", "Archmother"][w]} won, ${k[w]} to ${k[1 - w]} kills, `) && f.indexOf(` against ${r.sides[1 - w][0].name}`) > 0 && r.pros.every((n) => f.includes(`(${n})`)), `${where}: the film says "${f}"`);
                     const screen = screenPaper(r), shown = text(screen) + " " + [...screen.matchAll(/title="([^"]*)"/g)].map((t) => unesc(t[1])).join(" | ");
                     const row = m[2];
                     const want = [...row.matchAll(/title="([^"]*)"/g)].map((t) => unesc(t[1])).filter((t) => !/^Team (souls|kills)$/.test(t))

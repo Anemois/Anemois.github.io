@@ -33,6 +33,7 @@ func _initialize() -> void:
 	await _cabinet()
 	await _desk()
 	await _lineup()
+	await _projector()
 	_cost()
 	print("the room: %d failed" % _failed)
 	quit(1 if _failed else 0)
@@ -385,6 +386,66 @@ func _lineup() -> void:
 		await _until("still", 90)
 		expect(told.call().who.any(func(w: Array) -> bool: return int(w[0]) == 100), "%s: whose file is brought back isn't in view" % shape)
 	process_frame.disconnect(wall._lay)
+	root.size = Vector2i(1440, 900)
+
+
+## The match projector: its picture lies where the page has it, the machine beside it; a match picked keeps the light, its file comes from there, and
+## Back opens the light again.
+func _projector() -> void:
+	var it: Node3D = _room.get_node("Projector")
+	var desk: Node3D = _room.get_node("Desk")
+	process_frame.connect(it._lay)
+	var model := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../../dev/deadlock/office3d/projector.py"))
+	expect(model.contains("AT, TURN, SIZE = (%.2f, " % it.STANDS) and model.contains("%.2f), 0.50, " % it.DEEP) and model.contains("SHEET = (%d, %d)" % [it.SHEET.x, it.SHEET.y]), "the projector goes by other measures than it was modelled with")
+	it.dress()
+	expect(it.transform.is_equal_approx((_room.get_node("Places/projector") as Node3D).transform), "the projector isn't at its place")
+	var films: Array[Dictionary] = []
+	it.laid.connect(func(m: Dictionary) -> void: films.append(m))
+	var told := func() -> Dictionary: return films.filter(func(m: Dictionary) -> bool: return m.has("at")).back()
+	for shape: Vector2i in [Vector2i(1440, 900), Vector2i(390, 844), Vector2i(2560, 1080)]:
+		root.size = shape
+		var wide := shape.x > 1000
+		var at := [0.014, 0.076, 0.8, 0.9] if wide else [0.02, 0.13, 0.96, 0.86]
+		films.clear()
+		_say(JSON.stringify({"is": "screen", "at": at, "side": wide}))
+		go("projector")
+		await _until("arrived", 100)
+		expect(await _until("still", 90), "%s: no rest at the projector" % shape)
+		var m: Dictionary = told.call()
+		var there := [at[0], at[1], at[0] + at[2], at[1], at[0] + at[2], at[1] + at[3], at[0], at[1] + at[3]]
+		expect(m.rest and m.at.size() == 8 and range(8).all(func(i: int) -> bool: return absf(m.at[i] - there[i]) < 0.002), "%s: the picture lies at %s, the page has it at %s" % [shape, m.at, there])
+		expect(it._on == 1.0 and it._machine.visible == wide and it._beam.visible == wide, "%s: no light, or the machine where there is no space for it" % shape)
+		if wide:
+			var left := _camera.unproject_position(it.to_global(Vector3(it.STANDS + it._machine.position.x - it.HALF, 1.1, it.DEEP))).x / shape.x
+			var right := _camera.unproject_position(it.to_global(Vector3(it.STANDS + it._machine.position.x + it.HALF, 1.1, it.DEEP))).x / shape.x
+			expect(left > 0.79 and right < 1.0, "%s: the machine stands from %.2f to %.2f" % [shape, left, right])
+		# picked: the light closes in before the camera goes, and nothing of the page lies over the file on its way
+		var all: Rect2 = it._all
+		var eye := _camera.global_transform
+		_say(JSON.stringify({"is": "thread", "at": [at[0], 0.3, at[2], 0.17]}))
+		_say('{"is":"open","from":-1,"line":-1,"reel":true,"sheet":[0.02,0.065,0.96,0.925],"cover":null}')
+		_bridge.hear('{"is":"go","place":"desk","wait":0.28}')
+		await _frames(16)
+		expect(_camera.global_transform.is_equal_approx(eye) and it._lit.size.y < all.size.y * 0.4 and desk._case.visible and desk._case.global_position.distance_to(it._hands.global_position) < 0.01, "%s: the light doesn't close in, or the file comes from elsewhere" % shape)
+		await _frames(20)
+		expect(told.call().at.is_empty(), "%s: the matches lie over the file on its way" % shape)
+		expect(await _until("still", 150) and desk._way == 1.0 and desk._open == 1.0 and it._on == 0.0, "%s: no file on the desk, or the light is still on" % shape)
+		expect(films.any(func(m: Dictionary) -> bool: return not m.has("at")), "%s: the page isn't told that the picture is out of sight" % shape)
+		_say('{"is":"shut","back":false,"line":-1,"reel":true}')
+		go("projector")
+		await _until("arrived", 100)
+		expect(await _until("still", 90) and not desk._case.visible and it._lit.is_equal_approx(all) and it._on == 1.0 and told.call().rest, "%s: back at the projector the picture isn't whole again" % shape)
+		# turned round on the way, and a cut
+		_say('{"is":"thread"}')
+		_say('{"is":"open","from":-1,"line":-1,"reel":true,"sheet":[0.02,0.065,0.96,0.925],"cover":null}')
+		go("desk")
+		await _frames(25)
+		_say('{"is":"shut","line":-1,"reel":true}')
+		go("projector")
+		expect(await _until("still", 150) and it._lit.is_equal_approx(all) and it._on == 1.0 and not desk._case.visible, "%s: turned round on the way, the picture isn't back" % shape)
+		go("board", true)
+		expect(await _until("still", 90) and it._on == 0.0 and not it._beam.visible, "%s: the light is on at the board" % shape)
+	process_frame.disconnect(it._lay)
 	root.size = Vector2i(1440, 900)
 
 

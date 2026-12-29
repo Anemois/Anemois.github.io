@@ -28,7 +28,7 @@
 }
 
 
-.ls :is(h2, p, ol) {
+:is(.ls, .rl) :is(h2, p, ol) {
 
     margin: 0;
     padding: 0;
@@ -36,7 +36,7 @@
 }
 
 
-.ls :is(a, button, input) {
+:is(.ls, .rl) :is(a, button, input) {
 
     color: inherit;
     font: inherit;
@@ -348,7 +348,7 @@
 }
 
 
-.ls h2 {
+:is(.ls, .rl) h2 {
 
     font-size: var(--t-xl);
     line-height: 1.1;
@@ -358,7 +358,7 @@
 }
 
 
-.ls h2 em {
+:is(.ls, .rl) h2 em {
 
     color: var(--chalk-2);
     font-style: normal;
@@ -704,14 +704,14 @@
     }
 
 
-    .ls h2 {
+    :is(.ls, .rl) h2 {
 
         font-size: 1.25rem;
 
     }
 
 
-    .ls h2 em {
+    :is(.ls, .rl) h2 em {
 
         display: block;
         font-size: var(--t-s);

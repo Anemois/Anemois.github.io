@@ -1,3 +1,4 @@
-/* the objects of the Godot room that show papers of their own; it comes with the room. (The board's and an open file's are in godot.html itself: godot.css) */
+/* the objects of the Godot room that show papers of their own; it comes with the room, or with the address of one that is a page before it (styles.js). (The board's and an open file's are in godot.html itself: godot.css) */
 @import "./cabinet.css";
 @import "./line.css";
+@import "./reels.css";

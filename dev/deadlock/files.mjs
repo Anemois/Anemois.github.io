@@ -240,7 +240,7 @@ async function onDisk(S) {
     const news = indexes[0].news, asked = boardNews(S, {ladders: {Europe: [{name: "アネモネ"}]}, patches: [{t: 5}, {t: 3}]}), rates = S.general.groups.all.heroes.map((h) => h.win_rate);
     same(news, boardNews(S), "news: the index says something else than the snapshot");
     expect(news.heroes.length === 3 && Math.abs(news.heroes[0][1] - Math.max(...rates)) < 0.001 && news.heroes[1][1] >= news.heroes[2][1], `news: these don't win most: ${JSON.stringify(news.heroes)}`);
-    expect(news.match.t === S.pro.recent[0].t && news.match.kills[0] === S.pro.recent[0].teams[0].reduce((n, p) => n + p.k, 0), "news: another match than the newest");
+    expect(news.match.t === S.pro.recent[0].t && news.match.kills[0] === S.pro.recent[0].teams[S.pro.recent[0].win === "Team1" ? 1 : 0].reduce((n, p) => n + p.k, 0), "news: another match than the newest, or not the winners first");
     same([asked.first, asked.patch, news.first, boardNews({})], ["アネモネ", 5, undefined, {}], "news: the ladder's first, the newest patch, or nothing at all");
     await step(bump);
     const [a, b] = indexes, names = (i) => disk.filesOf(i), changed = names(a).filter((f) => !names(b).includes(f)).map((f) => f.split(".")[0]);

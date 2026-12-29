@@ -5,13 +5,15 @@ extends Node
 ##                   file {n, none} (what stands in the drawer: n folders, or the card that says nobody), touch {i}, jam
 ##                   line {who, tiers, walk}: who stands in the line-up, each as [number, place along the line, height], and where each
 ##                   tier begins and ends; walk: from where they stand now. slide {to, s}: the line moves until `to` is before the
-##                   middle, in s seconds. lean {ids}: these are pointed at. dress: the wall's picture (lineup.grey) is here;
-##                   nobody stands there before
+##                   middle, in s seconds. lean {ids}: these are pointed at. dress {what}: a station's own picture is here
+##                   (lineup.grey, where nobody stands before; projector.grey)
+##                   screen {at, side}: the match projector's: where the page has its picture (x, y, width, height as shares of the window), and
+##                   whether the machine has space beside it. thread {at}: the match there is picked, or one that isn't in the picture
 ##                   open {sheet, cover, from, cut}: a file comes to the desk (just before the `go` there, or alone for another
 ##                   one in its place); sheet and cover: where the page has its papers (x, y, width, height as shares of the
 ##                   window, no cover: null), from: its folder in the drawer, -1 for none; line: or who of
-##                   the line-up brings it, -1 for nobody. spots {sheet, cover}: they lie elsewhere now.
-##                   shut {back, line, cut}: it is put away, `back`: into the drawer (file's `picked` says into which place), `line`:
+##                   the line-up brings it, -1 for nobody; reel: it is a match's, and comes from the projector. spots {sheet, cover}: they lie elsewhere now.
+##                   shut {back, line, reel, cut}: it is put away, `back`: into the drawer (file's `picked` says into which place), `line`:
 ##                   into the hands of that one in the line-up. (go's `wait`: the camera stands still for so long first)
 ##   from the room:  ready, arrived {place}, still
 ##                   board {at}: where the board lies on the screen, four corners as in papers, [] when it isn't seen; with every
@@ -21,6 +23,7 @@ extends Node
 ##                   line {who, ruler, at, half, wide, rest, sorts}: the line-up's: who: [number, picture, label, shadow, how far before the
 ##                   others] of all in view, the scale; where the line stands, half the wall and half the window there (metres), whether it
 ##                   rests and whether they are changing places. Without anything once the camera is elsewhere
+##                   film {at, rest}: where the projector's whole picture lies, four corners as in papers. Without anything once the camera is elsewhere
 ##                   papers {card, pull, files, slip}: where these lie on the screen, each as four corners (x, y from 0 to 1,
 ##                   clockwise from the top left), [] for what isn't seen; with every picture in which they moved
 ## After "still" the page stops the engine's loop; any message starts it again.

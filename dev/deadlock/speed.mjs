@@ -316,6 +316,7 @@ const SCREENS = {
     // read once the scoreboard stands; names and scores may still be on their way
     match: [`#/match/${MATCH}`, `document.querySelector(".mf-player")`, READY],
     souls: [`#/match/${MATCH}?tab=souls`, `document.querySelector(".page[data-sheet]")`, READY],
+    matches: ["#/matches", `document.querySelector(".rl-match, .pl-reels li")`, `document.querySelector(".rl-match, .pl-reels li")`],
     pro: ["#/pro", `document.querySelector(".wr-strip")`, `document.querySelector(".wr-strip")`],
     ladder: ["#/leaderboard", `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr")`, `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr")`],
     shelf: ["#/items", `document.querySelector(".ev-list table, .ev-list ol")`, `document.querySelector(".ev-list table, .ev-list ol")`],

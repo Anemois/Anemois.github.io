@@ -6,6 +6,7 @@
     python3 dev/deadlock/room.py light     models the still things and works out their light (office3d/, 13 minutes);
                                            `light draft` in one minute, coarse and grainy; `light same` keeps the last light of
                                            this machine: for another tone or skin
+    python3 dev/deadlock/room.py projector the match projector's light and shapes (office3d/projector.py, 1 minute)
     python3 dev/deadlock/room.py set       photographs the line-up's own wall, lamps and plinth (office3d/lineup.py, 2 minutes)
 
 Then `node dev/deadlock/pack.mjs`, which writes the file's name into deadlock/godot.html. The work is done
@@ -30,7 +31,7 @@ WEB = ROOT / "deadlock/web"
 LIMIT = 1.5e6
 PICTURES = {"light": 78, "skins": 57}
 # what a station brings along when it is first visited; not in the limit above
-LATER = {"lineup": 82}
+LATER = {"lineup": 82, "projector": 72}
 WORK = Path("/tmp/office3d")
 
 kit.project = lambda _: PROJECT
@@ -79,6 +80,16 @@ def set_(samples="96"):
     print(f"web/lineup.webp is {(WEB / 'lineup.webp').stat().st_size / 1e3:.0f} KB")
 
 
+def projector(samples="64"):
+    """web/projector.webp, and the shapes for Godot."""
+    from PIL import Image
+    made = WORK / "projector"
+    subprocess.run([blender(), "-B", ROOT / "dev/deadlock/office3d/projector.py", made, samples], check=True)
+    Image.open(made / "projector.png").convert("RGB").save(WEB / "projector.webp", quality=LATER["projector"], method=6)
+    shutil.copy(made / "projector.glb", PROJECT / "stations/projector/projector.glb")
+    print(f"web/projector.webp is {(WEB / 'projector.webp').stat().st_size / 1e3:.0f} KB")
+
+
 def light(how="full"):
     """office3d/ has the model and the lamps."""
     python, made = blender(), WORK / how.replace("same", "full")
@@ -95,7 +106,7 @@ def light(how="full"):
 
 
 if __name__ == "__main__":
-    commands = {"check": lambda: kit.check("the office"), "build": build, "light": light, "set": set_}
+    commands = {"check": lambda: kit.check("the office"), "build": build, "light": light, "set": set_, "projector": projector}
     if len(sys.argv) < 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     commands[sys.argv[1]](*sys.argv[2:])

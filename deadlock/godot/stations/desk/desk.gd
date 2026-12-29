@@ -38,7 +38,7 @@ var _know: Tween
 var _from := Transform3D()
 var _drawn := false
 var _slot: Node3D
-## the hands of whoever brings it from the line-up, or takes it back
+## the hands of whoever brings it from the line-up, or takes it back; or its place before the projector's picture
 var _hands: Node3D
 ## the size of a page (across, along the spine) and the middle of the spine on the desk; the sheet and the card on it
 var _page := Vector2(HIGH, WIDE)
@@ -54,6 +54,7 @@ var _paint: ShaderMaterial = load("res://stations/desk/case.tres")
 @onready var _camera: Camera3D = $"../Camera"
 @onready var _cabinet: Node3D = $"../Cabinet"
 @onready var _lineup: Node3D = $"../Lineup"
+@onready var _projector: Node3D = $"../Projector"
 var _part := {}
 var _shadow := MeshInstance3D.new()
 
@@ -111,7 +112,7 @@ func open(message: Dictionary) -> void:
 		_drawn = kept != null
 		if _drawn:
 			_from = kept.global_transform
-		_hands = _lineup.lend(int(message.get("line", -1)))
+		_hands = _projector.lend(true) if message.get("reel", false) == true else _lineup.lend(int(message.get("line", -1)))
 	elif _slot:
 		_from = _slot.global_transform
 	_slot = null
@@ -122,7 +123,7 @@ func open(message: Dictionary) -> void:
 
 
 ## It is put away: message `shut`.
-func shut(back: bool, cut: bool, line := -1) -> void:
+func shut(back: bool, cut: bool, line := -1, reel := false) -> void:
 	if not _here:
 		return
 	_stop()
@@ -131,7 +132,9 @@ func shut(back: bool, cut: bool, line := -1) -> void:
 		_bound = 0.0
 	_drawn = _drawn and _way < 0.5
 	_slot = null
-	if line >= 0 or _way == 1.0:
+	if reel:
+		_hands = _projector.lend(true)
+	elif line >= 0 or _way == 1.0:
 		_hands = _lineup.lend(line, true) if line >= 0 else null
 	if cut:
 		return _gone()
@@ -241,6 +244,7 @@ func _gone() -> void:
 	_cabinet.covered = false
 	_hands = null
 	_lineup.lend(-1)
+	_projector.lend(false)
 	_show(false)
 
 
@@ -257,6 +261,7 @@ func _pose() -> void:
 	var t := _way
 	_cabinet.covered = t > 0.02
 	_lineup.covered = t > (0.02 if _bound == 1.0 else 0.08)
+	_projector.covered = t > (0.02 if _bound == 1.0 else 0.08)
 	var eye := _camera.global_transform
 	# in the drawer (or under the arm), in hand, on the desk: from each to the next, one curve
 	# (bent over the desk the eye is near to it, and the folder has to stay above)

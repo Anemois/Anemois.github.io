@@ -30,6 +30,8 @@ import { placeFromHash, upFrom, searchFromHash } from "./address.js";
 import { openDesk, openTab } from "./desk.js";
 import { nameTab } from "./title.js";
 import { openClues } from "./clues.js";
+import { objectStyles } from "./styles.js";
+import { part } from "./parts.js";
 
 const nothing = (text) => `<p class="nothing" role="status">${esc(text)}</p>`;
 const spoken = (slug) => (/^\d+$/.test(slug) ? `No. ${slug}` : slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()));
@@ -231,6 +233,53 @@ export function openPlain({ root, caseFile, room = false }) {
     // objects of the Godot room that show a page's document themselves (bridge.js): page -> {show, leave}, and `takes` where
     // an address of theirs may still be a paper
     const stations = {};
+    // The match projector is one from the start, with a room or without (reels.js): a script and a style of its own, which come when someone goes
+    // there, or is about to
+    const film = {
+        its: null, coming: null, wanted: false, tell: null,
+        come: () => (film.coming ||= Promise.all([part(() => import("./reels.js")), objectStyles()]).then(([m]) => {
+
+            film.its = m.openReels({ caseFile, turn });
+            film.its.room(film.tell);
+            return film.its;
+
+        }).catch((e) => {
+
+            film.coming = null;
+            throw e;
+
+        })),
+        async show() {
+
+            film.wanted = true;
+            if(!film.its)
+                try {
+
+                    await film.come();
+
+                }
+                catch {
+
+                    return window.lost?.();
+
+                }
+            return film.wanted ? film.its.show() : undefined;
+
+        },
+        leave() {
+
+            film.wanted = false;
+            film.its?.leave();
+
+        },
+        // for bridge.js: a word to the room, and what the room says; which match goes to the desk and which comes back
+        room: (tell) => (film.tell = tell, film.its?.room(tell)),
+        lay: (m) => film.its?.lay(m),
+        pick: (id) => film.its?.pick(id) ?? null,
+        back: (id) => film.its?.back(id),
+    };
+    if(art)
+        stations.matches = film;
 
 
     // back at the board, and once the camera is there too, the keyboard is on the lead it followed
@@ -270,7 +319,8 @@ export function openPlain({ root, caseFile, room = false }) {
             document.documentElement.classList.toggle("at-board", home);
             if(home) {
 
-                follow();
+                // (once whoever had the keyboard has let go of it)
+                setTimeout(follow);
                 pinned.dress();
 
             }
@@ -312,7 +362,7 @@ export function openPlain({ root, caseFile, room = false }) {
         if(station) {
 
             doc.innerHTML = "";
-            station.show(key.trim(), { typed });
+            await station.show(key.trim(), { typed });
             return done();
 
         }
@@ -410,7 +460,7 @@ export function openPlain({ root, caseFile, room = false }) {
 
     show();
     return {
-        show, turn, typed, whole, desk: laid, clues: pinned,
+        show, turn, typed, whole, desk: laid, clues: pinned, film,
         // an object of the room shows `page` from now on; without one the paper does again
         lend(page, station) {
 

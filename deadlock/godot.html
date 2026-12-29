@@ -17,9 +17,9 @@
     <!-- the page's scripts and styles, packed from next/ by dev/deadlock/pack.mjs, which writes this line. Each file
          is named by its content, so the files of two versions never meet: a stored page asks for its own -->
     <script>
-        window.pack = {"css":"./pack/page.261d02c0.css","objects":"./pack/objects.34885b1a.css","start":"./pack/start.5da32262.js","room":["./pack/room.e8407784.js","./pack/study.07544354.js"],"plain":["./pack/plain.faaf112a.js"],"godot":["./pack/godot.14265390.js"],"player":["./pack/player.d35fe386.js","./pack/study.07544354.js"],"sheets":["./pack/sheets.cb81a1be.js","./pack/player.d35fe386.js","./pack/study.07544354.js"],"hero":["./pack/hero.ec6c5f01.js"],"match":["./pack/match.d9214b44.js","./pack/study.07544354.js"],"item":["./pack/item.63162214.js"]};
+        window.pack = {"css":"./pack/page.261d02c0.css","objects":"./pack/objects.cf5c1206.css","start":"./pack/start.669d232d.js","room":["./pack/room.957ee690.js","./pack/study.eadde89f.js"],"plain":["./pack/plain.5149c252.js"],"godot":["./pack/godot.66ace0c1.js"],"reels":["./pack/reels.67ce3238.js"],"player":["./pack/player.884bbfa9.js","./pack/study.eadde89f.js"],"sheets":["./pack/sheets.dc970ac6.js","./pack/player.884bbfa9.js","./pack/study.eadde89f.js"],"hero":["./pack/hero.bf906174.js"],"match":["./pack/match.12f9a31a.js","./pack/study.eadde89f.js"],"item":["./pack/item.4c01a0c5.js"]};
         // GODOT: the engine and the room, fetched after the first paper. Written by pack.mjs too
-        window.godot = {"js":"./engine/index.js?v=e56c4043","wasm":"./engine/index.wasm.gz?v=4435809e","pck":"./web/index.pck?v=11e8cbe3","light":"./web/light.webp?v=9ad63e25","skins":"./web/skins.webp?v=688ed795","lineup":"./web/lineup.webp?v=16711888","still":{"wide":"./web/still-wide.webp?v=1cfda5d5","tall":"./web/still-tall.webp?v=ff454c30"},"leads":"./web/leads.webp?v=bd0a7404","ranks":"./web/ranks.webp?v=57d57424","font":"./next/css/fonts/barlow-condensed-600.woff2?v=f1e52bdf"};
+        window.godot = {"js":"./engine/index.js?v=e56c4043","wasm":"./engine/index.wasm.gz?v=4435809e","pck":"./web/index.pck?v=001c35dc","light":"./web/light.webp?v=9ad63e25","skins":"./web/skins.webp?v=688ed795","lineup":"./web/lineup.webp?v=16711888","projector":"./web/projector.webp?v=205eb8f6","still":{"wide":"./web/still-wide.webp?v=1cfda5d5","tall":"./web/still-tall.webp?v=ff454c30"},"leads":"./web/leads.webp?v=bd0a7404","ranks":"./web/ranks.webp?v=57d57424","font":"./next/css/fonts/barlow-condensed-600.woff2?v=f1e52bdf"};
     </script>
     <!-- the numbers are asked for before any script or style is here: the index of the small files, then
          (first.js) the files this address reads. Beside them comes what this address is drawn with.
@@ -59,6 +59,8 @@
 
             let tags = "";
             const kind = /^#\/(player|hero|match|item)\//.exec(location.hash)?.[1];
+            // GODOT: the projector is a page before the room is there (reels.js)
+            const film = /^#\/matches\b/.test(location.hash);
             // GODOT: the papers are always the plain page's
             const drawn = "plain";
             // GODOT: at the board its still picture comes first, before the styles that show it (plain.js keeps the class true)
@@ -74,10 +76,12 @@
             // GODOT: what the room's objects need comes with the room (bridge.js)
             window.roomStyle = src ? "./next/css/room.css" : pack.objects;
             tags += `<link rel="stylesheet" href="${src ? "./next/css/all.css" : pack.css}" onload="styles()" onerror="styles(), missing()">`;
+            if(film)
+                tags += `<link rel="preload" as="style" href="${window.roomStyle}">`;
             tags += `<script type="module" async src="${src ? "./next/app.js" : pack.start}" onerror="missing()"><\/script>`;
             // GODOT: a player's other sheets are a script of their own (papers/sheets/all.js)
             const sheets = kind === "player" && /[?&]tab=(?!overview)/.test(location.hash) ? pack.sheets : [];
-            for(const file of src ? [] : new Set([...pack[drawn], ...(pack[kind] || []), ...sheets]))
+            for(const file of src ? [] : new Set([...pack[drawn], ...(pack[kind] || []), ...sheets, ...(film ? pack.reels : [])]))
                 tags += `<link rel="modulepreload" href="${file}">`;
             document.write(tags);
 

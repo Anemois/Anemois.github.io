@@ -3,11 +3,13 @@
 of CELLS (css/board.css shows them), and the blacked-out person of the player search as one SVG path, printed for SUSPECT in
 deadlock/next/papers/clues.js. The heroes who win and the players of the newest match are no part of it: the page has those live.
 And deadlock/web/ranks.webp, the badges of the eleven ranks in a row, lowest first (css/cabinet.css), and deadlock/web/items/,
-every item as the shop draws it, 2.5 KB each (20 KB on the game's host), named as its address on the site (papers/case.js).
+every item as the shop draws it, 2.5 KB each (20 KB on the game's host), named as its address on the site (papers/case.js). And
+deadlock/web/heroes/, every hero 136 px wide, 4 KB each (54 KB there), for a screen that shows dozens of them (papers/matches/film.js).
 
     pip install pillow numpy opencv-python-headless
     python3 dev/deadlock/boardart.py          fetches ten pictures once (kept in /tmp/deadlock-boardart), then a second
     python3 dev/deadlock/boardart.py items    only the items: after a patch with new ones (a minute the first time)
+    python3 dev/deadlock/boardart.py heroes   only the heroes: after a new one (until then the page asks the game's host for them)
 """
 
 import json
@@ -128,6 +130,24 @@ def patches():
     return c
 
 
+def people(wide=136):
+    """Every hero who can be played, whole, under the name of their address on the site."""
+    file, folder = KEPT / "heroes.json", ROOT / "deadlock/web/heroes"
+    if not file.exists():
+        KEPT.mkdir(parents=True, exist_ok=True)
+        with urllib.request.urlopen(urllib.request.Request("https://api.deadlock-api.com/v1/assets/heroes?only_active=true", headers={"user-agent": "Mozilla/5.0 (deadlock tests)"}), timeout=60) as r:
+            file.write_bytes(r.read())
+    folder.mkdir(exist_ok=True)
+    for x in json.loads(file.read_text()):
+        picture = got(x["images"]["icon_hero_card_webp"].split("/images/")[1])
+        picture.resize((wide, round(wide * picture.height / picture.width)), Image.LANCZOS).save(folder / f"{slug(x['name'])}.webp", quality=50, alpha_quality=60, method=6)
+    print(f"web/heroes/ has {len(list(folder.iterdir()))} pictures, {sum(f.stat().st_size for f in folder.iterdir()) / 1e3:.0f} KB")
+
+
+def slug(name):
+    return re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", "and")).strip("-")
+
+
 def shop(size=160):
     """Every item the job knows (fetchAssets in deadlock/core.js), under the same name as there."""
     file, folder = KEPT / "items.json", ROOT / "deadlock/web/items"
@@ -138,8 +158,7 @@ def shop(size=160):
     folder.mkdir(exist_ok=True)
     kept = [x for x in json.loads(file.read_text()) if x.get("shopable") and not x.get("disabled") and x["item_tier"] <= 4 and not x["name"].startswith("upgrade_") and x.get("shop_image_webp")]
     for x in kept:
-        slug = re.sub(r"[^a-z0-9]+", "-", x["name"].lower().replace("&", "and")).strip("-")
-        got(x["shop_image_webp"].split("/images/")[1]).convert("RGB").resize((size, size), Image.LANCZOS).save(folder / f"{slug}.webp", quality=54, method=6)
+        got(x["shop_image_webp"].split("/images/")[1]).convert("RGB").resize((size, size), Image.LANCZOS).save(folder / f"{slug(x['name'])}.webp", quality=54, method=6)
     print(f"web/items/ has {len(kept)} pictures, {sum(f.stat().st_size for f in folder.iterdir()) / 1e3:.0f} KB")
 
 
@@ -161,8 +180,11 @@ def suspect():
 
 
 if __name__ == "__main__":
-    shop()
-    if "items" in sys.argv:
+    if "heroes" not in sys.argv:
+        shop()
+    if "items" not in sys.argv:
+        people()
+    if len(sys.argv) > 1:
         sys.exit()
     sheet = Image.new("RGBA", (W * len(CELLS), H))
     for i, name in enumerate(CELLS):

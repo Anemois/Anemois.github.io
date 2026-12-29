@@ -9,10 +9,10 @@ import { fetchEngine, startEngine, grey } from "./engine.js";
 import { placeFromHash, fileFromHash } from "./address.js";
 import { openCabinet } from "./cabinet.js";
 import { openLineup, WAIT } from "./lineup.js";
+import { objectStyles } from "./styles.js";
 
-// the style of what shows papers of its own beside the desk (css/room.css)
-const styles = () => new Promise((come, fail) => document.head.append(Object.assign(document.createElement("link"),
-    { rel: "stylesheet", href: window.roomStyle, onload: come, onerror: () => fail(new Error("the room's style didn't come")) })));
+// seconds the room stands still when a match is picked: the light closes in on it, and its reel begins to turn
+const THREADS = 0.28;
 // a room that has all its files and still doesn't draw is given up for this visit
 const PATIENCE = 15000;
 
@@ -21,12 +21,12 @@ const PATIENCE = 15000;
 // openPlain gave, for the objects that show a page's document themselves. Done when the room is there, fails when it never will be
 export async function openRoom({ host, files, whole, pages, caseFile }) {
 
-    // the line-up's wall is a picture of its own (godot/stations/lineup/): fetched when someone goes there, or is about to
-    let wall = null;
-    const fetchWall = () => (wall ||= grey(files.lineup).catch(() => (wall = null)));
-    if(placeFromHash() === "lineup")
-        fetchWall();
-    const [got] = await Promise.all([fetchEngine(files), whole, styles()]);
+    // the line-up's wall and the projector have a picture of their own (godot/stations/): fetched when someone goes there, or is about to
+    const own = {}, dressed = new Set();
+    const fetchOwn = (name) => (own[name] ||= grey(files[name]).catch(() => (own[name] = null)));
+    if(files[placeFromHash()] && placeFromHash() !== "still")
+        fetchOwn(placeFromHash());
+    const [got] = await Promise.all([fetchEngine(files), whole, objectStyles()]);
     // Godot looks its canvas up by this id
     const canvas = Object.assign(document.createElement("canvas"), { id: "room" });
     const clues = document.getElementById("clues");
@@ -35,7 +35,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
     let fromBoard = false;
     // the file whose folder lies on the desk, or is on its way there
     let lying = "";
-    const { desk } = pages;
+    const { desk, film } = pages;
     // the engine is here, and the room in it hears
     let stands = null, heard = false;
     const there = new Promise((come) => (stands = come));
@@ -52,6 +52,8 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
         const file = at === "desk" ? fileFromHash() : null, key = file ? `${file.kind}/${file.key}` : "";
         // whose file goes from the line-up to the desk, or back into their hands
         const hero = /^hero\//.test(key || lying) && (place === "lineup" || to === "lineup") ? lineup.idOf((key || lying).slice(5)) : -1;
+        // a match's goes from the projector to the desk, or back there
+        const reel = /^match\//.test(key || lying) && (place === "projector" || to === "projector");
         let wait = 0;
         if(key !== lying) {
 
@@ -63,8 +65,14 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
                     wait = WAIT;
 
                 }
+                if(reel && !cut) {
+
+                    tell("thread", { at: film.pick(file.key) });
+                    wait = THREADS;
+
+                }
                 // (measured before anything of it is hidden)
-                tell("open", { ...desk.spots(), cut, from: file.kind === "player" ? cabinet.folderOf(file.key) : -1, line: hero });
+                tell("open", { ...desk.spots(), cut, from: file.kind === "player" ? cabinet.folderOf(file.key) : -1, line: hero, reel });
                 if(!cut)
                     desk.carry(wait);
 
@@ -73,14 +81,16 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
 
                 if(hero >= 0)
                     lineup.back(hero);
-                tell("shut", { cut, back: to === "drawer", line: hero });
+                if(reel)
+                    film.back(lying.slice(6));
+                tell("shut", { cut, back: to === "drawer", line: hero, reel });
 
             }
             lying = key;
 
         }
-        if(to === "lineup")
-            dress();
+        if(to === "lineup" || to === "projector")
+            dress(to);
         if(to === place)
             return;
         delete document.body.dataset.at;
@@ -91,21 +101,28 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
         tell("go", { place: place = to, cut, wait });
 
     };
-    let dressed = false;
-    const dress = async () => {
+    const dress = async (what) => {
 
-        const bytes = !dressed && await fetchWall();
+        const bytes = !dressed.has(what) && await fetchOwn(what);
         await there;
-        if(!bytes || dressed || gone)
+        if(!bytes || dressed.has(what) || gone)
             return;
-        dressed = true;
-        wall = null;
-        engine.put("lineup", bytes);
-        tell("dress");
+        dressed.add(what);
+        own[what] = null;
+        engine.put(what, bytes);
+        tell("dress", { what });
 
     };
-    // whoever points at the heroes is about to go there
-    const point = (e) => e.target.closest?.('[data-clue="heroes"]') && dress();
+    // whoever points at the heroes or the matches is about to go there
+    const point = (e) => {
+
+        const what = { heroes: "lineup", matches: "projector" }[e.target.closest?.("[data-clue]")?.dataset.clue];
+        if(what)
+            dress(what);
+        if(what === "projector")
+            film.come();
+
+    };
     // a walk is ended by any click or key
     const hurry = () => document.body.hasAttribute("data-walk") && tell("skip");
     const hands = [[clues, "pointerover", point], [clues, "focusin", point], [window, "pointerdown", hurry], [window, "keydown", hurry]];
@@ -133,6 +150,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
         pages.lend("heroes", null);
         cabinet.close();
         lineup.close();
+        film.room(null);
         desk.close();
         pages.clues.rest();
         delete document.body.dataset.at;
@@ -153,6 +171,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
                     heard = true;
                     if(engine)
                         stands();
+                    film.room(tell);
                     go(true);
 
                 },
@@ -168,6 +187,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
                 board: (m) => fromBoard && document.body.hasAttribute("data-walk") && pages.clues.lay(m.at),
                 papers: (m) => cabinet.lay(m),
                 line: (m) => lineup.lay(m),
+                film: (m) => film.lay(m),
                 case: (m) => desk.lay(m),
                 still: () => engine?.stop(),
             };

@@ -424,14 +424,19 @@ Everything that goes into the room follows "Look". The moves, addresses, data an
     What only some read unfolds under its row. In and out of wins moved from Performance to Analysis. The sheets are a script of their own (`papers/sheets/`), so the first sheet doesn't wait for them. Win rates no longer look as if their scale began at 0, on the
     hero's and the item's file too: bars grow from the red line, with the scale's ends named. "Your nightmare" and "Lost to deaths" are amounts now, without a mark
 17d. **The match's other sheets** (Turning point, Mistakes, Fights, Souls, Time, Deaths, Board), still the old layouts in new type: one question a sheet, answered at its top, as in 17c, with the pieces of `papers/case.js` and a script of their own if they weigh
-    more than 5 KB. Also: "then took" (`turnWords` in `papers/match/review.js`) names objectives that fell before the fight; the first screen's `turned` in `papers/match/case.js` has it right. It comes after the stations, 18 to 23. Done when: a stranger says what each
+    more than 5 KB. Also: "then took" (`turnWords` in `papers/match/review.js`) names objectives that fell before the fight; the first screen's `turned` in `papers/match/case.js` has it right. And check whether "Mistakes that repeat" (`match/recurring.js`)
+    is right to find nothing in 50 games for two of three real players. It comes after the stations, 18 to 23. Done when: a stranger says what each
     sheet answers after three seconds at 1440 and 390 px, every number of today's sheets is still there, and the file is readable as fast as today. Status: open
 
 ### The stations that are left
 
 18. **The projector.** (A real one: `filmstrip_projector_8mm`.) Reels of pro and Eternus matches, one threads, the file goes to the desk. Done when: the
     pro shelf shows without a request beyond the budget, a match id typed in opens its file, and the match is asked for while
-    the reel threads. Status: open
+    the reel threads. Status: done Dec 29, on claude-auto. "Which match do I want to open?" is answered by one bright picture on the dark wall: the newest matches one under the other, the winners first and
+    largest with the names of the pros under their heroes, then kills, who won, when, how long and at what rank, then the losers, smaller and paler. Five fit at 1440 px, more than three on a phone. Changes to the
+    text above: there are no reels on a shelf to choose from, as a film can says nothing about a match; the light closes in on the match that is picked, and the projector's own reels turn. The film is a page of
+    its own accord, there before the room. The id field stands at the top right, as light as the board's search, and takes a whole address too. The board's match now has its winners first as well. Every
+    hero's picture is in `web/heroes/` now (44, 4 KB each), for goals 17d and 22 too
 19. **The map table.** The pieces are the heroes' own small pictures. Pieces, pen, arrow, pin, erase, undo; the plan stored as today. Done when: a plan drawn in the
     three.js office opens here. Status: open
 20. **A match plays on the table.** Twelve pieces along the timeline, the dead and the fallen structures, links from the

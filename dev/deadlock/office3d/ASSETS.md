@@ -1,6 +1,6 @@
 # Ready-made things in the Deadlock office
 
-Fetched by `assets.py`, cut down and photographed by `lineup.py` (the line-up) and `scans.py` (the room); the originals are not in the repository.
+Fetched by `assets.py`, cut down and photographed by `lineup.py` (the line-up), `projector.py` (the match projector) and `scans.py` (the room); the originals are not in the repository.
 
 | what | from | licence | used for |
 | --- | --- | --- | --- |
@@ -21,6 +21,8 @@ Fetched by `assets.py`, cut down and photographed by `lineup.py` (the line-up) a
 | `vintage_wooden_drawer_01` (model) | https://polyhaven.com/a/vintage_wooden_drawer_01 | CC0 | the shape of its brass: the pulls and card holders of the filing cabinet |
 | `steel_frame_shelves_03` (model) | https://polyhaven.com/a/steel_frame_shelves_03 | CC0 | the items' shelf |
 | `painted_wooden_table` (model) | https://polyhaven.com/a/painted_wooden_table | CC0 | the map table |
+| `filmstrip_projector_8mm` (model) | https://polyhaven.com/a/filmstrip_projector_8mm | CC0 | the match projector, mirrored, its lettering painted over |
+| `side_table_tall_01` (model) | https://polyhaven.com/a/side_table_tall_01 | CC0 | the table under it |
 | `hansaplatz` (light and picture) | https://polyhaven.com/a/hansaplatz | CC0 | what the window shows, out of focus |
 | Barlow Condensed, weight 600, Latin letters only | https://github.com/jpt/barlow | SIL Open Font License 1.1 (`deadlock/next/css/fonts/OFL.txt`) | names and numbers in the room |
 | the heroes' pictures | deadlock-api.com, asked for by the page as they are shown | Valve's own game art, not copied into the repository | the line-up |
@@ -28,4 +30,4 @@ Fetched by `assets.py`, cut down and photographed by `lineup.py` (the line-up) a
 CC0 asks for no credit and allows any use. Before adding something: only CC0 (or a licence that allows this use), only models,
 surfaces and light, never a script or a plugin, and a line in this table.
 
-The pictures on the board (`deadlock/web/leads.webp`) and the ranks' badges on the folders (`deadlock/web/ranks.webp`), both made small by `dev/deadlock/boardart.py`, are Deadlock's own art, Valve's, from the same host the site shows heroes and items from.
+The pictures on the board (`deadlock/web/leads.webp`), the ranks' badges on the folders (`deadlock/web/ranks.webp`), the items (`deadlock/web/items/`) and the heroes in the match projector's film (`deadlock/web/heroes/`), all made small by `dev/deadlock/boardart.py`, are Deadlock's own art, Valve's, from the same host the site shows heroes and items from.

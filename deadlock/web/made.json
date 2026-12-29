@@ -1,6 +1,6 @@
 {
  "from": {
-  "bridge.gd": "fec1bd4e129c",
+  "bridge.gd": "65434a11bad1",
   "bridge.gd.uid": "a796b955e5f0",
   "export_presets.cfg": "4268cb257551",
   "look/haze.gdshader": "c2cff5d38ec7",
@@ -9,10 +9,10 @@
   "look/look.gd.uid": "b3038fd0e726",
   "look/seen.gd": "0a1683cb7efc",
   "look/seen.gd.uid": "3387584f60e2",
-  "look/still.gdshader": "87b20f29d265",
+  "look/still.gdshader": "da684220914f",
   "look/still.gdshader.uid": "7210d89b8b59",
   "look/still.tres": "da3e21a006b0",
-  "main.gd": "0432d2f16f36",
+  "main.gd": "2ac94a329fe0",
   "main.gd.uid": "ce621998fe8a",
   "main.tscn": "f3835967b995",
   "project.godot": "d74df9cfc6d5",
@@ -26,7 +26,7 @@
   "room/place.gd.uid": "de7cb4f0677e",
   "room/room.gd": "3a2822218c8d",
   "room/room.gd.uid": "f78466c0a789",
-  "room/room.tscn": "54c774c42cc2",
+  "room/room.tscn": "ee2ce69c4767",
   "room/still.scn": "e5c33ce1a178",
   "stations/cabinet/cabinet.gd": "5de82d8e9875",
   "stations/cabinet/cabinet.gd.uid": "236cd8ffabed",
@@ -36,7 +36,7 @@
   "stations/desk/case.gdshader": "3304fcfe34ee",
   "stations/desk/case.gdshader.uid": "64e6bd53c2d0",
   "stations/desk/case.tres": "27efd9ba58cb",
-  "stations/desk/desk.gd": "c259c6259753",
+  "stations/desk/desk.gd": "6ff871e6637f",
   "stations/desk/desk.gd.uid": "6a9f1d885f39",
   "stations/desk/shadow.gdshader": "92bf2552f9c0",
   "stations/desk/shadow.gdshader.uid": "9dddf25fb302",
@@ -49,6 +49,14 @@
   "stations/lineup/set.glb": "2e17de34546d",
   "stations/lineup/set.glb.import": "82f17305f642",
   "stations/lineup/shade.gdshader": "02f314c2dc7e",
-  "stations/lineup/shade.gdshader.uid": "0d38b1395f50"
+  "stations/lineup/shade.gdshader.uid": "0d38b1395f50",
+  "stations/projector/beam.gdshader": "7927664ca2b3",
+  "stations/projector/beam.gdshader.uid": "1893ea204ef0",
+  "stations/projector/machine.gdshader": "07ab49fca509",
+  "stations/projector/machine.gdshader.uid": "394873eeecd1",
+  "stations/projector/projector.gd": "b17a43d512cc",
+  "stations/projector/projector.gd.uid": "c170cbc7d3fb",
+  "stations/projector/projector.glb": "eb97c093f64d",
+  "stations/projector/projector.glb.import": "e01ab74073a6"
  }
 }
