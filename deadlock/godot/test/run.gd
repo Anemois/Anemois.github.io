@@ -168,7 +168,8 @@ func _cabinet() -> void:
 	var told := func() -> Dictionary: return _said.filter(func(m: Dictionary) -> bool: return m.is == "papers").back()
 	var read := func(m: Dictionary) -> int: return m.files.filter(func(f: Array) -> bool: return f.size() == 8).size()
 	var model := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../../dev/deadlock/office3d/things.py"))
-	expect(model.contains("SEARCH_Y, OUT, DEEP = %s, %.2f," % [cabinet.MIDDLE, cabinet.OUT]) and model.contains("FOLDER = dict(wide=%.2f, high=%.2f, tab=%s, lean=%s)" % [cabinet.WIDE, cabinet.HIGH, cabinet.TAB, cabinet.LEAN]), "the drawer moves by other measures than it was modelled with")
+	var desk := FileAccess.get_file_as_string("res://stations/desk/desk.gd")
+	expect(model.contains("SEARCH_Y, OUT, DEEP = %s, %.2f," % [cabinet.MIDDLE, cabinet.OUT]) and model.contains("FOLDER = dict(wide=%s, high=%s, tab=%s, lean=%s)" % [cabinet.WIDE, cabinet.HIGH, cabinet.TAB, cabinet.LEAN]) and model.contains("CARD = (%.3f, %.3f, %.3f)" % [cabinet.CARD.x, cabinet.CARD.y, cabinet.CARD.z]) and desk.contains("const WIDE := %s\nconst HIGH := %s\nconst TAB := %s\n" % [cabinet.WIDE, cabinet.HIGH, cabinet.TAB]), "the drawer moves by other measures than it was modelled with")
 	for shape: Vector2i in [Vector2i(1440, 900), Vector2i(390, 844)]:
 		root.size = shape
 		go("cabinet", true)

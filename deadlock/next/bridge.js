@@ -142,7 +142,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
 
     try {
 
-        cabinet = openCabinet({ caseFile, tell, go: walk });
+        cabinet = openCabinet({ caseFile, tell, go: walk, ranks: files.ranks });
         lineup = openLineup({ caseFile, tell, turn: pages.turn });
         await new Promise((arrived, fail) => {
 

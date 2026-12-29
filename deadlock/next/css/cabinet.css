@@ -1,15 +1,16 @@
-/* The filing cabinet in godot.html: the label card that is typed on, the folders' tabs, the card that says nobody was
-   found (cabinet.js). Paper and steel are drawn by the room; here is the ink. Every piece has a size of its own, 1600 px
-   a metre, and is laid on the room as a whole (lay.js): sizes in here are not the ones on the screen, those are about half
-   on a phone and nine tenths on a desktop. */
+/* The filing cabinet in godot.html: the card a name is typed on, the folders' tabs, the card that says nobody was found
+   (cabinet.js). Paper and steel are drawn by the room; here is the ink. What lies on them has a size of its own, 1600 px a
+   metre, and is laid on the room as a whole (lay.js): sizes in here are not the ones on the screen, those are about six
+   tenths on a phone and nine on a desktop. With the drawer out the card is a plain part of the window (.up). */
 
 .cabinet {
 
     position: fixed;
     inset: 0;
     overflow: hidden;
+    color: #131314;
+    font: 600 var(--t-m) / 1.1 var(--display);
     pointer-events: none;
-    color: #141414;
 
 }
 
@@ -29,27 +30,68 @@
 }
 
 
-.cab-back {
+.cabinet :is(button, input) {
 
-    position: absolute;
-    top: 0.8rem;
-    left: 0.8rem;
-    padding: 0.6rem 0.8rem;
-    border: 1px solid #555;
-    background: rgb(5 5 5 / 0.8);
-    color: #e8e6e0;
-    font-size: 0.85rem;
-    text-decoration: none;
-    pointer-events: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    outline: none;
 
 }
 
 
-.cab-back:is(:hover, :focus-visible) {
+.cab-back {
 
-    border-color: #9e1b1b;
-    color: #fff;
-    outline: none;
+    position: absolute;
+    top: 0.75rem;
+    left: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    height: 2.75rem;
+    padding: 0 1rem 0 0.8rem;
+    border-radius: 4px;
+    background: rgb(var(--night) / 0.6);
+    color: var(--chalk);
+    line-height: 1;
+    text-decoration: none;
+    white-space: pre;
+    pointer-events: auto;
+    transition: background 0.15s;
+
+}
+
+
+.cab-back::before {
+
+    content: "\2190";
+
+}
+
+
+.cab-back b {
+
+    font-weight: 600;
+
+}
+
+
+.cab-back:hover {
+
+    background: rgb(70 70 72 / 0.8);
+
+}
+
+
+.cab-back:focus-visible {
+
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
 
 }
 
@@ -63,11 +105,6 @@
     top: 0;
     left: 0;
     box-sizing: border-box;
-    margin: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
     transform-origin: 0 0;
     pointer-events: auto;
     visibility: hidden;
@@ -80,7 +117,7 @@
 
     visibility: visible;
     opacity: 1;
-    transition: opacity 0.1s;
+    transition: opacity 0.12s;
 
 }
 
@@ -89,8 +126,19 @@
 
 .cab-card {
 
-    width: 480px;
-    height: 128px;
+    width: 500px;
+    height: 157px;
+
+}
+
+
+.cab-card label {
+
+    position: absolute;
+    top: 15px;
+    left: 26px;
+    color: #55534e;
+    font-size: 29px;
 
 }
 
@@ -100,14 +148,10 @@
     box-sizing: border-box;
     width: 100%;
     height: 100%;
-    margin: 0;
-    padding: 0 64px 0 28px;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    color: #111;
-    font: 700 42px / 1 "Courier New", Courier, monospace;
-    outline: none;
+    padding: 36px 84px 0 26px;
+    font-size: var(--fit, 78px);
+    line-height: 1;
+    caret-color: var(--signal);
     appearance: none;
 
 }
@@ -115,9 +159,8 @@
 
 .cab-card input::placeholder {
 
-    color: #55524c;
-    font-weight: 400;
-    font-size: 34px;
+    color: #8a877f;
+    font-size: 58px;
     opacity: 1;
 
 }
@@ -130,22 +173,22 @@
 }
 
 
-/* the card has the keyboard: a line of stamp red to write on */
-.cab-card::before {
+/* the line one writes on, red while the card has the keyboard */
+.cab-card::after {
 
     content: "";
     position: absolute;
-    inset: auto 28px 24px;
+    inset: auto 26px 19px;
     height: 3px;
-    background: #5e5b54;
+    background: #b5b2a9;
 
 }
 
 
-.cab-card:focus-within::before {
+.cab-card:focus-within::after {
 
-    height: 5px;
-    background: #b3231f;
+    height: 4px;
+    background: var(--signal);
 
 }
 
@@ -153,15 +196,10 @@
 .cab-enter {
 
     position: absolute;
-    top: 0;
     right: 0;
-    width: 74px;
-    height: 100%;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: #111;
-    font: 700 46px / 1 "Courier New", Courier, monospace;
+    bottom: 22px;
+    width: 96px;
+    height: 88px;
     cursor: pointer;
 
 }
@@ -169,7 +207,20 @@
 
 .cab-enter::before {
 
-    content: "\2192";
+    content: "";
+    position: absolute;
+    inset: 22px 28px 22px 24px;
+    background: currentColor;
+    clip-path: polygon(0 42%, 68% 42%, 40% 12%, 52% 0, 100% 50%, 52% 100%, 40% 88%, 68% 58%, 0 58%);
+    transition: transform 0.12s;
+
+}
+
+
+.cab-enter:is(:hover, :focus-visible)::before {
+
+    background: var(--signal);
+    transform: translateX(5px);
 
 }
 
@@ -181,77 +232,42 @@
 }
 
 
-.cab-enter:is(:hover, :focus-visible) {
-
-    color: #b3231f;
-    outline: none;
-
-}
-
-
 .cab-pull {
 
-    width: 304px;
-    height: 88px;
+    width: 576px;
+    height: 96px;
     cursor: pointer;
 
 }
 
 
-/* a strip under the card: why the drawer is stuck. While it searches, a word on the card itself */
+/* why the drawer is stuck, under the card */
 .cab-note {
 
     position: absolute;
-    top: calc(100% + 20px);
-    left: 50%;
+    top: calc(100% + 118px);
+    left: -20px;
     display: flex;
     align-items: center;
-    gap: 16px;
+    justify-content: space-between;
+    gap: 20px;
+    box-sizing: border-box;
+    width: 540px;
     margin: 0;
-    padding: 8px 18px;
-    background: #d9d6cc;
-    box-shadow: 0 4px 12px rgb(0 0 0 / 0.6);
-    font-size: 25px;
+    padding: 18px 18px 18px 26px;
+    border-radius: 6px;
+    background: rgb(var(--night) / 0.92);
+    color: var(--chalk);
+    font-size: 31px;
     line-height: 1.2;
-    white-space: nowrap;
-    transform: translateX(-50%) rotate(-0.6deg);
 
 }
 
 
-.cab-note:has(span:empty) {
-
-    background: none;
-    box-shadow: none;
-
-}
-
-
-.cab-card[data-status="searching"] .cab-note {
-
-    top: 44px;
-    right: 26px;
-    left: auto;
-    padding: 0;
-    background: none;
-    box-shadow: none;
-    transform: none;
-
-}
-
-
-.cab-card[data-status="searching"] .cab-enter {
+.cab-card:not(.up, [data-status="failed"]) .cab-note,
+.cab-again[hidden] {
 
     display: none;
-
-}
-
-
-.cab-card[data-status="failed"] .cab-note {
-
-    width: 560px;
-    box-sizing: border-box;
-    white-space: normal;
 
 }
 
@@ -259,12 +275,11 @@
 .cab-again {
 
     flex: none;
-    padding: 12px 18px;
-    border: 0;
-    background: #9e1b1b;
-    color: #fff;
-    font: inherit;
-    font-weight: 700;
+    height: 72px;
+    padding: 0 22px !important;
+    border-radius: 6px !important;
+    background: var(--chalk) !important;
+    color: #131314 !important;
     cursor: pointer;
 
 }
@@ -272,42 +287,127 @@
 
 .cab-again:is(:hover, :focus-visible) {
 
-    background: #c22a24;
-    outline: 3px solid #141414;
-    outline-offset: -6px;
+    background: #fff !important;
+    outline: 4px solid var(--signal) !important;
+    outline-offset: 4px;
 
 }
 
 
-.cab-stamp,
-.cab-none {
+/* ---- in the window, while the drawer is out: what was asked, over what was found */
 
-    border: 5px solid #b3231f;
-    color: #b3231f;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    transform: rotate(-7deg);
+.cab-back,
+.cab-card.up {
+
+    z-index: 1;
 
 }
 
 
-.cab-stamp {
+.cab-card.up {
 
-    position: absolute;
-    top: 14px;
-    right: 24px;
-    padding: 4px 12px;
-    font-size: 32px;
-    pointer-events: none;
+    top: 0.75rem;
+    left: calc(50% - 13rem);
+    display: flex;
+    align-items: center;
+    width: 26rem;
+    height: 2.75rem;
+    border-radius: 4px;
+    background: #f3f0e9;
+    box-shadow: 0 4px 24px rgb(0 0 0 / 0.5);
 
 }
 
 
-.cab-card:not([data-status="failed"]) .cab-stamp,
-.cab-card[data-status="failed"] .cab-enter {
+.up label,
+.up:not(.changed) .cab-enter {
 
     display: none;
+
+}
+
+
+.up::before {
+
+    content: "";
+    flex: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-left: 0.8rem;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23131314' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='5.6'/%3E%3Cpath d='M12.5 12.5L18 18'/%3E%3C/svg%3E") center / contain no-repeat;
+
+}
+
+
+.cab-card.up::after {
+
+    inset: auto 0 0;
+    height: 3px;
+    border-radius: 0 0 4px 4px;
+    opacity: 0;
+
+}
+
+
+.cab-card.up:focus-within::after {
+
+    opacity: 1;
+
+}
+
+
+.up input {
+
+    flex: 1;
+    min-width: 0;
+    padding: 0 0.6rem;
+    font-size: var(--t-l);
+
+}
+
+
+.up input::placeholder {
+
+    font-size: var(--t-m);
+
+}
+
+
+.up .cab-note {
+
+    position: static;
+    flex: none;
+    width: auto;
+    padding: 0 0.9rem 0 0;
+    background: none;
+    color: #55534e;
+    font-size: var(--t-m);
+    white-space: nowrap;
+
+}
+
+
+.up.changed .cab-note {
+
+    display: none;
+
+}
+
+
+.up .cab-enter {
+
+    position: relative;
+    bottom: auto;
+    flex: none;
+    width: 3rem;
+    height: 100%;
+
+}
+
+
+.up .cab-enter::before {
+
+    inset: 0.8rem 0.9rem;
 
 }
 
@@ -323,29 +423,44 @@
 }
 
 
+/* (seen from above a tab is a quarter lower than it is: so are its measures in here, and letters keep their shape) */
 .cab-tab {
 
     display: grid;
-    align-content: center;
-    justify-items: start;
-    gap: 2px;
-    width: 314px;
-    height: 106px;
-    padding: 4px 16px 6px 24px;
-    /* the tab's two clipped corners */
-    clip-path: polygon(0 16px, 16px 0, 298px 0, 100% 16px, 100% 100%, 0 100%);
+    grid-template-columns: 56px minmax(0, 1fr) 138px;
+    align-items: center;
+    gap: 12px;
+    width: 566px;
+    height: 66px;
+    padding: 0 18px 5px !important;
     text-align: left;
-    line-height: 1.1;
-    outline: none;
+    line-height: 1;
     cursor: pointer;
+
+}
+
+
+/* the badge of the rank, from the row of eleven */
+.cab-tab i {
+
+    aspect-ratio: 112 / 92;
+    background: 0 0 / 1100% 100% no-repeat;
+
+}
+
+
+.cab-tab i[style] {
+
+    background-image: var(--ranks);
+    background-position: calc(var(--tier) * 10%) 0;
 
 }
 
 
 .cab-tab b {
 
-    max-width: 100%;
     overflow: hidden;
+    font-weight: 600;
     line-height: 1.2;
     text-overflow: ellipsis;
     white-space: pre;
@@ -356,8 +471,7 @@
 .cab-tab b.long {
 
     display: -webkit-box;
-    font-size: 23px;
-    line-height: 1;
+    line-height: 1.05;
     white-space: normal;
     overflow-wrap: anywhere;
     -webkit-box-orient: vertical;
@@ -368,16 +482,48 @@
 
 .cab-tab span {
 
-    color: #33312c;
-    font-size: 25px;
+    font-size: 26px;
+    font-feature-settings: "tnum";
+    text-align: right;
     white-space: nowrap;
 
 }
 
 
-.cab-tab:is(:hover, :focus-visible) {
+.cab-tab small {
 
-    box-shadow: inset 0 0 0 5px #b3231f;
+    display: block;
+    margin-top: 2px;
+    color: #55534e;
+    font-size: 21px;
+
+}
+
+
+.cab-tab span.none {
+
+    color: #6b6962;
+
+}
+
+
+/* who is chosen stands higher (the room's part) and has a red edge */
+.cab-tab::before {
+
+    content: "";
+    position: absolute;
+    inset: 4px auto 4px 5px;
+    width: 8px;
+    background: var(--signal);
+    transform: scaleY(0);
+    transition: transform 0.12s;
+
+}
+
+
+.cab-tab:is(:hover, :focus-visible)::before {
+
+    transform: none;
 
 }
 
@@ -388,16 +534,27 @@
 
     display: grid;
     align-content: center;
-    justify-items: center;
-    gap: 14px;
+    gap: 24px;
     width: 544px;
-    height: 400px;
-    padding: 20px 44px;
-    font-size: 27px;
-    line-height: 1.3;
-    text-align: center;
+    height: 310px;
+    padding: 24px 44px;
+    font-size: 34px;
+    line-height: 1.25;
     overflow-wrap: anywhere;
     outline: none;
+
+}
+
+
+.cab-slip b {
+
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 56px;
+    font-weight: 600;
+    line-height: 1.1;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
 
 }
 
@@ -405,23 +562,66 @@
 .cab-slip p {
 
     margin: 0;
+    color: #55534e;
 
 }
 
 
-.cab-none {
+/* ------------------------------------------------------------ narrow, and low */
 
-    padding: 4px 20px;
-    font-size: 52px;
+@media (max-width: 759px) {
+
+    .cab-back {
+
+        left: 0.75rem;
+
+    }
+
+
+    .cab-back span {
+
+        display: none;
+
+    }
+
+
+    .cab-card.up {
+
+        left: 6.25rem;
+        width: calc(100% - 7rem);
+
+    }
 
 }
 
 
-@media (aspect-ratio < 1/1) {
+/* as low as a phone on its side (LOW in godot/room/place.gd): no space over the drawer, but beside it */
+@media (min-aspect-ratio: 19/10) {
+
+    .cab-card.up {
+
+        top: 4.25rem;
+        left: 1.25rem;
+        width: 13.5rem;
+
+    }
+
+}
+
+
+/* and so small that a tab has one line */
+@media (min-aspect-ratio: 19/10) and (max-height: 499px) {
+
+    .cab-tab small {
+
+        display: none;
+
+    }
+
 
     .cab-tab span {
 
-        font-size: 27px;
+        font-size: 32px;
 
     }
 
@@ -430,7 +630,9 @@
 
 @media (prefers-reduced-motion: reduce) {
 
-    .cabinet .laid {
+    .cabinet .laid,
+    .cab-tab::before,
+    .cab-enter::before {
 
         transition: none;
 

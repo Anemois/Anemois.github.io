@@ -8,7 +8,7 @@
 //
 //   ONLY=pictures node dev/deadlock/godot.mjs   no test: the bare room from every place and halfway between some, to look at
 //   ONLY=visitor node dev/deadlock/godot.mjs    no test: the board with a lead pointed at (POINT=players), and the walk from it (MOVED=0.12,0.4: once the board has moved by so much of the window)
-//   ONLY=search node dev/deadlock/godot.mjs     no test: the filing cabinet at every step of a search (STEPS=type,twelve)
+//   ONLY=search node dev/deadlock/godot.mjs     no test: the filing cabinet at every step of a search (STEPS=type,twelve; AFTER=17 with STEPS=half: so many pictures after Enter)
 //   ONLY=carry node dev/deadlock/godot.mjs     no test: the folder on its way from the drawer to the desk and back (AT=20,50,-50: per cent of the way)
 //   ONLY=wall node dev/deadlock/godot.mjs      no test: the line-up at rest, sorting, with a name called, and someone picked (STEPS=rest,sort,call,step,
 //                                           back,list; FILES=<folder of record.mjs> for real numbers; the pictures are the real ones, heroart.mjs)
@@ -67,7 +67,7 @@ const server = http.createServer(async (req, res) => {
         const q = new URL(req.url, "http://x").searchParams.get("search_query");
         searched.push({q, t: Date.now()});
         await wait(now.search);
-        return q === "down" && !PEOPLE.down ? res.writeHead(500).end() : res.writeHead(200, {"content-type": "application/json"}).end(JSON.stringify((PEOPLE[q] || []).map((personaname, i) => ({account_id: 1000 + i, personaname, last_team_avg_badge: [114, 96, 0, 72, 55, 101, 34, 86, 0, 63, 115, 42][i]}))));
+        return q === "down" && !PEOPLE.down ? res.writeHead(500).end() : res.writeHead(200, {"content-type": "application/json"}).end(JSON.stringify((PEOPLE[q] || []).map((personaname, i) => ({account_id: 1000 + i, personaname, last_team_avg_badge: [114, 96, 0, 72, 55, 101, 34, 86, 0, 63, 115, 42][i], matches_played_last_30d: [212, 164, 131, 96, 88, 74, 61, 40, 22, 9, 1, 0][i]}))));
 
     }
     // players and matches: the fake API's own. Whoever a search found (1000 and up) has the games of its one busy player
@@ -664,7 +664,8 @@ const parts = {
                     await other.fill("#cab-name", text);
                     await other.waitForTimeout(700);
                     await rest(other, 0);
-                    await other.evaluate(() => (seen.until = () => document.querySelectorAll(".cab-tab.laid").length > 3));
+                    // (AFTER=: pictures after Enter; without it, once names can be read)
+                    await other.evaluate((n) => (seen.until = () => (n ? !!document.querySelector(".cab-card.up") && (seen.after = (seen.after || 0) + 1) > n : document.querySelectorAll(".cab-tab.laid").length > 3)), Number(process.env.AFTER || 0));
                     await other.keyboard.press("Enter");
                     await other.waitForFunction(() => seen.stop, null, {timeout: 20000}).catch(() => {});
                     await other.waitForTimeout(300);
@@ -807,7 +808,7 @@ const parts = {
             const c = new OffscreenCanvas(picture.width, picture.height).getContext("2d");
             c.drawImage(picture, 0, 0);
             const all = c.getImageData(0, 0, picture.width, picture.height), k = picture.width / innerWidth;
-            return [...document.querySelectorAll(".cab-tab.laid, .cab-card.laid")].map((el) => {
+            return [...document.querySelectorAll(".cab-tab.laid, .cab-card.laid:not(.up)")].map((el) => {
 
                 const m = new DOMMatrix(getComputedStyle(el).transform), w = el.offsetWidth, h = el.offsetHeight;
                 const lights = (du, dv) => {
@@ -836,15 +837,34 @@ const parts = {
             const name = size.join("x"), {tab, own, errors} = await visit("#/players/anem", {size, reducedMotion: "reduce"});
             expect(await room(tab) && await laid(tab, 12), `${name}: no twelve folders`);
             await rest(tab, 0);
-            await tab.addStyleTag({content: NOINK});
-            const at = await onTabs(tab, (await tab.screenshot()).toString("base64")), t = at.filter((x) => x.tab);
-            expect(at.length === 13 && at.every((x) => !x.off), `${name}: names beside their tabs: ${at.filter((x) => x.off).map((x) => `${x.name} ${x.off}`)}`);
-            expect(t.every(({box}) => box.x >= 0 && box.right <= size[0] && box.y >= 0 && box.bottom <= size[1]), `${name}: tabs outside the window`);
+            const style = await tab.addStyleTag({content: NOINK}), t = await onTabs(tab, (await tab.screenshot()).toString("base64"));
+            expect(t.length === 12 && t.every((x) => x.tab && !x.off), `${name}: names beside their tabs: ${t.filter((x) => x.off).map((x) => `${x.name} ${x.off}`)}`);
+            // the card is over them or beside them, never on one
+            const up = await tab.locator(".cab-card.up").boundingBox();
+            expect(t.every(({box}) => box.x >= 0 && box.right <= size[0] && box.y >= 0 && box.bottom <= size[1] && (box.y >= up.y + up.height - 1 || box.x >= up.x + up.width - 1)), `${name}: tabs outside the window or under the card`);
+            // letters as high as they are on the screen
+            const letters = (css) => tab.evaluate((css) => Math.min(...[...document.querySelectorAll(css)].map((el) => {
+
+                const on = el.closest(".cab-tab");
+                return parseFloat(getComputedStyle(el).fontSize) * on.getBoundingClientRect().height / on.offsetHeight;
+
+            })), css);
+            const [names, small] = [await letters(".cab-tab b:not(.long)"), await letters(".cab-tab small")];
+            console.log(`${name}: names of ${names.toFixed(1)} px and more, the smallest line ${small.toFixed(1)}`);
+            expect(size[1] < 500 || (names >= 16 && small >= 11.5), `${name}: names of ${names.toFixed(1)} px, the smallest line ${small.toFixed(1)}`);
             const low = Math.min(...t.map((x) => x.box.height)), narrow = Math.min(...t.map((x) => x.box.width));
             console.log(`${name}: the smallest tab is ${narrow.toFixed(0)} x ${low.toFixed(0)} px`);
             expect(low >= (size[1] < 500 ? 24 : 34) && narrow >= (size[1] < 500 ? 90 : 130), `${name}: tabs of ${narrow.toFixed(0)} x ${low.toFixed(0)} px`);
             const cut = await tab.evaluate(() => [...document.querySelectorAll(".cab-tab b")].filter((b) => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 6).map((b) => b.textContent));
             expect(!cut.length, `${name}: names cut off: ${cut}`);
+            // the drawer shut: what is typed lies on its card
+            await style.evaluate((el) => el.remove());
+            await tab.evaluate(() => (location.hash = "#/players"));
+            await place(tab, "cabinet");
+            await rest(tab, 0);
+            await tab.addStyleTag({content: NOINK});
+            const [card, more] = await onTabs(tab, (await tab.screenshot()).toString("base64"));
+            expect(card && !card.off && !more && card.box.x >= 0 && card.box.right <= size[0] && card.box.bottom <= size[1], `${name}: the name isn't on the drawer's card: ${JSON.stringify(card)}`);
             expect(!errors.length, `${name}: ${errors}`);
             await own.close();
 
@@ -894,10 +914,15 @@ const parts = {
             await tab.waitForTimeout(500);
             await rest(tab, 0);
             expect(Math.abs((await third.boundingBox()).width / wide - 1200 / 1440) < 0.02, "another window size: the names stay where they were");
+            // another name is asked for right where the first one stands now
+            await tab.fill(".cab-card.up input", "six");
+            await tab.click(".up .cab-enter");
+            expect(await laid(tab, 6) && await tab.locator(".cab-note").innerText() === "6 players", "another name, typed over the open drawer, isn't answered");
+            await rest(tab, 0);
             await third.click();
             expect(await until(tab, () => location.hash === "#/player/1003"), "a click doesn't open a folder");
             await tab.goBack();
-            await laid(tab, 12);
+            await laid(tab, 6);
             await tab.evaluate(() => document.querySelector("#office canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
             expect(await room(tab, "gone") && await paper(tab, ".pl-doc .folder") && await tab.evaluate(() => !document.querySelector(".cabinet")), "without the room the paper doesn't show the players again");
             expect(!errors.length, `hands: ${errors}`);
@@ -1512,8 +1537,8 @@ const parts = {
             expect(await place(tab, "cabinet"), `${w}px: the room wasn't told of a click on the page`);
             expect(await paper(tab, ".cab-card.laid"), `${w}px: the search doesn't open in the room`);
             expect(!errors.length, `${w}px: ${errors}`);
-            // (engine, its script, the room and its two pictures, and the wall of the line-up, as this is where it opened)
-            expect(asked().filter((n) => /\/(engine|web)\//.test(n)).length === 6, `${w}px: engine files asked for: ${asked().filter((n) => /\/(engine|web)\//.test(n))}`);
+            // (engine, its script, the room and its two pictures, and the wall of the line-up, as this is where it opened; and the badges, only since the cabinet)
+            expect(asked().filter((n) => /\/(engine|web)\//.test(n)).length === 7 && asked().filter((n) => n.endsWith("/ranks.webp")).length === 1, `${w}px: engine files asked for: ${asked().filter((n) => /\/(engine|web)\//.test(n))}`);
             await own.close();
 
         }

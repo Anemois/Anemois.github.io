@@ -399,7 +399,10 @@ Everything that goes into the room follows "Look". The moves, addresses, data an
     room; on a walk they stay pinned to the room's board. The hint under a name is a fact where one is known: who wins most, the newest pro match with its score and all
     twelve faces, the ladder's first, the newest patch's date. They travel in the index (0.1 KB). String, pins and tilt are gone
 16. **The cabinet.** A scanned or modelled steel cabinet; the name typed large; a folder's tab with name, rank and rank picture that read at 390 px
-    (they are 13 to 15 px now). Done when: twelve names read at both sizes, as fast as today
+    (they are 13 to 15 px now). Done when: twelve names read at both sizes, as fast as today. Status: done Dec 29, on claude-auto: names 31 px high at 1440, 23 at 390,
+    never one cut off, all twelve there about 0.35 s sooner. Changes to the text above: one row of folders read from the top down, not two columns; with the drawer out the card is a plain
+    field over it, where another name can be typed; a second small line says how many games they played in 30 days, as most namesakes have no rank. No filing cabinet
+    is among the free scans, so the body is still our own shape in scanned steel, but its brass (card holder and pull) is a scan's. The carton on top is gone
 17. **The desk and the folder.** Real wood, leather and paper; the hero's own art on the cover; the papers' type and spacing brought to "Look"
     (figures and headings in the new type, the typewriter only for running text). Done when: the first screen of a player's, a hero's and a match's file answers one question each in three seconds
 

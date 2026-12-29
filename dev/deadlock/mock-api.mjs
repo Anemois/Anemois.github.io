@@ -307,7 +307,7 @@ createServer(async (req, res) => {
             return send({ query: { normalized: titles.filter((t) => t.includes("_")).map((t) => ({ from: t, to: t.replace(/_/g, " ") })),
                 pages: Object.fromEntries(titles.map((t, i) => [String(-1 - i), /Test Item ([1-9]|10)( \(item\))?\.png$/.test(t) ? { title: t, imageinfo: [{ url: `https://cdn.deadlock.wiki/${t.slice(5).replace(/ /g, "_")}` }] } : { title: t, missing: "" }])) } });
         }
-        case "/v1/players/steam-search": return send([{ account_id: DLNS[0], personaname: "Test Pro", avatar: "", avatarmedium: "", last_team_avg_badge: 114 }]);
+        case "/v1/players/steam-search": return send([{ account_id: DLNS[0], personaname: "Test Pro", avatar: "", avatarmedium: "", last_team_avg_badge: 114, matches_played_last_30d: 37 }]);
         case "/v1/players/steam": return send(url.searchParams.get("account_ids").split(",").map((id) => ({ account_id: Number(id), personaname: `Player ${id}`, avatar: "", profileurl: "https://steamcommunity.com/profiles/x" })));
         // current ranks as the real list answers (badge 0 = no rank): account 22 is Eternus 4
         case "/v1/players/rank": return send(url.searchParams.get("account_ids").split(",").map((id) => ({ account_id: Number(id), badge: Number(id) === 22 ? 114 : 0, rank: 0, subrank: 0 })));

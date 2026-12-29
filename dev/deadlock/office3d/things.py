@@ -17,7 +17,7 @@ LEFT, RIGHT, BACK, FRONT, HIGH = -4.0, 4.0, -3.0, 6.0, 3.2
 WINDOW = (-2.75, -1.05, 1.0, 2.6)
 DOOR = (2.62, 3.5, 2.12)
 DESK = dict(at=(0.2, 0, 1.05), turn=PI + 0.06)
-CABINET = dict(at=(2.05, 0, BACK + 0.36), turn=-0.08)
+CABINET = dict(at=(2.0, 0, BACK + 0.36), turn=0.0)
 TOP = 0.76
 # the board's two shapes: {"wide": {...}, "tall": {...}}. Only one hangs at a time
 PLAN = json.loads((Path(__file__).parents[3] / "deadlock/next/boardplan.js").read_text("utf8").split("export const BOARD = ")[1].rstrip().rstrip(";"))
@@ -157,79 +157,85 @@ def boards(r):
 # ------------------------------------------------------------ the cabinet
 
 def cabinet(r):
-    w, d, h = 0.5, 0.66, 1.34
+    w, d, h = 0.46, 0.66, 1.34
     r.begin("cabinet", **CABINET, fine=1.5)
     r.box((w, h, d), STEEL, (0, h / 2 + 0.04, 0), round=0.006, grain="y")
     r.box((w - 0.05, 0.04, d - 0.05), IRON, (0, 0.02, 0))
     tall = h / 4
     for i in range(4):
         # the top one is a piece of its own: it slides out (search_drawer)
-        r.begin("cabinet" if i else "front", **CABINET, fine=1.5)
+        r.begin("cabinet" if i else "front", **CABINET, fine=1.5 if i else 2.4)
         drawer(r, 0.04 + h - tall / 2 - i * tall, tall, i == 0)
-    # on top: a carton of old cases
-    r.begin("cabinet", **CABINET, fine=1.2).model("cardboard_box_01", 500, (0.0, h + 0.047, -0.03), PI / 2 + 0.12, (0.92, 0.80, 0.92))
+
+
+# the card on the drawer that is searched: how wide, how high, how far above the drawer's middle
+CARD = (0.312, 0.098, 0.036)
 
 
 def drawer(r, y, tall, search):
     z = 0.33
-    r.box((0.46, tall - 0.022, 0.022), STEEL.but(tone=0.145), (0, y, z + 0.011), round=0.007, steps=2, grain="y")
-    cw, ch, cy = (0.3, 0.08, 0.05) if search else (0.12, 0.05, 0.055)
-    r.box((cw + 0.022, ch + 0.022, 0.006), BRASS, (0, y + cy, z + 0.024), round=0.002)
-    r.plane(cw, ch, PAPER if search else PAPER.but(tone=0.36), (0, y + cy, z + 0.0275))
-    py = y - (0.085 if search else 0.05)
-    # a cupped pull
-    r.bent([(-0.075, py, z + 0.022), (-0.066, py, z + 0.046), (-0.03, py, z + 0.054), (0.03, py, z + 0.054), (0.066, py, z + 0.046), (0.075, py, z + 0.022)], 0.009, BRASS, 8, flat=1.7, smooth=1)
+    r.box((0.426, tall - 0.018, 0.022), STEEL.but(tone=0.145), (0, y, z + 0.011), round=0.005, steps=2, grain="y")
+    cw, ch, up = CARD if search else (0.12, 0.046, 0.045)
+    r.plane(cw + 0.004, ch + 0.004, PAPER if search else PAPER.but(tone=0.30), (0, y + up, z + 0.0228))
+    fitting(r, y + up, z + 0.022, cw, ch, 0.86)
+
+
+def fitting(r, y, z, wide, high, size):
+    """The brass that holds a drawer's card, with the pull under it: a scan's, whose middle is drawn out until the card fits. `y`: the
+    card's middle; `size`: of what isn't drawn out."""
+    # in the scan's own metres: the window's half width, its lower and upper edge, and the drawer's front
+    half, low, top, front = 0.058, 0.359, 0.402, 0.433
+    grown = high - (top - low) * size
+    def fit(v):
+        x = v.co.x * size + math.copysign(max(0.0, wide / 2 - half * size), v.co.x) if abs(v.co.x) > 0.05 else v.co.x * wide / 2 / half
+        up = (v.co.y - low) * size + (grown if v.co.y > (low + top) / 2 else 0.0)
+        return Vector((x, y - high / 2 + up, z + (v.co.z - front) * size))
+    # (the drawer's own front reaches farther to the side)
+    r.piece_of("vintage_wooden_drawer_01", ["vintage_wooden_drawer_01_drawer05"], lambda at: abs(at.x) < 0.12 and at.z > front - 0.001, fit, BRASS.but(tone=0.17))
 
 
 # the drawer that is searched, in the cabinet's axes: its middle's height, how far it slides out and how deep it is
 # (godot/stations/cabinet/cabinet.gd has the same numbers, held to these by test/run.gd)
-SEARCH_Y, OUT, DEEP = 1.2125, 0.56, 0.60
+SEARCH_Y, OUT, DEEP = 1.2125, 0.62, 0.64
 # a folder: how wide, how high without its tab, the tab, and how far it leans back
-FOLDER = dict(wide=0.40, high=0.21, tab=0.066, lean=0.314)
+FOLDER = dict(wide=0.366, high=0.22, tab=0.057, lean=0.314)
 
 
 def search_drawer(r):
     """The box behind the top drawer's front, modelled and lit pulled out (group `open`, bake.py), and what stands in it: Godot
     sets the folders up by itself, so they have no painted light."""
-    y, z, half = SEARCH_Y, 0.33 + OUT, 0.215
+    y, z, half = SEARCH_Y, 0.33 + OUT, 0.197
     # the cabinet is solid: the drawer comes out of a black mouth
     r.begin("cabinet", **CABINET, fine=0.5)
-    r.plane(0.44, 0.296, Look("plain", 0.0), (0, y, 0.3304))
+    r.plane(0.41, 0.30, Look("plain", 0.0), (0, y, 0.3304))
     inner, top, low = STEEL.but(tone=0.10, gloss=0.3), y + 0.085, y - 0.142
     r.begin("open/box", **CABINET, fine=2.0)
     r.box((2 * half, 0.008, DEEP), inner, (0, low, z - DEEP / 2), grain="z")
     for s in (-1, 1):
         r.box((0.008, top - low, DEEP), inner, (s * half, (top + low) / 2, z - DEEP / 2), grain="z")
         # the rail that hanging files run on
-        r.box((0.014, 0.010, DEEP - 0.01), BRASS.but(tone=0.34), (s * (half - 0.004), top + 0.003, z - DEEP / 2), round=0.003, grain="z")
+        r.box((0.012, 0.010, DEEP - 0.01), BRASS.but(tone=0.26), (s * (half - 0.003), top + 0.003, z - DEEP / 2), round=0.003, grain="z")
     r.box((2 * half, top - low, 0.008), inner, (0, (top + low) / 2, z - DEEP + 0.004))
     # the front's inside, with its folded edge
-    r.box((0.44, 0.286, 0.010), inner, (0, y, z - 0.006), round=0.003)
+    r.box((0.41, 0.286, 0.010), inner, (0, y, z - 0.006), round=0.003)
     r.box((2 * half, 0.012, 0.022), inner, (0, y + 0.118, z - 0.016), round=0.003)
-    # the plate the folders lean on, and the rod it slides on
-    lean, up = FOLDER["lean"], 0.20
-    foot = z - OUT + 0.090
-    r.box((0.37, up, 0.006), STEEL.but(tone=0.14, gloss=0.45), (0, low + 0.006 + up / 2 * math.cos(lean), foot - 0.008 - up / 2 * math.sin(lean)), (-lean, 0, 0), round=0.0025, grain="x")
     r.rod((0, low + 0.012, z - DEEP + 0.01), (0, low + 0.012, z - 0.012), 0.005, BRASS, 8)
     folders(r)
     case(r)
 
 
 def folders(r):
-    """A folder with its tab on the left and one with it on the right, and the card that stands there when nobody was found.
-    Each with its foot at the origin, upright."""
+    """A folder, its tab nearly as wide as itself so that a whole name and a rank stand on it, and the card that stands there when nobody
+    was found. Each with its foot at the origin, upright."""
     w, h, tab = FOLDER["wide"], FOLDER["high"], FOLDER["tab"]
     board, label = Look("leather", 0.155, size=0.5), Look("plaster", 0.66, size=0.9)
-    for name, side in (("left", -1), ("right", 1)):
-        r.begin(f"folder/{name}")
-        x0, x1 = sorted((side * (w / 2 - 0.001), side * 0.003))
-        c = 0.010
-        edge = [(-w / 2, 0), (w / 2, 0), (w / 2, h - 0.004), (w / 2 - 0.004, h)] + [(x1, h), (x1, h + tab - c), (x1 - c, h + tab), (x0 + c, h + tab), (x0, h + tab - c), (x0, h)] + [(-w / 2 + 0.004, h), (-w / 2, h - 0.004)]
-        edge = [p for i, p in enumerate(edge) if i == 0 or math.dist(p, edge[i - 1]) > 0.0035]
-        r.cutout(edge, 0.0016, board, (0, 0, -0.0016))
-        r.box((w - 0.024, h - 0.014, 0.004), PAPER.but(tone=0.5), (0, (h - 0.014) / 2 + 0.004, 0.0022), bake=False)
-        r.cutout([(-w / 2, 0), (w / 2, 0), (w / 2, h - 0.016), (w / 2 - 0.006, h - 0.010), (-w / 2 + 0.006, h - 0.010), (-w / 2, h - 0.016)], 0.0016, board.but(tone=0.13), (0, 0, 0.0045))
-        r.box((x1 - x0 - 0.014, tab - 0.010, 0.0006), label, ((x0 + x1) / 2, h + tab / 2 - 0.0005, 0.0004), bake=False)
+    r.begin("folder/one")
+    x, c = w / 2 - 0.006, 0.007
+    edge = [(-w / 2, 0), (w / 2, 0), (w / 2, h), (x, h), (x, h + tab - c), (x - c, h + tab), (-x + c, h + tab), (-x, h + tab - c), (-x, h), (-w / 2, h)]
+    r.cutout(edge, 0.0016, board, (0, 0, -0.0016))
+    r.box((w - 0.024, h - 0.014, 0.004), PAPER.but(tone=0.5), (0, (h - 0.014) / 2 + 0.004, 0.0022), bake=False)
+    r.cutout([(-w / 2, 0), (w / 2, 0), (w / 2, h - 0.016), (w / 2 - 0.006, h - 0.010), (-w / 2 + 0.006, h - 0.010), (-w / 2, h - 0.016)], 0.0016, board.but(tone=0.13), (0, 0, 0.0045))
+    r.box((2 * x - 0.008, tab - 0.006, 0.0006), label, (0, h + tab / 2 - 0.0005, 0.0004), bake=False)
     r.begin("folder/slip")
     r.cutout([(-0.17, 0), (0.17, 0), (0.17, 0.238), (0.158, 0.25), (-0.158, 0.25), (-0.17, 0.238)], 0.0016, label, (0, 0, 0))
 
@@ -241,9 +247,9 @@ def case(r):
     board, label = Look("leather", 0.155, size=0.5), Look("plaster", 0.66, size=0.9)
     r.begin("case/back").cutout([(-w / 2, 0), (w / 2, 0), (w / 2, h - 0.004), (w / 2 - 0.004, h), (-w / 2 + 0.004, h), (-w / 2, h - 0.004)], 0.0016, board, (0, 0, -0.0016))
     # the tab about its own middle, its foot at the back's edge
-    half = w / 4 - 0.002
+    half = w / 2 - 0.006
     r.begin("case/tab").cutout([(-half, -0.006), (half, -0.006), (half, tab - c), (half - c, tab), (-half + c, tab), (-half, tab - c)], 0.0016, board, (0, 0, -0.0016))
-    r.box((2 * half - 0.014, tab - 0.010, 0.0006), label, (0, tab / 2 - 0.0005, 0.0004), bake=False)
+    r.box((2 * half - 0.008, tab - 0.006, 0.0006), label, (0, tab / 2 - 0.0005, 0.0004), bake=False)
     # one sheet of 1 x 1 m: it is made as large as the page's own paper
     r.begin("case/paper").plane(1, 1, PAPER.but(tone=0.72), (0, 0, 0), bake=False)
     r.begin("case/front")

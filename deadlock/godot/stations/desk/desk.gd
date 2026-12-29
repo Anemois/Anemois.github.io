@@ -7,9 +7,9 @@ extends Node3D
 signal laid(papers: Dictionary)
 
 ## as modelled in dev/deadlock/office3d/things.py (case, folders): along the spine, across, the tab
-const WIDE := 0.40
-const HIGH := 0.21
-const TAB := 0.066
+const WIDE := 0.366
+const HIGH := 0.22
+const TAB := 0.057
 ## how far the board shows round the papers, and the sheet's width at most: the eye comes nearer for a small one
 const EDGE := 0.011
 const PAGE := 0.39
@@ -111,7 +111,6 @@ func open(message: Dictionary) -> void:
 		_drawn = kept != null
 		if _drawn:
 			_from = kept.global_transform
-			_side(int(message.from))
 		_hands = _lineup.lend(int(message.get("line", -1)))
 	elif _slot:
 		_from = _slot.global_transform
@@ -146,7 +145,6 @@ func stood(i: int) -> void:
 	_slot = _cabinet.lend(i)
 	if not _slot:
 		return
-	_side(i)
 	_drawn = true
 	_known = 0.0
 	_know = create_tween()
@@ -251,11 +249,6 @@ func _show(on: bool) -> void:
 	_shadow.visible = on
 
 
-# the tab on the left or on the right, as that folder has it in the drawer
-func _side(i: int) -> void:
-	_part.tab.set_meta("side", -1.0 if i % 2 == 0 else 1.0)
-
-
 # ------------------------------------------------------------ where it is
 
 func _pose() -> void:
@@ -317,9 +310,10 @@ func _shape(size: Vector2) -> void:
 	var grown := Vector3(size.y / WIDE, size.x / HIGH, 1)
 	_part.back.scale = grown
 	_part.front.scale = grown
-	var side: float = _part.tab.get_meta("side", -1.0)
-	_part.tab.position = Vector3(side * size.y / 4, size.x, 0)
-	_part.tab.scale = Vector3(size.y / WIDE, lerpf(1.0, 0.72, smoothstep(0.5, 1.0, _way)), 1)
+	# (as wide as the folder in the drawer; on the desk it is no more than a tab at the page's edge)
+	var small := smoothstep(0.5, 1.0, _way)
+	_part.tab.position = Vector3(-size.y / 4 * small, size.x, 0)
+	_part.tab.scale = Vector3(size.y / WIDE * lerpf(1.0, 0.5, small), lerpf(1.0, 0.8, small), 1)
 	# (the sheet lies on its face: its own up is the page's top, the spine on its left)
 	var edge := Vector2(EDGE, EDGE) * smoothstep(0.3, 0.9, _way) + Vector2(0.006, 0.010) * (1.0 - smoothstep(0.3, 0.9, _way))
 	_part.paper.transform = Transform3D(Basis(Vector3.UP * (size.x - 2 * edge.x), Vector3.LEFT * (size.y - 2 * edge.y), Vector3.BACK), Vector3(0, size.x / 2, 0.0016))
@@ -348,7 +342,7 @@ func _lay() -> void:
 	if _open < 0.45 or rest:
 		var tab: MeshInstance3D = _part.tab
 		if seen.call(_case, Vector3.BACK):
-			var box := Rect2(-WIDE / 4 + 0.003, 0, WIDE / 2 - 0.006, TAB)
+			var box := Rect2(-WIDE / 2 + 0.006, 0, WIDE - 0.012, TAB)
 			papers.tab = _upright(camera, tab, box, 0.0008)
 			for i in papers.tab.size():
 				if rest and (papers.tab[i] < 0.0 or papers.tab[i] > 1.0):

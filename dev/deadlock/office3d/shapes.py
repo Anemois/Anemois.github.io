@@ -171,6 +171,25 @@ class Room:
             self.add(bm, Look(scans.MODELS[name][0], tone, gloss), at, turn, uv="own", angle=40)
         return self
 
+    def piece_of(self, name, only, keep, fit, look):
+        """Some of a scanned model's shape, in a surface of ours. `keep`: whether the middle of a part that hangs together belongs to it;
+        `fit`: where a point of it goes."""
+        bm = bmesh.new()
+        bm.from_mesh(_model(name, 10 ** 6, tuple(only)))
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+        left = set(bm.verts)
+        while left:
+            part, new = set(), {left.pop()}
+            while new:
+                part |= new
+                new = {e.other_vert(v) for v in new for e in v.link_edges} - part
+            left -= part
+            if not (all(keep(v.co) for v in part)):
+                bmesh.ops.delete(bm, geom=list(part), context="VERTS")
+        for v in bm.verts:
+            v.co = fit(v)
+        return self.add(bm, look, angle=40)
+
     def turned(self, outline, look, at=(0, 0, 0), turn=(0, 0, 0), sides=20, squash=1.0, bend=None, angle=35, grain="y"):
         """Turned on a lathe about y. `outline`: [(radius, y)...] from the bottom up."""
         bm = bmesh.new()

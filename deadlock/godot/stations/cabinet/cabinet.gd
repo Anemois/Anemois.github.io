@@ -7,20 +7,26 @@ signal laid(papers: Dictionary)
 
 ## the same as in dev/deadlock/office3d/things.py: the drawer's middle, how far it slides out, the cabinet's face, a folder
 const MIDDLE := 1.2125
-const OUT := 0.56
+const OUT := 0.62
 const FACE := 0.33
-const WIDE := 0.40
-const HIGH := 0.21
-const TAB := 0.066
+const WIDE := 0.366
+const HIGH := 0.22
+const TAB := 0.057
 const LEAN := 0.314
+## the card on its front: how wide, how high, how far above the middle
+const CARD := Vector3(0.312, 0.098, 0.036)
 ## where the first folder's foot stands with the drawer out, the last one's, and the widest gap
-const FIRST := FACE + 0.092
-const LAST := FACE + OUT - 0.030
+const FIRST := FACE + 0.1
+const LAST := FACE + OUT - 0.022
 const GAP := 0.085
+## the eye is over the drawer's front: the farther back, the more a folder covers of the one behind it. So the first gap is this much
+## wider than the middle one, and the last as much narrower
+const WIDER := 0.16
 const FOOT := MIDDLE - 0.137
 
-## seconds: out, in, one folder up, between two of them
-const PULL := 0.62
+## seconds: out (after a moment, in step with the eye that rises over it: any sooner and its front would fill the window), in, one folder up, between two of them
+const PULL := 0.70
+const AFTER := 0.12
 const PUSH := 0.42
 const RISE := 0.24
 const NEXT := 0.022
@@ -84,7 +90,9 @@ func visit(place: String, cut := false) -> void:
 		return skip()
 	_slide = create_tween()
 	var move := _slide.tween_method(_slid, _out, goal, (PULL if pulled else PUSH) * maxf(0.4, absf(goal - _out)))
-	move.set_ease(Tween.EASE_OUT if pulled else Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
+	move.set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE if pulled else Tween.TRANS_CUBIC)
+	if pulled and _out == 0.0:
+		move.set_delay(AFTER)
 
 
 ## What stands in the drawer: `n` folders, or with `none` the card that says nobody was found. In a shut drawer they stand
@@ -197,11 +205,12 @@ func _put(n: int, none: bool, rise: bool) -> void:
 	_stand = create_tween().set_parallel() if rise and count else null
 	for i in count:
 		var one := MeshInstance3D.new()
-		one.mesh = (_still.get_node("Folder/" + ("slip" if none else "left" if i % 2 == 0 else "right")) as MeshInstance3D).mesh
+		one.mesh = (_still.get_node("Folder/" + ("slip" if none else "one")) as MeshInstance3D).mesh
 		one.material_override = _own(i, count)
 		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# (the box was modelled pulled out, the drawer's own middle is where it is shut)
-		one.set_meta("z", (FIRST + (0.09 if count == 1 else 0.0) + i * gap) - OUT)
+		var far := float(i) / maxf(1.0, count - 1)
+		one.set_meta("z", FIRST + (0.0 if count > 1 else 0.2 if none else 0.09) + (far + WIDER * far * (1.0 - far)) * gap * (count - 1) - OUT)
 		one.visible = _out > 0.0
 		_drawer.add_child(one)
 		_files.append(one)
@@ -248,10 +257,10 @@ func _lay() -> void:
 	var camera := get_viewport().get_camera_3d()
 	var files := []
 	for i in _files.size():
-		files.append([] if _none or i == _lent or not _seen(camera, i) else _corners(camera, _files[i], _side(i) * (WIDE / 4 + 0.001), HIGH + TAB / 2, WIDE / 2 - 0.004, TAB, 0.002))
+		files.append([] if _none or i == _lent or not _seen(camera, i) else _corners(camera, _files[i], 0, HIGH + TAB / 2, WIDE - 0.012, TAB, 0.002))
 	var papers := {
-		"card": _corners(camera, _drawer, 0, MIDDLE + 0.05, 0.30, 0.08, FACE + 0.0285),
-		"pull": _corners(camera, _drawer, 0, MIDDLE - 0.085, 0.19, 0.055, FACE + 0.05),
+		"card": _corners(camera, _drawer, 0, MIDDLE + CARD.z, CARD.x, CARD.y, FACE + 0.0235),
+		"pull": _corners(camera, _drawer, 0, MIDDLE - 0.043, 0.36, 0.06, FACE + 0.05),
 		"files": files,
 		"slip": _corners(camera, _files[0], 0, 0.125, 0.34, 0.25, 0.002) if _none and _files and _seen(camera, 0) else [],
 	}
@@ -259,10 +268,6 @@ func _lay() -> void:
 	if now != _last:
 		_last = now
 		laid.emit(papers)
-
-
-func _side(i: int) -> int:
-	return -1 if i % 2 == 0 else 1
 
 
 # four corners of a flat thing on `what`, as shares of the screen; none if one of them is behind the eye
@@ -281,17 +286,14 @@ func _corners(camera: Camera3D, what: Node3D, x: float, y: float, w: float, h: f
 # whether nothing covers folder i's tab: neither the cabinet, nor the drawer's front, nor the folders before it
 func _seen(camera: Camera3D, i: int) -> bool:
 	var one := _files[i]
-	var x := 0.0 if _none else _side(i) * WIDE / 4
 	var top := 0.25 if _none else HIGH + TAB
 	# (a folder held up covers a little of the one behind it, and that is fine)
 	var spare := 0.4 if _touched >= 0 else 0.12
-	var low := one.to_global(Vector3(x, 0.06 if _none else HIGH + TAB * spare, 0))
-	if to_local(one.to_global(Vector3(x, top, 0))).z < FACE or camera.is_position_behind(low):
+	var low := one.to_global(Vector3(0, 0.06 if _none else HIGH + TAB * spare, 0))
+	if to_local(one.to_global(Vector3(0, top, 0))).z < FACE or camera.is_position_behind(low):
 		return false
 	var line := camera.unproject_position(low).y
-	var before: Array[Vector3] = [_drawer.to_global(Vector3(x, MIDDLE + 0.156, FACE))]
+	var before: Array[Vector3] = [_drawer.to_global(Vector3(0, MIDDLE + 0.156, FACE))]
 	if i + 1 < _files.size():
-		before.append(_files[i + 1].to_global(Vector3(x, HIGH, 0)))
-	if i + 2 < _files.size():
-		before.append(_files[i + 2].to_global(Vector3(x, HIGH + TAB, 0)))
+		before.append(_files[i + 1].to_global(Vector3(0, HIGH + TAB, 0)))
 	return before.all(func(edge: Vector3) -> bool: return camera.is_position_behind(edge) or camera.unproject_position(edge).y >= line)

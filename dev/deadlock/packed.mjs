@@ -22,7 +22,7 @@ export const GODOT = /window\.godot = (\{.*\});/;
 export function godotFiles(root) {
 
     const named = (name) => `./${name}?v=${createHash("sha256").update(fs.readFileSync(path.join(root, "deadlock", name))).digest("hex").slice(0, 8)}`;
-    return {js: named("engine/index.js"), wasm: named("engine/index.wasm.gz"), pck: named("web/index.pck"), light: named("web/light.webp"), skins: named("web/skins.webp"), lineup: named("web/lineup.webp"), still: {wide: named("web/still-wide.webp"), tall: named("web/still-tall.webp")}, leads: named("web/leads.webp"), font: named("next/css/fonts/barlow-condensed-600.woff2")};
+    return {js: named("engine/index.js"), wasm: named("engine/index.wasm.gz"), pck: named("web/index.pck"), light: named("web/light.webp"), skins: named("web/skins.webp"), lineup: named("web/lineup.webp"), still: {wide: named("web/still-wide.webp"), tall: named("web/still-tall.webp")}, leads: named("web/leads.webp"), ranks: named("web/ranks.webp"), font: named("next/css/fonts/barlow-condensed-600.woff2")};
 
 }
 

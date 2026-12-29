@@ -25,6 +25,7 @@ const folderOf = (p) => ({
     name: p.personaname || `Account ${p.account_id}`,
     avatar: p.avatarmedium || p.avatar || "",
     badge: p.last_team_avg_badge || 0, // average rank of their last team, 0 when unknown
+    games: p.matches_played_last_30d ?? null, // null: an answer without it
 });
 
 

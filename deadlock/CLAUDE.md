@@ -105,6 +105,10 @@ opens the sources unpacked.
   things and says with every picture where they lie (`papers`: four corners each, as shares of the window); `next/lay.js` bends
   the HTML onto them. Text has a size of its own, 1600 px a metre, never one worked out from the window. What is covered
   is told as `[]`, as HTML would lie over whatever covers it.
+- **The cabinet** is looked at straight on, so the name typed on its card stands level and large. With the drawer out the card is a plain field at the window's
+  upper edge (`.cab-card.up`; it flies there, `layCard` in `cabinet.js`), over one row of folders, a name to each: a list is read down, never in a zigzag. A tab is seen from above
+  and looks a quarter lower than it is, so its measures in `css/cabinet.css` are that much lower too: give the letters their shape back when the eye (`drawer` in `room.tscn`) or `LEAN` changes.
+  A name is told as laid only once no folder before it covers its lines (`_seen`). The badges are one row, `web/ranks.webp` (`boardart.py`); the games of 30 days tell namesakes without a rank apart.
 - **The cabinet's drawer** is modelled twice over: its front shut, with the room, and the box behind it pulled out (group `open` in
   `bake.py`), each lit as it is seen. The folders have no painted light (`stations/cabinet/folder.gdshader`). New parts
   go last in `things.py`: `shapes.chance` gives every part its place on its skin in turn, and one more in the middle changes all after it.
@@ -125,6 +129,8 @@ opens the sources unpacked.
   the plinths before them from any distance (`_measure`). **Where each of a crowd stands goes to the shader as a list of uniforms** (`Crowd`): our web
   engine garbles a MultiMesh whose places or visible count change after its first picture. A picture is asked for only once the line rests with its
   hero in view. `station.takes` says which addresses stay a paper (the full list).
+- **Part of a scan in a surface of ours**: `Room.piece_of` takes some of a model's shape and puts every point where it is told, so its middle can be drawn out (`fitting` in `things.py`: one
+  brass pull for a wide card and for small ones). It is sharp from near, where a model's own small picture isn't.
 - **What moves** is a node of its own under `room.tscn` with an ordinary material, on layer 2: the lamps under `Lamps` shine only there, as
   strong as the painted light. Take its still twin out of `things.py` (a drawer that opens) and make the light again.
 - A place is a `Place` marker under `Places`: where the thing stands, in the same axes as its station in `next/office/`, and what has to

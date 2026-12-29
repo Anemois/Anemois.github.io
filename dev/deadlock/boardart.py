@@ -2,6 +2,7 @@
 """The small pictures of the board's leads, from the game's own art: deadlock/web/leads.webp, one cell a lead in the order
 of CELLS (css/board.css shows them), and the blacked-out person of the player search as one SVG path, printed for SUSPECT in
 deadlock/next/papers/clues.js. The heroes who win and the players of the newest match are no part of it: the page has those live.
+And deadlock/web/ranks.webp, the badges of the eleven ranks in a row, lowest first (css/cabinet.css).
 
     pip install pillow numpy opencv-python-headless
     python3 dev/deadlock/boardart.py          fetches ten pictures once (kept in /tmp/deadlock-boardart), then a second
@@ -86,12 +87,24 @@ def board():
 
 
 def leaderboard():
-    c, picture = cell(), got("ranks/rank11_lg.webp")
+    return fitted("ranks/rank11_lg.webp", W, H)
+
+
+def fitted(name, w, h):
+    """A picture without its empty edges, as large as it goes, in the middle."""
+    on, picture = Image.new("RGBA", (w, h)), got(name)
     picture = picture.crop(picture.getbbox())
-    k = min(W / picture.width, H / picture.height)
+    k = min(w / picture.width, h / picture.height)
     picture = picture.resize((round(picture.width * k), round(picture.height * k)), Image.LANCZOS)
-    c.alpha_composite(picture, ((W - picture.width) // 2, (H - picture.height) // 2))
-    return c
+    on.alpha_composite(picture, ((w - picture.width) // 2, (h - picture.height) // 2))
+    return on
+
+
+def ranks(w=112, h=92):
+    sheet = Image.new("RGBA", (w * 11, h))
+    for i in range(11):
+        sheet.paste(fitted(f"ranks/rank{i + 1:02}_lg.webp", w, h), (i * w, 0))
+    return sheet
 
 
 def patches():
@@ -133,4 +146,7 @@ if __name__ == "__main__":
         sheet.paste(globals()[name](), (i * W, 0))
     file = ROOT / "deadlock/web/leads.webp"
     sheet.save(file, quality=66, alpha_quality=70, method=6)
+    badges = ROOT / "deadlock/web/ranks.webp"
+    ranks().save(badges, quality=72, alpha_quality=80, method=6)
+    print(f"web/ranks.webp is {badges.stat().st_size / 1e3:.0f} KB")
     print(f"web/leads.webp is {file.stat().st_size / 1e3:.0f} KB\n{suspect()}")

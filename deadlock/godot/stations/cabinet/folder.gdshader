@@ -13,7 +13,7 @@ const vec3 LAMP = vec3(-0.158, 0.841, 0.517);
 const float STRONG = 1.2;
 const float WALLS = 0.05;
 // a folder's height without its tab (things.py)
-const float HIGH = 0.21;
+const float HIGH = 0.22;
 
 varying vec3 facing;
 varying float up;

@@ -3,6 +3,9 @@ extends Marker3D
 ## Where something in the room stands, and how it is looked at. The marker lies at the thing's foot, its +z toward
 ## whoever looks; everything below is in its own axes, the same as that station had in the three.js office.
 
+## a screen this much wider than high
+const LOW := 1.9
+
 ## the middle of what is looked at, and the way the eye looks at it
 @export var middle := Vector3(0, 1.5, 0)
 @export var way := Vector3(0, 0, -1)
@@ -15,6 +18,8 @@ extends Marker3D
 @export var tall_middle := Vector3.ZERO
 @export var tall_way := Vector3.ZERO
 @export_group("")
+## how much of it has to fit on a screen as low as a phone on its side, where the page has its controls beside it (css/cabinet.css); as above at (0, 0)
+@export var low_hold := Vector2.ZERO
 ## the eye stays this far away and the lens changes instead (0: the eye steps back until it fits)
 @export var stay := 0.0
 @export var tall_stay := 0.0
@@ -25,7 +30,7 @@ extends Marker3D
 ## Where the eye is, what it looks at and its lens, on a screen this wide for its height.
 func view(aspect: float) -> Dictionary:
 	var tall := aspect < 1.0 and tall_hold != Vector2.ZERO
-	var size := tall_hold if tall else hold
+	var size := tall_hold if tall else low_hold if aspect > LOW and low_hold != Vector2.ZERO else hold
 	var look := to_global(tall_middle if tall else middle)
 	var along := (global_basis * (tall_way if tall and tall_way != Vector3.ZERO else way)).normalized()
 	# half the height that must be seen

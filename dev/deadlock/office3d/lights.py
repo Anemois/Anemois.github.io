@@ -48,7 +48,7 @@ def light():
     spot("chair", (-1.1, 1.75, 2.4), (0.1, 0.85, 0.1), 45, 40, 0.9, 0.25)
     # and the street through the blinds, on the wall beside the board
     spot("street", (-8.2, 2.9, 2.36), (LEFT, 1.8, -1.9), 7000, 34, 0.15, 0.03)
-    spot("cabinet", (1.75, 3.0, -1.0), (2.05, 1.05, -2.35), 60, 34, 0.7)
+    spot("cabinet", (1.7, 3.0, -1.0), (2.0, 1.05, -2.35), 60, 34, 0.7)
     # what the walls give back in a real room, so that nothing on a walk is a black hole
     spot("fill", (0.3, 3.1, 5.6), (0.2, 0.5, 0.8), 170, 100, 1.0, 0.8)
     # one for every place that has something to show later

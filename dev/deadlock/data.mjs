@@ -667,6 +667,7 @@ try {
             const now = await neu.players.findPlayers(api, text, {cache: neu.cache.makeCache()});
             same(now.kind, "found", `search "${text}": the new code found nothing`);
             same(now.players?.map((p) => [p.id, p.name, p.badge]), (was.caught || []).map((p) => [p.account_id, p.personaname, p.last_team_avg_badge || 0]), `search "${text}": different players`);
+            same(now.players?.[0].games, 37, `search "${text}": the games of 30 days, which tell namesakes apart, are missing`);
 
         }
         for(const text of ["76561198000000000", "[U:1:12345]"]) {
@@ -683,6 +684,8 @@ try {
         expect(/No players found/.test(wasDown.html), "search: today's page no longer hides a failed search (the test needs a look)");
         expect(nowDown.kind === "failed" && nowDown.error, "search: a failed search is not told apart from no results");
         const nobody = await neu.players.findPlayers({get: async () => []}, "zzz");
+        const short = await neu.players.findPlayers({get: async () => [{account_id: 5, personaname: "x"}]}, "x");
+        same(short.players[0].games, null, "search: an answer without games isn't told from none played");
         same(nobody.kind, "none", "search: an empty answer is not 'none'");
         same((await neu.players.findPlayers(api, "   ")).kind, "empty", "search: blank text is not 'empty'");
         console.log("search: names, ids, no results and a failed search");

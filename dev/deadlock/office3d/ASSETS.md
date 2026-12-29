@@ -17,7 +17,8 @@ Fetched by `assets.py`, cut down and photographed by `lineup.py` (the line-up) a
 | `mid_century_lounge_chair` (model) | https://polyhaven.com/a/mid_century_lounge_chair | CC0 | the detective's chair |
 | `Camera_01` (model) | https://polyhaven.com/a/Camera_01 | CC0 | on the desk |
 | `binder_notebook` (model) | https://polyhaven.com/a/binder_notebook | CC0 | on the desk |
-| `cardboard_box_01` (model) | https://polyhaven.com/a/cardboard_box_01 | CC0 | on the cabinet and the shelf |
+| `cardboard_box_01` (model) | https://polyhaven.com/a/cardboard_box_01 | CC0 | on the shelf |
+| `vintage_wooden_drawer_01` (model) | https://polyhaven.com/a/vintage_wooden_drawer_01 | CC0 | the shape of its brass: the pulls and card holders of the filing cabinet |
 | `steel_frame_shelves_03` (model) | https://polyhaven.com/a/steel_frame_shelves_03 | CC0 | the items' shelf |
 | `painted_wooden_table` (model) | https://polyhaven.com/a/painted_wooden_table | CC0 | the map table |
 | `hansaplatz` (light and picture) | https://polyhaven.com/a/hansaplatz | CC0 | what the window shows, out of focus |
@@ -27,4 +28,4 @@ Fetched by `assets.py`, cut down and photographed by `lineup.py` (the line-up) a
 CC0 asks for no credit and allows any use. Before adding something: only CC0 (or a licence that allows this use), only models,
 surfaces and light, never a script or a plugin, and a line in this table.
 
-The pictures on the board (`deadlock/web/leads.webp`, made small by `dev/deadlock/boardart.py`) are Deadlock's own art, Valve's, from the same host the site shows heroes and items from.
+The pictures on the board (`deadlock/web/leads.webp`) and the ranks' badges on the folders (`deadlock/web/ranks.webp`), both made small by `dev/deadlock/boardart.py`, are Deadlock's own art, Valve's, from the same host the site shows heroes and items from.

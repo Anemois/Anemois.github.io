@@ -1,6 +1,7 @@
 // The filing cabinet of the Godot room (godot/stations/cabinet/): the name is typed on the label card of its top drawer, the
-// drawer slides out, and a folder for every player found stands in it, name and rank on its tab. The room moves the
-// drawer and the folders and tells where they lie; what can be read, typed and pressed is here.
+// drawer slides out, and a folder for every player found stands in it, one behind the other: rank, name, and how much they play. The
+// card flies up to the window's upper edge meanwhile, so what was asked stands over what was found and can be asked anew. The room moves
+// the drawer and the folders and tells where they lie; what can be read, typed and pressed is here.
 // While this is up it shows #/players and #/players/<name> in place of plain.js's paper, which has the same words.
 
 import { findPlayers, parseId } from "./data/players.js";
@@ -13,32 +14,58 @@ const PAUSE = 250;
 // no answer for this long is told as a failed search. (The client goes on trying for half a minute: whoever tries again
 // then finds that answer.)
 const LONG = 8000;
+// how long the card is in the air
+const FLIGHT = 600;
+// the places for a name on the drawer's card and on a folder's tab, and their largest and smallest letters (css/cabinet.css)
+const ON_CARD = { wide: 388, most: 78, least: 34 }, ON_TAB = { wide: 308, most: 41, least: 29 };
 const wide = (c) => c.codePointAt(0) > 0x2e80;
 const late = () => new Promise((r) => setTimeout(r, LONG, { kind: "failed" }));
 
 
-// a name's size on its tab: the longer, the smaller; a long one takes two lines
-function sizeOf(name) {
+// how wide a name is, in letters of one pixel
+let pen = null;
+function widthOf(name) {
 
-    const size = 272 / [...name].reduce((n, c) => n + (wide(c) ? 1 : 0.6), 0);
-    return size < 24 ? 'class="long"' : `style="font-size:${Math.min(33, size).toFixed(1)}px"`;
+    pen ||= document.createElement("canvas").getContext("2d");
+    pen.font = `600 100px ${getComputedStyle(document.documentElement).getPropertyValue("--display")}`;
+    return Math.max(0.1, pen.measureText(name).width / 100);
+
+}
+// the size at which it fills its place: the longer, the smaller
+const sizeFor = (name, { wide: place, most, least }) => Math.max(least, Math.min(most, place / widthOf(name)));
+
+
+function nameOnTab(name) {
+
+    // a long one takes two lines, that may break anywhere
+    const long = widthOf(name) * ON_TAB.least > ON_TAB.wide;
+    const size = long ? Math.min(27, 1.8 * ON_TAB.wide / widthOf(name)) : sizeFor(name, ON_TAB);
+    return `<b${long ? ' class="long"' : ""} style="font-size:${(size - 0.05).toFixed(1)}px">${esc(name)}</b>`;
 
 }
 
-const tab = (p) => `<li><button type="button" class="cab-tab" data-id="${p.id}" title="${esc(p.name)}, No. ${p.id}">` +
-    `<b ${sizeOf(p.name)}>${esc(p.name)}</b> <span>${p.byNumber ? "Steam id" : p.badge ? rankName(p.badge) : "Rank unknown"}</span></button></li>`;
+
+function tab(p) {
+
+    const rank = p.byNumber ? "Steam id" : p.badge ? rankName(p.badge) : "No rank", tier = Math.floor(p.badge / 10);
+    const games = p.games == null ? "" : `<small>${p.games} recent game${p.games === 1 ? "" : "s"}</small>`;
+    return `<li><button type="button" class="cab-tab" data-id="${p.id}" title="${esc(p.name)}, No. ${p.id}${p.games == null ? "" : `, ${p.games} games in 30 days`}">` +
+        `<i${tier ? ` style="--tier:${tier - 1}"` : ""}></i>${nameOnTab(p.name)} <span${p.badge || p.byNumber ? "" : ' class="none"'}>${rank}${games}</span></button></li>`;
+
+}
 
 
-// `tell`: a word to the room; `go`: the camera goes to where `place` says by now
-export function openCabinet({ caseFile, tell, go }) {
+// `tell`: a word to the room; `go`: the camera goes to where `place` says by now; `ranks`: the address of the badges
+export function openCabinet({ caseFile, tell, go, ranks }) {
 
     const root = document.createElement("section");
     root.className = "cabinet";
     root.setAttribute("aria-label", "The filing cabinet");
     root.hidden = true;
-    root.innerHTML = `<a class="cab-back"></a><form class="cab-card" role="search"><label class="sr-only" for="cab-name">Player name, Steam id or Steam profile link</label>` +
-        `<input id="cab-name" type="search" placeholder="Name or Steam id" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">` +
-        `<button class="cab-enter" aria-label="Open the drawer"></button><b class="cab-stamp" aria-hidden="true">Jammed</b>` +
+    root.style.setProperty("--ranks", `url("${new URL(ranks, location.href)}")`);
+    root.innerHTML = `<a class="cab-back"></a><form class="cab-card" role="search"><label for="cab-name">Find a player</label>` +
+        `<input id="cab-name" type="search" aria-label="Player name, Steam id or Steam profile link" placeholder="Name or Steam id" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">` +
+        `<button class="cab-enter" aria-label="Open the drawer"></button>` +
         `<p class="cab-note"><span role="status"></span> <button type="button" class="cab-again" hidden>Try again</button></p></form>` +
         `<button type="button" class="cab-pull" tabindex="-1" aria-hidden="true"></button><ol class="cab-tabs" aria-label="Players found"></ol><div class="cab-slip" tabindex="-1"></div>`;
     document.body.append(root);
@@ -47,7 +74,7 @@ export function openCabinet({ caseFile, tell, go }) {
     // `text`: the name the drawer answers, null while it is shut; `out`: whether it is; `wants`: what the keyboard goes to
     // once it is seen, a folder's place or the card; `up`: the folder held up
     const now = { text: null, out: false, asked: 0, wants: null, picked: 0, up: -1 };
-    let tabs = [], pause = 0, laid = null;
+    let tabs = [], pause = 0, laid = null, badges = null;
 
     const say = (status, words = "") => {
 
@@ -55,13 +82,17 @@ export function openCabinet({ caseFile, tell, go }) {
         note.textContent = words;
         again.hidden = status !== "failed";
         back.href = now.out ? ADDRESS.cabinet : ADDRESS.board;
-        back.textContent = now.out ? "← Shut the drawer" : "← The board";
+        back.innerHTML = now.out ? "<b>Shut<span> the drawer</span></b>" : "The board";
+        changed();
 
     };
-    // what is typed fits on the card: the longer, the smaller
+    // something else is typed than what the drawer answers
+    const changed = () => card.classList.toggle("changed", !!input.value.trim() && input.value.trim() !== now.text);
+    // what is typed fits on the card
     const fit = () => {
 
-        input.style.fontSize = `${Math.max(24, Math.min(42, 640 / Math.max(1, input.value.length))).toFixed(1)}px`;
+        input.style.setProperty("--fit", `${sizeFor(input.value, ON_CARD).toFixed(1)}px`);
+        changed();
 
     };
     const point = () => {
@@ -99,9 +130,9 @@ export function openCabinet({ caseFile, tell, go }) {
         const found = a.kind === "id" ? [{ id: a.id, name: `Account ${a.id}`, byNumber: true }] : a.players || [];
         list.innerHTML = found.map(tab).join("");
         tabs = [...list.querySelectorAll(".cab-tab")];
-        slip.innerHTML = found.length ? "" : `<b class="cab-none">No file</b><p>Nobody on Steam goes by &ldquo;${esc(text)}&rdquo;.</p><p>Try part of the name, or paste their Steam profile link.</p>`;
+        slip.innerHTML = found.length ? "" : `<b>Nobody on Steam goes by &ldquo;${esc(text)}&rdquo;</b><p>Try part of the name, or paste their Steam profile link.</p>`;
         now.wants = found.length ? Math.max(0, found.findIndex((p) => p.id === now.picked)) : 0;
-        say(a.kind, "");
+        say(a.kind, found.length ? `${found.length} player${found.length === 1 ? "" : "s"}` : "0 players");
         // (read out when the keyboard comes to the first folder)
         list.setAttribute("aria-label", `${found.length} file${found.length === 1 ? "" : "s"} under ${text}`);
         // (`picked`: the folder that lay open on the desk goes back into its place)
@@ -177,12 +208,37 @@ export function openCabinet({ caseFile, tell, go }) {
     });
 
 
+    // with the drawer out the card is at the window's upper edge, where the style has it: it flies there from the drawer
+    function layCard(corners) {
+
+        const { classList } = card, up = now.out;
+        if(up !== classList.contains("up")) {
+
+            const from = up && classList.contains("laid") && !matchMedia("(prefers-reduced-motion: reduce)").matches ? card.getBoundingClientRect() : null;
+            classList.toggle("up", up);
+            card.style.transform = "";
+            if(from) {
+
+                const to = card.getBoundingClientRect(), k = from.width / to.width;
+                card.animate([{ transform: `translate(${from.x - to.x}px, ${from.y + from.height / 2 - k * to.height / 2 - to.y}px) scale(${k})` }, { transform: "none" }], { duration: FLIGHT, easing: "cubic-bezier(0.35, 0, 0.15, 1)" });
+
+            }
+
+        }
+        if(up)
+            classList.toggle("laid", corners.length === 8);
+        else
+            layOn(card, corners);
+
+    }
+
+
     function lay(papers = laid) {
 
         laid = papers;
         if(!papers || root.hidden)
             return;
-        layOn(card, papers.card);
+        layCard(papers.card);
         layOn(pull, papers.pull);
         layOn(slip, papers.slip);
         tabs.forEach((el, i) => layOn(el, papers.files[i]));
@@ -209,6 +265,9 @@ export function openCabinet({ caseFile, tell, go }) {
         show(text, { typed } = {}) {
 
             root.hidden = false;
+            // (the badges are there before the names then)
+            if(!badges)
+                Object.assign(badges = new Image(), { src: ranks });
             if(typed) {
 
                 input.value = typed;
