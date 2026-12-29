@@ -26,7 +26,7 @@ import { matchAddress } from "./data/matchaddress.js";
 import { mapPaper } from "./papers/map.js";
 import { openCases } from "./data/cases.js";
 import { casesList } from "./papers/cases.js";
-import { placeFromHash, boardFromHash, upFrom, searchFromHash } from "./address.js";
+import { placeFromHash, boardFromHash, upFrom, searchFromHash, queryFromHash } from "./address.js";
 import { openDesk, openTab } from "./desk.js";
 import { nameTab } from "./title.js";
 import { openClues } from "./clues.js";
@@ -249,7 +249,7 @@ export function openPlain({ root, caseFile, room = false }) {
     // objects of the Godot room that show a page's document themselves (bridge.js): page -> {show, leave}, and `takes` where
     // an address of theirs may still be a paper
     const stations = {};
-    // The match projector (reels.js) and the map table (table.js) are that from the start, with a room or without: a script and a style of their
+    // The match projector (reels.js), the map table (table.js) and the item shelf (shelf.js) are that from the start, with a room or without: a script and a style of their
     // own, which come when someone goes there, or is about to. `open`: -> what the script gives
     const early = (open) => {
 
@@ -300,6 +300,14 @@ export function openPlain({ root, caseFile, room = false }) {
     // (of the film also: which match goes to the desk and which comes back)
     const film = Object.assign(early(() => import("./reels.js").then((m) => m.openReels({ caseFile, turn }))), { pick: (id) => film.its?.pick(id) ?? null, back: (id) => film.its?.back(id) });
     const table = early(() => import("./table.js").then((m) => m.openTable({ caseFile })));
+    // (the full list of items is still a paper)
+    const rack = Object.assign(early(() => import("./shelf.js").then((m) => m.openShelf({ caseFile, turn }))), { takes: () => !shelfState(queryFromHash()).list, pick: (slug) => rack.its?.pick(slug) ?? null, back(slug) {
+
+        // (a file opened by its address: the shelf's script is only on its way)
+        rack.its || rack.come().then((its) => its.back(slug), () => {});
+        return rack.its?.back(slug) ?? null;
+
+    } });
     // back to the file by the browser's own way, where that is where it leads
     const up = (address) => (trail.at(-2) === address ? history.back() : go(address));
     const play = early(() => import("./matchplay.js").then((m) => m.openMatchPlay({ up, plan: async (moment) => {
@@ -311,7 +319,7 @@ export function openPlain({ root, caseFile, room = false }) {
     } })));
     if(art) {
 
-        Object.assign(stations, { matches: film, board: table });
+        Object.assign(stations, { matches: film, board: table, items: rack });
         // whoever points at a match's Board is about to go there
         for(const what of ["pointerover", "focusin"])
             root.addEventListener(what, (e) => e.target.closest?.("a[href*='tab=board']") && play.come().catch(() => {}));
@@ -523,7 +531,7 @@ export function openPlain({ root, caseFile, room = false }) {
 
     show();
     return {
-        show, turn, typed, whole, desk: laid, clues: pinned, film, table, play,
+        show, turn, typed, whole, desk: laid, clues: pinned, film, table, rack, play,
         // an object of the room shows `page` from now on; without one the paper does again
         lend(page, station) {
 

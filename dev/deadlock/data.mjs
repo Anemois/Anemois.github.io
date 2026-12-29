@@ -283,6 +283,35 @@ try {
         same(["bullet", "bul", "kev", "skin", "zz", ""].map((t) => it.findItem(named, t)?.name ?? null), ["Bullet Lifesteal", "Bullet Lifesteal", "Diviner's Kevlar", "Metal Skin", null, null], "shelf: a typed name finds the wrong item");
         console.log(`shelf: ${cells} cells of today's items table match the register, every row on its card`);
 
+        // the shelf of godot.html: every item once, at its price and type, the best first, a stone never lower than its board and higher for whoever wins more
+        const {rackOf, over, spanOf, bests, calledBy, FIRST} = await load("deadlock/next/data/shelf.js"), sp = await load("deadlock/next/papers/shelf.js");
+        for(const [from, snap] of snaps) {
+
+            const I = neu.lookups.makeLookups(snap).item, rows = it.itemRows(snap, I), known = rows.filter((r) => it.TYPES.some((t) => t.k === r.slot) && it.TIERS.some((t) => t.k === String(r.tier)));
+            const racks = [...it.TIERS.map((t) => rackOf(rows, {slot: "all", tier: t.k})), ...it.TYPES.map((t) => rackOf(rows, {slot: t.k, tier: "all"}))], ids = (list) => list.flatMap((x) => x.shelves.flatMap((s) => s.rows.map((r) => r.item_id))).sort((a, b) => a - b);
+            const all = known.map((r) => r.item_id).sort((a, b) => a - b);
+            same([ids(racks.slice(0, 4)), ids(racks.slice(4))], [all, all], `shelf ${from}: an item is missing, or stands there twice`);
+            for(const x of racks) {
+
+                const html = sp.shelves(x, I), stands = [...html.matchAll(/style="--p:([-\d.]+)"/g)].map((m) => Number(m[1]));
+                const list = x.shelves.flatMap((s) => s.rows.map((r) => ({r, s}))), high = Math.max(...list.map(({r, s}) => over(r.win_rate, s.foot)), 0);
+                expect(x.shelves.every((s) => s.rows.every((r, i) => !i || r.matches < 500 || r.win_rate <= s.rows[i - 1].win_rate)), `shelf ${from} ${x.key}: not the best first`);
+                expect(stands.length === list.length && stands.every((p) => p >= 0) && high <= spanOf(rows) + 1e-9 && x.shelves.every((s) => s.foot <= 0.5), `shelf ${from} ${x.key}: a stone under its board, or higher than the shelf`);
+                expect(x.by === "slot" || new Set(x.shelves.map((s) => s.foot)).size === 1, `shelf ${from} ${x.key}: the red line isn't as high on every shelf of one price`);
+                expect(list.every(({r}) => sp.itemLine(r) && html.includes(`${(r.win_rate * 100).toFixed(1)}`) && html.includes(`href="#/item/${encodeURIComponent(r.slug)}"`)), `shelf ${from} ${x.key}: an item without its number or its file`);
+
+            }
+            for(const t of bests(rows).filter((t) => t.best))
+                expect(rackOf(rows, {slot: "all", tier: t.k}).shelves.some((s) => s.rows[0] === t.best), `shelf ${from}: the best for ${t.label} isn't the first of its shelf`);
+
+        }
+        const some = [["Spirit Burn", 4, 0.56], ["Spirit Sap", 2, 0.48], ["Improved Spirit", 2, 0.5], ["Mystic Burst", 1, 0.49], ["Grit", 1, 0.9, 40], ["Extra Spirit", 1, 0.2], ["Thin Air", 1, 0.51]].map(([name, tier, win_rate, matches = 9000]) => ({name, tier, win_rate, matches, slot: "spirit"}));
+        same([rackOf(some, it.shelfState("")).key, rackOf(some, it.shelfState("slot=spirit")).by, rackOf(some, it.shelfState("slot=spirit&tier=2")).shelves.map((s) => s.out)], [FIRST, "slot", [true, true, false]], "shelf: an address shows other shelves");
+        same(rackOf(some, {slot: "all", tier: "1"}).shelves[2].rows.map((r) => r.name), ["Thin Air", "Mystic Burst", "Extra Spirit", "Grit"], "shelf: an item that forty players bought stands first");
+        same([over(0.2, 0.44), over(0.9, 0.5)].map((v) => +v.toFixed(3)), [0, 12], "shelf: the scale has no ends");
+        const calls = (t, tier) => calledBy(some, t, (r) => r.tier === tier).map((r) => r.name);
+        same([calls("spirit", 4)[0], calls("spirit", 2)[0], calls("spirit sap", 4), calls("burn", 1), calls("grit", 4), calls("zz", 1), calls("", 1)], ["Spirit Burn", "Spirit Sap", ["Spirit Sap"], ["Spirit Burn"], ["Grit"], [], []], "shelf: a typed name calls others, or leaves the shelves that have it");
+
     }
 
     // ------------------------------------------------ an item's record

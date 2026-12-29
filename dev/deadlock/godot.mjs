@@ -15,12 +15,14 @@
 //   ONLY=reel node dev/deadlock/godot.mjs      no test: the match projector on the way there, at rest, pointed at, a match being picked, its file, and back
 //                                           (STEPS=walk,rest,point,thread,carry,file,back,top; SIZES=; FILES= as above with REAL=1 for real matches, tape.mjs)
 //   ONLY=moment TIMES=0,455 node dev/deadlock/godot.mjs   no test: a match on the map table at these seconds (REAL=1 MATCH=<id> FILES=<folder>: a real one)
+//   ONLY=rack node dev/deadlock/godot.mjs      no test: the item shelf on the way there, at rest, at the lowest price, by type, pointed at, with names typed, an item
+//                                           picked, its file, and back (STEPS=walk,rest,low,type,point,call,far,pick,carry,file,back,list; SIZES=; NOGL=1; FILES= as above)
 //   ONLY=plan node dev/deadlock/godot.mjs      no test: the map table on the way there, empty, with a plan, a hero in the hand, the choice of heroes
 //                                           (STEPS=walk,empty,full,held,choose; SIZES=; FILES= for the real heroes)
 //   ONLY=still node dev/deadlock/godot.mjs      no test: takes the board's still pictures (deadlock/web/still-*.webp) with the room as it is;
 //                                           after every `room.py build`, with pack.mjs before and after
 //   node dev/deadlock/godot.mjs             about a minute; pictures in /tmp/office-shots (SHOTS=)
-//   ONLY=room|cabinet|lineup|film|table|match|desk|rest|faults|line node ...  one part; found: from the last letter of a name to its folders; line: seconds to the first picture, and the memory it takes
+//   ONLY=room|cabinet|lineup|film|table|shelf|match|desk|rest|faults|line node ...  one part; found: from the last letter of a name to its folders; line: seconds to the first picture, and the memory it takes
 //
 // The numbers on the papers are made up (mock-api.mjs through the hourly job). Needs Playwright
 // (PLAYWRIGHT_DIR, dev/readme.md). The room's own test, without a browser: python3 dev/deadlock/room.py check.
@@ -550,7 +552,7 @@ const parts = {
                         await tab.keyboard.press("Enter");
 
                     }
-                    expect(await tab.waitForFunction((h) => location.hash === h && !document.documentElement.classList.contains("at-board") && (document.querySelector(".pl-doc").textContent.trim() || document.querySelector(":is(.cabinet, .ls):not([hidden]), .rl:not(.away) .rl-match, .tb:not(.away) .tb-hero img")), href, {timeout: 8000}).then(() => true, () => false), `${name}: ${id} doesn't open`);
+                    expect(await tab.waitForFunction((h) => location.hash === h && !document.documentElement.classList.contains("at-board") && (document.querySelector(".pl-doc").textContent.trim() || document.querySelector(":is(.cabinet, .ls):not([hidden]), .rl:not(.away) .rl-match, .tb:not(.away) .tb-hero img, .sf:not(.away) .sf-row li")), href, {timeout: 8000}).then(() => true, () => false), `${name}: ${id} doesn't open`);
                     if(!blocked) {
 
                         expect(await place(tab, place_), `${name}: ${id} doesn't lead to the ${place_}`);
@@ -1082,6 +1084,65 @@ const parts = {
             if(!["walk", "thread", "carry"].includes(step))
                 await rest(tab, 0);
             await tab.screenshot({path: path.join(shots, `reel-${step}-${size[0]}.png`)});
+            expect(!errors.length, `${s} ${step}: ${errors}`);
+            await own.close();
+
+        })));
+
+    },
+    async rack() {
+
+        now.pictures = !process.env.FILES;
+        await inTurns(2, (process.env.SIZES || "1440x900,390x844").split(",").flatMap((s) => (process.env.STEPS || "walk,rest,low,type,point,call,far,pick,carry,file,back").split(",").map((step) => async () => {
+
+            const size = s.split("x").map(Number), {tab, own, errors} = await visit({walk: "#/", low: "#/items?tier=1", type: "#/items?slot=weapon", list: "#/items?view=list"}[step] || "#/items", {size, pictures: true, more: process.env.NOGL ? "&nogl" : ""});
+            await patient(tab);
+            expect((process.env.NOGL || await room(tab)) && (["walk", "list"].includes(step) || await tab.waitForSelector(".sf-row li", {timeout: 15000}).then(() => true, () => false)), `${s} ${step}: no shelf`);
+            await tab.waitForTimeout(700);
+            const still = () => process.env.NOGL ? tab.waitForTimeout(500) : rest(tab, 0);
+            await still();
+            const halt = (f) => tab.evaluate((f) => (seen.asked = performance.now(), seen.until = new Function(`return ${f}`)), f);
+            const pick = () => tab.evaluate(() => document.querySelectorAll(".sf-row a")[2].click());
+            if(step === "walk") {
+
+                await halt(`document.querySelector(".sf-rack.laid") && window.told > ${process.env.FROM || 0}`);
+                await tab.evaluate(() => {
+
+                    const hear = window.room.hear;
+                    window.told = 0;
+                    window.room.hear = (l) => (hear(l), JSON.parse(l).is === "rack" && JSON.parse(l).at?.length && window.told++);
+                    location.hash = "#/items";
+
+                });
+
+            }
+            if(step === "point")
+                await tab.hover(".sf-row li:nth-child(3) a");
+            if(step === "call" || step === "far")
+                await tab.fill(".sf input", step === "call" ? "sp" : "metal sk");
+            if(step === "pick" || step === "carry") {
+
+                await halt(step === "pick" ? "performance.now() - seen.asked > 260" : 'document.querySelector(".folder-sheet.laid")');
+                await pick();
+
+            }
+            if(step === "file" || step === "back") {
+
+                await pick();
+                await tab.waitForTimeout(2500);
+                await still();
+
+            }
+            if(step === "back") {
+
+                await (process.env.NOGL ? tab.goBack() : tab.click(".desk-back"));
+                await tab.waitForTimeout(1500);
+
+            }
+            await tab.waitForTimeout(1800);
+            if(!["walk", "pick", "carry"].includes(step))
+                await still();
+            await tab.screenshot({path: path.join(shots, `rack-${step}-${size[0]}.png`)});
             expect(!errors.length, `${s} ${step}: ${errors}`);
             await own.close();
 
@@ -1649,6 +1710,237 @@ const parts = {
     },
     // the map table: a plan of the three.js office opens as it was, a hero follows the hand and an arrow is drawn and undone by mouse and by finger, the
     // plan is kept, the map lies on the room's table, and it all works without the room
+    // the item shelf: what stands there and how high, names that read, hands of all kinds, the file and the way back, and without a room
+    async shelf() {
+
+        const until = (tab, f, arg) => tab.waitForFunction(f, arg, {timeout: 15000}).then(() => true, () => false);
+        const there = (tab) => until(tab, () => (document.body.dataset.at === "shelf" || document.body.dataset.room !== "ready") && !!document.querySelector(".sf:not(.bent, .away) .sf-row li"));
+        const api = (asked) => asked().filter((n) => /^\/api\//.test(n));
+        const open = async (hash, options = {}) => {
+
+            const v = await visit(hash, options);
+            expect(await until(v.tab, () => document.querySelector(".sf-row li")), `${hash}: no items`);
+            return v;
+
+        };
+        const on = (tab) => tab.evaluate(() => document.activeElement.closest("li")?.dataset.slug || document.activeElement.type || document.activeElement.tagName);
+        const stands = (tab) => tab.evaluate(() => [...document.querySelectorAll(".sf-shelf")].map((s) => {
+
+            const line = s.querySelector(".sf-board").getBoundingClientRect().top - parseFloat(getComputedStyle(s, "::before").bottom) + s.querySelector(".sf-board").offsetHeight - 1;
+            return {key: s.dataset.key, line, left: s.querySelector(".sf-row").scrollLeft, items: [...s.querySelectorAll("li")].map((li) => {
+
+                const b = li.getBoundingClientRect(), i = li.querySelector("i").getBoundingClientRect(), row = li.parentNode.getBoundingClientRect(), img = li.querySelector("img");
+                return {slug: li.dataset.slug, rate: parseFloat(li.querySelector("strong").textContent), top: i.top, seen: b.right > row.left + 1 && b.left < Math.min(row.right, innerWidth) - 1 && b.bottom > 0 && b.top < innerHeight, asked: !!img.src};
+
+            })};
+
+        }));
+
+        const screen = async (size) => {
+
+            const name = size.join("x"), w = size[0], {tab, own, errors, asked} = await open("#/items", {size, hasTouch: w < 600});
+            const first = asked().filter((n) => /^\/(raw|api)\//.test(n));
+            expect(!api(asked).length && first.length === 3 && first.some((n) => /items\/all/.test(n)), `${name}: the shelf asks for ${first}`);
+            expect(await room(tab) && await there(tab), `${name}: no shelf in the room`);
+            await rest(tab, 0);
+            for(const hash of ["#/items", "#/items?tier=1", "#/items?slot=weapon"]) {
+
+                await tab.evaluate((h) => (location.hash = h), hash);
+                await tab.waitForTimeout(500);
+                const all = await stands(tab), by = hash.includes("slot");
+                expect(all.length === (by ? 4 : 3) && all.some((s) => s.items.length > 1), `${name} ${hash}: ${all.length} shelves`);
+                for(const s of all) {
+
+                    // a stone's top is as far over the red line as its item wins, by the same measure everywhere
+                    const point = s.items.filter((x) => Math.abs(x.rate - 50) > 0.5 && x.rate > 44 && x.rate < 62).map((x) => (s.line - x.top) / (x.rate - 50));
+                    expect(s.items.every((x, i) => !i || (x.rate <= s.items[i - 1].rate && x.top >= s.items[i - 1].top - 0.5)), `${name} ${hash} ${s.key}: not the best first, or a lower stone for more wins`);
+                    expect(point.every((p) => p > 1 && Math.abs(p - point[0]) < point[0] * 0.2), `${name} ${hash} ${s.key}: a point of win rate is ${point.map((p) => p.toFixed(1))} px high`);
+                    const last = s.items.findLastIndex((x) => x.seen);
+                    expect(s.items.every((x, i) => (x.asked || !x.seen) && (!x.asked || i <= last + 4)), `${name} ${hash} ${s.key}: pictures asked for that nobody sees, or not those in view`);
+
+                }
+                const over = await tab.evaluate(() => [...document.querySelectorAll(".sf-head > *, .sf-tabs a, .sf-foot > *")].map((el) => [el.className || el.textContent, el.getBoundingClientRect()]).filter(([, b]) => b.x < -1 || b.right > innerWidth + 1 || b.y < -1 || b.bottom > innerHeight + 1).map(([n]) => n)
+                    .concat([...document.querySelectorAll(".sf-row li > a > span")].flatMap((el) => {
+
+                        const t = el.querySelector("b"), a = t.getBoundingClientRect(), b = el.getBoundingClientRect();
+                        return a.bottom > b.bottom + 1 || a.width > b.width + 3 ? [`cut: ${t.textContent}`] : parseFloat(getComputedStyle(t).fontSize) < 12 ? [`small: ${t.textContent}`] : [];
+
+                    }), [...document.querySelectorAll(".sf-head :is(a, input), .sf-steps button")].filter((el) => el.checkVisibility() && el.offsetHeight < 42).map((el) => `low: ${el.className || el.textContent}`)));
+                expect(!over.length && await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${hash}: ${over}`);
+
+            }
+            await tab.evaluate(() => (location.hash = "#/items"));
+            await tab.waitForTimeout(300);
+            const still = await rest(tab, 500);
+            expect(!still.draws && !still.turns, `${name}: the shelf keeps the room awake: ${JSON.stringify(still)}`);
+            // sliding along it is the page's alone
+            const before = await drawn(tab);
+            await tab.evaluate(() => (document.querySelector(".sf-row").scrollLeft = 200));
+            await tab.waitForTimeout(300);
+            expect((await drawn(tab)).draws === before.draws, `${name}: sliding along the shelf wakes the room`);
+            await tab.screenshot({path: path.join(shots, `shelf-${w}.png`)});
+            expect(!errors.length, `${name}: ${errors}`);
+            await own.close();
+
+        };
+
+        // picked on the way from the board: it comes forward, its record is read, and Back finds it where it was
+        const pick = async (touch) => {
+
+            const {tab, own, errors, asked} = await visit("#/", {size: touch ? [390, 844] : [1000, 625], hasTouch: touch, isMobile: touch}), press = (css) => (touch ? tab.tap(css) : tab.click(css)), name = touch ? "by touch" : "by mouse";
+            await room(tab);
+            await press('[data-clue="items"]');
+            expect(await there(tab), `${name}: the board's lead doesn't end at the shelf`);
+            await rest(tab, 0);
+            await press('.sf-tabs [data-key="3"]');
+            expect(await until(tab, () => location.hash === "#/items?tier=3" && document.body.dataset.shelf === "tier/3"), `${name}: another price isn't shown`);
+            await tab.evaluate(() => [...document.querySelectorAll(".sf-row")].forEach((row) => (row.scrollLeft = 9999)));
+            await tab.waitForTimeout(300);
+            const before = await stands(tab), s = before.find((x) => x.items.length > 1), one = s.items.at(-1);
+            await tab.evaluate(() => (seen.file = {}, addEventListener("click", () => (seen.click = performance.now()), {once: true, capture: true})));
+            await press(`li[data-slug="${one.slug}"] a`);
+            expect(await until(tab, (slug) => location.hash === `#/item/${slug}` && seen.file.open, one.slug) && (await tab.textContent(".folder-sheet .page")).includes(`${one.rate}`), `${name}: the item picked doesn't bring its record`);
+            const t = await tab.evaluate(() => [seen.file.read - seen.click, seen.file.open - seen.click]);
+            console.log(`${name}: the record can be read after ${(t[0] / 1000).toFixed(2)} s, lies open after ${(t[1] / 1000).toFixed(2)} s`);
+            await press(".desk-back");
+            expect(await there(tab) && await until(tab, (slug) => location.hash === "#/items?tier=3" && document.activeElement.closest("li")?.dataset.slug === slug, one.slug), `${name}: back at the shelf the keyboard is on ${await on(tab)}`);
+            await rest(tab, 0);
+            const again = await stands(tab);
+            expect(again.every((x, i) => Math.abs(x.left - before[i].left) < 2) && !api(asked).length && await tab.evaluate(() => !document.querySelector(".sf.picking, .sf.away, .sf.bent")), `${name}: the shelves aren't where they were: ${before.map((x) => x.left)}, ${again.map((x) => x.left)}`);
+            if(!touch) {
+
+                await tab.keyboard.press("Escape");
+                expect(await place(tab, "board") && await until(tab, () => document.querySelector(".sf").matches(".gone")), "Escape doesn't lead to the board, or the shelf stays there");
+
+            }
+            expect(!errors.length, `${name}: ${errors}`);
+            await own.close();
+
+        };
+
+        // a name typed, the keyboard, the types, the wheel, a pull, the steps and the full list
+        const hands = async () => {
+
+            const {tab, own, errors} = await open("#/items", {size: [1200, 750]}), press = async (key) => (await tab.keyboard.press(key), tab.waitForTimeout(80));
+            await room(tab);
+            await there(tab);
+            await rest(tab, 0);
+            expect(await on(tab) === "search", `the keyboard is on ${await on(tab)}, not in the field`);
+            // one of another price: its shelves come, it is lit, and Enter brings its record
+            const far = await tab.evaluate(async () => {
+
+                const S = await (await fetch(new URLSearchParams(location.search).get("data"))).json();
+                return Object.values(S.assets.items).find((i) => (i.tier ?? i.item_tier) === 1 && S.general.items.some((x) => S.assets.items[x.item_id] === i)).name;
+
+            });
+            await tab.keyboard.type(far);
+            expect(await until(tab, (n) => document.body.dataset.shelf === "tier/1" && document.querySelector("li.called b")?.textContent === n && location.hash.startsWith("#/items?tier=1&find="), far), `"${far}" isn't found at its price`);
+            const {slug, seen: inView} = await tab.evaluate(() => {
+
+                const li = document.querySelector("li.called"), b = li.getBoundingClientRect();
+                return {slug: li.dataset.slug, seen: b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight};
+
+            });
+            expect(inView, `"${far}" is called, but out of view`);
+            await press("Enter");
+            expect(await until(tab, (s) => location.hash === `#/item/${s}` && document.body.dataset.at === "desk", slug), "Enter doesn't bring the record of who is called");
+            await tab.goBack();
+            expect(await there(tab) && await until(tab, (s) => document.activeElement.closest("li")?.dataset.slug === s && document.querySelector(".sf input").value, slug), `Back doesn't lead to the item that was called: ${JSON.stringify(await tab.evaluate(() => [location.hash, document.body.dataset.at, document.body.dataset.shelf, document.activeElement.outerHTML.slice(0, 150), document.querySelector(".sf").className, document.querySelector(".sf input").value]))}, ${slug}`);
+            await tab.focus(".sf input");
+            await press("Escape");
+            expect(await tab.evaluate(() => location.hash.startsWith("#/items") && !document.querySelector(".sf input").value && !document.querySelector(".calling, li.called")), "Escape doesn't clear the name first");
+            await tab.keyboard.type("zzz");
+            expect(/No item has/.test(await tab.textContent(".sf .ls-find p")) && await tab.evaluate(() => !document.querySelector(".calling")), "a name nobody has isn't told");
+            await press("Escape");
+            await tab.waitForTimeout(500);
+            // along a shelf, and from one to another
+            await press("ArrowDown");
+            const all = await stands(tab), rows = all.filter((s) => s.items.length);
+            expect(await on(tab) === rows[0].items[0].slug, "the arrow down doesn't lead to the first item");
+            await press("ArrowRight");
+            expect(await on(tab) === rows[0].items[Math.min(1, rows[0].items.length - 1)].slug, "the arrow right doesn't lead to the next item");
+            await press("End");
+            expect(await on(tab) === rows[0].items.at(-1).slug, "End doesn't lead to the last item");
+            await press("Home");
+            await press("ArrowDown");
+            expect(await tab.evaluate(() => document.activeElement.closest(".sf-shelf")?.dataset.key) === all[1].key || !all[1].items.length, "the arrow down doesn't lead to the shelf under it");
+            await press("ArrowUp");
+            await press("ArrowUp");
+            expect(await on(tab) === "search", "the arrow up doesn't lead back to the field");
+            // one type at every price, and from there one price again
+            await tab.click('.sf-shelf[data-key="spirit"] .sf-name');
+            expect(await until(tab, () => location.hash === "#/items?slot=spirit" && document.querySelectorAll(".sf-shelf").length === 4), "a shelf's name doesn't show its type at every price");
+            await tab.click('.sf-shelf[data-key="2"] .sf-name');
+            expect(await until(tab, () => location.hash === "#/items?tier=2" && document.querySelectorAll(".sf-shelf").length === 3), "a price's name doesn't lead back to it");
+            // a narrow and high window has large items, so that a shelf goes on beyond it
+            await tab.setViewportSize({width: 660, height: 1700});
+            await tab.waitForTimeout(600);
+            const long = await tab.evaluate(() => [...document.querySelectorAll(".sf-shelf")].find((s) => !s.matches(".whole"))?.dataset.key);
+            if(long) {
+
+                const css = `.sf-shelf[data-key="${long}"]`, left = () => tab.evaluate((c) => document.querySelector(`${c} .sf-row`).scrollLeft, css);
+                await tab.click(`${css} [data-way="1"]`);
+                expect(await until(tab, (c) => document.querySelector(`${c} .sf-row`).scrollLeft > 40, css), "the button doesn't go along the shelf");
+                await tab.waitForTimeout(500);
+                const was = await left(), box = await tab.locator(`${css} .sf-row`).boundingBox(), hash = await tab.evaluate(() => location.hash);
+                await tab.mouse.move(box.x + 200, box.y + 80);
+                await tab.mouse.down();
+                await tab.mouse.move(box.x + 240, box.y + 80, {steps: 4});
+                await tab.mouse.up();
+                expect(Math.abs(was - await left() - 40) < 3 && await tab.evaluate(() => location.hash) === hash, `a pull of 40 px moves the shelf by ${was - await left()}, or picks an item`);
+                await tab.mouse.wheel(0, -2000);
+                await tab.waitForTimeout(200);
+                expect(await left() === 0, "the wheel doesn't go along the shelf");
+
+            }
+            else
+                expect(false, "no shelf is longer than a window of 660 px");
+            // everything today's shelf has is in the list
+            await tab.click(".sf-foot .ls-list");
+            expect(await until(tab, () => /view=list/.test(location.hash) && document.querySelectorAll(".ev-list tbody tr").length > 3 && document.querySelector(".sf").matches(".away")), "the full list doesn't open");
+            await tab.keyboard.press("Escape");
+            expect(await there(tab), "Escape doesn't lead from the list to the shelf");
+            expect(!errors.length, `hands: ${errors}`);
+            await own.close();
+
+        };
+
+        // no room at all; one that goes; an item's file opened by its address, and one step up from it; no numbers
+        const alone = async () => {
+
+            const flat = await open("#/items", {more: "&nogl"});
+            await flat.tab.waitForTimeout(400);
+            expect(!flat.asked().some((n) => /\/engine\/|index\.pck/.test(n)) && await flat.tab.evaluate(() => /gradient/.test(getComputedStyle(document.querySelector(".sf-rack")).backgroundImage)), "without 3D there is no wall, or the engine is fetched");
+            const slug = await flat.tab.evaluate(() => document.querySelector(".sf-row li").dataset.slug);
+            await flat.tab.click(".sf-row a");
+            expect(await until(flat.tab, () => document.querySelector(".folder-sheet .page")) && await flat.tab.evaluate(() => !document.querySelector(".sf").checkVisibility()), "without 3D an item doesn't open");
+            await flat.tab.goBack();
+            expect(await until(flat.tab, (s) => document.activeElement.closest("li")?.dataset.slug === s, slug), "without 3D there is no way back");
+            expect(!flat.errors.length, `alone: ${flat.errors}`);
+            await flat.own.close();
+
+            const lost = await open("#/items", {size: [1000, 625]});
+            await room(lost.tab);
+            await there(lost.tab);
+            const low = await lost.tab.evaluate(() => (location.hash = "#/items?tier=1", new Promise((r) => setTimeout(() => r(document.querySelector(".sf-row li").dataset.slug), 500))));
+            await lost.tab.goto(lost.tab.url().replace(/#.*/, "") + "&x=1#/item/" + low);
+            await room(lost.tab);
+            await place(lost.tab, "desk");
+            await lost.tab.click(".desk-back");
+            expect(await there(lost.tab) && await until(lost.tab, (s) => document.body.dataset.shelf === "tier/1" && document.activeElement.closest("li")?.dataset.slug === s, low), "a file opened by its address doesn't go back to its own price");
+            await lost.tab.evaluate(() => document.querySelector("#office canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
+            expect(await room(lost.tab, "gone") && await lost.tab.evaluate(() => document.querySelector(".sf-row a").checkVisibility({visibilityProperty: true, opacityProperty: true})), "when the room is lost the shelf goes with it");
+            await lost.own.close();
+
+        };
+
+        // SOME=wide,phone,tall,large,mouse,touch,hands,alone takes fewer
+        const all = {wide: () => screen([1440, 900]), phone: () => screen([390, 844]), tall: () => screen([768, 1024]), large: () => screen([1920, 1080]), mouse: () => pick(false), touch: () => pick(true), hands, alone};
+        for(const [name, f] of Object.entries(all))
+            if(!process.env.SOME || process.env.SOME.split(",").includes(name))
+                await f();
+
+    },
     async table() {
 
         const until = (tab, f, arg) => tab.waitForFunction(f, arg, {timeout: 15000}).then(() => true, () => false);
@@ -2705,7 +2997,7 @@ try {
     fs.mkdirSync(shots, {recursive: true});
     await files();
     for(const [name, part] of Object.entries(parts))
-        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall", "reel", "plan", "moment"].includes(name) : process.env.ONLY.split(",").includes(name)) {
+        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall", "reel", "rack", "plan", "moment"].includes(name) : process.env.ONLY.split(",").includes(name)) {
 
             const from = Date.now();
             await part();

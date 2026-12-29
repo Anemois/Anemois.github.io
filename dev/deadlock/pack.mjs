@@ -24,7 +24,7 @@ const nameOf = (file) => path.relative(site, file).split(path.sep).join("/");
 
 // what the page loads on its own, by the module that starts it; start is there first, always
 const START = "app.js";
-const PARTS = {"inroom.js": "room", "plain.js": "plain", "bridge.js": "godot", "reels.js": "reels", "table.js": "table", "matchplay.js": "play", "playerdesk.js": "player", "papers/sheets/all.js": "sheets", "herodesk.js": "hero", "matchdesk.js": "match", "itemdesk.js": "item"};
+const PARTS = {"inroom.js": "room", "plain.js": "plain", "bridge.js": "godot", "reels.js": "reels", "table.js": "table", "shelf.js": "shelf", "matchplay.js": "play", "playerdesk.js": "player", "papers/sheets/all.js": "sheets", "herodesk.js": "hero", "matchdesk.js": "match", "itemdesk.js": "item"};
 const THREE = "/*! three.js, MIT License, copyright three.js authors: ../../lib/three.js */\n";
 
 

@@ -323,7 +323,8 @@ const SCREENS = {
     table: ["#/board", `document.querySelector(".pl-map") || document.querySelector(".ms-map")?.complete`, `document.querySelector(".pl-map, .tb-hero img")`],
     pro: ["#/pro", `document.querySelector(".wr-strip")`, `document.querySelector(".wr-strip")`],
     ladder: ["#/leaderboard", `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr")`, `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr")`],
-    shelf: ["#/items", `document.querySelector(".ev-list table, .ev-list ol")`, `document.querySelector(".ev-list table, .ev-list ol")`],
+    // the items with names and numbers, then with every picture in view (before goal 21 in godot.html, and in index.html: the list)
+    shelf: ["#/items", `document.querySelector(".ev-list table, .sf-row li")`, `document.querySelector(".ev-list table") || (document.querySelector(".sf-row img.in") && !document.querySelector(".sf-row img[src]:not(.in)"))`],
     item: ["#/item/toxic-bullets", READY, READY],
     patches: ["#/patches", `document.querySelector(".tw-lines li")`, `document.querySelector(".tw-lines a") || document.querySelector(".tw-lines li")`],
 };

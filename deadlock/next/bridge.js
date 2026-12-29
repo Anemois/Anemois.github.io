@@ -11,7 +11,7 @@ import { openCabinet } from "./cabinet.js";
 import { openLineup, WAIT } from "./lineup.js";
 import { objectStyles } from "./styles.js";
 
-// seconds the room stands still when a match is picked: the light closes in on it, and its reel begins to turn
+// seconds the room stands still when a match or an item is picked: the light closes in on the match and its reel begins to turn, the item comes forward
 const THREADS = 0.28;
 // a room that has all its files and still doesn't draw is given up for this visit
 const PATIENCE = 15000;
@@ -35,7 +35,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
     let fromBoard = false;
     // the file whose folder lies on the desk, or is on its way there
     let lying = "";
-    const { desk, film, table, play } = pages;
+    const { desk, film, table, rack, play } = pages;
     // the engine is here, and the room in it hears
     let stands = null, heard = false;
     const there = new Promise((come) => (stands = come));
@@ -54,6 +54,8 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
         const hero = /^hero\//.test(key || lying) && (place === "lineup" || to === "lineup") ? lineup.idOf((key || lying).slice(5)) : -1;
         // a match's goes from the projector to the desk, or back there
         const reel = /^match\//.test(key || lying) && (place === "projector" || to === "projector");
+        // an item's comes from the shelf, from where the item stands
+        const item = /^item\//.test(key || lying) && (place === "shelf" || to === "shelf");
         let wait = 0;
         if(key !== lying) {
 
@@ -71,8 +73,11 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
                     wait = THREADS;
 
                 }
+                const stood = item && !cut ? rack.pick(file.key) : null;
+                if(stood)
+                    wait = THREADS;
                 // (measured before anything of it is hidden)
-                tell("open", { ...desk.spots(), cut, from: file.kind === "player" ? cabinet.folderOf(file.key) : -1, line: hero, reel });
+                tell("open", { ...desk.spots(), cut, from: file.kind === "player" ? cabinet.folderOf(file.key) : -1, line: hero, reel, item, stood });
                 if(!cut)
                     desk.carry(wait);
 
@@ -83,7 +88,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
                     lineup.back(hero);
                 if(reel)
                     film.back(lying.slice(6));
-                tell("shut", { cut, back: to === "drawer", line: hero, reel });
+                tell("shut", { cut, back: to === "drawer", line: hero, reel, item, stood: item ? rack.back(lying.slice(5)) : null });
 
             }
             lying = key;
@@ -123,6 +128,9 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
             film.come();
         if(e.target.closest?.("[data-clue=board]"))
             table.come();
+        if(e.target.closest?.("[data-clue=items]"))
+            rack.come();
+
     };
     // a walk is ended by any click or key
     const hurry = () => document.body.hasAttribute("data-walk") && tell("skip");
@@ -153,6 +161,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
         lineup.close();
         film.room(null);
         table.room(null);
+        rack.room(null);
         play.room(null);
         desk.close();
         pages.clues.rest();
@@ -176,6 +185,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
                         stands();
                     film.room(tell);
                     table.room(tell);
+                    rack.room(tell);
                     play.room(tell);
                     go(true);
 
@@ -194,6 +204,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
                 line: (m) => lineup.lay(m),
                 film: (m) => film.lay(m),
                 map: (m) => (table.lay(m), play.lay(m)),
+                rack: (m) => rack.lay(m),
                 case: (m) => desk.lay(m),
                 still: () => engine?.stop(),
             };

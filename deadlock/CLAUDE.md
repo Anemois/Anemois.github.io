@@ -28,6 +28,7 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `next/reels.js`, `next/papers/matches/film.js`, `next/css/reels.css` | The match projector of `godot.html`, a script of its own ("reels" in `pack/`). (`reelroom.js` and `papers/matches/screen.js` are the three.js room's.) |
 | `next/table.js`, `next/mapsheet.js`, `next/papers/plan.js`, `next/papers/mapsheet.js`, `next/css/plan.css` | The map table of `godot.html`, a script of its own ("table" in `pack/`). `mapsheet.js` is the map with heroes, lines and structures and knows nothing of plans: a match that plays there uses it too. (`maptable.js`, `matchtable.js` and `css/table.css` are the three.js room's.) |
 | `next/matchplay.js`, `next/papers/matchplay.js`, `next/match/play.js`, `next/crowd.js`, `next/css/matchplay.css` | A match on that table (its file's Board), a script of its own ("play" in `pack/`, which brings "table" with it). `ontable.js`: what both pages of the table share. |
+| `next/shelf.js`, `next/data/shelf.js`, `next/papers/shelf.js`, `next/css/rack.css` | The item shelf of `godot.html`, a script of its own ("shelf" in `pack/`). (`shelfroom.js`, `papers/items.js` and `css/shelf.css` are the three.js room's; the full list is still `papers/items.js`.) |
 | `next/title.js` | The page's title. |
 | `next/data/` | Everything worked out from the API and the snapshot. No DOM, runs in Node. |
 | `next/match/` | The match analysis, split by question; `analyse.js` joins it. No DOM. |
@@ -163,6 +164,11 @@ opens the sources unpacked.
 - A plan is kept as ever (`data/plan.js`, `dl-board-v1`). New is only `off: 1` for a hero beside the map; the older boards don't know it and show them in their row.
 - For a finger: `phone.css` makes every button 40 px high with `!important` (a piece on the map has to undo that, or it isn't where it stands), and the browser drops a click that comes right after a pull, so a tool is taken on `pointerdown`.
 - **Many heroes at once** come from `web/heroes/<slug>.webp` (4 KB each, the game's own are 54). After a new hero: `python3 dev/deadlock/boardart.py heroes`; until then the page takes the game's picture.
+- **The item shelf** (`next/shelf.js`, `godot/stations/shelf/`) is a page first too (`rack` in `plain.js`). Shelves, stones and items are HTML, so a shelf slides under a finger by the browser's own scrolling and wakes no engine; the steel and
+  the stone are two photographs of scanned surfaces (`office3d/shelf.py`, `python3 dev/deadlock/room.py shelf`, half a minute: `web/shelf-*.webp`), the wall is the room's. It tells the room where the shelves are (`rack`) and is told on a walk where they are to be seen; the folder comes from
+  where the picked item stands (`item`, `stood` in `open` and `shut`).
+- **What stands there** is `rackOf` (`data/shelf.js`): one price with a shelf for each type (no price in the address: 6,400), or one type with a shelf for each price; a shelf's name leads from one to the other. Never sort or measure items of two prices against each other: the team that is
+  ahead can afford more, so dearer items always look better. The red line is as high on all shelves of one price, and a point of win rate is as high everywhere (`spanOf`). Everything hangs on a shelf's height, set in one place (`measure`).
 - `css/room.css` is asked for through `objectStyles` (`styles.js`): once, by the room or by a station that is a page before it.
 - **Part of a scan in a surface of ours**: `Room.piece_of` takes some of a model's shape and puts every point where it is told, so its middle can be drawn out (`fitting` in `things.py`: one
   brass pull for a wide card and for small ones). It is sharp from near, where a model's own small picture isn't.

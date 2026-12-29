@@ -296,14 +296,6 @@ def chair(r):
     r.model("mid_century_lounge_chair", 2600, (0.10, 0, 0.84), PI - 0.30, 0.94)
 
 
-# (where the station `shelf` stands, godot/room/room.tscn)
-def shelf(r):
-    """A steel shelf with cartons for the items' place; goal 21 fills it."""
-    r.begin("shelf", (RIGHT - 0.38, 0, -0.72), -PI / 2, fine=1.0).model("steel_frame_shelves_03", 2000, (-0.13, 0, 0))
-    for x, y, turn, size in ((-0.72, 0.0, 0.1, 0.9), (0.75, 0.0, 1.7, 1.0), (0.80, 1.0, -0.2, 0.8)):
-        r.model("cardboard_box_01", 300, (x, y + 0.01, 0), turn, size)
-
-
 def table(r):
     """Under the hanging lamp, for the map (goal 19)."""
     r.begin("table", (-1.75, 0, 4.32), 0, fine=1.0).model("painted_wooden_table", 600, size=(0.80, 0.82, 0.90),
@@ -312,7 +304,7 @@ def table(r):
 
 def build():
     r = Room()
-    for make in (shell, window, door, lamps, boards, cabinet, desk, lamp, on_desk, chair, shelf, table):
+    for make in (shell, window, door, lamps, boards, cabinet, desk, lamp, on_desk, chair, table):
         make(r)
     search_drawer(r)
     return r

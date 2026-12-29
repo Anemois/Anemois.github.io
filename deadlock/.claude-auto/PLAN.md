@@ -450,7 +450,10 @@ Everything that goes into the room follows "Look". The moves, addresses, data an
     make room, with a line to where they stand. Changes to the text above: nobody is drawn where the samples say nothing for 10 s; drawing over a match is done on the plan ("Plan from here" takes the moment there, Undo brings the old plan
     back), lines drawn over a match before are still shown; the respawn seconds stand beside the map, no longer on the pieces
 21. **The shelf.** Items by type and tier, their own pictures in colour, how much they win by as a height or a length, as in the line-up. Done when:
-    every item's name reads at 1440 and 390 px and the picked one's record lands on the desk. Status: open
+    every item's name reads at 1440 and 390 px and the picked one's record lands on the desk. Status: done Dec 29, on claude-auto. "Which items win, and at what price?" is answered one price at a time: three steel shelves, one for each
+    type, every item in the shop's own picture on a stone as high as it wins, the best first and larger, the red 50% line across. The four prices stand above, each with the item that wins most there. Changes to the text above: prices are never measured
+    against each other, as the team that is ahead can afford more; without a price in the address it is 6,400. A shelf's name shows that type at every price (four shelves), a price's name leads back. A name typed brings its price along and stands alone in the light; the item pointed at is told in
+    one line at the foot (how many buy it, when, and why its number can mislead). The scanned rack with its cartons is gone from the room, as its boards never fitted the window's: steel and stone are photographed from scans, the wall is the room's. "All numbers" is still the old list in typewriter type
 22. **The wanted wall.** The ladder by region: the first three large, the rest a list that reads. Done when: a new region is one request of
     under 15 KB. Status: open
 23. **The wire and the typewriter.** The pros' report comes in as paper; the newest patch is typed on the sheet, older ones
@@ -461,7 +464,7 @@ Everything that goes into the room follows "Look". The moves, addresses, data an
 
 24. **Phones, air and sound.** Framing and touch at 390 px, the tap to start on small phones, dust and a passing car's
     light, the sounds behind their switch. Done when: every lead works at 390 px, 30 frames a second with the CPU slowed 4
-    times, and the air stops after 20 s. Status: open
+    times, and the air stops after 20 s. Also: checks of `godot.mjs` that come and go need a cause and a fix: "End" in `film` and "is asked for late" in `lineup` (failed in goal 19's and 20's runs, passed in goal 21's), and "keeps the room awake" in `lineup`. Status: open
 25. **The swap.** `deadlock/index.html` becomes the Godot page after every address in `ADDRESSES` lands on the same content.
     Done when: the budget holds on the live address's own files. Deleting the three.js office, `old.html` and its scripts,
     and `snapshot.json` waits for the owner's word, with the list. Status: open

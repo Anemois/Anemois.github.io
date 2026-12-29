@@ -24,8 +24,6 @@ SURFACES = {
 MODELS = {
     "metal_office_desk": ("models0", {"": (0, 0, 128, 128)}, 0.55, 0.45),
     "mid_century_lounge_chair": ("models1", {"": (0, 0, 128, 128)}, 0.8, 0.0),
-    "steel_frame_shelves_03": ("models2", {"": (0, 0, 72, 72), "drawers": (72, 0, 128, 56)}, 0.7, 0.25),
-    "cardboard_box_01": ("models2", {"": (72, 72, 128, 128)}, 0.45, 0.0),
     "painted_wooden_table": ("models2", {"": (0, 72, 56, 128)}, 0.6, 0.35),
     "industrial_pipe_lamp": ("models3", {"": (0, 0, 64, 64)}, 0.9, 0.7),
     "hanging_industrial_lamp": ("models3", {"": (64, 0, 128, 64)}, 0.8, 0.5),
