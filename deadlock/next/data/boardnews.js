@@ -3,6 +3,7 @@
 
 import { makeLookups } from "./lookups.js";
 import { heroLine } from "./heroline.js";
+import { firstOf } from "./patches.js";
 import { teamOf } from "../match/numbers.js";
 
 
@@ -10,7 +11,7 @@ import { teamOf } from "../match/numbers.js";
 //   heroes   the three who win most, at all ranks: [id, win rate]
 //   match    the newest pro match: when, both teams' heroes and kills, the winners first, as the projector has it (papers/matches/film.js)
 //   first    who leads the ladder of Europe, the one it opens with
-//   patch    when the newest patch came
+//   patch    when the newest patch with changes came
 export function boardNews(S, A = {}) {
 
     const news = {}, line = heroLine(S, makeLookups(S).hero), match = S?.pro?.recent?.[0];
@@ -22,7 +23,7 @@ export function boardNews(S, A = {}) {
         news.match = { t: match.t, heroes: teams.map((team) => team.map((p) => p.h)), kills: teams.map((team) => team.reduce((sum, p) => sum + p.k, 0)) };
 
     }
-    const first = A.ladders?.Europe?.[0]?.name, patch = A.patches?.[0]?.t;
+    const first = A.ladders?.Europe?.[0]?.name, patch = A.patches?.[firstOf(A.patches)]?.t;
     return { ...news, ...(first && { first }), ...(patch && { patch }) };
 
 }

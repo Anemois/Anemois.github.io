@@ -12,7 +12,7 @@ import { proState, proReport } from "./data/pro.js";
 import { wireBuilds } from "./data/builds.js";
 import { NEEDS } from "./data/names.js";
 import { wantedState, openLadder, wantedWall } from "./data/wanted.js";
-import { patchState, openPatches, patchNames } from "./data/patches.js";
+import { patchState, openPatches, firstOf, patchNames } from "./data/patches.js";
 import { reelState, reelAddress, topFeed, callUp, shelf } from "./data/reels.js";
 import { heroPool, readPlan } from "./data/plan.js";
 import { drawerPaper, CARD, esc } from "./papers/folders.js";
@@ -228,10 +228,10 @@ export function openPlain({ root, caseFile, room = false }) {
         async patches(query, text, put) {
 
             put(nothing("Rolling in the paper…"));
-            const list = await openPatches(caseFile).catch(() => null);
+            const { p } = patchState(query), list = await openPatches(caseFile, p).catch(() => null);
             if(!list?.length)
                 return nothing(list ? "No patch notes came in." : "Could not load the patch notes.");
-            const at = Math.min(patchState(query).p, list.length - 1);
+            const at = Math.min(p ?? firstOf(list), list.length - 1);
             return `<article class="tw-sheet"><div class="tw-page">${sheetPaper(list[at], caseFile.lookups ? patchNames(caseFile.lookups) : null)}</div></article><nav class="tw-pile" aria-label="Older patches">${pilePaper(list, at)}</nav>`;
 
         },
@@ -249,7 +249,7 @@ export function openPlain({ root, caseFile, room = false }) {
     // objects of the Godot room that show a page's document themselves (bridge.js): page -> {show, leave}, and `takes` where
     // an address of theirs may still be a paper
     const stations = {};
-    // The match projector (reels.js), the map table (table.js), the item shelf (shelf.js) and the wanted wall (ladder.js) are that from the start, with a room or without: a script and a style of their
+    // The match projector (reels.js), the map table (table.js), the item shelf (shelf.js), the wanted wall (ladder.js), the pros' report (report.js) and the patch notes (notes.js) are that from the start, with a room or without: a script and a style of their
     // own, which come when someone goes there, or is about to. `open`: -> what the script gives
     const early = (open) => {
 
@@ -309,6 +309,8 @@ export function openPlain({ root, caseFile, room = false }) {
 
     } });
     const ladder = Object.assign(early(() => import("./ladder.js").then((m) => m.openWall({ caseFile, turn }))), { pick: (id) => ladder.its?.pick(id) ?? null, back: () => ladder.its?.back() ?? null });
+    const report = early(() => import("./report.js").then((m) => m.openReport({ caseFile, turn })));
+    const notes = early(() => import("./notes.js").then((m) => m.openNotes({ caseFile, turn })));
     // back to the file by the browser's own way, where that is where it leads
     const up = (address) => (trail.at(-2) === address ? history.back() : go(address));
     const play = early(() => import("./matchplay.js").then((m) => m.openMatchPlay({ up, plan: async (moment) => {
@@ -320,7 +322,7 @@ export function openPlain({ root, caseFile, room = false }) {
     } })));
     if(art) {
 
-        Object.assign(stations, { matches: film, board: table, items: rack, leaderboard: ladder });
+        Object.assign(stations, { matches: film, board: table, items: rack, leaderboard: ladder, pro: report, patches: notes });
         // whoever points at a match's Board is about to go there
         for(const what of ["pointerover", "focusin"])
             root.addEventListener(what, (e) => e.target.closest?.("a[href*='tab=board']") && play.come().catch(() => {}));
@@ -532,7 +534,7 @@ export function openPlain({ root, caseFile, room = false }) {
 
     show();
     return {
-        show, turn, typed, whole, desk: laid, clues: pinned, film, table, rack, ladder, play,
+        show, turn, typed, whole, desk: laid, clues: pinned, film, table, rack, ladder, report, notes, play,
         // an object of the room shows `page` from now on; without one the paper does again
         lend(page, station) {
 

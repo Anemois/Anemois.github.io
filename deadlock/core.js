@@ -725,7 +725,7 @@ export async function fetchGeneral(api, { days = 7, now = Math.floor(Date.now() 
         Promise.all(ranked.map((g) => maybe(`${g.key} item timings`, "/v1/analytics/item-stats", { ...common, bucket: "hero", min_average_badge: g.min, max_average_badge: g.max }))),
         Promise.all(LENGTHS.map(([lo, hi]) => maybe("length", "/v1/analytics/hero-stats", { ...common, min_duration_s: lo || undefined, max_duration_s: hi ?? undefined }))),
         maybe("daily", "/v1/analytics/hero-stats", { ...common, min_unix_timestamp: now - 28 * DAY, bucket: "start_time_day" }),
-        maybe("patches", "/v1/patches"),
+        maybe("patches", "/v2/patches"),
     ]);
     const timing = itemTiming(byMinute), rankItems = Object.fromEntries(ranked.map((g, i) => [g.key, byRank[i]]));
 
@@ -994,7 +994,7 @@ function dailyTrend(rows) {
 }
 
 
-// The newest patch post: title, date and its forum link.
+// The newest patch post: title, date and its link.
 function latestPatch(list) {
 
     const p = [...(list || [])].sort((a, b) => Date.parse(b.pub_date) - Date.parse(a.pub_date))[0];

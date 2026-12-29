@@ -10,6 +10,8 @@ extends Node
 @onready var _table := $Room/Table
 @onready var _shelf := $Room/Shelf
 @onready var _wanted := $Room/Wanted
+@onready var _report := $Room/Report
+@onready var _notes := $Room/Notes
 @onready var _desk := $Room/Desk
 
 
@@ -21,6 +23,8 @@ func _ready() -> void:
 		_table.arrived(place)
 		_shelf.arrived(place)
 		_wanted.arrived(place)
+		_report.arrived(place)
+		_notes.arrived(place)
 		_bridge.say("arrived", {"place": place}))
 	_board.laid.connect(func(corners: Array) -> void: _bridge.say("board", {"at": corners}))
 	_lineup.laid.connect(func(papers: Dictionary) -> void: _bridge.say("line", papers))
@@ -28,6 +32,8 @@ func _ready() -> void:
 	_table.laid.connect(func(papers: Dictionary) -> void: _bridge.say("map", papers))
 	_shelf.laid.connect(func(papers: Dictionary) -> void: _bridge.say("rack", papers))
 	_wanted.laid.connect(func(papers: Dictionary) -> void: _bridge.say("wall", papers))
+	_report.laid.connect(func(papers: Dictionary) -> void: _bridge.say("report", papers))
+	_notes.laid.connect(func(papers: Dictionary) -> void: _bridge.say("notes", papers))
 	_cabinet.laid.connect(func(papers: Dictionary) -> void: _bridge.say("papers", papers))
 	_desk.laid.connect(func(papers: Dictionary) -> void: _bridge.say("case", papers))
 
@@ -44,6 +50,8 @@ func _on_told(message: Dictionary) -> void:
 			_table.visit(place, cut)
 			_shelf.visit(place)
 			_wanted.visit(place)
+			_report.visit(place)
+			_notes.visit(place)
 		"open":
 			_desk.open(message)
 		"shut":
@@ -71,6 +79,10 @@ func _on_told(message: Dictionary) -> void:
 			_shelf.spread(message)
 		"wall":
 			_wanted.spread(message)
+		"report":
+			_report.spread(message)
+		"notes":
+			_notes.spread(message)
 		"thread":
 			_projector.thread(message)
 		"jam":

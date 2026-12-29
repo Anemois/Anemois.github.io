@@ -16,6 +16,7 @@
 //   typical/<rank>   typical players of every hero: what the scores are read against (also all, brawl), and
 //                    the names the Night Shift goes by, as the matches scored with it list players
 //   patches          the newest patch notes
+//   patch/<time>     the lines of a long one
 //
 // The last three, and in the others the skill orders, the builds that win and the patch lines of a hero,
 // are answers the job asks for in advance (deadlock/answers.js). One that never came is left out of its
@@ -35,6 +36,7 @@ import { RANKS } from "./heroline.js";
 import { heroFile } from "./herofile.js";
 import { heroPros, changesIn } from "./heroagainst.js";
 import { TYPES, itemRecord } from "./items.js";
+import { firstOf, LONG } from "./patches.js";
 import { METRICS, LEVELS } from "./scores.js";
 import { VERSION, pathOf, hashIn } from "./names.js";
 
@@ -138,8 +140,19 @@ export function pack(S, A = {}) {
     for(const [rank, rows] of Object.entries(A.typical || {}))
         out[`typical/${rank}`] = packTypical(rows, A.people);
     if(A.patches)
-        out.patches = { t: steps(A.patches.map((p) => p.t)), ...columns(A.patches, { title: (p) => p.title, link: (p) => p.link || "", lines: (p) => p.lines }) };
+        packPatches(A.patches, out);
     return out;
+
+}
+
+
+// all of them in one file, but the lines of a long one in its own (`lines` is 0 then): only the one that is shown first has them here
+function packPatches(list, out) {
+
+    const first = list[firstOf(list)], apart = (p) => p !== first && p.lines.length > LONG;
+    out.patches = { t: steps(list.map((p) => p.t)), ...columns(list, { title: (p) => p.title, link: (p) => p.link || "", n: (p) => p.n, cut: (p) => (p.cut ? 1 : 0), lines: (p) => (apart(p) ? 0 : p.lines) }) };
+    for(const p of list.filter(apart))
+        out[`patch/${p.t}`] = p.lines;
 
 }
 
@@ -406,7 +419,7 @@ function packMatches(list) {
 //   S.ladders[region]      wantedWall's `rows` (ladder/<region>)
 //   S.typical[rank]        {hero: row}, the `dists` of scores.js (typical/<rank>)
 //   S.pro.names            {account: the name a pro goes by} (typical/<rank>)
-//   S.patches              patchPile's list, but of all 20: a page shows SHOWN (patches)
+//   S.patches              patchPile's list, the lines of a long one only with its patch/<time> (patches)
 export function unpack(files, t = 0, news = undefined) {
 
     const S = { generated_at: t, news, assets: { heroes: {}, items: {}, abilities: {} }, general: { groups: {} }, pro: {}, heroes: {} };
@@ -437,7 +450,8 @@ export function unpack(files, t = 0, news = undefined) {
     if(files.patches) {
 
         const P = files.patches, t = walked(P.t);
-        S.patches = rowsOf(t, (i) => ({ title: P.title[i], t: t[i], lines: P.lines[i], link: P.link[i] || null }));
+        // (`lines` null: they are in a file that wasn't asked for)
+        S.patches = rowsOf(t, (i) => ({ title: P.title[i], t: t[i], lines: P.lines[i] || files[`patch/${t[i]}`] || null, n: P.n[i], cut: !!P.cut[i], link: P.link[i] || null }));
 
     }
     return S;

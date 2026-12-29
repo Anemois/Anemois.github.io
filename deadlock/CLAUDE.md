@@ -30,6 +30,8 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `next/matchplay.js`, `next/papers/matchplay.js`, `next/match/play.js`, `next/crowd.js`, `next/css/matchplay.css` | A match on that table (its file's Board), a script of its own ("play" in `pack/`, which brings "table" with it). `ontable.js`: what both pages of the table share. |
 | `next/shelf.js`, `next/data/shelf.js`, `next/papers/shelf.js`, `next/css/rack.css` | The item shelf of `godot.html`, a script of its own ("shelf" in `pack/`). (`shelfroom.js`, `papers/items.js` and `css/shelf.css` are the three.js room's; the full list is still `papers/items.js`.) |
 | `next/ladder.js`, `next/data/ladder.js`, `next/papers/ladder.js`, `next/css/ladder.css` | The wanted wall of `godot.html` (the leaderboard), a script of its own ("ladder" in `pack/`). (`wantedroom.js`, `papers/wanted.js` and `css/wanted.css` are the three.js room's; `data/wanted.js` is both's.) |
+| `next/report.js`, `next/papers/report.js`, `next/css/report.css` | The pros' report of `godot.html`, a script of its own ("report" in `pack/`). (`wireroom.js` and `papers/pro.js` are the three.js room's; `data/pro.js` is both's.) |
+| `next/notes.js`, `next/data/patchnotes.js`, `next/papers/notes.js`, `next/css/notes.css` | The patch notes of `godot.html`, a script of their own ("notes" in `pack/`). (`typeroom.js` and `papers/patches.js` are the three.js room's; `data/patches.js` is both's.) |
 | `next/title.js` | The page's title. |
 | `next/data/` | Everything worked out from the API and the snapshot. No DOM, runs in Node. |
 | `next/match/` | The match analysis, split by question; `analyse.js` joins it. No DOM. |
@@ -177,6 +179,11 @@ opens the sources unpacked.
 - **Whose name it is**: a name is all the ladder gives, and nearly every second one belongs to several accounts. `wantedRow` takes the only account, or the only one that is a pro's; else the row says how many have the name and leads to the search for it. Where the ladder names
   no heroes, a pro's most played are shown, and the hourly job asks for the three most played of 30 days for the first 30 of a region (`nameHeroes` in `answers.js`).
 - Names come in every script and some draw nothing at all (`blank`): write one with `<bdi>`, never by its length alone (`length` in `data/ladder.js` knows wide letters). `wanted` in `godot.mjs` has the worst of them.
+- **The pros' report** (`next/report.js`) and **the patch notes** (`next/notes.js`) are pages first too (`report`, `notes` in `plain.js`), and the room's nodes `Report` and `Notes` are `shelf.gd` again. The stones are measured from the pros' own average, never from 50%: pros win more than
+  half of their games. A group is one file with its three times and the builds over all heroes; a hero's builds are in the hero's file. Whoever is chosen is always scrolled into view.
+- **Patch notes come from `/v2/patches`**: Steam's news whole (the 10 newest) and the forum's cards, which end after about 500 letters (`cut`). `/v1/patches` has only the cards, so never go back to it. `answers.js` keeps Steam's older posts, as the feed forgets them. A patch of more than 60 lines has
+  them in `patch/<time>` (`LONG` in `data/patches.js`), and the list only their number. The newest patch is the newest that changes something (`firstOf`): news is in the list and never opened by itself. `sortPatch` (`data/patchnotes.js`) says whom a line is about; what it can't place stands under "the rest", never left out.
+- Only a patch's name is typed, in space it has from the start, with every line there already: nobody waits for a text.
 - `css/room.css` is asked for through `objectStyles` (`styles.js`): once, by the room or by a station that is a page before it.
 - **Part of a scan in a surface of ours**: `Room.piece_of` takes some of a model's shape and puts every point where it is told, so its middle can be drawn out (`fitting` in `things.py`: one
   brass pull for a wide card and for small ones). It is sharp from near, where a model's own small picture isn't.

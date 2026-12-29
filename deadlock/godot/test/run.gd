@@ -37,6 +37,8 @@ func _initialize() -> void:
 	await _table()
 	await _on_wall("Shelf", "shelf", "rack", "item")
 	await _on_wall("Wanted", "wanted", "wall", "wanted")
+	await _on_wall("Report", "wire", "report", "")
+	await _on_wall("Notes", "typewriter", "notes", "")
 	_cost()
 	print("the room: %d failed" % _failed)
 	quit(1 if _failed else 0)
@@ -482,8 +484,8 @@ func _table() -> void:
 	root.size = Vector2i(1440, 900)
 
 
-## The item shelf (and the wanted wall): the shelves are told right where the page has them, on every window; an item's folder comes from where the item stands,
-## and goes back there. `word`: how they are told, `flag`: what a file from there is told with.
+## The item shelf (and the wanted wall, the pros' report, the patch notes): the shelves are told right where the page has them, on every window; an item's folder comes from where the item stands,
+## and goes back there. `word`: how they are told, `flag`: what a file from there is told with (none: it comes from under the arm).
 func _on_wall(thing: String, place: String, word: String, flag: String) -> void:
 	var it: Node3D = _room.get_node(thing)
 	var desk: Node3D = _room.get_node("Desk")
@@ -505,16 +507,16 @@ func _on_wall(thing: String, place: String, word: String, flag: String) -> void:
 		expect(m.rest and m.at.size() == 8 and range(8).all(func(i: int) -> bool: return absf(m.at[i] - there[i]) < 0.002), "%s %s: the shelves lie at %s, the page has them at %s" % [place, shape, m.at, there])
 		expect(racks.filter(func(x: Dictionary) -> bool: return x.has("at") and x.at.size() == 8 and not x.rest).size() > 10, "%s %s: the shelves aren't seen on the way" % [place, shape])
 		var stood := [0.3, 0.42, 0.07, 0.11]
-		var file := {"from": -1, "line": -1, flag: true, "stood": stood, "sheet": [0.02, 0.065, 0.96, 0.925], "cover": null}
+		var file := {"from": -1, "line": -1, flag if flag else "none": true, "stood": stood, "sheet": [0.02, 0.065, 0.96, 0.925], "cover": null}
 		_say(JSON.stringify(file.merged({"is": "open"})))
 		_bridge.hear('{"is":"go","place":"desk","wait":0.28}')
 		await _frames(8)
 		var seen := _camera.unproject_position(it._hands.global_position) / Vector2(root.size)
-		expect(desk._case.visible and desk._case.global_position.distance_to(it._hands.global_position) < 0.01 and absf(seen.x - 0.335) < 0.02 and absf(seen.y - 0.475) < 0.08, "%s %s: the file comes from %s, not from the item" % [place, shape, seen])
+		expect(desk._case.visible and (not flag or desk._case.global_position.distance_to(it._hands.global_position) < 0.01 and absf(seen.x - 0.335) < 0.02 and absf(seen.y - 0.475) < 0.08), "%s %s: the file comes from %s, not from the item" % [place, shape, seen])
 		await _frames(28)
 		expect(told.call().at.is_empty(), "%s %s: the items lie over the file on its way" % [place, shape])
 		expect(await _until("still", 150) and desk._way == 1.0 and desk._open == 1.0 and not racks.back().has("at"), "%s %s: no file on the desk, or the shelves are still told" % [place, shape])
-		_say(JSON.stringify({"is": "shut", "back": false, "line": -1, flag: true, "stood": stood}))
+		_say(JSON.stringify({"is": "shut", "back": false, "line": -1, flag if flag else "none": true, "stood": stood}))
 		go(place)
 		await _until("arrived", 100)
 		expect(await _until("still", 90) and not desk._case.visible and told.call().rest and told.call().at.size() == 8, "%s %s: back at the shelf the items can't be seen" % [place, shape])
@@ -522,7 +524,7 @@ func _on_wall(thing: String, place: String, word: String, flag: String) -> void:
 		_say(JSON.stringify(file.merged({"is": "open", "stood": null}, true)))
 		go("desk")
 		await _frames(25)
-		_say(JSON.stringify({"is": "shut", "line": -1, flag: true}))
+		_say(JSON.stringify({"is": "shut", "line": -1, flag if flag else "none": true}))
 		go(place)
 		await _until("arrived", 100)
 		expect(await _until("still", 90) and not desk._case.visible and told.call().at.size() == 8, "%s %s: turned round halfway, the file or the shelves are somewhere else" % [place, shape])

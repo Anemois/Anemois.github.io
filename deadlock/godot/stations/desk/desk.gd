@@ -57,6 +57,8 @@ var _paint: ShaderMaterial = load("res://stations/desk/case.tres")
 @onready var _projector: Node3D = $"../Projector"
 @onready var _shelf: Node3D = $"../Shelf"
 @onready var _wanted: Node3D = $"../Wanted"
+@onready var _report: Node3D = $"../Report"
+@onready var _notes: Node3D = $"../Notes"
 var _part := {}
 var _shadow := MeshInstance3D.new()
 
@@ -260,6 +262,8 @@ func _gone() -> void:
 	_projector.lend(false)
 	_shelf.lend(false)
 	_wanted.lend(false)
+	_report.lend(false)
+	_notes.lend(false)
 	_show(false)
 
 
@@ -279,6 +283,8 @@ func _pose() -> void:
 	_projector.covered = t > (0.02 if _bound == 1.0 else 0.08)
 	_shelf.covered = _projector.covered
 	_wanted.covered = _projector.covered
+	_report.covered = _projector.covered
+	_notes.covered = _projector.covered
 	var eye := _camera.global_transform
 	# in the drawer (or under the arm), in hand, on the desk: from each to the next, one curve
 	# (bent over the desk the eye is near to it, and the folder has to stay above)

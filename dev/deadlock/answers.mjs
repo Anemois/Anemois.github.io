@@ -107,8 +107,10 @@ const skillsAsked = (list) => list.filter((c) => c.url.includes("ability-order")
 async function likeThePage(S) {
 
     const api = D.client.makeClient({base, tries: 0}), cache = D.cache.makeCache(), look = D.look.makeLookups(S), ctx = {S, api, live: cache.live};
-    const raw = await api.get("/v1/patches");
-    same(open(out, "patches").patches, D.patches.patchPile(raw, 20), "the patch notes");
+    const raw = await api.get(D.patches.FEED), pile = D.patches.patchPile(raw), long = pile.filter((p) => p.lines.length > D.patches.LONG);
+    // (the long one has its lines in a file of its own)
+    same(open(out, "patches").patches.map((p, i) => p.lines || (pile[i] === long[0] ? "apart" : "lost")), pile.map((p) => (p === long[0] ? "apart" : p.lines)), "which patch notes are apart");
+    same(open(out, "patches", `patch/${long[0].t}`).patches, pile, "the patch notes");
     for(const {k} of D.wanted.REGIONS) {
 
         const state = {region: k, hero: null, page: 1}, got = {rows: open(out, `ladder/${k}`).ladders[k], hero: null};
@@ -205,7 +207,7 @@ async function faults(S) {
     const quiet = await hour(S, () => null);
     same([quiet.moved, quiet.stale], [[], []], "an hour without news changed a file");
     // each part in turn: an error, nothing, far too little
-    const none = {"/leaderboard/Asia": {entries: []}, "street_brawl": [], "/v1/patches": [], "ability-order": [], "min_average_badge=111&max_average_badge=116&min_matches": [], "account_ids": []};
+    const none = {"/leaderboard/Asia": {entries: []}, "street_brawl": [], "/v2/patches": [], "ability-order": [], "min_average_badge=111&max_average_badge=116&min_matches": [], "account_ids": []};
     for(const [what, empty] of Object.entries(none))
         for(const [how, answer] of [["fails", 500], ["comes back empty", empty]]) {
 
@@ -254,6 +256,9 @@ async function faults(S) {
     const {asked} = busy.state, turns = Object.keys(asked).filter((k) => k.startsWith("skills/")).length;
     expect(turns === Math.ceil(S.general.groups.all.heroes.length / 3), `on a slow API the skill orders of ${turns} heroes came in`);
     expect(asked["typical/brawl"] && asked["typical/brawl"] < asked["ladder/Asia"], "a part that failed stands first in line again");
+    // Steam's list is short: a patch that fell off it stays whole, and the forum's beginnings make room
+    const posts = JSON.parse(await (await fetch(base + "/v2/patches")).text()), gone = posts.find((p) => p.source === "steam").title, fewer = await hour(S, (c) => (c.url.includes("/v2/patches") ? posts.filter((p) => p.title !== gone) : null));
+    same(open(fewer.dir, "patches").patches[0], open(out, "patches").patches[0], "a patch that is no longer on Steam's list is forgotten");
     // two weeks of it: the old answers go, and the page asks for itself
     const old = await hour(S, () => 500, {hours: 15 * 24});
     expect(!Object.keys(index(old.dir).files).some((k) => ["ladder", "typical", "patches"].includes(k)), "answers of two weeks ago are still shown");
@@ -268,7 +273,7 @@ async function faults(S) {
 // ------------------------------------------------------------ sizes, for the plan
 
 // KB in the plan (deadlock/.claude-auto/PLAN.md); the largest file of each kind may be a fifth larger
-const PLAN = {index: 2, boot: 4, lineup: 9, hero: 5, items: 12, pro: 10, reels: 8, ladder: 13, typical: 8, patches: 6};
+const PLAN = {index: 2, boot: 4, lineup: 9, hero: 5, items: 12, pro: 10, reels: 8, ladder: 13, typical: 8, patches: 12, patch: 10};
 function sizes() {
 
     const table = {}, root = path.join(out, "v2"), kb = (n) => (n / 1024).toFixed(1).padStart(6);

@@ -6,6 +6,7 @@ import { heroLine, RANKS } from "./heroline.js";
 import { winningBuilds } from "./builds.js";
 import { heroChanges } from "./heroagainst.js";
 import { daysAgo } from "./client.js";
+import { FEED } from "./patches.js";
 
 
 // the sheets of a hero's file, in order
@@ -140,7 +141,7 @@ export function heroRecords(file, v, id) {
         orders: () => askOrders({ api, cache }, id),
         builds: () => file.withPros(v.names, id).then(({ S }) => winningBuilds({ S, api, live: cache.live }, id)).catch(() => null),
         // the patch lines that name the hero or their abilities; none when the notes don't come
-        changes: () => cache.live("patches", () => api.get("/v1/patches")).catch(() => []).then((list) => heroChanges(list, namesOf(v.L, id))),
+        changes: () => cache.live("patches", () => api.get(FEED)).catch(() => []).then((list) => heroChanges(list, namesOf(v.L, id))),
     };
     for(const k of Object.keys(ask))
         got[k] !== undefined ? (ready[k] = got[k]) : (live[k] = ask[k]());

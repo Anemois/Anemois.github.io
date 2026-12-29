@@ -10,6 +10,7 @@ import { NEEDS } from "./data/names.js";
 import { fileState, fileGames, partsOf, notYet, SHEETS } from "./data/playerfile.js";
 import { sheetExtra, itemTiming, repeats, heroesOf } from "./data/playerextra.js";
 import { isBrawl } from "./data/modes.js";
+import { FEED } from "./data/patches.js";
 import { part } from "./parts.js";
 
 // the people played with are asked for this far before their block scrolls into view
@@ -78,7 +79,7 @@ export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk
         const { S, status } = caseFile.see(NEEDS.patches), list = S?.patches, first = P.games.at(-1)?.start_time;
         if(list?.length && !(first < list.at(-1).t))
             return list;
-        return (S || status === "none") && caseFile.soon("patches", () => caseFile.api.get("/v1/patches")) || list || [];
+        return (S || status === "none") && caseFile.soon("patches", () => caseFile.api.get(FEED)) || list || [];
 
     }
 

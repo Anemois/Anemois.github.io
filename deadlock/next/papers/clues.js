@@ -11,7 +11,7 @@ export const CLUES = [
     { id: "heroes", label: "Heroes", line: "Who wins, at every rank" },
     { id: "matches", label: "Matches", line: "Every fight of a game" },
     { id: "items", label: "Items", line: "Which ones win" },
-    { id: "pro", label: "Pro builds", line: "What pros buy" },
+    { id: "pro", label: "Pro builds", line: "What pros play" },
     { id: "board", label: "Strategy map", line: "Draw your plan" },
     { id: "leaderboard", label: "Leaderboard", line: "The top players" },
     { id: "patches", label: "Patch notes", line: "What changed" },

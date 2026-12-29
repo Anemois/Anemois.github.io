@@ -321,12 +321,16 @@ const SCREENS = {
     matches: ["#/matches", `document.querySelector(".rl-match, .pl-reels li")`, `document.querySelector(".rl-match, .pl-reels li")`],
     // the map, then the heroes beside it (before goal 19: one drawing of both)
     table: ["#/board", `document.querySelector(".pl-map") || document.querySelector(".ms-map")?.complete`, `document.querySelector(".pl-map, .tb-hero img")`],
-    pro: ["#/pro", `document.querySelector(".wr-strip")`, `document.querySelector(".wr-strip")`],
+    // the heroes with their numbers, and the builds (before goal 23 in godot.html, and in index.html: the strip)
+    pro: ["#/pro", `document.querySelector(".wr-strip, .rp:not(.away) .rp-row li")`, `document.querySelector(".wr-strip, .rp:not(.away) .rp-builds li")`],
+    progroup: ["#/pro?c=e6&range=30", `document.querySelector(".wr-strip, .rp:not(.away) .rp-row li")`, `document.querySelector(".wr-strip, .rp:not(.away) .rp-builds li")`],
     ladder: ["#/leaderboard", `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr, .ld:not(.away) .ld-list li")`, `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr, .ld:not(.away) .ld-list li")`],
     // the items with names and numbers, then with every picture in view (before goal 21 in godot.html, and in index.html: the list)
     shelf: ["#/items", `document.querySelector(".ev-list table, .sf-row li")`, `document.querySelector(".ev-list table") || (document.querySelector(".sf-row img.in") && !document.querySelector(".sf-row img[src]:not(.in)"))`],
     item: ["#/item/toxic-bullets", READY, READY],
-    patches: ["#/patches", `document.querySelector(".tw-lines li")`, `document.querySelector(".tw-lines a") || document.querySelector(".tw-lines li")`],
+    patches: ["#/patches", `document.querySelector(".tw-lines li, .nt:not(.away) .nt-sheet li")`, `document.querySelector(".tw-lines a, .nt:not(.away) .nt-group a") || document.querySelector(".tw-lines li")`],
+    // a long one of the older ones, whose lines have a file of their own
+    patch: ["#/patches?p=6", `document.querySelector(".tw-lines li, .nt:not(.away) .nt-sheet li")`, `document.querySelector(".tw-lines a, .nt:not(.away) .nt-group a") || document.querySelector(".tw-lines li")`],
 };
 const only = process.env.ONLY?.split(",") || Object.keys(SCREENS);
 const browser = await launch(own.pin);

@@ -1,5 +1,5 @@
 extends Node3D
-## The item shelf, and the wanted wall in the same way (next/ladder.js: stones, heroes and names). Shelves, stones and items are the page's (deadlock/next/shelf.js): it says where they are to be, so they are sharp, there before the
+## The item shelf, and in the same way the wanted wall (next/ladder.js: stones, heroes and names), the pros' report (next/report.js) and the patch notes (next/notes.js). Shelves, stones and items are the page's (deadlock/next/shelf.js): it says where they are to be, so they are sharp, there before the
 ## room, and slide under a hand without waking the engine. The room has the wall behind them and its lamp; here the page is told on a walk where they
 ## are to be seen, and an item's folder comes from where the item stands. In the shelf's own axes, the same as its place.
 
@@ -33,7 +33,7 @@ func _ready() -> void:
 	RenderingServer.frame_pre_draw.connect(_lay)
 
 
-## Where the page has the shelves: x, y, width, height as shares of the window (message `rack`, or `wall`).
+## Where the page has the shelves: x, y, width, height as shares of the window (message `rack`, `wall`, `report` or `notes`).
 func spread(message: Dictionary) -> void:
 	_all = _before(message.get("at"))
 	_dirty = true

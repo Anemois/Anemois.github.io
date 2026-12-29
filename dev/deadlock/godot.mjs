@@ -19,12 +19,14 @@
 //                                           picked, its file, and back (STEPS=walk,rest,low,type,point,call,far,pick,carry,file,back,list; SIZES=; NOGL=1; FILES= as above)
 //   ONLY=posters node dev/deadlock/godot.mjs   no test: the wanted wall on the way there, at rest, further down, another region, a name typed, a player picked,
 //                                           their file, and back (STEPS=walk,rest,down,region,call,pick,carry,file,back; SIZES=; NOGL=1; REGION=Asia; FILES= as above)
+//   ONLY=dispatch|typing node dev/deadlock/godot.mjs   no test: the pros' report, and the patch notes, on the way there, halfway back to the board, at rest, further down, with a hero chosen or
+//                                           another patch (STEPS=walk,rest,down,far,other,away; HASH=; SIZES=; NOGL=1; FILES= as above)
 //   ONLY=plan node dev/deadlock/godot.mjs      no test: the map table on the way there, empty, with a plan, a hero in the hand, the choice of heroes
 //                                           (STEPS=walk,empty,full,held,choose; SIZES=; FILES= for the real heroes)
 //   ONLY=still node dev/deadlock/godot.mjs      no test: takes the board's still pictures (deadlock/web/still-*.webp) with the room as it is;
 //                                           after every `room.py build`, with pack.mjs before and after
 //   node dev/deadlock/godot.mjs             about a minute; pictures in /tmp/office-shots (SHOTS=)
-//   ONLY=room|cabinet|lineup|film|table|shelf|wanted|match|desk|rest|faults|line node ...  one part; found: from the last letter of a name to its folders; line: seconds to the first picture, and the memory it takes
+//   ONLY=room|cabinet|lineup|film|table|shelf|wanted|report|notes|match|desk|rest|faults|line node ...  one part; found: from the last letter of a name to its folders; line: seconds to the first picture, and the memory it takes
 //
 // The numbers on the papers are made up (mock-api.mjs through the hourly job). Needs Playwright
 // (PLAYWRIGHT_DIR, dev/readme.md). The room's own test, without a browser: python3 dev/deadlock/room.py check.
@@ -57,7 +59,7 @@ const expect = (ok, msg) => (ok ? passed++ : (failed++, console.error("FAIL:", m
 const data = process.env.FILES ? path.resolve(process.env.FILES) : fs.mkdtempSync(path.join(os.tmpdir(), "godot-"));
 // `missing`: names that aren't there; `instead`: {part of a name: other content}; `unpacks`: .gz marked as a compressed answer;
 // `slow`: the API answers only once this is false; `held`: the same for the engine, `late` for the hourly files; `search`: how long a search for a player
-// takes (ms); the name "down" fails
+// takes (ms); the name "down" fails; `data`: another folder of hourly files
 const now = {pictures: false, missing: null, instead: {}, unpacks: false, slow: false, held: false, search: 150};
 // who a search finds, by what was typed; every name typed that was asked for, and when. All made up
 const NAMES = ["anemone_main", "Anem", "xX_ane_the_great_Xx", "アネモネの探偵", "ane", "anemoi of the west wind", "Ане́мон", "anemometer", "Sea Anemone 海葵", "nobody_anem", "anem.exe", "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"];
@@ -101,7 +103,7 @@ const server = http.createServer(async (req, res) => {
         return got ? res.writeHead(got.status, {"content-type": "application/json"}).end(id ? text.replaceAll("1049966963", id) : text) : res.writeHead(502).end();
 
     }
-    const file = name.startsWith("/raw/") ? path.join(data, name.slice(5)) : path.join(site, name);
+    const file = name.startsWith("/raw/") ? path.join(now.data || data, name.slice(5)) : path.join(site, name);
     if(now.missing?.test(name) || !fs.existsSync(file) || fs.statSync(file).isDirectory())
         return res.writeHead(404).end();
     const other = Object.keys(now.instead).find((k) => name.includes(k)), body = other ? Buffer.from(now.instead[other]) : fs.readFileSync(file);
@@ -140,9 +142,15 @@ async function files() {
 
     mock = spawn(process.execPath, [path.join(here, "mock-api.mjs"), String(mockPort)], {stdio: "ignore"});
     await wait(700);
-    if(process.env.FILES)
-        return;
-    const job = spawn(process.execPath, [path.join(site, "deadlock/compile.mjs"), "--out", data], {stdio: "ignore", env: {...process.env, DEADLOCK_API: `http://127.0.0.1:${mockPort}`, DEADLOCK_WIKI: "off", NODE_USE_ENV_PROXY: ""}});
+    if(!process.env.FILES)
+        await hourly(data);
+
+}
+
+
+async function hourly(folder) {
+
+    const job = spawn(process.execPath, [path.join(site, "deadlock/compile.mjs"), "--out", folder], {stdio: "ignore", env: {...process.env, DEADLOCK_API: `http://127.0.0.1:${mockPort}`, DEADLOCK_WIKI: "off", PRO_DAYS: "60", BACKFILL_DAYS: "60", NODE_USE_ENV_PROXY: ""}});
     const code = await new Promise((r) => job.on("exit", r));
     if(code)
         throw new Error("the hourly job failed on the fake API");
@@ -328,6 +336,46 @@ const PLAN = {toks: [[1, 0.12, 0.67], [13, 0.21, 0.72], [25, 0.5, 0.65], [31, 0.
     ink: [{k: "arrow", c: "red", p: [[0.24, 0.7], [0.44, 0.585]]}, {k: "arrow", c: "red", p: [[0.77, 0.69], [0.63, 0.585]]}, {k: "pen", c: "t0", p: [[0.13, 0.64], [0.13, 0.6], [0.145, 0.565], [0.165, 0.53], [0.17, 0.5]]}, {k: "pin", c: "silver", p: [[0.5055, 0.56]]}, {k: "arrow", c: "t1", p: [[0.6, 0.39], [0.72, 0.3]]}]};
 
 
+// Pictures of the pros' report or the patch notes. `word`: how the room tells where they are, `slides`: what is pulled, `there`: something on it, `other`: what is pressed
+async function sheets(word, hash, slides, there, other) {
+
+    now.pictures = !process.env.FILES;
+    await inTurns(2, (process.env.SIZES || "1440x900,390x844").split(",").flatMap((s) => (process.env.STEPS || "walk,rest,down,far,other,away").split(",").map((step) => async () => {
+
+        const size = s.split("x").map(Number), {tab, own, errors} = await visit(step === "walk" ? "#/" : process.env.HASH || hash, {size, pictures: true, more: process.env.NOGL ? "&nogl" : ""});
+        expect((process.env.NOGL || await room(tab)) && (step === "walk" || await tab.waitForSelector(there, {timeout: 15000}).then(() => true, () => false)), `${s} ${step}: nothing there`);
+        const still = () => process.env.NOGL ? tab.waitForTimeout(500) : rest(tab, 0);
+        await tab.waitForTimeout(700);
+        await still();
+        if(step === "walk" || step === "away") {
+
+            // (the picture stays once the room has told so often where it is)
+            await tab.evaluate(([word, to, from]) => {
+
+                const hear = window.room.hear;
+                window.told = 0;
+                window.room.hear = (l) => (hear(l), JSON.parse(l).is === word && JSON.parse(l).at?.length && window.told++);
+                seen.until = () => window.told > from;
+                location.hash = to;
+
+            }, [word, step === "walk" ? hash : "#/", Number(process.env.FROM) || (step === "walk" ? 1 : 0)]);
+            await tab.waitForTimeout(3000);
+
+        }
+        if(step === "down" || step === "far")
+            await tab.evaluate(([css, far]) => { const el = document.querySelector(css); el.scrollTop = far ? el.scrollHeight : el.clientHeight * 0.8; }, [slides, step === "far"]);
+        if(step === "other")
+            await tab.click(other);
+        await tab.waitForTimeout(1200);
+        await tab.screenshot({path: path.join(shots, `${word}-${step}-${size[0]}.png`)});
+        expect(!errors.length, `${s} ${step}: ${errors}`);
+        await own.close();
+
+    })));
+
+}
+
+
 const parts = {
 
     // What boardplan.js calls `still`: more than any usual window shows. No window shows both its whole width and its whole
@@ -507,13 +555,13 @@ const parts = {
 
         // what the leads say of this hour, and their pictures; a page opened elsewhere asks for none of them
         now.pictures = true;
-        const {tab, own, faces} = await visit("#/patches", {more: "&nogl", pictures: true});
-        await paper(tab, ".pl-doc > *");
+        const {tab, own, faces} = await visit("#/players", {more: "&nogl", pictures: true});
+        await paper(tab, "#plain > *");
         await tab.waitForTimeout(600);
         const early = [...faces];
         await tab.evaluate(() => (location.hash = "#/"));
         const said = await tab.waitForFunction(() => [...document.querySelectorAll(".clue img")].every((x) => x.matches(".in")) && document.querySelector(".clues.art") && Object.fromEntries([...document.querySelectorAll(".clue")].map((a) => [a.dataset.clue, a.querySelector("i").textContent])), null, {timeout: 8000}).then((x) => x.jsonValue(), () => null);
-        expect(!early.length, `the patches' page asks for the board's pictures: ${early}`);
+        expect(!early.length, `the players' page asks for the board's pictures: ${early}`);
         expect(said && faces.length === 15 && / wins most, \d+\.\d%$/.test(said.heroes) && /^Pro game, .+ ago$/.test(said.matches), `the leads' own words and pictures: ${JSON.stringify(said)}, ${faces.length} pictures`);
         await own.close();
         now.pictures = false;
@@ -1213,6 +1261,8 @@ const parts = {
         })));
 
     },
+    dispatch: () => sheets("report", "#/pro", ".rp-page", ".rp-row li", '.rp-row li:nth-child(3) a'),
+    typing: () => sheets("notes", "#/patches", ".nt-sheet", ".nt-top", '.nt-list li:nth-child(7) a'),
     async plan() {
 
         now.pictures = !process.env.FILES;
@@ -2208,6 +2258,301 @@ const parts = {
             if(!process.env.SOME || process.env.SOME.split(",").includes(name))
                 await f();
         Object.assign(now, {instead: {}, pictures: false});
+
+    },
+    // the pros' report: the heroes in order and as high as they win, one request for another group or hero and none for a longer time, the place kept on the
+    // way to a file and back, the keyboard, old addresses, answers that don't come, and without a room
+    async report() {
+
+        now.pictures = true;
+        // the hourly job takes some runs until it has asked for the builds
+        if(!process.env.FILES) {
+
+            now.data = `${data}-whole`;
+            fs.cpSync(data, now.data, {recursive: true});
+            for(let i = 0; i < 6; i++)
+                await hourly(now.data);
+
+        }
+        const until = (tab, f, arg) => tab.waitForFunction(f, arg, {timeout: 15000}).then(() => true, () => false);
+        const there = (tab) => until(tab, () => (document.body.dataset.at === "wire" || document.body.dataset.room !== "ready") && !!document.querySelector(".rp:not(.bent, .away, .changing) .rp-row li"));
+        const asks = (asked) => asked().filter((n) => /^\/(raw|api)\//.test(n));
+        const open = async (hash, options = {}) => {
+
+            const v = await visit(hash, options);
+            expect(await until(v.tab, () => document.querySelector(".rp .rp-row li")), `${hash}: no report`);
+            return v;
+
+        };
+        // presses something and says how long until the report is another one, with its builds, and what it asked for
+        const press = async ({tab, asked}, css, key) => {
+
+            const before = asks(asked).length;
+            await tab.evaluate((css) => (seen.from = performance.now(), document.querySelector(css).click()), css);
+            const ok = await until(tab, (key) => new RegExp(key).test(document.body.dataset.report) && !document.querySelector(".rp.changing") && !!document.querySelector(".rp-builds li, .rp-none:not(:empty)") && !/Bringing/.test(document.querySelector(".rp-wins").textContent) && (seen.took = performance.now() - seen.from), key);
+            return {ok, took: await tab.evaluate(() => seen.took), asks: asks(asked).slice(before)};
+
+        };
+        const faultsOf = (tab) => tab.evaluate(() => [...document.querySelectorAll(".rp-head > *, .rp-head a, .rp .sf-foot p, .rp .sf-foot a")].map((el) => [el.className || el.textContent, el.getBoundingClientRect()]).filter(([, b]) => b.width && (b.x < -1 || b.right > innerWidth + 1 || b.y < -1 || b.bottom > innerHeight + 1)).map(([n]) => `out: ${n}`)
+            .concat([...document.querySelectorAll(".rp-row li")].flatMap((li) => {
+
+                const stone = li.querySelector(".rp-stone").getBoundingClientRect(), img = li.querySelector("img").getBoundingClientRect(), wall = document.querySelector(".rp-row").getBoundingClientRect();
+                return [...[...li.querySelectorAll("strong, b, .rp-stone > small")].filter((el) => el.scrollWidth > stone.width + 1 || el.getBoundingClientRect().bottom > stone.bottom + 1).map((el) => `cut on the stone: ${el.textContent}`), img.bottom > stone.top + 1 || img.top < wall.top - 1 ? `a hero isn't whole: ${li.textContent}` : ""].filter(Boolean);
+
+            }), [...document.querySelectorAll(".rp-more > *, .rp-builds li, .rp-builds button, .rp-two section")].filter((el) => el.getBoundingClientRect().right > innerWidth + 1).map((el) => `wide: ${el.className || el.tagName}`),
+            // two rows of tabs run into each other
+            ...[document.querySelector(".rp-ranges").getBoundingClientRect()].map((b) => (b.x < document.querySelector(".rp-groups").lastElementChild.getBoundingClientRect().right + 8 && Math.abs(b.y - document.querySelector(".rp-groups").getBoundingClientRect().y) < 8 ? ["the tabs touch"] : [])).flat(),
+            [...document.querySelectorAll(".rp :is(.rp-head a, .rp-who button, summary)")].filter((el) => el.offsetHeight && el.offsetHeight < 32).map((el) => `low: ${el.textContent}`)));
+
+        const screen = async (size) => {
+
+            const name = size.join("x"), w = size[0], v = await open("#/pro", {size, hasTouch: w < 900, pictures: true}), {tab, own, errors, asked} = v, first = asks(asked);
+            expect(first.length === 3 && first.some((n) => /\/pro\/pro\./.test(n)), `${name}: the report asks for ${first}`);
+            expect(await room(tab) && await there(tab), `${name}: no report in the room`);
+            await rest(tab, 0);
+            const row = await tab.evaluate(() => [...document.querySelectorAll(".rp-row li")].map((li) => ({games: parseInt(li.querySelector(".rp-stone > small").textContent.replace(/,/g, "")), won: parseInt(li.querySelector("strong").textContent), high: li.querySelector(".rp-stone").offsetHeight})));
+            expect(row.length > 5 && row.every((x, i) => !i || x.games <= row[i - 1].games), `${name}: not the most played first`);
+            expect(row.every((x) => row.every((y) => x.won <= y.won || x.high >= y.high)) && new Set(row.map((x) => x.high)).size > 3, `${name}: the stones aren't as high as the heroes win`);
+            const over = await faultsOf(tab);
+            expect(!over.length && await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: ${over}`);
+            expect(await until(tab, () => [...document.querySelectorAll(".rp-row li")].filter((li) => li.getBoundingClientRect().right < innerWidth).every((li) => li.querySelector("img.in"))) && await tab.evaluate(() => document.querySelectorAll(".rp img[data-src]:not([src])").length > 5), `${name}: heroes in view have no picture, or all pictures are asked for at once`);
+            // a longer time: the same file; another group: one; a hero: one at most
+            const month = await press(v, '[data-range="30"]', "^pro\\|30");
+            expect(month.ok && !month.asks.length, `${name}: a longer time asks for ${month.asks}`);
+            const group = await press(v, '.rp [data-c="e6"]', "^e6\\|30");
+            expect(group.ok && group.asks.length === 1 && group.took < 800, `${name}: another group asks for ${group.asks}, after ${group.took} ms`);
+            const hero = await press(v, ".rp-row li:nth-child(2) a", "^e6\\|30\\|.+");
+            expect(hero.ok && hero.asks.length <= 1 && hero.took < 800 && await tab.evaluate(() => document.querySelector(".rp-row li:nth-child(2) a").getAttribute("aria-current") === "true" && document.querySelector(".rp-wins h3").textContent.includes(document.querySelector(".rp-row li:nth-child(2) b").textContent)), `${name}: a hero asks for ${hero.asks}, after ${hero.took} ms`);
+            console.log(`${name}: another group after ${(group.took / 1000).toFixed(2)} s, a hero's builds after ${(hero.took / 1000).toFixed(2)} s`);
+            const all = await press(v, ".rp-row li:nth-child(2) a", "^e6\\|30\\|$");
+            expect(all.ok && !all.asks.length, `${name}: pressed again the hero stays chosen`);
+            // nothing is drawn while it is read
+            const still = await rest(tab, 500);
+            expect(!still.draws && !still.turns, `${name}: the report keeps the room awake: ${JSON.stringify(still)}`);
+            const quiet = await drawn(tab);
+            await tab.evaluate(() => (document.querySelector(".rp-page").scrollTop = 600));
+            await tab.waitForTimeout(300);
+            expect((await drawn(tab)).draws === quiet.draws, `${name}: sliding the report wakes the room`);
+            // a build unfolded, and its id
+            await tab.evaluate(() => (document.querySelector(".rp-builds details").open = true));
+            const wide = await faultsOf(tab);
+            expect(!wide.length && await tab.evaluate(() => document.querySelector(".rp-builds details .case").offsetHeight > 60 && document.documentElement.scrollWidth <= innerWidth), `${name}: unfolded: ${wide}`);
+            await tab.screenshot({path: path.join(shots, `report-build-${w}.png`)});
+            expect(!errors.length, `${name}: ${errors}`);
+            await own.close();
+
+        };
+
+        // from the board, further down, to a hero's file and back, then home
+        const ways = async () => {
+
+            const {tab, own, errors} = await visit("#/", {size: [1000, 700]});
+            await room(tab);
+            await tab.click('[data-clue="pro"]');
+            expect(await there(tab), "the board's lead doesn't end at the report");
+            await rest(tab, 0);
+            await tab.click(".rp-row li:nth-child(3) a");
+            expect(await until(tab, () => document.querySelector(".rp-wins h3 a")), "a hero pressed isn't chosen");
+            await tab.evaluate(() => (document.querySelector(".rp-page").scrollTop = 200));
+            await tab.click(".rp-wins h3 a");
+            expect(await until(tab, () => /^#\/hero\//.test(location.hash) && document.querySelector(".at-desk .page[data-sheet]")), "the hero's file doesn't open");
+            await tab.goBack();
+            expect(await there(tab) && await until(tab, () => document.activeElement.closest(".rp-wins h3")) && await tab.evaluate(() => document.querySelector(".rp-page").scrollTop === 200), "back from the file the place or the keyboard is lost");
+            await rest(tab, 0);
+            await tab.focus(".rp-row li:nth-child(3) a");
+            for(const [key, at] of [["ArrowRight", 4], ["ArrowLeft", 3], ["Home", 1]]) {
+
+                await tab.keyboard.press(key);
+                expect(await tab.evaluate((at) => document.activeElement.parentNode === document.querySelector(`.rp-row li:nth-child(${at})`), at), `${key} doesn't lead to the hero at ${at}`);
+
+            }
+            await tab.keyboard.press("End");
+            expect(await until(tab, () => !document.activeElement.parentNode.nextSibling && document.activeElement.getBoundingClientRect().right <= innerWidth + 1), "End doesn't bring the last hero into view");
+            await tab.keyboard.press("Enter");
+            expect(await until(tab, () => /hero=/.test(location.hash) && document.activeElement.closest(".rp-row")), "a hero chosen by key loses the keyboard");
+            // a column of the table
+            await tab.evaluate(() => document.querySelector('.rp-all [data-sort="wr"]').click());
+            expect(await until(tab, () => /sort=wr/.test(location.hash) && ((all) => all.length > 5 && all.every((x, i) => !i || x <= all[i - 1]))([...document.querySelectorAll(".rp-all tbody tr")].map((r) => parseFloat(r.children[2].textContent)))), "the table isn't sorted by win rate");
+            await tab.keyboard.press("Escape");
+            expect(await place(tab, "board") && await until(tab, () => document.querySelector(".rp").matches(".gone")), "Escape doesn't lead to the board, or the report stays there");
+            expect(!errors.length, `ways: ${errors}`);
+            await own.close();
+
+        };
+
+        // old addresses, builds that don't come, no room and one that goes
+        const alone = async () => {
+
+            const flat = await open("#/pro?c=e6&range=30&sort=wr", {more: "&nogl"}), last = await flat.tab.evaluate(() => document.querySelector(".rp-row li:last-child a").dataset.hero);
+            expect(await flat.tab.evaluate(() => /^e6\|30\|/.test(document.body.dataset.report) && document.querySelector('.rp [data-c="e6"]').getAttribute("aria-current") && /gradient/.test(getComputedStyle(document.querySelector(".rp-page")).backgroundImage)) && !flat.asked().some((n) => /\/engine\/|index\.pck/.test(n)), "without 3D an old address doesn't bring its report, or the engine is fetched");
+            await flat.own.close();
+            now.missing = /\/builds\//;
+            const one = await open(`#/pro?hero=${last}`, {more: "&nogl", size: [390, 844]});
+            expect(await until(one.tab, () => ((b) => b && b.x >= 0 && b.right <= innerWidth)(document.querySelector('.rp-row [aria-current="true"]')?.getBoundingClientRect())), "the hero of an address isn't in view");
+            expect(!one.errors.length, `alone: ${one.errors}`);
+            await one.own.close();
+            now.missing = /\/raw\//;
+            const none = await visit("#/pro", {more: "&nogl"});
+            expect(await until(none.tab, () => document.querySelector(".rp-row li") || /No data|Reload/.test(document.querySelector(".rp .ls-none")?.textContent)), "without any file nothing is said");
+            await none.own.close();
+            now.missing = null;
+            const lost = await open("#/pro", {size: [1000, 625]});
+            await room(lost.tab);
+            await there(lost.tab);
+            await lost.tab.evaluate(() => document.querySelector("#office canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
+            expect(await room(lost.tab, "gone") && await lost.tab.evaluate(() => document.querySelector(".rp-row a").checkVisibility({visibilityProperty: true, opacityProperty: true})), "when the room is lost the report goes with it");
+            await lost.own.close();
+
+        };
+
+        // SOME=wide,phone,tall,side,ways,alone takes fewer
+        const all = {wide: () => screen([1440, 900]), phone: () => screen([390, 844]), tall: () => screen([768, 1024]), side: () => screen([844, 390]), ways, alone};
+        for(const [name, f] of Object.entries(all))
+            if(!process.env.SOME || process.env.SOME.split(",").includes(name))
+                await f();
+        if(now.data)
+            fs.rmSync(now.data, {recursive: true, force: true});
+        Object.assign(now, {missing: null, pictures: false, data: null});
+
+    },
+    // the patch notes: the newest that changes the game, all of it there while its name is typed, a click ends that; one request at most for another patch,
+    // its place kept, the row of faces of a long one, one that was cut, the keyboard, answers that don't come, and without a room
+    async notes() {
+
+        now.pictures = true;
+        const until = (tab, f, arg) => tab.waitForFunction(f, arg, {timeout: 15000}).then(() => true, () => false);
+        const there = (tab) => until(tab, () => (document.body.dataset.at === "typewriter" || document.body.dataset.room !== "ready") && !!document.querySelector(".nt:not(.bent, .away) .nt-group li"));
+        const asks = (asked) => asked().filter((n) => /^\/(raw|api)\//.test(n));
+        const open = async (hash, options = {}) => {
+
+            const v = await visit(hash, options);
+            expect(await until(v.tab, () => document.querySelector(".nt .nt-group li")), `${hash}: no patch notes`);
+            return v;
+
+        };
+        const press = async ({tab, asked}, p) => {
+
+            const before = asks(asked).length;
+            await tab.evaluate((p) => (seen.from = performance.now(), document.querySelector(`.nt-list [data-p="${p}"]`).click()), p);
+            const ok = await until(tab, (p) => location.hash === `#/patches?p=${p}` && document.querySelector(`.nt-list [data-p="${p}"]`).getAttribute("aria-current") && document.querySelector(".nt-group li") && document.querySelector(".nt-top h3").textContent === document.querySelector(`.nt-list [data-p="${p}"] span`).textContent && (seen.took = performance.now() - seen.from), p);
+            return {ok, took: await tab.evaluate(() => seen.took), asks: asks(asked).slice(before)};
+
+        };
+        const faultsOf = (tab) => tab.evaluate(() => [...document.querySelectorAll(".nt .ls-head > *, .nt-list, .nt-sheet, .nt-sheet *")].filter((el) => el.checkVisibility()).map((el) => [el.className || el.textContent.slice(0, 40), el.getBoundingClientRect()]).filter(([, b]) => b.x < -1 || b.right > innerWidth + 1).map(([n]) => `out: ${n}`)
+            .concat([...document.querySelectorAll(".nt-sheet li, .nt-sheet p")].filter((el) => parseFloat(getComputedStyle(el).fontSize) < 14).map((el) => `small: ${el.textContent.slice(0, 40)}`),
+                [...document.querySelectorAll(".nt-list a, .nt-index button, .nt .ls-back")].filter((el) => el.offsetHeight < 43 || el.offsetWidth < 39).map((el) => `low: ${el.textContent} ${el.offsetWidth} x ${el.offsetHeight}`)));
+
+        const screen = async (size) => {
+
+            const name = size.join("x"), w = size[0], v = await open("#/patches", {size, hasTouch: w < 900, pictures: true}), {tab, own, errors, asked} = v, first = asks(asked);
+            expect(first.length === 3 && first.some((n) => /\/patches\./.test(n)), `${name}: the notes ask for ${first}`);
+            expect(await tab.evaluate(() => document.querySelector('.nt-list [aria-current]').dataset.p) === "0" && await tab.evaluate(() => Number(document.querySelector(".nt-top strong").textContent) === document.querySelectorAll(".nt-group li").length), `${name}: not the newest patch, or not all of its changes`);
+            expect(await room(tab) && await there(tab), `${name}: no patch notes in the room`);
+            await rest(tab, 0);
+            const over = await faultsOf(tab);
+            expect(!over.length && await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: ${over}`);
+            const next = await press(v, 1);
+            expect(next.ok && !next.asks.length && next.took < 800, `${name}: another patch asks for ${next.asks}, after ${next.took} ms`);
+            // the name is typed, but all of it is on the page, and a press ends it
+            const typing = await tab.evaluate(async () => {
+
+                document.querySelector('.nt-list [data-p="2"]').click();
+                const sheet = document.querySelector(".nt-sheet");
+                for(let i = 0; i < 50 && !/old 1$/.test(sheet.querySelector("h3").textContent); i++)
+                    await new Promise((r) => setTimeout(r, 5));
+                const at = sheet.matches(".typing"), all = [...sheet.querySelectorAll("li")].every((li) => getComputedStyle(li).visibility === "visible"), running = sheet.getAnimations({subtree: true}).length;
+                sheet.dispatchEvent(new PointerEvent("pointerdown", {bubbles: true}));
+                return [at, all, running > 0, !sheet.matches(".typing"), !sheet.getAnimations({subtree: true}).length];
+
+            });
+            expect(typing.every(Boolean), `${name}: typed, all there, moving, ended by a press, still: ${typing}`);
+            const long = await press(v, 6);
+            expect(long.ok && long.asks.length <= 1 && long.took < 800 && await tab.evaluate(() => document.querySelectorAll(".nt-group li").length === 72), `${name}: a long patch asks for ${long.asks}, after ${long.took} ms`);
+            console.log(`${name}: another patch after ${(next.took / 1000).toFixed(2)} s, a long one after ${(long.took / 1000).toFixed(2)} s`);
+            const more = await faultsOf(tab);
+            expect(!more.length, `${name}, long: ${more}`);
+            // pulled down, another one, and back: the same place
+            await tab.evaluate(() => (document.querySelector(".nt-sheet").scrollTop = 300));
+            await tab.waitForTimeout(100);
+            const y = await tab.evaluate(() => document.querySelector(".nt-sheet").scrollTop);
+            await press(v, 1);
+            expect(await tab.evaluate(() => document.querySelector(".nt-sheet").scrollTop) === 0, `${name}: another patch doesn't begin at its top`);
+            const again = await press(v, 6);
+            expect(!again.asks.length && y > 0 && await tab.evaluate(() => document.querySelector(".nt-sheet").scrollTop) === y, `${name}: the place in a patch is lost, or it is asked for again: ${again.asks}`);
+            const still = await rest(tab, 500);
+            expect(!still.draws && !still.turns, `${name}: the notes keep the room awake: ${JSON.stringify(still)}`);
+            const quiet = await drawn(tab);
+            await tab.evaluate(() => (document.querySelector(".nt-sheet").scrollTop = 500));
+            await tab.waitForTimeout(300);
+            expect((await drawn(tab)).draws === quiet.draws, `${name}: sliding the sheet wakes the room`);
+            expect(!errors.length, `${name}: ${errors}`);
+            await own.close();
+
+        };
+
+        // from the board, by keyboard, to a hero's file and back
+        const ways = async () => {
+
+            const {tab, own, errors} = await visit("#/", {size: [1000, 700]});
+            await room(tab);
+            await tab.click('[data-clue="patches"]');
+            expect(await there(tab), "the board's lead doesn't end at the patch notes");
+            await rest(tab, 0);
+            expect(await tab.evaluate(() => document.activeElement.matches(".nt-sheet")), "the keyboard isn't on the sheet");
+            await tab.focus('.nt-list [aria-current]');
+            await tab.keyboard.press("ArrowDown");
+            await tab.keyboard.press("Enter");
+            expect(await until(tab, () => location.hash === "#/patches?p=1" && document.activeElement.dataset.p === "1"), "the arrow and Enter don't open the next patch, or the keyboard is lost");
+            await tab.evaluate(() => document.querySelector('.nt-list [data-p="0"]').click());
+            await until(tab, () => /12-01/.test(document.querySelector(".nt-top").textContent) || document.querySelector('.nt-list [data-p="0"]').getAttribute("aria-current"));
+            const to = await tab.evaluate(() => document.querySelector(".nt-group h4 a").hash);
+            await tab.click(".nt-group h4 a");
+            expect(await until(tab, (h) => location.hash === h && document.querySelector(".at-desk .page[data-sheet]"), to), "a hero's name doesn't open their file");
+            await tab.goBack();
+            expect(await there(tab) && await until(tab, (h) => document.activeElement.hash === h, to), "back from the file the keyboard is lost");
+            await rest(tab, 0);
+            await tab.keyboard.press("Escape");
+            expect(await place(tab, "board") && await until(tab, () => document.querySelector(".nt").matches(".gone")), "Escape doesn't lead to the board, or the notes stay there");
+            expect(!errors.length, `ways: ${errors}`);
+            await own.close();
+
+        };
+
+        const alone = async () => {
+
+            // an old address, one that was cut off, and an address nobody made
+            const flat = await open("#/patches?p=3", {more: "&nogl"});
+            expect(await flat.tab.evaluate(() => document.querySelector(".nt-list [aria-current]").dataset.p === "3") && !flat.asked().some((n) => /\/engine\/|index\.pck/.test(n)), "an old address doesn't open its patch, or the engine is fetched without 3D");
+            const cut = await flat.tab.evaluate(() => [...document.querySelectorAll(".nt-list a")].find((a) => /or more/.test(a.textContent))?.dataset.p);
+            await press(flat, cut);
+            expect(await flat.tab.evaluate(() => /The first changes only/.test(document.querySelector(".nt-top").textContent) && !document.querySelector(".nt-top strong") && /playdeadlock/.test(document.querySelector(".nt-top p a").href) && !/\.\.\./.test(document.querySelector(".nt-sheet").textContent)), "a patch that was cut off isn't told, or shows half a line");
+            expect(!flat.errors.length, `alone: ${flat.errors}`);
+            await flat.own.close();
+            // reduced motion: nothing is typed
+            const calm = await open("#/patches", {more: "&nogl", reducedMotion: "reduce"});
+            expect(await calm.tab.evaluate(() => !document.querySelector(".nt-sheet").getAnimations({subtree: true}).length), "with reduced motion the name is typed");
+            await calm.own.close();
+            // the file of a long one doesn't come: its name stands there; and none at all
+            now.missing = /\/raw\/(?!.*(index|boot))/;
+            const none = await visit("#/patches", {more: "&nogl"});
+            expect(await until(none.tab, () => document.querySelector(".nt-group li") || /Ask again/.test(document.querySelector(".nt .ls-none").textContent)), "without the file nothing is said, and the feed isn't asked");
+            await none.own.close();
+            now.missing = null;
+            const lost = await open("#/patches", {size: [1000, 625]});
+            await room(lost.tab);
+            await there(lost.tab);
+            await lost.tab.evaluate(() => document.querySelector("#office canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
+            expect(await room(lost.tab, "gone") && await lost.tab.evaluate(() => document.querySelector(".nt-group a").checkVisibility({visibilityProperty: true, opacityProperty: true})), "when the room is lost the notes go with it");
+            await lost.own.close();
+
+        };
+
+        // SOME=wide,phone,tall,side,ways,alone takes fewer
+        const all = {wide: () => screen([1440, 900]), phone: () => screen([390, 844]), tall: () => screen([768, 1024]), side: () => screen([844, 390]), ways, alone};
+        for(const [name, f] of Object.entries(all))
+            if(!process.env.SOME || process.env.SOME.split(",").includes(name))
+                await f();
+        Object.assign(now, {missing: null, pictures: false});
 
     },
     async table() {
@@ -3266,7 +3611,7 @@ try {
     fs.mkdirSync(shots, {recursive: true});
     await files();
     for(const [name, part] of Object.entries(parts))
-        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall", "reel", "rack", "posters", "plan", "moment"].includes(name) : process.env.ONLY.split(",").includes(name)) {
+        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall", "reel", "rack", "posters", "dispatch", "typing", "plan", "moment"].includes(name) : process.env.ONLY.split(",").includes(name)) {
 
             const from = Date.now();
             await part();

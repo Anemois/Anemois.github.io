@@ -4,7 +4,7 @@
 // picking one feeds it in. The sheet and the slips are real HTML lined up with their papers in the
 // room. Hero and item names on the sheet open their files in the office.
 
-import { openPatches, patchState, patchAddress, patchNames } from "./data/patches.js";
+import { openPatches, firstOf, patchState, patchAddress, patchNames } from "./data/patches.js";
 import { NEEDS } from "./data/names.js";
 import { sheetPaper, pilePaper } from "./papers/patches.js";
 import { lineUp } from "./office/paper.js";
@@ -83,8 +83,8 @@ export function createTypewriter({ office, caseFile, root, go, reduced }) {
         else if(!list.length)
             html = `<p class="nothing" role="status">No patch notes came in.</p>`;
         else
-            html = sheetPaper(list[Math.min(state.address.p, list.length - 1)], L ? patchNames(L) : null);
-        pile.innerHTML = list?.length ? pilePaper(list, Math.min(state.address.p, list.length - 1)) : "";
+            html = sheetPaper(list[Math.min(state.address.p ?? firstOf(list), list.length - 1)], L ? patchNames(L) : null);
+        pile.innerHTML = list?.length ? pilePaper(list, Math.min(state.address.p ?? firstOf(list), list.length - 1)) : "";
         more.hidden = !list?.length;
         if(html === state.typed && !feed)
             return;

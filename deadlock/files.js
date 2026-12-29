@@ -15,7 +15,7 @@ import { makeIndex, pack, pathOf } from "./next/data/v2.js";
 import { boardNews } from "./next/data/boardnews.js";
 
 export const KEEP = 3;
-const OURS = /^(boot|lineup|reels|patches|(hero|items|pro|ladder|typical)[\\/]\w+)\.[0-9a-f]{8}\.json(\.tmp)?$/;
+const OURS = /^(boot|lineup|reels|patches|(hero|items|pro|ladder|typical|patch)[\\/]\w+)\.[0-9a-f]{8}\.json(\.tmp)?$/;
 
 
 export const hashOf = (text) => createHash("sha256").update(text).digest("hex").slice(0, 8);

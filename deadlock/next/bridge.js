@@ -35,7 +35,7 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
     let fromBoard = false;
     // the file whose folder lies on the desk, or is on its way there
     let lying = "";
-    const { desk, film, table, rack, ladder, play } = pages;
+    const { desk, film, table, rack, ladder, report, notes, play } = pages;
     // the engine is here, and the room in it hears
     let stands = null, heard = false;
     const there = new Promise((come) => (stands = come));
@@ -134,6 +134,10 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
             rack.come();
         if(e.target.closest?.("[data-clue=leaderboard]"))
             ladder.come();
+        if(e.target.closest?.("[data-clue=pro]"))
+            report.come();
+        if(e.target.closest?.("[data-clue=patches]"))
+            notes.come();
 
     };
     // a walk is ended by any click or key
@@ -167,6 +171,8 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
         table.room(null);
         rack.room(null);
         ladder.room(null);
+        report.room(null);
+        notes.room(null);
         play.room(null);
         desk.close();
         pages.clues.rest();
@@ -192,6 +198,8 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
                     table.room(tell);
                     rack.room(tell);
                     ladder.room(tell);
+                    report.room(tell);
+                    notes.room(tell);
                     play.room(tell);
                     go(true);
 
@@ -212,6 +220,8 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
                 map: (m) => (table.lay(m), play.lay(m)),
                 rack: (m) => rack.lay(m),
                 wall: (m) => ladder.lay(m),
+                report: (m) => report.lay(m),
+                notes: (m) => notes.lay(m),
                 case: (m) => desk.lay(m),
                 still: () => engine?.stop(),
             };

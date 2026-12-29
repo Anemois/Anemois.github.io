@@ -52,7 +52,7 @@
 //   - the wanted wall (ONLY=wanted): the poster leads to the wall by mouse, touch and keyboard; nine
 //     posters, the first biggest; every region, a hero, both pages; a poster's file and Back; a failed call,
 //   - the typewriter (ONLY=typewriter): the memo leads to it; the newest patch typed in, skipped by a click or
-//     a key; fifteen patches fed in from the holder; links, a hero's file, a failed call and an empty list,
+//     a key; seventeen patches fed in from the holder; links, a hero's file, a failed call and an empty list,
 //   - the open cases (ONLY=cases; WIDTH=1440 for one size): nothing for a new visitor; a match and a player opened stand on the desk after
 //     the tab is closed, newest on top, and open by mouse or tap and by keyboard; the flat site's list is read; the plain page,
 //   - the air (ONLY=air): dust, smoke, grain and a passing car's light at most 30 frames a second, apart from the room's
@@ -188,7 +188,7 @@ function smallFiles(Page) {
 
         return route.call(this, pattern, async (r, ...rest) => {
 
-            const [, folder, name] = r.request().url().match(/^(.*\/)v2\/([^?]+)/) || [];
+            const [, folder, name] = r.request().url().match(/^(.*\/)v2\/([^?]+\.json)/) || [];
             if(!folder)
                 return handler(r, ...rest);
             // what this part answers when the page asks for the snapshot itself
@@ -2258,7 +2258,7 @@ async function typewriterPart(browser, base, [w, h], mock) {
         await tab.route("**/*", (route) => new URL(route.request().url()).host === "fake-snap"
             ? route.fulfill({contentType: "application/json", body: JSON.stringify(S)}) : offline(route));
         if(patches)
-            await tab.route("**/v1/patches*", (route) => route.fulfill(patches));
+            await tab.route("**/v2/patches*", (route) => route.fulfill(patches));
         await tab.goto(base + `deadlock/index.html?api=${mock}&data=http://fake-snap/snap` + hash);
         await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000});
         return tab;
@@ -2305,20 +2305,20 @@ async function typewriterPart(browser, base, [w, h], mock) {
     if(await tab.evaluate(() => document.querySelector(".tw-page").classList.contains("typing")))
         say("a click on the sheet doesn't skip the typing");
     const text = await sheet(tab);
-    for(const want of ["Gameplay Update - 12-01-2026", "[ Heroes ]", "Test Hero 3: Ability 3.2 cooldown reduced from 20s to 18s", "Test Item 2: cost reduced", "5 lines", "Read it on the forum"])
+    for(const want of ["Gameplay Update - 12-01-2026", "[ Heroes ]", "Test Hero 3: Ability 3.2 cooldown reduced from 20s to 18s", "Test Item 2: cost reduced", "5 lines", "Read it on Steam"])
         if(!text.includes(want))
             say(`the sheet lacks ${JSON.stringify(want)}`);
-    if(await tab.locator('.tw-page a[href="https://forums.playdeadlock.com/threads/1/"]').count() !== 1)
-        say("the forum link isn't on the sheet");
+    if(await tab.locator('.tw-page a[href="https://store.steampowered.com/news/app/1422450/view/1/"]').count() !== 1)
+        say("the link to Steam isn't on the sheet");
     if(await tab.evaluate(() => window.office.calls) > 150)
         say(`${await tab.evaluate(() => window.office.calls)} draw calls at the typewriter`);
     const box = await tab.evaluate(() => document.querySelector(".tw-sheet").getBoundingClientRect().toJSON());
     if(box.width < (phone ? 280 : 320) || box.top < 40 || box.bottom > h)
         say(`the sheet stands at ${JSON.stringify(box)}`);
     await shot(tab, "rest");
-    // the holder: fifteen slips, newest first; the fourth feeds its patch in, in place
-    if(await tab.locator(".tw-slips a").count() !== 15)
-        say(`the holder holds ${await tab.locator(".tw-slips a").count()} patches, not 15`);
+    // the holder: seventeen slips, newest first; the fourth feeds its patch in, in place
+    if(await tab.locator(".tw-slips a").count() !== 17)
+        say(`the holder holds ${await tab.locator(".tw-slips a").count()} patches, not 17`);
     if(phone) {
 
         await tab.locator(".tw-more").tap();
@@ -2406,7 +2406,7 @@ async function typewriterPart(browser, base, [w, h], mock) {
     await tab.close();
     for(const e of errors)
         say(e);
-    console.log(`${w}px typewriter: memo to the machine and back by mouse, touch and keys; typed in on arrival and skipped; 15 patches fed in from the holder; links, a hero's file, a failed call and an empty list`);
+    console.log(`${w}px typewriter: memo to the machine and back by mouse, touch and keys; typed in on arrival and skipped; 17 patches fed in from the holder; links, a hero's file, a failed call and an empty list`);
 
 }
 

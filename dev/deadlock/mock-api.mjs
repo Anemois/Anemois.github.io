@@ -94,6 +94,13 @@ function damageMatrix(m) {
 
 const DLNS = [1049966963, 244109796, 298305257, 87241154];
 const NOW = Math.floor(Date.now() / 1000);
+// the patch notes, as the game's forum had them whole
+const PATCHES = [{ title: "Gameplay Update - 12-01-2026", pub_date: new Date((NOW - 43200) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/1/",
+    content_encoded: "<p>[ Heroes ]</p><ul><li>Test Hero 3: Ability 3.2 cooldown reduced from 20s to 18s</li><li>Test Hero 4: base health +20</li></ul><p>[ Items ]</p><ul><li>Test Item 2: cost reduced</li></ul>" },
+    { title: "Gameplay Update - 11-20-2026", pub_date: new Date((NOW - 20 * 86400) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/0/", content_encoded: "<p>[ Items ]</p><ul><li>Test Item 5: cost raised</li></ul>" },
+    // fourteen older ones, so the typewriter's pile shows its fifteen and leaves the last out
+    ...Array.from({ length: 14 }, (_, i) => ({ title: `Gameplay Update - old ${i + 1}`, pub_date: new Date((NOW - (30 + i * 7) * 86400) * 1000).toISOString(),
+        link: i === 0 ? "https://evil.example.com/x" : `https://forums.playdeadlock.com/threads/old-${i}/`, content_encoded: `<p>[ General ]</p><ul><li>Map: change number ${i + 1}</li><li>Souls: tweak &amp; more</li></ul>` }))];
 
 // 400 ranked matches over the last 10 days, then 120 older ones reaching 60 days back.
 const MATCHES = [];
@@ -273,12 +280,13 @@ createServer(async (req, res) => {
             return send([{ abilities: order, avg_upgrade_times_s: order.map((_, i) => i * 120), wins: 900, losses: 800, matches: 1700, players: 1500 },
                 { abilities: [...order].reverse(), avg_upgrade_times_s: order.map((_, i) => i * 120), wins: 700, losses: 500, matches: 1200, players: 1100 }]);
         }
-        case "/v1/patches": return send([{ title: "Gameplay Update - 12-01-2026", pub_date: new Date((NOW - 43200) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/1/",
-            content_encoded: "<p>[ Heroes ]</p><ul><li>Test Hero 3: Ability 3.2 cooldown reduced from 20s to 18s</li><li>Test Hero 4: base health +20</li></ul><p>[ Items ]</p><ul><li>Test Item 2: cost reduced</li></ul>" },
-            { title: "Gameplay Update - 11-20-2026", pub_date: new Date((NOW - 20 * 86400) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/0/", content_encoded: "<p>[ Items ]</p><ul><li>Test Item 5: cost raised</li></ul>" },
-            // fourteen older ones, so the typewriter's pile shows its fifteen and leaves the last out
-            ...Array.from({ length: 14 }, (_, i) => ({ title: `Gameplay Update - old ${i + 1}`, pub_date: new Date((NOW - (30 + i * 7) * 86400) * 1000).toISOString(),
-                link: i === 0 ? "https://evil.example.com/x" : `https://forums.playdeadlock.com/threads/old-${i}/`, content_encoded: `<p>[ General ]</p><ul><li>Map: change number ${i + 1}</li><li>Souls: tweak &amp; more</li></ul>` }))]);
+        case "/v1/patches": return send(PATCHES);
+        // both feeds: the same posts whole, as Steam has them; the forum's card for one of them, and one of its own, cut off after some lines
+        case "/v2/patches": return send([...PATCHES.map(({ content_encoded, link, ...p }, i) => ({ source: "steam", ...p, link: link.replace(/^https:\/\/forums.*threads/, "https://store.steampowered.com/news/app/1422450/view"),
+                content: i === 6 ? content_encoded.replace("</ul>", Array.from({ length: 70 }, (_, k) => `<li>Test Hero ${1 + k % 9}: Ability ${k % 4 + 1} - Damage increased from ${k} to ${k + 5}</li>`).join("") + "</ul>") : content_encoded })),
+            { source: "forum", title: "12-01-2026", pub_date: new Date((NOW - 40000) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/1/", content: `<div data-url="https://store.steampowered.com/news/app/1422450/view/1/">Deadlock - Gameplay Update - Steam News</div><div>store.steampowered.com</div>` },
+            { source: "forum", title: "04-10-2025 Update", pub_date: new Date((NOW - 400 * 86400) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/2/",
+                content: `<h3>Deadlock - Minor Update - 04-10-2025 - Steam News</h3><div>[ General ] - Map: smaller - Test Hero 2: Ability 1 cooldown reduced from 9s to 8s - Test Item 3:...</div><div>store.steampowered.com</div>` }]);
         case "/v1/analytics/hero-ban-stats": return send(HEROES.map((h) => ({ hero_id: h.id, bucket: 0, bans: Math.floor(rnd() * 900), matches: 4000 })));
         case "/v1/analytics/item-stats": return send(url.searchParams.get("bucket") === "hero"
             // Eternus lobbies buy each item 3 minutes sooner, so the match analysis can be seen to use them

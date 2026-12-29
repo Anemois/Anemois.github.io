@@ -87,7 +87,8 @@ pro/<group>.<h>.json  7, 30 and 90 days, players, weeks, the winning builds     
 reels.<h>.json        the 60 newest pro matches, in columns                                        8 KB
 ladder/<region>.<h>.json  1001 names with account and heroes, in columns                           13 KB (243 today)
 typical/<rank>.<h>.json   the 9 measures the scores read, 9 percentiles, per hero; the Night Shift's names   8 KB (56 today)
-patches.<h>.json      the 20 newest notes                                                          6 KB
+patches.<h>.json      the 20 newest notes, whole; a long one's lines only as their number               8 KB
+patch/<time>.<h>.json the lines of one long note (more than 60)                                    up to 9 KB
 pro/<monday>.json.gz, samples/, snapshot.json      as today, until the swap
 ```
 
@@ -458,9 +459,10 @@ Everything that goes into the room follows "Look". The moves, addresses, data an
     under 15 KB. Status: done Dec 30, on claude-auto (Europe, the largest: 14.3 KB). "Who leads Europe, and with which heroes?" is answered by three stones as high as their players stand, each with the hero they are known for whole on it, name and other
     heroes on its front; beside them everyone else, one line each with up to three small heroes. Another region keeps the place in the list, a typed name finds a player in any script, and the file comes from where the player stands and goes back there. Changes to the text
     above: no posters, as the ladder has no faces to put on them; the pages of a hundred are one list (old addresses begin at their page); a name that several accounts have opens the search for it, unless one of them is a known pro's
-23. **The wire and the typewriter.** The pros' report comes in as paper; the newest patch is typed on the sheet, older ones
-    feed in. Done when: another group or patch is one request at most and shows within 0.8 s, and a click ends the typing.
-    Status: open
+23. **The wire and the typewriter.** Done when: another group or patch is one request at most and shows within 0.8 s, and a click ends the typing.
+    Status: done Dec 30, on claude-auto. "What are the pros playing and winning with now?" is answered by the heroes in order of picks, each on a stone as high as pros win with them, the pros' own average in red; under them six real builds with their id, what they buy, pairs,
+    players and the whole table; a hero pressed brings the builds on them. "What changed in the newest patch?" is answered by one figure and every change on one sheet, sorted by hero and item with their pictures, the new value in bold, all patches beside it. Changes to the text above: no
+    report on paper and no machine that types, as heroes and numbers read better on the wall and no free scan of a typewriter was found; only the patch's name is typed, all else is there at once. The notes come from the API's second feed (`/v2/patches`), as the first one ends after about 500 letters
 
 ### Finish
 

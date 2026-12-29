@@ -14,7 +14,7 @@ import { RANK_GROUPS, makeGate } from "./core.js";
 import { makeClient } from "./next/data/client.js";
 import { BUILD_MIN, heroPicks, groupPicks, winners, authorsOf, describeBuild } from "./next/data/builds.js";
 import { skillOrders, skillQuery } from "./next/data/herofile.js";
-import { patchPile } from "./next/data/patches.js";
+import { patchPile, FEED, SHOWN } from "./next/data/patches.js";
 import { METRICS, LEVELS } from "./next/data/scores.js";
 import { REGIONS, wantedRow } from "./next/data/wanted.js";
 
@@ -25,7 +25,6 @@ const DAY = 86400;
 const TURNS = 6;
 const BUILD_FRESH = 12 * 3600; // a build is read again after this long: some authors change theirs twice a day
 const BUILDS_A_CALL = 40, PEOPLE_A_CALL = 100;
-const PATCHES = 20;           // the typewriter shows 15, a player's "Patch by patch" dates them all
 const BARE = 30;              // so many from the top of a ladder get heroes where it names none
 const GROUPS = { pro: () => true, e6: (p) => p.e6, dlns: (p) => p.dlns };
 
@@ -129,8 +128,8 @@ export async function askAnswers(kept, { S, patches, base, apiKey, now = Math.fl
         })),
         part("patches", async () => {
 
-            const pile = patchPile(patches || await api.get("/v1/patches"), PATCHES).filter((p) => isFinite(p.t));
-            settle("patches", pile, pile.length);
+            const list = patches || await api.get(FEED), pile = patchPile(list, SHOWN, kept.parts.patches?.got);
+            settle("patches", pile, Math.min(list?.length || 0, pile.length));
 
         }),
         ...due(kept, "typical", ["brawl", ...RANK_GROUPS.map((g) => g.key)]).map((key) => part(`typical/${key}`, () => typical(api, settle, key))),

@@ -1,0 +1,632 @@
+/* The patch notes in godot.html (notes.js): one sheet of paper before the wall, and every patch beside it by its day. What a station needs
+   in any case stands with the pros' report (report.css), the head with the item shelf (rack.css). */
+
+.nt .sf-head {
+
+    grid-template-columns: auto minmax(0, 1fr);
+
+}
+
+
+.nt-page {
+
+    display: grid;
+    grid-template: minmax(0, 1fr) / 17rem minmax(0, 1fr);
+    gap: 1.5rem;
+    padding: 0 1.25rem;
+    overflow: hidden;
+    transform-origin: 0 0;
+
+}
+
+
+body:not([data-room="ready"]) .nt {
+
+    background: radial-gradient(ellipse at 45% 20rem, #48484a, #161617 80%);
+
+}
+
+
+.nt-page.empty > * {
+
+    visibility: hidden;
+
+}
+
+
+.nt.bent .nt-page {
+
+    will-change: transform;
+
+}
+
+
+/* (the sheet goes past behind it) */
+.nt.bent .sf-head {
+
+    background: rgb(var(--night) / 0.92);
+
+}
+
+
+.nt.bent .nt-page:not(.laid) {
+
+    visibility: hidden;
+
+}
+
+
+.nt :is(ol, ul, h3, h4, h5, p) {
+
+    margin: 0;
+    padding: 0;
+    font-size: inherit;
+    font-weight: 600;
+    list-style: none;
+
+}
+
+
+.nt b {
+
+    font-weight: 600;
+
+}
+
+
+/* ------------------------------------------------------------ every patch */
+
+.nt-page nav:first-child {
+
+    min-height: 0;
+
+}
+
+
+.nt-list {
+
+    position: relative;
+    height: 100%;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+
+}
+
+
+.nt-list a {
+
+    display: grid;
+    grid-template-columns: 4.4rem minmax(0, 1fr);
+    align-content: center;
+    align-items: baseline;
+    box-sizing: border-box;
+    min-height: 3.75rem;
+    padding: 0.4rem 0.5rem;
+    border-left: 3px solid transparent;
+    border-bottom: 1px solid rgb(243 240 233 / 0.14);
+    line-height: 1.12;
+
+}
+
+
+.nt-list a:hover {
+
+    background: rgb(255 255 255 / 0.07);
+
+}
+
+
+.nt-list [aria-current] {
+
+    border-left-color: var(--signal);
+    background: rgb(255 255 255 / 0.1);
+
+}
+
+
+.nt-list a > small {
+
+    grid-column: 2;
+
+}
+
+
+.nt-list small {
+
+    color: var(--chalk-2);
+    font-size: var(--t-s);
+
+}
+
+
+.nt-list .news:not([aria-current]) :is(b, span) {
+
+    color: var(--chalk-2);
+
+}
+
+
+/* ------------------------------------------------------------ the sheet */
+
+.nt-sheet {
+
+    position: relative;
+    padding: 1.75rem 2.25rem 3rem;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ink-3) transparent;
+    background: var(--paper);
+    box-shadow: 0 0 40px rgb(0 0 0 / 0.5);
+    color: var(--ink);
+    outline: none;
+
+}
+
+
+.nt .nt-sheet a:focus-visible,
+.nt .nt-sheet button:focus-visible {
+
+    outline-color: var(--signal-ink);
+
+}
+
+
+.nt-sheet a:hover {
+
+    text-decoration: underline 1px;
+    text-underline-offset: 0.16em;
+
+}
+
+
+.nt-top {
+
+    display: flex;
+    align-items: end;
+    gap: 1.25rem;
+
+}
+
+
+.nt-top strong {
+
+    font-size: 7.75rem;
+    font-weight: 600;
+    line-height: 0.74;
+
+}
+
+
+.nt-top h3 {
+
+    font-size: var(--t-2xl);
+    line-height: 1.02;
+    overflow-wrap: anywhere;
+
+}
+
+
+.nt-top p {
+
+    margin-top: 0.3rem;
+    color: var(--ink-2);
+
+}
+
+
+.nt-top p a {
+
+    text-decoration: underline 1px;
+    text-underline-offset: 0.16em;
+
+}
+
+
+/* another patch: its sheet comes up, and its name is typed. The words have their place all the while */
+.nt-sheet.typing {
+
+    animation: nt-in 0.24s ease-out;
+
+}
+
+
+.nt-sheet.typing h3 span {
+
+    animation: nt-type 0.4s steps(18, end) 0.06s backwards;
+
+}
+
+
+@keyframes nt-in {
+
+    from { transform: translateY(3.5rem); }
+
+}
+
+
+@keyframes nt-type {
+
+    from { clip-path: inset(-10% 100% -10% 0); }
+    to { clip-path: inset(-10% 0 -10% 0); }
+
+}
+
+
+/* whom it changes, to go there */
+.nt-index {
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.6rem 4px;
+    margin-top: 1.5rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--rule);
+
+}
+
+
+.nt-index button {
+
+    display: grid;
+    justify-items: center;
+    align-content: end;
+    width: 3.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+
+}
+
+
+.nt-index button:hover b {
+
+    text-decoration: underline var(--signal-ink) 3px;
+    text-underline-offset: 0.12em;
+
+}
+
+
+.nt-index img {
+
+    width: 3rem;
+    height: 3rem;
+
+}
+
+
+.nt-index .hero {
+
+    width: 3.25rem;
+    height: auto;
+    aspect-ratio: 136 / 185;
+
+}
+
+
+.nt-index .word {
+
+    display: block;
+    width: auto;
+    height: 2.75rem;
+    margin-left: 0.5rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+
+}
+
+
+/* ------------------------------------------------------------ what is said of each */
+
+.nt-cols {
+
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 2.75rem;
+    margin-top: 1.75rem;
+
+}
+
+
+.nt-group {
+
+    display: grid;
+    grid-template-columns: 4rem minmax(0, 1fr);
+    gap: 1rem;
+    padding-bottom: 1.6rem;
+    outline: none;
+    scroll-margin-top: 1.25rem;
+
+}
+
+
+.nt-group:not(:has(> img)) {
+
+    grid-template-columns: minmax(0, 1fr);
+
+}
+
+
+.nt-group > img {
+
+    width: 4rem;
+    height: 4rem;
+
+}
+
+
+.nt-group > .hero {
+
+    height: auto;
+    aspect-ratio: 136 / 185;
+
+}
+
+
+.nt-group h4 {
+
+    font-size: var(--t-l);
+    line-height: 1.1;
+
+}
+
+
+.nt-group:focus h4 {
+
+    text-decoration: underline var(--signal-ink) 3px;
+    text-underline-offset: 0.16em;
+
+}
+
+
+.nt-group h5 {
+
+    margin-top: 0.5rem;
+    color: var(--ink-3);
+    font-size: var(--t-s);
+
+}
+
+
+.nt-group li {
+
+    max-width: 40rem;
+    padding: 0.16rem 0;
+    color: var(--ink-2);
+    line-height: 1.2;
+
+}
+
+
+.nt-group li b {
+
+    color: var(--ink);
+
+}
+
+
+.nt-group li ul {
+
+    padding-left: 1rem;
+
+}
+
+
+.nt-story {
+
+    max-width: 44rem;
+    margin-top: 1.5rem;
+
+}
+
+
+.nt-story p {
+
+    margin-bottom: 0.8rem;
+    color: var(--ink-2);
+    line-height: 1.35;
+
+}
+
+
+.nt-story .title {
+
+    margin: 1.4rem 0 0.3rem;
+    color: var(--ink);
+    font-size: var(--t-l);
+
+}
+
+
+.nt .ls-none button {
+
+    height: 2.75rem;
+    margin-top: 0.75rem;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.14);
+    cursor: pointer;
+
+}
+
+
+/* ------------------------------------------------------------ narrower: the patches in one row over the sheet */
+
+@media (max-width: 999px) {
+
+    .nt-page {
+
+        grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+        gap: 0.75rem;
+
+    }
+
+
+    .nt-list {
+
+        display: flex;
+        overflow: auto hidden;
+
+    }
+
+
+    .nt-list li {
+
+        flex: none;
+
+    }
+
+
+    .nt-list a {
+
+        display: block;
+        min-height: 2.75rem;
+        padding: 0.35rem 0.75rem;
+        border-left: 0;
+        border-bottom: 3px solid transparent;
+
+    }
+
+
+    .nt-list [aria-current] {
+
+        border-bottom-color: var(--signal);
+        background: none;
+
+    }
+
+
+    .nt-list a > span {
+
+        display: none;
+
+    }
+
+
+    .nt-list a > small {
+
+        display: block;
+        white-space: nowrap;
+
+    }
+
+}
+
+
+@media (max-width: 760px) {
+
+    /* (in their own order again, which `order` has) */
+    .nt-cols {
+
+        display: flex;
+        flex-direction: column;
+
+    }
+
+
+    .nt-cols > div {
+
+        display: contents;
+
+    }
+
+}
+
+
+@media (max-width: 639px) {
+
+    .nt-page {
+
+        padding: 0;
+        gap: 0.4rem;
+
+    }
+
+
+    .nt-list {
+
+        padding: 0 0.25rem !important;
+
+    }
+
+
+    .nt-sheet {
+
+        padding: 1.25rem 1rem 2.5rem;
+
+    }
+
+
+    .nt-top {
+
+        gap: 0.9rem;
+
+    }
+
+
+    .nt-top strong {
+
+        font-size: 5rem;
+
+    }
+
+
+    .nt-top h3 {
+
+        font-size: var(--t-xl);
+
+    }
+
+
+    .nt-top p {
+
+        font-size: var(--t-s);
+
+    }
+
+
+    /* two rows, pulled along */
+    .nt-index {
+
+        display: grid;
+        grid-auto-flow: column;
+        grid-template-rows: auto auto;
+        justify-content: start;
+        margin: 1.1rem -1rem 0;
+        padding: 0 1rem 1rem;
+        overflow: auto hidden;
+        scrollbar-width: none;
+
+    }
+
+
+    .nt-index .word {
+
+        white-space: nowrap;
+
+    }
+
+
+    .nt-group {
+
+        grid-template-columns: 3.25rem minmax(0, 1fr);
+        gap: 0.75rem;
+
+    }
+
+
+    .nt-group > img {
+
+        width: 3.25rem;
+        height: 3.25rem;
+
+    }
+
+}

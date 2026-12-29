@@ -30,6 +30,8 @@ export const NEEDS = {
     shelf: ["items/all"],
     reels: ["reels"],
     patches: ["patches"],
+    // the long ones by their time: their lines
+    patch: (times) => times.map((t) => `patch/${t}`),
     hero: (slug) => [`hero/${slug}`],
     item: (slug) => [`item/${slug}`],
     pros: (group = "pro") => [`pro/${group}`],

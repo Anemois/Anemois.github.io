@@ -75,7 +75,7 @@ const db = store.db;
 const client = makeClient({ base: process.env.DEADLOCK_API || undefined, apiKey: process.env.DEADLOCK_API_KEY, log });
 // the snapshot reads the patch notes for one line: the whole answer is kept for the small files
 let patches = null;
-const api = { ...client, get: (path, params) => (path === "/v1/patches" ? (patches = client.get(path, params)) : client.get(path, params)) };
+const api = { ...client, get: (path, params) => (path === "/v2/patches" ? (patches = client.get(path, params)) : client.get(path, params)) };
 const snap = await buildSnapshot({
     api,
     db,

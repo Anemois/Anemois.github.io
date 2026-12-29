@@ -10,7 +10,7 @@ extends Node
 ##                   screen {at, side}: the match projector's: where the page has its picture (x, y, width, height as shares of the window), and
 ##                   whether the machine has space beside it. thread {at}: the match there is picked, or one that isn't in the picture
 ##                   map {at}: the map table's: where the page has the map, as in screen
-##                   rack {at}: the item shelf's: where the page has the shelves, as in screen; wall {at}: and the wanted wall's
+##                   rack {at}: the item shelf's: where the page has the shelves, as in screen; wall {at}, report {at}, notes {at}: and the wanted wall's, the pros' report's and the patch notes'
 ##                   open {sheet, cover, from, cut}: a file comes to the desk (just before the `go` there, or alone for another
 ##                   one in its place); sheet and cover: where the page has its papers (x, y, width, height as shares of the
 ##                   window, no cover: null), from: its folder in the drawer, -1 for none; line: or who of
@@ -27,7 +27,7 @@ extends Node
 ##                   others] of all in view, the scale; where the line stands, half the wall and half the window there (metres), whether it
 ##                   rests and whether they are changing places. Without anything once the camera is elsewhere
 ##                   film {at, rest}: where the projector's whole picture lies, four corners as in papers. Without anything once the camera is elsewhere
-##                   map {at, rest}: the same for the map on the table; rack {at, rest}: and for the item shelves; wall {at, rest}: and for the wanted wall
+##                   map {at, rest}: the same for the map on the table; rack {at, rest}: and for the item shelves; wall, report, notes {at, rest}: and for the wanted wall, the pros' report and the patch notes
 ##                   papers {card, pull, files, slip}: where these lie on the screen, each as four corners (x, y from 0 to 1,
 ##                   clockwise from the top left), [] for what isn't seen; with every picture in which they moved
 ## After "still" the page stops the engine's loop; any message starts it again.
