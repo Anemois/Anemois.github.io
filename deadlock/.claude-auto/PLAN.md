@@ -15,6 +15,10 @@ player search, there is a blacked out person on the board, i click and and the c
 folder cabinet, where when you enter the name on the cabinet, it pulls out and there are folders of the names
 yyou query, then if you click one it takes it out and lays it on the table, which is the player info part"
 
+Dec 29, on the office as goals 9 to 13 had built it: "to be honest your desgins look kinda bad. can you redesign completely now with
+resources from godot? esccpecially the heroes part, the herpoes over their face is bad, it should just be the heroes at that point", and
+"so redesign and for every job, make it consider visual design principles, clarity for information and smoothness and efficiency".
+
 When speed and looks pull apart, speed wins.
 
 ## Why it is slow today (measured Dec 28)
@@ -230,6 +234,31 @@ Checked with `speed.mjs` on the same recording. A goal that breaks its line isn'
   calls, one light with shadows, still shadows baked or drawn once. **Nothing is drawn while nothing moves.**
 - Room ready after the page: 2 s on a PC the first time, 1 s after that; 6 s on a phone.
 
+## Look (every goal from 13b on follows this)
+
+**The idea:** a real, dark room in greys; Deadlock's own art has all the colour; one red marks. Tried on the line-up Dec 29: with the
+pictures in grey the heads sink into the wall and nobody is known at a glance, in colour each is known at once and the room steps back.
+
+- **One focal point a screen.** What the screen is for is the largest and the best lit; at most two more levels under it. Anything that
+  helps with none of them goes. A screen answers its question in three seconds, and its title says the question ("Who wins in Ascendant").
+- **Information:** the number first, then the name, then one line of detail. A number that is compared is also a length or a height, on one
+  scale, with its zero or its 50% marked. Labels stand at the thing, not in a legend. Everything not in view is one step away and shown small.
+- **Nothing lies over the art.** Heroes and items are shown whole, as large as they go, never in a drawn body, frame or card, and never a stand-in.
+- **Type:** `--display` (Barlow Condensed 600) for all that is written in the room and on its controls; figures of one width (`tnum`). Sizes 15, 18,
+  24, 32 px, and on things in the room 29, 48 and 104 thousandths of a metre: on a phone never under 12 px. Sentence case. The typewriter face is for paper only.
+- **Greys:** night `13 13 14`, stone 30 to 60, wall 60 to 110, chalk `#f3f0e9` at 100, 74 and 50%. **Accent:** `#e5432f`, for three things only: the 50% line,
+  what is chosen, what is called. Text at least 4.5 to 1 against what is behind it, numbers 7 to 1. All of it is in `next/css/look.css`.
+- **Space** in steps of 4 px: 4, 8, 12, 16, 24, 36. Close together what belongs together, a wider gap instead of a line or a box. Things to press are 44 px.
+- **Light** comes from lamps one can see, falls from above and pools where one should look. The page's art throws its shadow on the room.
+- **Motion:** 0.12 to 0.2 s for what fades, 0.6 s to sort, 0.7 to 1.2 s for the camera, easing out. What moves says where it went; text is away while its
+  thing moves. Nothing moves by itself, nothing jumps when a picture comes in.
+- **Real things:** scanned surfaces and models, CC0, by `office3d/assets.py`, listed in `office3d/ASSETS.md`. What is only ever seen from the front is
+  photographed straight on with all its light (`office3d/lineup.py`: wall, lamps and plinth in 86 KB). A station's own picture is fetched
+  when someone goes there, under 120 KB, so the room's first picture doesn't wait for it.
+- **Avoid:** furniture built from boxes, drawn noise as a surface, figures and faces of our own, tilted paper as decoration, a border round
+  everything, wide-set capitals, a second accent, dark corners over what is to be read, a picture for a test that isn't the real one.
+- **Before a goal is done** look at it at 1440 and 390 px, at rest and halfway through its move, with the real art, as someone who disliked the last version.
+
 ## What gets worse with Godot, and what we do about it
 
 | worse | how much | the plan |
@@ -243,13 +272,13 @@ Checked with `speed.mjs` on the same recording. A goal that breaks its line isn'
 
 ## Rules for every goal
 
-- The room is black and white: greys, hard light, deep shadow. The only colour is the stamp red.
+- How it looks: the section "Look" above.
 - A camera move takes 0.7 to 1.2 s, an object's own animation at most 0.8. A click, a key or Escape finishes it. Data
   is asked when the move starts, not when it ends.
 - Every address works directly (`ADDRESSES` in `office.mjs`), Back goes back the way you came, reduced motion cuts.
 - The facts don't change: every number and rule in `lessons.md` stays, and a rewritten calculation gives the same result
   on the same input, checked by a test.
-- Until goal 20 the three.js office is the live tab. Goals 1 to 7 improve it where it stands. Godot is built beside it,
+- Until the swap (goal 25) the three.js office is the live tab. Goals 1 to 7 improve it where it stands. Godot is built beside it,
   at `deadlock/godot.html`, linked from nowhere.
 - Easy on deadlock-api.com: tests play recordings, and no answer is asked for twice.
 - One goal, one commit. `node dev/check.mjs`, `smoke.mjs`, `data.mjs` and the goal's own check pass.
@@ -347,25 +376,46 @@ Checked with `speed.mjs` on the same recording. A goal that breaks its line isn'
 13. **The line-up.** Heroes in win-rate order against the height lines, rank filter, the picked one steps forward with their
     file. The line moves along the wall; the full list is a paper beside it. Hero pictures load only for who is in view, once
     the line rests. Done when: a change of rank asks for nothing and re-sorts in 0.6 s. Status: done (Dec 29)
-14. **The projector.** Reels of pro and Eternus matches, one threads, the file goes to the desk. Done when: the
+    Its look was rejected by the owner the same day: 13b
+
+### The redesign (goals 9 to 13 work, but what they look like was rejected)
+
+Everything that goes into the room follows "Look". The moves, addresses, data and papers of goals 9 to 13 stay. One goal, one hour.
+
+13b. **The look, proven on the line-up.** Heroes as they are painted, in colour, each on a stone plinth as high as they win. Status: done
+    Dec 29, on claude-auto; **the owner judges it before the next goal starts**
+14. **The room in real surfaces.** Scanned plaster, wood, floor, steel and leather in place of the drawn ones (`skins.py`, same 512 px sheets, so no
+    more bytes), and the darkest thing first: fewer, larger pools of light. Then real models for what is seen most from the home view: lamp,
+    chair, hat, telephone (or nothing in their place). Done when: no box or drawn noise is seen from any place, and the room is there no later than before
+15. **The board.** The eight leads as the menu: real art on them (a hero, an item, the map), names in the new type, larger; one of them, the
+    player search, stands out. Done when: a stranger says what each lead opens after three seconds, at 1440 and 390 px, and the board's first visit stays under 130 KB
+16. **The cabinet.** A scanned or modelled steel cabinet; the name typed large; a folder's tab with name, rank and rank picture that read at 390 px
+    (they are 13 to 15 px now). Done when: twelve names read at both sizes, as fast as today
+17. **The desk and the folder.** Real wood, leather and paper; the hero's own art on the cover; the papers' type and spacing brought to "Look"
+    (figures and headings in the new type, the typewriter only for running text). Done when: the first screen of a player's, a hero's and a match's file answers one question each in three seconds
+
+### The stations that are left
+
+18. **The projector.** (A real one: `filmstrip_projector_8mm`.) Reels of pro and Eternus matches, one threads, the file goes to the desk. Done when: the
     pro shelf shows without a request beyond the budget, a match id typed in opens its file, and the match is asked for while
     the reel threads. Status: open
-15. **The map table.** Pieces, pen, arrow, pin, erase, undo; the plan stored as today. Done when: a plan drawn in the
+19. **The map table.** The pieces are the heroes' own small pictures. Pieces, pen, arrow, pin, erase, undo; the plan stored as today. Done when: a plan drawn in the
     three.js office opens here. Status: open
-16. **A match plays on the table.** Twelve pieces along the timeline, the dead and the fallen structures, links from the
+20. **A match plays on the table.** Twelve pieces along the timeline, the dead and the fallen structures, links from the
     review. Done when: 60 frames a second while playing, and any second is reached in under 50 ms. Status: open
-17. **The shelf and the wanted wall.** Items as tagged bags by type and tier; the ladder by region on posters. Done when:
-    every bag's name reads at 1440 and 390 px, the picked one's record lands on the desk, and a new region is one request of
+21. **The shelf.** Items by type and tier, their own pictures in colour, how much they win by as a height or a length, as in the line-up. Done when:
+    every item's name reads at 1440 and 390 px and the picked one's record lands on the desk. Status: open
+22. **The wanted wall.** The ladder by region: the first three large, the rest a list that reads. Done when: a new region is one request of
     under 15 KB. Status: open
-18. **The wire and the typewriter.** The pros' report comes in as paper; the newest patch is typed on the sheet, older ones
+23. **The wire and the typewriter.** The pros' report comes in as paper; the newest patch is typed on the sheet, older ones
     feed in. Done when: another group or patch is one request at most and shows within 0.8 s, and a click ends the typing.
     Status: open
 
 ### Finish
 
-19. **Phones, air and sound.** Framing and touch at 390 px, the tap to start on small phones, dust and a passing car's
+24. **Phones, air and sound.** Framing and touch at 390 px, the tap to start on small phones, dust and a passing car's
     light, the sounds behind their switch. Done when: every lead works at 390 px, 30 frames a second with the CPU slowed 4
     times, and the air stops after 20 s. Status: open
-20. **The swap.** `deadlock/index.html` becomes the Godot page after every address in `ADDRESSES` lands on the same content.
+25. **The swap.** `deadlock/index.html` becomes the Godot page after every address in `ADDRESSES` lands on the same content.
     Done when: the budget holds on the live address's own files. Deleting the three.js office, `old.html` and its scripts,
     and `snapshot.json` waits for the owner's word, with the list. Status: open

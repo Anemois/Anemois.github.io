@@ -1,6 +1,6 @@
 # Deadlock stats pages
 
-The office is being remade in Godot, data first: read `.claude-auto/PLAN.md`. Until its
+The office is being remade in Godot, data first, and since Dec 29 in a new look: read `.claude-auto/PLAN.md`, its section "Look" before any drawing. Until its
 last goal, this is what is live.
 
 The Deadlock tab is a 3D detective's office: `index.html` is the page, its code
@@ -107,19 +107,21 @@ opens the sources unpacked.
   One folder node does it all: taken from its place in the drawer (`cabinet.gd` `lend`), out of the hands of someone in the line-up
   (`lineup.gd` `lend`) or from under the arm, and put back (`shut`, then `picked` of `file`, or `line`). A later station that keeps files
   gives it a node to come from in the same way. `wait` in `go` holds the camera back until the station has shown what begins. A tab or filter replaces the address, so Back puts the file away.
-- **The line-up** (`next/lineup.js`, `godot/stations/lineup/`): the page works out each hero's place and height from the win rate
-  (`standing`, the same in `things.py`, where it paints the lines); the room walks them there in 0.6 s. Whoever is in view is drawn with
-  one body and five heads, eight draws with shadows and tier lines. **Where each of a crowd stands goes to the shader as a list of uniforms** (`Crowd`): our web
+- **The line-up** (`next/lineup.js`, `godot/stations/lineup/`) is the sample of the new look (PLAN.md, "Look"; its colours, type and sizes are in
+  `css/look.css`). The page works out each hero's place and height from the win rate (`standing`; `EVEN` and `POINT` in `lineup.gd` say the same); the
+  room walks the plinths there in 0.6 s, and the heroes' pictures, their shadows and the labels are the page's, laid on it. The wall, its lamps and the
+  plinth's front are one photograph (`office3d/lineup.py`, `python3 dev/deadlock/room.py set`, 2 minutes): `web/lineup.webp`, fetched on the way there
+  (`dress` in `bridge.js`), and nobody stands there before it has come. Lines and the red 50% are drawn by `set.gdshader`, so they are sharp and agree with
+  the plinths before them from any distance (`_measure`). **Where each of a crowd stands goes to the shader as a list of uniforms** (`Crowd`): our web
   engine garbles a MultiMesh whose places or visible count change after its first picture. A picture is asked for only once the line rests with its
-  hero in view, and then the figure loses its own head. The line is moved by the room, not by a scroller of the page, so names never slide off
-  their placards. `station.takes` says which addresses stay a paper (the full list).
+  hero in view. `station.takes` says which addresses stay a paper (the full list).
 - **What moves** is a node of its own under `room.tscn` with an ordinary material, on layer 2: the lamps under `Lamps` shine only there, as
   strong as the painted light. Take its still twin out of `things.py` (a drawer that opens) and make the light again.
 - A place is a `Place` marker under `Places`: where the thing stands, in the same axes as its station in `next/office/`, and what has to
   fit on a wide and a tall screen. `test/run.gd` walks from every place to every other and fails on a jump or a walk through furniture
   (`SOLID`).
 - `ONLY=pictures node dev/deadlock/godot.mjs` photographs the bare room from every place (`AT=`, `SIZES=`, `WALKS=desk-shelf`).
-- This renderer takes a shader's colours as a screen has them, not linear.
+- This renderer takes a shader's colours as a screen has them, not linear, and `Air` in `room.tscn` brightens them (1.7): a photograph has to be darkened again.
 - After any change in `godot/`: `python3 dev/deadlock/room.py check`. Once a goal: `room.py build`, then `pack.mjs`;
   `dev/check.mjs` fails until then. Then the stills (above) and `node dev/deadlock/godot.mjs`.
 - Look at anything that moves in the browser too: what `check` runs is another engine, and it draws nothing.

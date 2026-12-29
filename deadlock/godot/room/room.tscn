@@ -97,9 +97,11 @@ stand = Vector3(-1.15, 1.62, 0.75)
 [node name="lineup" type="Marker3D" parent="Places"]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 0, 3.55)
 script = ExtResource("3")
-middle = Vector3(0, 1.42, 0.36)
-hold = Vector2(1.6, 2.6)
-lens = 38
+middle = Vector3(0, 1.5, 0.36)
+hold = Vector2(0.95, 1.62)
+lens = 26
+tall_hold = Vector2(0.95, 1.88)
+tall_middle = Vector3(0, 1.53, 0.36)
 stand = Vector3(0.3, 1.6, 3.6)
 
 [node name="projector" type="Marker3D" parent="Places"]

@@ -1,45 +1,45 @@
 {
  "page": {
   "css": "./pack/page.5751e2ab.css",
-  "objects": "./pack/objects.919c1a04.css",
-  "start": "./pack/start.68cf3e3d.js",
+  "objects": "./pack/objects.e0e061ff.css",
+  "start": "./pack/start.8c5aa13b.js",
   "room": [
-   "./pack/room.e2df2ee7.js",
-   "./pack/study.607cdeac.js"
+   "./pack/room.98a65de8.js",
+   "./pack/study.c08c9d47.js"
   ],
   "plain": [
-   "./pack/plain.5ac8d8c1.js"
+   "./pack/plain.e3d53eea.js"
   ],
   "godot": [
-   "./pack/godot.b43ea2c6.js"
+   "./pack/godot.465607ef.js"
   ],
   "player": [
-   "./pack/player.4c744e14.js",
-   "./pack/study.607cdeac.js"
+   "./pack/player.faea9728.js",
+   "./pack/study.c08c9d47.js"
   ],
   "hero": [
-   "./pack/hero.4b7b4510.js"
+   "./pack/hero.af8ae1c7.js"
   ],
   "match": [
-   "./pack/match.08b91528.js",
-   "./pack/study.607cdeac.js"
+   "./pack/match.b52f1855.js",
+   "./pack/study.c08c9d47.js"
   ],
   "item": [
-   "./pack/item.e144ccc6.js"
+   "./pack/item.fe69e0cc.js"
   ]
  },
  "files": {
   "page.5751e2ab.css": "5751e2ab87ba",
-  "objects.919c1a04.css": "919c1a046d19",
-  "start.68cf3e3d.js": "632c141bb592",
-  "player.4c744e14.js": "78a94aec5c6a",
-  "study.607cdeac.js": "bd2bd9c9046a",
-  "hero.4b7b4510.js": "d3a15754e817",
-  "match.08b91528.js": "c7df9fa6fcf0",
-  "item.e144ccc6.js": "3bdf24634ace",
-  "room.e2df2ee7.js": "56ae2c1576e1",
-  "plain.5ac8d8c1.js": "2e76ef0cab96",
-  "godot.b43ea2c6.js": "2d680e2def26"
+  "objects.e0e061ff.css": "e0e061ff64e1",
+  "start.8c5aa13b.js": "6558c97b8de2",
+  "player.faea9728.js": "c547d942cc42",
+  "study.c08c9d47.js": "bfe004c771a7",
+  "hero.af8ae1c7.js": "acd644db780f",
+  "match.b52f1855.js": "6bef40d8996a",
+  "item.fe69e0cc.js": "9d66816e8771",
+  "room.98a65de8.js": "76f93e6a946a",
+  "plain.e3d53eea.js": "1ec9d836de20",
+  "godot.465607ef.js": "547034991cb8"
  },
  "desk": ".at-desk .pl-nav,.at-desk .as-of{display:none}.at-desk .plain{position:static;max-width:none;padding:0}.at-desk body[data-walk] .plain{animation:none}.at-desk .pl-file{display:block}.at-desk .plain .folder-sheet{position:fixed;inset:3.4rem auto .9rem calc(50vw + 1.1rem);width:min(46vw,50rem);margin:0;overflow:hidden auto;container-type:size;transform-origin:0 0}.at-desk .plain .folder-sheet select{padding:.2em 1.4em .2em .2em;border:0;border-bottom:1px solid #1c1b18;background:transparent;color:inherit}.at-desk .plain .folder-cover{--wide: min(31vw, 27rem);position:fixed;inset:3.4rem auto .9rem calc(50vw - 1.1rem - min(23vw,25rem) - var(--wide) / 2);display:grid;align-content:center;width:var(--wide);margin:0;padding:1.6rem 0;overflow:hidden;background:none;transform-origin:0 0}.desk-back{position:fixed;top:.6rem;left:.8rem;z-index:2;padding:.5rem .8rem;border:1px solid #555;background:#050505cc;color:#e8e6e0;font:inherit;font-size:.85rem;cursor:pointer}.desk-back:is(:hover,:focus-visible){border-color:#9e1b1b;color:#fff;outline:none}.desk-name{position:fixed;top:0;left:0;box-sizing:border-box;width:314px;height:106px;margin:0;padding:0 18px 0 24px;overflow:hidden;color:#141414;font-size:30px;font-weight:700;line-height:106px;text-overflow:ellipsis;white-space:nowrap;transform-origin:0 0;visibility:hidden;pointer-events:none}.at-desk .desk-name.laid{visibility:visible}html:not(.at-desk) :is(.desk-back,.desk-name){display:none}.at-desk .carried :is(.folder-sheet,.folder-cover){will-change:transform}.at-desk .carried :is(.folder-sheet,.folder-cover):not(.laid){visibility:hidden}@media(max-width:899px),(aspect-ratio<1/1){.at-desk .plain .folder-sheet{left:max(.5rem,50vw - 25rem);bottom:.5rem;width:min(100vw - 1rem,50rem)}.at-desk .plain .folder-cover{display:none}}",
  "from": {
@@ -47,7 +47,7 @@
   "deadlock/next/address.js": "684626bdc58b",
   "deadlock/next/app.js": "b6e8678fccf7",
   "deadlock/next/asof.js": "e66270cfbd2e",
-  "deadlock/next/bridge.js": "bc1c024b6fc1",
+  "deadlock/next/bridge.js": "27a871489c9f",
   "deadlock/next/cabinet.js": "3e5ece2dc798",
   "deadlock/next/casedesk.js": "b891faa6f802",
   "deadlock/next/casefile.js": "13f17afe5350",
@@ -61,11 +61,13 @@
   "deadlock/next/css/drawer.css": "d50a87c1dca3",
   "deadlock/next/css/economy.css": "0b3e0092a568",
   "deadlock/next/css/file.css": "6fed84ebfec2",
+  "deadlock/next/css/fonts/barlow-condensed-600.woff2": "b61f4a24c2b8",
   "deadlock/next/css/hero.css": "c0981d0024fc",
   "deadlock/next/css/item.css": "f79df42ab2e1",
-  "deadlock/next/css/line.css": "c15d01495780",
+  "deadlock/next/css/line.css": "7061409cff84",
   "deadlock/next/css/lineup.css": "0b5fd011abba",
   "deadlock/next/css/list.css": "3fbb243408ca",
+  "deadlock/next/css/look.css": "d6dcfd39f0d9",
   "deadlock/next/css/match.css": "7347cc9933b3",
   "deadlock/next/css/matchtable.css": "0210b5872698",
   "deadlock/next/css/office.css": "25f139413c13",
@@ -73,7 +75,7 @@
   "deadlock/next/css/plain.css": "5879df7902b8",
   "deadlock/next/css/projector.css": "c0899357e45d",
   "deadlock/next/css/review.css": "8099a6b35b59",
-  "deadlock/next/css/room.css": "c39e9058cc85",
+  "deadlock/next/css/room.css": "fadf796adf08",
   "deadlock/next/css/sheet.css": "2893a94ec4c2",
   "deadlock/next/css/sheets.css": "9aeeaac1cffb",
   "deadlock/next/css/shelf.css": "1ef620e58193",
@@ -118,7 +120,7 @@
   "deadlock/next/data/wanted.js": "99d7f6cea9d2",
   "deadlock/next/desk.js": "94dfef2d0750",
   "deadlock/next/drawer.js": "1acb651cf58d",
-  "deadlock/next/engine.js": "89b31d723639",
+  "deadlock/next/engine.js": "a902c5c72f10",
   "deadlock/next/first.js": "3dcbc29833cf",
   "deadlock/next/herodesk.js": "bbc122e07fed",
   "deadlock/next/heroline.js": "3bac2cf177d5",
@@ -129,7 +131,7 @@
   "deadlock/next/lay.js": "d9bc55d02e07",
   "deadlock/next/leads.js": "458258291cfb",
   "deadlock/next/linehands.js": "43883be0f59c",
-  "deadlock/next/lineup.js": "b02413b6b09a",
+  "deadlock/next/lineup.js": "906789f3604f",
   "deadlock/next/maptable.js": "3a42884ca3e8",
   "deadlock/next/match/analyse.js": "b2e4a7a99615",
   "deadlock/next/match/board.js": "ddf50f640445",
@@ -195,7 +197,7 @@
   "deadlock/next/papers/hero/file.js": "10bb445387b4",
   "deadlock/next/papers/hero/play.js": "31be27d57655",
   "deadlock/next/papers/hero/skills.js": "9a6e08aba7be",
-  "deadlock/next/papers/heroes/line.js": "fcfe588067a5",
+  "deadlock/next/papers/heroes/line.js": "484ac81f2506",
   "deadlock/next/papers/heroes/list.js": "e104293d7ebb",
   "deadlock/next/papers/item.js": "5c4f7b590496",
   "deadlock/next/papers/items.js": "ed32d49eac47",
@@ -219,7 +221,7 @@
   "deadlock/next/typeroom.js": "023dc6f686ba",
   "deadlock/next/wantedroom.js": "6969ddbfdd86",
   "deadlock/next/wireroom.js": "d027bf807726",
-  "dev/deadlock/pack.mjs": "3e0766183edb",
+  "dev/deadlock/pack.mjs": "0f46a2cca210",
   "lib/sound.js": "63386a72ffc3",
   "lib/three.js": "7d16a8c20c3a"
  }

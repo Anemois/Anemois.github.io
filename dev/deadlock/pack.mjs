@@ -97,7 +97,7 @@ const {output} = await bundle.generate({
 
     }}],
 });
-const styleOf = (name) => esbuild.build({entryPoints: [path.join(next, "css", name)], bundle: true, minify: true, write: false, metafile: true, charset: "utf8", absWorkingDir: site});
+const styleOf = (name) => esbuild.build({entryPoints: [path.join(next, "css", name)], bundle: true, minify: true, write: false, metafile: true, charset: "utf8", absWorkingDir: site, loader: {".woff2": "dataurl"}});
 // the page's style, the one of the Godot room's objects, and what godot.html itself holds for an open file
 const css = [await styleOf("all.css"), await styleOf("room.css"), await styleOf("desk.css")], [style, objects, desk] = css.map((x) => x.outputFiles[0].text);
 

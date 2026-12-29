@@ -8,13 +8,13 @@ const SKIN := 512
 
 ## `material`: of what stands still; `loose`: of things that only need the skins
 static func dress(material: ShaderMaterial, loose: Array[ShaderMaterial]) -> void:
-	var bytes := _grey("light")
+	var bytes := grey("light")
 	var wide := roundi(sqrt(bytes.size()))
 	var light := Image.create_from_data(wide, wide, false, Image.FORMAT_L8, bytes)
 	light.generate_mipmaps()
 	material.set_shader_parameter("light", ImageTexture.create_from_image(light))
 
-	var all := _grey("skins")
+	var all := grey("skins")
 	var each: Array[Image] = []
 	for i in all.size() / (SKIN * SKIN):
 		var skin := Image.create_from_data(SKIN, SKIN, false, Image.FORMAT_L8, all.slice(i * SKIN * SKIN, (i + 1) * SKIN * SKIN))
@@ -26,7 +26,8 @@ static func dress(material: ShaderMaterial, loose: Array[ShaderMaterial]) -> voi
 		each_.set_shader_parameter("skins", skins)
 
 
-static func _grey(name: String) -> PackedByteArray:
+## A picture of the page's as plain grey bytes, once
+static func grey(name: String) -> PackedByteArray:
 	if OS.has_feature("web"):
 		var path := "/%s.grey" % name
 		var bytes := FileAccess.get_file_as_bytes(path)

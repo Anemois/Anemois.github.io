@@ -1,25 +1,25 @@
-// The line-up of the Godot room (godot/stations/lineup/): the heroes stand along the wall, best win rate first, as high as
-// they win. This page says who stands where, holds all that is written there, the pictures and what is pressed; the room moves
-// them and tells with every picture where a face and a placard are. Another rank asks for nothing: all ranks are in one file.
+// The line-up of the Godot room (godot/stations/lineup/): every hero stands on a plinth, best win rate first, the plinth as high as they
+// win. This page says who stands where and has the heroes' own pictures, all that is written and what is pressed; the room moves the
+// plinths and tells with every picture where a hero, their shadow and their label are. Another rank asks for nothing: all ranks are in one file.
 // While this is up it shows #/heroes in place of plain.js's list, which stays the full list (?view=table).
 
 import { heroLine, lineState, lineAddress, findInLine } from "./data/heroline.js";
 import { heroAddress } from "./data/herofile.js";
 import { NEEDS } from "./data/names.js";
-import { rankTabs, countLine, tiersOf, tierSign, outline, foundLine } from "./papers/heroes/line.js";
+import { rankTabs, rankWords, countLine, tiersOf, balance, foundLine } from "./papers/heroes/line.js";
 import { esc, pct } from "./papers/file/parts.js";
 import { layOn } from "./lay.js";
 import { ADDRESS, queryFromHash } from "./address.js";
 import { asOf } from "./asof.js";
 
-// in metres along the line: one hero, the gap between two tiers, what is free before the first for the scale
-export const SLOT = 0.36, GAP = 0.2, LEAD = 0.3;
-// seconds the room stands still when someone is picked, to see them step forward
+// in metres along the line: one hero, the gap between two tiers, what is free before the first for the scale (lineup.gd has the same)
+export const SLOT = 0.4, GAP = 0.12, LEAD = 0.14;
+// seconds the room stands still when someone is picked, to see them come forward
 export const WAIT = 0.22;
-const SCALE = [0.56, 0.54, 0.52, 0.5, 0.48, 0.46, 0.44];
+const SCALE = [58, 56, 54, 52, 50, 48, 46, 44];
 
-// how high the top of the head is for a win rate: 50% stands at 1.68 m, a point is 5.5 cm (the wall is painted by the same, things.py)
-export const standing = (rate) => 1.68 + (Math.max(0.42, Math.min(0.585, rate)) - 0.5) * 5.5;
+// how high the plinth is for a win rate: 50% is 1.32 m, a point 4 cm. The few beyond 43.5 and 58% stand at the end of the scale
+export const standing = (rate) => 1.32 + (Math.max(0.435, Math.min(0.58, rate)) - 0.5) * 4;
 
 
 // who stands where: `who`: [id, place, height], `tiers`: {tier, rows, from, to}
@@ -44,34 +44,32 @@ export function placesOf(rows) {
 }
 
 
-// a name on its placard, 1000 px a metre: the longer, the smaller
-const sizeOf = (name) => Math.min(47, 318 / (name.length * 0.602)).toFixed(1);
-
-const suspect = (r, rank) => `<a href="${esc(heroAddress(r.slug, { rank }))}" data-hero="${r.hero_id}" tabindex="-1" draggable="false" aria-label="${esc(`${r.name}, ${pct(r.win_rate)} win rate, tier ${r.tier}`)}">` +
-    `<span class="ls-tag"><b style="font-size:${sizeOf(r.name)}px">${esc(r.name)}</b><i>${pct(r.win_rate)}</i></span></a>`;
+const label = (r, rank) => `<a class="ls-tag" href="${esc(heroAddress(r.slug, { rank }))}" data-hero="${r.hero_id}" tabindex="-1" draggable="false" aria-label="${esc(`${r.name}, ${pct(r.win_rate)} win rate, tier ${r.tier}, picked in ${pct(r.pick_rate)} of matches`)}">` +
+    `<strong>${(r.win_rate * 100).toFixed(1)}<small>%</small></strong><b>${esc(r.name)}</b><i>Tier ${esc(r.tier)} · picked ${Math.round(r.pick_rate * 100)}%</i></a>`;
 
 
 // `tell`: a word to the room; `turn(address)`: another address in the place of this one
 export function openLineup({ caseFile, tell, turn }) {
 
     const root = document.createElement("section");
-    root.className = "lineup ls away";
+    root.className = "ls away";
     root.hidden = true;
     root.setAttribute("aria-label", "The line-up");
-    root.innerHTML = `<div class="ls-wall"><div class="ls-signs" aria-hidden="true"></div><ol class="ls-line" aria-label="Heroes, best win rate first"></ol>` +
-        `<div class="ls-scale" aria-hidden="true">${SCALE.map((p) => `<span${p === 0.5 ? ` class="even"` : ""}>${Math.round(p * 100)}%</span>`).join("")}</div></div>` +
-        `<header class="lu-head"><a class="cab-back" href="${ADDRESS.board}">← The board</a><div class="lu-title"><h2 tabindex="-1">The line-up</h2><p class="lu-count"></p></div>` +
-        `<nav class="lu-ranks" aria-label="Rank"></nav>` +
-        `<form class="lu-find" role="search"><label><span>Name</span><input type="search" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Call a hero"></label><p role="status" aria-live="polite"></p></form></header>` +
-        `<p class="lu-none" role="status" hidden></p>` +
-        `<button class="lu-step prev" type="button" aria-label="Move along the line to stronger heroes">‹</button><button class="lu-step on" type="button" aria-label="Move along the line to weaker heroes">›</button>` +
-        `<nav class="lu-outline" aria-label="Jump to a tier"></nav><a class="ls-list"><b>Full list</b> <small>all the numbers</small></a>`;
+    root.innerHTML = `<div class="ls-wall"><div class="ls-scale" aria-hidden="true">${SCALE.map((p) => `<span${p === 50 ? ` class="even"` : ""}>${p}%</span>`).join("")}</div>` +
+        `<div class="ls-shades" aria-hidden="true"></div><ol class="ls-line" aria-label="Heroes, best win rate first"></ol></div>` +
+        `<header class="ls-head"><a class="ls-back" href="${ADDRESS.board}" aria-label="Back to the board">←</a><h2 tabindex="-1"></h2>` +
+        `<nav class="ls-ranks" aria-label="Rank"></nav>` +
+        `<form class="ls-find" role="search"><input type="search" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Find a hero" aria-label="Find a hero"><p role="status" aria-live="polite"></p></form></header>` +
+        `<p class="ls-none" role="status" hidden></p>` +
+        `<footer class="ls-foot"><p class="ls-count"></p><button class="ls-step prev" type="button" aria-label="Move along the line to stronger heroes">‹</button><nav class="ls-balance" aria-label="Jump to a tier"></nav>` +
+        `<button class="ls-step on" type="button" aria-label="Move along the line to weaker heroes">›</button><a class="ls-list">All numbers</a></footer>`;
     document.body.append(root);
     const $ = (s) => root.querySelector(s);
-    const wall = $(".ls-wall"), ol = $(".ls-line"), signs = $(".ls-signs"), scale = $(".ls-scale"), input = $("input"), note = $(".lu-find p"), bars = $(".lu-outline");
+    const wall = $(".ls-wall"), ol = $(".ls-line"), shades = $(".ls-shades"), scale = $(".ls-scale"), input = $("input"), note = $(".ls-find p"), bars = $(".ls-balance");
     // `at`: the place in the line that is to stand in the middle; `room`: what the room told last; `focus`: whom the keyboard
     // goes to once they are seen, 0 for the name; `faces`: who has asked for a picture
     const now = { here: false, S: null, line: null, tiers: [], places: new Map(), at: 0, room: null, focus: null, found: [], faces: new Set() };
+    // hero -> {li, tag, hero, shade}: their place in the list, and the pieces of the page that are laid on the room
     const items = new Map();
 
     const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -81,7 +79,7 @@ export function openLineup({ caseFile, tell, turn }) {
     function stand(walk) {
 
         const { S, L, status, t } = caseFile.see(NEEDS.lineup), line = S ? heroLine(S, L.hero, lineState(queryFromHash()).rank) : null;
-        const none = $(".lu-none"), some = !!line?.rows.length;
+        const none = $(".ls-none"), some = !!line?.rows.length;
         none.hidden = some;
         if(!some) {
 
@@ -91,31 +89,48 @@ export function openLineup({ caseFile, tell, turn }) {
         }
         const { who, tiers } = placesOf(line.rows);
         Object.assign(now, { S, line, tiers, places: new Map(who.map(([id, x]) => [id, x])) });
-        // the same element stays with its hero, and so does the picture in it
+        // the same element stays with its hero, and so do their pictures
         const was = new Map(items), on = Number(document.activeElement?.dataset.hero);
         items.clear();
         ol.replaceChildren(...line.rows.map((r) => {
 
-            const li = was.get(r.hero_id) || document.createElement("li"), img = li.querySelector("img");
-            li.dataset.id = r.hero_id;
-            li.innerHTML = suspect(r, line.rank);
-            if(img)
-                li.firstChild.prepend(img);
-            items.set(r.hero_id, li);
-            return li;
+            const one = was.get(r.hero_id) || { li: document.createElement("li") };
+            one.li.dataset.id = r.hero_id;
+            one.li.innerHTML = label(r, line.rank);
+            one.tag = one.li.firstChild;
+            if(one.hero)
+                one.li.prepend(one.hero);
+            items.set(r.hero_id, one);
+            return one.li;
 
         }));
+        for(const [id, one] of was)
+            if(!items.has(id)) {
+
+                one.shade?.remove();
+                now.faces.delete(id);
+
+            }
         items.has(on) ? reach(on) : (ol.querySelector("a").tabIndex = 0);
-        signs.innerHTML = tiers.map((x) => `<div class="${x.rows.length < 2 ? "one" : ""}">${tierSign(x)}</div>`).join("");
-        $(".lu-count").textContent = `${countLine(line)}, ${asOf(t)}`;
-        $(".lu-ranks").innerHTML = rankTabs(line.rank);
+        $("h2").innerHTML = `Who wins <em>${esc(rankWords(line.rank))}</em>`;
+        $(".ls-count").textContent = `${countLine(line)}, ${asOf(t)}`;
+        const ranks = $(".ls-ranks");
+        ranks.innerHTML = rankTabs(line.rank);
+        // (on a phone the ranks are wider than the window)
+        const tab = ranks.querySelector("[aria-current]");
+        ranks.scrollLeft = tab.offsetLeft - (ranks.clientWidth - tab.offsetWidth) / 2;
         $(".ls-list").href = lineAddress({ rank: line.rank, list: true });
-        bars.innerHTML = outline(line.rows, (rate) => (standing(rate) - 1.1) / 1.04);
+        bars.innerHTML = balance(line.rows);
         document.body.dataset.lineup = line.rank;
         tell("line", { who, tiers: tiers.map((x) => [x.from, x.to]), walk: walk && !calm() });
         find();
         if(now.room)
             lay();
+        // whoever walks into view has the time of the walk to put their face on
+        if(walk && now.room)
+            pictures([...now.places].filter(([, x]) => Math.abs(x - now.at) < Math.min(now.room.wide, now.room.half) + SLOT / 2).map(([id]) => id));
+        // (the names go before the plinths do)
+        root.classList.toggle("sorting", walk && !calm());
 
     }
 
@@ -136,28 +151,33 @@ export function openLineup({ caseFile, tell, turn }) {
 
     }
 
-    // pictures are asked for only for who is in view once the line has come to rest
-    function pictures() {
+    // pictures are asked for only for who is in view once the line rests, or will be when it does
+    function pictures(ids) {
 
-        for(const [id] of now.room.who) {
+        for(const id of ids) {
 
-            const li = items.get(id), r = now.faces.has(id) ? null : now.line.rows.find((x) => x.hero_id === id);
-            if(!li || !r?.picture)
+            const one = items.get(id), r = now.faces.has(id) ? null : now.line.rows.find((x) => x.hero_id === id);
+            if(!one || !r?.picture)
                 continue;
             now.faces.add(id);
-            const img = Object.assign(new Image(), { alt: "", decoding: "async", draggable: false });
-            img.onload = () => {
+            const hero = Object.assign(new Image(), { alt: "", decoding: "async", draggable: false, className: "ls-hero" });
+            hero.onload = () => {
 
-                img.classList.add("in");
-                tell("faced", { ids: [id] });
+                if(items.get(id) !== one)
+                    return;
+                one.hero = hero;
+                // their shadow on the wall is the same picture, black
+                one.shade = Object.assign(new Image(), { alt: "", src: hero.src });
+                one.li.prepend(hero);
+                shades.append(one.shade);
                 // (the room says nothing new for it)
                 lay();
+                requestAnimationFrame(() => [hero, one.shade].forEach((el) => el.classList.add("in")));
 
             };
-            // without one they stay a black figure
-            img.onerror = () => img.remove();
-            img.src = r.picture;
-            li.firstChild.prepend(img);
+            // (asked for again when they next come into view)
+            hero.onerror = () => now.faces.delete(id);
+            hero.src = r.picture;
 
         }
 
@@ -179,25 +199,31 @@ export function openLineup({ caseFile, tell, turn }) {
 
         }
         const seen = new Set();
-        for(const [id, face, tag] of m.who) {
+        for(const [id, hero, tag, shade, before] of m.who) {
 
-            const a = items.get(id)?.firstChild;
-            if(!a)
+            const one = items.get(id);
+            if(!one)
                 continue;
             seen.add(id);
-            layOn(a.lastChild, tag);
-            if(a.firstChild !== a.lastChild)
-                layOn(a.firstChild, face);
+            layOn(one.tag, tag);
+            if(one.hero) {
+
+                layOn(one.hero, hero);
+                layOn(one.shade, shade);
+
+            }
+            // whoever comes past is before the others
+            const z = Math.round(before * 100);
+            if(one.z !== z)
+                one.li.style.zIndex = one.z = z;
 
         }
-        for(const [id, li] of items)
-            if(li.classList.toggle("seen", seen.has(id)) === false)
-                for(const el of li.firstChild.children)
-                    el.classList.remove("laid");
+        for(const [id, one] of items)
+            if(one.li.classList.toggle("seen", seen.has(id)) === false)
+                for(const el of [one.tag, one.hero, one.shade])
+                    el?.classList.remove("laid");
         layOn(scale, m.ruler);
-        [...signs.children].forEach((el, i) => layOn(el, m.signs[i]));
-        if(m.foot)
-            root.style.setProperty("--foot", `${Math.round(innerHeight * (1 - m.foot))}px`);
+        root.classList.toggle("sorting", m.sorts);
         if(!m.rest || !now.here)
             return;
         if(!drag)
@@ -206,10 +232,9 @@ export function openLineup({ caseFile, tell, turn }) {
         for(const i of bars.querySelectorAll("i"))
             i.classList.toggle("seen", seen.has(Number(i.dataset.id)));
         const end = (now.tiers.at(-1)?.to || 0) + 0.12;
-        $(".lu-step.prev").disabled = m.at <= m.half + 0.01;
-        $(".lu-step.on").disabled = m.at >= end - m.half - 0.01;
-        if(seen.size)
-            pictures();
+        $(".ls-step.prev").disabled = m.at <= m.half + 0.01;
+        $(".ls-step.on").disabled = m.at >= end - m.half - 0.01;
+        pictures(seen);
         const { focus } = now, on = document.activeElement;
         if(focus === null || !seen.size)
             return;
@@ -229,7 +254,7 @@ export function openLineup({ caseFile, tell, turn }) {
 
         for(const a of ol.querySelectorAll("a"))
             a.tabIndex = Number(a.dataset.hero) === id ? 0 : -1;
-        items.get(id).firstChild.focus({ preventScroll: true });
+        items.get(id).tag.focus({ preventScroll: true });
 
     }
     const idOf = (e) => Number(e.target.closest?.("[data-hero]")?.dataset.hero) || 0;
@@ -249,7 +274,7 @@ export function openLineup({ caseFile, tell, turn }) {
         now.found = got.map((r) => r.hero_id);
         note.textContent = now.line ? foundLine(got, text) : "";
         root.classList.toggle("calling", !!text && got.length > 0);
-        for(const [id, li] of items)
+        for(const [id, { li }] of items)
             li.classList.toggle("called", now.found.includes(id));
         for(const i of bars.querySelectorAll("i"))
             i.classList.toggle("called", now.found.includes(Number(i.dataset.id)));
@@ -278,14 +303,14 @@ export function openLineup({ caseFile, tell, turn }) {
         }
 
     });
-    $(".lu-find").addEventListener("submit", (e) => {
+    $(".ls-find").addEventListener("submit", (e) => {
 
         e.preventDefault();
         if(now.found.length)
-            items.get(now.found[0]).firstChild.click();
+            items.get(now.found[0]).tag.click();
 
     });
-    $(".lu-ranks").addEventListener("click", (e) => {
+    $(".ls-ranks").addEventListener("click", (e) => {
 
         const a = e.target.closest("a");
         if(!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button)
@@ -303,7 +328,7 @@ export function openLineup({ caseFile, tell, turn }) {
 
     });
     for(const [name, way] of [["prev", -1], ["on", 1]])
-        $(`.lu-step.${name}`).addEventListener("click", () => slide(now.at + way * (2 * now.room.half - 1.5 * SLOT)));
+        $(`.ls-step.${name}`).addEventListener("click", () => slide(now.at + way * (2 * now.room.half - 1.5 * SLOT)));
     ol.addEventListener("keydown", (e) => {
 
         const li = e.target.closest("li");
@@ -383,7 +408,6 @@ export function openLineup({ caseFile, tell, turn }) {
             now.here = true;
             root.hidden = root.inert = false;
             root.classList.remove("away", "picking");
-            tell("faces", { up: true });
             if(line?.rank !== rank || caseFile.see(NEEDS.lineup).S !== now.S)
                 stand(was && !!line);
             if(!was)
@@ -399,8 +423,6 @@ export function openLineup({ caseFile, tell, turn }) {
             // (it fades while the room still says where everything is, and goes for good once the camera has left)
             root.inert = true;
             root.classList.add("away");
-            // whoever steps forward keeps their face until the file covers it (pick, right after this)
-            requestAnimationFrame(() => now.here || root.matches(".picking") || tell("faces", { up: false }));
 
         },
         // the hero's number whose file this address name is, if they stand here
@@ -409,7 +431,7 @@ export function openLineup({ caseFile, tell, turn }) {
         pick(id) {
 
             root.classList.add("picking");
-            for(const [k, li] of items)
+            for(const [k, { li }] of items)
                 li.classList.toggle("picked", k === id);
 
         },

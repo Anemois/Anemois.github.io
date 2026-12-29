@@ -24,9 +24,6 @@ uniform float glint_floor = -2.955;
 // a lamp turned on for whoever stands there (stations/cabinet/): where it shines, and how far it is on
 uniform vec4 beam = vec4(0.0);
 
-// at the line-up the light closes in on whoever steps forward (stations/lineup/): z, y, how far it reaches, how far it is on
-uniform vec4 stage = vec4(0.0);
-
 // what is mirrored in varnish and brass: middle and half size of the door's pane, the light over the board, the window
 const vec3 PANE = vec3(3.06, 1.48, -3.03);
 const vec2 PANE_HALF = vec2(0.32, 0.50);
@@ -70,11 +67,6 @@ void fragment() {
 	if (beam.w > 0.0) {
 		vec3 off = at - beam.xyz;
 		lit *= 1.0 + 1.35 * beam.w * exp(-dot(off, off) * 7.0);
-	}
-
-	if (stage.w > 0.0 && at.x > 2.9 && at.z > 0.9) {
-		float pool = 1.0 - smoothstep(0.35, 1.0, length((at.zy - stage.xy) * vec2(1.0, 0.8)) / stage.z);
-		lit *= mix(1.0, 0.10 + 1.0 * pool, stage.w);
 	}
 
 	float pattern = texture(skins, vec3(UV, skin)).r;

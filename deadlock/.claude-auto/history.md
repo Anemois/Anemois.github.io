@@ -71,6 +71,11 @@ rule in lessons.md.
 16. (Dec 27) the detective's office in 3D; their words are in `PLAN.md`.
 17. (Dec 28, 23:20 Taipei) "ok, i want you to redesign it in godot and go for efficiency as a TOP PRIORITY
    escpecially database design, i want data pulling to be very efficient its really slow now."
+18. (Dec 29, 15:28 Taipei) "to be honest your desgins look kinda bad. can you redesign completely now with resources from godot?
+    esccpecially the heroes part, the herpoes over their face is bad, it should just be the heroes at that point"; 15:32: "so redesign and for every
+    job, make it consider visual design principles, clarity for information and smoothness and efficiency". The cause: no run had ever seen a
+    hero's real picture (the host was refused), so faces were drawn to stand in for them, and the drawn figures were designed round those.
+
 
 ## The deadlocklabs player page, from the Dec 20 screenshots
 

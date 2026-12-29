@@ -1,50 +1,51 @@
 extends Node3D
-## The line-up: the heroes stand along a pale wall, best win rate first, as high against its lines as they win. The page says
-## who stands where and how high (deadlock/next/lineup.js) and has all text and the pictures; this moves them, and tells it
-## with every picture where a face and a placard are. The wall has room for about a dozen, so the line itself moves along it.
+## The line-up: every hero stands on a plinth, best win rate first, each plinth as high as they win: a bar chart to walk along. The page
+## says who stands where and how high (deadlock/next/lineup.js) and has the heroes' own pictures and all text; this moves the plinths, and tells
+## it with every picture where a hero, their shadow and their label are. The wall has room for about a dozen, so the line itself moves along it.
 ## In the wall's own axes, the same as the place `lineup`: x along it, z toward the viewer. Places in the line count from its
 ## own beginning, in metres.
 
 signal laid(papers: Dictionary)
 
-## the same as in dev/deadlock/office3d/things.py: a placard (across, up, its middle under the top of the head, how far before it),
-## the board's face and height, the partition's top, and how much further from the eye's height a line is painted than a head reads
-const TAG := [0.335, 0.150, 0.560, 0.172]
-const BOARD := 0.078
-const BOARD_UP := Vector2(0.45, 2.66)
-const LEDGE := Vector2(0.62, 0.775)
-const BEHIND := 1.075
-const EYE := 1.42
-## the line stands this far off the wall; how wide one of them is; how far along the wall anyone is seen
-const LINE := 0.36
-const SLOT := 0.36
+## the same as in dev/deadlock/office3d/lineup.py: the wall's face, what of it was photographed (x, y), the lamps; a plinth's front
+const FACE := 0.08
+const WALL := [-2.45, 2.45, 0.20, 3.10]
+const LAMPS: Array[float] = [-2.04, -1.02, 0.0, 1.02, 2.04]
+const BULB := [2.11, 0.25]
+const HOOK := 1.12 * 0.46
+const FRONT := 0.48
+const SHEET := Vector2i(2048, 1624)
+## the same as in lineup.js: how high 50% is, and a point of win rate; how wide one of them is
+const EVEN := 1.32
+const POINT := 0.04
+const SLOT := 0.40
+## what is free for the scale before the first of them
+const SCALE := 0.14
+## how far along the wall anyone is seen
 const HALF := 2.40
-## the lamp (lights.py), for the shadows
-const LAMP := Vector2(2.95, 2.45)
-## a face as the page's picture shows it: across, up, how far over the head it begins
-const FACE := Vector3(0.40, 0.53, 0.025)
-const KINDS := 5
-## at most so many in view: standing there are 13, a few more pass by while they change places. And of one kind of head
+## a picture on its plinth: across, up, how far off the wall; how its shadow falls: aside, down, how much larger
+const HERO := Vector3(0.40, 0.543, 0.33)
+const THROWN := Vector3(0.05, -0.07, 1.10)
+## a label: across, up, how far under the plinth's top
+const TAG := Vector3(0.384, 0.200, 0.054)
+## at most so many in view: standing there are 13, a few more pass by while they change places
 const MANY := 20
-const HEADS := 14
 
-## seconds: into another order, out of the line and back into it, one that leans out
+## seconds: into another order, out of the line and back into it, one that is pointed at
 const SORT := 0.6
 const STEP := 0.3
 const BACK := 0.4
 const LEAN := 0.12
-## how far the picked one steps forward
+## how far the picked one comes forward
 const FORWARD := 0.26
 
 class Suspect:
 	var id := 0
-	var kind := 0
 	## where along the line and how high, now, before and after a walk
 	var at := Vector2.ZERO
 	var from := Vector2.ZERO
 	var to := Vector2.ZERO
 	var out := 0.0
-	var faced := false
 
 class Crowd:
 	var many := MultiMesh.new()
@@ -96,44 +97,120 @@ var covered := false:
 		if now != covered:
 			covered = now
 			_stand()
+var _behind := 1.1
+var _eyes := 1.5
 var _dirty := true
 var _rested := false
 var _last := ""
 var _eye := Transform3D()
 
-var _paint: ShaderMaterial = load("res://stations/lineup/suspect.tres")
-var _room: ShaderMaterial = load("res://look/still.tres")
-var _bodies: Crowd
-var _heads: Array[Crowd] = []
+## the wall's and the lamps' paint; nothing stands here before its picture has come
+var _paints: Array[ShaderMaterial] = []
+var _plinths: Crowd
 var _shades: Crowd
-var _marks: Crowd
 @onready var _hands := Node3D.new()
 @onready var _place: Place = $"../Places/lineup"
+@onready var _camera: Camera3D = $"../Camera"
 
 
 func _ready() -> void:
 	add_child(_hands)
-	$"../Still/Suspect".hide()
 	RenderingServer.frame_pre_draw.connect(_lay)
-	get_viewport().size_changed.connect(func() -> void: slide(_middle, 0.0))
+	get_viewport().size_changed.connect(func() -> void:
+		_measure()
+		slide(_middle, 0.0))
 
 
-# the figures are made on the first visit: the room's first picture doesn't wait for them
-func _make() -> void:
-	var made := $"../Still/Suspect"
-	_bodies = _crowd((made.get_node("body") as MeshInstance3D).mesh, _paint, MANY)
-	for kind in KINDS:
-		_heads.append(_crowd((made.get_node("k%d" % kind) as MeshInstance3D).mesh, _paint, HEADS))
+## The wall's picture is here: message `dress`. It is fetched on the way here, so the room's first picture doesn't wait for it.
+func dress() -> void:
+	if _plinths:
+		return
+	var picture := Image.create_from_data(SHEET.x, SHEET.y, false, Image.FORMAT_L8, Look.grey("lineup"))
+	picture.generate_mipmaps()
+	var sheet := ImageTexture.create_from_image(picture)
+	var made: Node3D = (load("res://stations/lineup/set.glb") as PackedScene).instantiate()
+
+	var wall := QuadMesh.new()
+	wall.size = Vector2(WALL[1] - WALL[0], WALL[3] - WALL[2])
+	_hang(wall, Vector3((WALL[0] + WALL[1]) / 2, (WALL[2] + WALL[3]) / 2, FACE), sheet, true)
+	_hang(_row((made.find_child("lamp") as MeshInstance3D).mesh), Vector3(0, BULB[0] + HOOK, BULB[1]), sheet, false)
+	# it is a slab before the office's own wall
+	var slab := BoxMesh.new()
+	slab.size = Vector3(wall.size.x + 0.02, wall.size.y + 0.02, FACE - 0.012)
+	var dark := StandardMaterial3D.new()
+	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dark.albedo_color = Color(0.045, 0.045, 0.045)
+	var behind := MeshInstance3D.new()
+	behind.mesh = slab
+	behind.material_override = dark
+	behind.position = Vector3(0, (WALL[2] + WALL[3]) / 2, FACE / 2)
+	add_child(behind)
+
+	var stone := ShaderMaterial.new()
+	stone.shader = load("res://stations/lineup/plinth.gdshader")
+	stone.set_shader_parameter("sheet", sheet)
+	_plinths = _crowd((made.find_child("plinth") as MeshInstance3D).mesh, stone, MANY)
 	var card := QuadMesh.new()
-	card.size = Vector2(0.5, 1.4)
+	card.size = Vector2(0.6, 1.4)
 	card.center_offset = Vector3(0, -0.64, 0)
 	var shade := ShaderMaterial.new()
 	shade.shader = load("res://stations/lineup/shade.gdshader")
 	_shades = _crowd(card, shade, MANY)
-	# a black strip down the board where a new tier begins
-	var strip := QuadMesh.new()
-	strip.size = Vector2(0.018, BOARD_UP.y - BOARD_UP.x)
-	_marks = _crowd(strip, shade, 8)
+	made.free()
+	_measure()
+	_stand()
+
+
+# all lamps as one thing
+func _row(lamp: Mesh) -> Mesh:
+	var one := lamp.surface_get_arrays(0)
+	var points := PackedVector3Array()
+	var places := PackedVector2Array()
+	var corners := PackedInt32Array()
+	for x in LAMPS:
+		var before := points.size()
+		points.append_array(Transform3D(Basis(), Vector3(x, 0, 0)) * (one[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		places.append_array(one[Mesh.ARRAY_TEX_UV])
+		for i: int in one[Mesh.ARRAY_INDEX]:
+			corners.append(before + i)
+	var all := []
+	all.resize(Mesh.ARRAY_MAX)
+	all[Mesh.ARRAY_VERTEX] = points
+	all[Mesh.ARRAY_TEX_UV] = places
+	all[Mesh.ARRAY_INDEX] = corners
+	var row := ArrayMesh.new()
+	row.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
+	return row
+
+
+func _hang(mesh: Mesh, at: Vector3, sheet: Texture2D, wall: bool) -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = load("res://stations/lineup/set.gdshader")
+	paint.set_shader_parameter("sheet", sheet)
+	paint.set_shader_parameter("wall", wall)
+	_paints.append(paint)
+	var thing := MeshInstance3D.new()
+	thing.mesh = mesh
+	thing.material_override = paint
+	thing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	thing.position = at
+	add_child(thing)
+
+
+# a line on the wall is further off than the plinth it measures: painted so much further from the eye's height, they agree
+func _measure() -> void:
+	if not _plinths:
+		return
+	var eye := to_local(_camera.stand("lineup").origin)
+	_behind = (eye.z - FACE) / (eye.z - FRONT)
+	_eyes = eye.y
+	for paint: ShaderMaterial in _paints + [_plinths.paint]:
+		paint.set_shader_parameter("rates", Vector4(EVEN, POINT, _eyes, _behind))
+
+
+# how high on the wall a height of the plinths is painted
+func _painted(y: float) -> float:
+	return _eyes + (y - _eyes) * _behind
 
 
 # `n` of one thing in one draw. Where each is goes to their own material as a list, and nothing in the MultiMesh is touched
@@ -170,7 +247,6 @@ func line_up(who: Array, tiers: Array, walk: bool) -> void:
 		if not s:
 			s = Suspect.new()
 			s.id = id
-			s.kind = id % KINDS
 			s.at = Vector2(one[1], one[2])
 		s.from = s.at
 		s.to = Vector2(one[1], one[2])
@@ -224,20 +300,6 @@ func lean(ids: Array) -> void:
 			s.out = lerpf(before.get(s, 0.0), 1.0 if _leaning.has(s.id) else 0.0, k)
 		_dirty = true
 		_stand(), 0.0, 1.0, LEAN)
-
-
-## These have their picture on the page.
-func face(ids: Array) -> void:
-	for id: float in ids:
-		if _by_id.has(int(id)):
-			_by_id[int(id)].faced = true
-	_stand()
-
-
-## Whether the page shows the pictures now: without them everyone has a head again.
-func show_faces(up: bool) -> void:
-	_up = up
-	_stand()
 
 
 ## The page is at `place` now.
@@ -334,74 +396,54 @@ func _half() -> float:
 	return minf(HALF, _wide())
 
 
+# the middle of a plinth's top
 func _where(s: Suspect) -> Vector3:
-	var x := s.at.x - _middle
 	var way := s.to.x - s.from.x
 	var t := 0.0 if is_zero_approx(way) else clampf((s.at.x - s.from.x) / way, 0.0, 1.0)
-	# whoever climbs walks past before the others, whoever falls behind them, in steps
-	var past := sin(PI * t)
-	var z := LINE + past * signf(-way) * minf(absf(way) * 0.3, 0.12 if way < 0.0 else 0.09) + 0.05 * s.out
-	var y := s.at.y - absf(sin(PI * 3 * t)) * past * 0.012
+	# whoever climbs goes past before the others
+	var past := sin(PI * t) * (minf(1.0, -way / SLOT) if way < 0.0 else 0.0)
+	var z := 0.36 * past + 0.04 * s.out
 	if s == _ahead:
 		z += FORWARD * smoothstep(0.0, 1.0, _step)
-	return Vector3(x, y, z)
+	return Vector3(s.at.x - _middle, s.at.y, z)
 
 
 # puts everyone in view where they are now
 func _stand() -> void:
 	_dirty = true
-	if not _bodies:
-		if _line.is_empty():
-			return
-		_make()
-	var all := 0
-	var bare := _bare()
-	for s in _line:
+	if not _plinths:
+		return
+	for i in _line.size():
+		var s := _line[i]
 		var at := _where(s)
-		if absf(at.x) > HALF - 0.05 or all == MANY:
+		if absf(at.x) > HALF - 0.05:
 			continue
-		for crowd: Crowd in [_bodies, _heads[s.kind]]:
-			crowd.put(at, 1.0 + 0.03 * s.out, Vector4(1.0 if s.faced and bare else 0.0, 0.75 + fmod(s.id * 0.37, 0.6), s.out, 0))
-		# thrown on by the lamp, which hangs over the middle: outward and down
-		var far := (LAMP.y - BOARD) / (LAMP.y - at.z)
-		_shades.put(Vector3(at.x * far + 0.05, LAMP.x - (LAMP.x - at.y) * far, BOARD + 0.004), far, Vector4(s.kind, 0.62, 0, 0))
-		all += 1
-	for i in range(1, _tiers.size()):
-		var x := ((_tiers[i - 1].y + _tiers[i].x) / 2 - _middle) * BEHIND
-		if absf(x) < HALF:
-			_marks.put(Vector3(x, (BOARD_UP.x + BOARD_UP.y) / 2, BOARD + 0.0025), 1.0, Vector4(9, 0.92, 0, 0))
-	for crowd: Crowd in _heads:
-		crowd.drop()
-	for crowd: Crowd in [_bodies, _shades, _marks]:
+		_plinths.put(at, 1.0, Vector4(s.out, s.id % 2, 0, 0))
+		_shades.put(Vector3(at.x * _behind + 0.02, _painted(at.y) - 0.03, FACE + 0.003), 1.0, Vector4.ZERO)
+	for crowd: Crowd in [_plinths, _shades]:
 		crowd.drop()
 
 	var light := Vector4.ZERO
 	if _ahead:
 		var at := _where(_ahead)
-		var there := to_global(at)
-		light = Vector4(there.z, at.y - 0.35, 1.0, _dark)
-		# the file comes up from behind the partition into both hands
+		light = Vector4(at.x, at.y + 0.1, 1.0, _dark)
+		# the file comes up before the plinth, under the hero
 		var up := smoothstep(0.0, 0.8, _step)
-		_hands.transform = Transform3D(Basis(Vector3.RIGHT, -0.16).scaled(Vector3.ONE * 0.86), at + Vector3(0, -0.66 - 0.45 * (1.0 - up), 0.20))
-	_bodies.paint.set_shader_parameter("stage", light)
-	for crowd in _heads:
-		crowd.paint.set_shader_parameter("stage", light)
-	_room.set_shader_parameter("stage", light)
+		_hands.transform = Transform3D(Basis(Vector3.RIGHT, -0.16).scaled(Vector3.ONE * 0.86), at + Vector3(0, -0.40 - 0.45 * (1.0 - up), FRONT + 0.08))
+	for paint: ShaderMaterial in _paints + [_plinths.paint]:
+		paint.set_shader_parameter("stage", light)
+	if _line:
+		_paints[0].set_shader_parameter("crown", Vector3((_line[0].at.x - _middle) * _behind, _painted(_line[0].at.y + 0.34), 0.75))
 
 
 # ------------------------------------------------------------ for the page: where faces and placards are
 
 func _told() -> bool:
-	return (_here or _leaving) and not covered
-
-
-# whose picture is there has no head of their own
-func _bare() -> bool:
-	return _told() and _up
+	return (_here or _leaving) and not covered and _plinths != null
 
 
 func _lay() -> void:
-	if not (_here or _leaving):
+	if not (_here or _leaving) or not _plinths:
 		return
 	var camera := get_viewport().get_camera_3d()
 	var rest := not _moves() and not _leaving
@@ -410,28 +452,22 @@ func _lay() -> void:
 	_dirty = false
 	_rested = rest
 	_eye = camera.global_transform
-	var papers := {"who": [], "signs": [], "ruler": [], "rest": rest, "at": snappedf(_middle, 0.0001), "half": snappedf(_half(), 0.0001), "wide": snappedf(_wide(), 0.0001)}
+	var papers := {"who": [], "ruler": [], "rest": rest, "sorts": _sort != null, "at": snappedf(_middle, 0.0001), "half": snappedf(_half(), 0.0001), "wide": snappedf(_wide(), 0.0001)}
 	# (nothing can be read from far to the side)
 	if _told() and -camera.global_basis.z.dot(-global_basis.z) > 0.6:
+		var edge := minf(HALF - 0.05, _wide() + SLOT)
 		for s in _line:
 			var at := _where(s)
-			if absf(at.x) > HALF - 0.05:
+			if absf(at.x) > edge:
 				continue
-			var where := global_transform * Transform3D(Basis.from_scale(Vector3.ONE * (1.0 + 0.03 * s.out)), at)
-			var tag := Seen.corners(camera, where, Rect2(-TAG[0] / 2, -TAG[2] - TAG[1] / 2, TAG[0], TAG[1]), TAG[3] + 0.0035)
-			if tag:
-				papers.who.append([s.id, Seen.corners(camera, where, Rect2(-FACE.x / 2, FACE.z - FACE.y, FACE.x, FACE.y), 0.10), tag])
-		var edge := _half() * BEHIND
-		var low := EYE + (1.35 - EYE) * BEHIND
-		var high := EYE + (2.01 - EYE) * BEHIND
-		papers.ruler = Seen.corners(camera, global_transform, Rect2(-edge, low, 0.16, high - low), BOARD)
-		for tier in _tiers:
-			# a tier's letter stays over the part of it that is in view
-			var from := maxf((tier.x - _middle) * BEHIND, -edge + 0.03)
-			var to := (tier.y - _middle) * BEHIND
-			papers.signs.append(Seen.corners(camera, global_transform, Rect2(from, 2.20, 0.9, 0.26), BOARD) if to - from > 0.22 and from < edge - 0.2 else [])
-		var ledge := to_global(Vector3(0, LEDGE.x, LEDGE.y))
-		papers.foot = snappedf(camera.unproject_position(ledge).y / get_viewport().get_visible_rect().size.y, 0.0001)
+			var where := global_transform * Transform3D(Basis(), at)
+			var hero := Seen.corners(camera, where, Rect2(-HERO.x / 2, 0, HERO.x, HERO.y), HERO.z)
+			if hero:
+				var thrown := Rect2((at.x + THROWN.x) * _behind - HERO.x * THROWN.z / 2, _painted(at.y + THROWN.y), HERO.x * THROWN.z, HERO.y * THROWN.z)
+				papers.who.append([s.id, hero, Seen.corners(camera, where, Rect2(-TAG.x / 2, -TAG.z - TAG.y, TAG.x, TAG.y), FRONT + 0.001),
+						Seen.corners(camera, global_transform, thrown, FACE + 0.004), snappedf(at.z, 0.01)])
+		# the scale stands where the line begins: 44 to 58%
+		papers.ruler = Seen.corners(camera, global_transform, Rect2(-_middle * _behind, _painted(EVEN - 6 * POINT), SCALE, 14 * POINT * _behind), FACE)
 	var now := str(papers)
 	if now != _last:
 		_last = now

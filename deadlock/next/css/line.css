@@ -1,55 +1,66 @@
-/* The line-up in godot.html (lineup.js). The head, the ranks, the name and the outline along the partition are the three.js
-   office's (lineup.css); here is what lies on the room: faces, placards, the scale and the tiers' letters. As in the
-   cabinet every piece has a size of its own, 1000 px a metre here, and is laid on the room as a whole (lay.js). */
+/* The line-up in godot.html (lineup.js). The heroes are the page's own pictures, in colour and with nothing over them; the wall, the
+   lamps and the plinths behind and under them are the room's. Labels and pictures have a size of their own, 1000 px a metre, and
+   are laid on the room as a whole (lay.js). */
 
-.lineup.ls,
-.lineup.ls:not(.away) {
+.ls {
 
-    animation: none;
-
-}
-
-
-.lineup.ls[hidden] {
-
-    display: none;
-
-}
-
-
-.lineup.ls.away {
-
-    visibility: visible;
-    opacity: 0;
+    position: fixed;
+    inset: 0;
+    color: var(--chalk);
+    font: 600 var(--t-m) / 1.2 var(--display);
+    pointer-events: none;
     transition: opacity 0.18s;
 
 }
 
 
-/* (the room has its own dark corners) */
-.lineup.ls::after {
+.ls[hidden] {
 
     display: none;
 
 }
 
 
-/* (the sound's switch isn't here yet: goal 19) */
-.lineup.ls .lu-head {
+.ls.away {
 
-    padding: 0.75rem 1rem 1.4rem 9.4rem;
+    opacity: 0;
+
+}
+
+
+.ls :is(h2, p, ol) {
+
+    margin: 0;
+    padding: 0;
 
 }
 
 
-/* over the pale wall */
-.ls .lu-find p:not(:empty) {
+.ls :is(a, button, input) {
 
-    padding: 0.3rem 0.5rem;
-    background: rgb(5 5 5 / 0.85);
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
 
 }
 
+
+.ls:not(.away) :is(a, button, input) {
+
+    pointer-events: auto;
+
+}
+
+
+.ls :is(a, button):focus-visible {
+
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+
+}
+
+
+/* ------------------------------------------------------------ on the wall */
 
 .ls-wall {
 
@@ -72,7 +83,7 @@
 }
 
 
-.lineup.ls.away .ls-wall {
+.ls.away .ls-wall {
 
     pointer-events: none;
 
@@ -81,25 +92,24 @@
 
 .ls-line {
 
-    margin: 0;
-    padding: 0;
     list-style: none;
 
 }
 
 
-.ls-line a {
+/* (a layer each: whoever comes past is before the others) */
+.ls-line li {
 
-    color: #141414;
-    text-decoration: none;
-    outline: none;
+    position: absolute;
+    top: 0;
+    left: 0;
 
 }
 
 
-.ls-wall .ls-tag,
-.ls-wall img,
-.ls-signs div,
+.ls-hero,
+.ls-shades img,
+.ls-line .ls-tag,
 .ls-scale {
 
     position: absolute;
@@ -113,234 +123,522 @@
 }
 
 
-.ls-line .laid {
+/* the picture as it is; the edge a little softer, as some are cut off at the sides */
+.ls-hero {
+
+    width: 400px;
+    height: 543px;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 1.5%, #000 98.5%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 1.5%, #000 98.5%, transparent);
+    will-change: transform;
+    transition: opacity 0.2s, filter 0.2s;
+
+}
+
+
+.ls-shades img {
+
+    width: 440px;
+    height: 597px;
+    filter: brightness(0) blur(20px);
+    will-change: transform;
+    transition: opacity 0.2s;
+
+}
+
+
+.ls-hero.in.laid {
+
+    opacity: 1;
+    pointer-events: auto;
+
+}
+
+
+.ls-shades .in.laid {
+
+    opacity: 0.55;
+
+}
+
+
+.ls:not(.away) .ls-line .ls-tag.laid {
 
     pointer-events: auto;
 
 }
 
 
-.ls-wall :is(.ls-tag, .ls-signs div, .ls-scale).laid,
-.ls-wall .ls-signs .laid,
-.ls-wall .ls-scale.laid,
-.ls-wall img.in.laid {
+.ls .ls-tag {
+
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    width: 384px;
+    height: 200px;
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
+    outline: none;
+    transition: opacity 0.12s;
+
+}
+
+
+.ls-tag.laid,
+.ls-scale.laid {
 
     opacity: 1;
-    transition: opacity 0.15s;
 
 }
 
 
-/* head and shoulders, printed in greys, sinking into the coat */
-.ls-wall img {
-
-    width: 400px;
-    height: 530px;
-    object-fit: cover;
-    object-position: top;
-    filter: grayscale(1) contrast(1.2) brightness(0.95);
-    -webkit-mask-image: linear-gradient(#000 76%, transparent);
-    mask-image: linear-gradient(#000 76%, transparent);
-
-}
-
-
-/* the ink on a placard, whose card the room draws */
-.ls-tag {
-
-    z-index: 1;
-    display: grid;
-    align-content: center;
-    justify-items: center;
-    width: 335px;
-    height: 150px;
-    line-height: 1;
-    white-space: nowrap;
-
-}
-
-
-/* a finger may also press the coat under it */
+/* a finger may also press the stone under it */
 .ls-tag::after {
 
     content: "";
     position: absolute;
-    inset: 0 0 -260px;
+    inset: 0 0 -420px;
+
+}
+
+
+.ls-tag strong {
+
+    font-size: 104px;
+    font-feature-settings: "tnum", "lnum";
+    letter-spacing: -0.01em;
+    line-height: 0.92;
+
+}
+
+
+.ls-tag small {
+
+    margin-left: 0.06em;
+    color: var(--chalk-3);
+    font-size: 0.5em;
 
 }
 
 
 .ls-tag b {
 
-    font-weight: 700;
+    margin-top: 6px;
+    font-size: 48px;
+    font-weight: 600;
 
 }
 
 
 .ls-tag i {
 
-    font-size: 78px;
+    margin-top: 8px;
+    color: var(--chalk-2);
+    font-size: 29px;
     font-style: normal;
-    font-weight: 700;
-    letter-spacing: -0.04em;
 
 }
 
 
-.ls-line a:is(:hover, :focus-visible) .ls-tag,
-.ls-line .called .ls-tag {
+/* who is pointed at or called has a red line under their name */
+.ls-tag b::after {
 
-    box-shadow: inset 0 0 0 7px #9e1b1b;
-
-}
-
-
-/* while a name is called, everyone else stands back */
-.calling .ls-line li:not(.called) img {
-
-    filter: grayscale(1) contrast(1.1) brightness(0.45);
+    content: "";
+    display: block;
+    height: 5px;
+    margin-top: 1px;
+    background: var(--signal);
+    transform: scaleX(0);
+    transition: transform 0.15s;
 
 }
 
 
-.calling .ls-line li:not(.called) .ls-tag.laid {
+.ls-line :is(li:hover, .called) b::after,
+.ls-line .ls-tag:focus-visible b::after {
 
-    opacity: 0.45;
-
-}
-
-
-/* ------------------------------------------------------------ on the wall behind them */
-
-.ls-signs div {
-
-    display: flex;
-    align-items: baseline;
-    gap: 22px;
-    width: 900px;
-    height: 260px;
-    color: #101010;
-    white-space: nowrap;
+    transform: none;
 
 }
 
 
-.ls-signs b {
+/* while they change places nobody could read it */
+.sorting .ls-line .ls-tag.laid {
 
-    font: 400 210px / 1.1 Impact, "Arial Narrow Bold", "Arial Black", sans-serif;
-
-}
-
-
-.ls-signs small {
-
-    font-size: 46px;
-    font-weight: 700;
+    opacity: 0;
 
 }
 
 
-/* (no space for more beside the letter) */
-.ls-signs .one small {
-
-    display: none;
-
-}
-
-
-/* the win rates beside their lines, 2 points from one to the next */
+/* the win rates beside their lines, where the line begins */
 .ls-scale {
 
-    z-index: 1;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    width: 160px;
-    height: 710px;
+    width: 140px;
+    height: 616px;
+    color: var(--chalk-2);
+    font-size: 32px;
+    font-feature-settings: "tnum";
+    transition: opacity 0.12s;
 
 }
 
 
 .ls-scale span {
 
-    display: grid;
-    align-content: center;
-    width: 118px;
-    height: 54px;
-    margin: -27px 0;
-    background: #cbc9c3;
-    color: #141414;
-    font-size: 45px;
-    font-weight: 700;
-    line-height: 1;
-    text-align: center;
+    height: 0;
+    padding-right: 12px;
+    line-height: 0;
+    text-align: right;
+    transform: translateY(-20px);
 
 }
 
 
 .ls-scale .even {
 
-    background: #0a0a0a;
-    color: #f0efea;
+    color: #ff7a66;
+    font-size: 40px;
 
 }
 
 
-/* ------------------------------------------------------------ along the partition */
+/* ------------------------------------------------------------ above: what this is, for which rank, one hero by name */
+
+.ls-head {
+
+    position: absolute;
+    inset: 0 0 auto;
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 1.25rem 2.25rem;
+    background: linear-gradient(rgb(var(--night) / 0.94), rgb(var(--night) / 0.72) 60%, transparent);
+
+}
+
+
+.ls-back,
+.ls-step {
+
+    display: grid;
+    place-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.08);
+    font-size: var(--t-l) !important;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s;
+
+}
+
+
+.ls-back:hover,
+.ls-step:hover {
+
+    background: rgb(255 255 255 / 0.2);
+
+}
+
+
+.ls h2 {
+
+    font-size: var(--t-xl);
+    line-height: 1.1;
+    white-space: nowrap;
+    outline: none;
+
+}
+
+
+.ls h2 em {
+
+    color: var(--chalk-2);
+    font-style: normal;
+
+}
+
+
+.ls-ranks {
+
+    display: flex;
+    justify-content: end;
+    gap: 0.25rem;
+    scrollbar-width: none;
+
+}
+
+
+.ls-ranks a {
+
+    flex: none;
+    padding: 0.7rem 0.75rem 0.55rem;
+    border-bottom: 3px solid transparent;
+    color: var(--chalk-2);
+    white-space: nowrap;
+    transition: color 0.15s;
+
+}
+
+
+.ls-ranks a:hover {
+
+    color: var(--chalk);
+
+}
+
+
+.ls-ranks [aria-current] {
+
+    border-color: var(--signal);
+    color: var(--chalk);
+
+}
+
+
+.ls-find {
+
+    position: relative;
+
+}
+
+
+.ls-find input {
+
+    box-sizing: border-box;
+    width: 11rem;
+    height: 2.75rem;
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.12);
+    outline: none;
+
+}
+
+
+.ls-find input::placeholder {
+
+    color: var(--chalk-2);
+
+}
+
+
+.ls-find input:not(:placeholder-shown) {
+
+    box-shadow: inset 0 -3px var(--signal);
+
+}
+
+
+.ls-find input:placeholder-shown::-webkit-search-cancel-button {
+
+    display: none;
+
+}
+
+
+.ls-find input::-webkit-search-cancel-button {
+
+    filter: grayscale(1) invert(1);
+
+}
+
+
+.ls-find p:not(:empty) {
+
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    right: 0;
+    width: max-content;
+    max-width: 18rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 4px;
+    background: rgb(var(--night) / 0.94);
+    font-size: var(--t-s);
+
+}
+
+
+.ls-none {
+
+    position: absolute;
+    top: 45%;
+    left: 50%;
+    width: min(26rem, 80vw);
+    transform: translate(-50%, -50%);
+    font-size: var(--t-l);
+    text-align: center;
+
+}
+
+
+/* ------------------------------------------------------------ below: the whole line at a glance */
+
+.ls-foot {
+
+    position: absolute;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: 1fr auto minmax(0, 36rem) auto 1fr;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1.5rem 1.25rem 0.75rem;
+    background: linear-gradient(transparent, rgb(var(--night) / 0.9) 35%);
+
+}
+
+
+.ls-count {
+
+    color: var(--chalk-2);
+    font-size: var(--t-s);
+    white-space: nowrap;
+
+}
+
+
+.ls-step:disabled {
+
+    opacity: 0.25;
+    cursor: default;
+
+}
+
+
+.ls-balance {
+
+    display: flex;
+    gap: 6px;
+
+}
+
+
+.ls-balance button {
+
+    display: grid;
+    flex: 1 1 0;
+    gap: 4px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--chalk-2);
+    font-size: var(--t-s);
+    line-height: 1.2;
+    cursor: pointer;
+
+}
+
+
+.ls-balance button:hover {
+
+    color: var(--chalk);
+
+}
+
+
+/* 50% is the red line; who wins more stands on it, who wins less hangs from it */
+.ls-balance span {
+
+    display: flex;
+    gap: 2px;
+    height: 40px;
+    background: linear-gradient(var(--signal), var(--signal)) 0 50% / 100% 1px no-repeat;
+
+}
+
+
+.ls-balance b {
+
+    font-weight: 600;
+
+}
+
+
+.ls-balance i {
+
+    flex: 1;
+    align-self: start;
+    margin-top: 20px;
+    background: rgb(243 240 233 / 0.32);
+    transition: background 0.2s;
+
+}
+
+
+.ls-balance .wins {
+
+    align-self: end;
+    margin: 0 0 20px;
+
+}
+
+
+.ls-balance .seen {
+
+    background: var(--chalk);
+
+}
+
+
+.ls-balance .called {
+
+    background: var(--signal);
+
+}
+
 
 .ls-list {
 
-    position: absolute;
-    right: 1.2rem;
-    bottom: calc(var(--foot, 160px) * 0.2);
-    display: grid;
-    justify-items: center;
-    padding: 0.7rem 0.9rem;
-    background: #d9d6cc;
-    box-shadow: 0 4px 12px rgb(0 0 0 / 0.7);
-    color: #141414;
-    font-size: 0.75rem;
-    text-decoration: none;
-    transform: rotate(1.2deg);
+    justify-self: end;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--chalk-3);
+    padding-bottom: 0.1rem;
 
 }
 
 
-.ls-list b {
+.ls-list:hover {
 
-    border-bottom: 2px solid #b3231f;
-    font-size: 0.9rem;
-    text-transform: uppercase;
+    border-color: var(--signal);
 
 }
 
 
-.ls-list:is(:hover, :focus-visible) {
+/* ------------------------------------------------------------ one is called, one comes forward */
 
-    background: #fbfaf5;
-    outline: 2px solid #9e1b1b;
+.calling .ls-line li:not(.called) .ls-hero {
 
-}
-
-
-.lineup.ls .lu-step {
-
-    bottom: calc(var(--foot, 160px) + 1rem);
+    filter: brightness(0.35) saturate(0.4);
 
 }
 
 
-/* ------------------------------------------------------------ someone steps forward: the light is on them, the rest goes dark */
+.calling .ls-line li:not(.called) .ls-tag.laid {
 
-.lineup.ls.away.picking {
+    opacity: 0.35;
+
+}
+
+
+.ls.away.picking {
 
     opacity: 1;
 
 }
 
 
-.lineup.picking .ls-wall :is(.ls-tag, .ls-scale, .ls-signs div).laid,
-.lineup.picking :is(.lu-head, .lu-outline, .lu-step, .ls-list) {
+.picking .ls-line .ls-tag.laid,
+.picking .ls-scale.laid,
+.picking :is(.ls-head, .ls-foot) {
 
     opacity: 0;
     transition: opacity 0.15s;
@@ -348,43 +646,47 @@
 }
 
 
-.picking .ls-line li:not(.picked) img {
+.picking .ls-line li:not(.picked) .ls-hero {
 
-    filter: grayscale(1) contrast(1.2) brightness(0.2);
-    transition: filter 0.15s;
+    filter: brightness(0.16) saturate(0.4);
 
 }
 
 
-/* the ranks beside the way back, so that they don't lie over the tiers' letters */
-@media (min-width: 640px) and (max-width: 1320px) {
+@media (max-width: 1240px) {
 
-    .lineup.ls .lu-ranks {
+    .ls-head {
 
-        grid-row: 1;
-        grid-column: 1;
+        grid-template-columns: auto 1fr auto;
+        row-gap: 0;
 
     }
 
 
-    .lineup.ls .lu-title {
+    .ls-ranks {
 
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
+        grid-row: 2;
+        grid-column: 1 / -1;
+        justify-content: start;
+        overflow-x: auto;
 
     }
 
 }
 
 
-@media (max-width: 1100px) {
+@media (max-width: 1000px) {
 
-    .lineup.ls .lu-outline {
+    .ls-foot {
 
-        width: calc(100vw - 12rem);
+        grid-template-columns: auto minmax(0, 1fr) auto auto;
+
+    }
+
+
+    .ls-count {
+
+        display: none;
 
     }
 
@@ -393,39 +695,81 @@
 
 @media (max-width: 639px) {
 
-    .lineup.ls .lu-outline {
+    .ls-head {
 
-        width: calc(100vw - 9rem);
-
-    }
-
-
-    .lineup.ls .lu-head {
-
-        padding: 0.7rem 0.6rem 0.8rem;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 0.25rem 0.75rem;
+        padding: 0.5rem 0.75rem 1.5rem;
 
     }
 
 
-    .lineup.ls .lu-title {
+    .ls h2 {
 
-        min-height: 2.6rem;
-        padding: 0 0 0 8.6rem;
-
-    }
-
-
-    .ls-list {
-
-        right: 0.6rem;
-        padding: 0.5rem 0.55rem;
+        font-size: 1.25rem;
 
     }
 
 
-    .ls-list b {
+    .ls h2 em {
 
-        font-size: 0.8rem;
+        display: block;
+        font-size: var(--t-s);
+
+    }
+
+
+    .ls-ranks {
+
+        margin: 0 -0.75rem;
+        padding: 0 0.25rem;
+
+    }
+
+
+    .ls-ranks a {
+
+        padding: 0.7rem 0.55rem 0.45rem;
+
+    }
+
+
+    .ls-find input {
+
+        width: 6.5rem;
+        padding: 0 0.5rem;
+        font-size: 1rem;
+
+    }
+
+
+    /* a finger pulls the line itself */
+    .ls-step {
+
+        display: none;
+
+    }
+
+
+    .ls-foot {
+
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 1rem;
+        padding: 1.25rem 0.75rem 0.6rem;
+
+    }
+
+
+    .ls-balance {
+
+        gap: 4px;
+
+    }
+
+
+    .ls-balance span {
+
+        gap: 1px;
 
     }
 
@@ -434,7 +778,8 @@
 
 @media (prefers-reduced-motion: reduce) {
 
-    .lineup.ls * {
+    .ls,
+    .ls * {
 
         transition: none !important;
 

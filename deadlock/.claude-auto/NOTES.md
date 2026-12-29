@@ -6,8 +6,9 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Run environment
 
-- deadlock-api answers (use a browser user agent). Its picture host is refused from the sandbox, so live pages show
-  initials, not pictures. So are the site's own addresses (csie.ntu.edu.tw, anemois.github.io): how the live server
+- deadlock-api and its picture host answer since Dec 29 (use a browser user agent), and so do Godot's asset library, Poly Haven and ambientCG;
+  deadlock.wiki and kenney.nl refuse automated visits. Tests show the heroes' real pictures (`heroart.mjs`), never a drawn one. Refused from the sandbox:
+  the site's own addresses (csie.ntu.edu.tw, anemois.github.io): how the live server
   compresses and caches can't be checked from here.
 - Behind the sandbox's proxy, Node's `fetch` needs `NODE_USE_ENV_PROXY=1`.
 - Playwright's own Chromium download fails: `npm i playwright-core @sparticuz/chromium` in `/tmp/pw`, then
@@ -27,16 +28,24 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   `node dev/deadlock/record.mjs <folder>` (half a minute, records about 200 answers once).
 - `real.mjs` needs a folder until deadlock-data exists locally, and exits 1 on known data warnings (paths not timed
   from 0:00, lethal damage without group names); look for errors instead.
-- `room.py light` puts Blender (`pip install bpy`, 5.3.1, seconds) in `/tmp/office3d/blender`; it uses all cores, so measure nothing meanwhile.
+- `room.py set` makes the line-up's wall (2 minutes alone). `room.py light` puts Blender (`pip install bpy`, 5.3.1, seconds) in `/tmp/office3d/blender`; it uses all cores, so measure nothing meanwhile.
 - Study sets live under `/mnt/project-files/deadlock-auto/study-*`.
 
 ## Known and not fixed (three.js office)
 
 - At 390 px the wire's telephone is off the screen, and bag names show faintly behind the shelf's list button.
-- Motion at full speed, sounds and the real hero and item pictures were never seen from here; only the owner can judge.
+- Motion at full speed, sounds and the real item pictures were never seen from here; only the owner can judge.
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 13b: the new look, on the line-up.** The heroes' own pictures in colour, each on a stone plinth as high as they win, before a scanned wall under
+  scanned lamps; the figures in coats are gone. Tried first: pale and dark wall, wood and stone, pictures in grey and in colour. Grey lost: heads sink into the wall.
+  On a PC's line the room after 2.6 s (goal 13: 2.7), the line-up opened directly 2.8 (2.9), its first hero 2.8 (3.2); a phone's line 6.4 and 6.9 (6.4, 6.8; budget 6). The board's first
+  visit 129 KB. Another rank asks for nothing and walks 0.6 s (at 390 px it stands after 0.7 s, at 1440 px 1.8, drawn in software); whoever walks into view has their picture asked for at the click.
+  For goal 14: `still.scn` has no line-up any more and the light was made again (15 minutes beside other work); `Air` brightens what a shader gives by 1.7. For all: load
+  a station's own picture on the way there, as `fetchWall` in `bridge.js` does. Weakest: some pictures are cut off at the side by whoever made them (Seven, Rat King), and
+  between two plinths of different height one sees it; on a phone two heroes are whole at a time. Every part of `godot.mjs`
+  passes, one at a time, but `line` (measured by hand instead). Not run: `office.mjs`, `browser.mjs`, `pages.mjs`, as today's page only got new file names.
 - **Dec 29, goal 13: the line-up.** Heroes stand best first, each as high against the lines as they win; ranks, a name field, wheel, pull and keys move the line, and the picked one steps forward with the file that lands on the desk.
   Another rank asks for no data and walks 0.6 s; on screen it stands 0.9 s after the click at 390 px and 2.0 at 1440 (drawn in software), with 3 to 5 more pictures, only of who is in view. A picked hero's file: readable after 2.0 s. The board's first visit is 130 KB of 130: the next styles or scripts must not come with it.
   Room, goal 12's code and this one in turns: PC about 2.9 s both (2.6 to 3.2, noisy), a phone's line about 0.3 s later (8.7 to 9.4 against 8.2 to 9.1), about half of it the 0.15 MB more in index.pck; the figures are made on the first visit. For goal 19. The light was made again (12 minutes); the cartons moved to the front wall.
@@ -61,9 +70,3 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   seen for 0.4 s before the paper is laid over it (`data-walk` in `css/board.css`); replace that where the object itself brings the paper. For goal 12:
   the open cases need their rack, and `#/desk` alone still shows a plain list of links. Not run:
   the 3D parts of `office.mjs` but `room` (addresses pass on the plain page), as today's page only got new file names and 3 KB of unused styles.
-- **Dec 29, goal 9: the room.** Its light is worked out once in Blender (`dev/deadlock/office3d/`, 12 minutes) and painted on, so nothing asks
-  a lamp while the page runs. First picture after 1.9 s, again 1.0 (goal 8 on the same machine 1.8 and 0.8); a phone's line 7.3 and 3.0 s (6.5 and
-  2.5, budget 6); memory about 280 MB more than the papers alone (goal 8: 165), drawn in software. A phone needs the last goals' help: a smaller
-  light picture there, and the start by a tap. For goal 10: the board hangs where the three.js one did (2.7 x 1.6 m, middle at 1.78), 36% of the
-  home view's width, and a phone still sees it lying, not standing. For goal 11: take the top drawer out of `cabinet` in `things.py`. For goal 12: `desk`
-  shows more of the desk than the three.js view (`hold`). Not run: `office.mjs`, as today's page only got new file names.

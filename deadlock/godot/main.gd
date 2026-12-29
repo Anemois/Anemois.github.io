@@ -47,10 +47,8 @@ func _on_told(message: Dictionary) -> void:
 			_lineup.slide(float(message.get("to", 0.0)), float(message.get("s", 0.0)))
 		"lean":
 			_lineup.lean(message.get("ids", []))
-		"faced":
-			_lineup.face(message.get("ids", []))
-		"faces":
-			_lineup.show_faces(message.get("up", false) == true)
+		"dress":
+			_lineup.dress()
 		"jam":
 			_cabinet.jam()
 		"skip":

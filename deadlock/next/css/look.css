@@ -1,0 +1,27 @@
+/* The new look (PLAN.md, "Look"): the room is grey, the heroes have all the colour, one red marks what is even, picked or called.
+   One narrow typeface for names and numbers, five sizes, spaces in steps of 4 px. Every station of the room uses these. */
+
+@font-face {
+
+    font-family: "Office";
+    src: url("./fonts/barlow-condensed-600.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+
+}
+
+
+:root {
+
+    --night: 13 13 14;
+    --chalk: #f3f0e9;
+    --chalk-2: rgb(243 240 233 / 0.74);
+    --chalk-3: rgb(243 240 233 / 0.5);
+    --signal: #e5432f;
+    --display: "Office", "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+    --t-s: 0.9375rem;
+    --t-m: 1.125rem;
+    --t-l: 1.5rem;
+    --t-xl: 2rem;
+
+}

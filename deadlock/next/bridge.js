@@ -5,7 +5,7 @@
 // The engine's loop runs only while something moves: the room says "still", and a message or another window
 // size starts it again.
 
-import { fetchEngine, startEngine } from "./engine.js";
+import { fetchEngine, startEngine, grey } from "./engine.js";
 import { placeFromHash, fileFromHash } from "./address.js";
 import { openCabinet } from "./cabinet.js";
 import { openLineup, WAIT } from "./lineup.js";
@@ -21,6 +21,11 @@ const PATIENCE = 15000;
 // openPlain gave, for the objects that show a page's document themselves. Done when the room is there, fails when it never will be
 export async function openRoom({ host, files, whole, pages, caseFile }) {
 
+    // the line-up's wall is a picture of its own (godot/stations/lineup/): fetched when someone goes there, or is about to
+    let wall = null;
+    const fetchWall = () => (wall ||= grey(files.lineup).catch(() => (wall = null)));
+    if(placeFromHash() === "lineup")
+        fetchWall();
     const [got] = await Promise.all([fetchEngine(files), whole, styles()]);
     // Godot looks its canvas up by this id
     const canvas = Object.assign(document.createElement("canvas"), { id: "room" });
@@ -30,6 +35,9 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
     // the file whose folder lies on the desk, or is on its way there
     let lying = "";
     const { desk } = pages;
+    // the engine is here, and the room in it hears
+    let stands = null, heard = false;
+    const there = new Promise((come) => (stands = come));
 
     const tell = (is, more) => {
 
@@ -70,6 +78,8 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
             lying = key;
 
         }
+        if(to === "lineup")
+            dress();
         if(to === place)
             return;
         delete document.body.dataset.at;
@@ -78,12 +88,27 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
         tell("go", { place: place = to, cut, wait });
 
     };
+    let dressed = false;
+    const dress = async () => {
+
+        const bytes = !dressed && await fetchWall();
+        await there;
+        if(!bytes || dressed || gone)
+            return;
+        dressed = true;
+        wall = null;
+        engine.put("lineup", bytes);
+        tell("dress");
+
+    };
     // the lead under the pointer, or else the keyboard's, comes out of the board
     const point = () => {
 
         const now = document.body.dataset.at === "board" ? over || clues.querySelector(":focus-visible")?.dataset.clue || "" : "";
         if(now !== out)
             tell("lead", { id: out = now });
+        if(now === "heroes")
+            dress();
 
     };
     const pointed = (e) => {
@@ -130,16 +155,23 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
 
         cabinet = openCabinet({ caseFile, tell, go: walk });
         lineup = openLineup({ caseFile, tell, turn: pages.turn });
-        await new Promise((there, fail) => {
+        await new Promise((arrived, fail) => {
 
             const hears = {
                 // the first picture is drawn: to where the address is by now
-                ready: () => go(true),
+                ready() {
+
+                    heard = true;
+                    if(engine)
+                        stands();
+                    go(true);
+
+                },
                 arrived(m) {
 
                     document.body.dataset.at = m.place;
                     document.body.removeAttribute("data-walk");
-                    there();
+                    arrived();
                     point();
 
                 },
@@ -162,6 +194,8 @@ export async function openRoom({ host, files, whole, pages, caseFile }) {
             startEngine(got, canvas).then((e) => {
 
                 engine = e;
+                if(heard)
+                    stands();
                 if(gone)
                     e.stop();
 

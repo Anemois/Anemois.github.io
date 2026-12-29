@@ -290,19 +290,21 @@ func _lineup() -> void:
 	var wall: Node3D = _room.get_node("Lineup")
 	var desk: Node3D = _room.get_node("Desk")
 	process_frame.connect(wall._lay)
-	var model := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../../dev/deadlock/office3d/things.py"))
-	expect(model.contains("TAG = (%.3f, %.3f, %.3f, %.3f)" % wall.TAG) and model.contains("BOARD_UP, BOARD_Z = (-2.38, 2.44), (%.2f, %.2f), %.3f" % [wall.BOARD_UP.x, wall.BOARD_UP.y, wall.BOARD]) and model.contains("LINE_EYE, LINE_BEHIND = %.2f, %.3f" % [wall.EYE, wall.BEHIND]), "the line-up goes by other measures than it was modelled with")
+	var model := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../../dev/deadlock/office3d/lineup.py"))
+	expect(model.contains("FACE = %.2f" % wall.FACE) and model.contains("WALL = (%.2f, %.2f, %.2f, %.2f)" % wall.WALL) and model.contains("BULB = (%.2f, %.2f)" % wall.BULB) and model.contains("SHEET = (%d, %d)" % [wall.SHEET.x, wall.SHEET.y]) and model.contains("%.2f, 1.0)" % wall.FRONT), "the line-up goes by other measures than it was photographed with")
+	wall.dress()
 	expect(wall.transform.is_equal_approx((_room.get_node("Places/lineup") as Node3D).transform), "the line-up isn't at its place")
 	var told := func() -> Dictionary: return _said.filter(func(m: Dictionary) -> bool: return m.is == "line" and m.has("who")).back()
-	var middle := func(c: Array) -> Vector2: return Vector2(c[0] + c[2] + c[4] + c[6], c[1] + c[3] + c[5] + c[7]) / 4
+	# how large a label is on the screen
+	var across := func(c: Array) -> float: return c[2] - c[0]
 	# 44 of them in four tiers, tallest first
 	var line := func(turned: bool) -> String:
 		var who := []
 		var tiers := []
 		for i in 44:
-			who.append([100 + (43 - i if turned else i), 0.3 + 0.18 + i * 0.36 + (i / 11) * 0.2, 2.0 - i * 0.015])
+			who.append([100 + (43 - i if turned else i), 0.14 + 0.2 + i * 0.4 + (i / 11) * 0.12, 1.64 - i * 0.012])
 		for i in 4:
-			tiers.append([0.3 + i * 4.16, 0.3 + i * 4.16 + 3.96])
+			tiers.append([0.14 + i * 4.52, 0.14 + i * 4.52 + 4.4])
 		return JSON.stringify({"is": "line", "who": who, "tiers": tiers, "walk": turned})
 	for shape: Vector2i in [Vector2i(1440, 900), Vector2i(390, 844), Vector2i(2560, 1080)]:
 		root.size = shape
@@ -311,14 +313,16 @@ func _lineup() -> void:
 		go("lineup", true)
 		expect(await _until("still", 60), "%s: no rest at the line-up" % shape)
 		var m: Dictionary = told.call()
-		expect(m.who.size() == (11 if shape.x == 1440 else 4 if shape.x == 390 else 12) and m.rest and is_equal_approx(m.at, m.half), "%s: %d stand in view, the line begins at %s of %s" % [shape, m.who.size(), m.at, m.half])
-		# as high on the screen as the lines behind them say: 1.8 and 1.7 m by the eye's own reckoning
-		var tops: Array = m.who.map(func(w: Array) -> float: return w[2][1])
-		expect(range(1, tops.size()).all(func(i: int) -> bool: return tops[i] > tops[i - 1] and m.who[i][2][0] > m.who[i - 1][2][0]), "%s: they don't stand in order" % shape)
-		expect(m.ruler.size() == 8 and m.signs.filter(func(s: Array) -> bool: return s.size() == 8).size() >= 1 and m.foot > 0.5, "%s: no scale, no sign or no partition: %s" % [shape, m])
+		expect(m.who.size() == (7 if shape.x == 1440 else 3 if shape.x == 390 else 10) and m.rest and is_equal_approx(m.at, m.half), "%s: %d stand in view, the line begins at %s of %s" % [shape, m.who.size(), m.at, m.half])
+		# as high on the screen as the lines behind them say
+		var tops: Array = m.who.map(func(w: Array) -> float: return w[1][5])
+		expect(range(1, tops.size()).all(func(i: int) -> bool: return tops[i] > tops[i - 1] and m.who[i][1][0] > m.who[i - 1][1][0]), "%s: they don't stand in order" % shape)
+		expect(m.ruler.size() == 8 and m.who.all(func(w: Array) -> bool: return w[1][2] > 1 or (w[2].size() == 8 and w[3].size() == 8)), "%s: no scale, or a hero without a picture, a label or a shadow: %s" % [shape, m])
+		# nothing of the page lies over a hero, and their label is on their own plinth
+		expect(m.who.all(func(w: Array) -> bool: return w[2].size() < 8 or w[2][1] > w[1][5]), "%s: a label lies over a hero" % shape)
 		var up := (m.ruler[7] as float) - (m.ruler[1] as float)
-		var head: Vector3 = wall.to_global(Vector3(0, 1.68, wall.LINE))
-		expect(absf(_camera.unproject_position(head).y / shape.y - (m.ruler[1] + up / 2)) < 0.006, "%s: a head at 50%% isn't at its line" % shape)
+		var even: Vector3 = wall.to_global(Vector3(0, wall.EVEN, wall.FRONT))
+		expect(absf(_camera.unproject_position(even).y / shape.y - (m.ruler[1] + up * 8 / 14)) < 0.003, "%s: a plinth at 50%% isn't at its line" % shape)
 		# along the line, as far as it goes
 		_say('{"is":"slide","to":999,"s":0.3}')
 		expect(await _until("still", 90) and int(told.call().who[-1][0]) == 143, "%s: the line's end doesn't come into view" % shape)
@@ -333,35 +337,34 @@ func _lineup() -> void:
 			frames += 1
 		expect(frames <= 40 and int(told.call().who[0][0]) == 143, "%s: another order took %d frames, the first is %s" % [shape, frames, told.call().who[0][0]])
 		# leaning out, and called back
-		var third: int = int(told.call().who[2][0])
-		var before: Vector2 = middle.call(told.call().who[2][2])
-		_say(JSON.stringify({"is": "lean", "ids": [third, 9999]}))
-		_say(JSON.stringify({"is": "faced", "ids": [third, 9999]}))
-		expect(await _until("still", 60) and middle.call(told.call().who[2][2]).y > before.y, "%s: nobody leans out" % shape)
+		var second: int = int(told.call().who[1][0])
+		var before: float = across.call(told.call().who[1][2])
+		_say(JSON.stringify({"is": "lean", "ids": [second, 9999]}))
+		expect(await _until("still", 60) and across.call(told.call().who[1][2]) > before, "%s: nobody leans out" % shape)
 		_say('{"is":"lean","ids":[]}')
-		expect(await _until("still", 60) and middle.call(told.call().who[2][2]).is_equal_approx(before), "%s: they don't lean back" % shape)
+		expect(await _until("still", 60) and is_equal_approx(across.call(told.call().who[1][2]), before), "%s: they don't lean back" % shape)
 		# picked: their file is in their hands before the camera goes, and nobody's name lies over it on the way
 		var spots := '"sheet":[0.02,0.065,0.96,0.925],"cover":null'
 		var eye := _camera.global_transform
 		_said.clear()
-		_say(JSON.stringify({"is": "open", "from": -1, "line": third}).trim_suffix("}") + "," + spots + "}")
+		_say(JSON.stringify({"is": "open", "from": -1, "line": second}).trim_suffix("}") + "," + spots + "}")
 		_bridge.hear('{"is":"go","place":"desk","wait":0.22}')
 		await _frames(12)
-		expect(_camera.global_transform.is_equal_approx(eye) and wall._ahead and wall._ahead.id == third and desk._case.visible and desk._case.global_position.distance_to(wall._hands.global_position) < 0.01, "%s: the file isn't in the hands of the one picked" % shape)
+		expect(_camera.global_transform.is_equal_approx(eye) and wall._ahead and wall._ahead.id == second and desk._case.visible and desk._case.global_position.distance_to(wall._hands.global_position) < 0.01, "%s: the file isn't in the hands of the one picked" % shape)
 		await _frames(18)
 		expect(told.call().who.is_empty(), "%s: names lie over the file on its way" % shape)
 		expect(await _until("still", 150), "%s: no rest at the desk" % shape)
 		expect(desk._way == 1.0 and desk._open == 1.0 and wall._step == 1.0, "%s: the file isn't open, or they went back without it" % shape)
 		# and back into their hands, then into the line
-		_say(JSON.stringify({"is": "shut", "back": false, "line": third}))
+		_say(JSON.stringify({"is": "shut", "back": false, "line": second}))
 		go("lineup")
 		await _until("arrived", 100)
-		expect(await _until("still", 90) and not desk._case.visible and wall._ahead == null and wall._step == 0.0 and told.call().who.size() > 3 and told.call().rest, "%s: back at the line-up, the file or its bearer isn't back in place" % shape)
+		expect(await _until("still", 90) and not desk._case.visible and wall._ahead == null and wall._step == 0.0 and told.call().who.size() > 1 and told.call().rest, "%s: back at the line-up, the file or its bearer isn't back in place" % shape)
 		# turned round on the way, and left for the board
-		_say(JSON.stringify({"is": "open", "from": -1, "line": third}).trim_suffix("}") + "," + spots + "}")
+		_say(JSON.stringify({"is": "open", "from": -1, "line": second}).trim_suffix("}") + "," + spots + "}")
 		_bridge.hear('{"is":"go","place":"desk","wait":0.22}')
 		await _frames(30)
-		_say(JSON.stringify({"is": "shut", "line": third}))
+		_say(JSON.stringify({"is": "shut", "line": second}))
 		go("lineup")
 		await _frames(20)
 		_said.clear()

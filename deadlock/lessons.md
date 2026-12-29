@@ -164,6 +164,7 @@ from 20:00 (tagged Possible: it fails "+fights" on set C).
 - [ ] The work matches "What the owner needs", and anything left out has a
       reason written in history.md.
 - [ ] No instruction text on any page.
+- [ ] Looked at with the real art at 1440 and 390 px; if the art can't be reached, say so and stop, never draw a stand-in.
 - [ ] Every number has a baseline next to it.
 - [ ] No sideways page scroll at any width.
 - [ ] `node dev/check.mjs` and `node dev/deadlock/smoke.mjs` pass.

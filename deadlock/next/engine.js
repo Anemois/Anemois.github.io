@@ -36,7 +36,7 @@ async function program(url) {
 
 
 // A grey picture as plain bytes, one a point: our small engine can't read .webp. The room's look.gd takes them
-async function grey(url) {
+export async function grey(url) {
 
     const picture = await createImageBitmap(await (await get(url)).blob());
     const { width: w, height: h } = picture, c = new OffscreenCanvas(w, h).getContext("2d", { willReadFrequently: true });
@@ -79,7 +79,7 @@ export async function fetchEngine(files) {
 }
 
 
-// Starts it on `canvas`: {run, stop} for its loop, which otherwise turns 60 times a second for good
+// Starts it on `canvas`: {run, stop} for its loop, which otherwise turns 60 times a second for good; put(name, bytes): a picture that comes later
 export async function startEngine({ make, wasm, pck, light, skins }, canvas) {
 
     const engine = await new Promise((come, fail) => make({
@@ -106,6 +106,7 @@ export async function startEngine({ make, wasm, pck, light, skins }, canvas) {
     engine.callMain(["--main-pack", "index.pck", "--audio-driver", "Dummy", "--quiet"]);
     let runs = true;
     return {
+        put: (name, bytes) => engine.copyToFS(`${name}.grey`, bytes.buffer),
         run() {
 
             if(!runs)
