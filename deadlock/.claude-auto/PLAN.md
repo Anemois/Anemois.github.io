@@ -324,7 +324,11 @@ Checked with `speed.mjs` on the same recording. A goal that breaks its line isn'
    is wider than the three.js one and shows the desk, the cabinet and the office door
 10. **The board is the menu.** Eight leads pinned with red string, light under the pointer, a real link for each; the still
     that fades into the room. Done when: the board can be used before the engine is there, the still and the first frame
-    differ by no visible jump, and mouse, touch and keyboard open every lead. Status: open
+    differ by no visible jump, and mouse, touch and keyboard open every lead. Status: done Dec 29, on claude-auto. The board
+    fills 57% of the width at 1440 px; a window higher than wide gets a standing board that fills it, two leads to a row. Still and room differ
+    by about 0.5 of 255 on average. Changes to the text above: the links over the leads are in the page itself, before any script, and one file
+    (`next/boardplan.js`) places them, the model and the camera; two stills (53 KB each), one for each board; the board needs 5 files, 127 KB; pointing at a lead also
+    dims the rest of the room; the files opened lately lie as slips along the bottom edge until goal 12 has a rack for them
 11. **The cabinet.** The owner's own example: the name typed on the drawer's label, the drawer slides out, a folder per
     hit with name and rank. Done when: board to result works by keyboard alone, the search is asked while the camera moves,
     and nobody found, a failed search and a Steam id each say so. Status: open

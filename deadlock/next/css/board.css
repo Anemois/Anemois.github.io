@@ -1,0 +1,454 @@
+/* The board in godot.html, seen from the home view: its still picture until the room is there, and the leads as
+   links over their papers (papers/clues.js has the numbers). --m is a metre on the back wall in pixels, as the
+   room's camera has it (godot/room/place.gd), so all of it lies where the room draws it, at any window size. */
+
+.still,
+.clue {
+
+    --m: min(100cqh / var(--up), 100cqw / var(--across));
+
+}
+
+
+.office:has(> .still),
+.clues {
+
+    container-type: size;
+
+}
+
+
+.still {
+
+    display: none;
+    position: absolute;
+    inset: 0;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: calc(var(--still-across) * var(--m)) calc(var(--still-up) * var(--m));
+
+}
+
+
+.at-board .still {
+
+    display: block;
+
+}
+
+
+/* ------------------------------------------------------------ the leads */
+
+.clues {
+
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.12s, visibility 0s 0.12s;
+
+}
+
+
+/* with the room behind them they come back once the camera stands before the board */
+.at-board body:not([data-room="ready"]) .clues,
+.at-board body[data-at="board"] .clues {
+
+    visibility: visible;
+    opacity: 1;
+    transition: opacity 0.2s;
+
+}
+
+
+.clue {
+
+    position: absolute;
+    left: calc(50% + (var(--x) - var(--w) / 2) * var(--m));
+    top: calc(50% + var(--y) * var(--m));
+    width: calc(var(--w) * var(--m));
+    height: calc(var(--h) * var(--m));
+    font-size: clamp(10px, calc(var(--m) * 0.04 + 5px), 26px);
+    color: #141414;
+    text-decoration: none;
+    outline: none;
+    pointer-events: auto;
+    -webkit-tap-highlight-color: transparent;
+
+}
+
+
+/* the lead lights up on the still; in the room the lead itself comes out (godot/room/board.gd) */
+.clue::before {
+
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: rotate(var(--turn));
+    transform-origin: 50% 0;
+    backdrop-filter: brightness(1.9);
+    opacity: 0;
+    transition: opacity 0.15s;
+
+}
+
+
+body:not([data-room="ready"]) .clue:is(:hover, :focus-visible)::before {
+
+    opacity: 1;
+
+}
+
+
+/* and the rest steps back into the dark */
+.still,
+.clue-slip {
+
+    transition: filter 0.2s, background 0.15s, box-shadow 0.15s;
+
+}
+
+
+.office:has(~ .clues > .clue:is(:hover, :focus-visible)) > .still,
+.clues:has(> .clue:is(:hover, :focus-visible)) > .clue:not(:hover, :focus-visible) > .clue-slip {
+
+    filter: brightness(0.66);
+
+}
+
+
+.clue-slip {
+
+    position: absolute;
+    top: calc(100% + var(--m) * 0.018);
+    left: 50%;
+    padding: 0.2em 0.6em 0.26em;
+    background: linear-gradient(97deg, #dedbd1, #cbc8be);
+    box-shadow: 0 1px 1px rgb(0 0 0 / 0.5), 0.15em 0.3em 0.5em rgb(0 0 0 / 0.6);
+    line-height: 1.14;
+    text-align: center;
+    white-space: nowrap;
+    transform: translateX(-50%) rotate(calc(var(--turn) * 0.55));
+    transform-origin: 50% 0;
+
+}
+
+
+.clue-slip b {
+
+    display: block;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+
+}
+
+
+.clue-slip i {
+
+    display: block;
+    font-size: 0.78em;
+    font-style: normal;
+    color: #2e2d2a;
+
+}
+
+
+.clue:is(:hover, :focus-visible) .clue-slip {
+
+    background: #fbfaf5;
+    box-shadow: 0 0 0 2px #9e1b1b, 0 0.4em 1.1em rgb(0 0 0 / 0.8);
+
+}
+
+
+/* a standing board has the room for larger slips */
+@media (aspect-ratio < 1/1) {
+
+    .clue {
+
+        font-size: clamp(12px, calc(var(--m) * 0.04 + 5.3px), 26px);
+
+    }
+
+}
+
+
+/* a window so low that the second line would be too small to read */
+@media (aspect-ratio >= 1/1) and (max-height: 560px) {
+
+    .clue-slip b {
+
+        letter-spacing: 0;
+
+    }
+
+
+    .clue-slip i {
+
+        display: none;
+
+    }
+
+}
+
+
+@media (pointer: coarse) {
+
+    .clue-slip {
+
+        display: grid;
+        align-content: center;
+        box-sizing: border-box;
+        min-width: 44px;
+        min-height: min(40px, calc(var(--m) * 0.176));
+
+    }
+
+}
+
+
+/* ------------------------------------------------------------ round the board: home, and the files opened lately */
+
+.at-board .plain {
+
+    position: static;
+    max-width: none;
+    padding: 0;
+
+}
+
+
+.at-board .pl-nav {
+
+    position: fixed;
+    top: 0.8rem;
+    left: 0.8rem;
+    margin: 0;
+
+}
+
+
+.at-board .pl-nav a[data-lead],
+.at-board .as-of {
+
+    display: none;
+
+}
+
+
+.at-board .pl-cases {
+
+    position: fixed;
+    inset: auto 0 0.7rem;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0 1rem;
+    pointer-events: none;
+
+}
+
+
+.at-board .pl-cases h3 {
+
+    margin: 0;
+    font-size: 0.8rem;
+    color: #e8e6e0;
+    text-shadow: 0 0 6px #000, 0 0 2px #000;
+
+}
+
+
+.at-board .pl-cases ul {
+
+    display: flex;
+    gap: 0.7rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    background: none;
+
+}
+
+
+.at-board .pl-cases li {
+
+    min-width: 0;
+
+}
+
+
+.at-board .pl-cases a {
+
+    display: block;
+    overflow: hidden;
+    padding: 0.35rem 0.7rem;
+    border: 0;
+    background: #cfccc2;
+    color: #141414;
+    box-shadow: 0 1px 1px rgb(0 0 0 / 0.5), 0 3px 8px rgb(0 0 0 / 0.7);
+    font-size: 0.82rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: auto;
+
+}
+
+
+.at-board .pl-cases a:is(:hover, :focus-visible) {
+
+    background: #fbfaf5;
+    box-shadow: 0 0 0 2px #9e1b1b, 0 4px 14px rgb(0 0 0 / 0.75);
+
+}
+
+
+.at-board .pl-cases small {
+
+    color: #4a4844;
+
+}
+
+
+/* under a standing board: one slip under the other, as many as fit */
+@media (aspect-ratio < 1/1) {
+
+    .at-board .pl-cases {
+
+        inset: auto 0 0.7rem;
+
+    }
+
+
+    .at-board .pl-cases h3 {
+
+        display: none;
+
+    }
+
+
+    .at-board .pl-cases ul {
+
+        flex-direction: column;
+        gap: 0.4rem;
+        width: min(100%, 24rem);
+
+    }
+
+
+    .at-board .pl-cases a {
+
+        padding: 0.6rem 0.7rem;
+
+    }
+
+
+    /* no room for when: they lie newest first */
+    .at-board .pl-cases a small:last-child {
+
+        display: none;
+
+    }
+
+
+    .at-board .pl-cases li:nth-child(n + 4) {
+
+        display: none;
+
+    }
+
+}
+
+
+@media (aspect-ratio < 1/1) and (max-height: 820px) {
+
+    .at-board .pl-cases li:nth-child(n + 3) {
+
+        display: none;
+
+    }
+
+}
+
+
+@media (aspect-ratio < 1/1) and (max-height: 720px) {
+
+    .at-board .pl-cases li:nth-child(n + 2) {
+
+        display: none;
+
+    }
+
+}
+
+
+/* a low window has the board and nothing else */
+@media (aspect-ratio >= 1/1) and (max-height: 560px) {
+
+    .at-board .pl-cases {
+
+        display: none;
+
+    }
+
+}
+
+
+/* ------------------------------------------------------------ the room over the still */
+
+.office:has(> .still) canvas {
+
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.5s;
+
+}
+
+
+body[data-room="ready"] .office canvas {
+
+    opacity: 1;
+
+}
+
+
+/* the walk is seen before the paper is laid over it */
+body[data-walk] .plain {
+
+    animation: laid 0.75s;
+
+}
+
+
+@keyframes laid {
+
+    0%, 50% { opacity: 0; }
+
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    .clues,
+    .clue::before,
+    .clue-slip,
+    .still,
+    .office:has(> .still) canvas {
+
+        transition: none !important;
+
+    }
+
+
+    body[data-walk] .plain {
+
+        animation: none;
+
+    }
+
+}

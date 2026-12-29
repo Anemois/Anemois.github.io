@@ -3,6 +3,7 @@ extends Node
 
 @onready var _bridge := $Bridge
 @onready var _camera := $Room/Camera
+@onready var _board := $Room/Board
 
 
 func _ready() -> void:
@@ -13,6 +14,9 @@ func _ready() -> void:
 func _on_told(message: Dictionary) -> void:
 	match message.get("is"):
 		"go":
+			_board.point("")
 			_camera.go(str(message.get("place", "")), message.get("cut", false) == true)
+		"lead":
+			_board.point(str(message.get("id", "")))
 		"skip":
 			_camera.skip()

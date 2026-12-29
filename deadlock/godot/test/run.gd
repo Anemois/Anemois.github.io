@@ -22,8 +22,14 @@ func _initialize() -> void:
 	root.add_child(main)
 	await _until("still", 120)
 	await _words()
-	await _walks()
+	await _walks(PLACES, PLACES)
+	# a phone stands nearer to its board
+	root.size = Vector2i(390, 844)
+	await _walks(["board"], PLACES)
+	await _walks(PLACES, ["board"])
+	root.size = Vector2i(1440, 900)
 	await _windows()
+	await _board()
 	_cost()
 	print("the room: %d failed" % _failed)
 	quit(1 if _failed else 0)
@@ -52,7 +58,7 @@ func _words() -> void:
 
 
 ## Every place from every place, and turned round halfway to a third: no jump, nothing walked through, no more than 1.2 s.
-func _walks() -> void:
+func _walks(starts: Array[String], goals: Array[String]) -> void:
 	var solid := {}
 	for thing in SOLID:
 		var part: MeshInstance3D = _room.get_node("Still/" + thing)
@@ -65,8 +71,8 @@ func _walks() -> void:
 		go(place, true)
 		await _until("arrived", 5)
 		rest[place] = _camera.global_transform
-	for from in PLACES:
-		for to in PLACES:
+	for from in starts:
+		for to in goals:
 			if from == to:
 				continue
 			for turned: String in ["", PLACES[(PLACES.find(from) + PLACES.find(to) + 3) % PLACES.size()]]:
@@ -113,6 +119,43 @@ func _windows() -> void:
 			expect(absf(view.eye.x) < 3.95 and view.eye.z > -2.95 and view.eye.z < 5.95 and view.eye.y < 3.15, "%s at %.2f is seen from outside: %s" % [place, aspect, view.eye])
 
 
+## The board: looked at as the page believes (next/boardplan.js), eight leads on either shape, one of them out at a time.
+func _board() -> void:
+	var text := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../next/boardplan.js"))
+	var plan: Dictionary = JSON.parse_string(text.get_slice("export const BOARD = ", 1).strip_edges().trim_suffix(";"))
+	var place: Place = _room.get_node("Places/board")
+	for shape: String in ["wide", "tall"]:
+		var view: Dictionary = plan[shape].view
+		var ours: Array = [place.middle, place.hold, place.stay] if shape == "wide" else [place.tall_middle, place.tall_hold, place.tall_stay]
+		expect(ours[0].is_equal_approx(Vector3(view.middle[0], view.middle[1], 0)) and ours[1].is_equal_approx(Vector2(view.hold[0], view.hold[1])) and is_equal_approx(ours[2], view.stay), "%s: the page and the room look at the board differently" % shape)
+		root.size = Vector2i(1440, 900) if shape == "wide" else Vector2i(390, 844)
+		go("board", true)
+		await _until("still", 60)
+		var hung: Node3D = _room.get_node("Still/" + shape.capitalize())
+		expect(hung.visible and not _room.get_node("Still/" + ("Tall" if shape == "wide" else "Wide")).visible, "%s: the wrong board hangs" % shape)
+		var rest := {}
+		for lead: String in plan[shape].leads:
+			expect(hung.has_node(lead), "%s: no lead %s" % [shape, lead])
+			rest[lead] = (hung.get_node(lead) as Node3D).transform
+			var spot: Array = plan[shape].leads[lead]
+			var at: Vector3 = (hung.get_node(lead) as MeshInstance3D).get_aabb().get_center() + rest[lead].origin
+			var there: Vector2 = Vector2(plan[shape].board[0] + spot[0], plan[shape].board[1] + spot[1] - spot[3] / 2)
+			expect(Vector2(at.x, at.y).distance_to(there) < 0.03, "%s: %s hangs elsewhere, the light is older than the plan" % [shape, lead])
+		var out := func() -> Array: return rest.keys().filter(func(l: String) -> bool: return not (hung.get_node(l) as Node3D).transform.is_equal_approx(rest[l]))
+		for lead: String in ["players", "items"]:
+			_bridge.hear(JSON.stringify({"is": "lead", "id": lead}))
+			expect(await _until("still", 90) and out.call() == [lead], "%s: %s asked for, out are %s" % [shape, lead, out.call()])
+		_bridge.hear('{"is":"lead","id":"nobody"}')
+		_bridge.hear('{"is":"lead","id":""}')
+		expect(await _until("still", 90) and out.call().is_empty(), "%s: let go, and still out are %s" % [shape, out.call()])
+		# another shape of window in the middle of it
+		_bridge.hear('{"is":"lead","id":"pro"}')
+		await _frames(6)
+		root.size = Vector2i(390, 844) if shape == "wide" else Vector2i(1440, 900)
+		await _until("still", 90)
+		expect(out.call().is_empty(), "%s: a lead stays out when the other board is hung" % shape)
+
+
 ## The budget of PLAN.md: draw calls, and one picture of light for all of it.
 func _cost() -> void:
 	var drawn := _room.find_children("*", "MeshInstance3D", true, false)
@@ -122,7 +165,7 @@ func _cost() -> void:
 			var arrays := thing.mesh.surface_get_arrays(i)
 			triangles += (arrays[Mesh.ARRAY_INDEX].size() if arrays[Mesh.ARRAY_INDEX] else arrays[Mesh.ARRAY_VERTEX].size()) / 3
 	expect(drawn.size() < 60, "%d things to draw" % drawn.size())
-	expect(triangles < 60000, "%d triangles" % triangles)
+	expect(triangles < 70000, "%d triangles" % triangles)
 	print("%d things, %d triangles" % [drawn.size(), triangles])
 
 

@@ -1,7 +1,7 @@
 extends Node
 ## The room's end of the line to the page (deadlock/next/bridge.js is the other end).
 ## One message is one line of JSON: {"is": "go", "place": "desk"}.
-##   to the room:    go {place, cut}, skip
+##   to the room:    go {place, cut}, skip, lead {id} (the one pointed at on the board, "" for none)
 ##   from the room:  ready, arrived {place}, still
 ## After "still" the page stops the engine's loop; any message starts it again.
 

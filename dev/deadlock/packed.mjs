@@ -6,6 +6,9 @@
 import {createHash} from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {BOARD} from "../../deadlock/next/boardplan.js";
+import {LEADS} from "../../deadlock/next/leads.js";
+import {cluesLinks, cluesStyle} from "../../deadlock/next/papers/clues.js";
 
 export const REPACK = "run node dev/deadlock/pack.mjs";
 export const hashOf = (text) => createHash("sha256").update(String(text).replace(/\r\n/g, "\n")).digest("hex").slice(0, 12);
@@ -19,7 +22,21 @@ export const GODOT = /window\.godot = (\{.*\});/;
 export function godotFiles(root) {
 
     const named = (name) => `./${name}?v=${createHash("sha256").update(fs.readFileSync(path.join(root, "deadlock", name))).digest("hex").slice(0, 8)}`;
-    return {js: named("engine/index.js"), wasm: named("engine/index.wasm.gz"), pck: named("web/index.pck"), light: named("web/light.webp"), skins: named("web/skins.webp")};
+    return {js: named("engine/index.js"), wasm: named("engine/index.wasm.gz"), pck: named("web/index.pck"), light: named("web/light.webp"), skins: named("web/skins.webp"), still: {wide: named("web/still-wide.webp"), tall: named("web/still-tall.webp")}};
+
+}
+
+
+// what the board's still pictures were taken of
+export const stillOf = (root) => hashOf(["index.pck", "light.webp", "skins.webp"].map((name) => createHash("sha256").update(fs.readFileSync(path.join(root, "deadlock/web", name))).digest("hex")).join() + JSON.stringify(BOARD));
+
+
+// godot.html with the engine's and the room's files, and the board's leads, as they are now
+const PLAN = /(<style id="board-plan">)[^]*?(<\/style>)/, LINKS = /(<nav\s+id="clues"[^>]*>)[^]*?(<\/nav>)/;
+export function withRoom(root, html) {
+
+    const files = godotFiles(root);
+    return html.replace(GODOT, () => `window.godot = ${JSON.stringify(files)};`).replace(PLAN, (_, a, b) => a + cluesStyle(BOARD, files.still) + b).replace(LINKS, (_, a, b) => a + cluesLinks(LEADS) + b);
 
 }
 
@@ -69,8 +86,11 @@ export function packProblems(root) {
     for(const page of PAGES)
         if(fs.readFileSync(at(page), "utf8").match(LINE)?.[1] !== JSON.stringify(made.page))
             said.push(`deadlock/${page} doesn't name the packed files: ${REPACK}`);
-    if(fs.readFileSync(at("godot.html"), "utf8").match(GODOT)?.[1] !== JSON.stringify(godotFiles(root)))
-        said.push(`deadlock/godot.html doesn't name the engine and the room as they are: ${REPACK}`);
+    const html = fs.readFileSync(at("godot.html"), "utf8");
+    if(![GODOT, PLAN, LINKS].every((x) => x.test(html)) || withRoom(root, html) !== html)
+        said.push(`deadlock/godot.html doesn't have the engine, the room or the board's leads as they are: ${REPACK}`);
+    if(JSON.parse(fs.readFileSync(at("web/still.json"), "utf8")).of !== stillOf(root))
+        said.push(`deadlock/web/still-*.webp show another room than the one there now: run ONLY=still node dev/deadlock/godot.mjs, then ${REPACK.slice(4)}`);
     return said.concat(roomProblems(root));
 
 }

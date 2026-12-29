@@ -1,5 +1,5 @@
 // Packs the Deadlock page's scripts and styles (deadlock/next/, 130 files) into a few: deadlock/pack/, and
-// the line of deadlock/index.html and godot.html that names them (in godot.html also the engine and the room).
+// the line of deadlock/index.html and godot.html that names them (in godot.html also the engine, the room and the board's leads).
 // Run it after every change in deadlock/next/ or deadlock/web/ and commit what it writes; dev/check.mjs fails while the pack is older than its sources.
 //
 //   npm i --prefix <folder> rollup@5 esbuild@0.28
@@ -16,7 +16,7 @@ import {createRequire} from "node:module";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {brotliCompressSync, constants} from "node:zlib";
-import {GODOT, LINE, PAGES, godotFiles, hashOf} from "./packed.mjs";
+import {LINE, PAGES, hashOf, withRoom} from "./packed.mjs";
 
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const next = path.join(site, "deadlock/next"), out = path.join(site, "deadlock/pack");
@@ -121,7 +121,8 @@ const pages = PAGES.map((name) => {
     const file = path.join(site, "deadlock", name), html = fs.readFileSync(file, "utf8");
     if(!LINE.test(html))
         throw new Error(`deadlock/${name} has no line window.pack = {...};`);
-    return {file, html, now: html.replace(LINE, () => `window.pack = ${JSON.stringify(pack)};`).replace(GODOT, () => `window.godot = ${JSON.stringify(godotFiles(site))};`)};
+    const now = html.replace(LINE, () => `window.pack = ${JSON.stringify(pack)};`);
+    return {file, html, now: name === "godot.html" ? withRoom(site, now) : now};
 
 });
 // the folder holds nothing but what this script writes

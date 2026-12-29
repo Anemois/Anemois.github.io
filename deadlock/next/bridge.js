@@ -20,7 +20,9 @@ export async function openRoom({ host, files, whole }) {
     const [got] = await Promise.all([fetchEngine(files), whole]);
     // Godot looks its canvas up by this id
     const canvas = Object.assign(document.createElement("canvas"), { id: "room" });
-    let engine = null, ear = null, place = null, gone = false;
+    const clues = document.getElementById("clues");
+    // `over`: the lead under the pointer or finger, `out`: the one the room holds out
+    let engine = null, ear = null, place = null, gone = false, over = "", out = "";
 
     const tell = (is, more) => {
 
@@ -31,10 +33,32 @@ export async function openRoom({ host, files, whole }) {
     const go = (cut) => {
 
         const to = placeFromHash();
-        if(to !== place)
-            tell("go", { place: place = to, cut });
+        if(to === place)
+            return;
+        delete document.body.dataset.at;
+        document.body.toggleAttribute("data-walk", !cut);
+        out = "";
+        tell("go", { place: place = to, cut });
 
     };
+    // the lead under the pointer, or else the keyboard's, comes out of the board
+    const point = () => {
+
+        const now = document.body.dataset.at === "board" ? over || clues.querySelector(":focus-visible")?.dataset.clue || "" : "";
+        if(now !== out)
+            tell("lead", { id: out = now });
+
+    };
+    const pointed = (e) => {
+
+        over = e.type === "pointerover" ? e.target.closest(".clue")?.dataset.clue || "" : "";
+        point();
+
+    };
+    // a walk is ended by any click or key
+    const hurry = () => document.body.hasAttribute("data-walk") && tell("skip");
+    const hands = [[clues, "pointerover", pointed], [clues, "pointerout", pointed], [clues, "focusin", point], [clues, "focusout", () => setTimeout(point)],
+        [window, "pointerdown", hurry], [window, "keydown", hurry]];
     const walk = () => go(matchMedia("(prefers-reduced-motion: reduce)").matches);
     const wake = () => engine.run();
     const close = () => {
@@ -43,7 +67,10 @@ export async function openRoom({ host, files, whole }) {
         engine?.stop();
         window.removeEventListener("hashchange", walk);
         window.removeEventListener("resize", wake);
+        for(const [on, what, hand] of hands)
+            on.removeEventListener(what, hand);
         canvas.remove();
+        delete document.body.dataset.at;
         document.body.dataset.room = "gone";
 
     };
@@ -58,7 +85,9 @@ export async function openRoom({ host, files, whole }) {
                 arrived(m) {
 
                     document.body.dataset.at = m.place;
+                    document.body.removeAttribute("data-walk");
                     there();
+                    point();
 
                 },
                 still: () => engine?.stop(),
@@ -95,6 +124,9 @@ export async function openRoom({ host, files, whole }) {
     canvas.tabIndex = -1;
     window.addEventListener("hashchange", walk);
     window.addEventListener("resize", wake);
+    for(const [on, what, hand] of hands)
+        on.addEventListener(what, hand);
     document.body.dataset.room = "ready";
+    point();
 
 }

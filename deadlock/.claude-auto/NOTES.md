@@ -37,6 +37,14 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 10: the board as the menu.** Links in the page over a still picture the room took of itself; the room fades in over it. Usable after 0.1 s
+  (0.5 on a phone's line), 5 files, 127 KB, 2 requests; the room after 2.7 s (goal 9 on the same machine 2.3), again 1.2 (1.1), a phone's line 8.1 and 4.0 s (8.0, 4.0;
+  budget 6). 18 things more in the scene, half of them drawn; the light 13 minutes.
+  Both boards are lit in one picture (`bake.py`: the wide one with the room, then the tall one alone). New in `godot.mjs`: `board` (seven window sizes, still
+  against room), `leads` (eight leads by mouse, finger, keyboard, with and without the room), `still`, `visitor`. For goal 11: the camera's walk is
+  seen for 0.4 s before the paper is laid over it (`data-walk` in `css/board.css`); replace that where the object itself brings the paper. For goal 12:
+  the open cases need their rack, and `#/desk` alone still shows a plain list of links. Not run:
+  the 3D parts of `office.mjs` but `room` (addresses pass on the plain page), as today's page only got new file names and 3 KB of unused styles.
 - **Dec 29, goal 9: the room.** Its light is worked out once in Blender (`dev/deadlock/office3d/`, 12 minutes) and painted on, so nothing asks
   a lamp while the page runs. First picture after 1.9 s, again 1.0 (goal 8 on the same machine 1.8 and 0.8); a phone's line 7.3 and 3.0 s (6.5 and
   2.5, budget 6); memory about 280 MB more than the papers alone (goal 8: 165), drawn in software. A phone needs the last goals' help: a smaller
@@ -61,8 +69,3 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   after 0.7 s, all in after 1.1 s (6, 267 KB, 3.0 s); on a phone's line 1.6 and 2.1 s; again nothing but the index. The first drawing of a long
   sheet holds this sandbox up to 0.9 s more: `NOGL=1` measures without. Every part of `office.mjs` passes but leads, walks, drawer and air,
   not run. Seen: `pages.mjs` has two numbers of #/hero/haze and infernus differ between small file and API, before this goal too.
-- **Dec 29, goal 5: a player in two waves.** `data/dossier.js` asks (`playerask.js`) and keeps the last 30 players; `papers/file/`
-  shows what is in. Same recording, first visit: 51 KB, readable after 0.9 s, all in after 2.1 s (776 KB, 12.8 s); the last answer is
-  in at 1.2 s, the rest is the first painting, slow here without a graphics card. Again 0.2 s, newest games by 0.8 s. Analysis 9 questions
-  (50), then none. New test: `dossier.mjs` (random visits). Not run: room, lineup, hero, wire, wanted, typewriter, table, shelf, item, phone.
-  Idea: buy times per hero in the job's files would spare the item timing its 35 slow lookups. Fixed: the projector's note blinked away.

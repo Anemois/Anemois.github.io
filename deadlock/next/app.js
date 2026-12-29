@@ -78,7 +78,8 @@ async function start() {
     const flat = async () => {
 
         settleAddress(caseFile, () => shown?.show());
-        host.hidden = !godot;
+        // (godot.html: the board's still picture is in there)
+        host.hidden = !window.godot;
         root.hidden = false;
         document.body.dataset.office = "plain";
         const { openPlain } = await part(() => import("./plain.js"));

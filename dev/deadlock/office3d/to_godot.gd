@@ -20,9 +20,12 @@ func _initialize() -> void:
 		var skins := PackedVector2Array()
 		var light := PackedVector2Array()
 		var looks := PackedColorArray()
+		var origin := Vector3.ZERO
+		if part.has("pivot"):
+			origin = Vector3(part.pivot.at[0], part.pivot.at[1], part.pivot.at[2])
 		for i in n:
 			var a := i * 14
-			points.append(Vector3(numbers[a], numbers[a + 1], numbers[a + 2]))
+			points.append(Vector3(numbers[a], numbers[a + 1], numbers[a + 2]) - origin)
 			normals.append(Vector3(numbers[a + 3], numbers[a + 4], numbers[a + 5]))
 			skins.append(Vector2(numbers[a + 6], numbers[a + 7]))
 			light.append(Vector2(numbers[a + 8], numbers[a + 9]))
@@ -41,14 +44,27 @@ func _initialize() -> void:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 		mesh.surface_set_material(0, material)
 		var thing := MeshInstance3D.new()
-		thing.name = String(part.piece).capitalize()
+		# wide/heroes: the thing `heroes` of a group `Wide`
+		var name_ := String(part.piece).split("/")
+		thing.name = name_[1] if name_.size() > 1 else name_[0].capitalize()
+		thing.position = origin
+		if part.has("pivot"):
+			thing.set_meta("tilt", part.pivot.tilt)
 		thing.mesh = mesh
 		thing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(thing)
+		var under: Node3D = root
+		if name_.size() > 1:
+			under = root.get_node_or_null(name_[0].capitalize())
+			if not under:
+				under = Node3D.new()
+				under.name = name_[0].capitalize()
+				root.add_child(under)
+				under.owner = root
+		under.add_child(thing)
 		thing.owner = root
 	var scene := PackedScene.new()
 	scene.pack(root)
 	var failed := ResourceSaver.save(scene, "res://room/still.scn", ResourceSaver.FLAG_COMPRESS)
-	print("still.scn: %d things" % root.get_child_count())
+	print("still.scn: %d things" % root.find_children("*", "MeshInstance3D").size())
 	root.free()
 	quit(failed)

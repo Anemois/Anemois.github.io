@@ -38,11 +38,13 @@ def light():
     # the street lamp: over the wall with the board, down to the floor behind the desk
     spot("street", (-8.2, 2.85, 0.2), (-4, 1.85, -1.9), 11000, 40, 0.15, 0.03)
     # the desk lamp: down onto the blotter
-    spot("lamp", of_desk(0.55, TOP + 0.355, -0.16), of_desk(0.22, TOP, 0.06), 44, 150, 0.35, 0.02)
+    spot("lamp", of_desk(0.55, TOP + 0.355, -0.16), of_desk(0.22, TOP, 0.06), 26, 150, 0.35, 0.02)
     # a cheat every film makes: the lamp alone would leave the open file dark
     spot("page", of_desk(0.62, 2.3, 0.1), of_desk(0.14, TOP, 0.04), 34, 34, 0.9, 0.05)
-    # over the board
-    spot("board", (0, 2.74, BACK + 0.30), (0, 1.35, BACK), 40, 140, 0.9, 0.12)
+    # over the board: the bright pool under the picture light, and a wash from further off that keeps the leads readable
+    # between the blinds' stripes
+    spot("board", (0, 2.90, BACK + 0.30), (0, 1.45, BACK), 40, 140, 0.9, 0.12)
+    spot("leads", (0.1, 3.05, 0.2), (0, 1.55, BACK), 60, 64, 0.9, 0.10)
     # one for every place that has something to show later
     spot("cabinet", (1.75, 3.0, -1.0), (2.05, 1.05, -2.35), 26, 34, 0.7)
     spot("lineup", (0.9, 3.1, 3.55), (RIGHT, 1.65, 3.55), 120, 92, 0.6)

@@ -1,28 +1,30 @@
 {
  "from": {
-  "bridge.gd": "42ed39c24564",
+  "bridge.gd": "09e37745a10b",
   "bridge.gd.uid": "a796b955e5f0",
   "export_presets.cfg": "4268cb257551",
   "look/haze.gdshader": "c2cff5d38ec7",
   "look/haze.gdshader.uid": "b314979bed60",
   "look/look.gd": "ea497de84612",
   "look/look.gd.uid": "b3038fd0e726",
-  "look/still.gdshader": "4765322ed8b5",
+  "look/still.gdshader": "72b6f355e742",
   "look/still.gdshader.uid": "7210d89b8b59",
   "look/still.tres": "da3e21a006b0",
-  "main.gd": "d44f35d4684e",
+  "main.gd": "6ae9e0b19810",
   "main.gd.uid": "ce621998fe8a",
   "main.tscn": "f3835967b995",
   "project.godot": "d74df9cfc6d5",
+  "room/board.gd": "020a3cb596da",
+  "room/board.gd.uid": "78434abac5b3",
   "room/camera.gd": "dbf616acefc2",
   "room/camera.gd.uid": "7af32d5bb06a",
-  "room/haze.gd": "478e1cb28643",
+  "room/haze.gd": "e5d4b59c93bd",
   "room/haze.gd.uid": "d221f278562a",
   "room/place.gd": "dc593f9c48a4",
   "room/place.gd.uid": "de7cb4f0677e",
   "room/room.gd": "d6585d020dd0",
   "room/room.gd.uid": "f78466c0a789",
-  "room/room.tscn": "410914ea02ed",
-  "room/still.scn": "e9c83b2ee2ae"
+  "room/room.tscn": "37cc54307f4f",
+  "room/still.scn": "3930297a946d"
  }
 }

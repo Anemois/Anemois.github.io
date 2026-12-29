@@ -64,7 +64,8 @@ Opening the site with `?dev` in the address puts the running AneCrawler at
 | `node dev/deadlock/update.mjs` | a stored or open Deadlock page meets the next version of its packed files: opened again once, never two versions, no circle of reloads (15 seconds) |
 | `python3 dev/deadlock/room.py check` (or `build`) | the Deadlock office's Godot project: script errors and its own test, then `deadlock/web/index.pck`; gets Godot by itself (10 seconds) |
 | `python3 dev/deadlock/room.py light draft` (or `light`) | models that office and paints its light on: Blender as a Python package, gets it by itself (1 minute, or 12) |
-| `node dev/deadlock/godot.mjs` | `deadlock/godot.html` in a browser: papers first, the room behind them, words both ways, nothing drawn at rest, the papers without the room; with the seconds to the first picture and the memory (`ONLY=room`, `rest`, `faults`, `line`; a minute) |
+| `node dev/deadlock/godot.mjs` | `deadlock/godot.html` in a browser: the board as the menu on its still picture and in the room, papers first, the room behind them, words both ways, nothing drawn at rest, the papers without the room; with the seconds to the first picture and the memory (`ONLY=board`, `leads`, `room`, `rest`, `faults`, `line`: up to a minute each) |
+| `ONLY=still node dev/deadlock/godot.mjs` | takes the board's still pictures (`deadlock/web/still-*.webp`) in the room as it is: after every `room.py build`, with `pack.mjs` before and after (half a minute) |
 | `dev/deadlock/engine/build.sh <folder>` | build the Deadlock office's own small Godot web engine (20 minutes) |
 | `node dev/deadlock/dispatch.mjs` | start the data workflow on GitHub by hand; needs a token (each run starts the next by itself, see `deadlock/hourly.mjs`) |
 

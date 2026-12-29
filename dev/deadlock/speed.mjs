@@ -190,6 +190,8 @@ function watch([useful, whole]) {
 
     };
     new MutationObserver(look).observe(document, {childList: true, subtree: true, attributes: true});
+    // a picture or a style that came
+    document.addEventListener("load", () => setTimeout(look), true);
 
 }
 
@@ -296,8 +298,10 @@ const S = JSON.parse(process.env.FILES ? fs.readFileSync(path.join(process.env.F
 const file = (k) => `document.body.dataset.file ${k}`;
 const READY = `["ready", "partial"].includes(${file("")})`;
 const PLAYER = process.env.PLAYER || S.pro.players.find((p) => p.e6).account_id, MATCH = process.env.MATCH || S.pro.recent[0].id;
+const BOARD = `document.querySelector(".clue") ? getComputedStyle(document.querySelector(".clue")).visibility === "visible" && performance.getEntriesByType("resource").some((r) => /still-/.test(r.name) && r.responseEnd) : document.querySelector(".pl-doc a, #leads a")`;
 const SCREENS = {
-    board: ["#/", `document.querySelector(".pl-doc a, #leads a")`, `document.querySelector(".pl-doc a, #leads a")`],
+    // godot.html: the leads over the board's still picture, once that is here too
+    board: ["#/", BOARD, BOARD],
     heroes: ["#/heroes", `document.querySelector(".line-sheet table, .line-sheet ol")`, `document.querySelector(".line-sheet table, .line-sheet ol")`],
     hero: ["#/hero/haze", `document.querySelector(".pl-file .folder-cover")?.children.length`, READY],
     // the sheet is typed from the short list of games first (before Dec 29: only once everything was in)

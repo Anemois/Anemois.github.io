@@ -20,14 +20,18 @@ chance = random.Random(7)
 
 
 class Look:
-    """What a surface is like. `size`: metres one tile of the skin covers."""
+    """What a surface is like. `size`: metres one tile of the skin covers; `red`: the room's one colour."""
 
-    def __init__(self, skin, tone, gloss=0.0, glow=0.0, size=None):
-        self.skin, self.tone, self.gloss, self.glow = skin, tone, gloss, glow
+    def __init__(self, skin, tone, gloss=0.0, glow=0.0, size=None, red=False):
+        self.skin, self.tone, self.gloss, self.glow, self.red = skin, tone, gloss, glow, red
         self.size = size or skins.SIZE.get(skin, 1.0)
 
     def but(self, **more):
-        return Look(**{**dict(skin=self.skin, tone=self.tone, gloss=self.gloss, glow=self.glow, size=self.size), **more})
+        return Look(**{**dict(skin=self.skin, tone=self.tone, gloss=self.gloss, glow=self.glow, size=self.size, red=self.red), **more})
+
+    def code(self):
+        """The skin's number as look/still.gdshader reads it."""
+        return skins.LAYER[self.skin] + (skins.RED if self.red else 0)
 
 
 class Room:
@@ -35,6 +39,8 @@ class Room:
 
     def __init__(self):
         self.parts = []
+        # pieces that turn about a point of their own in Godot: name -> that point, and how far they hang tilted
+        self.pivots = {}
         self.at = Matrix()
         self.piece = "shell"
         self.fine = 1.0
@@ -45,13 +51,21 @@ class Room:
         self.at = Matrix.Translation(at) @ Matrix.Rotation(turn, 4, "Y")
         return self
 
+    def hang(self, piece, at, tilt, fine=1.0):
+        """As begin, for a piece that hangs from a pin at `at` and can swing there."""
+        self.begin(piece, at, fine=fine)
+        self.at = self.at @ Matrix.Rotation(tilt, 4, "Z")
+        self.pivots[piece] = {"at": list(at), "tilt": tilt}
+        return self
+
     # ------------------------------------------------------------ putting a part in
 
-    def add(self, bm, look, at=(0, 0, 0), turn=(0, 0, 0), grain="x", uv=None, angle=35, bake=True):
+    def add(self, bm, look, at=(0, 0, 0), turn=(0, 0, 0), grain="x", uv=None, angle=35, bake=True, slip=None):
         """`uv`: "own" keeps the part's own picture coordinates (cards); otherwise the skin is laid on from
-        the side each face looks to, its grain along `grain`. `turn`: about z, then x, then y."""
+        the side each face looks to, its grain along `grain`. `turn`: about z, then x, then y. `slip`: where
+        the skin begins, for parts that meet without a seam; anywhere if left out."""
         if uv != "own":
-            _lay(bm, look.size, "xyz".index(grain))
+            _lay(bm, look.size, "xyz".index(grain), slip)
         mesh = bpy.data.meshes.new(self.piece)
         bm.to_mesh(mesh)
         bm.free()
@@ -59,7 +73,7 @@ class Room:
         mesh.shade_smooth()
         mesh.set_sharp_from_angle(angle=math.radians(angle))
         skin = mesh.color_attributes.new("skin", "FLOAT_COLOR", "CORNER")
-        skin.data.foreach_set("color", [look.tone, look.gloss, skins.LAYER[look.skin] / 255, look.glow] * len(mesh.loops))
+        skin.data.foreach_set("color", [look.tone, look.gloss, look.code() / 255, look.glow] * len(mesh.loops))
         self.parts.append((self.piece, mesh, self.fine, bake))
         return self
 
@@ -77,11 +91,16 @@ class Room:
             bmesh.ops.bevel(bm, geom=bm.edges[:], offset=round, segments=steps, profile=0.5, affect="EDGES", clamp_overlap=True)
         return self.add(bm, look, at, turn, grain or "xyz"[max(range(3), key=lambda i: size[i])])
 
-    def plane(self, w, h, look, at=(0, 0, 0), turn=(0, 0, 0), rect=None, cuts=0, sag=None, **more):
+    def plane(self, w, h, look, at=(0, 0, 0), turn=(0, 0, 0), rect=None, cuts=0, sag=None, cut=None, **more):
         """A card facing +z. `rect`: the part of its skin it shows (x0, y0, x1, y1 from the top left);
-        `sag`: (x, y) in -1..1 -> how far it bends forward."""
+        `sag`: (x, y) in -1..1 -> how far it bends forward; `cut`: moves a point (x, y in -1..1) of the
+        card, and what is on it, inward: a torn edge, a clipped corner."""
         bm = bmesh.new()
         bmesh.ops.create_grid(bm, x_segments=cuts + 1, y_segments=cuts + 1, size=0.5)
+        if cut:
+            for v in bm.verts:
+                x, y = cut(v.co.x * 2, v.co.y * 2)
+                v.co = Vector((x / 2, y / 2, 0))
         uv = bm.loops.layers.uv.new("detail")
         for f in bm.faces:
             for l in f.loops:
@@ -93,6 +112,20 @@ class Room:
             z = sag(v.co.x * 2, v.co.y * 2) if sag else 0
             v.co = Vector((v.co.x * w, v.co.y * h, z))
         return self.add(bm, look, at, turn, uv="own" if rect else None, **more)
+
+    def wall(self, across, up, gaps, look):
+        """A wall facing +z from across[0] to across[1] and up[0] to up[1] with rectangles (x0, x1, y0, y1) left out: one
+        sheet, so its light has no seam."""
+        xs = sorted({*across, *(x for g in gaps for x in g[:2])})
+        ys = sorted({*up, *(y for g in gaps for y in g[2:])})
+        bm = bmesh.new()
+        points = {(x, y): bm.verts.new((x, y, 0)) for x in xs for y in ys}
+        for a, b in zip(xs, xs[1:]):
+            for c, d in zip(ys, ys[1:]):
+                if not any(g[0] <= a and b <= g[1] and g[2] <= c and d <= g[3] for g in gaps):
+                    bm.faces.new([points[p] for p in ((a, c), (b, c), (b, d), (a, d))])
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        return self.add(bm, look, slip=(0, 0))
 
     def disc(self, radius, look, at, rect, sides=36):
         """A round card facing +z."""
@@ -136,8 +169,9 @@ class Room:
         bmesh.ops.transform(bm, matrix=way.to_track_quat("Z", "Y").to_matrix().to_4x4(), verts=bm.verts)
         return self.add(bm, look, (a + b) / 2, grain="y")
 
-    def bent(self, points, r, look, sides=6, flat=1.0, closed=False, smooth=0):
-        """A tube through points; `flat` squeezes it upright (a bent rail); `smooth`: points put between two."""
+    def bent(self, points, r, look, sides=6, flat=1.0, closed=False, smooth=0, taper=1.0):
+        """A tube through points; `flat` squeezes it upright (a bent rail); `smooth`: points put between two;
+        `taper`: how high it still is at both ends."""
         bm = bmesh.new()
         points = [Vector(p) for p in points]
         if smooth:
@@ -150,7 +184,7 @@ class Room:
             way = (ahead - behind).normalized()
             side = way.cross(UP)
             side = side.normalized() if side.length > 1e-3 else Vector((1, 0, 0))
-            up = side.cross(way)
+            up = side.cross(way) * (taper + (1 - taper) * math.sin(PI * i / max(1, n - 1)) ** 0.5)
             rings.append([bm.verts.new(p + side * math.cos(2 * PI * k / sides) * r + up * math.sin(2 * PI * k / sides) * r * flat) for k in range(sides)])
         for a, b in list(zip(rings, rings[1:])) + ([(rings[-1], rings[0])] if closed else []):
             for k in range(sides):
@@ -177,7 +211,7 @@ def _between(p, t):
     return ((p[1] * 2) + (p[2] - p[0]) * t + (p[0] * 2 - p[1] * 5 + p[2] * 4 - p[3]) * t * t + (p[1] * 3 - p[0] - p[2] * 3 + p[3]) * t * t * t) / 2
 
 
-def _lay(bm, size, grain):
+def _lay(bm, size, grain, slip=None):
     """Lays a skin on: each face takes the two axes it isn't looking along, the grain first."""
     uv = bm.loops.layers.uv.verify()
     if uv.name != "detail":
@@ -185,7 +219,8 @@ def _lay(bm, size, grain):
         for other in [l for l in bm.loops.layers.uv.values() if l.name != "detail"]:
             bm.loops.layers.uv.remove(other)
         uv = bm.loops.layers.uv["detail"]
-    slip = (chance.random(), chance.random())
+    anywhere = (chance.random(), chance.random())
+    slip = slip or anywhere
     bm.normal_update()
     for f in bm.faces:
         n = [abs(c) for c in f.normal]

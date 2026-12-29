@@ -4,9 +4,14 @@ them repeating at their edges but the cards (`door`, `print`, `night`, `rug`). M
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+import leadart
+
 N = 512
-NAMES = ["plain", "plaster", "wood", "floor", "steel", "leather", "cork", "cloth", "rug", "door", "print", "night"]
+# the leads' sheets come last, then as many sheets with the red on them (leadart.py)
+NAMES = ["plain", "plaster", "wood", "floor", "steel", "leather", "cork", "cloth", "rug", "door", "print", "night", "leads0", "leads1", "leads2"]
 LAYER = {name: i for i, name in enumerate(NAMES)}
+# added to a skin's number: painted in stamp red
+RED = 32
 # metres one picture covers
 SIZE = {"plain": 1.0, "plaster": 2.0, "wood": 0.9, "floor": 1.5, "steel": 0.8, "leather": 0.4, "cork": 0.7, "cloth": 0.25}
 
@@ -161,6 +166,12 @@ def card(name):
     return tuple(c / 128 for c in CARDS[name])
 
 
+def lead(name):
+    """A lead's picture: its skin and its place there."""
+    sheet, at = leadart.CARDS[name]
+    return f"leads{sheet}", tuple(c / 128 for c in at)
+
+
 def print_():
     """Everything with print on it, on one sheet."""
     rng = np.random.default_rng(101)
@@ -288,6 +299,6 @@ def night():
 
 def draw_all():
     """Every picture under the next, as one tall one."""
-    made = [plain, plaster, wood, floor, steel, leather, cork, cloth, rug, door, print_, night]
-    assert len(made) == len(NAMES)
-    return Image.fromarray((np.clip(np.concatenate([f() for f in made]), 0, 1) * 255).round().astype("uint8"))
+    made = [f() for f in (plain, plaster, wood, floor, steel, leather, cork, cloth, rug, door, print_, night)] + leadart.draw_leads()
+    assert len(made) == len(NAMES) + leadart.SHEETS
+    return Image.fromarray((np.clip(np.concatenate(made), 0, 1) * 255).round().astype("uint8"))

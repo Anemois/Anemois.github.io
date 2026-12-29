@@ -65,14 +65,16 @@ def material():
 
 
 def model():
-    """One object of all baked parts, one of the rest. Each face remembers its piece and how fine its light is."""
+    """One object a group: `room` is there always, `wide` and `tall` take turns on the wall (pieces named wide/...), `rest`
+    isn't baked. Each face remembers its piece and how fine its light is."""
     room = things.build()
     names = list(dict.fromkeys(p[0] for p in room.parts))
-    look, made = material(), []
-    for baked in (True, False):
+    look, made = material(), {}
+    group = lambda piece, bake: "rest" if not bake else piece.split("/")[0] if "/" in piece else "room"
+    for of in ("room", *things.PLAN, "rest"):
         objects = []
         for piece, mesh, fine, bake in room.parts:
-            if bake != baked:
+            if group(piece, bake) != of:
                 continue
             mesh.materials.append(look)
             for name, kind, value in (("piece", "INT", names.index(piece)), ("fine", "FLOAT", fine)):
@@ -82,20 +84,24 @@ def model():
             objects.append(o)
         with bpy.context.temp_override(active_object=objects[0], selected_editable_objects=objects, selected_objects=objects):
             bpy.ops.object.join()
-        made.append(objects[0])
-    room, rest = made
-    for o in made:
+        made[of] = objects[0]
+    for o in made.values():
         smooth = o.modifiers.new("smooth", "WEIGHTED_NORMAL")
         smooth.keep_sharp, smooth.weight = True, 90
         with bpy.context.temp_override(object=o, active_object=o):
             bpy.ops.object.modifier_apply(modifier="smooth")
-    rest.visible_shadow = rest.visible_diffuse = False
-    return room, rest, names
+    made["rest"].visible_shadow = made["rest"].visible_diffuse = False
+    return made, names, room.pivots
+
+
+def hang(made, shape):
+    for name in things.PLAN:
+        made[name].hide_render = name != shape
 
 
 def look(folder, views):
     scene = fresh()
-    model()
+    hang(model()[0], "wide")
     lights.light()
     r = scene.render
     r.resolution_x, r.resolution_y, r.resolution_percentage = 720, 450, 100
@@ -120,15 +126,17 @@ def look(folder, views):
 
 # ------------------------------------------------------------ where each face's light lies
 
-def unwrap(o, size):
-    mesh = o.data
-    while len(mesh.uv_layers) < 2:
-        mesh.uv_layers.new(name="light")
-    mesh.uv_layers.active_index = 1
-    mesh.uv_layers[1].active = True
-    with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o], selected_editable_objects=[o]):
-        bpy.context.view_layer.objects.active = o
-        o.select_set(True)
+def unwrap(objects, size):
+    """All of them into one picture."""
+    for o in bpy.context.view_layer.objects:
+        o.select_set(o in objects)
+    for o in objects:
+        while len(o.data.uv_layers) < 2:
+            o.data.uv_layers.new(name="light")
+        o.data.uv_layers.active_index = 1
+        o.data.uv_layers[1].active = True
+    bpy.context.view_layer.objects.active = o = objects[0]
+    with bpy.context.temp_override(object=o, active_object=o, selected_objects=objects, selected_editable_objects=objects):
         bpy.ops.object.mode_set(mode="EDIT")
         bpy.ops.mesh.select_all(action="SELECT")
         bpy.ops.uv.select_all(action="SELECT")
@@ -136,14 +144,15 @@ def unwrap(o, size):
         bpy.ops.uv.average_islands_scale()
         bpy.ops.object.mode_set(mode="OBJECT")
         # every island by how fine it should be: islands never hold two parts, and a part has one fineness
-        uv = np.zeros(len(mesh.loops) * 2, "f4")
-        mesh.uv_layers[1].data.foreach_get("uv", uv)
-        fine = np.zeros(len(mesh.polygons), "f4")
-        mesh.attributes["fine"].data.foreach_get("value", fine)
-        count = np.zeros(len(mesh.polygons), "i4")
-        mesh.polygons.foreach_get("loop_total", count)
-        uv = uv.reshape(-1, 2) * np.repeat(fine, count)[:, None]
-        mesh.uv_layers[1].data.foreach_set("uv", uv.ravel())
+        for mesh in [o.data for o in objects]:
+            uv = np.zeros(len(mesh.loops) * 2, "f4")
+            mesh.uv_layers[1].data.foreach_get("uv", uv)
+            fine = np.zeros(len(mesh.polygons), "f4")
+            mesh.attributes["fine"].data.foreach_get("value", fine)
+            count = np.zeros(len(mesh.polygons), "i4")
+            mesh.polygons.foreach_get("loop_total", count)
+            uv = uv.reshape(-1, 2) * np.repeat(fine, count)[:, None]
+            mesh.uv_layers[1].data.foreach_set("uv", uv.ravel())
         bpy.ops.object.mode_set(mode="EDIT")
         bpy.ops.mesh.select_all(action="SELECT")
         bpy.ops.uv.select_all(action="SELECT")
@@ -155,29 +164,70 @@ def bake(folder, size=2048, samples=256):
     folder, size, samples = Path(folder), int(size), int(samples)
     folder.mkdir(parents=True, exist_ok=True)
     scene, began = fresh(), time.time()
-    room, rest, names = model()
-    print(f"model: {len(room.data.polygons)} faces, {time.time() - began:.0f} s", flush=True)
-    unwrap(room, size)
+    made, names, pivots = model()
+    lit = [o for name, o in made.items() if name != "rest"]
+    print(f"model: {sum(len(o.data.polygons) for o in lit)} faces, {time.time() - began:.0f} s", flush=True)
+    unwrap(lit, size)
     print(f"unwrapped: {time.time() - began:.0f} s", flush=True)
-    np.save(folder / "where.npy", places_of_light(room))
+    np.save(folder / "where.npy", places_of_light(lit))
     lights.light()
-    picture = bpy.data.images.new("light", size, size, float_buffer=True, alpha=False)
+    # with the wide board on the wall: the room and that board. Then the tall one alone
+    light, there = np.zeros((size, size), "f4"), np.zeros((size, size), bool)
+    for shape in things.PLAN:
+        hang(made, shape)
+        for o in ([made["room"], made[shape]] if shape == "wide" else [made[shape]]):
+            got, here = bake_one(o, size, samples)
+            light[here], there = got[here], there | here
+            print(f"baked: {time.time() - began:.0f} s", flush=True)
+    print(f"brightest {light.max():.1f}, middle {np.median(light[there]):.4f}, used {there.mean():.2f}", flush=True)
+    store(folder, clean(spread(light, there)))
+    write_mesh(folder, made.values(), names, pivots)
+
+
+def bake_one(o, size, samples):
+    """The light on one object, and which points of the picture are its own."""
+    picture = bpy.data.images.new("light", size, size, float_buffer=True, alpha=True)
     picture.colorspace_settings.name = "Non-Color"
-    nodes = room.data.materials[0].node_tree.nodes
+    picture.pixels.foreach_set(np.zeros(size * size * 4, "f4"))
+    nodes = o.data.materials[0].node_tree.nodes
     onto = nodes.new("ShaderNodeTexImage")
     onto.image = picture
     nodes.active = onto
+    scene = bpy.context.scene
     scene.cycles.samples = samples
     b = scene.render.bake
-    b.use_pass_direct, b.use_pass_indirect, b.use_pass_color, b.margin, b.margin_type = True, True, False, 6, "EXTEND"
-    with bpy.context.temp_override(object=room, active_object=room, selected_objects=[room], selected_editable_objects=[room]):
+    b.use_pass_direct, b.use_pass_indirect, b.use_pass_color, b.margin, b.use_clear = True, True, False, 0, False
+    for other in bpy.context.view_layer.objects:
+        other.select_set(other == o)
+    bpy.context.view_layer.objects.active = o
+    with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o], selected_editable_objects=[o]):
         bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"})
-    light = np.zeros(size * size * 4, "f4")
-    picture.pixels.foreach_get(light)
-    light = light[::4]
-    print(f"baked: {time.time() - began:.0f} s, brightest {light.max():.1f}, middle {np.median(light[light > 0]):.4f}, used {(light > 0).mean():.2f}", flush=True)
-    store(folder, clean(picture))
-    write_mesh(folder, [room, rest], names)
+    got = np.zeros(size * size * 4, "f4")
+    picture.pixels.foreach_get(got)
+    nodes.remove(onto)
+    got = got.reshape(size, size, 4)
+    return got[..., 0], got[..., 3] > 0
+
+
+def spread(light, there, steps=6):
+    """The light a little over every edge, so that nothing dark from between the pieces is mixed in. As a picture for clean()."""
+    light, there = light.copy(), there.copy()
+    for _ in range(steps):
+        sum_, n = np.zeros_like(light), np.zeros_like(light)
+        for way in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            beside = np.roll(there, way, (0, 1))
+            sum_ += np.roll(light, way, (0, 1)) * beside
+            n += beside
+        new = ~there & (n > 0)
+        light[new] = sum_[new] / n[new]
+        there |= new
+    size = len(light)
+    picture = bpy.data.images.new("spread", size, size, float_buffer=True, alpha=False)
+    picture.colorspace_settings.name = "Non-Color"
+    all_ = np.ones((size, size, 4), "f4")
+    all_[..., :3] = light[..., None]
+    picture.pixels.foreach_set(all_.ravel())
+    return picture
 
 
 def clean(picture):
@@ -229,19 +279,22 @@ def fresh_view(size):
 
 def mesh(folder, size=2048):
     fresh()
-    room, rest, names = model()
-    unwrap(room, int(size))
-    before, now = np.load(Path(folder) / "where.npy"), places_of_light(room)
+    made, names, pivots = model()
+    lit = [o for name, o in made.items() if name != "rest"]
+    unwrap(lit, int(size))
+    before, now = np.load(Path(folder) / "where.npy"), places_of_light(lit)
     if before.shape != now.shape or np.abs(before - now).max() > 0.2 / int(size):
         sys.exit("the light would lie elsewhere now: bake it again")
     skins.draw_all().save(Path(folder) / "skins.png")
-    write_mesh(Path(folder), [room, rest], names)
+    write_mesh(Path(folder), made.values(), names, pivots)
 
 
-def places_of_light(o):
-    uv = np.zeros(len(o.data.loops) * 2, "f4")
-    o.data.uv_layers[1].data.foreach_get("uv", uv)
-    return uv
+def places_of_light(objects):
+    every = []
+    for o in objects:
+        every.append(np.zeros(len(o.data.loops) * 2, "f4"))
+        o.data.uv_layers[1].data.foreach_get("uv", every[-1])
+    return np.concatenate(every)
 
 
 def store(folder, light):
@@ -251,8 +304,8 @@ def store(folder, light):
     skins.draw_all().save(folder / "skins.png")
 
 
-def write_mesh(folder, objects, names):
-    """mesh.bin: per piece the plain arrays Godot's surfaces are made of; mesh.json says where each lies."""
+def write_mesh(folder, objects, names, pivots):
+    """mesh.bin: per piece the plain arrays Godot's surfaces are made of; mesh.json says where each lies, and what it turns about."""
     data, where = bytearray(), []
     for o in objects:
         mesh = o.data
@@ -275,7 +328,7 @@ def write_mesh(folder, objects, names):
             # no finer than anyone can see: corners that then agree become one
             all_ = np.concatenate([np.round(position, 4), np.round(normal, 2), np.round(detail, 3), np.round(light * 8192) / 8192, np.round(skin, 5)], 1)[tri.ravel()]
             rows, index = np.unique(all_, axis=0, return_inverse=True)
-            where.append({"piece": names[i], "at": len(data), "vertices": len(rows), "corners": len(index)})
+            where.append({"piece": names[i], "at": len(data), "vertices": len(rows), "corners": len(index), **({"pivot": pivots[names[i]]} if names[i] in pivots else {})})
             data += rows.astype("<f4").tobytes() + index.astype("<i4").tobytes()
     (folder / "mesh.bin").write_bytes(data)
     (folder / "mesh.json").write_text(json.dumps(where))

@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 
-<!-- The office in Godot, being built beside index.html and linked from nowhere (.claude-auto/PLAN.md): the plain page's
-     papers with the Godot room behind them. The head is index.html's; what differs is marked GODOT -->
+<!-- The office in Godot, being built beside index.html and linked from nowhere (.claude-auto/PLAN.md): the board on the
+     wall as the menu, the plain page's papers, and the Godot room behind both. The head is index.html's; what differs is marked GODOT -->
 
 <head>
 
@@ -17,9 +17,9 @@
     <!-- the page's scripts and styles, packed from next/ by dev/deadlock/pack.mjs, which writes this line. Each file
          is named by its content, so the files of two versions never meet: a stored page asks for its own -->
     <script>
-        window.pack = {"css":"./pack/page.261d02c0.css","start":"./pack/start.eff1e16e.js","room":["./pack/room.e2d2a93a.js","./pack/study.ca8f675c.js"],"plain":["./pack/plain.aa225214.js"],"godot":["./pack/godot.4df0054d.js"],"player":["./pack/player.c5d01482.js","./pack/study.ca8f675c.js"],"hero":["./pack/hero.996b3248.js"],"match":["./pack/match.06825351.js","./pack/study.ca8f675c.js"],"item":["./pack/item.f3d7cc98.js"]};
+        window.pack = {"css":"./pack/page.5751e2ab.css","start":"./pack/start.3937659e.js","room":["./pack/room.d3fec840.js","./pack/study.bc9969f0.js"],"plain":["./pack/plain.e597d76d.js"],"godot":["./pack/godot.c47e11ec.js"],"player":["./pack/player.0e6d8d3e.js","./pack/study.bc9969f0.js"],"hero":["./pack/hero.350903c9.js"],"match":["./pack/match.32dda3a3.js","./pack/study.bc9969f0.js"],"item":["./pack/item.e0cf274f.js"]};
         // GODOT: the engine and the room, fetched after the first paper. Written by pack.mjs too
-        window.godot = {"js":"./engine/index.js?v=e56c4043","wasm":"./engine/index.wasm.gz?v=4435809e","pck":"./web/index.pck?v=fc577be7","light":"./web/light.webp?v=3665fc1c","skins":"./web/skins.webp?v=0311d875"};
+        window.godot = {"js":"./engine/index.js?v=e56c4043","wasm":"./engine/index.wasm.gz?v=4435809e","pck":"./web/index.pck?v=7bc892b4","light":"./web/light.webp?v=4d9ad488","skins":"./web/skins.webp?v=1f00f426","still":{"wide":"./web/still-wide.webp?v=9823061e","tall":"./web/still-tall.webp?v=7548029c"}};
     </script>
     <!-- the numbers are asked for before any script or style is here: the index of the small files, then
          (first.js) the files this address reads. Beside them comes what this address is drawn with.
@@ -61,6 +61,14 @@
             const kind = /^#\/(player|hero|match|item)\//.exec(location.hash)?.[1];
             // GODOT: the papers are always the plain page's
             const drawn = "plain";
+            // GODOT: at the board its still picture comes first, before the styles that show it (plain.js keeps the class true)
+            if(!/^#\/\w/.test(location.hash)) {
+
+                document.documentElement.classList.add("at-board");
+                for(const [shape, media] of [["wide", "(aspect-ratio >= 1/1)"], ["tall", "(aspect-ratio < 1/1)"]])
+                    tags += `<link rel="preload" as="image" fetchpriority="high" media="${media}" href="${window.godot.still[shape]}">`;
+
+            }
             window.styled = new Promise((come) => (window.styles = come));
             tags += `<link rel="stylesheet" href="${src ? "./next/css/all.css" : pack.css}" onload="styles()" onerror="styles(), missing()">`;
             tags += `<script type="module" async src="${src ? "./next/app.js" : pack.start}" onerror="missing()"><\/script>`;
@@ -71,19 +79,15 @@
         }
     </script>
 
-    <!-- GODOT: the papers lie over the room, which fades in once it is drawn -->
+    <!-- GODOT: where the leads lie on the board and the board's still picture. Written by pack.mjs from next/boardplan.js -->
+    <style id="board-plan">:root{--across:5;--up:3.08;--still-across:6.9;--still-up:4}[data-clue="heroes"]{--x:-1.2249;--y:-1.0592;--w:0.6124;--h:0.3444;--turn:0.03rad}[data-clue="players"]{--x:-0.5522;--y:-1.0994;--w:0.4418;--h:0.5351;--turn:-0.025rad}[data-clue="matches"]{--x:0.1104;--y:-1.0642;--w:0.5221;--h:0.4177;--turn:-0.035rad}[data-clue="board"]{--x:0.7731;--y:-1.0793;--w:0.5321;--h:0.4307;--turn:0.045rad}[data-clue="items"]{--x:-1.2349;--y:-0.246;--w:0.2691;--h:0.4297;--turn:-0.06rad}[data-clue="pro"]{--x:-0.5723;--y:-0.241;--w:0.502;--h:0.4157;--turn:0.035rad}[data-clue="leaderboard"]{--x:0.1104;--y:-0.256;--w:0.3494;--h:0.4659;--turn:-0.03rad}[data-clue="patches"]{--x:0.763;--y:-0.251;--w:0.3795;--h:0.4377;--turn:0.055rad}.still{background-image:url("./web/still-wide.webp?v=9823061e")}@media (aspect-ratio < 1/1){:root{--across:1.72;--up:2.86;--still-across:2.4;--still-up:4}[data-clue="heroes"]{--x:-0.3714;--y:-1.1657;--w:0.6499;--h:0.3652;--turn:0.025rad}[data-clue="players"]{--x:0.3817;--y:-1.1966;--w:0.3301;--h:0.4003;--turn:-0.025rad}[data-clue="matches"]{--x:-0.3817;--y:-0.5674;--w:0.4642;--h:0.3714;--turn:-0.03rad}[data-clue="board"]{--x:0.3714;--y:-0.5725;--w:0.4642;--h:0.3755;--turn:0.04rad}[data-clue="items"]{--x:-0.392;--y:0.0258;--w:0.2373;--h:0.3786;--turn:-0.055rad}[data-clue="pro"]{--x:0.3714;--y:0.0258;--w:0.4642;--h:0.3848;--turn:0.035rad}[data-clue="leaderboard"]{--x:-0.392;--y:0.6086;--w:0.2703;--h:0.36;--turn:-0.03rad}[data-clue="patches"]{--x:0.3817;--y:0.6086;--w:0.3115;--h:0.36;--turn:0.05rad}.still{background-image:url("./web/still-tall.webp?v=7548029c")}}</style>
+    <!-- GODOT: the film it is shot on: grain, and darker corners. Laid over the still and the room once, so it costs no drawing -->
     <style>
-        .office { opacity: 0; transition: opacity 0.6s; }
-        body[data-room="ready"] .office { opacity: 1; }
-        /* the film it is shot on: grain, and darker corners. Laid over the canvas once, so it costs no drawing */
         .office::before, .office::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
         .office::before { z-index: 1; opacity: 0.11; mix-blend-mode: overlay; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='2 0 0 0 -.5 2 0 0 0 -.5 2 0 0 0 -.5 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E"); }
         .office::after { z-index: 1; background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgb(0 0 0 / 0.6) 105%); }
-        .plain, body[data-office="plain"] .as-of { position: relative; }
-        /* (until the board itself holds them, goal 10) */
-        .plain .leads { max-width: 22rem; padding: 0 1rem; background: rgb(5 5 5 / 0.8); }
-        .pl-nav a, .pl-reels > li { background: rgb(5 5 5 / 0.75); }
-        @media (prefers-reduced-motion: reduce) { .office { transition: none; } }
+        .plain, .as-of { position: relative; }
+        html:not(.at-board) .pl-nav a, .pl-reels > li, html:not(.at-board) .plain .leads, .pl-doc > :is(h2, .pl-search) { background: rgb(5 5 5 / 0.8); }
     </style>
 
     <!-- the blacked-out suspect, drawn here so no icon is asked for (a missing one is a 404 on every load) -->
@@ -98,12 +102,19 @@
 
     <h1 class="sr-only">Deadlock: the detective's office</h1>
 
-    <!-- the Godot room draws in here, behind the papers (next/bridge.js) -->
+    <!-- the board's still picture, and over it the Godot room once it is drawn (next/bridge.js) -->
     <div
         id="office"
         class="office"
         aria-hidden="true"
-    ></div>
+    ><div class="still"></div></div>
+
+    <!-- the leads on the board: the menu. Written by pack.mjs (next/papers/clues.js) -->
+    <nav
+        id="clues"
+        class="clues"
+        aria-label="The leads on the board"
+    ><a class="clue" data-clue="heroes" href="#/heroes"><span class="clue-slip"><b>Heroes</b> <i>the line-up</i></span></a><a class="clue" data-clue="players" href="#/players"><span class="clue-slip"><b>Players</b> <i>find a name</i></span></a><a class="clue" data-clue="matches" href="#/matches"><span class="clue-slip"><b>Matches</b> <i>the projector</i></span></a><a class="clue" data-clue="board" href="#/board"><span class="clue-slip"><b>Strategy map</b> <i>the map table</i></span></a><a class="clue" data-clue="items" href="#/items"><span class="clue-slip"><b>Items</b> <i>the evidence shelf</i></span></a><a class="clue" data-clue="pro" href="#/pro"><span class="clue-slip"><b>Pro builds</b> <i>the wire</i></span></a><a class="clue" data-clue="leaderboard" href="#/leaderboard"><span class="clue-slip"><b>Leaderboard</b> <i>most wanted</i></span></a><a class="clue" data-clue="patches" href="#/patches"><span class="clue-slip"><b>Patch notes</b> <i>the typewriter</i></span></a></nav>
 
     <!-- how old the hourly numbers are, where they are shown (asof.js) -->
     <p

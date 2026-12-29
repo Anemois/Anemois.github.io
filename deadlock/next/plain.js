@@ -1,6 +1,7 @@
 // The page without the room, for a browser that can't draw 3D: the same documents, typed on the same
 // papers, on a plain dark page. Every address opens the document it opens in the office, and every
 // link stays on this page. The files on the desk come from the same kinds the office's desk uses.
+// In godot.html the home document is the board itself (#clues, css/board.css): here only the open cases are typed.
 
 import { LEADS } from "./leads.js";
 import { fileKind } from "./kinds.js";
@@ -25,6 +26,7 @@ import { matchAddress } from "./data/matchaddress.js";
 import { mapPaper } from "./papers/map.js";
 import { openCases } from "./data/cases.js";
 import { casesList } from "./papers/cases.js";
+import { placeFromHash, upFrom } from "./address.js";
 import { nameTab } from "./title.js";
 
 const nothing = (text) => `<p class="nothing" role="status">${esc(text)}</p>`;
@@ -92,10 +94,14 @@ export function openPlain({ root, caseFile }) {
 
     // ------------------------------------------------------------ the other documents
 
+    // the leads pinned on the board, where the page has it; `led`: the one followed last by the keyboard
+    const clues = document.getElementById("clues");
+    let led = null;
+
     // each: (query, rest of the address) -> HTML, now or later; `put` types an earlier version of it
     const docs = {
-        "": () => `<h2>The case files</h2>${window.godot ? "" : "<p>This browser can't draw the office in 3D, so here are its files as plain pages.</p>"}` +
-            `<ul class="leads">${LEADS.map((l) => `<li><a href="${l.href}">${esc(l.label)}</a></li>`).join("")}</ul>` + casesList(openCases()),
+        "": () => (clues && placeFromHash() === "board" ? casesList(openCases()) : `<h2>The case files</h2>${clues ? "" : "<p>This browser can't draw the office in 3D, so here are its files as plain pages.</p>"}` +
+            `<ul class="leads">${LEADS.map((l) => `<li><a href="${l.href}">${esc(l.label)}</a></li>`).join("")}</ul>` + casesList(openCases())),
 
         async heroes(query, text, put) {
 
@@ -202,6 +208,20 @@ export function openPlain({ root, caseFile }) {
     };
 
 
+    // back at the board, and once the camera is there too, the keyboard is on the lead it followed
+    function follow() {
+
+        if(!led || placeFromHash() !== "board")
+            return;
+        if(getComputedStyle(clues).visibility !== "visible")
+            return setTimeout(follow, 60);
+        if(document.activeElement === document.body)
+            led.focus({ preventScroll: true, focusVisible: true });
+        led = null;
+
+    }
+
+
     async function show({ fresh = true } = {}) {
 
         const n = ++asked;
@@ -219,6 +239,16 @@ export function openPlain({ root, caseFile }) {
             files[open].leave();
         open = kind;
         document.body.dataset.place = kind || page || "board";
+        if(clues) {
+
+            const home = placeFromHash() === "board";
+            document.documentElement.classList.toggle("at-board", home);
+            if(home)
+                follow();
+            else
+                led ||= document.activeElement?.closest?.(".clue:focus-visible") || null;
+
+        }
         const lead = { player: "players", hero: "heroes", match: "matches", item: "items" }[page] || page;
         for(const a of root.querySelectorAll(".pl-nav a[data-lead]"))
             a.dataset.lead === lead ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
@@ -296,6 +326,20 @@ export function openPlain({ root, caseFile }) {
             open ? files[open].retry() : show();
 
     });
+
+    if(clues) {
+
+        // a hand on the mouse again: the keyboard's place is no longer wanted
+        window.addEventListener("pointerdown", () => (led = null));
+        // Escape goes one step up, unless it is meant for a list, for what is typed in a field, or for the walk it ends (bridge.js)
+        window.addEventListener("keydown", (e) => {
+
+            if(e.key === "Escape" && !e.defaultPrevented && !e.target.matches?.("select") && !e.target.value && !document.body.hasAttribute("data-walk") && placeFromHash() !== "board")
+                go(upFrom());
+
+        });
+
+    }
 
     show();
     return {

@@ -72,7 +72,7 @@ opens the sources unpacked.
 
 ## The Godot room
 
-`godot.html` is the plain page with the room of `godot/` behind its papers. `next/engine.js` fetches and starts our own small engine
+`godot.html` is the board on the wall as the menu, and the plain page's papers, with the room of `godot/` behind them. `next/engine.js` fetches and starts our own small engine
 (`engine/`, made by `dev/deadlock/engine/build.sh`), `next/bridge.js` and `godot/bridge.gd` are the two ends of the line between page and room.
 
 - **What stands still has its light painted on.** `dev/deadlock/office3d/` models it (`things.py`), lights it (`lights.py`), draws its
@@ -80,6 +80,14 @@ opens the sources unpacked.
   takes a minute and is grainy, `room.py light` is the real one (12 minutes on 4 cores: look at a draft first). It writes `godot/room/still.scn`, `web/light.webp` and
   `web/skins.webp`; never edit those. All of it shares `look/still.gdshader`; a new thing is a function in `things.py`, about one
   draw call a piece. The page unpacks the two pictures (`engine.js`), as our engine can't read .webp.
+- **The board is a page first.** `next/boardplan.js` says how it is looked at and where its eight leads hang; the page's links
+  (`papers/clues.js`, `css/board.css`), the model (`things.py`) and the room's place `board` (held to it by `test/run.gd`) all go by it.
+  `web/still-wide.webp` and `still-tall.webp` are the room's own picture of it, shown until the room is there, or for good without 3D.
+  It works because the eye looks straight on from one spot: another window size is only another scale. Keep it so.
+- Two boards hang there in turn, `Still/Wide` and `Still/Tall` (a window higher than wide). `room/board.gd` holds out the lead that is
+  pointed at. The leads' pictures are drawn in `office3d/leadart.py`, their red on sheets of its own; `Look(red=True)` paints a thing red.
+- After a change to the board, in this order: `room.py light` (only if something still moved), `room.py build`, `pack.mjs`,
+  `ONLY=still node dev/deadlock/godot.mjs`, `pack.mjs`. `check.mjs` says what was forgotten.
 - **What moves** is a node of its own under `room.tscn` with an ordinary material, on layer 2: the lamps under `Lamps` shine only there, as
   strong as the painted light. Take its still twin out of `things.py` (a drawer that opens) and make the light again.
 - A place is a `Place` marker under `Places`: where the thing stands, in the same axes as its station in `next/office/`, and what has to
@@ -88,7 +96,7 @@ opens the sources unpacked.
 - `ONLY=pictures node dev/deadlock/godot.mjs` photographs the bare room from every place (`AT=`, `SIZES=`, `WALKS=desk-shelf`).
 - This renderer takes a shader's colours as a screen has them, not linear.
 - After any change in `godot/`: `python3 dev/deadlock/room.py check`. Once a goal: `room.py build`, then `pack.mjs`;
-  `dev/check.mjs` fails until then. Then `node dev/deadlock/godot.mjs`.
+  `dev/check.mjs` fails until then. Then the stills (above) and `node dev/deadlock/godot.mjs`.
 - The engine has no physics, navigation or large interface nodes: a script that names one passes `check` and
   fails in the browser.
 - **The loop stands still unless something moves.** Godot draws only what changed; ten loops without a picture or a

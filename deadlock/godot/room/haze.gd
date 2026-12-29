@@ -12,7 +12,7 @@ const BACK := -2.98
 ## where a bare lamp glows, how wide and how strongly
 const LAMPS: Array[Array] = [
 	[Vector3(-0.35, 1.12, 1.24), Vector2(0.9, 0.65), 0.36],
-	[Vector3(0, 2.74, -2.70), Vector2(1.15, 0.5), 0.16],
+	[Vector3(0, 2.91, -2.70), Vector2(1.15, 0.5), 0.16],
 	[Vector3(-1.75, 2.27, 4.0), Vector2(0.6, 0.6), 0.22],
 	[Vector3(3.06, 1.48, -2.96), Vector2(0.85, 1.0), 0.10],
 ]
