@@ -1,0 +1,66 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://room/camera.gd" id="1"]
+
+[sub_resource type="Environment" id="air"]
+background_mode = 1
+background_color = Color(0, 0, 0, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 1, 1, 1)
+ambient_light_energy = 0.03
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="plaster"]
+cull_mode = 1
+albedo_color = Color(0.42, 0.42, 0.42, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="shell"]
+material = SubResource("plaster")
+size = Vector3(8, 3.2, 6.5)
+
+[sub_resource type="StandardMaterial3D" id="grey"]
+albedo_color = Color(0.6, 0.6, 0.6, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="box"]
+material = SubResource("grey")
+size = Vector3(1.8, 0.8, 0.9)
+
+[node name="Room" type="Node3D"]
+
+[node name="Air" type="WorldEnvironment" parent="."]
+environment = SubResource("air")
+
+[node name="Shell" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+cast_shadow = 0
+mesh = SubResource("shell")
+
+[node name="Box" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 0.4, -0.6)
+mesh = SubResource("box")
+
+[node name="Lamp" type="SpotLight3D" parent="."]
+transform = Transform3D(0.63324, 0.52236, -0.57109, 0, 0.73789, 0.67493, 0.77396, -0.42739, 0.46726, -1.9, 3, 0.9)
+light_energy = 1.8
+light_specular = 0.2
+shadow_enabled = true
+spot_range = 9.0
+spot_angle = 52.0
+spot_angle_attenuation = 0.6
+
+[node name="Places" type="Node3D" parent="."]
+
+[node name="board" type="Marker3D" parent="Places"]
+transform = Transform3D(1, -0, 0, 0, 0.99786, 0.065433, -0, -0.065433, 0.99786, 0, 1.65, 2.9)
+
+[node name="desk" type="Marker3D" parent="Places"]
+transform = Transform3D(1, -0, 0, 0, 0.77611, 0.63059, -0, -0.63059, 0.77611, 0.3, 2, 1)
+
+[node name="Camera" type="Camera3D" parent="."]
+fov = 55.0
+near = 0.05
+far = 20.0
+current = true
+script = ExtResource("1")

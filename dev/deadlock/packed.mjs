@@ -1,4 +1,5 @@
-// Is deadlock/pack/ what dev/deadlock/pack.mjs would make of the sources as they are now? By content, not by
+// Is deadlock/pack/ what dev/deadlock/pack.mjs would make of the sources as they are now, and the Godot room
+// (deadlock/web/) what room.py would? By content, not by
 // dates, which git doesn't keep; line ends don't count, as git may change them. Needs no packages, so
 // check.mjs asks on every run, and serve.mjs when the page is opened.
 
@@ -8,8 +9,32 @@ import path from "node:path";
 
 export const REPACK = "run node dev/deadlock/pack.mjs";
 export const hashOf = (text) => createHash("sha256").update(String(text).replace(/\r\n/g, "\n")).digest("hex").slice(0, 12);
-// the line of index.html that names the packed files
+// the line of index.html and godot.html that names the packed files, and godot.html's for the engine and the room
+export const PAGES = ["index.html", "godot.html"];
 export const LINE = /window\.pack = (\{.*\});/;
+export const GODOT = /window\.godot = (\{.*\});/;
+
+
+// the engine's and the room's files as godot.html names them: a changed one has another address
+export function godotFiles(root) {
+
+    const named = (name) => `./${name}?v=${createHash("sha256").update(fs.readFileSync(path.join(root, "deadlock", name))).digest("hex").slice(0, 8)}`;
+    return {js: named("engine/index.js"), wasm: named("engine/index.wasm.gz"), pck: named("web/index.pck")};
+
+}
+
+
+// is web/index.pck older than the project it was built from? One sentence, or none
+function roomProblems(root) {
+
+    const project = path.join(root, "deadlock/godot");
+    const {from} = JSON.parse(fs.readFileSync(path.join(root, "deadlock/web/made.json"), "utf8"));
+    const now = fs.readdirSync(project, {recursive: true, withFileTypes: true}).filter((f) => f.isFile()).map((f) => path.relative(project, path.join(f.parentPath, f.name)).split(path.sep).join("/"))
+        .filter((name) => !/(^|\/)\.|^test\//.test(name));
+    const old = [...new Set([...now, ...Object.keys(from)])].filter((name) => !now.includes(name) || from[name] !== hashOf(fs.readFileSync(path.join(project, name), "utf8")));
+    return old.length ? [`deadlock/web/index.pck is older than its project (${old.slice(0, 3).join(", ")}): run python3 dev/deadlock/room.py build, then node dev/deadlock/pack.mjs`] : [];
+
+}
 
 
 // what is wrong with the pack, one sentence each; none when it is up to date
@@ -37,8 +62,11 @@ export function packProblems(root) {
     for(const name of fs.readdirSync(at("pack")))
         if(name !== "made.json" && !made.files[name])
             said.push(`deadlock/pack/${name} belongs to no page: delete it, or ${REPACK}`);
-    if(fs.readFileSync(at("index.html"), "utf8").match(LINE)?.[1] !== JSON.stringify(made.page))
-        said.push(`deadlock/index.html doesn't name the packed files: ${REPACK}`);
-    return said;
+    for(const page of PAGES)
+        if(fs.readFileSync(at(page), "utf8").match(LINE)?.[1] !== JSON.stringify(made.page))
+            said.push(`deadlock/${page} doesn't name the packed files: ${REPACK}`);
+    if(fs.readFileSync(at("godot.html"), "utf8").match(GODOT)?.[1] !== JSON.stringify(godotFiles(root)))
+        said.push(`deadlock/godot.html doesn't name the engine and the room as they are: ${REPACK}`);
+    return said.concat(roomProblems(root));
 
 }

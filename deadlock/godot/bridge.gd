@@ -1,0 +1,69 @@
+extends Node
+## The room's end of the line to the page (deadlock/next/bridge.js is the other end).
+## One message is one line of JSON: {"is": "go", "place": "desk"}.
+##   to the room:    go {place, cut}, skip
+##   from the room:  ready, arrived {place}, still
+## After "still" the page stops the engine's loop; any message starts it again.
+
+signal told(message: Dictionary)
+signal said(message: Dictionary)
+
+## loops without a new picture before the room calls itself still
+const QUIET := 10
+
+var _page: JavaScriptObject
+# the page holds only a number for this callback: let go of it, and the line is dead
+var _ear: JavaScriptObject
+var _heard: Array[Dictionary] = []
+var _due: Array[Dictionary] = []
+var _drawn := -1
+var _quiet := 0
+
+
+func _ready() -> void:
+	if OS.has_feature("web"):
+		_page = JavaScriptBridge.get_interface("room")
+		_ear = JavaScriptBridge.create_callback(func(args: Array) -> void: hear(args[0]))
+		_page.listen(_ear)
+	await RenderingServer.frame_post_draw
+	say("ready")
+
+
+func say(what: String, more := {}) -> void:
+	var message := {"is": what}
+	message.merge(more)
+	said.emit(message)
+	if _page:
+		_page.hear(JSON.stringify(message))
+
+
+func hear(line: String) -> void:
+	var message: Variant = JSON.parse_string(line)
+	if message is Dictionary:
+		_heard.append(message)
+		_quiet = 0
+
+
+func _process(_delta: float) -> void:
+	# A message waits one loop: the first loop after a stop is told of all the time that went by, and a
+	# move that began in it would jump ahead.
+	var now := _due
+	_due = _heard
+	_heard = []
+	for message in now:
+		told.emit(message)
+	_watch(not now.is_empty() or not _due.is_empty())
+
+
+## Says "still" once nothing is drawn and nothing is on its way. Godot draws only when something changed
+## (low processor mode), so whatever moves in the room keeps it awake by itself.
+func _watch(busy: bool) -> void:
+	var drawn := Engine.get_frames_drawn()
+	if busy or drawn != _drawn or not get_tree().get_processed_tweens().is_empty():
+		_drawn = drawn
+		_quiet = 0
+		return
+	_quiet += 1
+	if _quiet == QUIET:
+		_quiet = 0
+		say("still")

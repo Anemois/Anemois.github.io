@@ -196,13 +196,14 @@ XR, network or large interface nodes. The office never needs them.
 deadlock/index.html        the page: still, leads, first requests
 deadlock/next/             data/ match/ papers/ css/ stay; app.js, casefile.js, bridge.js change; office/ goes at the swap
 deadlock/godot/            the project
-  main.tscn, bridge.gd     starts, listens, reports
+  main.tscn, bridge.gd     starts, listens, reports, says when it is still
   room/                    walls, light, camera and its places
   stations/<name>/         one folder an object: scene, script, its animation
   look/                    materials and shaders: greys, stamp red, paper, blinds
   test/run.gd              as in dev/godot/readme.md
 deadlock/web/              the export: index.pck (under 1.5 MB)
-deadlock/engine/           the small engine
+deadlock/engine/           the small engine; next/engine.js fetches, starts and stops it
+dev/deadlock/room.py       checks and builds the project
 dev/deadlock/speed.mjs     the numbers in this plan
 dev/deadlock/godot.mjs     the browser test of the room
 ```
@@ -233,7 +234,7 @@ Checked with `speed.mjs` on the same recording. A goal that breaks its line isn'
 | First download | 5.1 MB (10.1 stock) against 0.5 MB for the whole three.js page | page and papers never wait for it; small build; kept after that; not loaded on Save-Data or by a browser without WebGL 2 |
 | Text in the room | can't be selected or read out, no Chinese | all reading is HTML; names on folder tabs are HTML labels placed by the room |
 | Screen readers, keyboard | a canvas is one blank to them | every object that opens something has a real link or button in the page, in the same order |
-| Phones | memory (to be measured in goal 8), heat, small screens | leads and papers first; the room starts by a tap on phones with 4 GB or less; half resolution while moving |
+| Phones | memory (goal 8, empty room at 1440 px, drawn in software: about 160 MB more than the papers alone), heat, small screens | leads and papers first; the room starts by a tap on phones with 4 GB or less; half resolution while moving |
 | iPhones | Godot is weakest in Safari, and we can't test it here | the page works without the room; if the room isn't ready in 15 s it is dropped for that visit. Ask the owner or a friend to try one |
 | Building | the engine and the .pck are made, not written; diffs can't be read | recipes in the repo; `.pck` rebuilt at most once a goal |
 
@@ -304,7 +305,13 @@ Checked with `speed.mjs` on the same recording. A goal that breaks its line isn'
 8. **The small engine and an empty room.** The engine from `dev/deadlock/engine/`, `kit.py` able to build a project outside
    `games/`, `godot.html` with loader and bridge. Done when: a grey box appears behind working papers, the engine is under
    5.5 MB gzipped, a message goes both ways, the page works with the engine blocked, and nothing is drawn at rest (counted; in
-   the test Godot's loop kept running 60 times a second even with low processor mode, so it has to be stopped). Status: open
+   the test Godot's loop kept running 60 times a second even with low processor mode, so it has to be stopped). Status: done
+   Dec 29, on claude-auto. Engine 5.16 MB, room 21 KB; first picture 1.7 to 2.3 s after a first visit at 50 Mbit/s, 0.8 s after
+   that, 6.5 and 2.4 s on a phone's line (drawn in software here). Changes to the text above: the line also has `still` from
+   the room, on which the page stops the loop, and no `rest`; `show`, `picked` and `paper` come with the goals that need them. The
+   engine starts only once the open file is all in, as starting it holds the page up (a match was whole after 2.1 s, not 0.9). The 15 seconds of
+   patience count from when its files are there, so a slow line only gets the room later. `kit.py` is untouched:
+   `dev/deadlock/room.py` lends it the project
 9. **The room.** Walls, window with blinds, desk, lamp, cabinet, hanging lamp; noir light; camera places and moves with
    skip, cut and reduced motion. Done when: the pictures at 1440 and 390 px read as a detective's office beside the
    three.js one, under 60 draw calls, and every pair of places can be travelled and interrupted. Status: open

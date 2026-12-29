@@ -62,6 +62,8 @@ Opening the site with `?dev` in the address puts the running AneCrawler at
 | `node dev/deadlock/speed.mjs` | how fast the Deadlock page gets its data, screen by screen, cold and warm, with a fresh and an old hourly file; records the real answers once and plays them back (`ONLY=`, `AGES=`, `SLOW=1`, `NOGL=1`, `LIST=1`: see the file) |
 | `PACK_DIR=<folder> node dev/deadlock/pack.mjs` | pack the Deadlock page's scripts and styles into `deadlock/pack/` and name them in `deadlock/index.html`, after every change in `deadlock/next/`; the folder holds rollup and esbuild: `npm i --prefix <folder> rollup@5 esbuild@0.28` (2 seconds) |
 | `node dev/deadlock/update.mjs` | a stored or open Deadlock page meets the next version of its packed files: opened again once, never two versions, no circle of reloads (15 seconds) |
+| `python3 dev/deadlock/room.py check` (or `build`) | the Deadlock office's Godot project: script errors and its own test, then `deadlock/web/index.pck`; gets Godot by itself (10 seconds) |
+| `node dev/deadlock/godot.mjs` | `deadlock/godot.html` in a browser: papers first, the room behind them, words both ways, nothing drawn at rest, the papers without the room; with the seconds to the first picture and the memory (`ONLY=room`, `rest`, `faults`, `line`; a minute) |
 | `dev/deadlock/engine/build.sh <folder>` | build the Deadlock office's own small Godot web engine (20 minutes) |
 | `node dev/deadlock/dispatch.mjs` | start the data workflow on GitHub by hand; needs a token (each run starts the next by itself, see `deadlock/hourly.mjs`) |
 

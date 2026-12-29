@@ -64,7 +64,9 @@ async function start() {
 
     }});
     window.officeData = caseFile.info;
-    const with3D = hasWebGL(), drawing = with3D ? part(() => import("./inroom.js")) : part(() => import("./plain.js"));
+    // godot.html: the plain page's papers, with the Godot room behind them once the first one is typed
+    const has3D = hasWebGL(), godot = has3D && window.godot, with3D = has3D && !godot;
+    const drawing = with3D ? part(() => import("./inroom.js")) : part(() => import("./plain.js"));
     drawing.catch(() => {});
     await pageReady();
     age = showAge(document.getElementById("as-of"), caseFile);
@@ -72,11 +74,11 @@ async function start() {
     window.addEventListener("hashchange", () => say(caseFile));
 
     const host = document.getElementById("office"), root = document.getElementById("plain");
-    // no 3D here: the same documents on a plain page
+    // no 3D here, or not yet: the same documents on a plain page
     const flat = async () => {
 
         settleAddress(caseFile, () => shown?.show());
-        host.hidden = true;
+        host.hidden = !godot;
         root.hidden = false;
         document.body.dataset.office = "plain";
         const { openPlain } = await part(() => import("./plain.js"));
@@ -89,8 +91,13 @@ async function start() {
         });
 
     };
-    if(!with3D)
+    if(!with3D) {
+
         await flat();
+        if(godot)
+            shown.typed.then(() => part(() => import("./bridge.js"))).then((m) => m.openRoom({host, files: godot, whole: shown.whole})).catch((e) => console.warn("no room:", e.message));
+
+    }
     else
         try {
 

@@ -26,6 +26,7 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `next/papers/` | Data in, HTML out. No 3D. |
 | `next/office/` | The room: camera, light, objects (`stations/`), dust, sounds. |
 | `next/css/` | One file per part; `phone.css` and `plain.css` last. |
+| `godot.html`, `godot/`, `web/`, `engine/` | The office in Godot, being built, linked from nowhere: see below. |
 | `core.js`, `compile.mjs`, `store.js`, `samples.js`, `files.js`, `answers.js`, `hourly.mjs` | The hourly data job. `core.js` is also what the office shares with it. |
 | `dlns-players.json` | The Deadlock Night Shift Steam accounts. |
 | `player.html`, `next/index.html` | Only forward old links. |
@@ -68,6 +69,21 @@ opens the sources unpacked.
   match analysis into the start. That is why `data/matchaddress.js` stands
   apart from `matchfile.js`.
 - A new page part needs a line in `PARTS` of `pack.mjs`.
+
+## The Godot room
+
+`godot.html` is the plain page with the room of `godot/` behind its papers. `next/engine.js` fetches and starts our own small engine
+(`engine/`, made by `dev/deadlock/engine/build.sh`), `next/bridge.js` and `godot/bridge.gd` are the two ends of the line between page and room.
+
+- After any change in `godot/`: `python3 dev/deadlock/room.py check`. Once a goal: `room.py build`, then `pack.mjs`;
+  `dev/check.mjs` fails until then. Then `node dev/deadlock/godot.mjs`.
+- The engine has no physics, navigation or large interface nodes: a script that names one passes `check` and
+  fails in the browser.
+- **The loop stands still unless something moves.** Godot draws only what changed; ten loops without a picture or a
+  running tween, and the room says `still` and the page stops it. Move things with tweens, not in `_process` with pauses. A
+  shader that reads `TIME` or a running particle node keeps it awake for good.
+- Whatever starts a move from the page is a message, as only that (or another window size) wakes the loop.
+- The papers never wait: the engine is fetched after the first paper and started once the file is all in.
 
 ## Where the data comes from
 
@@ -112,6 +128,7 @@ node dev/deadlock/analysis.mjs          after any change in next/match, matches.
 node dev/deadlock/real.mjs [folder]     after any analysis change: real sample matches
 node dev/deadlock/study.mjs <folder>    before keeping an analysis rule: winners against losers
 node dev/deadlock/speed.mjs             after any change in what is fetched: requests, bytes, files and seconds a screen
+node dev/deadlock/godot.mjs             after any change to godot.html, godot/, bridge.js or engine.js
 node dev/deadlock/update.mjs            after any change to index.html, parts.js, kinds.js or pack.mjs: a stored page meets a new version
 ```
 

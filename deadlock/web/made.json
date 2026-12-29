@@ -1,0 +1,14 @@
+{
+ "from": {
+  "bridge.gd": "42ed39c24564",
+  "bridge.gd.uid": "a796b955e5f0",
+  "export_presets.cfg": "4268cb257551",
+  "main.gd": "d44f35d4684e",
+  "main.gd.uid": "ce621998fe8a",
+  "main.tscn": "f3835967b995",
+  "project.godot": "c9fd035a9625",
+  "room/camera.gd": "08977f2a6a70",
+  "room/camera.gd.uid": "7af32d5bb06a",
+  "room/room.tscn": "7448897ea9b0"
+ }
+}

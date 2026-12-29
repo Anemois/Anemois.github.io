@@ -43,6 +43,9 @@ export function openPlain({ root, caseFile }) {
     const ctx = { api: caseFile.api, live: (key, ask) => caseFile.cache.live(key, ask) };
     // which document is wanted: an answer to an older question is dropped
     let asked = 0, open = null, board = null, shown = null;
+    // `typed`: once the first paper can be read; `whole`: once all of it is in, or it is known that it never will be
+    const first = {}, typed = new Promise((r) => (first.typed = r)), whole = new Promise((r) => (first.whole = r));
+    const done = () => (first.typed(), first.whole());
 
 
     // ------------------------------------------------------------ the files the desk holds
@@ -53,6 +56,8 @@ export function openPlain({ root, caseFile }) {
 
             document.body.dataset.file = status;
             nameTab(sheet);
+            if(status !== "loading")
+                done();
 
         },
         focus() {},
@@ -60,6 +65,9 @@ export function openPlain({ root, caseFile }) {
 
             sheet.innerHTML = html;
             sheet.dataset.sheet = name;
+            // before that it only says what it waits for
+            if(sheet.querySelector(".page[data-sheet]"))
+                first.typed();
 
         },
     };
@@ -86,7 +94,7 @@ export function openPlain({ root, caseFile }) {
 
     // each: (query, rest of the address) -> HTML, now or later; `put` types an earlier version of it
     const docs = {
-        "": () => `<h2>The case files</h2><p>This browser can't draw the office in 3D, so here are its files as plain pages.</p>` +
+        "": () => `<h2>The case files</h2>${window.godot ? "" : "<p>This browser can't draw the office in 3D, so here are its files as plain pages.</p>"}` +
             `<ul class="leads">${LEADS.map((l) => `<li><a href="${l.href}">${esc(l.label)}</a></li>`).join("")}</ul>` + casesList(openCases()),
 
         async heroes(query, text, put) {
@@ -234,6 +242,7 @@ export function openPlain({ root, caseFile }) {
         const put = (html) => n === asked && (doc.innerHTML = html);
         const type = docs[page] || docs[""];
         put(await type(query, key, put));
+        done();
 
     }
 
@@ -290,7 +299,7 @@ export function openPlain({ root, caseFile }) {
 
     show();
     return {
-        show,
+        show, typed, whole,
         // numbers came: the page is typed again only for newer ones of its own
         refresh() {
 

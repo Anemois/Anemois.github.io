@@ -1,6 +1,6 @@
 // Packs the Deadlock page's scripts and styles (deadlock/next/, 130 files) into a few: deadlock/pack/, and
-// the line of deadlock/index.html that names them. Run it after every change in deadlock/next/ and commit what
-// it writes; dev/check.mjs fails while the pack is older than its sources.
+// the line of deadlock/index.html and godot.html that names them (in godot.html also the engine and the room).
+// Run it after every change in deadlock/next/ or deadlock/web/ and commit what it writes; dev/check.mjs fails while the pack is older than its sources.
 //
 //   npm i --prefix <folder> rollup@5 esbuild@0.28
 //   PACK_DIR=<folder> node dev/deadlock/pack.mjs
@@ -16,15 +16,15 @@ import {createRequire} from "node:module";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {brotliCompressSync, constants} from "node:zlib";
-import {LINE, hashOf} from "./packed.mjs";
+import {GODOT, LINE, PAGES, godotFiles, hashOf} from "./packed.mjs";
 
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const next = path.join(site, "deadlock/next"), out = path.join(site, "deadlock/pack"), page = path.join(site, "deadlock/index.html");
+const next = path.join(site, "deadlock/next"), out = path.join(site, "deadlock/pack");
 const nameOf = (file) => path.relative(site, file).split(path.sep).join("/");
 
 // what the page loads on its own, by the module that starts it; start is there first, always
 const START = "app.js";
-const PARTS = {"inroom.js": "room", "plain.js": "plain", "playerdesk.js": "player", "herodesk.js": "hero", "matchdesk.js": "match", "itemdesk.js": "item"};
+const PARTS = {"inroom.js": "room", "plain.js": "plain", "bridge.js": "godot", "playerdesk.js": "player", "herodesk.js": "hero", "matchdesk.js": "match", "itemdesk.js": "item"};
 const THREE = "/*! three.js, MIT License, copyright three.js authors: ../../lib/three.js */\n";
 
 
@@ -116,9 +116,14 @@ const sources = [...new Set([...bundle.watchFiles, ...Object.keys(css.metafile.i
 const made = {page: pack, files: Object.fromEntries(Object.entries(files).map(([name, text]) => [name, hashOf(text)])), from: Object.fromEntries(sources.map((name) => [name, hashOf(fs.readFileSync(path.join(site, name), "utf8"))]))};
 await bundle.close();
 
-const html = fs.readFileSync(page, "utf8");
-if(!LINE.test(html))
-    throw new Error("deadlock/index.html has no line window.pack = {...};");
+const pages = PAGES.map((name) => {
+
+    const file = path.join(site, "deadlock", name), html = fs.readFileSync(file, "utf8");
+    if(!LINE.test(html))
+        throw new Error(`deadlock/${name} has no line window.pack = {...};`);
+    return {file, html, now: html.replace(LINE, () => `window.pack = ${JSON.stringify(pack)};`).replace(GODOT, () => `window.godot = ${JSON.stringify(godotFiles(site))};`)};
+
+});
 // the folder holds nothing but what this script writes
 fs.mkdirSync(out, {recursive: true});
 for(const name of fs.readdirSync(out))
@@ -127,9 +132,9 @@ for(const name of fs.readdirSync(out))
 for(const [name, text] of Object.entries(files))
     fs.writeFileSync(path.join(out, name), text);
 fs.writeFileSync(path.join(out, "made.json"), JSON.stringify(made, null, 1) + "\n");
-const line = html.replace(LINE, () => `window.pack = ${JSON.stringify(pack)};`);
-if(line !== html)
-    fs.writeFileSync(page, line);
+for(const {file, html, now} of pages)
+    if(now !== html)
+        fs.writeFileSync(file, now);
 
 const zip = (text) => (brotliCompressSync(text, {params: {[constants.BROTLI_PARAM_QUALITY]: 5}}).length / 1024).toFixed(1);
 for(const [name, text] of Object.entries(files))

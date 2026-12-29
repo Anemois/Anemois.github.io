@@ -6,7 +6,8 @@
 //   node dev/deadlock/speed.mjs                      the table, on stdout
 //   ONLY=player,match AGES=stale node dev/deadlock/speed.mjs
 //   SLOW=1 node dev/deadlock/speed.mjs               a phone's line: 150 ms and 12 Mbit/s more, CPU 4x slower
-//   PAGE=deadlock/index.html?nogl  FILES=<folder>    another page, or data files from a folder instead of the branch
+//   PAGE=deadlock/index.html?nogl  FILES=<folder>    another page (deadlock/godot.html has the engine in its
+//                                                    last column), or data files from a folder instead of the branch
 //                                                    (record.mjs fills one); HIDE=/v2/ answers 404 for those names
 //   LATER=20                                         a third visit, the page's clock 20 minutes on: what an hour's or a player's
 //                                                    newer answers cost
@@ -85,7 +86,7 @@ function serve(own, handle) {
             return;
         if(got.etag && head["if-none-match"] === got.etag)
             return stream.respond({":status": 304, etag: got.etag, ...cors}, {endStream: true});
-        const zip = got.data.length > 200;
+        const zip = got.data.length > 200 && got.type !== "application/octet-stream";
         stream.respond({":status": got.status, "content-type": got.type || "application/json", ...(zip ? {"content-encoding": "br"} : {}), "cache-control": got.cache || "no-cache", ...(got.etag ? {etag: got.etag} : {}), ...cors});
         stream.end(zip ? br(got.data) : got.data);
 

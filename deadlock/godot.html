@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<!-- The office in Godot, being built beside index.html and linked from nowhere (.claude-auto/PLAN.md): the plain page's
+     papers with the Godot room behind them. The head is index.html's; what differs is marked GODOT -->
+
+<head>
+
+    <meta charset="UTF-8">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Deadlock - Anemois's Website</title>
+
+    <!-- the page's scripts and styles, packed from next/ by dev/deadlock/pack.mjs, which writes this line. Each file
+         is named by its content, so the files of two versions never meet: a stored page asks for its own -->
+    <script>
+        window.pack = {"css":"./pack/page.261d02c0.css","start":"./pack/start.93979da7.js","room":["./pack/room.2b29da17.js","./pack/study.f8533c6a.js"],"plain":["./pack/plain.ace751ef.js"],"godot":["./pack/godot.a956c8c1.js"],"player":["./pack/player.3dfecf92.js","./pack/study.f8533c6a.js"],"hero":["./pack/hero.9d015a67.js"],"match":["./pack/match.618a2c92.js","./pack/study.f8533c6a.js"],"item":["./pack/item.5ace1ea8.js"]};
+        // GODOT: the engine and the room, fetched after the first paper. Written by pack.mjs too
+        window.godot = {"js":"./engine/index.js?v=e56c4043","wasm":"./engine/index.wasm.gz?v=4435809e","pck":"./web/index.pck?v=43635f70"};
+    </script>
+    <!-- the numbers are asked for before any script or style is here: the index of the small files, then
+         (first.js) the files this address reads. Beside them comes what this address is drawn with.
+         ?src opens the sources in next/ as they are, for working on them -->
+    <script>
+        {
+
+            const asked = new URLSearchParams(location.search), src = asked.has("src"), pack = window.pack;
+            window.firstIndex = fetch(new URL("v2/index.json", new URL(asked.get("data") ||
+                "https://raw.githubusercontent.com/Anemois/Anemois.github.io/deadlock-data/snapshot.json", location.href)));
+            window.firstIndex.catch(() => {});
+
+            // nothing more to try: the page says so
+            window.lost = () => {
+
+                const root = document.getElementById("plain");
+                if(!root)
+                    return document.addEventListener("DOMContentLoaded", window.lost, {once: true});
+                root.hidden = false;
+                root.innerHTML = '<p class="nothing" role="status">Part of the page didn\'t come. <a href="">Reload the page</a></p>';
+
+            };
+            // A part of the page is missing. After an update a stored page names files that are gone: the page is
+            // fetched as it is now, and opened at the same address if it is another one, or if the reader asked
+            // `again`. Without a line, or while an update is still on its way, the page stays
+            let renewing = null;
+            window.renew = (again) => (renewing ||= fetch(location.href.split("#")[0], {cache: "reload"}).then((r) => (r.ok ? r.text() : "")).then((now) => {
+
+                if(!now || (!again && now.includes(JSON.stringify(pack))) || Date.now() - (sessionStorage.renewed || 0) < 10000)
+                    return;
+                sessionStorage.renewed = Date.now();
+                location.reload();
+                return new Promise(() => {});
+
+            }).catch(() => {}).finally(() => (renewing = null)));
+            window.missing = () => window.renew().then(window.lost);
+
+            let tags = "";
+            const kind = /^#\/(player|hero|match|item)\//.exec(location.hash)?.[1];
+            // GODOT: the papers are always the plain page's
+            const drawn = "plain";
+            window.styled = new Promise((come) => (window.styles = come));
+            tags += `<link rel="stylesheet" href="${src ? "./next/css/all.css" : pack.css}" onload="styles()" onerror="styles(), missing()">`;
+            tags += `<script type="module" async src="${src ? "./next/app.js" : pack.start}" onerror="missing()"><\/script>`;
+            for(const file of src ? [] : new Set([...pack[drawn], ...(pack[kind] || [])]))
+                tags += `<link rel="modulepreload" href="${file}">`;
+            document.write(tags);
+
+        }
+    </script>
+
+    <!-- GODOT: the papers lie over the room, which fades in once it is drawn -->
+    <style>
+        .office { opacity: 0; transition: opacity 0.6s; }
+        body[data-room="ready"] .office { opacity: 1; }
+        .plain, body[data-office="plain"] .as-of { position: relative; }
+        .pl-nav a, .pl-reels > li { background: rgb(5 5 5 / 0.75); }
+        @media (prefers-reduced-motion: reduce) { .office { transition: none; } }
+    </style>
+
+    <!-- the blacked-out suspect, drawn here so no icon is asked for (a missing one is a 404 on every load) -->
+    <link
+        rel="icon"
+        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23e6e3da'/%3E%3Cpath d='M9 12l2-8h10l2 8h4v2H5v-2zM10 15h12v3a6 6 0 0 1-12 0zM4 32c0-7 5-9 12-9s12 2 12 9z' fill='%23141414'/%3E%3Cpath d='M10 10h12l.4 2H9.6z' fill='%239e1b1b'/%3E%3C/svg%3E"
+    >
+
+</head>
+
+<body>
+
+    <h1 class="sr-only">Deadlock: the detective's office</h1>
+
+    <!-- the Godot room draws in here, behind the papers (next/bridge.js) -->
+    <div
+        id="office"
+        class="office"
+        aria-hidden="true"
+    ></div>
+
+    <!-- how old the hourly numbers are, where they are shown (asof.js) -->
+    <p
+        id="as-of"
+        class="as-of"
+        hidden
+    ></p>
+
+    <!-- every document, laid flat over the room (next/plain.js) -->
+    <main
+        id="plain"
+        class="plain"
+        hidden
+    ></main>
+
+</body>
+
+</html>

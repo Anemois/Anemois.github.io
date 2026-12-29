@@ -19,8 +19,8 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   page errors.
 - `pack.mjs` needs `npm i --prefix /tmp/pw rollup@5 esbuild@0.28`; it looks in `PLAYWRIGHT_DIR` too.
 - `pages.mjs` waits half a second for the browser's store, so on a crowded machine a stored file may be asked for again: two at a time at most.
-- `python3 dev/godot/kit.py setup` gets Godot in seconds. The small web engine, ready built, is in
-  `/mnt/project-files/deadlock-auto/engine/` (`index.js`, `index.wasm.gz`); its recipe is `dev/deadlock/engine/`.
+- `python3 dev/deadlock/room.py check` gets Godot in seconds. The small web engine is in `deadlock/engine/`; its recipe is
+  `dev/deadlock/engine/`.
 - `speed.mjs` keeps its recorded answers in `/tmp/deadlock-speed` (`TAPE=`), a new recording per sandbox: compare two
   versions on the same recording. Playwright's `route` switches the HTTP cache off, so the script doesn't use it.
 - A folder of real small files for `FILES=`: `git archive origin/deadlock-data | tar -x -C <folder>`, then
@@ -36,6 +36,11 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 8: the small engine and an empty room.** `godot.html` (linked from nowhere): the plain page's papers, a grey box in a dark
+  room behind them. Same recording: papers as fast as on `index.html` (board, line-up, hero, player, match); the engine is fetched after the first paper and started once
+  the file is all in. Room after 1.7 to 2.3 s (50 Mbit/s), again 0.8; a phone's line 6.5 and 2.4 s; engine 5.16 MB gzipped, about 160 MB of
+  memory more. At rest no draw and no loop. New: `room.py` (check, build), `godot.mjs`; `check.mjs` knows an old `.pck`. For goal 9:
+  `room/camera.gd` walks to any Marker3D under `Places`; an address without one is the board.
 - **Dec 29, goal 7: few files.** `dev/deadlock/pack.mjs` packs `next/` into `deadlock/pack/`: css, start, room or plain, one script a
   kind of file. Same recording, first visit: 4 to 6 files, 74 to 105 KB before something useful (137, 468 KB); on a phone's line lists and
   heroes 0.7 s (1.2), a match 0.8 (1.3), a player still 1.4, as the API's list of games is the wait. The other kinds' scripts come once the
@@ -59,8 +64,3 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   on small files (`SMALL=0` without). On a phone's line the 133 script and style files are what is left: goal 7. Fixed on the way: a match
   opened by its address didn't know item prices, so its lanes had no first big items. Seen: two builds with the same record swap
   places from call to call. For goals 5 and 6: `caseFile.load(NEEDS.heroes(ids))`; `typical/<rank>` has no reader yet.
-- **Dec 29, goal 3: the job answers in advance.** `deadlock/answers.js` asks, `v2.js` packs, `dev/deadlock/answers.mjs` holds
-  every answer against the page's own calls (fake API, or `REAL=1` on a recording). The API was slow that evening: the old
-  job took 95 s there, now 57 (first run) and 52 (usual; 40 calls, were 24), as calls go four at a time. The answers get 25 s in
-  all; the rest waits an hour. Zipped KB: hero 4.2 at most, pros 6.7, ladder 14.0, typical 5.6, patches 3.9. For goal 4: what
-  `unpack` gives is listed at its head; `undefined` means "not asked yet", so ask live. A hero's own ladder stays live.
