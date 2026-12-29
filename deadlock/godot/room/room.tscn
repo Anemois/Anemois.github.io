@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://room/still.scn" id="4"]
 [ext_resource type="Script" path="res://room/haze.gd" id="5"]
 [ext_resource type="Script" path="res://room/board.gd" id="6"]
+[ext_resource type="Script" path="res://stations/cabinet/cabinet.gd" id="7"]
 
 [sub_resource type="Environment" id="air"]
 background_mode = 1
@@ -27,6 +28,10 @@ environment = SubResource("air")
 
 [node name="Board" type="Node3D" parent="."]
 script = ExtResource("6")
+
+[node name="Cabinet" type="Node3D" parent="."]
+transform = Transform3D(0.996802, 0, -0.0799147, 0, 1, 0, 0.0799147, 0, 0.996802, 2.05, 0, -2.64)
+script = ExtResource("7")
 
 [node name="Haze" type="MeshInstance3D" parent="."]
 cast_shadow = 0
@@ -51,6 +56,21 @@ middle = Vector3(0, 1.17, 0.34)
 way = Vector3(0.18, -0.22, -1)
 hold = Vector2(0.6, 0.62)
 lens = 38
+tall_hold = Vector2(0.42, 0.8)
+tall_middle = Vector3(0, 1.13, 0.34)
+tall_way = Vector3(0.1, -0.16, -1)
+stand = Vector3(-0.35, 1.62, 1.7)
+
+[node name="drawer" type="Marker3D" parent="Places"]
+transform = Transform3D(0.996802, 0, -0.0799147, 0, 1, 0, 0.0799147, 0, 0.996802, 2.05, 0, -2.64)
+script = ExtResource("3")
+middle = Vector3(0, 1.28, 0.64)
+way = Vector3(0.06, -1.36, -1)
+hold = Vector2(0.62, 0.64)
+lens = 38
+tall_hold = Vector2(0.48, 0.82)
+tall_middle = Vector3(0, 1.28, 0.58)
+tall_way = Vector3(0, -1.5, -1)
 stand = Vector3(-0.35, 1.62, 1.7)
 
 [node name="desk" type="Marker3D" parent="Places"]

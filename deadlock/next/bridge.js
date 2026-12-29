@@ -7,13 +7,15 @@
 
 import { fetchEngine, startEngine } from "./engine.js";
 import { placeFromHash } from "./address.js";
+import { openCabinet } from "./cabinet.js";
 
 // a room that has all its files and still doesn't draw is given up for this visit
 const PATIENCE = 15000;
 
 
-// `files`: window.godot; `whole`: when the first paper is all in, as starting the engine holds the page up. Done when the room is there, fails when it never will be
-export async function openRoom({ host, files, whole }) {
+// `files`: window.godot; `whole`: when the first paper is all in, as starting the engine holds the page up; `pages`: what
+// openPlain gave, for the objects that show a page's document themselves. Done when the room is there, fails when it never will be
+export async function openRoom({ host, files, whole, pages, caseFile }) {
 
     if(!window.WebGL2RenderingContext || !window.DecompressionStream || navigator.connection?.saveData)
         return;
@@ -22,7 +24,7 @@ export async function openRoom({ host, files, whole }) {
     const canvas = Object.assign(document.createElement("canvas"), { id: "room" });
     const clues = document.getElementById("clues");
     // `over`: the lead under the pointer or finger, `out`: the one the room holds out
-    let engine = null, ear = null, place = null, gone = false, over = "", out = "";
+    let engine = null, ear = null, place = null, gone = false, over = "", out = "", cabinet = null;
 
     const tell = (is, more) => {
 
@@ -32,7 +34,7 @@ export async function openRoom({ host, files, whole }) {
     };
     const go = (cut) => {
 
-        const to = placeFromHash();
+        const at = placeFromHash(), to = at === "cabinet" ? cabinet.place() : at;
         if(to === place)
             return;
         delete document.body.dataset.at;
@@ -60,7 +62,13 @@ export async function openRoom({ host, files, whole }) {
     const hands = [[clues, "pointerover", pointed], [clues, "pointerout", pointed], [clues, "focusin", point], [clues, "focusout", () => setTimeout(point)],
         [window, "pointerdown", hurry], [window, "keydown", hurry]];
     const walk = () => go(matchMedia("(prefers-reduced-motion: reduce)").matches);
-    const wake = () => engine.run();
+    const wake = () => {
+
+        engine.run();
+        // (what lies at the same share of the window is not told again)
+        cabinet.lay();
+
+    };
     const close = () => {
 
         gone = true;
@@ -70,6 +78,8 @@ export async function openRoom({ host, files, whole }) {
         for(const [on, what, hand] of hands)
             on.removeEventListener(what, hand);
         canvas.remove();
+        pages.lend("players", null);
+        cabinet.close();
         delete document.body.dataset.at;
         document.body.dataset.room = "gone";
 
@@ -77,6 +87,7 @@ export async function openRoom({ host, files, whole }) {
 
     try {
 
+        cabinet = openCabinet({ caseFile, tell, go: walk });
         await new Promise((there, fail) => {
 
             const hears = {
@@ -90,6 +101,7 @@ export async function openRoom({ host, files, whole }) {
                     point();
 
                 },
+                papers: (m) => cabinet.lay(m),
                 still: () => engine?.stop(),
             };
             window.room = { listen: (callback) => (ear = callback), hear: (line) => {
@@ -127,6 +139,7 @@ export async function openRoom({ host, files, whole }) {
     for(const [on, what, hand] of hands)
         on.addEventListener(what, hand);
     document.body.dataset.room = "ready";
+    pages.lend("players", cabinet);
     point();
 
 }

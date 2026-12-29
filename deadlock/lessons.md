@@ -95,6 +95,8 @@ history.md and one short rule here.
   null), and within Eternus it is off (`badgeAfter`). A game's details come minutes to days after its line.
 - A fake API agrees with whatever the code expects. Hold a rewritten question against the old page on two or
   three real players, line by line (`BEFORE=` in `pages.mjs`): that found the wrong ranks.
+- A search starts to move before its answer is there, and is asked in the first pause of the typing. Eight seconds without an
+  answer is told as a failed one: the client's own retries go on for half a minute.
 - What a late answer types is read again at that moment. Names or items read when the question went out may be from
   before the items came ("Hero 79", buy times against the wrong builds).
 - "Not asked yet" and "there is none" are two answers. A file that mixes them makes a page say something false.

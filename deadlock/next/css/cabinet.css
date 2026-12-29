@@ -1,0 +1,439 @@
+/* The filing cabinet in godot.html: the label card that is typed on, the folders' tabs, the card that says nobody was
+   found (cabinet.js). Paper and steel are drawn by the room; here is the ink. Every piece has a size of its own, 1600 px
+   a metre, and is laid on the room as a whole (lay.js): sizes in here are not the ones on the screen, those are about half
+   on a phone and nine tenths on a desktop. */
+
+.cabinet {
+
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    color: #141414;
+
+}
+
+
+.cabinet[hidden] {
+
+    display: none;
+
+}
+
+
+.at-station .pl-nav,
+.at-station .as-of {
+
+    display: none;
+
+}
+
+
+.cab-back {
+
+    position: absolute;
+    top: 0.8rem;
+    left: 0.8rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid #555;
+    background: rgb(5 5 5 / 0.8);
+    color: #e8e6e0;
+    font-size: 0.85rem;
+    text-decoration: none;
+    pointer-events: auto;
+
+}
+
+
+.cab-back:is(:hover, :focus-visible) {
+
+    border-color: #9e1b1b;
+    color: #fff;
+    outline: none;
+
+}
+
+
+.cab-card,
+.cab-pull,
+.cab-tab,
+.cab-slip {
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    margin: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    transform-origin: 0 0;
+    pointer-events: auto;
+    visibility: hidden;
+    opacity: 0;
+
+}
+
+
+.cabinet .laid {
+
+    visibility: visible;
+    opacity: 1;
+    transition: opacity 0.1s;
+
+}
+
+
+/* ------------------------------------------------------------ the card on the drawer */
+
+.cab-card {
+
+    width: 480px;
+    height: 128px;
+
+}
+
+
+.cab-card input {
+
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0 64px 0 28px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: #111;
+    font: 700 42px / 1 "Courier New", Courier, monospace;
+    outline: none;
+    appearance: none;
+
+}
+
+
+.cab-card input::placeholder {
+
+    color: #55524c;
+    font-weight: 400;
+    font-size: 34px;
+    opacity: 1;
+
+}
+
+
+.cab-card input::-webkit-search-cancel-button {
+
+    display: none;
+
+}
+
+
+/* the card has the keyboard: a line of stamp red to write on */
+.cab-card::before {
+
+    content: "";
+    position: absolute;
+    inset: auto 28px 24px;
+    height: 3px;
+    background: #5e5b54;
+
+}
+
+
+.cab-card:focus-within::before {
+
+    height: 5px;
+    background: #b3231f;
+
+}
+
+
+.cab-enter {
+
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 74px;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #111;
+    font: 700 46px / 1 "Courier New", Courier, monospace;
+    cursor: pointer;
+
+}
+
+
+.cab-enter::before {
+
+    content: "\2192";
+
+}
+
+
+.cab-card:has(input:placeholder-shown) .cab-enter {
+
+    visibility: hidden;
+
+}
+
+
+.cab-enter:is(:hover, :focus-visible) {
+
+    color: #b3231f;
+    outline: none;
+
+}
+
+
+.cab-pull {
+
+    width: 304px;
+    height: 88px;
+    cursor: pointer;
+
+}
+
+
+/* a strip under the card: why the drawer is stuck. While it searches, a word on the card itself */
+.cab-note {
+
+    position: absolute;
+    top: calc(100% + 20px);
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 0;
+    padding: 8px 18px;
+    background: #d9d6cc;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.6);
+    font-size: 25px;
+    line-height: 1.2;
+    white-space: nowrap;
+    transform: translateX(-50%) rotate(-0.6deg);
+
+}
+
+
+.cab-note:has(span:empty) {
+
+    background: none;
+    box-shadow: none;
+
+}
+
+
+.cab-card[data-status="searching"] .cab-note {
+
+    top: 44px;
+    right: 26px;
+    left: auto;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    transform: none;
+
+}
+
+
+.cab-card[data-status="searching"] .cab-enter {
+
+    display: none;
+
+}
+
+
+.cab-card[data-status="failed"] .cab-note {
+
+    width: 560px;
+    box-sizing: border-box;
+    white-space: normal;
+
+}
+
+
+.cab-again {
+
+    flex: none;
+    padding: 12px 18px;
+    border: 0;
+    background: #9e1b1b;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+
+}
+
+
+.cab-again:is(:hover, :focus-visible) {
+
+    background: #c22a24;
+    outline: 3px solid #141414;
+    outline-offset: -6px;
+
+}
+
+
+.cab-stamp,
+.cab-none {
+
+    border: 5px solid #b3231f;
+    color: #b3231f;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    transform: rotate(-7deg);
+
+}
+
+
+.cab-stamp {
+
+    position: absolute;
+    top: 14px;
+    right: 24px;
+    padding: 4px 12px;
+    font-size: 32px;
+    pointer-events: none;
+
+}
+
+
+.cab-card:not([data-status="failed"]) .cab-stamp,
+.cab-card[data-status="failed"] .cab-enter {
+
+    display: none;
+
+}
+
+
+/* ------------------------------------------------------------ the folders' tabs */
+
+.cab-tabs {
+
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+}
+
+
+.cab-tab {
+
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: 2px;
+    width: 314px;
+    height: 106px;
+    padding: 4px 16px 6px 24px;
+    /* the tab's two clipped corners */
+    clip-path: polygon(0 16px, 16px 0, 298px 0, 100% 16px, 100% 100%, 0 100%);
+    text-align: left;
+    line-height: 1.1;
+    outline: none;
+    cursor: pointer;
+
+}
+
+
+.cab-tab b {
+
+    max-width: 100%;
+    overflow: hidden;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: pre;
+
+}
+
+
+.cab-tab b.long {
+
+    display: -webkit-box;
+    font-size: 23px;
+    line-height: 1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+
+}
+
+
+.cab-tab span {
+
+    color: #33312c;
+    font-size: 25px;
+    white-space: nowrap;
+
+}
+
+
+.cab-tab:is(:hover, :focus-visible) {
+
+    box-shadow: inset 0 0 0 5px #b3231f;
+
+}
+
+
+/* ------------------------------------------------------------ nobody found */
+
+.cab-slip {
+
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 14px;
+    width: 544px;
+    height: 400px;
+    padding: 20px 44px;
+    font-size: 27px;
+    line-height: 1.3;
+    text-align: center;
+    overflow-wrap: anywhere;
+    outline: none;
+
+}
+
+
+.cab-slip p {
+
+    margin: 0;
+
+}
+
+
+.cab-none {
+
+    padding: 4px 20px;
+    font-size: 52px;
+
+}
+
+
+@media (aspect-ratio < 1/1) {
+
+    .cab-tab span {
+
+        font-size: 27px;
+
+    }
+
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    .cabinet .laid {
+
+        transition: none;
+
+    }
+
+}

@@ -37,6 +37,12 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 11: the cabinet.** The name is typed on the drawer's card, the drawer slides out, a folder a player with name and rank on its tab; board to player's file and
+  back by keyboard alone. From the last letter to twelve readable names 1.5 to 2.1 s (answers of 0.1 to 0.4 s; drawn in software, about half of it the drawer's and
+  camera's 0.8 s; the real search took 0.35 and 0.62 s from here). Room after 2.9 s (goal 10: 2.7), a phone's line 8.3 (8.1); the board's first visit 128 KB (127, budget 130: the next styles have to go into a file of their own).
+  The light was made again (13 minutes); the home view differs from goal 10's by grain only (1.1 of 255 on average, its brightness the same). New: `ONLY=cabinet` (`SOME=`), `search`, `found` in `godot.mjs`.
+  For goal 12: `_files` in `cabinet.gd` are single nodes to lift out, `pick` in `cabinet.js` knows which. Weakest: on a phone the names are small (13 to 15 px, long ones about 10). Not run: the 3D parts of
+  `office.mjs`, as today's page only got new file names and unused styles; its plain addresses pass. Seen: `godot.mjs` parts run side by side can fail on "at rest"; alone they pass.
 - **Dec 29, goal 10: the board as the menu.** Links in the page over a still picture the room took of itself; the room fades in over it. Usable after 0.1 s
   (0.5 on a phone's line), 5 files, 127 KB, 2 requests; the room after 2.7 s (goal 9 on the same machine 2.3), again 1.2 (1.1), a phone's line 8.1 and 4.0 s (8.0, 4.0;
   budget 6). 18 things more in the scene, half of them drawn; the light 13 minutes.
@@ -64,8 +70,3 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   page is calm. New test `update.mjs`: a stored page meets a new version. Haze and Infernus in `pages.mjs`: a build's win rate and items, which
   the job and the page had read at different minutes; start it right after `record.mjs`. Not run in 3D: file, cases,
   lineup, projector, shelf, wire, wanted, typewriter, table, board, phone.
-- **Dec 29, goal 6: a match in one wave.** `data/matches.js` asks for the match and, beside it, for its players' names by the match's id
-  (GraphQL); it keeps the last 60, cut to what is read (500 KB, was 1.1 MB). Same recording, first visit: 5 requests, 205 KB, readable
-  after 0.7 s, all in after 1.1 s (6, 267 KB, 3.0 s); on a phone's line 1.6 and 2.1 s; again nothing but the index. The first drawing of a long
-  sheet holds this sandbox up to 0.9 s more: `NOGL=1` measures without. Every part of `office.mjs` passes but leads, walks, drawer and air,
-  not run. Seen: `pages.mjs` has two numbers of #/hero/haze and infernus differ between small file and API, before this goal too.

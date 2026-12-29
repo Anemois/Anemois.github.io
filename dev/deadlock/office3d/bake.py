@@ -65,13 +65,13 @@ def material():
 
 
 def model():
-    """One object a group: `room` is there always, `wide` and `tall` take turns on the wall (pieces named wide/...), `rest`
-    isn't baked. Each face remembers its piece and how fine its light is."""
+    """One object a group: `room` is there always, `wide` and `tall` take turns on the wall (pieces named wide/...), `open` is
+    the drawer pulled out, there only while it is baked itself, `rest` isn't baked. Each face remembers its piece and how fine its light is."""
     room = things.build()
     names = list(dict.fromkeys(p[0] for p in room.parts))
     look, made = material(), {}
     group = lambda piece, bake: "rest" if not bake else piece.split("/")[0] if "/" in piece else "room"
-    for of in ("room", *things.PLAN, "rest"):
+    for of in ("room", *things.PLAN, "open", "rest"):
         objects = []
         for piece, mesh, fine, bake in room.parts:
             if group(piece, bake) != of:
@@ -94,14 +94,16 @@ def model():
     return made, names, room.pivots
 
 
-def hang(made, shape):
+def hang(made, shape, pulled=False):
     for name in things.PLAN:
         made[name].hide_render = name != shape
+    made["open"].hide_render = not pulled
 
 
 def look(folder, views):
     scene = fresh()
-    hang(model()[0], "wide")
+    # a view named open...: with the drawer pulled out
+    hang(model()[0], "wide", any(v.startswith("open") for v in views))
     lights.light()
     r = scene.render
     r.resolution_x, r.resolution_y, r.resolution_percentage = 720, 450, 100
@@ -171,11 +173,11 @@ def bake(folder, size=2048, samples=256):
     print(f"unwrapped: {time.time() - began:.0f} s", flush=True)
     np.save(folder / "where.npy", places_of_light(lit))
     lights.light()
-    # with the wide board on the wall: the room and that board. Then the tall one alone
+    # with the wide board on the wall: the room and that board. Then the tall one alone, and the open drawer alone
     light, there = np.zeros((size, size), "f4"), np.zeros((size, size), bool)
-    for shape in things.PLAN:
-        hang(made, shape)
-        for o in ([made["room"], made[shape]] if shape == "wide" else [made[shape]]):
+    for shape, pulled, lit_now in (("wide", False, ("room", "wide")), ("tall", False, ("tall",)), ("wide", True, ("open",))):
+        hang(made, shape, pulled)
+        for o in (made[name] for name in lit_now):
             got, here = bake_one(o, size, samples)
             light[here], there = got[here], there | here
             print(f"baked: {time.time() - began:.0f} s", flush=True)

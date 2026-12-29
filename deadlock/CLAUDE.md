@@ -20,6 +20,7 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `next/first.js`, `next/casefile.js` | The numbers, for every room: `first.js` asks for the address's files before the other scripts are in, `casefile.js` gives each screen a view of its own files and holds the API client. |
 | `next/*room.js`, `next/*desk.js`, `drawer`, `heroline`, `maptable`, `matchtable` | One file per object: joins its data, its paper and its place in the room. |
 | `next/cases.js`, `next/data/cases.js` | The files a visitor opened lately, in the rack on the desk (`dl-recent-cases` in localStorage, the flat site's own list). |
+| `next/cabinet.js`, `next/lay.js` | The Godot room's filing cabinet (the player search), and how paper is laid on the room. |
 | `next/title.js` | The page's title. |
 | `next/data/` | Everything worked out from the API and the snapshot. No DOM, runs in Node. |
 | `next/match/` | The match analysis, split by question; `analyse.js` joins it. No DOM. |
@@ -88,6 +89,15 @@ opens the sources unpacked.
   pointed at. The leads' pictures are drawn in `office3d/leadart.py`, their red on sheets of its own; `Look(red=True)` paints a thing red.
 - After a change to the board, in this order: `room.py light` (only if something still moved), `room.py build`, `pack.mjs`,
   `ONLY=still node dev/deadlock/godot.mjs`, `pack.mjs`. `check.mjs` says what was forgotten.
+- **An object that shows a page itself** (`next/cabinet.js` with `godot/stations/cabinet/`, the first one): `plain.js` lends it
+  the page's address (`lend`), so its paper isn't typed while the room is there, and comes back if the room goes. The room moves
+  things and says with every picture where they lie (`papers`: four corners each, as shares of the window); `next/lay.js` bends
+  the HTML onto them. Text has a size of its own, 1600 px a metre, never one worked out from the window. What is covered
+  is told as `[]`, as HTML would lie over whatever covers it.
+- **The cabinet's drawer** is modelled twice over: its front shut, with the room, and the box behind it pulled out (group `open` in
+  `bake.py`), each lit as it is seen. The folders have no painted light (`stations/cabinet/folder.gdshader`). New parts
+  go last in `things.py`: `shapes.chance` gives every part its place on its skin in turn, and one more in the middle changes all after it.
+  `beam` in `still.gdshader` is a lamp that is on only for whoever stands there, so the home view stays as it is.
 - **What moves** is a node of its own under `room.tscn` with an ordinary material, on layer 2: the lamps under `Lamps` shine only there, as
   strong as the painted light. Take its still twin out of `things.py` (a drawer that opens) and make the light again.
 - A place is a `Place` marker under `Places`: where the thing stands, in the same axes as its station in `next/office/`, and what has to

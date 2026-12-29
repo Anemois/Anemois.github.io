@@ -96,7 +96,7 @@ async function start() {
 
         await flat();
         if(godot)
-            shown.typed.then(() => part(() => import("./bridge.js"))).then((m) => m.openRoom({host, files: godot, whole: shown.whole})).catch((e) => console.warn("no room:", e.message));
+            shown.typed.then(() => part(() => import("./bridge.js"))).then((m) => m.openRoom({host, files: godot, whole: shown.whole, pages: shown, caseFile})).catch((e) => console.warn("no room:", e.message));
 
     }
     else

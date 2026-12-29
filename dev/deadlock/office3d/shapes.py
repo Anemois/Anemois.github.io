@@ -79,7 +79,7 @@ class Room:
 
     # ------------------------------------------------------------ shapes
 
-    def box(self, size, look, at=(0, 0, 0), turn=(0, 0, 0), round=0.0, grain=None, steps=1, taper=None):
+    def box(self, size, look, at=(0, 0, 0), turn=(0, 0, 0), round=0.0, grain=None, steps=1, taper=None, bake=True):
         bm = bmesh.new()
         bmesh.ops.create_cube(bm, size=1)
         for v in bm.verts:
@@ -89,7 +89,7 @@ class Room:
                 v.co.z *= taper
         if round:
             bmesh.ops.bevel(bm, geom=bm.edges[:], offset=round, segments=steps, profile=0.5, affect="EDGES", clamp_overlap=True)
-        return self.add(bm, look, at, turn, grain or "xyz"[max(range(3), key=lambda i: size[i])])
+        return self.add(bm, look, at, turn, grain or "xyz"[max(range(3), key=lambda i: size[i])], bake=bake)
 
     def plane(self, w, h, look, at=(0, 0, 0), turn=(0, 0, 0), rect=None, cuts=0, sag=None, cut=None, **more):
         """A card facing +z. `rect`: the part of its skin it shows (x0, y0, x1, y1 from the top left);
@@ -126,6 +126,18 @@ class Room:
                     bm.faces.new([points[p] for p in ((a, c), (b, c), (b, d), (a, d))])
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
         return self.add(bm, look, slip=(0, 0))
+
+    def cutout(self, edge, thick, look, at=(0, 0, 0)):
+        """A sheet of card cut along `edge` ((x, y)..., against the clock), `thick` toward the viewer. Not baked."""
+        bm = bmesh.new()
+        front = [bm.verts.new((x, y, thick)) for x, y in edge]
+        back = [bm.verts.new((x, y, 0)) for x, y in edge]
+        bm.faces.new(front)
+        bm.faces.new(back[::-1])
+        for i, v in enumerate(front):
+            j = i - 1
+            bm.faces.new((front[j], back[j], back[i], v))
+        return self.add(bm, look, at, bake=False)
 
     def disc(self, radius, look, at, rect, sides=36):
         """A round card facing +z."""

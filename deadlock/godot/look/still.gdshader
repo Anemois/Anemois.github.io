@@ -21,6 +21,9 @@ const float HUSHED = 0.42;
 // the depth of the cork of the board that hangs there
 uniform float glint_floor = -2.955;
 
+// a lamp turned on for whoever stands there (stations/cabinet/): where it shines, and how far it is on
+uniform vec4 beam = vec4(0.0);
+
 // what is mirrored in varnish and brass: middle and half size of the door's pane, the light over the board, the window
 const vec3 PANE = vec3(3.06, 1.48, -3.03);
 const vec2 PANE_HALF = vec2(0.32, 0.50);
@@ -59,6 +62,11 @@ void fragment() {
 		vec2 out_of = abs(at.xy - lifted.xy - vec2(0.022, -0.04)) - lifted.zw;
 		float shade = at.z < glint_floor ? 1.0 - 0.8 * smoothstep(0.035, -0.03, max(out_of.x, out_of.y)) : 1.0;
 		lit = mix(lit, (lit * mix(HUSHED, 1.0, min(pool * 3.0, 1.0)) + GLINT * pool) * shade, glint.w);
+	}
+
+	if (beam.w > 0.0) {
+		vec3 off = at - beam.xyz;
+		lit *= 1.0 + 1.35 * beam.w * exp(-dot(off, off) * 7.0);
 	}
 
 	float pattern = texture(skins, vec3(UV, skin)).r;

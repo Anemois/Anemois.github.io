@@ -8,10 +8,11 @@
 //
 //   ONLY=pictures node dev/deadlock/godot.mjs   no test: the bare room from every place and halfway between some, to look at
 //   ONLY=visitor node dev/deadlock/godot.mjs    no test: the board with a lead pointed at (POINT=players), and the walk from it
+//   ONLY=search node dev/deadlock/godot.mjs     no test: the filing cabinet at every step of a search (STEPS=type,twelve)
 //   ONLY=still node dev/deadlock/godot.mjs      no test: takes the board's still pictures (deadlock/web/still-*.webp) with the room as it is;
 //                                           after every `room.py build`, with pack.mjs before and after
 //   node dev/deadlock/godot.mjs             about a minute; pictures in /tmp/office-shots (SHOTS=)
-//   ONLY=room|rest|faults|line node ...     one part; line: seconds to the first picture, and the memory it takes
+//   ONLY=room|cabinet|rest|faults|line node ...  one part; found: from the last letter of a name to its folders; line: seconds to the first picture, and the memory it takes
 //
 // The numbers on the papers are made up (mock-api.mjs through the hourly job). Needs Playwright
 // (PLAYWRIGHT_DIR, dev/readme.md). The room's own test, without a browser: python3 dev/deadlock/room.py check.
@@ -41,8 +42,13 @@ const expect = (ok, msg) => (ok ? passed++ : (failed++, console.error("FAIL:", m
 
 const data = fs.mkdtempSync(path.join(os.tmpdir(), "godot-"));
 // `missing`: names that aren't there; `instead`: {part of a name: other content}; `unpacks`: .gz marked as a compressed answer;
-// `slow`: the API answers only once this is false; `held`: the same for the engine
-const now = {missing: null, instead: {}, unpacks: false, slow: false, held: false};
+// `slow`: the API answers only once this is false; `held`: the same for the engine; `search`: how long a search for a player
+// takes (ms); the name "down" fails
+const now = {missing: null, instead: {}, unpacks: false, slow: false, held: false, search: 150};
+// who a search finds, by what was typed; every name typed that was asked for, and when. All made up
+const NAMES = ["anemone_main", "Anem", "xX_ane_the_great_Xx", "アネモネの探偵", "ane", "anemoi of the west wind", "Ане́мон", "anemometer", "Sea Anemone 海葵", "nobody_anem", "anem.exe", "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"];
+const PEOPLE = {anem: NAMES, vesper: ["vesper_lane"], three: NAMES.slice(0, 3), six: NAMES.slice(0, 6)};
+let searched = [];
 let sent = [];
 const zipped = new Map();
 const small = (file, body) => zipped.get(file) || zipped.set(file, brotliCompressSync(body, {params: {[constants.BROTLI_PARAM_QUALITY]: 5}})).get(file);
@@ -51,6 +57,14 @@ const server = http.createServer(async (req, res) => {
     const name = decodeURIComponent(new URL(req.url, "http://x").pathname);
     while((now.slow && name.startsWith("/api/")) || (now.held && name.includes("/engine/")))
         await wait(50);
+    if(name === "/api/v1/players/steam-search") {
+
+        const q = new URL(req.url, "http://x").searchParams.get("search_query");
+        searched.push({q, t: Date.now()});
+        await wait(now.search);
+        return q === "down" && !PEOPLE.down ? res.writeHead(500).end() : res.writeHead(200, {"content-type": "application/json"}).end(JSON.stringify((PEOPLE[q] || []).map((personaname, i) => ({account_id: 1000 + i, personaname, last_team_avg_badge: [114, 96, 0, 72, 55, 101, 34, 86, 0, 63, 115, 42][i]}))));
+
+    }
     const file = name.startsWith("/raw/") ? path.join(data, name.slice(5)) : path.join(site, name);
     if(now.missing?.test(name) || !fs.existsSync(file) || fs.statSync(file).isDirectory())
         return res.writeHead(404).end();
@@ -117,7 +131,7 @@ async function launch() {
 // In the page, before its scripts: every picture drawn, every turn of a loop, the engine's memory, and when things came
 function count() {
 
-    const seen = window.seen = {draws: 0, turns: 0, memory: null, paper: null, room: null};
+    const seen = window.seen = {draws: 0, turns: 0, memory: null, paper: null, room: null, walk: 0, at: {}, laid: {}};
     for(const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "clear"]) {
 
         const real = WebGL2RenderingContext.prototype[name];
@@ -130,7 +144,8 @@ function count() {
 
     }
     const frame = window.requestAnimationFrame;
-    window.requestAnimationFrame = (f) => frame((t) => (seen.turns++, f(t)));
+    // `seen.until`: the picture for which this says yes stays: no turn after it
+    window.requestAnimationFrame = (f) => (seen.stop ||= !!seen.until?.() ) ? 0 : frame((t) => (seen.turns++, f(t)));
     const make = WebAssembly.instantiate;
     WebAssembly.instantiate = async (...a) => {
 
@@ -143,6 +158,12 @@ function count() {
 
         seen.paper ??= document.querySelector("#plain table, #plain .leads, .page[data-sheet]") && performance.now();
         seen.room ??= document.body?.dataset.room === "ready" ? performance.now() : null;
+        // when the camera last arrived at each place, and when so many folders first had their names
+        const at = document.body?.dataset.at, laid = document.querySelectorAll(".cab-tab.laid").length;
+        if(at !== seen.last)
+            seen.at[seen.last = at] = performance.now();
+        if(laid)
+            seen.laid[laid] ??= performance.now();
 
     }).observe(document, {childList: true, subtree: true, attributes: true});
 
@@ -177,7 +198,7 @@ async function rest(tab, ms = 2000) {
 
         const before = seen.turns;
         // (longer than one picture takes here, drawn in software; the first of a move may take longer still)
-        await new Promise((r) => setTimeout(r, 1500));
+        await new Promise((r) => setTimeout(r, 2200));
         return seen.turns === before;
 
     }, null, {timeout: 20000}).catch(() => {});
@@ -429,7 +450,7 @@ const parts = {
                         await tab.keyboard.press("Enter");
 
                     }
-                    expect(await tab.waitForFunction((h) => location.hash === h && !document.documentElement.classList.contains("at-board") && document.querySelector(".pl-doc").textContent.trim(), LEADS[i].href, {timeout: 8000}).then(() => true, () => false), `${name}: ${id} doesn't open`);
+                    expect(await tab.waitForFunction((h) => location.hash === h && !document.documentElement.classList.contains("at-board") && (document.querySelector(".pl-doc").textContent.trim() || document.querySelector(".cabinet:not([hidden])")), LEADS[i].href, {timeout: 8000}).then(() => true, () => false), `${name}: ${id} doesn't open`);
                     if(!blocked) {
 
                         expect(await place(tab, place_), `${name}: ${id} doesn't lead to the ${place_}`);
@@ -506,6 +527,330 @@ const parts = {
 
     },
 
+    // no test: the cabinet as a visitor sees it, at every step of a search. SIZES=, STEPS=type,half,twelve,one,none,failed,id,six
+    async search() {
+
+        const steps = (process.env.STEPS || "type,half,twelve,one,none,failed,id,six").split(",");
+        await Promise.all((process.env.SIZES || "1440x900,390x844").split(",").map(async (s) => {
+
+            const size = s.split("x").map(Number), {tab, own} = await visit("#/", {size, hasTouch: size[0] < 600});
+            expect(await room(tab), `${s}: no room`);
+            const take = (name) => tab.screenshot({path: path.join(shots, `cabinet-${name}-${size[0]}.png`)});
+            await tab.evaluate(() => (location.hash = "#/players"));
+            await place(tab, "cabinet");
+            await tab.mouse.move(5, size[1] - 5);
+            for(const step of steps) {
+
+                if(step === "type") {
+
+                    await tab.focus("#cab-name");
+                    await tab.keyboard.type("anem");
+                    await rest(tab, 0);
+                    await take(step);
+                    continue;
+
+                }
+                const text = {half: "anem", twelve: "anem", one: "vesper", none: "Nobody At All", failed: "down", id: "76561198000000000", six: "six"}[step];
+                if(step === "half") {
+
+                    // the drawer on its way, in a visit of its own: it stops there
+                    const {tab: other, own: theirs} = await visit("#/players", {size});
+                    await room(other);
+                    await other.fill("#cab-name", text);
+                    await other.waitForTimeout(700);
+                    await rest(other, 0);
+                    await other.evaluate(() => (seen.until = () => document.querySelectorAll(".cab-tab.laid").length > 3));
+                    await other.keyboard.press("Enter");
+                    await other.waitForFunction(() => seen.stop, null, {timeout: 20000}).catch(() => {});
+                    await other.waitForTimeout(300);
+                    await other.screenshot({path: path.join(shots, `cabinet-${step}-${size[0]}.png`)});
+                    await theirs.close();
+                    continue;
+
+                }
+                await tab.evaluate((h) => (location.hash = h), "#/players/" + encodeURIComponent(text));
+                await place(tab, step === "failed" ? "cabinet" : "drawer");
+                await tab.waitForTimeout(600);
+                await rest(tab, 0);
+                await take(step);
+
+            }
+            await own.close();
+
+        }));
+
+    },
+
+    // the owner's own example: the blacked-out person, the walk to the cabinet, the name on the drawer, the folders
+    async cabinet() {
+
+        const drawer = (tab, status) => tab.waitForFunction((s) => document.body.dataset.drawer === s, status, {timeout: 15000}).then(() => true, () => false);
+        const laid = (tab, n) => tab.waitForFunction((n) => document.querySelectorAll(".cab-tab.laid").length === n, n, {timeout: 15000}).then(() => true, () => false);
+        const focus = (tab) => tab.evaluate(() => document.activeElement.id || document.activeElement.dataset.id || document.activeElement.className);
+        const until = (tab, f, arg) => tab.waitForFunction(f, arg, {timeout: 15000}).then(() => true, () => false);
+
+        // by keyboard alone, from the board to a player's file and back again
+        const keyboard = async () => {
+
+            const {tab, own, errors} = await visit("#/", {size: [1000, 625]}), press = (key) => tab.keyboard.press(key);
+            expect(await room(tab), "keyboard: no room");
+            for(let n = 0; n < 9 && await tab.evaluate(() => document.activeElement?.dataset?.clue) !== "players"; n++)
+                await press("Tab");
+            await press("Enter");
+            await tab.waitForFunction(() => location.hash === "#/players");
+            expect(await until(tab, () => document.activeElement.id === "cab-name"), "keyboard: the card isn't ready to be typed on");
+            // on the way there already, and Enter before anything was asked
+            const from = searched.length;
+            await tab.keyboard.type("anem");
+            await tab.evaluate(() => (seen.at = {}));
+            await press("Enter");
+            expect(await laid(tab, 12), "keyboard: no twelve folders");
+            expect(await until(tab, () => document.activeElement.dataset.id === "1000"), `keyboard: not on the first folder but on ${await focus(tab)}`);
+            await place(tab, "drawer");
+            const t = await tab.evaluate(() => ({asked: performance.getEntriesByType("resource").filter((r) => /steam-search/.test(r.name)).map((r) => r.startTime), there: seen.at.drawer}));
+            expect(t.asked.length === 1 && t.asked[0] < t.there, `the search isn't asked while the camera moves: ${JSON.stringify(t)}`);
+            await press("ArrowDown");
+            await press("ArrowDown");
+            expect(await focus(tab) === "1002", "keyboard: the arrows don't go through the folders");
+            await press("End");
+            expect(await focus(tab) === "1011", "keyboard: End isn't the last folder");
+            await press("Home");
+            await press("ArrowUp");
+            expect(await focus(tab) === "cab-name", "keyboard: no way from the folders to the card");
+            await press("ArrowDown");
+            await press("ArrowDown");
+            await press("Enter");
+            expect(await until(tab, () => location.hash === "#/player/1001") && await place(tab, "desk"), "keyboard: Enter doesn't open the player");
+            expect(await tab.evaluate(() => document.querySelector(".cabinet").hidden), "the cabinet's papers lie over a player's file");
+            await tab.goBack();
+            expect(await laid(tab, 12) && await until(tab, () => document.activeElement.dataset.id === "1001"), `keyboard: back at the drawer it is on ${await focus(tab)}, not on the folder that was open`);
+            expect(searched.length - from === 1, `one name was asked for ${searched.length - from} times`);
+            // (an Escape on the way there would only end the walk)
+            await place(tab, "drawer");
+            await press("Escape");
+            expect(await place(tab, "cabinet") && await tab.evaluate(() => location.hash) === "#/players" && await until(tab, () => document.activeElement.id === "cab-name"), "keyboard: Escape doesn't shut the drawer");
+            await press("Escape");
+            await press("Escape");
+            expect(await place(tab, "board"), "keyboard: no way back to the board");
+            const still = await rest(tab, 500);
+            expect(!still.draws && !still.turns, "after a search the room doesn't come to rest");
+            expect(!errors.length, `keyboard: ${errors}`);
+            await own.close();
+
+        };
+
+        // each other answer says so
+        const answers = async () => {
+
+            const {tab, own, errors} = await visit("#/players", {size: [1000, 625]}), text = (css) => tab.locator(css).innerText();
+            await tab.fill("#pl-name", "half typ");
+            expect(await room(tab) && await until(tab, () => document.querySelector(".cab-card.laid") && !document.querySelector("#pl-name")), "the cabinet doesn't take over from the paper");
+            expect(await tab.inputValue("#cab-name") === "half typ", "what was typed on the paper is lost");
+            const search = async (name) => {
+
+                await tab.fill("#cab-name", name);
+                await tab.press("#cab-name", "Enter");
+
+            };
+            await search("Nobody At All");
+            expect(await drawer(tab, "none") && await until(tab, () => document.querySelector(".cab-slip.laid")), "nobody found: no card");
+            expect(/Nobody on Steam goes by .Nobody At All/.test(await text(".cab-slip")) && await laid(tab, 0), "nobody found: it doesn't say so");
+            let from = searched.length;
+            await search("https://steamcommunity.com/profiles/76561198000000000");
+            expect(await laid(tab, 1) && /Account 39734272\s+Steam id/.test(await text(".cab-tab")) && searched.length === from, "a Steam id: not one folder by its number, or a search was made");
+            expect(await tab.evaluate(() => !document.querySelector(".cab-slip.laid")), "the card for nobody stays beside a folder");
+            await search("down");
+            expect(await drawer(tab, "failed") && await place(tab, "cabinet"), "a failed search: the drawer isn't shut");
+            expect(/didn't answer/.test(await text(".cab-note")) && await tab.locator(".cab-again").isVisible() && await laid(tab, 0), "a failed search doesn't say so");
+            await tab.waitForTimeout(600);
+            let still = await rest(tab, 500);
+            expect(!still.draws && !still.turns, "a stuck drawer keeps the room awake");
+            from = searched.length;
+            PEOPLE.down = ["it works again"];
+            await tab.click(".cab-again");
+            expect(await laid(tab, 1) && searched.length === from + 1, "Try again doesn't ask again");
+            delete PEOPLE.down;
+            // left while it still searches: the late answer stays where it is
+            now.search = 1500;
+            await search("vesper");
+            await tab.waitForTimeout(300);
+            await tab.evaluate(() => (location.hash = "#/"));
+            await place(tab, "board");
+            await tab.waitForTimeout(2000);
+            expect(await tab.evaluate(() => document.body.dataset.at) === "board" && await laid(tab, 0), "a late answer pulls the camera back to the cabinet");
+            now.search = 150;
+            expect(!errors.length, `answers: ${errors}`);
+            await own.close();
+
+            // an answer that never comes, told after eight seconds
+            now.search = 25000;
+            const slow = await visit("#/players/six", {size: [1000, 625]});
+            await room(slow.tab);
+            const asked = Date.now();
+            const told = await drawer(slow.tab, "failed");
+            expect(told && Date.now() - asked < 11000, `a search without an answer: ${told ? "given up" : "still waiting"} after ${((Date.now() - asked) / 1000).toFixed(0)} s`);
+            now.search = 150;
+            await slow.own.close();
+
+        };
+
+        // the names lie on their tabs: with the ink taken off there is only bright paper right there, and something
+        // darker a little to any side. At rest and on the way
+        const onTabs = (tab, png, low = 0.9) => tab.evaluate(async ([data, low]) => {
+
+            const picture = await createImageBitmap(await (await fetch("data:image/png;base64," + data)).blob());
+            const c = new OffscreenCanvas(picture.width, picture.height).getContext("2d");
+            c.drawImage(picture, 0, 0);
+            const all = c.getImageData(0, 0, picture.width, picture.height), k = picture.width / innerWidth;
+            return [...document.querySelectorAll(".cab-tab.laid, .cab-card.laid")].map((el) => {
+
+                const m = new DOMMatrix(getComputedStyle(el).transform), w = el.offsetWidth, h = el.offsetHeight;
+                const lights = (du, dv) => {
+
+                    const got = [];
+                    for(let u = 0.08; u < 0.95; u += 0.06)
+                        for(let v = 0.12; v < low; v += 0.04) {
+
+                            const p = m.transformPoint(new DOMPoint((u + du) * w, (v + dv) * h));
+                            got.push(all.data[(Math.round(p.y / p.w * k) * all.width + Math.round(p.x / p.w * k)) * 4] || 0);
+
+                        }
+                    return got.sort((a, b) => a - b);
+
+                };
+                const here = lights(0, 0), paper = here[here.length >> 1] * (el.matches(".cab-tab") ? 0.82 : 0.75), bright = (got) => got.filter((x) => x > paper).length / got.length;
+                const on = bright(here), off = [[0.1, 0], [-0.1, 0], [0, 0.2], [0, -0.2]].filter(([a, b]) => bright(lights(a, b)) > on - 0.02).join(" ");
+                return {name: el.textContent.trim().slice(0, 12), off: on < 0.95 ? `${(on * 100).toFixed(0)}% on it` : off, box: el.getBoundingClientRect().toJSON(), tab: el.matches(".cab-tab")};
+
+            });
+
+        }, [png, low]);
+        const NOINK = ".cabinet { opacity: 0 !important } .office::before, .office::after { display: none }";
+        const tabs = async (size) => {
+
+            const name = size.join("x"), {tab, own, errors} = await visit("#/players/anem", {size, reducedMotion: "reduce"});
+            expect(await room(tab) && await laid(tab, 12), `${name}: no twelve folders`);
+            await rest(tab, 0);
+            await tab.addStyleTag({content: NOINK});
+            const at = await onTabs(tab, (await tab.screenshot()).toString("base64")), t = at.filter((x) => x.tab);
+            expect(at.length === 13 && at.every((x) => !x.off), `${name}: names beside their tabs: ${at.filter((x) => x.off).map((x) => `${x.name} ${x.off}`)}`);
+            expect(t.every(({box}) => box.x >= 0 && box.right <= size[0] && box.y >= 0 && box.bottom <= size[1]), `${name}: tabs outside the window`);
+            const low = Math.min(...t.map((x) => x.box.height)), narrow = Math.min(...t.map((x) => x.box.width));
+            console.log(`${name}: the smallest tab is ${narrow.toFixed(0)} x ${low.toFixed(0)} px`);
+            expect(low >= (size[1] < 500 ? 24 : 34) && narrow >= (size[1] < 500 ? 90 : 130), `${name}: tabs of ${narrow.toFixed(0)} x ${low.toFixed(0)} px`);
+            const cut = await tab.evaluate(() => [...document.querySelectorAll(".cab-tab b")].filter((b) => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 6).map((b) => b.textContent));
+            expect(!cut.length, `${name}: names cut off: ${cut}`);
+            expect(!errors.length, `${name}: ${errors}`);
+            await own.close();
+
+        };
+        const underway = async () => {
+
+            const {tab, own} = await visit("#/players", {size: [1440, 900]});
+            await room(tab);
+            await tab.fill("#cab-name", "anem");
+            await tab.waitForTimeout(700);
+            await rest(tab, 0);
+            await tab.evaluate(() => (seen.until = () => document.querySelectorAll(".cab-tab.laid").length > 3));
+            await tab.keyboard.press("Enter");
+            expect(await until(tab, () => seen.stop), "the drawer never opens");
+            await tab.addStyleTag({content: NOINK});
+            // (the next folder may still cover a tab's lower line, so only its upper half is looked at, and not what is under it)
+            const at = (await onTabs(tab, (await tab.screenshot()).toString("base64"), 0.55)).filter((x) => x.tab).map((x) => ({...x, off: x.off.replace(/ ?0,0\.2$/, "")}));
+            console.log(`on the way: ${at.length} names out`);
+            expect(at.length > 3 && at.length < 12 && at.every((x) => !x.off), `on the way: ${at.length} names, beside their tabs: ${at.filter((x) => x.off).map((x) => `${x.name} ${x.off}`)}`);
+            await own.close();
+
+        };
+
+        // by mouse and finger; a folder under the pointer comes up and goes down again; the room lost in the middle of it
+        const hands = async () => {
+
+            const {tab, own, errors} = await visit("#/players", {size: [1440, 900]});
+            await room(tab);
+            await tab.fill("#cab-name", "anem");
+            const pull = await tab.locator(".cab-pull").boundingBox();
+            await tab.mouse.click(pull.x + pull.width / 2, pull.y + pull.height / 2);
+            expect(await laid(tab, 12) && await place(tab, "drawer"), "the drawer's handle doesn't open it");
+            await rest(tab, 0);
+            const third = tab.locator(".cab-tab").nth(3), y = async () => (await third.boundingBox()).y, before = await y();
+            await third.hover();
+            await tab.waitForTimeout(600);
+            let still = await rest(tab, 500);
+            const up = await y();
+            expect(up < before - 5 && !still.draws && !still.turns, `the folder under the pointer doesn't come up, or stays awake: ${before} -> ${up}, ${JSON.stringify(still)}`);
+            await tab.mouse.move(3, 890);
+            await tab.waitForTimeout(600);
+            await rest(tab, 0);
+            expect(Math.abs(await y() - before) < 1, "a folder let go stays up");
+            // another window of the same shape: the names go with their tabs
+            const wide = (await third.boundingBox()).width;
+            await tab.setViewportSize({width: 1200, height: 750});
+            await tab.waitForTimeout(500);
+            await rest(tab, 0);
+            expect(Math.abs((await third.boundingBox()).width / wide - 1200 / 1440) < 0.02, "another window size: the names stay where they were");
+            await third.click();
+            expect(await until(tab, () => location.hash === "#/player/1003"), "a click doesn't open a folder");
+            await tab.goBack();
+            await laid(tab, 12);
+            await tab.evaluate(() => document.querySelector("#office canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
+            expect(await room(tab, "gone") && await paper(tab, ".pl-doc .folder") && await tab.evaluate(() => !document.querySelector(".cabinet")), "without the room the paper doesn't show the players again");
+            expect(!errors.length, `hands: ${errors}`);
+            await own.close();
+            const phone = await visit("#/players", {size: [390, 844], hasTouch: true});
+            await room(phone.tab);
+            await phone.tab.fill("#cab-name", "three");
+            const go = await phone.tab.locator(".cab-enter").boundingBox();
+            await phone.tab.touchscreen.tap(go.x + go.width / 2, go.y + go.height / 2);
+            expect(await laid(phone.tab, 3), "a finger on the card's arrow doesn't open the drawer");
+            await rest(phone.tab, 0);
+            const box = await phone.tab.locator(".cab-tab").nth(1).boundingBox();
+            await phone.tab.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+            expect(await until(phone.tab, () => location.hash === "#/player/1001"), "a finger doesn't open a folder");
+            await phone.own.close();
+
+        };
+
+        // SOME=keyboard,answers,hands,tabs,underway takes fewer
+        const all = {keyboard, answers, hands, underway, async tabs() {
+
+            for(const some of [[[1440, 900], [390, 844]], [[768, 1024], [1024, 700]], [[844, 390], [1920, 1080]]])
+                await Promise.all(some.map(tabs));
+
+        }};
+        for(const [name, f] of Object.entries(all))
+            if(!process.env.SOME || process.env.SOME.split(",").includes(name))
+                await f();
+
+    },
+
+    // no test of this machine's speed: how long from the last letter typed until every name can be read. The room is drawn in
+    // software here, so what a picture takes (`turns`) is far more than on a real machine
+    async found() {
+
+        for(const [who, key] of [["Enter right after the last letter", 60], ["half a second later", 500]])
+            for(const answer of [100, 400]) {
+
+                now.search = answer;
+                const {tab, own} = await visit("#/players", {size: [640, 400]});
+                await room(tab);
+                await place(tab, "cabinet");
+                await rest(tab, 0);
+                await tab.keyboard.type("ane", {delay: 90});
+                await tab.keyboard.press("m");
+                const last = await tab.evaluate(() => (seen.laid = {}, seen.from = seen.turns, performance.now()));
+                await tab.waitForTimeout(key);
+                await tab.keyboard.press("Enter");
+                await tab.waitForFunction(() => document.querySelectorAll(".cab-tab.laid").length === 12, null, {timeout: 15000});
+                const t = await tab.evaluate(() => ({laid: seen.laid, turns: seen.turns - seen.from}));
+                console.log(`${who}, an answer that takes ${answer} ms: first names ${((Math.min(...Object.values(t.laid)) - last) / 1000).toFixed(2)} s, all ${((t.laid[12] - last) / 1000).toFixed(2)} s after the last letter (${t.turns} pictures)`);
+                await own.close();
+
+            }
+        now.search = 150;
+
+    },
+
     async room() {
 
         const mb = (gzipSync(fs.readFileSync(path.join(site, "deadlock/engine/index.js"))).length + fs.statSync(path.join(site, "deadlock/engine/index.wasm.gz")).size) / 1e6;
@@ -533,7 +878,7 @@ const parts = {
             // the paper is on top: a link on it can be pressed
             await tab.click('.pl-nav a[data-lead="players"]');
             expect(await place(tab, "cabinet"), `${w}px: the room wasn't told of a click on the page`);
-            expect(await paper(tab, "#pl-name"), `${w}px: the search doesn't open over the room`);
+            expect(await paper(tab, ".cab-card.laid"), `${w}px: the search doesn't open in the room`);
             expect(!errors.length, `${w}px: ${errors}`);
             expect(asked().filter((n) => /\/(engine|web)\//.test(n)).length === 5, `${w}px: engine files asked for: ${asked().filter((n) => /\/(engine|web)\//.test(n))}`);
             await own.close();
@@ -775,7 +1120,7 @@ try {
     fs.mkdirSync(shots, {recursive: true});
     await files();
     for(const [name, part] of Object.entries(parts))
-        if(!process.env.ONLY ? !["pictures", "still", "visitor"].includes(name) : process.env.ONLY.split(",").includes(name)) {
+        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search"].includes(name) : process.env.ONLY.split(",").includes(name)) {
 
             const from = Date.now();
             await part();

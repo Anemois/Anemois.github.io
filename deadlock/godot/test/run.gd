@@ -2,7 +2,7 @@ extends SceneTree
 ## The room without a page: what goes over the bridge, the walks between all places, and that the room comes to rest.
 ##   python3 dev/deadlock/room.py check
 
-const PLACES: Array[String] = ["board", "cabinet", "desk", "lineup", "projector", "table", "shelf", "wanted", "wire", "typewriter"]
+const PLACES: Array[String] = ["board", "cabinet", "drawer", "desk", "lineup", "projector", "table", "shelf", "wanted", "wire", "typewriter"]
 ## a walk may lean over these, never go through them
 const SOLID: Array[String] = ["Desk", "Lamp", "Things", "Chair", "Client", "Cabinet", "Stand", "Books", "Boxes", "Hanging", "Fan"]
 
@@ -30,6 +30,7 @@ func _initialize() -> void:
 	root.size = Vector2i(1440, 900)
 	await _windows()
 	await _board()
+	await _cabinet()
 	_cost()
 	print("the room: %d failed" % _failed)
 	quit(1 if _failed else 0)
@@ -156,6 +157,55 @@ func _board() -> void:
 		expect(out.call().is_empty(), "%s: a lead stays out when the other board is hung" % shape)
 
 
+## The drawer: out and in with its folders, turned round halfway, names told only while they can be read, and the same
+## measures as the model it was lit as.
+func _cabinet() -> void:
+	var cabinet: Node3D = _room.get_node("Cabinet")
+	# nothing is drawn without a screen, so nothing says that a picture comes
+	process_frame.connect(cabinet._lay)
+	var told := func() -> Dictionary: return _said.filter(func(m: Dictionary) -> bool: return m.is == "papers").back()
+	var read := func(m: Dictionary) -> int: return m.files.filter(func(f: Array) -> bool: return f.size() == 8).size()
+	var model := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../../dev/deadlock/office3d/things.py"))
+	expect(model.contains("SEARCH_Y, OUT, DEEP = %s, %.2f," % [cabinet.MIDDLE, cabinet.OUT]) and model.contains("FOLDER = dict(wide=%.2f, high=%.2f, tab=%s, lean=%s)" % [cabinet.WIDE, cabinet.HIGH, cabinet.TAB, cabinet.LEAN]), "the drawer moves by other measures than it was modelled with")
+	for shape: Vector2i in [Vector2i(1440, 900), Vector2i(390, 844)]:
+		root.size = shape
+		go("cabinet", true)
+		await _until("still", 60)
+		var front: Node3D = cabinet.find_child("Front", true, false)
+		var box: Node3D = cabinet.find_child("box", true, false)
+		var shut := front.global_position
+		expect(not box.visible and told.call().card.size() == 8, "%s: the shut drawer shows its inside, or no card" % shape)
+		_say('{"is":"file","n":12}')
+		go("drawer")
+		expect(await _until("still", 120) and read.call(told.call()) == 12, "%s: %d of 12 names" % [shape, read.call(told.call())])
+		expect(absf(front.global_position.distance_to(shut) - cabinet.OUT) < 0.001 and box.visible, "%s: the drawer isn't out" % shape)
+		_say('{"is":"touch","i":3}')
+		_say('{"is":"touch","i":99}')
+		expect(await _until("still", 60) and read.call(told.call()) == 12, "%s: a folder held up hides another's name: %s" % [shape, told.call().files.map(func(f: Array) -> int: return f.size())])
+		_say('{"is":"file","none":true}')
+		expect(await _until("still", 60) and told.call().slip.size() == 8 and read.call(told.call()) == 0, "%s: no card for nobody" % shape)
+		_say('{"is":"file","n":1}')
+		await _frames(8)
+		_say('{"is":"file","n":5}')
+		await _frames(8)
+		_say('{"is":"skip"}')
+		expect(await _until("still", 60) and read.call(told.call()) == 5, "%s: the last of three searches isn't what stands there" % shape)
+		go("cabinet")
+		await _frames(12)
+		_say('{"is":"jam"}')
+		expect(await _until("still", 120) and front.global_position.is_equal_approx(shut) and not box.visible, "%s: a stuck drawer isn't shut" % shape)
+		go("drawer")
+		await _frames(10)
+		go("board")
+		expect(await _until("still", 150) and front.global_position.is_equal_approx(shut) and _room.get_node("Cabinet").find_children("*", "MeshInstance3D", true, false).size() == 2, "%s: left halfway, the drawer stays open" % shape)
+	process_frame.disconnect(cabinet._lay)
+	root.size = Vector2i(1440, 900)
+
+
+func _say(line: String) -> void:
+	_bridge.hear(line)
+
+
 ## The budget of PLAN.md: draw calls, and one picture of light for all of it.
 func _cost() -> void:
 	var drawn := _room.find_children("*", "MeshInstance3D", true, false)
@@ -189,6 +239,6 @@ func _until(what: String, n: int) -> bool:
 	_said.clear()
 	for i in n:
 		await process_frame
-		if not _said.is_empty() and _said[-1].is == what:
+		if _said.any(func(m: Dictionary) -> bool: return m.is == what):
 			return true
 	return false

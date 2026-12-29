@@ -36,9 +36,11 @@ func go(place: String, cut := false) -> void:
 	var path := Curve3D.new()
 	path.bake_interval = 0.05
 	var stops: Array[Vector3] = [global_position]
-	if resting:
-		_pass(stops, _at(from), global_position)
-	_pass(stops, _at(place), there.eye)
+	# from one look at the same thing to another nobody steps back
+	if from == place or not _spot(from).is_equal_approx(_spot(place)):
+		if resting:
+			_pass(stops, _spot(from), global_position)
+		_pass(stops, _spot(place), there.eye)
 	stops.append(there.eye)
 	for i in stops.size():
 		var bend := Vector3.ZERO
@@ -73,10 +75,15 @@ func _walk(t: float, path: Curve3D, before: Dictionary, there: Dictionary) -> vo
 
 
 # adds the spot where one stands before `eye`, unless it is nearly there
-func _pass(stops: Array[Vector3], place: Place, eye: Vector3) -> void:
-	var spot := place.to_global(place.stand)
-	if place.stand != Vector3.ZERO and spot.distance_to(eye) > 0.3 and spot.distance_to(stops[-1]) > 0.3:
+func _pass(stops: Array[Vector3], spot: Vector3, eye: Vector3) -> void:
+	if spot != Vector3.INF and spot.distance_to(eye) > 0.3 and spot.distance_to(stops[-1]) > 0.3:
 		stops.append(spot)
+
+
+# where a person stands before `place`; nowhere (INF) if the place doesn't say
+func _spot(place: String) -> Vector3:
+	var at := _at(place)
+	return at.to_global(at.stand) if at.stand != Vector3.ZERO else Vector3.INF
 
 
 func _stand_at(view: Dictionary) -> void:

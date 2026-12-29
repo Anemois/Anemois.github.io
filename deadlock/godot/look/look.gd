@@ -6,7 +6,8 @@ class_name Look
 const SKIN := 512
 
 
-static func dress(material: ShaderMaterial) -> void:
+## `material`: of what stands still; `loose`: of things that only need the skins
+static func dress(material: ShaderMaterial, loose: Array[ShaderMaterial]) -> void:
 	var bytes := _grey("light")
 	var wide := roundi(sqrt(bytes.size()))
 	var light := Image.create_from_data(wide, wide, false, Image.FORMAT_L8, bytes)
@@ -21,7 +22,8 @@ static func dress(material: ShaderMaterial) -> void:
 		each.append(skin)
 	var skins := Texture2DArray.new()
 	skins.create_from_images(each)
-	material.set_shader_parameter("skins", skins)
+	for each_ in [material] + loose:
+		each_.set_shader_parameter("skins", skins)
 
 
 static func _grey(name: String) -> PackedByteArray:

@@ -2,7 +2,10 @@ extends Node
 ## The room's end of the line to the page (deadlock/next/bridge.js is the other end).
 ## One message is one line of JSON: {"is": "go", "place": "desk"}.
 ##   to the room:    go {place, cut}, skip, lead {id} (the one pointed at on the board, "" for none)
+##                   file {n, none} (what stands in the drawer: n folders, or the card that says nobody), touch {i}, jam
 ##   from the room:  ready, arrived {place}, still
+##                   papers {card, pull, files, slip}: where these lie on the screen, each as four corners (x, y from 0 to 1,
+##                   clockwise from the top left), [] for what isn't seen; with every picture in which they moved
 ## After "still" the page stops the engine's loop; any message starts it again.
 
 signal told(message: Dictionary)

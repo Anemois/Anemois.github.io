@@ -1,56 +1,58 @@
 {
  "page": {
-  "css": "./pack/page.5751e2ab.css",
-  "start": "./pack/start.3937659e.js",
+  "css": "./pack/page.b8378537.css",
+  "start": "./pack/start.bdfbd640.js",
   "room": [
-   "./pack/room.d3fec840.js",
-   "./pack/study.bc9969f0.js"
+   "./pack/room.5cddd66b.js",
+   "./pack/study.afd5449d.js"
   ],
   "plain": [
-   "./pack/plain.e597d76d.js"
+   "./pack/plain.0256fe80.js"
   ],
   "godot": [
-   "./pack/godot.c47e11ec.js"
+   "./pack/godot.2b69bbf9.js"
   ],
   "player": [
-   "./pack/player.0e6d8d3e.js",
-   "./pack/study.bc9969f0.js"
+   "./pack/player.87633c09.js",
+   "./pack/study.afd5449d.js"
   ],
   "hero": [
-   "./pack/hero.350903c9.js"
+   "./pack/hero.6ae37d28.js"
   ],
   "match": [
-   "./pack/match.32dda3a3.js",
-   "./pack/study.bc9969f0.js"
+   "./pack/match.12f18f9a.js",
+   "./pack/study.afd5449d.js"
   ],
   "item": [
-   "./pack/item.e0cf274f.js"
+   "./pack/item.c6bdbcda.js"
   ]
  },
  "files": {
-  "page.5751e2ab.css": "5751e2ab87ba",
-  "start.3937659e.js": "0b017da02483",
-  "player.0e6d8d3e.js": "d109d93640c0",
-  "study.bc9969f0.js": "e1d466c15027",
-  "hero.350903c9.js": "29b7f4413554",
-  "match.32dda3a3.js": "23a596f7a60e",
-  "item.e0cf274f.js": "c3805b932a39",
-  "room.d3fec840.js": "7102724fb4dc",
-  "plain.e597d76d.js": "7d26c58f3dd0",
-  "godot.c47e11ec.js": "c20e39821435"
+  "page.b8378537.css": "b83785376fa3",
+  "start.bdfbd640.js": "5ebf492db02d",
+  "player.87633c09.js": "b09b8fbf24a3",
+  "study.afd5449d.js": "95d6170c0b20",
+  "hero.6ae37d28.js": "4d03751c26fd",
+  "match.12f18f9a.js": "77c2628fa0f6",
+  "item.c6bdbcda.js": "658e48b56593",
+  "room.5cddd66b.js": "5528c8683213",
+  "plain.0256fe80.js": "9675e486fe93",
+  "godot.2b69bbf9.js": "89081c55c60d"
  },
  "from": {
   "deadlock/core.js": "209a1c8f4129",
   "deadlock/next/address.js": "684626bdc58b",
-  "deadlock/next/app.js": "620313ffe7b5",
+  "deadlock/next/app.js": "05e491272761",
   "deadlock/next/asof.js": "e66270cfbd2e",
-  "deadlock/next/bridge.js": "61086fa44f47",
+  "deadlock/next/bridge.js": "f05b3683d881",
+  "deadlock/next/cabinet.js": "91df73fccba8",
   "deadlock/next/casedesk.js": "b891faa6f802",
   "deadlock/next/casefile.js": "13f17afe5350",
   "deadlock/next/cases.js": "ea75fe94f15c",
   "deadlock/next/css/against.css": "85c2fcb07814",
-  "deadlock/next/css/all.css": "856cf0fdb63f",
+  "deadlock/next/css/all.css": "f38c31ef3a43",
   "deadlock/next/css/board.css": "87109a7c5141",
+  "deadlock/next/css/cabinet.css": "29010f090a1a",
   "deadlock/next/css/cases.css": "331085a06e95",
   "deadlock/next/css/drawer.css": "d50a87c1dca3",
   "deadlock/next/css/economy.css": "0b3e0092a568",
@@ -117,6 +119,7 @@
   "deadlock/next/inroom.js": "59f728093c46",
   "deadlock/next/itemdesk.js": "6bdf1ea510f0",
   "deadlock/next/kinds.js": "66494e4689af",
+  "deadlock/next/lay.js": "3f4e709cf44d",
   "deadlock/next/leads.js": "458258291cfb",
   "deadlock/next/linehands.js": "43883be0f59c",
   "deadlock/next/maptable.js": "3a42884ca3e8",
@@ -199,7 +202,7 @@
   "deadlock/next/papers/pro.js": "a59b5b341191",
   "deadlock/next/papers/wanted.js": "feab65e97e4a",
   "deadlock/next/parts.js": "6a9929fda51d",
-  "deadlock/next/plain.js": "728882c89082",
+  "deadlock/next/plain.js": "87f4550f6827",
   "deadlock/next/playerdesk.js": "894db1dc1008",
   "deadlock/next/reelroom.js": "93caa10d2a71",
   "deadlock/next/settle.js": "b1ca0512b00c",

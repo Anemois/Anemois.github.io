@@ -158,6 +158,8 @@ papers of the three.js office are kept: half of its code, and none of it 3D.
 
 The page and the room talk through one small file on each side (`bridge.js`, `bridge.gd`, JSON lines):
 
+(as planned; `godot/bridge.gd` lists what there is now)
+
 - to the room: `go {place, cut}`, `show {what, data}`, `skip`, `rest`
 - from the room: `ready`, `arrived {place}`, `picked {kind, id}`, `paper {x, y, w, h}` (where a sheet lies, so the HTML
   lands on it)
@@ -331,7 +333,10 @@ Checked with `speed.mjs` on the same recording. A goal that breaks its line isn'
     dims the rest of the room; the files opened lately lie as slips along the bottom edge until goal 12 has a rack for them
 11. **The cabinet.** The owner's own example: the name typed on the drawer's label, the drawer slides out, a folder per
     hit with name and rank. Done when: board to result works by keyboard alone, the search is asked while the camera moves,
-    and nobody found, a failed search and a Steam id each say so. Status: open
+    and nobody found, a failed search and a Steam id each say so. Status: done Dec 29, on claude-auto. Changes to the text above: the name
+    is asked for in the first pause of the typing, and the drawer starts out on Enter, before the answer is there; a search that fails shuts it again.
+    The folders stand in two columns, their tabs left and right in turn, so twelve names read at 390 px. The camera has a second place there, `drawer`.
+    A folder that is picked still opens the plain player's file: `pick` in `next/cabinet.js` is where goal 12 begins
 12. **The folder on the desk.** The folder lifts out, travels and opens; the HTML paper lands exactly on the sheet; Back
     puts it away. The same desk takes hero, match and item files. Done when: the whole path matches the owner's words, and
     the paper is readable no later than the folder is open. Status: open

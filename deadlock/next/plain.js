@@ -128,6 +128,8 @@ export function openPlain({ root, caseFile }) {
             if(!text)
                 return form("");
             put(form(nothing(CARD.searching)));
+            // the room needn't wait for the answer: its cabinet shows it as well
+            done();
             const answer = await findPlayers(caseFile.api, text, { cache: caseFile.cache });
             return form(answer.kind === "failed" ? nothing(CARD.failed) : answer.kind === "empty" ? "" : `<section class="drawer-open">${drawerPaper(answer, text)}</section>`);
 
@@ -208,6 +210,10 @@ export function openPlain({ root, caseFile }) {
     };
 
 
+    // objects of the Godot room that show a page's document themselves (bridge.js): page -> {show, leave}
+    const stations = {};
+
+
     // back at the board, and once the camera is there too, the keyboard is on the lead it followed
     function follow() {
 
@@ -222,7 +228,7 @@ export function openPlain({ root, caseFile }) {
     }
 
 
-    async function show({ fresh = true } = {}) {
+    async function show({ fresh = true, typed } = {}) {
 
         const n = ++asked;
         const [path, query = ""] = location.hash.replace(/^#\/?/, "").split("?");
@@ -249,6 +255,11 @@ export function openPlain({ root, caseFile }) {
                 led ||= document.activeElement?.closest?.(".clue:focus-visible") || null;
 
         }
+        const station = kind ? null : stations[page];
+        document.documentElement.classList.toggle("at-station", !!station);
+        for(const other of Object.values(stations))
+            if(other !== station)
+                other.leave();
         const lead = { player: "players", hero: "heroes", match: "matches", item: "items" }[page] || page;
         for(const a of root.querySelectorAll(".pl-nav a[data-lead]"))
             a.dataset.lead === lead ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
@@ -257,7 +268,7 @@ export function openPlain({ root, caseFile }) {
         if(on)
             nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 60;
         file.hidden = !kind;
-        doc.hidden = !!kind;
+        doc.hidden = !!kind || !!station;
         if(fresh)
             scrollTo(0, 0);
         if(kind) {
@@ -269,6 +280,13 @@ export function openPlain({ root, caseFile }) {
         }
         shown = caseFile.here().S;
         nameTab(sheet);
+        if(station) {
+
+            doc.innerHTML = "";
+            station.show(key.trim(), { typed });
+            return done();
+
+        }
         const put = (html) => n === asked && (doc.innerHTML = html);
         const type = docs[page] || docs[""];
         put(await type(query, key, put));
@@ -344,6 +362,21 @@ export function openPlain({ root, caseFile }) {
     show();
     return {
         show, typed, whole,
+        // an object of the room shows `page` from now on; without one the paper does again
+        lend(page, station) {
+
+            if(!station && !stations[page])
+                return;
+            stations[page]?.leave();
+            delete stations[page];
+            if(station)
+                stations[page] = station;
+            const [here] = location.hash.replace(/^#\/?/, "").split(/[/?]/);
+            // (not out of the hand of someone who is about to pick something from the paper)
+            if(here === page && !doc.querySelector(".folder:is(:hover, :focus)"))
+                show({ fresh: false, typed: doc.querySelector("input")?.value });
+
+        },
         // numbers came: the page is typed again only for newer ones of its own
         refresh() {
 
