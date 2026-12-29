@@ -77,7 +77,7 @@ body[data-room="ready"] .sf:is(.bent, .away:not(.picking))::before {
 }
 
 
-.sf :is(h2, p, ol) {
+:is(.sf, .ld) :is(h2, p, ol) {
 
     margin: 0;
     padding: 0;
@@ -85,7 +85,7 @@ body[data-room="ready"] .sf:is(.bent, .away:not(.picking))::before {
 }
 
 
-.sf :is(a, button, input) {
+:is(.sf, .ld) :is(a, button, input) {
 
     color: inherit;
     font: inherit;
@@ -94,7 +94,7 @@ body[data-room="ready"] .sf:is(.bent, .away:not(.picking))::before {
 }
 
 
-.sf :is(a, button):focus-visible {
+:is(.sf, .ld) :is(a, button):focus-visible {
 
     outline: 2px solid var(--signal);
     outline-offset: 2px;
@@ -104,7 +104,7 @@ body[data-room="ready"] .sf:is(.bent, .away:not(.picking))::before {
 
 /* ------------------------------------------------------------ above: which price, one item by name */
 
-.sf .sf-head {
+:is(.sf, .ld) .sf-head {
 
     position: relative;
     z-index: 3;
@@ -116,7 +116,7 @@ body[data-room="ready"] .sf:is(.bent, .away:not(.picking))::before {
 }
 
 
-.sf h2 {
+:is(.sf, .ld) h2 {
 
     font-size: var(--t-xl);
     line-height: 1.1;
@@ -126,7 +126,7 @@ body[data-room="ready"] .sf:is(.bent, .away:not(.picking))::before {
 }
 
 
-.sf h2 em {
+:is(.sf, .ld) h2 em {
 
     color: var(--chalk-2);
     font-style: normal;
@@ -214,7 +214,7 @@ body[data-room="ready"] .sf:is(.bent, .away:not(.picking))::before {
 }
 
 
-.sf .ls-find input {
+:is(.sf, .ld) .ls-find input {
 
     width: 11.5rem;
     padding-left: 2.6rem;
@@ -224,21 +224,21 @@ body[data-room="ready"] .sf:is(.bent, .away:not(.picking))::before {
 }
 
 
-.sf .ls-find input:is(:focus, :not(:placeholder-shown)) {
+:is(.sf, .ld) .ls-find input:is(:focus, :not(:placeholder-shown)) {
 
     box-shadow: inset 0 -3px var(--signal);
 
 }
 
 
-.sf .ls-find input::placeholder {
+:is(.sf, .ld) .ls-find input::placeholder {
 
     color: var(--ink-3);
 
 }
 
 
-.sf .ls-find input::-webkit-search-cancel-button {
+:is(.sf, .ld) .ls-find input::-webkit-search-cancel-button {
 
     filter: grayscale(1) brightness(0.4);
 
@@ -714,7 +714,7 @@ body:not([data-room="ready"]) .sf-rack {
 
 @media (max-width: 1320px) {
 
-    .sf .sf-head {
+    :is(.sf, .ld) .sf-head {
 
         grid-template-columns: auto minmax(0, 1fr) auto;
         row-gap: 0.25rem;
@@ -744,7 +744,7 @@ body:not([data-room="ready"]) .sf-rack {
     }
 
 
-    .sf .sf-head {
+    :is(.sf, .ld) .sf-head {
 
         gap: 0.35rem 0.75rem;
         padding: 0.5rem 0.75rem 0.35rem;
@@ -752,14 +752,14 @@ body:not([data-room="ready"]) .sf-rack {
     }
 
 
-    .sf h2 {
+    :is(.sf, .ld) h2 {
 
         font-size: 1.25rem;
 
     }
 
 
-    .sf h2 em {
+    :is(.sf, .ld) h2 em {
 
         display: block;
         font-size: var(--t-s);
@@ -767,7 +767,7 @@ body:not([data-room="ready"]) .sf-rack {
     }
 
 
-    .sf .ls-find input {
+    :is(.sf, .ld) .ls-find input {
 
         width: 8.5rem;
         padding: 0 0.4rem 0 2.1rem;

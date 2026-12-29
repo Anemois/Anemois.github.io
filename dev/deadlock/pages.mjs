@@ -145,6 +145,8 @@ async function words(tab) {
         await tab.waitForTimeout(80);
         // a player's people are asked for once the reader comes near them
         await tab.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+        // (where the ladder names no heroes the hourly job finds some for the first 30, which a page that asks the API itself doesn't: answers.mjs looks at those)
+        await tab.evaluate(() => document.querySelectorAll(".wt-table tbody tr:nth-child(-n+30) .hs > *").forEach((el) => (el.hidden = true, el.style.display = "none")));
         const [text, waits] = await tab.evaluate(() => [document.getElementById("plain").innerText, !!document.querySelector("#plain .pending") || document.body.dataset.file === "loading" || document.body.dataset.data === "loading"]);
         still = text === was && text && !waits && !tab.open ? still + 1 : 0;
         was = text;

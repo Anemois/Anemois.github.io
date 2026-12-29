@@ -74,16 +74,26 @@ export async function openLadder(file, state) {
 }
 
 
-// One entry as the wall shows it. Names are not unique: `id` is set only when the API found exactly
-// one account, `shared` counts the accounts when it found more. `pros`: account id -> pro player.
+// One entry as the wall shows it. Names are not unique: `id` is set when the API found exactly one account, or when exactly one of
+// those it found is a pro's (an Eternus 6 or Night Shift account under a name high on the ladder); `shared` counts the accounts when it
+// found more. Where the ladder names no heroes, a pro's are the ones they play most. `pros`: account id -> pro player.
 export function wantedRow(e, pros = {}) {
 
-    const ids = e.possible_account_ids || [];
-    const pro = ids.map((x) => pros[x]).find(Boolean);
+    const ids = e.possible_account_ids || [], known = ids.filter((x) => pros[x]);
+    const id = ids.length === 1 ? ids[0] : known.length === 1 ? known[0] : null, named = (e.top_hero_ids || []).slice(0, 3);
     return {
-        rank: e.rank, name: e.account_name || "Hidden", id: ids.length === 1 ? ids[0] : null,
-        shared: ids.length > 1 ? ids.length : 0, dlns: !!pro?.dlns, heroes: (e.top_hero_ids || []).slice(0, 3),
+        rank: e.rank, name: e.account_name || "Hidden", id, shared: ids.length > 1 ? ids.length : 0, dlns: !!pros[known[0]]?.dlns,
+        heroes: named.length || !id ? named : (pros[id]?.heroes || []).slice(0, 3).map(([hero]) => hero),
     };
+
+}
+
+
+// everyone on the ladder `got` ({entries}, or {rows} already read)
+export function everyone(S, got) {
+
+    const pros = Object.fromEntries((S?.pro?.players || []).map((p) => [p.account_id, p]));
+    return got?.rows || (got?.entries || []).map((e) => wantedRow(e, pros));
 
 }
 
@@ -92,8 +102,7 @@ export function wantedRow(e, pros = {}) {
 // how many pages there are, and what to say when there is nothing. `S`: the snapshot (for the pros).
 export function wantedWall(S, got, state) {
 
-    const pros = Object.fromEntries((S?.pro?.players || []).map((p) => [p.account_id, p]));
-    const all = got?.rows || (got?.entries || []).map((e) => wantedRow(e, pros));
+    const all = everyone(S, got);
     const pages = Math.ceil(all.length / PAGE);
     const page = Math.min(state.page, Math.max(0, pages - 1));
     return {

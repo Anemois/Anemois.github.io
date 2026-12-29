@@ -455,7 +455,9 @@ Everything that goes into the room follows "Look". The moves, addresses, data an
     against each other, as the team that is ahead can afford more; without a price in the address it is 6,400. A shelf's name shows that type at every price (four shelves), a price's name leads back. A name typed brings its price along and stands alone in the light; the item pointed at is told in
     one line at the foot (how many buy it, when, and why its number can mislead). The scanned rack with its cartons is gone from the room, as its boards never fitted the window's: steel and stone are photographed from scans, the wall is the room's. "All numbers" is still the old list in typewriter type
 22. **The wanted wall.** The ladder by region: the first three large, the rest a list that reads. Done when: a new region is one request of
-    under 15 KB. Status: open
+    under 15 KB. Status: done Dec 30, on claude-auto (Europe, the largest: 14.3 KB). "Who leads Europe, and with which heroes?" is answered by three stones as high as their players stand, each with the hero they are known for whole on it, name and other
+    heroes on its front; beside them everyone else, one line each with up to three small heroes. Another region keeps the place in the list, a typed name finds a player in any script, and the file comes from where the player stands and goes back there. Changes to the text
+    above: no posters, as the ladder has no faces to put on them; the pages of a hundred are one list (old addresses begin at their page); a name that several accounts have opens the search for it, unless one of them is a known pro's
 23. **The wire and the typewriter.** The pros' report comes in as paper; the newest patch is typed on the sheet, older ones
     feed in. Done when: another group or patch is one request at most and shows within 0.8 s, and a click ends the typing.
     Status: open

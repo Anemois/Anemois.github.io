@@ -249,7 +249,7 @@ export function openPlain({ root, caseFile, room = false }) {
     // objects of the Godot room that show a page's document themselves (bridge.js): page -> {show, leave}, and `takes` where
     // an address of theirs may still be a paper
     const stations = {};
-    // The match projector (reels.js), the map table (table.js) and the item shelf (shelf.js) are that from the start, with a room or without: a script and a style of their
+    // The match projector (reels.js), the map table (table.js), the item shelf (shelf.js) and the wanted wall (ladder.js) are that from the start, with a room or without: a script and a style of their
     // own, which come when someone goes there, or is about to. `open`: -> what the script gives
     const early = (open) => {
 
@@ -308,6 +308,7 @@ export function openPlain({ root, caseFile, room = false }) {
         return rack.its?.back(slug) ?? null;
 
     } });
+    const ladder = Object.assign(early(() => import("./ladder.js").then((m) => m.openWall({ caseFile, turn }))), { pick: (id) => ladder.its?.pick(id) ?? null, back: () => ladder.its?.back() ?? null });
     // back to the file by the browser's own way, where that is where it leads
     const up = (address) => (trail.at(-2) === address ? history.back() : go(address));
     const play = early(() => import("./matchplay.js").then((m) => m.openMatchPlay({ up, plan: async (moment) => {
@@ -319,7 +320,7 @@ export function openPlain({ root, caseFile, room = false }) {
     } })));
     if(art) {
 
-        Object.assign(stations, { matches: film, board: table, items: rack });
+        Object.assign(stations, { matches: film, board: table, items: rack, leaderboard: ladder });
         // whoever points at a match's Board is about to go there
         for(const what of ["pointerover", "focusin"])
             root.addEventListener(what, (e) => e.target.closest?.("a[href*='tab=board']") && play.come().catch(() => {}));
@@ -531,7 +532,7 @@ export function openPlain({ root, caseFile, room = false }) {
 
     show();
     return {
-        show, turn, typed, whole, desk: laid, clues: pinned, film, table, rack, play,
+        show, turn, typed, whole, desk: laid, clues: pinned, film, table, rack, ladder, play,
         // an object of the room shows `page` from now on; without one the paper does again
         lend(page, station) {
 

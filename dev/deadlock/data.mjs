@@ -490,6 +490,22 @@ try {
         expect(/Nobody is on the Asia ladder/.test(wp.wantedList(none, wd.wantedState("region=Asia"), {H: look.hero, where: "Asia"})) && !none.posters.length, "wanted: an empty ladder doesn't say so");
         same(wd.wantedAddress(wd.wantedState("region=Asia&hero=haze&page=2")), "#/leaderboard?region=Asia&hero=haze&page=2", "wanted: the address changes on the way through");
         same(wd.wantedAddress(wd.wantedState("region=Mars&page=-3")), "#/leaderboard", "wanted: unknown words are not the defaults");
+        // the wall of godot.html: whose name several have is known by the one pro among them; every row leads somewhere, reads, and is found by what one types
+        const la = await load("deadlock/next/data/ladder.js"), lp = await load("deadlock/next/papers/ladder.js"), pros = {7: {dlns: true, heroes: [[4, 9], [2, 5], [6, 3], [8, 1]]}, 8: {dlns: false, heroes: [[1]]}};
+        const rowFor = (ids, heroes = [], name = "Soÿer") => wd.wantedRow({rank: 5, account_name: name, possible_account_ids: ids, top_hero_ids: heroes}, pros);
+        same([[3], [3, 4], [3, 7], [7, 8], [], [8]].map((ids) => { const r = rowFor(ids); return [r.id, r.shared, r.dlns, r.heroes]; }),
+            [[3, 0, false, []], [null, 2, false, []], [7, 2, true, [4, 2, 6]], [null, 2, true, []], [null, 0, false, []], [8, 0, false, [1]]], "ladder: who a name belongs to, or their heroes");
+        same(rowFor([3, 7], [9]).heroes, [9], "ladder: a pro's heroes take the place of those the ladder names");
+        const line = ["Soÿer", "второе дыхание", "無我夢中", "\u{e0021}", "  ", "ٴDuffles", "a&b?/#"].map((name, i) => ({...rowFor(i % 2 ? [1, 2] : [3], [1, 2, 3], name), n: i + 1}));
+        same([la.named(line, "soyer"), la.named(line, "ВТОРОЕ"), la.named(line, "夢"), la.named(line, " "), la.named(line, "zz")].map((x) => x.map((r) => r.n)), [[1], [2], [3], line.map((r) => r.n), []], "ladder: who a typed name finds");
+        same(line.map((r) => la.blank(r.name)), [false, false, false, true, true, false, false], "ladder: which names draw nothing");
+        for(const r of line) {
+
+            const html = [lp.stone(r, look.hero), lp.row(r, look.hero)];
+            expect(html.every((h) => h.includes(`href="${r.id ? `#/player/${r.id}` : `#/players/${encodeURIComponent(r.name)}`}"`) && h.includes(la.blank(r.name) ? "No visible name" : r.name.replace("&", "&amp;")) && (h.match(/<img/g) || []).length === 3), `ladder: "${r.name}" is written wrong`);
+            expect(lp.playerLine(r, look.hero).length > 10, "ladder: nothing is told of someone");
+
+        }
         console.log(`wanted: ${cases.length} ladders match today's Leaderboard page (${rows} rows: ranks, names, links, shared names, tags, heroes)`);
 
     }

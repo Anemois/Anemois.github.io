@@ -1,16 +1,17 @@
-// What the pages of the map table share (table.js: a plan; matchplay.js: a match): the page says where its map lies, the room (godot/stations/table/) has the
-// table under it, and on a walk tells where the map is to be seen. Without a room, or before it, the map is simply there.
+// What the pages of the map table share (table.js: a plan; matchplay.js: a match), and the wanted wall (ladder.js) with them: the page says where its map
+// lies, the room (godot/stations/) has the table under it, and on a walk tells where the map is to be seen. Without a room, or before it, the map is simply there.
 
 import { layOn } from "./lay.js";
 import { placeFromHash } from "./address.js";
 
 
-// `root`: the page, `map`: the map on it
-export function onTable(root, map) {
+// `root`: the page, `map`: the map on it, or whatever else lies flat at `place`; `is`: the word for it on the line to the room (bridge.js); `rested`: called
+// when it lies still
+export function onTable(root, map, { is = "map", place = "table", rested = () => {} } = {}) {
 
     let here = false, room = null;
 
-    const tell = () => map.offsetWidth && room?.("map", { at: [map.offsetLeft / innerWidth, map.offsetTop / innerHeight, map.offsetWidth / innerWidth, map.offsetHeight / innerHeight].map((v) => +v.toFixed(5)) });
+    const tell = () => map.offsetWidth && room?.(is, { at: [map.offsetLeft / innerWidth, map.offsetTop / innerHeight, map.offsetWidth / innerWidth, map.offsetHeight / innerHeight].map((v) => +v.toFixed(5)) });
     addEventListener("resize", () => here && tell());
 
     function lay(m) {
@@ -27,6 +28,7 @@ export function onTable(root, map) {
 
             map.classList.remove("laid");
             map.style.transform = "";
+            requestAnimationFrame(rested);
 
         }
         else
@@ -61,7 +63,7 @@ export function onTable(root, map) {
             root.classList.remove("away", "gone");
             // on a walk it is seen once the room says where
             if(!was)
-                root.classList.toggle("bent", !!room && document.body.dataset.at !== "table");
+                root.classList.toggle("bent", !!room && document.body.dataset.at !== place);
             return was;
 
         },
@@ -73,7 +75,7 @@ export function onTable(root, map) {
             root.inert = true;
             root.classList.add("away");
             // without a room there is no walk to be seen on, and from one map to the other none either
-            root.classList.toggle("gone", !room || placeFromHash() === "table");
+            root.classList.toggle("gone", !room || placeFromHash() === place);
 
         },
     };

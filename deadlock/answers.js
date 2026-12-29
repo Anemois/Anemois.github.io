@@ -26,9 +26,26 @@ const TURNS = 6;
 const BUILD_FRESH = 12 * 3600; // a build is read again after this long: some authors change theirs twice a day
 const BUILDS_A_CALL = 40, PEOPLE_A_CALL = 100;
 const PATCHES = 20;           // the typewriter shows 15, a player's "Patch by patch" dates them all
+const BARE = 30;              // so many from the top of a ladder get heroes where it names none
 const GROUPS = { pro: () => true, e6: (p) => p.e6, dlns: (p) => p.dlns };
 
 const BUILD_FIELDS = "hero_build { hero_id hero_build_id author_account_id name details { mod_categories { name mods { ability_id } } ability_order { currency_changes { ability_id currency_type delta } } } }";
+
+// The game's ladder names no heroes for every fourth player. Near its top, where the account is known, they get the three they played most in 30 days;
+// when that isn't answered, those of the hour before (`last`)
+async function nameHeroes(rows, api, last, now) {
+
+    const bare = rows.slice(0, BARE).filter((r) => r.id && !r.heroes.length);
+    if(!bare.length)
+        return;
+    const played = await api.get("/v1/players/hero-stats", { account_ids: bare.map((r) => r.id).join(","), min_unix_timestamp: (Math.floor(now / DAY) - 30) * DAY }).catch(() => null);
+    for(const r of bare)
+        r.heroes = played ? played.filter((p) => p.account_id === r.id).sort((a, b) => b.matches_played - a.matches_played || a.hero_id - b.hero_id).slice(0, 3).map((p) => p.hero_id)
+            : last?.find((x) => x.id === r.id)?.heroes || [];
+
+}
+
+
 const cut = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
 
 
@@ -106,6 +123,7 @@ export async function askAnswers(kept, { S, patches, base, apiKey, now = Math.fl
 
             const pros = Object.fromEntries((S.pro?.players || []).map((p) => [p.account_id, p]));
             const rows = ((await api.get(`/v1/leaderboard/${k}`))?.entries || []).map((e) => wantedRow(e, pros));
+            await nameHeroes(rows, api, kept.parts[`ladder/${k}`]?.got, now);
             settle(`ladder/${k}`, rows, rows.length);
 
         })),

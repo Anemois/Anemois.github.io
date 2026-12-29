@@ -322,7 +322,7 @@ const SCREENS = {
     // the map, then the heroes beside it (before goal 19: one drawing of both)
     table: ["#/board", `document.querySelector(".pl-map") || document.querySelector(".ms-map")?.complete`, `document.querySelector(".pl-map, .tb-hero img")`],
     pro: ["#/pro", `document.querySelector(".wr-strip")`, `document.querySelector(".wr-strip")`],
-    ladder: ["#/leaderboard", `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr")`, `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr")`],
+    ladder: ["#/leaderboard", `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr, .ld:not(.away) .ld-list li")`, `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr, .ld:not(.away) .ld-list li")`],
     // the items with names and numbers, then with every picture in view (before goal 21 in godot.html, and in index.html: the list)
     shelf: ["#/items", `document.querySelector(".ev-list table, .sf-row li")`, `document.querySelector(".ev-list table") || (document.querySelector(".sf-row img.in") && !document.querySelector(".sf-row img[src]:not(.in)"))`],
     item: ["#/item/toxic-bullets", READY, READY],

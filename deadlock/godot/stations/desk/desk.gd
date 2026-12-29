@@ -56,6 +56,7 @@ var _paint: ShaderMaterial = load("res://stations/desk/case.tres")
 @onready var _lineup: Node3D = $"../Lineup"
 @onready var _projector: Node3D = $"../Projector"
 @onready var _shelf: Node3D = $"../Shelf"
+@onready var _wanted: Node3D = $"../Wanted"
 var _part := {}
 var _shadow := MeshInstance3D.new()
 
@@ -141,12 +142,14 @@ func shut(message: Dictionary) -> void:
 	_go.call_deferred(0.0)
 
 
-# whoever or whatever has the folder at the other end of its way: a match's is before the projector, an item's where the item stands
+# whoever or whatever has the folder at the other end of its way: a match's is before the projector, an item's where the item stands, a player's where they stand on the wanted wall
 func _brought(message: Dictionary, home: bool) -> Node3D:
 	if message.get("reel", false) == true:
 		return _projector.lend(true)
 	if message.get("item", false) == true:
 		return _shelf.lend(true, message.get("stood"))
+	if message.get("wanted", false) == true:
+		return _wanted.lend(true, message.get("stood"))
 	var line := int(message.get("line", -1))
 	return _lineup.lend(line, home) if line >= 0 or not home else null
 
@@ -256,6 +259,7 @@ func _gone() -> void:
 	_lineup.lend(-1)
 	_projector.lend(false)
 	_shelf.lend(false)
+	_wanted.lend(false)
 	_show(false)
 
 
@@ -274,6 +278,7 @@ func _pose() -> void:
 	_lineup.covered = t > (0.02 if _bound == 1.0 else 0.08)
 	_projector.covered = t > (0.02 if _bound == 1.0 else 0.08)
 	_shelf.covered = _projector.covered
+	_wanted.covered = _projector.covered
 	var eye := _camera.global_transform
 	# in the drawer (or under the arm), in hand, on the desk: from each to the next, one curve
 	# (bent over the desk the eye is near to it, and the folder has to stay above)

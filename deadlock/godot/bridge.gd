@@ -10,13 +10,13 @@ extends Node
 ##                   screen {at, side}: the match projector's: where the page has its picture (x, y, width, height as shares of the window), and
 ##                   whether the machine has space beside it. thread {at}: the match there is picked, or one that isn't in the picture
 ##                   map {at}: the map table's: where the page has the map, as in screen
-##                   rack {at}: the item shelf's: where the page has the shelves, as in screen
+##                   rack {at}: the item shelf's: where the page has the shelves, as in screen; wall {at}: and the wanted wall's
 ##                   open {sheet, cover, from, cut}: a file comes to the desk (just before the `go` there, or alone for another
 ##                   one in its place); sheet and cover: where the page has its papers (x, y, width, height as shares of the
 ##                   window, no cover: null), from: its folder in the drawer, -1 for none; line: or who of
 ##                   the line-up brings it, -1 for nobody; reel: it is a match's, and comes from the projector; item, stood: an
-##                   item's, from the shelf, and where the item stands (as in screen). spots {sheet, cover}: they lie elsewhere now.
-##                   shut {back, line, reel, item, stood, cut}: it is put away, `back`: into the drawer (file's `picked` says into which place), `line`:
+##                   item's, from the shelf, and where the item stands (as in screen); wanted, stood: the same for a player's, from the wanted wall. spots {sheet, cover}: they lie elsewhere now.
+##                   shut {back, line, reel, item, wanted, stood, cut}: it is put away, `back`: into the drawer (file's `picked` says into which place), `line`:
 ##                   into the hands of that one in the line-up. (go's `wait`: the camera stands still for so long first)
 ##   from the room:  ready, arrived {place}, still
 ##                   board {at}: where the board lies on the screen, four corners as in papers, [] when it isn't seen; with every
@@ -27,7 +27,7 @@ extends Node
 ##                   others] of all in view, the scale; where the line stands, half the wall and half the window there (metres), whether it
 ##                   rests and whether they are changing places. Without anything once the camera is elsewhere
 ##                   film {at, rest}: where the projector's whole picture lies, four corners as in papers. Without anything once the camera is elsewhere
-##                   map {at, rest}: the same for the map on the table; rack {at, rest}: and for the item shelves
+##                   map {at, rest}: the same for the map on the table; rack {at, rest}: and for the item shelves; wall {at, rest}: and for the wanted wall
 ##                   papers {card, pull, files, slip}: where these lie on the screen, each as four corners (x, y from 0 to 1,
 ##                   clockwise from the top left), [] for what isn't seen; with every picture in which they moved
 ## After "still" the page stops the engine's loop; any message starts it again.

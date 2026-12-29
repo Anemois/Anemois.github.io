@@ -1,12 +1,13 @@
 extends Node3D
-## The item shelf. Shelves, stones and items are the page's (deadlock/next/shelf.js): it says where they are to be, so they are sharp, there before the
+## The item shelf, and the wanted wall in the same way (next/ladder.js: stones, heroes and names). Shelves, stones and items are the page's (deadlock/next/shelf.js): it says where they are to be, so they are sharp, there before the
 ## room, and slide under a hand without waking the engine. The room has the wall behind them and its lamp; here the page is told on a walk where they
-## are to be seen, and an item's folder comes from where the item stands. In the shelf's own axes, the same as the place `shelf`.
+## are to be seen, and an item's folder comes from where the item stands. In the shelf's own axes, the same as its place.
 
 signal laid(papers: Dictionary)
 
-## how far before the wall the shelves' fronts are
-const DEEP := 0.3
+## the place it stands at, and how far before the wall the shelves' fronts are
+@export var place := "shelf"
+@export var deep := 0.3
 
 ## all of them: x to the right, y up
 var _all := Rect2()
@@ -23,7 +24,7 @@ var covered := false:
 			_dirty = true
 
 @onready var _hands := Node3D.new()
-@onready var _place: Place = $"../Places/shelf"
+@onready var _place: Place = get_node("../Places/" + place)
 @onready var _camera: Camera3D = $"../Camera"
 
 
@@ -32,15 +33,15 @@ func _ready() -> void:
 	RenderingServer.frame_pre_draw.connect(_lay)
 
 
-## Where the page has the shelves: x, y, width, height as shares of the window (message `rack`).
+## Where the page has the shelves: x, y, width, height as shares of the window (message `rack`, or `wall`).
 func spread(message: Dictionary) -> void:
 	_all = _before(message.get("at"))
 	_dirty = true
 
 
-## The page goes to `place`; to be called once the camera knows its way.
-func visit(place: String) -> void:
-	var here := place == "shelf"
+## The page goes to the place `to`; to be called once the camera knows its way.
+func visit(to: String) -> void:
+	var here := to == place
 	if here == _here:
 		return
 	_leaving = not here
@@ -49,8 +50,8 @@ func visit(place: String) -> void:
 	_dirty = true
 
 
-func arrived(place: String) -> void:
-	if place == "shelf" or not _leaving:
+func arrived(at: String) -> void:
+	if at == place or not _leaving:
 		return
 	_leaving = false
 	_last = ""
@@ -63,7 +64,7 @@ func lend(on: bool, at: Variant = null) -> Node3D:
 		covered = false
 		return null
 	var middle := _before(at).get_center() if at is Array else _all.get_center()
-	_hands.transform = Transform3D(Basis(Vector3.RIGHT, -0.12).scaled(Vector3.ONE * 0.8), Vector3(middle.x, middle.y - 0.08, DEEP + 0.03))
+	_hands.transform = Transform3D(Basis(Vector3.RIGHT, -0.12).scaled(Vector3.ONE * 0.8), Vector3(middle.x, middle.y - 0.08, deep + 0.03))
 	return _hands
 
 
@@ -88,8 +89,8 @@ func _lay() -> void:
 	_eye = camera.global_transform
 	# (nothing can be read from far to the side)
 	var seen: bool = not covered and -camera.global_basis.z.dot(-global_basis.z) > 0.6
-	var papers := {"at": Seen.corners(camera, global_transform, _all, DEEP) if seen else [],
-			"rest": _here and camera.global_transform.is_equal_approx(_camera.stand("shelf"))}
+	var papers := {"at": Seen.corners(camera, global_transform, _all, deep) if seen else [],
+			"rest": _here and camera.global_transform.is_equal_approx(_camera.stand(place))}
 	var now := str(papers)
 	if now != _last:
 		_last = now

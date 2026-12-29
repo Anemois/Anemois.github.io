@@ -17,9 +17,9 @@
     <!-- the page's scripts and styles, packed from next/ by dev/deadlock/pack.mjs, which writes this line. Each file
          is named by its content, so the files of two versions never meet: a stored page asks for its own -->
     <script>
-        window.pack = {"css":"./pack/page.261d02c0.css","objects":"./pack/objects.759d0f6e.css","start":"./pack/start.7e325bec.js","room":["./pack/room.042c0a44.js","./pack/study.e321bd87.js"],"plain":["./pack/plain.6169502e.js"],"godot":["./pack/godot.3172aa82.js"],"reels":["./pack/reels.70efc9f8.js"],"table":["./pack/table.da11ba2c.js"],"shelf":["./pack/shelf.df52e9ee.js"],"play":["./pack/play.4f30393f.js","./pack/study.e321bd87.js","./pack/table.da11ba2c.js"],"player":["./pack/player.cbecf673.js","./pack/study.e321bd87.js"],"sheets":["./pack/sheets.5ffd60a1.js","./pack/player.cbecf673.js","./pack/study.e321bd87.js"],"hero":["./pack/hero.0b8be8f9.js"],"match":["./pack/match.2b2b313a.js","./pack/study.e321bd87.js"],"item":["./pack/item.09b059ca.js"]};
+        window.pack = {"css":"./pack/page.261d02c0.css","objects":"./pack/objects.e637a6d4.css","start":"./pack/start.0eaca303.js","room":["./pack/room.82859fb3.js","./pack/study.b7ea72f3.js"],"plain":["./pack/plain.493b1ed4.js"],"godot":["./pack/godot.a930f965.js"],"reels":["./pack/reels.3f0845f5.js"],"table":["./pack/table.f2381cc0.js"],"shelf":["./pack/shelf.4cf32db7.js"],"ladder":["./pack/ladder.b6eb1e64.js"],"play":["./pack/play.e012efb0.js","./pack/study.b7ea72f3.js","./pack/table.f2381cc0.js"],"player":["./pack/player.0f43f4ea.js","./pack/study.b7ea72f3.js"],"sheets":["./pack/sheets.db248cad.js","./pack/player.0f43f4ea.js","./pack/study.b7ea72f3.js"],"hero":["./pack/hero.02f2b92a.js"],"match":["./pack/match.afc2af43.js","./pack/study.b7ea72f3.js"],"item":["./pack/item.23ecb353.js"]};
         // GODOT: the engine and the room, fetched after the first paper. Written by pack.mjs too
-        window.godot = {"js":"./engine/index.js?v=e56c4043","wasm":"./engine/index.wasm.gz?v=4435809e","pck":"./web/index.pck?v=306c3428","light":"./web/light.webp?v=e01429b4","skins":"./web/skins.webp?v=dea8b55d","lineup":"./web/lineup.webp?v=16711888","projector":"./web/projector.webp?v=205eb8f6","rack":{"board":"./web/shelf-board.webp?v=a29f522e","block":"./web/shelf-block.webp?v=f197b0b6"},"still":{"wide":"./web/still-wide.webp?v=9d579016","tall":"./web/still-tall.webp?v=44727128"},"leads":"./web/leads.webp?v=bd0a7404","ranks":"./web/ranks.webp?v=57d57424","map":"./web/map.svg?v=9f0b0a46","font":"./next/css/fonts/barlow-condensed-600.woff2?v=f1e52bdf"};
+        window.godot = {"js":"./engine/index.js?v=e56c4043","wasm":"./engine/index.wasm.gz?v=4435809e","pck":"./web/index.pck?v=537afb1c","light":"./web/light.webp?v=e01429b4","skins":"./web/skins.webp?v=dea8b55d","lineup":"./web/lineup.webp?v=16711888","projector":"./web/projector.webp?v=205eb8f6","rack":{"board":"./web/shelf-board.webp?v=a29f522e","block":"./web/shelf-block.webp?v=f197b0b6"},"still":{"wide":"./web/still-wide.webp?v=9d579016","tall":"./web/still-tall.webp?v=44727128"},"leads":"./web/leads.webp?v=bd0a7404","ranks":"./web/ranks.webp?v=57d57424","map":"./web/map.svg?v=9f0b0a46","font":"./next/css/fonts/barlow-condensed-600.woff2?v=f1e52bdf"};
     </script>
     <!-- the numbers are asked for before any script or style is here: the index of the small files, then
          (first.js) the files this address reads. Beside them comes what this address is drawn with.
@@ -67,6 +67,8 @@
             const play = /^#\/match\/[^?]+\?(.*&)?tab=board(&|$)/.test(location.hash);
             // GODOT: and the item shelf (shelf.js), but for its full list
             const shelf = /^#\/items\b(?!.*[?&](view=list|sort=))/.test(location.hash) || /^#\/items\b.*[?&]view=shelf/.test(location.hash);
+            // GODOT: and the wanted wall (ladder.js)
+            const ladder = /^#\/leaderboard\b/.test(location.hash);
             // GODOT: the papers are always the plain page's
             const drawn = "plain";
             // GODOT: at the board its still picture comes first, before the styles that show it (plain.js keeps the class true)
@@ -82,14 +84,14 @@
             // GODOT: what the room's objects need comes with the room (bridge.js)
             window.roomStyle = src ? "./next/css/room.css" : pack.objects;
             tags += `<link rel="stylesheet" href="${src ? "./next/css/all.css" : pack.css}" onload="styles()" onerror="styles(), missing()">`;
-            if(film || table || play || shelf)
+            if(film || table || play || shelf || ladder)
                 tags += `<link rel="preload" as="style" href="${window.roomStyle}">`;
             if(table || play)
                 tags += `<link rel="preload" as="image" fetchpriority="high" href="${window.godot.map}">`;
             tags += `<script type="module" async src="${src ? "./next/app.js" : pack.start}" onerror="missing()"><\/script>`;
             // GODOT: a player's other sheets are a script of their own (papers/sheets/all.js)
             const sheets = kind === "player" && /[?&]tab=(?!overview)/.test(location.hash) ? pack.sheets : [];
-            for(const file of src ? [] : new Set([...pack[drawn], ...(pack[kind] || []), ...sheets, ...(film ? pack.reels : []), ...(table ? pack.table : []), ...(shelf ? pack.shelf : []), ...(play ? pack.play : [])]))
+            for(const file of src ? [] : new Set([...pack[drawn], ...(pack[kind] || []), ...sheets, ...(film ? pack.reels : []), ...(table ? pack.table : []), ...(shelf ? pack.shelf : []), ...(ladder ? pack.ladder : []), ...(play ? pack.play : [])]))
                 tags += `<link rel="modulepreload" href="${file}">`;
             document.write(tags);
 

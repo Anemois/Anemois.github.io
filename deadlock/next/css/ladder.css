@@ -1,0 +1,809 @@
+/* The wanted wall in godot.html (ladder.js): the first three of a ladder on stones as high as they stand, each under the hero they are known for, and beside
+   them everyone else in one list. The stone is a photograph, the same as on the item shelf (web/shelf-block.webp); the wall is the room's, or a dark one
+   until it is there. The head and the foot are the shelf's (rack.css). */
+
+.ld {
+
+    /* (the same as ROW in ladder.js) */
+    --row: 54px;
+
+    position: fixed;
+    inset: 0;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    overflow: clip;
+    color: var(--chalk);
+    font: 600 var(--t-m) / 1.2 var(--display);
+    pointer-events: none;
+    transition: opacity 0.18s;
+
+}
+
+
+.ld:not(.away) {
+
+    pointer-events: auto;
+
+}
+
+
+.ld.gone {
+
+    display: none;
+
+}
+
+
+.ld.away {
+
+    opacity: 0;
+
+}
+
+
+.ld.away.picking {
+
+    opacity: 1;
+
+}
+
+
+.ld.away :is(.sf-head, .sf-foot) {
+
+    opacity: 0;
+
+}
+
+
+.ld .ld-head {
+
+    grid-template-columns: auto auto 1fr auto auto;
+
+}
+
+
+/* whoever stands before it has the light from the window turned down: the heroes are what is lit */
+body[data-room="ready"] .ld::before {
+
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--night) / 0.72);
+    transition: opacity 0.35s;
+
+}
+
+
+body[data-room="ready"] .ld:is(.bent, .away:not(.picking))::before {
+
+    opacity: 0;
+
+}
+
+
+/* ------------------------------------------------------------ on the wall */
+
+.ld-wall {
+
+    position: relative;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(23rem, 33vw, 34rem);
+    gap: 1.5rem;
+    overflow: hidden;
+    transform-origin: 0 0;
+    transition: opacity 0.15s;
+
+}
+
+
+body:not([data-room="ready"]) .ld-wall {
+
+    background: radial-gradient(ellipse at 34% 35%, #444445, #161617 80%);
+
+}
+
+
+.ld-wall.empty > * {
+
+    visibility: hidden;
+
+}
+
+
+.changing .ld-wall {
+
+    opacity: 0.45;
+
+}
+
+
+/* on a walk it lies on the wall, and isn't there while that can't be seen */
+.ld.bent .ld-wall {
+
+    will-change: transform;
+
+}
+
+
+.ld.bent .ld-wall:not(.laid) {
+
+    visibility: hidden;
+
+}
+
+
+.ld-wall a {
+
+    outline: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+
+}
+
+
+.ld-wall img {
+
+    transition: opacity 0.15s;
+
+}
+
+
+.ld-wall img:not(.in) {
+
+    opacity: 0;
+
+}
+
+
+.ld b {
+
+    font-weight: 600;
+
+}
+
+
+.ld .none {
+
+    color: var(--chalk-2);
+
+}
+
+
+/* pointed at: a red line under the name, as everywhere */
+.ld-wall a:is(:hover, :focus-visible) bdi {
+
+    text-decoration: underline var(--signal) 3px;
+    text-underline-offset: 0.16em;
+
+}
+
+
+/* ------------------------------------------------------------ the first three */
+
+.ld-top {
+
+    container-type: size;
+    display: grid;
+    grid-template-columns: 1.16fr 1fr 1fr;
+    list-style: none;
+    padding-left: 1.25rem !important;
+
+}
+
+
+.ld-top li {
+
+    --stone: 53cqh;
+
+    min-width: 0;
+    height: 100%;
+    container-type: inline-size;
+
+}
+
+
+.ld-top li:nth-child(2) {
+
+    --stone: 47cqh;
+
+}
+
+
+.ld-top li:nth-child(3) {
+
+    --stone: 42cqh;
+
+}
+
+
+.ld-top a {
+
+    display: flex;
+    flex-direction: column;
+    justify-content: end;
+    align-items: center;
+    height: 100cqh;
+
+}
+
+
+/* whole, and as large as there is space over the stone */
+.ld-top a > img {
+
+    flex: 0 1 auto;
+    min-height: 0;
+    width: auto;
+    max-width: 88%;
+    max-height: 380px;
+    object-fit: contain;
+    object-position: 50% 100%;
+    filter: drop-shadow(0 6px 18px rgb(0 0 0 / 0.55));
+
+}
+
+
+.ld-top li:nth-child(2) a > img {
+
+    max-height: 325px;
+
+}
+
+
+.ld-top li:nth-child(3) a > img {
+
+    max-height: 295px;
+
+}
+
+
+.ld-stone {
+
+    flex: none;
+    box-sizing: border-box;
+    width: 100%;
+    height: var(--stone);
+    padding: 1.1rem 1rem 0;
+    overflow: hidden;
+    background: linear-gradient(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.5) 70%), var(--block) 50% 0 / 100% auto #6a6a6a;
+    box-shadow: 0 0 14px rgb(0 0 0 / 0.55);
+    text-align: center;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+
+}
+
+
+.ld-stone > * {
+
+    display: block;
+
+}
+
+
+.ld-stone strong {
+
+    font-size: 6.5rem;
+    font-feature-settings: "tnum", "lnum";
+    font-weight: 600;
+    line-height: 0.92;
+
+}
+
+
+.ld-top li:not(:first-child) strong {
+
+    font-size: 4.75rem;
+
+}
+
+
+.ld-stone b {
+
+    overflow-wrap: anywhere;
+    font-size: var(--t-2xl);
+    line-height: 1.08;
+
+}
+
+
+.ld-stone .long,
+.ld-top li:not(:first-child) b {
+
+    font-size: var(--t-xl);
+
+}
+
+
+.ld-stone .longer,
+.ld-top li:not(:first-child) .longer {
+
+    font-size: var(--t-l);
+
+}
+
+
+.ld-stone small {
+
+    margin-top: 0.35rem;
+    color: var(--chalk-2);
+    font-size: var(--t-m);
+
+}
+
+
+.ld-stone small span {
+
+    display: block;
+
+}
+
+
+/* their other heroes, on a ledge of the stone */
+.ld-stone i {
+
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    width: fit-content;
+    margin: 0.9rem auto 0;
+    padding: 0 0.75rem;
+    border-bottom: 3px solid rgb(0 0 0 / 0.5);
+    box-shadow: 0 1px rgb(255 255 255 / 0.18);
+
+}
+
+
+.ld .ld-stone i:not(:has(img)) {
+
+    display: none;
+
+}
+
+
+.ld-stone i img {
+
+    display: block;
+    width: 72px;
+    height: 98px;
+
+}
+
+
+/* a low window has no space for them */
+@container (max-height: 680px) {
+
+    .ld-stone i {
+
+        display: none;
+
+    }
+
+}
+
+
+@container (max-height: 520px) {
+
+    .ld-top .ld-stone strong {
+
+        font-size: var(--t-2xl);
+
+    }
+
+
+    .ld-top .ld-stone b {
+
+        font-size: var(--t-l);
+
+    }
+
+}
+
+
+/* ------------------------------------------------------------ everyone else */
+
+.ld-list {
+
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(243 240 233 / 0.3) transparent;
+    background: rgb(var(--night) / 0.7);
+    list-style: none;
+    transition: background 0.35s;
+
+}
+
+
+/* (on the way there the leads of the board are behind it) */
+.ld.bent .ld-list {
+
+    background: rgb(var(--night) / 0.97);
+
+}
+
+
+/* the rows that aren't written yet */
+.ld-list::after {
+
+    content: "";
+    display: block;
+    height: var(--left);
+
+}
+
+
+.ld-list li {
+
+    box-sizing: border-box;
+    height: var(--row);
+    border-bottom: 1px solid rgb(243 240 233 / 0.1);
+    content-visibility: auto;
+    contain-intrinsic-size: auto var(--row);
+
+}
+
+
+.ld-list a {
+
+    display: grid;
+    grid-template-columns: 3.1rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.9rem;
+    height: 100%;
+    padding-right: 1.25rem;
+
+}
+
+
+.ld-list a:is(:hover, :focus-visible) {
+
+    background: rgb(255 255 255 / 0.07);
+
+}
+
+
+.ld-list em {
+
+    color: var(--chalk-2);
+    font-size: 1.375rem;
+    font-feature-settings: "tnum", "lnum";
+    font-style: normal;
+    text-align: right;
+
+}
+
+
+.ld-list span {
+
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font-size: 1.375rem;
+    line-height: 1.1;
+
+}
+
+
+.ld-list .long {
+
+    font-size: var(--t-m);
+    line-height: 1.3;
+
+}
+
+
+.ld-list small {
+
+    margin-left: 0.3em;
+    color: var(--chalk-2);
+    font-size: var(--t-s);
+    white-space: nowrap;
+
+}
+
+
+.ld-list i {
+
+    display: flex;
+    align-self: end;
+    gap: 2px;
+
+}
+
+
+.ld-list img {
+
+    display: block;
+    width: 37px;
+    height: 50px;
+
+}
+
+
+/* one is picked: the others stay behind in the dark */
+.ld.picking :is(.ld-top, .ld-list) li {
+
+    opacity: 0.12;
+
+}
+
+
+.ld.picking .picked {
+
+    opacity: 1 !important;
+
+}
+
+
+/* (it covers nothing of what is written under it) */
+.ld.picking .picked img {
+
+    transform: none;
+
+}
+
+
+.ld .ls-none button {
+
+    height: 2.75rem;
+    margin-top: 0.75rem;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.14);
+    cursor: pointer;
+
+}
+
+
+.ld .ls-find p a {
+
+    display: block;
+    padding: 0.5rem 0 0.25rem;
+    text-decoration: underline var(--signal) 2px;
+    text-underline-offset: 0.2em;
+
+}
+
+
+/* ------------------------------------------------------------ narrower: the regions take a row of their own */
+
+@media (max-width: 1320px) {
+
+    .ld .ld-head {
+
+        grid-template-columns: auto minmax(0, 1fr) auto auto;
+
+    }
+
+
+    .ld .ls-ranks {
+
+        grid-row: 2;
+        grid-column: 1 / -1;
+        justify-content: start;
+        overflow-x: auto;
+
+    }
+
+}
+
+
+/* and the list stands under the stones, and all of it slides: the same words as NARROW in ladder.js */
+@media (max-width: 899px), (max-aspect-ratio: 1/1) {
+
+    .ld-wall {
+
+        display: block;
+        overflow: hidden auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
+
+    }
+
+
+    .ld.bent .ld-wall {
+
+        overflow: hidden;
+
+    }
+
+
+    .ld-top {
+
+        height: min(58%, 40rem);
+        min-height: 22rem;
+        padding: 0 0.5rem !important;
+
+    }
+
+
+    .ld .ld-stone {
+
+        padding-top: 0.6rem;
+
+    }
+
+
+    .ld-top .ld-stone strong {
+
+        font-size: 4rem;
+
+    }
+
+
+    .ld-top .ld-stone .longer {
+
+        font-size: var(--t-m);
+
+    }
+
+
+    .ld-list {
+
+        overflow: visible;
+
+    }
+
+
+    /* (what is typed is found in the list, so that comes up) */
+    .finding .ld-top {
+
+        display: none;
+
+    }
+
+}
+
+
+@media (max-width: 639px) {
+
+    .ld .ld-head {
+
+        grid-template-columns: auto minmax(0, 1fr) auto auto;
+        gap: 0.35rem 0.5rem;
+        padding: 0.5rem 0.75rem 0;
+
+    }
+
+
+    /* (the row under it says where) */
+    .ld .ld-head h2 em {
+
+        display: none;
+
+    }
+
+
+    /* all five side by side */
+    .ld .ls-ranks {
+
+        justify-content: space-between;
+        gap: 0;
+        margin: 0 -0.75rem;
+        padding: 0 0.4rem;
+
+    }
+
+
+    .ld .ls-ranks a {
+
+        padding: 0.7rem 0.4rem 0.45rem;
+
+    }
+
+
+    /* N. America */
+    .ls-ranks a span {
+
+        font-size: 0;
+
+    }
+
+
+    .ls-ranks a span::after {
+
+        content: ".";
+        font-size: var(--t-m);
+
+    }
+
+
+    .ld .rl-hero {
+
+        width: 6.4rem;
+        padding: 0 0.2rem;
+
+    }
+
+
+    .ld .ls-find input {
+
+        width: 7.5rem;
+        padding: 0 0.2rem 0 1.9rem;
+
+    }
+
+
+    .ld .ld-stone {
+
+        padding: 0.5rem 0.3rem 0;
+
+    }
+
+
+    .ld-top .ld-stone strong {
+
+        font-size: var(--t-2xl) !important;
+
+    }
+
+
+    .ld-top .ld-stone b {
+
+        font-size: var(--t-m) !important;
+
+    }
+
+
+    .ld-top .ld-stone .longer {
+
+        font-size: var(--t-s) !important;
+
+    }
+
+
+    .ld-top .ld-stone small {
+
+        margin-top: 0.15rem;
+        font-size: 0.8125rem;
+        line-height: 1.1;
+
+    }
+
+
+    .ld-stone i {
+
+        display: flex;
+        gap: 0.25rem;
+        margin-top: 0.4rem;
+        padding: 0 0.25rem;
+
+    }
+
+
+    .ld-stone i img {
+
+        width: 38px;
+        height: 52px;
+
+    }
+
+
+    .ld-list a {
+
+        grid-template-columns: 2.4rem minmax(0, 1fr) auto;
+        gap: 0.6rem;
+        padding-right: 0.75rem;
+
+    }
+
+
+    .ld-list :is(em, span:not(.long)) {
+
+        font-size: 1.25rem;
+
+    }
+
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    .ld,
+    .ld * {
+
+        transition: none !important;
+
+    }
+
+}

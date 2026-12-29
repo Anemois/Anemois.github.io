@@ -17,12 +17,14 @@
 //   ONLY=moment TIMES=0,455 node dev/deadlock/godot.mjs   no test: a match on the map table at these seconds (REAL=1 MATCH=<id> FILES=<folder>: a real one)
 //   ONLY=rack node dev/deadlock/godot.mjs      no test: the item shelf on the way there, at rest, at the lowest price, by type, pointed at, with names typed, an item
 //                                           picked, its file, and back (STEPS=walk,rest,low,type,point,call,far,pick,carry,file,back,list; SIZES=; NOGL=1; FILES= as above)
+//   ONLY=posters node dev/deadlock/godot.mjs   no test: the wanted wall on the way there, at rest, further down, another region, a name typed, a player picked,
+//                                           their file, and back (STEPS=walk,rest,down,region,call,pick,carry,file,back; SIZES=; NOGL=1; REGION=Asia; FILES= as above)
 //   ONLY=plan node dev/deadlock/godot.mjs      no test: the map table on the way there, empty, with a plan, a hero in the hand, the choice of heroes
 //                                           (STEPS=walk,empty,full,held,choose; SIZES=; FILES= for the real heroes)
 //   ONLY=still node dev/deadlock/godot.mjs      no test: takes the board's still pictures (deadlock/web/still-*.webp) with the room as it is;
 //                                           after every `room.py build`, with pack.mjs before and after
 //   node dev/deadlock/godot.mjs             about a minute; pictures in /tmp/office-shots (SHOTS=)
-//   ONLY=room|cabinet|lineup|film|table|shelf|match|desk|rest|faults|line node ...  one part; found: from the last letter of a name to its folders; line: seconds to the first picture, and the memory it takes
+//   ONLY=room|cabinet|lineup|film|table|shelf|wanted|match|desk|rest|faults|line node ...  one part; found: from the last letter of a name to its folders; line: seconds to the first picture, and the memory it takes
 //
 // The numbers on the papers are made up (mock-api.mjs through the hourly job). Needs Playwright
 // (PLAYWRIGHT_DIR, dev/readme.md). The room's own test, without a browser: python3 dev/deadlock/room.py check.
@@ -552,7 +554,7 @@ const parts = {
                         await tab.keyboard.press("Enter");
 
                     }
-                    expect(await tab.waitForFunction((h) => location.hash === h && !document.documentElement.classList.contains("at-board") && (document.querySelector(".pl-doc").textContent.trim() || document.querySelector(":is(.cabinet, .ls):not([hidden]), .rl:not(.away) .rl-match, .tb:not(.away) .tb-hero img, .sf:not(.away) .sf-row li")), href, {timeout: 8000}).then(() => true, () => false), `${name}: ${id} doesn't open`);
+                    expect(await tab.waitForFunction((h) => location.hash === h && !document.documentElement.classList.contains("at-board") && (document.querySelector(".pl-doc").textContent.trim() || document.querySelector(":is(.cabinet, .ls):not([hidden]), .rl:not(.away) .rl-match, .tb:not(.away) .tb-hero img, .sf:not(.away) .sf-row li, .ld:not(.away) .ld-list li")), href, {timeout: 8000}).then(() => true, () => false), `${name}: ${id} doesn't open`);
                     if(!blocked) {
 
                         expect(await place(tab, place_), `${name}: ${id} doesn't lead to the ${place_}`);
@@ -1143,6 +1145,68 @@ const parts = {
             if(!["walk", "pick", "carry"].includes(step))
                 await still();
             await tab.screenshot({path: path.join(shots, `rack-${step}-${size[0]}.png`)});
+            expect(!errors.length, `${s} ${step}: ${errors}`);
+            await own.close();
+
+        })));
+
+    },
+    async posters() {
+
+        now.pictures = !process.env.FILES;
+        const region = process.env.REGION || "Europe";
+        await inTurns(2, (process.env.SIZES || "1440x900,390x844").split(",").flatMap((s) => (process.env.STEPS || "walk,rest,down,region,call,pick,carry,file,back").split(",").map((step) => async () => {
+
+            const size = s.split("x").map(Number), {tab, own, errors} = await visit(step === "walk" ? "#/" : `#/leaderboard?region=${region}`, {size, pictures: true, more: process.env.NOGL ? "&nogl" : ""});
+            await patient(tab);
+            expect((process.env.NOGL || await room(tab)) && (step === "walk" || await tab.waitForSelector(".ld-list li", {timeout: 15000}).then(() => true, () => false)), `${s} ${step}: no ladder`);
+            await tab.waitForTimeout(700);
+            const still = () => process.env.NOGL ? tab.waitForTimeout(500) : rest(tab, 0);
+            await still();
+            const halt = (f) => tab.evaluate((f) => (seen.asked = performance.now(), seen.until = new Function(`return ${f}`)), f);
+            const pick = () => tab.evaluate(() => [...document.querySelectorAll(".ld-top a, .ld-list a")].find((a) => /player\/\d/.test(a.href)).click());
+            if(step === "walk") {
+
+                await halt(`document.querySelector(".ld-wall.laid") && window.told > ${process.env.FROM || 0}`);
+                await tab.evaluate((region) => {
+
+                    const hear = window.room.hear;
+                    window.told = 0;
+                    window.room.hear = (l) => (hear(l), JSON.parse(l).is === "wall" && JSON.parse(l).at?.length && window.told++);
+                    location.hash = `#/leaderboard?region=${region}`;
+
+                }, region);
+
+            }
+            if(["down", "region"].includes(step))
+                await tab.evaluate(() => [...document.querySelectorAll(".ld-wall, .ld-list")].forEach((el) => (el.scrollTop = 40 * 54)));
+            if(step === "region")
+                await tab.click('.ld [data-region="Asia"]');
+            if(step === "call")
+                await tab.fill(".ld input", process.env.NAME || "a");
+            if(step === "pick" || step === "carry") {
+
+                await halt(step === "pick" ? "performance.now() - seen.asked > 260" : 'document.querySelector(".folder-sheet.laid")');
+                await pick();
+
+            }
+            if(step === "file" || step === "back") {
+
+                await pick();
+                await tab.waitForTimeout(2500);
+                await still();
+
+            }
+            if(step === "back") {
+
+                await (process.env.NOGL ? tab.goBack() : tab.click(".desk-back"));
+                await tab.waitForTimeout(1500);
+
+            }
+            await tab.waitForTimeout(1800);
+            if(!["walk", "pick", "carry"].includes(step))
+                await still();
+            await tab.screenshot({path: path.join(shots, `posters-${step}-${size[0]}.png`)});
             expect(!errors.length, `${s} ${step}: ${errors}`);
             await own.close();
 
@@ -1939,6 +2003,211 @@ const parts = {
         for(const [name, f] of Object.entries(all))
             if(!process.env.SOME || process.env.SOME.split(",").includes(name))
                 await f();
+
+    },
+    // the wanted wall: the first three and how high, names in every script, one request a region, the place kept, a file and the way back, and without a room
+    async wanted() {
+
+        now.pictures = true;
+        const until = (tab, f, arg) => tab.waitForFunction(f, arg, {timeout: 15000}).then(() => true, () => false);
+        const there = (tab) => until(tab, () => (document.body.dataset.at === "wanted" || document.body.dataset.room !== "ready") && !!document.querySelector(".ld:not(.bent, .away, .changing) .ld-list li"));
+        const asks = (asked) => asked().filter((n) => /^\/(raw|api)\//.test(n));
+        // Asia has the names that are hard to show: scripts, signs that draw nothing, 32 wide letters, two on one rank
+        const odd = ["混沌虚数No 1000梦幻虚光神 原数天灵·原数天地", "ٴٴٴٴٴٴٴٴٴDuffles", "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW", "\u{e0021}\u{e0021}", "ทรงจุกค้าบ", "גבירת המוות", "KАТЯ ВОЗЬМИ ТЕЛЕФОН", "99나이트인더포레스트", "𝕯𝖊𝖗𝖕𝖘", "Mike Maconheiro 420 🍀🍀🍀", "<b>&amp;</b>", "iiiiiiiiilllllllllllllllllllllll", "aльtepнatuвнiй nick(name)", "TapForFiddles ---> Hello Earth"];
+        const some = Array.from({length: 120}, (_, i) => i);
+        const asia = JSON.stringify({rank: some.map((i) => (i === 40 ? 0 : 1)), name: some.map((i) => odd[i] || `Player ${i + 1}`), id: some.map((i) => (i % 4 === 3 ? 0 : 7000 + i)), shared: some.map((i) => (i % 4 === 3 ? 1319 : 0)), dlns: some.map((i) => (i === 2 ? 1 : 0)), heroes: some.map((i) => [[1, 2, 3], [], [4]][i % 3])});
+        const open = async (hash, options = {}) => {
+
+            now.instead = {"/ladder/Asia.": asia};
+            const v = await visit(hash, options);
+            expect(await until(v.tab, () => document.querySelector(".ld-list li")), `${hash}: no ladder`);
+            return v;
+
+        };
+        const pulled = (tab) => tab.evaluate(() => Math.max(document.querySelector(".ld-wall").scrollTop, document.querySelector(".ld-list").scrollTop));
+        const pull = (tab, y) => tab.evaluate((y) => [...document.querySelectorAll(".ld-wall, .ld-list")].forEach((el) => (el.scrollTop = y)), y);
+        const on = (tab) => tab.evaluate(() => document.activeElement.closest("li")?.dataset.n || document.activeElement.type || document.activeElement.tagName);
+        // names that are cut, too small or hidden behind something, and what hangs over the window's edge
+        const faultsOf = (tab) => tab.evaluate(() => [...document.querySelectorAll(".ld-head > *, .ls-ranks a, .ld .sf-foot p")].map((el) => [el.className || el.textContent, el.getBoundingClientRect()]).filter(([, b]) => b.x < -1 || b.right > innerWidth + 1 || b.y < -1 || b.bottom > innerHeight + 1).map(([n]) => `out: ${n}`)
+            .concat([...document.querySelectorAll(".ld-list li")].flatMap((li) => {
+
+                const box = li.querySelector("span"), b = box.querySelector("bdi").getBoundingClientRect(), a = box.getBoundingClientRect(), row = li.getBoundingClientRect(), size = parseFloat(getComputedStyle(box).fontSize);
+                if(row.bottom < 0 || row.top > innerHeight)
+                    return [];
+                return b.width < 3 || b.right > a.right + 1 || b.left < a.left - 1 || b.top < row.top - 3 || b.bottom > row.bottom + 3 || box.scrollHeight > row.height + 1 ? [`cut: ${box.textContent}`] : size < 15 ? [`small: ${box.textContent}`] : [];
+
+            }), [...document.querySelectorAll(".ld-top li")].flatMap((li) => {
+
+                const name = li.querySelector("bdi").getBoundingClientRect(), stone = li.querySelector(".ld-stone").getBoundingClientRect(), more = li.querySelector("small"), img = li.querySelector("a > img")?.getBoundingClientRect(), wall = document.querySelector(".ld-wall").getBoundingClientRect();
+                return [name.left < stone.left || name.right > stone.right || more.getBoundingClientRect().bottom > stone.bottom ? `cut on the stone: ${li.textContent}` : "", parseFloat(getComputedStyle(more).fontSize) < 12 ? "small on the stone" : "",
+                    img && (img.bottom > stone.top + 1 || img.top < wall.top - 1 - document.querySelector(".ld-wall").scrollTop || getComputedStyle(li.querySelector("a > img")).objectFit !== "contain" || Math.min(img.height, img.width / 280 * 380) < 90) ? `a hero isn't whole: ${[img.width, img.height, img.top].map(Math.round)}` : ""].filter(Boolean);
+
+            }), [...document.querySelectorAll(".ld-head :is(a, input, select)")].filter((el) => el.offsetHeight < 42).map((el) => `low: ${el.className || el.textContent}`)));
+
+        const screen = async (size) => {
+
+            const name = size.join("x"), w = size[0], {tab, own, errors, asked} = await open("#/leaderboard", {size, hasTouch: w < 600, pictures: true}), first = asks(asked);
+            expect(first.length === 3 && first.some((n) => /ladder\/Europe/.test(n)), `${name}: the wall asks for ${first}`);
+            expect(await room(tab) && await there(tab), `${name}: no wall in the room`);
+            await rest(tab, 0);
+            const tops = await tab.evaluate(() => [...document.querySelectorAll(".ld-stone")].map((el) => el.getBoundingClientRect().top));
+            expect(tops.length === 3 && tops[0] < tops[1] - 8 && tops[1] < tops[2] - 8, `${name}: the first three stand at ${tops}`);
+            expect(await tab.evaluate(() => [...document.querySelectorAll(".ld-list li")].filter((li) => li.getBoundingClientRect().top < innerHeight).every((li) => [...li.querySelectorAll("img")].every((i) => i.src)) && document.querySelectorAll(".ld-list img[src]").length < 60), `${name}: pictures asked for that nobody sees, or not those in view`);
+            expect(await until(tab, () => document.querySelectorAll(".ld-top a > img.in").length === 3), `${name}: the first three have no hero`);
+            // another region: one request, and the same place in the list
+            await pull(tab, 900);
+            await tab.waitForTimeout(200);
+            const before = asks(asked).length, y = await pulled(tab);
+            await tab.click('.ld [data-region="Asia"]');
+            expect(await until(tab, () => document.body.dataset.ladder === "Asia|" && !document.querySelector(".changing")), `${name}: another region isn't shown`);
+            const more = asks(asked).slice(before);
+            expect(more.length === 1 && /ladder\/Asia/.test(more[0]) && await pulled(tab) === y, `${name}: another region asks for ${more}, and the list went from ${y} to ${await pulled(tab)}`);
+            for(const at of [0, 300]) {
+
+                await pull(tab, at);
+                await tab.waitForTimeout(250);
+                const over = await faultsOf(tab);
+                expect(!over.length && await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} at ${at}: ${over}`);
+                await tab.screenshot({path: path.join(shots, `wanted-odd-${w}-${at}.png`)});
+
+            }
+            expect(await tab.evaluate(() => /No visible name/.test(document.querySelector('.ld-list [data-n="4"]').textContent) && document.querySelector('.ld-list [data-n="41"] em').textContent === "40" && !document.querySelector(".ld-wall li b b")), `${name}: a name without letters isn't told, two on one rank aren't there, or a name is taken for HTML`);
+            const still = await rest(tab, 500);
+            expect(!still.draws && !still.turns, `${name}: the wall keeps the room awake: ${JSON.stringify(still)}`);
+            const quiet = await drawn(tab);
+            await pull(tab, 700);
+            await tab.waitForTimeout(300);
+            expect((await drawn(tab)).draws === quiet.draws, `${name}: sliding the list wakes the room`);
+            expect(!errors.length, `${name}: ${errors}`);
+            await own.close();
+
+        };
+
+        // picked far down the list on the way from the board: the file opens, and Back finds the same place; a shared name is looked up in the cabinet
+        const pick = async (touch) => {
+
+            const {tab, own, errors} = await visit("#/", {size: touch ? [390, 844] : [1000, 625], hasTouch: touch, isMobile: touch}), press = (css) => (touch ? tab.tap(css) : tab.click(css)), name = touch ? "by touch" : "by mouse";
+            await room(tab);
+            await press('[data-clue="leaderboard"]');
+            expect(await there(tab), `${name}: the board's lead doesn't end at the wanted wall`);
+            await rest(tab, 0);
+            // (every seventh of the fake ladder shares their name: the 36th in the middle)
+            await pull(tab, await tab.evaluate(() => {
+
+                const wall = document.querySelector(".ld-wall"), list = document.querySelector(".ld-list"), all = getComputedStyle(wall).overflowY === "auto";
+                return Math.round((36 - 4) * 54 + (all ? list.offsetTop : 0) - (all ? wall : list).clientHeight / 2);
+
+            }));
+            await tab.waitForTimeout(200);
+            const y = await pulled(tab), row = (which) => tab.evaluate((which) => {
+
+                const wall = document.querySelector(".ld-wall").getBoundingClientRect();
+                return [...document.querySelectorAll(".ld-list li")].filter((li) => li.getBoundingClientRect().top > wall.top + 60 && li.getBoundingClientRect().bottom < wall.bottom - 60).find((li) => new RegExp(which).test(li.firstChild.hash)).dataset.n;
+
+            }, which);
+            const one = await row("^#/player/"), id = await tab.evaluate((n) => (seen.file = {}, addEventListener("click", () => (seen.click = performance.now()), {once: true, capture: true}), document.querySelector(`.ld-list [data-n="${n}"] a`).hash), one);
+            await press(`.ld-list [data-n="${one}"] a`);
+            expect(await until(tab, (h) => location.hash === h && seen.file.open, id), `${name}: the player picked doesn't bring their file`);
+            console.log(`${name}: the file lies open after ${(await tab.evaluate(() => seen.file.open - seen.click) / 1000).toFixed(2)} s`);
+            await press(".desk-back");
+            expect(await there(tab) && await until(tab, (n) => location.hash === "#/leaderboard" && document.activeElement.closest("li")?.dataset.n === n, one) && await pulled(tab) === y, `${name}: back at the wall the keyboard is on ${await on(tab)}, not ${one}, and the list at ${await pulled(tab)}, not ${y}`);
+            await rest(tab, 0);
+            expect(await tab.evaluate(() => !document.querySelector(".ld.picking, .ld.away, .ld.bent")), `${name}: the wall is still put away`);
+            const other = await row("^#/players/");
+            await press(`.ld-list [data-n="${other}"] a`);
+            expect(await until(tab, () => /^#\/players\/Leader/.test(location.hash) && /cabinet|drawer/.test(document.body.dataset.at)), `${name}: a name that several have isn't looked up`);
+            await tab.goBack();
+            expect(await there(tab) && await pulled(tab) === y, `${name}: back from the cabinet the list is at ${await pulled(tab)}, not ${y}`);
+            if(!touch) {
+
+                await rest(tab, 0);
+                await tab.keyboard.press("Escape");
+                expect(await place(tab, "board") && await until(tab, () => document.querySelector(".ld").matches(".gone")), "Escape doesn't lead to the board, or the wall stays there");
+
+            }
+            expect(!errors.length, `${name}: ${errors}`);
+            await own.close();
+
+        };
+
+        // a name typed, the keyboard, one hero's ladder, an old address
+        const hands = async () => {
+
+            const {tab, own, errors} = await open("#/leaderboard?region=Asia", {size: [1200, 750]}), press = async (key) => (await tab.keyboard.press(key), tab.waitForTimeout(80));
+            await room(tab);
+            await there(tab);
+            await rest(tab, 0);
+            expect(await on(tab) === "search", `the keyboard is on ${await on(tab)}, not in the field`);
+            await pull(tab, 1000);
+            const y = await pulled(tab);
+            await tab.keyboard.type("player 11");
+            expect(await tab.evaluate(() => document.querySelectorAll(".ld-list li").length === 10 && /10 of 120/.test(document.querySelector(".ld .sf-foot").textContent)), `a typed name finds ${await tab.evaluate(() => document.querySelectorAll(".ld-list li").length)}`);
+            await press("Escape");
+            expect(await pulled(tab) === y && await tab.evaluate(() => location.hash === "#/leaderboard?region=Asia" && document.querySelectorAll(".ld-list li").length === 117), "Escape doesn't clear the name first, or the place is lost");
+            await tab.keyboard.type("телефон");
+            expect(await tab.evaluate(() => document.querySelector(".ld-list li").dataset.n === "7"), "a Cyrillic name isn't found");
+            await press("Escape");
+            await tab.keyboard.type("zzz");
+            expect(/Nobody here has/.test(await tab.textContent(".ld .ls-find p")) && await tab.getAttribute(".ld .ls-find p a", "href") === "#/players/zzz", "a name nobody has isn't told, or can't be looked for elsewhere");
+            await press("Escape");
+            await press("ArrowDown");
+            expect(await on(tab) === "1", "the arrow down doesn't lead to the first");
+            await press("ArrowRight");
+            await press("ArrowDown");
+            await press("ArrowDown");
+            expect(await on(tab) === "4", `the arrows lead to ${await on(tab)}, not to the fourth`);
+            await press("End");
+            expect(await on(tab) === "120" && await tab.evaluate(() => document.activeElement.getBoundingClientRect().bottom <= innerHeight - 30), "End doesn't lead to the last");
+            await press("Home");
+            await press("ArrowUp");
+            expect(await on(tab) === "search", "the arrow up doesn't lead back to the field");
+            // the wheel over the stones slides the list
+            await pull(tab, 0);
+            await tab.hover('.ld-top [data-n="1"]');
+            await tab.mouse.wheel(0, 300);
+            expect(await until(tab, () => document.querySelector(".ld-list").scrollTop === 300), "the wheel over the stones moves nothing");
+            // one hero's ladder, and all heroes again
+            const slug = await tab.evaluate(() => document.querySelector(".ld select option:nth-child(3)").value);
+            await tab.selectOption(".ld select", slug);
+            expect(await until(tab, (s) => location.hash === `#/leaderboard?region=Asia&hero=${s}` && document.body.dataset.ladder === `Asia|${s}` && document.querySelectorAll(".ld-list li").length === 147 && !document.querySelector(".changing"), slug), "one hero's ladder isn't shown");
+            await tab.selectOption(".ld select", "");
+            expect(await until(tab, () => document.body.dataset.ladder === "Asia|"), "all heroes don't come back");
+            expect(!errors.length, `hands: ${errors}`);
+            await own.close();
+            const old = await open("#/leaderboard?page=1", {size: [1200, 750], more: "&nogl"});
+            expect(await until(old.tab, () => document.querySelector('.ld-list [data-n="101"]').getBoundingClientRect().top - document.querySelector(".ld-list").getBoundingClientRect().top === 0), "an old address doesn't begin at its page");
+            await old.own.close();
+
+        };
+
+        // no room at all, and one that goes; a hero's ladder that doesn't answer
+        const alone = async () => {
+
+            const flat = await open("#/leaderboard", {more: "&nogl"});
+            await flat.tab.waitForTimeout(400);
+            expect(!flat.asked().some((n) => /\/engine\/|index\.pck/.test(n)) && await flat.tab.evaluate(() => /gradient/.test(getComputedStyle(document.querySelector(".ld-wall")).backgroundImage)), "without 3D there is no wall, or the engine is fetched");
+            await pull(flat.tab, 1200);
+            const n = await flat.tab.evaluate(() => (document.elementFromPoint(1100, 400).closest("li").nextSibling.firstChild.click(), new Promise((r) => setTimeout(() => r(0), 300)))) || 0, y = 1200;
+            expect(await flat.tab.evaluate(() => !document.querySelector(".ld").checkVisibility()), "without 3D the wall stays over the file");
+            await flat.tab.goBack();
+            expect(await until(flat.tab, () => document.activeElement.closest(".ld-list li")) && await pulled(flat.tab) === y + n, "without 3D there is no way back to the same place");
+            expect(!flat.errors.length, `alone: ${flat.errors}`);
+            await flat.own.close();
+            const lost = await open("#/leaderboard", {size: [1000, 625]});
+            await room(lost.tab);
+            await there(lost.tab);
+            await lost.tab.evaluate(() => document.querySelector("#office canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
+            expect(await room(lost.tab, "gone") && await lost.tab.evaluate(() => document.querySelector(".ld-top a").checkVisibility({visibilityProperty: true, opacityProperty: true})), "when the room is lost the wall goes with it");
+            await lost.own.close();
+
+        };
+
+        // SOME=wide,phone,tall,large,mouse,touch,hands,alone takes fewer
+        const all = {wide: () => screen([1440, 900]), phone: () => screen([390, 844]), tall: () => screen([768, 1024]), large: () => screen([1920, 1080]), mouse: () => pick(false), touch: () => pick(true), hands, alone};
+        for(const [name, f] of Object.entries(all))
+            if(!process.env.SOME || process.env.SOME.split(",").includes(name))
+                await f();
+        Object.assign(now, {instead: {}, pictures: false});
 
     },
     async table() {
@@ -2997,7 +3266,7 @@ try {
     fs.mkdirSync(shots, {recursive: true});
     await files();
     for(const [name, part] of Object.entries(parts))
-        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall", "reel", "rack", "plan", "moment"].includes(name) : process.env.ONLY.split(",").includes(name)) {
+        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall", "reel", "rack", "posters", "plan", "moment"].includes(name) : process.env.ONLY.split(",").includes(name)) {
 
             const from = Date.now();
             await part();

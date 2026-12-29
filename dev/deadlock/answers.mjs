@@ -218,6 +218,15 @@ async function faults(S) {
     same((await hour(S, few)).moved, [], "a ladder of one name takes the place of a full one");
     same((await hour(S, few, {hours: 30})).moved.filter((f) => f.startsWith("ladder")), ["ladder/Asia"], "a ladder that stays small for a day is never believed");
 
+    // a ladder that names no heroes: whoever stands near its top with one account gets the three they play most, the others none; not answered, the last hour's
+    const bare = (c) => (c.url.includes("/leaderboard/") ? {entries: Array.from({length: 150}, (_, i) => ({rank: i + 1, account_name: `N${i}`, possible_account_ids: i % 7 === 1 ? [1, 2] : [5000 + i], top_hero_ids: i === 3 ? [9] : []}))} : null);
+    const stats = [5000, 5002, 5003, 5040].flatMap((account_id) => [[4, 7], [2, 30], [6, 9], [8, 8]].map(([hero_id, matches_played]) => ({account_id, hero_id, matches_played})));
+    const filled = await hour(S, (c) => bare(c) || (c.url.includes("/players/hero-stats") ? stats : null)), ladderOf = (r) => open(r.dir, "ladder/Asia").ladders.Asia;
+    same([0, 1, 2, 3, 40].map((i) => ladderOf(filled)[i].heroes), [[2, 6, 8], [], [2, 6, 8], [9], []], "the heroes of a ladder that names none");
+    expect(filled.calls.filter((c) => c.url.includes("/players/hero-stats")).length === D.wanted.REGIONS.length, "the heroes a ladder doesn't name are asked for more than once a region");
+    const unsaid = await hour(S, (c) => bare(c) || (c.url.includes("/players/hero-stats") ? 500 : null), {change: (s) => (s.parts["ladder/Asia"].got = ladderOf(filled))});
+    same([0, 2, 3].map((i) => ladderOf(unsaid)[i].heroes), [[2, 6, 8], [2, 6, 8], [9]], "without an answer the heroes of the hour before are lost");
+
     // new builds on the lists, and their contents don't come: the lists stay as they were
     const newRows = Array.from({length: 400}, (_, i) => ({hero_id: S.general.groups.all.heroes[i % 20].hero_id, hero_build_id: 900000000 + i, wins: 80, losses: 20, matches: 100, players: 9}));
     const better = (c) => (c.url.includes("min_average_badge=111") && c.url.includes("hero-build-stats") ? newRows : c.body.includes("hero_builds(") ? 500 : null);

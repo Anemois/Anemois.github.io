@@ -54,6 +54,12 @@ script = ExtResource("11")
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 0, -0.72)
 script = ExtResource("12")
 
+[node name="Wanted" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.62, 0, -2.99)
+script = ExtResource("12")
+place = "wanted"
+deep = 0.1
+
 [node name="Desk" type="Node3D" parent="."]
 transform = Transform3D(-0.998201, 0, -0.059964, 0, 1, 0, 0.059964, 0, -0.998201, 0.2, 0, 1.05)
 script = ExtResource("8")
@@ -151,11 +157,11 @@ stand = Vector3(0, 1.6, 3.4)
 [node name="wanted" type="Marker3D" parent="Places"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.62, 0, -2.99)
 script = ExtResource("3")
-middle = Vector3(0, 1.8, 0.05)
-way = Vector3(0, -0.04, -1)
-hold = Vector2(2.3, 2.62)
-tall_hold = Vector2(1, 2.62)
-tall_middle = Vector3(0, 1.86, 0.05)
+middle = Vector3(0, 1.62, 0.1)
+hold = Vector2(2, 2)
+lens = 36
+tall_hold = Vector2(0.95, 1.9)
+tall_middle = Vector3(0, 1.62, 0.1)
 stand = Vector3(0.3, 1.6, 4.3)
 
 [node name="wire" type="Marker3D" parent="Places"]
