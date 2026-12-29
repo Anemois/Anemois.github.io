@@ -228,7 +228,7 @@ try {
     // of the heroes holds the same rows; an unknown name has no record; links to items lead to it
     {
 
-        const {itemView} = await load("deadlock/items.js"), it = await load("deadlock/next/data/items.js"), ir = await load("deadlock/next/papers/item.js");
+        const {itemView} = await load("deadlock/items.js"), it = await load("deadlock/next/data/items.js"), ir = await load("deadlock/next/papers/item.js"), ic = await load("deadlock/next/papers/itemcase.js");
         const parts = await load("deadlock/next/papers/file/parts.js");
         const snaps = [["fake API", S]];
         if(process.env.SNAPSHOT)
@@ -261,6 +261,9 @@ try {
                 const a = rowsOf(was), b = rowsOf(ir.itemPaper(R, it.recordState("")));
                 cells += a.flat().length;
                 same(b, a, `record ${from} ${slug}: the heroes read differently from today's page`);
+                // the same in the new look (itemcase.js): the rate, and every hero's
+                const fresh = text(ic.itemPaper(R, it.recordState(""), L.hero)), rates = [...(R.row ? [R.row.win_rate] : []), ...R.heroes.map((x) => x.wr)].map((x) => (x * 100).toFixed(1));
+                expect(rates.every((x) => fresh.includes(x)) && R.heroes.every((x) => fresh.includes(x.name)), `record ${from} ${slug}: the new file lacks a win rate or a hero`);
                 for(const sort of it.RECORD_SORTS)
                     for(const dir of ["asc", "desc"]) {
 
@@ -453,7 +456,7 @@ try {
     // word in the parts this file has must be there, as often
     {
 
-        const {heroView} = await load("deadlock/heroes.js"), hf = await load("deadlock/next/data/herofile.js"), {heroPaper} = await load("deadlock/next/papers/hero/file.js");
+        const {heroView} = await load("deadlock/heroes.js"), hf = await load("deadlock/next/data/herofile.js"), {heroPaper} = await load("deadlock/next/papers/hero/file.js"), {heroPaper: newHero} = await load("deadlock/next/papers/hero/case.js");
         const {RANKS} = await load("deadlock/next/data/heroline.js"), ha = await load("deadlock/next/data/heroagainst.js");
         const kept = new Map();
         const shared = (api) => ({get: (p, q) => {
@@ -505,6 +508,12 @@ try {
                     const [builds, orders] = await Promise.all([got.builds, got.orders]);
                     withBuilds += builds?.length ? 1 : 0;
                     const now = heroPaper(F, {I: look.item, live: {builds, orders}});
+                    // the same in the new look (hero/case.js): the rate, every build's id and all it holds
+                    const fresh = newHero(F, {H: look.hero, I: look.item, live: {builds, orders}}), holds = (builds || []).flatMap((b) => [`Copy id ${b.id}<`, ...b.cats.flatMap((c) => c.items.map((i) => `<span>${old.ui.esc(look.item(i).name)}</span>`))]);
+                    expect((!F.me || fresh.includes(`>${(F.me.win_rate * 100).toFixed(1)}<`)) && holds.every((x) => fresh.includes(x)), `hero file ${from} ${slug} ${rank}: the new file lacks ${holds.find((x) => !fresh.includes(x)) || "the win rate"}`);
+                    // a stage named in another script is numbered on the first screen
+                    const first = part(fresh, `<section class="block best">`, "<details"), foreign = [...first.matchAll(/<h4>([^<]*)/g)].find((h) => /[^\p{Script=Latin}\p{Script=Common}]/u.test(h[1]));
+                    expect(!foreign, `hero file ${from} ${slug} ${rank}: a stage reads ${foreign?.[1]}`);
                     // the second and third sheets, against today's other cards
                     const A = ha.heroAgainst(snap, look, F), patches = await api.get("/v1/patches").catch(() => []);
                     const changes = ha.heroChanges(patches, [F.hero.name, ...F.abilities.map((a) => a.name)]);
@@ -868,7 +877,7 @@ try {
     {
 
         const {matchView} = await load("deadlock/matches.js"), mf = await load("deadlock/next/data/matchfile.js");
-        const {matchPaper, matchMissing} = await load("deadlock/next/papers/match/file.js");
+        const {matchPaper, matchMissing} = await load("deadlock/next/papers/match/file.js"), {matchPaper: newMatch} = await load("deadlock/next/papers/match/case.js");
         const unesc = (s) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
         const text = (html) => unesc(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
         const titles = (html) => [...html.matchAll(/title="([^"]*)"/g)].map((t) => unesc(t[1]));
@@ -904,6 +913,16 @@ try {
             for(const v of want)
                 expect(shown.includes(v), `match ${m.id}: today's page shows "${v}", the file doesn't`);
             values += want.length;
+            // the same in the new look (match/case.js): each player's line, their score and all they bought; and nothing "then" that came before
+            const fresh = newMatch(F, {H: N.hero, I: N.item}), lines = fresh.split(`<li class="mf-player">`).slice(1).map(text), fight = /Won a fight .* at (\d+):(\d+)<\/strong><span>Then took/.exec(fresh);
+            expect(lines.length === 12 && fresh.includes(F.won === 0 ? "Hidden King won" : "Archmother won"), `match ${m.id}: the new file has ${lines.length} players`);
+            for(const p of F.teams.flatMap((t) => t.players)) {
+
+                const line = lines.find((x) => x.includes(p.name || `Account ${p.account}`) && x.includes(`${p.k} / ${p.d} / ${p.a}`)) || "";
+                expect((p.score == null || line.includes(` ${Math.round(p.score)} `)) && p.buys.every((x) => line.includes(N.item(x.id).name)), `match ${m.id}: the new file's line of ${p.slot} is ${line.slice(0, 80)}`);
+
+            }
+            expect(!fight || F.A.turn.objectives.some((o) => o.by === F.won && o.t >= Number(fight[1]) * 60 + Number(fight[2])), `match ${m.id}: "then took" names what fell before the fight`);
             for(const p of F.teams.flatMap((t) => t.players))
                 for(const x of p.buys)
                     expect(paper.includes(`${N.item(x.id).name}${x.sold ? "" : ""}`), `match ${m.id}: a buy of ${p.slot} is not in the build orders`);

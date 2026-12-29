@@ -100,9 +100,11 @@ export function openPlain({ root, caseFile, room = false }) {
 
         },
     };
+    // godot.html has the new look
+    const art = !!window.godot;
     const files = {
-        player: fileKind("player", { caseFile, art: !!window.godot, names: (id) => stations.players?.nameOf(id) || "" })(desk), hero: fileKind("hero", { caseFile })(desk),
-        match: fileKind("match", { caseFile, board: table })(desk), item: fileKind("item", { caseFile, bagOf: () => null })(desk),
+        player: fileKind("player", { caseFile, art, names: (id) => stations.players?.nameOf(id) || "" })(desk), hero: fileKind("hero", { caseFile, art })(desk),
+        match: fileKind("match", { caseFile, art, board: table })(desk), item: fileKind("item", { caseFile, art, bagOf: () => null })(desk),
     };
 
 

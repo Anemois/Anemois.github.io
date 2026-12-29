@@ -3,13 +3,16 @@
 
 import { itemRecord, recordState } from "./data/items.js";
 import { NEEDS } from "./data/names.js";
-import { itemPaper, itemWaiting, itemMissing, bagCard } from "./papers/item.js";
+import * as typed from "./papers/item.js";
+import * as look from "./papers/itemcase.js";
 
 const spoken = (slug) => slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 
-export const itemKind = ({ caseFile }) => (desk) => {
+// `art`: in the new look (godot.html)
+export const itemKind = ({ caseFile, art = false }) => (desk) => {
 
+    const paper = art ? look : typed;
     const state = { slug: null, sort: null, S: null, R: null };
     const view = () => caseFile.see(NEEDS.item(state.slug));
 
@@ -19,7 +22,7 @@ export const itemKind = ({ caseFile }) => (desk) => {
         if(!S) {
 
             const gone = status === "none";
-            desk.type(gone ? itemMissing(spoken(state.slug), true) : itemWaiting(spoken(state.slug)));
+            desk.type(gone ? paper.itemMissing(spoken(state.slug), true) : paper.itemWaiting(spoken(state.slug)));
             desk.cover.innerHTML = "";
             return desk.say(gone ? "failed" : "loading");
 
@@ -27,7 +30,7 @@ export const itemKind = ({ caseFile }) => (desk) => {
         const R = itemRecord(S, L, state.slug);
         if(!R) {
 
-            desk.type(itemMissing(state.slug));
+            desk.type(paper.itemMissing(state.slug));
             desk.cover.innerHTML = "";
             return desk.say("failed");
 
@@ -35,9 +38,9 @@ export const itemKind = ({ caseFile }) => (desk) => {
         const fresh = !state.R;
         const news = S !== state.S;
         Object.assign(state, { R, S });
-        desk.type(itemPaper(R, state.sort), { turn, name: "record" });
+        desk.type(paper.itemPaper(R, state.sort, L.hero), { turn, name: "record" });
         if(fresh || news)
-            desk.cover.innerHTML = bagCard(R);
+            desk.cover.innerHTML = paper.bagCard(R);
         desk.say("ready");
 
     }

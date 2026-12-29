@@ -1435,6 +1435,56 @@ const parts = {
 
         };
 
+        // the other files' first screens answer their question without scrolling, in the game's own pictures; nothing is cut off on any sheet
+        const answers = async (size) => {
+
+            now.pictures = true;
+            const name = size.join("x"), {tab, own, errors} = await visit("#/hero/test-hero-3", {size, more: "&nogl", pictures: true});
+            const until2 = (css) => until(tab, (c) => document.body.dataset.file === "ready" && document.querySelector(c), css);
+            const files = {
+                hero: {at: "#/hero/test-hero-3", large: ".case-big", low: [".case-lead .track", ".case-build"], art: size[0] < 900 || size[0] < size[1] ? ".case-art" : ".case-cover img", sheets: ["?tab=against", "?tab=time"]},
+                match: {at: "#/match/110000005", large: ".case-head h2", low: [".case-six", ".case-why strong", ".case-swing", ".case-versus"], art: ".case-six img", sheets: ["decided", "mistakes", "fights", "souls", "time", "deaths"].map((k) => "?tab=" + k)},
+                item: {at: "#/item/test-item-2", large: ".case-big", low: [".case-lead .track", ".case-figs"], art: null, sheets: ["?sort=vs"]},
+            };
+            for(const [kind, {at: address, large, low, art, sheets}] of Object.entries(files)) {
+
+                await tab.evaluate((h) => (location.hash = h), address);
+                expect(await until2(`.case.${kind} .page`), `${name}: no first screen of a ${kind}`);
+                await tab.addStyleTag({content: `.pl-nav, .as-of { display: none } .plain { padding: 54px 8px !important }`});
+                const got = await tab.evaluate(async ([large, low, art]) => {
+
+                    const size = (el) => parseFloat(getComputedStyle(el).fontSize), written = [...document.querySelectorAll(".case *")].filter((el) => el.offsetWidth && [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()));
+                    const pictures = art ? [...document.querySelectorAll(art)] : [];
+                    await Promise.all(pictures.map((i) => i.decode().catch(() => {})));
+                    return {low: low.map((c) => document.querySelector(c)?.getBoundingClientRect().bottom ?? "missing"), art: pictures.map((i) => [i.naturalWidth, Math.abs(i.offsetWidth / i.offsetHeight - 280 / 380) < 0.03]),
+                        large: size(document.querySelector(large)), others: Math.max(...written.filter((el) => !el.closest(large) && !el.closest("details:not([open]) > :not(summary)")).map(size)), least: Math.min(...written.map(size))};
+
+                }, [large, low, art]);
+                expect(got.low.every((y) => y <= size[1]), `${name}: a ${kind}'s answer isn't on the first screen: ${got.low}`);
+                expect(got.art.every(([w, whole]) => w === 280 && whole) && got.art.length === (kind === "match" ? 6 : art ? 1 : 0), `${name}: a ${kind}'s pictures: ${JSON.stringify(got.art)}`);
+                expect(got.large > got.others && got.least >= 12, `${name}: a ${kind}'s letters go from ${got.least} px, the largest ${got.large} against ${got.others}`);
+                for(const sheet of ["", ...sheets]) {
+
+                    await tab.evaluate((h) => (location.hash = h), address + sheet);
+                    await tab.waitForTimeout(150);
+                    await until2(`.case.${kind} .page`);
+                    const wide = await tab.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, document.querySelector(".folder-sheet").scrollWidth - document.querySelector(".folder-sheet").clientWidth));
+                    expect(wide <= 1, `${name}: a ${kind}'s ${sheet || "first"} sheet is ${wide} px too wide`);
+
+                }
+
+            }
+            // a player's line opens, stays open when the numbers come in again, and leads to their file
+            await tab.evaluate(() => (location.hash = "#/match/110000005"));
+            await until2(".mf-player");
+            await tab.click(".mf-player summary");
+            expect(await tab.evaluate(() => document.querySelector(".mf-player details").open && document.querySelectorAll(".mf-player details[open] .case-goods li").length > 3 && /^#\/player\//.test(document.querySelector(".mf-player .case-links a").getAttribute("href"))), `${name}: a player's line doesn't open`);
+            expect(!errors.length, `${name}: ${errors}`);
+            await own.close();
+            now.pictures = false;
+
+        };
+
         // on the way the paper lies on the folder too
         const underway = async () => {
 
@@ -1519,8 +1569,8 @@ const parts = {
 
         };
 
-        // SOME=first,drawer,phone,underway,others takes fewer
-        const all = {first: async () => (await first([1440, 900]), await first([390, 844]), await first([1024, 768])), drawer: () => drawer([1440, 900]), phone: () => drawer([390, 844]), low: () => drawer([844, 390]), underway, others};
+        // SOME=first,answers,drawer,phone,underway,others takes fewer
+        const all = {first: async () => (await first([1440, 900]), await first([390, 844]), await first([1024, 768])), answers: async () => (await answers([1440, 900]), await answers([390, 844]), await answers([1024, 768])), drawer: () => drawer([1440, 900]), phone: () => drawer([390, 844]), low: () => drawer([844, 390]), underway, others};
         for(const [name, f] of Object.entries(all))
             if(!process.env.SOME || process.env.SOME.split(",").includes(name))
                 await f();

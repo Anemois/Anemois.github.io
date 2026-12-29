@@ -28,7 +28,7 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   `node dev/deadlock/record.mjs <folder>` (half a minute, records about 200 answers once).
 - `real.mjs` needs a folder until deadlock-data exists locally, and exits 1 on known data warnings (paths not timed
   from 0:00, lethal damage without group names); look for errors instead.
-- `python3 dev/deadlock/boardart.py` makes the board's small pictures (seconds; `pip install pillow numpy opencv-python-headless`).
+- `python3 dev/deadlock/boardart.py` makes the board's small pictures (seconds; `pip install pillow numpy opencv-python-headless`), and with `items` every item's.
 - `room.py set` makes the line-up's wall (2 minutes alone). `room.py light` puts Blender (`pip install bpy`, 5.3.1, seconds) in `/tmp/office3d/blender`; it uses all cores, so measure nothing meanwhile. Stopping it leaves `bake.py` running: stop that too.
 - Study sets live under `/mnt/project-files/deadlock-auto/study-*`.
 
@@ -39,6 +39,13 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 17b: the hero's, the match's and the item's file.** See PLAN.md and `CLAUDE.md` ("Items", "An open file in the new look"). Three first screens tried for each with real data. Hero: the rate over four ranks (no room left for the build), over a build
+  sorted by stage, and over one plain row of items: the second, once the rate's bar moved under its words. Match: the kills as two large numbers (they aren't what a match is won by), the deciding act alone (nobody to see), the six winners over it: that one.
+  In turns with goal 17a's code (two runs each): a hero can be read after 0.3 s (0.3), a match after 0.9 (0.9) and is all in after 1.0 (1.4, 1.5), an item 0.4 (0.4), next visits 0.1; the board's first visit 124 KB (121). A match needs 133 KB of page files before that (128; budget 130), as both looks
+  are in its script until the swap. After what can be read come the items' pictures, about 60 KB a hero. Seen in four matches and three heroes, among them two comebacks and a hero without a build that wins (the pros' path takes its place there).
+  Seen, not done: today's page says "then took" of objectives that fell before the fight as well (`turnWords` in `review.js`; the new first screen doesn't, its Turning point sheet still does). `analysis.mjs` stops on a folder without study sets.
+  Weakest: the match's other six sheets are the old layouts in new type; the item on the cover is a 160 px picture drawn 240 px wide.
+  Checks: `check`, `smoke`, `data`, `files`, `db`, `answers`, `matches`, `dossier`, `hourly`, `update` and `godot.mjs` (all but `line` and `found`) pass, and `pages.mjs` `match`, `parts`, `faults` and `player` too; today's three files are the same to the pixel. `pages.mjs` `same` fails the same five lines as before the change (the recording was read at different minutes). Not run: `office.mjs`, `browser.mjs`, `analysis.mjs` on study sets.
 - **Dec 29, goal 17a: the desk, the folder, the player's file.** See PLAN.md and `CLAUDE.md` ("An open file in the new look"). Three first screens tried with a real player: the heroes on plinths (the 50 line ran through their
   names, and the main hero stood there twice), the score on the cover beside the hero (reads as the hero's score, and a phone has no cover), one scale under one large number: that one.
   In turns with goal 16's code (two runs each): a player's file can be read after 0.9 and 1.0 s (0.9, 1.0), all in after 1.5 and 1.8 (2.1, 2.2; noisy), 129 KB of page files before that (132); the board's first visit 121 KB (118). From the drawer on a phone's
@@ -68,11 +75,3 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   the board's linen, frame and three lamps stand; only the leads and their labels are the old look. For goal 16: `cardboard_box_01` on the cabinet is blurred on a phone, where the camera is nearest. For goal 17:
   the folder's cover is plain now, with room for the hero's art. For goals 18, 22, 23: bare walls in lamplight wait there, tuned with drafts only. Passes: `check`, `smoke`, `data`, `update` and every part of `godot.mjs`,
   one at a time. Not run: `office.mjs`, `browser.mjs`, `pages.mjs`, as today's page shares nothing that changed
-- **Dec 29, goal 13b: the new look, on the line-up.** The heroes' own pictures in colour, each on a stone plinth as high as they win, before a scanned wall under
-  scanned lamps; the figures in coats are gone. Tried first: pale and dark wall, wood and stone, pictures in grey and in colour. Grey lost: heads sink into the wall.
-  On a PC's line the room after 2.6 s (goal 13: 2.7), the line-up opened directly 2.8 (2.9), its first hero 2.8 (3.2); a phone's line 6.4 and 6.9 (6.4, 6.8; budget 6). The board's first
-  visit 129 KB. Another rank asks for nothing and walks 0.6 s (at 390 px it stands after 0.7 s, at 1440 px 1.8, drawn in software); whoever walks into view has their picture asked for at the click.
-  For goal 14: `still.scn` has no line-up any more and the light was made again (15 minutes beside other work); `Air` brightens what a shader gives by 1.7. For all: load
-  a station's own picture on the way there, as `fetchWall` in `bridge.js` does. Weakest: some pictures are cut off at the side by whoever made them (Seven, Rat King), and
-  between two plinths of different height one sees it; on a phone two heroes are whole at a time. Every part of `godot.mjs`
-  passes, one at a time, but `line` (measured by hand instead). Not run: `office.mjs`, `browser.mjs`, `pages.mjs`, as today's page only got new file names.

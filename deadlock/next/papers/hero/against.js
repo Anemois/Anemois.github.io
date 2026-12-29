@@ -10,7 +10,7 @@ import { print } from "./card.js";
 const FEW_ITEMS = 12;           // items shown before the rest are unfolded
 
 // +2.3 / −1.1: points over (or under) what was expected
-const signed = (x) => (x == null || !isFinite(x) ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(1));
+export const signed = (x) => (x == null || !isFinite(x) ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(1));
 const lean = (x) => (x > 0.005 ? "up" : x < -0.005 ? "down" : "");
 const item = (I, id) => `<a href="${itemLink(I, id)}"><span class="pic">${print(I(id).art || I(id).icon)}</span><span>${esc(I(id).name)}</span></a>`;
 // a bar from 40% to 60% win rate, as on today's page
@@ -56,7 +56,7 @@ function matchups(name, M, env) {
 }
 
 
-function items(name, X, I) {
+export function items(name, X, I) {
 
     if(!X)
         return "";
@@ -81,7 +81,7 @@ export function againstSheet(F, A, { H, I }) {
 
 
 // the four weeks as a line around 50%, from 40% to 60%
-function line(points) {
+export function line(points) {
 
     const w = 300, h = 70, x = (i) => (i / (points.length - 1)) * w, y = (v) => h - (Math.max(0.4, Math.min(0.6, v)) - 0.4) / 0.2 * h;
     const d = points.map(([, v], i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");

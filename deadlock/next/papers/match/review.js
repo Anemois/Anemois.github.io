@@ -46,7 +46,7 @@ export function boardLink(F) {
 
 
 // the objectives in a stretch, named once each with a count: "2 Guardians and the Mid Boss"
-function objNames(objs) {
+export function objNames(objs) {
 
     const n = {};
     for(const o of objs)
@@ -57,7 +57,7 @@ function objNames(objs) {
 
 
 // the winner's best fight in the turning point, or null
-const bestFight = (A) => A.turn?.fights.filter((f) => f.winner === A.won).sort((a, b) => b.list.length - a.list.length)[0] || null;
+export const bestFight = (A) => A.turn?.fights.filter((f) => f.winner === A.won).sort((a, b) => b.list.length - a.list.length)[0] || null;
 
 
 // what the winner did in the turning point, as words: "won a 4-for-1 fight at 21:30, then took the Mid Boss"

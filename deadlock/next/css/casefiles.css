@@ -1,0 +1,1116 @@
+/* What a hero's, a match's and an item's file have beside the pieces every file has (case.css): items as the shop draws them, things
+   folded away, both teams on one scale, the lead over a match. Then the sheets shared with today's page in the same type. */
+
+/* ------------------------------------------------------------ the number, and how far from even */
+
+.case .case-big small {
+
+    margin-left: 0.05em;
+    color: inherit;
+    font-size: 0.45em;
+    letter-spacing: 0;
+
+}
+
+
+/* the rate drawn under its words */
+.case .case-lead.rate p {
+
+    flex: 1;
+    margin: 0 !important;
+
+}
+
+
+.case .case-lead.rate .case-mark {
+
+    margin: 0 !important;
+    color: var(--signal-ink);
+    font-size: var(--t-s);
+    line-height: 1;
+
+}
+
+
+.case .case-lead.rate .case-mark span {
+
+    color: inherit;
+
+}
+
+
+.case .case-lead.rate .track {
+
+    height: 1.25rem;
+
+}
+
+
+.case .block.best {
+
+    margin-top: 1.75rem;
+
+}
+
+
+.case .best h4 {
+
+    margin: 0.75rem 0 0.375rem;
+    line-height: 1;
+
+}
+
+
+.case .best h4 + .case-goods {
+
+    margin-top: 0;
+
+}
+
+
+.case .case-figs.three {
+
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+}
+
+
+/* ------------------------------------------------------------ items */
+
+.case .case-goods {
+
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.5rem 0.75rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+
+}
+
+
+.case-goods :is(a, span, small) {
+
+    display: block;
+    line-height: 1.05;
+
+}
+
+
+.case-goods span {
+
+    padding-top: 0.3rem;
+    font-size: var(--t-s);
+
+}
+
+
+.goods {
+
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 4px;
+    background: var(--ink);
+
+}
+
+
+.case-goods .sold :is(.goods, span) {
+
+    opacity: 0.45;
+
+}
+
+
+.case-build {
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+
+}
+
+
+.plain .case-build h3 {
+
+    margin: 0 0 0.25rem !important;
+
+}
+
+
+.case-build p {
+
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+
+}
+
+
+.plain .case [data-copy] {
+
+    flex: none;
+    height: 2.75rem;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: 4px;
+    background: var(--ink);
+    color: var(--chalk);
+    font: inherit;
+    letter-spacing: 0;
+    text-transform: none;
+    cursor: pointer;
+
+}
+
+
+/* ------------------------------------------------------------ folded away */
+
+.case :is(.case-fold, .case-more) summary {
+
+    min-height: 2.75rem;
+    cursor: pointer;
+    list-style: none;
+
+}
+
+
+.case summary::-webkit-details-marker {
+
+    display: none;
+
+}
+
+
+/* the sign that there is more, turned over when it is open */
+.case :is(.case-fold, .case-more) summary::after {
+
+    content: "";
+    width: 0.625rem;
+    height: 0.4rem;
+    background: var(--ink-2);
+    clip-path: polygon(0 0, 50% 100%, 100% 0);
+
+}
+
+
+.case details[open] > summary::after {
+
+    transform: scaleY(-1);
+
+}
+
+
+.case-more summary {
+
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--ink-2);
+
+}
+
+
+.case-fold summary {
+
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 0.625rem;
+    align-items: center;
+    gap: 0 0.75rem;
+    border-top: 1px solid var(--rule);
+    line-height: 1.1;
+
+}
+
+
+.case :is(.case-fold, .case-more) summary:hover {
+
+    background: rgb(22 22 21 / 0.06);
+
+}
+
+
+.case-fold :is(b, small) {
+
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+}
+
+
+.case-fold strong {
+
+    font-size: var(--t-l);
+    text-align: right;
+
+}
+
+
+.case-fold > div {
+
+    padding: 0.5rem 0 1.5rem;
+
+}
+
+
+.case-links {
+
+    display: flex;
+    gap: 1.5rem;
+
+}
+
+
+.case-links a {
+
+    line-height: 2.75rem;
+    text-decoration: underline !important;
+
+}
+
+
+/* ------------------------------------------------------------ a match: who won, and what decided it */
+
+/* the winners, standing on a line */
+.case-six {
+
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-top: 1rem !important;
+    border-bottom: 2px solid var(--ink);
+
+}
+
+
+.case-six img {
+
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 280 / 380;
+    object-fit: contain;
+    object-position: 50% 100%;
+
+}
+
+
+.case-why {
+
+    margin-top: 0.75rem !important;
+
+}
+
+
+.case-why :is(strong, span) {
+
+    display: block;
+
+}
+
+
+.case-why strong {
+
+    font-size: var(--t-xl);
+    line-height: 1.1;
+
+}
+
+
+.case-why span {
+
+    margin-top: 0.25rem;
+    color: var(--ink-2);
+
+}
+
+
+.case-swing {
+
+    margin: 1rem 0 0;
+    font-size: var(--t-s);
+
+}
+
+
+.case-swing div {
+
+    position: relative;
+    height: 8.25rem;
+
+}
+
+
+.case-swing svg {
+
+    display: block;
+    width: 100%;
+    height: 100%;
+
+}
+
+
+.case-swing path {
+
+    fill: #bfbab0;
+
+}
+
+
+.case-swing path.on {
+
+    fill: var(--ink);
+
+}
+
+
+.case-swing i {
+
+    position: absolute;
+    inset: auto 0;
+    height: 2px;
+    margin-top: -1px;
+    background: var(--signal-ink);
+
+}
+
+
+.case-swing div span {
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    color: var(--ink-2);
+
+}
+
+
+.case-swing div .low {
+
+    top: auto;
+    bottom: 0;
+
+}
+
+
+.case-swing figcaption {
+
+    position: relative;
+    height: 1.5rem;
+
+}
+
+
+.case-swing figcaption span {
+
+    position: absolute;
+    bottom: 0;
+    white-space: nowrap;
+
+}
+
+
+.case-versus {
+
+    --name: 5.5rem;
+    --number: 4rem;
+
+    margin-top: 1rem;
+
+}
+
+
+.case-versus li,
+.case-versus .case-mark {
+
+    display: grid;
+    grid-template-columns: var(--name) var(--number) minmax(0, 1fr) var(--number);
+    align-items: center;
+
+}
+
+
+.case-versus .case-mark {
+
+    margin: 0 !important;
+
+}
+
+
+.case-versus .case-mark span {
+
+    grid-area: 1 / 3;
+
+}
+
+
+.case-versus .case-mark b {
+
+    grid-area: 1 / 2 / auto / 4;
+    color: var(--ink);
+    font-size: var(--t-m);
+    text-align: left;
+
+}
+
+
+.case-versus .case-mark b:last-child {
+
+    grid-area: 1 / 3 / auto / 5;
+    color: var(--ink-3);
+    text-align: right;
+
+}
+
+
+.case-versus li {
+
+    height: 2.125rem;
+
+}
+
+
+.case-versus strong {
+
+    font-size: var(--t-l);
+
+}
+
+
+.case-versus .track + strong {
+
+    color: var(--ink-3);
+    text-align: right;
+
+}
+
+
+/* ------------------------------------------------------------ a match: its players */
+
+.case-team h3,
+.case-team summary {
+
+    --columns: 5.25rem 3.75rem 2.5rem 0.625rem;
+
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--columns);
+    align-items: center;
+    gap: 0 0.75rem;
+
+}
+
+
+.case-team h3 span {
+
+    color: var(--ink-2);
+    font-size: var(--t-s);
+
+}
+
+
+.case-team .n {
+
+    text-align: right;
+    white-space: nowrap;
+
+}
+
+
+.plain .case .mf-player {
+
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+}
+
+
+.case-team .case-fold summary {
+
+    grid-template-columns: 2.5rem minmax(0, 1fr) var(--columns);
+    min-height: 3.25rem;
+
+}
+
+
+.case-team summary img {
+
+    width: 2.5rem;
+    height: 2.5rem;
+    object-fit: contain;
+
+}
+
+
+.case-team em {
+
+    margin-left: 0.5rem;
+    color: var(--ink-2);
+    font-size: var(--t-s);
+
+}
+
+
+@container (max-width: 520px) {
+
+    .case .case-figs.three {
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    }
+
+
+    .case .case-goods {
+
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.5rem;
+
+    }
+
+
+    /* the number and the hero side by side, the words under both */
+    .case:is(.hero, .item) .case-lead {
+
+        flex-wrap: wrap;
+
+    }
+
+
+    .case:is(.hero, .item) .case-lead p {
+
+        flex: 1 0 100%;
+        order: 1;
+        margin: 0 !important;
+
+    }
+
+
+    .case-build p {
+
+        font-size: var(--t-s);
+
+    }
+
+
+    .case-six {
+
+        gap: 0.25rem;
+
+    }
+
+
+    .case-why strong {
+
+        font-size: var(--t-l);
+
+    }
+
+
+    .case-versus {
+
+        --name: 4.5rem;
+        --number: 3.25rem;
+
+    }
+
+
+    .case-versus li > span {
+
+        font-size: var(--t-s);
+
+    }
+
+
+    .case-team h3,
+    .case-team summary {
+
+        --columns: 4.5rem 2.75rem 1.75rem;
+
+        gap: 0 0.375rem;
+
+    }
+
+
+    .case .case-team summary::after {
+
+        content: none;
+
+    }
+
+}
+
+
+/* ------------------------------------------------------------ an item, and win rates by hero, rank or length */
+
+.case:is(.hero, .item) .case-scale {
+
+    --number: 4.25rem;
+
+}
+
+
+/* (no tabs above it) */
+.case.item .case-lead {
+
+    margin-top: 1.5rem;
+
+}
+
+
+.case-art.thing {
+
+    width: 7rem;
+    height: 7rem;
+
+}
+
+
+.case-does {
+
+    margin-top: 1rem !important;
+    color: var(--ink-2);
+
+}
+
+
+.plain .case .case-order {
+
+    margin: -0.75rem 0 0.75rem;
+
+}
+
+
+.plain .case .case-order select {
+
+    max-width: none;
+
+}
+
+
+/* (nothing is written over it) */
+.case-cover img:only-child {
+
+    grid-row: 2;
+
+}
+
+
+.case-cover.thing {
+
+    grid-template: 1fr / 1fr;
+    align-items: center;
+
+}
+
+
+.case-cover.thing .goods {
+
+    grid-row: 1;
+    width: 15rem;
+    height: 15rem;
+    border-radius: 8px;
+    filter: drop-shadow(14px 10px 18px rgb(0 0 0 / 0.55));
+
+}
+
+
+/* ------------------------------------------------------------ a hero: who and what decides it */
+
+.case-met {
+
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 1.5rem;
+    margin-top: 1rem;
+
+}
+
+
+.case-met a {
+
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 3.5rem;
+    line-height: 1.1;
+
+}
+
+
+.case-met img {
+
+    width: 2.75rem;
+    height: 2.75rem;
+    object-fit: contain;
+
+}
+
+
+.case-met :is(b, small) {
+
+    display: block;
+
+}
+
+
+.case-met strong {
+
+    font-size: var(--t-l);
+
+}
+
+
+.case-note {
+
+    margin-top: 0.75rem !important;
+    color: var(--ink-2);
+    font-size: var(--t-s);
+
+}
+
+
+.case .hf-items .pic {
+
+    width: 2.75rem;
+    height: 2.75rem;
+
+}
+
+
+.case .hf-items :is(th, td) {
+
+    padding: 0.25rem 0.5rem 0.25rem 0;
+    vertical-align: middle;
+
+}
+
+
+.case .hf-items tbody th {
+
+    font-size: inherit;
+
+}
+
+
+/* ------------------------------------------------------------ the sheets shared with today's page (papers/hero/, match/, item.js) */
+
+/* the game's own pictures, in their colours */
+.case :is(.pic, .rv-face, .it),
+.plain .case .fl-side.t1 .rv-face {
+
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    box-shadow: none;
+    outline: 0;
+    filter: none;
+    opacity: 1;
+
+}
+
+
+.plain .case :is(.pic, .rv-face, .it) img {
+
+    border-radius: 4px;
+    filter: none;
+    mix-blend-mode: normal;
+    object-fit: contain;
+
+}
+
+
+/* (an ability's is a white mark) */
+.case .hf-skills .pic {
+
+    background: var(--ink);
+
+}
+
+
+.case .hf-skills {
+
+    font-size: var(--t-s);
+
+}
+
+
+.case .hf-skills .up {
+
+    color: var(--chalk);
+
+}
+
+
+.plain .case :is(.hf-small, .dim, .ec-hint, .rv-key, .sg-key, .fl-key, .ec-legend) {
+
+    color: var(--ink-2);
+    font-size: var(--t-s);
+
+}
+
+
+.case :is(.ptag, .sure, .tag, .fl-phase, .mcl-k, .rv-fig > span, .ec-tab th, .ln-top .lane, .dm-head, .dm-lab, .hf-notes li, .sg-side, .ev-mark) {
+
+    font-family: inherit;
+    font-size: var(--t-s);
+    letter-spacing: 0;
+    text-transform: none;
+
+}
+
+
+.case :is(.sure, .tag, .ev-mark) {
+
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+    transform: none;
+
+}
+
+
+.case .rv-turn {
+
+    margin: 1rem 0 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+
+}
+
+
+.case .hf-items .tag {
+
+    display: block;
+    margin: -0.75rem 0 0.25rem 3.25rem;
+
+}
+
+
+.case .hf-line line {
+
+    stroke: var(--signal-ink);
+    stroke-dasharray: none;
+
+}
+
+
+.case .rv-figs {
+
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+
+}
+
+
+.case .rv-fig {
+
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    border: 0;
+    background: none;
+
+}
+
+
+.case .rv-fig b {
+
+    order: -1;
+    font-size: var(--t-xl);
+    line-height: 1.1;
+
+}
+
+
+.case .rv-fig > span {
+
+    color: inherit;
+    font-size: var(--t-m);
+
+}
+
+
+.case .mists .team h4 {
+
+    align-items: baseline;
+
+}
+
+
+/* what counts against someone is said by its number, not by a red */
+.case :is(.cost, .mi-team, .mist .cost, .ec-tab td.n.down, .ln-big small.down, .ln-big.first b, .bt-row.down .bt-off b, .to-board i) {
+
+    color: inherit;
+    text-decoration: none;
+
+}
+
+
+.case .mi-team.more {
+
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+}
+
+
+.case .ec-tab td.n.down {
+
+    color: var(--ink-3);
+
+}
+
+
+.case .mi-gauge i {
+
+    background: var(--ink);
+
+}
+
+
+.case :is(.mist summary, .mcl, .fl-row, .fl-phase, .objlog li, .ec-tab td, .ec-tab th, .hf-pros li, .tu-row, .kb-row, .dm-row, .hf-notes li) {
+
+    border: solid var(--rule);
+    border-width: 0 0 1px;
+
+}
+
+
+.case .fl-row .fl-t {
+
+    font-size: var(--t-m);
+
+}
+
+
+.case .fl-phase {
+
+    margin-top: 1.25rem;
+    font-size: var(--t-m);
+
+}
+
+
+.case .ec-stretch a {
+
+    padding: 0 1rem;
+    border-color: var(--rule);
+    border-radius: 4px;
+    font-size: var(--t-s);
+    line-height: 2.625rem;
+
+}
+
+
+.case .ec-stretch a small {
+
+    margin-left: 0.25rem;
+    color: inherit;
+
+}
+
+
+.case .ec-stretch a[aria-current] {
+
+    background: var(--ink);
+    color: var(--chalk);
+
+}
+
+
+/* the lead over the match, as on the first screen: the stretch where it turned is the darker ground */
+.case .sg-graph .turn {
+
+    fill: rgb(22 22 21 / 0.12);
+
+}
+
+
+.case .sg-graph .zero {
+
+    stroke: var(--signal-ink);
+    stroke-width: 2;
+
+}
+
+
+.case .sg-fight.took {
+
+    box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--ink);
+
+}
+
+
+.case .sg-side {
+
+    right: auto;
+    left: 3.5rem;
+
+}
+
+
+.case .k-turn {
+
+    background: rgb(22 22 21 / 0.12);
+
+}
+
+
+.case .filters .rv-pick > span {
+
+    display: none;
+
+}
+
+
+.case .filters + .page > .block:first-child {
+
+    margin-top: 1rem;
+
+}
+
+
+@container (max-width: 520px) {
+
+    .case:is(.hero, .item) .case-scale {
+
+        --number: 3.75rem;
+
+    }
+
+
+    /* the bar under the name and the figures */
+    .case .kb-row.cc {
+
+        grid-template-columns: minmax(0, 1fr) auto auto 3rem;
+
+    }
+
+
+    .case .kb-row .kb-bar {
+
+        grid-area: 2 / 1 / auto / -1;
+
+    }
+
+
+    .case-met {
+
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1.5rem;
+
+    }
+
+}

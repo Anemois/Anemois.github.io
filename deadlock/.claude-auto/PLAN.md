@@ -411,7 +411,14 @@ Everything that goes into the room follows "Look". The moves, addresses, data an
     played hero stands whole on the cover's lower edge (on a phone beside the score). The other six sheets have the new type, spaces and colours by style alone. The folder's tab draws back
     behind the board as it opens, as the name stands on the page. Paper is a plain light ground: no free scan of paper was found
 17b. **The hero's, the match's and the item's file**, with the rules of 17a (`papers/case.js`, first part of `css/case.css`): one question each on the first screen ("does this hero win now, and
-    how is it built?", "who won, and what decided it?"). Then the old styles in `desk.css` for files in the old look go. Done when: a stranger answers each in three seconds at 1440 and 390 px. Status: open
+    how is it built?", "who won, and what decided it?"). Then the old styles in `desk.css` for files in the old look go. Done when: a stranger answers each in three seconds at 1440 and 390 px. Status: done
+    Dec 29, on claude-auto, all three. Hero: the win rate against even and the place among all heroes, then the best real build in the shop's own pictures by stage, with its id to copy. Match: the six winners, the act
+    that decided it in one line, their lead in souls with that stretch dark, both teams on one scale; every player is a line under it that unfolds. Item: the win rate, then who wins with it. The hero's other two sheets are
+    new too; the match's other six have the new type, colours and pictures by style alone. Every item's picture as the shop draws it is in `web/items/` now (156, 2.6 KB each), for goal 21 as well
+17c. **The player's other six sheets** (Heroes, Performance, Laning, Analysis, Economy, Builds), which are still the old layouts in new type and look dense beside the first screen. One question a sheet, answered at its top,
+    largest first; the rest one step down (folded, `.case-fold`), with the pieces of `papers/case.js`: faces on Heroes, items as the shop draws them on Builds and Economy. The bars that aren't percentiles ("Your nightmare" on Analysis,
+    "Lost to deaths" on Economy) carry the typical mark though it means nothing there: give them their own typical value or no mark. Done when: a stranger says what each sheet answers after three seconds at 1440 and 390 px,
+    every number of today's sheets is still there, and the file is readable as fast as today. Status: open
 
 ### The stations that are left
 

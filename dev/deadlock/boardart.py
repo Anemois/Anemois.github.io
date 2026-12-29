@@ -2,12 +2,17 @@
 """The small pictures of the board's leads, from the game's own art: deadlock/web/leads.webp, one cell a lead in the order
 of CELLS (css/board.css shows them), and the blacked-out person of the player search as one SVG path, printed for SUSPECT in
 deadlock/next/papers/clues.js. The heroes who win and the players of the newest match are no part of it: the page has those live.
-And deadlock/web/ranks.webp, the badges of the eleven ranks in a row, lowest first (css/cabinet.css).
+And deadlock/web/ranks.webp, the badges of the eleven ranks in a row, lowest first (css/cabinet.css), and deadlock/web/items/,
+every item as the shop draws it, 2.5 KB each (20 KB on the game's host), named as its address on the site (papers/case.js).
 
     pip install pillow numpy opencv-python-headless
     python3 dev/deadlock/boardart.py          fetches ten pictures once (kept in /tmp/deadlock-boardart), then a second
+    python3 dev/deadlock/boardart.py items    only the items: after a patch with new ones (a minute the first time)
 """
 
+import json
+import re
+import sys
 import urllib.request
 from pathlib import Path
 
@@ -123,6 +128,21 @@ def patches():
     return c
 
 
+def shop(size=160):
+    """Every item the job knows (fetchAssets in deadlock/core.js), under the same name as there."""
+    file, folder = KEPT / "items.json", ROOT / "deadlock/web/items"
+    if not file.exists():
+        KEPT.mkdir(parents=True, exist_ok=True)
+        with urllib.request.urlopen(urllib.request.Request("https://api.deadlock-api.com/v1/assets/items/by-type/upgrade", headers={"user-agent": "Mozilla/5.0 (deadlock tests)"}), timeout=60) as r:
+            file.write_bytes(r.read())
+    folder.mkdir(exist_ok=True)
+    kept = [x for x in json.loads(file.read_text()) if x.get("shopable") and not x.get("disabled") and x["item_tier"] <= 4 and not x["name"].startswith("upgrade_") and x.get("shop_image_webp")]
+    for x in kept:
+        slug = re.sub(r"[^a-z0-9]+", "-", x["name"].lower().replace("&", "and")).strip("-")
+        got(x["shop_image_webp"].split("/images/")[1]).convert("RGB").resize((size, size), Image.LANCZOS).save(folder / f"{slug}.webp", quality=54, method=6)
+    print(f"web/items/ has {len(kept)} pictures, {sum(f.stat().st_size for f in folder.iterdir()) / 1e3:.0f} KB")
+
+
 def suspect():
     """The outline of a hero's picture (Infernus laughing: a hat, a toothpick, the collar up), 280 x 380."""
     solid = np.asarray(got("heroes/inferno_card_gloat.webp").getchannel("A"))
@@ -141,6 +161,9 @@ def suspect():
 
 
 if __name__ == "__main__":
+    shop()
+    if "items" in sys.argv:
+        sys.exit()
     sheet = Image.new("RGBA", (W * len(CELLS), H))
     for i, name in enumerate(CELLS):
         sheet.paste(globals()[name](), (i * W, 0))

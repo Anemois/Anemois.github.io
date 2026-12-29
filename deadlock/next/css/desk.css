@@ -45,31 +45,21 @@
 }
 
 
-/* (the files that are still in the old look) */
-.at-desk .plain .folder-sheet label select {
-
-    padding: 0.2em 1.4em 0.2em 0.2em;
-    border: 0;
-    border-bottom: 1px solid #1c1b18;
-    background: transparent;
-    color: inherit;
-
-}
-
-
-/* pinned on the inside of the cover, whose board the room draws */
+/* on the inside of the cover, whose board the room draws. A hero there stands on the folder's own lower edge (EDGE in desk.gd: 0.011 of a
+   sheet 0.39 wide) */
 .at-desk .plain .folder-cover {
 
-    --wide: min(31vw, 27rem);
+    --wide: min(34vw, 32rem);
 
     position: fixed;
-    inset: 3.4rem auto 0.9rem calc(50vw - 1.1rem - min(23vw, 25rem) - var(--wide) / 2);
+    inset: 3.4rem auto calc(0.9rem - min(46vw, 50rem) * 0.0282) calc(50vw - 1.1rem - min(23vw, 25rem) - var(--wide) / 2);
     display: grid;
     align-content: center;
     width: var(--wide);
     margin: 0;
-    padding: 1.6rem 0;
-    overflow: hidden;
+    container-type: size;
+    /* (their shadow falls on the board beside them) */
+    overflow: visible;
     background: none;
     transform-origin: 0 0;
 
@@ -143,20 +133,6 @@
 html:not(.at-desk) :is(.desk-back, .desk-name) {
 
     display: none;
-
-}
-
-
-/* a file in the new look: the hero on the cover stands on the folder's own lower edge (EDGE in desk.gd: 0.011 of a sheet 0.39 wide). By the
-   kind of file, not by what is on the cover, as the room is told the place before anything is */
-.at-desk [data-place="player"] .plain .folder-cover {
-
-    --wide: min(34vw, 32rem);
-
-    container-type: size;
-    /* (their shadow falls on the board beside them) */
-    overflow: visible;
-    bottom: calc(0.9rem - min(46vw, 50rem) * 0.0282);
 
 }
 
