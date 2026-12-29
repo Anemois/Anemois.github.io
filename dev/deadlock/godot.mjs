@@ -6,6 +6,7 @@
 //   - the engine is under 5.5 MB gzipped, comes whole from a server that unpacks .gz by itself, and isn't
 //     fetched again on the next visit.
 //
+//   ONLY=pictures node dev/deadlock/godot.mjs   no test: the bare room from every place and halfway between some, to look at
 //   node dev/deadlock/godot.mjs             about a minute; pictures in /tmp/office-shots (SHOTS=)
 //   ONLY=room|rest|faults|line node ...     one part; line: seconds to the first picture, and the memory it takes
 //
@@ -169,7 +170,8 @@ async function rest(tab, ms = 2000) {
     await tab.waitForFunction(async () => {
 
         const before = seen.turns;
-        await new Promise((r) => setTimeout(r, 400));
+        // (longer than one picture takes here, drawn in software)
+        await new Promise((r) => setTimeout(r, 900));
         return seen.turns === before;
 
     }, null, {timeout: 20000}).catch(() => {});
@@ -184,7 +186,7 @@ async function rest(tab, ms = 2000) {
 // the room alone as it stands on the screen: how bright each of 12 x 8 parts is, and the strongest colour
 async function look(tab) {
 
-    await tab.addStyleTag({content: "body.bare > :not(.office) { visibility: hidden !important } .office { transition: none !important }"});
+    await tab.addStyleTag({content: BARE});
     await tab.evaluate(() => document.body.classList.add("bare"));
     const png = (await tab.screenshot()).toString("base64");
     await tab.evaluate(() => document.body.classList.remove("bare"));
@@ -210,7 +212,48 @@ async function look(tab) {
 
 // ------------------------------------------------------------ the parts
 
+// every place and an address that leads there
+const PLACES = {board: "#/", cabinet: "#/players", desk: "#/desk", lineup: "#/heroes", projector: "#/matches", table: "#/board", shelf: "#/items", wire: "#/pro", wanted: "#/leaderboard", typewriter: "#/patches"};
+const BARE = "body.bare > :not(.office) { visibility: hidden !important } .office { transition: none !important }";
+
 const parts = {
+
+    // SIZES=1440x900,390x844 and AT=board,desk take fewer; WALKS=board-desk,desk-shelf: halfway between these
+    async pictures() {
+
+        await Promise.all((process.env.SIZES || "1440x900,390x844").split(",").map(async (s) => {
+
+            const size = s.split("x").map(Number), {tab, own} = await visit("#/", {size, reducedMotion: "reduce"});
+            expect(await room(tab), `${s}: no room`);
+            await tab.addStyleTag({content: BARE});
+            await tab.evaluate(() => document.body.classList.add("bare"));
+            for(const [name, hash] of Object.entries(PLACES).filter(([n]) => !process.env.AT || process.env.AT.split(",").includes(n))) {
+
+                await tab.evaluate((h) => (location.hash = h), hash);
+                await place(tab, name);
+                await rest(tab, 0);
+                await tab.screenshot({path: path.join(shots, `room-${name}-${size[0]}.png`)});
+
+            }
+            await tab.emulateMedia({reducedMotion: "no-preference"});
+            for(const [from, to] of (process.env.WALKS || "").split(",").filter(Boolean).map((w) => w.split("-"))) {
+
+                for(const name of [from, to]) {
+
+                    await tab.evaluate((h) => (location.hash = h), PLACES[name]);
+                    if(name === from)
+                        await place(tab, name).then(() => rest(tab, 0));
+
+                }
+                await tab.waitForTimeout(450);
+                await tab.screenshot({path: path.join(shots, `room-${from}-${to}-${size[0]}.png`)});
+
+            }
+            await own.close();
+
+        }));
+
+    },
 
     async room() {
 
@@ -241,7 +284,7 @@ const parts = {
             expect(await place(tab, "cabinet"), `${w}px: the room wasn't told of a click on the page`);
             expect(await paper(tab, "#pl-name"), `${w}px: the search doesn't open over the room`);
             expect(!errors.length, `${w}px: ${errors}`);
-            expect(asked().filter((n) => /\/(engine|web)\//.test(n)).length === 3, `${w}px: engine files asked for: ${asked().filter((n) => /\/(engine|web)\//.test(n))}`);
+            expect(asked().filter((n) => /\/(engine|web)\//.test(n)).length === 5, `${w}px: engine files asked for: ${asked().filter((n) => /\/(engine|web)\//.test(n))}`);
             await own.close();
 
         }
@@ -273,7 +316,9 @@ const parts = {
         expect(await paper(tab, '.page[data-sheet], .folder-sheet h2'), "a hero's file doesn't open over the room");
         expect(await place(tab, "desk"), "the camera didn't arrive at the desk");
         let after = await drawn(tab);
-        console.log(`a walk: ${after.turns - before.turns} pictures, ${((after.draws - before.draws) / Math.max(1, after.turns - before.turns)).toFixed(0)} draw calls each`);
+        const calls = (after.draws - before.draws) / Math.max(1, after.turns - before.turns);
+        console.log(`a walk: ${after.turns - before.turns} pictures, ${calls.toFixed(0)} draw calls each`);
+        expect(calls < 60, `${calls.toFixed(0)} draw calls a picture`);
         expect(after.turns - before.turns > 5, `the walk was ${after.turns - before.turns} pictures`);
         still = await rest(tab);
         expect(!still.draws && !still.turns, `after a walk: ${still.draws} draws, ${still.turns} turns in 2 s`);
@@ -325,6 +370,8 @@ const parts = {
         const cases = {
             "the engine blocked": {missing: /\/engine\//},
             "the room's file missing": {missing: /\/web\//},
+            "the room's light missing": {missing: /light\.webp/},
+            "a browser that makes pictures up": {noise: true},
             "a broken engine": {instead: {"index.wasm": "not a program"}},
             "a broken room": {instead: {"index.pck": "not a room"}, patience: true},
             "an engine that hangs": {instead: {"engine/index.js": hang}, patience: true},
@@ -333,6 +380,19 @@ const parts = {
 
             Object.assign(now, {missing: null, instead: {}}, fault);
             const context = await browser.newContext({viewport: {width: 1440, height: 900}});
+            if(fault.noise)
+                await context.addInitScript(() => {
+
+                    const real = OffscreenCanvasRenderingContext2D.prototype.getImageData;
+                    OffscreenCanvasRenderingContext2D.prototype.getImageData = function(...a) {
+
+                        const got = real.apply(this, a);
+                        got.data.forEach((v, i, all) => (all[i] = (i * 97) % 256));
+                        return got;
+
+                    };
+
+                });
             // fifteen seconds of patience, in one
             if(fault.patience)
                 await context.addInitScript(() => {
@@ -462,7 +522,7 @@ try {
     fs.mkdirSync(shots, {recursive: true});
     await files();
     for(const [name, part] of Object.entries(parts))
-        if(!process.env.ONLY || process.env.ONLY.split(",").includes(name)) {
+        if(!process.env.ONLY ? name !== "pictures" : process.env.ONLY.split(",").includes(name)) {
 
             const from = Date.now();
             await part();

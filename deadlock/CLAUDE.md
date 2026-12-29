@@ -75,6 +75,18 @@ opens the sources unpacked.
 `godot.html` is the plain page with the room of `godot/` behind its papers. `next/engine.js` fetches and starts our own small engine
 (`engine/`, made by `dev/deadlock/engine/build.sh`), `next/bridge.js` and `godot/bridge.gd` are the two ends of the line between page and room.
 
+- **What stands still has its light painted on.** `dev/deadlock/office3d/` models it (`things.py`), lights it (`lights.py`), draws its
+  surfaces (`skins.py`) and works the light out once (`bake.py`, Blender as a Python package): `python3 dev/deadlock/room.py light draft`
+  takes a minute and is grainy, `room.py light` is the real one (12 minutes on 4 cores: look at a draft first). It writes `godot/room/still.scn`, `web/light.webp` and
+  `web/skins.webp`; never edit those. All of it shares `look/still.gdshader`; a new thing is a function in `things.py`, about one
+  draw call a piece. The page unpacks the two pictures (`engine.js`), as our engine can't read .webp.
+- **What moves** is a node of its own under `room.tscn` with an ordinary material, on layer 2: the lamps under `Lamps` shine only there, as
+  strong as the painted light. Take its still twin out of `things.py` (a drawer that opens) and make the light again.
+- A place is a `Place` marker under `Places`: where the thing stands, in the same axes as its station in `next/office/`, and what has to
+  fit on a wide and a tall screen. `test/run.gd` walks from every place to every other and fails on a jump or a walk through furniture
+  (`SOLID`).
+- `ONLY=pictures node dev/deadlock/godot.mjs` photographs the bare room from every place (`AT=`, `SIZES=`, `WALKS=desk-shelf`).
+- This renderer takes a shader's colours as a screen has them, not linear.
 - After any change in `godot/`: `python3 dev/deadlock/room.py check`. Once a goal: `room.py build`, then `pack.mjs`;
   `dev/check.mjs` fails until then. Then `node dev/deadlock/godot.mjs`.
 - The engine has no physics, navigation or large interface nodes: a script that names one passes `check` and

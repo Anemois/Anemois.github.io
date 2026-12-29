@@ -19,9 +19,13 @@ export const GODOT = /window\.godot = (\{.*\});/;
 export function godotFiles(root) {
 
     const named = (name) => `./${name}?v=${createHash("sha256").update(fs.readFileSync(path.join(root, "deadlock", name))).digest("hex").slice(0, 8)}`;
-    return {js: named("engine/index.js"), wasm: named("engine/index.wasm.gz"), pck: named("web/index.pck")};
+    return {js: named("engine/index.js"), wasm: named("engine/index.wasm.gz"), pck: named("web/index.pck"), light: named("web/light.webp"), skins: named("web/skins.webp")};
 
 }
+
+
+// the same for a file that may not be text (still.scn)
+const hashOfBytes = (file) => createHash("sha256").update(Buffer.from(fs.readFileSync(file, "latin1").replace(/\r\n/g, "\n"), "latin1")).digest("hex").slice(0, 12);
 
 
 // is web/index.pck older than the project it was built from? One sentence, or none
@@ -31,7 +35,7 @@ function roomProblems(root) {
     const {from} = JSON.parse(fs.readFileSync(path.join(root, "deadlock/web/made.json"), "utf8"));
     const now = fs.readdirSync(project, {recursive: true, withFileTypes: true}).filter((f) => f.isFile()).map((f) => path.relative(project, path.join(f.parentPath, f.name)).split(path.sep).join("/"))
         .filter((name) => !/(^|\/)\.|^test\//.test(name));
-    const old = [...new Set([...now, ...Object.keys(from)])].filter((name) => !now.includes(name) || from[name] !== hashOf(fs.readFileSync(path.join(project, name), "utf8")));
+    const old = [...new Set([...now, ...Object.keys(from)])].filter((name) => !now.includes(name) || from[name] !== hashOfBytes(path.join(project, name)));
     return old.length ? [`deadlock/web/index.pck is older than its project (${old.slice(0, 3).join(", ")}): run python3 dev/deadlock/room.py build, then node dev/deadlock/pack.mjs`] : [];
 
 }

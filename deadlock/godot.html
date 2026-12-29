@@ -17,9 +17,9 @@
     <!-- the page's scripts and styles, packed from next/ by dev/deadlock/pack.mjs, which writes this line. Each file
          is named by its content, so the files of two versions never meet: a stored page asks for its own -->
     <script>
-        window.pack = {"css":"./pack/page.261d02c0.css","start":"./pack/start.93979da7.js","room":["./pack/room.2b29da17.js","./pack/study.f8533c6a.js"],"plain":["./pack/plain.ace751ef.js"],"godot":["./pack/godot.a956c8c1.js"],"player":["./pack/player.3dfecf92.js","./pack/study.f8533c6a.js"],"hero":["./pack/hero.9d015a67.js"],"match":["./pack/match.618a2c92.js","./pack/study.f8533c6a.js"],"item":["./pack/item.5ace1ea8.js"]};
+        window.pack = {"css":"./pack/page.261d02c0.css","start":"./pack/start.eff1e16e.js","room":["./pack/room.e2d2a93a.js","./pack/study.ca8f675c.js"],"plain":["./pack/plain.aa225214.js"],"godot":["./pack/godot.4df0054d.js"],"player":["./pack/player.c5d01482.js","./pack/study.ca8f675c.js"],"hero":["./pack/hero.996b3248.js"],"match":["./pack/match.06825351.js","./pack/study.ca8f675c.js"],"item":["./pack/item.f3d7cc98.js"]};
         // GODOT: the engine and the room, fetched after the first paper. Written by pack.mjs too
-        window.godot = {"js":"./engine/index.js?v=e56c4043","wasm":"./engine/index.wasm.gz?v=4435809e","pck":"./web/index.pck?v=43635f70"};
+        window.godot = {"js":"./engine/index.js?v=e56c4043","wasm":"./engine/index.wasm.gz?v=4435809e","pck":"./web/index.pck?v=fc577be7","light":"./web/light.webp?v=3665fc1c","skins":"./web/skins.webp?v=0311d875"};
     </script>
     <!-- the numbers are asked for before any script or style is here: the index of the small files, then
          (first.js) the files this address reads. Beside them comes what this address is drawn with.
@@ -75,7 +75,13 @@
     <style>
         .office { opacity: 0; transition: opacity 0.6s; }
         body[data-room="ready"] .office { opacity: 1; }
+        /* the film it is shot on: grain, and darker corners. Laid over the canvas once, so it costs no drawing */
+        .office::before, .office::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+        .office::before { z-index: 1; opacity: 0.11; mix-blend-mode: overlay; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='2 0 0 0 -.5 2 0 0 0 -.5 2 0 0 0 -.5 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E"); }
+        .office::after { z-index: 1; background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgb(0 0 0 / 0.6) 105%); }
         .plain, body[data-office="plain"] .as-of { position: relative; }
+        /* (until the board itself holds them, goal 10) */
+        .plain .leads { max-width: 22rem; padding: 0 1rem; background: rgb(5 5 5 / 0.8); }
         .pl-nav a, .pl-reels > li { background: rgb(5 5 5 / 0.75); }
         @media (prefers-reduced-motion: reduce) { .office { transition: none; } }
     </style>

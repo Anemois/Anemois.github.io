@@ -197,13 +197,14 @@ deadlock/index.html        the page: still, leads, first requests
 deadlock/next/             data/ match/ papers/ css/ stay; app.js, casefile.js, bridge.js change; office/ goes at the swap
 deadlock/godot/            the project
   main.tscn, bridge.gd     starts, listens, reports, says when it is still
-  room/                    walls, light, camera and its places
+  room/                    still.scn (made by office3d/), the haze in the light, camera and its places
   stations/<name>/         one folder an object: scene, script, its animation
-  look/                    materials and shaders: greys, stamp red, paper, blinds
+  look/                    materials and shaders: still things, haze; later stamp red and paper
   test/run.gd              as in dev/godot/readme.md
-deadlock/web/              the export: index.pck (under 1.5 MB)
+deadlock/web/              the export: index.pck, light.webp, skins.webp (together under 1.5 MB)
 deadlock/engine/           the small engine; next/engine.js fetches, starts and stops it
-dev/deadlock/room.py       checks and builds the project
+dev/deadlock/room.py       checks and builds the project, makes the light
+dev/deadlock/office3d/     models what stands still, lights it and paints it
 dev/deadlock/speed.mjs     the numbers in this plan
 dev/deadlock/godot.mjs     the browser test of the room
 ```
@@ -314,7 +315,13 @@ Checked with `speed.mjs` on the same recording. A goal that breaks its line isn'
    `dev/deadlock/room.py` lends it the project
 9. **The room.** Walls, window with blinds, desk, lamp, cabinet, hanging lamp; noir light; camera places and moves with
    skip, cut and reduced motion. Done when: the pictures at 1440 and 390 px read as a detective's office beside the
-   three.js one, under 60 draw calls, and every pair of places can be travelled and interrupted. Status: open
+   three.js one, under 60 draw calls, and every pair of places can be travelled and interrupted. Status: done Dec 29, on
+   claude-auto: 10 draw calls a picture on a walk (21 things in all), 29,000 triangles, 0.95 MB for the whole room; 180 walks between the ten
+   places tested, half of them turned round. Changes to the text above: there is no lamp to work out while the
+   page runs. The light of the whole room, bounces included, is worked out once in Blender and painted on
+   (`dev/deadlock/office3d/`), as is every surface; moving things get plain lamps of their own (layer 2). So goals 10 to 18 put what
+   stands still into `office3d/things.py` and only what moves into the project, and make the light again (`room.py light`). The home view
+   is wider than the three.js one and shows the desk, the cabinet and the office door
 10. **The board is the menu.** Eight leads pinned with red string, light under the pointer, a real link for each; the still
     that fades into the room. Done when: the board can be used before the engine is there, the still and the first frame
     differ by no visible jump, and mouse, touch and keyboard open every lead. Status: open

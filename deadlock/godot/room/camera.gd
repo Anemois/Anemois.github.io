@@ -1,10 +1,15 @@
 extends Camera3D
-## The camera and the places it stands at: the Marker3D nodes under ../Places, by name.
+## The eye, and its walks between the places (the Place nodes under ../Places, by name). A walk goes through the
+## spots where a person would stand, and the eyes turn a little ahead of the feet. It can be turned round or ended
+## at any moment.
 
 signal arrived(place: String)
 
-const SECONDS := 0.9
 const HOME := "board"
+## seconds: for a step, for a metre, at most
+const STEP := 0.7
+const METRE := 0.09
+const LONGEST := 1.2
 
 var _move: Tween
 var _place := HOME
@@ -13,36 +18,94 @@ var _place := HOME
 
 
 func _ready() -> void:
-	global_transform = _marker(HOME).global_transform
+	_stand_at(_view(HOME))
+	get_viewport().size_changed.connect(_on_size_changed)
 
 
 ## Walks to a place, or stands there at once with `cut`. A place not built yet is the board.
 func go(place: String, cut := false) -> void:
+	var from := _place
+	var resting := _move == null
 	if _move:
 		_move.kill()
 	_place = place
-	var there := _marker(place).global_transform
-	if cut or there.is_equal_approx(global_transform):
-		global_transform = there
+	var there := _view(place)
+	if cut or there.eye.is_equal_approx(global_position):
 		return _arrive()
-	_move = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	_move.tween_property(self, "global_transform", there, SECONDS)
+
+	var path := Curve3D.new()
+	path.bake_interval = 0.05
+	var stops: Array[Vector3] = [global_position]
+	if resting:
+		_pass(stops, _at(from), global_position)
+	_pass(stops, _at(place), there.eye)
+	stops.append(there.eye)
+	for i in stops.size():
+		var bend := Vector3.ZERO
+		if i > 0 and i < stops.size() - 1:
+			bend = (stops[i + 1] - stops[i - 1]).normalized() * minf(stops[i].distance_to(stops[i - 1]), stops[i].distance_to(stops[i + 1])) / 3
+		path.add_point(stops[i], -bend, bend)
+
+	var before := {"turn": rotation, "lens": fov}
+	var seconds := minf(LONGEST, STEP + path.get_baked_length() * METRE)
+	_move = create_tween()
+	_move.tween_method(_walk.bind(path, before, there), 0.0, 1.0, seconds)
 	_move.tween_callback(_arrive)
 
 
 ## Ends the walk where it was going.
 func skip() -> void:
-	if _move and _move.is_running():
+	if _move:
 		go(_place, true)
 
 
-func _marker(place: String) -> Marker3D:
-	for marker: Marker3D in _places.get_children():
-		if marker.name == place:
-			return marker
-	return _places.get_node(HOME)
+func _walk(t: float, path: Curve3D, before: Dictionary, there: Dictionary) -> void:
+	var k := ease(t, -2.6)
+	var steps := maxf(1.0, roundf(path.get_baked_length() / 0.75))
+	global_position = path.sample_baked(path.get_baked_length() * k, true)
+	# the walker's own up and down, gone at both ends
+	global_position.y += sin(PI * t) * absf(sin(PI * steps * k)) * 0.018
+	fov = lerpf(before.lens, there.lens, k)
+	# (by angles, not from point to point: the point between two walls may lie right before the eye)
+	var turned := ease(minf(1.0, t * 1.35), -1.8)
+	var last: Vector3 = there.turn
+	rotation = Vector3(lerpf(before.turn.x, last.x, turned), lerp_angle(before.turn.y, last.y, turned), 0)
+
+
+# adds the spot where one stands before `eye`, unless it is nearly there
+func _pass(stops: Array[Vector3], place: Place, eye: Vector3) -> void:
+	var spot := place.to_global(place.stand)
+	if place.stand != Vector3.ZERO and spot.distance_to(eye) > 0.3 and spot.distance_to(stops[-1]) > 0.3:
+		stops.append(spot)
+
+
+func _stand_at(view: Dictionary) -> void:
+	global_position = view.eye
+	fov = view.lens
+	rotation = view.turn
+
+
+func _at(place: String) -> Place:
+	return _places.get_node_or_null(NodePath(place)) as Place if _places.has_node(NodePath(place)) else _places.get_node(HOME) as Place
+
+
+func _view(place: String) -> Dictionary:
+	var screen := get_viewport().get_visible_rect().size
+	var view := _at(place).view(screen.x / maxf(1.0, screen.y))
+	# up and down, and round: the horizon stays level
+	var way: Vector3 = (view.look - view.eye).normalized()
+	view.turn = Vector3(asin(way.y), atan2(-way.x, -way.z), 0)
+	return view
 
 
 func _arrive() -> void:
 	_move = null
+	_stand_at(_view(_place))
 	arrived.emit(_place)
+
+
+# another shape of window: what has to be seen still has to fit
+func _on_size_changed() -> void:
+	if _move:
+		return skip()
+	_stand_at(_view(_place))

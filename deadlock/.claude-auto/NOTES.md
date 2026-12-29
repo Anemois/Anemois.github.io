@@ -27,6 +27,7 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   `node dev/deadlock/record.mjs <folder>` (half a minute, records about 200 answers once).
 - `real.mjs` needs a folder until deadlock-data exists locally, and exits 1 on known data warnings (paths not timed
   from 0:00, lethal damage without group names); look for errors instead.
+- `room.py light` puts Blender (`pip install bpy`, 5.3.1, seconds) in `/tmp/office3d/blender`; it uses all cores, so measure nothing meanwhile.
 - Study sets live under `/mnt/project-files/deadlock-auto/study-*`.
 
 ## Known and not fixed (three.js office)
@@ -36,6 +37,12 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Dec 29, goal 9: the room.** Its light is worked out once in Blender (`dev/deadlock/office3d/`, 12 minutes) and painted on, so nothing asks
+  a lamp while the page runs. First picture after 1.9 s, again 1.0 (goal 8 on the same machine 1.8 and 0.8); a phone's line 7.3 and 3.0 s (6.5 and
+  2.5, budget 6); memory about 280 MB more than the papers alone (goal 8: 165), drawn in software. A phone needs the last goals' help: a smaller
+  light picture there, and the start by a tap. For goal 10: the board hangs where the three.js one did (2.7 x 1.6 m, middle at 1.78), 36% of the
+  home view's width, and a phone still sees it lying, not standing. For goal 11: take the top drawer out of `cabinet` in `things.py`. For goal 12: `desk`
+  shows more of the desk than the three.js view (`hold`). Not run: `office.mjs`, as today's page only got new file names.
 - **Dec 29, goal 8: the small engine and an empty room.** `godot.html` (linked from nowhere): the plain page's papers, a grey box in a dark
   room behind them. Same recording: papers as fast as on `index.html` (board, line-up, hero, player, match); the engine is fetched after the first paper and started once
   the file is all in. Room after 1.7 to 2.3 s (50 Mbit/s), again 0.8; a phone's line 6.5 and 2.4 s; engine 5.16 MB gzipped, about 160 MB of
@@ -59,10 +66,3 @@ evidence in `knowledge/`. The three.js office's notes: `git show 01086d9:deadloc
   in at 1.2 s, the rest is the first painting, slow here without a graphics card. Again 0.2 s, newest games by 0.8 s. Analysis 9 questions
   (50), then none. New test: `dossier.mjs` (random visits). Not run: room, lineup, hero, wire, wanted, typewriter, table, shelf, item, phone.
   Idea: buy times per hero in the job's files would spare the item timing its 35 slow lookups. Fixed: the projector's note blinked away.
-- **Dec 29, goal 4: the page reads the small files.** `next/first.js` asks for them before the other scripts are in,
-  `data/db.js` keeps them (IndexedDB), `casefile.js` gives each screen its view (`see`, `load`). Same recording, first visit:
-  hero 3 requests, 10 KB, all in after 0.3 s (12, 673 KB, 2.6 s); on a phone's line 1.3 s (5.6 s). Ladder 20 KB (408), the others 6 to 15 (166 to
-  184). New tests: `db.mjs`, `pages.mjs` (63 pages say the same without, with and with half a `v2/`); `office.mjs` now runs
-  on small files (`SMALL=0` without). On a phone's line the 133 script and style files are what is left: goal 7. Fixed on the way: a match
-  opened by its address didn't know item prices, so its lanes had no first big items. Seen: two builds with the same record swap
-  places from call to call. For goals 5 and 6: `caseFile.load(NEEDS.heroes(ids))`; `typical/<rank>` has no reader yet.

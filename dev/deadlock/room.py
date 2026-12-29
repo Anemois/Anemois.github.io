@@ -3,6 +3,9 @@
 
     python3 dev/deadlock/room.py check     script errors, 10 s of the room, then test/run.gd
     python3 dev/deadlock/room.py build     check, then deadlock/web/index.pck
+    python3 dev/deadlock/room.py light     models the still things and works out their light (office3d/, 12 minutes);
+                                           `light draft` in one minute, coarse and grainy; `light same` keeps the last light of
+                                           this machine: for another tone or skin
 
 Then `node dev/deadlock/pack.mjs`, which writes the file's name into deadlock/godot.html. The work is done
 by dev/godot/kit.py, which belongs to the four games and keeps their engine in lib/godot/: only the folders
@@ -11,6 +14,7 @@ differ here. The .pck stays in git's history with every build, so build once a g
 
 import hashlib
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -22,6 +26,8 @@ import kit  # noqa: E402
 PROJECT = ROOT / "deadlock/godot"
 WEB = ROOT / "deadlock/web"
 LIMIT = 1.5e6
+PICTURES = {"light": 84, "skins": 64}
+WORK = Path("/tmp/office3d")
 
 kit.project = lambda _: PROJECT
 
@@ -43,14 +49,33 @@ def build():
     if code or problems or not pck.exists():
         sys.exit("\n".join(problems) or f"the export failed (code {code})")
     size = pck.stat().st_size
-    if size > LIMIT:
-        sys.exit(f"index.pck is {size / 1e6:.2f} MB, more than {LIMIT / 1e6}")
+    pictures = sum((WEB / f"{name}.webp").stat().st_size for name in PICTURES)
+    if size + pictures > LIMIT:
+        sys.exit(f"index.pck and its pictures are {(size + pictures) / 1e6:.2f} MB, more than {LIMIT / 1e6}")
     (WEB / "made.json").write_text(json.dumps({"from": sources()}, indent=1) + "\n")
-    print(f"the office: built, index.pck is {size / 1e3:.0f} KB. Now: node dev/deadlock/pack.mjs")
+    print(f"the office: built, index.pck is {size / 1e3:.0f} KB, its pictures {pictures / 1e3:.0f} KB. Now: node dev/deadlock/pack.mjs")
+
+
+def light(how="full"):
+    """office3d/ has the model and the lamps; Blender comes as a Python package into a folder of its own."""
+    python, made = WORK / "blender/bin/python", WORK / how.replace("same", "full")
+    if not python.exists():
+        subprocess.run(["uv", "venv", "-p", "3.13", WORK / "blender"], check=True)
+        subprocess.run(["uv", "pip", "install", "-p", python, "bpy==5.3.1", "numpy", "pillow"], check=True)
+    more = {"draft": ["bake", made, "1024", "24"], "full": ["bake", made, "2048", "128"], "same": ["mesh", made]}[how]
+    subprocess.run([python, "-B", ROOT / "dev/deadlock/office3d/bake.py", *more], check=True)
+    from PIL import Image
+    WEB.mkdir(parents=True, exist_ok=True)
+    for name, quality in PICTURES.items():
+        Image.open(made / f"{name}.png").convert("RGB").save(WEB / f"{name}.webp", quality=quality, method=6)
+    kit.setup()
+    code, problems = kit.godot(PROJECT, "--script", str(ROOT / "dev/deadlock/office3d/to_godot.gd"), "--", str(made))
+    if code or problems:
+        sys.exit("\n".join(problems) or f"the still things weren't stored (code {code})")
 
 
 if __name__ == "__main__":
-    commands = {"check": lambda: kit.check("the office"), "build": build}
-    if len(sys.argv) != 2 or sys.argv[1] not in commands:
+    commands = {"check": lambda: kit.check("the office"), "build": build, "light": light}
+    if len(sys.argv) < 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
-    commands[sys.argv[1]]()
+    commands[sys.argv[1]](*sys.argv[2:])
