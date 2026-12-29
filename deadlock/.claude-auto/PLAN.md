@@ -418,7 +418,14 @@ Everything that goes into the room follows "Look". The moves, addresses, data an
 17c. **The player's other six sheets** (Heroes, Performance, Laning, Analysis, Economy, Builds), which are still the old layouts in new type and look dense beside the first screen. One question a sheet, answered at its top,
     largest first; the rest one step down (folded, `.case-fold`), with the pieces of `papers/case.js`: faces on Heroes, items as the shop draws them on Builds and Economy. The bars that aren't percentiles ("Your nightmare" on Analysis,
     "Lost to deaths" on Economy) carry the typical mark though it means nothing there: give them their own typical value or no mark. Done when: a stranger says what each sheet answers after three seconds at 1440 and 390 px,
-    every number of today's sheets is still there, and the file is readable as fast as today. Status: open
+    every number of today's sheets is still there, and the file is readable as fast as today. Status: done Dec 29, on claude-auto.
+    Heroes: the one they win most with, then every hero's win rate from the 50% line to either side. Performance: what they are best at, then all nine stats, strongest first. Laning: ahead or behind, then the three lanes and the opponents.
+    Analysis: the one thing that sets their wins apart in words, then every stat in wins beside losses. Economy: the souls score, then where they come from. Builds: their own build by the minute in the shop's pictures, then the one that wins most, with its id.
+    What only some read unfolds under its row. In and out of wins moved from Performance to Analysis. The sheets are a script of their own (`papers/sheets/`), so the first sheet doesn't wait for them. Win rates no longer look as if their scale began at 0, on the
+    hero's and the item's file too: bars grow from the red line, with the scale's ends named. "Your nightmare" and "Lost to deaths" are amounts now, without a mark
+17d. **The match's other sheets** (Turning point, Mistakes, Fights, Souls, Time, Deaths, Board), still the old layouts in new type: one question a sheet, answered at its top, as in 17c, with the pieces of `papers/case.js` and a script of their own if they weigh
+    more than 5 KB. Also: "then took" (`turnWords` in `papers/match/review.js`) names objectives that fell before the fight; the first screen's `turned` in `papers/match/case.js` has it right. It comes after the stations, 18 to 23. Done when: a stranger says what each
+    sheet answers after three seconds at 1440 and 390 px, every number of today's sheets is still there, and the file is readable as fast as today. Status: open
 
 ### The stations that are left
 

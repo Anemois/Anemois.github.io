@@ -2,58 +2,24 @@
 // hero against the player's own average; its last games; and the hero pool. As today's Heroes tab.
 
 import { esc, pct, num, dec, kda, short, matchLink, heroLink, fig, figs, block } from "./parts.js";
-
-
-// averages of a set of detailed games
-function summary(rs) {
-
-    if(!rs.length)
-        return {};
-    const s = (f) => rs.reduce((n, r) => n + f(r), 0);
-    const mins = s((r) => r.duration_s / 60) || 1;
-    return {
-        wr: s((r) => (r.won ? 1 : 0)) / rs.length,
-        kda: (s((r) => r.kills) + s((r) => r.assists)) / Math.max(1, s((r) => r.deaths)),
-        spm: s((r) => r.net_worth) / mins,
-        deaths: s((r) => r.deaths) / rs.length,
-        dmg: s((r) => r.max_player_damage) / rs.length,
-        acc: s((r) => r.max_shots_hit) / Math.max(1, s((r) => r.max_shots_hit + r.max_shots_missed)),
-        hs: s((r) => r.max_hero_bullets_hit_crit) / Math.max(1, s((r) => r.max_hero_bullets_hit)),
-        lh: s((r) => r.last_hits) / rs.length,
-    };
-
-}
+import { heroTable, detailOf } from "../../data/playerheroes.js";
 
 
 export function heroesSheet({ A, hist, H }) {
 
     // every game in the match history counts here, not only the detailed ones
-    const by = {};
-    for(const m of hist) {
-
-        const s = (by[m.hero_id] ||= {hero_id: m.hero_id, games: 0, wins: 0, k: 0, d: 0, a: 0, nw: 0, mins: 0, ranked: 0});
-        s.games++;
-        s.wins += m.match_result === m.player_team ? 1 : 0;
-        s.k += m.player_kills;
-        s.d += m.player_deaths;
-        s.a += m.player_assists;
-        s.nw += m.net_worth;
-        s.mins += (m.match_duration_s || 0) / 60;
-        s.ranked += m.match_mode === 4 ? 1 : 0;
-
-    }
-    const list = Object.values(by).sort((a, b) => b.games - a.games);
+    const list = heroTable(hist);
     if(!list.length)
         return `<p class="nothing">No games on file for these filters.</p>`;
     const detail = {};
     for(const g of A.games)
         (detail[g.r.hero_id] ||= []).push(g);
-    const overall = summary(A.games.map((g) => g.r));
+    const overall = detailOf(A.games);
 
     const cards = list.map((s, i) => {
 
         const ds = detail[s.hero_id] || [];
-        const mine = summary(ds.map((g) => g.r));
+        const mine = detailOf(ds);
         const name = esc(H(s.hero_id).name);
         return `<details class="hcard"${i === 0 ? " open" : ""}><summary>` +
             `<span class="who"><b>${name}</b><small>${s.games} games · ${s.wins} W ${s.games - s.wins} L${i === 0 ? ` · <em class="stamp">Main</em>` : ""}${s.ranked ? ` · Ranked ${s.ranked}` : ""}</small></span>` +

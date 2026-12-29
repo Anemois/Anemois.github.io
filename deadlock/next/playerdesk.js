@@ -10,6 +10,7 @@ import { NEEDS } from "./data/names.js";
 import { fileState, fileGames, partsOf, notYet, SHEETS } from "./data/playerfile.js";
 import { sheetExtra, itemTiming, repeats, heroesOf } from "./data/playerextra.js";
 import { isBrawl } from "./data/modes.js";
+import { part } from "./parts.js";
 
 // the people played with are asked for this far before their block scrolls into view
 const AHEAD = "0px 0px 400px 0px";
@@ -26,6 +27,9 @@ export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk
     // turning back is instant; `people`: their block was seen
     const state = { id: null, d: null, file: fileState(""), failed: false, typed: "", card: "", focused: false, people: false, extras: new Map(), counted: null };
     let watcher = null;
+    // the new look's other six sheets are a script of their own: null until it is here, {} when it didn't come
+    let sheets = null, coming = null;
+    const bring = () => art && (coming ||= part(() => import("./papers/sheets/all.js")).then((m) => (sheets = m.sheets), () => (sheets = {})).then(() => state.d && state.file.tab !== "overview" && type()));
 
     function load(id) {
 
@@ -85,6 +89,8 @@ export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk
     function type(turn = 0) {
 
         const { d, file, id } = state;
+        if(file.tab !== "overview")
+            bring();
         d.want([...partsOf(d.P, file), ...(state.people ? ["people"] : [])]);
         const P = withTypical(d.P);
         state.failed = nothingCame(P);
@@ -94,14 +100,14 @@ export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk
         const I = (i) => caseFile.lookups?.item(i) || { name: `Item ${i}`, slug: String(i) };
         const name = names(id);
         const html = state.failed ? (art ? fresh.failed : failedPaper)(id, name) : blank ? (art ? fresh.waiting : waitingPaper)(id, P.profile?.personaname || name)
-            : filePaper(P, file, { H, I, extra: extraFor(P), patches: file.tab === "performance" ? patchesFor(P) : [], fallbackName: name, ...(art ? { look: fresh.look } : {}) });
+            : filePaper(P, file, { H, I, extra: extraFor(P), patches: file.tab === "performance" ? patchesFor(P) : [], fallbackName: name, ...(art ? { look: { ...fresh.look, sheets } } : {}) });
         if(turn || html !== state.typed) {
 
             desk.type(html, { turn, name: file.tab });
             state.typed = html;
 
         }
-        const waits = [...P.waits].some((part) => part !== "people");
+        const waits = (art && !sheets && file.tab !== "overview") || [...P.waits].some((part) => part !== "people");
         const card = art ? (blank || state.failed ? "" : fresh.cover(P, file, { H })) : coverCard(blank ? { id, profile: P.profile, history: [] } : P, { fallbackName: name });
         if(card !== state.card)
             cover.innerHTML = state.card = card;
@@ -113,6 +119,8 @@ export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk
 
             noteCase(`player/${id}`, playerTitle(P, name));
             desk.say(P.missing.length ? "partial" : "ready");
+            // (the first sheet is whole: from here on a tab waits only for its numbers)
+            bring();
 
         }
         // a sheet still growing is short, and its end stands higher than it will
@@ -250,6 +258,8 @@ export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk
         retry() {
 
             state.d?.retry();
+            if(sheets && !sheets.heroes)
+                sheets = coming = null;
             if(state.id)
                 load(state.id);
 

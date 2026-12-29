@@ -780,6 +780,9 @@ try {
             const hero = P.games[0]?.hero_id;
             const cases = [{}, {mode: "ranked"}, {mode: "standard", range: "20"}, {result: "loss"}, {range: "all", result: "win"}, {hero: String(hero)}];
             let checked = 0;
+            // the same file in the new look (papers/file/case.js, papers/sheets/): a number may have moved to another of its sheets
+            const {look: fresh} = await load("deadlock/next/papers/file/case.js"), {sheets} = await load("deadlock/next/papers/sheets/all.js");
+            const plain = (t) => t.replace(/^[−+-]|%|[.,]$/g, ""), told = cases.map(() => new Set()), old7 = cases.map(() => []);
             for(const tab of pf.TYPED) {
 
                 for(const f of cases) {
@@ -796,10 +799,24 @@ try {
                     const lost = [...a].filter(([t, n]) => (b.get(t) || 0) < n).map(([t, n]) => `${t}×${n - (b.get(t) || 0)}`);
                     expect(!lost.length, `file ${tab} ${JSON.stringify(f)}: today's numbers missing from the sheet: ${lost.slice(0, 12).join(" ")}`);
                     checked += a.size;
+                    const at = cases.indexOf(f), html = file.filePaper(P, state, {H, I, patches, extra, look: {...fresh, sheets}});
+                    expect(!/undefined|NaN|\[object/.test(html), `new file ${tab} ${JSON.stringify(f)}: ${/.{40}(undefined|NaN|\[object).{20}/.exec(html)?.[0]}`);
+                    for(const t of numbers(html).keys())
+                        told[at].add(plain(t));
+                    old7[at].push([tab, [...b.keys()].map(plain)]);
 
                 }
 
             }
+            for(const [n, f] of cases.entries())
+                for(const [tab, list] of old7[n]) {
+
+                    // said another way there: "24.5k" in full, "top 47%" as 53, "4.8k" as 4,800; the year of the last game is left out
+                    const full = new Set([...told[n]].map((t) => (Number(t.replace(/,/g, "")) / 1000).toFixed(1)));
+                    const lost = list.filter((t) => !told[n].has(t) && !full.has(t) && !told[n].has(String(100 - t)) && t !== "4.8" && !/^20\d\d$/.test(t));
+                    expect(!lost.length, `new file ${JSON.stringify(f)}: numbers of today's ${tab} sheet are nowhere in it: ${lost.slice(0, 20).join(" ")}`);
+
+                }
             console.log(`player file: ${pf.TYPED.length} sheets × ${cases.length} filters, ${checked} distinct numbers checked against today's tabs`);
 
         }

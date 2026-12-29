@@ -72,15 +72,23 @@ export function gamesOf(P, state) {
 }
 
 
+// the match history in the mode after the filters
+export function histOf(P, state) {
+
+    const modeOk = inMode(state), pick = picked(state);
+    return P.history.filter((m) => modeOk(m) && pick(m, wonHist(m)));
+
+}
+
+
 // `P`: a dossier's P (dossier.js) with the typical players. Gives gamesOf's games, scored in `A`, the match
 // history after the filters (`hist`) and the heroes to pick from.
 export function fileGames(P, state) {
 
-    const modeOk = inMode(state), pick = picked(state), {all, rows} = gamesOf(P, state);
+    const {all, rows} = gamesOf(P, state);
     const A = analyse(rows, {dists: P.typical, brawl: P.typicalBrawl, lobbies: P.lobbies, accountId: P.id});
-    const hist = P.history.filter((m) => modeOk(m) && pick(m, wonHist(m)));
     const heroIds = [...new Set(all.map((r) => r.hero_id))];
-    return {all, rows, A, hist, heroIds};
+    return {all, rows, A, hist: histOf(P, state), heroIds};
 
 }
 

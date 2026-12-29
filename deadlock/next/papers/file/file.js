@@ -70,7 +70,8 @@ const TYPED = {head, tabs, filters, overview: overviewSheet, whole: (html) => ht
 
 // `P`: the player, as far as it is in (playerfile.js); `state`: fileState of the address; `H(id)`: {name, slug} of a hero,
 // `I(id)` of an item; `extra`: sheetExtra's answer for this sheet (null while it is on its way); `look`: how the head, the
-// tabs, the filters and the Overview are drawn, when not as today's page has them (case.js)
+// tabs, the filters and the sheets are drawn, when not as today's page has them (case.js; `sheets`: all but the Overview, null while
+// their script is on its way, {} when it didn't come)
 export function filePaper(P, state, { H, I, patches = [], fallbackName = "", extra = null, look = TYPED }) {
 
     const name = P.profile?.personaname || fallbackName || `Account ${P.id}`;
@@ -85,8 +86,8 @@ export function filePaper(P, state, { H, I, patches = [], fallbackName = "", ext
     if(!P.history.length && !P.games.length)
         return look.whole(top + gap);
     const F = fileGames(inHand(P), state);
-    const draw = state.tab === "overview" ? look.overview : DRAW[state.tab];
-    const body = F.rows.length ? draw({P, H, I, state, patches, extra, ...F}) : `<p class="nothing">No games match these filters.</p>`;
+    const draw = state.tab === "overview" ? look.overview : look.sheets === undefined ? DRAW[state.tab] : look.sheets?.[state.tab];
+    const body = !draw ? (look.sheets ? `<p class="none" role="status">This sheet didn't come. <button type="button" class="retry">Ask again</button></p>` : `<p class="pending" role="status">Pulling this sheet</p>`) : F.rows.length ? draw({P, H, I, state, patches, extra, ...F}) : `<p class="nothing">No games match these filters.</p>`;
     return look.whole(top + gap + look.filters(P, state, F, H) +
         `<div class="page" data-sheet="${state.tab}">${body}${state.tab === "overview" ? company(P) : ""}</div>`);
 

@@ -32,7 +32,7 @@
 }
 
 
-.case .case-lead.rate .case-mark span {
+.case .case-lead.rate .case-mark > span {
 
     color: inherit;
 
@@ -1086,7 +1086,7 @@
 
     .case:is(.hero, .item) .case-scale {
 
-        --number: 3.75rem;
+        --number: 4.25rem;
 
     }
 

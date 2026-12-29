@@ -255,6 +255,7 @@ body:not([data-file="loading"]) .case-rank i {
 .case-lead span {
 
     color: var(--ink-2);
+    text-wrap: balance;
 
 }
 
@@ -281,10 +282,30 @@ body:not([data-file="loading"]) .case-rank i {
 
 .case-mark {
 
+    position: relative;
+    display: block;
     margin: 0 var(--number) 0 var(--who) !important;
     color: var(--signal-ink);
     font-size: var(--t-s);
     text-align: center;
+
+}
+
+
+/* where the scale ends, if not at 0 and 100 */
+.case-mark small {
+
+    position: absolute;
+    top: 0;
+    left: 0;
+
+}
+
+
+.case-mark small:last-child {
+
+    right: 0;
+    left: auto;
 
 }
 
@@ -298,7 +319,7 @@ body:not([data-file="loading"]) .case-rank i {
 }
 
 
-.case-scale li {
+.case-scale .row {
 
     display: grid;
     grid-template-columns: var(--who) minmax(0, 1fr) var(--number);
@@ -356,9 +377,28 @@ body:not([data-file="loading"]) .case-rank i {
 
     position: relative;
     height: 100%;
-    background:
-        linear-gradient(var(--ink), var(--ink)) 0 50% / var(--v) 0.875rem no-repeat,
-        linear-gradient(rgb(22 22 21 / 0.1), rgb(22 22 21 / 0.1)) 0 50% / 100% 0.875rem no-repeat;
+    background: linear-gradient(rgb(22 22 21 / 0.1), rgb(22 22 21 / 0.1)) 0 50% / 100% 0.875rem no-repeat;
+
+}
+
+
+/* from its start, or from the middle where that is even: under it the weaker ink */
+.track[style]::before {
+
+    content: "";
+    position: absolute;
+    top: calc(50% - 0.4375rem);
+    left: var(--a, 0%);
+    width: var(--v);
+    height: 0.875rem;
+    background: var(--ink);
+
+}
+
+
+.track.low::before {
+
+    background: #a5a198;
 
 }
 
@@ -653,7 +693,7 @@ body:not([data-file="loading"]) .case-rank i {
 
 /* ------------------------------------------------------------ the sheets shared with today's page (papers/file/) */
 
-.case :is(.gap, .nothing, .none, .pending, .findings p, .tip) {
+.case :is(.gap, .nothing, .none, .pending) {
 
     font-family: "Courier New", "Nimbus Mono PS", monospace;
     font-size: 0.875rem;
@@ -696,175 +736,15 @@ body:not([data-file="loading"]) .case-rank i {
 }
 
 
-/* below typical, or lost: the weaker ink */
-.case :is(.down, .wl .down, .vs.down) {
+/* below typical, or lost: the weaker ink (over whatever a shared sheet says of it) */
+.case.case .down {
 
     color: var(--ink-3);
 
 }
 
 
-.case .lead {
-
-    display: block;
-    margin: 0;
-
-}
-
-
-.case .score {
-
-    grid-template-columns: auto 1fr;
-    justify-items: start;
-    align-items: baseline;
-    gap: 0 1rem;
-    margin-top: 0.75rem;
-    text-align: left;
-
-}
-
-
-.case .score > svg {
-
-    display: none;
-
-}
-
-
-.case .score > * {
-
-    grid-column: 2;
-
-}
-
-
-.case .score .big {
-
-    grid-area: 1 / 1 / span 4;
-    align-self: end;
-    color: inherit;
-    font-size: 7.75rem;
-    line-height: 0.9;
-    letter-spacing: -0.02em;
-
-}
-
-
-.case .score .big small {
-
-    display: none;
-
-}
-
-
-.case .score .lbl {
-
-    align-self: end;
-    color: var(--ink-2);
-    font-size: var(--t-m);
-    letter-spacing: 0;
-    text-transform: none;
-
-}
-
-
-.case .score .verdict {
-
-    color: inherit;
-    font-size: var(--t-xl);
-    font-style: normal;
-    line-height: 1.1;
-
-}
-
-
-.case .score > small {
-
-    font-size: var(--t-s);
-
-}
-
-
-.case .score.lever {
-
-    display: block;
-
-}
-
-
-.case .score.lever > small {
-
-    margin-left: 0.5rem;
-
-}
-
-
-.case .score.lever .big {
-
-    display: block;
-    font-size: var(--t-2xl);
-    letter-spacing: 0;
-
-}
-
-
-.case .findings {
-
-    gap: 1rem 1.5rem;
-    margin: 1.5rem 0 0;
-    font-size: inherit;
-
-}
-
-
-.case .findings li {
-
-    padding: 0;
-    border: 0;
-    background: none;
-
-}
-
-
-.case .findings li > b {
-
-    color: inherit;
-    font-size: var(--t-m);
-    letter-spacing: 0;
-    text-transform: none;
-
-}
-
-
-.case :is(.meter, .bar, .prow .track) {
-
-    height: 0.625rem;
-    background: rgb(22 22 21 / 0.1);
-
-}
-
-
-.case :is(.meter, .bar, .prow .track) i {
-
-    background: var(--ink) !important;
-
-}
-
-
-/* the typical player, as on the scale */
-.case .meter::after,
-.case .prow .track b {
-
-    top: -0.25rem;
-    bottom: -0.25rem;
-    left: calc(50% - 1px);
-    width: 2px;
-    background: var(--signal-ink);
-
-}
-
-
-.case :is(.block, .hcard, .pbuild) h4 {
+.case .block h4 {
 
     margin: 1.25rem 0 0.5rem;
     color: inherit;
@@ -875,14 +755,13 @@ body:not([data-file="loading"]) .case-rank i {
 }
 
 
-.case :is(.trend, .climb, .buys, .score svg) {
+.case .climb {
 
     overflow: visible;
 
 }
 
 
-.case .trend :is(rect.w, text),
 .case .climb circle.w {
 
     fill: var(--ink);
@@ -890,7 +769,6 @@ body:not([data-file="loading"]) .case-rank i {
 }
 
 
-.case .trend rect.l,
 .case .climb circle.l {
 
     fill: #a5a198;
@@ -899,157 +777,54 @@ body:not([data-file="loading"]) .case-rank i {
 }
 
 
-.case .trend .mid {
-
-    stroke: var(--signal-ink);
-    stroke-width: 3;
-    stroke-dasharray: none;
-    opacity: 1;
-
-}
-
-
-.case :is(.spark, .last a) .l,
-.case .last a.l i,
-.case .places .bot i,
-.case .tri i.l {
-
-    background: #a5a198;
-
-}
-
-
-.case .places .top i {
-
-    background: var(--ink);
-
-}
-
-
-.case .places div {
-
-    font-size: var(--t-s);
-
-}
-
-
-.case :is(.form, .prow, .wl, .poolkey, .hbars li, .ledger li, .lanes, .people, .patches, .ledger-table, .buys, .chips li, .wb-cats, .tl-key) {
+.case .people {
 
     font-size: inherit;
 
 }
 
 
-.case :is(.form, .prow, .hcard, .lanes, .people, .hbars, .ledger, .patches, .ledger-table, .buys, .wb, .repeat, .last, .tl-key, .chips) :is(small, em, dt, .scale span, .vs),
-.case .tl-key,
-.case .last a span,
-.case .repeat .rt a,
-.case .rankhead small {
+.case :is(.people, .rankhead) small {
 
     color: var(--ink-2);
     font-size: var(--t-s);
-    letter-spacing: 0;
-    text-transform: none;
 
 }
 
 
-.case :is(.form li, .hcard, .lanes li, .repeat li, .people li, .patches :is(th, td), .ledger-table :is(th, td), .buys :is(th, td)) {
+.case .people li {
 
-    border-color: var(--rule);
-    border-style: solid;
+    padding: 0.5rem 0;
+    border: solid var(--rule);
     border-width: 0 0 1px;
 
 }
 
 
-.case :is(.form li, .lanes li, .repeat li, .hcard summary, .people li, .prow) {
+/* (a hero's items) */
+.case .ledger-table {
 
-    padding: 0.5rem 0;
+    font-size: inherit;
 
 }
 
 
-.case :is(.patches, .ledger-table, .buys) thead th {
+.case .ledger-table :is(th, td) {
+
+    padding: 0.5rem 0.5rem 0.5rem 0;
+    border: solid var(--rule);
+    border-width: 0 0 1px;
+    font-weight: 600;
+
+}
+
+
+.case .ledger-table :is(small, thead th) {
 
     color: var(--ink-2);
     font-size: var(--t-s);
-    font-weight: 600;
     letter-spacing: 0;
     text-transform: none;
-
-}
-
-
-.case :is(.patches, .ledger-table, .buys) :is(th, td) {
-
-    padding: 0.5rem 0.5rem 0.5rem 0;
-    font-weight: 600;
-
-}
-
-
-.case .buys tr.late .tl i.you {
-
-    background: var(--ink);
-
-}
-
-
-/* (the figure beside it says so) */
-.case .buys tr.late th[scope="row"]::after {
-
-    content: none;
-
-}
-
-
-.case .buys td small.vs.down {
-
-    color: var(--ink-3);
-
-}
-
-
-.case .buys :is(th, td):last-child {
-
-    padding-right: 0;
-
-}
-
-
-.case .tl-key {
-
-    margin: 1rem 0 0.25rem;
-
-}
-
-
-.case .hcard summary {
-
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.6fr) minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 0.7fr);
-
-}
-
-
-.case .company .hbars li {
-
-    grid-template-columns: 5.5rem minmax(0, 1fr) 1.75rem auto;
-
-}
-
-
-.case .prow {
-
-    grid-template-columns: 11rem minmax(0, 1fr) 9.5rem;
-
-}
-
-
-.case .hcard summary .n b,
-.case .form .sc b {
-
-    font-size: var(--t-l);
 
 }
 
@@ -1057,37 +832,6 @@ body:not([data-file="loading"]) .case-rank i {
 .case .company {
 
     gap: 0 2.25rem;
-
-}
-
-
-.case :is(.chips li, .wb) {
-
-    padding: 0.75rem;
-    border: 0;
-    background: rgb(22 22 21 / 0.06);
-    box-shadow: none;
-
-}
-
-
-.case .wb-group {
-
-    padding: 0;
-    border: 0;
-    color: inherit;
-    font-size: var(--t-s);
-    letter-spacing: 0;
-    text-transform: none;
-
-}
-
-
-.case .wb-id {
-
-    font: inherit;
-    font-size: var(--t-l);
-    letter-spacing: 0;
 
 }
 
@@ -1233,77 +977,6 @@ body:not([data-file="loading"]) .case-rank i {
     .case-games a {
 
         gap: 0 0.5rem;
-
-    }
-
-
-    .case .score .big {
-
-        font-size: 6.25rem;
-
-    }
-
-
-    .case .score.lever .big {
-
-        font-size: var(--t-xl);
-
-    }
-
-
-    .case .findings {
-
-        grid-template-columns: minmax(0, 1fr);
-
-    }
-
-
-    .case .trend text {
-
-        font-size: 44px;
-
-    }
-
-
-    .case .buys :is(th, td) {
-
-        padding-right: 0.375rem;
-        font-size: 1rem;
-
-    }
-
-
-    .case .buys .it {
-
-        width: 40%;
-
-    }
-
-
-    .case .buys tbody th {
-
-        white-space: normal;
-
-    }
-
-
-    .case .hcard summary {
-
-        grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr) minmax(0, 0.9fr) minmax(0, 0.8fr);
-
-    }
-
-
-    .case .hcard summary .n b {
-
-        font-size: var(--t-m);
-
-    }
-
-
-    .case .prow {
-
-        grid-template-columns: minmax(0, 1fr) 9rem;
 
     }
 

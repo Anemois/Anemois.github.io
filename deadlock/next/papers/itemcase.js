@@ -34,7 +34,7 @@ export function itemPaper(R, state, H) {
         sub: state.sort === "vs" ? `${points(x.vs)} on own ${pct(x.base, 0)}` : state.sort === "t" ? `at ${mmss(x.t)}` : `${pct(x.buy, 0)} buy it` }));
     return sheet.whole("item", sheet.head({ name: it.name, line: esc(kind.charAt(0).toUpperCase() + kind.slice(1)) }) + `<div class="page" data-sheet="record">` + top +
         (it.desc ? `<p class="case-does">${esc(it.desc)}</p>` : "") + (r ? numbers(r) : "") + (R.tags.length ? `<p class="case-note">${R.tags.map((t) => `${esc(t.t)}: ${esc(t.why)}`).join("<br>")}</p>` : "") +
-        block("Who wins with it", heroes.length ? orders + sheet.scale(heroes, "Even 50%") + `<p class="case-note">A win rate says who bought the item as much as what it does</p>` : `<p class="nothing">No numbers by hero yet.</p>`) + `</div>`);
+        block("Who wins with it", heroes.length ? orders + sheet.scale(heroes, sheet.evenly().mark, { even: true, ends: sheet.evenly().ends }) + `<p class="case-note">A win rate says who bought the item as much as what it does</p>` : `<p class="nothing">No numbers by hero yet.</p>`) + `</div>`);
 
 }
 

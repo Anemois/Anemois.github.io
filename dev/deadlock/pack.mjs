@@ -24,7 +24,7 @@ const nameOf = (file) => path.relative(site, file).split(path.sep).join("/");
 
 // what the page loads on its own, by the module that starts it; start is there first, always
 const START = "app.js";
-const PARTS = {"inroom.js": "room", "plain.js": "plain", "bridge.js": "godot", "playerdesk.js": "player", "herodesk.js": "hero", "matchdesk.js": "match", "itemdesk.js": "item"};
+const PARTS = {"inroom.js": "room", "plain.js": "plain", "bridge.js": "godot", "playerdesk.js": "player", "papers/sheets/all.js": "sheets", "herodesk.js": "hero", "matchdesk.js": "match", "itemdesk.js": "item"};
 const THREE = "/*! three.js, MIT License, copyright three.js authors: ../../lib/three.js */\n";
 
 
@@ -68,6 +68,9 @@ function sort(getInfo) {
     return (id) => {
 
         const of = users.get(id) || new Set();
+        // (the player's sheets come only after the player)
+        if(of.has("player"))
+            of.delete("sheets");
         return of.has("start") ? "start" : of.size === 1 ? [...of][0] : large(of) ? "study" : "start";
 
     };

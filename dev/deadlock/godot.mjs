@@ -1416,6 +1416,7 @@ const parts = {
             expect(got.rows === 5 && got.scores && got.low <= size[1], `${name}: the score and five heroes aren't on the first screen: ${JSON.stringify(got)}`);
             expect(got.art.length === 1 && got.art[0][0] === 280 && got.art[0][1], `${name}: the hero isn't there once and whole: ${JSON.stringify(got.art)}`);
             expect(got.big >= 1.9 * got.others && got.least >= 12, `${name}: letters from ${got.least} px, the largest ${got.big} against ${got.others}`);
+            // each other sheet answers its question at its top, in the largest letters there are, and what it folds away opens
             for(const sheet of ["", "?tab=heroes", "?tab=performance", "?tab=laning", "?tab=analysis", "?tab=economy", "?tab=builds"]) {
 
                 await tab.evaluate((q) => (location.hash = "#/player/1002" + q), sheet);
@@ -1427,11 +1428,41 @@ const parts = {
 
                 });
                 expect(wrong.wide <= 1 && !wrong.tab, `${name} ${sheet || "overview"}: too wide, or its tab out of sight: ${JSON.stringify(wrong)}`);
+                const top = await tab.evaluate(() => {
+
+                    const size = (el) => parseFloat(getComputedStyle(el).fontSize), seen = [...document.querySelectorAll(".page *")].filter((el) => el.offsetWidth && !el.closest("details:not([open]) > :not(summary)") && [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()));
+                    const answer = document.querySelector(".page .case-big, .case-usual strong"), folds = document.querySelectorAll(".page details").length;
+                    document.querySelectorAll(".page details").forEach((d) => (d.open = true));
+                    const paper = document.querySelector(".folder-sheet"), wide = paper.scrollWidth - paper.clientWidth;
+                    document.querySelectorAll(".page details").forEach((d) => (d.open = false));
+                    return {low: answer?.getBoundingClientRect().bottom, large: answer && size(answer), others: Math.max(...seen.filter((el) => el !== answer && !answer?.contains(el)).map(size)), least: Math.min(...seen.map(size)), folds, wide};
+
+                });
+                // (the fake player has no lanes)
+                expect(sheet === "?tab=laning" || top.low < size[1] / 2 && top.large > 1.1 * top.others && top.least >= 12, `${name} ${sheet || "overview"}: no large answer at its top: ${JSON.stringify(top)}`);
+                expect(top.wide <= 1 && (top.folds || !/heroes|builds/.test(sheet)), `${name} ${sheet || "overview"}: nothing folded, or too wide when it is open: ${JSON.stringify(top)}`);
 
             }
             expect(!errors.length, `${name}: ${errors}`);
             await own.close();
             now.pictures = false;
+
+        };
+
+        // the other sheets' script doesn't come: the sheet says so, and asks again
+        const lost = async () => {
+
+            now.missing = /\/sheets\.\w+\.js$/;
+            const {tab, own} = await visit("#/player/1002?tab=economy", {more: "&nogl"});
+            expect(await until(tab, () => document.querySelector(".page .retry")), "a sheet whose script is gone doesn't say so");
+            await tab.evaluate(() => (location.hash = "#/player/1002"));
+            expect(await until(tab, () => document.querySelector(".page .case-games")), "without the other sheets' script the first one is gone too");
+            now.missing = null;
+            await tab.evaluate(() => (location.hash = "#/player/1002?tab=economy"));
+            await until(tab, () => document.querySelector(".page .retry"));
+            await tab.click(".page .retry");
+            expect(await until(tab, () => /souls/.test(document.querySelector(".page .case-lead strong")?.textContent)), "a sheet asked for again doesn't come");
+            await own.close();
 
         };
 
@@ -1570,7 +1601,7 @@ const parts = {
         };
 
         // SOME=first,answers,drawer,phone,underway,others takes fewer
-        const all = {first: async () => (await first([1440, 900]), await first([390, 844]), await first([1024, 768])), answers: async () => (await answers([1440, 900]), await answers([390, 844]), await answers([1024, 768])), drawer: () => drawer([1440, 900]), phone: () => drawer([390, 844]), low: () => drawer([844, 390]), underway, others};
+        const all = {first: async () => (await first([1440, 900]), await first([390, 844]), await first([1024, 768])), answers: async () => (await answers([1440, 900]), await answers([390, 844]), await answers([1024, 768])), lost, drawer: () => drawer([1440, 900]), phone: () => drawer([390, 844]), low: () => drawer([844, 390]), underway, others};
         for(const [name, f] of Object.entries(all))
             if(!process.env.SOME || process.env.SOME.split(",").includes(name))
                 await f();

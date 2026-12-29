@@ -16,12 +16,13 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `next/inroom.js`, `next/address.js` | The room: addresses (`#/hero/lash?rank=high`), Back and Escape, every object joined up. |
 | `next/plain.js` | The same documents without 3D (`?nogl`, or no WebGL). |
 | `next/kinds.js`, `next/parts.js` | The four kinds of file (player, hero, match, item), each a script that comes when it is needed. |
-| `pack/` | What the page really loads: `next/` in nine files, made by `dev/deadlock/pack.mjs`. |
+| `pack/` | What the page really loads: `next/` in ten files, made by `dev/deadlock/pack.mjs`. |
 | `next/first.js`, `next/casefile.js` | The numbers, for every room: `first.js` asks for the address's files before the other scripts are in, `casefile.js` gives each screen a view of its own files and holds the API client. |
 | `next/*room.js`, `next/*desk.js`, `drawer`, `heroline`, `maptable`, `matchtable` | One file per object: joins its data, its paper and its place in the room. |
 | `next/cases.js`, `next/data/cases.js` | The files a visitor opened lately, in the rack on the desk (`dl-recent-cases` in localStorage, the flat site's own list). |
 | `next/cabinet.js`, `next/desk.js`, `next/lay.js` | The Godot room's filing cabinet (the player search) and its desk (every open file), and how paper is laid on the room. |
-| `next/papers/case.js`, `next/css/case.css`, `next/css/casefiles.css` | An open file in the new look, only in `godot.html`: what every file is written with, and its style. The four kinds: `next/papers/file/case.js` (player), `hero/case.js`, `match/case.js`, `itemcase.js`. |
+| `next/papers/case.js`, `next/css/case.css`, `next/css/casefiles.css` | An open file in the new look, only in `godot.html`: what every file is written with, and its style. The four kinds: `next/papers/file/case.js` (player), `hero/case.js`, `match/case.js`, `itemcase.js`; `buildcase.js`: builds that win, for the hero's and the player's. |
+| `next/papers/sheets/`, `next/css/casesheets.css` | The player's six other sheets in the new look, a script of their own (`all.js`, "sheets" in `pack/`). |
 | `next/clues.js` | The leads on the Godot room's board: what is true this hour, and where the board is on a walk. |
 | `next/lineup.js` | The Godot room's line-up: who stands where, names, rates and pictures, what is pressed. (`heroline.js` and `linehands.js` are the three.js room's.) |
 | `next/title.js` | The page's title. |
@@ -122,10 +123,13 @@ opens the sources unpacked.
   One folder node does it all: taken from its place in the drawer (`cabinet.gd` `lend`), out of the hands of someone in the line-up
   (`lineup.gd` `lend`) or from under the arm, and put back (`shut`, then `picked` of `file`, or `line`). A later station that keeps files
   gives it a node to come from in the same way. `wait` in `go` holds the camera back until the station has shown what begins. A tab or filter replaces the address, so Back puts the file away.
-- **An open file in the new look** is wrapped in `.case`. `papers/case.js` has the pieces every kind uses (`head`, `tabs`, `filters`, `lead`, `scale`, `figures`, `bars`); the first
+- **An open file in the new look** is wrapped in `.case`. `papers/case.js` has the pieces every kind uses (`head`, `tabs`, `filters`, `lead`, `scale`, `figures`, `bars`, `columns`); the first
   part of `css/case.css` is theirs, the second gives today's shared sheets (`papers/file/`) the same type without touching their HTML. The player's kind takes them when it is made with `art` (`plain.js`);
   `filePaper` takes the parts it draws with as `look`; the other three kinds swap their whole paper (`paper` in `herodesk.js`, `matchdesk.js`, `itemdesk.js`), under the same names. Today's page has none of it. In here red is only the typical player and what is chosen; below typical or lost is the weaker ink.
-  A class of a room's object (`css/cabinet.css`) must name its object: a bare `.up` there once put a magnifying glass on every good number.
+  The first screen of a player is in the player's script; the other sheets come once it is whole, or at once where the address names a tab (`bring` in `playerdesk.js`).
+- **Bars** (`scale` in `papers/case.js`): a score from 0 to 100 starts at the left; a win rate, or anything else around an even middle, grows from the red line (`even`, `evenly`, `onRates`), with the scale's ends named; an amount with nothing to hold it
+  against has no line (`mark` empty). `more` folds a row's story under it, `cls: "long"`, `"broad"` or `"wide"` puts the bar under its words on a phone. The other pieces: `pairs` (wins beside losses), `columns` (time, places), `words` (an answer that is no number).
+- A class of a room's object (`css/cabinet.css`) must name its object: a bare `.up` there once put a magnifying glass on every good number.
 - **Items** are shown as the shop draws them, from `web/items/<slug>.webp` (`goods`, `shelf`; `inShop` for a sheet shared with today's page). After a patch with new items: `python3 dev/deadlock/boardart.py items`;
   until then a new one shows the game's small white mark.
 - A match's first screen says "then took" only of what fell after the fight it names (`turned` in `match/case.js`), and "Decided" only where the analysis is sure, else "Largest swing".

@@ -299,6 +299,8 @@ const file = (k) => `document.body.dataset.file ${k}`;
 const READY = `["ready", "partial"].includes(${file("")})`;
 const PLAYER = process.env.PLAYER || S.pro.players.find((p) => p.e6).account_id, MATCH = process.env.MATCH || S.pro.recent[0].id;
 const BOARD = `document.querySelector(".clue") ? getComputedStyle(document.querySelector(".clue")).visibility === "visible" && performance.getEntriesByType("resource").some((r) => /still-/.test(r.name) && r.responseEnd) : document.querySelector(".pl-doc a, #leads a")`;
+// (not while it only says that it is on its way)
+const SHEET = `document.querySelector(".page[data-sheet] > :not(.pending)")`;
 const SCREENS = {
     // godot.html: the leads over the board's still picture, once that is here too
     board: ["#/", BOARD, BOARD],
@@ -306,11 +308,11 @@ const SCREENS = {
     hero: ["#/hero/haze", `document.querySelector(".pl-file .folder-cover")?.children.length`, READY],
     // the sheet is typed from the short list of games first (before Dec 29: only once everything was in)
     player: [`#/player/${PLAYER}`, `document.querySelector(".page[data-sheet]")`, READY],
-    playerheroes: [`#/player/${PLAYER}?tab=heroes`, `document.querySelector(".page[data-sheet]")`, READY],
+    playerheroes: [`#/player/${PLAYER}?tab=heroes`, SHEET, READY],
     // the sheets that ask for more once their file is open: read "quiet" for when the last answer came
-    analysis: [`#/player/${PLAYER}?tab=analysis`, `document.querySelector(".page[data-sheet]")`, READY],
-    timing: [`#/player/${PLAYER}?tab=analysis&timing=1`, `document.querySelector(".page[data-sheet]")`, READY],
-    builds: [`#/player/${PLAYER}?tab=builds`, `document.querySelector(".page[data-sheet]")`, READY],
+    analysis: [`#/player/${PLAYER}?tab=analysis`, SHEET, READY],
+    timing: [`#/player/${PLAYER}?tab=analysis&timing=1`, SHEET, READY],
+    builds: [`#/player/${PLAYER}?tab=builds`, SHEET, READY],
     // read once the scoreboard stands; names and scores may still be on their way
     match: [`#/match/${MATCH}`, `document.querySelector(".mf-player")`, READY],
     souls: [`#/match/${MATCH}?tab=souls`, `document.querySelector(".page[data-sheet]")`, READY],

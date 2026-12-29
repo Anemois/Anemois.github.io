@@ -3,10 +3,11 @@
 
 import { esc, rankName } from "../folders.js";
 import * as sheet from "../case.js";
-import { SHEETS, MODES, fileAddress, gamesOf, inHand, early, climbOf } from "../../data/playerfile.js";
+import { SHEETS, MODES, fileAddress, gamesOf, histOf, inHand, notYet, early, climbOf } from "../../data/playerfile.js";
+import { heroTable, bestOf } from "../../data/playerheroes.js";
 import { isBrawl } from "../../data/modes.js";
 import { rankBlock } from "./overview.js";
-import { block, day, dec, fmt, kda, matchLink, mmss, pct, places, lengths, r0, short, verdict } from "./parts.js";
+import { block, day, dec, fmt, kda, matchLink, mmss, pct, r0, short, verdict } from "./parts.js";
 
 const HEROES = 5;
 const RANGES = { 20: "Last 20", 50: "Last 50", all: "Last 100" }, RESULTS = { all: "Won and lost", win: "Won", loss: "Lost" };
@@ -71,7 +72,7 @@ function strengths(A) {
     const all = A.profile.slice().sort((a, b) => b.p - a.p);
     if(all.length < 4)
         return "";
-    return block("Strongest and weakest", sheet.scale([...all.slice(0, 2), ...all.slice(-2)].map((M) => ({ name: M.label, sub: `${fmt(M, M.value)} ${M.sub}, typical ${fmt(M, M.typical)}`, v: M.p })), "Typical player 50"));
+    return block("Strongest and weakest", sheet.scale([...all.slice(0, 2), ...all.slice(-2)].map((M) => ({ name: M.label, sub: `${fmt(M, M.value)} ${M.sub}, typical ${fmt(M, M.typical)}`, v: M.p })), "Typical player 50", { cls: "wide" }));
 
 }
 
@@ -84,6 +85,26 @@ function trend(A) {
     const c = A.change, turn = c == null ? "" : Math.abs(c) < 0.5 ? "last 10 games as before" : `last 10 games ${dec(Math.abs(c), 0)} ${c > 0 ? "better" : "worse"} than before`;
     return block(`Score per game${turn ? ` <small>${turn}</small>` : ""}`,
         sheet.bars(g.map((x) => ({ v: x.score, won: x.r.won, title: `${day(x.r.start_time)}, ${x.r.won ? "won" : "lost"}, score ${r0(x.score)}` })), "Score per game, oldest first", [day(g[0].r.start_time), "dark: won, pale: lost", day(g.at(-1).r.start_time)]));
+
+}
+
+
+// how often they came first, second and so on (also on the Performance sheet)
+export function places(A) {
+
+    const total = A.places.reduce((a, b) => a + b, 0);
+    if(!total)
+        return "";
+    const of = (list) => pct(list.reduce((a, b) => a + b, 0) / total, 0);
+    return block(`Place among the 12 players <small>top three in ${of(A.places.slice(0, 3))} of games, bottom three in ${of(A.places.slice(9))}</small>`,
+        sheet.columns(A.places.map((n, i) => ({ n, says: n || "", label: i + 1, on: i < 3 }))));
+
+}
+
+
+export function lengths(A) {
+
+    return A.lengths.some((x) => x.games) ? block("Score by length of the game", sheet.scale(A.lengths.map((x) => ({ name: x.label, v: x.score, sub: `${x.sub}: ${x.games} game${x.games === 1 ? "" : "s"}${x.wr != null ? `, ${pct(x.wr, 0)} won` : ""}` })), "Typical player 50", { cls: "long" })) : "";
 
 }
 
@@ -108,14 +129,19 @@ function matchList(rows, A, H, scoring, placing) {
 export const look = { head, tabs, filters, overview, whole: (html) => sheet.whole("player", html) };
 
 
-// The inside of the front cover: who they play most in the games the sheet is about, whole and with nothing over them
+// The inside of the front cover, whole and with nothing over them: who they play most in the games the sheet is about, on the
+// Heroes sheet the one its heading names
 export function cover(P, state, { H }) {
 
-    const { rows } = gamesOf(inHand(P), state), got = most(rows);
-    if(!got || !H(got[0]).card)
-        return "";
-    const h = H(got[0]);
-    return `<div class="case-cover"><p><b>${esc(h.name)}</b><span>${got[1] === rows.length ? `in all ${rows.length} games` : `most played, ${got[1]} of ${rows.length} games`}</span></p><img src="${esc(h.card)}" alt="" width="280" height="380"></div>`;
+    const { rows } = gamesOf(inHand(P), state), page = (id, line) => (H(id).card ? `<div class="case-cover"><p><b>${esc(H(id).name)}</b><span>${line}</span></p><img src="${esc(H(id).card)}" alt="" width="280" height="380"></div>` : "");
+    if(state.tab === "heroes") {
+
+        const list = notYet(P, state) || !rows.length ? [] : heroTable(histOf(P, state)), best = list.length && bestOf(list);
+        return best ? page(best.hero_id, "wins most") : "";
+
+    }
+    const got = most(rows);
+    return got ? page(got[0], got[1] === rows.length ? `in all ${rows.length} games` : `most played, ${got[1]} of ${rows.length} games`) : "";
 
 }
 
