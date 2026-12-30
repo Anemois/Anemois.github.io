@@ -1,0 +1,75 @@
+/* godot.html under a finger: whatever is written small is still 44 px to press, and where marks lie close together the nearest one is meant
+   (`data-near`, plain.js). phone.css sees to the plain buttons. */
+
+@media (pointer: coarse) {
+
+    .ls .ls-balance {
+
+        gap: 2px;
+
+    }
+
+
+    .ls .ls-balance button {
+
+        min-width: 44px !important;
+
+    }
+
+
+    .ms-times a.who,
+    .ms-souls a.who,
+    a.who {
+
+        min-height: 44px;
+
+    }
+
+
+    :is(.ls-list, .nt-group h4 a, .nt p a, .mp-story button, .case a[rel="noopener"], .rp details summary, .ms-at) {
+
+        position: relative;
+        z-index: 1;
+
+    }
+
+
+    .sf-name {
+
+        z-index: 1;
+
+    }
+
+
+    /* (times in a row, one line under the other) */
+    .ms-mine {
+
+        line-height: 2.5 !important;
+
+    }
+
+
+    /* (as wide and as high as a finger, never smaller than what is written) */
+    :is(.ls-list, .nt-group h4 a, .nt p a, .mp-story button, .case a[rel="noopener"], .rp details summary, .ms-at)::after {
+
+        content: "";
+        position: absolute;
+        inset: min(0px, (100% - 44px) / 2);
+
+    }
+
+
+    [data-near] a {
+
+        pointer-events: none;
+
+    }
+
+
+    [data-near] {
+
+        cursor: pointer;
+
+    }
+
+}

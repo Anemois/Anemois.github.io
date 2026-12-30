@@ -22,6 +22,9 @@ export function onTable(root, map, { is = "map", place = "table", rested = () =>
         // the camera has left
         if(!m.at)
             return here || root.classList.add("gone");
+        // whoever leaves sees it fade where it is, in 0.18 s, before the eye has moved: bent as well, all of it would be styled and painted anew
+        if(!here && !root.classList.contains("picking"))
+            return;
         const flat = m.rest && m.at.length > 0;
         root.classList.toggle("bent", !flat);
         if(flat) {
@@ -76,6 +79,8 @@ export function onTable(root, map, { is = "map", place = "table", rested = () =>
             root.classList.add("away");
             // without a room there is no walk to be seen on, and from one map to the other none either
             root.classList.toggle("gone", !room || placeFromHash() === place);
+            // faded out (0.18 s, in its style) it isn't worked on any longer: the rest of the walk is the next place's
+            setTimeout(() => here || root.classList.contains("picking") || root.classList.add("gone"), 220);
 
         },
     };

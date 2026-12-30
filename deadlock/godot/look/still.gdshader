@@ -24,6 +24,16 @@ const float SCREEN = -3.99;
 uniform vec4 sheet = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float narrowed = 0.0;
 const float TABLE = 0.80;
+// a car that passes in the street (room/room.gd): where its lights are, and how bright. They come in through the blinds, whose gaps wander over
+// wall and ceiling. Never onto the linen of the board: the page's leads are read there
+uniform vec4 car = vec4(0.0);
+const float LINEN = 6.0;
+// the window as in office3d/things.py: its wall, its sides (z), the highest gap, how far the gaps are apart and how many there are
+const float PANES = -3.92;
+const vec2 SIDES = vec2(-2.75, -1.05);
+const float TOP = 2.5;
+const float DROP = 0.09;
+const float GAPS = 16.0;
 
 // what is mirrored in varnish and brass: middle and half size of the door's pane, the lamps over the board (as one row), the desk's, the street's
 const vec3 PANE = vec3(3.06, 1.48, -3.03);
@@ -95,6 +105,18 @@ void fragment() {
 	float seen = smoothstep(0.02, 0.5, lit);
 	float shine = mirror * (pane * 0.8 + lobe(way, tube, sharp) * 0.8)
 		+ gloss * seen * (lobe(way, BULB, sharp) * 1.6 + lobe(way, STREET, sharp) * 0.8) * (0.35 + 0.65 * pattern * 1.6);
+
+	if (car.w > 0.0 && at.x > PANES + 0.1 && abs(skin - LINEN) > 0.5) {
+		vec3 ray = at - car.xyz;
+		// where this ray came through the window, and how blurred the edge of a slat is by now
+		vec3 through = car.xyz + ray * (PANES - car.x) / ray.x;
+		float soft = 0.06 + 0.035 * (at.x - PANES);
+		float gap = (TOP - through.y) / DROP, off = abs(fract(gap) - 0.5);
+		float slats = (1.0 - smoothstep(0.27 - soft, 0.27 + soft, off)) * step(0.0, gap) * step(gap, GAPS);
+		float middle = abs(through.z - (SIDES.x + SIDES.y) / 2.0), half_ = (SIDES.y - SIDES.x) / 2.0;
+		float open = smoothstep(0.02, 0.05 + soft * 0.3, middle) * (1.0 - smoothstep(half_ - 0.03 - soft * 0.4, half_, middle));
+		lit += car.w * slats * open * max(dot(n, -normalize(ray)), 0.0);
+	}
 
 	// this renderer takes colours as a screen has them
 	vec3 whole = vec3(paint * lit + shine + glow * pattern);

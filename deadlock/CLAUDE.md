@@ -38,6 +38,8 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `next/data/` | Everything worked out from the API and the snapshot. No DOM, runs in Node. |
 | `next/match/` | The match analysis, split by question; `analyse.js` joins it. No DOM. |
 | `next/papers/` | Data in, HTML out. No 3D. |
+| `next/air.js`, `next/sounds.js` | Dust, a passing car and the sounds' switch at the board of `godot.html`, and the sounds: two scripts that come last ("air", "sound" in `pack/`). (`office/air.js` and `office/sounds.js` are the three.js room's.) |
+| `next/css/papers.css`, `next/css/touch.css` | What no object of the room shows, in the new look (the way back, the search without its cabinet, the full lists), and what a finger needs. Both in `godot.html` itself (`godot.css`). |
 | `next/office/` | The room: camera, light, objects (`stations/`), dust, sounds. |
 | `next/css/` | One file per part; `phone.css` and `plain.css` last. `stations.css`: what several objects of the Godot room share, in the page's own style. Each object's own style travels in its script (`with` in `pack.mjs`), its small pictures in the style; `room.css` is all of them together, for `?src`. `godot.css`: the board and the desk. |
 | `godot.html`, `godot/`, `web/`, `engine/` | The office in Godot, being built, linked from nowhere: see below. |
@@ -214,6 +216,14 @@ opens the sources unpacked.
 - Look at anything that moves in the browser too: what `check` runs is another engine, and it draws nothing.
 - The engine has no physics, navigation or large interface nodes: a script that names one passes `check` and
   fails in the browser.
+- **The room at rest** (`next/air.js`): only at the board, for 20 s after the last sign of a visitor, never with reduced motion. The dust is the page's (a few dots moved by the browser alone, beside the board, so the engine sleeps); a car
+  wakes the engine for 3.4 s (`car`; `pass_by` in `room.gd`, worked out in `still.gdshader` from where its lights are and the blinds' gaps) and never lights the linen, as one reads there. Nothing of it is asked for before the room, or the
+  paper, is there. The browser tests leave it out unless they ask (`air: true` in `visit`), as it would count as pictures.
+- **Sounds** are made in code (`next/sounds.js` with `lib/sound.js`), so there is no file and no licence. Nothing is fetched or started before the switch is pressed; the choice is `dl-office-sound`, as in the three.js office. Loudness was set by
+  measuring (rain -33 dB at the window, the rest -28 to -35): nobody has listened to them here.
+- **A small phone** (`smallPhone` in `app.js`: 4 GB or less, or a small old screen where the browser doesn't say) gets the room only by a tap. Until then it sees the papers, so those have to look right without the room.
+- **Marks that lie close together**: `data-near="x"` (or `"xy"`) on what holds them, and a press beside them opens the nearest (`plain.js`).
+- The engine draws at most two points a pixel (one word in `engine/index.js`, put there by `build.sh` too).
 - **The loop stands still unless something moves.** Godot draws only what changed; ten loops without a picture or a
   running tween, and the room says `still` and the page stops it. Move things with tweens, not in `_process` with pauses. A
   shader that reads `TIME` or a running particle node keeps it awake for good.

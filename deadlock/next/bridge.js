@@ -18,7 +18,7 @@ const PATIENCE = 15000;
 
 
 // `files`: window.godot; `coming`: what of them is on its way already (app.js); `whole`: when the first paper is all in, as starting the engine holds the page up; `pages`: what
-// openPlain gave, for the objects that show a page's document themselves. Done when the room is there, fails when it never will be
+// openPlain gave, for the objects that show a page's document themselves. Done when the room is there, with its ear (null once it is gone), fails when it never will be
 export async function openRoom({ host, files, coming, whole, pages, caseFile }) {
 
     // the line-up's wall and the projector have a picture of their own (godot/stations/): fetched when someone goes there, or is about to
@@ -283,5 +283,7 @@ export async function openRoom({ host, files, coming, whole, pages, caseFile }) 
         pages.lend("heroes", lineup);
     else
         window.addEventListener("hashchange", () => gone || pages.lend("heroes", lineup), { once: true });
+
+    return () => (gone ? null : tell);
 
 }

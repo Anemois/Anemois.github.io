@@ -53,7 +53,7 @@ function map(F, me, who, { dm, pick, to }, at) {
     const rows = [["Deaths", () => true], ["Died alone", (d) => d.alone, "alone"], ...(M.mid != null ? [["On the enemy's half", (d) => d.enemyHalf]] : []), ["As an objective fell", (d) => d.fell]];
     const lost = M.unplacedAt.filter((t) => inPhase(t)).length, name = me && who.of(me.slot).name, mine = shown.filter((d) => d.slot === me?.slot);
     return `<section class="block"><h3>Where they died</h3>${stretches(PHASES.map((x) => ({ k: x.k, label: x.label, n: M.deaths.filter((d) => inPhase(d.t, x)).length })), phase.k, (k) => to("deaths", pick, { dm: k }))}<div class="ms-where">` +
-        `<div class="ms-map" style="aspect-ratio:1/${MAP.aspect}"><img src="./web/map.svg" alt="" width="1000" height="1113">${dots}</div><div>` +
+        `<div class="ms-map" data-near="xy" style="aspect-ratio:1/${MAP.aspect}"><img src="./web/map.svg" alt="" width="1000" height="1113">${dots}</div><div>` +
         `<table class="ms-counts"><thead><tr><td></td><th scope="col"><i class="t${w}"></i>${TEAMS[w]}</th><th scope="col"><i class="t${1 - w}"></i>${TEAMS[1 - w]}</th></tr></thead><tbody>${rows.map(([label, f, hollow]) => `<tr><th scope="row">${label}${hollow ? ` <i class="t0 alone"></i>` : ""}</th><td>${count(w, f)}</td><td>${count(1 - w, f)}</td></tr>`).join("")}</tbody></table>` +
         (me ? `<p class="ms-mine"><b><i class="on"></i>${esc(name)}</b>${mine.length ? mine.map((d) => at(d.t, "died", [d.slot, d.killer], 8)).join(", ") : "no deaths"}${phase.k !== "all" ? ` (${phase.label})` : ""}</p>` : "") +
         (lost ? `<p class="by">${died(lost)} without a position</p>` : "") + `</div></div></section>`;

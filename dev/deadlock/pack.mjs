@@ -29,11 +29,11 @@ const START = "app.js";
 const BOOKS = {
     "index.html": {
         parts: {"inroom.js": "room", "plain.js": "plain", "flat.js": "flat", "playerdesk.js": "player", "herodesk.js": "hero", "matchtyped.js": "match", "itemdesk.js": "item"},
-        never: ["bridge.js", "reels.js", "table.js", "shelf.js", "ladder.js", "report.js", "notes.js", "matchplay.js", "papers/sheets/all.js", "matchcase.js"], with: {},
+        never: ["bridge.js", "air.js", "reels.js", "table.js", "shelf.js", "ladder.js", "report.js", "notes.js", "matchplay.js", "papers/sheets/all.js", "matchcase.js"], with: {},
     },
     "godot.html": {
         // (the plain page is in the start: every address needs it)
-        parts: {"bridge.js": "godot", "reels.js": "reels", "table.js": "table", "shelf.js": "shelf", "ladder.js": "ladder", "report.js": "report", "notes.js": "notes", "matchplay.js": "table", "playerdesk.js": "player", "papers/sheets/all.js": "sheets", "herodesk.js": "hero", "matchcase.js": "matchcase", "papers/match/sheets/all.js": "matchsheets", "itemdesk.js": "item"},
+        parts: {"bridge.js": "godot", "air.js": "air", "sounds.js": "sound", "reels.js": "reels", "table.js": "table", "shelf.js": "shelf", "ladder.js": "ladder", "report.js": "report", "notes.js": "notes", "matchplay.js": "table", "playerdesk.js": "player", "papers/sheets/all.js": "sheets", "herodesk.js": "hero", "matchcase.js": "matchcase", "papers/match/sheets/all.js": "matchsheets", "itemdesk.js": "item"},
         inStart: ["plain.js"], styles: ["all.css", "line.css", "stations.css"],
         never: ["inroom.js", "flat.js", "matchtyped.js"],
         with: {godot: ["cabinet.css"], reels: ["reels.css"], table: ["plan.css", "matchplay.css"], shelf: ["rack.css"], ladder: ["ladder.css"], report: ["report.css"], notes: ["notes.css"], matchsheets: ["matchsheets.css"]},

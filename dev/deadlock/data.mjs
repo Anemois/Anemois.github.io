@@ -1290,5 +1290,24 @@ finally {
 
 }
 
+// Turning point's marks: in one row none lies over another or outside, in the order of their times, and nobody is moved without need
+{
+
+    const {aside} = await load("deadlock/next/papers/match/sheets/decided.js");
+    let seed = 7, bad = "";
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for(let i = 0; i < 400 && !bad; i++) {
+
+        const row = i % 2 ? 258 : 520, list = Array.from({length: 1 + Math.floor(rnd() * 22)}, () => [i % 3 ? rnd() * 100 : 90 + rnd() * 10, 4 + Math.floor(rnd() * 5)]).sort((a, b) => a[0] - b[0]);
+        const by = aside(list, row), at = list.map(([x, w], k) => [x / 100 * row + by[k] - w / 2, x / 100 * row + by[k] + w / 2]);
+        if(at.some(([a, b], k) => a < -0.01 || b > row + 0.01 || (k && a < at[k - 1][1] + 0.99)))
+            bad = JSON.stringify({row, list, at});
+
+    }
+    expect(!bad, `Turning point: marks lie over each other: ${bad}`);
+    expect(aside([[10, 5], [50, 5]], 258).every((x) => Math.abs(x) < 0.001), "Turning point: marks far apart are moved");
+
+}
+
 console.log(failed ? `\n${failed} failed, ${passed} passed` : `\nall ${passed} checks passed`);
 process.exit(failed ? 1 : 0);

@@ -64,6 +64,19 @@ func _words() -> void:
 	expect(await _until("arrived", 90) and _camera.global_transform.is_equal_approx(board), "an unknown place isn't the board")
 	_bridge.hear('{"is":"dance"}')
 	expect(await _until("still", 60), "no rest after a word it doesn't know")
+	# a car: its light comes, is gone after its time, and at once when someone walks off
+	var paint: ShaderMaterial = load("res://look/still.tres")
+	_said.clear()
+	_bridge.hear('{"is":"car"}')
+	await _frames(90)
+	expect((paint.get_shader_parameter("car") as Vector4).w > 0.5, "a car has no light")
+	expect(await _until("still", 200) and (paint.get_shader_parameter("car") as Vector4).w == 0.0, "a car's light stays")
+	_bridge.hear('{"is":"car"}')
+	await _frames(60)
+	go("desk")
+	expect(await _until("arrived", 90) and (paint.get_shader_parameter("car") as Vector4).w == 0.0, "a car's light goes along to the desk")
+	go("board", true)
+	await _until("still", 60)
 
 
 ## Every place from every place, and turned round halfway to a third: no jump, nothing walked through, no more than 1.2 s.

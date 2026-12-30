@@ -14,6 +14,52 @@ const signed = (x) => (x >= 0 ? "+" : "−") + short(Math.abs(x));
 const slotsOf = (f) => f.list.flatMap((d) => [d.slot, d.killer]);
 
 
+// Marks in one row that would lie over each other, moved aside by as little as it takes: how many px each goes to the side, on a wide sheet
+// (`--w`) and on a phone's (`--n`). `list`: [where, 0 to 100, width in px], in order of time
+const ROW = { w: 520, n: 258 }, GAP = 1;
+export function aside(list, row) {
+
+    const at = list.map(([x, wide]) => x / 100 * row);
+    // those that touch are one heap, which stays round its own middle
+    let heaps = list.map(([, wide], i) => ({ from: i, to: i, wide, mid: at[i] }));
+    for(let again = true; again;) {
+
+        again = false;
+        heaps = heaps.reduce((out, h) => {
+
+            const last = out.at(-1), low = (x) => Math.max(0, Math.min(row - x.wide, x.mid - x.wide / 2));
+            if(!last || low(last) + last.wide + GAP <= low(h))
+                return [...out, h];
+            const n = last.to - last.from + 1, m = h.to - h.from + 1;
+            again = true;
+            out[out.length - 1] = { from: last.from, to: h.to, wide: last.wide + GAP + h.wide, mid: (last.mid * n + h.mid * m) / (n + m) };
+            return out;
+
+        }, []);
+
+    }
+    return heaps.flatMap((h) => {
+
+        let x = Math.max(0, Math.min(row - h.wide, h.mid - h.wide / 2));
+        return list.slice(h.from, h.to + 1).map(([, wide], i) => {
+
+            const by = x + wide / 2 - at[h.from + i];
+            x += wide + GAP;
+            return by;
+
+        });
+
+    });
+
+}
+const places = (list) => {
+
+    const wide = aside(list, ROW.w), narrow = aside(list, ROW.n);
+    return list.map(([x], i) => `left:${x.toFixed(2)}%;--w:${wide[i].toFixed(1)}px;--n:${narrow[i].toFixed(1)}px`);
+
+};
+
+
 // the match in rows over one clock, the stretch that decided it a darker ground through all of them
 function story(F, at) {
 
@@ -23,29 +69,41 @@ function story(F, at) {
     const end = G.end, X = (t) => (Math.min(t, end) / end * 100).toFixed(2), lead = G.lead.map(([t, v]) => [t, won ? -v : v]);
     const high = Math.max(1000, ...lead.map((x) => x[1])), low = Math.min(0, ...lead.map((x) => x[1])), Y = (v) => ((high - v) / (high - low) * 100).toFixed(2);
     const area = `M${X(lead[0][0])} ${Y(0)}` + lead.map(([t, v]) => `L${X(t)} ${Y(v)}`).join("") + `L${X(end)} ${Y(lead.at(-1)[1])}V${Y(0)}Z`;
-    const most = lead.reduce((a, b) => (Math.abs(b[1]) > Math.abs(a[1]) ? b : a)), side = T && most[0] >= T.from && most[0] <= T.to ? Number(X(T.from)) : Number(X(most[0])), right = side > 40;
+    const most = lead.reduce((a, b) => (Math.abs(b[1]) > Math.abs(a[1]) ? b : a));
     const souls = `<div class="ms-lead"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${esc(TEAMS[won])}'s lead in souls over the match"><path d="${area}"/>` +
         (T ? `<clipPath id="ms-turn"><rect x="${X(T.from)}" y="0" width="${(X(T.to) - X(T.from)).toFixed(2)}" height="100"/></clipPath><path class="on" d="${area}" clip-path="url(#ms-turn)"/>` : "") + `</svg><i class="even" style="top:${Y(0)}%"></i>` +
-        `<b style="${right ? `right:${(100 - side).toFixed(2)}%` : `left:${side}%`};top:${Math.min(80, Math.max(0, Number(Y(most[1])))).toFixed(1)}%">${esc(TEAMS[most[1] >= 0 ? won : 1 - won])} ${signed(Math.abs(most[1]))} at ${mmss(most[0])}</b></div>`;
-    const fights = A.fights.filter((f) => f.winner != null).map((f) => {
+        `<i class="most" style="left:${X(most[0])}%;top:${Y(most[1])}%"></i></div>`;
+    // a bar a fight: up for the winner's, down for the other side's, as high as heroes fell in it; full where it led to an objective
+    const pos = (t) => Number(X(t)), all = A.fights.filter((f) => f.winner != null), spots = [won, 1 - won].map((t) => all.filter((f) => f.winner === t)).map((list) => places(list.map((f) => [pos((f.start + f.end) / 2), 7])));
+    const seen = [0, 0], fights = all.map((f) => {
 
         const says = `${mmss(f.start)}: ${TEAMS[f.winner]} won ${f.lost[1 - f.winner]} for ${f.lost[f.winner]}${f.size ? `, ${numbers(f, f.winner)}` : ""}${f.took.length ? `, then took ${f.took.map((o) => o.name).join(", ")}` : ""}`;
-        const how = `class="ms-dot${f.winner === won ? " won" : ""}${f.took.length ? " took" : ""}" style="left:${X((f.start + f.end) / 2)}%;--d:${0.5 + 0.1 * Math.min(6, f.list.length)}rem" title="${esc(says)}"`, to = at.to?.(f.start - 5, "fights", slotsOf(f));
+        const row = f.winner === won ? 0 : 1, how = `class="ms-bar${row ? "" : " won"}${f.took.length ? " took" : ""}" style="${spots[row][seen[row]++]};--h:${Math.min(1, 0.25 + 0.094 * f.list.length).toFixed(2)}" title="${esc(says)}"`, to = at.to?.(f.start - 5, "fights", slotsOf(f));
         return to ? `<a ${how} href="${esc(to)}" aria-label="${esc(says)}, on the map"></a>` : `<i ${how}></i>`;
 
     }).join("");
-    const took = (t) => `<div class="ms-took${t === won ? " won" : ""}">` + G.ticks.filter((k) => k.k === "boss" && k.by === t).map((k) => {
+    const took = (t) => {
 
-        // the Rejuvenator each Mid Boss gave: from the crystals landing to the end of its three minutes
-        const from = k.t + 7, to = Math.min(from + REJUV_FOR, end);
-        return to > from ? `<i class="ms-rejuv" style="left:${X(from)}%;width:${(X(to) - X(from)).toFixed(2)}%" title="Rejuvenator, ${mmss(from)} to ${mmss(to)}"></i>` : "";
+        // the Mid Boss has a line of its own under the others, and on it the Rejuvenator he gave: from the crystals landing to the end of its three minutes
+        const boss = G.ticks.filter((k) => k.k === "boss" && k.by === t).map((k) => {
 
-    }).join("") + A.objectives.filter((o) => o.by === t).map((o) => `<i class="ms-fell${o.boss ? " boss" : ""}" style="left:${X(o.t)}%" title="${esc(o.name)}, ${mmss(o.t)}"></i>`).join("") + `</div>`;
+            const from = k.t + 7, to = Math.min(from + REJUV_FOR, end);
+            return to > from ? `<i class="ms-rejuv" style="left:${X(from)}%;width:${(X(to) - X(from)).toFixed(2)}%" title="Rejuvenator, ${mmss(from)} to ${mmss(to)}"></i>` : "";
+
+        }).join(""), mine = A.objectives.filter((o) => o.by === t), rows = [mine.filter((o) => !o.boss), mine.filter((o) => o.boss)];
+        return `<div class="ms-took${t === won ? " won" : ""}${rows[1].length ? " two" : ""}">${boss}${rows.map((list, i) => {
+
+            const at = places(list.map((o) => [pos(o.t), i ? 15 : 3]));
+            return list.map((o, k) => `<i class="ms-fell${i ? " boss" : ""}" style="${at[k]}" title="${esc(o.name)}, ${mmss(o.t)}"></i>`).join("");
+
+        }).join("")}</div>`;
+
+    };
     const mid = T ? (T.from + T.to) / 2 / end * 100 : 0, over = mid > 65 ? "right:0" : mid < 35 ? "left:0" : `left:${mid.toFixed(1)}%;transform:translateX(-50%)`;
     const row = (name, html) => `<span>${name}</span>${html}`;
     return `<div class="ms-story">` + (T ? `<p class="ms-when"><span style="${over}">${T.sure === "sure" ? "Decided here" : "Largest swing"} <small>${SURE[T.sure].toLowerCase()}</small></span></p><div class="ms-ground"><i style="left:${X(T.from)}%;width:${(X(T.to) - X(T.from)).toFixed(2)}%"></i></div>` : "") +
-        row("Souls lead", souls) + row("Fights won", `<div class="ms-fights">${fights}</div>`) + row(`${TEAMS[won]} took`, took(won)) + row(`${TEAMS[1 - won]} took`, took(1 - won)) + minutes(end) + `</div>` +
-        `<p class="ms-key"><span><i class="ms-dot won took"></i>led to an objective</span><span><i class="ms-fell boss won"></i>Mid Boss, and how long its Rejuvenator lasts</span></p>`;
+        row(`Souls lead<small>${esc(TEAMS[most[1] >= 0 ? won : 1 - won])} ${signed(Math.abs(most[1]))} at ${mmss(most[0])}</small>`, souls) + row("Fights won", `<div class="ms-fights" data-near="x">${fights}</div>`) + row(`${TEAMS[won]} took`, took(won)) + row(`${TEAMS[1 - won]} took`, took(1 - won)) + minutes(end) + `</div>` +
+        `<p class="ms-key"><span><i class="ms-bar won took"></i>led to an objective</span><span><i class="ms-bar won"></i>didn't</span><span><i class="ms-fell boss won"></i>Mid Boss, and how long its Rejuvenator lasts</span></p>`;
 
 }
 

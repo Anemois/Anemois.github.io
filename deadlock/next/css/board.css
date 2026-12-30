@@ -818,3 +818,164 @@ body[data-walk] .plain {
     }
 
 }
+
+
+/* ------------------------------------------------------------ the room at rest (air.js) */
+
+/* dust, over the room's picture and under everything one reads */
+.air {
+
+    --m: min(100cqh / var(--up), 100cqw / var(--across));
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: clip;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.8s;
+
+}
+
+
+.air.on {
+
+    opacity: 1;
+
+}
+
+
+/* (it hangs in the room and doesn't walk along) */
+body[data-walk] .air {
+
+    opacity: 0;
+    transition-duration: 0.12s;
+
+}
+
+
+.air i {
+
+    position: absolute;
+    border-radius: 50%;
+    background: #fffaf0;
+    box-shadow: 0 0 3px rgb(255 250 240 / 0.6);
+
+}
+
+
+/* the switch for the sounds and, on a small phone, the way into the room: opposite the way home */
+.sound,
+.enter {
+
+    position: fixed;
+    top: 0.75rem;
+    right: 1.25rem;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    min-width: 2.75rem !important;
+    height: 2.75rem;
+    min-height: 2.75rem !important;
+    padding: 0 0.8rem;
+    border: 0;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.08);
+    color: var(--chalk);
+    font: 600 var(--t-m) / 1 var(--display);
+    cursor: pointer;
+    transition: background 0.15s;
+
+}
+
+
+:is(.sound, .enter):hover {
+
+    background: rgb(255 255 255 / 0.2);
+
+}
+
+
+:is(.sound, .enter):focus-visible {
+
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+
+}
+
+
+html:not(.at-board) :is(.sound, .enter),
+body[data-walk] :is(.sound, .enter) {
+
+    display: none;
+
+}
+
+
+/* (it comes after everything else) */
+.sound {
+
+    animation: sound-in 0.4s;
+
+}
+
+
+@keyframes sound-in {
+
+    from { opacity: 0; }
+
+}
+
+
+.sound svg {
+
+    width: 1.25rem;
+    fill: currentColor;
+
+}
+
+
+.sound :is(.wave, .mute) {
+
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+
+}
+
+
+.sound[aria-pressed="false"] .wave,
+.sound[aria-pressed="true"] .mute {
+
+    display: none;
+
+}
+
+
+@media (aspect-ratio < 1/1), (max-width: 700px) {
+
+    .sound {
+
+        right: 0.75rem;
+        padding: 0;
+
+    }
+
+
+    .sound span {
+
+        display: none;
+
+    }
+
+
+    .enter {
+
+        right: 4rem;
+
+    }
+
+}

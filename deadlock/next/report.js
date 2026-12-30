@@ -27,7 +27,7 @@ export function openReport({ caseFile, turn }) {
     // `key`: the group and range that are shown, `S`: the numbers they were read from; `y`, `x`: how far the page and the heroes were pulled; `focus`: the address
     // of the link the keyboard goes back to
     const now = { key: "", S: null, L: null, R: null, t: 0, asked: 0, built: "", y: 0, x: 0, focus: null };
-    const flat = onTable(root, page, { is: "report", place: "wire", rested: () => reach() });
+    const flat = onTable(root, page, { is: "report", place: "wire", rested: () => (below(), reach()) });
 
 
     // ------------------------------------------------------------ pictures, once they are in view or nearly
@@ -137,11 +137,23 @@ export function openReport({ caseFile, turn }) {
 
             row.innerHTML = heroRow(R, L.hero, state);
             watch(row);
-            $(".rp-habits").innerHTML = habits(R, { H: L.hero, I: L.item });
-            watch($(".rp-habits"));
 
         }
-        $(".rp-all").innerHTML = allHeroes(R, L.hero, state);
+        // what is out of sight below comes once one stands there: written on the walk it holds up every picture of it on a phone
+        // (those of a report that is still waiting for it are owed)
+        const all = other || !!now.below?.all;
+        now.below = Object.assign(() => {
+
+            if(all)
+                $(".rp-habits").innerHTML = habits(R, { H: L.hero, I: L.item });
+            watch($(".rp-habits"));
+            $(".rp-all").innerHTML = allHeroes(R, L.hero, state);
+
+        }, { all });
+        if(!root.classList.contains("bent") || now.y)
+            below();
+        else
+            setTimeout(below, 2000);
         // whoever is chosen is in view
         const li = R.pick != null && row.querySelector(`[data-id="${R.pick}"]`), middle = li ? li.offsetLeft + li.offsetWidth / 2 : now.x;
         if(middle < now.x || middle > now.x + row.clientWidth)
@@ -149,6 +161,14 @@ export function openReport({ caseFile, turn }) {
         further();
         builds(state);
         tell();
+
+    }
+
+
+    function below() {
+
+        now.below?.();
+        now.below = null;
 
     }
 

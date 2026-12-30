@@ -39,6 +39,9 @@ EM_BINARYEN_ROOT="$work/binaryen" "$work/tools/bin/micromamba" run -n em scons p
 unzip -qo bin/godot.web.template_release.wasm32.nothreads.zip godot.js godot.wasm -d "$work/out"
 cd "$work/out"
 "${PACK_DIR:-$work}/node_modules/.bin/esbuild" godot.js --minify --outfile=index.js
+# a phone has three points where the eye sees two: the room is drawn with two at most, which is less than half the work
+sed -i 's/&&window\.devicePixelRatio||1}/\&\&Math.min(2,window.devicePixelRatio)||1}/' index.js
+grep -q 'Math.min(2,window.devicePixelRatio)' index.js
 python3 -c 'import sys, zopfli.gzip as z; sys.stdout.buffer.write(z.compress(open("godot.wasm", "rb").read(), numiterations=5))' > index.wasm.gz
 rm godot.js godot.wasm
 ls -l

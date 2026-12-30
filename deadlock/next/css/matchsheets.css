@@ -306,63 +306,102 @@ h3 + .ms-inks,
 }
 
 
-.ms-lead b {
+/* the largest lead; whose and when is said beside it */
+.ms-lead .most {
 
     position: absolute;
-    padding: 0 0.5rem;
-    white-space: nowrap;
-    text-shadow: 0 0 4px var(--paper), 0 0 4px var(--paper), 0 0 4px var(--paper);
+    width: 0.625rem;
+    height: 0.625rem;
+    margin: -0.3125rem;
+    border: 2px solid var(--paper);
+    border-radius: 50%;
+    background: var(--ink);
+    box-sizing: border-box;
 
 }
 
 
-.ms-dot {
+.ms-story > span small {
+
+    display: block;
+    margin-top: 0.2rem;
+
+}
+
+
+/* a fight: over the line the winner's, under it the other side's */
+.ms-story > .ms-fights:not(.ms-ground) {
+
+    height: 4.5rem;
+
+}
+
+
+.ms-fights::before {
+
+    content: "";
+    position: absolute;
+    inset: 50% 0 auto;
+    border-top: 1px solid var(--rule);
+
+}
+
+
+.ms-bar {
 
     position: absolute;
     top: 50%;
-    width: var(--d, 0.75rem);
-    height: var(--d, 0.75rem);
-    border-radius: 50%;
-    background: #a5a198;
-    transform: translate(-50%, -50%);
+    width: 7px;
+    height: calc(var(--h) * 2.1rem);
+    margin-left: -3.5px;
+    box-sizing: border-box;
+    border: 2px solid #a5a198;
+    background: var(--paper);
+    transform: translateX(var(--w));
 
 }
 
 
-.ms-dot.won {
+.ms-bar.won {
+
+    top: auto;
+    bottom: 50%;
+    border-color: var(--ink);
+
+}
+
+
+.ms-bar.took {
+
+    background: #a5a198;
+
+}
+
+
+.ms-bar.won.took {
 
     background: var(--ink);
 
 }
 
 
-.ms-dot.took {
-
-    box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px #a5a198;
-
-}
-
-
-.ms-dot.won.took {
-
-    box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink);
-
-}
-
-
-.ms-key .ms-dot {
-
-    margin: 4px !important;
-
-}
-
-
-/* (a finger's width) */
-a.ms-dot::after {
+/* (as wide as a mouse wants it; a finger takes the nearest: desk.js) */
+a.ms-bar::after {
 
     content: "";
     position: absolute;
-    inset: -0.5rem;
+    inset: -0.4rem -3px;
+
+}
+
+
+.ms-key .ms-bar {
+
+    position: static;
+    width: 8px !important;
+    height: 1rem !important;
+    margin: 0 0.25rem !important;
+    transform: none;
 
 }
 
@@ -372,21 +411,38 @@ a.ms-dot::after {
     position: absolute;
     top: 20%;
     bottom: 20%;
-    width: 4px;
-    margin-left: -2px;
+    width: 3px;
+    margin-left: -1.5px;
     background: #a5a198;
+    transform: translateX(var(--w));
+
+}
+
+
+/* with a Mid Boss there are two lines */
+.ms-story > .two:not(.ms-ground) {
+
+    height: 3.25rem;
+
+}
+
+
+.two > .ms-fell:not(.boss) {
+
+    top: 10%;
+    bottom: 48%;
 
 }
 
 
 .ms-fell.boss {
 
-    top: 50%;
+    top: 78%;
     bottom: auto;
-    width: 0.875rem;
-    height: 0.875rem;
-    margin: -0.4375rem 0 0 -0.4375rem;
-    transform: rotate(45deg);
+    width: 0.75rem;
+    height: 0.75rem;
+    margin: -0.375rem 0 0 -0.375rem;
+    transform: translateX(var(--w)) rotate(45deg);
 
 }
 
@@ -411,7 +467,7 @@ a.ms-dot::after {
 .ms-rejuv {
 
     position: absolute;
-    top: calc(50% - 3px);
+    top: calc(78% - 3px);
     height: 6px;
     background: rgb(22 22 21 / 0.35);
 
@@ -1416,6 +1472,22 @@ a.ms-dot::after {
 
         padding-right: 0.5rem;
         font-size: var(--t-s);
+
+    }
+
+
+    /* (every ten minutes, where five are too close to read) */
+    .ms-min.many span:nth-child(odd) {
+
+        display: none;
+
+    }
+
+
+    .ms-bar,
+    .ms-fell {
+
+        --w: var(--n) !important;
 
     }
 

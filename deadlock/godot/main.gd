@@ -67,7 +67,10 @@ func _awake(names: Array) -> Array:
 
 func _on_told(message: Dictionary) -> void:
 	match message.get("is"):
+		"car":
+			$Room.pass_by()
 		"go":
+			$Room.gone_by()
 			var place := str(message.get("place", ""))
 			var cut: bool = message.get("cut", false) == true
 			_cabinet.visit(place, cut)

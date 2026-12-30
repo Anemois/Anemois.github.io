@@ -479,7 +479,12 @@ Everything that goes into the room follows "Look". The moves, addresses, data an
 24b. **Phones, air and sound.** Framing and touch at 390 px, the tap to start on small phones, dust and a passing car's
     light, the sounds behind their switch. Also: the row of buttons at the top of an open file (Home, The case files, Heroes, ...) still has the old typewriter look, and on a phone the marks at
     the end of Turning point's timeline lie over each other. Done when: every lead works at 390 px, 30 frames a second with the CPU slowed 4
-    times, the air stops after 20 s, and both of those are put right. Status: open
+    times, the air stops after 20 s, and both of those are put right. Status: done Dec 30, on claude-auto. Over a file or a list
+    stands one button, the way back, as over every station: the row of nine pages is gone, the board is the menu. Turning point's fights are bars now, the winner's up, the other side's down, full where one led to an objective; the Mid Boss
+    has a line of his own, and what would touch is moved apart (`aside`), 3 to 11 px at most in three real matches. Every screen was gone through by touch at 390 px (`ONLY=touch`): small links answer 44 px, among close marks the nearest is taken. The
+    search and the full lists have the new type too, as a small phone (4 GB or less) sees them until it taps "3D room". Walks on a processor slowed 4 times: 32 to 60 pictures a second, the graphics chip left out, as this machine has none (to the
+    pros it was 26: what is below comes after the walk now, and a page one leaves is no longer bent along). A phone draws the room at 2 points a pixel, not 3. Dust and one car at the board only, over after 20 s, light never on the linen; the sounds come with the first press. Loading as before.
+    Left: 12 names in the drawer are 39 px high each, and heroes on the map are as large as the map lets them
 24c. **The player's Builds tab without the wait.** Opened directly it said nothing for 17 to 18 s. Done when: on a first visit its large answer is there within the budget's player line
     (1.0 s, 2.5 on a phone's line), in 6 page files and 130 KB, what is slower comes later and moves nothing, a second visit that day asks for nothing slow, and every number is the
     same as before (test). Status: done Dec 30, on claude-auto. The 17 s were real: 33 lookups at the API, 1.5 to 4.5 s each and up to 11 in a row, for one thing, when others with the same build buy their items; the sheet waited for all of

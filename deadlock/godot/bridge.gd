@@ -2,6 +2,7 @@ extends Node
 ## The room's end of the line to the page (deadlock/next/bridge.js is the other end).
 ## One message is one line of JSON: {"is": "go", "place": "desk"}.
 ##   to the room:    go {place, cut}, skip
+##                   car: one passes in the street, and its light goes along the wall (only at the board; a `go` ends it)
 ##                   file {n, none} (what stands in the drawer: n folders, or the card that says nobody), touch {i}, jam
 ##                   line {who, tiers, walk}: who stands in the line-up, each as [number, place along the line, height], and where each
 ##                   tier begins and ends; walk: from where they stand now. slide {to, s}: the line moves until `to` is before the

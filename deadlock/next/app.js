@@ -26,6 +26,26 @@ const LATER = 1500;
 const canRoom = () => !!(window.WebGL2RenderingContext && window.DecompressionStream && !navigator.connection?.saveData);
 
 
+// A phone with little memory: the room takes 160 MB of it, so there it comes only when it is asked for. Not every browser says how much there is;
+// then a small old screen speaks for it
+const smallPhone = () => matchMedia("(pointer: coarse)").matches && (navigator.deviceMemory ? navigator.deviceMemory <= 4 : Math.min(screen.width, screen.height) <= 375 && Math.max(screen.width, screen.height) <= 667);
+
+// the button for it, beside the board
+function offer(enter) {
+
+    const button = Object.assign(document.createElement("button"), {type: "button", className: "enter", textContent: "3D room", title: "Show the room in 3D, 4 MB"});
+    button.addEventListener("click", () => {
+
+        button.disabled = true;
+        button.textContent = "Coming…";
+        enter().then(() => button.remove());
+
+    });
+    document.body.append(button);
+
+}
+
+
 // whether this browser can draw WebGL at all, without keeping the test context
 function hasWebGL() {
 
@@ -126,24 +146,34 @@ async function start() {
     if(!with3D) {
 
         await flat();
-        if(godot && canRoom())
-            // The engine and the room are asked for once the first paper can be read, so they never hold it up, and before the script
-            // that starts them is here. Who has them from an earlier visit (engineHere) asks no line for them: then it is at once, and beside
-            // the paper they are unpacked. The engine itself waits for the whole paper in any case (bridge.js)
-            (engineHere(godot) ? Promise.resolve({cache: "only-if-cached", mode: "same-origin"}) : shown.typed.then(() => ({priority: "low"}))).then((how) => {
+        // The engine and the room are asked for once the first paper can be read, so they never hold it up, and before the script
+        // that starts them is here. Who has them from an earlier visit (engineHere) asks no line for them: then it is at once, and beside
+        // the paper they are unpacked. The engine itself waits for the whole paper in any case (bridge.js)
+        const walkIn = () => (engineHere(godot) ? Promise.resolve({cache: "only-if-cached", mode: "same-origin"}) : shown.typed.then(() => ({priority: "low"}))).then((how) => {
 
-                const coming = Object.fromEntries(["wasm", "pck", "light", "skins"].map((k) => [k, fetch(godot[k], how)]));
-                Object.values(coming).forEach((x) => x.catch(() => {}));
-                if(how.priority && !hasWebGL())
-                    throw new Error("no WebGL");
-                return part(() => import("./bridge.js")).then((m) => m.openRoom({host, files: godot, coming, whole: shown.whole, pages: shown, caseFile}));
+            const coming = Object.fromEntries(["wasm", "pck", "light", "skins"].map((k) => [k, fetch(godot[k], how)]));
+            Object.values(coming).forEach((x) => x.catch(() => {}));
+            if(how.priority && !hasWebGL())
+                throw new Error("no WebGL");
+            return part(() => import("./bridge.js")).then((m) => m.openRoom({host, files: godot, coming, whole: shown.whole, pages: shown, caseFile}));
 
-            }).then(() => keepEngine(godot)).catch((e) => {
+        }).then((ear) => (keepEngine(godot), ear)).catch((e) => {
 
-                console.warn("no room:", e.message);
-                shown.desk?.close();
+            console.warn("no room:", e.message);
+            shown.desk?.close();
 
-            });
+        });
+        if(window.godot) {
+
+            // the room's ear once it is there. Dust, cars and sounds come after everything else (air.js): after the room, or without one a while after the paper
+            let ear = null;
+            const enter = () => walkIn().then((x) => (ear = x)), small = godot && canRoom() && smallPhone();
+            const first = small ? shown.whole : godot && canRoom() ? enter() : shown.whole;
+            first.then((there) => setTimeout(() => part(() => import("./air.js")).then((m) => m.openAir({room: () => ear?.() || null})).catch(() => {}), there ? 300 : LATER));
+            if(small)
+                offer(enter);
+
+        }
 
     }
     else

@@ -52,6 +52,6 @@ export const median = (list) => {
 export function minutes(end) {
 
     const every = end > 2700 ? 600 : 300;
-    return `<p class="ms-min">${Array.from({ length: Math.floor(end / every) }, (_, i) => (i + 1) * every).filter((t) => t < end - 60).map((t) => `<span style="left:${(t / end * 100).toFixed(2)}%">${mmss(t)}</span>`).join("")}</p>`;
+    return `<p class="ms-min${every === 300 && end > 1500 ? " many" : ""}">${Array.from({ length: Math.floor(end / every) }, (_, i) => (i + 1) * every).filter((t) => t < end - 60).map((t) => `<span style="left:${(t / end * 100).toFixed(2)}%">${mmss(t)}</span>`).join("")}</p>`;
 
 }

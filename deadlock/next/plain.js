@@ -25,14 +25,19 @@ import { nothing, GONE } from "./papers/nothing.js";
 const spoken = (slug) => (/^\d+$/.test(slug) ? `No. ${slug}` : slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()));
 // what Back does with the open file, by the address it goes to
 const labelOf = (to) => (/^#\/(player|hero|match|item)\//.test(to || "") ? "The file before" : "Put the file away");
+// and from a paper that is no file
+const NAMES = { "#/heroes": "The line-up", "#/items": "The shelf", "#/players": "Another name" };
 
 
 // `root`: the page's <main>; `room`: the Godot room is expected behind it, so files lie on its desk (desk.js).
 // show() types the document the address names; refresh() after new data.
 export function openPlain({ root, caseFile, room = false }) {
 
-    root.innerHTML = `<nav class="pl-nav" aria-label="Pages"><a href="../index.html">Home</a><a href="#/" data-lead="">The case files</a>` +
-        LEADS.map((l) => `<a href="${l.href}" data-lead="${l.id}">${esc(l.label)}</a>`).join("") + `</nav>` +
+    // godot.html has the new look: its board is the menu, so over a paper there is only the way back
+    const art = !!window.godot;
+    root.innerHTML = (art ? `<nav class="pl-nav" aria-label="The way back"><a class="pl-home" href="../index.html">Home</a><a class="pl-up" href="#/"></a></nav>` :
+        `<nav class="pl-nav" aria-label="Pages"><a href="../index.html">Home</a><a href="#/" data-lead="">The case files</a>` +
+        LEADS.map((l) => `<a href="${l.href}" data-lead="${l.id}">${esc(l.label)}</a>`).join("") + `</nav>`) +
         `<div class="pl-doc"></div><div class="pl-file" hidden><aside class="folder-cover" aria-label="The card in the file"></aside>` +
         `<article class="folder-sheet" aria-label="The file"></article></div>`;
     const $ = (s) => root.querySelector(s);
@@ -79,8 +84,6 @@ export function openPlain({ root, caseFile, room = false }) {
 
         },
     };
-    // godot.html has the new look
-    const art = !!window.godot;
     // the match that plays on the map table, while the address says so: {match: what its file gave, there: the table is ready for it}
     let played = null;
     // a match's Board: it plays on the map table (matchplay.js), or is the map with everyone on it at the address's second and steps
@@ -146,7 +149,7 @@ export function openPlain({ root, caseFile, room = false }) {
 
         async players(query, text, put) {
 
-            const form = (note) => `<h2>Players</h2><form class="pl-search" role="search"><label for="pl-name">Player name, Steam id or Steam profile link</label>` +
+            const form = (note) => `<h2>${art ? "Find a player" : "Players"}</h2><form class="pl-search" role="search"><label for="pl-name">Player name, Steam id or Steam profile link</label>` +
                 `<input id="pl-name" name="q" type="search" autocomplete="off" spellcheck="false" value="${esc(text)}"><button>Search</button></form>${note}`;
             if(!text)
                 return form("");
@@ -325,6 +328,9 @@ export function openPlain({ root, caseFile, room = false }) {
         const nav = $(".pl-nav"), on = nav.querySelector("[aria-current]");
         if(on)
             nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 60;
+        const way = $(".pl-up"), to = upFrom();
+        if(way)
+            Object.assign(way, { href: to, textContent: `← ${kind ? labelOf(trail.at(-2)) : NAMES[to.split("?")[0]] || "The board"}` });
         file.hidden = !kind || !!played;
         doc.hidden = !!kind || !!station;
         // (what a press on the sheet asks for comes to where the reader is)
@@ -423,6 +429,18 @@ export function openPlain({ root, caseFile, room = false }) {
     });
     root.addEventListener("click", (e) => {
 
+        // among marks that lie close together the nearest is meant
+        const field = !e.target.closest("a, button") && e.target.closest("[data-near]");
+        if(field) {
+
+            const far = (a) => { const r = a.getBoundingClientRect(); return Math.hypot(r.x + r.width / 2 - e.clientX, field.dataset.near === "x" ? 0 : r.y + r.height / 2 - e.clientY); };
+            const [near] = [...field.querySelectorAll("a[href]")].sort((a, b) => far(a) - far(b));
+            return near && far(near) < 32 ? near.click() : undefined;
+
+        }
+        // (as the browser's own Back, where that leads there: a file before stays as it was read)
+        if(e.target.closest(".pl-up") && open && trail.length > 1 && !e.ctrlKey && !e.metaKey && !e.shiftKey)
+            return e.preventDefault(), history.back();
         const b = e.target.closest("button");
         if(!b)
             return;

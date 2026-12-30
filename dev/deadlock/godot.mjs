@@ -26,7 +26,10 @@
 //   ONLY=still node dev/deadlock/godot.mjs      no test: takes the board's still pictures (deadlock/web/still-*.webp) with the room as it is;
 //                                           after every `room.py build`, with pack.mjs before and after
 //   node dev/deadlock/godot.mjs             about a minute; pictures in /tmp/office-shots (SHOTS=)
-//   ONLY=room|cabinet|lineup|film|table|shelf|wanted|report|notes|match|desk|rest|faults|line node ...  one part; found: from the last letter of a name to its folders; line: seconds to the first picture, and the memory it takes
+//   ONLY=room|cabinet|lineup|film|table|shelf|wanted|report|notes|match|desk|rest|touch|air|frames|faults|line node ...  one part; found: from the last letter of a name to its folders; line: seconds to the first picture, and the memory it takes
+//   ONLY=phones node dev/deadlock/godot.mjs    no test: every screen by touch at 390 px, and what is too small, cut off or faint there (SIZES=; HASH="#/heroes|#/items" for some; NOGL=1; WHOLE=1: pictures
+//                                           down to the end; FILES= and REAL=1 PLAYER= MATCH= for real numbers)
+//   ONLY=passing node dev/deadlock/godot.mjs   no test: the board while a car passes (SIZES=)
 //   ONLY=where node dev/deadlock/godot.mjs     no test: where the seconds to the first picture go, for a PC and a phone's line (HASH=#/heroes; LINES=pc,phone; BLIND=1: the
 //                                           drawing itself left out, which is what a graphics card would take most of; PROFILE=<file>: the browser's own profile beside it;
 //                                           FLAGS="--js-flags=--no-wasm-lazy-compilation": more for the browser's command line)
@@ -229,7 +232,7 @@ function count() {
     }
     const frame = window.requestAnimationFrame;
     // `seen.until`: the picture for which this says yes stays: no turn after it
-    window.requestAnimationFrame = (f) => (seen.stop ||= !!seen.until?.() ) ? 0 : frame((t) => (seen.turns++, f(t)));
+    window.requestAnimationFrame = (f) => (seen.stop ||= !!seen.until?.() ) ? 0 : frame((t) => (seen.turns++, f(t), seen.after?.()));
     const make = WebAssembly.instantiate;
     WebAssembly.instantiate = async (...a) => {
 
@@ -264,13 +267,16 @@ function count() {
 
 const browser = await launch();
 
-async function visit(hash, {size = [1440, 900], more = "", context, pictures = false, ...options} = {}) {
+// (dust, cars and the sounds' switch only with `air`: they would be counted as pictures of whatever else is looked at)
+async function visit(hash, {size = [1440, 900], more = "", context, pictures = false, air = false, ...options} = {}) {
 
     const own = context || await browser.newContext({viewport: {width: size[0], height: size[1]}, ...options});
     const tab = await own.newPage();
     const errors = [];
     tab.on("pageerror", (e) => errors.push(e.message));
     await tab.addInitScript(count);
+    if(!air)
+        await tab.addInitScript(() => (window.officeAir = {never: true}));
     const faces = [];
     if(pictures)
         await realArt(tab, faces);
@@ -357,10 +363,72 @@ async function look(tab) {
 }
 
 
+// In the page: what a thumb can't hit (under 44 px high or wide, though a row of text may be as low as WCAG's 24), what is cut off at the
+// window's side and what is written under 12 px. One line each, the same kind of thing once
+function thumb() {
+
+    const said = new Map(), seen = (el) => el.checkVisibility({opacityProperty: true, visibilityProperty: true}) && !el.closest(".away, [hidden], .sr-only");
+    const name = (el) => el.tagName.toLowerCase() + [...el.classList].map((c) => "." + c).join("") + (el.parentElement && !el.classList.length ? " in " + (el.parentElement.className || el.parentElement.tagName) : "");
+    const say = (what, el, more) => {
+
+        const key = what + name(el);
+        said.set(key, {n: (said.get(key)?.n || 0) + 1, text: `${what}: ${name(el)} ${more} "${(el.getAttribute("aria-label") || el.textContent).trim().replace(/\s+/g, " ").slice(0, 28)}"`});
+
+    };
+    for(const el of document.querySelectorAll("a[href], button, select, input, summary, [role=button], [role=slider]")) {
+
+        const r = el.getBoundingClientRect();
+        if(!r.width || !seen(el))
+            continue;
+        // what answers a finger 22 px over, under and beside its middle belongs to it, however small it is drawn
+        const x = r.x + r.width / 2, y = r.y + r.height / 2, hit = (dx, dy) => { const at = document.elementFromPoint(x + dx, y + dy); return !!at && (el.contains(at) || at.closest("label")?.contains(el)); };
+        if(x > 0 && x < innerWidth && y > 22 && y < innerHeight - 22 && hit(0, 0)) {
+
+            const high = r.height >= 43.5 || (hit(0, -21) && hit(0, 21)), wide = r.width >= 43.5 || (hit(-21, 0) && hit(21, 0));
+            if(!high || !wide)
+                say("small", el, `${Math.round(r.width)} x ${Math.round(r.height)}`);
+
+        }
+
+    }
+    const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while(words.nextNode()) {
+
+        const el = words.currentNode.parentElement;
+        if(!words.currentNode.data.trim() || !seen(el) || el.closest("script, style"))
+            continue;
+        const range = document.createRange();
+        range.selectNodeContents(words.currentNode);
+        const r = range.getBoundingClientRect(), box = el.closest("svg")?.getScreenCTM?.()?.a ?? 1;
+        if(!r.width || r.bottom < 0 || r.top > innerHeight)
+            continue;
+        if(parseFloat(getComputedStyle(el).fontSize) * box < 11.9)
+            say("faint", el, `${(parseFloat(getComputedStyle(el).fontSize) * box).toFixed(1)} px`);
+        let slides = false;
+        for(let up = el; up; up = up.parentElement)
+            slides ||= up.scrollWidth > up.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(up).overflowX);
+        if((r.right > innerWidth + 1 || r.left < -1) && !slides)
+            say("off", el, `${Math.round(r.left)} to ${Math.round(r.right)}`);
+
+    }
+    if(document.documentElement.scrollWidth > innerWidth)
+        said.set("wide", {n: 1, text: `the page is ${document.documentElement.scrollWidth} px wide`});
+    return [...said.values()].map(({n, text}) => text + (n > 1 ? ` (${n})` : ""));
+
+}
+
+
 // ------------------------------------------------------------ the parts
 
 // every place and an address that leads there
 const PLACES = {board: "#/", cabinet: "#/players", desk: "#/desk", lineup: "#/heroes", projector: "#/matches", table: "#/board", shelf: "#/items", wire: "#/pro", wanted: "#/leaderboard", typewriter: "#/patches"};
+// every screen, for `phones`: a name, its address, and what stands there. With real numbers PLAYER= and MATCH= say whose
+const WHO = process.env.PLAYER || 1049966963, WHICH = process.env.MATCH || 110000005, HAZE = process.env.REAL ? "haze" : "test-hero-3", THING = process.env.REAL ? "toxic-bullets" : "test-item-3", READ = ".page[data-sheet] > :not(.pending)";
+const SCREENS = [["board", "#/", ".clue"], ["cabinet", "#/players", ".cabinet:not([hidden]), .pl-search"], ["drawer", "#/players/anem", ".cab-tab, .folder"], ["lineup", "#/heroes", ".ls:not([hidden]) .ls-tag, .line-sheet table"], ["herolist", "#/heroes?view=table", ".line-sheet table"],
+    ["film", "#/matches", ".rl-match"], ["table", "#/board", ".tb-hero img"], ["shelf", "#/items", ".sf-row img"], ["itemlist", "#/items?view=list", ".ev-list table"], ["ladder", "#/leaderboard", ".ld-list li"], ["report", "#/pro", ".rp-builds li"], ["notes", "#/patches", ".nt-group"],
+    ["hero", `#/hero/${HAZE}`, READ], ["item", `#/item/${THING}`, READ],
+    ...["overview", "heroes", "performance", "laning", "analysis", "economy", "builds"].map((t) => [`player-${t}`, `#/player/${WHO}?tab=${t}`, READ]),
+    ...["match", "decided", "mistakes", "fights", "souls", "time", "deaths"].map((t) => [`match-${t}`, `#/match/${WHICH}?tab=${t}`, READ]), ["play", `#/match/${WHICH}?tab=board&t=600`, ".mp:not(.none) .mp-hero img"]];
 const BARE = "body.bare > :not(.office) { visibility: hidden !important } .office canvas { transition: none !important }";
 
 // a plan as the three.js office's table keeps it (dl-board-v1): two teams, their ways and a mark, by hero id
@@ -690,6 +758,56 @@ const parts = {
         }
         expect(far(await lies(), home) < 0.1 && await tab.evaluate(() => !document.querySelector(".clues-board").style.transform), "back at the board the leads aren't where they were");
         await own.close();
+
+    },
+
+    // no test: the board while a car passes, with the dust in the light: pictures as fast as they come
+    async passing() {
+
+        now.pictures = !process.env.FILES;
+        for(const s of (process.env.SIZES || "1440x900,390x844").split(",")) {
+
+            const {tab, own} = await visit("#/", {size: s.split("x").map(Number), pictures: true, air: true});
+            await room(tab);
+            await tab.waitForFunction(() => window.officeAir?.cars, null, {timeout: 20000});
+            for(let i = 0, from = Date.now(); Date.now() - from < 4500; i++)
+                await tab.screenshot({path: path.join(shots, `car-${s.split("x")[0]}-${i}.png`)});
+            await own.close();
+
+        }
+        now.pictures = false;
+
+    },
+
+    // no test: every screen on a phone (or another size), by touch, whole pages down to their end; and what `thumb` has to say of each.
+    // SIZES=390x844, HASH="#/heroes|#/items" for some, NOGL=1 without the room, FILES= and REAL=1 for real numbers
+    async phones() {
+
+        now.pictures = !process.env.FILES;
+        for(const s of (process.env.SIZES || "390x844").split(","))
+            await inTurns(process.env.NOGL ? 3 : 1, SCREENS.filter(([, hash]) => !process.env.HASH || process.env.HASH.split("|").includes(hash)).map(([name, hash, there]) => async () => {
+
+                const size = s.split("x").map(Number), {tab, own, errors} = await visit(hash, {size, pictures: true, hasTouch: true, isMobile: true, air: true, more: process.env.NOGL ? "&nogl" : ""});
+                await tab.waitForSelector(there, {timeout: 25000}).catch(() => console.log(`${name}: nothing there`));
+                if(!process.env.NOGL && await room(tab))
+                    await rest(tab, 0);
+                await tab.waitForTimeout(900);
+                const file = path.join(shots, `phone-${process.env.NOGL ? "flat-" : ""}${name}-${size[0]}.png`);
+                await tab.screenshot({path: file});
+                // further down too: a paper on the desk slides by itself, one without a room with the page
+                const found = new Set(await tab.evaluate(thumb));
+                for(let n = 1; n < 12 && await tab.evaluate(() => { const el = [document.querySelector(".at-desk .folder-sheet"), document.querySelector(".rp-foot, .nt-sheet, .rl-film")?.closest("*"), document.scrollingElement].find((x) => x && x.scrollHeight > x.clientHeight + 4), was = el?.scrollTop; el?.scrollBy(0, innerHeight * 0.75); return !!el && el.scrollTop > was + 2; }); n++) {
+
+                    await tab.waitForTimeout(120);
+                    if(process.env.WHOLE)
+                        await tab.screenshot({path: file.replace(".png", `-${n}.png`)});
+                    (await tab.evaluate(thumb)).forEach((x) => found.add(x));
+
+                }
+                console.log(`${name} ${s}${found.size ? "\n    " + [...found].join("\n    ") : ": nothing to say"}${errors.length ? "\n    " + errors : ""}`);
+                await own.close();
+
+            }));
 
     },
 
@@ -3472,7 +3590,8 @@ const parts = {
             await tab.screenshot({path: path.join(shots, `godot-heroes-${w}.png`)});
             // the paper is on top: a link on it can be pressed
             await tab.click(".ls-list");
-            await tab.click('.pl-nav a[data-lead="players"]');
+            await tab.click(".pl-up");
+            await tab.evaluate(() => (location.hash = "#/players"));
             expect(await place(tab, "cabinet"), `${w}px: the room wasn't told of a click on the page`);
             expect(await paper(tab, ".cab-card.laid"), `${w}px: the search doesn't open in the room`);
             expect(!errors.length, `${w}px: ${errors}`);
@@ -3547,7 +3666,7 @@ const parts = {
         expect(!errors.length, `rest: ${errors}`);
         await own.close();
 
-        const calm = await visit("#/", {reducedMotion: "reduce"});
+        const calm = await visit("#/", {reducedMotion: "reduce", air: true});
         await room(calm.tab);
         await rest(calm.tab, 100);
         before = await drawn(calm.tab);
@@ -3723,6 +3842,177 @@ const parts = {
 
     },
 
+    // every screen under a thumb (`thumb`), without the room as far down as it goes; the way back over each; marks on Turning point's rows apart, the
+    // nearest one opened; a small phone that comes into the room by a tap. SIZES= as in `phones`
+    async touch() {
+
+        now.pictures = true;
+        const phone = {size: (process.env.SIZES || "390x844").split("x").map(Number), hasTouch: true, isMobile: true};
+        // (a hero on the map is as large as the map allows, and stands beside it once more; "Won a fight" has its place on the timeline. A shelf's name has 38 px between
+        // the prices and the first item; and the made-up heroes have longer names than the real ones)
+        const allowed = /ms-piece|mp-story|sf-name|in mp-hero/;
+        await inTurns(3, SCREENS.map(([name, hash, there]) => async () => {
+
+            const {tab, own, errors} = await visit(hash, {...phone, pictures: true, air: true, more: "&nogl"});
+            expect(await paper(tab, there), `${name}: nothing there`);
+            await tab.waitForTimeout(500);
+            const found = (await tab.evaluate(thumb)).filter((x) => !allowed.test(x));
+            expect(!found.length, `${name}: ${found.join("; ")}`);
+            const ways = await tab.evaluate(() => [...document.querySelectorAll("a, button")].filter((x) => /^\u2190/.test(x.textContent.trim()) && x.checkVisibility({opacityProperty: true, visibilityProperty: true})).map((x) => x.getBoundingClientRect()).filter((r) => r.width && r.y < 60).map((r) => r.height));
+            expect(name === "board" || (ways.length === 1 && ways[0] >= 44), `${name}: not one way back, but ${JSON.stringify(ways)}`);
+            if(name === "match-decided") {
+
+                const over = await tab.evaluate(() => [...document.querySelectorAll(".ms-fights, .ms-took")].flatMap((row) => {
+
+                    const r = [...row.querySelectorAll(".ms-bar, .ms-fell")].map((x) => x.getBoundingClientRect()), box = row.getBoundingClientRect();
+                    return r.flatMap((a, i) => [...(a.x < box.x - 4 || a.right > box.right + 4 ? ["outside"] : []), ...r.slice(i + 1).filter((b) => a.x < b.right - 0.5 && b.x < a.right - 0.5 && a.y < b.bottom - 0.5 && b.y < a.bottom - 0.5).map((b) => `${Math.round(a.x)} on ${Math.round(b.x)}`)]);
+
+                }));
+                expect(!over.length, `Turning point: marks lie over each other: ${over}`);
+                await tab.locator(".ms-fights").scrollIntoViewIfNeeded();
+                const [x, y, to] = await tab.evaluate(() => { const a = document.querySelector("a.ms-bar"), r = a.getBoundingClientRect(), row = a.parentElement.getBoundingClientRect(); return [r.x + r.width / 2 + 2, row.bottom - 6, a.getAttribute("href")]; });
+                await tab.touchscreen.tap(x, y);
+                expect(await tab.waitForFunction((to) => location.hash === to, to, {timeout: 3000}).then(() => true, () => false), "Turning point: a tap beside a fight doesn't open it");
+
+            }
+            expect(!errors.length, `${name}: ${errors}`);
+            await own.close();
+
+        }));
+        now.pictures = false;
+
+        // little memory: no engine until it is asked for, then the room
+        const own = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true, deviceScaleFactor: 3});
+        await own.addInitScript(() => Object.defineProperty(navigator, "deviceMemory", {get: () => 4}));
+        const {tab, asked} = await visit("#/", {context: own, air: true});
+        expect(await paper(tab, ".enter"), "a small phone isn't offered the room");
+        await tab.waitForTimeout(1500);
+        expect(!asked().some((n) => /\/engine\//.test(n)), "a small phone fetches the engine by itself");
+        await tab.tap(".enter");
+        expect(await room(tab) && !await tab.locator(".enter").count(), "a small phone's tap brings no room");
+        // (three points a pixel are two: less than half the work)
+        expect(await tab.evaluate(() => document.getElementById("room").width) === 780, "the room is drawn at more than two points a pixel");
+        await own.close();
+
+    },
+
+    // the room at rest: dust and a car at the board only, never over the leads, everything still after 20 s; none of it with reduced motion;
+    // the sounds behind their switch
+    async air() {
+
+        // (a small window: this machine draws it often enough to see the car)
+        const {tab, own, errors, asked} = await visit("#/", {size: [900, 560], air: true});
+        expect(await room(tab), "no room");
+        expect(await tab.waitForFunction(() => window.officeAir?.on && document.querySelector(".air").getAnimations({subtree: true}).length > 10, null, {timeout: 8000}).then(() => true, () => false), "no dust at the board");
+        const over = await tab.evaluate(() => [...document.querySelectorAll(".air i")].filter((i) => { const b = i.getBoundingClientRect(); return [...document.querySelectorAll(".clue")].some((c) => { const r = c.getBoundingClientRect(); return b.x < r.right + 24 && b.right > r.x - 24 && b.y - 36 < r.bottom && b.bottom + 2 > r.y; }); }).length);
+        expect(!over, `${over} dots can drift over a lead`);
+        expect(!asked().some((n) => /sound\./.test(n)), "the sounds are fetched before anyone wants them");
+        // the car: light on the wall, none on the linen. Read off the canvas in the very turn it is drawn: a screenshot takes seconds of a walk here
+        expect(await tab.evaluate(() => {
+
+            const room = document.getElementById("room"), c = new OffscreenCanvas(90, 56).getContext("2d", {willReadFrequently: true}), before = seen.draws;
+            const mean = (x, y, w, h) => { const d = c.getImageData(x, y, w, h).data; let sum = 0; for(let i = 0; i < d.length; i += 4) sum += d[i]; return sum / d.length * 4; };
+            let last = before;
+            window.lit = [];
+            seen.after = () => {
+
+                if(seen.draws === last)
+                    return;
+                last = seen.draws;
+                c.drawImage(room, 0, 0, 90, 56);
+                lit.push([mean(73, 1, 16, 29), mean(12, 10, 56, 27)]);
+
+            };
+            return !window.officeAir.cars;
+
+        }), "the first car comes too early");
+        expect(await tab.waitForFunction(() => window.officeAir.cars, null, {timeout: 8000}).then(() => true, () => false), "no car passes");
+        await tab.waitForTimeout(4500);
+        const lit = await tab.evaluate(() => (seen.after = null, window.lit)), [first] = lit, wall = Math.max(...lit.map((x) => x[0])) - first[0], linen = Math.max(...lit.map((x) => Math.abs(x[1] - first[1])));
+        console.log(`a car passes in ${lit.length} pictures: the wall ${wall.toFixed(1)} of 255 brighter, the board ${linen.toFixed(2)}`);
+        expect(wall > 15, "a car's light isn't seen on the wall");
+        expect(linen < 0.6, "a car's light lies on the board that is read");
+        const late = await tab.waitForFunction(() => !window.officeAir.on, null, {timeout: 21000}).then(() => true, () => false);
+        expect(late, "the air goes on after 20 s");
+        await tab.waitForTimeout(1100);
+        const quiet = await rest(tab);
+        expect(!quiet.draws && !quiet.turns && await tab.evaluate(() => !document.querySelector(".air").children.length), `something still moves after 20 s: ${JSON.stringify(quiet)}`);
+        // a hand on the mouse brings it back, another place ends it
+        await tab.mouse.move(20, 540);
+        expect(await tab.evaluate(() => window.officeAir.on), "the air doesn't come back");
+
+        // the switch
+        await tab.click(".sound");
+        expect(await tab.waitForFunction(() => window.officeSounds, null, {timeout: 5000}).then(() => true, () => false), "the switch brings no sounds");
+        await tab.evaluate(() => (location.hash = "#/matches"));
+        expect(await tab.waitForFunction(() => !window.officeAir.on && officeSounds.includes("motor"), null, {timeout: 5000}).then(() => true, () => false), "at another place the air goes on, or its sound is missing");
+        const heard = await tab.evaluate(() => officeSounds.join());
+        expect(/^(car,)?step,step,step,motor$/.test(heard), `heard on the way to the projector: ${heard}`);
+        await place(tab, "projector");
+        await tab.evaluate(() => (location.hash = "#/"));
+        await place(tab, "board");
+        await tab.click(".sound");
+        await tab.evaluate(() => (officeSounds.length = 0, location.hash = "#/matches"));
+        await tab.waitForTimeout(1300);
+        expect(await tab.evaluate(() => !officeSounds.length && localStorage.getItem("dl-office-sound") === "off"), "switched off, it is still heard");
+        expect(!errors.length, errors);
+        await own.close();
+
+        const calm = await visit("#/", {reducedMotion: "reduce", air: true});
+        await room(calm.tab);
+        await calm.tab.waitForFunction(() => window.officeAir, null, {timeout: 8000}).catch(() => {});
+        await calm.tab.mouse.move(400, 400);
+        await calm.tab.waitForTimeout(5500);
+        const still = await calm.tab.evaluate(() => ({...window.officeAir, moving: [...document.querySelectorAll(".air i")].length}));
+        expect(still.on === false && !still.cars && !still.moving, `with reduced motion the air moves: ${JSON.stringify(still)}`);
+        await calm.own.close();
+
+    },
+
+    // pictures a second on a phone whose processor is 4 times slower: on walks, in a list that slides, and while a car passes. The drawing itself is left out, as
+    // a phone's graphics chip does it and this machine does it in software; everything the page and the engine do for a picture is in
+    async frames() {
+
+        const own = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+        await own.addInitScript(() => {
+
+            for(const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "clear", "blitFramebuffer"])
+                WebGL2RenderingContext.prototype[name] = () => {};
+            window.took = [];
+            const frame = window.requestAnimationFrame, tick = (t) => (took.push(t), frame(tick));
+            frame(tick);
+
+        });
+        const {tab} = await visit("#/", {context: own, air: true});
+        expect(await room(tab), "no room");
+        const cdp = await own.newCDPSession(tab);
+        await cdp.send("Emulation.setCPUThrottlingRate", {rate: 4});
+        const between = async (what, act, ms) => {
+
+            await tab.waitForTimeout(700);
+            const t = await tab.evaluate(async ([act, ms]) => {
+
+                const from = performance.now();
+                new Function(act)();
+                await new Promise((r) => setTimeout(r, ms));
+                return took.filter((t) => t >= from);
+
+            }, [act, ms]);
+            const gaps = t.slice(1).map((x, i) => x - t[i]).sort((a, b) => a - b), rate = 1000 * gaps.length / (t.at(-1) - t[0]);
+            console.log(`${what.padEnd(28)} ${rate.toFixed(0)} pictures a second, 95 of 100 within ${gaps[Math.floor(gaps.length * 0.95)].toFixed(0)} ms, the longest ${gaps.at(-1).toFixed(0)}`);
+            expect(rate >= 30, `${what}: ${rate.toFixed(0)} pictures a second`);
+
+        };
+        await tab.waitForFunction(() => window.officeAir?.cars, null, {timeout: 15000});
+        await between("a car passes, with dust", "", 2500);
+        // (each twice: what a place needs is fetched and read the first time)
+        for(const turn of ["first", "again"])
+            for(const [name, hash] of (process.env.TO ? [[process.env.TO, process.env.TO], ["the board", "#/"]] : [["the cabinet", "#/players"], ["the line-up", "#/heroes"], ["the matches", "#/matches"], ["the map", "#/board"], ["the shelf", "#/items"], ["the wall", "#/leaderboard"], ["the pros", "#/pro"], ["the patches", "#/patches"], ["a hero's file", `#/hero/${HAZE}`], ["the board", "#/"]]))
+                await between(`to ${name}, ${turn}`, `location.hash = ${JSON.stringify(hash)}`, 1300);
+        await own.close();
+
+    },
+
     // where the room's first seconds go
     async where() {
 
@@ -3831,7 +4121,7 @@ try {
     fs.mkdirSync(shots, {recursive: true});
     await files();
     for(const [name, part] of Object.entries(parts))
-        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall", "reel", "rack", "posters", "dispatch", "typing", "plan", "moment", "where"].includes(name) : process.env.ONLY.split(",").includes(name)) {
+        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall", "reel", "rack", "posters", "dispatch", "typing", "plan", "moment", "phones", "passing", "where"].includes(name) : process.env.ONLY.split(",").includes(name)) {
 
             const from = Date.now();
             await part();
