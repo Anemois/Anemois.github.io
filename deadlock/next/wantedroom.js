@@ -4,7 +4,8 @@
 // switches pick the region and the hero; a new ladder makes the posters flap and come back changed.
 // A player's poster or name opens their file on the desk.
 
-import { wantedState, wantedAddress, ladder, wantedWall, POSTERS } from "./data/wanted.js";
+import { wantedState, wantedAddress, openLadder, wantedWall, POSTERS } from "./data/wanted.js";
+import { NEEDS } from "./data/names.js";
 import { posterHtml, wantedList, wantedKeys, wantedWhere } from "./papers/wanted.js";
 import { lineUp } from "./office/paper.js";
 
@@ -35,24 +36,26 @@ export function createWanted({ office, caseFile, root, go, open, reduced }) {
     }
 
 
-    const state = { here: false, address: wantedState(""), got: null, key: "", asked: 0, focusNext: false, printed: "" };
+    // `S`: the numbers `got` was read from; `from`: the region's file it stands in
+    const state = { here: false, address: wantedState(""), got: null, S: null, from: null, key: "", asked: 0, focusNext: false, printed: "" };
+    const view = () => caseFile.see(state.address.hero ? NEEDS.people : NEEDS.ladder(state.address.region));
     const keyOf = (a) => `${a.region}|${a.hero || ""}`;
 
 
     // write the wall for the ladder in hand (or say it is coming)
     function print() {
 
-        const S = caseFile.snapshot, L = caseFile.lookups;
+        const L = caseFile.lookups;
         if(!L) {
 
-            sheet.innerHTML = `<p class="nothing" role="status">${caseFile.info.status === "none" ? "No data came in. Reload the page to ask again." : "Reading the ladder…"}</p>`;
+            sheet.innerHTML = `<p class="nothing" role="status">${view().status === "none" ? "No data came in. Reload the page to ask again." : "Reading the ladder…"}</p>`;
             return;
 
         }
         const a = state.address;
         keys.innerHTML = wantedKeys(a, { L, hero: a.hero ? L.heroBySlug(a.hero) ?? null : null });
         showRegion();
-        const W = state.got ? wantedWall(S, state.got, a) : null;
+        const W = state.got ? wantedWall(state.S, state.got, a) : null;
         const where = wantedWhere(a, W, L.hero);
         spots.forEach((el, i) => {
 
@@ -79,9 +82,6 @@ export function createWanted({ office, caseFile, root, go, open, reduced }) {
     // ask for the ladder of the address's region and hero; the posters flap while it comes
     async function ask() {
 
-        const L = caseFile.lookups;
-        if(!L)
-            return print();
         const n = ++state.asked;
         state.key = keyOf(state.address);
         state.got = null;
@@ -89,12 +89,26 @@ export function createWanted({ office, caseFile, root, go, open, reduced }) {
         if(!reduced())
             office.wanted.flap();
         root.classList.add("changing");
-        const got = await ladder({ api: caseFile.api, live: (k, fn) => caseFile.cache.live(k, fn) }, L, state.address);
+        const { got, S } = await openLadder(caseFile, state.address);
         if(n !== state.asked)
             return;
-        state.got = got;
+        Object.assign(state, { got, S, from: view().S });
         print();
         root.classList.remove("changing");
+        office.render();
+
+    }
+
+
+    async function again() {
+
+        const n = ++state.asked;
+        state.from = view().S;
+        const { got, S } = await openLadder(caseFile, state.address);
+        if(n !== state.asked || !got)
+            return;
+        Object.assign(state, { got, S });
+        print();
         office.render();
 
     }
@@ -181,12 +195,18 @@ export function createWanted({ office, caseFile, root, go, open, reduced }) {
             office.render();
 
         },
-        // the snapshot came, or a newer one did
+        // numbers came, or newer ones did
         refresh() {
 
-            if(state.here && !state.got)
+            if(!state.here)
+                return;
+            // a newer ladder takes the old one's place without a flap
+            if(state.got && view().S !== state.from)
+                again();
+            // nothing came the last time; while an answer is on its way there is nothing to do but show it
+            else if(!state.got && !root.classList.contains("changing"))
                 ask();
-            else if(state.here)
+            else
                 print();
 
         },

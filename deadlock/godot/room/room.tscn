@@ -1,0 +1,235 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://room/room.gd" id="1"]
+[ext_resource type="Script" path="res://room/camera.gd" id="2"]
+[ext_resource type="Script" path="res://room/place.gd" id="3"]
+[ext_resource type="PackedScene" path="res://room/still.scn" id="4"]
+[ext_resource type="Script" path="res://room/haze.gd" id="5"]
+[ext_resource type="Script" path="res://room/board.gd" id="6"]
+[ext_resource type="Script" path="res://stations/cabinet/cabinet.gd" id="7"]
+[ext_resource type="Script" path="res://stations/table/table.gd" id="11"]
+[ext_resource type="Script" path="res://stations/shelf/shelf.gd" id="12"]
+
+[sub_resource type="Environment" id="air"]
+background_mode = 1
+background_color = Color(0, 0, 0, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 1, 1, 1)
+ambient_light_energy = 0.05
+tonemap_mode = 2
+tonemap_exposure = 1.7
+tonemap_white = 4.0
+
+[node name="Room" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Air" type="WorldEnvironment" parent="."]
+environment = SubResource("air")
+
+[node name="Still" parent="." instance=ExtResource("4")]
+
+[node name="Board" type="Node3D" parent="."]
+script = ExtResource("6")
+
+[node name="Cabinet" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, -2.64)
+script = ExtResource("7")
+
+[node name="Lineup" type="Node3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 0, 3.55)
+
+[node name="Projector" type="Node3D" parent="."]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -4, 0, 2.2)
+
+[node name="Table" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.75, 0, 4.45)
+script = ExtResource("11")
+
+[node name="Shelf" type="Node3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 0, -0.72)
+script = ExtResource("12")
+
+[node name="Wanted" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.62, 0, -2.99)
+script = ExtResource("12")
+place = "wanted"
+deep = 0.1
+
+[node name="Report" type="Node3D" parent="."]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -3.99, 0, -0.3)
+script = ExtResource("12")
+place = "wire"
+deep = 0.1
+
+[node name="Notes" type="Node3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.95, 0, 5.98)
+script = ExtResource("12")
+place = "typewriter"
+deep = 0.1
+
+[node name="Desk" type="Node3D" parent="."]
+transform = Transform3D(-0.998201, 0, -0.059964, 0, 1, 0, 0.059964, 0, -0.998201, 0.2, 0, 1.05)
+
+[node name="Haze" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+script = ExtResource("5")
+
+[node name="Places" type="Node3D" parent="."]
+
+[node name="board" type="Marker3D" parent="Places"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3)
+script = ExtResource("3")
+middle = Vector3(0.2, 1.61, 0)
+hold = Vector2(4.6, 2.86)
+stay = 8.8
+tall_hold = Vector2(1.72, 3.16)
+tall_middle = Vector3(0, 1.46, 0)
+tall_stay = 3.3
+
+[node name="cabinet" type="Marker3D" parent="Places"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, -2.64)
+script = ExtResource("3")
+middle = Vector3(0, 1.21, 0.34)
+way = Vector3(0, -0.1, -1)
+hold = Vector2(0.5, 0.5)
+lens = 32
+tall_hold = Vector2(0.4, 0.8)
+tall_middle = Vector3(0, 1.1, 0.34)
+stand = Vector3(-0.35, 1.62, 1.7)
+
+[node name="drawer" type="Marker3D" parent="Places"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, -2.64)
+script = ExtResource("3")
+middle = Vector3(0, 1.3, 0.61)
+way = Vector3(0, -1.96, -1)
+hold = Vector2(0.5, 0.64)
+lens = 26
+low_hold = Vector2(0.5, 0.57)
+tall_hold = Vector2(0.385, 0.8)
+tall_middle = Vector3(0, 1.3, 0.68)
+stand = Vector3(-0.35, 1.62, 1.7)
+
+[node name="desk" type="Marker3D" parent="Places"]
+transform = Transform3D(-0.998201, 0, -0.059964, 0, 1, 0, 0.059964, 0, -0.998201, 0.2, 0, 1.05)
+script = ExtResource("3")
+middle = Vector3(0.12, 0.7685, 0.04)
+way = Vector3(0, -400, -1)
+hold = Vector2(0.8, 0.56)
+lens = 38
+tall_hold = Vector2(0.27, 0.4)
+tall_middle = Vector3(0.24, 0.7685, 0.04)
+stand = Vector3(-1.15, 1.62, 0.75)
+
+[node name="lineup" type="Marker3D" parent="Places"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 0, 3.55)
+script = ExtResource("3")
+middle = Vector3(0, 1.5, 0.36)
+hold = Vector2(0.95, 1.62)
+lens = 26
+tall_hold = Vector2(0.95, 1.88)
+tall_middle = Vector3(0, 1.53, 0.36)
+stand = Vector3(0.3, 1.6, 3.6)
+
+[node name="projector" type="Marker3D" parent="Places"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -4, 0, 2.2)
+script = ExtResource("3")
+middle = Vector3(0, 1.45, 0)
+hold = Vector2(1.9, 1.9)
+lens = 34
+tall_hold = Vector2(0.95, 1.9)
+tall_middle = Vector3(0, 1.45, 0)
+stand = Vector3(0.2, 1.6, 3.5)
+
+[node name="table" type="Marker3D" parent="Places"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.75, 0, 4.45)
+script = ExtResource("3")
+middle = Vector3(0, 0.786, -0.1325)
+way = Vector3(0, -400, -1)
+hold = Vector2(0.4, 0.98)
+lens = 46
+watched = true
+stand = Vector3(0.1, 1.7, 1.2)
+
+[node name="shelf" type="Marker3D" parent="Places"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 0, -0.72)
+script = ExtResource("3")
+middle = Vector3(0, 1.4, 0.3)
+hold = Vector2(2.2, 2.2)
+lens = 36
+tall_hold = Vector2(0.95, 1.9)
+tall_middle = Vector3(0, 1.4, 0.3)
+stand = Vector3(0, 1.6, 3.4)
+
+[node name="wanted" type="Marker3D" parent="Places"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.62, 0, -2.99)
+script = ExtResource("3")
+middle = Vector3(0, 1.62, 0.1)
+hold = Vector2(2, 2)
+lens = 36
+tall_hold = Vector2(0.95, 1.9)
+tall_middle = Vector3(0, 1.62, 0.1)
+stand = Vector3(0.3, 1.6, 4.3)
+
+[node name="wire" type="Marker3D" parent="Places"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -3.99, 0, -0.3)
+script = ExtResource("3")
+middle = Vector3(-0.25, 1.6, 0.1)
+hold = Vector2(1.5, 1)
+lens = 36
+tall_hold = Vector2(0.6, 1.2)
+tall_middle = Vector3(-0.25, 1.6, 0.1)
+stand = Vector3(0.1, 1.6, 2.2)
+
+[node name="typewriter" type="Marker3D" parent="Places"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.95, 0, 5.98)
+script = ExtResource("3")
+middle = Vector3(0, 1.62, 0.1)
+hold = Vector2(1.5, 1)
+lens = 36
+tall_hold = Vector2(0.6, 1.2)
+tall_middle = Vector3(0, 1.62, 0.1)
+stand = Vector3(0, 1.6, 2.2)
+
+[node name="Lamps" type="Node3D" parent="."]
+
+[node name="board" type="SpotLight3D" parent="Lamps"]
+transform = Transform3D(1, 0, 0, 0, 0.21097, 0.97749, 0, -0.97749, 0.21097, 0, 2.9, -2.7)
+light_energy = 1.01
+light_cull_mask = 2
+spot_range = 3.84
+spot_attenuation = 2.0
+spot_angle = 70
+spot_angle_attenuation = 0.6
+
+[node name="cabinet" type="SpotLight3D" parent="Lamps"]
+transform = Transform3D(0.97619, 0.17695, -0.12549, -0, 0.57849, 0.81569, 0.21693, -0.79627, 0.56471, 1.75, 3, -1)
+light_energy = 0.659
+light_cull_mask = 2
+spot_range = 5.78
+spot_attenuation = 2.0
+spot_angle = 17
+spot_angle_attenuation = 0.6
+
+[node name="desk" type="SpotLight3D" parent="Lamps"]
+transform = Transform3D(-0.039968, 0.95029, -0.30878, 0, 0.30903, 0.95105, 0.9992, 0.038012, -0.012351, -0.43, 2.3, 0.99)
+light_energy = 1.01
+light_cull_mask = 2
+spot_range = 4.24
+spot_attenuation = 2.0
+spot_angle = 17
+spot_angle_attenuation = 0.6
+
+[node name="lamp" type="SpotLight3D" parent="Lamps"]
+transform = Transform3D(0.58817, 0.53083, -0.61014, -0, 0.75444, 0.65637, 0.80874, -0.38606, 0.44374, -0.45, 1.07, 1.26)
+light_energy = 1.11
+light_cull_mask = 2
+spot_range = 2.08
+spot_attenuation = 2.0
+spot_angle = 75
+spot_angle_attenuation = 0.6
+
+[node name="Camera" type="Camera3D" parent="."]
+near = 0.05
+far = 25.0
+current = true
+script = ExtResource("2")

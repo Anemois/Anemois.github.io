@@ -308,6 +308,39 @@ body[data-office="plain"] .air-sound {
 }
 
 
+/* how old the hourly numbers are: a typed line along the bottom edge, the one corner no place uses */
+.as-of {
+
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    z-index: 39;
+    margin: 0;
+    padding: 1px 8px 2px;
+    font: 11px "Courier New", Courier, monospace;
+    color: #bdbab2;
+    background: rgba(10, 10, 10, 0.72);
+    pointer-events: none;
+
+}
+
+
+.as-of[hidden] {
+
+    display: none;
+
+}
+
+
+body[data-office="plain"] .as-of {
+
+    position: static;
+    padding: 0.6rem 1rem 0;
+    background: none;
+
+}
+
+
 /* the sound switch: a small labelled button in the corner, off until pressed */
 .air-sound {
 

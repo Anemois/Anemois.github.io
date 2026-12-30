@@ -2,7 +2,7 @@
 // one the flat site kept (same key, same form), so nobody loses theirs. No DOM.
 
 import { rankName } from "../papers/folders.js";
-import { verdict } from "../papers/match/file.js";
+import { verdict } from "../papers/matches/screen.js";
 import { mmss } from "../papers/file/parts.js";
 
 export const CASES_KEY = "dl-recent-cases";

@@ -1,0 +1,180 @@
+/* An open file in godot.html, with the desk under it (desk.js). Where the sheet and the card lie is decided here and only
+   here: the room opens its folder under them. */
+
+.at-desk .pl-nav,
+.at-desk .as-of {
+
+    display: none;
+
+}
+
+
+.at-desk .plain {
+
+    position: static;
+    max-width: none;
+    padding: 0;
+
+}
+
+
+.at-desk body[data-walk] .plain {
+
+    animation: none;
+
+}
+
+
+.at-desk .pl-file {
+
+    display: block;
+
+}
+
+
+.at-desk .plain .folder-sheet {
+
+    position: fixed;
+    inset: 3.4rem auto 0.9rem calc(50vw + 1.1rem);
+    width: min(46vw, 50rem);
+    margin: 0;
+    overflow: hidden auto;
+    container-type: size;
+    transform-origin: 0 0;
+
+}
+
+
+/* on the inside of the cover, whose board the room draws. A hero there stands on the folder's own lower edge (EDGE in desk.gd: 0.011 of a
+   sheet 0.39 wide) */
+.at-desk .plain .folder-cover {
+
+    --wide: min(34vw, 32rem);
+
+    position: fixed;
+    inset: 3.4rem auto calc(0.9rem - min(46vw, 50rem) * 0.0282) calc(50vw - 1.1rem - min(23vw, 25rem) - var(--wide) / 2);
+    display: grid;
+    align-content: center;
+    width: var(--wide);
+    margin: 0;
+    container-type: size;
+    /* (their shadow falls on the board beside them) */
+    overflow: visible;
+    background: none;
+    transform-origin: 0 0;
+
+}
+
+
+.desk-back {
+
+    position: fixed;
+    top: 0.3rem;
+    left: 1.25rem;
+    z-index: 2;
+    height: 2.75rem;
+    padding: 0 1rem 0 0.8rem;
+    border: 0;
+    border-radius: 4px;
+    background: rgb(var(--night) / 0.6);
+    color: var(--chalk);
+    font: 600 var(--t-m) / 1 var(--display);
+    cursor: pointer;
+    transition: background 0.15s;
+
+}
+
+
+.desk-back:hover {
+
+    background: rgb(70 70 72 / 0.8);
+
+}
+
+
+.desk-back:focus-visible {
+
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+
+}
+
+
+/* the name on the folder's tab, 1600 px a metre as in the drawer. Only while the room shows it */
+.desk-name {
+
+    position: fixed;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    width: 566px;
+    height: 66px;
+    margin: 0;
+    padding: 0 18px 0 86px;
+    overflow: hidden;
+    color: #141414;
+    font: 600 41px / 66px var(--display);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transform-origin: 0 0;
+    visibility: hidden;
+    pointer-events: none;
+
+}
+
+
+.at-desk .desk-name.laid {
+
+    visibility: visible;
+
+}
+
+
+html:not(.at-desk) :is(.desk-back, .desk-name) {
+
+    display: none;
+
+}
+
+
+/* on its way: not before the cover is off it */
+.at-desk .carried :is(.folder-sheet, .folder-cover) {
+
+    will-change: transform;
+
+}
+
+
+.at-desk .carried :is(.folder-sheet, .folder-cover):not(.laid) {
+
+    visibility: hidden;
+
+}
+
+
+/* one page alone, as wide as it can be */
+@media (max-width: 899px), (aspect-ratio < 1/1) {
+
+    .at-desk .plain .folder-sheet {
+
+        left: max(0.5rem, 50vw - 25rem);
+        bottom: 0.5rem;
+        width: min(100vw - 1rem, 50rem);
+
+    }
+
+
+    .desk-back {
+
+        left: 0.5rem;
+
+    }
+
+
+    .at-desk .plain .folder-cover {
+
+        display: none;
+
+    }
+
+}

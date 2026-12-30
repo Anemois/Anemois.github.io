@@ -3,7 +3,7 @@
 // weeks, with the patch lines that name them and the pros who play them. No DOM.
 
 import { itemTags } from "./itemtags.js";
-import { patchLines } from "./patches.js";
+import { patchPile } from "./patches.js";
 
 const GROUPS = [["low", "Initiate to Ritualist"], ["mid", "Emissary to Phantom"], ["high", "Ascendant"], ["eternus", "Eternus"]];
 const LENGTHS = ["Under 25 min", "25–35 min", "35–45 min", "45+ min"];
@@ -115,6 +115,9 @@ export function heroTrend(S, id) {
 // matches on it, with the result for the pro's side
 export function heroPros(S, id) {
 
+    // a hero's small file has only the answer
+    if(S.heroes?.[id])
+        return S.heroes[id].pros ?? null;
     const pro = S.pro || {};
     const players = (pro.players || []).filter((p) => p.heroes.some(([h]) => h === id))
         .map((p) => ({ id: p.account_id, name: p.name || `Account ${p.account_id}`, games: p.heroes.find(([h]) => h === id)[1] }))
@@ -132,21 +135,15 @@ export function heroPros(S, id) {
 
 // The lines of the six newest patches that name the hero or one of their abilities (whole words,
 // same case), from three patches at most. `patches`: the API's list, in any order.
-export function heroChanges(patches, names) {
+export const heroChanges = (patches, names) => changesIn(patchPile(patches), names);
 
-    const list = [...(Array.isArray(patches) ? patches : [])].sort((a, b) => Date.parse(b.pub_date) - Date.parse(a.pub_date));
+
+// the same from the pile, newest first, that patchPile makes
+export function changesIn(pile, names) {
+
     const res = names.filter(Boolean).map((n) => new RegExp(`(^|[^A-Za-z])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z])`));
-    const out = [];
-    for(const p of list.slice(0, 6)) {
-
-        const lines = patchLines(p.content_encoded).filter((l) => res.some((re) => re.test(l)));
-        if(lines.length)
-            out.push({ t: Date.parse(p.pub_date) / 1000, title: p.title, lines: lines.slice(0, 12).map((l) => l.replace(/^- /, "")) });
-        if(out.length >= 3)
-            break;
-
-    }
-    return out;
+    return pile.slice(0, 6).map((p) => ({ t: p.t, title: p.title, lines: p.lines.filter((l) => res.some((re) => re.test(l))).slice(0, 12).map((l) => l.replace(/^- /, "")) }))
+        .filter((p) => p.lines.length).slice(0, 3);
 
 }
 

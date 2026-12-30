@@ -68,6 +68,14 @@ rule in lessons.md.
    each and between related ones; drag, wheel or pinch to move and zoom, + / − / whole-wall buttons, arrows and
    + / - / 0 on the keyboard, tabbing to a link brings its sheet into view. Under 760 px the same sheets stack in
    one column on a red thread, so a phone scrolls as usual.
+16. (Dec 27) the detective's office in 3D; their words are in `PLAN.md`.
+17. (Dec 28, 23:20 Taipei) "ok, i want you to redesign it in godot and go for efficiency as a TOP PRIORITY
+   escpecially database design, i want data pulling to be very efficient its really slow now."
+18. (Dec 29, 15:28 Taipei) "to be honest your desgins look kinda bad. can you redesign completely now with resources from godot?
+    esccpecially the heroes part, the herpoes over their face is bad, it should just be the heroes at that point"; 15:32: "so redesign and for every
+    job, make it consider visual design principles, clarity for information and smoothness and efficiency". The cause: no run had ever seen a
+    hero's real picture (the host was refused), so faces were drawn to stand in for them, and the drawn figures were designed round those.
+
 
 ## The deadlocklabs player page, from the Dec 20 screenshots
 

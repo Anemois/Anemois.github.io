@@ -4,7 +4,8 @@
 // picking one feeds it in. The sheet and the slips are real HTML lined up with their papers in the
 // room. Hero and item names on the sheet open their files in the office.
 
-import { patchPile, patchState, patchAddress, patchNames } from "./data/patches.js";
+import { openPatches, firstOf, patchState, patchAddress, patchNames } from "./data/patches.js";
+import { NEEDS } from "./data/names.js";
 import { sheetPaper, pilePaper } from "./papers/patches.js";
 import { lineUp } from "./office/paper.js";
 
@@ -24,20 +25,21 @@ export function createTypewriter({ office, caseFile, root, go, reduced }) {
         `<nav class="tw-pile" aria-label="Older patches"></nav>`;
     const $ = (s) => root.querySelector(s);
     const sheet = $(".tw-sheet"), page = $(".tw-page"), pile = $(".tw-pile"), more = $(".tw-more");
-    const state = { here: false, address: patchState(""), list: null, failed: "", asked: 0, typed: "", focusNext: false, feedNext: false };
+    const state = { here: false, address: patchState(""), list: null, failed: "", asked: 0, typed: "", from: null, focusNext: false, feedNext: false };
 
 
-    // the patch list, asked once per visit (the cache keeps it); a failed ask says so
+    // the patch list; a failed ask says so
     async function load() {
 
         const n = ++state.asked;
         state.failed = "";
         try {
 
-            const raw = await caseFile.cache.live("patches", () => caseFile.api.get("/v1/patches"));
+            const list = await openPatches(caseFile);
             if(n !== state.asked)
                 return;
-            state.list = patchPile(raw);
+            state.list = list;
+            state.from = caseFile.see(NEEDS.patches).S;
 
         }
         catch(err) {
@@ -81,8 +83,8 @@ export function createTypewriter({ office, caseFile, root, go, reduced }) {
         else if(!list.length)
             html = `<p class="nothing" role="status">No patch notes came in.</p>`;
         else
-            html = sheetPaper(list[Math.min(state.address.p, list.length - 1)], L ? patchNames(L) : null);
-        pile.innerHTML = list?.length ? pilePaper(list, Math.min(state.address.p, list.length - 1)) : "";
+            html = sheetPaper(list[Math.min(state.address.p ?? firstOf(list), list.length - 1)], L ? patchNames(L) : null);
+        pile.innerHTML = list?.length ? pilePaper(list, Math.min(state.address.p ?? firstOf(list), list.length - 1)) : "";
         more.hidden = !list?.length;
         if(html === state.typed && !feed)
             return;
@@ -209,11 +211,23 @@ export function createTypewriter({ office, caseFile, root, go, reduced }) {
             office.render();
 
         },
-        // the snapshot came, or a newer one did: the names on the sheet become links
+        // numbers came, or newer ones did
         refresh() {
 
-            if(state.here && state.list)
-                type({ feed: false });
+            if(!state.here || !state.list)
+                return;
+            const { S } = caseFile.see(NEEDS.patches);
+            if(S !== state.from) {
+
+                state.from = S;
+                openPatches(caseFile).then((list) => {
+
+                    state.list = list;
+                    type({ feed: false });
+
+                }).catch(() => {});
+
+            }
 
         },
         address: () => patchAddress(state.address),

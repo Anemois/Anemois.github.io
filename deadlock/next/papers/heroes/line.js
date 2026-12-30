@@ -36,6 +36,11 @@ export function suspect(r, rank) {
 export const rankTabs = (rank) => RANKS.map((r) => `<a href="${lineAddress({ rank: r.key })}" data-rank="${r.key}"${r.key === rank ? ` aria-current="true"` : ""}>${esc(r.label)}</a>`).join("");
 
 
+// for "Who wins ..."
+const WORDS = { all: "across all ranks", low: "from Initiate to Ritualist", mid: "from Emissary to Phantom", high: "in Ascendant", eternus: "in Eternus" };
+export const rankWords = (rank) => WORDS[rank] || WORDS.all;
+
+
 export const countLine = (line) => `${line.rows.length} heroes · ${num(line.matches)} ranked matches · last ${line.days} days`;
 
 
@@ -63,6 +68,21 @@ export function outline(rows, height) {
 
     return tiersOf(rows).map((t) => `<button type="button" data-tier="${esc(t.tier)}" style="flex-grow:${t.rows.length}" aria-label="Tier ${esc(t.tier)}, ${t.rows.length} hero${t.rows.length === 1 ? "" : "es"}">` +
         `<span class="bars">${t.rows.map((r) => `<i data-id="${r.hero_id}" style="height:${(height(r.win_rate) * 100).toFixed(0)}%"></i>`).join("")}</span><b>${esc(t.tier)}</b></button>`).join("");
+
+}
+
+
+// the whole line at a glance: a bar for every hero, up from 50% or down from it, one button per tier. 6 points fill a half
+export function balance(rows) {
+
+    const bar = (r) => {
+
+        const by = Math.max(-1, Math.min(1, (r.win_rate - 0.5) / 0.06));
+        return `<i data-id="${r.hero_id}" class="${by < 0 ? "loses" : "wins"}" style="height:${Math.max(3, Math.abs(by) * 50).toFixed(1)}%"></i>`;
+
+    };
+    return tiersOf(rows).map((t) => `<button type="button" data-tier="${esc(t.tier)}" style="flex-grow:${t.rows.length}" aria-label="Tier ${esc(t.tier)}, ${t.rows.length} hero${t.rows.length === 1 ? "" : "es"}">` +
+        `<span>${t.rows.map(bar).join("")}</span><b>${esc(t.tier)}</b></button>`).join("");
 
 }
 

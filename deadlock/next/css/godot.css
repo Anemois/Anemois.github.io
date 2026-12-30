@@ -1,0 +1,7 @@
+/* What godot.html holds itself, so that the board and an open file have their place before any file is in: pack.mjs writes it there. */
+@import "./look.css";
+@import "./board.css";
+@import "./desk.css";
+@import "./case.css";
+@import "./casefiles.css";
+@import "./casesheets.css";

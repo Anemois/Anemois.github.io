@@ -1,0 +1,754 @@
+/* The item shelf in godot.html (shelf.js): three steel shelves before the wall, every item on a stone as high as it wins, the red line at 50%.
+   Steel and stone are photographs (web/shelf-*.webp, dev/deadlock/office3d/shelf.py), which travel in the style; the wall is the room's, or a dark one until it is there. The head is the line-up's (line.css).
+   Set by the script, as all hangs on a shelf's height: --high, --lip (its front, with the words), --first and --size (the pictures), --point (a
+   point of win rate), --cap (the least of a stone); by the paper: --foot (how far 50% lies over the board) and --p (how far an item does), in points. */
+
+.sf {
+
+    --gap: 12px;
+    --side: 8.5rem;
+    /* the narrowest a name of two lines can be */
+    --least: 78px;
+
+    position: fixed;
+    inset: 0;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    overflow: clip;
+    color: var(--chalk);
+    font: 600 var(--t-m) / 1.2 var(--display);
+    pointer-events: none;
+    transition: opacity 0.18s;
+
+}
+
+
+.sf:not(.away) {
+
+    pointer-events: auto;
+
+}
+
+
+.sf.gone {
+
+    display: none;
+
+}
+
+
+.sf.away {
+
+    opacity: 0;
+
+}
+
+
+.sf.away.picking {
+
+    opacity: 1;
+
+}
+
+
+.sf.away :is(.sf-head, .sf-foot) {
+
+    opacity: 0;
+
+}
+
+
+/* whoever stands before it has the lamp turned down: the items are what is lit */
+body[data-room="ready"] .sf::before {
+
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--night) / 0.5);
+    transition: opacity 0.35s;
+
+}
+
+
+body[data-room="ready"] .sf:is(.bent, .away:not(.picking))::before {
+
+    opacity: 0;
+
+}
+
+
+.sf-tabs {
+
+    display: flex;
+    justify-content: end;
+    gap: 0.25rem;
+
+}
+
+
+.sf-tabs a {
+
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    box-sizing: border-box;
+    height: 2.75rem;
+    padding: 0 0.75rem 0 0.25rem;
+    border-bottom: 3px solid transparent;
+    color: var(--chalk-2);
+    line-height: 1.05;
+    white-space: nowrap;
+    transition: color 0.15s;
+
+}
+
+
+.sf-tabs a:not(:has(img)) {
+
+    padding-left: 0.75rem;
+
+}
+
+
+.sf-tabs a:hover,
+.sf-tabs [aria-current] {
+
+    color: var(--chalk);
+
+}
+
+
+.sf-tabs [aria-current] {
+
+    border-color: var(--signal);
+
+}
+
+
+.sf-tabs img {
+
+    width: 36px;
+    height: 36px;
+    opacity: 0.8;
+
+}
+
+
+.sf-tabs :is(:hover, [aria-current]) img {
+
+    opacity: 1;
+
+}
+
+
+.sf-tabs :is(b, small) {
+
+    display: block;
+    font-weight: 600;
+
+}
+
+
+.sf-tabs small {
+
+    font-size: var(--t-s);
+    color: var(--chalk-2);
+
+}
+
+
+/* ------------------------------------------------------------ the shelves */
+
+.sf-rack {
+
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    transform-origin: 0 0;
+
+}
+
+
+body:not([data-room="ready"]) .sf-rack {
+
+    background: radial-gradient(ellipse at 50% 35%, #39393a, #161617 85%);
+
+}
+
+
+/* on a walk they stand before the wall, and aren't there while it can't be seen */
+.sf.bent .sf-rack {
+
+    overflow: hidden;
+    will-change: transform;
+
+}
+
+
+.sf.bent .sf-rack:not(.laid) {
+
+    visibility: hidden;
+
+}
+
+
+.sf-shelf {
+
+    position: relative;
+    height: var(--high);
+    animation: sf-in 0.2s;
+
+}
+
+
+@keyframes sf-in {
+
+    from { opacity: 0; }
+
+}
+
+
+/* its front, darkened for the words on it; under it its shadow on the wall */
+.sf-board {
+
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--lip);
+    background: linear-gradient(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.42) 14%), url("../../web/shelf-board.webp") 50% 50% / max(100%, 1200px) 100%;
+    box-shadow: 0 14px 22px -6px rgb(0 0 0 / 0.75);
+
+}
+
+
+/* what stands on it, slid along by hand; at the left it ends behind the shelf's name */
+.sf-row {
+
+    position: absolute;
+    inset: 0 0 0 var(--side);
+    display: flex;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    list-style: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 10px);
+    mask-image: linear-gradient(90deg, transparent, #000 10px);
+
+}
+
+
+.sf-row::before,
+.sf-row::after {
+
+    content: "";
+    flex: 0 0 10px;
+
+}
+
+
+.sf-row li {
+
+    --s: var(--size);
+
+    flex: none;
+    width: calc(max(var(--s), var(--least)) + var(--gap));
+
+}
+
+
+.sf-row li:first-child {
+
+    --s: var(--first);
+
+}
+
+
+.sf-row a {
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: end;
+    align-items: center;
+    height: 100%;
+    outline: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+
+}
+
+
+.sf-row img {
+
+    position: relative;
+    z-index: 2;
+    width: var(--s);
+    height: var(--s);
+    background: #1b1b1c;
+    box-shadow: 0 2px 10px rgb(0 0 0 / 0.7);
+    transform-origin: 50% 100%;
+    transition: transform 0.18s ease-out, filter 0.2s;
+
+}
+
+
+.sf img:not(.in) {
+
+    object-position: 999px 0;
+
+}
+
+
+.sf-row i {
+
+    width: calc(var(--s) - 6px);
+    height: calc(var(--cap) + var(--p) * var(--point));
+    background: linear-gradient(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.38)), url("../../web/shelf-block.webp") 50% 0 / 100% auto no-repeat #6f6f6f;
+    box-shadow: 0 0 9px rgb(0 0 0 / 0.55);
+    transition: filter 0.2s;
+
+}
+
+
+/* (one photograph: turned round, two side by side don't look the same) */
+.sf-row li:nth-child(even) i {
+
+    transform: scaleX(-1);
+
+}
+
+
+/* 50%, across the wall and the stones, behind the pictures */
+.sf-row a::before,
+.sf-shelf::before {
+
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: auto 0 calc(var(--lip) + var(--cap) + var(--foot) * var(--point) - 1px);
+    height: 2px;
+    background: var(--signal);
+
+}
+
+
+.sf-shelf::before {
+
+    z-index: 0;
+    left: calc(var(--side) - 0.25rem);
+
+}
+
+
+.sf-even {
+
+    position: absolute;
+    right: calc(100% - var(--side) + 0.6rem);
+    bottom: calc(var(--lip) + var(--cap) + var(--foot) * var(--point));
+    color: #ff7a66;
+    font-style: normal;
+    line-height: 0;
+
+}
+
+
+.sf-row a > span {
+
+    box-sizing: border-box;
+    position: relative;
+    flex: none;
+    width: 100%;
+    height: var(--lip);
+    padding: 0 2px;
+    padding-top: 7px;
+    font-size: var(--t-s);
+    line-height: 0.98;
+    text-align: center;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+    transition: opacity 0.2s;
+
+}
+
+
+.sf-row strong {
+
+    display: block;
+    font-size: var(--t-l);
+    font-feature-settings: "tnum", "lnum";
+    font-weight: 600;
+    line-height: 0.88;
+
+}
+
+
+.sf-row strong small {
+
+    margin-left: 0.05em;
+    color: var(--chalk-2);
+    font-size: 0.6em;
+
+}
+
+
+.sf-row b {
+
+    font-weight: 600;
+
+}
+
+
+.sf-row li:first-child strong {
+
+    font-size: 1.75rem;
+
+}
+
+
+.sf-row li:first-child b:not(.long) {
+
+    font-size: var(--t-m);
+
+}
+
+
+.sf-row b span {
+
+    white-space: nowrap;
+
+}
+
+
+/* pointed at, or called: a red line under the name, and it comes a little forward */
+.sf-row b {
+
+    background: linear-gradient(var(--signal), var(--signal)) 0 100% / 0 2px no-repeat;
+    transition: background-size 0.15s;
+
+}
+
+
+.sf-row :is(a:hover, a:focus-visible, .called a) b {
+
+    background-size: 100% 2px;
+
+}
+
+
+.sf-row a:is(:hover, :focus-visible) img {
+
+    transform: scale(1.05);
+
+}
+
+
+.sf-row a:focus-visible img {
+
+    outline: 2px solid var(--signal);
+
+}
+
+
+.sf .sf-row a:focus-visible {
+
+    outline: none;
+
+}
+
+
+.calling .sf-row li:not(.called) :is(img, i),
+.sf-shelf.out :is(img, i) {
+
+    filter: brightness(0.35) saturate(0.4);
+
+}
+
+
+.calling .sf-row li:not(.called) a > span,
+.sf-shelf.out a > span {
+
+    opacity: 0.4;
+
+}
+
+
+/* ------------------------------------------------------------ at its left: what is on it */
+
+.sf-side {
+
+    position: absolute;
+    z-index: 1;
+    inset: 0.75rem auto auto 1.25rem;
+    display: grid;
+    justify-items: start;
+    gap: 0.1rem;
+
+}
+
+
+.sf .sf-name {
+
+    padding: 0.2rem 0;
+    font-size: var(--t-l);
+    line-height: 1.1;
+
+}
+
+
+/* (a finger needs more than the word) */
+.sf-name::after {
+
+    content: "";
+    position: absolute;
+    inset: -0.75rem -1rem 0 -1.25rem;
+    height: 44px;
+
+}
+
+
+.sf-name b {
+
+    border-bottom: 1px solid var(--chalk-3);
+    font-weight: 600;
+
+}
+
+
+.sf-name:hover b {
+
+    border-color: var(--signal);
+
+}
+
+
+.sf-side small {
+
+    color: var(--chalk-2);
+    font-size: var(--t-s);
+
+}
+
+
+.sf-steps {
+
+    display: flex;
+    gap: 0.25rem;
+    margin-top: 0.4rem;
+
+}
+
+
+/* (four shelves are lower: clear of the label of the red line) */
+.by-type .ls-step {
+
+    width: 2.1rem;
+
+}
+
+
+.whole .sf-steps {
+
+    visibility: hidden;
+
+}
+
+
+/* one is picked: it comes forward, the others stay behind in the dark */
+.picking .sf-row li:not(.picked) :is(img, i) {
+
+    filter: brightness(0.16) saturate(0.4);
+
+}
+
+
+.picking .sf-row li:not(.picked) a > span,
+.picking :is(.sf-side, .sf-even) {
+
+    opacity: 0;
+
+}
+
+
+.picking .picked img {
+
+    z-index: 3;
+    transform: scale(1.18);
+
+}
+
+
+/* ------------------------------------------------------------ narrower: the prices take a row of their own */
+
+@media (max-width: 1320px) {
+
+    .sf-tabs {
+
+        grid-row: 2;
+        grid-column: 1 / -1;
+        justify-content: start;
+
+    }
+
+}
+
+
+@media (max-width: 639px) {
+
+    .sf {
+
+        --gap: 10px;
+        --side: 0px;
+        --least: 68px;
+
+    }
+
+
+    /* (the four side by side: whose picture it is stands on the shelf) */
+    .sf-tabs {
+
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        gap: 0;
+
+    }
+
+
+    .sf-tabs a {
+
+        justify-content: center;
+        gap: 0.4rem;
+        padding: 0 !important;
+
+    }
+
+
+    .sf-tabs img {
+
+        width: 30px;
+        height: 30px;
+
+    }
+
+
+    .sf-tabs small {
+
+        display: none;
+
+    }
+
+
+    .sf-side {
+
+        inset: 0 0.75rem auto;
+        display: flex;
+        align-items: baseline;
+        gap: 0.5rem;
+        height: 26px;
+
+    }
+
+
+    .sf .sf-name {
+
+        padding: 0;
+        font-size: var(--t-m);
+
+    }
+
+
+    .sf-steps {
+
+        display: none;
+
+    }
+
+
+    .sf-row {
+
+        -webkit-mask-image: none;
+        mask-image: none;
+
+    }
+
+
+    .sf-row::before,
+    .sf-row::after {
+
+        flex-basis: 6px;
+
+    }
+
+
+    .sf-row a > span {
+
+        padding-top: 6px;
+        font-size: 0.8125rem;
+
+    }
+
+
+    .sf-row strong {
+
+        font-size: 1.25rem;
+
+    }
+
+
+    .sf-row li:first-child strong {
+
+        font-size: var(--t-l);
+
+    }
+
+
+    .sf-row li:first-child b:not(.long) {
+
+        font-size: var(--t-s);
+
+    }
+
+
+    .sf-shelf::before {
+
+        left: 0;
+
+    }
+
+
+    .sf-even {
+
+        right: 0.75rem;
+        bottom: auto;
+        top: 13px;
+        font-size: var(--t-s);
+
+    }
+
+
+    /* (no space at the line itself: the label brings a piece of it) */
+    .sf-even::before {
+
+        content: "";
+        display: inline-block;
+        width: 1.1rem;
+        height: 2px;
+        margin-right: 0.35rem;
+        background: var(--signal);
+        vertical-align: 0.3em;
+
+    }
+
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    .sf,
+    .sf * {
+
+        animation: none !important;
+        transition: none !important;
+
+    }
+
+}

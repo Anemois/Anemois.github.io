@@ -1,0 +1,968 @@
+/* The pros' report in godot.html (report.js): the heroes they play on stones as high as they win, and under them the builds, items, pairs and players.
+   The stone is the item shelf's photograph, the wall the room's, or a dark one until it is there. The head and the foot are the shelf's (rack.css). */
+
+
+.rp {
+
+    /* a hero's place, the part of a stone with the words, a point of win rate, and how many of them a stone goes up and down (MOST in papers/report.js) */
+    --wide: clamp(6.4rem, 9.6vw, 10.4rem);
+    --words: 6.4rem;
+    --point: clamp(5px, 0.8vh, 8.5px);
+    --most: 12;
+
+}
+
+
+.rp .rp-head {
+
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 1.25rem;
+
+}
+
+
+.rp-page {
+
+    position: relative;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(243 240 233 / 0.3) transparent;
+    transform-origin: 0 0;
+    transition: opacity 0.15s;
+
+}
+
+
+body:not([data-room="ready"]) .rp-page {
+
+    background: radial-gradient(ellipse at 45% 20rem, #48484a, #161617 80%);
+
+}
+
+
+.rp-page.empty > * {
+
+    visibility: hidden;
+
+}
+
+
+.changing .rp-page {
+
+    opacity: 0.45;
+
+}
+
+
+/* on a walk it lies on the wall, and isn't there while that can't be seen */
+.rp.bent .rp-page {
+
+    overflow: hidden;
+    will-change: transform;
+
+}
+
+
+.rp.bent .rp-page:not(.laid) {
+
+    visibility: hidden;
+
+}
+
+
+.rp :is(b, strong, h3) {
+
+    font-weight: 600;
+
+}
+
+
+.rp :is(ol, ul, h3, p) {
+
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+}
+
+
+.rp small {
+
+    color: var(--chalk-2);
+    font-size: var(--t-s);
+
+}
+
+
+.rp .rp-page .low {
+
+    color: var(--chalk-2);
+
+}
+
+
+.rp-page a:is(:hover, :focus-visible) b,
+.rp-page :is(h3, p, b, th) a:is(:hover, :focus-visible) {
+
+    text-decoration: underline var(--signal) 3px;
+    text-underline-offset: 0.16em;
+
+}
+
+
+.rp-page img[data-src] {
+
+    transition: opacity 0.15s;
+
+}
+
+
+.rp-page img[data-src]:not(.in) {
+
+    opacity: 0;
+
+}
+
+
+/* ------------------------------------------------------------ whom they play, and as high as they win */
+
+.rp-top {
+
+    position: relative;
+
+}
+
+
+.rp-row {
+
+    display: flex;
+    align-items: end;
+    gap: 0.75rem;
+    height: calc(var(--wide) * 1.36 + var(--words) + var(--most) * 2 * var(--point) + 0.25rem);
+    padding: 0 1.25rem !important;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    border-bottom: 8px solid #0d0d0e;
+
+}
+
+
+.rp-row li {
+
+    flex: none;
+    width: var(--wide);
+
+}
+
+
+.rp-row a {
+
+    display: block;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+
+}
+
+
+.rp-row img {
+
+    display: block;
+    width: 94%;
+    height: auto;
+    aspect-ratio: 136 / 185;
+    margin: 0 auto;
+    filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.6));
+
+}
+
+
+.rp-stone {
+
+    display: flex;
+    flex-direction: column;
+    justify-content: end;
+    box-sizing: border-box;
+    height: calc(var(--words) + (var(--most) + var(--p)) * var(--point));
+    padding-bottom: 0.6rem;
+    /* (a high stone goes on beneath the photograph, in its own grey) */
+    background: linear-gradient(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5) 80%), linear-gradient(transparent calc(var(--wide) * 0.9), #5a5a5a calc(var(--wide) * 1.45)), url("../../web/shelf-block.webp") 50% 0 / 100% auto no-repeat #5a5a5a;
+    box-shadow: 0 0 12px rgb(0 0 0 / 0.55);
+    line-height: 1.12;
+    text-align: center;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
+
+}
+
+
+.rp-stone strong {
+
+    font-size: 2.75rem;
+    line-height: 0.95;
+
+}
+
+
+.rp-stone strong small {
+
+    font-size: 0.5em;
+
+}
+
+
+.rp-stone b {
+
+    font-size: 1.25rem;
+    white-space: nowrap;
+
+}
+
+
+/* the pros' own average, across the wall and over the stones; before a hero nothing lies */
+.rp-even {
+
+    position: absolute;
+    inset: auto 0 calc(8px + var(--words) + var(--most) * var(--point));
+    height: 2px;
+    margin-bottom: -1px !important;
+    background: var(--signal);
+    pointer-events: none;
+
+}
+
+
+.rp-row img {
+
+    position: relative;
+    z-index: 1;
+
+}
+
+
+.rp-order {
+
+    position: absolute;
+    top: 0.75rem;
+    left: 1.25rem;
+    color: var(--chalk-2);
+    font-size: var(--t-s);
+
+}
+
+
+.rp-even span {
+
+    position: absolute;
+    right: 0;
+    bottom: 2px;
+    z-index: 2;
+    padding: 0.1rem 1.25rem 0.1rem 0.5rem;
+    background: rgb(var(--night) / 0.8);
+    color: #ff7a66;
+    font-size: var(--t-s);
+
+}
+
+
+/* one is chosen: the others stay behind */
+.chosen .rp-row a:not([aria-current], :hover, :focus-visible) :is(img, .rp-stone) {
+
+    filter: brightness(0.5) saturate(0.6);
+
+}
+
+
+.rp-row a[aria-current] b {
+
+    text-decoration: underline var(--signal) 3px;
+    text-underline-offset: 0.16em;
+
+}
+
+
+.rp-top .ls-step {
+
+    position: absolute;
+    z-index: 3;
+    bottom: calc(var(--words) + 1rem);
+    left: 0.5rem;
+    background: rgb(var(--night) / 0.86);
+
+}
+
+
+.rp-top .ls-step[data-way="1"] {
+
+    right: 0.5rem;
+    left: auto;
+
+}
+
+
+.rp-top .ls-step:disabled {
+
+    visibility: hidden;
+
+}
+
+
+/* ------------------------------------------------------------ the builds */
+
+.rp-more {
+
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.25rem;
+    padding: 1.25rem 1.25rem 2.25rem;
+    background: rgb(var(--night) / 0.8);
+
+}
+
+
+.rp h3 {
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 1.25rem;
+    margin-bottom: 0.9rem;
+    font-size: var(--t-l);
+
+}
+
+
+.rp h3 a {
+
+    padding: 0.4rem 0;
+    color: var(--chalk-2);
+    font-size: var(--t-m);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
+
+}
+
+
+.rp-builds {
+
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.6rem 2.25rem;
+    align-items: start;
+
+}
+
+
+.rp-who {
+
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 0.75rem;
+
+}
+
+
+.rp-who img {
+
+    width: 3.4rem;
+    height: auto;
+    aspect-ratio: 136 / 185;
+
+}
+
+
+.rp-who strong {
+
+    padding-bottom: 0.3rem;
+    font-size: var(--t-2xl);
+    line-height: 0.8;
+
+}
+
+
+.rp-who strong small {
+
+    font-size: 0.5em;
+
+}
+
+
+.rp-who p {
+
+    padding-bottom: 0.2rem;
+    line-height: 1.15;
+
+}
+
+
+.rp-who :is(b, p small) {
+
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+}
+
+
+.rp :is(.rp-who button, .rp-again) {
+
+    align-self: center;
+    height: 2.75rem;
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.12);
+    font-size: var(--t-s);
+    line-height: 1.1;
+    cursor: pointer;
+
+}
+
+
+.rp-who button b {
+
+    display: block;
+
+}
+
+
+.rp :is(.rp-who button, .rp-again):hover {
+
+    background: rgb(255 255 255 / 0.22);
+
+}
+
+
+.rp-goods {
+
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 4px;
+
+}
+
+
+.rp-goods a:is(:hover, :focus-visible) {
+
+    outline: 2px solid var(--signal);
+
+}
+
+
+.rp .goods {
+
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+
+}
+
+
+.rp details summary {
+
+    width: max-content;
+    padding: 0.75rem 0.5rem 0.4rem 0;
+    color: var(--chalk-2);
+    font-size: var(--t-s);
+    cursor: pointer;
+
+}
+
+
+.rp details summary:hover {
+
+    color: var(--chalk);
+
+}
+
+
+/* unfolded it is a sheet of paper, as in a file */
+.rp details .case {
+
+    padding: 0.9rem 1rem 1.1rem;
+    background: var(--paper);
+    color: var(--ink);
+
+}
+
+
+.rp .case h4 {
+
+    margin: 0.9rem 0 0.4rem;
+    font-size: var(--t-m);
+    font-weight: 600;
+
+}
+
+
+.rp .case a {
+
+    color: inherit;
+
+}
+
+
+/* ------------------------------------------------------------ what they buy, with whom, and who they are */
+
+.rp-habits {
+
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.25rem;
+
+}
+
+
+.rp-items {
+
+    display: grid;
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    gap: 1rem 0.75rem;
+
+}
+
+
+.rp-items strong {
+
+    display: block;
+    margin-top: 0.4rem;
+    font-size: var(--t-l);
+    line-height: 1.1;
+
+}
+
+
+.rp-items b {
+
+    display: block;
+    margin: 0.1rem 0 0.15rem;
+    font-size: 1rem;
+    line-height: 1.05;
+
+}
+
+
+.rp-items small {
+
+    display: block;
+    line-height: 1.2;
+
+}
+
+
+.rp-items small:not(.low) {
+
+    color: var(--chalk);
+
+}
+
+
+.rp-two {
+
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2.25rem;
+
+}
+
+
+.rp-list li {
+
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    height: 3.5rem;
+    border-bottom: 1px solid rgb(243 240 233 / 0.1);
+
+}
+
+
+.rp-list li:has(> img) {
+
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+
+}
+
+
+.rp-list li > img + img {
+
+    margin-left: -0.6rem;
+
+}
+
+
+.rp-list img {
+
+    display: block;
+    align-self: end;
+    width: 38px;
+    height: 52px;
+
+}
+
+
+.rp-faces {
+
+    display: flex;
+    align-self: end;
+    width: 118px;
+    gap: 2px;
+
+}
+
+
+.rp-list b {
+
+    display: block;
+    overflow: hidden;
+    font-size: 1.25rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+}
+
+
+.rp-list strong {
+
+    font-size: var(--t-l);
+
+}
+
+
+/* ------------------------------------------------------------ every hero in numbers */
+
+.rp-table {
+
+    overflow: auto hidden;
+
+}
+
+
+.rp table {
+
+    width: min(100%, 64rem);
+    border-collapse: collapse;
+    font-size: var(--t-m);
+
+}
+
+
+.rp :is(th, td) {
+
+    height: 2.25rem;
+    padding: 0 1rem 0 0;
+    border-bottom: 1px solid rgb(243 240 233 / 0.1);
+    font-weight: 600;
+    text-align: right;
+    white-space: nowrap;
+
+}
+
+
+.rp th:first-child {
+
+    text-align: left;
+
+}
+
+
+.rp thead a {
+
+    display: inline-block;
+    padding: 0.8rem 0 0.5rem;
+    border-bottom: 3px solid transparent;
+    color: var(--chalk-2);
+    font-size: var(--t-s);
+
+}
+
+
+.rp [aria-sort] a {
+
+    border-color: var(--signal);
+    color: var(--chalk);
+
+}
+
+
+.rp polyline {
+
+    fill: none;
+    stroke: var(--chalk-2);
+    stroke-width: 1.6;
+
+}
+
+
+/* ------------------------------------------------------------ narrower */
+
+@media (max-width: 1320px) {
+
+    .rp-builds {
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    }
+
+
+    .rp-items {
+
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+
+    }
+
+}
+
+
+@media (max-width: 1100px) {
+
+    /* the groups and the time have a row of their own */
+    .rp .rp-head {
+
+        grid-template-columns: auto auto minmax(0, 1fr);
+
+    }
+
+
+    .rp .rp-head h2 {
+
+        grid-column: 2 / -1;
+
+    }
+
+
+    .rp .rp-groups {
+
+        grid-row: 2;
+        grid-column: 1 / 3;
+        justify-content: start;
+
+    }
+
+
+    .rp .rp-ranges {
+
+        grid-row: 2;
+        grid-column: 3;
+
+    }
+
+}
+
+
+@media (max-width: 760px) {
+
+    .rp :is(.rp-builds, .rp-two) {
+
+        grid-template-columns: minmax(0, 1fr);
+
+    }
+
+}
+
+
+@media (max-width: 639px) {
+
+    .rp {
+
+        --words: 5.6rem;
+
+    }
+
+
+    .rp .rp-head {
+
+        gap: 0 0.5rem;
+        padding: 0.5rem 0.75rem 0;
+
+    }
+
+
+    .rp .rp-head h2 em {
+
+        display: none;
+
+    }
+
+
+    .rp .ls-ranks {
+
+        gap: 0;
+
+    }
+
+
+    .rp .ls-ranks a {
+
+        padding: 0.8rem 0.5rem 0.5rem;
+        font-size: 1rem;
+
+    }
+
+
+    .rp .rp-groups {
+
+        margin-left: -0.5rem;
+
+    }
+
+
+    .rp .rp-ranges {
+
+        margin-left: 0.75rem;
+
+    }
+
+
+    .rp-ranges a span {
+
+        display: none;
+
+    }
+
+
+    .rp-ranges a::first-letter {
+
+        text-transform: uppercase;
+
+    }
+
+
+    .rp-row {
+
+        gap: 0.5rem;
+        padding: 0 0.75rem !important;
+
+    }
+
+
+    .rp-stone strong {
+
+        font-size: 2.25rem;
+
+    }
+
+
+    .rp-stone b {
+
+        font-size: var(--t-m);
+
+    }
+
+
+    .rp-even span {
+
+        padding-right: 0.75rem;
+
+    }
+
+
+    .rp-more {
+
+        padding: 1rem 0.75rem 2rem;
+
+    }
+
+
+    .rp-goods {
+
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+
+    }
+
+
+    .rp-goods a:nth-child(n + 8) {
+
+        display: none;
+
+    }
+
+
+    .rp-items {
+
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    }
+
+
+    .rp-table {
+
+        margin-right: -0.75rem;
+
+    }
+
+
+    .rp thead th:first-child,
+    .rp tbody th {
+
+        position: sticky;
+        left: 0;
+        background: #131314;
+
+    }
+
+}
+
+
+/* a phone on its side: all of a stone in one look */
+@media (max-height: 480px) and (min-width: 640px) {
+
+    .rp {
+
+        --wide: 5.5rem;
+        --words: 5.4rem;
+        --point: 3px;
+
+    }
+
+
+    .rp .rp-head {
+
+        grid-template-columns: auto minmax(0, 1fr) auto auto;
+
+    }
+
+
+    .rp .rp-head h2 {
+
+        grid-column: auto;
+
+    }
+
+
+    .rp .rp-head h2 em,
+    .rp :is(.rp-order, .ls-step) {
+
+        display: none;
+
+    }
+
+
+    .rp :is(.rp-groups, .rp-ranges) {
+
+        grid-row: auto;
+        grid-column: auto;
+
+    }
+
+
+    .rp-stone strong {
+
+        font-size: 2.25rem;
+
+    }
+
+
+    .rp-stone b {
+
+        font-size: var(--t-s);
+
+    }
+
+}

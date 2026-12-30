@@ -14,6 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawn} from "node:child_process";
 import {fileURLToPath} from "node:url";
+import {packProblems} from "./deadlock/packed.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITE_PORT = Number(process.env.SITE_PORT ?? 8765);
@@ -41,6 +42,10 @@ const site = http.createServer((req, res) => {
 
     if(fs.existsSync(file) && fs.statSync(file).isDirectory())
         file = path.join(file, "index.html");
+
+    // the Deadlock page runs on packed files; with ?src it runs on the sources
+    if(file === path.join(root, "deadlock", "index.html") && !url.searchParams.has("src"))
+        packProblems(root).forEach(problem => console.log(`${problem}, or open the page with ?src`));
 
     fs.readFile(file, (error, body) => {
 

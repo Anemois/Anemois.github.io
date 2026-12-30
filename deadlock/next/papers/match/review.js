@@ -4,61 +4,20 @@
 // matches.js soulsGraph, objectivesCard), whose words and numbers it keeps. Data in, HTML out; no 3D.
 // `pick`: the account id of the player picked; their mistakes and fights are all that is shown.
 
-import { esc, num, mmss, short } from "../file/parts.js";
+import { esc, mmss, short } from "../file/parts.js";
 import { print } from "../hero/card.js";
 import { TEAMS } from "../matches/screen.js";
 import { SURE } from "../../match/mistakes.js";
-import { LEAD_HELD, LEAD_SHARE } from "../../match/numbers.js";
-import { OBJ_SOULS } from "../../match/structures.js";
-import { REJUV_FOR } from "../../match/decided.js";
-import { ALONE_M } from "../../match/fights.js";
+import { REJUV_FOR, bestFight } from "../../match/decided.js";
+import { boardLink, objNames, notesOf, factsOf, souls, picker } from "./words.js";
+
+export { boardLink, objNames, picker };
 
 const sureTag = (k) => `<span class="sure s-${k}">${SURE[k]}</span>`;
-const pct = (x) => `${Math.round(x * 100)}%`;
-const souls = (x) => `≈${short(Math.round(x / 50) * 50)}`;
-const times = (n) => (n === 1 ? "once" : `${n} times`);
-const list = (names) => names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0] || "";
 const team = (t) => `<span class="t${t}">${esc(TEAMS[t])}</span>`;
 const fig = (value, label, sub = "") => `<div class="rv-fig"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
 const face = (H) => `<i class="rv-face">${print(H?.icon)}<b aria-hidden="true">${esc((H?.name || "?").slice(0, 2))}</b></i>`;
 const block = (title, body, cls = "") => `<section class="block rv ${cls}"><h3>${title}</h3>${body}</section>`;
-
-// a time that leads to that second on the map table, a few seconds before it, with the heroes in it marked
-// and a line back to the finding; `F.A.paths` false: plain text. The desk gives `F.boardAddress`, which keeps
-// the player picked and the shelf the reel came from.
-export function boardLink(F) {
-
-    if(!F.A?.paths || !F.board)
-        return null;
-    return (t, c, slots = []) => {
-
-        const at = Math.max(0, Math.round(t)), m = [...new Set(slots)];
-        if(F.boardAddress)
-            return F.boardAddress(at, c, m);
-        const q = new URLSearchParams({ tab: "board", t: at, c });
-        if(m.length)
-            q.set("m", m.join("."));
-        return `#/match/${F.id}?${q}`;
-
-    };
-
-}
-
-
-// the objectives in a stretch, named once each with a count: "2 Guardians and the Mid Boss"
-function objNames(objs) {
-
-    const n = {};
-    for(const o of objs)
-        n[o.name] = (n[o.name] || 0) + 1;
-    return list(Object.entries(n).map(([k, c]) => (c > 1 ? `${c} ${k}${k.endsWith("s") ? "es" : "s"}` : `the ${k}`)));
-
-}
-
-
-// the winner's best fight in the turning point, or null
-const bestFight = (A) => A.turn?.fights.filter((f) => f.winner === A.won).sort((a, b) => b.list.length - a.list.length)[0] || null;
-
 
 // what the winner did in the turning point, as words: "won a 4-for-1 fight at 21:30, then took the Mid Boss"
 function turnWords(A) {
@@ -66,12 +25,13 @@ function turnWords(A) {
     const T = A.turn, won = A.won;
     if(!T)
         return "pulled ahead steadily";
-    const fight = bestFight(A), took = T.objectives.filter((o) => o.by === won);
+    // only what fell once the fight had begun came of it
+    const fight = bestFight(A), all = T.objectives.filter((o) => o.by === won), after = fight ? all.filter((o) => o.t >= fight.start) : all, before = all.filter((o) => !after.includes(o));
     const fightText = fight ? `won a ${fight.lost[1 - won]}-for-${fight.lost[won]} fight at ${mmss(fight.start)}${fight.size ? `, ${fight.size[won]} heroes against ${fight.size[1 - won]}` : ""}` : "";
     return {
-        "fight-objective": `${fightText}, then took ${objNames(took)}`,
+        "fight-objective": `${before.length ? `took ${objNames(before)}, then ` : ""}${fightText}${after.length ? `, then took ${objNames(after)}` : ""}`,
         fight: fightText,
-        objective: `took ${objNames(took)}`,
+        objective: `took ${objNames(all)}`,
         picks: `picked off ${T.kills[won]} heroes for ${T.kills[1 - won]}`,
         farm: "pulled ahead on farm, without winning a fight",
     }[T.kind];
@@ -191,28 +151,7 @@ export function decidedSheet(F) {
         fig(`${A.fightsWon[won].won} / ${A.fightsWon[1 - won].won}`, "Fights won", `${A.fightsWon[won].converted} / ${A.fightsWon[1 - won].converted} turned into objectives`) +
         fig(A.objectives.filter((o) => o.by === won && !o.boss).length + " / " + A.objectives.filter((o) => o.by !== won && !o.boss).length, "Objectives taken", `${esc(TEAMS[won])} / ${esc(TEAMS[1 - won])}`) +
         `</div>`;
-    const note = (body, why, sure) => `<li>${body} <span class="dim">${why}</span> ${sureTag(sure)}</li>`;
-    const idle = A.idle.map((x) => note(`${team(x.team)} led by ${LEAD_HELD / 1000}k+ (${LEAD_SHARE * 100}%+ of the other team's souls) from ${at(x.from, "idle")} to ${mmss(x.to)}, up to ${short(x.peak)}, and took no objective.`,
-        "Push side waves into their Guardians or Walkers while ahead: a lead you don't use shrinks, because kills on your team are worth more to the side that is behind.", "likely"));
-    const unconverted = [0, 1].filter((t) => A.fightsWon[t].won >= 3 && A.fightsWon[t].converted <= A.fightsWon[t].won / 3).map((t) =>
-        note(`${team(t)} won ${A.fightsWon[t].won} fights and took an objective after ${A.fightsWon[t].converted ? "only " + A.fightsWon[t].converted : "none"} of them.`,
-            "After a won fight the enemy is a hero or more short until they respawn (38 s at 20:00, up to 90 s late): push the nearest Guardian or Walker with the wave, or take the Mid Boss.", "likely"));
-    const freeBoss = (A.freeBoss || []).map((b) => note(`${team(1 - b.by)} let ${team(b.by)} take the Mid Boss at ${at(b.t, "boss", [], 20)} with nobody dying around it, ${b.alive[1 - b.by]} heroes up against ${b.alive[b.by]}.`,
-        "Contest it unless outnumbered: heroes in the pit take damage, and the Rejuvenator gives extra lives for the next fights. If it can't be reached, take a Walker at the same time.", "maybe"));
-    const stolen = (A.stolen || []).map((b) => note(`${team(1 - b.by)} killed the Mid Boss at ${at(b.t, "boss", [], 20)} and ${team(b.by)} took the Rejuvenator.`,
-        "Kill it only with the pit held, and grab the Rejuvenator straight away: whoever picks it up gets the extra lives, not whoever landed the kill.", "sure"));
-    const rejuv = (A.rejuv || []).map((r) => note(`${team(r.by)} took the Rejuvenator at ${at(r.t, "rejuv")} and no structure fell to them in the ${REJUV_FOR / 60} minutes it lasted` +
-        `${!r.deaths[0] && !r.deaths[1] ? ", while nobody died" : `, while ${r.deaths[0] ? `they died ${times(r.deaths[0])}` : "none of them died"} and ${team(1 - r.by)} ${r.deaths[1] ? `died ${times(r.deaths[1])}` : "lost nobody"}`}` +
-        `${r.against.length ? ` and took ${objNames(r.against.map((name) => ({ name })))}` : ""}.`,
-    "Push with it up: each revive brings a hero back where they fell after 3 s, so a fight at an enemy Walker or Base Guardian costs far less than usual. Go for the nearest Walker, or the base once the Walkers are down.", r.sure));
-    const outnumbered = (A.short || []).map((x, t) => ({ ...x, t })).filter((x) => x.short.length >= 2 && x.short.length * 2 >= x.lost).map((x) =>
-        note(`${team(x.t)} lost ${x.short.length === x.lost ? (x.lost === 2 ? "both" : "all " + x.lost) : `${x.short.length} of ${x.lost}`} fights after the lanes with fewer heroes there than the enemy: ` +
-            `${list(x.short.map((f) => `${f.own} against ${f.foe} at ${at(f.t, "fight", f.slots)}${f.away ? ` with ${f.away} away` : ""}`))}.`,
-        "Move to objectives and into enemy jungle as a group, and back off when heroes are missing until they are there: a hero short, a fight is much harder to win, and each death gives the enemy a respawn's time to push.", "likely"));
-    const left = [0, 1].map((t) => (A.left || []).filter((x) => x.team === t)).filter((l) => l.length).map((l) =>
-        note(`${team(l[0].team)} played ${l.length > 1 ? `${l.length} heroes` : "a hero"} short from ${list(l.map((x) => mmss(x.t)))}, after ${l.length > 1 ? `${l.length} of its players` : "one of its players"} left the match.`,
-            "From then on the game was uneven: fights it lost a hero short aren't read as grouping mistakes, and nobody who left is judged on farm or items.", "sure"));
-    const notes = [...left, ...idle, ...unconverted, ...outnumbered, ...freeBoss, ...stolen, ...rejuv].join("");
+    const notes = notesOf(A, { at, team }).map((x) => `<li>${x.body} <span class="dim">${x.why}</span> ${sureTag(x.sure)}</li>`).join("");
     return head + block("Souls lead", soulsGraph(F.graph, A, toBoard) +
         `<p class="sg-key"><i class="k-turn"></i>Turning point <i class="k-fight"></i>Fight won <i class="k-tick"></i>Objective or Mid Boss</p>`, "rv-souls") + facts +
         (notes ? block("What else the match shows", `<ul class="rv-notes">${notes}</ul>`) : "") + objectives(F);
@@ -221,36 +160,6 @@ export function decidedSheet(F) {
 
 
 // ------------------------------------------------------------------ mistakes
-
-// facts behind one mistake, as short numbers; at(t, case) turns a time into a link to the board
-function factsOf(m, I, at = (t) => mmss(t)) {
-
-    const fell = (o) => `${esc(o.name)} fell ${mmss(o.t)}${o.alive ? ` with your team ${o.alive[m.team]} up against ${o.alive[1 - m.team]}` : ""}${OBJ_SOULS[o.name] ? `, ${num(OBJ_SOULS[o.name])} souls to them` : ""}`;
-    const ally = (d) => d.ally == null ? "" : `closest teammate ${Math.round(d.ally)} m${d.ally <= ALONE_M && d.allyFought ? ", fighting too" : ""}`;
-    const deathList = (ds) => ds.map((d) => {
-
-        const notes = [d.own != null ? `${d.own} against ${d.foe}` : "", ...(d.fell || []).map(fell), ally(d)].filter(Boolean);
-        return `${at(d.t, "death")}${notes.length ? ` (${notes.join("; ")})` : ""}`;
-
-    }).join(", ");
-    const dropped = (ds) => ds.reduce((n, d) => n + d.drop, 0), missed = (ds) => ds.reduce((n, d) => n + d.missed, 0);
-    switch(m.key) {
-
-        case "dead-objective":
-            return `Died ${deathList(m.deaths)}. Dropped ${short(dropped(m.deaths))} souls, missed about ${short(Math.round(missed(m.deaths) / 50) * 50)} while dead.`;
-        case "lane":
-            return `${short(m.mine)} souls against ${short(m.theirs)}; last hits ${Math.round(m.lh)} against ${Math.round(m.foeLh)}${m.laneDeaths ? `; ${m.laneDeaths} death${m.laneDeaths > 1 ? "s" : ""}` : ""}.`;
-        case "farm":
-            return `${Math.round(m.perMin)} souls a minute; ${m.vsTypical ? "typical player" : "lobby median"} ${Math.round(m.base)}, your team's median ${Math.round(m.teamMed)}. After 9:00: jungle ${Math.round(m.jungle)} a minute (lobby ${Math.round(m.jungleMed || 0)}), troopers ${Math.round(m.lane)} (lobby ${Math.round(m.laneMed || 0)}).` +
-                (m.farmTime != null && m.farmTimeMed != null ? ` From 10:00: farming ${pct(m.farmTime)} of your time alive (teammates' median ${pct(m.farmTimeMed)}), out of combat ${pct(m.outTime)}.` : "");
-        case "unspent":
-            return m.list.map((x) => `${at(x.t, "unspent")}: ${short(x.souls)} unspent; next buy <span class="rv-item" title="${esc(I(x.item).name)}">${esc(I(x.item).name)}</span> at ${mmss(x.bought)}`).join("<br>");
-
-    }
-    return "";
-
-}
-
 
 // the name a player of the analysis goes by: their account's, else the hero's
 const nameOf = (F, P) => F.teams[P.team]?.players.find((p) => p.slot === P.slot && p.hero === P.hero_id)?.name || null;
@@ -376,19 +285,6 @@ export function fightsSheet(F, { H }, pick = null) {
     const title = me ? `The fights ${esc(nameOf(F, me) || heroOf(me.slot)?.name || "the player")} was in` : "Every fight";
     return block(title, strip + `<p class="fl-key"><span class="t0">${esc(TEAMS[0])}</span> fallen · <span class="t1">${esc(TEAMS[1])}</span> fallen</p>` +
         (rows ? `<ol class="fl-list">${rows}</ol>` : `<p class="nothing">No fight of two deaths or more.</p>`), "rv-fights");
-
-}
-
-
-// the player picker: everyone in the match with an account, each option the address of the same sheet
-// with them picked; `addressOf(account | null)`
-export function picker(F, pick, addressOf, H) {
-
-    if(!F.teams.some((t) => t.players.some((p) => p.account)))
-        return "";
-    const opt = (p) => `<option value="${esc(addressOf(p.account))}"${p.account === pick ? " selected" : ""}>${esc(p.name || "Account " + p.account)} · ${esc(H(p.hero).name)}</option>`;
-    return `<label class="rv-pick"><span>Player</span><select data-filter aria-label="Player"><option value="${esc(addressOf(null))}"${pick ? "" : " selected"}>Everyone</option>` +
-        [0, 1].map((t) => `<optgroup label="${TEAMS[t]}">${F.teams[t].players.filter((p) => p.account).map(opt).join("")}</optgroup>`).join("") + `</select></label>`;
 
 }
 

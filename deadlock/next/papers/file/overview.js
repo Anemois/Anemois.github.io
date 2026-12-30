@@ -2,42 +2,48 @@
 // climb, places in the lobby and game lengths. The same figures as today's Overview tab.
 
 import { rankName } from "../folders.js";
+import { early, climbOf } from "../../data/playerfile.js";
 import { esc, pct, dec, r0, kda, day, mmss, short, grade, tone, matchLink, fig, figs, block, scoreBlock, findings, trend, heroForm, places, lengths } from "./parts.js";
 
 
-export function overviewSheet({ P, A, rows, hist, H }) {
+export function overviewSheet({ P, A, rows, H, state }) {
 
     const wins = rows.filter((r) => r.won).length;
     const k = rows.reduce((n, r) => n + r.kills, 0), d = rows.reduce((n, r) => n + r.deaths, 0), a = rows.reduce((n, r) => n + r.assists, 0);
-    const top = `<div class="lead">${scoreBlock(A.score, A.change)}` + figs([
+    // what is still on its way says so: a dash means that there is none
+    const scoring = early(P), placing = scoring || P.waits.has("lobbies");
+    const top = `<div class="lead">${scoring ? `<div class="score"><span class="lbl">Score</span><p class="pending">Scoring these games</p></div>` : scoreBlock(A.score, A.change)}` + figs([
         fig("Win rate", `<span class="${tone(wins / rows.length)}">${pct(wins / rows.length, 0)}</span>`, `${wins} W · ${rows.length - wins} L`),
-        fig("Avg. place", A.place != null ? `${dec(A.place)}<small>/ 12</small>` : "–", "by score in the lobby"),
+        fig("Avg. place", A.place != null ? `${dec(A.place)}<small>/ 12</small>` : placing ? "…" : "–", "by score in the lobby"),
         fig("KDA", kda(k, d, a), `${dec(k / rows.length)} / ${dec(d / rows.length)} / ${dec(a / rows.length)}`),
-        fig("Lobby MVP", `${A.mvp}×`, `in ${rows.length} games`),
+        fig("Lobby MVP", scoring ? "…" : `${A.mvp}×`, `in ${rows.length} games`),
     ], "four") + `</div>`;
-    return top + findings(A, H) + block("Score per game", trend(A)) + block("Hero form", heroForm(A, H, 5)) +
-        block("Recent matches", matchList(rows, A, H)) + rankBlock(P, hist) + places(A) + lengths(A);
+    const matches = block("Recent matches", matchList(rows, A, H, scoring, placing)) + rankBlock(P, climbOf(P, state).reverse());
+    if(scoring)
+        return top + matches;
+    return top + findings(A, H) + block("Score per game", trend(A)) + block("Hero form", heroForm(A, H, 5)) + matches + places(A) + lengths(A);
 
 }
 
 
 // the last 20 detailed games, newest first; each row opens today's match page
-function matchList(rows, A, H) {
+function matchList(rows, A, H, scoring, placing) {
 
     const byId = Object.fromEntries(A.games.map((g) => [g.r.match_id, g]));
     const list = rows.slice(0, 20).map((r) => ({r, g: byId[r.match_id]})).sort((x, y) => y.r.start_time - x.r.start_time);
     return `<div class="wide"><table class="games"><thead><tr><th scope="col">Date</th><th scope="col">Hero</th><th scope="col">Result</th><th scope="col">Score</th><th scope="col">Place</th><th scope="col">K / D / A</th><th scope="col">Souls</th><th scope="col">Length</th></tr></thead><tbody>` +
         list.map(({r, g}) => `<tr class="${r.won ? "w" : "l"}"><td><a href="${matchLink(r)}">${esc(day(r.start_time))}</a></td><th scope="row">${esc(H(r.hero_id).name)}</th>` +
-            `<td><b>${r.won ? "Win" : "Loss"}</b></td><td class="${grade(g?.score)}">${r0(g?.score)}</td><td>${g?.place ? `${g.place}<small>/12</small>` : "–"}</td>` +
+            `<td><b>${r.won ? "Win" : "Loss"}</b></td><td class="${scoring ? "" : grade(g?.score)}">${scoring ? "…" : r0(g?.score)}</td><td>${g?.place ? `${g.place}<small>/12</small>` : placing ? "…" : "–"}</td>` +
             `<td>${r.kills} / ${r.deaths} / ${r.assists}</td><td>${short(r.net_worth)}</td><td>${mmss(r.duration_s)}</td></tr>`).join("") + `</tbody></table></div>`;
 
 }
 
 
 // the rank now, and the rank after each ranked game in range as a stepped line
-function rankBlock(P, hist) {
+export function rankBlock(P, ranked) {
 
-    const ranked = hist.filter((m) => m.match_mode === 4 && m.ranked_display_badge).slice(0, 30).reverse();
+    if(P.waits.has("climb") || (early(P) && ranked.some((m) => m.unsure)))
+        return block("Ranked", `<p class="rankhead"><span class="stamp">${esc(rankName(P.rank?.badge || 0))}</span></p><p class="pending">Going back through the ranked games</p>`);
     const badge = P.rank?.badge || 0;
     const won = (m) => m.match_result === m.player_team;
     const wins = ranked.filter(won).length;

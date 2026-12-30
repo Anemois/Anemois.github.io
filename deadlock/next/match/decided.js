@@ -58,6 +58,10 @@ function turnOf(w, won, fights, objectives, low, high) {
 }
 
 
+// the winner's best fight in that stretch, or null
+export const bestFight = (A) => A.turn?.fights.filter((f) => f.winner === A.won).sort((a, b) => b.list.length - a.list.length)[0] || null;
+
+
 // Leads held a while without taking any objective: [{team, from, to, peak}].
 function idleLeads(lead, objectives) {
 

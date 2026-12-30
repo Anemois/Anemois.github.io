@@ -1,9 +1,11 @@
 // The Analysis sheet: the biggest lever, deaths, thrown and turned games, souls lost to death, the
 // nightmare hero, item timing, the mistakes that repeat, when the player dies and who kills them.
-// As today's Analysis tab. `extra` (data/playerextra.js) carries the item timing and the repeats; while
-// it is on its way those two parts say so.
+// As today's Analysis tab. `extra` (data/playerextra.js) carries the repeats and the item timing: {repeats, timing}.
+// The timing is "ask" until the reader wants it (it takes up to 36 slow lookups), "asked" while it is on its
+// way, "failed", null when too few items are known, or {later}.
 
 import { deathsAndSwings } from "../../data/playerform.js";
+import { fileAddress } from "../../data/playerfile.js";
 import { esc, pct, num, short, dec, day, fmt, fig, figs, block, scoreBlock, callList } from "./parts.js";
 
 const ITEM_LEAN = 0.6; // item timing reads as a strength (or weak spot) past 60% (or under 40%) of the same build
@@ -29,10 +31,22 @@ function lever(D, A) {
 }
 
 
-export function analysisSheet({ A, H, P, extra = null }) {
+// the item timing among the findings, in each of its states
+function timingCall(T, P, state) {
+
+    if(!T)
+        return null;
+    if(T.later != null)
+        return {tag: "Item timing", text: `Core items sooner than ${pct(T.later, 0)} of players with the same build`, p: T.later * 100, bad: T.later <= 1 - ITEM_LEAN};
+    return {tag: "Item timing", p: null, text: T === "ask" ? `<a href="${fileAddress(P.id, {...state, timing: true})}" data-turn="timing">Compare with players of the same build</a>`
+        : T === "asked" ? `<span class="pending">Asking how players with the same build time their items…</span>` : "The buy times of the same build didn't come."};
+
+}
+
+
+export function analysisSheet({ A, H, P, state, extra }) {
 
     const D = deathsAndSwings(A);
-    const T = extra?.timing;
     const nm = D.nightmare;
     const i = D.minutes.indexOf(Math.max(...D.minutes));
     const top = `<div class="lead">${lever(D, A)}` + figs([
@@ -42,23 +56,17 @@ export function analysisSheet({ A, H, P, extra = null }) {
         fig("Souls lost to death", num(D.soulsLost), D.soulsLostShare != null ? `per game · ${pct(D.soulsLostShare, 0)} of your souls` : "per game"),
     ], "four") + `</div>` + callList([
         nm && {tag: "Your nightmare", text: `${esc(H(nm.hero_id).name)}: ${nm.kills} kills on you in ${nm.games} games`, p: Math.min(100, (nm.kills / Math.max(1, D.deathCount)) * 300), bad: true},
-        T && {tag: "Item timing", text: `Core items sooner than ${pct(T.later, 0)} of players with the same build`, p: T.later * 100, bad: T.later <= 1 - ITEM_LEAN},
-        !extra && {tag: "Item timing", text: `<span class="pending">Asking how players with the same build time their items…</span>`, p: null},
+        timingCall(extra.timing, P, state),
         {tag: "Deadliest stretch", text: D.deathCount ? `${SPANS[i]}: ${D.minutes[i]} of ${D.deathCount} deaths` : "No deaths recorded", p: null},
     ]);
-    return top + repeats(extra, H, P) + `<div class="company">${deathTimes(D)}${killers(A, H)}</div>`;
+    return top + repeats(extra.repeats, H, P) + `<div class="company">${deathTimes(D)}${killers(A, H)}</div>`;
 
 }
 
 
 // the mistakes that come back across the newest games, each with its cost and its worst game
-function repeats(extra, H, P) {
+function repeats(R, H, P) {
 
-    if(!extra)
-        return block("Mistakes that repeat", `<p class="pending">Going through the lobbies of the newest games…</p>`);
-    if(extra.failed)
-        return `<p class="gap" role="status">The item timing and the lobbies didn't come, so those parts are left out.</p>`;
-    const R = extra.repeats;
     const list = R.list.filter((k) => REPEAT[k.key] && k.games >= 2);
     if(R.games < 5 || !list.length)
         return "";

@@ -1,79 +1,78 @@
-// A hero's file on the desk: the hero's numbers come from the snapshot at once, the winning builds
-// and the skill orders follow from the API and are typed in when they arrive.
+// A hero's file on the desk: one small file holds the hero's numbers, the winning builds and the skill
+// orders. What the hourly job hasn't asked yet is asked here and typed in when it arrives.
 
-import { heroState, heroFile, heroRecords, skillOrders, HERO_SHEETS } from "./data/herofile.js";
-import { heroAgainst, heroChanges } from "./data/heroagainst.js";
-import { heroPaper, heroWaiting, heroMissing } from "./papers/hero/file.js";
+import { heroState, heroFile, heroRecords, HERO_SHEETS } from "./data/herofile.js";
+import { heroAgainst } from "./data/heroagainst.js";
+import { NEEDS } from "./data/names.js";
+import * as typed from "./papers/hero/file.js";
 import { heroCard } from "./papers/hero/card.js";
+import * as look from "./papers/hero/case.js";
 
 // "lady-geist" -> "Lady geist", for a file whose hero isn't known yet
 const spoken = (slug) => slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 
-export const heroKind = ({ caseFile }) => (desk) => {
+// `art`: in the new look (godot.html)
+export const heroKind = ({ caseFile, art = false }) => (desk) => {
 
-    const state = { slug: null, rank: "all", tab: "play", F: null, A: null, live: {}, asked: 0 };
+    const paper = art ? look : { ...typed, heroCard };
+    const state = { slug: null, rank: "all", tab: "play", S: null, F: null, A: null, live: {}, asked: 0 };
+    const view = () => caseFile.see(NEEDS.hero(state.slug));
 
     // type the file at the rank in the address; `turn`: its numbers changed under the reader's hand
     function type(turn = 0) {
 
-        const S = caseFile.snapshot;
+        const v = view(), { S, L } = v;
         if(!S) {
 
-            const gone = caseFile.info.status === "none";
-            desk.type(gone ? heroMissing(spoken(state.slug), true) : heroWaiting(spoken(state.slug)));
+            const gone = v.status === "none";
+            desk.type(gone ? paper.heroMissing(spoken(state.slug), true) : paper.heroWaiting(spoken(state.slug)));
             desk.cover.innerHTML = "";
             return desk.say(gone ? "failed" : "loading");
 
         }
-        const F = heroFile(S, caseFile.lookups, state.slug, state.rank);
+        const F = heroFile(S, L, state.slug, state.rank);
         if(!F) {
 
-            desk.type(heroMissing(state.slug));
+            desk.type(paper.heroMissing(state.slug));
             desk.cover.innerHTML = "";
             return desk.say("failed");
 
         }
-        const fresh = !state.F;
+        const fresh = !state.F, news = S !== state.S;
         // the numbers of the other two sheets are read once a rank: the items' share follows the rank
-        if(fresh || F.rank !== state.F.rank || !state.A)
-            state.A = heroAgainst(S, caseFile.lookups, F);
-        state.F = F;
-        if(fresh)
-            pull(F);
-        const { hero: H, item: I } = caseFile.lookups;
-        desk.type(heroPaper(F, { H, I, live: state.live, A: state.A, tab: state.tab }), { turn, name: state.tab });
-        if(fresh || turn)
-            desk.cover.innerHTML = heroCard(F);
+        if(news || F.rank !== state.F?.rank || !state.A)
+            state.A = heroAgainst(S, L, F);
+        Object.assign(state, { F, S });
+        if(fresh || news)
+            pull(v, F);
+        desk.type(paper.heroPaper(F, { H: L.hero, I: L.item, live: state.live, A: state.A, tab: state.tab }), { turn, name: state.tab });
+        if(fresh || news || turn)
+            desk.cover.innerHTML = paper.heroCard(F);
         const { builds, orders } = state.live;
         desk.say(builds === undefined || orders === undefined ? "loading" : builds && orders ? "ready" : "partial");
 
     }
 
-    // the live records, typed in one by one as they come
-    function pull(F) {
+    // the records beside the numbers: those in the hero's file at once, the others typed in one by one
+    // as the API answers. What is there already stays until a newer answer takes its place
+    function pull(v, F) {
 
-        const asked = ++state.asked, id = F.id;
-        state.live = {};
-        const got = heroRecords({ S: caseFile.snapshot, api: caseFile.api, cache: caseFile.cache }, id);
-        // the patch lines that name the hero or their abilities; none when the notes don't come
-        const names = [F.hero.name, ...F.abilities.map((a) => a.name)];
-        const put = (k, read) => (x) => {
+        const asked = ++state.asked, { ready, live } = heroRecords(caseFile, v, F.id);
+        Object.assign(state.live, ready);
+        for(const [k, answer] of Object.entries(live))
+            answer.then((x) => {
 
-            if(asked !== state.asked)
-                return;
-            state.live[k] = read(x);
-            type();
+                if(asked !== state.asked)
+                    return;
+                state.live[k] = x;
+                type();
 
-        };
-        got.builds.then(put("builds", (x) => x));
-        got.skills.then(put("orders", (x) => x && skillOrders(x)));
-        caseFile.cache.live("patches", () => caseFile.api.get("/v1/patches")).catch(() => []).then(put("changes", (x) => heroChanges(x, names)));
+            });
 
     }
 
     return {
-        home: "line", label: "The hero",
         show(slug, query) {
 
             const { rank, tab } = heroState(query), same = slug === state.slug;
@@ -83,7 +82,7 @@ export const heroKind = ({ caseFile }) => (desk) => {
             Object.assign(state, { rank, tab });
             if(!same) {
 
-                Object.assign(state, { slug, F: null, A: null, live: {} });
+                Object.assign(state, { slug, S: null, F: null, A: null, live: {} });
                 desk.sheet.innerHTML = "";
 
             }
@@ -96,7 +95,7 @@ export const heroKind = ({ caseFile }) => (desk) => {
         leave() {
 
             state.asked++;
-            Object.assign(state, { slug: null, F: null, A: null });
+            Object.assign(state, { slug: null, S: null, F: null, A: null });
 
         },
         retry() {
@@ -105,18 +104,19 @@ export const heroKind = ({ caseFile }) => (desk) => {
             type();
 
         },
-        // a file still waiting for the snapshot is typed when it comes; an open one is left alone
+        // the numbers came, or newer ones did
         refresh() {
 
-            if(state.slug && !state.F)
+            if(state.slug && (!state.F || view().S !== state.S))
                 type();
 
         },
-        // asks for a hero's records ahead, while they step out of the line
+        // asks for a hero's file ahead, while they step out of the line
         ahead(id) {
 
-            if(caseFile.snapshot)
-                heroRecords({ S: caseFile.snapshot, api: caseFile.api, cache: caseFile.cache }, id);
+            const slug = caseFile.lookups?.hero(id).slug;
+            if(slug)
+                caseFile.load(NEEDS.hero(slug)).then((v) => v.S && heroRecords(caseFile, v, id));
 
         },
     };

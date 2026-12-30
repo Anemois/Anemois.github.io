@@ -1,0 +1,1053 @@
+/* A match on the map table in godot.html (matchplay.js): the map in the middle, a team on either side, the match as one timeline under them all.
+   What the plan has as well (the map, the pieces, the plates) is in plan.css. */
+
+.mp {
+
+    --s: clamp(2.25rem, var(--w) * 0.074, 3.6rem);
+    --w: min((100dvh - 14rem) / 1.1127, 100vw - 34rem);
+    --face: min(3.4rem, (100dvh - 26rem) / 8.5);
+    grid-template: "head map plan" auto "story map plan" 1fr "king map archmother" auto "time time time" auto / minmax(0, 1fr) var(--w) minmax(0, 1fr);
+    gap: 0 2rem;
+    padding: 0.75rem 1.25rem 0.5rem;
+
+}
+
+
+.mp .tb-map {
+
+    align-self: start;
+    cursor: default;
+
+}
+
+
+.mp button:hover {
+
+    background-color: rgb(255 255 255 / 0.14);
+
+}
+
+
+/* what decided it, in one line that leads there */
+.mp-story {
+
+    grid-area: story;
+    margin-top: 0.5rem;
+    font-size: var(--t-l);
+    line-height: 1.15;
+    text-wrap: balance;
+
+}
+
+
+.mp-story button {
+
+    min-height: 2.75rem !important;
+    padding: 0 !important;
+    text-align: left;
+    text-decoration: underline var(--signal) 2px;
+    text-underline-offset: 0.25em;
+
+}
+
+
+.mp-story p {
+
+    color: var(--chalk-2);
+    font-size: var(--t-m);
+
+}
+
+
+.mp-story button + p {
+
+    margin-top: 0.25rem;
+
+}
+
+
+.mp-plan {
+
+    grid-area: plan;
+    align-self: start;
+    justify-self: end;
+    height: 2.75rem;
+    padding: 0 1rem !important;
+    background: rgb(var(--night) / 0.55) !important;
+
+}
+
+
+.mp.none > :is(.mp-team, .mp-time, .mp-plan) {
+
+    visibility: hidden;
+
+}
+
+
+/* ------------------------------------------------------------ the teams: who is up, who is down and for how long */
+
+.mp-team {
+
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    align-items: baseline;
+    gap: 0 1rem;
+    width: 100%;
+    max-width: 17rem;
+    padding-bottom: 0.75rem;
+
+}
+
+
+.mp-team.t0 { grid-area: king; justify-self: end; }
+.mp-team.t1 { grid-area: archmother; }
+
+
+.mp-team h3 {
+
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: var(--t-m);
+
+}
+
+
+.mp-team h3 i,
+.mp-side i {
+
+    width: 0.8rem;
+    height: 0.8rem;
+    margin: 0 2px;
+    border-radius: 50%;
+
+}
+
+
+.mp-team h3 i.t1,
+.mp-side i.t1 {
+
+    border-radius: 24%;
+
+}
+
+
+.mp-team p b {
+
+    font-size: var(--t-xl);
+    font-feature-settings: "tnum";
+
+}
+
+
+.mp .mp-boss {
+
+    color: var(--chalk-2);
+    font-size: var(--t-s);
+    text-align: right;
+
+}
+
+
+.mp-team > div {
+
+    grid-column: 1 / -1;
+    display: grid;
+    margin-top: 0.25rem;
+
+}
+
+
+.tb .mp-hero {
+
+    display: grid;
+    grid-template-columns: calc(var(--face) * 0.85) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    height: calc(var(--face) + 0.35rem);
+    min-height: 0;
+    padding-right: 0.5rem;
+    text-align: left;
+
+}
+
+
+.mp-hero img {
+
+    width: auto;
+    height: var(--face);
+    aspect-ratio: 136 / 185;
+
+}
+
+
+.mp-hero span {
+
+    overflow: hidden;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-decoration: underline transparent 2px;
+    text-underline-offset: 0.2em;
+
+}
+
+
+.mp-hero small {
+
+    display: block;
+    overflow: hidden;
+    color: var(--chalk-2);
+    font-size: var(--t-s);
+    text-overflow: ellipsis;
+
+}
+
+
+.mp-hero[aria-pressed="true"] span {
+
+    text-decoration-color: var(--signal);
+
+}
+
+
+.mp-hero b {
+
+    font-size: var(--t-l);
+    font-feature-settings: "tnum";
+
+}
+
+
+.mp-hero.dead img {
+
+    filter: grayscale(1) brightness(0.55);
+
+}
+
+
+.mp-hero:is(.dead, .lost) span {
+
+    color: var(--chalk-3);
+
+}
+
+
+.mp-hero.lost b {
+
+    color: var(--chalk-2);
+    font-size: var(--t-s);
+
+}
+
+
+/* ------------------------------------------------------------ the pieces */
+
+.mp:not(.away) .ms-piece {
+
+    pointer-events: auto;
+    cursor: pointer;
+
+}
+
+
+.mp .ms-piece::before {
+
+    inset: -45% 0 0;
+
+}
+
+
+.ms-piece.faint {
+
+    opacity: 0.45;
+
+}
+
+
+.mp .ms-piece.dead i {
+
+    background: #55534f;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.7);
+
+}
+
+
+/* moved aside in a crowd: a line to where they stand, and the shape of their team there */
+.ms-ties {
+
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+
+}
+
+
+.ms-ties span:not(.on) {
+
+    display: none;
+
+}
+
+
+.ms-ties i,
+.ms-ties b {
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    will-change: transform;
+
+}
+
+
+.tb .ms-ties span i {
+
+    width: 100px;
+    height: 2px;
+    margin-top: -1px;
+    border-radius: 0;
+    background: rgb(243 240 233 / 0.9);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
+    transform-origin: 0 50%;
+
+}
+
+
+.ms-ties b {
+
+    width: 7px;
+    height: 7px;
+    margin: -3.5px;
+    border-radius: 50%;
+    background: #f3f0e9;
+    box-shadow: 0 0 0 1.5px #161615;
+
+}
+
+
+.ms-ties .t1 b {
+
+    border-radius: 1px;
+    background: #161615;
+    box-shadow: 0 0 0 1.5px #f3f0e9;
+
+}
+
+
+/* ------------------------------------------------------------ the match as one timeline */
+
+.mp-time {
+
+    grid-area: time;
+    display: grid;
+    grid-template: "now now" 2.25rem "keys turn" 1.75rem "keys graph" 6.5rem / auto minmax(0, 1fr);
+    gap: 0 1.5rem;
+    margin: 0 -1.25rem -0.5rem;
+    padding: 0 1.75rem 1.75rem 1.25rem;
+    background: linear-gradient(transparent, rgb(var(--night) / 0.75) 2.25rem);
+    font-feature-settings: "tnum";
+
+}
+
+
+.mp-now {
+
+    grid-area: now;
+    justify-self: center;
+    align-self: center;
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    min-width: var(--w);
+    font-size: var(--t-l);
+    line-height: 1.2;
+    white-space: nowrap;
+
+}
+
+
+.mp-now b {
+
+    min-width: 4.6rem;
+    font-size: var(--t-xl);
+
+}
+
+
+.mp-now span {
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+}
+
+
+.mp-keys {
+
+    grid-area: keys;
+    align-self: center;
+    display: grid;
+    grid-template-columns: repeat(3, 3.5rem);
+    gap: 0.25rem;
+
+}
+
+
+.tb .mp-keys button {
+
+    display: grid;
+    place-items: center;
+    height: 2.75rem;
+    background-color: rgb(255 255 255 / 0.08);
+    color: var(--chalk);
+
+}
+
+
+.tb .mp-keys button:hover {
+
+    background-color: rgb(255 255 255 / 0.18);
+
+}
+
+
+.tb .mp-keys :is(.mp-go, [aria-pressed="true"]):is(button, :hover) {
+
+    background-color: var(--chalk);
+    color: var(--ink);
+
+}
+
+
+.mp-keys > span {
+
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+
+}
+
+
+.mp-keys svg {
+
+    width: 1.4rem;
+    height: 1.4rem;
+    fill: currentColor;
+
+}
+
+
+.mp-go svg:last-child,
+.on .mp-go svg:first-child {
+
+    display: none;
+
+}
+
+
+.on .mp-go svg:last-child {
+
+    display: block;
+
+}
+
+
+/* the stretch that decided it, said over it */
+.mp-turn {
+
+    grid-area: turn;
+    position: relative;
+    color: #f0654f;
+    font-size: var(--t-m);
+
+}
+
+
+.mp-turn span {
+
+    position: absolute;
+    line-height: 1.2;
+    white-space: nowrap;
+
+}
+
+
+.mp-graph {
+
+    grid-area: graph;
+    position: relative;
+    outline: none;
+    cursor: pointer;
+    touch-action: none;
+
+}
+
+
+.mp-graph:focus-visible .mp-head::before {
+
+    box-shadow: 0 0 0 1.5px rgb(var(--night)), 0 0 0 4px var(--signal);
+
+}
+
+
+.mp-graph > div,
+.mp-graph svg {
+
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+
+}
+
+
+.mp-graph path {
+
+    fill: rgb(243 240 233 / 0.3);
+
+}
+
+
+.mp-graph path.on {
+
+    fill: var(--signal);
+
+}
+
+
+.mp-graph i {
+
+    position: absolute;
+
+}
+
+
+.mp-even {
+
+    left: 0;
+    right: 0;
+    height: 1px;
+    margin-top: -0.5px;
+    background: var(--chalk-3);
+
+}
+
+
+/* a fight: as wide as it lasted, as high as it cost the other side */
+.mp-graph .f {
+
+    box-sizing: content-box;
+    min-width: 2px;
+    margin: 1px -1px;
+    padding: 0 1px;
+    border-radius: 2px;
+
+}
+
+
+.tb .mp-graph .f.t0 {
+
+    background: var(--chalk);
+    box-shadow: 0 0 0 1px rgb(var(--night) / 0.7);
+
+}
+
+
+.tb .mp-graph .f.t1 {
+
+    background: #161615;
+    box-shadow: inset 0 0 0 1.5px var(--chalk), 0 0 0 1px rgb(var(--night) / 0.7);
+
+}
+
+
+.mp-graph .o {
+
+    --d: 0.6rem;
+    width: var(--d);
+    height: var(--d);
+    margin: calc(var(--d) / -2);
+    transform: rotate(45deg);
+
+}
+
+
+.tb .mp-graph .o.t1 {
+
+    box-shadow: inset 0 0 0 2px #f3f0e9;
+
+}
+
+
+.mp-graph .o.mid { --d: 0.75rem; }
+.mp-graph .o.big { --d: 1rem; }
+.mp-graph .o.boss { --d: 1rem; border-radius: 50%; }
+
+
+.mp-side {
+
+    position: absolute;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0.2rem 0;
+    color: var(--chalk-2);
+    font-size: var(--t-s);
+    line-height: 1;
+
+}
+
+
+.mp-side i {
+
+    position: static;
+    width: 0.65rem;
+    height: 0.65rem;
+
+}
+
+
+.mp-side b {
+
+    font-weight: 600;
+
+}
+
+
+.mp-min {
+
+    position: absolute;
+    inset: auto 0 -1.4rem;
+    height: 1.1rem;
+    color: var(--chalk-2);
+    font-size: var(--t-s);
+
+}
+
+
+.mp-min span {
+
+    position: absolute;
+    transform: translateX(-50%);
+
+}
+
+
+/* where the match is now */
+.mp-graph .mp-head {
+
+    top: -4px;
+    bottom: -4px;
+    left: -1.5px;
+    width: 3px;
+    border-radius: 2px;
+    background: #fff;
+    box-shadow: 0 0 0 1.5px rgb(var(--night)), 0 0 8px 2px rgb(var(--night) / 0.6);
+    will-change: transform;
+
+}
+
+
+.mp-graph .mp-head::before {
+
+    content: "";
+    position: absolute;
+    top: -3px;
+    left: -4.5px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0 1.5px rgb(var(--night));
+
+}
+
+
+/* where a press would lead */
+.mp-graph .mp-peek {
+
+    top: 0;
+    bottom: 0;
+    left: 0;
+    padding: 0 0.5rem;
+    border: solid var(--chalk);
+    border-width: 0 0 0 1px;
+    color: var(--chalk);
+    font-size: var(--t-m);
+    font-style: normal;
+    line-height: 1;
+    text-shadow: 0 0 4px #000, 0 0 4px #000, 0 0 8px #000;
+    white-space: pre;
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform;
+
+}
+
+
+@media (hover: hover) {
+
+    .mp-graph:hover:not(.held) .mp-peek {
+
+        opacity: 1;
+
+    }
+
+}
+
+
+.mp-graph .mp-peek.left {
+
+    border-width: 0 1px 0 0;
+
+}
+
+
+/* ------------------------------------------------------------ other windows */
+
+@media (min-aspect-ratio: 11/10) and (max-width: 1200px) {
+
+    .mp {
+
+        --w: min((100dvh - 14rem) / 1.1127, 100vw - 27rem);
+        gap: 0 1rem;
+
+    }
+
+
+    .mp-side b {
+
+        display: none;
+
+    }
+
+}
+
+
+/* higher than wide: each team at its own end of the map, the timeline and its buttons under the thumb */
+@media (max-aspect-ratio: 11/10) {
+
+    .mp {
+
+        --w: min(100vw, (100dvh - 25.5rem) / 1.1127);
+        --face: 2.6rem;
+        grid-template: "head plan" auto "story plan" auto "archmother archmother" auto "map map" auto "king king" auto "time time" 1fr / minmax(0, 1fr) auto;
+        justify-items: center;
+        gap: 0.25rem 0;
+        padding: 0.4rem 0 0.5rem;
+
+    }
+
+
+    .mp .tb-head {
+
+        height: 1.75rem;
+        align-items: start;
+        gap: 0.75rem;
+        padding: 0 0 0 0.5rem;
+
+    }
+
+
+    .mp h2 {
+
+        line-height: 1.75rem;
+
+    }
+
+
+    .mp-story {
+
+        justify-self: start;
+        margin: -0.25rem 0 0 4rem;
+        font-size: var(--t-m);
+        white-space: nowrap;
+
+    }
+
+
+    .mp-story button {
+
+        position: relative;
+        display: block;
+        min-height: 0 !important;
+        text-decoration-thickness: 1px;
+
+    }
+
+
+    .mp-story button::before {
+
+        content: "";
+        position: absolute;
+        inset: -0.5rem 0;
+
+    }
+
+
+    .mp-story button + p {
+
+        display: none;
+
+    }
+
+
+    .mp-plan {
+
+        margin: 0 0.5rem;
+
+    }
+
+}
+
+
+/* the teams as strips of six and the timeline over its buttons: on a phone held either way */
+@media (max-aspect-ratio: 11/10), (max-height: 520px) {
+
+    .mp-team,
+    .mp-team:is(.t0, .t1) {
+
+        grid-template: "name faces" auto "kills faces" auto "alive faces" 1fr / 4.4rem minmax(0, 1fr);
+        align-items: start;
+        justify-self: center;
+        gap: 0;
+        max-width: 34rem;
+        padding: 0 0.25rem 0 0.5rem;
+        box-sizing: border-box;
+        font-size: var(--t-s);
+        line-height: 1.15;
+
+    }
+
+
+    .mp-team h3 {
+
+        grid-area: name;
+        gap: 0;
+        margin: 0;
+        font-size: 0.875rem;
+        line-height: 1.15;
+        white-space: nowrap;
+
+    }
+
+
+    .mp-team h3 i {
+
+        display: none;
+
+    }
+
+
+    .mp-team p b {
+
+        font-size: var(--t-m);
+        line-height: 1;
+
+    }
+
+
+    .mp-team p:nth-of-type(1) { grid-area: kills; }
+    .mp-team p:nth-of-type(2) { grid-area: alive; }
+
+
+    .mp .mp-boss {
+
+        display: none;
+
+    }
+
+
+    .mp-team > div {
+
+        grid-area: faces;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        margin: 0;
+
+    }
+
+
+    .tb .mp-hero {
+
+        position: relative;
+        grid-template: var(--face) 1.05rem / minmax(0, 1fr);
+        justify-items: center;
+        gap: 0;
+        height: auto;
+        padding: 0;
+        text-align: center;
+
+    }
+
+
+    .mp-hero span {
+
+        max-width: 100%;
+        font-size: 0.8125rem;
+
+    }
+
+
+    .mp-hero small,
+    .mp-hero:is(.dead, .lost) span {
+
+        display: none;
+
+    }
+
+
+    .mp-hero b,
+    .mp-hero.lost b {
+
+        font-size: var(--t-s);
+        line-height: 1;
+        white-space: nowrap;
+
+    }
+
+
+    .mp-hero b:empty {
+
+        display: none;
+
+    }
+
+
+    .mp-time {
+
+        justify-self: stretch;
+        align-content: start;
+        grid-template: "now" 1.75rem "turn" 1.5rem "graph" minmax(4.5rem, 5.75rem) "minutes" 1.2rem "keys" auto / minmax(0, 1fr);
+        gap: 0;
+        margin: 0;
+        padding: 0 0.6rem;
+        background: none;
+
+    }
+
+
+    .mp-now {
+
+        justify-self: start;
+        min-width: 0;
+        max-width: 100%;
+        gap: 0.5rem;
+        font-size: 1.25rem;
+
+    }
+
+
+    .mp-now b {
+
+        min-width: 3.4rem;
+        font-size: var(--t-l);
+
+    }
+
+
+    .mp-turn {
+
+        font-size: var(--t-s);
+
+    }
+
+
+    .mp-side b {
+
+        display: none;
+
+    }
+
+
+    .mp-min {
+
+        bottom: -1.2rem;
+
+    }
+
+
+    .mp-min span:nth-child(odd):not(:only-child) {
+
+        display: none;
+
+    }
+
+
+    .mp-keys {
+
+        justify-self: stretch;
+        grid-template-columns: repeat(6, 1fr);
+        margin-top: 0.25rem;
+
+    }
+
+
+    .mp-keys > span {
+
+        grid-column: span 3;
+
+    }
+
+}
+
+
+/* low: no more than the heroes' names, and what came of it left to the file */
+@media (min-aspect-ratio: 11/10) and (max-height: 760px) {
+
+    .mp .mp-hero small,
+    .mp-story button + p {
+
+        display: none;
+
+    }
+
+
+    .tb .mp-hero {
+
+        min-height: 0 !important;
+
+    }
+
+}
+
+
+/* a phone held sideways: the map as high as it, all else beside it */
+@media (min-aspect-ratio: 11/10) and (max-height: 520px) {
+
+    .mp {
+
+        --w: calc((100dvh - 1rem) / 1.1127);
+        --face: 2.4rem;
+        grid-template: "map head plan" auto "map archmother archmother" auto "map king king" auto "map time time" 1fr / var(--w) minmax(0, 1fr) auto;
+        gap: 0.25rem 0.75rem;
+        padding: 0.5rem 0.75rem;
+
+    }
+
+
+    .mp-story {
+
+        display: none;
+
+    }
+
+
+    .mp h2 {
+
+        font-size: var(--t-l);
+
+    }
+
+
+    .mp-time {
+
+        grid-template: "now" 1.5rem "turn" 1.4rem "graph" minmax(2.5rem, 1fr) "minutes" 1.15rem "keys" auto / minmax(0, 1fr);
+        padding: 0;
+
+    }
+
+}

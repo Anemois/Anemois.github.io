@@ -5,7 +5,8 @@
 // Night Shift) and the range. Players, heroes, items and matches on it open their files in the office.
 
 import { proState, proAddress, proReport } from "./data/pro.js";
-import { proWinningBuilds } from "./data/builds.js";
+import { wireBuilds } from "./data/builds.js";
+import { NEEDS } from "./data/names.js";
 import { wirePaper, wireKeys } from "./papers/pro.js";
 import { lineUp } from "./office/paper.js";
 
@@ -22,7 +23,18 @@ export function createWire({ office, caseFile, root, go, reduced }) {
         `<div class="wr-keys"></div>`;
     const $ = (s) => root.querySelector(s);
     const strip = $(".wr-strip"), feedEl = $(".wr-feed"), keys = $(".wr-keys");
-    const state = { here: false, address: proState(""), printed: "", builds: undefined, asked: 0, focusNext: false, feedNext: false };
+    const state = { here: false, address: proState(""), printed: "", builds: undefined, look: null, from: null, asked: 0, focusNext: false, feedNext: false };
+
+
+    // the pros' numbers, one small file a group
+    const view = () => caseFile.see(NEEDS.pros(state.address.c));
+    // a hero's abilities are known to the lookups that came with the builds
+    const paper = (R) => {
+
+        const { L } = view(), look = state.builds && state.look || L;
+        return wirePaper(R, state.address, { builds: state.builds, H: look.hero, I: L.item, A: look.ability });
+
+    };
 
 
     // the builds for the address's group and hero, asked once and kept; a newer ask wins
@@ -30,15 +42,13 @@ export function createWire({ office, caseFile, root, go, reduced }) {
 
         const n = ++state.asked;
         state.builds = undefined;
-        const S = caseFile.snapshot;
-        const ctx = { S, api: caseFile.api, live: (k, fn) => caseFile.cache.live(k, fn) };
-        const got = await proWinningBuilds(ctx, R.key, R.accounts, R.pick).catch(() => null);
+        const got = await wireBuilds(caseFile, R).catch(() => ({ list: null, look: view().L }));
         if(n !== state.asked || !state.here)
             return;
-        state.builds = got;
+        state.builds = got.list;
+        state.look = got.look;
         // only the builds' part of the strip changes, so a link being pressed elsewhere stays put
-        const L = caseFile.lookups;
-        const html = wirePaper(R, state.address, { builds: got, H: L.hero, I: L.item, A: L.ability });
+        const html = paper(R);
         const t = document.createElement("template");
         t.innerHTML = html;
         const fresh = t.content.querySelector(".wr-wins"), old = feedEl.querySelector(".wr-wins");
@@ -57,13 +67,13 @@ export function createWire({ office, caseFile, root, go, reduced }) {
     // type the report for the address onto the strip; `refeed` runs the paper in again
     function print({ refeed }) {
 
-        const S = caseFile.snapshot, L = caseFile.lookups;
-        const R = S && L ? proReport(S, L, state.address) : null;
+        const { S, L, status } = view(), R = S ? proReport(S, L, state.address) : null;
+        state.from = S;
         let html;
         if(!R)
-            html = `<p class="nothing" role="status">${caseFile.info.status === "none" ? "The wire is silent: no data came in. Reload the page to ask again." : "Waiting for the wire…"}</p>`;
+            html = `<p class="nothing" role="status">${status === "none" ? "The wire is silent: no data came in. Reload the page to ask again." : "Waiting for the wire…"}</p>`;
         else
-            html = wirePaper(R, state.address, { builds: state.builds, H: L.hero, I: L.item, A: L.ability });
+            html = paper(R);
         keys.innerHTML = R ? wireKeys(R, state.address) : "";
         if(html === state.printed && !refeed)
             return R;
@@ -148,8 +158,7 @@ export function createWire({ office, caseFile, root, go, reduced }) {
         }
         if(e.target.closest(".retry")) {
 
-            const S = caseFile.snapshot, L = caseFile.lookups;
-            const R = S && L ? proReport(S, L, state.address) : null;
+            const { S, L } = view(), R = S ? proReport(S, L, state.address) : null;
             return R && (state.builds = undefined, print({ refeed: false }), ask(R));
 
         }
@@ -189,17 +198,25 @@ export function createWire({ office, caseFile, root, go, reduced }) {
                 }
 
             }
-            else if(was.c !== a.c || was.range !== a.range || was.hero !== a.hero)
-                report();
+            else if(was.c !== a.c || was.range !== a.range || was.hero !== a.hero) {
+
+                // another group's numbers may still be on their way: its paper comes in once, with them,
+                // and the last group's builds have no place on it
+                state.asked++;
+                if(view().S || view().status === "none")
+                    report();
+
+            }
             else
                 print({ refeed: false });
             office.render();
 
         },
-        // the snapshot came, or a newer one did
+        // numbers came, or newer ones did
         refresh() {
 
-            if(state.here)
+            const { S, status } = view();
+            if(state.here && (S || status === "none") && (!S || S !== state.from))
                 report();
 
         },

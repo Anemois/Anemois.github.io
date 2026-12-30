@@ -94,6 +94,13 @@ function damageMatrix(m) {
 
 const DLNS = [1049966963, 244109796, 298305257, 87241154];
 const NOW = Math.floor(Date.now() / 1000);
+// the patch notes, as the game's forum had them whole
+const PATCHES = [{ title: "Gameplay Update - 12-01-2026", pub_date: new Date((NOW - 43200) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/1/",
+    content_encoded: "<p>[ Heroes ]</p><ul><li>Test Hero 3: Ability 3.2 cooldown reduced from 20s to 18s</li><li>Test Hero 4: base health +20</li></ul><p>[ Items ]</p><ul><li>Test Item 2: cost reduced</li></ul>" },
+    { title: "Gameplay Update - 11-20-2026", pub_date: new Date((NOW - 20 * 86400) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/0/", content_encoded: "<p>[ Items ]</p><ul><li>Test Item 5: cost raised</li></ul>" },
+    // fourteen older ones, so the typewriter's pile shows its fifteen and leaves the last out
+    ...Array.from({ length: 14 }, (_, i) => ({ title: `Gameplay Update - old ${i + 1}`, pub_date: new Date((NOW - (30 + i * 7) * 86400) * 1000).toISOString(),
+        link: i === 0 ? "https://evil.example.com/x" : `https://forums.playdeadlock.com/threads/old-${i}/`, content_encoded: `<p>[ General ]</p><ul><li>Map: change number ${i + 1}</li><li>Souls: tweak &amp; more</li></ul>` }))];
 
 // 400 ranked matches over the last 10 days, then 120 older ones reaching 60 days back.
 const MATCHES = [];
@@ -142,16 +149,76 @@ const modesOf = (id) => (id % 5 === 0 ? { game_mode: "StreetBrawl", match_mode: 
 const NUM = { Normal: 1, StreetBrawl: 4, Unranked: 1, Ranked: 4 };
 
 
+// one build as the game saves it
+function buildOf(bid) {
+
+    const hero = Math.floor(bid / 1000), ids = ITEMS.map((i) => i.id);
+    // the skill order: four unlocks (currency 2), then upgrades costing 1, 2 and 5 points
+    // (currency 1); an ability that isn't the hero's and a refund (+1) must be left out
+    const ab = ABILITIES.filter((x) => x.class_name.startsWith(`ab_${hero - 1}_`)).map((x) => x.id);
+    const step = (a, type, delta) => ({ ability_id: a, currency_type: type, delta, annotation: null });
+    const ability_order = { currency_changes: [...ab.map((a) => step(a, 2, -1)), step(ab[1], 1, -1), step(ab[1], 1, -2), step(999999, 1, -1), step(ab[0], 1, -1),
+        step(ab[0], 1, 1), step(ab[1], 1, -5), step(ab[2], 1, -1)] };
+    return { hero_id: hero, hero_build_id: bid, author_account_id: bid % 2 ? 1049966963 : 22, name: `Test build ${bid % 1000}`, version: 4, last_updated_timestamp: NOW - 86400,
+        details: { mod_categories: [{ name: "#Citadel_HeroBuilds_EarlyGame", mods: ids.slice(0, 5).map((a) => ({ ability_id: a })) }, { name: "Mid game, a long category name that wraps", mods: ids.slice(5, 11).map((a) => ({ ability_id: a })) },
+            { name: "", mods: [...ids.slice(11, 15).map((a) => ({ ability_id: a })), { ability_id: 999999 }] }], ability_order } };
+
+}
+
+
+// what fell in every match, and to whom
+const FELL = { objectives: [{ team: 1, team_objective_id: 3, destroyed_time_s: 700 }, { team: 0, team_objective_id: 4, destroyed_time_s: 1300 }], mid_boss: [{ team_killed: 1, team_claimed: 0, destroyed_time_s: 1500 }] };
+
+// The player's questions of the office (next/data/playerask.js), each under a name of its own: only the
+// fields asked for come back, null for one this file doesn't make, the history's modes by name as GraphQL has them.
+const NAMES = { game_mode: { 1: "Normal", 4: "StreetBrawl" }, match_mode: { 1: "Unranked", 4: "Ranked" }, player_team: ["Team0", "Team1"], player_match_outcome: { 1: "Win", 2: "Loss" } };
+function playerQuestions(query, full) {
+
+    const out = {}, ok = (f, v) => Object.entries(f).every(([op, x]) => (op === "eq" ? v === x : op === "in" ? x.includes(v) : op === "gt" ? v > x : op === "lt" ? v < x : false));
+    for(const [, name, what, where, limit, fields] of query.matchAll(/(\w+): (match_history|match_players|matches)\(where: (\{.*?\}), (?:order_by: START_TIME, order_direction: DESC, )?limit: (\d+)\) \{ ((?:[^{}]|\{[^{}]*\})*) \}/gs)) {
+
+        const w = JSON.parse(where.replace(/([{,]\s*)(\w+)\s*:/g, '$1"$2":'));
+        // what fell in a game: the same for each, as in a match's own record below
+        const rows = what === "matches" ? MATCHES.map((m) => ({ ...m, ...FELL })) : what === "match_history" ? MATCHES.flatMap((m) => m.players.map((p) => historyOf(m, p.account_id))).map((r) => ({ ...r, ranked_display_badge: 114, ...Object.fromEntries(Object.entries(NAMES).map(([k, to]) => [k, to[r[k]]])) }))
+            : MATCHES.flatMap((m) => m.players.map((p, j) => full(m, p, j)));
+        const keys = fields.replace(/\{[^{}]*\}/g, "").trim().split(/\s+/);
+        out[name] = rows.filter((r) => Object.entries(w).every(([k, f]) => ok(f, r[k]))).sort((x, y) => y.start_time - x.start_time).slice(0, Number(limit)).map((r) => Object.fromEntries(keys.map((k) => [k, r[k] ?? null])));
+
+    }
+    return { data: out };
+
+}
+
+
+// one line of a player's match history, as /v1/players/<id>/match-history gives it
+function historyOf(m, id) {
+
+    const p = m.players.find((x) => x.account_id === id);
+    return { account_id: id, match_id: m.match_id, hero_id: p.hero_id, start_time: m.start_time, game_mode: NUM[modesOf(m.match_id).game_mode], match_mode: NUM[modesOf(m.match_id).match_mode], player_team: p.team === "Team0" ? 0 : 1,
+        player_kills: p.kills, player_deaths: p.deaths, player_assists: p.assists, denies: 10, net_worth: p.net_worth, last_hits: 200, match_duration_s: m.duration_s,
+        match_result: m.winning_team === "Team0" ? 0 : 1, player_match_outcome: p.won ? 1 : 2,
+        // the rank after a ranked game (114); in Eternus the one they came with, which GraphQL doesn't know to say
+        ...(modesOf(m.match_id).match_mode === "Ranked" ? { ranked_display_badge: p.player_rank_initial_display_rank >= 111 ? p.player_rank_initial_display_rank : 114, ranked_delta: p.won ? 120 : -110 }
+            : { ranked_display_badge: null, ranked_delta: null }) };
+
+}
+
+
 function graphql({ query }) {
+    // many builds in one call, each under a name of its own
+    if(query.includes("hero_builds("))
+        return { data: Object.fromEntries([...query.matchAll(/(\w+): hero_builds\(where: \{build_id: (\d+)/g)].map(([, name, id]) => [name, [{ hero_build: buildOf(Number(id)) }]])) };
     const variables = parseArgs(query);
     // the player page: one player's detailed rows, then everyone in their newest lobbies
     const full = (m, p, j) => ({ ...p, duration_s: m.duration_s, average_badge: m.average_badge, ...modesOf(m.match_id), player_slot: j + 1,
-        max_player_damage: 15000 + ((p.hero_id * 977 + p.match_id) % 12000), max_player_damage_taken: 18000, max_boss_damage: 2000 + (p.match_id % 5000), max_player_healing: 2000,
+        max_player_damage: 15000 + ((p.hero_id * 977 + p.match_id) % 12000), max_player_damage_taken: 18000, max_boss_damage: 2000 + (p.match_id % 5000), max_player_healing: 2000, steam: { personaname: `Player ${p.account_id}` },
         max_shots_hit: 900, max_shots_missed: 1100, max_hero_bullets_hit: 500, max_hero_bullets_hit_crit: 90, max_gold_neutral_creep: 6000, max_gold_lane_creep: 9000,
         max_gold_player: 7000, max_gold_boss: 2500, max_gold_treasure: 900, max_gold_death_loss: 2500, mvp_rank: p.match_id % 7 === 0 ? 1 : 3,
         death_details: Array.from({ length: p.deaths }, (_, k) => ({ game_time_s: 200 + k * 250, killer_player_slot: ((j + 6 + k) % 12) + 1 })),
         slot_hero_ids: [0, ...m.players.map((x) => x.hero_id)],
         stats: [180, 360, 540, 720, 1200, 1800].map((t) => ({ time_stamp_s: t, net_worth: t * (8 + (p.match_id + p.hero_id) % 5) * (p.won ? 1.2 : 1), kills: 1, deaths: 1, assists: 1, creep_kills: t / 12 })) });
+    if(/\w: match_(history|players)\(/.test(query))
+        return playerQuestions(query, full);
     // the lobby query asks for stats (and death_details too), the player's own rows only for death_details
     if(query.includes("stats {")) {
         const ids = new Set(variables.ids);
@@ -202,39 +269,28 @@ createServer(async (req, res) => {
             : heroStats());
         // builds players picked when the game started, with their results; the pro query (account_ids) gets fewer games
         case "/v1/analytics/hero-build-stats": {
-            // with no hero_ids (the Pro page asks over every hero) the first five heroes answer, the later ones with better records
-            const pro = url.searchParams.has("account_ids"), ids = url.searchParams.has("hero_ids") ? [Number(url.searchParams.get("hero_ids"))] : [1, 2, 3, 4, 5];
+            // as the real API: with no hero_ids every hero's rows, each the same as when asked alone; later heroes have better records
+            const pro = url.searchParams.has("account_ids"), ids = url.searchParams.has("hero_ids") ? [Number(url.searchParams.get("hero_ids"))] : HEROES.map((h) => h.id);
             return send(ids.flatMap((id) => [[1, 61, 40, 30], [2, 52, 48, 20], [3, 70, 75, 41], [4, 6, 9, 2]].map(([k, w, l, n]) => {
-                const bonus = ids.length > 1 ? id * 6 : 0;
+                const bonus = id * 6;
                 return { hero_id: id, hero_build_id: id * 1000 + k + (pro ? 10 : 0), bucket: 0,
                     wins: (pro ? Math.round(w / 6) : w) + (w > l ? bonus : 0), losses: pro ? Math.round(l / 6) : l, matches: (pro ? Math.round(w / 6) + Math.round(l / 6) : w + l) + (w > l ? bonus : 0), players: n };
             })));
         }
-        case "/v1/builds": {
-            const bid = Number(url.searchParams.get("build_id")), hero = Math.floor(bid / 1000);
-            const ids = ITEMS.map((i) => i.id);
-            // the skill order as the game saves it: four unlocks (currency 2), then upgrades costing 1, 2 and 5 points
-            // (currency 1); an ability that isn't the hero's and a refund (+1) must be left out
-            const ab = ABILITIES.filter((x) => x.class_name.startsWith(`ab_${hero - 1}_`)).map((x) => x.id);
-            const step = (a, type, delta) => ({ ability_id: a, currency_type: type, delta, annotation: null });
-            const ability_order = { currency_changes: [...ab.map((a) => step(a, 2, -1)), step(ab[1], 1, -1), step(ab[1], 1, -2), step(999999, 1, -1), step(ab[0], 1, -1),
-                step(ab[0], 1, 1), step(ab[1], 1, -5), step(ab[2], 1, -1)] };
-            return send([{ hero_build: { hero_id: hero, hero_build_id: bid, author_account_id: bid % 2 ? 1049966963 : 22, name: `Test build ${bid % 1000}`, version: 4, last_updated_timestamp: NOW - 86400,
-                details: { mod_categories: [{ name: "#Citadel_HeroBuilds_EarlyGame", mods: ids.slice(0, 5).map((a) => ({ ability_id: a })) }, { name: "Mid game, a long category name that wraps", mods: ids.slice(5, 11).map((a) => ({ ability_id: a })) },
-                    { name: "", mods: [...ids.slice(11, 15).map((a) => ({ ability_id: a })), { ability_id: 999999 }] }], ability_order } } }]);
-        }
+        case "/v1/builds": return send([{ hero_build: buildOf(Number(url.searchParams.get("build_id"))) }]);
         case "/v1/analytics/ability-order-stats": {
             const id = Number(url.searchParams.get("hero_id")), a = ABILITIES.filter((x) => x.class_name.startsWith(`ab_${id - 1}_`)).map((x) => x.id);
             const order = [a[0], a[1], a[2], a[3], a[0], a[0], a[1], a[2], a[0], a[3], a[1], a[2]];
             return send([{ abilities: order, avg_upgrade_times_s: order.map((_, i) => i * 120), wins: 900, losses: 800, matches: 1700, players: 1500 },
                 { abilities: [...order].reverse(), avg_upgrade_times_s: order.map((_, i) => i * 120), wins: 700, losses: 500, matches: 1200, players: 1100 }]);
         }
-        case "/v1/patches": return send([{ title: "Gameplay Update - 12-01-2026", pub_date: new Date((NOW - 43200) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/1/",
-            content_encoded: "<p>[ Heroes ]</p><ul><li>Test Hero 3: Ability 3.2 cooldown reduced from 20s to 18s</li><li>Test Hero 4: base health +20</li></ul><p>[ Items ]</p><ul><li>Test Item 2: cost reduced</li></ul>" },
-            { title: "Gameplay Update - 11-20-2026", pub_date: new Date((NOW - 20 * 86400) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/0/", content_encoded: "<p>[ Items ]</p><ul><li>Test Item 5: cost raised</li></ul>" },
-            // fourteen older ones, so the typewriter's pile shows its fifteen and leaves the last out
-            ...Array.from({ length: 14 }, (_, i) => ({ title: `Gameplay Update - old ${i + 1}`, pub_date: new Date((NOW - (30 + i * 7) * 86400) * 1000).toISOString(),
-                link: i === 0 ? "https://evil.example.com/x" : `https://forums.playdeadlock.com/threads/old-${i}/`, content_encoded: `<p>[ General ]</p><ul><li>Map: change number ${i + 1}</li><li>Souls: tweak &amp; more</li></ul>` }))]);
+        case "/v1/patches": return send(PATCHES);
+        // both feeds: the same posts whole, as Steam has them; the forum's card for one of them, and one of its own, cut off after some lines
+        case "/v2/patches": return send([...PATCHES.map(({ content_encoded, link, ...p }, i) => ({ source: "steam", ...p, link: link.replace(/^https:\/\/forums.*threads/, "https://store.steampowered.com/news/app/1422450/view"),
+                content: i === 6 ? content_encoded.replace("</ul>", Array.from({ length: 70 }, (_, k) => `<li>Test Hero ${1 + k % 9}: Ability ${k % 4 + 1} - Damage increased from ${k} to ${k + 5}</li>`).join("") + "</ul>") : content_encoded })),
+            { source: "forum", title: "12-01-2026", pub_date: new Date((NOW - 40000) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/1/", content: `<div data-url="https://store.steampowered.com/news/app/1422450/view/1/">Deadlock - Gameplay Update - Steam News</div><div>store.steampowered.com</div>` },
+            { source: "forum", title: "04-10-2025 Update", pub_date: new Date((NOW - 400 * 86400) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/2/",
+                content: `<h3>Deadlock - Minor Update - 04-10-2025 - Steam News</h3><div>[ General ] - Map: smaller - Test Hero 2: Ability 1 cooldown reduced from 9s to 8s - Test Item 3:...</div><div>store.steampowered.com</div>` }]);
         case "/v1/analytics/hero-ban-stats": return send(HEROES.map((h) => ({ hero_id: h.id, bucket: 0, bans: Math.floor(rnd() * 900), matches: 4000 })));
         case "/v1/analytics/item-stats": return send(url.searchParams.get("bucket") === "hero"
             // Eternus lobbies buy each item 3 minutes sooner, so the match analysis can be seen to use them
@@ -263,7 +319,7 @@ createServer(async (req, res) => {
             return send({ query: { normalized: titles.filter((t) => t.includes("_")).map((t) => ({ from: t, to: t.replace(/_/g, " ") })),
                 pages: Object.fromEntries(titles.map((t, i) => [String(-1 - i), /Test Item ([1-9]|10)( \(item\))?\.png$/.test(t) ? { title: t, imageinfo: [{ url: `https://cdn.deadlock.wiki/${t.slice(5).replace(/ /g, "_")}` }] } : { title: t, missing: "" }])) } });
         }
-        case "/v1/players/steam-search": return send([{ account_id: DLNS[0], personaname: "Test Pro", avatar: "", avatarmedium: "", last_team_avg_badge: 114 }]);
+        case "/v1/players/steam-search": return send([{ account_id: DLNS[0], personaname: "Test Pro", avatar: "", avatarmedium: "", last_team_avg_badge: 114, matches_played_last_30d: 37 }]);
         case "/v1/players/steam": return send(url.searchParams.get("account_ids").split(",").map((id) => ({ account_id: Number(id), personaname: `Player ${id}`, avatar: "", profileurl: "https://steamcommunity.com/profiles/x" })));
         // current ranks as the real list answers (badge 0 = no rank): account 22 is Eternus 4
         case "/v1/players/rank": return send(url.searchParams.get("account_ids").split(",").map((id) => ({ account_id: Number(id), badge: Number(id) === 22 ? 114 : 0, rank: 0, subrank: 0 })));
@@ -281,7 +337,7 @@ createServer(async (req, res) => {
         // abandon_match_time_s 0 for everyone who stayed; the rank is in each player's player_rank_data
         return send({ match_info: { match_id: m.match_id, start_time: m.start_time, duration_s: m.duration_s, match_mode: 4, game_mode: 1, winning_team: m.winning_team === "Team1" ? 1 : 0,
             average_badge_team0: 0, average_badge_team1: 0,
-            objectives: [{ team: 1, team_objective_id: 3, destroyed_time_s: 700 }, { team: 0, team_objective_id: 4, destroyed_time_s: 1300 }], mid_boss: [{ team_killed: 1, team_claimed: 0, destroyed_time_s: 1500 }],
+            ...FELL,
             // positions every 5 s: each team in a loose line on its own side, the last hero of each far out
             // the last hero's path starts 30 s late (deadlock-api: a path can start late), so the page must
             // line it up with that hero's deaths; health is 0 from the sample after each death until respawn
@@ -326,12 +382,7 @@ createServer(async (req, res) => {
     if(pm) {
         const id = Number(pm[1]);
         if(pm[2] === "rank") return send({ badge: 114, rank: 11, subrank: 4 });
-        if(pm[2] === "match-history") return send(MATCHES.filter((m) => m.players.some((p) => p.account_id === id)).reverse().map((m) => {
-            const p = m.players.find((x) => x.account_id === id);
-            return { account_id: id, match_id: m.match_id, hero_id: p.hero_id, start_time: m.start_time, game_mode: NUM[modesOf(m.match_id).game_mode], match_mode: NUM[modesOf(m.match_id).match_mode], player_team: p.team === "Team0" ? 0 : 1,
-                player_kills: p.kills, player_deaths: p.deaths, player_assists: p.assists, denies: 10, net_worth: p.net_worth, last_hits: 200, match_duration_s: m.duration_s,
-                match_result: m.winning_team === "Team0" ? 0 : 1, player_match_outcome: p.won ? 1 : 2, ranked_display_badge: 114, ranked_delta: p.won ? 120 : -110 };
-        }));
+        if(pm[2] === "match-history") return send(MATCHES.filter((m) => m.players.some((p) => p.account_id === id)).reverse().map((m) => historyOf(m, id)));
         if(pm[2] === "mate-stats") return send([{ mate_id: 10000001, wins: 3, matches_played: 5, matches: [] }]);
         return send([{ enemy_id: 10000002, wins: 1, matches_played: 4, matches: [] }]);
     }

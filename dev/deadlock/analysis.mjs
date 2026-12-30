@@ -1,7 +1,8 @@
 // The office's match analysis (deadlock/next/match/) against today's (deadlock/analysis.js) on whole
 // real matches: every field of every answer must be the same, for the same input the pages give (the
 // match's rank, item costs, typical players, who left when). Also that every export of analysis.js has a
-// counterpart, and that broken or thin matches read the same.
+// counterpart, that broken or thin matches read the same, and that a match's file from what the browser keeps
+// of it (matches.js) says what the whole answers say.
 //
 //   node dev/deadlock/analysis.mjs                    # the study sets of the shared folder, else skipped with a note
 //   node dev/deadlock/analysis.mjs <folder> [...]     # these sets (samples/, snapshot.json, metrics-<group>.json)
@@ -25,6 +26,8 @@ const {itemTimeAt, RANK_GROUPS} = await load("core.js");
 const {distsByHero} = await load("playerstats.js");
 const files = fs.readdirSync(path.join(site, "deadlock/next/match")).filter((f) => f.endsWith(".js"));
 const neu = Object.assign({}, ...await Promise.all(files.map((f) => load(`next/match/${f}`))));
+
+const [{trimMatch}, {matchFile, sheetsOf}, {matchPaper}, {makeLookups}, {pack, unpack}] = await Promise.all(["data/matches", "data/matchfile", "papers/match/file", "data/lookups", "data/v2"].map((f) => load(`next/${f}.js`)));
 
 // what today's analysis also hands out for the study script alone: studyOf's in the new code
 const STUDY = ["picks", "fightsLost", "awayFrom", "objLow", "falls", "late", "lateRate"];
@@ -120,14 +123,37 @@ function compare(mi, opts, where, counted = false) {
 }
 
 
+// A match's file from what the browser keeps of the match, and from the hourly job's typical players, against
+// the file from the API's whole answers: the same findings, the same words on every sheet
+function kept(mi, S, look, whole, small) {
+
+    const id = mi.match_id, mine = trimMatch(mi), F = matchFile(id, mi, {S, dists: whole}), G = matchFile(id, mine, {S, dists: whole}), where = `${id} as kept`;
+    same(F, G, where);
+    const [a, b] = [mi, mine].map((x) => JSON.stringify(x).length);
+    count("KB of a whole match", Math.round(a / 1024));
+    count("KB kept", Math.round(b / 1024));
+    if(!small)
+        return;
+    const H = matchFile(id, mine, {S, dists: small});
+    same(F.A?.players.map((P) => P.mistakes.map((m) => m.key + m.sure)), H.A?.players.map((P) => P.mistakes.map((m) => m.key + m.sure)), `${where}, small typical players: the mistakes`);
+    for(const {k} of sheetsOf(F).filter((x) => x.k !== "board"))
+        same(...[F, H].map((x) => matchPaper(x, {H: look.hero, I: look.item}, {tab: k, addressOf: () => "#"})), `${where}, small typical players: the ${k} sheet`);
+    count("sheets typed from what is kept", sheetsOf(F).length - 1);
+
+}
+
+
 // one study set: every match as the match page reads it, then the lobbies as the player page does
 function runSet(dir) {
 
     const json = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
-    const S = json("snapshot.json"), typical = {};
+    const S = json("snapshot.json"), typical = {}, raw = {};
     for(const g of RANK_GROUPS)
         if(fs.existsSync(path.join(dir, `metrics-${g.key}.json`)))
-            typical[g.key] = distsByHero(json(`metrics-${g.key}.json`));
+            typical[g.key] = distsByHero(raw[g.key] = json(`metrics-${g.key}.json`));
+    // the same typical players as the small files hold them
+    const files = pack(S, {typical: raw}), look = makeLookups(S);
+    const small = unpack(Object.fromEntries(Object.entries(files).filter(([name]) => name === "boot" || name.startsWith("typical/")))).typical;
     const itemCost = (item) => S.assets.items[item]?.cost ?? null, itemTime = (hero, item, badge) => itemTimeAt(S.general, hero, item, badge);
     const all = [];
     for(const {file} of json("samples/index.json").matches) {
@@ -138,6 +164,7 @@ function runSet(dir) {
         if(!opts.dists)
             count("matches without typical players");
         compare(mi, opts, file, true);
+        kept(mi, S, look, opts.dists, small[group?.key]);
         all.push({mi, badge, opts});
 
     }
@@ -171,6 +198,13 @@ function runSet(dir) {
         const a = old.recurring(rows, lobbies, 7, opts);
         same(a, neu.recurring(rows, lobbies, 7, opts), `recurring, seat ${seat}`);
         count("games in recurring", a.games);
+        // with what fell in each game, as the player's file asks for it: who was dead as an objective fell is found as in the whole match
+        const fell = Object.fromEntries(all.map(({mi}) => [mi.match_id, {objectives: mi.objectives, mid_boss: mi.mid_boss}]));
+        const dead = (list) => list.some((m) => m.key === "dead-objective"), whole = all.filter(({mi, opts}) => dead(neu.analyseMatch(mi, {...opts, brawl: false})?.players[seat]?.mistakes || [])).length;
+        const found = neu.recurring(rows, lobbies, 7, {...opts, brawlOf: () => false, fell}).list.find((k) => k.key === "dead-objective")?.games || 0;
+        if(Math.abs(found - whole) > Math.max(1, whole * 0.05))
+            tally.failed.push(`recurring, seat ${seat}: dead as an objective fell in ${found} games, ${whole} in the whole matches`);
+        count("games dead as an objective fell", found);
 
     }
 

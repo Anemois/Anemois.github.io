@@ -5,13 +5,17 @@
 
 import { teamOf } from "../match/numbers.js";
 import { analyseMatch } from "../match/analyse.js";
-import { boardOf, CASES } from "../match/board.js";
+import { boardOf } from "../match/board.js";
 import { econOf, timing } from "../match/souls.js";
 import { lanesOf, LANE_BIG } from "../match/lanes.js";
 import { matchBadge, mvpOf } from "../match/record.js";
-import { distsByHero, isBrawl, matchScores } from "./scores.js";
+import { matchScores } from "./scores.js";
+import { isBrawl } from "./modes.js";
 import { RANK_GROUPS } from "../../core.js";
 import { sameOrder } from "./orders.js";
+import { MATCH_SHEETS } from "./matchaddress.js";
+
+export { MATCH_SHEETS, backSheet, matchState, matchAddress } from "./matchaddress.js";
 
 export const LANES = { 1: "Yellow", 4: "Blue", 6: "Green" };
 
@@ -37,31 +41,39 @@ export function matchId(text) {
 }
 
 
-// The file, or {wrong} (no id), {none} (the API has no such match) or {failed} (the call broke).
-// `S`: the snapshot, `api`, `cache`: as caseFile has them
-export async function matchFile({ S, api, cache }, idText) {
+// whose typical players a match is scored against: {avg (its rank as a badge, or 0), brawl, group (the rank
+// range, or undefined), key}. Street brawl has no ranks, so its players stand together
+export function against(mi) {
 
-    const id = matchId(idText);
-    if(!id)
-        return { wrong: String(idText ?? "") };
-    let meta;
-    try {
+    const avg = matchBadge(mi), brawl = isBrawl(mi), group = RANK_GROUPS.find((g) => g.key !== "all" && avg >= g.min && avg <= g.max);
+    return { avg, brawl, group, key: brawl ? "brawl" : group?.key || "all" };
 
-        meta = await cache.live(`match-${id}`, () => api.get(`/v1/matches/${id}/metadata`));
+}
 
-    }
-    catch(e) {
 
-        return /404/.test(e.message) || e.status === 404 ? { none: id } : { failed: e.message };
+// Writes the players' names on a file: the one a pro goes by, else theirs on Steam ({account: name}).
+// `S`: a snapshot, or the small file of typical players, which lists the pros
+export function nameThem(F, S, steam = {}) {
 
-    }
-    const mi = meta?.match_info || meta || {};
-    const known = (x) => S?.assets?.items?.[x.item_id];
-    const pro = Object.fromEntries((S?.pro?.recent || []).flatMap((m) => m.teams.flat()).map((p) => [p.a, p]));
+    const pros = S?.pro?.names || Object.fromEntries((S?.pro?.recent || []).flatMap((m) => m.teams.flat()).map((p) => [p.a, p.name]));
+    for(const p of F.teams.flatMap((t) => t.players))
+        p.name = pros[p.account] || steam[p.account] || null;
+    return F;
+
+}
+
+
+// The file of match `id`, without names. `mi`: what is kept of it (matches.js); `S`: a snapshot with the items;
+// `dists`: the typical players of against(mi).key by hero, null when they can't be had, undefined while they
+// are on their way (then `waits` is set: no scores yet, and the mistakes may change); `board`: the board of the
+// same match, when it was laid out before
+export function matchFile(id, mi, { S, dists, board }) {
+
+    const items = S?.assets?.items || {}, itemCost = (item) => items[item]?.cost ?? null;
     const players = (mi.players || []).map((p) => {
 
         const last = at(p.stats) || {};
-        const buys = (p.items || []).filter(known).sort((a, b) => (a.game_time_s || 0) - (b.game_time_s || 0))
+        const buys = (p.items || []).filter((x) => items[x.item_id]).sort((a, b) => (a.game_time_s || 0) - (b.game_time_s || 0))
             .map((x) => ({ id: x.item_id, t: x.game_time_s, sold: x.sold_time_s || null }));
         return {
             slot: p.player_slot, account: p.account_id || null, hero: p.hero_id, team: teamOf(p.team), level: p.level || null,
@@ -71,20 +83,10 @@ export async function matchFile({ S, api, cache }, idText) {
             dmg: last.player_damage || 0, obj: last.boss_damage || 0, heal: last.player_healing || 0,
             lh: p.last_hits ?? last.creep_kills ?? 0, dn: p.denies ?? last.denies ?? 0,
             buys, final: buys.filter((x) => !x.sold),
-            name: pro[p.account_id]?.name || null,
+            name: null,
         };
 
     });
-    if(!players.length)
-        return { empty: id };
-
-    // names: pros from the snapshot, everyone else from Steam (none when Steam doesn't answer)
-    const ids = players.map((p) => p.account).filter(Boolean);
-    const steam = await cache.live(`names-${id}`, () => api.get("/v1/players/steam", { account_ids: ids })).catch(() => []);
-    const names = Object.fromEntries((steam || []).map((p) => [p.account_id, p.personaname]));
-    for(const p of players)
-        p.name = p.name || names[p.account] || null;
-
     const won = mi.winning_team == null ? null : teamOf(mi.winning_team);
     const dur = mi.duration_s || Math.max(...(mi.players || []).map((p) => at(p.stats)?.time_stamp_s || 0));
     const teams = [0, 1].map((t) => {
@@ -93,15 +95,9 @@ export async function matchFile({ S, api, cache }, idText) {
         return { players: list, kills: list.reduce((n, p) => n + p.k, 0), souls: list.reduce((n, p) => n + p.nw, 0) };
 
     });
-    const avg = matchBadge(mi);
 
     // each player's score against typical players of the hero at the match's rank (street brawl: all ranks)
-    const brawl = isBrawl(mi);
-    const group = RANK_GROUPS.find((g) => g.key !== "all" && avg >= g.min && avg <= g.max);
-    const metrics = await cache.live(`metrics-${brawl ? "brawl" : group?.key || "all"}`, () => api.get("/v1/analytics/player-stats/metrics", brawl
-        ? { bucket: "hero", game_mode: "street_brawl", match_mode: "ranked,unranked" }
-        : { bucket: "hero", game_mode: "normal", match_mode: "ranked,unranked", min_average_badge: group?.min, max_average_badge: group?.max })).catch(() => []);
-    const dists = Array.isArray(metrics) && metrics.length ? distsByHero(metrics) : null;
+    const { avg, brawl, group } = against(mi), waits = dists === undefined;
     const scores = matchScores(mi.players || [], dists, dur);
     for(const p of players) {
 
@@ -118,20 +114,19 @@ export async function matchFile({ S, api, cache }, idText) {
 
     // the review: today's analysis of the match (null when fewer than two players have samples), the
     // souls lead over the game and the objectives that fell, as today's match page reads them
-    const A = analyseMatch(mi, { brawl, badge: avg || null, itemCost: (item) => S?.assets?.items?.[item]?.cost ?? null, dists });
+    const A = analyseMatch(mi, { brawl, badge: avg || null, itemCost, dists });
 
     // souls over the game and a minute (each leaver's line ends when they left), and the lanes at 9:00
     // (street brawl has none), as today's Souls tab and lanes card read them
-    const itemCost = (item) => S?.assets?.items?.[item]?.cost ?? null;
     const E = econOf(mi, { itemCost, gone: Object.fromEntries((A?.left || []).map((x) => [x.slot, x.t])) });
     const lanes = brawl ? [] : lanesOf(mi, { itemCost });
     return {
         id, start: mi.start_time || null, ranked: mi.match_mode === 4 || mi.match_mode === "Ranked", brawl,
-        won, dur, avg, teams, best, scored: players.some((p) => p.score != null),
+        won, dur, avg, teams, best, waits, scored: waits || players.some((p) => p.score != null),
         against: brawl ? "street brawl players" : group ? `${group.label} players` : "players of all ranks",
         A, graph: soulsLead(mi, dur), objs: objectivesOf(mi), E, lanes, group: brawl ? null : group || null,
         // the match laid out on the map table, second by second (null without paths)
-        board: boardOf(mi, dur),
+        board: board === undefined ? boardOf(mi, dur) : board,
     };
 
 }
@@ -175,9 +170,7 @@ function objectivesOf(mi) {
 }
 
 
-// the sheets of a match's file, and the ones this match has the data for
-export const MATCH_SHEETS = [{ k: "match", label: "Scoreboard" }, { k: "decided", label: "What decided it" }, { k: "mistakes", label: "Mistakes" }, { k: "fights", label: "Fights" },
-    { k: "souls", label: "Souls" }, { k: "time", label: "Time" }, { k: "deaths", label: "Deaths" }, { k: "board", label: "Board" }];
+// the sheets this match has the data for
 const HAS = {
     match: () => true,
     decided: (F) => !!F.A,
@@ -199,7 +192,7 @@ export async function buyTimes({ S, api, cache }, F, pick = null) {
 
     if(!F.group || !api)
         return;
-    const ctx = { api, live: (key, ask) => cache.live(key, ask) };
+    const ctx = { api, live: (key, ask, worth) => cache.live(key, ask, worth) };
     const order = (hero, buys, shares) => sameOrder(ctx, { hero, buys, group: F.group, general: S?.general, shares });
     const jobs = (F.lanes || []).flatMap((x) => x.heroes).filter((H) => H.big && !H.big.asked).map(async (H) => {
 
@@ -217,61 +210,9 @@ export async function buyTimes({ S, api, cache }, F, pick = null) {
 
     }
     await Promise.all(jobs);
+    // (no usual time from here on means that there is none)
+    if(P)
+        P.told = true;
     return jobs.length > 0;
-
-}
-
-
-// the sheet the Board goes back to: the one it was opened from, or where its finding is
-export const backSheet = (q) => q.f || (q.c ? CASES[q.c][1] : null) || "match";
-
-
-// `#/match/<id>?tab=&p=` -> the sheet open and the player picked (an account id), and the shelf it came from
-export function matchState(query = "") {
-
-    const q = new URLSearchParams(query), tab = q.get("tab"), p = Number(q.get("p"));
-    // tu: the Time sheet's stretch ("late", or from 10:00); dm: the stretch of the death map
-    return { tab: MATCH_SHEETS.some((s) => s.k === tab) ? tab : "match", p: p > 0 ? p : null, feed: q.get("feed"), hero: q.get("hero"), match: q.get("match"),
-        tu: q.get("tu") === "late" ? "late" : null, dm: ["lane", "mid", "late"].includes(q.get("dm")) ? q.get("dm") : null,
-        // on the Board: the second, the heroes marked (slots), the finding it came from and the sheet to go back to
-        t: Math.max(0, Math.round(Number(q.get("t")) || 0)), m: (q.get("m") || "").split(".").map(Number).filter((n) => Number.isInteger(n) && n > 0),
-        c: CASES[q.get("c")] ? q.get("c") : null, f: MATCH_SHEETS.some((s) => s.k === q.get("f") && s.k !== "board") ? q.get("f") : null };
-
-}
-
-
-// the address of a match's file; `from`: the reel shelf it was picked on, so Back returns there
-// `tab`, `p`: the sheet and the player picked
-export function matchAddress(id, from = {}, { tab = "match", p = null, tu = null, dm = null, t = null, m = [], c = null, f = null } = {}) {
-
-    const q = new URLSearchParams();
-    if(tab !== "match")
-        q.set("tab", tab);
-    if(p)
-        q.set("p", p);
-    if(tab === "time" && tu === "late")
-        q.set("tu", "late");
-    if(tab === "deaths" && dm && dm !== "all")
-        q.set("dm", dm);
-    if(tab === "board") {
-
-        if(t)
-            q.set("t", Math.round(t));
-        if(m?.length)
-            q.set("m", [...new Set(m)].join("."));
-        if(c)
-            q.set("c", c);
-        if(f && f !== "match")
-            q.set("f", f);
-
-    }
-    if(from.feed === "top")
-        q.set("feed", "top");
-    if(from.hero)
-        q.set("hero", from.hero);
-    if(from.match)
-        q.set("match", from.match);
-    const text = q.toString();
-    return `#/match/${id}` + (text ? "?" + text : "");
 
 }

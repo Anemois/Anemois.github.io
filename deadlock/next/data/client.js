@@ -5,6 +5,26 @@
 
 export const API = "https://api.deadlock-api.com";
 
+const DAY = 86400;
+
+
+// The start of the day `days` ago, for the times in addresses: cut to the second, no cache would ever
+// see the same address twice.
+export const daysAgo = (days, now = Date.now() / 1000) => (Math.floor(now / DAY) - days) * DAY;
+
+
+// {a: {gte: 1}, b: ["x"]} -> GraphQL text; queries are written out in full, without variables
+export function literal(v) {
+
+    if(Array.isArray(v))
+        return "[" + v.map(literal).join(",") + "]";
+    if(v && typeof v === "object")
+        return "{" + Object.entries(v).map(([k, x]) => k + ":" + literal(x)).join(",") + "}";
+    return JSON.stringify(v);
+
+}
+
+
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 
@@ -98,12 +118,19 @@ export function makeClient({ base = API, fetchImpl = globalThis.fetch, log = () 
     };
 
 
+    // Sent as plain text, which the API reads just as well: a browser asks another site for permission
+    // before it posts JSON to it, one more trip there and back in front of every first question
+    let type = "text/plain";
     async function gql(text, variables = {}) {
 
-        const r = await request("/v1/graphql", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ query: text, variables }),
+        const ask = () => request("/v1/graphql", { method: "POST", headers: { "content-type": type }, body: JSON.stringify({ query: text, variables }) });
+        const r = await ask().catch((e) => {
+
+            if(e.status !== 415)
+                throw e;
+            type = "application/json";
+            return ask();
+
         });
         if(r.errors?.length)
             throw new ApiError("GraphQL: " + r.errors.map((e) => e.message).join("; "), { status: 200, path: "/v1/graphql" });

@@ -23,25 +23,16 @@ export function tierOf(wins, matches) {
 }
 
 
-// this week's win rate minus last week's, from the daily numbers of all ranks
-function weekChange(trend, hero) {
+// this week's win rate minus last week's, all ranks: from the two weeks added up (the line-up's small
+// file, `weeks`) or from the daily numbers (`trend`)
+function weekChange({ trend, weeks }, hero) {
 
-    const days = trend?.heroes?.[hero];
-    if(!days || days.length < 14)
+    const days = trend?.heroes?.[hero], ready = weeks?.[hero];
+    if(!ready && !(days?.length >= 14))
         return null;
-    const rate = (part) => {
-
-        let wins = 0, games = 0;
-        for(const [w, m] of part) {
-
-            wins += w;
-            games += m;
-
-        }
-        return games >= 200 ? wins / games : null;
-
-    };
-    const now = rate(days.slice(-7)), before = rate(days.slice(-14, -7));
+    const sum = (part) => part.reduce(([wins, games], [w, m]) => [wins + w, games + m], [0, 0]);
+    const rate = ([wins, games]) => (games >= 200 ? wins / games : null);
+    const now = rate(ready?.now || sum(days.slice(-7))), before = rate(ready?.before || sum(days.slice(-14, -7)));
     return now != null && before != null ? now - before : null;
 
 }
@@ -96,7 +87,7 @@ export function heroLine(S, H, rank = "all") {
 
         const hero = H(h.hero_id);
         return { ...h, name: hero.name, slug: hero.slug, picture: hero.card || hero.icon || "", type: hero.type || "",
-            tier: tierOf(h.wins, h.matches), ban: bans.get(h.hero_id) ?? null, trend: rank === "all" ? weekChange(G.trend, h.hero_id) : null };
+            tier: tierOf(h.wins, h.matches), ban: bans.get(h.hero_id) ?? null, trend: rank === "all" ? weekChange(G, h.hero_id) : null };
 
     }).sort((a, b) => b.win_rate - a.win_rate);
     // `place`: the hero's place by win rate alone, which the list falls back on for equal values

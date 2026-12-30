@@ -1,6 +1,6 @@
 // The desk, joined up: a file carried here in the folder is laid open, its sheet and the inside of
 // its cover are real HTML lined up with the paper in the room, and Back puts the folder away. What
-// is typed on them comes from the file's own kind: playerdesk.js, herodesk.js, matchdesk.js or itemdesk.js.
+// is typed on them comes from the file's own kind (kinds.js): playerdesk.js, herodesk.js, matchdesk.js or itemdesk.js.
 
 import { lineUp } from "./office/paper.js";
 
@@ -22,6 +22,8 @@ export function createDesk({ office, sheet, cover, kinds, go, named = () => {} }
     // what a file's kind gets to work with
     const desk = {
         sheet, cover,
+        // what scrolls when a file is read: the sheet here, the window on the plain page
+        scroller: sheet,
         say(status) {
 
             state.status = status;
@@ -194,12 +196,14 @@ export function createDesk({ office, sheet, cover, kinds, go, named = () => {} }
             f.show(file.key, file.query);
 
         },
-        // the snapshot came, or a newer one did
+        // numbers came, or newer ones did
         refresh() {
 
             files[state.kind]?.refresh?.();
 
         },
+        // a file about to be opened, asked for early
+        ahead: (kind, id) => files[kind].ahead(id),
         get status() {
 
             return state.status;

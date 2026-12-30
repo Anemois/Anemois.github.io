@@ -11,110 +11,65 @@
 
     <title>Deadlock - Anemois's Website</title>
 
+    <!-- the page's scripts and styles, packed from next/ by dev/deadlock/pack.mjs, which writes this line. Each file
+         is named by its content, so the files of two versions never meet: a stored page asks for its own -->
+    <script>
+        window.pack = {"css":"./pack/page.20c93226.css","start":"./pack/start.d39e86df.js","room":["./pack/room.acc318ce.js","./pack/study.67d3c825.js"],"plain":["./pack/plain.a075d5f6.js"],"flat":["./pack/flat.21fe2b46.js"],"player":["./pack/player.947048e6.js","./pack/study.67d3c825.js"],"hero":["./pack/hero.16eb613b.js"],"match":["./pack/match.a5c8b091.js","./pack/study.67d3c825.js"],"item":["./pack/item.ea160efd.js"]};
+    </script>
+    <!-- the numbers are asked for before any script or style is here: the index of the small files, then
+         (first.js) the files this address reads. Beside them comes what this address is drawn with.
+         ?src opens the sources in next/ as they are, for working on them -->
+    <script>
+        {
+
+            const asked = new URLSearchParams(location.search), src = asked.has("src"), pack = window.pack;
+            window.firstIndex = fetch(new URL("v2/index.json", new URL(asked.get("data") ||
+                "https://raw.githubusercontent.com/Anemois/Anemois.github.io/deadlock-data/snapshot.json", location.href)));
+            window.firstIndex.catch(() => {});
+
+            // nothing more to try: the page says so
+            window.lost = () => {
+
+                const root = document.getElementById("plain");
+                if(!root)
+                    return document.addEventListener("DOMContentLoaded", window.lost, {once: true});
+                root.hidden = false;
+                root.innerHTML = '<p class="nothing" role="status">Part of the page didn\'t come. <a href="">Reload the page</a></p>';
+
+            };
+            // A part of the page is missing. After an update a stored page names files that are gone: the page is
+            // fetched as it is now, and opened at the same address if it is another one, or if the reader asked
+            // `again`. Without a line, or while an update is still on its way, the page stays
+            let renewing = null;
+            window.renew = (again) => (renewing ||= fetch(location.href.split("#")[0], {cache: "reload"}).then((r) => (r.ok ? r.text() : "")).then((now) => {
+
+                if(!now || (!again && now.includes(JSON.stringify(pack))) || Date.now() - (sessionStorage.renewed || 0) < 10000)
+                    return;
+                sessionStorage.renewed = Date.now();
+                location.reload();
+                return new Promise(() => {});
+
+            }).catch(() => {}).finally(() => (renewing = null)));
+            window.missing = () => window.renew().then(window.lost);
+
+            let tags = "";
+            const kind = /^#\/(player|hero|match|item)\//.exec(location.hash)?.[1];
+            const drawn = asked.has("nogl") || !window.WebGL2RenderingContext ? "plain" : "room";
+            window.styled = new Promise((come) => (window.styles = come));
+            tags += `<link rel="stylesheet" href="${src ? "./next/css/all.css" : pack.css}" onload="styles()" onerror="styles(), missing()">`;
+            tags += `<script type="module" async src="${src ? "./next/app.js" : pack.start}" onerror="missing()"><\/script>`;
+            for(const file of src ? [] : new Set([...pack[drawn], ...(pack[kind] || [])]))
+                tags += `<link rel="modulepreload" href="${file}">`;
+            document.write(tags);
+
+        }
+    </script>
+
     <!-- the blacked-out suspect, drawn here so no icon is asked for (a missing one is a 404 on every load) -->
     <link
         rel="icon"
         href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23e6e3da'/%3E%3Cpath d='M9 12l2-8h10l2 8h4v2H5v-2zM10 15h12v3a6 6 0 0 1-12 0zM4 32c0-7 5-9 12-9s12 2 12 9z' fill='%23141414'/%3E%3Cpath d='M10 10h12l.4 2H9.6z' fill='%239e1b1b'/%3E%3C/svg%3E"
     >
-
-    <link
-        rel="stylesheet"
-        href="./next/css/office.css"
-    >
-
-    <link
-        rel="stylesheet"
-        href="./next/css/drawer.css"
-    >
-
-    <link
-        rel="stylesheet"
-        href="./next/css/sheet.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/file.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/sheets.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/hero.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/match.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/review.css"
-    >
-
-    <link
-        rel="stylesheet"
-        href="./next/css/economy.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/against.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/lineup.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/list.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/projector.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/table.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/matchtable.css"
-    >
-
-    <link
-        rel="stylesheet"
-        href="./next/css/shelf.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/item.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/wire.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/wanted.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/typewriter.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/cases.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/phone.css"
-    >
-    <link
-        rel="stylesheet"
-        href="./next/css/plain.css"
-    >
-    <link rel="modulepreload" href="../lib/three.js">
-    <link rel="modulepreload" href="./next/office/room.js">
 
 </head>
 
@@ -306,6 +261,13 @@
         hidden
     >Sound: off</button>
 
+    <!-- how old the hourly numbers are, where they are shown (asof.js) -->
+    <p
+        id="as-of"
+        class="as-of"
+        hidden
+    ></p>
+
     <!-- the way back to the site, shown at the board (elsewhere Back leads to the board first) -->
     <a
         id="site-home"
@@ -319,11 +281,6 @@
         class="plain"
         hidden
     ></main>
-
-    <script
-        type="module"
-        src="./next/app.js"
-    ></script>
 
 </body>
 

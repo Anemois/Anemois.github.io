@@ -5,7 +5,8 @@
 // opens here with the heroes it is about ringed red and a line back to the sheet it came from. Ink drawn
 // over a match is kept with that match. "To strategy board" makes the moment the plan.
 
-import { boardAt, jumpFrom, CASES } from "./match/board.js";
+import { boardAt, jumpFrom } from "./match/board.js";
+import { CASES } from "./data/matchaddress.js";
 import { readMatchInk, keepMatchInk } from "./data/plan.js";
 
 const SPEED = 12; // match seconds a real second
@@ -273,6 +274,14 @@ export function createMatchTable({ office, table, host, go, back, plan }) {
                 arrive();
 
             }
+
+        },
+        // the players' names came after the match was laid out
+        named(lookups) {
+
+            state.H = lookups.hero;
+            if(state.B)
+                caseLine();
 
         },
         // at the table with a match on it, or not: the plan comes back when the match leaves

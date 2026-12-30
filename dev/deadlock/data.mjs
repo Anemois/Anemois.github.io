@@ -1,6 +1,6 @@
 // The office's data code (deadlock/next/data/) against today's code, on the same fake API:
-//   - the snapshot: the same pick from the hourly file, the copy, the saved one and a live pull,
-//     and the new code also says when nothing loaded and why,
+//   - the snapshot: the newest file whatever its age, why nothing loaded, and how old it says it is,
+//   - the times in API addresses: the same address a minute later,
 //   - hero, item and ability lookups by id and slug, stand-ins for unknown ids,
 //   - every kind of Steam id or link, and a name search,
 //   - one player's whole file,
@@ -16,7 +16,7 @@
 //     buy is in the build orders, and a wrong, unknown or failed match says so,
 //   - a match's review: every text and title of today's What decided it, Souls lead, Objectives,
 //     Costliest mistakes and Every fight cards is on the three sheets, and a player picked sees only theirs,
-//   - the typewriter: today's fifteen patch notes, title, date, line and link alike,
+//   - the patch notes: both feeds as one list, every line once on its sheet, sorted by whom it changes,
 //   - a failed search or a failed part of a player's file is told apart from "nothing there".
 //
 //   node dev/deadlock/data.mjs
@@ -35,6 +35,14 @@ const base = `http://127.0.0.1:${port}`;
 let failed = 0, passed = 0;
 const expect = (ok, msg) => (ok ? passed++ : (failed++, console.error("FAIL:", msg)));
 const same = (a, b, msg) => expect(isDeepStrictEqual(a, b), msg);
+const until = async (done) => {
+
+    for(let n = 0; !done() && n < 2000; n++)
+        await new Promise((r) => setTimeout(r, 5));
+
+};
+// a hero's records asked live, as the page does with the whole snapshot in hand: {orders, builds, changes}, promises
+const records = (neu, S, api, cache, id) => neu.herofile.heroRecords({api, cache, withPros: async () => ({S})}, {S, L: neu.lookups.makeLookups(S), names: []}, id).live;
 
 const mock = spawn(process.execPath, [path.join(here, "mock-api.mjs"), String(port)], {stdio: "ignore"});
 await new Promise((r) => setTimeout(r, 500));
@@ -43,7 +51,8 @@ try {
 
     const old = {core: await load("deadlock/core.js"), ui: await load("deadlock/ui.js"), player: await load("deadlock/player.js"), view: await load("deadlock/deadlock.js")};
     const neu = {client: await load("deadlock/next/data/client.js"), cache: await load("deadlock/next/data/cache.js"), lookups: await load("deadlock/next/data/lookups.js"),
-        players: await load("deadlock/next/data/players.js"), snapshot: await load("deadlock/next/data/snapshot.js")};
+        players: await load("deadlock/next/data/players.js"), dossier: await load("deadlock/next/data/dossier.js"), snapshot: await load("deadlock/next/data/snapshot.js"),
+        herofile: await load("deadlock/next/data/herofile.js"), orders: await load("deadlock/next/data/orders.js"), reels: await load("deadlock/next/data/reels.js")};
     // links from before the office: only the forms the flat site alone knew change
     {
 
@@ -53,6 +62,69 @@ try {
         same([to("", "?id=12"), to("#/heroes", "?id=12"), to("#heroes"), to("#/hero/lash/?rank=low"), to("#/players?q=76561197960265740"), to("#/players?q=An%20e"), to("#/players?q="), to("#/player/76561197960265740?tab=laning"), to("#/player/bob?tab=laning")],
             ["#/player/12", null, "#/heroes", "#/hero/lash?rank=low", "#/player/12", "#/players/An%20e", null, "#/player/12?tab=laning", "#/players/bob"], "old links: one leads elsewhere");
         same([forward("#/players?q=Lash").name, forward("#/players?q=12").name], ["Lash", null], "old links: a searched hero's name is lost");
+
+    }
+    // the plan on the map table: an old one comes back to the letter, a new one has everyone beside the map, and a board that doesn't know `off` may move them
+    {
+
+        const {freshPieces, readPlan, writePlan} = await load("deadlock/next/data/plan.js");
+        const pool = Array.from({length: 20}, (_, i) => i + 1), kept = new Map(), storage = {getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v)}, now = () => JSON.parse(kept.get("dl-board-v1"));
+        same(readPlan(storage, pool).pieces.map((p) => p.off), Array(12).fill(true), "plan: a first visit finds heroes on the map");
+        const old = {toks: freshPieces(pool).map((p, i) => ({h: 20 - i, x: +(i / 12).toFixed(4), y: 0.5})), ink: [{k: "pen", c: "t1", p: [[0.1, 0.2], [0.3, 0.4]]}, {k: "pin", c: "silver", p: [[0.5, 0.5]]}]};
+        kept.set("dl-board-v1", JSON.stringify(old));
+        const plan = readPlan(storage, pool);
+        same(plan.pieces.some((p) => p.off), false, "plan: heroes of an old plan stand beside the map");
+        writePlan(storage, plan);
+        same(now(), old, "plan: an old plan changes on the way through");
+        const rows = freshPieces(pool);
+        Object.assign(plan.pieces[3], {x: rows[3].x, y: rows[3].y, off: true});
+        writePlan(storage, plan);
+        same([now().toks[3].off, readPlan(storage, pool).pieces.map((p) => !!p.off).indexOf(true)], [1, 3], "plan: a hero beside the map doesn't stay there");
+        const moved = now();
+        moved.toks[3].x = 0.77;
+        kept.set("dl-board-v1", JSON.stringify(moved));
+        same(readPlan(storage, pool).pieces[3].off, undefined, "plan: a hero another board has moved stands beside the map");
+
+    }
+    // a match on the map table (match/play.js): between two samples everyone is on their way in a straight line, over a gap nobody can explain nobody is, and whoever
+    // wasn't seen for long stands nowhere; its timeline and its words agree with the board (match/board.js)
+    {
+
+        const {motionOf, timelineOf, leadAt, nowAt, STALE} = await load("deadlock/next/match/play.js"), {boardAt} = await load("deadlock/next/match/board.js"), {spread} = await load("deadlock/next/crowd.js");
+        const {graph, moment, turnLabel} = await load("deadlock/next/papers/matchplay.js");
+        const end = 100, line = (f) => Float32Array.from({length: (end + 1) * 2}, (_, i) => f(i >> 1)?.[i % 2] ?? NaN);
+        const B = {end, people: [{slot: 1, team: 0, hero: 1}, {slot: 7, team: 1, hero: 2}], dead: [[[40, 50]], []], fell: [{k: "1:1", t: 60, by: 0}], boss: [{t: 80, by: 1}], kills: [{t: 40, by: 1}], events: [39, 60, 80],
+            pos: [line((s) => (s >= 40 && s < 52 ? null : [0.2 + s * 0.001, 0.5])), line((s) => ((s > 20 && s < 23) || (s > 30 && s < 60) ? null : s < 70 ? [0.5, 0.4 + s * 0.002] : [0.9, 0.9]))]};
+        const at = motionOf(B), near = (p, x, y) => Math.hypot(p.x - x, p.y - y) < 1e-4;
+        for(let t = 0; t <= end; t++) {
+
+            const a = at(t), b = boardAt(B, t).pieces;
+            expect(a.every((p, i) => p.dead === b[i].dead && p.respawn === b[i].respawn && (p.x == null || p.age || (t > 20 && t < 23) || near(p, b[i].x, b[i].y))), `play: at ${t} s someone stands elsewhere than on the board: ${JSON.stringify([a, b])}`);
+
+        }
+        expect(near(at(10.5)[0], 0.2105, 0.5) && near(at(21.5)[1], 0.5, 0.443), "play: between two samples nobody is halfway");
+        same([at(32)[1].age, at(30 + STALE)[1].x != null, at(31 + STALE)[1].x, at(69.9)[1].y < 0.6], [2, true, null, true], "play: someone not seen for long still has a place, or runs across the map in a second");
+        same([at(45)[0].dead, near(at(45)[0], 0.239, 0.5), at(50)[0].x, at(52)[0].dead], [true, true, null, false], "play: the dead don't lie where they fell, or are back before anyone saw them");
+        const fight = {start: 38, end: 41, list: [{t: 38, team: 1, slot: 7, killer: 1}, {t: 41, team: 0, slot: 1, killer: 7}], lost: [1, 1], winner: 1}, alone = {start: 70, end: 70, list: [{t: 70, team: 1, slot: 7, killer: 1}], lost: [0, 1], winner: null};
+        const F = {won: 1, board: B, graph: {end, lead: [[20, 1000], [60, -3000], [100, -9000]]}, A: {won: 1, fights: [fight, alone], objectives: [{t: 60, by: 0, name: "Guardian"}, {t: 80, by: 1, name: "Mid Boss", boss: true, stolen: true}], turn: {from: 20, to: 60, gain: 4000, sure: "sure", fights: [fight]}}};
+        const T = timelineOf(F), says = (t) => moment(nowAt(T, t), leadAt(T, t), (s) => ({1: "Haze", 7: "Lash"})[s] || "");
+        same([T.up, T.lead.at(-1), leadAt(T, 40), T.best.t], [1, [100, 9000], -1000, 38], "play: the winner isn't above the line, or the lead between two samples is wrong");
+        same([says(10), says(34), says(39), says(42), says(61), says(71), says(82), says(95)], ["Hidden King about 500 souls ahead", "A fight begins", "Fight: Hidden King 1, Archmother 0", "Fight: Hidden King 1, Archmother 1", "Hidden King takes a Guardian", "Lash falls to Haze", "Archmother steals the Mid Boss", "Archmother about 8.3k souls ahead"], "play: a moment is told wrong");
+        expect(/Decided 0:20 to 1:00, \+4\.0k souls/.test(turnLabel(T)) && (graph(T).match(/class="f /g) || []).length === 3 && (graph(T).match(/class="o /g) || []).length === 2, "play: the timeline lacks a fight, what fell or the stretch that decided it");
+        // without the analysis the kills and what fell are still there
+        const bare = timelineOf({won: null, board: B, graph: null, A: null});
+        same([bare.fights.length, bare.fell.map((o) => o.name), moment(nowAt(bare, 61), leadAt(bare, 61), () => ""), moment(null, null, () => "")], [1, ["Guardian", "Mid Boss"], "Hidden King takes a Guardian", ""], "play: without its analysis a match has no timeline");
+        // twelve on one spot, in the middle and in a corner: all apart, on the map, each team on its own side, the same every time
+        for(const [x, y] of [[300, 300], [2, 2]]) {
+
+            const crowd = () => Array.from({length: 12}, (_, i) => ({x: x + i % 3, y: y + i % 4, team: i < 6 ? 0 : 1, k: 1, dx: 0, dy: 0})), one = crowd(), two = crowd(), how = {size: 40, wide: 600, high: 667};
+            spread(one, how);
+            spread(two, how);
+            const least = Math.min(...one.flatMap((p, i) => one.slice(0, i).map((q) => Math.hypot((p.x + p.dx - q.x - q.dx) / 0.94, (p.y + p.dy - q.y - q.dy) / 1.16) / ((p.size + q.size) * 20)))), mean = (team) => one.filter((p) => p.team === team).reduce((n, p) => n + p.dy, 0);
+            expect(least > 0.75 && one.every((p) => p.x + p.dx > 10 && p.y + p.dy > 10) && mean(0) > mean(1), `play: in a crowd at ${x}, ${y} two stand at ${least.toFixed(2)} of the room they need`);
+            same(one, two, "play: the same crowd comes apart another way");
+
+        }
 
     }
     // ink drawn on a match on the old board is carried over once, and the original is left alone
@@ -83,7 +155,7 @@ try {
     }
     const dlns = JSON.parse(fs.readFileSync(path.join(site, "deadlock/dlns-players.json"), "utf8"));
 
-    // the live pull both codes fall back to, built once from the fake API
+    // a snapshot both codes read, built once from the fake API
     const S = await old.core.buildSnapshot({api: old.core.makeClient({base}), db: {matches: {}, cursor: {}}, dlns, proDays: 2, generalDays: 7, wiki: `${base}/api.php`});
     console.log(`snapshot: ${Object.keys(S.assets.heroes).length} heroes, ${Object.keys(S.assets.items).length} items`);
 
@@ -211,6 +283,35 @@ try {
         same(["bullet", "bul", "kev", "skin", "zz", ""].map((t) => it.findItem(named, t)?.name ?? null), ["Bullet Lifesteal", "Bullet Lifesteal", "Diviner's Kevlar", "Metal Skin", null, null], "shelf: a typed name finds the wrong item");
         console.log(`shelf: ${cells} cells of today's items table match the register, every row on its card`);
 
+        // the shelf of godot.html: every item once, at its price and type, the best first, a stone never lower than its board and higher for whoever wins more
+        const {rackOf, over, spanOf, bests, calledBy, FIRST} = await load("deadlock/next/data/shelf.js"), sp = await load("deadlock/next/papers/shelf.js");
+        for(const [from, snap] of snaps) {
+
+            const I = neu.lookups.makeLookups(snap).item, rows = it.itemRows(snap, I), known = rows.filter((r) => it.TYPES.some((t) => t.k === r.slot) && it.TIERS.some((t) => t.k === String(r.tier)));
+            const racks = [...it.TIERS.map((t) => rackOf(rows, {slot: "all", tier: t.k})), ...it.TYPES.map((t) => rackOf(rows, {slot: t.k, tier: "all"}))], ids = (list) => list.flatMap((x) => x.shelves.flatMap((s) => s.rows.map((r) => r.item_id))).sort((a, b) => a - b);
+            const all = known.map((r) => r.item_id).sort((a, b) => a - b);
+            same([ids(racks.slice(0, 4)), ids(racks.slice(4))], [all, all], `shelf ${from}: an item is missing, or stands there twice`);
+            for(const x of racks) {
+
+                const html = sp.shelves(x, I), stands = [...html.matchAll(/style="--p:([-\d.]+)"/g)].map((m) => Number(m[1]));
+                const list = x.shelves.flatMap((s) => s.rows.map((r) => ({r, s}))), high = Math.max(...list.map(({r, s}) => over(r.win_rate, s.foot)), 0);
+                expect(x.shelves.every((s) => s.rows.every((r, i) => !i || r.matches < 500 || r.win_rate <= s.rows[i - 1].win_rate)), `shelf ${from} ${x.key}: not the best first`);
+                expect(stands.length === list.length && stands.every((p) => p >= 0) && high <= spanOf(rows) + 1e-9 && x.shelves.every((s) => s.foot <= 0.5), `shelf ${from} ${x.key}: a stone under its board, or higher than the shelf`);
+                expect(x.by === "slot" || new Set(x.shelves.map((s) => s.foot)).size === 1, `shelf ${from} ${x.key}: the red line isn't as high on every shelf of one price`);
+                expect(list.every(({r}) => sp.itemLine(r) && html.includes(`${(r.win_rate * 100).toFixed(1)}`) && html.includes(`href="#/item/${encodeURIComponent(r.slug)}"`)), `shelf ${from} ${x.key}: an item without its number or its file`);
+
+            }
+            for(const t of bests(rows).filter((t) => t.best))
+                expect(rackOf(rows, {slot: "all", tier: t.k}).shelves.some((s) => s.rows[0] === t.best), `shelf ${from}: the best for ${t.label} isn't the first of its shelf`);
+
+        }
+        const some = [["Spirit Burn", 4, 0.56], ["Spirit Sap", 2, 0.48], ["Improved Spirit", 2, 0.5], ["Mystic Burst", 1, 0.49], ["Grit", 1, 0.9, 40], ["Extra Spirit", 1, 0.2], ["Thin Air", 1, 0.51]].map(([name, tier, win_rate, matches = 9000]) => ({name, tier, win_rate, matches, slot: "spirit"}));
+        same([rackOf(some, it.shelfState("")).key, rackOf(some, it.shelfState("slot=spirit")).by, rackOf(some, it.shelfState("slot=spirit&tier=2")).shelves.map((s) => s.out)], [FIRST, "slot", [true, true, false]], "shelf: an address shows other shelves");
+        same(rackOf(some, {slot: "all", tier: "1"}).shelves[2].rows.map((r) => r.name), ["Thin Air", "Mystic Burst", "Extra Spirit", "Grit"], "shelf: an item that forty players bought stands first");
+        same([over(0.2, 0.44), over(0.9, 0.5)].map((v) => +v.toFixed(3)), [0, 12], "shelf: the scale has no ends");
+        const calls = (t, tier) => calledBy(some, t, (r) => r.tier === tier).map((r) => r.name);
+        same([calls("spirit", 4)[0], calls("spirit", 2)[0], calls("spirit sap", 4), calls("burn", 1), calls("grit", 4), calls("zz", 1), calls("", 1)], ["Spirit Burn", "Spirit Sap", ["Spirit Sap"], ["Spirit Burn"], ["Grit"], [], []], "shelf: a typed name calls others, or leaves the shelves that have it");
+
     }
 
     // ------------------------------------------------ an item's record
@@ -219,7 +320,7 @@ try {
     // of the heroes holds the same rows; an unknown name has no record; links to items lead to it
     {
 
-        const {itemView} = await load("deadlock/items.js"), it = await load("deadlock/next/data/items.js"), ir = await load("deadlock/next/papers/item.js");
+        const {itemView} = await load("deadlock/items.js"), it = await load("deadlock/next/data/items.js"), ir = await load("deadlock/next/papers/item.js"), ic = await load("deadlock/next/papers/itemcase.js");
         const parts = await load("deadlock/next/papers/file/parts.js");
         const snaps = [["fake API", S]];
         if(process.env.SNAPSHOT)
@@ -252,6 +353,9 @@ try {
                 const a = rowsOf(was), b = rowsOf(ir.itemPaper(R, it.recordState("")));
                 cells += a.flat().length;
                 same(b, a, `record ${from} ${slug}: the heroes read differently from today's page`);
+                // the same in the new look (itemcase.js): the rate, and every hero's
+                const fresh = text(ic.itemPaper(R, it.recordState(""), L.hero)), rates = [...(R.row ? [R.row.win_rate] : []), ...R.heroes.map((x) => x.wr)].map((x) => (x * 100).toFixed(1));
+                expect(rates.every((x) => fresh.includes(x)) && R.heroes.every((x) => fresh.includes(x.name)), `record ${from} ${slug}: the new file lacks a win rate or a hero`);
                 for(const sort of it.RECORD_SORTS)
                     for(const dir of ["asc", "desc"]) {
 
@@ -285,9 +389,10 @@ try {
             snaps.push(["SNAPSHOT", JSON.parse(fs.readFileSync(process.env.SNAPSHOT, "utf8"))]);
         // a skill's upgrades I to III on today's page are the grid's 1 to 3
         const text = (html) => html.replace(/<b>(I{1,3})<\/b>/g, (m, t) => ` ${t.length} `).replace(/<a [^>]*title="([^"]*)"[^>]*>(<img[^>]*>)?<\/a>/g, " $1 ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&[a-z]+;/g, " ").replace(/\s+/g, " ");
-        // a number in a match line's "x min ago" counts from now, so it is left out of both
+        // a number in a match line's "x min ago" counts from now, and the strip gives its span in days, not
+        // to the minute as today's page, so both are left out
         // (a day of the month may be written 01 or 1)
-        const tokens = (t) => new Set((t.replace(/\d+ (min|h|days) ago|just now/g, " ").match(/\d[\d,.]*%?|[A-Za-z][A-Za-z'-]{2,}/g) || []).map((x) => x.replace(/^0(\d)$/, "$1")));
+        const tokens = (t) => new Set((t.replace(/\d+ (min|h|days) ago|just now|, \d\d:\d\d [AP]M/g, " ").match(/\d[\d,.]*%?|[A-Za-z][A-Za-z'-]{2,}/g) || []).map((x) => x.replace(/^0(\d)$/, "$1")));
         // words of today's page that are its own furniture, not data
         const FURNITURE = new Set(["Pro", "meta", "Eternus", "Night", "Shift", "DLNS", "All", "pros", "This", "week", "days", "Matches", "Accounts", "Hero", "picks", "Win", "rate",
             "Heroes", "Pick", "share", "KDA", "Souls", "Games", "Picks", "weeks", "What", "buy", "won", "Bought", "pairs", "play", "together", "Most", "active", "Latest", "matches", "games",
@@ -385,56 +490,68 @@ try {
         expect(/Nobody is on the Asia ladder/.test(wp.wantedList(none, wd.wantedState("region=Asia"), {H: look.hero, where: "Asia"})) && !none.posters.length, "wanted: an empty ladder doesn't say so");
         same(wd.wantedAddress(wd.wantedState("region=Asia&hero=haze&page=2")), "#/leaderboard?region=Asia&hero=haze&page=2", "wanted: the address changes on the way through");
         same(wd.wantedAddress(wd.wantedState("region=Mars&page=-3")), "#/leaderboard", "wanted: unknown words are not the defaults");
+        // the wall of godot.html: whose name several have is known by the one pro among them; every row leads somewhere, reads, and is found by what one types
+        const la = await load("deadlock/next/data/ladder.js"), lp = await load("deadlock/next/papers/ladder.js"), pros = {7: {dlns: true, heroes: [[4, 9], [2, 5], [6, 3], [8, 1]]}, 8: {dlns: false, heroes: [[1]]}};
+        const rowFor = (ids, heroes = [], name = "Soÿer") => wd.wantedRow({rank: 5, account_name: name, possible_account_ids: ids, top_hero_ids: heroes}, pros);
+        same([[3], [3, 4], [3, 7], [7, 8], [], [8]].map((ids) => { const r = rowFor(ids); return [r.id, r.shared, r.dlns, r.heroes]; }),
+            [[3, 0, false, []], [null, 2, false, []], [7, 2, true, [4, 2, 6]], [null, 2, true, []], [null, 0, false, []], [8, 0, false, [1]]], "ladder: who a name belongs to, or their heroes");
+        same(rowFor([3, 7], [9]).heroes, [9], "ladder: a pro's heroes take the place of those the ladder names");
+        const line = ["Soÿer", "второе дыхание", "無我夢中", "\u{e0021}", "  ", "ٴDuffles", "a&b?/#"].map((name, i) => ({...rowFor(i % 2 ? [1, 2] : [3], [1, 2, 3], name), n: i + 1}));
+        same([la.named(line, "soyer"), la.named(line, "ВТОРОЕ"), la.named(line, "夢"), la.named(line, " "), la.named(line, "zz")].map((x) => x.map((r) => r.n)), [[1], [2], [3], line.map((r) => r.n), []], "ladder: who a typed name finds");
+        same(line.map((r) => la.blank(r.name)), [false, false, false, true, true, false, false], "ladder: which names draw nothing");
+        for(const r of line) {
+
+            const html = [lp.stone(r, look.hero), lp.row(r, look.hero)];
+            expect(html.every((h) => h.includes(`href="${r.id ? `#/player/${r.id}` : `#/players/${encodeURIComponent(r.name)}`}"`) && h.includes(la.blank(r.name) ? "No visible name" : r.name.replace("&", "&amp;")) && (h.match(/<img/g) || []).length === 3), `ladder: "${r.name}" is written wrong`);
+            expect(lp.playerLine(r, look.hero).length > 10, "ladder: nothing is told of someone");
+
+        }
         console.log(`wanted: ${cases.length} ladders match today's Leaderboard page (${rows} rows: ranks, names, links, shared names, tags, heroes)`);
 
     }
 
-    // ------------------------------------------------ the typewriter
-    // today's Patch notes page and the typewriter on the same answers from the API: the same fifteen
-    // patches in the same order, each with the same title, date, line count, lines, headings, hero and
-    // item links and forum link (only the game's own); the address keeps the patch picked
+    // ------------------------------------------------ the patch notes
+    // both feeds as one list: whole posts, the forum's beginnings read back into lines, nothing twice; a patch sorted by whom it changes, with every one of
+    // its lines once, and what is written on its sheet
     {
 
-        const {patchesView, patchLines: oldLines} = await load("deadlock/patches.js"), pd = await load("deadlock/next/data/patches.js"), pp = await load("deadlock/next/papers/patches.js");
-        const look = neu.lookups.makeLookups(S), own = structuredClone(S);
-        const api = neu.client.makeClient({base});
-        const raw = await api.get("/v1/patches");
-        // one more patch whose lines start with real names, a heading with markup and an escaped word
-        const hero = look.hero(look.heroIds()[4]).name, item = look.item(look.itemIds()[7]).name;
-        raw.push({title: "Names & marks", pub_date: new Date(Date.now() - 3600e3).toISOString(), link: "https://store.steampowered.com/news/x",
-            content_encoded: `<h3>[ <b>Heroes</b> ]</h3><ul><li>${hero}: <i>Shot</i> damage &amp; range up</li><li> - ${item}: cost &lt;down&gt;</li><li>Nobody: nothing</li></ul><div>Plain &quot;line&quot;</div>`});
-        const ctx = {S: own, L: old.ui.lookups(own), api, live: (k, fn) => Promise.resolve(raw)};
-        const today = await patchesView(ctx, {});
-        const text = (h) => h.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
-        const links = (h) => [...h.matchAll(/<a href="[^"]*?(hero|item)\/([^"?]+)"[^>]*>([^<]*)<\/a>/g)].map((m) => [m[1], decodeURIComponent(m[2]), text(m[3])]);
-        const oldCards = today.split('<details class="dl-card patch"').slice(1).map((c) => ({
-            title: text(c.match(/<summary><b>(.*?)<\/b>/)[1]), date: text(c.match(/<span class="dl-dim">(.*?)<\/span>/)[1]),
-            lines: [...c.matchAll(/<li( class="head")?>(.*?)<\/li>/g)].map((m) => [!!m[1], text(m[2]), links(m[2])]),
-            forum: (c.match(/<p class="src"><a href="([^"]*)"/) || [])[1] || null,
-        }));
-        const pile = pd.patchPile(raw), names = pd.patchNames(look);
-        same(pile.length, Math.min(15, raw.length), "typewriter: the pile doesn't hold today's fifteen");
-        same(oldCards.length, pile.length, "typewriter: a different number of patches than today's page");
+        const pd = await load("deadlock/next/data/patches.js"), pn = await load("deadlock/next/data/patchnotes.js"), pp = await load("deadlock/next/papers/patches.js"), np = await load("deadlock/next/papers/notes.js");
+        const look = neu.lookups.makeLookups(S), raw = await neu.client.makeClient({base}).get(pd.FEED);
+        const [one, two] = look.heroIds().map((id) => look.hero(id).name), item = look.item(look.itemIds()[7]).name;
+        const at = (h) => new Date(Date.now() - h * 3600e3).toISOString(), odd = [
+            {source: "steam", title: "Winter comes", pub_date: at(1), link: "https://store.steampowered.com/news/a", content: "<p>Snow</p><p>------</p><p>It is cold &amp; dark in the city.</p>"},
+            {source: "steam", title: " Minor Update - 11-26-2026", pub_date: at(2), link: "https://store.steampowered.com/news/x", content: `<p>\\[ <b>Heroes</b> ]</p><p>- ${one}: Big Shot - Damage increased from 5 to 6</p><p>- The ${one}: Big Shot - Range &lt;up&gt;</p><p>-- only at night</p><p>- ${two}: Health reduced from 700 (+8 per boon) to 650 (+6 per boon)</p><p>* ${item}: Cooldown reduced from 9s to 8s</p><p>- Sandbox: one</p><p>- Sandbox: two</p><p>- Crates: gone</p><p>- Everything is faster</p>`},
+            {source: "forum", title: "11-26-2026", pub_date: at(3), link: "https://forums.playdeadlock.com/threads/9/", content: `<div data-url="https://store.steampowered.com/news/x">Deadlock - Minor Update</div>`},
+        ];
+        const pile = pd.patchPile([...odd, ...raw]), [, p] = pile, cast = pn.patchCast(look);
+        same(pile.length, raw.length + 1, "patches: a post that is in both feeds is there twice, or one is lost");
+        expect(pile.every((x, i) => !i || x.t <= pile[i - 1].t) && pile.some((x) => !x.link), "patches: not the newest first, or a link that isn't the game's own is kept");
+        same([pd.firstOf(pile), pile[0].n, p.n, pd.firstOf([])], [1, 0, 9, 0], "patches: news without a change is taken for the newest patch");
+        same(p.lines.slice(0, 5), ["[ Heroes ]", `- ${one}: Big Shot - Damage increased from 5 to 6`, `- The ${one}: Big Shot - Range <up>`, "-- only at night", `- ${two}: Health reduced from 700 (+8 per boon) to 650 (+6 per boon)`], "patches: the lines of a post");
+        const cut = pile.find((x) => x.cut);
+        same(cut.lines, ["[ General ]", "- Map: smaller", "- Test Hero 2: Ability 1 cooldown reduced from 9s to 8s"], "patches: the forum's beginning of a post");
+        same([pd.nameOf(p), pd.dayOf(p), pd.nameOf({title: "09-29-2026"}), pd.nameOf(pile[0]), pd.dayOf(pile[0])], ["Minor Update", new Date(2026, 10, 26, 12).getTime() / 1000, "Update", "Winter comes", pile[0].t], "patches: the name and the day of one");
+        same([pd.patchAddress(pd.patchState("p=4")), pd.patchAddress(pd.patchState("p=99")), pd.patchAddress(pd.patchState("p=0")), pd.patchPile(null)], ["#/patches?p=4", "#/patches", "#/patches?p=0", []], "patches: the address, or no list");
+        // sorted: who has the most first, topics of two lines and more by themselves
+        const s = pn.sortPatch(p.lines, cast);
+        same([s.heroes.map((g) => [g.name, g.n, g.parts.map((x) => [x.name, x.lines.length])]), s.items.map((g) => g.name), s.rest.map((g) => [g.name, g.n]), s.story], [[[one, 2, [["Big Shot", 2]]], [two, 1, [["", 1]]]], [item], [["", 2], ["Sandbox", 2]], []], "patches: sorted by whom it changes");
+        same(s.heroes[0].parts[0].lines[1], {text: "Range <up>", more: ["only at night"]}, "patches: a note under a line");
         let lines = 0;
-        pile.forEach((p, i) => {
+        for(const x of pile) {
 
-            const html = pp.sheetPaper(p, names), o = oldCards[i];
-            const mine = {
-                title: text(html.match(/<h3>(.*?)<\/h3>/)[1]), date: text(html.match(/<p class="tw-date">(.*?)<\/p>/)[1]),
-                lines: [...html.matchAll(/<li class="tw-(change|head)"[^>]*>(.*?)<\/li>/g)].map((m) => [m[1] === "head", text(m[2]), links(m[2])]),
-                forum: ((html.match(/<p class="tw-src"><a href="([^"]*)"/) || [])[1] || null)?.replace(/&amp;/g, "&") ?? null,
-            };
-            same(mine, o, `typewriter: patch ${i} (${o?.title}) reads differently from today's page`);
-            lines += mine.lines.length;
+            const all = pn.sortPatch(x.lines, cast), said = [...all.heroes, ...all.items, ...all.rest], html = np.patchSheet(x, all, look);
+            same(said.reduce((n, g) => n + g.parts.reduce((m, y) => m + y.lines.reduce((k, l) => k + 1 + l.more.length, 0), 0), 0), x.n, `patches: lines of "${x.title}" are lost or there twice`);
+            same([(html.match(/<li>/g) || []).length, /undefined|NaN|<script|\[object/.test(html)], [x.n, false], `patches: the sheet of "${x.title}"`);
+            lines += x.n;
 
-        });
-        expect(oldCards.some((c) => c.lines.some((l) => l[2].length)), "typewriter: no line of the test data names a hero or an item");
-        expect(pile.some((p) => !p.link), "typewriter: no patch of the test data has a link that isn't the game's own");
-        same(pd.patchLines(raw[0].content_encoded), oldLines(raw[0].content_encoded), "typewriter: patchLines reads differently from today's");
-        same(pd.patchAddress(pd.patchState("p=4")), "#/patches?p=4", "typewriter: the patch picked is lost from the address");
-        same(pd.patchAddress(pd.patchState("p=99")), "#/patches", "typewriter: a patch past the fifteenth is taken");
-        same(pd.patchPile(null), [], "typewriter: no list is not an empty pile");
-        console.log(`typewriter: ${pile.length} patches match today's Patch notes page (${lines} lines: titles, dates, headings, name links, forum links)`);
+        }
+        const html = np.patchSheet(p, s, look);
+        expect(html.includes("reduced from 700 (+8 per boon) to <b>650 (+6 per boon)</b>") && html.includes("&lt;up&gt;") && html.includes(`href="#/item/`), "patches: the new value, a sign or a link is written wrong");
+        expect(/Snow/.test(np.patchSheet(pile[0], pn.sortPatch(pile[0].lines, cast), look)) && !/------/.test(np.patchSheet(pile[0], pn.sortPatch(pile[0].lines, cast), look)) && /aria-current="page"/.test(np.patchList(pile, 1)) && np.patchList(pile, 1).includes("9 changes"), "patches: news, or the list beside the sheet");
+        // today's typewriter reads the same list
+        const typed = pp.sheetPaper(p, pd.patchNames(look));
+        expect(typed.includes("Read it on Steam") && (typed.match(/<li /g) || []).length === p.lines.length && /Read all of it on/.test(pp.sheetPaper(cut, null)), "typewriter: a sheet of today's page");
+        console.log(`patches: ${pile.length} posts, ${lines} lines, each once on its sheet`);
 
     }
 
@@ -443,7 +560,7 @@ try {
     // word in the parts this file has must be there, as often
     {
 
-        const {heroView} = await load("deadlock/heroes.js"), hf = await load("deadlock/next/data/herofile.js"), {heroPaper} = await load("deadlock/next/papers/hero/file.js");
+        const {heroView} = await load("deadlock/heroes.js"), hf = await load("deadlock/next/data/herofile.js"), {heroPaper} = await load("deadlock/next/papers/hero/file.js"), {heroPaper: newHero} = await load("deadlock/next/papers/hero/case.js");
         const {RANKS} = await load("deadlock/next/data/heroline.js"), ha = await load("deadlock/next/data/heroagainst.js");
         const kept = new Map();
         const shared = (api) => ({get: (p, q) => {
@@ -491,10 +608,16 @@ try {
                     const page = await heroView(ctx, slug, rank === "all" ? {} : {rank});
                     const cards = page.split(/(?=<section class="dl-card)/).filter((c) => /^<section[^>]*><header><h3>(Winning builds on|Skill order|[^<]* build path)/.test(c)).map((c) => c.slice(0, c.indexOf("</section>")));
                     const was = names(part(page, `<header class="dl-herohead">`, "</header>") + part(page, `<div class="dl-strip">`, `<div class="dl-cols">`) + cards.join(" "));
-                    const F = hf.heroFile(snap, look, slug, rank), got = hf.heroRecords({S: snap, api, cache}, id);
-                    const [builds, rows] = await Promise.all([got.builds, got.skills]);
+                    const F = hf.heroFile(snap, look, slug, rank), got = records(neu, snap, api, cache, id);
+                    const [builds, orders] = await Promise.all([got.builds, got.orders]);
                     withBuilds += builds?.length ? 1 : 0;
-                    const now = heroPaper(F, {I: look.item, live: {builds, orders: rows && hf.skillOrders(rows)}});
+                    const now = heroPaper(F, {I: look.item, live: {builds, orders}});
+                    // the same in the new look (hero/case.js): the rate, every build's id and all it holds
+                    const fresh = newHero(F, {H: look.hero, I: look.item, live: {builds, orders}}), holds = (builds || []).flatMap((b) => [`Copy id ${b.id}<`, ...b.cats.flatMap((c) => c.items.map((i) => `<span>${old.ui.esc(look.item(i).name)}</span>`))]);
+                    expect((!F.me || fresh.includes(`>${(F.me.win_rate * 100).toFixed(1)}<`)) && holds.every((x) => fresh.includes(x)), `hero file ${from} ${slug} ${rank}: the new file lacks ${holds.find((x) => !fresh.includes(x)) || "the win rate"}`);
+                    // a stage named in another script is numbered on the first screen
+                    const first = part(fresh, `<section class="block best">`, "<details"), foreign = [...first.matchAll(/<h4>([^<]*)/g)].find((h) => /[^\p{Script=Latin}\p{Script=Common}]/u.test(h[1]));
+                    expect(!foreign, `hero file ${from} ${slug} ${rank}: a stage reads ${foreign?.[1]}`);
                     // the second and third sheets, against today's other cards
                     const A = ha.heroAgainst(snap, look, F), patches = await api.get("/v1/patches").catch(() => []);
                     const changes = ha.heroChanges(patches, [F.hero.name, ...F.abilities.map((a) => a.name)]);
@@ -525,10 +648,10 @@ try {
         expect(withBuilds > 5, "hero file: the fake API gave almost no builds, so they weren't checked");
         // the builds are real ones that won more than they lost, each with an id to copy
         const [id] = Object.keys(S.assets.heroes).map(Number);
-        const list = await hf.heroRecords({S, api: neu.client.makeClient({base}), cache: neu.cache.makeCache()}, id).builds;
+        const list = await records(neu, S, neu.client.makeClient({base}), neu.cache.makeCache(), id).builds;
         expect(list.length && list.every((b) => b.wins > b.matches - b.wins && Number(b.id) > 0), "hero file: a build with more losses than wins, or with no id, is shown");
-        const down = await hf.heroRecords({S, api: neu.client.makeClient({base: "http://127.0.0.1:1", tries: 0}), cache: neu.cache.makeCache()}, id);
-        same([await down.builds, await down.skills], [null, null], "hero file: a failed call is not told apart from no builds");
+        const down = records(neu, S, neu.client.makeClient({base: "http://127.0.0.1:1", tries: 0}), neu.cache.makeCache(), id);
+        same([await down.builds, await down.orders], [null, null], "hero file: a failed call is not told apart from no builds");
         same(hf.heroFile(S, neu.lookups.makeLookups(S), "nobody"), null, "hero file: an unknown name gives a file");
         same([hf.heroAddress("lash", hf.heroState("rank=high")), hf.heroAddress("lash", hf.heroState("rank=x"))], ["#/hero/lash?rank=high", "#/hero/lash"], "hero file: the address changes on the way through");
         expect(against > files * 3, "hero file: today's page had almost no matchup, item or rank cards, so they weren't checked");
@@ -539,92 +662,67 @@ try {
     }
 
     // ------------------------------------------------ the snapshot
-    // Today's boot() runs in a stand-in page; the time it shows under "Updated" says which snapshot it
-    // picked. Each case gives the hourly file, the copy and the saved one their own time.
+    // The newest file wins, whatever its age, and nothing else is ever asked for.
     {
 
         const now = Math.floor(Date.now() / 1000);
         const snap = (age) => ({...S, generated_at: now - age});
         const CASES = [
-            {name: "hourly newer than copy", hourly: snap(600), copy: snap(1200), saved: null, live: false, want: "file"},
-            {name: "copy newer than hourly", hourly: snap(1800), copy: snap(900), saved: null, live: false, want: "file"},
-            {name: "files old, saved newer", hourly: snap(5 * 3600), copy: null, saved: snap(3 * 3600), live: true, want: "saved"},
-            {name: "files old, saved older", hourly: snap(3 * 3600), copy: null, saved: snap(9 * 3600), live: true, want: "file"},
-            {name: "files fresh, saved newer", hourly: snap(1800), copy: null, saved: snap(60), live: false, want: "file"},
-            {name: "nothing, live works", hourly: null, copy: null, saved: null, live: true, want: "live"},
-            {name: "nothing, live fails", hourly: null, copy: null, saved: null, live: false, fail: true, want: null},
+            {name: "hourly newer than copy", hourly: snap(600), copy: snap(1200), want: 600},
+            {name: "copy newer than hourly", hourly: snap(1800), copy: snap(900), want: 900},
+            {name: "hourly five hours old", hourly: snap(5 * 3600), copy: null, want: 5 * 3600},
+            {name: "hourly three days old", hourly: snap(3 * 86400), copy: null, want: 3 * 86400},
+            {name: "nothing", hourly: null, copy: null, want: null},
         ];
-        const liveSnap = snap(5);
-        const files = (c) => async (url) => {
-
-            const s = /raw\.githubusercontent/.test(url) ? c.hourly : /snapshot\.json/.test(url) ? c.copy : null;
-            if(/dlns-players/.test(url))
-                return {ok: true, json: async () => dlns};
-            return s ? {ok: true, json: async () => s} : {ok: false, status: 404};
-
-        };
         for(const c of CASES) {
 
-            // today's code in a stand-in page
-            const shown = [];
-            const store = new Map(c.saved ? [["dl-live-snapshot", JSON.stringify(c.saved)]] : []);
-            const anything = new Proxy(function() {}, {get: (t, k) => (k === Symbol.toPrimitive ? () => "" : k === Symbol.iterator ? function* () {} : anything), apply: () => anything, set: () => true});
-            const fresh = {set title(v) { shown.push(String(v).split(". New")[0]); }, textContent: ""};
-            Object.assign(globalThis, {
-                document: {getElementById: (id) => (id === "fresh" ? fresh : id === "view" || id === "log" ? anything : null), querySelectorAll: () => [], querySelector: () => null, addEventListener() {}},
-                window: {addEventListener() {}, scrollTo() {}},
-                location: {search: c.fail ? "?api=http://127.0.0.1:1" : `?api=${base}`, hash: "#/missing-page"},
-                localStorage: {getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v)},
-            });
-            const realFetch = globalThis.fetch, realInterval = globalThis.setInterval;
-            globalThis.fetch = (url, init) => (/^http:\/\/127/.test(url) ? realFetch(url, init) : files(c)(url));
-            globalThis.setInterval = () => 0;
-            const swallow = () => {};
-            process.on("unhandledRejection", swallow);
-            await import(pathToFileURL(path.join(site, "deadlock/deadlock.js")).href + "?case=" + CASES.indexOf(c));
-            // the live pull takes a few seconds against the fake API; a failing one gives up after its retries
-            const until = Date.now() + (c.live ? 60000 : 2000);
-            while(Date.now() < until && !(shown.length && (!c.live || shown.length > 1 || c.want !== "saved" && c.want !== "file")))
-                await new Promise((r) => setTimeout(r, 100));
-            const oldTimes = shown.slice();
+            const asked = [];
+            const got = await neu.snapshot.loadSnapshot({urls: [neu.snapshot.HOURLY, "../data/snapshot.json"], fetchImpl: async (url) => {
 
-            // the new code, on the same files
-            const newStore = new Map(c.saved ? [["dl-live-snapshot", JSON.stringify(c.saved)]] : []);
-            const got = await neu.snapshot.loadSnapshot({
-                urls: [neu.snapshot.hourlyUrl(now), "../data/snapshot.json"], fetchImpl: files(c), now,
-                store: {get: (k) => newStore.get(k), set: (k, v) => newStore.set(k, v)},
-                pullLive: c.fail ? async () => { throw new Error("API down"); } : async () => ({...liveSnap}),
-            });
-            globalThis.fetch = realFetch;
-            globalThis.setInterval = realInterval;
+                asked.push(url);
+                const s = url === neu.snapshot.HOURLY ? c.hourly : c.copy;
+                return s ? {ok: true, json: async () => s} : {ok: false, status: 404};
 
-            const at = (s) => (s ? new Date(s.generated_at * 1000).toLocaleString() : null);
-            const want = {file: [c.hourly, c.copy].filter(Boolean).sort((a, b) => b.generated_at - a.generated_at)[0], saved: c.saved, live: liveSnap}[c.want];
-            same(got.from, c.want, `snapshot, ${c.name}: the new code took ${got.from}, not ${c.want}`);
-            if(c.want !== "live")
-                same(at(got.snapshot), at(want), `snapshot, ${c.name}: the new code picked a different snapshot`);
-            // today's first pick (a live one is built from the fake API, so only its arrival is compared)
-            if(c.want === "live")
-                expect(oldTimes.length === 1 && got.snapshot?.live, `snapshot, ${c.name}: one of the two codes did not use a live pull`);
-            else if(c.want)
-                same(oldTimes[0], at(got.snapshot), `snapshot, ${c.name}: today's code picked ${oldTimes[0]}, the new code ${at(got.snapshot)}`);
-            else
-                expect(!oldTimes.length && !got.snapshot && got.problems.some((p) => /Live pull failed/.test(p)), `snapshot, ${c.name}: the new code does not say why nothing loaded`);
-            // an old snapshot also starts a live pull, which is saved for next time
-            expect(!!got.fresher === (c.live && c.want !== "live"), `snapshot, ${c.name}: a live pull ${got.fresher ? "started" : "did not start"}`);
-            if(got.fresher) {
-
-                const later = await got.fresher;
-                expect(later.snapshot?.live && JSON.parse(newStore.get("dl-live-snapshot")).generated_at === liveSnap.generated_at, `snapshot, ${c.name}: the live pull was not kept`);
-
-            }
-            process.off("unhandledRejection", swallow);
-            console.log(`snapshot, ${c.name}: ${got.from ?? "nothing"}`);
+            }});
+            same(got.snapshot && now - got.snapshot.generated_at, c.want, `snapshot, ${c.name}: the wrong file was picked`);
+            same(asked.length, 2, `snapshot, ${c.name}: more than the files was asked for`);
+            if(c.want === null)
+                expect(got.problems.length === 2 && /HTTP 404/.test(got.problems[0]), `snapshot, ${c.name}: it doesn't say why nothing loaded`);
 
         }
         // something that isn't a snapshot is not taken for one
         const junk = await neu.snapshot.loadSnapshot({urls: ["a"], fetchImpl: async () => ({ok: true, json: async () => ({hello: 1})})});
         expect(!junk.snapshot && /not a snapshot/.test(junk.problems[0]), "snapshot: a file that isn't one was taken");
+
+        // how old the numbers are, in the visitor's own time
+        const {asOf} = await load("deadlock/next/asof.js");
+        const noon = new Date(2026, 11, 28, 14, 20).getTime() / 1000;
+        same([asOf(noon, noon + 600), asOf(noon, noon + 5.5 * 3600), asOf(noon, noon + 12 * 3600), asOf(noon, noon + 3 * 86400)],
+            ["as of 14:20", "as of 14:20, 5 h ago", "as of Dec 28 14:20, 12 h ago", "as of Dec 28 14:20, 3 days ago"], "snapshot: its age is said differently");
+
+    }
+
+    // ------------------------------------------------ the times in addresses
+    // Asked again a minute later, every address is the same, so the browser's cache can answer.
+    {
+
+        const clock = Date.now, morning = Date.UTC(2026, 11, 28, 9, 30);
+        const addresses = async (at) => {
+
+            Date.now = () => at;
+            const seen = [];
+            const api = {get: async (p, q) => (seen.push(p + "?" + neu.client.query(q)), []), gql: async (text) => (seen.push(text), {})};
+            const live = (key, ask) => ask();
+            await Promise.all(Object.values(records(neu, S, api, {live}, 1)));
+            await neu.orders.sameOrder({api, live}, {hero: 1, buys: [{id: 1002, t: 600}, {id: 1003, t: 900}], group: {key: "high", min: 101, max: 106}, general: S.general, shares: true});
+            await neu.reels.topFeed(api);
+            return seen;
+
+        };
+        const first = await addresses(morning), later = await addresses(morning + 65000);
+        Date.now = clock;
+        expect(first.some((a) => /ability-order-stats.*min_unix_timestamp=1797206400/.test(a)) && first.some((a) => /item-stats.*min_unix_timestamp=/.test(a)), `addresses: the calls to check weren't made: ${first}`);
+        same(later, first, "addresses: a minute later they are different ones");
 
     }
 
@@ -682,6 +780,7 @@ try {
             const now = await neu.players.findPlayers(api, text, {cache: neu.cache.makeCache()});
             same(now.kind, "found", `search "${text}": the new code found nothing`);
             same(now.players?.map((p) => [p.id, p.name, p.badge]), (was.caught || []).map((p) => [p.account_id, p.personaname, p.last_team_avg_badge || 0]), `search "${text}": different players`);
+            same(now.players?.[0].games, 37, `search "${text}": the games of 30 days, which tell namesakes apart, are missing`);
 
         }
         for(const text of ["76561198000000000", "[U:1:12345]"]) {
@@ -698,6 +797,8 @@ try {
         expect(/No players found/.test(wasDown.html), "search: today's page no longer hides a failed search (the test needs a look)");
         expect(nowDown.kind === "failed" && nowDown.error, "search: a failed search is not told apart from no results");
         const nobody = await neu.players.findPlayers({get: async () => []}, "zzz");
+        const short = await neu.players.findPlayers({get: async () => [{account_id: 5, personaname: "x"}]}, "x");
+        same(short.players[0].games, null, "search: an answer without games isn't told from none played");
         same(nobody.kind, "none", "search: an empty answer is not 'none'");
         same((await neu.players.findPlayers(api, "   ")).kind, "empty", "search: blank text is not 'empty'");
         console.log("search: names, ids, no results and a failed search");
@@ -711,23 +812,46 @@ try {
         let caught = null;
         const ctx = {S, L: old.ui.lookups(structuredClone(S)), api: old.core.makeClient({base}), live: (k, fn) => fn().then((v) => (k.startsWith("player-") ? (caught = v) : v))};
         await old.player.playerView(ctx, String(id), {}).catch((e) => console.log("today's player page:", e.message));
-        const cache = neu.cache.makeCache();
-        const P = await neu.players.loadPlayer(neu.client.makeClient({base}), id, {cache});
+        // everything a dossier can hold of a player, once nothing more is on its way
+        const whole = async (api, who) => {
+
+            const d = neu.dossier.openDossiers({api}).open(who);
+            d.want(["lobbies", "lanes", "more", "older", "climb", "people"]);
+            await until(() => !d.busy);
+            return d.P;
+
+        };
+        const P = await whole(neu.client.makeClient({base}), id);
         expect(caught && P, "player: one of the two codes loaded nothing");
+        // only what the sheets read is asked for, so a row is held against the same fields of the old one
+        const fields = (got, was) => was && Object.fromEntries(Object.keys(got).map((k) => [k, was[k] ?? null]));
+        const rows = (got, was, what) => {
+
+            same(got.length, was.length, `player: ${what}: how many`);
+            same(got, got.map((r, i) => fields(r, was[i])), `player: ${what} differ`);
+
+        };
         same(P.profile, caught.profile, "player: profile differs");
         same(P.rank, caught.rank, "player: rank differs");
         same(P.range, caught.group, "player: rank range differs");
-        same(P.history, caught.history, "player: match history differs");
-        same(P.games, caught.rows, "player: detailed games differ");
-        same(P.lobbies, caught.lobbies, "player: lobbies differ");
-        same(P.typical, caught.dists, "player: typical players differ");
-        same(P.typicalBrawl, caught.brawl, "player: street brawl typical players differ");
-        same(P.mates, caught.mates, "player: mates differ");
-        same(P.rivals, caught.enemies, "player: rivals differ");
-        same(P.names, caught.names, "player: names differ");
+        expect(P.history.length > 200 && P.whole, "player: the history stops at the short list");
+        const unranked = (list) => list.map(({ranked_display_badge, ...r}) => r);
+        rows(unranked(P.history), unranked(caught.history), "the match history");
+        const climbed = caught.history.filter((m) => m.match_mode === 4 && m.ranked_display_badge);
+        same(P.climb.map((m) => [m.match_id, m.ranked_display_badge]), climbed.map((m) => [m.match_id, m.ranked_display_badge]), "player: the ranks after the ranked games differ");
+        expect(climbed.length > 200 && new Set(climbed.map((m) => m.ranked_display_badge)).size > 2, "player: the fake climb is too short or flat to test");
+        rows(P.games, caught.rows, "the detailed games");
+        same(Object.keys(P.lobbies), Object.keys(caught.lobbies), "player: other lobbies");
+        const bySlot = (list) => list.slice().sort((a, b) => a.player_slot - b.player_slot);
+        for(const [m, list] of Object.entries(P.lobbies))
+            rows(bySlot(list), bySlot(caught.lobbies[m]), `the lobby of ${m}`);
+        rows(P.mates, caught.mates, "the mates");
+        rows(P.rivals, caught.enemies, "the rivals");
+        same(Object.entries(P.names).map(([k, x]) => [k, x.personaname]), Object.entries(caught.names).map(([k, x]) => [k, x.personaname]), "player: names differ");
         same(P.missing, [], "player: a part is missing on a working API");
         expect(P.games.length > 0 && Object.keys(P.lobbies).length > 0 && !P.noGames, "player: the fake player has no games");
-        expect((await neu.players.loadPlayer(null, id, {cache})) === P, "player: a second visit calls the API again");
+        // the typical players come from the hourly job's files (answers.mjs holds those against the API)
+        Object.assign(P, {typical: caught.dists, typicalBrawl: caught.brawl});
         console.log(`player ${id}: ${P.games.length} games, ${Object.keys(P.lobbies).length} lobbies, ${P.history.length} in history, all parts the same`);
 
         // the file's seven sheets: every number on today's tab, with every filter, is on the sheet
@@ -760,6 +884,9 @@ try {
             const hero = P.games[0]?.hero_id;
             const cases = [{}, {mode: "ranked"}, {mode: "standard", range: "20"}, {result: "loss"}, {range: "all", result: "win"}, {hero: String(hero)}];
             let checked = 0;
+            // the same file in the new look (papers/file/case.js, papers/sheets/): a number may have moved to another of its sheets
+            const {look: fresh} = await load("deadlock/next/papers/file/case.js"), {sheets} = await load("deadlock/next/papers/sheets/all.js");
+            const plain = (t) => t.replace(/^[−+-]|%|[.,]$/g, ""), told = cases.map(() => new Set()), old7 = cases.map(() => []);
             for(const tab of pf.TYPED) {
 
                 for(const f of cases) {
@@ -770,28 +897,43 @@ try {
                     // the Analysis and Builds sheets wait for more records, asked as the desk asks them
                     const extra = await px.sheetExtra(tab, {S, api: newApi, cache: newCache, P, rows: pf.fileGames(P, state).rows, hero: state.hero});
                     expect(!px.NEEDS_MORE.includes(tab) || extra, `file ${tab}: no extra records came from the fake API`);
+                    expect(!pf.notYet(P, state), `file ${tab}: still waits for something`);
                     const now = file.filePaper(P, state, {H, I, patches, extra});
                     const a = numbers(typeof was === "string" ? was : ""), b = numbers(now);
                     const lost = [...a].filter(([t, n]) => (b.get(t) || 0) < n).map(([t, n]) => `${t}×${n - (b.get(t) || 0)}`);
                     expect(!lost.length, `file ${tab} ${JSON.stringify(f)}: today's numbers missing from the sheet: ${lost.slice(0, 12).join(" ")}`);
                     checked += a.size;
+                    const at = cases.indexOf(f), html = file.filePaper(P, state, {H, I, patches, extra, look: {...fresh, sheets}});
+                    expect(!/undefined|NaN|\[object/.test(html), `new file ${tab} ${JSON.stringify(f)}: ${/.{40}(undefined|NaN|\[object).{20}/.exec(html)?.[0]}`);
+                    for(const t of numbers(html).keys())
+                        told[at].add(plain(t));
+                    old7[at].push([tab, [...b.keys()].map(plain)]);
 
                 }
 
             }
+            for(const [n, f] of cases.entries())
+                for(const [tab, list] of old7[n]) {
+
+                    // said another way there: "24.5k" in full, "top 47%" as 53, "4.8k" as 4,800; the year of the last game is left out
+                    const full = new Set([...told[n]].map((t) => (Number(t.replace(/,/g, "")) / 1000).toFixed(1)));
+                    const lost = list.filter((t) => !told[n].has(t) && !full.has(t) && !told[n].has(String(100 - t)) && t !== "4.8" && !/^20\d\d$/.test(t));
+                    expect(!lost.length, `new file ${JSON.stringify(f)}: numbers of today's ${tab} sheet are nowhere in it: ${lost.slice(0, 20).join(" ")}`);
+
+                }
             console.log(`player file: ${pf.TYPED.length} sheets × ${cases.length} filters, ${checked} distinct numbers checked against today's tabs`);
 
         }
 
         // a broken rank and match history are named, and an account with nothing is told apart
         const real = neu.client.makeClient({base});
-        const broken = {gql: real.gql, get: (p, q) => (/\/rank$|match-history/.test(p) ? Promise.reject(new Error("HTTP 500")) : real.get(p, q))};
-        const B = await neu.players.loadPlayer(broken, id);
+        const broken = {gql: (q) => (/history: match_history/.test(q) ? Promise.reject(new Error("HTTP 500")) : real.gql(q)), get: (p, q) => (/\/rank$/.test(p) ? Promise.reject(new Error("HTTP 500")) : real.get(p, q))};
+        const B = await whole(broken, id);
         same(B.missing.sort(), ["history", "rank"], "player: failed parts are not named");
-        const emptyApi = {gql: async () => ({match_players: []}), get: async (p) => (/rank$/.test(p) ? {badge: 0} : [])};
-        const E = await neu.players.loadPlayer(emptyApi, 5);
+        const emptyApi = {gql: async () => ({}), get: async (p) => (/rank$/.test(p) ? {badge: 0} : [])};
+        const E = await whole(emptyApi, 5);
         expect(E.noGames && !E.missing.length && E.profile === null, "player: an account with no games is not told apart");
-        const downAll = await neu.players.loadPlayer(neu.client.makeClient({base: "http://127.0.0.1:1", tries: 0}), 5);
+        const downAll = await whole(neu.client.makeClient({base: "http://127.0.0.1:1", tries: 0}), 5);
         expect(!downAll.noGames && downAll.missing.includes("games") && downAll.missing.includes("profile"), "player: a dead API reads as an account with no games");
 
     }
@@ -802,7 +944,7 @@ try {
     // each hero with its player and K/D/A, both teams' souls or kills, length, when, the pros) on the screen
     {
 
-        const {matchesView} = await load("deadlock/matches.js"), rl = await load("deadlock/next/data/reels.js"), {screenPaper} = await load("deadlock/next/papers/matches/screen.js");
+        const {matchesView} = await load("deadlock/matches.js"), rl = await load("deadlock/next/data/reels.js"), {screenPaper} = await load("deadlock/next/papers/matches/screen.js"), {frame} = await load("deadlock/next/papers/matches/film.js");
         const L = old.ui.lookups(structuredClone(S)), H = neu.lookups.makeLookups(S).hero;
         const unesc = (s) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
         const text = (html) => unesc(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
@@ -827,6 +969,9 @@ try {
                     const r = reels[i];
                     if(!r)
                         break;
+                    // godot.html's projector: the winners first, and both teams' heroes and kills
+                    const f = unesc(frame(r, {feed}).match(/aria-label="([^"]*)"/)[1]), w = r.won, k = r.sides.map((t) => t.reduce((n, p) => n + p.k, 0));
+                    expect(f.startsWith(`${["Hidden King", "Archmother"][w]} won, ${k[w]} to ${k[1 - w]} kills, `) && f.indexOf(` against ${r.sides[1 - w][0].name}`) > 0 && r.pros.every((n) => f.includes(`(${n})`)), `${where}: the film says "${f}"`);
                     const screen = screenPaper(r), shown = text(screen) + " " + [...screen.matchAll(/title="([^"]*)"/g)].map((t) => unesc(t[1])).join(" | ");
                     const row = m[2];
                     const want = [...row.matchAll(/title="([^"]*)"/g)].map((t) => unesc(t[1])).filter((t) => !/^Team (souls|kills)$/.test(t))
@@ -856,19 +1001,29 @@ try {
     {
 
         const {matchView} = await load("deadlock/matches.js"), mf = await load("deadlock/next/data/matchfile.js");
-        const {matchPaper, matchMissing} = await load("deadlock/next/papers/match/file.js");
+        const {matchPaper, matchMissing} = await load("deadlock/next/papers/match/file.js"), {matchPaper: newMatch} = await load("deadlock/next/papers/match/case.js");
         const unesc = (s) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
         const text = (html) => unesc(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
         const titles = (html) => [...html.matchAll(/title="([^"]*)"/g)].map((t) => unesc(t[1]));
         const oldApi = old.core.makeClient({base}), newApi = neu.client.makeClient({base});
         const L = old.ui.lookups(structuredClone(S)), N = neu.lookups.makeLookups(S);
+        // a match opened as the page opens it, and its file once everything is in: {F, status, why}
+        const {openMatches} = await load("deadlock/next/data/matches.js"), {askTypical} = await load("deadlock/next/data/scores.js");
+        const fileOf = async (id, api = newApi) => {
+
+            const m = openMatches({api}).open(id);
+            while(m.busy)
+                await new Promise((r) => setTimeout(r, 5));
+            return {status: m.status, why: m.why, F: m.mi && mf.nameThem(mf.matchFile(id, m.mi, {S, dists: await askTypical(api, mf.against(m.mi).key)}), S, m.names)};
+
+        };
         let values = 0, files = 0;
         for(const m of S.pro.recent.slice(0, 6)) {
 
             const html = await matchView({S, L, api: oldApi, live: (k, fn) => fn()}, String(m.id));
-            const F = await mf.matchFile({S, api: newApi, cache: neu.cache.makeCache()}, String(m.id));
-            expect(F.teams, `match ${m.id}: no file (${JSON.stringify(F)})`);
-            if(!F.teams)
+            const {F, ...got} = await fileOf(m.id);
+            expect(F, `match ${m.id}: no file (${JSON.stringify(got)})`);
+            if(!F)
                 continue;
             const paper = matchPaper(F, {H: N.hero, I: N.item});
             const shown = text(paper) + " | " + titles(paper).join(" | ");
@@ -882,6 +1037,16 @@ try {
             for(const v of want)
                 expect(shown.includes(v), `match ${m.id}: today's page shows "${v}", the file doesn't`);
             values += want.length;
+            // the same in the new look (match/case.js): each player's line, their score and all they bought; and nothing "then" that came before
+            const fresh = newMatch(F, {H: N.hero, I: N.item}), lines = fresh.split(`<li class="mf-player">`).slice(1).map(text), fight = /Won a fight .* at (\d+):(\d+)<\/strong><span>Then took/.exec(fresh);
+            expect(lines.length === 12 && fresh.includes(F.won === 0 ? "Hidden King won" : "Archmother won"), `match ${m.id}: the new file has ${lines.length} players`);
+            for(const p of F.teams.flatMap((t) => t.players)) {
+
+                const line = lines.find((x) => x.includes(p.name || `Account ${p.account}`) && x.includes(`${p.k} / ${p.d} / ${p.a}`)) || "";
+                expect((p.score == null || line.includes(` ${Math.round(p.score)} `)) && p.buys.every((x) => line.includes(N.item(x.id).name)), `match ${m.id}: the new file's line of ${p.slot} is ${line.slice(0, 80)}`);
+
+            }
+            expect(!fight || F.A.turn.objectives.some((o) => o.by === F.won && o.t >= Number(fight[1]) * 60 + Number(fight[2])), `match ${m.id}: "then took" names what fell before the fight`);
             for(const p of F.teams.flatMap((t) => t.players))
                 for(const x of p.buys)
                     expect(paper.includes(`${N.item(x.id).name}${x.sold ? "" : ""}`), `match ${m.id}: a buy of ${p.slot} is not in the build orders`);
@@ -893,8 +1058,8 @@ try {
         let reviewed = 0, sheets = 0;
         for(const m of S.pro.recent.slice(0, 6)) {
 
-            const F = await mf.matchFile({S, api: newApi, cache: neu.cache.makeCache()}, String(m.id));
-            if(!F.teams || !F.A)
+            const {F} = await fileOf(m.id);
+            if(!F?.A)
                 continue;
             const addressOf = (k, p) => mf.matchAddress(F.id, {}, {tab: k, p});
             const paper = (tab, pick = null) => matchPaper(F, {H: N.hero, I: N.item}, {tab, sheets: mf.sheetsOf(F), pick, addressOf});
@@ -959,8 +1124,8 @@ try {
         const oldOnce = same1(oldApi), newOnce = same1(newApi);
         for(const m of S.pro.recent.slice(0, 6)) {
 
-            const F = await mf.matchFile({S, api: newApi, cache: neu.cache.makeCache()}, String(m.id));
-            if(!F.teams || !F.E)
+            const {F} = await fileOf(m.id);
+            if(!F?.E)
                 continue;
             const addressOf = (k, p, keep = {}) => mf.matchAddress(F.id, {}, {tab: k, p, ...keep});
             const has = mf.sheetsOf(F).map((x) => x.k);
@@ -1023,6 +1188,38 @@ try {
         same(mf.matchAddress(5, {}, {tab: "deaths", p: 7, dm: "late"}), "#/match/5?tab=deaths&p=7&dm=late", "deaths: the death map's stretch isn't in the address");
         console.log(`souls, time, deaths: ${later} values of today's cards in ${laterSheets} sheets are on the last three sheets`);
 
+        // the same sheets in the new look (papers/match/sheets/, goal 17d): every number of today's is on its new sheet, but for a chart's
+        // own scale and the heads counted per team; each opens on one large answer, and nothing "then" that came before the fight
+        const {sheets: papers} = await load("deadlock/next/papers/match/sheets/all.js");
+        const figures = (html) => (text(html) + " " + titles(html).join(" ")).replace(/,/g, "").match(/\d[\d.:]*/g)?.map((x) => x.replace(/[.:]+$/, "")) || [];
+        let kept17 = 0, opened = 0;
+        for(const m of S.pro.recent.slice(0, 6)) {
+
+            const {F} = await fileOf(m.id);
+            if(!F?.A)
+                continue;
+            await mf.buyTimes({S, api: newOnce, cache: neu.cache.makeCache()}, F, null);
+            const some = F.A.players.find((x) => x.account_id)?.account_id;
+            for(const {k} of mf.sheetsOf(F))
+                for(const q of k === "match" || k === "board" ? [] : [{}, ...k === "time" ? [{tu: "late"}] : k === "deaths" ? [{dm: "lane"}, {dm: "mid"}, {dm: "late"}] : [], {pick: Number(some)}]) {
+
+                    const how = {tab: k, sheets: mf.sheetsOf(F), pick: null, tu: null, dm: null, addressOf: (tab, p, keep = {}) => mf.matchAddress(F.id, {}, {tab, p, ...keep}), ...q};
+                    const today = matchPaper(F, {H: N.hero, I: N.item}, how), sheet = newMatch(F, {H: N.hero, I: N.item}, {...how, papers});
+                    const there = new Set(figures(sheet)), body = today.slice(today.search(/<\/nav>/)).replace(/<text[^>]*>[\s\S]*?<\/text>|<span class="(?:ec-[xy]|sg-y[^"]*)"[^>]*>[^<]*<\/span>/g, "").replace(/No costly mistake[\s\S]{0,40}?\d+/g, "");
+                    expect(/class="case-lead/.test(sheet), `match ${m.id}, ${k}: the new sheet has no large answer`);
+                    expect(!/undefined|NaN|\[object/.test(sheet), `match ${m.id}, ${k}: the new sheet shows a hole`);
+                    if(k === "fights" && q.pick)
+                        continue;
+                    for(const v of new Set(figures(body)))
+                        expect(there.has(v), `match ${m.id}, ${k} ${JSON.stringify(q)}: today's sheet has ${v}, the new one doesn't`), kept17++;
+                    opened++;
+
+                }
+
+        }
+        expect(opened >= 6, `the match's new sheets: only ${opened} were compared`);
+        console.log(`the match's sheets in the new look: ${kept17} numbers of today's in ${opened} sheets are on them`);
+
         // the open cases: the flat site and the office read and write one list
         const [oldWall, cases] = await Promise.all([load("deadlock/casewall.js"), load("deadlock/next/data/cases.js")]);
         const kept = new Map();
@@ -1041,12 +1238,11 @@ try {
         delete globalThis.localStorage;
 
         same(mf.matchId("12ab"), null, "match file: a wrong id is taken");
-        same(await mf.matchFile({S, api: newApi, cache: neu.cache.makeCache()}, "12ab"), {wrong: "12ab"}, "match file: a wrong id is not told apart");
-        const broke = await mf.matchFile({S, api: {get: async () => { throw new Error("HTTP 500"); }}, cache: neu.cache.makeCache()}, "77");
-        same(broke, {failed: "HTTP 500"}, "match file: a failed call is not told apart");
-        const none = await mf.matchFile({S, api: {get: async () => { const e = new Error("HTTP 404"); e.status = 404; throw e; }}, cache: neu.cache.makeCache()}, "77");
-        same(none, {none: 77}, "match file: an unknown match is not told apart");
-        expect(/Try again/.test(matchMissing(broke)) && /does not have this match/.test(matchMissing(none)) && /is no match id/.test(matchMissing({wrong: "x"})), "match file: a missing file doesn't say why");
+        const down = (status) => ({get: async () => { throw Object.assign(new Error(`HTTP ${status}`), {status}); }, gql: async () => ({names: []})});
+        const broke = await fileOf(77, down(500)), none = await fileOf(77, down(404));
+        same([broke.status, broke.why], ["failed", "HTTP 500"], "match file: a failed call is not told apart");
+        same(none.status, "none", "match file: an unknown match is not told apart");
+        expect(/Try again/.test(matchMissing({failed: broke.why})) && /does not have this match/.test(matchMissing({none: 77})) && /is no match id/.test(matchMissing({wrong: "x"})), "match file: a missing file doesn't say why");
         same(mf.matchAddress(5, {feed: "top", hero: "lash"}), "#/match/5?feed=top&hero=lash", "match file: the address forgets the shelf");
         console.log(`match file: ${values} values of today's head and scoreboard in ${files} matches are in the file`);
 

@@ -1,7 +1,8 @@
 # Anemois's Website
 
 Small browser games and a Deadlock stats section: plain ES modules and
-canvas, with no build step and no dependencies. Repo:
+canvas, with no build step and no dependencies (only the Deadlock page is packed
+after a change, see "Generated files"). Repo:
 `github.com/Anemois/Anemois.github.io`. Live on the NTU CSIE web space at
 https://www.csie.ntu.edu.tw/~b14902029/. The multiplayer relay (`server/`)
 runs on Render's free tier at `wss://anemois-game-server.onrender.com/ws`.
@@ -79,6 +80,11 @@ Shared code in `lib/`:
 
 - `games/brainstorm/`: the Godot web export. Re-export it with
   `node dev/brainstorm/godot.mjs export`.
+- `deadlock/pack/` and the `window.pack` line of `deadlock/index.html`: the Deadlock
+  page's scripts and styles in a few files. After any change in `deadlock/next/` run
+  `node dev/deadlock/pack.mjs` (its head says what it needs) and commit what it
+  writes. `dev/check.mjs` fails while the pack is older than its sources; open the
+  page with `?src` to see the sources without packing.
 - `deadlock/next/data/mapdata.js` (and `deadlock/mapdata.js`): built by `dev/deadlock/mapbuild.mjs`.
 
 ## Testing

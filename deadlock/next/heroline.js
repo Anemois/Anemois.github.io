@@ -5,6 +5,7 @@
 // and steps back once it is returned. The clipboard holds the full list.
 
 import { heroLine, lineState, lineAddress } from "./data/heroline.js";
+import { NEEDS } from "./data/names.js";
 import { wallMarkup, suspect, rankTabs, countLine, tiersOf, tierSign, outline } from "./papers/heroes/line.js";
 import { createList } from "./herolist.js";
 import { wireHands } from "./linehands.js";
@@ -29,20 +30,21 @@ export function createLineup({ office, caseFile, root, sheet, go, reduced, onPic
     let box = null;
     let focusNext = false;
     const list = createList({ office, sheet });
+    // with a hero's file on the desk the wall is out of sight, so its numbers come after that file's
+    const view = () => caseFile.see(NEEDS.lineup, { later: !state.here });
 
     // ---------------------------------------------------------------- who stands where
 
     // the line for the rank in the address; with `walk` everyone walks to their new place
     function stand(walk) {
 
-        const S = caseFile.snapshot;
-        const H = (h) => caseFile.lookups.hero(h);
-        const line = S ? heroLine(S, H, state.address.rank) : null;
+        const { S, L, status } = view();
+        const line = S ? heroLine(S, L.hero, state.address.rank) : null;
         const none = $(".lu-none");
         none.hidden = !!line?.rows.length;
         if(!line?.rows.length) {
 
-            none.textContent = S || caseFile.info.status === "none" ? "No hero numbers came in, so nobody is in the line. Reload the page to ask again." : "Bringing them in…";
+            none.textContent = S || status === "none" ? "No hero numbers came in, so nobody is in the line. Reload the page to ask again." : "Bringing them in…";
             state.line = null;
             return;
 
@@ -326,7 +328,6 @@ export function createLineup({ office, caseFile, root, sheet, go, reduced, onPic
 
             const was = state.address, before = state.here;
             state.here = here;
-            state.want = null;
             if(!here) {
 
                 state.leaving = null;
@@ -338,7 +339,7 @@ export function createLineup({ office, caseFile, root, sheet, go, reduced, onPic
             }
             state.address = lineState(query);
             const rankChanged = was.rank !== state.address.rank;
-            if(!state.line || rankChanged || state.from !== caseFile.snapshot)
+            if(!state.line || rankChanged || state.from !== view().S)
                 stand(before && rankChanged && !state.address.list && !instant && !reduced());
             // coming back from a hero's file, the keyboard goes to that hero
             if(!before) {
@@ -369,12 +370,15 @@ export function createLineup({ office, caseFile, root, sheet, go, reduced, onPic
 
         },
         // a hero's file lies on the desk: they are the one standing forward here, so the file has
-        // somewhere to go back to. Someone not picked at the wall is moved to its middle.
+        // somewhere to go back to. Someone not picked at the wall is moved to its middle. Without their
+        // numbers yet it is done when those come; null: no hero's file lies there
         hold(slug, query) {
 
-            state.want = { slug, query };
+            state.want = slug && { slug, query };
+            if(!slug)
+                return;
             const id = caseFile.lookups?.heroBySlug(slug);
-            if(id == null || !caseFile.snapshot || office.line.holding === id)
+            if(id == null || !view().S || office.line.holding === id)
                 return;
             if(!state.line) {
 
@@ -386,12 +390,12 @@ export function createLineup({ office, caseFile, root, sheet, go, reduced, onPic
             office.line.pick(id, { instant: true });
 
         },
-        // the snapshot came, or a newer one did
+        // numbers came, or newer ones did
         refresh() {
 
             if(state.want)
                 this.hold(state.want.slug, state.want.query);
-            if(!state.here && !state.line)
+            if(!state.here && !state.line || state.line && state.from === view().S)
                 return;
             stand(false);
             if(state.address.list)

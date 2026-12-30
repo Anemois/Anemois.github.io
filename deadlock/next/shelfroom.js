@@ -7,6 +7,7 @@
 // picture as HTML, so both read sharp. Picking a bag carries it to the desk with its record.
 
 import { itemRows, shelfOrder, shelfState, shelfAddress, matches, findItem, TYPES, TIERS } from "./data/items.js";
+import { NEEDS } from "./data/names.js";
 import { tagCard, listPaper, filterLinks, itemHref } from "./papers/items.js";
 import { esc } from "./papers/file/parts.js";
 import { lineUp } from "./office/paper.js";
@@ -34,10 +35,12 @@ export function createShelf({ office, caseFile, root, go, open }) {
     const state = { here: false, address: shelfState(""), rows: [], order: [], from: null, pointed: -1, focusNext: false, tapped: -1 };
 
 
-    // the bags in shelf order, from the snapshot in hand; the rack is filled once per snapshot
+    // the bags in shelf order; the rack is filled once for each new set of numbers. Away from the
+    // shelf (an item's record on the desk) its numbers can wait
+    const view = () => caseFile.see(NEEDS.shelf, { later: !state.here });
     function stock() {
 
-        const S = caseFile.snapshot, L = caseFile.lookups;
+        const { S, L } = view();
         if(!S || S === state.from)
             return;
         state.from = S;
@@ -49,7 +52,7 @@ export function createShelf({ office, caseFile, root, go, open }) {
         })));
         bagsEl.innerHTML = state.order.map((r, i) => `<a role="listitem" class="ev-bag" href="${esc(itemHref(r))}" data-i="${i}" tabindex="${i ? -1 : 0}" ` +
             `aria-label="${esc(r.name)}, ${esc(TYPES.find((t) => t.k === r.slot).label)}, tier ${TIERS.find((t) => t.k === String(r.tier)).roman}, ${(r.cost || 0).toLocaleString("en-US")} souls">` +
-            `<span class="ev-in" aria-hidden="true">${picture(caseFile.lookups.item(r.item_id))}<span class="ev-name">${esc(r.name)}</span></span></a>`).join("");
+            `<span class="ev-in" aria-hidden="true">${picture(L.item(r.item_id))}<span class="ev-name">${esc(r.name)}</span></span></a>`).join("");
         fitNames();
         state.pointed = -1;
         apply();
@@ -86,7 +89,7 @@ export function createShelf({ office, caseFile, root, go, open }) {
         const a = state.address;
         office.shelf.light((b, i) => matches(state.order[i], a));
         const shown = state.order.filter((r) => matches(r, a)).length;
-        count.textContent = state.order.length ? `${shown} of ${state.order.length} items on the shelf` : caseFile.info.status === "none" ? "No item numbers came in. Reload the page to ask again." : "Bringing the evidence in…";
+        count.textContent = state.order.length ? `${shown} of ${state.order.length} items on the shelf` : view().status === "none" ? "No item numbers came in. Reload the page to ask again." : "Bringing the evidence in…";
         $(".ev-filters").innerHTML = filterLinks(a);
         [...bagsEl.children].forEach((el, i) => el.classList.toggle("out", !matches(state.order[i], a)));
         const bay = TYPES.findIndex((t) => t.k === a.slot);
@@ -102,7 +105,7 @@ export function createShelf({ office, caseFile, root, go, open }) {
         if(a.list) {
 
             const left = sheet.querySelector(".list-scroll")?.scrollLeft || 0;
-            sheet.innerHTML = state.rows.length ? listPaper(state.rows, a, caseFile.snapshot.general?.window?.days ?? 7) : `<p class="nothing">No item numbers came in. Reload the page to ask again.</p>`;
+            sheet.innerHTML = state.rows.length ? listPaper(state.rows, a, state.from.general?.window?.days ?? 7) : `<p class="nothing">No item numbers came in. Reload the page to ask again.</p>`;
             const scroll = sheet.querySelector(".list-scroll");
             if(scroll)
                 scroll.scrollLeft = left;
@@ -320,10 +323,10 @@ export function createShelf({ office, caseFile, root, go, open }) {
             apply();
 
         },
-        // the snapshot came, or a newer one did
+        // numbers came, or newer ones did
         refresh() {
 
-            if(state.here) {
+            if(state.here && (view().S !== state.from || !state.from)) {
 
                 stock();
                 apply();

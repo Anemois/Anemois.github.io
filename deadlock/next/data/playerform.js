@@ -124,7 +124,7 @@ export function analyse(rows, { dists, brawl, lobbies = {}, accountId }) {
         let place = null, lane = null, sw = null;
         if(lobby?.length >= 10) {
 
-            const scored = lobby.map((p) => ({ id: p.account_id, s: scoreGame({ ...p, game_mode: r.game_mode }, setOf(r), { aim: false }).score ?? 0 })).sort((a, b) => b.s - a.s);
+            const scored = lobby.map((p) => ({ id: p.account_id, s: scoreGame({ ...p, game_mode: r.game_mode, duration_s: r.duration_s }, setOf(r), { aim: false }).score ?? 0 })).sort((a, b) => b.s - a.s);
             place = scored.findIndex((x) => x.id === accountId) + 1 || null;
             lane = laneState(lobby, r);
             sw = swing(lobby, r.team);

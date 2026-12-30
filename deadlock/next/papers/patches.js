@@ -28,7 +28,7 @@ export function sheetPaper(p, names) {
     return `<header class="tw-top"><p class="tw-kind">Patch notes</p><h3>${esc(p.title)}</h3>` +
         `<p class="tw-date">${esc(patchDay(p.t))} · ${p.lines.length} lines</p></header>` +
         (p.lines.length ? `<ol class="tw-lines">${p.lines.map((l) => line(l, names)).join("")}</ol>` : `<p class="nothing">This patch has no notes.</p>`) +
-        (p.link ? `<p class="tw-src"><a href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">Read it on the forum</a></p>` : "");
+        (p.link ? `<p class="tw-src"><a href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">Read ${p.cut ? "all of " : ""}it on ${/steam/.test(p.link) ? "Steam" : "the forum"}</a></p>` : "");
 
 }
 

@@ -1,6 +1,8 @@
 // The plan on the map table: twelve pieces and the marks drawn over the map. It is saved in the
 // browser under the same key and in the same form as today's strategy board (board.js), so a plan
 // made there is still here: {toks: [{h, x, y}] x12, ink: [{k: "pen"|"arrow"|"pin", c, p: [[x, y]...]}]}.
+// In godot.html a hero can also stand beside the map: `off: 1` on their entry, still at the place in their row they start
+// from. The boards that don't know it show them there; once moved by one of those, they are on the map again.
 // Positions are shares of the map's width, across (x) and down (y, up to MAP.aspect). No DOM here.
 
 import { MAP } from "./mapdata.js";
@@ -46,7 +48,13 @@ export const cleanInk = (list) => (Array.isArray(list) ? list.filter((m) => m &&
     m.p.every((q) => Array.isArray(q) && isFinite(q[0]) && isFinite(q[1]))) : []);
 
 
-// the saved plan laid over a fresh board: saved places, saved heroes (when still known), saved ink
+// the same with everyone beside the map
+export const benched = (pool) => freshPieces(pool).map((p) => ({...p, off: true}));
+
+const at4 = (v) => +(+v).toFixed(4);
+
+
+// the saved plan laid over a fresh board: saved places, saved heroes (when still known), saved ink. Without one everyone is `off` the map
 export function readPlan(storage, pool) {
 
     const pieces = freshPieces(pool);
@@ -57,9 +65,14 @@ export function readPlan(storage, pool) {
 
     }
     catch {}
-    if(s && Array.isArray(s.toks) && s.toks.length === pieces.length)
+    const saved = s && Array.isArray(s.toks) && s.toks.length === pieces.length;
+    if(!saved)
+        pieces.forEach((p) => (p.off = true));
+    else
         s.toks.forEach((t, i) => {
 
+            if(t?.off && at4(t.x) === at4(pieces[i].x) && at4(t.y) === at4(pieces[i].y))
+                pieces[i].off = true;
             if(isFinite(t?.x) && isFinite(t?.y))
                 Object.assign(pieces[i], {x: +t.x, y: +t.y});
             if(t?.h != null && pool.includes(Number(t.h)))
@@ -75,7 +88,7 @@ export function writePlan(storage, {pieces, ink}) {
 
     try {
 
-        storage?.setItem(SAVE, JSON.stringify({toks: pieces.map((t) => ({h: t.hero, x: +t.x.toFixed(4), y: +t.y.toFixed(4)})), ink}));
+        storage?.setItem(SAVE, JSON.stringify({toks: pieces.map((t) => ({h: t.hero, x: +t.x.toFixed(4), y: +t.y.toFixed(4), ...(t.off ? {off: 1} : {})})), ink}));
 
     }
     catch {}
@@ -142,8 +155,8 @@ export function keepMatchInk(storage, id, ink) {
 export const onMap = (x, y) => [Math.min(1, Math.max(0, x)), Math.min(MAP.aspect, Math.max(0, y))];
 
 
-// the mark nearest the point, if one passes within ERASE_NEAR of it (by its points and segments); -1 for none
-export function markNear(ink, x, y) {
+// the mark nearest the point, if one passes within `reach` of it (by its points and segments); -1 for none
+export function markNear(ink, x, y, reach = ERASE_NEAR) {
 
     const seg = ([ax, ay], [bx, by]) => {
 
@@ -152,7 +165,7 @@ export function markNear(ink, x, y) {
         return Math.hypot(x - ax - k * dx, y - ay - k * dy);
 
     };
-    let best = -1, near = ERASE_NEAR;
+    let best = -1, near = reach;
     ink.forEach((m, i) => {
 
         const pts = m.k === "arrow" ? [m.p[0], m.p[m.p.length - 1]] : m.p;

@@ -5,7 +5,7 @@
 import { esc, rankName } from "../folders.js";
 import { mmss, short } from "../file/parts.js";
 import { print } from "../hero/card.js";
-import { TEAMS } from "../matches/screen.js";
+import { TEAMS, verdict } from "../matches/screen.js";
 import { decidedSheet, mistakesSheet, fightsSheet, picker, whyLine, cast } from "./review.js";
 import { soulsSheet, timeSheet, deathsSheet } from "./economy.js";
 
@@ -15,15 +15,6 @@ const grade = (s) => (s == null ? "" : s >= 55 ? "up" : s <= 45 ? "down" : "");
 export const when = (t) => new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 const head = (no, name, under = "") => `<header class="sheet-head"><p class="case-no">${no}</p><h2 tabindex="-1">${esc(name)}</h2>${under}</header>`;
-
-
-// the result: "Hidden King won 34 to 29"
-export function verdict(F) {
-
-    const { won, teams } = F;
-    return won == null ? `Match ${F.id}` : `${TEAMS[won]} won ${teams[won].kills} to ${teams[1 - won].kills}`;
-
-}
 
 
 // the strip under the head: each team's kills and souls, the length and the lobby's rank, and the
@@ -55,7 +46,7 @@ function player(F, p, { H, I }) {
     const who = p.account ? `<a href="#/player/${p.account}">${esc(p.name || "Account " + p.account)}</a>` : "Bot";
     const medal = p.mvp ? `<b class="mvp" title="${p.mvp === 1 ? "Valve's MVP" : `Valve's MVP pick ${p.mvp}`}">${p.mvp === 1 ? "MVP" : ordinal(p.mvp)}</b>` : "";
     const lane = p.lane ? ` · <i class="lane">${({ 1: "Yellow", 4: "Blue", 6: "Green" })[p.lane]}</i>` : "";
-    const score = F.scored ? `<p class="mf-score" title="Score against typical ${esc(F.against)} on this hero">${p.score == null ? "–" : `<b class="${grade(p.score)}" title="${esc(verdictOf(p.score))}">${Math.round(p.score)}</b><small>${p.place === 1 ? "★ 1st" : ordinal(p.place)}</small>`}</p>` : "";
+    const score = F.scored ? `<p class="mf-score" title="Score against typical ${esc(F.against)} on this hero">${p.score == null ? (F.waits ? "…" : "–") : `<b class="${grade(p.score)}" title="${esc(verdictOf(p.score))}">${Math.round(p.score)}</b><small>${p.place === 1 ? "★ 1st" : ordinal(p.place)}</small>`}</p>` : "";
     const items = p.final.map((x) => `<span class="it" title="${esc(I(x.id).name)} · ${mmss(x.t)}">${print(I(x.id).icon)}<i>${esc(I(x.id).name.slice(0, 2))}</i></span>`).join("");
     return `<li class="mf-player${p.left ? " gone" : ""}"><div class="mf-who"><span class="pic">${print(hero.icon)}<i aria-hidden="true">${esc(hero.name.slice(0, 1))}</i></span>` +
         `<span class="lvl" title="Level">${p.level || ""}</span><p><span class="nm">${who}${medal}</span><small>${esc(hero.name)}${lane}${p.badge ? " · " + esc(rankName(p.badge)) : ""}${p.left ? ` · <b class="down">left at ${mmss(p.left)}</b>` : ""}</small></p>${score}</div>` +
@@ -101,7 +92,8 @@ export function matchPaper(F, look, { tab = "match", sheets = [], pick = null, t
     else if(tab === "decided")
         sheet = decidedSheet(F);
     else if(tab === "mistakes")
-        sheet = mistakesSheet(F, look, pick);
+        // farm is judged against typical players: no verdict before they are here
+        sheet = F.waits ? `<p class="pending">Asking how the typical player of each hero farms</p>` : mistakesSheet(F, look, pick);
     else if(tab === "fights")
         sheet = fightsSheet(F, look, pick);
     else {
@@ -130,7 +122,8 @@ export function matchCard(F, { pick = null, castOf = null, H = null } = {}) {
 export const matchWaiting = (id) => head(`Match file No. ${esc(id)}`, "Threading the reel…") + `<p class="nothing" role="status">The match is coming in.</p>`;
 
 
-// the file can't be shown: `got` is matchFile's answer
+// The file can't be shown: `got` is {wrong: the text that is no id}, {none: id} (the API has no such match),
+// {empty: id} (no players in it) or {failed: why}
 export function matchMissing(got) {
 
     if(got.wrong != null)

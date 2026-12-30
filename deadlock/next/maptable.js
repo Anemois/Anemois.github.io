@@ -6,6 +6,7 @@
 // the browser after every one, in today's board's form. A match's timeline (goal 18) can lay its
 // own pieces and fallen structures with lend(), which the plan doesn't save.
 
+import { NEEDS } from "./data/names.js";
 import { heroPool, freshPieces, readPlan, writePlan, onMap, markNear, pieceNear } from "./data/plan.js";
 
 const TOOLS = [["move", "Move", "✥"], ["pen", "Pen", "✎"], ["arrow", "Arrow", "➚"], ["pin", "Pin", "⌖"], ["erase", "Erase", "⌫"]];
@@ -67,12 +68,14 @@ export function createMapTable({ office, caseFile, root }) {
     // the saved plan, once the heroes are known (the pieces stand in their rows until then)
     function load() {
 
-        state.pool = heroPool(caseFile.snapshot, caseFile.lookups);
+        // away from the table the page's own numbers go first
+        const { S, L } = caseFile.see(NEEDS.lineup, { later: !state.here });
+        state.pool = heroPool(S, S && L);
         if(state.loaded && state.pieces.length)
             return;
         const plan = readPlan(globalThis.localStorage, state.pool);
         Object.assign(state, plan);
-        state.loaded = !!caseFile.lookups;
+        state.loaded = !!S;
         lay({instant: true, save: false});
 
     }
@@ -394,9 +397,11 @@ export function createMapTable({ office, caseFile, root }) {
                 place();
 
         },
-        // the snapshot came in: the heroes are known now
+        // the numbers came in: the heroes are known now
         refresh() {
 
+            if(state.loaded)
+                return;
             load();
             roster();
             buttons();

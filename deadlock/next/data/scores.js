@@ -1,6 +1,9 @@
 // One game scored against typical players of the same hero: each stat's percentile, their weighted
 // score, and the twelve players of a match placed by it. Plain functions of loaded data, no DOM.
 
+import { RANK_GROUPS } from "../../core.js";
+import { isBrawl } from "./modes.js";
+
 // Each stat the score is built from: how to read it from a detail row, the matching metric of
 // /v1/analytics/player-stats/metrics, and whether lower is better.
 export const METRICS = [
@@ -15,7 +18,8 @@ export const METRICS = [
     { k: "hs", group: "Aim", label: "Headshots", sub: "of hero hits", metric: "crit_shot_rate", w: 0.5, aim: true, get: (r) => r.max_hero_bullets_hit_crit / Math.max(1, r.max_hero_bullets_hit), fmt: "pct" },
 ];
 
-const LEVELS = [1, 5, 10, 25, 50, 75, 90, 95, 99];
+// the percentiles the API gives of each metric
+export const LEVELS = [1, 5, 10, 25, 50, 75, 90, 95, 99];
 
 
 // Where a value sits among single games of typical players (0 to 100), read off the nine
@@ -109,8 +113,7 @@ export function matchScores(players, dists, dur) {
 }
 
 
-// GraphQL names the mode ("StreetBrawl"); match-history numbers it (4).
-export const isBrawl = (m) => m.game_mode === "StreetBrawl" || m.game_mode === 4;
+export { isBrawl };
 
 
 // The API answers bucket=hero with a list of {bucket: hero_id, <metric>: {...}}.
@@ -121,6 +124,17 @@ export function distsByHero(rows) {
         if(r.bucket != null)
             out[r.bucket] = r;
     return out;
+
+}
+
+
+// The typical players of every hero, {hero: percentiles}, asked of the API: a rank group's, every
+// rank's ("all") or street brawl's ("brawl"). The page asks only where the hourly job has no answer yet
+export function askTypical(api, key) {
+
+    const range = key === "all" ? null : RANK_GROUPS.find((g) => g.key === key);
+    return api.get("/v1/analytics/player-stats/metrics", { bucket: "hero",
+        game_mode: key === "brawl" ? "street_brawl" : "normal", match_mode: "ranked,unranked", min_average_badge: range?.min, max_average_badge: range?.max }).then(distsByHero);
 
 }
 

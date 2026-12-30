@@ -1,0 +1,22 @@
+# What the Deadlock office needs of Godot: 3D and GDScript. No physics, navigation, XR, video, big
+# interface nodes or network modules, and no text either: all text is the page's. Used by build.sh beside this file.
+platform = "web"
+threads = "no"
+debug_symbols = "no"
+deprecated = "no"
+minizip = "no"
+brotli = "no"
+vulkan = "no"
+disable_physics_2d = "yes"
+disable_physics_3d = "yes"
+disable_navigation_2d = "yes"
+disable_navigation_3d = "yes"
+disable_xr = "yes"
+disable_advanced_gui = "yes"
+modules_enabled_by_default = "no"
+module_gdscript_enabled = "yes"
+accesskit = "no"
+sdl = "no"
+angle = "no"
+engine_update_check = "no"
+# (build.sh adds build_profile: office.classes.json, the classes that are left out one by one)
