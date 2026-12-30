@@ -798,11 +798,10 @@
 }
 
 
-/* ------------------------------------------------------------ the sheets shared with today's page (papers/hero/, match/, item.js) */
+/* ------------------------------------------------------------ the sheets shared with today's page (papers/hero/, item.js) */
 
 /* the game's own pictures, in their colours */
-.case :is(.pic, .rv-face, .it),
-.plain .case .fl-side.t1 .rv-face {
+.case :is(.pic, .it) {
 
     border: 0;
     border-radius: 4px;
@@ -815,7 +814,7 @@
 }
 
 
-.plain .case :is(.pic, .rv-face, .it) img {
+.plain .case :is(.pic, .it) img {
 
     border-radius: 4px;
     filter: none;
@@ -847,7 +846,7 @@
 }
 
 
-.plain .case :is(.hf-small, .dim, .ec-hint, .rv-key, .sg-key, .fl-key, .ec-legend) {
+.plain .case :is(.hf-small, .dim) {
 
     color: var(--ink-2);
     font-size: var(--t-s);
@@ -855,7 +854,7 @@
 }
 
 
-.case :is(.ptag, .sure, .tag, .fl-phase, .mcl-k, .rv-fig > span, .ec-tab th, .ln-top .lane, .dm-head, .dm-lab, .hf-notes li, .sg-side, .ev-mark) {
+.case :is(.tag, .hf-notes li, .ev-mark) {
 
     font-family: inherit;
     font-size: var(--t-s);
@@ -865,24 +864,13 @@
 }
 
 
-.case :is(.sure, .tag, .ev-mark) {
+.case :is(.tag, .ev-mark) {
 
     padding: 0;
     border: 0;
     background: none;
     color: var(--ink-2);
     transform: none;
-
-}
-
-
-.case .rv-turn {
-
-    margin: 1rem 0 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
 
 }
 
@@ -903,167 +891,10 @@
 }
 
 
-.case .rv-figs {
-
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-    gap: 1rem;
-    margin-top: 1rem;
-
-}
-
-
-.case .rv-fig {
-
-    display: flex;
-    flex-direction: column;
-    padding: 0;
-    border: 0;
-    background: none;
-
-}
-
-
-.case .rv-fig b {
-
-    order: -1;
-    font-size: var(--t-xl);
-    line-height: 1.1;
-
-}
-
-
-.case .rv-fig > span {
-
-    color: inherit;
-    font-size: var(--t-m);
-
-}
-
-
-.case .mists .team h4 {
-
-    align-items: baseline;
-
-}
-
-
-/* what counts against someone is said by its number, not by a red */
-.case :is(.cost, .mi-team, .mist .cost, .ec-tab td.n.down, .ln-big small.down, .ln-big.first b, .bt-row.down .bt-off b, .to-board i) {
-
-    color: inherit;
-    text-decoration: none;
-
-}
-
-
-.case .mi-team.more {
-
-    margin: 0;
-    padding: 0;
-    border: 0;
-
-}
-
-
-.case .ec-tab td.n.down {
-
-    color: var(--ink-3);
-
-}
-
-
-.case .mi-gauge i {
-
-    background: var(--ink);
-
-}
-
-
-.case :is(.mist summary, .mcl, .fl-row, .fl-phase, .objlog li, .ec-tab td, .ec-tab th, .hf-pros li, .tu-row, .kb-row, .dm-row, .hf-notes li) {
+.case :is(.hf-pros li, .hf-notes li) {
 
     border: solid var(--rule);
     border-width: 0 0 1px;
-
-}
-
-
-.case .fl-row .fl-t {
-
-    font-size: var(--t-m);
-
-}
-
-
-.case .fl-phase {
-
-    margin-top: 1.25rem;
-    font-size: var(--t-m);
-
-}
-
-
-.case .ec-stretch a {
-
-    padding: 0 1rem;
-    border-color: var(--rule);
-    border-radius: 4px;
-    font-size: var(--t-s);
-    line-height: 2.625rem;
-
-}
-
-
-.case .ec-stretch a small {
-
-    margin-left: 0.25rem;
-    color: inherit;
-
-}
-
-
-.case .ec-stretch a[aria-current] {
-
-    background: var(--ink);
-    color: var(--chalk);
-
-}
-
-
-/* the lead over the match, as on the first screen: the stretch where it turned is the darker ground */
-.case .sg-graph .turn {
-
-    fill: rgb(22 22 21 / 0.12);
-
-}
-
-
-.case .sg-graph .zero {
-
-    stroke: var(--signal-ink);
-    stroke-width: 2;
-
-}
-
-
-.case .sg-fight.took {
-
-    box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--ink);
-
-}
-
-
-.case .sg-side {
-
-    right: auto;
-    left: 3.5rem;
-
-}
-
-
-.case .k-turn {
-
-    background: rgb(22 22 21 / 0.12);
 
 }
 
@@ -1087,21 +918,6 @@
     .case:is(.hero, .item) .case-scale {
 
         --number: 4.25rem;
-
-    }
-
-
-    /* the bar under the name and the figures */
-    .case .kb-row.cc {
-
-        grid-template-columns: minmax(0, 1fr) auto auto 3rem;
-
-    }
-
-
-    .case .kb-row .kb-bar {
-
-        grid-area: 2 / 1 / auto / -1;
 
     }
 

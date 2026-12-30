@@ -157,6 +157,10 @@ player and the player's own team. Tag each mistake Sure, Likely or Possible.
 - being late to a fight the own team opened (winners open more fights, so it marks them more)
 - being late to or absent from the team's opened fights as a share of chances (winners still do it as much or more)
 
+A check that finds nothing may only lack its data: count what it finds from
+the page's own rows against the whole matches (`analysis.mjs` does it for
+"dead as an objective fell") before calling a player clean.
+
 Lane counts only lanes lost with no lane death, and unspent souls only deaths
 from 20:00 (tagged Possible: it fails "+fights" on set C).
 

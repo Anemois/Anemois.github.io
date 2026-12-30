@@ -198,6 +198,13 @@ function runSet(dir) {
         const a = old.recurring(rows, lobbies, 7, opts);
         same(a, neu.recurring(rows, lobbies, 7, opts), `recurring, seat ${seat}`);
         count("games in recurring", a.games);
+        // with what fell in each game, as the player's file asks for it: who was dead as an objective fell is found as in the whole match
+        const fell = Object.fromEntries(all.map(({mi}) => [mi.match_id, {objectives: mi.objectives, mid_boss: mi.mid_boss}]));
+        const dead = (list) => list.some((m) => m.key === "dead-objective"), whole = all.filter(({mi, opts}) => dead(neu.analyseMatch(mi, {...opts, brawl: false})?.players[seat]?.mistakes || [])).length;
+        const found = neu.recurring(rows, lobbies, 7, {...opts, brawlOf: () => false, fell}).list.find((k) => k.key === "dead-objective")?.games || 0;
+        if(Math.abs(found - whole) > Math.max(1, whole * 0.05))
+            tally.failed.push(`recurring, seat ${seat}: dead as an objective fell in ${found} games, ${whole} in the whole matches`);
+        count("games dead as an objective fell", found);
 
     }
 

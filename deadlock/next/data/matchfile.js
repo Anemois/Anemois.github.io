@@ -210,6 +210,9 @@ export async function buyTimes({ S, api, cache }, F, pick = null) {
 
     }
     await Promise.all(jobs);
+    // (no usual time from here on means that there is none)
+    if(P)
+        P.told = true;
     return jobs.length > 0;
 
 }

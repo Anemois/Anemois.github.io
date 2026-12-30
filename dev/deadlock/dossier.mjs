@@ -31,7 +31,7 @@ const settle = async (d) => {
         await tick();
 
 };
-const DAY = 86400000, ME = 7, ALL = ["lobbies", "lanes", "more", "older", "climb", "people"];
+const DAY = 86400000, ME = 7, ALL = ["lobbies", "lanes", "more", "fell", "dropped", "older", "climb", "people"];
 let now = Date.UTC(2026, 11, 28, 12);
 let seed = 5;
 const random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -60,7 +60,9 @@ function world(count) {
                 ranked_display_badge: 114, ranked_delta: g.mode === "Ranked" ? 100 : null, player_kills: g.id % 9, player_deaths: 2, player_assists: 3, net_worth: g.id, match_duration_s: 1800})),
         match_players: (where, everyone) => games.filter((g) => !g.late && counted(g) && (!where.match_mode || where.match_mode.in.includes(g.mode)) && (!where.match_id || (where.match_id.in ? where.match_id.in.includes(g.id) : g.id > where.match_id.gt)))
             .flatMap((g) => (everyone ? [1, 2, 3] : [1]).map((slot) => ({match_id: g.id, player_slot: slot, account_id: slot === 1 ? ME : slot, hero_id: g.hero, start_time: g.t, game_mode: "Normal", match_mode: g.mode, won: g.won,
-                player_rank_initial_display_rank: 111 + g.id % 5, net_worth: g.id + slot, death_details: "[]", slot_hero_ids: [0, 1], upgrades: [{item_id: g.id, game_time_s: 60}], stats: [{time_stamp_s: 60, net_worth: slot}]}))),
+                player_rank_initial_display_rank: 111 + g.id % 5, net_worth: g.id + slot, death_details: "[]", slot_hero_ids: [0, 1], upgrades: [{item_id: g.id, game_time_s: 60}], stats: [{time_stamp_s: 60, net_worth: slot, gold_death_loss: g.id}]}))),
+        matches: (where) => games.filter((g) => !g.late && counted(g) && where.match_id.in.includes(g.id))
+            .map((g) => ({match_id: g.id, objectives: [{destroyed_time_s: 300, team: "Team1", team_objective: "Tier1Lane1", creep_damage: 1}], mid_boss: []})),
 
     };
     w.api = {
@@ -68,7 +70,7 @@ function world(count) {
 
             await tick();
             const out = {};
-            for(const [, name, what, where, limit, fields] of text.matchAll(/(\w+): (match_\w+)\(where: (\{.*?\}), (?:order_by: START_TIME, order_direction: DESC, )?limit: (\d+)\) \{ ((?:[^{}]|\{[^{}]*\})*) \}/gs)) {
+            for(const [, name, what, where, limit, fields] of text.matchAll(/(\w+): (match\w+)\(where: (\{.*?\}), (?:order_by: START_TIME, order_direction: DESC, )?limit: (\d+)\) \{ ((?:[^{}]|\{[^{}]*\})*) \}/gs)) {
 
                 const ids = where.match(/in: \[(\d[\d,]*)\]/)?.[1].split(",").map(Number);
                 asked.push({name, ids, after: Number(where.match(/gt: (\d+)/)?.[1] ?? NaN)});
@@ -130,9 +132,12 @@ const saved = () => new Promise((r) => setTimeout(r, 25));
     await settle(d);
     same([w.asked.length, w.asked[0].ids], [1, d.P.games.slice(0, 50).map((g) => g.match_id)], "the Overview's lobbies");
     names(w);
-    d.want(["lobbies", "lanes", "more"]);
+    d.want(["lobbies", "lanes", "more", "fell", "dropped"]);
     await settle(d);
-    same(names(w), ["lanes", "more"], "the Analysis sheet, in one question");
+    same(names(w), ["dropped", "fell", "lanes", "more"], "the Analysis sheet, in one question");
+    // what "Mistakes that repeat" reads: without the objectives its commonest mistake can never be found
+    const one = d.P.games[0].match_id;
+    same([Object.keys(d.P.fell).length, d.P.fell[one].objectives.length, d.P.dropped[one]], [50, 1, [[60, one]]], "what fell in each game, and the souls lost to deaths");
     d.want(["older"]);
     await settle(d);
     same([names(w), d.P.history.length, d.P.whole], [["older"], w.games.filter((g, i) => i >= 100 || g.mode !== "PrivateLobby").length, true], "the older games");
@@ -164,7 +169,7 @@ const saved = () => new Promise((r) => setTimeout(r, 25));
     const fourth = visit(w, store, ALL);
     await settle(fourth);
     const id = w.games.at(-1).id;
-    same(w.asked.filter((a) => a.ids).map((a) => [a.name, a.ids]), [["lobbies", [id]], ["lanes", [id]], ["more", [id]]], "a new game's own parts");
+    same(w.asked.filter((a) => a.ids).map((a) => [a.name, a.ids]), [["lobbies", [id]], ["lanes", [id]], ["more", [id]], ["fell", [id]], ["dropped", [id]]], "a new game's own parts");
     same([fourth.P.games[0].match_id, fourth.P.games.length, names(w).includes("rank")], [id, 100, true], "a new game");
 
     // the people are asked for again the next day

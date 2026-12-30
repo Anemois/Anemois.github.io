@@ -6,16 +6,18 @@ import { matchFile, matchId, nameThem, against, matchState, matchAddress, sheets
 import { noteCase, matchTitle } from "./data/cases.js";
 import { NEEDS } from "./data/names.js";
 import { makeLookups } from "./data/lookups.js";
-import { onMapPaper } from "./papers/match/onmap.js";
-import * as typed from "./papers/match/file.js";
-import * as look from "./papers/match/case.js";
+import { part } from "./parts.js";
 
 
-// `board`: the match on the map table (matchtable.js) or, without one, as `paper` (plain.js), opened when the
-// address names the Board; `art`: in the new look (godot.html)
-export const matchKind = ({ caseFile, board, art = false }) => (desk) => {
+// `paper`: what it is written with, today's look (matchtyped.js) or the new one (matchcase.js), each a script of its own: matchPaper, matchCard,
+// matchWaiting, matchMissing; `onMapPaper` where the Board is a paper; `story(A)`, the map table's words on what decided it; `more()` fetches the
+// sheets behind the first one, where they are a script of their own.
+// `board`: the match on the map table (matchtable.js) or, without one, as `onMapPaper` (plain.js), opened when the address names the Board
+export const matchDesk = (paper) => ({ caseFile, board }) => (desk) => {
 
-    const paper = art ? look : typed;
+    // null until those sheets are here, {} when they didn't come
+    let sheets = null, coming = null;
+    const bring = () => paper.more && (coming ||= part(paper.more).then((got) => (sheets = got), () => (sheets = {})).then(() => state.F && state.sheet && !state.sheet.startsWith("match") && typeFile()));
     // `m`: the match's answers; `F`: its file, read from `parts`; `sheet`: the sheet lying open; `typed`, `card`:
     // what was typed last
     const fresh = { m: null, F: null, parts: [], sheet: "", typed: "", card: "", laid: false };
@@ -66,11 +68,17 @@ export const matchKind = ({ caseFile, board, art = false }) => (desk) => {
             noteCase(`match/${m.id}`, matchTitle(state.F));
         if(news)
             typeFile();
-        desk.say(state.F.waits || m.busy ? "loading" : "ready");
+        said();
+        // (the first sheet is whole: from here on a tab waits for nothing)
+        if(!m.busy && !state.F.waits)
+            bring();
         if(first)
             desk.focus();
 
     }
+
+
+    const said = () => desk.say(state.F.waits || state.m.busy || (paper.more && !sheets && tabOf(state.q) !== "match") ? "loading" : "ready");
 
 
     // Reads the file again when one of its parts is new; says whether one was. The file stays the same object,
@@ -119,14 +127,16 @@ export const matchKind = ({ caseFile, board, art = false }) => (desk) => {
     // types the open file on the sheet asked for; `turn`: turned over to it from the sheet beside
     function typeFile(turn = 0) {
 
-        const { F, q, m, parts: [items] } = state, sheets = sheetsOf(F), names = () => caseFile.lookups || makeLookups(null), L = names();
+        const { F, q, m, parts: [items] } = state, tabs = sheetsOf(F), names = () => caseFile.lookups || makeLookups(null), L = names();
         const addressOf = (k, p, keep = {}) => matchAddress(F.id, q, { tab: k, p, ...keep });
         const tab = tabOf(q);
+        if(tab !== "match")
+            bring();
         F.boardAddress = (t, c, m) => addressOf("board", q.p, { t, c, m, f: tab });
         // on the Board the match is laid on the table, once for each address: what comes later only adds names
         // and mustn't stop it playing
         if(q.tab === "board" && !state.laid)
-            board?.open(F, q, { back: addressOf(tab, q.p, { tu: q.tu, dm: q.dm }), lookups: L, paper: onMapPaper, story: art && F.A?.won != null ? look.turned(F.A) : null, addressOf: (keep) => addressOf("board", q.p, { f: q.f, ...keep }) });
+            board?.open(F, q, { back: addressOf(tab, q.p, { tu: q.tu, dm: q.dm }), lookups: L, paper: paper.onMapPaper, story: F.A?.won != null ? paper.story?.(F.A) || null : null, addressOf: (keep) => addressOf("board", q.p, { f: q.f, ...keep }) });
         else if(q.tab === "board")
             board?.named(L);
         state.laid = q.tab === "board";
@@ -134,8 +144,9 @@ export const matchKind = ({ caseFile, board, art = false }) => (desk) => {
         // a player picked from the left page keeps the sheet open on them; from the scoreboard and what
         // decided it, it opens their mistakes
         const stay = ["mistakes", "fights", "souls", "time", "deaths"].includes(tab);
-        const html = () => paper.matchPaper(F, { H: names().hero, I: names().item }, { tab, sheets, pick: q.p, tu: q.tu, dm: q.dm, addressOf });
-        put(html(), paper.matchCard(F, { pick: q.p, H: L.hero, castOf: (p) => addressOf(stay ? tab : "mistakes", p, { tu: q.tu, dm: q.dm }) }), { turn, name: tab });
+        const html = () => paper.matchPaper(F, { H: names().hero, I: names().item }, { tab, sheets: tabs, papers: sheets, pick: q.p, tu: q.tu, dm: q.dm, addressOf });
+        put(html(), paper.matchCard(F, { pick: q.p, tab, tu: q.tu, papers: sheets, H: L.hero, castOf: (p) => addressOf(stay ? tab : "mistakes", p, { tu: q.tu, dm: q.dm }) }), { turn, name: tab });
+        said();
         // the Souls sheet holds buys against players who bought in the same order: asked once the items are
         // known, then typed again
         if(tab === "souls" && items) {
@@ -186,6 +197,13 @@ export const matchKind = ({ caseFile, board, art = false }) => (desk) => {
         },
         retry() {
 
+            // the match is here, only its other sheets aren't
+            if(sheets && !sheets.decided && state.F) {
+
+                sheets = coming = null;
+                return typeFile();
+
+            }
             load(state.id);
 
         },

@@ -427,7 +427,10 @@ Everything that goes into the room follows "Look". The moves, addresses, data an
 17d. **The match's other sheets** (Turning point, Mistakes, Fights, Souls, Time, Deaths, Board), still the old layouts in new type: one question a sheet, answered at its top, as in 17c, with the pieces of `papers/case.js` and a script of their own if they weigh
     more than 5 KB. Also: "then took" (`turnWords` in `papers/match/review.js`) names objectives that fell before the fight; the first screen's `turned` in `papers/match/case.js` has it right. And check whether "Mistakes that repeat" (`match/recurring.js`)
     is right to find nothing in 50 games for two of three real players. It comes after the stations, 18 to 23. Done when: a stranger says what each
-    sheet answers after three seconds at 1440 and 390 px, every number of today's sheets is still there, and the file is readable as fast as today. Status: open
+    sheet answers after three seconds at 1440 and 390 px, every number of today's sheets is still there, and the file is readable as fast as today. Status: done Dec 30, on claude-auto.
+    Turning point: the stretch and the act, then the match in rows over one clock (lead, fights, what fell), the stretch grey through all of them. Mistakes: whose cost most, then everyone's on one scale, the story folded under each. Fights: how many each
+    side won, then every fight with its fallen. Souls: who earned most a minute, then everyone from the middle player's line. Time: who farmed longest. Deaths: who died most, on the game's own map. Board leads to the map table (goal 20) and has no drawing of its own.
+    "Mistakes that repeat" was wrong, not strict: the lobby rows never said what fell, so nobody could be dead as an objective fell, the commonest mistake of all. It is asked for now (`fell`, `dropped` in `data/playerask.js`); where nothing repeats the sheet says so
 
 ### The stations that are left
 

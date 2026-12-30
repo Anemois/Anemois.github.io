@@ -2,14 +2,14 @@
 //
 //   first    side by side: the short list of the newest games, the detailed games, the rank, the profile
 //   then     only what the open sheet reads (`want`): everyone in the newest games ("lobbies", with their
-//            lanes and samples "lanes"), the player's deaths and buys ("more"), the history before the
+//            lanes and samples "lanes"), what fell in them ("fell") and what the player's deaths cost there ("dropped"), the player's deaths and buys ("more"), the history before the
 //            short list ("older"), every ranked game ("climb"), the people played with and against ("people")
 //
 // A player seen before shows at once from the store, and one question asks for what came after the newest
 // match stored. Matches never change, so nothing of one is asked for twice. How the questions are worded:
 // playerask.js; what the sheets make of the answers: playerfile.js.
 
-import { ASK, askAll, askPeople, historyRow, badgeAfter, needsEntry, byMatch, moreByMatch, RECENT_LIMIT, DETAIL_LIMIT, LOBBY_LIMIT } from "./playerask.js";
+import { ASK, askAll, askPeople, historyRow, badgeAfter, needsEntry, byMatch, moreByMatch, fellByMatch, droppedByMatch, RECENT_LIMIT, DETAIL_LIMIT, LOBBY_LIMIT } from "./playerask.js";
 import { modeOf } from "./modes.js";
 import { forTheDay } from "./cache.js";
 
@@ -36,7 +36,8 @@ export const RANK_RANGES = [
 const NOTHING = { get: async () => [], put: async () => {} };
 const FIRST = ["history", "games", "rank", "profile"];
 // the parts that come match by match, and how many of the newest games have them
-const PER_MATCH = { lobbies: LOBBY_LIMIT, lanes: LOBBY_LIMIT, more: DETAIL_LIMIT };
+const PER_MATCH = { lobbies: LOBBY_LIMIT, lanes: LOBBY_LIMIT, more: DETAIL_LIMIT, fell: LOBBY_LIMIT, dropped: LOBBY_LIMIT };
+const READ = { lobbies: byMatch, lanes: byMatch, more: moreByMatch, fell: fellByMatch, dropped: droppedByMatch };
 
 
 // Every player opened in this page, each once. `api`: client.js; `store`: the players of browserStores();
@@ -69,9 +70,9 @@ function openDossier(id, { api, store, clock, rest }) {
     // ones without details were; `whole`: the history holds every game; `entries`: the rank they came to a
     // match with; `orders`: today's same-order buy times (orders.js)
     let D = { id, v: VERSION, opened: 0, asked: 0, combed: 0, profile: null, named: 0, rank: null, history: [], older: [], whole: false, games: [], climb: null, entries: {},
-        lobbies: {}, lanes: {}, more: {}, people: null, orders: { day: 0, kept: {} } };
+        lobbies: {}, lanes: {}, more: {}, fell: {}, dropped: {}, people: null, orders: { day: 0, kept: {} } };
     // the parts on their way (how many questions), those that failed, and the matches already asked about
-    const going = new Map(), failed = new Set(), tried = { lobbies: new Set(), lanes: new Set(), more: new Set() };
+    const going = new Map(), failed = new Set(), tried = Object.fromEntries(Object.keys(PER_MATCH).map((part) => [part, new Set()]));
     let wanted = new Set(), begun = false, view = null, saving = null;
     const self = { id, onNews: null, look, want, retry, ...forTheDay({ book: () => D.orders, save, clock }),
         // the player as far as they are in: read()
@@ -145,7 +146,8 @@ function openDossier(id, { api, store, clock, rest }) {
         begun = true;
         if(had?.v === VERSION) {
 
-            D = had;
+            // (one stored before a part was asked for has none of it yet)
+            D = { ...D, ...had };
             fill();
             news();
             return look();
@@ -210,7 +212,7 @@ function openDossier(id, { api, store, clock, rest }) {
         }
         const names = Object.keys(parts);
         if(names.length)
-            ask(names, () => askAll(api, parts), (x) => names.forEach((p) => Object.assign(D[p], p === "more" ? moreByMatch(x[p]) : byMatch(x[p]))));
+            ask(names, () => askAll(api, parts), (x) => names.forEach((p) => Object.assign(D[p], READ[p](x[p]))));
         if(wanted.has("older") && !D.whole && D.history.length && !going.has("older") && !failed.has("older")) {
 
             const from = D.history.at(-1).start_time;
@@ -316,11 +318,11 @@ function openDossier(id, { api, store, clock, rest }) {
         const some = (part) => (part in PER_MATCH ? matchesOf(part).some((m) => D[part][m]) : here[part]);
         const coming = (part) => going.has(part) || !begun || (part in PER_MATCH && going.has("games")) || (part === "older" && going.has("history"));
         const waits = new Set([...FIRST, ...wanted].filter((part) => !some(part) && coming(part)));
-        const missing = [...new Set([...failed].flatMap((p) => (p === "people" ? D.people?.missing || ["mates", "rivals"] : p === "newer" ? [] : p === "older" || p === "climb" ? "history" : p === "lanes" ? "lobbies" : p)))];
+        const missing = [...new Set([...failed].flatMap((p) => (p === "people" ? D.people?.missing || ["mates", "rivals"] : p === "newer" ? [] : p === "older" || p === "climb" ? "history" : p === "lanes" || p === "fell" || p === "dropped" ? "lobbies" : p)))];
         return {
             id, profile: D.profile, rank: D.rank, range: range?.label || "all ranks", rangeKey: range?.key || "all",
             history: D.older.length ? D.history.concat(D.older) : D.history, whole: D.whole,
-            games: D.games.map((g) => ({ ...g, account_id: id, ...D.more[g.match_id] })), lobbies,
+            games: D.games.map((g) => ({ ...g, account_id: id, ...D.more[g.match_id] })), lobbies, fell: D.fell, dropped: D.dropped,
             climb: climb(), wholeClimb: D.whole || !!D.climb,
             mates: D.people?.mates, rivals: D.people?.rivals, names: D.people?.names || {},
             missing, waits, asOf: failed.has("newer") ? D.asked : null,

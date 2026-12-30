@@ -121,7 +121,7 @@ async function start() {
 
         }
     const { dataset } = document.body;
-    const calm = () => ([dataset.data, dataset.file].includes("loading") ? setTimeout(calm, LATER) : allKinds());
+    const calm = () => ([dataset.data, dataset.file].includes("loading") ? setTimeout(calm, LATER) : allKinds({ art: !!window.godot }));
     setTimeout(calm, LATER);
 
 }

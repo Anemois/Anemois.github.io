@@ -166,16 +166,20 @@ function buildOf(bid) {
 }
 
 
+// what fell in every match, and to whom
+const FELL = { objectives: [{ team: 1, team_objective_id: 3, destroyed_time_s: 700 }, { team: 0, team_objective_id: 4, destroyed_time_s: 1300 }], mid_boss: [{ team_killed: 1, team_claimed: 0, destroyed_time_s: 1500 }] };
+
 // The player's questions of the office (next/data/playerask.js), each under a name of its own: only the
 // fields asked for come back, null for one this file doesn't make, the history's modes by name as GraphQL has them.
 const NAMES = { game_mode: { 1: "Normal", 4: "StreetBrawl" }, match_mode: { 1: "Unranked", 4: "Ranked" }, player_team: ["Team0", "Team1"], player_match_outcome: { 1: "Win", 2: "Loss" } };
 function playerQuestions(query, full) {
 
     const out = {}, ok = (f, v) => Object.entries(f).every(([op, x]) => (op === "eq" ? v === x : op === "in" ? x.includes(v) : op === "gt" ? v > x : op === "lt" ? v < x : false));
-    for(const [, name, what, where, limit, fields] of query.matchAll(/(\w+): (match_history|match_players)\(where: (\{.*?\}), (?:order_by: START_TIME, order_direction: DESC, )?limit: (\d+)\) \{ ((?:[^{}]|\{[^{}]*\})*) \}/gs)) {
+    for(const [, name, what, where, limit, fields] of query.matchAll(/(\w+): (match_history|match_players|matches)\(where: (\{.*?\}), (?:order_by: START_TIME, order_direction: DESC, )?limit: (\d+)\) \{ ((?:[^{}]|\{[^{}]*\})*) \}/gs)) {
 
         const w = JSON.parse(where.replace(/([{,]\s*)(\w+)\s*:/g, '$1"$2":'));
-        const rows = what === "match_history" ? MATCHES.flatMap((m) => m.players.map((p) => historyOf(m, p.account_id))).map((r) => ({ ...r, ranked_display_badge: 114, ...Object.fromEntries(Object.entries(NAMES).map(([k, to]) => [k, to[r[k]]])) }))
+        // what fell in a game: the same for each, as in a match's own record below
+        const rows = what === "matches" ? MATCHES.map((m) => ({ ...m, ...FELL })) : what === "match_history" ? MATCHES.flatMap((m) => m.players.map((p) => historyOf(m, p.account_id))).map((r) => ({ ...r, ranked_display_badge: 114, ...Object.fromEntries(Object.entries(NAMES).map(([k, to]) => [k, to[r[k]]])) }))
             : MATCHES.flatMap((m) => m.players.map((p, j) => full(m, p, j)));
         const keys = fields.replace(/\{[^{}]*\}/g, "").trim().split(/\s+/);
         out[name] = rows.filter((r) => Object.entries(w).every(([k, f]) => ok(f, r[k]))).sort((x, y) => y.start_time - x.start_time).slice(0, Number(limit)).map((r) => Object.fromEntries(keys.map((k) => [k, r[k] ?? null])));
@@ -333,7 +337,7 @@ createServer(async (req, res) => {
         // abandon_match_time_s 0 for everyone who stayed; the rank is in each player's player_rank_data
         return send({ match_info: { match_id: m.match_id, start_time: m.start_time, duration_s: m.duration_s, match_mode: 4, game_mode: 1, winning_team: m.winning_team === "Team1" ? 1 : 0,
             average_badge_team0: 0, average_badge_team1: 0,
-            objectives: [{ team: 1, team_objective_id: 3, destroyed_time_s: 700 }, { team: 0, team_objective_id: 4, destroyed_time_s: 1300 }], mid_boss: [{ team_killed: 1, team_claimed: 0, destroyed_time_s: 1500 }],
+            ...FELL,
             // positions every 5 s: each team in a loose line on its own side, the last hero of each far out
             // the last hero's path starts 30 s late (deadlock-api: a path can start late), so the page must
             // line it up with that hero's deaths; health is 0 from the sample after each death until respawn

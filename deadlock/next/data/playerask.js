@@ -24,6 +24,9 @@ const GAME = `match_id hero_id start_time duration_s game_mode match_mode assign
 const MORE = "match_id death_details slot_hero_ids upgrades { item_id game_time_s }";
 // everyone in a game: what places them by score, and what the lanes and the match analysis read
 const LOBBY = "match_id player_slot account_id hero_id kills deaths assists net_worth last_hits max_player_damage max_boss_damage max_player_healing";
+// what fell in a game and to whom, and the souls the player lost to deaths by each sample: the match analysis of the Analysis sheet reads them
+const FELL = "match_id objectives mid_boss";
+const DROPPED = "match_id stats { time_stamp_s gold_death_loss }";
 const LANES = "match_id player_slot team assigned_lane death_details stats { time_stamp_s net_worth kills deaths assists creep_kills }";
 
 const NEWEST = "order_by: START_TIME, order_direction: DESC";
@@ -46,6 +49,8 @@ export const ASK = {
     more: (id, ids) => `match_players(where: {account_id: {eq: ${id}}, match_id: {in: [${ids}]}}, limit: ${ids.length}) { ${MORE} }`,
     lobbies: (id, ids) => `match_players(where: {match_id: {in: [${ids}]}}, limit: ${ids.length * 12}) { ${LOBBY} }`,
     lanes: (id, ids) => `match_players(where: {match_id: {in: [${ids}]}}, limit: ${ids.length * 12}) { ${LANES} }`,
+    fell: (id, ids) => `matches(where: {match_id: {in: [${ids}]}}, limit: ${ids.length}) { ${FELL} }`,
+    dropped: (id, ids) => `match_players(where: {account_id: {eq: ${id}}, match_id: {in: [${ids}]}}, limit: ${ids.length}) { ${DROPPED} }`,
 };
 
 
@@ -106,6 +111,13 @@ export function byMatch(rows) {
 
 // the player's own further row of each game -> {match id: {death_details, slot_hero_ids, upgrades}}
 export const moreByMatch = (rows) => Object.fromEntries(rows.map(({ match_id, ...r }) => [match_id, { ...r, death_details: parseJson(r.death_details), slot_hero_ids: parseJson(r.slot_hero_ids) }]));
+
+// what fell in each game -> {match id: {objectives, mid_boss}}, as a match's own record has them; and the souls lost to deaths -> {match id: [[second, souls]]}
+export const fellByMatch = (rows) => Object.fromEntries(rows.map((r) => [r.match_id, {
+    objectives: (parseJson(r.objectives) || []).filter((o) => o.destroyed_time_s).map((o) => ({ team: o.team, team_objective_id: o.team_objective_id ?? o.team_objective, destroyed_time_s: o.destroyed_time_s })),
+    mid_boss: (parseJson(r.mid_boss) || []).filter((o) => o.destroyed_time_s).map(({ team_killed, team_claimed, destroyed_time_s }) => ({ team_killed, team_claimed, destroyed_time_s })),
+}]));
+export const droppedByMatch = (rows) => Object.fromEntries(rows.map((r) => [r.match_id, (r.stats || []).map((s) => [s.time_stamp_s, s.gold_death_loss || 0])]));
 
 
 // The people played with and against most, eight of each, with their names. Someone with a long history

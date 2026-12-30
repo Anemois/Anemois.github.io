@@ -2824,10 +2824,10 @@ const parts = {
         const plays = async (size, touch) => {
 
             const name = `${size.join("x")}${touch ? " by finger" : ""}`, {tab, own, errors} = await open(size, touch, FILE + "?tab=fights"), press = (css) => (touch ? tab.tap(css) : tab.click(css));
-            expect(await room(tab) && await place(tab, "desk") && await paper(tab, ".to-board"), `${name}: no fights in the match's file`);
+            expect(await room(tab) && await place(tab, "desk") && await paper(tab, ".ms-at"), `${name}: no fights in the match's file`);
             await rest(tab, 0);
-            const link = await tab.evaluate(() => (document.querySelector(".folder-sheet .to-board").scrollIntoView({block: "center"}), document.querySelector(".folder-sheet .to-board").getAttribute("href"))), q = new URLSearchParams(link.split("?")[1]);
-            await press(".folder-sheet .to-board");
+            const link = await tab.evaluate(() => (document.querySelector(".folder-sheet .ms-at").scrollIntoView({block: "center"}), document.querySelector(".folder-sheet .ms-at").getAttribute("href"))), q = new URLSearchParams(link.split("?")[1]);
+            await press(".folder-sheet .ms-at");
             expect(await there(tab), `${name}: a fight's time doesn't lead to the map`);
             await rest(tab, 0);
             const one = await at(tab);
@@ -2933,7 +2933,7 @@ const parts = {
             await tab.waitForTimeout(350);
             const long = await tab.evaluate(() => history.length);
             await press(".mp .ls-back");
-            expect(await until(tab, (h) => location.hash === h && document.querySelector(".at-desk .folder-sheet .to-board")?.checkVisibility(), FILE + "?tab=fights"), `${name}: the arrow doesn't lead back to the fights: ${await tab.evaluate(() => location.hash)}`);
+            expect(await until(tab, (h) => location.hash === h && document.querySelector(".at-desk .folder-sheet .ms-at")?.checkVisibility(), FILE + "?tab=fights"), `${name}: the arrow doesn't lead back to the fights: ${await tab.evaluate(() => location.hash)}`);
             expect(await tab.evaluate(() => history.length) === long && await until(tab, () => !document.querySelector(".mp").checkVisibility()), `${name}: Back makes the history longer, or leaves the map there`);
             await tab.goForward();
             expect(await there(tab) && (await at(tab)).t === to.t, `${name}: forward doesn't lead to the second it was left at`);
@@ -3168,6 +3168,18 @@ const parts = {
             await tab.click(".page .retry");
             expect(await until(tab, () => /souls/.test(document.querySelector(".page .case-lead strong")?.textContent)), "a sheet asked for again doesn't come");
             await own.close();
+            // the same for a match: its first sheet stands without them
+            now.missing = /\/matchsheets\.\w+\.js$/;
+            const match = await visit("#/match/110000005?tab=fights", {more: "&nogl"});
+            expect(await until(match.tab, () => document.querySelector(".page .retry")), "a match's sheet whose script is gone doesn't say so");
+            await match.tab.evaluate(() => (location.hash = "#/match/110000005"));
+            expect(await until(match.tab, () => document.querySelector(".page .mf-player")), "without the other sheets' script a match's first one is gone too");
+            now.missing = null;
+            await match.tab.evaluate(() => (location.hash = "#/match/110000005?tab=fights"));
+            await until(match.tab, () => document.querySelector(".page .retry"));
+            await match.tab.click(".page .retry");
+            expect(await until(match.tab, () => document.querySelector(".page .ms-fightlist")), `a match's sheet asked for again doesn't come: ${await match.tab.evaluate(() => document.querySelector(".page").textContent.slice(0, 200))}`);
+            await match.own.close();
 
         };
 
@@ -3206,6 +3218,21 @@ const parts = {
                     await until2(`.case.${kind} .page`);
                     const wide = await tab.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, document.querySelector(".folder-sheet").scrollWidth - document.querySelector(".folder-sheet").clientWidth));
                     expect(wide <= 1, `${name}: a ${kind}'s ${sheet || "first"} sheet is ${wide} px too wide`);
+                    if(kind !== "match" || !sheet)
+                        continue;
+                    // each of the match's other sheets answers one question at its top, in its largest letters, and what it folds away opens
+                    await until(tab, (k) => document.querySelector(".page[data-sheet], .folder-sheet[data-sheet]")?.dataset.sheet === k && document.querySelector(".page .case-big, .page .case-lead"), sheet.slice(5));
+                    const top = await tab.evaluate(() => {
+
+                        const size = (el) => parseFloat(getComputedStyle(el).fontSize), seen = [...document.querySelectorAll(".page *")].filter((el) => el.offsetWidth && !el.closest("svg") && !el.closest("details:not([open]) > :not(summary)") && [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()));
+                        const answer = document.querySelector(".page .case-big"), folds = [...document.querySelectorAll(".page details")], paper = document.querySelector(".folder-sheet");
+                        folds.forEach((d) => (d.open = true));
+                        const wide = paper.scrollWidth - paper.clientWidth;
+                        folds.forEach((d) => (d.open = false));
+                        return {low: answer?.getBoundingClientRect().bottom, large: answer && size(answer), others: Math.max(...seen.filter((el) => el !== answer && !answer?.contains(el)).map(size)), least: Math.min(...seen.map(size)), wide};
+
+                    });
+                    expect(top.low < size[1] / 2 && top.large > 1.1 * top.others && top.least >= 12 && top.wide <= 1, `${name}: a match's ${sheet} has no large answer at its top: ${JSON.stringify(top)}`);
 
                 }
 

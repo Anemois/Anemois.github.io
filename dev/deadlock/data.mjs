@@ -1188,6 +1188,38 @@ try {
         same(mf.matchAddress(5, {}, {tab: "deaths", p: 7, dm: "late"}), "#/match/5?tab=deaths&p=7&dm=late", "deaths: the death map's stretch isn't in the address");
         console.log(`souls, time, deaths: ${later} values of today's cards in ${laterSheets} sheets are on the last three sheets`);
 
+        // the same sheets in the new look (papers/match/sheets/, goal 17d): every number of today's is on its new sheet, but for a chart's
+        // own scale and the heads counted per team; each opens on one large answer, and nothing "then" that came before the fight
+        const {sheets: papers} = await load("deadlock/next/papers/match/sheets/all.js");
+        const figures = (html) => (text(html) + " " + titles(html).join(" ")).replace(/,/g, "").match(/\d[\d.:]*/g)?.map((x) => x.replace(/[.:]+$/, "")) || [];
+        let kept17 = 0, opened = 0;
+        for(const m of S.pro.recent.slice(0, 6)) {
+
+            const {F} = await fileOf(m.id);
+            if(!F?.A)
+                continue;
+            await mf.buyTimes({S, api: newOnce, cache: neu.cache.makeCache()}, F, null);
+            const some = F.A.players.find((x) => x.account_id)?.account_id;
+            for(const {k} of mf.sheetsOf(F))
+                for(const q of k === "match" || k === "board" ? [] : [{}, ...k === "time" ? [{tu: "late"}] : k === "deaths" ? [{dm: "lane"}, {dm: "mid"}, {dm: "late"}] : [], {pick: Number(some)}]) {
+
+                    const how = {tab: k, sheets: mf.sheetsOf(F), pick: null, tu: null, dm: null, addressOf: (tab, p, keep = {}) => mf.matchAddress(F.id, {}, {tab, p, ...keep}), ...q};
+                    const today = matchPaper(F, {H: N.hero, I: N.item}, how), sheet = newMatch(F, {H: N.hero, I: N.item}, {...how, papers});
+                    const there = new Set(figures(sheet)), body = today.slice(today.search(/<\/nav>/)).replace(/<text[^>]*>[\s\S]*?<\/text>|<span class="(?:ec-[xy]|sg-y[^"]*)"[^>]*>[^<]*<\/span>/g, "").replace(/No costly mistake[\s\S]{0,40}?\d+/g, "");
+                    expect(/class="case-lead/.test(sheet), `match ${m.id}, ${k}: the new sheet has no large answer`);
+                    expect(!/undefined|NaN|\[object/.test(sheet), `match ${m.id}, ${k}: the new sheet shows a hole`);
+                    if(k === "fights" && q.pick)
+                        continue;
+                    for(const v of new Set(figures(body)))
+                        expect(there.has(v), `match ${m.id}, ${k} ${JSON.stringify(q)}: today's sheet has ${v}, the new one doesn't`), kept17++;
+                    opened++;
+
+                }
+
+        }
+        expect(opened >= 6, `the match's new sheets: only ${opened} were compared`);
+        console.log(`the match's sheets in the new look: ${kept17} numbers of today's in ${opened} sheets are on them`);
+
         // the open cases: the flat site and the office read and write one list
         const [oldWall, cases] = await Promise.all([load("deadlock/casewall.js"), load("deadlock/next/data/cases.js")]);
         const kept = new Map();

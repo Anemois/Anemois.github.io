@@ -19,10 +19,10 @@ export const onRates = (rate, reach = 0.1) => share((rate - 0.5) / reach * 50 + 
 export const evenly = (reach = 0.1) => ({ mark: "Even 50%", ends: [-1, 1].map((side) => `${Math.round(50 + side * reach * 100)}%`) });
 
 // one bar on a scale from 0 to 100: from its start, or from the middle (`even`). What lies under the middle there is the weaker ink
-const track = (v, even = false) => {
+const track = (v, even = false, pale = false) => {
 
     const at = share(v), from = even ? Math.min(at, 50) : 0;
-    return `<i class="track${even && at < 50 ? " low" : ""}" style="--a:${from.toFixed(1)}%;--v:${(even ? Math.abs(at - 50) : at).toFixed(1)}%"></i>`;
+    return `<i class="track${pale || (even && at < 50) ? " low" : ""}" style="--a:${from.toFixed(1)}%;--v:${(even ? Math.abs(at - 50) : at).toFixed(1)}%"></i>`;
 
 };
 // what the middle of a scale is, in red over it, and where its ends are
@@ -60,13 +60,13 @@ export const shelf = (list) => `<ul class="case-goods">${list.map(({ it, href, n
 
 // Rows on one scale from 0 to 100, its middle marked in red and named by `mark` (none: amounts, with nothing to hold them against).
 // `rows`: [{name, sub, v (null: none, undefined: not known yet), says (written in place of v), face, href, more (HTML folded away
-// under it), key (keeps it open when the sheet is typed anew)}]; `even`: the bars grow from the middle; `cls`: "close" for
+// under it), key (keeps it open when the sheet is typed anew), pale (of the losing team), on (the one chosen)}]; `even`: the bars grow from the middle; `cls`: "close" for
 // lower rows, "long" where names need a line of their own on a phone
 export const scale = (rows, mark, { even = false, ends = null, cls = "" } = {}) => `<div class="case-scale${mark ? "" : " plain-bars"}${rows.some((r) => r.more) ? " folds" : ""}${cls ? ` ${cls}` : ""}">${over(mark, ends)}<ol>${rows.map((r) => {
 
     const who = (r.face !== undefined ? face(r.face, 44) : "") + `<span><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></span>`;
-    const row = `${r.href && !r.more ? `<a class="who" href="${r.href}">${who}</a>` : `<span class="who">${who}</span>`}${track(r.v, even)}<strong>${r.v === undefined ? "…" : r.v === null ? "–" : r.says ?? Math.round(r.v)}</strong>`;
-    return `<li>${r.more ? `<details data-build="${esc(r.key)}"><summary class="row">${row}</summary><div>${r.more}</div></details>` : `<div class="row">${row}</div>`}</li>`;
+    const row = `${r.href && !r.more ? `<a class="who" href="${r.href}">${who}</a>` : `<span class="who">${who}</span>`}${track(r.v, even, r.pale)}<strong>${r.v === undefined ? "…" : r.v === null ? "–" : r.says ?? Math.round(r.v)}</strong>`;
+    return `<li${r.on ? ` class="on"` : ""}>${r.more ? `<details data-build="${esc(r.key)}"><summary class="row">${row}</summary><div>${r.more}</div></details>` : `<div class="row">${row}</div>`}</li>`;
 
 }).join("")}</ol></div>`;
 

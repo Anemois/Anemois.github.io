@@ -24,7 +24,7 @@ const nameOf = (file) => path.relative(site, file).split(path.sep).join("/");
 
 // what the page loads on its own, by the module that starts it; start is there first, always
 const START = "app.js";
-const PARTS = {"inroom.js": "room", "plain.js": "plain", "bridge.js": "godot", "reels.js": "reels", "table.js": "table", "shelf.js": "shelf", "ladder.js": "ladder", "report.js": "report", "notes.js": "notes", "matchplay.js": "play", "playerdesk.js": "player", "papers/sheets/all.js": "sheets", "herodesk.js": "hero", "matchdesk.js": "match", "itemdesk.js": "item"};
+const PARTS = {"inroom.js": "room", "plain.js": "plain", "bridge.js": "godot", "reels.js": "reels", "table.js": "table", "shelf.js": "shelf", "ladder.js": "ladder", "report.js": "report", "notes.js": "notes", "matchplay.js": "play", "playerdesk.js": "player", "papers/sheets/all.js": "sheets", "herodesk.js": "hero", "matchtyped.js": "match", "matchcase.js": "matchcase", "papers/match/sheets/all.js": "matchsheets", "itemdesk.js": "item"};
 const THREE = "/*! three.js, MIT License, copyright three.js authors: ../../lib/three.js */\n";
 
 
@@ -64,13 +64,15 @@ function sort(getInfo) {
     for(const [file, part] of Object.entries(PARTS))
         walk(path.join(next, file), part);
     // shared by some of the match, the player and the room alone
-    const large = (of) => of.size > 1 && [...of].every((part) => ["match", "player", "room", "play"].includes(part));
+    const large = (of) => of.size > 1 && [...of].every((part) => ["match", "matchcase", "matchsheets", "player", "room", "play"].includes(part));
     return (id) => {
 
         const of = users.get(id) || new Set();
         // (the player's sheets come only after the player)
         if(of.has("player"))
             of.delete("sheets");
+        if(of.has("matchcase"))
+            of.delete("matchsheets");
         // (what a match on the map table shares with a plan there is the plan's)
         if(of.has("table"))
             of.delete("play");
@@ -104,10 +106,10 @@ const {output} = await bundle.generate({
     }}],
 });
 const styleOf = (name, more = {}) => esbuild.build({entryPoints: [path.join(next, "css", name)], bundle: true, minify: true, write: false, metafile: true, charset: "utf8", absWorkingDir: site, loader: {".woff2": "dataurl"}, ...more});
-// the page's style, the one of the Godot room's objects, and what godot.html itself holds for an open file
-const css = [await styleOf("all.css"), await styleOf("room.css"), await styleOf("godot.css", {external: ["*.woff2", "*.webp"]})], [style, objects, desk] = css.map((x) => x.outputFiles[0].text);
+// the page's style, the one of the Godot room's objects, the one of a match's sheets behind the first, and what godot.html itself holds for an open file
+const css = [await styleOf("all.css"), await styleOf("room.css"), await styleOf("matchsheets.css"), await styleOf("godot.css", {external: ["*.woff2", "*.webp"]})], [style, objects, behind, desk] = css.map((x) => x.outputFiles[0].text);
 
-const files = {[`page.${hashOf(style).slice(0, 8)}.css`]: style, [`objects.${hashOf(objects).slice(0, 8)}.css`]: objects};
+const files = {[`page.${hashOf(style).slice(0, 8)}.css`]: style, [`objects.${hashOf(objects).slice(0, 8)}.css`]: objects, [`behind.${hashOf(behind).slice(0, 8)}.css`]: behind};
 for(const x of output)
     files[x.fileName] = x.code;
 const names = Object.fromEntries(output.map((x) => [x.name, x]));
@@ -117,7 +119,7 @@ if(strange.length)
     throw new Error(`more scripts than expected: ${strange.map((x) => x.fileName)}`);
 // what index.html has to know: the style, the start, and every script each part needs beside the start
 const url = (name) => `./pack/${name}`;
-const pack = {css: url(Object.keys(files)[0]), objects: url(Object.keys(files)[1]), start: url(names.start.fileName),
+const pack = {css: url(Object.keys(files)[0]), objects: url(Object.keys(files)[1]), matchstyle: url(Object.keys(files)[2]), start: url(names.start.fileName),
     ...Object.fromEntries(parts.map((k) => [k, [names[k], ...names[k].imports.map((f) => output.find((x) => x.fileName === f))].filter((x) => x !== names.start).map((x) => url(x.fileName))]))};
 const sources = [...new Set([...bundle.watchFiles, ...css.flatMap((x) => Object.keys(x.metafile.inputs)).map((f) => path.join(site, f)), fileURLToPath(import.meta.url)])].map(nameOf).sort();
 const made = {page: pack, files: Object.fromEntries(Object.entries(files).map(([name, text]) => [name, hashOf(text)])), desk: desk.trim().replace(/\.\/fonts\/[\w-]+\.woff2/, () => godotFiles(site).font).replace(/(?:\.\.\/)+web\/ranks\.webp/g, () => godotFiles(site).ranks), from: Object.fromEntries(sources.map((name) => [name, hashOf(fs.readFileSync(path.join(site, name), "utf8"))]))};

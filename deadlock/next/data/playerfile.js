@@ -105,7 +105,7 @@ export function climbOf(P, state) {
 
 // ---------------------------------------------------------------- in two waves
 
-const READS = { overview: ["lobbies"], heroes: ["older"], performance: ["lobbies"], laning: ["lobbies", "lanes"], analysis: ["lobbies", "lanes", "more"], economy: [], builds: ["more"] };
+const READS = { overview: ["lobbies"], heroes: ["older"], performance: ["lobbies"], laning: ["lobbies", "lanes"], analysis: ["lobbies", "lanes", "more", "fell", "dropped"], economy: [], builds: ["more"] };
 
 
 // The parts of the dossier a sheet reads beside the first wave

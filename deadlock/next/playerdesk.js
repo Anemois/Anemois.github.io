@@ -205,7 +205,7 @@ export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk
     // the match analysis over fifty lobbies takes a moment, so it is done again only for other games
     function recurring(P, rows, key) {
 
-        const of = `${key}|${Object.keys(P.lobbies).join()}|${!!caseFile.lookups}`;
+        const of = `${key}|${Object.keys(P.lobbies).join()}|${Object.keys(P.fell).length}|${!!caseFile.lookups}`;
         if(state.counted?.of !== of)
             state.counted = { of, got: repeats(caseFile.see(NEEDS.boot).S || { assets: { items: {} } }, P, rows) };
         return state.counted.got;

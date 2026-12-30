@@ -84,7 +84,7 @@ export function repeats(S, P, rows) {
 
     return recurring(rows, P.lobbies || {}, Number(P.id), {
         itemCost: (item) => S.assets.items[item]?.cost ?? null,
-        brawlOf: isBrawl,
+        brawlOf: isBrawl, fell: P.fell, dropped: P.dropped,
         distsOf: (brawl) => (brawl ? P.typicalBrawl : P.typical),
     });
 

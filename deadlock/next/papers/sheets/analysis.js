@@ -36,12 +36,14 @@ function lever(D, A) {
 }
 
 
-// the mistakes that come back across the newest games, with what they cost and the worst one
+// the mistakes that come back across the newest games, with what they cost and the worst one; and in plain words, when none does
 function repeats(R, H, P) {
 
     const list = R.list.filter((k) => REPEAT[k.key] && k.games >= 2).slice(0, 5);
-    if(R.games < 5 || !list.length)
+    if(R.games < 5)
         return "";
+    if(!list.length)
+        return block(`Mistakes that repeat <small>last ${R.games} games</small>`, `<p>None. We looked for four in every game: ${Object.values(REPEAT).map((x) => x[0].charAt(0).toLowerCase() + x[0].slice(1)).join(", ")}. No one of them came up twice.</p>`);
     const cost = (k) => (k.costPerGame >= 50 ? `, about ${short(Math.round(k.costPerGame / 50) * 50)} souls a game` : "");
     return block(`Mistakes that repeat <small>last ${R.games} games</small>`, sheet.scale(list.map((k) => ({ name: REPEAT[k.key][0], sub: `${k.games} of ${R.games} games${cost(k)}`, v: k.share * 100, says: pct(k.share, 0), key: `mistake-${k.key}`,
         more: `<p>${esc(REPEAT[k.key][1])}</p>` + (k.worst ? `<p class="case-links"><a href="#/match/${k.worst.match_id}?tab=mistakes&amp;p=${P.id}">The worst one: ${esc(H(k.worst.hero_id).name)}, ${esc(day(k.worst.start_time))}</a></p>` : "") })), "", { cls: "long" }));

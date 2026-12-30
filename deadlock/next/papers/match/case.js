@@ -1,18 +1,17 @@
 // A match's file in the new look: who won, and what decided it, on its first screen; then every player, one line each, with what
-// they did and bought folded inside. Drawn in godot.html in the place of file.js, which today's page keeps until the swap (goal 25):
+// they did and bought folded inside. The sheets behind it are a script of their own (sheets/, `papers`). Drawn in godot.html in the place of file.js, which today's page keeps until the swap (goal 25):
 // the same names, the same data.
 
 import { esc, rankName } from "../folders.js";
 import { mmss, num, short, itemLink } from "../file/parts.js";
 import * as sheet from "../case.js";
 import { TEAMS } from "../matches/screen.js";
-import { decidedSheet, mistakesSheet, fightsSheet, picker, objNames } from "./review.js";
+import { objNames, picker } from "./words.js";
 import { bestFight } from "../../match/decided.js";
-import { soulsSheet, timeSheet, deathsSheet } from "./economy.js";
 import { LANES } from "../../data/matchfile.js";
-import { when } from "./file.js";
 
 const REVIEW = ["mistakes", "fights", "souls", "time", "deaths"];
+const when = (t) => new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const LABEL = { match: "Result", decided: "Turning point" };
 const whole = (x) => (x >= 1e5 ? `${Math.round(x / 1e3)}k` : short(x));
 const ordinal = (n) => n + (["st", "nd", "rd"][n - 1] || "th");
@@ -66,14 +65,22 @@ function graph({ graph: G, A, won }) {
 }
 
 
-// both teams on one scale, the winner's share dark, even in the middle
+// Both teams on one scale, the winner's share dark, even in the middle. `rows`: [name, the winner's, the loser's, says (a number in words)]
+export function both(won, rows, says = whole) {
+
+    const w = won ?? 0;
+    return `<div class="case-versus"><p class="case-mark"><b>${esc(TEAMS[w])}</b><span>Even</span><b>${esc(TEAMS[1 - w])}</b></p><ol>${rows.map(([name, a, b]) =>
+        `<li><span>${name}</span><strong>${says(a)}</strong><i class="track" style="--v:${(a + b ? a / (a + b) * 100 : 50).toFixed(1)}%"></i><strong>${says(b)}</strong></li>`).join("")}</ol></div>`;
+
+}
+
+
 function versus({ teams, won, A, objs }) {
 
     const w = won ?? 0, l = 1 - w;
     const rows = [["Kills", teams[w].kills, teams[l].kills], ["Souls", teams[w].souls, teams[l].souls], A?.fightsWon && ["Fights won", A.fightsWon[w].won, A.fightsWon[l].won],
         objs?.any && ["Objectives", objs.lost[l], objs.lost[w]]].filter(Boolean);
-    return `<div class="case-versus"><p class="case-mark"><b>${esc(TEAMS[w])}</b><span>Even</span><b>${esc(TEAMS[l])}</b></p><ol>${rows.map(([name, a, b]) =>
-        `<li><span>${name}</span><strong>${whole(a)}</strong><i class="track" style="--v:${(a + b ? a / (a + b) * 100 : 50).toFixed(1)}%"></i><strong>${whole(b)}</strong></li>`).join("")}</ol></div>`;
+    return both(won, rows);
 
 }
 
@@ -115,36 +122,32 @@ function players(F, look, toMistakes) {
 }
 
 
-// `tab`: the sheet open; `sheets`: the ones this match has ({k, label}); `pick`: a player's account id; `tu`, `dm`: the stretch of the
-// Time sheet and of the death map; `addressOf(tab, pick, {tu, dm})`: the address of a sheet
-export function matchPaper(F, look, { tab = "match", sheets = [], pick = null, tu = null, dm = null, addressOf = null } = {}) {
+// `tab`: the sheet open; `papers`: how the ones behind the first are written ({decided(F, env), ...}; null on the way, {} when they didn't come);
+// `sheets`: the ones this match has ({k, label}); `pick`: a player's account id; `tu`, `dm`: the stretch of the Time sheet and of the death map;
+// `addressOf(tab, pick, {tu, dm})`: the address of a sheet
+export function matchPaper(F, look, { tab = "match", sheets = [], papers = null, pick = null, tu = null, dm = null, addressOf = null } = {}) {
 
-    const inShop = { H: look.H, I: sheet.inShop(look.I) };
     const line = [mmss(F.dur), F.start && when(F.start), `Match ${F.id}`].filter(Boolean).map(esc).join(" · "), has = (k) => addressOf && sheets.some((s) => s.k === k);
     // the Board is a step to the map table, so Back returns to this sheet
     const tabs = has("match") && sheets.length > 1 ? sheet.tabs(sheets.map((t) => ({ ...t, label: LABEL[t.k] || t.label, href: esc(t.k === "board" ? addressOf("board", pick, { f: tab }) : addressOf(t.k, pick)) })), tab) : "";
     const filters = REVIEW.includes(tab) && addressOf ? `<div class="filters">${picker(F, pick, (a) => addressOf(tab, a, { tu, dm }), look.H)}</div>` : "";
-    const draw = {
-        match: () => result(F, look) + players(F, look, has("mistakes") ? (a) => addressOf("mistakes", a) : null),
-        decided: () => decidedSheet(F),
-        // farm is judged against typical players: no verdict before they are here
-        mistakes: () => (F.waits ? `<p class="pending">Asking how the typical player of each hero farms</p>` : mistakesSheet(F, inShop, pick)),
-        fights: () => fightsSheet(F, inShop, pick),
-        souls: () => soulsSheet(F, inShop, pick, (a) => addressOf(tab, a)),
-        time: () => timeSheet(F, inShop, pick, tu, (k) => addressOf(tab, pick, { tu: k })),
-        deaths: () => deathsSheet(F, inShop, pick, dm, (k) => addressOf(tab, pick, { dm: k })),
-    };
+    const env = { ...look, pick, tu, dm, to: (k, p = pick, keep = {}) => (addressOf ? addressOf(k, p, keep) : "#") };
+    // farm is judged against typical players: no verdict before they are here
+    const body = tab === "match" ? result(F, look) + players(F, look, has("mistakes") ? (a) => addressOf("mistakes", a) : null)
+        : !papers ? `<p class="pending">Pulling this sheet</p>` : !papers[tab] ? `<p class="none" role="status">This sheet didn't come. <button type="button" class="retry">Ask again</button></p>`
+        : tab === "mistakes" && F.waits ? `<p class="pending">Asking how the typical player of each hero farms</p>` : papers[tab](F, env);
     return sheet.whole("match", sheet.head({ name: F.won == null ? `Match ${F.id}` : `${TEAMS[F.won]} won`, line, rank: F.avg ? { name: rankName(F.avg), tier: Math.floor(F.avg / 10) } : null }) + tabs + filters +
-        `<div class="page" data-sheet="${tab}">${(draw[tab] || draw.match)()}</div>`);
+        `<div class="page" data-sheet="${tab}">${body}</div>`);
 
 }
 
 
-// the inside of the front cover: the winners' best player as the game has it, else whoever had most souls; on a player's own sheet that player
-export function matchCard(F, { pick = null, H }) {
+// the inside of the front cover: the player picked, else whom the open sheet speaks of (`papers.about`), else the winners' best as the game has it, or
+// whoever had most souls
+export function matchCard(F, { pick = null, tab = "match", tu = null, papers = null, H }) {
 
-    const all = F.teams.flatMap((t) => t.players), team = F.won == null ? all : F.teams[F.won].players;
-    const p = (pick && all.find((x) => x.account === pick)) || team.find((x) => x.mvp === 1) || team.slice().sort((a, b) => b.nw - a.nw)[0], h = p && H(p.hero);
+    const all = F.teams.flatMap((t) => t.players), team = F.won == null ? all : F.teams[F.won].players, slot = tab === "match" ? null : papers?.about?.(F, tab, tu);
+    const p = (pick && all.find((x) => x.account === pick)) || (slot != null && all.find((x) => x.slot === slot)) || team.find((x) => x.mvp === 1) || team.slice().sort((a, b) => b.nw - a.nw)[0], h = p && H(p.hero);
     if(!h?.card)
         return "";
     return `<div class="case-cover"><p><b>${esc(p.name || h.name)}</b><span>${p.mvp === 1 ? "MVP, " : ""}${p.k} / ${p.d} / ${p.a}</span></p><img src="${esc(h.card)}" alt="" width="280" height="380"></div>`;
