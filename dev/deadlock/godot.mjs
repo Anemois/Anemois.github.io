@@ -3224,6 +3224,44 @@ const parts = {
 
         };
 
+        // the Builds sheet opened directly: it stands before the other answers are in and doesn't move when they come; the slow times
+        // of the same build are asked for only on a press, for that one hero, where the reader is, and once a day
+        const buys = async () => {
+
+            for(const size of [[1440, 900], [390, 844]]) {
+
+                const name = `${size.join("x")}, Builds`, {tab, own, errors} = await visit("#/player/1002?tab=builds", {size, more: "&nogl"});
+                let lookups = 0;
+                tab.on("request", (r) => (lookups += /item-stats/.test(r.url())));
+                const lies = () => tab.evaluate(() => [...document.querySelectorAll(".page > *, .case-usual > *")].map((el) => Math.round(el.getBoundingClientRect().top + scrollY)).join());
+                expect(await until(tab, () => document.querySelector(".case-usual .case-goods")), `${name}: no build`);
+                const before = await lies();
+                await until(tab, () => document.body.dataset.file === "ready");
+                await tab.waitForTimeout(400);
+                expect(await lies() === before, `${name}: the sheet moves as the rest comes: ${before}, then ${await lies()}`);
+                expect(!lookups, `${name}: ${lookups} slow lookups before anyone asked`);
+                // another of their builds, unfolded
+                const link = `.case-fold a[data-turn^="timing-"]`;
+                expect(await tab.evaluate(() => [...document.querySelectorAll(".case-fold.faced")].some((d) => d.open = !!d.querySelector(`a[data-turn^="timing-"]`))), `${name}: no other build to hold against the same one`);
+                await tab.locator(link).first().scrollIntoViewIfNeeded();
+                const [y, hero] = await tab.evaluate((l) => [scrollY, document.querySelector(l).dataset.turn], link);
+                await tab.click(link);
+                expect(await until(tab, (h) => /in the same order: \d/.test(document.querySelector(`p[data-turn="${h}"]`)?.textContent), hero), `${name}: the times of the same build don't come`);
+                const got = await tab.evaluate((h) => ({y: scrollY, open: document.querySelector(`p[data-turn="${h}"]`).closest("details").open, on: document.activeElement.dataset.turn === h, hash: location.hash, asks: document.querySelectorAll(`a[data-turn^="timing-"]`).length,
+                    heads: document.querySelector(`p[data-turn="${h}"]`).closest("details").querySelector("thead").textContent}), hero);
+                expect(got.y === y && got.open && got.on && got.asks && got.hash === `#/player/1002?tab=builds&timing=${hero.slice(7)}` && /Same build/.test(got.heads), `${name}: after the press: ${JSON.stringify({...got, was: y})}`);
+                expect(lookups > 1 && lookups <= 24, `${name}: ${lookups} lookups for one hero`);
+                await tab.waitForTimeout(600);
+                lookups = 0;
+                await tab.goto(at("#/player/1002?tab=builds", "&nogl&again"));
+                expect(await until(tab, (h) => /in the same order: \d/.test(document.querySelector(`p[data-turn="${h}"]`)?.textContent), hero) && !lookups, `${name}: the same day they are asked for again: ${lookups}`);
+                expect(!errors.length, `${name}: ${errors}`);
+                await own.close();
+
+            }
+
+        };
+
         // the other files' first screens answer their question without scrolling, in the game's own pictures; nothing is cut off on any sheet
         const answers = async (size) => {
 
@@ -3374,7 +3412,7 @@ const parts = {
         };
 
         // SOME=first,answers,drawer,phone,underway,others takes fewer
-        const all = {first: async () => (await first([1440, 900]), await first([390, 844]), await first([1024, 768])), answers: async () => (await answers([1440, 900]), await answers([390, 844]), await answers([1024, 768])), lost, drawer: () => drawer([1440, 900]), phone: () => drawer([390, 844]), low: () => drawer([844, 390]), underway, others};
+        const all = {first: async () => (await first([1440, 900]), await first([390, 844]), await first([1024, 768])), answers: async () => (await answers([1440, 900]), await answers([390, 844]), await answers([1024, 768])), lost, buys, drawer: () => drawer([1440, 900]), phone: () => drawer([390, 844]), low: () => drawer([844, 390]), underway, others};
         for(const [name, f] of Object.entries(all))
             if(!process.env.SOME || process.env.SOME.split(",").includes(name))
                 await f();

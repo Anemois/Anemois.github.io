@@ -47,7 +47,7 @@ paper. Read `lessons.md` in this folder before changing anything here.
 
 In `next/data/`: `oldlinks.js` turns addresses only the flat site knew into
 today's; `dossier.js` asks for one player and keeps them (`playerask.js` words the
-questions, `playerfile.js` says which sheet reads what); `matches.js` the same for one match, kept for good; `scores.js`, `playerform.js` and `playerbuild.js` hold a player's
+questions, `playerfile.js` says which sheet reads what, `filestate.js` words the address); `matches.js` the same for one match, kept for good; `scores.js`, `playerform.js` and `playerbuild.js` hold a player's
 numbers; `orders.js` the same-order buy times and `BALANCE_PATCH` (move it with
 each balance patch); `itemtags.js` the marks on items; `mapdata.js` is generated
 by `dev/deadlock/mapbuild.mjs`; `v2.js` cuts the snapshot, and the answers
@@ -145,6 +145,8 @@ opens the sources unpacked.
   part of `css/case.css` is theirs, the second gives today's shared sheets (`papers/file/`) the same type without touching their HTML. The player's kind takes them when it is made with `art` (`plain.js`);
   `filePaper` takes the parts it draws with as `look`; the hero's and the item's kind swap their whole paper (`paper` in `herodesk.js`, `itemdesk.js`), a match has a script for each look (`matchcase.js`, `matchtyped.js`), under the same names. Today's page has none of it. In here red is only the typical player and what is chosen; below typical or lost is the weaker ink.
   The first screen of a player is in the player's script; the other sheets come once it is whole, or at once where the address names a tab (`bring` in `playerdesk.js`). A match does the same (`bring` in `matchdesk.js`).
+- **The Builds sheet** needs nothing but the games: opened directly it has a question of its own beside the first ones (`bought`: the newest 50 games with their buys, 100 where the filters look further back, `readsAll`), and `buysToCome` (`playerfile.js`) says when it may show. Others'
+  times for the same build are a dozen slow lookups a hero, so only a press asks for them (`timing=<hero>` in the address, `sameBuild` in `playerextra.js`); they stay with the player for the day. Never let a first answer wait for `item-stats`. A sheet whose newer game is still on its way stays as it is (`state.sheet` in `playerdesk.js`).
 - **A match's sheets** each open on one large answer (`about` in `sheets/all.js` says whom it speaks of, for the cover beside it); the winner is dark ink, the loser pale, red only for even, usual and who is picked. "Then took" names only what fell after the
   fight began, in both looks (`turned`, `turnWords`).
 - **Bars** (`scale` in `papers/case.js`): a score from 0 to 100 starts at the left; a win rate, or anything else around an even middle, grows from the red line (`even`, `evenly`, `onRates`), with the scale's ends named; an amount with nothing to hold it

@@ -9,6 +9,7 @@ import { openDossiers } from "./data/dossier.js";
 import { openMatches } from "./data/matches.js";
 import { makeClient } from "./data/client.js";
 import { needsOf } from "./data/names.js";
+import { fileState, readsAll } from "./data/filestate.js";
 import { HOURLY } from "./data/snapshot.js";
 
 const asked = new URLSearchParams(location.search), other = asked.get("data");
@@ -26,5 +27,11 @@ export const api = makeClient({ base: asked.get("api") || undefined });
 export const players = openDossiers({ api, store: stores.players });
 export const matches = openMatches({ api, store: stores.matches });
 const [, kind, id] = location.hash.match(/^#\/(player|match)\/([1-9]\d{0,9})(?:\?|$)/) || [];
-if(id)
-    (kind === "player" ? players : matches).open(Number(id));
+if(id) {
+
+    const file = (kind === "player" ? players : matches).open(Number(id)), state = kind === "player" && fileState(location.hash.split("?")[1]);
+    // the Builds sheet's own question goes with the first ones
+    if(state.tab === "builds")
+        file.want(["bought"], readsAll(state));
+
+}

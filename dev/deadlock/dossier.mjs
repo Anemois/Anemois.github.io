@@ -31,7 +31,7 @@ const settle = async (d) => {
         await tick();
 
 };
-const DAY = 86400000, ME = 7, ALL = ["lobbies", "lanes", "more", "fell", "dropped", "older", "climb", "people"];
+const DAY = 86400000, ME = 7, ALL = ["lobbies", "lanes", "more", "buys", "fell", "dropped", "older", "climb", "people"];
 let now = Date.UTC(2026, 11, 28, 12);
 let seed = 5;
 const random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -132,9 +132,9 @@ const saved = () => new Promise((r) => setTimeout(r, 25));
     await settle(d);
     same([w.asked.length, w.asked[0].ids], [1, d.P.games.slice(0, 50).map((g) => g.match_id)], "the Overview's lobbies");
     names(w);
-    d.want(["lobbies", "lanes", "more", "fell", "dropped"]);
+    d.want(["lobbies", "lanes", "more", "buys", "fell", "dropped"]);
     await settle(d);
-    same(names(w), ["dropped", "fell", "lanes", "more"], "the Analysis sheet, in one question");
+    same(names(w), ["buys", "dropped", "fell", "lanes", "more"], "the Analysis sheet, in one question");
     // what "Mistakes that repeat" reads: without the objectives its commonest mistake can never be found
     const one = d.P.games[0].match_id;
     same([Object.keys(d.P.fell).length, d.P.fell[one].objectives.length, d.P.dropped[one]], [50, 1, [[60, one]]], "what fell in each game, and the souls lost to deaths");
@@ -169,7 +169,7 @@ const saved = () => new Promise((r) => setTimeout(r, 25));
     const fourth = visit(w, store, ALL);
     await settle(fourth);
     const id = w.games.at(-1).id;
-    same(w.asked.filter((a) => a.ids).map((a) => [a.name, a.ids]), [["lobbies", [id]], ["lanes", [id]], ["more", [id]], ["fell", [id]], ["dropped", [id]]], "a new game's own parts");
+    same(w.asked.filter((a) => a.ids).map((a) => [a.name, a.ids]), [["lobbies", [id]], ["lanes", [id]], ["more", [id]], ["buys", [id]], ["fell", [id]], ["dropped", [id]]], "a new game's own parts");
     same([fourth.P.games[0].match_id, fourth.P.games.length, names(w).includes("rank")], [id, 100, true], "a new game");
 
     // the people are asked for again the next day
@@ -178,6 +178,52 @@ const saved = () => new Promise((r) => setTimeout(r, 25));
     const fifth = visit(w, store, ["people"]);
     await settle(fifth);
     expect(names(w).filter((n) => /mate|enemy/.test(n)).length === 2, "the people of yesterday stay");
+
+}
+
+
+// ------------------------------------------------------------ the Builds sheet opened directly
+for(const [deep, count] of [[false, 300], [true, 300], [false, 30]]) {
+
+    const w = world(count), store = shelf(), whole = visit(w, shelf(), ["buys"]), says = `the Builds sheet, ${deep ? "all" : "50"} of ${count} games`;
+    await settle(whole);
+    names(w);
+    // the other first answers are slow today: only its own question comes
+    const {gql, get} = w.api;
+    let open;
+    const gate = new Promise((r) => (open = r));
+    Object.assign(w.api, {gql: async (q) => (/bought: /.test(q) || await gate, gql(q)), get: async (...x) => (await gate, get(...x))});
+    const d = openDossiers({api: w.api, store, clock: () => now, rest: 5}).open(ME);
+    d.want(["bought", "buys"], deep);
+    for(let n = 0; n < 20; n++)
+        await tick();
+    const n = Math.min(deep ? 100 : 50, whole.P.games.length), has = ({match_id, hero_id, won, upgrades}) => ({match_id, hero_id, won, upgrades});
+    same(d.P.bought.map(has), whole.P.games.slice(0, n).map(has), `${says}: other games`);
+    same([d.P.boughtAll, d.P.waits.has("games"), d.P.noGames], [deep || count < 50, true, false], `${says}: whether they are all`);
+    open();
+    await settle(d);
+    same([d.P.games, d.P.missing, d.P.waits.size], [whole.P.games, [], 0], `${says}: another file in the end`);
+    // no game's buys are asked for twice
+    const later = w.asked.filter((a) => a.name === "buys").flatMap((a) => a.ids), had = whole.P.games.slice(0, n).map((g) => g.match_id);
+    same([w.asked.filter((a) => a.name === "bought").length, later.filter((id) => had.includes(id) || later.indexOf(id) !== later.lastIndexOf(id))], [1, []], `${says}: asked again`);
+    await saved();
+    names(w);
+    const again = visit(w, store, ["bought", "buys"]);
+    await settle(again);
+    same([again.P.games.every((g) => g.upgrades), names(w)], [true, []], `${says}: the next visit`);
+
+}
+{
+
+    // it fails: the sheet waits for the others, as any
+    const w = world(300);
+    w.down = /bought/;
+    const d = visit(w, shelf(), ["bought", "buys"]);
+    await settle(d);
+    same([d.P.games.length, d.P.games.every((g) => g.upgrades), d.P.missing, d.P.waits.size, w.asked.filter((a) => a.name === "bought").length], [100, true, [], 0, 1], "its own question failed");
+    const none = visit(world(0), shelf(), ["bought", "buys"]);
+    await settle(none);
+    same([none.P.noGames, none.P.waits.size], [true, 0], "an account without games on the Builds sheet");
 
 }
 

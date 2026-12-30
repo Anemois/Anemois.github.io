@@ -14,7 +14,7 @@
     <!-- the page's scripts and styles, packed from next/ by dev/deadlock/pack.mjs, which writes this line. Each file
          is named by its content, so the files of two versions never meet: a stored page asks for its own -->
     <script>
-        window.pack = {"css":"./pack/page.20c93226.css","start":"./pack/start.d39e86df.js","room":["./pack/room.acc318ce.js","./pack/study.67d3c825.js"],"plain":["./pack/plain.a075d5f6.js"],"flat":["./pack/flat.21fe2b46.js"],"player":["./pack/player.947048e6.js","./pack/study.67d3c825.js"],"hero":["./pack/hero.16eb613b.js"],"match":["./pack/match.a5c8b091.js","./pack/study.67d3c825.js"],"item":["./pack/item.ea160efd.js"]};
+        window.pack = {"css":"./pack/page.20c93226.css","start":"./pack/start.cf55ebf6.js","room":["./pack/room.7a3bc00a.js","./pack/study.f73c274f.js"],"plain":["./pack/plain.dbedc6b2.js"],"flat":["./pack/flat.4892a3e5.js"],"player":["./pack/player.93eb36ed.js","./pack/study.f73c274f.js"],"hero":["./pack/hero.b6b4a8ae.js"],"match":["./pack/match.1f097651.js","./pack/study.f73c274f.js"],"item":["./pack/item.642ceca5.js"]};
     </script>
     <!-- the numbers are asked for before any script or style is here: the index of the small files, then
          (first.js) the files this address reads. Beside them comes what this address is drawn with.
@@ -26,6 +26,9 @@
             window.firstIndex = fetch(new URL("v2/index.json", new URL(asked.get("data") ||
                 "https://raw.githubusercontent.com/Anemois/Anemois.github.io/deadlock-data/snapshot.json", location.href)));
             window.firstIndex.catch(() => {});
+            // a player and a match are asked for at the API: the line there is opened while the script that asks is on its way
+            if(/^#\/(player|match)\//.test(location.hash))
+                document.head.append(Object.assign(document.createElement("link"), {rel: "preconnect", href: asked.get("api") || "https://api.deadlock-api.com", crossOrigin: "anonymous"}));
 
             // nothing more to try: the page says so
             window.lost = () => {

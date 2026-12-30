@@ -7,14 +7,17 @@ import * as fresh from "./papers/file/case.js";
 import { waitingPaper, failedPaper } from "./papers/overview.js";
 import { noteCase, playerTitle } from "./data/cases.js";
 import { NEEDS } from "./data/names.js";
-import { fileState, fileGames, partsOf, notYet, SHEETS } from "./data/playerfile.js";
-import { sheetExtra, itemTiming, repeats, heroesOf } from "./data/playerextra.js";
+import { fileState, fileAddress, fileGames, gamesOf, inHand, partsOf, notYet, readsAll, SHEETS } from "./data/playerfile.js";
+import { itemTiming, repeats, heroesOf, buildsOn, sameBuild, timesKey, timesOf } from "./data/playerextra.js";
+import { winningBuilds } from "./data/builds.js";
 import { isBrawl } from "./data/modes.js";
 import { FEED } from "./data/patches.js";
 import { part } from "./parts.js";
 
 // the people played with are asked for this far before their block scrolls into view
 const AHEAD = "0px 0px 400px 0px";
+// lookups at once for the times of the same build on one hero: all six items
+const AT_ONCE = 6;
 // nothing that names or sums up the player came: no profile, no history and no games
 const nothingCame = (P) => P.missing.includes("profile") && P.missing.includes("history") && !P.games.length;
 
@@ -26,7 +29,7 @@ export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk
     const { sheet, cover } = desk;
     // `d`: the player's dossier; `extras`: the Analysis and Builds sheets' further records by address, so
     // turning back is instant; `people`: their block was seen
-    const state = { id: null, d: null, file: fileState(""), failed: false, typed: "", card: "", focused: false, people: false, extras: new Map(), counted: null };
+    const state = { id: null, d: null, file: fileState(""), failed: false, typed: "", sheet: "", card: "", focused: false, people: false, extras: new Map(), counted: null };
     let watcher = null;
     // the new look's other six sheets are a script of their own: null until it is here, {} when it didn't come
     let sheets = null, coming = null;
@@ -34,7 +37,7 @@ export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk
 
     function load(id) {
 
-        Object.assign(state, { id, d: caseFile.players.open(id, () => state.id === id && type()), failed: false, typed: "", card: "", focused: false, people: false, extras: new Map(), counted: null });
+        Object.assign(state, { id, d: caseFile.players.open(id, () => state.id === id && type()), failed: false, typed: "", sheet: "", card: "", focused: false, people: false, extras: new Map(), counted: null });
         desk.say("loading");
         sheet.scrollTop = 0;
         type();
@@ -92,15 +95,16 @@ export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk
         const { d, file, id } = state;
         if(file.tab !== "overview")
             bring();
-        d.want([...partsOf(d.P, file), ...(state.people ? ["people"] : [])]);
+        d.want([...partsOf(d.P, file), ...(state.people ? ["people"] : [])], readsAll(file));
         const P = withTypical(d.P);
         state.failed = nothingCame(P);
         // nothing at all is here yet
-        const blank = !P.history.length && !P.games.length && (P.waits.has("history") || P.waits.has("games"));
+        const blank = !P.history.length && !P.games.length && !P.bought.length && (P.waits.has("history") || P.waits.has("games"));
         const H = (h) => caseFile.lookups?.hero(h) || { name: `Hero ${h}`, slug: String(h) };
         const I = (i) => caseFile.lookups?.item(i) || { name: `Item ${i}`, slug: String(i) };
-        const name = names(id);
-        const html = state.failed ? (art ? fresh.failed : failedPaper)(id, name) : blank ? (art ? fresh.waiting : waitingPaper)(id, P.profile?.personaname || name)
+        const name = names(id), address = fileAddress(id, file), pending = notYet(P, file);
+        // a newer game came to a sheet that is there, and its records are on their way: it stays as it is until then
+        const html = pending && !turn && !state.failed && state.sheet === address ? state.typed : state.failed ? (art ? fresh.failed : failedPaper)(id, name) : blank ? (art ? fresh.waiting : waitingPaper)(id, P.profile?.personaname || name)
             : filePaper(P, file, { H, I, extra: extraFor(P), patches: file.tab === "performance" ? patchesFor(P) : [], fallbackName: name, ...(art ? { look: { ...fresh.look, sheets } } : {}) });
         if(turn || html !== state.typed) {
 
@@ -108,6 +112,10 @@ export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk
             state.typed = html;
 
         }
+        if(!blank && !pending && !state.failed)
+            state.sheet = address;
+        else if(state.sheet !== address)
+            state.sheet = "";
         const waits = (art && !sheets && file.tab !== "overview") || [...P.waits].some((part) => part !== "people");
         const card = art ? (blank || state.failed ? "" : fresh.cover(P, file, { H })) : coverCard(blank ? { id, profile: P.profile, history: [] } : P, { fallbackName: name });
         if(card !== state.card)
@@ -169,25 +177,10 @@ export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk
         const { tab, mode, range, result, hero, timing } = state.file;
         if(!["analysis", "builds"].includes(tab) || notYet(P, state.file))
             return null;
+        if(tab === "builds")
+            return buildsFor(P);
         const { rows } = fileGames(P, state.file), d = state.d;
         const key = [tab, mode, range, result, hero, P.games[0]?.match_id].join("|");
-        if(tab === "builds") {
-
-            if(!state.extras.has(key))
-                pull(key, d, async () => {
-
-                    const heroes = heroesOf(tab, rows, hero), files = NEEDS.heroes(heroes);
-                    // it also shows the first hero's winning builds
-                    const { S } = await (heroes.length ? caseFile.withPros(files, heroes[0]) : caseFile.load(files));
-                    const got = await sheetExtra(tab, { S, api: caseFile.api, cache: cacheOf(d), P, rows, hero });
-                    if(!got)
-                        throw new Error("no numbers");
-                    return got;
-
-                }, { failed: true });
-            return state.extras.get(key);
-
-        }
         const kept = d.known(key);
         if(timing && kept === undefined && !state.extras.has(key))
             pull(key, d, async () => {
@@ -198,6 +191,50 @@ export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk
 
             }, "failed");
         return { repeats: recurring(P, rows, key), timing: kept !== undefined ? kept : timing ? state.extras.has(key) && state.extras.get(key) !== null ? state.extras.get(key) : "asked" : "ask" };
+
+    }
+
+
+    // What the Builds sheet reads: the builds from the games in hand, the pros' from the heroes' small files. The times of the same
+    // build take a dozen slow lookups a hero, so they are asked for only on a press (`timing`: which hero), and then stay for the day
+    function buildsFor(P) {
+
+        const { hero, timing } = state.file, d = state.d, { rows } = gamesOf(inHand(P, state.file), state.file);
+        const heroes = heroesOf("builds", rows, hero);
+        if(!heroes.length)
+            return { sets: [] };
+        const { S, status } = caseFile.see(NEEDS.heroes(heroes));
+        if(!S)
+            return status === "none" ? { failed: true } : null;
+        const sets = buildsOn(S, rows, hero).map((set) => {
+
+            if(!set.order.buys.length)
+                return { ...set, times: new Map() };
+            const key = timesKey(set), kept = d.known(key);
+            if(kept)
+                return { ...set, times: timesOf(set, kept) };
+            if(timing === set.hero && !state.extras.has(key))
+                pull(key, d, () => sameBuild({ S, api: caseFile.api, cache: cacheOf(d), limit: AT_ONCE }, set), "failed");
+            return { ...set, times: timing === set.hero || state.extras.has(key) ? state.extras.get(key) ?? "asked" : "ask" };
+
+        });
+        return { sets, wins: winsOn(S, heroes[0]) };
+
+    }
+
+
+    // the real builds that win on a hero: in their small file, or asked for where the hourly job hasn't yet
+    function winsOn(S, hero) {
+
+        const ready = S.heroes?.[hero]?.builds;
+        return ready !== undefined ? ready : caseFile.soon(`wins-${hero}`, async () => {
+
+            const { S } = await caseFile.withPros(NEEDS.heroes([hero]), hero), got = await winningBuilds({ S, api: caseFile.api, live: caseFile.cache.live }, hero);
+            if(!got)
+                throw new Error("no builds");
+            return got;
+
+        });
 
     }
 
@@ -242,8 +279,10 @@ export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk
                 return load(id);
             // whatever failed is asked for again with the next sheet, and newer games after a while
             state.d.retry();
+            // what is asked for on a press comes to the sheet that lies there
+            const same = (file) => JSON.stringify({ ...file, timing: false });
             if(JSON.stringify(before) !== JSON.stringify(state.file))
-                type(Math.sign(order(state.file.tab) - order(before.tab)) || 1);
+                type(same(before) === same(state.file) ? 0 : Math.sign(order(state.file.tab) - order(before.tab)) || 1);
             else
                 desk.focus();
 

@@ -816,7 +816,7 @@ try {
         const whole = async (api, who) => {
 
             const d = neu.dossier.openDossiers({api}).open(who);
-            d.want(["lobbies", "lanes", "more", "older", "climb", "people"]);
+            d.want(["lobbies", "lanes", "more", "buys", "older", "climb", "people"]);
             await until(() => !d.busy);
             return d.P;
 
@@ -857,7 +857,7 @@ try {
         // the file's seven sheets: every number on today's tab, with every filter, is on the sheet
         {
 
-            const file = await load("deadlock/next/papers/file/file.js"), pf = await load("deadlock/next/data/playerfile.js"), px = await load("deadlock/next/data/playerextra.js");
+            const file = await load("deadlock/next/papers/file/file.js"), pk = await load("deadlock/next/data/playerask.js"), pf = await load("deadlock/next/data/playerfile.js"), px = await load("deadlock/next/data/playerextra.js"), {winningBuilds} = await load("deadlock/next/data/builds.js");
             const look = neu.lookups.makeLookups(S), H = look.hero, I = look.item;
             // the fake API draws some answers from a running random sequence, so both codes share one
             // set of answers: whichever asks first fetches, the other gets the same reply
@@ -881,9 +881,43 @@ try {
                 return out;
 
             };
+            // what the Analysis and Builds sheets read beside the games, all of it, asked as the desk asks (playerdesk.js)
+            const extraOf = async (tab, state) => {
+
+                const {rows} = pf.fileGames(P, state), about = {S, api: newApi, cache: newCache};
+                if(tab === "analysis")
+                    return {timing: await px.itemTiming({...about, rows}), repeats: px.repeats(S, P, rows)};
+                if(tab !== "builds")
+                    return null;
+                const sets = await Promise.all(px.buildsOn(S, rows, state.hero).map(async (set) => ({...set, times: await px.sameBuild(about, set)})));
+                return {sets, wins: sets.length ? await winningBuilds({S, api: newApi, live: newCache.live}, sets[0].hero) : null};
+
+            };
             const hero = P.games[0]?.hero_id;
             const cases = [{}, {mode: "ranked"}, {mode: "standard", range: "20"}, {result: "loss"}, {range: "all", result: "win"}, {hero: String(hero)}];
-            let checked = 0;
+            let checked = 0, compared = 0;
+            // the Builds sheet from its own first question alone says the same as from the whole file, or waits; and what
+            // waits for a press takes nothing else away
+            const buildsEarly = (state, extra, f) => {
+
+                const where = `file builds ${JSON.stringify(f)}`, narrow = ({match_id, hero_id, start_time, game_mode, match_mode, won, average_badge, upgrades}) => ({match_id, hero_id, start_time, game_mode, match_mode, won, average_badge, upgrades});
+                const early = (n) => ({...P, history: [], games: [], waits: new Set(["history", "games", "buys", "typical"]), bought: P.games.slice(0, n).map(narrow), boughtAll: n >= P.games.length});
+                const some = early(pk.BOUGHT_LIMIT), all = early(100), typed = (p, x) => file.filePaper(p, state, {H, I, extra: x, look: {...fresh, sheets}}).split(`data-sheet="builds"`)[1];
+                expect(pf.notYet(some, state) === (pf.readsAll(state) && P.games.length > pk.BOUGHT_LIMIT) && !pf.notYet(all, state), `${where}: the first question is taken for enough where it isn't, or the other way round`);
+                for(const p of pf.notYet(some, state) ? [all] : [some, all]) {
+
+                    const {rows} = pf.gamesOf(pf.inHand(p, state), state);
+                    same(px.buildsOn(S, rows, state.hero), px.buildsOn(S, pf.fileGames(P, state).rows, state.hero), `${where}: other builds from the first question`);
+                    expect(typed(p, extra) === typed(P, extra), `${where}: the sheet from the first question isn't the whole file's`);
+
+                }
+                const asks = typed(P, {...extra, sets: extra.sets.map((x) => ({...x, times: "ask"}))}), marked = extra.sets.filter((x) => x.times.size).length;
+                expect([...asks.matchAll(/timing=\d+" data-turn="timing-/g)].length === extra.sets.filter((x) => x.B.items.length).length, `${where}: not every build can be held against the same one`);
+                const without = (html) => html.replace(/<p class="case-links"[\s\S]*?<\/p>/g, "").replace(/<table[\s\S]*?<\/table>/g, "").replace(/, (early|late)(?=<\/small>)/g, "").replace(/beside the same build and the pros/g, "beside the pros");
+                expect(without(asks) === without(typed(P, extra)), `${where}: the press changes more than the times`);
+                compared += marked;
+
+            };
             // the same file in the new look (papers/file/case.js, papers/sheets/): a number may have moved to another of its sheets
             const {look: fresh} = await load("deadlock/next/papers/file/case.js"), {sheets} = await load("deadlock/next/papers/sheets/all.js");
             const plain = (t) => t.replace(/^[−+-]|%|[.,]$/g, ""), told = cases.map(() => new Set()), old7 = cases.map(() => []);
@@ -894,9 +928,9 @@ try {
                     const q = {...f, ...(tab === "overview" ? {} : {tab})};
                     const was = await old.player.playerView(oldCtx, String(id), q);
                     const state = pf.fileState(new URLSearchParams(q).toString());
-                    // the Analysis and Builds sheets wait for more records, asked as the desk asks them
-                    const extra = await px.sheetExtra(tab, {S, api: newApi, cache: newCache, P, rows: pf.fileGames(P, state).rows, hero: state.hero});
-                    expect(!px.NEEDS_MORE.includes(tab) || extra, `file ${tab}: no extra records came from the fake API`);
+                    const extra = await extraOf(tab, state);
+                    if(tab === "builds")
+                        buildsEarly(state, extra, f);
                     expect(!pf.notYet(P, state), `file ${tab}: still waits for something`);
                     const now = file.filePaper(P, state, {H, I, patches, extra});
                     const a = numbers(typeof was === "string" ? was : ""), b = numbers(now);
@@ -921,6 +955,7 @@ try {
                     expect(!lost.length, `new file ${JSON.stringify(f)}: numbers of today's ${tab} sheet are nowhere in it: ${lost.slice(0, 20).join(" ")}`);
 
                 }
+            expect(compared > 3, `file builds: only ${compared} builds with times of the same build`);
             console.log(`player file: ${pf.TYPED.length} sheets × ${cases.length} filters, ${checked} distinct numbers checked against today's tabs`);
 
         }

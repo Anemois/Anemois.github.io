@@ -867,6 +867,14 @@ body:not([data-file="loading"]) .case-rank i {
     }
 
 
+    /* (as high as with the rank, which comes later) */
+    .case.player .case-head {
+
+        min-height: 4.125rem;
+
+    }
+
+
     .case-rank {
 
         flex-direction: column-reverse;

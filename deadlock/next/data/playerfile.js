@@ -3,59 +3,11 @@
 // The numbers come from playerform.js.
 
 import { analyse } from "./playerform.js";
-import { isBrawl, modeOf, wonHist } from "./modes.js";
+import { modeOf, wonHist } from "./modes.js";
+import { readsAll } from "./filestate.js";
 
 export { modeOf, wonHist };
-
-export const SHEETS = [
-    {k: "overview", label: "Overview"}, {k: "heroes", label: "Heroes"}, {k: "performance", label: "Performance"},
-    {k: "laning", label: "Laning"}, {k: "analysis", label: "Analysis"}, {k: "economy", label: "Economy"}, {k: "builds", label: "Builds"},
-];
-// every sheet is typed in the folder now (today's page is no longer opened from a tab)
-export const TYPED = SHEETS.map((t) => t.k);
-export const MODES = [{k: "all", label: "All modes"}, {k: "ranked", label: "Ranked"}, {k: "standard", label: "Standard"}, {k: "streetbrawl", label: "Street Brawl"}];
-export const RANGES = [{k: "20", label: "Last 20"}, {k: "50", label: "Last 50"}, {k: "all", label: "Last 100"}];
-export const RESULTS = [{k: "all", label: "All"}, {k: "win", label: "Wins"}, {k: "loss", label: "Losses"}];
-
-
-// the address's query (`?tab=...&mode=...`) -> the state, with today's defaults and old names
-export function fileState(query = "") {
-
-    const q = Object.fromEntries(new URLSearchParams(query));
-    return {
-        tab: SHEETS.some((t) => t.k === q.tab) ? q.tab : "overview",
-        // "unranked" was the old name for standard
-        mode: q.mode === "unranked" ? "standard" : MODES.some((m) => m.k === q.mode) ? q.mode : "all",
-        range: ["20", "all"].includes(q.range) ? q.range : "50",
-        result: ["win", "loss"].includes(q.result) ? q.result : "all",
-        hero: q.hero && Number(q.hero) ? Number(q.hero) : null,
-        // the Analysis sheet's item timing: two or three slow lookups for each core item, so only when asked for
-        timing: q.timing === "1",
-    };
-
-}
-
-
-// the address of player `id` with `state`, defaults left out (as today's page writes it)
-export function fileAddress(id, state) {
-
-    const q = new URLSearchParams();
-    if(state.tab !== "overview")
-        q.set("tab", state.tab);
-    if(state.mode !== "all")
-        q.set("mode", state.mode);
-    if(state.range !== "50")
-        q.set("range", state.range);
-    if(state.result !== "all")
-        q.set("result", state.result);
-    if(state.hero)
-        q.set("hero", state.hero);
-    if(state.timing && state.tab === "analysis")
-        q.set("timing", "1");
-    const s = q.toString();
-    return `#/player/${id}${s ? "?" + s : ""}`;
-
-}
+export * from "./filestate.js";
 
 
 // whether a game is in the mode and passes every filter of `state`; `won`: how it went
@@ -105,7 +57,7 @@ export function climbOf(P, state) {
 
 // ---------------------------------------------------------------- in two waves
 
-const READS = { overview: ["lobbies"], heroes: ["older"], performance: ["lobbies"], laning: ["lobbies", "lanes"], analysis: ["lobbies", "lanes", "more", "fell", "dropped"], economy: [], builds: ["more"] };
+const READS = { overview: ["lobbies"], heroes: ["older"], performance: ["lobbies"], laning: ["lobbies", "lanes"], analysis: ["lobbies", "lanes", "more", "buys", "fell", "dropped"], economy: [], builds: ["bought", "buys"] };
 
 
 // The parts of the dossier a sheet reads beside the first wave
@@ -122,15 +74,27 @@ export function partsOf(P, state) {
 
 
 // Whether a sheet has nothing to say yet. The Overview starts from the short list alone
-export const notYet = (P, state) => (state.tab === "overview" ? !P.history.length && !P.games.length : state.tab === "heroes" ? P.waits.has("history") || P.waits.has("older") || early(P)
+export const notYet = (P, state) => (state.tab === "builds" ? buysToCome(P, state) : state.tab === "overview" ? !P.history.length && !P.games.length : state.tab === "heroes" ? P.waits.has("history") || P.waits.has("older") || early(P)
     : early(P) || (state.tab !== "performance" && READS[state.tab].some((part) => P.waits.has(part))));
+
+// The Builds sheet scores nobody. It starts from the newest games as soon as what was bought in them is here, and from all of
+// them where the filters look further back
+function buysToCome(P, state) {
+
+    if(!P.games.length && !P.bought.length)
+        return ["bought", "games"].some((part) => P.waits.has(part));
+    if(!P.games.length && P.waits.has("games") && !P.boughtAll && readsAll(state))
+        return true;
+    return P.waits.has("buys") && gamesOf(inHand(P, state), state).rows.some((r) => !r.upgrades);
+
+}
 
 // no game can be scored yet: the detailed ones or the typical players are on their way
 export const early = (P) => P.waits.has("games") || P.waits.has("typical");
 
 
-// what there is to sum up by now: the detailed games, or the short list in their place
-export const inHand = (P) => (early(P) && !P.games.length ? {...P, games: earlyGames(P)} : P);
+// what there is to sum up by now: the detailed games, or in their place the Builds sheet's own first games or the short list
+export const inHand = (P, state = {}) => (P.games.length ? P : state.tab === "builds" && P.bought.length ? {...P, games: P.bought} : early(P) ? {...P, games: earlyGames(P)} : P);
 
 // the short list's games as detailed rows, as far as it goes: no damage, so no scores
 export const earlyGames = (P) => P.history.filter(modeOf).slice(0, 100).map((m) => ({

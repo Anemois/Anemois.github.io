@@ -13,7 +13,7 @@ import { economySheet } from "./economy.js";
 import { buildsSheet } from "./builds.js";
 
 const DRAW = {heroes: heroesSheet, performance: performanceSheet, laning: laningSheet, analysis: analysisSheet, economy: economySheet, builds: buildsSheet};
-const PARTS = {profile: "the profile", rank: "the rank", history: "the match history", games: "the recent games", lobbies: "the lobbies",
+const PARTS = {profile: "the profile", rank: "the rank", history: "the match history", games: "the recent games", buys: "what was bought", lobbies: "the lobbies",
     typical: "the typical players", typicalBrawl: "the street brawl players", mates: "the people played with", rivals: "the people played against", names: "some names"};
 const day = (t) => (t ? new Date(t * 1000).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : "");
 
@@ -38,7 +38,7 @@ function company(P) {
 // what every file starts with: the case number, the name, the rank stamped
 function head(P, name) {
 
-    const last = P.history[0];
+    const last = P.history[0] || P.bought?.[0];
     return `<header class="sheet-head"><p class="case-no">Case file No. ${P.id}</p><h2 tabindex="-1">${esc(name)}</h2>` +
         `<p class="rankline"><span class="stamp">${esc(rankName(P.rank?.badge || 0))}</span>${last ? `<span>last seen ${esc(day(last.start_time))}</span>` : ""}</p></header>`;
 
@@ -57,7 +57,7 @@ function tabs(P, state) {
 // the filters: each choice is the address it leads to
 function filters(P, state, F, H) {
 
-    const sel = (label, opts, key) => `<label><span>${label}</span><select data-filter aria-label="${label}">${opts.map((o) => `<option value="${fileAddress(P.id, {...state, [key]: o.k})}"${o.k === state[key] ? " selected" : ""}>${o.label}</option>`).join("")}</select></label>`;
+    const sel = (label, opts, key) => `<label><span>${label}</span><select data-filter aria-label="${label}">${opts.map((o) => `<option value="${fileAddress(P.id, {...state, timing: false, [key]: o.k})}"${o.k === state[key] ? " selected" : ""}>${o.label}</option>`).join("")}</select></label>`;
     const heroes = [{k: null, label: "All heroes"}, ...F.heroIds.map((h) => ({k: h, label: H(h).name})).sort((a, b) => a.label.localeCompare(b.label))];
     return `<div class="filters">${sel("Mode", MODES, "mode")}${sel("Range", RANGES, "range")}${sel("Result", RESULTS, "result")}${sel("Hero", heroes, "hero")}` +
         `<span class="count">${early(P) ? `<b>${F.all.length}</b> games` : `<b>${F.A.scored.length}</b> of ${F.all.length} games scored`}</span></div>`;
@@ -69,7 +69,7 @@ const TYPED = {head, tabs, filters, overview: overviewSheet, whole: (html) => ht
 
 
 // `P`: the player, as far as it is in (playerfile.js); `state`: fileState of the address; `H(id)`: {name, slug} of a hero,
-// `I(id)` of an item; `extra`: sheetExtra's answer for this sheet (null while it is on its way); `look`: how the head, the
+// `I(id)` of an item; `extra`: what the Analysis or Builds sheet reads beside the games (playerdesk.js; null while it is on its way); `look`: how the head, the
 // tabs, the filters and the sheets are drawn, when not as today's page has them (case.js; `sheets`: all but the Overview, null while
 // their script is on its way, {} when it didn't come)
 export function filePaper(P, state, { H, I, patches = [], fallbackName = "", extra = null, look = TYPED }) {
@@ -83,9 +83,9 @@ export function filePaper(P, state, { H, I, patches = [], fallbackName = "", ext
         return look.whole(top + gap + `<p class="nothing">No matches on file. A private match history or a new account looks like this.</p>`);
     if(notYet(P, state))
         return look.whole(top + gap + `<p class="nothing pending" role="status">Pulling these games</p>`);
-    if(!P.history.length && !P.games.length)
+    if(!P.history.length && !P.games.length && !P.bought?.length)
         return look.whole(top + gap);
-    const F = fileGames(inHand(P), state);
+    const F = fileGames(inHand(P, state), state);
     const draw = state.tab === "overview" ? look.overview : look.sheets === undefined ? DRAW[state.tab] : look.sheets?.[state.tab];
     const body = !draw ? (look.sheets ? `<p class="none" role="status">This sheet didn't come. <button type="button" class="retry">Ask again</button></p>` : `<p class="pending" role="status">Pulling this sheet</p>`) : F.rows.length ? draw({P, H, I, state, patches, extra, ...F}) : `<p class="nothing">No games match these filters.</p>`;
     return look.whole(top + gap + look.filters(P, state, F, H) +

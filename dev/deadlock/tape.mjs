@@ -19,6 +19,11 @@ fs.mkdirSync(tape, {recursive: true});
 const steady = (text) => text.replace(/(timestamp=|start_time:\{[^}]*?)(\d{9,10})/g, "$1T").replace(/([?&]h=)\d+/, "$1H");
 
 
+// Node opens a connection for every question it asks at the same moment, 0.3 s each behind a proxy; a browser asks them all
+// over one. So the connection is made first, by asking for next to nothing, and isn't in the time (speed.mjs adds a browser's)
+const connected = (url) => fetch(new URL("/robots.txt", url), {method: "HEAD", headers: {"user-agent": "Mozilla/5.0"}}).then((r) => r.arrayBuffer()).catch(() => {});
+
+
 // one answer: {status, ms (how long the real one took), data, cache, url}
 export async function recording(url, method = "GET", body = "") {
 
@@ -26,6 +31,7 @@ export async function recording(url, method = "GET", body = "") {
     const file = path.join(tape, key);
     if(!fs.existsSync(file + ".json")) {
 
+        await connected(url);
         const from = performance.now();
         const res = await fetch(url, {method, body: method === "POST" ? body : undefined,
             headers: {accept: "application/json", "user-agent": "Mozilla/5.0", ...(method === "POST" ? {"content-type": "application/json"} : {})}});

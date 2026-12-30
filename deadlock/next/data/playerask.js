@@ -4,6 +4,7 @@
 
 export const RECENT_LIMIT = 200; // games of the short list, a line each
 export const DETAIL_LIMIT = 100; // detailed games read per player
+export const BOUGHT_LIMIT = 50; // the newest ones the Builds sheet starts from: its usual range
 export const LOBBY_LIMIT = 50; // of those, the newest ones read with all twelve players
 export const PEOPLE_LIMIT = 8; // mates and rivals kept, most games first
 const EVERY_GAME = 10000;
@@ -20,8 +21,11 @@ const GAME = `match_id hero_id start_time duration_s game_mode match_mode assign
     max_shots_hit max_shots_missed max_hero_bullets_hit max_hero_bullets_hit_crit
     max_gold_player max_gold_player_orbs max_gold_lane_creep max_gold_lane_creep_orbs max_gold_neutral_creep
     max_gold_neutral_creep_orbs max_gold_boss max_gold_boss_orb max_gold_treasure max_gold_denied max_gold_death_loss max_gold_assists`;
-// more of that row, for the Analysis and Builds sheets
-const MORE = "match_id death_details slot_hero_ids upgrades { item_id game_time_s }";
+// more of that row: the deaths, for the Analysis sheet, and what was bought, for that one and the Builds sheet
+const MORE = "match_id death_details slot_hero_ids";
+const BUYS = "match_id upgrades { item_id game_time_s }";
+// all that the Builds sheet reads of a game
+const BOUGHT = `${BUYS} hero_id start_time game_mode match_mode won average_badge`;
 // everyone in a game: what places them by score, and what the lanes and the match analysis read
 const LOBBY = "match_id player_slot account_id hero_id kills deaths assists net_worth last_hits max_player_damage max_boss_damage max_player_healing";
 // what fell in a game and to whom, and the souls the player lost to deaths by each sample: the match analysis of the Analysis sheet reads them
@@ -47,6 +51,9 @@ export const ASK = {
     climb: (id) => `match_history(where: {account_id: {eq: ${id}}, match_mode: {in: ["Ranked"]}}, ${NEWEST}, limit: ${EVERY_GAME}) { ${RANKED} }`,
     entries: (id) => `match_players(where: {account_id: {eq: ${id}}, match_mode: {in: ["Ranked"]}}, ${NEWEST}, limit: ${EVERY_GAME}) { match_id player_rank_initial_display_rank }`,
     more: (id, ids) => `match_players(where: {account_id: {eq: ${id}}, match_id: {in: [${ids}]}}, limit: ${ids.length}) { ${MORE} }`,
+    buys: (id, ids) => `match_players(where: {account_id: {eq: ${id}}, match_id: {in: [${ids}]}}, limit: ${ids.length}) { ${BUYS} }`,
+    // the newest games with what was bought in them, in one question: the Builds sheet's own first wave
+    bought: (id, n) => `match_players(where: {account_id: {eq: ${id}}, ${PLAYED}}, ${NEWEST}, limit: ${n}) { ${BOUGHT} }`,
     lobbies: (id, ids) => `match_players(where: {match_id: {in: [${ids}]}}, limit: ${ids.length * 12}) { ${LOBBY} }`,
     lanes: (id, ids) => `match_players(where: {match_id: {in: [${ids}]}}, limit: ${ids.length * 12}) { ${LANES} }`,
     fell: (id, ids) => `matches(where: {match_id: {in: [${ids}]}}, limit: ${ids.length}) { ${FELL} }`,
@@ -109,8 +116,11 @@ export function byMatch(rows) {
 }
 
 
-// the player's own further row of each game -> {match id: {death_details, slot_hero_ids, upgrades}}
+// the player's own further row of each game -> {match id: {death_details, slot_hero_ids}}
 export const moreByMatch = (rows) => Object.fromEntries(rows.map(({ match_id, ...r }) => [match_id, { ...r, death_details: parseJson(r.death_details), slot_hero_ids: parseJson(r.slot_hero_ids) }]));
+
+// what was bought in each game -> {match id: [{item_id, game_time_s}]}
+export const buysByMatch = (rows) => Object.fromEntries(rows.map((r) => [r.match_id, r.upgrades || []]));
 
 // what fell in each game -> {match id: {objectives, mid_boss}}, as a match's own record has them; and the souls lost to deaths -> {match id: [[second, souls]]}
 export const fellByMatch = (rows) => Object.fromEntries(rows.map((r) => [r.match_id, {

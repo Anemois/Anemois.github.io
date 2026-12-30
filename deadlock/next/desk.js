@@ -22,6 +22,20 @@ export function openTab(sheet) {
 }
 
 
+// types `html` on a sheet that is being read: what was unfolded stays so, and the keyboard stays where it is
+export function retype(sheet, html) {
+
+    const on = sheet.contains(document.activeElement) ? markOf(document.activeElement) : null;
+    const folds = new Map([...sheet.querySelectorAll("details[data-build]")].map((d) => [d.dataset.build, d.open]));
+    sheet.innerHTML = html;
+    for(const d of sheet.querySelectorAll("details[data-build]"))
+        d.open = folds.get(d.dataset.build) ?? d.open;
+    if(on)
+        sheet.querySelector(on)?.focus({ preventScroll: true });
+
+}
+
+
 // `file`: the box of `sheet` and `cover`; `go(address)`: opens it in place of the one there is; `back()`: one step back;
 // `said(status)` and `typed()`: told of every change of the file. Until the room comes it is a sheet on a dark page
 export function openDesk({ file, sheet, cover, go, back, said, typed }) {
@@ -104,18 +118,13 @@ export function openDesk({ file, sheet, cover, go, back, said, typed }) {
         // and the keyboard stays where it is
         type(html, { turn = 0, name: which = "" } = {}) {
 
-            const on = sheet.contains(document.activeElement) ? markOf(document.activeElement) : null;
-            const top = sheet.scrollTop, folds = new Map([...sheet.querySelectorAll("details[data-build]")].map((d) => [d.dataset.build, d.open]));
-            sheet.innerHTML = html;
+            const top = sheet.scrollTop;
+            retype(sheet, html);
             sheet.dataset.sheet = which;
             openTab(sheet);
-            for(const d of sheet.querySelectorAll("details[data-build]"))
-                d.open = folds.get(d.dataset.build) ?? d.open;
             sheet.scrollTop = turn ? Math.min(top, sheet.querySelector(".index-tabs")?.offsetTop || 0) : top;
             if(turn)
                 sheet.querySelector(".page")?.classList.add(turn > 0 ? "turn-next" : "turn-back");
-            if(on)
-                sheet.querySelector(on)?.focus({ preventScroll: true });
             readable();
             typed();
 

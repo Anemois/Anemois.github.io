@@ -43,6 +43,9 @@ const ages = (process.env.AGES || "fresh,stale").split(",");
 const LIMIT_MS = 120000;
 // the page is quiet when nothing was asked or answered for this long
 const QUIET_MS = 1500;
+// a browser's first question to the API waits until the line there is open: name, connection and encryption, two or three
+// ways there and back
+const CONNECT_MS = process.env.SLOW ? 450 : 100;
 
 
 // ------------------------------------------------------------ the recorded servers
@@ -68,14 +71,17 @@ function ownCertificate() {
 }
 
 
-// one server on a port of its own: the site (/site/...), or the API and the data branch (/api/..., /raw/...),
-// which are other origins for the page, as they really are: a GraphQL call then asks for permission first
-function serve(own, handle) {
+// one server on a port of its own: the site (/site/...), the API (/api/...) or the data branch (/raw/...),
+// which are other origins for the page, as they really are: a GraphQL call then asks for permission first.
+// `connect`: ms from when the browser calls until its first question is heard
+function serve(own, handle, connect = 0) {
 
     const server = http2.createSecureServer({key: own.key, cert: own.cert});
+    server.on("session", (session) => (session.open = wait(connect)));
     server.on("stream", async (stream, head) => {
 
         stream.on("error", () => {});
+        await stream.session?.open;
         const cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type,accept", "access-control-max-age": "86400", "timing-allow-origin": "*"};
         if(head[":method"] === "OPTIONS" && await wait(100) === undefined)
             return stream.respond({":status": 204, ...cors}, {endStream: true});
@@ -238,7 +244,7 @@ async function visit(context, base, hash, tests, minutes = 0) {
     cdp.on("Network.requestWillBeSent", (e) => {
 
         last = Date.now();
-        const from = [base.site, base.data].find((o) => e.request.url.startsWith(o + "/"));
+        const from = [base.site, base.data, base.raw].find((o) => e.request.url.startsWith(o + "/"));
         if(from)
             all.set(e.requestId, {url: (e.type === "Preflight" ? "/api preflight " : "") + e.request.url.slice(from.length), start: e.timestamp, end: null, bytes: 0});
         else if(/^https?:/.test(e.request.url))
@@ -290,10 +296,10 @@ async function visit(context, base, hash, tests, minutes = 0) {
 // ------------------------------------------------------------ the table
 
 const own = ownCertificate();
-const servers = await Promise.all([serve(own, (url) => fromSite(url.slice(6))), serve(own, fromElsewhere)]);
+const servers = await Promise.all([serve(own, (url) => fromSite(url.slice(6))), serve(own, fromElsewhere, CONNECT_MS), serve(own, fromElsewhere)]);
 const base = {};
-[base.site, base.data] = servers.map((x) => `https://localhost:${x.address().port}`);
-base.page = `${base.site}/site/${PAGE}${PAGE.includes("?") ? "&" : "?"}api=${base.data}/api&data=${base.data}/raw/snapshot.json`;
+[base.site, base.data, base.raw] = servers.map((x) => `https://localhost:${x.address().port}`);
+base.page = `${base.site}/site/${PAGE}${PAGE.includes("?") ? "&" : "?"}api=${base.data}/api&data=${base.raw}/raw/snapshot.json`;
 
 // a player and a match everyone can check: the busiest Eternus player and the newest pro match of the recorded file
 const S = JSON.parse(process.env.FILES ? fs.readFileSync(path.join(process.env.FILES, "snapshot.json")) : (await recording(RAW + "/snapshot.json", "GET", "")).data);

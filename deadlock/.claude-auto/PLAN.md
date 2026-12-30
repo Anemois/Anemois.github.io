@@ -480,6 +480,11 @@ Everything that goes into the room follows "Look". The moves, addresses, data an
     light, the sounds behind their switch. Also: the row of buttons at the top of an open file (Home, The case files, Heroes, ...) still has the old typewriter look, and on a phone the marks at
     the end of Turning point's timeline lie over each other. Done when: every lead works at 390 px, 30 frames a second with the CPU slowed 4
     times, the air stops after 20 s, and both of those are put right. Status: open
+24c. **The player's Builds tab without the wait.** Opened directly it said nothing for 17 to 18 s. Done when: on a first visit its large answer is there within the budget's player line
+    (1.0 s, 2.5 on a phone's line), in 6 page files and 130 KB, what is slower comes later and moves nothing, a second visit that day asks for nothing slow, and every number is the
+    same as before (test). Status: done Dec 30, on claude-auto. The 17 s were real: 33 lookups at the API, 1.5 to 4.5 s each and up to 11 in a row, for one thing, when others with the same build buy their items; the sheet waited for all of
+    them. They now wait for a press ("Early or late? Compare with players of the same build"), a dozen for the hero it stands under, 9 s, kept for the day. The builds come from one question of their own, asked beside the
+    first ones (`bought` in `data/dossier.js`), the pros' from the heroes' small files. Useful after 0.7 to 1.0 s with five real players (16.9), on a phone's line 1.9 to 2.0 (17.9), 120 KB in 6 files (166 in 10), 10 to 13 requests (49)
 25. **The swap.** `deadlock/index.html` becomes the Godot page after every address in `ADDRESSES` lands on the same content.
     Done when: the budget holds on the live address's own files. Deleting the three.js office, `old.html` and its scripts,
     and `snapshot.json` waits for the owner's word, with the list. Status: open

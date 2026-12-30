@@ -11,12 +11,13 @@ import { block, day, dec, fmt, kda, matchLink, mmss, pct, r0, short, verdict } f
 
 const HEROES = 5;
 const RANGES = { 20: "Last 20", 50: "Last 50", all: "Last 100" }, RESULTS = { all: "Won and lost", win: "Won", loss: "Lost" };
-const options = (P, state, key, list) => list.map(([k, label]) => ({ href: fileAddress(P.id, { ...state, [key]: k }), label, on: k === state[key] }));
+// (other games are other lookups: they wait for a press of their own)
+const options = (P, state, key, list) => list.map(([k, label]) => ({ href: fileAddress(P.id, { ...state, timing: false, [key]: k }), label, on: k === state[key] }));
 
 
 function head(P, name) {
 
-    const badge = P.rank?.badge || 0, last = P.history[0], steam = P.profile?.profileurl;
+    const badge = P.rank?.badge || 0, last = P.history[0] || P.bought[0], steam = P.profile?.profileurl;
     const line = [last && `Last game ${esc(day(last.start_time))}`, /^https:\/\//.test(steam || "") && `<a href="${esc(steam)}" rel="noopener">Steam profile</a>`].filter(Boolean).join(" · ");
     return sheet.head({ name, line, rank: P.waits.has("rank") ? null : { name: rankName(badge), tier: Math.floor(badge / 10) } });
 
@@ -133,7 +134,7 @@ export const look = { head, tabs, filters, overview, whole: (html) => sheet.whol
 // Heroes sheet the one its heading names
 export function cover(P, state, { H }) {
 
-    const { rows } = gamesOf(inHand(P), state), page = (id, line) => (H(id).card ? `<div class="case-cover"><p><b>${esc(H(id).name)}</b><span>${line}</span></p><img src="${esc(H(id).card)}" alt="" width="280" height="380"></div>` : "");
+    const { rows } = gamesOf(inHand(P, state), state), page = (id, line) => (H(id).card ? `<div class="case-cover"><p><b>${esc(H(id).name)}</b><span>${line}</span></p><img src="${esc(H(id).card)}" alt="" width="280" height="380"></div>` : "");
     if(state.tab === "heroes") {
 
         const list = notYet(P, state) || !rows.length ? [] : heroTable(histOf(P, state)), best = list.length && bestOf(list);

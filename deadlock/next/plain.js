@@ -15,7 +15,7 @@ import { listPaper as itemList } from "./papers/items.js";
 import { openCases } from "./data/cases.js";
 import { casesList } from "./papers/cases.js";
 import { placeFromHash, boardFromHash, upFrom, searchFromHash, queryFromHash } from "./address.js";
-import { openDesk, openTab } from "./desk.js";
+import { openDesk, openTab, retype } from "./desk.js";
 import { nameTab } from "./title.js";
 import { openClues } from "./clues.js";
 import { objectStyles } from "./styles.js";
@@ -39,7 +39,7 @@ export function openPlain({ root, caseFile, room = false }) {
     const doc = $(".pl-doc"), file = $(".pl-file"), sheet = $(".folder-sheet"), cover = $(".folder-cover");
     const ctx = { api: caseFile.api, live: (key, ask) => caseFile.cache.live(key, ask) };
     // which document is wanted: an answer to an older question is dropped
-    let asked = 0, open = null, board = null, shown = null, typedAt = null;
+    let asked = 0, open = null, board = null, shown = null, typedAt = null, was = "";
     // `typed`: once the first paper can be read; `whole`: once all of it is in, or it is known that it never will be
     const first = {}, typed = new Promise((r) => (first.typed = r)), whole = new Promise((r) => (first.whole = r));
     const done = () => (first.typed(), first.whole());
@@ -70,7 +70,7 @@ export function openPlain({ root, caseFile, room = false }) {
         focus() {},
         type(html, { name = "" } = {}) {
 
-            sheet.innerHTML = html;
+            retype(sheet, html);
             sheet.dataset.sheet = name;
             openTab(sheet);
             // before that it only says what it waits for
@@ -327,8 +327,11 @@ export function openPlain({ root, caseFile, room = false }) {
             nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 60;
         file.hidden = !kind || !!played;
         doc.hidden = !!kind || !!station;
-        if(fresh)
+        // (what a press on the sheet asks for comes to where the reader is)
+        const now = location.hash.replace(/[?&]timing=\w+/, "");
+        if(fresh && now !== was)
             scrollTo(0, 0);
+        was = now;
         if(kind) {
 
             board = null;

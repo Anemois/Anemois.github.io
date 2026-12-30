@@ -1,26 +1,29 @@
 // The Builds sheet: on the picked hero, else the three most played, what the player buys and when,
 // against players of the hero who bought in the same order and against the pros; the 4.8k spikes;
 // what pros buy that the player rarely does; and the real builds that win on the main hero, with
-// their ids. As today's Builds tab. `extra` (data/playerextra.js) carries all of it.
+// their ids. As today's Builds tab. `extra` (playerdesk.js) carries it: {sets: [{hero, B, pro, times}], wins}; the same
+// order's times wait for a press ("ask", "asked", "failed", or a Map).
 
 import { rankName } from "../folders.js";
 import { esc, pct, num, mmss, heroLink, itemLink, catName, block } from "./parts.js";
+import { fileAddress } from "../../data/playerfile.js";
 import { BUILD_MIN } from "../../data/builds.js";
 import { BUILD_EVEN_S } from "../../data/playerbuild.js";
 
 const SPIKES = [["weapon", "Weapon"], ["vitality", "Vitality"], ["spirit", "Spirit"]];
 
 
-export function buildsSheet({ H, I = (id) => ({name: `Item ${id}`, slug: String(id)}), extra = null }) {
+export function buildsSheet({ H, I = (id) => ({name: `Item ${id}`, slug: String(id)}), P, state, extra = null }) {
 
     if(!extra)
-        return `<p class="pending">Pulling the build records: your buys, the same order at your rank, and the pros'…</p>`;
+        return `<p class="pending">Pulling the build records: your buys and the pros'…</p>`;
     if(extra.failed)
         return `<p class="vs" role="status">The build records didn't come. Turn to another sheet and back to ask again.</p>`;
-    if(!extra.heroes.length)
+    if(!extra.sets.length)
         return `<p class="nothing">Three or more games on a hero are needed to read a build.</p>`;
     const [first, ...rest] = extra.sets;
-    return buildBlock(H, I, first) + winning(H, I, extra.heroes[0], extra.wins) + rest.map((x) => buildBlock(H, I, x)).join("");
+    const one = (x) => buildBlock(H, I, x, fileAddress(P.id, {...state, timing: x.hero}));
+    return one(first) + winning(H, I, first.hero, extra.wins) + rest.map(one).join("");
 
 }
 
@@ -52,8 +55,11 @@ function buyFig(t) {
 
 
 // one hero's build: the items on one time line (you, same order, pros), then spikes and missing items
-function buildBlock(H, I, { hero, B, pro, times }) {
+function buildBlock(H, I, { hero, B, pro, times: known }, compare) {
 
+    const times = known instanceof Map ? known : new Map();
+    const asks = known === "ask" ? `<p><a href="${compare}" data-turn="timing-${hero}">Compare with players of the same build</a></p>`
+        : known === "asked" ? `<p class="pending">Asking when players of the same build buy these…</p>` : known === "failed" ? `<p class="none" role="status">The buy times of the same build didn't come.</p>` : "";
     const name = H(hero).name;
     const title = `${esc(name)} <small>${B.games} games · ${pct(B.wins / B.games, 0)} won · <a href="${heroLink(H, hero)}">Pro build ›</a></small>`;
     if(!B.items.length)
@@ -93,7 +99,7 @@ function buildBlock(H, I, { hero, B, pro, times }) {
     const missing = B.missing.length
         ? `<h4>Most pros buy, you rarely do</h4><ul class="chips">${B.missing.map((i) => `<li><a href="${itemLink(I, i.item_id)}">${esc(I(i.item_id).name)}</a><small>${pct(i.buy_rate, 0)} of pros · ${mmss(i.buy_s)}</small></li>`).join("")}</ul>`
         : "";
-    return `<section class="block pbuild"><h3>${title}</h3>${spikes ? `<dl class="figs three">${spikes}</dl>` : ""}${table}${missing}</section>`;
+    return `<section class="block pbuild"><h3>${title}</h3>${spikes ? `<dl class="figs three">${spikes}</dl>` : ""}${asks}${table}${missing}</section>`;
 
 }
 
@@ -102,6 +108,8 @@ function buildBlock(H, I, { hero, B, pro, times }) {
 function winning(H, I, hero, builds) {
 
     const name = esc(H(hero).name);
+    if(builds === undefined)
+        return block(`Winning builds on ${name}`, `<p class="pending">Pulling the builds that win…</p>`);
     if(!builds?.length)
         return block(`Winning builds on ${name}`, `<p class="none">${builds ? `No build has won more than it lost in ${BUILD_MIN.eternus}+ Eternus games or ${BUILD_MIN.pro}+ pro games on ${name} this month.` : "Builds could not be loaded."}</p>`);
     const one = (b) => {
