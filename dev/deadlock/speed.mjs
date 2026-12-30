@@ -13,6 +13,7 @@
 //                                                    newer answers cost
 //   NOGL=1                                           without the software that stands in for a graphics card: its first drawing
 //                                                    of a long sheet takes up to 0.9 s, and answers in that time count late
+//   LIST=1                                           the page files before something useful, and every request for data
 //   JSON=out.json                                    every number, for comparing two versions
 //
 // Answers from deadlock-api.com and the data branch are recorded the first time (TAPE=<folder>,
@@ -279,6 +280,7 @@ async function visit(context, base, hash, tests, minutes = 0) {
     return {
         site: own.length, siteKB: sum(own), first: first.length, firstKB: sum(first), data: data.length, dataKB: sum(data), row: inARow(data),
         useful: seen.useful && Math.round(seen.useful), whole: seen.whole && Math.round(seen.whole), quiet: Math.max(0, lastData - from), work: Math.round(metric("ScriptDuration") * 1000), pictures,
+        files: first.map((r) => `at ${(r.start - begun).toFixed(2)} s, ${(r.bytes / 1024).toFixed(1)} KB  ${r.url.replace(/^\/site\/|\?.*/g, "")}`),
         urls: data.map((r) => `at ${(r.start - begun).toFixed(2)} s for ${(r.end - r.start).toFixed(2)} s, ${Math.round(r.bytes / 1024)} KB  ${r.url.slice(0, 110)}`),
     };
 
@@ -320,7 +322,7 @@ const SCREENS = {
     souls: [`#/match/${MATCH}?tab=souls`, `document.querySelector(".page[data-sheet]")`, READY],
     matches: ["#/matches", `document.querySelector(".rl-match, .pl-reels li")`, `document.querySelector(".rl-match, .pl-reels li")`],
     // the map, then the heroes beside it (before goal 19: one drawing of both)
-    table: ["#/board", `document.querySelector(".pl-map") || document.querySelector(".ms-map")?.complete`, `document.querySelector(".pl-map, .tb-hero img")`],
+    table: ["#/board", `document.querySelector(".pl-map") || document.querySelector(".ms-streets")`, `document.querySelector(".pl-map, .tb-hero img")`],
     // the heroes with their numbers, and the builds (before goal 23 in godot.html, and in index.html: the strip)
     pro: ["#/pro", `document.querySelector(".wr-strip, .rp:not(.away) .rp-row li")`, `document.querySelector(".wr-strip, .rp:not(.away) .rp-builds li")`],
     progroup: ["#/pro?c=e6&range=30", `document.querySelector(".wr-strip, .rp:not(.away) .rp-row li")`, `document.querySelector(".wr-strip, .rp:not(.away) .rp-builds li")`],
@@ -360,7 +362,7 @@ for(const name of only)
             out.push({screen: name, age, turn, ...r});
             console.log(`| ${name} | ${age} | ${turn} | ${r.data} | ${r.row} | ${r.dataKB} | ${s(r.useful)} | ${s(r.whole)} | ${s(r.quiet)} | ${r.work} | ${r.first} (${r.firstKB}) | ${r.site} (${r.siteKB}) |`);
             if(process.env.LIST)
-                console.log(r.urls.map((u) => "      " + u).join("\n"));
+                console.log([...r.files, ...r.urls].map((u) => "      " + u).join("\n"));
 
         }
         await first?.close();

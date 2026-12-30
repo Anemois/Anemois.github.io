@@ -7,9 +7,6 @@
 [ext_resource type="Script" path="res://room/haze.gd" id="5"]
 [ext_resource type="Script" path="res://room/board.gd" id="6"]
 [ext_resource type="Script" path="res://stations/cabinet/cabinet.gd" id="7"]
-[ext_resource type="Script" path="res://stations/desk/desk.gd" id="8"]
-[ext_resource type="Script" path="res://stations/lineup/lineup.gd" id="9"]
-[ext_resource type="Script" path="res://stations/projector/projector.gd" id="10"]
 [ext_resource type="Script" path="res://stations/table/table.gd" id="11"]
 [ext_resource type="Script" path="res://stations/shelf/shelf.gd" id="12"]
 
@@ -40,11 +37,9 @@ script = ExtResource("7")
 
 [node name="Lineup" type="Node3D" parent="."]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 0, 3.55)
-script = ExtResource("9")
 
 [node name="Projector" type="Node3D" parent="."]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -4, 0, 2.2)
-script = ExtResource("10")
 
 [node name="Table" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.75, 0, 4.45)
@@ -74,7 +69,6 @@ deep = 0.1
 
 [node name="Desk" type="Node3D" parent="."]
 transform = Transform3D(-0.998201, 0, -0.059964, 0, 1, 0, 0.059964, 0, -0.998201, 0.2, 0, 1.05)
-script = ExtResource("8")
 
 [node name="Haze" type="MeshInstance3D" parent="."]
 cast_shadow = 0

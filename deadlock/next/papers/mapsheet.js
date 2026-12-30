@@ -56,4 +56,4 @@ export function markPath(m, k = 1) {
 
 
 // a hero's picture, and the game's own for one newer than ours
-export const face = (h) => `<img alt="" width="136" height="185" draggable="false" src="./web/heroes/${esc(h.slug || "")}.webp" data-else="${esc(h.card || h.icon || "")}">`;
+export const face = (h) => `<img alt="" width="136" height="185" draggable="false" src="./web/heroes/${esc(h.slug || "")}.avif" data-else="${esc(h.card || h.icon || "")}">`;

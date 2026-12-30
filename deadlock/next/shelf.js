@@ -8,7 +8,7 @@ import { rackOf, spanOf, calledBy, FIRST } from "./data/shelf.js";
 import { NEEDS } from "./data/names.js";
 import { shelfTitle, shelfTabs, shelves, shelfLine, itemLine, calledLine } from "./papers/shelf.js";
 import { esc } from "./papers/folders.js";
-import { layOn } from "./lay.js";
+import { layOn, afterWalk } from "./lay.js";
 import { ADDRESS, queryFromHash } from "./address.js";
 import { asOf } from "./asof.js";
 
@@ -31,9 +31,6 @@ export function openShelf({ caseFile, turn }) {
     root.innerHTML = `<header class="ls-head sf-head"><a class="ls-back" href="${ADDRESS.board}" aria-label="Back to the board">←</a><h2 tabindex="-1">What wins</h2><nav class="sf-tabs"></nav>` +
         `<form class="ls-find" role="search"><input type="search" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Find an item" aria-label="Find an item"><p role="status" aria-live="polite"></p></form></header>` +
         `<div class="sf-rack"></div><p class="ls-none" role="status" hidden></p><footer class="sf-foot"><p></p><a class="ls-list">All numbers</a></footer>`;
-    // (what the shelves and the stones are photographed from: dev/deadlock/office3d/shelf.py)
-    for(const [name, file] of Object.entries(window.godot?.rack || {}))
-        root.style.setProperty(`--${name}`, `url("${new URL(file, location.href)}")`);
     document.body.append(root);
     const $ = (s) => root.querySelector(s);
     const rack = $(".sf-rack"), tabs = $(".sf-tabs"), input = $("input"), note = $(".ls-find p"), foot = $(".sf-foot p"), none = $(".ls-none");
@@ -187,7 +184,7 @@ export function openShelf({ caseFile, turn }) {
 
             rack.classList.remove("laid");
             rack.style.transform = "";
-            requestAnimationFrame(reach);
+            afterWalk(reach);
 
         }
         else

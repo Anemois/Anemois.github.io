@@ -265,7 +265,7 @@ body:not([data-room="ready"]) .ld-wall {
     height: var(--stone);
     padding: 1.1rem 1rem 0;
     overflow: hidden;
-    background: linear-gradient(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.5) 70%), var(--block) 50% 0 / 100% auto #6a6a6a;
+    background: linear-gradient(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.5) 70%), url("../../web/shelf-block.webp") 50% 0 / 100% auto #6a6a6a;
     box-shadow: 0 0 14px rgb(0 0 0 / 0.55);
     text-align: center;
     text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);

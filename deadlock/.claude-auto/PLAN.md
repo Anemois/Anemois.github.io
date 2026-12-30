@@ -176,9 +176,9 @@ The page owns addresses, data and text. The room knows no statistics.
 1. The page: a still picture of the board, taken by the room's own camera (under 60 KB), with the eight leads as real
    links over it. It works from here on, papers included.
 2. The data of the address, asked at the same moment.
-3. The engine, at low priority, after the first paper is typed. When the room is drawn the still fades into it. If
-   someone already went elsewhere, the room starts there.
-4. Kept by the browser: the second visit loads no engine.
+3. The engine, at low priority, after the first paper is typed; nothing before that may start WebGL either. When the room is drawn the still fades into it.
+   Its first picture is already the place the address names.
+4. Kept by the browser: the second visit loads no engine, and has the room's pictures as they were read.
 
 ### The engine
 
@@ -186,15 +186,16 @@ The page owns addresses, data and text. The room knows no statistics.
 | --- | --- | --- | --- | --- |
 | three.js office (all scripts, for comparison) | 1.6 MB | 0.5 MB | 0.1 s | 0.3 s |
 | stock 4.7.2 (`lib/godot/`, shared with the games) | 39.5 MB | 10.1 MB | 1.6 s | 6.8 s |
-| **our own, only what the office needs** | **21.7 MB** | **5.1 MB** | **0.8 s** | **3.4 s** |
+| our own, Dec 28 | 21.7 MB | 5.1 MB | 0.8 s | 3.4 s |
+| **our own since goal 24a, only what the room really uses** | **11.8 MB** | **2.8 MB** | **0.5 s** | **1.9 s** |
 
-Both were built and started in a browser here with the same small test scene: same picture, messages both ways, first
+The first two were built and started in a browser here with the same small test scene: same picture, messages both ways, first
 frame 0.9 to 1.1 s after the page (stock) and 0.7 to 0.9 s (ours), drawn in software. Ours has no physics, navigation,
 XR, network or large interface nodes. The office never needs them.
 
 - **It is sent as `index.wasm.gz`** and unpacked by the page (`DecompressionStream`), because we can't be sure that the
   NTU web space compresses `.wasm`; without it the download is 39.5 MB. Tried: works, and starts no slower.
-- Recipe: `dev/deadlock/engine/build.sh`, 20 minutes; its result waits in `/mnt/project-files/deadlock-auto/engine/`. `kit.py` says every game must use the stock engine, so
+- Recipe: `dev/deadlock/engine/build.sh`, 20 minutes (`trim.py` takes out what no build option turns off). `kit.py` says every game must use the stock engine, so
   this one stays apart in `deadlock/engine/`, and the games keep theirs.
 
 ### Layout
@@ -208,7 +209,7 @@ deadlock/godot/            the project
   stations/<name>/         one folder an object: scene, script, its animation
   look/                    materials and shaders: still things, haze; later stamp red and paper
   test/run.gd              as in dev/godot/readme.md
-deadlock/web/              the export: index.pck, light.webp, skins.webp (together under 1.5 MB)
+deadlock/web/              the export: index.pck.gz, light.webp, skins.webp (together under 1.5 MB)
 deadlock/engine/           the small engine; next/engine.js fetches, starts and stops it
 dev/deadlock/room.py       checks and builds the project, makes the light
 dev/deadlock/office3d/     models what stands still, lights it and paints it
@@ -264,7 +265,7 @@ pictures in grey the heads sink into the wall and nobody is known at a glance, i
 
 | worse | how much | the plan |
 | --- | --- | --- |
-| First download | 5.1 MB (10.1 stock) against 0.5 MB for the whole three.js page | page and papers never wait for it; small build; kept after that; not loaded on Save-Data or by a browser without WebGL 2 |
+| First download | 4 MB with the room (the stock engine alone is 10.1) against 0.5 MB for the whole three.js page | page and papers never wait for it; small build; kept after that; not loaded on Save-Data or by a browser without WebGL 2 |
 | Text in the room | can't be selected or read out, no Chinese | all reading is HTML; names on folder tabs are HTML labels placed by the room |
 | Screen readers, keyboard | a canvas is one blank to them | every object that opens something has a real link or button in the page, in the same order |
 | Phones | memory (goal 8, empty room at 1440 px, drawn in software: about 160 MB more than the papers alone), heat, small screens | leads and papers first; the room starts by a tap on phones with 4 GB or less; half resolution while moving |
@@ -469,9 +470,16 @@ Everything that goes into the room follows "Look". The moves, addresses, data an
 
 ### Finish
 
-24. **Phones, air and sound.** Framing and touch at 390 px, the tap to start on small phones, dust and a passing car's
-    light, the sounds behind their switch. Done when: every lead works at 390 px, 30 frames a second with the CPU slowed 4
-    times, and the air stops after 20 s. Also: checks of `godot.mjs` that come and go need a cause and a fix: "End" in `film` and "is asked for late" in `lineup` (failed in goal 19's and 20's runs, passed in goal 21's), and "keeps the room awake" in `lineup`. Status: open
+24a. **Loading.** The room and the page files inside the budget. Done when: the room is ready within 2 s on a PC the first time and 1 s after that, and within 6 s on a phone's line; no address
+    of `godot.html` loads more than 6 page files or 130 KB before it is useful; the projector's pictures stay under 120 KB; the checks of `godot.mjs` that come and go have a cause and a fix;
+    no screen is slower or looks worse. Status: done Dec 30, on claude-auto. Room ready at the line-up, the heaviest place: 1.7 to 1.9 s on a PC the first time (3.8), 1.1 to 1.2 after that (2.0); at the board 1.5 and 0.9. On a phone's line with the
+    processor slowed 4 times 5.8 s in the last runs, up to 6.4 in earlier ones (9.3); at the board 5.5. In each, 0.1 to 0.2 s is this machine linking shaders in software, which a graphics card does in a few ms: without
+    it the line-up's repeat visit is at about 1.0 s, at the line and not clearly under it. Page files 80 to 126 KB in 3 to 6 at every address; only Builds loads more before it is "useful", as that waits 20 s for the API and
+    the scripts of the other files come meanwhile. Projector 114 KB of pictures (172). First paper 0.2 s (0.5) on a PC.
+24b. **Phones, air and sound.** Framing and touch at 390 px, the tap to start on small phones, dust and a passing car's
+    light, the sounds behind their switch. Also: the row of buttons at the top of an open file (Home, The case files, Heroes, ...) still has the old typewriter look, and on a phone the marks at
+    the end of Turning point's timeline lie over each other. Done when: every lead works at 390 px, 30 frames a second with the CPU slowed 4
+    times, the air stops after 20 s, and both of those are put right. Status: open
 25. **The swap.** `deadlock/index.html` becomes the Godot page after every address in `ADDRESSES` lands on the same content.
     Done when: the budget holds on the live address's own files. Deleting the three.js office, `old.html` and its scripts,
     and `snapshot.json` waits for the owner's word, with the list. Status: open

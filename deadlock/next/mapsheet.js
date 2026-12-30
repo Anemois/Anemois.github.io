@@ -11,7 +11,7 @@ const LINE = 7, LEAST = 4;
 // `el`: a box of the map's shape
 export function openSheet(el) {
 
-    el.innerHTML = `<img class="ms-map" alt="The map of Deadlock with its three lanes" draggable="false" src="${window.godot.map}"><div class="ms-posts" aria-hidden="true">${structures()}</div>` +
+    el.innerHTML = `<div class="ms-streets" role="img" aria-label="The map of Deadlock with its three lanes"></div><div class="ms-posts" aria-hidden="true">${structures()}</div>` +
         `<svg class="ms-ink" viewBox="0 0 1000 ${HIGH}" aria-hidden="true"></svg><div class="ms-pieces" role="group" aria-label="Heroes on the map"></div>`;
     const ink = el.querySelector("svg"), host = el.querySelector(".ms-pieces");
     const pieces = [];

@@ -5,7 +5,7 @@ deadlock/next/papers/clues.js. The heroes who win and the players of the newest 
 And deadlock/web/ranks.webp, the badges of the eleven ranks in a row, lowest first (css/cabinet.css), and deadlock/web/items/,
 every item as the shop draws it, 2.5 KB each (20 KB on the game's host), named as its address on the site (papers/case.js). And
 deadlock/web/map.svg, the streets and lanes of the map table from the game's own small map, as shapes, sharp at any size (10 KB). And
-deadlock/web/heroes/, every hero 136 px wide, 4 KB each (54 KB there), for a screen that shows dozens of them (papers/matches/film.js),
+deadlock/web/heroes/, every hero 136 px wide, 2.6 KB each (54 KB there), for a screen that shows dozens of them (papers/matches/film.js),
 and in heroes/large/ as wide as the game has them, 12 KB each (papers/ladder.js).
 
     pip install pillow numpy opencv-python-headless
@@ -143,9 +143,9 @@ def people(wide=136):
     (folder / "large").mkdir(parents=True, exist_ok=True)
     for x in json.loads(file.read_text()):
         picture = got(x["images"]["icon_hero_card_webp"].split("/images/")[1])
-        picture.resize((wide, round(wide * picture.height / picture.width)), Image.LANCZOS).save(folder / f"{slug(x['name'])}.webp", quality=50, alpha_quality=60, method=6)
+        picture.resize((wide, round(wide * picture.height / picture.width)), Image.LANCZOS).save(folder / f"{slug(x['name'])}.avif", quality=34, speed=2)
         picture.save(folder / "large" / f"{slug(x['name'])}.webp", quality=72, alpha_quality=80, method=6)
-    sizes = [f.stat().st_size for f in folder.rglob("*.webp")]
+    sizes = [f.stat().st_size for kind in ("*.avif", "large/*.webp") for f in folder.glob(kind)]
     print(f"web/heroes/ has {len(sizes)} pictures, {sum(sizes) / 1e3:.0f} KB")
 
 

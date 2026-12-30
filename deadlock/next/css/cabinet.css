@@ -22,14 +22,6 @@
 }
 
 
-.at-station .pl-nav,
-.at-station .as-of {
-
-    display: none;
-
-}
-
-
 .cabinet :is(button, input) {
 
     margin: 0;

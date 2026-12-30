@@ -9,7 +9,7 @@ import { matchAddress } from "./data/matchaddress.js";
 import { NEEDS } from "./data/names.js";
 import { frame, filmTitle, feedTabs, heroChoice, filmEnd } from "./papers/matches/film.js";
 import { esc } from "./papers/folders.js";
-import { layOn } from "./lay.js";
+import { layOn, afterWalk } from "./lay.js";
 import { ADDRESS, queryFromHash } from "./address.js";
 import { asOf } from "./asof.js";
 
@@ -165,7 +165,7 @@ export function openReels({ caseFile, turn }) {
 
             film.classList.remove("laid");
             film.style.transform = "";
-            requestAnimationFrame(reach);
+            afterWalk(reach);
 
         }
         else

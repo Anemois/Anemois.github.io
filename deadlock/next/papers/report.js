@@ -17,7 +17,7 @@ const whole = (x) => Math.round(x * 100);
 const low = (x, base) => (x < base ? ` class="low"` : "");
 const games = (n) => `${num(n)} game${n === 1 ? "" : "s"}`;
 // (a picture is asked for when it comes into view: `data-src`; a hero newer than our pictures has the game's own)
-const face = (h) => `<img alt="" width="136" height="185" decoding="async" draggable="false" data-src="./web/heroes/${esc(h.slug)}.webp" data-else="${esc(h.card || h.icon)}">`;
+const face = (h) => `<img alt="" width="136" height="185" decoding="async" draggable="false" data-src="./web/heroes/${esc(h.slug)}.avif" data-else="${esc(h.card || h.icon)}">`;
 
 // (on a phone only what isn't in the span)
 const SHORT = { 7: "<span>This </span>week", 30: "30 d<span>ays</span>", 90: "90 d<span>ays</span>" };

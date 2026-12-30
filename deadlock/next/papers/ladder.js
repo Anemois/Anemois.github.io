@@ -14,7 +14,7 @@ const note = (r) => (r.dlns ? "Night Shift" : r.id || !r.shared ? "" : `${num(r.
 const names = (r, H) => r.heroes.map((id) => H(id).name);
 const said = (r, H) => esc(`${num(r.rank)}, ${nameOf(r)}${note(r) ? `, ${note(r)}` : ""}${r.heroes.length ? `, plays ${names(r, H).join(", ")}` : ""}`);
 // (a picture is asked for when it comes into view: `data-src`; a hero newer than our pictures has the game's own)
-const picture = (id, H, folder = "") => `<img alt="" width="${folder ? 280 : 136}" height="${folder ? 380 : 185}" decoding="async" draggable="false" data-src="./web/heroes/${folder}${esc(H(id).slug)}.webp" data-else="${esc(H(id).card || H(id).icon)}">`;
+const picture = (id, H, folder = "") => `<img alt="" width="${folder ? 280 : 136}" height="${folder ? 380 : 185}" decoding="async" draggable="false" data-src="./web/heroes/${folder}${esc(H(id).slug)}.${folder ? "webp" : "avif"}" data-else="${esc(H(id).card || H(id).icon)}">`;
 
 
 export const ladderTitle = (state, hero) => `Who leads <em>${labelOf(state.region)}${hero ? ` on ${esc(hero.name)}` : ""}</em>`;

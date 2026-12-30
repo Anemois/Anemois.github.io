@@ -1,43 +1,6 @@
 /* The pros' report in godot.html (report.js): the heroes they play on stones as high as they win, and under them the builds, items, pairs and players.
    The stone is the item shelf's photograph, the wall the room's, or a dark one until it is there. The head and the foot are the shelf's (rack.css). */
 
-.rp,
-.nt {
-
-    position: fixed;
-    inset: 0;
-    display: grid;
-    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
-    overflow: clip;
-    color: var(--chalk);
-    font: 600 var(--t-m) / 1.2 var(--display);
-    font-feature-settings: "tnum", "lnum";
-    pointer-events: none;
-    transition: opacity 0.18s;
-
-}
-
-
-:is(.rp, .nt):not(.away) {
-
-    pointer-events: auto;
-
-}
-
-
-:is(.rp, .nt).gone {
-
-    display: none;
-
-}
-
-
-:is(.rp, .nt).away {
-
-    opacity: 0;
-
-}
-
 
 .rp {
 
@@ -54,25 +17,6 @@
 
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     gap: 1.25rem;
-
-}
-
-
-/* (the light on the wall behind the words is turned down) */
-body[data-room="ready"] :is(.rp, .nt)::before {
-
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: rgb(var(--night) / 0.34);
-    transition: opacity 0.35s;
-
-}
-
-
-body[data-room="ready"] :is(.rp, .nt):is(.bent, .away)::before {
-
-    opacity: 0;
 
 }
 
@@ -245,7 +189,7 @@ body:not([data-room="ready"]) .rp-page {
     height: calc(var(--words) + (var(--most) + var(--p)) * var(--point));
     padding-bottom: 0.6rem;
     /* (a high stone goes on beneath the photograph, in its own grey) */
-    background: linear-gradient(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5) 80%), linear-gradient(transparent calc(var(--wide) * 0.9), #5a5a5a calc(var(--wide) * 1.45)), var(--block) 50% 0 / 100% auto no-repeat #5a5a5a;
+    background: linear-gradient(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5) 80%), linear-gradient(transparent calc(var(--wide) * 0.9), #5a5a5a calc(var(--wide) * 1.45)), url("../../web/shelf-block.webp") 50% 0 / 100% auto no-repeat #5a5a5a;
     box-shadow: 0 0 12px rgb(0 0 0 / 0.55);
     line-height: 1.12;
     text-align: center;
@@ -960,19 +904,6 @@ body:not([data-room="ready"]) .rp-page {
         position: sticky;
         left: 0;
         background: #131314;
-
-    }
-
-}
-
-
-@media (prefers-reduced-motion: reduce) {
-
-    :is(.rp, .nt),
-    :is(.rp, .nt) * {
-
-        animation: none !important;
-        transition: none !important;
 
     }
 

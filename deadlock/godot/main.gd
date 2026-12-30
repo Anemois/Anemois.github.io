@@ -1,25 +1,27 @@
 extends Node
 ## Hands what the page says to the room, and what the room does back to the page.
+##
+## The three largest scripts of the room (a tenth of the engine's start) aren't read before its first picture, unless it is theirs: `_late`.
+
+## what each tells the page, under the bridge's name for it
+const LATE := {"Lineup": "line", "Projector": "film", "Desk": "case"}
 
 @onready var _bridge := $Bridge
 @onready var _camera := $Room/Camera
 @onready var _board := $Room/Board
 @onready var _cabinet := $Room/Cabinet
-@onready var _lineup := $Room/Lineup
-@onready var _projector := $Room/Projector
 @onready var _table := $Room/Table
 @onready var _shelf := $Room/Shelf
 @onready var _wanted := $Room/Wanted
 @onready var _report := $Room/Report
 @onready var _notes := $Room/Notes
-@onready var _desk := $Room/Desk
 
 
 func _ready() -> void:
 	_bridge.told.connect(_on_told)
 	_camera.arrived.connect(func(place: String) -> void:
-		_lineup.arrived(place)
-		_projector.arrived(place)
+		for one in _awake(["Lineup", "Projector"]):
+			one.arrived(place)
 		_table.arrived(place)
 		_shelf.arrived(place)
 		_wanted.arrived(place)
@@ -27,15 +29,40 @@ func _ready() -> void:
 		_notes.arrived(place)
 		_bridge.say("arrived", {"place": place}))
 	_board.laid.connect(func(corners: Array) -> void: _bridge.say("board", {"at": corners}))
-	_lineup.laid.connect(func(papers: Dictionary) -> void: _bridge.say("line", papers))
-	_projector.laid.connect(func(papers: Dictionary) -> void: _bridge.say("film", papers))
 	_table.laid.connect(func(papers: Dictionary) -> void: _bridge.say("map", papers))
 	_shelf.laid.connect(func(papers: Dictionary) -> void: _bridge.say("rack", papers))
 	_wanted.laid.connect(func(papers: Dictionary) -> void: _bridge.say("wall", papers))
 	_report.laid.connect(func(papers: Dictionary) -> void: _bridge.say("report", papers))
 	_notes.laid.connect(func(papers: Dictionary) -> void: _bridge.say("notes", papers))
 	_cabinet.laid.connect(func(papers: Dictionary) -> void: _bridge.say("papers", papers))
-	_desk.laid.connect(func(papers: Dictionary) -> void: _bridge.say("case", papers))
+	await _bridge.open()
+	# whoever goes there next doesn't wait for them; one a picture, so none holds a walk up for long
+	for name_: String in LATE:
+		await get_tree().process_frame
+		_late(name_)
+
+
+## One of the three, read now if it wasn't yet. The desk looks at the other two: they come with it.
+func _late(name_: String) -> Node3D:
+	var it: Node3D = $Room.get_node(name_)
+	if it.get_script():
+		return it
+	if name_ == "Desk":
+		_late("Lineup")
+		_late("Projector")
+	it.set_script(load("res://stations/%s/%s.gd" % [name_.to_lower(), name_.to_lower()]))
+	# it is made ready by coming into the room anew
+	var at := it.get_index()
+	it.request_ready()
+	$Room.remove_child(it)
+	$Room.add_child(it)
+	$Room.move_child(it, at)
+	it.laid.connect(func(papers: Dictionary) -> void: _bridge.say(LATE[name_], papers))
+	return it
+
+
+func _awake(names: Array) -> Array:
+	return names.map(func(name_: String) -> Node: return $Room.get_node(name_)).filter(func(it: Node) -> bool: return it.get_script() != null)
 
 
 func _on_told(message: Dictionary) -> void:
@@ -44,35 +71,40 @@ func _on_told(message: Dictionary) -> void:
 			var place := str(message.get("place", ""))
 			var cut: bool = message.get("cut", false) == true
 			_cabinet.visit(place, cut)
-			_lineup.visit(place)
+			for name_: String in LATE:
+				if name_.to_lower() == place:
+					_late(name_)
+			for one in _awake(["Lineup"]):
+				one.visit(place)
 			_camera.go(place, cut, float(message.get("wait", 0.0)))
-			_projector.visit(place, cut)
+			for one in _awake(["Projector"]):
+				one.visit(place, cut)
 			_table.visit(place, cut)
 			_shelf.visit(place)
 			_wanted.visit(place)
 			_report.visit(place)
 			_notes.visit(place)
 		"open":
-			_desk.open(message)
+			_late("Desk").open(message)
 		"shut":
-			_desk.shut(message)
+			_late("Desk").shut(message)
 		"spots":
-			_desk.lie_under(message)
+			_late("Desk").lie_under(message)
 		"file":
 			_cabinet.file(int(message.get("n", 0)), message.get("none", false) == true)
-			_desk.stood(int(message.get("picked", -1)))
+			_late("Desk").stood(int(message.get("picked", -1)))
 		"touch":
 			_cabinet.touch(int(message.get("i", -1)))
 		"line":
-			_lineup.line_up(message.get("who", []), message.get("tiers", []), message.get("walk", false) == true)
+			_late("Lineup").line_up(message.get("who", []), message.get("tiers", []), message.get("walk", false) == true)
 		"slide":
-			_lineup.slide(float(message.get("to", 0.0)), float(message.get("s", 0.0)))
+			_late("Lineup").slide(float(message.get("to", 0.0)), float(message.get("s", 0.0)))
 		"lean":
-			_lineup.lean(message.get("ids", []))
+			_late("Lineup").lean(message.get("ids", []))
 		"dress":
-			(_projector if message.get("what") == "projector" else _lineup).dress()
+			_late("Projector" if message.get("what") == "projector" else "Lineup").dress()
 		"screen":
-			_projector.screen(message)
+			_late("Projector").screen(message)
 		"map":
 			_table.spread(message)
 		"rack":
@@ -84,13 +116,12 @@ func _on_told(message: Dictionary) -> void:
 		"notes":
 			_notes.spread(message)
 		"thread":
-			_projector.thread(message)
+			_late("Projector").thread(message)
 		"jam":
 			_cabinet.jam()
 		"skip":
 			_camera.skip()
-			_desk.skip()
 			_cabinet.skip()
-			_lineup.skip()
-			_projector.skip()
+			for one in _awake(["Desk", "Lineup", "Projector"]):
+				one.skip()
 			_table.skip()

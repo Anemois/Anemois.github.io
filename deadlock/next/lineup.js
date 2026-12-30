@@ -412,8 +412,13 @@ export function openLineup({ caseFile, tell, turn }) {
                 stand(was && !!line);
             if(!was)
                 now.focus = 0;
+            // (told before this was up: `ahead`)
+            if(!was && now.room)
+                lay();
 
         },
+        // the room is told who stands there before its first picture, while the page still shows the list
+        ahead: () => now.line || stand(false),
         leave() {
 
             if(!now.here)

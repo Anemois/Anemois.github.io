@@ -22,22 +22,22 @@ export const GODOT = /window\.godot = (\{.*\});/;
 export function godotFiles(root) {
 
     const named = (name) => `./${name}?v=${createHash("sha256").update(fs.readFileSync(path.join(root, "deadlock", name))).digest("hex").slice(0, 8)}`;
-    return {js: named("engine/index.js"), wasm: named("engine/index.wasm.gz"), pck: named("web/index.pck"), light: named("web/light.webp"), skins: named("web/skins.webp"), lineup: named("web/lineup.webp"), projector: named("web/projector.webp"), rack: {board: named("web/shelf-board.webp"), block: named("web/shelf-block.webp")}, still: {wide: named("web/still-wide.webp"), tall: named("web/still-tall.webp")}, leads: named("web/leads.webp"), ranks: named("web/ranks.webp"), map: named("web/map.svg"), font: named("next/css/fonts/barlow-condensed-600.woff2")};
+    return {js: named("engine/index.js"), wasm: named("engine/index.wasm.gz"), pck: named("web/index.pck.gz"), light: named("web/light.webp"), skins: named("web/skins.webp"), lineup: named("web/lineup.webp"), projector: named("web/projector.webp"), still: {wide: named("web/still-wide.webp"), tall: named("web/still-tall.webp")}, leads: named("web/leads.webp"), ranks: named("web/ranks.webp"), font: named("next/css/fonts/barlow-condensed-600.woff2")};
 
 }
 
 
 // what the board's still pictures were taken of
-export const stillOf = (root) => hashOf(["index.pck", "light.webp", "skins.webp"].map((name) => createHash("sha256").update(fs.readFileSync(path.join(root, "deadlock/web", name))).digest("hex")).join() + JSON.stringify(BOARD));
+export const stillOf = (root) => hashOf(["index.pck.gz", "light.webp", "skins.webp"].map((name) => createHash("sha256").update(fs.readFileSync(path.join(root, "deadlock/web", name))).digest("hex")).join() + JSON.stringify(BOARD));
 
 
-// godot.html with the engine's and the room's files, the board's leads and the desk's style, as they are now
+// godot.html with the engine's and the room's files, the board's leads, the page's style and the desk's, as they are now
 const PLAN = /(<style id="board-plan">)[^]*?(<\/style>)/, LINKS = /(<nav\s+id="clues"[^>]*>)[^]*?(<\/nav>)/;
-const DESK = /(<style id="desk-style">)[^]*?(<\/style>)/;
-export function withRoom(root, html, {desk}) {
+const DESK = /(<style id="desk-style">)[^]*?(<\/style>)/, PAGE = /(<style id="page-style">)[^]*?(<\/style>)/;
+export function withRoom(root, html, {desk, page}) {
 
     const files = godotFiles(root);
-    return html.replace(DESK, (_, a, b) => a + desk + b).replace(GODOT, () => `window.godot = ${JSON.stringify(files)};`).replace(PLAN, (_, a, b) => a + cluesStyle(BOARD, {...files.still, leads: files.leads}) + b).replace(LINKS, (_, a, b) => a + cluesLinks(LEADS) + b);
+    return html.replace(DESK, (_, a, b) => a + desk + b).replace(PAGE, (_, a, b) => a + page + b).replace(GODOT, () => `window.godot = ${JSON.stringify(files)};`).replace(PLAN, (_, a, b) => a + cluesStyle(BOARD, {...files.still, leads: files.leads}) + b).replace(LINKS, (_, a, b) => a + cluesLinks(LEADS) + b);
 
 }
 
@@ -46,7 +46,7 @@ export function withRoom(root, html, {desk}) {
 const hashOfBytes = (file) => createHash("sha256").update(Buffer.from(fs.readFileSync(file, "latin1").replace(/\r\n/g, "\n"), "latin1")).digest("hex").slice(0, 12);
 
 
-// is web/index.pck older than the project it was built from? One sentence, or none
+// is web/index.pck.gz older than the project it was built from? One sentence, or none
 function roomProblems(root) {
 
     const project = path.join(root, "deadlock/godot");
@@ -54,7 +54,7 @@ function roomProblems(root) {
     const now = fs.readdirSync(project, {recursive: true, withFileTypes: true}).filter((f) => f.isFile()).map((f) => path.relative(project, path.join(f.parentPath, f.name)).split(path.sep).join("/"))
         .filter((name) => !/(^|\/)\.|^test\//.test(name));
     const old = [...new Set([...now, ...Object.keys(from)])].filter((name) => !now.includes(name) || from[name] !== hashOfBytes(path.join(project, name)));
-    return old.length ? [`deadlock/web/index.pck is older than its project (${old.slice(0, 3).join(", ")}): run python3 dev/deadlock/room.py build, then node dev/deadlock/pack.mjs`] : [];
+    return old.length ? [`deadlock/web/index.pck.gz is older than its project (${old.slice(0, 3).join(", ")}): run python3 dev/deadlock/room.py build, then node dev/deadlock/pack.mjs`] : [];
 
 }
 
@@ -85,10 +85,10 @@ export function packProblems(root) {
         if(name !== "made.json" && !made.files[name])
             said.push(`deadlock/pack/${name} belongs to no page: delete it, or ${REPACK}`);
     for(const page of PAGES)
-        if(fs.readFileSync(at(page), "utf8").match(LINE)?.[1] !== JSON.stringify(made.page))
+        if(fs.readFileSync(at(page), "utf8").match(LINE)?.[1] !== JSON.stringify(made.pages[page]))
             said.push(`deadlock/${page} doesn't name the packed files: ${REPACK}`);
     const html = fs.readFileSync(at("godot.html"), "utf8");
-    if(![GODOT, PLAN, LINKS, DESK].every((x) => x.test(html)) || withRoom(root, html, made) !== html)
+    if(![GODOT, PLAN, LINKS, DESK, PAGE].every((x) => x.test(html)) || withRoom(root, html, made) !== html)
         said.push(`deadlock/godot.html doesn't have the engine, the room or the board's leads as they are: ${REPACK}`);
     if(JSON.parse(fs.readFileSync(at("web/still.json"), "utf8")).of !== stillOf(root))
         said.push(`deadlock/web/still-*.webp show another room than the one there now: run ONLY=still node dev/deadlock/godot.mjs, then ${REPACK.slice(4)}`);

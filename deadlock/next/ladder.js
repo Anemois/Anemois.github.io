@@ -33,7 +33,6 @@ export function openWall({ caseFile, turn }) {
         `<select class="rl-hero" aria-label="The ladder on one hero"></select>` +
         `<form class="ls-find" role="search"><input type="search" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Find a player" aria-label="Find a player on this ladder"><p role="status" aria-live="polite"></p></form></header>` +
         `<div class="ld-wall"><ol class="ld-top" aria-label="The first three"></ol><ol class="ld-list" aria-label="The ladder" start="${TOP + 1}"></ol></div><div class="ls-none" role="status" hidden></div><footer class="sf-foot"><p></p></footer>`;
-    root.style.setProperty("--block", `url("${new URL(window.godot?.rack?.block || "", location.href)}")`);
     document.body.append(root);
     const $ = (s) => root.querySelector(s);
     const wall = $(".ld-wall"), top = $(".ld-top"), list = $(".ld-list"), tabs = $(".ls-ranks"), choice = $("select"), input = $("input"), note = $(".ls-find p"), foot = $(".sf-foot p"), none = $(".ls-none");

@@ -27,6 +27,9 @@
 //                                           after every `room.py build`, with pack.mjs before and after
 //   node dev/deadlock/godot.mjs             about a minute; pictures in /tmp/office-shots (SHOTS=)
 //   ONLY=room|cabinet|lineup|film|table|shelf|wanted|report|notes|match|desk|rest|faults|line node ...  one part; found: from the last letter of a name to its folders; line: seconds to the first picture, and the memory it takes
+//   ONLY=where node dev/deadlock/godot.mjs     no test: where the seconds to the first picture go, for a PC and a phone's line (HASH=#/heroes; LINES=pc,phone; BLIND=1: the
+//                                           drawing itself left out, which is what a graphics card would take most of; PROFILE=<file>: the browser's own profile beside it;
+//                                           FLAGS="--js-flags=--no-wasm-lazy-compilation": more for the browser's command line)
 //
 // The numbers on the papers are made up (mock-api.mjs through the hourly job). Needs Playwright
 // (PLAYWRIGHT_DIR, dev/readme.md). The room's own test, without a browser: python3 dev/deadlock/room.py check.
@@ -47,7 +50,7 @@ import {stillOf} from "./packed.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), site = path.resolve(here, "../..");
 const shots = process.env.SHOTS || path.join(os.tmpdir(), "office-shots");
-const GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
+const GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", ...(process.env.FLAGS?.split(" ") || [])];
 const TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json"};
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0, passed = 0;
@@ -189,7 +192,30 @@ async function launch() {
 // In the page, before its scripts: every picture drawn, every turn of a loop, the engine's memory, and when things came
 function count() {
 
-    const seen = window.seen = {draws: 0, turns: 0, memory: null, paper: null, room: null, walk: 0, at: {}, laid: {}, file: {}};
+    const seen = window.seen = {draws: 0, turns: 0, memory: null, paper: null, room: null, walk: 0, at: {}, laid: {}, file: {}, still: null};
+    // `seen.still`: since when the room itself says that nothing moves, null once it is told something or the window has another size: the
+    // only sure sign of rest, as one picture may take seconds here
+    let line = null;
+    Object.defineProperty(window, "room", {configurable: true, get: () => line, set(r) {
+
+        const {listen, hear} = r;
+        line = {listen: (ear) => listen((l) => (seen.still = null, ear(l))), hear: (l) => (JSON.parse(l).is === "still" && (seen.still = performance.now()), hear(l))};
+
+    }});
+    addEventListener("resize", () => (seen.still = null));
+    addEventListener("hashchange", () => (seen.turned = performance.now()), true);
+    // how long the page could do nothing else between two moments: pictures drawn in software, mostly
+    const tasks = [];
+    new PerformanceObserver((l) => tasks.push(...l.getEntries())).observe({entryTypes: ["longtask"]});
+    seen.busy = (from, to) => tasks.reduce((sum, t) => sum + Math.max(0, Math.min(to, t.startTime + t.duration) - Math.max(from, t.startTime)), 0);
+    const context = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(kind, ...a) {
+
+        if(/webgl/.test(kind))
+            seen.gl ??= performance.now();
+        return context.call(this, kind, ...a);
+
+    };
     for(const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "clear"]) {
 
         const real = WebGL2RenderingContext.prototype[name];
@@ -279,17 +305,23 @@ async function inTurns(n, jobs) {
 const drawn = (tab) => tab.evaluate(() => ({draws: seen.draws, turns: seen.turns}));
 
 
-// draws and loop turns over `ms`, once the room had time to come to rest
+// draws and loop turns over `ms`, once the room says that it is at rest, and the page is too. (Until Dec 30 it was taken for rest when no turn came
+// for 2.2 s: one very slow picture was enough, and its last ten turns were then counted as a room that stays awake)
 async function rest(tab, ms = 2000) {
 
-    await tab.waitForFunction(async () => {
+    const until = Date.now() + 30000;
+    // (waitForFunction takes a promise for a yes, whatever it brings)
+    while(Date.now() < until && !await tab.evaluate(async () => {
 
+        const quiet = () => (document.body.dataset.room !== "ready" || seen.still !== null) && !document.body.hasAttribute("data-walk");
         const before = seen.turns;
-        // (longer than one picture takes here, drawn in software; the first of a move may take longer still)
-        await new Promise((r) => setTimeout(r, 2200));
-        return seen.turns === before;
+        if(!quiet())
+            return false;
+        await new Promise((r) => setTimeout(r, 700));
+        return seen.turns === before && quiet();
 
-    }, null, {timeout: 20000}).catch(() => {});
+    }))
+        await tab.waitForTimeout(100);
     const a = await drawn(tab);
     await tab.waitForTimeout(ms);
     const b = await drawn(tab);
@@ -602,7 +634,7 @@ const parts = {
                         await tab.keyboard.press("Enter");
 
                     }
-                    expect(await tab.waitForFunction((h) => location.hash === h && !document.documentElement.classList.contains("at-board") && (document.querySelector(".pl-doc").textContent.trim() || document.querySelector(":is(.cabinet, .ls):not([hidden]), .rl:not(.away) .rl-match, .tb:not(.away) .tb-hero img, .sf:not(.away) .sf-row li, .ld:not(.away) .ld-list li")), href, {timeout: 8000}).then(() => true, () => false), `${name}: ${id} doesn't open`);
+                    expect(await tab.waitForFunction((h) => location.hash === h && !document.documentElement.classList.contains("at-board") && (document.querySelector(".pl-doc").textContent.trim() || document.querySelector(":is(.cabinet, .ls):not([hidden]), .rl:not(.away) .rl-match, .tb:not(.away) .tb-hero img, .sf:not(.away) .sf-row li, .ld:not(.away) .ld-list li, .rp:not(.away) .rp-row li, .nt:not(.away) h3")), href, {timeout: 8000}).then(() => true, () => false), `${name}: ${id} doesn't open`);
                     if(!blocked) {
 
                         expect(await place(tab, place_), `${name}: ${id} doesn't lead to the ${place_}`);
@@ -1534,9 +1566,10 @@ const parts = {
             await tab.mouse.click(third.x + third.w / 2, third.y + third.h / 2);
             expect(await until(tab, () => /^#\/hero\/.+rank=high/.test(location.hash) && seen.file.open), "the one picked doesn't bring their file");
             expect(/Hero/.test(await tab.textContent(".folder-sheet h2")) && (await tab.textContent(".folder-sheet h2")).includes(third.name), "another one's file");
-            const t = await tab.evaluate(() => ({read: seen.file.read - seen.click, open: seen.file.open - seen.click, way: seen.first[0].way, asked: performance.getEntriesByType("resource").filter((r) => /v2\/hero\//.test(r.name)).map((r) => r.startTime - seen.click)}));
+            // (from the moment the page hears of the pick, without the time in which pictures are drawn: that is this machine's doing)
+            const t = await tab.evaluate(() => ({read: seen.file.read - seen.click, open: seen.file.open - seen.click, way: seen.first[0].way, asked: performance.getEntriesByType("resource").filter((r) => /v2\/hero\//.test(r.name)).map((r) => r.startTime - seen.turned - seen.busy(seen.turned, r.startTime))}));
             console.log(`picked: the file can be read after ${(t.read / 1000).toFixed(2)} s, lies open after ${(t.open / 1000).toFixed(2)} s`);
-            expect(t.way < 0.3 && t.asked.length === 1 && t.asked[0] < 300, `the file doesn't start in their hands, or is asked for late: ${JSON.stringify(t)}`);
+            expect(t.way < 0.3 && t.asked.length === 1 && t.asked[0] < 100, `the file doesn't start in their hands, or is asked for late: ${JSON.stringify(t)}`);
             expect(api(asked).length && asked().slice(before).filter((n) => /lineup/.test(n)).length === 0, "the line's numbers are asked for again");
             let still = await rest(tab, 500);
             expect(!still.draws && !still.turns, `an open hero's file keeps the room awake: ${JSON.stringify(still)}`);
@@ -1749,8 +1782,14 @@ const parts = {
             await press("ArrowDown");
             expect(await at() === all[1].id, "the arrow down doesn't go through the matches");
             await press("End");
-            await tab.waitForTimeout(700);
-            expect(await at() === all.at(-1).id && (await film(tab)).at(-1).seen, "End doesn't bring the last match into view");
+            // (it slides there, in as many pictures as this machine draws: how long that takes isn't looked at)
+            const slid = await until(tab, () => {
+
+                const last = document.querySelector(".rl-film li:last-child").getBoundingClientRect(), f = document.querySelector(".rl-film").getBoundingClientRect();
+                return last.bottom > f.top + 2 && last.top < f.bottom - 2;
+
+            });
+            expect(slid && await at() === all.at(-1).id, `End doesn't bring the last match into view: ${await at()}, not ${all.at(-1).id}, ${slid ? "" : "not "}in view`);
             await press("Home");
             await press("ArrowUp");
             expect(await at() === "search", "the arrow up doesn't lead to the match id");
@@ -1861,6 +1900,8 @@ const parts = {
 
                 await tab.evaluate((h) => (location.hash = h), hash);
                 await tab.waitForTimeout(500);
+                // (a name is measured once nothing slides any more)
+                await tab.waitForFunction(() => !document.querySelector(".sf").getAnimations({subtree: true}).some((x) => x.playState === "running"), null, {timeout: 5000}).catch(() => {});
                 const all = await stands(tab), by = hash.includes("slot");
                 expect(all.length === (by ? 4 : 3) && all.some((s) => s.items.length > 1), `${name} ${hash}: ${all.length} shelves`);
                 for(const s of all) {
@@ -2773,7 +2814,7 @@ const parts = {
             // no numbers at all: the map and the lines are there, and it says why nobody else is
             now.missing = /^\/raw\//;
             const bare = await visit("#/board", {more: "&nogl"});
-            expect(await until(bare.tab, () => /No heroes came in/.test(document.querySelector(".tb > p")?.textContent) && document.querySelector(".ms-map").naturalWidth > 0), "without numbers the map table doesn't say why nobody is there");
+            expect(await until(bare.tab, () => /No heroes came in/.test(document.querySelector(".tb > p")?.textContent) && /map|svg/.test(getComputedStyle(document.querySelector(".ms-streets")).backgroundImage)), "without numbers the map table doesn't say why nobody is there");
             now.missing = null;
             await bare.own.close();
             const lost = await open({size: [1000, 625]}, PLAN);
@@ -3371,7 +3412,7 @@ const parts = {
 
         const mb = (gzipSync(fs.readFileSync(path.join(site, "deadlock/engine/index.js"))).length + fs.statSync(path.join(site, "deadlock/engine/index.wasm.gz")).size) / 1e6;
         expect(mb < 5.5, `the engine is ${mb.toFixed(2)} MB gzipped`);
-        console.log(`engine ${mb.toFixed(2)} MB gzipped, the room ${(fs.statSync(path.join(site, "deadlock/web/index.pck")).size / 1000).toFixed(0)} KB`);
+        console.log(`engine ${mb.toFixed(2)} MB gzipped, the room ${(fs.statSync(path.join(site, "deadlock/web/index.pck.gz")).size / 1000).toFixed(0)} KB`);
 
         for(const size of [[1440, 900], [390, 844]]) {
 
@@ -3488,6 +3529,7 @@ const parts = {
             "the room's file missing": {missing: /\/web\//},
             "the room's light missing": {missing: /light\.webp/},
             "a browser that makes pictures up": {noise: true},
+            "a browser without WebGL": {blind: true},
             "a broken engine": {instead: {"index.wasm": "not a program"}},
             "a broken room": {instead: {"index.pck": "not a room"}, patience: true},
             "an engine that hangs": {instead: {"engine/index.js": hang}, patience: true},
@@ -3505,6 +3547,17 @@ const parts = {
                         const got = real.apply(this, a);
                         got.data.forEach((v, i, all) => (all[i] = (i * 97) % 256));
                         return got;
+
+                    };
+
+                });
+            if(fault.blind)
+                await context.addInitScript(() => {
+
+                    const real = HTMLCanvasElement.prototype.getContext;
+                    HTMLCanvasElement.prototype.getContext = function(kind, ...a) {
+
+                        return /webgl/.test(kind) ? null : real.call(this, kind, ...a);
 
                     };
 
@@ -3594,7 +3647,8 @@ const parts = {
                 sent = [];
                 await page.goto(at("#/heroes"));
                 expect(await room(page), `${name}, ${turn} visit: no room`);
-                const t = await page.evaluate(() => ({paper: seen.paper, room: seen.room, memory: seen.memory.buffer.byteLength}));
+                const t = await page.evaluate(() => ({paper: seen.paper, room: seen.room, gl: seen.gl, memory: seen.memory.buffer.byteLength}));
+                expect(t.gl > t.paper - 5, `${name}, ${turn} visit: WebGL is tried ${(t.paper - t.gl).toFixed(0)} ms before the first paper can be read`);
                 const engine = sent.filter((x) => /\/(engine|web)\//.test(x.name)).reduce((n, x) => n + x.bytes, 0);
                 got.push(`${turn}: paper ${(t.paper / 1000).toFixed(1)} s, room ${(t.room / 1000).toFixed(1)} s, ${(engine / 1e6).toFixed(1)} MB fetched`);
                 if(turn === "again")
@@ -3631,6 +3685,107 @@ const parts = {
 
     },
 
+    // where the room's first seconds go
+    async where() {
+
+        // in the page: what the engine asks of WebGL, by name; when each of its steps began and ended
+        const spy = (blind) => {
+
+            const got = window.where = {gl: {}, marks: [], long: []};
+            const mark = window.wmark = (name) => got.marks.push([name, performance.now()]);
+            const P = WebGL2RenderingContext.prototype;
+            for(const name of Object.getOwnPropertyNames(P)) {
+
+                const d = Object.getOwnPropertyDescriptor(P, name);
+                if(typeof d.value !== "function")
+                    continue;
+                const nothing = blind && /^(draw|clear$|blitFramebuffer|generateMipmap)/.test(name);
+                P[name] = function(...a) {
+
+                    const t = performance.now(), out = nothing ? undefined : d.value.apply(this, a), x = got.gl[name] ||= [0, 0];
+                    x[0]++;
+                    x[1] += performance.now() - t;
+                    return out;
+
+                };
+
+            }
+            for(const name of ["compileStreaming", "instantiate"]) {
+
+                const real = WebAssembly[name];
+                WebAssembly[name] = async (...a) => {
+
+                    mark(name + " <");
+                    const out = await real(...a);
+                    mark(name + " >");
+                    return out;
+
+                };
+
+            }
+            let hears = null;
+            Object.defineProperty(window, "room", {configurable: true, get: () => hears, set(r) {
+
+                hears = r;
+                const {hear, listen} = r;
+                r.listen = (f) => (mark("bridge listens"), listen(f));
+                r.hear = (l) => (mark("room: " + JSON.parse(l).is), hear(l));
+
+            }});
+            const frame = window.requestAnimationFrame;
+            window.requestAnimationFrame = (f) => frame((t) => {
+
+                const from = performance.now();
+                f(t);
+                const took = performance.now() - from;
+                if(took > 20)
+                    got.long.push([from, took]);
+
+            });
+
+        };
+        const lines = {pc: [50, 20, 1, 1440, 900], phone: [12, 150, 4, 390, 844]};
+        for(const name of (process.env.LINES || "pc,phone").split(",")) {
+
+            const [down, delay, slower, width, height] = lines[name], context = await browser.newContext({viewport: {width, height}});
+            for(const turn of ["first", "again"]) {
+
+                const page = await context.newPage(), cdp = await context.newCDPSession(page);
+                await cdp.send("Network.enable");
+                await cdp.send("Network.emulateNetworkConditions", {offline: false, latency: delay, downloadThroughput: down * 1e6 / 8, uploadThroughput: 1e6});
+                await cdp.send("Emulation.setCPUThrottlingRate", {rate: slower});
+                await page.addInitScript(count);
+                await page.addInitScript(spy, !!process.env.BLIND);
+                if(process.env.PROFILE) {
+
+                    await cdp.send("Profiler.enable");
+                    await cdp.send("Profiler.setSamplingInterval", {interval: 500});
+                    await cdp.send("Profiler.start");
+
+                }
+                await page.goto(at(process.env.HASH || "#/heroes"));
+                expect(await room(page), `${name}, ${turn}: no room`);
+                if(process.env.PROFILE)
+                    fs.writeFileSync(`${process.env.PROFILE}-${name}-${turn}.cpuprofile`, JSON.stringify((await cdp.send("Profiler.stop")).profile));
+                const t = await page.evaluate(() => ({...window.where, paper: seen.paper, room: seen.room, files: performance.getEntriesByType("resource").filter((r) => /\/(engine|web|pack)\//.test(r.name)).map((r) => [r.name.replace(/.*\/deadlock\/|\?.*/g, ""), r.startTime, r.responseEnd])}));
+                const ms = (n) => String(Math.round(n)).padStart(6);
+                console.log(`\n${name}, ${turn} visit: paper ${ms(t.paper)}, room ${ms(t.room)}`);
+                const all = [...t.files.filter(([n]) => !/heroes|items/.test(n)).flatMap(([n, a, b]) => [[`${n} <`, a], [`${n} >`, b]]), ...t.marks, ...t.long.map(([a, b]) => [`a turn of ${Math.round(b)} ms`, a])].filter(([, a]) => a <= t.room + 1).sort((a, b) => a[1] - b[1]);
+                console.log(all.map(([n, a]) => `${ms(a)}  ${n}`).join("\n"));
+                console.log("WebGL, ms: " + Object.entries(t.gl).filter(([, [, b]]) => b > 5).sort((a, b) => b[1][1] - a[1][1]).map(([n, [k, b]]) => `${n} ${Math.round(b)} (${k})`).join(", ") + `; programs ${t.gl.linkProgram?.[0]}`);
+                // (engine.js keeps the pictures it has read for the next visit)
+                if(turn === "first")
+                    for(let i = 0; i < 15 && !await page.evaluate(() => caches.open("dl-room").then((c) => c.keys()).then((k) => k.length > 1)); i++)
+                        await page.waitForTimeout(1000);
+                await page.close();
+
+            }
+            await context.close();
+
+        }
+
+    },
+
 };
 
 try {
@@ -3638,7 +3793,7 @@ try {
     fs.mkdirSync(shots, {recursive: true});
     await files();
     for(const [name, part] of Object.entries(parts))
-        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall", "reel", "rack", "posters", "dispatch", "typing", "plan", "moment"].includes(name) : process.env.ONLY.split(",").includes(name)) {
+        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall", "reel", "rack", "posters", "dispatch", "typing", "plan", "moment", "where"].includes(name) : process.env.ONLY.split(",").includes(name)) {
 
             const from = Date.now();
             await part();

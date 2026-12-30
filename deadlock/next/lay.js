@@ -22,3 +22,7 @@ export function layOn(el, corners) {
     el.style.transform = `matrix3d(${m.map((v) => +v.toFixed(7))})`;
 
 }
+
+
+// `f`, with the next picture, once no walk is under way: the room may say where a page lies a picture before it says that the walk is over
+export const afterWalk = (f) => requestAnimationFrame(() => (document.body.hasAttribute("data-walk") ? afterWalk(f) : f()));

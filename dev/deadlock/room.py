@@ -2,7 +2,7 @@
 """Builds the Deadlock office's Godot project (deadlock/godot/) for its own small engine (deadlock/engine/).
 
     python3 dev/deadlock/room.py check     script errors, 10 s of the room, then test/run.gd
-    python3 dev/deadlock/room.py build     check, then deadlock/web/index.pck
+    python3 dev/deadlock/room.py build     check, then deadlock/web/index.pck.gz
     python3 dev/deadlock/room.py light     models the still things and works out their light (office3d/, 13 minutes);
                                            `light draft` in one minute, coarse and grainy; `light same` keeps the last light of
                                            this machine: for another tone or skin
@@ -15,6 +15,7 @@ by dev/godot/kit.py, which belongs to the four games and keeps their engine in l
 differ here. The .pck stays in git's history with every build, so build once a goal.
 """
 
+import gzip
 import hashlib
 import json
 import shutil
@@ -54,12 +55,16 @@ def build():
     code, problems = kit.godot(PROJECT, "--export-pack", "Web", str(pck))
     if code or problems or not pck.exists():
         sys.exit("\n".join(problems) or f"the export failed (code {code})")
-    size = pck.stat().st_size
+    # the page unpacks it (next/engine.js): a sixth less to fetch. Without a date, so the same room is the same file
+    packed = WEB / "index.pck.gz"
+    packed.write_bytes(gzip.compress(pck.read_bytes(), 9, mtime=0))
+    pck.unlink()
+    size = packed.stat().st_size
     pictures = sum((WEB / f"{name}.webp").stat().st_size for name in PICTURES)
     if size + pictures > LIMIT:
-        sys.exit(f"index.pck and its pictures are {(size + pictures) / 1e6:.2f} MB, more than {LIMIT / 1e6}")
+        sys.exit(f"index.pck.gz and its pictures are {(size + pictures) / 1e6:.2f} MB, more than {LIMIT / 1e6}")
     (WEB / "made.json").write_text(json.dumps({"from": sources()}, indent=1) + "\n")
-    print(f"the office: built, index.pck is {size / 1e3:.0f} KB, its pictures {pictures / 1e3:.0f} KB. Now: node dev/deadlock/pack.mjs")
+    print(f"the office: built, index.pck.gz is {size / 1e3:.0f} KB, its pictures {pictures / 1e3:.0f} KB. Now: node dev/deadlock/pack.mjs")
 
 
 def blender():

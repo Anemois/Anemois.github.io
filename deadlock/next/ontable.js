@@ -1,7 +1,7 @@
 // What the pages of the map table share (table.js: a plan; matchplay.js: a match), and the wanted wall (ladder.js) with them: the page says where its map
 // lies, the room (godot/stations/) has the table under it, and on a walk tells where the map is to be seen. Without a room, or before it, the map is simply there.
 
-import { layOn } from "./lay.js";
+import { layOn, afterWalk } from "./lay.js";
 import { placeFromHash } from "./address.js";
 
 
@@ -28,7 +28,7 @@ export function onTable(root, map, { is = "map", place = "table", rested = () =>
 
             map.classList.remove("laid");
             map.style.transform = "";
-            requestAnimationFrame(rested);
+            afterWalk(rested);
 
         }
         else

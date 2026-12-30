@@ -21,7 +21,6 @@ export function openReport({ caseFile, turn }) {
     root.innerHTML = `<header class="ls-head sf-head rp-head"><a class="ls-back" href="${ADDRESS.board}" aria-label="Back to the board">←</a><h2 tabindex="-1">${reportTitle()}</h2><nav class="ls-ranks rp-groups" aria-label="Which pros"></nav><nav class="ls-ranks rp-ranges" aria-label="Over how long"></nav></header>` +
         `<div class="rp-page"><div class="rp-top"><p class="rp-order">Most played first</p><ol class="rp-row" aria-label="Whom they play, the most played first"></ol><p class="rp-even"><span></span></p><button type="button" class="ls-step" data-way="-1" aria-label="Back">‹</button><button type="button" class="ls-step" data-way="1" aria-label="Further">›</button></div>` +
         `<div class="rp-more"><section class="rp-wins"></section><div class="rp-habits"></div><section class="rp-all"></section></div></div><div class="ls-none" role="status" hidden></div><footer class="sf-foot"><p></p><a class="ls-list" href="${ADDRESS.projector}">Their matches</a></footer>`;
-    root.style.setProperty("--block", `url("${new URL(window.godot?.rack?.block || "", location.href)}")`);
     document.body.append(root);
     const $ = (s) => root.querySelector(s);
     const page = $(".rp-page"), row = $(".rp-row"), wins = $(".rp-wins"), none = $(".ls-none"), foot = $(".sf-foot p"), steps = root.querySelectorAll(".ls-step");

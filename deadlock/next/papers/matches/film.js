@@ -20,7 +20,7 @@ const long = (s) => `${Math.round(s / 60)} min`;
 // one hero; under them who played them, if it is someone known. The picture comes once the match is in view (`data-src`); a hero newer
 // than our small pictures has the game's own
 const known = (p) => p?.player || (p?.pro ? "Eternus 6" : "");
-const player = (p, i, all) => `<span><img alt="" width="136" height="185" data-src="./web/heroes/${esc(p.slug || "")}.webp" data-else="${esc(p.card || p.icon)}"><b class="${p.player ? "" : "rank"}${known(all[i - 1]) || known(all[i + 1]) ? "" : " wide"}">${esc(known(p))}</b></span>`;
+const player = (p, i, all) => `<span><img alt="" width="136" height="185" data-src="./web/heroes/${esc(p.slug || "")}.avif" data-else="${esc(p.card || p.icon)}"><b class="${p.player ? "" : "rank"}${known(all[i - 1]) || known(all[i + 1]) ? "" : " wide"}">${esc(known(p))}</b></span>`;
 
 
 // `r`: a match as data/reels.js gives it; `from`: the shelf it is on, which Back returns to

@@ -13,7 +13,7 @@ const count = (n, what) => (n ? `${num(n)} ${what}${n === 1 ? "" : what.endsWith
 const listed = (all) => (all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`);
 const slot = (g) => `${g.kind}-${g.id ?? (g.name || "all").toLowerCase().replace(/\W+/g, "-")}`;
 // (a hero newer than our pictures has the game's own, an item newer than the shop's its small white mark)
-const picture = (g, look) => (g.kind === "hero" ? `<img class="hero" src="./web/heroes/${esc(g.slug)}.webp" data-else="${esc(look.hero(g.id).card || look.hero(g.id).icon)}" alt="" width="136" height="185" loading="lazy" decoding="async">`
+const picture = (g, look) => (g.kind === "hero" ? `<img class="hero" src="./web/heroes/${esc(g.slug)}.avif" data-else="${esc(look.hero(g.id).card || look.hero(g.id).icon)}" alt="" width="136" height="185" loading="lazy" decoding="async">`
     : g.kind === "item" ? `<img src="./web/items/${esc(g.slug)}.webp" data-else="${esc(look.item(g.id).icon || "")}" alt="" width="128" height="128" loading="lazy" decoding="async">` : "");
 
 

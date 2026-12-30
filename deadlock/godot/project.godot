@@ -19,6 +19,10 @@ window/size/viewport_height=720
 
 [rendering]
 
+; every thing's depth drawn first is a second program for each material and twice the draw calls, for shaders that cost next to nothing
+driver/depth_prepass/enable=false
+; (nothing to keep it in: a browser gives no compiled shader away, and keeps its own)
+shader_compiler/shader_cache/enabled=false
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=false

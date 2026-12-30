@@ -218,6 +218,7 @@ func _desk() -> void:
 	var cabinet: Node3D = _room.get_node("Cabinet")
 	process_frame.connect(desk._lay)
 	var told := func() -> Dictionary: return _said.filter(func(m: Dictionary) -> bool: return m.is == "case").back()
+	expect(desk._paint.get_shader_parameter("skins") != null, "the folder's leather is gone")
 	for shape: Vector2i in [Vector2i(1440, 900), Vector2i(390, 844), Vector2i(844, 390)]:
 		root.size = shape
 		var sheet := [0.512, 0.06, 0.46, 0.92] if shape.x == 1440 else [0.02, 0.065, 0.96, 0.925]

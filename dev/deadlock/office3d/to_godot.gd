@@ -58,7 +58,8 @@ func _initialize() -> void:
 		thing.owner = root
 	var scene := PackedScene.new()
 	scene.pack(root)
-	var failed := ResourceSaver.save(scene, "res://room/still.scn", ResourceSaver.FLAG_COMPRESS)
+	# (plain: the page unpacks the whole project anyway, and the browser is quicker at it than our engine)
+	var failed := ResourceSaver.save(scene, "res://room/still.scn")
 	print("still.scn: %d things" % root.find_children("*", "MeshInstance3D").size())
 	root.free()
 	quit(failed)

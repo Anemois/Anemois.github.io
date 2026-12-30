@@ -158,7 +158,7 @@ body[data-room="ready"] .tb {
 }
 
 
-.ms-map,
+.ms-streets,
 .ms-ink,
 .ms-posts,
 .ms-pieces {
@@ -168,6 +168,14 @@ body[data-room="ready"] .tb {
     width: 100%;
     height: 100%;
     pointer-events: none;
+
+}
+
+
+/* (dev/deadlock/boardart.py; it travels in the style) */
+.ms-streets {
+
+    background: url("../../web/map.svg") 50% 50% / 100% 100% no-repeat;
 
 }
 

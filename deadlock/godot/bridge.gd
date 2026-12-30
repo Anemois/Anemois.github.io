@@ -18,7 +18,7 @@ extends Node
 ##                   item's, from the shelf, and where the item stands (as in screen); wanted, stood: the same for a player's, from the wanted wall. spots {sheet, cover}: they lie elsewhere now.
 ##                   shut {back, line, reel, item, wanted, stood, cut}: it is put away, `back`: into the drawer (file's `picked` says into which place), `line`:
 ##                   into the hands of that one in the line-up. (go's `wait`: the camera stands still for so long first)
-##   from the room:  ready, arrived {place}, still
+##   from the room:  ready (its first picture is drawn: at the place the page named as the line opened), arrived {place}, still
 ##                   board {at}: where the board lies on the screen, four corners as in papers, [] when it isn't seen; with every
 ##                   picture in which it moved
 ##                   case {sheet, cover, tab, rest, way}: the same as papers for the folder that is open; rest: it lies where the page has
@@ -51,7 +51,17 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		_page = JavaScriptBridge.get_interface("room")
 		_ear = JavaScriptBridge.create_callback(func(args: Array) -> void: hear(args[0]))
+
+
+## Everything in the room is there (main.gd): the page says at once where to stand and what is there to see, so the very first
+## picture is already the one that is wanted, and nothing is drawn or compiled for another.
+func open() -> void:
+	if _page:
 		_page.listen(_ear)
+	var first := _heard
+	_heard = []
+	for message in first:
+		told.emit(message)
 	await RenderingServer.frame_post_draw
 	say("ready")
 

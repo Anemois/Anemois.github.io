@@ -1,0 +1,315 @@
+/* What several objects of the Godot room share when they show a page of their own (reels, plan, rack, ladder, report, notes): the way out of the plain
+   page's rows, the head over them and the line under them. It travels in godot.html's own style with line.css, which has the rest of a head;
+   each object's own style comes in its script and after this (dev/deadlock/pack.mjs). */
+
+.at-station .pl-nav,
+.at-station .as-of {
+
+    display: none;
+
+}
+
+
+.rp,
+.nt {
+
+    position: fixed;
+    inset: 0;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    overflow: clip;
+    color: var(--chalk);
+    font: 600 var(--t-m) / 1.2 var(--display);
+    font-feature-settings: "tnum", "lnum";
+    pointer-events: none;
+    transition: opacity 0.18s;
+
+}
+
+
+:is(.rp, .nt):not(.away) {
+
+    pointer-events: auto;
+
+}
+
+
+:is(.rp, .nt).gone {
+
+    display: none;
+
+}
+
+
+:is(.rp, .nt).away {
+
+    opacity: 0;
+
+}
+
+
+/* (the light on the wall behind the words is turned down) */
+body[data-room="ready"] :is(.rp, .nt)::before {
+
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--night) / 0.34);
+    transition: opacity 0.35s;
+
+}
+
+
+body[data-room="ready"] :is(.rp, .nt):is(.bent, .away)::before {
+
+    opacity: 0;
+
+}
+
+
+:is(.sf, .ld, .rp, .nt) :is(h2, p, ol) {
+
+    margin: 0;
+    padding: 0;
+
+}
+
+
+:is(.sf, .ld, .rp, .nt) :is(a, button, input) {
+
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+
+}
+
+
+:is(.sf, .ld, .rp, .nt) :is(a, button):focus-visible {
+
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+
+}
+
+
+/* ------------------------------------------------------------ above: which price, one item by name */
+
+:is(.sf, .ld, .rp, .nt) .sf-head {
+
+    position: relative;
+    z-index: 3;
+    inset: auto;
+    padding: 0.75rem 1.25rem;
+    background: none;
+    transition: opacity 0.15s;
+
+}
+
+
+:is(.sf, .ld, .rp, .nt) h2 {
+
+    font-size: var(--t-xl);
+    line-height: 1.1;
+    white-space: nowrap;
+    outline: none;
+
+}
+
+
+:is(.sf, .ld, .rp, .nt) h2 em {
+
+    color: var(--chalk-2);
+    font-style: normal;
+
+}
+
+
+:is(.sf, .ld, .rp, .nt) .ls-find input {
+
+    width: 11.5rem;
+    padding-left: 2.6rem;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23161615' stroke-width='3'%3E%3Ccircle cx='10' cy='10' r='6.5'/%3E%3Cpath d='m15 15 6 6'/%3E%3C/svg%3E") 0.75rem 50% / 1.2rem no-repeat;
+    color: var(--ink);
+
+}
+
+
+:is(.sf, .ld, .rp, .nt) .ls-find input:is(:focus, :not(:placeholder-shown)) {
+
+    box-shadow: inset 0 -3px var(--signal);
+
+}
+
+
+:is(.sf, .ld, .rp, .nt) .ls-find input::placeholder {
+
+    color: var(--ink-3);
+
+}
+
+
+:is(.sf, .ld, .rp, .nt) .ls-find input::-webkit-search-cancel-button {
+
+    filter: grayscale(1) brightness(0.4);
+
+}
+
+
+/* ------------------------------------------------------------ below, in words */
+
+.sf-foot {
+
+    position: relative;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    height: 2.5rem;
+    padding: 0 1.25rem;
+    background: rgb(var(--night) / 0.8);
+    font-size: var(--t-s);
+    transition: opacity 0.15s;
+
+}
+
+
+.sf-foot p {
+
+    overflow: hidden;
+    color: var(--chalk-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+}
+
+
+.sf-foot p b {
+
+    margin-right: 0.5em;
+    color: var(--chalk);
+    font-weight: 600;
+
+}
+
+
+.sf-foot .ls-list {
+
+    flex: none;
+    padding: 0.2rem 0 0;
+
+}
+
+
+.rl-hero {
+
+    box-sizing: border-box;
+    width: 9.5rem;
+    height: 2.75rem;
+    padding: 0 0.6rem;
+    border: 0;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.12);
+    color: var(--chalk);
+    font: inherit;
+    outline: none;
+
+}
+
+
+.rl-hero option {
+
+    background: #1c1c1d;
+    color: var(--chalk);
+
+}
+
+
+/* (chosen: the film is only part of what there is) */
+.rl-hero.on {
+
+    box-shadow: inset 0 -3px var(--signal);
+
+}
+
+
+@media (max-width: 1320px) {
+
+    :is(.sf, .ld, .rp, .nt) .sf-head {
+
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        row-gap: 0.25rem;
+
+    }
+
+}
+
+
+@media (max-width: 639px) {
+
+    :is(.sf, .ld, .rp, .nt) .sf-head {
+
+        gap: 0.35rem 0.75rem;
+        padding: 0.5rem 0.75rem 0.35rem;
+
+    }
+
+
+    :is(.sf, .ld, .rp, .nt) h2 {
+
+        font-size: 1.25rem;
+
+    }
+
+
+    :is(.sf, .ld, .rp, .nt) h2 em {
+
+        display: block;
+        font-size: var(--t-s);
+
+    }
+
+
+    :is(.sf, .ld, .rp, .nt) .ls-find input {
+
+        width: 8.5rem;
+        padding: 0 0.4rem 0 2.1rem;
+        background-position: 0.55rem 50%;
+        font-size: 1rem;
+
+    }
+
+
+    .sf-foot {
+
+        height: 2.5rem;
+        padding: 0 0.75rem;
+
+    }
+
+
+    .sf-foot p {
+
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        font-size: 0.8125rem;
+        line-height: 1.15;
+        white-space: normal;
+
+    }
+
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    :is(.rp, .nt),
+    :is(.rp, .nt) * {
+
+        animation: none !important;
+        transition: none !important;
+
+    }
+
+}

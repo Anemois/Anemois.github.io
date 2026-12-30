@@ -29,8 +29,6 @@ const canRoom = () => !!(window.WebGL2RenderingContext && window.DecompressionSt
 // whether this browser can draw WebGL at all, without keeping the test context
 function hasWebGL() {
 
-    if(new URLSearchParams(location.search).has("nogl"))
-        return false;
     try {
 
         const c = document.createElement("canvas");
@@ -46,6 +44,34 @@ function hasWebGL() {
     }
 
 }
+
+
+// Did this engine and this room start here before? Then the browser most likely still has their files. If not, they are fetched as the first time (engine.js)
+const HERE = "dl-engine", nameOf = (files) => `${files.wasm} ${files.pck}`;
+const engineHere = (files) => {
+
+    try {
+
+        return localStorage.getItem(HERE) === nameOf(files);
+
+    }
+    catch {
+
+        return false;
+
+    }
+
+};
+const keepEngine = (files) => {
+
+    try {
+
+        localStorage.setItem(HERE, nameOf(files));
+
+    }
+    catch { /* asked for again later than it could be */ }
+
+};
 
 
 // This script comes as soon as it can, to ask for the numbers. The rest waits for the page and its styles,
@@ -68,8 +94,9 @@ async function start() {
 
     }});
     window.officeData = caseFile.info;
-    // godot.html: the plain page's papers, with the Godot room behind them once the first one is typed
-    const has3D = hasWebGL(), godot = has3D && window.godot, with3D = has3D && !godot;
+    // godot.html: the plain page's papers, with the Godot room behind them once the first one is typed. The first WebGL of a page starts
+    // the browser's drawing (0.35 s on a slow machine), so there it is tried only once the papers are there
+    const wants3D = !new URLSearchParams(location.search).has("nogl"), godot = wants3D && window.godot, with3D = wants3D && !godot && hasWebGL();
     const drawing = with3D ? part(() => import("./inroom.js")) : part(() => import("./plain.js"));
     drawing.catch(() => {});
     await pageReady();
@@ -100,7 +127,18 @@ async function start() {
 
         await flat();
         if(godot && canRoom())
-            shown.typed.then(() => part(() => import("./bridge.js"))).then((m) => m.openRoom({host, files: godot, whole: shown.whole, pages: shown, caseFile})).catch((e) => {
+            // The engine and the room are asked for once the first paper can be read, so they never hold it up, and before the script
+            // that starts them is here. Who has them from an earlier visit (engineHere) asks no line for them: then it is at once, and beside
+            // the paper they are unpacked. The engine itself waits for the whole paper in any case (bridge.js)
+            (engineHere(godot) ? Promise.resolve({cache: "only-if-cached", mode: "same-origin"}) : shown.typed.then(() => ({priority: "low"}))).then((how) => {
+
+                const coming = Object.fromEntries(["wasm", "pck", "light", "skins"].map((k) => [k, fetch(godot[k], how)]));
+                Object.values(coming).forEach((x) => x.catch(() => {}));
+                if(how.priority && !hasWebGL())
+                    throw new Error("no WebGL");
+                return part(() => import("./bridge.js")).then((m) => m.openRoom({host, files: godot, coming, whole: shown.whole, pages: shown, caseFile}));
+
+            }).then(() => keepEngine(godot)).catch((e) => {
 
                 console.warn("no room:", e.message);
                 shown.desk?.close();

@@ -64,38 +64,6 @@
 }
 
 
-.rl-hero {
-
-    box-sizing: border-box;
-    width: 9.5rem;
-    height: 2.75rem;
-    padding: 0 0.6rem;
-    border: 0;
-    border-radius: 4px;
-    background: rgb(255 255 255 / 0.12);
-    color: var(--chalk);
-    font: inherit;
-    outline: none;
-
-}
-
-
-.rl-hero option {
-
-    background: #1c1c1d;
-    color: var(--chalk);
-
-}
-
-
-/* (chosen: the film is only part of what there is) */
-.rl-hero.on {
-
-    box-shadow: inset 0 -3px var(--signal);
-
-}
-
-
 .rl :is(input, select, a, button):focus-visible {
 
     outline: 2px solid var(--signal);

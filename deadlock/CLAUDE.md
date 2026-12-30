@@ -14,9 +14,9 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | --- | --- |
 | `index.html`, `next/app.js` | The page and its start: numbers, then the room or the plain page. |
 | `next/inroom.js`, `next/address.js` | The room: addresses (`#/hero/lash?rank=high`), Back and Escape, every object joined up. |
-| `next/plain.js` | The same documents without 3D (`?nogl`, or no WebGL). |
+| `next/plain.js`, `next/flat.js` | The same documents without 3D (`?nogl`, or no WebGL). `flat.js`: the papers that only `index.html` shows this way; `godot.html` has pages of their own for them. |
 | `next/kinds.js`, `next/parts.js` | The four kinds of file (player, hero, match, item), each a script that comes when it is needed. |
-| `pack/` | What the page really loads: `next/` in ten files, made by `dev/deadlock/pack.mjs`. |
+| `pack/` | What the two pages really load: `next/` in a few files each, made by `dev/deadlock/pack.mjs`. |
 | `next/first.js`, `next/casefile.js` | The numbers, for every room: `first.js` asks for the address's files before the other scripts are in, `casefile.js` gives each screen a view of its own files and holds the API client. |
 | `next/*room.js`, `next/*desk.js`, `drawer`, `heroline`, `maptable`, `matchtable` | One file per object: joins its data, its paper and its place in the room. |
 | `next/cases.js`, `next/data/cases.js` | The files a visitor opened lately, in the rack on the desk (`dl-recent-cases` in localStorage, the flat site's own list). |
@@ -29,7 +29,7 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `next/lineup.js` | The Godot room's line-up: who stands where, names, rates and pictures, what is pressed. (`heroline.js` and `linehands.js` are the three.js room's.) |
 | `next/reels.js`, `next/papers/matches/film.js`, `next/css/reels.css` | The match projector of `godot.html`, a script of its own ("reels" in `pack/`). (`reelroom.js` and `papers/matches/screen.js` are the three.js room's.) |
 | `next/table.js`, `next/mapsheet.js`, `next/papers/plan.js`, `next/papers/mapsheet.js`, `next/css/plan.css` | The map table of `godot.html`, a script of its own ("table" in `pack/`). `mapsheet.js` is the map with heroes, lines and structures and knows nothing of plans: a match that plays there uses it too. (`maptable.js`, `matchtable.js` and `css/table.css` are the three.js room's.) |
-| `next/matchplay.js`, `next/papers/matchplay.js`, `next/match/play.js`, `next/crowd.js`, `next/css/matchplay.css` | A match on that table (its file's Board), a script of its own ("play" in `pack/`, which brings "table" with it). `ontable.js`: what both pages of the table share. |
+| `next/matchplay.js`, `next/papers/matchplay.js`, `next/match/play.js`, `next/crowd.js`, `next/css/matchplay.css` | A match on that table (its file's Board), in the table's script ("table" in `pack/`). `ontable.js`: what both pages of the table share. |
 | `next/shelf.js`, `next/data/shelf.js`, `next/papers/shelf.js`, `next/css/rack.css` | The item shelf of `godot.html`, a script of its own ("shelf" in `pack/`). (`shelfroom.js`, `papers/items.js` and `css/shelf.css` are the three.js room's; the full list is still `papers/items.js`.) |
 | `next/ladder.js`, `next/data/ladder.js`, `next/papers/ladder.js`, `next/css/ladder.css` | The wanted wall of `godot.html` (the leaderboard), a script of its own ("ladder" in `pack/`). (`wantedroom.js`, `papers/wanted.js` and `css/wanted.css` are the three.js room's; `data/wanted.js` is both's.) |
 | `next/report.js`, `next/papers/report.js`, `next/css/report.css` | The pros' report of `godot.html`, a script of its own ("report" in `pack/`). (`wireroom.js` and `papers/pro.js` are the three.js room's; `data/pro.js` is both's.) |
@@ -39,7 +39,7 @@ paper. Read `lessons.md` in this folder before changing anything here.
 | `next/match/` | The match analysis, split by question; `analyse.js` joins it. No DOM. |
 | `next/papers/` | Data in, HTML out. No 3D. |
 | `next/office/` | The room: camera, light, objects (`stations/`), dust, sounds. |
-| `next/css/` | One file per part; `phone.css` and `plain.css` last. `room.css`: what only the Godot room's objects need, a file of its own (`pack/objects.*.css`) that comes with the room; `godot.css`: what `godot.html` holds itself. |
+| `next/css/` | One file per part; `phone.css` and `plain.css` last. `stations.css`: what several objects of the Godot room share, in the page's own style. Each object's own style travels in its script (`with` in `pack.mjs`), its small pictures in the style; `room.css` is all of them together, for `?src`. `godot.css`: the board and the desk. |
 | `godot.html`, `godot/`, `web/`, `engine/` | The office in Godot, being built, linked from nowhere: see below. |
 | `core.js`, `compile.mjs`, `store.js`, `samples.js`, `files.js`, `answers.js`, `hourly.mjs` | The hourly data job. `core.js` is also what the office shares with it. |
 | `dlns-players.json` | The Deadlock Night Shift Steam accounts. |
@@ -69,7 +69,7 @@ then don't change it and don't import from it in `next/`.
 
 ## The packed files
 
-A visitor gets `pack/`, not `next/`: four to six files before the first paper.
+A visitor gets `pack/`, not `next/`: at most six files and 130 KB before the first paper.
 **After any change in `next/` run `node dev/deadlock/pack.mjs`**; `dev/check.mjs`
 fails until then, and after a merge that touched `next/` on both sides. `?src`
 opens the sources unpacked.
@@ -82,13 +82,22 @@ opens the sources unpacked.
   prints (`MODULES=1` says what is in each file): one import can pull the
   match analysis into the start. That is why `data/matchaddress.js` stands
   apart from `matchfile.js`.
-- A new page part needs a line in `PARTS` of `pack.mjs`.
+- A new page part needs a line in `BOOKS` of `pack.mjs`. The two pages are packed apart, so neither carries what only the other opens (`never`).
+- `godot.html` holds its own style (`page-style`), without the rules that nothing on it uses (`dev/deadlock/unused.mjs` goes by the words in its scripts;
+  `UNUSED=1` lists what went). It understands a class put together from its beginning (`tone-${x}`); put together any other way, its rules are lost.
 
 ## The Godot room
 
 `godot.html` is the board on the wall as the menu, and the plain page's papers, with the room of `godot/` behind them. `next/engine.js` fetches and starts our own small engine
 (`engine/`, made by `dev/deadlock/engine/build.sh`), `next/bridge.js` and `godot/bridge.gd` are the two ends of the line between page and room.
 
+- **How the room starts, and what it may not do.** The first picture has to be the right one: the page tells the room where to stand and what is there before anything is drawn (`open()` in
+  `bridge.gd`, `begin` in `bridge.js`), as every other place first costs a second set of shaders. The first WebGL of a page takes the browser 0.05 to 0.35 s, so nothing may ask for it before the
+  first paper is typed (`hasWebGL` in `app.js`). A repeat visit takes the engine from the browser's own store at once (`dl-engine`) and the read pictures from `dl-room` (Cache API, `engine.js`).
+  `Lineup`, `Projector` and `Desk` have no script in `room.tscn`: `_late` in `main.gd` reads it when it is needed, or right after the first picture (scripts are read slowly there).
+  `ONLY=where node dev/deadlock/godot.mjs` shows where the time goes (`HASH=`, `LINES=`, `PROFILE=`).
+- **The engine lacks what the room never used** (`dev/deadlock/engine/trim.py`, `office.classes.json`): no text in the room, no animation players, particles or sky, and no methods for scripts on
+  many classes. The browser's console names what is missing ("nonexistent function"); `room.py check` runs the whole Godot and doesn't. Then take the class off the list and run `build.sh`.
 - **What stands still has its light painted on.** `dev/deadlock/office3d/` puts it together (`things.py`), lights it (`lights.py`)
   and works the light out once (`bake.py`, Blender as a Python package): `python3 dev/deadlock/room.py light draft`
   takes a minute and is grainy, `room.py light` is the real one (13 minutes on 4 cores: look at a draft first). It writes `godot/room/still.scn`, `web/light.webp` and
@@ -96,7 +105,7 @@ opens the sources unpacked.
   draw call a piece. The page unpacks the two pictures (`engine.js`), as our engine can't read .webp.
 - **Its surfaces and furniture are scans** (`scans.py`, fetched by `assets.py`, listed in `ASSETS.md`), never drawn. A surface repeats and holds only how
   much lighter or darker than its middle a point is; a model has its own picture in a layer and is cut down by `Room.model` (a thousand triangles
-  are about 24 KB of index.pck). Bumps and creases are painted into both. What is looked at from near (a desk's top) gets a surface instead of the model's coarse picture (`other=`).
+  are about 24 KB of the room). Bumps and creases are painted into both. What is looked at from near (a desk's top) gets a surface instead of the model's coarse picture (`other=`).
   A lamp's light starts under its glass, which would hold it back. The order of the layers (`skins.NAMES`) is also in `still.gdshader` (`MODELS`, `CARDS`).
 - **The board is a page first.** The room only has the empty linen board; its eight leads are the page's own (`papers/clues.js`,
   `css/board.css`), written into the page before any script. `next/boardplan.js` says how large the board is and how it is looked at: the
@@ -170,9 +179,9 @@ opens the sources unpacked.
 - The timeline has the winner over the line, as the file's first screen, and light and dark for the teams, as the map. Red there is only the stretch that decided it. The second goes into the address once the hand rests (`keep`): browsers count how often it is written.
 - A plan is kept as ever (`data/plan.js`, `dl-board-v1`). New is only `off: 1` for a hero beside the map; the older boards don't know it and show them in their row.
 - For a finger: `phone.css` makes every button 40 px high with `!important` (a piece on the map has to undo that, or it isn't where it stands), and the browser drops a click that comes right after a pull, so a tool is taken on `pointerdown`.
-- **Many heroes at once** come from `web/heroes/<slug>.webp` (4 KB each, the game's own are 54); a large one from `web/heroes/large/` (12 KB, as wide as the game's). After a new hero: `python3 dev/deadlock/boardart.py heroes`; until then the page takes the game's picture.
+- **Many heroes at once** come from `web/heroes/<slug>.avif` (2.6 KB each, the game's own are 54; the page falls back to those, as for a browser without AVIF); a large one from `web/heroes/large/` (12 KB, as wide as the game's). After a new hero: `python3 dev/deadlock/boardart.py heroes`; until then the page takes the game's picture.
 - **The item shelf** (`next/shelf.js`, `godot/stations/shelf/`) is a page first too (`rack` in `plain.js`). Shelves, stones and items are HTML, so a shelf slides under a finger by the browser's own scrolling and wakes no engine; the steel and
-  the stone are two photographs of scanned surfaces (`office3d/shelf.py`, `python3 dev/deadlock/room.py shelf`, half a minute: `web/shelf-*.webp`), the wall is the room's. It tells the room where the shelves are (`rack`) and is told on a walk where they are to be seen; the folder comes from
+  the stone are two photographs of scanned surfaces (`office3d/shelf.py`, `python3 dev/deadlock/room.py shelf`, half a minute: `web/shelf-*.webp`, then `pack.mjs`, as they travel in the style), the wall is the room's. It tells the room where the shelves are (`rack`) and is told on a walk where they are to be seen; the folder comes from
   where the picked item stands (`item`, `stood` in `open` and `shut`).
 - **What stands there** is `rackOf` (`data/shelf.js`): one price with a shelf for each type (no price in the address: 6,400), or one type with a shelf for each price; a shelf's name leads from one to the other. Never sort or measure items of two prices against each other: the team that is
   ahead can afford more, so dearer items always look better. The red line is as high on all shelves of one price, and a point of win rate is as high everywhere (`spanOf`). Everything hangs on a shelf's height, set in one place (`measure`).
@@ -188,7 +197,7 @@ opens the sources unpacked.
 - **Patch notes come from `/v2/patches`**: Steam's news whole (the 10 newest) and the forum's cards, which end after about 500 letters (`cut`). `/v1/patches` has only the cards, so never go back to it. `answers.js` keeps Steam's older posts, as the feed forgets them. A patch of more than 60 lines has
   them in `patch/<time>` (`LONG` in `data/patches.js`), and the list only their number. The newest patch is the newest that changes something (`firstOf`): news is in the list and never opened by itself. `sortPatch` (`data/patchnotes.js`) says whom a line is about; what it can't place stands under "the rest", never left out.
 - Only a patch's name is typed, in space it has from the start, with every line there already: nobody waits for a text.
-- `css/room.css` is asked for through `objectStyles` (`styles.js`): once, by the room or by a station that is a page before it.
+- With `?src`, `css/room.css` is asked for through `objectStyles` (`styles.js`); packed, there is nothing to ask for.
 - **Part of a scan in a surface of ours**: `Room.piece_of` takes some of a model's shape and puts every point where it is told, so its middle can be drawn out (`fitting` in `things.py`: one
   brass pull for a wide card and for small ones). It is sharp from near, where a model's own small picture isn't.
 - **What moves** is a node of its own under `room.tscn` with an ordinary material, on layer 2: the lamps under `Lamps` shine only there, as
