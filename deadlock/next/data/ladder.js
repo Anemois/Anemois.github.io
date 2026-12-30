@@ -1,4 +1,4 @@
-// The wanted wall of godot.html (ladder.js): what a name needs to be read, and who a typed name finds. The ladder itself: wanted.js. No DOM.
+// The wanted wall of index.html (ladder.js): what a name needs to be read, and who a typed name finds. The ladder itself: wanted.js. No DOM.
 
 import { PAGE } from "./wanted.js";
 

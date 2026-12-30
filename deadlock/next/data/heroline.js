@@ -38,7 +38,7 @@ function weekChange({ trend, weeks }, hero) {
 }
 
 
-// what the address asks for. `list`: the paper is out. Today's page always shows its table, so an
+// what the address asks for. `list`: the paper is out. The flat site always shows its table, so an
 // old address that sorts it opens the paper.
 export function lineState(query) {
 

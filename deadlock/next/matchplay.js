@@ -1,4 +1,4 @@
-// A match on the map table of godot.html: the Board of its file. Everyone stands where they stood at a second of the match, and under the map lies
+// A match on the map table of index.html: the Board of its file. Everyone stands where they stood at a second of the match, and under the map lies
 // the whole match as one timeline, which goes to any moment with one press. Like the plan (table.js) it is a page of its own accord, with a room or
 // without; the room has only the table under it, and no picture of the match wakes the engine.
 //

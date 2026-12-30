@@ -1,4 +1,4 @@
-// What is written in the patch notes of godot.html (notes.js): every patch by its day, and the one that is open on a sheet, sorted by whom it changes.
+// What is written in the patch notes of index.html (notes.js): every patch by its day, and the one that is open on a sheet, sorted by whom it changes.
 // Data in (data/patches.js, data/patchnotes.js), HTML out.
 
 import { esc, num } from "./file/parts.js";

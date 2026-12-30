@@ -1,4 +1,4 @@
-// The Godot room behind the papers (deadlock/godot.html), in a real headless browser with 3D in software:
+// The Godot room behind the papers (deadlock/index.html), in a real headless browser with 3D in software:
 //   - a paper is typed first, then the engine is fetched, then the room fades in behind it: grey, and lit,
 //   - words go both ways: another address walks the camera (cut with reduced motion), the room says it arrived,
 //   - nothing is drawn while nothing moves, and Godot's loop stands still; another window size draws again,
@@ -26,6 +26,7 @@
 //   ONLY=still node dev/deadlock/godot.mjs      no test: takes the board's still pictures (deadlock/web/still-*.webp) with the room as it is;
 //                                           after every `room.py build`, with pack.mjs before and after
 //   node dev/deadlock/godot.mjs             about a minute; pictures in /tmp/office-shots (SHOTS=)
+//   ONLY=addresses node dev/deadlock/godot.mjs   every link that ever led here, with the room and without (FLAT=, SIZES=, HALF=, AT=)
 //   ONLY=room|cabinet|lineup|film|table|shelf|wanted|report|notes|match|desk|rest|touch|air|frames|faults|line node ...  one part; found: from the last letter of a name to its folders; line: seconds to the first picture, and the memory it takes
 //   ONLY=phones node dev/deadlock/godot.mjs    no test: every screen by touch at 390 px, and what is too small, cut off or faint there (SIZES=; HASH="#/heroes|#/items" for some; NOGL=1; WHOLE=1: pictures
 //                                           down to the end; FILES= and REAL=1 PLAYER= MATCH= for real numbers)
@@ -46,6 +47,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {brotliCompressSync, constants, gzipSync} from "node:zlib";
 import {BOARD} from "../../deadlock/next/boardplan.js";
+import {ADDRESSES} from "./addresses.mjs";
 import {realArt} from "./heroart.mjs";
 import {LEADS} from "../../deadlock/next/leads.js";
 import {CLUES} from "../../deadlock/next/papers/clues.js";
@@ -76,10 +78,11 @@ const zipped = new Map();
 const small = (file, body) => zipped.get(file) || zipped.set(file, brotliCompressSync(body, {params: {[constants.BROTLI_PARAM_QUALITY]: 5}})).get(file);
 const server = http.createServer(async (req, res) => {
 
-    const name = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    const name = decodeURIComponent(new URL(req.url, "http://x").pathname).replace(/\/$/, "/index.html");
     while((now.slow && name.startsWith("/api/")) || (now.late && name.startsWith("/raw/")) || (now.held && name.includes("/engine/")))
         await wait(50);
-    if(name === "/api/v1/players/steam-search") {
+    // (the fake API knows one player by name itself: addresses.mjs)
+    if(name === "/api/v1/players/steam-search" && !/search_query=Test(%20|\+)Pro/.test(req.url)) {
 
         const q = new URL(req.url, "http://x").searchParams.get("search_query");
         searched.push({q, t: Date.now()});
@@ -136,7 +139,7 @@ const server = http.createServer(async (req, res) => {
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
-const at = (hash, more = "") => `${base}/deadlock/godot.html?data=${base}/raw/snapshot.json&api=${base}/api${more}${hash}`;
+const at = (hash, more = "") => `${base}/deadlock/index.html?data=${base}/raw/snapshot.json&api=${base}/api${more}${hash}`;
 
 
 const mockPort = 9100 + Math.floor(Math.random() * 100);
@@ -274,6 +277,8 @@ async function visit(hash, {size = [1440, 900], more = "", context, pictures = f
     const tab = await own.newPage();
     const errors = [];
     tab.on("pageerror", (e) => errors.push(e.message));
+    // what our small engine lacks, or draws nothing for, is only told here (once each: a broken picture says it thousands of times)
+    tab.on("console", (m) => /GL_INVALID|nonexistent function/i.test(m.text()) && errors.length < 5 && errors.push(m.text().replace(/^\[.*?\] ?/, "").slice(0, 200)));
     await tab.addInitScript(count);
     if(!air)
         await tab.addInitScript(() => (window.officeAir = {never: true}));
@@ -525,6 +530,7 @@ const parts = {
             await own.close();
             const file = path.join(site, `deadlock/web/still-${shape}.webp`);
             fs.writeFileSync(file, Buffer.from(picture, "base64"));
+            expect(fs.statSync(file).size > 10000, `still-${shape}.webp is so small that the room must be black`);
             console.log(`still-${shape}.webp ${(fs.statSync(file).size / 1000).toFixed(0)} KB, ${px(still[0])} x ${px(still[1])}`);
 
         }
@@ -3788,6 +3794,113 @@ const parts = {
     },
 
     // not a test of this machine's speed: the pictures are drawn in software
+    // Every link that ever led to the Deadlock tab (addresses.mjs), each opened on a page of its own: with the room and without it, wide and on a phone.
+    // FLAT=1: only without the room, 0: only with it; SIZES=390x844; AT=match: only some; HALF=1 or 2: every other one; SHOOT=1: a picture of each
+    async addresses() {
+
+        const seenBy = new Map(), all = ADDRESSES.filter((a, i) => (a.at ?? a.page).includes(process.env.AT || "") && (!process.env.HALF || i % 2 === process.env.HALF % 2));
+        // (a name that several accounts have leads to the search for it; the flat site left it out)
+        const firsts = (tab, css, from = 0) => tab.evaluate(([css, from]) => [...document.querySelectorAll(css)].slice(from).map((e) => (e.dataset.href || e.getAttribute("href")).split("?")[0]).filter((x) => !x.startsWith("#/players/")).slice(0, 8).join(), [css, from]);
+        // what the flat site lists there
+        const listed = (a) => seenBy.get(a.at) || seenBy.set(a.at, (async () => {
+
+            const tab = await browser.newPage();
+            await tab.goto(`${base}/deadlock/old.html?data=${base}/raw/snapshot.json&api=${base}/api${a.at}`);
+            await tab.waitForSelector(a.same[0], {timeout: 30000}).catch(() => {});
+            const got = await firsts(tab, a.same[0]);
+            await tab.close();
+            return got;
+
+        })()).get(a.at);
+        // In the page: all of it that is missing
+        const look = (want) => {
+
+            const seen = (e) => !e.closest("[hidden], .away, .gone") && getComputedStyle(e).visibility !== "hidden", all = (css) => [...document.querySelectorAll(css)].filter(seen), miss = [];
+            const {dataset} = document.body, words = (e) => e.textContent.trim().replace(/\s+/g, " ");
+            if(location.hash !== want.hash || !/\/deadlock\/(index\.html)?$/.test(location.pathname))
+                miss.push(`the address is ${location.pathname}${location.hash}`);
+            if(want.flat ? dataset.room === "ready" : dataset.room !== "ready" || dataset.at !== want.place || document.body.hasAttribute("data-walk"))
+                miss.push(`the room is ${dataset.room} at ${dataset.at}`);
+            if(["loading"].includes(dataset.data) || dataset.file === "loading")
+                miss.push("it is still loading");
+            if(want.sees && !new RegExp(want.sees, want.flags).test(document.body.innerText))
+                miss.push(`it doesn't show ${want.sees}`);
+            if(want.on && !all("[aria-current]").some((e) => words(e) === want.on))
+                miss.push(`"${want.on}" isn't the one marked (${all("[aria-current]").map(words)})`);
+            if(want.picked && !all("select").some((e) => e.value === want.picked || words(e.selectedOptions[0]) === want.picked))
+                miss.push(`"${want.picked}" isn't picked`);
+            if(want.clock && !document.body.innerText.includes(want.clock))
+                miss.push(`the clock isn't at ${want.clock}`);
+            if(want.link && !all("a").some((e) => (e.getAttribute("href") || "").startsWith(want.link)))
+                miss.push(`nothing leads to ${want.link}`);
+            if(want.holds && !all("button").some((e) => e.dataset.id === String(want.holds)))
+                miss.push(`${want.holds} isn't among the folders`);
+            if(want.slip != null && [...document.querySelectorAll(".nt-list li")].findIndex((e) => e.querySelector("[aria-current]")) !== want.slip)
+                miss.push(`patch ${want.slip} isn't the open one`);
+            if(!document.querySelector('#plain:not([hidden]), #clues'))
+                miss.push("there is nothing");
+            const back = [...document.querySelectorAll("a[href]")].map((e) => e.getAttribute("href")).filter((x) => /(old|office|godot|player)\.html/.test(x));
+            if(back.length)
+                miss.push(`it leads to an older page: ${back.slice(0, 3)}`);
+            if(document.documentElement.scrollWidth > innerWidth + 1)
+                miss.push("the page slides sideways");
+            return miss;
+
+        };
+        for(const flat of process.env.FLAT ? [process.env.FLAT === "1"] : [true, false])
+            for(const size of (process.env.SIZES || "1440x900,390x844").split(",").map((x) => x.split("x").map(Number)))
+                // (the pages that send one on drop what they are asked, "?nogl" too)
+                await inTurns(flat ? 4 : 2, all.filter((a) => !flat || a.at != null).map((a) => async () => {
+
+                    const it = {...a, ...a.now}, what = `${size[0]} px${flat ? ", no room" : ""}: ${a.at ?? a.page}`, own = await browser.newContext({viewport: {width: size[0], height: size[1]}, hasTouch: size[0] < 500});
+                    const tab = await own.newPage(), errors = [];
+                    tab.on("pageerror", (e) => errors.push(e.message));
+                    await tab.addInitScript(count);
+                    await tab.addInitScript(() => (window.officeAir = {never: true}));
+                    // a page that is opened as a visitor does finds the numbers where they really are
+                    await tab.route(/^https:\/\/(api\.deadlock-api\.com|raw\.githubusercontent\.com)\//, async (route) => {
+
+                        const q = route.request(), to = q.url().replace(/^https:\/\/api[^/]+/, base + "/api").replace(/^https:\/\/raw.*?\/deadlock-data/, base + "/raw");
+                        const got = await fetch(to, {method: q.method(), body: q.postData() || undefined});
+                        await route.fulfill({status: got.status, headers: {"access-control-allow-origin": "*", "content-type": "application/json"}, body: await got.text()}).catch(() => {});
+
+                    });
+                    await tab.goto(a.at != null ? at(a.at, flat ? "&nogl" : "") : `${base}/deadlock/${a.page}`).catch(() => {});
+                    const want = {hash: a.to ?? a.at, place: a.place, sees: it.sees?.source, flags: it.sees?.flags, on: it.on, picked: it.picked, clock: it.clock, slip: it.slip, link: it.link, holds: it.holds, flat};
+                    await tab.waitForFunction(`(${look})(${JSON.stringify(want)}).length === 0`, null, {timeout: 40000, polling: 200}).catch(() => {});
+                    // and still so once late answers are in
+                    await tab.waitForTimeout(500);
+                    const miss = await tab.evaluate(look, want);
+                    expect(!miss.length && !errors.length, `${what}: ${[...miss, ...errors].join("; ")}`);
+                    if(a.same) {
+
+                        const [was, is] = [await listed(a), await firsts(tab, a.same[2], a.from)];
+                        expect(was && was === is, `${what}: the flat site lists ${was}, this page ${is}`);
+                        // (the whole ladder is one list now: a later page of it is the place it is pulled to)
+                        if(a.from)
+                            expect(await tab.evaluate(([css, from]) => { const r = document.querySelectorAll(css)[from].getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }, [a.same[2], a.from]), `${what}: number ${a.from + 1} isn't in view`);
+
+                    }
+                    if(process.env.SHOOT)
+                        await tab.screenshot({path: path.join(shots, `address-${size[0]}${flat ? "-plain" : ""}-${(a.at ?? a.page).replace(/[^a-z0-9]+/gi, "-").slice(0, 60)}.png`)});
+                    await own.close();
+
+                }));
+        // the site's own menu leads here, and there is a way back to it
+        if(!process.env.AT && process.env.FLAT !== "0") {
+
+            const tab = await browser.newPage();
+            await tab.goto(`${base}/index.html`);
+            await tab.click('.nav a[href="./deadlock/index.html"]');
+            expect(await tab.waitForSelector(".clue", {timeout: 20000}).then(() => true, () => false), "the site's menu doesn't open the board");
+            await tab.locator('a[href="../index.html"]:visible').first().click({timeout: 5000}).catch(() => {});
+            expect(new URL(tab.url()).pathname === "/index.html", `no way back from the board to the site: ${tab.url()}`);
+            await tab.close();
+
+        }
+
+    },
+
     async line() {
 
         for(const [name, [down, delay, slower]] of Object.entries({"a PC at 50 Mbit/s": [50, 20, 1], "a phone at 12 Mbit/s, CPU 4 times slower": [12, 150, 4]})) {
@@ -4103,7 +4216,7 @@ const parts = {
                 console.log("WebGL, ms: " + Object.entries(t.gl).filter(([, [, b]]) => b > 5).sort((a, b) => b[1][1] - a[1][1]).map(([n, [k, b]]) => `${n} ${Math.round(b)} (${k})`).join(", ") + `; programs ${t.gl.linkProgram?.[0]}`);
                 // (engine.js keeps the pictures it has read for the next visit)
                 if(turn === "first")
-                    for(let i = 0; i < 15 && !await page.evaluate(() => caches.open("dl-room").then((c) => c.keys()).then((k) => k.length > 1)); i++)
+                    for(let i = 0; i < 15 && !await page.evaluate(() => caches.open("dl-room-2").then((c) => c.keys()).then((k) => k.length > 1)); i++)
                         await page.waitForTimeout(1000);
                 await page.close();
 
@@ -4121,7 +4234,7 @@ try {
     fs.mkdirSync(shots, {recursive: true});
     await files();
     for(const [name, part] of Object.entries(parts))
-        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall", "reel", "rack", "posters", "dispatch", "typing", "plan", "moment", "phones", "passing", "where"].includes(name) : process.env.ONLY.split(",").includes(name)) {
+        if(!process.env.ONLY ? !["pictures", "still", "visitor", "search", "carry", "wall", "reel", "rack", "posters", "dispatch", "typing", "plan", "moment", "phones", "passing", "where", "addresses"].includes(name) : process.env.ONLY.split(",").includes(name)) {
 
             const from = Date.now();
             await part();

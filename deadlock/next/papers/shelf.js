@@ -1,4 +1,4 @@
-// What is written on the item shelf of godot.html (shelf.js). Data in, HTML out.
+// What is written on the item shelf of index.html (shelf.js). Data in, HTML out.
 
 import { esc, pct, mmss } from "./file/parts.js";
 import { TYPES, shelfAddress } from "../data/items.js";

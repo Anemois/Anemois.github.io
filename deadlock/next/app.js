@@ -114,7 +114,7 @@ async function start() {
 
     }});
     window.officeData = caseFile.info;
-    // godot.html: the plain page's papers, with the Godot room behind them once the first one is typed. The first WebGL of a page starts
+    // index.html: the plain page's papers, with the Godot room behind them once the first one is typed. The first WebGL of a page starts
     // the browser's drawing (0.35 s on a slow machine), so there it is tried only once the papers are there
     const wants3D = !new URLSearchParams(location.search).has("nogl"), godot = wants3D && window.godot, with3D = wants3D && !godot && hasWebGL();
     const drawing = with3D ? part(() => import("./inroom.js")) : part(() => import("./plain.js"));
@@ -129,7 +129,7 @@ async function start() {
     const flat = async () => {
 
         settleAddress(caseFile, () => shown?.show());
-        // (godot.html: the board's still picture is in there)
+        // (index.html: the board's still picture is in there)
         host.hidden = !window.godot;
         root.hidden = false;
         document.body.dataset.office = "plain";

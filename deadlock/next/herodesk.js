@@ -12,7 +12,7 @@ import * as look from "./papers/hero/case.js";
 const spoken = (slug) => slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 
-// `art`: in the new look (godot.html)
+// `art`: in the new look (index.html)
 export const heroKind = ({ caseFile, art = false }) => (desk) => {
 
     const paper = art ? look : { ...typed, heroCard };

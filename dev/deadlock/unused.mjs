@@ -1,5 +1,5 @@
-// The rules of a style sheet that a page can never use: those that need a class none of its scripts ever writes. For pack.mjs: godot.html
-// shares its style with index.html, and a third of it is for objects that are drawn otherwise there.
+// The rules of a style sheet that a page can never use: those that need a class none of its scripts ever writes. For pack.mjs: index.html
+// shares its style with office.html, and a third of it is for objects that are drawn otherwise there.
 // A class counts as written if its name stands anywhere in the scripts as a word of its own, or if they put a name together that begins like it (`tone-${x}`).
 
 const NAME = /\.(-?[a-zA-Z_][\w-]*)/g;

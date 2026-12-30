@@ -1,4 +1,4 @@
-// What the sheets of a player's file share: number formats (the same as today's page, so the
+// What the sheets of a player's file share: number formats (the same as the flat site, so the
 // numbers match), the score gauge, findings, the trend, hero form, places and game lengths.
 // Data in, HTML out. Red marks what points at something; the rest is ink.
 

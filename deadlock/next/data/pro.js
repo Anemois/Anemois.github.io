@@ -84,7 +84,7 @@ export function proReport(S, L, state) {
 }
 
 
-// the heroes in the address's order, as today's page sorts them: high first unless asked low first
+// the heroes in the address's order, as the flat site sorts them: high first unless asked low first
 export function sortHeroes(list, { sort, dir }) {
 
     const get = { name: (h) => h.name, pick: (h) => h.pick_share, wr: (h) => h.win_rate, kda: (h) => h.kda, nw: (h) => h.avg_nw, games: (h) => h.games, trend: (h) => h.pick_share }[sort] || ((h) => h.pick_share);

@@ -1,4 +1,4 @@
-// What is written on the wanted wall of godot.html (ladder.js). Data in, HTML out.
+// What is written on the wanted wall of index.html (ladder.js). Data in, HTML out.
 
 import { esc, num } from "./file/parts.js";
 import { REGIONS, wantedAddress } from "../data/wanted.js";

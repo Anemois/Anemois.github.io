@@ -13,7 +13,7 @@ const FEW_ITEMS = 12;           // items shown before the rest are unfolded
 export const signed = (x) => (x == null || !isFinite(x) ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(1));
 const lean = (x) => (x > 0.005 ? "up" : x < -0.005 ? "down" : "");
 const item = (I, id) => `<a href="${itemLink(I, id)}"><span class="pic">${print(I(id).art || I(id).icon)}</span><span>${esc(I(id).name)}</span></a>`;
-// a bar from 40% to 60% win rate, as on today's page
+// a bar from 40% to 60% win rate, as on the flat site
 const meter = (wr) => `<span class="bar${tone(wr) === "down" ? " bad" : ""}"><i style="width:${Math.max(2, Math.min(100, (Math.max(0, (wr ?? 0.5) - 0.4) / 0.2) * 100)).toFixed(1)}%"></i></span>`;
 
 

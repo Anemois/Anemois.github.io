@@ -1,5 +1,5 @@
 // The board as real links: eight leads, pinned to it by css/board.css. pack.mjs writes them, and where the board lies, into
-// godot.html, so the menu is there before any script is, over the board's still picture or over the room. The browser itself
+// index.html, so the menu is there before any script is, over the board's still picture or over the room. The browser itself
 // works out the place, from boardplan.js: the board is looked at straight on, so a metre on it is the same number of pixels
 // everywhere (--m). What is true this hour (who wins, the newest match) is filled in by next/clues.js.
 

@@ -1,4 +1,4 @@
-// A match in motion, for the map table of godot.html (matchplay.js): where everyone is at any moment between two seconds, and the match told
+// A match in motion, for the map table of index.html (matchplay.js): where everyone is at any moment between two seconds, and the match told
 // as one timeline: the lead in souls, the fights, what fell, and the stretch that decided it. No DOM; runs in Node.
 
 import { objectiveName } from "./structures.js";

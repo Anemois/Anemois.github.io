@@ -1,4 +1,4 @@
-/* godot.html under a finger: whatever is written small is still 44 px to press, and where marks lie close together the nearest one is meant
+/* index.html under a finger: whatever is written small is still 44 px to press, and where marks lie close together the nearest one is meant
    (`data-near`, plain.js). phone.css sees to the plain buttons. */
 
 @media (pointer: coarse) {

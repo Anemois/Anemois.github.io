@@ -1,4 +1,4 @@
-// The desk of godot.html (godot/stations/desk/): an open file is a sheet and the inside of its cover, laid over the window at
+// The desk of index.html (godot/stations/desk/): an open file is a sheet and the inside of its cover, laid over the window at
 // a size good to read. This page says where they lie (css/desk.css); the room opens its folder right under them, so
 // nothing moves on the page when the room comes in later, or never. On its way the paper is bent onto the folder as the room
 // carries it (lay.js), and can be read as soon as the cover is off it.

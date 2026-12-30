@@ -9,7 +9,7 @@ import * as look from "./papers/itemcase.js";
 const spoken = (slug) => slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 
-// `art`: in the new look (godot.html)
+// `art`: in the new look (index.html)
 export const itemKind = ({ caseFile, art = false }) => (desk) => {
 
     const paper = art ? look : typed;

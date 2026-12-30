@@ -1,6 +1,6 @@
 // The styles that nothing on the first screen waits for: what the Godot room's objects show themselves (css/room.css), and a match's sheets
 // behind the first one (css/matchsheets.css). In pack/ each travels in the script that needs it (pack.mjs, `with`), so there is nothing to ask for;
-// with ?src they are files of their own, whose addresses godot.html has.
+// with ?src they are files of their own, whose addresses index.html has.
 
 const coming = {};
 

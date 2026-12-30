@@ -283,7 +283,7 @@ try {
         same(["bullet", "bul", "kev", "skin", "zz", ""].map((t) => it.findItem(named, t)?.name ?? null), ["Bullet Lifesteal", "Bullet Lifesteal", "Diviner's Kevlar", "Metal Skin", null, null], "shelf: a typed name finds the wrong item");
         console.log(`shelf: ${cells} cells of today's items table match the register, every row on its card`);
 
-        // the shelf of godot.html: every item once, at its price and type, the best first, a stone never lower than its board and higher for whoever wins more
+        // the shelf of index.html: every item once, at its price and type, the best first, a stone never lower than its board and higher for whoever wins more
         const {rackOf, over, spanOf, bests, calledBy, FIRST} = await load("deadlock/next/data/shelf.js"), sp = await load("deadlock/next/papers/shelf.js");
         for(const [from, snap] of snaps) {
 
@@ -490,7 +490,7 @@ try {
         expect(/Nobody is on the Asia ladder/.test(wp.wantedList(none, wd.wantedState("region=Asia"), {H: look.hero, where: "Asia"})) && !none.posters.length, "wanted: an empty ladder doesn't say so");
         same(wd.wantedAddress(wd.wantedState("region=Asia&hero=haze&page=2")), "#/leaderboard?region=Asia&hero=haze&page=2", "wanted: the address changes on the way through");
         same(wd.wantedAddress(wd.wantedState("region=Mars&page=-3")), "#/leaderboard", "wanted: unknown words are not the defaults");
-        // the wall of godot.html: whose name several have is known by the one pro among them; every row leads somewhere, reads, and is found by what one types
+        // the wall of index.html: whose name several have is known by the one pro among them; every row leads somewhere, reads, and is found by what one types
         const la = await load("deadlock/next/data/ladder.js"), lp = await load("deadlock/next/papers/ladder.js"), pros = {7: {dlns: true, heroes: [[4, 9], [2, 5], [6, 3], [8, 1]]}, 8: {dlns: false, heroes: [[1]]}};
         const rowFor = (ids, heroes = [], name = "Soÿer") => wd.wantedRow({rank: 5, account_name: name, possible_account_ids: ids, top_hero_ids: heroes}, pros);
         same([[3], [3, 4], [3, 7], [7, 8], [], [8]].map((ids) => { const r = rowFor(ids); return [r.id, r.shared, r.dlns, r.heroes]; }),
@@ -1004,7 +1004,7 @@ try {
                     const r = reels[i];
                     if(!r)
                         break;
-                    // godot.html's projector: the winners first, and both teams' heroes and kills
+                    // index.html's projector: the winners first, and both teams' heroes and kills
                     const f = unesc(frame(r, {feed}).match(/aria-label="([^"]*)"/)[1]), w = r.won, k = r.sides.map((t) => t.reduce((n, p) => n + p.k, 0));
                     expect(f.startsWith(`${["Hidden King", "Archmother"][w]} won, ${k[w]} to ${k[1 - w]} kills, `) && f.indexOf(` against ${r.sides[1 - w][0].name}`) > 0 && r.pros.every((n) => f.includes(`(${n})`)), `${where}: the film says "${f}"`);
                     const screen = screenPaper(r), shown = text(screen) + " " + [...screen.matchAll(/title="([^"]*)"/g)].map((t) => unesc(t[1])).join(" | ");

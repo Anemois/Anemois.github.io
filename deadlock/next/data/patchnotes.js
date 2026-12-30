@@ -1,4 +1,4 @@
-// A patch's lines sorted by whom they change, for the typewriter of godot.html (typed.js): every hero and item once, with all that changes on them,
+// A patch's lines sorted by whom they change, for the typewriter of index.html (typed.js): every hero and item once, with all that changes on them,
 // and the rest of the game by what it is about. The words stay as they were written. No DOM.
 
 import { isChange } from "./patches.js";

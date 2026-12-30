@@ -1,9 +1,9 @@
 // Packs the Deadlock page's scripts and styles (deadlock/next/, 130 files) into a few: deadlock/pack/, and
-// the line of deadlock/index.html and godot.html that names them (in godot.html also the engine, the room and the board's leads).
+// the line of deadlock/index.html and office.html that names them (in index.html also the engine, the room and the board's leads).
 // Run it after every change in deadlock/next/ or deadlock/web/ and commit what it writes; dev/check.mjs fails while the pack is older than its sources.
 //
 //   npm i --prefix <folder> rollup@5 esbuild@0.28
-//   PACK_DIR=<folder> node dev/deadlock/pack.mjs          (MODULES=1: what each script is made of; UNUSED=1: the styles godot.html leaves out)
+//   PACK_DIR=<folder> node dev/deadlock/pack.mjs          (MODULES=1: what each script is made of; UNUSED=1: the styles index.html leaves out)
 //
 // The two pages share sources, not packs: what only one of them ever opens (BOOKS) would otherwise weigh on the other's start, which holds
 // what several parts share. A first visit loads the page's style, its start, and the script of the kind of file or the object its address
@@ -27,11 +27,12 @@ const nameOf = (file) => path.relative(site, file).split(path.sep).join("/");
 // names it; `with`: a style that comes in the script that needs it, so that an object of the room is one file
 const START = "app.js";
 const BOOKS = {
-    "index.html": {
+    // the three.js office, kept beside the page since the swap
+    "office.html": {
         parts: {"inroom.js": "room", "plain.js": "plain", "flat.js": "flat", "playerdesk.js": "player", "herodesk.js": "hero", "matchtyped.js": "match", "itemdesk.js": "item"},
         never: ["bridge.js", "air.js", "reels.js", "table.js", "shelf.js", "ladder.js", "report.js", "notes.js", "matchplay.js", "papers/sheets/all.js", "matchcase.js"], with: {},
     },
-    "godot.html": {
+    "index.html": {
         // (the plain page is in the start: every address needs it)
         parts: {"bridge.js": "godot", "air.js": "air", "sounds.js": "sound", "reels.js": "reels", "table.js": "table", "shelf.js": "shelf", "ladder.js": "ladder", "report.js": "report", "notes.js": "notes", "matchplay.js": "table", "playerdesk.js": "player", "papers/sheets/all.js": "sheets", "herodesk.js": "hero", "matchcase.js": "matchcase", "papers/match/sheets/all.js": "matchsheets", "itemdesk.js": "item"},
         inStart: ["plain.js"], styles: ["all.css", "line.css", "stations.css"],
@@ -108,7 +109,7 @@ const styled = async (name, more) => {
 const put = (name, text) => (files[`${name}.${hashOf(text).slice(0, 8)}.css`] = text, `./pack/${name}.${hashOf(text).slice(0, 8)}.css`);
 
 
-// godot.html's own style stands in the page itself: one file less before anything can be read
+// index.html's own style stands in the page itself: one file less before anything can be read
 let inPage = "";
 
 
@@ -153,15 +154,15 @@ async function bind(page, book) {
     // what the page has to know: its style, the start, and every script each part needs beside the start
     const url = (x) => `./pack/${x.fileName}`;
     let style = (await Promise.all((book.styles || ["all.css"]).map((n) => styled(n)))).join("").trim();
-    if(page === "godot.html") {
+    if(page === "index.html") {
 
-        const {css, left} = unused(style, output.map((x) => x.code).join("\n") + fs.readFileSync(path.join(site, "deadlock/godot.html"), "utf8").replace(/<style[^]*?<\/style>/g, ""));
+        const {css, left} = unused(style, output.map((x) => x.code).join("\n") + fs.readFileSync(path.join(site, "deadlock/index.html"), "utf8").replace(/<style[^]*?<\/style>/g, ""));
         style = css;
         if(process.env.UNUSED)
             console.log(left.join("\n"));
 
     }
-    if(page === "godot.html")
+    if(page === "index.html")
         inPage = style;
     books[page] = {css: inPage ? "" : put("page", style), start: url(names.start), ...Object.fromEntries(parts.map((k) => [k, [names[k], ...names[k].imports.map((f) => output.find((x) => x.fileName === f))].filter((x) => x !== names.start).map(url)]))};
     await bundle.close();
@@ -171,7 +172,7 @@ async function bind(page, book) {
 
 for(const [page, book] of Object.entries(BOOKS))
     await bind(page, book);
-// what godot.html itself holds for the board and an open file
+// what index.html itself holds for the board and an open file
 const desk = (await styled("godot.css", {external: ["*.woff2", "*.webp"]})).trim().replace(/\.\/fonts\/[\w-]+\.woff2/, () => godotFiles(site).font).replace(/(?:\.\.\/)+web\/ranks\.webp/g, () => godotFiles(site).ranks);
 const sources = [...used].map(nameOf).sort();
 const made = {pages: books, page: inPage, files: Object.fromEntries(Object.entries(files).map(([name, text]) => [name, hashOf(text)])), desk, from: Object.fromEntries(sources.map((name) => [name, hashOf(fs.readFileSync(path.join(site, name), "utf8"))]))};
@@ -182,7 +183,7 @@ const pages = Object.keys(BOOKS).map((name) => {
     if(!LINE.test(html))
         throw new Error(`deadlock/${name} has no line window.pack = {...};`);
     const now = html.replace(LINE, () => `window.pack = ${JSON.stringify(books[name])};`);
-    return {file, html, now: name === "godot.html" ? withRoom(site, now, made) : now};
+    return {file, html, now: name === "index.html" ? withRoom(site, now, made) : now};
 
 });
 // the folder holds nothing but what this script writes

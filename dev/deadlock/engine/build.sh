@@ -1,12 +1,13 @@
 #!/bin/sh
-# Builds the Deadlock office's own small Godot web engine (11.8 MB, 2.8 zipped; the stock one is 39.5 and 10.1) and
+# Builds the Deadlock office's own small Godot web engine (10.9 MB, 2.4 zipped; the stock one is 39.5 and 10.1) and
 # leaves its two files in <work folder>/out: copy them to deadlock/engine/ and run dev/deadlock/pack.mjs.
 # About 20 minutes on 4 cores the first time, 4 after a change in trim.py.
 #
 #   dev/deadlock/engine/build.sh <work folder>
 #
 # What is left out: whole modules (office.build.py), single classes (office.classes.json) and what no option turns
-# off (trim.py). If the room begins to use one of them, the browser's console names it.
+# off (trim.py). If the room begins to use one of them, the browser's console names it. After a build, compare
+# ONLY=pictures (godot.mjs) with the last engine's: every point must be the same.
 #
 # The compiler comes from conda-forge. Its binaryen (117) is too old for Emscripten 4, so wasm-opt and
 # wasm-metadce are binaryen's own release 123. target and optimize must stand on the command line: the web
@@ -35,7 +36,7 @@ for tool in wasm-opt wasm-metadce; do ln -sf "$work/binaryen-version_123/bin/$to
 
 cd "godot-$VERSION"
 EM_BINARYEN_ROOT="$work/binaryen" "$work/tools/bin/micromamba" run -n em scons profile="$here/office.build.py" build_profile="$here/office.classes.json" \
-    target=template_release optimize=size lto=none scu_build=yes progress=no -j"$(nproc)"
+    target=template_release optimize=size lto=none scu_build=yes progress=no cxxflags=-fno-rtti -j"$(nproc)"
 unzip -qo bin/godot.web.template_release.wasm32.nothreads.zip godot.js godot.wasm -d "$work/out"
 cd "$work/out"
 "${PACK_DIR:-$work}/node_modules/.bin/esbuild" godot.js --minify --outfile=index.js

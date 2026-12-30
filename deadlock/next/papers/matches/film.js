@@ -1,4 +1,4 @@
-// What the match projector of godot.html throws on the wall (reels.js): the newest matches one under the other, the winners first and
+// What the match projector of index.html throws on the wall (reels.js): the newest matches one under the other, the winners first and
 // largest. Data in, HTML out.
 
 import { esc, rankName } from "../folders.js";

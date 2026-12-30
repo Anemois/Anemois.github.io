@@ -91,4 +91,68 @@ for name, line in {
     "drivers/gles3/effects/feed_effects.cpp": "\tfeed.shader.version_bind_shader(feed.shader_version, FeedShaderGLES3::MODE_DEFAULT);\n",
 }.items():
     edit(name, (line, ""))
+
+# and what ready-made materials say that nothing here uses: each was read and translated at every start
+for name, shaders in {
+    "drivers/gles3/storage/particles_storage.cpp": ["particles_shader.default"], "drivers/gles3/storage/texture_storage.cpp": ["tex_blit_shader.default"],
+    "drivers/gles3/rasterizer_canvas_gles3.cpp": ["default_canvas_group", "default_clip_children"], "drivers/gles3/rasterizer_scene_gles3.cpp": ["scene_globals.overdraw"],
+}.items():
+    text = (ROOT / name).read_text()
+    for one in shaders:
+        for part in (r'\t\tmaterial_storage->shader_set_code\(%s_shader, R"\(.*?\)"\);\n', r"\t\tmaterial_storage->material_set_shader\(%s_material, %s_shader\);\n"):
+            part = part.replace("%s", re.escape(one))
+            if len(re.findall(part, text, re.S)) != 1:
+                sys.exit(f"{name}: no {part!r}")
+            text = re.sub(part, "", text, flags=re.S)
+    (ROOT / name).write_text(text)
+edit("scene/register_scene_types.cpp", ("\t\tColorPickerShape::init_shaders();\n\t\tGraphEdit::init_shaders();\n", ""))
+# the page has an icon of its own: Godot's was written as a picture and put in its place
+text = (ROOT / "platform/web/display_server_web.cpp").read_text()
+a, b = body(text, "void DisplayServerWeb::set_icon(")
+(ROOT / "platform/web/display_server_web.cpp").write_text(text[:a] + WHY + "the page has its own\n" + text[b:])
+
+
+# ------------------------------------------------------------ tables that travel with every engine and are never looked up (0.3 MB zipped)
+
+# rectangular lights' two pictures: a point each in their place
+edit("drivers/gles3/rasterizer_scene_gles3.cpp", ("int dimensions = LTC_LUT_DIMENSIONS;", "int dimensions = 1; // Deadlock office: it has no rectangular light"),
+     *[(f"memcpy(lut{n}_data.ptrw(), LTC_LUT{n}, lut{n}_size);", f"memset(lut{n}_data.ptrw(), 0, lut{n}_size);") for n in (1, 2)])
+# the old encodings of Chinese, Japanese and Korean text: all text is the page's
+text = (ROOT / "drivers/unix/os_unix.cpp").read_text()
+for head, nothing in (("String OS_Unix::multibyte_to_string(", "String()"), ("PackedByteArray OS_Unix::string_to_multibyte(", "PackedByteArray()")):
+    a, b = body(text, head)
+    text = text[:a] + WHY + f"all text is the page's\n\treturn {nothing};\n" + text[b:]
+(ROOT / "drivers/unix/os_unix.cpp").write_text(text)
+# the world's languages, countries and scripts by name, and the buttons of every gamepad
+text = (ROOT / "core/string/locales.h").read_text()
+for table in ("country_names", "language_list", "language_script_list", "script_list", "plural_rules"):
+    a, b = (lambda at: (text.index("\n", at) + 1, text.index("\n};", at) + 1))(text.index(f"static const char *{table}[]"))
+    kept = [x for x in text[a:b].splitlines() if re.match(r'\t\{ (nullptr|"(en|US|Latn)[" ])', x)]
+    text = text[:a] + "\n".join(kept) + "\n" + text[b:]
+(ROOT / "core/string/locales.h").write_text(text)
+edit("core/input/input.cpp", ("while (DefaultControllerMappings::mappings[i]) {", "while (false) { // Deadlock office: no gamepads"))
+
+
+# ------------------------------------------------------------ what an error says: the words written for it stay, not the line of source and its file
+
+file = ROOT / "core/error/error_macros.h"
+text = file.read_text().replace("__FILE__, __LINE__", '"", 0').replace("_STR(", "_NO_STR(").replace("#define FUNCTION_STR __FUNCTION__", '#define FUNCTION_STR ""')
+at = text.index("void _err_print_error(")
+at = text.rindex("\n", 0, at) + 1
+file.write_text(text[:at] + '#define _NO_STR(m_x) "" // Deadlock office\n' + text[at:])
+# and in the shaders the words for whoever reads them; "//ubo:2" and its like are read by the build
+for file in (ROOT / "drivers/gles3/shaders").rglob("*.glsl"):
+    file.write_text(re.sub(r"[ \t]*//(?! ?(?:ubo|texunit|tfb):)[^\n]*", "", re.sub(r"/\*.*?\*/", "", file.read_text(), flags=re.S)))
+
+
+# ------------------------------------------------------------ the names of all C++ types (build.sh compiles without them): the few places that ask for one
+
+for name in ("scene/resources/packed_scene.cpp", "core/object/undo_redo.cpp", "core/extension/gdextension_interface.cpp", "servers/rendering/renderer_rd/storage_rd/material_storage.cpp"):
+    file = ROOT / name
+    # (saving a scene, undoing, extensions and Vulkan: nothing the office does)
+    file.write_text(re.sub(r"dynamic_cast<([^>]+)>\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)", r"static_cast<\1>(nullptr)", file.read_text()))
+edit("drivers/gles3/storage/material_storage.cpp", ("dynamic_cast<SceneShaderData *>(material->shader->data)", "material->shader->mode == RSE::SHADER_SPATIAL ? static_cast<SceneShaderData *>(material->shader->data) : nullptr"))
+for name in ("core/templates/rid_owner.h", "core/templates/paged_allocator.h"):
+    file = ROOT / name
+    file.write_text(file.read_text().replace("typeid(T).name()", '"a thing"'))
 print("trimmed")

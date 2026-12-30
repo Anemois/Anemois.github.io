@@ -36,7 +36,7 @@ export function wantedAddress({ region = "Europe", hero = null, page = 0 } = {})
 
 
 // The ladder for `state`: {entries} or {error}. `ctx`: {api, live(key, fn)}; `L`: the lookups.
-// A hero that isn't known asks for the whole region, as today's page does.
+// A hero that isn't known asks for the whole region, as the flat site does.
 export async function ladder(ctx, L, state) {
 
     const hero = state.hero ? L.heroBySlug(state.hero) ?? null : null;

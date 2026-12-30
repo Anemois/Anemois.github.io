@@ -89,7 +89,7 @@ ladder/<region>.<h>.json  1001 names with account and heroes, in columns        
 typical/<rank>.<h>.json   the 9 measures the scores read, 9 percentiles, per hero; the Night Shift's names   8 KB (56 today)
 patches.<h>.json      the 20 newest notes, whole; a long one's lines only as their number               8 KB
 patch/<time>.<h>.json the lines of one long note (more than 60)                                    up to 9 KB
-pro/<monday>.json.gz, samples/, snapshot.json      as today, until the swap
+pro/<monday>.json.gz, samples/, snapshot.json      as before (snapshot.json: goal 25's list)
 ```
 
 - **Columns**: `{id: [..], games: [..], wins: [..]}`, never one object a row. Items are places in `boot`'s list, not
@@ -187,7 +187,8 @@ The page owns addresses, data and text. The room knows no statistics.
 | three.js office (all scripts, for comparison) | 1.6 MB | 0.5 MB | 0.1 s | 0.3 s |
 | stock 4.7.2 (`lib/godot/`, shared with the games) | 39.5 MB | 10.1 MB | 1.6 s | 6.8 s |
 | our own, Dec 28 | 21.7 MB | 5.1 MB | 0.8 s | 3.4 s |
-| **our own since goal 24a, only what the room really uses** | **11.8 MB** | **2.8 MB** | **0.5 s** | **1.9 s** |
+| our own, goal 24a, only what the room really uses | 11.8 MB | 2.8 MB | 0.5 s | 1.9 s |
+| **our own since goal 25, without tables and words nobody reads** | **10.9 MB** | **2.4 MB** | **0.4 s** | **1.6 s** |
 
 The first two were built and started in a browser here with the same small test scene: same picture, messages both ways, first
 frame 0.9 to 1.1 s after the page (stock) and 0.7 to 0.9 s (ours), drawn in software. Ours has no physics, navigation,
@@ -202,7 +203,7 @@ XR, network or large interface nodes. The office never needs them.
 
 ```
 deadlock/index.html        the page: still, leads, first requests
-deadlock/next/             data/ match/ papers/ css/ stay; app.js, casefile.js, bridge.js change; office/ goes at the swap
+deadlock/next/             data/ match/ papers/ css/ stay; app.js, casefile.js, bridge.js change; office/ is the old office's (goal 25's list)
 deadlock/godot/            the project
   main.tscn, bridge.gd     starts, listens, reports, says when it is still
   room/                    still.scn (made by office3d/), the haze in the light, camera and its places
@@ -277,11 +278,11 @@ pictures in grey the heads sink into the wall and nobody is known at a glance, i
 - How it looks: the section "Look" above.
 - A camera move takes 0.7 to 1.2 s, an object's own animation at most 0.8. A click, a key or Escape finishes it. Data
   is asked when the move starts, not when it ends.
-- Every address works directly (`ADDRESSES` in `office.mjs`), Back goes back the way you came, reduced motion cuts.
+- Every address works directly (`dev/deadlock/addresses.mjs`), Back goes back the way you came, reduced motion cuts.
 - The facts don't change: every number and rule in `lessons.md` stays, and a rewritten calculation gives the same result
   on the same input, checked by a test.
-- Until the swap (goal 25) the three.js office is the live tab. Goals 1 to 7 improve it where it stands. Godot is built beside it,
-  at `deadlock/godot.html`, linked from nowhere.
+- Since the swap (goal 25) `deadlock/index.html` is the Godot office. The three.js one is at `deadlock/office.html`, linked from nowhere; to go
+  back, put this first in the `<head>` of `index.html`: `<script>location.replace("./office.html" + location.search + location.hash)</script>`.
 - Easy on deadlock-api.com: tests play recordings, and no answer is asked for twice.
 - One goal, one commit. `node dev/check.mjs`, `smoke.mjs`, `data.mjs` and the goal's own check pass.
 
@@ -492,4 +493,18 @@ Everything that goes into the room follows "Look". The moves, addresses, data an
     first ones (`bought` in `data/dossier.js`), the pros' from the heroes' small files. Useful after 0.7 to 1.0 s with five real players (16.9), on a phone's line 1.9 to 2.0 (17.9), 120 KB in 6 files (166 in 10), 10 to 13 requests (49)
 25. **The swap.** `deadlock/index.html` becomes the Godot page after every address in `ADDRESSES` lands on the same content.
     Done when: the budget holds on the live address's own files. Deleting the three.js office, `old.html` and its scripts,
-    and `snapshot.json` waits for the owner's word, with the list. Status: open
+    and `snapshot.json` waits for the owner's word, with the list. Status: done Dec 30, on claude-auto. Every link that ever led here lands on the
+    same content (`addresses.mjs`), with the room and without, at 1440 and 390 px; the files last opened, the plan and the sounds' switch outlive the swap; a stored page from before opens once more, then the new one. On the live address's own files:
+    papers useful after 0.1 to 0.8 s on a PC and 0.4 to 2.2 on a phone's line, in 3 to 6 page files and 83 to 129 KB. Over the budget: a player's Heroes and Analysis sheets (2.7 and 2.8 s, 3.7 and 4.1 on a phone's line: they are made of the player's
+    detailed games, which took 1.9 s), Builds (1.3 s), a match on the map table on a phone's line (2.7). Room 1.6 to 1.7 s on a PC, on a phone's line mostly 5.7 to 6.0, once 6.4. With `snapshot.json` alone, as until the first data run after the merge, the first thing to read comes
+    as soon (0.1 to 1.2 s), but Heroes and Analysis wait for the API's typical players, 21 s that day, as on the page before
+
+    **What could be deleted** (nothing has been; each row by itself, on the owner's word):
+
+    | what | size | who still uses it | when it goes |
+    | --- | --- | --- | --- |
+    | The three.js office: `office.html`, the 53 scripts in `next/` that only it has (all of `next/office/`; `casedesk`, `cases`, `drawer`, `flat`, `heroline`, `herolist`, `inroom`, `linehands`, `maptable`, `matchtable`, `matchtyped`, `reelroom`, `shelfroom`, `typeroom`, `wantedroom`, `wireroom`; `data/ground`; `papers/` `map`, `patches`, `pro`, `wanted`, `match/economy`, `file`, `onmap`, `review`), `lib/three.js`, its 10 files in `pack/` | 483 KB of source, 595 KB of three.js, 1.2 MB packed | `office.mjs`, `BOOKS` in `pack.mjs`, `PAGES` in `packed.mjs`, and one half of `update.mjs`. No game uses `lib/three.js` | any time; it is the way back if the new page fails somewhere, so after a week or two of use. The styles of `css/all.css` stay: the new page takes from them what it uses |
+    | The flat site: `old.html`, `deadlock.css`, and `analysis board casewall caveats deadlock ground guides heroes home items leaderboard mapdata matches matchreport patches player playerstats playerviews pro ui` `.js` | 657 KB | only checks: `browser.mjs` goes with it; `smoke.mjs` draws its views; `data.mjs` and `analysis.mjs` hold the new page's numbers against it; `mapbuild.mjs` writes its `mapdata.js` too | last, as it is the measure of the new page's numbers: those checks need recorded numbers in its place first (an hour's work) |
+    | `snapshot.json` on `deadlock-data`, and what reads it in `next/` (`data/snapshot.js`, parts of `first.js` and `casefile.js`) | 0.9 MB (166 KB zipped) every hour | every page while `v2/` is missing or broken; the flat site and the tests. The hourly job only writes it | after `v2/` has come every hour for some weeks, and after the flat site |
+
+    Stays whatever is decided: `core compile store samples files answers hourly` `.js` and `.mjs`, `dlns-players.json` (the hourly job), and `player.html`, `godot.html`, `next/index.html` (they forward old links, 0.5 KB each).

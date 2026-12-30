@@ -1,4 +1,4 @@
-// The map table of godot.html: a plan drawn on the map, to show to the others. Heroes are pulled from beside the map onto it, arrows and
+// The map table of index.html: a plan drawn on the map, to show to the others. Heroes are pulled from beside the map onto it, arrows and
 // lines drawn over it, and the plan (data/plan.js) is kept in the browser after every change, in the form it always had.
 // It is a page of its own accord, there before the room or without it, as the match projector is (reels.js): the room (godot/stations/table/)
 // has the table under the map, and on a walk says where the map lies. Whatever follows a hand is the page's alone, and wakes no engine.

@@ -3,7 +3,7 @@
 
 export const RANKS = ["Obscurus", "Initiate", "Seeker", "Acolyte", "Sentinel", "Mystic", "Ritualist", "Emissary", "Oracle", "Phantom", "Ascendant", "Eternus"];
 
-// badge = tier * 10 + subrank, as on today's pages
+// badge = tier * 10 + subrank, as on the flat site
 export const rankName = (badge) => (badge ? `${RANKS[Math.floor(badge / 10)] || "Rank"} ${badge % 10 || ""}`.trim() : "Unranked");
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);

@@ -23,7 +23,7 @@ const nothingCame = (P) => P.missing.includes("profile") && P.missing.includes("
 
 
 // `names(id)`: a name already known for that id (from the drawer's tab), shown while the file loads; `art`: in the new look
-// (godot.html)
+// (index.html)
 export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk) => {
 
     const { sheet, cover } = desk;

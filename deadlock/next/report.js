@@ -1,4 +1,4 @@
-// The pros' report of godot.html: whom the pros play, the most played first, each on a stone as high as they win with them, and under that the real builds
+// The pros' report of index.html: whom the pros play, the most played first, each on a stone as high as they win with them, and under that the real builds
 // they win with, what they buy, with whom, and who they are. A hero pressed brings the builds pros win with on them. It is a page of its own accord, there
 // before the room or without it, as the wanted wall is (ladder.js): the room has the wall behind it and on a walk says where it is to be seen.
 // plain.js brings this script when someone goes there; the line to the room comes from bridge.js.

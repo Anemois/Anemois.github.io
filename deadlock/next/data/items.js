@@ -160,7 +160,7 @@ export function itemRecord(S, L, slug) {
         return x && g && S.assets.heroes?.[hid] ? [{ hero: Number(hid), name: L.hero(hid).name, slug: L.hero(hid).slug, buy: x[1] / g.matches, wr: x[2] / x[1], base: g.win_rate, vs: x[2] / x[1] - g.win_rate, t: x[3] }] : [];
 
     });
-    // the twenty heroes who buy it most, as today's page lists them
+    // the twenty heroes who buy it most, as the flat site lists them
     heroes.sort((a, b) => b.buy - a.buy);
     return { id, item: it, row, tags: row ? row.tags : itemTags(it.name, {}), heroes: heroes.slice(0, 20) };
 

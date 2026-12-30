@@ -1,4 +1,4 @@
-// The patch notes of godot.html: what the newest patch changed, on a sheet of paper before the wall, sorted by hero and item, and every patch before it
+// The patch notes of index.html: what the newest patch changed, on a sheet of paper before the wall, sorted by hero and item, and every patch before it
 // beside it by its day. All of it can be read at once: only the patch's name is typed, and any click or key ends that. It is a page of its own accord,
 // there before the room or without it, as the pros' report is (report.js). plain.js brings this script when someone goes there; the line to the room
 // comes from bridge.js.

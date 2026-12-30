@@ -1,4 +1,4 @@
-// The wanted wall of godot.html: who leads the ladder of a region, the first three on stones as high as they stand, each under the hero they are known for, and
+// The wanted wall of index.html: who leads the ladder of a region, the first three on stones as high as they stand, each under the hero they are known for, and
 // beside them everyone else in one list. It is a page of its own accord, there before the room or without it, as the item shelf is (shelf.js): the room
 // has the wall behind it (godot/stations/shelf/shelf.gd), and on a walk says where it is to be seen. A player picked opens on the desk; a name that several
 // accounts have is looked up in the cabinet. plain.js brings this script when someone goes there; the line to the room comes from bridge.js.

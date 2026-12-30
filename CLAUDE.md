@@ -80,7 +80,7 @@ Shared code in `lib/`:
 
 - `games/brainstorm/`: the Godot web export. Re-export it with
   `node dev/brainstorm/godot.mjs export`.
-- `deadlock/pack/` and the `window.pack` line of `deadlock/index.html`: the Deadlock
+- `deadlock/pack/` and the `window.pack` line and packed styles of `deadlock/index.html`: the Deadlock
   page's scripts and styles in a few files. After any change in `deadlock/next/` run
   `node dev/deadlock/pack.mjs` (its head says what it needs) and commit what it
   writes. `dev/check.mjs` fails while the pack is older than its sources; open the

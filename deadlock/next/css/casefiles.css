@@ -1,5 +1,5 @@
 /* What a hero's, a match's and an item's file have beside the pieces every file has (case.css): items as the shop draws them, things
-   folded away, both teams on one scale, the lead over a match. Then the sheets shared with today's page in the same type. */
+   folded away, both teams on one scale, the lead over a match. Then the sheets shared with office.html in the same type. */
 
 /* ------------------------------------------------------------ the number, and how far from even */
 
@@ -800,7 +800,7 @@
 }
 
 
-/* ------------------------------------------------------------ the sheets shared with today's page (papers/hero/, item.js) */
+/* ------------------------------------------------------------ the sheets shared with office.html (papers/hero/, item.js) */
 
 /* the game's own pictures, in their colours */
 .case :is(.pic, .it) {

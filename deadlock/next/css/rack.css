@@ -1,4 +1,4 @@
-/* The item shelf in godot.html (shelf.js): three steel shelves before the wall, every item on a stone as high as it wins, the red line at 50%.
+/* The item shelf in index.html (shelf.js): three steel shelves before the wall, every item on a stone as high as it wins, the red line at 50%.
    Steel and stone are photographs (web/shelf-*.webp, dev/deadlock/office3d/shelf.py), which travel in the style; the wall is the room's, or a dark one until it is there. The head is the line-up's (line.css).
    Set by the script, as all hangs on a shelf's height: --high, --lip (its front, with the words), --first and --size (the pictures), --point (a
    point of win rate), --cap (the least of a stone); by the paper: --foot (how far 50% lies over the board) and --p (how far an item does), in points. */

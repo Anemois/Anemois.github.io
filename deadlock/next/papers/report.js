@@ -1,4 +1,4 @@
-// What is written in the pros' report of godot.html (report.js): whom they play and win with, the builds they win with, what they buy, with whom, who
+// What is written in the pros' report of index.html (report.js): whom they play and win with, the builds they win with, what they buy, with whom, who
 // they are, and every hero in numbers. Data in (data/pro.js), HTML out.
 
 import { esc, pct, num, short, day, heroLink, itemLink, catName } from "./file/parts.js";

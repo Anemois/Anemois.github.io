@@ -1,5 +1,5 @@
 /* An open file in the new look (papers/case.js; PLAN.md, "Look"). The first part is every file's: paper, head, tabs, filters, the
-   one large number, the scale, figures, games. The second gives the sheets that today's page shares (papers/file/) the same type
+   one large number, the scale, figures, games. The second gives the sheets that office.html shares (papers/file/) the same type
    and spaces. Spaces: 4, 8, 12, 16, 24, 36 px. Ink says how much, red only where the typical player is and what is chosen. */
 
 .plain .folder-sheet:has(> .case) {
@@ -691,7 +691,7 @@ body:not([data-file="loading"]) .case-rank i {
 }
 
 
-/* ------------------------------------------------------------ the sheets shared with today's page (papers/file/) */
+/* ------------------------------------------------------------ the sheets shared with office.html (papers/file/) */
 
 .case :is(.gap, .nothing, .none, .pending) {
 

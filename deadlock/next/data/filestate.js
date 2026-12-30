@@ -5,7 +5,7 @@ export const SHEETS = [
     {k: "overview", label: "Overview"}, {k: "heroes", label: "Heroes"}, {k: "performance", label: "Performance"},
     {k: "laning", label: "Laning"}, {k: "analysis", label: "Analysis"}, {k: "economy", label: "Economy"}, {k: "builds", label: "Builds"},
 ];
-// every sheet is typed in the folder now (today's page is no longer opened from a tab)
+// every sheet is typed in the folder now (the flat site is no longer opened from a tab)
 export const TYPED = SHEETS.map((t) => t.k);
 export const MODES = [{k: "all", label: "All modes"}, {k: "ranked", label: "Ranked"}, {k: "standard", label: "Standard"}, {k: "streetbrawl", label: "Street Brawl"}];
 export const RANGES = [{k: "20", label: "Last 20"}, {k: "50", label: "Last 50"}, {k: "all", label: "Last 100"}];
@@ -31,7 +31,7 @@ export function fileState(query = "") {
 }
 
 
-// the address of player `id` with `state`, defaults left out (as today's page writes it)
+// the address of player `id` with `state`, defaults left out (as the flat site writes it)
 export function fileAddress(id, state) {
 
     const q = new URLSearchParams();

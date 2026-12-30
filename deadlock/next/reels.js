@@ -1,4 +1,4 @@
-// The match projector of godot.html (godot/stations/projector/): the newest matches as one film on the bare wall, the winners first. It is
+// The match projector of index.html (godot/stations/projector/): the newest matches as one film on the bare wall, the winners first. It is
 // a page of its own accord, there before the room is, or without it: its light is then the page's. Once the room is there, the room throws
 // the light, right where the page has the film (`screen`), and on a walk says where that lies (`film`), so the matches are bent onto
 // the wall. Picking one threads it: the light closes in on it, the reels turn, and its file goes to the desk.

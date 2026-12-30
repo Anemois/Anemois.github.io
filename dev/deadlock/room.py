@@ -10,7 +10,7 @@
     python3 dev/deadlock/room.py shelf     photographs what the items stand on (office3d/shelf.py, half a minute)
     python3 dev/deadlock/room.py set       photographs the line-up's own wall, lamps and plinth (office3d/lineup.py, 2 minutes)
 
-Then `node dev/deadlock/pack.mjs`, which writes the file's name into deadlock/godot.html. The work is done
+Then `node dev/deadlock/pack.mjs`, which writes the file's name into deadlock/index.html. The work is done
 by dev/godot/kit.py, which belongs to the four games and keeps their engine in lib/godot/: only the folders
 differ here. The .pck stays in git's history with every build, so build once a goal.
 """
@@ -48,6 +48,15 @@ def sources():
     }
 
 
+def zipped(data):
+    """zopfli (pip install zopfli) makes it 3% smaller than gzip's best; neither writes a date, so the same room is the same file."""
+    try:
+        from zopfli.gzip import compress
+        return compress(data, numiterations=15)
+    except ImportError:
+        return gzip.compress(data, 9, mtime=0)
+
+
 def build():
     kit.check("the office")
     WEB.mkdir(parents=True, exist_ok=True)
@@ -55,9 +64,9 @@ def build():
     code, problems = kit.godot(PROJECT, "--export-pack", "Web", str(pck))
     if code or problems or not pck.exists():
         sys.exit("\n".join(problems) or f"the export failed (code {code})")
-    # the page unpacks it (next/engine.js): a sixth less to fetch. Without a date, so the same room is the same file
+    # the page unpacks it (next/engine.js): a sixth less to fetch
     packed = WEB / "index.pck.gz"
-    packed.write_bytes(gzip.compress(pck.read_bytes(), 9, mtime=0))
+    packed.write_bytes(zipped(pck.read_bytes()))
     pck.unlink()
     size = packed.stat().st_size
     pictures = sum((WEB / f"{name}.webp").stat().st_size for name in PICTURES)

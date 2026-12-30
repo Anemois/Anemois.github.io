@@ -1,5 +1,5 @@
 /* What several objects of the Godot room share when they show a page of their own (reels, plan, rack, ladder, report, notes): the way out of the plain
-   page's rows, the head over them and the line under them. It travels in godot.html's own style with line.css, which has the rest of a head;
+   page's rows, the head over them and the line under them. It travels in index.html's own style with line.css, which has the rest of a head;
    each object's own style comes in its script and after this (dev/deadlock/pack.mjs). */
 
 .at-station .pl-nav,

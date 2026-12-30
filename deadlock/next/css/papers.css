@@ -1,5 +1,5 @@
-/* The papers of godot.html that no object of the room shows, in the new look: the way back over a file or a list (as `.desk-back`), the search without its
-   cabinet, the full lists. The HTML is today's page's (papers/folders.js, heroes/list.js, items.js); only what it looks like is said here.
+/* The papers of index.html that no object of the room shows, in the new look: the way back over a file or a list (as `.desk-back`), the search without its
+   cabinet, the full lists. The HTML is office.html's (papers/folders.js, heroes/list.js, items.js); only what it looks like is said here.
    (The files themselves are in case.css, what lies on the desk in desk.css.) */
 
 /* one quiet button in the place where every object of the room has its own (plain.js); at the board it is the way to the site's home */
@@ -546,5 +546,31 @@ html:not(.at-board) .leads a {
         display: none;
 
     }
+
+}
+
+
+/* a part of the page that never came (`lost` in index.html): a line over whatever is there, the board's still picture too */
+.nothing.lost {
+
+    position: fixed;
+    z-index: 9;
+    inset: auto 0 0;
+    margin: 0 !important;
+    padding: 1rem;
+    background: rgb(var(--night));
+    color: var(--chalk);
+    font: 600 var(--t-m) / 1.4 var(--display);
+    text-align: center;
+    pointer-events: auto;
+
+}
+
+
+.nothing.lost a {
+
+    display: inline-block;
+    padding: 0.6rem;
+    color: inherit;
 
 }

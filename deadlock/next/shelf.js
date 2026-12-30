@@ -1,4 +1,4 @@
-// The item shelf of godot.html: every item in the shop's own picture on a stone as high as it wins, on three steel shelves for one price, a shelf
+// The item shelf of index.html: every item in the shop's own picture on a stone as high as it wins, on three steel shelves for one price, a shelf
 // for each type (data/shelf.js). It is a page of its own accord, there before the room or without it, as the match projector is (reels.js): the
 // room (godot/stations/shelf/) has the wall behind it, and on a walk says where the shelves are. An item picked comes forward, and its file goes to the desk.
 // plain.js brings this script when someone goes there; the line to the room comes from bridge.js.

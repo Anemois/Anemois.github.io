@@ -1,15 +1,14 @@
 extends Node
 ## Hands what the page says to the room, and what the room does back to the page.
 ##
-## The three largest scripts of the room (a tenth of the engine's start) aren't read before its first picture, unless it is theirs: `_late`.
+## The four largest scripts of the room (a sixth of the engine's start) aren't read before its first picture, unless it is theirs: `_late`.
 
 ## what each tells the page, under the bridge's name for it
-const LATE := {"Lineup": "line", "Projector": "film", "Desk": "case"}
+const LATE := {"Cabinet": "papers", "Lineup": "line", "Projector": "film", "Desk": "case"}
 
 @onready var _bridge := $Bridge
 @onready var _camera := $Room/Camera
 @onready var _board := $Room/Board
-@onready var _cabinet := $Room/Cabinet
 @onready var _table := $Room/Table
 @onready var _shelf := $Room/Shelf
 @onready var _wanted := $Room/Wanted
@@ -34,7 +33,6 @@ func _ready() -> void:
 	_wanted.laid.connect(func(papers: Dictionary) -> void: _bridge.say("wall", papers))
 	_report.laid.connect(func(papers: Dictionary) -> void: _bridge.say("report", papers))
 	_notes.laid.connect(func(papers: Dictionary) -> void: _bridge.say("notes", papers))
-	_cabinet.laid.connect(func(papers: Dictionary) -> void: _bridge.say("papers", papers))
 	await _bridge.open()
 	# whoever goes there next doesn't wait for them; one a picture, so none holds a walk up for long
 	for name_: String in LATE:
@@ -42,14 +40,14 @@ func _ready() -> void:
 		_late(name_)
 
 
-## One of the three, read now if it wasn't yet. The desk looks at the other two: they come with it.
+## One of the four, read now if it wasn't yet. The desk looks at the other three: they come with it.
 func _late(name_: String) -> Node3D:
 	var it: Node3D = $Room.get_node(name_)
 	if it.get_script():
 		return it
 	if name_ == "Desk":
-		_late("Lineup")
-		_late("Projector")
+		for other: String in ["Cabinet", "Lineup", "Projector"]:
+			_late(other)
 	it.set_script(load("res://stations/%s/%s.gd" % [name_.to_lower(), name_.to_lower()]))
 	# it is made ready by coming into the room anew
 	var at := it.get_index()
@@ -73,10 +71,11 @@ func _on_told(message: Dictionary) -> void:
 			$Room.gone_by()
 			var place := str(message.get("place", ""))
 			var cut: bool = message.get("cut", false) == true
-			_cabinet.visit(place, cut)
 			for name_: String in LATE:
-				if name_.to_lower() == place:
+				if name_.to_lower() == ("cabinet" if place == "drawer" else place):
 					_late(name_)
+			for one in _awake(["Cabinet"]):
+				one.visit(place, cut)
 			for one in _awake(["Lineup"]):
 				one.visit(place)
 			_camera.go(place, cut, float(message.get("wait", 0.0)))
@@ -94,10 +93,10 @@ func _on_told(message: Dictionary) -> void:
 		"spots":
 			_late("Desk").lie_under(message)
 		"file":
-			_cabinet.file(int(message.get("n", 0)), message.get("none", false) == true)
+			_late("Cabinet").file(int(message.get("n", 0)), message.get("none", false) == true)
 			_late("Desk").stood(int(message.get("picked", -1)))
 		"touch":
-			_cabinet.touch(int(message.get("i", -1)))
+			_late("Cabinet").touch(int(message.get("i", -1)))
 		"line":
 			_late("Lineup").line_up(message.get("who", []), message.get("tiers", []), message.get("walk", false) == true)
 		"slide":
@@ -121,10 +120,9 @@ func _on_told(message: Dictionary) -> void:
 		"thread":
 			_late("Projector").thread(message)
 		"jam":
-			_cabinet.jam()
+			_late("Cabinet").jam()
 		"skip":
 			_camera.skip()
-			_cabinet.skip()
-			for one in _awake(["Desk", "Lineup", "Projector"]):
+			for one in _awake(["Cabinet", "Desk", "Lineup", "Projector"]):
 				one.skip()
 			_table.skip()

@@ -1,5 +1,5 @@
 // A match's file in the new look: who won, and what decided it, on its first screen; then every player, one line each, with what
-// they did and bought folded inside. The sheets behind it are a script of their own (sheets/, `papers`). Drawn in godot.html in the place of file.js, which today's page keeps until the swap (goal 25):
+// they did and bought folded inside. The sheets behind it are a script of their own (sheets/, `papers`). Drawn in index.html in the place of file.js, which office.html keeps:
 // the same names, the same data.
 
 import { esc, rankName } from "../folders.js";

@@ -1,5 +1,5 @@
 // The match analysis on real matches: reads the sample matches the hourly job keeps on the data
-// branch (deadlock/samples.js), checks the fields analysis.js relies on, and prints what the
+// branch (deadlock/samples.js), checks the fields the analysis relies on, and prints what the
 // analysis finds in each one, so its rules and thresholds can be tuned on real games.
 //
 //   git fetch origin deadlock-data && node dev/deadlock/real.mjs        # from the data branch
@@ -15,7 +15,9 @@ import {fileURLToPath, pathToFileURL} from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
-const {analyseMatch, econOf, lanesOf, awardsOf, mvpOf, ACCOLADES, matchBadge, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+// the page's own analysis; OLD=1: the flat site's (analysis.mjs holds the two against each other)
+const files = process.env.OLD ? ["../../analysis.js"] : fs.readdirSync(path.join(site, "deadlock/next/match")).filter((f) => f.endsWith(".js"));
+const {analyseMatch, studyOf, econOf, lanesOf, awardsOf, mvpOf, ACCOLADES, matchBadge, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M} = Object.assign({}, ...await Promise.all(files.map((f) => import(pathToFileURL(path.join(site, "deadlock/next/match", f))))));
 
 const folder = process.argv[2];
 const read = (file) => folder
@@ -215,6 +217,9 @@ for(const entry of index.matches || []) {
 
     // what the analysis makes of it
     const A = analyseMatch(mi, {itemCost, itemTime, badge: matchBadge(mi) || null});
+    // (what the page doesn't show has a file of its own there: match/study.js)
+    const more = studyOf?.(mi, {itemCost, itemTime, badge: matchBadge(mi) || null});
+    A?.players.forEach((P) => Object.assign(P, more?.get(P.slot)));
     if(!A) {
 
         warn(id, "no analysis");

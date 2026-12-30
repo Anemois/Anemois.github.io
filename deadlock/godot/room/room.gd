@@ -21,8 +21,9 @@ var _still: ShaderMaterial = load("res://look/still.tres")
 
 func _enter_tree() -> void:
 	Look.dress(_still, _loose)
-	# (desk.gd takes the case apart, once someone opens a file)
-	$Still/Case.hide()
+	# (desk.gd takes the case apart, once someone opens a file; cabinet.gd the folder and the drawer's box)
+	for later: String in ["Case", "Folder", "Open/box"]:
+		$Still.get_node(later).hide()
 
 
 ## A car passes: its light comes through the blinds and wanders along the wall, once

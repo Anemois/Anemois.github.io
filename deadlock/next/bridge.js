@@ -1,4 +1,4 @@
-// The Godot room behind the papers (godot.html), and the page's end of the line to it; bridge.gd is the other
+// The Godot room behind the papers (index.html), and the page's end of the line to it; bridge.gd is the other
 // end and lists what is said. One message is one line of JSON. The page owns the address, the numbers and
 // all text; the room knows places and things. Nothing on the page waits for it.
 //

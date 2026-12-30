@@ -5,7 +5,7 @@
 import { esc } from "./file/parts.js";
 import { patchAddress, lineName } from "../data/patches.js";
 
-// the same date as today's page: "Dec 28"
+// the same date as the flat site: "Dec 28"
 export const patchDay = (t) => new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 

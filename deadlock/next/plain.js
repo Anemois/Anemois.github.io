@@ -1,7 +1,7 @@
 // The page without the room, for a browser that can't draw 3D: the same documents, typed on the same
 // papers, on a plain dark page. Every address opens the document it opens in the office, and every
 // link stays on this page. The files on the desk come from the same kinds the office's desk uses.
-// In godot.html the home document is the board itself (#clues, css/board.css): here only the open cases are typed.
+// In index.html the home document is the board itself (#clues, css/board.css): here only the open cases are typed.
 
 import { LEADS } from "./leads.js";
 import { fileKind } from "./kinds.js";
@@ -33,7 +33,7 @@ const NAMES = { "#/heroes": "The line-up", "#/items": "The shelf", "#/players": 
 // show() types the document the address names; refresh() after new data.
 export function openPlain({ root, caseFile, room = false }) {
 
-    // godot.html has the new look: its board is the menu, so over a paper there is only the way back
+    // index.html has the new look: its board is the menu, so over a paper there is only the way back
     const art = !!window.godot;
     root.innerHTML = (art ? `<nav class="pl-nav" aria-label="The way back"><a class="pl-home" href="../index.html">Home</a><a class="pl-up" href="#/"></a></nav>` :
         `<nav class="pl-nav" aria-label="Pages"><a href="../index.html">Home</a><a href="#/" data-lead="">The case files</a>` +
@@ -164,7 +164,7 @@ export function openPlain({ root, caseFile, room = false }) {
     };
 
 
-    // the papers of objects that godot.html shows as pages of their own: a script it never needs
+    // the papers of objects that index.html shows as pages of their own: a script it never needs
     let papers = null;
     const flat = () => (papers ||= part(() => import("./flat.js")).then((m) => m.openFlat({ root, caseFile, ctx, go })));
 

@@ -1,7 +1,7 @@
 // The plan on the map table: twelve pieces and the marks drawn over the map. It is saved in the
 // browser under the same key and in the same form as today's strategy board (board.js), so a plan
 // made there is still here: {toks: [{h, x, y}] x12, ink: [{k: "pen"|"arrow"|"pin", c, p: [[x, y]...]}]}.
-// In godot.html a hero can also stand beside the map: `off: 1` on their entry, still at the place in their row they start
+// In index.html a hero can also stand beside the map: `off: 1` on their entry, still at the place in their row they start
 // from. The boards that don't know it show them there; once moved by one of those, they are on the map again.
 // Positions are shares of the map's width, across (x) and down (y, up to MAP.aspect). No DOM here.
 

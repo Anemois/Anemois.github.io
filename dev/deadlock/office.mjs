@@ -1,4 +1,5 @@
-// The Deadlock page, the 3D office (deadlock/index.html, deadlock/next/), in a real headless browser with 3D on:
+// The three.js office (deadlock/office.html, deadlock/next/), the Deadlock page until Dec 30, 2026, in a real headless browser with 3D on.
+// What visitors get is tested by godot.mjs. Here:
 //   - it draws, logs no error, and stays under 150 draw calls,
 //   - nothing is drawn while nothing moves,
 //   - ?nogl shows the plain page instead, the same documents without the room,
@@ -80,6 +81,10 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import * as v2 from "../../deadlock/next/data/v2.js";
+import {ADDRESSES as ALL} from "./addresses.mjs";
+
+// (the forwarding pages lead to index.html now)
+const ADDRESSES = ALL.filter((a) => !a.page && !a.since);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.resolve(here, "../..");
@@ -214,7 +219,7 @@ async function office(browser, base, [w, h]) {
     tab.on("pageerror", (e) => errors.push(e.message));
     tab.on("console", (m) => m.type() === "error" && errors.push(m.text()));
     await tab.route("**/*", offline);
-    await tab.goto(base + "deadlock/index.html");
+    await tab.goto(base + "deadlock/office.html");
     await tab.waitForFunction(() => document.body.dataset.office && (document.body.dataset.office !== "ready" || window.office?.frames > 0), null, {timeout: 60000});
     const mode = await tab.evaluate(() => document.body.dataset.office);
     if(mode !== "ready") {
@@ -262,7 +267,7 @@ async function snapshot(browser, base) {
 
         });
         const started = Date.now();
-        await tab.goto(base + "deadlock/index.html?api=http://127.0.0.1:1");
+        await tab.goto(base + "deadlock/office.html?api=http://127.0.0.1:1");
         await tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000}).catch(() => fail(`snapshot ${works ? "at hand" : "missing"}: the office did not draw`));
         const drawnAfter = Date.now() - started;
         if(works) {
@@ -318,7 +323,7 @@ async function noMissing(browser) {
         return route.fulfill({status: 404, body: ""});
 
     });
-    await tab.goto("http://office.test/deadlock/index.html");
+    await tab.goto("http://office.test/deadlock/office.html");
     await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000}).catch(() => fail("a visitor's page: the office did not draw with its data"));
     // Chromium without a window asks for no icon, so the page must name one itself
     if(!await tab.locator('link[rel="icon"][href^="data:"]').count())
@@ -334,7 +339,7 @@ async function noMissing(browser) {
 async function plain(browser, base) {
 
     const tab = await browser.newPage({viewport: {width: 390, height: 844}});
-    await tab.goto(base + "deadlock/index.html?nogl");
+    await tab.goto(base + "deadlock/office.html?nogl");
     await tab.waitForFunction(() => document.body.dataset.office === "plain", null, {timeout: 20000});
     const links = await tab.locator("#plain .leads a").count();
     if(links !== 8)
@@ -361,7 +366,7 @@ async function open(browser, base, [w, h], hash, opts = {}) {
     const cut = (m) => /^https?:/.test(m.location().url) && !m.location().url.startsWith(base);
     tab.on("console", (m) => m.type() === "error" && !cut(m) && errors.push(`${m.text()} ${m.location().url}`));
     await tab.route("**/*", offline);
-    await tab.goto(base + "deadlock/index.html" + hash);
+    await tab.goto(base + "deadlock/office.html" + hash);
     await tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000});
     tab.errors = errors;
     return tab;
@@ -728,7 +733,7 @@ async function drawer(browser, base, size) {
     const errors = [];
     tab.on("pageerror", (e) => errors.push(e.message));
     await tab.route("**/*", withApi);
-    await tab.goto(base + "deadlock/index.html?api=http://fake-api#/");
+    await tab.goto(base + "deadlock/office.html?api=http://fake-api#/");
     await tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000});
     await tab.waitForTimeout(300);
     // Tab to the suspect's label, Enter: the walk ends with the cursor on the drawer's card
@@ -838,7 +843,7 @@ async function drawer(browser, base, size) {
     // the address opens the drawer directly, and Enter on a folder opens that player
     tab = await browser.newPage({viewport: {width: w, height: h}});
     await tab.route("**/*", withApi);
-    await tab.goto(base + "deadlock/index.html?api=http://fake-api#/players/anem");
+    await tab.goto(base + "deadlock/office.html?api=http://fake-api#/players/anem");
     await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.drawer === "found", null, {timeout: 60000}).catch(() => {});
     await settled(tab);
     await tab.waitForTimeout(300);
@@ -881,7 +886,7 @@ async function deskPath(browser, base, size) {
     const errors = [];
     tab.on("pageerror", (e) => errors.push(e.message));
     await tab.route("**/*", withApi);
-    await tab.goto(base + "deadlock/index.html?api=http://fake-api#/");
+    await tab.goto(base + "deadlock/office.html?api=http://fake-api#/");
     await tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000});
     // the board, the cabinet, a name, the second folder, Enter
     await tab.evaluate(() => { location.hash = "#/players"; });
@@ -972,7 +977,7 @@ async function deskPath(browser, base, size) {
 
         tab = await browser.newPage({viewport: {width: w, height: h}});
         await tab.route("**/*", withApi);
-        await tab.goto(base + `deadlock/index.html?api=http://fake-api#/player/${id}`);
+        await tab.goto(base + `deadlock/office.html?api=http://fake-api#/player/${id}`);
         await tab.waitForFunction((want) => document.body.dataset.file === want, want, {timeout: 60000}).catch(() => {});
         await deskSettled(tab);
         await tab.waitForTimeout(300);
@@ -1046,7 +1051,7 @@ async function fileSheets(browser, base, [w, h], mock) {
             count: s.querySelector(".filters .count")?.textContent, text: s.querySelector(".page")?.textContent.length || 0};
 
     });
-    await tab.goto(base + `deadlock/index.html?api=http://fake-api&data=http://fake-api/snap#/player/${id}?tab=heroes`);
+    await tab.goto(base + `deadlock/office.html?api=http://fake-api&data=http://fake-api/snap#/player/${id}?tab=heroes`);
     await tab.waitForFunction(() => ["ready", "partial"].includes(document.body.dataset.file), null, {timeout: 60000}).catch(() => {});
     await deskSettled(tab);
     await tab.waitForTimeout(400);
@@ -1217,7 +1222,7 @@ async function lineup(browser, base, [w, h], mock) {
             return /ok-/.test(url.pathname) ? route.fulfill({contentType: "image/svg+xml", body: HERO_CARD}) : route.fulfill({status: 404, body: ""});
 
         });
-        await tab.goto(base + "deadlock/index.html?api=http://fake-api&data=http://fake-api/snap" + hash);
+        await tab.goto(base + "deadlock/office.html?api=http://fake-api&data=http://fake-api/snap" + hash);
         await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000});
         return tab;
 
@@ -1438,7 +1443,7 @@ async function heroFile(browser, base, [w, h], mock) {
             return r ? route.fulfill({status: r.status, contentType: "application/json", body: await r.text()}) : route.abort();
 
         });
-        await tab.goto(base + "deadlock/index.html?api=http://fake-api&data=http://fake-api/snap" + hash);
+        await tab.goto(base + "deadlock/office.html?api=http://fake-api&data=http://fake-api/snap" + hash);
         await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000});
         return tab;
 
@@ -1676,7 +1681,7 @@ async function shelf(browser, base, [w, h]) {
     tab.on("pageerror", (e) => errors.push(e.message));
     await tab.route("**/*", (route) => /snapshot\.json/.test(route.request().url())
         ? route.fulfill({contentType: "application/json", body: SHELF_SNAPSHOT}) : offline(route));
-    const at = (hash) => tab.goto(base + "deadlock/index.html" + hash).then(() => tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000}));
+    const at = (hash) => tab.goto(base + "deadlock/office.html" + hash).then(() => tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000}));
     const rest = (what) => tab.waitForFunction(() => window.office.place === "shelf" && !window.office.moving && document.body.dataset.data === "ready"
         && !document.getElementById("shelf").classList.contains("away"), null, {timeout: 30000, polling: 200}).catch(() => say(`${what}: it never came to rest at the shelf`));
     const shot = (name) => tab.screenshot({path: path.join(shots, `shelf-${name}-${w}.png`)});
@@ -1832,7 +1837,7 @@ async function itemFile(browser, base, [w, h]) {
     tab.on("pageerror", (e) => errors.push(e.stack.split("\n").slice(0, 3).join(" ")));
     await tab.route("**/*", (route) => /snapshot\.json/.test(route.request().url()) ? route.fulfill({contentType: "application/json", body})
         : real && /\.(webp|png|svg)(\?|$)/.test(route.request().url()) && !/127\.0\.0\.1/.test(route.request().url()) ? route.fulfill({contentType: "image/svg+xml", body: PICTURE}) : offline(route));
-    const at = (hash) => tab.goto(base + "deadlock/index.html" + hash).then(() => tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000}));
+    const at = (hash) => tab.goto(base + "deadlock/office.html" + hash).then(() => tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000}));
     const rest = (place, what) => tab.waitForFunction((p) => window.office.place === p && !window.office.moving && !window.officeControl.folder.moving && document.body.dataset.data === "ready", place, {timeout: 90000, polling: 200}).catch(() => say(`${what}: it never came to rest at the ${place}`));
     const shot = (name) => tab.screenshot({path: path.join(shots, `item-${name}-${w}.png`), timeout: 120000});
     const sheet = () => tab.evaluate(() => !document.getElementById("folder-sheet").hidden && document.getElementById("folder-sheet").innerText);
@@ -1981,7 +1986,7 @@ async function mapTable(browser, base, [w, h]) {
     tab.on("pageerror", (e) => errors.push(e.message));
     await tab.route("**/*", (route) => /snapshot\.json/.test(route.request().url())
         ? route.fulfill({contentType: "application/json", body: TABLE_SNAPSHOT}) : offline(route));
-    const at = (hash) => tab.goto(base + "deadlock/index.html" + hash).then(() => tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000}));
+    const at = (hash) => tab.goto(base + "deadlock/office.html" + hash).then(() => tab.waitForFunction(() => window.office?.frames > 0, null, {timeout: 60000}));
     const rest = (what) => tab.waitForFunction(() => window.office.place === "table" && !window.office.moving && document.body.dataset.data === "ready"
         && !document.getElementById("table").classList.contains("away"), null, {timeout: 30000, polling: 200}).catch(() => say(`${what}: it never came to rest at the table`));
     const shot = (name) => tab.screenshot({path: path.join(shots, `table-${name}-${w}.png`), timeout: 120000});
@@ -2133,7 +2138,7 @@ async function wire(browser, base, [w, h], mock) {
         tab.on("pageerror", (e) => errors.push(e.message));
         await tab.route("**/*", (route) => new URL(route.request().url()).host === "fake-snap"
             ? route.fulfill({contentType: "application/json", body: JSON.stringify(snap)}) : offline(route));
-        await tab.goto(base + `deadlock/index.html?api=${mock}&data=http://fake-snap/snap` + hash);
+        await tab.goto(base + `deadlock/office.html?api=${mock}&data=http://fake-snap/snap` + hash);
         await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000});
         return tab;
 
@@ -2259,7 +2264,7 @@ async function typewriterPart(browser, base, [w, h], mock) {
             ? route.fulfill({contentType: "application/json", body: JSON.stringify(S)}) : offline(route));
         if(patches)
             await tab.route("**/v2/patches*", (route) => route.fulfill(patches));
-        await tab.goto(base + `deadlock/index.html?api=${mock}&data=http://fake-snap/snap` + hash);
+        await tab.goto(base + `deadlock/office.html?api=${mock}&data=http://fake-snap/snap` + hash);
         await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000});
         return tab;
 
@@ -2431,7 +2436,7 @@ async function wantedWall(browser, base, [w, h], mock) {
         if(empty)
             await tab.route(/\/v1\/leaderboard\//, (route) => route.fulfill(empty === "fail" ? {status: 404, headers: {"access-control-allow-origin": "*"}, body: "not here"}
                 : {contentType: "application/json", headers: {"access-control-allow-origin": "*"}, body: '{"entries":[]}'}));
-        await tab.goto(base + `deadlock/index.html?api=${api}&data=http://fake-snap/snap` + hash);
+        await tab.goto(base + `deadlock/office.html?api=${api}&data=http://fake-snap/snap` + hash);
         await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000});
         return tab;
 
@@ -2625,7 +2630,7 @@ async function projector(browser, base, [w, h], mock) {
             return route.fulfill({status: 404, body: ""});
 
         });
-        await tab.goto(base + "deadlock/index.html?api=http://fake-api&data=http://fake-api/snap" + hash);
+        await tab.goto(base + "deadlock/office.html?api=http://fake-api&data=http://fake-api/snap" + hash);
         await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000});
         return tab;
 
@@ -2813,7 +2818,7 @@ async function matchFile(browser, base, [w, h], mock) {
             return route.fulfill({status: 404, headers: cors, body: "{}"});
 
         });
-        await tab.goto(base + "deadlock/index.html?api=http://fake-api&data=http://fake-api/snap" + hash);
+        await tab.goto(base + "deadlock/office.html?api=http://fake-api&data=http://fake-api/snap" + hash);
         await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000});
         return tab;
 
@@ -3111,7 +3116,7 @@ async function matchBoard(browser, base, [w, h], mock) {
     const onTable = (what) => tab.waitForFunction(() => window.office.place === "table" && !window.office.moving && !document.querySelector(".mb").hidden
         && document.body.dataset.matchAt != null, null, {timeout: 60000, polling: 200}).catch(async () => say(`${what}: the match never lay on the table (${await tab.evaluate(() => [location.hash, window.office.place])})`));
     const id = ids[0];
-    await tab.goto(base + `deadlock/index.html?api=http://fake-api&data=http://fake-api/snap#/match/${id}?tab=fights`);
+    await tab.goto(base + `deadlock/office.html?api=http://fake-api&data=http://fake-api/snap#/match/${id}?tab=fights`);
     await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.file === "ready" && window.office.place === "desk" && !window.office.moving, null, {timeout: 90000, polling: 200})
         .catch(() => say("the file never lay open on the fights"));
     await tab.evaluate(() => localStorage.setItem("dl-board-v1", JSON.stringify({toks: [], ink: [{k: "pen", c: "red", p: [[0.1, 0.1], [0.2, 0.2]]}]})));
@@ -3278,7 +3283,7 @@ async function phone(browser, base, mock) {
     tab.on("pageerror", (e) => errors.push(e.message));
     await tab.route("**/*", (route) => new URL(route.request().url()).host === "fake-snap"
         ? route.fulfill({contentType: "application/json", body: JSON.stringify(S)}) : offline(route));
-    await tab.goto(base + `deadlock/index.html?api=${mock}&data=http://fake-snap/snap#/`);
+    await tab.goto(base + `deadlock/office.html?api=${mock}&data=http://fake-snap/snap#/`);
     await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 90000});
     const settle = (place) => tab.waitForFunction((p) => window.office.place === p && !window.office.moving, place, {timeout: 40000, polling: 200})
         .then(() => tab.waitForTimeout(1500)).then(() => true, () => false);
@@ -3463,7 +3468,7 @@ async function casesPart(browser, base, [w, h], mock) {
         const tab = await profile.newPage();
         tab.setDefaultTimeout(120000);
         tab.on("pageerror", (e) => errors.push(e.message));
-        await tab.goto(base + `deadlock/index.html?api=http://fake-api&data=http://fake-snap/snap${more}` + hash);
+        await tab.goto(base + `deadlock/office.html?api=http://fake-api&data=http://fake-snap/snap${more}` + hash);
         await tab.waitForFunction(() => document.body.dataset.office === "plain" || (window.office?.frames > 0 && !window.office.moving && !window.officeControl.folder.moving), null, {timeout: 90000});
         await tab.waitForTimeout(500);
         return tab;
@@ -3625,7 +3630,7 @@ async function airPart(browser, base, mock) {
             return r ? route.fulfill({status: r.status, contentType: "application/json", body: await r.text()}) : route.abort();
 
         });
-        await tab.goto(base + `deadlock/index.html?api=http://fake-api&data=http://fake-snap/snap` + hash);
+        await tab.goto(base + `deadlock/office.html?api=http://fake-api&data=http://fake-snap/snap` + hash);
         await tab.waitForFunction(() => window.office?.frames > 0 && document.body.dataset.data === "ready", null, {timeout: 60000});
         return tab;
 
@@ -3755,7 +3760,7 @@ async function airPart(browser, base, mock) {
     }
     // no WebGL: no grain, no switch
     tab = await browser.newPage({viewport: {width: 390, height: 844}});
-    await tab.goto(base + "deadlock/index.html?nogl");
+    await tab.goto(base + "deadlock/office.html?nogl");
     await tab.waitForFunction(() => document.body.dataset.office === "plain", null, {timeout: 20000});
     if(await tab.locator(".air-grain").count() || await tab.locator("#air-sound").isVisible())
         say("the plain page has grain or a sound switch");
@@ -3766,58 +3771,7 @@ async function airPart(browser, base, mock) {
 
 // ------------------------------------------------------------ old addresses
 
-// Every kind of link to the Deadlock tab from before it was the office (ONLY=addresses), each opened
-// on a page of its own. `to`: the address it becomes (when not itself); `place`: where in the room;
-// `state`: what the switches there must show; `sees`: the text of the open document; `same`: the first
-// names of a list, on the old page (old.html) and here, which must read the same in the same order.
-const OLD_PLAYER = 1049966963, OLD_STEAM = String(76561197960265728n + BigInt(OLD_PLAYER));
-const heroRows = [`tr[data-href^="#/hero/"]`, `#line-sheet tbody th a, .pl-doc .line-sheet tbody th a`];
-const itemRows = [`tr[data-href^="#/item/"]`, `.ev-list tbody th a`];
-const ladderRows = [`#view td a[href^="#/player/"]`, `.wt-sheet tbody th a`];
-const MATCH = 110000002;
-const ADDRESSES = [
-    {at: "", place: "board", sees: /Heroes.*Players.*Matches/is},
-    {at: "#/", place: "board"},
-    {at: "#/heroes", place: "lineup", sees: /Test Hero 3/},
-    {at: "#/heroes/", to: "#/heroes", place: "lineup"},
-    {at: "#/heroes?rank=high&sort=wr&dir=asc", place: "lineup", sees: /Every hero, by the numbers/, on: "Ascendant", same: heroRows},
-    {at: "#/heroes?rank=eternus&view=grid", place: "lineup", on: "Eternus"},
-    {at: "#/hero/test-hero-3", place: "desk", sees: /Test Hero 3/},
-    {at: "#/hero/test-hero-3?rank=high", place: "desk", sees: /Test Hero 3/, picked: "Ascendant"},
-    {at: "#/items", place: "shelf", sees: /Test Item 3/},
-    {at: "#/items?slot=spirit&tier=3&sort=wr&dir=asc", place: "shelf", sees: /Every item, by the numbers/, on: "● Spirit", same: itemRows},
-    {at: "#/item/test-item-3", place: "desk", sees: /Test Item 3/},
-    {at: "#/pro", place: "wire", sees: /Test Hero/, on: "All pros"},
-    {at: "#/pro?c=e6&sort=wr&dir=asc&hero=test-hero-2", place: "wire", sees: /Test Hero 2/, on: "Eternus 6", same: [`#view tr[data-href^="#/hero/"]`, `.wr-heroes tbody th a[href^="#/hero/"]`]},
-    {at: "#/matches", place: "projector", sees: /Hidden King/i},
-    {at: "#/matches?feed=top&hero=test-hero-2", place: "projector", picked: "test-hero-2"},
-    {at: `#/match/${MATCH}`, place: "desk", sees: /Scoreboard/, on: "Scoreboard"},
-    {at: `#/match/${MATCH}/`, to: `#/match/${MATCH}`, place: "desk", on: "Scoreboard"},
-    {at: `#/match/${MATCH}?tab=mistakes&p=${OLD_PLAYER}`, place: "desk", on: "Mistakes"},
-    {at: `#/match/${MATCH}?tab=fights`, place: "desk", on: "Fights"},
-    {at: `#/match/${MATCH}?tab=souls&p=${OLD_PLAYER}`, place: "desk", on: "Souls"},
-    {at: `#/match/${MATCH}?tab=time&tu=late`, place: "desk", on: "Time"},
-    {at: `#/match/${MATCH}?tab=deaths&dm=mid`, place: "desk", on: "Deaths"},
-    {at: `#/match/${MATCH}?tab=board&t=690&c=turn&m=2.8`, place: "table", sees: /Turning point/i, clock: "11:30"},
-    {at: "#/players", place: "cabinet"},
-    {at: "#/players?q=Test%20Pro", to: "#/players/Test%20Pro", place: "drawer", sees: /1049966963/},
-    {at: `#/players?q=${OLD_STEAM}`, to: `#/player/${OLD_PLAYER}`, place: "desk", on: "Overview"},
-    {at: "#/players?q=Test%20Hero%202", to: "#/hero/test-hero-2", place: "desk", sees: /Test Hero 2/, on: "How to play it"},
-    {at: `#/player/${OLD_PLAYER}`, place: "desk", on: "Overview"},
-    {at: `#/player/${OLD_STEAM}`, to: `#/player/${OLD_PLAYER}`, place: "desk", on: "Overview"},
-    {at: "#/player/Test%20Pro", to: "#/players/Test%20Pro", place: "drawer", sees: /1049966963/},
-    {at: `#/player/${OLD_PLAYER}?tab=performance&mode=unranked&range=20`, place: "desk", on: "Performance", picked: "Standard"},
-    {at: `#/player/${OLD_PLAYER}?tab=economy&hero=1&result=win`, place: "desk", on: "Economy", picked: "Test Hero 1"},
-    {at: "#/leaderboard", place: "wanted", on: "Europe", same: ladderRows},
-    {at: "#/leaderboard?region=Asia&hero=test-hero-2&page=1", place: "wanted", on: "Asia", picked: "Test Hero 2", same: ladderRows},
-    {at: "#/patches", place: "typewriter", sees: /Patch notes/i},
-    {at: "#/patches?p=1", place: "typewriter", sees: /Patch notes/i, slip: 1},
-    {at: "#/board", place: "table"},
-    {page: `index.html?id=${OLD_PLAYER}`, to: `#/player/${OLD_PLAYER}`, place: "desk", on: "Overview"},
-    {page: `player.html?id=${OLD_PLAYER}`, to: `#/player/${OLD_PLAYER}`, place: "desk"},
-    {page: "player.html", to: "#/players", place: "cabinet"},
-    {page: `next/index.html#/hero/test-hero-3?rank=high`, to: "#/hero/test-hero-3?rank=high", place: "desk"},
-];
+// Every kind of link to the Deadlock tab from before it was the office (addresses.mjs), each opened on a page of its own
 
 
 async function addresses(browser, base, [w, h], mock) {
@@ -3837,20 +3791,20 @@ async function addresses(browser, base, [w, h], mock) {
 
     };
     const names = (tab, sel) => tab.evaluate((sel) => [...document.querySelectorAll(sel)].slice(0, 8).map((e) => (e.dataset.href || e.getAttribute("href")).split("?")[0]), sel);
-    const list = process.env.AT ? ADDRESSES.filter((a) => (a.at ?? a.page).includes(process.env.AT)) : ADDRESSES;
+    const list = process.env.AT ? ADDRESSES.filter((a) => (a.at || "").includes(process.env.AT)) : ADDRESSES;
     for(const flat of process.env.FLAT ? [process.env.FLAT === "1"] : [false, true]) {
 
         for(const a of list) {
 
-            // the forwarding pages drop their query, so they can't be asked for the plain page
-            if(flat && (a.page || !a.at))
+            // (the board itself is asked for once)
+            if(flat && !a.at)
                 continue;
-            const what = `${w}px ${flat ? "plain " : ""}${a.at ?? a.page}`;
+            const what = `${w}px ${flat ? "plain " : ""}${a.at}`;
             const say = (msg) => (bad.push(what), fail(`address ${what}: ${msg}`));
             const tab = await browser.newPage({viewport: {width: w, height: h}, hasTouch: phone});
             tab.on("pageerror", (e) => say(e.message));
             await tab.route("**/*", route);
-            await tab.goto(base + "deadlock/" + (a.page || `index.html${flat ? "?nogl" : ""}${a.at}`), {waitUntil: "domcontentloaded"});
+            await tab.goto(base + "deadlock/" + `office.html${flat ? "?nogl" : ""}${a.at}`, {waitUntil: "domcontentloaded"});
             const want = {hash: a.to ?? a.at ?? "", place: a.place, sees: a.sees?.source, flags: a.sees?.flags, on: a.on, picked: a.picked, clock: a.clock, slip: a.slip, flat};
             // all of it at once, or what is missing after the wait
             const look = (want) => {
@@ -3902,23 +3856,12 @@ async function addresses(browser, base, [w, h], mock) {
             if(await tab.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
                 say("the page scrolls sideways");
             if(process.env.SHOTS)
-                await tab.screenshot({path: path.join(shots, `address-${w}-${flat ? "plain-" : ""}${(a.at ?? a.page).replace(/[^a-z0-9]+/gi, "-").slice(0, 60)}.png`)});
+                await tab.screenshot({path: path.join(shots, `address-${w}-${flat ? "plain-" : ""}${(a.at).replace(/[^a-z0-9]+/gi, "-").slice(0, 60)}.png`)});
             await tab.close();
 
         }
 
     }
-    // the site's own menu opens the office at its board
-    const tab = await browser.newPage({viewport: {width: w, height: h}, hasTouch: phone});
-    await tab.route("**/*", route);
-    await tab.goto(base + "index.html", {waitUntil: "domcontentloaded"});
-    await tab.click('.nav a[href="./deadlock/index.html"]');
-    await tab.waitForFunction(() => window.office?.frames > 0 && !window.office.moving && window.office.place === "board", null, {timeout: 60000}).catch(() => fail(`${w}px: the site's menu doesn't open the office`));
-    await tab.waitForTimeout(600);
-    await tab.screenshot({path: path.join(shots, `from-home-${w}.png`)});
-    if(!await tab.locator("#site-home").isVisible())
-        fail(`${w}px: no way back to the site's home from the board`);
-    await tab.close();
     console.log(`${w}px addresses: ${list.length} old addresses opened, ${new Set(bad).size} with a problem`);
 
 }

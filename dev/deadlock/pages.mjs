@@ -10,6 +10,7 @@
 //                                                    job asked must come from the same hour, or a build that was played or edited in
 //                                                    between has another win rate or other items on one side
 //   ONLY=same|parts|faults|player|match                     one part (HALF=1 or 2: every other page of "same")
+//   PAGE=office.html                                        the three.js office's papers instead of the page visitors get
 //   BEFORE=<folder> AT="<address> <address>"          only this: the same words as an older version of the site says at those
 //                                                    addresses (git worktree add <folder> <commit>); a busy player's next game
 //                                                    comes between the answers of the two, so start with an empty TAPE
@@ -31,7 +32,7 @@ const from = path.resolve(process.env.FILES || "deadlock-files");
 const read = (name) => JSON.parse(fs.readFileSync(path.join(from, name), "utf8"));
 const index = read("v2/index.json"), small = Object.fromEntries(["boot", "lineup"].map((n) => [n, read(`v2/${n}.${index.files[n]}.json`)]));
 const S = offHalves(uncut(read("snapshot.json")), unpack(small, index.t));
-const only = process.env.ONLY;
+const only = process.env.ONLY, PAGE = process.env.PAGE || "index.html";
 let failed = 0, passed = 0;
 const fail = (msg) => failed++ < 25 && console.error("FAIL:", msg);
 const expect = (ok, msg) => (ok ? passed++ : fail(msg));
@@ -106,7 +107,7 @@ const server = http.createServer(async (req, res) => {
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
-const at = (state, hash, version = "") => `${base}${version}/deadlock/index.html?nogl&api=${base}/api&data=${base}/raw-${state}/snapshot.json${hash}`;
+const at = (state, hash, version = "") => `${base}${version}/deadlock/${version ? process.env.BEFORE_PAGE || PAGE : PAGE}?nogl&api=${base}/api&data=${base}/raw-${state}/snapshot.json${hash}`;
 
 
 async function launch() {
@@ -145,14 +146,18 @@ async function words(tab) {
         await tab.waitForTimeout(80);
         // a player's people are asked for once the reader comes near them
         await tab.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+        // what is folded away is read too
+        await tab.evaluate(() => document.querySelectorAll("details:not([open])").forEach((d) => (d.open = true)));
         // (where the ladder names no heroes the hourly job finds some for the first 30, which a page that asks the API itself doesn't: answers.mjs looks at those)
-        await tab.evaluate(() => document.querySelectorAll(".wt-table tbody tr:nth-child(-n+30) .hs > *").forEach((el) => (el.hidden = true, el.style.display = "none")));
-        const [text, waits] = await tab.evaluate(() => [document.getElementById("plain").innerText, !!document.querySelector("#plain .pending") || document.body.dataset.file === "loading" || document.body.dataset.data === "loading"]);
+        await tab.evaluate(() => document.querySelectorAll(".wt-table tbody tr:nth-child(-n+30) .hs > *, .ld-stone small span").forEach((el) => (el.hidden = true, el.style.display = "none")));
+        const [text, waits] = await tab.evaluate(() => [document.body.innerText, !!document.querySelector("#plain .pending") || document.body.dataset.file === "loading" || document.body.dataset.data === "loading"]);
         still = text === was && text && !waits && !tab.open ? still + 1 : 0;
         was = text;
 
     }
-    return was.replace(/\d+ (min|h|days?) ago|just now/g, "AGO").split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
+    return was.replace(/\d+ (min|h|days?) ago|just now|as of (\w+ \d+, )?\d\d:\d\d/g, "AGO")
+        // (asked live, a ladder has no age, and the board has no name of its first)
+        .replace(/(game's own ladder), AGO/, "$1").replace(/^No\. 1: .*$/m, "The top players").replace(/^Newest: .*$/m, "What changed").split("\n").map((l) => l.trim()).filter((l) => l && !/^Sound (on|off)$/.test(l)).join("\n");
 
 }
 
@@ -212,6 +217,14 @@ function compare(got, want, msg) {
 }
 
 
+// where a page has what the checks below look at: the games of a player, a number that is still on its way, what the comparison with the same build
+// says; whether a match's items are there, its first score and name, a mistake, usual buy times, what the Board says
+const LOOKS = {
+    "index.html": {games: ".case-games li", waits: "#plain .case-lead strong, #plain .case-games strong, #plain .page b", timing: /sooner than \d+% with the same build/,
+        bought: ".mf-player .case-goods li", score: ".mf-player summary strong", name: ".mf-player summary b", mistake: "[data-sheet=mistakes] :is(.case-lead, .case-scale, .case-both, .block)", usual: /against usual|usually/, board: /^\d+ kills$|Everyone|alive/im},
+    "office.html": {games: "table.games tbody tr", waits: ".score .pending", timing: /Core items sooner than \d+%/,
+        bought: ".mf-items .it", score: ".mf-score", name: ".mf-player .nm", mistake: ".mist, .mcl-chip", usual: /^[+−]\d+:\d\d$/m, board: /ON THE MAP/i},
+}, LOOK = LOOKS[PAGE];
 const HEROES = (process.env.HEROES || "haze,infernus,graves").split(",");
 const slug = (n) => n.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const ITEMS = Object.values(S.assets.items).filter((_, i) => i % 26 === 0).map((i) => slug(i.name));
@@ -314,8 +327,10 @@ async function parts(browser) {
 
 async function faults(browser) {
 
-    const want = (await page(browser, "none", "#/heroes")).text, first = (await page(browser, "none", "#/")).text;
-    const games = (text) => Number(text.match(/([\d,]+) RANKED MATCHES/)?.[1].replace(/,/g, ""));
+    const want = (await page(browser, "none", "#/heroes")).text, first = (await page(browser, "whole", "#/")).text;
+    const games = (text) => Number(text.match(/([\d,]+) ranked matches/i)?.[1].replace(/,/g, ""));
+    // (each is rounded for itself: a match is counted in halves)
+    const twice = (a, b) => Math.abs(a - 2 * b) <= 1;
 
     // the first visit, then a cut line: the same page from what is stored, with its age
     {
@@ -355,11 +370,11 @@ async function faults(browser) {
         await tab.goto("about:blank");
         await tab.goto(at("now", "#/heroes"));
         await tab.waitForFunction(() => document.body.dataset.data === "ready", null, {timeout: 5000}).catch(() => fail("a later visit: what is stored doesn't show while the index is on its way"));
-        const [shown, age] = await tab.evaluate(() => [document.getElementById("plain").innerText, window.officeData.generatedAt]);
+        const [shown, age] = await tab.evaluate(() => [document.body.innerText, window.officeData.generatedAt]);
         expect(games(shown) === games(before) && age === index.t, `a later visit shows ${games(shown)} games of ${age} first, not ${games(before)} of ${index.t}`);
         go();
         const after = await words(tab);
-        expect(games(after) === 2 * games(before) && await tab.evaluate(() => window.officeData.generatedAt) === later.t, `the next hour: ${games(after)} games after ${games(before)}`);
+        expect(twice(games(after), games(before)) && await tab.evaluate(() => window.officeData.generatedAt) === later.t, `the next hour: ${games(after)} games after ${games(before)}`);
         await context.close();
 
     }
@@ -450,7 +465,7 @@ async function faults(browser) {
                 if(h !== "#/heroes")
                     compare(got, wants[h], `two tabs: ${i ? "the later" : "the first"} at ${h}`);
                 // the first may find the later one's numbers stored, and newer ones win: either hour, but whole
-                else if(games(got) === 2 * games(wants[h]))
+                else if(twice(games(got), games(wants[h])))
                     passed++;
                 else
                     i ? fail(`two tabs: the later one shows ${games(got)} games`) : compare(got, wants[h], `two tabs: the first at ${h}`);
@@ -513,7 +528,7 @@ async function player(browser) {
     });
     const was = calls.length;
     await tab.goto(at("whole", hash));
-    const early = await tab.waitForSelector(".page[data-sheet] table.games", {timeout: 20000}).then(() => tab.evaluate(() => [document.querySelectorAll("table.games tbody tr").length, document.body.dataset.file, !!document.querySelector(".score .pending")])).catch(() => null);
+    const early = await tab.waitForSelector(`.page[data-sheet] ${LOOK.games}`, {timeout: 20000}).then(() => tab.evaluate((L) => [document.querySelectorAll(L.games).length, document.body.dataset.file, [...document.querySelectorAll(L.waits)].some((e) => /…|^$/.test(e.textContent) || e.matches(".pending"))], LOOK)).catch(() => null);
     expect(JSON.stringify(early) === '[20,"loading",true]', `the short list alone shows ${JSON.stringify(early)}`);
     go();
     await tab.waitForFunction(() => document.body.dataset.file === "ready", null, {timeout: 20000}).catch(() => fail("the first visit is never ready"));
@@ -555,7 +570,7 @@ async function player(browser) {
     expect(calls.length - before <= 20, `the Analysis sheet opened directly: ${asks(calls.slice(before))}`);
     await other.close();
     await come(hash + "?tab=analysis&timing=1");
-    const timing = () => tab.evaluate(() => document.querySelector(".findings").innerText.match(/Core items sooner than \d+%/)?.[0]);
+    const timing = () => tab.evaluate(() => document.querySelector(".page[data-sheet]").innerText).then((text) => text.match(LOOK.timing)?.[0]);
     await words(tab);
     const said = await timing();
     await tab.waitForTimeout(600);
@@ -568,7 +583,7 @@ async function player(browser) {
     await tab.goto("about:blank");
     await tab.goto(at("whole", hash));
     await tab.waitForFunction(() => document.body.dataset.file === "ready", null, {timeout: 5000}).catch(() => fail("a cut line: the player doesn't show"));
-    expect(await tab.evaluate(() => document.querySelectorAll("table.games tbody tr").length) === 20, "a cut line: no games");
+    expect(await tab.evaluate((L) => document.querySelectorAll(L.games).length, LOOK) === 20, "a cut line: no games");
     cut = false;
 
     // thirty players stay, the ones opened last
@@ -611,18 +626,18 @@ async function match(browser) {
     await tab.route(/\/api\/v1\/graphql|\/typical\//, late);
     let was = calls.length;
     await tab.goto(at("whole", hash));
-    const board = () => tab.evaluate(() => [document.querySelectorAll(".mf-player").length, document.querySelectorAll(".mf-items .it").length > 60, document.querySelector(".mf-score")?.innerText.trim(), document.body.dataset.file, /^Account \d+/.test(document.querySelector(".mf-player .nm")?.innerText)]);
-    const early = await tab.waitForSelector(".mf-player .it", {timeout: 20000}).then(board).catch(() => null);
+    const board = () => tab.evaluate((L) => [document.querySelectorAll(".mf-player").length, document.querySelectorAll(L.bought).length > 60, document.querySelector(L.score)?.textContent.trim(), document.body.dataset.file, /^Account \d+/.test(document.querySelector(L.name)?.textContent)], LOOK);
+    const early = await tab.waitForSelector(LOOK.bought, {timeout: 20000, state: "attached"}).then(board).catch(() => null);
     expect(JSON.stringify(early) === '[12,true,"…","loading",true]', `the match alone shows ${JSON.stringify(early)}`);
     await tab.evaluate(() => document.querySelector('a[data-turn="mistakes"]').click());
     await tab.waitForSelector('.page[data-sheet="mistakes"]', {timeout: 5000}).catch(() => fail("the mistakes don't open while the scores are on their way"));
-    expect(await tab.evaluate(() => !!document.querySelector(".pending") && !document.querySelector(".mist, .mcl-chip")), "mistakes are shown before the typical players are here");
+    expect(await tab.evaluate((L) => !!document.querySelector(".pending") && !document.querySelector(L.mistake), LOOK), "mistakes are shown before the typical players are here");
     go();
-    await tab.waitForSelector(".mist, .mcl-chip", {timeout: 5000}).catch(() => fail("the mistakes never come"));
+    await tab.waitForSelector(LOOK.mistake, {timeout: 5000}).catch(() => fail("the mistakes never come"));
     await tab.evaluate(() => document.querySelector('a[data-turn="match"]').click());
     await tab.waitForFunction(() => document.body.dataset.file === "ready" && document.querySelector(".mf-player"), null, {timeout: 5000}).catch(() => fail("the first visit is never ready"));
     const full = await board(), first = calls.slice(was);
-    expect(Number(full[2].split("\n")[0]) > 0 && !full[4], `the whole match shows ${JSON.stringify(full)}`);
+    expect(parseInt(full[2], 10) > 0 && !full[4], `the whole match shows ${JSON.stringify(full)}`);
     expect(first.length === 5 && new Set(first).size === 5 && !first.some((u) => /steam\?|metrics|snapshot|reels/.test(u)), `the first visit asks for ${first}`);
     await tab.unroute(/\/api\/v1\/graphql|\/typical\//, late);
     const text = await words(tab);
@@ -637,7 +652,7 @@ async function match(browser) {
     was = calls.length;
     await come(hash + "?tab=souls");
     const souls = await words(tab);
-    expect(calls.slice(was).some((u) => /item-stats/.test(u)) && /^[+−]\d+:\d\d$/m.test(souls), "the Souls sheet has no buy times");
+    expect(calls.slice(was).some((u) => /item-stats/.test(u)) && LOOK.usual.test(souls), "the Souls sheet has no buy times");
     await kept();
     was = calls.length;
     await come(hash + "?tab=souls");
@@ -665,7 +680,7 @@ async function match(browser) {
     expect(alone.calls.filter((u) => /metrics/.test(u)).length === 1 && !alone.calls.includes("snapshot.json"), `without the job's typical players: asks for ${alone.calls}`);
     // the Board knows the heroes, though the match is here before them
     const map = await page(browser, "whole", hash + "?tab=board&t=690&c=turn");
-    expect(/ON THE MAP/i.test(map.text) && !/^H\d+$/m.test(map.text), "the Board doesn't know its heroes");
+    expect(LOOK.board.test(map.text) && !/^H\d+$/m.test(map.text), "the Board doesn't know its heroes");
     const none = await page(browser, "whole", "#/match/9999999999");
     expect(/does not have this match/.test(none.text), `an unknown match says "${none.text.slice(0, 200)}"`);
     expect(/no match id/.test((await page(browser, "whole", "#/match/12ab")).text), "a wrong id isn't told");

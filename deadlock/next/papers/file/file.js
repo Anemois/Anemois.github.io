@@ -18,7 +18,7 @@ const PARTS = {profile: "the profile", rank: "the rank", history: "the match his
 const day = (t) => (t ? new Date(t * 1000).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : "");
 
 
-// The people played with and against, under the Overview sheet as on today's page. They are asked for when
+// The people played with and against, under the Overview sheet as on the flat site. They are asked for when
 // this block comes near the reader's eye (playerdesk.js finds it by its data-part)
 function company(P) {
 
@@ -70,7 +70,7 @@ const TYPED = {head, tabs, filters, overview: overviewSheet, whole: (html) => ht
 
 // `P`: the player, as far as it is in (playerfile.js); `state`: fileState of the address; `H(id)`: {name, slug} of a hero,
 // `I(id)` of an item; `extra`: what the Analysis or Builds sheet reads beside the games (playerdesk.js; null while it is on its way); `look`: how the head, the
-// tabs, the filters and the sheets are drawn, when not as today's page has them (case.js; `sheets`: all but the Overview, null while
+// tabs, the filters and the sheets are drawn, when not as office.html has them (case.js; `sheets`: all but the Overview, null while
 // their script is on its way, {} when it didn't come)
 export function filePaper(P, state, { H, I, patches = [], fallbackName = "", extra = null, look = TYPED }) {
 

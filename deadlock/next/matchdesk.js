@@ -9,7 +9,7 @@ import { makeLookups } from "./data/lookups.js";
 import { part } from "./parts.js";
 
 
-// `paper`: what it is written with, today's look (matchtyped.js) or the new one (matchcase.js), each a script of its own: matchPaper, matchCard,
+// `paper`: what it is written with, office.html's look (matchtyped.js) or the new one (matchcase.js), each a script of its own: matchPaper, matchCard,
 // matchWaiting, matchMissing; `onMapPaper` where the Board is a paper; `story(A)`, the map table's words on what decided it; `more()` fetches the
 // sheets behind the first one, where they are a script of their own.
 // `board`: the match on the map table (matchtable.js) or, without one, as `onMapPaper` (plain.js), opened when the address names the Board

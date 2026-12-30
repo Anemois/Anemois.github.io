@@ -8,22 +8,29 @@ const SKIN := 512
 
 ## `material`: of what stands still; `loose`: of things that only need the skins
 static func dress(material: ShaderMaterial, loose: Array[ShaderMaterial]) -> void:
-	var bytes := grey("light")
-	var wide := roundi(sqrt(bytes.size()))
-	var light := Image.create_from_data(wide, wide, false, Image.FORMAT_L8, bytes)
-	light.generate_mipmaps()
-	material.set_shader_parameter("light", ImageTexture.create_from_image(light))
-
-	var all := grey("skins")
-	var each: Array[Image] = []
-	for i in all.size() / (SKIN * SKIN):
-		var skin := Image.create_from_data(SKIN, SKIN, false, Image.FORMAT_L8, all.slice(i * SKIN * SKIN, (i + 1) * SKIN * SKIN))
-		skin.generate_mipmaps()
-		each.append(skin)
+	material.set_shader_parameter("light", ImageTexture.create_from_image(squares("light")[0]))
 	var skins := Texture2DArray.new()
-	skins.create_from_images(each)
-	for each_ in [material] + loose:
-		each_.set_shader_parameter("skins", skins)
+	skins.create_from_images(squares("skins", SKIN))
+	for each in [material] + loose:
+		each.set_shader_parameter("skins", skins)
+
+
+## A picture that is one square, or squares of `side` points under each other, each with its smaller and smaller copies: the page has
+## made those too (seven million points of work, the engine's one thread is needed for the rest)
+static func squares(name: String, side := 0) -> Array[Image]:
+	var web := OS.has_feature("web")
+	var bytes := grey(name)
+	if not side:
+		side = roundi(sqrt(bytes.size() * (0.75 if web else 1.0)))
+	var one := side * side
+	if web:
+		one = (4 * one - 1) / 3
+	var each: Array[Image] = []
+	for i in bytes.size() / one:
+		each.append(Image.create_from_data(side, side, web, Image.FORMAT_L8, bytes.slice(i * one, (i + 1) * one)))
+		if not web:
+			each[-1].generate_mipmaps()
+	return each
 
 
 ## A picture of the page's as plain grey bytes, once

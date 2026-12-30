@@ -1,6 +1,6 @@
-// Papers of the plain page (plain.js) that only index.html shows: recent matches, the pros, the ladder, the patch notes and the map. In
-// godot.html each of them is a page of its own, with the room or without (reels.js, report.js, ladder.js, notes.js, table.js), so this script never
-// comes there. It goes with the swap (PLAN.md, goal 25).
+// Papers of the plain page (plain.js) that only office.html shows: recent matches, the pros, the ladder, the patch notes and the map. In
+// index.html each of them is a page of its own, with the room or without (reels.js, report.js, ladder.js, notes.js, table.js), so this script never
+// comes there. It goes with office.html.
 
 import { proState, proReport } from "./data/pro.js";
 import { wireBuilds } from "./data/builds.js";

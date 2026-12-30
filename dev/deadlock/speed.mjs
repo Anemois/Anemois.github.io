@@ -6,7 +6,7 @@
 //   node dev/deadlock/speed.mjs                      the table, on stdout
 //   ONLY=player,match AGES=stale node dev/deadlock/speed.mjs
 //   SLOW=1 node dev/deadlock/speed.mjs               a phone's line: 150 ms and 12 Mbit/s more, CPU 4x slower
-//   PAGE=deadlock/index.html?nogl  FILES=<folder>    another page (deadlock/godot.html has the engine in its
+//   PAGE=deadlock/index.html?nogl  FILES=<folder>    another page (without ?nogl deadlock/index.html has the engine in its
 //                                                    last column), or data files from a folder instead of the branch
 //                                                    (record.mjs fills one); HIDE=/v2/ answers 404 for those names
 //   LATER=20                                         a third visit, the page's clock 20 minutes on: what an hour's or a player's
@@ -310,7 +310,7 @@ const BOARD = `document.querySelector(".clue") ? getComputedStyle(document.query
 // (not while it only says that it is on its way)
 const SHEET = `document.querySelector(".page[data-sheet] > :not(.pending)")`;
 const SCREENS = {
-    // godot.html: the leads over the board's still picture, once that is here too
+    // index.html: the leads over the board's still picture, once that is here too
     board: ["#/", BOARD, BOARD],
     heroes: ["#/heroes", `document.querySelector(".line-sheet table, .line-sheet ol")`, `document.querySelector(".line-sheet table, .line-sheet ol")`],
     hero: ["#/hero/haze", `document.querySelector(".pl-file .folder-cover")?.children.length`, READY],
@@ -329,11 +329,11 @@ const SCREENS = {
     matches: ["#/matches", `document.querySelector(".rl-match, .pl-reels li")`, `document.querySelector(".rl-match, .pl-reels li")`],
     // the map, then the heroes beside it (before goal 19: one drawing of both)
     table: ["#/board", `document.querySelector(".pl-map") || document.querySelector(".ms-streets")`, `document.querySelector(".pl-map, .tb-hero img")`],
-    // the heroes with their numbers, and the builds (before goal 23 in godot.html, and in index.html: the strip)
+    // the heroes with their numbers, and the builds (in office.html: the strip)
     pro: ["#/pro", `document.querySelector(".wr-strip, .rp:not(.away) .rp-row li")`, `document.querySelector(".wr-strip, .rp:not(.away) .rp-builds li")`],
     progroup: ["#/pro?c=e6&range=30", `document.querySelector(".wr-strip, .rp:not(.away) .rp-row li")`, `document.querySelector(".wr-strip, .rp:not(.away) .rp-builds li")`],
     ladder: ["#/leaderboard", `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr, .ld:not(.away) .ld-list li")`, `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr, .ld:not(.away) .ld-list li")`],
-    // the items with names and numbers, then with every picture in view (before goal 21 in godot.html, and in index.html: the list)
+    // the items with names and numbers, then with every picture in view (in office.html: the list)
     shelf: ["#/items", `document.querySelector(".ev-list table, .sf-row li")`, `document.querySelector(".ev-list table") || (document.querySelector(".sf-row img.in") && !document.querySelector(".sf-row img[src]:not(.in)"))`],
     item: ["#/item/toxic-bullets", READY, READY],
     patches: ["#/patches", `document.querySelector(".tw-lines li, .nt:not(.away) .nt-sheet li")`, `document.querySelector(".tw-lines a, .nt:not(.away) .nt-group a") || document.querySelector(".tw-lines li")`],

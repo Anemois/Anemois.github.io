@@ -1,4 +1,4 @@
-// What stands on the item shelf of godot.html (shelf.js): one price with a shelf for each type, or one type with a shelf for each price, the
+// What stands on the item shelf of index.html (shelf.js): one price with a shelf for each type, or one type with a shelf for each price, the
 // item that wins most first. Win rates are only ever compared on one price: whoever is ahead can afford more, so what costs more wins more. No DOM.
 
 import { TYPES, TIERS, findItem, shelfAddress } from "./items.js";

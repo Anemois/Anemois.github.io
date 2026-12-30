@@ -37,17 +37,35 @@ async function unpacked(url, asked, type) {
 
 
 // A grey picture as plain bytes, one a point: our small engine can't read .webp. The room's look.gd takes them.
-// Four million points are 0.1 to 0.2 s of work, so a worker does it, beside the page and the engine that starts. (Its script is this
-// function's own text: nothing from outside it may be named in here)
+// A square, and squares under each other, come with their smaller and smaller copies, the way Godot lays them: half the size each, a point the
+// mean of four, down to one. Seven million points are 0.2 to 0.3 s of work, so a worker does it, beside the page and the engine that starts.
+// (Its script is this function's own text: nothing from outside it may be named in here)
 async function points(blob) {
 
     const picture = await createImageBitmap(blob), { width: w, height: h } = picture;
     const c = new OffscreenCanvas(w, h).getContext("2d", { willReadFrequently: true });
     c.drawImage(picture, 0, 0);
     picture.close();
-    const all = new Uint32Array(c.getImageData(0, 0, w, h).data.buffer), bytes = new Uint8Array(w * h);
-    for(let i = 0; i < all.length; i++)
-        bytes[i] = all[i];
+    const all = new Uint32Array(c.getImageData(0, 0, w, h).data.buffer), squares = h % w ? 0 : h / w;
+    const bytes = new Uint8Array(squares ? squares * (4 * w * w - 1) / 3 : w * h);
+    let at = 0;
+    for(let n = 0; n < (squares || 1); n++) {
+
+        const from = n * w * w, count = squares ? w * w : w * h;
+        for(let i = 0; i < count; i++)
+            bytes[at + i] = all[from + i];
+        for(let side = squares ? w : 1; side > 1; side /= 2) {
+
+            const to = at + side * side, half = side / 2;
+            for(let y = 0; y < half; y++)
+                for(let x = 0, i = at + 2 * y * side; x < half; x++, i += 2)
+                    bytes[to + y * half + x] = (bytes[i] + bytes[i + 1] + bytes[i + side] + bytes[i + side + 1] + 2) >> 2;
+            at = to;
+
+        }
+        at += 1;
+
+    }
     return bytes;
 
 }
@@ -83,13 +101,15 @@ async function read(url, asked) {
 
 // Read, they are kept for the next visit: reading takes 0.1 s then, just when all else is there. `LATER`: once the room stands, ms
 const LATER = 5000;
-const store = () => caches.open("dl-room");
+const store = () => caches.open("dl-room-2");
 async function keep(url, bytes) {
 
     const kept = await store(), plain = (address) => new URL(address, location.href).pathname;
     // (another version of the same picture is of no use any more)
     await Promise.all((await kept.keys()).filter((r) => plain(r.url) === plain(url)).map((r) => kept.delete(r)));
     await kept.put(url, new Response(bytes));
+    // (what they lay in before Dec 30, without their copies)
+    await caches.delete("dl-room");
 
 }
 

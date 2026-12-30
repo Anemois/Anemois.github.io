@@ -112,7 +112,7 @@ export function patchNames(L) {
 }
 
 
-// The hero or item a line starts with (after any dashes and spaces), as today's page links it:
+// The hero or item a line starts with (after any dashes and spaces), as the flat site links it:
 // {name, address, at} or null. `names` from patchNames.
 export function lineName(line, names) {
 

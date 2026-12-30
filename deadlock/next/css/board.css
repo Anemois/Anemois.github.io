@@ -1,4 +1,4 @@
-/* The board in godot.html, seen from the home view: its still picture until the room is there, and the leads, which are
+/* The board in index.html, seen from the home view: its still picture until the room is there, and the leads, which are
    the page's own (papers/clues.js). --m is a metre on the back wall in pixels, as the room's camera has it
    (godot/room/place.gd), so all of it lies where the room draws it, at any window size. */
 

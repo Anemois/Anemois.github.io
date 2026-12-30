@@ -1,5 +1,5 @@
 // The words of a match's review that both looks of its file say: what else the match shows, the facts behind a mistake, the objectives by
-// name, and the way from a time to the map table. Used by review.js (today's page) and sheets/ (godot.html). Data in, HTML out.
+// name, and the way from a time to the map table. Used by review.js (office.html) and sheets/ (index.html). Data in, HTML out.
 
 import { esc, num, mmss, short } from "../file/parts.js";
 import { TEAMS } from "../matches/screen.js";
