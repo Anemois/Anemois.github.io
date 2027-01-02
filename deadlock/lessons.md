@@ -1,11 +1,8 @@
 # Deadlock tab: what the owner needs, and the rules learned
 
 Read this before changing anything under `deadlock/`, and check the work
-against it before handing it over. The full story behind each rule, with the
-owner's own words, is in `.claude-auto/history.md`.
-
-When something is asked for, fixed or turns out wrong, add the full entry to
-history.md and one short rule here.
+against it before handing it over. When something is asked for, fixed or turns
+out wrong, add one short rule here.
 
 ## What the owner needs
 
@@ -147,7 +144,7 @@ from 20:00 (tagged Possible: it fails "+fights" on set C).
 ## Checklist before handing over
 
 - [ ] The work matches "What the owner needs", and anything left out has a
-      reason written in history.md.
+      reason in the report.
 - [ ] No instruction text on any page.
 - [ ] Looked at with the real art at 1440 and 390 px; if the art can't be reached, say so and stop, never draw a stand-in.
 - [ ] Every number has a baseline next to it.

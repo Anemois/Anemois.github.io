@@ -280,5 +280,3 @@ node dev/deadlock/update.mjs            after any change to index.html, parts.js
 - `.claude-auto/knowledge/`: where each analysis rule comes from, and the
   match data's field list (`match-data.md`).
 - `.claude-auto/NOTES.md`: the run environment and Claude's running log.
-- `.claude-auto/history.md`: the owner's requests word for word, and every
-  past mistake in full. Search it when a rule here needs its reason.
