@@ -13,7 +13,8 @@ import { listPaper as itemList } from "./papers/items.js";
 import { openCases } from "./data/cases.js";
 import { casesList } from "./papers/cases.js";
 import { placeFromHash, boardFromHash, upFrom, searchFromHash, queryFromHash } from "./address.js";
-import { openDesk, openTab, retype } from "./desk.js";
+import { openDesk } from "./desk.js";
+import { openPages } from "./pages.js";
 import { nameTab } from "./title.js";
 import { openClues } from "./clues.js";
 import { objectStyles } from "./styles.js";
@@ -33,10 +34,11 @@ export function openPlain({ root, caseFile, room = false }) {
 
     // (the board is the menu, so over a paper there is only the way back)
     root.innerHTML = `<nav class="pl-nav" aria-label="The way back"><a class="pl-home" href="../index.html">Home</a><a class="pl-up" href="#/"></a></nav>` +
-        `<div class="pl-doc"></div><div class="pl-file" hidden><aside class="folder-cover" aria-label="The card in the file"></aside>` +
+        `<div class="pl-doc"></div><div class="pl-file" hidden><div class="folder-tabs"></div><article class="folder-cover" aria-label="Who the file is about"></article>` +
         `<article class="folder-sheet" aria-label="The file"></article></div>`;
     const $ = (s) => root.querySelector(s);
     const doc = $(".pl-doc"), file = $(".pl-file"), sheet = $(".folder-sheet"), cover = $(".folder-cover");
+    const pages = openPages({ file, tabs: $(".folder-tabs"), cover, sheet });
     const ctx = { api: caseFile.api, live: (key, ask) => caseFile.cache.live(key, ask) };
     // which document is wanted: an answer to an older question is dropped
     let asked = 0, open = null, shown = null, typedAt = null, was = "";
@@ -50,7 +52,7 @@ export function openPlain({ root, caseFile, room = false }) {
     const said = (status) => {
 
         document.body.dataset.file = status;
-        nameTab(sheet);
+        nameTab(file);
         // a match that didn't come says so on its sheet
         if(status === "failed" && played)
             noBoard();
@@ -63,16 +65,14 @@ export function openPlain({ root, caseFile, room = false }) {
     const back = () => (trail.length > 1 ? history.back() : go(upFrom()));
     // another address in the place of this one
     const turn = (address) => (trail.pop(), location.replace(address));
-    const laid = room ? openDesk({ file, sheet, cover, back, said, go: turn, typed: () => sheet.querySelector(".page[data-sheet]") && first.typed() }) : null;
+    const laid = room ? openDesk({ file, sheet, cover, pages, back, said, go: turn, typed: () => sheet.querySelector(".page[data-sheet]") && first.typed() }) : null;
     const desk = laid || {
         sheet, cover, scroller: null,
-        say: said,
+        say: said, clear: pages.clear,
         focus() {},
         type(html, { name = "" } = {}) {
 
-            retype(sheet, html);
-            sheet.dataset.sheet = name;
-            openTab(sheet);
+            pages.type(html, name);
             // before that it only says what it waits for
             if(sheet.querySelector(".page[data-sheet]"))
                 first.typed();
@@ -96,8 +96,8 @@ export function openPlain({ root, caseFile, room = false }) {
         named: (lookups) => played?.there && play.its.named(lookups),
     };
     const files = {
-        player: fileKind("player", { caseFile, art: true, names: (id) => stations.players?.nameOf(id) || "" })(desk), hero: fileKind("hero", { caseFile, art: true })(desk),
-        match: fileKind("match", { caseFile, board: boards })(desk), item: fileKind("item", { caseFile, art: true, bagOf: () => null })(desk),
+        player: fileKind("player", { caseFile, names: (id) => stations.players?.nameOf(id) || "" })(desk), hero: fileKind("hero", { caseFile })(desk),
+        match: fileKind("match", { caseFile, board: boards })(desk), item: fileKind("item", { caseFile, bagOf: () => null })(desk),
     };
 
 
@@ -277,6 +277,7 @@ export function openPlain({ root, caseFile, room = false }) {
         if(open && open !== kind)
             files[open].leave();
         open = kind;
+        file.dataset.kind = kind || "";
         document.body.dataset.place = kind || page || "board";
         if(clues) {
 
@@ -336,7 +337,7 @@ export function openPlain({ root, caseFile, room = false }) {
         }
         shown = caseFile.here().S;
         news();
-        nameTab(sheet);
+        nameTab(file);
         if(station) {
 
             doc.innerHTML = "";

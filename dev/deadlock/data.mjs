@@ -363,6 +363,7 @@ try {
                 // the same in the new look (itemcase.js): the rate, and every hero's
                 const fresh = text(ic.itemPaper(R, it.recordState(""), L.hero)), rates = [...(R.row ? [R.row.win_rate] : []), ...R.heroes.map((x) => x.wr)].map((x) => (x * 100).toFixed(1));
                 expect(rates.every((x) => fresh.includes(x)) && R.heroes.every((x) => fresh.includes(x.name)), `record ${from} ${slug}: the new file lacks a win rate or a hero`);
+                expect(!R.row || R.peers.includes(R.row) && R.peers.every((r, i) => r.slot === R.item.slot && r.tier === R.item.tier && (!i || r.win_rate <= R.peers[i - 1].win_rate)) && (R.peers.length < 3 || fresh.includes(`${R.peers.indexOf(R.row) + 1} of ${R.peers.length} by games won`)), `record ${from} ${slug}: its place among its like is wrong`);
                 for(const sort of it.RECORD_SORTS)
                     for(const dir of ["asc", "desc"]) {
 
@@ -792,7 +793,7 @@ try {
 
                 const where = `file builds ${JSON.stringify(f)}`, narrow = ({match_id, hero_id, start_time, game_mode, match_mode, won, average_badge, upgrades}) => ({match_id, hero_id, start_time, game_mode, match_mode, won, average_badge, upgrades});
                 const early = (n) => ({...P, history: [], games: [], waits: new Set(["history", "games", "buys", "typical"]), bought: P.games.slice(0, n).map(narrow), boughtAll: n >= P.games.length});
-                const some = early(pk.BOUGHT_LIMIT), all = early(100), typed = (p, x) => file.filePaper(p, state, {H, I, extra: x, look: {...fresh, sheets}}).split(`data-sheet="builds"`)[1];
+                const some = early(pk.BOUGHT_LIMIT), all = early(100), typed = (p, x) => playerPaper(p, state, {H, I, extra: x, sheets}).split(`data-sheet="builds"`)[1];
                 expect(pf.notYet(some, state) === (pf.readsAll(state) && P.games.length > pk.BOUGHT_LIMIT) && !pf.notYet(all, state), `${where}: the first question is taken for enough where it isn't, or the other way round`);
                 for(const p of pf.notYet(some, state) ? [all] : [some, all]) {
 
@@ -809,7 +810,7 @@ try {
 
             };
             // the same file in the new look (papers/file/case.js, papers/sheets/): a number may have moved to another of its sheets
-            const {look: fresh} = await load("deadlock/next/papers/file/case.js"), {sheets} = await load("deadlock/next/papers/sheets/all.js");
+            const {playerPaper} = await load("deadlock/next/papers/file/case.js"), {sheets} = await load("deadlock/next/papers/sheets/all.js");
             const plain = (t) => t.replace(/^[−+-]|%|[.,]$/g, ""), told = cases.map(() => new Set()), old7 = cases.map(() => []);
             for(const tab of pf.TYPED) {
 
@@ -828,8 +829,11 @@ try {
                     const lost = was.filter(([t, n]) => (b.get(t) || 0) < n).map(([t, n]) => `${t}×${n - (b.get(t) || 0)}`);
                     expect(!lost.length, `file ${tab} ${JSON.stringify(f)}: the flat site's numbers missing from the sheet: ${lost.slice(0, 12).join(" ")}`);
                     checked += was.length;
-                    const at = cases.indexOf(f), html = file.filePaper(P, state, {H, I, patches, extra, look: {...fresh, sheets}});
+                    const at = cases.indexOf(f), html = playerPaper(P, state, {H, I, patches, extra, sheets});
                     expect(!/undefined|NaN|\[object/.test(html), `new file ${tab} ${JSON.stringify(f)}: ${/.{40}(undefined|NaN|\[object).{20}/.exec(html)?.[0]}`);
+                    // two pages: who it is and the score once, on the left one; on the right one the tabs and the sheet
+                    const [left, right] = html.split(/(?=<nav class="index-tabs")/);
+                    expect(left.split("<h2").length === 2 && left.includes(`>${Math.round(pf.fileGames(P, state).A.score)}</b>`) && left.split(`<div class="case `).length === 3 && right.includes(`data-sheet="${tab}"`), `new file ${tab} ${JSON.stringify(f)}: its two pages don't say what they should`);
                     for(const t of numbers(html).keys())
                         told[at].add(plain(t));
                     old7[at].push([tab, [...b.keys()].map(plain)]);

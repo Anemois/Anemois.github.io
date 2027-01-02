@@ -13,35 +13,35 @@
 }
 
 
-/* the rate drawn under its words */
-.case .case-lead.rate p {
+/* the rate drawn under it, with even marked */
+.case-lead.rate {
 
-    flex: 1;
-    margin: 0 !important;
-
-}
-
-
-.case .case-lead.rate .case-mark {
-
-    margin: 0 !important;
-    color: var(--signal-ink);
-    font-size: var(--t-s);
-    line-height: 1;
+    flex-wrap: wrap;
 
 }
 
 
-.case .case-lead.rate .case-mark > span {
+.case-even {
 
-    color: inherit;
+    --who: 0rem;
+    --number: 0rem;
+
+    flex: 0 0 100%;
 
 }
 
 
-.case .case-lead.rate .track {
+.case-even .track {
 
+    display: block;
     height: 1.25rem;
+
+}
+
+
+.case-top .case-lead.rate .case-big {
+
+    font-size: 8.5rem;
 
 }
 
@@ -586,8 +586,35 @@
     .case:is(.hero, .item) .case-lead p {
 
         flex: 1 0 100%;
-        order: 1;
         margin: 0 !important;
+
+    }
+
+
+    .case-lead.rate .case-even {
+
+        order: 1;
+
+    }
+
+
+    .case-top .case-lead.rate .case-big {
+
+        font-size: 6rem;
+
+    }
+
+
+    .case-thing {
+
+        width: 7rem;
+
+    }
+
+
+    .case-top:has(.case-thing) > .case-head {
+
+        max-width: calc(100% - 8rem);
 
     }
 
@@ -656,22 +683,6 @@
 }
 
 
-/* (no tabs above it) */
-.case.item .case-lead {
-
-    margin-top: 1.5rem;
-
-}
-
-
-.case-art.thing {
-
-    width: 7rem;
-    height: 7rem;
-
-}
-
-
 .case-does {
 
     margin-top: 1rem !important;
@@ -694,29 +705,58 @@
 }
 
 
-/* (nothing is written over it) */
-.case-cover img:only-child {
+/* (what the shop shows, in the hero's place) */
+.case-thing {
 
-    grid-row: 2;
-
-}
-
-
-.case-cover.thing {
-
-    grid-template: 1fr / 1fr;
-    align-items: center;
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 9.5rem;
 
 }
 
 
-.case-cover.thing .goods {
+.case-thing .goods {
 
-    grid-row: 1;
-    width: 15rem;
-    height: 15rem;
     border-radius: 8px;
-    filter: drop-shadow(14px 10px 18px rgb(0 0 0 / 0.55));
+
+}
+
+
+.case-top:has(.case-thing) > .case-head {
+
+    max-width: calc(100% - 11rem);
+
+}
+
+
+/* an item beside the others of its kind, one line each */
+.case.item .case-scale.close {
+
+    --who: 15.5rem;
+
+}
+
+
+.case.item .close .who {
+
+    font-size: var(--t-m);
+    white-space: nowrap;
+
+}
+
+
+.case.item .close .who b {
+
+    font-size: inherit;
+
+}
+
+
+/* (the one this file is about) */
+.case-scale .on :is(b, strong) {
+
+    color: var(--signal-ink);
 
 }
 
@@ -920,6 +960,27 @@
     .case:is(.hero, .item) .case-scale {
 
         --number: 4.25rem;
+
+    }
+
+
+    .case.item .case-scale.close {
+
+        --who: 9.75rem;
+
+    }
+
+
+    .case.item .close .row {
+
+        height: 2.625rem;
+
+    }
+
+
+    .case.item .close .who span {
+
+        display: block;
 
     }
 

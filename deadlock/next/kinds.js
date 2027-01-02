@@ -47,7 +47,7 @@ export const fileKind = (name, given) => (desk) => {
             wanted = args;
             if(file)
                 return file.show(...args);
-            desk.sheet.innerHTML = desk.cover.innerHTML = "";
+            desk.clear();
             open();
 
         },

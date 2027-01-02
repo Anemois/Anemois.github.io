@@ -1,10 +1,7 @@
 // A player's file on the desk: what is stored of them or the short list of their games is typed at once,
 // and the sheet grows as the rest comes (data/dossier.js). Each sheet asks only for what it reads.
 
-import { coverCard } from "./papers/file/cover.js";
-import { filePaper } from "./papers/file/file.js";
-import * as fresh from "./papers/file/case.js";
-import { waitingPaper, failedPaper } from "./papers/overview.js";
+import { playerPaper, waiting, failed } from "./papers/file/case.js";
 import { noteCase, playerTitle } from "./data/cases.js";
 import { NEEDS } from "./data/names.js";
 import { fileState, fileAddress, fileGames, gamesOf, inHand, partsOf, notYet, readsAll, SHEETS } from "./data/playerfile.js";
@@ -22,22 +19,21 @@ const AT_ONCE = 6;
 const nothingCame = (P) => P.missing.includes("profile") && P.missing.includes("history") && !P.games.length;
 
 
-// `names(id)`: a name already known for that id (from the drawer's tab), shown while the file loads; `art`: in the new look
-// (index.html)
-export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk) => {
+// `names(id)`: a name already known for that id (from the drawer's tab), shown while the file loads
+export const playerKind = ({ caseFile, names = () => "" }) => (desk) => {
 
-    const { sheet, cover } = desk;
+    const { sheet } = desk;
     // `d`: the player's dossier; `extras`: the Analysis and Builds sheets' further records by address, so
     // turning back is instant; `people`: their block was seen
-    const state = { id: null, d: null, file: fileState(""), failed: false, typed: "", sheet: "", card: "", focused: false, people: false, extras: new Map(), counted: null };
+    const state = { id: null, d: null, file: fileState(""), failed: false, typed: "", sheet: "", focused: false, people: false, extras: new Map(), counted: null };
     let watcher = null;
-    // the new look's other six sheets are a script of their own: null until it is here, {} when it didn't come
+    // the other six sheets are a script of their own: null until it is here, {} when it didn't come
     let sheets = null, coming = null;
-    const bring = () => art && (coming ||= part(() => import("./papers/sheets/all.js")).then((m) => (sheets = m.sheets), () => (sheets = {})).then(() => state.d && state.file.tab !== "overview" && type()));
+    const bring = () => (coming ||= part(() => import("./papers/sheets/all.js")).then((m) => (sheets = m.sheets), () => (sheets = {})).then(() => state.d && state.file.tab !== "overview" && type()));
 
     function load(id) {
 
-        Object.assign(state, { id, d: caseFile.players.open(id, () => state.id === id && type()), failed: false, typed: "", sheet: "", card: "", focused: false, people: false, extras: new Map(), counted: null });
+        Object.assign(state, { id, d: caseFile.players.open(id, () => state.id === id && type()), failed: false, typed: "", sheet: "", focused: false, people: false, extras: new Map(), counted: null });
         desk.say("loading");
         sheet.scrollTop = 0;
         type();
@@ -104,8 +100,8 @@ export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk
         const I = (i) => caseFile.lookups?.item(i) || { name: `Item ${i}`, slug: String(i) };
         const name = names(id), address = fileAddress(id, file), pending = notYet(P, file);
         // a newer game came to a sheet that is there, and its records are on their way: it stays as it is until then
-        const html = pending && !turn && !state.failed && state.sheet === address ? state.typed : state.failed ? (art ? fresh.failed : failedPaper)(id, name) : blank ? (art ? fresh.waiting : waitingPaper)(id, P.profile?.personaname || name)
-            : filePaper(P, file, { H, I, extra: extraFor(P), patches: file.tab === "performance" ? patchesFor(P) : [], fallbackName: name, ...(art ? { look: { ...fresh.look, sheets } } : {}) });
+        const html = pending && !turn && !state.failed && state.sheet === address ? state.typed : state.failed ? failed(id, name) : blank ? waiting(id, P.profile?.personaname || name)
+            : playerPaper(P, file, { H, I, extra: extraFor(P), patches: file.tab === "performance" ? patchesFor(P) : [], fallbackName: name, sheets });
         if(turn || html !== state.typed) {
 
             desk.type(html, { turn, name: file.tab });
@@ -116,10 +112,7 @@ export const playerKind = ({ caseFile, names = () => "", art = false }) => (desk
             state.sheet = address;
         else if(state.sheet !== address)
             state.sheet = "";
-        const waits = (art && !sheets && file.tab !== "overview") || [...P.waits].some((part) => part !== "people");
-        const card = art ? (blank || state.failed ? "" : fresh.cover(P, file, { H })) : coverCard(blank ? { id, profile: P.profile, history: [] } : P, { fallbackName: name });
-        if(card !== state.card)
-            cover.innerHTML = state.card = card;
+        const waits = (!sheets && file.tab !== "overview") || [...P.waits].some((part) => part !== "people");
         if(state.failed)
             desk.say("failed");
         else if(blank || waits)

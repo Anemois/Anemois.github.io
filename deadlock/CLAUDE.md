@@ -19,7 +19,7 @@ Two older versions are gone: a flat stats site and a three.js office (both are w
 | `pack/` | What the page really loads: `next/` in a few files each, made by `dev/deadlock/pack.mjs`. |
 | `next/first.js`, `next/casefile.js` | The numbers, for every room: `first.js` asks for the address's files before the other scripts are in, `casefile.js` gives each screen a view of its own files and holds the API client. |
 | `next/data/cases.js` | The files a visitor opened lately, under the board (`dl-recent-cases` in localStorage, the flat site's own list). |
-| `next/cabinet.js`, `next/desk.js`, `next/lay.js` | The Godot room's filing cabinet (the player search) and its desk (every open file), and how paper is laid on the room. |
+| `next/cabinet.js`, `next/desk.js`, `next/pages.js`, `next/lay.js` | The Godot room's filing cabinet (the player search) and its desk (every open file), a file's two pages and its tabs, and how paper is laid on the room. |
 | `next/papers/case.js`, `next/css/case.css`, `next/css/casefiles.css` | An open file: what every file is written with, and its style. The four kinds: `next/papers/file/case.js` (player), `hero/case.js`, `match/case.js`, `itemcase.js`; `buildcase.js`: builds that win, for the hero's and the player's. |
 | `next/papers/sheets/`, `next/css/casesheets.css` | The player's six other sheets in the new look, a script of their own (`all.js`, "sheets" in `pack/`). |
 | `next/matchcase.js`, `next/matchdesk.js` | A match's file: `matchcase.js` gives `matchdesk.js` its paper. |
@@ -132,16 +132,18 @@ opens the sources unpacked.
   go last in `things.py`: `shapes.chance` gives every part its place on its skin in turn, and one more in the middle changes all after it.
   `beam` in `still.gdshader` is a lamp that is on only for whoever stands there, so the home view stays as it is.
 - **An open file lies on the desk** (`next/desk.js`, `godot/stations/desk/`), and there the page leads: `css/desk.css` says where the
-  sheet and the card lie, the page tells the room (`open`, `spots`), and the room opens its folder right under them. So the paper is flat and
+  two pages lie, the page tells the room (`open`, `spots`), and the room opens its folder right under them. So the paper is flat and
   sharp, is there before the room is, and doesn't move when the room comes. Only on the way is it bent onto the folder (`carried`), from
   the moment the cover is off it; if the room stalls it is there after 1.7 s. The eye looks straight down there: keep it so.
   In hand it is drawn over everything (`nearer` in `case.gdshader`), so it never cuts through a bottle or the drawer.
   One folder node does it all: taken from its place in the drawer (`cabinet.gd` `lend`), from where a hero, an item or a player stands on a wall
   (`shelf.gd` `lend`) or from under the arm, and put back (`shut`, then `picked` of `file`, or `stood`). A later station that keeps files
   gives it a node to come from in the same way. `wait` in `go` holds the camera back until the station has shown what begins. A tab or filter replaces the address, so Back puts the file away.
-- **An open file in the new look** is wrapped in `.case`. `papers/case.js` has the pieces every kind uses (`head`, `tabs`, `filters`, `lead`, `scale`, `figures`, `bars`, `columns`); the first
-  part of `css/case.css` is theirs, the second gives the older sheets that are left (`papers/file/`) the same type without touching their HTML. The player's kind takes them when it is made with `art` (`plain.js`);
-  `filePaper` takes the parts it draws with as `look`; the hero's and the item's kind swap their whole paper (`paper` in `herodesk.js`, `itemdesk.js`), under the same names. In here red is only the typical player and what is chosen; below typical or lost is the weaker ink.
+- **An open file is two pages with its tabs on top** (`next/pages.js`). A kind types one text: `whole(kind, left, right, own)` in `papers/case.js`. The left page (`.case.left`) says who the file is about and the answer, and stays there while the
+  tabs turn the right one; `pages.js` moves it to the inside of the cover and the tabs over the right page's edge. Where the window has space for one page alone (`ALONE` there, the same widths in `css/desk.css`, `plain.css` and `case.css`) it stays on
+  the sheet: its head (`top`), the filters, then the rest, and on a sheet that isn't its own (`own`) the head alone. So never ask `.folder-sheet` for the heading or the large number: ask `.pl-file`. What a sheet says that the left page has already is in `.alone`.
+  The other pieces every kind uses: `head`, `tabs`, `filters`, `lead`, `scale`, `figures`, `ups`, `bars`, `columns`, `more`. In here red is only the typical player and what is chosen; below typical or lost is the weaker ink. The older look
+  (`papers/file/file.js` and the sheets it names, `hero/file.js`, `hero/card.js`, `item.js`, `overview.js`) is read by the checks alone, which hold its numbers against the recording.
   The first screen of a player is in the player's script; the other sheets come once it is whole, or at once where the address names a tab (`bring` in `playerdesk.js`). A match does the same (`bring` in `matchdesk.js`).
 - **The Builds sheet** needs nothing but the games: opened directly it has a question of its own beside the first ones (`bought`: the newest 50 games with their buys, 100 where the filters look further back, `readsAll`), and `buysToCome` (`playerfile.js`) says when it may show. Others'
   times for the same build are a dozen slow lookups a hero, so only a press asks for them (`timing=<hero>` in the address, `sameBuild` in `playerextra.js`); they stay with the player for the day. Never let a first answer wait for `item-stats`. A sheet whose newer game is still on its way stays as it is (`state.sheet` in `playerdesk.js`).
@@ -153,7 +155,7 @@ opens the sources unpacked.
 - **Items** are shown as the shop draws them, from `web/items/<slug>.webp` (`goods`, `shelf`; `inShop` for an older sheet). After a patch with new items: `python3 dev/deadlock/boardart.py items`;
   until then a new one shows the game's small white mark.
 - A match's first screen says "then took" only of what fell after the fight it names (`turned` in `match/case.js`), and "Decided" only where the analysis is sure, else "Largest swing".
-- **The cover** is laid on the board as large as the board is by then (`_lay` in `desk.gd`), so the hero never sticks out on the way.
+- **The left page** is laid on the board as large as the board is by then (`_lay` in `desk.gd`), so it never sticks out on the way.
 - **The line-up** (`next/lineup.js`, `next/papers/heroes/line.js`, `next/css/lineup.css`) is a page first too (`lineup` in `plain.js`): all heroes on five stone steps, a tier on each (`stepsOf`; S+ stands with S), the best
   the largest and the best lit. In the room it stands before the item shelf's wall (`ROOMS` in `bridge.js`: two pages, one place, no walk between them), so the room needs nothing of its own for it. All five are in one window where that leaves the heroes
   large enough: the style says how high a hero and the stone are beside the others (`--b`, `--h`), `measure` how large that is drawn. A tier too long for one line has two; on a phone a line is always full and the page slides. The red line stands before the first who loses more

@@ -19,21 +19,25 @@ export const onRates = (rate, reach = 0.1) => share((rate - 0.5) / reach * 50 + 
 export const evenly = (reach = 0.1) => ({ mark: "Even 50%", ends: [-1, 1].map((side) => `${Math.round(50 + side * reach * 100)}%`) });
 
 // one bar on a scale from 0 to 100: from its start, or from the middle (`even`). What lies under the middle there is the weaker ink
-const track = (v, even = false, pale = false) => {
+export const track = (v, even = false, pale = false) => {
 
     const at = share(v), from = even ? Math.min(at, 50) : 0;
     return `<i class="track${pale || (even && at < 50) ? " low" : ""}" style="--a:${from.toFixed(1)}%;--v:${(even ? Math.abs(at - 50) : at).toFixed(1)}%"></i>`;
 
 };
-// what the middle of a scale is, in red over it, and where its ends are
-export const over = (mark, ends = null) => (mark ? `<p class="case-mark">${ends ? `<small>${esc(ends[0])}</small>` : ""}<span>${esc(mark)}</span>${ends ? `<small>${esc(ends[1])}</small>` : ""}</p>` : "");
+// what the middle of a scale is, in red over it, and where its ends are; `heads`: what the numbers beside it are
+export const over = (mark, ends = null, heads = []) => (mark ? `<p class="case-mark">${ends ? `<small>${esc(ends[0])}</small>` : ""}<span>${esc(mark)}</span>${ends ? `<small>${esc(ends[1])}</small>` : ""}${heads.map((h, i) => (i ? `<em>${esc(h)}</em>` : `<b>${esc(h)}</b>`)).join("")}</p>` : "");
 
-// `kind`: whose file it is, for its own styles
-export const whole = (kind, html) => `<div class="case ${kind}">${html}</div>`;
+// Both pages of a file (pages.js lays them out). `kind`: whose it is, for its own styles; `left`: who it is about and the answer, `right`: the
+// sheet that is open; `own`: the left page is this sheet's. Of another's, one page alone keeps only the head
+export const whole = (kind, left, right = "", own = true) => `<div class="case ${kind} left${own ? " own" : ""}">${left}</div><div class="case ${kind}">${right}</div>`;
 
-// `rank`: {name, tier (1 to 11, 0 for none)}; `line`: a small line of HTML under the name
-export const head = ({ name, rank = null, line = "" }) => `<header class="case-head"><div><h2 tabindex="-1">${esc(name)}</h2>${line ? `<p>${line}</p>` : ""}</div>` +
-    (rank ? `<p class="case-rank">${esc(rank.name)}${rank.tier ? `<i style="--tier:${rank.tier - 1}" aria-hidden="true"></i>` : ""}</p>` : "") + `</header>`;
+// `rank`: {name, tier (1 to 11, 0 for none)}, {} while it isn't known; `line`: a small line of HTML under the name
+export const head = ({ name, rank = null, line = "" }) => `<header class="case-head">${rank && rank.tier !== 0 ? `<i class="case-badge"${rank.tier ? ` style="--tier:${rank.tier - 1}"` : ""} aria-hidden="true"></i>` : ""}<div><h2 tabindex="-1">${esc(name)}</h2>` +
+    `<p>${[rank?.name && `<b>${esc(rank.name)}</b>`, line].filter(Boolean).join(" · ")}</p></div></header>`;
+
+// The head and the answer on one line, a hero's bust standing at its end: `art`, their picture
+export const top = (html, art) => `<div class="case-top">${html}${art ? `<img class="case-bust" src="${esc(art)}" alt="" width="280" height="380">` : ""}</div>`;
 
 // `list`: [{k, label, href}], `on`: the open one's k
 export const tabs = (list, on) => `<nav class="index-tabs" aria-label="Sheets in the file">${list.map((t) => `<a href="${t.href}" data-turn="${t.k}"${t.k === on ? ` aria-current="page"` : ""}>${esc(t.label)}</a>`).join("")}</nav>`;
@@ -41,11 +45,10 @@ export const tabs = (list, on) => `<nav class="index-tabs" aria-label="Sheets in
 // `list`: [{label (read out only), options: [{href, label, on}]}]
 export const filters = (list) => `<div class="filters">${list.map((f) => `<select data-filter aria-label="${esc(f.label)}">${f.options.map((o) => `<option value="${o.href}"${o.on ? " selected" : ""}>${esc(o.label)}</option>`).join("")}</select>`).join("")}</div>`;
 
-// The answer to the file's question: the number, a word for it, and what it is held against. `art`: the hero's picture, or
-// HTML, where the window has no space for the cover; `rate`: a win rate, drawn under the words with even marked
-export const lead = ({ value, word, note, art = "", rate = null }) => `<div class="case-lead${rate == null ? "" : " rate"}"><b class="case-big">${value}</b><p><strong>${esc(word)}</strong><span>${esc(note)}</span>` +
-    (rate == null ? "" : over(evenly().mark, evenly().ends).replace(/<(\/?)p/g, "<$1span") + track(onRates(rate), true)) + `</p>` +
-    (art.startsWith("<") ? art : art ? `<img class="case-art" src="${esc(art)}" alt="" width="280" height="380">` : "") + `</div>`;
+// The answer to a question: the number, a word for it, and what it is held against. `art`: the hero's picture, where the window has no space
+// for the left page; `rate`: a win rate, drawn under them with even marked
+export const lead = ({ value, word, note, art = "", rate = null }) => `<div class="case-lead${rate == null ? "" : " rate"}"><b class="case-big">${value}</b><p><strong>${esc(word)}</strong><span>${esc(note)}</span></p>` +
+    (art ? `<img class="case-art" src="${esc(art)}" alt="" width="280" height="380">` : "") + (rate == null ? "" : `<div class="case-even">${over(evenly().mark, evenly().ends)}${track(onRates(rate), true)}</div>`) + `</div>`;
 
 // a hero's small picture, or its place left empty where there is none
 const NONE = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
@@ -60,12 +63,12 @@ export const shelf = (list) => `<ul class="case-goods">${list.map(({ it, href, n
 
 // Rows on one scale from 0 to 100, its middle marked in red and named by `mark` (none: amounts, with nothing to hold them against).
 // `rows`: [{name, sub, v (null: none, undefined: not known yet), says (written in place of v), face, href, more (HTML folded away
-// under it), key (keeps it open when the sheet is typed anew), pale (of the losing team), on (the one chosen)}]; `even`: the bars grow from the middle; `cls`: "close" for
-// lower rows, "long" where names need a line of their own on a phone
-export const scale = (rows, mark, { even = false, ends = null, cls = "" } = {}) => `<div class="case-scale${mark ? "" : " plain-bars"}${rows.some((r) => r.more) ? " folds" : ""}${cls ? ` ${cls}` : ""}">${over(mark, ends)}<ol>${rows.map((r) => {
+// under it), key (keeps it open when the sheet is typed anew), pale (of the losing team), on (the one chosen), usual (a typical player's, beside says)}]; `even`: the
+// bars grow from the middle; `cls`: "close" for lower rows, "long" where names need a line of their own on a phone; `heads`: over the numbers
+export const scale = (rows, mark, { even = false, ends = null, cls = "", heads = [] } = {}) => `<div class="case-scale${mark ? "" : " plain-bars"}${rows.some((r) => r.more) ? " folds" : ""}${cls ? ` ${cls}` : ""}">${over(mark, ends, heads)}<ol>${rows.map((r) => {
 
     const who = (r.face !== undefined ? face(r.face, 44) : "") + `<span><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></span>`;
-    const row = `${r.href && !r.more ? `<a class="who" href="${r.href}">${who}</a>` : `<span class="who">${who}</span>`}${track(r.v, even, r.pale)}<strong>${r.v === undefined ? "…" : r.v === null ? "–" : r.says ?? Math.round(r.v)}</strong>`;
+    const row = `${r.href && !r.more ? `<a class="who" href="${r.href}">${who}</a>` : `<span class="who">${who}</span>`}${track(r.v, even, r.pale)}<strong>${r.v === undefined ? "…" : r.v === null ? "–" : r.says ?? Math.round(r.v)}</strong>${r.usual == null ? "" : `<em>${r.usual}</em>`}`;
     return `<li${r.on ? ` class="on"` : ""}>${r.more ? `<details data-build="${esc(r.key)}"><summary class="row">${row}</summary><div>${r.more}</div></details>` : `<div class="row">${row}</div>`}</li>`;
 
 }).join("")}</ol></div>`;
@@ -84,3 +87,14 @@ export const figures = (list, three = false) => `<dl class="case-figs${three ? "
 // one bar a game, oldest first, on the same scale: [{v, won, title}]; `days`: what stands under the first and the last
 export const bars = (list, says, days) => `<div class="case-bars" role="img" aria-label="${esc(says)}">${list.map((g) => `<i class="${g.won ? "w" : "l"}" style="--v:${share(g.v)}%" title="${esc(g.title)}"></i>`).join("")}</div>` +
     `<p class="case-days">${days.map((d) => `<span>${esc(d)}</span>`).join("")}</p>`;
+
+// every game up or down from the typical player's 50, oldest first: [{v, won, title}]
+export const ups = (list, says) => {
+
+    const high = Math.max(20, ...list.map((g) => g.v - 50)), all = high + Math.max(10, ...list.map((g) => 50 - g.v)), part = (x) => `${(x / all * 100).toFixed(1)}%`;
+    return `<div class="case-ups" role="img" aria-label="${esc(says)}" style="--even:${part(high)}">${list.map((g) => `<i class="${g.won ? "w" : "l"}" style="--up:${part(high - Math.max(0, g.v - 50))};--v:${part(Math.abs(g.v - 50))}" title="${esc(g.title)}"></i>`).join("")}</div>`;
+
+};
+
+// the rest of a long list or a longer story, folded under `label`
+export const more = (key, label, html) => `<details class="case-more" data-build="${esc(key)}"><summary>${esc(label)}</summary>${html}</details>`;

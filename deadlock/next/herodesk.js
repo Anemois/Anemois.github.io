@@ -4,18 +4,14 @@
 import { heroState, heroFile, heroRecords, HERO_SHEETS } from "./data/herofile.js";
 import { heroAgainst } from "./data/heroagainst.js";
 import { NEEDS } from "./data/names.js";
-import * as typed from "./papers/hero/file.js";
-import { heroCard } from "./papers/hero/card.js";
-import * as look from "./papers/hero/case.js";
+import { heroPaper, heroMissing, heroWaiting } from "./papers/hero/case.js";
 
 // "lady-geist" -> "Lady geist", for a file whose hero isn't known yet
 const spoken = (slug) => slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 
-// `art`: in the new look (index.html)
-export const heroKind = ({ caseFile, art = false }) => (desk) => {
+export const heroKind = ({ caseFile }) => (desk) => {
 
-    const paper = art ? look : { ...typed, heroCard };
     const state = { slug: null, rank: "all", tab: "play", S: null, F: null, A: null, live: {}, asked: 0 };
     const view = () => caseFile.see(NEEDS.hero(state.slug));
 
@@ -26,16 +22,14 @@ export const heroKind = ({ caseFile, art = false }) => (desk) => {
         if(!S) {
 
             const gone = v.status === "none";
-            desk.type(gone ? paper.heroMissing(spoken(state.slug), true) : paper.heroWaiting(spoken(state.slug)));
-            desk.cover.innerHTML = "";
+            desk.type(gone ? heroMissing(spoken(state.slug), true) : heroWaiting(spoken(state.slug)));
             return desk.say(gone ? "failed" : "loading");
 
         }
         const F = heroFile(S, L, state.slug, state.rank);
         if(!F) {
 
-            desk.type(paper.heroMissing(state.slug));
-            desk.cover.innerHTML = "";
+            desk.type(heroMissing(state.slug));
             return desk.say("failed");
 
         }
@@ -46,9 +40,7 @@ export const heroKind = ({ caseFile, art = false }) => (desk) => {
         Object.assign(state, { F, S });
         if(fresh || news)
             pull(v, F);
-        desk.type(paper.heroPaper(F, { H: L.hero, I: L.item, live: state.live, A: state.A, tab: state.tab }), { turn, name: state.tab });
-        if(fresh || news || turn)
-            desk.cover.innerHTML = paper.heroCard(F);
+        desk.type(heroPaper(F, { H: L.hero, I: L.item, live: state.live, A: state.A, tab: state.tab }), { turn, name: state.tab });
         const { builds, orders } = state.live;
         desk.say(builds === undefined || orders === undefined ? "loading" : builds && orders ? "ready" : "partial");
 
@@ -83,7 +75,7 @@ export const heroKind = ({ caseFile, art = false }) => (desk) => {
             if(!same) {
 
                 Object.assign(state, { slug, S: null, F: null, A: null, live: {} });
-                desk.sheet.innerHTML = "";
+                desk.clear();
 
             }
             if(!same || turned)

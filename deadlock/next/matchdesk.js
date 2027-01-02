@@ -9,7 +9,7 @@ import { makeLookups } from "./data/lookups.js";
 import { part } from "./parts.js";
 
 
-// `paper`: what it is written with (matchcase.js): matchPaper, matchCard, matchWaiting, matchMissing; `story(A)`, the map table's words on what
+// `paper`: what it is written with (matchcase.js): matchPaper, matchWaiting, matchMissing; `story(A)`, the map table's words on what
 // decided it; `more()` fetches the sheets behind the first one, a script of their own.
 // `board`: the match on the map table (matchplay.js), opened when the address names the Board
 export const matchDesk = (paper) => ({ caseFile, board }) => (desk) => {
@@ -17,9 +17,8 @@ export const matchDesk = (paper) => ({ caseFile, board }) => (desk) => {
     // null until those sheets are here, {} when they didn't come
     let sheets = null, coming = null;
     const bring = () => paper.more && (coming ||= part(paper.more).then((got) => (sheets = got), () => (sheets = {})).then(() => state.F && state.sheet && !state.sheet.startsWith("match") && typeFile()));
-    // `m`: the match's answers; `F`: its file, read from `parts`; `sheet`: the sheet lying open; `typed`, `card`:
-    // what was typed last
-    const fresh = { m: null, F: null, parts: [], sheet: "", typed: "", card: "", laid: false };
+    // `m`: the match's answers; `F`: its file, read from `parts`; `sheet`: the sheet lying open; `typed`: what was typed last
+    const fresh = { m: null, F: null, parts: [], sheet: "", typed: "", laid: false };
     const state = { id: null, q: matchState(""), ...fresh };
     const sheetOf = (q) => [tabOf(q), q.p, q.tu, q.dm].join(":");
 
@@ -28,7 +27,7 @@ export const matchDesk = (paper) => ({ caseFile, board }) => (desk) => {
 
         const no = matchId(id);
         Object.assign(state, fresh, { id });
-        desk.sheet.innerHTML = desk.cover.innerHTML = "";
+        desk.clear();
         if(!no)
             return missing({ wrong: String(id ?? "") });
         const m = state.m = caseFile.matches.open(no, () => state.m === m && type());
@@ -43,7 +42,7 @@ export const matchDesk = (paper) => ({ caseFile, board }) => (desk) => {
         // said once: numbers for other screens still come in
         if(html === state.typed)
             return;
-        put(html, "");
+        put(html);
         desk.say("failed");
         desk.focus();
 
@@ -56,7 +55,7 @@ export const matchDesk = (paper) => ({ caseFile, board }) => (desk) => {
         const { m, id } = state;
         if(m.status === "loading") {
 
-            put(paper.matchWaiting(id), "");
+            put(paper.matchWaiting(id));
             return desk.say("loading");
 
         }
@@ -99,16 +98,12 @@ export const matchDesk = (paper) => ({ caseFile, board }) => (desk) => {
 
 
     // the same words again are left alone
-    function put(html, card, how = {}) {
+    function put(html, how = {}) {
 
-        if(how.turn || html !== state.typed) {
-
-            state.typed = html;
-            desk.type(html, how);
-
-        }
-        if(card !== state.card)
-            desk.cover.innerHTML = state.card = card;
+        if(!how.turn && html === state.typed)
+            return;
+        state.typed = html;
+        desk.type(html, how);
 
     }
 
@@ -140,11 +135,8 @@ export const matchDesk = (paper) => ({ caseFile, board }) => (desk) => {
             board?.named(L);
         state.laid = q.tab === "board";
         state.sheet = sheetOf(q);
-        // a player picked from the left page keeps the sheet open on them; from the scoreboard and what
-        // decided it, it opens their mistakes
-        const stay = ["mistakes", "fights", "souls", "time", "deaths"].includes(tab);
         const html = () => paper.matchPaper(F, { H: names().hero, I: names().item }, { tab, sheets: tabs, papers: sheets, pick: q.p, tu: q.tu, dm: q.dm, addressOf });
-        put(html(), paper.matchCard(F, { pick: q.p, tab, tu: q.tu, papers: sheets, H: L.hero, castOf: (p) => addressOf(stay ? tab : "mistakes", p, { tu: q.tu, dm: q.dm }) }), { turn, name: tab });
+        put(html(), { turn, name: tab });
         said();
         // the Souls sheet holds buys against players who bought in the same order: asked once the items are
         // known, then typed again
@@ -157,7 +149,7 @@ export const matchDesk = (paper) => ({ caseFile, board }) => (desk) => {
             caseFile.load(NEEDS.heroes(heroes)).then(({ S }) => buyTimes({ S, api: caseFile.api, cache }, F, q.p)).then((got) => {
 
                 if(got && state.m === m && state.sheet === sheetOf(q))
-                    put(html(), state.card, { name: tab });
+                    put(html(), { name: tab });
 
             }).catch(() => {});
 

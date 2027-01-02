@@ -3,6 +3,8 @@
 import { esc } from "../folders.js";
 import { over, share } from "../case.js";
 
+export { more } from "../case.js";
+
 // an answer in words
 export const words = (text, note) => `<div class="case-lead words"><b class="case-big">${esc(text)}</b><p><span>${esc(note)}</span></p></div>`;
 
@@ -15,6 +17,3 @@ export const pairs = (rows, mark) => `<div class="case-scale case-pairs">${over(
         `<u style="left:${l.toFixed(1)}%"></u><u class="w" style="left:${w.toFixed(1)}%"></u></i><strong>${r.says[0]}</strong><strong class="l">${r.says[1]}</strong></div></li>`;
 
 }).join("")}</ol></div>`;
-
-// the rest of a long list or a longer story, folded under `label`
-export const more = (key, label, html) => `<details class="case-more" data-build="${esc(key)}"><summary>${esc(label)}</summary>${html}</details>`;

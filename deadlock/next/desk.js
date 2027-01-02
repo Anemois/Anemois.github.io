@@ -8,37 +8,11 @@ import { layOn } from "./lay.js";
 // the room has this long to lay a folder open: then the paper is there without it
 const PATIENCE = 1700;
 const plainClick = (e) => !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.button;
-// where the keyboard is on the sheet, found again after it is typed anew
-const markOf = (el) => (el.dataset.turn ? `[data-turn="${el.dataset.turn}"]` : el.dataset.copy ? `[data-copy="${el.dataset.copy}"]` : el.matches("select") ? `select[aria-label="${el.getAttribute("aria-label")}"]` : el.matches("h2") ? "h2" : null);
 
 
-// the tabs are one row that slides on a narrow sheet: the open one is in view
-export function openTab(sheet) {
-
-    const nav = sheet.querySelector(".index-tabs"), on = nav?.querySelector("[aria-current]");
-    if(on && nav.scrollWidth > nav.clientWidth)
-        nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
-
-}
-
-
-// types `html` on a sheet that is being read: what was unfolded stays so, and the keyboard stays where it is
-export function retype(sheet, html) {
-
-    const on = sheet.contains(document.activeElement) ? markOf(document.activeElement) : null;
-    const folds = new Map([...sheet.querySelectorAll("details[data-build]")].map((d) => [d.dataset.build, d.open]));
-    sheet.innerHTML = html;
-    for(const d of sheet.querySelectorAll("details[data-build]"))
-        d.open = folds.get(d.dataset.build) ?? d.open;
-    if(on)
-        sheet.querySelector(on)?.focus({ preventScroll: true });
-
-}
-
-
-// `file`: the box of `sheet` and `cover`; `go(address)`: opens it in place of the one there is; `back()`: one step back;
-// `said(status)` and `typed()`: told of every change of the file. Until the room comes it is a sheet on a dark page
-export function openDesk({ file, sheet, cover, go, back, said, typed }) {
+// `file`: the box of `sheet` and `cover`, which `pages` types on (pages.js); `go(address)`: opens it in place of the one there is; `back()`: one
+// step back; `said(status)` and `typed()`: told of every change of the file. Until the room comes the papers lie on a dark page
+export function openDesk({ file, sheet, cover, pages, go, back, said, typed }) {
 
     const { classList } = document.documentElement;
     const link = Object.assign(document.createElement("button"), { type: "button", className: "desk-back" });
@@ -51,12 +25,12 @@ export function openDesk({ file, sheet, cover, go, back, said, typed }) {
 
     const readable = () => {
 
-        if(!state.focus || (state.carried && !sheet.classList.contains("laid")))
+        const on = document.activeElement, name = file.querySelector("h2");
+        if(!state.focus || (state.carried && !name?.closest(".folder-sheet, .folder-cover").classList.contains("laid")))
             return;
-        const on = document.activeElement;
-        // (not out of the hand of someone who is on the sheet already)
-        if(!on || on === document.body || !sheet.contains(on))
-            sheet.querySelector("h2")?.focus({ preventScroll: true });
+        // (not out of the hand of someone who is on the pages already)
+        if(!on || on === link || !file.contains(on))
+            name?.focus({ preventScroll: true });
         state.focus = false;
 
     };
@@ -72,7 +46,7 @@ export function openDesk({ file, sheet, cover, go, back, said, typed }) {
     };
 
     link.addEventListener("click", back);
-    sheet.addEventListener("click", (e) => {
+    file.addEventListener("click", (e) => {
 
         const a = e.target.closest("a[href^='#/']");
         // a tab, a filter or a sort stays in this file, so Back still puts it away; another file is a step, and a match's Board
@@ -82,22 +56,13 @@ export function openDesk({ file, sheet, cover, go, back, said, typed }) {
         go(a.getAttribute("href"));
 
     });
-    cover.addEventListener("click", (e) => {
-
-        const a = e.target.closest("a[data-pick]");
-        if(!a || !plainClick(e))
-            return;
-        e.preventDefault();
-        go(a.getAttribute("href"));
-
-    });
     // left and right on a tab turn to the sheet beside it
-    sheet.addEventListener("keydown", (e) => {
+    file.addEventListener("keydown", (e) => {
 
         const tab = e.target.closest?.("a[data-turn]"), by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
         if(!tab || !by)
             return;
-        const all = [...(tab.closest("nav") || sheet).querySelectorAll("a[data-turn]")], next = all.at((all.indexOf(tab) + by) % all.length);
+        const all = [...(tab.closest("nav") || file).querySelectorAll("a[data-turn]")], next = all.at((all.indexOf(tab) + by) % all.length);
         e.preventDefault();
         next.focus();
         go(next.getAttribute("href"));
@@ -107,22 +72,20 @@ export function openDesk({ file, sheet, cover, go, back, said, typed }) {
 
     return {
         sheet, cover, scroller: sheet,
-        say: said,
+        say: said, clear: pages.clear,
         focus() {
 
             state.focus = true;
             readable();
 
         },
-        // `turn`: turned over to another sheet; otherwise the paper stays where it was scrolled, what was unfolded stays so,
-        // and the keyboard stays where it is
+        // `turn`: turned over to another sheet; otherwise the pages stay where they were scrolled
         type(html, { turn = 0, name: which = "" } = {}) {
 
-            const top = sheet.scrollTop;
-            retype(sheet, html);
-            sheet.dataset.sheet = which;
-            openTab(sheet);
-            sheet.scrollTop = turn ? Math.min(top, sheet.querySelector(".index-tabs")?.offsetTop || 0) : top;
+            const top = sheet.scrollTop, beside = cover.scrollTop;
+            pages.type(html, which);
+            sheet.scrollTop = turn ? Math.min(top, pages.from) : top;
+            cover.scrollTop = beside;
             if(turn)
                 sheet.querySelector(".page")?.classList.add(turn > 0 ? "turn-next" : "turn-back");
             readable();

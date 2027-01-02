@@ -110,21 +110,17 @@ function timeSheet({ hero }, A, changes) {
 export function heroPaper(F, { H, I, live, A, tab = "play" }) {
 
     const { hero, rank, me } = F, body = tab === "against" ? againstSheet(F, A, { H, I }) : tab === "time" ? timeSheet(F, A, live.changes) : playSheet(F, { I, live });
-    return sheet.whole("hero", sheet.head({ name: hero.name, line: esc(hero.role || ""), rank: me ? { name: `Tier ${me.tier}` } : null }) +
+    return sheet.whole("hero", sheet.top(sheet.head({ name: hero.name, line: esc(hero.role || ""), rank: me ? { name: `Tier ${me.tier}`, tier: 0 } : null }), hero.card),
         sheet.tabs(HERO_SHEETS.map((t) => ({ ...t, href: heroAddress(hero.slug, { rank, tab: t.k }) })), tab) +
         sheet.filters([{ label: "Rank", options: RANKS.map((r) => ({ href: heroAddress(hero.slug, { rank: r.key, tab }), label: r.label, on: r.key === rank })) }]) +
-        `<div class="page" data-sheet="${tab}">${body}</div>`);
+        `<div class="page" data-sheet="${tab}">${body}</div>`, tab === "play");
 
 }
 
 
-// the inside of the front cover: the hero, whole
-export const heroCard = ({ hero }) => (hero.card ? `<div class="case-cover"><img src="${esc(hero.card)}" alt="" width="280" height="380"></div>` : "");
-
-
-export const heroWaiting = (name) => sheet.whole("hero", sheet.head({ name }) + `<p class="nothing pending" role="status">Pulling the file</p>`);
+export const heroWaiting = (name) => sheet.whole("hero", sheet.top(sheet.head({ name })), `<p class="nothing pending" role="status">Pulling the file</p>`);
 
 
 // `gone`: the hero numbers didn't come at all; otherwise nobody has this name
-export const heroMissing = (name, gone) => sheet.whole("hero", sheet.head({ name }) + `<p class="nothing" role="status">${gone ? "No hero numbers came in, so this file is empty. Reload the page to ask again."
+export const heroMissing = (name, gone) => sheet.whole("hero", sheet.top(sheet.head({ name })), `<p class="nothing" role="status">${gone ? "No hero numbers came in, so this file is empty. Reload the page to ask again."
     : `No hero has this name. <a href="#/heroes">See everyone in the line-up</a>`}</p>`);

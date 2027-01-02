@@ -128,12 +128,11 @@ pictures in grey the heads sink into the wall and nobody is known at a glance, i
     packed scripts are the same as before but for the switches that led to the old office. Left to do: `addresses`, `update` and the other browser parts,
     which that run couldn't start; run them first in goal 27.
 27. **Code review.** Measure every page (`speed.mjs`), the data job and the room, rank what wastes time, bytes or code, fix the biggest, measure again.
-    Known already: the player's, hero's and item's scripts still carry their older look, which no visitor can reach any more: the switch `art` in
-    `playerdesk.js`, `herodesk.js` and `itemdesk.js`, and behind it most of `papers/file/` (about 35 KB of source in the player's script) and parts of `papers/hero/` and
-    `item.js`. `data.mjs` holds their numbers against the recording, so point those checks at the new sheets first. `css/all.css` still has the styles of the three.js office;
+    Known already: the files' older look no longer reaches a visitor (goal 28 took it out of the scripts), but its source is still there for the checks: most of `papers/file/`, `hero/file.js`, `hero/card.js`, `item.js`, `overview.js`.
+    `data.mjs` holds their numbers against the recording, so point those checks at the new sheets first. `css/all.css` still has the styles of the three.js office;
     `unused.mjs` keeps them from visitors. `core.js` may hold functions that only the flat site called.
-28. **Design review.** Judged and drawn Jan 2; the owner picked look A. Building it is **the open goal**, one commit a page: all heroes on five stone steps (done), then the
-    open folder with paper on both of its pages for the player, the match, the hero and the item, each on one frame. The drawings and their code are in `/mnt/project-files/deadlock-auto/design/`.
+28. **Design review.** Judged and drawn Jan 2; the owner picked look A. Building it is **the open goal**, one commit a page: all heroes on five stone steps (done), the
+    open folder with paper on both of its pages (`next/pages.js`) for the player (done) and the item (done), then the match and the hero. The drawings and their code are in `/mnt/project-files/deadlock-auto/design/`.
     Seen and not done: 12 names in the drawer are 39 px high each on a phone; the full lists keep words of the old look
     ("Evidence register"); on the map's own timeline marks touch at its ends on a phone; Turning point's four rows over one clock take a second look.
     Left over: the room's old line-up (`godot/stations/lineup/`, its place in `room.tscn`, `line`, `slide`, `lean` and `dress lineup` in `bridge.gd`, `web/lineup.webp`) is no longer used. It goes with the next `room.py build`.

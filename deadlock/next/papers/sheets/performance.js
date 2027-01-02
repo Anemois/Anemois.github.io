@@ -8,7 +8,7 @@ const TYPICAL = "Typical player 50";
 const games = (n) => `${n} game${n === 1 ? "" : "s"}`;
 
 
-// the score of every game, and what it comes to
+// the score of every game, and what it comes to (on two pages the left one has it)
 function scores(A) {
 
     const g = A.scored.slice().reverse();
@@ -60,6 +60,6 @@ export function performance({ A, H, P, patches = [] }) {
         sheet.figures([
             [r0(A.score), "Score", verdict(A.score)], [r0(A.scoreWin), "In wins", `${num(A.games.filter((g) => g.r.won).length)} games`], [r0(A.scoreLoss), "In losses", `${num(A.games.filter((g) => !g.r.won).length)} games`],
             [A.place != null ? dec(A.place) : wait, "Average place", `of 12, MVP ${A.mvp} time${A.mvp === 1 ? "" : "s"}`],
-        ]) + scores(A) + byHero(A, H) + byPatch(A, patches) + places(A) + lengths(A);
+        ]) + `<div class="alone">${scores(A)}</div>` + byHero(A, H) + byPatch(A, patches) + places(A) + lengths(A);
 
 }

@@ -3120,13 +3120,13 @@ const parts = {
             const t = await tab.evaluate(() => [seen.file.read - seen.click, seen.file.open - seen.click]);
             console.log(`${name}: a file can be read ${(t[0] / 1000).toFixed(2)} s after the click, and its folder is open after ${(t[1] / 1000).toFixed(2)} s`);
             expect(t[0] <= t[1] + 1, `${name}: the folder is open before the paper can be read: ${t}`);
-            expect(await tab.evaluate(() => document.activeElement.matches(".folder-sheet h2")), `${name}: the keyboard isn't on the file's heading`);
+            expect(await tab.evaluate(() => document.activeElement.matches(".pl-file h2")), `${name}: the keyboard isn't on the file's heading`);
             let still = await rest(tab, 500);
             expect(!still.draws && !still.turns, `${name}: an open file keeps the room awake: ${JSON.stringify(still)}`);
             const off = await under(tab), [sheet, cover] = await box(tab);
             expect(!off.length, `${name}: the paper of the room isn't under the page's: ${off.slice(0, 4)}`);
             expect(sheet.x >= 0 && sheet.right <= size[0] && sheet.bottom <= size[1] && sheet.width >= Math.min(size[0] * 0.44, 380), `${name}: the sheet is ${JSON.stringify(sheet)}`);
-            expect(size[0] < 900 ? !cover.width : cover.width > 300 && cover.right < sheet.x, `${name}: the card is ${JSON.stringify(cover)}`);
+            expect(size[0] < 900 ? !cover.width : Math.abs(cover.width - sheet.width) < 1 && cover.x >= 0 && cover.right < sheet.x, `${name}: the left page is ${JSON.stringify(cover)}`);
             await tab.screenshot({path: path.join(shots, `desk-${size[0]}.png`)});
             await tab.evaluate(() => (document.querySelector(".folder-sheet").scrollTop = 120));
             expect(await tab.evaluate(() => document.querySelector(".folder-sheet").scrollTop > 60 && scrollY === 0), `${name}: the sheet doesn't scroll by itself`);
@@ -3144,7 +3144,8 @@ const parts = {
 
         };
 
-        // the player's first screen: how good they are, and with whom, without scrolling; nothing cut off on any sheet
+        // the player's first screen: on two pages their score with all it is made of, and whom they play, without scrolling; on one page the score
+        // and every game. Nothing cut off on any sheet
         const first = async (size) => {
 
             now.pictures = true;
@@ -3154,15 +3155,18 @@ const parts = {
             const got = await tab.evaluate(async () => {
 
                 await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
-                const box = (el) => el.getBoundingClientRect(), scale = document.querySelector(".case-scale"), size = (el) => parseFloat(getComputedStyle(el).fontSize);
-                const art = [...document.querySelectorAll(".case-cover img, .case-art")].filter((i) => i.offsetWidth), big = size(document.querySelector(".case-big"));
+                const low = (css) => Math.max(...[...document.querySelectorAll(css)].map((el) => el.getBoundingClientRect().bottom)), size = (el) => parseFloat(getComputedStyle(el).fontSize);
+                const bust = document.querySelector(".case-bust"), art = bust.getBoundingClientRect(), big = size(document.querySelector(".case-big"));
                 const written = [...document.querySelectorAll(".case *")].filter((el) => el.offsetWidth && [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()));
-                return {rows: scale.querySelectorAll("li").length, low: box(scale).bottom, scores: [...scale.querySelectorAll("strong")].every((x) => /^\d+$/.test(x.textContent)),
-                    art: art.map((i) => [i.naturalWidth, Math.abs(i.offsetWidth / i.offsetHeight - 280 / 380) < 0.02]), big, others: Math.max(...written.filter((el) => !el.matches(".case-big")).map(size)), least: Math.min(...written.map(size))};
+                // (what is written beside the hero doesn't lie over them)
+                const over = written.filter((el) => el.closest(".case-lead, h2")).filter((el) => [...(() => { const r = document.createRange(); r.selectNodeContents(el); return r.getClientRects(); })()].some((r) => r.right > art.left + 1 && r.bottom > art.top + 1 && r.top < art.bottom));
+                return {stats: document.querySelectorAll(".measures li").length, heroes: document.querySelectorAll(".page > .block:first-child .case-scale li").length, games: document.querySelectorAll(".case-ups i").length,
+                    low: low(innerWidth < 900 || innerHeight < 860 ? ".case-ups" : ".measures li, .page > .block:first-child li"), scores: [...document.querySelectorAll(".page > .block:first-child .case-scale strong")].every((x) => /^\d+$/.test(x.textContent)),
+                    art: [bust.naturalWidth, document.querySelectorAll(".case-bust").length, over.map((el) => el.textContent)], big, others: Math.max(...written.filter((el) => !el.matches(".case-big")).map(size)), least: Math.min(...written.map(size))};
 
             });
-            expect(got.rows === 5 && got.scores && got.low <= size[1], `${name}: the score and five heroes aren't on the first screen: ${JSON.stringify(got)}`);
-            expect(got.art.length === 1 && got.art[0][0] === 280 && got.art[0][1], `${name}: the hero isn't there once and whole: ${JSON.stringify(got.art)}`);
+            expect(got.stats === 9 && got.heroes >= 5 && got.games > 5 && got.scores && got.low <= size[1], `${name}: the score, every game, all nine stats and whom they play aren't on the first screen: ${JSON.stringify(got)}`);
+            expect(got.art[0] === 280 && got.art[1] === 1 && !got.art[2].length, `${name}: the hero isn't there once, with nothing over them: ${JSON.stringify(got.art)}`);
             expect(got.big >= 1.9 * got.others && got.least >= 12, `${name}: letters from ${got.least} px, the largest ${got.big} against ${got.others}`);
             // each other sheet answers its question at its top, in the largest letters there are, and what it folds away opens
             for(const sheet of ["", "?tab=heroes", "?tab=performance", "?tab=laning", "?tab=analysis", "?tab=economy", "?tab=builds"]) {
@@ -3179,7 +3183,7 @@ const parts = {
                 const top = await tab.evaluate(() => {
 
                     const size = (el) => parseFloat(getComputedStyle(el).fontSize), seen = [...document.querySelectorAll(".page *")].filter((el) => el.offsetWidth && !el.closest("details:not([open]) > :not(summary)") && [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()));
-                    const answer = document.querySelector(".page .case-big, .case-usual strong"), folds = document.querySelectorAll(".page details").length;
+                    const answer = document.querySelector(".page .case-big, .case-usual strong") || document.querySelector(".case.left .case-big"), folds = document.querySelectorAll(".page details").length;
                     document.querySelectorAll(".page details").forEach((d) => (d.open = true));
                     const paper = document.querySelector(".folder-sheet"), wide = paper.scrollWidth - paper.clientWidth;
                     document.querySelectorAll(".page details").forEach((d) => (d.open = false));

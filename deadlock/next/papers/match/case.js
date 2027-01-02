@@ -135,26 +135,13 @@ export function matchPaper(F, look, { tab = "match", sheets = [], papers = null,
     const body = tab === "match" ? result(F, look) + players(F, look, has("mistakes") ? (a) => addressOf("mistakes", a) : null)
         : !papers ? `<p class="pending">Pulling this sheet</p>` : !papers[tab] ? `<p class="none" role="status">This sheet didn't come. <button type="button" class="retry">Ask again</button></p>`
         : tab === "mistakes" && F.waits ? `<p class="pending">Asking how the typical player of each hero farms</p>` : papers[tab](F, env);
-    return sheet.whole("match", sheet.head({ name: F.won == null ? `Match ${F.id}` : `${TEAMS[F.won]} won`, line, rank: F.avg ? { name: rankName(F.avg), tier: Math.floor(F.avg / 10) } : null }) + tabs + filters +
-        `<div class="page" data-sheet="${tab}">${body}</div>`);
+    return sheet.whole("match", sheet.top(sheet.head({ name: F.won == null ? `Match ${F.id}` : `${TEAMS[F.won]} won`, line, rank: F.avg ? { name: rankName(F.avg), tier: Math.floor(F.avg / 10) } : null })), tabs + filters +
+        `<div class="page" data-sheet="${tab}">${body}</div>`, tab === "match");
 
 }
 
 
-// the inside of the front cover: the player picked, else whom the open sheet speaks of (`papers.about`), else the winners' best as the game has it, or
-// whoever had most souls
-export function matchCard(F, { pick = null, tab = "match", tu = null, papers = null, H }) {
-
-    const all = F.teams.flatMap((t) => t.players), team = F.won == null ? all : F.teams[F.won].players, slot = tab === "match" ? null : papers?.about?.(F, tab, tu);
-    const p = (pick && all.find((x) => x.account === pick)) || (slot != null && all.find((x) => x.slot === slot)) || team.find((x) => x.mvp === 1) || team.slice().sort((a, b) => b.nw - a.nw)[0], h = p && H(p.hero);
-    if(!h?.card)
-        return "";
-    return `<div class="case-cover"><p><b>${esc(p.name || h.name)}</b><span>${p.mvp === 1 ? "MVP, " : ""}${p.k} / ${p.d} / ${p.a}</span></p><img src="${esc(h.card)}" alt="" width="280" height="380"></div>`;
-
-}
-
-
-const slip = (name, says) => sheet.whole("match", sheet.head({ name }) + says);
+const slip = (name, says) => sheet.whole("match", sheet.top(sheet.head({ name })), says);
 export const matchWaiting = (id) => slip(`Match ${id}`, `<p class="nothing pending" role="status">Pulling the match</p>`);
 
 

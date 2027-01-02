@@ -32,11 +32,21 @@
 }
 
 
-.at-desk .plain .folder-sheet {
+/* two pages of one size: the sheet, and its like on the inside of the cover. Between them the folder's own edge twice (EDGE in desk.gd:
+   0.011 of a sheet 0.39 wide), so that its spine lies in the middle of the window */
+.at-desk .pl-file {
+
+    --page: min(47vw, 52rem);
+    --top: 3.4rem;
+
+}
+
+
+.at-desk .plain :is(.folder-sheet, .folder-cover) {
 
     position: fixed;
-    inset: 3.4rem auto 0.9rem calc(50vw + 1.1rem);
-    width: min(46vw, 50rem);
+    inset: var(--top) auto 0.9rem calc(50vw + 1.1rem);
+    width: var(--page);
     margin: 0;
     overflow: hidden auto;
     container-type: size;
@@ -45,23 +55,31 @@
 }
 
 
-/* on the inside of the cover, whose board the room draws. A hero there stands on the folder's own lower edge (EDGE in desk.gd: 0.011 of a
-   sheet 0.39 wide) */
 .at-desk .plain .folder-cover {
 
-    --wide: min(34vw, 32rem);
+    left: calc(50vw - 1.1rem - var(--page));
+
+}
+
+
+/* (there once the folder lies open) */
+.at-desk .folder-tabs {
 
     position: fixed;
-    inset: 3.4rem auto calc(0.9rem - min(46vw, 50rem) * 0.0282) calc(50vw - 1.1rem - min(23vw, 25rem) - var(--wide) / 2);
-    display: grid;
-    align-content: center;
-    width: var(--wide);
+    top: calc(var(--top) - 2.75rem);
+    left: calc(50vw + 1.1rem);
+    width: var(--page);
     margin: 0;
-    container-type: size;
-    /* (their shadow falls on the board beside them) */
-    overflow: visible;
-    background: none;
-    transform-origin: 0 0;
+    transition: opacity 0.15s;
+
+}
+
+
+.at-desk .carried .folder-tabs {
+
+    opacity: 0;
+    visibility: hidden;
+    transition: none;
 
 }
 
@@ -155,11 +173,33 @@ html:not(.at-desk) :is(.desk-back, .desk-name) {
 /* one page alone, as wide as it can be */
 @media (max-width: 899px), (aspect-ratio < 1/1) {
 
-    .at-desk .plain .folder-sheet {
+    .at-desk .pl-file {
+
+        --page: min(100vw - 1rem, 50rem);
+        --top: 6.15rem;
+
+    }
+
+
+    /* (an item has no tabs) */
+    .at-desk .pl-file[data-kind="item"] {
+
+        --top: 3.4rem;
+
+    }
+
+
+    .at-desk .plain .folder-sheet,
+    .at-desk .folder-tabs {
 
         left: max(0.5rem, 50vw - 25rem);
+
+    }
+
+
+    .at-desk .plain .folder-sheet {
+
         bottom: 0.5rem;
-        width: min(100vw - 1rem, 50rem);
 
     }
 

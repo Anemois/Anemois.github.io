@@ -144,14 +144,14 @@ export function recordAddress(slug, { sort = "buy", dir = "desc" } = {}) {
 
 // The item's record: its row of numbers (as on the shelf) and the heroes who buy it, each with how
 // often (share of the hero's games), their win rate with it, that against the hero's own, and when.
-// Same numbers as today's item page. Null for a name no item has.
+// `peers`: the rows of its own type and tier, who wins most first. Null for a name no item has.
 export function itemRecord(S, L, slug) {
 
     const id = L.itemBySlug(slug);
     if(id == null || !S?.assets?.items?.[id])
         return null;
     const it = L.item(id);
-    const row = itemRows(S, L.item).find((r) => r.item_id === id) || null;
+    const rows = itemRows(S, L.item), row = rows.find((r) => r.item_id === id) || null;
     const games = new Map((S.general?.groups?.all?.heroes || []).map((h) => [String(h.hero_id), h]));
     const heroes = Object.entries(S.general?.hero_items || {}).flatMap(([hid, list]) => {
 
@@ -162,7 +162,7 @@ export function itemRecord(S, L, slug) {
     });
     // the twenty heroes who buy it most, as the flat site lists them
     heroes.sort((a, b) => b.buy - a.buy);
-    return { id, item: it, row, tags: row ? row.tags : itemTags(it.name, {}), heroes: heroes.slice(0, 20) };
+    return { id, item: it, row, tags: row ? row.tags : itemTags(it.name, {}), heroes: heroes.slice(0, 20), peers: rows.filter((r) => r.slot === it.slot && r.tier === it.tier).sort((a, b) => b.win_rate - a.win_rate) };
 
 }
 

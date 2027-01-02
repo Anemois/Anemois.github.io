@@ -3,16 +3,13 @@
 
 import { itemRecord, recordState } from "./data/items.js";
 import { NEEDS } from "./data/names.js";
-import * as typed from "./papers/item.js";
-import * as look from "./papers/itemcase.js";
+import { itemPaper, itemMissing, itemWaiting } from "./papers/itemcase.js";
 
 const spoken = (slug) => slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 
-// `art`: in the new look (index.html)
-export const itemKind = ({ caseFile, art = false }) => (desk) => {
+export const itemKind = ({ caseFile }) => (desk) => {
 
-    const paper = art ? look : typed;
     const state = { slug: null, sort: null, S: null, R: null };
     const view = () => caseFile.see(NEEDS.item(state.slug));
 
@@ -22,25 +19,19 @@ export const itemKind = ({ caseFile, art = false }) => (desk) => {
         if(!S) {
 
             const gone = status === "none";
-            desk.type(gone ? paper.itemMissing(spoken(state.slug), true) : paper.itemWaiting(spoken(state.slug)));
-            desk.cover.innerHTML = "";
+            desk.type(gone ? itemMissing(spoken(state.slug), true) : itemWaiting(spoken(state.slug)));
             return desk.say(gone ? "failed" : "loading");
 
         }
         const R = itemRecord(S, L, state.slug);
         if(!R) {
 
-            desk.type(paper.itemMissing(state.slug));
-            desk.cover.innerHTML = "";
+            desk.type(itemMissing(state.slug));
             return desk.say("failed");
 
         }
-        const fresh = !state.R;
-        const news = S !== state.S;
         Object.assign(state, { R, S });
-        desk.type(paper.itemPaper(R, state.sort, L.hero), { turn, name: "record" });
-        if(fresh || news)
-            desk.cover.innerHTML = paper.bagCard(R);
+        desk.type(itemPaper(R, state.sort, L.hero), { turn, name: "record" });
         desk.say("ready");
 
     }
@@ -54,7 +45,7 @@ export const itemKind = ({ caseFile, art = false }) => (desk) => {
             if(!same) {
 
                 Object.assign(state, { slug, R: null });
-                desk.sheet.innerHTML = "";
+                desk.clear();
 
             }
             if(!same || turned)

@@ -125,34 +125,33 @@ body[data-office="plain"] {
 }
 
 
+/* two pages side by side, the tabs over the right one */
+.plain:has(.pl-file:not([hidden])) {
+
+    max-width: 86rem;
+
+}
+
+
 .pl-file {
 
     display: grid;
-    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
-    gap: 1rem;
-    align-items: start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 1rem;
+
+}
+
+
+.folder-tabs {
+
+    grid-column: 2;
 
 }
 
 
 .plain .folder-cover {
 
-    grid-template-columns: minmax(0, 1fr);
-    padding: 1.2rem;
-
-}
-
-
-.plain .folder-cover:empty {
-
-    display: none;
-
-}
-
-
-.plain .folder-cover:empty + .folder-sheet {
-
-    grid-column: 1 / -1;
+    grid-row: 2;
 
 }
 
@@ -360,12 +359,19 @@ body[data-office="plain"] {
 }
 
 
-/* a phone: one column, the pages in one row that slides, and the card left out (the sheet has it) */
-@media (max-width: 700px) {
+/* one page alone (the same widths as in desk.css) */
+@media (max-width: 899px), (aspect-ratio < 1/1) {
 
     .pl-file {
 
         grid-template-columns: minmax(0, 1fr);
+
+    }
+
+
+    .folder-tabs {
+
+        grid-column: 1;
 
     }
 
@@ -376,6 +382,11 @@ body[data-office="plain"] {
 
     }
 
+}
+
+
+/* a phone: the way around in one row that slides */
+@media (max-width: 700px) {
 
     .pl-nav {
 

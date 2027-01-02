@@ -5,8 +5,8 @@ import { LEADS } from "./leads.js";
 const SITE = "Deadlock - Anemois's Website";
 
 
-// `sheet`: the element a file's page is typed on; its heading names the file
-export function nameTab(sheet) {
+// `file`: the element a file's pages are in; their heading names it
+export function nameTab(file) {
 
     const [page, ...rest] = location.hash.replace(/^#\/?/, "").split("?")[0].split("/");
     let key = rest.join("/");
@@ -16,7 +16,7 @@ export function nameTab(sheet) {
 
     }
     catch { /* a broken %: as it stands */ }
-    const heading = sheet?.querySelector("h2")?.textContent.trim() || "";
+    const heading = file?.querySelector("h2")?.textContent.trim() || "";
     let name = LEADS.find((l) => l.id === page)?.label || "";
     if(page === "match" && key)
         name = `Match ${key}` + (heading && !heading.includes(key) ? `: ${heading}` : "");
