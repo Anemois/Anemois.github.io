@@ -31,16 +31,20 @@ function dropsOf(health) {
 function timingOf(health, deaths, step) {
 
     const { flag, list } = dropsOf(health);
-    const fit = (pace, shift) => {
+    // null as soon as it can't reach `least` points any more: most of the thousands tried end after two deaths
+    const fit = (pace, shift, least = 0) => {
 
         const a = pace / step;
-        let score = 0, matched = 0;
+        let score = 0, matched = 0, could = deaths.length * 2;
         for(const t of deaths) {
 
             const r = Math.floor(a * t + shift) + 1;
             const points = flag[r] ? 2 : flag[r - 1] || flag[r + 1] ? 1 : 0;
             score += points;
             matched += points > 0;
+            could += points - 2;
+            if(could < least)
+                return null;
 
         }
         return { pace, shift, score, matched };
@@ -48,19 +52,20 @@ function timingOf(health, deaths, step) {
     };
     const off = (x) => Math.abs(x.pace - 1) * 100 + Math.abs(x.shift) / 1000;
     const nominal = fit(1, 0);
+    // another timing has to line up more deaths than this one, and enough of them: where it can't, none is tried
+    const open = list.length && deaths.length > nominal.matched && deaths.length >= MOVE_MIN;
     let best = nominal;
-    for(let k = 0; list.length && PACE.from + k * PACE.step <= PACE.to + 1e-9; k++) {
+    for(let k = 0; open && PACE.from + k * PACE.step <= PACE.to + 1e-9; k++) {
 
-        const pace = PACE.from + k * PACE.step, a = pace / step, tried = new Set();
+        const pace = PACE.from + k * PACE.step, a = pace / step;
         for(const t of deaths)
             for(const i of list) {
 
                 const shift = Math.ceil(i - 1 - a * t); // puts this death's drop exactly on sample i
-                if(Math.abs(shift) > SHIFT_MAX || tried.has(shift))
+                if(Math.abs(shift) > SHIFT_MAX)
                     continue;
-                tried.add(shift);
-                const x = fit(pace, shift);
-                if(x.score > best.score || (x.score === best.score && off(x) < off(best)))
+                const x = fit(pace, shift, best.score);
+                if(x && (x.score > best.score || (x.score === best.score && off(x) < off(best))))
                     best = x;
 
             }
@@ -71,6 +76,20 @@ function timingOf(health, deaths, step) {
     const moved = best !== nominal && best.matched > nominal.matched && best.matched >= MOVE_MIN && best.matched >= Math.ceil(deaths.length * MOVE_SHARE);
     const use = moved ? best : nominal;
     return { pace: use.pace, shift: use.shift, matched: use.matched, nominal: !moved, ok: deaths.length < 2 || moved || nominal.matched * 2 >= deaths.length };
+
+}
+
+
+// The same, kept with the path: the analysis and the map table ask for it, and both again once the typical players are in
+const timed = new WeakMap();
+function timingFor(path, health, deaths, step) {
+
+    const of = `${step} ${deaths}`, had = timed.get(path);
+    if(had?.of === of)
+        return had.timing;
+    const timing = timingOf(health, deaths, step);
+    timed.set(path, { of, timing });
+    return timing;
 
 }
 
@@ -88,7 +107,7 @@ export function tracksOf(mp, players = []) {
     return new Map(paths.map((path) => {
 
         const health = Array.isArray(path.health) ? path.health : null, deaths = deathsBy.get(path.player_slot) || [];
-        const timing = health && deaths.length ? timingOf(health, deaths, step) : { pace: 1, shift: 0, matched: null, nominal: true, ok: true };
+        const timing = health && deaths.length ? timingFor(path, health, deaths, step) : { pace: 1, shift: 0, matched: null, nominal: true, ok: true };
         const a = timing.pace / step;
         return [path.player_slot, {
             ...timing, deaths: deaths.length, path,

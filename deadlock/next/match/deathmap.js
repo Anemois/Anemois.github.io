@@ -30,22 +30,28 @@ function turnFor([a, b]) {
 }
 
 
-// The frame around every point, centred with a small margin and at most twice as tall as wide or as wide
+// The frame around every point (their x and their y, two lists), centred with a small margin and at most twice as tall as wide or as wide
 // as tall: {aspect, norm: point -> 0..1 across, 0..aspect down}.
-function frameFor(points) {
+function frameFor(xs, ys) {
 
     // a loop, not Math.min(...list): a long match has tens of thousands of points
-    const lo = { x: Infinity, y: Infinity }, hi = { x: -Infinity, y: -Infinity };
-    for(const q of points)
-        for(const k of ["x", "y"]) {
+    const ends = (list) => {
 
-            lo[k] = Math.min(lo[k], q[k]);
-            hi[k] = Math.max(hi[k], q[k]);
+        let lo = Infinity, hi = -Infinity;
+        for(const v of list) {
+
+            if(v < lo)
+                lo = v;
+            if(v > hi)
+                hi = v;
 
         }
-    const span = { x: hi.x - lo.x, y: hi.y - lo.y };
+        return [lo, hi];
+
+    };
+    const [x0, x1] = ends(xs), [y0, y1] = ends(ys), span = { x: x1 - x0, y: y1 - y0 };
     const width = Math.max(span.x, span.y / 2, 1) * MARGIN, height = Math.max(span.y, width / 2, 1) * MARGIN;
-    const left = lo.x - (width - span.x) / 2, top = lo.y - (height - span.y) / 2, aspect = Math.min(2, height / width);
+    const left = x0 - (width - span.x) / 2, top = y0 - (height - span.y) / 2, aspect = Math.min(2, height / width);
     return { aspect, norm: (q) => ({ x: (q.x - left) / width, y: ((q.y - top) / height) * aspect }) };
 
 }
@@ -53,13 +59,13 @@ function frameFor(points) {
 
 // The ground as a grid of [col, row, shade 1..4], on a log scale so a lane walked all game doesn't wash
 // out a jungle path.
-function shade(points, aspect, rows) {
+function shade(xs, ys, { aspect, norm }, rows) {
 
     const cell = (share, n) => Math.min(n - 1, Math.max(0, Math.floor(share * n)));
     const count = new Map();
-    for(const q of points) {
+    for(let i = 0; i < xs.length; i++) {
 
-        const k = cell(q.y / aspect, rows) * COLS + cell(q.x, COLS);
+        const q = norm({ x: xs[i], y: ys[i] }), k = cell(q.y / aspect, rows) * COLS + cell(q.x, COLS);
         count.set(k, (count.get(k) || 0) + 1);
 
     }
@@ -86,13 +92,17 @@ export function deathMapOf(mp, players, fights, objectives = [], tracks = tracks
     const bases = [0, 1].map((team) => middle(walkers.filter(({ p }) => p.team === team).map(({ p }) => at(p.player_slot, 0)).filter(Boolean)));
     const turn = turnFor(bases);
 
-    const ground = [];
+    // tens of thousands of points, so two lists of numbers
+    const xs = [], ys = [];
     for(const { p, k } of walkers)
         for(let i = 0; i < Math.min(k.path.x_pos.length, k.path.y_pos.length); i++) {
 
             const q = downAt(p, k.time(i)) ? null : place(k.path, i);
-            if(q && isFinite(q.x) && isFinite(q.y))
-                ground.push(turn(q));
+            if(!q || !isFinite(q.x) || !isFinite(q.y))
+                continue;
+            const { x, y } = turn(q);
+            xs.push(x);
+            ys.push(y);
 
         }
     const placed = [], unplacedAt = [];
@@ -106,10 +116,10 @@ export function deathMapOf(mp, players, fights, objectives = [], tracks = tracks
                 unplacedAt.push(d.t);
 
         }
-    if(!ground.length && !placed.length)
+    if(!xs.length && !placed.length)
         return null;
 
-    const { aspect, norm } = frameFor([...ground, ...placed.map((x) => x.q)]);
+    const frame = frameFor([...xs, ...placed.map((x) => x.q.x)], [...ys, ...placed.map((x) => x.q.y)]), { aspect, norm } = frame;
     const rows = Math.max(1, Math.round(COLS * aspect));
     const base = bases[0] && bases[1] ? bases.map((b) => norm(turn(b))) : null;
     const mid = base ? (base[0].y + base[1].y) / 2 : null, gap = base ? base[0].y - base[1].y : 0;
@@ -124,6 +134,6 @@ export function deathMapOf(mp, players, fights, objectives = [], tracks = tracks
         };
 
     }).sort((a, b) => a.t - b.t);
-    return { aspect, cols: COLS, rows, cells: shade(ground.map(norm), aspect, rows), base, mid, deaths, unplaced: unplacedAt.length, unplacedAt };
+    return { aspect, cols: COLS, rows, cells: shade(xs, ys, frame, rows), base, mid, deaths, unplaced: unplacedAt.length, unplacedAt };
 
 }
