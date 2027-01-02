@@ -7,7 +7,7 @@ import { words } from "../../sheets/pieces.js";
 import { SURE } from "../../../match/mistakes.js";
 import { both } from "../case.js";
 import { factsOf, pct } from "../words.js";
-import { TEAMS, beside, clock, inks, people } from "./pieces.js";
+import { beside, clock, inks, people } from "./pieces.js";
 
 // an estimate, so to the nearest 50
 export const about = (x) => short(Math.round(x / 50) * 50);

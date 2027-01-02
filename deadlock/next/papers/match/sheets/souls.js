@@ -7,7 +7,7 @@ import { more } from "../../sheets/pieces.js";
 import { ITEM_OFF } from "../../../match/souls.js";
 import { LANE_BIG } from "../../../match/lanes.js";
 import { LANES } from "../../../data/matchfile.js";
-import { TEAMS, beside, inks, median, minutes, people } from "./pieces.js";
+import { TEAMS, beside, median, minutes, people } from "./pieces.js";
 
 const place = (n) => n + (["st", "nd", "rd"][n - 1] || "th");
 const apart = (s) => `${s < 0 ? "−" : "+"}${mmss(Math.abs(s))}`;

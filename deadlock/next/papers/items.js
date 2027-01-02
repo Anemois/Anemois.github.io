@@ -1,36 +1,14 @@
-// The evidence shelf's papers: the tag card of the bag you point at, and the full list on the hook
-// with every number and mark of today's items table, sortable by each column. Data in, HTML out.
+// The item shelf's full list, with every number and mark of today's items table, sortable by each column. Data in, HTML out.
 
 import { esc, pct, num, mmss } from "./file/parts.js";
 import { TYPES, TIERS, shelfAddress, sortRows, matches } from "../data/items.js";
 
 const tone = (x) => (x == null ? "" : x >= 0.515 ? "up" : x <= 0.485 ? "down" : "");
 const typeOf = (k) => TYPES.find((t) => t.k === k) || { label: k || "Item", mark: "" };
-const tierOf = (k) => TIERS.find((t) => t.k === String(k)) || { roman: String(k ?? "?"), label: "" };
 // the item's record on the desk
 export const itemHref = (r) => `#/item/${encodeURIComponent(r.slug)}`;
 const marks = (r) => r.tags.map((t) => `<span class="ev-mark" title="${esc(t.why)}">${esc(t.t)}</span>`).join("");
 const split = (r) => (r.wr_early != null ? `${pct(r.wr_early, 0)} → ${pct(r.wr_late, 0)}` : "–");
-
-
-// the bag's tag, turned over: what it is, what it costs, its numbers and its marks
-export function tagCard(r) {
-
-    if(!r)
-        return "";
-    const t = typeOf(r.slot), tier = tierOf(r.tier);
-    const cell = (label, value, title = "") => `<div${title ? ` title="${esc(title)}"` : ""}><dt>${label}</dt><dd>${value}</dd></div>`;
-    return `<p class="ev-no">Exhibit ${esc(String(r.item_id).slice(-4))} · <span aria-hidden="true">${t.mark}</span> ${esc(t.label)} · tier ${tier.roman} · ${num(r.cost)} souls${r.active ? " · active" : ""}</p>` +
-        `<h3>${esc(r.name)}</h3>` +
-        `<dl class="ev-nums">` +
-        cell("Win rate", `<b class="${tone(r.win_rate)}">${pct(r.win_rate)}</b>`) +
-        cell("Bought by", pct(r.buy, r.buy < 0.1 ? 1 : 0), "Share of players who bought it at least once") +
-        cell("Usual buy", mmss(r.avg_buy_s)) +
-        cell("Early → late", split(r), "Win rate of players who finished it before and after the usual time") +
-        cell("Pros", r.pro ? pct(r.pro.buy_rate, 0) : "–", "Share of pro players' games with the item this week") +
-        `</dl>${r.tags.length ? `<p class="ev-marks">${marks(r)}</p>` : ""}`;
-
-}
 
 
 const COLUMNS = [

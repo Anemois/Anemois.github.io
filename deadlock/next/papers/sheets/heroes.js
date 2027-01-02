@@ -1,6 +1,6 @@
 // Which heroes do they win with? Every hero of the match history on one scale of win rates; under each, folded, how they play it.
 
-import { esc, pct, num, dec, kda, short, mmss, day, matchLink, heroLink, r0, block } from "../file/parts.js";
+import { esc, pct, num, dec, kda, mmss, day, matchLink, heroLink, r0, block } from "../file/parts.js";
 import * as sheet from "../case.js";
 import { more } from "./pieces.js";
 import { heroTable, detailOf, bestOf } from "../../data/playerheroes.js";

@@ -34,8 +34,6 @@ export const ACCOLADES = {
     26: "Damage absorbed", 27: "Damage mitigated", 28: "Headshots", 29: "Headshot damage",
     30: "Close-range damage", 31: "Long-range damage",
 };
-// the stats whose values are damage, healing or souls totals (shown short, "23.0k")
-export const ACCOLADE_BIG = new Set([3, 4, 5, 22, 23, 24, 25, 26, 27, 29, 30, 31]);
 
 
 // A player's earned accolades, best tier first, at most `max`: {id, name, value, tier 1..3}.

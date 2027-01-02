@@ -1,5 +1,5 @@
 // A hero's file: on its left page whether they win now, at which rank, since when and against whom; on its right one how they are played: what the
-// pros buy and when, the skill order, builds to copy. In the place of file.js and card.js: the same names, the same data.
+// pros buy and when, the skill order, builds to copy.
 
 import { esc, pct, num, short, mmss, day, itemLink, block } from "../file/parts.js";
 import * as sheet from "../case.js";
@@ -189,7 +189,7 @@ function timeSheet({ hero, me, average }, A, changes) {
 // `tab`: the sheet open; `A`: heroAgainst's answer; `live`: {builds, orders, changes}, each undefined while on its way
 export function heroPaper(F, { H, I, live, A, tab = "play" }) {
 
-    const { hero, rank, me } = F, body = tab === "against" ? againstSheet(F, A, { H, I }) : tab === "time" ? timeSheet(F, A, live.changes) : playSheet(F, { I, live });
+    const { hero, rank } = F, body = tab === "against" ? againstSheet(F, A, { H, I }) : tab === "time" ? timeSheet(F, A, live.changes) : playSheet(F, { I, live });
     const pick = sheet.choose({ label: "Rank", options: RANKS.map((r) => ({ href: heroAddress(hero.slug, { rank: r.key, tab }), label: r.label, on: r.key === rank })) });
     return sheet.whole("hero", sheet.top(sheet.head({ name: hero.name, line: [esc(hero.role || ""), pick].filter(Boolean).join(" · ") }) + answer(F), hero.card) + beside(F) + (A ? byRank(A) + weeks(A) + company(A, { H, rank }) : ""),
         sheet.tabs(HERO_SHEETS.map((t) => ({ ...t, href: heroAddress(hero.slug, { rank, tab: t.k }) })), tab) + `<div class="page" data-sheet="${tab}">${body}</div>`, tab === "play");

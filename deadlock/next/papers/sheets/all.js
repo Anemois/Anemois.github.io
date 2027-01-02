@@ -1,6 +1,6 @@
 // A player's six sheets behind the first one, in the new look: each answers one question at its top, largest first,
 // and folds away what only some read. They come as a script of their own (playerdesk.js), once a tab is wanted or the first sheet
-// is in. In the place of papers/file/heroes.js to builds.js.
+// is in.
 
 import { heroes } from "./heroes.js";
 import { performance } from "./performance.js";

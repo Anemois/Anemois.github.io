@@ -98,31 +98,3 @@ export async function openPatches(file, p = "all") {
     return list.map((x) => (x.lines ? x : { ...x, lines: own.find((y) => y.t === x.t)?.lines }));
 
 }
-
-
-// The names a line can open, longest first so "Lady Geist" wins over "Geist": [name, address].
-// `L`: the lookups.
-export function patchNames(L) {
-
-    return [
-        ...L.heroIds().map((id) => [L.hero(id).name, `#/hero/${encodeURIComponent(L.hero(id).slug)}`]),
-        ...L.itemIds().map((id) => [L.item(id).name, `#/item/${encodeURIComponent(L.item(id).slug)}`]),
-    ].sort((a, b) => b[0].length - a[0].length);
-
-}
-
-
-// The hero or item a line starts with (after any dashes and spaces), as the flat site links it:
-// {name, address, at} or null. `names` from patchNames.
-export function lineName(line, names) {
-
-    for(const [n, address] of names) {
-
-        const at = line.indexOf(n);
-        if(at === 0 || (at > 0 && /^[-\s]*$/.test(line.slice(0, at))))
-            return { name: n, address, at };
-
-    }
-    return null;
-
-}

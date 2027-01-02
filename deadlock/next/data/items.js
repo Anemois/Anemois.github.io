@@ -38,15 +38,6 @@ export function itemRows(S, I) {
 }
 
 
-// the bags in shelf order: by type, then tier, then price, then name
-export function shelfOrder(rows) {
-
-    const type = (r) => TYPES.findIndex((t) => t.k === r.slot);
-    return [...rows].sort((a, b) => type(a) - type(b) || a.tier - b.tier || (a.cost || 0) - (b.cost || 0) || a.name.localeCompare(b.name));
-
-}
-
-
 // what the address asks for; anything unknown is left at its default
 export function shelfState(query) {
 

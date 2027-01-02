@@ -12,7 +12,7 @@ import { listPaper as heroList } from "./papers/heroes/list.js";
 import { listPaper as itemList } from "./papers/items.js";
 import { openCases } from "./data/cases.js";
 import { casesList } from "./papers/cases.js";
-import { placeFromHash, boardFromHash, upFrom, searchFromHash, queryFromHash } from "./address.js";
+import { placeFromHash, boardFromHash, upFrom, queryFromHash } from "./address.js";
 import { openDesk } from "./desk.js";
 import { openPages } from "./pages.js";
 import { nameTab } from "./title.js";
@@ -39,7 +39,6 @@ export function openPlain({ root, caseFile, room = false }) {
     const $ = (s) => root.querySelector(s);
     const doc = $(".pl-doc"), file = $(".pl-file"), sheet = $(".folder-sheet"), cover = $(".folder-cover");
     const pages = openPages({ file, tabs: $(".folder-tabs"), cover, sheet });
-    const ctx = { api: caseFile.api, live: (key, ask) => caseFile.cache.live(key, ask) };
     // which document is wanted: an answer to an older question is dropped
     let asked = 0, open = null, shown = null, typedAt = null, was = "";
     // `typed`: once the first paper can be read; `whole`: once all of it is in, or it is known that it never will be

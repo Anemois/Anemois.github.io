@@ -27,8 +27,8 @@ const load = (file) => import(pathToFileURL(path.join(site, "deadlock", file)));
 const v2 = await load("next/data/v2.js"), disk = await load("files.js"), {boardNews} = await load("next/data/boardnews.js");
 const D = {look: await load("next/data/lookups.js"), line: await load("next/data/heroline.js"), hero: await load("next/data/herofile.js"), against: await load("next/data/heroagainst.js"),
     items: await load("next/data/items.js"), pro: await load("next/data/pro.js"), reels: await load("next/data/reels.js"), core: await load("core.js")};
-const P = {line: await load("next/papers/heroes/list.js"), hero: await load("next/papers/hero/file.js"), items: await load("next/papers/items.js"), item: await load("next/papers/item.js"),
-    pro: await load("next/papers/report.js"), screen: await load("next/papers/matches/screen.js")};
+const P = {line: await load("next/papers/heroes/list.js"), hero: await load("next/papers/hero/case.js"), items: await load("next/papers/items.js"), item: await load("next/papers/itemcase.js"),
+    pro: await load("next/papers/report.js"), film: await load("next/papers/matches/film.js")};
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "deadlock-files-"));
 let failed = 0, passed = 0;
@@ -135,12 +135,10 @@ function papers(S, F) {
         const got = D.items.itemRows(U, I), want = D.items.itemRows(S, look.item);
         for(const sort of ["buy", "wr", "split", "pro", "name"])
             paper(P.items.listPaper(got, {...state, sort}, U.general.window.days), P.items.listPaper(want, {...state, sort}, S.general.window.days), `the shelf's list by ${sort}`);
-        for(const w of want)
-            paper(P.items.tagCard(got.find((r) => r.item_id === w.item_id)), P.items.tagCard(w), `the tag of ${w.name}`);
         for(const [id, i] of Object.entries(S.assets.items)) {
 
-            const one = open(`items/${i.slot}`), order = {sort: "buy", dir: "desc"};
-            paper(P.item.itemPaper(D.items.itemRecord(one, D.look.makeLookups(one), id), order), P.item.itemPaper(D.items.itemRecord(S, look, id), order), `the record of ${i.name}`);
+            const one = open(`items/${i.slot}`), mine = D.look.makeLookups(one), order = {sort: "buy", dir: "desc"};
+            paper(P.item.itemPaper(D.items.itemRecord(one, mine, id), order, mine.hero), P.item.itemPaper(D.items.itemRecord(S, look, id), order, look.hero), `the record of ${i.name}`);
             same(one.assets.items[id].res, i.res, `${i.name}: its resist`);
 
         }
@@ -174,7 +172,7 @@ function papers(S, F) {
         const U = open("reels");
         same(U.pro.recent, S.pro.recent.map((m) => ({...m, teams: m.teams.map((t) => t.map((p) => ({...p, a: p.dl || p.e6 || p.name ? p.a : null})))})), "the reels");
         for(const m of U.pro.recent)
-            P.screen.screenPaper(D.reels.reel(m, D.look.makeLookups(U).hero));
+            P.film.frame(D.reels.reel(m, D.look.makeLookups(U).hero), {feed: "pro"});
 
     }
     Date.now = now;

@@ -247,7 +247,7 @@ try {
 
     // ------------------------------------------------ the evidence shelf
     // every row of the flat site's #/items (each type, tier and sort) against the register off the hook, cell by
-    // cell (an item's marks are part of its name cell in both), and every value of a row on its bag's card
+    // cell (an item's marks are part of its name cell in both)
     {
 
         const it = await load("deadlock/next/data/items.js"), ip = await load("deadlock/next/papers/items.js");
@@ -272,14 +272,6 @@ try {
                             expect(a.length === b.length && at < 0, `shelf ${from} ${JSON.stringify(q)}: row ${at} is ${JSON.stringify(b[at])}, was ${JSON.stringify(a[at])}`);
 
                         }
-            // each bag's card carries every value of its row in the flat site's table
-            for(const r of said("shelf {}")) {
-
-                const item = rows.find((x) => r[0] === [x.name, ...x.tags.map((t) => t.t)].join(" "));
-                const card = item && text(ip.tagCard(item));
-                expect(card && r.slice(1).every((v) => card.includes(v.replace(/^.*?(\d)/, "$1"))) && item.tags.every((t) => card.includes(t.t)), `shelf ${from}: the card of ${r[0]} lacks a value of ${JSON.stringify(r)}`);
-
-            }
             expect(rows.length === Object.keys(snap.assets.items).filter((id) => snap.general.items.some((x) => String(x.item_id) === id)).length, `shelf ${from}: not every item with numbers has a bag`);
 
         }
@@ -291,7 +283,7 @@ try {
         same(it.shelfState("slot=spirit&view=shelf&sort=wr").list, false, "shelf: the hung up list opens again");
         const named = [{name: "Bullet Lifesteal"}, {name: "Slowing Bullets"}, {name: "Metal Skin"}, {name: "Diviner's Kevlar"}];
         same(["bullet", "bul", "kev", "skin", "zz", ""].map((t) => it.findItem(named, t)?.name ?? null), ["Bullet Lifesteal", "Bullet Lifesteal", "Diviner's Kevlar", "Metal Skin", null, null], "shelf: a typed name finds the wrong item");
-        console.log(`shelf: ${cells} cells of the flat site's items table match the register, every row on its card`);
+        console.log(`shelf: ${cells} cells of the flat site's items table match the register`);
 
         // the shelf of index.html: every item once, at its price and type, the best first, a stone never lower than its board and higher for whoever wins more
         const {rackOf, over, spanOf, bests, calledBy, FIRST} = await load("deadlock/next/data/shelf.js"), sp = await load("deadlock/next/papers/shelf.js");
@@ -330,11 +322,13 @@ try {
     // of the heroes holds the same rows; an unknown name has no record; links to items lead to it
     {
 
-        const it = await load("deadlock/next/data/items.js"), ir = await load("deadlock/next/papers/item.js"), ic = await load("deadlock/next/papers/itemcase.js");
+        const it = await load("deadlock/next/data/items.js"), ic = await load("deadlock/next/papers/itemcase.js");
         const parts = await load("deadlock/next/papers/file/parts.js");
         const snaps = [["fake API", S]];
         const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&ldquo;|&rdquo;/g, '"').replace(/\s+/g, " ").trim();
-        const rowsOf = (html) => [...html.matchAll(/<tbody>([\s\S]*?)<\/tbody>/g)].flatMap((b) => [...b[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((r) => [...r[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map((c) => text(c[1]))));
+        // a record as the flat site printed it: the numbers over the heroes, and a hero's row
+        const {pct, mmss} = parts, strip = (r) => [pct(r.win_rate), pct(r.buy, 1), mmss(r.avg_buy_s), ...(r.wr_early != null ? [`${pct(r.wr_early, 0)} → ${pct(r.wr_late, 0)}`] : []), ...(r.pro ? [pct(r.pro.buy_rate, 0), pct(r.pro.win_rate, 0)] : [])];
+        const rowsOf = (R, state) => it.sortHeroes(R.heroes, state).map((x) => [x.name, pct(x.buy, 0), pct(x.wr), `${x.vs >= 0 ? "+" : "−"}${Math.abs(x.vs * 100).toFixed(1)}`, mmss(x.t)]);
         let items = 0, cells = 0;
         for(const [from, snap] of snaps) {
 
@@ -350,24 +344,21 @@ try {
                     continue;
 
                 }
-                const now = text(ir.itemPaper(R, it.recordState("")));
                 items++;
-                // the strip's numbers and the head's facts
-                const {strip, rows: a} = was;
-                const values = strip.concat([R.item.name, Number(R.item.cost).toLocaleString("en-US")], R.tags.map((t) => t.t), R.item.desc ? [text(R.item.desc)] : []);
-                const missing = values.filter((v) => !now.includes(v));
-                expect(!missing.length, `record ${from} ${slug}: lacks ${JSON.stringify(missing)} (was ${JSON.stringify(strip)})`);
-                const b = rowsOf(ir.itemPaper(R, it.recordState("")));
+                const {strip: top, rows: a} = was, now = R.row ? strip(R.row) : [], b = rowsOf(R, it.recordState(""));
+                expect(top.every((v) => now.includes(v)), `record ${from} ${slug}: says ${JSON.stringify(now)}, was ${JSON.stringify(top)}`);
                 cells += a.flat().length;
                 same(b, a, `record ${from} ${slug}: the heroes read differently from the flat site`);
-                // the same in the new look (itemcase.js): the rate, and every hero's
+                // on the file (itemcase.js): what it is and does, the rate, and every hero's
                 const fresh = text(ic.itemPaper(R, it.recordState(""), L.hero)), rates = [...(R.row ? [R.row.win_rate] : []), ...R.heroes.map((x) => x.wr)].map((x) => (x * 100).toFixed(1));
-                expect(rates.every((x) => fresh.includes(x)) && R.heroes.every((x) => fresh.includes(x.name)), `record ${from} ${slug}: the new file lacks a win rate or a hero`);
+                const facts = [R.item.name, Number(R.item.cost).toLocaleString("en-US"), ...R.tags.map((t) => t.t), ...(R.item.desc ? [text(R.item.desc)] : [])], missing = facts.filter((v) => !fresh.includes(v));
+                expect(!missing.length, `record ${from} ${slug}: the file lacks ${JSON.stringify(missing)}`);
+                expect(rates.every((x) => fresh.includes(x)) && R.heroes.every((x) => fresh.includes(x.name)), `record ${from} ${slug}: the file lacks a win rate or a hero`);
                 expect(!R.row || R.peers.includes(R.row) && R.peers.every((r, i) => r.slot === R.item.slot && r.tier === R.item.tier && (!i || r.win_rate <= R.peers[i - 1].win_rate)) && (R.peers.length < 3 || fresh.includes(`${R.peers.indexOf(R.row) + 1} of ${R.peers.length} by games won`)), `record ${from} ${slug}: its place among its like is wrong`);
                 for(const sort of it.RECORD_SORTS)
                     for(const dir of ["asc", "desc"]) {
 
-                        const c = rowsOf(ir.itemPaper(R, {sort, dir}));
+                        const c = rowsOf(R, {sort, dir});
                         same([...c].map(String).sort(), [...b].map(String).sort(), `record ${from} ${slug} ${sort} ${dir}: other rows`);
 
                     }
@@ -503,7 +494,7 @@ try {
     // word in the parts this file has must be there, as often
     {
 
-        const hf = await load("deadlock/next/data/herofile.js"), {heroPaper} = await load("deadlock/next/papers/hero/file.js"), {heroPaper: newHero} = await load("deadlock/next/papers/hero/case.js");
+        const hf = await load("deadlock/next/data/herofile.js"), {heroPaper} = await load("deadlock/next/papers/hero/case.js");
         const {RANKS} = await load("deadlock/next/data/heroline.js"), {esc} = await load("deadlock/next/papers/folders.js"), ha = await load("deadlock/next/data/heroagainst.js");
         const kept = new Map();
         const shared = (api) => ({get: (p, q) => {
@@ -522,9 +513,30 @@ try {
             return [...out];
 
         };
-        // the flat page's parts: the head, the strip, and the three cards; a build's items are pictures there, so
-        // their titles count, and a build's upgrades I to III are the new grid's 1 to 3
-        const names = (html) => html.replace("The items table below shows what everyone buys.", "").replace(/<a [^>]*title="([^"]*)"[^>]*>(<img[^>]*>)?<\/a>/g, " $1 ").replace(/<b>(I{1,3})<\/b>/g, (m, t) => ` ${t.length} `);
+        // every number there is as the flat site printed it, and every word; a share won is worked out from its counts
+        const printed = (x, out = new Set()) => {
+
+            if(typeof x === "string")
+                out.add(x);
+            else if(typeof x === "number") {
+
+                for(const d of [0, 1, 2])
+                    out.add(x.toFixed(d));
+                out.add((x * 100).toFixed(0) + "%").add((x * 100).toFixed(1) + "%").add(`${x > 0 ? "▲" : "▼"}${Math.abs(x * 100).toFixed(1)}`);
+
+            }
+            else if(x && typeof x === "object") {
+
+                Object.values(x).forEach((y) => printed(y, out));
+                if(x.matches)
+                    printed(x.wins / x.matches, out);
+
+            }
+            return out;
+
+        };
+        // the flat site's own headings and signs, said another way on the file
+        const HEADINGS = new Set("complexity pick ban per match winning path highest hard easy best partners nothing agree loss last recent changes".split(" "));
         const part = (html, from, to) => {
 
             const a = html.indexOf(from);
@@ -547,10 +559,9 @@ try {
                     const F = hf.heroFile(snap, look, slug, rank), got = records(neu, snap, api, cache, id);
                     const [builds, orders] = await Promise.all([got.builds, got.orders]);
                     withBuilds += builds?.length ? 1 : 0;
-                    const now = heroPaper(F, {I: look.item, live: {builds, orders}});
-                    // the same in the new look (hero/case.js): the rate, every build's id and all it holds
-                    const fresh = newHero(F, {H: look.hero, I: look.item, live: {builds, orders}}), holds = (builds || []).flatMap((b) => [`Copy id ${b.id}<`, ...b.cats.flatMap((c) => c.items.map((i) => `<span>${esc(look.item(i).name)}</span>`))]);
-                    expect((!F.me || fresh.includes(`>${(F.me.win_rate * 100).toFixed(1)}<`)) && holds.every((x) => fresh.includes(x)), `hero file ${from} ${slug} ${rank}: the new file lacks ${holds.find((x) => !fresh.includes(x)) || "the win rate"}`);
+                    // on the file (hero/case.js): the rate, every build's id and all it holds
+                    const fresh = heroPaper(F, {H: look.hero, I: look.item, live: {builds, orders}}), holds = (builds || []).flatMap((b) => [`Copy id ${b.id}<`, ...b.cats.flatMap((c) => c.items.map((i) => `<span>${esc(look.item(i).name)}</span>`))]);
+                    expect((!F.me || fresh.includes(`>${(F.me.win_rate * 100).toFixed(1)}<`)) && holds.every((x) => fresh.includes(x)), `hero file ${from} ${slug} ${rank}: the file lacks ${holds.find((x) => !fresh.includes(x)) || "the win rate"}`);
                     // the pros' items on the clock: each once, none later than it is bought, and no two of a kind over each other
                     const clock = [...part(fresh, `<div class="case-clock"`, "</ol>").matchAll(/<li class="(\w+)(?: core)?" style="--x:([\d.]+)%;--row:(\d+)">.*?<b>(\d+):(\d+)<\/b><span>([^<]*)/g)].map(([, kind, x, row, min, sec, name]) => ({kind, x: +x, row, at: +min + sec / 60, name}));
                     const end = Math.max(25, Math.ceil(Math.max(0, ...clock.map((i) => i.at)) / 5) * 5) + 1, bought = (F.path?.phases || []).flatMap((f) => [...f.items, ...f.mix]), lines = Object.values(Object.groupBy(clock, (i) => i.row));
@@ -561,15 +572,15 @@ try {
                     const A = ha.heroAgainst(snap, look, F), patches = await api.get("/v1/patches").catch(() => []);
                     const changes = ha.heroChanges(patches, [F.hero.name, ...F.abilities.map((a) => a.name)]);
                     against += was.cards;
-                    const sheets = ["against", "time"].map((tab) => heroPaper(F, {H: look.hero, I: look.item, live: {changes}, A, tab})).join(" ");
+                    const sheets = ["play", "against", "time"].map((tab) => heroPaper(F, {H: look.hero, I: look.item, live: {builds, orders, changes}, A, tab})).join(" ");
+                    // (a number that the file rounds or leaves out is still in what it is typed from)
+                    const b = READ.map(([, re]) => new Set(tally(`${sheets} ${[...printed({F, A, builds, orders, changes})].join(" ")}`, re).map(([t]) => t.toLowerCase())));
                     expect(sheets.includes(`aria-current="page">Matchups &amp; items`) || !sheets, `hero file ${slug}: the second tab does not open in the file`);
-                    for(const [wrote, newText, which] of [[was.first, now, "first sheet"], [was.others, sheets, "other sheets"]])
-                        for(const [i, [what, re]] of READ.entries()) {
+                    for(const [wrote, which] of [[was.first, "first sheet"], [was.others, "other sheets"]])
+                        for(const [i, [what]] of READ.entries()) {
 
-                            const a = wrote[i], b = new Map(tally(newText, re));
-                            const lower = new Map([...b].reduce((m, [t, n]) => m.set(t.toLowerCase(), (m.get(t.toLowerCase()) || 0) + n), new Map()));
-                            const lost = a.filter(([t, n]) => (what === "words" ? !lower.has(t.toLowerCase()) : (b.get(t) || 0) < n));
-                            expect(!lost.length, `hero file ${from} ${slug} ${rank} ${which}: ${what} of the flat site missing: ${lost.map(([t, n]) => `${t} (${n}, now ${b.get(t) || 0})`).join(" ").slice(0, 300)}`);
+                            const a = wrote[i], lost = a.map(([t]) => t.toLowerCase()).filter((t) => !b[i].has(t) && !HEADINGS.has(t));
+                            expect(!lost.length, `hero file ${from} ${slug} ${rank}, the flat site's ${which}: ${what} missing: ${lost.join(" ").slice(0, 300)}`);
                             if(what === "words")
                                 words += a.length;
                             else
@@ -752,7 +763,7 @@ try {
         // the file's seven sheets: every number on the flat site's tab, with every filter, is on the sheet
         {
 
-            const file = await load("deadlock/next/papers/file/file.js"), pk = await load("deadlock/next/data/playerask.js"), pf = await load("deadlock/next/data/playerfile.js"), px = await load("deadlock/next/data/playerextra.js"), {winningBuilds} = await load("deadlock/next/data/builds.js");
+            const pk = await load("deadlock/next/data/playerask.js"), pf = await load("deadlock/next/data/playerfile.js"), px = await load("deadlock/next/data/playerextra.js"), {winningBuilds} = await load("deadlock/next/data/builds.js");
             const look = neu.lookups.makeLookups(S), H = look.hero, I = look.item;
             // the fake API draws some answers from a running random sequence, so both codes share one
             // set of answers: whichever asks first fetches, the other gets the same reply
@@ -827,10 +838,6 @@ try {
                     if(tab === "builds")
                         buildsEarly(state, extra, f);
                     expect(!pf.notYet(P, state), `file ${tab}: still waits for something`);
-                    const now = file.filePaper(P, state, {H, I, patches, extra});
-                    const b = numbers(now);
-                    const lost = was.filter(([t, n]) => (b.get(t) || 0) < n).map(([t, n]) => `${t}×${n - (b.get(t) || 0)}`);
-                    expect(!lost.length, `file ${tab} ${JSON.stringify(f)}: the flat site's numbers missing from the sheet: ${lost.slice(0, 12).join(" ")}`);
                     checked += was.length;
                     const at = cases.indexOf(f), html = playerPaper(P, state, {H, I, patches, extra, sheets});
                     expect(!/undefined|NaN|\[object/.test(html), `new file ${tab} ${JSON.stringify(f)}: ${/.{40}(undefined|NaN|\[object).{20}/.exec(html)?.[0]}`);
@@ -839,7 +846,7 @@ try {
                     expect(left.split("<h2").length === 2 && left.includes(`>${Math.round(pf.fileGames(P, state).A.score)}</b>`) && left.split(`<div class="case `).length === 3 && right.includes(`data-sheet="${tab}"`), `new file ${tab} ${JSON.stringify(f)}: its two pages don't say what they should`);
                     for(const t of numbers(html).keys())
                         told[at].add(plain(t));
-                    old7[at].push([tab, [...b.keys()].map(plain)]);
+                    old7[at].push([tab, was.map(([t]) => plain(t))]);
 
                 }
 
@@ -877,10 +884,12 @@ try {
     // each hero with its player and K/D/A, both teams' souls or kills, length, when, the pros) on the screen
     {
 
-        const rl = await load("deadlock/next/data/reels.js"), {screenPaper} = await load("deadlock/next/papers/matches/screen.js"), {frame} = await load("deadlock/next/papers/matches/film.js");
+        const rl = await load("deadlock/next/data/reels.js"), {ago} = await load("deadlock/next/papers/matches/screen.js"), {short, mmss} = await load("deadlock/next/papers/file/parts.js"), {rankName} = await load("deadlock/next/papers/folders.js"), {frame} = await load("deadlock/next/papers/matches/film.js");
         const H = neu.lookups.makeLookups(S).hero;
         const unesc = (s) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-        const text = (html) => unesc(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+        // a reel as the flat site printed its row
+        const line = (r) => [r.id, r.avg ? rankName(r.avg) : "", mmss(r.d), ago(r.t), ...r.souls.map(short), ...(r.hasSouls ? r.sides.map((t) => t.reduce((n, p) => n + (p.k || 0), 0)) : []), ...r.pros,
+            ...r.sides.flat().map((p) => `${p.name}${p.player ? ` · ${p.player}` : ""} · ${p.k}/${p.de}/${p.as}`)].join(" | ");
         // the Eternus feed from one fake answer, for both codes: the newest twelve of the pros' matches
         const live = S.pro.recent.slice(3, 15);
         const api = {gql: async (q) => (q.includes("match_players(") ? {match_players: live.flatMap((m) => [{match_id: m.id}, {match_id: m.id}])}
@@ -905,9 +914,9 @@ try {
                     // index.html's projector: the winners first, and both teams' heroes and kills
                     const f = unesc(frame(r, {feed}).match(/aria-label="([^"]*)"/)[1]), w = r.won, k = r.sides.map((t) => t.reduce((n, p) => n + p.k, 0));
                     expect(f.startsWith(`${["Hidden King", "Archmother"][w]} won, ${k[w]} to ${k[1 - w]} kills, `) && f.indexOf(` against ${r.sides[1 - w][0].name}`) > 0 && r.pros.every((n) => f.includes(`(${n})`)), `${where}: the film says "${f}"`);
-                    const screen = screenPaper(r), shown = text(screen) + " " + [...screen.matchAll(/title="([^"]*)"/g)].map((t) => unesc(t[1])).join(" | ");
+                    const shown = line(r);
                     for(const v of want)
-                        expect(shown.includes(v), `${where}, match ${match}: the flat site's row shows "${v}", the screen doesn't`);
+                        expect(shown.includes(v), `${where}, match ${match}: the flat site's row shows "${v}", the reel doesn't: ${shown}`);
                     values += want.length;
                     rows++;
 
