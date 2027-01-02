@@ -127,10 +127,10 @@ pictures in grey the heads sink into the wall and nobody is known at a glance, i
 26. **The old versions deleted.** Status: done Jan 2, on claude-auto, in three commits: the three.js office, the flat site, and these notes. The page's
     packed scripts are the same as before but for the switches that led to the old office. Left to do: `addresses`, `update` and the other browser parts,
     which that run couldn't start; run them first in goal 27.
-27. **Code review.** Measure every page (`speed.mjs`), the data job and the room, rank what wastes time, bytes or code, fix the biggest, measure again.
-    Known already: the files' older look no longer reaches a visitor (goal 28 took it out of the scripts), but its source is still there for the checks: most of `papers/file/`, `hero/file.js`, `hero/card.js`, `item.js`, `overview.js`.
-    `data.mjs` holds their numbers against the recording, so point those checks at the new sheets first. `css/all.css` still has the styles of the three.js office;
-    `unused.mjs` keeps them from visitors. `core.js` may hold functions that only the flat site called.
+27. **Code review.** Status: done Jan 2, on claude-auto, but for the browser parts. Everything was measured before and after on the same recording (numbers in `NOTES.md`): a match's analysis
+    and a player's typed sheets did the same work many times over, and the older look was still in the sources. The data job, the small files, every other page's drawing and the loading order
+    were measured too and are good as they are. Left: the browser parts of goals 26 to 28 (`speed`, `pages`, `update`, `godot` one part at a time; `addresses`, `lineup` and `desk` first), and
+    the room's old line-up (below), a tenth of the room's file.
 28. **Design review.** Done Jan 2. The owner picked look A, built one commit a page: all heroes on five stone steps, and the open folder with paper
     on both of its pages (`next/pages.js`) for the player, the item, the match and the hero. No browser ran: `godot.mjs`, `update.mjs`, `pages.mjs` and `speed.mjs` are still to run on it. The drawings and their code are in `/mnt/project-files/deadlock-auto/design/`.
     Seen and not done: 12 names in the drawer are 39 px high each on a phone; the full lists keep words of the old look

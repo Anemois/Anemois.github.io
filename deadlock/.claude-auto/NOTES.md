@@ -35,6 +35,11 @@ owner's requests word for word, every past mistake and the older log: `git show 
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Jan 2, goal 27: the code review.** On six real matches and one real player, in Node: a match's file is read in 80 ms instead of 120, both readings together (`match/paths.js`: another timing is tried only where it could win, and kept with the
+  path); a player's first sheet is typed in 11 ms instead of 30 to 60, each later one in 3 instead of 9 (`papers/file/parts.js`, `scores.js`: dates, numbers and percentiles looked the same things up anew each time). 78 real matches gave the same analysis.
+  The older look of the files is gone (22 files and a sixth of `next/`); `data.mjs` and `files.mjs` hold the page's own sheets and what they are typed from against the recording, as many numbers as before. `all.css` lost 140 rules that reached visitors and matched nothing.
+  Good as it is: the data job (17 s, 53 questions, 3.6 s of computing), a screen's small files (under 2 ms to read), the other pages' papers (under 8 ms).
+  No browser: no check of `godot.mjs`, `update.mjs`, `pages.mjs` or `speed.mjs` has run since goal 25: run them first.
 - **Jan 2, goal 28: look A built.** All heroes on five stone steps; every open file is paper on both pages of the folder: the left one says who and the answer, the right one is the sheet.
   Packed: the player's script 53 to 27 KB, the hero's 19 to 10, the item's 8 to 4, the start 126 to 118; the page's own file 108 to 99 KB. The room is the same build.
   Checks: `check`, `smoke`, `data`, `files` pass, and all 224 openings of the old addresses and the pages were walked without a browser (jsdom with a stand-in for the room: tabs, filters, Back, keyboard, 1440 and 390 px) and drawn by WeasyPrint.
