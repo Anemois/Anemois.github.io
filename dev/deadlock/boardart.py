@@ -6,13 +6,15 @@ And deadlock/web/ranks.webp, the badges of the eleven ranks in a row, lowest fir
 every item as the shop draws it, 2.5 KB each (20 KB on the game's host), named as its address on the site (papers/case.js). And
 deadlock/web/map.svg, the streets and lanes of the map table from the game's own small map, as shapes, sharp at any size (10 KB). And
 deadlock/web/heroes/, every hero 136 px wide, 2.6 KB each (54 KB there), for a screen that shows dozens of them (papers/matches/film.js),
-and in heroes/large/ as wide as the game has them, 12 KB each (papers/ladder.js).
+and in heroes/large/ as wide as the game has them, 12 KB each (papers/ladder.js). And deadlock/web/steps.webp, the front of the heroes'
+five stone steps (css/lineup.css): a strip of the scanned stone that office3d/lineup.py photographed.
 
     pip install pillow numpy opencv-python-headless
     python3 dev/deadlock/boardart.py          fetches ten pictures once (kept in /tmp/deadlock-boardart), then a second
     python3 dev/deadlock/boardart.py items    only the items: after a patch with new ones (a minute the first time)
     python3 dev/deadlock/boardart.py heroes   only the heroes: after a new one (until then the page asks the game's host for them)
     python3 dev/deadlock/boardart.py map      only the map: after the game has a new one (and dev/deadlock/mapbuild.mjs for the structures)
+    python3 dev/deadlock/boardart.py steps    only the steps' stone
 """
 
 import json
@@ -202,6 +204,15 @@ def streets():
     print(f"web/map.svg is {file.stat().st_size / 1e3:.0f} KB")
 
 
+def steps(wide=1440, high=300):
+    """Bright: the style darkens it, each step in its own way."""
+    stone = Image.open(ROOT / "deadlock/web/lineup.webp").convert("L").crop((52, 1228, 1010, 1428))
+    stone = stone.resize((wide, round(stone.height * wide / stone.width)), Image.LANCZOS).crop((0, 0, wide, high))
+    file = ROOT / "deadlock/web/steps.webp"
+    stone.point(lambda v: min(255, int(v * 2.4))).convert("RGB").save(file, quality=55, method=6)
+    print(f"web/steps.webp is {file.stat().st_size / 1e3:.1f} KB")
+
+
 def suspect():
     """The outline of a hero's picture (Infernus laughing: a hat, a toothpick, the collar up), 280 x 380."""
     solid = np.asarray(got("heroes/inferno_card_gloat.webp").getchannel("A"))
@@ -221,7 +232,7 @@ def suspect():
 
 if __name__ == "__main__":
     only = sys.argv[1:]
-    for name, make in {"items": shop, "heroes": people, "map": streets}.items():
+    for name, make in {"items": shop, "heroes": people, "map": streets, "steps": steps}.items():
         if not only or name in only:
             make()
     if len(sys.argv) > 1:

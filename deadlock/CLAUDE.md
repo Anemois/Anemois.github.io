@@ -25,7 +25,7 @@ Two older versions are gone: a flat stats site and a three.js office (both are w
 | `next/matchcase.js`, `next/matchdesk.js` | A match's file: `matchcase.js` gives `matchdesk.js` its paper. |
 | `next/papers/match/sheets/`, `next/css/matchsheets.css` | A match's six other sheets in the new look: script ("matchsheets" in `pack/`) and style (`matchStyle`) of their own, brought once one is opened or the first sheet is whole. `next/papers/match/words.js`: what both looks say alike. |
 | `next/clues.js` | The leads on the Godot room's board: what is true this hour, and where the board is on a walk. |
-| `next/lineup.js` | The Godot room's line-up: who stands where, names, rates and pictures, what is pressed. |
+| `next/lineup.js`, `next/papers/heroes/line.js`, `next/css/lineup.css` | The line-up of `index.html` (the heroes), a script of its own ("lineup" in `pack/`). |
 | `next/reels.js`, `next/papers/matches/film.js`, `next/css/reels.css` | The match projector of `index.html`, a script of its own ("reels" in `pack/`). |
 | `next/table.js`, `next/mapsheet.js`, `next/papers/plan.js`, `next/papers/mapsheet.js`, `next/css/plan.css` | The map table of `index.html`, a script of its own ("table" in `pack/`). `mapsheet.js` is the map with heroes, lines and structures and knows nothing of plans: a match that plays there uses it too. |
 | `next/matchplay.js`, `next/papers/matchplay.js`, `next/match/play.js`, `next/crowd.js`, `next/css/matchplay.css` | A match on that table (its file's Board), in the table's script ("table" in `pack/`). `ontable.js`: what both pages of the table share. |
@@ -136,8 +136,8 @@ opens the sources unpacked.
   sharp, is there before the room is, and doesn't move when the room comes. Only on the way is it bent onto the folder (`carried`), from
   the moment the cover is off it; if the room stalls it is there after 1.7 s. The eye looks straight down there: keep it so.
   In hand it is drawn over everything (`nearer` in `case.gdshader`), so it never cuts through a bottle or the drawer.
-  One folder node does it all: taken from its place in the drawer (`cabinet.gd` `lend`), out of the hands of someone in the line-up
-  (`lineup.gd` `lend`) or from under the arm, and put back (`shut`, then `picked` of `file`, or `line`). A later station that keeps files
+  One folder node does it all: taken from its place in the drawer (`cabinet.gd` `lend`), from where a hero, an item or a player stands on a wall
+  (`shelf.gd` `lend`) or from under the arm, and put back (`shut`, then `picked` of `file`, or `stood`). A later station that keeps files
   gives it a node to come from in the same way. `wait` in `go` holds the camera back until the station has shown what begins. A tab or filter replaces the address, so Back puts the file away.
 - **An open file in the new look** is wrapped in `.case`. `papers/case.js` has the pieces every kind uses (`head`, `tabs`, `filters`, `lead`, `scale`, `figures`, `bars`, `columns`); the first
   part of `css/case.css` is theirs, the second gives the older sheets that are left (`papers/file/`) the same type without touching their HTML. The player's kind takes them when it is made with `art` (`plain.js`);
@@ -154,14 +154,11 @@ opens the sources unpacked.
   until then a new one shows the game's small white mark.
 - A match's first screen says "then took" only of what fell after the fight it names (`turned` in `match/case.js`), and "Decided" only where the analysis is sure, else "Largest swing".
 - **The cover** is laid on the board as large as the board is by then (`_lay` in `desk.gd`), so the hero never sticks out on the way.
-- **The line-up** (`next/lineup.js`, `godot/stations/lineup/`) is the sample of the new look (PLAN.md, "Look"; its colours, type and sizes are in
-  `css/look.css`). The page works out each hero's place and height from the win rate (`standing`; `EVEN` and `POINT` in `lineup.gd` say the same); the
-  room walks the plinths there in 0.6 s, and the heroes' pictures, their shadows and the labels are the page's, laid on it. The wall, its lamps and the
-  plinth's front are one photograph (`office3d/lineup.py`, `python3 dev/deadlock/room.py set`, 2 minutes): `web/lineup.webp`, fetched on the way there
-  (`dress` in `bridge.js`), and nobody stands there before it has come. Lines and the red 50% are drawn by `set.gdshader`, so they are sharp and agree with
-  the plinths before them from any distance (`_measure`). **Where each of a crowd stands goes to the shader as a list of uniforms** (`Crowd`): our web
-  engine garbles a MultiMesh whose places or visible count change after its first picture. A picture is asked for only once the line rests with its
-  hero in view. `station.takes` says which addresses stay a paper (the full list).
+- **The line-up** (`next/lineup.js`, `next/papers/heroes/line.js`, `next/css/lineup.css`) is a page first too (`lineup` in `plain.js`): all heroes on five stone steps, a tier on each (`stepsOf`; S+ stands with S), the best
+  the largest and the best lit. In the room it stands before the item shelf's wall (`ROOMS` in `bridge.js`: two pages, one place, no walk between them), so the room needs nothing of its own for it. All five are in one window where that leaves the heroes
+  large enough: the style says how high a hero and the stone are beside the others (`--b`, `--h`), `measure` how large that is drawn. A tier too long for one line has two; on a phone a line is always full and the page slides. The red line stands before the first who loses more
+  than they win. Every hero's picture stays with them, and another rank lets them walk to their new place (one file has all ranks). The stone is a strip of `web/lineup.webp` (`boardart.py steps`). `takes` says which addresses stay a paper (the full list).
+- **Where each of a crowd stands goes to a shader as a list of uniforms**: our web engine garbles a MultiMesh whose places or visible count change after its first picture. (The room's old line-up, `godot/stations/lineup/`, did it so; no page goes there any more.)
 - **The match projector** (`next/reels.js`, `godot/stations/projector/`) is a page first: `plain.js` lends it `#/matches` from the start (`film`), with a room or without, and its light is
   then a gradient. The page leads: `css/reels.css` says where the picture is, `screen` tells the room, and the room throws its light right under it, while its own lamps go down
   (`picture`, `shown` in `still.gdshader`: the wall itself is lit, no screen hangs there). At rest the film is flat and slides like any list; only on a walk it is bent (`.bent`). A match picked is told

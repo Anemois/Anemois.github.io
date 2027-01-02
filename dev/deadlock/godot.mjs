@@ -429,7 +429,7 @@ function thumb() {
 const PLACES = {board: "#/", cabinet: "#/players", desk: "#/desk", lineup: "#/heroes", projector: "#/matches", table: "#/board", shelf: "#/items", wire: "#/pro", wanted: "#/leaderboard", typewriter: "#/patches"};
 // every screen, for `phones`: a name, its address, and what stands there. With real numbers PLAYER= and MATCH= say whose
 const WHO = process.env.PLAYER || 1049966963, WHICH = process.env.MATCH || 110000005, HAZE = process.env.REAL ? "haze" : "test-hero-3", THING = process.env.REAL ? "toxic-bullets" : "test-item-3", READ = ".page[data-sheet] > :not(.pending)";
-const SCREENS = [["board", "#/", ".clue"], ["cabinet", "#/players", ".cabinet:not([hidden]), .pl-search"], ["drawer", "#/players/anem", ".cab-tab, .folder"], ["lineup", "#/heroes", ".ls:not([hidden]) .ls-tag, .line-sheet table"], ["herolist", "#/heroes?view=table", ".line-sheet table"],
+const SCREENS = [["board", "#/", ".clue"], ["cabinet", "#/players", ".cabinet:not([hidden]), .pl-search"], ["drawer", "#/players/anem", ".cab-tab, .folder"], ["lineup", "#/heroes", ".hs-line li"], ["herolist", "#/heroes?view=table", ".line-sheet table"],
     ["film", "#/matches", ".rl-match"], ["table", "#/board", ".tb-hero img"], ["shelf", "#/items", ".sf-row img"], ["itemlist", "#/items?view=list", ".ev-list table"], ["ladder", "#/leaderboard", ".ld-list li"], ["report", "#/pro", ".rp-builds li"], ["notes", "#/patches", ".nt-group"],
     ["hero", `#/hero/${HAZE}`, READ], ["item", `#/item/${THING}`, READ],
     ...["overview", "heroes", "performance", "laning", "analysis", "economy", "builds"].map((t) => [`player-${t}`, `#/player/${WHO}?tab=${t}`, READ]),
@@ -1196,23 +1196,24 @@ const parts = {
 
             const size = s.split("x").map(Number), {tab, own, errors} = await visit(step === "back" ? "#/heroes" : "#/heroes?rank=high", {size, pictures: true});
             await patient(tab);
-            expect(await room(tab) && await tab.waitForSelector(".ls-tag.laid", {timeout: 15000}).then(() => true, () => false), `${s} ${step}: nobody in the line`);
+            expect(await room(tab) && await tab.waitForSelector(".hs:not(.bent) .hs-line li", {timeout: 15000}).then(() => true, () => false), `${s} ${step}: nobody in the line`);
             await tab.waitForTimeout(700);
             await rest(tab, 0);
-            const halt = (f, arg) => tab.evaluate(([f, arg]) => (seen.until = () => new Function("arg", `return ${f}`)(arg)), [f, arg]);
-            const pick = () => tab.evaluate(() => [...document.querySelectorAll(".ls-line .seen a")].at(2).click());
-            if(step === "sort") {
+            const pick = () => tab.evaluate(() => document.querySelectorAll(".hs-line a")[2].click());
+            if(step === "sort")
+                await tab.evaluate(() => {
 
-                await halt("document.querySelector(\".ls\").matches(\".sorting\") && performance.now() - seen.asked > 480");
-                await tab.evaluate(() => (seen.asked = performance.now(), document.querySelector('[data-rank="low"]').click()));
+                    document.querySelector('.hs [data-rank="low"]').click();
+                    // (halfway, and it stays so)
+                    for(const a of document.getAnimations())
+                        a.pause(), (a.currentTime = 200);
 
-            }
+                });
             if(step === "call")
-                await tab.fill(".ls-find input", "vi");
+                await tab.fill(".hs .ls-find input", "vi");
             if(step === "step") {
 
-                await halt('document.body.dataset.at !== "lineup" && performance.now() - seen.asked > 330');
-                await tab.evaluate(() => (seen.asked = performance.now()));
+                await tab.evaluate(() => (seen.asked = performance.now(), seen.until = () => document.body.dataset.at !== "shelf" && performance.now() - seen.asked > 330));
                 await pick();
 
             }
@@ -1226,7 +1227,7 @@ const parts = {
 
             }
             if(step === "list")
-                await tab.click(".ls-list");
+                await tab.click(".hs .ls-list");
             await tab.waitForTimeout(1500);
             if(!["sort", "step"].includes(step))
                 await rest(tab, 0);
@@ -1529,16 +1530,16 @@ const parts = {
 
     },
 
-    // the heroes in the order of their win rates: names on their plinths, another rank without a request, pictures only for who is
-    // in view, and the one picked brings their file to the desk and has it back
+    // the heroes on their five steps: all of them in one window, the best on the largest, names on the stone; another rank without a request; the one picked
+    // brings their file to the desk and has it back; the keyboard, a name called, no room
     async lineup() {
 
         const until = (tab, f, arg) => tab.waitForFunction(f, arg, {timeout: 15000}).then(() => true, () => false);
-        const there = (tab) => until(tab, () => document.body.dataset.at === "lineup" && document.querySelectorAll(".ls-line .seen").length > 2);
-        const line = (tab) => tab.evaluate(() => [...document.querySelectorAll(".ls-line li")].map((li) => {
+        const there = (tab) => until(tab, () => (document.body.dataset.at === "shelf" || document.body.dataset.room !== "ready") && !!document.querySelector(".hs:not(.bent, .away) .hs-line li"));
+        const line = (tab) => tab.evaluate(() => [...document.querySelectorAll(".hs-line li")].map((li) => {
 
-            const tag = li.querySelector(".ls-tag"), b = tag.getBoundingClientRect();
-            return {id: Number(li.dataset.id), name: tag.querySelector("b").textContent, rate: tag.querySelector("strong").textContent, seen: li.classList.contains("seen"), laid: tag.classList.contains("laid"), x: b.x, y: b.y, w: b.width, h: b.height, img: !!li.querySelector("img")};
+            const b = li.getBoundingClientRect(), img = li.querySelector("img").getBoundingClientRect();
+            return {id: Number(li.dataset.id), step: li.closest(".hs-step").dataset.step, name: li.querySelector("b").textContent, rate: parseFloat(li.querySelector("strong").textContent), x: b.x, y: b.y, w: b.width, h: b.height, high: img.height};
 
         }));
         const pictured = async (hash, options) => {
@@ -1552,129 +1553,51 @@ const parts = {
 
         };
         const api = (asked) => asked().filter((n) => /^\/(raw|api)\//.test(n));
+        const faultsOf = (tab) => tab.evaluate(() => [...document.querySelectorAll(".hs .sf-head > *, .hs .sf-foot a")].map((el) => [el.className || el.textContent, el.getBoundingClientRect()]).filter(([, b]) => b.width && (b.x < -1 || b.right > innerWidth + 1 || b.y < -1 || b.bottom > innerHeight + 1)).map(([n]) => `out: ${n}`)
+            .concat([...document.querySelectorAll(".hs-line li")].flatMap((li) => {
 
-        // with the page off, over every label is the joint under its own plinth's cap: darker than the stone it stands on
-        const onStone = async (tab) => {
+                const b = li.getBoundingClientRect(), img = li.querySelector("img").getBoundingClientRect(), said = li.querySelector("b").getBoundingClientRect(), stone = li.querySelector("span").getBoundingClientRect();
+                return [said.bottom > stone.bottom + 1 || said.top < stone.top ? `beside the stone: ${li.textContent}` : "", img.bottom > stone.top + 1 || img.top < b.top - 1 || img.width > b.width + 1 ? `a hero isn't whole: ${li.textContent}` : "", b.right > innerWidth + 1 || b.x < 0 ? `outside: ${li.textContent}` : ""].filter(Boolean);
 
-            const style = await tab.addStyleTag({content: ".ls { opacity: 0 !important } .office::before, .office::after { display: none }"});
-            await tab.waitForTimeout(250);
-            const png = (await tab.screenshot()).toString("base64");
-            await style.evaluate((el) => el.remove());
-            return tab.evaluate(async (data) => {
+            })));
 
-                const picture = await createImageBitmap(await (await fetch("data:image/png;base64," + data)).blob());
-                const c = new OffscreenCanvas(picture.width, picture.height).getContext("2d");
-                c.drawImage(picture, 0, 0);
-                const all = c.getImageData(0, 0, picture.width, picture.height), light = (x, y) => all.data[(Math.round(y) * all.width + Math.round(x)) * 4], off = [];
-                for(const el of document.querySelectorAll(".ls-tag.laid")) {
+        const screen = async (size) => {
 
-                    const b = el.getBoundingClientRect();
-                    if(b.x < 4 || b.right > innerWidth - 4)
-                        continue;
-                    for(const u of [0.06, 0.94]) {
-
-                        const x = b.x + u * b.width, joint = [], stone = [];
-                        for(let k = 1; k < 12; k++) {
-
-                            joint.push(light(x, b.y - k / 100 * b.height));
-                            stone.push(light(x, b.y + k / 100 * b.height));
-
-                        }
-                        if(Math.min(...joint) > 0.7 * stone.sort((p, q) => p - q)[5])
-                            off.push(`${el.textContent}: ${Math.min(...joint)} over it, ${stone[5]} on it`);
-
-                    }
-
-                }
-                return off;
-
-            }, png);
-
-        };
-
-        const order = async (size) => {
-
-            const name = size.join("x"), {tab, own, errors, faces, asked} = await pictured("#/heroes", {size, hasTouch: size[0] < 600}), w = size[0];
-            const all = await line(tab), seen = all.filter((h) => h.seen), few = w / size[1] < 1 ? 3 : 6;
-            expect(all.length === 30 && seen.length >= few && seen.length < 20 && seen.every((h, i) => h === all[i]), `${name}: ${seen.length} of ${all.length} in view, or not from the first on`);
-            expect(seen.filter((h) => h.laid).every((h, i) => !i || (h.x > seen[i - 1].x && h.y >= seen[i - 1].y - 1)), `${name}: they don't stand by their win rates: ${seen.map((h) => h.rate)}`);
-            expect(seen[0].w >= 140 && seen[0].x >= 0, `${name}: a label is ${seen[0].w.toFixed(0)} px wide`);
-            const off = await onStone(tab);
-            expect(!off.length, `${name}: names beside their plinths: ${off.slice(0, 3)}`);
-            const cut = await tab.evaluate(() => [...document.querySelectorAll(".ls-tag b, .ls-tag i")].filter((b) => b.offsetWidth > 384).map((b) => b.textContent));
-            expect(!cut.length, `${name}: wider than their plinths: ${cut}`);
-            const over = await tab.evaluate(() => [...document.querySelectorAll(".ls :is(h2, .ls-ranks, .ls-find, .ls-back, .ls-balance, .ls-list, .ls-step.on)")].map((el) => [el.className || el.textContent, el.getBoundingClientRect()]).filter(([, b]) => b.x < -1 || b.right > innerWidth + 1 || b.y < -1 || b.bottom > innerHeight + 1).map(([n]) => n));
-            expect(!over.length && await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: outside the window: ${over}`);
-
-            // pictures: exactly those in view, each once
-            expect(faces.length === seen.length && new Set(faces).size === faces.length, `${name}: ${faces.length} pictures for ${seen.length} in view`);
-            expect(await until(tab, () => document.querySelectorAll(".ls-line .seen img.in.laid").length === document.querySelectorAll(".ls-line .seen").length), `${name}: pictures that came aren't shown`);
-            let still = await rest(tab, 500);
+            const name = size.join("x"), w = size[0], {tab, own, errors, asked} = await pictured("#/heroes", {size, hasTouch: w < 600});
+            const all = await line(tab), steps = ["S", "A", "B", "C", "D"];
+            expect(all.length === 30 && all.every((h, i) => !i || steps.indexOf(h.step) >= steps.indexOf(all[i - 1].step) && h.y >= all[i - 1].y - 1), `${name}: they don't stand by their tiers: ${all.map((h) => h.step + h.rate)}`);
+            expect(all.every((h) => all.every((o) => steps.indexOf(h.step) >= steps.indexOf(o.step) || h.high >= o.high - 1)), `${name}: a better step isn't the larger one`);
+            const over = await faultsOf(tab);
+            expect(!over.length && await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: ${over.slice(0, 4)}`);
+            if(w >= 1000)
+                expect(await tab.evaluate(() => ((p) => p.scrollHeight <= p.clientHeight + 1)(document.querySelector(".hs-page"))), `${name}: the steps don't fit one window`);
+            expect(await until(tab, () => [...document.querySelectorAll(".hs-line img")].filter((i) => i.getBoundingClientRect().top < innerHeight).every((i) => i.matches(".in"))), `${name}: heroes in view have no picture`);
+            const even = await tab.evaluate(() => ((all) => [all.indexOf(document.querySelector(".hs-line .under")), all.findIndex((li, i) => i && parseFloat(li.querySelector("strong").textContent) < 50 && parseFloat(all[i - 1].querySelector("strong").textContent) >= 50)])([...document.querySelectorAll(".hs-line li")]));
+            expect(even[0] === even[1], `${name}: the 50% line stands before number ${even[0]}, not ${even[1]}`);
+            const still = await rest(tab, 500);
             expect(!still.draws && !still.turns, `${name}: the line-up keeps the room awake: ${JSON.stringify(still)}`);
             await tab.screenshot({path: path.join(shots, `lineup-${w}.png`)});
 
-            const bare = await look(tab);
-
-            // another rank: nothing is asked for but the new ones' pictures, and only once they stand
-            const before = api(asked).length, had = new Set(faces);
-            await tab.evaluate(() => {
-
-                const hear = window.room.hear;
-                window.room.hear = (l) => {
-
-                    hear(l);
-                    const m = JSON.parse(l);
-                    if(m.is === "line")
-                        Object.assign(seen, {sorted: performance.now(), stands: m.rest});
-
-                };
-                seen.stands = false;
-                seen.click = performance.now();
-                document.querySelector('.ls-ranks [data-rank="low"]').click();
-
-            });
-            expect(await until(tab, () => document.body.dataset.lineup === "low") && await tab.evaluate(() => location.hash) === "#/heroes?rank=low", `${name}: the rank doesn't change`);
-            expect(await until(tab, () => seen.stands), `${name}: the line doesn't come to rest in its new order`);
-            await rest(tab, 0);
-            const next = await line(tab), now2 = next.filter((h) => h.seen);
-            console.log(`${name}: another rank stands ${((await tab.evaluate(() => seen.sorted - seen.click)) / 1000).toFixed(2)} s after the click (0.6 s of it is the walk; drawn in software), ${faces.length - had.size} pictures more`);
-            expect(next.map((h) => h.id).join() !== all.map((h) => h.id).join() && now2.filter((h) => h.laid).every((h, i) => !i || h.y >= now2[i - 1].y - 1), `${name}: another rank, the same order or a wrong one`);
+            // another rank: nothing is asked for, and everyone is in a new place
+            const before = api(asked).length;
+            await tab.evaluate(() => (seen.from = performance.now(), document.querySelector('.hs [data-rank="low"]').click()));
+            expect(await until(tab, () => document.body.dataset.lineup === "low" && (seen.took ||= performance.now() - seen.from)) && await tab.evaluate(() => location.hash) === "#/heroes?rank=low", `${name}: the rank doesn't change`);
+            await tab.waitForTimeout(600);
+            const next = await line(tab), off = await faultsOf(tab);
+            console.log(`${name}: another rank stands after ${(await tab.evaluate(() => seen.took)).toFixed(0)} ms`);
+            expect(next.map((h) => h.id).join() !== all.map((h) => h.id).join() && next.length === all.length && !off.length, `${name}: another rank, the same order or a wrong one: ${off.slice(0, 3)}`);
             expect(api(asked).length === before, `${name}: another rank asks for ${api(asked).slice(before)}`);
-            expect(faces.length === new Set(faces).size && next.every((h) => h.img === faces.some((f) => f.includes(`/h${h.id}_card`))) && now2.every((h) => h.img), `${name}: after another rank, pictures for the wrong ones`);
-            await tab.screenshot({path: path.join(shots, `lineup-low-${w}.png`)});
-            expect(await tab.evaluate(() => document.querySelector(".ls-find").getBoundingClientRect().right <= innerWidth), `${name}: a longer title pushes the name field out of the window`);
-            expect(await tab.evaluate(() => [...document.querySelectorAll(".ls-ranks a")].every((a) => a.scrollWidth <= a.clientWidth)), `${name}: ranks are written over each other`);
-            const beside = await onStone(tab);
-            expect(!beside.length, `${name}: after another rank, names beside their plinths: ${beside.slice(0, 3)}`);
-            const turnTo = async (rank) => {
-
-                await tab.evaluate(() => (seen.stands = false));
-                await tab.click(`.ls-ranks [data-rank="${rank}"]`);
-                await until(tab, () => seen.stands);
-                await rest(tab, 0);
-
-            };
-            // and back: the same picture of the room again (its engine once lost things on the second change)
-            await turnTo("all");
-            const same = (await look(tab)).light.map((x, i) => Math.abs(x - bare.light[i]));
-            expect(Math.max(...same) <= 3, `${name}: back at the first rank the room looks different: ${same}`);
-            await turnTo("low");
-            // the outline leads to a tier, and the list is a paper
-            await tab.click(".ls-balance button:last-child");
-            await tab.waitForTimeout(700);
-            await rest(tab, 0);
-            const first = await tab.evaluate(() => Number(document.querySelector(".ls-balance button:last-child i").dataset.id));
-            expect((await line(tab)).find((h) => h.id === first).seen, `${name}: the last tier doesn't come into view`);
-            await tab.click(".ls-list");
-            expect(await paper(tab, ".pl-doc .line-sheet table") && await tab.evaluate(() => /view=table/.test(location.hash) && document.querySelector(".ls").inert), `${name}: no full list`);
+            // the list is a paper, and Back leads to the same rank
+            await tab.click(".hs .ls-list");
+            expect(await paper(tab, ".pl-doc .line-sheet table") && await tab.evaluate(() => /view=table/.test(location.hash) && document.querySelector(".hs").inert), `${name}: no full list`);
             await tab.goBack();
-            expect(await until(tab, () => !document.querySelector(".ls").inert && !document.querySelector(".pl-doc table")) && await tab.evaluate(() => location.hash) === "#/heroes?rank=low", `${name}: no way back from the list`);
+            expect(await until(tab, () => !document.querySelector(".hs").inert && !document.querySelector(".pl-doc table")) && await tab.evaluate(() => location.hash) === "#/heroes?rank=low", `${name}: no way back from the list`);
             expect(!errors.length, `${name}: ${errors}`);
             await own.close();
 
         };
 
-        // picked by mouse: they step forward, the file comes to the desk, is read, and goes back; the numbers are asked for at the click
+        // picked by mouse: the folder comes from where they stand, is read, and goes back; from here to the items, before the same wall
         const pick = async () => {
 
             const {tab, own, errors, asked} = await pictured("#/heroes?rank=high", {size: [1000, 625]});
@@ -1683,109 +1606,64 @@ const parts = {
 
                 const hear = window.room.hear;
                 seen.file = {};
-                window.room.hear = (l) => (hear(l), JSON.parse(l).is === "case" && (seen.first ||= [JSON.parse(l), performance.now()]));
+                window.room.hear = (l) => (hear(l), JSON.parse(l).is === "case" && (seen.first ||= JSON.parse(l)));
+                seen.click = performance.now();
 
             });
-            await tab.evaluate(() => (seen.click = performance.now()));
             await tab.mouse.click(third.x + third.w / 2, third.y + third.h / 2);
-            expect(await until(tab, () => /^#\/hero\/.+rank=high/.test(location.hash) && seen.file.open), "the one picked doesn't bring their file");
-            expect(/Hero/.test(await tab.textContent(".folder-sheet h2")) && (await tab.textContent(".folder-sheet h2")).includes(third.name), "another one's file");
-            // (from the moment the page hears of the pick, without the time in which pictures are drawn: that is this machine's doing)
-            const t = await tab.evaluate(() => ({read: seen.file.read - seen.click, open: seen.file.open - seen.click, way: seen.first[0].way, asked: performance.getEntriesByType("resource").filter((r) => /v2\/hero\//.test(r.name)).map((r) => r.startTime - seen.turned - seen.busy(seen.turned, r.startTime))}));
+            expect(await until(tab, () => /^#\/hero\/.+rank=high/.test(location.hash) && seen.file.open) && (await tab.textContent(".folder-sheet h2")).includes(third.name), "the one picked doesn't bring their file");
+            const t = await tab.evaluate(() => ({read: seen.file.read - seen.click, open: seen.file.open - seen.click, way: seen.first.way}));
             console.log(`picked: the file can be read after ${(t.read / 1000).toFixed(2)} s, lies open after ${(t.open / 1000).toFixed(2)} s`);
-            expect(t.way < 0.3 && t.asked.length === 1 && t.asked[0] < 100, `the file doesn't start in their hands, or is asked for late: ${JSON.stringify(t)}`);
-            expect(api(asked).length && asked().slice(before).filter((n) => /lineup/.test(n)).length === 0, "the line's numbers are asked for again");
-            let still = await rest(tab, 500);
+            expect(t.way < 0.3 && !asked().slice(before).some((n) => /lineup/.test(n)), `the file doesn't start where they stand, or the line's numbers are asked for again: ${JSON.stringify(t)}`);
+            const still = await rest(tab, 500);
             expect(!still.draws && !still.turns, `an open hero's file keeps the room awake: ${JSON.stringify(still)}`);
             await tab.click(".desk-back");
             expect(await there(tab) && await until(tab, (id) => document.activeElement.dataset.hero === String(id), third.id), "back at the line-up the keyboard isn't on the one whose file it was");
-            await tab.waitForTimeout(600);
-            await rest(tab, 0);
-            const again = (await line(tab))[2];
-            expect(again.id === third.id && again.seen && Math.abs(again.x - third.x) < 6 && await tab.evaluate(() => !document.querySelector(".picking, .away")), `they aren't back in the line: ${JSON.stringify([third, again])}`);
-            // an address of a hero opened directly, far down the line: Back has them in view
-            const last = await tab.evaluate(() => document.querySelector(".ls-line li:last-child a").hash);
-            await tab.evaluate((h) => (location.hash = h), last);
-            await place(tab, "desk");
-            await rest(tab, 0);
+            expect(await tab.evaluate(() => !document.querySelector(".hs.picking")), "the others stay in the dark");
+            await tab.evaluate(() => (location.hash = "#/items"));
+            expect(await until(tab, () => document.querySelector(".hs").matches(".gone") && !!document.querySelector(".sf:not(.bent, .away, .gone) .sf-row li")), "from the heroes to the items one of them is missing, or both are there");
             await tab.goBack();
-            expect(await there(tab) && await until(tab, () => document.querySelector(".ls-line li:last-child").classList.contains("seen")), "whose file was put away isn't in view");
+            expect(await until(tab, () => document.querySelector(".sf").matches(".gone")) && await there(tab), "and back to the heroes the items stay");
             expect(!errors.length, `pick: ${errors}`);
             await own.close();
 
         };
 
-        // by keyboard alone, by a pull and the wheel; a name called; the room lost
+        // by keyboard alone; a name called; the room lost
         const hands = async () => {
 
-            const {tab, own, errors, faces} = await pictured("#/heroes", {size: [1000, 625]}), focus = () => tab.evaluate(() => Number(document.activeElement.dataset.hero) || document.activeElement.type || document.activeElement.className);
+            const {tab, own, errors} = await pictured("#/heroes", {size: [1000, 625]}), focus = () => tab.evaluate(() => Number(document.activeElement.dataset.hero) || document.activeElement.type || document.activeElement.className);
             const all = await line(tab), press = async (key) => (await tab.keyboard.press(key), tab.waitForTimeout(60));
             expect(await focus() === "search", `the keyboard is on ${await focus()}, not on the name`);
             await tab.keyboard.type("hero 17");
-            await rest(tab, 0);
-            let at = await line(tab), called = at.find((h) => h.name === "Test Hero 17");
-            expect(called.seen && await tab.evaluate(() => document.querySelectorAll(".ls-line .called").length) === 1 && /Test Hero 17/.test(await tab.textContent(".ls-find p")), "a name called doesn't bring them into view");
+            const called = await tab.evaluate(() => [...document.querySelectorAll(".hs-line .called")].map((li) => [li.querySelector("b").textContent, ((b) => b.top >= 0 && b.bottom <= innerHeight)(li.getBoundingClientRect())]));
+            expect(called.length === 1 && called[0][0] === "Test Hero 17" && called[0][1] && /Test Hero 17/.test(await tab.textContent(".hs .ls-find p")), `a name called doesn't bring them into view: ${called}`);
             await press("Escape");
-            expect(await tab.evaluate(() => location.hash === "#/heroes" && !document.querySelector(".ls-find input").value), "Escape doesn't clear the name first");
+            expect(await tab.evaluate(() => location.hash === "#/heroes" && !document.querySelector(".hs .ls-find input").value), "Escape doesn't clear the name first");
+            for(const [key, at] of [["ArrowDown", 0], ["ArrowRight", 1], ["ArrowRight", 2], ["ArrowLeft", 1], ["End", all.length - 1], ["Home", 0]]) {
+
+                await press(key);
+                expect(await focus() === all[at].id, `${key} doesn't lead to number ${at + 1}`);
+
+            }
             await press("ArrowDown");
-            expect(await focus() === all[0].id, "the arrow down doesn't go to the first");
-            await press("ArrowRight");
-            await press("ArrowRight");
-            expect(await focus() === all[2].id, "the arrows don't go along the line");
-            await press("End");
-            await tab.waitForTimeout(600);
-            await rest(tab, 0);
-            at = await line(tab);
-            expect(await focus() === all.at(-1).id && at.at(-1).seen && !at[0].seen, "End doesn't bring the last one into view");
-            expect(faces.length < all.length, "pictures were asked for of those who only passed by");
-            await press("Home");
-            await tab.waitForTimeout(600);
-            await rest(tab, 0);
-            // a pull moves the line and opens nobody's file
-            const from = (await line(tab))[3];
-            await tab.mouse.move(from.x + 40, from.y + 10);
-            await tab.mouse.down();
-            for(let i = 1; i < 9; i++)
-                await tab.mouse.move(from.x + 40 - i * 25, from.y + 10);
-            await tab.waitForTimeout(400);
-            await tab.mouse.up();
-            await tab.waitForTimeout(300);
-            await rest(tab, 0);
-            const pulled = (await line(tab))[3];
-            expect(Math.abs(from.x - pulled.x - 200) < 12 && await tab.evaluate(() => location.hash) === "#/heroes", `pulled by 200 px, the line went ${(from.x - pulled.x).toFixed(0)}`);
-            // (whoever is out of view has no place)
-            const sixth = (await line(tab))[6].x;
-            await tab.mouse.wheel(0, 300);
-            await tab.waitForTimeout(400);
-            await rest(tab, 0);
-            const wheeled = sixth - (await line(tab))[6].x;
-            expect(Math.abs(wheeled - 312) < 20, `the wheel by 300 px moves the line by ${wheeled.toFixed(0)}`);
-            await tab.click(".ls-step.prev");
-            await tab.waitForTimeout(700);
-            await rest(tab, 0);
-            expect((await line(tab))[0].seen && await tab.evaluate(() => document.querySelector(".ls-step.prev").disabled), "the step back doesn't lead to the first");
-            // another window: the names go with their plinths
-            await tab.setViewportSize({width: 1300, height: 700});
-            await tab.waitForTimeout(500);
-            await rest(tab, 0);
-            const off = await onStone(tab);
-            expect(!off.length, `another window size: names beside their plinths: ${off.slice(0, 3)}`);
-            await tab.focus(".ls-line a");
+            const lower = await focus();
+            expect(all.find((h) => h.id === lower)?.y > all[0].y, "the arrow down stays on the same step");
             await press("Escape");
-            expect(await place(tab, "board") && await until(tab, () => document.querySelector(".ls").hidden), "Escape doesn't lead to the board, or names stay there");
+            expect(await place(tab, "board") && await until(tab, () => document.querySelector(".hs").matches(".gone")), "Escape doesn't lead to the board, or the heroes stay there");
             const still = await rest(tab, 500);
             expect(!still.draws && !still.turns, "after the line-up the room doesn't come to rest");
             await tab.evaluate(() => (location.hash = "#/heroes?rank=mid"));
             await there(tab);
             await tab.evaluate(() => document.querySelector("#office canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
-            expect(await room(tab, "gone") && await paper(tab, ".pl-doc .line-sheet table") && await tab.evaluate(() => !document.querySelector(".ls")), "without the room the list isn't shown");
+            expect(await room(tab, "gone") && await tab.evaluate(() => document.querySelector(".hs-line a").checkVisibility({visibilityProperty: true, opacityProperty: true})), "when the room is lost the heroes go with it");
             expect(!errors.length, `hands: ${errors}`);
             await own.close();
 
         };
 
         // SOME=wide,phone,tall,large,pick,hands takes fewer
-        const all = {wide: () => order([1440, 900]), phone: () => order([390, 844]), tall: () => order([768, 1024]), large: () => order([1920, 1080]), pick, hands};
+        const all = {wide: () => screen([1440, 900]), phone: () => screen([390, 844]), tall: () => screen([768, 1024]), large: () => screen([1920, 1080]), pick, hands};
         for(const [name, f] of Object.entries(all))
             if(!process.env.SOME || process.env.SOME.split(",").includes(name))
                 await f();

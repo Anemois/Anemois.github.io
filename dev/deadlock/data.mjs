@@ -193,7 +193,7 @@ try {
     {
 
         const hl = await load("deadlock/next/data/heroline.js");
-        const {listPaper} = await load("deadlock/next/papers/heroes/list.js"), {suspect, countLine} = await load("deadlock/next/papers/heroes/line.js");
+        const {listPaper} = await load("deadlock/next/papers/heroes/list.js"), {steps, countLine} = await load("deadlock/next/papers/heroes/line.js");
         const snaps = [["fake API", S]];
         const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
         const rowsOf = (html) => [...html.matchAll(/<tbody>([\s\S]*?)<\/tbody>/g)].flatMap((b) => [...b[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((r) => [...r[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map((c) => text(c[1]))));
@@ -218,7 +218,10 @@ try {
 
                     }
                 const was = said(`line-up ${rank}, in tiers`);
-                same(line.rows.map((r) => text(suspect(r, rank))), was, `line-up ${from} ${rank}: the line stands in another order, or shows other rates, than the flat site's tiers`);
+                // (name and rate as they stand on the stone, step by step; the same whoever many stand beside each other)
+                const stood = (most, even) => [...steps(line, {most, even}).matchAll(/<strong>([\d.]+)<small>%<\/small>.*?<\/strong><b>(.*?)<\/b>/g)].map(([, rate, name]) => `${text(name)} ${rate}%`);
+                same(stood(14, true), was, `line-up ${from} ${rank}: the line stands in another order, or shows other rates, than the flat site's tiers`);
+                same(stood(4, false), was, `line-up ${from} ${rank}: another order on a phone`);
                 const head = said(`line-up ${rank}, head`);
                 same(countLine(line), head, `line-up ${from} ${rank}: the count reads differently`);
 
@@ -230,6 +233,11 @@ try {
         const find = (t) => hl.findInLine(names, t).map((r) => r.name).join();
         same([find("la"), find("mo&"), find("TALON"), find("door"), find("zz"), find(" ")], ["Lady Geist,Lash", "Mo & Krill", "Grey Talon", "The Doorman", "", ""], "line-up: a typed name finds the wrong hero");
         expect(hl.heroLine({assets: {heroes: {}}}, () => null) === null, "line-up: a snapshot with no hero numbers is not told apart");
+        // the steps: S+ stands with S, nobody is lost, lines are even or full, and the 50% line is before the first who loses more than they win
+        const stands = [["S+", 0.56], ["S", 0.54], ["A", 0.52], ["B", 0.502], ["B", 0.498], ["B", 0.497], ["D", 0.45]].map(([tier, win_rate], hero_id) => ({tier, win_rate, hero_id}));
+        same(hl.stepsOf(stands).map((x) => x.step + x.rows.map((r) => r.hero_id).join("")), ["S01", "A2", "B345", "D6"], "line-up: the wrong heroes on a step");
+        same([hl.firstUnder(stands), hl.firstUnder(stands.slice(0, 3)), hl.firstUnder(stands.slice(4))], [4, null, null], "line-up: the 50% line stands elsewhere");
+        same([hl.linesOf(stands, 5, true), hl.linesOf(stands, 5, false), hl.linesOf(stands, 9, true)].map((ls) => ls.map((l) => l.length)), [[4, 3], [5, 2], [7]], "line-up: heroes beside each other");
         // the address keeps what it was given
         same(hl.lineAddress(hl.lineState("rank=high&view=table&sort=ban&dir=asc")), "#/heroes?rank=high&view=table&sort=ban&dir=asc", "line-up: the address changes on the way through");
         same(hl.lineAddress(hl.lineState("rank=nobody&view=grid")), "#/heroes", "line-up: an unknown rank is not all ranks");

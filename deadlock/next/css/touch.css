@@ -3,20 +3,6 @@
 
 @media (pointer: coarse) {
 
-    .ls .ls-balance {
-
-        gap: 2px;
-
-    }
-
-
-    .ls .ls-balance button {
-
-        min-width: 44px !important;
-
-    }
-
-
     .ms-times a.who,
     .ms-souls a.who,
     a.who {

@@ -44,6 +44,8 @@ out wrong, add one short rule here.
 - Stretched charts keep their text and markers in HTML over the SVG. SVG text
   shrinks to nothing on a phone.
 - A list longer than a screen shows its strongest part and a way to the rest.
+- A group that is compared is seen whole: all 44 heroes in one window beat seven large ones and a line to pull.
+- A row of tabs that is typed anew puts the keyboard back on the tab that is chosen: an address in the place of another is told a moment after the press.
 
 ## CSS
 

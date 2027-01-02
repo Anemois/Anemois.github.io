@@ -1,5 +1,5 @@
 // Every kind of link to the Deadlock tab that ever worked, and what has to stand there: opened by `addresses` in godot.mjs.
-// `to`: the address it becomes (when not itself); `place`: where in the room; `on`: what is marked as chosen; `picked`: what a list to choose from
+// `to`: the address it becomes (when not itself); `place`: where in the room (the heroes stand before the item shelf's wall); `on`: what is marked as chosen; `picked`: what a list to choose from
 // says; `sees`: the text of the open document; `link`: an address something in it leads to; `holds`: the player whose folder is there; `slip`: which patch is open; `rows`: where the names
 // of its list are (which, and in what order: data.mjs), and `from`: the one that must be in view.
 // `page`: another file than the page itself
@@ -13,10 +13,10 @@ const proRows = `.rp-table tbody th a`;
 export const ADDRESSES = [
     {at: "", place: "board", sees: /Find a player.*Heroes.*Matches/is},
     {at: "#/", place: "board"},
-    {at: "#/heroes", place: "lineup", sees: /Test Hero 3/},
-    {at: "#/heroes/", to: "#/heroes", place: "lineup"},
-    {at: "#/heroes?rank=high&sort=wr&dir=asc", place: "lineup", sees: /Every hero, by the numbers/, on: "Ascendant", rows: heroRows},
-    {at: "#/heroes?rank=eternus&view=grid", place: "lineup", on: "Eternus"},
+    {at: "#/heroes", place: "shelf", sees: /Test Hero 3/},
+    {at: "#/heroes/", to: "#/heroes", place: "shelf"},
+    {at: "#/heroes?rank=high&sort=wr&dir=asc", place: "shelf", sees: /Every hero, by the numbers/, on: "Ascendant", rows: heroRows},
+    {at: "#/heroes?rank=eternus&view=grid", place: "shelf", on: "Eternus"},
     {at: "#/hero/test-hero-3", place: "desk", sees: /Test Hero 3/},
     {at: "#/hero/test-hero-3?rank=high", place: "desk", sees: /Test Hero 3/, picked: "Ascendant"},
     {at: "#/items", place: "shelf", sees: /Test Item 3/},
@@ -49,7 +49,7 @@ export const ADDRESSES = [
     {at: "#/patches?p=1", place: "typewriter", slip: 1, sees: /Gameplay Update/},
     {at: "#/board", place: "table"},
     // what the first office's objects wrote into the address, from Dec 27 on
-    {at: "#/heroes?view=table&sort=ban&dir=desc", place: "lineup", sees: /Every hero, by the numbers/, on: "All ranks"},
+    {at: "#/heroes?view=table&sort=ban&dir=desc", place: "shelf", sees: /Every hero, by the numbers/, on: "All ranks"},
     {at: "#/hero/test-hero-3?tab=against", place: "desk", on: "Matchups & items"},
     {at: "#/hero/test-hero-3?tab=time&rank=eternus", place: "desk", on: "Rank & time", picked: "Eternus"},
     {at: "#/hero/nobody", place: "desk", sees: /nobody/i},

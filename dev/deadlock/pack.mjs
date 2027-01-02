@@ -25,8 +25,8 @@ const nameOf = (file) => path.relative(site, file).split(path.sep).join("/");
 // what the page loads on its own, by the module that starts it; start is there first, always (the plain page is in it: every address needs
 // it). `with`: a style that comes in the script that needs it, so that an object of the room is one file
 const START = ["app.js", "plain.js"], STYLES = ["all.css", "line.css", "stations.css"];
-const PARTS = {"bridge.js": "godot", "air.js": "air", "sounds.js": "sound", "reels.js": "reels", "table.js": "table", "shelf.js": "shelf", "ladder.js": "ladder", "report.js": "report", "notes.js": "notes", "matchplay.js": "table", "playerdesk.js": "player", "papers/sheets/all.js": "sheets", "herodesk.js": "hero", "matchcase.js": "matchcase", "papers/match/sheets/all.js": "matchsheets", "itemdesk.js": "item"};
-const WITH = {godot: ["cabinet.css"], reels: ["reels.css"], table: ["plan.css", "matchplay.css"], shelf: ["rack.css"], ladder: ["ladder.css"], report: ["report.css"], notes: ["notes.css"], matchsheets: ["matchsheets.css"]};
+const PARTS = {"bridge.js": "godot", "air.js": "air", "sounds.js": "sound", "lineup.js": "lineup", "reels.js": "reels", "table.js": "table", "shelf.js": "shelf", "ladder.js": "ladder", "report.js": "report", "notes.js": "notes", "matchplay.js": "table", "playerdesk.js": "player", "papers/sheets/all.js": "sheets", "herodesk.js": "hero", "matchcase.js": "matchcase", "papers/match/sheets/all.js": "matchsheets", "itemdesk.js": "item"};
+const WITH = {godot: ["cabinet.css"], lineup: ["lineup.css"], reels: ["reels.css"], table: ["plan.css", "matchplay.css"], shelf: ["rack.css"], ladder: ["ladder.css"], report: ["report.css"], notes: ["notes.css"], matchsheets: ["matchsheets.css"]};
 
 
 function tools() {

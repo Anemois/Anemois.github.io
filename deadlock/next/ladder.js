@@ -134,9 +134,12 @@ export function openWall({ caseFile, turn }) {
 
         const { L } = now, hero = state.hero && L ? L.hero(L.heroBySlug(state.hero) ?? 0) : null;
         root.querySelector("h2").innerHTML = ladderTitle(state, hero?.slug ? hero : null);
+        const held = tabs.contains(document.activeElement);
         tabs.innerHTML = regionTabs(state);
         // on a phone they slide in one row: the one that is chosen stays in view
         const on = tabs.querySelector("[aria-current]");
+        if(held)
+            on.focus({ preventScroll: true });
         tabs.scrollLeft = on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2;
         const heroes = L ? L.heroIds().map((id) => L.hero(id)).filter((h) => h.active !== false).sort((a, b) => a.name.localeCompare(b.name)) : [];
         choice.innerHTML = heroChoice(state.hero, heroes);
@@ -315,7 +318,6 @@ export function openWall({ caseFile, turn }) {
             return;
         e.preventDefault();
         turn(a.getAttribute("href"));
-        tabs.querySelector(`[data-region="${a.dataset.region}"]`).focus({ preventScroll: true });
 
     });
     // a region that is pointed at is asked for at once

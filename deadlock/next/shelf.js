@@ -9,7 +9,7 @@ import { NEEDS } from "./data/names.js";
 import { shelfTitle, shelfTabs, shelves, shelfLine, itemLine, calledLine } from "./papers/shelf.js";
 import { esc } from "./papers/folders.js";
 import { layOn, afterWalk } from "./lay.js";
-import { ADDRESS, queryFromHash } from "./address.js";
+import { ADDRESS, placeFromHash, queryFromHash } from "./address.js";
 import { asOf } from "./asof.js";
 
 // the lowest shelf there may be (px): a window that is lower has the shelves under one another to slide through
@@ -116,7 +116,10 @@ export function openShelf({ caseFile, turn }) {
         const on = document.activeElement?.closest?.("li")?.dataset.slug;
         Object.assign(now, { shown, key, span: spanOf(now.rows) });
         $("h2").innerHTML = shelfTitle(shown);
+        const held = tabs.contains(document.activeElement);
         tabs.innerHTML = shelfTabs(shown, now.rows, L.item);
+        if(held)
+            tabs.querySelector("[aria-current]")?.focus({ preventScroll: true });
         tabs.setAttribute("aria-label", shown.by === "tier" ? "Price" : "Type");
         tabs.querySelectorAll("img").forEach(load);
         views.disconnect();
@@ -333,8 +336,6 @@ export function openShelf({ caseFile, turn }) {
         }
         clearTimeout(typing);
         turn(a.getAttribute("href"));
-        if(a.dataset.key)
-            tabs.querySelector(`[data-key="${a.dataset.key}"]`)?.focus({ preventScroll: true });
 
     });
     rack.addEventListener("click", (e) => {
@@ -476,8 +477,8 @@ export function openShelf({ caseFile, turn }) {
                 document.activeElement.blur();
             root.inert = true;
             root.classList.add("away");
-            // without a room there is no walk to be seen on
-            root.classList.toggle("gone", !now.room);
+            // without a room there is no walk to be seen on, and to the heroes, before the same wall, none either
+            root.classList.toggle("gone", !now.room || placeFromHash() === "lineup");
 
         },
         // this one's file is wanted: it comes forward, and the folder from where it stands

@@ -1,272 +1,201 @@
-// The line-up of the Godot room (godot/stations/lineup/): every hero stands on a plinth, best win rate first, the plinth as high as they
-// win. This page says who stands where and has the heroes' own pictures, all that is written and what is pressed; the room moves the
-// plinths and tells with every picture where a hero, their shadow and their label are. Another rank asks for nothing: all ranks are in one file.
-// While this is up it shows #/heroes in place of plain.js's list, which stays the full list (?view=table).
+// The line-up of index.html: all heroes on five stone steps, a tier on each, the best the largest and the best lit, every hero with the win rate and the
+// name on the stone under them. It is a page of its own accord, there before the room or without it, as the pros' report is (report.js): in the room it
+// stands before the item shelf's wall (bridge.js), and a hero's folder comes from where the hero stands. Another rank asks for nothing, all ranks are in
+// one file: whoever moves walks to the new place. The full list stays a paper (?view=table, plain.js). plain.js brings this script when someone goes there.
 
 import { heroLine, lineState, lineAddress, findInLine } from "./data/heroline.js";
-import { heroAddress } from "./data/herofile.js";
 import { NEEDS } from "./data/names.js";
-import { rankTabs, rankWords, countLine, tiersOf, balance, foundLine } from "./papers/heroes/line.js";
-import { esc, pct } from "./papers/file/parts.js";
-import { layOn } from "./lay.js";
+import { rankTabs, rankWords, steps, lineWords, heroWords, foundLine } from "./papers/heroes/line.js";
+import { esc } from "./papers/file/parts.js";
+import { onTable } from "./ontable.js";
 import { ADDRESS, queryFromHash } from "./address.js";
 import { asOf } from "./asof.js";
 
-// in metres along the line: one hero, the gap between two tiers, what is free before the first for the scale (lineup.gd has the same)
-export const SLOT = 0.4, GAP = 0.12, LEAD = 0.14;
-// seconds the room stands still when someone is picked, to see them come forward
-export const WAIT = 0.22;
-const SCALE = [58, 56, 54, 52, 50, 48, 46, 44];
-
-// how high the plinth is for a win rate: 50% is 1.32 m, a point 4 cm. The few beyond 43.5 and 58% stand at the end of the scale
-export const standing = (rate) => 1.32 + (Math.max(0.435, Math.min(0.58, rate)) - 0.5) * 4;
-
-
-// who stands where: `who`: [id, place, height], `tiers`: {tier, rows, from, to}
-export function placesOf(rows) {
-
-    let x = LEAD;
-    const who = [], tiers = tiersOf(rows).map((t) => {
-
-        const from = x;
-        for(const r of t.rows) {
-
-            who.push([r.hero_id, +(x + SLOT / 2).toFixed(3), +standing(r.win_rate).toFixed(4)]);
-            x += SLOT;
-
-        }
-        x += GAP;
-        return { ...t, from: +from.toFixed(3), to: +(x - GAP).toFixed(3) };
-
-    });
-    return { who, tiers };
-
-}
+// (px) the air over the heroes of a line, the same as --air in css/lineup.css
+const AIR = 6;
+// how small the heroes may get for all steps to be in one window; a window that is lower still has them larger, and slides
+const LEAST = 0.55, SLIDING = 0.9;
+// (px) a picture drawn higher than this is taken from the larger ones
+const SHARP = 210;
+const WALK = 450;
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 
-const label = (r, rank) => `<a class="ls-tag" href="${esc(heroAddress(r.slug, { rank }))}" data-hero="${r.hero_id}" tabindex="-1" draggable="false" aria-label="${esc(`${r.name}, ${pct(r.win_rate)} win rate, tier ${r.tier}, picked in ${pct(r.pick_rate)} of matches`)}">` +
-    `<strong>${(r.win_rate * 100).toFixed(1)}<small>%</small></strong><b>${esc(r.name)}</b><i>Tier ${esc(r.tier)} · picked ${Math.round(r.pick_rate * 100)}%</i></a>`;
-
-
-// `tell`: a word to the room; `turn(address)`: another address in the place of this one
-export function openLineup({ caseFile, tell, turn }) {
+// `turn(address)`: another address in the place of this one
+export function openLineup({ caseFile, turn }) {
 
     const root = document.createElement("section");
-    root.className = "ls away";
-    root.hidden = true;
+    root.className = "hs away";
     root.setAttribute("aria-label", "The line-up");
-    root.innerHTML = `<div class="ls-wall"><div class="ls-scale" aria-hidden="true">${SCALE.map((p) => `<span${p === 50 ? ` class="even"` : ""}>${p}%</span>`).join("")}</div>` +
-        `<div class="ls-shades" aria-hidden="true"></div><ol class="ls-line" aria-label="Heroes, best win rate first"></ol></div>` +
-        `<header class="ls-head"><a class="ls-back" href="${ADDRESS.board}" aria-label="Back to the board">←</a><h2 tabindex="-1"></h2>` +
-        `<nav class="ls-ranks" aria-label="Rank"></nav>` +
+    root.innerHTML = `<header class="ls-head sf-head"><a class="ls-back" href="${ADDRESS.board}" aria-label="Back to the board">←</a><h2 tabindex="-1">Who wins</h2><nav class="ls-ranks" aria-label="Rank"></nav>` +
         `<form class="ls-find" role="search"><input type="search" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Find a hero" aria-label="Find a hero"><p role="status" aria-live="polite"></p></form></header>` +
-        `<p class="ls-none" role="status" hidden></p>` +
-        `<footer class="ls-foot"><p class="ls-count"></p><button class="ls-step prev" type="button" aria-label="Move along the line to stronger heroes">‹</button><nav class="ls-balance" aria-label="Jump to a tier"></nav>` +
-        `<button class="ls-step on" type="button" aria-label="Move along the line to weaker heroes">›</button><a class="ls-list">All numbers</a></footer>`;
+        `<div class="hs-page"></div><p class="ls-none" role="status" hidden></p><footer class="sf-foot"><p></p><a class="ls-list">All numbers</a></footer>`;
     document.body.append(root);
     const $ = (s) => root.querySelector(s);
-    const wall = $(".ls-wall"), ol = $(".ls-line"), shades = $(".ls-shades"), scale = $(".ls-scale"), input = $("input"), note = $(".ls-find p"), bars = $(".ls-balance");
-    // `at`: the place in the line that is to stand in the middle; `room`: what the room told last; `focus`: whom the keyboard
-    // goes to once they are seen, 0 for the name; `faces`: who has asked for a picture
-    const now = { here: false, S: null, line: null, tiers: [], places: new Map(), at: 0, room: null, focus: null, found: [], faces: new Set() };
-    // hero -> {li, tag, hero, shade}: their place in the list, and the pieces of the page that are laid on the room
-    const items = new Map();
+    const page = $(".hs-page"), ranks = $(".ls-ranks"), input = $("input"), note = $(".ls-find p"), foot = $(".sf-foot p"), none = $(".ls-none");
+    // `most`: how many stand beside each other; `focus`: whom the keyboard goes to once they can be seen, 0 for the field; `faces`: every hero's picture, which
+    // stays with them; `from`: where the one stood whose file is on the desk; `y`: how far the page was pulled
+    const now = { S: null, line: null, t: 0, most: 0, focus: null, found: [], faces: new Map(), from: null, y: 0 };
+    const flat = onTable(root, page, { is: "rack", place: "shelf", rested: () => reach() });
+    const narrow = matchMedia("(max-width: 639px)");
+    const li = (id) => page.querySelector(`li[data-id="${Number(id)}"]`);
+    const all = () => [...page.querySelectorAll("li")];
 
-    const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    // ------------------------------------------------------------ the line
+    // ------------------------------------------------------------ pictures, once they are in view
 
-    function stand(walk) {
+    const views = new IntersectionObserver((seen) => {
 
-        const { S, L, status, t } = caseFile.see(NEEDS.lineup), line = S ? heroLine(S, L.hero, lineState(queryFromHash()).rank) : null;
-        const none = $(".ls-none"), some = !!line?.rows.length;
+        for(const { isIntersecting, target: img } of seen)
+            if(isIntersecting) {
+
+                views.unobserve(img);
+                img.src = img.clientHeight * Math.min(2, devicePixelRatio) > SHARP ? img.dataset.large : img.dataset.src;
+
+            }
+
+    }, { root: page, rootMargin: "160px 0px" });
+    for(const what of ["load", "error"])
+        page.addEventListener(what, ({ target: img }) => {
+
+            if(what === "load")
+                img.classList.add("in");
+            else if(img.dataset.else && img.src !== img.dataset.else)
+                img.src = img.dataset.else;
+
+        }, true);
+
+
+    // ------------------------------------------------------------ the steps
+
+    const fits = () => (narrow.matches ? Math.max(3, Math.floor((page.clientWidth - 34) / 81)) : Math.max(5, Math.min(14, Math.floor((page.clientWidth - 96) / (page.clientWidth < 1000 ? 88 : 96)))));
+
+
+    // all steps in one window, if that leaves the heroes large enough: the style says how high a hero and the stone under them are beside the others
+    // (--b, --h), this how large that is drawn (--v, --f)
+    function measure() {
+
+        const lines = [...page.querySelectorAll(".hs-line")].map((ol) => ["--b", "--h"].map((x) => Number(getComputedStyle(ol.parentNode).getPropertyValue(x))));
+        if(!lines.length || !page.clientHeight)
+            return;
+        const [heroes, stone] = [0, 1].map((i) => lines.reduce((sum, l) => sum + l[i], 0)), high = page.clientHeight - lines.length * AIR;
+        let f = Math.max(0.92, Math.min(1.5, high / (heroes + stone))), v = Math.min(2, (high - f * stone) / heroes);
+        if(narrow.matches || v < LEAST)
+            [f, v] = narrow.matches ? [1, 1] : [1, SLIDING];
+        page.style.setProperty("--v", `${v.toFixed(3)}px`);
+        page.style.setProperty("--f", `${f.toFixed(3)}px`);
+
+    }
+
+
+    // `walk`: whoever stands elsewhere now goes there
+    function fill(walk) {
+
+        const on = page.contains(document.activeElement) ? document.activeElement.dataset.hero : 0;
+        const was = walk && !calm() && !root.classList.contains("bent") ? new Map(all().map((x) => [x.dataset.id, x.querySelector("img").getBoundingClientRect()])) : null;
+        now.most = fits();
+        page.style.setProperty("--most", now.most);
+        page.innerHTML = steps(now.line, { most: now.most, even: !narrow.matches });
+        measure();
+        for(const one of all()) {
+
+            const { id } = one.dataset, img = one.querySelector("img"), face = now.faces.get(id);
+            if(face)
+                img.replaceWith(face);
+            else
+                now.faces.set(id, img);
+            if(!(face || img).src)
+                views.observe(face || img);
+
+        }
+        on && li(on) ? stand(li(on)) : all()[0]?.firstChild.setAttribute("tabindex", "0");
+        find();
+        if(was)
+            for(const one of all()) {
+
+                const a = was.get(one.dataset.id), b = one.querySelector("img").getBoundingClientRect(), x = a && a.left + a.width / 2 - b.left - b.width / 2, y = a && a.bottom - b.bottom;
+                if(a && (Math.abs(x) > 2 || Math.abs(y) > 2))
+                    one.firstChild.animate([{ transform: `translate(${x}px, ${y}px) scale(${(a.height / b.height).toFixed(3)})` }, { transform: "none" }], { duration: WALK, easing: "cubic-bezier(0.3, 0, 0.2, 1)" });
+
+            }
+
+    }
+
+
+    // the numbers of the rank in the address -> whether there are any
+    function write() {
+
+        const { S, L, status, t } = caseFile.see(NEEDS.lineup), line = S ? heroLine(S, L.hero, lineState(queryFromHash()).rank) : null, some = !!line?.rows.length;
         none.hidden = some;
+        page.classList.toggle("empty", !some);
         if(!some) {
 
             none.textContent = S || status === "none" ? "No hero numbers came in, so nobody is in the line. Reload the page to ask again." : "Bringing them in…";
-            return;
+            return false;
 
         }
-        const { who, tiers } = placesOf(line.rows);
-        Object.assign(now, { S, line, tiers, places: new Map(who.map(([id, x]) => [id, x])) });
-        // the same element stays with its hero, and so do their pictures
-        const was = new Map(items), on = Number(document.activeElement?.dataset.hero);
-        items.clear();
-        ol.replaceChildren(...line.rows.map((r) => {
-
-            const one = was.get(r.hero_id) || { li: document.createElement("li") };
-            one.li.dataset.id = r.hero_id;
-            one.li.innerHTML = label(r, line.rank);
-            one.tag = one.li.firstChild;
-            if(one.hero)
-                one.li.prepend(one.hero);
-            items.set(r.hero_id, one);
-            return one.li;
-
-        }));
-        for(const [id, one] of was)
-            if(!items.has(id)) {
-
-                one.shade?.remove();
-                now.faces.delete(id);
-
-            }
-        items.has(on) ? reach(on) : (ol.querySelector("a").tabIndex = 0);
+        const walk = !!now.line;
+        Object.assign(now, { S, line, t });
         $("h2").innerHTML = `Who wins <em>${esc(rankWords(line.rank))}</em>`;
-        $(".ls-count").textContent = `${countLine(line)}, ${asOf(t)}`;
-        const ranks = $(".ls-ranks");
+        const on = ranks.contains(document.activeElement);
         ranks.innerHTML = rankTabs(line.rank);
         // (on a phone the ranks are wider than the window)
         const tab = ranks.querySelector("[aria-current]");
+        if(on)
+            tab.focus({ preventScroll: true });
         ranks.scrollLeft = tab.offsetLeft - (ranks.clientWidth - tab.offsetWidth) / 2;
         $(".ls-list").href = lineAddress({ rank: line.rank, list: true });
-        bars.innerHTML = balance(line.rows);
+        fill(walk);
         document.body.dataset.lineup = line.rank;
-        tell("line", { who, tiers: tiers.map((x) => [x.from, x.to]), walk: walk && !calm() });
-        find();
-        if(now.room)
-            lay();
-        // whoever walks into view has the time of the walk to put their face on
-        if(walk && now.room)
-            pictures([...now.places].filter(([, x]) => Math.abs(x - now.at) < Math.min(now.room.wide, now.room.half) + SLOT / 2).map(([id]) => id));
-        // (the names go before the plinths do)
-        root.classList.toggle("sorting", walk && !calm());
+        return true;
 
     }
 
-    // the line moves until this place stands in the middle, as far as it goes
-    function slide(to, s = 0.45) {
-
-        const { half } = now.room || { half: 0.8 }, end = (now.tiers.at(-1)?.to || 0) + 0.12;
-        now.at = Math.max(half, Math.min(Math.max(half, end - half), to));
-        tell("slide", { to: +now.at.toFixed(4), s: calm() ? 0 : s });
-
-    }
-    // `id` comes into view; `middle`: into the middle of it
-    function bring(id, middle = false) {
-
-        const x = now.places.get(id), { half } = now.room || {};
-        if(half && x !== undefined && (middle || Math.abs(x - now.at) > half - SLOT))
-            slide(x);
-
-    }
-
-    // pictures are asked for only for who is in view once the line rests, or will be when it does
-    function pictures(ids) {
-
-        for(const id of ids) {
-
-            const one = items.get(id), r = now.faces.has(id) ? null : now.line.rows.find((x) => x.hero_id === id);
-            if(!one || !r?.picture)
-                continue;
-            now.faces.add(id);
-            const hero = Object.assign(new Image(), { alt: "", decoding: "async", draggable: false, className: "ls-hero" });
-            hero.onload = () => {
-
-                if(items.get(id) !== one)
-                    return;
-                one.hero = hero;
-                // their shadow on the wall is the same picture, black
-                one.shade = Object.assign(new Image(), { alt: "", src: hero.src });
-                one.li.prepend(hero);
-                shades.append(one.shade);
-                // (the room says nothing new for it)
-                lay();
-                requestAnimationFrame(() => [hero, one.shade].forEach((el) => el.classList.add("in")));
-
-            };
-            // (asked for again when they next come into view)
-            hero.onerror = () => now.faces.delete(id);
-            hero.src = r.picture;
-
-        }
-
-    }
-
-    // ------------------------------------------------------------ on the room
-
-    function lay(m = now.room) {
-
-        now.room = m;
-        if(!m || root.hidden)
-            return;
-        // the camera is elsewhere by now
-        if(!m.who) {
-
-            if(!now.here)
-                root.hidden = true;
-            return;
-
-        }
-        const seen = new Set();
-        for(const [id, hero, tag, shade, before] of m.who) {
-
-            const one = items.get(id);
-            if(!one)
-                continue;
-            seen.add(id);
-            layOn(one.tag, tag);
-            if(one.hero) {
-
-                layOn(one.hero, hero);
-                layOn(one.shade, shade);
-
-            }
-            // whoever comes past is before the others
-            const z = Math.round(before * 100);
-            if(one.z !== z)
-                one.li.style.zIndex = one.z = z;
-
-        }
-        for(const [id, one] of items)
-            if(one.li.classList.toggle("seen", seen.has(id)) === false)
-                for(const el of [one.tag, one.hero, one.shade])
-                    el?.classList.remove("laid");
-        layOn(scale, m.ruler);
-        root.classList.toggle("sorting", m.sorts);
-        if(!m.rest || !now.here)
-            return;
-        if(!drag)
-            now.at = m.at;
-        // at rest: what stands in view on the outline, its pictures, and the keyboard
-        for(const i of bars.querySelectorAll("i"))
-            i.classList.toggle("seen", seen.has(Number(i.dataset.id)));
-        const end = (now.tiers.at(-1)?.to || 0) + 0.12;
-        $(".ls-step.prev").disabled = m.at <= m.half + 0.01;
-        $(".ls-step.on").disabled = m.at >= end - m.half - 0.01;
-        pictures(seen);
-        const { focus } = now, on = document.activeElement;
-        if(focus === null || !seen.size)
-            return;
-        now.focus = null;
-        if(focus && items.has(focus))
-            reach(focus);
-        // (on a phone this would bring the keyboard up)
-        else if(!root.contains(on))
-            (matchMedia("(hover: hover) and (min-width: 640px)").matches ? input : $("h2")).focus({ preventScroll: true });
-
-    }
 
     // ------------------------------------------------------------ hands
 
-    // the keyboard on this hero; Tab comes back to them
-    function reach(id) {
+    // the keyboard goes to the hero whose file was put away, or to the field
+    function reach() {
 
-        for(const a of ol.querySelectorAll("a"))
-            a.tabIndex = Number(a.dataset.hero) === id ? 0 : -1;
-        items.get(id).tag.focus({ preventScroll: true });
+        const { focus } = now, on = document.activeElement;
+        if(focus === null || !flat.here || !now.line || document.body.hasAttribute("data-walk") || root.classList.contains("bent"))
+            return;
+        now.focus = null;
+        const one = focus && li(focus);
+        if(one)
+            return stand(one);
+        // (on a phone the field would bring the keyboard up)
+        if(!on || on === document.body)
+            (matchMedia("(hover: hover) and (min-width: 640px)").matches ? input : $("h2")).focus({ preventScroll: true });
 
     }
-    const idOf = (e) => Number(e.target.closest?.("[data-hero]")?.dataset.hero) || 0;
-    let leaning = "";
-    // whoever the pointer or the keyboard is on leans out, or else who was called
-    const point = () => {
+    // the keyboard on this one; Tab comes back to them
+    function stand(one) {
 
-        const on = ol.querySelector("a:hover") || ol.querySelector("a:focus-visible"), ids = on && !drag?.far ? [Number(on.dataset.hero)] : now.found.length <= 3 ? now.found : [now.found[0]];
-        if(leaning !== (leaning = ids.join()))
-            tell("lean", { ids });
+        for(const a of page.querySelectorAll("a[tabindex='0']"))
+            a.tabIndex = -1;
+        one.firstChild.tabIndex = 0;
+        one.firstChild.focus({ preventScroll: true });
+        one.scrollIntoView({ block: "nearest" });
 
-    };
+    }
+
+
+    // under the steps: who is pointed at, or the one who was called
+    let told = "";
+    function tell() {
+
+        if(!now.line)
+            return;
+        const on = page.querySelector("li:hover") || page.querySelector("a:focus-visible")?.parentNode, id = Number(on?.dataset.id) || (now.found.length === 1 ? now.found[0] : 0);
+        const r = now.line.rows.find((x) => x.hero_id === id), html = r ? heroWords(r) : lineWords(now.line, asOf(now.t));
+        if(html !== told)
+            foot.innerHTML = told = html;
+
+    }
+    for(const what of ["pointerover", "pointerout", "focusin", "focusout"])
+        page.addEventListener(what, () => requestAnimationFrame(tell));
+
 
     function find() {
 
@@ -274,17 +203,18 @@ export function openLineup({ caseFile, tell, turn }) {
         now.found = got.map((r) => r.hero_id);
         note.textContent = now.line ? foundLine(got, text) : "";
         root.classList.toggle("calling", !!text && got.length > 0);
-        for(const [id, { li }] of items)
-            li.classList.toggle("called", now.found.includes(id));
-        for(const i of bars.querySelectorAll("i"))
-            i.classList.toggle("called", now.found.includes(Number(i.dataset.id)));
-        leaning = "none";
-        point();
-        return got;
+        for(const one of all())
+            one.classList.toggle("called", now.found.includes(Number(one.dataset.id)));
+        tell();
 
     }
+    input.addEventListener("input", () => {
 
-    input.addEventListener("input", () => find().length && bring(now.found[0], true));
+        find();
+        if(now.found.length)
+            li(now.found[0]).scrollIntoView({ block: "nearest" });
+
+    });
     input.addEventListener("keydown", (e) => {
 
         // Escape clears the name first (plain.js leaves only from an empty field)
@@ -298,7 +228,7 @@ export function openLineup({ caseFile, tell, turn }) {
         else if(e.key === "ArrowDown" && now.line) {
 
             e.preventDefault();
-            reach(now.found[0] || now.line.rows[0].hero_id);
+            stand(now.found.length ? li(now.found[0]) : all()[0]);
 
         }
 
@@ -307,142 +237,108 @@ export function openLineup({ caseFile, tell, turn }) {
 
         e.preventDefault();
         if(now.found.length)
-            items.get(now.found[0]).tag.click();
+            li(now.found[0]).firstChild.click();
 
     });
-    $(".ls-ranks").addEventListener("click", (e) => {
+    ranks.addEventListener("click", (e) => {
 
         const a = e.target.closest("a");
         if(!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button)
             return;
         e.preventDefault();
         turn(a.getAttribute("href"));
-        $(`[data-rank="${a.dataset.rank}"]`)?.focus({ preventScroll: true });
 
     });
-    bars.addEventListener("click", (e) => {
+    page.addEventListener("keydown", (e) => {
 
-        const t = now.tiers.find((x) => x.tier === e.target.closest("button")?.dataset.tier);
-        if(t && now.room)
-            slide(t.from - LEAD + now.room.half);
+        const one = e.target.closest("li"), every = all(), i = every.indexOf(one);
+        if(!one || e.altKey || e.ctrlKey || e.metaKey)
+            return;
+        let to = { ArrowLeft: every[i - 1], ArrowRight: every[i + 1], Home: every[0], End: every.at(-1) }[e.key];
+        if(e.key === "ArrowUp" || e.key === "ArrowDown") {
 
-    });
-    for(const [name, way] of [["prev", -1], ["on", 1]])
-        $(`.ls-step.${name}`).addEventListener("click", () => slide(now.at + way * (2 * now.room.half - 1.5 * SLOT)));
-    ol.addEventListener("keydown", (e) => {
+            const lines = [...page.querySelectorAll(".hs-line")], next = lines[lines.indexOf(one.parentNode) + (e.key === "ArrowUp" ? -1 : 1)];
+            e.preventDefault();
+            if(!next)
+                return e.key === "ArrowUp" && input.focus();
+            // the one that stands right over or under them
+            const middle = (x) => x.offsetLeft + x.offsetWidth / 2, here = middle(one);
+            to = [...next.children].reduce((best, x) => (Math.abs(middle(x) - here) < Math.abs(middle(best) - here) ? x : best));
 
-        const li = e.target.closest("li");
-        const to = { ArrowRight: li?.nextElementSibling, ArrowLeft: li?.previousElementSibling, Home: ol.firstElementChild, End: ol.lastElementChild }[e.key];
-        if(e.key === "ArrowUp")
-            input.focus();
+        }
         if(!to)
             return;
         e.preventDefault();
-        reach(Number(to.dataset.id));
+        stand(to);
 
     });
-    ol.addEventListener("focusin", (e) => bring(idOf(e)));
-    for(const what of ["pointerover", "pointerout", "focusin", "focusout"])
-        ol.addEventListener(what, () => requestAnimationFrame(point));
+    // whoever is picked is where the way back leads (without a room nobody else says who it was)
+    page.addEventListener("click", (e) => {
 
-    // a hand or a finger pulls the line along, and lets it run on; the wheel moves it too
-    let drag = null;
-    const metre = () => innerWidth / 2 / now.room.wide;
-    wall.addEventListener("pointerdown", (e) => {
-
-        if(!e.button && now.room)
-            drag = { x: e.clientX, from: now.at, far: false, last: e.clientX, t: e.timeStamp, speed: 0 };
+        const one = e.target.closest("li");
+        if(one)
+            now.focus = Number(one.dataset.id);
 
     });
-    window.addEventListener("pointermove", (e) => {
+    addEventListener("resize", () => {
 
-        if(!drag || !now.here)
-            return;
-        const dt = e.timeStamp - drag.t;
-        if(dt > 0)
-            Object.assign(drag, { speed: 0.6 * drag.speed + 0.4 * (e.clientX - drag.last) / dt, last: e.clientX, t: e.timeStamp });
-        drag.far ||= Math.abs(e.clientX - drag.x) > 6;
-        if(drag.far) {
-
-            slide(drag.from - (e.clientX - drag.x) / metre(), 0);
-            wall.classList.add("pulled");
-
-        }
+        if(flat.here && now.line)
+            fits() === now.most ? measure() : fill();
 
     });
-    const let_go = (e) => {
-
-        const was = drag;
-        drag = null;
-        if(!was?.far)
-            return;
-        wall.classList.remove("pulled");
-        pulled = e.timeStamp;
-        if(Math.abs(was.speed) > 0.05 && e.timeStamp - was.t < 80)
-            slide(now.at - was.speed * 260 / metre(), 0.6);
-
-    };
-    // (the click that comes with it is the end of the pull, not a pick)
-    let pulled = -1000;
-    wall.addEventListener("click", (e) => e.timeStamp - pulled < 80 && e.preventDefault());
-    window.addEventListener("pointerup", let_go);
-    window.addEventListener("pointercancel", let_go);
-    wall.addEventListener("wheel", (e) => {
-
-        if(e.ctrlKey || !now.room)
-            return;
-        e.preventDefault();
-        slide(now.at + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 30 : 1) / metre(), 0.16);
-
-    }, { passive: false });
 
 
     return {
-        lay,
-        // the full list is a paper: plain.js lays it over the wall
-        takes: () => !lineState(queryFromHash()).list,
+        lay: flat.lay,
+        room: flat.room,
         // the address is #/heroes at some rank, or newer numbers came
         show() {
 
-            const was = now.here, line = now.line, { rank } = lineState(queryFromHash());
-            now.here = true;
-            root.hidden = root.inert = false;
-            root.classList.remove("away", "picking");
-            if(line?.rank !== rank || caseFile.see(NEEDS.lineup).S !== now.S)
-                stand(was && !!line);
+            const was = flat.enter();
+            let coming;
+            root.classList.remove("picking");
             if(!was)
-                now.focus = 0;
-            // (told before this was up: `ahead`)
-            if(!was && now.room)
-                lay();
+                now.focus ??= 0;
+            if(now.line?.rank !== lineState(queryFromHash()).rank || caseFile.see(NEEDS.lineup).S !== now.S)
+                coming = write() ? undefined : caseFile.load(NEEDS.lineup).catch(() => {}).then(() => flat.here && !now.line && write() && reach());
+            // (the window may be another one than when they last stood here)
+            else if(!was)
+                fits() === now.most ? measure() : fill();
+            if(!was)
+                page.scrollTop = now.y;
+            flat.tell();
+            reach();
+            return coming;
 
         },
-        // the room is told who stands there before its first picture, while the page still shows the list
-        ahead: () => now.line || stand(false),
         leave() {
 
-            if(!now.here)
+            if(!flat.here)
                 return;
-            now.here = false;
-            drag = null;
-            // (it fades while the room still says where everything is, and goes for good once the camera has left)
-            root.inert = true;
-            root.classList.add("away");
+            now.y = page.scrollTop;
+            flat.leave();
 
         },
-        // the hero's number whose file this address name is, if they stand here
-        idOf: (slug) => now.line?.rows.find((r) => r.slug === slug)?.hero_id ?? -1,
-        // this one steps forward with their file
-        pick(id) {
+        // the file of this one is wanted: they come forward, and the folder from where they stand
+        pick(slug) {
 
+            const id = now.line?.rows.find((r) => r.slug === slug)?.hero_id, one = id && li(id), box = one?.querySelector("img").getBoundingClientRect(), edge = page.getBoundingClientRect();
             root.classList.add("picking");
-            for(const [k, { li }] of items)
-                li.classList.toggle("picked", k === id);
+            for(const x of all())
+                x.classList.toggle("picked", x === one);
+            if(!one || box.bottom < edge.top || box.top > edge.bottom)
+                return null;
+            now.focus = id;
+            return (now.from = [box.left / innerWidth, box.top / innerHeight, box.width / innerWidth, box.height / innerHeight].map((x) => +x.toFixed(5)));
 
         },
-        // and gets it back: the keyboard goes there too
-        back: (id) => (now.focus = id),
-        close: () => root.remove(),
+        // it was put away: where they stand, if that is known. The keyboard goes back to them
+        back(slug) {
+
+            now.focus = now.line?.rows.find((r) => r.slug === slug)?.hero_id ?? now.focus;
+            return now.from;
+
+        },
     };
 
 }

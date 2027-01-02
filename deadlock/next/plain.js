@@ -152,7 +152,7 @@ export function openPlain({ root, caseFile, room = false }) {
     // objects of the Godot room that show a page's document themselves (bridge.js): page -> {show, leave}, and `takes` where
     // an address of theirs may still be a paper
     const stations = {};
-    // The match projector (reels.js), the map table (table.js), the item shelf (shelf.js), the wanted wall (ladder.js), the pros' report (report.js) and the patch notes (notes.js) are that from the start, with a room or without: a script and a style of their
+    // The line-up (lineup.js), the match projector (reels.js), the map table (table.js), the item shelf (shelf.js), the wanted wall (ladder.js), the pros' report (report.js) and the patch notes (notes.js) are that from the start, with a room or without: a script and a style of their
     // own, which come when someone goes there, or is about to. `open`: -> what the script gives
     const early = (open) => {
 
@@ -203,7 +203,14 @@ export function openPlain({ root, caseFile, room = false }) {
     // (of the film also: which match goes to the desk and which comes back)
     const film = Object.assign(early(() => import("./reels.js").then((m) => m.openReels({ caseFile, turn }))), { pick: (id) => film.its?.pick(id) ?? null, back: (id) => film.its?.back(id) });
     const table = early(() => import("./table.js").then((m) => m.openTable({ caseFile })));
-    // (the full list of items is still a paper)
+    // (the full lists of heroes and items are still papers)
+    const lineup = Object.assign(early(() => import("./lineup.js").then((m) => m.openLineup({ caseFile, turn }))), { takes: () => !lineState(queryFromHash()).list, pick: (slug) => lineup.its?.pick(slug) ?? null, back(slug) {
+
+        // (a file opened by its address: the line-up's script is only on its way)
+        lineup.its || lineup.come().then((its) => its.back(slug), () => {});
+        return lineup.its?.back(slug) ?? null;
+
+    } });
     const rack = Object.assign(early(() => import("./shelf.js").then((m) => m.openShelf({ caseFile, turn }))), { takes: () => !shelfState(queryFromHash()).list, pick: (slug) => rack.its?.pick(slug) ?? null, back(slug) {
 
         // (a file opened by its address: the shelf's script is only on its way)
@@ -223,7 +230,7 @@ export function openPlain({ root, caseFile, room = false }) {
         go("#/board");
 
     } })));
-    Object.assign(stations, { matches: film, board: table, items: rack, leaderboard: ladder, pro: report, patches: notes });
+    Object.assign(stations, { heroes: lineup, matches: film, board: table, items: rack, leaderboard: ladder, pro: report, patches: notes });
     // whoever points at a match's Board is about to go there
     for(const what of ["pointerover", "focusin"])
         root.addEventListener(what, (e) => e.target.closest?.("a[href*='tab=board']") && play.come().catch(() => {}));
@@ -424,7 +431,7 @@ export function openPlain({ root, caseFile, room = false }) {
 
     show();
     return {
-        show, turn, typed, whole, desk: laid, clues: pinned, film, table, rack, ladder, report, notes, play,
+        show, turn, typed, whole, desk: laid, clues: pinned, film, table, lineup, rack, ladder, report, notes, play,
         // an object of the room shows `page` from now on; without one the paper does again
         lend(page, station) {
 

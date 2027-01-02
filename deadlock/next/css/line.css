@@ -1,34 +1,7 @@
-/* The line-up in index.html (lineup.js). The heroes are the page's own pictures, in colour and with nothing over them; the wall, the
-   lamps and the plinths behind and under them are the room's. Labels and pictures have a size of their own, 1000 px a metre, and
-   are laid on the room as a whole (lay.js). */
+/* The head of every station that shows a page of its own in index.html: what this is, a row to pick from, one of them by name; the way back, a word where
+   nothing came, a step along a row, the way to all numbers. It travels in index.html's own style with stations.css, which has the rest they share. */
 
-.ls {
-
-    position: fixed;
-    inset: 0;
-    color: var(--chalk);
-    font: 600 var(--t-m) / 1.2 var(--display);
-    pointer-events: none;
-    transition: opacity 0.18s;
-
-}
-
-
-.ls[hidden] {
-
-    display: none;
-
-}
-
-
-.ls.away {
-
-    opacity: 0;
-
-}
-
-
-:is(.ls, .rl) :is(h2, p, ol) {
+.rl :is(h2, p, ol) {
 
     margin: 0;
     padding: 0;
@@ -36,7 +9,7 @@
 }
 
 
-:is(.ls, .rl) :is(a, button, input) {
+.rl :is(a, button, input) {
 
     color: inherit;
     font: inherit;
@@ -44,269 +17,6 @@
 
 }
 
-
-.ls:not(.away) :is(a, button, input) {
-
-    pointer-events: auto;
-
-}
-
-
-.ls :is(a, button):focus-visible {
-
-    outline: 2px solid var(--signal);
-    outline-offset: 2px;
-
-}
-
-
-/* ------------------------------------------------------------ on the wall */
-
-.ls-wall {
-
-    position: absolute;
-    inset: 0;
-    overflow: clip;
-    pointer-events: auto;
-    touch-action: none;
-    cursor: grab;
-    user-select: none;
-    -webkit-user-select: none;
-
-}
-
-
-.ls-wall.pulled {
-
-    cursor: grabbing;
-
-}
-
-
-.ls.away .ls-wall {
-
-    pointer-events: none;
-
-}
-
-
-.ls-line {
-
-    list-style: none;
-
-}
-
-
-/* (a layer each: whoever comes past is before the others) */
-.ls-line li {
-
-    position: absolute;
-    top: 0;
-    left: 0;
-
-}
-
-
-.ls-hero,
-.ls-shades img,
-.ls-line .ls-tag,
-.ls-scale {
-
-    position: absolute;
-    top: 0;
-    left: 0;
-    box-sizing: border-box;
-    transform-origin: 0 0;
-    opacity: 0;
-    pointer-events: none;
-
-}
-
-
-/* the picture as it is; the edge a little softer, as some are cut off at the sides */
-.ls-hero {
-
-    width: 400px;
-    height: 543px;
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 1.5%, #000 98.5%, transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 1.5%, #000 98.5%, transparent);
-    will-change: transform;
-    transition: opacity 0.2s, filter 0.2s;
-
-}
-
-
-.ls-shades img {
-
-    width: 440px;
-    height: 597px;
-    filter: brightness(0) blur(20px);
-    will-change: transform;
-    transition: opacity 0.2s;
-
-}
-
-
-.ls-hero.in.laid {
-
-    opacity: 1;
-    pointer-events: auto;
-
-}
-
-
-.ls-shades .in.laid {
-
-    opacity: 0.55;
-
-}
-
-
-.ls:not(.away) .ls-line .ls-tag.laid {
-
-    pointer-events: auto;
-
-}
-
-
-.ls .ls-tag {
-
-    display: grid;
-    align-content: start;
-    justify-items: center;
-    width: 384px;
-    height: 200px;
-    line-height: 1;
-    text-align: center;
-    white-space: nowrap;
-    outline: none;
-    transition: opacity 0.12s;
-
-}
-
-
-.ls-tag.laid,
-.ls-scale.laid {
-
-    opacity: 1;
-
-}
-
-
-/* a finger may also press the stone under it */
-.ls-tag::after {
-
-    content: "";
-    position: absolute;
-    inset: 0 0 -420px;
-
-}
-
-
-.ls-tag strong {
-
-    font-size: 104px;
-    font-feature-settings: "tnum", "lnum";
-    letter-spacing: -0.01em;
-    line-height: 0.92;
-
-}
-
-
-.ls-tag small {
-
-    margin-left: 0.06em;
-    color: var(--chalk-3);
-    font-size: 0.5em;
-
-}
-
-
-.ls-tag b {
-
-    margin-top: 6px;
-    font-size: 48px;
-    font-weight: 600;
-
-}
-
-
-.ls-tag i {
-
-    margin-top: 8px;
-    color: var(--chalk-2);
-    font-size: 29px;
-    font-style: normal;
-
-}
-
-
-/* who is pointed at or called has a red line under their name */
-.ls-tag b::after {
-
-    content: "";
-    display: block;
-    height: 5px;
-    margin-top: 1px;
-    background: var(--signal);
-    transform: scaleX(0);
-    transition: transform 0.15s;
-
-}
-
-
-.ls-line :is(li:hover, .called) b::after,
-.ls-line .ls-tag:focus-visible b::after {
-
-    transform: none;
-
-}
-
-
-/* while they change places nobody could read it */
-.sorting .ls-line .ls-tag.laid {
-
-    opacity: 0;
-
-}
-
-
-/* the win rates beside their lines, where the line begins */
-.ls-scale {
-
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    width: 140px;
-    height: 616px;
-    color: var(--chalk-2);
-    font-size: 32px;
-    font-feature-settings: "tnum";
-    transition: opacity 0.12s;
-
-}
-
-
-.ls-scale span {
-
-    height: 0;
-    padding-right: 12px;
-    line-height: 0;
-    text-align: right;
-    transform: translateY(-20px);
-
-}
-
-
-.ls-scale .even {
-
-    color: #ff7a66;
-    font-size: 40px;
-
-}
-
-
-/* ------------------------------------------------------------ above: what this is, for which rank, one hero by name */
 
 .ls-head {
 
@@ -348,7 +58,7 @@
 }
 
 
-:is(.ls, .rl) h2 {
+.rl h2 {
 
     font-size: var(--t-xl);
     line-height: 1.1;
@@ -358,7 +68,7 @@
 }
 
 
-:is(.ls, .rl) h2 em {
+.rl h2 em {
 
     color: var(--chalk-2);
     font-style: normal;
@@ -480,118 +190,10 @@
 }
 
 
-/* ------------------------------------------------------------ below: the whole line at a glance */
-
-.ls-foot {
-
-    position: absolute;
-    inset: auto 0 0;
-    display: grid;
-    grid-template-columns: 1fr auto minmax(0, 36rem) auto 1fr;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 1.5rem 1.25rem 0.75rem;
-    background: linear-gradient(transparent, rgb(var(--night) / 0.9) 35%);
-
-}
-
-
-.ls-count {
-
-    color: var(--chalk-2);
-    font-size: var(--t-s);
-    white-space: nowrap;
-
-}
-
-
 .ls-step:disabled {
 
     opacity: 0.25;
     cursor: default;
-
-}
-
-
-.ls-balance {
-
-    display: flex;
-    gap: 6px;
-
-}
-
-
-.ls-balance button {
-
-    display: grid;
-    flex: 1 1 0;
-    gap: 4px;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--chalk-2);
-    font-size: var(--t-s);
-    line-height: 1.2;
-    cursor: pointer;
-
-}
-
-
-.ls-balance button:hover {
-
-    color: var(--chalk);
-
-}
-
-
-/* 50% is the red line; who wins more stands on it, who wins less hangs from it */
-.ls-balance span {
-
-    display: flex;
-    gap: 2px;
-    height: 40px;
-    background: linear-gradient(var(--signal), var(--signal)) 0 50% / 100% 1px no-repeat;
-
-}
-
-
-.ls-balance b {
-
-    font-weight: 600;
-
-}
-
-
-.ls-balance i {
-
-    flex: 1;
-    align-self: start;
-    margin-top: 20px;
-    background: rgb(243 240 233 / 0.32);
-    transition: background 0.2s;
-
-}
-
-
-.ls-balance .wins {
-
-    align-self: end;
-    margin: 0 0 20px;
-
-}
-
-
-.ls-balance .seen {
-
-    background: var(--chalk);
-
-}
-
-
-.ls-balance .called {
-
-    background: var(--signal);
 
 }
 
@@ -609,46 +211,6 @@
 .ls-list:hover {
 
     border-color: var(--signal);
-
-}
-
-
-/* ------------------------------------------------------------ one is called, one comes forward */
-
-.calling .ls-line li:not(.called) .ls-hero {
-
-    filter: brightness(0.35) saturate(0.4);
-
-}
-
-
-.calling .ls-line li:not(.called) .ls-tag.laid {
-
-    opacity: 0.35;
-
-}
-
-
-.ls.away.picking {
-
-    opacity: 1;
-
-}
-
-
-.picking .ls-line .ls-tag.laid,
-.picking .ls-scale.laid,
-.picking :is(.ls-head, .ls-foot) {
-
-    opacity: 0;
-    transition: opacity 0.15s;
-
-}
-
-
-.picking .ls-line li:not(.picked) .ls-hero {
-
-    filter: brightness(0.16) saturate(0.4);
 
 }
 
@@ -675,24 +237,6 @@
 }
 
 
-@media (max-width: 1000px) {
-
-    .ls-foot {
-
-        grid-template-columns: auto minmax(0, 1fr) auto auto;
-
-    }
-
-
-    .ls-count {
-
-        display: none;
-
-    }
-
-}
-
-
 @media (max-width: 639px) {
 
     .ls-head {
@@ -704,14 +248,14 @@
     }
 
 
-    :is(.ls, .rl) h2 {
+    .rl h2 {
 
         font-size: 1.25rem;
 
     }
 
 
-    :is(.ls, .rl) h2 em {
+    .rl h2 em {
 
         display: block;
         font-size: var(--t-s);
@@ -743,45 +287,10 @@
     }
 
 
-    /* a finger pulls the line itself */
+    /* a finger pulls the row itself */
     .ls-step {
 
         display: none;
-
-    }
-
-
-    .ls-foot {
-
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 1rem;
-        padding: 1.25rem 0.75rem 0.6rem;
-
-    }
-
-
-    .ls-balance {
-
-        gap: 4px;
-
-    }
-
-
-    .ls-balance span {
-
-        gap: 1px;
-
-    }
-
-}
-
-
-@media (prefers-reduced-motion: reduce) {
-
-    .ls,
-    .ls * {
-
-        transition: none !important;
 
     }
 

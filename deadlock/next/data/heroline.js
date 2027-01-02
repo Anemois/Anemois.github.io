@@ -98,6 +98,27 @@ export function heroLine(S, H, rank = "all") {
 }
 
 
+// The heroes' five stone steps: [{step, rows}], best first; S+ stands with S, and a step nobody is on isn't there
+export function stepsOf(rows) {
+
+    return ["S", "A", "B", "C", "D"].map((step) => ({ step, rows: rows.filter((r) => r.tier[0] === step) })).filter((s) => s.rows.length);
+
+}
+
+
+// whom the 50% line stands before: the first who loses more than they win right after one who doesn't
+export const firstUnder = (rows) => rows.find((r, i) => i && r.win_rate < 0.5 && rows[i - 1].win_rate >= 0.5)?.hero_id ?? null;
+
+
+// `rows` in lines of at most `most`; `even`: lines as long as each other, else every line but the last is full
+export function linesOf(rows, most, even) {
+
+    const n = Math.ceil(rows.length / most), long = even ? Math.ceil(rows.length / n) : most;
+    return Array.from({ length: n }, (_, i) => rows.slice(i * long, (i + 1) * long));
+
+}
+
+
 // what each column of the list sorts by
 const SORTS = {
     name: (r) => r.name, tier: (r) => r.win_rate, wr: (r) => r.win_rate, pick: (r) => r.pick_rate, ban: (r) => r.ban,
