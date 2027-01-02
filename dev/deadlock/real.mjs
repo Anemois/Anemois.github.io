@@ -11,13 +11,9 @@ import {execFileSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import {gunzipSync} from "node:zlib";
-import {fileURLToPath, pathToFileURL} from "node:url";
+import {code, load, site} from "./code.mjs";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const site = path.resolve(here, "../..");
-// the page's own analysis; OLD=1: the flat site's (analysis.mjs holds the two against each other)
-const files = process.env.OLD ? ["../../analysis.js"] : fs.readdirSync(path.join(site, "deadlock/next/match")).filter((f) => f.endsWith(".js"));
-const {analyseMatch, studyOf, econOf, lanesOf, awardsOf, mvpOf, ACCOLADES, matchBadge, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M} = Object.assign({}, ...await Promise.all(files.map((f) => import(pathToFileURL(path.join(site, "deadlock/next/match", f))))));
+const {analyseMatch, studyOf, econOf, lanesOf, awardsOf, mvpOf, ACCOLADES, matchBadge, objectiveName, valueAt, pathsOf, tracksOf, UNITS_PER_M} = code;
 
 const folder = process.argv[2];
 const read = (file) => folder
@@ -43,7 +39,7 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart
 const heroName = (id) => S.assets.heroes[id]?.name || `hero ${id}`;
 const itemCost = (id) => S.assets.items[id]?.cost ?? null;
 const heroItems = S.general?.hero_items || {};
-const {itemTimeAt} = await import(pathToFileURL(path.join(site, "deadlock/core.js")));
+const {itemTimeAt} = await load("core.js");
 const itemTime = (hero, item, badge) => itemTimeAt(S.general, hero, item, badge);
 const median = (a) => {
 

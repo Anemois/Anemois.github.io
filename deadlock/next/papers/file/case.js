@@ -1,5 +1,5 @@
 // The player's file in the new look: how good they are and with whom, on its first screen. A drop-in for what file.js, overview.js
-// and cover.js draw on office.html, which keeps its own.
+// and cover.js draw by themselves.
 
 import { esc, rankName } from "../folders.js";
 import * as sheet from "../case.js";

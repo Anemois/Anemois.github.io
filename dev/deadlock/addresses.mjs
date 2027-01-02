@@ -1,29 +1,29 @@
 // Every kind of link to the Deadlock tab that ever worked, and what has to stand there: opened by `addresses` in godot.mjs.
 // `to`: the address it becomes (when not itself); `place`: where in the room; `on`: what is marked as chosen; `picked`: what a list to choose from
-// says; `sees`: the text of the open document; `link`: an address something in it leads to; `holds`: the player whose folder is there; `slip`: which patch is open; `same`: the first names of
-// a list, on the flat site (old.html) and on the page, which must read the same in the same order (`from`: here they begin after so many).
+// says; `sees`: the text of the open document; `link`: an address something in it leads to; `holds`: the player whose folder is there; `slip`: which patch is open; `rows`: where the names
+// of its list are (which, and in what order: data.mjs), and `from`: the one that must be in view.
 // `page`: another file than the page itself
 
 export const OLD_PLAYER = 1049966963, OLD_STEAM = String(76561197960265728n + BigInt(OLD_PLAYER)), MATCH = 110000002;
-const heroRows = [`tr[data-href^="#/hero/"]`, `.pl-doc .line-sheet tbody th a`];
-const itemRows = [`tr[data-href^="#/item/"]`, `.ev-list tbody th a`];
-const ladderRows = [`#view td a[href^="#/player/"]`, `.ld-top li > a, .ld-list li > a`];
-const proRows = [`#view tr[data-href^="#/hero/"]`, `.rp-table tbody th a`];
+const heroRows = `.pl-doc .line-sheet tbody th a`;
+const itemRows = `.ev-list tbody th a`;
+const ladderRows = `.ld-top li > a, .ld-list li > a`;
+const proRows = `.rp-table tbody th a`;
 
 export const ADDRESSES = [
     {at: "", place: "board", sees: /Find a player.*Heroes.*Matches/is},
     {at: "#/", place: "board"},
     {at: "#/heroes", place: "lineup", sees: /Test Hero 3/},
     {at: "#/heroes/", to: "#/heroes", place: "lineup"},
-    {at: "#/heroes?rank=high&sort=wr&dir=asc", place: "lineup", sees: /Every hero, by the numbers/, on: "Ascendant", same: heroRows},
+    {at: "#/heroes?rank=high&sort=wr&dir=asc", place: "lineup", sees: /Every hero, by the numbers/, on: "Ascendant", rows: heroRows},
     {at: "#/heroes?rank=eternus&view=grid", place: "lineup", on: "Eternus"},
     {at: "#/hero/test-hero-3", place: "desk", sees: /Test Hero 3/},
     {at: "#/hero/test-hero-3?rank=high", place: "desk", sees: /Test Hero 3/, picked: "Ascendant"},
     {at: "#/items", place: "shelf", sees: /Test Item 3/},
-    {at: "#/items?slot=spirit&tier=3&sort=wr&dir=asc", place: "shelf", sees: /Every item, by the numbers/, on: "● Spirit", same: itemRows},
+    {at: "#/items?slot=spirit&tier=3&sort=wr&dir=asc", place: "shelf", sees: /Every item, by the numbers/, on: "● Spirit", rows: itemRows},
     {at: "#/item/test-item-3", place: "desk", sees: /Test Item 3/},
     {at: "#/pro", place: "wire", sees: /Test Hero/, on: "All pros"},
-    {at: "#/pro?c=e6&sort=wr&dir=asc&hero=test-hero-2", place: "wire", sees: /Test Hero 2/, on: "Eternus 6", same: proRows},
+    {at: "#/pro?c=e6&sort=wr&dir=asc&hero=test-hero-2", place: "wire", sees: /Test Hero 2/, on: "Eternus 6", rows: proRows},
     {at: "#/matches", place: "projector", sees: /Hidden King/i},
     {at: "#/matches?feed=top&hero=test-hero-2", place: "projector", picked: "test-hero-2"},
     {at: `#/match/${MATCH}`, place: "desk", sees: /Hidden King won/, on: "Result"},
@@ -43,8 +43,8 @@ export const ADDRESSES = [
     {at: "#/player/Test%20Pro", to: "#/players/Test%20Pro", place: "drawer", sees: /Test Pro/, holds: OLD_PLAYER},
     {at: `#/player/${OLD_PLAYER}?tab=performance&mode=unranked&range=20`, place: "desk", on: "Performance", picked: "Standard"},
     {at: `#/player/${OLD_PLAYER}?tab=economy&hero=1&result=win`, place: "desk", on: "Economy", picked: "Test Hero 1"},
-    {at: "#/leaderboard", place: "wanted", on: "Europe", same: ladderRows},
-    {at: "#/leaderboard?region=Asia&hero=test-hero-2&page=1", place: "wanted", on: "Asia", picked: "Test Hero 2", same: ladderRows, from: 100},
+    {at: "#/leaderboard", place: "wanted", on: "Europe", rows: ladderRows},
+    {at: "#/leaderboard?region=Asia&hero=test-hero-2&page=1", place: "wanted", on: "Asia", picked: "Test Hero 2", rows: ladderRows, from: 100},
     {at: "#/patches", place: "typewriter", sees: /Gameplay Update/, slip: 0},
     {at: "#/patches?p=1", place: "typewriter", slip: 1, sees: /Gameplay Update/},
     {at: "#/board", place: "table"},

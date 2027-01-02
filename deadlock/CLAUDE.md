@@ -5,7 +5,8 @@ is in `next/`: the board on the wall is the menu, what you read is real HTML, an
 Godot room (`godot/`) moves the camera to an object. Read `lessons.md` in this folder before
 changing anything here, and the section "Look" of `.claude-auto/PLAN.md` before any drawing.
 
-The flat stats site before it still opens at **`old.html`**, linked from nowhere; it goes next.
+Two older versions are gone: a flat stats site and a three.js office (both are whole at commit 6b9b292). What they said is recorded in
+`dev/deadlock/was/`, and checks hold this page's numbers against it.
 
 ## Where things are
 
@@ -54,10 +55,6 @@ by `dev/deadlock/mapbuild.mjs`; `v2.js` cuts the snapshot, and the answers
 reads which; `db.js` fetches and stores them, and has the stores of IndexedDB `deadlock`
 (a new store or index needs a higher `BASE`).
 The picks and shapes stay in `next/data/`, one function for page and job: change them there.
-
-**The old flat site** still opens at `old.html`, linked from nowhere, with every
-other `.js` file in this folder and `deadlock.css`. Don't change it and don't
-import from it in `next/`; several checks hold the page's numbers against it.
 
 - Filters and sorting are links in the address (`?tab=`, `?p=`, `?hero=`),
   so papers stay plain functions. A new form of address must keep the old ones
@@ -144,12 +141,12 @@ opens the sources unpacked.
   gives it a node to come from in the same way. `wait` in `go` holds the camera back until the station has shown what begins. A tab or filter replaces the address, so Back puts the file away.
 - **An open file in the new look** is wrapped in `.case`. `papers/case.js` has the pieces every kind uses (`head`, `tabs`, `filters`, `lead`, `scale`, `figures`, `bars`, `columns`); the first
   part of `css/case.css` is theirs, the second gives the older sheets that are left (`papers/file/`) the same type without touching their HTML. The player's kind takes them when it is made with `art` (`plain.js`);
-  `filePaper` takes the parts it draws with as `look`; the hero's and the item's kind swap their whole paper (`paper` in `herodesk.js`, `itemdesk.js`), a match has a script for each look (`matchcase.js`, `matchtyped.js`), under the same names. Today's page has none of it. In here red is only the typical player and what is chosen; below typical or lost is the weaker ink.
+  `filePaper` takes the parts it draws with as `look`; the hero's and the item's kind swap their whole paper (`paper` in `herodesk.js`, `itemdesk.js`), under the same names. In here red is only the typical player and what is chosen; below typical or lost is the weaker ink.
   The first screen of a player is in the player's script; the other sheets come once it is whole, or at once where the address names a tab (`bring` in `playerdesk.js`). A match does the same (`bring` in `matchdesk.js`).
 - **The Builds sheet** needs nothing but the games: opened directly it has a question of its own beside the first ones (`bought`: the newest 50 games with their buys, 100 where the filters look further back, `readsAll`), and `buysToCome` (`playerfile.js`) says when it may show. Others'
   times for the same build are a dozen slow lookups a hero, so only a press asks for them (`timing=<hero>` in the address, `sameBuild` in `playerextra.js`); they stay with the player for the day. Never let a first answer wait for `item-stats`. A sheet whose newer game is still on its way stays as it is (`state.sheet` in `playerdesk.js`).
 - **A match's sheets** each open on one large answer (`about` in `sheets/all.js` says whom it speaks of, for the cover beside it); the winner is dark ink, the loser pale, red only for even, usual and who is picked. "Then took" names only what fell after the
-  fight began, in both looks (`turned`, `turnWords`).
+  fight began (`turned`, `turnWords`).
 - **Bars** (`scale` in `papers/case.js`): a score from 0 to 100 starts at the left; a win rate, or anything else around an even middle, grows from the red line (`even`, `evenly`, `onRates`), with the scale's ends named; an amount with nothing to hold it
   against has no line (`mark` empty). `more` folds a row's story under it, `cls: "long"`, `"broad"` or `"wide"` puts the bar under its words on a phone. The other pieces: `pairs` (wins beside losses), `columns` (time, places), `words` (an answer that is no number).
 - A class of a room's object (`css/cabinet.css`) must name its object: a bare `.up` there once put a magnifying glass on every good number.
@@ -205,7 +202,7 @@ opens the sources unpacked.
   brass pull for a wide card and for small ones). It is sharp from near, where a model's own small picture isn't.
 - **What moves** is a node of its own under `room.tscn` with an ordinary material, on layer 2: the lamps under `Lamps` shine only there, as
   strong as the painted light. Take its still twin out of `things.py` (a drawer that opens) and make the light again.
-- A place is a `Place` marker under `Places`: where the thing stands, in the same axes as its station in `next/office/`, and what has to
+- A place is a `Place` marker under `Places`: where the thing stands, and what has to
   fit on a wide and a tall screen. `test/run.gd` walks from every place to every other and fails on a jump or a walk through furniture
   (`SOLID`).
 - `ONLY=pictures node dev/deadlock/godot.mjs` photographs the bare room from every place (`AT=`, `SIZES=`, `WALKS=desk-shelf`).
@@ -218,7 +215,7 @@ opens the sources unpacked.
 - **The room at rest** (`next/air.js`): only at the board, for 20 s after the last sign of a visitor, never with reduced motion. The dust is the page's (a few dots moved by the browser alone, beside the board, so the engine sleeps); a car
   wakes the engine for 3.4 s (`car`; `pass_by` in `room.gd`, worked out in `still.gdshader` from where its lights are and the blinds' gaps) and never lights the linen, as one reads there. Nothing of it is asked for before the room, or the
   paper, is there. The browser tests leave it out unless they ask (`air: true` in `visit`), as it would count as pictures.
-- **Sounds** are made in code (`next/sounds.js` with `lib/sound.js`), so there is no file and no licence. Nothing is fetched or started before the switch is pressed; the choice is `dl-office-sound`, as in the three.js office. Loudness was set by
+- **Sounds** are made in code (`next/sounds.js` with `lib/sound.js`), so there is no file and no licence. Nothing is fetched or started before the switch is pressed; the choice is `dl-office-sound`. Loudness was set by
   measuring (rain -33 dB at the window, the rest -28 to -35): nobody has listened to them here.
 - **A small phone** (`smallPhone` in `app.js`: 4 GB or less, or a small old screen where the browser doesn't say) gets the room only by a tap. Until then it sees the papers, so those have to look right without the room.
 - **Marks that lie close together**: `data-near="x"` (or `"xy"`) on what holds them, and a press beside them opens the nearest (`plain.js`).
@@ -258,7 +255,7 @@ opens the sources unpacked.
 ## Testing
 
 ```
-node dev/deadlock/smoke.mjs             after every change: the data job, and the flat site's views
+node dev/deadlock/smoke.mjs             after every change: the data job, and the analysis on matches whose story is known
 node dev/deadlock/data.mjs              after any change in next/data or next/papers
 node dev/deadlock/files.mjs [snapshot]  after any change to the snapshot, v2.js or a paper that reads a new number
 node dev/deadlock/db.mjs                after any change to next/data/db.js or names.js
@@ -267,15 +264,13 @@ node dev/deadlock/matches.mjs           after any change to matches.js
 FILES=<folder> node dev/deadlock/pages.mjs   after any change in how a screen gets its numbers: every screen from the small files and from snapshot.json (record.mjs fills the folder)
 node dev/deadlock/answers.mjs           after any change to answers.js, or to what a page asks the API that the job asks too
 node dev/deadlock/hourly.mjs            after any change to the data job's timing or its workflow file
-node dev/deadlock/analysis.mjs          after any change in next/match, matches.js or matchfile.js
+node dev/deadlock/analysis.mjs          after any change in next/match, matches.js or matchfile.js; a rule changed on purpose: RECORD=1
 node dev/deadlock/real.mjs [folder]     after any analysis change: real sample matches
 node dev/deadlock/study.mjs <folder>    before keeping an analysis rule: winners against losers
 node dev/deadlock/speed.mjs             after any change in what is fetched: requests, bytes, files and seconds a screen
 ONLY=<part> node dev/deadlock/godot.mjs   after any change to index.html, godot/, bridge.js or engine.js, one part at a time; ONLY=addresses: every old link
 node dev/deadlock/update.mjs            after any change to index.html, parts.js, kinds.js or pack.mjs: a stored page meets a new version
 ```
-
-Only for the flat site: `browser.mjs` (`old.html`).
 
 `dev/readme.md` has the setup and the other tools.
 

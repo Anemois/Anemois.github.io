@@ -3798,20 +3798,7 @@ const parts = {
     // FLAT=1: only without the room, 0: only with it; SIZES=390x844; AT=match: only some; HALF=1 or 2: every other one; SHOOT=1: a picture of each
     async addresses() {
 
-        const seenBy = new Map(), all = ADDRESSES.filter((a, i) => (a.at ?? a.page).includes(process.env.AT || "") && (!process.env.HALF || i % 2 === process.env.HALF % 2));
-        // (a name that several accounts have leads to the search for it; the flat site left it out)
-        const firsts = (tab, css, from = 0) => tab.evaluate(([css, from]) => [...document.querySelectorAll(css)].slice(from).map((e) => (e.dataset.href || e.getAttribute("href")).split("?")[0]).filter((x) => !x.startsWith("#/players/")).slice(0, 8).join(), [css, from]);
-        // what the flat site lists there
-        const listed = (a) => seenBy.get(a.at) || seenBy.set(a.at, (async () => {
-
-            const tab = await browser.newPage();
-            await tab.goto(`${base}/deadlock/old.html?data=${base}/raw/snapshot.json&api=${base}/api${a.at}`);
-            await tab.waitForSelector(a.same[0], {timeout: 30000}).catch(() => {});
-            const got = await firsts(tab, a.same[0]);
-            await tab.close();
-            return got;
-
-        })()).get(a.at);
+        const all = ADDRESSES.filter((a, i) => (a.at ?? a.page).includes(process.env.AT || "") && (!process.env.HALF || i % 2 === process.env.HALF % 2));
         // In the page: all of it that is missing
         const look = (want) => {
 
@@ -3852,7 +3839,7 @@ const parts = {
                 // (the pages that send one on drop what they are asked, "?nogl" too)
                 await inTurns(flat ? 4 : 2, all.filter((a) => !flat || a.at != null).map((a) => async () => {
 
-                    const it = a, what = `${size[0]} px${flat ? ", no room" : ""}: ${a.at ?? a.page}`, own = await browser.newContext({viewport: {width: size[0], height: size[1]}, hasTouch: size[0] < 500});
+                    const what = `${size[0]} px${flat ? ", no room" : ""}: ${a.at ?? a.page}`, own = await browser.newContext({viewport: {width: size[0], height: size[1]}, hasTouch: size[0] < 500});
                     const tab = await own.newPage(), errors = [];
                     tab.on("pageerror", (e) => errors.push(e.message));
                     await tab.addInitScript(count);
@@ -3866,21 +3853,16 @@ const parts = {
 
                     });
                     await tab.goto(a.at != null ? at(a.at, flat ? "&nogl" : "") : `${base}/deadlock/${a.page}`).catch(() => {});
-                    const want = {hash: a.to ?? a.at, place: a.place, sees: it.sees?.source, flags: it.sees?.flags, on: it.on, picked: it.picked, clock: it.clock, slip: it.slip, link: it.link, holds: it.holds, flat};
+                    const want = {hash: a.to ?? a.at, place: a.place, sees: a.sees?.source, flags: a.sees?.flags, on: a.on, picked: a.picked, clock: a.clock, slip: a.slip, link: a.link, holds: a.holds, flat};
                     await tab.waitForFunction(`(${look})(${JSON.stringify(want)}).length === 0`, null, {timeout: 40000, polling: 200}).catch(() => {});
                     // and still so once late answers are in
                     await tab.waitForTimeout(500);
                     const miss = await tab.evaluate(look, want);
                     expect(!miss.length && !errors.length, `${what}: ${[...miss, ...errors].join("; ")}`);
-                    if(a.same) {
-
-                        const [was, is] = [await listed(a), await firsts(tab, a.same[1], a.from)];
-                        expect(was && was === is, `${what}: the flat site lists ${was}, this page ${is}`);
+                    if(a.rows)
                         // (the whole ladder is one list now: a later page of it is the place it is pulled to)
-                        if(a.from)
-                            expect(await tab.evaluate(([css, from]) => { const r = document.querySelectorAll(css)[from].getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }, [a.same[1], a.from]), `${what}: number ${a.from + 1} isn't in view`);
-
-                    }
+                        expect(await tab.evaluate(([css, from]) => { const all = document.querySelectorAll(css), r = all[from]?.getBoundingClientRect(); return all.length > 3 && (!from || (r.top > 0 && r.bottom < innerHeight)); }, [a.rows, a.from || 0]),
+                            `${what}: its list isn't there${a.from ? `, or number ${a.from + 1} isn't in view` : ""}`);
                     if(process.env.SHOOT)
                         await tab.screenshot({path: path.join(shots, `address-${size[0]}${flat ? "-plain" : ""}-${(a.at ?? a.page).replace(/[^a-z0-9]+/gi, "-").slice(0, 60)}.png`)});
                     await own.close();

@@ -15,14 +15,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import {gunzipSync} from "node:zlib";
-import {fileURLToPath, pathToFileURL} from "node:url";
+import {code, load} from "./code.mjs";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const site = path.resolve(here, "../..");
-const load = (f) => import(pathToFileURL(path.join(site, "deadlock", f)));
-const {econOf, matchBadge, timing, LANE_BIG, analyseMatch} = await load("analysis.js");
+const {econOf, matchBadge, timing, LANE_BIG, analyseMatch} = code;
 const {orderTimes, rivalsOf, RANK_GROUPS, ORDER_DAYS} = await load("core.js");
-const {BALANCE_PATCH} = await load("guides.js");
+const {BALANCE_PATCH} = await load("next/data/orders.js");
 
 const folder = process.argv[2];
 if(!folder) {

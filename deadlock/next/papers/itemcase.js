@@ -1,5 +1,5 @@
-// An item's file in the new look: does it win, and with whom. Drawn in index.html in the place of item.js, which office.html
-// keeps: the same names, the same data.
+// An item's file in the new look: does it win, and with whom. In the place of item.js: the same names, the same
+// data.
 
 import { esc, pct, num, mmss, block } from "./file/parts.js";
 import * as sheet from "./case.js";
@@ -27,7 +27,7 @@ export function itemPaper(R, state, H) {
     const it = R.item, r = R.row, kind = [TYPES.find((t) => t.k === it.slot)?.label, `tier ${it.tier}`, `${num(it.cost)} souls`, it.active && "active"].filter(Boolean).join(", ");
     const art = `<span class="case-art thing">${sheet.goods(it, 160)}</span>`;
     const top = r ? sheet.lead({ value: `${(r.win_rate * 100).toFixed(1)}<small>%</small>`, word: "Won with it", note: `of ${num(r.matches)} games this week`, art, rate: r.win_rate }) : `<p class="nothing">No numbers for this item in the last week.</p>`;
-    // (an order office.html can ask for and this one doesn't name is left as it is)
+    // (an order that an older link asks for and this one doesn't name is left as it is)
     const orders = `<div class="case-order">${sheet.filters([{ label: "Order", options: ORDERS.map(([sort, dir, label]) => ({ href: recordAddress(it.slug, { sort, dir }), label, on: sort === state.sort })) }])}</div>`;
     const heroes = sortHeroes(R.heroes, state).map((x) => ({ name: x.name, face: H(x.hero).icon, href: `#/hero/${encodeURIComponent(x.slug)}`, v: sheet.onRates(x.wr), says: pct(x.wr),
         // (what they are sorted by)

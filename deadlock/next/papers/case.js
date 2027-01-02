@@ -3,7 +3,7 @@
 
 import { esc } from "./folders.js";
 
-// the items for a sheet shared with office.html, which prints the address it is given: as the shop draws them, not as white marks
+// the items for an older sheet, which prints the address it is given: as the shop draws them, not as white marks
 export const inShop = (I) => (id) => {
 
     const it = I(id), art = globalThis.location ? new URL(`./web/items/${it.slug}.webp`, location.href).href : it.icon;

@@ -1,5 +1,5 @@
-// A hero's file in the new look: does this hero win now, and how is it built, on its first screen. Drawn in index.html in the
-// place of file.js and card.js, which office.html keeps: the same names, the same data.
+// A hero's file in the new look: does this hero win now, and how is it built, on its first screen. In the
+// place of file.js and card.js: the same names, the same data.
 
 import { esc, pct, num, short, mmss, day, itemLink, block } from "../file/parts.js";
 import * as sheet from "../case.js";

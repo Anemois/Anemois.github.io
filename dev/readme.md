@@ -41,15 +41,14 @@ Opening the site with `?dev` in the address puts the running AneCrawler at
 
 | command | what it does |
 | --- | --- |
-| `node dev/deadlock/smoke.mjs` | compile twice against a fake API, draw every view |
+| `node dev/deadlock/smoke.mjs` | compile twice against a fake API, then read hand-made matches whose story is known with the page's analysis (3 seconds) |
 | `node dev/deadlock/data.mjs` | the page's data code (`deadlock/next/data/`) on the fake API, and every number on its papers against what the flat site and the three.js office said there, recorded in `dev/deadlock/was/` before they were deleted (4 seconds) |
-| `node dev/deadlock/analysis.mjs <folders>` | the office's match analysis (`deadlock/next/match/`) against today's on whole study sets: every field of every finding the same; copy the sets to a local disk first, one process per folder |
-| `node dev/deadlock/browser.mjs [pages]` | every view of the old site (`deadlock/old.html`) at 390 to 1440 px: sideways scroll, broken table rows, faint text; pictures in `/tmp/deadlock-shots` |
-| `node dev/deadlock/real.mjs [folder]` | the match analysis on the real sample matches (run `git fetch origin deadlock-data` first): field checks, then what it finds; `OLD=1`: the flat site's analysis; exits with 1 on what the data itself lacks |
+| `node dev/deadlock/analysis.mjs <folders>` | the match analysis (`deadlock/next/match/`) on whole study sets against what it was recorded to find, one hash per question and match (`was/study.json`; 40 seconds); copy the sets to a local disk first. After a rule changed on purpose: `RECORD=1` |
+| `node dev/deadlock/real.mjs [folder]` | the match analysis on the real sample matches (run `git fetch origin deadlock-data` first): field checks, then what it finds; exits with 1 on what the data itself lacks |
 | `node dev/deadlock/fetch-study.mjs <folder>` | download a folder of fresh real ranked matches for the studies below |
 | `node dev/deadlock/study.mjs <folder>` | how often each mistake rule marks winners and losers; a rule that marks both alike says little |
 | `node dev/deadlock/order-study.mjs <folder>` | whether buy times against the same build order tell losers from winners |
-| `node dev/deadlock/mapbuild.mjs <folders>` | rebuild `deadlock/next/data/mapdata.js`, the map table's map (and the old site's copy), after a map change |
+| `node dev/deadlock/mapbuild.mjs <folders>` | rebuild `deadlock/next/data/mapdata.js`, the map table's map, after a map change |
 | `node dev/deadlock/hourly.mjs` | the hourly data job's timing: its rules, the script against a fake GitHub, weeks of pretend runs, the workflow file (2 seconds) |
 | `node dev/deadlock/files.mjs [snapshot.json]` | the small files of `v2/`: every paper typed from them is the one typed from the snapshot, names kept, old files dropped, a failure never stops the snapshot, the workflow's restore and publish steps; with a real snapshot also each file's size beside the plan's (10 seconds) |
 | `node dev/deadlock/answers.mjs [folder]` | what the hourly job asks the API in advance: each answer is what the page's own calls give, nothing known is asked again, a part that fails keeps its last file (10 seconds); `REAL=1` on real answers, recorded once, with the job's calls and seconds and every file's size (5 minutes) |

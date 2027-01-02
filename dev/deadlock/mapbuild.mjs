@@ -10,11 +10,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import {gunzipSync} from "node:zlib";
-import {fileURLToPath, pathToFileURL} from "node:url";
+import {code, site} from "./code.mjs";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const site = path.resolve(here, "../..");
-const {tracksOf, objectiveName} = await import(pathToFileURL(path.join(site, "deadlock/analysis.js")));
+const {tracksOf, objectiveName} = code;
 
 const COLS = 96; // cells across the board's ground
 const folders = process.argv.slice(2);
@@ -209,9 +207,7 @@ export function toBoard(q) {
 
 }
 `;
-// the office's copy, and the old site's until it goes (goal 27b)
-for(const file of ["deadlock/next/data/mapdata.js", "deadlock/mapdata.js"])
-    fs.writeFileSync(path.join(site, file), out);
+fs.writeFileSync(path.join(site, "deadlock/next/data/mapdata.js"), out);
 console.log(`${matches} matches, ${ground.length} ground points, ${COLS}x${rows} cells, aspect ${round(aspect)}, up ${JSON.stringify(up)}`);
 console.log("spawns", base.map(place), "boss", boss.length);
 for(const o of objs)

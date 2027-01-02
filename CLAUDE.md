@@ -85,7 +85,7 @@ Shared code in `lib/`:
   `node dev/deadlock/pack.mjs` (its head says what it needs) and commit what it
   writes. `dev/check.mjs` fails while the pack is older than its sources; open the
   page with `?src` to see the sources without packing.
-- `deadlock/next/data/mapdata.js` (and `deadlock/mapdata.js`): built by `dev/deadlock/mapbuild.mjs`.
+- `deadlock/next/data/mapdata.js`: built by `dev/deadlock/mapbuild.mjs`.
 
 ## Testing
 

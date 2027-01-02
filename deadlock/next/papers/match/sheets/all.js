@@ -1,7 +1,6 @@
 // A match's sheets behind the first one, in the new look (PLAN.md, 17d): each answers one question at its top, largest first, and folds away
 // what only some read. A script of their own (matchcase.js), with a style of their own (css/matchsheets.css), once one is wanted or the first
-// sheet is whole. The Board is no sheet: it is the match on the map table (matchplay.js). office.html keeps papers/match/review.js and
-// economy.js: the same names, the same data.
+// sheet is whole. The Board is no sheet: it is the match on the map table (matchplay.js).
 
 import { decided } from "./decided.js";
 import { mistakes, costliest } from "./mistakes.js";
